@@ -1,0 +1,86 @@
+# KNOWN_ISSUES – Bekannte Fehler, Risiken und Unklarheiten
+
+> Projekt: IslandV (RageMP → FiveM) · Phase 1 – Analyse · Stand: 11.12.2026  
+> Erstellt durch statische Analyse des Quellcodes und des SQL-Dumps. Es wurden **keine Projektdateien verändert**.
+
+Schweregrade: **Kritisch** (Ausnutzung führt zu Geld-/Item-Duplizierung, Datenverlust oder Kontoübernahme) · **Hoch** · **Mittel** · **Niedrig**.
+Nachweis: **bestätigt** = im Code nachgelesen · **Verdacht** = automatisch erkannt, Prüfung in Phase 2/3.
+
+Diese Punkte werden bei der Migration **nicht stillschweigend geändert**. Sicherheitskorrekturen, die das Verhalten für ehrliche Spieler nicht verändern (z.B. „Betrag muss größer als 0 sein“), werden in der FiveM-Version eingebaut und im Bericht des jeweiligen Systems dokumentiert. Alles, was Spielverhalten ändert, stimmen wir vorher ab.
+
+## 1. Sicherheit
+
+| ID | Schwere | Nachweis | Beschreibung | Fundstelle |
+|---|---|---|---|---|
+| SEC-01 | Kritisch | bestätigt | `atm_transfer` akzeptiert negative Beträge: Bei `amount < 0` ist `moneyBank - amount >= 0` immer erfüllt, der Absender **erhält** Geld und der Empfänger verliert es. Damit kann von jedem bekannten Konto abgebucht werden. | RemoteEvent/Atm/AtmEvent.cs:77 |
+| SEC-02 | Kritisch | bestätigt | `giveMoney_sendMoney` akzeptiert negative Beträge: Der Geber erhält Geld, der Spieler in der Nähe verliert es. | RemoteEvent/GiveMoney/GiveMoneyEvent.cs:13 |
+| SEC-03 | Kritisch | bestätigt | `fractionbank_deposit` (ab Rang 1) und `businessbank_deposit` (jedes Mitglied) akzeptieren negative Beträge → Auszahlung aus der Fraktions-/Firmenkasse ohne Leiterrechte. | RemoteEvent/Fractions/FractionBankEvent.cs:44, RemoteEvent/Company/CompanyEvent.cs:54 |
+| SEC-04 | Kritisch | bestätigt | `slots_start(bet)`: Einsatz kommt vom Client und wird nicht auf > 0 geprüft; `takeItem(121, negativ)` erhöht den Chipbestand. | RemoteEvent/Casino/SlotsEvent.cs:13, CharacterHandler.cs:1967 |
+| SEC-05 | Hoch | bestätigt | `barber_complete(price)`: Der Preis für den Haarschnitt kommt vom Client. | RemoteEvent/Barber/BarberEvent.cs:38 |
+| SEC-06 | Hoch | bestätigt | `atm_withdraw`/`atm_deposit`/`fractionbank_withdraw`/`businessbank_withdraw` prüfen das Vorzeichen nicht (führt zu negativen Kontoständen); keine ATM-Distanzprüfung – ATM-Funktionen sind von überall aufrufbar. | AtmEvent.cs, FractionBankEvent.cs, CompanyEvent.cs |
+| SEC-07 | Hoch | Verdacht | Weitere Events mit Betrags-/Preisparametern ohne erkennbare Vorzeichenprüfung: `roulette_setBet`, `broker_accept`, `broker_request`, `broker_accept_first`, `broker_accept_second`, `laptop_gifts_createCode` (moneyHand/moneyBank), `speedcamera_accept/deny`. | siehe EVENT_MAPPING |
+| SEC-08 | Kritisch | bestätigt | Zugangsdaten im Quellcode: Standard-DB-Passwort in `MySqlConnectionInformation`, Discord-Webhook-Tokens (4 Webhooks), RapidAPI-Schlüssel im Frontend (wird an jeden Client ausgeliefert), TeamSpeak-Channel-Passwort in `meta.xml`. Alle sind in den Git-Repositories enthalten. | Objects/MySQLHandler.cs, Objects/Discord.cs, ui/hud/LaptopApps/Browser.vue, meta.xml |
+| SEC-09 | Hoch | bestätigt | Passwörter werden als **ungesalzener SHA1-Hash** gespeichert und verglichen; zusätzlich gibt es eine MD5-Hilfsfunktion. | RemoteEvent/Login/LoginEvent.cs:303 |
+| SEC-10 | Mittel | bestätigt | Account-Suche mit `WHERE username LIKE @username` und dem Spielernamen: `_` und `%` wirken als Platzhalter; mehrere Treffer werden in einer Schleife durchlaufen. | LoginEvent.cs:143 |
+| SEC-11 | Hoch | bestätigt | Anticheat ist clientseitig (Client meldet sich selbst per `anticheat_send`); Schaden wird über Client-Events (`PlayerOutgoingDamageEvents`) gemeldet. Manipulierte Clients können beides umgehen oder fälschen. | client/module/anticheat, RemoteEvent/Players/PlayerOutgoingDamageEvents.cs |
+| SEC-12 | Hoch | Verdacht | Dynamische Callback-Events (NativeUI, YesNo, Amount, Payment, X-Menü): Der Client sendet einen vom Server vorgegebenen Eventnamen zurück. Handler, die sich darauf verlassen, „nur aus dem Menü“ aufgerufen zu werden, prüfen Vorbedingungen ggf. nicht erneut. | siehe EVENT_MAPPING 1.2 |
+| SEC-13 | Mittel | Verdacht | Laptop-Rechte werden im Client berechnet; 89 Laptop-Events zeigen in den ersten Zeilen keine Fraktions-/Admin-Prüfung (viele delegieren an zentrale Handler, die teils prüfen – Stichprobe `laptop_lspd_streifenActive` prüft korrekt). | RemoteEvent/Laptop/Apps/* |
+| SEC-14 | Mittel | bestätigt | SQL wird per String-Verkettung gebaut (793 dynamische SQL-Strings, 25 Parameter). Freitext wird meist mit `MySqlHelper.EscapeString` behandelt (81 Stellen); die automatische Prüfung fand keinen direkten unescaped String-Parameter aus einem RemoteEvent. Das Muster bleibt fehleranfällig. | überall |
+| SEC-15 | Mittel | bestätigt | Der SQL-Dump enthält echte Accountdaten (E-Mail, Discord-ID, Passwort-Hashes). Weitergabe nur geschützt. | islandv_rageNEW.sql |
+
+## 2. Funktionale Fehler
+
+| ID | Schwere | Nachweis | Beschreibung | Fundstelle |
+|---|---|---|---|---|
+| BUG-01 | Hoch | bestätigt | Das Laptop-Clientmodul der Army (`module/window/laptop/apps/army.js`) wird nirgends importiert und ist nicht im Bundle `dist/client.js`. Aktionen der ARMY-Laptop-App (UI) erreichen den Server daher nicht. | client/module/window/laptop/apps/index.js |
+| BUG-02 | Hoch | bestätigt | Numpad 0–9 senden `press_n0`…`press_n9`, auf dem Server existiert kein Handler (vorhanden sind `menu_Anim_Play1–9`). Die Numpad-Schnellanimationen sind wirkungslos. | client/module/keybind/index.js:589ff, RemoteEvent/Keypress/PressNumpad.cs |
+| BUG-03 | Mittel | bestätigt | LSC-Laptop: `laptop_lsc_homeActive`, `servicesActive`, `manageActive`, `addMember`, `removeRequest`, `uprank`, `downrank`, `kick` haben keinen Server-Handler. | client/module/window/laptop/apps/lsc.js |
+| BUG-04 | Mittel | bestätigt | Weitere Client→Server-Aufrufe ohne Handler: `smartphone_addContact/updateContact/removeContact` (player/phone/contacts.js), `tattoo_rem`, `license_getInformation`, `logClientError`, `quizfight_requestToplist`, `laptop_fib_prisonActive`, `laptop_army_prisonActive`, `laptop_GOVERMENT_prisonActive`, `laptop_army_fmedic`, `laptop_GOVERMENT_fmedic`. | siehe EVENT_MAPPING 8.1 |
+| BUG-05 | Mittel | bestätigt | UI-Aktionen ohne Client-Handler: Special-Laptop (`laptop_special_addMember`, `…_kick`, `…_uprank`, `…_giveCrime` u.a. – 15 Stück), Support-Laptop (`laptop_support_ban`, `…_kick`, `…_revive`, `…_teleport_player_to_me`, `…_toggle_chat` – Server-Handler existieren, aber der Client leitet nicht weiter), `clothShop_showBody/unshowBody`, `login_kick`, `shoprob_sendText`, `smartphone_requestNumber`, `quizfight_requestMainscreen`, `notification_show`. | siehe EVENT_MAPPING 8.3 |
+| BUG-06 | Mittel | bestätigt | `laptop_fib_fibmanageActive` ist doppelt als RemoteEvent registriert. | RemoteEvent/Laptop/Apps/LaptopFIBEvent.cs |
+| BUG-07 | Mittel | bestätigt | `Main.cs`: Kommentar sagt „Aus: sonst teleportiert RAGE MP den Spieler…“, der Code setzt `SetAutoRespawnAfterDeath(true)`. | Main.cs:36–38 |
+| BUG-08 | Mittel | bestätigt | An 17 Stellen brechen Events bei `player.Ping > 120` ohne Rückmeldung (u.a. ATM) ab. Spieler mit hohem Ping können diese Funktionen nicht nutzen. | u.a. AtmEvent.cs |
+| BUG-09 | Niedrig | bestätigt | Server sendet Events ohne Client-Handler (z.B. `chat_enable`, `chat_disable`, `mouse_enable/disable`, `radar_enable/disable`, `freeze_set`, `player_uncuff`, `player_carry_start/stop`, `veh_sync_set_windowState`, `login_getUsername`, `menu_sendCommands`, `SaltyChat_PlayerDied`). | siehe EVENT_MAPPING 8.2 |
+| BUG-10 | Niedrig | bestätigt | 116 Server-Events haben keinen erkennbaren Aufrufer (tot oder dynamisch zusammengesetzt). | siehe EVENT_MAPPING 8.4 |
+| BUG-11 | Niedrig | bestätigt | Nicht eingebundene Dateien: `window/HotelRooms.vue`, `window/Chat.vue` (nicht in Window.vue), `module/window/laptop/laptopPermissions.js` (nicht importiert), leeres Projekt `IslandV-Frontend/smartphone-app`, Reste des entfernten Probefahrt-Systems (`ProbefahrtState`, leere `checkTestVeh`). |  |
+| BUG-12 | Niedrig | bestätigt | `Browser.vue` nutzt `require('request')` (Node-Modul) im Browser-Kontext. | ui/hud/LaptopApps/Browser.vue |
+
+## 3. Datenbank
+
+| ID | Schwere | Nachweis | Beschreibung | Fundstelle |
+|---|---|---|---|---|
+| DB-01 | Hoch | bestätigt | `fraction_laboratory` hat im Dump eine völlig andere Struktur als der Code erwartet (Positionen, Rezepte, `locked`, `breakable_cooldown_until`). | DATABASE_ANALYSIS Abschnitt 2 |
+| DB-02 | Hoch | bestätigt | `character_weapons` ohne `isDuty`/`isSpecialDuty`, die der Code beim Laden und atomaren Speichern der Waffen-Sets verwendet. | CharacterHandler.cs:2135, 2939 |
+| DB-03 | Mittel | bestätigt | `SetFraction.cs` schreibt `fraction_id` in `fraction_enter`/`fraction_interaction`, die Spalte heißt `fractionID`. | Command/Admin/SetFraction.cs:63,147 |
+| DB-04 | Mittel | bestätigt | Zweite Datenbank `lspd` (Dienstblatt-Sync) ist nicht im Dump. | Objects/LspdDienstblattSync.cs |
+| DB-05 | Mittel | bestätigt | 73 Tabellen ohne Primärschlüssel; gemischte Zeichensätze (latin1/utf8mb3/utf8mb4); `0000-00-00`-Datumswerte. | DATABASE_ANALYSIS Abschnitt 4 |
+| DB-06 | Mittel | bestätigt | Geld-/Item-Bewegungen ohne Transaktionen; `ExecuteAsync` ist `async void` (Reihenfolge und Fehler werden nicht abgewartet). | MySQLHandler.cs |
+| DB-07 | Niedrig | bestätigt | 26 Tabellen werden vom Server-Code nicht verwendet (vermutlich ACP/Website). | DATABASE_ANALYSIS Abschnitt 3 |
+
+## 4. Performance und Stabilität
+
+| ID | Schwere | Nachweis | Beschreibung | Fundstelle |
+|---|---|---|---|---|
+| PERF-01 | Mittel | bestätigt | Synchrone DB-Zugriffe auf dem Hauptthread (`Execute` 143×, `GetQuery` 98×, viele eigene `MySqlConnection` in 110 Dateien) blockieren den Server-Tick. |  |
+| PERF-02 | Mittel | bestätigt | Zeitgesteuerte Vollspeicherungen: alle Spieler alle 10 s, gefahrene Fahrzeuge alle 5 s, `refreshPlayers` jede Sekunde. | Load/SaveThreads.cs |
+| PERF-03 | Mittel | bestätigt | 14 Render-Handler (jedes Frame) im Client, Voice-Sync alle 400 ms über alle Spieler. | client/module/* |
+| PERF-04 | Niedrig | bestätigt | Sehr große Dateien erschweren Wartung: ChatEvent.cs (264 KB), InventoryEvent.cs (204 KB), CharacterHandler.cs (193 KB), PressEEvent.cs (148 KB), Inventory.vue (115 KB). |  |
+
+## 5. Unklarheiten (Klärung durch dich nötig)
+
+| ID | Frage |
+|---|---|
+| OPEN-01 | Voice: Client nutzt ein TeamSpeak-Plugin (`localhost:15555`), Server enthält aktive YaCA-Logik (registriert eigene Events), YaCA-Client fehlt. Welches System ist live, und welches soll in FiveM laufen? |
+| OPEN-02 | Ist der SQL-Dump der aktuelle Live-Stand? (Siehe DB-01 bis DB-04.) |
+| OPEN-03 | `Main.cs`, `meta.xml` und `dist/client.js` wurden am 11.12.2026 geändert, der Rest deutlich früher – sind alle Änderungen in Git committet? |
+| OPEN-04 | Fehlt `Bootstrapper.dll` aus `..\..\islandv-serverside\` im Projekt, oder ist das nur die RAGE-Server-Installation? |
+| OPEN-05 | Sollen die toten Events/Dateien (BUG-09 bis BUG-11) mitmigriert oder entfernt werden? Standard laut Auftrag: mitmigrieren und kennzeichnen. |
+| OPEN-06 | Sollen die funktionalen Fehler BUG-01 bis BUG-05 in FiveM behoben werden (Funktion wie vermutlich beabsichtigt) oder 1:1 wie heute (wirkungslos) übernommen werden? |
+
+## 6. Sofortmaßnahmen unabhängig von der Migration (Empfehlung)
+
+1. Discord-Webhooks, RapidAPI-Schlüssel, DB-Passwort und TeamSpeak-Passwort **erneuern**, da sie in den Repositories stehen.
+2. SEC-01 bis SEC-05 im laufenden RageMP-Server kurzfristig absichern (Betrag > 0 und endlich, Preis serverseitig).
+3. Logs auf auffällige negative Überweisungen prüfen (`log_money` u.a.).
+
+Ich nehme ohne deine Zustimmung keine dieser Änderungen am RageMP-Projekt vor.

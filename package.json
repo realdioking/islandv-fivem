@@ -1,0 +1,28 @@
+{
+  "name": "islandv-fivem",
+  "version": "0.1.0",
+  "private": true,
+  "description": "IslandV Roleplay – FiveM-Portierung des RageMP-Projekts",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.client.json --noEmit && tsc -p tsconfig.shared.json --noEmit && tsc -p tsconfig.ui.json --noEmit",
+    "build": "node scripts/build.mjs",
+    "test": "vitest run",
+    "verify": "npm run typecheck && npm test && npm run build && node scripts/smoke-server.cjs && node scripts/event-coverage.mjs"
+  },
+  "devDependencies": {
+    "@citizenfx/client": "^2.0.38784-1",
+    "@citizenfx/server": "^2.0.38789-1",
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "mysql2": "^3.26.6"
+  }
+}

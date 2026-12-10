@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import type { Queryable, Row, SqlParam } from '../src/server/core/db';
+import { ident, runMigrations } from '../src/server/core/migrations';
+import { MIGRATIONS } from '../src/server/migrations';
+
+/** Minimale In-Memory-Nachbildung der benötigten information_schema-Abfragen. */
+class FakeDb implements Queryable {
+  tables = new Map<string, { cols: Set<string>; rows: number }>();
+  executed: string[] = [];
+  applied = new Set<number>();
+  constructor(init: Record<string, { cols: string[]; rows?: number }>) {
+    for (const [t, v] of Object.entries(init)) this.tables.set(t, { cols: new Set(v.cols), rows: v.rows ?? 0 });
+  }
+  async query<T extends Row = Row>(sql: string, p: readonly SqlParam[] = []): Promise<T[]> {
+    if (sql.includes('information_schema.TABLES')) return (this.tables.has(String(p[0])) ? [{}] : []) as T[];
+    if (sql.includes('information_schema.COLUMNS')) return (this.tables.get(String(p[0]))?.cols.has(String(p[1])) ? [{}] : []) as T[];
+    if (sql.includes('information_schema.STATISTICS')) return [] as T[];
+    if (sql.startsWith('SELECT COUNT(*)')) {
+      const t = /`(\w+)`/.exec(sql)![1]!;
+      return [{ c: this.tables.get(t)?.rows ?? 0 }] as unknown as T[];
+    }
+    if (sql.startsWith('SELECT version')) return [...this.applied].map((version) => ({ version })) as unknown as T[];
+    throw new Error('unerwartete Abfrage: ' + sql);
+  }
+  async execute(sql: string, p: readonly SqlParam[] = []) {
+    this.executed.push(sql);
+    let m: RegExpExecArray | null;
+    if ((m = /^ALTER TABLE `(\w+)` ADD COLUMN `(\w+)`/.exec(sql))) this.tables.get(m[1]!)!.cols.add(m[2]!);
+    if ((m = /^RENAME TABLE `(\w+)` TO `(\w+)`/.exec(sql))) {
+      this.tables.set(m[2]!, this.tables.get(m[1]!)!);
+      this.tables.delete(m[1]!);
+    }
+    if ((m = /^CREATE TABLE IF NOT EXISTS `(\w+)`/.exec(sql)) && !this.tables.has(m[1]!)) this.tables.set(m[1]!, { cols: new Set(['id', 'inv_x']), rows: 0 });
+    if (sql.startsWith('INSERT INTO `islandv_schema_migrations`')) this.applied.add(Number(p[0]));
+    return { affectedRows: 1, insertId: 0 };
+  }
+}
+
+const dumpLike = () =>
+  new FakeDb({
+    account: { cols: ['id', 'username', 'password'] },
+    character_weapons: { cols: ['character_id', 'weaponHash', 'amount'] },
+    fraction_laboratory: { cols: ['fraction_id', 'item_ID', 'character_id', 'amount'], rows: 0 },
+  });
+
+describe('Migrationen', () => {
+  it('bricht ohne Freigabe für strukturelle Änderungen ab und löscht nichts', async () => {
+    const db = dumpLike();
+    await expect(runMigrations(db, MIGRATIONS, false)).rejects.toThrow(/Backup/);
+    expect(db.executed.some((s) => /DROP|DELETE|TRUNCATE/i.test(s))).toBe(false);
+    expect(db.tables.has('fraction_laboratory')).toBe(true);
+  });
+
+  it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
+    const db = dumpLike();
+    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2]);
+    expect(db.tables.get('account')!.cols.has('password_v2')).toBe(true);
+    expect(db.tables.get('character_weapons')!.cols.has('isDuty')).toBe(true);
+    expect(db.tables.has('fraction_laboratory_legacy')).toBe(true);
+    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([]);
+    expect(db.executed.some((s) => /DROP|DELETE|TRUNCATE/i.test(s))).toBe(false);
+  });
+
+  it('benennt eine befüllte Alt-Tabelle niemals um', async () => {
+    const db = dumpLike();
+    db.tables.get('fraction_laboratory')!.rows = 3;
+    await expect(runMigrations(db, MIGRATIONS, true)).rejects.toThrow(/3 Zeilen/);
+    expect(db.tables.has('fraction_laboratory_legacy')).toBe(false);
+  });
+
+  it('lässt nur sichere Bezeichner zu', () => {
+    expect(ident('account')).toBe('`account`');
+    expect(() => ident('a`; DROP TABLE x')).toThrow();
+  });
+});

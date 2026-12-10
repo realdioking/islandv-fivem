@@ -1,0 +1,16 @@
+import { build } from 'esbuild';
+import { mkdirSync } from 'node:fs';
+
+const out = 'resources/[islandv]/islandv/dist';
+mkdirSync(out, { recursive: true });
+const common = { bundle: true, sourcemap: true, logLevel: 'info', legalComments: 'none' };
+
+// Server: Node 22 in FXServer (fxmanifest: node_version '22'); mysql2 wird mitgebündelt.
+await build({ ...common, entryPoints: ['src/server/main.ts'], outfile: `${out}/server.js`, platform: 'node', target: 'node22', format: 'cjs' });
+// Client: V8 im Spielclient, kein Node, kein DOM.
+await build({ ...common, entryPoints: ['src/client/main.ts'], outfile: `${out}/client.js`, platform: 'neutral', target: 'es2020', format: 'iife', mainFields: ['module', 'main'] });
+// UI-Brücke: wird in die Vue-App eingebunden (Phase 3, Welle 1).
+await build({ ...common, entryPoints: ['src/ui-bridge/mp-shim.ts'], outfile: `${out}/mp-shim.js`, platform: 'browser', target: 'es2017', format: 'iife' });
+// Nur für lokale Node-Tests: das Repository nutzt "type": "module", die Bundles sind CommonJS.
+import { writeFileSync } from 'node:fs';
+writeFileSync(`${out}/package.json`, JSON.stringify({ type: 'commonjs' }) + '\n');

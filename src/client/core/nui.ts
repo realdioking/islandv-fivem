@@ -1,0 +1,127 @@
+import { NUI_TRIGGER_CALLBACK, type NuiMessage, type NuiTriggerPayload } from '../../shared/nui-protocol';
+import { callLocal, onEvent } from './events';
+
+/**
+ * NUI-Brücke und Fenstermanager – Portierung von IslandV-Client/module/window/window.js.
+ * Verhalten 1:1: immer nur ein Fenster, Deathscreen und PaymentSelection dürfen ein offenes Fenster ersetzen,
+ * HUD-Elemente beliebig viele, Login erzwingt den Mauszeiger.
+ */
+export function sendNui(msg: NuiMessage): void {
+  SendNuiMessage(JSON.stringify(msg));
+}
+export function callComponent(target: string, method: string, args: unknown[] = [], optional = false): void {
+  sendNui({ type: 'call', target, method, args, optional });
+}
+
+/** Ersatz für mp.gui.cursor.show(a, b). */
+export function setCursor(visible: boolean): void {
+  SetNuiFocus(visible, visible);
+}
+
+class WindowManager {
+  /** Name des offenen Fensters ("" = keins) – entspricht windows.window im Bestand. */
+  window = '';
+  progressbar = false;
+  extra: unknown = -1;
+
+  init(): void {
+    RegisterNuiCallback(NUI_TRIGGER_CALLBACK, (data: NuiTriggerPayload, cb: (r: unknown) => void) => {
+      cb({ ok: true });
+      if (data && typeof data.name === 'string') callLocal(data.name, ...(Array.isArray(data.args) ? data.args : []));
+    });
+
+    onEvent('window_show', (name: string, args?: string) => {
+      if (this.window !== '' && name === 'Deathscreen') this.closeWindow(this.window);
+      if (this.window !== '' && name === 'PaymentSelection') {
+        this.closeWindow(this.window);
+        setTimeout(() => {
+          this.showWindow(name, args);
+          this.window = name;
+        }, 100);
+        return;
+      }
+      if (this.window !== '') return;
+      this.showWindow(name, args);
+      this.window = name;
+      if (name === 'Login') {
+        setCursor(true);
+        [0, 100, 300, 500, 800, 1200, 2000].forEach((ms) => setTimeout(() => this.window === 'Login' && setCursor(true), ms));
+      }
+    });
+    onEvent('window_showExtra', (name: string, args: unknown) => {
+      if (this.window !== '') return;
+      this.extra = args;
+      this.window = name;
+      this.showWindow(name);
+    });
+    onEvent('window_close', (name?: string) => {
+      if (!this.window) return;
+      this.closeWindow(name);
+    });
+    onEvent('window_close_other', (name?: string) => {
+      if (!this.window || this.window === 'Deathscreen') return;
+      this.closeWindow(name);
+    });
+    onEvent('window_force', (name?: string) => {
+      if (!this.window) return;
+      this.forceCloseWindow(name);
+    });
+    onEvent('hud_show', (name: string, args?: unknown) => {
+      this.showHud(name, args);
+      if (name === 'Progressbar') this.progressbar = true;
+      if (name === 'CivildutyName' || name === 'CivildutyLeave') this.window = name;
+    });
+    onEvent('hud_close', (name: string) => {
+      callComponent('Hud', 'remove', [name]);
+      if (name === 'Progressbar') this.progressbar = false;
+      if (name === 'CivildutyName' || name === 'CivildutyLeave') this.window = '';
+      if (name === 'Chat') callLocal('chat_value', false);
+    });
+    onEvent('hud_allow_windows', () => {
+      this.progressbar = false;
+    });
+    onEvent('hud_disallow_windows', () => {
+      this.progressbar = true;
+    });
+    onEvent('mouse_set', (value: boolean) => setCursor(!!value));
+    onEvent('radar_set', (value: boolean) => DisplayRadar(!!value));
+  }
+
+  showWindow(name: string, args?: string): void {
+    callComponent('Windows', 'show', args && args.length > 0 ? [name, args] : [name]);
+  }
+
+  closeWindow(name?: string): void {
+    if (!this.window) return;
+    const check = typeof name === 'string' ? name : this.window;
+    const dismiss = typeof name === 'string' && name !== '' ? name : this.window;
+    if (this.window === check || this.window.toLowerCase() === check.toLowerCase()) {
+      this.window = '';
+      callComponent(dismiss, 'dismiss', [], true);
+    }
+  }
+
+  forceCloseWindow(name?: string): void {
+    if (!this.window) return;
+    const matches = typeof name === 'string' ? this.window === name || this.window.toLowerCase() === name.toLowerCase() : true;
+    if (matches) {
+      callComponent(this.window, 'dismiss', [], true);
+      this.window = '';
+    }
+  }
+
+  /** Nach Revive: Deathscreen-State sofort leeren. */
+  clearDeathscreenSync(): void {
+    if (this.window === 'Deathscreen') {
+      callComponent('Deathscreen', 'dismiss', [], true);
+      this.window = '';
+    }
+  }
+
+  showHud(name: string, args?: unknown): void {
+    // Bestand übergab args als String; Escaping ist mit strukturierten Nachrichten nicht mehr nötig.
+    callComponent('Hud', 'show', args != null && String(args).length > 0 ? [name, String(args)] : [name]);
+  }
+}
+
+export const windows = new WindowManager();

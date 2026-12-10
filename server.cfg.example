@@ -1,0 +1,7 @@
+# Auszug – nur die IslandV-relevanten Zeilen. Lizenzschlüssel, Endpunkte usw. wie gewohnt ergänzen.
+ensure pma-voice
+ensure islandv
+set islandv_testserver false
+set islandv_debug false
+set islandv_migrate_structural false
+exec secrets.cfg

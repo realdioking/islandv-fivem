@@ -1,0 +1,76 @@
+import type { Migration } from '../core/migrations';
+import { ident } from '../core/migrations';
+
+/**
+ * V001 – FiveM-Identität (ADR-004).
+ * Ergänzt den Account um FiveM-Identifier und ein neues Passwortformat; der alte SHA1-Hash in `password`
+ * bleibt unverändert, damit ACP/Website weiter funktionieren.
+ */
+const v001: Migration = {
+  version: 1,
+  name: 'fivem_identity',
+  async up(ctx) {
+    await ctx.addColumnIfMissing('account', 'fivem_license', "VARCHAR(80) NULL DEFAULT NULL COMMENT 'license2:/license: der verknüpften Rockstar-Lizenz'");
+    await ctx.addColumnIfMissing('account', 'password_v2', "VARCHAR(128) NULL DEFAULT NULL COMMENT 'scrypt-Hash (FiveM-Login)'");
+    await ctx.addColumnIfMissing('account', 'fivem_linked_at', 'DATETIME NULL DEFAULT NULL');
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS ${ident('account_identifiers')} (
+      \`account_id\` INT UNSIGNED NOT NULL,
+      \`type\` VARCHAR(16) NOT NULL,
+      \`value\` VARCHAR(128) NOT NULL,
+      \`first_seen\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      \`last_seen\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`type\`, \`value\`, \`account_id\`),
+      KEY \`idx_account\` (\`account_id\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS ${ident('account_tokens')} (
+      \`account_id\` INT UNSIGNED NOT NULL,
+      \`token\` VARCHAR(128) NOT NULL,
+      \`last_seen\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`token\`, \`account_id\`),
+      KEY \`idx_account\` (\`account_id\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+    const idx = await ctx.db.query("SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'account' AND INDEX_NAME = 'idx_fivem_license' LIMIT 1");
+    if (idx.length === 0) await ctx.db.execute('ALTER TABLE `account` ADD INDEX `idx_fivem_license` (`fivem_license`)');
+  },
+};
+
+/**
+ * V002 – Angleichung Schema ↔ Code (DATABASE_ANALYSIS Abschnitt 2, KNOWN_ISSUES DB-01/DB-02).
+ */
+const v002: Migration = {
+  version: 2,
+  name: 'schema_alignment',
+  async up(ctx) {
+    // DB-02: Waffen-Sets (normal / Dienst / Spezialdienst)
+    await ctx.addColumnIfMissing('character_weapons', 'isDuty', 'TINYINT(1) NOT NULL DEFAULT 0');
+    await ctx.addColumnIfMissing('character_weapons', 'isSpecialDuty', 'TINYINT(1) NOT NULL DEFAULT 0');
+
+    // DB-01: fraction_laboratory hat im Dump eine andere Struktur als der Code erwartet.
+    if ((await ctx.tableExists('fraction_laboratory')) && !(await ctx.columnExists('fraction_laboratory', 'inv_x'))) {
+      const rows = await ctx.rowCount('fraction_laboratory');
+      if (rows > 0 || !ctx.allowStructural) {
+        throw new Error(
+          `fraction_laboratory hat die alte Struktur (${rows} Zeilen). Backup erstellen, Daten prüfen und mit islandv_migrate_structural=true erneut starten.`,
+        );
+      }
+      await ctx.db.execute('RENAME TABLE `fraction_laboratory` TO `fraction_laboratory_legacy`');
+      ctx.log('fraction_laboratory (leer, alte Struktur) in fraction_laboratory_legacy umbenannt');
+    }
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`fraction_laboratory\` (
+      \`id\` INT NOT NULL AUTO_INCREMENT,
+      \`fraction_id\` INT NOT NULL,
+      \`x\` DOUBLE NOT NULL, \`y\` DOUBLE NOT NULL, \`z\` DOUBLE NOT NULL,
+      \`xx\` DOUBLE NOT NULL, \`yy\` DOUBLE NOT NULL, \`zz\` DOUBLE NOT NULL,
+      \`inv_x\` DOUBLE NOT NULL, \`inv_y\` DOUBLE NOT NULL, \`inv_z\` DOUBLE NOT NULL,
+      \`item_id\` INT NULL DEFAULT NULL, \`item_id2\` INT NULL DEFAULT NULL, \`item_id3\` INT NULL DEFAULT NULL,
+      \`amount\` INT NOT NULL DEFAULT 0, \`amount2\` INT NOT NULL DEFAULT 0, \`amount3\` INT NOT NULL DEFAULT 0,
+      \`getitem_id\` INT NOT NULL DEFAULT 0, \`getamount\` INT NOT NULL DEFAULT 0,
+      \`locked\` TINYINT(1) NOT NULL DEFAULT 1,
+      \`breakable_cooldown_until\` DATETIME NULL DEFAULT NULL,
+      PRIMARY KEY (\`id\`),
+      KEY \`idx_fraction\` (\`fraction_id\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002];

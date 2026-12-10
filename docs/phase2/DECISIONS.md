@@ -1,0 +1,96 @@
+# DECISIONS – Architekturentscheidungen (Phase 2)
+
+> Stand: 11.12.2026 · Die offenen Fragen aus Phase 1 wurden auf Wunsch des Projektinhabers von der Migration selbst entschieden. Jede Entscheidung nennt Begründung, Alternativen und Folgen. Änderungen später sind möglich; sie werden hier als neue Entscheidung ergänzt, nicht überschrieben.
+
+## ADR-001 · Server und Client in TypeScript (statt C#)
+
+**Entscheidung:** Server (Node 22 in FXServer) und Client (V8 im Spielclient) werden in **TypeScript** geschrieben. Die Vue-2-Oberfläche bleibt JavaScript/Vue.
+
+**Begründung**
+1. **Überprüfbarkeit gegen echte FiveM-Natives:** Die offiziellen Typdefinitionen `@citizenfx/server` und `@citizenfx/client` (≈10.000 Natives) machen jeden Native-Aufruf beim Kompilieren prüfbar. Das erfüllt die Vorgabe „ausschließlich tatsächlich vorhandene FiveM-Funktionen“ technisch statt nur per Sichtprüfung.
+2. **Testbarkeit:** Build, Typprüfung, Unit-Tests und Rauchtests laufen in jeder Umgebung mit Node. Für C# stand in der Migrationsumgebung weder ein .NET-SDK noch NuGet zur Verfügung – C#-Code hätte nicht kompiliert oder getestet werden können.
+3. **Plattformzukunft:** Die FiveM-C#-Laufzeit ist Mono-basiert mit älteren Bibliotheksständen; die Mono-v2-Vorschau („mono_rt2“) wurde eingestellt, eine neue .NET-Laufzeit ist angekündigt, aber noch nicht allgemein. JavaScript/Node ist dagegen eine Standardlaufzeit von FXServer; per `node_version '22'` ist Node 22 wählbar.
+4. **Eine Sprache für Server, Client und UI** und direkter Zugriff auf das FiveM-Ökosystem (pma-voice u.a.).
+
+**Alternative:** C# beibehalten (geringere Übersetzungsarbeit an der Logik). Verworfen, weil praktisch jede Datei ohnehin wegen `NAPI.*`, `Player`, `Vehicle`, `MySqlDataReader` umgeschrieben werden müsste, die Laufzeit unsicher ist und nichts verifiziert werden könnte.
+
+**Folgen / Vorgehen gegen Logikverlust**
+- **Strukturgleiche Übersetzung:** Klassen, Methoden, Eventnamen und Ablaufreihenfolge der C#-Dateien werden 1:1 übernommen (z.B. `CharacterHandler.cs` → `src/server/handler/characters/CharacterHandler.ts`). Jede Zieldatei nennt ihre Quelldatei im Kopfkommentar.
+- Die Zuordnung Quelle → Ziel wird in `docs/STATUS.md` je System geführt.
+- Ein Adapter (`IvPlayer`, Event-Schicht, Timer) bildet die RAGE-Konzepte ab, damit die Logik lesbar gleich bleibt.
+
+## ADR-002 · Eine Spielressource `islandv`
+
+**Entscheidung:** Server, Client und NUI liegen in einer Ressource `resources/[islandv]/islandv` (wie bisher eine RAGE-Ressource + ein Client-Package). Externe Ressourcen nur, wo sie Standard sind (Voice).
+
+**Begründung:** Die Systeme teilen sehr viel globalen Zustand (`Var.cs`); eine Aufteilung in viele Ressourcen würde Exporte zwischen allen Systemen erzwingen und Fehler erzeugen. Eine spätere Aufteilung bleibt möglich.
+
+## ADR-003 · Datenbank: bestehendes Schema, mysql2, nur parametrisierte Abfragen
+
+**Entscheidung:** Die bestehende MySQL-Datenbank `islandv_gameserver` wird unverändert weiterverwendet. Zugriff über `mysql2` (in die Ressource gebündelt) mit Pool, **ausschließlich `?`-Parametern**, Transaktionen für Geld/Items. Schemaänderungen nur über versionierte Migrationen (`src/server/migrations`, Tabelle `islandv_schema_migrations`).
+
+**Regeln für Migrationen:** additiv und idempotent (Prüfung über `information_schema`); nie `DROP`, `DELETE`, `TRUNCATE`; strukturelle Schritte (Umbenennen leerer Alt-Tabellen) nur mit `set islandv_migrate_structural true` nach Backup. Unit-Tests stellen sicher, dass keine löschende Anweisung entsteht.
+
+**Alternative:** oxmysql-Ressource. Verworfen, um keine externe Abhängigkeit für die Kernfunktion zu haben; oxmysql basiert selbst auf mysql2.
+
+**Zum Live-Schema:** Da kein Live-Export vorliegt, gelten Code + Dump als Referenz. Die Migrationen sind so geschrieben, dass sie auf dem Live-Schema nur fehlende Teile ergänzen.
+
+## ADR-004 · Identität: Benutzername + Passwort bleiben, FiveM-Lizenz ersetzt Social Club
+
+**Entscheidung**
+- Login bleibt **Benutzername + Passwort** (bestehende Accounts funktionieren weiter). Da der FiveM-Spielername frei wählbar ist, bekommt das Login-Fenster ein **Benutzernamen-Feld** (bisher kam der Name aus RAGE).
+- Beim ersten FiveM-Login wird der Account mit der Rockstar-Lizenz (`license2`, sonst `license`) verknüpft (`account.fivem_license`). Danach ist der Login nur mit dieser Lizenz möglich – das ersetzt die Social-Club-Bindung.
+- Banns prüfen zusätzlich alle Identifier und Hardware-Tokens (`account_identifiers`, `account_tokens`) bereits in `playerConnecting` (Deferrals), bevor der Spieler den Server betritt.
+- Passwörter: Altes SHA1 wird geprüft; nach erfolgreichem Login wird ein **scrypt**-Hash in `account.password_v2` gespeichert und künftig nur noch dieser verwendet. `account.password` (SHA1) bleibt unverändert, weil ACP und Website ihn vermutlich nutzen (Empfehlung: dort ebenfalls umstellen).
+- Lizenz-Reset (z.B. neuer Rockstar-Account) durch Admins über den Support-Laptop.
+
+## ADR-005 · Voice: pma-voice (Mumble)
+
+**Entscheidung:** Sprache, Funk und Telefon laufen über **pma-voice** (MIT-Lizenz, Mumble in FiveM integriert, kein Client-Plugin nötig). TeamSpeak-Plugin und YaCA entfallen.
+
+**Abbildung:** Sprechreichweiten → pma-voice-Modi; Funkkanäle (`funkKanal`) → `setPlayerRadio`; Telefonate → `setPlayerCall`; Funk-Animation, Push-to-Talk und Stay-Online-Logik bleiben eigene Logik.
+
+**Begründung:** Für Spieler entfällt die TeamSpeak-Installation; die YaCA-Client-Seite fehlte ohnehin; pma-voice ist der verbreitete Standard.
+
+## ADR-006 · Oberfläche: Vue-App bleibt, Brücke über NUI-Nachrichten
+
+**Entscheidung:** Die Vue-2-App wird übernommen (Design bleibt). `mp.trigger` wird durch ein Shim (`src/ui-bridge/mp-shim.ts`) bereitgestellt, das per NUI-Callback an den Client sendet. `browser.execute("components.X.y(…)")` wird zu strukturierten Nachrichten `{type:'call', target, method, args}` – **kein Ausführen von JavaScript-Strings** mehr. Build: `node-sass` → `sass`, sonst unverändert (Vue 2.6). Ein Upgrade auf Vue 3 ist ausdrücklich **nicht** Teil der Migration.
+
+## ADR-007 · Events: Namen unverändert, jede Eingabe validiert
+
+**Entscheidung:** Alle Eventnamen bleiben gleich. Server-Events werden über `onClient(name, schema, handler)` registriert: Login-Prüfung, Ratenlimit, Argument-Schema (Typen, Wertebereiche, Beträge > 0 und endlich), Fehlerprotokoll. Dynamische Callbacks (NativeUI/YesNo/Amount/Payment/X-Menü) sind nur nach `expectCallback()` erlaubt.
+
+## ADR-008 · Dimensionen → Routing Buckets
+
+Häuser, Labore, Gefängnis, Paintball-Lobbys, Business-Interiors nutzen dieselben Nummern wie bisher als Routing-Bucket-IDs (`IvPlayer.dimension`). Fahrzeuge/Objekte werden mitverschoben (`SetEntityRoutingBucket`).
+
+## ADR-009 · Shared Data → State Bags
+
+Die 55 Shared-Data-Schlüssel werden als replizierte State-Bag-Werte gesetzt (`IvPlayer.setShared`, `Entity(veh).state`). Nur der Server setzt sicherheitsrelevante Werte (Adminrang, Fraktion, Dienststatus).
+
+## ADR-010 · Tasten über RegisterKeyMapping
+
+Alle 63 Tastenbelegungen werden mit denselben Standardtasten als Key-Mappings angelegt; Spieler können sie selbst ändern.
+
+## ADR-011 · Fahrzeuge und Objekte
+
+Serverseitige Fahrzeuge über `CreateVehicleServerSetter`, Initialisierung (Farben, Tuning, Kennzeichen, Schäden) über einen State-Bag, den der Besitzer-Client anwendet. Blips, Marker und Checkpoints erzeugt der Client aus Serverdaten.
+
+## ADR-012 · Geheimnisse und Konfiguration
+
+Keine Zugangsdaten im Code. DB-URL, Webhooks und sonstige Schlüssel kommen aus Convars (`secrets.cfg`, nicht im Repository). Die alten, im RageMP-Repository stehenden Zugangsdaten müssen erneuert werden.
+
+## ADR-013 · Umgang mit Fehlern des Bestands
+
+- **Sicherheitslücken (SEC-*)** werden geschlossen, ohne Funktionen einzuschränken (Beträge > 0, Preise vom Server, Distanzprüfungen, Rechte serverseitig).
+- **Funktionale Fehler (BUG-01 bis BUG-05)** werden so umgesetzt, wie die Funktion erkennbar gedacht war (z.B. Army-Laptop, Numpad-Animationen über `menu_Anim_Play1–9`, LSC-Laptop). Wo die Absicht nicht eindeutig ist, wird nachgefragt und im STATUS markiert.
+- **Tote Events/Dateien** werden mitportiert und als „ohne Aufrufer“ gekennzeichnet; Entfernen nur mit Zustimmung.
+- **`SetAutoRespawnAfterDeath`:** FiveM hat keinen automatischen Respawn durch die eigene Ressource; der eigene Todes-/Respawn-Ablauf wird übernommen, der FiveM-`spawnmanager`-Autospawn wird nicht verwendet.
+
+## ADR-014 · Build, Tests, Qualität
+
+`npm run verify` = Typprüfung (4 Projekte: Server, Client, Shared/Tests, UI-Brücke) + Unit-Tests (Vitest) + Bundles (esbuild). Rauchtest des Server-Bundles mit nachgebildeten FiveM-Globals. Tests, die einen laufenden FiveM-Server oder eine MySQL-Instanz brauchen, werden als **nicht ausgeführt** geführt, bis sie auf dem Testserver laufen.
+
+## ADR-015 · Repository und Arbeitsweise
+
+Neues Repository `IslandV-FiveM` neben den RageMP-Projekten; Commits je System; die RageMP-Projekte werden nur gelesen.

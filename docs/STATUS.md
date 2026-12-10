@@ -1,0 +1,75 @@
+# STATUS – Migrationsfortschritt je System
+
+> Wird nach jedem migrierten System aktualisiert. Statuswerte: Analysiert · Migration geplant · In Bearbeitung · Implementiert · Getestet · Abgeschlossen.
+> „Getestet“ wird erst gesetzt, wenn die Tests auf einem laufenden FiveM-Server bzw. gegen MySQL tatsächlich ausgeführt wurden.
+
+Stand: 11.12.2026 (Ende Phase 2)
+
+| ID | System | Welle | Status | Anmerkung |
+|---|---|---|---|---|
+| UI-01 | NUI-/CEF-Brücke & Fenstermanager | Welle 1 | In Bearbeitung | Fenstermanager (`window.js`) portiert (`src/client/core/nui.ts`), NUI-Protokoll + mp-Shim fertig und getestet; Einbindung der Vue-App und NativeUI folgen. |
+| WRL-07 | Rathaus (Cityhall) | Welle 4 | Migration geplant |  |
+| CORE-01 | Serverstart & Initialisierung | Welle 1 | In Bearbeitung | Einstieg `src/server/main.ts` (Konfiguration, DB, Migrationen, Spielerregister); Lader folgen je System. |
+| CORE-02 | Datenbankschicht | Welle 1 | Implementiert | DB-Schicht `src/server/core/db.ts` ersetzt MySQLHandler; Integrationstest gegen MySQL steht aus. LSPD-Sync folgt mit LspdDienstblattSync. |
+| CORE-03 | Timer / Hintergrundprozesse | Welle 1 | In Bearbeitung | Timer-Infrastruktur `src/server/core/timers.ts` fertig; die 39 SaveThreads-Methoden folgen mit ihren Systemen. |
+| CORE-04 | Datenbank-Backup | Welle 8 | Migration geplant |  |
+| AUTH-01 | Verbindung, Bann- & Social-Club-Prüfung | Welle 1 | Migration geplant |  |
+| AUTH-02 | Login & Charakterauswahl | Welle 1 | In Bearbeitung | Passwortprüfung (SHA1-kompatibel) + scrypt-Upgrade fertig und getestet; Identitäts-Migration V001 fertig. |
+| AUTH-03 | Charaktererstellung & Aussehen | Welle 1 | Migration geplant |  |
+| PLY-01 | Charakter-Kern (CharacterHandler) | Welle 1 | Migration geplant |  |
+| PLY-02 | Tod, Respawn & Krankenhaus | Welle 2 | Migration geplant |  |
+| PLY-03 | Schaden, Waffen & Nahkampf | Welle 2 | Migration geplant |  |
+| PLY-04 | Animationen, Laufstile, Zeigen, Tragen | Welle 2 | Migration geplant |  |
+| PLY-05 | Interaktionsmenü (X-Menü) & Spielermenüs | Welle 2 | Migration geplant |  |
+| PLY-06 | Tastenbelegung (Keypress-Events) | Welle 1 | Migration geplant |  |
+| PLY-07 | Chat & Befehle | Welle 1 | Migration geplant |  |
+| PLY-08 | Benachrichtigungen, HUD & Ansagen | Welle 1 | Migration geplant |  |
+| PLY-09 | Sprachchat & Funk | Welle 5 | Migration geplant |  |
+| PLY-10 | Smartphone | Welle 5 | Migration geplant |  |
+| PLY-11 | Laptop (Fraktions- & Verwaltungs-Apps) | Welle 5 | Migration geplant |  |
+| ECO-01 | Bank, ATM & Geldübergabe | Welle 2 | Migration geplant |  |
+| ECO-02 | Zahlungsauswahl & Payment | Welle 2 | Migration geplant |  |
+| ECO-03 | Inventar & Items | Welle 2 | Migration geplant |  |
+| ECO-04 | Shops, Händler & Ankauf | Welle 2 | Migration geplant |  |
+| ECO-05 | Business-System | Welle 7 | Migration geplant |  |
+| ECO-06 | Jobs, Farming & Fischen | Welle 7 | Migration geplant |  |
+| ECO-07 | Ölpumpen & Tankstellen | Welle 3 | Migration geplant |  |
+| ECO-08 | Casino | Welle 7 | Migration geplant |  |
+| ECO-09 | Redeem-Codes & Geschenke | Welle 7 | Migration geplant |  |
+| VEH-01 | Fahrzeugkern | Welle 3 | Migration geplant |  |
+| VEH-02 | Garagen & Abschleppen | Welle 3 | Migration geplant |  |
+| VEH-03 | Autohaus & Export | Welle 3 | Migration geplant |  |
+| VEH-04 | Tuning, Lackierung, Neon, Scheinwerfer, Kennzeichen, Waschanlage | Welle 3 | Migration geplant |  |
+| VEH-05 | Fahrzeugschlüssel | Welle 3 | Migration geplant |  |
+| VEH-06 | Blitzer | Welle 3 | Migration geplant |  |
+| VEH-07 | Aus Fahrzeug werfen (Eject) | Welle 3 | Migration geplant |  |
+| WRL-01 | Häuser, Interiors & Mieter | Welle 4 | Migration geplant |  |
+| WRL-02 | Lager (Storage) & Spinde | Welle 4 | Migration geplant |  |
+| WRL-03 | Türen, Jumppoints, IPLs, Map-Objekte, Blips, Peds | Welle 4 | Migration geplant |  |
+| WRL-04 | Wetter, Zeit & DEFCON | Welle 4 | Migration geplant |  |
+| WRL-05 | Kleidungsgeschäfte, Umkleiden, Friseur, Tattoo | Welle 4 | Migration geplant |  |
+| WRL-06 | Boombox, Lifeinvader, Hochzeit, Taxi | Welle 7 | Migration geplant |  |
+| FRA-01 | Fraktionen (Kern) | Welle 6 | Migration geplant |  |
+| FRA-02 | Gangwar, Schutzgeld, Labor, Drogen | Welle 6 | Migration geplant |  |
+| FRA-03 | Szenarien (Raubüberfälle) | Welle 6 | Migration geplant |  |
+| FRA-04 | Justiz: Strafen, Zellen, Checkpoint-Gefängnis | Welle 6 | Migration geplant |  |
+| FRA-05 | Polizei-/Heli-Kamera, Leitstelle, Civil Duty | Welle 6 | Migration geplant |  |
+| EVT-01 | Paintball | Welle 7 | Migration geplant |  |
+| EVT-02 | Saison-/Event-Objekte & Training | Welle 7 | Migration geplant |  |
+| ADM-01 | Admin- & Teamwerkzeuge | Welle 1 | Migration geplant |  |
+| ADM-02 | Anticheat & Logging | Welle 8 | Migration geplant |  |
+
+## Event-Abdeckung
+
+`node scripts/event-coverage.mjs` → Server-Events migriert: 0/716 (Infrastruktur steht, Systeme folgen ab Welle 1).
+
+## Testprotokoll
+
+| Datum | Prüfung | Ergebnis |
+|---|---|---|
+| 11.12.2026 | Typprüfung Server/Client/Shared/UI-Brücke gegen `@citizenfx`-Typen | bestanden |
+| 11.12.2026 | Unit-Tests (Validierung, Ratenlimit, Identifier, Passwort, Migrationen, NUI-Protokoll) | 34/34 bestanden |
+| 11.12.2026 | Build (esbuild) Server/Client/Shim | bestanden |
+| 11.12.2026 | Rauchtest Server-Bundle ohne DB (erwarteter, sauberer Abbruch) | bestanden |
+| – | Migrationen gegen echte MySQL-Kopie | **nicht ausgeführt** |
+| – | Start auf FXServer | **nicht ausgeführt** |

@@ -1,0 +1,142 @@
+import { parseIdentifiers, type PlayerIdentifiers } from '../../shared/identity';
+
+/**
+ * Spieler-Adapter: bildet die in der RageMP-Codebasis genutzte Player-API (GTANetworkAPI.Player)
+ * auf FiveM-Natives ab, damit die Geschäftslogik strukturgleich portiert werden kann.
+ *
+ * RAGE → FiveM:
+ *   player.Position      → GetEntityCoords/SetEntityCoords auf GetPlayerPed(src)
+ *   player.Dimension     → Routing Bucket (SetPlayerRoutingBucket)
+ *   player.TriggerEvent  → emitNet(name, src, …)
+ *   player.SetSharedData → Player(src).state.set(key, value, true)
+ *   player.SetData/GetData → serverseitige Map (ohne Netzwerk)
+ *   player.Kick          → DropPlayer
+ */
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export class IvPlayer {
+  /** Serverseitige, nicht replizierte Daten (Ersatz für SetData/GetData). */
+  readonly data = new Map<string, unknown>();
+  /** Account-ID nach erfolgreichem Login (Ersatz für Account.getAccountID(player)). */
+  accountId: number | null = null;
+  /** Account-Benutzername nach Login (in RAGE war das player.Name). */
+  accountName: string | null = null;
+
+  constructor(readonly id: number) {}
+
+  get src(): string {
+    return String(this.id);
+  }
+  get ped(): number {
+    return GetPlayerPed(this.src);
+  }
+  /** Angezeigter FiveM-Name (frei wählbar – NICHT als Account-Schlüssel verwenden). */
+  get displayName(): string {
+    return GetPlayerName(this.src);
+  }
+  get exists(): boolean {
+    return GetPlayerName(this.src) != null && GetPlayerName(this.src) !== '';
+  }
+
+  get position(): Vec3 {
+    const [x = 0, y = 0, z = 0] = GetEntityCoords(this.ped);
+    return { x, y, z };
+  }
+  set position(p: Vec3) {
+    SetEntityCoords(this.ped, p.x, p.y, p.z, false, false, false, false);
+  }
+  get heading(): number {
+    return GetEntityHeading(this.ped);
+  }
+  set heading(h: number) {
+    SetEntityHeading(this.ped, h);
+  }
+  /** RAGE-Dimension = FiveM-Routing-Bucket. */
+  get dimension(): number {
+    return GetPlayerRoutingBucket(this.src);
+  }
+  set dimension(bucket: number) {
+    SetPlayerRoutingBucket(this.src, bucket);
+  }
+  get armor(): number {
+    return GetPedArmour(this.ped);
+  }
+  set armor(v: number) {
+    SetPedArmour(this.ped, Math.max(0, Math.min(100, Math.round(v))));
+  }
+  get health(): number {
+    return GetEntityHealth(this.ped);
+  }
+  /** Gesundheit wird clientseitig gesetzt (kein Server-Setter in FiveM); Wert wird vom Client begrenzt. */
+  setHealth(v: number): void {
+    this.triggerEvent('iv:core:setHealth', Math.max(0, Math.min(200, Math.round(v))));
+  }
+
+  distanceTo(p: Vec3): number {
+    const a = this.position;
+    return Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z);
+  }
+
+  triggerEvent(name: string, ...args: unknown[]): void {
+    emitNet(name, this.id, ...args);
+  }
+
+  /** Ersatz für SetSharedData: replizierter State-Bag-Wert. */
+  setShared(key: string, value: unknown): void {
+    Player(this.src).state.set(key, value, true);
+  }
+  getShared<T = unknown>(key: string): T | undefined {
+    return Player(this.src).state[key] as T | undefined;
+  }
+
+  identifiers(): PlayerIdentifiers {
+    return parseIdentifiers(getPlayerIdentifiers(this.src));
+  }
+  tokens(): string[] {
+    return getPlayerTokens(this.src);
+  }
+
+  kick(reason = 'Du wurdest vom Server getrennt.'): void {
+    DropPlayer(this.src, reason);
+  }
+}
+
+/** Register aller verbundenen Spieler (Ersatz für NAPI.Pools.GetAllPlayers). */
+class PlayerRegistry {
+  private readonly byId = new Map<number, IvPlayer>();
+
+  get(id: number | string): IvPlayer {
+    const n = Number(id);
+    let p = this.byId.get(n);
+    if (!p) {
+      p = new IvPlayer(n);
+      this.byId.set(n, p);
+    }
+    return p;
+  }
+  find(id: number | string): IvPlayer | undefined {
+    return this.byId.get(Number(id));
+  }
+  remove(id: number | string): IvPlayer | undefined {
+    const p = this.byId.get(Number(id));
+    this.byId.delete(Number(id));
+    return p;
+  }
+  all(): IvPlayer[] {
+    return [...this.byId.values()];
+  }
+  byAccount(accountId: number): IvPlayer | undefined {
+    for (const p of this.byId.values()) if (p.accountId === accountId) return p;
+    return undefined;
+  }
+  /** Spieler im Umkreis (Ersatz für TriggerClientEventInRange). */
+  inRange(center: Vec3, range: number, dimension?: number): IvPlayer[] {
+    return this.all().filter((p) => (dimension === undefined || p.dimension === dimension) && p.distanceTo(center) <= range);
+  }
+}
+
+export const players = new PlayerRegistry();
