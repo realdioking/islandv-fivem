@@ -1,0 +1,259 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Queryable, Row, SqlParam } from '../src/server/core/db';
+
+/** ECO-03 Teil 2 – Öffnen, Ablegen, Geben, Verschieben mit nachgebildeten FiveM-Globals. */
+const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
+const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
+const coords = new Map<string, number[]>();
+const shared = new Map<string, Map<string, unknown>>();
+let ping = 30;
+
+const g = globalThis as Record<string, unknown>;
+Object.assign(g, {
+  on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
+  GetConvar: (_n: string, fb: string) => fb,
+  GetPlayerPed: (src: string) => Number(src),
+  GetPlayerName: () => 'Anzeige',
+  GetPlayerPing: () => ping,
+  GetVehiclePedIsIn: () => 0,
+  GetEntityCoords: (ped: number) => coords.get(String(ped)) ?? [0, 0, 0],
+  GetPlayerRoutingBucket: () => 0,
+  Player: (src: string) => {
+    if (!shared.has(String(src))) shared.set(String(src), new Map());
+    const m = shared.get(String(src))!;
+    return { state: { set: (k: string, v: unknown) => m.set(k, v) } };
+  },
+  source: 0,
+});
+
+const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+const fakeDb: Queryable = {
+  async query<T extends Row = Row>(): Promise<T[]> {
+    return [] as T[];
+  },
+  async execute(sql: string, params: readonly SqlParam[] = []) {
+    executed.push({ sql, params });
+    return { affectedRows: 1, insertId: 7 };
+  },
+};
+
+type Ch = import('../src/server/character/character').Character;
+let a: Ch;
+let b: Ch;
+let containers: typeof import('../src/server/inventory/containers');
+
+async function fire(src: number, name: string, ...args: unknown[]): Promise<void> {
+  g.source = src;
+  for (const h of handlers.get(name) ?? []) await h(...args);
+  await new Promise((r) => setTimeout(r, 0));
+}
+const to = (src: number, name: string) => emitted.filter((e) => e.target === src && e.name === name);
+const notes = (src: number) => to(src, 'notification_send').map((e) => JSON.parse(String(e.args[0])) as { text: string });
+const lastData = (src: number) => JSON.parse(String(to(src, 'inventory_setData').at(-1)!.args[0]));
+
+beforeAll(async () => {
+  (await import('../src/server/core/db')).setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  (await import('../src/server/inventory/catalog')).setItemCatalog([
+    { itemID: 1, name: 'Brot', weight: 0.5, usable: true, image: 'brot.png' },
+    { itemID: 2, name: 'Stein', weight: 4 },
+    { itemID: 22, name: 'Funkgerät', weight: 0.2 },
+    { itemID: 25, name: 'Tasche', weight: 1 },
+    { itemID: 238, name: 'Rucksack', weight: 2 },
+    { itemID: 375, name: 'Munition', weight: 0.1 },
+  ]);
+  containers = await import('../src/server/inventory/containers');
+  const chars = await import('../src/server/character/character');
+  const { players } = await import('../src/server/core/player');
+  (await import('../src/server/inventory')).registerInventory();
+  const mk = (src: number, first: string): Ch => {
+    const p = players.get(src);
+    p.accountId = src * 10;
+    p.accountName = 'Acc' + src;
+    p.data.set('adminlevel', 0);
+    coords.set(String(src), [0, 0, 0]);
+    const c = new chars.Character(p, p.accountId, src * 100);
+    c.firstname = first;
+    c.lastname = 'Test';
+    c.loaded = true;
+    chars.characters.set(p.accountId, c);
+    return c;
+  };
+  a = mk(1, 'Anna');
+  b = mk(2, 'Ben');
+});
+beforeEach(() => {
+  emitted.length = 0;
+  executed.length = 0;
+  ping = 30;
+  for (const c of [a, b]) {
+    c.inv.removeItems();
+    c.inv.removeBackpackItems();
+    c.itemUse = false;
+  }
+  coords.set('1', [0, 0, 0]);
+  coords.set('2', [1, 0, 0]);
+  containers.clearContainers();
+});
+
+describe('Öffnen und Aktualisieren', () => {
+  it('I öffnet das Inventar mit den Feldern des Bestands', async () => {
+    a.inv.addItem(1, 3);
+    a.moneyHand = 250;
+    await fire(1, 'press_i');
+    const show = to(1, 'window_show').at(-1)!;
+    expect(show.args[0]).toBe('Inventory');
+    const data = JSON.parse(String(show.args[1]));
+    expect(data.inventoryItems).toEqual([{ id: 1, image: 'brot.png', name: 'Brot', weight: 0.5, amount: 3, usable: true }]);
+    expect(data).toMatchObject({ maxInventoryWeight: 10, backpack: false, backpackItems: null, trunk: false, trunkItems: null, camperItems: [], money: 250, type: -1, ownInventory: true, accID: -1, giveItem: false, lootInv: false, lootItems: [] });
+    expect(to(1, 'mouse_set').at(-1)!.args).toEqual([true]);
+  });
+
+  it('Aktualisieren ohne Loot-Felder (refreshInventory), nicht bei hohem Ping oder Item-Benutzung', async () => {
+    await fire(1, 'inventory_requestData');
+    expect(lastData(1)).toMatchObject({ lootInv: false, lootItems: null });
+    emitted.length = 0;
+    ping = 200;
+    await fire(1, 'inventory_requestData');
+    ping = 30;
+    a.itemUse = true;
+    await fire(1, 'inventory_requestData');
+    expect(to(1, 'inventory_setData')).toHaveLength(0);
+  });
+
+  it('Item 375 erscheint je Stück mit Beweistext', async () => {
+    a.inv.addItem(375, 2);
+    await fire(1, 'inventory_requestData');
+    const items = lastData(1).inventoryItems;
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({ id: 375, amount: 1, ammoEvidence: 'Keine Beweisdaten.' });
+  });
+
+  it('Lager-Anbieter füllen ihre Felder; nur bei eigenem Inventar sichtbar', async () => {
+    containers.registerContainer({ key: 'trunk', source: 'Test', find: () => ({ items: [[2, 1]], maxWeight: 120, type: 55 }) });
+    await fire(1, 'inventory_requestData');
+    expect(lastData(1)).toMatchObject({ trunk: true, trunkMaxWeight: 120, type: 55 });
+    expect(lastData(1).trunkItems[0]).toMatchObject({ id: 2, amount: 1 });
+    await fire(1, 'inventory_requestData_other', 20);
+    expect(lastData(1)).toMatchObject({ trunk: false, trunkItems: null, trunkMaxWeight: 0, ownInventory: false, accID: 20 });
+  });
+});
+
+describe('Ablegen', () => {
+  it('wirft weg, protokolliert und meldet bei kompletter Menge', async () => {
+    a.inv.addItem(1, 3);
+    await fire(1, 'inventory_dropItems', 1, 1, 0, 0);
+    expect(a.inv.getItemAmount(1)).toBe(2);
+    await fire(1, 'inventory_dropItems', 1, 9, 0, 0);
+    expect(a.inv.hasItem(1)).toBe(false);
+    expect(notes(1).map((n) => n.text)).toEqual(['Du hast den Gegenstand weggeworfen!']);
+    expect(executed.filter((e) => e.sql.includes('log_itemdelete')).map((e) => e.params)).toEqual([
+      [100, 1, 1, 100, 1],
+      [100, 1, 2, 100, 1],
+    ]);
+  });
+
+  it('Rucksack mit Inhalt nicht ablegbar; ohne Rucksack wird dessen Inhalt geleert', async () => {
+    a.inv.addItem(238);
+    a.inv.addBackpackItem(1, 1);
+    await fire(1, 'inventory_dropItems', 238, 1, 0, 0);
+    expect(a.inv.hasItem(238)).toBe(true);
+    expect(notes(1).at(-1)!.text).toContain('solange sich noch Gegenstände darin befinden');
+  });
+
+  it('Funkgerät wegwerfen schaltet den Funk ab', async () => {
+    a.inv.addItem(22, 2);
+    await fire(1, 'inventory_dropItems', 22, 1, 0, 0);
+    expect(shared.get('1')!.get('funkKanal')).toBe(-1);
+    expect(to(1, 'stats_setFunk').at(-1)!.args).toEqual([false]);
+  });
+
+  it('Lager anderer Systeme ohne angemeldeten Platz: nichts passiert (SEC-27)', async () => {
+    await fire(1, 'inventory_dropItems', 1, 1, 2, 999);
+    expect(executed.some((e) => e.sql.includes('log_itemdelete'))).toBe(false);
+  });
+});
+
+describe('Geben', () => {
+  it('gibt an einen Spieler in der Nähe, mit Log und Meldungen', async () => {
+    a.inv.addItem(1, 3);
+    await fire(1, 'inventory_giveItem', 1, 2, 20);
+    expect([a.inv.getItemAmount(1), b.inv.getItemAmount(1)]).toEqual([1, 2]);
+    expect(notes(1).at(-1)!.text).toBe('Du hast 2x Brot übergeben!');
+    expect(notes(2).at(-1)!.text).toBe('Du hast 2x Brot erhalten!');
+    expect(executed.find((e) => e.sql.includes('log_itemsgiven'))!.params).toEqual(['Anna Test', 1, 2, 'Ben Test']);
+  });
+
+  it('zu weit weg oder nicht genug: nichts wird übertragen (SEC-28)', async () => {
+    a.inv.addItem(1, 1);
+    coords.set('2', [50, 0, 0]);
+    await fire(1, 'inventory_giveItem', 1, 1, 20);
+    expect(notes(1).at(-1)!.text).toBe('Du bist zu weit entfernt!');
+    coords.set('2', [1, 0, 0]);
+    await fire(1, 'inventory_giveItem', 1, 5, 20);
+    expect(b.inv.hasItem(1)).toBe(false);
+  });
+
+  it('Empfänger voll → Meldung, Rucksack wird genutzt', async () => {
+    a.inv.addItem(2, 2);
+    b.inv.addItem(2, 2); // 8 kg
+    await fire(1, 'inventory_giveItem', 2, 1, 20);
+    expect(notes(1).at(-1)!.text).toBe('Die Person kann nicht so viel tragen!');
+    b.inv.addItem(238);
+    await fire(1, 'inventory_giveItem', 2, 1, 20);
+    expect(b.inv.getBackpackItemAmount(2)).toBe(1);
+  });
+
+  it('während einer Item-Benutzung: Dupe-Meldung ans Team statt Übergabe', async () => {
+    a.inv.addItem(1, 1);
+    a.itemUse = true;
+    b.player.data.set('adminlevel', 3);
+    await fire(1, 'inventory_giveItem', 1, 1, 20);
+    expect(b.inv.hasItem(1)).toBe(false);
+    expect(notes(2).at(-1)!.text).toContain('hat versucht');
+    b.player.data.set('adminlevel', 0);
+  });
+});
+
+describe('Verschieben', () => {
+  it('Tasche → Rucksack und zurück, ohne Animation, mit Log', async () => {
+    a.inv.addItem(238);
+    a.inv.addItem(1, 4);
+    await fire(1, 'inventory_moveItem', 0, 1, 1, 3, 0);
+    expect([a.inv.getItemAmount(1), a.inv.getBackpackItemAmount(1)]).toEqual([1, 3]);
+    await fire(1, 'inventory_moveItem', 1, 0, 1, 3, 0);
+    expect([a.inv.getItemAmount(1), a.inv.getBackpackItemAmount(1)]).toEqual([4, 0]);
+    expect(to(1, 'player_working')).toHaveLength(0);
+    expect(executed.filter((e) => e.sql.includes('log_itemmove')).map((e) => e.params)).toEqual([
+      [100, 0, 1, 0, 1, 3],
+      [100, 1, 0, 0, 1, 3],
+    ]);
+  });
+
+  it('ohne Rucksack, zu schwer oder zu viel: nichts verschoben', async () => {
+    a.inv.addItem(1, 2);
+    await fire(1, 'inventory_moveItem', 0, 1, 1, 1, 0);
+    expect(notes(1).at(-1)!.text).toBe('Du hast kein Rucksack-Inventar!');
+    a.inv.addItem(238);
+    await fire(1, 'inventory_moveItem', 0, 1, 1, 5, 0);
+    expect(a.inv.getItemAmount(1)).toBe(2);
+    a.inv.addBackpackItem(2, 6); // 24 kg
+    await fire(1, 'inventory_moveItem', 0, 1, 1, 3, 0);
+    expect(notes(1).at(-1)!.text).toBe('So viel platz hast du nicht mehr!');
+  });
+
+  it('gesperrte Items und Ziele ohne System: nichts passiert', async () => {
+    a.inv.addItem(1, 1);
+    await fire(1, 'inventory_moveItem', 0, 2, 1, 1, 5);
+    await fire(1, 'inventory_moveItem', 0, 1, 212, 1, 0);
+    expect(a.inv.getItemAmount(1)).toBe(1);
+    expect(executed.some((e) => e.sql.includes('log_itemmove'))).toBe(false);
+  });
+
+  it('einzige Tasche lässt sich nicht aus der Tasche weglegen (Bestand)', async () => {
+    a.inv.addItem(238);
+    await fire(1, 'inventory_moveItem', 0, 1, 238, 1, 0);
+    expect(a.inv.hasItem(238)).toBe(true);
+  });
+});

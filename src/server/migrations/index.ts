@@ -99,4 +99,37 @@ const v003: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003];
+/**
+ * V004 – Fingerabdruck-Spalten (KNOWN_ISSUES DB-09).
+ * Der Code schreibt einen 8-stelligen Text (CharacterPoliceInformation.GenerateAndSetFingerprint) und ein Ablaufdatum,
+ * die Spalten sind im Dump FLOAT. Umgestellt wird nur, solange die Spalte leer ist (FLOAT-Werte wären ohnehin keine
+ * gültigen Fingerabdrücke); stehen Werte darin, nur mit islandv_migrate_structural=true nach einer Sicherung.
+ */
+const FLOAT_FIXES: readonly [table: string, column: string, definition: string][] = [
+  ['character_ammo_evidence', 'fingerprint', 'VARCHAR(16) NULL DEFAULT NULL'],
+  ['character_lspd_information', 'fingerprint', 'VARCHAR(16) NULL DEFAULT NULL'],
+  ['character_lspd_information', 'fingerprint_expires_at', 'DATETIME NULL DEFAULT NULL'],
+];
+const v004: Migration = {
+  version: 4,
+  name: 'fingerprint_types',
+  async up(ctx) {
+    for (const [table, column, definition] of FLOAT_FIXES) {
+      const r = await ctx.db.query<{ t: string }>(
+        'SELECT DATA_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1',
+        [table, column],
+      );
+      const type = String(r[0]?.t ?? '').toLowerCase();
+      if (type !== 'float' && type !== 'double') continue; // fehlt oder schon richtig
+      const filled = await ctx.db.query<{ n: number }>(`SELECT COUNT(${ident(column)}) AS n FROM ${ident(table)}`);
+      const n = Number(filled[0]?.n ?? 0);
+      if (n > 0 && !ctx.allowStructural) {
+        throw new Error(`${table}.${column} enthält ${n} Werte. Backup erstellen und mit islandv_migrate_structural=true erneut starten.`);
+      }
+      await ctx.db.execute(`ALTER TABLE ${ident(table)} MODIFY COLUMN ${ident(column)} ${definition}`);
+      ctx.log(`Spalte ${table}.${column} von ${type} auf ${definition.split(' ')[0]} umgestellt`);
+    }
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004];

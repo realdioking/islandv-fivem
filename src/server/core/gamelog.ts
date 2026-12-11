@@ -31,3 +31,23 @@ export function logKeypress(characterId: number, key: string, testServer = GetCo
   if (testServer) return;
   fire('INSERT INTO `log_keypresss` (`characterID`, `pressedKey`) VALUES (?, ?)', [characterId, key]);
 }
+
+/** Log.logItemDelete – `iA` ist Charakter-, Fahrzeug- oder Fraktions-ID des Behälters. */
+export function logItemDelete(characterId: number, itemId: number, amount: number, iA: number, isPlayer: boolean): void {
+  fire('INSERT INTO `log_itemdelete` (`characterID`, `itemID`, `amount`, `iA`, `isPlayer`) VALUES (?, ?, ?, ?, ?)', [characterId, itemId, amount, iA, isPlayer ? 1 : 0]);
+}
+
+/** Log.logItemGive */
+export function logItemGive(characterId: number, itemId: number, amount: number, givenCharacterId: number): void {
+  fire('INSERT INTO `log_itemgive` (`characterID`, `itemID`, `amount`, `givenCharacterID`) VALUES (?, ?, ?, ?)', [characterId, itemId, amount, givenCharacterId]);
+}
+
+/** Log.logItemsGiven (Namen statt IDs) */
+export function logItemsGiven(characterName: string, itemId: number, amount: number, givenCharacterName: string): void {
+  fire('INSERT INTO `log_itemsgiven` (`characterName`, `itemID`, `amount`, `givenCharacterName`) VALUES (?, ?, ?, ?)', [characterName, itemId, amount, givenCharacterName]);
+}
+
+/** Log.logItemMove – Inventar-Nummern wie inventory_moveItem, `iaID` = typeID */
+export function logItemMove(charId: number, fromInventory: number, toInventory: number, itemId: number, amount: number, iaId: number): void {
+  fire('INSERT INTO `log_itemmove` (`charID`, `fromInventory`, `toInventory`, `iaID`, `itemID`, `amount`) VALUES (?, ?, ?, ?, ?, ?)', [charId, fromInventory, toInventory, iaId, itemId, amount]);
+}

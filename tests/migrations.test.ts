@@ -53,7 +53,7 @@ describe('Migrationen', () => {
 
   it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
     const db = dumpLike();
-    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3]);
+    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4]);
     expect(db.tables.get('account')!.cols.has('password_v2')).toBe(true);
     expect(db.tables.get('character_weapons')!.cols.has('isDuty')).toBe(true);
     expect(db.tables.has('fraction_laboratory_legacy')).toBe(true);
@@ -105,5 +105,34 @@ describe('V003 Knast-Gründe als Text', () => {
     const { ctx, executed } = ctxFor({ adminJailReason: 'text' });
     await v003.up(ctx);
     expect(executed).toEqual(['ADD account.cpjailReason']);
+  });
+});
+
+describe('V004 Fingerabdruck-Spalten', () => {
+  const v004 = MIGRATIONS.find((m) => m.version === 4)!;
+  const run = async (filled: number, allow: boolean) => {
+    const executed: string[] = [];
+    const db: Queryable = {
+      async query<T extends Row = Row>(sql: string, p: readonly SqlParam[] = []): Promise<T[]> {
+        if (sql.includes('information_schema')) return (p[1] === 'fingerprint_expires_at' ? [{ t: 'datetime' }] : [{ t: 'float' }]) as unknown as T[];
+        return [{ n: filled }] as unknown as T[];
+      },
+      async execute(sql: string) {
+        executed.push(sql);
+        return { affectedRows: 0, insertId: 0 };
+      },
+    };
+    await v004.up({ db, allowStructural: allow, log: () => undefined, tableExists: async () => true, columnExists: async () => true, rowCount: async () => 0, addColumnIfMissing: async () => false });
+    return executed;
+  };
+  it('stellt leere FLOAT-Spalten um, richtige bleiben', async () => {
+    expect(await run(0, false)).toEqual([
+      'ALTER TABLE `character_ammo_evidence` MODIFY COLUMN `fingerprint` VARCHAR(16) NULL DEFAULT NULL',
+      'ALTER TABLE `character_lspd_information` MODIFY COLUMN `fingerprint` VARCHAR(16) NULL DEFAULT NULL',
+    ]);
+  });
+  it('bricht bei vorhandenen Werten ohne Freigabe ab', async () => {
+    await expect(run(2, false)).rejects.toThrow(/2 Werte/);
+    expect(await run(2, true)).toHaveLength(2);
   });
 });

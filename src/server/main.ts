@@ -15,7 +15,7 @@ import { registerKeypress } from './keypress';
 import { registerAdminSystem } from './admin';
 import { registerStateBagGuard } from './core/statebag-guard';
 import { registerWorldEntities } from './core/world-entities';
-import { loadItemCatalog } from './inventory/catalog';
+import { loadItemCatalog, registerInventory } from './inventory';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -45,6 +45,7 @@ async function start(): Promise<void> {
   registerChatSystem();
   registerKeypress();
   registerAdminSystem();
+  registerInventory();
 
   on('playerJoining', () => {
     players.get(source);

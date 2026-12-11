@@ -1,0 +1,204 @@
+import { arg } from '../../shared/validation';
+import { playAnimation, stopAnimation } from '../character/animation';
+import { characterOf, characters, type Character } from '../character/character';
+import { hooks } from '../core/hooks';
+import { onClient } from '../core/events';
+import { logItemMove, logItemsGiven, logKeypress } from '../core/gamelog';
+import { notify } from '../core/notify';
+import { isConnected, type IvPlayer } from '../core/player';
+import { evidenceOf, forgetAmmoEvidence, loadAmmoEvidence, transferAmmoEvidence } from './ammo-evidence';
+import { itemDef } from './catalog';
+import { ITEM_RADIO, itemLeftPocket, radioOffAfterMove, radioOffIfLast } from './item-effects';
+import { Inv, inventorySlot, type MoveContext } from './slots';
+import { buildInventory, ITEM_AMMO_EVIDENCE } from './view';
+
+/**
+ * ECO-03 Inventar – Events aus RemoteEvent/Inventory/InventoryEvent.cs und RemoteEvent/Keypress/PressIEvent.cs.
+ * Teil 2: Öffnen, Aktualisieren, Ablegen, Geben, Verschieben (Tasche/Rucksack; weitere Plätze über slots.ts).
+ * Item-Benutzung (inventory_useItem, Objects/Items/*.cs) folgt als eigener Abschnitt.
+ */
+export { loadItemCatalog } from './catalog';
+
+/** player.Ping-Grenzen des Bestands (Schutz gegen Dupes bei Lag) */
+const PING_LIMIT = 120;
+const PING_LIMIT_MOVE = 399;
+const tooLaggy = (p: IvPlayer, limit = PING_LIMIT) => GetPlayerPing(String(p.id)) > limit;
+
+/** Tasche ↔ Rucksack ↔ Handschuhfach ohne Animation (Bestand) */
+const QUIET_MOVES = new Set(['0>1', '1>0', '1>12', '0>12', '12>0', '12>1']);
+
+const ITEM_POLICE_ONLY = 227; // nur Fraktion 3
+const ITEM_NOT_MOVABLE = 212;
+
+/** Inventory.getInventory → window_show "Inventory" */
+export async function openInventory(p: IvPlayer, c: Character, ownInv = true, accID = -1): Promise<void> {
+  const json = await buildInventory(p, c, { ownInv, accID, giveItem: false, includeLoot: true });
+  if (!isConnected(p)) return;
+  p.triggerEvent('window_show', 'Inventory', JSON.stringify(json));
+  p.triggerEvent('mouse_set', true);
+}
+
+/** InventoryEvent.refreshInventory → inventory_setData (der Client übernimmt es nur bei offenem Inventar) */
+export async function refreshInventory(p: IvPlayer, ownInv = true, accID = -1, giveItem = false): Promise<void> {
+  const c = characterOf(p);
+  if (!c) return;
+  const json = await buildInventory(p, c, { ownInv, accID, giveItem, includeLoot: false });
+  if (isConnected(p)) p.triggerEvent('inventory_setData', JSON.stringify(json));
+}
+
+function pickupAnimation(c: Character, ignoreItemUse = false): void {
+  if (GetVehiclePedIsIn(c.player.ped, false) !== 0) return;
+  playAnimation(c, 'anim@mp_snowball', 'pickup_snowball', { flag: 15, duration: 1500, freeze: true, ignoreitemuse: ignoreItemUse });
+  setTimeout(() => stopAnimation(c), 1500);
+}
+
+/** inventory_moveItem: Ziel prüfen → aus Quelle nehmen → ins Ziel legen */
+export function moveItem(p: IvPlayer, c: Character, oldInv: number, newInv: number, itemId: number, amount: number, typeId: number): boolean {
+  if (itemId === ITEM_NOT_MOVABLE || amount <= 0) return false;
+  if (itemId === ITEM_POLICE_ONLY && c.fractionId !== 3) return false;
+  if (c.itemUse) return false;
+  const ctx: MoveContext = { p, c, oldInv, newInv, itemId, amount, typeId, weight: amount * (itemDef(itemId)?.weight ?? 0) };
+  const target = inventorySlot(newInv);
+  const source = inventorySlot(oldInv);
+  if (!target?.accept || !target.put || !source?.release) return false;
+  if (!target.accept(ctx)) return false;
+  const result = source.release(ctx);
+  if (result === 'abort') {
+    void refreshInventory(p);
+    return false;
+  }
+  if (result === 'ok') {
+    if (oldInv === Inv.Pocket) {
+      itemLeftPocket(c, itemId);
+      if (itemId === ITEM_RADIO) radioOffAfterMove(c);
+    }
+    target.put(ctx);
+    if (!QUIET_MOVES.has(`${oldInv}>${newInv}`)) {
+      playAnimation(c, 'anim@mp_snowball', 'pickup_snowball', { flag: 15, duration: 1500, freeze: true, ignoreitemuse: true });
+      p.triggerEvent('player_working', true);
+      setTimeout(() => p.triggerEvent('player_working', false), 1500);
+    }
+    logItemMove(c.characterId, oldInv, newInv, itemId, amount, typeId);
+  }
+  void refreshInventory(p);
+  return result === 'ok';
+}
+
+/** inventory_giveItem: aus der eigenen Tasche an einen Spieler in der Nähe */
+export async function giveItem(p: IvPlayer, c: Character, itemId: number, amount: number, accID: number): Promise<void> {
+  if (amount <= 0 || GetVehiclePedIsIn(p.ped, false) !== 0) return;
+  if (itemId === ITEM_RADIO) radioOffIfLast(c);
+  const target = characters.get(accID);
+  if (!target || target.pedId !== 0) return;
+  const name = itemDef(itemId)?.name ?? '';
+  if (c.itemUse) {
+    // Dupe-Versuch: Teammitglieder mit Teamchat informieren (Bestand)
+    const text = `${c.firstname} ${c.lastname}(${p.accountName ?? ''}) hat versucht ${target.firstname} ${target.lastname}(${target.player.accountName ?? ''}) ${amount}x${name} zu geben!`;
+    for (const t of characters.values()) if (Number(t.player.data.get('adminlevel') ?? 0) >= 3 && t.toggleChat) notify(t.player, 'red', 'Dupe', text, 30);
+    return;
+  }
+  if (c.cuffed || c.policeCuffed) return;
+  // SEC-28: der Bestand prüfte keine Entfernung – Geben ging an jeden Account-ID auf der Karte
+  if (target.player === p || p.distanceTo(target.player.position) > 3 || p.dimension !== target.player.dimension) {
+    notify(p, 'red', 'Distanz', 'Du bist zu weit entfernt!');
+    return;
+  }
+  const have = c.inv.getItemAmount(itemId);
+  if (have <= 0 || have - amount < 0) return; // Bestand: nur wenn genug da ist (sonst still)
+  const weight = (itemDef(itemId)?.weight ?? 0) * amount;
+  let accepted = false;
+  if (target.inv.canPossessItemInMain(itemId, amount) && target.inv.getInventoryWeight() + weight <= target.inv.getMaxInventoryWeight()) {
+    target.inv.items.add(itemId, amount);
+    accepted = true;
+  } else if (target.inv.hasBackpack() && target.inv.getBackpackWeight() + weight <= target.inv.getBackPackSize()) {
+    target.inv.backpackItems.add(itemId, amount);
+    accepted = true;
+  }
+  if (!accepted) {
+    notify(p, 'red', 'Inventar', 'Die Person kann nicht so viel tragen!');
+    return;
+  }
+  if (itemId === ITEM_AMMO_EVIDENCE) await transferAmmoEvidence(c.characterId, target.characterId, amount);
+  c.inv.takeItem(itemId, amount);
+  itemLeftPocket(c, itemId);
+  if (GetVehiclePedIsIn(p.ped, false) === 0) {
+    playAnimation(c, 'mp_common', 'givetake1_a', { flag: 15, duration: 1500, freeze: true });
+    setTimeout(() => stopAnimation(c), 1500);
+  }
+  logItemsGiven(c.fullName, itemId, amount, target.fullName);
+  void refreshInventory(p, true, accID, true);
+  notify(p, 'green', 'Inventar', `Du hast ${amount}x ${name} übergeben!`);
+  notify(target.player, 'green', 'Inventar', `Du hast ${amount}x ${name} erhalten!`);
+}
+
+/** inventory_dropItems: invID 0 Tasche, 1 Rucksack, 2 Kofferraum, 3 Fraktionslager (über slots.ts) */
+export function dropItem(p: IvPlayer, c: Character, itemId: number, amount: number, invID: number, typeId: number): void {
+  if (amount <= 0 || c.cuffed || c.policeCuffed) return;
+  const slot = inventorySlot(invID);
+  if (slot?.drop?.(p, c, itemId, amount, typeId)) pickupAnimation(c);
+  void refreshInventory(p, true, -1, false);
+}
+
+export function registerInventory(): void {
+  // I – Inventar öffnen (PressIEvent.cs)
+  onClient('press_i', [], async (p) => {
+    const c = characterOf(p);
+    if (!c || c.itemUse) return;
+    logKeypress(c.characterId, 'I');
+    await openInventory(p, c);
+  });
+
+  onClient(
+    'inventory_requestData',
+    [],
+    async (p) => {
+      if (tooLaggy(p)) return;
+      const c = characterOf(p);
+      if (!c || c.itemUse) return;
+      await refreshInventory(p);
+    },
+    { cost: 1 },
+  );
+  onClient('inventory_requestData_other', [arg.int(-1)] as const, async (p, accID) => {
+    if (!tooLaggy(p)) await refreshInventory(p, false, accID);
+  });
+  onClient('inventory_requestData_give', [arg.int(-1)] as const, async (p, accID) => {
+    if (!tooLaggy(p)) await refreshInventory(p, true, accID, true);
+  });
+
+  onClient('inventory_dropItems', [arg.int(0), arg.int(), arg.int(0, 99), arg.int()] as const, (p, itemId, amount, invID, typeId) => {
+    if (tooLaggy(p)) return;
+    const c = characterOf(p);
+    if (c) dropItem(p, c, itemId, amount, invID, typeId);
+  });
+
+  onClient('inventory_giveItem', [arg.int(0), arg.int(), arg.int()] as const, async (p, itemId, amount, accID) => {
+    if (tooLaggy(p)) return;
+    const c = characterOf(p);
+    if (c) await giveItem(p, c, itemId, amount, accID);
+  });
+
+  onClient('inventory_moveItem', [arg.int(0, 99), arg.int(0, 99), arg.int(0), arg.int(), arg.int()] as const, (p, oldInv, newInv, itemId, amount, typeId) => {
+    if (tooLaggy(p, PING_LIMIT_MOVE)) return;
+    const c = characterOf(p);
+    if (c) moveItem(p, c, oldInv, newInv, itemId, amount, typeId);
+  });
+
+  // Beweise beim Charakterladen; Menge 375 an die Zahl der Beweise angleichen (loadCharacterAmmoEvidence)
+  hooks.characterLoaded.add('ammoEvidence', async (p) => {
+    const c = characterOf(p);
+    if (!c) return;
+    const n = await loadAmmoEvidence(c.characterId);
+    if (n > 0 && c.inv.items.has(ITEM_AMMO_EVIDENCE) && c.inv.getItemAmount(ITEM_AMMO_EVIDENCE) !== n) {
+      c.inv.items.take(ITEM_AMMO_EVIDENCE, c.inv.getItemAmount(ITEM_AMMO_EVIDENCE));
+      c.inv.items.add(ITEM_AMMO_EVIDENCE, n);
+    }
+  });
+  // Beweise des Charakters freigeben (Bestand behielt sie dauerhaft im Speicher); offene Schreibvorgänge abwarten
+  hooks.playerLeaving.add('inventory', async (p) => {
+    const c = characterOf(p);
+    if (!c) return;
+    if (evidenceOf(c.characterId).length) forgetAmmoEvidence(c.characterId);
+    await c.inv.flush();
+  });
+}
