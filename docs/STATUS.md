@@ -161,6 +161,7 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | 11.12.2026 | Makler/Export Serverstart ohne Fehler | OK |
 | – | Makler/Export im Spiel | **nicht ausgeführt** |
 | 12.12.2026 | WRL-03: 10 Tests (Türgruppe per L, Rechte, Login-Daten, Schweißbrenner/BUG-69, Dietrich mit Meldung und Fesseln, Jumppoint E/L mit BUG-68, IPL-Jumppoint, Laden). Gesamtlauf, SQL-Prüfung 652 | 346/346, SQL 0 Fehler |
+| 12.12.2026 | WRL-03 Serverstart: „Türen geladen (439)“, „Jumppoints (21), mit IPL (1), Blips (11), Map-Objekte (13), Peds (75)“, ohne Fehler | OK |
 | – | WRL-03 im Spiel (Türen sichtbar zu/auf, Peds, Blips, Map-Objekte, Arcade) | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |
 | – | PLY-05 im Spiel (X-Menü öffnen/auswählen, Festnehmen von hinten, Ausweise, Geld geben, Durchsuchen, Tragen/Absetzen, Sack, Tattoo) | **nicht ausgeführt** |
