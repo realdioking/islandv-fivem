@@ -33,6 +33,8 @@ import { registerBroker } from './housing/broker';
 import { loadDoors, registerDoors } from './world/doors';
 import { loadPlaces, registerPlaces } from './world/places';
 import { registerClock } from './world/clock';
+import { loadClothes, registerClothes } from './appearance/clothes';
+import { loadStudios, registerStudios } from './appearance/studios';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -64,6 +66,8 @@ async function start(): Promise<void> {
   await loadStorages(db);
   await loadDoors(db);
   await loadPlaces(db);
+  await loadClothes(db);
+  await loadStudios(db);
 
   // Systeme zuerst registrieren: ihre playerDropped-Handler laufen vor dem Entfernen aus dem Register.
   registerStateBagGuard();
@@ -88,6 +92,8 @@ async function start(): Promise<void> {
   registerDoors();
   registerPlaces();
   registerClock();
+  registerClothes();
+  registerStudios();
 
   on('playerJoining', () => {
     players.get(source);

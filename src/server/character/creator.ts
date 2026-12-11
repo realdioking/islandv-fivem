@@ -53,11 +53,20 @@ function editMode(p: IvPlayer): AppearanceEditMode | undefined {
   return p.data.get(EDIT_KEY) as AppearanceEditMode | undefined;
 }
 
+/** Friseur (WRL-05): merkt sich die Auswahl, statt das Aussehen sofort zu ändern (Zahlung erst danach). */
+export type BarberEditSink = (name: string, p: IvPlayer, c: Character, args: unknown[]) => void;
+let barberSink: BarberEditSink | undefined;
+export function setBarberEditSink(fn: BarberEditSink): void {
+  barberSink = fn;
+}
+
 /** Handler, der nur während einer Aussehens-Bearbeitung läuft. */
 function onEdit<S extends readonly ArgSpec<unknown>[]>(name: string, specs: S, fn: (p: IvPlayer, c: Character, ...a: any[]) => void): void {
   onClient(name, specs, (p, ...args) => {
     const c = characterOf(p);
-    if (!c || !editMode(p)) return;
+    const mode = editMode(p);
+    if (!c || !mode) return;
+    if (mode === 'barber') return barberSink?.(name, p, c, args as unknown[]);
     fn(p, c, ...(args as unknown[]));
   });
 }
@@ -290,7 +299,13 @@ export function registerCharacterCreator(): void {
   // CharacterEvent.cs
   onClient('character_setskin', [], (p) => {
     const c = characterOf(p);
-    if (c) applySkin(p, c);
+    if (!c) return;
+    // Friseur abgebrochen (Barber.vue schließt mit character_setskin): Auswahl verwerfen
+    if (editMode(p) === 'barber') {
+      barberSink?.('cancel', p, c, []);
+      endAppearanceEdit(p);
+    }
+    applySkin(p, c);
   });
 
   onClient('character_setskin_other', [arg.int(1)] as const, (p, accId) => {
