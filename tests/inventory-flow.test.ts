@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 
 /** ECO-03 Teil 2 – Öffnen, Ablegen, Geben, Verschieben mit nachgebildeten FiveM-Globals. */
@@ -17,6 +17,7 @@ Object.assign(g, {
   GetPlayerPed: (src: string) => Number(src),
   GetPlayerName: () => 'Anzeige',
   GetPlayerPing: () => ping,
+  GetEntityHealth: () => 200,
   GetVehiclePedIsIn: () => 0,
   GetEntityCoords: (ped: number) => coords.get(String(ped)) ?? [0, 0, 0],
   GetPlayerRoutingBucket: () => 0,
@@ -62,6 +63,9 @@ beforeAll(async () => {
     { itemID: 25, name: 'Tasche', weight: 1 },
     { itemID: 238, name: 'Rucksack', weight: 2 },
     { itemID: 375, name: 'Munition', weight: 0.1 },
+    { itemID: 30, name: 'Burger', weight: 0.3, type_id: 1, value_one: '40' },
+    { itemID: 31, name: 'Bier', weight: 0.5, type_id: 2, value_one: '10', value_two: '1,5' },
+    { itemID: 32, name: 'Wasser', weight: 0.5, type_id: 2, value_one: 'x', value_two: ' ' },
   ]);
   containers = await import('../src/server/inventory/containers');
   const chars = await import('../src/server/character/character');
@@ -255,5 +259,75 @@ describe('Verschieben', () => {
     a.inv.addItem(238);
     await fire(1, 'inventory_moveItem', 0, 1, 238, 1, 0);
     expect(a.inv.hasItem(238)).toBe(true);
+  });
+});
+
+describe('Benutzen: Essen und Trinken', () => {
+  const now = async (src: number, name: string, ...args: unknown[]) => {
+    g.source = src;
+    for (const h of handlers.get(name) ?? []) await h(...args);
+  };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    a.foodLevel = 50;
+    a.thirstLevel = 50;
+    a.drunkLevel = 0;
+    a.task = 0;
+    a.dead = false;
+    a.animation = false;
+    shared.get('1')?.clear();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('Essen: 4 s Animation, dann +value_one, Item weg, Log, Meldung', async () => {
+    a.inv.addItem(30, 2);
+    await now(1, 'inventory_useItem', 30);
+    expect(a.itemUse).toBe(true);
+    expect(to(1, 'progress_value').at(-1)!.args).toEqual([4]);
+    expect(a.inv.getItemAmount(30)).toBe(2);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(a.foodLevel).toBe(90);
+    expect(a.inv.getItemAmount(30)).toBe(1);
+    expect(to(1, 'stats_setHealthLevel').at(-1)!.args).toEqual([90, 50]);
+    expect(notes(1).at(-1)!.text).toBe('Du hast was gegessen!');
+    expect(executed.find((e) => e.sql.includes('log_itemuse'))!.params).toEqual([100, 30]);
+    expect(a.itemUse).toBe(false);
+  });
+
+  it('Essen: höchstens 100; während einer Benutzung gesperrt', async () => {
+    a.foodLevel = 80;
+    a.inv.addItem(30, 2);
+    await now(1, 'inventory_useItem', 30);
+    await now(1, 'inventory_useItem', 30);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect([a.foodLevel, a.inv.getItemAmount(30)]).toEqual([100, 1]);
+  });
+
+  it('Trinken: Durst, Alkohol mit Komma, Rückfallwerte bei ungültigen Werten', async () => {
+    a.inv.addItem(31, 1);
+    a.inv.addItem(32, 1);
+    await now(1, 'inventory_useItem', 31);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect([a.thirstLevel, a.drunkLevel]).toEqual([60, 1.5]);
+    expect(notes(1).at(-1)!.text).toBe('Du hast was getrunken!');
+    await now(1, 'inventory_useItem', 32);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect([a.thirstLevel, a.drunkLevel]).toEqual([85, 1.5]);
+  });
+
+  it('Abbruch: tot nach Start → kein Effekt, Item bleibt', async () => {
+    a.inv.addItem(30, 1);
+    await now(1, 'inventory_useItem', 30);
+    a.dead = true;
+    await vi.advanceTimersByTimeAsync(4000);
+    expect([a.foodLevel, a.inv.getItemAmount(30)]).toEqual([50, 1]);
+  });
+
+  it('nicht vorhandenes Item oder Custom-Typ: nichts passiert', async () => {
+    await now(1, 'inventory_useItem', 30);
+    a.inv.addItem(2, 1); // Typ 0 ohne Verhalten
+    await now(1, 'inventory_useItem', 2);
+    expect(a.itemUse).toBe(false);
+    expect(executed.some((e) => e.sql.includes('log_itemuse'))).toBe(false);
   });
 });

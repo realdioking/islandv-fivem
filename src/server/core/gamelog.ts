@@ -51,3 +51,8 @@ export function logItemsGiven(characterName: string, itemId: number, amount: num
 export function logItemMove(charId: number, fromInventory: number, toInventory: number, itemId: number, amount: number, iaId: number): void {
   fire('INSERT INTO `log_itemmove` (`charID`, `fromInventory`, `toInventory`, `iaID`, `itemID`, `amount`) VALUES (?, ?, ?, ?, ?, ?)', [charId, fromInventory, toInventory, iaId, itemId, amount]);
 }
+
+/** Log.logItemuse */
+export function logItemUse(characterId: number, itemId: number): void {
+  fire('INSERT INTO `log_itemuse` (`characterID`, `itemID`) VALUES (?, ?)', [characterId, itemId]);
+}

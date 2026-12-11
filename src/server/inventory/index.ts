@@ -11,11 +11,12 @@ import { itemDef } from './catalog';
 import { ITEM_RADIO, itemLeftPocket, radioOffAfterMove, radioOffIfLast } from './item-effects';
 import { Inv, inventorySlot, type MoveContext } from './slots';
 import { buildInventory, ITEM_AMMO_EVIDENCE } from './view';
+import { registerItemUseSystem } from './use';
 
 /**
  * ECO-03 Inventar – Events aus RemoteEvent/Inventory/InventoryEvent.cs und RemoteEvent/Keypress/PressIEvent.cs.
  * Teil 2: Öffnen, Aktualisieren, Ablegen, Geben, Verschieben (Tasche/Rucksack; weitere Plätze über slots.ts).
- * Item-Benutzung (inventory_useItem, Objects/Items/*.cs) folgt als eigener Abschnitt.
+ * Item-Benutzung: use/ (inventory_useItem, Objects/Items/*.cs).
  */
 export { loadItemCatalog } from './catalog';
 
@@ -140,6 +141,8 @@ export function dropItem(p: IvPlayer, c: Character, itemId: number, amount: numb
 }
 
 export function registerInventory(): void {
+  registerItemUseSystem();
+
   // I – Inventar öffnen (PressIEvent.cs)
   onClient('press_i', [], async (p) => {
     const c = characterOf(p);

@@ -1,0 +1,29 @@
+import { arg } from '../../../shared/validation';
+import { characterOf } from '../../character/character';
+import { onClient } from '../../core/events';
+import { refreshInventory } from '..';
+import { registerFood } from './food';
+import { dispatchItemUse } from './registry';
+
+/**
+ * inventory_useItem (InventoryEvent.cs). Die Typen melden sich in ihren Dateien an; Schweißbrenner 66 am Labor
+ * hängt sich mit dem Labor-System per interceptItemUse davor.
+ */
+export { interceptItemUse, registerItemType, registerItemUse } from './registry';
+
+/** Im Fahrzeug benutzbar (Bestand) */
+const USABLE_IN_VEHICLE = new Set([76, 64, 96, 205, 206, 211, 277, 317, 66]);
+
+export function registerItemUseSystem(): void {
+  registerFood();
+
+  onClient('inventory_useItem', [arg.int(0)] as const, async (p, itemId) => {
+    if (GetPlayerPing(String(p.id)) > 120) return;
+    if (GetVehiclePedIsIn(p.ped, false) !== 0 && !USABLE_IN_VEHICLE.has(itemId)) return;
+    const c = characterOf(p);
+    if (!c || c.itemUse || c.cuffed) return;
+    if (c.inv.getItemAmount(itemId) < 1) return;
+    await dispatchItemUse(p, c, itemId);
+    await refreshInventory(p);
+  });
+}
