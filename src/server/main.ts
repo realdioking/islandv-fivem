@@ -12,8 +12,8 @@ import { registerCharacterLifecycle } from './character/lifecycle';
 import { registerCharacterCreator } from './character/creator';
 import { registerChatSystem } from './chat';
 import { registerKeypress } from './keypress';
-import { registerJail } from './admin/jail';
-import { registerAdminTools } from './admin/tools';
+import { registerAdminSystem } from './admin';
+import { registerStateBagGuard } from './core/statebag-guard';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -32,13 +32,13 @@ async function start(): Promise<void> {
   log.info(applied.length ? `Migrationen angewendet: ${applied.join(', ')}` : 'Datenbankschema aktuell');
 
   // Systeme zuerst registrieren: ihre playerDropped-Handler laufen vor dem Entfernen aus dem Register.
+  registerStateBagGuard();
   registerLogin();
   registerCharacterLifecycle();
   registerCharacterCreator();
   registerChatSystem();
   registerKeypress();
-  registerJail();
-  registerAdminTools();
+  registerAdminSystem();
 
   on('playerJoining', () => {
     players.get(source);

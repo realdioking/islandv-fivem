@@ -32,7 +32,9 @@ export function onClient<S extends readonly ArgSpec<unknown>[]>(
   const { requireLogin = true, requireExpectation = false, cost = 1 } = opts;
   onNet(name, async (...raw: unknown[]) => {
     const src = source;
-    const player = players.get(src);
+    // Kein Anlegen hier: Events nach playerDropped dürfen keinen neuen Registereintrag erzeugen.
+    const player = players.find(src);
+    if (!player) return;
     if (!limiter.take(`${src}:${name}`, cost)) {
       log.warn(`Ratenlimit: ${name} von Spieler ${src}`);
       return;

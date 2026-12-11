@@ -89,9 +89,20 @@ export class IvPlayer {
     emitNet(name, this.id, ...args);
   }
 
-  /** Ersatz für SetSharedData: replizierter State-Bag-Wert. */
+  /** Vom Server gesetzte State-Bag-Werte – maßgeblich für den Schutz in core/statebag-guard.ts. */
+  private readonly sharedValues = new Map<string, unknown>();
+
+  /** Ersatz für SetSharedData: replizierter State-Bag-Wert. Nur der Server darf ihn ändern. */
   setShared(key: string, value: unknown): void {
+    this.sharedValues.set(key, value);
     Player(this.src).state.set(key, value, true);
+  }
+  /** Zuletzt vom Server gesetzter Wert (undefined = nie gesetzt). */
+  serverShared(key: string): unknown {
+    return this.sharedValues.get(key);
+  }
+  ownsShared(key: string): boolean {
+    return this.sharedValues.has(key);
   }
   getShared<T = unknown>(key: string): T | undefined {
     return Player(this.src).state[key] as T | undefined;
@@ -144,3 +155,8 @@ class PlayerRegistry {
 }
 
 export const players = new PlayerRegistry();
+
+/** Noch verbunden (gleiches Objekt im Register)? Nach jedem await prüfen, bevor Zustand angelegt wird. */
+export function isConnected(p: IvPlayer): boolean {
+  return players.find(p.id) === p;
+}

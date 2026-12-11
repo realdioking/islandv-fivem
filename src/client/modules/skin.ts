@@ -78,9 +78,18 @@ function applyRemote(serverId: number): void {
   appliedPed.set(serverId, ped);
 }
 
+/**
+ * Skin-Events laufen nacheinander: ein Modellwechsel lädt asynchron, nachfolgende Kleidung/Props/Teleports
+ * müssen auf den neuen Ped wirken (RAGE setzte synchron).
+ */
+let queue: Promise<void> = Promise.resolve();
+const inOrder = <A extends unknown[]>(fn: (...a: A) => void | Promise<void>) => (...a: A) => {
+  queue = queue.then(() => fn(...a)).catch((e) => console.error('[skin]', e));
+};
+
 export function initSkin(): void {
-  onEvent('iv:skin:apply', async (payload: string) => {
-    let data: { model?: number; appearance?: Appearance };
+  onEvent('iv:skin:apply', inOrder(async (payload: string) => {
+    let data: { model?: number; appearance?: Appearance; at?: { x: number; y: number; z: number; heading?: number } };
     try {
       data = JSON.parse(String(payload));
     } catch {
@@ -90,16 +99,21 @@ export function initSkin(): void {
     // Bestand: 250 ms nach dem Modellwechsel wurde das Aussehen gesetzt.
     const ped = await ensureModel(data.model);
     if (data.appearance) applyAppearance(ped, data.appearance);
-  });
+    // Teleport nach dem Modellwechsel: der neue Ped entsteht am Ort des alten.
+    if (data.at) {
+      SetEntityCoords(ped, data.at.x, data.at.y, data.at.z, false, false, false, false);
+      if (typeof data.at.heading === 'number') SetEntityHeading(ped, data.at.heading);
+    }
+  }));
 
-  onEvent('iv:skin:component', (component: number, drawable: number, texture: number) => {
+  onEvent('iv:skin:component', inOrder((component: number, drawable: number, texture: number) => {
     SetPedComponentVariation(PlayerPedId(), Number(component), Number(drawable), Number(texture), 2);
-  });
+  }));
   // player.SetAccessories(slot, drawable, texture) – drawable < 0 entfernt das Prop
-  onEvent('iv:skin:prop', (slot: number, drawable: number, texture: number) => {
+  onEvent('iv:skin:prop', inOrder((slot: number, drawable: number, texture: number) => {
     if (Number(drawable) < 0) ClearPedProp(PlayerPedId(), Number(slot));
     else SetPedPropIndex(PlayerPedId(), Number(slot), Number(drawable), Math.max(0, Number(texture)), true);
-  });
+  }));
 
   // beautify_player: State-Bag-Änderung → sofort anwenden
   const onBag = (bagName: string) => {

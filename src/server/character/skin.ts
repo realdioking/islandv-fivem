@@ -1,6 +1,6 @@
 import { defaultAppearance, type Appearance } from '../../shared/appearance';
 import type { Queryable } from '../core/db';
-import type { IvPlayer } from '../core/player';
+import type { IvPlayer, Vec3 } from '../core/player';
 import type { Character } from './character';
 
 /**
@@ -119,7 +119,11 @@ export function setClothes(p: IvPlayer, slot: number, drawable: number, texture:
 export function setAccessory(p: IvPlayer, slot: number, drawable: number, texture: number): void {
   p.triggerEvent('iv:skin:prop', slot, drawable, texture);
 }
-/** NAPI.Player.SetPlayerSkin(player, hash) – reines Modell ohne Freemode-Aussehen. */
-export function setPedModel(p: IvPlayer, model: number): void {
-  p.triggerEvent('iv:skin:apply', JSON.stringify({ model }));
+/**
+ * NAPI.Player.SetPlayerSkin(player, hash) – reines Modell ohne Freemode-Aussehen.
+ * Immer clientseitig: der Server-Native SetPlayerModel erzeugt den Ped neu und macht laufende
+ * Teleports/Gesundheit/Rüstung ungültig. `at` teleportiert nach dem Wechsel im Client.
+ */
+export function setPedModel(p: IvPlayer, model: number, at?: Vec3 & { heading?: number }): void {
+  p.triggerEvent('iv:skin:apply', JSON.stringify(at ? { model, at } : { model }));
 }

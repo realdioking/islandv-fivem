@@ -105,7 +105,7 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 
 ## Event-Abdeckung
 
-`node scripts/event-coverage.mjs` → Server-Events migriert: 37/716 (Stand ADM-01).
+`node scripts/event-coverage.mjs` → Server-Events migriert: 38/716 (Stand Gesamtprüfung).
 
 ## Testprotokoll
 
@@ -125,7 +125,10 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | 11.12.2026 | PLY-06: FXServer-Neustart | gestartet, keine Fehler im Log |
 | 11.12.2026 | ADM-01: Typprüfung, Build, Rauchtest, Ablauftest `jail.test.ts` (11); Gesamtlauf | 116/116 bestanden |
 | 11.12.2026 | ADM-01: FXServer-Neustart | gestartet, keine Fehler im Log |
-| – | ADM-01: Knast, Checkpoint-Parcours, /afreeze, Noclip im Spiel | **nicht ausgeführt** |
+| 11.12.2026 | Gesamtprüfung: unabhängige Fehlersuche (7 Funde, alle behoben), Umbau nach System-Ordnern, Typprüfung, Build, Rauchtest, Gesamtlauf | 122/122 bestanden |
+| 11.12.2026 | Migration V003 auf islandv_fivem (Sicherung vorher: db-backups/islandv_fivem-account-vor-V003-*.sql) | angewendet, Server ohne Fehler gestartet |
+| 11.12.2026 | ADM-01 im Spiel: /cpjail (vom Nutzer ausgeführt) | **Fehler** im Log: cpjailReason war FLOAT → mit V003 behoben, erneuter Test offen |
+| – | ADM-01: Knast, Checkpoint-Parcours, /afreeze, Noclip im Spiel | **nicht vollständig ausgeführt** |
 | – | PLY-06: Tasten im Spiel (F12, H, M, J, Y, B, F6, F9) | **nicht ausgeführt** |
 | – | PLY-07: Chat und Befehle im Spiel (T-Taste, Verlauf, /aduty, /goto, /heal, /t) | **nicht ausgeführt** |
 | – | Schönheitsklinik und Gesichtszug-Sync mit zweitem Spieler | **nicht ausgeführt** |

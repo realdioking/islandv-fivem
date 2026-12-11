@@ -1,6 +1,6 @@
 import { onEvent } from '../core/events';
 import { localPlayer } from '../core/player-state';
-import { delay } from '../core/util';
+import { loadAnimDict, pedOfServerId } from '../core/util';
 
 /**
  * Client-Seite des Animationskerns (CharacterHandler.playAnimation/stopAnimation) und Teile aus
@@ -9,24 +9,12 @@ import { delay } from '../core/util';
  */
 const WEAPON_UNARMED = 0xa2719263;
 
-async function requestAnimDict(dict: string): Promise<boolean> {
-  if (!DoesAnimDictExist(dict)) return false;
-  RequestAnimDict(dict);
-  for (let i = 0; i < 300 && !HasAnimDictLoaded(dict); i++) await delay(10);
-  return HasAnimDictLoaded(dict);
-}
-
-function pedOfServerId(id: number): number {
-  const pl = GetPlayerFromServerId(Number(id));
-  return pl === -1 ? 0 : GetPlayerPed(pl);
-}
-
 export function initAnimation(): void {
   // RAGE player.PlayAnimation(dict, name, flag) + SetPlayerCurrentWeapon(Unarmed)
   onEvent('iv:anim:play', async (dict: string, name: string, flag: number, unarmed: boolean) => {
     const ped = PlayerPedId();
     if (unarmed) SetCurrentPedWeapon(ped, WEAPON_UNARMED, true);
-    if (!(await requestAnimDict(String(dict)))) return;
+    if (!(await loadAnimDict(String(dict)))) return;
     TaskPlayAnim(ped, String(dict), String(name), 8.0, -8.0, -1, Number(flag) || 0, 0, false, false, false);
     RemoveAnimDict(String(dict));
   });

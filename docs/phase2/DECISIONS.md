@@ -94,3 +94,7 @@ Keine Zugangsdaten im Code. DB-URL, Webhooks und sonstige Schlüssel kommen aus 
 ## ADR-015 · Repository und Arbeitsweise
 
 Neues Repository `IslandV-FiveM` neben den RageMP-Projekten; Commits je System; die RageMP-Projekte werden nur gelesen.
+
+## ADR-016 · Ordner nach System statt nach C#-Ordner
+
+Der ursprüngliche Plan spiegelte die C#-Ordner (`handler/`, `events/`, `commands/` …). In der Umsetzung hat sich gezeigt, dass ein System dann über viele Ordner verteilt ist (z. B. ChatEvent.cs mit über 90 Befehlen aus allen Systemen). Deshalb: ein Ordner je System mit `index.ts`, Logikdateien und `commands/`. Die Rückverfolgbarkeit bleibt über die Quellangaben im Kopfkommentar jeder Datei erhalten. Regeln: ARCHITECTURE.md Abschnitt 9.

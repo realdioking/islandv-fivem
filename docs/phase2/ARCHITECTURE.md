@@ -9,15 +9,13 @@ IslandV-FiveM/
 ├── src/
 │   ├── shared/            reine Logik ohne FiveM-Abhängigkeit (Validierung, Ratenlimit, Identifier, NUI-Protokoll)
 │   ├── server/
-│   │   ├── core/          Adapter & Infrastruktur: db, migrations, events, player (IvPlayer), timers, config, logger, password
+│   │   ├── core/          Infrastruktur und Adapter: db, migrations, events (onClient), player (IvPlayer), timers,
+│   │   │                  config, logger, password, permissions, notify, hooks, statebag-guard
 │   │   ├── migrations/    versionierte Schema-Migrationen (V001 Identität, V002 Schema-Angleichung, …)
-│   │   ├── bridge/        ← src/Bridge (globaler Zustand Var → state.ts, Voice-Anbindung)
-│   │   ├── load/          ← src/Load (Laden aus der DB, SaveThreads → timers, Backup)
-│   │   ├── objects/       ← src/Objects (Notification, Inventory, Items, Log, Discord, NativeUI, …)
-│   │   ├── handler/       ← src/Handler (CharacterHandler, VehicleHandler, HouseHandler, …)
-│   │   ├── events/        ← src/RemoteEvent (Client→Server-Events, gleiche Ordner wie bisher)
-│   │   ├── lifecycle/     ← src/ServerEvent (Connect, Death, Disconnect, Vehicle, Weapon)
-│   │   ├── commands/      ← src/Command + Chat-Befehle aus ChatEvent.cs
+│   │   ├── <system>/      ein Ordner je System (ADR-016): auth, character, chat, admin, keypress, fraction, …
+│   │   │   ├── index.ts       register<System>() – einziger Einstieg, wird von main.ts aufgerufen
+│   │   │   ├── commands/…     Chatbefehle des Systems (nur Eingabe prüfen, Rechte, Meldungen)
+│   │   │   └── <thema>.ts     Logik als wiederverwendbare Funktionen (z. B. admin/jail.ts: sendToAdminJail)
 │   │   └── main.ts        ← Main.cs (Startreihenfolge)
 │   ├── client/
 │   │   ├── core/          events, nui (Fenstermanager), keys
@@ -31,7 +29,7 @@ IslandV-FiveM/
 └── docs/                  phase1 (Analyse), phase2 (Architektur, Entscheidungen), STATUS.md
 ```
 
-Die Ordner unter `src/server` spiegeln die bisherigen C#-Ordner. So lässt sich jede portierte Datei direkt mit ihrer Quelle vergleichen.
+Die Ordner unter `src/server` sind nach System (Domäne) geschnitten, nicht nach den C#-Ordnern (ADR-016). Jede Datei nennt im Kopfkommentar ihre Quellen im Bestand, damit sie direkt vergleichbar bleibt.
 
 ## 2. Schichten und Verantwortlichkeiten
 
@@ -63,7 +61,7 @@ Die Ordner unter `src/server` spiegeln die bisherigen C#-Ordner. So lässt sich 
 
 ## 4. Zustand und Persistenz
 
-- Der globale Zustand aus `Var.cs` wird zu `server/bridge/state.ts` (typisierte Maps mit gleichen Namen: `character`, `vehicles`, `house`, …). Schlüssel bleibt die **Account-ID**.
+- Der globale Zustand aus `Var.cs` liegt bei seinem System (z. B. `character/character.ts` → `characters`, Schlüssel bleibt die **Account-ID**; Fahrzeuge, Häuser … folgen in ihren Systemordnern).
 - Persistenzmodell wie bisher: Laden beim Start, Änderungen sofort asynchron schreiben, periodische Speicherung (Spieler 10 s, Fahrzeuge 5 s) – jetzt ohne Blockieren des Server-Ticks.
 - Geld- und Item-Bewegungen zwischen zwei Besitzern (Spieler↔Spieler, Spieler↔Kasse/Lager) laufen in **einer Transaktion**.
 - Node ist single-threaded: die Sperren und der `AsyncThread` des Bestands entfallen; Reihenfolge bleibt über `await` erhalten.
@@ -129,7 +127,21 @@ Hinweis: Mit `set` (statt `setr`/`sets`) sind die Werte nicht für Clients sicht
 | DB-Integration | Test-Datenbank (Kopie des Dumps) | **noch nicht ausgeführt** (keine MySQL-Instanz in der Migrationsumgebung) |
 | Laufzeit auf FXServer | Testserver | **noch nicht ausgeführt** |
 
-## 9. Performance-Richtlinien
+## 9. Regeln für jedes System (gelten auch für alle künftigen)
+
+1. **Ein Ordner je System** mit `index.ts` → `register<System>()`. `main.ts` ruft nur diese Einstiege auf.
+2. **Logik von Eingängen trennen.** Befehle (`commands/`) und Events (`onClient`) prüfen Eingaben und Rechte und rufen dann Funktionen der Logikdatei auf. Die Logik ist ohne Chat nutzbar (Laptop, Ja/Nein-Dialoge, andere Systeme).
+3. **Gemeinsame Bausteine nur einmal:** Spielersuche und Anzeigenamen `character/lookup.ts`, Zahlen aus dem Chat `tryInt`/`tryNum`, Benachrichtigungen `core/notify.ts`, Client-Hilfen `client/core/util.ts` (Modelle, Animationen, Ped zu Server-ID).
+4. **Dem Client nichts glauben:** Rechte aus `p.data`, Positionen/Abstände/Dimension serverseitig prüfen (z. B. Checkpoints), Beträge und Preise vom Server. Player-State-Bags schreibt nur der Server (`setShared`); `core/statebag-guard.ts` setzt Client-Änderungen zurück.
+5. **Nach jedem `await` prüfen, ob der Spieler noch da ist** (`isConnected(p)`), bevor Zustand angelegt wird. Sperr-Flags vor dem `await` setzen, nicht danach.
+6. **Modellwechsel nur im Client** (`setPedModel(p, model, at?)`); der Server-Native `SetPlayerModel` erzeugt den Ped neu und verwirft Teleports, Gesundheit und Rüstung.
+7. **Tasten über `bindKey`** (FiveM-Tastenbelegung, vom Spieler änderbar); keine fest verdrahteten Tasten. Standardtasten dürfen FiveM-Tasten nicht verdecken (F8 = Konsole).
+8. **Abweichungen vom Bestand** (Fehlerbehebung, Verbesserung) stehen mit Begründung in `KNOWN_ISSUES.md`; Funktionen gehen nicht verloren. Tote Events werden mitportiert und gekennzeichnet (ADR-013).
+9. **Jedes System bekommt Ablauftests** (`tests/<system>.test.ts`), die die Eingänge (Chat, Events) wie ein Client auslösen.
+10. **Spaltentypen prüfen:** Vor dem Portieren eines Systems die Typen seiner Tabellen gegen die Schreib-/Lesezugriffe im Code abgleichen (`information_schema.COLUMNS`). Abweichungen per Migration verlustfrei angleichen, vorher sichern (Beispiel: V003, Knast-Gründe FLOAT → TEXT).
+11. **Zeilenenden LF** (`.gitattributes`, `.editorconfig`).
+
+## 10. Performance-Richtlinien
 
 - Keine `setTick`-Schleifen ohne Notwendigkeit; Marker/Distanzprüfungen mit adaptivem Wait (nah: jedes Frame, fern: 500–1000 ms).
 - Keine synchronen DB-Zugriffe; Laden beim Start gebündelt.

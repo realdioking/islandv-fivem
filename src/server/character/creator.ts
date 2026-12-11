@@ -19,7 +19,7 @@ import { notify } from '../core/notify';
 import { players, type IvPlayer } from '../core/player';
 import { fractionBankTransaction } from '../fraction/bank';
 import { characterOf, type Character } from './character';
-import { applySkin, MODEL_FEMALE, MODEL_MALE, saveAppearance } from './skin';
+import { applySkin, MODEL_FEMALE, MODEL_MALE, saveAppearance, setPedModel } from './skin';
 
 /**
  * AUTH-03 – Port von RemoteEvent/CharacterCreator/CharacterCreatorEvent.cs, RemoteEvent/Character/CharacterEvent.cs,
@@ -75,9 +75,9 @@ export function openSurgery(p: IvPlayer): boolean {
     notify(p, 'red', 'Schönheitsklinik', `Du hast nicht genug Geld auf deinem Konto! Kosten: $${price}`);
     return false;
   }
-  SetPlayerModel(p.src, c.gender ? MODEL_MALE : MODEL_FEMALE);
-  p.triggerEvent('iv:skin:component', 3, c.gender ? 0 : 15, 0);
   p.dimension = 100 + c.accountId;
+  setPedModel(p, c.gender ? MODEL_MALE : MODEL_FEMALE, { ...CREATE_ROOM, heading: CREATE_ROOM.heading });
+  p.triggerEvent('iv:skin:component', 3, c.gender ? 0 : 15, 0);
   p.position = CREATE_ROOM;
   p.heading = CREATE_ROOM.heading;
   beginAppearanceEdit(p, 'surgery');

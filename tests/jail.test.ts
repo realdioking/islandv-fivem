@@ -58,6 +58,12 @@ const say = (src: number, msg: string) => fire(src, 'chat_send', msg);
 const to = (src: number, name: string) => emitted.filter((e) => e.target === src && e.name === name);
 const notes = (src: number) => to(src, 'notification_send').map((e) => JSON.parse(String(e.args[0])) as { header: string; text: string });
 const pos = (src: number) => coords.get(String(src))!;
+/** Testspieler 2 an Checkpoint i stellen (Server prüft Position und Dimension – SEC-24). */
+const at = (i: number) => {
+  const c = jail.CheckpointPrison.checkpointPositions[i]!;
+  coords.set('2', [c.x, c.y, c.z]);
+  buckets.set('2', 9999);
+};
 
 beforeAll(async () => {
   (await import('../src/server/core/db')).setDb(fakeDb as unknown as import('../src/server/core/db').Database);
@@ -66,6 +72,7 @@ beforeAll(async () => {
   (await import('../src/server/chat')).registerChatSystem();
   jail = await import('../src/server/admin/jail');
   jail.registerJail();
+  (await import('../src/server/admin/commands')).registerAdminCommands();
   (await import('../src/server/admin/tools')).registerAdminTools();
   const mk = (src: number, acc: string, first: string, last: string, level: number): Ch => {
     const p = players.get(src);
@@ -147,10 +154,14 @@ describe('Checkpoint-Prison (ADM-01)', () => {
     expect(notes(1).at(-1)!.text).toBe('Der Spieler ist bereits im Admin- oder Checkpoint-Jail!');
   });
 
-  it('Checkpoint mit falschem Index wird ignoriert, richtiger zählt hoch', async () => {
+  it('Fernauslösung und falscher Index werden ignoriert, richtiger Checkpoint zählt hoch', async () => {
     user.cpjailLastCheckpointTime = new Date(Date.now() - 60_000);
-    await fire(2, 'cpjail_checkpointReached', 1);
+    await fire(2, 'cpjail_checkpointReached', 0); // steht nicht am Checkpoint
     expect(user.cpjailCheckpointsDone).toBe(0);
+    at(1);
+    await fire(2, 'cpjail_checkpointReached', 1); // falscher Index
+    expect(user.cpjailCheckpointsDone).toBe(0);
+    at(0);
     await fire(2, 'cpjail_checkpointReached', 0);
     expect(user.cpjailCheckpointsDone).toBe(1);
     expect(to(2, 'cpjail_nextCheckpoint').at(-1)!.args).toEqual([1, 3]);
@@ -158,6 +169,7 @@ describe('Checkpoint-Prison (ADM-01)', () => {
 
   it('zu schnell zwischen Checkpoints → Sicherheitsbann', async () => {
     user.cpjailLastCheckpointTime = new Date(); // gerade eben
+    at(1);
     await fire(2, 'cpjail_checkpointReached', 1);
     expect(executed.some((e) => e.sql.includes('`banned` = 1') && e.params[0] === 20)).toBe(true);
     expect(user.cpjail).toBe(false);
@@ -167,6 +179,7 @@ describe('Checkpoint-Prison (ADM-01)', () => {
   it('alle Checkpoints geschafft → frei', async () => {
     await say(1, '/cpjail Max Muster 1 kurz');
     user.cpjailLastCheckpointTime = new Date(Date.now() - 60_000);
+    at(0);
     await fire(2, 'cpjail_checkpointReached', 0);
     expect(user.cpjail).toBe(false);
     expect(pos(2)).toEqual([1846.0262, 2584.3738, 45.67213]);

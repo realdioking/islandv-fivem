@@ -4,7 +4,7 @@ import { notify } from '../core/notify';
 import { adminLevel } from '../core/permissions';
 import type { IvPlayer } from '../core/player';
 import { logAdmin } from './log';
-import { rpLabel } from '../chat/registry';
+import { rpLabel } from '../character/lookup';
 
 /** Texturvariante der Admin-Kleidung je Adminlevel (PressF12Event.ToggleAduty). */
 export function adutyClothesRank(level: number): number {

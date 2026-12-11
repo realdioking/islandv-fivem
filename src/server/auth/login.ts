@@ -2,6 +2,7 @@ import { primaryLicense } from '../../shared/identity';
 import { arg } from '../../shared/validation';
 import { characters } from '../character/character';
 import { MODEL_FEMALE, MODEL_MALE, selectCharacter } from '../character/lifecycle';
+import { setPedModel } from '../character/skin';
 import { loadConfig } from '../core/config';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
@@ -9,7 +10,7 @@ import { logLogin } from '../core/gamelog';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { checkPassword, hashPassword } from '../core/password';
-import { players, type IvPlayer } from '../core/player';
+import { isConnected, players, type IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import {
   bindLicense,
@@ -58,6 +59,8 @@ async function showLoginScreen(p: IvPlayer): Promise<void> {
   p.triggerEvent('player_weather', world.weather);
   p.triggerEvent('freeze_set', true);
   await hooks.loginScreen.run(p); // Türen, Blitzer, Peds (ped_show) – folgen mit ihren Systemen
+  // Während der awaits kann der Spieler gegangen oder schon eingeloggt sein.
+  if (!isConnected(p) || p.accountId !== null) return;
   p.triggerEvent('cam_setpos', LOGIN_CAM.x, LOGIN_CAM.y, LOGIN_CAM.z, LOGIN_CAM.tx, LOGIN_CAM.ty, LOGIN_CAM.tz);
   p.position = LOGIN_POS;
   p.heading = LOGIN_POS.heading;
@@ -124,18 +127,20 @@ export function registerLogin(): void {
       log.warn(`login_select erneut von Account ${p.accountId} – verworfen`);
       return;
     }
+    // Vor dem await sperren: zwei schnelle login_select dürfen nicht zwei Charaktere laden.
+    p.data.set('characterSelected', true);
     if (!(await characterBelongsToAccount(db(), charId, p.accountId!))) {
       log.warn(`login_select: Charakter ${charId} gehört nicht zu Account ${p.accountId} (Spieler ${p.id})`);
+      p.data.delete('characterSelected');
       return;
     }
-    p.data.set('characterSelected', true);
     await selectCharacter(p, charId);
   });
 
   // CharacterSelectEvent.charselect_gender – Vorschau in der Charakterauswahl.
   onClient('charselect_gender', [arg.bool()] as const, (p, gender) => {
     if (p.data.get('characterSelected')) return;
-    SetPlayerModel(p.src, gender ? MODEL_MALE : MODEL_FEMALE);
+    setPedModel(p, gender ? MODEL_MALE : MODEL_FEMALE);
   });
 }
 

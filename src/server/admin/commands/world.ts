@@ -1,0 +1,44 @@
+import { findCharacterByName, rpLabel } from '../../character/lookup';
+import { emitAll } from '../../core/events';
+import { notify } from '../../core/notify';
+import { adminLevel } from '../../core/permissions';
+import { players } from '../../core/player';
+import { world } from '../../core/world';
+import { logAdmin } from '../log';
+import { scheduleRestart } from '../restart';
+import { command, tryInt } from '../../chat/registry';
+
+/** ADM-01 / PLY-07 – Welt und Server (/weather, /nuke, /restart). Quelle: ChatEvent.chat_send (Abschnitt "TEAM COMMANDS"). */
+export function registerWorldCommands(): void {
+  // /weather NAME (Level 4+)
+  command('/weather', ({ p, c, check }) => {
+    if (check.length < 2) return;
+    const weather = check[1]!.toUpperCase();
+    if (adminLevel(p) < 4) return;
+    if (!/^[A-Z_]{1,32}$/.test(weather)) return; // Wettertyp-Namen der GTA-Natives
+    world.weather = weather;
+    emitAll('player_weather', weather);
+    logAdmin(p, 'Wetter', `${rpLabel(c)} hat das Wetter zu ${weather} geändert!`, true);
+  });
+
+  // /nuke (nur Level 7 – Bestand: ==)
+  command('/nuke', ({ p, c, check }) => {
+    if (check.length < 3) return;
+    if (adminLevel(p) !== 7) return;
+    const t = findCharacterByName(check[1]!, check[2]!);
+    if (!t) return;
+    const tp = t.player.position;
+    t.player.position = { x: tp.x, y: tp.y, z: tp.z + 200 };
+    logAdmin(p, 'Nuke', `${rpLabel(c)} hat ${rpLabel(t)} genuked!`, true);
+  });
+
+  // /restart [Minuten] (Level 6+)
+  command('/restart', ({ p, c, check }) => {
+    if (check.length < 2) return;
+    const time = tryInt(check[1]) ?? 5;
+    if (adminLevel(p) < 6) return;
+    scheduleRestart(time);
+    logAdmin(p, 'Restart', `${rpLabel(c)} hat den Serverneustart eingeleitet!`, true);
+    for (const t of players.all()) notify(t, 'DeepPink', 'Restart', `Der Server wird in ${time} Minuten neugestartet!`, 55);
+  });
+}

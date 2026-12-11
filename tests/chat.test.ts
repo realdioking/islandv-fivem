@@ -81,6 +81,7 @@ beforeAll(async () => {
   playerMod = await import('../src/server/core/player');
   registry = await import('../src/server/chat/registry');
   (await import('../src/server/chat')).registerChatSystem();
+  (await import('../src/server/admin/commands')).registerAdminCommands();
   made.admin = addPlayer(1, 'Chef', 'Anna', 'Admin', 7, [0, 0, 0]);
   made.sup = addPlayer(2, 'Helfer', 'Sam', 'Support', 1, [5, 0, 0]);
   made.user = addPlayer(3, 'Spieler', 'Max', 'Muster', 0, [100, 100, 0]);
@@ -204,7 +205,7 @@ describe('Chat-Kern (PLY-07)', () => {
   });
 
   it('repariert doppelt kodierte Umlaute (/fixdb)', async () => {
-    const { stringIsWrong, replaceWrongString } = await import('../src/server/chat/commands-team');
+    const { stringIsWrong, replaceWrongString } = await import('../src/server/admin/commands/database');
     expect(stringIsWrong('GrÃ¼n')).toBe(true);
     expect(replaceWrongString('GrÃ¼ÃŸe')).toBe('Grüße');
   });

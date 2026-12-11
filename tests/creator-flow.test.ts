@@ -81,7 +81,13 @@ const fakeDb = {
   },
 };
 
+const joined = new Set<number>();
 async function fire(name: string, src: number, ...args: unknown[]): Promise<void> {
+  // Erstes Event eines Spielers: Verbinden nachstellen (main.ts legt ihn bei playerJoining an).
+  if (!joined.has(src)) {
+    joined.add(src);
+    players.get(src);
+  }
   g.source = src;
   for (const h of handlers.get(name) ?? []) await h(...args);
 }

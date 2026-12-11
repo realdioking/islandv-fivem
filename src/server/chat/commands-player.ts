@@ -12,7 +12,8 @@ import { world } from '../core/world';
 import { md5 } from '../../shared/md5';
 import { addSupportCall } from '../admin/support';
 import { logSupport } from '../admin/log';
-import { command, joinFrom, rpLabel, tryNum } from './registry';
+import { command, joinFrom, tryNum } from './registry';
+import { rpLabel } from '../character/lookup';
 
 /** PLY-07 – Spielerbefehle aus ChatEvent.chat_send (Abschnitt "Spieler COMMANDS"). */
 const log = createLogger('chat');

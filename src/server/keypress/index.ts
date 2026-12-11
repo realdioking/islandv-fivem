@@ -8,7 +8,7 @@ import { adminLevel } from '../core/permissions';
 import { players, type IvPlayer } from '../core/player';
 import { logAdmin } from '../admin/log';
 import { toggleAduty } from '../admin/aduty';
-import { rpLabel } from '../chat/registry';
+import { rpLabel } from '../character/lookup';
 import { setVoiceRange, voiceRangeOf } from './voice';
 
 /**

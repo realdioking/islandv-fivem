@@ -2,7 +2,7 @@ import { callLocal, callRemote, onEvent } from '../core/events';
 import { bindKey } from '../core/keys';
 import { callComponent, setCursor, windows } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
-import { delay } from '../core/util';
+import { loadAnimDict } from '../core/util';
 
 /**
  * PLY-06 – Port von IslandV-Client/module/keybind/index.js.
@@ -440,11 +440,6 @@ export function initKeybinds(): void {
 
 /* ---------- Zeigen (Fingerpointing) ---------- */
 
-async function requestAnimDict(dict: string): Promise<void> {
-  RequestAnimDict(dict);
-  for (let i = 0; i < 200 && !HasAnimDictLoaded(dict); i++) await delay(10);
-}
-
 function rayBlocked(x: number, y: number, z: number, ignore: number): boolean {
   const handle = StartExpensiveSynchronousShapeTestLosProbe(x, y, z - 0.2, x, y, z + 0.2, 7, ignore, 7);
   const [, hit] = GetShapeTestResult(handle) as unknown as [number, boolean | number];
@@ -461,7 +456,7 @@ const pointing = {
   async start(): Promise<void> {
     if (this.active) return;
     this.active = true;
-    await requestAnimDict('anim@mp_point');
+    await loadAnimDict('anim@mp_point');
     const p = ped();
     SetPedCurrentWeaponVisible(p, false, true, true, true);
     SetPedConfigFlag(p, 36, true);
@@ -545,7 +540,7 @@ function initRemotePointing(): void {
         }, 125),
       };
       remote.set(serverId, entry);
-      await requestAnimDict('anim@mp_point');
+      await loadAnimDict('anim@mp_point');
       SetPedCurrentWeaponVisible(p, false, true, true, true);
       SetPedConfigFlag(p, 36, true);
       TaskMoveNetworkByName(p, 'task_mp_pointing', 0.5, false, 'anim@mp_point', 24);

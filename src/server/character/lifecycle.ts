@@ -3,13 +3,13 @@ import { db } from '../core/db';
 import { createLogger } from '../core/logger';
 import { hooks } from '../core/hooks';
 import { notify } from '../core/notify';
-import { players, type IvPlayer } from '../core/player';
+import { isConnected, players, type IvPlayer } from '../core/player';
 import { every } from '../core/timers';
 import { logLogin } from '../core/gamelog';
 import { world } from '../core/world';
 import { Character, characters } from './character';
 import { beginAppearanceEdit } from './creator';
-import { applySkin, loadAppearance, MODEL_FEMALE, MODEL_MALE } from './skin';
+import { applySkin, loadAppearance, MODEL_FEMALE, MODEL_MALE, setPedModel } from './skin';
 
 /**
  * CORE-01 (Charakterkern) – Port von:
@@ -33,6 +33,8 @@ async function loadCharacter(p: IvPlayer, charId: number): Promise<Character | n
   const c = new Character(p, accId, charId);
   if (!(await c.loadFromDb(db()))) return null;
   c.skin = await loadAppearance(db(), charId, c.gender);
+  // Während des Ladens getrennt → keinen verwaisten Charakter anlegen.
+  if (!isConnected(p) || p.accountId !== accId) return null;
   characters.set(accId, c);
 
   p.data.set('accID', accId);
@@ -123,7 +125,8 @@ async function loadCharacter(p: IvPlayer, charId: number): Promise<Character | n
     c.cooldownDrink = false;
   }, 90_000);
   setTimeout(() => {
-    if (active() && c.pedId !== 0) SetPlayerModel(p.src, c.pedId);
+    // Clientseitig: behält Gesundheit/Rüstung und ist ohne Wirkung, wenn das Modell schon stimmt.
+    if (active() && c.pedId !== 0) setPedModel(p, c.pedId);
   }, 5000);
 
   c.loaded = true;
@@ -154,8 +157,8 @@ export async function selectCharacter(p: IvPlayer, charId: number): Promise<void
   // LightControl.setAllLightsForPlayer folgt mit dem LIGHT-System (hooks.characterLoaded).
 
   if (!c.created) {
-    SetPlayerModel(p.src, c.gender ? MODEL_MALE : MODEL_FEMALE);
     p.dimension = 100 + accId;
+    setPedModel(p, c.gender ? MODEL_MALE : MODEL_FEMALE, { ...CREATE_CHAR_POS, heading: 180.2 });
     p.position = CREATE_CHAR_POS;
     p.heading = 180.2;
     p.triggerEvent('stats_setVisible', false);

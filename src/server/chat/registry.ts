@@ -1,6 +1,5 @@
 import type { Character } from '../character/character';
 import type { IvPlayer } from '../core/player';
-import { characters } from '../character/character';
 
 /**
  * Befehlsregister für RemoteEvent/Chat/ChatEvent.cs → chat_send.
@@ -40,25 +39,6 @@ export function joinFrom(words: readonly string[], from: number): string {
   return s;
 }
 
-/** Online-Charakter per Vor-/Nachname (Bestand: Vergleich in Kleinbuchstaben über Var.character). */
-export function findOnline(firstname: string, lastname: string): Character | undefined {
-  const f = firstname.toLowerCase();
-  const l = lastname.toLowerCase();
-  for (const c of characters.values()) {
-    if (c.firstname.toLowerCase() === f && c.lastname.toLowerCase() === l) return c;
-  }
-  return undefined;
-}
-
-/** Character.getRoleplayName(player) – im aktiven Zivildienst der Tarnname. */
-export function rpName(c: Character): string {
-  if (c.civildutyActive && c.civildutyFirstName && c.civildutyLastName) return `${c.civildutyFirstName} ${c.civildutyLastName}`;
-  return `${c.firstname} ${c.lastname}`;
-}
-/** "Vorname Nachname(Accountname)" – häufiges Logformat im Bestand */
-export function rpLabel(c: Character): string {
-  return `${rpName(c)}(${c.player.accountName ?? ''})`;
-}
 
 /** C# int.TryParse: nur ganze Zahlen (optional mit Vorzeichen). */
 export function tryInt(s: string | undefined): number | null {

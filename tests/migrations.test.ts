@@ -53,7 +53,7 @@ describe('Migrationen', () => {
 
   it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
     const db = dumpLike();
-    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2]);
+    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3]);
     expect(db.tables.get('account')!.cols.has('password_v2')).toBe(true);
     expect(db.tables.get('character_weapons')!.cols.has('isDuty')).toBe(true);
     expect(db.tables.has('fraction_laboratory_legacy')).toBe(true);
@@ -71,5 +71,39 @@ describe('Migrationen', () => {
   it('lässt nur sichere Bezeichner zu', () => {
     expect(ident('account')).toBe('`account`');
     expect(() => ident('a`; DROP TABLE x')).toThrow();
+  });
+});
+
+describe('V003 Knast-Gründe als Text', () => {
+  const v003 = MIGRATIONS.find((m) => m.version === 3)!;
+  const ctxFor = (types: Record<string, string>) => {
+    const executed: string[] = [];
+    const db: Queryable = {
+      async query<T extends Row = Row>(_sql: string, p: readonly SqlParam[] = []): Promise<T[]> {
+        const t = types[String(p[1])];
+        return (t ? [{ t }] : []) as unknown as T[];
+      },
+      async execute(sql: string) {
+        executed.push(sql);
+        return { affectedRows: 0, insertId: 0 };
+      },
+    };
+    const ctx = { db, allowStructural: false, log: () => undefined, tableExists: async () => true, columnExists: async () => false, rowCount: async () => 0, addColumnIfMissing: async (t: string, c: string) => (executed.push(`ADD ${t}.${c}`), true) };
+    return { ctx, executed };
+  };
+
+  it('erweitert FLOAT-Spalten verlustfrei auf TEXT', async () => {
+    const { ctx, executed } = ctxFor({ adminJailReason: 'float', cpjailReason: 'float' });
+    await v003.up(ctx);
+    expect(executed).toEqual([
+      'ALTER TABLE `account` MODIFY COLUMN `adminJailReason` TEXT NULL DEFAULT NULL',
+      'ALTER TABLE `account` MODIFY COLUMN `cpjailReason` TEXT NULL DEFAULT NULL',
+    ]);
+  });
+
+  it('lässt Textspalten in Ruhe und legt fehlende an', async () => {
+    const { ctx, executed } = ctxFor({ adminJailReason: 'text' });
+    await v003.up(ctx);
+    expect(executed).toEqual(['ADD account.cpjailReason']);
   });
 });

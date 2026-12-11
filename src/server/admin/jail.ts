@@ -1,19 +1,18 @@
-import { characters, type Character } from '../character/character';
+import { characterOf, characters, type Character } from '../character/character';
+import { findCharacter, rpName } from '../character/lookup';
 import { ADMIN_JAIL_POS, JAIL_DIMENSION } from '../character/lifecycle';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
 import { hooks } from '../core/hooks';
 import { announceAll, notify } from '../core/notify';
-import { adminLevel } from '../core/permissions';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { every } from '../core/timers';
 import { arg } from '../../shared/validation';
 import { toDbDateTime } from '../../shared/datetime';
-import { command, rpName } from '../chat/registry';
 import { logAdmin } from './log';
 
 /**
- * ADM-01 – Admin-Knast und Checkpoint-Prison.
+ * ADM-01 – Admin-Knast und Checkpoint-Prison (Logik). Die Chatbefehle stehen in `commands/jail.ts`.
  * Quellen: ChatEvent.cs (/ajail, /uajail, /cpjail, /ucpjail), Objects/CheckpointPrison.cs,
  * RemoteEvent/Cpjail/CpjailEvent.cs, CharacterHandler.checkTime (Jail-Teil), LoginEvent (cpjail beim Einloggen).
  */
@@ -36,48 +35,89 @@ export const CheckpointPrison = {
   banToleranceFactor: 0.15,
 } as const;
 
+
 const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-const fullName = (c: Character) => `${c.firstname} ${c.lastname}`;
+export const fullName = (c: Character) => `${c.firstname} ${c.lastname}`;
 const round4 = (n: number) => Math.round(n * 10_000) / 10_000;
 
-/** Ziel aus Account- oder Namensmodus (online), sonst DB-Treffer (offline). */
-interface JailTarget {
+/* ---------- Ziel ermitteln ---------- */
+
+/** Ziel eines Knast-Befehls: online (Charakter) oder nur in der Datenbank. */
+export interface JailTarget {
   online?: Character;
   accountId: number;
   displayName: string;
 }
 
-function findOnlineTarget(accountMode: boolean, a: string, b: string): Character | undefined {
-  for (const c of characters.values()) {
-    if (accountMode) {
-      if ((c.player.accountName ?? '').toLowerCase() === a.toLowerCase()) return c;
-    } else if (c.firstname.toLowerCase() === a.toLowerCase() && c.lastname.toLowerCase() === b.toLowerCase()) return c;
-  }
-  return undefined;
-}
-
-async function findOfflineTarget(accountMode: boolean, a: string, b: string, extraWhere = ''): Promise<JailTarget | null> {
+/**
+ * Online zuerst, sonst Datenbank (Account- oder Namensmodus wie im Bestand).
+ * `onlyIfCpjail` grenzt die Offline-Suche wie bei /ucpjail auf Accounts im Checkpoint-Prison ein.
+ */
+export async function resolveJailTarget(accountMode: boolean, first: string, last: string, onlyIfCpjail = false): Promise<JailTarget | null> {
+  const online = findCharacter(accountMode, first, last);
+  if (online) return { online, accountId: online.accountId, displayName: fullName(online) };
+  const extra = onlyIfCpjail ? ' AND a.cpjail = 1' : '';
   const rows = accountMode
-    ? await db().query(`SELECT a.id, c.firstname, c.lastname FROM account a LEFT JOIN characters c ON a.id = c.account_id WHERE a.username = ?${extraWhere} LIMIT 1`, [a])
-    : await db().query(
-        `SELECT a.id, c.firstname, c.lastname FROM account a INNER JOIN characters c ON a.id = c.account_id WHERE c.firstname = ? AND c.lastname = ?${extraWhere} LIMIT 1`,
-        [a, b],
-      );
+    ? await db().query(`SELECT a.id, c.firstname, c.lastname FROM account a LEFT JOIN characters c ON a.id = c.account_id WHERE a.username = ?${extra} LIMIT 1`, [first])
+    : await db().query(`SELECT a.id, c.firstname, c.lastname FROM account a INNER JOIN characters c ON a.id = c.account_id WHERE c.firstname = ? AND c.lastname = ?${extra} LIMIT 1`, [first, last]);
   const r = rows[0];
   if (!r) return null;
   let displayName = `${r.firstname ?? ''} ${r.lastname ?? ''}`;
-  if (displayName.trim() === '') displayName = accountMode ? a : `${a} ${b}`;
+  if (displayName.trim() === '') displayName = accountMode ? first : `${first} ${last}`;
   return { accountId: Number(r.id), displayName };
 }
 
-/* ---------- Checkpoint-Prison: Client starten ---------- */
+/* ---------- Admin-Knast ---------- */
+
+/** Schickt in den Admin-Knast (online sofort, offline beim nächsten Login). */
+export async function sendToAdminJail(target: JailTarget, minutes: number, reason: string): Promise<void> {
+  const jailEnd = new Date(Date.now() + minutes * 60_000);
+  await db().execute(
+    'UPDATE `account` SET `adminJail` = 1, `adminJailTime` = ?, `adminJailReason` = ?, `adminJailOldX` = NULL, `adminJailOldY` = NULL, `adminJailOldZ` = NULL WHERE `id` = ?',
+    [toDbDateTime(jailEnd), reason, target.accountId],
+  );
+  const t = target.online;
+  if (!t) return;
+  const pos = t.player.position;
+  t.adminJailOldX = pos.x;
+  t.adminJailOldY = pos.y;
+  t.adminJailOldZ = pos.z;
+  t.adminJail = true;
+  t.adminJailTime = jailEnd;
+  t.adminJailReason = reason;
+  t.player.position = ADMIN_JAIL_POS;
+  t.player.dimension = JAIL_DIMENSION;
+  await db().execute('UPDATE `account` SET `adminJailOldX` = ?, `adminJailOldY` = ?, `adminJailOldZ` = ? WHERE `id` = ?', [pos.x, pos.y, pos.z, target.accountId]);
+  notify(t.player, 'red', 'Admin Knast', `Du wurdest für ${minutes} Minuten in den Admin Knast geschickt! Grund: ${reason}`);
+}
+
+const CLEAR_ADMIN_JAIL =
+  'UPDATE `account` SET `adminJail` = 0, `adminJailTime` = NULL, `adminJailReason` = NULL, `adminJailOldX` = NULL, `adminJailOldY` = NULL, `adminJailOldZ` = NULL WHERE `id` = ?';
+
+/** Entlässt aus dem Admin-Knast. */
+export async function releaseFromAdminJail(target: JailTarget): Promise<void> {
+  await db().execute(CLEAR_ADMIN_JAIL, [target.accountId]);
+  const t = target.online;
+  if (!t) return;
+  t.adminJail = false;
+  t.adminJailTime = null;
+  t.adminJailReason = null;
+  t.adminJailOldX = 0;
+  t.adminJailOldY = 0;
+  t.adminJailOldZ = 0;
+  t.player.position = CheckpointPrison.releasePosition;
+  t.player.dimension = 0;
+  notify(t.player, 'green', 'Admin Knast', 'Du wurdest aus dem Admin Knast entlassen!');
+}
+
+/* ---------- Checkpoint-Prison ---------- */
 
 function startCpjailClient(c: Character): void {
   const positions = CheckpointPrison.checkpointPositions.slice(0, c.cpjailCheckpointsTotal).map((v) => [v.x, v.y, v.z]);
   c.player.triggerEvent('cpjail_start', c.cpjailCheckpointsTotal, JSON.stringify(positions), CheckpointPrison.checkpointRadius, JAIL_DIMENSION);
 }
 
-function releaseCpjail(c: Character): void {
+function clearCpjail(c: Character): void {
   c.cpjail = false;
   c.cpjailCheckpointsTotal = 0;
   c.cpjailCheckpointsDone = 0;
@@ -88,13 +128,52 @@ function releaseCpjail(c: Character): void {
   c.cpjailLastCheckpointTime = null;
 }
 
-/** CpjailEvent.cpjail_checkpointReached – inkl. Sicherheitsbann bei Teleport-Tempo. */
+const CLEAR_CPJAIL =
+  'UPDATE `account` SET `cpjail` = 0, `cpjailCheckpointsTotal` = 0, `cpjailCheckpointsDone` = 0, `cpjailReason` = NULL, `cpjailOldX` = NULL, `cpjailOldY` = NULL, `cpjailOldZ` = NULL WHERE `id` = ?';
+
+/** Schickt ins Checkpoint-Prison (online sofort mit Parcours, offline beim nächsten Login). */
+export async function sendToCheckpointPrison(target: JailTarget, count: number, reason: string): Promise<void> {
+  const t = target.online;
+  const old = t ? t.player.position : null;
+  await db().execute(
+    'UPDATE `account` SET `cpjail` = 1, `cpjailCheckpointsTotal` = ?, `cpjailCheckpointsDone` = 0, `cpjailReason` = ?, `cpjailOldX` = ?, `cpjailOldY` = ?, `cpjailOldZ` = ? WHERE `id` = ?',
+    [count, reason, old ? round4(old.x) : null, old ? round4(old.y) : null, old ? round4(old.z) : null, target.accountId],
+  );
+  if (!t || !old) return;
+  t.cpjailOldX = old.x;
+  t.cpjailOldY = old.y;
+  t.cpjailOldZ = old.z;
+  t.cpjail = true;
+  t.cpjailCheckpointsTotal = count;
+  t.cpjailCheckpointsDone = 0;
+  t.cpjailReason = reason;
+  t.player.position = CheckpointPrison.spawnPosition;
+  t.player.dimension = JAIL_DIMENSION;
+  t.cpjailLastCheckpointTime = new Date();
+  startCpjailClient(t);
+  notify(t.player, 'red', 'Checkpoint Prison', `Dir wurden ${count} Checkpoints aufgedonert! Grund: ${reason}`);
+}
+
+/** Entlässt aus dem Checkpoint-Prison. */
+export async function releaseFromCheckpointPrison(target: JailTarget): Promise<void> {
+  await db().execute(CLEAR_CPJAIL, [target.accountId]);
+  const t = target.online;
+  if (!t) return;
+  clearCpjail(t);
+  t.player.triggerEvent('cpjail_stop');
+  t.player.position = CheckpointPrison.releasePosition;
+  t.player.dimension = 0;
+  notify(t.player, 'green', 'Checkpoint Prison', 'Du wurdest aus der Checkpoint Prison entlassen!');
+}
+
 export async function checkpointReached(c: Character, checkpointIndex: number): Promise<void> {
   const p = c.player;
   if (!c.cpjail) return;
   if (checkpointIndex !== c.cpjailCheckpointsDone) return;
   const to = CheckpointPrison.checkpointPositions[checkpointIndex];
   if (!to) return;
+  // Serverseitige Positionsprüfung (Bestand vertraute dem Client – KNOWN_ISSUES SEC-24)
+  if (p.dimension !== JAIL_DIMENSION || p.distanceTo(to) > CheckpointPrison.checkpointRadius + 3) return;
   const from = c.cpjailCheckpointsDone === 0 ? CheckpointPrison.spawnPosition : CheckpointPrison.checkpointPositions[c.cpjailCheckpointsDone - 1]!;
   const distance = dist(from, to);
   const minSeconds = distance / CheckpointPrison.maxSpeedBetweenCheckpoints;
@@ -131,11 +210,8 @@ export async function checkpointReached(c: Character, checkpointIndex: number): 
   await db().execute('UPDATE `account` SET `cpjailCheckpointsDone` = ? WHERE `id` = ?', [c.cpjailCheckpointsDone, c.accountId]);
 
   if (c.cpjailCheckpointsDone >= c.cpjailCheckpointsTotal) {
-    releaseCpjail(c);
-    await db().execute(
-      'UPDATE `account` SET `cpjail` = 0, `cpjailCheckpointsTotal` = 0, `cpjailCheckpointsDone` = 0, `cpjailReason` = NULL, `cpjailOldX` = NULL, `cpjailOldY` = NULL, `cpjailOldZ` = NULL WHERE `id` = ?',
-      [c.accountId],
-    );
+    clearCpjail(c);
+    await db().execute(CLEAR_CPJAIL, [c.accountId]);
     p.triggerEvent('cpjail_stop');
     p.position = CheckpointPrison.releasePosition;
     p.dimension = 0;
@@ -156,10 +232,7 @@ export async function jailTick(c: Character, now = new Date()): Promise<void> {
       c.adminJailReason = '';
       p.position = CheckpointPrison.releasePosition;
       p.dimension = 0;
-      await db().execute(
-        'UPDATE `account` SET `adminJail` = 0, `adminJailTime` = NULL, `adminJailReason` = NULL, `adminJailOldX` = NULL, `adminJailOldY` = NULL, `adminJailOldZ` = NULL WHERE `id` = ?',
-        [c.accountId],
-      );
+      await db().execute(CLEAR_ADMIN_JAIL, [c.accountId]);
       notify(p, 'green', 'Admin Knast', 'Du bist aus dem Admin Knast entlassen worden!');
     } else if (p.distanceTo(ADMIN_JAIL_POS) > 100) {
       p.position = ADMIN_JAIL_POS;
@@ -174,186 +247,37 @@ export async function jailTick(c: Character, now = new Date()): Promise<void> {
   }
 }
 
-/** Reason-Text: Bestand nahm checkWord (kleingeschrieben); hier die Originalschreibweise (lesbarer, gleicher Inhalt). */
-const reasonFrom = (words: readonly string[], from: number) => words.slice(from).join(' ');
-
 export function registerJail(): void {
-  // /ajail [Vorname] [Nachname] ODER [Accountname] [Minuten] [Grund] (Level 4+)
-  command('/ajail', async ({ p, words, check }) => {
-    if (adminLevel(p) < 4) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
-    if (check.length < 4) return notify(p, 'red', 'Syntax', 'Benutzung: /ajail [Vorname] [Nachname] ODER [Accountname] [Zeit in Minuten] [Grund]');
-    const accountMode = /^[+-]?\d+$/.test(check[2]!);
-    const timeStr = accountMode ? check[2]! : check[3]!;
-    const timeMinutes = /^[+-]?\d+$/.test(timeStr) ? Number(timeStr) : NaN;
-    if (!Number.isSafeInteger(timeMinutes) || timeMinutes <= 0) return notify(p, 'red', 'Fehler', 'Die Zeit muss eine positive Zahl sein!');
-    const reason = reasonFrom(words, accountMode ? 3 : 4);
-
-    const admin = characters.get(p.accountId ?? -1);
-    if (!admin) return;
-    const online = findOnlineTarget(accountMode, check[1]!, check[2]!);
-    let target: JailTarget | null = online ? { online, accountId: online.accountId, displayName: fullName(online) } : null;
-    if (!target) {
-      target = await findOfflineTarget(accountMode, words[1]!, words[2] ?? '');
-      if (!target) return notify(p, 'red', 'Fehler', 'Spieler/Account nicht gefunden!');
-    }
-    if (target.accountId <= 0) return notify(p, 'red', 'Fehler', 'Spieler/Account nicht gefunden!');
-
-    const jailEnd = new Date(Date.now() + timeMinutes * 60_000);
-    await db().execute(
-      'UPDATE `account` SET `adminJail` = 1, `adminJailTime` = ?, `adminJailReason` = ?, `adminJailOldX` = NULL, `adminJailOldY` = NULL, `adminJailOldZ` = NULL WHERE `id` = ?',
-      [toDbDateTime(jailEnd), reason, target.accountId],
-    );
-    const t = target.online;
-    if (t) {
-      const pos = t.player.position;
-      t.adminJailOldX = pos.x;
-      t.adminJailOldY = pos.y;
-      t.adminJailOldZ = pos.z;
-      t.adminJail = true;
-      t.adminJailTime = jailEnd;
-      t.adminJailReason = reason;
-      t.player.position = ADMIN_JAIL_POS;
-      t.player.dimension = JAIL_DIMENSION;
-      await db().execute('UPDATE `account` SET `adminJailOldX` = ?, `adminJailOldY` = ?, `adminJailOldZ` = ? WHERE `id` = ?', [pos.x, pos.y, pos.z, target.accountId]);
-      notify(t.player, 'red', 'Admin Knast', `Du wurdest für ${timeMinutes} Minuten in den Admin Knast geschickt! Grund: ${reason}`);
-    } else {
-      notify(p, 'green', 'Admin Knast', `${target.displayName} wurde für ${timeMinutes} Minuten Admin-gejailt (Offline). Beim nächsten Login spawnt er im Jail.`);
-    }
-    notify(p, 'green', 'Admin Knast', `${target.displayName} wurde für ${timeMinutes} Minuten in den Admin Knast geschickt!`);
-    announceAll('Administration', `${rpName(admin)} hat ${target.displayName} für ${timeMinutes} Minuten ins Adminjail gesteckt! Grund: ${reason}`, '773f3f', 20);
-    logAdmin(p, 'AdminJail', `${fullName(admin)} hat ${target.displayName} für ${timeMinutes} Minuten in den Admin Knast geschickt. Grund: ${reason}`, true);
-  });
-
-  // /uajail [Vorname] [Nachname] ODER [Accountname] (Level 4+)
-  command('/uajail', async ({ p, words, check }) => {
-    if (adminLevel(p) < 4) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
-    if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /uajail [Vorname] [Nachname] ODER /uajail [Accountname]');
-    const accountMode = check.length === 2;
-    const t = findOnlineTarget(accountMode, check[1]!, check[2] ?? '');
-    let accountId = t?.accountId ?? -1;
-    let displayName = t ? fullName(t) : '';
-    if (!t) {
-      const off = await findOfflineTarget(accountMode, words[1]!, words[2] ?? '');
-      if (!off) return notify(p, 'red', 'Fehler', 'Spieler/Account nicht gefunden!');
-      accountId = off.accountId;
-      displayName = off.displayName;
-    }
-    if (accountId <= 0 || (t && !t.adminJail)) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden oder nicht im Admin Knast!');
-
-    await db().execute(
-      'UPDATE `account` SET `adminJail` = 0, `adminJailTime` = NULL, `adminJailReason` = NULL, `adminJailOldX` = NULL, `adminJailOldY` = NULL, `adminJailOldZ` = NULL WHERE `id` = ?',
-      [accountId],
-    );
-    if (t) {
-      t.adminJail = false;
-      t.adminJailTime = null;
-      t.adminJailReason = null;
-      t.adminJailOldX = 0;
-      t.adminJailOldY = 0;
-      t.adminJailOldZ = 0;
-      t.player.position = CheckpointPrison.releasePosition;
-      t.player.dimension = 0;
-      notify(t.player, 'green', 'Admin Knast', 'Du wurdest aus dem Admin Knast entlassen!');
-    }
-    notify(p, 'green', 'Admin Knast', `${displayName} wurde aus dem Admin Knast entlassen!`);
-    const admin = characters.get(p.accountId ?? -1);
-    if (admin) logAdmin(p, 'UnAdminJail', `${fullName(admin)} hat ${displayName} aus dem Admin Knast entlassen.`, true);
-  });
-
-  // /cpjail [Vorname] [Nachname] ODER [Accountname] [Anzahl Checkpoints] [Grund] (Level 4+)
-  command('/cpjail', async ({ p, words, check }) => {
-    if (adminLevel(p) < 4) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
-    if (check.length < 4) return notify(p, 'red', 'Syntax', 'Benutzung: /cpjail [Vorname] [Nachname] ODER [Accountname] [Anzahl Checkpoints] [Grund]');
-    const max = CheckpointPrison.checkpointPositions.length;
-    const accountMode = /^[+-]?\d+$/.test(check[2]!);
-    if (!accountMode && check.length < 5) return notify(p, 'red', 'Syntax', 'Benutzung: /cpjail [Vorname] [Nachname] [Anzahl Checkpoints] [Grund]');
-    const countStr = accountMode ? check[2]! : check[3]!;
-    const count = /^[+-]?\d+$/.test(countStr) ? Number(countStr) : NaN;
-    if (!Number.isSafeInteger(count) || count < 1 || count > max) return notify(p, 'red', 'Fehler', `Ungültige Checkpoint-Anzahl (1-${max})!`);
-    const reason = reasonFrom(words, accountMode ? 3 : 4);
-    const t = findOnlineTarget(accountMode, check[1]!, check[2]!);
-
-    const admin = characters.get(p.accountId ?? -1);
-    if (!admin) return;
-    let accountId = t?.accountId ?? -1;
-    let displayName = t ? fullName(t) : '';
-    if (t) {
-      if (t.adminJail || t.cpjail) return notify(p, 'red', 'Fehler', 'Der Spieler ist bereits im Admin- oder Checkpoint-Jail!');
-    } else {
-      const off = await findOfflineTarget(accountMode, words[1]!, words[2] ?? '');
-      if (!off) return notify(p, 'red', 'Fehler', 'Spieler/Account nicht gefunden!');
-      accountId = off.accountId;
-      displayName = off.displayName;
-    }
-    if (accountId <= 0) return notify(p, 'red', 'Fehler', 'Spieler/Account nicht gefunden!');
-
-    const old = t ? t.player.position : null;
-    await db().execute(
-      'UPDATE `account` SET `cpjail` = 1, `cpjailCheckpointsTotal` = ?, `cpjailCheckpointsDone` = 0, `cpjailReason` = ?, `cpjailOldX` = ?, `cpjailOldY` = ?, `cpjailOldZ` = ? WHERE `id` = ?',
-      [count, reason, old ? round4(old.x) : null, old ? round4(old.y) : null, old ? round4(old.z) : null, accountId],
-    );
-    const adminName = rpName(admin);
-    if (t && old) {
-      t.cpjailOldX = old.x;
-      t.cpjailOldY = old.y;
-      t.cpjailOldZ = old.z;
-      t.cpjail = true;
-      t.cpjailCheckpointsTotal = count;
-      t.cpjailCheckpointsDone = 0;
-      t.cpjailReason = reason;
-      t.player.position = CheckpointPrison.spawnPosition;
-      t.player.dimension = JAIL_DIMENSION;
-      t.cpjailLastCheckpointTime = new Date();
-      startCpjailClient(t);
-      notify(t.player, 'red', 'Checkpoint Prison', `Dir wurden ${count} Checkpoints aufgedonert! Grund: ${reason}`);
-    } else {
-      notify(p, 'green', 'Checkpoint Prison', `${displayName} wurde für ${count} Checkpoints in das Checkpoint Prison geschickt (Offline). Beim nächsten Login spawnt er dort.`);
-    }
-    notify(p, 'green', 'Checkpoint Prison', `${displayName} wurde von ${adminName} in das Checkpoint Prison geschickt (${count} Checkpoints)!`);
-    announceAll('Administration', `${adminName} hat ${displayName} für ${count} Checkpoints in das Checkpoint Prison geschickt! Grund: ${reason}`, '773f3f', 20);
-    logAdmin(p, 'CPJail', `${fullName(admin)} hat ${displayName} für ${count} Checkpoints in das Checkpoint Prison geschickt. Grund: ${reason}`, true);
-  });
-
-  // /ucpjail [Vorname] [Nachname] ODER [Accountname] (Level 4+)
-  command('/ucpjail', async ({ p, words, check }) => {
-    if (adminLevel(p) < 4) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
-    if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /ucpjail [Vorname] [Nachname] ODER /ucpjail [Accountname]');
-    const accountMode = check.length === 2;
-    const t = findOnlineTarget(accountMode, check[1]!, check[2] ?? '');
-    let accountId = t?.accountId ?? -1;
-    let displayName = t ? fullName(t) : '';
-    if (!t) {
-      const off = await findOfflineTarget(accountMode, words[1]!, words[2] ?? '', ' AND a.cpjail = 1');
-      if (!off) return notify(p, 'red', 'Fehler', 'Spieler/Account nicht gefunden oder nicht in der Checkpoint Prison!');
-      accountId = off.accountId;
-      displayName = off.displayName;
-    } else if (!t.cpjail) {
-      return notify(p, 'red', 'Fehler', 'Spieler ist nicht in der Checkpoint Prison!');
-    }
-    await db().execute(
-      'UPDATE `account` SET `cpjail` = 0, `cpjailCheckpointsTotal` = 0, `cpjailCheckpointsDone` = 0, `cpjailReason` = NULL, `cpjailOldX` = NULL, `cpjailOldY` = NULL, `cpjailOldZ` = NULL WHERE `id` = ?',
-      [accountId],
-    );
-    if (t) {
-      releaseCpjail(t);
-      t.player.triggerEvent('cpjail_stop');
-      t.player.position = CheckpointPrison.releasePosition;
-      t.player.dimension = 0;
-      notify(t.player, 'green', 'Checkpoint Prison', 'Du wurdest aus der Checkpoint Prison entlassen!');
-    }
-    notify(p, 'green', 'Checkpoint Prison', `${displayName} wurde aus der Checkpoint Prison entlassen!`);
-    const admin = characters.get(p.accountId ?? -1);
-    if (admin) logAdmin(p, 'UnCPJail', `${fullName(admin)} hat ${displayName} aus der Checkpoint Prison entlassen.`, true);
+  /**
+   * YesNoEvent.yesNo_adminJail – ohne Aufrufer im Bestand (KNOWN_ISSUES BUG-25): YesNo.send(…, "adminJail") wird
+   * nirgends ausgelöst und die Daten ajail_time/ajail_reason/ajail_admin setzt niemand. Nach ADR-013 mitportiert.
+   * `id` ist die Account-ID des Ziels (Schlüssel von Var.character).
+   */
+  onClient('yesNo_adminJail', [arg.int(), arg.int()] as const, async (p, id, state) => {
+    if (state !== 1) return;
+    const target = characters.get(id);
+    if (!target) return;
+    const minutes = p.data.get('ajail_time');
+    const reason = p.data.get('ajail_reason');
+    const admin = p.data.get('ajail_admin') as Character | undefined;
+    if (typeof minutes !== 'number' || typeof reason !== 'string' || admin === undefined) return;
+    const clear = () => ['ajail_time', 'ajail_reason', 'ajail_admin'].forEach((k) => p.data.delete(k));
+    if (!admin || !admin.online) return clear();
+    await sendToAdminJail({ online: target, accountId: target.accountId, displayName: fullName(target) }, minutes, reason);
+    notify(admin.player, 'green', 'Admin Knast', `${fullName(target)} wurde für ${minutes} Minuten in den Admin Knast geschickt!`);
+    announceAll('ADMIN JAIL', `${rpName(admin)} hat ${fullName(target)} für ${minutes} Minuten ins Adminjail gesteckt! Grund: ${reason}`, '773f3f', 20);
+    logAdmin(admin.player, 'AdminJail', `${fullName(admin)} hat ${fullName(target)} für ${minutes} Minuten in den Admin Knast geschickt. Grund: ${reason}`, true);
+    clear();
   });
 
   onClient('cpjail_checkpointReached', [arg.int()] as const, async (p, index) => {
-    const c = characters.get(p.accountId ?? -1);
+    const c = characterOf(p);
     if (c) await checkpointReached(c, index);
   });
 
   // LoginEvent: Checkpoint-Prison nach dem Spawn fortsetzen (Admin-Knast hat Vorrang, siehe lifecycle.ts)
   hooks.characterSpawned.add('cpjail', (p: IvPlayer) => {
-    const c = characters.get(p.accountId ?? -1);
+    const c = characterOf(p);
     if (!c || c.adminJail || !c.cpjail || c.cpjailCheckpointsTotal <= 0) return;
     p.position = CheckpointPrison.spawnPosition;
     p.dimension = JAIL_DIMENSION;

@@ -73,4 +73,30 @@ const v002: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002];
+/**
+ * V003 – Knast-Gründe als Text (KNOWN_ISSUES DB-08).
+ * Im Dump sind `adminjailreason` und `cpjailreason` FLOAT; der Bestand schrieb Text hinein. MariaDB lehnt das im
+ * strikten Modus ab, das ganze UPDATE scheitert (im Bestand still verschluckt → Knast wurde nicht gespeichert).
+ * FLOAT → TEXT ist verlustfrei (vorhandene Zahlen werden zu Text).
+ */
+const v003: Migration = {
+  version: 3,
+  name: 'jail_reason_text',
+  async up(ctx) {
+    for (const column of ['adminJailReason', 'cpjailReason']) {
+      const r = await ctx.db.query<{ t: string }>(
+        'SELECT DATA_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1',
+        ['account', column],
+      );
+      const type = String(r[0]?.t ?? '').toLowerCase();
+      if (!type) {
+        await ctx.addColumnIfMissing('account', column, 'TEXT NULL DEFAULT NULL');
+      } else if (type === 'float' || type === 'double' || type === 'decimal') {
+        await ctx.db.execute(`ALTER TABLE \`account\` MODIFY COLUMN ${ident(column)} TEXT NULL DEFAULT NULL`);
+        ctx.log(`Spalte account.${column} von ${type} auf TEXT erweitert`);
+      }
+    }
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003];

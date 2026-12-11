@@ -1,0 +1,177 @@
+import { type Character } from '../../character/character';
+import { findCharacterByName, findPlayer } from '../../character/lookup';
+import { db } from '../../core/db';
+import { notify } from '../../core/notify';
+import { adminLevel, adminLevelName, isFrakVer, isTeamVer, setAdminLevel, setFrakVer, setTeamVer } from '../../core/permissions';
+import { type IvPlayer } from '../../core/player';
+import { toDbDateTime } from '../../../shared/datetime';
+import { toggleAduty } from '../aduty';
+import { logAdmin } from '../log';
+import { command, tryInt } from '../../chat/registry';
+
+/** ADM-01 / PLY-07 – Rechte, Verwaltung und Dienst (/sa, /settv, /setfv, /setfs, /remfs, /aduty, /dienst, /specialdienst, /unsuspend). Quelle: ChatEvent.chat_send (Abschnitt "TEAM COMMANDS"). */
+export function registerRightsCommands(): void {
+  // /sa – SetAdmin via RP-Name ODER Username
+  command('/sa', async ({ p, check }) => {
+    const myLevel = adminLevel(p);
+    if (!(myLevel >= 7 || isTeamVer(p))) return notify(p, 'red', 'Fehler', 'Deine Rechte reichen hierfür nicht aus.');
+    if (check.length < 3) return notify(p, 'red', 'Syntax', 'Benutzung: /sa [Vorname] [Nachname] [Level] ODER /sa [Username] [Level]');
+    const usernameMode = check.length === 3;
+    const username = usernameMode ? check[1]! : '';
+    const firstname = usernameMode ? '' : check[1]!;
+    const lastname = usernameMode ? '' : check[2]!;
+    const newLevel = tryInt(usernameMode ? check[2] : check[3]);
+    if (newLevel === null) return;
+    if (newLevel >= 7 && myLevel < 8) return notify(p, 'red', 'Fehler', 'Nur die Projektleitung kann Level 7+ vergeben.');
+
+    const isInTeam = newLevel >= 1 ? 1 : 0;
+    const rankName = adminLevelName(newLevel);
+    let foundOnline = false;
+    const target = findPlayer(usernameMode, username, firstname, lastname);
+    if (target) {
+      if (adminLevel(target) >= myLevel && myLevel < 8) return notify(p, 'red', 'Fehler', 'Du kannst den Rang dieses Admins nicht ändern.');
+      setAdminLevel(target, newLevel);
+      notify(target, 'blue', 'Team', `Dein Rang wurde von ${p.accountName ?? ''} auf ${rankName} gesetzt.`);
+      foundOnline = true;
+    }
+    if (usernameMode) {
+      await db().execute('UPDATE `account` SET `adminLevel` = ?, `isInTeam` = ? WHERE `username` = ? AND `adminLevel` < ?', [newLevel, isInTeam, username, myLevel]);
+    } else {
+      await db().execute(
+        'UPDATE `account` a INNER JOIN `characters` c ON a.`id` = c.`account_id` SET a.`adminLevel` = ?, a.`isInTeam` = ? WHERE c.`firstname` = ? AND c.`lastname` = ? AND a.`adminLevel` < ?',
+        [newLevel, isInTeam, firstname, lastname, myLevel],
+      );
+    }
+    const label = usernameMode ? username : `${firstname} ${lastname}`;
+    notify(p, 'blue', 'Team', `${label} auf ${rankName} gesetzt (${foundOnline ? 'Online' : 'Offline/Zu hoher Rang'}).`);
+    logAdmin(p, 'SetAdmin', `${p.accountName ?? ''} hat ${label} auf ${newLevel} gesetzt.`, true);
+  });
+
+  // /settv – Team-Verwaltung
+  command('/settv', async ({ p, check }) => {
+    if (adminLevel(p) < 7) return;
+    if (check.length < 3) return notify(p, 'red', 'Syntax', 'Benutzung: /settv [Vorname] [Nachname] [0/1] ODER /settv [Username] [0/1]');
+    const usernameMode = check.length === 3;
+    const raw = tryInt(usernameMode ? check[2] : check[3]);
+    if (raw === null) return; // Bestand: Convert.ToInt32 wirft → Abbruch
+    const state = raw === 1 ? 1 : 0;
+    const username = usernameMode ? check[1]! : '';
+    const firstname = usernameMode ? '' : check[1]!;
+    const lastname = usernameMode ? '' : check[2]!;
+    const target = findPlayer(usernameMode, username, firstname, lastname);
+    if (target) {
+      setTeamVer(target, state);
+      notify(target, 'blue', 'Berechtigung', state === 1 ? 'Du bist nun Team-Verwaltung.' : 'Team-Verwaltung entzogen.');
+    }
+    if (usernameMode) await db().execute('UPDATE `account` SET `teamVer` = ? WHERE `username` = ?', [state, username]);
+    else await db().execute('UPDATE `account` a INNER JOIN `characters` c ON a.`id` = c.`account_id` SET a.`teamVer` = ? WHERE c.`firstname` = ? AND c.`lastname` = ?', [state, firstname, lastname]);
+    notify(p, 'blue', 'Erfolg', `TV für ${usernameMode ? username : `${firstname} ${lastname}`} auf ${state} gesetzt.`);
+  });
+
+  // /setfv – Fraktions-Verwaltung
+  command('/setfv', async ({ p, check }) => {
+    if (!(adminLevel(p) >= 7 || isTeamVer(p))) return notify(p, 'red', 'Fehler', 'Deine Rechte reichen hierfür nicht aus.');
+    if (check.length < 3) return notify(p, 'red', 'Syntax', 'Benutzung: /setfv [Vorname] [Nachname] [0/1] ODER /setfv [Username] [0/1]');
+    const usernameMode = check.length === 3;
+    const raw = tryInt(usernameMode ? check[2] : check[3]);
+    if (raw === null) return;
+    const state = raw === 1 ? 1 : 0;
+    const username = usernameMode ? check[1]! : '';
+    const firstname = usernameMode ? '' : check[1]!;
+    const lastname = usernameMode ? '' : check[2]!;
+    const target = findPlayer(usernameMode, username, firstname, lastname);
+    if (target) {
+      setFrakVer(target, state);
+      notify(target, 'blue', 'Berechtigung', state === 1 ? 'Du bist nun Teil der Fraktions-Verwaltung.' : 'Du wurdest aus der Fraktions-Verwaltung entfernt.');
+    }
+    if (usernameMode) await db().execute('UPDATE `account` SET `frakVer` = ? WHERE `username` = ?', [state, username]);
+    else await db().execute('UPDATE `account` a INNER JOIN `characters` c ON a.`id` = c.`account_id` SET a.`frakVer` = ? WHERE c.`firstname` = ? AND c.`lastname` = ?', [state, firstname, lastname]);
+    const label = usernameMode ? username : `${firstname} ${lastname}`;
+    notify(p, 'blue', 'Erfolg', `FrakVer für ${label} auf ${state} gesetzt (${target ? 'Online' : 'Offline'}).`);
+    logAdmin(p, 'SetFrakVer', `${p.accountName ?? ''} hat Frak-Verwaltung für ${label} auf ${state} gesetzt.`, true);
+  });
+
+  // /setfs – FrakSperre setzen
+  command('/setfs', async ({ p, check }) => {
+    if (check.length < 4) return notify(p, 'red', 'Syntax', 'Benutzung: /setfs [Vorname] [Nachname] [Tage]');
+    if (!isFrakVer(p) && adminLevel(p) < 7) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
+    const firstname = check[1]!;
+    const lastname = check[2]!;
+    const days = tryInt(check[3]);
+    if (days === null || days <= 0) return notify(p, 'red', 'Fehler', 'Die Tage müssen eine positive Zahl sein!');
+    const sperre = new Date(Date.now() + days * 86_400_000);
+    const t = findCharacterByName(firstname, lastname);
+    if (t) {
+      t.frakSperre = sperre;
+      await db().execute('UPDATE `characters` SET `frakSperre` = ? WHERE `id` = ?', [toDbDateTime(sperre), t.characterId]);
+      notify(t.player, 'red', 'FrakSperre', `Deine Fraktions-Sperre wurde für ${days} Tage gesetzt!`);
+    }
+    await db().execute('UPDATE `characters` SET `frakSperre` = ? WHERE `firstname` = ? AND `lastname` = ?', [toDbDateTime(sperre), firstname, lastname]);
+    notify(p, 'green', 'FrakSperre', `FrakSperre von ${firstname} ${lastname} für ${days} Tage gesetzt (${t ? 'Online' : 'Offline'}).`);
+  });
+
+  // /remfs – FrakSperre entfernen
+  command('/remfs', async ({ p, check }) => {
+    if (check.length < 3) return notify(p, 'red', 'Syntax', 'Benutzung: /remfs [Vorname] [Nachname]');
+    if (!isFrakVer(p) && adminLevel(p) < 7) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
+    const firstname = check[1]!;
+    const lastname = check[2]!;
+    const t = findCharacterByName(firstname, lastname);
+    if (t) {
+      t.frakSperre = null;
+      await db().execute('UPDATE `characters` SET `frakSperre` = NULL WHERE `id` = ?', [t.characterId]);
+      notify(t.player, 'green', 'FrakSperre', 'Deine Fraktions-Sperre wurde aufgehoben!');
+    }
+    await db().execute('UPDATE `characters` SET `frakSperre` = NULL WHERE `firstname` = ? AND `lastname` = ?', [firstname, lastname]);
+    notify(p, 'green', 'FrakSperre', `FrakSperre von ${firstname} ${lastname} aufgehoben (${t ? 'Online' : 'Offline'}).`);
+  });
+
+  // /aduty – wie F12
+  command('/aduty', ({ p }) => toggleAduty(p));
+
+  // /dienst und /specialdienst (AdminLevel 6+)
+  const setDuty = async (p: IvPlayer, c: Character, check: string[], special: boolean): Promise<void> => {
+    if (adminLevel(p) < 6) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
+    const title = special ? 'Spezialdienst' : 'Dienst';
+    let target: Character | undefined = c;
+    if (check.length >= 3) {
+      const firstname = check[1]!;
+      const lastname = check[2]!;
+      target = findCharacterByName(firstname, lastname);
+      if (!target) {
+        const rows = await db().query<{ id: number }>('SELECT `id` FROM `characters` WHERE `firstname` = ? AND `lastname` = ? LIMIT 1', [firstname, lastname]);
+        if (rows.length === 0) return notify(p, 'red', 'Fehler', 'Charakter nicht gefunden.');
+        await db().execute('UPDATE `characters` SET `duty` = 1, `specialduty` = ? WHERE `id` = ?', [special ? 1 : 0, rows[0]!.id]);
+        return notify(p, 'green', title, `${special ? 'Spezialdienst' : 'Duty'} für ${firstname} ${lastname} gesetzt (Offline).`);
+      }
+    }
+    target.duty = true;
+    target.specialduty = special;
+    await db().execute('UPDATE `characters` SET `duty` = 1, `specialduty` = ? WHERE `id` = ?', [special ? 1 : 0, target.characterId]);
+    if (target.player.exists) target.player.triggerEvent('switch_weapon_duty', true);
+    const self = target === c;
+    if (special) notify(p, 'green', title, self ? 'Du bist jetzt im Spezialdienst.' : `Spezialdienst für ${target.firstname} ${target.lastname} gesetzt.`);
+    else notify(p, 'green', title, self ? 'Du bist jetzt im Dienst.' : `Duty für ${target.firstname} ${target.lastname} gesetzt.`);
+  };
+  command('/dienst', ({ p, c, check }) => setDuty(p, c, check, false));
+  command('/specialdienst', ({ p, c, check }) => setDuty(p, c, check, true));
+
+  // /unsuspend (AdminLevel 6+)
+  command('/unsuspend', async ({ p, check }) => {
+    if (adminLevel(p) < 6) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
+    if (check.length < 3) return notify(p, 'red', 'Syntax', 'Benutzung: /unsuspend [Vorname] [Nachname]');
+    const firstname = check[1]!;
+    const lastname = check[2]!;
+    const t = findCharacterByName(firstname, lastname);
+    if (t) {
+      t.suspend = null;
+      if (t.player.exists) notify(t.player, 'green', 'Suspendierung', 'Deine Suspendierung wurde aufgehoben.');
+      await db().execute('UPDATE `characters` SET `suspend` = NULL WHERE `id` = ?', [t.characterId]);
+      return notify(p, 'green', 'Suspendierung', `Suspendierung für ${firstname} ${lastname} aufgehoben.`);
+    }
+    const rows = await db().query<{ id: number }>('SELECT `id` FROM `characters` WHERE `firstname` = ? AND `lastname` = ? LIMIT 1', [firstname, lastname]);
+    if (rows.length === 0) return notify(p, 'red', 'Fehler', 'Charakter nicht gefunden.');
+    await db().execute('UPDATE `characters` SET `suspend` = NULL WHERE `id` = ?', [rows[0]!.id]);
+    notify(p, 'green', 'Suspendierung', `Suspendierung für ${firstname} ${lastname} aufgehoben (Offline).`);
+  });
+}

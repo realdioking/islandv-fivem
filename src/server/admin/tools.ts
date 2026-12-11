@@ -1,9 +1,10 @@
-import { characters } from '../character/character';
+import { characterOf } from '../character/character';
+import { findCharacterByName, rpLabel } from '../character/lookup';
 import { loadConfig } from '../core/config';
 import { onClient } from '../core/events';
 import { notify } from '../core/notify';
 import { adminLevel } from '../core/permissions';
-import { command, rpLabel } from '../chat/registry';
+import { command } from '../chat/registry';
 import { logAdmin } from './log';
 
 /**
@@ -14,23 +15,18 @@ export function registerAdminTools(): void {
   command('/afreeze', ({ p, c, check }) => {
     if (check.length < 3) return;
     if (adminLevel(p) < 4) return;
-    const first = check[1]!;
-    const last = check[2]!;
-    for (const t of characters.values()) {
-      if (t.firstname.toLowerCase() === first && t.lastname.toLowerCase() === last) {
-        if (c.aduty) {
-          t.player.triggerEvent('player_afreeze');
-          notify(p, 'purple', 'Teleport', `Du hast ${rpLabel(t)} festgesetzt/freigelassen!`);
-          logAdmin(p, 'Teleport', `${rpLabel(c)} hat ${rpLabel(t)} festgesetzt/freigelassen!`, true);
-        }
-        break;
-      }
+    const t = findCharacterByName(check[1]!, check[2]!);
+    if (!t) return;
+    if (c.aduty) {
+      t.player.triggerEvent('player_afreeze');
+      notify(p, 'purple', 'Teleport', `Du hast ${rpLabel(t)} festgesetzt/freigelassen!`);
+      logAdmin(p, 'Teleport', `${rpLabel(c)} hat ${rpLabel(t)} festgesetzt/freigelassen!`, true);
     }
   });
 
-  // Noclip (F8, Level 4+). Live nur im Admindienst; dann auch unsichtbar.
+  // Noclip (Taste im Client, Level 4+). Live nur im Admindienst; dann auch unsichtbar.
   onClient('noclip_switch', [], (p) => {
-    const c = characters.get(p.accountId ?? -1);
+    const c = characterOf(p);
     if (!c || adminLevel(p) < 4) return;
     if (!loadConfig().testServer && !c.aduty) return;
     c.noClip = !c.noClip;

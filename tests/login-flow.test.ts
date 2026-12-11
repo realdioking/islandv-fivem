@@ -65,7 +65,13 @@ const fakeDb = {
   },
 };
 
+const joined = new Set<number>();
 async function fire(name: string, src: number, ...args: unknown[]): Promise<void> {
+  // Erstes Event eines Spielers: Verbinden nachstellen (main.ts legt ihn bei playerJoining an).
+  if (!joined.has(src)) {
+    joined.add(src);
+    players.get(src);
+  }
   g.source = src;
   for (const h of handlers.get(name) ?? []) await h(...args);
 }
@@ -130,10 +136,14 @@ describe('Login-Ablauf', () => {
     expect(dropped.at(-1)).toEqual({ src: '3', reason: 'Dieser Account ist bereits eingeloggt!' });
   });
 
-  it('fremder Charakter wird abgelehnt, eigener geladen, erneute Auswahl verworfen', async () => {
+  it('fremder Charakter wird abgelehnt, eigener genau einmal geladen, erneute Auswahl verworfen', async () => {
     await fire('login_select', 2, 99);
     expect(characters.size).toBe(0);
-    await fire('login_select', 2, 3);
+    // Zwei schnelle Auswahlen gleichzeitig: nur eine darf laden (Sperre vor dem await)
+    const forced = () => namesTo(2).filter((n) => n === 'window_force').length;
+    const before = forced();
+    await Promise.all([fire('login_select', 2, 3), fire('login_select', 2, 3)]);
+    expect(forced() - before).toBe(1);
     const c = characters.get(7)!;
     expect(c.fullName).toBe('Max Muster');
     expect(namesTo(2)).toEqual(expect.arrayContaining(['window_force', 'hud_show', 'chat_enable', 'cam_stop', 'moveSkyCamera']));
