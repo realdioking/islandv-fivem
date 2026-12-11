@@ -8,6 +8,8 @@ import { initSkin } from './modules/skin';
 import { initLogin } from './modules/login';
 import { initHud } from './modules/hud';
 import { initChat } from './modules/chat';
+import { initAnimation } from './modules/animation';
+import { initKeybinds } from './modules/keybinds';
 import { localPlayer } from './core/player-state';
 
 /** Einstieg des Client-Skripts. Systemmodule werden in Phase 3 welleweise ergänzt. */
@@ -20,6 +22,8 @@ initCharSelect();
 initSkin();
 initCreator();
 initChat();
+initAnimation();
+initKeybinds();
 initBootstrap();
 
 // RAGE-Skala 0–100 → GTA 100–200 (RAGE rechnete intern ebenso um); 0 = tot.

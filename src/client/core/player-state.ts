@@ -44,6 +44,8 @@ class LocalPlayer {
   inVehicle = false;
   seat = -3;
   chat = false;
+  /** Funk: Push-to-Talk (gesetzt vom Funk-Modul, PLY-06 liest es für die Pfeil-runter-Taste) */
+  hasPushToTalk = false;
   ownInv = true;
   giveItem = false;
   showIsland = false;

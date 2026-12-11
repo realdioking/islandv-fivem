@@ -167,6 +167,20 @@ export class Character {
   /** Support-Chat (wird vom Admin-Laptop geöffnet, ADM-01) */
   supportChat = false;
   supportAccountName = '';
+  // --- Animation / Tasten (PLY-06, Kern von CharacterHandler.playAnimation) ---
+  animation = false;
+  animationLoop = false;
+  itemUse = false;
+  currentAnimDict: string | null = null;
+  currentAnimName: string | null = null;
+  /** CharacterHandler.Task – Zähler, mit dem laufende Item-Aktionen abgebrochen werden */
+  task = 0;
+  /** J – Helm (Bestand: Standard true) */
+  helmed = true;
+  /** H – Hände hoch */
+  handUp = false;
+  /** Sack über dem Kopf (Entführung, folgt mit dem Item-System) */
+  sack = false;
   activity = 0;
   inPaintball = false;
   inInterior = false;

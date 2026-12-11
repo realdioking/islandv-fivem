@@ -1,3 +1,4 @@
+import { setVoiceRange } from '../keypress/voice';
 import { db } from '../core/db';
 import { createLogger } from '../core/logger';
 import { hooks } from '../core/hooks';
@@ -39,7 +40,7 @@ async function loadCharacter(p: IvPlayer, charId: number): Promise<Character | n
   setTimeout(() => (c.newLogin = false), 10_000);
 
   // Shared-Data aus loadCharacterInformations
-  p.setShared('voiceRange', 'Flüstern');
+  setVoiceRange(p, 'Flüstern');
   p.setShared('dead', c.dead);
   p.setShared('isPlayer', true);
   p.setShared('invisible', c.invisible);

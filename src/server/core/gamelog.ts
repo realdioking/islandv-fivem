@@ -25,3 +25,9 @@ export function logMoney(characterId: number, total: number, amount: number, tex
     isBank ? 1 : 0,
   ]);
 }
+
+/** Log.logKeypress(characterID, key) – im Testmodus wird nichts protokolliert (wie im Bestand). Tabelle heißt `log_keypresss`. */
+export function logKeypress(characterId: number, key: string, testServer = GetConvar('islandv_testserver', 'false') === 'true'): void {
+  if (testServer) return;
+  fire('INSERT INTO `log_keypresss` (`characterID`, `pressedKey`) VALUES (?, ?)', [characterId, key]);
+}

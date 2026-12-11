@@ -19,9 +19,9 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 2: AUTH-03)
 | PLY-01 | Charakter-Kern (CharacterHandler) | Welle 1 | In Bearbeitung | Felder, Laden, saveStats (ohne Waffen), Geldbuchungen, 10-s-Speichern, Disconnect fertig (`src/server/character/`). Inventar, Waffen, Kontakte, Kleidung, Crimes, Animationen usw. folgen mit ihren Systemen. |
 | PLY-02 | Tod, Respawn & Krankenhaus | Welle 2 | Migration geplant |  |
 | PLY-03 | Schaden, Waffen & Nahkampf | Welle 2 | Migration geplant |  |
-| PLY-04 | Animationen, Laufstile, Zeigen, Tragen | Welle 2 | Migration geplant |  |
+| PLY-04 | Animationen, Laufstile, Zeigen, Tragen | Welle 2 | Teilweise migriert | Mit PLY-06 vorgezogen: Animationskern (`character/animation.ts`: playAnimation, Loop, stop, stopInstant, mustStop; Client `modules/animation.ts`) und Zeigen (B, `fpsync.update`, `pointingStop`). Offen: Animationsmenü/-liste, Schnelltasten-Belegung (animationKeys), Laufstile, Tragen. |
 | PLY-05 | Interaktionsmenü (X-Menü) & Spielermenüs | Welle 2 | Migration geplant |  |
-| PLY-06 | Tastenbelegung (Keypress-Events) | Welle 1 | Migration geplant |  |
+| PLY-06 | Tastenbelegung (Keypress-Events) | Welle 1 | Teilweise migriert | Client: alle Tasten aus keybind/index.js über RegisterKeyMapping (änderbar unter Einstellungen → Tastenbelegung → FiveM), außer X/N (X-Menü, PLY-05) und den Helicam-Zusätzen. Server: F12, F7, F5, Y, J, H, M, P, E-Abbruch, Zeigen. Offen mit ihren Systemen (Tabelle „PLY-06 Tasten“). Im Spiel noch nicht getestet. |
 | PLY-07 | Chat & Befehle | Welle 1 | Teilweise migriert | Chat-Kern (`chat_send`, Support-Chat, `player_chatOpen`, `client_log`, `client_zoneBlipRemove(Result)`), T-Taste + Verlauf (Client `modules/chat.ts`), 46 von 96 Befehlen (dazu `/close` im Support-Chat). Die übrigen 50 hängen an noch nicht migrierten Systemen und werden mit diesen portiert (Tabelle „PLY-07 Befehle“). Im Spiel noch nicht getestet. |
 | PLY-08 | Benachrichtigungen, HUD & Ansagen | Welle 1 | In Bearbeitung | Server `core/notify.ts` (Notification/Announce); Client `modules/hud.ts` (alle hud/*-Module außer vehicleGui) und `core/player-state.ts` (player.js ohne Menüdaten). Anzeige im Spiel nicht ausgeführt. Serverseitige Gegenstücke (afk_kick, player_chatOpen, giveMoney, Lizenzen, yesno) folgen mit ihren Systemen. |
 | PLY-09 | Sprachchat & Funk | Welle 5 | Migration geplant |  |
@@ -77,9 +77,35 @@ Rechte werden nur serverseitig geprüft (`core/permissions.ts`, Wert aus `player
 
 Hinweise: Die Wirkung von `/spy` (unsichtbar) und `/afreeze` hängt am Sync/Tick aus `player/index.js` und `player/sync.js` (noch nicht portiert). `switch_weapon_duty` setzt im Client nur den Zustand; die Waffenlogik folgt mit WEAPON. Für `/support` wird der Discord-Webhook `islandv_webhook_support` aus secrets.cfg verwendet (nicht gesetzt = kein Versand).
 
+## PLY-06 Tasten
+
+| Taste | Server-Event | Status |
+|---|---|---|
+| F12 | press_f12 | portiert (Admindienst) |
+| F7 | press_f7 | portiert (Namen anzeigen, Admin 5+) |
+| F5 | press_f5 | portiert (öffnet Animationsfenster; Inhalt mit PLY-04) |
+| Y | press_y | portiert (Sprachreichweite; Sprachchat selbst folgt mit VOICE) |
+| J | press_j / toggleSiren | zu Fuß portiert (Helm); im Fahrzeug offen – VEH |
+| H | press_h | portiert (Hände hoch) |
+| M | press_m | portiert (Maske) |
+| P | refreshPlayerPosition | portiert |
+| E | press_eWeste | portiert (Abbruch von Item-Aktionen) |
+| E | press_e, fishing_on_boat_event | offen – Interaktionen aller Systeme, Angeln |
+| B | fpsync.update, pointingStop | portiert (Zeigen) |
+| I | press_i | offen – INV |
+| K, O, F10 | press_k, press_o, press_f10 | offen – VEH/Tuning |
+| L | press_l | offen – VEH/Häuser |
+| F2 / F3 / F4 | press_f2(_stop), press_f3(_stop), press_f4(_stop) | offen – Smartphone/Laptop/Funk (brauchen Inventar) |
+| , / . | press_comma, press_dot | offen – INV (Verband/Weste) |
+| Pfeil runter | funk_activateFunk, server:yaca:radioTalking | offen – VOICE/Funk |
+| G | requestHelicam | offen – Helicam (FRA) |
+| Num 0–9, Minus | press_n0 … press_n9 | kein Server-Gegenstück im Bestand (BUG-23) |
+| X, N | Menübefehle | offen – PLY-05 X-Menü |
+| F6, F9, T, W/A/S/D/Maus/Leertaste/Shift | – | portiert (nur Client) |
+
 ## Event-Abdeckung
 
-`node scripts/event-coverage.mjs` → Server-Events migriert: 24/716 (Stand PLY-07; zählt `onClient` und `onEdit`).
+`node scripts/event-coverage.mjs` → Server-Events migriert: 35/716 (Stand PLY-06).
 
 ## Testprotokoll
 
@@ -95,6 +121,9 @@ Hinweise: Die Wirkung von `/spy` (unsichtbar) und `/afreeze` hängt am Sync/Tick
 | 11.12.2026 | Intro-Kamerafahrt im Spiel | **Fehler** – Spielkamera statt Intro-Kamera; behoben in cam.ts (Kamera aktiv vor RenderScriptCams), Nachtest offen |
 | 11.12.2026 | PLY-07: Typprüfung, Build, Rauchtest, Ablauftest `chat.test.ts` (14); Gesamtlauf | 96/96 bestanden |
 | 11.12.2026 | PLY-07: FXServer-Neustart ohne Standard-`chat` (`resources_useSystemChat false`) | gestartet, keine Fehler im Log |
+| 11.12.2026 | PLY-06: Typprüfung, Build, Rauchtest, Ablauftest `keypress.test.ts` (9); Gesamtlauf | 105/105 bestanden |
+| 11.12.2026 | PLY-06: FXServer-Neustart | gestartet, keine Fehler im Log |
+| – | PLY-06: Tasten im Spiel (F12, H, M, J, Y, B, F6, F9) | **nicht ausgeführt** |
 | – | PLY-07: Chat und Befehle im Spiel (T-Taste, Verlauf, /aduty, /goto, /heal, /t) | **nicht ausgeführt** |
 | – | Schönheitsklinik und Gesichtszug-Sync mit zweitem Spieler | **nicht ausgeführt** |
 | – | Migrationen gegen echte MySQL-Kopie | **nicht ausgeführt** |

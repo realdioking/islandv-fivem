@@ -22,6 +22,10 @@ class WindowManager {
   /** Name des offenen Fensters ("" = keins) – entspricht windows.window im Bestand. */
   window = '';
   progressbar = false;
+  /** F6 – Mauszeiger-Umschaltung (windows.mouse im Bestand) */
+  mouse = false;
+  /** windows.val (vom X-/N-Menü gesetzt) */
+  val = false;
   extra: unknown = -1;
 
   init(): void {

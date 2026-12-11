@@ -1,0 +1,166 @@
+import { arg } from '../../shared/validation';
+import { playAnimation, stopAnimation, stopAnimationInstant } from '../character/animation';
+import { characterOf, type Character } from '../character/character';
+import { setAccessory, setClothes } from '../character/skin';
+import { onClient } from '../core/events';
+import { logKeypress } from '../core/gamelog';
+import { adminLevel } from '../core/permissions';
+import { players, type IvPlayer } from '../core/player';
+import { logAdmin } from '../admin/log';
+import { toggleAduty } from '../admin/aduty';
+import { rpLabel } from '../chat/registry';
+import { setVoiceRange, voiceRangeOf } from './voice';
+
+/**
+ * PLY-06 – Server-Gegenstücke der Tasten (RemoteEvent/Keypress/*.cs, AnimationList/FingerPointEvent.cs).
+ * Tasten, deren Systeme noch fehlen (E, I, K, L, O, F2–F4, F10, Komma, Punkt, …), stehen in docs/STATUS.md.
+ */
+const WEAPON_UNARMED = 0xa2719263;
+
+function inVehicle(p: IvPlayer): boolean {
+  return GetVehiclePedIsIn(p.ped, false) !== 0;
+}
+
+/** onClient mit Charakterprüfung (Bestand: Var.character.TryGetValue …). */
+function onKey(name: string, handler: (p: IvPlayer, c: Character) => void | Promise<void>): void {
+  onClient(name, [], (p) => {
+    const c = characterOf(p);
+    if (c) return handler(p, c);
+  });
+}
+
+export function registerKeypress(): void {
+  // F12 – Admindienst
+  onKey('press_f12', (p, c) => {
+    logKeypress(c.characterId, 'F12');
+    toggleAduty(p);
+  });
+
+  // F7 – Namen anzeigen (Admin 5+, unbewaffnet)
+  onKey('press_f7', (p, c) => {
+    logKeypress(c.characterId, 'F7');
+    if (adminLevel(p) < 5) return;
+    if (GetSelectedPedWeapon(p.ped) >>> 0 !== WEAPON_UNARMED) return;
+    c.showName = !c.showName;
+    p.setShared('aShowName', c.showName);
+    p.triggerEvent('player_aShow', c.showName);
+    logAdmin(p, 'ADUTY', `${rpLabel(c)} lässt sich die Namen ${c.showName ? 'nun' : 'nicht mehr'} anzeigen!`, true);
+  });
+
+  // F5 – Animationsfenster
+  onKey('press_f5', (p, c) => {
+    logKeypress(c.characterId, 'F5');
+    p.triggerEvent('window_show', 'Animation');
+    p.triggerEvent('mouse_set', true);
+  });
+
+  // Y – Sprachreichweite (Megafon nur Fraktion 1–10 im Dienst)
+  onKey('press_y', (p, c) => {
+    switch (voiceRangeOf(p)) {
+      case 'Flüstern':
+        setVoiceRange(p, 'Normal');
+        p.triggerEvent('stats_voiceRange', 2);
+        break;
+      case 'Normal':
+        setVoiceRange(p, 'Schreien');
+        p.triggerEvent('stats_voiceRange', 3);
+        break;
+      case 'Schreien':
+        if (c.fractionId >= 1 && c.fractionId <= 10 && c.duty) {
+          setVoiceRange(p, 'Megafon');
+          p.triggerEvent('stats_voiceRange', 4);
+        } else {
+          setVoiceRange(p, 'Flüstern');
+          p.triggerEvent('stats_voiceRange', 1);
+        }
+        break;
+      case 'Megafon':
+        setVoiceRange(p, 'Flüstern');
+        p.triggerEvent('stats_voiceRange', 1);
+        break;
+    }
+  });
+
+  // J (zu Fuß) – Helm auf/ab
+  onKey('press_j', (p, c) => {
+    logKeypress(c.characterId, 'J');
+    if (inVehicle(p)) return;
+    if (!c.helmed) {
+      const prop = c.skin.prop[0];
+      if (prop) setAccessory(p, 0, prop.drawable, prop.texture);
+    } else {
+      setAccessory(p, 0, -1, 0);
+    }
+    c.helmed = !c.helmed;
+  });
+
+  // H – Hände hoch
+  onKey('press_h', (p, c) => {
+    logKeypress(c.characterId, 'H');
+    if (inVehicle(p)) return;
+    // Bestand: (!dead || !cuffed || !policeCuffed) – praktisch immer wahr; unverändert (KNOWN_ISSUES BUG-21).
+    if (!c.dead || !c.cuffed || !c.policeCuffed) {
+      c.handUp = !c.handUp;
+      if (c.handUp) playAnimation(c, 'mp_pol_bust_out', 'guard_handsup_loop', { flag: 49 });
+      else stopAnimation(c);
+    }
+  });
+
+  // M – Maske auf/ab
+  onKey('press_m', (p, c) => {
+    logKeypress(c.characterId, 'M');
+    playAnimation(c, 'mp_masks@low_car@ds@', 'put_on_mask', { flag: 49, duration: -1, freeze: false });
+    setTimeout(() => stopAnimation(c), 500);
+    if (c.sack) return;
+    const toggleMask = () => {
+      if (!c.masked) {
+        const cloth = c.skin.cloth[1];
+        if (cloth) setClothes(p, 1, cloth.drawable, cloth.texture);
+      } else {
+        setClothes(p, 1, 0, 0);
+      }
+      c.masked = !c.masked;
+    };
+    if (c.fractionId === 1) {
+      if (c.duty) return;
+      toggleMask();
+    } else if (c.fractionId === 2) {
+      if (c.duty) {
+        if (c.gtf) toggleMask();
+      } else toggleMask();
+    } else toggleMask();
+  });
+
+  // P – Position auffrischen (Spieler im Umkreis von 50 m laden ihn neu)
+  onKey('refreshPlayerPosition', (p, c) => {
+    logKeypress(c.characterId, 'P');
+    if (inVehicle(p)) return;
+    if (c.animation || c.itemUse) return;
+    const here = p.position;
+    for (const other of players.all()) {
+      if (other.distanceTo(here) <= 50) other.triggerEvent('player_refresh', p.id);
+    }
+  });
+
+  // E (zusätzlich zu press_e) – laufende Item-Aktion abbrechen
+  onKey('press_eWeste', (p, c) => {
+    if (!c.itemUse) return;
+    c.itemUse = false;
+    c.task += 1;
+    stopAnimationInstant(c);
+    p.triggerEvent('progress_visible', false);
+  });
+
+  // B – Zeigen (AnimationList/FingerPointEvent.cs)
+  onClient('fpsync.update', [arg.num(-1000, 1000), arg.num(-1000, 1000)] as const, (p, camPitch, camHeading) => {
+    if (!characterOf(p)) return;
+    p.setShared('fingerpoint', true);
+    for (const other of players.all()) if (other.id !== p.id) other.triggerEvent('fpsync.update', p.id, camPitch, camHeading);
+  });
+  onKey('pointingStop', (p, c) => {
+    if (inVehicle(p)) return;
+    p.setShared('fingerpoint', false);
+    stopAnimation(c);
+  });
+
+}
