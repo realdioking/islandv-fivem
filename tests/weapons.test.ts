@@ -72,6 +72,7 @@ async function fire(src: number, name: string, ...args: unknown[]) {
   for (const h of handlers.get(name) ?? []) await h(...args);
 }
 const hold = (c: Ch, name: string) => selected.set(c.player.ped, H(name));
+const lastWeaponReset = () => W.forgetLastWeapons();
 
 beforeAll(async () => {
   (await import('../src/server/core/db')).setDb(fakeDb as unknown as import('../src/server/core/db').Database);
@@ -198,6 +199,19 @@ describe('Waffenwechsel (PlayerSwitchWeapon)', () => {
     hold(b, 'RPG');
     await fire(2, 'iv:weapon:switch', H('UNARMED'), H('RPG'), -1, 1);
     expect(executed.some((e) => e.sql.includes('banned'))).toBe(false);
+  });
+
+  it('Combat MG: Beamte im Dienst ja, sonst Bann (OPEN-W1)', async () => {
+    Object.assign(a, { fractionId: 2, duty: true });
+    a.weapons.giveGun('Combatmg', 100, false);
+    hold(a, 'COMBATMG');
+    await fire(1, 'iv:weapon:switch', H('UNARMED'), H('COMBATMG'), -1, 100);
+    expect(executed.some((e) => e.sql.includes('banned'))).toBe(false);
+    expect(to(1, 'switch_weapon').at(-1)!.args).toEqual([true]);
+    a.duty = false;
+    lastWeaponReset();
+    await W.checkWeapons();
+    expect(executed.some((e) => e.sql.includes('banned'))).toBe(true);
   });
 
   it('gemeldeter Wechsel, den der Server nicht sieht, wird ignoriert', async () => {

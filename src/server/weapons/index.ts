@@ -37,6 +37,11 @@ export function currentWeapon(c: Character): string | undefined {
   return weaponName(GetSelectedPedWeapon(c.player.ped));
 }
 
+/** Beamte im Dienst (Staatsfraktionen 1–10, wie DutyID) – dürfen die Combat MG führen (OPEN-W1, Betreiber 11.12.2026) */
+export function isOfficerOnDuty(c: Character): boolean {
+  return (c.duty || c.specialduty) && c.fractionId >= 1 && c.fractionId <= 10;
+}
+
 /** Zuletzt gesehene Waffe je Charakter, für Wechsel-Erkennung und Munitionsabgleich */
 const lastWeapon = new Map<number, string>();
 
@@ -48,7 +53,7 @@ export async function onWeaponSwitch(c: Character, oldName: string | undefined, 
   const p = c.player;
   const lvl = adminLevel(p);
   lastWeapon.set(c.characterId, newName ?? 'Unarmed');
-  if (newName && FORBIDDEN_WEAPONS.has(newName) && lvl !== 8) {
+  if (newName && FORBIDDEN_WEAPONS.has(newName) && lvl !== 8 && !(newName === 'Combatmg' && isOfficerOnDuty(c))) {
     if (lvl !== 7) await banForWeapon(p, c, 'Unallowed Weapon');
     return;
   }
@@ -167,6 +172,11 @@ export async function removeGuns(c: Character, target: Character, random: () => 
   await target.weapons.removeAll(db());
   notify(p, 'brown', 'Waffen', 'Die Waffen wurden entfernt!');
   notify(target.player, 'brown', 'Waffen', 'Deine Waffen wurden beschlagnahmt!');
+}
+
+/** Für Tests */
+export function forgetLastWeapons(): void {
+  lastWeapon.clear();
 }
 
 /** Serverseitige Kontrolle (alle 2 s): Wechsel, die kein Client gemeldet hat */
