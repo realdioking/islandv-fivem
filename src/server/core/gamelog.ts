@@ -81,3 +81,8 @@ export function logDeath(characterId: number, otherId: number, text: string): vo
 export function logVehicleEnterExit(characterId: number, vehicleId: number, enter: boolean): void {
   fire('INSERT INTO `log_vehicleEnterExit` (`characterID`, `vehicleID`, `enter`) VALUES (?, ?, ?)', [characterId, vehicleId, enter ? 1 : 0]);
 }
+
+/** Log.logTow */
+export function logTow(characterId: number, vehicleId: number): void {
+  fire('INSERT INTO `log_tow` (`characterID`, `vehID`) VALUES (?, ?)', [characterId, vehicleId]);
+}

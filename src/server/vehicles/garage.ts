@@ -1,0 +1,504 @@
+import { arg } from '../../shared/validation';
+import { characterOf, type Character } from '../character/character';
+import { playAnimation } from '../character/animation';
+import type { Queryable, Row } from '../core/db';
+import { db } from '../core/db';
+import { expectCallback, onClient } from '../core/events';
+import { logTow } from '../core/gamelog';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import type { IvPlayer, Vec3 } from '../core/player';
+import { addBlip, createWorldPed } from '../core/world-entities';
+import { world } from '../core/world';
+import { fractionBankTransaction } from '../fraction/bank';
+import { onPressE } from '../keypress/press-e';
+import { canLockOutside, hasBusinessKey } from './access';
+import { spawnVehicleFromDb } from './index';
+import { allVehicles, despawnAndForget, vehicleByEntity, vehicleById, type IvVehicle } from './vehicle';
+
+/**
+ * VEH-02 Garagen & Abschleppen: Load/LoadGarages.cs, Handler/Garages/GarageHandler.cs, Objects/Garage.cs,
+ * RemoteEvent/Garage/GarageEvent.cs, Einparken aus dem X-Menü (MenuVehicleEvent/MenuInVehicleEvent ParkIn),
+ * Abschleppen (menu_veh_tow), Verwahrstelle (PressE + NativeUITowedGarageEvent).
+ *
+ * SEC-43: garage_getVehicle/garage_parkVehicle nahmen Garage und Fahrzeug-ID vom Client ohne jede Prüfung –
+ * man konnte jedes eingeparkte Fahrzeug jedes Spielers an jeder Garage ausparken und jedes Fraktionsfahrzeug
+ * von überall einparken. Jetzt: nur an der geöffneten Garage (in Reichweite) und nur Fahrzeuge aus der Liste,
+ * die der Bestand dem Spieler dort anzeigte. Ausparken setzt `inGarage` atomar, damit nie zwei Kopien entstehen.
+ * Hausgaragen (ID ≥ 1001) hängen sich mit dem Haussystem (WRL) über setHouseGarages ein.
+ */
+const log = createLogger('garage');
+const OPEN_RANGE = 1.5;
+/** Fenster bleibt offen: Abfragen nur in der Nähe der Garage, mit Spielraum */
+const WINDOW_RANGE = 6;
+const PARK_RANGE = 25;
+const MENU_RANGE = 15;
+const SPAWN_BUSY = 1.5;
+const TUNING_GARAGE = 66;
+const HOUSE_OFFSET = 1000;
+const TOW_MS = 25_000;
+const TOW_PRICE = 5000;
+const TOW_FRACTION = 4;
+const TOW_FRACTION_SHARE = 500;
+/** Verwahrstellen (PressEEvent, 2,5 m) */
+export const IMPOUNDS: Vec3[] = [
+  { x: -351.81357, y: -56.9197, z: 54.42265 },
+  { x: -58.05668, y: 6522.7485, z: 31.490854 },
+];
+
+export interface SpawnPoint {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+}
+export interface Garage {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  name: string;
+  /** 0 Auto, 1 LKW, 2 Boot, 3 Heli, 4 Flugzeug, 5 alles */
+  type: number;
+  fractionId: number;
+  fractionGarage: boolean;
+  invisible: boolean;
+  ped: string;
+  spawns: SpawnPoint[];
+}
+export interface GarageVehicle {
+  id: number;
+  displayName: string;
+  plate: string;
+  note: string;
+}
+
+/** Hausgaragen (WRL): Position, Stellplätze, Limit und Liste kommen vom Haussystem */
+export interface HouseGarage {
+  houseId: number;
+  position: Vec3;
+  spawns: SpawnPoint[];
+  vehLimit: number;
+  parkedVehicles(c: Character): Promise<GarageVehicle[]>;
+  canOpen(c: Character): boolean;
+}
+let houseGarages: () => Iterable<HouseGarage> = () => [];
+export function setHouseGarages(fn: () => Iterable<HouseGarage>): void {
+  houseGarages = fn;
+}
+const houseGarage = (garageId: number) => [...houseGarages()].find((h) => h.houseId + HOUSE_OFFSET === garageId);
+
+
+const garages = new Map<number, Garage>();
+/** Account → zuletzt geöffnete Garage */
+const openGarage = new Map<number, number>();
+
+export function setGarages(list: Garage[]): void {
+  garages.clear();
+  for (const g of list) garages.set(g.id, g);
+}
+export const garageById = (id: number) => garages.get(id);
+
+export async function loadGarages(q: Queryable): Promise<void> {
+  const [rows, spawnRows] = await Promise.all([q.query('SELECT * FROM `garages`'), q.query('SELECT * FROM `garages_spawnpoint`')]);
+  const list: Garage[] = rows.map((r) => {
+    const fractionId = Number(r.fractionID ?? 0) || 0;
+    return {
+      id: Number(r.id),
+      x: Number(r.x),
+      y: Number(r.y),
+      z: Number(r.z),
+      r: Number(r.r),
+      name: String(r.garageName ?? ''),
+      type: Number(r.garageType ?? 0),
+      fractionId,
+      fractionGarage: fractionId !== 0,
+      invisible: Number(r.invisible) === 1,
+      ped: String(r.ped ?? 's_m_y_airworker'),
+      spawns: spawnRows.filter((s) => Number(s.garageID) === Number(r.id)).map((s) => ({ x: Number(s.x), y: Number(s.y), z: Number(s.z), r: Number(s.r) })),
+    };
+  });
+  setGarages(list);
+  for (const g of list) {
+    createWorldPed(GetHashKey(g.ped), g, g.r);
+    if (!g.fractionGarage && !g.invisible) addBlip(524, g, 1.0, 37, 'Öffentliche Garage', 255, true);
+  }
+  log.info(`Garagen geladen (${list.length}), Stellplätze (${spawnRows.length})`);
+}
+
+/* ---------- Zugang (PressEEvent: GARAGE) ---------- */
+const SPECIAL_NAMES = ['swat', 'hrt', 'special forces', 'secret service'];
+export function canOpenGarage(c: Character, g: Garage): boolean {
+  const name = g.name.toLowerCase();
+  const special = SPECIAL_NAMES.some((n) => name.includes(n));
+  if (g.fractionGarage && c.fractionId !== g.fractionId) {
+    const unitGarage = [2, 3, 6, 7].includes(g.fractionId);
+    const crossAccess = [2, 3, 6, 7].includes(c.fractionId) && (c.specialduty || c.fracRank >= 10);
+    if (!unitGarage || !crossAccess || !special) return false;
+  }
+  if (name.includes('leader')) return c.fractionId === g.fractionId && c.fracRank >= 10;
+  if (special) return (c.gtf && c.specialduty) || c.fracRank >= 10 || c.swatchief || c.hrtchief || c.sfchief || c.secrservchief;
+  return true;
+}
+
+/* ---------- Listen (Objects/Garage.requestData, garage_requestGarageData) ---------- */
+const LIST_COLS = 'SELECT cv.`id`, cv.`numberPlate`, cv.`note`, v.`displayName` FROM `character_vehicles` cv ';
+const JOIN_VEH = 'INNER JOIN `vehicles` v ON cv.`vehicleID` = v.`id` ';
+const PARKED = 'AND cv.`garageID` = ? AND cv.`inGarage` = 1 AND cv.`towed` = 0';
+const toEntry = (r: Row): GarageVehicle => ({ id: Number(r.id), displayName: String(r.displayName ?? ''), plate: String(r.numberPlate ?? ''), note: r.note == null ? '' : String(r.note) });
+
+function merge(into: GarageVehicle[], rows: Row[]): void {
+  for (const r of rows) if (!into.some((x) => x.id === Number(r.id))) into.push(toEntry(r));
+}
+
+/** Ausparken-Liste */
+export async function parkedList(c: Character, garageId: number): Promise<GarageVehicle[]> {
+  const q = db();
+  const h = garageId > HOUSE_OFFSET ? houseGarage(garageId) : undefined;
+  if (h) return h.parkedVehicles(c);
+  const g = garages.get(garageId);
+  if (!g) return [];
+  const out: GarageVehicle[] = [];
+  if (g.fractionGarage) {
+    merge(out, await q.query(`${LIST_COLS}${JOIN_VEH}WHERE cv.\`fractionID\` = ? ${PARKED} AND cv.\`tuning\` = 0`, [g.fractionId, g.id]));
+    return out;
+  }
+  const tuning = g.id === TUNING_GARAGE;
+  const tf = tuning ? ' AND cv.`tuning` = 0' : '';
+  // BUG-53: in der Tuning-Garage sah ein Zivilist (Fraktion 0) alle Privatfahrzeuge dort, weil auch nach fractionID = 0 gesucht wurde
+  if (tuning && c.fractionId > 0) merge(out, await q.query(`${LIST_COLS}${JOIN_VEH}WHERE cv.\`fractionID\` = ? ${PARKED} AND cv.\`tuning\` = 0`, [c.fractionId, g.id]));
+  merge(out, await q.query(`${LIST_COLS}${JOIN_VEH}WHERE cv.\`ownerCharacterID\` = ? ${PARKED}${tf}`, [c.characterId, g.id]));
+  merge(out, await q.query(`${LIST_COLS}INNER JOIN \`vehicle_key\` k ON cv.\`id\` = k.\`vehicleID\` ${JOIN_VEH}WHERE k.\`characterID\` = ? ${PARKED}${tf}`, [c.characterId, g.id]));
+  if (c.inBusiness) merge(out, await q.query(`${LIST_COLS}${JOIN_VEH}WHERE cv.\`businessID\` = ? ${PARKED} AND cv.\`tuning\` = 0`, [c.businessId, g.id]));
+  return out;
+}
+
+const entryOf = (v: IvVehicle): GarageVehicle => ({ id: v.id, displayName: v.displayName, plate: v.plate, note: v.note ?? '' });
+const typeFits = (garageType: number, v: IvVehicle) => garageType === 5 || garageType === v.vehicleType;
+
+/** Einparken-Liste: ausgeparkte Fahrzeuge in 25 m um den Spieler */
+export function parkableList(p: IvPlayer, c: Character, garageId: number): GarageVehicle[] {
+  const near = [...allVehicles()].filter((v) => v.exists() && p.distanceTo(v.position()) <= PARK_RANGE);
+  if (garageId > HOUSE_OFFSET) {
+    // Hausgarage: nur Autos (vehicleType 0); 19 m wie im Bestand
+    return near
+      .filter((v) => p.distanceTo(v.position()) <= 19 && v.vehicleType === 0)
+      .filter((v) => v.ownerCharacterId === c.characterId || hasBusinessKey(c, v) || v.keys.has(c.characterId))
+      .map(entryOf);
+  }
+  const g = garages.get(garageId);
+  if (!g) return [];
+  if (g.fractionGarage) return near.filter((v) => v.fractionId === g.fractionId).map(entryOf);
+  return near
+    .filter((v) => (v.ownerCharacterId === c.characterId || hasBusinessKey(c, v) || v.keys.has(c.characterId)) && typeFits(g.type, v))
+    .map(entryOf);
+}
+
+/* ---------- Ausparken ---------- */
+function freeSpawn(spawns: SpawnPoint[]): SpawnPoint | undefined {
+  const ents = (GetAllVehicles() as number[]) ?? [];
+  return spawns.find((s) =>
+    ents.every((e) => {
+      const [x, y, z] = GetEntityCoords(e);
+      return Math.hypot(x! - s.x, y! - s.y, z! - s.z) > SPAWN_BUSY;
+    }),
+  );
+}
+
+async function takeOut(p: IvPlayer, vehId: number, spawns: SpawnPoint[]): Promise<boolean> {
+  const spot = freeSpawn(spawns);
+  if (!spot) {
+    notify(p, 'red', 'Garage', 'Es ist kein Parkplatz frei!');
+    return false;
+  }
+  // isParked + UPDATE in einem Schritt: verhindert doppeltes Ausparken (Doppelklick, zwei Spieler)
+  const res = await db().execute('UPDATE `character_vehicles` SET `inGarage` = 0, `x` = ?, `y` = ?, `z` = ?, `r` = ? WHERE `id` = ? AND `inGarage` = 1 AND `towed` = 0', [spot.x, spot.y, spot.z, spot.r, vehId]);
+  if (res.affectedRows !== 1) return false;
+  const old = vehicleById(vehId);
+  if (old) despawnAndForget(old);
+  const v = await spawnVehicleFromDb(db(), vehId, spot);
+  if (!v) {
+    await db().execute('UPDATE `character_vehicles` SET `inGarage` = 1 WHERE `id` = ?', [vehId]);
+    notify(p, 'red', 'Garage', 'Das Fahrzeug konnte nicht ausgeparkt werden!');
+    return false;
+  }
+  notify(p, 'green', 'Garage', 'Das Fahrzeug wurde ausgeparkt!');
+  return true;
+}
+
+export async function getVehicle(p: IvPlayer, c: Character, garageId: number, vehId: number): Promise<boolean> {
+  if (!nearOpenGarage(p, c, garageId)) return false;
+  if (!(await parkedList(c, garageId)).some((x) => x.id === vehId)) return false;
+  const spawns = garageId > HOUSE_OFFSET ? houseGarage(garageId)?.spawns : garages.get(garageId)?.spawns;
+  return takeOut(p, vehId, spawns ?? []);
+}
+
+/* ---------- Einparken (GarageEvent.garage_parkVehicle) ---------- */
+export async function park(p: IvPlayer, v: IvVehicle, garageId: number): Promise<void> {
+  await Promise.all([v.saveSync(), v.savePosition(false), v.saveStats()]).catch((e) => log.error(`Fahrzeug ${v.id} speichern`, e));
+  despawnAndForget(v);
+  await db().execute('UPDATE `character_vehicles` SET `inGarage` = 1, `garageID` = ? WHERE `id` = ?', [garageId, v.id]);
+  notify(p, garageId > HOUSE_OFFSET ? 'green' : 'red', 'Garage', 'Das Fahrzeug wurde eingeparkt!');
+}
+
+async function parkChecked(p: IvPlayer, c: Character, garageId: number, v: IvVehicle): Promise<void> {
+  if (garageId > HOUSE_OFFSET) {
+    const h = houseGarage(garageId);
+    if (!h) return;
+    const [{ n } = { n: 0 }] = await db().query('SELECT COUNT(*) AS n FROM `character_vehicles` WHERE `garageID` = ?', [garageId]);
+    if (Number(n) >= h.vehLimit) {
+      notify(p, 'red', 'Parken', 'Die Garage ist voll!');
+      return;
+    }
+    if (v.ownerCharacterId === 0) return;
+  } else {
+    if (garageId === TUNING_GARAGE) {
+      notify(p, 'red', 'Parken', 'Du kannst hier nichts einparken');
+      return;
+    }
+    if (!garages.has(garageId)) {
+      notify(p, 'red', 'Garage', 'Ungültige Garage!');
+      return;
+    }
+  }
+  if (v.ownerCharacterId !== 0 && v.ownerCharacterId !== c.characterId && !hasBusinessKey(c, v) && !v.keys.has(c.characterId)) return;
+  await park(p, v, garageId);
+}
+
+export async function parkFromWindow(p: IvPlayer, c: Character, garageId: number, vehId: number): Promise<void> {
+  if (!nearOpenGarage(p, c, garageId)) return;
+  if (!parkableList(p, c, garageId).some((x) => x.id === vehId)) return;
+  const v = vehicleById(vehId);
+  if (v) await parkChecked(p, c, garageId, v);
+}
+
+/** menu_veh_ParkIn / menu_in_veh_ParkIn */
+export async function parkFromMenu(p: IvPlayer, c: Character, v: IvVehicle, inside: boolean): Promise<void> {
+  const pos = p.position;
+  let garage: Garage | undefined;
+  for (const g of garages.values()) {
+    if (Math.hypot(pos.x - g.x, pos.y - g.y, pos.z - g.z) <= PARK_RANGE) {
+      garage = g;
+      break;
+    }
+  }
+  const house = garage ? undefined : [...houseGarages()].find((h) => p.distanceTo(h.position) <= PARK_RANGE);
+  if (!garage && !house) {
+    notify(p, 'red', 'Garage', 'Keine Garage in der Nähe!');
+    return;
+  }
+  if (!canLockOutside(c, v)) {
+    notify(p, 'red', 'Garage', 'Du hast keinen Schlüssel für dieses Fahrzeug!');
+    return;
+  }
+  if (v.fractionId !== 0) {
+    if (!garage || !garage.fractionGarage || garage.fractionId !== v.fractionId) {
+      notify(p, 'red', 'Garage', 'Fraktionsfahrzeuge müssen in der eigenen Fraktionsgarage geparkt werden!');
+      return;
+    }
+  } else if (garage?.fractionGarage) {
+    notify(p, 'red', 'Garage', 'Dies ist eine Fraktionsgarage!');
+    return;
+  }
+  const garageType = garage ? garage.type : 0;
+  if (!typeFits(garageType, v)) {
+    notify(p, 'red', 'Garage', inside ? 'Dieser Fahrzeugtyp passt hier nicht rein!' : 'Dieses Fahrzeug passt nicht in diese Garage!');
+    return;
+  }
+  await parkChecked(p, c, garage ? garage.id : house!.houseId + HOUSE_OFFSET, v);
+}
+
+function nearOpenGarage(p: IvPlayer, c: Character, garageId: number): boolean {
+  if (openGarage.get(c.accountId) !== garageId) return false;
+  const pos = garageId > HOUSE_OFFSET ? houseGarage(garageId)?.position : garages.get(garageId);
+  return !!pos && p.distanceTo(pos) <= WINDOW_RANGE + (garageId > HOUSE_OFFSET ? PARK_RANGE : 0);
+}
+
+/** Fenster öffnen (PressE bzw. Haussystem) */
+export async function openGarageWindow(p: IvPlayer, c: Character, garageId: number): Promise<void> {
+  openGarage.set(c.accountId, garageId);
+  p.triggerEvent('window_show', 'Garage', JSON.stringify({ garageID: garageId, vehicles: await parkedList(c, garageId) }));
+  p.triggerEvent('mouse_set', true);
+}
+
+/* ---------- Abschleppen (menu_veh_tow) ---------- */
+export function tow(p: IvPlayer, c: Character, v: IvVehicle): void {
+  if (c.fractionId !== TOW_FRACTION || c.fracRank < 3) return; // SEC-43: Bestand prüfte das nur im Client-Menü
+  if (c.itemUse) return;
+  c.itemUse = true;
+  playAnimation(c, 'amb@medic@standing@timeofdeath@base', 'base', { flag: 49, duration: TOW_MS, progressbar: true, freeze: true });
+  setTimeout(() => {
+    void (async () => {
+      try {
+        if (c.dead || !vehicleById(v.id) || !v.exists()) return;
+        await Promise.all([v.saveSync(), v.savePosition(false), v.saveStats()]);
+        despawnAndForget(v);
+        notify(p, 'red', 'Garage', 'Das Fahrzeug wurde abgeschleppt!');
+        if (v.sender) {
+          v.sender = false;
+          await db().execute('UPDATE `character_vehicles` SET `sender` = 0 WHERE `id` = ?', [v.id]);
+        }
+        await db().execute('UPDATE `character_vehicles` SET `inGarage` = 1, `towed` = 1 WHERE `id` = ?', [v.id]);
+        logTow(c.characterId, v.id);
+      } catch (e) {
+        log.error(`Abschleppen ${v.id}`, e);
+      } finally {
+        p.triggerEvent('player_itemUse', false);
+        c.itemUse = false;
+        p.triggerEvent('progress_visible', false);
+      }
+    })();
+  }, TOW_MS);
+}
+
+/* ---------- Verwahrstelle ---------- */
+export async function towedList(c: Character): Promise<GarageVehicle[]> {
+  const q = db();
+  const out: GarageVehicle[] = [];
+  const cols = 'SELECT cv.`id`, cv.`numberPlate`, v.`displayName` FROM `character_vehicles` cv ';
+  // Bestand: auch Fraktion 0 – zeigte Zivilisten alle abgeschleppten Privatfahrzeuge (BUG-53)
+  if (c.fractionId > 0) merge(out, await q.query(`${cols}${JOIN_VEH}WHERE cv.\`fractionID\` = ? AND cv.\`towed\` = 1`, [c.fractionId]));
+  merge(out, await q.query(`${cols}${JOIN_VEH}WHERE cv.\`ownerCharacterID\` = ? AND cv.\`towed\` = 1`, [c.characterId]));
+  merge(out, await q.query(`${cols}INNER JOIN \`vehicle_key\` k ON cv.\`id\` = k.\`vehicleID\` ${JOIN_VEH}WHERE k.\`characterID\` = ? AND cv.\`towed\` = 1`, [c.characterId]));
+  if (c.inBusiness) merge(out, await q.query(`${cols}${JOIN_VEH}WHERE cv.\`businessID\` = ? AND cv.\`towed\` = 1`, [c.businessId]));
+  return out;
+}
+
+const nearImpound = (p: IvPlayer) => IMPOUNDS.find((i) => p.distanceTo(i) <= 2.5);
+
+/**
+ * Freikaufen. BUG-52: Var.towedLoc wurde nie befüllt – Freikaufen holte nie ein Fahrzeug, die Abschleppfirma
+ * bekam trotzdem 500 $ (ohne dass der Spieler zahlte). Jetzt: Stellplätze der nächsten öffentlichen Garage an
+ * der Verwahrstelle, 5000 $ vom Spieler, 500 $ an die Fraktion 4 – nur bei Erfolg.
+ */
+export async function freeTowed(p: IvPlayer, c: Character, vehId: number): Promise<void> {
+  const impound = nearImpound(p);
+  if (!impound) return;
+  if (!(await towedList(c)).some((x) => x.id === vehId)) return;
+  if (c.moneyHand - TOW_PRICE < 0) {
+    notify(p, 'red', 'Verwahrstelle', 'Du hast nicht genug Geld dabei!');
+    p.triggerEvent('window_close', 'NativeUI');
+    return;
+  }
+  const spot = freeSpawn(impoundSpawns(impound));
+  if (!spot) {
+    notify(p, 'red', 'Verwahrstelle', 'Das Auto kann nicht abgeholt werden!');
+    p.triggerEvent('window_close', 'NativeUI');
+    return;
+  }
+  const res = await db().execute('UPDATE `character_vehicles` SET `inGarage` = 0, `towed` = 0, `x` = ?, `y` = ?, `z` = ?, `r` = ? WHERE `id` = ? AND `towed` = 1', [spot.x, spot.y, spot.z, spot.r, vehId]);
+  if (res.affectedRows !== 1) return;
+  c.handTransaction('Auto aus der Verwahrstelle geholt!', -TOW_PRICE);
+  const old = vehicleById(vehId);
+  if (old) despawnAndForget(old);
+  await spawnVehicleFromDb(db(), vehId, spot);
+  await fractionBankTransaction(TOW_FRACTION, TOW_FRACTION_SHARE).catch((e) => log.error('Verwahrstelle: Fraktionsanteil', e));
+  notify(p, 'green', 'Verwahrstelle', 'Du hast dein Auto abgeholt!');
+  p.triggerEvent('player_freeze', false);
+  p.triggerEvent('window_close', 'NativeUI');
+}
+
+export function impoundSpawns(impound: Vec3): SpawnPoint[] {
+  let best: Garage | undefined;
+  let dist = Infinity;
+  for (const g of garages.values()) {
+    if (g.fractionGarage || g.id === TUNING_GARAGE || g.spawns.length === 0) continue;
+    const d = Math.hypot(g.x - impound.x, g.y - impound.y);
+    if (d < dist) {
+      best = g;
+      dist = d;
+    }
+  }
+  return best?.spawns ?? [];
+}
+
+export function registerGarages(): void {
+  onPressE('garage', async (p, c) => {
+    for (const g of garages.values()) {
+      if (p.distanceTo(g) > OPEN_RANGE) continue;
+      if (world.eventName === 'halloween') return true;
+      if (!canOpenGarage(c, g)) continue;
+      await openGarageWindow(p, c, g.id);
+      return true;
+    }
+    return false;
+  });
+  onPressE('impound', (p) => {
+    if (!nearImpound(p)) return false;
+    expectCallback(p, 'nativeUI_getTowedVehicle', 10 * 60_000);
+    p.triggerEvent(
+      'window_show',
+      'NativeUI',
+      JSON.stringify({
+        windowTitle: 'Verwahrstelle',
+        options: [
+          { id: 0, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' },
+          { id: 1, title: 'Auto abholen', description: 'Auto für $5.000 freikaufen!', function: 'nativeUI_getTowedVehicle' },
+        ],
+      }),
+    );
+    return true;
+  });
+
+  const withChar = <A extends unknown[]>(fn: (p: IvPlayer, c: Character, ...a: A) => unknown) => async (p: IvPlayer, ...a: A) => {
+    const c = characterOf(p);
+    if (c) await fn(p, c, ...a);
+  };
+
+  onClient('garage_requestGarageData', [arg.int(), arg.str(32)] as const, withChar(async (p, c, garageId: number, window: string) => {
+    if (!nearOpenGarage(p, c, garageId)) return;
+    const vehicles = window === 'Ausparken' ? await parkedList(c, garageId) : parkableList(p, c, garageId);
+    p.triggerEvent('garage_responseGarageData', JSON.stringify({ garageID: garageId, vehicles }));
+  }));
+  onClient('garage_getVehicle', [arg.int(), arg.int()] as const, withChar((p, c, garageId: number, vehId: number) => getVehicle(p, c, garageId, vehId)));
+  onClient('garage_parkVehicle', [arg.int(), arg.int()] as const, withChar((p, c, garageId: number, vehId: number) => parkFromWindow(p, c, garageId, vehId)));
+
+  onClient('menu_veh_ParkIn', [arg.int()] as const, withChar(async (p, c, vehId: number) => {
+    const v = vehicleById(vehId);
+    if (!v || !v.exists() || p.distanceTo(v.position()) > MENU_RANGE) {
+      notify(p, 'red', 'Garage', 'Fahrzeug nicht gefunden!');
+      return;
+    }
+    await parkFromMenu(p, c, v, false);
+  }));
+  onClient('menu_in_veh_ParkIn', [], withChar(async (p, c) => {
+    const ent = GetVehiclePedIsIn(p.ped, false);
+    if (!ent) {
+      notify(p, 'red', 'Garage', 'Du sitzt in keinem Fahrzeug!');
+      return;
+    }
+    if (GetPedInVehicleSeat(ent, -1) !== p.ped) return;
+    const v = vehicleByEntity(ent);
+    if (!v) {
+      notify(p, 'red', 'Garage', 'Ungültiges Fahrzeug!');
+      return;
+    }
+    await parkFromMenu(p, c, v, true);
+  }));
+  onClient('menu_veh_tow', [arg.int()] as const, withChar((p, c, vehId: number) => {
+    const v = vehicleById(vehId);
+    if (v && v.exists() && p.distanceTo(v.position()) <= MENU_RANGE) tow(p, c, v);
+  }));
+
+  onClient(
+    'nativeUI_getTowedVehicle',
+    [],
+    withChar(async (p, c) => {
+      if (!nearImpound(p)) return;
+      expectCallback(p, 'nativeUI_freeTowedVehicle', 10 * 60_000);
+      const options = [
+        { id: 0, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' },
+        ...(await towedList(c)).map((v) => ({ id: v.id, title: `${v.displayName} ${v.plate}`, description: 'Freikaufen für $5.000', function: 'nativeUI_freeTowedVehicle' })),
+      ];
+      p.triggerEvent('nativeUI_sendData', JSON.stringify({ windowTitle: 'Verwahrstelle', options }));
+    }),
+    { requireExpectation: true },
+  );
+  onClient('nativeUI_freeTowedVehicle', [arg.int()] as const, withChar((p, c, vehId: number) => freeTowed(p, c, vehId)), { requireExpectation: true });
+}
+
+/** Für Tests */
+export function clearOpenGarages(): void {
+  openGarage.clear();
+}

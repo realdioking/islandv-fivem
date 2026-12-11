@@ -10,7 +10,7 @@ let businessKeys: (businessId: number) => readonly number[] = () => [];
 export function setBusinessKeyLookup(fn: (businessId: number) => readonly number[]): void {
   businessKeys = fn;
 }
-const hasBusinessKey = (c: Character, v: IvVehicle) => c.inBusiness && businessKeys(c.businessId).includes(v.id);
+export const hasBusinessKey = (c: Character, v: IvVehicle) => c.inBusiness && businessKeys(c.businessId).includes(v.id);
 
 /** Gegenseitiger Zugriff der Staatsfraktionen in setDoor/setEngine: 2↔3, 2↔6, 3↔6 (nur in eine Richtung notiert) */
 function fractionShares(vehFrac: number, charFrac: number): boolean {

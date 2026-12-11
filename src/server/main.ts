@@ -23,6 +23,7 @@ import { loadAtms, registerAtm } from './economy/atm';
 import { registerPayment } from './economy/payment';
 import { loadShops, registerShop } from './economy/shop';
 import { loadVehicles, registerVehicles } from './vehicles';
+import { loadGarages } from './vehicles/garage';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -46,6 +47,7 @@ async function start(): Promise<void> {
   await loadAtms(db);
   await loadShops(db);
   await loadVehicles(db);
+  await loadGarages(db);
 
   // Systeme zuerst registrieren: ihre playerDropped-Handler laufen vor dem Entfernen aus dem Register.
   registerStateBagGuard();

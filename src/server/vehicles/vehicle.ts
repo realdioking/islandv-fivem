@@ -294,3 +294,14 @@ export function clearVehicles(): void {
   byId.clear();
   byEntity.clear();
 }
+
+/** Fahrzeug verschwindet (Einparken, Abschleppen): Leitstelle/Streifen (FRA) hängen sich hier ein */
+const removedListeners: ((v: IvVehicle) => void)[] = [];
+export function onVehicleRemoved(fn: (v: IvVehicle) => void): void {
+  removedListeners.push(fn);
+}
+export function despawnAndForget(v: IvVehicle): void {
+  v.despawn();
+  removeVehicle(v);
+  for (const fn of removedListeners) fn(v);
+}

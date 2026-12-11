@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 
 /** VEH-01 Fahrzeugkern. */
@@ -12,6 +12,10 @@ const locks = new Map<number, number>();
 const engineHealth = new Map<number, number>();
 const leftVehicle: number[] = [];
 let nextVeh = 1000;
+const deleted = new Set<number>();
+let listRows: Row[] = [];
+let towedRows: Row[] = [];
+let atomicOk = true;
 
 const hashOf = (s: string) => {
   let h = 0;
@@ -54,7 +58,7 @@ Object.assign(g, {
   DoesEntityExist: (e: number) => e > 0,
   IsPedAPlayer: (e: number) => e < 100,
   CancelEvent: () => undefined,
-  DeleteEntity: () => undefined,
+  DeleteEntity: (e: number) => deleted.add(e),
   Player: () => ({ state: { set: () => undefined } }),
   Entity: (e: number) => ({ state: stateOf(e) }),
   CreateVehicleServerSetter: (_h: number, _t: string, x: number, y: number, z: number) => {
@@ -70,6 +74,12 @@ Object.assign(g, {
   GetVehicleEngineHealth: (e: number) => engineHealth.get(e) ?? 1000,
   GetEntityModel: () => 0xb779a091,
   TaskLeaveVehicle: (ped: number) => leftVehicle.push(ped),
+  GetAllVehicles: () => [...coords.keys()].filter((e) => e >= 1000 && states.has(e) && !deleted.has(e)),
+  CreatePed: () => 900,
+  SetEntityOrphanMode: () => undefined,
+  FreezeEntityPosition: () => undefined,
+  SetEntityInvincible: () => undefined,
+  SetBlockingOfNonTemporaryEvents: () => undefined,
   source: 0,
 });
 
@@ -79,12 +89,16 @@ let detailRows: Row[] = [];
 const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> } = {
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     if (sql.includes('`inGarage` = 0')) return vehicleRows as T[];
-    if (sql.includes('INNER JOIN `vehicles`')) return detailRows.filter((r) => r.id === params[0]) as T[];
+    if (sql.includes('AS typeId')) return detailRows.filter((r) => r.id === params[0]) as T[];
+    if (sql.includes('`towed` = 1') && sql.includes('numberPlate')) return towedRows as T[];
+    if (sql.includes('cv.`numberPlate`')) return listRows as T[];
+    if (sql.includes('COUNT(*)')) return [{ n: 0 }] as unknown as T[];
     if (sql.includes('`speedcap`')) return [{ vehicleHash: '0xB779A091', speedcap: 120 }, { vehicleHash: 'kaputt', speedcap: 50 }] as unknown as T[];
     return [];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
+    if (sql.includes('AND `inGarage` = 1 AND `towed` = 0') || sql.includes('AND `towed` = 1')) return { affectedRows: atomicOk ? 1 : 0, insertId: 0 };
     return { affectedRows: 1, insertId: 1 };
   },
   async transaction(fn) {
@@ -98,6 +112,8 @@ let b: Ch;
 let V: typeof import('../src/server/vehicles');
 let VV: typeof import('../src/server/vehicles/vehicle');
 let A: typeof import('../src/server/vehicles/access');
+/** aufgezeichnete DB (setDb wird für npm run test:sql umhüllt) */
+let rdb: () => Queryable;
 const to = (src: number, name: string) => emitted.filter((e) => e.target === src && e.name === name);
 const notes = (src: number) => to(src, 'notification_send').map((e) => JSON.parse(String(e.args[0])) as { text: string });
 const call = async (name: string, src: number, ...args: unknown[]) => {
@@ -115,7 +131,7 @@ const row = (over: Row = {}): Row => ({
 
 async function spawn(over: Row = {}) {
   detailRows = [row(over)];
-  const v = (await V.spawnVehicleFromDb(fakeDb, Number(over.id ?? 7)))!;
+  const v = (await V.spawnVehicleFromDb(rdb(), Number(over.id ?? 7)))!;
   return v;
 }
 function seat(ped: number, veh: number, s: number) {
@@ -127,6 +143,7 @@ function seat(ped: number, veh: number, s: number) {
 
 beforeAll(async () => {
   (await import('../src/server/core/db')).setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  rdb = (await import('../src/server/core/db')).db;
   (await import('../src/server/inventory/catalog')).setItemCatalog([
     { itemID: 20, name: 'Wasser', type_id: 2, weight: 0.5 },
     { itemID: 106, name: 'Fisch', type_id: 6, weight: 1 },
@@ -179,7 +196,7 @@ describe('Laden und Ausparken', () => {
     const iso = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString().slice(0, 19).replace('T', ' ');
     vehicleRows = [{ id: 7, lastUsed: iso(10) }, { id: 8, lastUsed: iso(30) }, { id: 150, lastUsed: iso(30) }, { id: 9, lastUsed: null }];
     detailRows = [row(), row({ id: 150 })];
-    await V.loadVehicles(fakeDb);
+    await V.loadVehicles(rdb());
     const up = executed.find((e) => e.sql.includes('`inGarage` = 1'))!;
     expect(up.params).toEqual([8, 9]);
     expect(VV.vehicleById(7)).toBeDefined();
@@ -197,7 +214,7 @@ describe('Laden und Ausparken', () => {
   });
   it('Tempolimit aus vehicles.speedcap (Hex-Hash)', async () => {
     vehicleRows = [];
-    await V.loadVehicles(fakeDb);
+    await V.loadVehicles(rdb());
     expect(V.speedCapFor(0xb779a091)).toBe(120);
     expect(V.speedCapFor(-1216765807)).toBe(120); // vorzeichenbehaftet aus GetEntityModel
     expect(V.speedCapFor(1)).toBe(0);
@@ -314,7 +331,7 @@ describe('Fahren (SEC-41)', () => {
 describe('Ein-/Aussteigen', () => {
   it('HUD, Log, Tempolimit; Fahrer steigt aus → Position und Schäden speichern', async () => {
     vehicleRows = [];
-    await V.loadVehicles(fakeDb);
+    await V.loadVehicles(rdb());
     const v = await spawn();
     seat(1, v.entity, -1);
     await V.pollSeats();
@@ -412,5 +429,140 @@ describe('Fahrzeug-X-Menü (SEC-42)', () => {
     expect(states.get(v.entity)!.hoodOpen).toBe(true);
     await call('menu_in_veh_motor', 2); // kein Fahrer
     expect(states.get(v.entity)!.hoodOpen).toBe(true);
+  });
+});
+describe('Garagen (VEH-02)', () => {
+  let G: typeof import('../src/server/vehicles/garage');
+  const pub = { id: 5, x: 0, y: 0, z: 30, r: 0, name: 'Würfelpark', type: 0, fractionId: 0, fractionGarage: false, invisible: false, ped: 'x', spawns: [{ x: 50, y: 0, z: 30, r: 90 }, { x: 60, y: 0, z: 30, r: 90 }] };
+  beforeEach(async () => {
+    G = await import('../src/server/vehicles/garage');
+    G.setGarages([
+      pub,
+      { ...pub, id: 9, name: 'LSPD Leader', fractionId: 2, fractionGarage: true },
+      { ...pub, id: 10, name: 'SWAT Garage', fractionId: 3, fractionGarage: true },
+      { ...pub, id: 66, name: 'Tuning Garage' },
+    ]);
+    G.clearOpenGarages();
+    listRows = [];
+    towedRows = [];
+    atomicOk = true;
+    a.fracRank = 0;
+    a.moneyHand = 0;
+    coords.set(1, [0.5, 0, 30]);
+  });
+  it('Laden: Garagen und Stellplätze (Abfragen gehen in die SQL-Prüfung)', async () => {
+    await G.loadGarages(rdb());
+    expect(G.garageById(5)).toBeUndefined();
+  });
+  it('Zugang: Leader nur eigene Fraktion ab Rang 10, SWAT-Garage für Spezialdienst anderer Staatsfraktionen', () => {
+    const leader = G.garageById(9)!;
+    a.fractionId = 2;
+    expect(G.canOpenGarage(a, leader)).toBe(false);
+    a.fracRank = 10;
+    expect(G.canOpenGarage(a, leader)).toBe(true);
+    const swat = G.garageById(10)!;
+    a.fracRank = 0;
+    a.specialduty = false;
+    expect(G.canOpenGarage(a, swat)).toBe(false);
+    a.specialduty = true;
+    a.gtf = true;
+    expect(G.canOpenGarage(a, swat)).toBe(true);
+    a.fractionId = 0;
+    expect(G.canOpenGarage(a, swat)).toBe(false);
+    expect(G.canOpenGarage(a, G.garageById(5)!)).toBe(true);
+  });
+  it('SEC-43: Ausparken nur an der geöffneten Garage und nur aus der eigenen Liste; atomar', async () => {
+    detailRows = [row({ id: 7 })];
+    expect(await G.getVehicle(a.player, a, 5, 7)).toBe(false); // Fenster nicht geöffnet
+    listRows = [{ id: 7, numberPlate: 'IV 7', note: null, displayName: 'Sultan' }];
+    await G.openGarageWindow(a.player, a, 5);
+    const w = JSON.parse(String(to(1, 'window_show').at(-1)!.args[1]));
+    expect(w).toEqual({ garageID: 5, vehicles: [{ id: 7, displayName: 'Sultan', plate: 'IV 7', note: '' }] });
+    expect(await G.getVehicle(a.player, a, 5, 8)).toBe(false); // fremdes Fahrzeug
+    expect(await G.getVehicle(a.player, a, 5, 7)).toBe(true);
+    const v = VV.vehicleById(7)!;
+    expect(coords.get(v.entity)).toEqual([50, 0, 30]);
+    atomicOk = false; // schon ausgeparkt
+    expect(await G.getVehicle(a.player, a, 5, 7)).toBe(false);
+    atomicOk = true;
+    coords.set(1, [30, 0, 30]);
+    expect(await G.getVehicle(a.player, a, 5, 7)).toBe(false); // zu weit weg
+  });
+  it('kein freier Stellplatz', async () => {
+    listRows = [{ id: 7, numberPlate: 'IV 7', note: '', displayName: 'Sultan' }];
+    detailRows = [row({ id: 7 })];
+    await G.openGarageWindow(a.player, a, 5);
+    for (const sp of pub.spawns) {
+      const e = nextVeh++;
+      coords.set(e, [sp.x, sp.y, sp.z]);
+      states.set(e, {});
+    }
+    expect(await G.getVehicle(a.player, a, 5, 7)).toBe(false);
+    expect(notes(1).at(-1)!.text).toBe('Es ist kein Parkplatz frei!');
+  });
+  it('Einparken aus dem Fenster: nur eigene Fahrzeuge in 25 m, passender Typ', async () => {
+    const v = await spawn({ x: 10, y: 0, z: 30 });
+    const other = await spawn({ id: 8, ownerCharacterID: 999, x: 12, y: 0, z: 30 });
+    await G.openGarageWindow(a.player, a, 5);
+    expect(G.parkableList(a.player, a, 5).map((x) => x.id)).toEqual([7]);
+    await G.parkFromWindow(a.player, a, 5, 8);
+    expect(VV.vehicleById(8)).toBe(other);
+    const ent = v.entity;
+    await G.parkFromWindow(a.player, a, 5, 7);
+    expect(VV.vehicleById(7)).toBeUndefined();
+    expect(deleted.has(ent)).toBe(true);
+    expect(executed.find((e) => e.sql.includes('`inGarage` = 1, `garageID` = ?'))!.params).toEqual([5, 7]);
+  });
+  it('Einparken per X-Menü: Fraktionsfahrzeug, Typ, Tuning-Garage', async () => {
+    const f = await spawn({ ownerCharacterID: 0, fractionID: 2 });
+    a.fractionId = 2;
+    await G.parkFromMenu(a.player, a, f, false);
+    expect(notes(1).at(-1)!.text).toBe('Fraktionsfahrzeuge müssen in der eigenen Fraktionsgarage geparkt werden!');
+    a.fractionId = 0;
+    const boat = await spawn({ id: 8, vehicleType: 2 });
+    await G.parkFromMenu(a.player, a, boat, true);
+    expect(notes(1).at(-1)!.text).toBe('Dieser Fahrzeugtyp passt hier nicht rein!');
+    G.setGarages([{ ...pub, id: 66 }]);
+    const car = await spawn({ id: 9 });
+    await G.parkFromMenu(a.player, a, car, false);
+    expect(notes(1).at(-1)!.text).toBe('Du kannst hier nichts einparken');
+    coords.set(1, [500, 0, 30]);
+    await G.parkFromMenu(a.player, a, car, false);
+    expect(notes(1).at(-1)!.text).toBe('Keine Garage in der Nähe!');
+  });
+  describe('Abschleppen und Verwahrstelle', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+    it('nur Fraktion 4 ab Rang 3; nach 25 s abgeschleppt und protokolliert', async () => {
+      const v = await spawn({ sender: 1 });
+      G.tow(a.player, a, v);
+      expect(a.itemUse).toBe(false);
+      a.fractionId = 4;
+      a.fracRank = 3;
+      G.tow(a.player, a, v);
+      expect(a.itemUse).toBe(true);
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(VV.vehicleById(7)).toBeUndefined();
+      expect(executed.some((e) => e.sql.includes('`towed` = 1 WHERE'))).toBe(true);
+      expect(executed.some((e) => e.sql.includes('SET \`sender\` = 0'))).toBe(true);
+      expect(executed.some((e) => e.sql.includes('log_tow'))).toBe(true);
+      expect(a.itemUse).toBe(false);
+    });
+    it('Freikaufen (BUG-52): Geld, Stellplatz der nächsten Garage, 500 $ an Fraktion 4 nur bei Erfolg', async () => {
+      coords.set(1, [-351.81357, -56.9197, 54.42265]);
+      G.setGarages([{ ...pub, x: -340, y: -50, spawns: [{ x: -345, y: -60, z: 54, r: 0 }] }]);
+      towedRows = [{ id: 7, numberPlate: 'IV 7', displayName: 'Sultan' }];
+      detailRows = [row({ id: 7 })];
+      a.moneyHand = 4000;
+      await G.freeTowed(a.player, a, 7);
+      expect(notes(1).at(-1)!.text).toBe('Du hast nicht genug Geld dabei!');
+      expect(executed.some((e) => e.sql.includes('UPDATE \`fraction\`'))).toBe(false);
+      await G.freeTowed(a.player, a, 99); // nicht in der eigenen Liste
+      a.moneyHand = 6000;
+      await G.freeTowed(a.player, a, 7);
+      expect(a.moneyHand).toBe(1000);
+      expect(VV.vehicleById(7)).toBeDefined();
+      expect(executed.find((e) => e.sql.includes('UPDATE \`fraction\`'))!.params).toEqual([500, 4]);
+    });
   });
 });

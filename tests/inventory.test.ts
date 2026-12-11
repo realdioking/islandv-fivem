@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { recording } from './support/sql-record';
 import type { Row, SqlParam } from '../src/server/core/db';
 
 /** INV-01 Teil 1: Katalog, Behälter, Charakter-Inventar (Regeln aus CharacterHandler.cs) und Speicherung. */
@@ -56,7 +57,7 @@ beforeEach(() => {
 
 describe('Item-Katalog', () => {
   it('lädt item_list, NULL-Texte werden leer, Typen werden Zahlen/Bool', async () => {
-    expect(await catalog.loadItemCatalog(fakeDb)).toBe(1);
+    expect(await catalog.loadItemCatalog(recording(fakeDb))).toBe(1);
     expect(catalog.itemDef(1)).toMatchObject({ name: 'Brot', weight: 0.5, usable: true, value_one: '', value_two: '5', description: '' });
     expect(catalog.itemByName('Brot')?.itemID).toBe(1);
   });
@@ -146,7 +147,7 @@ describe('Charakter-Inventar (CharacterHandler-Regeln)', () => {
 describe('Speicherung', () => {
   it('lädt Tasche und Rucksack des Charakters', async () => {
     const inv = mkInv(100);
-    await inv.load(fakeDb);
+    await inv.load(recording(fakeDb));
     expect(inv.items.list()).toEqual([[1, 3], [24, 1]]);
     expect(inv.getMaxInventoryWeight()).toBe(20);
     expect(inv.getBackpackItemAmount(7)).toBe(2);

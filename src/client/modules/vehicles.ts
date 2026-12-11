@@ -256,6 +256,14 @@ export function initVehicles(): void {
     }
   });
 
+  // VEH-02 Garagenfenster (window/garage/index.js)
+  onEvent('garage_responseGarageData', (data: string) => {
+    if (windows.window === 'Garage') callComponent('Garage', 'responseData', [String(data)], true);
+  });
+  onEvent('garage_requestGarageData', (garageID: number, windowData: string) => callRemote('garage_requestGarageData', Number(garageID), String(windowData)));
+  onEvent('garage_parkVehicle', (garageID: number, vehID: number) => callRemote('garage_parkVehicle', Number(garageID), Number(vehID)));
+  onEvent('garage_getVehicle', (garageID: number, vehID: number) => callRemote('garage_getVehicle', Number(garageID), Number(vehID)));
+
   // Rauswerfen-Fenster: Sitzplan nach Fahrzeuggröße (Bestand schickte immer den Pkw-Plan)
   onEvent('eject_player', (place: number) => callRemote('eject_player', Number(place)));
   onEvent('eject_requestVehType', () => {

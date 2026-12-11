@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { recording } from './support/sql-record';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 
 /** WEAPON Teil 1 – Waffen je Charakter, Wechsel, Einpacken, Beschlagnahmen, Items. */
@@ -149,7 +150,7 @@ describe('Laden, Ausrüsten, Speichern', () => {
       { weaponHash: 'Carbinerifle', amount: 90, isDuty: 1, isSpecialDuty: 0 },
     ];
     a.duty = true;
-    await a.weapons.load(fakeDb);
+    await a.weapons.load(recording(fakeDb));
     a.weapons.giveAll();
     expect([...a.weapons.active.keys()]).toEqual(['Pistol', 'Carbinerifle']);
     expect(pw(1).get(H('PISTOL'))).toBe(60);
@@ -159,12 +160,12 @@ describe('Laden, Ausrüsten, Speichern', () => {
 
   it('speichert nur nach Änderungen, alle Sätze in einer Transaktion (DB-10: gleiche Waffe in zwei Sätzen)', async () => {
     weaponRows = [{ weaponHash: 'Pistol', amount: 24, isDuty: 0, isSpecialDuty: 0 }];
-    await a.weapons.load(fakeDb);
-    await a.saveStats(fakeDb);
+    await a.weapons.load(recording(fakeDb));
+    await a.saveStats(recording(fakeDb));
     expect(executed.some((e) => e.sql.includes('character_weapons'))).toBe(false);
     a.weapons.sets.duty.set('Pistol', { ammo: 60 });
     a.weapons.giveGun('Pistol', 12, true);
-    await a.saveStats(fakeDb);
+    await a.saveStats(recording(fakeDb));
     const w = executed.filter((e) => e.sql.includes('character_weapons') || e.sql === 'BEGIN' || e.sql === 'COMMIT');
     expect(w.map((e) => e.sql.split(' ')[0])).toEqual(['BEGIN', 'DELETE', 'INSERT', 'INSERT', 'COMMIT']);
     expect(w[2]!.params).toEqual([100, 'Pistol', 36, 0, 0]);
@@ -426,7 +427,7 @@ describe('Beweismittel Munition (373/374/375)', () => {
     await fire(1, 'ammo_minigame_result', true);
     expect(notes(1).at(-1)!.text).toContain('Auswertungsstelle');
 
-    await b.pdInformation.generateFingerprint(fakeDb, b.characterId, () => 0);
+    await b.pdInformation.generateFingerprint(recording(fakeDb), b.characterId, () => 0);
     coords.set('1', [487.2, -984.4, 30.7]);
     await fire(1, 'inventory_useItem', 375);
     expect(to(1, 'ammo_evaluation_start')).toHaveLength(1);

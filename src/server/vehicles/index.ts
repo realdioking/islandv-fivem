@@ -12,6 +12,7 @@ import { every } from '../core/timers';
 import { world } from '../core/world';
 import { onPressL, pressL } from '../keypress/press-l';
 import { canLockOutside, canStartEngine, canUseInside } from './access';
+import { registerGarages } from './garage';
 import { registerVehicleMenu } from './menu';
 import { registerVehicleStorage } from './storage';
 import { addVehicle, allVehicles, IvVehicle, VEHICLE_SELECT, vehicleByEntity } from './vehicle';
@@ -81,11 +82,11 @@ export async function loadVehicles(q: Queryable): Promise<void> {
   log.info(`Fahrzeuge ausgeparkt (${ok}), in die Garage zurück (${expired.length})`);
 }
 
-/** new VehicleHandler(vehicleID) */
-export async function spawnVehicleFromDb(q: Queryable, id: number): Promise<IvVehicle | null> {
+/** new VehicleHandler(vehicleID[, x, y, z, r]) */
+export async function spawnVehicleFromDb(q: Queryable, id: number, at?: { x: number; y: number; z: number; r: number }): Promise<IvVehicle | null> {
   const [row] = await q.query(`${VEHICLE_SELECT} WHERE cv.\`id\` = ?`, [id]);
   if (!row) return null;
-  const v = new IvVehicle(row);
+  const v = new IvVehicle(at ? { ...row, ...at } : row);
   await v.loadDetails(q);
   if (!v.spawn()) return null;
   addVehicle(v);
@@ -254,6 +255,7 @@ export function engineKey(p: IvPlayer, c: Character): void {
 export function registerVehicles(): void {
   registerVehicleStorage();
   registerVehicleMenu();
+  registerGarages();
   every('vehicleSeats', 500, pollSeats);
   every('vehicleDrive', DRIVE_TICK_MS, driveTick);
   every('vehicleStats', STATS_SAVE_MS, async () => {
