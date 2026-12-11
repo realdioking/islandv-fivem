@@ -36,7 +36,8 @@ const log = createLogger('death');
 export const WEAPON_SMG = 736523883;
 const DEFAULT_DEATH_TIME = 6 * 60;
 const TOTAL_TIME = 16 * 60;
-const STATE_FRACTIONS = new Set([2, 3, 6, 7]);
+const RESPAWN_FOOD_INSURED = 50;
+const RESPAWN_FOOD_UNINSURED = 10;
 /** Standard-Spawn (Observatorium) */
 const OBSERVATORY: Vec3 = { x: -427.52, y: 1116.45, z: 326.78 };
 const ADMIN_JAIL_POS: Vec3 = { x: 4840.571, y: -5174.425, z: 2.0 };
@@ -176,7 +177,9 @@ async function standardDeath(c: Character, killer: Character | undefined, reason
     p.position = c.deathLocation;
   });
   if (killer && killer !== c) {
-    if (STATE_FRACTIONS.has(killer.fractionId)) {
+    // Betreiberentscheidung 11.12.2026: Patrone bei jedem Kill in der normalen Welt (Bestand: nur Täter aus Fraktion 2/3/6/7).
+    // Sonderfälle (Events, Fraktionskampf, SMG, Paintball/Probefahrt) erreichen diesen Zweig nicht.
+    if (killer.player.dimension === 0 && c.player.dimension === 0) {
       try {
         dropAmmunition(killer.characterId, reason, killer.player.position);
       } catch (e) {
@@ -275,7 +278,6 @@ export async function respawnCharacter(c: Character): Promise<void> {
     p.position = ADMIN_JAIL_POS;
   } else {
     if (c.healthInsurance) {
-      // Bestand setzte hier food/thirst = 20, überschrieb beide aber weiter unten wieder mit 100 (BUG-39).
       if (c.moneyHand > 0) c.handTransaction('Krankenversicherung', -((c.moneyHand / 100) * 50));
     } else if (c.moneyHand > 0) c.handTransaction('Verlust durch Tod', -c.moneyHand);
     const h = respawnHospital(p.position.y);
@@ -285,9 +287,12 @@ export async function respawnCharacter(c: Character): Promise<void> {
     await hooks.characterRespawned.run(p); // Straftaten der letzten 20 Minuten (Bestand: removeCrime)
   }
   const smartphone = c.inv.getItemAmount(4) > 0;
+  // Betreiberentscheidung 11.12.2026 (BUG-39): Leben voll, Weste leer; Essen/Trinken mit Versicherung 50 %, ohne 10 %.
   p.setHealth(100);
-  c.foodLevel = 100;
-  c.thirstLevel = 100;
+  p.armor = 0;
+  c.foodLevel = c.healthInsurance ? RESPAWN_FOOD_INSURED : RESPAWN_FOOD_UNINSURED;
+  c.thirstLevel = c.foodLevel;
+  p.triggerEvent('stats_setHealthLevel', c.foodLevel, c.thirstLevel);
   c.inv.removeBackpackItems();
   c.inv.removeItems();
   await c.weapons.removeAll(db());

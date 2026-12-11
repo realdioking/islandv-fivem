@@ -6,6 +6,7 @@ const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
 const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
 const coords = new Map<string, number[]>();
 const health = new Map<number, number>();
+const bucket = new Map<string, number>();
 let clock = Date.now();
 
 const hashOf = (s: string) => {
@@ -31,7 +32,7 @@ Object.assign(g, {
   SetEntityCoords: (ped: number, x: number, y: number, z: number) => coords.set(String(ped), [x, y, z]),
   GetEntityHeading: () => 0,
   SetEntityHeading: () => undefined,
-  GetPlayerRoutingBucket: () => 0,
+  GetPlayerRoutingBucket: (src: string) => bucket.get(String(src)) ?? 0,
   SetPlayerRoutingBucket: () => undefined,
   DropPlayer: () => undefined,
   GetHashKey: hashOf,
@@ -111,6 +112,7 @@ beforeEach(async () => {
   executed.length = 0;
   interactionRows = [];
   health.clear();
+  bucket.clear();
   for (const c of [a, b]) {
     Object.assign(c, {
       dead: false, respawn: false, revived: false, deathTime: 0, respawnTime: 0, deathLocation: null, smgKnockdown: false, lsmdTreatment: false,
@@ -158,8 +160,7 @@ describe('Tod melden', () => {
     expect(sql('UPDATE `characters`')).toHaveLength(0);
   });
 
-  it('Täter und Waffe kommen aus dem Server-Trefferprotokoll; Staatsbeamte hinterlassen eine Patrone', async () => {
-    b.fractionId = 2;
+  it('Täter und Waffe kommen aus dem Server-Trefferprotokoll; jeder Kill in der normalen Welt hinterlässt eine Patrone', async () => {
     b.weapons.giveGun('Pistol', 50, false);
     const { handleWeaponDamage } = await import('../src/server/weapons/damage');
     handleWeaponDamage(b.player, { hitGlobalId: 1, weaponType: hashOf('WEAPON_PISTOL'), weaponDamage: 300 });
@@ -167,6 +168,18 @@ describe('Tod melden', () => {
     expect(a.deathTime).toBe(360);
     const { ammunitionDrops } = await import('../src/server/weapons/evidence');
     expect(ammunitionDrops().at(-1)).toMatchObject({ killerCharacterId: 200, weaponHash: hashOf('WEAPON_PISTOL') >>> 0 });
+    expect(sql('log_death')[0]!.params.slice(0, 2)).toEqual([100, 200]);
+  });
+
+  it('keine Patrone außerhalb der normalen Welt (andere Dimension)', async () => {
+    bucket.set('2', 5);
+    b.weapons.giveGun('Pistol', 50, false);
+    const { handleWeaponDamage } = await import('../src/server/weapons/damage');
+    const { ammunitionDrops } = await import('../src/server/weapons/evidence');
+    const before = ammunitionDrops().length;
+    handleWeaponDamage(b.player, { hitGlobalId: 1, weaponType: hashOf('WEAPON_PISTOL'), weaponDamage: 300 });
+    await die(a);
+    expect(ammunitionDrops()).toHaveLength(before);
     expect(sql('log_death')[0]!.params.slice(0, 2)).toEqual([100, 200]);
   });
 
@@ -228,6 +241,8 @@ describe('Zeitablauf und Krankenhaus', () => {
     expect(coords.get('1')).toEqual([298.63123, -584.54846, 43.260834]);
     expect(a.inv.getItemAmount(13)).toBe(0);
     expect(a.inv.getItemAmount(4)).toBe(1);
+    expect([a.foodLevel, a.thirstLevel]).toEqual([50, 50]);
+    expect(to(1, 'iv:core:setHealth').at(-1)!.args).toEqual([100]);
     expect(notes(1).at(-1)!.text).toBe('Du wurdest behandelt und bist aus dem Koma erwacht!');
     expect(to(1, 'player_setDeath').at(-1)!.args).toEqual([false]);
   });
@@ -240,6 +255,7 @@ describe('Zeitablauf und Krankenhaus', () => {
     a.respawnTime = 1;
     await D.deathTick(a);
     expect(a.moneyHand).toBe(0);
+    expect([a.foodLevel, a.thirstLevel]).toEqual([10, 10]);
     expect(coords.get('1')).toEqual([-255.66638, 6322.395, 32.4089]);
   });
 
