@@ -51,7 +51,7 @@
                 this.dismiss()
             },
             path: function (img) {
-                return '/icons/radio/' + img
+                return 'icons/radio/' + img
             },
             before: function () {
                 if(this.active && !this.clicked){

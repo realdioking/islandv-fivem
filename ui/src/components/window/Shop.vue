@@ -224,7 +224,7 @@
         },
         methods: {
             path: function (img) {
-                return '/icons/items/' + img
+                return 'icons/items/' + img
             },
             addAmount: function (data) {
                 if (data.amount == 0) {

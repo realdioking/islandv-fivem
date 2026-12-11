@@ -3,7 +3,7 @@
  * onNet registriert das Event für Server-Aufrufe und lokale emit()-Aufrufe (UI → Client) gleichermaßen,
  * so wie mp.events.add im Bestand beide Quellen bediente.
  */
-export function onEvent(name: string, handler: (...args: any[]) => void | Promise<void>): void {
+export function onEvent(name: string, handler: (...args: any[]) => unknown): void {
   onNet(name, (...args: any[]) => {
     Promise.resolve()
       .then(() => handler(...args))

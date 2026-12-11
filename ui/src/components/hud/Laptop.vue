@@ -138,7 +138,7 @@
             close: function () {
             },
             path: function (img) {
-                return '/icons/laptop/apps/' + img
+                return 'icons/laptop/apps/' + img
             },
             openApp: function(appName){
                 this.windowsMenu = false

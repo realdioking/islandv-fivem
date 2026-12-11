@@ -1814,7 +1814,7 @@
                 this.throwawayAmount = 0
             },
             path: function (img) {
-                return '/icons/items/' + img
+                return 'icons/items/' + img
             },
             setInventoryWeight: function () {
                 this.inventoryWeight = 0.0;

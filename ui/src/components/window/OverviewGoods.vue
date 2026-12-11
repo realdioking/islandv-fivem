@@ -269,7 +269,7 @@
                 this.window = window
             },
             path: function (img) {
-                return '/icons/items/' + img
+                return 'icons/items/' + img
             },
             close: function () {
                 mp.trigger("mouse_set", false)

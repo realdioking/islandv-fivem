@@ -7,7 +7,7 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 1)
 
 | ID | System | Welle | Status | Anmerkung |
 |---|---|---|---|---|
-| UI-01 | NUI-/CEF-Brücke & Fenstermanager | Welle 1 | In Bearbeitung | Vue-App als NUI eingebunden (`ui/`, Build erfolgreich, 21 MB). Fenstermanager, NUI-Protokoll, mp-Shim fertig. Offen: NativeUI; Laufzeit-Assets `icons/` und `sounds/` fehlen im Quellbestand; Darstellung im Spiel nicht ausgeführt. |
+| UI-01 | NUI-/CEF-Brücke & Fenstermanager | Welle 1 | In Bearbeitung | Vue-App als NUI eingebunden (`ui/`, Build erfolgreich). Absolute Asset-Pfade (`/icons/…`) auf relative umgestellt, da sie unter NUI auf das Ressourcen-Stammverzeichnis zeigen würden. `icons/` (577 Dateien) und `sounds/` (12 Dateien) gehören nach `ui/public/` (aus `client_packages/browser`). Offen: NativeUI; Darstellung im Spiel nicht ausgeführt. |
 | WRL-07 | Rathaus (Cityhall) | Welle 4 | Migration geplant |  |
 | CORE-01 | Serverstart & Initialisierung | Welle 1 | In Bearbeitung | Einstieg `src/server/main.ts` (Konfiguration, DB, Migrationen, Spielerregister, Verbindungen erst nach Start). Erweiterungspunkte `core/hooks.ts`, globaler Zustand `core/world.ts`. Lader folgen je System. |
 | CORE-02 | Datenbankschicht | Welle 1 | Implementiert | DB-Schicht `src/server/core/db.ts` ersetzt MySQLHandler; Integrationstest gegen MySQL steht aus. LSPD-Sync folgt mit LspdDienstblattSync. |
@@ -23,7 +23,7 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 1)
 | PLY-05 | Interaktionsmenü (X-Menü) & Spielermenüs | Welle 2 | Migration geplant |  |
 | PLY-06 | Tastenbelegung (Keypress-Events) | Welle 1 | Migration geplant |  |
 | PLY-07 | Chat & Befehle | Welle 1 | Migration geplant |  |
-| PLY-08 | Benachrichtigungen, HUD & Ansagen | Welle 1 | Migration geplant |  |
+| PLY-08 | Benachrichtigungen, HUD & Ansagen | Welle 1 | In Bearbeitung | Server `core/notify.ts` (Notification/Announce); Client `modules/hud.ts` (alle hud/*-Module außer vehicleGui) und `core/player-state.ts` (player.js ohne Menüdaten). Anzeige im Spiel nicht ausgeführt. Serverseitige Gegenstücke (afk_kick, player_chatOpen, giveMoney, Lizenzen, yesno) folgen mit ihren Systemen. |
 | PLY-09 | Sprachchat & Funk | Welle 5 | Migration geplant |  |
 | PLY-10 | Smartphone | Welle 5 | Migration geplant |  |
 | PLY-11 | Laptop (Fraktions- & Verwaltungs-Apps) | Welle 5 | Migration geplant |  |

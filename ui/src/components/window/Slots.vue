@@ -68,7 +68,7 @@
                 }
             },
             path: function (img) {
-                return '/icons/slots/' + img
+                return 'icons/slots/' + img
             },
             raiseBet: function () {
                 if(!this.roll){

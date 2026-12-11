@@ -1,0 +1,75 @@
+import { callRemote, onEvent } from '../core/events';
+import { callComponent } from '../core/nui';
+import { localPlayer } from '../core/player-state';
+
+/**
+ * Port von IslandV-Client/module/hud/* (ohne vehicleGui → Fahrzeugwelle).
+ * Statt browser.execute(...) mit zusammengesetztem JavaScript werden die Werte als Argumente
+ * übergeben; damit entfallen die Escaping-Probleme des Bestands (z. B. Apostrophe in Texten).
+ */
+let voiceMarker: { x: number; y: number; z: number; size: number; until: number } | null = null;
+
+export function initHud(): void {
+  onEvent('notification_send', (value: string) => {
+    PlaySoundFrontend(-1, 'ATM_WINDOW', 'HUD_FRONTEND_DEFAULT_SOUNDSET', true);
+    callComponent('Notification', 'addNotification', [value]);
+  });
+  onEvent('announce_send', (value: string) => callComponent('Announce', 'addNotification', [value]));
+
+  onEvent('civilduty_submit', (firstname: string, lastname: string) => callRemote('civilduty_enter', firstname, lastname));
+
+  onEvent('gangwar_setpoints', (value: string) => callComponent('Gangwar', 'setData', [value]));
+  onEvent('gangwar_invisible', () => callComponent('Gangwar', 'setInvisible'));
+
+  onEvent('giveMoney_sendMoney', (money: unknown) => callRemote('giveMoney_sendMoney', money, localPlayer.interactionID));
+
+  onEvent('license_getInformation', () => callRemote('license_getInformation', localPlayer.hudExtras));
+  // Bestand: huds.hud["licenses"] war nirgends definiert – der Aufruf lief ins Leere. Ziel bleibt optional.
+  onEvent('license_sendInformation', (value: string) => callComponent('license', 'returnData', [value], true));
+
+  onEvent('paintball_update', (value: string) => callComponent('Paintball', 'setData', [value]));
+  onEvent('progress_visible', () => callComponent('Progressbar', 'setInvisible'));
+  onEvent('progress_value', (value: number) => callComponent('Progressbar', 'setProgress', [value]));
+  onEvent('sound_play', (sound: string, volume: number, loop: boolean) => callComponent('Sound', 'playsound', [sound, volume, loop]));
+  onEvent('sound_stop', () => callComponent('Sound', 'stopSound'));
+
+  onEvent('szenario_cap_update', (payload: string) => callComponent('SzenarioCap', 'setData', [payload || '{}']));
+  onEvent('szenario_cap_hide', () => callComponent('SzenarioCap', 'setInvisible'));
+
+  // yesno: das Zielevent kommt vom Server; der Server nimmt es nur nach expectCallback() an.
+  onEvent('yesno_function', (trigger: string, id: unknown, state: unknown) => callRemote(String(trigger), id, state));
+
+  // --- stats ---
+  onEvent('stats_setFunk', (value: unknown) => callComponent('Stats', 'setFunk', [value]));
+  onEvent('stats_voiceRange', (volume: number) => {
+    callComponent('Stats', 'setVoice', [volume]);
+    let size = 2;
+    if (volume == 1) size = 3; // Flüstern
+    if (volume == 2) size = 8; // Normal
+    if (volume == 3) size = 20; // Schreien
+    if (volume == 4) size = 40; // Megafon
+    callRemote('server:yaca:changeVoiceRange', size);
+    const [x, y, z] = GetEntityCoords(PlayerPedId(), true);
+    const [, groundZ] = GetGroundZFor_3dCoord(x, y, z, false);
+    voiceMarker = { x, y, z: groundZ + 0.15, size, until: GetGameTimer() + 500 };
+  });
+  onEvent('stats_setHealthLevel', (food: number, drink: number) => callComponent('Stats', 'setHealthLevel', [food, drink]));
+  onEvent('stats_setVisible', (state: boolean) => callComponent('Stats', 'setVisible', [state]));
+  onEvent('stats_setDailyTime', (time: number) => {
+    callComponent('Stats', 'setRemainingTime', [time]);
+    callComponent('Stats', 'startTimer');
+  });
+  onEvent('stats_setTrainingLevel', (level: number) => callComponent('Stats', 'setTraining', [level]));
+  onEvent('stats_setMoney', (money: number) => callComponent('Stats', 'setMoney', [money]));
+
+  // RAGE-Marker waren Objekte; in FiveM wird der Marker 500 ms lang pro Frame gezeichnet.
+  setTick(() => {
+    if (!voiceMarker) return;
+    if (GetGameTimer() > voiceMarker.until) {
+      voiceMarker = null;
+      return;
+    }
+    const m = voiceMarker;
+    DrawMarker(1, m.x, m.y, m.z, 0, 0, 0, 180, 0, 0, m.size, m.size, m.size, 21, 140, 153, 110, false, false, 2, false, '', '', false);
+  });
+}

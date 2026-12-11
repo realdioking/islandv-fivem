@@ -25,3 +25,7 @@ npm run build      # Bundles nach resources/[islandv]/islandv/dist
 - `docs/phase2/DECISIONS.md` – Architekturentscheidungen
 - `docs/phase2/ARCHITECTURE.md` – Zielarchitektur
 - `docs/STATUS.md` – Fortschritt je System und Testprotokoll
+
+## Laufzeit-Assets der Oberfläche
+Die Ordner `icons/` und `sounds/` aus `RAGEMP\server-files\client_packages\browser` nach `ui/public/` kopieren
+(ergibt `ui/public/icons/…` und `ui/public/sounds/…`). Der UI-Build übernimmt sie nach `html/`.

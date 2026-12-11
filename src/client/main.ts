@@ -4,11 +4,13 @@ import { initBootstrap } from './modules/bootstrap';
 import { initCam } from './modules/cam';
 import { initCharSelect } from './modules/charselect';
 import { initLogin } from './modules/login';
-import { initPlayerBasic } from './modules/player-basic';
+import { initHud } from './modules/hud';
+import { localPlayer } from './core/player-state';
 
 /** Einstieg des Client-Skripts. Systemmodule werden in Phase 3 welleweise ergänzt. */
 windows.init();
-initPlayerBasic();
+localPlayer.init();
+initHud();
 initCam();
 initLogin();
 initCharSelect();

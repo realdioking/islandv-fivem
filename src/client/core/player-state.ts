@@ -1,0 +1,155 @@
+import { callLocal, callRemote, onEvent } from './events';
+import { delay } from './util';
+
+/**
+ * Port von IslandV-Client/module/player/player.js (Zustand des lokalen Spielers).
+ * Die Menüdaten (getPlayerItems, getVehicleItemsIn/Out, getAnimItems) folgen mit dem X-Menü (PLY-05),
+ * die Kontakte mit dem Smartphone (PLY-10).
+ */
+class LocalPlayer {
+  firstName: string | undefined;
+  lastName: string | undefined;
+  accID: number | undefined;
+  voiceID = '';
+  money = 0;
+  level = 0;
+  fractionID = 0;
+  fractionRank = 0;
+  fmedic: boolean | number = 0;
+  swatchief: boolean | number = 0;
+  hrtchief: boolean | number = 0;
+  sfchief: boolean | number = 0;
+  secrservchief: boolean | number = 0;
+  inBusiness = false;
+  aduty = false;
+  aShowName = false;
+  adminRank = 0;
+  cuffed = false;
+  afreeze = false;
+  freeze = false;
+  smgKnockdown = false;
+  jobfreeze = false;
+  shopfreeze = false;
+  working = false;
+  training = false;
+  itemUse = false;
+  weapon = false;
+  paintball = false;
+  keypress = true;
+  weather = 'EXTRASUNNY';
+  interactionID = -1;
+  menuCommand = '';
+  event = '';
+  zombie = false;
+  inVehicle = false;
+  seat = -3;
+  chat = false;
+  ownInv = true;
+  giveItem = false;
+  showIsland = false;
+  drunk = false;
+  afkTimer = 2400;
+  sendParachute = true;
+  dead = false;
+  hudExtras: unknown = undefined;
+  contacts: unknown = null;
+
+  private secondTimer: ReturnType<typeof setInterval> | null = null;
+  private idleCamTimer: ReturnType<typeof setInterval> | null = null;
+
+  clearAFK(): void {
+    this.afkTimer = 2400;
+  }
+
+  /** player.js: parachuteEvent – Bestand nutzte setInterval (Intervalle häuften sich), hier einmaliger Timer. */
+  private parachuteEvent(): void {
+    this.sendParachute = false;
+    callRemote('player_removeParachute');
+    setTimeout(() => (this.sendParachute = true), 30_000);
+  }
+
+  init(): void {
+    onEvent(
+      'player_loadData',
+      (firstName, lastName, accID, inBusiness, voiceID, money, level, fractionID, fractionRank, fmedic, swatchief, hrtchief, sfchief, secrservchief, aduty, adminRank, cuffed, keypress, contacts) => {
+        Object.assign(this, { firstName, lastName, accID, inBusiness, voiceID, money, level, fractionID, fractionRank, fmedic, swatchief, hrtchief, sfchief, secrservchief, aduty, adminRank, keypress });
+        this.cuffed = Boolean(cuffed);
+        SetEntityInvincible(PlayerPedId(), Boolean(aduty));
+        try {
+          this.contacts = typeof contacts === 'string' ? JSON.parse(contacts) : (contacts ?? null);
+        } catch {
+          this.contacts = null;
+        }
+        // Bestand startete bei jedem player_loadData neue Intervalle; hier wird ein vorhandenes ersetzt.
+        if (this.secondTimer) clearInterval(this.secondTimer);
+        this.secondTimer = setInterval(() => {
+          this.afkTimer--;
+          if (this.afkTimer === 0) callRemote('afk_kick');
+          if (GetPedParachuteState(PlayerPedId()) === 2 && this.sendParachute) this.parachuteEvent();
+        }, 1000);
+        if (this.idleCamTimer) clearInterval(this.idleCamTimer);
+        this.idleCamTimer = setInterval(() => {
+          InvalidateIdleCam();
+          InvalidateVehicleIdleCam();
+        }, 20_000);
+        SetRunSprintMultiplierForPlayer(PlayerId(), 1.0);
+        SetPlayerHealthRechargeMultiplier(PlayerId(), 0.0);
+        callLocal('player_characterReady');
+      },
+    );
+
+    onEvent('chat_value', (value: boolean) => {
+      this.chat = Boolean(value);
+      callRemote('player_chatOpen', this.chat);
+      if (this.chat) callLocal('chat_opened');
+    });
+    onEvent('log_error', (message: unknown) => console.log(String(message)));
+    onEvent('player_keypress', (value: boolean) => (this.keypress = Boolean(value)));
+
+    onEvent('player_drunk', async () => {
+      await requestAnimSet('move_m@drunk@verydrunk');
+      SetPedMovementClipset(PlayerPedId(), 'move_m@drunk@verydrunk', 1.0);
+      this.drunk = true;
+    });
+    onEvent('player_undrunk', () => {
+      ResetPedMovementClipset(PlayerPedId(), 0.0);
+      this.drunk = false;
+    });
+    onEvent('player_animclip_set', async (val: string) => {
+      if (this.drunk) return;
+      await requestAnimSet(String(val));
+      SetPedMovementClipset(PlayerPedId(), String(val), 1.0);
+      callRemote('player_animclip_set', val);
+    });
+    onEvent('player_animclip_remove', () => {
+      if (!this.drunk) ResetPedMovementClipset(PlayerPedId(), 0.0);
+    });
+    onEvent('player_startEffect', (name: string) => AnimpostfxPlay(String(name), 1000, true));
+    onEvent('player_stopEffect', (name: string) => AnimpostfxStop(String(name)));
+    onEvent('player_aShow', (value: boolean) => (this.aShowName = Boolean(value)));
+    onEvent('player_setZombie', (value: boolean) => {
+      this.zombie = Boolean(value);
+      SetRunSprintMultiplierForPlayer(PlayerId(), value ? 1.25 : 1.0);
+    });
+    onEvent('player_setEvent', (value: string) => (this.event = String(value)));
+    onEvent('player_itemUse', (value: boolean) => (this.itemUse = Boolean(value)));
+    onEvent('player_setFraction', (id: number, rank: number) => {
+      this.fractionID = Number(id);
+      this.fractionRank = Number(rank);
+    });
+
+    // Aus player/index.js (Teile, die der Login-/Spawnablauf braucht)
+    onEvent('player_freezePosition', () => FreezeEntityPosition(PlayerPedId(), true));
+    onEvent('player_unfreezePosition', () => FreezeEntityPosition(PlayerPedId(), false));
+    onEvent('player_afreeze', () => (this.afreeze = !this.afreeze));
+    onEvent('player_paintball', (state: boolean) => (this.paintball = Boolean(state)));
+    onEvent('player_weather', (w: string) => (this.weather = String(w)));
+  }
+}
+
+async function requestAnimSet(name: string): Promise<void> {
+  RequestAnimSet(name);
+  for (let i = 0; i < 200 && !HasAnimSetLoaded(name); i++) await delay(10);
+}
+
+export const localPlayer = new LocalPlayer();
