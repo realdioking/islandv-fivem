@@ -1,0 +1,173 @@
+import { callRemote, onEvent } from '../core/events';
+import { bindKey } from '../core/keys';
+import { callComponent, windows } from '../core/nui';
+import { localPlayer as player } from '../core/player-state';
+
+/**
+ * PLY-05 Client – X-Menü (module/keybind X, module/player/player.js getPlayerItems, module/window/x-menu)
+ * und Tragen (module/player/carry.js).
+ *
+ * X gedrückt halten: Blick-Raycast (12 m) auf eine Person → Menü; Auswahl per Maus, beim Loslassen von X wird
+ * der Befehl mit der Account-ID des Ziels an den Server geschickt. Fahrzeug-Menüs folgen mit VEH.
+ */
+const TATTOO_CLINIC = [-450.6693, -322.2885, 34.910816] as const;
+const RAY_LENGTH = 12;
+
+export interface MenuItem {
+  id: number;
+  title: string;
+  image: string;
+  command: string;
+}
+
+const dist = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+function vehicleInRange(range: number): boolean {
+  const pos = GetEntityCoords(PlayerPedId(), false);
+  return (GetGamePool('CVehicle') as number[]).some((v) => dist(GetEntityCoords(v, false), pos) <= range);
+}
+
+/** player.getPlayerItems – Slots wie im Bestand: 10 = Tragen, ab 11 rollenabhängig */
+export function playerMenuItems(ctx: { fractionID: number; fmedic: boolean; atClinic: boolean; vehicle8: boolean; vehicle10: boolean }): MenuItem[] {
+  const m: MenuItem[] = [
+    { id: 1, title: 'Exit', image: 'close.png', command: '' },
+    { id: 2, title: 'Personalausweis', image: 'give_id.png', command: 'menu_ped_showPersonalID' },
+    { id: 3, title: 'Lizenzen', image: 'give_id.png', command: 'menu_ped_showLicense' },
+    { id: 4, title: 'Geld geben', image: 'give_money.png', command: 'menu_ped_giveMoney' },
+  ];
+  if (ctx.fractionID === 1 && ctx.atClinic) m.push({ id: 5, title: 'Tattoentfernung', image: 'tattoo.png', command: 'menu_ped_tattoo' });
+  else m.push({ id: 5, title: 'Festnehmen', image: 'cuff.png', command: 'menu_ped_cuff' });
+  m.push(
+    { id: 6, title: 'Durchsuchen', image: 'search.png', command: 'menu_ped_searchPerson' },
+    { id: 7, title: 'Stabilisieren', image: 'revive.png', command: 'menu_ped_stabilisate' },
+    { id: 8, title: 'Gegenstand geben', image: 'add.png', command: 'menu_ped_giveItem' },
+    { id: 9, title: 'Schlüssel geben', image: 'give_key.png', command: 'menu_ped_giveKey' },
+    { id: 10, title: 'Tragen', image: 'revive.png', command: 'menu_ped_carry' },
+  );
+  const i = 11;
+  if (ctx.fractionID === 1 || ctx.fmedic) {
+    if (ctx.vehicle8) m.push({ id: i, title: 'Einladen', image: 'ambulance.png', command: 'menu_ped_putInRTW' });
+    else m.push({ id: i, title: 'Versorgen', image: 'defibrillator.png', command: 'menu_ped_revive' });
+  } else if (ctx.fractionID === 2 || ctx.fractionID === 3 || ctx.fractionID === 6) {
+    if (ctx.vehicle10) m.push({ id: i, title: 'Einladen', image: 'door.png', command: 'menu_ped_put_in_vehicle' });
+    else m.push({ id: i, title: 'Einsperren', image: 'prison.png', command: 'menu_ped_put_in_cell' });
+  } else if (ctx.fractionID === 0 || ctx.fractionID >= 11) {
+    m.push({ id: i, title: 'Sicht verändern', image: 'bag.png', command: 'menu_ped_put_bag_on_head' });
+  }
+  return m;
+}
+
+/** Blick-Raycast von der Spielkamera; liefert das getroffene Entity oder 0 */
+function lookAtEntity(): number {
+  const [cx, cy, cz] = GetGameplayCamCoord();
+  const [rx, , rz] = GetGameplayCamRot(2);
+  const pitch = (rx * Math.PI) / 180;
+  const yaw = (rz * Math.PI) / 180;
+  const dir = [-Math.sin(yaw) * Math.abs(Math.cos(pitch)), Math.cos(yaw) * Math.abs(Math.cos(pitch)), Math.sin(pitch)];
+  const ray = StartExpensiveSynchronousShapeTestLosProbe(cx, cy, cz, cx + dir[0]! * RAY_LENGTH, cy + dir[1]! * RAY_LENGTH, cz + dir[2]! * RAY_LENGTH, -1, PlayerPedId(), 7);
+  const [, hit, , , entity] = GetShapeTestResult(ray);
+  return hit && entity && DoesEntityExist(entity) ? entity : 0;
+}
+
+let menuOpen = false;
+function closeMenu(): void {
+  menuOpen = false;
+  windows.window = '';
+  callComponent('XMenu', 'dismiss', [], true);
+  SetNuiFocusKeepInput(false);
+  SetNuiFocus(false, false);
+  player.menuCommand = '';
+}
+
+function openPersonMenu(): void {
+  player.clearAFK();
+  if (player.dead || player.cuffed || player.working || player.chat) return;
+  player.menuCommand = '';
+  if (windows.window !== '' || menuOpen) return;
+  if (IsPedInAnyVehicle(PlayerPedId(), false)) return; // Fahrzeug-Menü folgt mit VEH
+  const ent = lookAtEntity();
+  if (!ent || !IsEntityAPed(ent) || !IsPedAPlayer(ent)) return;
+  const serverId = GetPlayerServerId(NetworkGetPlayerIndexFromPed(ent));
+  const accId = Number(Player(serverId).state.id);
+  if (!(accId > 0)) return;
+  player.interactionID = accId;
+  const pos = GetEntityCoords(PlayerPedId(), false);
+  const items = playerMenuItems({
+    fractionID: player.fractionID,
+    fmedic: Boolean(player.fmedic),
+    atClinic: dist(pos, TATTOO_CLINIC) <= 3.5,
+    vehicle8: vehicleInRange(8),
+    vehicle10: vehicleInRange(10),
+  });
+  windows.showWindow('XMenu', JSON.stringify(items));
+  windows.window = 'XMenu';
+  menuOpen = true;
+  // RAGE: Cursor sichtbar, Tasten kommen weiter an (sonst erreicht das Loslassen von X das Spiel nicht)
+  SetNuiFocus(true, true);
+  SetNuiFocusKeepInput(true);
+}
+
+function releaseMenu(): void {
+  if (!menuOpen || windows.window !== 'XMenu') return;
+  const cmd = player.menuCommand;
+  if (cmd !== '' && player.interactionID > 0) callRemote(cmd, player.interactionID);
+  closeMenu();
+}
+
+/* ---------- Tragen ---------- */
+const CARRY_DICT = 'missfinale_c2mcs_1';
+const CARRY_ANIM = 'fin_c2_mcs_1_camman';
+const CARRIED_DICT = 'nm';
+const CARRIED_ANIM = 'firemans_carry';
+let beingCarried = false;
+let carrierServerId = -1;
+
+function carryTick(): void {
+  const ped = PlayerPedId();
+  if (LocalPlayer.state.isCarrying === true) {
+    RequestAnimDict(CARRY_DICT);
+    if (HasAnimDictLoaded(CARRY_DICT) && !IsEntityPlayingAnim(ped, CARRY_DICT, CARRY_ANIM, 3)) TaskPlayAnim(ped, CARRY_DICT, CARRY_ANIM, 8.0, 1.0, -1, 49, 0, false, false, false);
+  }
+  if (!beingCarried) return;
+  const pl = GetPlayerFromServerId(carrierServerId);
+  if (pl === -1) return;
+  const carrier = GetPlayerPed(pl);
+  RequestAnimDict(CARRIED_DICT);
+  if (HasAnimDictLoaded(CARRIED_DICT) && !IsEntityPlayingAnim(ped, CARRIED_DICT, CARRIED_ANIM, 3)) TaskPlayAnim(ped, CARRIED_DICT, CARRIED_ANIM, 8.0, 1.0, -1, 33, 0, false, false, false);
+  if (!IsEntityAttachedToEntity(ped, carrier)) AttachEntityToEntity(ped, carrier, 0, 0.15, 0.27, 0.63, 0.5, 0.5, 0.0, false, false, false, false, 2, false);
+}
+
+export function initInteraction(): void {
+  bindKey('xmenu', 'Interaktionsmenü', 'X', openPersonMenu, releaseMenu);
+  onEvent('menu_sendCMD', (cmd: string) => (player.menuCommand = String(cmd ?? '')));
+
+  onEvent('player_carried_start', (carrier: number) => {
+    beingCarried = true;
+    carrierServerId = Number(carrier);
+  });
+  onEvent('player_carried_stop', () => {
+    beingCarried = false;
+    carrierServerId = -1;
+    const ped = PlayerPedId();
+    DetachEntity(ped, true, false);
+    ClearPedTasks(ped);
+  });
+  onEvent('player_carry_stop', () => ClearPedTasks(PlayerPedId()));
+  setInterval(carryTick, 1500);
+
+  setTick(() => {
+    if (menuOpen) {
+      // Kamera und Angriff ruhig halten, solange der Cursor offen ist (RAGE: Cursor sperrt die Kamera)
+      for (const c of [1, 2, 24, 25, 140, 141, 142]) DisableControlAction(0, c, true);
+    }
+    if (LocalPlayer.state.isCarrying === true) {
+      DisableControlAction(0, 22, true); // Springen
+      DisableControlAction(0, 23, true); // Einsteigen
+    }
+    if (beingCarried) {
+      DisableAllControlActions(0);
+      EnableControlAction(0, 1, true);
+      EnableControlAction(0, 2, true);
+      EnableControlAction(0, 200, true);
+    }
+  });
+}

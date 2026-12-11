@@ -127,6 +127,8 @@ export class Character {
   deathLocation: Vec3 | null = null;
   /** SMG-Gummigeschoss: 30 s Liegen statt Tod */
   smgKnockdown = false;
+  /** player_updateRagdollStatus */
+  isRagdolled = false;
   /** im RTW/Krankenhaus in Behandlung (menu_ped_putInRTW) */
   lsmdTreatment = false;
   /** Halloween-Event */

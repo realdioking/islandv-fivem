@@ -12,8 +12,10 @@ type PressEHandler = (p: IvPlayer, c: Character) => boolean | Promise<boolean>;
 const handlers: { name: string; fn: PressEHandler }[] = [];
 const log = createLogger('press_e');
 
-export function onPressE(name: string, fn: PressEHandler): void {
-  handlers.push({ name, fn });
+/** first = vor allen bisherigen Handlern (z. B. Tragen beenden, wie am Anfang von PressEEvent) */
+export function onPressE(name: string, fn: PressEHandler, first = false): void {
+  if (first) handlers.unshift({ name, fn });
+  else handlers.push({ name, fn });
 }
 
 export async function pressE(p: IvPlayer, c: Character): Promise<void> {

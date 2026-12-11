@@ -33,8 +33,8 @@ const ITEM_POLICE_ONLY = 227; // nur Fraktion 3
 const ITEM_NOT_MOVABLE = 212;
 
 /** Inventory.getInventory → window_show "Inventory" */
-export async function openInventory(p: IvPlayer, c: Character, ownInv = true, accID = -1): Promise<void> {
-  const json = await buildInventory(p, c, { ownInv, accID, giveItem: false, includeLoot: true });
+export async function openInventory(p: IvPlayer, c: Character, ownInv = true, accID = -1, giveItem = false): Promise<void> {
+  const json = await buildInventory(p, c, { ownInv, accID, giveItem, includeLoot: true });
   if (!isConnected(p)) return;
   p.triggerEvent('window_show', 'Inventory', JSON.stringify(json));
   p.triggerEvent('mouse_set', true);

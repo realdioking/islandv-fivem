@@ -1,0 +1,269 @@
+import { arg } from '../../shared/validation';
+import { playAnimation, stopAnimation } from '../character/animation';
+import { characterOf, characters, type Character } from '../character/character';
+import { applySkin, setClothes } from '../character/skin';
+import { db } from '../core/db';
+import { expectCallback, onClient } from '../core/events';
+import { hooks } from '../core/hooks';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import type { IvPlayer, Vec3 } from '../core/player';
+import { fractionBankTransaction } from '../fraction/bank';
+import { openInventory } from '../inventory';
+import { itemByName } from '../inventory/catalog';
+import { onPressE } from '../keypress/press-e';
+import { carriedBy, startCarry, stopCarryKey, stopCarryOnDeath, stopCarryOnLeave, stopCarryTarget } from './carry';
+import { dutyIdJson, licensesJson, personalIdJson } from './documents';
+
+/**
+ * PLY-05 Teil 1 – Aktionen des X-Menüs an Personen (RemoteEvent/Menu/MenuPlayerEvent.cs, GiveMoneyEvent.cs,
+ * YesNoEvent.yesNo_removeTattoo). Stabilisieren/Versorgen liegen im Todessystem (death/index.ts).
+ * Später mit ihren Systemen: Schlüssel geben (VEH-05), Einladen/Ausladen RTW und Polizeiauto (VEH-01),
+ * Einsperren (FRA-04), Fahrzeug-Menüs (VEH).
+ */
+const log = createLogger('interaction');
+const STATE_FRACTIONS = new Set([2, 3, 6, 7]);
+const ITEM_SACK = 203;
+const TATTOO_CLINIC: Vec3 = { x: -450.6693, y: -322.2885, z: 34.910816 };
+const TATTOO_PRICE = 25000;
+const TATTOO_FRACTION_SHARE = 2500;
+
+const near = (a: Character, b: Character, max: number) => b.player.distanceTo(a.player.position) <= max;
+
+/* ---------- Festnehmen ---------- */
+/**
+ * Nur von hinten oder seitlich (Skalarprodukt ≤ 0). BUG-43: der Bestand rechnete die Blickrichtung als
+ * (sin h, cos h); in GTA ist sie (−sin h, cos h) – bei Blick nach Osten oder Westen war „hinten“ vorne.
+ */
+export function isBehind(attacker: Vec3, target: Vec3, targetHeading: number): boolean | null {
+  const dx = attacker.x - target.x;
+  const dy = attacker.y - target.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 0.1) return null; // zu nah
+  const h = (targetHeading * Math.PI) / 180;
+  const dot = -Math.sin(h) * (dx / len) + Math.cos(h) * (dy / len);
+  return dot <= 0;
+}
+
+export function cuff(c: Character, t: Character): void {
+  const p = c.player;
+  if (!near(c, t, 1.5) || t.dead) return;
+  const behind = isBehind(p.position, t.player.position, t.player.heading);
+  if (behind === null) return;
+  if (!behind) {
+    notify(p, 'yellow', 'Festnehmen', 'Du kannst die Person nur von hinten festnehmen oder entfesseln!');
+    return;
+  }
+  if (t.policeCuffed || t.cuffed) {
+    t.policeCuffed = false;
+    t.cuffed = false;
+    playAnimation(c, 'mp_arresting', 'a_uncuff', { flag: 1, duration: -1, freeze: true });
+    playAnimation(t, 'mp_arresting', 'b_uncuff', { flag: 1, duration: -1, freeze: true });
+    setTimeout(() => {
+      stopAnimation(c);
+      stopAnimation(t);
+    }, 5000);
+    t.player.triggerEvent('player_setCuffed', false);
+    t.player.triggerEvent('player_freeze', false);
+    notify(p, 'yellow', 'Festnehmen', 'Du hast die Person freigelassen!');
+    notify(t.player, 'green', 'Festnehmen', 'Du wurdest freigelassen!');
+    return;
+  }
+  const onGround = t.isRagdolled || t.smgKnockdown;
+  const state = STATE_FRACTIONS.has(c.fractionId);
+  if (!state) {
+    const tie = itemByName('Kabelbinder');
+    if (!tie || c.inv.getItemAmount(tie.itemID) < 1) {
+      notify(p, 'red', 'Festnehmen', 'Du benötigst Kabelbinder!');
+      return;
+    }
+    c.inv.takeItem(tie.itemID, 1);
+  }
+  if (onGround) {
+    // Bestand: Staat mit Flag 1 und Einfrieren, Zivil mit Flag 49 ohne
+    const o = state ? { flag: 1, duration: -1, freeze: true } : { flag: 49, duration: -1, freeze: false };
+    playAnimation(c, 'mp_arresting', 'arrest_on_floor_front_left_a', o);
+    playAnimation(t, 'mp_arresting', 'arrest_on_floor_front_left_b', o);
+    setTimeout(() => stopAnimation(c), 5000);
+  } else {
+    playAnimation(c, 'mp_arrest_paired', 'cop_p2_back_right', { flag: 1, duration: -1, freeze: true });
+    playAnimation(t, 'mp_arrest_paired', 'crook_p2_back_right', { flag: 1, duration: -1, freeze: true });
+    setTimeout(() => stopAnimation(c), 4000);
+  }
+  playAnimation(t, 'mp_arresting', 'idle', { flag: 1, duration: -1, freeze: true });
+  if (state) t.policeCuffed = true;
+  else t.cuffed = true;
+  // SMG-Knockdown endet beim Fesseln
+  if (t.smgKnockdown) {
+    t.smgKnockdown = false;
+    t.player.triggerEvent('player_setSmgKnockdown', false, 0);
+  }
+  t.player.triggerEvent('player_setCuffed', true);
+  t.player.triggerEvent('player_freeze', true);
+  notify(p, 'yellow', 'Festnehmen', 'Du hast die Person festgenommen!');
+  notify(t.player, 'red', 'Festnehmen', 'Du wurdest festgenommen!');
+}
+
+/* ---------- Ausweise ---------- */
+export function showPersonalId(c: Character, t: Character): void {
+  if (!near(c, t, 2)) return;
+  if (STATE_FRACTIONS.has(c.fractionId) && c.duty) t.player.triggerEvent('hud_show', 'DutyID', dutyIdJson(c));
+  else t.player.triggerEvent('hud_show', 'PersonalID', personalIdJson(c));
+}
+export function showLicense(c: Character, t: Character): void {
+  if (near(c, t, 2)) t.player.triggerEvent('hud_show', 'Licenses', licensesJson(c));
+}
+
+/* ---------- Geld geben ---------- */
+export function openGiveMoney(c: Character, t: Character): void {
+  if (!near(c, t, 2)) return;
+  expectCallback(c.player, 'giveMoney_sendMoney', 5 * 60_000);
+  c.player.triggerEvent('hud_show', 'GiveMoney', t.accountId);
+  c.player.triggerEvent('mouse_set', true);
+}
+
+/** GiveMoneyEvent.giveMoney_sendMoney – SEC-36: nur positive Beträge (Bestand nahm negative an = Geld vom anderen nehmen) */
+export function giveMoney(c: Character, t: Character | undefined, money: number): void {
+  const p = c.player;
+  if (!t || !near(c, t, 3)) {
+    notify(p, 'red', 'Geld', 'Es ist niemand in deiner Nähe!');
+    return;
+  }
+  const amount = Math.round(money * 100) / 100;
+  if (!Number.isFinite(amount) || amount <= 0) return;
+  if (c.moneyHand - amount < 0) {
+    notify(p, 'red', 'Geld', 'Du hast nicht genug Geld mit!');
+    return;
+  }
+  c.handTransaction(`Geld an ${t.firstname} ${t.lastname}(${t.player.accountName ?? ''}) gegeben!`, -amount);
+  t.handTransaction(`Geld von ${c.firstname} ${c.lastname}(${p.accountName ?? ''}) bekommen!`, amount);
+  notify(p, 'green', 'Geld', `Du hast ${amount}$ weggegeben!`);
+  notify(t.player, 'green', 'Geld', `Du hast ${amount}$ erhalten!`);
+}
+
+/* ---------- Durchsuchen / Gegenstand geben ---------- */
+export async function searchPerson(c: Character, t: Character): Promise<void> {
+  if (!(t.cuffed || t.policeCuffed || t.dead) || !near(c, t, 2)) return;
+  for (const name of t.weapons.active.keys()) notify(c.player, 'brown', 'Waffe', `${name} gefunden!`, 15);
+  await openInventory(c.player, c, false, t.accountId);
+}
+export async function openGiveItem(c: Character, t: Character): Promise<void> {
+  if (near(c, t, 2)) await openInventory(c.player, c, true, t.accountId, true);
+}
+
+/* ---------- Sack über den Kopf (Item 203) ---------- */
+export function bagOnHead(c: Character, t: Character): void {
+  if (!near(c, t, 2)) return;
+  // Menüpunkt gibt es im Bestand nur für Zivilisten und Gruppierungen (Fraktion 0 oder ab 11) – jetzt auch serverseitig
+  if (c.fractionId !== 0 && c.fractionId < 11) return;
+  if (t.sack) {
+    t.sack = false;
+    setClothes(t.player, 1, 0, 0);
+    t.player.triggerEvent('hud_close', 'Blackout');
+  } else if (c.inv.getItemAmount(ITEM_SACK) > 0) {
+    t.sack = true;
+    setClothes(t.player, 1, 69, 0);
+    c.inv.takeItem(ITEM_SACK, 1);
+    t.player.triggerEvent('hud_show', 'Blackout');
+  }
+}
+
+/* ---------- Tattooentfernung (SAMD ab Rang 3, an der Klinik) ---------- */
+export function offerTattooRemoval(c: Character, t: Character): void {
+  if (c.fractionId !== 1 || c.fracRank < 3 || !near(c, t, 2)) return;
+  if (c.player.distanceTo(TATTOO_CLINIC) > 3.5) return; // Bestand prüfte die Klinik nur im Client-Menü
+  expectCallback(t.player, 'yesNo_removeTattoo', 5 * 60_000);
+  t.player.triggerEvent('hud_show', 'YesNo', JSON.stringify({ title: 'Tattooentfernung', text: `Sollen alle Tattoos entfernt werden? Kosten: 25.000$`, function: 'yesNo_removeTattoo', id: -1 }));
+}
+
+export async function removeTattoos(c: Character): Promise<void> {
+  const p = c.player;
+  if (c.moneyHand - TATTOO_PRICE < 0) {
+    notify(p, 'red', 'Tattooentfernung', 'Du hast nicht genug Geld für die Behandlung!');
+    return;
+  }
+  c.handTransaction('Tattooentfernung', -TATTOO_PRICE);
+  notify(p, 'green', 'Tattooentfernung', 'Deine Tattoos wurden entfernt!');
+  await fractionBankTransaction(1, TATTOO_FRACTION_SHARE).catch((e) => log.error('Anteil Tattooentfernung nicht gebucht', e));
+  await db().execute('DELETE FROM `character_decorations` WHERE `character_id` = ?', [c.characterId]);
+  c.skin.deco.length = 0;
+  applySkin(p, c);
+}
+
+/* ---------- Registrierung ---------- */
+function onTarget(name: string, fn: (c: Character, t: Character) => void | Promise<void>): void {
+  onClient(name, [arg.int()] as const, (p: IvPlayer, accId) => {
+    const c = characterOf(p);
+    const t = characters.get(accId);
+    if (!c || !t || t === c) return;
+    return fn(c, t);
+  });
+}
+
+export function registerInteraction(): void {
+  onTarget('menu_ped_cuff', cuff);
+  onTarget('menu_ped_showPersonalID', showPersonalId);
+  onTarget('menu_ped_showLicense', showLicense);
+  onTarget('menu_ped_giveMoney', openGiveMoney);
+  onTarget('menu_ped_searchPerson', searchPerson);
+  onTarget('menu_ped_giveItem', openGiveItem);
+  onTarget('menu_ped_put_bag_on_head', bagOnHead);
+  onTarget('menu_ped_tattoo', offerTattooRemoval);
+  onTarget('menu_ped_stop_carry', stopCarryTarget);
+  onClient('menu_ped_carry', [arg.int()] as const, (p, accId) => {
+    const c = characterOf(p);
+    if (!c) return;
+    if (accId <= 0) {
+      notify(p, 'red', 'Tragen', 'Ungültiger Spieler!');
+      return;
+    }
+    const t = characters.get(accId);
+    if (t === c) return;
+    startCarry(c, t);
+  });
+  onClient('menu_ped_stop_carry_key', [], (p) => {
+    const c = characterOf(p);
+    if (c) stopCarryKey(c);
+  });
+  onClient('carry_forceStop', [], (p) => {
+    const c = characterOf(p);
+    if (c) stopCarryKey(c);
+  });
+
+  onClient(
+    'giveMoney_sendMoney',
+    [arg.num(), arg.int()] as const,
+    (p, money, accId) => {
+      if (GetPlayerPing(p.src) > 120) return;
+      const c = characterOf(p);
+      if (c) giveMoney(c, characters.get(accId), money);
+    },
+    { requireExpectation: true },
+  );
+  onClient(
+    'yesNo_removeTattoo',
+    [arg.int(), arg.int()] as const,
+    async (p, _id, state) => {
+      const c = characterOf(p);
+      if (c && state === 1) await removeTattoos(c);
+    },
+    { requireExpectation: true },
+  );
+
+  // Bestand: der Client meldet, ob er gerade am Boden liegt (Animation beim Festnehmen)
+  onClient('player_updateRagdollStatus', [arg.bool()] as const, (p, ragdoll) => {
+    const c = characterOf(p);
+    if (c) c.isRagdolled = ragdoll;
+  });
+
+  // E: wer jemanden trägt, setzt ihn zuerst ab (PressEEvent, vor allen anderen E-Aktionen)
+  onPressE('carry', (_p, c) => carriedBy(c.accountId) !== undefined && stopCarryKey(c), true);
+  hooks.characterDied.add('carry', (p) => {
+    const c = characterOf(p);
+    if (c) stopCarryOnDeath(c);
+  });
+  hooks.playerLeaving.add('carry', (p) => {
+    const c = characterOf(p);
+    if (c) stopCarryOnLeave(c);
+  });
+}

@@ -18,6 +18,7 @@ import { registerWorldEntities } from './core/world-entities';
 import { loadItemCatalog, registerInventory } from './inventory';
 import { registerWeapons } from './weapons';
 import { loadDeathData, registerDeath } from './death';
+import { registerInteraction } from './interaction';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -51,6 +52,7 @@ async function start(): Promise<void> {
   registerInventory();
   registerWeapons();
   registerDeath();
+  registerInteraction();
 
   on('playerJoining', () => {
     players.get(source);

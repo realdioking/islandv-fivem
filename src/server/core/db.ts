@@ -18,14 +18,24 @@ export interface Queryable {
   execute(sql: string, params?: readonly SqlParam[]): Promise<{ affectedRows: number; insertId: number }>;
 }
 
+/** Fehler einer toten Pool-Verbindung (z. B. nach Ruhezustand oder Neustart von MariaDB) */
+const LOST_CONNECTION = new Set(['ECONNRESET', 'EPIPE', 'PROTOCOL_CONNECTION_LOST', 'ETIMEDOUT']);
+export const isLostConnection = (e: unknown) => LOST_CONNECTION.has(String((e as { code?: unknown })?.code ?? ''));
+
 class Executor implements Queryable {
-  constructor(private readonly target: Pool | PoolConnection, private readonly name: string) {}
+  constructor(private readonly target: Pool | PoolConnection, private readonly name: string, private readonly retryReads = false) {}
 
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     try {
       const [rows] = await this.target.query<RowDataPacket[]>(sql, params as SqlParam[]);
       return rows as unknown as T[];
     } catch (e) {
+      // Lesen ist wiederholbar: einmal mit frischer Pool-Verbindung neu versuchen (Schreiben nicht – keine Doppelbuchung)
+      if (this.retryReads && isLostConnection(e)) {
+        log.warn(`[${this.name}] Verbindung verloren, Abfrage wird einmal wiederholt`);
+        const [rows] = await this.target.query<RowDataPacket[]>(sql, params as SqlParam[]);
+        return rows as unknown as T[];
+      }
       log.error(`[${this.name}] Abfrage fehlgeschlagen: ${sql}`, e);
       throw e;
     }
@@ -44,7 +54,7 @@ class Executor implements Queryable {
 
 export class Database extends Executor {
   private constructor(private readonly pool: Pool, name: string) {
-    super(pool, name);
+    super(pool, name, true);
   }
 
   static connect(url: string, name = 'main'): Database {
@@ -59,6 +69,11 @@ export class Database extends Executor {
       charset: 'utf8mb4',
       namedPlaceholders: false,
       multipleStatements: false,
+      // Tote Verbindungen vermeiden: TCP-Keep-Alive, ungenutzte Verbindungen nach 60 s schließen
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 10_000,
+      maxIdle: 2,
+      idleTimeout: 60_000,
     });
     return new Database(pool, name);
   }
