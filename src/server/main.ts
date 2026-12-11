@@ -12,6 +12,8 @@ import { registerCharacterLifecycle } from './character/lifecycle';
 import { registerCharacterCreator } from './character/creator';
 import { registerChatSystem } from './chat';
 import { registerKeypress } from './keypress';
+import { registerJail } from './admin/jail';
+import { registerAdminTools } from './admin/tools';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -35,6 +37,8 @@ async function start(): Promise<void> {
   registerCharacterCreator();
   registerChatSystem();
   registerKeypress();
+  registerJail();
+  registerAdminTools();
 
   on('playerJoining', () => {
     players.get(source);

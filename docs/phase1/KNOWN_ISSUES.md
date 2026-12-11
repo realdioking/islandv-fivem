@@ -102,6 +102,9 @@ Diese Punkte werden bei der Migration **nicht stillschweigend geändert**. Siche
 | BUG-21 | Niedrig | bestätigt | `press_h` prüft `!dead \|\| !cuffed \|\| !policeCuffed`. Das ist praktisch immer wahr, also gehen Hände hoch auch tot oder gefesselt. Gemeint war vermutlich `&&`. | PressHEvent.cs | **unverändert übernommen** (Spielverhalten). |
 | BUG-22 | Niedrig | bestätigt | `cooldown(key)` setzte das Tastenflag nicht zurück, wenn gerade eine andere Taste gesperrt war. Die Taste blieb dann bis zum Neuverbinden tot (z. B. F7). | keybind/index.js:838 | **behoben**: Das Flag wird immer nach 500 ms zurückgesetzt. |
 | BUG-23 | Niedrig | bestätigt | Der Client sendet `press_n0` … `press_n9` (Nummernblock), der Server hat dafür keinen Handler. Die Animations-Schnelltasten laufen stattdessen über `menu_Anim_Play1–9`. | keybind/index.js:589ff | Client 1:1 übernommen. Die Schnelltasten werden mit PLY-04 angebunden. |
+| BUG-24 | Niedrig | bestätigt | Noclip im Livebetrieb setzte `character.invisible`, aber nicht SharedData. Andere Spieler sahen den Admin weiter. | NoclipEvent.cs | **behoben**: State Bag `invisible` wird mitgesetzt. |
+| BUG-25 | Niedrig | bestätigt | `yesNo_adminJail` (Ja/Nein-Dialog „Admin Knast“) wird nirgends ausgelöst. Kein Aufrufer von `YesNo.send(…, "adminJail")`. | YesNoEvent.cs:592 | Totes Event, nicht portiert. Bei Bedarf mit dem YesNo-System nachziehen. |
+| BUG-26 | Niedrig | bestätigt | /ajail und /cpjail übernahmen den Grund kleingeschrieben (`ToLower` auf die ganze Nachricht). | ChatEvent.cs:712 | **verbessert**: Der Grund behält die Originalschreibweise. |
 | BUG-16 | Mittel | bestätigt | `CharacterSkin.load` startet fünf `async void`-Abfragen und wendet den Skin sofort an (Wettlauf). Der Skin wird dadurch teils mit Standardwerten angezeigt. | Handler/Characters/CharacterSkin.cs | **behoben**: Der Skin wird erst nach allen Abfragen angewendet. |
 
 ## 7. Sofortmaßnahmen unabhängig von der Migration (Empfehlung)

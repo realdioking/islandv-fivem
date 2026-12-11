@@ -152,6 +152,7 @@ export class Character {
   loaded = false;
   newLogin = true;
   invisible = false;
+  noClip = false;
   aduty = false;
   // --- Admin/Chat (PLY-07) ---
   /** aShowName (Namen über Köpfen; ab Adminlevel 4 im Admindienst) */

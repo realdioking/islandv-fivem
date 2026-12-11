@@ -56,7 +56,7 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 2: AUTH-03)
 | FRA-05 | Polizei-/Heli-Kamera, Leitstelle, Civil Duty | Welle 6 | Migration geplant |  |
 | EVT-01 | Paintball | Welle 7 | Migration geplant |  |
 | EVT-02 | Saison-/Event-Objekte & Training | Welle 7 | Migration geplant |  |
-| ADM-01 | Admin- & Teamwerkzeuge | Welle 1 | Migration geplant |  |
+| ADM-01 | Admin- & Teamwerkzeuge | Welle 1 | Teilweise migriert | Portiert: /ajail, /uajail, /cpjail, /ucpjail inkl. Checkpoint-Parcours, Sicherheitsbann, Login-Fortsetzung und Sekundenprüfung (`admin/jail.ts`, Client `modules/cpjail.ts`); /afreeze mit Steuerungssperre (`modules/controls.ts`); Noclip (`admin/tools.ts`, Client `modules/noclip.ts`, Standardtaste F11 statt F8 = FiveM-Konsole); Unsichtbarkeit (/spy, Noclip) wirkt jetzt im Client. Offen: 43 Bau-/Testserver-Befehle aus `Command/Admin/*.cs` (CreateGarage, CreateShop …) und der Support-Bereich im Admin-Laptop (braucht Laptop/F3). Im Spiel noch nicht getestet. |
 | ADM-02 | Anticheat & Logging | Welle 8 | Migration geplant |  |
 
 ## PLY-07 Befehle
@@ -68,14 +68,14 @@ Rechte werden nur serverseitig geprüft (`core/permissions.ts`, Wert aus `player
 | Portiert (Team) | /sa, /settv, /setfv, /setfs, /remfs, /aduty, /dienst, /specialdienst, /unsuspend, /a, /t, /togglechat, /ai, /back, /announce, /kick, /ban, /unban, /gethere, /goto, /gotopos, /stp, /setdim, /w, /weather, /nuke, /kill, /heal, /healall, /armor, /showmsg, /loc, /restart, /setped, /spy, /cc, /cp, /fixdb |
 | Portiert (Spieler) | /changepw, /jailtime, /refreshped, /dropmoney, /support, /ooc, /gwd, /defcon, /close (Support-Chat) |
 | Offen – FRA (Fraktionen/Polizei) | /sf, /dienstnummer, /chief, /codename, /leitstelle, /uncuff |
-| Offen – ADM-01 (Admin-Gefängnis, Freeze) | /ajail, /uajail, /cpjail, /ucpjail, /afreeze (braucht Steuerungssperre aus player/index.js) |
+| Portiert (ADM-01) | /ajail, /uajail, /cpjail, /ucpjail, /afreeze |
 | Offen – VEH (Fahrzeuge) | /aveh, /fixveh, /getveh, /tune, /gotoveh, /mveh, /dvm, /dv, /dvr, /veh, /sfv, /refreshveh, /mod, /note |
 | Offen – Tod/Revive | /revive, /reviveall |
 | Offen – Inventar/Waffen | /giveitem, /giveall, /rocket, /rocketall |
 | Offen – Häuser/Lager | /sethousegarage, /sethousegarageamount, /gotohouse, /gotostorage |
 | Offen – weitere Systeme | /checkweed, /remweed (Drogen), /event, /infect (Events), /givepayday (Payday), /remnews (News), /remobj, /remped (Objekte/Peds), /addfishingspot, /addjobspot (Jobs), /findhint (Schatzsuche), /redeem (Gutscheine), /rob (Raub), /quitarena (Paintball), /att (Attachments, Client) |
 
-Hinweise: Die Wirkung von `/spy` (unsichtbar) und `/afreeze` hängt am Sync/Tick aus `player/index.js` und `player/sync.js` (noch nicht portiert). `switch_weapon_duty` setzt im Client nur den Zustand; die Waffenlogik folgt mit WEAPON. Für `/support` wird der Discord-Webhook `islandv_webhook_support` aus secrets.cfg verwendet (nicht gesetzt = kein Versand).
+Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/modules/controls.ts`. `switch_weapon_duty` setzt im Client nur den Zustand; die Waffenlogik folgt mit WEAPON. Für `/support` wird der Discord-Webhook `islandv_webhook_support` aus secrets.cfg verwendet (nicht gesetzt = kein Versand).
 
 ## PLY-06 Tasten
 
@@ -105,7 +105,7 @@ Hinweise: Die Wirkung von `/spy` (unsichtbar) und `/afreeze` hängt am Sync/Tick
 
 ## Event-Abdeckung
 
-`node scripts/event-coverage.mjs` → Server-Events migriert: 35/716 (Stand PLY-06).
+`node scripts/event-coverage.mjs` → Server-Events migriert: 37/716 (Stand ADM-01).
 
 ## Testprotokoll
 
@@ -123,6 +123,9 @@ Hinweise: Die Wirkung von `/spy` (unsichtbar) und `/afreeze` hängt am Sync/Tick
 | 11.12.2026 | PLY-07: FXServer-Neustart ohne Standard-`chat` (`resources_useSystemChat false`) | gestartet, keine Fehler im Log |
 | 11.12.2026 | PLY-06: Typprüfung, Build, Rauchtest, Ablauftest `keypress.test.ts` (9); Gesamtlauf | 105/105 bestanden |
 | 11.12.2026 | PLY-06: FXServer-Neustart | gestartet, keine Fehler im Log |
+| 11.12.2026 | ADM-01: Typprüfung, Build, Rauchtest, Ablauftest `jail.test.ts` (11); Gesamtlauf | 116/116 bestanden |
+| 11.12.2026 | ADM-01: FXServer-Neustart | gestartet, keine Fehler im Log |
+| – | ADM-01: Knast, Checkpoint-Parcours, /afreeze, Noclip im Spiel | **nicht ausgeführt** |
 | – | PLY-06: Tasten im Spiel (F12, H, M, J, Y, B, F6, F9) | **nicht ausgeführt** |
 | – | PLY-07: Chat und Befehle im Spiel (T-Taste, Verlauf, /aduty, /goto, /heal, /t) | **nicht ausgeführt** |
 | – | Schönheitsklinik und Gesichtszug-Sync mit zweitem Spieler | **nicht ausgeführt** |

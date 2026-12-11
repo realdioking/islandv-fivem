@@ -10,6 +10,9 @@ import { initHud } from './modules/hud';
 import { initChat } from './modules/chat';
 import { initAnimation } from './modules/animation';
 import { initKeybinds } from './modules/keybinds';
+import { initControls } from './modules/controls';
+import { initNoclip } from './modules/noclip';
+import { initCpjail } from './modules/cpjail';
 import { localPlayer } from './core/player-state';
 
 /** Einstieg des Client-Skripts. Systemmodule werden in Phase 3 welleweise ergänzt. */
@@ -24,6 +27,9 @@ initCreator();
 initChat();
 initAnimation();
 initKeybinds();
+initControls();
+initNoclip();
+initCpjail();
 initBootstrap();
 
 // RAGE-Skala 0–100 → GTA 100–200 (RAGE rechnete intern ebenso um); 0 = tot.
