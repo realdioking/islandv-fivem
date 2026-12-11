@@ -35,6 +35,7 @@ import { loadPlaces, registerPlaces } from './world/places';
 import { registerClock } from './world/clock';
 import { registerCityhall } from './world/cityhall';
 import { loadClothes, registerClothes } from './appearance/clothes';
+import { loadFuel, registerFuel } from './vehicles/fuel';
 import { loadStudios, registerStudios } from './appearance/studios';
 
 /**
@@ -68,6 +69,7 @@ async function start(): Promise<void> {
   await loadDoors(db);
   await loadPlaces(db);
   await loadClothes(db);
+  await loadFuel(db);
   await loadStudios(db);
 
   // Systeme zuerst registrieren: ihre playerDropped-Handler laufen vor dem Entfernen aus dem Register.
@@ -95,6 +97,7 @@ async function start(): Promise<void> {
   registerClock();
   registerCityhall();
   registerClothes();
+  registerFuel();
   registerStudios();
 
   on('playerJoining', () => {

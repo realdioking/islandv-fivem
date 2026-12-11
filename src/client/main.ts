@@ -18,6 +18,7 @@ import { initHousing } from './modules/housing';
 import { initPlaces } from './modules/places';
 import { initClock } from './modules/clock';
 import { initAppearance } from './modules/appearance';
+import { initFuel } from './modules/fuel';
 import { initDeath } from './modules/death';
 import { initAnimation } from './modules/animation';
 import { initKeybinds } from './modules/keybinds';
@@ -54,6 +55,7 @@ initHousing();
 initPlaces();
 initClock();
 initAppearance();
+initFuel();
 initEconomy();
 
 // RAGE-Skala 0–100 → GTA 100–200 (RAGE rechnete intern ebenso um); 0 = tot.
