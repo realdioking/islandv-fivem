@@ -9,7 +9,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.client.json --noEmit && tsc -p tsconfig.shared.json --noEmit && tsc -p tsconfig.tests.json --noEmit && tsc -p tsconfig.ui.json --noEmit",
+    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.client.json --noEmit && tsc -p tsconfig.shared.json --noEmit && tsc -p tsconfig.tests.json --noEmit && tsc -p tsconfig.tests-client.json --noEmit && tsc -p tsconfig.ui.json --noEmit",
     "build": "node scripts/build.mjs",
     "test": "vitest run",
     "verify": "npm run typecheck && npm test && npm run build && node scripts/smoke-server.cjs && node scripts/event-coverage.mjs",

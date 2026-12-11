@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2022"], "types": ["node", "@citizenfx/client"] },
+  "include": ["tests/client/**/*.ts", "src/client/**/*.ts", "src/shared/**/*.ts"]
+}

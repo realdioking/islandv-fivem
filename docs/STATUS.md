@@ -7,7 +7,7 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 2: AUTH-03)
 
 | ID | System | Welle | Status | Anmerkung |
 |---|---|---|---|---|
-| UI-01 | NUI-/CEF-Brücke & Fenstermanager | Welle 1 | In Bearbeitung | Vue-App als NUI eingebunden (`ui/`, Build erfolgreich). Absolute Asset-Pfade (`/icons/…`) auf relative umgestellt, da sie unter NUI auf das Ressourcen-Stammverzeichnis zeigen würden. `icons/` (577 Dateien) und `sounds/` (12 Dateien) gehören nach `ui/public/` (aus `client_packages/browser`). Offen: NativeUI; Darstellung im Spiel nicht ausgeführt. |
+| UI-01 | NUI-/CEF-Brücke & Fenstermanager | Welle 1 | Implementiert | Vue-App als NUI eingebunden (`ui/`), relative Asset-Pfade, `icons/` (577) und `sounds/` (12) in `ui/public/`. Fenstermanager `client/core/nui.ts` (window.js). NativeUI-Brücke `client/modules/nativeui.ts` (nativeUI_sendData, nativeUI_command inkl. Präfix-Befehle, nativeUI_command_extra, Klick-Log); Menüdaten gehen als Argument statt per String-Verkettung (Hochkomma brach im Bestand das Skript). Die Server-Menüs selbst kommen mit ihren Systemen (Fraktionsshop, Händler, Dealer). Test `nativeui.test.ts`; Darstellung im Spiel nicht ausgeführt. |
 | WRL-07 | Rathaus (Cityhall) | Welle 4 | Migration geplant |  |
 | CORE-01 | Serverstart & Initialisierung | Welle 1 | In Bearbeitung | Einstieg `src/server/main.ts` (Konfiguration, DB, Migrationen, Spielerregister, Verbindungen erst nach Start). Erweiterungspunkte `core/hooks.ts`, globaler Zustand `core/world.ts`. Lader folgen je System. |
 | CORE-02 | Datenbankschicht | Welle 1 | Implementiert | DB-Schicht `src/server/core/db.ts` ersetzt MySQLHandler; Integrationstest gegen MySQL steht aus. LSPD-Sync folgt mit LspdDienstblattSync. |
@@ -129,6 +129,7 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | 11.12.2026 | Neu: SQL-Prüfung (`npm run test:sql`) – 209 Anweisungen aller Tests gegen Struktur-Kopie von islandv_fivem | 1 Fehler gefunden (BUG-33), behoben → 0 Fehler |
 | 11.12.2026 | Lokaler Server auf Testmodus (`islandv_testserver true`, Sicherung txData/server.cfg.bak-vor-testmodus) | gesetzt |
 | – | ADM-01 Bau-Befehle im Spiel | **nicht ausgeführt** (kein Spieler-Client verfügbar) |
+| 11.12.2026 | UI-01 NativeUI-Brücke: `client/nativeui.test.ts` (2), Gesamtlauf, SQL-Prüfung | 134/134 bestanden, SQL 0 Fehler |
 | 11.12.2026 | Gesamtprüfung: unabhängige Fehlersuche (7 Funde, alle behoben), Umbau nach System-Ordnern, Typprüfung, Build, Rauchtest, Gesamtlauf | 122/122 bestanden |
 | 11.12.2026 | Migration V003 auf islandv_fivem (Sicherung vorher: db-backups/islandv_fivem-account-vor-V003-*.sql) | angewendet, Server ohne Fehler gestartet |
 | 11.12.2026 | ADM-01 im Spiel: /cpjail (vom Nutzer ausgeführt) | **Fehler** im Log: cpjailReason war FLOAT → mit V003 behoben, erneuter Test offen |
