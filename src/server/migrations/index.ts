@@ -157,4 +157,36 @@ const v005: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005];
+/**
+ * V006 (DB-12): character_emails hat `sender` und `body` als FLOAT (vermutlich aus einem Import mit geratenen Typen).
+ * Jede Mail des Bestands (Blitzer, Bußgelder, Akte) scheiterte im strikten Modus bzw. speicherte 0. Wie V004: nur
+ * umstellen, wenn die Spalte leer ist – sonst Abbruch, bis ein Backup bestätigt ist (islandv_migrate_structural=true).
+ */
+const EMAIL_FIXES: [column: string, definition: string][] = [
+  ['sender', 'VARCHAR(255) NULL DEFAULT NULL'],
+  ['body', 'TEXT NULL DEFAULT NULL'],
+];
+const v006: Migration = {
+  version: 6,
+  name: 'character_emails_types',
+  async up(ctx) {
+    if (!(await ctx.tableExists('character_emails'))) return;
+    for (const [column, definition] of EMAIL_FIXES) {
+      const r = await ctx.db.query<{ t: string }>(
+        "SELECT DATA_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'character_emails' AND COLUMN_NAME = ? LIMIT 1",
+        [column],
+      );
+      const type = String(r[0]?.t ?? '').toLowerCase();
+      if (type !== 'float' && type !== 'double') continue;
+      const filled = await ctx.db.query<{ n: number }>(`SELECT COUNT(${ident(column)}) AS n FROM \`character_emails\``);
+      const n = Number(filled[0]?.n ?? 0);
+      if (n > 0 && !ctx.allowStructural) {
+        throw new Error(`character_emails.${column} enthält ${n} Werte. Backup erstellen und mit islandv_migrate_structural=true erneut starten.`);
+      }
+      await ctx.db.execute(`ALTER TABLE \`character_emails\` MODIFY COLUMN ${ident(column)} ${definition}`);
+      ctx.log(`Spalte character_emails.${column} von ${type} auf ${definition.split(' ')[0]} umgestellt`);
+    }
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006];

@@ -17,4 +17,6 @@ export const world = {
   defconLevel: 3,
   /** Var.gwd – Army-Ausbildung (/gwd) */
   gwd: false,
+  /** Var.minigame (/event … minigame): u. a. keine Blitzer */
+  minigame: false,
 };

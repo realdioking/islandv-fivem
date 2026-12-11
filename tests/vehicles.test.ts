@@ -16,6 +16,8 @@ const deleted = new Set<number>();
 let listRows: Row[] = [];
 let towedRows: Row[] = [];
 let atomicOk = true;
+let bikeEnt = -1;
+const owned = { veh: [] as Row[], storage: [] as Row[] };
 const buckets = new Map<number, number>();
 const dq = { sold: 0, owned: [] as Row[], frac: [] as Row[], biz: [] as Row[], member: [] as Row[] };
 
@@ -78,6 +80,7 @@ Object.assign(g, {
   TaskLeaveVehicle: (ped: number) => leftVehicle.push(ped),
   SetPedArmour: () => undefined,
   SetVehicleDirtLevel: () => undefined,
+  GetVehicleType: (e: number) => (e === bikeEnt ? 'bike' : 'automobile'),
   SetPlayerRoutingBucket: (src: string, b: number) => buckets.set(Number(src), b),
   SetPedIntoVehicle: (ped: number, veh: number, s: number) => seat(ped, veh, s),
   GetAllVehicles: () => [...coords.keys()].filter((e) => e >= 1000 && states.has(e) && !deleted.has(e)),
@@ -100,6 +103,8 @@ const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): P
     if (sql.includes('SELECT `price` FROM `vehicles`')) return [{ price: 10000 }] as unknown as T[];
     if (sql.includes('SELECT `vehicleName` FROM `vehicles`')) return [{ vehicleName: 'sultan' }] as unknown as T[];
     if (sql.includes('FROM `character_vehicles` WHERE `vehicleID` = ? AND')) return dq.owned as T[];
+    if (sql.includes('FROM `character_vehicles` WHERE `id` = ? AND `ownerCharacterID` = ?')) return owned.veh.filter((r) => r.id === params[0] && r.owner === params[1]) as T[];
+    if (sql.includes('FROM `storage` WHERE `id` = ?')) return owned.storage.filter((r) => r.id === params[0] && r.owner === params[1]) as T[];
     if (sql.includes('FROM `fraction`')) return dq.frac as T[];
     if (sql.includes('FROM `business` WHERE')) return dq.biz as T[];
     if (sql.includes('`business_member`')) return dq.member as T[];
@@ -902,5 +907,103 @@ describe('Tuning & Optik (VEH-04)', () => {
   it('Laden (SQL-Prüfung) und fertige Tunings freigeben (SaveThreads.checkTuning)', async () => {
     await T.loadTuning(rdb());
     expect(await T.releaseFinishedTuning()).toBe(0);
+  });
+});
+
+describe('Schlüssel (VEH-05)', () => {
+  let K: typeof import('../src/server/vehicles/keys');
+  beforeAll(async () => {
+    K = await import('../src/server/vehicles/keys');
+  });
+  beforeEach(() => {
+    K.clearKeyTargets();
+    owned.veh = [{ id: 7, owner: 100 }];
+    owned.storage = [{ id: 3, owner: 100 }];
+    a.ownHouse = 12;
+  });
+  it('SEC-46: nur eigene Fahrzeuge/Häuser/Lager, nur an die gewählte Person in Reichweite', async () => {
+    const v = await spawn();
+    // ohne Personenmenü
+    await call('keySystem_giveKey', 1, 20, 1, 7);
+    // fremdes Fahrzeug
+    await call('menu_ped_giveKey', 1, 20);
+    await call('keySystem_giveKey', 1, 20, 1, 8);
+    // sich selbst
+    await call('keySystem_giveKey', 1, 10, 1, 7);
+    expect(executed.filter((e) => e.sql.startsWith('INSERT IGNORE'))).toHaveLength(0);
+    await call('keySystem_giveKey', 1, 20, 1, 7);
+    expect(executed.find((e) => e.sql.startsWith('INSERT IGNORE INTO `vehicle_key`'))!.params).toEqual([7, 200]);
+    expect(v.keys.has(200)).toBe(true);
+    expect(notes(2).at(-1)!.text).toBe('Du hast einen Schlüssel erhalten!');
+    await call('keySystem_giveKey', 1, 20, 2, 12);
+    await call('keySystem_giveKey', 1, 20, 2, 13);
+    await call('keySystem_giveKey', 1, 20, 3, 3);
+    expect(executed.filter((e) => e.sql.startsWith('INSERT IGNORE')).map((e) => e.sql.split('`')[1])).toEqual(['vehicle_key', 'house_key', 'storage_key']);
+    coords.set(2, [100, 100, 30]);
+    await call('keySystem_giveKey', 1, 20, 3, 3);
+    expect(executed.filter((e) => e.sql.startsWith('INSERT IGNORE'))).toHaveLength(3);
+  });
+  it('Wegwerfen löscht nur den eigenen Schlüssel; Fenster listet eigene bzw. erhaltene', async () => {
+    const v = await spawn();
+    v.keys.add(200);
+    await call('keySystem_dropKey', 2, 1, 7);
+    expect(executed.find((e) => e.sql.startsWith('DELETE FROM `vehicle_key`'))!.params).toEqual([7, 200]);
+    expect(v.keys.has(200)).toBe(false);
+    await call('inventory_open_keymenu', 2);
+    const w = JSON.parse(String(to(2, 'window_show').at(-1)!.args[1]));
+    expect(w).toMatchObject({ giveKey: false, vehicleKeys: [], houseKeys: [], storageKeys: [] });
+  });
+});
+
+describe('Blitzer (VEH-06)', () => {
+  let S: typeof import('../src/server/vehicles/speedcam');
+  beforeAll(async () => {
+    S = await import('../src/server/vehicles/speedcam');
+  });
+  beforeEach(() => {
+    S.clearSpeedCooldown();
+    S.setCameras([{ x: 10, y: 0, z: 30, distance: 20, kmh: 50 }]);
+    a.duty = false;
+    b.fractionId = 0;
+  });
+  it('Bußgeldstufen', () => {
+    expect(S.fineFor(0)).toBeNull();
+    expect(S.fineFor(20)).toEqual({ paragraph: 0, fine: 500 });
+    expect(S.fineFor(21)).toEqual({ paragraph: 1, fine: 1500 });
+    expect(S.fineFor(100)).toEqual({ paragraph: 2, fine: 3000 });
+    expect(S.fineFor(101)).toEqual({ paragraph: 3, fine: 5000 });
+  });
+  it('SEC-47: Limit vom Blitzer, nicht vom Client; Akte, Mail und 6-s-Sperre', async () => {
+    const v = await spawn();
+    seat(1, v.entity, -1);
+    await call('speedCamera_sendShot', 1, 300, 80, false);
+    expect(executed.find((e) => e.sql.includes('`character_crime`'))!.params).toEqual([100, 1, 1, 'Staat']);
+    const mail = executed.find((e) => e.sql.includes('`character_emails`'))!;
+    expect(mail.params[4]).toBe(1500);
+    expect(to(1, 'speedCamera_setFlash')).toHaveLength(1);
+    await call('speedCamera_sendShot', 1, 50, 120, false);
+    expect(executed.filter((e) => e.sql.includes('`character_crime`'))).toHaveLength(1);
+  });
+  it('kein Blitz: fern vom Blitzer, Beifahrer, Motorrad, zu langsam; Beamte melden statt zahlen', async () => {
+    const v = await spawn();
+    seat(1, v.entity, -1);
+    await call('speedCamera_sendShot', 1, 50, 60, false);
+    coords.set(1, [500, 0, 30]);
+    await call('speedCamera_sendShot', 1, 50, 120, false);
+    coords.set(1, [10, 2, 30]);
+    bikeEnt = v.entity;
+    await call('speedCamera_sendShot', 1, 50, 120, false);
+    bikeEnt = -1;
+    seat(2, v.entity, 0);
+    await call('speedCamera_sendShot', 2, 50, 120, false);
+    expect(executed.filter((e) => e.sql.includes('`character_crime`'))).toHaveLength(0);
+    a.duty = true;
+    b.fractionId = 2;
+    await call('speedCamera_sendShot', 1, 50, 120, false);
+    expect(notes(2).at(-1)!.text).toBe('Der Beamte Anna Test hätte geblitzt werden sollen! Geschwindigkeit: 120 Erlaubt: 50');
+    expect(executed.filter((e) => e.sql.includes('`character_crime`'))).toHaveLength(0);
+  });
+  it('Laden (SQL-Prüfung)', async () => {
+    await S.loadSpeedCameras(rdb());
   });
 });

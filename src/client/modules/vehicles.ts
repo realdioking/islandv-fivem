@@ -327,6 +327,42 @@ export function initVehicles(): void {
   onEvent('tuning_close', () => callComponent('Tuning', 'close', [], true));
   onEvent('carplates_setPlateChecked', () => callComponent('Carplates', 'setPlateChecked', [], true));
   onEvent('carplates_setPlate', (plate: string) => callComponent('Carplates', 'setPlate', [String(plate)], true));
+  // VEH-06 Blitzer (vehicle/speedCamera.js). Bestand nutzte setInterval statt setTimeout: Sperre und Blitz-Ende
+  // liefen danach endlos weiter (BUG-59). Hier einmalig nach 6 s bzw. 1 s.
+  let speedCams: { x: number; y: number; z: number; distance: number; kmh: number }[] = [];
+  let camCooldown = false;
+  onEvent('speedCamera_setCameraData', (data: unknown) => {
+    const list = typeof data === 'string' ? JSON.parse(data) : data;
+    if (Array.isArray(list)) speedCams = list;
+  });
+  onEvent('speedCamera_setFlash', () => {
+    StartScreenEffect('DefaultFlash', 1000, false);
+    TransitionToBlurred(250);
+    setTimeout(() => {
+      TransitionFromBlurred(250);
+      StopScreenEffect('DefaultFlash');
+    }, 1000);
+  });
+  setInterval(() => {
+    if (camCooldown || speedCams.length === 0) return;
+    const ped = PlayerPedId();
+    const veh = GetVehiclePedIsIn(ped, false);
+    if (!veh) return;
+    const [x, y, z] = GetEntityCoords(ped, true);
+    for (const cam of speedCams) {
+      if (GetDistanceBetweenCoords(x, y, z, cam.x, cam.y, cam.z, true) > cam.distance) continue;
+      const speed = GetEntitySpeed(veh) * 4.8;
+      if (cam.kmh + 15 > speed) continue;
+      camCooldown = true;
+      callRemote('speedCamera_sendShot', cam.kmh, speed, IsPedOnAnyBike(ped));
+      setTimeout(() => (camCooldown = false), 6000);
+      return;
+    }
+  }, 100);
+
+  // VEH-05 Schlüssel (window/keySystem): Empfänger ist die Person aus dem Interaktionsmenü
+  onEvent('keySystem_giveKey', (windowID: number, keyID: number) => callRemote('keySystem_giveKey', player.interactionID, Number(windowID), Number(keyID)));
+  onEvent('keySystem_dropKey', (windowID: number, keyID: number) => callRemote('keySystem_dropKey', Number(windowID), Number(keyID)));
   // window/payment: Annehmen/Ablehnen des Kostenvoranschlags (der Server prüft Auftrag und Person)
   onEvent('payment_trigger', (cmd: string) => callRemote(String(cmd)));
   onEvent('payment_trigger_extra', (cmd: string, val: number) => callRemote(String(cmd), Number(val)));

@@ -53,7 +53,7 @@ describe('Migrationen', () => {
 
   it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
     const db = dumpLike();
-    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4, 5]);
+    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(db.tables.get('account')!.cols.has('password_v2')).toBe(true);
     expect(db.tables.get('character_weapons')!.cols.has('isDuty')).toBe(true);
     expect(db.tables.has('fraction_laboratory_legacy')).toBe(true);
@@ -161,5 +161,35 @@ describe('V005 Waffen-Schlüssel', () => {
 
   it('ist idempotent', async () => {
     expect(await run(['character_id', 'weaponHash', 'isDuty', 'isSpecialDuty'])).toEqual([]);
+  });
+});
+
+describe('V006 Mail-Spalten (DB-12)', () => {
+  const v006 = MIGRATIONS.find((m) => m.version === 6)!;
+  const run = async (filled: number, allow: boolean, type = 'float') => {
+    const executed: string[] = [];
+    const db: Queryable = {
+      async query<T extends Row = Row>(sql: string): Promise<T[]> {
+        if (sql.includes('information_schema')) return [{ t: type }] as unknown as T[];
+        return [{ n: filled }] as unknown as T[];
+      },
+      async execute(sql: string) {
+        executed.push(sql);
+        return { affectedRows: 0, insertId: 0 };
+      },
+    };
+    await v006.up({ db, allowStructural: allow, log: () => undefined, tableExists: async () => true, columnExists: async () => true, rowCount: async () => 0, addColumnIfMissing: async () => false });
+    return executed;
+  };
+  it('stellt leere FLOAT-Spalten sender/body auf Text um', async () => {
+    expect(await run(0, false)).toEqual([
+      'ALTER TABLE `character_emails` MODIFY COLUMN `sender` VARCHAR(255) NULL DEFAULT NULL',
+      'ALTER TABLE `character_emails` MODIFY COLUMN `body` TEXT NULL DEFAULT NULL',
+    ]);
+    expect(await run(0, false, 'varchar')).toEqual([]);
+  });
+  it('bricht bei vorhandenen Werten ohne Freigabe ab', async () => {
+    await expect(run(3, false)).rejects.toThrow(/3 Werte/);
+    expect(await run(3, true)).toHaveLength(2);
   });
 });
