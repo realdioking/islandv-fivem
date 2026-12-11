@@ -33,6 +33,7 @@ import { registerBroker } from './housing/broker';
 import { loadDoors, registerDoors } from './world/doors';
 import { loadPlaces, registerPlaces } from './world/places';
 import { registerClock } from './world/clock';
+import { registerCityhall } from './world/cityhall';
 import { loadClothes, registerClothes } from './appearance/clothes';
 import { loadStudios, registerStudios } from './appearance/studios';
 
@@ -92,6 +93,7 @@ async function start(): Promise<void> {
   registerDoors();
   registerPlaces();
   registerClock();
+  registerCityhall();
   registerClothes();
   registerStudios();
 

@@ -8,7 +8,7 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 2: AUTH-03)
 | ID | System | Welle | Status | Anmerkung |
 |---|---|---|---|---|
 | UI-01 | NUI-/CEF-Brücke & Fenstermanager | Welle 1 | Implementiert | Vue-App als NUI eingebunden (`ui/`), relative Asset-Pfade, `icons/` (577) und `sounds/` (12) in `ui/public/`. Fenstermanager `client/core/nui.ts` (window.js). NativeUI-Brücke `client/modules/nativeui.ts` (nativeUI_sendData, nativeUI_command inkl. Präfix-Befehle, nativeUI_command_extra, Klick-Log); Menüdaten gehen als Argument statt per String-Verkettung (Hochkomma brach im Bestand das Skript). Die Server-Menüs selbst kommen mit ihren Systemen (Fraktionsshop, Händler, Dealer). Test `nativeui.test.ts`; Darstellung im Spiel nicht ausgeführt. |
-| WRL-07 | Rathaus (Cityhall) | Welle 4 | Migration geplant |  |
+| WRL-07 | Rathaus (Cityhall) | Welle 4 | Migriert | `src/server/world/cityhall.ts`: E am Rathaus (-698.7, 271.2, 83.1, 4 m) öffnet das NativeUI-Menü „Stadthalle“. Job kündigen (Arbeitslosengeld) und Jobsuche: Gärtner, Müllmann (LKW-Lizenz), Mechaniker, Makler, Taxifahrer, Priester; „bereits einen Job“-Sperre; Fensterverhalten wie im Original. SEC-55: Menüeinträge nur nach dem Öffnen am Rathaus. |
 | CORE-01 | Serverstart & Initialisierung | Welle 1 | In Bearbeitung | Einstieg `src/server/main.ts` (Konfiguration, DB, Migrationen, Spielerregister, Verbindungen erst nach Start). Erweiterungspunkte `core/hooks.ts`, globaler Zustand `core/world.ts`. Lader folgen je System. |
 | CORE-02 | Datenbankschicht | Welle 1 | Implementiert | DB-Schicht `src/server/core/db.ts` ersetzt MySQLHandler; Integrationstest gegen MySQL steht aus. LSPD-Sync folgt mit LspdDienstblattSync. |
 | CORE-03 | Timer / Hintergrundprozesse | Welle 1 | In Bearbeitung | Timer-Infrastruktur `src/server/core/timers.ts` fertig; die 39 SaveThreads-Methoden folgen mit ihren Systemen. |
@@ -167,6 +167,8 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | – | WRL-04 im Spiel (Tageszeit wie Serveruhr, Wetter bleibt, Insel sichtbar) | **nicht ausgeführt** |
 | 12.12.2026 | WRL-05: 11 Tests (Laden, Kauf mit Serverpreis, Vorschau, Anziehen nur Eigenes, Outfits, Kleidungsmenü, Friseur mit Preis/Abbruch/Ablehnung, Tattoo). Gesamtlauf, SQL-Prüfung 731. Serverstart: 22 Läden, 12156 Teile, 57 Umkleiden, 7 Friseure, 204 Frisuren, 6 Studios, 439 Tattoos | 359/359, SQL 0 Fehler |
 | – | WRL-05 im Spiel (Kleidung kaufen/anziehen, Outfits, Friseur, Tattoo, Kleidungsmenü) | **nicht ausgeführt** |
+| 12.12.2026 | WRL-07: 4 Tests (Menü nur am Rathaus, Job annehmen nur nach Menü, LKW-Lizenz und bereits Job mit offenem Fenster, kündigen und Entfernung). Gesamtlauf, SQL-Prüfung 731, Serverstart sauber | 363/363, SQL 0 Fehler |
+| – | WRL-07 im Spiel (Menü am Rathaus, Job annehmen/kündigen) | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |
 | – | PLY-05 im Spiel (X-Menü öffnen/auswählen, Festnehmen von hinten, Ausweise, Geld geben, Durchsuchen, Tragen/Absetzen, Sack, Tattoo) | **nicht ausgeführt** |
 | – | PLY-02 im Spiel (sterben durch Spieler/Sturz/Wasser, Deathscreen-Zeiten, Koma, Krankenhaus-Respawn, stabilisieren, behandeln, SMG-Knockdown) | **nicht ausgeführt** |
