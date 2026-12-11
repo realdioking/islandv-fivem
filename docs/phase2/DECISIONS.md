@@ -98,3 +98,15 @@ Neues Repository `IslandV-FiveM` neben den RageMP-Projekten; Commits je System; 
 ## ADR-016 · Ordner nach System statt nach C#-Ordner
 
 Der ursprüngliche Plan spiegelte die C#-Ordner (`handler/`, `events/`, `commands/` …). In der Umsetzung hat sich gezeigt, dass ein System dann über viele Ordner verteilt ist (z. B. ChatEvent.cs mit über 90 Befehlen aus allen Systemen). Deshalb: ein Ordner je System mit `index.ts`, Logikdateien und `commands/`. Die Rückverfolgbarkeit bleibt über die Quellangaben im Kopfkommentar jeder Datei erhalten. Regeln: ARCHITECTURE.md Abschnitt 9.
+
+## ADR-017 · Inventar: ein Behälter-Typ und Lager-Anbieter statt ausgeschriebener Kombinationen
+
+Im Bestand kennt `Inventory.getInventory` 14 Lagerarten (Tasche, Rucksack, Fraktionslager, Camper, Charakter-/Fraktionsspind, Lagerhalle, Human Labs, Staatsbank, Kofferraum, Verarbeiter, Labor/Loot, Haus, Hausausbau, Flecca, Handschuhfach). Jede hat ein eigenes Dictionary, eigene Gewichtsrechnung und in `inventory_moveItem` (≈1.360 Zeilen) eigene Codezweige für jede Quell-/Ziel-Kombination.
+
+Entscheidung:
+- **`ItemBag`** (`inventory/bag.ts`) ist der einzige Behälter-Typ; Gewicht, Mengen, Entnahme stehen dort einmal. `PersistentBag` speichert je Item.
+- **Lager-Anbieter:** Jede Lagerart meldet sich mit `{ key, priority, find(p, c) → { bag, maxWeight, type, canPut(itemId), canTake(itemId) } | null }` an. `getInventory` fragt die Anbieter in der Reihenfolge des Bestands ab (erster Treffer gewinnt, wie die `!fracFound && !storageFound …`-Ketten), das JSON für die Oberfläche bleibt Feld für Feld gleich.
+- **Verschieben** wird ein allgemeiner Ablauf: Quelle und Ziel über ihre Anbieter auflösen, Sonderregeln (z. B. Hausausbau nur Items 29/222/224, Rucksack-Sperren, Beweisdaten bei Item 375) als `canPut`/`canTake` bzw. Hooks am Anbieter – nicht als Kombinationszweige.
+- Jede Lagerart wird mit ihrem System portiert (Fraktion, Fahrzeuge, Haus …) und bringt ihren Anbieter mit. Bis dahin liefert das Inventar nur Tasche und Rucksack; die übrigen Felder sind wie im Bestand leer/false.
+
+Rückverfolgbarkeit: Jeder Anbieter nennt im Kopfkommentar den Zweig aus `Inventory.cs`/`InventoryEvent.cs`, den er ersetzt; ein Test prüft die Abfragereihenfolge.
