@@ -21,6 +21,7 @@ import { loadDeathData, registerDeath } from './death';
 import { registerInteraction } from './interaction';
 import { loadAtms, registerAtm } from './economy/atm';
 import { registerPayment } from './economy/payment';
+import { loadShops, registerShop } from './economy/shop';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -42,6 +43,7 @@ async function start(): Promise<void> {
   await loadItemCatalog(db);
   await loadDeathData(db);
   await loadAtms(db);
+  await loadShops(db);
 
   // Systeme zuerst registrieren: ihre playerDropped-Handler laufen vor dem Entfernen aus dem Register.
   registerStateBagGuard();
@@ -58,6 +60,7 @@ async function start(): Promise<void> {
   registerInteraction();
   registerAtm();
   registerPayment();
+  registerShop();
 
   on('playerJoining', () => {
     players.get(source);
