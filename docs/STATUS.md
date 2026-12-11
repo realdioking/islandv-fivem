@@ -158,6 +158,7 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | 11.12.2026 | WRL-02 Serverstart: Migration V008 angewendet (beide Spind-Schlüssel), „Lagerhallen geladen (525), Ausbauten abgeschlossen (0), Fraktionsspind-Punkte (14)“, Start ohne Fehler | OK |
 | – | WRL-02 im Spiel (Lager kaufen, betreten, Tor, Ausbau, Spinde, Schlosswechsel) | **nicht ausgeführt** |
 | 11.12.2026 | Makler/Export: 7 Tests (Vertrag nur Job 4 beim Eigentümer, nicht handelbare Fahrzeuge, Hausverkauf mit Mindestpreis und Anteilen, SEC-52 ohne Vertrag, Lager-Limit und Fahrzeug, BUG-67 Staat, Export). Gesamtlauf, SQL-Prüfung 639 | 336/336, SQL 0 Fehler |
+| 11.12.2026 | Makler/Export Serverstart ohne Fehler | OK |
 | – | Makler/Export im Spiel | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |
 | – | PLY-05 im Spiel (X-Menü öffnen/auswählen, Festnehmen von hinten, Ausweise, Geld geben, Durchsuchen, Tragen/Absetzen, Sack, Tattoo) | **nicht ausgeführt** |
