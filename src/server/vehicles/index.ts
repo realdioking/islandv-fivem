@@ -13,6 +13,7 @@ import { world } from '../core/world';
 import { onPressL, pressL } from '../keypress/press-l';
 import { canLockOutside, canStartEngine, canUseInside } from './access';
 import { registerDealers } from './dealer';
+import { registerTuning } from './tuning';
 import { registerGarages } from './garage';
 import { registerVehicleMenu } from './menu';
 import { registerVehicleStorage } from './storage';
@@ -265,6 +266,7 @@ export function registerVehicles(): void {
   registerVehicleMenu();
   registerGarages();
   registerDealers();
+  registerTuning();
   every('vehicleSeats', 500, pollSeats);
   every('vehicleDrive', DRIVE_TICK_MS, driveTick);
   every('vehicleStats', STATS_SAVE_MS, async () => {

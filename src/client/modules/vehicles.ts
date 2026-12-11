@@ -44,17 +44,39 @@ function applyDoorsAndMods(veh: number): void {
     else if (down === false) RollUpWindow(veh, i);
   }
   if (st.bulletproofTyres === true) SetVehicleTyresCanBurst(veh, false);
+  const mods = st.mods as [number, number][] | undefined;
+  if (Array.isArray(mods)) applyMods(veh, mods);
+  // farbige Scheinwerfer nach den Teilen, sonst schaltet der Xenon-Schalter (22) sie wieder ab
   if (typeof st.colorHeadlights === 'number' && st.colorHeadlights > 0) {
     ToggleVehicleMod(veh, 22, true);
     SetVehicleXenonLightsColor(veh, st.colorHeadlights);
   }
-  const mods = st.mods as [number, number][] | undefined;
-  if (Array.isArray(mods) && mods.length > 0) {
-    SetVehicleModKit(veh, 0);
-    for (const [type, value] of mods) {
-      if (type >= 0 && type < 50) SetVehicleMod(veh, type, value, false);
-    }
+  const neon = st.neon as [number, number, number] | false | undefined;
+  if (Array.isArray(neon)) SetVehicleNeonLightsColour(veh, neon[0], neon[1], neon[2]);
+  for (let i = 0; i < 4; i++) SetVehicleNeonLightEnabled(veh, i, Array.isArray(neon));
+}
+
+/**
+ * Tuning-Teile (RAGE SetMod): 0–49 GTA-Modtypen (17–22 Schalter wie Turbo/Xenon), dazu die RAGE-Sondertypen
+ * 50 Spezial-Aufkleber (Livery), 53 Kennzeichen-Stil, 54 Perleffekt, 55 Scheibentönung. Nicht aufgeführte Typen
+ * gehen auf Serie zurück, damit eine verworfene Vorschau verschwindet. Im Spiel prüfen (Zuordnung 50/53/54/55).
+ */
+function applyMods(veh: number, mods: [number, number][]): void {
+  const m = new Map(mods);
+  SetVehicleModKit(veh, 0);
+  for (let type = 0; type < 50; type++) {
+    const value = m.get(type) ?? -1;
+    if (type >= 17 && type <= 22) ToggleVehicleMod(veh, type, value >= 0);
+    else if (value < 0) RemoveVehicleMod(veh, type);
+    else SetVehicleMod(veh, type, value, false);
   }
+  if (m.has(50)) SetVehicleLivery(veh, m.get(50)!);
+  if (m.has(53)) SetVehicleNumberPlateTextIndex(veh, Math.max(0, m.get(53)!));
+  if (m.has(54)) {
+    const [, wheel] = GetVehicleExtraColours(veh);
+    SetVehicleExtraColours(veh, Math.max(0, m.get(54)!), wheel);
+  }
+  if (m.has(55)) SetVehicleWindowTint(veh, Math.max(0, m.get(55)!));
 }
 
 /* ---------- Tacho, Tempomat, Datenabfrage ---------- */
@@ -208,7 +230,7 @@ export function initVehicles(): void {
 
   AddStateBagChangeHandler('', '', (bagName: string, key: string) => {
     if (!bagName.startsWith('entity:')) return;
-    if (!['trunkOpen', 'hoodOpen', 'mods', 'colorHeadlights', 'bulletproofTyres'].includes(key) && !key.startsWith('windowDown')) return;
+    if (!['trunkOpen', 'hoodOpen', 'mods', 'colorHeadlights', 'bulletproofTyres', 'neon'].includes(key) && !key.startsWith('windowDown')) return;
     const netId = Number(bagName.slice(7));
     setTimeout(() => {
       if (!NetworkDoesNetworkIdExist(netId)) return;
@@ -292,6 +314,22 @@ export function initVehicles(): void {
   });
   // carshop_destroy: im Bestand ohne Empfänger; hier zusätzlich Kamera sicher entfernen
   onEvent('carshop_destroy', removeDealerCam);
+
+  // VEH-04 Tuning, Neon, Scheinwerfer, Lackierung, Kennzeichen (window/tuning, neonWindow, colorHeadlights, carpainting, carplates)
+  for (const name of [
+    'tuning_showPart', 'tuning_removeParts', 'tuning_addParts', 'tuning_requestPart',
+    'neon_show', 'neon_set', 'neon_reset',
+    'coloredHeadlights_show', 'coloredHeadlights_reset', 'coloredHeadlights_set',
+    'paintVeh_setColor', 'paintVeh_close', 'paintVeh_setPaint',
+    'carplates_checkPlate', 'carplates_sendPlateRequest', 'carplates_changePlate',
+  ] as const) onEvent(name, (...args: unknown[]) => callRemote(name, ...args));
+  onEvent('tuning_setPart', (parts: string) => callComponent('Tuning', 'showPartMenu', [String(parts)], true));
+  onEvent('tuning_close', () => callComponent('Tuning', 'close', [], true));
+  onEvent('carplates_setPlateChecked', () => callComponent('Carplates', 'setPlateChecked', [], true));
+  onEvent('carplates_setPlate', (plate: string) => callComponent('Carplates', 'setPlate', [String(plate)], true));
+  // window/payment: Annehmen/Ablehnen des Kostenvoranschlags (der Server prüft Auftrag und Person)
+  onEvent('payment_trigger', (cmd: string) => callRemote(String(cmd)));
+  onEvent('payment_trigger_extra', (cmd: string, val: number) => callRemote(String(cmd), Number(val)));
 
   // Rauswerfen-Fenster: Sitzplan nach Fahrzeuggröße (Bestand schickte immer den Pkw-Plan)
   onEvent('eject_player', (place: number) => callRemote('eject_player', Number(place)));

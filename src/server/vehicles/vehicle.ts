@@ -166,6 +166,7 @@ export class IvVehicle {
     st.set('IndicatorLeft', false, true);
     st.set('IndicatorRight', false, true);
     st.set('colorHeadlights', this.colorHeadlights, true);
+    st.set('neon', this.hasNeon && this.hasNeonActive ? this.neon : false, true);
     st.set('vehicleType', this.vehicleType, true);
     st.set('engine', this.engine, true);
     st.set('engineMultiplier', this.engineMultiplier, true);

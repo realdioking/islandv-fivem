@@ -87,6 +87,7 @@ export function vehicleOutItems(ctx: { fractionID: number; fractionRank: number 
     { id: 6, title: 'Einparken', image: 'park.png', command: 'menu_veh_ParkIn' },
   ];
   if (ctx.fractionID === 4 && ctx.fractionRank >= 3) m.push({ id: 7, title: 'Abschleppen', image: 'tow.png', command: 'menu_veh_tow' });
+  if (ctx.fractionID === 4) m.push({ id: 8, title: 'Abmelden', image: 'plate.png', command: 'menu_veh_unplate' });
   return m;
 }
 

@@ -77,6 +77,7 @@ Object.assign(g, {
   GetEntityModel: () => 0xb779a091,
   TaskLeaveVehicle: (ped: number) => leftVehicle.push(ped),
   SetPedArmour: () => undefined,
+  SetVehicleDirtLevel: () => undefined,
   SetPlayerRoutingBucket: (src: string, b: number) => buckets.set(Number(src), b),
   SetPedIntoVehicle: (ped: number, veh: number, s: number) => seat(ped, veh, s),
   GetAllVehicles: () => [...coords.keys()].filter((e) => e >= 1000 && states.has(e) && !deleted.has(e)),
@@ -704,5 +705,202 @@ describe('Autohaus (VEH-03)', () => {
     expect(buckets.get(1)).toBe(0);
     expect(coords.get(1)).toEqual([1, 0, 30]);
     expect(deleted.has(veh)).toBe(true);
+  });
+});
+
+describe('Tuning & Optik (VEH-04)', () => {
+  let T: typeof import('../src/server/vehicles/tuning');
+  let R: typeof import('../src/server/inventory/use/registry');
+  beforeAll(async () => {
+    T = await import('../src/server/vehicles/tuning');
+    R = await import('../src/server/inventory/use/registry');
+    (await import('../src/server/inventory/catalog')).setItemCatalog([
+      { itemID: 76, name: 'Sprühdose', type_id: 6, weight: 0.1 },
+      { itemID: 211, name: 'Nummernschild', type_id: 6, weight: 0.1 },
+      { itemID: 277, name: 'Neon Kit', type_id: 6, weight: 0.1 },
+      { itemID: 317, name: 'Scheinwerfer', type_id: 6, weight: 0.1 },
+    ]);
+    if (!handlers.has('paymentSelection_trigger')) (await import('../src/server/economy/payment')).registerPayment();
+  });
+  beforeEach(() => {
+    T.clearTuningState();
+    T.setTuningData(
+      [
+        { id: 0, name: 'Spoiler', img: '', text: '', min: -1, max: 41 },
+        { id: 11, name: 'Motor', img: '', text: '', min: -1, max: 4 },
+      ],
+      [
+        { id: 1, name: 'LSC', x: 10, y: 0, z: 30, distance: 8, price: 0, businessOwnerId: 5, positions: [{ x: 10, y: 0, z: 30 }] },
+        { id: 4, name: 'Boote', x: 500, y: 0, z: 0, distance: 8, price: 0, businessOwnerId: 6, positions: [{ x: 500, y: 0, z: 0 }] },
+      ],
+    );
+    a.jobId = 3;
+    a.businessId = 5;
+    b.jobId = 0;
+    b.businessId = 0;
+    a.moneyBank = 0;
+    b.moneyHand = 50000;
+  });
+  const inCar = async (over: Row = {}) => {
+    const v = await spawn(over);
+    seat(1, v.entity, -1);
+    return v;
+  };
+  const bill = (src: number) => JSON.parse(String(to(src, 'window_show').filter((e) => e.args[0] === 'Payment').at(-1)!.args[1])) as { accept: string; val: number; input: string };
+  const pay = async (src: number) => {
+    const w = JSON.parse(String(to(src, 'window_show').filter((e) => e.args[0] === 'PaymentSelection').at(-1)!.args[1])) as { transactionId: number; price: number };
+    await call('paymentSelection_trigger', src, 'cash', w.transactionId);
+    return w.price;
+  };
+
+  it('Arbeitszeit: Minuten je Teil, Format mit führender Null (BUG-56), Teile min…max−1', () => {
+    expect(T.tuningMinutes([{ categoryID: 0, tuningID: 1 }, { categoryID: 5, tuningID: -1 }, { categoryID: 99, tuningID: 2 }])).toBe(40);
+    expect(T.formatDuration(65)).toBe('01:05');
+    expect(T.formatDuration(5)).toBe('00:05');
+    expect(T.partsOf({ id: 11, name: 'Motor', img: '', text: '', min: -1, max: 4 }).map((x) => x.tuningID)).toEqual([-1, 0, 1, 2, 3]);
+  });
+  it('F10: nur Mechaniker der eigenen Werkstatt, Motor aus, Fahrzeugtyp passend', async () => {
+    const v = await inCar();
+    v.engine = true;
+    T.pressF10Tuning(a.player, a);
+    expect(to(1, 'window_show')).toHaveLength(0);
+    v.engine = false;
+    expect(T.pressF10Tuning(a.player, a)).toBe(true);
+    const w = JSON.parse(String(to(1, 'window_show').at(-1)!.args[1]));
+    expect(w).toMatchObject({ price: 10000, isAdmin: false });
+    a.businessId = 6;
+    coords.set(1, [500, 0, 0]);
+    T.pressF10Tuning(a.player, a);
+    expect(notes(1).at(-1)!.text).toBe('Du kannst dieses Fahrzeug nicht tunen!');
+  });
+  it('SEC-45: Vorschau nur mit Sitzung und gültigen Teilen; Verwerfen setzt zurück', async () => {
+    const v = await inCar();
+    T.showPart(a.player, a, 0, 5);
+    expect(states.get(v.entity)!.mods).toEqual([]);
+    T.pressF10Tuning(a.player, a);
+    T.showPart(a.player, a, 11, 9);
+    T.showPart(a.player, a, 0, 5);
+    expect(states.get(v.entity)!.mods).toEqual([[0, 5]]);
+    T.removeParts(a.player, a);
+    expect(states.get(v.entity)!.mods).toEqual([]);
+  });
+  it('Kostenvoranschlag: Preis vom Server, Annahme nur durch den Zahler, danach beim Tuner', async () => {
+    await inCar();
+    T.pressF10Tuning(a.player, a);
+    const parts = JSON.stringify([{ categoryID: 0, tuningID: 5, name: 'Spoiler 5' }, { categoryID: 11, tuningID: 2 }, { categoryID: 999, tuningID: 1 }]);
+    vi.useFakeTimers();
+    await T.addParts(a.player, a, parts, 'ben test', 1000);
+    vi.advanceTimersByTime(800);
+    vi.useRealTimers();
+    const w = bill(2);
+    expect(w).toMatchObject({ accept: 'tuning_accept', val: 7 });
+    expect(w.input).toContain('Gesamtpreis: <b> 1200 $');
+    expect(w.input).toContain('Arbeitsaufwand: <b> 00:40 Stunden'); // Spoiler 15 + Motor (11, ohne Eintrag) 25
+    await T.acceptTuning(a.player, a, 7);
+    expect(to(1, 'window_show').filter((e) => e.args[0] === 'PaymentSelection')).toHaveLength(0);
+    await T.acceptTuning(b.player, b, 7);
+    expect(await pay(2)).toBe(1200);
+    expect(b.moneyHand).toBe(48800);
+    expect(a.moneyBank).toBe(250);
+    expect(executed.filter((e) => e.sql.startsWith('INSERT INTO `character_vehicles_tuning`')).map((e) => e.params)).toEqual([[7, 0, 5], [7, 11, 2]]);
+    expect(executed.some((e) => e.sql.includes('SET `inGarage` = 1, `tuning` = 1'))).toBe(true);
+    expect(executed.some((e) => e.sql.startsWith('INSERT INTO `vehicle_tuningtime`'))).toBe(true);
+    expect(VV.vehicleById(7)).toBeUndefined();
+  });
+  it('Fraktionsfahrzeug: nur Mitglieder dieser Fraktion nehmen an, Fraktion zahlt', async () => {
+    await inCar({ ownerCharacterID: 0, fractionID: 3 });
+    T.pressF10Tuning(a.player, a);
+    await T.addParts(a.player, a, JSON.stringify([{ categoryID: 0, tuningID: 1 }]), 'Ben Test', 0);
+    await T.acceptTuning(b.player, b, 7);
+    expect(executed.some((e) => e.sql.includes('UPDATE `fraction`'))).toBe(false);
+    b.fractionId = 3;
+    dq.frac = [{ money: 1000 }];
+    await T.acceptTuning(b.player, b, 7);
+    expect(executed.find((e) => e.sql.includes('UPDATE `fraction`'))!.params).toEqual([-100, 3]);
+    dq.frac = [];
+  });
+  it('Neon: Kit öffnet nur mit laufendem Motor an der Werkstatt; Ablehnen (ohne ID) räumt auf (BUG-57)', async () => {
+    const v = await inCar();
+    a.inv.items.add(277, 1);
+    await R.dispatchItemUse(a.player, a, 277);
+    expect(notes(1).at(-1)!.text).toBe('Der Motor muss an sein!');
+    v.engine = true;
+    await R.dispatchItemUse(a.player, a, 277);
+    expect(to(1, 'window_show').at(-1)!.args[0]).toBe('NeonWindow');
+    await call('neon_show', 1, 255, 0, 0);
+    expect(states.get(v.entity)!.neon).toEqual([255, 0, 0]);
+    vi.useFakeTimers();
+    await call('neon_set', 1, 255, 0, 0, 'Ben Test');
+    vi.advanceTimersByTime(800);
+    vi.useRealTimers();
+    expect(states.get(v.entity)!.neon).toBe(false);
+    expect(bill(2).input).toContain('Gesamtpreis: <b> 30102.3 $');
+    await call('tuning_neon_deny', 2);
+    expect(notes(1).at(-1)!.text).toBe('Das Tuning Angebot wurde abgelehnt!');
+    await call('tuning_neon_accept', 2, 7);
+    expect(to(2, 'window_show').filter((e) => e.args[0] === 'PaymentSelection')).toHaveLength(0);
+  });
+  it('Neon annehmen: Kit wird verbraucht, Fahrzeug an den Tuner, K schaltet später', async () => {
+    const v = await inCar();
+    v.engine = true;
+    a.inv.items.add(277, 1);
+    await R.dispatchItemUse(a.player, a, 277);
+    await call('neon_set', 1, 0, 0, 255, 'Ben Test');
+    await call('tuning_neon_accept', 2, 7);
+    await pay(2);
+    expect(a.inv.getItemAmount(277)).toBe(0);
+    expect(executed.find((e) => e.sql.includes('`hasNeon` = 1'))!.params).toEqual([0, 0, 255, 7]);
+    expect(a.moneyBank).toBeCloseTo(25000 + 5102.3 * 0.1, 2);
+    const v2 = await inCar({ hasNeon: 1, neonBlue: 255 });
+    await call('press_k', 1);
+    expect(states.get(v2.entity)!.neon).toEqual([0, 0, 255]);
+    await call('press_k', 1);
+    expect(states.get(v2.entity)!.neon).toBe(false);
+  });
+  it('Kennzeichen: Fraktion 4, Wunschkennzeichen kostet 10.000 $ auch mit „generiert“ vom Client (SEC-45)', async () => {
+    const v = await inCar();
+    a.fractionId = 4;
+    a.inv.items.add(211, 1);
+    seat(2, v.entity, 0);
+    b.characterId = 100;
+    a.characterId = 999;
+    await R.dispatchItemUse(a.player, a, 211);
+    await call('carplates_changePlate', 1, 'abc!', true);
+    expect(notes(1).at(-1)!.text).toBe('Das Kennzeichen muss zwischen 1 und 8 Zeichen lang sein.');
+    vi.useFakeTimers();
+    await call('carplates_changePlate', 1, 'wunsch', true);
+    vi.advanceTimersByTime(700);
+    expect(bill(2).input).toContain('Gesamtpreis: <b>10000 $');
+    await call('carplates_sendPlateRequest', 1);
+    const plate = String(to(1, 'carplates_setPlate').at(-1)!.args[0]);
+    await call('carplates_changePlate', 1, plate, true);
+    vi.advanceTimersByTime(700);
+    vi.useRealTimers();
+    expect(bill(2).input).toContain('Gesamtpreis: <b>3000 $');
+    await call('carplate_accept', 2, 7);
+    await pay(2);
+    expect(v.plate).toBe(plate.toLowerCase());
+    expect(T.plateTaken(plate)).toBe(true);
+    expect(T.plateTaken('IV 7')).toBe(false);
+    expect(a.moneyBank).toBe(600);
+    b.characterId = 200;
+    a.characterId = 100;
+  });
+  it('Abmelden: nur Fraktion 4, zahlt der Besitzer, Fraktion 4 erhält 60 %', async () => {
+    const v = await inCar({ ownerCharacterID: 200 });
+    await T.requestUnplate(a.player, a, 7);
+    expect(to(2, 'window_show')).toHaveLength(0);
+    a.fractionId = 4;
+    await T.requestUnplate(a.player, a, 7);
+    await call('vehUnplate_accept', 1, 7);
+    expect(to(1, 'window_show').filter((e) => e.args[0] === 'PaymentSelection')).toHaveLength(0);
+    await call('vehUnplate_accept', 2, 7);
+    expect(await pay(2)).toBe(1000);
+    expect(v.plate).toBe('');
+    expect(executed.find((e) => e.sql.includes('UPDATE `fraction`'))!.params).toEqual([600, 4]);
+  });
+  it('Laden (SQL-Prüfung) und fertige Tunings freigeben (SaveThreads.checkTuning)', async () => {
+    await T.loadTuning(rdb());
+    expect(await T.releaseFinishedTuning()).toBe(0);
   });
 });

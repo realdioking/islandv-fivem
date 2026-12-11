@@ -24,6 +24,7 @@ import { registerPayment } from './economy/payment';
 import { loadShops, registerShop } from './economy/shop';
 import { loadVehicles, registerVehicles } from './vehicles';
 import { loadDealers } from './vehicles/dealer';
+import { loadTuning } from './vehicles/tuning';
 import { loadGarages } from './vehicles/garage';
 
 /**
@@ -50,6 +51,7 @@ async function start(): Promise<void> {
   await loadVehicles(db);
   await loadGarages(db);
   await loadDealers(db);
+  await loadTuning(db);
 
   // Systeme zuerst registrieren: ihre playerDropped-Handler laufen vor dem Entfernen aus dem Register.
   registerStateBagGuard();
