@@ -160,6 +160,8 @@ export class Character {
   storageAmount = 0;
   healthInsurance = false;
   inBusiness = false;
+  /** Angeln läuft (ECO-06) – Handy gesperrt, PressF2Event */
+  isFishing = false;
   businessId = 0;
   marriedCharacterId = 0;
   masked = false;

@@ -64,6 +64,14 @@ export function addMedicCall(c: Character): MedicCall | undefined {
   return call;
 }
 
+/** Notruf aus der Service-App (smartphone_sendHelpRequest Typ 2) */
+export function addCustomMedicCall(x: Omit<MedicCall, 'id'>): MedicCall {
+  const call: MedicCall = { id: lastId, ...x };
+  calls.set(lastId, call);
+  lastId++;
+  return call;
+}
+
 /** Alle Notrufe mit dieser Telefonnummer entfernen (Behandlung, Respawn) */
 export function removeMedicCallsOf(c: Character): void {
   const phone = String(c.phoneNumber);

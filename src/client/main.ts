@@ -19,6 +19,7 @@ import { initPlaces } from './modules/places';
 import { initClock } from './modules/clock';
 import { initAppearance } from './modules/appearance';
 import { initFuel } from './modules/fuel';
+import { initPhone } from './modules/phone';
 import { initDeath } from './modules/death';
 import { initAnimation } from './modules/animation';
 import { initKeybinds } from './modules/keybinds';
@@ -56,6 +57,7 @@ initPlaces();
 initClock();
 initAppearance();
 initFuel();
+initPhone();
 initEconomy();
 
 // RAGE-Skala 0–100 → GTA 100–200 (RAGE rechnete intern ebenso um); 0 = tot.

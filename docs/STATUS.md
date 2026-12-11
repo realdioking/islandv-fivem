@@ -25,7 +25,7 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 2: AUTH-03)
 | PLY-07 | Chat & Befehle | Welle 1 | Teilweise migriert | Chat-Kern (`chat_send`, Support-Chat, `player_chatOpen`, `client_log`, `client_zoneBlipRemove(Result)`), T-Taste + Verlauf (Client `modules/chat.ts`), 46 von 96 Befehlen (dazu `/close` im Support-Chat). Die übrigen 50 hängen an noch nicht migrierten Systemen und werden mit diesen portiert (Tabelle „PLY-07 Befehle“). Im Spiel noch nicht getestet. |
 | PLY-08 | Benachrichtigungen, HUD & Ansagen | Welle 1 | In Bearbeitung | Server `core/notify.ts` (Notification/Announce); Client `modules/hud.ts` (alle hud/*-Module außer vehicleGui) und `core/player-state.ts` (player.js ohne Menüdaten). Anzeige im Spiel nicht ausgeführt. Serverseitige Gegenstücke (afk_kick, player_chatOpen, giveMoney, Lizenzen, yesno) folgen mit ihren Systemen. |
 | PLY-09 | Sprachchat & Funk | Welle 5 | Migration geplant |  |
-| PLY-10 | Smartphone | Welle 5 | Migration geplant |  |
+| PLY-10 | Smartphone | Welle 5 | Migriert | `src/server/phone/`: `data.ts` (Kontakte, Chats, Anrufverlauf je Charakter, Laden beim Login), `apps.ts` (F2 öffnen mit Animation, App-Liste mit Flugmodus/Ringle/Taxi, Einstellungen, Kontakte, SMS mit Standort, Verlauf, Banking, Profil, Navigation aus `navigation`, Fahrzeugortung nach Besitz/Schlüssel/Fraktion/Business/Peilsender, Lifeinvader, Taxi-Anfragen), `calls.ts` (Anrufe als Serversitzung, Leitstellen 910–919/999, besetzt/Flugmodus, Verlauf), `service.ts` (Notrufe LSPD/LSMD/DMV/GOV/ARMY mit Dienst-Prüfung und Namensregeln, Taxi-Anfrage an Fahrer, log_service). Client `modules/phone.ts` (Weiterleitungen, Anrufanzeige aus call.js). SEC-57, SEC-58, BUG-72, BUG-73, OPEN-P1. |
 | PLY-11 | Laptop (Fraktions- & Verwaltungs-Apps) | Welle 5 | Migration geplant |  |
 | ECO-01 | Bank, ATM & Geldübergabe | Welle 2 | Migriert (ohne Spieltest) | `src/server/economy/atm.ts`: 163 Automaten aus `atm` laden, E öffnet am Automaten (0,5 m) das Fenster mit Kontoauszug (Zeit im Bestandsformat), abheben/einzahlen/überweisen mit Ping-Grenze und `chat_enable`; SEC-01, SEC-38, BUG-44. `atm.money` bleibt unberührt (im Bestand ohne Aufrufer). Geldübergabe von Person zu Person in PLY-05. Fraktions-/Firmenbank (FRA-01/ECO-05) und Smartphone-Bank (PLY-10) folgen mit ihren Systemen. Im Spiel nicht ausgeführt. |
 | ECO-02 | Zahlungsauswahl & Payment | Welle 2 | Migriert (ohne Spieltest) | `src/server/economy/payment.ts`: `requestPayment(c, Titel, Beschreibung, Preis, onPaid)` öffnet die Auswahl (Bar/Karte mit Verfügbarkeit), `paymentSelection_trigger` bucht ab und führt die Fortsetzung serverseitig aus (SEC-39), Erstattung bei Fehler. Client-Weiterleitung `modules/economy.ts`. Die Aufrufer (Shop, Kleidung, Friseur, Autohaus, Tuning, Kennzeichen, Strafzettel) nutzen es mit ihren Systemen. Im Spiel nicht ausgeführt. |
@@ -95,7 +95,8 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | I | press_i | portiert (ECO-03, `inventory/index.ts`) |
 | K, O, F10 | press_k, press_o, press_f10 | offen – VEH/Tuning |
 | L | press_l | offen – VEH/Häuser |
-| F2 / F3 / F4 | press_f2(_stop), press_f3(_stop), press_f4(_stop) | offen – Smartphone/Laptop/Funk (brauchen Inventar) |
+| F2 | press_f2, press_f2_stop | portiert mit PLY-10 (`phone/apps.ts`) |
+| F3 / F4 | press_f3(_stop), press_f4(_stop) | offen – Laptop/Funk (PLY-11, PLY-09) |
 | , / . | press_comma, press_dot | offen – INV (Verband/Weste) |
 | Pfeil runter | funk_activateFunk, server:yaca:radioTalking | offen – VOICE/Funk |
 | G | requestHelicam | offen – Helicam (FRA) |
@@ -171,6 +172,8 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | – | WRL-07 im Spiel (Menü am Rathaus, Job annehmen/kündigen) | **nicht ausgeführt** |
 | 12.12.2026 | ECO-07: 8 Tests (Säulenart/Motor/Tür, Bezahlen nur mit Fenster und Menge > 0, Business-Vorrat und Einnahmen, Dienstfahrzeug, Ölpumpe mit Berechtigung, BUG-71, Entladen, Förderung). Gesamtlauf, SQL-Prüfung 748. Serverstart: 24 Tankstellen, 157 Zapfsäulen, 40 Ölpumpen | 371/371, SQL 0 Fehler |
 | – | ECO-07 im Spiel (Tanken, Ölpumpe, Tanklaster befüllen/entladen) | **nicht ausgeführt** |
+| 12.12.2026 | PLY-10: 11 Tests (Apps/Flugmodus, Kontakt-Injection und fremde Kontakte, Sortierung/Kontaktname, neuer Chat und Zustellung an das Gegenüber, geladene Nachrichten aus eigener Sicht und Löschen, Standort ohne Chat, Annehmen nur durch Angerufenen, besetzt/Flugmodus/unbekannt, Leitstelle, Verlassen beendet Anruf, Notruf mit Dienstnummer). Gesamtlauf, SQL-Prüfung 760. Serverstart: 20 Navigationsziele | 382/382, SQL 0 Fehler |
+| – | PLY-10 im Spiel (Handy öffnen, SMS, Anruf zwischen zwei Spielern, Notruf, Navigation) | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |
 | – | PLY-05 im Spiel (X-Menü öffnen/auswählen, Festnehmen von hinten, Ausweise, Geld geben, Durchsuchen, Tragen/Absetzen, Sack, Tattoo) | **nicht ausgeführt** |
 | – | PLY-02 im Spiel (sterben durch Spieler/Sturz/Wasser, Deathscreen-Zeiten, Koma, Krankenhaus-Respawn, stabilisieren, behandeln, SMG-Knockdown) | **nicht ausgeführt** |
