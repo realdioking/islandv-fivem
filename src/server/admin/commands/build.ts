@@ -430,7 +430,7 @@ export function registerBuildCommands(): void {
     usage: '[Name] [Fraktions-ID]',
     run: async (p, _c, [name, fid]) => {
       if (!(await fractionExists(fid))) return;
-      saved(p, 'Fraktion', (await insert('INSERT INTO `fraction_interaction` (`name`, `x`, `y`, `z`, `fraction_id`) VALUES (?, ?, ?, ?, ?)', [name, ...pos4(p), fid])).insertId);
+      saved(p, 'Fraktion', (await insert('INSERT INTO `fraction_interaction` (`name`, `x`, `y`, `z`, `fractionID`) VALUES (?, ?, ?, ?, ?)', [name, ...pos4(p), fid])).insertId);
     },
   });
   dev('/spawnhos', {

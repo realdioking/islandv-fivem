@@ -71,3 +71,8 @@ export function logPackgun(characterId: number, weapon: string): void {
 export function logBullets(now: Date, bullets: number): void {
   fire('INSERT INTO `log_bullets` (`day`, `month`, `year`, `hour`, `bullets`) VALUES (?, ?, ?, ?, ?)', [now.getDate(), now.getMonth() + 1, now.getFullYear(), now.getHours(), bullets]);
 }
+
+/** Log.logDeath */
+export function logDeath(characterId: number, otherId: number, text: string): void {
+  fire('INSERT INTO `log_death` (`characterID`, `otherID`, `text`) VALUES (?, ?, ?)', [characterId, otherId, text]);
+}

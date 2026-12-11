@@ -17,6 +17,7 @@ import { registerStateBagGuard } from './core/statebag-guard';
 import { registerWorldEntities } from './core/world-entities';
 import { loadItemCatalog, registerInventory } from './inventory';
 import { registerWeapons } from './weapons';
+import { loadDeathData, registerDeath } from './death';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -36,6 +37,7 @@ async function start(): Promise<void> {
 
   // Lader (Load/*.cs) – vor den Verbindungen, Spieler brauchen die Daten
   await loadItemCatalog(db);
+  await loadDeathData(db);
 
   // Systeme zuerst registrieren: ihre playerDropped-Handler laufen vor dem Entfernen aus dem Register.
   registerStateBagGuard();
@@ -48,6 +50,7 @@ async function start(): Promise<void> {
   registerAdminSystem();
   registerInventory();
   registerWeapons();
+  registerDeath();
 
   on('playerJoining', () => {
     players.get(source);

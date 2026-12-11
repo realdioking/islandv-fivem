@@ -8,6 +8,9 @@ import type { IvPlayer } from './player';
  */
 const log = createLogger('hooks');
 
+/** Art des Todes für hooks.characterDied */
+export type DeathKind = 'standard' | 'halloween' | 'fracFight' | 'smg';
+
 type Hook<A extends unknown[]> = (...args: A) => void | Promise<void>;
 
 class HookList<A extends unknown[]> {
@@ -42,4 +45,10 @@ export const hooks = {
   playerLeaving: new HookList<[IvPlayer]>('playerLeaving'),
   /** Geplanter Neustart (/restart): nach dem Speichern der Charaktere, vor dem Kick (RAGE: restartTime → saveVehiclePos). */
   serverShutdown: new HookList<[]>('serverShutdown'),
+  /** Standard-Tod (PlayerDeath.HandleStandardDeath): Tragen, Farming, Telefonate beenden – Systeme hängen sich hier ein. */
+  characterDied: new HookList<[IvPlayer, DeathKind]>('characterDied'),
+  /** respawnCharacter: nach dem Krankenhaus-Respawn (z. B. Straftaten der letzten 20 Minuten löschen). */
+  characterRespawned: new HookList<[IvPlayer]>('characterRespawned'),
+  /** Haus/Sprungpunkt verlassen (exitHouseAndJumppoint) beim Tod und beim Fraktionskampf-Respawn. */
+  leaveInteriors: new HookList<[IvPlayer]>('leaveInteriors'),
 };

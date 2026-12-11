@@ -1,0 +1,71 @@
+import type { Character } from '../character/character';
+import { characters } from '../character/character';
+import { notify } from '../core/notify';
+
+/**
+ * Var.medicCalls / LsmcCallHandler – Notrufe an das LSMC. Werden beim Tod mit Handy angelegt und bei Behandlung
+ * oder Respawn wieder entfernt. Der Laptop der Medics (LSMC-App) liest sie später über medicCalls().
+ */
+export interface MedicCall {
+  id: number;
+  name: string;
+  reason: string;
+  phone: string;
+  x: number;
+  y: number;
+  z: number;
+}
+
+const calls = new Map<number, MedicCall>();
+let lastId = 0; // Var.lastLsmcCall
+
+export function medicCalls(): readonly MedicCall[] {
+  return [...calls.values()];
+}
+export function clearMedicCalls(): void {
+  calls.clear();
+  lastId = 0;
+}
+
+const FRAC_ACRONYM: Record<number, string> = { 1: 'SAMD', 2: 'SAPD', 3: 'FIB', 4: 'DMV', 6: 'GOV', 7: 'ARMY' };
+const SPECIAL_FALLBACK: Record<number, string> = { 2: 'SWAT Officer', 3: 'HRT Agent', 6: 'Secret Service Beamter', 7: 'Special Forces Soldat' };
+const DUTY_FALLBACK: Record<number, string> = { 1: 'SAMD Beamter', 2: 'SAPD Officer', 3: 'FIB Agent', 4: 'DMV Beamter', 6: 'GOV Beamter', 7: 'Army Soldat' };
+
+/** GetCharacterDisplayName: im Dienst Dienstnummer bzw. Codename statt Klarname */
+export function displayName(c: Character): string {
+  const fallback = `${c.firstname} ${c.lastname}`;
+  if (!c.duty) return fallback;
+  if (c.specialduty) {
+    const codename = ({ 2: c.swatcn, 3: c.hrtcn, 6: c.secrservcn, 7: c.sfcn } as Record<number, string>)[c.fractionId];
+    return (codename ? codename : SPECIAL_FALLBACK[c.fractionId]) ?? fallback;
+  }
+  const acr = FRAC_ACRONYM[c.fractionId];
+  if (acr && c.dienstnummer) return `${acr} DN ${c.dienstnummer}`;
+  return DUTY_FALLBACK[c.fractionId] ?? fallback;
+}
+
+/**
+ * HandleMedicCall: nur mit Smartphone (Item 4) und ohne Flugmodus. Benachrichtigt Medics im Dienst.
+ * Bestand: (fractionID == 1 || (fractionID >= 1 || fractionID <= 10) && fmedic) && duty – der mittlere Teil ist
+ * immer wahr, also gleichbedeutend mit (SAMD oder fmedic) und im Dienst.
+ */
+export function addMedicCall(c: Character): MedicCall | undefined {
+  if (c.inv.getItemAmount(4) < 1 || c.flightMode) return undefined;
+  const pos = c.player.position;
+  const call: MedicCall = { id: lastId, name: displayName(c), reason: 'Bewusstlos nach Unfall!', phone: String(c.phoneNumber), x: pos.x, y: pos.y, z: pos.z };
+  calls.set(lastId, call);
+  lastId++;
+  for (const m of characters.values()) {
+    if ((m.fractionId === 1 || m.fmedic) && m.duty) {
+      notify(m.player, 'yellow', 'Verletzter', 'Es gibt einen Verletzten!');
+      m.player.triggerEvent('sound_play', 'notification', 30, false);
+    }
+  }
+  return call;
+}
+
+/** Alle Notrufe mit dieser Telefonnummer entfernen (Behandlung, Respawn) */
+export function removeMedicCallsOf(c: Character): void {
+  const phone = String(c.phoneNumber);
+  for (const [id, call] of calls) if (call.phone === phone) calls.delete(id);
+}

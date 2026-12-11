@@ -125,6 +125,12 @@ export class Character {
   respawn = false;
   revived = false;
   deathLocation: Vec3 | null = null;
+  /** SMG-Gummigeschoss: 30 s Liegen statt Tod */
+  smgKnockdown = false;
+  /** im RTW/Krankenhaus in Behandlung (menu_ped_putInRTW) */
+  lsmdTreatment = false;
+  /** Halloween-Event */
+  isZombie = false;
   adminJail = false;
   adminJailTime: Date | null = null;
   adminJailReason: string | null = null;
