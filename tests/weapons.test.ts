@@ -105,6 +105,7 @@ beforeAll(async () => {
   const { players } = await import('../src/server/core/player');
   (await import('../src/server/inventory')).registerInventory();
   W.registerWeapons();
+  (await import('../src/server/keypress')).registerKeypress();
   const mk = (src: number, first: string): Ch => {
     const p = players.get(src);
     p.accountId = src * 10;
@@ -432,6 +433,22 @@ describe('Beweismittel Munition (373/374/375)', () => {
     await fire(1, 'ammo_minigame_result', true);
     expect(notes(1).at(-1)!.text).toBe('Positives Ergebnis: Fingerabdrücke konnten zugeordnet werden (AAAAAAAA).');
   });
+  it('jeder darf mit der Tüte sichern; E ohne Tüte vernichtet die Patrone', async () => {
+    const E = await import('../src/server/weapons/evidence');
+    a.inv.addItem(374, 1);
+    E.dropAmmunition(b.characterId, H('PISTOL'), { x: 1, y: 0, z: 1 });
+    await fire(1, 'inventory_useItem', 374);
+    expect(a.inv.getItemAmount(375)).toBe(1);
+    E.dropAmmunition(b.characterId, H('PISTOL'), { x: 1, y: 0, z: 1 });
+    await fire(2, 'press_e');
+    expect(E.ammunitionDrops()).toHaveLength(0);
+    expect(notes(2).at(-1)!.text).toBe('Du hast die Munition aufgehoben – sie ist weg.');
+    // Auswerten bleibt Staatssache
+    coords.set('1', [487.2, -984.4, 30.7]);
+    await fire(1, 'inventory_useItem', 375);
+    expect(to(1, 'ammo_evaluation_start')).toHaveLength(0);
+  });
+
   it('Fingerabdruck-Kit nur für Staatsfraktionen, auf Person in 3 m', async () => {
     a.inv.addItem(373, 1);
     await fire(1, 'inventory_useItemOnTarget', 373, b.player.accountId);

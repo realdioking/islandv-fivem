@@ -98,9 +98,17 @@ export async function onPlayerDeath(c: Character, killer: Character | undefined,
   if (world.eventName === 'halloween') return halloweenDeath(c);
   if (c.fracFight) return fractionFightRespawn(c);
   for (const i of interceptors) if (i.fn(c, killer)) return;
-  if (c.smgKnockdown || reason === WEAPON_SMG) {
+  // BUG-42: Bestand prüfte (smgKnockdown || reason == SMG) – wer am Boden lag, wurde in diesen 30 s auch von
+  // jeder anderen Waffe nur erneut umgeworfen statt getötet. Maßgeblich ist jetzt allein die tödliche Waffe.
+  if (reason === WEAPON_SMG) {
     c.smgKnockdown = true;
     return smgKnockdown(c);
+  }
+  if (c.smgKnockdown) {
+    // laufenden Knockdown beenden, sonst entfriert sein Ende den Toten
+    knockdownRun.set(c.characterId, (knockdownRun.get(c.characterId) ?? 0) + 1);
+    c.smgKnockdown = false;
+    c.player.triggerEvent('player_setSmgKnockdown', false, 0);
   }
   return standardDeath(c, killer, reason);
 }
@@ -142,8 +150,13 @@ async function fractionFightRespawn(c: Character): Promise<void> {
   });
 }
 
+/** Jeder neue Knockdown startet die 30 s neu; ältere Abläufe enden still (Bestand: das erste Ende hob auch den neuen auf). */
+const knockdownRun = new Map<number, number>();
+
 async function smgKnockdown(c: Character): Promise<void> {
   await hooks.characterDied.run(c.player, 'smg');
+  const run = (knockdownRun.get(c.characterId) ?? 0) + 1;
+  knockdownRun.set(c.characterId, run);
   later(100, c, () => {
     const p = c.player;
     c.dead = false;
@@ -153,6 +166,7 @@ async function smgKnockdown(c: Character): Promise<void> {
     p.triggerEvent('player_freeze', true);
     p.triggerEvent('player_setSmgKnockdown', true, 30000);
     later(30000, c, () => {
+      if (knockdownRun.get(c.characterId) !== run) return;
       c.smgKnockdown = false;
       p.triggerEvent('player_setSmgKnockdown', false, 0);
       if (!c.cuffed && !c.policeCuffed) p.triggerEvent('player_freeze', false);

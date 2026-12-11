@@ -204,6 +204,20 @@ describe('Tod melden', () => {
     expect(to(1, 'player_freeze').at(-1)!.args).toEqual([false]);
   });
 
+  it('am Boden liegend tötet eine andere Waffe richtig (BUG-42)', async () => {
+    await die(a, 736523883);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(a.smgKnockdown).toBe(true);
+    await vi.advanceTimersByTimeAsync(7000);
+    await die(a, hashOf('WEAPON_PISTOL'));
+    expect(a.dead).toBe(true);
+    expect(to(1, 'window_show')[0]!.args).toEqual(['Deathscreen']);
+    expect(a.smgKnockdown).toBe(false);
+    emitted.length = 0;
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(to(1, 'player_freeze').filter((e) => e.args[0] === false)).toHaveLength(0);
+  });
+
   it('Fraktionskampf: nach 6 s am Fraktionspunkt wieder da', async () => {
     a.fractionId = 12;
     a.fracFight = true;

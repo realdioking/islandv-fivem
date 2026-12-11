@@ -8,6 +8,8 @@ import { createWorldObject } from '../core/world-entities';
 import { refreshInventory } from '../inventory';
 import { addAmmoEvidence, evidenceOf, setEvidenceFingerprint } from '../inventory/ammo-evidence';
 import { registerItemUse } from '../inventory/use/registry';
+import { playAnimation } from '../character/animation';
+import { onPressE } from '../keypress/press-e';
 
 /**
  * Beweismittel-Kette Munition (Handler/Elements/AmmunitionDropHandler.cs, RemoteEvent/AmmunitionEvaluationEvent.cs,
@@ -53,19 +55,30 @@ export function ammunitionDrops(): readonly AmmunitionDrop[] {
 
 const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
-/** 374 Plastiktüte: nächste Patrone (≤ 2,5 m) als Beweis sichern */
+/** Nächste Patrone im Umkreis von 2,5 m (Prop liegt 0,95 m tiefer) */
+function nearestDrop(p: { x: number; y: number; z: number }): number {
+  return drops.findIndex((d) => dist({ ...d.position, z: d.position.z - 0.95 }, p) <= PICKUP_RADIUS);
+}
+function removeDrop(i: number): AmmunitionDrop {
+  const [d] = drops.splice(i, 1);
+  if (DoesEntityExist(d!.object)) DeleteEntity(d!.object);
+  return d!;
+}
+
+/**
+ * 374 Plastiktüte: nächste Patrone (≤ 2,5 m) als Beweis sichern.
+ * Betreiberentscheidung 11.12.2026: jeder Spieler darf sichern (Bestand: nur Fraktion 2/3/6/7); auswerten (375) bleibt Staatssache.
+ */
 async function usePlasticBag(c: Character): Promise<void> {
   const p = c.player;
-  if (!isState(c)) return;
-  const i = drops.findIndex((d) => dist({ ...d.position, z: d.position.z - 0.95 }, p.position) <= PICKUP_RADIUS);
+  const i = nearestDrop(p.position);
   if (i < 0) {
     notify(p, 'red', 'Plastiktüte', 'Keine Munition in Reichweite (ca. 2,5 m). Gehe an die Munition und nutze die Tüte aus dem Inventar.');
     return;
   }
-  const [d] = drops.splice(i, 1);
-  if (DoesEntityExist(d!.object)) DeleteEntity(d!.object);
+  const d = removeDrop(i);
   c.inv.takeItem(ITEM_PLASTIC_BAG, 1);
-  const ev = await addAmmoEvidence(c.characterId, { dropTime: d!.droppedAt, weaponHash: d!.weaponHash, killerCharacterId: d!.killerCharacterId });
+  const ev = await addAmmoEvidence(c.characterId, { dropTime: d.droppedAt, weaponHash: d.weaponHash, killerCharacterId: d.killerCharacterId });
   c.inv.addItem(ITEM_AMMO_EVIDENCE, 1);
   if (ev.id > 0) notify(p, 'green', 'Beweissicherung', 'Du hast die Munition mit der Plastiktüte sichergestellt.');
   else notify(p, 'yellow', 'Beweissicherung', 'Beweis sichergestellt (Speichern in DB fehlgeschlagen – Beweisdaten nur bis zum Neustart).');
@@ -148,7 +161,22 @@ function useFingerprintKit(c: Character): void {
   }, 3000);
 }
 
+/**
+ * E an der Patrone ohne Plastiktüte: aufheben – die Spur ist weg (Betreiberentscheidung 11.12.2026, neu).
+ * Wer sichern will, benutzt die Plastiktüte aus dem Inventar.
+ */
+export function pickUpAmmunition(c: Character): boolean {
+  if (c.dead || c.cuffed || c.policeCuffed || c.itemUse) return false;
+  const i = nearestDrop(c.player.position);
+  if (i < 0) return false;
+  removeDrop(i);
+  playAnimation(c, 'pickup_object', 'pickup_low', { flag: 0, duration: 1000 });
+  notify(c.player, 'yellow', 'Munition', 'Du hast die Munition aufgehoben – sie ist weg.');
+  return true;
+}
+
 export function registerEvidence(): void {
+  onPressE('ammunition', (_p, c) => pickUpAmmunition(c));
   registerItemUse(ITEM_FINGERPRINT_KIT, (_p, c) => useFingerprintKit(c));
   registerItemUse(ITEM_PLASTIC_BAG, (_p, c) => usePlasticBag(c));
   registerItemUse(ITEM_AMMO_EVIDENCE, (_p, c) => useEvidence(c));

@@ -10,6 +10,7 @@ import { logAdmin } from '../admin/log';
 import { toggleAduty } from '../admin/aduty';
 import { rpLabel } from '../character/lookup';
 import { setVoiceRange, voiceRangeOf } from './voice';
+import { pressE } from './press-e';
 
 /**
  * PLY-06 – Server-Gegenstücke der Tasten (RemoteEvent/Keypress/*.cs, AnimationList/FingerPointEvent.cs).
@@ -141,6 +142,9 @@ export function registerKeypress(): void {
       if (other.distanceTo(here) <= 50) other.triggerEvent('player_refresh', p.id);
     }
   });
+
+  // E – Systeme hängen sich über onPressE ein (press-e.ts)
+  onKey('press_e', (p, c) => pressE(p, c));
 
   // E (zusätzlich zu press_e) – laufende Item-Aktion abbrechen
   onKey('press_eWeste', (p, c) => {
