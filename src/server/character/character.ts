@@ -4,6 +4,7 @@ import type { Queryable, Row } from '../core/db';
 import { logMoney } from '../core/gamelog';
 import { CharacterInventory } from '../inventory/character-inventory';
 import { CharacterWeapons } from '../weapons/character-weapons';
+import { PoliceInformation } from '../police/information';
 import type { IvPlayer, Vec3 } from '../core/player';
 
 /**
@@ -203,6 +204,8 @@ export class Character {
   readonly inv: CharacterInventory;
   /** Waffen (WEAPON, `weapons/`) */
   readonly weapons: CharacterWeapons;
+  /** pdInformation (character_lspd_information) */
+  readonly pdInformation = new PoliceInformation();
 
   constructor(player: IvPlayer, accountId: number, characterId: number) {
     this.player = player;

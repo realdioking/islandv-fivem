@@ -15,6 +15,8 @@ import { addFractionItem } from '../fraction/storage';
 import { refreshInventory } from '../inventory';
 import { InvSlot } from '../inventory/character-inventory';
 import { registerWeaponItems } from './items';
+import { registerDamage } from './damage';
+import { registerEvidence } from './evidence';
 import { bulletCounter } from './character-weapons';
 import { FORBIDDEN_WEAPONS, MELEE_WEAPONS, weaponHash, weaponName } from './hashes';
 import { packEntry } from './pack';
@@ -192,10 +194,14 @@ export async function checkWeapons(): Promise<void> {
 
 export function registerWeapons(): void {
   registerWeaponItems();
+  registerDamage();
+  registerEvidence();
 
   hooks.characterLoaded.add('weapons', async (p) => {
     const c = characterOf(p);
-    if (c) await c.weapons.load(db());
+    if (!c) return;
+    await c.weapons.load(db());
+    await c.pdInformation.load(db(), c.characterId);
   });
   hooks.characterSpawned.add('weapons', (p) => {
     const c = characterOf(p);

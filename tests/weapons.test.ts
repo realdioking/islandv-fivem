@@ -40,7 +40,19 @@ Object.assign(g, {
   GetSelectedPedWeapon: (ped: number) => selected.get(ped) ?? hashOf('WEAPON_UNARMED'),
   Player: () => ({ state: { set: () => undefined } }),
   source: 0,
+  NetworkGetEntityFromNetworkId: (id: number) => id,
+  DoesEntityExist: (e: number) => e > 0,
+  IsPedAPlayer: (e: number) => e < 100,
+  NetworkGetEntityOwner: (e: number) => e,
+  CancelEvent: () => { cancelled += 1; },
+  CreateObjectNoOffset: () => 500,
+  SetEntityHeading: () => undefined,
+  FreezeEntityPosition: () => undefined,
+  SetEntityOrphanMode: () => undefined,
+  DeleteEntity: (e: number) => deleted.push(e),
 });
+let cancelled = 0;
+const deleted: number[] = [];
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let weaponRows: Row[] = [];
@@ -84,6 +96,9 @@ beforeAll(async () => {
     { itemID: 36, name: 'Pumpshotgun Munition', type_id: 4, weight: 0.1 },
     { itemID: 68, name: 'Molotov', type_id: 3, value_one: 'Molotov', value_two: '1', value_three: '1' },
     { itemID: 90, name: 'Beamten Pistole', type_id: 3, value_one: 'Pistol', value_two: '0' },
+    { itemID: 373, name: 'Fingerabdruck-Kit', type_id: 6 },
+    { itemID: 374, name: 'Plastiktüte', type_id: 6 },
+    { itemID: 375, name: 'Munition (Beweis)', type_id: 6 },
   ]);
   W = await import('../src/server/weapons');
   const chars = await import('../src/server/character/character');
@@ -109,6 +124,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: clock });
   emitted.length = 0;
   executed.length = 0;
+  cancelled = 0;
   weaponRows = [];
   for (const c of [a, b]) {
     Object.assign(c, { duty: false, specialduty: false, fractionId: 0, fracRank: 0, level: 5, itemUse: false, dead: false, cuffed: false, policeCuffed: false, deathTime: 0, animation: false, fracFight: false, inPaintball: false, dropGun: false });
@@ -353,5 +369,77 @@ describe('Waffen- und Munitions-Items', () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect([a.weapons.ammo('Pistol'), a.inv.hasItem(21), pw(1).get(H('PISTOL'))]).toEqual([29, false, 29]);
     expect(notes(1).at(-1)!.text).toBe('Munition benutzt!');
+  });
+});
+
+describe('Schaden (weaponDamageEvent)', () => {
+  const hit = (src: number, weapon: number, damage: number, target = 2) => fire(src, 'weaponDamageEvent', src, { hitGlobalId: target, weaponType: weapon, weaponDamage: damage });
+  const applied = (src: number) => to(src, 'iv:dmg:apply').map((e) => e.args[0]);
+
+  it('bricht den Treffer ab und lässt das Opfer 35 % anwenden', async () => {
+    a.weapons.giveGun('Pistol', 50, false);
+    await hit(1, H('PISTOL'), 100);
+    expect(cancelled).toBe(1);
+    expect(applied(2)).toEqual([35]);
+    const { lastHitOf } = await import('../src/server/weapons/damage');
+    expect(lastHitOf(b)).toMatchObject({ attackerCharacterId: a.characterId, weaponHash: H('PISTOL') >>> 0 });
+  });
+  it('Faust zählt ohne Besitz; NPC-Treffer bleiben nativ', async () => {
+    await hit(1, H('UNARMED'), 20);
+    expect(applied(2)).toEqual([7]);
+    cancelled = 0;
+    await hit(1, H('UNARMED'), 20, 150);
+    expect(cancelled).toBe(0);
+  });
+  it('Treffer mit nicht besessener Waffe wird verworfen und protokolliert (SEC-32)', async () => {
+    await hit(1, H('CARBINERIFLE'), 100);
+    expect(cancelled).toBe(1);
+    expect(applied(2)).toEqual([]);
+    expect(executed.some((e) => e.sql.includes('log_anticheat') || String(e.params).includes('nicht besessener'))).toBe(true);
+  });
+  it('Stun Gun bleibt nativ, Feuerwerk macht keinen Schaden', async () => {
+    await hit(1, 911657153, 30);
+    expect(cancelled).toBe(0);
+    await hit(1, 2138347493, 300);
+    expect(cancelled).toBe(1);
+    expect(applied(2)).toEqual([]);
+  });
+});
+
+describe('Beweismittel Munition (373/374/375)', () => {
+  it('Plastiktüte sichert Munition in 2,5 m, Auswertung liefert den Fingerabdruck des Täters', async () => {
+    const E = await import('../src/server/weapons/evidence');
+    a.fractionId = 2;
+    a.inv.addItem(374, 1);
+    E.dropAmmunition(b.characterId, H('PISTOL'), { x: 2, y: 0, z: 1 });
+    await fire(1, 'inventory_useItem', 374);
+    expect(a.inv.getItemAmount(374)).toBe(0);
+    expect(a.inv.getItemAmount(375)).toBe(1);
+    expect(deleted).toContain(500);
+    expect(E.ammunitionDrops()).toHaveLength(0);
+    expect(notes(1).at(-1)!.text).toContain('sichergestellt');
+
+    // ohne Auswertungsstelle nur Hinweis, Ergebnis ohne Minigame wird verworfen
+    await fire(1, 'inventory_useItem', 375);
+    expect(notes(1).at(-1)!.text).toContain('Auswertungsstelle');
+    await fire(1, 'ammo_minigame_result', true);
+    expect(notes(1).at(-1)!.text).toContain('Auswertungsstelle');
+
+    await b.pdInformation.generateFingerprint(fakeDb, b.characterId, () => 0);
+    coords.set('1', [487.2, -984.4, 30.7]);
+    await fire(1, 'inventory_useItem', 375);
+    expect(to(1, 'ammo_evaluation_start')).toHaveLength(1);
+    await fire(1, 'ammo_minigame_result', true);
+    expect(notes(1).at(-1)!.text).toBe('Positives Ergebnis: Fingerabdrücke konnten zugeordnet werden (AAAAAAAA).');
+  });
+  it('Fingerabdruck-Kit nur für Staatsfraktionen, auf Person in 3 m', async () => {
+    a.inv.addItem(373, 1);
+    await fire(1, 'inventory_useItemOnTarget', 373, b.player.accountId);
+    expect(notes(1).at(-1)!.text).toBe('Nur Staatsfraktionen können Fingerabdrücke nehmen.');
+    a.fractionId = 3;
+    await fire(1, 'inventory_useItemOnTarget', 373, b.player.accountId);
+    expect(a.inv.getItemAmount(373)).toBe(0);
+    expect(b.pdInformation.validFingerprint()).toMatch(/^[A-Z2-9]{8}$/);
+    expect(notes(2).at(-1)!.text).toBe('Es wurden deine Fingerabdrücke genommen.');
   });
 });

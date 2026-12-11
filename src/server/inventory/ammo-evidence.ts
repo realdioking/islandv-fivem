@@ -168,3 +168,28 @@ export async function transferAmmoEvidence(giverId: number, receiverId: number, 
     await db().execute('DELETE FROM `character_ammo_evidence` WHERE id = ?', [ev.id]);
   }
 }
+
+/** Plastiktüte (374): Munition vom Boden als Beweis sichern. Rückgabe: Eintrag (id < 0, wenn das Speichern scheiterte). */
+export async function addAmmoEvidence(characterId: number, drop: { dropTime: Date; weaponHash: number; killerCharacterId: number }): Promise<AmmoEvidence> {
+  let id = -Math.abs(Date.now() % 2147483647);
+  try {
+    const res = await db().execute(
+      'INSERT INTO `character_ammo_evidence` (character_id, drop_time, weapon_hash, killer_character_id, fingerprint) VALUES (?, ?, ?, ?, NULL)',
+      [characterId, dbTime(drop.dropTime), String(drop.weaponHash >>> 0), drop.killerCharacterId],
+    );
+    if (res.insertId > 0) id = res.insertId;
+  } catch (e) {
+    log.warn(`Beweis für Charakter ${characterId} nicht gespeichert: ${(e as Error).message}`);
+  }
+  const ev: AmmoEvidence = { id, dropTime: drop.dropTime, weaponHash: drop.weaponHash >>> 0, killerCharacterId: drop.killerCharacterId, fingerprint: null };
+  let list = evidence.get(characterId);
+  if (!list) evidence.set(characterId, (list = []));
+  list.push(ev);
+  return ev;
+}
+
+/** ammo_minigame_result: Fingerabdruck des Täters am Beweis vermerken */
+export async function setEvidenceFingerprint(ev: AmmoEvidence, fingerprint: string): Promise<void> {
+  ev.fingerprint = fingerprint;
+  if (ev.id > 0) await db().execute('UPDATE `character_ammo_evidence` SET fingerprint = ? WHERE id = ?', [fingerprint, ev.id]);
+}

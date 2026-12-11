@@ -1,4 +1,4 @@
-import { callRemote } from '../core/events';
+import { callRemote, onEvent } from '../core/events';
 
 /**
  * WEAPON Client – ersetzt RAGEs eingebautes PlayerWeaponSwitch und playerWeaponShot → shootBullets.
@@ -8,6 +8,11 @@ import { callRemote } from '../core/events';
 const POLL_MS = 500;
 
 export function initWeapons(): void {
+  // weapons/damageHandler incomingDamage: Server hat den Treffer abgebrochen und schickt 35 %; Rüstung zuerst
+  onEvent('iv:dmg:apply', (amount: number) => {
+    const n = Math.floor(Number(amount));
+    if (n > 0) ApplyDamageToPed(PlayerPedId(), n, true);
+  });
   let current = 0;
   let lastAmmo = -1;
   setInterval(() => {
