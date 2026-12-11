@@ -1,0 +1,109 @@
+import type { Character } from '../../character/character';
+import { notify } from '../../core/notify';
+import { canStartUse, startTimedUse } from './common';
+import { registerItemUse } from './registry';
+
+/**
+ * Verbrauchsmaterial (Typ 5, Objects/Items/ItemConsumable.cs).
+ * Hier: Verbandskasten (1, 365), Westen (10, 201), Joints (57, 315), Zigaretten (275).
+ * Mit ihren Systemen folgen: Reparaturkasten 2/366 und Kanister 62 (VEH), Weed-Samen 6 (Drogen/Pflanzen).
+ */
+
+/**
+ * Bestandsbedingung „duty || !dead || !policeCuffed || cuffed“ – sperrt nur, wer tot, von der Polizei gefesselt,
+ * nicht im Dienst und nicht normal gefesselt ist. Unverändert übernommen (Geschäftslogik, siehe KNOWN_ISSUES BUG-34).
+ */
+const legacyMayUse = (c: Character) => c.duty || !c.dead || !c.policeCuffed || c.cuffed;
+
+const STATE_FRACTIONS_VEST = new Set([1, 2, 3, 4, 6, 7]);
+const SMOKE_COOLDOWN_MS = 5 * 60 * 1000;
+
+function bandage(c: Character, itemId: number): void {
+  if (!legacyMayUse(c)) return;
+  startTimedUse(c, itemId, {
+    dict: 'amb@medic@standing@tendtodead@idle_a',
+    anim: 'idle_a',
+    flag: 9,
+    ms: 3000,
+    freeze: true,
+    done: () => {
+      const p = c.player;
+      c.inv.consumeOne(itemId);
+      p.setHealth(100);
+      c.health = 100;
+      notify(p, 'green', 'Inventar', 'Du hast ein Verbandskasten genutzt!');
+      p.triggerEvent('progress_visible', false);
+      p.triggerEvent('player_itemUse', false);
+      c.itemUse = false;
+    },
+  });
+}
+
+function vest(c: Character, itemId: number): void {
+  if (!legacyMayUse(c)) return;
+  startTimedUse(c, itemId, {
+    dict: 'anim@heists@narcotics@funding@gang_idle',
+    anim: 'gang_chatting_idle01',
+    flag: 9,
+    ms: 5000,
+    freeze: true,
+    done: () => {
+      c.inv.consumeOne(itemId);
+      c.armor = 100;
+      c.player.armor = 100;
+      notify(c.player, 'green', 'Inventar', 'Du hast eine Weste genutzt!');
+    },
+  });
+}
+
+/** Joint: Weste +30 bis 75; liegt sie danach über 75, setzt der Bestand 80 (so übernommen). */
+export function jointArmor(current: number): number {
+  if (current >= 75) return current;
+  return current + 30 <= 75 ? current + 30 : 80;
+}
+
+function joint(c: Character, itemId: number): void {
+  notify(c.player, 'green', 'Inventar', 'Du hast einen Joint geraucht!');
+  startTimedUse(c, itemId, {
+    dict: 'timetable@gardener@smoking_joint',
+    anim: 'smoke_idle',
+    flag: 9,
+    ms: 5000,
+    freeze: true,
+    done: () => {
+      c.inv.consumeOne(itemId);
+      const next = jointArmor(c.player.armor);
+      c.player.armor = next;
+      c.armor = next;
+    },
+  });
+}
+
+function cigarette(c: Character, itemId: number): void {
+  if (!c.inv.hasItem(276)) return; // Feuerzeug nötig (Bestand: ohne Meldung)
+  startTimedUse(c, itemId, {
+    dict: 'mp_player_int_uppersmoke',
+    anim: 'mp_player_int_smoke',
+    ms: 6000,
+    freeze: true,
+    progress: false,
+    done: () => {
+      c.inv.consumeOne(itemId);
+      c.cooldownEat = true;
+      setTimeout(() => (c.cooldownEat = false), SMOKE_COOLDOWN_MS);
+    },
+  });
+}
+
+export function registerConsumables(): void {
+  const guarded = (fn: (c: Character, id: number) => void) => (_p: unknown, c: Character, item: { itemID: number }) => {
+    if (canStartUse(c)) fn(c, item.itemID);
+  };
+  registerItemUse(1, guarded(bandage));
+  registerItemUse(365, guarded(bandage));
+  registerItemUse(10, guarded(vest));
+  registerItemUse(201, guarded((c, id) => STATE_FRACTIONS_VEST.has(c.fractionId) && vest(c, id)));
+  registerItemUse(57, guarded(joint));
+  registerItemUse(315, guarded(joint));
+  registerItemUse(275, guarded(cigarette));
+}

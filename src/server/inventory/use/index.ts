@@ -2,6 +2,7 @@ import { arg } from '../../../shared/validation';
 import { characterOf } from '../../character/character';
 import { onClient } from '../../core/events';
 import { refreshInventory } from '..';
+import { registerConsumables } from './consumables';
 import { registerFood } from './food';
 import { dispatchItemUse } from './registry';
 
@@ -16,6 +17,7 @@ const USABLE_IN_VEHICLE = new Set([76, 64, 96, 205, 206, 211, 277, 317, 66]);
 
 export function registerItemUseSystem(): void {
   registerFood();
+  registerConsumables();
 
   onClient('inventory_useItem', [arg.int(0)] as const, async (p, itemId) => {
     if (GetPlayerPing(String(p.id)) > 120) return;

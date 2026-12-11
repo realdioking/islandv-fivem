@@ -14,6 +14,10 @@ export interface TimedUse {
   anim: string;
   flag?: number;
   ms: number;
+  /** Bestand: 5. Argument von playAnimation */
+  freeze?: boolean;
+  /** Fortschrittsbalken (Standard ja; Zigarette ohne) */
+  progress?: boolean;
   /** Läuft nach Ablauf, wenn die Benutzung nicht abgebrochen wurde */
   done: () => void | Promise<void>;
 }
@@ -31,9 +35,11 @@ export function startTimedUse(c: Character, itemId: number, use: TimedUse): void
   c.itemUse = true;
   c.task += 1;
   const task = c.task;
-  playAnimation(c, use.dict, use.anim, { flag: use.flag ?? 49, duration: use.ms, freeze: false });
-  p.triggerEvent('progress_visible', true);
-  p.triggerEvent('progress_value', use.ms / 1000);
+  playAnimation(c, use.dict, use.anim, { flag: use.flag ?? 49, duration: use.ms, freeze: use.freeze ?? false });
+  if (use.progress !== false) {
+    p.triggerEvent('progress_visible', true);
+    p.triggerEvent('progress_value', use.ms / 1000);
+  }
   setTimeout(() => {
     if (!isConnected(p) || c.task !== task || c.dead || p.health <= 0) return;
     void use.done();

@@ -7,6 +7,9 @@ const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
 const coords = new Map<string, number[]>();
 const shared = new Map<string, Map<string, unknown>>();
 let ping = 30;
+/** Fake-Uhr je Test eine Minute weiter, damit das Event-Ratenlimit nicht greift */
+let clock = Date.now();
+const armour = new Map<number, number>();
 
 const g = globalThis as Record<string, unknown>;
 Object.assign(g, {
@@ -18,6 +21,8 @@ Object.assign(g, {
   GetPlayerName: () => 'Anzeige',
   GetPlayerPing: () => ping,
   GetEntityHealth: () => 200,
+  GetPedArmour: (ped: number) => armour.get(ped) ?? 0,
+  SetPedArmour: (ped: number, v: number) => armour.set(ped, v),
   GetVehiclePedIsIn: () => 0,
   GetEntityCoords: (ped: number) => coords.get(String(ped)) ?? [0, 0, 0],
   GetPlayerRoutingBucket: () => 0,
@@ -63,6 +68,12 @@ beforeAll(async () => {
     { itemID: 25, name: 'Tasche', weight: 1 },
     { itemID: 238, name: 'Rucksack', weight: 2 },
     { itemID: 375, name: 'Munition', weight: 0.1 },
+    { itemID: 365, name: 'Beamten-Verbandskasten', type_id: 5 },
+    { itemID: 10, name: 'Weste', type_id: 5 },
+    { itemID: 201, name: 'PD Weste', type_id: 5 },
+    { itemID: 57, name: 'Joint', type_id: 5 },
+    { itemID: 275, name: 'Zigaretten', type_id: 5 },
+    { itemID: 276, name: 'Feuerzeug' },
     { itemID: 30, name: 'Burger', weight: 0.3, type_id: 1, value_one: '40' },
     { itemID: 31, name: 'Bier', weight: 0.5, type_id: 2, value_one: '10', value_two: '1,5' },
     { itemID: 32, name: 'Wasser', weight: 0.5, type_id: 2, value_one: 'x', value_two: ' ' },
@@ -268,7 +279,8 @@ describe('Benutzen: Essen und Trinken', () => {
     for (const h of handlers.get(name) ?? []) await h(...args);
   };
   beforeEach(() => {
-    vi.useFakeTimers();
+    clock += 60_000;
+    vi.useFakeTimers({ now: clock });
     a.foodLevel = 50;
     a.thirstLevel = 50;
     a.drunkLevel = 0;
@@ -329,5 +341,72 @@ describe('Benutzen: Essen und Trinken', () => {
     await now(1, 'inventory_useItem', 2);
     expect(a.itemUse).toBe(false);
     expect(executed.some((e) => e.sql.includes('log_itemuse'))).toBe(false);
+  });
+});
+
+describe('Benutzen: Verbrauchsmaterial', () => {
+  const now = async (src: number, name: string, ...args: unknown[]) => {
+    g.source = src;
+    for (const h of handlers.get(name) ?? []) await h(...args);
+  };
+  beforeEach(() => {
+    clock += 60_000;
+    vi.useFakeTimers({ now: clock });
+    Object.assign(a, { task: 0, dead: false, animation: false, duty: false, cuffed: false, policeCuffed: false, fractionId: 0, health: 40, armor: 0 });
+    armour.set(1, 0);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('Verbandskasten: 3 s, Gesundheit 100, Sperre wieder frei', async () => {
+    a.inv.addItem(365, 1);
+    await now(1, 'inventory_useItem', 365);
+    expect(to(1, 'player_freeze').at(-1)!.args).toEqual([true]);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(to(1, 'iv:core:setHealth').at(-1)!.args).toEqual([100]);
+    expect([a.health, a.itemUse, a.inv.hasItem(365)]).toEqual([100, false, false]);
+    expect(notes(1).at(-1)!.text).toBe('Du hast ein Verbandskasten genutzt!');
+  });
+
+  it('Weste: 100 Panzerung; PD-Weste nur für Staatsfraktionen', async () => {
+    a.inv.addItem(10, 1);
+    a.inv.addItem(201, 1);
+    await now(1, 'inventory_useItem', 201);
+    expect(a.itemUse).toBe(false);
+    await now(1, 'inventory_useItem', 10);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect([armour.get(1), a.armor]).toEqual([100, 100]);
+    a.fractionId = 3;
+    armour.set(1, 0);
+    await now(1, 'inventory_useItem', 201);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect([armour.get(1), a.inv.hasItem(201)]).toEqual([100, false]);
+  });
+
+  it('Joint: +30 bis 75, darüber 80 (Bestand)', async () => {
+    const { jointArmor } = await import('../src/server/inventory/use/consumables');
+    expect([jointArmor(0), jointArmor(45), jointArmor(50), jointArmor(75), jointArmor(90)]).toEqual([30, 75, 80, 75, 90]);
+    a.inv.addItem(57, 1);
+    armour.set(1, 20);
+    await now(1, 'inventory_useItem', 57);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect([armour.get(1), a.armor]).toEqual([50, 50]);
+  });
+
+  it('Zigarette nur mit Feuerzeug, ohne Balken', async () => {
+    a.inv.addItem(275, 2);
+    await now(1, 'inventory_useItem', 275);
+    expect(a.itemUse).toBe(false);
+    a.inv.addItem(276, 1);
+    await now(1, 'inventory_useItem', 275);
+    expect(to(1, 'progress_value')).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect([a.inv.getItemAmount(275), a.inv.getItemAmount(276), a.cooldownEat]).toEqual([1, 1, true]);
+  });
+
+  it('Bestandsbedingung: tot + polizeilich gefesselt + außer Dienst → kein Verbandskasten', async () => {
+    a.inv.addItem(365, 1);
+    Object.assign(a, { dead: true, policeCuffed: true });
+    await now(1, 'inventory_useItem', 365);
+    expect(a.itemUse).toBe(false);
   });
 });
