@@ -103,6 +103,7 @@ const characterSpinds = new Map<number, PersistentBag>();
 const fractionSpinds = new Map<number, PersistentBag>();
 
 export const storageById = (id: number): Storage | undefined => storages.get(id);
+export const allStorages = () => storages.values();
 const n = (v: unknown, d = 0) => (v === null || v === undefined || Number.isNaN(Number(v)) ? d : Number(v));
 const dist = (p: IvPlayer, s: { x: number; y: number; z: number }) => p.distanceTo({ x: s.x, y: s.y, z: s.z });
 

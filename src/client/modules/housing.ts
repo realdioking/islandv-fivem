@@ -11,6 +11,10 @@ export function initHousing(): void {
   for (const name of ['storage_changelock', 'storage_enter', 'storage_buyStorage', 'storage_upgradeStorage'] as const) {
     onEvent(name, (...args: unknown[]) => callRemote(name, ...args));
   }
+  // Makler/Export (window/broker/index.js)
+  for (const name of ['broker_accept', 'broker_request', 'broker_sellState', 'broker_accept_first', 'broker_accept_second', 'broker_acceptHouseState'] as const) {
+    onEvent(name, (...args: unknown[]) => callRemote(name, ...args));
+  }
   onEvent('house_setIPL', (ipl: string) => {
     if (typeof ipl === 'string' && ipl !== '') RequestIpl(ipl);
   });

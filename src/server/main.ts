@@ -29,6 +29,7 @@ import { loadSpeedCameras } from './vehicles/speedcam';
 import { loadGarages } from './vehicles/garage';
 import { loadHouses, registerHouses } from './housing/houses';
 import { loadStorages, registerStorages } from './housing/storage';
+import { registerBroker } from './housing/broker';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -78,6 +79,7 @@ async function start(): Promise<void> {
   registerVehicles();
   registerHouses();
   registerStorages();
+  registerBroker();
 
   on('playerJoining', () => {
     players.get(source);
