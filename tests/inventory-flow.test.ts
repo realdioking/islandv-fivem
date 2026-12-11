@@ -403,9 +403,9 @@ describe('Benutzen: Verbrauchsmaterial', () => {
     expect([a.inv.getItemAmount(275), a.inv.getItemAmount(276), a.cooldownEat]).toEqual([1, 1, true]);
   });
 
-  it('Bestandsbedingung: tot + polizeilich gefesselt + außer Dienst → kein Verbandskasten', async () => {
+  it('BUG-34: polizeilich gefesselt → kein Verbandskasten (Bestand ließ es zu)', async () => {
     a.inv.addItem(365, 1);
-    Object.assign(a, { dead: true, policeCuffed: true });
+    a.policeCuffed = true;
     await now(1, 'inventory_useItem', 365);
     expect(a.itemUse).toBe(false);
   });

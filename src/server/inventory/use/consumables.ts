@@ -10,16 +10,16 @@ import { registerItemUse } from './registry';
  */
 
 /**
- * Bestandsbedingung „duty || !dead || !policeCuffed || cuffed“ – sperrt nur, wer tot, von der Polizei gefesselt,
- * nicht im Dienst und nicht normal gefesselt ist. Unverändert übernommen (Geschäftslogik, siehe KNOWN_ISSUES BUG-34).
+ * Nur lebend und ungefesselt. Der Bestand prüfte „duty || !dead || !policeCuffed || cuffed“ – das sperrte fast nie
+ * (BUG-34, nach erkennbarer Absicht korrigiert).
  */
-const legacyMayUse = (c: Character) => c.duty || !c.dead || !c.policeCuffed || c.cuffed;
+const mayUse = (c: Character) => !c.dead && !c.cuffed && !c.policeCuffed;
 
 const STATE_FRACTIONS_VEST = new Set([1, 2, 3, 4, 6, 7]);
 const SMOKE_COOLDOWN_MS = 5 * 60 * 1000;
 
 function bandage(c: Character, itemId: number): void {
-  if (!legacyMayUse(c)) return;
+  if (!mayUse(c)) return;
   startTimedUse(c, itemId, {
     dict: 'amb@medic@standing@tendtodead@idle_a',
     anim: 'idle_a',
@@ -40,7 +40,7 @@ function bandage(c: Character, itemId: number): void {
 }
 
 function vest(c: Character, itemId: number): void {
-  if (!legacyMayUse(c)) return;
+  if (!mayUse(c)) return;
   startTimedUse(c, itemId, {
     dict: 'anim@heists@narcotics@funding@gang_idle',
     anim: 'gang_chatting_idle01',
