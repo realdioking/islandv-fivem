@@ -92,7 +92,7 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | E | press_eWeste | portiert (Abbruch von Item-Aktionen) |
 | E | press_e, fishing_on_boat_event | offen – Interaktionen aller Systeme, Angeln |
 | B | fpsync.update, pointingStop | portiert (Zeigen) |
-| I | press_i | offen – INV |
+| I | press_i | portiert (ECO-03, `inventory/index.ts`) |
 | K, O, F10 | press_k, press_o, press_f10 | offen – VEH/Tuning |
 | L | press_l | offen – VEH/Häuser |
 | F2 / F3 / F4 | press_f2(_stop), press_f3(_stop), press_f4(_stop) | offen – Smartphone/Laptop/Funk (brauchen Inventar) |

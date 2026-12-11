@@ -13,7 +13,7 @@ import { setVoiceRange, voiceRangeOf } from './voice';
 
 /**
  * PLY-06 – Server-Gegenstücke der Tasten (RemoteEvent/Keypress/*.cs, AnimationList/FingerPointEvent.cs).
- * Tasten, deren Systeme noch fehlen (E, I, K, L, O, F2–F4, F10, Komma, Punkt, …), stehen in docs/STATUS.md.
+ * Tasten, deren Systeme noch fehlen (E, K, L, O, F2–F4, F10, Komma, Punkt, …), stehen in docs/STATUS.md.
  */
 const WEAPON_UNARMED = 0xa2719263;
 
