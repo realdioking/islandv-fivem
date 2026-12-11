@@ -67,6 +67,9 @@ export const BAG_TABLES = {
   character: { table: 'character_inventory', owner: 'character_id', item: 'item_ID' },
   backpack: { table: 'character_backpack_inventory', owner: 'character_id', item: 'item_ID' },
   fraction: { table: 'fraction_inventory', owner: 'fractionID', item: 'itemID' },
+  trunk: { table: 'vehicle_inventory', owner: 'vehicle_ID', item: 'item_ID' },
+  gloveBox: { table: 'vehicle_gloveboxinventory', owner: 'vehicle_ID', item: 'item_ID' },
+  camper: { table: 'camper_inv', owner: 'vehID', item: 'itemID' },
 } as const;
 export type BagTable = keyof typeof BAG_TABLES;
 

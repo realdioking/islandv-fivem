@@ -36,7 +36,7 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 2: AUTH-03)
 | ECO-07 | Ölpumpen & Tankstellen | Welle 3 | Migration geplant |  |
 | ECO-08 | Casino | Welle 7 | Migration geplant |  |
 | ECO-09 | Redeem-Codes & Geschenke | Welle 7 | Migration geplant |  |
-| VEH-01 | Fahrzeugkern | Welle 3 | Migration geplant |  |
+| VEH-01 | Fahrzeugkern | Welle 3 | Teilweise migriert | Teil 1 fertig: `src/server/vehicles/` – Fahrzeug-Objekt mit State Bags (Schäden, Motor, Tuning, kugelsichere Reifen), Laden/Ausparken beim Start (86 h/20 h-Regel), Spawn-Typ je Modell (`model-type.ts`, Chimera/Stryder im Spiel prüfen), L (Dispatcher `keypress/press-l.ts`) und O mit allen Zugriffswegen (`access.ts`, OPEN-V1/V2), Ein-/Aussteigen per Server-Abfrage (HUD, Log, Tempolimit `vehicles.speedcap`, Halloween), serverseitige Kilometer/Tank/Motorschaden (SEC-41), Speichern (BUG-48), Kofferraum/Handschuhfach als Lager (Camper-Lager geladen, Zugang mit dem Labor-Camper FRA-02), X-Menü am/im Fahrzeug (SEC-42, BUG-50), Rauswerfen. Client `client/modules/vehicles.ts`: Tacho, Tempomat (U, S/Leertaste, Bild↑/↓), Motor-Durchsetzung, Schadens-/Klappen-Sync, Alarm, Schmutz, Aufsetzen. Offen mit ihren Systemen: Einparken (VEH-02), Tanken (VEH-03), Abschleppen (FRA), Abmelden/Kennzeichen, Job- und Probefahrt-Fahrzeuge (−1002/−1003), Neon/Blinker (K-Taste mit Tuning). Im Spiel nicht ausgeführt. |
 | VEH-02 | Garagen & Abschleppen | Welle 3 | Migration geplant |  |
 | VEH-03 | Autohaus & Export | Welle 3 | Migration geplant |  |
 | VEH-04 | Tuning, Lackierung, Neon, Scheinwerfer, Kennzeichen, Waschanlage | Welle 3 | Migration geplant |  |
@@ -141,6 +141,8 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | 11.12.2026 | ECO-02: `payment.test.ts` (3), BUG-45-Korrekturen, Gesamtlauf, SQL-Prüfung (364), UI-Abdeckung 65/482 | 240/240, SQL 0 Fehler |
 | 11.12.2026 | ECO-04 Teil 1: `shop.test.ts` (5), Gesamtlauf, SQL-Prüfung (373), Serverstart: 51 Läden | 245/245, SQL 0 Fehler |
 | – | ECO-04 im Spiel (Laden öffnen, Warenkorb, bar/Karte zahlen, Items erhalten) | **nicht ausgeführt** |
+| 11.12.2026 | VEH-01 Teil 1: `vehicles.test.ts` (18), Gesamtlauf, SQL-Prüfung (390), Serverstart mit Fahrzeugsystem (lokal 0 ausgeparkt) | 263/263, SQL 0 Fehler |
+| – | VEH-01 im Spiel (Ausparken, L/O, Tacho/Tempomat, Kofferraum, X-Menü, Rauswerfen, Spawn-Typen) | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |
 | – | PLY-05 im Spiel (X-Menü öffnen/auswählen, Festnehmen von hinten, Ausweise, Geld geben, Durchsuchen, Tragen/Absetzen, Sack, Tattoo) | **nicht ausgeführt** |
 | – | PLY-02 im Spiel (sterben durch Spieler/Sturz/Wasser, Deathscreen-Zeiten, Koma, Krankenhaus-Respawn, stabilisieren, behandeln, SMG-Knockdown) | **nicht ausgeführt** |

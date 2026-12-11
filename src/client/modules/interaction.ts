@@ -8,8 +8,13 @@ import { localPlayer as player } from '../core/player-state';
  * und Tragen (module/player/carry.js).
  *
  * X gedrückt halten: Blick-Raycast (12 m) auf eine Person → Menü; Auswahl per Maus, beim Loslassen von X wird
- * der Befehl mit der Account-ID des Ziels an den Server geschickt. Fahrzeug-Menüs folgen mit VEH.
+ * der Befehl mit der Account-ID des Ziels an den Server geschickt. Auf ein Fahrzeug: Fahrzeugmenü mit der
+ * Fahrzeug-ID (State Bag „id“); im Fahrzeug: Innenmenü ohne Ziel.
  */
+const BURN_SPOTS = [
+  [3595.4275, 3661.9956, 33.87175],
+  [3595.922, 3669.8435, 33.8718],
+] as const;
 const TATTOO_CLINIC = [-450.6693, -322.2885, 34.910816] as const;
 const RAY_LENGTH = 12;
 
@@ -56,6 +61,35 @@ export function playerMenuItems(ctx: { fractionID: number; fmedic: boolean; atCl
   return m;
 }
 
+/** player.getVehicleItemsIn */
+export function vehicleInItems(ctx: { fractionID: number; fmedic: boolean; atBurnSpot: boolean }): MenuItem[] {
+  const m: MenuItem[] = [
+    { id: 1, title: 'Exit', image: 'close.png', command: '' },
+    { id: 2, title: 'Schließen/Öffnen', image: 'lock.png', command: 'menu_in_veh_openCar' },
+    { id: 3, title: 'Motor An/Aus', image: 'engine.png', command: 'menu_in_veh_engineCar' },
+    { id: 4, title: 'Rauswerfen', image: 'eject.png', command: 'menu_in_veh_eject' },
+    { id: 5, title: 'Motorhaube', image: 'motor.png', command: 'menu_in_veh_motor' },
+    { id: 6, title: 'Einparken', image: 'park.png', command: 'menu_in_veh_ParkIn' },
+  ];
+  if (ctx.fractionID === 1 || ctx.fmedic) m.push({ id: 7, title: 'Ausladen', image: 'ambulance.png', command: 'menu_ped_putInHospital' });
+  if ([2, 3, 6].includes(ctx.fractionID) && ctx.atBurnSpot) m.push({ id: 7, title: 'Gegenstände zerstören', image: 'deleteItems.png', command: 'menu_veh_deleteInventory' });
+  return m;
+}
+
+/** player.getVehicleItemsOut */
+export function vehicleOutItems(ctx: { fractionID: number; fractionRank: number }): MenuItem[] {
+  const m: MenuItem[] = [
+    { id: 1, title: 'Exit', image: 'close.png', command: '' },
+    { id: 2, title: 'Schließen/Öffnen', image: 'lock.png', command: 'menu_veh_openCar' },
+    { id: 3, title: 'Info', image: 'info.png', command: 'menu_veh_information' },
+    { id: 4, title: 'Kofferraum', image: 'trunk.png', command: 'menu_veh_openTrunk' },
+    { id: 5, title: 'Tanken', image: 'fuelstation.png', command: 'menu_veh_fillFuel' },
+    { id: 6, title: 'Einparken', image: 'park.png', command: 'menu_veh_ParkIn' },
+  ];
+  if (ctx.fractionID === 4 && ctx.fractionRank >= 3) m.push({ id: 7, title: 'Abschleppen', image: 'tow.png', command: 'menu_veh_tow' });
+  return m;
+}
+
 /** Blick-Raycast von der Spielkamera; liefert das getroffene Entity oder 0 */
 function lookAtEntity(): number {
   const [cx, cy, cz] = GetGameplayCamCoord();
@@ -69,6 +103,8 @@ function lookAtEntity(): number {
 }
 
 let menuOpen = false;
+/** Innenmenü: Befehl ohne Ziel (Bestand: callRemote(menuCommand)) */
+let menuInVehicle = false;
 function closeMenu(): void {
   menuOpen = false;
   windows.window = '';
@@ -78,26 +114,8 @@ function closeMenu(): void {
   player.menuCommand = '';
 }
 
-function openPersonMenu(): void {
-  player.clearAFK();
-  if (player.dead || player.cuffed || player.working || player.chat) return;
-  player.menuCommand = '';
-  if (windows.window !== '' || menuOpen) return;
-  if (IsPedInAnyVehicle(PlayerPedId(), false)) return; // Fahrzeug-Menü folgt mit VEH
-  const ent = lookAtEntity();
-  if (!ent || !IsEntityAPed(ent) || !IsPedAPlayer(ent)) return;
-  const serverId = GetPlayerServerId(NetworkGetPlayerIndexFromPed(ent));
-  const accId = Number(Player(serverId).state.id);
-  if (!(accId > 0)) return;
-  player.interactionID = accId;
-  const pos = GetEntityCoords(PlayerPedId(), false);
-  const items = playerMenuItems({
-    fractionID: player.fractionID,
-    fmedic: Boolean(player.fmedic),
-    atClinic: dist(pos, TATTOO_CLINIC) <= 3.5,
-    vehicle8: vehicleInRange(8),
-    vehicle10: vehicleInRange(10),
-  });
+function showMenu(items: MenuItem[], inVehicle: boolean): void {
+  menuInVehicle = inVehicle;
   windows.showWindow('XMenu', JSON.stringify(items));
   windows.window = 'XMenu';
   menuOpen = true;
@@ -106,10 +124,47 @@ function openPersonMenu(): void {
   SetNuiFocusKeepInput(true);
 }
 
+function openPersonMenu(): void {
+  player.clearAFK();
+  if (player.dead || player.cuffed || player.working || player.chat) return;
+  player.menuCommand = '';
+  if (windows.window !== '' || menuOpen) return;
+  const pos = GetEntityCoords(PlayerPedId(), false);
+  if (IsPedInAnyVehicle(PlayerPedId(), false)) {
+    showMenu(vehicleInItems({ fractionID: player.fractionID, fmedic: Boolean(player.fmedic), atBurnSpot: BURN_SPOTS.some((b) => dist(pos, b) <= 5) }), true);
+    return;
+  }
+  const ent = lookAtEntity();
+  if (!ent) return;
+  if (IsEntityAVehicle(ent)) {
+    const vehId = Number(Entity(ent).state.id);
+    if (!(vehId > 0)) return;
+    player.interactionID = vehId;
+    showMenu(vehicleOutItems({ fractionID: player.fractionID, fractionRank: player.fractionRank }), false);
+    return;
+  }
+  if (!IsEntityAPed(ent) || !IsPedAPlayer(ent)) return;
+  const serverId = GetPlayerServerId(NetworkGetPlayerIndexFromPed(ent));
+  const accId = Number(Player(serverId).state.id);
+  if (!(accId > 0)) return;
+  player.interactionID = accId;
+  showMenu(
+    playerMenuItems({
+      fractionID: player.fractionID,
+      fmedic: Boolean(player.fmedic),
+      atClinic: dist(pos, TATTOO_CLINIC) <= 3.5,
+      vehicle8: vehicleInRange(8),
+      vehicle10: vehicleInRange(10),
+    }),
+    false,
+  );
+}
+
 function releaseMenu(): void {
   if (!menuOpen || windows.window !== 'XMenu') return;
   const cmd = player.menuCommand;
-  if (cmd !== '' && player.interactionID > 0) callRemote(cmd, player.interactionID);
+  if (cmd !== '' && menuInVehicle) callRemote(cmd);
+  else if (cmd !== '' && player.interactionID > 0) callRemote(cmd, player.interactionID);
   closeMenu();
 }
 

@@ -76,3 +76,8 @@ export function logBullets(now: Date, bullets: number): void {
 export function logDeath(characterId: number, otherId: number, text: string): void {
   fire('INSERT INTO `log_death` (`characterID`, `otherID`, `text`) VALUES (?, ?, ?)', [characterId, otherId, text]);
 }
+
+/** Log.logVehicleEnterExit (BUG-49: der Bestand protokollierte auch das Aussteigen als enter = true) */
+export function logVehicleEnterExit(characterId: number, vehicleId: number, enter: boolean): void {
+  fire('INSERT INTO `log_vehicleEnterExit` (`characterID`, `vehicleID`, `enter`) VALUES (?, ?, ?)', [characterId, vehicleId, enter ? 1 : 0]);
+}

@@ -1,0 +1,288 @@
+import { callRemote, onEvent } from '../core/events';
+import { bindKey } from '../core/keys';
+import { callComponent, windows } from '../core/nui';
+import { localPlayer as player } from '../core/player-state';
+
+/**
+ * VEH-01 Client: module/hud/vehicleGui (Tacho, Tempomat, Datenabfrage), module/vehicle/sync.js (Schäden,
+ * Türen, Alarm, Schmutz, Aufsetzen), window/eject. Motor und Klappen kommen als State Bags vom Server.
+ */
+/** Tacho-Faktor des Bestands (getSpeed() · 4,8) */
+const SPEED_FACTOR = 4.8;
+const TYRE_INDEX = [0, 1, 4, 5];
+
+/* ---------- Schadenszustand aus den State Bags (entityStreamIn / veh_fix) ---------- */
+export function applyVehicleState(veh: number): void {
+  const st = Entity(veh).state;
+  if (typeof st.health === 'number') SetVehicleEngineHealth(veh, st.health);
+  for (let i = 0; i < 4; i++) {
+    const d = st[`door${i}`];
+    if (d === 0) SetVehicleDoorShut(veh, i, false);
+    else if (d === 1) SetVehicleDoorOpen(veh, i, false, false);
+    else if (d === 2) SetVehicleDoorBroken(veh, i, true);
+    const w = st[`wheel${i}`];
+    if (w === 0) SetVehicleTyreFixed(veh, TYRE_INDEX[i]!);
+    else if (w === 1) SetVehicleTyreBurst(veh, TYRE_INDEX[i]!, true, 1000);
+    const win = st[`window${i}`];
+    if (win === 1) RollDownWindow(veh, i);
+    else if (win === 0) RollUpWindow(veh, i);
+    else if (win === 2) SmashVehicleWindow(veh, i);
+    else if (win === 3) FixVehicleWindow(veh, i);
+  }
+  applyDoorsAndMods(veh);
+}
+
+function applyDoorsAndMods(veh: number): void {
+  const st = Entity(veh).state;
+  if (st.trunkOpen === true) SetVehicleDoorOpen(veh, 5, false, false);
+  else if (st.trunkOpen === false) SetVehicleDoorShut(veh, 5, false);
+  if (st.hoodOpen === true) SetVehicleDoorOpen(veh, 4, false, false);
+  else if (st.hoodOpen === false) SetVehicleDoorShut(veh, 4, false);
+  for (let i = 0; i < 4; i++) {
+    const down = st[`windowDown${i}`];
+    if (down === true) RollDownWindow(veh, i);
+    else if (down === false) RollUpWindow(veh, i);
+  }
+  if (st.bulletproofTyres === true) SetVehicleTyresCanBurst(veh, false);
+  if (typeof st.colorHeadlights === 'number' && st.colorHeadlights > 0) {
+    ToggleVehicleMod(veh, 22, true);
+    SetVehicleXenonLightsColor(veh, st.colorHeadlights);
+  }
+  const mods = st.mods as [number, number][] | undefined;
+  if (Array.isArray(mods) && mods.length > 0) {
+    SetVehicleModKit(veh, 0);
+    for (const [type, value] of mods) {
+      if (type >= 0 && type < 50) SetVehicleMod(veh, type, value, false);
+    }
+  }
+}
+
+/* ---------- Tacho, Tempomat, Datenabfrage ---------- */
+let vehTimer: ReturnType<typeof setInterval> | null = null;
+let vehMaxSpeed = 0;
+let speedometer = 0;
+/** 0 = aus, 1 = Tempomat aktiv, 2 = pausiert (S/Leertaste gedrückt) */
+let cruise = 0;
+let wasActive = false;
+let lastSpeedSent = -1;
+
+function driverVehicle(): number {
+  const ped = PlayerPedId();
+  const veh = GetVehiclePedIsIn(ped, false);
+  return veh && GetPedInVehicleSeat(veh, -1) === ped ? veh : 0;
+}
+
+function damageReport(veh: number): number[] {
+  const doors = [0, 1, 2, 3].map((i) => (IsVehicleDoorDamaged(veh, i) ? 2 : 0));
+  const windows = [0, 1, 2, 3].map((i) => (IsVehicleWindowIntact(veh, i) ? 3 : 2));
+  return [...doors, ...windows];
+}
+
+function startVehTimer(): void {
+  if (vehTimer) clearInterval(vehTimer);
+  vehTimer = setInterval(() => {
+    const veh = GetVehiclePedIsIn(PlayerPedId(), false);
+    if (!veh) return;
+    callRemote('vehicleGui_requestVehicleData');
+    const drv = driverVehicle();
+    if (!drv) return;
+    const speed = GetEntitySpeed(drv) * SPEED_FACTOR;
+    // Bestand: km/Tacho/Motor vom Client – der Server misst selbst (SEC-41) und nimmt nur die Tür-/Fensterschäden
+    if (speed >= 0.3) callRemote('vehicle_drivenKilometers', speed / 3600, speed, GetVehicleEngineHealth(drv), ...damageReport(drv));
+  }, 2500);
+}
+
+function stopVehTimer(): void {
+  if (vehTimer) clearInterval(vehTimer);
+  vehTimer = null;
+  cruise = 0;
+  wasActive = false;
+}
+
+function cruiseAllowed(): boolean {
+  player.clearAFK();
+  if (player.seat !== -1) return false;
+  if (player.dead || player.cuffed || player.working || player.chat) return false;
+  return windows.window === '' && driverVehicle() !== 0;
+}
+
+function pauseCruise(): void {
+  if (!cruiseAllowed() || cruise !== 1) return;
+  callComponent('VehicleGui', 'setSpeedLock', [false], true);
+  cruise = 2;
+  wasActive = false;
+}
+function resumeCruise(): void {
+  if (!cruiseAllowed() || cruise !== 2) return;
+  callComponent('VehicleGui', 'setSpeedLock', [true], true);
+  cruise = 1;
+  wasActive = true;
+}
+
+/* ---------- Ein-/Aussteigen (Client-Sicht) ---------- */
+let lastVeh = 0;
+function seatOf(veh: number, ped: number): number {
+  for (let s = -1; s < GetVehicleMaxNumberOfPassengers(veh); s++) if (GetPedInVehicleSeat(veh, s) === ped) return s;
+  return -3;
+}
+
+function vehicleWatch(): void {
+  const ped = PlayerPedId();
+  const veh = GetVehiclePedIsIn(ped, false);
+  if (veh !== lastVeh) {
+    if (veh) {
+      player.inVehicle = true;
+      player.seat = seatOf(veh, ped);
+      if (player.seat === -1) {
+        vehMaxSpeed = GetVehicleModelMaxSpeed(GetEntityModel(veh));
+        speedometer = vehMaxSpeed;
+      }
+    } else {
+      player.inVehicle = false;
+      player.seat = -3;
+    }
+    lastVeh = veh;
+  } else if (veh) player.seat = seatOf(veh, ped);
+  if (!veh && GetVehiclePedIsTryingToEnter(ped) !== 0 && !entering) {
+    entering = true;
+    callRemote('vehicle_enterCheck');
+    setTimeout(() => (entering = false), 5000);
+  }
+}
+let entering = false;
+
+/* ---------- Aufsetzen, Schmutz, Zustand neuer Fahrzeuge ---------- */
+const known = new Set<number>();
+function streamWatch(): void {
+  const pool = GetGamePool('CVehicle') as number[];
+  const now = new Set(pool);
+  for (const v of known) if (!now.has(v)) known.delete(v);
+  const me = GetEntityCoords(PlayerPedId(), false);
+  for (const v of pool) {
+    if (GetVehicleDirtLevel(v) !== 0) SetVehicleDirtLevel(v, 0);
+    if (known.has(v)) continue;
+    known.add(v);
+    applyVehicleState(v);
+    // sync.js: leere Fahrzeuge aufsetzen (Boote nie, Heli/Flugzeug nur wenn man darunter steht)
+    setTimeout(() => {
+      if (!DoesEntityExist(v) || !IsVehicleSeatFree(v, -1) || !IsVehicleSeatFree(v, 0) || !IsVehicleSeatFree(v, 1) || !IsVehicleSeatFree(v, 2)) return;
+      const type = Entity(v).state.vehicleType as number | undefined;
+      if (type == null || type === 2) return;
+      if ((type === 3 || type === 4) && me[2]! >= GetEntityCoords(v, false)[2]!) return;
+      SetVehicleOnGroundProperly(v);
+    }, 1000);
+  }
+}
+
+export function initVehicles(): void {
+  // Motor durchsetzen: der Server führt den Zustand im State Bag „engine“
+  setTick(() => {
+    const ped = PlayerPedId();
+    const veh = GetVehiclePedIsIn(ped, false);
+    if (!veh) return;
+    const engine = Entity(veh).state.engine;
+    if (GetPedInVehicleSeat(veh, -1) === ped) {
+      if (engine === false) {
+        SetVehicleEngineOn(veh, false, true, true);
+        SetVehicleUndriveable(veh, true);
+      } else if (engine === true) {
+        SetVehicleUndriveable(veh, false);
+        if (!GetIsVehicleEngineRunning(veh)) SetVehicleEngineOn(veh, true, true, false);
+      }
+    }
+    const speed = GetEntitySpeed(veh) * SPEED_FACTOR;
+    const rounded = Math.round(speed);
+    if (rounded !== lastSpeedSent) {
+      lastSpeedSent = rounded;
+      callComponent('VehicleGui', 'setSpeed', [speed], true);
+    }
+    if (player.seat === -1 && cruise === 1 && speed <= speedometer * SPEED_FACTOR + 1) {
+      SetControlNormal(0, 32, 1);
+      SetControlNormal(0, 71, 1);
+    }
+    if (HasEntityCollidedWithAnything(veh) || IsEntityInAir(veh)) cruise = 0;
+    else if (wasActive) cruise = 1;
+  });
+  setInterval(vehicleWatch, 250);
+  setInterval(streamWatch, 1000);
+
+  AddStateBagChangeHandler('', '', (bagName: string, key: string) => {
+    if (!bagName.startsWith('entity:')) return;
+    if (!['trunkOpen', 'hoodOpen', 'mods', 'colorHeadlights', 'bulletproofTyres'].includes(key) && !key.startsWith('windowDown')) return;
+    const netId = Number(bagName.slice(7));
+    setTimeout(() => {
+      if (!NetworkDoesNetworkIdExist(netId)) return;
+      const veh = NetToVeh(netId);
+      if (veh && DoesEntityExist(veh)) applyDoorsAndMods(veh);
+    }, 0);
+  });
+
+  onEvent('vehicleGui_requestVehicleData', () => callRemote('vehicleGui_requestVehicleData'));
+  onEvent('vehicleGui_setVehicleData', (data: string) => callComponent('VehicleGui', 'responseVehicleData', [String(data)], true));
+  onEvent('vehicleGui_changeDoor', (status: boolean) => callComponent('VehicleGui', 'setDoor', [Boolean(status)], true));
+  onEvent('vehicleGui_changeMotor', (status: boolean) => callComponent('VehicleGui', 'setMotor', [Boolean(status)], true));
+  onEvent('vehicleGui_enterVehicle', startVehTimer);
+  onEvent('vehicleGui_exitVehicle', stopVehTimer);
+  onEvent('vehicleGui_setMaxSpeed', (value: number) => (speedometer = Math.trunc(Number(value)) || 0));
+
+  // speedcapclient.js: Höchstgeschwindigkeit je Modell (km/h laut Tacho-Faktor), 0 hebt auf
+  onEvent('setVehicleSpeedCap', (kmh: number) => {
+    const veh = GetVehiclePedIsIn(PlayerPedId(), true); // auch nach dem Aussteigen (Aufheben)
+    if (veh) SetVehicleMaxSpeed(veh, Number(kmh) > 0 ? Number(kmh) / SPEED_FACTOR : 0);
+  });
+  onEvent('veh_fix', (netId: number) => {
+    const veh = NetToVeh(Number(netId));
+    if (veh) applyVehicleState(veh);
+  });
+  onEvent('veh_startAlarm', (netId: number) => {
+    const veh = NetToVeh(Number(netId));
+    if (!veh) return;
+    SetVehicleAlarm(veh, true);
+    StartVehicleAlarm(veh);
+  });
+  onEvent('veh_stopAlarm', (netId: number) => {
+    const veh = NetToVeh(Number(netId));
+    if (veh) SetVehicleAlarm(veh, false);
+  });
+  // ChatEvent (Admin): alle Fahrzeuge in der Nähe gestaffelt sprengen
+  onEvent('vehicle_explosion', () => {
+    const me = GetEntityCoords(PlayerPedId(), false);
+    let i = 0;
+    for (const v of GetGamePool('CVehicle') as number[]) {
+      const p = GetEntityCoords(v, false);
+      if (Math.hypot(p[0]! - me[0]!, p[1]! - me[1]!, p[2]! - me[2]!) > 100) continue;
+      i++;
+      setTimeout(() => AddExplosion(p[0]!, p[1]!, p[2]! - 2, 4, 0, true, true, 1), i * 125);
+    }
+  });
+
+  // Rauswerfen-Fenster: Sitzplan nach Fahrzeuggröße (Bestand schickte immer den Pkw-Plan)
+  onEvent('eject_player', (place: number) => callRemote('eject_player', Number(place)));
+  onEvent('eject_requestVehType', () => {
+    const veh = GetVehiclePedIsIn(PlayerPedId(), false);
+    const seats = veh ? GetVehicleMaxNumberOfPassengers(veh) : 3;
+    callComponent('Eject', 'setType', [seats <= 3 ? 0 : seats <= 5 ? 1 : 2], true);
+  });
+
+  bindKey('cruise', 'Tempomat', 'U', () => {
+    if (!cruiseAllowed()) return;
+    const veh = driverVehicle();
+    if (cruise === 0) {
+      const max = Math.trunc(vehMaxSpeed * SPEED_FACTOR);
+      const current = GetEntitySpeed(veh) * SPEED_FACTOR;
+      callComponent('VehicleGui', 'setSpeedLock', [true], true);
+      callComponent('VehicleGui', 'setVehMaxSpeed', [max, current], true);
+      speedometer = GetEntitySpeed(veh);
+      cruise = 1;
+      wasActive = true;
+    } else {
+      callComponent('VehicleGui', 'setSpeedLock', [false], true);
+      cruise = 0;
+      wasActive = false;
+    }
+  });
+  bindKey('cruise_brake', 'Tempomat pausieren (Bremse)', 'S', pauseCruise, resumeCruise);
+  bindKey('cruise_handbrake', 'Tempomat pausieren (Handbremse)', 'SPACE', pauseCruise, resumeCruise);
+  bindKey('cruise_up', 'Tempomat +10', 'PAGEUP', () => cruiseAllowed() && cruise === 1 && callComponent('VehicleGui', 'setSpeedLimit', [10], true));
+  bindKey('cruise_down', 'Tempomat −10', 'PAGEDOWN', () => cruiseAllowed() && cruise === 1 && callComponent('VehicleGui', 'setSpeedLimit', [-10], true));
+}

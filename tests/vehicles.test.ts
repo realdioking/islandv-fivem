@@ -1,0 +1,416 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Queryable, Row, SqlParam } from '../src/server/core/db';
+
+/** VEH-01 Fahrzeugkern. */
+const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
+const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
+const coords = new Map<number, number[]>();
+const states = new Map<number, Record<string, unknown>>();
+const seats = new Map<number, Map<number, number>>(); // Fahrzeug → Sitz → Ped
+const inVeh = new Map<number, number>(); // Ped → Fahrzeug
+const locks = new Map<number, number>();
+const engineHealth = new Map<number, number>();
+const leftVehicle: number[] = [];
+let nextVeh = 1000;
+
+const hashOf = (s: string) => {
+  let h = 0;
+  for (const ch of s.toUpperCase()) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0;
+  return h;
+};
+const stateOf = (e: number) => {
+  let s = states.get(e);
+  if (!s) {
+    s = {};
+    states.set(e, s);
+  }
+  const st = s;
+  return new Proxy(st, {
+    get: (t, k) => (k === 'set' ? (key: string, v: unknown) => (t[key] = v) : t[k as string]),
+  });
+};
+
+const g = globalThis as Record<string, unknown>;
+Object.assign(g, {
+  on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
+  GetConvar: (_n: string, fb: string) => fb,
+  GetPlayerPed: (src: string) => Number(src),
+  GetPlayerName: (src: string) => 'Spieler' + src,
+  GetPlayerPing: () => 30,
+  GetEntityHealth: () => 200,
+  GetPedArmour: () => 0,
+  GetVehiclePedIsIn: (ped: number) => inVeh.get(ped) ?? 0,
+  GetPedInVehicleSeat: (veh: number, seat: number) => seats.get(veh)?.get(seat) ?? 0,
+  GetEntityCoords: (e: number) => coords.get(e) ?? [0, 0, 0],
+  SetEntityCoords: (e: number, x: number, y: number, z: number) => coords.set(e, [x, y, z]),
+  GetEntityHeading: () => 90,
+  GetPlayerRoutingBucket: () => 0,
+  SetEntityRoutingBucket: () => undefined,
+  DropPlayer: () => undefined,
+  GetHashKey: hashOf,
+  SetCurrentPedWeapon: () => undefined,
+  DoesEntityExist: (e: number) => e > 0,
+  IsPedAPlayer: (e: number) => e < 100,
+  CancelEvent: () => undefined,
+  DeleteEntity: () => undefined,
+  Player: () => ({ state: { set: () => undefined } }),
+  Entity: (e: number) => ({ state: stateOf(e) }),
+  CreateVehicleServerSetter: (_h: number, _t: string, x: number, y: number, z: number) => {
+    const e = nextVeh++;
+    coords.set(e, [x, y, z]);
+    return e;
+  },
+  SetVehicleColours: () => undefined,
+  SetVehicleNumberPlateText: () => undefined,
+  SetVehicleDoorsLocked: (e: number, l: number) => locks.set(e, l),
+  GetVehicleDoorLockStatus: (e: number) => locks.get(e) ?? 1,
+  GetIsVehicleEngineRunning: () => false,
+  GetVehicleEngineHealth: (e: number) => engineHealth.get(e) ?? 1000,
+  GetEntityModel: () => 0xb779a091,
+  TaskLeaveVehicle: (ped: number) => leftVehicle.push(ped),
+  source: 0,
+});
+
+const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+let vehicleRows: Row[] = [];
+let detailRows: Row[] = [];
+const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> } = {
+  async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
+    if (sql.includes('`inGarage` = 0')) return vehicleRows as T[];
+    if (sql.includes('INNER JOIN `vehicles`')) return detailRows.filter((r) => r.id === params[0]) as T[];
+    if (sql.includes('`speedcap`')) return [{ vehicleHash: '0xB779A091', speedcap: 120 }, { vehicleHash: 'kaputt', speedcap: 50 }] as unknown as T[];
+    return [];
+  },
+  async execute(sql: string, params: readonly SqlParam[] = []) {
+    executed.push({ sql, params });
+    return { affectedRows: 1, insertId: 1 };
+  },
+  async transaction(fn) {
+    return fn(fakeDb);
+  },
+};
+
+type Ch = import('../src/server/character/character').Character;
+let a: Ch;
+let b: Ch;
+let V: typeof import('../src/server/vehicles');
+let VV: typeof import('../src/server/vehicles/vehicle');
+let A: typeof import('../src/server/vehicles/access');
+const to = (src: number, name: string) => emitted.filter((e) => e.target === src && e.name === name);
+const notes = (src: number) => to(src, 'notification_send').map((e) => JSON.parse(String(e.args[0])) as { text: string });
+const call = async (name: string, src: number, ...args: unknown[]) => {
+  (g as { source: number }).source = src;
+  for (const f of handlers.get(name) ?? []) await f(...args);
+};
+
+const row = (over: Row = {}): Row => ({
+  id: 7, typeId: 50, vehicleName: 'sultan', alternative: 'blista', deactivated: 0, displayName: 'Sultan', ownerCharacterID: 100, fractionID: 0, businessID: 0,
+  numberPlate: 'IV 7', primaryColor: 1, secondaryColor: 2, x: 10, y: 0, z: 30, r: 0, engineMultiplier: 1, fuel: 50, km: 100, fuelKm: 0.5, fuelMax: 60,
+  fuelType: 1, vehiclePayment: 0, vehicleType: 0, maxWeight: 40, price: 10000, gps: 0, alarm: 0, sender: 0, nontradeable: 0, hasNeon: 0, neonRed: 0, neonGreen: 0, neonBlue: 0,
+  colorHeadlights: 0, note: '',
+  ...over,
+});
+
+async function spawn(over: Row = {}) {
+  detailRows = [row(over)];
+  const v = (await V.spawnVehicleFromDb(fakeDb, Number(over.id ?? 7)))!;
+  return v;
+}
+function seat(ped: number, veh: number, s: number) {
+  inVeh.set(ped, veh);
+  const m = seats.get(veh) ?? new Map<number, number>();
+  m.set(s, ped);
+  seats.set(veh, m);
+}
+
+beforeAll(async () => {
+  (await import('../src/server/core/db')).setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  (await import('../src/server/inventory/catalog')).setItemCatalog([
+    { itemID: 20, name: 'Wasser', type_id: 2, weight: 0.5 },
+    { itemID: 106, name: 'Fisch', type_id: 6, weight: 1 },
+    { itemID: 67, name: 'Gesperrt', type_id: 6, weight: 1 },
+  ]);
+  V = await import('../src/server/vehicles');
+  VV = await import('../src/server/vehicles/vehicle');
+  A = await import('../src/server/vehicles/access');
+  V.registerVehicles();
+  const chars = await import('../src/server/character/character');
+  const { players } = await import('../src/server/core/player');
+  const mk = (src: number, first: string): Ch => {
+    const p = players.get(src);
+    p.accountId = src * 10;
+    p.accountName = 'Acc' + src;
+    const c = new chars.Character(p, p.accountId, src * 100);
+    c.firstname = first;
+    c.lastname = 'Test';
+    c.loaded = true;
+    c.online = true;
+    chars.characters.set(p.accountId, c);
+    return c;
+  };
+  a = mk(1, 'Anna'); // characterId 100 = Besitzer
+  b = mk(2, 'Ben'); // characterId 200
+});
+beforeEach(() => {
+  VV.clearVehicles();
+  V.clearSeats();
+  emitted.length = 0;
+  executed.length = 0;
+  inVeh.clear();
+  seats.clear();
+  leftVehicle.length = 0;
+  coords.set(1, [10, 2, 30]);
+  coords.set(2, [10, -2, 30]);
+  for (const c of [a, b]) {
+    c.fractionId = 0;
+    c.specialduty = false;
+    c.aduty = false;
+    c.inv.items.clear();
+  }
+});
+
+describe('Laden und Ausparken', () => {
+  it('86 h für IDs 100–3200, sonst 20 h; Abgelaufene gehen in die Garage', async () => {
+    expect(V.parkHours(100)).toBe(86);
+    expect(V.parkHours(3200)).toBe(86);
+    expect(V.parkHours(99)).toBe(20);
+    const iso = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString().slice(0, 19).replace('T', ' ');
+    vehicleRows = [{ id: 7, lastUsed: iso(10) }, { id: 8, lastUsed: iso(30) }, { id: 150, lastUsed: iso(30) }, { id: 9, lastUsed: null }];
+    detailRows = [row(), row({ id: 150 })];
+    await V.loadVehicles(fakeDb);
+    const up = executed.find((e) => e.sql.includes('`inGarage` = 1'))!;
+    expect(up.params).toEqual([8, 9]);
+    expect(VV.vehicleById(7)).toBeDefined();
+    expect(VV.vehicleById(150)).toBeDefined();
+  });
+  it('Spawn: abgeschlossen, Motor aus, State Bags, deaktiviertes Modell → Alternative', async () => {
+    const v = await spawn({ deactivated: 1 });
+    expect(v.modelName).toBe('blista');
+    expect(locks.get(v.entity)).toBe(2);
+    const st = states.get(v.entity)!;
+    expect(st.id).toBe(7);
+    expect(st.engine).toBe(false);
+    expect(st.window0).toBe(3);
+    expect(VV.vehicleByEntity(v.entity)).toBe(v);
+  });
+  it('Tempolimit aus vehicles.speedcap (Hex-Hash)', async () => {
+    vehicleRows = [];
+    await V.loadVehicles(fakeDb);
+    expect(V.speedCapFor(0xb779a091)).toBe(120);
+    expect(V.speedCapFor(-1216765807)).toBe(120); // vorzeichenbehaftet aus GetEntityModel
+    expect(V.speedCapFor(1)).toBe(0);
+  });
+});
+
+describe('Zugriff', () => {
+  it('Staatsfraktionen teilen sich nur in eine Richtung (Bestand)', async () => {
+    const v = await spawn({ ownerCharacterID: 0, fractionID: 2 });
+    a.fractionId = 3;
+    expect(A.canUseInside(a, v)).toBe('fraction');
+    v.fractionId = 3;
+    a.fractionId = 2;
+    expect(A.canUseInside(a, v)).toBeNull();
+  });
+  it('Schlüssel, Spezialdienst und Admin im Dienst', async () => {
+    const v = await spawn();
+    expect(A.canUseInside(b, v)).toBeNull();
+    v.keys.add(200);
+    expect(A.canUseInside(b, v)).toBe('key');
+    v.keys.clear();
+    v.fractionId = 7;
+    b.specialduty = true;
+    expect(A.canStartEngine(b, v, 0)).toBe(true);
+    b.specialduty = false;
+    b.aduty = true;
+    expect(A.canStartEngine(b, v, 3)).toBe(false);
+    expect(A.canStartEngine(b, v, 4)).toBe(true);
+  });
+});
+
+describe('L und O', () => {
+  it('außen: nächstes eigenes Fahrzeug in 4 m, ohne Speichern', async () => {
+    const v = await spawn();
+    expect(V.lockKey(a.player, a)).toBe(true);
+    expect(v.locked).toBe(false);
+    expect(locks.get(v.entity)).toBe(1);
+    expect(executed.some((e) => e.sql.includes('SET `door`'))).toBe(false);
+    coords.set(1, [30, 0, 30]);
+    expect(V.lockKey(a.player, a)).toBe(false);
+    coords.set(2, [10, 1, 30]);
+    expect(V.lockKey(b.player, b)).toBe(false); // kein Schlüssel
+  });
+  it('innen als Fahrer: speichert; ohne Schlüssel nur die Anzeige', async () => {
+    const v = await spawn();
+    seat(1, v.entity, -1);
+    V.lockKey(a.player, a);
+    expect(v.locked).toBe(false);
+    expect(executed.find((e) => e.sql.includes('SET `door`'))!.params).toEqual([0, 7]);
+    seat(2, v.entity, -1);
+    inVeh.set(1, 0);
+    V.lockKey(b.player, b);
+    expect(v.locked).toBe(false);
+    expect(to(2, 'vehicleGui_changeDoor').at(-1)!.args[0]).toBe(false);
+  });
+  it('Motor: ohne Sprit kein Start, Business-Schlüssel ohne Tankprüfung', async () => {
+    const v = await spawn({ fuel: 0 });
+    seat(1, v.entity, -1);
+    V.engineKey(a.player, a);
+    expect(v.engine).toBe(false);
+    v.fuel = 10;
+    V.engineKey(a.player, a);
+    expect(v.engine).toBe(true);
+    expect(states.get(v.entity)!.engine).toBe(true);
+    const v2 = await spawn({ id: 8, fuel: 0, ownerCharacterID: 999 });
+    seat(2, v2.entity, -1);
+    b.inBusiness = true;
+    b.businessId = 4;
+    A.setBusinessKeyLookup((bid) => (bid === 4 ? [8] : []));
+    V.engineKey(b.player, b);
+    expect(v2.engine).toBe(true);
+    v2.health = 0;
+    V.engineKey(b.player, b);
+    expect(v2.engine).toBe(true); // defekt: keine Änderung
+  });
+});
+
+describe('Fahren (SEC-41)', () => {
+  it('Strecke vom Server, Faktor wie im Bestand, Teleports zählen nicht', async () => {
+    const v = await spawn({ fuel: 10, km: 0, fuelKm: 0.5 });
+    V.driveStep(v, a); // erste Position
+    coords.set(v.entity, [110, 0, 30]); // 100 m
+    V.driveStep(v, a);
+    const km = 0.1 * ((2 * 4.8) / 3600 / 0.0025);
+    expect(v.km).toBeCloseTo(km, 6);
+    expect(v.fuel).toBeCloseTo(10 - km * 0.5, 6);
+    coords.set(v.entity, [2000, 0, 30]); // Teleport
+    V.driveStep(v, a);
+    expect(v.km).toBeCloseTo(km, 6);
+  });
+  it('Tank leer → Motor aus und speichern', async () => {
+    const v = await spawn({ fuel: 0.01, fuelKm: 1 });
+    v.setEngine(true, false);
+    V.driveStep(v, a);
+    coords.set(v.entity, [200, 0, 30]);
+    V.driveStep(v, a);
+    expect(v.fuel).toBe(0);
+    expect(v.engine).toBe(false);
+    expect(executed.some((e) => e.sql.includes('SET `engine` = ?, `km` = ?, `fuel` = ?'))).toBe(true);
+  });
+  it('vehicle_drivenKilometers nimmt nur gültige Tür-/Fensterwerte vom Fahrer', async () => {
+    const v = await spawn();
+    seat(1, v.entity, -1);
+    await call('vehicle_drivenKilometers', 1, -50, 999, 5000, 2, 0, 0, 2, 3, 2, 3, 3);
+    expect(v.doors).toEqual([2, 0, 0, 2]);
+    expect(v.windows).toEqual([3, 2, 3, 3]);
+    expect(v.km).toBe(100);
+    expect(v.fuel).toBe(50);
+    await call('vehicle_drivenKilometers', 1, 1, 1, 1, 9, 0, 0, 0, 3, 3, 3, 3);
+    expect(v.doors).toEqual([2, 0, 0, 2]); // ungültig → verworfen
+  });
+});
+
+describe('Ein-/Aussteigen', () => {
+  it('HUD, Log, Tempolimit; Fahrer steigt aus → Position und Schäden speichern', async () => {
+    vehicleRows = [];
+    await V.loadVehicles(fakeDb);
+    const v = await spawn();
+    seat(1, v.entity, -1);
+    await V.pollSeats();
+    expect(to(1, 'hud_show').at(-1)!.args[0]).toBe('VehicleGui');
+    expect(to(1, 'setVehicleSpeedCap').at(-1)!.args[0]).toBe(120);
+    expect(executed.some((e) => e.sql.includes('log_vehicleEnterExit') && e.params[2] === 1)).toBe(true);
+    inVeh.set(1, 0);
+    await V.pollSeats();
+    expect(to(1, 'hud_close').at(-1)!.args[0]).toBe('VehicleGui');
+    expect(executed.some((e) => e.sql.includes('log_vehicleEnterExit') && e.params[2] === 0)).toBe(true);
+    expect(executed.some((e) => e.sql.includes('`lastUsed` = CURRENT_TIMESTAMP()'))).toBe(true);
+    expect(executed.some((e) => e.sql.includes('character_vehicles_sync'))).toBe(true);
+  });
+});
+
+describe('Kofferraum und Handschuhfach', () => {
+  it('nur offener Kofferraum in 5 m, typeId muss passen; Fischerboot nur Fische', async () => {
+    const { moveItem } = await import('../src/server/inventory');
+    const v = await spawn();
+    a.inv.items.add(20, 2);
+    expect(moveItem(a.player, a, 0, 2, 20, 1, 7)).toBe(false); // Klappe zu
+    v.locked = false;
+    await call('menu_veh_openTrunk', 1, 7);
+    expect(v.trunkOpen).toBe(true);
+    expect(states.get(v.entity)!.trunkOpen).toBe(true);
+    expect(moveItem(a.player, a, 0, 2, 20, 1, 99)).toBe(false); // falsches Fahrzeug
+    expect(moveItem(a.player, a, 0, 2, 20, 1, 7)).toBe(true);
+    expect(v.trunk.amount(20)).toBe(1);
+    // unter dem Fahrzeug herausnehmen → Anti-Cheat, nichts passiert
+    coords.set(1, [10, 2, 28]);
+    expect(moveItem(a.player, a, 2, 0, 20, 1, 7)).toBe(false);
+    expect(executed.some((e) => e.sql.includes('log_anticheat'))).toBe(true);
+    coords.set(1, [10, 2, 30]);
+    expect(moveItem(a.player, a, 2, 0, 20, 1, 7)).toBe(true);
+    v.typeId = 20;
+    expect(moveItem(a.player, a, 0, 2, 20, 1, 7)).toBe(false);
+    expect(notes(1).at(-1)!.text).toBe('Du kannst nur Fische laden!');
+  });
+  it('Handschuhfach: nur im offenen Fahrzeug, max. 3 kg', async () => {
+    const { moveItem } = await import('../src/server/inventory');
+    const v = await spawn();
+    a.inv.items.add(20, 10);
+    seat(1, v.entity, 0);
+    expect(moveItem(a.player, a, 0, 12, 20, 1, 7)).toBe(false); // abgeschlossen
+    v.locked = false;
+    expect(moveItem(a.player, a, 0, 12, 20, 6, 7)).toBe(true);
+    expect(moveItem(a.player, a, 0, 12, 20, 1, 7)).toBe(false); // 3,5 kg
+    expect(v.gloveBox.amount(20)).toBe(6);
+  });
+});
+
+describe('Fahrzeug-X-Menü (SEC-42)', () => {
+  it('außen nur in Reichweite; Info nennt ID und Namen', async () => {
+    const v = await spawn();
+    coords.set(1, [100, 0, 30]);
+    await call('menu_veh_openCar', 1, 7);
+    expect(v.locked).toBe(true);
+    coords.set(1, [12, 0, 30]);
+    await call('menu_veh_openCar', 1, 7);
+    expect(v.locked).toBe(false);
+    await call('menu_veh_information', 1, 7);
+    expect(notes(1).at(-1)!.text).toBe('ID: 7 Name: Sultan');
+    await call('menu_veh_openCar', 2, 7);
+    expect(notes(2).at(-1)!.text).toBe('Du hast keinen Schlüssel für dieses Fahrzeug!');
+  });
+  it('Abschließen schließt den Kofferraum; Kofferraum bei abgeschlossenem Fahrzeug nicht', async () => {
+    const v = await spawn();
+    await call('menu_veh_openTrunk', 1, 7);
+    expect(notes(1).at(-1)!.text).toBe('Das Fahrzeug ist abgeschlossen!');
+    await call('menu_veh_openCar', 1, 7);
+    await call('menu_veh_openTrunk', 1, 7);
+    expect(v.trunkOpen).toBe(true);
+    await call('menu_veh_openCar', 1, 7);
+    expect(v.trunkOpen).toBe(false);
+  });
+  it('Rauswerfen nur nach dem Menü und nur als Fahrer', async () => {
+    const v = await spawn();
+    seat(1, v.entity, -1);
+    seat(2, v.entity, 0);
+    await call('eject_player', 1, 1);
+    expect(leftVehicle).toEqual([]);
+    await call('menu_in_veh_eject', 1);
+    expect(to(1, 'window_show').at(-1)!.args[0]).toBe('Eject');
+    await call('eject_player', 1, 1);
+    expect(leftVehicle).toEqual([2]);
+    expect(notes(2).at(-1)!.text).toBe('Du wurdest aus dem Fahrzeug geworfen!');
+  });
+  it('Fenster und Motorhaube als State Bag', async () => {
+    const v = await spawn();
+    seat(1, v.entity, -1);
+    seat(2, v.entity, 0);
+    await call('menu_in_veh_openWindow', 2);
+    expect(states.get(v.entity)!.windowDown1).toBe(true);
+    await call('menu_in_veh_motor', 1);
+    expect(states.get(v.entity)!.hoodOpen).toBe(true);
+    await call('menu_in_veh_motor', 2); // kein Fahrer
+    expect(states.get(v.entity)!.hoodOpen).toBe(true);
+  });
+});

@@ -209,6 +209,8 @@ export class Character {
   inBusinessTower = false;
   inStorageId = -1;
   inVehicleTest = false;
+  /** vehicle_enterCheck: steigt gerade ein (5 s) */
+  enterVehicle = false;
   inCamper = false;
   /** Beim Disconnect erfasste Position (der Ped kann beim asynchronen Speichern schon entfernt sein). */
   lastKnownPosition: Vec3 | null = null;
