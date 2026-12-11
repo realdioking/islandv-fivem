@@ -3,6 +3,7 @@ import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import type { Queryable, Row } from '../core/db';
 import { logMoney } from '../core/gamelog';
 import { CharacterInventory } from '../inventory/character-inventory';
+import { CharacterWeapons } from '../weapons/character-weapons';
 import type { IvPlayer, Vec3 } from '../core/player';
 
 /**
@@ -87,6 +88,8 @@ export class Character {
   duty = false;
   specialduty = false;
   fracFight = false;
+  /** inventory_dropgun-Sperre (2 s) */
+  dropGun = false;
   jobId = 0;
   inJob = false;
   dienstnummer = '';
@@ -198,12 +201,15 @@ export class Character {
   readonly ext = new Map<string, unknown>();
   /** Taschen- und Rucksack-Inventar (INV-01) */
   readonly inv: CharacterInventory;
+  /** Waffen (WEAPON, `weapons/`) */
+  readonly weapons: CharacterWeapons;
 
   constructor(player: IvPlayer, accountId: number, characterId: number) {
     this.player = player;
     this.accountId = accountId;
     this.characterId = characterId;
     this.inv = new CharacterInventory(player, characterId);
+    this.weapons = new CharacterWeapons(this);
   }
 
   get fullName(): string {
@@ -435,9 +441,13 @@ export class Character {
     return { ...p, withVitals: true };
   }
 
-  /** saveStats – Waffen-Sync/Speicherung wird mit dem WEAPON-System ergänzt. */
+  /** saveStats inkl. Waffen (aktiver Satz in seinen Speicher-Satz, dann SaveWeaponsToDatabase). */
   async saveStats(q: Queryable, now: Date = new Date()): Promise<void> {
     for (const u of this.statsUpdate()) await q.execute(u.sql, u.params);
+    if (!this.inPaintball) {
+      this.weapons.commitActive();
+      await this.weapons.save(q);
+    }
     await q.execute(
       'INSERT INTO `log_activity` (`characterID`, `day`, `month`, `year`, `time`) VALUES (?, ?, ?, ?, 8) ON DUPLICATE KEY UPDATE `time` = `time` + 8',
       [this.characterId, now.getDate(), now.getMonth() + 1, now.getFullYear()],

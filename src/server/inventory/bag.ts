@@ -66,6 +66,7 @@ const log = createLogger('inventory');
 export const BAG_TABLES = {
   character: { table: 'character_inventory', owner: 'character_id', item: 'item_ID' },
   backpack: { table: 'character_backpack_inventory', owner: 'character_id', item: 'item_ID' },
+  fraction: { table: 'fraction_inventory', owner: 'fractionID', item: 'itemID' },
 } as const;
 export type BagTable = keyof typeof BAG_TABLES;
 

@@ -157,7 +157,8 @@ class LocalPlayer {
       this.aduty = Boolean(toggle);
       this.adminRank = Number(rank) || 0;
     });
-    onEvent('switch_weapon_duty', (state: boolean) => (this.weapon = Boolean(state)));
+    // switch_weapon (PlayerSwitchWeapon), _duty und _specialduty (Dienstwechsel) setzen denselben Zustand
+    for (const name of ['switch_weapon', 'switch_weapon_duty', 'switch_weapon_specialduty']) onEvent(name, (state: boolean) => (this.weapon = Boolean(state)));
   }
 }
 

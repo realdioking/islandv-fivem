@@ -1,0 +1,343 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Queryable, Row, SqlParam } from '../src/server/core/db';
+
+/** WEAPON Teil 1 – Waffen je Charakter, Wechsel, Einpacken, Beschlagnahmen, Items. */
+const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
+const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
+const coords = new Map<string, number[]>();
+/** Ped → (Hash → Munition) */
+const pedWeapons = new Map<number, Map<number, number>>();
+const selected = new Map<number, number>();
+let clock = Date.now();
+
+const hashOf = (s: string) => {
+  let h = 0;
+  for (const ch of s.toUpperCase()) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0;
+  return h;
+};
+const pw = (ped: number) => pedWeapons.get(ped) ?? pedWeapons.set(ped, new Map()).get(ped)!;
+
+const g = globalThis as Record<string, unknown>;
+Object.assign(g, {
+  on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
+  GetConvar: (_n: string, fb: string) => fb,
+  GetPlayerPed: (src: string) => Number(src),
+  GetPlayerName: () => 'Anzeige',
+  GetPlayerPing: () => 30,
+  GetEntityHealth: () => 200,
+  GetVehiclePedIsIn: () => 0,
+  GetEntityCoords: (ped: number) => coords.get(String(ped)) ?? [0, 0, 0],
+  GetPlayerRoutingBucket: () => 0,
+  DropPlayer: () => undefined,
+  GetHashKey: hashOf,
+  GiveWeaponToPed: (ped: number, h: number, ammo: number) => pw(ped).set(h, (pw(ped).get(h) ?? 0) + ammo),
+  SetPedAmmo: (ped: number, h: number, ammo: number) => pw(ped).set(h, ammo),
+  RemoveWeaponFromPed: (ped: number, h: number) => pw(ped).delete(h),
+  RemoveAllPedWeapons: (ped: number) => pw(ped).clear(),
+  SetCurrentPedWeapon: (ped: number, h: number) => selected.set(ped, h),
+  GetSelectedPedWeapon: (ped: number) => selected.get(ped) ?? hashOf('WEAPON_UNARMED'),
+  Player: () => ({ state: { set: () => undefined } }),
+  source: 0,
+});
+
+const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+let weaponRows: Row[] = [];
+const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> } = {
+  async query<T extends Row = Row>(sql: string): Promise<T[]> {
+    return (sql.includes('character_weapons') ? weaponRows : []) as T[];
+  },
+  async execute(sql: string, params: readonly SqlParam[] = []) {
+    executed.push({ sql, params });
+    return { affectedRows: 1, insertId: 1 };
+  },
+  async transaction(fn) {
+    executed.push({ sql: 'BEGIN', params: [] });
+    const r = await fn(fakeDb);
+    executed.push({ sql: 'COMMIT', params: [] });
+    return r;
+  },
+};
+
+type Ch = import('../src/server/character/character').Character;
+let a: Ch;
+let b: Ch;
+let W: typeof import('../src/server/weapons');
+const H = (name: string) => hashOf(`WEAPON_${name}`);
+const to = (src: number, name: string) => emitted.filter((e) => e.target === src && e.name === name);
+const notes = (src: number) => to(src, 'notification_send').map((e) => JSON.parse(String(e.args[0])) as { text: string });
+async function fire(src: number, name: string, ...args: unknown[]) {
+  g.source = src;
+  for (const h of handlers.get(name) ?? []) await h(...args);
+}
+const hold = (c: Ch, name: string) => selected.set(c.player.ped, H(name));
+
+beforeAll(async () => {
+  (await import('../src/server/core/db')).setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  (await import('../src/server/inventory/catalog')).setItemCatalog([
+    { itemID: 11, name: 'Assault Rifle', type_id: 3, value_one: 'Assaultrifle', value_two: '0' },
+    { itemID: 13, name: 'Pistol', type_id: 3, value_one: 'Pistol', value_two: '0' },
+    { itemID: 17, name: 'Assault Rifle Munition', type_id: 4, value_one: 'Assaultrifle', value_two: '30', weight: 0.1 },
+    { itemID: 21, name: 'Pistol Munition', type_id: 4, value_one: 'Pistol', value_two: '12', weight: 0.1 },
+    { itemID: 36, name: 'Pumpshotgun Munition', type_id: 4, weight: 0.1 },
+    { itemID: 68, name: 'Molotov', type_id: 3, value_one: 'Molotov', value_two: '1', value_three: '1' },
+    { itemID: 90, name: 'Beamten Pistole', type_id: 3, value_one: 'Pistol', value_two: '0' },
+  ]);
+  W = await import('../src/server/weapons');
+  const chars = await import('../src/server/character/character');
+  const { players } = await import('../src/server/core/player');
+  (await import('../src/server/inventory')).registerInventory();
+  W.registerWeapons();
+  const mk = (src: number, first: string): Ch => {
+    const p = players.get(src);
+    p.accountId = src * 10;
+    p.accountName = 'Acc' + src;
+    const c = new chars.Character(p, p.accountId, src * 100);
+    c.firstname = first;
+    c.lastname = 'Test';
+    c.loaded = true;
+    chars.characters.set(p.accountId, c);
+    return c;
+  };
+  a = mk(1, 'Anna');
+  b = mk(2, 'Ben');
+});
+beforeEach(() => {
+  clock += 60_000;
+  vi.useFakeTimers({ now: clock });
+  emitted.length = 0;
+  executed.length = 0;
+  weaponRows = [];
+  for (const c of [a, b]) {
+    Object.assign(c, { duty: false, specialduty: false, fractionId: 0, fracRank: 0, level: 5, itemUse: false, dead: false, cuffed: false, policeCuffed: false, deathTime: 0, animation: false, fracFight: false, inPaintball: false, dropGun: false });
+    c.inv.removeItems();
+    c.weapons.active = new Map();
+    for (const s of Object.values(c.weapons.sets)) s.clear();
+    pw(c.player.ped).clear();
+    selected.delete(c.player.ped);
+    c.player.data.set('adminlevel', 0);
+  }
+  coords.set('1', [0, 0, 0]);
+  coords.set('2', [1, 0, 0]);
+});
+afterEach(() => vi.useRealTimers());
+
+describe('Laden, Ausrüsten, Speichern', () => {
+  it('lädt drei Sätze und rüstet den zum Dienststatus passenden aus', async () => {
+    weaponRows = [
+      { weaponHash: 'Pistol', amount: 24, isDuty: 0, isSpecialDuty: 0 },
+      { weaponHash: 'Pistol', amount: 60, isDuty: 1, isSpecialDuty: 0 },
+      { weaponHash: 'Carbinerifle', amount: 90, isDuty: 1, isSpecialDuty: 0 },
+    ];
+    a.duty = true;
+    await a.weapons.load(fakeDb);
+    a.weapons.giveAll();
+    expect([...a.weapons.active.keys()]).toEqual(['Pistol', 'Carbinerifle']);
+    expect(pw(1).get(H('PISTOL'))).toBe(60);
+    expect(selected.get(1)).toBe(H('UNARMED'));
+    expect(a.weapons.sets.normal.get('Pistol')!.ammo).toBe(24);
+  });
+
+  it('speichert nur nach Änderungen, alle Sätze in einer Transaktion (DB-10: gleiche Waffe in zwei Sätzen)', async () => {
+    weaponRows = [{ weaponHash: 'Pistol', amount: 24, isDuty: 0, isSpecialDuty: 0 }];
+    await a.weapons.load(fakeDb);
+    await a.saveStats(fakeDb);
+    expect(executed.some((e) => e.sql.includes('character_weapons'))).toBe(false);
+    a.weapons.sets.duty.set('Pistol', { ammo: 60 });
+    a.weapons.giveGun('Pistol', 12, true);
+    await a.saveStats(fakeDb);
+    const w = executed.filter((e) => e.sql.includes('character_weapons') || e.sql === 'BEGIN' || e.sql === 'COMMIT');
+    expect(w.map((e) => e.sql.split(' ')[0])).toEqual(['BEGIN', 'DELETE', 'INSERT', 'INSERT', 'COMMIT']);
+    expect(w[2]!.params).toEqual([100, 'Pistol', 36, 0, 0]);
+    expect(w[3]!.params).toEqual([100, 'Pistol', 60, 1, 0]);
+  });
+
+  it('Munition vom Client sinkt nur; über Server-Stand + 50 ist Manipulation; Schüsse werden gezählt', async () => {
+    a.weapons.giveGun('Pistol', 30, false);
+    const { bulletCounter } = await import('../src/server/weapons/character-weapons');
+    const before = bulletCounter.value;
+    expect(a.weapons.reportAmmo('Pistol', 25)).toBe(5);
+    expect(a.weapons.reportAmmo('Pistol', 70)).toBe(0);
+    expect(a.weapons.ammo('Pistol')).toBe(25);
+    expect(a.weapons.reportAmmo('Pistol', 80)).toBe('cheat');
+    expect(bulletCounter.value - before).toBe(5);
+  });
+});
+
+describe('Waffenwechsel (PlayerSwitchWeapon)', () => {
+  it('nicht besessene Waffe wird entfernt', async () => {
+    pw(1).set(H('PISTOL'), 50);
+    hold(a, 'PISTOL');
+    await fire(1, 'iv:weapon:switch', H('UNARMED'), H('PISTOL'), -1, 50);
+    expect(pw(1).has(H('PISTOL'))).toBe(false);
+    expect(selected.get(1)).toBe(H('UNARMED'));
+  });
+
+  it('eigene Schusswaffe: Munition auf Server-Stand, switch_weapon true; Nahkampf → false', async () => {
+    a.weapons.giveGun('Pistol', 30, false);
+    a.weapons.giveGun('Bat', 0, false);
+    hold(a, 'PISTOL');
+    await fire(1, 'iv:weapon:switch', H('UNARMED'), H('PISTOL'), -1, 30);
+    expect(to(1, 'switch_weapon').at(-1)!.args).toEqual([true]);
+    hold(a, 'BAT');
+    await fire(1, 'iv:weapon:switch', H('PISTOL'), H('BAT'), 22, 0);
+    expect(to(1, 'switch_weapon').at(-1)!.args).toEqual([false]);
+    expect(a.weapons.ammo('Pistol')).toBe(22);
+  });
+
+  it('verbotene Waffe → Systembann; Adminlevel 7 nicht', async () => {
+    hold(a, 'RPG');
+    await fire(1, 'iv:weapon:switch', H('UNARMED'), H('RPG'), -1, 1);
+    expect(executed.find((e) => e.sql.includes('`banned` = 1'))!.params).toEqual([10]);
+    expect(executed.find((e) => e.sql.includes('log_acp'))!.params).toEqual([10, 'Unallowed Weapon']);
+    executed.length = 0;
+    clock += 60_000;
+    vi.setSystemTime(clock);
+    b.player.data.set('adminlevel', 7);
+    hold(b, 'RPG');
+    await fire(2, 'iv:weapon:switch', H('UNARMED'), H('RPG'), -1, 1);
+    expect(executed.some((e) => e.sql.includes('banned'))).toBe(false);
+  });
+
+  it('gemeldeter Wechsel, den der Server nicht sieht, wird ignoriert', async () => {
+    await fire(1, 'iv:weapon:switch', H('UNARMED'), H('RPG'), -1, 1);
+    expect(executed.some((e) => e.sql.includes('banned'))).toBe(false);
+  });
+
+  it('Server-Kontrolle erkennt Waffen auch ohne Client-Meldung', async () => {
+    pw(1).set(H('PISTOL'), 50);
+    hold(a, 'PISTOL');
+    await W.checkWeapons();
+    expect(pw(1).has(H('PISTOL'))).toBe(false);
+  });
+});
+
+describe('Einpacken, Fallenlassen', () => {
+  it('Assault Rifle mit 95 Schuss → Waffe + 3 Magazine', async () => {
+    a.weapons.giveGun('Assaultrifle', 95, false);
+    hold(a, 'ASSAULTRIFLE');
+    await fire(1, 'inventory_packgun');
+    expect([a.inv.getItemAmount(11), a.inv.getItemAmount(17), a.weapons.has('Assaultrifle')]).toEqual([1, 3, false]);
+    expect(executed.find((e) => e.sql.includes('log_packgun'))!.params).toEqual([100, 'Assaultrifle']);
+  });
+
+  it('SEC-29: im Dienst nur die Staatsversion, nie beide', async () => {
+    a.duty = true;
+    a.weapons.giveGun('Carbinerifle', 60, false);
+    hold(a, 'CARBINERIFLE');
+    await W.packGun(a);
+    expect([a.inv.getItemAmount(322), a.inv.getItemAmount(338), a.inv.getItemAmount(260), a.inv.getItemAmount(268)]).toEqual([1, 2, 0, 0]);
+  });
+
+  it('BUG-36: Pumpshotgun-Magazine zu je 8; Molotov als Stückzahl; Combat Pistol nur ohne Fraktion', async () => {
+    a.weapons.giveGun('Pumpshotgun', 16, false);
+    hold(a, 'PUMPSHOTGUN');
+    await W.packGun(a);
+    expect(a.inv.getItemAmount(36)).toBe(2);
+    a.weapons.giveGun('Molotov', 3, false);
+    hold(a, 'MOLOTOV');
+    await W.packGun(a);
+    expect(a.inv.getItemAmount(68)).toBe(3);
+    a.fractionId = 5;
+    a.weapons.giveGun('Combatpistol', 12, false);
+    hold(a, 'COMBATPISTOL');
+    expect(await W.packGun(a)).toBe(false);
+    expect(a.weapons.has('Combatpistol')).toBe(true);
+  });
+
+  it('Fallenlassen entfernt die Waffe in der Hand, 2 s Sperre', async () => {
+    a.weapons.giveGun('Pistol', 12, false);
+    a.weapons.giveGun('Bat', 0, false);
+    hold(a, 'PISTOL');
+    await fire(1, 'inventory_dropgun');
+    expect(a.weapons.has('Pistol')).toBe(false);
+    hold(a, 'BAT');
+    await fire(1, 'inventory_dropgun');
+    expect(a.weapons.has('Bat')).toBe(true);
+    await vi.advanceTimersByTimeAsync(2000);
+    await fire(1, 'inventory_dropgun');
+    expect(a.weapons.has('Bat')).toBe(false);
+  });
+});
+
+describe('Beschlagnahmen (inventory_removeGuns)', () => {
+  it('Beamter ab Rang 3: Waffen weg, Glückswurf ins LSPD-Lager', async () => {
+    Object.assign(a, { fractionId: 2, fracRank: 3 });
+    b.cuffed = true;
+    b.weapons.giveGun('Assaultrifle', 30, false);
+    b.weapons.giveGun('Pistol', 12, false);
+    await W.removeGuns(a, b, () => 0.99);
+    expect(b.weapons.active.size).toBe(0);
+    expect(executed.find((e) => e.sql.includes('fraction_inventory'))!.params).toEqual([2, 11, 1]);
+    expect(notes(2).at(-1)!.text).toBe('Deine Waffen wurden beschlagnahmt!');
+  });
+
+  it('nicht gefesselt, zu weit weg (SEC-30) oder schon verstorben: nichts', async () => {
+    Object.assign(a, { fractionId: 2, fracRank: 3 });
+    b.weapons.giveGun('Pistol', 12, false);
+    await W.removeGuns(a, b);
+    b.cuffed = true;
+    coords.set('2', [20, 0, 0]);
+    await W.removeGuns(a, b);
+    expect(notes(1).at(-1)!.text).toBe('Du bist zu weit entfernt!');
+    coords.set('2', [1, 0, 0]);
+    Object.assign(b, { cuffed: false, dead: true, deathTime: 0 });
+    await W.removeGuns(a, b);
+    expect(notes(1).at(-1)!.text).toBe('Die Person ist bereits verstorben!');
+    expect(b.weapons.has('Pistol')).toBe(true);
+  });
+
+  it('Gangmitglied (ab Fraktion 11) darf nur Beamten entwaffnen', async () => {
+    a.fractionId = 12;
+    b.cuffed = true;
+    b.weapons.giveGun('Pistol', 12, false);
+    await W.removeGuns(a, b);
+    expect(b.weapons.has('Pistol')).toBe(true);
+    b.fractionId = 3;
+    await W.removeGuns(a, b);
+    expect(b.weapons.has('Pistol')).toBe(false);
+  });
+});
+
+describe('Waffen- und Munitions-Items', () => {
+  it('Waffen-Item rüstet aus (ab Level 3), zweites Mal: bereits ausgerüstet', async () => {
+    a.inv.addItem(13, 2);
+    a.level = 2;
+    await fire(1, 'inventory_useItem', 13);
+    expect(a.weapons.has('Pistol')).toBe(false);
+    a.level = 3;
+    await fire(1, 'inventory_useItem', 13);
+    expect([a.weapons.has('Pistol'), a.inv.getItemAmount(13)]).toEqual([true, 1]);
+    await fire(1, 'inventory_useItem', 13);
+    expect(notes(1).at(-1)!.text).toBe('Du hast die Waffe bereits ausgerüstet!');
+  });
+
+  it('Beamten-Waffe nur im Dienst', async () => {
+    a.inv.addItem(90, 1);
+    await fire(1, 'inventory_useItem', 90);
+    expect(notes(1).at(-1)!.text).toBe('Diesen Gegenstand dürfen nur Beamte im Dienst benutzen!');
+  });
+
+  it('Molotov: nach 5 s value_three Stück, bei vorhandener Waffe dazu', async () => {
+    a.inv.addItem(68, 2);
+    await fire(1, 'inventory_useItem', 68);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(a.weapons.ammo('Molotov')).toBe(1);
+    await vi.advanceTimersByTimeAsync(5000);
+    await fire(1, 'inventory_useItem', 68);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect([a.weapons.ammo('Molotov'), a.inv.hasItem(68)]).toEqual([2, false]);
+  });
+
+  it('Munition: ganzer Stapel, 1 s je Packung; ohne Waffe Meldung', async () => {
+    a.inv.addItem(21, 2);
+    await fire(1, 'inventory_useItem', 21);
+    expect(notes(1).at(-1)!.text).toBe('Du hast die Waffe nicht!');
+    a.weapons.giveGun('Pistol', 5, false);
+    await fire(1, 'inventory_useItem', 21);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect([a.weapons.ammo('Pistol'), a.inv.hasItem(21), pw(1).get(H('PISTOL'))]).toEqual([29, false, 29]);
+    expect(notes(1).at(-1)!.text).toBe('Munition benutzt!');
+  });
+});

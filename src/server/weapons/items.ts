@@ -1,0 +1,106 @@
+import { playAnimation } from '../character/animation';
+import type { Character } from '../character/character';
+import { logItemUse } from '../core/gamelog';
+import { notify } from '../core/notify';
+import { isConnected } from '../core/player';
+import { ItemType, type ItemDef } from '../inventory/catalog';
+import { canStartUse, startTimedUse } from '../inventory/use/common';
+import { parseIntValue } from '../inventory/use/food';
+import { registerItemType } from '../inventory/use/registry';
+import { WEAPON_NAMES } from './hashes';
+
+/** Waffen (Typ 3, ItemWeapon.cs) und Munition (Typ 4, ItemAmmunation.cs). */
+const MIN_LEVEL = 3;
+const KNOWN = new Set<string>(WEAPON_NAMES);
+
+/** Enum.Parse(WeaponHash, value_one); ungültig → null (Bestand: Ausnahme in der Konsole) */
+function weaponOf(item: ItemDef): string | null {
+  const name = item.value_one.trim();
+  return KNOWN.has(name) ? name : null;
+}
+
+const isOfficerItem = (item: ItemDef) => item.name.includes('Beamten');
+const alive = (c: Character) => !c.dead || c.player.health > 0; // Bestand: „!dead || Health > 0“
+
+export function useWeaponItem(c: Character, item: ItemDef): void {
+  const p = c.player;
+  if (!canStartUse(c) || !c.inv.hasItem(item.itemID)) return;
+  if (isOfficerItem(item) && !c.duty) {
+    notify(p, 'red', 'Inventar', 'Diesen Gegenstand dürfen nur Beamte im Dienst benutzen!');
+    return;
+  }
+  const weapon = weaponOf(item);
+  if (weapon === null) return;
+  if (weapon === 'Knuckle') {
+    notify(p, 'red', 'Fehlercode', `#4-${item.itemID}`);
+    return;
+  }
+  const has = c.weapons.has(weapon);
+  if (item.value_two === '1') {
+    // Wurfwaffen (Molotov, Schneeball): Menge = value_three, bei vorhandener Waffe dazu
+    if (c.level < MIN_LEVEL) return;
+    logItemUse(c.characterId, item.itemID);
+    c.itemUse = true;
+    const ms = has ? 6 : 10_000; // Bestand: Animation 6 ms bzw. 10 s, Abschluss immer nach 5 s
+    playAnimation(c, 'amb@medic@standing@kneel@base', 'base', { flag: 49, duration: ms, freeze: true });
+    p.triggerEvent('progress_visible', true);
+    p.triggerEvent('progress_value', has ? 6 : 10);
+    setTimeout(() => {
+      if (!isConnected(p) || !alive(c)) return;
+      c.inv.consumeOne(item.itemID);
+      c.weapons.giveGun(weapon, parseIntValue(item.value_three, 0), has);
+      notify(p, 'green', 'Inventar', 'Gegenstand benutzt!');
+      c.itemUse = false;
+      p.triggerEvent('progress_visible', false);
+    }, 5000);
+    return;
+  }
+  if (has) {
+    notify(p, 'red', 'Inventar', 'Du hast die Waffe bereits ausgerüstet!');
+    return;
+  }
+  if (c.level < MIN_LEVEL) return;
+  logItemUse(c.characterId, item.itemID);
+  if (!alive(c)) return;
+  c.inv.consumeOne(item.itemID);
+  c.weapons.giveGun(weapon, 0, false);
+  notify(p, 'green', 'Inventar', 'Gegenstand benutzt!');
+}
+
+export function useAmmoItem(c: Character, item: ItemDef): void {
+  const p = c.player;
+  if (!canStartUse(c) || !c.inv.hasItem(item.itemID)) return;
+  if (isOfficerItem(item) && !c.duty) {
+    notify(p, 'red', 'Inventar', 'Diese Munition dürfen nur Beamte im Dienst benutzen!');
+    return;
+  }
+  const weapon = weaponOf(item);
+  if (weapon === null || weapon === 'Knuckle') return;
+  if (!c.weapons.has(weapon)) {
+    notify(p, 'red', 'Inventar', 'Du hast die Waffe nicht!');
+    return;
+  }
+  // Ganzer Stapel auf einmal, 1 s je Packung (Bestand)
+  const packs = c.inv.getItemAmount(item.itemID);
+  startTimedUse(c, item.itemID, {
+    dict: 'weapons@pistol_1h@gang_str',
+    anim: 'reload_aim',
+    flag: 9,
+    ms: packs * 1000,
+    freeze: true,
+    keepWeapon: true,
+    done: () => {
+      const n = c.inv.getItemAmount(item.itemID);
+      c.weapons.giveAmmo(weapon, n * parseIntValue(item.value_two, 0));
+      c.inv.removeItem(item.itemID);
+      notify(p, 'green', 'Inventar', 'Munition benutzt!');
+      c.itemUse = false;
+      p.triggerEvent('progress_visible', false);
+    },
+  });
+}
+
+export function registerWeaponItems(): void {
+  registerItemType(ItemType.Weapon, (_p, c, item) => useWeaponItem(c, item));
+  registerItemType(ItemType.Ammunition, (_p, c, item) => useAmmoItem(c, item));
+}

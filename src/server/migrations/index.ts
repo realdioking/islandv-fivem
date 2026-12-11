@@ -132,4 +132,29 @@ const v004: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004];
+/**
+ * V005 (DB-10): character_weapons hatte UNIQUE (character_id, weaponHash). SaveWeaponsToDatabase legt dieselbe Waffe
+ * aber getrennt für Zivil, Dienst und Spezialdienst an – sobald eine Waffe in zwei Sätzen lag, scheiterte die ganze
+ * Speichertransaktion und kein Munitionsstand wurde mehr gespeichert. Schlüssel um isDuty/isSpecialDuty erweitert.
+ * Nur Lockerung: keine Zeile wird verändert oder gelöscht.
+ */
+const v005: Migration = {
+  version: 5,
+  name: 'character_weapons_key',
+  async up(ctx) {
+    if (!(await ctx.tableExists('character_weapons'))) return;
+    const cols = await ctx.db.query<{ c: string }>(
+      "SELECT COLUMN_NAME AS c FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'character_weapons' AND INDEX_NAME = 'character_id' ORDER BY SEQ_IN_INDEX",
+    );
+    const current = cols.map((r) => String(r.c));
+    if (current.join(',') === 'character_id,weaponHash,isDuty,isSpecialDuty') return;
+    await ctx.db.execute(
+      current.length
+        ? 'ALTER TABLE `character_weapons` DROP INDEX `character_id`, ADD UNIQUE KEY `character_id` (`character_id`, `weaponHash`, `isDuty`, `isSpecialDuty`)'
+        : 'ALTER TABLE `character_weapons` ADD UNIQUE KEY `character_id` (`character_id`, `weaponHash`, `isDuty`, `isSpecialDuty`)',
+    );
+    ctx.log('character_weapons: eindeutiger Schlüssel um isDuty/isSpecialDuty erweitert');
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005];

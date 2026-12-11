@@ -16,6 +16,7 @@ import { registerAdminSystem } from './admin';
 import { registerStateBagGuard } from './core/statebag-guard';
 import { registerWorldEntities } from './core/world-entities';
 import { loadItemCatalog, registerInventory } from './inventory';
+import { registerWeapons } from './weapons';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -46,6 +47,7 @@ async function start(): Promise<void> {
   registerKeypress();
   registerAdminSystem();
   registerInventory();
+  registerWeapons();
 
   on('playerJoining', () => {
     players.get(source);

@@ -53,7 +53,7 @@ describe('Migrationen', () => {
 
   it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
     const db = dumpLike();
-    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4]);
+    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4, 5]);
     expect(db.tables.get('account')!.cols.has('password_v2')).toBe(true);
     expect(db.tables.get('character_weapons')!.cols.has('isDuty')).toBe(true);
     expect(db.tables.has('fraction_laboratory_legacy')).toBe(true);
@@ -134,5 +134,32 @@ describe('V004 Fingerabdruck-Spalten', () => {
   it('bricht bei vorhandenen Werten ohne Freigabe ab', async () => {
     await expect(run(2, false)).rejects.toThrow(/2 Werte/);
     expect(await run(2, true)).toHaveLength(2);
+  });
+});
+
+describe('V005 Waffen-Schlüssel', () => {
+  const v005 = MIGRATIONS.find((m) => m.version === 5)!;
+  const run = async (cols: string[]) => {
+    const executed: string[] = [];
+    const db: Queryable = {
+      async query<T extends Row = Row>(): Promise<T[]> {
+        return cols.map((c) => ({ c })) as unknown as T[];
+      },
+      async execute(sql: string) {
+        executed.push(sql);
+        return { affectedRows: 0, insertId: 0 };
+      },
+    };
+    await v005.up({ db, allowStructural: false, log: () => undefined, tableExists: async () => true, columnExists: async () => true, rowCount: async () => 0, addColumnIfMissing: async () => false });
+    return executed;
+  };
+
+  it('erweitert den alten Schlüssel um isDuty/isSpecialDuty, ohne Daten anzufassen', async () => {
+    const executed = await run(['character_id', 'weaponHash']);
+    expect(executed).toEqual(['ALTER TABLE `character_weapons` DROP INDEX `character_id`, ADD UNIQUE KEY `character_id` (`character_id`, `weaponHash`, `isDuty`, `isSpecialDuty`)']);
+  });
+
+  it('ist idempotent', async () => {
+    expect(await run(['character_id', 'weaponHash', 'isDuty', 'isSpecialDuty'])).toEqual([]);
   });
 });

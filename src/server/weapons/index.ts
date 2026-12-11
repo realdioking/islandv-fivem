@@ -1,0 +1,275 @@
+import { arg } from '../../shared/validation';
+import { anticheatLog, notifyTeam, systemBan } from '../admin/anticheat';
+import { playAnimation } from '../character/animation';
+import { characterOf, characters, type Character } from '../character/character';
+import { db } from '../core/db';
+import { onClient } from '../core/events';
+import { logBullets, logPackgun } from '../core/gamelog';
+import { hooks } from '../core/hooks';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import { adminLevel } from '../core/permissions';
+import { isConnected, type IvPlayer } from '../core/player';
+import { every } from '../core/timers';
+import { addFractionItem } from '../fraction/storage';
+import { refreshInventory } from '../inventory';
+import { InvSlot } from '../inventory/character-inventory';
+import { registerWeaponItems } from './items';
+import { bulletCounter } from './character-weapons';
+import { FORBIDDEN_WEAPONS, MELEE_WEAPONS, weaponHash, weaponName } from './hashes';
+import { packEntry } from './pack';
+
+/**
+ * WEAPON Teil 1 – Waffen der Charaktere (PLY-03 ohne Schadens-/Nahkampfauswertung):
+ * Laden/Speichern, Ausrüsten beim Spawn, Waffenwechsel mit Anti-Cheat (PlayerSwitchWeapon.cs),
+ * Munitionsstand (shootBullets), Fallschirm (player_removeParachute), Einpacken/Fallenlassen/Beschlagnahmen
+ * (inventory_packgun/dropgun/removeGuns), Waffen- und Munitions-Items (ItemWeapon/ItemAmmunation), log_bullets.
+ */
+const log = createLogger('weapons');
+
+const STATE_FRACTIONS = new Set([2, 3, 6, 7]);
+const WEAPON_CHECK_MS = 2000;
+
+const tooLaggy = (p: IvPlayer, limit: number) => GetPlayerPing(String(p.id)) > limit;
+
+/** Was der Spieler gerade in der Hand hat (serverseitig über OneSync, nicht vom Client gemeldet) */
+export function currentWeapon(c: Character): string | undefined {
+  return weaponName(GetSelectedPedWeapon(c.player.ped));
+}
+
+/** Zuletzt gesehene Waffe je Charakter, für Wechsel-Erkennung und Munitionsabgleich */
+const lastWeapon = new Map<number, string>();
+
+/**
+ * PlayerSwitchWeapon. Ausgelöst vom Client-Melder und – falls ein manipulierter Client nichts meldet – von der
+ * serverseitigen Kontrolle alle 2 s.
+ */
+export async function onWeaponSwitch(c: Character, oldName: string | undefined, newName: string | undefined, newAmmo: number | null): Promise<void> {
+  const p = c.player;
+  const lvl = adminLevel(p);
+  lastWeapon.set(c.characterId, newName ?? 'Unarmed');
+  if (newName && FORBIDDEN_WEAPONS.has(newName) && lvl !== 8) {
+    if (lvl !== 7) await banForWeapon(p, c, 'Unallowed Weapon');
+    return;
+  }
+  if (newName === 'Firework' && lvl === 0) {
+    await banForWeapon(p, c, 'Unallowed Weapon');
+    return;
+  }
+  if (c.inPaintball) return;
+  if (!newName || newName === 'Unarmed') {
+    c.weapons.selectUnarmed();
+    p.triggerEvent('switch_weapon', false);
+    return;
+  }
+  if (!c.weapons.has(newName)) {
+    RemoveWeaponFromPed(p.ped, weaponHash(newName));
+    c.weapons.selectUnarmed();
+    return;
+  }
+  void oldName; // Munition der alten Waffe kommt über iv:weapon:ammo
+  if (newAmmo !== null && c.weapons.reportAmmo(newName, newAmmo) === 'cheat') {
+    const text = `${p.accountName ?? ''} als Cheater erkannt! Grund: Ammo Manipulation (${newName}: Client ${newAmmo} / DB ${c.weapons.ammo(newName)})`;
+    notifyTeam('Anti Cheat', text, { onlyToggleChat: false });
+    await systemBan(p, 'Ammo Manipulation');
+    return;
+  }
+  if (!c.fracFight) SetPedAmmo(p.ped, weaponHash(newName), c.weapons.ammo(newName));
+  p.triggerEvent('switch_weapon', !MELEE_WEAPONS.has(newName));
+}
+
+async function banForWeapon(p: IvPlayer, c: Character, reason: string): Promise<void> {
+  notifyTeam('Anti Cheat', `${p.accountName ?? ''} als Cheater erkannt! Grund: ${reason}`);
+  anticheatLog(c, `Verbotene Waffe: ${currentWeapon(c) ?? '?'}`);
+  RemoveAllPedWeapons(p.ped, true);
+  await systemBan(p, reason);
+}
+
+/** inventory_dropgun: Waffe in der Hand fallen lassen (geht verloren, wie im Bestand) */
+export async function dropGun(c: Character): Promise<void> {
+  if (c.dead || c.dropGun) return;
+  const name = currentWeapon(c);
+  if (!name || name === 'Unarmed') return;
+  await c.weapons.remove(db(), name);
+  c.dropGun = true;
+  setTimeout(() => (c.dropGun = false), 2000);
+  playAnimation(c, 'anim@mp_snowball', 'pickup_snowball', { flag: 15, duration: 2000, freeze: true });
+  c.player.triggerEvent('player_working', true);
+  setTimeout(() => c.player.triggerEvent('player_working', false), 2000);
+}
+
+/** Gangwar-Teilnehmer (Var.fractionFight) – meldet das Gangwar-System an */
+export const gangwar = { isParticipant: (_c: Character): boolean => false };
+
+/** inventory_packgun: Waffe in der Hand zurück ins Inventar, Munition als Magazine */
+export async function packGun(c: Character): Promise<boolean> {
+  const p = c.player;
+  if (c.inPaintball) return false;
+  if (gangwar.isParticipant(c)) {
+    anticheatLog(c, `${c.firstname} ${c.lastname}(${p.accountName ?? ''}) hat versucht eine Waffe im Gangwar zu packen!`);
+    return false;
+  }
+  const name = currentWeapon(c);
+  if (!name || !c.weapons.has(name)) return false;
+  logPackgun(c.characterId, name);
+  const entry = packEntry(c, name);
+  if (!entry) return false; // Waffe ohne Item im Bestand (z. B. Combat Pistol außerhalb Fraktion 0): bleibt
+  const ammo = c.weapons.ammo(name);
+  if (entry.ammoAsItems) {
+    if (ammo > 0) c.inv.addItem(entry.item, ammo);
+  } else {
+    c.inv.addItem(entry.item, 1);
+    if (entry.mag) {
+      const n = Math.floor(ammo / entry.mag.size);
+      if (n >= 1) c.inv.addItem(entry.mag.item, c.inv.hasInventorySpace(InvSlot.Main, entry.mag.item, n) ? n : c.inv.getItemLimit(InvSlot.Main, entry.mag.item));
+    }
+  }
+  await c.weapons.remove(db(), name);
+  return true;
+}
+
+/** Wahrscheinlichkeit je beschlagnahmter Waffe, dass sie ins LSPD-Lager (Fraktion 2) geht (Bestand: Next(1,100) > 50) */
+const CONFISCATE: readonly [weapon: string, item: number, onlyBelowFraction30?: boolean][] = [
+  ['Assaultrifle', 11],
+  ['Advancedrifle', 33, true],
+  ['Gusenberg', 35],
+  ['Minigun', 194],
+  ['Microsmg', 196],
+  ['Pumpshotgun', 32],
+  ['Sniperrifle', 195],
+  ['Revolver', 193],
+  ['Combatpdw', 34, true],
+];
+
+/** inventory_removeGuns: Waffen einer gefesselten/toten Person beschlagnahmen */
+export async function removeGuns(c: Character, target: Character, random: () => number = Math.random): Promise<void> {
+  const p = c.player;
+  // SEC-30: der Bestand prüfte keine Entfernung
+  if (target.player === p || p.distanceTo(target.player.position) > 3) {
+    notify(p, 'red', 'Distanz', 'Du bist zu weit entfernt!');
+    return;
+  }
+  if (!(target.cuffed || target.policeCuffed || target.dead)) return;
+  if (STATE_FRACTIONS.has(c.fractionId)) {
+    if (target.deathTime === 0 && target.dead) {
+      notify(p, 'brown', 'Waffen', 'Die Person ist bereits verstorben!');
+      return;
+    }
+    if (c.fracRank < 3) return;
+    for (const [weapon, item, below30] of CONFISCATE) {
+      if (!target.weapons.has(weapon) || (below30 && target.fractionId >= 30)) continue;
+      // Random.Next(1, 100) liefert 1–99; > 50 → 49 von 99 Fällen
+      if (Math.floor(random() * 99) + 1 > 50) await addFractionItem(2, item, 1);
+    }
+  } else if (c.fractionId >= 11) {
+    if (!STATE_FRACTIONS.has(target.fractionId)) return;
+  } else return;
+  await target.weapons.removeAll(db());
+  notify(p, 'brown', 'Waffen', 'Die Waffen wurden entfernt!');
+  notify(target.player, 'brown', 'Waffen', 'Deine Waffen wurden beschlagnahmt!');
+}
+
+/** Serverseitige Kontrolle (alle 2 s): Wechsel, die kein Client gemeldet hat */
+export async function checkWeapons(): Promise<void> {
+  for (const c of characters.values()) {
+    if (!c.loaded || !isConnected(c.player)) continue;
+    const name = currentWeapon(c);
+    const seen = name ?? `#${GetSelectedPedWeapon(c.player.ped)}`;
+    if (seen === lastWeapon.get(c.characterId)) continue;
+    await onWeaponSwitch(c, lastWeapon.get(c.characterId), name, null);
+  }
+}
+
+export function registerWeapons(): void {
+  registerWeaponItems();
+
+  hooks.characterLoaded.add('weapons', async (p) => {
+    const c = characterOf(p);
+    if (c) await c.weapons.load(db());
+  });
+  hooks.characterSpawned.add('weapons', (p) => {
+    const c = characterOf(p);
+    if (!c) return;
+    c.weapons.giveAll();
+    lastWeapon.set(c.characterId, 'Unarmed');
+  });
+  hooks.playerLeaving.add('weapons', (p) => {
+    const c = characterOf(p);
+    if (c) lastWeapon.delete(c.characterId);
+  });
+
+  // Client meldet Wechsel samt Munition der alten und neuen Waffe
+  onClient(
+    'iv:weapon:switch',
+    [arg.int(), arg.int(), arg.int(-1, 100000), arg.int(-1, 100000)] as const,
+    async (p, oldHash, newHash, oldAmmo, newAmmo) => {
+      const c = characterOf(p);
+      if (!c) return;
+      const oldName = weaponName(oldHash);
+      const newName = weaponName(newHash);
+      if (oldName && oldName !== newName && oldAmmo >= 0) c.weapons.reportAmmo(oldName, oldAmmo);
+      // Nur übernehmen, was der Server selbst sieht (sonst wäre der Wechsel frei erfindbar)
+      if (newName !== currentWeapon(c)) return;
+      await onWeaponSwitch(c, oldName, newName, newAmmo >= 0 ? newAmmo : null);
+    },
+    { cost: 1 },
+  );
+
+  // shootBullets → Munitionsstand der Waffe in der Hand (sinkt nur)
+  onClient(
+    'iv:weapon:ammo',
+    [arg.int(), arg.int(0, 100000)] as const,
+    (p, hash, ammo) => {
+      const c = characterOf(p);
+      const name = weaponName(hash);
+      if (!c || !name || name !== currentWeapon(c)) return;
+      if (c.weapons.reportAmmo(name, ammo) === 'cheat') void onWeaponSwitch(c, undefined, name, ammo);
+    },
+    { cost: 1 },
+  );
+
+  // Nach einem Modellwechsel (neuer Ped) die eigenen Waffen erneut ausgeben
+  onClient(
+    'iv:weapon:resync',
+    [],
+    (p) => {
+      const c = characterOf(p);
+      if (c?.loaded) c.weapons.giveAll();
+    },
+    { cost: 5 },
+  );
+
+  onClient('player_removeParachute', [], async (p) => {
+    const c = characterOf(p);
+    if (c?.weapons.has('Parachute')) await c.weapons.remove(db(), 'Parachute', false);
+  });
+
+  onClient('inventory_dropgun', [], async (p) => {
+    if (tooLaggy(p, 120)) return;
+    const c = characterOf(p);
+    if (c) await dropGun(c);
+  });
+
+  onClient('inventory_packgun', [], async (p) => {
+    if (tooLaggy(p, 499) || GetVehiclePedIsIn(p.ped, false) !== 0) return;
+    const c = characterOf(p);
+    if (c && (await packGun(c))) await refreshInventory(p);
+  });
+
+  onClient('inventory_removeGuns', [arg.int()] as const, async (p, accID) => {
+    if (tooLaggy(p, 120)) return;
+    const c = characterOf(p);
+    const target = characters.get(accID);
+    if (c && target) await removeGuns(c, target);
+  });
+
+  // Serverseitige Kontrolle: verbotene oder nicht besessene Waffen auch ohne Client-Meldung erkennen
+  every('weaponCheck', WEAPON_CHECK_MS, checkWeapons);
+
+  // SaveThreads.saveBullets: stündlich (Bestand 61 min) die Schusszahl loggen
+  every('logBullets', 61 * 60 * 1000, () => {
+    logBullets(new Date(), bulletCounter.value);
+    bulletCounter.value = 0;
+  });
+  log.debug('Waffensystem registriert');
+}

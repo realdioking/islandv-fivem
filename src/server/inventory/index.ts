@@ -1,6 +1,7 @@
 import { arg } from '../../shared/validation';
 import { playAnimation, stopAnimation } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
+import { anticheatLog, notifyTeam } from '../admin/anticheat';
 import { hooks } from '../core/hooks';
 import { onClient } from '../core/events';
 import { logItemMove, logItemsGiven, logKeypress } from '../core/gamelog';
@@ -95,7 +96,8 @@ export async function giveItem(p: IvPlayer, c: Character, itemId: number, amount
   if (c.itemUse) {
     // Dupe-Versuch: Teammitglieder mit Teamchat informieren (Bestand)
     const text = `${c.firstname} ${c.lastname}(${p.accountName ?? ''}) hat versucht ${target.firstname} ${target.lastname}(${target.player.accountName ?? ''}) ${amount}x${name} zu geben!`;
-    for (const t of characters.values()) if (Number(t.player.data.get('adminlevel') ?? 0) >= 3 && t.toggleChat) notify(t.player, 'red', 'Dupe', text, 30);
+    notifyTeam('Dupe', text, { color: 'red', seconds: 30 });
+    anticheatLog(c, text);
     return;
   }
   if (c.cuffed || c.policeCuffed) return;

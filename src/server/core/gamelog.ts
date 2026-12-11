@@ -56,3 +56,18 @@ export function logItemMove(charId: number, fromInventory: number, toInventory: 
 export function logItemUse(characterId: number, itemId: number): void {
   fire('INSERT INTO `log_itemuse` (`characterID`, `itemID`) VALUES (?, ?)', [characterId, itemId]);
 }
+
+/** Log.logAnticheat */
+export function logAnticheat(accountId: number, characterId: number, text: string): void {
+  fire('INSERT INTO `log_anticheat` (`accID`, `charID`, `text`) VALUES (?, ?, ?)', [accountId, characterId, text]);
+}
+
+/** Log.logPackgun */
+export function logPackgun(characterId: number, weapon: string): void {
+  fire('INSERT INTO `log_packgun` (`characterID`, `weapon`) VALUES (?, ?)', [characterId, weapon]);
+}
+
+/** SaveThreads.saveBullets: abgegebene Schüsse je Stunde */
+export function logBullets(now: Date, bullets: number): void {
+  fire('INSERT INTO `log_bullets` (`day`, `month`, `year`, `hour`, `bullets`) VALUES (?, ?, ?, ?, ?)', [now.getDate(), now.getMonth() + 1, now.getFullYear(), now.getHours(), bullets]);
+}

@@ -1,5 +1,5 @@
 import { CLOTH_SLOTS, FACE_FEATURE_COUNT, overlayColorType, PROP_SLOTS, type Appearance, type Decoration } from '../../shared/appearance';
-import { onEvent } from '../core/events';
+import { callRemote, onEvent } from '../core/events';
 import { loadModel } from '../core/util';
 
 /**
@@ -20,6 +20,8 @@ async function ensureModel(model: number): Promise<number> {
   SetPedDefaultComponentVariation(ped);
   if (health > 0) SetEntityHealth(ped, health);
   SetPedArmour(ped, armor);
+  // Neuer Ped hat keine Waffen mehr: Server gibt die eigenen erneut aus (WEAPON)
+  callRemote('iv:weapon:resync');
   return ped;
 }
 

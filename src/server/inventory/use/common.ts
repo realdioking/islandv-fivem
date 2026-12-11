@@ -16,6 +16,8 @@ export interface TimedUse {
   ms: number;
   /** Bestand: 5. Argument von playAnimation */
   freeze?: boolean;
+  /** Waffe bleibt in der Hand (Munition nachladen) */
+  keepWeapon?: boolean;
   /** Fortschrittsbalken (Standard ja; Zigarette ohne) */
   progress?: boolean;
   /** Läuft nach Ablauf, wenn die Benutzung nicht abgebrochen wurde */
@@ -35,7 +37,7 @@ export function startTimedUse(c: Character, itemId: number, use: TimedUse): void
   c.itemUse = true;
   c.task += 1;
   const task = c.task;
-  playAnimation(c, use.dict, use.anim, { flag: use.flag ?? 49, duration: use.ms, freeze: use.freeze ?? false });
+  playAnimation(c, use.dict, use.anim, { flag: use.flag ?? 49, duration: use.ms, freeze: use.freeze ?? false, keepWeapon: use.keepWeapon ?? false });
   if (use.progress !== false) {
     p.triggerEvent('progress_visible', true);
     p.triggerEvent('progress_value', use.ms / 1000);
