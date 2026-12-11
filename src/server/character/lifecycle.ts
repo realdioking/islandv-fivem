@@ -33,6 +33,7 @@ async function loadCharacter(p: IvPlayer, charId: number): Promise<Character | n
   const c = new Character(p, accId, charId);
   if (!(await c.loadFromDb(db()))) return null;
   c.skin = await loadAppearance(db(), charId, c.gender);
+  await c.inv.load(db());
   // Während des Ladens getrennt → keinen verwaisten Charakter anlegen.
   if (!isConnected(p) || p.accountId !== accId) return null;
   characters.set(accId, c);

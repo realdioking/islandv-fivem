@@ -1,0 +1,126 @@
+import { db, type Queryable } from '../core/db';
+import { createLogger } from '../core/logger';
+import { itemDef } from './catalog';
+
+/**
+ * Ein Item-Behälter (ersetzt die vielen Dictionary<int, InventoryItemData> im Bestand: Tasche, Rucksack,
+ * Fraktionslager, Kofferraum, Haus, Spind …). Gewicht und Mengen werden hier einmal berechnet statt in jeder
+ * Klasse kopiert. Nur ganze, positive Mengen; Menge 0 entfernt den Eintrag.
+ */
+export class ItemBag {
+  protected readonly entries = new Map<number, number>();
+
+  amount(itemId: number): number {
+    return this.entries.get(itemId) ?? 0;
+  }
+  has(itemId: number): boolean {
+    return this.entries.has(itemId);
+  }
+  /** Einträge in Einfügereihenfolge (wie Dictionary im Bestand) */
+  list(): [itemId: number, amount: number][] {
+    return [...this.entries];
+  }
+  get size(): number {
+    return this.entries.size;
+  }
+  /** Summe Menge × Gewicht; Items ohne Katalogeintrag zählen nicht (wie im Bestand). */
+  weight(): number {
+    let w = 0;
+    for (const [id, n] of this.entries) w += n * (itemDef(id)?.weight ?? 0);
+    return w;
+  }
+  /** Setzt die Menge direkt (Laden aus der DB). */
+  load(itemId: number, amount: number): void {
+    if (amount > 0) this.entries.set(itemId, amount);
+  }
+  add(itemId: number, amount: number): void {
+    if (!Number.isInteger(amount) || amount <= 0) return;
+    this.entries.set(itemId, this.amount(itemId) + amount);
+    this.changed(itemId);
+  }
+  /** Nimmt bis zu `amount` heraus und liefert die tatsächlich entnommene Menge. */
+  take(itemId: number, amount: number): number {
+    const have = this.amount(itemId);
+    if (have <= 0 || amount <= 0) return 0;
+    const taken = Math.min(have, Math.floor(amount));
+    if (have - taken > 0) this.entries.set(itemId, have - taken);
+    else this.entries.delete(itemId);
+    this.changed(itemId);
+    return taken;
+  }
+  remove(itemId: number): void {
+    if (!this.entries.delete(itemId)) return;
+    this.changed(itemId);
+  }
+  clear(): void {
+    this.entries.clear();
+    this.cleared();
+  }
+  protected changed(_itemId: number): void {}
+  protected cleared(): void {}
+}
+
+const log = createLogger('inventory');
+
+/** Erlaubte Tabellen – Namen gehen nie aus Eingaben ins SQL. */
+export const BAG_TABLES = {
+  character: { table: 'character_inventory', owner: 'character_id', item: 'item_ID' },
+  backpack: { table: 'character_backpack_inventory', owner: 'character_id', item: 'item_ID' },
+} as const;
+export type BagTable = keyof typeof BAG_TABLES;
+
+/**
+ * Behälter mit Speicherung. Jede Änderung schreibt den aktuellen Stand genau dieses Items (Upsert bzw. Delete);
+ * die Schreibvorgänge eines Behälters laufen nacheinander, mehrere Änderungen vor dem Schreiben werden zusammengefasst. Der Bestand schrieb bei jeder Änderung alle Items
+ * und ohne Reihenfolge (async void, DB-06) – ein spätes Upsert konnte ein Delete überholen.
+ */
+export class PersistentBag extends ItemBag {
+  private queue: Promise<void> = Promise.resolve();
+  /** Items mit noch nicht geschriebener Änderung – mehrere Änderungen ergeben einen Schreibvorgang. */
+  private readonly pending = new Set<number>();
+
+  constructor(
+    private readonly kind: BagTable,
+    private readonly ownerId: number,
+  ) {
+    super();
+  }
+
+  async loadFrom(q: Queryable): Promise<void> {
+    const t = BAG_TABLES[this.kind];
+    const rows = await q.query(`SELECT \`${t.item}\` AS id, \`amount\` AS n FROM \`${t.table}\` WHERE \`${t.owner}\` = ?`, [this.ownerId]);
+    for (const r of rows) this.load(Number(r.id), Number(r.n));
+  }
+
+  /** Wartet, bis alle anstehenden Schreibvorgänge erledigt sind (Tests, Disconnect). */
+  flush(): Promise<void> {
+    return this.queue;
+  }
+
+  private enqueue(job: () => Promise<unknown>, what: string): void {
+    this.queue = this.queue.then(job).then(
+      () => undefined,
+      (e) => log.error(`${what} (${this.kind} ${this.ownerId}) fehlgeschlagen`, e),
+    );
+  }
+
+  protected override changed(itemId: number): void {
+    if (this.pending.has(itemId)) return;
+    this.pending.add(itemId);
+    const t = BAG_TABLES[this.kind];
+    this.enqueue(() => {
+      this.pending.delete(itemId);
+      const n = this.amount(itemId); // Stand zum Schreibzeitpunkt
+      return n > 0
+        ? db().execute(`INSERT INTO \`${t.table}\` (\`${t.owner}\`, \`${t.item}\`, \`amount\`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE \`amount\` = VALUES(\`amount\`)`, [this.ownerId, itemId, n])
+        : db().execute(`DELETE FROM \`${t.table}\` WHERE \`${t.owner}\` = ? AND \`${t.item}\` = ?`, [this.ownerId, itemId]);
+    }, `Item ${itemId} speichern`);
+  }
+
+  protected override cleared(): void {
+    const t = BAG_TABLES[this.kind];
+    // Spätere Änderungen müssen nach dem Leeren geschrieben werden, nicht von einem früheren Auftrag
+    this.pending.clear();
+    this.enqueue(() => db().execute(`DELETE FROM \`${t.table}\` WHERE \`${t.owner}\` = ?`, [this.ownerId]), 'Behälter leeren');
+  }
+}

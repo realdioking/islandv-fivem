@@ -15,6 +15,7 @@ import { registerKeypress } from './keypress';
 import { registerAdminSystem } from './admin';
 import { registerStateBagGuard } from './core/statebag-guard';
 import { registerWorldEntities } from './core/world-entities';
+import { loadItemCatalog } from './inventory/catalog';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -31,6 +32,9 @@ async function start(): Promise<void> {
   setDb(db);
   const applied = await runMigrations(db, MIGRATIONS, GetConvar('islandv_migrate_structural', 'false') === 'true');
   log.info(applied.length ? `Migrationen angewendet: ${applied.join(', ')}` : 'Datenbankschema aktuell');
+
+  // Lader (Load/*.cs) – vor den Verbindungen, Spieler brauchen die Daten
+  await loadItemCatalog(db);
 
   // Systeme zuerst registrieren: ihre playerDropped-Handler laufen vor dem Entfernen aus dem Register.
   registerStateBagGuard();

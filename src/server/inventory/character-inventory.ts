@@ -1,0 +1,205 @@
+import type { Queryable } from '../core/db';
+import type { IvPlayer } from '../core/player';
+import { itemDef } from './catalog';
+import { PersistentBag } from './bag';
+
+/**
+ * Taschen- und Rucksack-Inventar eines Charakters – Portierung der Item-Methoden aus CharacterHandler.cs
+ * (canAddItem … takeFromAnyInventory). Gleiche Regeln und Grenzen wie im Bestand.
+ */
+export const STANDARD_MAX_INVENTORY_WEIGHT = 10.0;
+/** Gewichts-Taschen: Bonus aufs Hauptinventar, nur eine gleichzeitig */
+export const WEIGHT_BAGS: Readonly<Record<number, number>> = { 23: 5, 24: 10, 25: 15, 26: 20 };
+/** Rucksäcke mit eigenem Inventar, schließen sich gegenseitig aus */
+export const BACKPACKS: Readonly<Record<number, number>> = { 238: 25, 202: 30 };
+
+/** Inventar-Nummern aus hasInventorySpace/getItemLimit */
+export const enum InvSlot {
+  Main = 1,
+  Backpack = 2,
+}
+
+/** Weitere Quellen für takeFromAnyInventory/getTotalItemAmount (z. B. Labor-Inventar, folgt mit FRA). */
+export interface ExtraItemSource {
+  amount(itemId: number): number;
+  take(itemId: number, amount: number): number;
+}
+
+export class CharacterInventory {
+  readonly items: PersistentBag;
+  readonly backpackItems: PersistentBag;
+  readonly extraSources: ExtraItemSource[] = [];
+
+  constructor(
+    private readonly player: IvPlayer,
+    characterId: number,
+  ) {
+    this.items = new PersistentBag('character', characterId);
+    this.backpackItems = new PersistentBag('backpack', characterId);
+  }
+
+  /** loadCharacterItems + loadCharacterBackPackItems */
+  async load(q: Queryable): Promise<void> {
+    await this.items.loadFrom(q);
+    await this.backpackItems.loadFrom(q);
+  }
+
+  async flush(): Promise<void> {
+    await Promise.all([this.items.flush(), this.backpackItems.flush()]);
+  }
+
+  /* ---------- Größen ---------- */
+
+  getMaxInventoryWeight(): number {
+    for (const [id, bonus] of Object.entries(WEIGHT_BAGS)) if (this.hasItem(Number(id))) return STANDARD_MAX_INVENTORY_WEIGHT + bonus;
+    return STANDARD_MAX_INVENTORY_WEIGHT;
+  }
+  getBackPackSize(): number {
+    if (this.hasItem(238)) return BACKPACKS[238]!;
+    if (this.hasItem(202)) return BACKPACKS[202]!;
+    return 0;
+  }
+  hasBackpack(): boolean {
+    return this.hasItem(238) || this.hasItem(202);
+  }
+  getInventoryWeight(): number {
+    return this.items.weight();
+  }
+  getBackpackWeight(): number {
+    return this.backpackItems.weight();
+  }
+
+  /* ---------- Regeln ---------- */
+
+  /** 238 und 202 schließen sich aus; von 23–26 darf insgesamt nur eine Tasche im Hauptinventar sein. */
+  canPossessItemInMain(itemId: number, amount = 1): boolean {
+    if (itemId === 238) return !this.hasItem(202);
+    if (itemId === 202) return !this.hasItem(238);
+    if (itemId in WEIGHT_BAGS) {
+      let current = 0;
+      for (const id of Object.keys(WEIGHT_BAGS)) current += this.getItemAmount(Number(id));
+      current -= this.getItemAmount(itemId);
+      return current + amount <= 1;
+    }
+    return true;
+  }
+  /** Passt ins Hauptinventar oder (falls vorhanden) in den Rucksack. Entspricht auch hasInventoryWeightSelfCheck. */
+  canAddItem(itemId: number, amount: number): boolean {
+    const item = itemDef(itemId);
+    if (!item || !this.canPossessItemInMain(itemId, amount)) return false;
+    if (this.getInventoryWeight() + item.weight * amount <= this.getMaxInventoryWeight()) return true;
+    return this.hasBackpack() && this.getBackpackWeight() + item.weight * amount <= this.getBackPackSize();
+  }
+  hasInventoryWeightSelfCheck(itemId: number, amount = 1): boolean {
+    return this.canAddItem(itemId, amount);
+  }
+  hasInventorySpace(inventory: InvSlot, itemId: number, amount: number): boolean {
+    const add = (itemDef(itemId)?.weight ?? 0) * amount;
+    if (inventory === InvSlot.Main) return this.getInventoryWeight() + add <= this.getMaxInventoryWeight();
+    if (inventory === InvSlot.Backpack) return this.getBackpackWeight() + add <= this.getBackPackSize();
+    return false;
+  }
+  /**
+   * Wie viele Stück noch passen. Gewicht 0: der Bestand teilte durch 0 (int-Überlauf, je nach .NET 0 oder
+   * int.MaxValue) – hier bewusst unbegrenzt (2^31-1).
+   */
+  getItemLimit(inventory: InvSlot, itemId: number): number {
+    const item = itemDef(itemId);
+    if (!item) return 0;
+    const [weight, max] =
+      inventory === InvSlot.Main ? [this.getInventoryWeight(), this.getMaxInventoryWeight()] : inventory === InvSlot.Backpack ? [this.getBackpackWeight(), this.getBackPackSize()] : [0, 0];
+    if (inventory === InvSlot.Backpack && max < 0.01) return 0;
+    if (weight >= max) return 0;
+    if (item.weight <= 0) return 2147483647;
+    return Math.max(0, Math.floor((max - weight) / item.weight));
+  }
+  /** Rucksack darf nicht abgelegt werden, solange etwas darin ist. */
+  isContainerBlockedForDrop(itemId: number): boolean {
+    if (itemId !== 238 && itemId !== 202) return false;
+    return this.getBackpackWeight() >= 0.01;
+  }
+  /** Gewichts-Tasche nur ablegbar, wenn das Inventar danach höchstens 10 kg wiegt. */
+  isWeightBagBlockedForDrop(itemId: number, amount: number, itemWeight: number): boolean {
+    if (!(itemId in WEIGHT_BAGS)) return false;
+    return this.getInventoryWeight() - itemWeight * amount > STANDARD_MAX_INVENTORY_WEIGHT;
+  }
+
+  /* ---------- Abfragen ---------- */
+
+  hasItem(item: number | string): boolean {
+    if (typeof item === 'number') return this.items.has(item);
+    for (const [id] of this.items.list()) if (itemDef(id)?.name === item) return true;
+    return false;
+  }
+  getItemAmount(itemId: number): number {
+    return this.items.amount(itemId);
+  }
+  hasBackpackItem(itemId: number): boolean {
+    return this.backpackItems.has(itemId);
+  }
+  getBackpackItemAmount(itemId: number): number {
+    return this.backpackItems.amount(itemId);
+  }
+  /** Taschen + Rucksack + weitere Quellen (Labor) */
+  getTotalItemAmount(itemId: number): number {
+    return this.getItemAmount(itemId) + this.getBackpackItemAmount(itemId) + this.extraSources.reduce((s, x) => s + x.amount(itemId), 0);
+  }
+
+  /* ---------- Änderungen (jede wird sofort gespeichert) ---------- */
+
+  addItem(itemId: number, amount = 1): void {
+    if (!this.canPossessItemInMain(itemId, amount)) return;
+    this.items.add(itemId, amount);
+  }
+  addBackpackItem(itemId: number, amount: number): void {
+    this.backpackItems.add(itemId, amount);
+  }
+  /** Ins Hauptinventar, sonst in den Rucksack – nur wenn es passt. Liefert, wo es gelandet ist. */
+  addItemSelfSelect(itemId: number, amount: number): 'main' | 'backpack' | null {
+    const item = itemDef(itemId);
+    if (!item || !this.canPossessItemInMain(itemId, amount)) return null;
+    if (this.getInventoryWeight() + item.weight * amount <= this.getMaxInventoryWeight()) {
+      this.items.add(itemId, amount);
+      return 'main';
+    }
+    if (this.hasBackpack() && this.getBackpackWeight() + item.weight * amount <= this.getBackPackSize()) {
+      this.backpackItems.add(itemId, amount);
+      return 'backpack';
+    }
+    return null;
+  }
+  takeItem(itemId: number, amount = 1): void {
+    this.items.take(itemId, amount);
+  }
+  takeBackpackItem(itemId: number, amount = 1): void {
+    this.backpackItems.take(itemId, amount);
+  }
+  removeItem(itemId: number): void {
+    this.items.remove(itemId);
+  }
+  removeBackpackItem(itemId: number): void {
+    this.backpackItems.remove(itemId);
+  }
+  removeItems(): void {
+    this.items.clear();
+  }
+  removeBackpackItems(): void {
+    this.backpackItems.clear();
+  }
+  /** Zuerst Taschen, dann Rucksack, dann weitere Quellen (Loot-Entnahme). */
+  takeFromAnyInventory(itemId: number, amount: number): void {
+    let left = amount;
+    if (left <= 0) return;
+    left -= this.items.take(itemId, left);
+    if (left > 0) left -= this.backpackItems.take(itemId, left);
+    for (const src of this.extraSources) if (left > 0) left -= src.take(itemId, left);
+  }
+  /** CharacterHandler.useItem: ein Stück verbrauchen und dem Client die Benutzung melden. */
+  consumeOne(itemId: number): boolean {
+    if (!this.items.has(itemId)) return false;
+    this.player.triggerEvent('player_itemUse', false);
+    this.items.take(itemId, 1);
+    return true;
+  }
+}
+

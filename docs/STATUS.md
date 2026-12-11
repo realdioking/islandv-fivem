@@ -29,7 +29,7 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 2: AUTH-03)
 | PLY-11 | Laptop (Fraktions- & Verwaltungs-Apps) | Welle 5 | Migration geplant |  |
 | ECO-01 | Bank, ATM & Geldübergabe | Welle 2 | Migration geplant |  |
 | ECO-02 | Zahlungsauswahl & Payment | Welle 2 | Migration geplant |  |
-| ECO-03 | Inventar & Items | Welle 2 | Migration geplant |  |
+| ECO-03 | Inventar & Items | Welle 2 (vorgezogen) | In Bearbeitung | Teil 1 fertig: Item-Katalog `inventory/catalog.ts` (LoadItems, 318 Items, beim Start geladen), Behälter `inventory/bag.ts` (`ItemBag` für alle Lagerarten statt 14 kopierter Dictionaries; `PersistentBag` speichert je Item, nacheinander und zusammengefasst – Bestand schrieb bei jeder Änderung alle Items ohne Reihenfolge, DB-06), Charakter-Inventar `inventory/character-inventory.ts` (alle Item-Methoden aus CharacterHandler: Gewichte, Taschen 23–26, Rucksäcke 238/202, Ablegesperren, takeFromAnyInventory mit Erweiterungsquellen für das Labor), Laden beim Charakterstart. Offen: Teil 2 – InventoryEvent.cs (Öffnen/Verschieben/Benutzen/Ablegen/Geben, 16 Events), Teil 3 – Lagerarten der anderen Systeme (Fraktion, Kofferraum, Haus, Spind, Labor …) melden sich über eine Behälter-Schnittstelle an. Im Spiel nicht ausgeführt. |
 | ECO-04 | Shops, Händler & Ankauf | Welle 2 | Migration geplant |  |
 | ECO-05 | Business-System | Welle 7 | Migration geplant |  |
 | ECO-06 | Jobs, Farming & Fischen | Welle 7 | Migration geplant |  |
@@ -129,6 +129,7 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | 11.12.2026 | Neu: SQL-Prüfung (`npm run test:sql`) – 209 Anweisungen aller Tests gegen Struktur-Kopie von islandv_fivem | 1 Fehler gefunden (BUG-33), behoben → 0 Fehler |
 | 11.12.2026 | Lokaler Server auf Testmodus (`islandv_testserver true`, Sicherung txData/server.cfg.bak-vor-testmodus) | gesetzt |
 | – | ADM-01 Bau-Befehle im Spiel | **nicht ausgeführt** (kein Spieler-Client verfügbar) |
+| 11.12.2026 | ECO-03 Teil 1: `inventory.test.ts` (12), Gesamtlauf, SQL-Prüfung (231 Anweisungen), FXServer-Neustart | 146/146 bestanden, SQL 0 Fehler, „Items wurden geladen (318)“ |
 | 11.12.2026 | UI-01 NativeUI-Brücke: `client/nativeui.test.ts` (2), Gesamtlauf, SQL-Prüfung | 134/134 bestanden, SQL 0 Fehler |
 | 11.12.2026 | Gesamtprüfung: unabhängige Fehlersuche (7 Funde, alle behoben), Umbau nach System-Ordnern, Typprüfung, Build, Rauchtest, Gesamtlauf | 122/122 bestanden |
 | 11.12.2026 | Migration V003 auf islandv_fivem (Sicherung vorher: db-backups/islandv_fivem-account-vor-V003-*.sql) | angewendet, Server ohne Fehler gestartet |

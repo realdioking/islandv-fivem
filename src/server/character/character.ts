@@ -2,6 +2,7 @@ import { defaultAppearance, type Appearance } from '../../shared/appearance';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import type { Queryable, Row } from '../core/db';
 import { logMoney } from '../core/gamelog';
+import { CharacterInventory } from '../inventory/character-inventory';
 import type { IvPlayer, Vec3 } from '../core/player';
 
 /**
@@ -195,11 +196,14 @@ export class Character {
   lastKnownPosition: Vec3 | null = null;
   /** Freie Ablage für Systeme, die noch nicht portiert sind (vermeidet ungetypte Zusatzfelder). */
   readonly ext = new Map<string, unknown>();
+  /** Taschen- und Rucksack-Inventar (INV-01) */
+  readonly inv: CharacterInventory;
 
   constructor(player: IvPlayer, accountId: number, characterId: number) {
     this.player = player;
     this.accountId = accountId;
     this.characterId = characterId;
+    this.inv = new CharacterInventory(player, characterId);
   }
 
   get fullName(): string {
