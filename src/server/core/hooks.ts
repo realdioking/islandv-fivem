@@ -1,0 +1,43 @@
+import { createLogger } from './logger';
+import type { IvPlayer } from './player';
+
+/**
+ * Erweiterungspunkte zwischen Systemen. Ersetzt in RAGE direkte Querverweise
+ * (z. B. PlayerConnected → Doors.setDoor / SpeedCamera.setData / Peds), damit spätere Wellen
+ * sich einhängen können, ohne Auth- oder Charaktercode erneut anzufassen.
+ */
+const log = createLogger('hooks');
+
+type Hook<A extends unknown[]> = (...args: A) => void | Promise<void>;
+
+class HookList<A extends unknown[]> {
+  private readonly list: { name: string; fn: Hook<A> }[] = [];
+  constructor(private readonly label: string) {}
+  add(name: string, fn: Hook<A>): void {
+    this.list.push({ name, fn });
+  }
+  /** Führt alle Hooks nacheinander aus; ein fehlerhafter Hook stoppt die anderen nicht. */
+  async run(...args: A): Promise<void> {
+    for (const h of this.list) {
+      try {
+        await h.fn(...args);
+      } catch (e) {
+        log.error(`Hook ${this.label}/${h.name} fehlgeschlagen`, e);
+      }
+    }
+  }
+  names(): string[] {
+    return this.list.map((h) => h.name);
+  }
+}
+
+export const hooks = {
+  /** Spieler sieht den Login-Bildschirm (RAGE: PlayerConnected nach allen Prüfungen). */
+  loginScreen: new HookList<[IvPlayer]>('loginScreen'),
+  /** Charakter wurde ausgewählt und geladen (RAGE: login_select / CharacterHandler-Konstruktor). */
+  characterLoaded: new HookList<[IvPlayer]>('characterLoaded'),
+  /** Charakter ist gespawnt (RAGE: login_select, 3-s-Task: Adminknast / Checkpoint-Prison). */
+  characterSpawned: new HookList<[IvPlayer]>('characterSpawned'),
+  /** Spieler verlässt den Server, vor dem Speichern (RAGE: PlayerDisconnected). */
+  playerLeaving: new HookList<[IvPlayer]>('playerLeaving'),
+};

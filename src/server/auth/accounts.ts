@@ -1,0 +1,143 @@
+import { formatGermanDateTime, parseDbDate } from '../../shared/datetime';
+import type { Queryable } from '../core/db';
+
+/** Objects/Account.cs + Abfragen aus PlayerConnected/LoginEvent. */
+
+export interface AccountRow {
+  id: number;
+  username: string;
+  password: string | null;
+  password_v2: string | null;
+  adminLevel: number;
+  banned: number | boolean | null;
+  timeban: string | null;
+  fivem_license: string | null;
+}
+
+const ACCOUNT_COLUMNS = '`id`, `username`, `password`, `password_v2`, `adminLevel`, `banned`, `timeban`, `fivem_license`';
+
+/**
+ * Bestand: `WHERE username LIKE @username` – LIKE wertet % und _ als Platzhalter aus.
+ * Hier exakter Vergleich; die Groß-/Kleinschreibung folgt wie bisher der Spalten-Kollation.
+ */
+export async function findAccountByUsername(q: Queryable, username: string): Promise<AccountRow | null> {
+  const rows = await q.query<AccountRow & Record<string, unknown>>(`SELECT ${ACCOUNT_COLUMNS} FROM \`account\` WHERE \`username\` = ? LIMIT 1`, [username]);
+  return rows[0] ?? null;
+}
+
+export async function findAccountByLicense(q: Queryable, license: string): Promise<AccountRow | null> {
+  const rows = await q.query<AccountRow & Record<string, unknown>>(`SELECT ${ACCOUNT_COLUMNS} FROM \`account\` WHERE \`fivem_license\` = ? LIMIT 1`, [license]);
+  return rows[0] ?? null;
+}
+
+/** Ersatz für insertSocialClub/insertSocialClubID: Account beim ersten FiveM-Login an die Rockstar-Lizenz binden. */
+export async function bindLicense(q: Queryable, accountId: number, license: string): Promise<boolean> {
+  const r = await q.execute('UPDATE `account` SET `fivem_license` = ?, `fivem_linked_at` = NOW() WHERE `id` = ? AND `fivem_license` IS NULL', [license, accountId]);
+  return r.affectedRows === 1;
+}
+
+export async function storeNewPasswordHash(q: Queryable, accountId: number, hash: string): Promise<void> {
+  await q.execute('UPDATE `account` SET `password_v2` = ? WHERE `id` = ?', [hash, accountId]);
+}
+
+/** Alle Identifier/Tokens für spätere Bann-/Multiaccount-Prüfungen festhalten (Tabellen aus V001). */
+export async function recordIdentifiers(q: Queryable, accountId: number, identifiers: readonly string[], tokens: readonly string[]): Promise<void> {
+  for (const id of identifiers) {
+    const i = id.indexOf(':');
+    if (i <= 0) continue;
+    const type = id.slice(0, i);
+    const value = id.slice(i + 1);
+    if (type === 'ip' || !value) continue; // IP-Adressen werden bewusst nicht dauerhaft gespeichert.
+    await q.execute(
+      'INSERT INTO `account_identifiers` (`account_id`, `type`, `value`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `last_seen` = NOW()',
+      [accountId, type.slice(0, 16), value.slice(0, 128)],
+    );
+  }
+  for (const t of tokens) {
+    await q.execute('INSERT INTO `account_tokens` (`account_id`, `token`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `last_seen` = NOW()', [accountId, t.slice(0, 128)]);
+  }
+}
+
+export type BanVerdict = { banned: false } | { banned: true; reason: string };
+
+/**
+ * Prüfreihenfolge wie PlayerConnected: zuerst Permabann (checkBanned), dann Zeitbann (checkTimeBanned).
+ * Meldungstexte unverändert übernommen.
+ */
+export function evaluateBan(row: Pick<AccountRow, 'banned' | 'timeban'>, now: Date = new Date()): BanVerdict {
+  if (row.banned === true || Number(row.banned) === 1) return { banned: true, reason: 'Du bist gebannt!' };
+  const until = parseDbDate(row.timeban);
+  if (until && now.getTime() < until.getTime()) {
+    return { banned: true, reason: `Du hast noch einen Bann! Ablauf: ${formatGermanDateTime(until)}` };
+  }
+  return { banned: false };
+}
+
+export interface CharacterListEntry {
+  id: number;
+  name: string;
+  money: number;
+  moneyBank: number;
+  level: number;
+  exp: number;
+  cloth: { component: number; drawable: number; texture: number }[];
+  gender: boolean;
+  skin: {
+    mother: number;
+    father: number;
+    shape: number;
+    skin: number;
+    hairPrimary: number;
+    hairSecondary: number;
+    eyeColor: number;
+  } | null;
+}
+
+/** LoginEvent.login_sendInformation: Charakterliste inkl. Kleidung (getCloth) und Aussehen (getSkin). */
+export async function loadCharacterList(q: Queryable, accountId: number): Promise<CharacterListEntry[]> {
+  const chars = await q.query<{ id: number; firstname: string; lastname: string; moneyHand: number; moneyBank: number; level: number; exp: number; gender: number } & Record<string, unknown>>(
+    'SELECT `id`, `firstname`, `lastname`, `moneyHand`, `moneyBank`, `level`, `exp`, `gender` FROM `characters` WHERE `account_id` = ?',
+    [accountId],
+  );
+  const out: CharacterListEntry[] = [];
+  for (const c of chars) {
+    const cloth = await q.query<{ cloth_slot: number; cloth_drawable: number; cloth_texture: number } & Record<string, unknown>>(
+      'SELECT `cloth_slot`, `cloth_drawable`, `cloth_texture` FROM `character_cloth` WHERE `character_id` = ?',
+      [c.id],
+    );
+    const skins = await q.query<Record<string, unknown>>(
+      'SELECT `mother`, `father`, `shape`, `skin`, `hairPrimary`, `hairSecondary`, `eyeColor` FROM `character_skin` WHERE `character_id` = ?',
+      [c.id],
+    );
+    // Bestand: bei mehreren Zeilen gewinnt die letzte (while(reader.Read()) überschreibt).
+    const s = skins[skins.length - 1];
+    out.push({
+      id: Number(c.id),
+      name: `${c.firstname} ${c.lastname}`,
+      money: Number(c.moneyHand),
+      moneyBank: Number(c.moneyBank),
+      level: Number(c.level),
+      exp: Number(c.exp),
+      cloth: cloth.map((r) => ({ component: Number(r.cloth_slot), drawable: Number(r.cloth_drawable), texture: Number(r.cloth_texture) })),
+      gender: Number(c.gender) === 1,
+      skin: s
+        ? {
+            mother: Number(s.mother),
+            father: Number(s.father),
+            shape: Number(s.shape),
+            skin: Number(s.skin),
+            hairPrimary: Number(s.hairPrimary),
+            hairSecondary: Number(s.hairSecondary),
+            eyeColor: Number(s.eyeColor),
+          }
+        : null,
+    });
+  }
+  return out;
+}
+
+/** Sicherheitsprüfung, die im Bestand fehlte: gehört der Charakter zum eingeloggten Account? */
+export async function characterBelongsToAccount(q: Queryable, characterId: number, accountId: number): Promise<boolean> {
+  const rows = await q.query('SELECT `id` FROM `characters` WHERE `id` = ? AND `account_id` = ? LIMIT 1', [characterId, accountId]);
+  return rows.length === 1;
+}

@@ -1,0 +1,455 @@
+import { parseDbDate, toDbDateTime } from '../../shared/datetime';
+import type { Queryable, Row } from '../core/db';
+import { logMoney } from '../core/gamelog';
+import type { IvPlayer, Vec3 } from '../core/player';
+
+/**
+ * Port des Kerns von Handler/Characters/CharacterHandler.cs (Felder, Laden, Speichern, Geld).
+ * Inventar, Waffen, Kontakte, Chats, Kleidung, Crimes usw. werden mit ihren Systemen portiert
+ * (siehe docs/STATUS.md) und hängen sich über hooks.characterLoaded ein.
+ */
+
+const bool = (v: unknown): boolean => v === true || Number(v) === 1;
+const num = (v: unknown, fallback: number): number => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? fallback : Number(v));
+const str = (v: unknown, fallback: string): string => (v === null || v === undefined ? fallback : String(v));
+const date = (v: unknown): Date | null => parseDbDate(v);
+
+export class Character {
+  // --- Identität ---
+  accountId: number;
+  characterId: number;
+  player: IvPlayer;
+  birthDate = '12.12.2000';
+  firstname = 'Unbekannt';
+  lastname = 'Unbekannt';
+  createdDate = '';
+  pedId = 0;
+  /** false = männlich, true = weiblich (wie Bestand: gender-Spalte). */
+  gender = false;
+  created = false;
+  flightMode = false;
+  wallpaperId = 0;
+
+  // --- Werte ---
+  health = 100;
+  armor = 0;
+  level = 1;
+  exp = 0;
+  thirstLevel = 100;
+  foodLevel = 100;
+  trainingLevel = 100;
+  cooldownDrink = true;
+  cooldownEat = true;
+  partnerPayday = 0;
+  paydayTime = 3600;
+  doubleXpUntil: Date | null = null;
+  doubleFarmingUntil: Date | null = null;
+  doublePaydayUntil: Date | null = null;
+  moneyHand = 0;
+  moneyBank = 0;
+  workedMoney = 0;
+  bankId = '';
+  x = 0;
+  y = 0;
+  z = 0;
+  drunkLevel = 0;
+  teamspeakId = '';
+
+  // --- Sperren / Lizenzen ---
+  frakInvite: Date | null = null;
+  frakSperre: Date | null = null;
+  suspend: Date | null = null;
+  licenseSperreCar: Date | null = null;
+  licenseSperreTruck: Date | null = null;
+  licenseSperreBike: Date | null = null;
+  licenseSperreBoat: Date | null = null;
+  licenseSperrePlaneA: Date | null = null;
+  licenseSperrePlaneB: Date | null = null;
+  licenseSperreWeapon: Date | null = null;
+  licenseSperreTransport: Date | null = null;
+  car = false;
+  truck = false;
+  bike = false;
+  boat = false;
+  planeA = false;
+  planeB = false;
+  weapon = false;
+  firstAid = false;
+  transport = false;
+
+  // --- Fraktion / Job ---
+  fractionId = 0;
+  fracRank = 0;
+  duty = false;
+  specialduty = false;
+  fracFight = false;
+  jobId = 0;
+  inJob = false;
+  dienstnummer = '';
+  gtf = false;
+  fmedic = false;
+  swatchief = false;
+  hrtchief = false;
+  sfchief = false;
+  secrservchief = false;
+  swatcn = '';
+  hrtcn = '';
+  sfcn = '';
+  secrservcn = '';
+  isLeitstelle = false;
+  civilduty = false;
+  civildutyActive = false;
+  civildutyFirstName: string | null = null;
+  civildutyLastName: string | null = null;
+
+  // --- Gefängnis / Tod ---
+  cuffed = false;
+  policeCuffed = false;
+  prisonTime = 0;
+  inPrison = false;
+  inPrisonX = 0;
+  inPrisonY = 0;
+  inPrisonZ = 0;
+  inPrisonCell = 0;
+  dead = false;
+  deathTime = 0;
+  respawnTime = 0;
+  respawn = false;
+  revived = false;
+  deathLocation: Vec3 | null = null;
+  adminJail = false;
+  adminJailTime: Date | null = null;
+  adminJailReason: string | null = null;
+  adminJailOldX = 0;
+  adminJailOldY = 0;
+  adminJailOldZ = 0;
+  cpjail = false;
+  cpjailCheckpointsTotal = 0;
+  cpjailCheckpointsDone = 0;
+  cpjailReason: string | null = null;
+  cpjailOldX = 0;
+  cpjailOldY = 0;
+  cpjailOldZ = 0;
+  cpjailLastCheckpointTime: Date | null = null;
+
+  // --- Besitz ---
+  phoneNumber = 0;
+  ownHouse = -1;
+  storageAmount = 0;
+  healthInsurance = false;
+  inBusiness = false;
+  businessId = 0;
+  marriedCharacterId = 0;
+  masked = false;
+  /** Animations-Slots anim1–anim9 (IDs; das Animationssystem löst sie später auf). */
+  animationSlots: number[] = [];
+
+  // --- Laufzeitstatus (nicht persistiert) ---
+  online = true;
+  loaded = false;
+  newLogin = true;
+  invisible = false;
+  aduty = false;
+  activity = 0;
+  inPaintball = false;
+  inInterior = false;
+  inBasement = false;
+  inHouseId = -1;
+  inBusinessTower = false;
+  inStorageId = -1;
+  inVehicleTest = false;
+  inCamper = false;
+  /** Beim Disconnect erfasste Position (der Ped kann beim asynchronen Speichern schon entfernt sein). */
+  lastKnownPosition: Vec3 | null = null;
+  /** Freie Ablage für Systeme, die noch nicht portiert sind (vermeidet ungetypte Zusatzfelder). */
+  readonly ext = new Map<string, unknown>();
+
+  constructor(player: IvPlayer, accountId: number, characterId: number) {
+    this.player = player;
+    this.accountId = accountId;
+    this.characterId = characterId;
+  }
+
+  get fullName(): string {
+    return `${this.firstname} ${this.lastname}`;
+  }
+
+  /** Spaltenzuordnung aus loadCharacterInformations (Standardwerte bei NULL unverändert übernommen). */
+  applyCharacterRow(r: Row): void {
+    this.pedId = num(r.ped, 0);
+    this.gender = bool(r.gender);
+    this.birthDate = str(r.birthDate, '12.12.2000');
+    this.firstname = str(r.firstname, 'Unbekannt');
+    this.lastname = str(r.lastname, 'Unbekannt');
+    this.createdDate = str(r.createdDate, '');
+    this.moneyHand = num(r.moneyHand, 0);
+    this.moneyBank = num(r.moneyBank, 0);
+    this.bankId = str(r.bankID, '');
+    this.health = num(r.health, 100);
+    this.armor = num(r.armor, 0);
+    this.level = num(r.level, 1);
+    this.foodLevel = num(r.food, 100);
+    this.thirstLevel = num(r.thirst, 100);
+    this.trainingLevel = num(r.trainingLevel, 100);
+    this.exp = num(r.exp, 0);
+    this.paydayTime = num(r.paydayTime, 3600);
+    this.created = bool(r.created);
+    this.workedMoney = num(r.workedMoney, 0);
+    this.x = num(r.x, 0);
+    this.y = num(r.y, 0);
+    this.z = num(r.z, 0);
+    this.frakInvite = date(r.frakInvite);
+    this.frakSperre = date(r.frakSperre);
+    this.suspend = date(r.suspend);
+    this.licenseSperreCar = date(r.licenseSperreCar);
+    this.licenseSperreTruck = date(r.licenseSperreTruck);
+    this.licenseSperreBike = date(r.licenseSperreBike);
+    this.licenseSperreBoat = date(r.licenseSperreBoat);
+    this.licenseSperrePlaneA = date(r.licenseSperrePlaneA);
+    this.licenseSperrePlaneB = date(r.licenseSperrePlaneB);
+    this.licenseSperreWeapon = date(r.licenseSperreWeapon);
+    this.licenseSperreTransport = date(r.licenseSperreTransport);
+    this.doubleXpUntil = date(r.double_xp_until);
+    this.doubleFarmingUntil = date(r.double_farming_until);
+    this.doublePaydayUntil = date(r.double_payday_until);
+    if (r.fractionID !== null && r.fractionID !== undefined) this.fractionId = num(r.fractionID, 0);
+    this.fracRank = num(r.fracRank, 0);
+    this.duty = bool(r.duty);
+    this.specialduty = bool(r.specialduty);
+    this.prisonTime = num(r.prisonTime, 0);
+    this.inPrison = bool(r.inPrison);
+    this.inPrisonX = num(r.inPrisonX, 0);
+    this.inPrisonY = num(r.inPrisonY, 0);
+    this.inPrisonZ = num(r.inPrisonZ, 0);
+    this.inPrisonCell = num(r.inPrisonCell, 0);
+    this.dead = bool(r.dead);
+    this.deathTime = num(r.deathTime, 0);
+    this.respawnTime = num(r.respawnTime, 0);
+    this.respawn = bool(r.respawn);
+    this.car = bool(r.car);
+    this.truck = bool(r.truck);
+    this.bike = bool(r.bike);
+    this.boat = bool(r.boat);
+    this.planeA = bool(r.planeA);
+    this.planeB = bool(r.planeB);
+    this.weapon = bool(r.weapon);
+    this.firstAid = bool(r.firstAid);
+    this.transport = bool(r.transport);
+    this.phoneNumber = num(r.phoneNumber, 0);
+    this.masked = bool(r.masked);
+    this.revived = bool(r.revived);
+    this.ownHouse = num(r.ownHouse, -1);
+    this.jobId = num(r.jobID, 0);
+    this.flightMode = bool(r.flightMode);
+    this.partnerPayday = num(r.partnerPayday, 0);
+    this.healthInsurance = bool(r.healthInsurance);
+    this.inBusiness = bool(r.inBusiness);
+    if (r.businessID !== null && r.businessID !== undefined) this.businessId = num(r.businessID, 0);
+    if (r.marriedCharacterID !== null && r.marriedCharacterID !== undefined) this.marriedCharacterId = num(r.marriedCharacterID, 0);
+    this.drunkLevel = num(r.drunkLevel, 0);
+    this.dienstnummer = str(r.dienstnummer, '');
+    this.gtf = bool(r.gtf);
+    this.fmedic = bool(r.fmedic);
+    this.swatchief = bool(r.swatchief);
+    this.hrtchief = bool(r.hrtchief);
+    this.sfchief = bool(r.sfchief);
+    this.secrservchief = bool(r.secrservchief);
+    this.swatcn = str(r.swatcn, '');
+    this.hrtcn = str(r.hrtcn, '');
+    this.sfcn = str(r.sfcn, '');
+    this.secrservcn = str(r.secrservcn, '');
+    if ('civilduty' in r) this.civilduty = bool(r.civilduty);
+    if ('civilduty_active' in r) this.civildutyActive = bool(r.civilduty_active);
+    if ('civilduty_firstname' in r) this.civildutyFirstName = r.civilduty_firstname == null ? null : String(r.civilduty_firstname);
+    if ('civilduty_lastname' in r) this.civildutyLastName = r.civilduty_lastname == null ? null : String(r.civilduty_lastname);
+    this.applyJailColumns(r);
+    this.animationSlots = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => num(r[`anim${i}`], 0));
+  }
+
+  /**
+   * AdminJail-/CPJail-Spalten. Im Bestand zuerst aus `characters`, danach vom Account überschrieben.
+   * Die Account-Spalten haben im Dump abweichende Typen (z. B. adminjail VARCHAR, adminjailreason FLOAT);
+   * der Bestand fing Lesefehler still ab – hier wird nur übernommen, was sich sinnvoll lesen lässt.
+   */
+  applyJailColumns(r: Row): void {
+    const g = (k: string): unknown => {
+      for (const key of Object.keys(r)) if (key.toLowerCase() === k.toLowerCase()) return r[key];
+      return undefined;
+    };
+    const has = (k: string) => g(k) !== undefined;
+    if (has('adminJail') && g('adminJail') !== null) this.adminJail = bool(g('adminJail'));
+    if (has('adminJailTime')) this.adminJailTime = date(g('adminJailTime'));
+    if (has('adminJailReason')) this.adminJailReason = g('adminJailReason') == null ? null : String(g('adminJailReason'));
+    if (has('adminJailOldX')) this.adminJailOldX = num(g('adminJailOldX'), 0);
+    if (has('adminJailOldY')) this.adminJailOldY = num(g('adminJailOldY'), 0);
+    if (has('adminJailOldZ')) this.adminJailOldZ = num(g('adminJailOldZ'), 0);
+    if (has('cpjail') && g('cpjail') !== null) this.cpjail = bool(g('cpjail'));
+    if (has('cpjailCheckpointsTotal') && g('cpjailCheckpointsTotal') !== null) this.cpjailCheckpointsTotal = num(g('cpjailCheckpointsTotal'), 0);
+    if (has('cpjailCheckpointsDone') && g('cpjailCheckpointsDone') !== null) this.cpjailCheckpointsDone = num(g('cpjailCheckpointsDone'), 0);
+    if (has('cpjailReason')) this.cpjailReason = g('cpjailReason') == null ? null : String(g('cpjailReason'));
+    if (has('cpjailOldX')) this.cpjailOldX = num(g('cpjailOldX'), 0);
+    if (has('cpjailOldY')) this.cpjailOldY = num(g('cpjailOldY'), 0);
+    if (has('cpjailOldZ')) this.cpjailOldZ = num(g('cpjailOldZ'), 0);
+  }
+
+  /** loadCharacterInformations: Charakterzeile + account-gebundener Knast. */
+  async loadFromDb(q: Queryable): Promise<boolean> {
+    const rows = await q.query('SELECT * FROM `characters` WHERE `id` = ? LIMIT 1', [this.characterId]);
+    const row = rows[0];
+    if (!row) return false;
+    this.applyCharacterRow(row);
+    try {
+      const acc = await q.query(
+        'SELECT `adminJail`, `adminJailTime`, `adminJailReason`, `adminJailOldX`, `adminJailOldY`, `adminJailOldZ`, `cpjail`, `cpjailCheckpointsTotal`, `cpjailCheckpointsDone`, `cpjailReason`, `cpjailOldX`, `cpjailOldY`, `cpjailOldZ` FROM `account` WHERE `id` = ? LIMIT 1',
+        [this.accountId],
+      );
+      if (acc[0]) this.applyJailColumns(acc[0]);
+    } catch {
+      /* Account-Spalten evtl. nicht vorhanden – wie Bestand still ignorieren */
+    }
+    return true;
+  }
+
+  /** Parameter der beiden Stat-UPDATEs aus saveStats (ohne Waffen – folgt mit WEAPON-System). */
+  statsUpdate(): { sql: string; params: (string | number | null)[] }[] {
+    const d = (v: Date | null) => (v ? toDbDateTime(v) : null);
+    const r = (v: number, digits: number) => Math.round(v * 10 ** digits) / 10 ** digits;
+    const out = [
+      {
+        sql: 'UPDATE `characters` SET `food` = ?, `thirst` = ?, `drunkLevel` = ?, `marriedCharacterID` = ?, `paydayTime` = ?, `exp` = ?, `level` = ?, `moneyHand` = ?, `moneyBank` = ?, `double_xp_until` = ?, `double_farming_until` = ?, `double_payday_until` = ? WHERE `id` = ?',
+        params: [
+          this.foodLevel,
+          this.thirstLevel,
+          r(this.drunkLevel, 2),
+          this.marriedCharacterId === 0 ? null : this.marriedCharacterId,
+          this.paydayTime,
+          this.exp,
+          this.level,
+          r(this.moneyHand, 4),
+          r(this.moneyBank, 4),
+          d(this.doubleXpUntil),
+          d(this.doubleFarmingUntil),
+          d(this.doublePaydayUntil),
+          this.characterId,
+        ] as (string | number | null)[],
+      },
+    ];
+    if (!this.inPaintball) {
+      out.push({
+        sql: 'UPDATE `characters` SET `flightMode` = ?, `jobID` = ?, `healthInsurance` = ?, `ownHouse` = ?, `respawn` = ?, `respawnTime` = ?, `revived` = ?, `masked` = ?, `fracRank` = ?, `fractionID` = ?, `deathTime` = ?, `cuffed` = ?, `inPrisonCell` = ?, `inPrison` = ?, `prisonTime` = ?, `dead` = ?, `duty` = ?, `specialduty` = ?, `workedMoney` = ? WHERE `id` = ?',
+        params: [
+          +this.flightMode,
+          this.jobId,
+          +this.healthInsurance,
+          this.ownHouse,
+          +this.respawn,
+          this.respawnTime,
+          +this.revived,
+          +this.masked,
+          this.fracRank,
+          this.fractionId === 0 ? null : this.fractionId,
+          this.deathTime,
+          +this.cuffed,
+          this.inPrisonCell,
+          +this.inPrison,
+          this.prisonTime,
+          +this.dead,
+          +this.duty,
+          +this.specialduty,
+          r(this.workedMoney, 2),
+          this.characterId,
+        ],
+      });
+      const pos = this.positionToSave();
+      if (pos) {
+        if (pos.withVitals) {
+          out.push({
+            sql: 'UPDATE `characters` SET `x` = ?, `y` = ?, `z` = ?, `health` = ?, `armor` = ? WHERE `id` = ?',
+            params: [r(pos.x, 4), r(pos.y, 4), r(pos.z, 4), this.health, this.armor, this.characterId],
+          });
+        } else {
+          out.push({ sql: 'UPDATE `characters` SET `x` = ?, `y` = ?, `z` = ? WHERE `id` = ?', params: [r(pos.x, 4), r(pos.y, 4), r(pos.z, 4), this.characterId] });
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Positionslogik aus saveStats: in Interiors/Tests/Fights wird die Position nicht gespeichert. */
+  positionToSave(): (Vec3 & { withVitals: boolean }) | null {
+    if (this.inInterior || this.inBasement || this.inStorageId > 0 || this.inHouseId > 0 || this.inBusinessTower) return null;
+    if (this.inVehicleTest || this.fracFight || this.inCamper) return null;
+    let p: Vec3;
+    if (this.lastKnownPosition) p = this.lastKnownPosition;
+    else {
+      try {
+        p = this.player.position;
+      } catch {
+        return null;
+      }
+    }
+    if (p.x === 0 || p.y === 0 || p.z === 0) return null;
+    if (this.dead && !this.revived) {
+      if (!this.deathLocation) return null;
+      return { ...this.deathLocation, withVitals: false };
+    }
+    // Bestand speichert die Position nur, solange der Spieler online ist; beim Disconnect wird hier die
+    // unmittelbar vorher erfasste Position verwendet, damit der letzte Stand (max. 10 s) nicht verloren geht.
+    if (!this.online && !this.lastKnownPosition) return null;
+    return { ...p, withVitals: true };
+  }
+
+  /** saveStats – Waffen-Sync/Speicherung wird mit dem WEAPON-System ergänzt. */
+  async saveStats(q: Queryable, now: Date = new Date()): Promise<void> {
+    for (const u of this.statsUpdate()) await q.execute(u.sql, u.params);
+    await q.execute(
+      'INSERT INTO `log_activity` (`characterID`, `day`, `month`, `year`, `time`) VALUES (?, ?, ?, ?, 8) ON DUPLICATE KEY UPDATE `time` = `time` + 8',
+      [this.characterId, now.getDate(), now.getMonth() + 1, now.getFullYear()],
+    );
+  }
+
+  /** setStats: Gesundheit/Rüstung/Position nach dem Spawn setzen. */
+  setStats(): void {
+    this.player.setHealth(this.health);
+    this.player.armor = this.armor;
+    this.player.position = { x: this.x, y: this.y, z: this.z + 0.76 };
+  }
+
+  /** bankTransaction(title, amount): Betrag kann negativ sein (Abbuchung). Prüfungen liegen beim Aufrufer. */
+  bankTransaction(title: string, amount: number, showAtmHistory = true): void {
+    assertFinite(amount);
+    this.moneyBank += amount;
+    if (showAtmHistory) this.atmHistory.push({ title, amount });
+    logMoney(this.characterId, this.moneyBank, amount, `${this.fullName}(${this.player.accountName ?? ''})${title}`, true);
+  }
+
+  /** handTransaction(title, amount) inkl. stats_setMoney. */
+  handTransaction(title: string, amount: number): void {
+    assertFinite(amount);
+    this.moneyHand += amount;
+    logMoney(this.characterId, this.moneyHand, amount, title, false);
+    this.player.triggerEvent('stats_setMoney', this.moneyHand);
+  }
+
+  readonly atmHistory: { title: string; amount: number }[] = [];
+
+  shortFreeze(): void {
+    this.player.triggerEvent('player_freezePosition');
+    setTimeout(() => this.player.triggerEvent('player_unfreezePosition'), 1500);
+  }
+  longFreeze(): void {
+    this.player.triggerEvent('player_freezePosition');
+    setTimeout(() => this.player.triggerEvent('player_unfreezePosition'), 5500);
+  }
+}
+
+function assertFinite(n: number): void {
+  if (!Number.isFinite(n)) throw new RangeError('Ungültiger Geldbetrag');
+}
+
+/** Var.character: aktive Charaktere je Account-ID. */
+export const characters = new Map<number, Character>();
+
+export function characterOf(player: IvPlayer): Character | undefined {
+  return player.accountId === null ? undefined : characters.get(player.accountId);
+}

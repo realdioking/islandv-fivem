@@ -5,6 +5,10 @@ import { createLogger, setDebug } from './core/logger';
 import { runMigrations } from './core/migrations';
 import { players } from './core/player';
 import { MIGRATIONS } from './migrations';
+import { registerConnectionChecks } from './auth/connect';
+import { world } from './core/world';
+import { registerLogin } from './auth/login';
+import { registerCharacterLifecycle } from './character/lifecycle';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -22,6 +26,10 @@ async function start(): Promise<void> {
   const applied = await runMigrations(db, MIGRATIONS, GetConvar('islandv_migrate_structural', 'false') === 'true');
   log.info(applied.length ? `Migrationen angewendet: ${applied.join(', ')}` : 'Datenbankschema aktuell');
 
+  // Systeme zuerst registrieren: ihre playerDropped-Handler laufen vor dem Entfernen aus dem Register.
+  registerLogin();
+  registerCharacterLifecycle();
+
   on('playerJoining', () => {
     players.get(source);
   });
@@ -30,8 +38,12 @@ async function start(): Promise<void> {
     if (p) clearPlayerEventState(p);
   });
 
+  world.ready = true;
   log.info(`IslandV gestartet (${config.testServer ? 'Testmodus' : 'Livemodus'})`);
 }
+
+// Verbindungsprüfung sofort registrieren; bis Datenbank und Migrationen bereit sind, wird abgewiesen.
+registerConnectionChecks();
 
 on('onResourceStart', (name: string) => {
   if (name !== GetCurrentResourceName()) return;

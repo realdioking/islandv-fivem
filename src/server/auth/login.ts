@@ -1,0 +1,213 @@
+import { primaryLicense } from '../../shared/identity';
+import { arg } from '../../shared/validation';
+import { characters } from '../character/character';
+import { MODEL_FEMALE, MODEL_MALE, selectCharacter } from '../character/lifecycle';
+import { loadConfig } from '../core/config';
+import { db } from '../core/db';
+import { onClient } from '../core/events';
+import { logLogin } from '../core/gamelog';
+import { hooks } from '../core/hooks';
+import { createLogger } from '../core/logger';
+import { checkPassword, hashPassword } from '../core/password';
+import { players, type IvPlayer } from '../core/player';
+import { world } from '../core/world';
+import {
+  bindLicense,
+  characterBelongsToAccount,
+  evaluateBan,
+  findAccountByLicense,
+  findAccountByUsername,
+  loadCharacterList,
+  recordIdentifiers,
+  storeNewPasswordHash,
+} from './accounts';
+
+/**
+ * AUTH-01/AUTH-02 – Port von PlayerConnected (Login-Bildschirm), RemoteEvent/Login/LoginEvent.cs
+ * und RemoteEvent/Character/CharacterSelectEvent.cs.
+ */
+const log = createLogger('auth:login');
+
+export const LOGIN_CAM = { x: -1596.016, y: -1037.1941, z: 13.018749, tx: -1603.9207, ty: -1047.5209, tz: 12.994145 } as const;
+export const LOGIN_POS = { x: -1603.9207, y: -1047.5209, z: 12.994145, heading: -40.27279 } as const;
+/** Login.vue zählt 4:59 Minuten herunter; danach wird jetzt serverseitig getrennt (Bestand: kein Handler). */
+export const LOGIN_TIMEOUT_MS = 5 * 60_000;
+export const MAX_LOGIN_ATTEMPTS = 3;
+
+const PASSWORD_HASH = /^[0-9a-f]{32}$/;
+const USERNAME = /^[^\u0000-\u001f]{1,32}$/;
+
+const loginTimers = new Map<number, ReturnType<typeof setTimeout>>();
+
+function clearLoginTimer(p: IvPlayer): void {
+  const t = loginTimers.get(p.id);
+  if (t) clearTimeout(t);
+  loginTimers.delete(p.id);
+}
+
+/** PlayerConnected – alles, was nach den Prüfungen an den Client ging. */
+async function showLoginScreen(p: IvPlayer): Promise<void> {
+  p.setShared('finger_id', p.id);
+  let prefill = '';
+  const license = primaryLicense(p.identifiers());
+  if (license) prefill = (await findAccountByLicense(db(), license))?.username ?? '';
+  p.data.set('loginPrefill', prefill);
+
+  p.triggerEvent('window_show', 'Login', prefill);
+  p.triggerEvent('mouse_set', true);
+  p.triggerEvent('player_weather', world.weather);
+  p.triggerEvent('freeze_set', true);
+  await hooks.loginScreen.run(p); // Türen, Blitzer, Peds (ped_show) – folgen mit ihren Systemen
+  p.triggerEvent('cam_setpos', LOGIN_CAM.x, LOGIN_CAM.y, LOGIN_CAM.z, LOGIN_CAM.tx, LOGIN_CAM.ty, LOGIN_CAM.tz);
+  p.position = LOGIN_POS;
+  p.heading = LOGIN_POS.heading;
+  p.setShared('invisible', true);
+  p.dimension = 10000 + Math.floor(Math.random() * 90000);
+
+  clearLoginTimer(p);
+  loginTimers.set(
+    p.id,
+    setTimeout(() => {
+      if (p.accountId === null) p.kick('Du hast dich nicht in der vorgegebenen Zeit eingeloggt.');
+    }, LOGIN_TIMEOUT_MS),
+  );
+}
+
+export function registerLogin(): void {
+  const config = loadConfig();
+
+  on('playerDropped', () => {
+    const p = players.find(source);
+    if (p) clearLoginTimer(p);
+  });
+
+  // Ersatz für ServerEvent.PlayerConnected: der Client meldet sich, sobald Skript und NUI bereit sind.
+  onClient(
+    'iv:auth:clientReady',
+    [],
+    async (p) => {
+      if (p.accountId !== null || p.data.get('loginScreenShown')) return;
+      p.data.set('loginScreenShown', true);
+      await showLoginScreen(p);
+    },
+    { requireLogin: false },
+  );
+
+  onClient(
+    'login_getUsername',
+    [],
+    (p) => {
+      p.triggerEvent('login_getUsername', p.accountName ?? String(p.data.get('loginPrefill') ?? ''));
+    },
+    { requireLogin: false },
+  );
+
+  onClient(
+    'login_sendInformation',
+    [arg.str(64), arg.optional(arg.str(64), '')] as const,
+    async (p, passwordHash, usernameRaw) => {
+      if (p.accountId !== null || p.data.get('loginBusy')) return;
+      const username = usernameRaw.trim();
+      if (!PASSWORD_HASH.test(passwordHash) || !USERNAME.test(username)) return loginFailed(p);
+      p.data.set('loginBusy', true);
+      try {
+        await attemptLogin(p, username, passwordHash, config.testServer);
+      } finally {
+        p.data.delete('loginBusy');
+      }
+    },
+    { requireLogin: false, cost: 5 },
+  );
+
+  onClient('login_select', [arg.int(1)] as const, async (p, charId) => {
+    if (p.data.get('characterSelected')) {
+      log.warn(`login_select erneut von Account ${p.accountId} – verworfen`);
+      return;
+    }
+    if (!(await characterBelongsToAccount(db(), charId, p.accountId!))) {
+      log.warn(`login_select: Charakter ${charId} gehört nicht zu Account ${p.accountId} (Spieler ${p.id})`);
+      return;
+    }
+    p.data.set('characterSelected', true);
+    await selectCharacter(p, charId);
+  });
+
+  // CharacterSelectEvent.charselect_gender – Vorschau in der Charakterauswahl.
+  onClient('charselect_gender', [arg.bool()] as const, (p, gender) => {
+    if (p.data.get('characterSelected')) return;
+    SetPlayerModel(p.src, gender ? MODEL_MALE : MODEL_FEMALE);
+  });
+}
+
+function loginFailed(p: IvPlayer): void {
+  const attempts = Number(p.data.get('loginAttempts') ?? 0) + 1;
+  p.data.set('loginAttempts', attempts);
+  p.triggerEvent('login_failed');
+  if (attempts >= MAX_LOGIN_ATTEMPTS) {
+    // Login.vue zeigt nach dem dritten Fehlversuch "Du hast mehrmals dein Passwort falsch eingegeben!".
+    setTimeout(() => p.kick('Zu viele fehlgeschlagene Logins!'), 3000);
+  }
+}
+
+async function attemptLogin(p: IvPlayer, username: string, passwordHash: string, testServer: boolean): Promise<void> {
+  const q = db();
+  const account = await findAccountByUsername(q, username);
+  // Unbekannter Account zählt als Fehlversuch (verrät nicht, ob der Name existiert).
+  if (!account) return loginFailed(p);
+
+  const pw = await checkPassword(passwordHash, account.password, account.password_v2);
+  if (!pw.ok) return loginFailed(p);
+
+  const verdict = evaluateBan(account);
+  if (verdict.banned) return p.kick(verdict.reason);
+
+  const license = primaryLicense(p.identifiers());
+  if (!license) return p.kick('Keine Rockstar-Lizenz gefunden.');
+  if (account.fivem_license === null) {
+    if (!(await bindLicense(q, account.id, license))) {
+      const fresh = await findAccountByUsername(q, username);
+      if (fresh?.fivem_license !== license) return p.kick('Dieser Account ist mit einer anderen Rockstar-Lizenz verknüpft. Bitte wende dich an den Support.');
+    }
+    log.info(`Account ${account.id} an ${license.split(':')[0]} gebunden`);
+  } else if (account.fivem_license !== license) {
+    return p.kick('Dieser Account ist mit einer anderen Rockstar-Lizenz verknüpft. Bitte wende dich an den Support.');
+  }
+
+  const other = players.byAccount(account.id);
+  if (other && other.id !== p.id) return p.kick('Dieser Account ist bereits eingeloggt!');
+
+  const adminLevel = Number(account.adminLevel) || 0;
+  if (testServer && adminLevel === 0) return p.kick('Der Testserver ist nur für Teammitglieder.');
+
+  if (pw.needsUpgrade) await storeNewPasswordHash(q, account.id, await hashPassword(passwordHash));
+  await recordIdentifiers(q, account.id, p.identifiers().all, p.tokens()).catch((e) => log.error('Identifier konnten nicht gespeichert werden', e));
+
+  clearLoginTimer(p);
+  p.accountId = account.id;
+  p.accountName = account.username;
+  p.data.set('accID', account.id);
+  p.data.set('adminlevel', adminLevel);
+  p.setShared('adminRank', adminLevel);
+  p.setShared('aduty', false);
+  p.setShared('spy', false);
+
+  p.triggerEvent('window_force', 'Login');
+  const list = await loadCharacterList(q, account.id);
+  p.triggerEvent('radar_disable');
+  p.dimension = account.id;
+  p.setShared('invisible', false);
+  p.triggerEvent('cam_setpos', LOGIN_CAM.x, LOGIN_CAM.y, LOGIN_CAM.z, LOGIN_CAM.tx, LOGIN_CAM.ty, LOGIN_CAM.tz);
+  setTimeout(() => {
+    p.triggerEvent('window_show', 'CharSelect', JSON.stringify(list));
+    p.position = LOGIN_POS;
+    p.heading = LOGIN_POS.heading;
+  }, 500);
+
+  logLogin(account.username, true);
+  log.info(`Login: ${account.username} (Account ${account.id}, Spieler ${p.id})`);
+}
+
+/** Für Tests/Diagnose. */
+export function activeCharacterCount(): number {
+  return characters.size;
+}

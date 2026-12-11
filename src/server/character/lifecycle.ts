@@ -1,0 +1,241 @@
+import { db } from '../core/db';
+import { createLogger } from '../core/logger';
+import { hooks } from '../core/hooks';
+import { notify } from '../core/notify';
+import { players, type IvPlayer } from '../core/player';
+import { every } from '../core/timers';
+import { logLogin } from '../core/gamelog';
+import { world } from '../core/world';
+import { Character, characters } from './character';
+
+/**
+ * CORE-01 (Charakterkern) – Port von:
+ *   LoginEvent.login_select, CharacterHandler-Konstruktor + loadCharacterInformations (Kern),
+ *   SaveThreads.savePlayers (10 s), ServerEvent/PlayerDisconnect.cs.
+ */
+const log = createLogger('character');
+
+/** Ped-Modelle aus CharacterSelectEvent/LoginEvent (gender=true → männlich, wie im Bestand). */
+export const MODEL_MALE = 1885233650;
+export const MODEL_FEMALE = -1667301416;
+export const ADMIN_JAIL_POS = { x: 4840.571, y: -5174.425, z: 2.0 } as const;
+/** CheckpointPrison.JailDimension */
+export const JAIL_DIMENSION = 9999;
+export const CREATE_CHAR_POS = { x: 402.8664, y: -996.4108, z: -99.00027 } as const;
+
+let teamspeakCounter = 0;
+
+/** Kern des CharacterHandler-Konstruktors (ohne noch nicht portierte Teilsysteme). */
+async function loadCharacter(p: IvPlayer, charId: number): Promise<Character | null> {
+  const accId = p.accountId!;
+  const c = new Character(p, accId, charId);
+  if (!(await c.loadFromDb(db()))) return null;
+  characters.set(accId, c);
+
+  p.data.set('accID', accId);
+  p.setShared('accID', accId);
+  setTimeout(() => (c.newLogin = false), 10_000);
+
+  // Shared-Data aus loadCharacterInformations
+  p.setShared('voiceRange', 'Flüstern');
+  p.setShared('dead', c.dead);
+  p.setShared('isPlayer', true);
+  p.setShared('invisible', c.invisible);
+  p.setShared('funkKanal', -1);
+  p.setShared('funkStayOnline', false);
+  p.setShared('funkPushToTalk', false);
+  p.setShared('funkPressPushToTalk', false);
+  p.setShared('id', accId);
+  if (c.drunkLevel >= 0.51) {
+    p.setShared('walkingStyle', 'move_m@drunk@verydrunk');
+    p.triggerEvent('player_drunk');
+    p.triggerEvent('player_startEffect', 'MenuMGIn');
+    p.triggerEvent('player_startEffect', 'PPFilter');
+    p.triggerEvent('player_startEffect', 'Rampage');
+    p.setShared('drunk', true);
+  } else {
+    p.setShared('walkingStyle', 'none');
+    p.triggerEvent('player_undrunk');
+    p.setShared('drunk', false);
+  }
+  const active = () => characters.get(accId) === c && c.online;
+  setTimeout(() => {
+    if (!active()) return;
+    p.setHealth(c.health);
+    p.armor = c.armor;
+  }, 4750);
+
+  teamspeakCounter++;
+  const now = new Date();
+  c.teamspeakId = `${now.getHours()}L${now.getMinutes()}S${teamspeakCounter}`;
+  setTimeout(() => {
+    p.triggerEvent(
+      'player_loadData',
+      c.firstname,
+      c.lastname,
+      c.accountId,
+      c.inBusiness,
+      c.teamspeakId,
+      c.moneyHand,
+      c.level,
+      c.fractionId,
+      c.fracRank,
+      c.fmedic,
+      c.swatchief,
+      c.hrtchief,
+      c.sfchief,
+      c.secrservchief,
+      c.aduty,
+      Number(p.data.get('adminlevel') ?? 0),
+      c.cuffed,
+      world.keypress,
+      null,
+    );
+  }, 500);
+  setTimeout(() => {
+    p.triggerEvent('stats_setHealthLevel', c.foodLevel, c.thirstLevel);
+    p.triggerEvent('updatePlayerTraining', c.trainingLevel);
+    p.triggerEvent('stats_setDailyTime', 0); // dailyBonusTime – folgt mit DAILY-BONUS
+    p.triggerEvent('stats_setMoney', c.moneyHand);
+    p.triggerEvent('stats_setTrainingLevel', c.trainingLevel);
+  }, 1500);
+
+  if (c.dead) {
+    p.triggerEvent('mouse_disable');
+    p.triggerEvent('player_freeze', true);
+    c.deathLocation = { x: c.x, y: c.y, z: c.z };
+    p.triggerEvent('player_setDeath', true);
+    p.triggerEvent('death_godmode', true);
+    p.triggerEvent('window_show', 'Deathscreen');
+    p.position = c.deathLocation;
+    // Liegeanimation (playAnimation) folgt mit dem ANIM-System über hooks.characterLoaded.
+  }
+
+  setTimeout(() => {
+    p.setShared('name', c.fullName);
+    p.setShared('charID', c.characterId);
+  }, 2000);
+  setTimeout(() => {
+    c.cooldownEat = false;
+    c.cooldownDrink = false;
+  }, 90_000);
+  setTimeout(() => {
+    if (active() && c.pedId !== 0) SetPlayerModel(p.src, c.pedId);
+  }, 5000);
+
+  c.loaded = true;
+  await hooks.characterLoaded.run(p);
+  await db()
+    .execute('UPDATE `characters` SET `lastLogin` = NOW() WHERE `id` = ?', [charId])
+    .catch((e) => log.error('lastLogin konnte nicht gesetzt werden', e));
+  return c;
+}
+
+/** LoginEvent.login_select – Besitzprüfung erfolgt vorher in auth/login.ts. */
+export async function selectCharacter(p: IvPlayer, charId: number): Promise<void> {
+  const accId = p.accountId!;
+  const old = characters.get(accId);
+  if (old) characters.delete(accId);
+
+  const c = await loadCharacter(p, charId);
+  if (!c) {
+    log.warn(`Charakter ${charId} konnte nicht geladen werden (Account ${accId})`);
+    p.data.delete('characterSelected');
+    return;
+  }
+
+  p.triggerEvent('window_force', 'CharSelect');
+  p.triggerEvent('mouse_set', false);
+  p.triggerEvent('hud_show', 'Stats');
+  p.dimension = p.id;
+  // LightControl.setAllLightsForPlayer folgt mit dem LIGHT-System (hooks.characterLoaded).
+
+  if (!c.created) {
+    SetPlayerModel(p.src, c.gender ? MODEL_MALE : MODEL_FEMALE);
+    p.dimension = 100 + accId;
+    p.position = CREATE_CHAR_POS;
+    p.heading = 180.2;
+    p.triggerEvent('stats_setVisible', false);
+    p.triggerEvent('window_show', 'CreateChar');
+    p.triggerEvent('radar_disable');
+    return;
+  }
+
+  p.triggerEvent('moveSkyCamera', null, 'up', 1);
+  p.dimension = 0;
+  // Character.load (Skin/Kleidung) folgt mit dem SKIN-System über hooks.characterLoaded.
+  p.triggerEvent('chat_enable');
+  p.triggerEvent('freeze_set', false);
+  p.triggerEvent('mouse_disable');
+  p.triggerEvent('radar_enable');
+  p.triggerEvent('cam_stop');
+
+  const active = () => characters.get(accId) === c && c.online;
+  setTimeout(() => {
+    if (!active()) return;
+    c.setStats();
+    c.longFreeze();
+  }, 250);
+  setTimeout(() => p.triggerEvent('moveSkyCamera', null, 'down', 1), 2000);
+  setTimeout(() => {
+    if (!active()) return;
+    if (c.adminJail) {
+      p.position = ADMIN_JAIL_POS;
+      p.dimension = JAIL_DIMENSION;
+      if (c.adminJailTime) {
+        const remaining = (c.adminJailTime.getTime() - Date.now()) / 60_000;
+        if (remaining > 0) {
+          notify(p, 'red', 'Admin Knast', `Du bist noch im Admin Knast! Verbleibende Zeit: ${Math.round(remaining)} Minuten. Grund: ${c.adminJailReason ?? ''}`);
+        }
+      }
+    }
+    // Checkpoint-Prison (cpjail_start …) folgt mit dem CPJAIL-System über hooks.characterSpawned.
+    void hooks.characterSpawned.run(p);
+  }, 3000);
+}
+
+async function saveCharacter(c: Character): Promise<void> {
+  try {
+    await c.saveStats(db());
+  } catch (e) {
+    log.error(`Speichern von Charakter ${c.characterId} fehlgeschlagen`, e);
+  }
+}
+
+export function registerCharacterLifecycle(): void {
+  // SaveThreads.savePlayers: alle 10 s, activity += 8
+  every('savePlayers', 10_000, async () => {
+    for (const c of [...characters.values()]) {
+      c.activity += 8;
+      await saveCharacter(c);
+    }
+  });
+
+  // ServerEvent/PlayerDisconnect.cs
+  on('playerDropped', () => {
+    const p = players.find(source);
+    if (!p || p.accountId === null) return;
+    const accId = p.accountId;
+    let pos: { x: number; y: number; z: number } | null = null;
+    try {
+      pos = p.position;
+    } catch {
+      pos = null;
+    }
+    const c0 = characters.get(accId);
+    if (c0 && c0.player === p) c0.lastKnownPosition = pos;
+    if (pos && (pos.x !== 0 || pos.y !== 0)) {
+      for (const other of players.all()) {
+        if (other.id !== p.id && other.distanceTo(pos) <= 8) notify(other, 'purple', 'Disconnect', `${accId} Verbindung getrennt.`);
+      }
+    }
+    if (p.accountName) logLogin(p.accountName, false);
+    void hooks.playerLeaving.run(p).finally(async () => {
+      const c = characters.get(accId);
+      if (!c || c.player !== p) return;
+      c.online = false;
+      await saveCharacter(c);
+      characters.delete(accId);
+    });
+  });
+}

@@ -3,20 +3,20 @@
 > Wird nach jedem migrierten System aktualisiert. Statuswerte: Analysiert · Migration geplant · In Bearbeitung · Implementiert · Getestet · Abgeschlossen.
 > „Getestet“ wird erst gesetzt, wenn die Tests auf einem laufenden FiveM-Server bzw. gegen MySQL tatsächlich ausgeführt wurden.
 
-Stand: 11.12.2026 (Ende Phase 2)
+Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 1)
 
 | ID | System | Welle | Status | Anmerkung |
 |---|---|---|---|---|
-| UI-01 | NUI-/CEF-Brücke & Fenstermanager | Welle 1 | In Bearbeitung | Fenstermanager (`window.js`) portiert (`src/client/core/nui.ts`), NUI-Protokoll + mp-Shim fertig und getestet; Einbindung der Vue-App und NativeUI folgen. |
+| UI-01 | NUI-/CEF-Brücke & Fenstermanager | Welle 1 | In Bearbeitung | Vue-App als NUI eingebunden (`ui/`, Build erfolgreich, 21 MB). Fenstermanager, NUI-Protokoll, mp-Shim fertig. Offen: NativeUI; Laufzeit-Assets `icons/` und `sounds/` fehlen im Quellbestand; Darstellung im Spiel nicht ausgeführt. |
 | WRL-07 | Rathaus (Cityhall) | Welle 4 | Migration geplant |  |
-| CORE-01 | Serverstart & Initialisierung | Welle 1 | In Bearbeitung | Einstieg `src/server/main.ts` (Konfiguration, DB, Migrationen, Spielerregister); Lader folgen je System. |
+| CORE-01 | Serverstart & Initialisierung | Welle 1 | In Bearbeitung | Einstieg `src/server/main.ts` (Konfiguration, DB, Migrationen, Spielerregister, Verbindungen erst nach Start). Erweiterungspunkte `core/hooks.ts`, globaler Zustand `core/world.ts`. Lader folgen je System. |
 | CORE-02 | Datenbankschicht | Welle 1 | Implementiert | DB-Schicht `src/server/core/db.ts` ersetzt MySQLHandler; Integrationstest gegen MySQL steht aus. LSPD-Sync folgt mit LspdDienstblattSync. |
 | CORE-03 | Timer / Hintergrundprozesse | Welle 1 | In Bearbeitung | Timer-Infrastruktur `src/server/core/timers.ts` fertig; die 39 SaveThreads-Methoden folgen mit ihren Systemen. |
 | CORE-04 | Datenbank-Backup | Welle 8 | Migration geplant |  |
-| AUTH-01 | Verbindung, Bann- & Social-Club-Prüfung | Welle 1 | Migration geplant |  |
-| AUTH-02 | Login & Charakterauswahl | Welle 1 | In Bearbeitung | Passwortprüfung (SHA1-kompatibel) + scrypt-Upgrade fertig und getestet; Identitäts-Migration V001 fertig. |
+| AUTH-01 | Verbindung, Bann- & Social-Club-Prüfung | Welle 1 | Implementiert | `src/server/auth/connect.ts`: Deferrals, Neustart-Sperre, Lizenz statt Social Club, Bann/Zeitbann. Bann-Logik getestet; Live-Test auf FXServer nicht ausgeführt. |
+| AUTH-02 | Login & Charakterauswahl | Welle 1 | Implementiert | `src/server/auth/login.ts`, Client `modules/login.ts`, `charselect.ts`, `cam.ts`, `bootstrap.ts`; Login.vue mit Benutzernamenfeld. Ablauf mit nachgebildeter Laufzeit getestet; gegen MySQL und FXServer nicht ausgeführt. |
 | AUTH-03 | Charaktererstellung & Aussehen | Welle 1 | Migration geplant |  |
-| PLY-01 | Charakter-Kern (CharacterHandler) | Welle 1 | Migration geplant |  |
+| PLY-01 | Charakter-Kern (CharacterHandler) | Welle 1 | In Bearbeitung | Felder, Laden, saveStats (ohne Waffen), Geldbuchungen, 10-s-Speichern, Disconnect fertig (`src/server/character/`). Inventar, Waffen, Kontakte, Kleidung, Crimes, Animationen usw. folgen mit ihren Systemen. |
 | PLY-02 | Tod, Respawn & Krankenhaus | Welle 2 | Migration geplant |  |
 | PLY-03 | Schaden, Waffen & Nahkampf | Welle 2 | Migration geplant |  |
 | PLY-04 | Animationen, Laufstile, Zeigen, Tragen | Welle 2 | Migration geplant |  |
