@@ -18,6 +18,12 @@ const num = (v: unknown, fallback: number): number => (v === null || v === undef
 const str = (v: unknown, fallback: string): string => (v === null || v === undefined ? fallback : String(v));
 const date = (v: unknown): Date | null => parseDbDate(v);
 
+/** DateTime.Now im JSON des Bestands: lokale Zeit ohne Zeitzone (der Kontoauszug zerlegt "YYYY-MM-DDTHH:mm:ss") */
+export function localIso(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
 export class Character {
   // --- Identität ---
   accountId: number;
@@ -476,7 +482,7 @@ export class Character {
   bankTransaction(title: string, amount: number, showAtmHistory = true): void {
     assertFinite(amount);
     this.moneyBank += amount;
-    if (showAtmHistory) this.atmHistory.push({ title, amount });
+    if (showAtmHistory) this.atmHistory.push({ title, amount, time: localIso(new Date()) });
     logMoney(this.characterId, this.moneyBank, amount, `${this.fullName}(${this.player.accountName ?? ''})${title}`, true);
   }
 
@@ -488,7 +494,8 @@ export class Character {
     this.player.triggerEvent('stats_setMoney', this.moneyHand);
   }
 
-  readonly atmHistory: { title: string; amount: number }[] = [];
+  /** CharacterHandler.atm: Kontoauszug der Sitzung (nur im Speicher, wie im Bestand) */
+  readonly atmHistory: { title: string; amount: number; time: string }[] = [];
 
   shortFreeze(): void {
     this.player.triggerEvent('player_freezePosition');

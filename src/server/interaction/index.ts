@@ -1,4 +1,4 @@
-import { arg } from '../../shared/validation';
+import { arg, tryParseAmount } from '../../shared/validation';
 import { playAnimation, stopAnimation } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
 import { applySkin, setClothes } from '../character/skin';
@@ -129,8 +129,8 @@ export function giveMoney(c: Character, t: Character | undefined, money: number)
     notify(p, 'red', 'Geld', 'Es ist niemand in deiner Nähe!');
     return;
   }
-  const amount = Math.round(money * 100) / 100;
-  if (!Number.isFinite(amount) || amount <= 0) return;
+  const amount = tryParseAmount(money);
+  if (amount === null) return;
   if (c.moneyHand - amount < 0) {
     notify(p, 'red', 'Geld', 'Du hast nicht genug Geld mit!');
     return;

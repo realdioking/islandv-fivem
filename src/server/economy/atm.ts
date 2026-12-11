@@ -1,0 +1,135 @@
+import { arg, tryParseAmount } from '../../shared/validation';
+import { rpName } from '../character/lookup';
+import { characterOf, characters, type Character } from '../character/character';
+import type { Queryable } from '../core/db';
+import { onClient } from '../core/events';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import type { IvPlayer, Vec3 } from '../core/player';
+import { onPressE } from '../keypress/press-e';
+
+/**
+ * ECO-01 Geldautomaten (Handler/Atm, Load/LoadAtm.cs, RemoteEvent/Atm/AtmEvent.cs, PressEEvent ATM-Zweig).
+ * Die Spalte `atm.money` wurde im Bestand nie verändert (addAmount/takeAmount ohne Aufrufer) – sie bleibt unberührt.
+ * SEC-01: Beträge müssen positiv und endlich sein (Bestand nahm negative Beträge an).
+ */
+const log = createLogger('atm');
+const ATM_RANGE = 0.5;
+const MAX_PING = 120;
+
+export interface Atm extends Vec3 {
+  id: number;
+  name: string;
+}
+let atms: Atm[] = [];
+export function setAtms(list: Atm[]): void {
+  atms = list;
+}
+export async function loadAtms(q: Queryable): Promise<void> {
+  const rows = await q.query('SELECT `id`, `x`, `y`, `z`, `atmname` FROM `atm`');
+  setAtms(rows.map((r) => ({ id: Number(r.id), x: Number(r.x), y: Number(r.y), z: Number(r.z), name: String(r.atmname ?? '') })));
+  log.info(`Geldautomaten geladen (${atms.length})`);
+}
+export const atmPositions = (): readonly Atm[] => atms;
+
+export function nearestAtm(p: IvPlayer): Atm | undefined {
+  return atms.find((a) => p.distanceTo(a) <= ATM_RANGE);
+}
+
+/** Betrag aus dem Client: nur positiv, endlich, auf Cent gerundet; sonst null */
+export function validAmount(v: unknown): number | null {
+  const a = tryParseAmount(v);
+  return a !== null && a > 0 ? a : null;
+}
+
+function atmData(c: Character, full: boolean): string {
+  const history = c.atmHistory.map((h) => ({ time: h.time, title: h.title, amount: h.amount }));
+  const name = full ? `${c.firstname} ${c.lastname}` : rpName(c);
+  return JSON.stringify({ bankID: c.bankId, bankMoney: c.moneyBank, handMoney: c.moneyHand, name, history: full && history.length === 0 ? null : history });
+}
+
+/** PressEEvent: am Automaten (0,5 m) öffnet E das Fenster */
+export function openAtm(p: IvPlayer, c: Character): boolean {
+  if (!nearestAtm(p)) return false;
+  p.triggerEvent('window_show', 'Atm', atmData(c, true));
+  p.triggerEvent('mouse_set', true);
+  return true;
+}
+
+export function withdraw(c: Character, value: number): void {
+  const p = c.player;
+  const amount = validAmount(value);
+  if (amount !== null) {
+    if (c.moneyBank - amount >= 0) {
+      notify(p, 'green', 'ATM', `Du hast ${amount}$ abgehoben!`);
+      c.bankTransaction('Bargeld vom Konto abgehoben', -amount);
+      c.handTransaction('Geld vom Konto abgehoben', amount);
+    } else notify(p, 'red', 'ATM', 'So viel Geld hast du nicht auf deinem Konto!');
+  }
+  p.triggerEvent('chat_enable');
+}
+
+export function deposit(c: Character, value: number): void {
+  const p = c.player;
+  const amount = validAmount(value);
+  if (amount !== null) {
+    if (c.moneyHand - amount >= 0) {
+      notify(p, 'green', 'ATM', `Du hast ${amount}$ eingezahlt!`);
+      c.bankTransaction('Bargeld auf das Konto eingezahlt', amount);
+      c.handTransaction('Geld auf das Konto eingezahlt', -amount);
+    } else notify(p, 'red', 'ATM', 'So viel Bargeld hast du nicht!');
+  }
+  p.triggerEvent('chat_enable');
+}
+
+/** Überweisung an ein Konto eines eingeloggten Charakters (wie im Bestand nur online) */
+export function transfer(c: Character, bankId: string, value: number): void {
+  const p = c.player;
+  const amount = validAmount(value);
+  const target = bankId.trim();
+  if (amount !== null && target !== '') {
+    if (c.moneyBank - amount >= 0) {
+      const to = [...characters.values()].find((o) => o.bankId === target);
+      if (to) {
+        c.bankTransaction(`Geld überwiesen auf das Konto ${target}`, -amount);
+        to.bankTransaction(`Überweisung von dem Konto ${c.bankId}`, amount);
+        notify(p, 'green', 'ATM', `Du hast ${amount}$ überwiesen!`);
+        return;
+      }
+      // Bestand: ohne Meldung ins Leere – jetzt mit Hinweis (BUG-44)
+      notify(p, 'red', 'ATM', 'Das Konto wurde nicht gefunden oder der Inhaber ist nicht erreichbar!');
+    } else notify(p, 'red', 'ATM', 'So viel Geld hast du nicht auf deinem Konto!');
+  }
+  p.triggerEvent('chat_enable');
+}
+
+/** Eingaben nur am Automaten (Bestand prüfte die Position nicht – SEC-38) */
+function atAtm(p: IvPlayer): Character | undefined {
+  if (GetPlayerPing(p.src) > MAX_PING) return undefined;
+  const c = characterOf(p);
+  if (!c || c.dead || c.cuffed || c.policeCuffed) return undefined;
+  if (!atms.some((a) => p.distanceTo(a) <= 3)) return undefined;
+  return c;
+}
+
+export function registerAtm(): void {
+  onClient('atm_requestData', [], (p) => {
+    const c = atAtm(p);
+    if (!c) return;
+    p.triggerEvent('atm_responseData', atmData(c, false));
+    p.triggerEvent('mouse_enable');
+  });
+  onClient('atm_withdraw', [arg.num()] as const, (p, amount) => {
+    const c = atAtm(p);
+    if (c) withdraw(c, amount);
+  }, { cost: 2 });
+  onClient('atm_deposit', [arg.num()] as const, (p, amount) => {
+    const c = atAtm(p);
+    if (c) deposit(c, amount);
+  }, { cost: 2 });
+  onClient('atm_transfer', [arg.str(32), arg.num()] as const, (p, bankId, amount) => {
+    const c = atAtm(p);
+    if (c) transfer(c, bankId, amount);
+  }, { cost: 2 });
+  onPressE('atm', openAtm);
+}
