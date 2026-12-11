@@ -257,3 +257,24 @@ describe('Uhrzeit (WRL-04)', () => {
     expect(Math.abs(sec - clock.serverSecondOfDay())).toBeLessThanOrEqual(1);
   });
 });
+
+describe('DEFCON-Automatik (OPEN-W3)', () => {
+  it('23:00 → 3 und 17:00 → 4, je einmal mit Durchsage', async () => {
+    const clock = await import('../src/server/world/clock');
+    const { world } = await import('../src/server/core/world');
+    world.defconLevel = 1;
+    clock.checkDefcon(new Date(2026, 11, 12, 16, 59, 30));
+    expect(world.defconLevel).toBe(1);
+    clock.checkDefcon(new Date(2026, 11, 12, 17, 0, 10));
+    expect(world.defconLevel).toBe(4);
+    const announces = () => emitted.filter((e) => e.name === 'announce_send' || e.name.includes('announce')).length;
+    const n = announces();
+    world.defconLevel = 2;
+    clock.checkDefcon(new Date(2026, 11, 12, 17, 0, 40)); // gleiche Minute: nicht nochmal
+    expect(world.defconLevel).toBe(2);
+    expect(announces()).toBe(n);
+    clock.checkDefcon(new Date(2026, 11, 12, 23, 0, 5));
+    expect(world.defconLevel).toBe(3);
+    expect(n).toBeGreaterThan(0);
+  });
+});
