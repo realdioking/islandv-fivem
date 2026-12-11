@@ -68,12 +68,16 @@ export class IvPlayer {
   set armor(v: number) {
     SetPedArmour(this.ped, Math.max(0, Math.min(100, Math.round(v))));
   }
+  /** RAGE-Skala 0–100 (GTA-Ped-Gesundheit 100–200; ≤ 100 = tot). */
   get health(): number {
-    return GetEntityHealth(this.ped);
+    return Math.max(0, Math.min(100, GetEntityHealth(this.ped) - 100));
   }
-  /** Gesundheit wird clientseitig gesetzt (kein Server-Setter in FiveM); Wert wird vom Client begrenzt. */
+  /**
+   * player.Health = v (RAGE-Skala 0–100, so stehen die Werte auch in der Datenbank).
+   * Wird clientseitig gesetzt (kein Server-Setter in FiveM); der Client rechnet auf 100–200 um, 0 tötet.
+   */
   setHealth(v: number): void {
-    this.triggerEvent('iv:core:setHealth', Math.max(0, Math.min(200, Math.round(v))));
+    this.triggerEvent('iv:core:setHealth', Math.max(0, Math.min(100, Math.round(v))));
   }
 
   distanceTo(p: Vec3): number {

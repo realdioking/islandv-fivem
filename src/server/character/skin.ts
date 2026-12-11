@@ -110,3 +110,16 @@ export function applySkin(p: IvPlayer, c: Character): void {
     p.setShared('decorations', c.skin.deco);
   }, 350);
 }
+
+/** player.SetClothes(slot, drawable, texture) */
+export function setClothes(p: IvPlayer, slot: number, drawable: number, texture: number): void {
+  p.triggerEvent('iv:skin:component', slot, drawable, texture);
+}
+/** player.SetAccessories(slot, drawable, texture) – drawable -1 entfernt das Prop. */
+export function setAccessory(p: IvPlayer, slot: number, drawable: number, texture: number): void {
+  p.triggerEvent('iv:skin:prop', slot, drawable, texture);
+}
+/** NAPI.Player.SetPlayerSkin(player, hash) – reines Modell ohne Freemode-Aussehen. */
+export function setPedModel(p: IvPlayer, model: number): void {
+  p.triggerEvent('iv:skin:apply', JSON.stringify({ model }));
+}

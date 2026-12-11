@@ -95,6 +95,11 @@ export function initSkin(): void {
   onEvent('iv:skin:component', (component: number, drawable: number, texture: number) => {
     SetPedComponentVariation(PlayerPedId(), Number(component), Number(drawable), Number(texture), 2);
   });
+  // player.SetAccessories(slot, drawable, texture) – drawable < 0 entfernt das Prop
+  onEvent('iv:skin:prop', (slot: number, drawable: number, texture: number) => {
+    if (Number(drawable) < 0) ClearPedProp(PlayerPedId(), Number(slot));
+    else SetPedPropIndex(PlayerPedId(), Number(slot), Number(drawable), Math.max(0, Number(texture)), true);
+  });
 
   // beautify_player: State-Bag-Änderung → sofort anwenden
   const onBag = (bagName: string) => {

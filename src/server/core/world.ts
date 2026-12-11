@@ -13,4 +13,8 @@ export const world = {
   keypress: true,
   /** Var.eventName (z. B. "halloween") */
   eventName: '',
+  /** Var.defconLevel (/defcon) */
+  defconLevel: 3,
+  /** Var.gwd – Army-Ausbildung (/gwd) */
+  gwd: false,
 };

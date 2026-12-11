@@ -40,4 +40,6 @@ export const hooks = {
   characterSpawned: new HookList<[IvPlayer]>('characterSpawned'),
   /** Spieler verlässt den Server, vor dem Speichern (RAGE: PlayerDisconnected). */
   playerLeaving: new HookList<[IvPlayer]>('playerLeaving'),
+  /** Geplanter Neustart (/restart): nach dem Speichern der Charaktere, vor dem Kick (RAGE: restartTime → saveVehiclePos). */
+  serverShutdown: new HookList<[]>('serverShutdown'),
 };

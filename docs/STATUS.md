@@ -22,7 +22,7 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 2: AUTH-03)
 | PLY-04 | Animationen, Laufstile, Zeigen, Tragen | Welle 2 | Migration geplant |  |
 | PLY-05 | Interaktionsmenü (X-Menü) & Spielermenüs | Welle 2 | Migration geplant |  |
 | PLY-06 | Tastenbelegung (Keypress-Events) | Welle 1 | Migration geplant |  |
-| PLY-07 | Chat & Befehle | Welle 1 | Migration geplant |  |
+| PLY-07 | Chat & Befehle | Welle 1 | Teilweise migriert | Chat-Kern (`chat_send`, Support-Chat, `player_chatOpen`, `client_log`, `client_zoneBlipRemove(Result)`), T-Taste + Verlauf (Client `modules/chat.ts`), 46 von 96 Befehlen (dazu `/close` im Support-Chat). Die übrigen 50 hängen an noch nicht migrierten Systemen und werden mit diesen portiert (Tabelle „PLY-07 Befehle“). Im Spiel noch nicht getestet. |
 | PLY-08 | Benachrichtigungen, HUD & Ansagen | Welle 1 | In Bearbeitung | Server `core/notify.ts` (Notification/Announce); Client `modules/hud.ts` (alle hud/*-Module außer vehicleGui) und `core/player-state.ts` (player.js ohne Menüdaten). Anzeige im Spiel nicht ausgeführt. Serverseitige Gegenstücke (afk_kick, player_chatOpen, giveMoney, Lizenzen, yesno) folgen mit ihren Systemen. |
 | PLY-09 | Sprachchat & Funk | Welle 5 | Migration geplant |  |
 | PLY-10 | Smartphone | Welle 5 | Migration geplant |  |
@@ -59,9 +59,27 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 2: AUTH-03)
 | ADM-01 | Admin- & Teamwerkzeuge | Welle 1 | Migration geplant |  |
 | ADM-02 | Anticheat & Logging | Welle 8 | Migration geplant |  |
 
+## PLY-07 Befehle
+
+Rechte werden nur serverseitig geprüft (`core/permissions.ts`, Wert aus `player.data`, nicht aus dem State Bag).
+
+| Status | Befehle |
+|---|---|
+| Portiert (Team) | /sa, /settv, /setfv, /setfs, /remfs, /aduty, /dienst, /specialdienst, /unsuspend, /a, /t, /togglechat, /ai, /back, /announce, /kick, /ban, /unban, /gethere, /goto, /gotopos, /stp, /setdim, /w, /weather, /nuke, /kill, /heal, /healall, /armor, /showmsg, /loc, /restart, /setped, /spy, /cc, /cp, /fixdb |
+| Portiert (Spieler) | /changepw, /jailtime, /refreshped, /dropmoney, /support, /ooc, /gwd, /defcon, /close (Support-Chat) |
+| Offen – FRA (Fraktionen/Polizei) | /sf, /dienstnummer, /chief, /codename, /leitstelle, /uncuff |
+| Offen – ADM-01 (Admin-Gefängnis, Freeze) | /ajail, /uajail, /cpjail, /ucpjail, /afreeze (braucht Steuerungssperre aus player/index.js) |
+| Offen – VEH (Fahrzeuge) | /aveh, /fixveh, /getveh, /tune, /gotoveh, /mveh, /dvm, /dv, /dvr, /veh, /sfv, /refreshveh, /mod, /note |
+| Offen – Tod/Revive | /revive, /reviveall |
+| Offen – Inventar/Waffen | /giveitem, /giveall, /rocket, /rocketall |
+| Offen – Häuser/Lager | /sethousegarage, /sethousegarageamount, /gotohouse, /gotostorage |
+| Offen – weitere Systeme | /checkweed, /remweed (Drogen), /event, /infect (Events), /givepayday (Payday), /remnews (News), /remobj, /remped (Objekte/Peds), /addfishingspot, /addjobspot (Jobs), /findhint (Schatzsuche), /redeem (Gutscheine), /rob (Raub), /quitarena (Paintball), /att (Attachments, Client) |
+
+Hinweise: Die Wirkung von `/spy` (unsichtbar) und `/afreeze` hängt am Sync/Tick aus `player/index.js` und `player/sync.js` (noch nicht portiert). `switch_weapon_duty` setzt im Client nur den Zustand; die Waffenlogik folgt mit WEAPON. Für `/support` wird der Discord-Webhook `islandv_webhook_support` aus secrets.cfg verwendet (nicht gesetzt = kein Versand).
+
 ## Event-Abdeckung
 
-`node scripts/event-coverage.mjs` → Server-Events migriert: 19/716 (Stand AUTH-03; zählt `onClient` und `onEdit`).
+`node scripts/event-coverage.mjs` → Server-Events migriert: 24/716 (Stand PLY-07; zählt `onClient` und `onEdit`).
 
 ## Testprotokoll
 
@@ -75,6 +93,9 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 2: AUTH-03)
 | 11.12.2026 | AUTH-03: Unit-Tests `appearance.test.ts` (7) und Ablauftest `creator-flow.test.ts` (12); Gesamtlauf | 82/82 bestanden (lokal Node 20.19; Projektvorgabe Node 22) |
 | 11.12.2026 | Erster Start auf lokalem FXServer (Kopie-DB islandv_fivem): Migrationen, Login, Charakterauswahl, Creator, Spawn | bestanden (manuell im Spiel) |
 | 11.12.2026 | Intro-Kamerafahrt im Spiel | **Fehler** – Spielkamera statt Intro-Kamera; behoben in cam.ts (Kamera aktiv vor RenderScriptCams), Nachtest offen |
+| 11.12.2026 | PLY-07: Typprüfung, Build, Rauchtest, Ablauftest `chat.test.ts` (14); Gesamtlauf | 96/96 bestanden |
+| 11.12.2026 | PLY-07: FXServer-Neustart ohne Standard-`chat` (`resources_useSystemChat false`) | gestartet, keine Fehler im Log |
+| – | PLY-07: Chat und Befehle im Spiel (T-Taste, Verlauf, /aduty, /goto, /heal, /t) | **nicht ausgeführt** |
 | – | Schönheitsklinik und Gesichtszug-Sync mit zweitem Spieler | **nicht ausgeführt** |
 | – | Migrationen gegen echte MySQL-Kopie | **nicht ausgeführt** |
 | – | Start auf FXServer | **nicht ausgeführt** |

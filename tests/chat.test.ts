@@ -1,0 +1,211 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Row, SqlParam } from '../src/server/core/db';
+import { legacySha1, verifyScrypt } from '../src/server/core/password';
+import { md5 } from '../src/shared/md5';
+
+/**
+ * PLY-07 Chat & Befehle – Ablauftests mit nachgebildeten FiveM-Globals und DB.
+ * Ersetzt keinen Test auf einem echten FXServer (siehe docs/STATUS.md).
+ */
+const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
+const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
+const coords = new Map<string, number[]>();
+const buckets = new Map<string, number>();
+const dropped: { src: string; reason: string }[] = [];
+
+const g = globalThis as Record<string, unknown>;
+Object.assign(g, {
+  on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
+  GetConvar: (_n: string, fb: string) => fb,
+  GetPlayerPed: (src: string) => Number(src),
+  GetPlayerName: () => 'Anzeige',
+  GetEntityCoords: (ped: number) => coords.get(String(ped)) ?? [0, 0, 0],
+  SetEntityCoords: (ped: number, x: number, y: number, z: number) => coords.set(String(ped), [x, y, z]),
+  GetEntityHeading: () => 0,
+  SetEntityHeading: () => undefined,
+  GetPedArmour: () => 0,
+  SetPedArmour: () => undefined,
+  GetEntityHealth: () => 200,
+  SetPlayerRoutingBucket: (src: string, b: number) => buckets.set(src, b),
+  GetPlayerRoutingBucket: (src: string) => buckets.get(src) ?? 0,
+  Player: () => ({ state: { set: () => undefined } }),
+  DropPlayer: (src: string, reason: string) => dropped.push({ src, reason }),
+  source: 0,
+});
+
+const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+const fakeDb = {
+  async query(sql: string, p: readonly SqlParam[] = []): Promise<Row[]> {
+    if (sql.includes('FROM `characters` WHERE `firstname`') && p[0] === 'off') return [{ id: 99 }];
+    return [];
+  },
+  async execute(sql: string, params: readonly SqlParam[] = []) {
+    executed.push({ sql, params });
+    return { affectedRows: 1, insertId: 0 };
+  },
+};
+
+let chars: typeof import('../src/server/character/character');
+let playerMod: typeof import('../src/server/core/player');
+let registry: typeof import('../src/server/chat/registry');
+
+type Ch = import('../src/server/character/character').Character;
+const made: Record<string, Ch> = {};
+
+function addPlayer(src: number, account: string, first: string, last: string, level: number, pos: number[]): Ch {
+  const p = playerMod.players.get(src);
+  p.accountId = src * 10;
+  p.accountName = account;
+  p.data.set('adminlevel', level);
+  coords.set(String(src), pos);
+  const c = new chars.Character(p, p.accountId, src * 100);
+  c.firstname = first;
+  c.lastname = last;
+  chars.characters.set(p.accountId, c);
+  return c;
+}
+
+async function say(src: number, message: string): Promise<void> {
+  g.source = src;
+  for (const h of handlers.get('chat_send') ?? []) await h(message);
+}
+const to = (src: number, name: string) => emitted.filter((e) => e.target === src && e.name === name);
+const notes = (src: number) => to(src, 'notification_send').map((e) => JSON.parse(String(e.args[0])) as { header: string; text: string });
+
+beforeAll(async () => {
+  const dbMod = await import('../src/server/core/db');
+  dbMod.setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  chars = await import('../src/server/character/character');
+  playerMod = await import('../src/server/core/player');
+  registry = await import('../src/server/chat/registry');
+  (await import('../src/server/chat')).registerChatSystem();
+  made.admin = addPlayer(1, 'Chef', 'Anna', 'Admin', 7, [0, 0, 0]);
+  made.sup = addPlayer(2, 'Helfer', 'Sam', 'Support', 1, [5, 0, 0]);
+  made.user = addPlayer(3, 'Spieler', 'Max', 'Muster', 0, [100, 100, 0]);
+});
+beforeEach(() => {
+  emitted.length = 0;
+  executed.length = 0;
+});
+
+describe('Chat-Kern (PLY-07)', () => {
+  it('registriert alle portierten Befehle', () => {
+    const list = registry.registeredCommands();
+    for (const c of ['/a', '/t', '/sa', '/goto', '/gethere', '/heal', '/kick', '/ban', '/unban', '/changepw', '/support', '/ooc', '/restart', '/weather', '/aduty', '/defcon'])
+      expect(list).toContain(c);
+  });
+
+  it('ignoriert unbekannte Befehle und Text ohne Support-Chat', async () => {
+    await say(3, '/gibtsnicht 1 2');
+    await say(3, 'Hallo Welt');
+    expect(emitted).toHaveLength(0);
+  });
+
+  it('Teamchat erreicht nur Teammitglieder (SEC-20) und nur ab Level 1', async () => {
+    await say(3, '/t hallo');
+    expect(emitted).toHaveLength(0);
+    await say(2, '/t Hallo Team');
+    expect(notes(1).at(-1)).toMatchObject({ header: 'Team Chat', text: 'Sam Support(Helfer): Hallo Team ' });
+    expect(notes(2)).toHaveLength(1);
+    expect(notes(3)).toHaveLength(0);
+    expect(executed.some((e) => e.sql.includes('`log_admin`'))).toBe(true);
+  });
+
+  it('Teleport-Befehle verlangen Admindienst; /back kehrt zurück', async () => {
+    await say(1, '/goto max muster');
+    expect(coords.get('1')).toEqual([0, 0, 0]);
+    await say(1, '/aduty');
+    expect(made.admin!.aduty).toBe(true);
+    expect(to(1, 'player_aduty').at(-1)!.args).toEqual([true, 7]);
+    expect(to(1, 'iv:skin:component').length).toBeGreaterThan(0);
+    await say(1, '/goto Max Muster');
+    expect(coords.get('1')).toEqual([101, 100, 0]);
+    expect(notes(3).at(-1)!.text).toBe('Chef hat sich zu dir teleportiert!');
+    await say(1, '/back');
+    expect(coords.get('1')).toEqual([0, 0, 0]);
+  });
+
+  it('/setdim meldet ungültige Dimension', async () => {
+    await say(1, '/setdim max muster abc');
+    expect(notes(1).at(-1)!.text).toBe('Ungültige Dimension!');
+    await say(1, '/setdim max muster 5');
+    expect(buckets.get('3')).toBe(5);
+  });
+
+  it('/heal setzt Leben (RAGE-Skala), Hunger und Durst', async () => {
+    made.user!.foodLevel = 10;
+    await say(1, '/heal max muster');
+    expect(to(3, 'iv:core:setHealth').at(-1)!.args).toEqual([100]);
+    expect(made.user!.foodLevel).toBe(100);
+  });
+
+  it('/sa ändert Rang online und offline, aber nie über das eigene Level', async () => {
+    await say(1, '/sa max muster 3');
+    expect(playerMod.players.find(3)!.data.get('adminlevel')).toBe(3);
+    expect(executed.at(-2)!.params).toEqual([3, 1, 'max', 'muster', 7]);
+    await say(1, '/sa max muster 7');
+    expect(notes(1).at(-1)!.text).toBe('Nur die Projektleitung kann Level 7+ vergeben.');
+    playerMod.players.find(3)!.data.set('adminlevel', 0);
+  });
+
+  it('/kick sagt einmal an und kickt den Spieler', async () => {
+    const before = dropped.length;
+    await say(2, '/kick max muster test'); // Level 1 – keine Rechte
+    expect(dropped.length).toBe(before);
+    await say(1, '/kick Max Muster Spam');
+    expect(dropped.at(-1)).toEqual({ src: '3', reason: 'Du wurdest gekickt!' });
+    expect(to(1, 'announce_send')).toHaveLength(1);
+  });
+
+  it('/changepw speichert das Passwort mit Groß-/Kleinschreibung (BUG-19)', async () => {
+    await say(3, '/changepw GeHeim12 GeHeim12');
+    const upd = executed.find((e) => e.sql.startsWith('UPDATE `account` SET `password`'))!;
+    expect(upd.params[0]).toBe(legacySha1(md5('GeHeim12')));
+    expect(await verifyScrypt(md5('GeHeim12'), String(upd.params[1]))).toBe(true);
+    expect(upd.params[2]).toBe(30);
+  });
+
+  it('Support-Chat leitet Text weiter und sperrt andere Befehle', async () => {
+    made.user!.supportChat = true;
+    made.user!.supportAccountName = 'Chef';
+    made.admin!.supportChat = true;
+    made.admin!.supportAccountName = 'Spieler';
+    await say(3, 'Ich brauche Hilfe');
+    expect(notes(1).at(-1)).toMatchObject({ header: 'Support Chat', text: 'Spieler: Ich brauche Hilfe' });
+    await say(3, '/ooc test');
+    expect(notes(3).filter((n) => n.header === 'OOC')).toHaveLength(0);
+    await say(3, '/close');
+    expect(made.user!.supportChat).toBe(false);
+    expect(made.admin!.supportChat).toBe(false);
+  });
+
+  it('/ooc erreicht nur Spieler im Umkreis von 10 m', async () => {
+    await say(1, '/ooc moin');
+    expect(notes(2).at(-1)).toMatchObject({ header: 'OOC', text: 'Chef: moin ' });
+    expect(notes(3)).toHaveLength(0);
+  });
+
+  it('/weather prüft Rechte und Format', async () => {
+    await say(2, '/weather rain');
+    await say(1, '/weather rain;drop');
+    expect(emitted.filter((e) => e.name === 'player_weather')).toHaveLength(0);
+    await say(1, '/weather rain');
+    expect(emitted.find((e) => e.name === 'player_weather')).toMatchObject({ target: -1, args: ['RAIN'] });
+  });
+
+  it('/dropmoney zieht nur vorhandenes Bargeld ab', async () => {
+    made.user!.moneyHand = 50;
+    await say(3, '/dropmoney 80');
+    expect(made.user!.moneyHand).toBe(50);
+    await say(3, '/dropmoney 12,5');
+    expect(made.user!.moneyHand).toBe(37.5);
+  });
+
+  it('repariert doppelt kodierte Umlaute (/fixdb)', async () => {
+    const { stringIsWrong, replaceWrongString } = await import('../src/server/chat/commands-team');
+    expect(stringIsWrong('GrÃ¼n')).toBe(true);
+    expect(replaceWrongString('GrÃ¼ÃŸe')).toBe('Grüße');
+  });
+});

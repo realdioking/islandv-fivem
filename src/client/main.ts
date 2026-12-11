@@ -7,6 +7,7 @@ import { initCreator } from './modules/creator';
 import { initSkin } from './modules/skin';
 import { initLogin } from './modules/login';
 import { initHud } from './modules/hud';
+import { initChat } from './modules/chat';
 import { localPlayer } from './core/player-state';
 
 /** Einstieg des Client-Skripts. Systemmodule werden in Phase 3 welleweise ergänzt. */
@@ -18,8 +19,11 @@ initLogin();
 initCharSelect();
 initSkin();
 initCreator();
+initChat();
 initBootstrap();
 
+// RAGE-Skala 0–100 → GTA 100–200 (RAGE rechnete intern ebenso um); 0 = tot.
 onEvent('iv:core:setHealth', (value: number) => {
-  SetEntityHealth(PlayerPedId(), Math.max(0, Math.min(200, Math.round(Number(value) || 0))));
+  const v = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+  SetEntityHealth(PlayerPedId(), v <= 0 ? 0 : 100 + v);
 });

@@ -153,6 +153,20 @@ export class Character {
   newLogin = true;
   invisible = false;
   aduty = false;
+  // --- Admin/Chat (PLY-07) ---
+  /** aShowName (Namen über Köpfen; ab Adminlevel 4 im Admindienst) */
+  showName = false;
+  /** /showmsg – Admin-Log-Meldungen anzeigen */
+  showAdminMSG = false;
+  /** /togglechat – Team-/Admin-Chat anzeigen (Bestand: Standard true) */
+  toggleChat = true;
+  /** player_chatOpen */
+  chatOpen = false;
+  /** Rücksprungpunkt für /back (gesetzt von /ai, /goto, /gotopos, /stp) */
+  supportLocation: Vec3 | null = null;
+  /** Support-Chat (wird vom Admin-Laptop geöffnet, ADM-01) */
+  supportChat = false;
+  supportAccountName = '';
   activity = 0;
   inPaintball = false;
   inInterior = false;

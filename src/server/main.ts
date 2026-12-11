@@ -10,6 +10,7 @@ import { world } from './core/world';
 import { registerLogin } from './auth/login';
 import { registerCharacterLifecycle } from './character/lifecycle';
 import { registerCharacterCreator } from './character/creator';
+import { registerChatSystem } from './chat';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -31,6 +32,7 @@ async function start(): Promise<void> {
   registerLogin();
   registerCharacterLifecycle();
   registerCharacterCreator();
+  registerChatSystem();
 
   on('playerJoining', () => {
     players.get(source);

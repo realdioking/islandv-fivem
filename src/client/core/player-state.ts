@@ -143,7 +143,19 @@ class LocalPlayer {
     onEvent('player_unfreezePosition', () => FreezeEntityPosition(PlayerPedId(), false));
     onEvent('player_afreeze', () => (this.afreeze = !this.afreeze));
     onEvent('player_paintball', (state: boolean) => (this.paintball = Boolean(state)));
-    onEvent('player_weather', (w: string) => (this.weather = String(w)));
+    // player/index.js: Wetter wurde im Tick mit setWeatherTypeNow/OverTime gesetzt; hier direkt beim Empfang.
+    onEvent('player_weather', (w: string) => {
+      this.weather = String(w);
+      ClearOverrideWeather();
+      SetWeatherTypeNowPersist(this.weather);
+    });
+    onEvent('player_aduty', (toggle: boolean, rank: number) => {
+      SetEntityInvincible(PlayerPedId(), Boolean(toggle));
+      SetPedAsCop(PlayerPedId(), Boolean(toggle));
+      this.aduty = Boolean(toggle);
+      this.adminRank = Number(rank) || 0;
+    });
+    onEvent('switch_weapon_duty', (state: boolean) => (this.weapon = Boolean(state)));
   }
 }
 

@@ -76,6 +76,8 @@ Diese Punkte werden bei der Migration **nicht stillschweigend geändert**. Siche
 | OPEN-04 | Fehlt `Bootstrapper.dll` aus `..\..\islandv-serverside\` im Projekt, oder ist das nur die RAGE-Server-Installation? |
 | OPEN-05 | Sollen die toten Events/Dateien (BUG-09 bis BUG-11) mitmigriert oder entfernt werden? Standard laut Auftrag: mitmigrieren und kennzeichnen. |
 | OPEN-06 | Sollen die funktionalen Fehler BUG-01 bis BUG-05 in FiveM behoben werden (Funktion wie vermutlich beabsichtigt) oder 1:1 wie heute (wirkungslos) übernommen werden? |
+| OPEN-08 | `teamVer`/`frakVer` stehen in der Tabelle `account`, werden beim Login aber nie geladen. Die Rechte gelten nur bis zum nächsten Reconnect. Übernommen wie bisher. Sollen sie beim Login geladen werden? |
+| OPEN-09 | Sollen die Log-Ausnahmen für „Rykon“, „MKI“ und „IVToni“ (SEC-19) bleiben? |
 | OPEN-07 | `CreateChar.vue` (`setGender`) setzt `this.gender` immer auf 0. Weibliche Charaktere bekommen im Creator die Kleidungs-/Frisurenlisten für männliche Charaktere (BUG-15). Beheben oder so lassen? |
 
 ## 6. Während der Migration gefunden (Phase 3)
@@ -87,7 +89,15 @@ Diese Punkte werden bei der Migration **nicht stillschweigend geändert**. Siche
 | SEC-18 | Niedrig | bestätigt | `character_setskin_other(accID)` setzt den Skin jedes beliebigen Spielers zurück. | RemoteEvent/Character/CharacterEvent.cs | **eingeschränkt**: nur für Spieler in derselben Dimension innerhalb von 15 m (Tattoostudio). |
 | BUG-13 | Mittel | bestätigt | Klinik-Ladedaten rechnen `(int)wert * 100`. Dadurch werden fast alle Werte 0, und die Operation setzt nicht geänderte Gesichtszüge zurück. Außerdem sind `browHeight` und `browDepth` gegenüber dem Speichern vertauscht. | YesNoEvent.cs:330ff | **behoben** (`toCreatorData`, Rundlauf getestet). |
 | BUG-14 | Niedrig | bestätigt | Nach der Klinik werden Stats-HUD und Minimap nicht wieder eingeblendet. | CharacterCreatorEvent.cs | **behoben** (`restoreHud`). |
+| SEC-19 | Mittel | bestätigt | `Log.logAdmin` protokolliert für die Accounts „MKI“ und „IVToni“ gar nichts, für „Rykon“ keine Teleports. Admin-Handlungen bleiben dadurch unsichtbar. | Objects/Log.cs:17ff | **unverändert übernommen**, siehe OPEN-09. |
+| SEC-20 | Hoch | bestätigt | `/a`, `/t`, `/kick` und `/ban` prüfen das Level des **Absenders** statt das des Empfängers. Weil `toggleChat` standardmäßig an ist, sah jeder Spieler Admin- und Teamchat. | ChatEvent.cs:1071, 2690, 1264, 1306 | **behoben**: Empfänger brauchen Level ≥ 1 (Kick-Meldung ≥ 3). Die Schwellen entsprechen dem Bestandscode mit dem Empfänger statt des Absenders. |
+| SEC-21 | Mittel | bestätigt | Adminlevel, TeamVer und FrakVer wurden aus SharedData gelesen, also aus einem Wert, der beim Client liegt. | Objects/Account.cs | **behoben**: maßgeblich ist die serverseitige Kopie; der State Bag dient nur der Anzeige. |
+| SEC-22 | Niedrig | bestätigt | `/fixdb` setzt Tabellen- und Spaltennamen aus dem Chat direkt ins SQL ein (`EscapeString` schützt Bezeichner nicht). | ChatEvent.cs:2981 | **behoben**: Bezeichner müssen dem Muster `[a-z0-9_]` entsprechen; die Werte werden parametrisiert. |
 | BUG-15 | Niedrig | bestätigt | `setGender` in CreateChar.vue setzt `gender` immer auf 0. | ui/src/components/window/index.js:939ff | **unverändert übernommen**, siehe OPEN-07. |
+| BUG-17 | Niedrig | bestätigt | `/kick` und `/ban` rufen `Announce.sendAll` einmal pro Spieler auf. Jeder sieht die Ansage dadurch N-mal. | ChatEvent.cs:1290, 1340 | **behoben**: Die Ansage erfolgt einmal. |
+| BUG-18 | Niedrig | bestätigt | Jeder `/restart` startet eine weitere Countdown-Kette. | ChatEvent.restartTime | **behoben**: Ein neuer Aufruf ersetzt den laufenden Countdown. |
+| BUG-19 | Mittel | bestätigt | `/changepw` nutzt die kleingeschriebene Nachricht. Passwörter mit Großbuchstaben passen danach beim Login nicht mehr. | ChatEvent.cs:3394 | **behoben**: Die Schreibweise bleibt erhalten. Gespeichert werden Altformat und Neuformat (`password_v2`). |
+| BUG-20 | Hoch | bestätigt (Port) | Der FiveM-Port setzte RAGE-Lebenswerte (0–100) direkt als GTA-Pedgesundheit (100–200 lebendig). Damit war 100 praktisch tot. | src/server/core/player.ts, src/client/main.ts | **behoben**: Der Client rechnet auf 100 + Wert um, 0 tötet. |
 | BUG-16 | Mittel | bestätigt | `CharacterSkin.load` startet fünf `async void`-Abfragen und wendet den Skin sofort an (Wettlauf). Der Skin wird dadurch teils mit Standardwerten angezeigt. | Handler/Characters/CharacterSkin.cs | **behoben**: Der Skin wird erst nach allen Abfragen angewendet. |
 
 ## 7. Sofortmaßnahmen unabhängig von der Migration (Empfehlung)
