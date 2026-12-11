@@ -8,7 +8,7 @@ export interface ServerConfig {
   testServer: boolean;
   debug: boolean;
   /** Discord-Webhooks nach Zweck (ersetzt Objects/Discord.cs-Konstanten). */
-  webhooks: Record<'restart' | 'anticheat' | 'events' | 'admin' | 'support', string>;
+  webhooks: Record<'restart' | 'anticheat' | 'events' | 'admin' | 'support' | 'vehicleRequest', string>;
 }
 
 export function loadConfig(get: (name: string, fallback: string) => string = GetConvar): ServerConfig {
@@ -23,6 +23,7 @@ export function loadConfig(get: (name: string, fallback: string) => string = Get
       events: get('islandv_webhook_events', ''),
       admin: get('islandv_webhook_admin', ''),
       support: get('islandv_webhook_support', ''),
+      vehicleRequest: get('islandv_webhook_vehicle_request', ''),
     },
   };
 }

@@ -12,6 +12,7 @@ import { every } from '../core/timers';
 import { world } from '../core/world';
 import { onPressL, pressL } from '../keypress/press-l';
 import { canLockOutside, canStartEngine, canUseInside } from './access';
+import { registerDealers } from './dealer';
 import { registerGarages } from './garage';
 import { registerVehicleMenu } from './menu';
 import { registerVehicleStorage } from './storage';
@@ -94,6 +95,12 @@ export async function spawnVehicleFromDb(q: Queryable, id: number, at?: { x: num
 }
 
 /* ---------- Ein-/Aussteigen ---------- */
+/** PlayerExitVehicle: andere Systeme (Probefahrt, Jobs) hängen sich ein */
+const exitListeners: ((c: Character, ent: number, wasDriver: boolean) => void)[] = [];
+export function onVehicleExit(fn: (c: Character, ent: number, wasDriver: boolean) => void): void {
+  exitListeners.push(fn);
+}
+
 interface Seat {
   entity: number;
   driver: boolean;
@@ -130,6 +137,7 @@ export function onEnter(c: Character, ent: number, driver: boolean): void {
 
 export async function onExit(c: Character, ent: number, wasDriver: boolean): Promise<void> {
   const p = c.player;
+  for (const fn of exitListeners) fn(c, ent, wasDriver);
   p.triggerEvent('setVehicleSpeedCap', 0);
   if (c.pedId !== 0) return;
   if (c.fracFight) return;
@@ -256,6 +264,7 @@ export function registerVehicles(): void {
   registerVehicleStorage();
   registerVehicleMenu();
   registerGarages();
+  registerDealers();
   every('vehicleSeats', 500, pollSeats);
   every('vehicleDrive', DRIVE_TICK_MS, driveTick);
   every('vehicleStats', STATS_SAVE_MS, async () => {

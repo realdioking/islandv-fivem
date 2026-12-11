@@ -264,6 +264,35 @@ export function initVehicles(): void {
   onEvent('garage_parkVehicle', (garageID: number, vehID: number) => callRemote('garage_parkVehicle', Number(garageID), Number(vehID)));
   onEvent('garage_getVehicle', (garageID: number, vehID: number) => callRemote('garage_getVehicle', Number(garageID), Number(vehID)));
 
+  // VEH-03 Autohaus (window/vehicleshop/index.js): Kamera auf das Vorschaufahrzeug, Eingaben an den Server
+  let dealerCam = 0;
+  const removeDealerCam = () => {
+    RenderScriptCams(false, false, 0, false, false);
+    if (dealerCam) DestroyCam(dealerCam, false);
+    dealerCam = 0;
+  };
+  onEvent('carshop_setCam', (x: number, y: number, z: number, xx: number, yy: number, zz: number) => {
+    removeDealerCam();
+    dealerCam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', x, y, z, 0, 0, 0, 30, false, 0);
+    PointCamAtCoord(dealerCam, xx, yy, zz);
+    SetCamActive(dealerCam, true);
+    RenderScriptCams(true, false, 0, false, false);
+  });
+  onEvent('carshop_removeCam', removeDealerCam);
+  onEvent('carshop_close', (shopID: number) => {
+    removeDealerCam();
+    callRemote('carshop_close', Number(shopID));
+  });
+  for (const name of ['carshop_buycar', 'carshop_buycarFraction', 'carshop_buycarBusiness'] as const)
+    onEvent(name, (shopID: number, vehicleID: number) => callRemote(name, Number(shopID), Number(vehicleID)));
+  for (const name of ['carshop_right', 'carshop_left'] as const) onEvent(name, (shopID: number, model: string) => callRemote(name, Number(shopID), String(model)));
+  onEvent('carshop_tryVeh', (vehicleID: number) => {
+    const id = Number.parseInt(String(vehicleID), 10);
+    if (!Number.isNaN(id)) callRemote('carshop_tryVeh', id);
+  });
+  // carshop_destroy: im Bestand ohne Empfänger; hier zusätzlich Kamera sicher entfernen
+  onEvent('carshop_destroy', removeDealerCam);
+
   // Rauswerfen-Fenster: Sitzplan nach Fahrzeuggröße (Bestand schickte immer den Pkw-Plan)
   onEvent('eject_player', (place: number) => callRemote('eject_player', Number(place)));
   onEvent('eject_requestVehType', () => {

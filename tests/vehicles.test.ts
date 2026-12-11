@@ -16,6 +16,8 @@ const deleted = new Set<number>();
 let listRows: Row[] = [];
 let towedRows: Row[] = [];
 let atomicOk = true;
+const buckets = new Map<number, number>();
+const dq = { sold: 0, owned: [] as Row[], frac: [] as Row[], biz: [] as Row[], member: [] as Row[] };
 
 const hashOf = (s: string) => {
   let h = 0;
@@ -74,6 +76,9 @@ Object.assign(g, {
   GetVehicleEngineHealth: (e: number) => engineHealth.get(e) ?? 1000,
   GetEntityModel: () => 0xb779a091,
   TaskLeaveVehicle: (ped: number) => leftVehicle.push(ped),
+  SetPedArmour: () => undefined,
+  SetPlayerRoutingBucket: (src: string, b: number) => buckets.set(Number(src), b),
+  SetPedIntoVehicle: (ped: number, veh: number, s: number) => seat(ped, veh, s),
   GetAllVehicles: () => [...coords.keys()].filter((e) => e >= 1000 && states.has(e) && !deleted.has(e)),
   CreatePed: () => 900,
   SetEntityOrphanMode: () => undefined,
@@ -90,6 +95,14 @@ const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): P
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     if (sql.includes('`inGarage` = 0')) return vehicleRows as T[];
     if (sql.includes('AS typeId')) return detailRows.filter((r) => r.id === params[0]) as T[];
+    if (sql.includes('AS n FROM `character_vehicles` WHERE `vehicleID`')) return [{ n: dq.sold }] as unknown as T[];
+    if (sql.includes('SELECT `price` FROM `vehicles`')) return [{ price: 10000 }] as unknown as T[];
+    if (sql.includes('SELECT `vehicleName` FROM `vehicles`')) return [{ vehicleName: 'sultan' }] as unknown as T[];
+    if (sql.includes('FROM `character_vehicles` WHERE `vehicleID` = ? AND')) return dq.owned as T[];
+    if (sql.includes('FROM `fraction`')) return dq.frac as T[];
+    if (sql.includes('FROM `business` WHERE')) return dq.biz as T[];
+    if (sql.includes('`business_member`')) return dq.member as T[];
+    if (sql.includes('vehicleshop_vehicles_rotation') && sql.includes('ORDER BY RAND()')) return [{ vehicleID: 3, amount: -1 }, { vehicleID: 4, amount: 2 }] as unknown as T[];
     if (sql.includes('`towed` = 1') && sql.includes('numberPlate')) return towedRows as T[];
     if (sql.includes('cv.`numberPlate`')) return listRows as T[];
     if (sql.includes('COUNT(*)')) return [{ n: 0 }] as unknown as T[];
@@ -564,5 +577,132 @@ describe('Garagen (VEH-02)', () => {
       expect(VV.vehicleById(7)).toBeDefined();
       expect(executed.find((e) => e.sql.includes('UPDATE \`fraction\`'))!.params).toEqual([500, 4]);
     });
+  });
+});
+
+describe('Autohaus (VEH-03)', () => {
+  let D: typeof import('../src/server/vehicles/dealer');
+  const offer = (vehId: number, over = {}) => ({ vehId, displayName: 'Wagen' + vehId, model: 'sultan', price: 10000, fuelType: 1, maxFuel: 60, weight: 40, tax: 0, vehType: 0, limit: -1, ...over });
+  const dealer = () => ({
+    id: 3, name: 'PDM', ped: 'x', x: 0, y: 0, z: 30, r: 0, money: 0, cam: { x: 1, y: 1, z: 31 }, veh: { x: 5, y: 5, z: 30, r: 0 },
+    maxVehicles: 10, ignoreReroll: false, nextRotate: new Date(0),
+    offers: [offer(7), offer(8, { vehType: 2, limit: 3 })],
+  });
+  beforeAll(async () => {
+    D = await import('../src/server/vehicles/dealer');
+    const P = await import('../src/server/economy/payment');
+    P.registerPayment();
+  });
+  beforeEach(() => {
+    D.setDealers([dealer()]);
+    D.clearDealerSessions();
+    Object.assign(dq, { sold: 0, owned: [], frac: [], biz: [], member: [] });
+    coords.set(1, [1, 0, 30]);
+    a.moneyHand = 20000;
+    a.moneyBank = 20000;
+    a.fractionId = 0;
+    a.fracRank = 0;
+    a.inVehicleTest = false;
+  });
+  const lastPayment = () => JSON.parse(String(to(1, 'window_show').filter((e) => e.args[0] === 'PaymentSelection').at(-1)!.args[1])) as { transactionId: number; price: number };
+  const open = async () => D.openDealer(a.player, a, D.dealerById(3)!);
+
+  it('Rotation: altes Angebot weg, neue Auswahl, nächster Wechsel in 10–17 Tagen', async () => {
+    const d = D.dealerById(3)!;
+    const now = new Date('2026-12-11T12:00:00');
+    await D.rotate(rdb(), d, now, () => 0);
+    expect(executed.some((e) => e.sql.startsWith('DELETE FROM `vehicleshop_vehicles`'))).toBe(true);
+    expect(executed.filter((e) => e.sql.startsWith('INSERT INTO `vehicleshop_vehicles`')).map((e) => e.params)).toEqual([[3, 3, -1], [3, 4, 2]]);
+    expect((d.nextRotate.getTime() - now.getTime()) / 86_400_000).toBe(10);
+    await D.rotate(rdb(), d, now, () => 0.999);
+    expect((d.nextRotate.getTime() - now.getTime()) / 86_400_000).toBe(17);
+  });
+  it('Öffnen: Bestand bei limitierten Fahrzeugen, Vorschau im eigenen Bucket', async () => {
+    dq.sold = 1;
+    V.setSpeedCaps([{ vehicleHash: '0x' + (hashOf('sultan') >>> 0).toString(16), speedcap: 120 }]);
+    await open();
+    const w = JSON.parse(String(to(1, 'window_show').at(-1)!.args[1]));
+    expect(w.id).toBe(3);
+    expect(w.vehicles.map((v: { onStorage: number }) => v.onStorage)).toEqual([-1, 2]);
+    expect(w.vehicles[0].speedcap).toBe(120);
+    expect(buckets.get(1)).toBe(60010);
+  });
+  it('SEC-44: ohne geöffneten Händler oder mit fremdem Fahrzeug kein Kauf', async () => {
+    await D.buyPrivate(a.player, a, 3, 7);
+    await open();
+    await D.buyPrivate(a.player, a, 3, 99);
+    expect(to(1, 'window_show').filter((e) => e.args[0] === 'PaymentSelection')).toHaveLength(0);
+  });
+  it('Kauf mit 30-%-Gutschein: Garage nach Typ vom Server, 3 % an den Händler', async () => {
+    a.inv.items.add(117, 1);
+    await open();
+    await D.buyPrivate(a.player, a, 3, 8);
+    const pay = lastPayment();
+    expect(pay.price).toBe(7000);
+    await call('paymentSelection_trigger', 1, 'cash', pay.transactionId);
+    expect(a.moneyHand).toBe(13000);
+    expect(a.inv.getItemAmount(117)).toBe(0);
+    const ins = executed.find((e) => e.sql.startsWith('INSERT INTO `character_vehicles`'))!;
+    expect(ins.params).toEqual([8, 100, 35]);
+    expect(D.dealerById(3)!.money).toBe(300);
+  });
+  it('BUG-54: Gutschein vor der Zahlung abgelegt → Geld zurück, kein Fahrzeug', async () => {
+    a.inv.items.add(118, 1);
+    await open();
+    await D.buyPrivate(a.player, a, 3, 7);
+    a.inv.items.clear();
+    await call('paymentSelection_trigger', 1, 'cash', lastPayment().transactionId);
+    expect(a.moneyHand).toBe(20000);
+    expect(executed.some((e) => e.sql.startsWith('INSERT INTO `character_vehicles`'))).toBe(false);
+  });
+  it('Fraktion: nur Rang 12, +10 %, kein Limit-Fahrzeug, Camper nie', async () => {
+    a.fractionId = 12;
+    dq.frac = [{ name: 'Vagos', money: 50000, fractionGarage: 44 }];
+    await open();
+    await D.buyFraction(a.player, a, 3, 7);
+    expect(notes(1).at(-1)!.text).toBe('Du kannst das Fahrzeug nicht kaufen!');
+    await D.buyFraction(a.player, a, 3, 8);
+    expect(notes(1).at(-1)!.text).toBe('Du kannst keine limitierten Fahrzeuge fürs Unternehmen kaufen!');
+    a.fracRank = 12;
+    await D.buyFraction(a.player, a, 3, 7);
+    expect(executed.find((e) => e.sql.includes('UPDATE `fraction`'))!.params).toEqual([-11000, 12]);
+    expect(executed.find((e) => e.sql.startsWith('INSERT INTO `character_vehicles`'))!.params).toEqual([7, 44, 12]);
+  });
+  it('Unternehmen: nur Inhaber/Mitinhaber, Besitzer 0 + businessID (BUG-55), Fenster schließt', async () => {
+    a.businessId = 9;
+    a.inBusiness = true;
+    dq.biz = [{ money: 50000 }];
+    await open();
+    await D.buyBusiness(a.player, a, 3, 7);
+    expect(notes(1).at(-1)!.text).toBe('Du hast keine Berechtigung Fahrzeuge zu kaufen!');
+    dq.member = [{ businessID: 9 }];
+    await D.buyBusiness(a.player, a, 3, 7);
+    expect(executed.find((e) => e.sql.includes('UPDATE `business`'))!.params).toEqual([-10000, 9]);
+    const ins = executed.find((e) => e.sql.startsWith('INSERT INTO `character_vehicles`'))!;
+    expect(ins.sql).toContain('VALUES (?, 0,');
+    expect(ins.params).toEqual([7, 6, 9]);
+    expect(to(1, 'carshop_destroy')).toHaveLength(1);
+    expect(buckets.get(1)).toBe(0);
+    a.businessId = 0;
+    a.inBusiness = false;
+  });
+  it('Probefahrt: 5000 $ von der Bank, Aussteigen beendet sie und bringt zurück', async () => {
+    await open();
+    await D.startTestDrive(a.player, a, 7);
+    expect(a.moneyBank).toBe(15000);
+    expect(a.inVehicleTest).toBe(true);
+    expect(buckets.get(1)).toBe(50010);
+    expect(coords.get(1)).toEqual([-980.0716, -3348.6865, 14.793616]);
+    vehicleRows = [];
+    await V.loadVehicles(rdb());
+    const veh = [...states.entries()].find(([, st]) => st.id === -1003)![0];
+    seat(1, veh, -1);
+    await V.pollSeats();
+    inVeh.set(1, 0);
+    await V.pollSeats();
+    expect(a.inVehicleTest).toBe(false);
+    expect(buckets.get(1)).toBe(0);
+    expect(coords.get(1)).toEqual([1, 0, 30]);
+    expect(deleted.has(veh)).toBe(true);
   });
 });

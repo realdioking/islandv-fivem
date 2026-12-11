@@ -1,0 +1,545 @@
+import { arg } from '../../shared/validation';
+import { characterOf, type Character } from '../character/character';
+import { businessBankTransaction } from '../business/bank';
+import { loadConfig } from '../core/config';
+import type { Queryable, Row } from '../core/db';
+import { db } from '../core/db';
+import { sendWebhook } from '../core/discord';
+import { onClient } from '../core/events';
+import { hooks } from '../core/hooks';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import type { IvPlayer, Vec3 } from '../core/player';
+import { addBlip, createWorldPed } from '../core/world-entities';
+import { world } from '../core/world';
+import { requestPayment } from '../economy/payment';
+import { fractionBankTransaction } from '../fraction/bank';
+import { onPressE } from '../keypress/press-e';
+import { setBusinessKeyLookup } from './access';
+import { onVehicleExit, speedCapFor } from './index';
+import { spawnType } from './model-type';
+
+/**
+ * VEH-03 Autohaus: Load/LoadVehicleshop.cs, Handler/VehicleShop/*, RemoteEvent/VehicleShops/VehicleShopEvent.cs,
+ * PressEEvent (Fahrzeughändler). Ausstellungsfahrzeuge, Angebot mit Rotation, Vorschau im eigenen Routing-Bucket,
+ * Kauf privat (Zahlungsauswahl, Rabatt-Gutscheine 116–118), für die Fraktion (Leader) und fürs Unternehmen,
+ * Probefahrt am Flughafen.
+ *
+ * SEC-44: carshop_buycar/-Fraction/-Business und carshop_tryVeh nahmen Fahrzeug-ID und Fahrzeugtyp (→ Garage) vom
+ * Client, ohne zu prüfen, ob der Händler das Fahrzeug anbietet oder der Spieler am Händler steht: jedes Fahrzeug
+ * der Tabelle (auch nicht verkäufliche) ließ sich von überall kaufen bzw. Probe fahren; carshop_left/right
+ * spawnten beliebige Modelle. Jetzt nur Fahrzeuge aus dem Angebot des geöffneten Händlers, Typ vom Server.
+ */
+const log = createLogger('dealer');
+const OPEN_RANGE = 2.5;
+const SHOWROOM_RANGE = 15;
+const VOUCHERS: [item: number, percent: number][] = [
+  [118, 0.5],
+  [117, 0.3],
+  [116, 0.1],
+];
+const CAMPERS = new Set([668, 671]);
+/** Garagen für Neuwagen nach Fahrzeugtyp; Sonderfahrzeuge 167–169, 395, 403 nach 57 */
+const NEW_CAR_GARAGE: Record<number, number> = { 0: 6, 1: 7, 2: 35, 3: 30, 4: 29 };
+const SPECIAL_GARAGE_VEHICLES = new Set([167, 168, 169, 395, 403]);
+export const TEST_DRIVE = {
+  price: 5000,
+  bucketBase: 50000,
+  spawn: { x: -980.0716, y: -3348.6865, z: 14.793616 },
+  heading: 60.81616,
+  durationMs: 5 * 60_000,
+  vehicleId: -1003,
+};
+const SHOWROOM_BUCKET_BASE = 60000;
+
+export interface Offer {
+  vehId: number;
+  displayName: string;
+  model: string;
+  price: number;
+  fuelType: number;
+  maxFuel: number;
+  weight: number;
+  tax: number;
+  vehType: number;
+  /** -1 = unbegrenzt */
+  limit: number;
+}
+export interface Dealer {
+  id: number;
+  name: string;
+  ped: string;
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  money: number;
+  cam: Vec3;
+  veh: Vec3 & { r: number };
+  maxVehicles: number;
+  ignoreReroll: boolean;
+  nextRotate: Date;
+  offers: Offer[];
+}
+
+const dealers = new Map<number, Dealer>();
+export const dealerById = (id: number) => dealers.get(id);
+export function setDealers(list: Dealer[]): void {
+  dealers.clear();
+  for (const d of list) dealers.set(d.id, d);
+}
+
+/*
+ * BUG-55: Das Original schrieb ownerCharacterID -1 (Fraktion) bzw. -2 (Unternehmen) und fractionID -1, die Spalten
+ * sind aber UNSIGNED – MySQL (ohne Strict-Mode) machte daraus 0. Tatsächlicher Datenstand: Fraktionsfahrzeug =
+ * Besitzer 0 + fractionID, Unternehmensfahrzeug = Besitzer 0 + businessID. Dadurch fand loadVehicleKeys
+ * (ownerCharacterID = -2) nie etwas, und das Limit zählte Fraktionsfahrzeuge mit (!= -1 traf immer zu).
+ * Hier wird geschrieben, was die Datenbank speichern kann, und nach fractionID/businessID unterschieden.
+ */
+/* ---------- Business-Fahrzeugschlüssel (BusinessHandler.loadVehicleKeys) ---------- */
+const businessVehicles = new Map<number, number[]>();
+export async function loadBusinessVehicleKeys(q: Queryable, businessId?: number): Promise<void> {
+  const rows = await q.query(
+    `SELECT \`id\`, \`businessID\` FROM \`character_vehicles\` WHERE \`ownerCharacterID\` = 0 AND \`businessID\` ${businessId ? '= ?' : '> 0'}`,
+    businessId ? [businessId] : [],
+  );
+  if (businessId) businessVehicles.delete(businessId);
+  else businessVehicles.clear();
+  for (const r of rows) {
+    const b = Number(r.businessID);
+    businessVehicles.set(b, [...(businessVehicles.get(b) ?? []), Number(r.id)]);
+  }
+}
+setBusinessKeyLookup((bid) => businessVehicles.get(bid) ?? []);
+
+/* ---------- Laden und Rotation ---------- */
+const OFFER_COLS =
+  'SELECT t.`amount`, v.`id`, v.`vehicleType`, v.`displayName`, v.`vehicleName`, v.`price`, v.`fuelType`, v.`fuelMax`, v.`maxWeight`, v.`vehiclePayment` ';
+const toOffer = (r: Row): Offer => ({
+  vehId: Number(r.id),
+  displayName: String(r.displayName ?? ''),
+  model: String(r.vehicleName ?? ''),
+  price: Number(r.price ?? 0),
+  fuelType: Number(r.fuelType ?? 0),
+  maxFuel: Number(r.fuelMax ?? 0),
+  weight: Number(r.maxWeight ?? 0),
+  tax: Number(r.vehiclePayment ?? 0),
+  vehType: Number(r.vehicleType ?? 0),
+  limit: Number(r.amount ?? -1),
+});
+
+async function loadOffers(q: Queryable, d: Dealer): Promise<void> {
+  const rows = d.ignoreReroll
+    ? await q.query(`${OFFER_COLS}FROM \`vehicleshop_vehicles_rotation\` t INNER JOIN \`vehicles\` v ON v.\`id\` = t.\`vehicleID\` WHERE t.\`vehicleshopID\` = ? LIMIT ?`, [d.id, d.maxVehicles])
+    : await q.query(`${OFFER_COLS}FROM \`vehicleshop_vehicles\` t INNER JOIN \`vehicles\` v ON v.\`id\` = t.\`vehicleID\` WHERE t.\`vehicleshopID\` = ?`, [d.id]);
+  d.offers = rows.map(toOffer);
+}
+
+/** changeVehicles: neues Angebot aus der Rotation, nächster Wechsel in 10–17 Tagen */
+export async function rotate(q: Queryable, d: Dealer, now = new Date(), rand = Math.random): Promise<void> {
+  await q.execute('DELETE FROM `vehicleshop_vehicles` WHERE `vehicleshopID` = ?', [d.id]);
+  const picks = await q.query('SELECT `vehicleID`, `amount` FROM `vehicleshop_vehicles_rotation` WHERE `vehicleshopID` = ? ORDER BY RAND() LIMIT ?', [d.id, d.maxVehicles]);
+  for (const r of picks) await q.execute('INSERT INTO `vehicleshop_vehicles` (`vehicleshopID`, `vehicleID`, `amount`) VALUES (?, ?, ?)', [d.id, Number(r.vehicleID), Number(r.amount)]);
+  if (picks.length === 0) log.warn(`Autohaus ${d.id}: Rotation ohne Fahrzeuge`);
+  const next = new Date(now.getTime() + (10 + Math.floor(rand() * 8)) * 86_400_000);
+  d.nextRotate = next;
+  await q.execute('UPDATE `vehicleshop` SET `nextRotate` = ? WHERE `id` = ?', [next, d.id]);
+}
+
+export async function loadDealers(q: Queryable): Promise<void> {
+  const rows = await q.query('SELECT * FROM `vehicleshop` WHERE `disabled` = 0');
+  const list: Dealer[] = rows.map((r) => ({
+    id: Number(r.id),
+    name: String(r.name ?? ''),
+    ped: String(r.ped ?? ''),
+    x: Number(r.x),
+    y: Number(r.y),
+    z: Number(r.z),
+    r: Number(r.r),
+    money: Number(r.money ?? 0),
+    cam: { x: Number(r.camX), y: Number(r.camY), z: Number(r.camZ) },
+    veh: { x: Number(r.vehX), y: Number(r.vehY), z: Number(r.vehZ ?? r.vehz), r: Number(r.vehR) },
+    maxVehicles: Number(r.maxVehicles ?? 0),
+    ignoreReroll: Number(r.ignoreReroll) === 1,
+    nextRotate: r.nextRotate ? new Date(String(r.nextRotate).replace(' ', 'T')) : new Date(0),
+    offers: [],
+  }));
+  setDealers(list);
+  const test = loadConfig().testServer;
+  for (const d of list) {
+    createWorldPed(GetHashKey(d.ped), d, d.r);
+    if (test) addBlip(524, d, 1.0, 33, d.name, 255, true);
+    try {
+      if (!d.ignoreReroll && !(Date.now() < d.nextRotate.getTime())) await rotate(q, d);
+      await loadOffers(q, d);
+    } catch (e) {
+      log.error(`Autohaus ${d.id} konnte nicht geladen werden`, e);
+    }
+  }
+  await loadBusinessVehicleKeys(q);
+  // Ausstellungsfahrzeuge (vehicleshop_displayvehicle)
+  const shows = await q.query('SELECT * FROM `vehicleshop_displayvehicle` WHERE `disabled` = 0');
+  for (const s of shows) {
+    const model = String(s.model ?? '');
+    const ent = CreateVehicleServerSetter(GetHashKey(model), spawnType(model, 0), Number(s.x), Number(s.y), Number(s.z), Number(s.r));
+    if (!ent) continue;
+    SetVehicleColours(ent, Number(s.primaryColor), Number(s.secondaryColor));
+    SetVehicleNumberPlateText(ent, 'NEUWAGEN');
+    SetVehicleDoorsLocked(ent, 2);
+    FreezeEntityPosition(ent, true);
+    Entity(ent).state.set('shopVeh', true, true);
+    Entity(ent).state.set('engine', false, true);
+  }
+  log.info(`Autohäuser geladen (${list.length}), Ausstellungsfahrzeuge (${shows.length})`);
+}
+
+/* ---------- Vorschau-Sitzung ---------- */
+interface Showroom {
+  dealerId: number;
+  preview: number;
+}
+const showrooms = new Map<number, Showroom>();
+
+function deletePreview(c: Character): void {
+  const s = showrooms.get(c.accountId);
+  if (s?.preview && DoesEntityExist(s.preview)) DeleteEntity(s.preview);
+  if (s) s.preview = 0;
+}
+function spawnPreview(c: Character, d: Dealer, model: string): void {
+  deletePreview(c);
+  const ent = CreateVehicleServerSetter(GetHashKey(model), spawnType(model, 0), d.veh.x, d.veh.y, d.veh.z, d.veh.r);
+  if (!ent) return;
+  SetEntityRoutingBucket(ent, SHOWROOM_BUCKET_BASE + c.accountId);
+  SetVehicleColours(ent, 111, 111);
+  Entity(ent).state.set('engine', false, true);
+  showrooms.set(c.accountId, { dealerId: d.id, preview: ent });
+}
+export function closeShowroom(p: IvPlayer, c: Character): void {
+  deletePreview(c);
+  showrooms.delete(c.accountId);
+  if (!c.inVehicleTest) p.dimension = 0;
+}
+
+/** Händler muss geöffnet sein und der Spieler in der Nähe stehen */
+function sessionDealer(p: IvPlayer, c: Character, shopId: number): Dealer | undefined {
+  const s = showrooms.get(c.accountId);
+  const d = dealers.get(shopId);
+  if (!s || s.dealerId !== shopId || !d) return undefined;
+  return p.distanceTo(d) <= SHOWROOM_RANGE ? d : undefined;
+}
+const offerOf = (d: Dealer, vehId: number) => d.offers.find((o) => o.vehId === vehId);
+
+/* ---------- Bestand / Besitz ---------- */
+export async function soldCount(vehId: number): Promise<number> {
+  const [r] = await db().query('SELECT COUNT(*) AS n FROM `character_vehicles` WHERE `vehicleID` = ? AND COALESCE(`fractionID`, 0) = 0', [vehId]);
+  return Number(r?.n ?? 0);
+}
+async function exists(sql: string, params: number[]): Promise<boolean> {
+  return (await db().query(sql, params)).length > 0;
+}
+export async function managedBusiness(c: Character): Promise<number> {
+  if (c.inBusiness && c.businessId > 0) return c.businessId;
+  const [r] = await db().query('SELECT `businessID` FROM `business_member` WHERE `memberCharacterID` = ? AND (`owner` = 1 OR `coOwner` = 1) LIMIT 1', [c.characterId]);
+  return r ? Number(r.businessID) : 0;
+}
+async function canManage(c: Character, businessId: number): Promise<boolean> {
+  return exists('SELECT 1 FROM `business_member` WHERE `businessID` = ? AND `memberCharacterID` = ? AND (`owner` = 1 OR `coOwner` = 1)', [businessId, c.characterId]);
+}
+const newCarGarage = (o: Offer) => (SPECIAL_GARAGE_VEHICLES.has(o.vehId) ? 57 : NEW_CAR_GARAGE[o.vehType] ?? 6);
+
+async function creditDealer(d: Dealer, price: number): Promise<void> {
+  d.money += price * 0.03;
+  await db().execute('UPDATE `vehicleshop` SET `money` = ? WHERE `id` = ?', [Math.round(d.money * 100) / 100, d.id]);
+}
+
+/* ---------- Öffnen ---------- */
+export async function openDealer(p: IvPlayer, c: Character, d: Dealer): Promise<void> {
+  const vehicles = [];
+  for (const o of d.offers) {
+    vehicles.push({
+      onStorage: o.limit === -1 ? -1 : o.limit - (await soldCount(o.vehId)),
+      id: o.vehId,
+      weight: o.weight,
+      vehicleHash: o.model,
+      displayName: o.displayName,
+      fuelType: o.fuelType,
+      maxFuel: o.maxFuel,
+      price: o.price,
+      tax: o.tax,
+      vehType: o.vehType,
+      speedcap: speedCapFor(GetHashKey(o.model)),
+    });
+  }
+  if (vehicles.length === 0) {
+    notify(p, 'red', 'Fahrzeughandel', 'Dieser Fahrzeughändler hat aktuell keine Fahrzeuge im Angebot.');
+    return;
+  }
+  const fractionLeader = c.fractionId >= 11 && c.fracRank >= 12;
+  const businessCarBuy = c.businessId > 0 && (await canManage(c, c.businessId));
+  p.dimension = SHOWROOM_BUCKET_BASE + c.accountId;
+  spawnPreview(c, d, d.offers[0]!.model);
+  p.triggerEvent('carshop_setCam', d.cam.x, d.cam.y, d.cam.z, d.veh.x, d.veh.y, d.veh.z);
+  p.triggerEvent('window_show', 'Vehicleshop', JSON.stringify({ id: d.id, vehicles, businessCarBuy, fractionLeader }));
+  p.triggerEvent('mouse_set', true);
+}
+
+/* ---------- Kauf privat ---------- */
+export async function buyPrivate(p: IvPlayer, c: Character, shopId: number, vehId: number): Promise<void> {
+  const d = sessionDealer(p, c, shopId);
+  const o = d && offerOf(d, vehId);
+  if (!d || !o) return;
+  if (o.limit !== -1 && o.limit <= (await soldCount(vehId))) {
+    notify(p, 'red', 'Fahrzeughandel', 'Es sind alle limitierten Fahrzeuge ausverkauft!');
+    return;
+  }
+  if (await exists('SELECT `id` FROM `character_vehicles` WHERE `vehicleID` = ? AND `ownerCharacterID` = ?', [vehId, c.characterId])) {
+    notify(p, 'red', 'Fahrzeughandel', 'Du besitzt bereits diesen Wagen!');
+    return;
+  }
+  const [row] = await db().query('SELECT `price` FROM `vehicles` WHERE `id` = ?', [vehId]);
+  const price = Number(row?.price ?? o.price);
+  const voucher = VOUCHERS.find(([item]) => c.inv.hasItem(item));
+  const buyPrice = voucher ? price - price * voucher[1] : price;
+  requestPayment(c, 'Fahrzeughändler', `Fahrzeugkauf (VehicleID: ${vehId})`, buyPrice, async (cc) => {
+    // BUG-54: Gutschein erst nach der Zahlung abgezogen – wer ihn vorher ablegte, behielt Rabatt und Gutschein
+    if (voucher) {
+      if (!cc.inv.hasItem(voucher[0])) throw new Error('Gutschein nicht mehr vorhanden');
+      cc.inv.takeItem(voucher[0], 1);
+    }
+    // Erneut prüfen: Zahlungsfenster kann lange offen sein (Limit, Doppelkauf)
+    if (o.limit !== -1 && o.limit <= (await soldCount(vehId))) throw new Error('ausverkauft');
+    notify(cc.player, 'yellow', 'Autohaus', `Du hast das Auto für ${Math.round(buyPrice * 100) / 100}$ gekauft!`);
+    await creditDealer(d, price);
+    await db().execute(
+      "INSERT INTO `character_vehicles` (`vehicleID`, `ownerCharacterID`, `numberPlate`, `x`, `y`, `z`, `r`, `inGarage`, `garageID`, `towed`, `tuning`) VALUES (?, ?, '', 0, 0, 0, 0, 1, ?, 0, 0)",
+      [vehId, cc.characterId, newCarGarage(o)],
+    );
+  });
+}
+
+/* ---------- Kauf für die Fraktion ---------- */
+export async function buyFraction(p: IvPlayer, c: Character, shopId: number, vehId: number): Promise<void> {
+  const d = sessionDealer(p, c, shopId);
+  const o = d && offerOf(d, vehId);
+  if (!d || !o) return;
+  if (o.limit !== -1) {
+    notify(p, 'red', 'Fahrzeughandel', 'Du kannst keine limitierten Fahrzeuge fürs Unternehmen kaufen!');
+    return;
+  }
+  const [frac] = await db().query('SELECT `name`, `money`, `fractionGarage` FROM `fraction` WHERE `id` = ?', [c.fractionId]);
+  if (!frac) return;
+  if (c.fracRank < 12 || CAMPERS.has(vehId)) {
+    notify(p, 'red', 'Fahrzeughändler', 'Du kannst das Fahrzeug nicht kaufen!');
+    return;
+  }
+  const [row] = await db().query('SELECT `price` FROM `vehicles` WHERE `id` = ?', [vehId]);
+  const price = Number(row?.price ?? o.price);
+  const buyPrice = Math.round(price * 1.1 * 100) / 100;
+  if (Number(frac.money) - buyPrice < 0) {
+    notify(p, 'red', 'Fahrzeughändler', 'Du hast nicht genug Geld!');
+    return;
+  }
+  await fractionBankTransaction(c.fractionId, -buyPrice);
+  notify(p, 'yellow', 'Autohaus', `Du hast das Auto für ${buyPrice}$ beantragt!`);
+  await creditDealer(d, price);
+  sendWebhook(loadConfig().webhooks.vehicleRequest, String(frac.name), {
+    title: 'Fahrzeugbestellung für die Fraktion',
+    description: `Fahrzeug gekauft: ${o.displayName}\nBei Problemen schnell genug melden.`,
+    color: '13798815',
+  });
+  await db().execute(
+    "INSERT INTO `character_vehicles` (`vehicleID`, `ownerCharacterID`, `numberPlate`, `x`, `y`, `z`, `r`, `inGarage`, `garageID`, `fractionID`, `request`, `towed`, `tuning`) VALUES (?, 0, '', 0, 0, 0, 0, 1, ?, ?, 0, 0, 0)",
+    [vehId, Number(frac.fractionGarage ?? 0), c.fractionId],
+  );
+}
+
+/* ---------- Kauf fürs Unternehmen ---------- */
+export async function buyBusiness(p: IvPlayer, c: Character, shopId: number, vehId: number): Promise<void> {
+  const d = sessionDealer(p, c, shopId);
+  if (!d) {
+    notify(p, 'red', 'Fahrzeughandel', 'Dieser Fahrzeughändler existiert nicht!');
+    return;
+  }
+  const businessId = await managedBusiness(c);
+  if (businessId <= 0) {
+    notify(p, 'red', 'Fahrzeughandel', 'Du bist in keinem Unternehmen oder hast keine Berechtigung!');
+    return;
+  }
+  const o = offerOf(d, vehId);
+  if (!o) {
+    notify(p, 'red', 'Fahrzeughandel', 'Dieses Fahrzeug ist nicht im Angebot!');
+    return;
+  }
+  if (o.limit !== -1 && o.limit <= (await soldCount(vehId))) {
+    notify(p, 'red', 'Fahrzeughandel', 'Es sind alle limitierten Fahrzeuge ausverkauft!');
+    return;
+  }
+  if (await exists('SELECT `id` FROM `character_vehicles` WHERE `vehicleID` = ? AND `businessID` = ?', [vehId, businessId])) {
+    notify(p, 'red', 'Fahrzeughandel', 'Dein Unternehmen besitzt bereits diesen Wagen!');
+    return;
+  }
+  const [biz] = await db().query('SELECT `money` FROM `business` WHERE `id` = ?', [businessId]);
+  if (!biz) {
+    notify(p, 'red', 'Fahrzeughandel', 'Dein Unternehmen wurde nicht gefunden!');
+    return;
+  }
+  if (!(await canManage(c, businessId))) {
+    notify(p, 'red', 'Fahrzeughandel', 'Du hast keine Berechtigung Fahrzeuge zu kaufen!');
+    return;
+  }
+  const [row] = await db().query('SELECT `price` FROM `vehicles` WHERE `id` = ?', [vehId]);
+  const buyPrice = Math.round(Number(row?.price ?? o.price) * 100) / 100;
+  if (Number(biz.money) - buyPrice < 0) {
+    notify(p, 'red', 'Fahrzeughändler', 'Dein Unternehmen hat nicht genug Geld!');
+    return;
+  }
+  await businessBankTransaction(businessId, 'Fahrzeug Kauf', -buyPrice, c.characterId);
+  notify(p, 'yellow', 'Autohaus', `Du hast das Auto für ${buyPrice}$ für dein Unternehmen gekauft!`);
+  await creditDealer(d, buyPrice);
+  await db().execute(
+    "INSERT INTO `character_vehicles` (`vehicleID`, `ownerCharacterID`, `numberPlate`, `x`, `y`, `z`, `r`, `inGarage`, `garageID`, `fractionID`, `businessID`, `request`, `towed`, `tuning`) VALUES (?, 0, '', 0, 0, 0, 0, 1, ?, 0, ?, 0, 0, 0)",
+    [vehId, newCarGarage(o), businessId],
+  );
+  await loadBusinessVehicleKeys(db(), businessId);
+  closeShowroom(p, c);
+  p.triggerEvent('window_close');
+  p.triggerEvent('mouse_set', false);
+  p.triggerEvent('carshop_destroy');
+}
+
+/* ---------- Probefahrt ---------- */
+interface TestDrive {
+  vehicle: number;
+  returnPos: Vec3;
+  timer: ReturnType<typeof setTimeout>;
+}
+const testDrives = new Map<number, TestDrive>();
+
+export async function startTestDrive(p: IvPlayer, c: Character, vehId: number): Promise<void> {
+  const s = showrooms.get(c.accountId);
+  const d = s && dealers.get(s.dealerId);
+  if (!d || !offerOf(d, vehId) || p.distanceTo(d) > SHOWROOM_RANGE) {
+    notify(p, 'red', 'Probefahrt', 'Ungültige Fahrzeugauswahl.');
+    return;
+  }
+  if (c.inVehicleTest) {
+    notify(p, 'red', 'Probefahrt', 'Du bist bereits in einer Probefahrt!');
+    return;
+  }
+  if (c.moneyBank < TEST_DRIVE.price) {
+    notify(p, 'red', 'Probefahrt', 'Du hast nicht genug Geld auf der Bank! Kosten: 5.000$');
+    return;
+  }
+  const [row] = await db().query('SELECT `vehicleName` FROM `vehicles` WHERE `id` = ?', [vehId]);
+  const model = String(row?.vehicleName ?? '');
+  if (!model || model === 'oracle') {
+    notify(p, 'red', 'Probefahrt', 'Dieses Fahrzeug konnte nicht gefunden werden.');
+    return;
+  }
+  const returnPos = p.position;
+  const bucket = TEST_DRIVE.bucketBase + c.accountId;
+  c.bankTransaction('Probefahrt', -TEST_DRIVE.price);
+  deletePreview(c);
+  showrooms.delete(c.accountId);
+  c.inVehicleTest = true;
+  p.dimension = bucket;
+  p.position = TEST_DRIVE.spawn;
+  p.triggerEvent('carshop_removeCam');
+  p.triggerEvent('window_close', 'Vehicleshop');
+  p.triggerEvent('mouse_set', false);
+  p.triggerEvent('carshop_destroy');
+  const { x, y, z } = TEST_DRIVE.spawn;
+  const veh = CreateVehicleServerSetter(GetHashKey(model), spawnType(model, 0), x, y, z, TEST_DRIVE.heading);
+  SetEntityRoutingBucket(veh, bucket);
+  SetVehicleColours(veh, 111, 111);
+  SetVehicleNumberPlateText(veh, 'PROBE');
+  const st = Entity(veh).state;
+  st.set('id', TEST_DRIVE.vehicleId, true);
+  st.set('engine', true, true);
+  const timer = setTimeout(() => {
+    if (!testDrives.has(c.accountId)) return;
+    endTestDrive(c);
+    notify(p, 'yellow', 'Probefahrt', 'Die Probefahrt ist beendet (Zeit abgelaufen).');
+  }, TEST_DRIVE.durationMs);
+  testDrives.set(c.accountId, { vehicle: veh, returnPos, timer });
+  setTimeout(() => {
+    if (!testDrives.has(c.accountId) || !DoesEntityExist(veh)) return;
+    p.position = TEST_DRIVE.spawn;
+    SetPedIntoVehicle(p.ped, veh, -1);
+    p.triggerEvent('vehicleGui_changeMotor', true);
+  }, 1000);
+  notify(p, 'green', 'Probefahrt', 'Probefahrt gestartet! 5 Minuten am Flughafen. Aussteigen oder Tod beendet die Fahrt. 5.000$ wurden von deinem Bankkonto abgezogen.');
+}
+
+/** EndProbefahrt: Fahrzeug weg, zurück zum Händler, volle Gesundheit, keine Weste */
+export function endTestDrive(c: Character): void {
+  const t = testDrives.get(c.accountId);
+  if (!t) return;
+  testDrives.delete(c.accountId);
+  clearTimeout(t.timer);
+  c.inVehicleTest = false;
+  if (DoesEntityExist(t.vehicle)) DeleteEntity(t.vehicle);
+  const p = c.player;
+  p.dimension = 0;
+  p.position = t.returnPos;
+  c.health = 100;
+  c.armor = 0;
+  p.setHealth(100);
+  p.armor = 0;
+}
+export const isTestDriveVehicle = (c: Character, ent: number) => testDrives.get(c.accountId)?.vehicle === ent;
+
+export function registerDealers(): void {
+  onPressE('dealer', async (p, c) => {
+    for (const d of dealers.values()) {
+      if (p.distanceTo(d) > OPEN_RANGE) continue;
+      if (world.eventName === 'halloween') return true;
+      await openDealer(p, c, d);
+      return true;
+    }
+    return false;
+  });
+  const withChar = <A extends unknown[]>(fn: (p: IvPlayer, c: Character, ...a: A) => unknown) => async (p: IvPlayer, ...a: A) => {
+    const c = characterOf(p);
+    if (c) await fn(p, c, ...a);
+  };
+  onClient('carshop_close', [arg.int()] as const, withChar((p, c) => closeShowroom(p, c)));
+  const browse = withChar((p, c, shopId: number, model: string) => {
+    const d = sessionDealer(p, c, shopId);
+    if (d && d.offers.some((o) => o.model === model)) spawnPreview(c, d, model);
+  });
+  onClient('carshop_right', [arg.int(), arg.str(64)] as const, browse);
+  onClient('carshop_left', [arg.int(), arg.str(64)] as const, browse);
+  // Fahrzeugtyp (3. Argument) ignoriert: die Garage folgt aus dem Angebot (SEC-44)
+  onClient('carshop_buycar', [arg.int(), arg.int()] as const, withChar((p, c, shopId: number, vehId: number) => buyPrivate(p, c, shopId, vehId)));
+  onClient('carshop_buycarFraction', [arg.int(), arg.int()] as const, withChar((p, c, shopId: number, vehId: number) => buyFraction(p, c, shopId, vehId)));
+  onClient('carshop_buycarBusiness', [arg.int(), arg.int()] as const, withChar((p, c, shopId: number, vehId: number) => buyBusiness(p, c, shopId, vehId)));
+  onClient('carshop_tryVeh', [arg.int()] as const, withChar((p, c, vehId: number) => startTestDrive(p, c, vehId)));
+
+  onVehicleExit((c, ent) => {
+    if (c.inVehicleTest && isTestDriveVehicle(c, ent)) endTestDrive(c);
+  });
+  hooks.characterDied.add('testDrive', (p) => {
+    const c = characterOf(p);
+    if (c?.inVehicleTest) endTestDrive(c);
+  });
+  hooks.playerLeaving.add('dealer', (p) => {
+    const c = characterOf(p);
+    if (!c) return;
+    deletePreview(c);
+    showrooms.delete(c.accountId);
+    const t = testDrives.get(c.accountId);
+    if (t) {
+      clearTimeout(t.timer);
+      if (DoesEntityExist(t.vehicle)) DeleteEntity(t.vehicle);
+      testDrives.delete(c.accountId);
+    }
+  });
+}
+
+/** Für Tests */
+export function clearDealerSessions(): void {
+  showrooms.clear();
+  for (const t of testDrives.values()) clearTimeout(t.timer);
+  testDrives.clear();
+}
