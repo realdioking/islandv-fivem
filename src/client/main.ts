@@ -11,6 +11,7 @@ import { initChat } from './modules/chat';
 import { initNativeUi } from './modules/nativeui';
 import { initInventory } from './modules/inventory';
 import { initWeapons } from './modules/weapons';
+import { initEconomy } from './modules/economy';
 import { initInteraction } from './modules/interaction';
 import { initDeath } from './modules/death';
 import { initAnimation } from './modules/animation';
@@ -43,6 +44,7 @@ initWorld();
 initBootstrap();
 initDeath();
 initInteraction();
+initEconomy();
 
 // RAGE-Skala 0–100 → GTA 100–200 (RAGE rechnete intern ebenso um); 0 = tot.
 onEvent('iv:core:setHealth', (value: number) => {

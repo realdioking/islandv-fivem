@@ -20,6 +20,7 @@ import { registerWeapons } from './weapons';
 import { loadDeathData, registerDeath } from './death';
 import { registerInteraction } from './interaction';
 import { loadAtms, registerAtm } from './economy/atm';
+import { registerPayment } from './economy/payment';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -56,6 +57,7 @@ async function start(): Promise<void> {
   registerDeath();
   registerInteraction();
   registerAtm();
+  registerPayment();
 
   on('playerJoining', () => {
     players.get(source);

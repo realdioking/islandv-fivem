@@ -39,6 +39,9 @@ export function initHud(): void {
   // yesno: das Zielevent kommt vom Server; der Server nimmt es nur nach expectCallback() an.
   onEvent('yesno_function', (trigger: string, id: unknown, state: unknown) => callRemote(String(trigger), id, state));
 
+  // window/amount: Zielevent vom Server, nur nach expectCallback() angenommen (wie yesno)
+  onEvent('amount_triggerEvent', (trigger: string, amount: unknown) => callRemote(String(trigger), amount));
+
   // --- stats ---
   onEvent('stats_setFunk', (value: unknown) => callComponent('Stats', 'setFunk', [value]));
   onEvent('stats_voiceRange', (volume: number) => {

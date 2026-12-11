@@ -1,4 +1,5 @@
-import { callRemote, onEvent } from '../core/events';
+import { callLocal, callRemote, onEvent } from '../core/events';
+import { setCursor, windows } from '../core/nui';
 
 /**
  * WEAPON Client – ersetzt RAGEs eingebautes PlayerWeaponSwitch und playerWeaponShot → shootBullets.
@@ -12,6 +13,20 @@ export function initWeapons(): void {
   onEvent('iv:dmg:apply', (amount: number) => {
     const n = Math.floor(Number(amount));
     if (n > 0) ApplyDamageToPed(PlayerPedId(), n, true);
+  });
+  // window/ammoMinigame: Auswertung von Beweismitteln (PLY-03); Ergebnis prüft der Server (SEC-33)
+  onEvent('ammo_evaluation_start', (type: unknown) => {
+    windows.showWindow('AmmoMinigame', String(type));
+    windows.window = 'AmmoMinigame';
+    setCursor(true);
+  });
+  onEvent('ammo_minigame_result', (success: unknown) => {
+    callRemote('ammo_minigame_result', success);
+    if (windows.window === 'AmmoMinigame') {
+      windows.closeWindow('AmmoMinigame');
+      setCursor(false);
+      callLocal('player_freeze', false);
+    }
   });
   let current = 0;
   let lastAmmo = -1;
