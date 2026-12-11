@@ -53,7 +53,7 @@ describe('Migrationen', () => {
 
   it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
     const db = dumpLike();
-    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(db.tables.get('account')!.cols.has('password_v2')).toBe(true);
     expect(db.tables.get('character_weapons')!.cols.has('isDuty')).toBe(true);
     expect(db.tables.has('fraction_laboratory_legacy')).toBe(true);
@@ -221,5 +221,36 @@ describe('V007 Materiallager-Schlüssel (DB-13)', () => {
     expect(ex.some((s) => /DROP|DELETE|TRUNCATE/i.test(s))).toBe(false);
     expect(ex[2]).toContain('`house_expansion_inventory_legacy`');
     expect(ex.at(-1)).toContain('ADD UNIQUE KEY');
+  });
+});
+
+describe('V008 Spind-Schlüssel (DB-14)', () => {
+  const v008 = MIGRATIONS.find((m) => m.version === 8)!;
+  const run = async (indexed: string[], dups: number, allow: boolean) => {
+    const executed: string[] = [];
+    const db: Queryable = {
+      async query<T extends Row = Row>(sql: string, p: readonly SqlParam[] = []): Promise<T[]> {
+        if (sql.includes('STATISTICS')) return (indexed.includes(String(p[0])) ? [{ x: 1 }] : []) as unknown as T[];
+        return [{ n: dups }] as unknown as T[];
+      },
+      async execute(sql: string) {
+        executed.push(sql);
+        return { affectedRows: 0, insertId: 0 };
+      },
+    };
+    await v008.up({ db, allowStructural: allow, log: () => undefined, tableExists: async () => true, columnExists: async () => true, rowCount: async () => 0, addColumnIfMissing: async () => false });
+    return executed;
+  };
+  it('ergänzt die Schlüssel beider Spinde; vorhandene bleiben', async () => {
+    expect(await run([], 0, false)).toEqual([
+      'ALTER TABLE `character_spind` ADD UNIQUE KEY `character_item` (`characterid`, `itemid`)',
+      'ALTER TABLE `fraction_spind` ADD UNIQUE KEY `character_item` (`characterid`, `itemid`)',
+    ]);
+    expect(await run(['character_spind'], 0, false)).toHaveLength(1);
+  });
+  it('doppelte Zeilen nur mit Freigabe, nichts wird gelöscht', async () => {
+    await expect(run([], 1, false)).rejects.toThrow(/1 doppelte/);
+    const ex = await run([], 1, true);
+    expect(ex.some((s) => /DROP|DELETE|TRUNCATE/i.test(s))).toBe(false);
   });
 });

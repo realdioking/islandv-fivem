@@ -125,6 +125,7 @@ export async function buildInventory(p: IvPlayer, c: Character, req: InventoryRe
     storageInv: own ? has('storage') : false,
     storageItems: items('storage'),
     storageMax: max('storage'),
+    spindInv: own ? (found.get('storage')?.spind ?? 0) : 0,
     workingInv: own ? working.length > 0 : false,
     workingItems: working.flatMap((v) => entries(v.items)),
     workingName,

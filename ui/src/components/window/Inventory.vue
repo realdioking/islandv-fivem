@@ -2013,6 +2013,12 @@
                     this.newInv = -1;
                 }
             },
+            spindSlot: function () {
+                if (this.playerData.spindInv !== undefined) return this.playerData.spindInv
+                if (this.playerData.type == -1) return 14
+                if (this.playerData.type >= 1 && this.playerData.type <= 10) return 15
+                return 0
+            },
             removeGuns: function () {
                 mp.trigger("inventory_removeGuns", this.playerData.accID)
             },
@@ -2028,25 +2034,16 @@
                         var actualOldInv = this.oldInv
                         
                         // Wenn newInv == 8 (Storage Panel), prüfe ob es ein Spind ist
+                        // BUG-65: der Server sagt per spindInv, ob das Lager-Panel ein Spind ist (Lagerhallen 1–10 sind sonst nicht unterscheidbar)
                         if (this.newInv == 8 && this.playerData.storageInv) {
-                            if (this.playerData.type == -1) {
-                                // Character Spind
-                                actualNewInv = 14
-                            } else if (this.playerData.type >= 1 && this.playerData.type <= 10) {
-                                // Fraction Spind
-                                actualNewInv = 15
-                            }
+                            var spindNew = this.spindSlot()
+                            if (spindNew) actualNewInv = spindNew
                         }
                         
                         // Wenn oldInv == 8 (Storage Panel), prüfe ob es ein Spind ist
                         if (this.oldInv == 8 && this.playerData.storageInv) {
-                            if (this.playerData.type == -1) {
-                                // Character Spind
-                                actualOldInv = 14
-                            } else if (this.playerData.type >= 1 && this.playerData.type <= 10) {
-                                // Fraction Spind
-                                actualOldInv = 15
-                            }
+                            var spindOld = this.spindSlot()
+                            if (spindOld) actualOldInv = spindOld
                         }
                         // Fraction Laboratory: Panel nutzt workingInv (id 9), Server erwartet 11
                         if (this.playerData.workingName === 'Labor') {

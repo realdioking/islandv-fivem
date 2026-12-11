@@ -219,4 +219,38 @@ const v007: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007];
+/**
+ * V008 (DB-14): character_spind und fraction_spind haben wie house_expansion_inventory (DB-13) keinen eindeutigen
+ * Schlüssel – jedes Speichern legte neue Zeilen an. Schlüssel (characterid, itemid) ergänzen; doppelte Zeilen nur
+ * nach Backup-Freigabe zusammenführen, das Original bleibt als `_legacy`.
+ */
+const SPIND_TABLES = ['character_spind', 'fraction_spind'] as const;
+const v008: Migration = {
+  version: 8,
+  name: 'spind_keys',
+  async up(ctx) {
+    for (const table of SPIND_TABLES) {
+      if (!(await ctx.tableExists(table))) continue;
+      const idx = await ctx.db.query(
+        "SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = 'character_item' LIMIT 1",
+        [table],
+      );
+      if (idx.length > 0) continue;
+      const t = ident(table);
+      const dup = await ctx.db.query<{ n: number }>(`SELECT COUNT(*) AS n FROM (SELECT 1 FROM ${t} GROUP BY \`characterid\`, \`itemid\` HAVING COUNT(*) > 1) d`);
+      const n = Number(dup[0]?.n ?? 0);
+      if (n > 0) {
+        if (!ctx.allowStructural) throw new Error(`${table} enthält ${n} doppelte Einträge. Backup erstellen und mit islandv_migrate_structural=true erneut starten.`);
+        const merged = ident(`${table}_merged`);
+        await ctx.db.execute(`CREATE TABLE ${merged} LIKE ${t}`);
+        await ctx.db.execute(`INSERT INTO ${merged} (\`characterid\`, \`itemid\`, \`amount\`) SELECT \`characterid\`, \`itemid\`, SUM(\`amount\`) FROM ${t} GROUP BY \`characterid\`, \`itemid\``);
+        await ctx.db.execute(`RENAME TABLE ${t} TO ${ident(`${table}_legacy`)}, ${merged} TO ${t}`);
+        ctx.log(`${table}: ${n} doppelte Einträge zusammengeführt, Original als ${table}_legacy behalten`);
+      }
+      await ctx.db.execute(`ALTER TABLE ${t} ADD UNIQUE KEY \`character_item\` (\`characterid\`, \`itemid\`)`);
+      ctx.log(`${table}: eindeutiger Schlüssel (characterid, itemid) ergänzt`);
+    }
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008];

@@ -52,6 +52,8 @@ export interface ContainerView {
   type?: number;
   /** workingName (Verarbeiter, „Labor“) */
   workingName?: string;
+  /** Nur 'storage': 14 Charakterspind, 15 Fraktionsspind, 0 Lagerhalle (BUG-65: Oberfläche riet das aus type 1–10) */
+  spind?: number;
   /** Behälter zum Verschieben (fehlt bei reinen Anzeige-Lagern) */
   bag?: ItemBag;
 }
