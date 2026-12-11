@@ -1,0 +1,145 @@
+import type { Character } from '../character/character';
+import type { Queryable, Row } from '../core/db';
+import { db } from '../core/db';
+import { hooks } from '../core/hooks';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import type { IvPlayer, Vec3 } from '../core/player';
+import { addBlip, createWorldObject } from '../core/world-entities';
+import { onPressE } from '../keypress/press-e';
+import { onPressL, PressLOrder } from '../keypress/press-l';
+
+/**
+ * WRL-03 Jumppoints, Jumppoints mit IPL, Blips, Map-Objekte und Peds
+ * (Handler/JumpPoint, Load/LoadJumppoint.cs, LoadBlips.cs, LoadMapobjects.cs, LoadPeds.cs, PressE „Jumppoint“ /
+ * „JumppointIPL“, PressL „Jumppoint“, PlayerConnected ped_show).
+ *
+ * Abweichungen mit Grund (KNOWN_ISSUES):
+ * - BUG-68: L an einem Fraktions-Jumppoint schaltete das Schloss für jedes Fraktionsmitglied um – auch für fremde
+ *   Fraktionen, dann ohne Meldung und ohne Speichern. Fremde konnten so Türen anderer Fraktionen still öffnen. Jetzt
+ *   nur die eigene Fraktion.
+ * - Peds bleiben wie im Bestand clientseitig (eingefroren, unverwundbar); der Server schickt die Liste beim
+ *   Login-Bildschirm.
+ * - `reset_locked_on_start` wird geladen, aber wie im Bestand nicht ausgewertet (Bestand: nie benutzt).
+ */
+const log = createLogger('world');
+
+const JUMP_RANGE = 1.5;
+const JUMP_LOCK_RANGE = 3;
+const IPL_RANGE = 2;
+
+export interface JumpPoint {
+  id: number;
+  a: Vec3;
+  b: Vec3;
+  fractionId: number;
+  locked: boolean;
+  resetLockedOnStart: boolean;
+}
+export interface IplJumpPoint {
+  a: Vec3;
+  b: Vec3;
+  ipl: string;
+}
+export interface WorldPed {
+  model: string;
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+}
+
+let jumpPoints: JumpPoint[] = [];
+let iplPoints: IplJumpPoint[] = [];
+let peds: WorldPed[] = [];
+const n = (v: unknown, d = 0) => (v === null || v === undefined || Number.isNaN(Number(v)) ? d : Number(v));
+const v3 = (x: unknown, y: unknown, z: unknown): Vec3 => ({ x: n(x), y: n(y), z: n(z) });
+
+export const jumpPointList = () => jumpPoints;
+/** Für Tests */
+export function setPlaces(j: JumpPoint[], i: IplJumpPoint[] = [], p: WorldPed[] = []): void {
+  jumpPoints = j;
+  iplPoints = i;
+  peds = p;
+}
+
+export function newJumpPoint(r: Row): JumpPoint {
+  return { id: n(r.id), a: v3(r.x, r.y, r.z), b: v3(r.xx, r.yy, r.zz), fractionId: n(r.fractionID), locked: Boolean(n(r.locked)), resetLockedOnStart: Boolean(n(r.reset_locked_on_start, 1)) };
+}
+
+/** Map-Objekt-Hash aus bigint (Bestand: uint) als vorzeichenbehaftete 32-Bit-Zahl */
+export const toHash = (v: number) => v | 0;
+
+export async function loadPlaces(q: Queryable, spawn = true): Promise<void> {
+  jumpPoints = (await q.query('SELECT * FROM `jumppoint`')).map(newJumpPoint);
+  iplPoints = (await q.query('SELECT * FROM `jumppoint_interrior`')).map((r) => ({ a: v3(r.x, r.y, r.z), b: v3(r.xx, r.yy, r.zz), ipl: String(r.ipl ?? '') }));
+  peds = (await q.query('SELECT * FROM `ped` WHERE `disabled` = 0')).map((r) => ({ model: String(r.pedName ?? ''), x: n(r.x), y: n(r.y), z: n(r.z), r: n(r.r) }));
+  const blips = await q.query('SELECT * FROM `blips`');
+  const objects = await q.query('SELECT * FROM `map_objects`');
+  if (spawn) {
+    for (const r of blips) addBlip(n(r.blipID), v3(r.x, r.y, r.z), 1.0, n(r.colorID), String(r.name ?? ''), 255, true);
+    for (const r of objects) createWorldObject(toHash(n(r.object)), v3(r.x, r.y, r.z), n(r.r));
+  }
+  log.info(`Jumppoints (${jumpPoints.length}), mit IPL (${iplPoints.length}), Blips (${blips.length}), Map-Objekte (${objects.length}), Peds (${peds.length}) geladen`);
+}
+
+/* ---------- E ---------- */
+function pressEJump(p: IvPlayer, c: Character): boolean {
+  for (const j of jumpPoints) {
+    const atA = p.distanceTo(j.a) <= JUMP_RANGE;
+    if (!atA && p.distanceTo(j.b) > JUMP_RANGE) continue;
+    if (j.locked) {
+      notify(p, 'red', 'Tür', 'Die Tür ist abgeschlossen!');
+      return true;
+    }
+    p.position = atA ? j.b : j.a;
+    c.exitHouseAndJumppoint();
+    c.shortFreeze();
+    return true;
+  }
+  return false;
+}
+
+function pressEIpl(p: IvPlayer, c: Character): boolean {
+  for (const j of iplPoints) {
+    if (p.distanceTo(j.a) <= IPL_RANGE) {
+      p.triggerEvent('house_setIPL', j.ipl);
+      p.position = j.b;
+      c.exitHouseAndJumppoint();
+      c.inInterior = true;
+      c.shortFreeze();
+      return true;
+    }
+    if (p.distanceTo(j.b) <= IPL_RANGE) {
+      p.position = j.a;
+      c.exitHouseAndJumppoint();
+      c.inInterior = false;
+      c.shortFreeze();
+      return true;
+    }
+  }
+  return false;
+}
+
+/* ---------- L ---------- */
+export async function pressLJump(p: IvPlayer, c: Character): Promise<boolean> {
+  if (c.fractionId < 1) return false;
+  for (const j of jumpPoints) {
+    if (j.fractionId === -1 || j.fractionId !== c.fractionId) continue; // BUG-68
+    if (p.distanceTo(j.a) > JUMP_LOCK_RANGE && p.distanceTo(j.b) > JUMP_LOCK_RANGE) continue;
+    j.locked = !j.locked;
+    notify(p, 'yellow', 'Tür', j.locked ? 'Die Tür wurde abgeschlossen!' : 'Die Tür wurde aufgeschlossen!');
+    await db().execute('UPDATE `jumppoint` SET `locked` = ? WHERE `id` = ?', [j.locked ? 1 : 0, j.id]);
+    return true;
+  }
+  return false;
+}
+
+export function registerPlaces(): void {
+  onPressE('jumppoint', pressEJump);
+  onPressE('jumppointIpl', pressEIpl);
+  onPressL('jumppoint', pressLJump, PressLOrder.Jumppoint);
+  hooks.loginScreen.add('peds', (p) => {
+    p.triggerEvent('ped_set', JSON.stringify(peds));
+  });
+}

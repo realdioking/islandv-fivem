@@ -1,0 +1,225 @@
+import { stopAnimation } from '../character/animation';
+import { characters, type Character } from '../character/character';
+import type { Queryable, Row } from '../core/db';
+import { db } from '../core/db';
+import { emitAll } from '../core/events';
+import { hooks } from '../core/hooks';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import { adminLevel } from '../core/permissions';
+import type { IvPlayer, Vec3 } from '../core/player';
+import { houseById } from '../housing/houses';
+import { registerItemUse } from '../inventory/use/registry';
+import { canStartUse, startTimedUse } from '../inventory/use/common';
+import { onPressL, PressLOrder } from '../keypress/press-l';
+
+/**
+ * WRL-03 Türen (Handler/Door, Load/LoadDoor.cs, Objects/Doors.cs, PressL „TÜREN“, ItemTools Item 65 Dietrich / 66 Schweißbrenner).
+ * Die Türzustände liegen auf dem Server; der Client setzt sie über das Türsystem (Client `modules/doors.ts`).
+ *
+ * Abweichungen mit Grund (KNOWN_ISSUES):
+ * - BUG-69: Nach dem Aufbrechen einer Tür blieb `itemUse` gesetzt – der Charakter konnte bis zum nächsten Abbruch
+ *   nichts mehr benutzen. Die Tür bei (-2956.87, 484.46) schloss sich nach einer Stunde nur im Speicher wieder ab,
+ *   ohne die Clients zu benachrichtigen. Beides behoben.
+ */
+const log = createLogger('doors');
+
+const GROUP_RADIUS = 5;
+const ITEM_LOCKPICK = 65;
+const ITEM_TORCH = 66;
+const LOCKPICK_RANGE = 1.5;
+const TORCH_RANGE = 2.5;
+const SECURITY_FRACTIONS = new Set([2, 3, 6, 7]);
+const RELOCK_DOOR: Vec3 = { x: -2956.8687, y: 484.45926, z: 15.6753 };
+const RELOCK_MS = 60 * 60_000;
+
+export interface Door {
+  id: number;
+  name: string;
+  hashId: number;
+  objectName: string;
+  locked: boolean;
+  x: number;
+  y: number;
+  z: number;
+  fractionId: number;
+  distance: number;
+  breakable: boolean;
+  breaktime: number;
+  itemId: number;
+  isHouseDoor: boolean;
+  houseId: number;
+}
+
+const doors = new Map<number, Door>();
+const n = (v: unknown, d = 0) => (v === null || v === undefined || Number.isNaN(Number(v)) ? d : Number(v));
+const b = (v: unknown) => Boolean(n(v));
+const pos = (d: Door): Vec3 => ({ x: d.x, y: d.y, z: d.z });
+const dist3 = (a: Vec3, c: Vec3) => Math.hypot(a.x - c.x, a.y - c.y, a.z - c.z);
+
+export const doorById = (id: number) => doors.get(id);
+
+export function newDoor(r: Row): Door {
+  return {
+    id: n(r.id),
+    name: String(r.name ?? ''),
+    hashId: n(r.hashID),
+    objectName: String(r.objectName ?? ''),
+    locked: b(r.locked),
+    x: n(r.x),
+    y: n(r.y),
+    z: n(r.z),
+    fractionId: n(r.fraction_id),
+    distance: n(r.distance),
+    breakable: b(r.breakable),
+    breaktime: n(r.breaktime),
+    itemId: n(r.itemID),
+    isHouseDoor: b(r.isHouseDoor),
+    houseId: n(r.houseID),
+  };
+}
+
+/** Für Tests */
+export function setDoors(list: Door[]): void {
+  doors.clear();
+  for (const d of list) doors.set(d.id, d);
+}
+
+export async function loadDoors(q: Queryable): Promise<void> {
+  doors.clear();
+  for (const r of await q.query('SELECT * FROM `doors`')) doors.set(n(r.id), newDoor(r));
+  log.info(`Türen geladen (${doors.size})`);
+}
+
+/** doorData (Objects/Doors.cs) */
+const doorData = (d: Door) => ({ id: d.id, hashID: d.hashId, objectName: d.objectName, locked: d.locked, name: d.name, x: d.x, y: d.y, z: d.z });
+export function broadcastDoors(list: Door[]): void {
+  if (list.length > 0) emitAll('door_changedata', JSON.stringify(list.map(doorData)));
+}
+async function saveState(d: Door): Promise<void> {
+  await db().execute('UPDATE `doors` SET `locked` = ? WHERE `id` = ?', [d.locked ? 1 : 0, d.id]);
+}
+
+/** PressLEvent.CanInteractWithDoor */
+export function canInteract(c: Character, p: IvPlayer, d: Door): boolean {
+  const admin = adminLevel(p);
+  if (d.fractionId === -2) {
+    if (!d.isHouseDoor) return false;
+    const h = houseById(d.houseId);
+    if (!h) return false;
+    return h.ownerCharacterId === c.characterId || h.keys.has(c.characterId);
+  }
+  if (d.fractionId === 99) return c.inv.hasItem(321) && c.fractionId === 12;
+  if (d.fractionId === 2) return c.fractionId === 2 || c.fractionId === 3 || c.fractionId === 6 || admin >= 5;
+  if (d.fractionId === 3) return c.fractionId === 3 || c.fractionId === 6 || admin >= 5;
+  if (d.fractionId !== 0) return c.fractionId === d.fractionId || (admin >= 5 && c.aduty);
+  return false;
+}
+
+/** PressL: alle Türen im 5-m-Umkreis mit gleicher Berechtigung zusammen schalten, eine Meldung */
+export async function pressLDoors(p: IvPlayer, c: Character): Promise<boolean> {
+  for (const d of doors.values()) {
+    if (p.distanceTo(pos(d)) > d.distance || !canInteract(c, p, d)) continue;
+    const group = [...doors.values()].filter((o) => dist3(pos(o), pos(d)) <= GROUP_RADIUS && canInteract(c, p, o));
+    const state = !d.locked;
+    for (const o of group) o.locked = state;
+    notify(p, 'yellow', 'Information', `Du hast die Tür ${state ? 'abgeschlossen!' : 'aufgeschlossen!'}`);
+    broadcastDoors(group);
+    await Promise.all(group.map(saveState));
+    return true;
+  }
+  return false;
+}
+
+/* ---------- Aufbrechen ---------- */
+function doorFor(p: IvPlayer, itemId: number, range: number): Door | undefined {
+  return [...doors.values()].find((d) => p.distanceTo(pos(d)) <= range && d.itemId === itemId);
+}
+
+function finishUse(c: Character): void {
+  c.itemUse = false;
+  stopAnimation(c);
+  c.player.triggerEvent('progress_visible', false);
+}
+
+function breakDoor(c: Character, itemId: number, door: Door, consumeChance: number): void {
+  startTimedUse(c, itemId, {
+    dict: 'amb@medic@standing@kneel@base',
+    anim: 'base',
+    ms: door.breaktime * 1000,
+    freeze: true,
+    done: () => {
+      // Bestand: das Werkzeug geht nur mit der angegebenen Wahrscheinlichkeit kaputt, die Tür öffnet immer
+      if (Math.random() < consumeChance) c.inv.takeItem(itemId, 1);
+      door.locked = false;
+      broadcastDoors([door]);
+      if (itemId === ITEM_LOCKPICK && dist3(pos(door), RELOCK_DOOR) <= 5) {
+        setTimeout(() => {
+          door.locked = true;
+          broadcastDoors([door]);
+        }, RELOCK_MS);
+      }
+      if (itemId === ITEM_LOCKPICK && SECURITY_FRACTIONS.has(door.fractionId)) {
+        for (const o of characters.values()) {
+          if (o.loaded && SECURITY_FRACTIONS.has(o.fractionId)) notify(o.player, 'red', 'Security Breach', `Es wurde ein Sicherheitsvorfall bei ${door.name} gemeldet!`);
+        }
+      }
+      notify(c.player, 'green', 'Inventar', 'Schloss geknackt!');
+      finishUse(c);
+    },
+  });
+}
+
+/** Item 65 ohne Tür: nächste von der Polizei gefesselte Person (< 2 m) befreien */
+function freeCuffed(p: IvPlayer, c: Character): void {
+  let target: Character | undefined;
+  let best = Infinity;
+  for (const o of characters.values()) {
+    if (o === c || !o.loaded || !o.policeCuffed) continue;
+    const dd = p.distanceTo(o.player.position);
+    if (dd < 2 && dd < best) {
+      best = dd;
+      target = o;
+    }
+  }
+  if (!target) return;
+  const t = target;
+  const secs = 30 + 1 + Math.floor(Math.random() * 29);
+  startTimedUse(c, ITEM_LOCKPICK, {
+    dict: 'amb@medic@standing@kneel@base',
+    anim: 'base',
+    ms: secs * 1000,
+    freeze: true,
+    done: () => {
+      c.inv.takeItem(ITEM_LOCKPICK, 1);
+      finishUse(c);
+      p.triggerEvent('player_freeze', false);
+      notify(p, 'green', 'Fesseln', 'Du hast die Person freigesetzt!');
+      notify(t.player, 'green', 'Fesseln', 'Du wurdest befreit!');
+      t.policeCuffed = false;
+      t.cuffed = false;
+      stopAnimation(t);
+      t.player.triggerEvent('player_setCuffed', false);
+      t.player.triggerEvent('player_freeze', false);
+    },
+  });
+}
+
+export function registerDoors(): void {
+  onPressL('doors', pressLDoors, PressLOrder.Doors);
+  hooks.loginScreen.add('doors', (p) => {
+    p.triggerEvent('door_setdata', JSON.stringify([...doors.values()].map(doorData)));
+  });
+  registerItemUse(ITEM_LOCKPICK, (p, c) => {
+    if (!canStartUse(c)) return;
+    const door = doorFor(p, ITEM_LOCKPICK, LOCKPICK_RANGE);
+    if (door) return breakDoor(c, ITEM_LOCKPICK, door, 0.7);
+    freeCuffed(p, c);
+  });
+  // Schweißbrenner: Labor und Szenarien hängen sich als Abfangen davor (inventory/use/registry.ts)
+  registerItemUse(ITEM_TORCH, (p, c) => {
+    if (!canStartUse(c)) return;
+    const door = doorFor(p, ITEM_TORCH, TORCH_RANGE);
+    if (door) breakDoor(c, ITEM_TORCH, door, 0.8);
+  });
+}

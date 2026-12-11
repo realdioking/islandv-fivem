@@ -1,0 +1,247 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Queryable, Row, SqlParam } from '../src/server/core/db';
+
+/** WRL-03 Türen, Jumppoints, Peds. */
+const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
+const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
+const coords = new Map<number, number[]>();
+const buckets = new Map<number, number>();
+const inVeh = new Map<number, number>();
+
+const g = globalThis as Record<string, unknown>;
+Object.assign(g, {
+  on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
+  GetConvar: (_n: string, fb: string) => fb,
+  GetPlayerPed: (src: string) => Number(src),
+  GetPlayerName: (src: string) => 'Spieler' + src,
+  GetEntityCoords: (e: number) => coords.get(e) ?? [0, 0, 0],
+  SetEntityCoords: (e: number, x: number, y: number, z: number) => coords.set(e, [x, y, z]),
+  GetEntityHeading: () => 0,
+  SetEntityHeading: () => undefined,
+  GetEntityHealth: () => 200,
+  GetPlayerRoutingBucket: (src: string) => buckets.get(Number(src)) ?? 0,
+  SetPlayerRoutingBucket: (src: string, b: number) => buckets.set(Number(src), b),
+  GetVehiclePedIsIn: (ped: number) => inVeh.get(ped) ?? 0,
+  GetAllVehicles: () => [],
+  DoesEntityExist: (e: number) => e > 0,
+  CancelEvent: () => undefined,
+  Player: () => ({ state: { set: () => undefined } }),
+  source: 0,
+});
+
+const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+const load = { storages: [] as Row[], inv: [] as Row[], keys: [] as Row[], points: [] as Row[], due: [] as Row[], spind: [] as Row[], fspind: [] as Row[] };
+const fakeDb: Queryable = {
+  async query<T extends Row = Row>(sql: string): Promise<T[]> {
+    if (sql.includes('FROM `storage_upgrade`')) return load.due as T[];
+    if (sql.includes('FROM `storage`')) return load.storages as T[];
+    if (sql.includes('FROM `storage_inventory`')) return load.inv as T[];
+    if (sql.includes('FROM `storage_key`')) return load.keys as T[];
+    if (sql.includes('FROM `fraction_interaction`')) return load.points as T[];
+    if (sql.includes('FROM `character_spind`')) return load.spind as T[];
+    if (sql.includes('FROM `fraction_spind`')) return load.fspind as T[];
+    if (sql.includes('FROM `characters`')) return [{ firstname: 'Anna', lastname: 'Test' }] as unknown as T[];
+    return [];
+  },
+  async execute(sql: string, params: readonly SqlParam[] = []) {
+    executed.push({ sql, params });
+    return { affectedRows: 1, insertId: 1 };
+  },
+};
+
+type Ch = import('../src/server/character/character').Character;
+let a: Ch; // Spieler 1, charId 100
+let o: Ch; // Spieler 2, charId 200
+let D: typeof import('../src/server/world/doors');
+let P: typeof import('../src/server/world/places');
+let H: typeof import('../src/server/housing/houses');
+let rdb: () => Queryable;
+let pressE: typeof import('../src/server/keypress/press-e').pressE;
+let pressL: typeof import('../src/server/keypress/press-l').pressL;
+let dispatchItemUse: typeof import('../src/server/inventory/use/registry').dispatchItemUse;
+
+const to = (src: number, name: string) => emitted.filter((e) => e.target === src && e.name === name);
+const notes = (src: number) => to(src, 'notification_send').map((e) => (JSON.parse(String(e.args[0])) as { text: string }).text);
+const changed = () => emitted.filter((e) => e.name === 'door_changedata').flatMap((e) => JSON.parse(String(e.args[0])) as { id: number; locked: boolean }[]);
+const sqls = (part: string) => executed.filter((e) => e.sql.includes(part));
+const realTimeout = globalThis.setTimeout;
+const instantTimers = () => {
+  (globalThis as { setTimeout: unknown }).setTimeout = (fn: () => void) => {
+    fn();
+    return 0;
+  };
+};
+
+const doorRow = (over: Row = {}): Row => ({ id: 1, name: 'Tür', hashID: 0, objectName: 'v_ilev_door', locked: 1, x: 10, y: 10, z: 10, fraction_id: 1, distance: 2, breakable: 0, breaktime: 5, itemID: 0, isHouseDoor: 0, houseID: 0, ...over });
+
+beforeAll(async () => {
+  const dbm = await import('../src/server/core/db');
+  dbm.setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  rdb = dbm.db;
+  (await import('../src/server/inventory/catalog')).setItemCatalog([
+    { itemID: 65, name: 'Dietrich', type_id: 6, weight: 0.1, usable: true },
+    { itemID: 66, name: 'Schweißbrenner', type_id: 6, weight: 0.1, usable: true },
+    { itemID: 321, name: 'Karte', type_id: 6, weight: 0.1 },
+  ]);
+  D = await import('../src/server/world/doors');
+  P = await import('../src/server/world/places');
+  H = await import('../src/server/housing/houses');
+  ({ pressE } = await import('../src/server/keypress/press-e'));
+  ({ pressL } = await import('../src/server/keypress/press-l'));
+  ({ dispatchItemUse } = await import('../src/server/inventory/use/registry'));
+  (await import('../src/server/inventory')).registerInventory();
+  D.registerDoors();
+  P.registerPlaces();
+  const chars = await import('../src/server/character/character');
+  const { players } = await import('../src/server/core/player');
+  const mk = (src: number, first: string): Ch => {
+    const p = players.get(src);
+    p.accountId = src * 10;
+    const c = new chars.Character(p, p.accountId, src * 100);
+    c.firstname = first;
+    c.lastname = 'Test';
+    c.loaded = true;
+    c.online = true;
+    chars.characters.set(p.accountId, c);
+    return c;
+  };
+  a = mk(1, 'Anna');
+  o = mk(2, 'Olaf');
+});
+
+beforeEach(() => {
+  (globalThis as { setTimeout: unknown }).setTimeout = realTimeout;
+  emitted.length = 0;
+  executed.length = 0;
+  coords.set(1, [10, 10, 10]);
+  coords.set(2, [50, 50, 10]);
+  for (const c of [a, o]) {
+    c.fractionId = 0;
+    c.aduty = false;
+    c.itemUse = false;
+    c.policeCuffed = false;
+    c.inv.items.clear();
+  }
+  D.setDoors([
+    D.newDoor(doorRow()),
+    D.newDoor(doorRow({ id: 2, x: 13 })), // Flügeltür, 3 m entfernt
+    D.newDoor(doorRow({ id: 3, x: 30 })), // weiter weg
+  ]);
+  H.setHouses([]);
+});
+
+describe('Türen', () => {
+  it('L schaltet alle Türen im 5-m-Umkreis mit Berechtigung zusammen', async () => {
+    await pressL(a.player, a);
+    expect(D.doorById(1)!.locked).toBe(true); // keine Fraktion
+    a.fractionId = 1;
+    await pressL(a.player, a);
+    expect([1, 2, 3].map((i) => D.doorById(i)!.locked)).toEqual([false, false, true]);
+    expect(notes(1).at(-1)).toBe('Du hast die Tür aufgeschlossen!');
+    expect(changed().map((d) => d.id)).toEqual([1, 2]);
+    expect(sqls('UPDATE `doors`').map((e) => e.params)).toEqual([[0, 1], [0, 2]]);
+  });
+  it('Rechte: Polizei-Türen, Karte 321, Haustüren, Admin im Dienst', () => {
+    const d = (over: Row) => D.newDoor(doorRow(over));
+    a.fractionId = 6;
+    expect(D.canInteract(a, a.player, d({ fraction_id: 2 }))).toBe(true);
+    expect(D.canInteract(a, a.player, d({ fraction_id: 3 }))).toBe(true);
+    a.fractionId = 2;
+    expect(D.canInteract(a, a.player, d({ fraction_id: 3 }))).toBe(false);
+    a.fractionId = 12;
+    expect(D.canInteract(a, a.player, d({ fraction_id: 99 }))).toBe(false);
+    a.inv.addItem(321, 1);
+    expect(D.canInteract(a, a.player, d({ fraction_id: 99 }))).toBe(true);
+    a.player.data.set('adminlevel', 5);
+    expect(D.canInteract(a, a.player, d({ fraction_id: 7 }))).toBe(false);
+    a.aduty = true;
+    expect(D.canInteract(a, a.player, d({ fraction_id: 7 }))).toBe(true);
+    expect(D.canInteract(a, a.player, d({ fraction_id: 0 }))).toBe(false);
+    a.player.data.set('adminlevel', 0);
+    H.setHouses([H.newHouse({ id: 4, x: 0, y: 0, z: 0, price: 1, sold: 1, ownerCharacterID: 300 })]);
+    expect(D.canInteract(a, a.player, d({ fraction_id: -2, isHouseDoor: 1, houseID: 4 }))).toBe(false);
+    H.houseById(4)!.keys.add(100);
+    expect(D.canInteract(a, a.player, d({ fraction_id: -2, isHouseDoor: 1, houseID: 4 }))).toBe(true);
+  });
+  it('Login-Bildschirm bekommt alle Türen', async () => {
+    const { hooks } = await import('../src/server/core/hooks');
+    await hooks.loginScreen.run(a.player);
+    expect(JSON.parse(String(to(1, 'door_setdata').at(-1)!.args[0]))).toHaveLength(3);
+  });
+});
+
+describe('Aufbrechen', () => {
+  it('Schweißbrenner öffnet passende Tür; BUG-69 itemUse wird zurückgesetzt', async () => {
+    D.setDoors([D.newDoor(doorRow({ itemID: 66 }))]);
+    a.inv.addItem(66, 1);
+    instantTimers();
+    await dispatchItemUse(a.player, a, 66);
+    expect(D.doorById(1)!.locked).toBe(false);
+    expect(changed()).toEqual([expect.objectContaining({ id: 1, locked: false })]);
+    expect(a.itemUse).toBe(false);
+    expect(notes(1).at(-1)).toBe('Schloss geknackt!');
+  });
+  it('Dietrich an Sicherheitstür meldet Fraktionen 2/3/6/7', async () => {
+    D.setDoors([D.newDoor(doorRow({ itemID: 65, fraction_id: 2, name: 'Mission Row' }))]);
+    o.fractionId = 7;
+    a.inv.addItem(65, 1);
+    instantTimers();
+    await dispatchItemUse(a.player, a, 65);
+    expect(notes(2).at(-1)).toBe('Es wurde ein Sicherheitsvorfall bei Mission Row gemeldet!');
+  });
+  it('Dietrich ohne Tür befreit eine gefesselte Person', async () => {
+    D.setDoors([]);
+    o.policeCuffed = true;
+    coords.set(2, [11, 10, 10]);
+    a.inv.addItem(65, 1);
+    instantTimers();
+    await dispatchItemUse(a.player, a, 65);
+    expect(o.policeCuffed).toBe(false);
+    expect(a.inv.getItemAmount(65)).toBe(0);
+    expect(to(2, 'player_setCuffed').at(-1)!.args).toEqual([false]);
+  });
+});
+
+describe('Jumppoints', () => {
+  beforeEach(() => {
+    P.setPlaces(
+      [P.newJumpPoint({ id: 8, x: 100, y: 100, z: 10, xx: 200, yy: 200, zz: 20, fractionID: 3, locked: 0, reset_locked_on_start: 1 })],
+      [{ a: { x: 300, y: 300, z: 10 }, b: { x: 400, y: 400, z: 10 }, ipl: 'ipl_test' }],
+    );
+  });
+  it('E springt hin und zurück, abgeschlossen nicht', async () => {
+    coords.set(1, [100, 100, 10]);
+    await pressE(a.player, a);
+    expect(coords.get(1)).toEqual([200, 200, 20]);
+    await pressE(a.player, a);
+    expect(coords.get(1)).toEqual([100, 100, 10]);
+    P.jumpPointList()[0]!.locked = true;
+    await pressE(a.player, a);
+    expect(notes(1).at(-1)).toBe('Die Tür ist abgeschlossen!');
+  });
+  it('BUG-68: L nur für die eigene Fraktion', async () => {
+    coords.set(1, [101, 100, 10]);
+    a.fractionId = 2;
+    await pressL(a.player, a);
+    expect(P.jumpPointList()[0]!.locked).toBe(false);
+    a.fractionId = 3;
+    await pressL(a.player, a);
+    expect(P.jumpPointList()[0]!.locked).toBe(true);
+    expect(sqls('UPDATE `jumppoint`')[0]!.params).toEqual([1, 8]);
+  });
+  it('IPL-Jumppoint lädt die IPL und setzt inInterior', async () => {
+    coords.set(1, [300, 300, 10]);
+    await pressE(a.player, a);
+    expect(to(1, 'house_setIPL').at(-1)!.args).toEqual(['ipl_test']);
+    expect(a.inInterior).toBe(true);
+    await pressE(a.player, a);
+    expect(coords.get(1)).toEqual([300, 300, 10]);
+    expect(a.inInterior).toBe(false);
+  });
+  it('Laden (für die SQL-Prüfung), Objekt-Hash als 32 Bit', async () => {
+    await P.loadPlaces(rdb(), false);
+    expect(P.toHash(4294967295)).toBe(-1);
+  });
+});
