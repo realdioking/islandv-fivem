@@ -152,7 +152,7 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | 11.12.2026 | VEH-05/06: 6 Tests (Schlüssel SEC-46, Wegwerfen/Fenster, Bußgeldstufen, Blitzer SEC-47, Ausnahmen + Beamtenmeldung, Laden) und 2 Migrationstests (V006). Gesamtlauf, Serverstart mit Migration V006, SQL-Prüfung 524 (fand DB-12) | 297/297, SQL 0 Fehler |
 | – | VEH-05/06 im Spiel (Schlüssel geben/wegwerfen, Blitzer auslösen, Mail im Laptop) | **nicht ausgeführt** |
 | 11.12.2026 | WRL-01: 19 Tests (Laden, Fenster, Betreten/Verlassen mit Bucket/IPL, L-Abschließen, Kaufen, Firmensitz, Mieten, SEC-48/49/50, Ausbau, Garage, Keller- und Materiallager, Schlüssel, Admin-Befehle) und 2 Migrationstests (V007). Gesamtlauf und SQL-Prüfung 582 | 318/318, SQL 0 Fehler |
-| – | WRL-01 Serverstart mit Migration V007 | **ausstehend** (beim letzten Stand war ein Spieler eingeloggt, daher kein Neustart) |
+| 11.12.2026 | WRL-01 Serverstart: Migration V007 angewendet (Schlüssel house_item in der DB geprüft), „Häuser geladen (994), Interiors (45)“, Start ohne Fehler | OK |
 | – | WRL-01 im Spiel (Haus betreten, abschließen, kaufen, mieten, Ausbau, Lager, Garage) | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |
 | – | PLY-05 im Spiel (X-Menü öffnen/auswählen, Festnehmen von hinten, Ausweise, Geld geben, Durchsuchen, Tragen/Absetzen, Sack, Tattoo) | **nicht ausgeführt** |
