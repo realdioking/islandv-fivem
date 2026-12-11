@@ -14,6 +14,7 @@ import { initWeapons } from './modules/weapons';
 import { initEconomy } from './modules/economy';
 import { initInteraction } from './modules/interaction';
 import { initVehicles } from './modules/vehicles';
+import { initHousing } from './modules/housing';
 import { initDeath } from './modules/death';
 import { initAnimation } from './modules/animation';
 import { initKeybinds } from './modules/keybinds';
@@ -46,6 +47,7 @@ initBootstrap();
 initDeath();
 initInteraction();
 initVehicles();
+initHousing();
 initEconomy();
 
 // RAGE-Skala 0–100 → GTA 100–200 (RAGE rechnete intern ebenso um); 0 = tot.

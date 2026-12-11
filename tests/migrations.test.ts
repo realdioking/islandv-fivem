@@ -53,7 +53,7 @@ describe('Migrationen', () => {
 
   it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
     const db = dumpLike();
-    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(db.tables.get('account')!.cols.has('password_v2')).toBe(true);
     expect(db.tables.get('character_weapons')!.cols.has('isDuty')).toBe(true);
     expect(db.tables.has('fraction_laboratory_legacy')).toBe(true);
@@ -191,5 +191,35 @@ describe('V006 Mail-Spalten (DB-12)', () => {
   it('bricht bei vorhandenen Werten ohne Freigabe ab', async () => {
     await expect(run(3, false)).rejects.toThrow(/3 Werte/);
     expect(await run(3, true)).toHaveLength(2);
+  });
+});
+
+describe('V007 Materiallager-Schlüssel (DB-13)', () => {
+  const v007 = MIGRATIONS.find((m) => m.version === 7)!;
+  const run = async (hasIndex: boolean, dups: number, allow: boolean) => {
+    const executed: string[] = [];
+    const db: Queryable = {
+      async query<T extends Row = Row>(sql: string): Promise<T[]> {
+        if (sql.includes('STATISTICS')) return (hasIndex ? [{ x: 1 }] : []) as unknown as T[];
+        return [{ n: dups }] as unknown as T[];
+      },
+      async execute(sql: string) {
+        executed.push(sql);
+        return { affectedRows: 0, insertId: 0 };
+      },
+    };
+    await v007.up({ db, allowStructural: allow, log: () => undefined, tableExists: async () => true, columnExists: async () => true, rowCount: async () => 0, addColumnIfMissing: async () => false });
+    return executed;
+  };
+  it('ergänzt den Schlüssel ohne Daten anzufassen; vorhanden → nichts', async () => {
+    expect(await run(false, 0, false)).toEqual(['ALTER TABLE `house_expansion_inventory` ADD UNIQUE KEY `house_item` (`houseid`, `itemid`)']);
+    expect(await run(true, 0, false)).toEqual([]);
+  });
+  it('doppelte Zeilen: ohne Freigabe Abbruch, mit Freigabe zusammenführen und Original behalten', async () => {
+    await expect(run(false, 2, false)).rejects.toThrow(/2 doppelte/);
+    const ex = await run(false, 2, true);
+    expect(ex.some((s) => /DROP|DELETE|TRUNCATE/i.test(s))).toBe(false);
+    expect(ex[2]).toContain('`house_expansion_inventory_legacy`');
+    expect(ex.at(-1)).toContain('ADD UNIQUE KEY');
   });
 });

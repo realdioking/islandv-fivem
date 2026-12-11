@@ -245,7 +245,7 @@ export async function park(p: IvPlayer, v: IvVehicle, garageId: number): Promise
 async function parkChecked(p: IvPlayer, c: Character, garageId: number, v: IvVehicle): Promise<void> {
   if (garageId > HOUSE_OFFSET) {
     const h = houseGarage(garageId);
-    if (!h) return;
+    if (!h || !h.canOpen(c)) return;
     const [{ n } = { n: 0 }] = await db().query('SELECT COUNT(*) AS n FROM `character_vehicles` WHERE `garageID` = ?', [garageId]);
     if (Number(n) >= h.vehLimit) {
       notify(p, 'red', 'Parken', 'Die Garage ist voll!');
@@ -283,7 +283,8 @@ export async function parkFromMenu(p: IvPlayer, c: Character, v: IvVehicle, insi
       break;
     }
   }
-  const house = garage ? undefined : [...houseGarages()].find((h) => p.distanceTo(h.position) <= PARK_RANGE);
+  // BUG-63: Bestand nahm das erste Haus in 25 m – in Wohngebieten oft das Nachbarhaus, dessen Garage man nicht öffnen kann
+  const house = garage ? undefined : [...houseGarages()].filter((h) => h.canOpen(c) && p.distanceTo(h.position) <= PARK_RANGE).sort((a, b) => p.distanceTo(a.position) - p.distanceTo(b.position))[0];
   if (!garage && !house) {
     notify(p, 'red', 'Garage', 'Keine Garage in der Nähe!');
     return;

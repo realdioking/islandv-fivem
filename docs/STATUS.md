@@ -43,7 +43,7 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 2: AUTH-03)
 | VEH-05 | Fahrzeugschlüssel | Welle 3 | Migriert | `src/server/vehicles/keys.ts`: Schlüsselfenster (Personenmenü „Schlüssel geben“ mit eigenen Fahrzeugen, Haus und Lagern; Inventar „Schlüssel“ mit erhaltenen), Übergeben und Wegwerfen für Fahrzeuge, Häuser und Lager über `vehicle_key`/`house_key`/`storage_key`. Ausgeparkte Fahrzeuge werden sofort aktualisiert; WRL hängt seine Haus-/Lager-Speicher über `onKeyChanged` ein. SEC-46, BUG-58. Im Spiel nicht ausgeführt. |
 | VEH-06 | Blitzer | Welle 3 | Migriert | `src/server/vehicles/speedcam.ts`: 7 Blitzer aus `speed_camera`, beim Login an den Client. Der Client misst (ab Limit +15), der Server prüft Blitzer, Fahrer und Motorrad und stellt Bußgeld aus (Akte `character_crime` + Mail, Stufen 500/1500/3000/5000 $); Beamte im Dienst werden an LSPD/FIB gemeldet. Minigame-Flag (`world.minigame`) setzt ADM-02. Neu: `records/index.ts` (addCrime, Mails). Mobile Blitzer waren im Bestand nie aktiv. SEC-47, BUG-59, DB-12 (Migration V006). Im Spiel nicht ausgeführt. |
 | VEH-07 | Aus Fahrzeug werfen (Eject) | Welle 3 | Migriert | Mit VEH-01 umgesetzt (`vehicles/menu.ts`: `menu_in_veh_eject` → Fenster, `eject_player` nur für den Fahrer, mit erwarteter Antwort; SEC-42). Im Spiel nicht ausgeführt. |
-| WRL-01 | Häuser, Interiors & Mieter | Welle 4 | Migration geplant |  |
+| WRL-01 | Häuser, Interiors & Mieter | Welle 4 | Migriert (Payday-Anteil offen) | `src/server/housing/houses.ts`, Client `modules/housing.ts`: 994 Häuser und 45 Interiors laden. Hausfenster (E), Betreten, Keller und Verlassen mit eigenem Routing-Bucket (200000 + Haus-ID) und IPL. Abschließen per L (innen und außen) und im Fenster. Kaufen (privat und Firmensitz), Mieten, Ausmieten, Miete setzen und abheben, Mieter rauswerfen. Ausbau: Keller Stufe 1–3, Garage, Material aus dem Ausbau-Materiallager. Kellerlager (Platz 10) und Materiallager (Platz 17), Hausgaragen über `setHouseGarages`, Hausschlüssel über `onKeyChanged`. Befehle /sethousegarage, /sethousegarageamount, /gotohouse, /tphouse. Migration V007. SEC-46/48/49/50, BUG-60–63, DB-13. Für ECO bereit: `rentedHouses`/`addRentIncome` für den Payday (Miete, Haussteuer, OPEN-W2). Offen: Item 64 Schlosswechsel (mit WRL-02), Makler (Broker, Item 96), HotelRooms (OPEN-W1). Im Spiel nicht ausgeführt. |
 | WRL-02 | Lager (Storage) & Spinde | Welle 4 | Migration geplant |  |
 | WRL-03 | Türen, Jumppoints, IPLs, Map-Objekte, Blips, Peds | Welle 4 | Migration geplant |  |
 | WRL-04 | Wetter, Zeit & DEFCON | Welle 4 | Migration geplant |  |
@@ -72,7 +72,7 @@ Rechte werden nur serverseitig geprüft (`core/permissions.ts`, Wert aus `player
 | Offen – VEH (Fahrzeuge) | /aveh, /fixveh, /getveh, /tune, /gotoveh, /mveh, /dvm, /dv, /dvr, /veh, /sfv, /refreshveh, /mod, /note |
 | Offen – Tod/Revive | /revive, /reviveall |
 | Offen – Inventar/Waffen | /giveitem, /giveall, /rocket, /rocketall |
-| Offen – Häuser/Lager | /sethousegarage, /sethousegarageamount, /gotohouse, /gotostorage |
+| Offen – Lager | /gotostorage (Häuser-Befehle mit WRL-01 migriert) |
 | Offen – weitere Systeme | /checkweed, /remweed (Drogen), /event, /infect (Events), /givepayday (Payday), /remnews (News), /remobj, /remped (Objekte/Peds), /addfishingspot, /addjobspot (Jobs), /findhint (Schatzsuche), /redeem (Gutscheine), /rob (Raub), /quitarena (Paintball), /att (Attachments, Client) |
 
 Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/modules/controls.ts`. `switch_weapon_duty` setzt im Client nur den Zustand; die Waffenlogik folgt mit WEAPON. Für `/support` wird der Discord-Webhook `islandv_webhook_support` aus secrets.cfg verwendet (nicht gesetzt = kein Versand).
@@ -151,6 +151,9 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | – | VEH-04 im Spiel (F10-Tuning, Vorschau, Bezahlen, Neon/K, Scheinwerfer, Lackieren, Kennzeichen, Abmelden) | **nicht ausgeführt** |
 | 11.12.2026 | VEH-05/06: 6 Tests (Schlüssel SEC-46, Wegwerfen/Fenster, Bußgeldstufen, Blitzer SEC-47, Ausnahmen + Beamtenmeldung, Laden) und 2 Migrationstests (V006). Gesamtlauf, Serverstart mit Migration V006, SQL-Prüfung 524 (fand DB-12) | 297/297, SQL 0 Fehler |
 | – | VEH-05/06 im Spiel (Schlüssel geben/wegwerfen, Blitzer auslösen, Mail im Laptop) | **nicht ausgeführt** |
+| 11.12.2026 | WRL-01: 19 Tests (Laden, Fenster, Betreten/Verlassen mit Bucket/IPL, L-Abschließen, Kaufen, Firmensitz, Mieten, SEC-48/49/50, Ausbau, Garage, Keller- und Materiallager, Schlüssel, Admin-Befehle) und 2 Migrationstests (V007). Gesamtlauf und SQL-Prüfung 582 | 318/318, SQL 0 Fehler |
+| – | WRL-01 Serverstart mit Migration V007 | **ausstehend** (beim letzten Stand war ein Spieler eingeloggt, daher kein Neustart) |
+| – | WRL-01 im Spiel (Haus betreten, abschließen, kaufen, mieten, Ausbau, Lager, Garage) | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |
 | – | PLY-05 im Spiel (X-Menü öffnen/auswählen, Festnehmen von hinten, Ausweise, Geld geben, Durchsuchen, Tragen/Absetzen, Sack, Tattoo) | **nicht ausgeführt** |
 | – | PLY-02 im Spiel (sterben durch Spieler/Sturz/Wasser, Deathscreen-Zeiten, Koma, Krankenhaus-Respawn, stabilisieren, behandeln, SMG-Knockdown) | **nicht ausgeführt** |

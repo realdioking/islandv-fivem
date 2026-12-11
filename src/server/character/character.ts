@@ -499,6 +499,15 @@ export class Character {
   /** CharacterHandler.atm: Kontoauszug der Sitzung (nur im Speicher, wie im Bestand) */
   readonly atmHistory: { title: string; amount: number; time: string }[] = [];
 
+  /** exitHouseAndJumppoint: 6 s nach Interior-/Sprungpunkt-Teleport keine Flyhack-Meldung (AntiCheatEvent) */
+  exitPointUntil = 0;
+  get exitPoint(): boolean {
+    return Date.now() < this.exitPointUntil;
+  }
+  exitHouseAndJumppoint(): void {
+    this.exitPointUntil = Date.now() + 6000;
+  }
+
   shortFreeze(): void {
     this.player.triggerEvent('player_freezePosition');
     setTimeout(() => this.player.triggerEvent('player_unfreezePosition'), 1500);

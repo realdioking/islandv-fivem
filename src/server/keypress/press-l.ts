@@ -9,11 +9,22 @@ import type { IvPlayer } from '../core/player';
  * Vorbedingung wie im Bestand (OPEN-V2): gefesselt/tot/im Gefängnis sperrt nur Fraktionen 1–6; Ped-Modelle nie.
  */
 type PressLHandler = (p: IvPlayer, c: Character) => boolean | Promise<boolean>;
-const handlers: { name: string; fn: PressLHandler }[] = [];
+const handlers: { name: string; fn: PressLHandler; order: number }[] = [];
+
+/** Reihenfolge im Bestand: Türen, Fraktionsbasis, Interiors/Häuser, Lagertore, Fahrzeuge, Jumppoints */
+export const enum PressLOrder {
+  Doors = 10,
+  FractionBase = 20,
+  House = 30,
+  Storage = 40,
+  Vehicle = 50,
+  Jumppoint = 60,
+}
 const log = createLogger('press_l');
 
-export function onPressL(name: string, fn: PressLHandler): void {
-  handlers.push({ name, fn });
+export function onPressL(name: string, fn: PressLHandler, order: number = PressLOrder.Vehicle): void {
+  handlers.push({ name, fn, order });
+  handlers.sort((a, b) => a.order - b.order);
 }
 
 export async function pressL(p: IvPlayer, c: Character): Promise<void> {

@@ -189,4 +189,34 @@ const v006: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006];
+/**
+ * V007 (DB-13): house_expansion_inventory hat keinen eindeutigen Schlüssel. Das Speichern per ON DUPLICATE KEY legte
+ * deshalb jedes Mal neue Zeilen an. Schlüssel (houseid, itemid) ergänzen. Gibt es schon doppelte Zeilen, bricht die
+ * Migration ab (zusammenführen verändert Daten – nur nach Backup, islandv_migrate_structural=true).
+ */
+const v007: Migration = {
+  version: 7,
+  name: 'house_expansion_key',
+  async up(ctx) {
+    if (!(await ctx.tableExists('house_expansion_inventory'))) return;
+    const idx = await ctx.db.query(
+      "SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'house_expansion_inventory' AND INDEX_NAME = 'house_item' LIMIT 1",
+    );
+    if (idx.length > 0) return;
+    const dup = await ctx.db.query<{ n: number }>(
+      'SELECT COUNT(*) AS n FROM (SELECT 1 FROM `house_expansion_inventory` GROUP BY `houseid`, `itemid` HAVING COUNT(*) > 1) d',
+    );
+    const n = Number(dup[0]?.n ?? 0);
+    if (n > 0) {
+      if (!ctx.allowStructural) throw new Error(`house_expansion_inventory enthält ${n} doppelte Einträge. Backup erstellen und mit islandv_migrate_structural=true erneut starten.`);
+      await ctx.db.execute('CREATE TABLE `house_expansion_inventory_merged` LIKE `house_expansion_inventory`');
+      await ctx.db.execute('INSERT INTO `house_expansion_inventory_merged` (`houseid`, `itemid`, `amount`) SELECT `houseid`, `itemid`, SUM(`amount`) FROM `house_expansion_inventory` GROUP BY `houseid`, `itemid`');
+      await ctx.db.execute('RENAME TABLE `house_expansion_inventory` TO `house_expansion_inventory_legacy`, `house_expansion_inventory_merged` TO `house_expansion_inventory`');
+      ctx.log(`house_expansion_inventory: ${n} doppelte Einträge zusammengeführt, Original als house_expansion_inventory_legacy behalten`);
+    }
+    await ctx.db.execute('ALTER TABLE `house_expansion_inventory` ADD UNIQUE KEY `house_item` (`houseid`, `itemid`)');
+    ctx.log('house_expansion_inventory: eindeutiger Schlüssel (houseid, itemid) ergänzt');
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007];

@@ -18,6 +18,13 @@ import { vehicleById } from './vehicle';
 const GIVE_RANGE = 5;
 type Window = 1 | 2 | 3;
 
+/** Hausbesitz prüft das Haussystem (WRL-01); ohne es zählt ownHouse wie im Bestand. */
+type HouseOwnerCheck = (c: Character, houseId: number) => boolean;
+let houseOwner: HouseOwnerCheck = (c, id) => c.ownHouse > 0 && c.ownHouse === id;
+export function setHouseOwnerCheck(fn: HouseOwnerCheck): void {
+  houseOwner = fn;
+}
+
 /** Häuser/Lager halten ihre Schlüssel im Speicher (WRL) – sie hängen sich hier ein, um Änderungen zu übernehmen. */
 type KeyListener = (window: Window, id: number, characterId: number, has: boolean) => void;
 const listeners: KeyListener[] = [];
@@ -51,7 +58,7 @@ export async function keyWindowData(c: Character, give: boolean): Promise<{ give
   let houseKeys: KeyEntry[];
   let storageKeys: KeyEntry[];
   if (give) {
-    houseKeys = c.ownHouse > 0 ? [{ id: c.ownHouse, displayName: `Hausnummer ${c.ownHouse}` }] : [];
+    houseKeys = c.ownHouse > 0 && houseOwner(c, c.ownHouse) ? [{ id: c.ownHouse, displayName: `Hausnummer ${c.ownHouse}` }] : [];
     storageKeys = (await q.query('SELECT `id` FROM `storage` WHERE `ownerCharacterID` = ?', [c.characterId])).map((r) => ({ id: Number(r.id), displayName: `Lagernummer ${r.id}` }));
   } else {
     houseKeys = (await q.query('SELECT `houseID` FROM `house_key` WHERE `characterID` = ?', [c.characterId])).map((r) => ({ id: Number(r.houseID), displayName: `Hausnummer ${r.houseID}` }));
@@ -74,7 +81,7 @@ const TABLES: Record<Window, { table: string; col: string }> = {
   3: { table: 'storage_key', col: 'storageID' },
 };
 async function owns(c: Character, window: Window, id: number): Promise<boolean> {
-  if (window === 2) return c.ownHouse > 0 && c.ownHouse === id;
+  if (window === 2) return houseOwner(c, id);
   const sql = window === 1 ? 'SELECT 1 FROM `character_vehicles` WHERE `id` = ? AND `ownerCharacterID` = ?' : 'SELECT 1 FROM `storage` WHERE `id` = ? AND `ownerCharacterID` = ?';
   return (await db().query(sql, [id, c.characterId])).length > 0;
 }
