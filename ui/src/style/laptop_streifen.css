@@ -1,0 +1,984 @@
+/* CSS Variables für Fraktionsfarben - werden von den einzelnen Apps gesetzt */
+:root {
+    --streifen-primary-color: #4f99c3; /* LSPD default */
+    --streifen-primary-rgba: rgba(79, 108, 130, 0.7); /* LSPD default */
+    --streifen-primary-light: rgba(79, 108, 130, 0.3); /* LSPD default */
+    --streifen-primary-border: rgba(79, 108, 130, 0.5); /* LSPD default */
+    --streifen-primary-text: #afc2d0; /* LSPD default */
+}
+
+.streifen_comp_bg {
+    position: absolute;
+    top: 7vh;
+    left: 0;
+    right: 0;
+    bottom: 4vh;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.streifen_comp_content_home {
+    height: 100%;
+    min-height: 0;
+    margin: 0 auto;
+    overflow: hidden;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+}
+
+.streifen_comp_logo {
+    font-size: 2.5vh;
+    margin-right: 1vh;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.streifen_add_btn {
+    background: rgba(80, 199, 50, 0.4);
+    border: 0.15vh solid rgba(80, 199, 50, 0.6);
+    color: #71bd7a;
+    padding: 0;
+    border-radius: 0.4vh;
+    cursor: pointer;
+    width: 2.5vh;
+    height: 2.5vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+    font-size: 1.4vh;
+    margin-left: auto;
+}
+
+.streifen_add_btn:hover {
+    background: rgba(80, 199, 50, 0.6);
+    transform: scale(1.1);
+    border-color: rgba(80, 199, 50, 0.8);
+}
+
+.streifen_add_btn:active {
+    transform: scale(0.95);
+}
+
+/* Split Container */
+.streifen_split_container {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+    min-height: 0;
+    max-width: 100%;
+    height: 100%;
+}
+
+/* Linke Seite: Streifenliste */
+.streifen_list_container {
+    width: 32vh;
+    min-width: 28vh;
+    max-width: 32vh;
+    border-right: 1px solid rgba(0, 0, 0, 0.3);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow: hidden;
+    height: 100%;
+}
+
+.streifen_list_header {
+    background: rgba(0, 0, 0, 0.3);
+    padding: 1vh 1.5vh;
+    display: flex;
+    align-items: center;
+    gap: 1vh;
+    font-size: 1.2vh;
+    font-weight: bold;
+    color: #afc2d0;
+    flex-shrink: 0;
+}
+
+.streifen_count_badge {
+    background: var(--streifen-primary-rgba);
+    color: white;
+    border-radius: 50%;
+    padding: 0.2vh 0.6vh;
+    font-size: 1vh;
+    min-width: 1.8vh;
+    text-align: center;
+    font-weight: bold;
+}
+
+.streifen_list_scroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    min-height: 0;
+    position: relative;
+}
+
+.streifen_list_items {
+    display: flex;
+    flex-direction: column;
+    min-height: min-content;
+}
+
+.streifen_list_item {
+    display: flex;
+    align-items: center;
+    padding: 1.2vh 1.5vh;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    background: rgba(0, 0, 0, 0.1);
+    position: relative;
+}
+
+.streifen_list_item:hover {
+    background: var(--streifen-primary-light);
+}
+
+.streifen_list_item.active {
+    background: var(--streifen-primary-light);
+    border-left: 0.3vh solid var(--streifen-primary-color);
+}
+
+.streifen_list_item_content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3vh;
+}
+
+.streifen_list_header_row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1vh;
+}
+
+.streifen_status_indicator {
+    width: 1.2vh;
+    height: 1.2vh;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8vh;
+    animation: statusPulse 2s infinite;
+}
+
+.streifen_status_indicator i {
+    font-size: 0.8vh;
+}
+
+.streifen_status_indicator.streifen_status_available {
+    background: rgba(80, 199, 50, 0.8);
+    color: #50c732;
+    box-shadow: 0 0 0.5vh rgba(80, 199, 50, 0.6);
+}
+
+.streifen_status_indicator.streifen_status_busy {
+    background: rgba(255, 193, 7, 0.8);
+    color: #ffc107;
+    box-shadow: 0 0 0.5vh rgba(255, 193, 7, 0.6);
+}
+
+.streifen_status_indicator.streifen_status_unavailable {
+    background: rgba(199, 50, 50, 0.8);
+    color: #c73232;
+    box-shadow: 0 0 0.5vh rgba(199, 50, 50, 0.6);
+}
+
+@keyframes statusPulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.7;
+        transform: scale(0.95);
+    }
+}
+
+.streifen_list_name {
+    font-size: 1.2vh;
+    font-weight: bold;
+    color: rgba(255, 255, 255, 0.9);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.streifen_list_vehicle {
+    font-size: 1vh;
+    color: rgba(255, 255, 255, 0.6);
+    display: flex;
+    align-items: center;
+    gap: 0.5vh;
+}
+
+.streifen_list_vehicle i {
+    font-size: 0.9vh;
+    color: var(--streifen-primary-color);
+}
+
+.streifen_list_members {
+    font-size: 1vh;
+    color: rgba(255, 255, 255, 0.5);
+    display: flex;
+    align-items: center;
+    gap: 0.5vh;
+}
+
+.streifen_list_members i {
+    font-size: 0.9vh;
+    color: var(--streifen-primary-color);
+}
+
+/* Rechte Seite: Details */
+.streifen_detail_container {
+    flex: 1;
+    min-width: 0;
+    max-width: calc(100% - 32vh);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+    max-height: 100%;
+}
+
+.streifen_detail_empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.4);
+    padding: 5vh;
+    text-align: center;
+}
+
+.streifen_empty_icon {
+    font-size: 8vh;
+    margin-bottom: 2vh;
+    opacity: 0.3;
+}
+
+.streifen_detail_empty p {
+    text-align: center;
+    margin: 0;
+    font-size: 1.3vh;
+}
+
+.streifen_detail_content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 2vh;
+    max-width: 100%;
+    box-sizing: border-box;
+    min-height: 0;
+}
+
+.streifen_detail_header {
+    margin-bottom: 2vh;
+    padding-bottom: 1.5vh;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.2);
+    flex-shrink: 0;
+}
+
+.streifen_detail_title_row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1vh;
+}
+
+.streifen_detail_title {
+    color: rgba(255, 255, 255, 1);
+    font-size: 1.8vh;
+    font-weight: bold;
+    margin: 0 0 0.5vh 0;
+    flex: 1;
+}
+
+.streifen_detail_actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5vh;
+    flex-shrink: 0;
+}
+
+.streifen_btn_icon {
+    background: var(--streifen-primary-light);
+    border: 0.15vh solid var(--streifen-primary-border);
+    color: var(--streifen-primary-text);
+    width: 2.5vh;
+    height: 2.5vh;
+    border-radius: 0.3vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    padding: 0;
+    font-size: 1.1vh;
+    flex-shrink: 0;
+}
+
+.streifen_btn_icon:hover {
+    background: var(--streifen-primary-rgba);
+    transform: scale(1.1);
+    border-color: var(--streifen-primary-color);
+}
+
+.streifen_btn_icon:active {
+    transform: scale(0.95);
+}
+
+.streifen_btn_icon_danger {
+    background: rgba(199, 50, 50, 0.3);
+    border-color: rgba(199, 50, 50, 0.5);
+    color: #c73232;
+}
+
+.streifen_btn_icon_danger:hover {
+    background: rgba(199, 50, 50, 0.5);
+    border-color: rgba(199, 50, 50, 0.8);
+}
+
+.streifen_edit_btn {
+    background: var(--streifen-primary-light);
+    border: 0.15vh solid var(--streifen-primary-border);
+    color: var(--streifen-primary-text);
+    width: 2.5vh;
+    height: 2.5vh;
+    border-radius: 0.3vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    padding: 0;
+    font-size: 1.1vh;
+    flex-shrink: 0;
+}
+
+.streifen_edit_btn:hover {
+    background: var(--streifen-primary-rgba);
+    transform: scale(1.1);
+    border-color: var(--streifen-primary-color);
+}
+
+.streifen_edit_btn:active {
+    transform: scale(0.95);
+}
+
+.streifen_detail_id {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 1.1vh;
+}
+
+.streifen_detail_info {
+    display: flex;
+    flex-direction: column;
+    gap: 1vh;
+    margin-bottom: 2vh;
+    padding: 1.5vh;
+    background: rgba(0, 0, 0, 0.5);
+    border: 0.15vh solid var(--streifen-primary-light);
+    border-radius: 0.3vh;
+    flex-shrink: 0;
+}
+
+.streifen_info_item {
+    display: flex;
+    align-items: center;
+    gap: 1vh;
+    font-size: 1.2vh;
+}
+
+.streifen_info_item i {
+    color: var(--streifen-primary-color);
+    font-size: 1.3vh;
+    width: 1.5vh;
+}
+
+.streifen_info_label {
+    color: rgba(255, 255, 255, 0.85);
+    flex: 1;
+    font-weight: 500;
+}
+
+.streifen_info_value {
+    color: rgba(255, 255, 255, 1);
+    font-weight: bold;
+}
+
+.streifen_status_text {
+    text-transform: uppercase;
+    font-size: 1.1vh;
+    letter-spacing: 0.05vh;
+    font-weight: bold;
+}
+
+.streifen_status_text.streifen_status_available {
+    color: #66BB6A;
+    text-shadow: 0 0 0.1vh rgba(102, 187, 106, 0.5);
+    font-weight: bold;
+}
+
+.streifen_status_text.streifen_status_busy {
+    color: #FFD54F;
+    text-shadow: 0 0 0.1vh rgba(255, 213, 79, 0.5);
+    font-weight: bold;
+}
+
+.streifen_status_text.streifen_status_unavailable {
+    color: #EF5350;
+    text-shadow: 0 0 0.1vh rgba(239, 83, 80, 0.5);
+    font-weight: bold;
+}
+
+.streifen_action_buttons {
+    display: flex;
+    gap: 1vh;
+    margin-bottom: 2vh;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.streifen_btn {
+    background: rgba(80, 199, 50, 0.3);
+    border: 0.15vh solid rgba(80, 199, 50, 0.5);
+    color: #71bd7a;
+    padding: 0.8vh 1.5vh;
+    border-radius: 0.4vh;
+    font-size: 1.1vh;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 0.6vh;
+    white-space: nowrap;
+}
+
+.streifen_btn:hover {
+    background: rgba(80, 199, 50, 0.5);
+    transform: scale(1.05);
+    border-color: rgba(80, 199, 50, 0.8);
+}
+
+.streifen_btn:active {
+    transform: scale(0.95);
+}
+
+.streifen_btn i {
+    font-size: 1.1vh;
+}
+
+.streifen_btn_primary {
+    background: var(--streifen-primary-rgba);
+    border-color: var(--streifen-primary-color);
+    color: var(--streifen-primary-text);
+}
+
+.streifen_btn_primary:hover {
+    background: var(--streifen-primary-color);
+    border-color: var(--streifen-primary-color);
+}
+
+.streifen_btn_danger {
+    background: rgba(199, 50, 50, 0.3);
+    border-color: rgba(199, 50, 50, 0.5);
+    color: #bd7171;
+}
+
+.streifen_btn_danger:hover {
+    background: rgba(199, 50, 50, 0.5);
+    border-color: rgba(199, 50, 50, 0.8);
+}
+
+.streifen_btn_secondary {
+    background: rgba(100, 100, 100, 0.3);
+    border-color: rgba(100, 100, 100, 0.5);
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.streifen_btn_secondary:hover {
+    background: rgba(100, 100, 100, 0.5);
+    border-color: rgba(100, 100, 100, 0.8);
+}
+
+.streifen_btn_icon {
+    background: rgba(79, 108, 130, 0.3);
+    border: 0.15vh solid rgba(79, 108, 130, 0.5);
+    color: #afc2d0;
+    width: 2.5vh;
+    height: 2.5vh;
+    border-radius: 0.3vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    padding: 0;
+    font-size: 1vh;
+}
+
+.streifen_btn_icon:hover {
+    background: rgba(79, 108, 130, 0.5);
+    transform: scale(1.1);
+}
+
+.streifen_btn_icon_danger {
+    background: rgba(199, 50, 50, 0.2);
+    border-color: rgba(199, 50, 50, 0.4);
+    color: #bd7171;
+}
+
+.streifen_btn_icon_danger:hover {
+    background: rgba(199, 50, 50, 0.4);
+}
+
+/* Status Section */
+.streifen_status_section {
+    margin-bottom: 2vh;
+    padding: 1.5vh;
+    background: rgba(0, 0, 0, 0.5);
+    border: 0.15vh solid var(--streifen-primary-light);
+    border-radius: 0.3vh;
+    flex-shrink: 0;
+}
+
+.streifen_status_header {
+    display: flex;
+    align-items: center;
+    gap: 0.8vh;
+    margin-bottom: 1vh;
+    font-size: 1.2vh;
+    font-weight: bold;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.streifen_status_header i {
+    color: var(--streifen-primary-color);
+    font-size: 1.3vh;
+}
+
+.streifen_status_buttons {
+    display: flex;
+    gap: 1vh;
+    flex-wrap: wrap;
+}
+
+.streifen_status_btn {
+    flex: 1;
+    min-width: 8vh;
+    background: rgba(0, 0, 0, 0.3);
+    border: 0.15vh solid rgba(100, 100, 100, 0.5);
+    color: rgba(255, 255, 255, 0.7);
+    padding: 0.8vh 1vh;
+    border-radius: 0.4vh;
+    font-size: 1.1vh;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6vh;
+}
+
+.streifen_status_btn:hover {
+    background: rgba(0, 0, 0, 0.4);
+    transform: scale(1.05);
+}
+
+.streifen_status_btn:active {
+    transform: scale(0.95);
+}
+
+.streifen_status_btn i {
+    font-size: 0.9vh;
+}
+
+.streifen_status_btn_green {
+    border-color: rgba(80, 199, 50, 0.5);
+    color: #71bd7a;
+}
+
+.streifen_status_btn_green:hover {
+    background: rgba(80, 199, 50, 0.2);
+    border-color: rgba(80, 199, 50, 0.8);
+}
+
+.streifen_status_btn_green.active {
+    background: rgba(80, 199, 50, 0.4);
+    border-color: rgba(80, 199, 50, 0.8);
+    color: #50c732;
+    box-shadow: 0 0 0.5vh rgba(80, 199, 50, 0.4);
+}
+
+.streifen_status_btn_yellow {
+    border-color: rgba(255, 193, 7, 0.5);
+    color: #ffc107;
+}
+
+.streifen_status_btn_yellow:hover {
+    background: rgba(255, 193, 7, 0.2);
+    border-color: rgba(255, 193, 7, 0.8);
+}
+
+.streifen_status_btn_yellow.active {
+    background: rgba(255, 193, 7, 0.4);
+    border-color: rgba(255, 193, 7, 0.8);
+    color: #ffc107;
+    box-shadow: 0 0 0.5vh rgba(255, 193, 7, 0.4);
+}
+
+.streifen_status_btn_red {
+    border-color: rgba(199, 50, 50, 0.5);
+    color: #bd7171;
+}
+
+.streifen_status_btn_red:hover {
+    background: rgba(199, 50, 50, 0.2);
+    border-color: rgba(199, 50, 50, 0.8);
+}
+
+.streifen_status_btn_red.active {
+    background: rgba(199, 50, 50, 0.4);
+    border-color: rgba(199, 50, 50, 0.8);
+    color: #c73232;
+    box-shadow: 0 0 0.5vh rgba(199, 50, 50, 0.4);
+}
+
+/* Mitglieder Section */
+.streifen_member_section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+}
+
+.streifen_member_header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1vh 0;
+    margin-bottom: 1vh;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.2);
+    font-size: 1.2vh;
+    font-weight: bold;
+    color: #afc2d0;
+    flex-shrink: 0;
+}
+
+.streifen_member_header span {
+    display: flex;
+    align-items: center;
+    gap: 0.8vh;
+}
+
+.streifen_member_header i {
+    font-size: 1.3vh;
+    color: rgba(79, 108, 130, 0.8);
+}
+
+.streifen_members_list {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    min-height: 0;
+}
+
+.streifen_members_empty {
+    padding: 2vh;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 1.2vh;
+}
+
+.streifen_member_item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.2);
+    padding: 1vh 1.5vh;
+    margin-bottom: 0.5vh;
+    border-radius: 0.3vh;
+    transition: all 0.2s ease;
+}
+
+.streifen_member_item:hover {
+    background: rgba(0, 0, 0, 0.3);
+}
+
+.streifen_member_name {
+    display: flex;
+    align-items: center;
+    gap: 0.8vh;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 1.2vh;
+    flex: 1;
+}
+
+.streifen_member_name i {
+    color: rgba(79, 108, 130, 0.8);
+    font-size: 1.1vh;
+}
+
+/* Empty State */
+.streifen_empty_state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 17.2vh 0vh;
+    color: rgba(255, 255, 255, 0.5);
+    text-align: center;
+}
+
+.streifen_empty_state p {
+    text-align: center;
+    margin: 0;
+    font-size: 1.2vh;
+    margin-top: 1vh;
+}
+
+/* Modal */
+.streifen_modal {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    overflow: visible;
+}
+
+.streifen_modal_content {
+    background: rgba(30, 30, 30, 1);
+    padding: 0;
+    width: 40vh;
+    max-width: 90%;
+    border-radius: 0.5vh;
+    box-shadow: 0 2vh 4vh rgba(0, 0, 0, 0.5);
+    display: flex;
+    flex-direction: column;
+    max-height: 90vh;
+    overflow: visible;
+    position: relative;
+    z-index: 1001;
+    isolation: isolate;
+}
+
+.streifen_modal_header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.5vh 2vh;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.3);
+    background: rgba(0, 0, 0, 0.2);
+    flex-shrink: 0;
+}
+
+.streifen_modal_header h3 {
+    margin: 0;
+    font-size: 1.4vh;
+    color: rgba(255, 255, 255, 0.9);
+    font-weight: bold;
+}
+
+.streifen_modal_close {
+    background: rgba(199, 50, 50, 0.2);
+    border: 0.15vh solid rgba(199, 50, 50, 0.4);
+    color: #bd7171;
+    width: 2.5vh;
+    height: 2.5vh;
+    border-radius: 0.3vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    padding: 0;
+    font-size: 1vh;
+}
+
+.streifen_modal_close:hover {
+    background: rgba(199, 50, 50, 0.4);
+    transform: scale(1.1);
+}
+
+.streifen_modal_body {
+    padding: 2vh;
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: visible;
+    min-height: 0;
+    position: relative;
+    z-index: 1;
+}
+
+.streifen_modal_input_group {
+    margin-bottom: 1.5vh;
+    position: relative;
+    z-index: 1;
+}
+
+.streifen_modal_input_group:has(.streifen_vehicle_select) {
+    z-index: 1003;
+    overflow: visible;
+}
+
+.streifen_modal_input_group:last-child {
+    margin-bottom: 0;
+}
+
+.streifen_modal_input_group label {
+    display: flex;
+    align-items: center;
+    gap: 0.8vh;
+    font-size: 1.2vh;
+    color: rgba(255, 255, 255, 0.7);
+    margin-bottom: 0.8vh;
+    font-weight: bold;
+}
+
+.streifen_modal_input_group label i {
+    color: rgba(79, 108, 130, 0.8);
+    font-size: 1.3vh;
+}
+
+.streifen_modal_input_group input {
+    width: 100%;
+    padding: 0.8vh 1vh;
+    background: rgba(0, 0, 0, 0.3);
+    border: 0.15vh solid rgba(79, 108, 130, 0.3);
+    border-radius: 0.3vh;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 1.2vh;
+    box-sizing: border-box;
+    transition: all 0.2s ease;
+}
+
+.streifen_modal_input_group input:focus {
+    outline: none;
+    border-color: rgba(79, 108, 130, 0.6);
+    background: rgba(0, 0, 0, 0.4);
+}
+
+.streifen_modal_input_group input::placeholder {
+    color: rgba(255, 255, 255, 0.4);
+}
+
+.streifen_vehicle_select {
+    width: 100%;
+    padding: 1vh 1.2vh;
+    background: rgba(0, 0, 0, 0.3);
+    border: 0.15vh solid rgba(79, 108, 130, 0.3);
+    border-radius: 0.3vh;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 1.2vh;
+    font-family: inherit;
+    outline: none;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23afc2d0' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 1vh center;
+    padding-right: 3vh;
+    box-sizing: border-box;
+    position: relative;
+    z-index: 1003;
+}
+
+.streifen_vehicle_select:focus {
+    z-index: 1004;
+}
+
+.streifen_vehicle_select:hover {
+    border-color: rgba(79, 108, 130, 0.5);
+    background-color: rgba(0, 0, 0, 0.4);
+}
+
+.streifen_vehicle_select:focus {
+    border-color: rgba(79, 108, 130, 0.8);
+    background-color: rgba(0, 0, 0, 0.5);
+    box-shadow: 0 0 0.5vh rgba(79, 108, 130, 0.3);
+}
+
+.streifen_vehicle_select option {
+    background: rgba(30, 30, 30, 1);
+    color: rgba(255, 255, 255, 0.9);
+    padding: 1vh;
+}
+
+.streifen_vehicle_select option:disabled {
+    color: rgba(255, 255, 255, 0.4);
+    font-style: italic;
+}
+
+.streifen_vehicle_hint {
+    margin-top: 0.5vh;
+    font-size: 1vh;
+    color: rgba(255, 255, 255, 0.5);
+    font-style: italic;
+}
+
+.streifen_vehicle_hint_warning {
+    color: rgba(255, 193, 7, 0.8);
+}
+
+.streifen_modal_actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1vh;
+    padding: 1.5vh 2vh;
+    border-top: 1px solid rgba(0, 0, 0, 0.3);
+    background: rgba(0, 0, 0, 0.2);
+    flex-shrink: 0;
+}
+
+/* Scrollbar Styling */
+.streifen_list_scroll::-webkit-scrollbar,
+.streifen_detail_content::-webkit-scrollbar,
+.streifen_members_list::-webkit-scrollbar,
+.streifen_modal_body::-webkit-scrollbar {
+    width: 0.5vh;
+}
+
+.streifen_list_scroll::-webkit-scrollbar-track,
+.streifen_detail_content::-webkit-scrollbar-track,
+.streifen_members_list::-webkit-scrollbar-track,
+.streifen_modal_body::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.streifen_list_scroll::-webkit-scrollbar-thumb,
+.streifen_detail_content::-webkit-scrollbar-thumb,
+.streifen_members_list::-webkit-scrollbar-thumb,
+.streifen_modal_body::-webkit-scrollbar-thumb {
+    background: rgba(79, 108, 130, 0.5);
+    border-radius: 0.25vh;
+}
+
+.streifen_list_scroll::-webkit-scrollbar-thumb:hover,
+.streifen_detail_content::-webkit-scrollbar-thumb:hover,
+.streifen_members_list::-webkit-scrollbar-thumb:hover,
+.streifen_modal_body::-webkit-scrollbar-thumb:hover {
+    background: rgba(79, 108, 130, 0.7);
+}

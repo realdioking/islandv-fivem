@@ -1,0 +1,140 @@
+.calculator{
+    position: absolute;
+    height: 33.8vh;
+    width: 23vh;
+    background-color: #E6E6E6;
+}
+
+.calculator_top{
+    font-size: 1.8vh;
+    color: black;
+    height: 3vh;
+}
+
+.calculator_top_left{
+    color: #7A7A7A;
+    left: 0.2vh;
+    margin-top:0.2vh;
+    position: absolute;
+    font-size: 1.4vh;
+}
+
+.calculator_top_right{
+    right: 0;
+    position: absolute;
+}
+
+.calculator_top_right_close{
+    right: 0;
+    text-align: center;
+    position: absolute;
+    width: 4vh;
+    height: 3vh;
+}
+
+.calculator_top_right_close:hover{
+    text-align: center;
+    width: 4vh;
+    height: 3vh;
+    background-color: red;
+}
+
+.calculator_top_right_minimize{
+    right: 4vh;
+    position: absolute;
+    text-align: center;
+    width: 4vh;
+    height: 3vh;
+}
+
+.calculator_top_right_minimize:hover{
+    text-align: center;
+    width: 4vh;
+    height: 3vh;
+    background-color: #CFCFCF;
+}
+
+.calculator_screen{
+    margin-top: 2vh;
+    height: 10vh;
+    width: 100%;
+    overflow: hidden;
+    position: absolute;
+}
+
+.calculator_screen_formula{    
+    position: absolute;
+    right: 1vh;
+    margin-right: 1vh;
+    color: #5C5C5C;
+    font-size: 1.4vh;
+    text-align: right;
+}
+
+.calculator_screen_result{    
+    position: absolute;
+    right: 1vh;
+    top: 4vh;
+    margin-right: 1vh;
+    color: black;
+    font-size: 2.4vh;
+}
+
+.calculator_field {
+    margin-top: 10vh;
+    height: 25vh;
+    width: 100%;
+    overflow: hidden;
+    position: absolute;
+}
+
+.calculator_field_line {
+    width: 100%;
+    height: 4vh;
+    padding: 0.4vh;
+}
+
+.calculator_field_line_field {
+    outline: none;
+    border: 0;
+    background-color: #F0F0F0;
+    width: 5.4vh;
+    height: 4vh;
+    margin-right: 0.15vh;
+}
+
+.calculator_field_line_field :focus,
+.calculator_field_line_field :active,
+.calculator_field_line_field :hover{
+    background-color: #D6D6D6;
+}
+
+.calculator_field_line_field_white {
+    border: 0;
+    outline: none;
+    background-color: white;
+    width: 5.4vh;
+    height: 4vh;
+    margin-right: 0.15vh;
+}
+
+.calculator_field_line_field_white :focus,
+.calculator_field_line_field_white :active,
+.calculator_field_line_field_white :hover{
+    background-color: #D6D6D6;
+}
+
+.calculator_field_line_doublefield {
+    border: 0;
+    outline: none;
+    background: #4599DB;
+    width: 10.9vh;
+    height: 4vh;
+    margin-right: 0.15vh;
+}
+
+.calculator_field_line_doublefield :focus,
+.calculator_field_line_doublefield :active,
+.calculator_field_line_doublefield :hover{
+    background-color: #D6D6D6;
+}

@@ -1,0 +1,69 @@
+.box-pos {
+    margin: auto;
+    position: absolute;
+    bottom: 6vh;
+    width: 130vh;
+}
+
+.box {
+    font-size: 1.8vh;
+    font-family: "Poppins-Regular", sans-serif;
+    border-radius: 0.5vh;
+    padding: 1.4vh;
+    width: 100%;
+    height: 12vh;
+    line-height: 2.5vh;
+    color: #afc2d0;
+    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+    font-weight: 500;
+    border: 2px solid rgba(38, 40, 47, .9);
+    box-shadow: 0 2px 0 2px rgba(79, 108, 130, 0.7), inset 0 2px 0 2px rgba(79, 108, 130, 0.7), 0 0 0 2px rgba(79, 108, 130, 0.7), inset 0 0 0 1px rgba(79, 108, 130, 0.7);
+}
+
+.box-outside {
+    background: rgba(38, 40, 47, .8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.box-outside .arrow_down {
+    display: flex;
+    position: absolute;
+    border-top-color: #fff;
+    cursor: pointer;
+    background: rgba(79, 108, 130, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: #afc2d0;
+    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+    font-weight: 500;
+    border-radius: 0.3vh;
+    height: 3vh;
+    width: 4vh;
+    font-size: 1.4vh;
+    justify-content: center;
+    align-items: center;
+    left: 120vh;
+    bottom: 0.8vh;
+    cursor: pointer;
+}
+
+.box-outside .arrow_up {
+    display: flex;
+    position: absolute;
+    border-top-color: #fff;
+    cursor: pointer;
+    background: rgba(79, 108, 130, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: rgba(255, 255, 255, 0.7) !important;
+    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+    font-weight: 500;
+    border-radius: 0.3vh;
+    height: 3vh;
+    width: 4vh;
+    font-size: 1.4vh;
+    justify-content: center;
+    align-items: center;
+    left: 125vh;
+    bottom: 0.8vh;
+    transform: rotate(180deg);
+    cursor: pointer;
+}

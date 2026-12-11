@@ -1,0 +1,371 @@
+.roulette_close {
+    display: flex;
+    margin: 0 auto;
+    position: absolute;
+    top: 10vh;
+    width: 154vh;
+    flex-direction: column-reverse;
+  }
+  .roulette_bg {
+    margin: 0 auto;
+    position: absolute;
+    top: 15vh;
+    border: 1vh solid #b99c2c;
+    border-radius: 0.5vh;
+  }
+  
+  .roulette_bg_sub {
+    margin: 0 auto;
+    border: 1vh solid #b99c2c;
+    border-radius: 0.5vh;
+  }
+  
+  .roulette_top {
+    background: #315a18;
+    padding: 1vh;
+    border: 0.1vh solid #b99c2c;
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+  }
+  
+  .roulette_logo {
+    padding: 1vh;
+  }
+  
+  .roulette_img {
+    width: 15vh;
+    height: 6vh;
+    margin-left: 1vh;
+  }
+  
+  .roulette_info {
+    background: #131412;
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    margin: 0 1vh;
+    padding: 1vh;
+    border-radius: 0.5vh;
+    min-width: 15vh;
+    justify-content: center;
+    align-items: center;
+  }
+  
+  .roulette_info_t {
+    font-size: 1.6vh;
+    color: #b99c2c;
+    font-weight: bold;
+  }
+  
+  .roulette_info_c {
+    font-size: 1.4vh;
+    color: rgba(255, 255, 255, 0.7);
+  }
+  
+  .roulette_f0 {
+    background: #315a18;
+    padding: 1vh;
+    border: 0.1vh solid #b99c2c;
+    justify-content: center;
+    align-items: center;
+  }
+  
+  .roulette_f1 {
+    width: 11vh;
+    background: #315a18;
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    padding: 2vh;
+    border: 0.1vh solid #b99c2c;
+    justify-content: center;
+    align-items: center;
+    transition: 0.2s all ease;
+  }
+  
+  .roulette_f1_start {
+    width: 11vh;
+    background: #315a18;
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    padding: 2vh;
+    border: 0.1vh solid #b99c2c;
+    justify-content: center;
+    align-items: center;
+    transition: 0.2s all ease;
+  }
+  
+  .roulette_f1:hover,
+  .roulette_f1_sub_end:hover,
+  .roulette_f1_end:hover,
+  .roulette_f1_bottom:hover {
+    background: #b99c2c;
+  }
+  
+  .roulette_selected {
+    background: #b99c2c;
+  }
+  
+  .roulette_f1_sub {
+    width: 44vh;
+    background: #315a18;
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    padding: 2vh;
+    border: 0.1vh solid #b99c2c;
+    justify-content: center;
+    align-items: center;
+  }
+  
+  .roulette_f1_sub_end {
+    background: #315a18;
+    padding: 2vh;
+    border: 0.1vh solid #b99c2c;
+    justify-content: center;
+    align-items: center;
+    font-size: 2vh;
+    font-weight: bold;
+    text-transform: uppercase;
+  }
+  
+  .roulette_f1_last {
+    width: 8.8vh;
+    background: #315a18;
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    padding: 2vh;
+    border: 0.1vh solid #b99c2c;
+    justify-content: center;
+    align-items: center;
+  }
+  
+  .roulette_f1_sub_end_tb {
+    background: rgba(0, 0, 0, 0.5);
+    color: #b99c2c;
+    border: 0.3vh solid #b99c2c;
+    padding: 0.5vh;
+    border-radius: 1vh;
+  }
+  
+  .roulette_f1_sub_end_special {
+    padding: 0.5vh;
+    border-radius: 1vh;
+  }
+  
+  .roulette_f1_fill {
+    width: 100%;
+  }
+  
+  .roulette_f1_end {
+    background: #315a18;
+    padding: 2vh;
+    border: 0.1vh solid #b99c2c;
+    writing-mode: vertical-rl !important;
+    justify-content: center;
+    align-items: center;
+    font-size: 2vh;
+    font-weight: bold;
+    text-transform: uppercase;
+  }
+  
+  .roulette_f1_end_tb {
+    background: rgba(0, 0, 0, 0.5);
+    color: #b99c2c;
+    border: 0.3vh solid #b99c2c;
+    padding: 0.5vh;
+    border-radius: 1vh;
+  }
+  
+  .roulette_f1_bottom {
+    width: 22vh;
+    background: #315a18;
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    padding: 2vh;
+    border: 0.1vh solid #b99c2c;
+    justify-content: center;
+    align-items: center;
+  }
+  
+  .roulette_f1_bottom_end {
+    background: #315a18;
+    padding: 2vh;
+    border: 0.1vh solid #b99c2c;
+    justify-content: center;
+    align-items: center;
+    font-size: 2vh;
+    font-weight: bold;
+    text-transform: uppercase;
+  }
+  
+  .roulette_circle_red {
+    width: 7vh;
+    height: 7vh;
+    background: #cf2d26;
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: #d8a6a0;
+    border-radius: 50%;
+    align-items: center;
+    justify-content: center;
+    font-size: 3vh;
+  
+  }
+  
+  .roulette_circle_black {
+    width: 7vh;
+    height: 7vh;
+    background: #12140d;
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: #a2a2a2;
+    border-radius: 50%;
+    align-items: center;
+    justify-content: center;
+    font-size: 3vh;
+  }
+  
+  .roulette_circle_transparent {
+    width: 7vh;
+    height: 7vh;
+    background: rgba(0, 0, 0, 0.5);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: #fbd5d6;
+    border-radius: 50%;
+    align-items: center;
+    justify-content: center;
+    font-size: 3vh;
+    border: 0.3vh solid #b99c2c;
+  }
+  
+  .roulette_f4 {
+    background: transparent;
+  }
+  
+  #diamond_red {
+    width: 0;
+    height: 0;
+    border: 35px solid transparent;
+    border-bottom-color: #cf2d26;
+    position: relative;
+    top: -35px;
+  }
+  
+  #diamond_red:after {
+    content: '';
+    position: absolute;
+    left: -35px;
+    top: 35px;
+    width: 0;
+    height: 0;
+    border: 35px solid transparent;
+    border-top-color: #cf2d26;
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+  }
+  
+  #diamond_black {
+    width: 0;
+    height: 0;
+    border: 35px solid transparent;
+    border-bottom-color: #12140d;
+    position: relative;
+    top: -35px;
+  }
+  
+  #diamond_black:after {
+    content: '';
+    position: absolute;
+    left: -35px;
+    top: 35px;
+    width: 0;
+    height: 0;
+    border: 35px solid transparent;
+    border-top-color: #12140d;
+  }
+  
+  .roulette_footer_title {
+    font-size: 1.6vh;
+    color: #b99c2c;
+    font-weight: bold;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  .roulette_footer_button {
+    margin: 0 1vh;
+  }
+  
+  .roulette_btn_plus {
+    min-width: 10vh;
+    background: #12140d;
+    border: 2px solid #2e3320;
+    color: #a2a2a2;
+    padding: 0.5vh 2vh;
+    font-size: 1.4vh;
+    border-radius: 0.5vh;
+    font-weight: bold;
+    transition: 0.2s all ease;
+  }
+  
+  .roulette_btn_plus:active,
+  .roulette_btn_plus:focus,
+  .roulette_btn_plus.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+  }
+  
+  .roulette_btn_plus:hover {
+    background: #3c3c3c;
+  }
+  
+  .roulette_btn_minus {
+    min-width: 11vh;
+    background: #cf2d26;
+    border: 2px solid #8e2b27;
+    color: #d8a6a0;
+    padding: 0.5vh 2vh;
+    font-size: 1.4vh;
+    border-radius: 0.5vh;
+    font-weight: bold;
+    transition: 0.2s all ease;
+  }
+  
+  .roulette_btn_minus:active,
+  .roulette_btn_minus:focus,
+  .roulette_btn_minus.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+  }
+  
+  .roulette_btn_minus:hover {
+    background: #a51f19;
+  }
+  
+  .roulette_input_pre {
+    margin: 0 0 0 1vh;
+    justify-content: center;
+    align-items: center;
+  }
+  
+  .roulette_input {
+    width: 11vh;
+    background: #12140d;
+    border: 2px solid #2e3320;
+    color: #a2a2a2;
+    padding: 0 0.5vh;
+    font-size: 1.4vh;
+    border-radius: 0.5vh;
+    font-weight: bold;
+    transition: 0.2s all ease;
+    outline: 0;
+  }
+  
+  .roulette_win {
+    color: #a4e67c;
+    font-weight: bold;
+    margin: 0 0.1vh;  
+  }
+  
+  .roulette_lose {
+    color: #e67c7c;
+    font-weight: bold;
+    margin: 0 0.1vh;
+  }
+  
+  .roulette_text_clear {
+    color: #a2a2a2;
+    margin: 0 0.3vh;  
+  }

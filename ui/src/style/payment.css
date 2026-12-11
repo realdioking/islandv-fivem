@@ -1,0 +1,48 @@
+.payment_bg {
+    width: 60vh;
+    margin: 0 auto;
+    position: absolute;
+    top: 15vh;
+    box-shadow: 0 0.8vh 2.5vh rgba(0, 0, 0, 0.45);
+    border-radius: 0.5vh;
+}
+
+.payment_bg .inv_bg_shop_icons {
+    position: absolute;
+    top: 0.5vh;
+    right: 0.5vh;
+    z-index: 100;
+}
+
+.payment_reg {
+    width: 100%;
+    padding: 0 1vh;
+}
+
+.payment_reg_pay {
+    margin-top: 1vh;
+    gap: 1vh;
+    align-items: center;
+    justify-content: center;
+}
+
+.htmlinput {
+    max-height: 54vh;
+    overflow: auto;
+    font-size: 1.1vh;
+    color: #afc2d0;
+}
+
+.htmlinput p,
+.htmlinput div {
+    margin-bottom: 0.5vh;
+}
+
+.payment_btn_full {
+    width: 100%;
+    height: 3vh;
+    min-height: 3vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}

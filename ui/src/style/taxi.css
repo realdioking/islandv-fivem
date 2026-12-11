@@ -1,0 +1,230 @@
+.taxi_bg {
+    width: 60vh;
+    margin: 0 auto;
+    position: absolute;
+    top: 35vh;
+}
+
+.taxi_top {
+    width: 100%;
+    background-color: #aaa101;
+    background-image: linear-gradient(to bottom, #c6ab01, #aa9501);
+    border-radius: 0.5vh 0.5vh 0 0;
+    border-style: solid;
+    border-width: 0.1vh 0.1vh 0.1vh 0.1vh;
+    border-color: #b79924;
+    padding: 0.7vh 0;
+    height: 7vh;
+    align-items: center;
+    border-bottom: 1vh solid rgba(0, 0, 0, 0.2);
+}
+
+.taxi_content {
+    display: block;
+    background-color: #f7e5e5;
+    border-style: solid;
+    border-width: 0 0.1vh 0 0.1vh;
+    border-color: #b79924;
+    padding: 1vh;
+}
+
+.taxi_title {
+    justify-content: center;
+    align-items: center;
+    font-size: 1.1vh;
+    color: #f5ecbf;
+    letter-spacing: 0.1vh;
+    text-transform: uppercase;
+    text-shadow: 0 0.05vw 0 rgba(0, 0, 0, 0.7);
+    font-weight: 600;
+}
+
+.taxi_title_line {
+    border-left: 2px solid rgba(255, 255, 255, 0.7);
+    padding-left: 1vh;
+}
+
+.taxi_label {
+    color: #fff !important;
+    font-size: 1.3vh;
+    font-weight: 800;
+    text-transform: uppercase;
+    margin-top: 0.5vh;
+}
+
+.taxi_label_c {
+    color: #afc2d0 !important;
+    font-size: 1.3vh;
+    font-weight: 800;
+    text-transform: uppercase;
+    margin-top: 0.5vh;
+}
+
+.taxi_footer {
+    background-color: #aaa101;
+    background-image: linear-gradient(to bottom, #c6ab01, #aa9501);
+    border-radius: 0 0 0.5vh 0.5vh;
+    padding: 1vh 0;
+    margin-left: auto;
+    border-style: solid;
+    border-width: 0 0.1vh 0.1vh 0.1vh;
+    border-color: #b79924;
+}
+
+.taxi_footer a {
+    color: rgba(175, 194, 208, 0.8);
+    font-size: 1.3vh;
+    text-decoration: none;
+}
+
+.taxi_footer a:hover {
+    color: rgba(175, 194, 208, 1);
+    font-size: 1.3vh;
+    text-decoration: none;
+}
+
+.taxi_row:hover {
+    color: #fff;
+    background: rgba(0, 0, 0, 0.1);
+}
+
+.taxi_btn {
+    width: 100%;
+    color: rgba(255, 255, 255, 0.7);
+    text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.25);
+    background-color: #363636;
+    background-image: linear-gradient(to bottom, #444444, #222222);
+    background-repeat: repeat-x;
+    border-color: rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.25);
+    padding: 0.3vh;
+    margin: 1vh 0 0 0;
+}
+
+.taxi_btn:active,
+.taxi_btn:focus,
+.taxi_btn.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
+
+.taxi_btn:hover {
+    background: #4e4e4e;
+}
+
+.taxi_pre_input {
+    width: 100%;
+    padding: 1vh 0 0 0;
+}
+
+.taxi_input {
+    background: #ebd7c2;
+    font-size: 1.2vh;
+    color: #a35a00;
+    height: 2.5vh;
+    font-weight: 600;
+    padding: 1vh;
+    line-height: 1.48;
+    width: 100%;
+    outline: 0;
+    border: 0.1vh solid rgba(0, 0, 0, 0.1);
+}
+
+.taxi_label_amount {
+    color: #afc2d0 !important;
+    font-size: 1.3vh;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.taxi_info_l {
+    place-content: flex-start;
+    color: #a35a00;
+    align-items: center;
+    font-size: 1.2vh;
+    font-weight: bold;
+}
+
+.taxi_info_c {
+    color: #a35a00;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.1vh;
+    font-weight: bold;
+}
+
+.taxi_info_input {
+    color: #a35a00;
+    align-items: center;
+    font-size: 1.1vh;
+    font-weight: bold;
+}
+
+.taxi_info_r {
+    place-content: flex-end;
+    color: #a35a00;
+    align-items: center;
+    font-size: 1.3vh;
+    font-weight: bold;
+}
+
+.taxi_switch {
+    position: relative;
+    display: inline-block;
+    width: 3vh;
+    height: 2vh;
+    margin: 0.5vh 0;
+}
+
+.taxi_switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.taxi_slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #ccc;
+    -webkit-transition: .4s;
+    transition: .4s;
+}
+
+.taxi_slider:before {
+    position: absolute;
+    content: "";
+    height: 1.6vh;
+    width: 1.6vh;
+    left: 0.4vh;
+    bottom: 0.2vh;
+    background-color: white;
+    -webkit-transition: .4s;
+    transition: .4s;
+}
+
+input:checked+.taxi_slider {
+    background-color: #2196F3;
+}
+
+input:focus+.taxi_slider {
+    box-shadow: 0 0 1px #2196F3;
+}
+
+input:checked+.taxi_slider:before {
+    -webkit-transform: translateX(6px);
+    -ms-transform: translateX(6px);
+    transform: translateX(6px);
+}
+
+.taxi_slider.round {
+    border-radius: 1vh;
+}
+
+.taxi_slider.round:before {
+    border-radius: 1vh;
+}

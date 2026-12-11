@@ -1,0 +1,1159 @@
+body {
+    position: static !important;
+}
+
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.sp_pos {
+    position: absolute;
+    bottom: 1vh;
+    right: 5vh;
+}
+
+.sp_pos_active {
+    position: absolute;
+    bottom: 1vh;
+    right: 5vh;
+}
+
+.sp_pos_inactive {
+    position: absolute;
+    bottom: -38vh;
+    right: 5vh;
+}
+
+.sp_phone {
+    position: absolute;
+    width: 25vh;
+    height: 51vh;
+    padding: 0;
+    margin: 0;
+    background: url(../assets/window/Smartphone/phone.png) no-repeat;
+    background-size: cover;
+    z-index: 10;
+}
+
+.sp_phone_bg {
+    width: 24.5vh;
+    height: 51vh;
+    /*margin-left: 0.2vh;*/
+    border-radius: 3vh;
+    background: url(../assets/window/Smartphone/bg/bg1.png)  no-repeat 0.1vh;
+    background-size: cover;
+}
+
+.sp_phone_bg_sub {
+    width: 24.5vh;
+    height: 51vh;
+    /*margin-left: 0.2vh; */
+    border-radius: 3vh;
+    background: rgba(38, 40, 47, 0.9);
+}
+
+.sp_phone_bar {
+    background: rgba(0, 0, 0, 0.3);
+    position: absolute;
+    width: 23.7vh;
+    margin: 0.4vh 1vh 1vh 0.7vh;
+    height: 1.9vh;
+    border-radius: 1vh 1vh 0 0;
+    z-index: 9;
+}
+
+.sp_phone_time {
+    color: #d4d4d4;
+    text-transform: uppercase;
+    font-weight: bold;
+    font-size: 1vh;
+    padding: 0.2vh 0px 0 1.5vh;
+}
+
+.sp_phone_status {
+    font-size: 1vh;
+    padding: 0.5vh 1.3vh 0 0;
+}
+
+.sp_phone_status_i1 {
+    color: #d4d4d4;
+    font-size: 0.9vh;
+    padding-right: 0.3vh;
+}
+
+.sp_phone_status_i2 {
+    color: #d4d4d4;
+    font-size: 1vh;
+    padding-right: 0.3vh;
+}
+
+.sp_phone_status_i3 {
+    color: #d4d4d4;
+    font-size: 1vh;
+}
+
+.sp_phone_content {
+    position: absolute;
+    width: 22vh;
+    height: 47vh;
+    margin: 3vh 1.5vh 2vh 1.5vh;
+    z-index: 10;
+}
+
+.sp_phone_content_head {
+    background: rgba(0, 0, 0, 0.3);
+    position: absolute;
+    width: 23.8vh;
+    height: 3vh;
+    max-height: 47vh;
+    align-items: center;
+    overflow: hidden;
+    margin: 2.3vh 0 0 0.7vh;
+    z-index: 11;
+}
+
+.sp_phone_content_head_li {
+    background: rgba(0,0,0,.3);
+    background-color: #aa0101;
+    background-image: linear-gradient(to bottom, #c60101, #aa0101);
+    color: #fff !important;
+    position: absolute;
+    width: 21.6vh;
+    height: 3vh;
+    max-height: 47vh;
+    align-items: center;
+    overflow: hidden;
+    margin: 3.6vh 0 0 1.5vh;
+    border-radius: 0.3vh;
+    z-index: 11;
+}
+.sp_phone_content_head_taxi {
+    background: rgba(0,0,0,.3);
+    background-color: #aaa101;
+    background-image: linear-gradient(to bottom, #c6ab01, #aa9501);
+    color: #fff !important;
+    position: absolute;
+    width: 21.6vh;
+    height: 3vh;
+    max-height: 47vh;
+    align-items: center;
+    overflow: hidden;
+    margin: 3.6vh 0 0 1.5vh;
+    border-radius: 0.3vh;
+    z-index: 11;
+}
+
+.sp_phone_content_head_banking {
+    background: rgba(0,0,0,.3);
+    background-color: #219037;
+    background-image: linear-gradient(to bottom, #219037, #2da746);
+    color: #fff !important;
+    position: absolute;
+    width: 21.6vh;
+    height: 3vh;
+    max-height: 47vh;
+    align-items: center;
+    overflow: hidden;
+    margin: 3.6vh 0 0 1.5vh;
+    border-radius: 0.3vh;
+    z-index: 11;
+}
+
+.sp_phone_content_sub {
+    position: absolute;
+    top: 3vh;
+    width: 22.7vh;
+    height: 40vh;
+    max-height: 41vh;
+    overflow: hidden;
+    margin: 2.5vh 1vh 2vh 1.0vh;
+    z-index: 10;
+}
+
+.sp_phone_icon {
+    width: 4.5vh;
+    height: 4.5vh;
+    margin: 1vh 1.4vh 1vh 1.4vh;
+    border-radius: 0.3vh;
+}
+
+.sp_home_button {
+    position: absolute;
+    bottom: 2.3vh;
+    left: 9vh;
+    height: 1.5vh;
+    background: rgba(0, 0, 0, 0.6);
+    border-radius: 1vh;
+    z-index: 999;
+}
+
+.sp_home_i {
+    width: 7vh;
+    height: 1.1vh;
+    border-radius: 0.5vh;
+}
+
+.sp_phone_icon_text {
+    color: rgba(255, 255, 255, 0.6);
+    text-align: center;
+    font-size: 1vh;
+    margin-top: -0.6vh;
+    margin-bottom: 1vh;
+}
+
+.sp_phone_sub_cat {
+    color: #afc2d0;
+    font-size: 1.1vh;
+    font-weight: bold;
+    padding: 1.1vh 0 1vh 2vh;
+}
+
+.sp_phone_sub_cat2 {
+    display: flex;
+    color: #afc2d0;
+    font-size: 1.1vh;
+    font-weight: bold;
+    padding: 0.8vh 0 1vh 1vh;
+    align-items: center;
+    justify-content: center;
+}
+
+.sp_phone_sub_cat_li {
+    display: flex;
+    color: #fff;
+    font-size: 1.1vh;
+    font-weight: bold;
+    padding: 0.8vh 0 1vh 1vh;
+    align-items: center;
+    justify-content: center;
+}
+
+.sp_phone_sub_cat3 {
+    color: #afc2d0;
+    font-size: 1.3vh;
+    font-weight: bold;
+    padding: 1.1vh 0 1vh 1vh;
+}
+
+.sp_phone_add {
+    padding: 1vh 1vh 1vh 0.5vh;
+    text-align: right;
+}
+
+.sp_phone_add_i {
+    font-size: 1.3vh;
+    color: #60824f;
+}
+
+.sp_phone_add_c {
+    font-size: 1.5vh;
+    color: #afc2d0;
+    padding: 0.7vh;
+}
+
+.sp_phone_circle {
+    max-width: 4vh;
+    height: 3.5vh;
+    margin: 0 0.4vh;
+    background: rgba(0,0,0,0.3);
+    border-radius: 1vh;
+    border: 0.1vh solid rgba(0,0,0,0.1);
+}
+
+.sp_phone_add_ar {
+    font-size: 1.5vh;
+    color: #a0a0a0;
+}
+
+.sp_phone_sub_line {
+    display: flex;
+    align-items: center;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 1.1vh;
+    padding: 0.5vh 1vh;
+}
+
+.sp_phone_sub_notice_title {
+    background: #f5e1a3;
+    color: #856404;
+    text-align: center;
+    min-width: 8vh;
+    font-size: 1.3vh;
+    padding: 0.3vh 1vh;
+}
+
+.sp_phone_sub_notice {
+    background: #fff3cd;
+    min-width: 8vh;
+    color: #856404;
+    font-size: 1.3vh;
+    padding: 1vh 1vh;
+}
+ 
+.sp_phone_sub_line_nc {
+    font-size: 1.1vh;
+    padding: 0.3vh 1vh;
+}
+
+.sp_phone_sub_line_ar {
+    display: flex;
+    justify-content: center;
+    padding: 0.6vh 1vh 0 0;
+    align-items: center;
+}
+.sp_phone_sub_line_em {
+    display: flex;
+    justify-content: center;
+    padding: 0.1vh 1vh 0 0;
+    align-items: center;
+}
+
+.sp_phone_sub_line_nr {
+    display: flex;
+    justify-content: center;
+}
+
+.sp_phone_sub_line_b {
+    margin: 0 0.1vh 0.5vh 0.4vh;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 0.4vh;
+    margin-top: 0.5vh;
+}
+
+.sp_phone_sub_line_c {
+    color: #afc2d0;
+    font-size: 1.3vh;
+    border-bottom: 0.1vh #3b3e4a dashed;
+}
+
+.sp_phone_sub_line_d {
+    align-items: center;
+    justify-content: center;
+    margin: 0 0.1vh 0.5vh 0.4vh;
+}
+
+.sp_phone_sub_line_del {
+    color: #ffd7d2;
+    margin: 0 0.3vh;
+    background: rgba(255, 20, 20, 0.6);
+    border-radius: 0.4vh;
+}
+
+.sp_phone_contact {
+    justify-content: center;
+    padding: 1vh 0;
+}
+
+.sp_phone_sub_cat_alphabetic {
+    font-size: 1.2vh;
+    color: #afc2d0;
+    padding: 0.5vh 0.1vh 0.5vh 1vh;
+}
+
+.sp_phone_sub_cat_nav_icon {
+    padding: 0.4vh 0.4vh 0 0;
+    font-size: 0.9vh;
+}
+
+.sp_phone_sub_cat_nav_l {
+    color: #afc2d0;
+    font-size: 1.1vh;
+    font-weight: bold;
+    padding: 0 0.5vh 0 1vh;
+}
+
+.sp_phone_sub_cat_nav_r {
+    color: #afc2d0;
+    font-size: 1.1vh;
+    padding: 0 1.5vh 0 0.5vh;
+    font-weight: bold;
+    flex-flow: row-reverse;
+    flex: auto;
+}
+
+.sp_phone_contact_input_edit {
+    width: 11.3vh;
+    height: 2vh;
+    background: rgba(0, 0, 0, 0.5);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    padding: 0 1vh;
+    border-radius: 0.4vh;
+    color: #afc2d0;
+    font-size: 1.1vh;
+    outline: 0;
+    border: 0;
+}
+
+.sp_phone_contact_input_edit_n {
+    width: 20vh;
+    background: #fff3cd;
+    padding: 1vh;
+    border-radius: 0.4vh;
+    color: #856404;
+    font-size: 1.3vh;
+    outline: 0;
+}
+
+.sp_phone_call_number {
+    font-size: 3vh;
+    color: #0056b3;
+    text-align: center;
+    margin: 1vh 2vh 1vh 2vh;
+}
+
+.sp_phone_call_number_input {
+    width: 18vh;
+    color: #afc2d0;
+    background: rgba(0, 0, 0, 0.3);
+    font-size: 1.3vh;
+    border: 0;
+    outline: 0;
+    padding: 0.5vh 1vh;
+    font-weight: bold;
+    text-align: center;
+    border-bottom: 0.1vh #3b3e4a dashed;
+}
+
+.sp_phone_dialpad {
+    justify-content: center;
+    text-align: center;
+}
+
+.sp_phone_call_circle {
+    display: flex;
+    border-radius: 3vh;
+    width: 4vh;
+    height: 4vh;
+    text-align: center;
+    font-size: 1.3vh;
+    background: rgba(0,0,0,0.3);
+    color: #afc2d0;
+    margin: 1vh 1vh;
+    border: 0.1vh solid rgba(0, 0, 0, 0.1);
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+}
+
+.sp_phone_bubble_pos {
+    position: absolute;
+    bottom: 4vh;
+    left: 0;
+    right: 0;
+}
+
+.sp_phone_call_bubble_g {
+    background: rgba(51, 97, 48, 0.6);
+    border: 0.1vh solid rgba(0, 0, 0, 0.1);
+}
+
+.sp_phone_call_bubble_r {
+    background: rgba(97, 48, 48, 0.6);
+    border: 0.1vh solid rgba(0, 0, 0, 0.1);
+}
+
+.sp_phone_call_bubble_i {
+    font-size: 1.2vh;
+    color: #96c593;
+    justify-content: center;
+    align-items: center;
+}
+
+.sp_phone_call_bubble_i_r {
+    font-size: 1.2vh;
+    padding-top: 0.5vh;
+    color: #c59393;
+    justify-content: center;
+    align-items: center;    
+}
+
+.sp_phone_in_call_status {
+    color: #a0a0a0;
+    font-size: 1.5vh;
+    padding: 1vh 1vh;
+    margin: 0 0.1vh 0.5vh 0.4vh;
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 0.4vh;
+    justify-content: center;
+}
+
+.sp_phone_in_call_number {
+    color: #afc2d0;
+    font-size: 1.5vh;
+    padding: 1vh 1vh 0 1vh;
+    margin: 3vh 0.1vh 0.5vh 0.4vh;
+    justify-content: center;
+}
+
+.sp_phone_in_call_time {
+    color: #afc2d0;
+    font-size: 3vh;
+    padding: 0 1vh;
+    margin: 0 0.1vh 0.5vh 0.4vh;
+    border-radius: 0.4vh;
+    display: flex;
+    justify-content: center;
+}
+
+.sp_phone_msg_sub {
+    align-items: center;
+    color: #a0a0a0;
+    padding: 0.7vh 1vh;
+    font-size: 1.3vh;
+    margin: 0 .1vh .5vh .4vh;
+    background: rgba(0,0,0,.3);
+    border-radius: .4vh;
+    margin-top: .5vh;
+}
+
+.sp_phone_msg_i {
+    padding: 0.1vh 1vh 0.1vh 0.1vh;
+}
+
+.sp_phone_msg_icon {
+    color: #a0a0a0;
+    font-size: 1vh;
+}
+
+.sp_phone_msg_name {
+    color: #a0a0a0;
+    font-size: 1vh;
+}
+
+.sp_phone_msg_date {
+    color: #a0a0a0;
+    font-size: 1vh;
+    justify-content: flex-end;
+}
+
+.sp_phone_msg_i_call {
+    color: #96c593 !important;
+}
+
+.sp_phone_msg_icon_call {
+    padding: 0.5vh 0.5vh 0 0.5vh;
+    font-size: 1.6vh;
+}
+
+.sp_phone_msg_i_del {
+    color: #c59393 !important;
+}
+
+.sp_phone_nav {
+    color: #80b0dd !important;
+}
+
+.sp_phone_msg_icon_del {
+    padding: 0.5vh 0.5vh 0 0.5vh;
+    font-size: 1.6vh;
+}
+
+.sp_phone_msg_dialog_me_name {
+    font-size: 1vh;
+    color: #000;
+    font-weight: bold;
+    padding: 0.1vh 0.5vh;
+}
+
+.sp_phone_msg_dialog_me_date {
+    font-size: 0.8vh;
+    color: #000;
+    padding: 0.1vh 0.5vh;
+}
+
+.sp_phone_msg_dialog_me_text {
+    font-size: 1vh;
+    color: #000;
+    padding: 0.4vh 0.5vh;
+}
+
+.sp_phone_msg_dialog_me_line {
+    padding-bottom: 0.4vh;
+    border-bottom: 0.1vh #3b3e4a dashed;
+}
+
+.sp_phone_msg_dialog_me {
+    border-radius: 0.4vh;
+    padding: 1vh;
+    background: rgba(255,255,255,1);
+    margin: 0.5vh 1.5vh 0.5vh 0.5vh;
+    box-shadow: 0px 2px 5px 0px rgba(250,250,250,0.4);
+}
+
+.sp_phone_msg_dialog_you_name {
+    font-size: 1vh;
+    font-weight: bold;
+    color: #000;
+    padding: 0.1vh 0.5vh;
+}
+
+.sp_phone_msg_dialog_you_date {
+    font-size: 0.8vh;
+    color: #000;
+    padding: 0.1vh 0.5vh;
+}
+
+.sp_phone_msg_dialog_you_text {
+    font-size: 1vh;
+    color: #000;
+    padding: 0.4vh 0.5vh;
+}
+
+.sp_phone_msg_dialog_you_line {
+    padding-bottom: 0.4vh;
+    border-bottom: 0.1vh rgba(0, 0, 0, 0.1) dashed;
+}
+
+.sp_phone_msg_dialog_you {
+    border-radius: 0.4vh;
+    padding: 1vh 1vh;
+    background: rgba(225, 254, 198, 0.9);
+    margin: 0.5vh 0.5vh 0.5vh 2vh;
+    box-shadow: -2px 6px 10px 0px rgba(0,0,0,0.5);
+}
+
+.sp_phone_msg_pre_input {
+    position: absolute;
+    width: 22.6vh;
+    bottom: 1vh;
+    padding: 1vh 0;
+    background: rgba(0,0,0,0.5);
+    height: 7vh;
+    border-radius: 0vh;
+    margin: 0 0.9vh;
+}
+
+.sp_phone_msg_input {
+    background: rgba(0, 0, 0, 0.5);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    font-size: 1vh;
+    color: rgba(255,255,255,0.7);
+    height: 2vh;
+    font-weight: 600;
+    padding: 1vh;
+    line-height: 1.48;
+    width: 16.8vh;
+    margin: 0 0.5vh 0 0.7vh;
+    border-radius: 0.5vh;
+    outline: 0;
+    border: 0.1vh solid rgba(0, 0, 0, 0.2);
+    z-index: 99;
+}
+
+.sp_phone_msg_emojibtn {
+    color: #fff;
+    font-size: 0.8vh;
+    height: 2vh;
+    font-weight: 600;
+    padding: 0.5vh;
+    line-height: 1.48;
+    width: 2vh;
+    border-radius: 0.5vh;
+    outline: 0;
+    border: 0;
+    z-index: 99;
+    transition: 0.5s ease all;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #4f6c82 url(../assets/window/Smartphone/smily.png) no-repeat;
+    background-position: center;
+    background-size: 15px;
+}
+
+.sp_phone_msg_sendbtn {
+    background: rgba(51, 154, 236, 0.5);
+    color: #fff;
+    font-size: 0.8vh;
+    height: 2vh;
+    font-weight: 600;
+    padding: 0.5vh;
+    line-height: 1.48;
+    width: 2vh;
+    border-radius: 0.5vh;
+    outline: 0;
+    border: 0;
+    z-index: 99;
+    transition: 0.5s ease all;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 0.4vh;
+}
+
+.sp_phone_content_msgdialog {
+    position: absolute;
+    top: 4vh;
+    width: 23vh;
+    height: 36.4vh;
+    max-height: 36.4vh;
+    overflow: hidden;
+    margin: 2.6vh 0 1vh 0.6vh;
+    padding: 0 0.5vh;
+    z-index: 10;
+}
+
+.sp_phone_content_lifeinvader {
+    position: absolute;
+    top: 4vh;
+    width: 23vh;
+    height: 40vh;
+    max-height: 40vh;
+    overflow: hidden;
+    margin: 2.6vh 0 1vh 1vh;
+    padding: 0 .5vh;
+    z-index: 10;
+}
+
+.sp_phone_msg_sendbtn:active,
+.sp_phone_msg_sendbtn:focus,
+.sp_phone_msg_sendbtn.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
+
+.sp_phone_msg_sendbtn:hover {
+    background: #178ae6;
+}
+
+.sp_phone_largetime {
+    justify-content: center;
+    font-size: 6vh;
+    margin-top: 1vh;
+    font-family: 'HelveticaNeue';
+    color: rgba(255, 255, 255, 0.6);
+    text-shadow: 0 0.05vh 0 rgba(255, 255, 255, 0.2);
+}
+
+.sp_phone_grab {
+    position: fixed;
+    animation: 0.3s ease-in-out GrabIVPhone;
+}
+
+@keyframes GrabIVPhone {
+    from {
+        transform: translateY(55vh);
+    }
+
+    to {
+        transform: translateY(0vh);
+    }
+}
+
+.sp_switch {
+    position: relative;
+    display: inline-block;
+    width: 3vh;
+    height: 2vh;
+    margin: 0.5vh 0;
+}
+
+.sp_switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.sp_slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #ccc;
+    -webkit-transition: .4s;
+    transition: .4s;
+}
+
+.sp_slider:before {
+    position: absolute;
+    content: "";
+    height: 1.6vh;
+    width: 1.6vh;
+    left: 0.4vh;
+    bottom: 0.2vh;
+    background-color: white;
+    -webkit-transition: .4s;
+    transition: .4s;
+}
+
+input:checked+.sp_slider {
+    background-color: #2196F3;
+}
+
+input:focus+.sp_slider {
+    box-shadow: 0 0 1px #2196F3;
+}
+
+input:checked+.sp_slider:before {
+    -webkit-transform: translateX(6px);
+    -ms-transform: translateX(6px);
+    transform: translateX(6px);
+}
+
+.sp_slider.round {
+    border-radius: 1vh;
+}
+
+.sp_slider.round:before {
+    border-radius: 1vh;
+}
+
+.sp_phone_btn_confirm {
+    width: 100%;
+    background: #5a773f;
+    border: 0;
+    color: #abcc8c;
+    margin: 0;
+    padding: 0.5vh 2vh;
+    font-size: 1.1vh;
+    border-radius: 0.3vh;
+    transition: 0.2s all ease;
+}
+
+.sp_phone_btn_confirm:active,
+.sp_phone_btn_confirm:focus,
+.sp_phone_btn_confirm.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
+
+.sp_phone_btn_confirm:hover {
+    background: #60843e;
+}
+
+.sp_phone_pre_input {
+    margin-top: 0.1vh;
+}
+
+.sp_phone_input {
+    width: 100%;
+    max-width: 23vh;
+    background: rgba(0, 0, 0, 0.3);
+    font-size: 1.1vh;
+    color: rgba(255, 255, 255, 0.7);
+    height: 10vh;
+    line-height: 1.48;
+    padding: 1vh;
+    outline: 0;
+    border: 0.1vh solid rgba(0, 0, 0, 0.1);
+    resize: none;
+}
+
+.sp_phone_btn_null_apps {
+    background: transparent;
+    border: 0;
+    outline: 0;
+    color: rgba(255, 255, 255, 0.7);
+    padding: 0;
+    margin: 0;
+}
+
+.sp_phone_btn_null_apps:active,
+.sp_phone_btn_null_apps:focus,
+.sp_phone_btn_null_apps.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
+
+.sp_phone_btn_null_bar {
+    background: transparent;
+    border: 0;
+    outline: 0;
+}
+
+.sp_phone_btn_null_bar:active,
+.sp_phone_btn_null_bar:focus,
+.sp_phone_btn_null_bar.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
+
+.sp_phone_btn_null {
+    width: 22vh;
+    border: 0;
+    outline: 0;
+}
+
+.sp_phone_btn_null:active,
+.sp_phone_btn_null:focus,
+.sp_phone_btn_null.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
+
+.sp_phone_btn_null_dial {
+    border: 0;
+    outline: 0;
+}
+
+.sp_phone_btn_null_dial:active,
+.sp_phone_btn_null_dial:focus,
+.sp_phone_btn_null_dial.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
+
+.sp_phone_btn_del {
+    width: 21.2vh;
+    margin: 0 0.5vh;
+    border: 0;
+    outline: 0;
+}
+
+.sp_phone_btn_del:active,
+.sp_phone_btn_del:focus,
+.sp_phone_btn_del.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
+.sp_phone_lifeinvader_all {
+    border-radius: .4vh;
+    padding: 1vh .5vh;
+    background: rgba(0,0,0,0.3);
+    margin: .5vh .5vh .5vh .2vh;
+    color: rgba(255,255,255,0.8);
+}
+
+.sp_phone_lifeinvader_line {
+    padding-bottom: 0.4vh;
+    border-bottom: 0.1vh #3b3e4a dashed;
+}
+
+.sp_phone_lifeinvader_dialog {
+    font-size: 1vh;
+    color: rgba(255,255,255,0.6);
+    padding: .1vh .5vh;
+}
+
+.smartphone_callhistory_logo{
+    height: 2.4vh;
+    width: 2.4vh;
+    margin-right: 1vh;
+}
+
+.smartphone_emoji_list{
+    width: 13vh;
+    height: 13vh;
+    overflow-x: hidden;
+    overflow-y: hidden;
+    background: #4f6c82;
+    border-radius: 5px;
+    position: absolute;
+    bottom: 7.2vh;
+    right: 3.6vh;
+    z-index: 10;
+    border: rgba(38, 40, 47, 0.9) solid 2px;
+    padding: 0.5vh;
+}
+
+.smartphone_emoji_content{
+    width: 95%;
+    line-break: auto;
+    padding: 0.1vh;
+    font-size: 0;
+}
+
+.sp_phone_content_head_quiz{
+    background: rgba(0,0,0,.3);
+    background-color: #217f90;
+    background-image: linear-gradient(to bottom, #218390, #2d62a7);
+    color: #fff !important;
+    position: absolute;
+    width: 21.8vh;
+    height: 3vh;
+    max-height: 47vh;
+    align-items: center;
+    overflow: hidden;
+    margin: 3.6vh 0 0 1.4vh;
+    border-radius: 0.3vh 0.3vh 0 0;
+    z-index: 11;
+}
+
+.sp_phone_content_quiz{
+    position: absolute;
+    top: 4vh;
+    width: 21.8vh;
+    height: 40vh;
+    max-height: 40vh;
+    overflow: hidden;
+    margin: 2.6vh 0 1vh 1.4vh;
+    padding: 0 .5vh;
+    z-index: 10;
+    background-color: rgba(33, 85, 144, 0.856);
+    background: url(../assets/window/Smartphone/bg/bg6.png) no-repeat;
+}
+
+.sp_phone_header_quiz_stats{
+    position: absolute;
+    right: 1vh;
+}
+
+.sp_phone_header_quiz_stats_button{
+    border-radius: 0.8vh;
+    width: 3.4vh;
+    background-color: #2a709e;
+    border: 1px solid #30458a;
+    color: white;
+    font-size: 10px;
+}
+
+.sp_phone_header_quiz_stats_button:hover{
+    background-color: #2a6a9e;
+}
+
+.sp_phone_header_quiz_startGame_button{
+    background: rgba(0,0,0,.3);
+    background-color: #217f90;
+    background-image: linear-gradient(to right, #46c215, #29973b);
+    color: #fff !important;
+    width: 20vh;
+    height: 4vh;
+    align-items: center;
+    overflow: hidden;
+    margin: 1.6vh 0 0 0.4vh;
+    border: 0px solid black;
+    border-radius: 0.8vh 0.8vh 0 0;
+    z-index: 11;
+}
+
+.sp_phone_header_quiz_startGame_button:hover{
+    background-image: linear-gradient(to right, #3da813, #248534);
+}
+
+.sp_phone_header_quiz_character{
+    margin: 0.6vh;
+    font-size: 1.3vh;
+}
+
+.sp_phone_header_quiz_character_name{
+    color:white;
+}
+
+.sp_phone_header_quiz_games_button{
+    background: rgba(0,0,0,.3);
+    background-color: #15bcc2c9;
+    color: #fff !important;
+    width: 20vh;
+    height: 4.8vh;
+    overflow: hidden;
+    margin: 0 0 0 0.4vh;
+    border: 0px solid black;
+    z-index: 11;
+    font-size: 1vh;
+    text-align: start;
+}
+
+.sp_phone_header_quiz_games_button_name{
+    font-size: 1.2vh;
+}
+
+.sp_phone_header_quiz_createQuestions_button{
+    background: rgba(0,0,0,.3);
+    background-color: #217f90;
+    background-image: linear-gradient(to right, #46c215, #29973b);
+    color: #fff !important;
+    width: 20vh;
+    height: 4vh;
+    align-items: center;
+    overflow: hidden;
+    margin: 1.6vh 0 0 0.4vh;
+    border: 0px solid black;
+    border-radius: 0.8vh 0.8vh 0 0;
+    z-index: 11;
+}
+
+.sp_phone_content_snake{
+    position: absolute;
+    top: 0.7vh;
+    width: 23.7vh;
+    height: 43.3vh;
+    max-height: 43vh;
+    overflow: hidden;
+    margin: 1.6vh 0 1vh 0.7vh;
+    padding: 0 .5vh;
+    z-index: 10;
+    background-color: rgb(0, 0, 0);
+}
+
+.sp_phone_content_snake_mainscreen{
+    text-align: center;
+    margin-top: 12vh;
+}
+
+.sp_phone_content_snake_mainscreen_title{
+    color: yellow;
+    font-size: 2.4vh;
+    font-weight: bold;
+}
+
+.sp_phone_content_snake_mainscreen_subtitle{
+    margin-top: 2vh;
+    font-size: 1.2vh;
+    color: orange;
+}
+
+.sp_phone_content_snake_mainscreen_game{
+    margin-left: -0.45vh;
+}
+
+.sp_phone_content_snake_mainscreen_game_window{
+    margin-top: 0;
+    height: 35vh;
+    width: 23vh;
+    margin-left: -.4vh;
+}
+
+.sp_phone_content_snake_mainscreen_game_stats{
+    font-size: 1.2vh;
+    margin: 1vh;
+}
+
+.sp_phone_content_snake_mainscreen_game_text{
+    color: lightgray;
+}
+
+.sp_phone_content_snake_mainscreen_game_value{
+    float: right;
+    color: white;
+}
+
+.sp_phone_content_snake_mainscreen_game_window_gameOver{
+    position: absolute;
+    top: 0vh;
+    padding-top: 15vh;
+    text-align: center;
+    width: 100%;
+    height: 100%;
+    background-color: #000000e0;
+}
+
+.sp_phone_content_snake_mainscreen_game_window_gameOver_title{
+    color: red;
+    font-size: 2.4vh;
+    font-weight: bold;
+
+}
+
+.sp_phone_content_snake_mainscreen_game_window_gameOver_subtitle{
+    margin-top: 2vh;
+    font-size: 1.2vh;
+    color: orange;
+}

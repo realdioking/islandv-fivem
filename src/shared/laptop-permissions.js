@@ -1,0 +1,302 @@
+/* eslint-disable */
+// Zentrale Berechtigungsprüfung für Laptop-Tabs
+// Diese Datei definiert, welche Tabs ein Spieler basierend auf seiner Fraction sehen kann
+
+/**
+ * Fraction IDs:
+ * 1 = LSMC
+ * 2 = LSPD
+ * 3 = FIB
+ * 4 = DRIVING
+ * 6 = GOVERMENT (DOJ)
+ * 7 = ARMY
+ * SPECIAL = keine fractionID
+ */
+
+/**
+ * Laptop-Typen
+ */
+export const LAPTOP_TYPES = {
+    LSMC: 'lsmc',
+    LSPD: 'lspd',
+    FIB: 'fib',
+    DRIVING: 'driving',
+    GOVERMENT: 'goverment',
+    ARMY: 'army',
+    SPECIAL: 'special'
+};
+
+/**
+ * Tab-Namen (können je nach Laptop unterschiedlich sein)
+ */
+export const TABS = {
+    OVERVIEW: 'homeActive', // Übersicht (kann auch 'fibhomeActive' etc. sein)
+    EMERGENCY: 'servicesActive', // Notrufe / Anfragen
+    SEARCH: 'searchActive', // Person suchen
+    VEHICLE: 'vehicleActive', // Kennzeichen suchen
+    NOTIFICATION: 'notification', // Rundmeldungen
+    PRISON: 'prisonActive', // Häftlinge
+    STREIFEN: 'streifenActive', // Streifen
+    WANTED: 'fibMostWanted', // Gesucht (nur FIB)
+    LOCATE: 'fiblocateActive', // Ortung (nur FIB)
+    MANAGE: 'manageActive', // Verwaltung (kann auch 'fibmanageActive' etc. sein)
+    DETAIL: 'detailActive', // Person Detail (AKTE)
+    CREATE_CASE: 'createcaseActive', // Akte anlegen
+    EHK: 'ehkActive', // Erste Hilfe Kurs (nur LSMC)
+    GIVE_LICENSE: 'givelicActive' // Lizenzvergabe (nur DRIVING)
+};
+
+/**
+ * Prüft, ob ein Tab für einen Spieler sichtbar sein soll
+ * @param {string} laptopType - Der Typ des Laptops (z.B. 'lspd', 'fib')
+ * @param {number|null} userFractionID - Die Fraction-ID des Spielers (null für SPECIAL)
+ * @param {string} tabName - Der Name des Tabs
+ * @param {number} userFracRank - Der Fraction-Rank des Spielers (Standard: 0)
+ * @param {boolean} userFmedic - Der fmedic Status des Spielers (Standard: false)
+ * @returns {boolean} - true wenn der Tab sichtbar sein soll
+ */
+export function hasTabPermission(laptopType, userFractionID, tabName, userFracRank = 0, userFmedic = false) {
+    // Mappings: Fraction-ID zu Laptop-Typ
+    const fractionToLaptop = {
+        1: LAPTOP_TYPES.LSMC,
+        2: LAPTOP_TYPES.LSPD,
+        3: LAPTOP_TYPES.FIB,
+        4: LAPTOP_TYPES.DRIVING,
+        6: LAPTOP_TYPES.GOVERMENT,
+        7: LAPTOP_TYPES.ARMY
+    };
+
+    // Wenn der Spieler keine Fraction hat (SPECIAL), nur Übersicht
+    if (userFractionID === null || userFractionID === undefined) {
+        return tabName === TABS.OVERVIEW || tabName.endsWith('homeActive') || tabName === 'homeActive' || tabName === 'fibhomeActive';
+    }
+
+    const userLaptopType = fractionToLaptop[userFractionID];
+
+    // Wenn es die EIGENE Fraction ist, KEINE Berechtigungsprüfung - alle Tabs sind erlaubt
+    if (userLaptopType === laptopType) {
+        return true;
+    }
+
+    // Sonderfall: Cross-Faction Zugriff auf LSMC Notrufe (servicesActive) für fmedic (nur 2,3,6,7)
+    if (laptopType === LAPTOP_TYPES.LSMC && tabName === 'servicesActive') {
+        return !!userFmedic && (userFractionID === 2 || userFractionID === 3 || userFractionID === 6 || userFractionID === 7);
+    }
+
+    // Sonderfall: FIB (Fraction 3) ab Rank 8 darf Streifen (streifenActive) in bestimmten Fremd-Laptops sehen
+    // Ziel: FIB sieht im eigenen Laptop nur eigene Streifen, kann aber bei erteilter Berechtigung in anderen Laptops deren Streifen anschauen.
+    if (tabName === TABS.STREIFEN || tabName === 'streifenActive') {
+        if (userFractionID === 3 && userFracRank >= 8) {
+            // LSMC, LSPD, DRIVING, GOV, ARMY
+            if (
+                laptopType === LAPTOP_TYPES.LSMC ||
+                laptopType === LAPTOP_TYPES.LSPD ||
+                laptopType === LAPTOP_TYPES.DRIVING ||
+                laptopType === LAPTOP_TYPES.GOVERMENT ||
+                laptopType === LAPTOP_TYPES.ARMY
+            ) {
+                return true;
+            }
+        }
+    }
+
+    // Wenn es eine FREMDE Fraction ist, nur erlaubte Tabs (mit Cross-Faction Regeln)
+    // FIB (3) fracRank 9+: Cross-Zugriff auf LSMC, LSPD, DRIVING, GOV, ARMY inkl. homeActive (Übersicht)
+    const fibCrossLaptops = [LAPTOP_TYPES.LSMC, LAPTOP_TYPES.LSPD, LAPTOP_TYPES.DRIVING, LAPTOP_TYPES.GOVERMENT, LAPTOP_TYPES.ARMY];
+    const isFIBCross = userFractionID === 3 && fibCrossLaptops.includes(laptopType);
+
+    // Übersicht (homeActive): FIB 9+ darf LSMC, LSPD, DRIVING, GOV, ARMY sehen
+    if (tabName === TABS.OVERVIEW || tabName.endsWith('homeActive') || tabName === 'homeActive' || tabName === 'fibhomeActive') {
+        if (isFIBCross && userFracRank >= 9) return true;
+        // LSPD, GOV, ARMY r10+ können gegenseitig auf homeActive zugreifen
+        if (userFracRank >= 10 && (userFractionID === 2 || userFractionID === 6 || userFractionID === 7)) {
+            if (laptopType === LAPTOP_TYPES.LSPD || laptopType === LAPTOP_TYPES.GOVERMENT || laptopType === LAPTOP_TYPES.ARMY ||
+                laptopType === LAPTOP_TYPES.SPECIAL) return true;
+        }
+        if (userFracRank >= 10 && userFractionID === 6 && (laptopType === LAPTOP_TYPES.LSMC || laptopType === LAPTOP_TYPES.DRIVING)) return true;
+        if (laptopType === LAPTOP_TYPES.SPECIAL && userFracRank >= 10 && (userFractionID === 2 || userFractionID === 3 || userFractionID === 6 || userFractionID === 7)) return true;
+        return false;
+    }
+
+    // Manage (manageActive): FIB 10+ darf in LSMC, LSPD, DRIVING, GOV, ARMY den Manage-Tab sehen (nur Suspendieren-Button)
+    if (tabName === TABS.MANAGE || tabName === 'manageActive') {
+        if (isFIBCross && userFracRank >= 10) return true;
+        return false;
+    }
+
+    // Für fremde Laptops sind keine anderen Tabs erlaubt (außer oben)
+    return false;
+}
+
+/**
+ * LSMC Tab-Berechtigungen
+ * LSMC hat KEINE AKTE und KENNZEICHEN
+ */
+function hasLSMCTabPermission(tabName) {
+    const allowedTabs = [
+        TABS.OVERVIEW,
+        'homeActive',
+        TABS.EMERGENCY,
+        'servicesActive',
+        TABS.EHK,
+        'ehkActive',
+        TABS.NOTIFICATION,
+        'notification',
+        TABS.STREIFEN,
+        'streifenActive',
+        TABS.MANAGE,
+        'manageActive'
+    ];
+    return allowedTabs.includes(tabName);
+}
+
+/**
+ * LSPD Tab-Berechtigungen
+ */
+function hasLSPDTabPermission(tabName) {
+    const allowedTabs = [
+        TABS.OVERVIEW,
+        'homeActive',
+        TABS.EMERGENCY,
+        'servicesActive',
+        TABS.SEARCH,
+        'searchActive',
+        TABS.VEHICLE,
+        'vehicleActive',
+        TABS.NOTIFICATION,
+        'notification',
+        TABS.PRISON,
+        'prisonActive',
+        TABS.STREIFEN,
+        'streifenActive',
+        TABS.MANAGE,
+        'manageActive',
+        TABS.DETAIL,
+        'detailActive',
+        TABS.CREATE_CASE,
+        'createcaseActive'
+    ];
+    return allowedTabs.includes(tabName);
+}
+
+/**
+ * FIB Tab-Berechtigungen
+ */
+function hasFIBTabPermission(tabName) {
+    const allowedTabs = [
+        TABS.OVERVIEW,
+        'fibhomeActive',
+        TABS.SEARCH,
+        'searchActive',
+        TABS.VEHICLE,
+        'vehicleActive',
+        TABS.NOTIFICATION,
+        'notification',
+        TABS.PRISON,
+        'prisonActive',
+        TABS.STREIFEN,
+        'streifenActive',
+        TABS.WANTED,
+        'fibMostWanted',
+        TABS.LOCATE,
+        'fiblocateActive',
+        TABS.MANAGE,
+        'fibmanageActive',
+        TABS.DETAIL,
+        'detailActive',
+        TABS.CREATE_CASE,
+        'createcaseActive'
+    ];
+    return allowedTabs.includes(tabName);
+}
+
+/**
+ * DRIVING Tab-Berechtigungen
+ * DRIVING hat KEINE AKTE und KENNZEICHEN
+ */
+function hasDRIVINGTabPermission(tabName) {
+    const allowedTabs = [
+        TABS.OVERVIEW,
+        'homeActive',
+        TABS.EMERGENCY,
+        'serviceActive',
+        TABS.GIVE_LICENSE,
+        'givelicActive',
+        TABS.NOTIFICATION,
+        'notification',
+        TABS.STREIFEN,
+        'streifenActive',
+        TABS.MANAGE,
+        'manageActive'
+    ];
+    return allowedTabs.includes(tabName);
+}
+
+/**
+ * GOVERMENT Tab-Berechtigungen
+ */
+function hasGOVERMENTTabPermission(tabName) {
+    const allowedTabs = [
+        TABS.OVERVIEW,
+        'homeActive',
+        TABS.SEARCH,
+        'searchActive',
+        TABS.VEHICLE,
+        'vehicleActive',
+        TABS.NOTIFICATION,
+        'notification',
+        TABS.STREIFEN,
+        'streifenActive',
+        TABS.MANAGE,
+        'manageActive',
+        TABS.DETAIL,
+        'detailActive',
+        TABS.CREATE_CASE,
+        'createcaseActive'
+    ];
+    return allowedTabs.includes(tabName);
+}
+
+/**
+ * ARMY Tab-Berechtigungen
+ */
+function hasARMYTabPermission(tabName) {
+    const allowedTabs = [
+        TABS.OVERVIEW,
+        'homeActive',
+        TABS.SEARCH,
+        'searchActive',
+        TABS.VEHICLE,
+        'vehicleActive',
+        TABS.NOTIFICATION,
+        'notification',
+        TABS.STREIFEN,
+        'streifenActive',
+        TABS.MANAGE,
+        'manageActive',
+        TABS.DETAIL,
+        'detailActive',
+        TABS.CREATE_CASE,
+        'createcaseActive'
+    ];
+    return allowedTabs.includes(tabName);
+}
+
+/**
+ * SPECIAL Tab-Berechtigungen
+ * SPECIAL hat keine fractionID, prüft aber auf spezielle Bedingungen
+ */
+function hasSPECIALTabPermission(userFractionID, tabName) {
+    // SPECIAL kann alle Tabs sehen (abhängig von Zugriff)
+    return true;
+}
+
+/**
+ * Hilfsfunktion zum Abrufen der Fraction-ID aus dem Spielerobjekt
+ * Diese Funktion muss im Frontend implementiert werden, um die Fraction-ID zu erhalten
+ */
+export function getUserFractionID() {
+    // TODO: Diese Funktion muss implementiert werden, um die Fraction-ID des Spielers zu erhalten
+    // Möglicherweise über mp.trigger('getFractionID') oder ähnliches
+    return null; // Placeholder
+}

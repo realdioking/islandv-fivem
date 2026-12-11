@@ -9,8 +9,8 @@ const common = { bundle: true, sourcemap: true, logLevel: 'info', legalComments:
 await build({ ...common, entryPoints: ['src/server/main.ts'], outfile: `${out}/server.js`, platform: 'node', target: 'node22', format: 'cjs' });
 // Client: V8 im Spielclient, kein Node, kein DOM.
 await build({ ...common, entryPoints: ['src/client/main.ts'], outfile: `${out}/client.js`, platform: 'neutral', target: 'es2020', format: 'iife', mainFields: ['module', 'main'] });
-// UI-Brücke: wird in die Vue-App eingebunden (Phase 3, Welle 1).
-await build({ ...common, entryPoints: ['src/ui-bridge/mp-shim.ts'], outfile: `${out}/mp-shim.js`, platform: 'browser', target: 'es2017', format: 'iife' });
+// UI-Brücke: wird von ui/src/main.js als erstes importiert.
+await build({ ...common, sourcemap: false, entryPoints: ['src/ui-bridge/mp-shim.ts'], outfile: 'ui/src/externalJS/mp-shim.js', platform: 'browser', target: 'es2017', format: 'iife', banner: { js: '/* eslint-disable */\n/* Generiert aus src/ui-bridge/mp-shim.ts – nicht von Hand bearbeiten. */' } });
 // Nur für lokale Node-Tests: das Repository nutzt "type": "module", die Bundles sind CommonJS.
 import { writeFileSync } from 'node:fs';
 writeFileSync(`${out}/package.json`, JSON.stringify({ type: 'commonjs' }) + '\n');

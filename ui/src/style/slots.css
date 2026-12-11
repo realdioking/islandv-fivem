@@ -1,0 +1,151 @@
+@keyframes blink {
+    50% {
+        opacity: 0;
+    }
+}
+
+@keyframes scroll {
+    0% {
+        transform: translateY(-50%);
+    }
+
+    100% {
+        transform: translateY(50%);
+    }
+}
+
+.container {
+    width: 900px;
+    height: 900px;
+    margin: auto;
+    position: relative;
+    margin-top: 75px;
+    background: url(../assets/window/Slots/slotbg_diamond.png);
+}
+
+#close {
+    position: absolute;
+    top: -25px;
+    right: 42px;
+    background-color: rgba(0, 0, 0, 0.8);
+    opacity: 0.6;
+    border-radius: 25px;
+    width: 50px;
+    height: 50px;
+    color: #fff;
+    font-size: 50px;
+    font-weight: bold;
+    line-height: 50px;
+    text-align: center;
+    cursor: pointer;
+}
+
+    #close:hover {
+        opacity: 1;
+        background-color: rgba(147, 34, 16, 0.8);
+    }
+
+.sButton {
+    display: block;
+    top: 766px;
+    position: absolute;
+    left: 658px;
+    width: 133px;
+    height: 90px;
+    border-radius: 0%;
+    border: none;
+    background: transparent;
+    color: red;
+    font-size: 20px;
+}
+
+.maxButton {
+    display: block;
+    top: 766px;
+    position: absolute;
+    left: 111px;
+    width: 133px;
+    height: 90px;
+    border-radius: 0%;
+    border: none;
+    background: transparent;
+    color: red;
+    font-size: 20px;
+}
+
+.raiseButton {
+    display: block;
+    top: 766px;
+    position: absolute;
+    left: 265px;
+    width: 133px;
+    height: 90px;
+    border-radius: 0%;
+    border: none;
+    background: transparent;
+    color: red;
+    font-size: 20px;
+}
+
+.rollen {
+    border: 2px solid transparent;
+    position: absolute;
+    top: 438px;
+    left: 248px;
+    height: 146px;
+    width: 416px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    overflow: hidden;
+}
+
+.gewinn {
+    border: 2px solid transparent;
+    position: absolute;
+    top: 809px;
+    left: 494px;
+    height: 65px;
+    width: 182px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+    .gewinn p {
+        font-family: 'Segment14Regular';
+        font-weight: normal;
+        font-style: normal;
+        color: red;
+        font-size: 30px;
+        text-align: center;
+    }
+
+.status {
+    border: 2px solid transparent;
+    position: absolute;
+    top: 765px;
+    left: 494px;
+    height: 65px;
+    width: 182px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+    .status p {
+        font-family: 'Segment14Regular';
+        font-weight: normal;
+        font-style: normal;
+        color: red;
+        font-size: 30px;
+        text-align: center;
+    }
+
+.blinking {
+    animation: blink 1s step-start 0s infinite;
+}
+
+.rolling {
+    animation: scroll 100ms linear infinite;
+}

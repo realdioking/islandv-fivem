@@ -1,0 +1,55 @@
+@font-face {
+    font-family: 'Open Sans';
+    src: url('../font/opensans.woff2') format('woff2'),
+         url('../font/opensans.woff') format('woff');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'digital-7regular';
+    src: url('../font/digital-7-webfont.woff2') format('woff2'),
+         url('../font/digital-7-webfont.woff') format('woff');
+    font-weight: normal;
+    font-style: normal;
+
+}
+ @font-face {
+     font-family: 'libre_barcode_128regular';
+     src: url('../font/librebarcode128-regular-webfont.woff2') format('woff2'), url('../font/librebarcode128-regular-webfont.woff') format('woff');
+     font-weight: normal;
+     font-style: normal;
+}
+ @font-face {
+     font-family: 'livingstonsignature';
+     src: url('../font/livingston-signature-webfont.woff2') format('woff2'), url('../font/livingston-signature-webfont.woff') format('woff');
+     font-weight: normal;
+     font-style: normal;
+}
+
+ @font-face {
+     font-family: 'HelveticaNeue';
+     src: url('../font/HelveticaNeue.woff2') format('woff2'), url('../font/HelveticaNeue.woff') format('woff');
+     font-weight: normal;
+     font-style: normal;
+}
+ @font-face {
+     font-family: 'Poppins Regular';
+     src: url('../font/Poppins-Regular.woff2') format('woff2'), url('../font/Poppins-Regular.woff') format('woff');
+     font-weight: normal;
+     font-style: normal;
+}
+
+@font-face {
+    font-family: 'pricedownbl';
+    src: url('../font/pricedownbl.woff2') format('woff2'), url('../font/pricedownbl.woff') format('woff');
+    font-weight: normal;
+    font-style: normal;
+}
+
+body {
+    color: rgba(182, 187, 193, 1);
+    font-family: "Open Sans", Arial, Helvetica, sans-serif;
+    width: 100%;
+    word-wrap: break-word;
+}

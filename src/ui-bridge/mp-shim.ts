@@ -31,3 +31,6 @@ w.addEventListener('message', (event) => {
     if (w.document) w.document.body.style.display = v ? '' : 'none';
   });
 });
+
+// Meldet dem Client-Skript, dass die Oberfläche geladen ist (Voraussetzung für den Login-Bildschirm).
+(w as unknown as { mp: { trigger(n: string): void } }).mp.trigger('iv:nui:ready');

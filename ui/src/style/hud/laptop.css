@@ -1,0 +1,269 @@
+.laptop {
+    width: 140vh;
+    height: 86vh;
+    padding: 0;
+    margin: 0;
+    border-radius: 3vh;
+    background: url(../../assets/window/Laptop/laptop.png) no-repeat;
+    background-size: cover;
+    z-index: 10;
+}
+.laptop_position {
+    position: absolute;
+    top: 2vh;
+}
+
+.laptop_screen {
+	position: absolute;
+    width: 102vh;
+    height: 66vh;
+    left: 19vh;
+    top: 1vh;
+	margin: 3vh 0 0 0;	
+	overflow: hidden;
+	z-index: 10;
+}
+
+.laptop_background_1 {
+    background: url(../../assets/hud/Laptop/background_1.jpg) no-repeat #11304e;
+    background-size: cover;
+}
+
+.laptop_background_2 {
+    background: url(../../assets/hud/Laptop/background_2.jpg) no-repeat #11304e;
+    background-size: cover;
+}
+
+.laptop_background_3 {
+    background: url(../../assets/hud/Laptop/background_3.jpg) no-repeat #11304e;
+    background-size: cover;
+}
+
+.laptop_background_4 {
+    background: url(../../assets/hud/Laptop/background_4.jpg) no-repeat #11304e;
+    background-size: cover;
+}
+
+.laptop_screen_app_list_second{
+    margin-left: 16vh;;    
+    margin-top: -56vh;
+}
+
+.laptop_screen_app_list {
+    margin-left: 8vh;;    
+    margin-top: -56vh;
+}
+
+.laptop_screen_apps {
+    height: 7.4vh;
+    width: 7.4vh;
+    font-size: 1.4vh;  
+    text-align: center;
+    margin: 0.6vh;
+}
+
+.laptop_screen_apps_icon {
+    font-size: 2.8vh;  
+}
+
+.laptop_screen_apps_title {
+    font-size: 1.1vh;  
+    line-break: auto;
+}
+
+.laptop_bottom_bar {
+    position: absolute;
+    bottom: 0vh;
+    width: 102vh;
+    height: 4vh;
+    z-index: 999;
+    background-color: #01060C;
+}
+
+.laptop_bottom_bar_right {
+    position: absolute;
+    right: 0;
+    text-align: center;
+    font-size: 1vh;
+}
+
+.laptop_bottom_bar_clock {
+    position: absolute;
+    height: 4vh;
+    width: 6vh;
+    padding-top: 0.5vh;
+    right: 1vh;
+}
+
+.laptop_bottom_bar_minimize {
+    position: absolute;
+    width:1vh;
+    right: 0;
+    height: 4vh;
+}
+
+.laptop_bottom_bar_minimize_button {
+    height: 4vh;
+    border: none;
+    background: none;
+    background-color: #01060C;
+    border: 2px solid #22252A;
+}
+
+.laptop_bottom_bar_minimize_button:hover,
+.laptop_bottom_bar_minimize_button:focus,
+.laptop_bottom_bar_minimize_button:active {
+    outline: 0;
+    height: 4vh;
+    border: none;
+    background: none;
+    background-color: #01060C;
+    border: 2px solid #22252A;
+} 
+
+.laptop_bottom_bar_left {
+    position: absolute;
+    left: 0;
+    text-align: center;
+    font-size: 1vh;
+    width: 40vh;
+    height: 4vh;
+}
+
+.laptop_bottom_bar_windows{
+    position: absolute;
+    width: 4vh;
+    height: 4vh;
+}
+
+.laptop_bottom_bar_windows_button{
+    border: none;
+    color: white;
+    background-color: #343539;
+    font-size: 2.4vh;
+    width: 4vh;
+    height: 4vh;
+}
+
+.laptop_bottom_bar_windows_button:hover, 
+.laptop_bottom_bar_windows_button:focus, 
+.laptop_bottom_bar_windows_button:active{
+    outline: 0;
+    border: none;
+    color: white;
+    background-color: #343539;
+    font-size: 2.4vh;
+    width: 4vh;
+    height: 4vh;
+}
+
+.laptop_bottom_bar_windows_apps{
+    margin-left: 4vh;
+    text-align: left;
+    width: 20vh;
+    height: 4vh;
+}
+
+.laptop_bottom_bar_windows_apps_button{
+    border: none;
+    color: white;
+    background-color: #01060C;
+    width: 4vh;
+    height: 4vh;
+    outline: 0;
+    font-size: 2.4vh;
+}
+
+.laptop_bottom_bar_windows_apps_button img{
+    width: 4vh;
+    height: 4vh;
+    margin-left: -0.5vh;
+}
+
+.laptop_bottom_bar_windows_apps_button:hover, 
+.laptop_bottom_bar_windows_apps_button:focus, 
+.laptop_bottom_bar_windows_apps_button:active{
+    outline: 0;
+    border: none;
+    color: white;
+    background-color: #656565;
+}
+
+.laptop_bottom_menu{
+    width: 28vh;
+    height: 44vh;
+    background-color: #C4D4DF;
+    position: absolute;
+    bottom: 4vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    z-index: 999;
+}
+
+.laptop_bottom_menu_list{
+    padding-left: 1vh;
+    width: 27.5vh;
+    height: 4vh;
+    outline: none;
+    background-color: #C4D4DF;
+    text-align: left;
+    border: 0;
+}
+
+.laptop_bottom_menu_title{
+    color: black;
+    font-weight: bold;
+    height: 3vh;
+    width: 100%;
+    margin: 1vh 1vh 1vh 0;
+    padding-left: 1vh;
+    border-bottom: 2px #0175FF solid;
+}
+
+.laptop_bottom_menu_list:hover{
+    border-left: 2px #0175FF solid;
+    background-color: #a7a7a7;
+}
+
+
+::-webkit-scrollbar {
+    width: 0.5vh;
+}
+
+::-webkit-scrollbar-track {
+    background: #f1f1f1; 
+}
+
+::-webkit-scrollbar-thumb {
+    background-color: #0175FF;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background-color: #0175FF;
+}
+
+.laptop_loading{
+	position: absolute;
+    width: 102vh;
+    height: 66vh;
+    left: 19vh;
+    top: 1vh;
+	margin: 3vh 0 0 0;	
+	z-index: 10;  
+    background: rgb(63,94,251);
+    background: radial-gradient(circle, rgba(63,94,251,1) 0%, rgba(61,10,20,1) 100%);
+    transition: all 11s;
+
+    -webkit-transition: background 11s ease-out;  
+    -moz-transition: background 11s ease-out;  
+    -o-transition: background 11s ease-out;  
+    transition: background 11s ease-out; 
+}
+
+.laptop_loading_circle {
+    margin: auto;
+    position: absolute;
+    margin-left: 49vh;
+    margin-top: 59vh;
+    font-size: 4vh;
+}

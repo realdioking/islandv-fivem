@@ -1,0 +1,162 @@
+.lifeinvader_bg {
+    width: 60vh;
+    margin: 0 auto;
+    position: absolute;
+    top: 35vh;    
+}
+
+.lifeinvader_top {
+    width: 100%;
+    background-color: #aa0101;
+    background-image: linear-gradient(to bottom, #c60101, #aa0101);
+    border-radius: 0.5vh 0.5vh 0 0;
+    border-style: solid;
+    border-width: 0.1vh 0.1vh 0.1vh 0.1vh;
+    border-color: #b72424;
+    padding: 0.7vh 0;
+    height: 7vh;
+    align-items: center;
+    border-bottom: 1vh solid rgba(0, 0, 0, 0.2);
+}
+
+.lifeinvader_content {
+    display: block;
+    background-color: #f7e5e5;
+    border-style: solid;
+    border-width: 0 0.1vh 0 0.1vh;
+    border-color: #b72424;
+    padding: 1vh;
+}
+
+.lifeinvader_title {
+    justify-content: center;
+    align-items: center;
+    font-size: 1.1vh;
+    color: #f5bfbf;
+    letter-spacing: 0.1vh;
+    text-transform: uppercase;
+    text-shadow: 0 0.05vw 0 rgba(0, 0, 0, 0.7);
+    font-weight: 600;
+}
+
+.lifeinvader_title_line {
+    border-left: 2px solid rgba(255, 255, 255, 0.7);
+    padding-left: 1vh;
+}
+
+.lifeinvader_label {
+    color: #fff !important;
+    font-size: 1.3vh;
+    font-weight: 800;
+    text-transform: uppercase;
+    margin-top: 0.5vh;
+}
+
+.lifeinvader_label_c {
+    color: #afc2d0 !important;
+    font-size: 1.3vh;
+    font-weight: 800;
+    text-transform: uppercase;
+    margin-top: 0.5vh;
+}
+
+.lifeinvader_footer {
+    background-color: #aa0101;
+    background-image: linear-gradient(to bottom, #c60101, #aa0101);
+    border-radius: 0 0 0.5vh 0.5vh;
+    padding: 1vh 0;
+    margin-left: auto;
+    border-style: solid;
+    border-width: 0 0.1vh 0.1vh 0.1vh;
+    border-color: #b72424;
+}
+
+.lifeinvader_footer a {
+    color: rgba(175, 194, 208, 0.8);
+    font-size: 1.3vh;
+    text-decoration: none;
+}
+
+.lifeinvader_footer a:hover {
+    color: rgba(175, 194, 208, 1);
+    font-size: 1.3vh;
+    text-decoration: none;
+}
+
+.lifeinvader_row:hover {
+    color: #fff;
+    background: rgba(0, 0, 0, 0.1);
+}
+
+.lifeinvader_btn {
+    width: 100%;
+    color: rgba(255, 255, 255, 0.7);
+    text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.25);
+    background-color: #363636;
+    background-image: linear-gradient(to bottom, #444444, #222222);
+    background-repeat: repeat-x;
+    border-color: rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.1) rgba(0, 0, 0, 0.25);
+    padding: 0.3vh;
+    margin: 1vh 0 0 0;
+}
+
+.lifeinvader_btn:active,
+.lifeinvader_btn:focus,
+.lifeinvader_btn.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
+
+.lifeinvader_btn:hover {
+    background: #4e4e4e;
+}
+
+.lifeinvader_pre_input {
+    padding: 1vh 0 0 0;
+}
+
+.lifeinvader_input {
+    background: #EBC2C2;
+    font-size: 1.2vh;
+    color: #A30002;
+    height: 2.5vh;
+    font-weight: 600;
+    padding: 1vh;
+    line-height: 1.48;
+    width: 100%;
+    outline: 0;
+    border: 0.1vh solid rgba(0, 0, 0, 0.1);
+}
+
+.lifeinvader_label_amount {
+    color: #afc2d0 !important;
+    font-size: 1.3vh;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.lifeinvader_info_l {
+    place-content: flex-start;
+    color: #A30002;
+    align-items: center;
+    font-size: 1.2vh;
+    font-weight: bold;
+}
+
+.lifeinvader_info_c {
+    color: #A30002;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.1vh;
+    font-weight: bold;
+}
+
+.lifeinvader_info_r {
+    place-content: flex-end;
+    color: #A30002;
+    align-items: center;
+    font-size: 1.3vh;
+    font-weight: bold;
+}

@@ -1,0 +1,124 @@
+/* KENNZEICHEN Component Styles */
+/* Diese CSS-Datei verwendet CSS-Variablen für Farben, die in den jeweiligen Faktions-CSS-Dateien definiert werden */
+
+.kennzeichen_comp_db_tile_titlebar {
+    display: flex;
+    color: rgba(255,255,255,0.6);
+    background: rgba(0, 0, 0, 0.5);
+    width: 100%;
+    height: 3.5vh;
+    font-size: 1.3vh;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+}
+
+.kennzeichen_search {
+    padding: 1vh 2vh;
+}
+
+.kennzeichen_search_warning {
+    background: rgba(199, 50, 50, 0.3);
+    font-size: 1.3vh;
+    padding: 1vh 1vh 1vh 1vh;
+    margin: 0 2vh 0 2vh;
+    border-radius: 0.2vh;
+    border: 0.1vh solid rgba(199, 50, 50, 0.2);
+    color: #bd5959;
+}
+
+.kennzeichen_search_input {
+    width: 100%;
+    color: var(--kennzeichen-primary-text, #4f99c3);
+    background: rgba(0, 0, 0, 0.3);
+    font-size: 1.2vh;
+    border-radius: 0.2vh;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    outline: 0;
+    height: 3vh;
+    padding: 1vh 2vh;
+}
+
+.kennzeichen_search_input:focus {
+    outline: 0;
+}
+
+.kennzeichen_search_input::placeholder {
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.kennzeichen_comp_content_max_search {
+    flex: 1;
+    min-height: 0;
+    overflow: scroll;
+    overflow-x: hidden;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE and Edge */
+}
+
+.kennzeichen_comp_content_max_search::-webkit-scrollbar {
+    display: none; /* Chrome, Safari, Opera */
+}
+
+.kennzeichen_result_item {
+    padding: 15px;
+    margin-bottom: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    transition: all 0.3s ease;
+}
+
+.kennzeichen_result_item:hover {
+    background: var(--kennzeichen-primary-light, rgba(27, 94, 133, 0.3));
+    border-color: var(--kennzeichen-primary-color, #1b5e85);
+}
+
+.kennzeichen_result_info {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.kennzeichen_result_plate {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1.1em;
+    font-weight: bold;
+    color: white;
+}
+
+.kennzeichen_result_plate i {
+    color: var(--kennzeichen-primary-text, #4f99c3);
+}
+
+.kennzeichen_plate_text {
+    color: var(--kennzeichen-primary-text, #4f99c3);
+    font-family: 'Courier New', monospace;
+    letter-spacing: 2px;
+}
+
+.kennzeichen_result_owner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: white;
+}
+
+.kennzeichen_owner_label {
+    font-weight: bold;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.kennzeichen_owner_value {
+    color: white;
+}
+
+.kennzeichen_result_id {
+    font-size: 0.9em;
+    color: rgba(255, 255, 255, 0.6);
+    font-style: italic;
+}

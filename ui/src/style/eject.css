@@ -1,0 +1,218 @@
+.seat {
+    background: rgba(210, 22, 22, 0.9);
+    border-radius: 50%;
+    font-size: 1.2vh;
+    cursor: pointer;
+    line-height: 1.7;
+    transition: 0.2s all ease-in-out;
+}
+
+.seat:hover {
+    background: rgba(210, 22, 22, 1.0);
+}
+
+.back {
+    background: rgba(210, 22, 22, 0.9);
+    border-radius: 0.5vh;
+    font-size: 1.2vh;
+    cursor: pointer;
+    line-height: 1.7;
+    transition: 0.2s;
+}
+
+.back:hover {
+    background: rgba(210, 22, 22, 1.0);
+}
+
+#VehicleSeat {
+    background-color: transparent;
+}
+
+.back {
+    display: flex;
+    height: 4vh;
+    width: 16vh;
+    position: absolute;
+    font-weight: bolder;
+    color: rgba(0, 0, 0, 0.6);
+    align-items: center;
+    text-align: center;
+}
+
+.back span {
+    width: 16vh;
+    text-align: center;
+}
+
+.car .back {
+    top: 4vh;
+    left: 8vh;
+}
+
+
+.bus .back {
+    top: 4vh;
+    left: 12.5vh;
+}
+
+.ov .back {
+    top: 4vh;
+    left: 12.5vh;
+}
+
+.car {
+    height: 78vh;
+    width: 37vh;
+    background-image: url(../assets/window/Eject/car.png);
+    background-repeat: no-repeat;
+    display: block;
+    position: absolute;
+    left: 50%;
+    margin-top: 10vh;
+    margin-left: -19.5vh;
+}
+
+.bus {
+    height: 86vh;
+    width: 38vh;
+    background-image: url(../assets/window/Eject/bus.png);
+    background-repeat: no-repeat;
+    display: none;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    margin-top: 10vh;
+    margin-left: -21.5vh;
+}
+
+.ov {
+    height: 55vh;
+    width: 38vh;
+    background-image: url(../assets/window/Eject/ov.png);
+    background-repeat: no-repeat;
+    display: none;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    margin-top: 10vh;
+    margin-left: -21.5vh;
+}
+
+.seat {
+    height: 7vh;
+    width: 7vh;
+}
+
+.car .seat.seat0 {
+    position: relative;
+    top: 27vh;
+    left: 19vh;
+}
+
+.car .seat.seat1 {
+    position: relative;
+    top: 31vh;
+    left: 6vh;
+}
+
+.car .seat.seat2 {
+    position: relative;
+    top: 24vh;
+    left: 19vh;
+}
+
+.ov .seat.seat0 {
+    position: relative;
+    top: 16vh;
+    left: 25vh;
+}
+
+.ov .seat.seat1 {
+    position: relative;
+    top: 20vh;
+    left: 9vh;
+}
+
+.ov .seat.seat2 {
+    position: relative;
+    top: 13vh;
+    left: 25vh;
+}
+
+.ov .seat.seat3 {
+    position: relative;
+    top: 17vh;
+    left: 9vh;
+}
+
+.ov .seat.seat4 {
+    position: relative;
+    top: 10vh;
+    left: 25vh;
+}
+
+.bus .seat.seat0 {
+    position: relative;
+    top: 17vh;
+    left: 25vh;
+}
+
+.bus .seat.seat1 {
+    position: relative;
+    top: 19vh;
+    left: 9vh;
+}
+
+.bus .seat.seat2 {
+    position: relative;
+    top: 12vh;
+    left: 25vh;
+}
+
+.bus .seat.seat3 {
+    position: relative;
+    top: 14vh;
+    left: 9vh;
+}
+
+.bus .seat.seat4 {
+    position: relative;
+    top: 7vh;
+    left: 25vh;
+}
+
+.bus .seat.seat5 {
+    position: relative;
+    top: 9vh;
+    left: 9vh;
+}
+
+.bus .seat.seat6 {
+    position: relative;
+    top: 2vh;
+    left: 25vh;
+}
+
+.bus .seat.seat7 {
+    position: relative;
+    top: 4vh;
+    left: 9vh;
+}
+
+.bus .seat.seat8 {
+    position: relative;
+    top: -3vh;
+    left: 25vh;
+}
+
+.bus .seat.seat9 {
+    position: relative;
+    top: -1vh;
+    left: 9vh;
+}
+
+.bus .seat.seat10 {
+    position: relative;
+    top: -8vh;
+    left: 25vh;
+}

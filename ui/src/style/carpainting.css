@@ -1,0 +1,1091 @@
+.mechanic_pos {
+  position: absolute;
+  top: 1vh;
+  right: 1vh;
+}
+
+.mechanic_nav {
+  padding: 1vh 0;
+  margin-bottom: 0;
+  list-style: none;
+}
+
+.mechanic_nav>li {
+  color: #afc2d0;
+  position: relative;
+  display: block;
+  cursor: pointer;
+  transition: 0.2s all ease;
+}
+
+.mechanic_nav>li>a {
+  display: block;
+  padding: 1vh 1.5vh;
+  font-size: 1.3vh;
+  font-weight: bold;
+  background: url(../assets/window/arrow-right.png);
+  background-repeat: no-repeat;
+  background-position: 95%;
+  background-size: 1.5vh;
+  border-bottom: 0.1vh solid rgba(0, 0, 0, 0.1);
+  transition: 0.2s all ease;
+}
+
+.mechanic_nav>li>a:hover {
+  padding-left: 2vh;
+  background: rgba(0, 0, 0, 0.2) url(../assets/window/arrow-right.png);
+  background-repeat: no-repeat;
+  background-position: 95%;
+  background-size: 1.5vh;
+  border-bottom: 0.1vh solid rgba(0, 0, 0, 0.1);
+  transition: 0.2s all ease;
+}
+
+.mechanic_title {
+  display: flex;
+  flex-direction: column;
+  background: #4f6c82;
+  background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+  padding: 0.8vh;
+  color: rgba(255, 255, 255, 0.8);
+  letter-spacing: 0.1vh;
+  font-weight: 600;
+  font-size: 1.2vh;
+  overflow: hidden;
+  justify-content: center;
+  align-items: center;
+  border-radius: .5vh .5vh 0 0;
+  border-style: solid;
+  border-width: .1vh .1vh .1vh .1vh;
+  border-color: rgba(0, 0, 0, 0.2);
+}
+
+.mechanic_title_sub {
+  font-size: 1.2vh;
+  margin-bottom: 0;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.mechanic_headline {
+  background-color: rgba(38, 40, 47, 0.9);
+  background-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.5) 110%);
+  padding: 1vh 0 1vh 2vh;
+  border-radius: 0.5vh;
+  text-align: center;
+  font-weight: 600;
+}
+
+.mechanic_content {
+  padding: 0 2vh 2vh 2vh;
+  overflow: hidden;
+  overflow-y: auto;
+  max-height: 70vh;
+  border-radius: 0 0 .5vh .5vh;
+  border-style: solid;
+  border-width: 0 .1vh .1vh .1vh;
+  border-color: rgba(0, 0, 0, 0.2);
+}
+
+.mechanic_content_title {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.2);
+  color: #afc2d0;
+  font-weight: bold;
+  font-size: 1.1vh;
+  margin: 1vh 0 0.5vh 0;
+  padding: 0.5vh;
+  border-radius: 0.5vh;
+  border-bottom: 0.1vh solid rgba(0, 0, 0, 0.1);
+}
+
+.mechanic_selection {
+  text-align: center;
+  padding: 0.5vh;
+  color: #fff;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.mechanic_small {
+  color: #5783a2;
+}
+
+.mechanic_icon_size_menu {
+  font-size: 1vh;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.mechanic_cat {
+  padding: 1vh 0.5vh;
+  font-size: 1.5vh;
+  color: #fff;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.mechanic_value {
+  padding: 1vh 0.5vh;
+  font-size: 1.5vh;
+  color: #5783a2;
+  text-transform: uppercase;
+}
+
+.mechanic_sidebar {
+  margin-bottom: 0.5vh;
+  background-color: rgba(38, 40, 47, 0.9);
+  border-radius: 0.9vh;
+}
+
+.mechanic_top_turn_text {
+  font-size: 1.3vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #afc2d0;
+}
+
+.mechanic_top_arrow_l {
+  background: #4f6c82;
+  padding: 1vh;
+  border-radius: 0.5vh;
+  cursor: pointer;
+}
+
+.mechanic_top_arrow_r {
+  background: #4f6c82;
+  padding: 1vh;
+  border-radius: 0.5vh;
+  cursor: pointer;
+}
+
+.mechanic_side_arrow_l {
+  background: #4f6c82;
+  border-radius: 0.5vh;
+  cursor: pointer;
+}
+
+.mechanic_side_arrow_r {
+  background: #4f6c82;
+  border-radius: 0.5vh;
+  cursor: pointer;
+}
+
+.mechanic_side_desc {
+  display: flex;
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: bold;
+  font-size: 1.2vh;
+  justify-content: left;
+  padding-left: 2vh;
+  align-items: center;
+}
+
+.mechanic_side_value {
+  display: flex;
+  color: #7ca258;
+  font-weight: bold;
+  font-size: 1.2vh;
+  align-items: center;
+  justify-content: center;
+}
+
+.mechanic_side_selection {
+  display: flex;
+  font-size: 1vh;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.mechanic_price {
+  align-items: center;
+  background: rgba(38, 40, 47, 0.9);
+  color: #afc2d0;
+  font-weight: bold;
+  font-size: 1.1vh;
+  margin: 0.5vh 0;
+  padding: 0.5vh;
+  border-radius: 0.5vh;
+  border-style: solid;
+  border-width: .1vh .1vh .1vh .1vh;
+  border-color: rgba(0, 0, 0, 0.2);
+}
+
+.mechanic_price_l {
+  padding-left: 0.5vh;
+}
+
+.mechanic_price_r {
+  align-items: center;
+  padding-right: 0.5vh;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.mechanic_price_icon {
+  font-weight: bold;
+  color: #42794e;
+  font-size: 1.1vh;
+  padding-right: 0.5vh;
+}
+
+.mechanic_btn {
+  color: #d4ecbe;
+  font-size: 1.1vh;
+  background-color: #7ca258;
+  border: 0.2vh solid rgba(0, 0, 0, 0.1);
+  width: 100%;
+  padding: 0.5vh;
+  border-radius: 0.5vh;
+  font-weight: bold;
+  letter-spacing: 0.2vh;
+  transition: 0.5s all ease;
+}
+
+.mechanic_btn:active,
+.mechanic_btn:focus,
+.mechanic_btn.active {
+  background-image: none;
+  outline: 0;
+  -webkit-box-shadow: none;
+  box-shadow: none;
+}
+
+.mechanic_btn:hover {
+  background-color: #86b758;
+  color: #d4ecbe;
+  padding-left: 2vh;
+}
+
+.mechanic_tiny_icon {
+  height: 1.2vh;
+}
+
+span.step {
+  background: #4f6c82;
+  background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+  border-radius: 1vh;
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: bold;
+  line-height: 1.6em;
+  margin-right: 0.5vh;
+  text-align: center;
+  padding: 0.5vh 1.5vh;
+}
+
+input[type="radio"] {
+  display: none;
+}
+
+input[type="radio"]:checked+span:after {
+  opacity: 1;
+}
+
+input[type=range] {
+  background: rgba(26, 27, 31, 0.5);
+  -webkit-appearance: none;
+  vertical-align: middle;
+  padding: 0 0.5vh;
+  margin: 0.5vh 0;
+  height: 2vh;
+  border: 0.2vh dashed rgba(61, 91, 113, 0.8);
+  border-radius: 0.9vh;
+  width: 100%;
+  color: #fff;
+  outline: 0;
+}
+
+input[type=range] {
+  height: 3vh;
+  -webkit-appearance: none;
+  margin: 0.5vh 0;
+  width: 100%;
+}
+
+input[type=range]:focus {
+  outline: none;
+}
+
+input[type=range]::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 1.6vh;
+  cursor: pointer;
+  animate: 0.2s;
+  background: #4f6c82;
+  border-radius: 0.5vh;
+  border: 0.1vh solid #000000;
+}
+
+input[type=range]::-webkit-slider-thumb {
+  box-shadow: none;
+  border: 0;
+  height: 2.1vh;
+  width: 1vw;
+  border-radius: 0.5vh;
+  background: #afc2d0;
+  cursor: pointer;
+  -webkit-appearance: none;
+  margin-top: -0.3vh;
+}
+
+input[type=range]:focus::-webkit-slider-runnable-track {
+  background: #4f6c82;
+}
+
+.mechanic_content::-webkit-scrollbar-track {
+  background: rgba(49, 51, 58, 0.8);
+  transition: all 0.5s ease
+}
+
+.mechanic_content::-webkit-scrollbar {
+  width: 0.8vh;
+}
+
+.mechanic_content::-webkit-scrollbar-thumb {
+  background: #4f6c82;
+  transition: all 0.5s ease
+}
+
+.mechanic_content::-webkit-scrollbar-thumb:hover {
+  background-color: #afc2d0;
+  transition: all 0.5s ease
+}
+
+.mechanic_btn_null {
+  display: flex;
+  width: 2vh;
+  height: 2vh;
+  border: 0;
+  outline: 0;
+  align-items: center;
+  justify-content: center;
+  transition: 0.2s all ease;
+}
+
+.mechanic_btn_null:active,
+.mechanic_btn_null:focus,
+.mechanic_btn_null.active {
+  background-image: none;
+  outline: 0;
+  -webkit-box-shadow: none;
+  box-shadow: none;
+}
+
+.mechanic_btn_null:hover {
+  background: #557892;
+}
+
+.mechanic_btn_null_menu {
+  display: flex;
+  width: 3vh;
+  height: 3vh;
+  border: 0;
+  outline: 0;
+  align-items: center;
+  justify-content: center;
+  transition: 0.2s all ease;
+}
+
+.mechanic_btn_null_menu:active,
+.mechanic_btn_null_menu:focus,
+.mechanic_btn_null_menu.active {
+  background-image: none;
+  outline: 0;
+  -webkit-box-shadow: none;
+  box-shadow: none;
+}
+
+.mechanic_btn_null_menu:hover {
+  background: #557892;
+}
+
+.mechanic_center {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Color Button */
+
+.mechanic_btn_pre {
+  display: flex;
+  width: 100%;
+  margin: 1vh 0;
+  flex-flow: wrap;
+  justify-content: center;
+  align-items: center;
+}
+
+.mechanic_btn_color {
+  display: flex;
+  width: 2vh;
+  height: 2vh;
+  margin: 0.5vh 0.6vh;
+  border: 0;
+  outline: 0;
+  align-items: center;
+  justify-content: center;
+  transition: 0.2s all ease;
+  opacity: 0.7;
+  border-radius: 0.3vh;
+}
+
+.mechanic_btn_color:active,
+.mechanic_btn_color:focus,
+.mechanic_btn_color.active {
+  background-image: none;
+  outline: 0;
+  -webkit-box-shadow: none;
+  box-shadow: none;
+}
+
+.mechanic_btn_color:hover {
+  opacity: 1.0;
+}
+
+/* Colors */
+
+.mechanic_c0 {
+  background: #0d1116;
+}
+
+.mechanic_c1 {
+  background: #1c1d21;
+}
+
+.mechanic_c2 {
+  background: #32383d;
+}
+
+.mechanic_c3 {
+  background: #454b4f;
+}
+
+.mechanic_c4 {
+  background: #999da0;
+}
+
+.mechanic_c5 {
+  background: #c2c4c6;
+}
+
+.mechanic_c6 {
+  background: #979a97;
+}
+
+.mechanic_c7 {
+  background: #637380;
+}
+
+.mechanic_c8 {
+  background: #63625c;
+}
+
+.mechanic_c9 {
+  background: #3c3f47;
+}
+
+.mechanic_c10 {
+  background: #444e54;
+}
+
+.mechanic_c11 {
+  background: #1d2129;
+}
+
+.mechanic_c12 {
+  background: #13181f;
+}
+
+.mechanic_c13 {
+  background: #26282a;
+}
+
+.mechanic_c14 {
+  background: #515554;
+}
+
+.mechanic_c15 {
+  background: #151921;
+}
+
+.mechanic_c16 {
+  background: #1e2429;
+}
+
+.mechanic_c17 {
+  background: #333a3c;
+}
+
+.mechanic_c18 {
+  background: #8c9095;
+}
+
+.mechanic_c19 {
+  background: #39434d;
+}
+
+.mechanic_c20 {
+  background: #506272;
+}
+
+.mechanic_c21 {
+  background: #1e232f;
+}
+
+.mechanic_c22 {
+  background: #363a3f;
+}
+
+.mechanic_c23 {
+  background: #a0a199;
+}
+
+.mechanic_c24 {
+  background: #d3d3d3;
+}
+
+.mechanic_c25 {
+  background: #b7bfca;
+}
+
+.mechanic_c26 {
+  background: #778794;
+}
+
+.mechanic_c27 {
+  background: #c00e1a;
+}
+
+.mechanic_c28 {
+  background: #da1918;
+}
+
+.mechanic_c29 {
+  background: #b6111b;
+}
+
+.mechanic_c30 {
+  background: #a51e23;
+}
+
+.mechanic_c31 {
+  background: #7b1a22;
+}
+
+.mechanic_c32 {
+  background: #8e1b1f;
+}
+
+.mechanic_c33 {
+  background: #6f1818;
+}
+
+.mechanic_c34 {
+  background: #49111d;
+}
+
+.mechanic_c35 {
+  background: #b60f25;
+}
+
+.mechanic_c36 {
+  background: #d44a17;
+}
+
+.mechanic_c37 {
+  background: #c2944f;
+}
+
+.mechanic_c38 {
+  background: #f78616;
+}
+
+.mechanic_c39 {
+  background: #cf1f21;
+}
+
+.mechanic_c40 {
+  background: #732021;
+}
+
+.mechanic_c41 {
+  background: #f27d20;
+}
+
+.mechanic_c42 {
+  background: #ffc91f;
+}
+
+.mechanic_c43 {
+  background: #9c1016;
+}
+
+.mechanic_c44 {
+  background: #de0f18;
+}
+
+.mechanic_c45 {
+  background: #8f1e17;
+}
+
+.mechanic_c46 {
+  background: #a94744;
+}
+
+.mechanic_c47 {
+  background: #b16c51;
+}
+
+.mechanic_c48 {
+  background: #371c25;
+}
+
+.mechanic_c49 {
+  background: #132428;
+}
+
+.mechanic_c50 {
+  background: #122e2b;
+}
+
+.mechanic_c51 {
+  background: #12383c;
+}
+
+.mechanic_c52 {
+  background: #31423f;
+}
+
+.mechanic_c53 {
+  background: #155c2d;
+}
+
+.mechanic_c54 {
+  background: #1b6770;
+}
+
+.mechanic_c55 {
+  background: #66b81f;
+}
+
+.mechanic_c56 {
+  background: #22383e;
+}
+
+.mechanic_c57 {
+  background: #1d5a3f;
+}
+
+.mechanic_c58 {
+  background: #2d423f;
+}
+
+.mechanic_c59 {
+  background: #45594b;
+}
+
+.mechanic_c60 {
+  background: #65867f;
+}
+
+.mechanic_c61 {
+  background: #222e46;
+}
+
+.mechanic_c62 {
+  background: #233155;
+}
+
+.mechanic_c63 {
+  background: #304c7e;
+}
+
+.mechanic_c64 {
+  background: #47578f;
+}
+
+.mechanic_c65 {
+  background: #637ba7;
+}
+
+.mechanic_c66 {
+  background: #394762;
+}
+
+.mechanic_c67 {
+  background: #d6e7f1;
+}
+
+.mechanic_c68 {
+  background: #76afbe;
+}
+
+.mechanic_c69 {
+  background: #345e72;
+}
+
+.mechanic_c70 {
+  background: #0b9cf1;
+}
+
+.mechanic_c71 {
+  background: #2f2d52;
+}
+
+.mechanic_c72 {
+  background: #282c4d;
+}
+
+.mechanic_c73 {
+  background: #2354a1;
+}
+
+.mechanic_c74 {
+  background: #6ea3c6;
+}
+
+.mechanic_c75 {
+  background: #112552;
+}
+
+.mechanic_c76 {
+  background: #1b203e;
+}
+
+.mechanic_c77 {
+  background: #275190;
+}
+
+.mechanic_c78 {
+  background: #608592;
+}
+
+.mechanic_c79 {
+  background: #2446a8;
+}
+
+.mechanic_c80 {
+  background: #4271e1;
+}
+
+.mechanic_c81 {
+  background: #3b39e0;
+}
+
+.mechanic_c82 {
+  background: #1f2852;
+}
+
+.mechanic_c83 {
+  background: #253aa7;
+}
+
+.mechanic_c84 {
+  background: #1c3551;
+}
+
+.mechanic_c85 {
+  background: #4c5f81;
+}
+
+.mechanic_c86 {
+  background: #58688e;
+}
+
+.mechanic_c87 {
+  background: #74b5d8;
+}
+
+.mechanic_c88 {
+  background: #ffcf20;
+}
+
+.mechanic_c89 {
+  background: #fbe212;
+}
+
+.mechanic_c90 {
+  background: #916532;
+}
+
+.mechanic_c91 {
+  background: #e0e13d;
+}
+
+.mechanic_c92 {
+  background: #98d223;
+}
+
+.mechanic_c93 {
+  background: #9b8c78;
+}
+
+.mechanic_c94 {
+  background: #503218;
+}
+
+.mechanic_c95 {
+  background: #473f2b;
+}
+
+.mechanic_c96 {
+  background: #221b19;
+}
+
+.mechanic_c97 {
+  background: #653f23;
+}
+
+.mechanic_c98 {
+  background: #775c3e;
+}
+
+.mechanic_c99 {
+  background: #ac9975;
+}
+
+.mechanic_c100 {
+  background: #6c6b4b;
+}
+
+.mechanic_c101 {
+  background: #402e2b;
+}
+
+.mechanic_c102 {
+  background: #a4965f;
+}
+
+.mechanic_c103 {
+  background: #46231a;
+}
+
+.mechanic_c104 {
+  background: #752b19;
+}
+
+.mechanic_c105 {
+  background: #bfae7b;
+}
+
+.mechanic_c106 {
+  background: #dfd5b2;
+}
+
+.mechanic_c107 {
+  background: #f7edd5;
+}
+
+.mechanic_c108 {
+  background: #3a2a1b;
+}
+
+.mechanic_c109 {
+  background: #785f33;
+}
+
+.mechanic_c110 {
+  background: #b5a079;
+}
+
+.mechanic_c111 {
+  background: #fffff6;
+}
+
+.mechanic_c112 {
+  background: #eaeaea;
+}
+
+.mechanic_c113 {
+  background: #b0ab94;
+}
+
+.mechanic_c114 {
+  background: #453831;
+}
+
+.mechanic_c115 {
+  background: #2a282b;
+}
+
+.mechanic_c116 {
+  background: #726c57;
+}
+
+.mechanic_c117 {
+  background: #6a747c;
+}
+
+.mechanic_c118 {
+  background: #354158;
+}
+
+.mechanic_c119 {
+  background: #9ba0a8;
+}
+
+.mechanic_c120 {
+  background: #5870a1;
+}
+
+.mechanic_c121 {
+  background: #eae6de;
+}
+
+.mechanic_c122 {
+  background: #dfddd0;
+}
+
+.mechanic_c123 {
+  background: #f2ad2e;
+}
+
+.mechanic_c124 {
+  background: #f9a458;
+}
+
+.mechanic_c125 {
+  background: #83c566;
+}
+
+.mechanic_c126 {
+  background: #f1cc40;
+}
+
+.mechanic_c127 {
+  background: #4cc3da;
+}
+
+.mechanic_c128 {
+  background: #4e6443;
+}
+
+.mechanic_c129 {
+  background: #bcac8f;
+}
+
+.mechanic_c130 {
+  background: #f8b658;
+}
+
+.mechanic_c131 {
+  background: #fcf9f1;
+}
+
+.mechanic_c132 {
+  background: #fffffb;
+}
+
+.mechanic_c133 {
+  background: #81844c;
+}
+
+.mechanic_c134 {
+  background: #ffffff;
+}
+
+.mechanic_c135 {
+  background: #f21f99;
+}
+
+.mechanic_c136 {
+  background: #fdd6cd;
+}
+
+.mechanic_c137 {
+  background: #df5891;
+}
+
+.mechanic_c138 {
+  background: #f6ae20;
+}
+
+.mechanic_c139 {
+  background: #b0ee6e;
+}
+
+.mechanic_c140 {
+  background: #08e9fa;
+}
+
+.mechanic_c141 {
+  background: #0a0c17;
+}
+
+.mechanic_c142 {
+  background: #0c0d18;
+}
+
+.mechanic_c143 {
+  background: #0e0d14;
+}
+
+.mechanic_c144 {
+  background: #9f9e8a;
+}
+
+.mechanic_c145 {
+  background: #621276;
+}
+
+.mechanic_c146 {
+  background: #0b1421;
+}
+
+.mechanic_c147 {
+  background: #11141a;
+}
+
+.mechanic_c148 {
+  background: #6b1f7b;
+}
+
+.mechanic_c149 {
+  background: #1e1d22;
+}
+
+.mechanic_c150 {
+  background: #bc1917;
+}
+
+.mechanic_c151 {
+  background: #2d362a;
+}
+
+.mechanic_c152 {
+  background: #696748;
+}
+
+.mechanic_c153 {
+  background: #7a6c55;
+}
+
+.mechanic_c154 {
+  background: #c3b492;
+}
+
+.mechanic_c155 {
+  background: #5a6352;
+}
+
+.mechanic_c156 {
+  background: #81827f;
+}
+
+.mechanic_c157 {
+  background: #afd6e4;
+}
+
+.mechanic_c158 {
+  background: #7a6440;
+}
+
+.mechanic_c159 {
+  background: #7f6a48;
+}
+
+.mechanic_c {
+  background: #0000ff;
+}

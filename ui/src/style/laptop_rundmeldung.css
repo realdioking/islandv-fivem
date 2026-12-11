@@ -1,0 +1,198 @@
+/* RUNDMELDUNG Component Styles */
+/* Diese CSS-Datei verwendet CSS-Variablen für Farben, die in den jeweiligen Faktions-CSS-Dateien definiert werden */
+
+.rundmeldung_comp_db_tile_titlebar {
+    display: flex;
+    color: rgba(255,255,255,0.6);
+    background: rgba(0, 0, 0, 0.5);
+    width: 100%;
+    height: 3.5vh;
+    font-size: 1.3vh;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+}
+
+.rundmeldung_input_container {
+    display: flex;
+    gap: 10px;
+    padding: 1vh 2vh;
+}
+
+.rundmeldung_input {
+    flex: 1;
+    color: var(--notification-primary-text, #4f99c3);
+    background: rgba(0, 0, 0, 0.3);
+    font-size: 1.2vh;
+    border-radius: 0.2vh;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    outline: 0;
+    height: 3vh;
+    padding: 1vh 2vh;
+}
+
+.rundmeldung_input:focus {
+    outline: 0;
+}
+
+.rundmeldung_input::placeholder {
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.rundmeldung_send_btn {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.1vh;
+    color: #71bd7a;
+    outline: 0;
+    border-radius: 0.5vh;
+    background: rgba(80, 199, 50, 0.3);
+    padding: 0 0.5vh;
+    text-transform: uppercase;
+    letter-spacing: 0.05vh;
+    border: 0.2vh solid rgba(183, 199, 50, 0.2);
+    box-shadow: none;
+    transition: all 0.5s ease;
+    white-space: nowrap;
+}
+
+.rundmeldung_send_btn:focus,
+.rundmeldung_send_btn.focus {
+    background: rgba(183, 199, 50, 0.4);
+    outline: 0;
+}
+
+.rundmeldung_send_btn:hover:not(:disabled) {
+    background: rgba(80, 199, 50, 0.4);
+}
+
+.rundmeldung_send_btn:disabled {
+    background: rgba(199, 50, 50, 0.2);
+    color: rgba(189, 113, 113, 0.5);
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.rundmeldung_send_btn i {
+    margin-right: 0.5vh;
+}
+
+/* Sperrzone Styles */
+.rundmeldung_zone_container {
+    display: flex;
+    gap: 10px;
+    padding: 1vh 2vh;
+    flex-wrap: wrap;
+}
+
+.rundmeldung_zone_input {
+    flex: 1;
+    min-width: 150px;
+    color: var(--notification-primary-text, #4f99c3);
+    background: rgba(0, 0, 0, 0.3);
+    font-size: 1.2vh;
+    border-radius: 0.2vh;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    outline: 0;
+    height: 3vh;
+    padding: 1vh 2vh;
+}
+
+.rundmeldung_zone_input:focus {
+    outline: 0;
+}
+
+.rundmeldung_zone_input::placeholder {
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.rundmeldung_zone_btn_create {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.1vh;
+    color: #71bd7a;
+    outline: 0;
+    border-radius: 0.5vh;
+    background: rgba(80, 199, 50, 0.3);
+    padding: 0 1.5vh;
+    text-transform: uppercase;
+    letter-spacing: 0.05vh;
+    border: 0.2vh solid rgba(183, 199, 50, 0.2);
+    box-shadow: none;
+    transition: all 0.5s ease;
+    white-space: nowrap;
+    height: 3vh;
+}
+
+.rundmeldung_zone_btn_create:hover {
+    background: rgba(80, 199, 50, 0.4);
+}
+
+.rundmeldung_zones_list {
+    padding: 1vh 2vh;
+    max-height: 40vh;
+    overflow-y: auto;
+}
+
+.rundmeldung_zones_empty {
+    color: rgba(255, 255, 255, 0.5);
+    text-align: center;
+    padding: 2vh;
+    font-size: 1.2vh;
+}
+
+.rundmeldung_zone_item {
+    display: flex;
+    align-items: center;
+    gap: 1vh;
+    padding: 1vh;
+    margin-bottom: 0.5vh;
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 0.3vh;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.rundmeldung_zone_item_name {
+    flex: 1;
+    color: var(--notification-primary-text, #4f99c3);
+    font-size: 1.2vh;
+    font-weight: bold;
+}
+
+.rundmeldung_zone_item_radius {
+    flex: 1;
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 1.1vh;
+}
+
+.rundmeldung_zone_item_creator {
+    flex: 1.5;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 1.1vh;
+}
+
+.rundmeldung_zone_btn_cancel {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 1vh;
+    color: #d9534f;
+    outline: 0;
+    border-radius: 0.5vh;
+    background: rgba(217, 83, 79, 0.3);
+    padding: 0.5vh 1vh;
+    text-transform: uppercase;
+    letter-spacing: 0.05vh;
+    border: 0.2vh solid rgba(217, 83, 79, 0.2);
+    box-shadow: none;
+    transition: all 0.5s ease;
+    white-space: nowrap;
+}
+
+.rundmeldung_zone_btn_cancel:hover {
+    background: rgba(217, 83, 79, 0.4);
+}

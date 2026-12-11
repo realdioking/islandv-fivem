@@ -1,0 +1,409 @@
+/* Zentrale CSS-Datei für die Akte-Komponente (Personensuche) */
+
+.akte_comp_content_max_search {
+    flex: 1;
+    min-height: 0;
+    overflow: scroll;
+    overflow-x: hidden;
+}
+
+/* Zentral: Detail-Bereich (AKTE/LSPD-inline) – feste Höhe bis Oberkante lap_laptop_bottom_bar, scrollbar */
+.akte_comp_content_max_detail {
+    height: calc(66vh - 4vh - 3vh - 3.5vh - 4vh);
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.akte_comp_content_max_case {
+    flex: 1;
+    min-height: 0;
+    overflow: scroll;
+    overflow-x: hidden;
+}
+
+.akte_comp_db_tile_titlebar {
+    display: flex;
+    color: rgba(255,255,255,0.6);
+    background: rgba(0, 0, 0, 0.5);
+    width: 100%;
+    height: 3.5vh;
+    font-size: 1.3vh;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+}
+
+.akte_comp_db_tile_titlebar_c {
+    padding: 0 0 0 4vh;
+}
+
+.akte_comp_db_tile_titlebar_r {
+    padding: 0 4vh;
+}
+
+.akte_comp_db_tile_titlebar_rb {
+    font-size: 1.1vh;
+    color: #71bd7a;
+    outline: 0;
+    border-radius: 0.5vh;
+    background: rgba(183, 199, 50, 0.3);
+    padding: 0 3vh;
+    text-transform: uppercase;
+    letter-spacing: 0.07vw;
+    border: 0.2vh solid rgba(183, 199, 50, 0.2);
+    box-shadow: none;
+}
+
+.akte_comp_db_tile_titlebar_rb:focus,
+.akte_comp_db_tile_titlebar_rb.focus {
+    background: rgba(183, 199, 50, 0.4);
+    outline: 0;
+}
+
+.akte_comp_db_tile_titlebar_rb:hover {
+    background: rgba(183, 199, 50, 0.4);
+    transition: all 0.5s ease;
+}
+
+.akte_search {
+    padding: 1vh 2vh;
+}
+
+.akte_search_input {
+    width: 100%;
+    color: #4f99c3;
+    background: rgba(0, 0, 0, 0.3);
+    font-size: 1.2vh;
+    border-radius: 0.2vh;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    outline: 0;
+    height: 3vh;
+    padding: 1vh 2vh;
+}
+
+.akte_search_warning {
+    background: rgba(199, 50, 50, 0.3);
+    font-size: 1.3vh;
+    padding: 1vh 1vh 1vh 2vh;
+    margin: 0 1vh 0 2vh;
+    border-radius: 0.2vh;
+    border: 0.1vh solid rgba(199, 50, 50, 0.2);
+    color: #bd5959;
+}
+
+.akte_search_result {
+    width: 100%;
+    background: rgba(0, 0, 0, 0.2);
+    font-size: 1.2vh;
+    padding: 1vh 1vh 1vh 2vh;
+    border-radius: 0.2vh;
+    border: 0.1vh solid rgba(0, 0, 0, 0.1);
+    color: rgba(255,255,255,0.7);
+    text-align: left;
+    margin: 0 1vh;    
+}
+
+.akte_details_sub_first {
+    background: rgba(0, 0, 0, 0.2);
+    font-size: 1.4vh;
+    padding: 1vh 1vh 1vh 2vh;
+    margin: 1vh 1vh 0 1vh;
+    border-radius: 0.2vh 0.2vh 0 0;
+}
+
+.akte_details_sub {
+    background: rgba(0, 0, 0, 0.2);
+    font-size: 1.4vh;
+    padding: 1vh 1vh 1vh 2vh;
+    margin: 0 1vh 0 1vh;
+}
+
+.akte_details_sub_last {
+    background: rgba(0, 0, 0, 0.2);
+    font-size: 1.2vh;
+    padding: 1vh 1vh 1vh 2vh;
+    margin: 0 1vh 1vh 1vh;
+    border-radius: 0 0 0.2vh 0.2vh;
+}
+
+.akte_detail_left {
+    color: #4f99c3;
+    font-size: 1.2vh;
+    font-weight: bold;
+}
+
+.akte_detail_right {
+    font-size: 1.2vh;
+    padding-right: 2vh;
+}
+
+.akte_detail_input_small {
+    color: #4f99c3;
+    background: rgba(0, 0, 0, 0.3);
+    font-size: 1.2vh;
+    border-radius: 0.2vh;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    outline: 0;
+    height: 3vh;
+    padding: 1vh 2vh;
+    text-align: right;
+}
+
+.akte_detail_textarea {
+    color: #4f99c3;
+    background: rgba(0, 0, 0, 0.3);
+    font-size: 1.2vh;
+    border-radius: 0.2vh;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    outline: 0;
+    padding: 1vh 2vh;
+    width: 45vh;
+    height: 8vh;
+}
+
+.akte_detail_yes {
+    color: #489269;
+}
+
+.akte_detail_no {
+    color: #924848;
+}
+
+.akte_detail_crimes {
+    display: flex;
+    color: #4f99c3;
+    background: rgba(0, 0, 0, 0.5);
+    height: 4vh;
+    font-size: 1.3vh;
+    margin: 1vh;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+    border-radius: 0.2vh;
+}
+
+.akte_detail_crime_clear {
+    color: #71bd7a;
+    background: rgba(183, 199, 50, 0.3);
+    font-size: 1.2vh;
+    padding: 1vh 1vh 1vh 2vh;
+    margin: 1vh;
+    border-radius: 0.2vh;
+    border: 0.1vh solid rgba(183, 199, 50, 0.2);
+}
+
+.akte_detail_crime_1 {
+    padding-right: 5vh;
+}
+
+.akte_detail_crime_2 {
+    padding: 0 3vh;
+}
+
+.akte_detail_crime_3 {
+    padding: 0 3vh;
+}
+
+.akte_detail_crime_4 {
+    padding: 0 1vh;
+    justify-content: center;
+    display: flex;
+    align-items: center;
+}
+
+.akte_detail_crime_del {
+    color: #924848;
+    font-weight: bold;
+}
+
+.akte_detail_overall {
+    color: #4f99c3;
+    background: rgba(0, 0, 0, 0.5);
+    height: 5vh;
+    font-size: 1.3vh;
+    margin: 1vh;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+    border-radius: 0.2vh;
+}
+
+.akte_detail_overall_stats {
+    padding: 0 5vh 0 2vh;
+}
+
+.akte_detail_overall_money {
+    padding: 0 3vh;
+}
+
+.akte_detail_overall_he {
+    padding: 0 3vh;
+}
+
+.akte_crime_add_btn {
+    font-size: 1.1vh;
+    color: #bd7171;
+    outline: 0;
+    border-radius: 0.5vh;
+    background: rgba(199, 50, 50, 0.3);
+    padding: 0 3vh;
+    text-transform: uppercase;
+    letter-spacing: 0.07vw;
+    border: 0.2vh solid rgba(199, 50, 50, 0.2);
+    box-shadow: none;
+    margin-right: 2vh;
+}
+
+.akte_crime_add_btn:focus,
+.akte_crime_add_btn.focus {
+    background: rgba(199, 50, 50, 0.4);
+    outline: 0;
+}
+
+.akte_crime_add_btn:hover {
+    background: rgba(199, 50, 50, 0.3);
+    transition: all 0.5s ease;
+}
+
+.akte_case_main {
+    display: flex;
+    font-size: 1.6vh;
+    padding: 0;
+    margin: 0;
+    height: 100%;
+}
+
+.akte_case_left {
+    background: rgba(0, 0, 0, 0.3);
+    padding: 1vh 2vh;
+}
+
+.akte_case_right {
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.akte_case_cat_back:before {
+    font-family: 'Font Awesome 5 Free';
+    content: "\f053";
+    padding-right: 1vh;
+}
+
+.akte_case_cat {
+    display: flex;
+    font-size: 1.3vh;
+    color: #4f99c3;
+    border-bottom: 0.1vh dashed rgba(255, 255, 255, 0.1);
+    font-weight: bold;
+    text-transform: uppercase;
+    padding: 1vh 2vh;
+}
+
+.akte_case_sub:before {
+    font-family: 'Font Awesome 5 Free';
+    content: "\f30b";
+    padding-right: 1vh;
+}
+
+.akte_case_sub {
+    display: flex;
+    font-size: 1.2vh;
+    color: #4f99c3;
+    font-weight: bold;
+    text-transform: uppercase;
+    padding: 1vh 1vh 1vh 2vh;
+}
+
+.akte_case_btn_spacer {
+    margin: 0 1vh;
+}
+
+.akte_case_list {
+    display: flex;
+    background: rgba(0, 0, 0, 0.2);
+    font-size: 1.2vh;
+    padding: 1vh;
+    margin: 1vh 1vh 1vh 2vh;
+    border-radius: 0.2vh;
+    border: 0.1vh solid rgba(0, 0, 0, 0.1);
+}
+
+.akte_case_list_l {
+    padding: 0 1vh;
+}
+
+.akte_case_list_r {
+    padding: 0 1vh;
+}
+
+.akte_case_footer {
+    display: flex;
+    color: #4f99c3;
+    background: rgba(0, 0, 0, 0.5);
+    width: 100%;
+    height: 4vh;
+    font-size: 1.3vh;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+}
+
+.akte_emergency_btn_green {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.1vh;
+    color: #71bd7a;
+    outline: 0;
+    border-radius: 0.5vh;
+    background: rgba(80, 199, 50, 0.3);
+    padding: 0 0.5vh;
+    text-transform: uppercase;
+    letter-spacing: 0.05vh;
+    border: 0.2vh solid rgba(183, 199, 50, 0.2);
+    box-shadow: none;
+}
+
+.akte_emergency_btn_green:focus,
+.akte_emergency_btn_green.focus {
+    background: rgba(183, 199, 50, 0.4);
+    outline: 0;
+}
+
+.akte_emergency_btn_green:hover {
+    background: rgba(80, 199, 50, 0.4);
+    transition: all 0.5s ease;
+}
+
+.akte_emergency_btn_red {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.1vh;
+    color: #bd7171;
+    outline: 0;
+    border-radius: 0.5vh;
+    background: rgba(199, 50, 50, 0.3);
+    padding: 0 0.5vh;
+    text-transform: uppercase;
+    letter-spacing: 0.05vh;
+    border: 0.2vh solid rgba(199, 50, 50, 0.2);
+    box-shadow: none;
+}
+
+.akte_emergency_btn_red:focus,
+.akte_emergency_btn_red.focus {
+    background: rgba(199, 50, 50, 0.4);
+    outline: 0;
+}
+
+.akte_emergency_btn_red:hover {
+    background: rgba(199, 50, 50, 0.4);
+    transition: all 0.5s ease;
+}

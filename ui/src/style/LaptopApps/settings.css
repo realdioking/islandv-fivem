@@ -1,0 +1,181 @@
+.settings{
+    position: absolute;
+    height: 46vh;
+    width: 80vh;
+    background-color: #E6E6E6;
+}
+
+.settings_top{
+    font-size: 1.8vh;
+    color: black;
+    background-color: lightgray;
+    height: 3vh;
+}
+
+.settings_top_left{
+    color: #7A7A7A;
+    left: 0.2vh;
+    margin-top:0.2vh;
+    position: absolute;
+    font-size: 1.4vh;
+}
+
+.settings_top_right{
+    right: 0;
+    position: absolute;
+}
+
+.settings_top_right_close{
+    right: 0;
+    text-align: center;
+    position: absolute;
+    width: 4vh;
+    height: 3vh;
+}
+
+.settings_top_right_close:hover{
+    text-align: center;
+    width: 4vh;
+    height: 3vh;
+    background-color: red;
+}
+
+.settings_top_right_minimize{
+    right: 4vh;
+    position: absolute;
+    text-align: center;
+    width: 4vh;
+    height: 3vh;
+}
+
+.settings_top_right_minimize:hover{
+    text-align: center;
+    width: 4vh;
+    height: 3vh;
+    background-color: #CFCFCF;
+}
+
+.calculator_screen{
+    height: 44vh;
+    width: 100%;
+    overflow: hidden;
+    position: absolute;
+}
+
+.calculator_screen_navigation{
+    left:0;
+    height: 43vh;
+    width: 20vh;
+    background-color: #E6E6E6;
+    position: absolute;
+}
+
+.calculator_screen_frame{
+    padding: 3vh;
+    right:0;
+    height: 43vh;
+    width: 60vh;
+    background-color: white;
+    position: absolute;
+}
+
+.calculator_screen_frame_img{
+    width: 25vh;
+    height: 13vh;
+    margin: 1vh;
+}
+
+.calculator_screen_frame_title{
+    margin-bottom: 2vh;
+    font-size: 2vh;
+    font-weight: bold;
+    color: black;
+}
+
+.calculator_screen_frame_content{
+    font-size: 1.5vh;
+    color:black;
+    height: 10vh;
+}
+
+.calculator_screen_frame_content_end{
+    font-size: 1.5vh;
+    color:black;
+    height: 10vh;
+    margin-top: 10vh;
+}
+
+.calculator_screen_frame_content_button{
+    background-color: #0175FF;
+    color: white;
+    border-radius: 1vh;
+    width: 12vh;
+    height: 3.2vh;
+    border: 0;
+    outline: none;
+}
+
+.calculator_screen_frame_content_button:hover{
+    background-color: #005ac9;
+}
+
+.calculator_screen_frame_content_right{
+    margin-left: 1vh;
+    float: right;
+}
+
+.calculator_screen_frame_select{
+    height: 8vh;
+    width: 20vh;
+}
+
+.calculator_screen_frame_slider{
+    width: 20vh;
+}
+
+.calculator_screen_navigation_title{
+    color: black;
+    font-weight: bold;
+    font-size: 1.6vh;
+    margin: 1vh;
+}
+
+.calculator_screen_navigation_frame{
+    margin-top: 2vh;
+    color: black;
+    font-size: 1.4vh;
+}
+
+.spacer{
+    margin-left: 1vh;
+}
+
+.calculator_screen_navigation_frame_input{
+    margin: 1.5vh 0;
+    width: 100%;
+    height: 2vh;
+}
+
+.selected{
+    border-left: darkcyan 4px solid;
+}
+
+.calculator_screen_navigation_frame_input :hover{
+    cursor: pointer;
+}
+
+::-webkit-scrollbar {
+    width: 0.5vh;
+}
+
+::-webkit-scrollbar-track {
+    background: #f1f1f1; 
+}
+
+::-webkit-scrollbar-thumb {
+    background-color: #0175FF;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background-color: #0175FF;
+}

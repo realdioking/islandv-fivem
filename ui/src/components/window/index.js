@@ -1,0 +1,965 @@
+import Windows from "../windows.js"
+
+export default Windows.register({
+    name: "CreateChar",
+    props: {
+        data: String,
+    },
+    data() {
+        return {
+            window: "parents",
+            parents: {
+                selectedMother: 21,
+                selectedFather: 0,
+                resemblace: 50,
+                skinTone: 50,
+            },
+            face: {
+                noseWidth: 0,
+                noseBottomHeight: 0,
+                noseTipLength: 0,
+                noseBridgeDepth: 0,
+                noseTipHeight: 0,
+                noseBroken: 0,
+                browHeight: 0,
+                browDepth: 0,
+                cheekboneHeight: 0,
+                cheekboneWidth: 0,
+                cheekboneDepth: 0,
+                eyeSize: 0,
+                lipThickness: 0,
+                jawWidth: 0,
+                jawShape: 0,
+                chinHeight: 0,
+                chinDepth: 0,
+                chinWidth: 0,
+                chinIndent: 0,
+                neckWidth: 0,
+            },
+            appearance: {
+                eyeColorSelected: 0,
+                hairListSelected: 0,
+                primaryColor: 0,
+                secondaryColor: 0,
+            },
+            hairy: {
+                eyebrowsSelected: 0,
+                eyebrowsPrimary: 0,
+                eyebrowsSecondary: 0,
+                eyebrowsTransparency: 100,
+                beardSelected: 0,
+                beardPrimary: 0,
+                beardSecondary: 0,
+                beardTransparency: 100,
+            },
+            cloth: {
+                topSelected: 0,
+                legSelected: 0,
+                shoeSelected: 0,
+            },
+            age: {
+                wrinkleSelected: 0,
+                primaryColor: 0,
+                secondaryColor: 0,
+                transparency: 100,
+            },
+            makeup: {
+                makeupSelected: 0,
+                makeupPrimary: 0,
+                makeupSecondary: 0,
+                makeupTransparency: 100,
+                lipstickSelected: 0,
+                lipstickPrimary: 0,
+                lipstickSecondary: 0,
+                lipstickTransparency: 100,
+            },
+            marks: {
+                frecklesSelected: 0,
+                frecklesTransparency: 100,
+                blemishesSelected: 0,
+                blemishesTransparency: 100,
+                sunDamageSelected: 0,
+                sunDamageTransparency: 100,
+            },
+            selected: {
+                selectedMother: 0,
+                selectedFather: 0,
+                hairListSelected: 0,
+            },
+            beautifyCharakter: false,
+            output: {
+                fathers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 42, 43, 44],
+                mothers: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 45],
+                fatherNames: ["Benjamin", "Daniel", "Joshua", "Noah", "Andrew", "Juan", "Alex", "Isaac", "Evan", "Ethan", "Vincent", "Angel", "Diego", "Adrian", "Gabriel", "Michael", "Santiago", "Kevin", "Louis", "Samuel", "Anthony", "Claude", "Niko", "John"],
+                motherNames: ["Hannah", "Aubrey", "Jasmine", "Gisele", "Amelia", "Isabella", "Zoe", "Ava", "Camila", "Violet", "Sophia", "Evelyn", "Nicole", "Ashley", "Gracie", "Brianna", "Natalie", "Olivia", "Elizabeth", "Charlotte", "Emma", "Misty"],
+                hairList: [
+                    // male
+                    [{
+                            ID: 0,
+                            Name: "Close Shave",
+                            Collection: "mpbeach_overlays",
+                            Overlay: "FM_Hair_Fuzz"
+                        },
+                        {
+                            ID: 1,
+                            Name: "Buzzcut",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_001"
+                        },
+                        {
+                            ID: 2,
+                            Name: "Faux Hawk",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_002"
+                        },
+                        {
+                            ID: 3,
+                            Name: "Hipster",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_003"
+                        },
+                        {
+                            ID: 4,
+                            Name: "Side Parting",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_004"
+                        },
+                        {
+                            ID: 5,
+                            Name: "Shorter Cut",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_005"
+                        },
+                        {
+                            ID: 6,
+                            Name: "Biker",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_006"
+                        },
+                        {
+                            ID: 7,
+                            Name: "Ponytail",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_007"
+                        },
+                        {
+                            ID: 8,
+                            Name: "Cornrows",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_008"
+                        },
+                        {
+                            ID: 9,
+                            Name: "Slicked",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_009"
+                        },
+                        {
+                            ID: 10,
+                            Name: "Short Brushed",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_013"
+                        },
+                        {
+                            ID: 11,
+                            Name: "Spikey",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_002"
+                        },
+                        {
+                            ID: 12,
+                            Name: "Caesar",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_011"
+                        },
+                        {
+                            ID: 13,
+                            Name: "Chopped",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_012"
+                        },
+                        {
+                            ID: 14,
+                            Name: "Dreads",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_014"
+                        },
+                        {
+                            ID: 15,
+                            Name: "Long Hair",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_015"
+                        },
+                        {
+                            ID: 16,
+                            Name: "Shaggy Curls",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NGBea_M_Hair_000"
+                        },
+                        {
+                            ID: 17,
+                            Name: "Surfer Dude",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NGBea_M_Hair_001"
+                        },
+                        {
+                            ID: 18,
+                            Name: "Short Side Part",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NGBus_M_Hair_000"
+                        },
+                        {
+                            ID: 19,
+                            Name: "High Slicked Sides",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NGBus_M_Hair_001"
+                        },
+                        {
+                            ID: 20,
+                            Name: "Long Slicked",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NGHip_M_Hair_000"
+                        },
+                        {
+                            ID: 21,
+                            Name: "Hipster Youth",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NGHip_M_Hair_001"
+                        },
+                        {
+                            ID: 22,
+                            Name: "Mullet",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NGInd_M_Hair_000"
+                        },
+                        {
+                            ID: 24,
+                            Name: "Classic Cornrows",
+                            Collection: "mplowrider_overlays",
+                            Overlay: "LR_M_Hair_000"
+                        },
+                        {
+                            ID: 25,
+                            Name: "Palm Cornrows",
+                            Collection: "mplowrider_overlays",
+                            Overlay: "LR_M_Hair_001"
+                        },
+                        {
+                            ID: 26,
+                            Name: "Lightning Cornrows",
+                            Collection: "mplowrider_overlays",
+                            Overlay: "LR_M_Hair_002"
+                        },
+                        {
+                            ID: 27,
+                            Name: "Whipped Cornrows",
+                            Collection: "mplowrider_overlays",
+                            Overlay: "LR_M_Hair_003"
+                        },
+                        {
+                            ID: 28,
+                            Name: "Zig Zag Cornrows",
+                            Collection: "mplowrider2_overlays",
+                            Overlay: "LR_M_Hair_004"
+                        },
+                        {
+                            ID: 29,
+                            Name: "Snail Cornrows",
+                            Collection: "mplowrider2_overlays",
+                            Overlay: "LR_M_Hair_005"
+                        },
+                        {
+                            ID: 30,
+                            Name: "Hightop",
+                            Collection: "mplowrider2_overlays",
+                            Overlay: "LR_M_Hair_006"
+                        },
+                        {
+                            ID: 31,
+                            Name: "Loose Swept Back",
+                            Collection: "mpbiker_overlays",
+                            Overlay: "MP_Biker_Hair_000_M"
+                        },
+                        {
+                            ID: 32,
+                            Name: "Undercut Swept Back",
+                            Collection: "mpbiker_overlays",
+                            Overlay: "MP_Biker_Hair_001_M"
+                        },
+                        {
+                            ID: 33,
+                            Name: "Undercut Swept Side",
+                            Collection: "mpbiker_overlays",
+                            Overlay: "MP_Biker_Hair_002_M"
+                        },
+                        {
+                            ID: 34,
+                            Name: "Spiked Mohawk",
+                            Collection: "mpbiker_overlays",
+                            Overlay: "MP_Biker_Hair_003_M"
+                        },
+                        {
+                            ID: 35,
+                            Name: "Mod",
+                            Collection: "mpbiker_overlays",
+                            Overlay: "MP_Biker_Hair_004_M"
+                        },
+                        {
+                            ID: 36,
+                            Name: "Layered Mod",
+                            Collection: "mpbiker_overlays",
+                            Overlay: "MP_Biker_Hair_005_M"
+                        },
+                        {
+                            ID: 72,
+                            Name: "Flattop",
+                            Collection: "mpgunrunning_overlays",
+                            Overlay: "MP_Gunrunning_Hair_M_000_M"
+                        },
+                        {
+                            ID: 73,
+                            Name: "Military Buzzcut",
+                            Collection: "mpgunrunning_overlays",
+                            Overlay: "MP_Gunrunning_Hair_M_001_M"
+                        },
+                        {
+                            ID: 74,
+                            Name: "Elvis Cut",
+                            Collection: "mpgunrunning_overlays",
+                            Overlay: "MP_Gunrunning_Hair_M_001_M"
+                        }
+                    ],
+                    // female
+                    [{
+                            ID: 0,
+                            Name: "Close Shave",
+                            Collection: "mpbeach_overlays",
+                            Overlay: "FM_Hair_Fuzz"
+                        },
+                        {
+                            ID: 1,
+                            Name: "Short",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_F_Hair_001"
+                        },
+                        {
+                            ID: 2,
+                            Name: "Layered Bob",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_F_Hair_002"
+                        },
+                        {
+                            ID: 3,
+                            Name: "Pigtails",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_F_Hair_003"
+                        },
+                        {
+                            ID: 4,
+                            Name: "Ponytail",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_F_Hair_004"
+                        },
+                        {
+                            ID: 5,
+                            Name: "Braided Mohawk",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_F_Hair_005"
+                        },
+                        {
+                            ID: 6,
+                            Name: "Braids",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_F_Hair_006"
+                        },
+                        {
+                            ID: 7,
+                            Name: "Bob",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_F_Hair_007"
+                        },
+                        {
+                            ID: 8,
+                            Name: "Faux Hawk",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_F_Hair_008"
+                        },
+                        {
+                            ID: 9,
+                            Name: "French Twist",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_F_Hair_009"
+                        },
+                        {
+                            ID: 10,
+                            Name: "Long Bob",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_F_Hair_010"
+                        },
+                        {
+                            ID: 11,
+                            Name: "Loose Tied",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_F_Hair_011"
+                        },
+                        {
+                            ID: 12,
+                            Name: "Pixie",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_F_Hair_012"
+                        },
+                        {
+                            ID: 13,
+                            Name: "Shaved Bangs",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_F_Hair_013"
+                        },
+                        {
+                            ID: 14,
+                            Name: "Top Knot",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_014"
+                        },
+                        {
+                            ID: 15,
+                            Name: "Wavy Bob",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_M_Hair_015"
+                        },
+                        {
+                            ID: 16,
+                            Name: "Messy Bun",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NGBea_F_Hair_000"
+                        },
+                        {
+                            ID: 17,
+                            Name: "Pin Up Girl",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NGBea_F_Hair_001"
+                        },
+                        {
+                            ID: 18,
+                            Name: "Tight Bun",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_F_Hair_007"
+                        },
+                        {
+                            ID: 19,
+                            Name: "Twisted Bob",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NGBus_F_Hair_000"
+                        },
+                        {
+                            ID: 20,
+                            Name: "Flapper Bob",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NGBus_F_Hair_001"
+                        },
+                        {
+                            ID: 21,
+                            Name: "Big Bangs",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NGBea_F_Hair_001"
+                        },
+                        {
+                            ID: 22,
+                            Name: "Braided Top Knot",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NGHip_F_Hair_000"
+                        },
+                        {
+                            ID: 23,
+                            Name: "Mullet",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NGInd_F_Hair_000"
+                        },
+                        {
+                            ID: 25,
+                            Name: "Pinched Cornrows",
+                            Collection: "mplowrider_overlays",
+                            Overlay: "LR_F_Hair_000"
+                        },
+                        {
+                            ID: 26,
+                            Name: "Leaf Cornrows",
+                            Collection: "mplowrider_overlays",
+                            Overlay: "LR_F_Hair_001"
+                        },
+                        {
+                            ID: 27,
+                            Name: "Zig Zag Cornrows",
+                            Collection: "mplowrider_overlays",
+                            Overlay: "LR_F_Hair_002"
+                        },
+                        {
+                            ID: 28,
+                            Name: "Pigtail Bangs",
+                            Collection: "mplowrider2_overlays",
+                            Overlay: "LR_F_Hair_003"
+                        },
+                        {
+                            ID: 29,
+                            Name: "Wave Braids",
+                            Collection: "mplowrider2_overlays",
+                            Overlay: "LR_F_Hair_003"
+                        },
+                        {
+                            ID: 30,
+                            Name: "Coil Braids",
+                            Collection: "mplowrider2_overlays",
+                            Overlay: "LR_F_Hair_004"
+                        },
+                        {
+                            ID: 31,
+                            Name: "Rolled Quiff",
+                            Collection: "mplowrider2_overlays",
+                            Overlay: "LR_F_Hair_006"
+                        },
+                        {
+                            ID: 32,
+                            Name: "Loose Swept Back",
+                            Collection: "mpbiker_overlays",
+                            Overlay: "MP_Biker_Hair_000_F"
+                        },
+                        {
+                            ID: 33,
+                            Name: "Undercut Swept Back",
+                            Collection: "mpbiker_overlays",
+                            Overlay: "MP_Biker_Hair_001_F"
+                        },
+                        {
+                            ID: 34,
+                            Name: "Undercut Swept Side",
+                            Collection: "mpbiker_overlays",
+                            Overlay: "MP_Biker_Hair_002_F"
+                        },
+                        {
+                            ID: 35,
+                            Name: "Spiked Mohawk",
+                            Collection: "mpbiker_overlays",
+                            Overlay: "MP_Biker_Hair_003_F"
+                        },
+                        {
+                            ID: 36,
+                            Name: "Bandana and Braid",
+                            Collection: "multiplayer_overlays",
+                            Overlay: "NG_F_Hair_003"
+                        },
+                        {
+                            ID: 37,
+                            Name: "Layered Mod",
+                            Collection: "mpbiker_overlays",
+                            Overlay: "MP_Biker_Hair_006_F"
+                        },
+                        {
+                            ID: 38,
+                            Name: "Skinbyrd",
+                            Collection: "mpbiker_overlays",
+                            Overlay: "MP_Biker_Hair_004_F"
+                        },
+                        {
+                            ID: 76,
+                            Name: "Neat Bun",
+                            Collection: "mpgunrunning_overlays",
+                            Overlay: "MP_Gunrunning_Hair_F_000_F"
+                        },
+                        {
+                            ID: 77,
+                            Name: "Short Bob",
+                            Collection: "mpgunrunning_overlays",
+                            Overlay: "MP_Gunrunning_Hair_F_001_F"
+                        }
+                    ]
+                ],
+                eyeColor: ["Green", "Emerald", "Light Blue", "Ocean Blue", "Light Brown", "Dark Brown", "Hazel", "Dark Gray", "Light Gray", "Pink", "Yellow", "Purple", "Blackout", "Shades of Gray", "Tequila Sunrise", "Atomic", "Warp", "ECola", "Space Ranger", "Ying Yang", "Bullseye", "Lizard", "Dragon", "Extra Terrestrial", "Goat", "Smiley", "Possessed", "Demon", "Infected", "Alien", "Undead", "Zombie"],
+                eyebrows: ["None", "Balanced", "Fashion", "Cleopatra", "Quizzical", "Femme", "Seductive", "Pinched", "Chola", "Triomphe", "Carefree", "Curvaceous", "Rodent", "Double Tram", "Thin", "Penciled", "Mother Plucker", "Straight and Narrow", "Natural", "Fuzzy", "Unkempt", "Caterpillar", "Regular", "Mediterranean", "Groomed", "Bushels", "Feathered", "Prickly", "Monobrow", "Winged", "Triple Tram", "Arched Tram", "Cutouts", "Fade Away", "Solo Tram"],
+                beard: ["None", "Light Stubble", "Balbo", "Circle Beard", "Goatee", "Chin", "Chin Fuzz", "Pencil Chin Strap", "Scruffy", "Musketeer", "Mustache", "Trimmed Beard", "Stubble", "Thin Circle Beard", "Horseshoe", "Pencil and 'Chops", "Chin Strap Beard", "Balbo and Sideburns", "Mutton Chops", "Scruffy Beard", "Curly", "Curly & Deep Stranger", "Handlebar", "Faustic", "Otto & Patch", "Otto & Full Stranger", "Light Franz", "The Hampstead", "The Ambrose", "Lincoln Curtain"],
+                tops: [
+                    [{
+                        name: "T-Shirt weiß",
+                        id: 0
+                    }, ],
+                    [{
+                        name: "T-Shirt weiß",
+                        id: 0
+                    }, ]
+                ],
+                legs: [
+                    [{
+                            name: "Skinny Jeans Schwarz",
+                            id: 4
+                        },
+                        {
+                            name: "Jogger kurz braun",
+                            id: 80
+                        },
+                        {
+                            name: "Kurze Hose schwarz",
+                            id: 12
+                        },
+                    ],
+                    [{
+                            name: "Enge Jeans blau",
+                            id: 0
+                        },
+                        {
+                            name: "Jogger kurz dunkelbraun",
+                            id: 82
+                        },
+                        {
+                            name: "Falten Rock Karo",
+                            id: 12
+                        },
+                    ]
+                ],
+                shoes: [
+                    [{
+                            name: "Turnschuhe schwarz - weiß",
+                            id: 1
+                        },
+                        {
+                            name: "Retro Sneaker weiß",
+                            id: 9
+                        },
+                        {
+                            name: "Timberland Boots braun",
+                            id: 65
+                        },
+                    ],
+                    [{
+                            name: "Turnschuh weiß/grau",
+                            id: 1
+                        },
+                        {
+                            name: "Ballerina schwarz",
+                            id: 13
+                        },
+                        {
+                            name: "Stöckelschuhe schwarz",
+                            id: 0
+                        },
+                    ]
+                ],
+                wrinkle: ["None", "Crow's Feet", "First Signs", "Middle Aged", "Worry Lines", "Depression", "Distinguished", "Aged", "Weathered", "Wrinkled", "Sagging", "Tough Life", "Vintage", "Retired", "Junkie", "Geriatric"],
+                makeup: ["None", "Smoky Black", "Bronze", "Soft Gray", "Retro Glam", "Natural Look", "Cat Eyes", "Chola", "Vamp", "Vinewood Glamour", "Bubblegum", "Aqua Dream", "Pin Up", "Purple Passion", "Smoky Cat Eye", "Smoldering Ruby", "Pop Princess"],
+                lipstick: ["None", "Color Matte", "Color Gloss", "Lined Matte", "Lined Gloss", "Heavy Lined Matte", "Heavy Lined Gloss", "Lined Nude Matte", "Liner Nude Gloss", "Smudged", "Geisha"],
+                sunDamage: ["None", "Uneven", "Sandpaper", "Patchy", "Rough", "Leathery", "Textured", "Coarse", "Rugged", "Creased", "Cracked", "Gritty"],
+                freckles: ["None", "Cherub", "All Over", "Irregular", "Dot Dash", "Over the Bridge", "Baby Doll", "Pixie", "Sun Kissed", "Beauty Marks", "Line Up", "Modelesque", "Occasional", "Speckled", "Rain Drops", "Double Dip", "One Sided", "Pairs", "Growth"],
+                blemishes: ["None", "Measles", "Pimples", "Spots", "Break Out", "Blackheads", "Build Up", "Pustules", "Zits", "Full Acne", "Acne", "Cheek Rash", "Face Rash", "Picker", "Puberty", "Eyesore", "Chin Rash", "Two Face", "T Zone", "Greasy", "Marked", "Acne Scarring", "Full Acne Scarring", "Cold Sores", "Impetigo"],
+            },
+            gender: 0,
+        }
+    },
+    methods: {
+        turn: function (side) {
+            if (side == "right") {
+                mp.trigger('createChar_rightCam');
+            } else if (side == "left") {
+                mp.trigger('createChar_leftCam');
+            }
+        },
+        tab: function (name) {
+            this.window = name
+            if (name == "cloth") {
+                mp.trigger("cloth")
+            } else {
+                mp.trigger("face")
+            }
+        },
+        complete: function () {
+            if(!this.beautifyCharakter){
+                this.setCloth(6, this.output.shoes[this.gender][this.cloth.shoeSelected].id)
+                this.setCloth(2, this.output.hairList[this.gender][this.appearance.hairListSelected].ID)
+                this.setCloth(4, this.output.legs[this.gender][this.cloth.legSelected].id)
+                this.setCloth(11, this.output.tops[this.gender][this.cloth.topSelected].id)
+            }
+            mp.trigger('createChar_complete')
+            mp.trigger('mouse_set', false)
+            this.dismiss()
+        },
+        right: function (side) {
+            if (side == "mother") {
+                if (this.selected.selectedMother == this.output.motherNames.length - 1) {
+                    this.selected.selectedMother = 0
+                } else {
+                    this.selected.selectedMother++;
+                }
+                this.parents.selectedMother = this.output.mothers[this.selected.selectedMother]
+                this.setParents()
+            } else if (side == "father") {
+                if (this.selected.selectedFather == this.output.fatherNames.length - 1) {
+                    this.selected.selectedFather = 0
+                } else {
+                    this.selected.selectedFather++;
+                }
+                this.parents.selectedFather = this.output.fathers[this.selected.selectedFather]
+                this.setParents()
+            } else if (side == "eyeColor") {
+                if (this.appearance.eyeColorSelected == this.output.eyeColor.length - 1) {
+                    this.appearance.eyeColorSelected = 0
+                } else {
+                    this.appearance.eyeColorSelected++;
+                }
+                this.setEye()
+            } else if (side == "hair") {
+                if (this.appearance.hairListSelected == this.output.hairList[this.gender].length - 1) {
+                    this.appearance.hairListSelected = 0
+                } else {
+                    this.appearance.hairListSelected++;
+                }
+                this.setCloth(2, this.output.hairList[this.gender][this.appearance.hairListSelected].ID)
+            } else if (side == "eyebrows") {
+                if (this.hairy.eyebrowsSelected == this.output.eyebrows.length - 1) {
+                    this.hairy.eyebrowsSelected = 0
+                } else {
+                    this.hairy.eyebrowsSelected++;
+                }
+                this.setHeadOverlay(2, this.hairy.eyebrowsSelected, this.hairy.eyebrowsPrimary, this.hairy.eyebrowsSecondary, this.hairy.eyebrowsTransparency)
+            } else if (side == "beard") {
+                if (this.hairy.beardSelected == this.output.beard.length - 1) {
+                    this.hairy.beardSelected = 0
+                } else {
+                    this.hairy.beardSelected++;
+                }
+                this.setHeadOverlay(1, this.hairy.beardSelected, this.hairy.beardPrimary, this.hairy.beardSecondary, this.hairy.beardTransparency)
+            } else if (side == "tops") {
+                if (this.cloth.topSelected == this.output.tops[this.gender].length - 1) {
+                    this.cloth.topSelected = 0
+                } else {
+                    this.cloth.topSelected++;
+                }
+                this.setCloth(11, this.output.tops[this.gender][this.cloth.topSelected].id)
+            } else if (side == "legs") {
+                if (this.cloth.legSelected == this.output.legs[this.gender].length - 1) {
+                    this.cloth.legSelected = 0
+                } else {
+                    this.cloth.legSelected++;
+                }
+                this.setCloth(4, this.output.legs[this.gender][this.cloth.legSelected].id)
+            } else if (side == "shoes") {
+                if (this.cloth.shoeSelected == this.output.shoes[this.gender].length - 1) {
+                    this.cloth.shoeSelected = 0
+                } else {
+                    this.cloth.shoeSelected++;
+                }
+                this.setCloth(6, this.output.shoes[this.gender][this.cloth.shoeSelected].id)
+            } else if (side == "age") {
+                if (this.age.wrinkleSelected == this.output.wrinkle.length - 1) {
+                    this.age.wrinkleSelected = 0
+                } else {
+                    this.age.wrinkleSelected++;
+                }
+                this.setHeadOverlay(3, this.age.wrinkleSelected, this.age.primaryColor, this.age.secondaryColor, this.age.transparency)
+            } else if (side == "makeup") {
+                if (this.makeup.makeupSelected == this.output.makeup.length - 1) {
+                    this.makeup.makeupSelected = 0
+                } else {
+                    this.makeup.makeupSelected++;
+                }
+                this.setHeadOverlay(4, this.makeup.makeupSelected, this.makeup.makeupPrimary, this.makeup.makeupSecondary, this.makeup.makeupTransparency)
+            } else if (side == "lipstick") {
+                if (this.makeup.lipstickSelected == this.output.lipstick.length - 1) {
+                    this.makeup.lipstickSelected = 0
+                } else {
+                    this.makeup.lipstickSelected++;
+                }
+                this.setHeadOverlay(8, this.makeup.lipstickSelected, this.makeup.lipstickPrimary, this.makeup.lipstickSecondary, this.makeup.lipstickTransparency)
+            } else if (side == "freckles") {
+                if (this.marks.frecklesSelected == this.output.freckles.length - 1) {
+                    this.marks.frecklesSelected = 0
+                } else {
+                    this.marks.frecklesSelected++;
+                }
+                this.setHeadOverlay(9, this.marks.frecklesSelected, 0, 0, this.marks.frecklesTransparency)
+            } else if (side == "blemishes") {
+                if (this.marks.blemishesSelected == this.output.blemishes.length - 1) {
+                    this.marks.blemishesSelected = 0
+                } else {
+                    this.marks.blemishesSelected++;
+                }
+                this.setHeadOverlay(0, this.marks.blemishesSelected, 0, 0, this.marks.blemishesTransparency)
+            } else if (side == "sunDamage") {
+                if (this.marks.sunDamageSelected == this.output.sunDamage.length - 1) {
+                    this.marks.sunDamageSelected = 0
+                } else {
+                    this.marks.sunDamageSelected++;
+                }
+                this.setHeadOverlay(7, this.marks.sunDamageSelected, 0, 0, this.marks.sunDamageTransparency)
+            }
+        },
+        left: function (side) {
+            if (side == "mother") {
+                if (this.selected.selectedMother == 0) {
+                    this.selected.selectedMother = this.output.motherNames.length - 1
+                } else {
+                    this.selected.selectedMother--;
+                }
+                this.parents.selectedMother = this.output.mothers[this.selected.selectedMother]
+                this.setParents()
+            } else if (side == "father") {
+                if (this.selected.selectedFather == 0) {
+                    this.selected.selectedFather = this.output.fatherNames.length - 1
+                } else {
+                    this.selected.selectedFather--;
+                }
+                this.parents.selectedFather = this.output.fathers[this.selected.selectedFather]
+                this.setParents()
+            } else if (side == "eyeColor") {
+                if (this.appearance.eyeColorSelected == 0) {
+                    this.appearance.eyeColorSelected = this.output.eyeColor.length - 1
+                } else {
+                    this.appearance.eyeColorSelected--;
+                }
+                this.setEye()
+            } else if (side == "hair") {
+                if (this.appearance.hairListSelected == 0) {
+                    this.appearance.hairListSelected = this.output.hairList[this.gender].length - 1
+                } else {
+                    this.appearance.hairListSelected--;
+                }
+                this.setCloth(2, this.output.hairList[this.gender][this.appearance.hairListSelected].ID)
+            } else if (side == "eyebrows") {
+                if (this.hairy.eyebrowsSelected == 0) {
+                    this.hairy.eyebrowsSelected = this.output.eyebrows.length - 1
+                } else {
+                    this.hairy.eyebrowsSelected--;
+                }
+                this.setHeadOverlay(2, this.hairy.eyebrowsSelected, this.hairy.eyebrowsPrimary, this.hairy.eyebrowsSecondary, this.hairy.eyebrowsTransparency)
+            } else if (side == "beard") {
+                if (this.hairy.beardSelected == 0) {
+                    this.hairy.beardSelected = this.output.beard.length - 1
+                } else {
+                    this.hairy.beardSelected--;
+                }
+                this.setHeadOverlay(1, this.hairy.beardSelected, this.hairy.beardPrimary, this.hairy.beardSecondary, this.hairy.beardTransparency)
+            } else if (side == "tops") {
+                if (this.cloth.topSelected == 0) {
+                    this.cloth.topSelected = this.output.tops[this.gender].length - 1
+                } else {
+                    this.cloth.topSelected--;
+                }
+                this.setCloth(11, this.output.tops[this.gender][this.cloth.topSelected].id)
+            } else if (side == "legs") {
+                if (this.cloth.legSelected == 0) {
+                    this.cloth.legSelected = this.output.legs[this.gender].length - 1
+                } else {
+                    this.cloth.legSelected--;
+                }
+                this.setCloth(4, this.output.legs[this.gender][this.cloth.legSelected].id)
+            } else if (side == "shoes") {
+                if (this.cloth.shoeSelected == 0) {
+                    this.cloth.shoeSelected = this.output.shoes[this.gender].length - 1
+                } else {
+                    this.cloth.shoeSelected--;
+                }
+                this.setCloth(6, this.output.shoes[this.gender][this.cloth.shoeSelected].id)
+            } else if (side == "age") {
+                if (this.age.wrinkleSelected == 0) {
+                    this.age.wrinkleSelected = this.output.wrinkle.length - 1
+                } else {
+                    this.age.wrinkleSelected--;
+                }
+                this.setHeadOverlay(3, this.age.wrinkleSelected, this.age.primaryColor, this.age.secondaryColor, this.age.transparency)
+            } else if (side == "makeup") {
+                if (this.makeup.makeupSelected == 0) {
+                    this.makeup.makeupSelected = this.output.makeup.length - 1
+                } else {
+                    this.makeup.makeupSelected--;
+                }
+                this.setHeadOverlay(4, this.makeup.makeupSelected, this.makeup.makeupPrimary, this.makeup.makeupSecondary, this.makeup.makeupTransparency)
+            } else if (side == "lipstick") {
+                if (this.makeup.lipstickSelected == 0) {
+                    this.makeup.lipstickSelected = this.output.lipstick.length - 1
+                } else {
+                    this.makeup.lipstickSelected--;
+                }
+                this.setHeadOverlay(8, this.makeup.lipstickSelected, this.makeup.lipstickPrimary, this.makeup.lipstickSecondary, this.makeup.lipstickTransparency)
+            } else if (side == "freckles") {
+                if (this.marks.frecklesSelected == 0) {
+                    this.marks.frecklesSelected = this.output.freckles.length - 1
+                } else {
+                    this.marks.frecklesSelected--;
+                }
+                this.setHeadOverlay(9, this.marks.frecklesSelected, 0, 0, this.marks.frecklesTransparency)
+            } else if (side == "blemishes") {
+                if (this.marks.blemishesSelected == 0) {
+                    this.marks.blemishesSelected = this.output.blemishes.length - 1
+                } else {
+                    this.marks.blemishesSelected--;
+                }
+                this.setHeadOverlay(0, this.marks.blemishesSelected, 0, 0, this.marks.blemishesTransparency)
+            } else if (side == "sunDamage") {
+                if (this.marks.sunDamageSelected == 0) {
+                    this.marks.sunDamageSelected = this.output.sunDamage.length - 1
+                } else {
+                    this.marks.sunDamageSelected--;
+                }
+                this.setHeadOverlay(7, this.marks.sunDamageSelected, 0, 0, this.marks.sunDamageTransparency)
+            }
+        },
+        setFace: function (id, value) {
+            mp.trigger("createChar_setFace", id, (value * 0.01))
+        },
+        setParents: function () {
+            mp.trigger("createChar_setParents", this.parents.selectedMother, this.parents.selectedFather, (this.parents.resemblace * 0.01), (this.parents.skinTone * 0.01))
+        },
+        setEye: function () {
+            mp.trigger("createChar_setEye", this.appearance.eyeColorSelected)
+        },
+        setHairColor: function (primary, secondary) {
+            mp.trigger("createChar_setHaircolor", primary, secondary)
+        },
+        setCloth: function (id, cloth) {
+            mp.trigger("createChar_setCloth", id, cloth, 0)
+        },
+        beautifyChar: function () {
+            this.beautifyCharakter = true
+        },
+        setHeadOverlay: function (id, index, primary, secondary, transparency) {
+            mp.trigger("createChar_setHeadOverlay", id, index, (transparency * 0.01), primary, secondary)
+        },
+        change: function() {
+            mp.trigger("createChar_sendNewData", JSON.stringify(this.appearance), JSON.stringify(this.face), JSON.stringify(this.parents), JSON.stringify(this.marks), JSON.stringify(this.makeup), JSON.stringify(this.age));
+            mp.trigger('mouse_set', false);
+            this.dismiss()
+        },
+        exit: function() {
+            mp.trigger("createChar_exit");
+            mp.trigger('mouse_set', false);
+            this.dismiss()
+        },
+        setLoadedData: function (value) {
+            var temp = JSON.parse(value)
+            this.appearance = temp.appearance
+            this.face = temp.facefeatures
+            this.parents = temp.parents
+            this.marks = temp.marks
+            this.makeup = temp.makeup
+            this.age = temp.age
+
+            this.beautifyCharakter = true
+        },
+        setGender: function (gender) {
+            this.gender = gender
+            if(!this.beautifyCharakter){
+                if (gender == 1) {
+                    this.gender = 0;
+                    mp.trigger("createChar_setCloth", 8, 15, 0)
+                } else {
+                    this.gender = 0;
+                    mp.trigger("createChar_setCloth", 8, 14, 0)
+                }
+
+                this.setCloth(6, this.output.shoes[this.gender][this.cloth.shoeSelected].id)
+                this.setCloth(2, this.output.hairList[this.gender][this.appearance.hairListSelected].ID)
+                this.setCloth(4, this.output.legs[this.gender][this.cloth.legSelected].id)
+                this.setCloth(11, this.output.tops[this.gender][this.cloth.topSelected].id)
+            }
+        },
+    },
+    mounted: function () {
+        mp.trigger('createChar_requestGender');
+        mp.trigger('mouse_set', true);
+    }
+})

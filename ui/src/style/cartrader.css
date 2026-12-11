@@ -1,0 +1,265 @@
+::-webkit-input-placeholder {
+    color: rgba(255, 255, 255, 0.2);
+}
+
+.cartrader_bg {
+    width: 100%;
+    height: 98vh;
+    margin: 0 auto;
+    display: flex;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.cartrader_pos_prev {
+    position: absolute;
+    left: 2vh;
+    top: 37vh;
+}
+
+.cartrader_pos_next {
+    position: absolute;
+    right: 2vh;
+    top: 37vh;
+}
+
+.cartrader_prev_next {
+    display: flex;
+    width: 7vh;
+    height: 22vh;
+    font-size: 5.5vh;
+    font-family: 'HelveticaNeue';
+    background: rgba(79, 108, 130, .7);
+    background-image: linear-gradient(180deg, transparent, hsla(0, 0%, 100%, .1) 110%);
+    color: rgba(162, 193, 216, .7);
+    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+    font-weight: 500;
+    padding: 0;
+    border-radius: .3vh;
+    transition: all .5s ease;
+    justify-content: center;
+    align-items: center;
+}
+
+.cartrader_prev_next:active,
+.cartrader_prev_next:focus,
+.cartrader_prev_next.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
+
+.cartrader_prev_next:hover {
+    background: rgba(79, 108, 130, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.cartrader_btn_null {
+    border: 0;
+    outline: 0;
+}
+
+.cartrader_btn_null:active,
+.cartrader_btn_null:focus,
+.cartrader_btn_null.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
+
+.cartrader_header_pos {
+    display: flex;
+    justify-content: center;
+    position: absolute;
+    top: 0;
+}
+
+.cartrader_header {
+    display: flex;
+}
+
+.cartrader_footer_pos {
+    position: absolute;
+    bottom: 0;
+}
+
+.cartrader_footer {
+    display: flex;
+    margin-bottom: 2vh;
+}
+
+.cartrader_sub_one {
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 1vh;
+    font-size: 7vh;
+    border-width: 0 0.4vh 0.4vh 0.4vh;
+    text-shadow: #000 0.1vh 0.1vh 1vh;
+    font-family: 'Pricedownbl';
+}
+
+.cartrader_sub {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: rgba(79, 108, 130, 0.8);
+    padding: 1vh;
+    border: 0.1vh solid rgba(255, 255, 255, 0.1);
+    margin: 0 0.3vh;
+    border-radius: 1vh;
+    font-size: 1.8vh;
+}
+
+.cartrader_icon {
+    display: flex;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 6vh;
+    margin-bottom: 1vh;
+    background: rgba(0, 0, 0, 0.4);
+    padding: 2vh 1vh;
+    border-radius: 1vh;
+    width: 10vh;
+    justify-content: center;
+    align-items: center;
+}
+
+.cartrader_icon_info {
+    font-size: 1.3vh;
+    margin-top: 0.5vh;
+}
+
+.cartrader_info {
+    justify-content: center;
+    font-size: 1.5vh;
+    color: #afc2d0;
+}
+
+.cartrader_pos_close {
+    position: absolute;
+    top: 1vh;
+    right: 1vh;
+}
+
+.cartrader_pos_try {
+    position: absolute;
+    top: 1vh;
+    left: 1vh;
+}
+
+.cartrader_icon_close {
+    margin: 1vh;
+    color: #d03c3c;
+    font-size: 3vh;
+}
+
+.cartrader_btn_close {
+    background: rgba(0, 0, 0, 0.7);
+    border: 0;
+    border-radius: 0.5vh;
+    transition: 0.5s all ease;
+}
+
+.cartrader_btn_close:active,
+.cartrader_btn_close:focus,
+.cartrader_btn_close.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
+
+.cartrader_btn_close:hover {
+    background: rgba(123, 28, 28, 0.8);
+}
+
+.cartrader_lr {
+    writing-mode: vertical-lr !important;
+    justify-content: center;
+    align-items: center;
+}
+
+.cartrader_rl {
+    writing-mode: vertical-rl !important;
+    justify-content: center;
+    align-items: center;
+}
+
+.cartrader_rl_fraction {
+    writing-mode: vertical-rl !important;
+    justify-content: center;
+    max-height: 18vh;
+}
+
+.cartrader_btn_green {
+    display: flex;
+    width: 4vh;
+    height: 18vh;
+    border: 0;
+    background: rgba(79, 130, 111, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: rgba(140, 197, 176, 1);
+    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+    font-weight: 500;
+    padding: 0.5vh 0;
+    font-size: 1.5vh;
+    border-radius: 0.3vh;
+    align-items: center;
+    margin-right: 0.5vh;
+    justify-content: center;
+    transition: 0.5s all ease;
+}
+
+.cartrader_btn_green:active,
+.cartrader_btn_green:focus,
+.cartrader_btn_green.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
+
+.cartrader_btn_green:hover {
+    background: rgba(79, 130, 111, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.cartrader_btn_red {
+    display: flex;
+    width: 4vh;
+    height: 18vh;
+    border: 0;
+    background: rgba(130, 79, 79, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: #c79090;
+    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+    font-weight: 500;
+    padding: 0.5vh 0;
+    font-size: 1.5vh;
+    border-radius: 0.3vh;
+    align-items: center;
+    margin-right: 0.5vh;
+    justify-content: center;
+    transition: 0.5s all ease;
+}
+
+.cartrader_btn_red:active,
+.cartrader_btn_red:focus,
+.cartrader_btn_red.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
+
+.cartrader_btn_red:hover {
+    background: rgba(130, 79, 79, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.cartrader_spacer_rb {
+    margin-left: 0.5vh;
+}

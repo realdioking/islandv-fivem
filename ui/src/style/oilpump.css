@@ -1,0 +1,218 @@
+.oilpump_bg {
+    width: 80vh;
+    margin: 0 auto;
+    position: absolute;
+    top: 15vh;
+}
+
+.oilpump_title {
+    text-align: center;
+    font-size: 1.2vh;
+    color: #afc2d0;
+    letter-spacing: 0.1vw;
+    text-transform: uppercase;
+    text-shadow: 0 0.1vh 0 rgba(0, 0, 0, 0.7);
+    font-weight: 600;
+}
+
+.oilpump_title_line {
+    border-bottom: 3px solid rgba(175, 194, 208, 0.2);
+}
+
+.oilpump_top {
+    width: 100%;
+    text-align: center;
+    background: #4f6c82;
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    border-radius: 0.5vh 0.5vh 0 0;
+    border-style: solid;
+    border-width: 0.1vh 0.1vh 0 0.1vh;
+    border-color: rgba(0, 0, 0, 0.2);
+    padding: 0.5vh 0;
+}
+
+.oilpump_top_key {
+    width: 100%;
+    text-align: center;
+    background: #4f6c82;
+    border-radius: 0.5vh 0.5vh 0 0;
+    border-style: solid;
+    border-width: 0.1vh 0.1vh 0 0.1vh;
+    border-color: rgba(0, 0, 0, 0.2);
+    padding: 0.7vh 0;
+}
+
+.oilpump_top_nav {
+    width: 100%;
+}
+
+.oilpump_inner {
+    overflow: hidden auto;
+    max-height: 31.5vh;
+}
+
+.oilpump_category {
+    color: #fff;
+    padding: 1vh 2vh;
+}
+
+.oilpump_content {
+    background: rgba(38, 40, 47, 0.9);
+}
+
+.oilpump_item {
+    color: #fff;
+    padding: 0.5vh 2vh;
+}
+
+.oilpump_top_item {
+    background: rgba(0, 0, 0, 0.5);
+    color: #fff;
+    border-bottom: 1px solid #000;
+}
+
+.oilpump_sub_item {
+    background: rgba(0, 0, 0, 0.3);
+    color: #fff;
+    cursor: pointer;
+    border-style: dashed;
+    border-width: 0 0 0.1vh 0;
+    border-color: rgba(175, 194, 208, 0.1);
+}
+
+.oilpump_selected {
+    background: rgba(79, 108, 130, 0.9);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.oilpump_sub_item:focus {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.oilpump_sub_item:hover {
+    background: rgba(0, 0, 0, 0.4);
+}
+
+.oilpump_icon {
+    color: #afc2d0 !important;
+    font-size: 1.1vh;
+    font-weight: 600;
+    padding-right: 0.5vh;
+}
+
+.oilpump_label_top {
+    color: #afc2d0 !important;
+    font-size: 1.1vh;
+    font-weight: 600;
+}
+
+.oilpump_label_sub {
+    color: rgba(175, 194, 208, 0.9);
+    font-size: 1.1vh;
+    font-weight: bold;
+    padding-left: 2vh;
+}
+
+.oilpump_bc {
+    display: flex;
+    align-items: center;
+    background: #26282f;
+    border-radius: 0;
+    border-style: solid;
+    border-width: 0.1vh 0.1vh 0 0.1vh;
+    border-color: rgba(0, 0, 0, 0.2);
+}
+
+.oilpump_info_owner {
+    color: #afc2d0 !important;
+    font-size: 1.2vh;
+    font-weight: 600;
+    padding: 0.5vh 1vh;
+}
+
+.oilpump_info_oil {
+    color: #afc2d0 !important;
+    font-size: 1.2vh;
+    font-weight: 600;
+    text-align: center;
+    padding: 0.5vh 0;
+}
+
+.oilpump_footer {
+    background: #4f6c82;
+    color: rgba(255, 255, 255, 0.6);
+    border-radius: 0 0 0.5vh 0.5vh;
+    padding: 0.5vh 0;
+    margin-left: auto;
+    border-style: solid;
+    border-width: 0 0.1vh 0.1vh 0.1vh;
+    border-color: rgba(0, 0, 0, 0.2);
+}
+
+.oilpump_footer a {
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 1.2vh;
+    text-decoration: none;
+}
+
+.oilpump_footer a:hover {
+    color: rgba(255, 255, 255, 0.9);
+    text-decoration: none;
+}
+
+.outer_button {
+    padding: 0.5vh 1vh 0.5vh 1vh;
+}
+
+.btn-oilpump {
+    font-size: 1.1vh;
+    color: #afc2d0;
+    outline: 0;
+    width: 100%;
+    padding: 0.7vh;
+    font-weight: bold;
+    box-shadow: none;
+}
+
+.btn-oilpump:focus,
+.btn-oilpump.focus {
+    color: rgba(255, 255, 255, 0.7);
+    background: #4f6c82;
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    box-shadow: none;
+}
+
+.btn-oilpump:hover {
+    color: #fff;
+}
+
+.btn-fill {
+    font-size: 1vh;
+    color: #afc2d0;
+    outline: 0;
+    border-radius: 0.3vh;
+    background: #4f6c82;
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    width: 100%;
+    padding: 0.5vh;
+    text-transform: uppercase;
+    letter-spacing: 0.07vw;
+    border: 0.2vh solid #435969;
+    margin: 0.5vh 0 0.5vh 0;
+    transition: 0.5s all ease;
+}
+
+.btn-fill:focus,
+.btn-fill.focus {
+    background: #65859c;
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    cursor: pointer;
+    box-shadow: none;
+}
+
+.btn-fill:hover {
+    color: #afc2d0;
+    background: #65859c;
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    cursor: pointer;
+}

@@ -1,0 +1,623 @@
+<template>
+    <div class="fluid-container">
+        <div class="streifen_comp_bg">
+            <div class="streifen_comp_content_home">
+                <!-- Split View -->
+                <div class="streifen_split_container">
+                    <!-- Linke Seite: Streifenliste -->
+                    <div class="streifen_list_container">
+                        <div class="streifen_list_header">
+                            <span>Aktive Streifen</span>
+                            <span v-if="streifen.length > 0" class="streifen_count_badge">{{ streifen.length }}</span>
+                            <button class="streifen_add_btn" @click="openCreateModal" title="Neue Streife erstellen">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+
+                        <div class="streifen_list_scroll">
+                            <div v-if="streifen.length === 0" class="streifen_empty_state">
+                                <i class="fas fa-car-side streifen_empty_icon"></i>
+                                <p>Keine Streifen vorhanden</p>
+                            </div>
+
+                            <div v-else class="streifen_list_items">
+                                <div v-for="s in streifen"
+                                     :key="s.id"
+                                     :class="['streifen_list_item', { active: displaySelectedStreifen && displaySelectedStreifen.id === s.id }]"
+                                     @click="selectStreifen(s)">
+                                    <div class="streifen_list_item_content">
+                                        <div class="streifen_list_header_row">
+                                            <div class="streifen_list_name">{{ s.name }}</div>
+                                            <div :class="['streifen_status_indicator', getStatusClass(s.status)]" :title="getStatusText(s.status)">
+                                                <i :class="getStatusIcon(s.status)"></i>
+                                            </div>
+                                        </div>
+                                        <div class="streifen_list_vehicle">
+                                            <i class="fas fa-car"></i>
+                                            <span v-if="s.vehicleName">
+                                                {{ s.vehicleName }} (ID: {{ s.vehicleId }})
+                                            </span>
+                                            <span v-else>Fzg-ID: {{ s.vehicleId }}</span>
+                                        </div>
+                                        <div class="streifen_list_members">
+                                            <i class="fas fa-users"></i>
+                                            {{ s.members ? s.members.length : 0 }} Mitglieder
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Rechte Seite: Details -->
+                    <div class="streifen_detail_container">
+                        <div v-if="!displaySelectedStreifen" class="streifen_detail_empty">
+                            <i class="fas fa-hand-pointer streifen_empty_icon"></i>
+                            <p>Streife auswählen</p>
+                        </div>
+
+                        <div v-else class="streifen_detail_content">
+                            <div class="streifen_detail_header">
+                                <div class="streifen_detail_title_row">
+                                    <h2 class="streifen_detail_title">{{ displaySelectedStreifen.name }}</h2>
+                                    <div class="streifen_detail_actions">
+                                        <button class="streifen_btn_icon" @click="ortenStreifen" title="Streife orten">
+                                            <i class="fas fa-map-marker-alt"></i>
+                                        </button>
+                                        <button class="streifen_btn_icon" @click="anforderungSenden" title="Anfordern">
+                                            <i class="fas fa-bell"></i>
+                                        </button>
+                                        <button class="streifen_edit_btn" @click="openEditModal" title="Streife bearbeiten">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        <button class="streifen_btn_icon streifen_btn_icon_danger" @click="deleteStreifen" title="Streife löschen">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="streifen_detail_id">ID: {{ displaySelectedStreifen.id }}</div>
+                            </div>
+
+                            <div class="streifen_detail_info">
+                                <div class="streifen_info_item">
+                                    <i class="fas fa-car"></i>
+                                    <span class="streifen_info_label">Fahrzeug:</span>
+                                    <span class="streifen_info_value">
+                                        <span v-if="displaySelectedStreifen.vehicleName">
+                                            {{ displaySelectedStreifen.vehicleName }} (ID: {{ displaySelectedStreifen.vehicleId }})
+                                        </span>
+                                        <span v-else>ID: {{ displaySelectedStreifen.vehicleId }}</span>
+                                    </span>
+                                </div>
+                                <div class="streifen_info_item">
+                                    <i class="fas fa-users"></i>
+                                    <span class="streifen_info_label">Mitglieder:</span>
+                                    <span class="streifen_info_value">{{ displaySelectedStreifen.members ? displaySelectedStreifen.members.length : 0 }}</span>
+                                </div>
+                                <div class="streifen_info_item">
+                                    <i :class="getStatusIcon(displaySelectedStreifen.status)"></i>
+                                    <span class="streifen_info_label">Status:</span>
+                                    <span :class="['streifen_info_value', 'streifen_status_text', getStatusClass(displaySelectedStreifen.status)]">
+                                        {{ getStatusText(displaySelectedStreifen.status) }}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Status Control -->
+                            <div class="streifen_status_section">
+                                <div class="streifen_status_header">
+                                    <i class="fas fa-traffic-light"></i>
+                                    <span>Status ändern</span>
+                                </div>
+                                <div class="streifen_status_buttons">
+                                    <button 
+                                        :class="['streifen_status_btn', 'streifen_status_btn_green', { active: displaySelectedStreifen.status === 'available' }]"
+                                        @click="setStatus('available')"
+                                        title="Verfügbar">
+                                        <i class="fas fa-circle"></i>
+                                        <span>Verfügbar</span>
+                                    </button>
+                                    <button 
+                                        :class="['streifen_status_btn', 'streifen_status_btn_yellow', { active: displaySelectedStreifen.status === 'busy' }]"
+                                        @click="setStatus('busy')"
+                                        title="Einsatz">
+                                        <i class="fas fa-circle"></i>
+                                        <span>Einsatz</span>
+                                    </button>
+                                    <button 
+                                        :class="['streifen_status_btn', 'streifen_status_btn_red', { active: displaySelectedStreifen.status === 'unavailable' }]"
+                                        @click="setStatus('unavailable')"
+                                        title="Nicht verfügbar">
+                                        <i class="fas fa-circle"></i>
+                                        <span>Nicht verfügbar</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Mitglieder Section -->
+                            <div class="streifen_member_section">
+                                <div class="streifen_member_header">
+                                    <span>
+                                        <i class="fas fa-users"></i>
+                                        Mitglieder
+                                    </span>
+                                    <button class="streifen_btn_icon" @click="internalShowMemberModal = true" title="Mitglied hinzufügen">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </div>
+
+                                <div class="streifen_members_list">
+                                    <div v-if="!displaySelectedStreifen.members || displaySelectedStreifen.members.length === 0" class="streifen_members_empty">
+                                        Keine Mitglieder vorhanden
+                                    </div>
+                                    <div v-else>
+                                        <div v-for="m in displaySelectedStreifen.members"
+                                             :key="m"
+                                             class="streifen_member_item">
+                                            <div class="streifen_member_name">
+                                                <i class="fas fa-user"></i>
+                                                {{ m }}
+                                            </div>
+                                            <button class="streifen_btn_icon streifen_btn_icon_danger" @click="removeMember(m)" title="Mitglied entfernen">
+                                                <i class="fas fa-minus"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Create Streife Modal -->
+                <div v-if="displayShowCreateModal" class="streifen_modal" @click.self="closeCreateModal">
+                    <div class="streifen_modal_content">
+                        <div class="streifen_modal_header">
+                            <h3>Neue Streife erstellen</h3>
+                            <button class="streifen_modal_close" @click="closeCreateModal">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+
+                        <div class="streifen_modal_body">
+                            <div class="streifen_modal_input_group">
+                                <label>
+                                    <i class="fas fa-tag"></i>
+                                    Streifenname
+                                </label>
+                                <input 
+                                    v-model="internalNewStreifenName" 
+                                    placeholder="z.B. Streife 1" 
+                                    @keyup.enter="createStreifen"
+                                    maxlength="50"
+                                />
+                            </div>
+
+                            <div class="streifen_modal_input_group">
+                                <label>
+                                    <i class="fas fa-car"></i>
+                                    Fahrzeug-ID
+                                </label>
+                                <input 
+                                    v-model="internalNewVehicleId" 
+                                    type="number"
+                                    placeholder="Fahrzeug-ID eingeben"
+                                    @keyup.enter="createStreifen"
+                                    min="1"
+                                />
+                            </div>
+                        </div>
+
+                        <div class="streifen_modal_actions">
+                            <button class="streifen_btn streifen_btn_primary" @click="createStreifen">
+                                <i class="fas fa-check"></i>
+                                Erstellen
+                            </button>
+                            <button class="streifen_btn streifen_btn_secondary" @click="closeCreateModal">
+                                <i class="fas fa-times"></i>
+                                Abbrechen
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Edit Streife Modal -->
+                <div v-if="displayShowEditModal" class="streifen_modal" @click.self="internalShowEditModal = false; $emit('close-edit-modal')">
+                    <div class="streifen_modal_content">
+                        <div class="streifen_modal_header">
+                            <h3>Streife bearbeiten</h3>
+                            <button class="streifen_modal_close" @click="internalShowEditModal = false; $emit('close-edit-modal')">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+
+                        <div class="streifen_modal_body">
+                            <div class="streifen_modal_input_group">
+                                <label>
+                                    <i class="fas fa-tag"></i>
+                                    Streifenname
+                                </label>
+                                <input 
+                                    v-model="internalEditStreifenName" 
+                                    placeholder="z.B. Streife 1" 
+                                    @keyup.enter="updateStreifen"
+                                    maxlength="50"
+                                />
+                            </div>
+
+                            <div class="streifen_modal_input_group">
+                                <label>
+                                    <i class="fas fa-car"></i>
+                                    Fahrzeug-ID
+                                </label>
+                                <input 
+                                    v-model="internalEditVehicleId" 
+                                    type="number"
+                                    placeholder="Fahrzeug-ID eingeben"
+                                    @keyup.enter="updateStreifen"
+                                    min="1"
+                                />
+                            </div>
+                        </div>
+
+                        <div class="streifen_modal_actions">
+                            <button class="streifen_btn streifen_btn_primary" @click="updateStreifen">
+                                <i class="fas fa-check"></i>
+                                Speichern
+                            </button>
+                            <button class="streifen_btn streifen_btn_secondary" @click="internalShowEditModal = false; $emit('close-edit-modal')">
+                                <i class="fas fa-times"></i>
+                                Abbrechen
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Add Member Modal -->
+                <div v-if="displayShowMemberModal" class="streifen_modal" @click.self="internalShowMemberModal = false; $emit('close-member-modal')">
+                    <div class="streifen_modal_content">
+                        <div class="streifen_modal_header">
+                            <h3>Mitglied hinzufügen</h3>
+                            <button class="streifen_modal_close" @click="internalShowMemberModal = false; $emit('close-member-modal')">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+
+                        <div class="streifen_modal_body">
+                            <div class="streifen_modal_input_group">
+                                <label>
+                                    <i class="fas fa-user"></i>
+                                    Spielername
+                                </label>
+                                <input 
+                                    v-model="internalMemberName" 
+                                    placeholder="Vor- und Nachname eingeben"
+                                    @keyup.enter="addMember"
+                                    maxlength="50"
+                                />
+                            </div>
+                        </div>
+
+                        <div class="streifen_modal_actions">
+                            <button class="streifen_btn streifen_btn_primary" @click="addMember">
+                                <i class="fas fa-check"></i>
+                                Hinzufügen
+                            </button>
+                            <button class="streifen_btn streifen_btn_secondary" @click="internalShowMemberModal = false; $emit('close-member-modal')">
+                                <i class="fas fa-times"></i>
+                                Abbrechen
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>
+
+<script>
+import Windows from "../../windows.js"
+
+export default Windows.register({
+    name: "STREIFEN",
+    props: {
+        fractionId: Number,
+        eventPrefix: String,
+        activeTab: String,
+        streifen: {
+            type: Array,
+            default: () => []
+        },
+        selectedStreifen: {
+            type: Object,
+            default: null
+        },
+        showCreateModal: {
+            type: Boolean,
+            default: false
+        },
+        showMemberModal: {
+            type: Boolean,
+            default: false
+        },
+        showEditModal: {
+            type: Boolean,
+            default: false
+        },
+        newStreifenName: {
+            type: String,
+            default: ""
+        },
+        newVehicleId: {
+            type: [Number, String],
+            default: ""
+        },
+        memberName: {
+            type: String,
+            default: ""
+        },
+        editStreifenName: {
+            type: String,
+            default: ""
+        },
+        editVehicleId: {
+            type: [Number, String],
+            default: ""
+        }
+    },
+    data() {
+        return {
+            internalStreifen: [],
+            internalSelectedStreifen: null,
+            internalShowCreateModal: false,
+            internalShowMemberModal: false,
+            internalShowEditModal: false,
+            internalNewStreifenName: "",
+            internalNewVehicleId: "",
+            internalMemberName: "",
+            internalEditStreifenName: "",
+            internalEditVehicleId: "",
+        }
+    },
+    computed: {
+        displayStreifen() {
+            const allStreifen = this.streifen && this.streifen.length > 0 ? this.streifen : this.internalStreifen;
+            
+            // Filter by fractionId prop
+            // fractionId: 0 = SPECIAL (show only LSPD, FIB, GOV, ARMY), otherwise filter by faction ID
+            if (this.fractionId === 0) {
+                // SPECIAL: Show only patrols from LSPD(2), FIB(3), GOV(6), ARMY(7)
+                if (allStreifen && Array.isArray(allStreifen)) {
+                    return allStreifen.filter(s => 
+                        s.fractionID === 2 || s.fractionID === 3 || s.fractionID === 6 || s.fractionID === 7
+                    );
+                }
+                return [];
+            }
+            
+            // Filter to only show patrols from the specified faction
+            if (allStreifen && Array.isArray(allStreifen)) {
+                return allStreifen.filter(s => s.fractionID === this.fractionId);
+            }
+            
+            return [];
+        },
+        displaySelectedStreifen() {
+            return this.selectedStreifen || this.internalSelectedStreifen;
+        },
+        displayShowCreateModal() {
+            return this.showCreateModal || this.internalShowCreateModal;
+        },
+        displayShowMemberModal() {
+            return this.showMemberModal || this.internalShowMemberModal;
+        },
+        displayShowEditModal() {
+            return this.showEditModal || this.internalShowEditModal;
+        }
+    },
+    methods: {
+        setData(window, val) {
+            if (window === "streifen") {
+                const parsedStreifen = JSON.parse(val);
+                
+                // Stelle sicher, dass alle Streifen einen Status haben
+                parsedStreifen.forEach(s => {
+                    if (!s.status) {
+                        s.status = "available";
+                    }
+                });
+                
+                const oldLength = this.internalStreifen.length;
+                const oldIds = new Set(this.internalStreifen.map(s => s.id));
+                this.internalStreifen = parsedStreifen;
+                
+                // Modal schließen, wenn Streife erfolgreich erstellt wurde (neue Streife hinzugefügt)
+                const newIds = new Set(parsedStreifen.map(s => s.id));
+                const hasNewStreifen = parsedStreifen.length > oldLength || 
+                    parsedStreifen.some(s => !oldIds.has(s.id));
+                
+                if (this.displayShowCreateModal && hasNewStreifen) {
+                    this.internalShowCreateModal = false;
+                    this.displayNewStreifenName = "";
+                    this.displayNewVehicleId = "";
+                    this.$emit('close-create-modal');
+                }
+                
+                if (this.displaySelectedStreifen) {
+                    const updated = this.internalStreifen.find(s => s.id === this.displaySelectedStreifen.id);
+                    if (updated) {
+                        this.internalSelectedStreifen = updated;
+                    } else {
+                        this.internalSelectedStreifen = null;
+                    }
+                }
+            }
+        },
+        selectStreifen(s) {
+            this.internalSelectedStreifen = s;
+            this.$emit('select-streifen', s);
+        },
+        openCreateModal() {
+            this.internalShowCreateModal = true;
+            this.$emit('open-create-modal');
+            // Felder zurücksetzen
+            this.internalNewStreifenName = "";
+            this.internalNewVehicleId = "";
+        },
+        closeCreateModal() {
+            this.internalShowCreateModal = false;
+            this.$emit('close-create-modal');
+        },
+        openEditModal() {
+            if (!this.displaySelectedStreifen) return;
+            this.internalEditStreifenName = this.displaySelectedStreifen.name;
+            this.internalEditVehicleId = this.displaySelectedStreifen.vehicleId;
+            this.internalShowEditModal = true;
+            this.$emit('open-edit-modal');
+        },
+        updateStreifen() {
+            if (!this.displaySelectedStreifen) return;
+
+            const editName = this.editStreifenName || this.internalEditStreifenName;
+            const editId = this.editVehicleId || this.internalEditVehicleId;
+            const name = editName ? editName.trim() : "";
+            const id = editId ? Number(editId) : null;
+
+            // Validierung
+            if (!name || name.length < 2) {
+                return; // Name zu kurz
+            }
+
+            if (!id || isNaN(id) || id <= 0) {
+                return; // Ungültige Fahrzeug ID
+            }
+
+            mp.trigger(
+                "laptop_streifen_update",
+                this.displaySelectedStreifen.id,
+                name,
+                id
+            );
+
+            this.internalShowEditModal = false;
+            this.$emit('close-edit-modal');
+        },
+        createStreifen() {
+            const newName = this.newStreifenName || this.internalNewStreifenName;
+            const newId = this.newVehicleId || this.internalNewVehicleId;
+            const name = newName ? newName.trim() : "";
+            const id = newId ? Number(newId) : null;
+
+            // Validierung
+            if (!name || name.length < 2) {
+                return;
+            }
+
+            if (!id || isNaN(id) || id <= 0) {
+                return;
+            }
+
+            // Event triggern
+            mp.trigger(
+                "laptop_streifen_create",
+                name,
+                id
+            );
+
+            // Felder zurücksetzen
+            this.internalNewStreifenName = "";
+            this.internalNewVehicleId = "";
+            
+            // Modal wird geschlossen wenn Backend die Streifen aktualisiert (siehe SPECIAL.vue setStreifen)
+        },
+        addMember() {
+            if (!this.displaySelectedStreifen) return;
+
+            const memberName = this.memberName || this.internalMemberName;
+            const name = memberName ? memberName.trim().replace(/\s+/g, " ") : "";
+            
+            // Validierung
+            if (!name || name.length < 3) {
+                return; // Name zu kurz
+            }
+
+            // Prüfen ob Mitglied bereits vorhanden
+            if (this.displaySelectedStreifen.members && this.displaySelectedStreifen.members.includes(name)) {
+                return; // Mitglied bereits vorhanden
+            }
+
+            mp.trigger("laptop_streifen_addMember", this.displaySelectedStreifen.id, name);
+            this.internalShowMemberModal = false;
+            this.internalMemberName = "";
+            this.$emit('close-member-modal');
+        },
+        removeMember(name) {
+            if (!this.displaySelectedStreifen) return;
+            
+            mp.trigger("laptop_streifen_removeMember", this.displaySelectedStreifen.id, name);
+        },
+        ortenStreifen() {
+            if (!this.displaySelectedStreifen) return;
+            
+            mp.trigger("laptop_streifen_orten", this.displaySelectedStreifen.id);
+        },
+        anforderungSenden() {
+            if (!this.displaySelectedStreifen) return;
+            
+            mp.trigger("laptop_streifen_anforderung", this.displaySelectedStreifen.id);
+        },
+        deleteStreifen() {
+            if (!this.displaySelectedStreifen) return;
+            
+            mp.trigger("laptop_streifen_delete", this.displaySelectedStreifen.id);
+            this.internalSelectedStreifen = null;
+        },
+        setStatus(status) {
+            if (!this.displaySelectedStreifen) return;
+            
+            mp.trigger("laptop_streifen_setStatus", this.displaySelectedStreifen.id, status);
+        },
+        getStatusClass(status) {
+            if (!status) return 'streifen_status_available';
+            switch(status) {
+                case 'available': return 'streifen_status_available';
+                case 'busy': return 'streifen_status_busy';
+                case 'unavailable': return 'streifen_status_unavailable';
+                default: return 'streifen_status_available';
+            }
+        },
+        getStatusText(status) {
+            if (!status) return 'Verfügbar';
+            switch(status) {
+                case 'available': return 'Verfügbar';
+                case 'busy': return 'Einsatz';
+                case 'unavailable': return 'Nicht verfügbar';
+                default: return 'Verfügbar';
+            }
+        },
+        getStatusIcon(status) {
+            if (!status) return 'fas fa-circle';
+            switch(status) {
+                case 'available': return 'fas fa-circle';
+                case 'busy': return 'fas fa-circle';
+                case 'unavailable': return 'fas fa-circle';
+                default: return 'fas fa-circle';
+            }
+        },
+    },
+    mounted() {
+        if (typeof mp !== 'undefined' && mp.trigger) {
+            mp.trigger("laptop_streifen_homeActive");
+        }
+        
+        // Event Listener für Modal-Schließen vom Backend
+        if (typeof mp !== 'undefined' && mp.events) {
+            mp.events.add('laptop_streifen_closeCreateModal', () => {
+                this.closeCreateModal();
+            });
+        }
+    }
+})
+</script>
+
+<style scoped src="../../../style/laptop_streifen.css"></style>

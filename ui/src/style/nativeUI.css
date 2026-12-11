@@ -1,0 +1,131 @@
+.native_bg {
+  width: 35vh;
+  margin: 0 auto;
+  position: absolute;
+  top: 3vh;
+  right: 2vh;
+  overflow: hidden;
+  z-index: 100;
+}
+
+.native_top {
+  width: 100%;
+  text-align: center;
+  background: #4f6c82;
+  background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+  border-radius: .5vh .5vh 0 0;
+  border-style: solid;
+  border-width: .1vh .1vh .1vh .1vh;
+  border-color: rgba(0, 0, 0, 0.2);
+  padding: .5vh 0;
+}
+
+.native_content {
+  display: block;
+  background: rgba(38, 40, 47, 0.9);
+  border-style: solid;
+  border-width: 0 0.1vh 0 0.1vh;
+  border-color: rgba(0, 0, 0, 0.2);  
+}
+
+.native_title {
+  font-size: 1.3vh;
+  color: #afc2d0;
+  letter-spacing: 0.1vh;
+  text-transform: uppercase;
+  text-shadow: 0 0.05vw 0 rgba(0, 0, 0, 0.7);
+  font-weight: 600;
+}
+
+.native_title_line {
+  border-bottom: 3px solid rgba(175, 194, 208, 0.2);
+}
+
+.native_label {
+  color: rgba(255,255,255,0.9) !important;
+  font-size: 1.5vh;
+  font-weight: 800;
+  margin-top: 0.5vh;
+}
+
+.native_label_c {
+  color: #afc2d0 !important;
+  font-size: 1.5vh;
+  font-weight: 800;
+  margin-top: 0.5vh;
+}
+
+.native_row {
+  width: 100%;
+  display: block;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 1.1vh;
+  padding: 0.8vh;
+  border-bottom: 0.1vh dashed rgba(0, 0, 0, 0.1);
+  transition: 0.2s all ease-in-out;
+}
+
+.native_icon_pos {
+  position: absolute;
+  right: 2vh;
+  top: 1.4vh;
+}
+
+.native_icon {
+  color: #afc2d0;
+  font-size: 1.4vh;
+}
+
+.native_footer {
+  background: #4f6c82;
+  color: #afc2d0;
+  display: flex;
+  font-size: 1.1vh;
+  border-radius: 0 0 0.5vh 0.5vh;
+  padding: 0.5vh 0;
+  margin-left: auto;
+  border-style: solid;
+  border-width: 0 0.1vh 0.1vh 0.1vh;
+  border-color: rgba(0, 0, 0, 0.2);
+  justify-content: center;
+  align-items: center;
+}
+
+.native_row:hover {
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(38, 40, 47, 1);
+}
+
+.btn-native {
+  color: #afc2d0;
+  font-size: 1.5vh;
+  outline: 0;
+  border-radius: 0.5vh;
+  background: #4f6c82;
+  width: 100%;
+  padding: 0.3vh;
+  text-transform: uppercase;
+  letter-spacing: 0.07vw;
+  border: 0.1vh solid #435969;
+  box-shadow: none;
+}
+
+.btn-native:focus,
+.btn-native.focus {
+  color: #afc2d0;
+  background: #65859c;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.btn-native:hover {
+  color: #afc2d0;
+  background: #65859c;
+  cursor: pointer;
+}
+
+.native_selected {
+  background: rgba(79, 108, 130, 0.8);
+  color: #afc2d0;
+  padding-left: 1.5vh;
+}

@@ -1,0 +1,307 @@
+/* Kreisförmiges Menü – zentriert in der Bildschirmmitte */
+
+.circular-menu-container {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+}
+
+.circular-menu-container .circular-menu {
+  pointer-events: auto;
+}
+
+.circular-menu {
+  width: 75vh;
+  height: 75vh;
+  position: relative;
+  overflow: hidden;
+  border-radius: 50%;
+  z-index: 1;
+  list-style: none;
+  padding: 0;
+  margin-top: 0;
+  margin-bottom: 0;
+  background-size: cover;
+}
+
+.center-section {
+  background: rgb(79,108,130);
+  background: linear-gradient(180deg, rgba(79,108,130,1) 0%, rgba(71,97,116,1) 100%);
+  width: 10vh;
+  height: 10vh;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin-top: -5vh;
+  margin-left: -5vh;
+  border-radius: 50%;
+  text-align: center;
+  z-index: 1;
+  cursor: default;
+  padding: 2vh;
+}
+
+.circular-menu li:hover~.center-section.section-intro,
+.touch .circular-menu li:focus~.center-section.section-intro {
+  display: none;
+}
+
+.touch .circular-menu li:focus {
+  outline: 0;
+}
+
+.circular-menu li div.label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12vh;
+  height: 10vh;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.circular-menu li div.label p {
+  text-align: center;
+  max-width: 10vh;
+  font-size: 1.2vh;
+  margin: 2vh 1vh 1vh 1vh;
+  line-height: 1;
+}
+
+.circular-menu li .bg {
+  background: rgba(38, 40, 47, 0.7);
+  width: 45vh;
+  height: 31vh;
+  border: 0.1vh solid rgba(0,0,0,0.5);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin-left: 0;
+  margin-top: -31vh;
+  transform-origin: 0 31vh;
+  box-sizing: border-box;
+  transition: all 50ms ease-out;
+}
+
+.circular-menu li {
+  position: absolute;
+  text-decoration: none;
+  top: 50%;
+  left: 50%;
+  display: none;
+}
+
+/* 9 gleichmäßige Segmente (360°/9 = 40°) → Skew 90-40 = 50deg */
+.circular-menu li:nth-child(1) .bg {
+  transform: rotate(290deg) skew(-50deg);
+}
+
+/* 10 Segmente (360°/10 = 36°) → Skew 90-36 = 54deg */
+.menu-count-10 .circular-menu li:nth-child(1) .bg { transform: rotate(288deg) skew(-54deg); }
+.menu-count-10 .circular-menu li:nth-child(2) .bg { transform: rotate(324deg) skew(-54deg); }
+.menu-count-10 .circular-menu li:nth-child(3) .bg { transform: rotate(0deg) skew(-54deg); }
+.menu-count-10 .circular-menu li:nth-child(4) .bg { transform: rotate(36deg) skew(-54deg); }
+.menu-count-10 .circular-menu li:nth-child(5) .bg { transform: rotate(72deg) skew(-54deg); }
+.menu-count-10 .circular-menu li:nth-child(6) .bg { transform: rotate(108deg) skew(-54deg); }
+.menu-count-10 .circular-menu li:nth-child(7) .bg { transform: rotate(144deg) skew(-54deg); }
+.menu-count-10 .circular-menu li:nth-child(8) .bg { transform: rotate(180deg) skew(-54deg); }
+.menu-count-10 .circular-menu li:nth-child(9) .bg { transform: rotate(216deg) skew(-54deg); }
+.menu-count-10 .circular-menu li:nth-child(10) .bg { transform: rotate(252deg) skew(-54deg); }
+
+/* 10-Segment Label-Positionen: Box 12x10vh zentriert in Segmentmitte (Radius 24vh) */
+.menu-count-10 .circular-menu li:nth-child(1) div.label { margin: -30vh 0 0 -6vh; }   /* 12 Uhr: Schließen */
+.menu-count-10 .circular-menu li:nth-child(2) div.label { margin: -25vh 0 0 9vh; }  /* 1 Uhr: Personalausweis */
+.menu-count-10 .circular-menu li:nth-child(3) div.label { margin: -13vh 0 0 20vh; }   /* 3 Uhr: Führerschein */
+.menu-count-10 .circular-menu li:nth-child(4) div.label { margin: 3vh 0 0 20vh; }   /* 4 Uhr: Geld geben */
+.menu-count-10 .circular-menu li:nth-child(5) div.label { margin: 14vh 0 0 8vh; }    /* 6 Uhr: Festnehmen */
+.menu-count-10 .circular-menu li:nth-child(6) div.label { margin: 20vh 0 0 -6vh; }  /* 7 Uhr: Durchsuchen */
+.menu-count-10 .circular-menu li:nth-child(7) div.label { margin: 14vh 0 0 -20vh; }  /* 8 Uhr: Stabilisieren */
+.menu-count-10 .circular-menu li:nth-child(8) div.label { margin: 3vh 0 0 -30vh; }  /* 9 Uhr: Gegenstand geben */
+.menu-count-10 .circular-menu li:nth-child(9) div.label { margin: -13vh 0 0 -30vh; } /* 10 Uhr: Schlüssel geben */
+.menu-count-10 .circular-menu li:nth-child(10) div.label { margin: -25vh 0 0 -20vh;
+  ; } /* 11 Uhr: Tragen */
+
+.circular-menu li:nth-child(1) div.label {
+  margin: -25vh 0 0 -6vh;
+}
+
+.circular-menu li:nth-child(2) .bg {
+  transform: rotate(330deg) skew(-50deg);
+}
+.circular-menu li:nth-child(2) div.label {
+  margin: -20vh 0 0 7vh;
+}
+
+.circular-menu li:nth-child(3) .bg {
+  transform: rotate(10deg) skew(-50deg);
+}
+.circular-menu li:nth-child(3) div.label {
+  margin: -9vh 0 0 14vh;
+}
+
+.circular-menu li:nth-child(4) .bg {
+  transform: rotate(50deg) skew(-50deg);
+}
+.circular-menu li:nth-child(4) div.label {
+  margin: 5vh 0 0 11vh;
+}
+
+.circular-menu li:nth-child(5) .bg {
+  transform: rotate(90deg) skew(-50deg);
+}
+.circular-menu li:nth-child(5) div.label {
+  margin: 14vh 0 0 1vh;
+}
+
+.circular-menu li:nth-child(6) .bg {
+  transform: rotate(130deg) skew(-50deg);
+}
+.circular-menu li:nth-child(6) div.label {
+  margin: 14vh 0 0 -13vh;
+}
+
+.circular-menu li:nth-child(7) .bg {
+  transform: rotate(170deg) skew(-50deg);
+}
+.circular-menu li:nth-child(7) div.label {
+  margin: 5vh 0 0 -23vh;
+}
+
+.circular-menu li:nth-child(8) .bg {
+  transform: rotate(210deg) skew(-50deg);
+}
+.circular-menu li:nth-child(8) div.label {
+  margin: -9vh 0 0 -26vh;
+}
+
+.circular-menu li:nth-child(9) .bg {
+  transform: rotate(250deg) skew(-50deg);
+}
+.circular-menu li:nth-child(9) div.label {
+  margin: -20vh 0 0 -19vh;
+}
+
+/* 11 Segmente (Einladen + Versorgen etc.): 360°/11 ≈ 33°, Skew ≈ 57deg */
+.menu-count-11 .circular-menu li:nth-child(1) .bg { transform: rotate(285deg) skew(-60deg); }
+.menu-count-11 .circular-menu li:nth-child(2) .bg { transform: rotate(318deg) skew(-57deg); }
+.menu-count-11 .circular-menu li:nth-child(3) .bg { transform: rotate(351deg) skew(-57deg); }
+.menu-count-11 .circular-menu li:nth-child(4) .bg { transform: rotate(24deg) skew(-57deg); }
+.menu-count-11 .circular-menu li:nth-child(5) .bg { transform: rotate(57deg) skew(-57deg); }
+.menu-count-11 .circular-menu li:nth-child(6) .bg { transform: rotate(90deg) skew(-57deg); }
+.menu-count-11 .circular-menu li:nth-child(7) .bg { transform: rotate(123deg) skew(-57deg); }
+.menu-count-11 .circular-menu li:nth-child(8) .bg { transform: rotate(156deg) skew(-57deg); }
+.menu-count-11 .circular-menu li:nth-child(9) .bg { transform: rotate(189deg) skew(-57deg); }
+.menu-count-11 .circular-menu li:nth-child(10) .bg { transform: rotate(222deg) skew(-57deg); }
+.menu-count-11 .circular-menu li:nth-child(11) .bg { transform: rotate(255deg) skew(-57deg); }
+
+/* 11-Segment Label-Positionen + radiale Ausrichtung (analog 10-Segment) */
+.menu-count-11 .circular-menu li:nth-child(1) div.label { margin: -33vh 0 0 -6vh; }
+.menu-count-11 .circular-menu li:nth-child(2) div.label { margin: -27vh 0 0 7vh; }
+.menu-count-11 .circular-menu li:nth-child(3) div.label { margin: -16vh 0 0 18vh; }
+.menu-count-11 .circular-menu li:nth-child(4) div.label { margin: -1vh 0 0 19vh; }
+.menu-count-11 .circular-menu li:nth-child(5) div.label { margin: 11vh 0 0 14vh; }
+.menu-count-11 .circular-menu li:nth-child(6) div.label { margin: 20vh 0 0 1vh; }
+.menu-count-11 .circular-menu li:nth-child(7) div.label { margin: 20vh 0 0 -13vh; }
+.menu-count-11 .circular-menu li:nth-child(8) div.label { margin: 11vh 0 0 -26vh; }
+.menu-count-11 .circular-menu li:nth-child(9) div.label { margin: -2vh 0 0 -30vh; }
+.menu-count-11 .circular-menu li:nth-child(10) div.label { margin: -15vh 0 0 -29vh; }
+.menu-count-11 .circular-menu li:nth-child(11) div.label { margin: -27vh 0 0 -19vh; }
+
+.circular-menu-label {
+  width: 100%;
+  max-width: 12vh;
+  color: #afc2d0;
+  font-size: 1.3vh;
+  font-weight: bold;
+  text-shadow: 0 0 0.4vh #000;
+  text-align: center;
+  line-height: 1.2;
+  margin-top: 0.5vh;
+}
+
+.m6 {
+  display: block;
+  width: 4vh;
+  height: 4vh;
+  max-width: none;
+  margin: 0 auto;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.center-section.section-intro,
+.circular-menu li:nth-child(1):hover div.center-section.section-1,
+.touch .circular-menu li:nth-child(1):focus div.center-section.section-1,
+.circular-menu li:nth-child(2):hover div.center-section.section-2,
+.touch .circular-menu li:nth-child(2):focus div.center-section.section-2,
+.circular-menu li:nth-child(3):hover div.center-section.section-3,
+.touch .circular-menu li:nth-child(3):focus div.center-section.section-3,
+.circular-menu li:nth-child(4):hover div.center-section.section-4,
+.touch .circular-menu li:nth-child(4):focus div.center-section.section-4,
+.circular-menu li:nth-child(5):hover div.center-section.section-5,
+.touch .circular-menu li:nth-child(5):focus div.center-section.section-5,
+.circular-menu li:nth-child(6):hover div.center-section.section-6,
+.touch .circular-menu li:nth-child(6):focus div.center-section.section-6,
+.circular-menu li:nth-child(7):hover div.center-section.section-7,
+.touch .circular-menu li:nth-child(7):focus div.center-section.section-7,
+.circular-menu li:nth-child(8):hover div.center-section.section-8,
+.touch .circular-menu li:nth-child(8):focus div.center-section.section-8,
+.circular-menu li:nth-child(9):hover div.center-section.section-9,
+.touch .circular-menu li:nth-child(9):focus div.center-section.section-9,
+.circular-menu li:nth-child(10):hover div.center-section.section-10,
+.touch .circular-menu li:nth-child(10):focus div.center-section.section-10,
+.circular-menu li:nth-child(11):hover div.center-section.section-11,
+.touch .circular-menu li:nth-child(11):focus div.center-section.section-11 {
+  display: block;
+}
+
+.circular-menu li:nth-child(1),
+.circular-menu li:nth-child(2),
+.circular-menu li:nth-child(3),
+.circular-menu li:nth-child(4),
+.circular-menu li:nth-child(5),
+.circular-menu li:nth-child(6),
+.circular-menu li:nth-child(7),
+.circular-menu li:nth-child(8),
+.circular-menu li:nth-child(9),
+.circular-menu li:nth-child(10),
+.circular-menu li:nth-child(11) {
+  display: block;
+  cursor: pointer;
+}
+
+.circular-menu li:nth-child(1):hover .bg,
+.touch .circular-menu li:nth-child(1):focus .bg,
+.circular-menu li:nth-child(2):hover .bg,
+.touch .circular-menu li:nth-child(2):focus .bg,
+.circular-menu li:nth-child(3):hover .bg,
+.touch .circular-menu li:nth-child(3):focus .bg,
+.circular-menu li:nth-child(4):hover .bg,
+.touch .circular-menu li:nth-child(4):focus .bg,
+.circular-menu li:nth-child(5):hover .bg,
+.touch .circular-menu li:nth-child(5):focus .bg,
+.circular-menu li:nth-child(6):hover .bg,
+.touch .circular-menu li:nth-child(6):focus .bg,
+.circular-menu li:nth-child(7):hover .bg,
+.touch .circular-menu li:nth-child(7):focus .bg,
+.circular-menu li:nth-child(8):hover .bg,
+.touch .circular-menu li:nth-child(8):focus .bg,
+.circular-menu li:nth-child(9):hover .bg,
+.touch .circular-menu li:nth-child(9):focus .bg,
+.circular-menu li:nth-child(10):hover .bg,
+.touch .circular-menu li:nth-child(10):focus .bg,
+.circular-menu li:nth-child(11):hover .bg,
+.touch .circular-menu li:nth-child(11):focus .bg {
+  background: rgba(38, 40, 47, 0.8);
+}

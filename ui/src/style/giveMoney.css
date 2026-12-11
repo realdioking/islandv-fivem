@@ -1,0 +1,121 @@
+.give_money_bg {
+     width: 25vh;
+     top: 40vh;
+     position: absolute;
+}
+
+.give_money_top {
+     width: 100%;
+     text-align: center;
+     background: #4f6c82;
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     border-radius: 0.5vh 0.5vh 0 0;
+     border-style: solid;
+     border-width: 0.1vh 0.1vh 0.1vh 0.1vh;
+     border-color: rgba(0, 0, 0, 0.2);
+     padding: 0.5vh 0;
+}
+
+.give_money_content {
+     display: block;
+     background: #26282f;
+     border-style: solid;
+     border-width: 0 0.1vh 0 0.1vh;
+     border-color: #1a1b1f;
+}
+
+.give_money_title {
+     font-size: 1.2vh;
+     color: #afc2d0;
+     letter-spacing: 0.1vw;
+     text-transform: uppercase;
+     text-shadow: 0 0.05vw 0 rgba(0, 0, 0, 0.7);
+     font-weight: 600;
+}
+
+.give_money_title_line {
+     border-bottom: 3px solid rgba(175, 194, 208, 0.5);
+}
+
+.give_money_div .fa-money-bill {
+     color: #afc2d0;
+     position: absolute;
+     top: 1.3vh;
+     left: 5.5vh;
+     font-size: 1.3vh;
+}
+
+.give_input {
+     margin: 1vh 0 0.5vh 0;
+     color: #afc2d0;
+     font-size: 1.1vh;
+     padding-left: 3vh;
+     background: rgba(255, 255, 255, 0.1);
+     border: 0;
+     box-shadow: none;
+     border-radius: 0.3vh;
+}
+
+.give_input:active,
+.give_input:focus,
+.give_input.active {
+     background-image: none;
+     outline: 0;
+     -webkit-box-shadow: none;
+     box-shadow: none;
+}
+
+.give_money_footer {
+     display: flex;
+     justify-content: center;
+     align-items: center;
+     background: #4f6c82;
+     border-radius: 0 0 0.5vh 0.5vh;
+     padding: 0.5vh 0;
+     border-style: solid;
+     border-width: 0 0.1vh 0.1vh 0.1vh;
+     border-color: rgba(0, 0, 0, 0.2);
+}
+
+.give_money_footer a {
+     color: rgba(175, 194, 208, 0.8);
+     font-size: 1.3vh;
+     text-decoration: none;
+}
+
+.give_money_footer a:hover {
+     color: rgba(175, 194, 208, 1);
+     font-size: 1.3vh;
+     text-decoration: none;
+}
+
+.give_money_btn_pre {
+     display: inline-flex;
+     align-items: center;
+     justify-content: center;
+}
+
+.give_money_btn_yes {
+     width: 100%;
+     background: #5a773f;
+     border: 0.2vh solid #455a31;
+     border-radius: 0.3vh;
+     color: #abcc8c;
+     margin: 0.5vh 0;
+     padding: 0.2vh 1vh;
+     font-size: 1.2vh;
+}
+
+.give_money_btn_yes:active,
+.give_money_btn_yes:focus,
+.give_money_btn_yes.active {
+     background-image: none;
+     outline: 0;
+     -webkit-box-shadow: none;
+     box-shadow: none;
+}
+
+.give_money_btn_yes:hover {
+     background: #60843e;
+     border: 2px solid #455a31;
+}

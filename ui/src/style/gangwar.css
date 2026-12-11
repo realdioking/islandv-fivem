@@ -1,0 +1,96 @@
+.gw_bg {
+    width: 60vh;
+    margin: 0 auto;
+}
+
+.gw_pos {
+    position: absolute;
+    top: 2vh;
+}
+
+.gw_content {
+    justify-content: center;
+}
+
+.gw_points_team1 {
+    background: #4F6C81;
+    color: #afc2d0;
+    font-weight: bold;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.4vh;
+    margin-right: 1vh;
+    min-width: 5vh;
+    position: absolute;
+    left: 2.5vh;
+    top: -0.3vh;
+    width: 5vh;
+    height: 3.5vh;
+    border-radius: 0.5vh;
+    border: 0.3vh solid #41596b;
+}
+
+.gw_name_team1 {
+    background: rgba(38, 40, 47, 0.9);
+    color: rgba(255, 255, 255, 0.7);
+    padding: 0.5vh 0.5vh 0.5vh 1vh;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.3vh;
+    height: 3vh;
+    width: 19vh;
+    max-width: 19vh;
+    overflow: hidden;
+    border-radius: 0 0.5vh 0.5vh 0;
+    margin-right: 1vh;
+    border: 0.1vh solid rgba(0, 0, 0, 0.4);
+}
+
+.gw_name_team2 {
+    background: rgba(38, 40, 47, 0.9);
+    color: rgba(255, 255, 255, 0.7);
+    padding: 0.5vh 1vh 0.5vh 0.5vh;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.3vh;
+    height: 3vh;
+    width: 19vh;
+    max-width: 19vh;
+    overflow: hidden;
+    border-radius: 0.5vh 0 0 0.5vh;
+    margin-left: 1vh;
+    border: 0.1vh solid rgba(0, 0, 0, 0.4);
+}
+
+.gw_points_team2 {
+    background: #4F6C81;
+    color: #afc2d0;
+    font-weight: bold;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.4vh;
+    margin-right: 1vh;
+    min-width: 5vh;
+    position: absolute;
+    right: 1.5vh;
+    top: -0.3vh;
+    width: 5vh;
+    height: 3.5vh;
+    border-radius: 0.5vh;
+    border: 0.3vh solid #41596b;
+
+}
+
+.gw_time {
+    background: #4F6C81;
+    color: #afc2d0;
+    padding: 0.5vh;
+    justify-content: center;
+    align-items: center;
+    border-radius: 0.5vh;
+    font-size: 1.2vh;
+    width: 6vh;
+    border: 0.3vh solid #41596b;
+    font-weight: bold;
+    margin-top: -0.2vh;
+}

@@ -1,0 +1,82 @@
+.notification_pos {
+  position: absolute;
+  top: 1vh;
+  left: 1vh;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8vh;
+  pointer-events: none;
+}
+
+.notification_card {
+  position: relative;
+  width: 28vh;
+  max-width: 320px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  background: rgba(24, 26, 32, 0.92);
+}
+
+.notification_inner {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.notification_header {
+  display: flex;
+  align-items: center;
+  padding: 0.55vh 0.9vh;
+  font-size: 1.15vh;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  background: rgba(20, 22, 28, 0.98);
+}
+
+.notification_header_text {
+  text-transform: uppercase;
+}
+
+.notification_body {
+  background: rgba(38, 40, 47, 0.92);
+  padding: 0.75vh 0.9vh;
+}
+
+.notification_content {
+  font-size: 1.1vh;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* Fortschrittsbalken: untere Kante, von rechts nach links (wie Announce) */
+.notification_progress_track {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.notification_progress_fill {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  min-width: 0;
+  transition: width 0.15s linear;
+  border-radius: 0 0 6px 0;
+}
+
+.general { color: #afc2d0; }
+.ooc { color: #28a745; }
+.lspd { color: #4f99c3; }
+.lifeinvader { color: #cd0001; }

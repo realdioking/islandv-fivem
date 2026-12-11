@@ -1,0 +1,504 @@
+.shop_overall_top {
+     width: 86vh;
+     position: absolute;
+     top: 10vh;
+}
+
+.shop_overall {
+     width: 88vh;
+}
+
+.shop_close {
+     margin: 0 2vh;
+     align-self: flex-end;
+}
+
+.shop_bg {
+     width: 45vh;
+     margin: 0 2vh;
+}
+
+.shop_bg_basket {
+     width: 35vh;
+     margin: 0 2vh;
+}
+
+.shop_bg_icons {
+     margin-bottom: 1vh;
+}
+
+.shop_bg_icons_cash {
+     position: absolute;
+     margin-top: 5vh;
+}
+
+.shop_title {
+     text-align: center;
+     font-size: 1.2vh;
+     color: #afc2d0;
+     letter-spacing: 0.1vw;
+     text-transform: uppercase;
+     text-shadow: 0 0.1vh 0 rgba(0, 0, 0, 0.7);
+     font-weight: 600;
+}
+
+.shop_title_line {
+     border-bottom: 3px solid rgba(175, 194, 208, 0.2);
+}
+
+.shop_top {
+     width: 100%;
+     text-align: center;
+     background: #4f6c82;
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     border-radius: 0.5vh 0.5vh 0 0;
+     border-style: solid;
+     border-width: 0.1vh;
+     border-color: rgba(0, 0, 0, 0.2);
+     padding: 0.5vh 0;
+}
+
+.shop_content {
+     background: rgba(38, 40, 47, 0.9);
+     border-radius: 0 0 0.5vh 0.5vh;
+     border-style: solid;
+     border-width: 0 0.1vh 0.1vh 0.1vh;
+     border-color: rgba(0, 0, 0, 0.2);
+}
+
+.shop_selected {
+     background: #4f6c82;
+}
+
+.shop_sub_item:focus {
+     background: rgba(255, 255, 255, 0.1);
+}
+
+.shop_sub_item:hover {
+     background: rgba(0, 0, 0, 0.1)
+}
+
+.shop_weight {
+     background: rgba(0, 0, 0, 0.5);
+     width: 100%;
+     height: 100%;
+     border-bottom: 0.2vh solid rgba(0, 0, 0, 0.7);
+     border-style: solid;
+     border-width: 0 0.1vh 0 0.1vh;
+     border-color: rgba(0, 0, 0, 0.2);
+     margin-bottom: 0.2vh;
+}
+
+.shop_layer {
+     position: absolute;
+     height: 100%;
+     z-index: 1;
+}
+
+.shop_weight_layer_green {
+     background: rgba(137, 226, 121, 0.5);
+     padding: 0.5vh 0;
+}
+
+.shop_weight_layer_yellow {
+     background: rgba(226, 223, 121, 0.5);
+     padding: 0.5vh 0;
+}
+
+.shop_weight_layer_red {
+     background: rgba(226, 121, 121, 0.5);
+     padding: 0.5vh 0;
+}
+
+.shop_weight_layer_placeholder {
+     background: rgba(255, 255, 255, 0.5);
+     padding: 0.5vh 0;
+}
+
+.shop_label_weight {
+     width: 100%;
+     font-size: 1.3vh;
+     color: rgba(255, 255, 255, 0.5);
+     text-align: center;
+     z-index: 2;
+     padding-top: 0.2vh;
+}
+
+.shop_inner {
+     min-height: 65.3vh;
+     max-height: 65.3vh;
+     overflow: hidden auto;
+}
+
+.shop_inner_shop {
+     min-height: 70.5vh;
+     max-height: 70.5vh;
+     overflow: hidden auto;
+}
+
+.shop_inner_clothes {
+     min-height: 35.6vh;
+     max-height: 35.6vh;
+     overflow: hidden;
+}
+
+.shop_inner_cs {
+     min-height: 43vh;
+     max-height: 43vh;
+     overflow: hidden auto;
+}
+
+.shop_inner_checkout {
+     min-height: 21.5vh;
+     max-height: 21.5vh;
+     overflow: hidden auto;
+}
+
+.shop_img {
+     display: flex;
+     align-items: center;
+}
+
+.shop_img_scale {
+     max-height: 4vh;
+}
+
+.shop_item {
+     background: rgba(0, 0, 0, 0.3);
+     border-style: dashed;
+     border-width: 0 0 0.1vh 0;
+     border-color: rgba(175, 194, 208, 0.1);
+     min-height: 4vh;
+     max-height: 4vh;
+}
+
+.shop_icon {
+     font-weight: bold;
+     color: #42794e;
+     font-size: 1.1vh;
+     padding-right: 0.5vh;
+}
+
+.shop_icon_weight {
+     font-weight: bold;
+     color: #afc2d0;
+     font-size: 1.1vh;
+     padding-right: 0.5vh;
+}
+
+.shop_item_name {
+     font-weight: bold;
+     color: #afc2d0;
+     font-size: 1.2vh;
+     padding-top: 0.5vh;
+}
+
+.shop_item_info {
+     color: #afc2d0;
+     font-size: 1vh;
+     padding: 0.2vh 0 0.5vh 0;
+}
+
+.shop_item_weight {
+     color: rgba(255, 255, 255, 0.7);
+}
+
+.shop_item_amount {
+     color: rgba(255, 255, 255, 0.7);
+}
+
+.shop_item_spacer {
+     color: rgba(255, 255, 255, 0.2);
+     padding: 0 1.2vh;
+}
+
+.shop_id_icon {
+     margin: 1vh;
+     color: #fff;
+     font-size: 2vh;
+}
+
+.shop_id_icon_close {
+     margin: 1vh;
+     color: #d03c3c;
+     font-size: 2vh;
+}
+
+.shop_key_icon {
+     font-size: 4vh;
+     color: #7f97a8;
+     margin-top: 0.7vh;
+}
+
+.shop_btn {
+     background: rgba(0, 0, 0, 0.7);
+     border: 0;
+     border-radius: 0.5vh;
+     transition: 0.5s all ease;
+}
+
+.shop_btn:active,
+.shop_btn:focus,
+.shop_btn.active {
+     background-image: none;
+     outline: 0;
+     -webkit-box-shadow: none;
+     box-shadow: none;
+}
+
+.shop_btn_cash {
+     font-weight: bold;
+     color: #afc2d0;
+     font-size: 1.6vh;
+}
+
+.shop_btn_throwaway {
+     width: 100%;
+     border: 0;
+     background: rgba(130, 79, 79, 0.7);
+     background-image: linear-gradient(180deg, transparent, hsla(0, 0%, 100%, .1) 110%);
+     color: #af7474;
+     text-shadow: 0 1px 0 rgb(0 0 0/70%);
+     font-weight: 500;
+     font-size: 1.5vh;
+     padding: 0;
+     margin-bottom: -0.1vh;
+}
+
+.shop_btn_throwaway:active,
+.shop_btn_throwaway:focus,
+.shop_btn_throwaway.active {
+     background-image: none;
+     outline: 0;
+     -webkit-box-shadow: none;
+     box-shadow: none;
+}
+
+.shop_btn_throwaway:hover {
+     background: rgba(130, 79, 79, 0.8);
+     background-image: linear-gradient(180deg, transparent, hsla(0, 0%, 100%, .1) 110%);
+}
+
+.shop_btn_throwaway_x {
+     font-size: 1.5vh;
+     color: #bb4545;
+}
+
+.shop_clothes_spacer {
+     padding: 1vh 0;
+}
+
+.shop_btn_clothes_off {
+     width: 100%;
+     background: rgba(0, 0, 0, 0.2);
+     border: 0;
+}
+
+.shop_btn_clothes_off:active,
+.shop_btn_clothes_off:focus,
+.shop_btn_clothes_off.active {
+     background-image: none;
+     outline: 0;
+     -webkit-box-shadow: none;
+     box-shadow: none;
+}
+
+.shop_btn_clothes_offx {
+     font-size: 1.5vh;
+     color: #d03c3c;
+}
+
+.shop_btn_clothes_on {
+     background: rgba(0, 0, 0, 0.2);
+     border: 0;
+}
+
+.shop_btn_clothes_on:active,
+.shop_btn_clothes_on:focus,
+.shop_btn_clothes_on.active {
+     background-image: none;
+     outline: 0;
+     -webkit-box-shadow: none;
+     box-shadow: none;
+}
+
+.shop_btn_clothes_onx {
+     font-size: 1.5vh;
+     color: #75d03c;
+}
+
+.shop_btn_shop_plus {
+     width: 100%;
+     border: 0;
+     background: rgba(79, 130, 111, 0.7);
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     color: rgba(140, 197, 176, 0.7);
+     text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+     font-weight: 500;
+     font-size: 1.5vh;
+     padding: 0;
+     margin-bottom: -0.1vh;
+}
+
+.shop_btn_shop_plus:active,
+.shop_btn_shop_plus:focus,
+.shop_btn_shop_plus.active {
+     background-image: none;
+     outline: 0;
+     -webkit-box-shadow: none;
+     box-shadow: none;
+}
+
+.shop_btn_shop_plus_x {
+     font-size: 1.4vh;
+     color: #7ebb45;
+}
+
+.shop_btn_shop_minus {
+     width: 100%;
+     border: 0;
+     background: rgba(130, 79, 79, 0.7);
+     background-image: linear-gradient(180deg, transparent, hsla(0, 0%, 100%, .1) 110%);
+     color: #af7474;
+     text-shadow: 0 1px 0 rgb(0 0 0/70%);
+     font-weight: 500;
+     font-size: 1.5vh;
+     padding: 0;
+     margin-bottom: -0.1vh;
+}
+
+.shop_btn_shop_minus:active,
+.shop_btn_shop_minus:focus,
+.shop_btn_shop_minus.active {
+     background-image: none;
+     outline: 0;
+     -webkit-box-shadow: none;
+     box-shadow: none;
+}
+
+.shop_btn_shop_minus_x {
+     font-size: 1.4vh;
+     color: #bb4545;
+}
+
+.shop_shop_input {
+     width: 100%;
+     font-size: 1.3vh;
+     background: rgba(0, 0, 0, 0.1);
+     border: 0;
+     text-align: center;
+     margin: 0;
+     padding: 0;
+     border: 0;
+     color: #afc2c5;
+     font-weight: bold;
+     margin-bottom: -0.1vh;
+}
+
+.shop_shop_input:active,
+.shop_shop_input:focus,
+.shop_shop_input.active {
+     background-image: none;
+     outline: 0;
+     -webkit-box-shadow: none;
+     box-shadow: none;
+}
+
+.shop_shop_checkout {
+     padding: 0.5vh;
+     background: rgba(0, 0, 0, 0.3);
+}
+
+.shop_shop_name {
+     font-weight: bold;
+     color: #afc2d0;
+     font-size: 1.3vh;
+}
+
+.shop_btn_checkout {
+     width: 100%;
+     border: 0;
+     background: rgba(79, 130, 111, 0.7);
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     color: rgba(140, 197, 176, 0.7);
+     text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+     font-weight: 500;
+     font-size: 1.2vh;
+     padding: 0;
+     border-radius: .3vh;
+     transition: all .5s ease;
+}
+
+.shop_btn_checkout:active,
+.shop_btn_checkout:focus,
+.shop_btn_checkout.active {
+     background-image: none;
+     outline: 0;
+     -webkit-box-shadow: none;
+     box-shadow: none;
+}
+
+.shop_btn_checkout:hover {
+     background: rgba(79, 130, 111, 0.8);
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.shop_cs_item {
+     background: rgba(0, 0, 0, 0.3);
+     border-style: dashed;
+     border-width: 0 0 0.1vh 0;
+     border-color: rgba(175, 194, 208, 0.1);
+     padding: 1vh 0;
+}
+
+.shop_btn_cs_x {
+     font-size: 1.4vh;
+     color: #bebebe;
+}
+
+.shop_cs_pos1 {
+     position: absolute;
+     top: 2vh;
+     right: 2vh;
+}
+
+.shop_cs_pos2 {
+     position: absolute;
+     top: 57vh;
+     right: 2vh;
+}
+
+.shop_item_cs {
+     background: rgba(0, 0, 0, 0.4);
+     border-style: dashed;
+     border-width: 0 0 0.1vh 0;
+     border-color: rgba(175, 194, 208, 0.1);
+}
+
+.shop_item_name_cs {
+     font-weight: bold;
+     color: #afc2d0;
+     font-size: 2vh;
+     padding-top: 0.7vh;
+}
+
+.shop_btn_arrow {
+     width: 100%;
+     background: transparent;
+     border: 0;
+     padding: 1vh;
+}
+
+.shop_btn_arrow:active,
+.shop_btn_arrow:focus,
+.shop_btn_arrow.active {
+     background-image: none;
+     outline: 0;
+     -webkit-box-shadow: none;
+     box-shadow: none;
+}
+
+.shop_btn_arrow_x {
+     font-size: 2.5vh;
+     color: #2980b9;
+}

@@ -1,0 +1,210 @@
+<template>
+  <div class="fluid-container" v-if="visible">
+    <div class="hud">
+
+      <!-- MONEY BOX -->
+      <div class="hud_bg hud_money_bg">
+        <div class="hud_money_inner">
+
+          <div class="hud_money_icon_box">
+            <i class="fas fa-dollar-sign"></i>
+          </div>
+
+          <div class="hud_money_text">
+            <div class="hud_money_amount">{{ formattedMoney }}</div>
+          </div>
+
+          <!-- DATE / TIME -->
+          <div class="hud_money_time_bg">
+            <div class="hud_status_time_box">
+              <div class="hud_status_time_icon">
+                <i class="fas fa-clock"></i>
+              </div>
+              <div>
+                <div class="hud_status_date">{{ currentDate }}</div>
+                <div class="hud_status_clock">{{ currentTime }}</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- STATUS ROW (EXAKT MONEY BREITE) -->
+      <div class="hud_row hud_status_row_full">
+
+        <!-- FUNK -->
+        <div class="hud_bg hud_status_bar">
+          <div
+            class="hud_bar_radio"
+            :style="{
+              height: playerData.funk > 0 ? '100%' : '0%',
+              backgroundColor: getFunkColor(playerData.funk)
+            }"
+          ></div>
+          <div class="hud_icon_radio">
+            <i class="fa-solid fa-walkie-talkie hud_icon"></i>
+          </div>
+        </div>
+        <!-- VOICE -->
+        <div class="hud_bg hud_status_bar">
+          <div
+            class="hud_bar_volume"
+            :style="{ height: playerData.voice * 25 + '%' }"
+          ></div>
+          <div class="hud_icon_volume">
+            <i class="fas fa-microphone hud_icon"></i>
+          </div>
+        </div>
+
+        <!-- ESSEN -->
+        <div class="hud_bg hud_status_bar">
+          <div
+            class="hud_bar_food"
+            :style="{
+              height: playerData.foodLevel + '%',
+              backgroundColor: getFoodColor(playerData.foodLevel)
+            }"
+          ></div>
+          <div class="hud_icon_food">
+            <i class="fas fa-hamburger hud_icon"></i>
+          </div>
+        </div>
+
+        <!-- TRINKEN -->
+        <div class="hud_bg hud_status_bar">
+          <div
+            class="hud_bar_drink"
+            :style="{
+              height: playerData.drinkLevel + '%',
+              backgroundColor: getDrinkColor(playerData.drinkLevel)
+            }"
+          ></div>
+          <div class="hud_icon_drink">
+            <i class="fas fa-wine-glass hud_icon"></i>
+          </div>
+        </div>
+
+        <!-- TRAINING (BREITER) -->
+        <div class="hud_bg hud_status_bar hud_training_wide">
+          <div
+            class="hud_bar_training"
+            :style="{ height: getTrainingHeight(playerData.training) + '%' }"
+          ></div>
+          <div class="hud_icon_training">
+            <i class="fas fa-dumbbell hud_icon"></i>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+</template>
+
+<script>
+import Components from "../components"
+
+export default Components.register({
+  name: "Stats",
+
+  data() {
+    return {
+      playerData: {
+        funk: 0,
+        voice: 1,
+        foodLevel: 0,
+        drinkLevel: 0,
+        training: 0,
+        money: 0
+      },
+      currentDate: "",
+      currentTime: "",
+      visible: true,
+      dateInterval: null
+    }
+  },
+
+  computed: {
+    formattedMoney() {
+      return Number(this.playerData.money || 0).toLocaleString("de-DE")
+    }
+  },
+
+  methods: {
+    setRemainingTime(seconds) {
+      this.playerData.remainingSeconds = Math.max(0, seconds)
+      this.startTimer()
+    },
+
+    startTimer() {
+      if (this.timerInterval) return
+      this.timerInterval = setInterval(() => {
+        if (this.playerData.remainingSeconds > 0) {
+          this.playerData.remainingSeconds--
+        } else {
+          clearInterval(this.timerInterval)
+          this.timerInterval = null
+        }
+      }, 1000)
+    },
+    setVoice(data) { this.playerData.voice = data },
+    setHealthLevel(food, drink) {
+      this.playerData.foodLevel = food
+      this.playerData.drinkLevel = drink
+    },
+    setTraining(level) { this.playerData.training = level },
+    setMoney(amount) { this.playerData.money = amount },
+    toggle() { this.visible = !this.visible },
+    setVisible(state) { this.visible = state },
+
+    getTrainingHeight(value) {
+      const min = 80
+      const max = 125
+      if (value <= min) return 0
+      if (value >= max) return 100
+      return ((value - min) / (max - min)) * 100
+    },
+
+    updateDateTime() {
+      const now = new Date()
+      this.currentDate = now.toLocaleDateString("de-DE")
+      this.currentTime = now.toLocaleTimeString("de-DE", {
+        hour: "2-digit",
+        minute: "2-digit"
+      })
+    },
+    setFunk(data) { this.playerData.funk = data === false ? 0 : data },
+    getFunkColor(status) {
+      if (status === 1 || status === 2) return "rgba(67,171,54,0.8)"
+      if (status === 3) return "rgba(255,140,0,0.8)"
+      return "transparent"
+    },
+
+    getFoodColor(level) {
+      if (level <= 15) return "rgba(171,54,54,0.8)"
+      if (level <= 30) return "rgba(171,171,54,0.8)"
+      return "rgba(67,171,54,0.4)"
+    },
+
+    getDrinkColor(level) {
+      if (level <= 15) return "rgba(171,54,54,0.8)"
+      if (level <= 30) return "rgba(171,171,54,0.8)"
+      return "rgba(54,125,171,0.4)"
+    }
+  },
+
+  mounted() {
+    if (this.playerData.remainingSeconds > 0) this.startTimer()
+    this.updateDateTime()
+    this.dateInterval = setInterval(this.updateDateTime, 1000)
+  },
+
+  beforeUnmount() {
+    clearInterval(this.timerInterval)
+    clearInterval(this.dateInterval)
+  }
+})
+</script>
+
+<style scoped src="../../style/hud.css"></style>

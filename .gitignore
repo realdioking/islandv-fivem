@@ -4,3 +4,4 @@ resources/\[islandv\]/islandv/html/
 *.log
 secrets.cfg
 .env
+ui/src/externalJS/mp-shim.js

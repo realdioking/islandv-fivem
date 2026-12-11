@@ -1,0 +1,813 @@
+/* CSS Variables für LSPD */
+:root {
+    --akte-primary-color: #1b5e85; /* LSPD top_bar */
+    --akte-primary-rgba: rgba(27, 94, 133, 0.7); /* LSPD top_bar */
+    --akte-primary-light: rgba(27, 94, 133, 0.3); /* LSPD top_bar */
+    --akte-primary-border: rgba(27, 94, 133, 0.5); /* LSPD top_bar */
+    --akte-primary-text: #4f99c3; /* LSPD title */
+    --kennzeichen-primary-color: #1b5e85; /* LSPD top_bar */
+    --kennzeichen-primary-rgba: rgba(27, 94, 133, 0.7); /* LSPD top_bar */
+    --kennzeichen-primary-light: rgba(27, 94, 133, 0.3); /* LSPD top_bar */
+    --kennzeichen-primary-border: rgba(27, 94, 133, 0.5); /* LSPD top_bar */
+    --kennzeichen-primary-text: #4f99c3; /* LSPD title */
+    --notification-primary-color: #1b5e85; /* LSPD top_bar */
+    --notification-primary-rgba: rgba(27, 94, 133, 0.7); /* LSPD top_bar */
+    --notification-primary-border: rgba(27, 94, 133, 0.5); /* LSPD top_bar */
+    --notification-primary-text: #4f99c3; /* LSPD title */
+    --streifen-primary-color: #1b5e85; /* LSPD top_bar */
+    --streifen-primary-rgba: rgba(27, 94, 133, 0.7); /* LSPD top_bar */
+    --streifen-primary-light: rgba(27, 94, 133, 0.3); /* LSPD top_bar */
+    --streifen-primary-border: rgba(27, 94, 133, 0.5); /* LSPD top_bar */
+    --streifen-primary-text: #4f99c3; /* LSPD title */
+}
+
+.lap_comp_bg_sub {
+    width: 140vh;
+    height: 86vh;
+}
+
+.lspd_comp_content_home {
+    background: url(../assets/window/Laptop/bg2.png) repeat #11304e;
+    height: 100vh;
+    margin: 0 auto;
+    overflow: hidden;
+    z-index: 10;
+}
+
+.lspd_comp_content_max {
+    flex: 1;
+    min-height: 0;
+    overflow: scroll;
+    overflow-x: hidden;
+}
+
+/* lspd_comp_content_max_search + lspd_comp_content_max_detail → zentral in laptop_akte.css */
+
+.lspd_comp_content_max_services {
+    flex: 1;
+    min-height: 0;
+    overflow: scroll;
+    overflow-x: hidden;
+}
+
+.lspd_comp_content_max_manage {
+    flex: 1;
+    min-height: 0;
+    overflow: scroll;
+    overflow-x: auto;
+}
+
+.lspd_comp_content_max_vehicle {
+    flex: 1;
+    min-height: 0;
+    overflow: scroll;
+    overflow-x: hidden;
+    /* hide scrollbar but keep scrolling */
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE/Edge legacy */
+}
+
+.lspd_comp_content_max_vehicle::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+}
+
+/* lspd_comp_content_max_case → zentral in laptop_akte.css als .akte_comp_content_max_case */
+
+.lspd_comp_logo {
+    width: 3vh;
+    height: 3vh;
+}
+
+.lspd_comp_top_bar {
+    background: #1b5e85;
+    background-image: linear-gradient( 0deg , transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    height: 4vh;
+    display: flex;
+    align-items: center;
+    padding: 0 3vh;
+}
+
+.lspd_comp_title {
+    font-size: 1.3vh;
+    color: #4f99c3;
+    font-weight: bold;
+}
+
+.lspd_comp_sub_bar {
+    background: rgba(255, 255, 255, 0.1);
+    height: 3vh;
+    display: flex;
+    align-items: center;
+}
+
+.lspd_comp_db_sideinfo {
+    display: flex;
+    align-items: center;
+    width: 4vh;
+    font-size: 1.3vh;
+    height: 6vh;
+    font-weight: bold;
+    margin: 0.5vh 0 0vh 1vh;
+    padding: 1vh 2vh;
+    border-radius: 0.5vh;
+    writing-mode: vertical-lr;
+    justify-content: center;
+}
+
+.lspd_comp_db_sideinfo_lspd {
+    background: rgba(79, 153, 195, 0.2);
+    color: #4f99c3;
+}
+
+.lspd_comp_db_tile {
+    background: rgba(0, 0, 0, 0.2);
+    width: 100%;
+    height: 6vh;
+    margin: 0.5vh;
+    padding: 0.5vh 2vh;
+    border-radius: 0.5vh;
+}
+
+/* Akte-spezifisch: akte_comp_db_tile_titlebar etc. in laptop_akte.css; hier für restliche LSPD-Tabs: */
+.lspd_comp_db_tile_titlebar {
+    display: flex;
+    color: rgba(255,255,255,0.6);
+    background: rgba(0, 0, 0, 0.5);
+    width: 100%;
+    height: 3.5vh;
+    font-size: 1.3vh;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+}
+.lspd_comp_db_tile_titlebar_c { padding: 0 0 0 4vh; }
+.lspd_comp_db_tile_titlebar_r { padding: 0 4vh; }
+.lspd_comp_db_tile_titlebar_rb {
+    font-size: 1.1vh;
+    color: #71bd7a;
+    outline: 0;
+    border-radius: 0.5vh;
+    background: rgba(183, 199, 50, 0.3);
+    padding: 0 3vh;
+    text-transform: uppercase;
+    letter-spacing: 0.07vw;
+    border: 0.2vh solid rgba(183, 199, 50, 0.2);
+    box-shadow: none;
+}
+.lspd_comp_db_tile_titlebar_rb:focus, .lspd_comp_db_tile_titlebar_rb.focus { background: rgba(183, 199, 50, 0.4); outline: 0; }
+.lspd_comp_db_tile_titlebar_rb:hover { background: rgba(183, 199, 50, 0.4); transition: all 0.5s ease; }
+
+.lspd_comp_db_tile_wrap {
+    flex-wrap: wrap;
+}
+
+.lspd_comp_db_tile_member {
+    background: rgba(0, 0, 0, 0.2);
+    width: 19vh;
+    height: 10vh;
+    margin: 0.5vh;
+    padding: 1vh 1vh;
+    border-radius: 0.5vh;
+}
+
+.lspd_comp_db_value_a {
+    font-size: 2vh;
+    color: #1b5e85;
+    text-align: center;
+}
+
+.lspd_comp_db_value_o {
+    font-size: 2vh;
+    color: #924848;
+    text-align: center;
+}
+
+.lspd_comp_db_value_c {
+    font-size: 2vh;
+    color: #489269;
+    text-align: center;
+}
+
+.lspd_comp_db_value_l {
+    font-size: 1vh;
+    color: #1b5e85;
+    text-align: center;
+}
+
+.lspd_comp_db_value_mem_rank {
+    font-size: 1.2vh;
+    font-weight: bold;
+    color: #4f99c3;
+    text-align: center;
+    margin: 0 0 0.1vh 0;
+}
+
+.lspd_comp_db_value_mem_rankname {
+    font-size: 1.2vh;
+    font-weight: bold;
+    color: #4f99c3;
+    text-align: center;
+    margin: 0 0 0.2vh 0;
+}
+
+.lspd_comp_db_value_mem_name {
+    font-size: 1.2vh;
+    color: rgba(255, 255, 255, 0.8);
+    text-align: center;
+}
+
+.lspd_comp_db_value_mem_number {
+    font-size: 1.0vh;
+    color: #1b5e85;
+    text-align: center;
+}
+
+.lspd_comp_db_value_mem_phonenumber {
+    font-size: 1.0vh;
+    color: #1b5e85;
+    text-align: center;
+}
+
+.lspd_comp_db_value_mem_duty {
+    font-size: 1.0vh;
+    color: #489269;
+}
+
+.lspd_comp_db_value_mem_funkcanal {
+    font-size: 1.0vh;
+    color: #1b5e85;
+    text-align: center;
+}
+
+.lspd_comp_db_info {
+    font-size: 1.2vh;
+    color: rgba(255, 255, 255, 0.5);
+    text-align: center;
+}
+
+.lspd_comp_nav_item {
+    display: flex;
+    background: rgba(0, 0, 0, 0.1);
+    padding: 0.5vh 1vh;
+    height: 3vh;
+    border-right: 1px solid rgba(0, 0, 0, 0.1);
+    min-width: 7vh;
+    font-size: 1.2vh;
+    justify-content: center;
+    align-items: center;
+    border: 0;
+    outline: 0;
+    color: rgba(255,255,255,0.7);    
+}
+
+.lspd_comp_nav_item:hover {
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.lspd_comp_nav_item a {
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.lspd_comp_nav_item a {
+    color: rgba(255, 255, 255, 0.9);
+    text-decoration: none;
+}
+
+.lspd_comp_nav_item_i {
+    color: rgba(255, 255, 255, 1);
+    font-size: 1.4vh;
+    margin-right: 1vh;
+}
+
+/* Akte-spezifisch: akte_* in laptop_akte.css; hier für LSPD Manage (Einladung-Suche): */
+.lspd_search { padding: 1vh 2vh; }
+
+.lspd_search_input {
+    width: 100%;
+    color: #4f99c3;
+    background: rgba(0, 0, 0, 0.3);
+    font-size: 1.2vh;
+    border-radius: 0.2vh;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    outline: 0;
+    height: 3vh;
+    padding: 1vh 2vh;
+}
+
+.lspd_details_sub_first {
+    background: rgba(0, 0, 0, 0.2);
+    font-size: 1.4vh;
+    padding: 1vh 1vh 1vh 2vh;
+    margin: 1vh 1vh 0 1vh;
+    border-radius: 0.2vh 0.2vh 0 0;
+}
+
+.lspd_details_sub {
+    background: rgba(0, 0, 0, 0.2);
+    font-size: 1.4vh;
+    padding: 1vh 1vh 1vh 2vh;
+    margin: 0 1vh 0 1vh;
+}
+
+.lspd_details_sub_last {
+    background: rgba(0, 0, 0, 0.2);
+    font-size: 1.2vh;
+    padding: 1vh 1vh 1vh 2vh;
+    margin: 0 1vh 1vh 1vh;
+    border-radius: 0 0 0.2vh 0.2vh;
+}
+
+.lspd_detail_left {
+    color: #4f99c3;
+    font-size: 1.2vh;
+    font-weight: bold;
+}
+
+.lspd_detail_right {
+    font-size: 1.2vh;
+    padding-right: 2vh;
+}
+
+.lspd_detail_input_small {
+    color: #4f99c3;
+    background: rgba(0, 0, 0, 0.3);
+    font-size: 1.2vh;
+    border-radius: 0.2vh;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    outline: 0;
+    height: 3vh;
+    padding: 1vh 2vh;
+    text-align: right;
+}
+
+.lspd_detail_textarea {
+    color: #4f99c3;
+    background: rgba(0, 0, 0, 0.3);
+    font-size: 1.2vh;
+    border-radius: 0.2vh;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    outline: 0;
+    padding: 1vh 2vh;
+    width: 45vh;
+    height: 8vh;
+}
+
+.lspd_detail_yes {
+    color: #489269;
+}
+
+.lspd_detail_no {
+    color: #924848;
+}
+
+.lspd_detail_crimes {
+    display: flex;
+    color: #4f99c3;
+    background: rgba(0, 0, 0, 0.5);
+    height: 4vh;
+    font-size: 1.3vh;
+    margin: 1vh;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+    border-radius: 0.2vh;
+}
+
+.lspd_detail_crime_clear {
+    color: #71bd7a;
+    background: rgba(183, 199, 50, 0.3);
+    font-size: 1.2vh;
+    padding: 1vh 1vh 1vh 2vh;
+    margin: 1vh;
+    border-radius: 0.2vh;
+    border: 0.1vh solid rgba(183, 199, 50, 0.2);
+}
+
+.lspd_detail_crime_1 {
+    padding-right: 5vh;
+}
+
+.lspd_detail_crime_2 {
+    padding: 0 3vh;
+}
+
+.lspd_detail_crime_3 {
+    padding: 0 3vh;
+}
+
+.lspd_detail_crime_4 {
+    padding: 0 1vh;
+    justify-content: center;
+    display: flex;
+    align-items: center;
+}
+
+.lspd_detail_crime_del {
+    color: #924848;
+    font-weight: bold;
+}
+
+.lspd_detail_overall {
+    color: #4f99c3;
+    background: rgba(0, 0, 0, 0.5);
+    height: 5vh;
+    font-size: 1.3vh;
+    margin: 1vh;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+    border-radius: 0.2vh;
+}
+
+.lspd_detail_overall_stats {
+    padding: 0 5vh 0 2vh;
+}
+
+.lspd_detail_overall_money {
+    padding: 0 3vh;
+}
+
+.lspd_detail_overall_he {
+    padding: 0 3vh;
+}
+
+.lspd_crime_add_btn {
+    font-size: 1.1vh;
+    color: #bd7171;
+    outline: 0;
+    border-radius: 0.5vh;
+    background: rgba(199, 50, 50, 0.3);
+    padding: 0 3vh;
+    text-transform: uppercase;
+    letter-spacing: 0.07vw;
+    border: 0.2vh solid rgba(199, 50, 50, 0.2);
+    box-shadow: none;
+    margin-right: 2vh;
+}
+
+.lspd_crime_add_btn:focus,
+.lspd_crime_add_btn.focus {
+    background: rgba(199, 50, 50, 0.4);
+    outline: 0;
+}
+
+.lspd_crime_add_btn:hover {
+    background: rgba(199, 50, 50, 0.3);
+    transition: all 0.5s ease;
+}
+
+.lspd_emergency_sub {
+    display: flex;
+    background: rgba(0, 0, 0, 0.2);
+    font-size: 1.2vh;
+    font-weight: bold;
+    padding: 1vh 20vh 1vh 1vh;
+    margin: 1vh 1vh 1vh 2vh;
+    border-radius: 0.2vh;
+    border: 0.1vh solid rgba(0, 0, 0, 0.1);
+    align-items: center;
+}
+
+.lspd_emergency_sub_1 {
+    color: #4f99c3;
+}
+
+.lspd_emergency_sub_2 {
+    overflow: hidden;
+}
+
+.lspd_emergency_sub_3 {}
+
+.lspd_emergency_sub_4 {
+    padding: 0 1vh 0 0;
+}
+
+.lspd_emergency_sub_5 {
+    padding: 0 5vh 0 0;
+    white-space: nowrap;
+    min-width: 10vh;
+    text-align: center;
+}
+
+.lspd_emergency_sub_1_1 {
+    color: #4f99c3;
+}
+
+.lspd_emergency_sub_1_2 {
+    color: #4f99c3;
+}
+
+.lspd_emergency_sub_1_3 {
+    color: #4f99c3;
+}
+
+.lspd_emergency_sub_1_4 {
+    color: #4f99c3;
+}
+
+.lspd_emergency_sub_1_5 {
+    color: #4f99c3;
+}
+
+.lspd_emergency_sub_1_6 {
+    color: #4f99c3;
+}
+
+.lspd_emergency_sub_1_7 {
+    color: #4f99c3;
+}
+
+.lspd_emergency_sub_1_8 {
+    color: #4f99c3;
+}
+
+.lspd_emergency_btn_green {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.1vh;
+    color: #71bd7a;
+    outline: 0;
+    border-radius: 0.5vh;
+    background: rgba(80, 199, 50, 0.3);
+    padding: 0 0.5vh;
+    text-transform: uppercase;
+    letter-spacing: 0.05vh;
+    border: 0.2vh solid rgba(183, 199, 50, 0.2);
+    box-shadow: none;
+}
+
+.lspd_emergency_btn_green:focus,
+.lspd_emergency_btn_green.focus {
+    background: rgba(183, 199, 50, 0.4);
+    outline: 0;
+}
+
+.lspd_emergency_btn_green:hover {
+    background: rgba(80, 199, 50, 0.4);
+    transition: all 0.5s ease;
+}
+
+.lspd_emergency_btn_red {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.1vh;
+    color: #bd7171;
+    outline: 0;
+    border-radius: 0.5vh;
+    background: rgba(199, 50, 50, 0.3);
+    padding: 0 0.5vh;
+    text-transform: uppercase;
+    letter-spacing: 0.05vh;
+    border: 0.2vh solid rgba(199, 50, 50, 0.2);
+    box-shadow: none;
+}
+
+.lspd_emergency_btn_red:focus,
+.lspd_emergency_btn_red.focus {
+    background: rgba(199, 50, 50, 0.4);
+    outline: 0;
+}
+
+.lspd_emergency_btn_red:hover {
+    background: rgba(199, 50, 50, 0.4);
+    transition: all 0.5s ease;
+}
+
+.lspd_emergency_btn_rangup {
+    width: 100%;
+    border: 0;
+    background: rgba(79, 130, 111, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: rgba(140, 197, 176, 0.7);
+    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+    font-weight: 500;
+    border-radius: 0.3vh;
+    font-size: 1.2vh;
+    padding: 0.5vh;
+    transition: 0.5s all ease;
+}
+
+.lspd_emergency_btn_rangup:focus,
+.lspd_emergency_btn_rangup.focus {
+    background: rgba(79, 130, 111, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    outline: 0;
+}
+
+.lspd_emergency_btn_rangup:hover {
+    background: rgba(79, 130, 111, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.lspd_emergency_btn_rangdown {
+    width: 100%;
+    border: 0;
+    background: rgba(130, 79, 79, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: rgba(175, 116, 116, 1);
+    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+    font-weight: 500;
+    border-radius: 0.3vh;
+    font-size: 1.2vh;
+    padding: 0.5vh;
+    transition: 0.5s all ease;
+}
+
+.lspd_emergency_btn_rangdown:focus,
+.lspd_emergency_btn_rangdown.focus {
+    background: rgba(130, 79, 79, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    outline: 0;
+}
+
+.lspd_emergency_btn_rangdown:hover {
+    background: rgba(130, 79, 79, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+/* Kick-Button: besser lesbar auf dunklem Hintergrund */
+.lspd_emergency_btn_kick {
+    width: 100%;
+    border: 0;
+    background: rgba(180, 50, 50, 0.9);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.15) 110%);
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    font-weight: 600;
+    border-radius: 0.3vh;
+    font-size: 1.2vh;
+    padding: 0.5vh;
+    transition: 0.5s all ease;
+    border: 1px solid rgba(255, 200, 200, 0.4);
+}
+.lspd_emergency_btn_kick:hover {
+    background: rgba(200, 60, 60, 1);
+    color: #fff;
+}
+
+.lspd_emergency_btn_cancel:hover {
+    background: rgba(130, 79, 79, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.lspd_emergency_btn_cancel {
+    width: 100%;
+    border: 0;
+    background: rgba(130, 79, 79, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: rgb(175, 116, 116);
+    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+    font-weight: 500;
+    border-radius: 0.3vh;
+    font-size: 1.2vh;
+    padding: 0.5vh;
+    transition: 0.5s all ease;
+}
+
+.lspd_emergency_btn_cancel:focus,
+.lspd_emergency_btn_cancel.focus {
+    background: rgba(130, 79, 79, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    outline: 0;
+}
+
+.lspd_emergency_btn_cancel:hover {
+    background: rgba(130, 79, 79, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.lspd_case_main {
+    display: flex;
+    font-size: 1.6vh;
+    padding: 0;
+    margin: 0;
+    height: 100%;
+}
+
+.lspd_case_left {
+    background: rgba(0, 0, 0, 0.3);
+    padding: 1vh 2vh;
+}
+
+.lspd_case_right {
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.lspd_case_cat_back:before {
+    font-family: 'Font Awesome 5 Free';
+    content: "\f053";
+    padding-right: 1vh;
+}
+
+.lspd_case_cat {
+    display: flex;
+    font-size: 1.3vh;
+    color: #4f99c3;
+    border-bottom: 0.1vh dashed rgba(255, 255, 255, 0.1);
+    font-weight: bold;
+    text-transform: uppercase;
+    padding: 1vh 2vh;
+}
+
+.lspd_case_sub:before {
+    font-family: 'Font Awesome 5 Free';
+    content: "\f30b";
+    padding-right: 1vh;
+}
+
+.lspd_case_sub {
+    display: flex;
+    font-size: 1.2vh;
+    color: #4f99c3;
+    font-weight: bold;
+    text-transform: uppercase;
+    padding: 1vh 1vh 1vh 2vh;
+}
+
+.lspd_case_btn_spacer {
+    margin: 0 1vh;
+}
+
+.lspd_case_list {
+    display: flex;
+    background: rgba(0, 0, 0, 0.2);
+    font-size: 1.2vh;
+    padding: 1vh;
+    margin: 1vh 1vh 1vh 2vh;
+    border-radius: 0.2vh;
+    border: 0.1vh solid rgba(0, 0, 0, 0.1);
+}
+
+.lspd_case_list_l {
+    padding: 0 1vh;
+}
+
+.lspd_case_list_r {
+    padding: 0 1vh;
+}
+
+.lspd_case_footer {
+    display: flex;
+    color: #4f99c3;
+    background: rgba(0, 0, 0, 0.5);
+    width: 100%;
+    height: 4vh;
+    font-size: 1.3vh;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+    margin-top: 0;
+}
+
+.lspd_emergency_btn_manage {
+    padding: 0.5vh 1vh;
+    border: 0;
+    background: rgba(79, 130, 111, 0.7);
+    color: #fff;
+    font-weight: 500;
+    border-radius: 0.3vh;
+    font-size: 1.2vh;
+    cursor: pointer;
+}
+.lspd_emergency_btn_manage:hover {
+    background: rgba(79, 130, 111, 0.9);
+}
+.lspd_emergency_btn_suspend {
+    background: rgba(133, 69, 27, 0.7);
+    color: rgba(200, 150, 100, 1);
+    border: 0;
+    border-radius: 0.3vh;
+    font-size: 1.2vh;
+    padding: 0.5vh;
+}
+.lspd_emergency_btn_suspend:hover { background: rgba(133, 69, 27, 0.9); }
+.lspd_suspend_badge { font-size: 0.9em; color: #c09060; margin-left: 0.5em; }
+.lspd_modal_overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.12); display: flex; align-items: center; justify-content: center; z-index: 9999;
+}
+.lspd_modal_suspend {
+    background: linear-gradient(180deg, #11304e 0%, #0d1c35 100%);
+    border: 1px solid rgba(27, 94, 133, 0.6); border-radius: 0.5vh; padding: 2vh; min-width: 320px; max-width: 90%;
+}
+.lspd_modal_title { font-size: 1.5vh; color: #4f99c3; margin-bottom: 1.5vh; font-weight: 600; }
+.lspd_modal_current { font-size: 1.2vh; color: #c09060; margin-bottom: 1vh; }
+.lspd_modal_row { margin-bottom: 1.5vh; }
+.lspd_modal_row label { display: block; font-size: 1.2vh; color: rgba(255,255,255,0.85); margin-bottom: 0.5vh; }
+.lspd_modal_input {
+    width: 100%; padding: 0.6vh; font-size: 1.2vh;
+    background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.2); border-radius: 0.3vh; color: #fff;
+}
+.lspd_modal_buttons { display: flex; gap: 1vh; flex-wrap: wrap; margin-top: 1.5vh; }
+.lspd_modal_buttons button { padding: 0.6vh 1.2vh; font-size: 1.2vh; border-radius: 0.3vh; border: 0; cursor: pointer; }
+.lspd_modal_btn_cancel { background: rgba(100, 100, 100, 0.6); color: #ccc; }
+.lspd_modal_btn_cancel:hover { background: rgba(120, 120, 120, 0.7); }

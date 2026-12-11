@@ -1,0 +1,294 @@
+::placeholder {
+     color: rgba(0,0,0,0.7);
+}
+
+.atm {
+     width: 130vh;
+     margin: 0 auto;
+     position: absolute;
+     top: 15vh;
+}
+
+.atm_head {
+     background-color: #000000;
+     background-image: linear-gradient(90deg, transparent, hsla(0, 0%, 100%, .1) 110%);
+     padding: 3vh;
+     border-radius: .5vh .5vh 0 0;
+}
+
+.atm_logo {
+     max-height: 5.5vh;
+}
+
+.atm_title_owner {
+     font-size: 1.2vh;
+     font-weight: 700;
+     color: #fff;
+     text-transform: uppercase;
+     letter-spacing: .1em;
+}
+
+.atm_balance_title {
+     font-size: 1.4vh;
+     font-weight: 700;
+     color: #219037;
+     text-transform: uppercase;
+     letter-spacing: .1em;
+}
+
+.atm_title_balance {
+     font-size: 1.2vh;
+     font-weight: 700;
+     color: #fff;
+     text-transform: uppercase;
+     letter-spacing: .1em;
+}
+
+.atm_card_out {
+     max-width: 5vh;
+     max-height: 4vh;
+}
+
+.atm_content {
+     height: 100%;
+     background-color: rgba(38, 40, 47, 1);
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     padding: 1vw;
+     border-radius: 0 0 .5vh .5vh;
+}
+
+.atm_button_1 {
+     display: flex;
+     background: #f5f5f5;
+     color: rgba(0, 0, 0, 0.9);
+     font-weight: 700;
+     letter-spacing: .1em;
+     font-size: 1.2vh;
+     height: 7vh;
+     margin: 0;
+     text-align: center;
+     text-transform: uppercase;
+     border-radius: .5vh 0 0 0;
+     justify-content: center;
+     align-items: center;
+     border-bottom: .1vh dashed hsla(0, 0%, 100%, .1);
+     transition: all .2s ease;
+}
+
+.atm_button_1:hover {
+     background: #fff;
+}
+
+.atm_button_2 {
+     display: flex;
+     background: #e4e4e4;
+     color: rgba(0, 0, 0, 0.9);
+     font-weight: 700;
+     letter-spacing: .1em;
+     font-size: 1.2vh;
+     height: 7vh;
+     margin: 0;
+     text-align: center;
+     text-transform: uppercase;
+     border-radius: 0;
+     justify-content: center;
+     align-items: center;
+     border-bottom: .1vh dashed hsla(0, 0%, 100%, .1);
+}
+
+.atm_button_2:hover {
+     background: #e8e8e8;
+}
+
+.atm_button_3 {
+     display: flex;
+     background: #fec627;
+     color: rgba(0, 0, 0, 0.9);
+     font-weight: 700;
+     letter-spacing: .1em;
+     font-size: 1.2vh;
+     height: 7vh;
+     margin: 0;
+     text-align: center;
+     text-transform: uppercase;
+     border-radius: 0;
+     justify-content: center;
+     align-items: center;
+     border-bottom: .1vh dashed hsla(0, 0%, 100%, .1);
+}
+
+.atm_button_3:hover {
+     background: #ffcd40;
+}
+
+.atm_button_4 {
+     display: flex;
+     background: #65e68c;
+     color: rgba(0, 0, 0, 0.9);
+     font-weight: 700;
+     letter-spacing: .1em;
+     font-size: 1.2vh;
+     height: 7vh;
+     margin: 0;
+     text-align: center;
+     text-transform: uppercase;
+     justify-content: center;
+     align-items: center;
+     border-bottom: .1vh dashed hsla(0, 0%, 100%, .1);
+     border-radius: 0 0 0 0.5vh;
+}
+
+.atm_button_4:hover {
+     background: #7feaa0;
+}
+
+.atm_sub {
+     width: 100%;
+     height: 28vh;
+     padding: .5vh;
+     border-radius: 0 .5vh .5vh 0;
+}
+
+.atm_sub1 {
+     background: #f5f5f5;
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     overflow-y: scroll;
+     max-height: 28vh;
+}
+
+.atm_sub2 {
+     background: #e4e4e4;
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.atm_sub3 {
+     background: #fec627;
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.atm_sub4 {
+     background: #65e68c;
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.atm_sub_line {
+     height: 3.5vh;
+     color: rgba(0,0,0,.9);
+     font-size: 1.2vh;
+     padding: .5vh 1vh;
+     border-bottom: .05vh dashed rgba(0,0,0,.1);
+     font-weight: 700;
+     align-items: center;
+}
+
+.atm_money_plus {
+     font-weight: bold;
+     color: #6baf78;
+}
+
+.atm_money_neutral {
+     font-weight: bold;
+     color: rgba(255, 255, 255, 0.5);
+}
+
+.atm_money_minus {
+     font-weight: bold;
+     color: #af6b6b;
+}
+
+.atm_sum {
+     color: rgba(0, 0, 0, 0.5);
+     font-weight: bold;
+     font-size: 1.2vh;
+     padding: 0.8vh 0 0 0.8vh;
+}
+
+.atm_item_content {
+     width: 100%;
+     height: 28vh;
+}
+
+.atm_item_left {
+     width: 100%;
+     background: rgba(0,0,0,0.1);
+     color: rgba(0,0,0,0.9);
+     font-weight: bold;
+     font-size: 1.2vh;
+     border-radius: 0.3vh;
+}
+
+.atm_item_center {
+     width: 100%;
+     background: rgba(0,0,0,0.1);
+     color: rgba(0,0,0,0.9);
+     font-weight: bold;
+     font-size: 1.2vh;
+     border-radius: 0.3vh;
+     padding: 2vh;
+}
+
+.atm_item_right {
+     width: 100%;
+     background: rgba(0,0,0,0.1);
+     color: rgba(0,0,0,0.9);
+     font-weight: bold;
+     font-size: 1.2vh;
+     border-radius: 0.3vh;
+}
+
+.atm_item_img {
+     max-height: 5vh;
+}
+
+.atm_input {
+     color: rgba(0,0,0,0.9);
+     outline: 0;
+     border-radius: .3vh;
+     background: rgba(0,0,0,.2);
+     width: 100%;
+     padding: .5vh;
+     font-size: 1.1vh;
+     font-weight: 700;
+     letter-spacing: .05vh;
+     border: 0;
+     text-align: center;
+     transition: all .2s ease;
+}
+
+.atm_input:focus {
+     background: rgba(0, 0, 0, 0.1);
+}
+
+.atm_input:hover {
+     background: rgba(0, 0, 0, 0.1);
+}
+
+.atm_input_rec {
+     margin: 0;
+     padding: 0.4vh;
+     font-weight: bold;
+}
+
+.atm_button {
+     color: rgba(0,0,0,0.9);
+     outline: 0;
+     border-radius: .3vh;
+     background: rgba(0,0,0,0.2);
+     width: 100%;
+     padding: .5vh;
+     font-size: 1.1vh;
+     font-weight: 600;
+     letter-spacing: .05vh;
+     border: 0;
+     margin-top: 1vh;
+     transition: all .2s ease;
+}
+
+.atm_button:focus {
+     box-shadow: none;
+}
+
+.atm_button:hover {
+     background: rgba(0,0,0,0.3);
+     color: rgba(0,0,0,1);
+}

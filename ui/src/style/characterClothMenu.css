@@ -1,0 +1,111 @@
+.characterClothMenu_bg {
+    width: 35vh;
+    margin: 0 auto;
+    position: absolute;
+    top: 2vh;
+    right: 2vh;
+}
+
+.characterClothMenu_content {
+    display: block;
+    background: rgba(38, 40, 47, .9);
+    border-radius: 0 0 .5vh .5vh;
+    border-style: solid;
+    border-width: 0 .1vh .1vh .1vh;
+    border-color: rgba(0, 0, 0, 0.2);
+}
+
+.characterClothMenu_title {
+    width: 100%;
+    background: #4f6c82;
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    border-radius: 0.5vh 0.5vh 0 0;
+    border-style: solid;
+    border-width: 0.1vh;
+    border-color: rgba(0, 0, 0, 0.2);
+    padding: 0.5vh 0;
+    text-align: center;
+    font-size: 1.2vh;
+    color: #afc2d0;
+    letter-spacing: 0.1vw;
+    text-transform: uppercase;
+    text-shadow: 0 0.1vh 0 rgba(0, 0, 0, 0.7);
+    font-weight: 600;
+}
+
+.characterClothMenu_title_line {
+    border-bottom: 3px solid rgba(175, 194, 208, 0.2);
+}
+
+.characterClothMenu_logo {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 1vh;
+}
+
+.characterClothMenu_icon {
+    width: 6vh;
+    height: 6vh;
+    padding: 1vh;
+}
+
+.selected {
+    width: 100%;
+    border: 0;
+    background: rgba(79, 130, 111, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: rgba(140, 197, 176, 1);
+    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+    font-weight: bold;
+    padding: 0.5vh 0;
+    font-size: 1.1vh;
+    text-transform: uppercase;
+    transition: 0.5s all ease;
+}
+
+.selected:hover {
+    background: rgba(79, 130, 111, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.unselected {
+    width: 100%;
+    border: 0;
+    background: rgba(130, 79, 79, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: #ca8585;
+    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+    font-weight: bold;
+    padding: 0.5vh 0;
+    font-size: 1.1vh;
+    text-transform: uppercase;
+    transition: 0.5s all ease;
+}
+
+.unselected:hover {
+    background: rgba(130, 79, 79, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.characterClothMenu_left {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.characterClothMenu_right {
+    display: flex;
+    align-items: center;
+}
+
+.characterClothMenu_clothing {
+    display: flex;
+    width: 100%;
+    padding: .1vh 0;
+    border-style: solid;
+    border-width: 0 .1vh 0.1vh .1vh;
+    border-color: rgba(0,0,0,.2);
+}
+.characterClothMenu_clothing_last {
+    border-width: 0.1vh .1vh 0 .1vh !important;
+}

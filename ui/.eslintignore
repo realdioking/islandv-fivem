@@ -1,0 +1,9 @@
+# Ignore client directory
+../IslandV-Client/
+
+# Ignore node_modules
+node_modules/
+
+# Ignore build outputs
+dist/
+build/

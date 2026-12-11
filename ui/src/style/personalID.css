@@ -1,0 +1,236 @@
+     .barcode {
+         font-family: 'libre_barcode_128regular';
+         color: #000;
+         font-size: 2vh;
+         letter-spacing: 0.1vh;
+     }
+
+     .ausweis_pos {
+         position: absolute;
+         top: 0;
+         right: 0;
+         z-index: 999;
+     }
+
+     .lic_pos {
+         position: absolute;
+         top: 19vh;
+         right: 0;
+         z-index: 999;
+     }
+
+     .ausweis_bg {
+         width: 46vh;
+         margin: 0 auto;
+         transform: scale(0.8);
+     }
+
+     .ausweis_top {
+         width: 100%;
+         text-align: center;
+         padding: 0;
+     }
+
+     .ausweis_content {
+         background: url(../assets/window/PersonalID/3_Silber.jpg) repeat #ececec;
+         display: block;
+         height: 23vh;
+         background-size: cover;
+         border-style: solid;
+         border-width: 0.1vh 0.1vh 0.1vh 0.1vh;
+         border-color: #c5c2b8;
+         padding: 1vh;
+         border-radius: 0.5vh;
+     }
+
+     .ausweis_level_neuling {
+         background: url(../assets/window/PersonalID/1_Neuling.jpg) repeat #ececec !important;
+     }
+
+     /* Bis Level 4 */
+
+
+     .ausweis_level_bronze {
+         background: url(../assets/window/PersonalID/2_Bronze.jpg) repeat #ececec !important;
+     }
+
+     /* Bis Level 5-14 */
+
+     .ausweis_level_silber {
+         background: url(../assets/window/PersonalID/3_Silber.jpg) repeat #ececec !important;
+     }
+
+     /* Bis Level 15-29 */
+
+     .ausweis_level_gold {
+         background: url(../assets/window/PersonalID/4_Gold.jpg) repeat #ececec !important;
+     }
+
+     /* Bis Level 30-49 */
+
+     .ausweis_level_platin {
+         background: url(../assets/window/PersonalID/5_Platin.jpg) repeat #ececec !important;
+     }
+
+     /* Bis Level 50-59 */
+
+     .ausweis_level_diamant {
+         background: url(../assets/window/PersonalID/6_Diamant.jpg) repeat #ececec !important;
+     }
+
+     /* Ab Level 60 */
+
+     .ausweis_title {
+         font-size: 1.1vh;
+         color: #7e9cb3;
+         letter-spacing: 0.1vw;
+         text-transform: uppercase;
+         text-shadow: 0 0.05vw 0 rgba(0, 0, 0, 0.7);
+         font-weight: 600;
+     }
+
+     .ausweis_close {
+         position: absolute;
+         right: 1.5vh;
+         top: 1vh;
+     }
+
+     .ausweis_icon_close {
+         font-size: 2vh;
+         color: #000;
+         cursor: pointer;
+     }
+
+     .ausweis_icon_close:hover {
+         font-size: 2vh;
+         color: #333;
+     }
+
+     .ausweis_title_sub {
+         font-size: 1.3vh;
+         color: #000;
+         letter-spacing: 0.15vh;
+         text-transform: uppercase;
+         text-shadow: 0 0.05vw 0 rgba(0, 0, 0, 0.2);
+         font-weight: 600;
+     }
+
+     .ausweis_line_left {
+         font-size: 1.2vh;
+         color: #000;
+         border-bottom: 0.2vh dotted rgba(0, 0, 0, 0.2);
+         padding: 1vh 0 0 0;
+         font-weight: bold;
+         margin-right: 4vh;
+     }
+
+     .ausweis_line_right {
+         font-size: 1.2vh;
+         color: #000;
+         border-bottom: 0.2vh dotted rgba(0, 0, 0, 0.2);
+         font-weight: bold;
+         padding: 1vh 0 0 0;
+     }
+
+     .ausweis_line_sub_left {
+         font-size: 1.1vh;
+         color: #000;
+         margin-right: 4vh;
+         font-weight: 600;
+         text-transform: uppercase;
+         padding: 0.5vh 0 0 0;
+     }
+
+     .ausweis_line_sub_right {
+         font-size: 1.1vh;
+         color: #000;
+         font-weight: 600;
+         text-transform: uppercase;
+         padding: 0.5vh 0 0 0;
+     }
+
+     .ausweis_line_left2 {
+         font-size: 1.2vh;
+         color: #000;
+         border-bottom: 0.1vh dotted rgba(0, 0, 0, 0.2);
+         padding: 1vh 0 0 0;
+         font-weight: bold;
+     }
+
+     .ausweis_line_center2 {
+         font-size: 1.2vh;
+         color: #000;
+         border-bottom: 0.2vh dotted rgba(0, 0, 0, 0.2);
+         font-weight: bold;
+         padding: 1vh 0 0 0;
+         margin: 0 2vh;
+     }
+
+     .ausweis_line_right2 {
+         font-size: 1.2vh;
+         color: #000;
+         border-bottom: 0.2vh dotted rgba(0, 0, 0, 0.2);
+         font-weight: bold;
+         padding: 1vh 0 0 0;
+     }
+
+     .ausweis_line_sub_left2 {
+         font-size: 1.1vh;
+         color: #000;
+         font-weight: 600;
+         text-transform: uppercase;
+         padding: 0.5vh 0 0 0;
+     }
+
+     .ausweis_line_sub_center2 {
+         font-size: 1.1vh;
+         color: #000;
+         font-weight: 600;
+         text-transform: uppercase;
+         padding: 0.5vh 0 0 0;
+         margin: 0 2vh;
+     }
+
+     .ausweis_line_sub_right2 {
+         font-size: 1.1vh;
+         color: #000;
+         font-weight: 600;
+         text-transform: uppercase;
+         padding: 0.5vh 0 0 0;
+     }
+
+     .ausweis_unterschrift {
+         padding: 1vh 0 0 0;
+         font-family: 'livingstonsignature';
+         color: #000;
+         font-size: 3.5vh;
+     }
+
+     .ausweis_stempel {
+         height: 5vh;
+         padding: 0vh 7vh;
+         margin-top: 1vh;
+     }
+
+     .ausweis_stufe {
+         color: #000;
+         font-size: 1.2vh;
+     }
+
+     .ausweis_footer {
+         margin-bottom: -2vh;
+     }
+
+     .ausweis_footer_info {
+         color: #000;
+         font-weight: bold;
+         font-size: 1.1vh;
+         margin-top: 1vh;
+     }
+
+     .ausweis_footer_info_lic {
+         color: #000;
+         font-weight: bold;
+         font-size: 1.1vh;
+         margin-top: 2vh;
+     }

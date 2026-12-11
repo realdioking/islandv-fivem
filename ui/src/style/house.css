@@ -1,0 +1,484 @@
+.house_bg {
+     position: absolute;
+     top: 20vh;
+     width: 95vh;
+     margin: 0 auto;
+}
+
+.house_top {
+     display: flex;
+     justify-content: center;
+     align-items: center;
+     background: #4f6c82;
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     border-radius: 0.5vh 0.5vh 0 0;
+     border-style: solid;
+     border-width: 0.1vh 0.1vh 0 0.1vh;
+     border-color: rgba(0, 0, 0, 0.2);
+     padding: 0.5vh 1vh;
+}
+
+.house_top_spacer {
+     margin-top: 2vh;
+}
+
+.house_content {
+     display: block;
+     background: rgba(38, 40, 47, 0.9);
+     border-radius: 0;
+     border-style: solid;
+     border-width: 0.1vh 0.1vh 0.1vh 0.1vh;
+     border-color: rgba(0, 0, 0, 0.2);
+     padding: 1.5vh;
+}
+
+.house_content_conf {
+     display: block;
+     background: rgba(38, 40, 47, 0.9);
+     border-radius: 0;
+     border-style: solid;
+     border-width: 0.1vh 0.1vh 0.1vh 0.1vh;
+     border-color: rgba(0, 0, 0, 0.2);
+}
+
+.house_title {
+     display: flex;
+     justify-content: center;
+     align-items: center;
+     font-size: 1.2vh;
+     color: #afc2d0;
+     letter-spacing: .1vw;
+     text-transform: uppercase;
+     text-shadow: 0 0.1vh 0 rgba(0, 0, 0, .7);
+     font-weight: 600;
+}
+
+.house_title_line {
+     border-bottom: 3px solid rgba(175, 194, 208, 0.2);
+}
+
+.house_label {
+     color: #afc2d0 !important;
+     font-size: 1.2vh;
+     font-weight: 800;
+     text-transform: uppercase;
+     margin-top: 0.5vh;
+}
+
+.house_label_c {
+     color: #afc2d0 !important;
+     font-size: 1.2vh;
+     font-weight: 800;
+     text-transform: uppercase;
+     margin-top: 0.5vh;
+}
+
+.house_label_open {
+     color: #57a25d !important;
+     font-size: 1.2vh;
+     font-weight: 800;
+     text-transform: uppercase;
+}
+
+.house_label_closed {
+     color: #a25857 !important;
+     font-size: 1.2vh;
+     font-weight: 800;
+     text-transform: uppercase;
+}
+
+.house_big_c {
+     color: #afc2d0;
+     font-weight: bold;
+     font-size: 5vh;
+     text-transform: uppercase;
+}
+
+.house_tiny_icon {
+     background: rgba(0, 0, 0, 0.2);
+     padding: 0.6vh;
+     border-radius: 0.6vh;
+     color: #afc2d0;
+     font-size: 1.4vh;
+}
+
+.house_tiny_icon:hover {
+     color: #fff;
+}
+
+.house_tiny_icon_r {
+     background: rgba(0, 0, 0, .2);
+     padding: .6vh;
+     border-radius: .6vh;
+     color: #afc2d0;
+     font-size: 1.4vh;
+}
+
+.house_tiny_icon_r:hover {
+     color: #fff;
+}
+
+.house_footer {
+     background: #4f6c82;
+     border-radius: 0 0 0.5vh 0.5vh;
+     padding: 0.5vh 0;
+     margin-left: auto;
+     border-style: solid;
+     border-width: 0 0.1vh 0.1vh 0.1vh;
+     border-color: rgba(0, 0, 0, 0.2);
+}
+
+.house_footer a {
+     color: rgba(175, 194, 208, 0.8);
+     font-size: 1.3vh;
+     text-decoration: none;
+}
+
+.house_footer a:hover {
+     color: rgba(175, 194, 208, 1);
+     font-size: 1.3vh;
+     text-decoration: none;
+}
+
+.btn-house {
+     font-size: 1vh;
+     color: #afc2d0;
+     outline: 0;
+     border-radius: 0.3vh;
+     background: #4f6c82;
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     width: 100%;
+     padding: 0.4vh;
+     text-transform: uppercase;
+     letter-spacing: 0.07vw;
+     border: 0.2vh solid #435969;
+     margin: 1vh 0 0.5vh 0;
+     transition: 0.5s all ease;
+}
+
+.btn-house:focus,
+.btn-house.focus {
+     color: #afc2d0;
+     background: #65859c;
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     cursor: pointer;
+     box-shadow: none;
+}
+
+.btn-house:hover {
+     color: #afc2d0;
+     background: #65859c;
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     cursor: pointer;
+}
+
+.ausbau_label {
+     color: #afc2d0 !important;
+     font-size: 1.1vh;
+     font-weight: 800;
+     text-transform: uppercase;
+     margin-top: 0.5vh;
+     display: flex;
+     align-self: center;
+}
+
+.ausbau_label_c {
+     color: rgba(255,255,255,0.7);
+     font-size: 1.1vh;
+     font-weight: 800;
+     text-transform: uppercase;
+     margin-top: 0.5vh;
+     display: flex;
+     align-self: center;
+}
+
+.ausbau_spacer {
+     margin: 1vh 0 0.5vh 0;
+}
+
+.ausbau_info {
+     width: 100%;
+     height: 3.5vh;
+     background: rgba(0, 0, 0, 0.2);
+     color: #afc2d0;
+     font-weight: bold;
+     border: 0.1vh solid rgba(0, 0, 0, 0.2);
+     font-size: 1.1vh;
+     padding: 0.6vh 1vh;
+     border-radius: 0.5vh;
+     margin-top: 1vh;
+}
+
+.btn-ausbau {
+     color: #afc2d0;
+     font-size: 1vh;
+     outline: 0;
+     border-radius: 0.5vh;
+     background: #4f6c82;
+     width: 100%;
+     padding: 0.2vh;
+     text-transform: uppercase;
+     letter-spacing: 0.07vw;
+     border: 0.3vh solid #435969;
+     box-shadow: none;
+}
+
+.btn-ausbau:focus,
+.btn-ausbau.focus {
+     color: #afc2d0;
+     background: #65859c;
+     cursor: pointer;
+     box-shadow: none;
+}
+
+.btn-ausbau:hover {
+     color: #afc2d0;
+     background: #65859c;
+     cursor: pointer;
+}
+
+.house_settings_title_first {
+     margin: 0 0 0.5vh 0;
+     font-size: 1.3vh;
+     color: #afc2d0;
+     font-weight: bold;
+     border-bottom: .1vh dotted rgba(175, 194, 208, .2);
+     padding-bottom: 0.4vh;
+}
+
+.house_settings_title_second {
+     margin-top: 1vh;
+}
+
+.house_settings_title {
+     margin: 1vh 0;
+     font-size: 1.3vh;
+     color: #afc2d0;
+     font-weight: bold;
+     border-bottom: 0.1vh dotted rgba(175, 194, 208, 0.2);
+     padding-bottom: 0.2vh;
+}
+
+.house_settings_label {
+     color: rgba(255, 255, 255, 0.8) !important;
+     font-size: 1.2vh;
+     font-weight: 800;
+     margin-top: 0.5vh;
+     display: flex;
+     align-self: center;
+}
+
+.house_settings_label_c {
+     color: #afc2d0 !important;
+     font-size: 1.2vh;
+     font-weight: 800;
+     margin-top: 0.5vh;
+     display: flex;
+     align-self: center;
+}
+
+.house_settings_input {
+     width: 100%;
+     background: rgba(0, 0, 0, 0.2);
+     border: 0;
+     outline: 0;
+     text-align: center;
+     padding: 0.5vh;
+     color: #afc2d0;
+     border-radius: 0.5vh;
+     height: 2.5vh;
+     font-size: 1.1vh;
+}
+
+.house_settings_warning {
+     width: 100%;
+     height: 3vh;
+     font-size: 1.4vh;
+     background: rgba(255, 243, 205, 0.8);
+     border-radius: 0.5vh;
+     border: 0;
+     text-align: center;
+     padding: 0.5vh;
+     color: #856404;
+     margin-top: 1vh;
+}
+
+.house_btn_selected {
+     width: 100%;
+     border: 0;
+     background: rgba(79, 130, 111, 0.7);
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     color: rgba(140, 197, 176, 1);
+     text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+     font-weight: bold;
+     padding: 1vh;
+     font-size: 1.1vh;
+     text-transform: uppercase;
+     transition: 0.5s all ease;
+     border-style: solid;
+     border-width: 0 0 .1vh 0;
+     border-color: rgba(0, 0, 0, 0.2);
+}
+
+.house_btn_selected:hover {
+     background: rgba(79, 130, 111, 0.8);
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.house_btn_unselected {
+     width: 100%;
+     border: 0;
+     background: rgba(130, 79, 79, 0.7);
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     color: #ca8585;
+     text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+     font-weight: bold;
+     padding: 1vh;
+     font-size: 1.1vh;
+     text-transform: uppercase;
+     transition: 0.5s all ease;
+     border-style: solid;
+     border-width: 0 0 .1vh 0;
+     border-color: rgba(0, 0, 0, 0.2);
+}
+
+.house__btn_unselected:hover {
+     background: rgba(130, 79, 79, 0.8);
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.house_btn_neutral {
+     width: 100%;
+     border: 0;
+     background: rgba(38, 40, 47, 0.7);
+     background-image: linear-gradient(180deg, transparent, hsla(0, 0%, 100%, .1) 110%);
+     color: rgba(255, 255, 255, 0.7);
+     text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+     font-weight: bold;
+     padding: 1vh;
+     font-size: 1.1vh;
+     text-transform: uppercase;
+     transition: 0.5s all ease;
+     border-style: solid;
+     border-width: 0 0 .1vh 0;
+     border-color: rgba(0, 0, 0, 0.2);
+}
+
+.house_btn_neutral:hover {
+     background: rgba(38, 40, 47, 0.9);
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.btn-settings {
+     width: 100%;
+     background: #773f3f;
+     border: 0.2vh solid #5a3131;
+     color: #cc8c8c;
+     padding: 0.2vh;
+     font-size: 1.1vh;
+     border-radius: 0.3vh;
+     margin: 0.2vh 0;
+}
+
+.btn-settings:focus,
+.btn-settings.focus {
+     background: #843e3e;
+     border: 0.2vh solid #5a3131;
+     cursor: pointer;
+     box-shadow: none;
+}
+
+.btn-settings:hover {
+     color: #e0a2a2;
+     background: #843e3e;
+     border: 0.2vh solid #5a3131;
+     cursor: pointer;
+}
+
+.btn-settings-save {
+     width: 100%;
+     background: #5a773f;
+     border: 2px solid #455a31;
+     color: #abcc8c;
+     padding: 0.2vh;
+     font-size: 1.1vh;
+     border-radius: 0.3vh;
+     margin: 0.2vh 0;
+     transition: 0.2s all ease;
+}
+
+.btn-settings-save:focus,
+.btn-settings-save.focus {
+     background: #60843e;
+     border: 0.2vh solid #455a31;
+     cursor: pointer;
+     box-shadow: none;
+}
+
+.btn-settings-save:hover {
+     color: #caf5a1;
+     background: #60843e;
+     border: 0.2vh solid #455a31;
+     cursor: pointer;
+}
+
+.house_btn_build {
+     width: 100%;
+     border: 0;
+     background: rgba(79, 130, 111, 0.7);
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     color: rgba(140, 197, 176, 0.7);
+     text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+     font-weight: 500;
+     padding: 0.5vh 0;
+     font-size: 1.2vh;
+     margin-top: 1vh;
+     border-radius: 0.3vh;
+     transition: 0.5s all ease;
+}
+
+.house_btn_build:active,
+.house_btn_build:focus,
+.house_btn_build.active {
+     background-image: none;
+     outline: 0;
+     -webkit-box-shadow: none;
+     box-shadow: none;
+}
+
+.house_btn_build:hover {
+     background: rgba(79, 130, 111, 0.8);
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.house_btn_remove {
+     width: 100%;
+     border: 0;
+     background: rgba(130, 79, 79, 0.7);
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     color: #ca8585;
+     text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+     font-weight: 500;
+     padding: 0.5vh 0;
+     font-size: 1.2vh;
+     border-radius: 0.3vh;
+     transition: 0.5s all ease;
+}
+
+.house_btn_remove:active,
+.house_btn_remove:focus,
+.house_btn_remove.active {
+     background-image: none;
+     outline: 0;
+     -webkit-box-shadow: none;
+     box-shadow: none;
+}
+
+.house_btn_remove:hover {
+     background: rgba(130, 79, 79, 0.8);
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.house_no_mt {
+     margin-top: 0 !important;
+}

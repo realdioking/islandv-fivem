@@ -1,0 +1,14 @@
+::-webkit-scrollbar{
+    width:0.6vh;
+}
+::-webkit-scrollbar-track{
+    transition:all 0.5s ease 
+}
+::-webkit-scrollbar-thumb{
+    background: #4d508a;
+    transition:all 0.5s ease;
+}
+::-webkit-scrollbar-thumb:hover{
+    background-color: #4d508a;
+    transition:all 0.5s ease 
+}

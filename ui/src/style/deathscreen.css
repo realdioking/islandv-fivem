@@ -1,0 +1,90 @@
+.deathscreen_bg {
+	display: flex;
+     background: url(../assets/window/Deathscreen/overlay.png) rgba(0,0,0,0.7) repeat;
+	 width: 100%;
+	 height: 100%;
+     margin: 0 auto;
+	 justify-content: center;
+     align-items: center;
+     min-height: 100vh;
+}
+ .deathscreen_title {
+     width: 100%;
+	 font-family: 'pricedownbl';
+	 font-size: 12vh;
+	 color: #882525;
+}
+ .deathscreen_sub {
+     display: flex;
+	 justify-content: center;
+	 color: rgba(255,255,255,0.5);
+     background: rgba(38, 40, 47, 0.1);
+     padding: 1.5vh 1vh;
+	 font-size: 1.2vh;
+	 border-radius: 0.3vh;
+}
+.deathscreen_fine {
+	color: green;
+	padding: 0 0.5vh;
+}
+.deathscreen_danger {
+	color: yellow;
+	padding: 0 0.5vh;	
+}
+.deathscreen_warning {
+	color: red;
+	padding: 0 0.5vh;		
+}
+  .loading {
+    width: 100%;
+    margin: 0 auto;
+    padding: 0;
+	justify-content: center;
+    }
+  .loading #pulsar{
+    stroke-dasharray:281;
+    -webkit-animation: dash 2.5s infinite linear forwards;
+  }
+ .pulsate {
+    -webkit-animation: pulsate 3s ease-out;
+    -webkit-animation-iteration-count: infinite; 
+    opacity: 0.5;
+} 
+ /*Animation*/
+ @-webkit-keyframes dash{ from{stroke-dashoffset:814;} to {stroke-dashoffset:-814;}}
+
+@keyframes fadein {
+    from { opacity: 0}
+    to   { opacity: 1}
+}
+
+@-moz-keyframes fadein {
+    from { opacity: 0}
+    to   { opacity: 1}
+}
+
+@-webkit-keyframes fadein {
+    from { opacity: 0}
+    to   { opacity: 1}
+}
+
+@-ms-keyframes fadein {
+    from { opacity: 0}
+    to   { opacity: 1}
+}
+
+@-o-keyframes fadein {
+    from { opacity: 0}
+    to   { opacity: 1}
+}
+@-webkit-keyframes pulsate {
+    0% { 
+        opacity: 0.5;
+    }
+    50% { 
+        opacity: 1.0;
+    }
+    100% { 
+        opacity: 0.5;
+    }
+}

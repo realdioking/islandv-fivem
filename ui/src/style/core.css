@@ -1,0 +1,63 @@
+html {
+  overflow: hidden;
+}
+
+.container {
+  animation: 0.05s fadeIn;
+  animation-fill-mode: forwards;
+  visibility: hidden;
+}
+
+.container-fluid {
+  animation: 0.05s fadeIn;
+  animation-fill-mode: forwards;
+  visibility: hidden;
+}
+
+.layer {
+  background: rgba(0, 0, 0, 0.8) url('../assets/window/Login/bg.png') repeat;
+  width: 100%;
+  height: 100%;
+}
+
+.core_btn_close_bg {
+  margin-bottom: 1vh;
+  flex-flow: row-reverse;
+}
+
+.core_btn_close {
+  background: rgba(0, 0, 0, 0.7);
+  border: 0;
+  border-radius: 0.5vh;
+  transition: 0.5s all ease;
+}
+
+.core_btn_close:active,
+.core_btn_close:focus,
+.core_btn_close.active {
+  background-image: none;
+  outline: 0;
+  -webkit-box-shadow: none;
+  box-shadow: none;
+}
+
+.core_btn_close:hover {
+  background: rgba(123, 28, 28, 0.8);
+}
+
+.core_btn_icon_close {
+  margin: 1vh;
+  color: #d03c3c;
+  font-size: 2vh;
+}
+
+@keyframes fadeIn {
+  0% {
+    opacity: 0;
+  }
+
+  100% {
+    visibility: visible;
+    opacity: 1;
+  }
+}

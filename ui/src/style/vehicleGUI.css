@@ -1,0 +1,92 @@
+.hud_car {
+     position: absolute;
+     bottom: 2vh;
+     display: flex;
+}
+
+.hud_car_pre {
+     background: rgba(39, 39, 39, 0.7);
+     border-radius: 0.2vh;
+     margin: 0 0.5vh 0 0;
+     z-index: 0;
+     height: 4vh;
+     width: 4vh;
+     display: flex;
+     border: 0.1vh solid rgba(39, 39, 39, 0.2);
+     display: flex;
+     align-items: center;
+     justify-content: center;
+}
+
+.hud_car_pre_on {
+     background: rgba(73, 88, 26, 0.7) !important;
+     border: 0.1vh solid rgba(73, 88, 26, 0.2) !important
+}
+
+.hud_car_pre_off {
+     background: rgba(88, 26, 26, 0.6) !important;
+     border: 0.1vh solid rgba(88, 26, 26, 0.2) !important
+}
+
+.hud_car_block {
+     min-width: 12vh;
+}
+
+.hud_car_block_drove {
+     min-width: 15vh;
+}
+
+.hud_car_block_single {
+     width: 5vh;
+}
+
+.hud_car_bg {
+     background: rgba(186, 186, 186, 1);
+     border-radius: 0.3vh;
+     margin: 0 0.5vh;
+     z-index: 0;
+     display: flex;
+     border: 1px solid #000;
+}
+
+.hud_car_bar_on {
+     background-color: rgba(0, 0, 0, 0.3);
+     border-radius: 0.2vh;
+     height: 100%;
+}
+
+.hud_car_bar_off {
+     background-color: #d84e4e;
+     border-radius: 0.2vh;
+     height: 100%;
+}
+
+.hud_car_icon {
+     padding: 0.5vh;
+     font-size: 2vh;
+     color: #fff;
+     text-shadow: 0 0 0.4vh #000;
+}
+
+.hud_car_text {
+     color: #fff;
+     font-size: 1.3vh;
+     display: flex;
+     align-items: center;
+     justify-content: center;
+     font-family: 'HelveticaNeue';
+     font-weight: bold;
+     text-shadow: 0 0 0.4vh #000;
+     min-width: 7vh;
+}
+
+.hud_car_blink {
+     color: red;
+     animation: blinker 1.2s linear infinite;
+}
+
+@keyframes blinker {
+     50% {
+          opacity: 0;
+     }
+}

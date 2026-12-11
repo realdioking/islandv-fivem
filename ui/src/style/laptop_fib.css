@@ -1,0 +1,617 @@
+/* CSS Variables für FIB */
+:root {
+    --akte-primary-color: #1b4585; /* FIB top_bar */
+    --akte-primary-rgba: rgba(27, 69, 133, 0.7); /* FIB top_bar */
+    --akte-primary-light: rgba(27, 69, 133, 0.3); /* FIB top_bar */
+    --akte-primary-border: rgba(27, 69, 133, 0.5); /* FIB top_bar */
+    --akte-primary-text: #4f99c3; /* FIB title */
+    --kennzeichen-primary-color: #1b4585; /* FIB top_bar */
+    --kennzeichen-primary-rgba: rgba(27, 69, 133, 0.7); /* FIB top_bar */
+    --kennzeichen-primary-light: rgba(27, 69, 133, 0.3); /* FIB top_bar */
+    --kennzeichen-primary-border: rgba(27, 69, 133, 0.5); /* FIB top_bar */
+    --kennzeichen-primary-text: #4f99c3; /* FIB title */
+    --notification-primary-color: #1b4585; /* FIB top_bar */
+    --notification-primary-rgba: rgba(27, 69, 133, 0.7); /* FIB top_bar */
+    --notification-primary-border: rgba(27, 69, 133, 0.5); /* FIB top_bar */
+    --notification-primary-text: #4f99c3; /* FIB title */
+    --streifen-primary-color: #1b4585; /* FIB top_bar */
+    --streifen-primary-rgba: rgba(27, 69, 133, 0.7); /* FIB top_bar */
+    --streifen-primary-light: rgba(27, 69, 133, 0.3); /* FIB top_bar */
+    --streifen-primary-border: rgba(27, 69, 133, 0.5); /* FIB top_bar */
+    --streifen-primary-text: #4f99c3; /* FIB title */
+}
+
+.lap_comp_bg_sub {
+    width: 140vh;
+    height: 86vh;
+}
+
+.fib_comp_content_home {
+    background: url(../assets/window/Laptop/bg2.png) repeat #11264e;
+    height: 100vh;
+    margin: 0 auto;
+    overflow: hidden;
+    z-index: 10;
+}
+
+.fib_comp_content_max {
+    flex: 1;
+    min-height: 0;
+    overflow: scroll;
+    overflow-x: hidden;
+}
+
+.fib_comp_content_max_search {
+    flex: 1;
+    min-height: 0;
+    overflow: scroll;
+    overflow-x: hidden;
+}
+
+/* Wie lspd_comp_content_max_detail: feste Höhe bis Oberkante lap_laptop_bottom_bar, scrollbar */
+.fib_comp_content_max_detail {
+    height: calc(100vh - 4vh - 3vh - 3.5vh - 4vh);
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.fib_comp_content_max_services {
+    flex: 1;
+    min-height: 0;
+    overflow: scroll;
+    overflow-x: hidden;
+}
+
+.fib_comp_content_max_manage {
+    flex: 1;
+    min-height: 0;
+    overflow: scroll;
+    overflow-x: auto;
+}
+
+.fib_comp_content_max_vehicle {
+    flex: 1;
+    min-height: 0;
+    overflow: scroll;
+    overflow-x: hidden;
+}
+
+.fib_comp_content_max_case {
+    flex: 1;
+    min-height: 0;
+    overflow: scroll;
+    overflow-x: hidden;
+}
+
+.fib_comp_logo {
+    width: 3vh;
+    height: 3vh;
+}
+
+.fib_comp_top_bar {
+    background: #1b4585;
+    background-image: linear-gradient(0deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    height: 4vh;
+    display: flex;
+    align-items: center;
+    padding: 0 3vh;
+}
+
+.fib_comp_title {
+    font-size: 1.3vh;
+    color: #4f99c3;
+    font-weight: bold;
+}
+
+.fib_comp_sub_bar {
+    background: rgba(255, 255, 255, 0.1);
+    height: 3vh;
+    display: flex;
+    align-items: center;
+}
+
+.fib_comp_db_sideinfo {
+    display: flex;
+    align-items: center;
+    width: 4vh;
+    font-size: 1.3vh;
+    height: 6vh;
+    font-weight: bold;
+    margin: 0.5vh 0 0vh 1vh;
+    padding: 1vh 2vh;
+    border-radius: 0.5vh;
+    writing-mode: vertical-lr;
+    justify-content: center;
+}
+
+.fib_comp_db_sideinfo_fib {
+    background: rgba(79, 153, 195, 0.2);
+    color: #4f6dc3;
+}
+
+.fib_comp_db_tile {
+    background: rgba(0, 0, 0, 0.2);
+    width: 100%;
+    height: 6vh;
+    margin: 0.5vh;
+    padding: 0.5vh 2vh;
+    border-radius: 0.5vh;
+}
+
+.fib_comp_db_tile_titlebar {
+    display: flex;
+    color: rgba(255,255,255,0.6);
+    background: rgba(0, 0, 0, 0.5);
+    width: 100%;
+    height: 3.5vh;
+    font-size: 1.3vh;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+}
+
+.fib_comp_db_tile_titlebar_c {
+    padding: 0 0 0 4vh;
+}
+
+.fib_comp_db_tile_titlebar_r {
+    padding: 0 4vh;
+}
+
+.fib_comp_db_tile_titlebar_rb {
+    font-size: 1.1vh;
+    color: #71bd7a;
+    outline: 0;
+    border-radius: 0.5vh;
+    background: rgba(183, 199, 50, 0.3);
+    padding: 0 3vh;
+    text-transform: uppercase;
+    letter-spacing: 0.07vw;
+    border: 0.2vh solid rgba(183, 199, 50, 0.2);
+    box-shadow: none;
+}
+
+.fib_comp_db_tile_titlebar_rb:focus,
+.fib_comp_db_tile_titlebar_rb.focus {
+    background: rgba(183, 199, 50, 0.4);
+    outline: 0;
+}
+
+.fib_comp_db_tile_titlebar_rb:hover {
+    background: rgba(183, 199, 50, 0.4);
+    transition: all 0.5s ease;
+}
+
+.fib_comp_db_tile_wrap {
+    flex-wrap: wrap;
+}
+
+.fib_comp_db_tile_member {
+    background: rgba(0, 0, 0, 0.2);
+    width: 19vh;
+    height: 10vh;
+    margin: 0.5vh;
+    padding: 1vh 1vh;
+    border-radius: 0.5vh;
+}
+
+.fib_comp_db_value_a {
+    font-size: 2vh;
+    color: #4f6dc3;
+    text-align: center;
+}
+
+.fib_comp_db_value_o {
+    font-size: 2vh;
+    color: #924848;
+    text-align: center;
+}
+
+.fib_comp_db_value_l {
+    font-size: 1vh;
+    color: #4f6dc3;
+    text-align: center;
+}
+
+.fib_comp_db_value_c {
+    font-size: 2vh;
+    color: #489269;
+    text-align: center;
+}
+
+.fib_comp_db_value_mem_rank {
+    font-size: 1.2vh;
+    font-weight: bold;
+    color: #4f6dc3;
+    text-align: center;
+    margin: 0 0 0.1vh 0;
+}
+
+.fib_comp_db_value_mem_rankname {
+    font-size: 1.2vh;
+    font-weight: bold;
+    color: #4f6dc3;
+    text-align: center;
+    margin: 0 0 0.2vh 0;
+}
+
+.fib_comp_db_value_mem_name {
+    font-size: 1.2vh;
+    color: rgba(255, 255, 255, 0.8);
+    text-align: center;
+}
+
+.fib_comp_db_value_mem_number {
+    font-size: 1.0vh;
+    color: #3753b9;
+    text-align: center;
+}
+
+.fib_comp_db_value_mem_phonenumber {
+    font-size: 1.0vh;
+    color: #3753b9;
+    text-align: center;
+}
+
+.fib_comp_db_value_mem_duty {
+    font-size: 1.0vh;
+    color: #489269;
+}
+
+.fib_comp_db_value_mem_funkcanal {
+    font-size: 1.0vh;
+    color: #3753b9;
+    text-align: center;
+}
+
+.fib_comp_db_info {
+    font-size: 1.2vh;
+    color: rgba(255, 255, 255, 0.5);
+    text-align: center;
+}
+
+.fib_comp_nav_item {
+    display: flex;
+    background: rgba(0, 0, 0, 0.1);
+    padding: 0.5vh 1vh;
+    height: 3vh;
+    border-right: 1px solid rgba(0, 0, 0, 0.1);
+    min-width: 7vh;
+    font-size: 1.2vh;
+    justify-content: center;
+    align-items: center;
+    border: 0;
+    outline: 0;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.fib_comp_nav_item:hover {
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.fib_comp_nav_item a {
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.fib_comp_nav_item a {
+    color: rgba(255, 255, 255, 0.9);
+    text-decoration: none;
+}
+
+.fib_comp_nav_item_i {
+    color: rgba(255, 255, 255, 1);
+    font-size: 1.4vh;
+    margin-right: 1vh;
+}
+
+.fib_search {
+    padding: 1vh 2vh;
+}
+
+.fib_search_input {
+    width: 100%;
+    color: #4f6dc3;
+    background: rgba(0, 0, 0, 0.3);
+    font-size: 1.2vh;
+    border-radius: 0.2vh;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    outline: 0;
+    height: 3vh;
+    padding: 1vh 2vh;
+}
+
+.fib_search_warning {
+    background: rgba(199, 50, 50, 0.3);
+    font-size: 1.3vh;
+    padding: 1vh 1vh 1vh 2vh;
+    margin: 0 1vh 0 2vh;
+    border-radius: 0.2vh;
+    border: 0.1vh solid rgba(199, 50, 50, 0.2);
+    color: #bd5959;
+}
+
+.fib_search_success {
+    background: rgba(122, 199, 50, 0.3);
+    font-size: 1.3vh;
+    padding: 1vh 1vh 1vh 2vh;
+    margin: 0 1vh 0 2vh;
+    border-radius: 0.2vh;
+    border: 0.1vh solid rgba(122, 199, 50, 0.2);
+    color: #9abd59;
+}
+
+.fib_search_result {
+    background: rgba(0, 0, 0, 0.2);
+    font-size: 1.2vh;
+    padding: 1vh 1vh 1vh 2vh;
+    margin: 1vh 1vh 1vh 2vh;
+    border-radius: 0.2vh;
+    border: 0.1vh solid rgba(0, 0, 0, 0.1);
+}
+
+.fib_emergency_sub {
+    display: flex;
+    background: rgba(0, 0, 0, 0.2);
+    font-size: 1.2vh;
+    font-weight: bold;
+    padding: 1vh 25vh 1vh 1vh;
+    margin: 1vh 1vh 1vh 2vh;
+    border-radius: 0.2vh;
+    border: 0.1vh solid rgba(0, 0, 0, 0.1);
+    align-items: center;
+}
+
+.fib_emergency_sub_1 {
+    color: #4f6dc3;
+}
+
+.fib_emergency_sub_2 {
+    overflow: hidden;
+}
+
+.fib_emergency_sub_5 {
+    padding: 0 1vh 0 0;
+}
+
+.fib_emergency_btn_green {
+    width: 100%;
+    border: 0;
+    background: rgba(79, 130, 96, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: rgb(140, 175, 116);
+    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+    font-weight: 500;
+    border-radius: 0.3vh;
+    font-size: 1.2vh;
+    padding: 0.5vh;
+    transition: 0.5s all ease;
+}
+
+.fib_emergency_btn_green:focus,
+.fib_emergency_btn_green.focus {
+    background: rgba(79, 130, 96, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    outline: 0;
+}
+
+.fib_emergency_btn_green:hover {
+    background: rgba(79, 130, 96, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.fib_emergency_btn_red {
+    width: 100%;
+    border: 0;
+    background: rgba(130, 79, 79, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: rgb(175, 116, 116);
+    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+    font-weight: 500;
+    border-radius: 0.3vh;
+    font-size: 1.2vh;
+    padding: 0.5vh;
+    transition: 0.5s all ease;
+}
+
+.fib_emergency_btn_red:focus,
+.fib_emergency_btn_red.focus {
+    background: rgba(130, 79, 79, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    outline: 0;
+}
+
+.fib_emergency_btn_red:hover {
+    background: rgba(130, 79, 79, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.fib_emergency_btn_rangup {
+    width: 100%;
+    border: 0;
+    background: rgba(79, 130, 111, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: rgba(140, 197, 176, 0.7);
+    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+    font-weight: 500;
+    border-radius: 0.3vh;
+    font-size: 1.2vh;
+    padding: 0.5vh;
+    transition: 0.5s all ease;
+}
+
+.fib_emergency_btn_rangup:focus,
+.fib_emergency_btn_rangup.focus {
+    background: rgba(79, 130, 111, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    outline: 0;
+}
+
+.fib_emergency_btn_rangup:hover {
+    background: rgba(79, 130, 111, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.fib_emergency_btn_rangdown {
+    width: 100%;
+    border: 0;
+    background: rgba(130, 79, 79, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: rgba(175, 116, 116, 1);
+    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+    font-weight: 500;
+    border-radius: 0.3vh;
+    font-size: 1.2vh;
+    padding: 0.5vh;
+    transition: 0.5s all ease;
+}
+
+.fib_emergency_btn_rangdown:focus,
+.fib_emergency_btn_rangdown.focus {
+    background: rgba(130, 79, 79, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    outline: 0;
+}
+
+.fib_emergency_btn_rangdown:hover {
+    background: rgba(130, 79, 79, 0.8);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+/* Kick-Button: besser lesbar auf dunklem Hintergrund */
+.fib_emergency_btn_kick {
+    width: 100%;
+    border: 0;
+    background: rgba(180, 50, 50, 0.9);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.15) 110%);
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    font-weight: 600;
+    border-radius: 0.3vh;
+    font-size: 1.2vh;
+    padding: 0.5vh;
+    transition: 0.5s all ease;
+    border: 1px solid rgba(255, 200, 200, 0.4);
+}
+.fib_emergency_btn_kick:hover {
+    background: rgba(200, 60, 60, 1);
+    color: #fff;
+}
+
+/* Suspendieren Button */
+.fib_emergency_btn_manage {
+    padding: 0.5vh 1vh;
+    border: 0;
+    background: rgba(79, 130, 111, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: #fff;
+    font-weight: 500;
+    border-radius: 0.3vh;
+    font-size: 1.2vh;
+    cursor: pointer;
+    transition: 0.5s all ease;
+}
+.fib_emergency_btn_manage:hover {
+    background: rgba(79, 130, 111, 0.9);
+}
+.fib_emergency_btn_suspend {
+    width: 100%;
+    border: 0;
+    background: rgba(133, 69, 27, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    color: rgba(200, 150, 100, 1);
+    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
+    font-weight: 500;
+    border-radius: 0.3vh;
+    font-size: 1.2vh;
+    padding: 0.5vh;
+    transition: 0.5s all ease;
+}
+.fib_emergency_btn_suspend:hover {
+    background: rgba(133, 69, 27, 0.9);
+}
+.fib_suspend_badge {
+    font-size: 0.9em;
+    color: #c09060;
+    margin-left: 0.5em;
+}
+.fib_suspend_select {
+    background: rgba(27, 69, 133, 0.5);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 0.3vh;
+    padding: 0.4vh 0.8vh;
+    font-size: 1.2vh;
+    margin-left: 0.5vh;
+}
+.fib_modal_overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0,0,0,0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+}
+.fib_modal_suspend {
+    background: linear-gradient(180deg, #11264e 0%, #0d1c35 100%);
+    border: 1px solid rgba(27, 69, 133, 0.6);
+    border-radius: 0.5vh;
+    padding: 2vh;
+    min-width: 320px;
+    max-width: 90%;
+}
+.fib_modal_title {
+    font-size: 1.5vh;
+    color: #4f99c3;
+    margin-bottom: 1.5vh;
+    font-weight: 600;
+}
+.fib_modal_current {
+    font-size: 1.2vh;
+    color: #c09060;
+    margin-bottom: 1vh;
+}
+.fib_modal_row {
+    margin-bottom: 1.5vh;
+}
+.fib_modal_row label {
+    display: block;
+    font-size: 1.2vh;
+    color: rgba(255,255,255,0.85);
+    margin-bottom: 0.5vh;
+}
+.fib_modal_input {
+    width: 100%;
+    padding: 0.6vh;
+    font-size: 1.2vh;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 0.3vh;
+    color: #fff;
+}
+.fib_modal_buttons {
+    display: flex;
+    gap: 1vh;
+    flex-wrap: wrap;
+    margin-top: 1.5vh;
+}
+.fib_modal_buttons button {
+    padding: 0.6vh 1.2vh;
+    font-size: 1.2vh;
+    border-radius: 0.3vh;
+    border: 0;
+    cursor: pointer;
+}
+.fib_modal_btn_cancel {
+    background: rgba(100, 100, 100, 0.6);
+    color: #ccc;
+}
+.fib_modal_btn_cancel:hover {
+    background: rgba(120, 120, 120, 0.7);
+}

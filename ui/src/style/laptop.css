@@ -1,0 +1,157 @@
+.lap_frame_lspd {
+	position: relative;
+	width: 102vh;
+	height: 100%;
+	border: 0;
+	outline: 0;
+}
+.lap_pos {
+position: absolute;
+top: 50%;
+left: 50%;
+transform: translate(-50%, -50%);
+z-index: 100;
+}
+.lap_laptop {
+	width: 140vh;
+    height: 86vh;
+    padding: 0;
+    margin: 0;
+    border-radius: 3vh;
+    background: url(../assets/window/Laptop/laptop.png) no-repeat;
+	background-size: cover;
+	z-index: 10;
+	}
+.lap_laptop_bg {
+    background: url(../assets/window/Laptop/wallpaper4.jpg) no-repeat;
+    background-size: cover;	
+    width: 102vh;
+    height: 66vh;
+	z-index: 16;
+}
+.lap_laptop_bg_sub {	
+	width: 140vh;
+    height: 86vh;
+}
+#laptop {
+	position: absolute;
+    width: 102vh;
+    height: 66vh;
+    left: 19vh;
+    top: 1vh;
+    background: url(../assets/window/Laptop/bg2.png) repeat #151515;
+	margin: 3vh 0 0 0;	
+	overflow: hidden;
+	z-index: 10;
+}
+.lap_laptop_content_lspdcomp {
+	position: absolute;
+    width: 102vh;
+    height: 66vh;
+    left: 19vh;
+    top: 1vh;
+    background: url(../assets/window/Laptop/bg2.png) repeat #11304e;
+	margin: 3vh 0 0 0;	
+	overflow: hidden;
+	z-index: 10;
+}
+.lap_laptop_content_max {
+	max-height: 55.8vh;
+	overflow: scroll;
+}
+.lap_laptop_bottom_bar {
+    position: absolute;
+    bottom: 0vh;
+    width: 102vh;
+    height: 4vh;
+    z-index: 99;
+}
+.lap_laptop_bottom_content {
+	background: rgba(255,255,255,0.1);
+    width: 102vh;
+	height: 4vh;
+    z-index: 15;
+}
+.lap_laptop_bottom_left {
+	padding: 0 1vh;
+	display: flex;
+	justify-content: center;
+	align-items: center;		
+}
+.lap_laptop_bottom_right {
+	padding: 0 3vh;
+	justify-content: flex-end;	
+}
+.lap_laptop_bottom_icon {
+	font-size: 1.7vh;
+    width: 3vh;
+    height: 3vh;
+    background: rgba(0,0,0,0.4);
+    border-radius: 50%;
+    padding: 0.7vh 0.75vh;
+}
+.lap_laptop_bottom_time {
+	color: rgba(255,255,255,0.4);
+    font-size: 1.3vh;
+	display: flex;
+	justify-content: center;
+	align-items: center;	
+}
+.lap_laptop_icon {
+    width: 12.3vh;
+    height: 12.3vh;
+}
+.lap_laptop_icon_text {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.2vh;
+    color: #fff;
+    width: 100%;
+    background: rgba(0,0,0,0.5);
+    margin: 0.5vh 0 0 0;
+    padding: 0.3vh 0.5vh;
+    border-radius: 0.5vh;
+}
+.lap_laptop_btn_null {
+    background: transparent;
+    border:0;
+    outline: 0;
+    color: rgba(255,255,255,0.7);
+    padding: 0;
+    margin: 0;
+}
+.lap_laptop_btn_null:active, .lap_laptop_btn_null:focus, .lap_laptop_btn_null.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
+.lap_laptop_app_spacer {
+    margin: 2vh 2.2vh;
+}
+.lap_laptop_btn_null_nav {
+    outline: 0;
+    border: 0;
+    color: rgba(255,255,255,0.7);
+    padding: 0;
+    margin: 0;
+}
+.lap_laptop_btn_null_nav:active, .lap_laptop_btn_null_nav:focus, .lap_laptop_btn_null_nav.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
+.lap_laptop_btn_null_sub {
+    outline: 0;
+    margin: 1vh;
+    text-align: left;
+    color: rgba(255,255,255,0.5);
+}
+.lap_laptop_btn_null_sub:active, .lap_laptop_btn_null_sub:focus, .lap_laptop_btn_null_sub.active {
+    background-image: none;
+    outline: 0;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
