@@ -245,3 +245,15 @@ describe('Jumppoints', () => {
     expect(P.toHash(4294967295)).toBe(-1);
   });
 });
+
+describe('Uhrzeit (WRL-04)', () => {
+  it('Login-Bildschirm bekommt die Serverzeit in Sekunden seit Mitternacht', async () => {
+    const clock = await import('../src/server/world/clock');
+    expect(clock.serverSecondOfDay(new Date(2026, 11, 12, 17, 30, 15))).toBe(63_015);
+    clock.registerClock();
+    const { hooks } = await import('../src/server/core/hooks');
+    await hooks.loginScreen.run(a.player);
+    const sec = Number(to(1, 'iv:clock').at(-1)!.args[0]);
+    expect(Math.abs(sec - clock.serverSecondOfDay())).toBeLessThanOrEqual(1);
+  });
+});

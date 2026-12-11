@@ -32,6 +32,7 @@ import { loadStorages, registerStorages } from './housing/storage';
 import { registerBroker } from './housing/broker';
 import { loadDoors, registerDoors } from './world/doors';
 import { loadPlaces, registerPlaces } from './world/places';
+import { registerClock } from './world/clock';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -86,6 +87,7 @@ async function start(): Promise<void> {
   registerBroker();
   registerDoors();
   registerPlaces();
+  registerClock();
 
   on('playerJoining', () => {
     players.get(source);
