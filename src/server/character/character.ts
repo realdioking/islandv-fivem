@@ -1,3 +1,4 @@
+import { defaultAppearance, type Appearance } from '../../shared/appearance';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import type { Queryable, Row } from '../core/db';
 import { logMoney } from '../core/gamelog';
@@ -24,9 +25,11 @@ export class Character {
   lastname = 'Unbekannt';
   createdDate = '';
   pedId = 0;
-  /** false = männlich, true = weiblich (wie Bestand: gender-Spalte). */
+  /** true = männlich, false = weiblich (Bestand: Character.getGender „1 = Male || 0 = Female“). */
   gender = false;
   created = false;
+  /** CharacterSkin – wird in lifecycle.loadCharacter aus der DB geladen (character/skin.ts). */
+  skin: Appearance = defaultAppearance();
   flightMode = false;
   wallpaperId = 0;
 

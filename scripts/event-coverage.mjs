@@ -1,5 +1,5 @@
 // Fortschritt der Event-Migration: vergleicht die Server-Events aus docs/EVENT_MAPPING.md
-// mit den in src/ registrierten onClient("…")-Handlern.
+// mit den in src/ registrierten onClient("…")- bzw. onEdit("…")-Handlern.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -11,7 +11,7 @@ const walk = (d) => {
   for (const f of readdirSync(d)) {
     const p = join(d, f);
     if (statSync(p).isDirectory()) walk(p);
-    else if (p.endsWith('.ts')) for (const m of readFileSync(p, 'utf8').matchAll(/onClient\(\s*['"`]([^'"`]+)['"`]/g)) found.add(m[1]);
+    else if (p.endsWith('.ts')) for (const m of readFileSync(p, 'utf8').matchAll(/(?:onClient|onEdit)\(\s*['"`]([^'"`]+)['"`]/g)) found.add(m[1]);
   }
 };
 walk('src/server');

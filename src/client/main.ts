@@ -3,6 +3,8 @@ import { windows } from './core/nui';
 import { initBootstrap } from './modules/bootstrap';
 import { initCam } from './modules/cam';
 import { initCharSelect } from './modules/charselect';
+import { initCreator } from './modules/creator';
+import { initSkin } from './modules/skin';
 import { initLogin } from './modules/login';
 import { initHud } from './modules/hud';
 import { localPlayer } from './core/player-state';
@@ -14,6 +16,8 @@ initHud();
 initCam();
 initLogin();
 initCharSelect();
+initSkin();
+initCreator();
 initBootstrap();
 
 onEvent('iv:core:setHealth', (value: number) => {

@@ -76,8 +76,21 @@ Diese Punkte werden bei der Migration **nicht stillschweigend geändert**. Siche
 | OPEN-04 | Fehlt `Bootstrapper.dll` aus `..\..\islandv-serverside\` im Projekt, oder ist das nur die RAGE-Server-Installation? |
 | OPEN-05 | Sollen die toten Events/Dateien (BUG-09 bis BUG-11) mitmigriert oder entfernt werden? Standard laut Auftrag: mitmigrieren und kennzeichnen. |
 | OPEN-06 | Sollen die funktionalen Fehler BUG-01 bis BUG-05 in FiveM behoben werden (Funktion wie vermutlich beabsichtigt) oder 1:1 wie heute (wirkungslos) übernommen werden? |
+| OPEN-07 | `CreateChar.vue` (`setGender`) setzt `this.gender` immer auf 0. Weibliche Charaktere bekommen im Creator die Kleidungs-/Frisurenlisten für männliche Charaktere (BUG-15). Beheben oder so lassen? |
 
-## 6. Sofortmaßnahmen unabhängig von der Migration (Empfehlung)
+## 6. Während der Migration gefunden (Phase 3)
+
+| ID | Schwere | Nachweis | Beschreibung | Fundstelle | Umgang in FiveM |
+|---|---|---|---|---|---|
+| SEC-16 | Hoch | bestätigt | Alle `createChar_*`-Events sind jederzeit aufrufbar. Damit kann man sein Aussehen kostenlos ändern (es wird beim nächsten Speichern übernommen), `createChar_complete` erneut auslösen (Skin speichern, Telefonnummer neu setzen) und mit `complete_intro` von überall an den Flughafen teleportieren. | RemoteEvent/CharacterCreator/CharacterCreatorEvent.cs | **behoben**: Änderungen nur in einer vom Server geöffneten Bearbeitung (Creator, Klinik, Friseur). `createChar_complete` nur für nicht erstellte Charaktere, `complete_intro` nur nach dem Intro. |
+| SEC-17 | Hoch | bestätigt | Schönheitsklinik: `yesNo_enterClinical(id, state)` übernimmt den Preis aus `id` vom Client. `createChar_sendNewData` bucht danach ohne erneute Kontoprüfung ab. | YesNoEvent.cs:286, CharacterCreatorEvent.cs:184 | **behoben**: `openSurgery` berechnet den Preis auf dem Server. Beim Abschluss wird das Guthaben erneut geprüft. |
+| SEC-18 | Niedrig | bestätigt | `character_setskin_other(accID)` setzt den Skin jedes beliebigen Spielers zurück. | RemoteEvent/Character/CharacterEvent.cs | **eingeschränkt**: nur für Spieler in derselben Dimension innerhalb von 15 m (Tattoostudio). |
+| BUG-13 | Mittel | bestätigt | Klinik-Ladedaten rechnen `(int)wert * 100`. Dadurch werden fast alle Werte 0, und die Operation setzt nicht geänderte Gesichtszüge zurück. Außerdem sind `browHeight` und `browDepth` gegenüber dem Speichern vertauscht. | YesNoEvent.cs:330ff | **behoben** (`toCreatorData`, Rundlauf getestet). |
+| BUG-14 | Niedrig | bestätigt | Nach der Klinik werden Stats-HUD und Minimap nicht wieder eingeblendet. | CharacterCreatorEvent.cs | **behoben** (`restoreHud`). |
+| BUG-15 | Niedrig | bestätigt | `setGender` in CreateChar.vue setzt `gender` immer auf 0. | ui/src/components/window/index.js:939ff | **unverändert übernommen**, siehe OPEN-07. |
+| BUG-16 | Mittel | bestätigt | `CharacterSkin.load` startet fünf `async void`-Abfragen und wendet den Skin sofort an (Wettlauf). Der Skin wird dadurch teils mit Standardwerten angezeigt. | Handler/Characters/CharacterSkin.cs | **behoben**: Der Skin wird erst nach allen Abfragen angewendet. |
+
+## 7. Sofortmaßnahmen unabhängig von der Migration (Empfehlung)
 
 1. Discord-Webhooks, RapidAPI-Schlüssel, DB-Passwort und TeamSpeak-Passwort **erneuern**, da sie in den Repositories stehen.
 2. SEC-01 bis SEC-05 im laufenden RageMP-Server kurzfristig absichern (Betrag > 0 und endlich, Preis serverseitig).

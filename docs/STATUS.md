@@ -3,7 +3,7 @@
 > Wird nach jedem migrierten System aktualisiert. Statuswerte: Analysiert · Migration geplant · In Bearbeitung · Implementiert · Getestet · Abgeschlossen.
 > „Getestet“ wird erst gesetzt, wenn die Tests auf einem laufenden FiveM-Server bzw. gegen MySQL tatsächlich ausgeführt wurden.
 
-Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 1)
+Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 2: AUTH-03)
 
 | ID | System | Welle | Status | Anmerkung |
 |---|---|---|---|---|
@@ -15,7 +15,7 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 1)
 | CORE-04 | Datenbank-Backup | Welle 8 | Migration geplant |  |
 | AUTH-01 | Verbindung, Bann- & Social-Club-Prüfung | Welle 1 | Implementiert | `src/server/auth/connect.ts`: Deferrals, Neustart-Sperre, Lizenz statt Social Club, Bann/Zeitbann. Bann-Logik getestet; Live-Test auf FXServer nicht ausgeführt. |
 | AUTH-02 | Login & Charakterauswahl | Welle 1 | Implementiert | `src/server/auth/login.ts`, Client `modules/login.ts`, `charselect.ts`, `cam.ts`, `bootstrap.ts`; Login.vue mit Benutzernamenfeld. Ablauf mit nachgebildeter Laufzeit getestet; gegen MySQL und FXServer nicht ausgeführt. |
-| AUTH-03 | Charaktererstellung & Aussehen | Welle 1 | Migration geplant |  |
+| AUTH-03 | Charaktererstellung & Aussehen | Welle 1 | Implementiert | Server `character/creator.ts` (alle 13 Creator-Events, Intro, Schönheitsklinik `openSurgery`), `character/skin.ts` (Laden/Speichern in Transaktion, `applySkin`), `shared/appearance.ts`; Client `modules/creator.ts`, `modules/skin.ts` (Anwenden inkl. Modellwechsel, Gesichtszug-/Tattoo-Sync per State Bag statt `beautify_player`). Neu: Aussehen nur in einer vom Server geöffneten Bearbeitung änderbar (SEC-16). Offen: Klinik-Einstieg `yesNo_enterClinical` ruft `openSurgery` mit PLY-08/Krankenhaus auf; Friseur (WRL-05) muss `beginAppearanceEdit(p, 'barber')` aufrufen; Fraktionsanteil bucht bis FRA-01 direkt in `fraction.money`. Ablauf mit nachgebildeter Laufzeit getestet; im Spiel nicht ausgeführt. |
 | PLY-01 | Charakter-Kern (CharacterHandler) | Welle 1 | In Bearbeitung | Felder, Laden, saveStats (ohne Waffen), Geldbuchungen, 10-s-Speichern, Disconnect fertig (`src/server/character/`). Inventar, Waffen, Kontakte, Kleidung, Crimes, Animationen usw. folgen mit ihren Systemen. |
 | PLY-02 | Tod, Respawn & Krankenhaus | Welle 2 | Migration geplant |  |
 | PLY-03 | Schaden, Waffen & Nahkampf | Welle 2 | Migration geplant |  |
@@ -61,7 +61,7 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 1)
 
 ## Event-Abdeckung
 
-`node scripts/event-coverage.mjs` → Server-Events migriert: 0/716 (Infrastruktur steht, Systeme folgen ab Welle 1).
+`node scripts/event-coverage.mjs` → Server-Events migriert: 19/716 (Stand AUTH-03; zählt `onClient` und `onEdit`).
 
 ## Testprotokoll
 
@@ -71,5 +71,8 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 1)
 | 11.12.2026 | Unit-Tests (Validierung, Ratenlimit, Identifier, Passwort, Migrationen, NUI-Protokoll) | 34/34 bestanden |
 | 11.12.2026 | Build (esbuild) Server/Client/Shim | bestanden |
 | 11.12.2026 | Rauchtest Server-Bundle ohne DB (erwarteter, sauberer Abbruch) | bestanden |
+| 11.12.2026 | AUTH-03: Typprüfung, Build, Rauchtest | bestanden |
+| 11.12.2026 | AUTH-03: Unit-Tests `appearance.test.ts` (7) und Ablauftest `creator-flow.test.ts` (12); Gesamtlauf | 82/82 bestanden (lokal Node 20.19; Projektvorgabe Node 22) |
+| – | AUTH-03: Creator, Klinik, Intro und Gesichtszug-Sync im Spiel | **nicht ausgeführt** |
 | – | Migrationen gegen echte MySQL-Kopie | **nicht ausgeführt** |
 | – | Start auf FXServer | **nicht ausgeführt** |

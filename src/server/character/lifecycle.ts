@@ -7,6 +7,8 @@ import { every } from '../core/timers';
 import { logLogin } from '../core/gamelog';
 import { world } from '../core/world';
 import { Character, characters } from './character';
+import { beginAppearanceEdit } from './creator';
+import { applySkin, loadAppearance, MODEL_FEMALE, MODEL_MALE } from './skin';
 
 /**
  * CORE-01 (Charakterkern) – Port von:
@@ -16,8 +18,7 @@ import { Character, characters } from './character';
 const log = createLogger('character');
 
 /** Ped-Modelle aus CharacterSelectEvent/LoginEvent (gender=true → männlich, wie im Bestand). */
-export const MODEL_MALE = 1885233650;
-export const MODEL_FEMALE = -1667301416;
+export { MODEL_FEMALE, MODEL_MALE } from './skin';
 export const ADMIN_JAIL_POS = { x: 4840.571, y: -5174.425, z: 2.0 } as const;
 /** CheckpointPrison.JailDimension */
 export const JAIL_DIMENSION = 9999;
@@ -30,6 +31,7 @@ async function loadCharacter(p: IvPlayer, charId: number): Promise<Character | n
   const accId = p.accountId!;
   const c = new Character(p, accId, charId);
   if (!(await c.loadFromDb(db()))) return null;
+  c.skin = await loadAppearance(db(), charId, c.gender);
   characters.set(accId, c);
 
   p.data.set('accID', accId);
@@ -156,6 +158,7 @@ export async function selectCharacter(p: IvPlayer, charId: number): Promise<void
     p.position = CREATE_CHAR_POS;
     p.heading = 180.2;
     p.triggerEvent('stats_setVisible', false);
+    beginAppearanceEdit(p, 'create');
     p.triggerEvent('window_show', 'CreateChar');
     p.triggerEvent('radar_disable');
     return;
@@ -163,7 +166,7 @@ export async function selectCharacter(p: IvPlayer, charId: number): Promise<void
 
   p.triggerEvent('moveSkyCamera', null, 'up', 1);
   p.dimension = 0;
-  // Character.load (Skin/Kleidung) folgt mit dem SKIN-System über hooks.characterLoaded.
+  applySkin(p, c); // Character.load
   p.triggerEvent('chat_enable');
   p.triggerEvent('freeze_set', false);
   p.triggerEvent('mouse_disable');

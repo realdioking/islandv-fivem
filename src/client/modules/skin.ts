@@ -1,0 +1,121 @@
+import { CLOTH_SLOTS, FACE_FEATURE_COUNT, overlayColorType, PROP_SLOTS, type Appearance, type Decoration } from '../../shared/appearance';
+import { onEvent } from '../core/events';
+import { loadModel } from '../core/util';
+
+/**
+ * AUTH-03 – Anwenden des Aussehens (Ersatz für NAPI SetPlayerSkin/SetClothes/SetCustomization/SetAccessories
+ * aus Objects/Character.setSkin) und Gesichtszug-Sync (Port von module/player/sync.js: entityStreamIn + beautify_player).
+ */
+
+/** Modell wechseln, ohne Gesundheit/Rüstung zu verlieren (ein Modellwechsel erzeugt den Ped neu). */
+async function ensureModel(model: number): Promise<number> {
+  let ped = PlayerPedId();
+  if (GetEntityModel(ped) === model) return ped;
+  if (!(await loadModel(model))) return ped;
+  const health = GetEntityHealth(ped);
+  const armor = GetPedArmour(ped);
+  SetPlayerModel(PlayerId(), model);
+  SetModelAsNoLongerNeeded(model);
+  ped = PlayerPedId();
+  SetPedDefaultComponentVariation(ped);
+  if (health > 0) SetEntityHealth(ped, health);
+  SetPedArmour(ped, armor);
+  return ped;
+}
+
+function applyFaceFeatures(ped: number, features: readonly number[] | null | undefined): void {
+  if (!Array.isArray(features)) return;
+  for (let i = 0; i < FACE_FEATURE_COUNT; i++) {
+    const v = Number(features[i]);
+    if (Number.isFinite(v)) SetPedFaceFeature(ped, i, v);
+  }
+}
+
+function applyDecorations(ped: number, deco: readonly Decoration[] | null | undefined): void {
+  ClearPedDecorations(ped);
+  if (!Array.isArray(deco)) return;
+  for (const d of deco) AddPedDecorationFromHashes(ped, d.collection, d.overlay);
+}
+
+export function applyAppearance(ped: number, a: Appearance): void {
+  // Kleidung ohne Slot 1 (Maske), wie im Bestand
+  for (const slot of CLOTH_SLOTS) {
+    if (slot === 1) continue;
+    const c = a.cloth[slot];
+    if (c) SetPedComponentVariation(ped, slot, c.drawable, c.texture, 2);
+  }
+  SetPedHeadBlendData(ped, a.mother, a.father, 0, a.mother, a.father, 0, a.shape, a.skin, 0, false);
+  SetPedEyeColor(ped, a.eyeColor);
+  SetPedHairColor(ped, a.hairPrimary, a.hairSecondary);
+  applyFaceFeatures(ped, a.faceFeature);
+  for (const [idText, o] of Object.entries(a.headOverlay)) {
+    const id = Number(idText);
+    SetPedHeadOverlay(ped, id, o.index, o.opacity);
+    const type = overlayColorType(id);
+    if (type !== 0) SetPedHeadOverlayColor(ped, id, type, o.color, o.secondaryColor);
+  }
+  applyDecorations(ped, a.deco);
+  for (const slot of PROP_SLOTS) {
+    const p = a.prop[slot];
+    if (!p || p.drawable < 0) ClearPedProp(ped, slot);
+    else SetPedPropIndex(ped, slot, p.drawable, Math.max(0, p.texture), true);
+  }
+}
+
+/* ---------- Sync für andere Spieler ---------- */
+
+/** Ped-Handle je Server-ID, auf das die Gesichtszüge zuletzt angewendet wurden (Ersatz für entityStreamIn). */
+const appliedPed = new Map<number, number>();
+
+function applyRemote(serverId: number): void {
+  const player = GetPlayerFromServerId(serverId);
+  if (player === -1 || player === PlayerId()) return;
+  const ped = GetPlayerPed(player);
+  if (!ped || !DoesEntityExist(ped)) return;
+  const state = Player(serverId).state;
+  applyFaceFeatures(ped, state.faceFeature as number[] | null);
+  if (state.decorations !== undefined) applyDecorations(ped, state.decorations as Decoration[] | null);
+  appliedPed.set(serverId, ped);
+}
+
+export function initSkin(): void {
+  onEvent('iv:skin:apply', async (payload: string) => {
+    let data: { model?: number; appearance?: Appearance };
+    try {
+      data = JSON.parse(String(payload));
+    } catch {
+      return;
+    }
+    if (typeof data.model !== 'number') return;
+    // Bestand: 250 ms nach dem Modellwechsel wurde das Aussehen gesetzt.
+    const ped = await ensureModel(data.model);
+    if (data.appearance) applyAppearance(ped, data.appearance);
+  });
+
+  onEvent('iv:skin:component', (component: number, drawable: number, texture: number) => {
+    SetPedComponentVariation(PlayerPedId(), Number(component), Number(drawable), Number(texture), 2);
+  });
+
+  // beautify_player: State-Bag-Änderung → sofort anwenden
+  const onBag = (bagName: string) => {
+    const player = GetPlayerFromStateBagName(bagName);
+    if (player === 0 || player === -1) return;
+    const serverId = GetPlayerServerId(player);
+    // Der State Bag ist beim Aufruf noch nicht aktualisiert – im nächsten Frame anwenden.
+    setTimeout(() => applyRemote(serverId), 0);
+  };
+  AddStateBagChangeHandler('faceFeature', '', onBag);
+  AddStateBagChangeHandler('decorations', '', onBag);
+
+  // entityStreamIn: neu gestreamte Peds einmal je Ped-Handle versorgen (1 s Intervall statt Tick)
+  setInterval(() => {
+    const seen = new Set<number>();
+    for (const player of GetActivePlayers() as number[]) {
+      if (player === PlayerId()) continue;
+      const serverId = GetPlayerServerId(player);
+      seen.add(serverId);
+      if (appliedPed.get(serverId) !== GetPlayerPed(player)) applyRemote(serverId);
+    }
+    for (const id of appliedPed.keys()) if (!seen.has(id)) appliedPed.delete(id);
+  }, 1000);
+}
