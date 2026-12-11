@@ -3,7 +3,8 @@ import { findCharacterByName, findPlayer } from '../../character/lookup';
 import { db } from '../../core/db';
 import { notify } from '../../core/notify';
 import { adminLevel, adminLevelName, isFrakVer, isTeamVer, setAdminLevel, setFrakVer, setTeamVer } from '../../core/permissions';
-import { type IvPlayer } from '../../core/player';
+import { players, type IvPlayer } from '../../core/player';
+import { characterOf } from '../../character/character';
 import { toDbDateTime } from '../../../shared/datetime';
 import { toggleAduty } from '../aduty';
 import { logAdmin } from '../log';
@@ -155,6 +156,23 @@ export function registerRightsCommands(): void {
   };
   command('/dienst', ({ p, c, check }) => setDuty(p, c, check, false));
   command('/specialdienst', ({ p, c, check }) => setDuty(p, c, check, true));
+
+  // /sf [Spieler] [Fraktion] [Rang] (SetFraction.cs, AdminLevel 7+): nur im Speicher und Dienst an, wie im Bestand
+  command('/sf', ({ p, check }) => {
+    if (adminLevel(p) < 7) return;
+    const fid = tryInt(check[2]);
+    const rank = tryInt(check[3]);
+    if (check.length < 4 || fid === null || rank === null) return notify(p, 'red', 'Syntax', 'Benutzung: /sf [Spieler-ID|Accountname] [Fraktion] [Rang]');
+    const id = tryInt(check[1]);
+    const target = (id !== null ? players.get(id) : undefined) ?? findPlayer(true, check[1]!, '', '');
+    const t = target && characterOf(target);
+    if (!t) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden.');
+    t.fracRank = rank;
+    t.fractionId = fid;
+    t.duty = true;
+    t.specialduty = false;
+    t.player.triggerEvent('player_setFraction', fid, rank);
+  });
 
   // /unsuspend (AdminLevel 6+)
   command('/unsuspend', async ({ p, check }) => {

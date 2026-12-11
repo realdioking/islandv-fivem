@@ -1,0 +1,273 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Queryable, Row, SqlParam } from '../src/server/core/db';
+
+/** FRA-01 Fraktionskern, Streifen und Einsätze. */
+const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
+const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
+const coords = new Map<number, number[]>();
+const buckets = new Map<number, number>();
+const inVeh = new Map<number, number>();
+
+const g = globalThis as Record<string, unknown>;
+Object.assign(g, {
+  on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
+  GetConvar: (_n: string, fb: string) => fb,
+  GetPlayerPed: (src: string) => Number(src),
+  GetPlayerName: (src: string) => 'Spieler' + src,
+  GetEntityCoords: (e: number) => coords.get(e) ?? [0, 0, 0],
+  SetEntityCoords: (e: number, x: number, y: number, z: number) => coords.set(e, [x, y, z]),
+  GetEntityHeading: () => 0,
+  SetEntityHeading: () => undefined,
+  GetEntityHealth: () => 200,
+  GetPlayerRoutingBucket: (src: string) => buckets.get(Number(src)) ?? 0,
+  SetPlayerRoutingBucket: (src: string, b: number) => buckets.set(Number(src), b),
+  GetVehiclePedIsIn: (ped: number) => inVeh.get(ped) ?? 0,
+  GetAllVehicles: () => [],
+  DoesEntityExist: (e: number) => e > 0,
+  CancelEvent: () => undefined,
+  RemoveAllPedWeapons: () => undefined,
+  GetHashKey: (s: string) => s.length,
+  GiveWeaponToPed: () => undefined,
+  SetPedAmmo: () => undefined,
+  SetCurrentPedWeapon: () => undefined,
+  Player: () => ({ state: { set: () => undefined } }),
+  source: 0,
+});
+
+const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+const tables: Record<string, Row[]> = {};
+const fakeDb: Queryable = {
+  async query<T extends Row = Row>(sql: string): Promise<T[]> {
+    const m = sql.match(/FROM `(\w+)`/);
+    return (tables[m?.[1] ?? ''] ?? []) as T[];
+  },
+  async execute(sql: string, params: readonly SqlParam[] = []) {
+    executed.push({ sql, params });
+    return { affectedRows: 1, insertId: 1 };
+  },
+};
+(fakeDb as unknown as { transaction: unknown }).transaction = async (fn: (q: Queryable) => Promise<unknown>) => fn(fakeDb);
+
+type Ch = import('../src/server/character/character').Character;
+let a: Ch; // LSPD-Beamter (Fraktion 2)
+let g2: Ch; // Gang (Fraktion 12)
+let F: typeof import('../src/server/fraction/core');
+let ST: typeof import('../src/server/fraction/streifen');
+const to = (src: number, name: string) => emitted.filter((e) => e.target === src && e.name === name);
+const notes = (src: number) => to(src, 'notification_send').map((e) => (JSON.parse(String(e.args[0])) as { text: string }).text);
+const call = async (name: string, src: number, ...args: unknown[]) => {
+  (g as { source: number }).source = src;
+  for (const f of handlers.get(name) ?? []) await f(...args);
+};
+const LOCKER = { x: 100, y: 100, z: 30 };
+const GANG_LOCKER = { x: 500, y: 500, z: 30 };
+const BANK = { x: 120, y: 100, z: 30 };
+
+beforeAll(async () => {
+  const dbm = await import('../src/server/core/db');
+  dbm.setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  tables.fraction = [
+    { id: 2, name: 'SAPD', storageX: 0, storageY: 0, storageZ: 0, storageSize: 700, money: 1000, blipColor: 3, vehColor: 0, fractionGarage: null },
+    { id: 12, name: 'LCN', storageX: 0, storageY: 0, storageZ: 0, storageSize: 700, money: 50, blipColor: 3, vehColor: 0, fractionGarage: 9 },
+  ];
+  tables.fraction_weapon = [
+    { fractionID: 2, title: 'Weste', description: 'Schutz', function: null, fractionRank: 0, isgtf: 0, isfmedic: 0, type: 0, itemID: 13, price: 0 },
+    { fractionID: 2, title: 'Pistole', description: 'Dienstwaffe', function: 'nativeUI_gun_pistol', fractionRank: 3, isgtf: 0, isfmedic: 0, type: 0, itemID: null, price: null },
+    { fractionID: 2, title: 'SWAT-Gewehr', description: 'GTF', function: null, fractionRank: 0, isgtf: 1, isfmedic: 0, type: 1, itemID: 14, price: 0 },
+    { fractionID: 12, title: 'Dietrich', description: 'Werkzeug', function: null, fractionRank: 0, isgtf: 0, isfmedic: 0, type: 0, itemID: 13, price: 250 },
+  ];
+  tables.fraction_enter = [];
+  tables.fraction_interaction = [
+    { id: 1, ...LOCKER, fractionID: 2 },
+    { id: 2, ...GANG_LOCKER, fractionID: 12 },
+  ];
+  tables.fraction_bank = [{ ...BANK, fractionID: 2 }];
+  const cat = await import('../src/server/inventory/catalog');
+  cat.setItemCatalog([
+    { itemID: 13, name: 'Schutzweste', weight: 1 },
+    { itemID: 14, name: 'Gewehr', weight: 1 },
+    { itemID: 29, name: 'Eisen', weight: 0 },
+    { itemID: 222, name: 'Planken', weight: 0 },
+    { itemID: 224, name: 'Zement', weight: 0 },
+  ]);
+  F = await import('../src/server/fraction/core');
+  ST = await import('../src/server/fraction/streifen');
+  await F.loadFractions(fakeDb);
+  F.registerFractionCore();
+  const chars = await import('../src/server/character/character');
+  const { players } = await import('../src/server/core/player');
+  const mk = (src: number, fid: number, rank: number, first: string): Ch => {
+    const p = players.get(src);
+    p.accountId = src * 10;
+    const c = new chars.Character(p, p.accountId, src * 100);
+    c.firstname = first;
+    c.lastname = 'Test';
+    c.loaded = true;
+    c.online = true;
+    c.fractionId = fid;
+    c.fracRank = rank;
+    chars.characters.set(p.accountId, c);
+    return c;
+  };
+  a = mk(1, 2, 5, 'Anna');
+  g2 = mk(2, 12, 11, 'Gino');
+});
+
+beforeEach(() => {
+  emitted.length = 0;
+  executed.length = 0;
+  a.duty = false;
+  a.specialduty = false;
+  a.gtf = false;
+  a.isLeitstelle = false;
+  a.suspend = null;
+  coords.set(1, [LOCKER.x, LOCKER.y, LOCKER.z]);
+  coords.set(2, [GANG_LOCKER.x, GANG_LOCKER.y, GANG_LOCKER.z]);
+  ST.resetStreifen();
+});
+
+const pressE = async (src: number) => {
+  const { pressE } = await import('../src/server/keypress/press-e');
+  const c = src === 1 ? a : g2;
+  await pressE(c.player, c);
+};
+
+describe('Laden', () => {
+  it('Fraktionen, Ausrüstung, Garage-Standard 6', () => {
+    expect(F.fractionById(2)).toMatchObject({ name: 'SAPD', garageId: 6, money: 1000 });
+    expect(F.fractionById(12)!.garageId).toBe(9);
+    expect(F.fractionById(2)!.weapons.map((w) => w.itemID)).toEqual([13, -1, 14]);
+  });
+});
+
+describe('Fraktionsmenü und Dienst', () => {
+  it('SEC-59: Dienst nur nach geöffnetem Menü am Spind', async () => {
+    await call('nativeUI_changeDuty', 1);
+    expect(a.duty).toBe(false);
+    await pressE(1);
+    const menu = JSON.parse(String(to(1, 'window_show')[0]!.args[1]));
+    expect(menu.windowTitle).toBe('SAPD');
+    expect(menu.options.map((o: { function: string }) => o.function)).toEqual(['nativeUI_close', 'nativeUI_changeDuty', 'nativeUI_equipment', 'nativeUI_weapons', 'nativeUI_ammo']);
+    coords.set(1, [0, 0, 0]); // weggegangen
+    await call('nativeUI_changeDuty', 1);
+    expect(a.duty).toBe(false);
+    coords.set(1, [LOCKER.x, LOCKER.y, LOCKER.z]);
+    await call('nativeUI_changeDuty', 1);
+    expect(a.duty).toBe(true);
+    expect(executed.find((e) => e.sql.includes('SET `duty`'))!.params).toEqual([1, 100]);
+    expect(to(1, 'switch_weapon_duty').at(-1)!.args).toEqual([true]);
+    expect(notes(1)).toContain('Du meldest dich zum Dienst!');
+  });
+  it('Suspendierung und Leitstelle beim Dienstende', async () => {
+    await pressE(1);
+    a.suspend = new Date(Date.now() + 60_000);
+    await call('nativeUI_changeDuty', 1);
+    expect(notes(1).at(-1)).toBe('Du bist suspendiert und kannst dich nicht in den Dienst melden!');
+    a.suspend = null;
+    a.duty = true;
+    a.isLeitstelle = true;
+    const released: number[] = [];
+    F.onLeitstelleReleased((c) => released.push(c.characterId));
+    await call('nativeUI_changeDuty', 1);
+    expect(a.duty).toBe(false);
+    expect(a.isLeitstelle).toBe(false);
+    expect(released).toEqual([100]);
+    expect(notes(1)).toContain('Die Leitstelle (911) wurde freigegeben.');
+  });
+  it('Spezialdienst trägt aus allen Streifen aus', async () => {
+    a.duty = true;
+    a.gtf = true;
+    const s = ST.createStreife('Adam-1', 5, 2);
+    ST.addStreifenMember(s.id, 'anna test');
+    await pressE(1);
+    await call('nativeUI_changespecialDuty', 1);
+    expect(a.specialduty).toBe(true);
+    expect(s.members).toEqual([]);
+    expect(notes(1)).toContain('Du wurdest aus allen Streifen als Mitglied entfernt.');
+  });
+});
+
+describe('Ausrüstung', () => {
+  it('Liste nach Rang/Spezialisierung; Preis kommt aus der Datenbank', async () => {
+    await pressE(1);
+    const m = F.equipmentMenu(a.player, a, 0)!;
+    expect(m.options.map((o) => o.title)).toEqual(['Exit', 'R0 Weste', 'R3 Pistole']);
+    expect(m.options[2]!.function).toBe('nativeUI_gun_pistol');
+    expect(F.equipmentMenu(a.player, a, 1)!.options).toHaveLength(1); // GTF-Gewehr ohne Spezialdienst nicht
+    await call('fraction_buy_item', 1, '13|0|Weste|Schutz');
+    expect(notes(1).at(-1)).toBe('Du bist nicht im Dienst!');
+    a.duty = true;
+    await call('fraction_buy_item', 1, '13|0|Weste|Schutz');
+    expect(a.inv.getItemAmount(13)).toBe(1);
+    await call('fraction_buy_item', 1, '13|-500|Weste|Schutz');
+    expect(notes(1).at(-1)).toBe('Item nicht gefunden oder nicht berechtigt!');
+  });
+  it('BUG-74: Gangs nehmen ohne Dienst, kaufen von der Bank', async () => {
+    g2.moneyBank = 1000;
+    await pressE(2);
+    await call('fraction_buy_item', 2, '13|250|Dietrich|Werkzeug'); // Ausrüstungsliste nie geöffnet
+    expect(g2.inv.getItemAmount(13)).toBe(0);
+    await call('nativeUI_equipment', 2);
+    expect(JSON.parse(String(to(2, 'nativeUI_sendData').at(-1)!.args[0])).options[1].function).toBe('fraction_buy_item|13|250|Dietrich|Werkzeug');
+    await call('fraction_buy_item', 2, '13|250|Dietrich|Werkzeug');
+    expect(g2.inv.getItemAmount(13)).toBe(1);
+    expect(g2.moneyBank).toBe(750);
+  });
+  it('Lagerausbau: Kosten steigen je Ausbaustufe', async () => {
+    const { fractionStorage } = await import('../src/server/fraction/storage');
+    const bag = await fractionStorage(12);
+    bag.load(29, 300);
+    bag.load(222, 300);
+    bag.load(224, 300);
+    await pressE(2);
+    await call('nativeUI_upgradeStorage', 2);
+    // 700 → 2 Stufen über 500: Faktor 1,5·1,32² = 2,6136 → 314/131/78
+    expect(notes(2).at(-1)).toBe('Du hast nicht genug Ressourcen! Benötigt: 314x Eisen 131x Planken 78x Zement');
+    bag.load(29, 400);
+    await call('nativeUI_upgradeStorage', 2);
+    expect(F.fractionById(12)!.storageSize).toBe(800);
+    expect(bag.amount(29)).toBe(86);
+  });
+});
+
+describe('Fraktionsbank', () => {
+  it('SEC-59: nur am Bankpunkt, keine negativen Beträge, Rang 10 zum Abheben', async () => {
+    a.moneyHand = 500;
+    await call('fractionbank_deposit', 1, 100); // am Spind, nicht an der Bank
+    expect(F.fractionById(2)!.money).toBe(1000);
+    coords.set(1, [BANK.x, BANK.y, BANK.z]);
+    await call('fractionbank_deposit', 1, -100);
+    expect(F.fractionById(2)!.money).toBe(1000);
+    await call('fractionbank_deposit', 1, 100);
+    expect(F.fractionById(2)!.money).toBe(1100);
+    expect(a.moneyHand).toBe(400);
+    expect(executed.find((e) => e.sql.includes('log_fraction_money'))!.params).toEqual([100, 1100, 100, 'Anna Test hat Geld eingezahlt', 2]);
+    await call('fractionbank_withdraw', 1, 50);
+    expect(F.fractionById(2)!.money).toBe(1100);
+    a.fracRank = 10;
+    await call('fractionbank_withdraw', 1, 50);
+    expect(F.fractionById(2)!.money).toBe(1050);
+    a.fracRank = 5;
+  });
+});
+
+describe('Streifen und Einsätze', () => {
+  it('App-Zuordnung und Einsatz-Kapazität nach Mitgliedern', () => {
+    const s1 = ST.createStreife('Adam-1', 1, 2, '', 'lspd');
+    const s2 = ST.createStreife('SWAT', 2, 2, 'Anna Test', 'special');
+    const s3 = ST.createStreife('Alt', 3, 1);
+    expect(ST.wasCreatedInApp(s1.id, 'LSPD')).toBe(true);
+    expect(ST.wasCreatedInApp(s2.id, 'lspd')).toBe(false);
+    expect(ST.wasCreatedInApp(s3.id, 'lsmc')).toBe(true);
+    expect(ST.wasCreatedBy(s2.id, 'anna test')).toBe(true);
+    const e = ST.createEinsatz('Bank', 3, 2, true, 'Anna');
+    expect(ST.registerStreife(e.id, s1.id, 'Adam-1', ['a', 'b'])).toBe(true);
+    expect(ST.registerStreife(e.id, s3.id, 'Alt', ['c', 'd'])).toBe(false);
+    expect(ST.registerStreife(e.id, s1.id, 'Adam-1', ['a'])).toBe(false);
+    expect(ST.einsaetzeForFaction(1)).toHaveLength(0);
+    ST.deleteStreifenByVehicle(1);
+    expect(ST.streifenById(s1.id)).toBeUndefined();
+  });
+});

@@ -210,6 +210,9 @@ export class Character {
   inHouseId = -1;
   inBusinessTower = false;
   inStorageId = -1;
+  /** FRA-01: Fraktions-ID der betretenen Basis bzw. ID des Eingangs (-1 = keine) */
+  inFractionBase = -1;
+  inFractionBaseId = -1;
   inVehicleTest = false;
   /** vehicle_enterCheck: steigt gerade ein (5 s) */
   enterVehicle = false;

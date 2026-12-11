@@ -40,6 +40,9 @@ import { registerPhoneData } from './phone/data';
 import { loadNavigation, registerPhoneApps } from './phone/apps';
 import { registerPhoneCalls } from './phone/calls';
 import { registerPhoneService } from './phone/service';
+import { loadFractions, registerFractionCore } from './fraction/core';
+import { deleteStreifenByVehicle } from './fraction/streifen';
+import { onVehicleRemoved } from './vehicles/vehicle';
 import { loadStudios, registerStudios } from './appearance/studios';
 
 /**
@@ -74,6 +77,7 @@ async function start(): Promise<void> {
   await loadPlaces(db);
   await loadClothes(db);
   await loadFuel(db);
+  await loadFractions(db);
   await loadNavigation();
   await loadStudios(db);
 
@@ -107,6 +111,8 @@ async function start(): Promise<void> {
   registerPhoneApps();
   registerPhoneCalls();
   registerPhoneService();
+  registerFractionCore();
+  onVehicleRemoved((v) => deleteStreifenByVehicle(v.id));
   registerStudios();
 
   on('playerJoining', () => {

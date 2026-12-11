@@ -455,7 +455,7 @@ export function registerBuildCommands(): void {
     usage: '[Name] [Fraktions-ID] [Interior-ID]',
     run: async (p, _c, [name, fid, interiorId]) => {
       if (!(await fractionExists(fid))) return;
-      saved(p, 'Fraktion', (await insert('INSERT INTO `fraction_enter` (`name`, `x`, `y`, `z`, `fraction_id`, `interiorID`) VALUES (?, ?, ?, ?, ?, ?)', [name, ...pos4(p), fid, interiorId])).insertId);
+      saved(p, 'Fraktion', (await insert('INSERT INTO `fraction_enter` (`name`, `x`, `y`, `z`, `fractionID`, `interiorID`) VALUES (?, ?, ?, ?, ?, ?)', [name, ...pos4(p), fid, interiorId])).insertId);
     },
   });
 }
