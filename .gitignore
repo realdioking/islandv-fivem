@@ -5,3 +5,5 @@ resources/\[islandv\]/islandv/html/
 secrets.cfg
 .env
 ui/src/externalJS/mp-shim.js
+ui/public/icons/
+ui/public/sounds/

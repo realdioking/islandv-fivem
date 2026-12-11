@@ -73,6 +73,8 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 2: AUTH-03)
 | 11.12.2026 | Rauchtest Server-Bundle ohne DB (erwarteter, sauberer Abbruch) | bestanden |
 | 11.12.2026 | AUTH-03: Typprüfung, Build, Rauchtest | bestanden |
 | 11.12.2026 | AUTH-03: Unit-Tests `appearance.test.ts` (7) und Ablauftest `creator-flow.test.ts` (12); Gesamtlauf | 82/82 bestanden (lokal Node 20.19; Projektvorgabe Node 22) |
-| – | AUTH-03: Creator, Klinik, Intro und Gesichtszug-Sync im Spiel | **nicht ausgeführt** |
+| 11.12.2026 | Erster Start auf lokalem FXServer (Kopie-DB islandv_fivem): Migrationen, Login, Charakterauswahl, Creator, Spawn | bestanden (manuell im Spiel) |
+| 11.12.2026 | Intro-Kamerafahrt im Spiel | **Fehler** – Spielkamera statt Intro-Kamera; behoben in cam.ts (Kamera aktiv vor RenderScriptCams), Nachtest offen |
+| – | Schönheitsklinik und Gesichtszug-Sync mit zweitem Spieler | **nicht ausgeführt** |
 | – | Migrationen gegen echte MySQL-Kopie | **nicht ausgeführt** |
 | – | Start auf FXServer | **nicht ausgeführt** |

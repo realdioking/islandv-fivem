@@ -10,10 +10,12 @@ export function initCam(): void {
     SetEntityCoords(ped, x, y, 0.0, false, false, false, false);
     FreezeEntityPosition(ped, true);
     if (introCam !== null) DestroyCam(introCam, false);
-    introCam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', x, y, z, 0, 0, 0, 30, false, 2);
-    PointCamAtCoord(introCam, xx, yy, zz);
-    RenderScriptCams(true, false, 0, true, false);
+    // RAGE mp.cameras.new erzeugt die Kamera bereits aktiv. RenderScriptCams muss danach kommen,
+    // sonst rendert GTA die Spielkamera (Fehler im Intro: Spieler unter der Map sichtbar).
+    introCam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', Number(x), Number(y), Number(z), 0, 0, 0, 30, true, 2);
+    PointCamAtCoord(introCam, Number(xx), Number(yy), Number(zz));
     SetCamActive(introCam, true);
+    RenderScriptCams(true, false, 0, true, false);
   });
 
   onEvent('cam_stop', () => {
