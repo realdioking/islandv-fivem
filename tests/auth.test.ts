@@ -5,16 +5,19 @@ import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 import { checkPassword, legacySha1 } from '../src/server/core/password';
 import { formatGermanDateTime, parseDbDate, toDbDateTime } from '../src/shared/datetime';
 import { md5 } from '../src/shared/md5';
+import { recordSql } from './support/sql-record';
 
 class ScriptedDb implements Queryable {
   calls: { sql: string; params: readonly SqlParam[] }[] = [];
   constructor(private readonly answer: (sql: string, p: readonly SqlParam[]) => Row[]) {}
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     this.calls.push({ sql, params });
+    recordSql(sql, params);
     return this.answer(sql, params) as T[];
   }
   async execute(sql: string, params: readonly SqlParam[] = []) {
     this.calls.push({ sql, params });
+    recordSql(sql, params);
     return { affectedRows: 1, insertId: 0 };
   }
 }

@@ -126,7 +126,9 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | 11.12.2026 | ADM-01: Typprüfung, Build, Rauchtest, Ablauftest `jail.test.ts` (11); Gesamtlauf | 116/116 bestanden |
 | 11.12.2026 | ADM-01: FXServer-Neustart | gestartet, keine Fehler im Log |
 | 11.12.2026 | ADM-01 Bau-Befehle: Typprüfung, Build, Rauchtest, `build-commands.test.ts` (9), Spaltentypen der 20 Zieltabellen in islandv_fivem geprüft (passen); Gesamtlauf | 131/131 bestanden |
-| – | ADM-01 Bau-Befehle im Spiel (Testserver-Convar nötig) | **nicht ausgeführt** |
+| 11.12.2026 | Neu: SQL-Prüfung (`npm run test:sql`) – 209 Anweisungen aller Tests gegen Struktur-Kopie von islandv_fivem | 1 Fehler gefunden (BUG-33), behoben → 0 Fehler |
+| 11.12.2026 | Lokaler Server auf Testmodus (`islandv_testserver true`, Sicherung txData/server.cfg.bak-vor-testmodus) | gesetzt |
+| – | ADM-01 Bau-Befehle im Spiel | **nicht ausgeführt** (kein Spieler-Client verfügbar) |
 | 11.12.2026 | Gesamtprüfung: unabhängige Fehlersuche (7 Funde, alle behoben), Umbau nach System-Ordnern, Typprüfung, Build, Rauchtest, Gesamtlauf | 122/122 bestanden |
 | 11.12.2026 | Migration V003 auf islandv_fivem (Sicherung vorher: db-backups/islandv_fivem-account-vor-V003-*.sql) | angewendet, Server ohne Fehler gestartet |
 | 11.12.2026 | ADM-01 im Spiel: /cpjail (vom Nutzer ausgeführt) | **Fehler** im Log: cpjailReason war FLOAT → mit V003 behoben, erneuter Test offen |

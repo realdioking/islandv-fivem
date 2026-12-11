@@ -349,11 +349,18 @@ export function registerBuildCommands(): void {
   });
 
   /* ---------- CreateShop.cs ---------- */
+  // Bestand schrieb keine `description` (NOT NULL ohne Standardwert) → INSERT scheiterte immer (BUG-33).
+  // Die Beschreibung ist der Ortsname des Shops (LoadShop.cs); optional, sonst wie der Name.
   dev('/createshop', {
     level: 7,
-    args: ['str'],
-    usage: '[Name]',
-    run: async (p, _c, [name]) => saved(p, 'Shop', (await insert('INSERT INTO `shop` (`x`, `y`, `z`, `r`, `name`) VALUES (?, ?, ?, ?, ?)', [...pos4(p), r4(heading(p)), name])).insertId),
+    args: ['str', 'str'],
+    required: 1,
+    usage: '[Name] [Ort_mit_Unterstrichen]',
+    run: async (p, _c, [name, place]) => {
+      const description = (place ?? name).replace(/_/g, ' ');
+      const res = await insert('INSERT INTO `shop` (`x`, `y`, `z`, `r`, `name`, `description`) VALUES (?, ?, ?, ?, ?, ?)', [...pos4(p), r4(heading(p)), name, description]);
+      saved(p, 'Shop', res.insertId);
+    },
   });
 
   /* ---------- CreateVehicleShop.cs ---------- */

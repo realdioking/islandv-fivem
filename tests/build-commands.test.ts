@@ -161,3 +161,12 @@ describe('Fehlerbehandlung', () => {
     expect(notes(1).at(-1)!.text).toBe("Nicht gespeichert: Data too long for column 'name'");
   });
 });
+
+describe('/createShop (BUG-33)', () => {
+  it('schreibt die Pflichtspalte description (Ort, Unterstriche → Leerzeichen; sonst Name)', async () => {
+    await say(1, '/createShop 24/7_Shop Mirror_Park');
+    expect(executed[0]!.params.slice(-2)).toEqual(['24/7_Shop', 'Mirror Park']);
+    await say(1, '/createShop Laden');
+    expect(executed[1]!.params.slice(-2)).toEqual(['Laden', 'Laden']);
+  });
+});

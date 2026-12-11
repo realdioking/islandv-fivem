@@ -138,7 +138,7 @@ Hinweis: Mit `set` (statt `setr`/`sets`) sind die Werte nicht für Clients sicht
 7. **Tasten über `bindKey`** (FiveM-Tastenbelegung, vom Spieler änderbar); keine fest verdrahteten Tasten. Standardtasten dürfen FiveM-Tasten nicht verdecken (F8 = Konsole).
 8. **Abweichungen vom Bestand** (Fehlerbehebung, Verbesserung) stehen mit Begründung in `KNOWN_ISSUES.md`; Funktionen gehen nicht verloren. Tote Events werden mitportiert und gekennzeichnet (ADR-013).
 9. **Jedes System bekommt Ablauftests** (`tests/<system>.test.ts`), die die Eingänge (Chat, Events) wie ein Client auslösen.
-10. **Spaltentypen prüfen:** Vor dem Portieren eines Systems die Typen seiner Tabellen gegen die Schreib-/Lesezugriffe im Code abgleichen (`information_schema.COLUMNS`). Abweichungen per Migration verlustfrei angleichen, vorher sichern (Beispiel: V003, Knast-Gründe FLOAT → TEXT).
+10. **Spaltentypen prüfen:** Vor dem Portieren eines Systems die Typen seiner Tabellen gegen die Schreib-/Lesezugriffe im Code abgleichen (`information_schema.COLUMNS`). Abweichungen per Migration verlustfrei angleichen, vorher sichern (Beispiel: V003, Knast-Gründe FLOAT → TEXT). Automatisch: `npm run test:sql` führt alle Tests mit Aufzeichnung aus und spielt jede SQL-Anweisung samt Parametern gegen eine leere Struktur-Kopie der Server-DB ab (strikter Modus, ROLLBACK; die Server-DB bleibt unberührt). Vor jedem Commit eines Systems ausführen; jede neue Datenbankfunktion braucht einen Ablauftest, damit ihr SQL mitgeprüft wird.
 11. **Zeilenenden LF** (`.gitattributes`, `.editorconfig`).
 
 ## 10. Performance-Richtlinien
