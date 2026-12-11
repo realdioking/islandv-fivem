@@ -14,6 +14,7 @@ import { registerChatSystem } from './chat';
 import { registerKeypress } from './keypress';
 import { registerAdminSystem } from './admin';
 import { registerStateBagGuard } from './core/statebag-guard';
+import { registerWorldEntities } from './core/world-entities';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -33,6 +34,7 @@ async function start(): Promise<void> {
 
   // Systeme zuerst registrieren: ihre playerDropped-Handler laufen vor dem Entfernen aus dem Register.
   registerStateBagGuard();
+  registerWorldEntities();
   registerLogin();
   registerCharacterLifecycle();
   registerCharacterCreator();

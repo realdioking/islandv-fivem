@@ -7,3 +7,4 @@ secrets.cfg
 ui/src/externalJS/mp-shim.js
 ui/public/icons/
 ui/public/sounds/
+.tmp/

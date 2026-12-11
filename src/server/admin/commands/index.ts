@@ -6,6 +6,7 @@ import { registerWorldCommands } from './world';
 import { registerPlayerCommands } from './player';
 import { registerDatabaseCommands } from './database';
 import { registerJailCommands } from './jail';
+import { registerBuildCommands } from './build';
 
 /** Alle Teambefehle (vormals chat/commands-team.ts), nach Themen aufgeteilt. */
 export function registerAdminCommands(): void {
@@ -17,4 +18,5 @@ export function registerAdminCommands(): void {
   registerPlayerCommands();
   registerDatabaseCommands();
   registerJailCommands();
+  registerBuildCommands();
 }

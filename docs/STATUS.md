@@ -56,7 +56,7 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 2: AUTH-03)
 | FRA-05 | Polizei-/Heli-Kamera, Leitstelle, Civil Duty | Welle 6 | Migration geplant |  |
 | EVT-01 | Paintball | Welle 7 | Migration geplant |  |
 | EVT-02 | Saison-/Event-Objekte & Training | Welle 7 | Migration geplant |  |
-| ADM-01 | Admin- & Teamwerkzeuge | Welle 1 | Teilweise migriert | Portiert: /ajail, /uajail, /cpjail, /ucpjail inkl. Checkpoint-Parcours, Sicherheitsbann, Login-Fortsetzung und Sekundenprüfung (`admin/jail.ts`, Client `modules/cpjail.ts`); /afreeze mit Steuerungssperre (`modules/controls.ts`); Noclip (`admin/tools.ts`, Client `modules/noclip.ts`, Standardtaste F11 statt F8 = FiveM-Konsole); Unsichtbarkeit (/spy, Noclip) wirkt jetzt im Client. Offen: 43 Bau-/Testserver-Befehle aus `Command/Admin/*.cs` (CreateGarage, CreateShop …) und der Support-Bereich im Admin-Laptop (braucht Laptop/F3). Im Spiel noch nicht getestet. |
+| ADM-01 | Admin- & Teamwerkzeuge | Welle 1 | Teilweise migriert | Portiert: /ajail, /uajail, /cpjail, /ucpjail inkl. Checkpoint-Parcours, Sicherheitsbann, Login-Fortsetzung und Sekundenprüfung (`admin/jail.ts`, Client `modules/cpjail.ts`); /afreeze mit Steuerungssperre (`modules/controls.ts`); Noclip (`admin/tools.ts`, Client `modules/noclip.ts`, Standardtaste F11 statt F8 = FiveM-Konsole); Unsichtbarkeit (/spy, Noclip) wirkt jetzt im Client. Bau-/Testserver-Befehle aus `Command/Admin/*.cs` portiert (`admin/commands/build.ts`, 38 Befehle; /loc und /sf deckt der Chat ab: Zellen, Garagen, Krankenhaus, Farming, Blitzer, Tankstellen, Lager, Jobs, Navi, Peds, Shops, Autohaus, Fraktionspunkte, /setanim, /fx, /getteam, /island, /tattoo), parametrisiertes SQL, DB-Fehler werden angezeigt; weltweite Blips/Marker/Objekte/Peds über `core/world-entities.ts` + Client `modules/world.ts`. Offen: /tphouse (braucht HOUSE), /createdv und /refreshvehicles (brauchen VEH/Autohaus) und der Support-Bereich im Admin-Laptop (braucht Laptop/F3). Im Spiel noch nicht getestet. |
 | ADM-02 | Anticheat & Logging | Welle 8 | Migration geplant |  |
 
 ## PLY-07 Befehle
@@ -125,6 +125,8 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | 11.12.2026 | PLY-06: FXServer-Neustart | gestartet, keine Fehler im Log |
 | 11.12.2026 | ADM-01: Typprüfung, Build, Rauchtest, Ablauftest `jail.test.ts` (11); Gesamtlauf | 116/116 bestanden |
 | 11.12.2026 | ADM-01: FXServer-Neustart | gestartet, keine Fehler im Log |
+| 11.12.2026 | ADM-01 Bau-Befehle: Typprüfung, Build, Rauchtest, `build-commands.test.ts` (9), Spaltentypen der 20 Zieltabellen in islandv_fivem geprüft (passen); Gesamtlauf | 131/131 bestanden |
+| – | ADM-01 Bau-Befehle im Spiel (Testserver-Convar nötig) | **nicht ausgeführt** |
 | 11.12.2026 | Gesamtprüfung: unabhängige Fehlersuche (7 Funde, alle behoben), Umbau nach System-Ordnern, Typprüfung, Build, Rauchtest, Gesamtlauf | 122/122 bestanden |
 | 11.12.2026 | Migration V003 auf islandv_fivem (Sicherung vorher: db-backups/islandv_fivem-account-vor-V003-*.sql) | angewendet, Server ohne Fehler gestartet |
 | 11.12.2026 | ADM-01 im Spiel: /cpjail (vom Nutzer ausgeführt) | **Fehler** im Log: cpjailReason war FLOAT → mit V003 behoben, erneuter Test offen |

@@ -13,6 +13,7 @@ import { initKeybinds } from './modules/keybinds';
 import { initControls } from './modules/controls';
 import { initNoclip } from './modules/noclip';
 import { initCpjail } from './modules/cpjail';
+import { initWorld } from './modules/world';
 import { localPlayer } from './core/player-state';
 
 /** Einstieg des Client-Skripts. Systemmodule werden in Phase 3 welleweise ergänzt. */
@@ -30,6 +31,7 @@ initKeybinds();
 initControls();
 initNoclip();
 initCpjail();
+initWorld();
 initBootstrap();
 
 // RAGE-Skala 0–100 → GTA 100–200 (RAGE rechnete intern ebenso um); 0 = tot.
