@@ -57,6 +57,12 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Neuer Charakter und Schönheitsklinik funktionieren wie bisher (Regler schnell ziehen, danach stimmt das Aussehen)
 - [ ] Friseur: Farbe/Frisur wählen und bezahlen – gekauft wird genau die zuletzt gewählte Auswahl
 
+## Welt
+- [ ] Auf NPC schießen / Auto klauen → keine Sterne, keine KI-Polizei
+- [ ] Lange sprinten/schwimmen → Ausdauer leer nie
+- [ ] Laden-NPC schlagen → wehrt sich, stirbt nicht, kehrt an seinen Platz zurück; Ladenraub und Shop weiter nutzbar
+- [ ] /anim-Animationen: weicher Übergang, nichts "springt"
+
 ## Fraktions-Einzelrechte
 - [ ] DMV-Leitung gibt Rang 1 „LKW-Führerschein“ → Rang 1 kann LKW ausstellen; Entzug → wieder abgelehnt
 - [ ] Gang-Leitung gibt Rang 3 „Aus dem Lager entnehmen“ → Entnahme klappt; ohne Recht → nicht

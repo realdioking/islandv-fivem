@@ -54,19 +54,51 @@ const parse = <T>(json: unknown): T[] => {
   }
 };
 
-const peds: number[] = [];
+/** Welt-Ped mit seinem festen Platz */
+interface PlacedPed {
+  ped: number;
+  home: PedData;
+}
+const peds: PlacedPed[] = [];
+/** Ab dieser Entfernung (m) läuft ein Ped nach einem Kampf zu seinem Platz zurück */
+export const PED_HOME_RANGE = 1.5;
+
+/** Phase 3: eigene NPCs sind nicht mehr eingefroren und wehren sich (bleiben unverwundbar, damit Läden/Jobs funktionieren) */
+function makeDefensive(ped: number): void {
+  SetEntityInvincible(ped, true);
+  SetPedCanRagdoll(ped, true);
+  SetPedFleeAttributes(ped, 0, false);
+  SetPedCombatAttributes(ped, 46, true); // BF_AlwaysFight
+  SetPedCombatAttributes(ped, 5, true); // BF_CanFightArmedPedsWhenNotArmed
+  SetPedCombatAbility(ped, 1);
+  SetPedCombatMovement(ped, 1);
+  SetPedKeepTask(ped, true);
+}
+
+/** Nach dem Kampf zurück an den Platz, dort wieder in die Blickrichtung */
+function returnHome(): void {
+  for (const { ped, home } of peds) {
+    if (!DoesEntityExist(ped) || IsPedInCombat(ped, 0) || IsPedRagdoll(ped)) continue;
+    const [x, y, z] = GetEntityCoords(ped, false) as number[];
+    const dist = Math.hypot(x! - home.x, y! - home.y, z! - (home.z - 1.0));
+    if (dist > PED_HOME_RANGE) {
+      if (GetScriptTaskStatus(ped, 0x7d8f4411) === 7) TaskGoStraightToCoord(ped, home.x, home.y, home.z - 1.0, 1.0, -1, home.r, 0.5); // 7 = keine Aufgabe
+    } else if (Math.abs(((GetEntityHeading(ped) - home.r + 540) % 360) - 180) > 20 && GetScriptTaskStatus(ped, 0x7d8f4411) === 7) {
+      SetEntityHeading(ped, home.r);
+    }
+  }
+}
+
 async function spawnPeds(list: PedData[]): Promise<void> {
-  for (const ped of peds.splice(0)) if (DoesEntityExist(ped)) DeleteEntity(ped);
+  for (const { ped } of peds.splice(0)) if (DoesEntityExist(ped)) DeleteEntity(ped);
   for (const p of list) {
     const model = GetHashKey(p.model);
     if (!IsModelInCdimage(model) || !(await loadModel(model))) continue;
     // Bestand: Spielerposition (Körpermitte); CreatePed setzt die Füße → 1 m tiefer
     const ped = CreatePed(4, model, p.x, p.y, p.z - 1.0, p.r, false, false);
-    FreezeEntityPosition(ped, true);
-    SetEntityInvincible(ped, true);
-    SetBlockingOfNonTemporaryEvents(ped, true);
+    makeDefensive(ped);
     SetModelAsNoLongerNeeded(model);
-    peds.push(ped);
+    peds.push({ ped, home: p });
   }
 }
 
@@ -74,6 +106,7 @@ export function initPlaces(): void {
   onEvent('door_setdata', (json: string) => parse<DoorData>(json).forEach(applyDoor));
   onEvent('door_changedata', (json: string) => parse<DoorData>(json).forEach(applyDoor));
   onEvent('ped_set', (json: string) => void spawnPeds(parse<PedData>(json)));
+  setInterval(returnHome, 2000);
 
   // BUG-145: Load/MissingTextures.cs war im Bestand nie gestartet – auf Empfehlung aktiviert (Kartenlücken schließen)
   for (const ipl of ['canyonrvrdeep', 'bh1_47_joshhse_unburnt_lod', 'bh1_47_joshhse_unburnt']) RequestIpl(ipl);

@@ -1,4 +1,5 @@
 import { callRemote, onEvent } from '../core/events';
+import { ANIM_BLEND_IN, ANIM_BLEND_OUT } from './world-rules';
 import { callComponent } from '../core/nui';
 import { localPlayer } from '../core/player-state';
 import { delay, loadAnimDict, pedOfServerId } from '../core/util';
@@ -86,7 +87,7 @@ export function initAnimation(): void {
     const ped = PlayerPedId();
     if (unarmed) SetCurrentPedWeapon(ped, WEAPON_UNARMED, true);
     if (!(await loadAnimDict(String(dict)))) return;
-    TaskPlayAnim(ped, String(dict), String(name), 8.0, -8.0, -1, Number(flag) || 0, 0, false, false, false);
+    TaskPlayAnim(ped, String(dict), String(name), ANIM_BLEND_IN, ANIM_BLEND_OUT, -1, Number(flag) || 0, 0, false, false, false);
     RemoveAnimDict(String(dict));
   });
 

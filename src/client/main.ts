@@ -42,6 +42,7 @@ import { initControls } from './modules/controls';
 import { initNoclip } from './modules/noclip';
 import { initCpjail } from './modules/cpjail';
 import { initWorld } from './modules/world';
+import { initWorldRules } from './modules/world-rules';
 import { initVehicleOccupants } from './modules/vehicle-occupants';
 import { localPlayer } from './core/player-state';
 
@@ -64,6 +65,7 @@ initControls();
 initNoclip();
 initCpjail();
 initWorld();
+initWorldRules();
 initVehicleOccupants();
 initBootstrap();
 initDeath();

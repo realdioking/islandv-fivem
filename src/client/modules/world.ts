@@ -1,6 +1,7 @@
 import type { WorldItem, WorldMarker } from '../../shared/world';
 import { onEvent } from '../core/events';
 import { loadAnimDict } from '../core/util';
+import { ANIM_BLEND_IN, ANIM_BLEND_OUT } from './world-rules';
 
 /**
  * Weltweite Blips und Marker aus der Serverliste (core/world-entities.ts) sowie Ped-Animationen
@@ -61,7 +62,7 @@ export function initWorld(): void {
     const ped = NetToPed(Number(netId));
     if (!NetworkHasControlOfEntity(ped)) return; // nur der Besitzer kann Tasks setzen
     if (!(await loadAnimDict(String(dict)))) return;
-    TaskPlayAnim(ped, String(dict), String(anim), 8.0, -8.0, -1, loop ? 1 : 0, 0, false, false, false);
+    TaskPlayAnim(ped, String(dict), String(anim), ANIM_BLEND_IN, ANIM_BLEND_OUT, -1, loop ? 1 : 0, 0, false, false, false);
   });
   startMarkerLoop();
 }
