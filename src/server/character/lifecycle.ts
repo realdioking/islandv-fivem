@@ -203,21 +203,41 @@ export async function selectCharacter(p: IvPlayer, charId: number): Promise<void
   }, 3000);
 }
 
-async function saveCharacter(c: Character): Promise<void> {
+/** Jeder wievielte 10-s-Durchlauf alle Werte schreibt */
+export const FULL_SAVE_EVERY = 6;
+
+/** log_activity: je Charakter +8 s für heute, eine Anweisung für alle (Inhalt wie bisher je Spieler) */
+export async function logActivity(characterIds: number[], now: Date = new Date()): Promise<void> {
+  if (!characterIds.length) return;
+  const day = [now.getDate(), now.getMonth() + 1, now.getFullYear()];
+  await db().execute(
+    `INSERT INTO \`log_activity\` (\`characterID\`, \`day\`, \`month\`, \`year\`, \`time\`) VALUES ${characterIds.map(() => '(?, ?, ?, ?, 8)').join(', ')} ON DUPLICATE KEY UPDATE \`time\` = \`time\` + 8`,
+    characterIds.flatMap((id) => [id, ...day]),
+  );
+}
+
+async function saveCharacter(c: Character, opts?: { onlyChanged?: boolean; activity?: boolean }): Promise<void> {
   try {
-    await c.saveStats(db());
+    await c.saveStats(db(), new Date(), opts);
   } catch (e) {
     log.error(`Speichern von Charakter ${c.characterId} fehlgeschlagen`, e);
   }
 }
 
 export function registerCharacterLifecycle(): void {
-  // SaveThreads.savePlayers: alle 10 s, activity += 8
+  // SaveThreads.savePlayers: alle 10 s, activity += 8.
+  // PERF-02: dazwischen nur geänderte Werte; jede Minute (6. Durchlauf) alles wie im Bestand, damit Fremdänderungen
+  // an der DB (z. B. Website) weiterhin spätestens nach einer Minute vom Spielstand überschrieben werden.
+  // log_activity gesammelt in einer Anweisung statt einer je Spieler.
+  let cycle = 0;
   every('savePlayers', 10_000, async () => {
-    for (const c of [...characters.values()]) {
+    cycle = (cycle + 1) % FULL_SAVE_EVERY;
+    const list = [...characters.values()];
+    for (const c of list) {
       c.activity += 8;
-      await saveCharacter(c);
+      await saveCharacter(c, { onlyChanged: cycle !== 0, activity: false });
     }
+    await logActivity(list.map((c) => c.characterId)).catch((e) => log.error('log_activity nicht geschrieben', e));
   });
 
   // ServerEvent/PlayerDisconnect.cs

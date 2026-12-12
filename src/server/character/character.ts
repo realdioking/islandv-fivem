@@ -491,13 +491,26 @@ export class Character {
     return { ...p, withVitals: true };
   }
 
-  /** saveStats inkl. Waffen (aktiver Satz in seinen Speicher-Satz, dann SaveWeaponsToDatabase). */
-  async saveStats(q: Queryable, now: Date = new Date()): Promise<void> {
-    for (const u of this.statsUpdate()) await q.execute(u.sql, u.params);
+  /** Zuletzt geschriebene Parameter je Stat-UPDATE (PERF-02: unveränderte Zeilen nicht erneut schreiben) */
+  private readonly lastSavedStats = new Map<string, string>();
+
+  /**
+   * saveStats inkl. Waffen (aktiver Satz in seinen Speicher-Satz, dann SaveWeaponsToDatabase).
+   * onlyChanged: nur UPDATEs mit geänderten Werten (regelmäßiges Speichern); ohne Option wird alles geschrieben
+   * (Disconnect, Neustart, Vollspeicherung). activity: false, wenn log_activity gesammelt geschrieben wird.
+   */
+  async saveStats(q: Queryable, now: Date = new Date(), opts: { onlyChanged?: boolean; activity?: boolean } = {}): Promise<void> {
+    for (const u of this.statsUpdate()) {
+      const key = JSON.stringify(u.params);
+      if (opts.onlyChanged && this.lastSavedStats.get(u.sql) === key) continue;
+      await q.execute(u.sql, u.params);
+      this.lastSavedStats.set(u.sql, key);
+    }
     if (!this.inPaintball) {
       this.weapons.commitActive();
       await this.weapons.save(q);
     }
+    if (opts.activity === false) return;
     await q.execute(
       'INSERT INTO `log_activity` (`characterID`, `day`, `month`, `year`, `time`) VALUES (?, ?, ?, ?, 8) ON DUPLICATE KEY UPDATE `time` = `time` + 8',
       [this.characterId, now.getDate(), now.getMonth() + 1, now.getFullYear()],

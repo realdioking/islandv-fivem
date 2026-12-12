@@ -86,6 +86,25 @@ describe('Character.statsUpdate (saveStats)', () => {
     expect(u[2]!.params).toEqual([100, 200, 30, 100, 20, 5]);
   });
 
+  it('PERF-02: regelmäßiges Speichern schreibt nur geänderte Zeilen, Vollspeicherung immer alles', async () => {
+    const c = new Character(fakePlayer().p, 7, 5);
+    c.applyCharacterRow(row);
+    c.inPaintball = true; // ohne Waffen-Satz, nur die Stat-UPDATEs
+    const sql: string[] = [];
+    const q = { execute: async (s: string) => (sql.push(s), { affectedRows: 1, insertId: 0 }), query: async () => [] } as never;
+    await c.saveStats(q, new Date(), { onlyChanged: true, activity: false });
+    expect(sql).toHaveLength(1);
+    await c.saveStats(q, new Date(), { onlyChanged: true, activity: false });
+    expect(sql).toHaveLength(1); // unverändert → nichts
+    c.moneyHand += 5;
+    await c.saveStats(q, new Date(), { onlyChanged: true, activity: false });
+    expect(sql).toHaveLength(2);
+    await c.saveStats(q, new Date(), { activity: false }); // voll
+    expect(sql).toHaveLength(3);
+    await c.saveStats(q); // Standard: voll + log_activity
+    expect(sql.at(-1)).toContain('log_activity');
+  });
+
   it('speichert keine Position in Interiors, Paintball oder bei Nullkoordinaten', () => {
     const c = new Character(fakePlayer().p, 7, 5);
     c.inHouseId = 3;

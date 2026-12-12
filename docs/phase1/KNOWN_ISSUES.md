@@ -63,8 +63,8 @@ Diese Punkte werden bei der Migration **nicht stillschweigend geändert**. Siche
 | ID | Schwere | Nachweis | Beschreibung | Fundstelle |
 |---|---|---|---|---|
 | PERF-01 | Mittel | bestätigt | Synchrone DB-Zugriffe auf dem Hauptthread (`Execute` 143×, `GetQuery` 98×, viele eigene `MySqlConnection` in 110 Dateien) blockieren den Server-Tick. |   **Stand 12.12.2026:** **im Port erledigt** – asynchroner Pool. |
-| PERF-02 | Mittel | bestätigt | Zeitgesteuerte Vollspeicherungen: alle Spieler alle 10 s, gefahrene Fahrzeuge alle 5 s, `refreshPlayers` jede Sekunde. | Load/SaveThreads.cs |
-| PERF-03 | Mittel | bestätigt | 14 Render-Handler (jedes Frame) im Client, Voice-Sync alle 400 ms über alle Spieler. | client/module/* |
+| PERF-02 | Mittel | bestätigt | Zeitgesteuerte Vollspeicherungen: alle Spieler alle 10 s, gefahrene Fahrzeuge alle 5 s, `refreshPlayers` jede Sekunde. | Load/SaveThreads.cs  **Stand 12.12.2026:** **im Port erledigt** – Spieler: alle 10 s nur geänderte Werte (`Character.saveStats` onlyChanged), jede Minute alles, Disconnect/Neustart immer alles; `log_activity` eine Anweisung für alle (`character/lifecycle.ts`). Fahrzeuge: Werte alle 30 s nur bei Änderung (`statsDirty`), Fahrprüfung alle 2,5 s; Payday-Prüfung ersetzt `refreshPlayers`. |
+| PERF-03 | Mittel | bestätigt | 14 Render-Handler (jedes Frame) im Client, Voice-Sync alle 400 ms über alle Spieler. | client/module/*  **Stand 12.12.2026:** **im Port weitgehend erledigt** – sieben dauerhafte Frame-Handler, nur wo Natives es je Frame verlangen (Steuerung sperren, Marker zeichnen, Motorzustand), jeweils mit sofortigem Abbruch ohne Arbeit; übrige (Noclip, Jobs, Helicam, CP-Knast, Gangwar) nur solange aktiv. Sprach-Abgleich alle 300 ms rein lokal über gestreamte Spieler, ohne Server-Rundreise. Messung ingame (resmon) steht aus. |
 | PERF-04 | Niedrig | bestätigt | Sehr große Dateien erschweren Wartung: ChatEvent.cs (264 KB), InventoryEvent.cs (204 KB), CharacterHandler.cs (193 KB), PressEEvent.cs (148 KB), Inventory.vue (115 KB). |   **Stand 12.12.2026:** **im Port erledigt** – modulare Ordner (ADR-016). |
 
 ## 5. Unklarheiten (Klärung durch dich nötig)
