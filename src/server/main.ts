@@ -106,51 +106,11 @@ import { loadStudios, registerStudios } from './appearance/studios';
  */
 const log = createLogger('main');
 
-async function start(): Promise<void> {
-  const config = loadConfig();
-  setDebug(config.debug);
-  log.info('IslandV wird gestartet …');
-
-  const db = Database.connect(config.mysqlUrl, 'islandv_gameserver');
-  setDb(db);
-  const applied = await runMigrations(db, MIGRATIONS, GetConvar('islandv_migrate_structural', 'false') === 'true');
-  log.info(applied.length ? `Migrationen angewendet: ${applied.join(', ')}` : 'Datenbankschema aktuell');
-
-  // Lader (Load/*.cs) – vor den Verbindungen, Spieler brauchen die Daten
-  await loadItemCatalog(db);
-  await loadDeathData(db);
-  await loadAtms(db);
-  await loadShops(db);
-  await loadVehicles(db);
-  await loadGarages(db);
-  await loadDealers(db);
-  await loadTuning(db);
-  await loadSpeedCameras(db);
-  await loadHouses(db);
-  await loadStorages(db);
-  await loadDoors(db);
-  await loadPlaces(db);
-  await loadClothes(db);
-  await loadFuel(db);
-  await loadFractions(db);
-  await loadParagraphs(db);
-  await loadCells(db);
-  await loadDrugDealers(db);
-  await loadGangwarLocations(db);
-  await loadSzenarios(db);
-  await loadFarming(db);
-  await loadJobs(db);
-  await loadFishingSpots(db);
-  await loadItemSellers(db);
-  await loadCasino(db);
-  await loadPaintball(db);
-  await loadEventObjects(db);
-  await loadTraining(db);
-  await loadWeed(db);
-  await loadLaboratories(db);
-  await loadNavigation();
-  await loadStudios(db);
-
+/**
+ * Alle Systeme registrieren (Events, Befehle, Hooks, Timer). Eigene Funktion, damit ein Test den vollständigen
+ * Satz ohne Datenbank durchlaufen kann (Doppelregistrierungen, Event-Abdeckung).
+ */
+export function registerSystems(): void {
   // Systeme zuerst registrieren: ihre playerDropped-Handler laufen vor dem Entfernen aus dem Register.
   registerStateBagGuard();
   registerWorldEntities();
@@ -239,6 +199,54 @@ async function start(): Promise<void> {
   registerLaboratories();
   onVehicleRemoved((v) => deleteStreifenByVehicle(v.id));
   registerStudios();
+}
+
+async function start(): Promise<void> {
+  const config = loadConfig();
+  setDebug(config.debug);
+  log.info('IslandV wird gestartet …');
+
+  const db = Database.connect(config.mysqlUrl, 'islandv_gameserver');
+  setDb(db);
+  const applied = await runMigrations(db, MIGRATIONS, GetConvar('islandv_migrate_structural', 'false') === 'true');
+  log.info(applied.length ? `Migrationen angewendet: ${applied.join(', ')}` : 'Datenbankschema aktuell');
+
+  // Lader (Load/*.cs) – vor den Verbindungen, Spieler brauchen die Daten
+  await loadItemCatalog(db);
+  await loadDeathData(db);
+  await loadAtms(db);
+  await loadShops(db);
+  await loadVehicles(db);
+  await loadGarages(db);
+  await loadDealers(db);
+  await loadTuning(db);
+  await loadSpeedCameras(db);
+  await loadHouses(db);
+  await loadStorages(db);
+  await loadDoors(db);
+  await loadPlaces(db);
+  await loadClothes(db);
+  await loadFuel(db);
+  await loadFractions(db);
+  await loadParagraphs(db);
+  await loadCells(db);
+  await loadDrugDealers(db);
+  await loadGangwarLocations(db);
+  await loadSzenarios(db);
+  await loadFarming(db);
+  await loadJobs(db);
+  await loadFishingSpots(db);
+  await loadItemSellers(db);
+  await loadCasino(db);
+  await loadPaintball(db);
+  await loadEventObjects(db);
+  await loadTraining(db);
+  await loadWeed(db);
+  await loadLaboratories(db);
+  await loadNavigation();
+  await loadStudios(db);
+
+  registerSystems();
 
   on('playerJoining', () => {
     players.get(source);
