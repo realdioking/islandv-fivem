@@ -131,7 +131,6 @@ describe('Army-Radar', () => {
 
   describe('Abfangen', () => {
     let civ: Ch;
-    let army2: Ch;
     beforeAll(async () => {
       const chars = await import('../src/server/character/character');
       const { players } = await import('../src/server/core/player');
@@ -144,7 +143,7 @@ describe('Army-Radar', () => {
         return c;
       };
       civ = mk(3, 0);
-      army2 = mk(4, 7);
+      mk(4, 7); // zweites Army-Mitglied (ohne Radar)
     });
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
