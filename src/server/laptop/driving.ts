@@ -7,6 +7,7 @@ import type { IvPlayer } from '../core/player';
 import { serviceCalls } from '../phone/service';
 import { registerLaptopInvites } from './invites';
 import { RUNDMELDUNG_MAX_TEXT, sendNotification } from './rundmeldung';
+import { Fraction } from '../../shared/fractions';
 import {
   DENIED,
   LEAD_RANK,
@@ -46,7 +47,7 @@ const DRIVING = 4;
 /** laptop_driving_homeActive: DMV, oder FIB/DOJ ab Rang 10 */
 export function drivingHome(p: IvPlayer, c: Character): void {
   const own = c.fractionId === DRIVING;
-  const cross = (c.fractionId === 3 || c.fractionId === 6) && c.fracRank >= LEAD_RANK;
+  const cross = (c.fractionId === Fraction.FIB || c.fractionId === Fraction.DOJ) && c.fracRank >= LEAD_RANK;
   if (!own && !cross) return;
   p.triggerEvent('laptop_driving_setHomeActive', JSON.stringify(fractionOverview(DRIVING)));
 }
@@ -88,7 +89,7 @@ export function removeRequest(p: IvPlayer, c: Character, requestId: number): voi
 /** laptop_driving_manageActive: DMV, oder FIB ab Rang 10 */
 export async function drivingManage(p: IvPlayer, c: Character): Promise<void> {
   const own = c.fractionId === DRIVING;
-  const fib = c.fractionId === 3 && c.fracRank >= LEAD_RANK;
+  const fib = c.fractionId === Fraction.FIB && c.fracRank >= LEAD_RANK;
   if (!own && !fib) return;
   p.triggerEvent('laptop_driving_setManageActive', JSON.stringify(await fractionMemberList(c, DRIVING)));
 }

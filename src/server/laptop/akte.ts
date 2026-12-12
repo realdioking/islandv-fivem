@@ -7,6 +7,7 @@ import { rankName } from '../interaction/documents';
 import { addCrime } from '../records';
 import { formatGermanDateTime, parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { createFineEmail as fineEmail } from './email';
+import { Fraction } from '../../shared/fractions';
 
 /** LaptopEmailEvent.createFineEmail mit der Argumentreihenfolge des Bestands */
 const createFineEmail = (
@@ -94,13 +95,13 @@ export function isAllowedFractionForEvent(fractionId: number | null | undefined,
   if (!fractionId) return false;
   switch (eventPrefix.toLowerCase()) {
     case 'lspd':
-      return fractionId === 2;
+      return fractionId === Fraction.SAPD;
     case 'fib':
-      return fractionId === 3;
+      return fractionId === Fraction.FIB;
     case 'goverment':
-      return fractionId === 6;
+      return fractionId === Fraction.DOJ;
     case 'army':
-      return fractionId === 7;
+      return fractionId === Fraction.ARMY;
     default:
       return false;
   }
@@ -431,11 +432,11 @@ export async function saveDetails(p: IvPlayer, characterId: number, house: strin
     target.pdInformation.note = note;
     await target.pdInformation.save(db(), target.characterId);
     for (const o of characters.values()) {
-      if (o.fractionId !== 2 && o.fractionId !== 3 && o.fractionId !== 6) continue;
+      if (o.fractionId !== Fraction.SAPD && o.fractionId !== Fraction.FIB && o.fractionId !== Fraction.DOJ) continue;
       if (o.player !== p) {
         const text = `Die Akte von ${target.firstname} ${target.lastname} wurde von ${c.firstname} ${c.lastname} bearbeitet!`;
-        if (o.fractionId === 2) notify(o.player, 'blue', 'San Andreas Police Department', text);
-        else if (o.fractionId === 3) notify(o.player, 'black', 'Federal Investigation Bureau', text);
+        if (o.fractionId === Fraction.SAPD) notify(o.player, 'blue', 'San Andreas Police Department', text);
+        else if (o.fractionId === Fraction.FIB) notify(o.player, 'black', 'Federal Investigation Bureau', text);
       } else {
         notify(p, 'blue', 'San Andreas Police Department', 'Du hast die Akte bearbeitet!');
       }
@@ -457,10 +458,10 @@ export async function saveDetails(p: IvPlayer, characterId: number, house: strin
   const first = String(row.firstname ?? '');
   const last = String(row.lastname ?? '');
   for (const o of characters.values()) {
-    if (o.fractionId !== 2 && o.fractionId !== 3 && o.fractionId !== 6) continue;
+    if (o.fractionId !== Fraction.SAPD && o.fractionId !== Fraction.FIB && o.fractionId !== Fraction.DOJ) continue;
     // Bestand: alles außer LSPD erhält den FIB-Kopf (auch DOJ)
-    const name = o.fractionId === 2 ? 'San Andreas Police Department' : 'Federal Investigation Bureau';
-    const color = o.fractionId === 2 ? 'blue' : 'black';
+    const name = o.fractionId === Fraction.SAPD ? 'San Andreas Police Department' : 'Federal Investigation Bureau';
+    const color = o.fractionId === Fraction.SAPD ? 'blue' : 'black';
     notify(o.player, color, name, `Die Akte von ${first} ${last} wurde von ${c.firstname} ${c.lastname} bearbeitet!`);
   }
 }

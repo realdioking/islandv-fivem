@@ -4,6 +4,8 @@ import { createLogger } from '../core/logger';
 import type { Vec3 } from '../core/player';
 import { PersistentBag } from '../inventory/bag';
 import { spawnType } from './model-type';
+import { round2 as r2 } from '../../shared/math';
+import { dbNum as num, dbBool as bool } from '../core/db-values';
 
 /**
  * VEH-01 Fahrzeug (Handler/Vehicles/VehicleHandler.cs). Ein Objekt je ausgeparktem Spieler-/Fraktions-/
@@ -26,9 +28,6 @@ export const VEHICLE_SELECT =
   'v.`displayName`, v.`vehicleName`, cv.`id` ' +
   'FROM `character_vehicles` cv INNER JOIN `vehicles` v ON cv.`vehicleID` = v.`id`';
 
-const num = (v: unknown, d = 0) => (v == null || Number.isNaN(Number(v)) ? d : Number(v));
-const bool = (v: unknown) => v === true || Number(v) === 1;
-const r2 = (n: number) => Math.round(n * 100) / 100;
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
 
 export class IvVehicle {

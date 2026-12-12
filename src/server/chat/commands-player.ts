@@ -14,6 +14,8 @@ import { addSupportCall } from '../admin/support';
 import { logSupport } from '../admin/log';
 import { command, joinFrom, tryNum } from './registry';
 import { rpLabel } from '../character/lookup';
+import { round2 } from '../../shared/math';
+import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 
 /** PLY-07 – Spielerbefehle aus ChatEvent.chat_send (Abschnitt "Spieler COMMANDS"). */
 const log = createLogger('chat');
@@ -25,7 +27,6 @@ export async function storePassword(accountId: number, plain: string): Promise<v
 }
 
 /** Math.Round(x, 2) */
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function registerPlayerCommands(): void {
   // /changepw neu neuBestätigen
@@ -108,14 +109,14 @@ export function registerPlayerCommands(): void {
 
   // /gwd – Army-Ausbildung (Fraktion 7, Rang 10+)
   command('/gwd', ({ p, c }) => {
-    if (c.fractionId !== 7 || c.fracRank < 10) return;
+    if (c.fractionId !== Fraction.ARMY || c.fracRank < 10) return;
     world.gwd = !world.gwd;
     notify(p, 'yellow', 'Ausbildung', `Du hast die Ausbildung ${world.gwd ? 'gestartet!' : 'beendet!'}`);
   });
 
   // /defcon 1-5 (Fraktionen 2, 3, 6, 7 ab Rang 11)
   command('/defcon', ({ p, c, words }) => {
-    const allowed = [2, 3, 6, 7].includes(c.fractionId) && c.fracRank >= 11;
+    const allowed = STATE_FRACTIONS.includes(c.fractionId) && c.fracRank >= 11;
     if (!allowed) return notify(p, 'red', 'DEFCON', 'Du hast keine Berechtigung, die DEFCON-Stufe zu ändern.');
     if (words.length < 2) return notify(p, 'red', 'Syntax', `Benutzung: /defcon <1-5> (Aktuelle Stufe: ${world.defconLevel})`);
     const stufe = Number(words[1]);

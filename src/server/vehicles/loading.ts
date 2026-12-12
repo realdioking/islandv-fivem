@@ -1,0 +1,72 @@
+import type { Character } from '../character/character';
+import type { Queryable } from '../core/db';
+import { createLogger } from '../core/logger';
+import { addVehicle, IvVehicle, VEHICLE_SELECT } from './vehicle';
+
+/**
+ * VEH-01 Fahrzeugkern: Laden/Ausparken beim Start (Load/LoadVehicles.cs), Tempolimit je Modell, Aussteige-Hörer.
+ * Phase 1c aus `vehicles/index.ts` herausgelöst, damit Händler/Garage nicht mehr `index.ts` importieren
+ * (Import-Zyklen index ↔ dealer, index ↔ garage). `index.ts` exportiert alles weiter wie bisher.
+ */
+const log = createLogger('vehicles');
+/** Fahrzeuge mit dieser ID-Spanne bleiben 86 h ausgeparkt, alle anderen 20 h (LoadVehicles) */
+const LONG_PARK_IDS = { from: 100, to: 3200 };
+
+/* ---------- Tempolimit je Modell (SpeedCapManager / SpeedCapScript) ---------- */
+const speedCaps = new Map<number, number>();
+export function setSpeedCaps(rows: { vehicleHash: unknown; speedcap: unknown }[]): void {
+  speedCaps.clear();
+  for (const r of rows) {
+    const hash = Number.parseInt(String(r.vehicleHash ?? '').replace(/^0x/i, ''), 16);
+    const cap = Math.trunc(Number(r.speedcap));
+    if (Number.isFinite(hash) && cap > 0) speedCaps.set(hash >>> 0, cap);
+  }
+}
+export const speedCapFor = (modelHash: number) => speedCaps.get(modelHash >>> 0) ?? 0;
+
+/* ---------- Laden ---------- */
+export function parkHours(vehicleId: number): number {
+  return vehicleId >= LONG_PARK_IDS.from && vehicleId <= LONG_PARK_IDS.to ? 86 : 20;
+}
+
+export async function loadVehicles(q: Queryable): Promise<void> {
+  setSpeedCaps((await q.query('SELECT `vehicleHash`, `speedcap` FROM `vehicles` WHERE `speedcap` IS NOT NULL AND `speedcap` > 0')) as never);
+  const rows = await q.query('SELECT `id`, `lastUsed` FROM `character_vehicles` WHERE `inGarage` = 0');
+  const expired: number[] = [];
+  const spawn: number[] = [];
+  const now = Date.now();
+  for (const r of rows) {
+    const id = Number(r.id);
+    const last = r.lastUsed ? new Date(String(r.lastUsed).replace(' ', 'T')).getTime() : 0;
+    if (Number.isFinite(last) && now < last + parkHours(id) * 3_600_000) spawn.push(id);
+    else expired.push(id);
+  }
+  if (expired.length > 0) await q.execute(`UPDATE \`character_vehicles\` SET \`inGarage\` = 1 WHERE \`id\` IN (${expired.map(() => '?').join(',')})`, expired);
+  let ok = 0;
+  for (const id of spawn) {
+    try {
+      if (await spawnVehicleFromDb(q, id)) ok++;
+    } catch (e) {
+      log.error(`Fahrzeug kann nicht gespawnt werden: ${id}`, e);
+    }
+  }
+  log.info(`Fahrzeuge ausgeparkt (${ok}), in die Garage zurück (${expired.length})`);
+}
+
+/** new VehicleHandler(vehicleID[, x, y, z, r]) */
+export async function spawnVehicleFromDb(q: Queryable, id: number, at?: { x: number; y: number; z: number; r: number }): Promise<IvVehicle | null> {
+  const [row] = await q.query(`${VEHICLE_SELECT} WHERE cv.\`id\` = ?`, [id]);
+  if (!row) return null;
+  const v = new IvVehicle(at ? { ...row, ...at } : row);
+  await v.loadDetails(q);
+  if (!v.spawn()) return null;
+  addVehicle(v);
+  return v;
+}
+
+/* ---------- Ein-/Aussteigen ---------- */
+/** PlayerExitVehicle: andere Systeme (Probefahrt, Jobs) hängen sich ein */
+export const exitListeners: ((c: Character, ent: number, wasDriver: boolean) => void)[] = [];
+export function onVehicleExit(fn: (c: Character, ent: number, wasDriver: boolean) => void): void {
+  exitListeners.push(fn);
+}

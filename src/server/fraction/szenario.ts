@@ -15,6 +15,8 @@ import { lockDoorsNear, setTorchFallback } from '../world/doors';
 import { toDbDateTime, parseDbDate } from '../../shared/datetime';
 import { onlineOnDuty } from './core';
 import { setLaboratorySlotFallback } from './laboratory';
+import { distance3 as d3 } from '../../shared/math';
+import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 
 /**
  * FRA-03 Szenarien (Handler/Szenario/SzenarioHandler.cs, SzenarioCapUpdate.cs, Load/LoadSzenario.cs, ItemTools
@@ -100,7 +102,6 @@ export const runningSzenario = () => running;
 /** Var.szenario */
 export const szenarioActive = () => running !== null;
 
-const d3 = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const num = (v: unknown, fb: number) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? fb : Number(v));
 function json<T>(v: unknown): T | null {
   if (v === null || v === undefined || String(v).trim() === '') return null;
@@ -458,7 +459,7 @@ function nearestBreakable(p: IvPlayer, c: Character): IvVehicle | null | 'blocke
     if (!v.exists()) continue;
     const dist = d3(p.position, v.position());
     if (dist > 3 || dist >= bestDist) continue;
-    if (CAMPER_TYPES.has(v.typeId) && !((c.fractionId === 2 && c.gtf) || (c.fractionId === 3 && c.fracRank >= 3))) return 'blocked';
+    if (CAMPER_TYPES.has(v.typeId) && !((c.fractionId === Fraction.SAPD && c.gtf) || (c.fractionId === Fraction.FIB && c.fracRank >= 3))) return 'blocked';
     best = v;
     bestDist = dist;
   }
@@ -497,7 +498,7 @@ function breakVehicle(p: IvPlayer, c: Character): void {
 }
 
 export function useCrowbar(p: IvPlayer, c: Character): void {
-  if (c.fractionId === 3) return breakVehicle(p, c);
+  if (c.fractionId === Fraction.FIB) return breakVehicle(p, c);
   if (c.fractionId < 11 || d3(p.position, EVIDENCE_POS) > 1) return;
   if (running) {
     notify(p, 'red', 'Lager', 'Das Lager lässt sich derzeit nicht aufbrechen!');
@@ -513,7 +514,7 @@ export function useCrowbar(p: IvPlayer, c: Character): void {
   const end = () => {
     if (running === run) running = null;
   };
-  for (const o of characters.values()) if ([2, 3, 6, 7].includes(o.fractionId)) notify(o.player, 'red', 'Lager', 'Die Asservatenkammer wird aufgebrochen!', 30);
+  for (const o of characters.values()) if (STATE_FRACTIONS.includes(o.fractionId)) notify(o.player, 'red', 'Lager', 'Die Asservatenkammer wird aufgebrochen!', 30);
   notify(p, 'green', 'Lager', 'Du knackst das Schloss auf!');
   startTimedUse(c, CROWBAR_ITEM, {
     ...KNEEL,

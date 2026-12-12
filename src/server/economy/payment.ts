@@ -3,6 +3,7 @@ import { characterOf, type Character } from '../character/character';
 import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
+import { round2 } from '../../shared/math';
 
 /**
  * ECO-02 Zahlungsauswahl (Objects/PaymentSelection.cs, Handler/Payment, RemoteEvent/Payment/PaymentSelectionEvent.cs).
@@ -86,7 +87,7 @@ export async function settlePayment(c: Character, type: string, transactionId: n
     notify(p, 'red', 'Zahlung', 'Der Kauf konnte nicht abgeschlossen werden – du hast dein Geld zurückbekommen.');
     return;
   }
-  notify(p, 'green', 'Zahlung', `Die Zahlung von $${Math.round(x.price * 100) / 100} per ${method} war erfolgreich!`);
+  notify(p, 'green', 'Zahlung', `Die Zahlung von $${round2(x.price)} per ${method} war erfolgreich!`);
 }
 
 export function registerPayment(): void {

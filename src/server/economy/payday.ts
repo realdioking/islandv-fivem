@@ -11,6 +11,8 @@ import { every } from '../core/timers';
 import { fractionById, fractionTransaction } from '../fraction/core';
 import { addRentIncome, houseById, rentedHouses } from '../housing/houses';
 import { can, defineRights } from '../core/rights';
+import { round2 as r2 } from '../../shared/math';
+import { PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
 
 const R = defineRights('Wirtschaft', {
   givepayday: { label: '/givepayday – sich sofort einen Payday auszahlen', minRank: 6 },
@@ -40,7 +42,6 @@ const log = createLogger('payday');
 export const PAYDAY_SECONDS = 3600;
 const ADMIN_SUBSIDY: Record<number, number> = { 1: 1900, 2: 2100, 3: 1500, 4: 1900, 5: 2100, 6: 2300, 7: 2500, 8: 0 };
 const HOLIDAYS = new Set(['12-24', '12-25', '12-26', '12-31', '1-1']);
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
 let now: () => Date = () => new Date();
 
@@ -120,7 +121,7 @@ export async function payday(c: Character): Promise<void> {
     const pay = await fractionPay(c);
     if (pay !== 0) bank('Lohnauszahlung Job', pay * mult);
     const hour = t.getHours();
-    if ((hour >= 23 || hour <= 16) && [1, 2, 3, 4, 6, 7].includes(c.fractionId) && pay * 0.1 > 0) bank('Nachtzuschlag', pay * 0.1 * mult);
+    if ((hour >= 23 || hour <= 16) && PUBLIC_SERVICE_FRACTIONS.includes(c.fractionId) && pay * 0.1 > 0) bank('Nachtzuschlag', pay * 0.1 * mult);
   } else if (c.fractionId > 10) {
     const pay = await fractionPay(c);
     if (pay > 0) bank('Gehalt', pay * mult);

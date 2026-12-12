@@ -14,6 +14,7 @@ import { logAdmin } from '../log';
 import { command, tryInt, tryNum } from '../../chat/registry';
 import { AdminVehicle, seatDriverLater, spawnAdminVehicle, vehicleTypeOf } from './admin-vehicle';
 import { can, defineRights } from '../../core/rights';
+import { round2 as r2 } from '../../../shared/math';
 
 const R = defineRights('Fahrzeuge', {
   aveh: { label: '/aveh – Admin-Oppressor an/aus', minRank: 1 },
@@ -62,7 +63,6 @@ const multiVehicles = new Map<number, string>();
 /** Modellname eines Multi-Fahrzeugs (Bestand: GetData<String>("vehName"), z. B. für /createdv) */
 export const multiVehicleModel = (entity: number) => multiVehicles.get(entity);
 const SFV_MAX = 100;
-const r2 = (n: number) => Math.round(n * 100) / 100;
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
 const pedVehicle = (p: IvPlayer) => GetVehiclePedIsIn(p.ped, false);

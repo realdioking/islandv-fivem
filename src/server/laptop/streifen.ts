@@ -8,6 +8,7 @@ import type { IvPlayer } from '../core/player';
 import * as SH from '../fraction/streifen';
 import type { Streife } from '../fraction/streifen';
 import { vehicleById } from '../vehicles/vehicle';
+import { Fraction } from '../../shared/fractions';
 
 /**
  * PLY-11 Laptop – Streifen-App (RemoteEvent/Laptop/Apps/LaptopStreifenEvent.cs). Datenhaltung: fraction/streifen.ts
@@ -121,8 +122,8 @@ export const inStreifenService = (c: Character) => c.duty && c.fractionId >= 1 &
 export function hasCrossFactionStreifenAccess(c: Character | undefined, target: number): boolean {
   if (!c) return false;
   if (c.fractionId === target) return true;
-  if (c.fractionId === 3 && c.fracRank >= 8) return target === 1 || target === 2 || target === 4 || target === 6 || target === 7;
-  const isGovLspdFibArmy = c.fractionId === 2 || c.fractionId === 3 || c.fractionId === 6 || c.fractionId === 7;
+  if (c.fractionId === Fraction.FIB && c.fracRank >= 8) return target === 1 || target === 2 || target === 4 || target === 6 || target === 7;
+  const isGovLspdFibArmy = c.fractionId === Fraction.SAPD || c.fractionId === Fraction.FIB || c.fractionId === Fraction.DOJ || c.fractionId === Fraction.ARMY;
   if (!isGovLspdFibArmy || c.fracRank < 10) return false;
   return target === 2 || target === 3 || target === 6 || target === 7;
 }
@@ -130,7 +131,7 @@ export function hasCrossFactionStreifenAccess(c: Character | undefined, target: 
 export function canAccessStreife(c: Character, s: Streife): boolean {
   if (!inStreifenService(c)) return false;
   if (SH.wasCreatedInSpecial(s.id)) return s.fractionID === c.fractionId || c.gtf;
-  if (s.fractionID === 3 && c.fractionId === 1) return false;
+  if (s.fractionID === Fraction.FIB && c.fractionId === Fraction.SAMD) return false;
   return hasCrossFactionStreifenAccess(c, s.fractionID);
 }
 
@@ -255,7 +256,7 @@ export async function broadcastStreifen(targetFactionId: number): Promise<void> 
         continue;
       }
       // LSMC sieht nie FIB-Streifen (einseitig)
-      if (targetFactionId === 3 && ch.fractionId === 1) continue;
+      if (targetFactionId === 3 && ch.fractionId === Fraction.SAMD) continue;
       if (hasCrossFactionStreifenAccess(ch, targetFactionId)) await sendStreifenFor(ch.player, targetFactionId, appPrefixFor(targetFactionId), cache);
     } catch (e) {
       log.error('BroadcastStreifen fehlgeschlagen', e);

@@ -11,6 +11,7 @@ import { onPressE } from '../keypress/press-e';
 import { despawnAndForget, vehicleByEntity, vehicleById } from '../vehicles/vehicle';
 import { allHouses, houseById, type House } from './houses';
 import { allStorages, countStorages, STORAGE_LIMIT, storageById } from './storage';
+import { round2 } from '../../shared/math';
 
 /**
  * Makler und Export-Händler (RemoteEvent/Broker/BrokerEvent.cs, ItemRessource Item 96 „Vertrag“, PressE „Export Händler“).
@@ -79,7 +80,6 @@ const fullName = (c: Character) => `${c.firstname} ${c.lastname}`;
 const online = () => [...characters.values()].filter((c) => c.loaded);
 const byCharId = (id: number) => online().find((c) => c.characterId === id);
 const byName = (name: string) => online().find((c) => fullName(c).toLowerCase() === name.trim().toLowerCase());
-const round2 = (v: number) => Math.round(v * 100) / 100;
 const flags = (kind: Kind) => ({ isStorage: kind === 'storage', isHouse: kind === 'house' });
 
 function showBroker(p: IvPlayer, data: Record<string, unknown>): void {

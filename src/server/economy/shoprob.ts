@@ -7,6 +7,7 @@ import { szenarioActive } from '../fraction/szenario';
 import { addLspdCall } from '../phone/service';
 import { currentWeapon } from '../weapons/index';
 import { allShops, type Shop } from './shop';
+import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 
 /**
  * FRA-03 C: Ladenraub /rob (ChatEvent.cs /rob, CharacterHandler.shopRob).
@@ -45,11 +46,11 @@ export function rob(p: IvPlayer, c: Character, random: () => number = Math.rando
   if (shopRobCooldown(now) || szenarioActive()) return deny(p);
   const shop = [...allShops()].find((s) => p.distanceTo(s) <= ROB_RANGE);
   if (!shop) return;
-  if (c.fractionId === 3 && c.fracRank >= 10) {
+  if (c.fractionId === Fraction.FIB && c.fracRank >= 10) {
     if (memberAmount(2) >= 4) {
       for (const o of characters.values()) {
-        if (o.fractionId === 3) notify(o.player, 'red', 'Diebstahl', `Es wird ein Laden Szenario gestartet. Laden: ${shop.description}`, 20);
-        if (o.fractionId === 2) notify(o.player, 'red', 'Diebstahl', `Es wird ein Laden ausgeraubt. Laden: ${shop.description}`, 20);
+        if (o.fractionId === Fraction.FIB) notify(o.player, 'red', 'Diebstahl', `Es wird ein Laden Szenario gestartet. Laden: ${shop.description}`, 20);
+        if (o.fractionId === Fraction.SAPD) notify(o.player, 'red', 'Diebstahl', `Es wird ein Laden ausgeraubt. Laden: ${shop.description}`, 20);
       }
       addLspdCall('Ladenbesitzer', 'Hilfe mein Laden wird überfallen!', '', shop);
     } else deny(p);
@@ -60,7 +61,7 @@ export function rob(p: IvPlayer, c: Character, random: () => number = Math.rando
   if (!shop.shoprobAllowed || shop.isGunstore || clubShops.has(shop.id) || robbed.has(shop.id)) return;
   if (memberAmount(2) < 6) return deny(p);
   for (const o of characters.values()) {
-    if ([2, 3, 6, 7].includes(o.fractionId)) notify(o.player, 'red', 'Diebstahl', `Es wird ein Laden ausgeraubt. Laden: ${shop.description}`, 20);
+    if (STATE_FRACTIONS.includes(o.fractionId)) notify(o.player, 'red', 'Diebstahl', `Es wird ein Laden ausgeraubt. Laden: ${shop.description}`, 20);
   }
   addLspdCall('Ladenbesitzer', 'Hilfe mein Laden wird überfallen!', '', shop);
   p.triggerEvent('progress_visible', true);

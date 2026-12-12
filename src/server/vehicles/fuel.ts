@@ -13,6 +13,8 @@ import { addBlip } from '../core/world-entities';
 import { onPressE } from '../keypress/press-e';
 import { ownSpecialVehicle } from './special';
 import { allVehicles, vehicleByEntity, vehicleById, type IvVehicle } from './vehicle';
+import { round2, distance3 as dist } from '../../shared/math';
+import { dbNum as n } from '../core/db-values';
 
 /**
  * ECO-07 Tankstellen und Ölpumpen (Handler/FuelStation, Handler/OilPump, Load/LoadFuelstations.cs, LoadOilPump.cs,
@@ -89,10 +91,7 @@ const filling = new Map<number, number>();
 /** Fahrzeug-ID → Tankstelle (Var.fillOilFuelstation) */
 const unloading = new Map<number, number>();
 
-const n = (v: unknown, d = 0) => (v === null || v === undefined || Number.isNaN(Number(v)) ? d : Number(v));
 const pos = (s: { x: number; y: number; z: number }): Vec3 => ({ x: s.x, y: s.y, z: s.z });
-const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-const r2 = (x: number) => Math.round(x * 100) / 100;
 
 export const stationById = (id: number) => stations.get(id);
 export const oilPumpById = (id: number) => oilPumps.get(id);
@@ -173,7 +172,7 @@ async function stationData(s: FuelStation, v: IvVehicle, roundLiters: boolean): 
     company: await companyName(s.ownerBusinessId),
     price: fuelPrice(s, v.fuelType),
     fuelAmount: 0,
-    fuel: roundLiters ? r2(s.liters) : s.liters,
+    fuel: roundLiters ? round2(s.liters) : s.liters,
     maxFuel: missing,
     vehicleID: v.id,
   });
@@ -227,7 +226,7 @@ export async function payFuel(p: IvPlayer, c: Character, fuel: number, vehId: nu
   if (!found || !Number.isFinite(fuel) || fuel <= 0) return;
   const { s, v } = found;
   const type = fuelTypeName(v.fuelType);
-  const price = Math.round(fuelPrice(s, v.fuelType) * fuel * 100) / 100;
+  const price = round2(fuelPrice(s, v.fuelType) * fuel);
   if (price === 0) return;
   if (c.moneyHand - price < 0) return notify(p, 'red', 'Tankstelle', 'Du hast nicht genug Bargeld mit!');
   const employer = v.fractionId >= 1 && v.fractionId <= 6;
@@ -256,7 +255,7 @@ export async function payFuel(p: IvPlayer, c: Character, fuel: number, vehId: nu
 
 async function setLiters(s: FuelStation, liters: number): Promise<void> {
   s.liters = liters;
-  await db().execute('UPDATE `fuelstation` SET `liters` = ? WHERE `id` = ?', [r2(liters), s.id]);
+  await db().execute('UPDATE `fuelstation` SET `liters` = ? WHERE `id` = ?', [round2(liters), s.id]);
 }
 
 /* ---------- Ölpumpe ---------- */

@@ -9,6 +9,7 @@ import { removeAmmoEvidence } from './ammo-evidence';
 import { itemDef } from './catalog';
 import { ITEM_RADIO, itemLeftPocket } from './item-effects';
 import { buildInventory } from './view';
+import { STATE_FRACTIONS } from '../../shared/fractions';
 
 /**
  * Fremdes Inventar (Durchsuchen) und Ausweise aus dem Inventar – InventoryEvent.cs inventory_showPerso (741),
@@ -25,7 +26,6 @@ import { buildInventory } from './view';
  *   ebenso (Bestand: refreshInventory mit dem eigenen Charakter) – jetzt das Inventar der durchsuchten Person.
  */
 export const SEARCH_RANGE = 3;
-const STATE_FRACTIONS = new Set([2, 3, 6, 7]);
 
 const byAccount = (accId: number) => characters.get(accId);
 const near = (a: Character, b: Character) => b.player.distanceTo(a.player.position) <= SEARCH_RANGE;
@@ -37,7 +37,7 @@ export function canSearch(c: Character, t: Character | undefined): t is Characte
 /** Wegwerfen aus fremdem Inventar: gefesselt (lebend), oder tot nur durch Staatsfraktionen (2, 3, 6, 7) */
 export function canDropOther(c: Character, t: Character | undefined): t is Character {
   if (!t || t === c || !t.loaded || !near(c, t)) return false;
-  return ((t.cuffed || t.policeCuffed) && !t.dead) || (t.dead && STATE_FRACTIONS.has(c.fractionId));
+  return ((t.cuffed || t.policeCuffed) && !t.dead) || (t.dead && STATE_FRACTIONS.includes(c.fractionId));
 }
 
 /** Inventar der Person t im Fenster von c (Bestand: getInventory(character2.player, false, accID)) */

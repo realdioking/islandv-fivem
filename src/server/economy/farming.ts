@@ -17,6 +17,8 @@ import { Inv, registerInventorySlot } from '../inventory/slots';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
+import { round2, distance3 as dist } from '../../shared/math';
+import { Fraction } from '../../shared/fractions';
 
 /**
  * ECO-06 Farming (Load/LoadFarming.cs, Handler/Farming/*, SaveThreads.startFarming/startFarmingProcess,
@@ -111,7 +113,6 @@ export const tookSpeed = new Set<number>(); // Charakter-IDs
 
 const n = (v: unknown) => Number(v ?? 0);
 const s = (v: unknown) => String(v ?? '');
-const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const inVehicle = (p: IvPlayer) => GetVehiclePedIsIn(p.ped, false) !== 0;
 const itemName = (id: number) => itemDef(id)?.name ?? '';
 /** new Random().Next(a, b) – b exklusiv */
@@ -239,8 +240,8 @@ export function tickFarming(random: () => number = Math.random): void {
 
 /* ---------- Verarbeiter ---------- */
 
-const fractionMayOpen = (pr: Processor, fid: number) => (pr.fractionId === 1 ? fid >= 1 && fid <= 10 : pr.fractionId === 2 ? fid >= 11 && fid <= 30 : true);
-const fractionMayProcess = (pr: Processor, fid: number) => (pr.fractionId === 1 ? fid >= 1 && fid <= 10 : pr.fractionId === 2 ? fid >= 11 && fid <= 40 : pr.fractionId === 0);
+const fractionMayOpen = (pr: Processor, fid: number) => (pr.fractionId === Fraction.SAMD ? fid >= 1 && fid <= 10 : pr.fractionId === Fraction.SAPD ? fid >= 11 && fid <= 30 : true);
+const fractionMayProcess = (pr: Processor, fid: number) => (pr.fractionId === Fraction.SAMD ? fid >= 1 && fid <= 10 : pr.fractionId === Fraction.SAPD ? fid >= 11 && fid <= 40 : pr.fractionId === 0);
 
 export function processBag(c: Character, processorId: number): PersistentBag | undefined {
   return processBags.get(c.characterId)?.get(processorId);
@@ -332,7 +333,7 @@ export function pressESeller(p: IvPlayer, c: Character): boolean {
     if (lotsMain > 0) c.inv.takeItem(se.itemId, lotsMain * size);
     if (lotsBack > 0) c.inv.takeBackpackItem(se.itemId, lotsBack * size);
     const lots = lotsMain + lotsBack;
-    const money = Math.round(lots * se.price * 100) / 100;
+    const money = round2(lots * se.price);
     if (money > 0) c.handTransaction(`Verkauf von ${itemName(se.itemId)} bei Händler ${se.id}`, money);
     notify(p, 'green', 'Verkäufer', `Du hast ${lots}x${itemName(se.itemId)} für $ ${money} verkauft!`);
     return true;

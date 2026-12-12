@@ -1,5 +1,6 @@
 import { db } from '../core/db';
 import { createLogger } from '../core/logger';
+import { round2 } from '../../shared/math';
 
 /**
  * Übergangslösung bis ECO-05 (Business-System): BusinessHandler.transaction(title, amount, player).
@@ -19,8 +20,8 @@ export async function businessBankTransaction(businessId: number, title: string,
     const [row] = await tx.query<{ money: number }>('SELECT `money` FROM `business` WHERE `id` = ?', [businessId]);
     await tx.execute('INSERT INTO `log_business_money` (`characterID`, `total`, `amount`, `text`, `businessID`) VALUES (?, ?, ?, ?, ?)', [
       characterId,
-      Math.round(Number(row?.money ?? 0) * 100) / 100,
-      Math.round(amount * 100) / 100,
+      round2(Number(row?.money ?? 0)),
+      round2(amount),
       title,
       businessId,
     ]);
@@ -38,8 +39,8 @@ export async function businessBankDebit(businessId: number, title: string, amoun
     const [row] = await tx.query<{ money: number }>('SELECT `money` FROM `business` WHERE `id` = ?', [businessId]);
     await tx.execute('INSERT INTO `log_business_money` (`characterID`, `total`, `amount`, `text`, `businessID`) VALUES (?, ?, ?, ?, ?)', [
       characterId,
-      Math.round(Number(row?.money ?? 0) * 100) / 100,
-      -Math.round(amount * 100) / 100,
+      round2(Number(row?.money ?? 0)),
+      -round2(amount),
       title,
       businessId,
     ]);

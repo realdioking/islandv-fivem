@@ -15,6 +15,7 @@ import { Inv, inventorySlot, type MoveContext } from './slots';
 import { buildInventory, ITEM_AMMO_EVIDENCE } from './view';
 import { registerItemUseSystem } from './use';
 import { pingTooHigh } from '../core/ping';
+import { Fraction } from '../../shared/fractions';
 
 /**
  * ECO-03 Inventar – Events aus RemoteEvent/Inventory/InventoryEvent.cs und RemoteEvent/Keypress/PressIEvent.cs.
@@ -47,13 +48,9 @@ export async function openInventory(p: IvPlayer, c: Character, ownInv = true, ac
   p.triggerEvent('mouse_set', true);
 }
 
-/** InventoryEvent.refreshInventory → inventory_setData (der Client übernimmt es nur bei offenem Inventar) */
-export async function refreshInventory(p: IvPlayer, ownInv = true, accID = -1, giveItem = false): Promise<void> {
-  const c = characterOf(p);
-  if (!c) return;
-  const json = await buildInventory(p, c, { ownInv, accID, giveItem, includeLoot: false });
-  if (isConnected(p)) p.triggerEvent('inventory_setData', JSON.stringify(json));
-}
+// Phase 1c: refreshInventory liegt in view.ts (löst den Import-Zyklus inventory/index ↔ inventory/use)
+export { refreshInventory } from './view';
+import { refreshInventory } from './view';
 
 function pickupAnimation(c: Character, ignoreItemUse = false): void {
   if (GetVehiclePedIsIn(c.player.ped, false) !== 0) return;
@@ -64,7 +61,7 @@ function pickupAnimation(c: Character, ignoreItemUse = false): void {
 /** inventory_moveItem: Ziel prüfen → aus Quelle nehmen → ins Ziel legen */
 export function moveItem(p: IvPlayer, c: Character, oldInv: number, newInv: number, itemId: number, amount: number, typeId: number): boolean {
   if (itemId === ITEM_NOT_MOVABLE || amount <= 0) return false;
-  if (itemId === ITEM_POLICE_ONLY && c.fractionId !== 3) return false;
+  if (itemId === ITEM_POLICE_ONLY && c.fractionId !== Fraction.FIB) return false;
   if (c.itemUse) return false;
   const ctx: MoveContext = { p, c, oldInv, newInv, itemId, amount, typeId, weight: amount * (itemDef(itemId)?.weight ?? 0) };
   const target = inventorySlot(newInv);

@@ -10,6 +10,8 @@ import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
 import { can, defineRights } from '../core/rights';
+import { distance3 as d3 } from '../../shared/math';
+import { Fraction } from '../../shared/fractions';
 
 const R = defineRights('Drogen', {
   checkweed: { label: '/checkweed – Hanfpflanzen in der Nähe prüfen', minRank: 4 },
@@ -74,7 +76,6 @@ const plants = new Map<number, Plant>();
 export const allPlants = () => plants.values();
 export const plantById = (id: number) => plants.get(id);
 
-const d3 = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /** Stufe aus der Restzeit (WeedHandler: ≤ ein Drittel und > 0 → 2, 0 → 3) */
 export function stageOf(restTime: number, maxTime: number): 1 | 2 | 3 {
@@ -146,7 +147,7 @@ export const plantCountOf = (charId: number) => [...plants.values()].filter((pl)
 function smell(pl: Plant): void {
   for (const o of characters.values()) {
     if (!o.loaded || !isConnected(o.player)) continue;
-    if (o.fractionId !== 2 && o.fractionId !== 3) continue;
+    if (o.fractionId !== Fraction.SAPD && o.fractionId !== Fraction.FIB) continue;
     if (o.player.distanceTo(pl) < SMELL_RANGE) notify(o.player, 'yellow', 'Information', 'Du nimmst einen komischen Geruch wahr!', 15);
   }
 }
@@ -177,7 +178,7 @@ export async function growPlant(pl: Plant, time: number): Promise<void> {
 export function plantLimit(c: Character, pos: Vec3): number | null {
   if (c.fractionId >= 11) return 50;
   if (c.fractionId === 0) return 40;
-  if (c.fractionId === 1 && c.fracRank >= 4) {
+  if (c.fractionId === Fraction.SAMD && c.fracRank >= 4) {
     const f = FRACTION1_FIELD;
     if (pos.x >= f.minX && pos.x <= f.maxX && pos.y >= f.minY && pos.y <= f.maxY) return 10;
   }
@@ -266,7 +267,7 @@ export function pressEHarvest(p: IvPlayer, c: Character): boolean {
 
 /** Item 58: Heckenschere */
 export function useShears(p: IvPlayer, c: Character): void {
-  if (!((c.fractionId === 2 && c.fracRank >= 5) || c.fractionId === 3)) return;
+  if (!((c.fractionId === Fraction.SAPD && c.fracRank >= 5) || c.fractionId === Fraction.FIB)) return;
   if (!canStartUse(c)) return;
   startTimedUse(c, HEDGE_SHEARS_ITEM, {
     dict: 'amb@medic@standing@tendtodead@idle_a',

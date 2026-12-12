@@ -9,6 +9,7 @@ import { fractionBases } from '../../fraction/core';
 import { setClothes } from '../../character/skin';
 import { canStartUse, startTimedUse } from './common';
 import { registerItemUse } from './registry';
+import { Fraction } from '../../../shared/fractions';
 
 /**
  * Werkzeug-Items aus Objects/Items/ItemRessource.cs (371, 372, 376, 48, 49, 63, 209) und ItemTools.cs (73, 74, 75, 67,
@@ -66,7 +67,7 @@ export function useGrinder(p: IvPlayer, c: Character): void {
       c.itemUse = false;
       p.triggerEvent('progress_visible', false);
       if (!c.inv.consumeOne(9)) return;
-      c.inv.addItem(c.fractionId === 1 ? 315 : 56, 1);
+      c.inv.addItem(c.fractionId === Fraction.SAMD ? 315 : 56, 1);
       notify(p, 'green', 'Inventar', 'Gras gegrindet!');
     },
   });
@@ -98,7 +99,7 @@ export function usePapes(p: IvPlayer, c: Character): void {
 
 /** Item 63 Bolzenschneider (FIB): Fraktionsbasis in 1,5 m nach 15 s aufbrechen (bis zum Neustart, wie im Bestand) */
 export function useBoltCutter(p: IvPlayer, c: Character): void {
-  if (c.fractionId !== 3) return;
+  if (c.fractionId !== Fraction.FIB) return;
   const base = [...fractionBases()].find((b) => p.distanceTo(b) <= 1.5);
   if (!base || !canStartUse(c)) return;
   startTimedUse(c, 63, {

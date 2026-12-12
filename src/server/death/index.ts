@@ -21,6 +21,7 @@ import { dropAmmunition } from '../weapons/evidence';
 import { loadHospitals, operationPoints, respawnHospital } from './hospital';
 import { countHalloweenKill, rememberZombie, ZOMBIE_MODEL } from '../events/zombies';
 import { addMedicCall, removeMedicCallsOf } from './medic-calls';
+import { Fraction } from '../../shared/fractions';
 
 /**
  * PLY-02 Tod, Respawn & Krankenhaus.
@@ -334,7 +335,7 @@ export async function respawnCharacter(c: Character): Promise<void> {
 /** menu_ped_stabilisate */
 export function stabilize(medic: Character, patient: Character): void {
   const p = medic.player;
-  if (medic.fractionId !== 1 && !medic.firstAid) return;
+  if (medic.fractionId !== Fraction.SAMD && !medic.firstAid) return;
   if (!patient.dead) return;
   if (patient.respawn) {
     notify(p, 'red', 'Behandlung', 'Die Person ist verstorben!');
@@ -373,7 +374,7 @@ export function stabilize(medic: Character, patient: Character): void {
 /** menu_ped_revive – am OP-Platz (beide ≤ 8 m) mit Defibrilator */
 export async function revive(medic: Character, patient: Character): Promise<void> {
   const p = medic.player;
-  if (medic.fractionId !== 1 && !medic.fmedic) return;
+  if (medic.fractionId !== Fraction.SAMD && !medic.fmedic) return;
   if (!patient.dead) return;
   const defi = itemByName('Defibrilator');
   if (!defi || medic.inv.getItemAmount(defi.itemID) < 1) {

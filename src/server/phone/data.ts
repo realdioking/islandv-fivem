@@ -4,6 +4,7 @@ import { db } from '../core/db';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import type { IvPlayer } from '../core/player';
+import { dbNum as n } from '../core/db-values';
 
 /**
  * PLY-10 Smartphone – Daten je Charakter: Kontakte, Chats, Anrufverlauf (CharacterHandler.loadContact/loadChat/
@@ -53,7 +54,6 @@ interface PhoneData {
 }
 
 const data = new Map<number, PhoneData>();
-const n = (v: unknown, d = 0) => (v === null || v === undefined || Number.isNaN(Number(v)) ? d : Number(v));
 
 export function phoneOf(c: Character): PhoneData {
   let d = data.get(c.characterId);

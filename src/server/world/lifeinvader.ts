@@ -10,6 +10,7 @@ import type { IvPlayer, Vec3 } from '../core/player';
 import { onPressE } from '../keypress/press-e';
 import { news } from '../phone/service';
 import { can, defineRights } from '../core/rights';
+import { distance3 as d3 } from '../../shared/math';
 
 const R = defineRights('Welt', {
   remnews: { label: '/remnews – Lifeinvader-Anzeige löschen', minRank: 3 },
@@ -37,7 +38,6 @@ export const NEWS_PRICE = 250;
 const PHONE_ITEM = 4;
 let nextNewsId = 0;
 
-const d3 = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /** Bestand: Regex.Replace(text, @"[^0-9a-zA-Z:,.: üöäÜÄÖß?!]+ -", "") und Anführungszeichen durch Leerzeichen */
 export function cleanNewsText(text: string): string {

@@ -6,6 +6,7 @@ import type { IvPlayer } from '../core/player';
 import { arg } from '../../shared/validation';
 import { funkStatus } from './darknet';
 import { registerLaptopInvites, sendCompanyInvite } from './invites';
+import { dbNum as n, dbBool as bool } from '../core/db-values';
 
 /**
  * PLY-11 Laptop – COMPANY (RemoteEvent/Laptop/Apps/LaptopCompanyEvent.cs): Mitgliederverwaltung eines Unternehmens.
@@ -28,8 +29,6 @@ import { registerLaptopInvites, sendCompanyInvite } from './invites';
  */
 const DENIED = 'Du bist dazu nicht berechtigt!';
 const fullName = (c: { firstname: string; lastname: string }) => `${c.firstname} ${c.lastname}`;
-const n = (v: unknown) => (v === null || v === undefined || Number.isNaN(Number(v)) ? 0 : Number(v));
-const bool = (v: unknown) => v === true || Number(v) === 1;
 
 export interface BusinessMember {
   owner: boolean;

@@ -4,8 +4,10 @@ import { characterOf, characters, type Character } from '../character/character'
 import { operationPoints, loadingPoints } from '../death/hospital';
 import { onClient } from '../core/events';
 import { notify } from '../core/notify';
-import { players, type IvPlayer, type Vec3 } from '../core/player';
+import { players, type IvPlayer } from '../core/player';
 import { allVehicles } from '../vehicles/vehicle';
+import { distance3 as dist } from '../../shared/math';
+import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 
 /**
  * Personen in Fahrzeuge laden – RemoteEvent/Menu/MenuPlayerEvent.cs menu_ped_putInRTW (474), menu_ped_put_in_vehicle
@@ -22,15 +24,13 @@ const RTW_RANGE = 18;
 const POLICE_RANGE = 3.5;
 const LOADING_RANGE = 15;
 const OP_FREE_RANGE = 2.5;
-const STATE_FRACTIONS = new Set([2, 3, 6, 7]);
 
-const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const seatFree = (veh: number, seat: number) => GetPedInVehicleSeat(veh, seat) === 0;
 
 /** menu_ped_putInRTW */
 export function putInRTW(c: Character, t: Character): boolean {
   const p = c.player;
-  if (!(c.fractionId === 1 || c.fmedic) || t === c) return false;
+  if (!(c.fractionId === Fraction.SAMD || c.fmedic) || t === c) return false;
   let veh = 0;
   for (const v of allVehicles()) {
     if (!v.exists()) continue;
@@ -76,7 +76,7 @@ export function putInRTW(c: Character, t: Character): boolean {
 /** menu_ped_put_in_vehicle (Staatsfraktionen, nur in Handschellen) */
 export function putInPoliceVehicle(c: Character, t: Character): boolean {
   const p = c.player;
-  if (!STATE_FRACTIONS.has(c.fractionId) || t === c) return false;
+  if (!STATE_FRACTIONS.includes(c.fractionId) || t === c) return false;
   let veh = 0;
   for (const v of allVehicles()) {
     if (!v.exists()) continue;
@@ -110,7 +110,7 @@ export function putInHospital(c: Character): boolean {
   const p = c.player;
   const veh = GetVehiclePedIsIn(p.ped, false);
   if (!veh || GetPedInVehicleSeat(veh, -1) !== p.ped) return false;
-  if (!(c.fractionId === 1 || c.fmedic)) return false;
+  if (!(c.fractionId === Fraction.SAMD || c.fmedic)) return false;
   for (const t of characters.values()) {
     if (t === c || !t.online || GetVehiclePedIsIn(t.player.ped, false) !== veh) continue;
     if (!(t.dead && t.revived)) continue;

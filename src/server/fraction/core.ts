@@ -15,6 +15,10 @@ import { itemDef } from '../inventory/catalog';
 import { onPressE } from '../keypress/press-e';
 import { fractionStorage } from './storage';
 import { removeMemberFromAll } from './streifen';
+import { dbNum as n, dbBool as b } from '../core/db-values';
+import { round2 } from '../../shared/math';
+import { Fraction } from '../../shared/fractions';
+import { bookFractionMoney, setFractionMoneyMirror } from './bank';
 
 /**
  * FRA-01 Fraktionskern (Load/LoadFraction.cs, Handler/Fraction/FractionHandler.cs, FractionWeapons.cs,
@@ -79,8 +83,6 @@ export const allFractions = (): IterableIterator<Fraction> => fractions.values()
 export const fractionBases = (): IterableIterator<BaseEntrance> => bases.values();
 export const baseById = (id: number): BaseEntrance | undefined => bases.get(id);
 
-const n = (v: unknown, d = 0) => (v === null || v === undefined || Number.isNaN(Number(v)) ? d : Number(v));
-const b = (v: unknown) => v === true || Number(v) === 1;
 
 export async function loadFractions(q: Queryable): Promise<void> {
   fractions.clear();
@@ -140,23 +142,23 @@ export async function loadFractions(q: Queryable): Promise<void> {
 /* ---------- Geld ---------- */
 /** FractionHandler.transaction(title, amount, player) / transaction(amount) (-99 = System) – mit log_fraction_money */
 export async function fractionTransaction(f: Fraction, title: string, amount: number, characterId = -99): Promise<void> {
-  if (!Number.isFinite(amount)) throw new RangeError('Ungültiger Betrag');
-  f.money = Math.round((f.money + amount) * 100) / 100;
-  await db().execute('UPDATE `fraction` SET `money` = ROUND(`money` + ?, 2) WHERE `id` = ?', [amount, f.id]);
+  // Phase 1c: über die eine Buchungsstelle (fraction/bank.ts); sie zieht f.money nach
+  if (!(await bookFractionMoney(f.id, amount))) f.money = round2(f.money + amount);
   await db().execute('INSERT INTO `log_fraction_money` (`characterID`, `total`, `amount`, `text`, `fractionID`) VALUES (?, ?, ?, ?, ?)', [characterId, f.money, amount, title, f.id]);
 }
-/** FractionHandler.bankTransaction(amount) – ohne Log (bisherige Aufrufer über fraction/bank.ts) */
+/** Nachziehen des geladenen Fraktionsobjekts nach einer Buchung (angemeldet bei fraction/bank.ts) */
 export function mirrorFractionMoney(fractionId: number, amount: number): void {
   const f = fractions.get(fractionId);
-  if (f) f.money = Math.round((f.money + amount) * 100) / 100;
+  if (f) f.money = round2(f.money + amount);
 }
+setFractionMoneyMirror(mirrorFractionMoney);
 
 /* ---------- Zählungen (Objects/Fraction.cs) ---------- */
 /** getMemberAmount: online, nicht im Admindienst */
 export const memberAmount = (fractionId: number) => [...characters.values()].filter((c) => c.fractionId === fractionId && !c.aduty).length;
 /** getOnline: im Dienst, nicht verkleidet; GOV zählt nur GTF */
 export const onlineOnDuty = (fractionId: number) =>
-  [...characters.values()].filter((c) => c.fractionId === fractionId && c.duty && c.pedId === 0 && (fractionId !== 6 || c.gtf)).length;
+  [...characters.values()].filter((c) => c.fractionId === fractionId && c.duty && c.pedId === 0 && (fractionId !== Fraction.DOJ || c.gtf)).length;
 /** getBadOnline */
 export const onlineMembers = (fractionId: number) => [...characters.values()].filter((c) => c.fractionId === fractionId).length;
 const VEH_COLORS: Record<number, number> = { 11: 1, 12: 43, 13: 147, 14: 89, 15: 1, 16: 145, 17: 107, 18: 82, 19: 53, 31: 115 };
@@ -225,7 +227,7 @@ export function firstInteractionOf(fractionId: number): Vec3 | undefined {
 const dist = (p: IvPlayer, v: Vec3) => p.distanceTo(v);
 /** Zugriff: eigene Fraktion; LSPD (2) und FIB (3) gegenseitig */
 const hasPointAccess = (c: Character, fractionId: number) =>
-  c.fractionId === fractionId || ((c.fractionId === 2 || c.fractionId === 3) && (fractionId === 2 || fractionId === 3));
+  c.fractionId === fractionId || ((c.fractionId === Fraction.SAPD || c.fractionId === Fraction.FIB) && (fractionId === Fraction.SAPD || fractionId === Fraction.FIB));
 function nearOwnInteraction(p: IvPlayer, c: Character, range = ACTION_RANGE): Point | undefined {
   return interactions.find((i) => dist(p, i) <= range && hasPointAccess(c, i.fractionID));
 }
@@ -329,7 +331,7 @@ export async function upgradeStorage(p: IvPlayer, c: Character): Promise<void> {
   bag.take(222, planks);
   bag.take(224, cement);
   f.storageSize += 100;
-  await db().execute('UPDATE `fraction` SET `storageSize` = ? WHERE `id` = ?', [Math.round(f.storageSize * 100) / 100, f.id]);
+  await db().execute('UPDATE `fraction` SET `storageSize` = ? WHERE `id` = ?', [round2(f.storageSize), f.id]);
   notify(p, 'green', 'Lager', 'Das Lager wird ausgebaut!');
   logSupport(p, c.characterId, 'Lagerausbau', `Lager ausgebaut! Eisen: ${iron} Planken: ${planks} Zement: ${cement}`);
 }

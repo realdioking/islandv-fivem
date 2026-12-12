@@ -1,6 +1,7 @@
 import type { Character } from '../character/character';
 import { characters } from '../character/character';
 import { notify } from '../core/notify';
+import { Fraction } from '../../shared/fractions';
 
 /**
  * Var.medicCalls / LsmcCallHandler – Notrufe an das LSMC. Werden beim Tod mit Handy angelegt und bei Behandlung
@@ -72,7 +73,7 @@ export function addMedicCall(c: Character): MedicCall | undefined {
   calls.set(lastId, call);
   lastId++;
   for (const m of characters.values()) {
-    if ((m.fractionId === 1 || m.fmedic) && m.duty) {
+    if ((m.fractionId === Fraction.SAMD || m.fmedic) && m.duty) {
       notify(m.player, 'yellow', 'Verletzter', 'Es gibt einen Verletzten!');
       m.player.triggerEvent('sound_play', 'notification', 30, false);
     }

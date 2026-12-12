@@ -9,6 +9,7 @@ import { forgetLastHit } from '../../weapons/damage';
 import { logAdmin } from '../log';
 import { command } from '../../chat/registry';
 import { can, defineRights } from '../../core/rights';
+import { Fraction } from '../../../shared/fractions';
 
 const R = defineRights('Spieler', {
   revive: { label: '/revive – Spieler wiederbeleben', minRank: 4 },
@@ -88,7 +89,7 @@ export function registerRecoveryCommands(): void {
       removeMedicCallsOf(t);
       const patientName = `${t.firstname} ${t.lastname}`;
       for (const m of characters.values()) {
-        if ((m.fractionId === 1 || m.fmedic) && m.duty) {
+        if ((m.fractionId === Fraction.SAMD || m.fmedic) && m.duty) {
           notify(m.player, 'green', 'Verletzter', `${patientName} konnte behandelt werden!`);
           m.player.triggerEvent('sound_play', 'notification', 30, false);
         }

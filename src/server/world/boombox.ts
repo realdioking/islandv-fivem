@@ -7,6 +7,7 @@ import { createWorldObject } from '../core/world-entities';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
+import { distance3 as d3 } from '../../shared/math';
 
 /**
  * WRL-06 Boombox (Handler/Boombox/BoomboxHandler.cs, RemoteEvent/Boombox/BoomboxEvent.cs, ItemTools Item 127,
@@ -43,7 +44,6 @@ export interface Boombox {
 }
 export const boomboxes = new Map<number, Boombox>();
 
-const d3 = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /** Daten für das Fenster: aktueller Sender oder leer */
 export function senderData(b: Boombox): [string, string, string, boolean] {

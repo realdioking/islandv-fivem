@@ -6,6 +6,7 @@ import { createLogger } from '../core/logger';
 import { announceAll, notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { onPressE } from '../keypress/press-e';
+import { distance3 as d3 } from '../../shared/math';
 
 /**
  * WRL-06 Hochzeit (RemoteEvent/Wedding/WeddingEvent.cs, YesNoEvent.yesNo_weddingRequestFirst/Second,
@@ -37,7 +38,6 @@ const WINDOW_RANGE = 6;
 const NEAR = 5;
 const ANSWER_MS = 5 * 60_000;
 
-const d3 = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const fullName = (c: Character) => `${c.firstname} ${c.lastname}`;
 const online = (characterId: number) => [...characters.values()].find((c) => c.characterId === characterId);
 

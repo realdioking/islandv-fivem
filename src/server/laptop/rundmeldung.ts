@@ -3,6 +3,7 @@ import { hooks } from '../core/hooks';
 import { announceAll, notify } from '../core/notify';
 import { players, type IvPlayer, type Vec3 } from '../core/player';
 import { announceColor } from '../admin/commands/shared';
+import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 
 /**
  * PLY-11 Laptop – Rundmeldungen und Sperrzonen (RemoteEvent/Laptop/Apps/LaptopRundmeldungEvent.cs).
@@ -64,17 +65,16 @@ export function rundmeldungFractionName(fractionID: number): string {
 export function isAllowedFractionForEvent(fractionID: number | null | undefined, eventPrefix: string): boolean {
   if (fractionID === null || fractionID === undefined || fractionID === 0) return false;
   switch (String(eventPrefix).toLowerCase()) {
-    case 'lspd': return fractionID === 2;
-    case 'fib': return fractionID === 3;
-    case 'goverment': return fractionID === 6;
-    case 'army': return fractionID === 7;
-    case 'driving': return fractionID === 4;
-    case 'lsmc': return fractionID === 1;
+    case 'lspd': return fractionID === Fraction.SAPD;
+    case 'fib': return fractionID === Fraction.FIB;
+    case 'goverment': return fractionID === Fraction.DOJ;
+    case 'army': return fractionID === Fraction.ARMY;
+    case 'driving': return fractionID === Fraction.DMV;
+    case 'lsmc': return fractionID === Fraction.SAMD;
     default: return false;
   }
 }
 
-const STATE_FRACTIONS = new Set([2, 3, 6, 7]);
 
 /** SendNotification: Rundmeldung an alle (eigene Fraktion des Präfixes, ab Rang 7) */
 export function sendNotification(p: IvPlayer, text: string, eventPrefix: string): void {
@@ -159,7 +159,7 @@ export function cancelZone(p: IvPlayer, zoneId: number, eventPrefix: string): vo
   announceAll(fractionName, announceText, color, 20);
 
   for (const entry of characters.values()) {
-    if (entry.player.exists && STATE_FRACTIONS.has(entry.fractionId)) {
+    if (entry.player.exists && STATE_FRACTIONS.includes(entry.fractionId)) {
       notify(entry.player, 'green', 'Sperrzone', `${playerName} hat die Sperrzone '${zone.name}' aufgehoben.`);
     }
   }
@@ -192,7 +192,7 @@ function sendZonesToAllPlayers(eventPrefix: string): void {
   const json = zonesJson();
   const prefixes = new Set<string>([eventPrefix, ...ZONE_PREFIXES]);
   for (const c of characters.values()) {
-    if (STATE_FRACTIONS.has(c.fractionId) && c.fracRank >= 8) {
+    if (STATE_FRACTIONS.includes(c.fractionId) && c.fracRank >= 8) {
       for (const prefix of prefixes) c.player.triggerEvent(`laptop_${prefix}_setZones`, json);
     }
   }

@@ -8,6 +8,8 @@ import { registerContainer } from '../inventory/containers';
 import { Inv, registerInventorySlot } from '../inventory/slots';
 import { onPressE } from '../keypress/press-e';
 import { CAMPER_TYPES, allVehicles, vehicleById, type IvVehicle } from '../vehicles/vehicle';
+import { distance3 as dist } from '../../shared/math';
+import { Fraction } from '../../shared/fractions';
 
 /**
  * FRA-02 Paket b: Kokain-Küche im Camper (PressEEvent „Camper“, Inventory.cs/InventoryEvent Platz 7,
@@ -49,7 +51,6 @@ const AIR_FILTER = 228;
 /** Einstiegspunkt je Charakter (Ausgang, falls der Camper weg ist) */
 const entryPoint = new WeakMap<Character, Vec3>();
 
-const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 export function camperOf(c: Character): IvVehicle | undefined {
   if (!c.inCamper) return undefined;
@@ -130,7 +131,7 @@ export function cookOnce(v: IvVehicle, random: () => number = Math.random): bool
     const pos = v.position();
     for (const o of characters.values()) {
       if (!o.loaded || !isConnected(o.player)) continue;
-      if (!(o.fractionId === 3 || (o.fractionId === 2 && o.gtf))) continue;
+      if (!(o.fractionId === Fraction.FIB || (o.fractionId === Fraction.SAPD && o.gtf))) continue;
       if (o.player.distanceTo(pos) <= SMELL_RANGE) notify(o.player, 'yellow', 'Vorsicht', 'Es riecht hier komisch!', 15);
     }
   }
@@ -170,7 +171,7 @@ export function registerCamper(): void {
     release({ c, itemId, amount }) {
       const v = camperOf(c);
       if (!v) return 'abort';
-      if (c.fractionId === 2 && c.fracRank < 3) return 'abort';
+      if (c.fractionId === Fraction.SAPD && c.fracRank < 3) return 'abort';
       const have = v.camper!.amount(itemId);
       if (have <= 0) return 'abort';
       if (have - amount < 0) return 'fail';

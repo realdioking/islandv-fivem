@@ -21,6 +21,7 @@ import { onKeyChanged } from '../vehicles/keys';
 import { vehicleByEntity } from '../vehicles/vehicle';
 import { allHouses } from './houses';
 import { can, defineRights } from '../core/rights';
+import { dbNum as n } from '../core/db-values';
 
 const R = defineRights('Immobilien', {
   gotostorage: { label: '/gotostorage – zu einer Lagerhalle teleportieren', minRank: 1 },
@@ -108,7 +109,6 @@ const fractionSpinds = new Map<number, PersistentBag>();
 
 export const storageById = (id: number): Storage | undefined => storages.get(id);
 export const allStorages = () => storages.values();
-const n = (v: unknown, d = 0) => (v === null || v === undefined || Number.isNaN(Number(v)) ? d : Number(v));
 const dist = (p: IvPlayer, s: { x: number; y: number; z: number }) => p.distanceTo({ x: s.x, y: s.y, z: s.z });
 
 export function newStorage(r: Row): Storage {

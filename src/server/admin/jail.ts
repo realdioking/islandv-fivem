@@ -10,6 +10,7 @@ import { every } from '../core/timers';
 import { arg } from '../../shared/validation';
 import { toDbDateTime } from '../../shared/datetime';
 import { logAdmin } from './log';
+import { distance3 as dist } from '../../shared/math';
 
 /**
  * ADM-01 – Admin-Knast und Checkpoint-Prison (Logik). Die Chatbefehle stehen in `commands/jail.ts`.
@@ -36,7 +37,6 @@ export const CheckpointPrison = {
 } as const;
 
 
-const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 export const fullName = (c: Character) => `${c.firstname} ${c.lastname}`;
 const round4 = (n: number) => Math.round(n * 10_000) / 10_000;
 

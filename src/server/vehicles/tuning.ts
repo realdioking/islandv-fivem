@@ -20,6 +20,8 @@ import { onPressE } from '../keypress/press-e';
 import { onPressF10, registerPressF10 } from '../keypress/press-f10';
 import { despawnAndForget, vehicleByEntity, vehicleById, type IvVehicle } from './vehicle';
 import { can, defineRights } from '../core/rights';
+import { round2 as money } from '../../shared/math';
+import { Fraction } from '../../shared/fractions';
 
 const R = defineRights('Tuning', {
   tune: { label: '/tune – Tuning-Menü am eigenen Fahrzeug öffnen', minRank: 7 },
@@ -229,7 +231,6 @@ function showBill(payer: Character, title: string, accept: string, deny: string,
     payer.player.triggerEvent('window_show', 'Payment', JSON.stringify({ title, accept, acceptText: 'Bezahlen', deny, denyText: 'Ablehnen', input, val }));
   }, delay);
 }
-const money = (n: number) => Math.round(n * 100) / 100;
 
 /* ---------- Aufträge (Var.tuningPay, tuningNeonPay, tuningLightPay, carplatePay, Abmeldung) ---------- */
 interface Order {
@@ -571,7 +572,7 @@ async function updatePlate(v: IvVehicle, plate: string): Promise<void> {
 export async function changePlate(p: IvPlayer, c: Character, raw: string): Promise<void> {
   const s = sessions.get(c.accountId);
   const v = session(p, c, 'plate', false);
-  if (!v || !s || c.fractionId !== 4) return;
+  if (!v || !s || c.fractionId !== Fraction.DMV) return;
   const plate = raw.trim().toUpperCase();
   if (!PLATE_RE.test(plate)) {
     notify(p, 'red', 'KFZ System', 'Das Kennzeichen muss zwischen 1 und 8 Zeichen lang sein.');
@@ -622,7 +623,7 @@ async function acceptPlate(_p: IvPlayer, c: Character, vehId: number): Promise<v
 /* ---------- Abmelden (X-Menü, Fraktion 4) ---------- */
 const UNPLATE_PRICE = 1000;
 export async function requestUnplate(p: IvPlayer, c: Character, vehId: number): Promise<void> {
-  if (c.fractionId !== 4 || vehId < 1) return;
+  if (c.fractionId !== Fraction.DMV || vehId < 1) return;
   const v = vehicleById(vehId);
   if (!v || !v.exists() || p.distanceTo(v.position()) > 15 || v.plate === '') return;
   const payer = await ownerOnline(v);
@@ -833,7 +834,7 @@ export function registerTuning(): void {
 
   /* Kennzeichen (Item 211, Fraktion 4) */
   registerItemUse(211, (p, c) => {
-    if (c.fractionId !== 4) return;
+    if (c.fractionId !== Fraction.DMV) return;
     const ent = GetVehiclePedIsIn(p.ped, false);
     const v = ent ? vehicleByEntity(ent) : undefined;
     if (!v || v.engine || !c.inv.hasItem(211)) return;
@@ -842,7 +843,7 @@ export function registerTuning(): void {
     p.triggerEvent('mouse_set', true);
   });
   onClient('carplates_checkPlate', [arg.str(16)] as const, withChar((p, c, plate: string) => {
-    if (c.fractionId !== 4 || !sessions.has(c.accountId)) return;
+    if (c.fractionId !== Fraction.DMV || !sessions.has(c.accountId)) return;
     if (!plateTaken(plate.trim())) {
       p.triggerEvent('carplates_setPlateChecked');
       notify(p, 'green', 'KFZ System', 'Das Kennzeichen ist nicht vergeben!');
@@ -850,7 +851,7 @@ export function registerTuning(): void {
   }));
   onClient('carplates_sendPlateRequest', [], withChar((p, c) => {
     const s = sessions.get(c.accountId);
-    if (c.fractionId !== 4 || s?.kind !== 'plate') return;
+    if (c.fractionId !== Fraction.DMV || s?.kind !== 'plate') return;
     const plate = generatePlate();
     if (!plate) return notify(p, 'red', 'KFZ System', 'Das System konnte kein Kennzeichen ausgeben!');
     s.generated = plate;

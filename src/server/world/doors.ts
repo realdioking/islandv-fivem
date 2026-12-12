@@ -12,6 +12,9 @@ import { registerItemUse } from '../inventory/use/registry';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { onPressL, PressLOrder } from '../keypress/press-l';
 import { can, defineRights } from '../core/rights';
+import { distance3 as dist3 } from '../../shared/math';
+import { dbNum as n } from '../core/db-values';
+import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 
 const R = defineRights('Türen', {
   fractionDoors: { key: 'tueren.fraktion', label: 'Fraktionstüren auf-/abschließen (LSPD/FIB immer, übrige im Admindienst)', minRank: 5 },
@@ -33,7 +36,7 @@ const ITEM_LOCKPICK = 65;
 const ITEM_TORCH = 66;
 const LOCKPICK_RANGE = 1.5;
 const TORCH_RANGE = 2.5;
-const SECURITY_FRACTIONS = new Set([2, 3, 6, 7]);
+const SECURITY_FRACTIONS = new Set(STATE_FRACTIONS);
 const RELOCK_DOOR: Vec3 = { x: -2956.8687, y: 484.45926, z: 15.6753 };
 const RELOCK_MS = 60 * 60_000;
 
@@ -56,10 +59,8 @@ export interface Door {
 }
 
 const doors = new Map<number, Door>();
-const n = (v: unknown, d = 0) => (v === null || v === undefined || Number.isNaN(Number(v)) ? d : Number(v));
 const b = (v: unknown) => Boolean(n(v));
 const pos = (d: Door): Vec3 => ({ x: d.x, y: d.y, z: d.z });
-const dist3 = (a: Vec3, c: Vec3) => Math.hypot(a.x - c.x, a.y - c.y, a.z - c.z);
 
 export const doorById = (id: number) => doors.get(id);
 
@@ -128,8 +129,8 @@ export function canInteract(c: Character, p: IvPlayer, d: Door): boolean {
     return h.ownerCharacterId === c.characterId || h.keys.has(c.characterId);
   }
   if (d.fractionId === 99) return c.inv.hasItem(321) && c.fractionId === 12;
-  if (d.fractionId === 2) return c.fractionId === 2 || c.fractionId === 3 || c.fractionId === 6 || admin;
-  if (d.fractionId === 3) return c.fractionId === 3 || c.fractionId === 6 || admin;
+  if (d.fractionId === Fraction.SAPD) return c.fractionId === Fraction.SAPD || c.fractionId === Fraction.FIB || c.fractionId === Fraction.DOJ || admin;
+  if (d.fractionId === Fraction.FIB) return c.fractionId === Fraction.FIB || c.fractionId === Fraction.DOJ || admin;
   if (d.fractionId !== 0) return c.fractionId === d.fractionId || (admin && c.aduty);
   return false;
 }

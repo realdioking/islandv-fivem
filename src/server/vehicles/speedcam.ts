@@ -8,6 +8,7 @@ import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { world } from '../core/world';
 import { addCrime, speedTicketMail } from '../records';
+import { Fraction } from '../../shared/fractions';
 
 /**
  * VEH-06 Blitzer (Load/LoadSpeedCamera.cs, Objects/SpeedCamera.cs, RemoteEvent/SpeedCamera/SpeedCameraEvent.cs,
@@ -69,9 +70,9 @@ export async function speedShot(p: IvPlayer, c: Character, speed: number): Promi
   setTimeout(() => cooldown.delete(c.accountId), COOLDOWN_MS);
   if (c.duty) {
     for (const o of characters.values()) {
-      if ((o.fractionId !== 2 && o.fractionId !== 3) || o === c) continue;
-      const dept = o.fractionId === 2 ? 'San Andreas Police Department' : 'Federal Investigation Bureau';
-      notify(o.player, o.fractionId === 2 ? 'blue' : 'black', dept, `Der Beamte ${c.firstname} ${c.lastname} hätte geblitzt werden sollen! Geschwindigkeit: ${speed} Erlaubt: ${allowed}`);
+      if ((o.fractionId !== Fraction.SAPD && o.fractionId !== Fraction.FIB) || o === c) continue;
+      const dept = o.fractionId === Fraction.SAPD ? 'San Andreas Police Department' : 'Federal Investigation Bureau';
+      notify(o.player, o.fractionId === Fraction.SAPD ? 'blue' : 'black', dept, `Der Beamte ${c.firstname} ${c.lastname} hätte geblitzt werden sollen! Geschwindigkeit: ${speed} Erlaubt: ${allowed}`);
     }
     return;
   }

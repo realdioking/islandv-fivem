@@ -18,6 +18,8 @@ import { onPressL, PressLOrder } from '../keypress/press-l';
 import { openGarageWindow, setHouseGarages, type GarageVehicle, type SpawnPoint } from '../vehicles/garage';
 import { onKeyChanged, setHouseOwnerCheck } from '../vehicles/keys';
 import { can, defineRights } from '../core/rights';
+import { round2 } from '../../shared/math';
+import { dbNum as n } from '../core/db-values';
 
 const R = defineRights('Immobilien', {
   sethousegarage: { label: '/sethousegarage – Garage eines Hauses setzen', minRank: 6, roles: ['gamedesign'] },
@@ -120,10 +122,8 @@ export const houseById = (id: number): House | undefined => houses.get(id);
 export const allHouses = (): IterableIterator<House> => houses.values();
 export const interiorById = (id: number): Interior | undefined => interiors.get(id);
 
-const n = (v: unknown, d = 0) => (v === null || v === undefined || Number.isNaN(Number(v)) ? d : Number(v));
 const b = (v: unknown) => Boolean(Number(v));
 const dist = (p: IvPlayer, h: { x: number; y: number; z: number }) => p.distanceTo({ x: h.x, y: h.y, z: h.z });
-const round2 = (v: number) => Math.round(v * 100) / 100;
 
 export function newHouse(r: Row): House {
   return {

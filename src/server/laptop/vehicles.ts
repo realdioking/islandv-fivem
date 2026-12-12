@@ -2,6 +2,7 @@ import { characterOf, type Character } from '../character/character';
 import { db, type Row } from '../core/db';
 import { onClient } from '../core/events';
 import type { IvPlayer } from '../core/player';
+import { dbBool as bool } from '../core/db-values';
 
 /**
  * PLY-11 Laptop – Fahrzeuge (RemoteEvent/Laptop/Apps/LaptopVehiclesEvent.cs): eigene Fahrzeuge mit Garage.
@@ -16,7 +17,6 @@ export interface VehicleGarageData {
   garageName: string;
 }
 
-const bool = (v: unknown) => v === true || Number(v) === 1;
 
 export async function vehicleList(c: Character): Promise<VehicleGarageData[]> {
   const out: VehicleGarageData[] = [];

@@ -7,6 +7,7 @@ import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
 import { can, defineRights } from '../core/rights';
+import { STATE_AND_MEDIC_FRACTIONS } from '../../shared/fractions';
 
 const R = defineRights('Welt', {
   remobj: { label: '/remobj – platzierte Objekte in der Nähe entfernen', minRank: 6 },
@@ -31,7 +32,7 @@ interface Spec {
   fractions: ReadonlySet<number> | null;
   text: string;
 }
-const STATE_AND_MEDIC = new Set([1, 2, 3, 6, 7]);
+const STATE_AND_MEDIC = new Set(STATE_AND_MEDIC_FRACTIONS);
 export const PLACEABLES: Record<number, Spec> = {
   95: { model: 682373179, turn: false, lift: 0, fractions: STATE_AND_MEDIC, text: 'Du hast eine Absperrung platziert!' },
   236: { model: 1245865676, turn: false, lift: 0, fractions: STATE_AND_MEDIC, text: 'Du hast einen Pilon platziert!' },

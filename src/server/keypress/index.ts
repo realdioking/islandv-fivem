@@ -11,6 +11,7 @@ import { rpLabel } from '../character/lookup';
 import { setVoiceRange, voiceRangeOf } from './voice';
 import { pressE } from './press-e';
 import { can, defineRights } from '../core/rights';
+import { Fraction } from '../../shared/fractions';
 
 const R = defineRights('Admindienst', {
   f7Names: { label: 'F7 – Spielernamen anzeigen (unbewaffnet)', minRank: 5 },
@@ -126,10 +127,10 @@ export function registerKeypress(): void {
       }
       c.masked = !c.masked;
     };
-    if (c.fractionId === 1) {
+    if (c.fractionId === Fraction.SAMD) {
       if (c.duty) return;
       toggleMask();
-    } else if (c.fractionId === 2) {
+    } else if (c.fractionId === Fraction.SAPD) {
       if (c.duty) {
         if (c.gtf) toggleMask();
       } else toggleMask();

@@ -11,6 +11,8 @@ import { createWorldPed } from '../core/world-entities';
 import { itemDef } from '../inventory/catalog';
 import { onPressE } from '../keypress/press-e';
 import { fractionById, fractionTransaction } from './core';
+import { round2 } from '../../shared/math';
+import { Fraction } from '../../shared/fractions';
 
 /**
  * FRA-02 Paket a – Drogen-/Schwarzmarkthändler:
@@ -64,7 +66,7 @@ export const dealerCountOf = (fractionId: number) => [...dealers.values()].filte
 /** DealerItemHandler.GetCurrentDealerItemPrice: 00:00–15:59 nur 80 % */
 export function currentPrice(item: DealerItem, now = new Date()): number {
   const factor = now.getHours() < 16 ? 0.8 : 1.0;
-  return Math.round(item.basePrice * factor * 100) / 100;
+  return round2(item.basePrice * factor);
 }
 
 const same = (a: Vec3, b: Vec3) => Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01 && Math.abs(a.z - b.z) < 0.01;
@@ -215,22 +217,22 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
   const fromMain = Math.min(sold, c.inv.getItemAmount(itemId));
   if (fromMain > 0) c.inv.takeItem(itemId, fromMain);
   if (sold - fromMain > 0) c.inv.takeBackpackItem(itemId, sold - fromMain);
-  const price = Math.round(currentPrice(dealerItem) * sold * 100) / 100;
-  const money = Math.round(price * o.payoutShare * 100) / 100;
+  const price = round2(currentPrice(dealerItem) * sold);
+  const money = round2(price * o.payoutShare);
   c.handTransaction(`Verkauf von Item ${itemName(itemId)}(${itemId}) bei Dealer ${d.id} für $${money}`, money);
   notify(p, 'green', o.hint ? 'Verkäufer' : header, o.doneText(sold, money));
   const owner = d.owningFractionId > 0 ? fractionById(d.owningFractionId) : undefined;
   if (owner) {
     const share = price * o.ownerShare;
     await fractionTransaction(owner, 'Dealereinnahmen', share).catch((e) => log.error('Schutzgeld nicht gebucht', e));
-    if (o.ownFractionShare && o.hint) notify(p, 'green', 'Verkäufer', `Du hast $ ${String(Math.round(share * 100) / 100)} Schutzgeld abdrücken müssen!`); // Waffenankauf ohne Hinweis
+    if (o.ownFractionShare && o.hint) notify(p, 'green', 'Verkäufer', `Du hast $ ${String(round2(share))} Schutzgeld abdrücken müssen!`); // Waffenankauf ohne Hinweis
   }
   const own = o.ownFractionShare && c.fractionId !== 0 ? fractionById(c.fractionId) : undefined;
   if (own) await fractionTransaction(own, 'Dealereinnahmen', price * 0.01).catch((e) => log.error('Fraktionsanteil nicht gebucht', e));
   if (o.hint && Math.random() < 0.05) {
     hints.set(d.id, Date.now() + HINT_MS);
     for (const t of characters.values()) {
-      if (t.fractionId === 3 && t.duty && isConnected(t.player)) notify(t.player, 'red', 'FIB', `Ein anonymer Tipp deutet auf ${o.hint} hin. Nutze /findhint (30s)!`);
+      if (t.fractionId === Fraction.FIB && t.duty && isConnected(t.player)) notify(t.player, 'red', 'FIB', `Ein anonymer Tipp deutet auf ${o.hint} hin. Nutze /findhint (30s)!`);
     }
   }
 }
@@ -246,14 +248,14 @@ export async function processItemSale(c: Character, itemId: number, hint: string
     ownerShare: 0.05,
     ownFractionShare: true,
     hint,
-    doneText: (n, money) => `Du hast ${n}x${itemName(itemId)} für $ ${String(Math.round(money * 100) / 100)} verkauft!`,
+    doneText: (n, money) => `Du hast ${n}x${itemName(itemId)} für $ ${String(round2(money))} verkauft!`,
   });
 }
 
 /** /findhint */
 export function findHint(c: Character, now = Date.now(), random: () => number = Math.random): void {
   const p = c.player;
-  if (c.fractionId !== 3 || !c.duty) {
+  if (c.fractionId !== Fraction.FIB || !c.duty) {
     notify(p, 'red', 'Fehler', 'Diesen Befehl dürfen nur Polizeibeamte im Dienst nutzen.');
     return;
   }

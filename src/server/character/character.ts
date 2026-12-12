@@ -6,6 +6,7 @@ import { CharacterInventory } from '../inventory/character-inventory';
 import { CharacterWeapons } from '../weapons/character-weapons';
 import { PoliceInformation } from '../police/information';
 import type { IvPlayer, Vec3 } from '../core/player';
+import { dbBool as bool } from '../core/db-values';
 
 /**
  * Port des Kerns von Handler/Characters/CharacterHandler.cs (Felder, Laden, Speichern, Geld).
@@ -13,7 +14,6 @@ import type { IvPlayer, Vec3 } from '../core/player';
  * (siehe docs/STATUS.md) und hängen sich über hooks.characterLoaded ein.
  */
 
-const bool = (v: unknown): boolean => v === true || Number(v) === 1;
 const num = (v: unknown, fallback: number): number => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? fallback : Number(v));
 const str = (v: unknown, fallback: string): string => (v === null || v === undefined ? fallback : String(v));
 const date = (v: unknown): Date | null => parseDbDate(v);

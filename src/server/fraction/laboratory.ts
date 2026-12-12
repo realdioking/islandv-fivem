@@ -14,6 +14,8 @@ import { Inv, registerInventorySlot, type MoveContext, type ReleaseResult } from
 import { interceptItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
 import { onPressL, PressLOrder } from '../keypress/press-l';
+import { distance3 as dist } from '../../shared/math';
+import { Fraction } from '../../shared/fractions';
 
 /**
  * FRA-02 Paket c: Fraktionslabore (Handler/Fraction/FractionLaboratoryHandler.cs, Load/LoadFractionLaboratory.cs,
@@ -74,7 +76,6 @@ export const labById = (id: number) => labs.get(id);
 export const lootOf = (labId: number) => lootPool.get(labId);
 export const labBagOf = (c: Character) => labBags.get(c.characterId);
 const bucketOf = (lab: Lab) => LAB_BUCKET_BASE + lab.fractionId;
-const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const n = (v: unknown) => Number(v ?? 0);
 
 export async function loadLaboratories(q: Queryable = db()): Promise<void> {
@@ -191,7 +192,7 @@ export function torchAtLab(p: IvPlayer, c: Character, now = new Date()): boolean
       notify(p, 'red', 'Labor', 'Dieses Labor kann gerade nicht angegriffen werden (Cooldown oder bereits aufgebrochen).');
     return false;
   }
-  if (!((c.fractionId === 2 || c.fractionId === 3 || c.fractionId >= 11) && c.fracRank >= 7)) {
+  if (!((c.fractionId === Fraction.SAPD || c.fractionId === Fraction.FIB || c.fractionId >= 11) && c.fracRank >= 7)) {
     notify(p, 'red', 'Labor', 'Du hast keine Berechtigung, ein Labor anzugreifen!');
     return true;
   }

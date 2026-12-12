@@ -10,6 +10,7 @@ import { every } from '../core/timers';
 import { db } from '../core/db';
 import { onCallVoice } from '../phone/calls';
 import { can, defineRights } from '../core/rights';
+import { Fraction, STATE_AND_MEDIC_FRACTIONS, STATE_FRACTIONS } from '../../shared/fractions';
 
 const R = defineRights('Funk', {
   adminChannel: { label: 'Admin-Funkkanal betreten', minRank: 3 },
@@ -45,11 +46,11 @@ const RADIO_SYNC_MS = 1000;
 export function channelAllowed(c: Pick<Character, 'duty' | 'fractionId' | 'fracRank' | 'specialduty'>, ch: number): boolean {
   const { duty, fractionId, fracRank, specialduty } = c;
   if (fractionId > 0 && ch >= fractionId * 1000 && ch <= fractionId * 1000 + 10) return true;
-  if ((ch >= 100 && ch <= 110) || ch === 911) return [1, 2, 3, 6, 7].includes(fractionId) && duty;
+  if ((ch >= 100 && ch <= 110) || ch === 911) return STATE_AND_MEDIC_FRACTIONS.includes(fractionId) && duty;
   if (ch >= 990 && ch <= 999) return specialduty;
   const stateNets = [1000, 2000, 6000, 7000].some((b) => ch >= b && ch <= b + 10);
-  if (stateNets && fractionId === 3 && duty) return true;
-  if (stateNets && ((([2, 3, 6, 7].includes(fractionId) && fracRank >= 10) || specialduty))) return true;
+  if (stateNets && fractionId === Fraction.FIB && duty) return true;
+  if (stateNets && (((STATE_FRACTIONS.includes(fractionId) && fracRank >= 10) || specialduty))) return true;
   // Kanal im Bereich einer (anderen) Fraktion: gesperrt; sonst frei
   const f = Math.floor(ch / 1000);
   if (f >= 1 && ch % 1000 <= 10) return false;

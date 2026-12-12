@@ -12,6 +12,7 @@ import { every } from '../core/timers';
 import { setVoiceRange } from '../keypress/voice';
 import { findParagraph } from '../laptop/akte';
 import { fractionBankTransaction } from './bank';
+import { STATE_FRACTIONS } from '../../shared/fractions';
 
 /**
  * FRA-04 Gefängnis (Strafvollzug durch den Staat):
@@ -30,7 +31,6 @@ import { fractionBankTransaction } from './bank';
  * - SQL parametrisiert; Straftaten liegen im Port nur in `character_crime` (siehe laptop/akte.ts).
  */
 const log = createLogger('prison');
-const STATE_FRACTIONS = new Set([2, 3, 6, 7]);
 const CELL_DOOR_RANGE = 1.5;
 const PRISONER_RANGE = 5;
 const ITEM_PRISON_PHONE = 234;
@@ -102,7 +102,7 @@ export async function sentenceOf(characterId: number): Promise<{ minutes: number
 /** menu_ped_put_in_cell */
 export async function putInCell(c: Character, t: Character): Promise<void> {
   const p = c.player;
-  if (!STATE_FRACTIONS.has(c.fractionId)) return;
+  if (!STATE_FRACTIONS.includes(c.fractionId)) return;
   let cell: Cell | undefined;
   for (const x of cells.values()) {
     if (p.distanceTo(x.outside) <= CELL_DOOR_RANGE) {

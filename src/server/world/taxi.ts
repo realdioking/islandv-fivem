@@ -6,6 +6,7 @@ import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { onPressE } from '../keypress/press-e';
 import { allTaxiCalls, taxiDrivers } from '../phone/service';
+import { distance3 as d3 } from '../../shared/math';
 
 /**
  * WRL-06 Taxi (RemoteEvent/Taxi/TaxiEvent.cs, Handler/Service/TaxiDriverHandler.cs, PressEEvent „taxizentrale“).
@@ -29,7 +30,6 @@ const CENTER_RANGE = 2.4;
 /** Fenster bleibt offen, während der Spieler sich leicht bewegt */
 const WINDOW_RANGE = 6;
 
-const d3 = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 export function pressETaxi(p: IvPlayer, c: Character): boolean {
   if (c.jobId !== TAXI_JOB || d3(p.position, TAXI_CENTER) > CENTER_RANGE) return false;

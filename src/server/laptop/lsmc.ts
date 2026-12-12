@@ -7,6 +7,7 @@ import type { IvPlayer } from '../core/player';
 import { medicCallById, medicCalls, removeMedicCall } from '../death/medic-calls';
 import { registerLaptopInvites } from './invites';
 import { RUNDMELDUNG_MAX_TEXT, sendNotification } from './rundmeldung';
+import { Fraction } from '../../shared/fractions';
 import {
   DENIED,
   LEAD_RANK,
@@ -48,7 +49,7 @@ const hasCallAccess = (c: Character) => c.fractionId === LSMC || (c.fmedic && FM
 /** laptop_lsmc_homeActive: SAMD, oder FIB/DOJ ab Rang 10 */
 export function lsmcHome(p: IvPlayer, c: Character): void {
   const own = c.fractionId === LSMC;
-  const cross = (c.fractionId === 3 || c.fractionId === 6) && c.fracRank >= LEAD_RANK;
+  const cross = (c.fractionId === Fraction.FIB || c.fractionId === Fraction.DOJ) && c.fracRank >= LEAD_RANK;
   if (!own && !cross) return;
   p.triggerEvent('laptop_lsmc_setHomeActiveData', JSON.stringify(fractionOverview(LSMC)));
 }
@@ -105,7 +106,7 @@ export async function addEhk(p: IvPlayer, c: Character, playerName: string): Pro
 /** laptop_lsmc_manageActive: SAMD, oder FIB ab Rang 10 */
 export async function lsmcManage(p: IvPlayer, c: Character): Promise<void> {
   const own = c.fractionId === LSMC;
-  const fib = c.fractionId === 3 && c.fracRank >= LEAD_RANK;
+  const fib = c.fractionId === Fraction.FIB && c.fracRank >= LEAD_RANK;
   if (!own && !fib) return;
   p.triggerEvent('laptop_lsmc_setManageActive', JSON.stringify(await fractionMemberList(c, LSMC)));
 }

@@ -14,6 +14,7 @@ import { allOilPumps, allStations, oilPumpById, stationById } from '../vehicles/
 import { tuningStores } from '../vehicles/tuning';
 import { barberById, tattooShopById } from '../appearance/studios';
 import { businessBankDebit, businessBankTransaction, businessInfo } from './bank';
+import { round2 } from '../../shared/math';
 
 /**
  * ECO-05 Business (Spezifikation docs/specs/ECO-05-business.md). Quellen: CreateCompanyEvent.cs, CompanyEvent.cs,
@@ -269,8 +270,7 @@ export async function updateFuelPrice(p: IvPlayer, c: Character, id: number, ben
   if (!(await controlAllowed(p, c))) return;
   const s = stationById(id);
   if (!s || s.ownerBusinessId !== c.businessId) return;
-  const r2 = (v: number) => Math.round(v * 100) / 100;
-  [s.benzin, s.diesel, s.electro, s.kerosin] = [r2(benzin), r2(diesel), r2(electro), r2(kerosin)];
+  [s.benzin, s.diesel, s.electro, s.kerosin] = [round2(benzin), round2(diesel), round2(electro), round2(kerosin)];
   await db().execute('UPDATE `fuelstation` SET `benzin` = ?, `diesel` = ?, `electro` = ?, `kersoin` = ? WHERE `id` = ?', [s.benzin, s.diesel, s.electro, s.kerosin, id]);
   notify(p, 'yellow', 'Tankstelle', 'Du hast den Preis geändert!');
 }
@@ -437,7 +437,7 @@ export async function setWaretyPrice(p: IvPlayer, c: Character, data: string, sh
   if (!Array.isArray(list)) return;
   for (const e of list as { id?: unknown; price?: unknown }[]) {
     const id = Number(e?.id);
-    const price = Math.round(Number(e?.price) * 100) / 100;
+    const price = round2(Number(e?.price));
     const d = itemDef(id);
     const si = s.items.get(id);
     if (!d || !si || !Number.isFinite(price)) continue;

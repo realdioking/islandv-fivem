@@ -14,6 +14,7 @@ import { weaponHash } from '../weapons/hashes';
 import { gangwar as weaponGangwar } from '../weapons/index';
 import { firstInteractionOf, fractionById, isInGangwar, memberAmount, setEnterGangwarAction } from './core';
 import { allDealers, dealerById, dealerCountOf, setLastAttack, type Dealer } from './drug-dealer';
+import { distance3 as d3 } from '../../shared/math';
 
 /**
  * FRA-02 Paket d: Gangwar – Dealer-Erpressung und Laden-Schutzgeld (RemoteEvent/Keypress/PressF10Event.cs,
@@ -96,7 +97,6 @@ export const dealerFights = new Map<string, DealerFight>();
 /** Laufzeit-Sperre der Dealer nach einem Kampf (Bestand: allowFight erst nach Neustart neu berechnet) */
 const dealerFoughtAt = new Map<number, number>();
 
-const d3 = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const n = (v: unknown, fb = 0) => (Number.isFinite(Number(v)) ? Number(v) : fb);
 export const fightBucket = (id: number) => GANGWAR_BUCKET_BASE + id;
 const members = (fractionId: number) => [...characters.values()].filter((c) => c.fractionId === fractionId && isConnected(c.player));

@@ -10,6 +10,7 @@ import { createWorldPed } from '../core/world-entities';
 import { onPressE } from '../keypress/press-e';
 import { spawnType } from '../vehicles/model-type';
 import { addSpecialVehicle, removeSpecialVehicle, specialVehicleOf } from '../vehicles/special';
+import { distance3 as dist } from '../../shared/math';
 
 /**
  * ECO-06 Nebenjobs (Load/LoadJobs.cs, Handler/Jobs/JobsHandler.cs, RemoteEvent/Jobs/JobEvent.cs,
@@ -79,7 +80,6 @@ const currentPoint = new Map<number, Vec3>(); // Account → Punkt
 const inProgress = new Set<number>();
 
 const n = (v: unknown) => Number(v ?? 0);
-const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const asArr = (v: Vec3) => [v.x, v.y, v.z];
 
 export async function loadJobs(q: Queryable = db()): Promise<void> {

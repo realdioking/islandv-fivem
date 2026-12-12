@@ -14,6 +14,7 @@ import { findParagraph } from './akte';
 import { registerLaptopInvites } from './invites';
 import { searchVehicle } from './kennzeichen';
 import * as rund from './rundmeldung';
+import { Fraction, PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
 import {
   FIB,
   LEAD_RANK,
@@ -70,7 +71,7 @@ import {
 const ID = arg.int(0, 2_147_483_647);
 const DENIED = 'Du bist dazu nicht berechtigt!';
 /** Staatsfraktionen mit Suspendierungs-Funktion in der App */
-const SUSPENDABLE = new Set([1, 2, 3, 4, 6, 7]);
+const SUSPENDABLE = new Set(PUBLIC_SERVICE_FRACTIONS);
 const LOCATE_COOLDOWN_MS = 60_000;
 const PHONE_ITEM = 4;
 
@@ -93,7 +94,7 @@ const onlineByCharacterId = (id: number) => [...characters.values()].find((c) =>
 /** laptop_fib_fibhomeActive: FIB oder Leitung (10+) von LSPD/DOJ/Army; die Beamtenliste nur für das FIB. null = kein Zugriff */
 export function fibOverview(c: Character): OverviewData | null {
   const own = c.fractionId === FIB;
-  const cross = (c.fractionId === LSPD || c.fractionId === 6 || c.fractionId === 7) && c.fracRank >= LEAD_RANK;
+  const cross = (c.fractionId === LSPD || c.fractionId === Fraction.DOJ || c.fractionId === Fraction.ARMY) && c.fracRank >= LEAD_RANK;
   if (!own && !cross) return null;
   const officers: MemberData[] = [];
   let duty = 0;

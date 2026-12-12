@@ -31,6 +31,7 @@ export function allowTemporaryWeapon(fn: (c: Character, name: string) => boolean
 const isTemporaryWeapon = (c: Character, name: string) => temporaryWeapons.some((fn) => fn(c, name));
 import { packEntry } from './pack';
 import { can, defineRights } from '../core/rights';
+import { STATE_FRACTIONS } from '../../shared/fractions';
 
 const R = defineRights('Waffen', {
   forbiddenWeapons: { label: 'Verbotene Waffen führen (keine Entfernung, kein Bann)', minRank: 8 },
@@ -46,7 +47,6 @@ const R = defineRights('Waffen', {
  */
 const log = createLogger('weapons');
 
-const STATE_FRACTIONS = new Set([2, 3, 6, 7]);
 const WEAPON_CHECK_MS = 2000;
 
 const tooLaggy = (p: IvPlayer, limit: number) => GetPlayerPing(String(p.id)) > limit;
@@ -193,7 +193,7 @@ export async function removeGuns(c: Character, target: Character, random: () => 
     return;
   }
   if (!(target.cuffed || target.policeCuffed || target.dead)) return;
-  if (STATE_FRACTIONS.has(c.fractionId)) {
+  if (STATE_FRACTIONS.includes(c.fractionId)) {
     if (target.deathTime === 0 && target.dead) {
       notify(p, 'brown', 'Waffen', 'Die Person ist bereits verstorben!');
       return;
@@ -205,7 +205,7 @@ export async function removeGuns(c: Character, target: Character, random: () => 
       if (Math.floor(random() * 99) + 1 > 50) await addFractionItem(2, item, 1);
     }
   } else if (c.fractionId >= 11) {
-    if (!STATE_FRACTIONS.has(target.fractionId)) return;
+    if (!STATE_FRACTIONS.includes(target.fractionId)) return;
   } else return;
   await target.weapons.removeAll(db());
   notify(p, 'brown', 'Waffen', 'Die Waffen wurden entfernt!');

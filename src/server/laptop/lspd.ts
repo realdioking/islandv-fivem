@@ -16,6 +16,7 @@ import type { MemberListData } from './darknet';
 import { registerLaptopInvites, sendFractionInvite } from './invites';
 import { searchVehicle } from './kennzeichen';
 import * as rund from './rundmeldung';
+import { Fraction } from '../../shared/fractions';
 
 /**
  * PLY-11 Laptop – LSPD/SAPD (RemoteEvent/Laptop/Apps/LaptopLSPDEvent.cs).
@@ -548,7 +549,7 @@ export function lspdOverview(c: Character): OverviewData {
   let duty = 0;
   let specialduty = 0;
   let offduty = 0;
-  const allowed = c.fractionId === LSPD || ((c.fractionId === FIB || c.fractionId === 6 || c.fractionId === 7) && c.fracRank >= LEAD_RANK);
+  const allowed = c.fractionId === LSPD || ((c.fractionId === FIB || c.fractionId === Fraction.DOJ || c.fractionId === Fraction.ARMY) && c.fracRank >= LEAD_RANK);
   if (allowed) {
     for (const t of characters.values()) {
       if (!t.aduty && !t.specialduty && t.fractionId === LSPD) {

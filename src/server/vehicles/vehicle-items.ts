@@ -6,6 +6,7 @@ import type { IvPlayer } from '../core/player';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { registerItemUse } from '../inventory/use/registry';
 import { allVehicles, vehicleByEntity, type IvVehicle } from './vehicle';
+import { Fraction } from '../../shared/fractions';
 
 /**
  * Fahrzeug-Items: Reparaturkasten 2 / Beamten-Reparaturkasten 366, Kanister 62 (ItemConsumable.cs:93/162/420),
@@ -165,7 +166,7 @@ async function setSender(v: IvVehicle, on: boolean): Promise<void> {
 
 /** Item 227 Peilsender (FIB): nächstes Fahrzeug in 5 m */
 export function useTracker(p: IvPlayer, c: Character): boolean {
-  if (c.fractionId !== 3) return false;
+  if (c.fractionId !== Fraction.FIB) return false;
   const v = nearest(p, SENDER_RANGE);
   if (!v || !canStartUse(c)) return false;
   p.triggerEvent('player_freeze', true);

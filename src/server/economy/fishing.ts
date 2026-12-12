@@ -9,6 +9,7 @@ import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { every } from '../core/timers';
 import { itemDef } from '../inventory/catalog';
 import { onPressE } from '../keypress/press-e';
+import { distance3 as dist } from '../../shared/math';
 
 /**
  * ECO-06 Angeln (FishingEvent.cs, PressEEvent „Fischen“, SaveThreads.startFisingTimer, LoadFishingPositions.cs).
@@ -50,7 +51,6 @@ const fishing = new Map<number, FishState>(); // Account
 let biteSeq = 0;
 
 const n = (v: unknown) => Number(v ?? 0);
-const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const inVehicle = (p: IvPlayer) => GetVehiclePedIsIn(p.ped, false) !== 0;
 /** Random.Next(a, b) – b exklusiv */
 const next = (a: number, b: number, random: () => number) => a + Math.floor(random() * (b - a));

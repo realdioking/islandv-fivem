@@ -15,6 +15,8 @@ import { registerLaptopInvites, sendFractionInvite } from './invites';
 import { searchVehicle } from './kennzeichen';
 import { prisonList } from './lspd';
 import * as rundmeldung from './rundmeldung';
+import { dbNum as n, dbBool as bool } from '../core/db-values';
+import { Fraction } from '../../shared/fractions';
 
 /**
  * PLY-11 Laptop – gemeinsame Logik der Staatsfraktions-Apps GOV/DOJ (LaptopDojEvent.cs, Präfix "GOVERMENT",
@@ -74,8 +76,6 @@ export interface StateAppConfig {
 }
 
 const fullName = (c: { firstname: string; lastname: string }) => `${c.firstname} ${c.lastname}`;
-const n = (v: unknown) => (v === null || v === undefined || Number.isNaN(Number(v)) ? 0 : Number(v));
-const bool = (v: unknown) => v === true || Number(v) === 1;
 const pad = (x: number) => String(x).padStart(2, '0');
 
 /** DateTime.ToString("dd-MM-yyyy HH:mm:ss") */
@@ -197,7 +197,7 @@ export function createStateApp(cfg: StateAppConfig) {
     };
   }
   async function manageActive(p: IvPlayer, c: Character): Promise<void> {
-    const allowed = c.fractionId === F || (c.fractionId === 3 && c.fracRank >= LEAD_RANK);
+    const allowed = c.fractionId === F || (c.fractionId === Fraction.FIB && c.fracRank >= LEAD_RANK);
     if (!allowed) return;
     p.triggerEvent(ev('setManageActive'), JSON.stringify(await manageData(c)));
   }

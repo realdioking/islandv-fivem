@@ -10,6 +10,8 @@ import { addAmmoEvidence, evidenceOf, setEvidenceFingerprint } from '../inventor
 import { registerItemUse } from '../inventory/use/registry';
 import { playAnimation } from '../character/animation';
 import { onPressE } from '../keypress/press-e';
+import { distance3 as dist } from '../../shared/math';
+import { STATE_FRACTIONS } from '../../shared/fractions';
 
 /**
  * Beweismittel-Kette Munition (Handler/Elements/AmmunitionDropHandler.cs, RemoteEvent/AmmunitionEvaluationEvent.cs,
@@ -17,8 +19,7 @@ import { onPressE } from '../keypress/press-e';
  *   Patrone am Boden (beim Tod, PLY-02 ruft dropAmmunition) → Plastiktüte 374 → Beweis 375 → Auswertungsstelle
  *   → Minigame → Fingerabdruck des Täters, falls dieser per Kit 373 erfasst wurde.
  */
-const STATE_FRACTIONS = new Set([2, 3, 6, 7]);
-const isState = (c: Character) => STATE_FRACTIONS.has(c.fractionId);
+const isState = (c: Character) => STATE_FRACTIONS.includes(c.fractionId);
 
 export const ITEM_FINGERPRINT_KIT = 373;
 export const ITEM_PLASTIC_BAG = 374;
@@ -53,7 +54,6 @@ export function ammunitionDrops(): readonly AmmunitionDrop[] {
   return drops;
 }
 
-const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /** Nächste Patrone im Umkreis von 2,5 m (Prop liegt 0,95 m tiefer) */
 function nearestDrop(p: { x: number; y: number; z: number }): number {

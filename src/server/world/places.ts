@@ -8,6 +8,7 @@ import type { IvPlayer, Vec3 } from '../core/player';
 import { addBlip, createWorldObject } from '../core/world-entities';
 import { onPressE } from '../keypress/press-e';
 import { onPressL, PressLOrder } from '../keypress/press-l';
+import { dbNum as n } from '../core/db-values';
 
 /**
  * WRL-03 Jumppoints, Jumppoints mit IPL, Blips, Map-Objekte und Peds
@@ -52,7 +53,6 @@ export interface WorldPed {
 let jumpPoints: JumpPoint[] = [];
 let iplPoints: IplJumpPoint[] = [];
 let peds: WorldPed[] = [];
-const n = (v: unknown, d = 0) => (v === null || v === undefined || Number.isNaN(Number(v)) ? d : Number(v));
 const v3 = (x: unknown, y: unknown, z: unknown): Vec3 => ({ x: n(x), y: n(y), z: n(z) });
 
 export const jumpPointList = () => jumpPoints;

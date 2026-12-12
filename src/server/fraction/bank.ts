@@ -1,16 +1,31 @@
 import { db } from '../core/db';
 import { createLogger } from '../core/logger';
-import { mirrorFractionMoney } from './core';
 
 /**
- * FractionHandler.bankTransaction(amount): atomar in der Datenbank buchen und das geladene Fraktionsobjekt (FRA-01)
- * nachziehen. Der Bestand hielt das Geld nur im Speicher und schrieb den absoluten Betrag zurück.
+ * Einzige Stelle, die Fraktionsgeld bucht (Phase 1c: vorher buchten `fraction/core.ts` und diese Datei getrennt).
+ * Atomar in der Datenbank (`money = ROUND(money + ?, 2)`) und danach das geladene Fraktionsobjekt nachziehen (FRA-01).
+ * Der Bestand hielt das Geld nur im Speicher und schrieb den absoluten Betrag zurück.
+ *
+ * Das Nachziehen meldet `fraction/core.ts` per `setFractionMoneyMirror` an – so hängt diese Datei nicht von core ab
+ * (löst den Import-Zyklus fraction/bank → fraction/core → housing/houses → vehicles/garage → fraction/bank).
  */
 const log = createLogger('fraction:bank');
 
-export async function fractionBankTransaction(fractionId: number, amount: number): Promise<void> {
+let mirror: ((fractionId: number, amount: number) => void) | undefined;
+export function setFractionMoneyMirror(fn: (fractionId: number, amount: number) => void): void {
+  mirror = fn;
+}
+
+/** Bucht den Betrag; false, wenn es die Fraktion nicht gibt */
+export async function bookFractionMoney(fractionId: number, amount: number): Promise<boolean> {
   if (!Number.isFinite(amount)) throw new RangeError('Ungültiger Betrag');
   const res = await db().execute('UPDATE `fraction` SET `money` = ROUND(`money` + ?, 2) WHERE `id` = ?', [amount, fractionId]);
-  if (res.affectedRows > 0) mirrorFractionMoney(fractionId, amount);
-  if (res.affectedRows === 0) log.warn(`Fraktion ${fractionId} nicht gefunden – Buchung ${amount} verworfen`);
+  if (res.affectedRows === 0) return false;
+  mirror?.(fractionId, amount);
+  return true;
+}
+
+/** FractionHandler.bankTransaction(amount) – ohne Eintrag in log_fraction_money (wie im Bestand) */
+export async function fractionBankTransaction(fractionId: number, amount: number): Promise<void> {
+  if (!(await bookFractionMoney(fractionId, amount))) log.warn(`Fraktion ${fractionId} nicht gefunden – Buchung ${amount} verworfen`);
 }

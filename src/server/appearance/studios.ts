@@ -13,6 +13,8 @@ import { players, type IvPlayer, type Vec3 } from '../core/player';
 import { addBlip } from '../core/world-entities';
 import { requestPayment } from '../economy/payment';
 import { onPressE } from '../keypress/press-e';
+import { dbNum as n } from '../core/db-values';
+import { round2 } from '../../shared/math';
 
 /**
  * WRL-05 Friseur und Tattoostudio (Handler/Barber, Handler/Tattoo, Load/LoadBarber.cs, LoadTattoo.cs,
@@ -83,7 +85,6 @@ const barbers = new Map<number, Barber>();
 const tattooShops = new Map<number, TattooShop>();
 /** angebotene Tattoos (Sammlung:Overlay) für die Vorschau */
 const knownTattoos = new Set<string>();
-const n = (v: unknown, d = 0) => (v === null || v === undefined || Number.isNaN(Number(v)) ? d : Number(v));
 const pos = (s: { x: number; y: number; z: number }): Vec3 => ({ x: s.x, y: s.y, z: s.z });
 const tattooKey = (collection: number, overlay: number) => `${collection >>> 0}:${overlay >>> 0}`;
 
@@ -221,7 +222,7 @@ export function barberPrice(c: Character, b: Barber, sel: BarberSelection): numb
     pick(1, sel.hair, c.skin.cloth[2]?.drawable ?? 0) &&
     pick(2, sel.eyebrow?.index ?? null, c.skin.headOverlay[2]?.index ?? 0) &&
     pick(3, sel.beard?.index ?? null, c.skin.headOverlay[1]?.index ?? 0);
-  return ok ? Math.round(price * 100) / 100 : undefined;
+  return ok ? round2(price) : undefined;
 }
 
 export function completeBarber(p: IvPlayer, c: Character): void {

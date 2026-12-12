@@ -7,6 +7,8 @@ import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { registerItemUse } from '../inventory/use/registry';
 import { forgetLastHit } from '../weapons/damage';
 import { removeMedicCallsOf } from './medic-calls';
+import { round2 } from '../../shared/math';
+import { Fraction, STATE_AND_MEDIC_FRACTIONS } from '../../shared/fractions';
 
 /**
  * Einsatz-Items aus Objects/Items/ItemTools.cs: Defibrilator 7 (47), Kochsalzlösung 125 (959), Alkoholtest 126 (1024).
@@ -23,7 +25,7 @@ import { removeMedicCallsOf } from './medic-calls';
  */
 const DEFI_RANGE = 2;
 const CLOSE_RANGE = 0.8;
-const STATE_AND_MEDIC = new Set([1, 2, 3, 6, 7]);
+const STATE_AND_MEDIC = new Set(STATE_AND_MEDIC_FRACTIONS);
 
 function closest(p: IvPlayer, range: number, filter: (t: Character) => boolean = () => true): Character | undefined {
   for (const t of characters.values()) {
@@ -35,7 +37,7 @@ function closest(p: IvPlayer, range: number, filter: (t: Character) => boolean =
 
 /** Item 7: LSMC ab Rang 11 im Dienst belebt eine tote (nicht verstorbene) Person in 2 m */
 export function useDefibrillator(p: IvPlayer, c: Character): boolean {
-  if (!(c.fractionId === 1 && c.fracRank >= 11 && c.duty)) return false;
+  if (!(c.fractionId === Fraction.SAMD && c.fracRank >= 11 && c.duty)) return false;
   const t = closest(p, DEFI_RANGE, (x) => x.dead && !x.respawn);
   if (!t || !canStartUse(c)) return false;
   startTimedUse(c, 7, {
@@ -74,7 +76,7 @@ export function useDefibrillator(p: IvPlayer, c: Character): boolean {
 
 /** Item 125: LSMC legt einer Person (0,8 m, ab 0,4 Promille) eine Kochsalzlösung – nach 60 s −0,8 Promille */
 export function useSaline(p: IvPlayer, c: Character): boolean {
-  if (c.fractionId !== 1) return false;
+  if (c.fractionId !== Fraction.SAMD) return false;
   const t = closest(p, CLOSE_RANGE);
   if (!t) {
     notify(p, 'red', 'Medizin', 'Es ist niemand in der Nähe!');
@@ -127,7 +129,7 @@ export function useAlcoholTest(p: IvPlayer, c: Character): boolean {
     if (!isConnected(p) || c.task !== task || c.dead || p.health <= 0) return;
     p.triggerEvent('progress_visible', false);
     if (isConnected(tp)) tp.triggerEvent('progress_visible', false);
-    notify(p, 'yellow', 'Alkoholtest', `Die Person hat einen Alkoholpegel von ${Math.round(t.drunkLevel * 100) / 100} Promille!`);
+    notify(p, 'yellow', 'Alkoholtest', `Die Person hat einen Alkoholpegel von ${round2(t.drunkLevel)} Promille!`);
   }, 5000);
   return true;
 }

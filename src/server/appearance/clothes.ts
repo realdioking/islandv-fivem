@@ -13,6 +13,8 @@ import { world } from '../core/world';
 import { addBlip } from '../core/world-entities';
 import { requestPayment } from '../economy/payment';
 import { onPressE } from '../keypress/press-e';
+import { dbNum as n } from '../core/db-values';
+import { round2 } from '../../shared/math';
 
 /**
  * WRL-05 Kleidung: Kleidungsläden, Umkleiden mit Outfits, Kleidungsmenü (Handler/ClothShop, Handler/ClothChange,
@@ -78,7 +80,6 @@ const outfits = new Map<number, { items: Map<number, Outfit>; names: Map<number,
 const menuState = new WeakMap<Character, { hat: boolean; glasses: boolean; top: boolean; legs: boolean; boots: boolean; vest: boolean; busy: boolean }>();
 
 const OPEN_SHOP = 'clothShopOpen';
-const n = (v: unknown, d = 0) => (v === null || v === undefined || Number.isNaN(Number(v)) ? d : Number(v));
 const b = (v: unknown) => Boolean(n(v));
 const pos = (s: { x: number; y: number; z: number }): Vec3 => ({ x: s.x, y: s.y, z: s.z });
 
@@ -204,7 +205,7 @@ export async function buyClothes(p: IvPlayer, c: Character, ids: number[]): Prom
     if (item && !have.has(id)) buy.push(item);
   }
   if (buy.length === 0) return notify(p, 'red', 'Kleidungsladen', 'Du hast bereits alle ausgesuchten Kleidungsstücke!');
-  const total = Math.round(buy.reduce((sum, x) => sum + x.price, 0) * 100) / 100;
+  const total = round2(buy.reduce((sum, x) => sum + x.price, 0));
   requestPayment(c, 'Kleidungsladen', `Kleidungskauf (${buy.length} Kleidungsstücke)`, total, async (pc) => {
     for (const item of buy) await db().execute('INSERT IGNORE INTO `character_owngoods` (`character_id`, `cloth_itemid`) VALUES (?, ?)', [pc.characterId, item.id]);
     await loadOwnedCloth(pc);

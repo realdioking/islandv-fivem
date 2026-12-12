@@ -16,6 +16,7 @@ import { onPressE } from '../keypress/press-e';
 import { carriedBy, startCarry, stopCarryKey, stopCarryOnDeath, stopCarryOnLeave, stopCarryTarget } from './carry';
 import { dutyIdJson, licensesJson, personalIdJson } from './documents';
 import { pingTooHigh } from '../core/ping';
+import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 
 /**
  * PLY-05 Teil 1 – Aktionen des X-Menüs an Personen (RemoteEvent/Menu/MenuPlayerEvent.cs, GiveMoneyEvent.cs,
@@ -24,7 +25,6 @@ import { pingTooHigh } from '../core/ping';
  * Fahrzeug-Menüs (VEH). Einsperren: fraction/prison.ts (FRA-04).
  */
 const log = createLogger('interaction');
-const STATE_FRACTIONS = new Set([2, 3, 6, 7]);
 const ITEM_SACK = 203;
 const TATTOO_CLINIC: Vec3 = { x: -450.6693, y: -322.2885, z: 34.910816 };
 const TATTOO_PRICE = 25000;
@@ -72,7 +72,7 @@ export function cuff(c: Character, t: Character): void {
     return;
   }
   const onGround = t.isRagdolled || t.smgKnockdown;
-  const state = STATE_FRACTIONS.has(c.fractionId);
+  const state = STATE_FRACTIONS.includes(c.fractionId);
   if (!state) {
     const tie = itemByName('Kabelbinder');
     if (!tie || c.inv.getItemAmount(tie.itemID) < 1) {
@@ -109,7 +109,7 @@ export function cuff(c: Character, t: Character): void {
 /* ---------- Ausweise ---------- */
 export function showPersonalId(c: Character, t: Character): void {
   if (!near(c, t, 2)) return;
-  if (STATE_FRACTIONS.has(c.fractionId) && c.duty) t.player.triggerEvent('hud_show', 'DutyID', dutyIdJson(c));
+  if (STATE_FRACTIONS.includes(c.fractionId) && c.duty) t.player.triggerEvent('hud_show', 'DutyID', dutyIdJson(c));
   else t.player.triggerEvent('hud_show', 'PersonalID', personalIdJson(c));
 }
 export function showLicense(c: Character, t: Character): void {
@@ -172,7 +172,7 @@ export function bagOnHead(c: Character, t: Character): void {
 
 /* ---------- Tattooentfernung (SAMD ab Rang 3, an der Klinik) ---------- */
 export function offerTattooRemoval(c: Character, t: Character): void {
-  if (c.fractionId !== 1 || c.fracRank < 3 || !near(c, t, 2)) return;
+  if (c.fractionId !== Fraction.SAMD || c.fracRank < 3 || !near(c, t, 2)) return;
   if (c.player.distanceTo(TATTOO_CLINIC) > 3.5) return; // Bestand prüfte die Klinik nur im Client-Menü
   expectCallback(t.player, 'yesNo_removeTattoo', 5 * 60_000);
   t.player.triggerEvent('hud_show', 'YesNo', JSON.stringify({ title: 'Tattooentfernung', text: `Sollen alle Tattoos entfernt werden? Kosten: 25.000$`, function: 'yesNo_removeTattoo', id: -1 }));

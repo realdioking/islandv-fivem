@@ -13,8 +13,9 @@ import { world } from '../core/world';
 import { fractionBankTransaction } from '../fraction/bank';
 import { onPressE } from '../keypress/press-e';
 import { canLockOutside, hasBusinessKey } from './access';
-import { spawnVehicleFromDb } from './index';
+import { spawnVehicleFromDb } from './loading';
 import { allVehicles, despawnAndForget, vehicleByEntity, vehicleById, type IvVehicle } from './vehicle';
+import { STATE_FRACTIONS } from '../../shared/fractions';
 
 /**
  * VEH-02 Garagen & Abschleppen: Load/LoadGarages.cs, Handler/Garages/GarageHandler.cs, Objects/Garage.cs,
@@ -130,8 +131,8 @@ export function canOpenGarage(c: Character, g: Garage): boolean {
   const name = g.name.toLowerCase();
   const special = SPECIAL_NAMES.some((n) => name.includes(n));
   if (g.fractionGarage && c.fractionId !== g.fractionId) {
-    const unitGarage = [2, 3, 6, 7].includes(g.fractionId);
-    const crossAccess = [2, 3, 6, 7].includes(c.fractionId) && (c.specialduty || c.fracRank >= 10);
+    const unitGarage = STATE_FRACTIONS.includes(g.fractionId);
+    const crossAccess = STATE_FRACTIONS.includes(c.fractionId) && (c.specialduty || c.fracRank >= 10);
     if (!unitGarage || !crossAccess || !special) return false;
   }
   if (name.includes('leader')) return c.fractionId === g.fractionId && c.fracRank >= 10;

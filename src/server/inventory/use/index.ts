@@ -1,7 +1,7 @@
 import { arg } from '../../../shared/validation';
 import { characterOf } from '../../character/character';
 import { onClient } from '../../core/events';
-import { refreshInventory } from '..';
+import { refreshInventory } from '../view';
 import { registerConsumables } from './consumables';
 import { registerFood } from './food';
 import { dispatchItemUse } from './registry';

@@ -2,6 +2,7 @@ import type { Character } from '../../character/character';
 import { notify } from '../../core/notify';
 import { canStartUse, startTimedUse } from './common';
 import { registerItemUse } from './registry';
+import { PUBLIC_SERVICE_FRACTIONS } from '../../../shared/fractions';
 
 /**
  * Verbrauchsmaterial (Typ 5, Objects/Items/ItemConsumable.cs).
@@ -15,7 +16,7 @@ import { registerItemUse } from './registry';
  */
 const mayUse = (c: Character) => !c.dead && !c.cuffed && !c.policeCuffed;
 
-const STATE_FRACTIONS_VEST = new Set([1, 2, 3, 4, 6, 7]);
+const STATE_FRACTIONS_VEST = new Set(PUBLIC_SERVICE_FRACTIONS);
 const SMOKE_COOLDOWN_MS = 5 * 60 * 1000;
 
 function bandage(c: Character, itemId: number): void {

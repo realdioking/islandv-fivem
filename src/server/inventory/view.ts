@@ -1,5 +1,5 @@
-import type { Character } from '../character/character';
-import type { IvPlayer } from '../core/player';
+import { characterOf, type Character } from '../character/character';
+import { isConnected, type IvPlayer } from '../core/player';
 import { evidenceOf, evidenceTextForIndex, loadAmmoEvidence } from './ammo-evidence';
 import { itemDef } from './catalog';
 import { findContainers, type ContainerKey, type ContainerView } from './containers';
@@ -149,4 +149,13 @@ export async function buildInventory(p: IvPlayer, c: Character, req: InventoryRe
     giveItem: req.giveItem,
   };
   return json;
+}
+
+/** InventoryEvent.refreshInventory → inventory_setData (der Client übernimmt es nur bei offenem Inventar) */
+/** (Phase 1c aus inventory/index.ts hierher verschoben) */
+export async function refreshInventory(p: IvPlayer, ownInv = true, accID = -1, giveItem = false): Promise<void> {
+  const c = characterOf(p);
+  if (!c) return;
+  const json = await buildInventory(p, c, { ownInv, accID, giveItem, includeLoot: false });
+  if (isConnected(p)) p.triggerEvent('inventory_setData', JSON.stringify(json));
 }

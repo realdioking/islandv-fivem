@@ -8,6 +8,7 @@ import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { createWorldPed } from '../core/world-entities';
 import { itemDef } from '../inventory/catalog';
 import { onPressE } from '../keypress/press-e';
+import { distance3 as dist, round2 } from '../../shared/math';
 
 /**
  * ECO-04/ECO-06 Item-Händler (Load/LoadItemseller.cs, Handler/ItemSeller/*, PressE „Item Seller“,
@@ -82,8 +83,6 @@ export const MATERIAL_SALES: [event: string, itemId: number][] = [
 ];
 
 const n = (v: unknown) => Number(v ?? 0);
-const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-const round2 = (v: number) => Math.round(v * 100) / 100;
 
 export async function loadItemSellers(q: Queryable = db()): Promise<void> {
   const items = await q.query('SELECT * FROM `item_seller_items`');

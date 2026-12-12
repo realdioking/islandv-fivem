@@ -8,6 +8,7 @@ import { capExemptRank, isFmedicCapReached } from '../fraction/core';
 import { arg } from '../../shared/validation';
 import { toDbDateTime } from '../../shared/datetime';
 import { registerLaptopInvites, sendFractionInvite } from './invites';
+import { dbNum as n, dbBool as bool } from '../core/db-values';
 
 /**
  * PLY-11 Laptop – DARKNET (RemoteEvent/Laptop/Apps/LaptopDarknetEvent.cs): Mitgliederverwaltung der Gangs (Fraktion ≥ 11).
@@ -34,8 +35,6 @@ const LEAD_RANK = 10;
 const DENIED = 'Du bist dazu nicht berechtigt!';
 
 const fullName = (c: { firstname: string; lastname: string }) => `${c.firstname} ${c.lastname}`;
-const n = (v: unknown) => (v === null || v === undefined || Number.isNaN(Number(v)) ? 0 : Number(v));
-const bool = (v: unknown) => v === true || Number(v) === 1;
 
 /** Funk-Anzeige (Bestand: SharedData funkKanal; fehlt/−1 → "Aus", 0 → "N/A", sonst Kanal) */
 export function funkStatus(c: Character): string {

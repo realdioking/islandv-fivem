@@ -8,6 +8,7 @@ import { world } from '../core/world';
 import { rankName } from '../interaction/documents';
 import { onServiceCallsChanged, serviceCalls, serviceCallsChanged } from '../phone/service';
 import * as ST from './streifen';
+import { Fraction } from '../../shared/fractions';
 import {
   byRankThenName,
   executorName,
@@ -155,7 +156,7 @@ export function updateAllSpecialMembers(): void {
   }
 }
 
-const dispatchViewers = () => [...characters.values()].filter((o) => o.fractionId === 2 || o.fractionId === 3 || o.specialduty);
+const dispatchViewers = () => [...characters.values()].filter((o) => o.fractionId === Fraction.SAPD || o.fractionId === Fraction.FIB || o.specialduty);
 
 /** laptop_special_acceptRequest (GTF) */
 export function acceptRequest(p: IvPlayer, c: Character, requestId: number): void {

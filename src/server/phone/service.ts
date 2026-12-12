@@ -7,6 +7,7 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { addCustomMedicCall } from '../death/medic-calls';
+import { Fraction } from '../../shared/fractions';
 
 /**
  * PLY-10 Smartphone – Service-App (RemoteEvent/Smartphone/SmartphoneServiceEvent.cs, SmartphoneTaxiEvent.cs,
@@ -158,30 +159,30 @@ export function sendHelpRequest(p: IvPlayer, c: Character, type: number, sendNum
   };
   const label = rpLabel(c);
   if (type === 1) {
-    if (!anyOnline((m) => ((m.fractionId === 2 || m.fractionId === 3) && m.duty) || m.specialduty)) return unavailable(p);
+    if (!anyOnline((m) => ((m.fractionId === Fraction.SAPD || m.fractionId === Fraction.FIB) && m.duty) || m.specialduty)) return unavailable(p);
     add('lspd');
-    alarm((m) => ((m.fractionId === 2 || m.fractionId === 3 || m.fractionId === 6) && m.duty) || m.specialduty, 'Service', 'Es kam ein neuer Notruf!');
+    alarm((m) => ((m.fractionId === Fraction.SAPD || m.fractionId === Fraction.FIB || m.fractionId === Fraction.DOJ) && m.duty) || m.specialduty, 'Service', 'Es kam ein neuer Notruf!');
     logService(c, `${label} im LSPD Notruf:${input}`);
   } else if (type === 2) {
-    if (!anyOnline((m) => m.fractionId === 1 && m.duty)) return unavailable(p);
+    if (!anyOnline((m) => m.fractionId === Fraction.SAMD && m.duty)) return unavailable(p);
     addCustomMedicCall({ name, reason: input, phone, x, y, z });
     serviceCallsChanged('medic');
-    alarm((m) => (m.fractionId === 1 || m.fmedic) && m.duty, 'Service', 'Es kam ein neuer Notruf!');
+    alarm((m) => (m.fractionId === Fraction.SAMD || m.fmedic) && m.duty, 'Service', 'Es kam ein neuer Notruf!');
     logService(c, `${label} im LSMD Notruf:${input}`);
   } else if (type === 3) {
-    if (!anyOnline((m) => m.fractionId === 4 && m.duty)) return unavailable(p);
+    if (!anyOnline((m) => m.fractionId === Fraction.DMV && m.duty)) return unavailable(p);
     add('driving');
-    alarm((m) => m.fractionId === 4 && m.duty, 'Anfrage', 'Es kam eine neue Anfrage!');
+    alarm((m) => m.fractionId === Fraction.DMV && m.duty, 'Anfrage', 'Es kam eine neue Anfrage!');
     logService(c, `${label} in der Fahrschulanfrage:${input}`);
   } else if (type === 5) {
-    if (!anyOnline((m) => m.fractionId === 6 && m.duty)) return unavailable(p);
+    if (!anyOnline((m) => m.fractionId === Fraction.DOJ && m.duty)) return unavailable(p);
     add('gov');
-    alarm((m) => m.fractionId === 6 && m.duty, 'Service', 'Es kam ein neuer Notruf!');
+    alarm((m) => m.fractionId === Fraction.DOJ && m.duty, 'Service', 'Es kam ein neuer Notruf!');
     logService(c, `${label} im GOV Notruf:${input}`);
   } else if (type === 6) {
-    if (!anyOnline((m) => m.fractionId === 7 && m.duty)) return unavailable(p);
+    if (!anyOnline((m) => m.fractionId === Fraction.ARMY && m.duty)) return unavailable(p);
     add('army');
-    alarm((m) => m.fractionId === 7 && m.duty, 'Service', 'Es kam ein neuer Notruf!');
+    alarm((m) => m.fractionId === Fraction.ARMY && m.duty, 'Service', 'Es kam ein neuer Notruf!');
     logService(c, `${label} im ARMY Notruf:${input}`);
   }
   notify(p, 'yellow', 'Service', 'Deine Anfrage wurde versendet!', 5);

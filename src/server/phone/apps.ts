@@ -28,6 +28,7 @@ import {
   type Chat,
 } from './data';
 import { newsList, taxiCallsFor } from './service';
+import { Fraction } from '../../shared/fractions';
 
 /**
  * PLY-10 Smartphone – Öffnen (PressF2Event), Apps, Kontakte, SMS, Verlauf, Banking, Navigation, Einstellungen,
@@ -309,12 +310,12 @@ export function vehicleNavigation(c: Character) {
       // Bestand: Item 316 (Störsender) im Fahrzeug verbirgt es nur in der Fraktionsliste
       if (!v.gloveBox.has(316) && !v.trunk.has(316)) {
         const vf = v.fractionId;
-        const access = c.fractionId === vf || (c.specialduty && (vf === 2 || vf === 3 || vf === 6 || vf === 7)) || (c.fractionId === 3 && vf >= 1 && vf <= 10);
+        const access = c.fractionId === vf || (c.specialduty && (vf === 2 || vf === 3 || vf === 6 || vf === 7)) || (c.fractionId === Fraction.FIB && vf >= 1 && vf <= 10);
         if (access && v.gps) fraction.push(e);
       }
     }
     if (c.inBusiness && c.businessId > 0 && v.ownerCharacterId === -2 && v.businessId === c.businessId && v.gps) business.push(e);
-    if (c.fractionId === 3 && v.sender) tracked.push(e);
+    if (c.fractionId === Fraction.FIB && v.sender) tracked.push(e);
   }
   const nav = [
     { input: own, name: 'Eigene Fahrzeuge' },
@@ -322,7 +323,7 @@ export function vehicleNavigation(c: Character) {
     { input: other, name: 'Schlüssel für Fahrzeug' },
     { input: business, name: 'Business Fahrzeuge' },
   ];
-  if (c.fractionId === 3) nav.push({ input: tracked, name: 'Fahrzeuge mit Peilsender' });
+  if (c.fractionId === Fraction.FIB) nav.push({ input: tracked, name: 'Fahrzeuge mit Peilsender' });
   return nav;
 }
 

@@ -16,8 +16,9 @@ import { requestPayment } from '../economy/payment';
 import { fractionBankTransaction } from '../fraction/bank';
 import { onPressE } from '../keypress/press-e';
 import { setBusinessKeyLookup } from './access';
-import { onVehicleExit, speedCapFor } from './index';
+import { onVehicleExit, speedCapFor } from './loading';
 import { spawnType } from './model-type';
+import { round2 } from '../../shared/math';
 
 /**
  * VEH-03 Autohaus: Load/LoadVehicleshop.cs, Handler/VehicleShop/*, RemoteEvent/VehicleShops/VehicleShopEvent.cs,
@@ -262,7 +263,7 @@ const newCarGarage = (o: Offer) => (SPECIAL_GARAGE_VEHICLES.has(o.vehId) ? 57 : 
 
 async function creditDealer(d: Dealer, price: number): Promise<void> {
   d.money += price * 0.03;
-  await db().execute('UPDATE `vehicleshop` SET `money` = ? WHERE `id` = ?', [Math.round(d.money * 100) / 100, d.id]);
+  await db().execute('UPDATE `vehicleshop` SET `money` = ? WHERE `id` = ?', [round2(d.money), d.id]);
 }
 
 /* ---------- Öffnen ---------- */
@@ -321,7 +322,7 @@ export async function buyPrivate(p: IvPlayer, c: Character, shopId: number, vehI
     }
     // Erneut prüfen: Zahlungsfenster kann lange offen sein (Limit, Doppelkauf)
     if (o.limit !== -1 && o.limit <= (await soldCount(vehId))) throw new Error('ausverkauft');
-    notify(cc.player, 'yellow', 'Autohaus', `Du hast das Auto für ${Math.round(buyPrice * 100) / 100}$ gekauft!`);
+    notify(cc.player, 'yellow', 'Autohaus', `Du hast das Auto für ${round2(buyPrice)}$ gekauft!`);
     await creditDealer(d, price);
     await db().execute(
       "INSERT INTO `character_vehicles` (`vehicleID`, `ownerCharacterID`, `numberPlate`, `x`, `y`, `z`, `r`, `inGarage`, `garageID`, `towed`, `tuning`) VALUES (?, ?, '', 0, 0, 0, 0, 1, ?, 0, 0)",
@@ -347,7 +348,7 @@ export async function buyFraction(p: IvPlayer, c: Character, shopId: number, veh
   }
   const [row] = await db().query('SELECT `price` FROM `vehicles` WHERE `id` = ?', [vehId]);
   const price = Number(row?.price ?? o.price);
-  const buyPrice = Math.round(price * 1.1 * 100) / 100;
+  const buyPrice = round2(price * 1.1);
   if (Number(frac.money) - buyPrice < 0) {
     notify(p, 'red', 'Fahrzeughändler', 'Du hast nicht genug Geld!');
     return;
@@ -401,7 +402,7 @@ export async function buyBusiness(p: IvPlayer, c: Character, shopId: number, veh
     return;
   }
   const [row] = await db().query('SELECT `price` FROM `vehicles` WHERE `id` = ?', [vehId]);
-  const buyPrice = Math.round(Number(row?.price ?? o.price) * 100) / 100;
+  const buyPrice = round2(Number(row?.price ?? o.price));
   if (Number(biz.money) - buyPrice < 0) {
     notify(p, 'red', 'Fahrzeughändler', 'Dein Unternehmen hat nicht genug Geld!');
     return;
