@@ -129,14 +129,41 @@ describe('Liste', () => {
 });
 
 describe('Laufstile', () => {
-  it('SEC-92 A-06: nur Liste oder none, nicht betrunken', () => {
-    expect(A.setWalkingStyle(p, a, 'move_injured_generic')).toBe(true);
+  it('SEC-92 A-06: nur Liste oder none, nicht betrunken; gespeichert (V013)', async () => {
+    a.walkingStyle = 'none';
+    expect(await A.setWalkingStyle(p, a, 'move_injured_generic')).toBe(true);
     expect(shared.get('walkingStyle')).toBe('move_injured_generic');
-    expect(A.setWalkingStyle(p, a, 'none')).toBe(true);
-    expect(A.setWalkingStyle(p, a, 'remove')).toBe(false);
-    expect(A.setWalkingStyle(p, a, 'move_m@drunk@verydrunk')).toBe(false);
+    expect(sql.find((s) => s.q.includes('SET `walkingStyle`'))!.p).toEqual(['move_injured_generic', 500]);
+    expect(A.savedWalkingStyle(a)).toBe('move_injured_generic');
+    expect(await A.setWalkingStyle(p, a, 'none')).toBe(true);
+    expect(sql.filter((s) => s.q.includes('SET `walkingStyle`')).at(-1)!.p).toEqual([null, 500]);
+    expect(await A.setWalkingStyle(p, a, 'remove')).toBe(false);
+    expect(await A.setWalkingStyle(p, a, 'random@clip')).toBe(false);
     p.setShared('drunk', true);
-    expect(A.setWalkingStyle(p, a, 'move_injured_generic')).toBe(false);
+    expect(await A.setWalkingStyle(p, a, 'move_injured_generic')).toBe(false);
+  });
+  it('gespeicherter Laufstil, der nicht mehr in der Liste steht, gilt als none', () => {
+    a.walkingStyle = 'move_m@gibtsnicht';
+    expect(A.savedWalkingStyle(a)).toBe('none');
+  });
+});
+
+describe('Ausnüchtern (checkDrunkPlayers)', () => {
+  it('−0,1 je Durchlauf; unter 0,6 Ende mit gespeichertem Laufstil; ab 4,0 Erbrechen', async () => {
+    const { soberUp } = await import('../src/server/character/drunk');
+    a.walkingStyle = 'move_injured_generic';
+    p.setShared('drunk', true);
+    a.drunkLevel = 4.2;
+    soberUp(a);
+    expect(a.drunkLevel).toBeCloseTo(4.1);
+    expect(plays()).toEqual(['missheistfbi3b_ig8_2/cpr_to_cower_victim/10']);
+    a.itemUse = false;
+    a.drunkLevel = 0.65;
+    soberUp(a);
+    expect(a.drunkLevel).toBe(0);
+    expect(p.serverShared('drunk')).toBe(false);
+    expect(shared.get('walkingStyle')).toBe('move_injured_generic');
+    expect(emitted.some((e) => e.name === 'player_undrunk')).toBe(true);
   });
 });
 

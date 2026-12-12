@@ -59,10 +59,11 @@ export function initAnimation(): void {
   onEvent('animation_playAnim', (dict: string, name: string, flag: number) => callRemote('animation_playAnim', String(dict), String(name), Number(flag)));
   onEvent('animation_bindkey', (key: number, animId: number) => callRemote('animation_bindkey', Number(key), Number(animId)));
 
-  // Laufstile anderer Spieler: bei Änderung und beim Einstreamen (eigener Ped setzt ihn selbst, player-state.ts)
+  // Laufstile: bei Änderung (auch der eigene – gespeicherter Laufstil nach Login/Ausnüchtern) und beim Einstreamen
   AddStateBagChangeHandler('walkingStyle', '', (bagName: string, _key: string, value: unknown) => {
     const pl = GetPlayerFromStateBagName(bagName);
-    if (pl === 0 || pl === -1 || pl === PlayerId()) return;
+    if (pl === 0 || pl === -1) return;
+    if (pl === PlayerId() && localPlayer.drunk && value !== 'move_m@drunk@verydrunk') return;
     void applyWalkingStyle(GetPlayerPed(pl), value);
   });
   const appliedPed = new Map<number, number>();

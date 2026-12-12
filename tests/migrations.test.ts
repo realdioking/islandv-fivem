@@ -8,6 +8,7 @@ class FakeDb implements Queryable {
   tables = new Map<string, { cols: Set<string>; rows: number }>();
   executed: string[] = [];
   applied = new Set<number>();
+  walkClips = new Set<string>(['move_m@business@a']);
   constructor(init: Record<string, { cols: string[]; rows?: number }>) {
     for (const [t, v] of Object.entries(init)) this.tables.set(t, { cols: new Set(v.cols), rows: v.rows ?? 0 });
   }
@@ -19,6 +20,7 @@ class FakeDb implements Queryable {
       const t = /`(\w+)`/.exec(sql)![1]!;
       return [{ c: this.tables.get(t)?.rows ?? 0 }] as unknown as T[];
     }
+    if (sql.startsWith('SELECT 1 FROM `walkingstylelist`')) return (this.walkClips.has(String(p[0])) ? [{}] : []) as T[];
     if (sql.startsWith('SELECT version')) return [...this.applied].map((version) => ({ version })) as unknown as T[];
     throw new Error('unerwartete Abfrage: ' + sql);
   }
@@ -31,6 +33,7 @@ class FakeDb implements Queryable {
       this.tables.delete(m[1]!);
     }
     if ((m = /^CREATE TABLE IF NOT EXISTS `(\w+)`/.exec(sql)) && !this.tables.has(m[1]!)) this.tables.set(m[1]!, { cols: new Set(['id', 'inv_x']), rows: 0 });
+    if (sql.startsWith('INSERT INTO `walkingstylelist`')) this.walkClips.add(String(p[1]));
     if (sql.startsWith('INSERT INTO `islandv_schema_migrations`')) this.applied.add(Number(p[0]));
     return { affectedRows: 1, insertId: 0 };
   }
@@ -41,6 +44,8 @@ const dumpLike = () =>
     account: { cols: ['id', 'username', 'password'] },
     character_weapons: { cols: ['character_id', 'weaponHash', 'amount'] },
     fraction_laboratory: { cols: ['fraction_id', 'item_ID', 'character_id', 'amount'], rows: 0 },
+    characters: { cols: ['id', 'anim1'] },
+    walkingstylelist: { cols: ['id', 'displayName', 'movementClipset'] },
   });
 
 describe('Migrationen', () => {
@@ -53,12 +58,14 @@ describe('Migrationen', () => {
 
   it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
     const db = dumpLike();
-    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
     expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `character_easter_progress`"))).toBe(true);
     expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `character_christmas`"))).toBe(true);
     expect(db.tables.get('account')!.cols.has('password_v2')).toBe(true);
     expect(db.tables.get('character_weapons')!.cols.has('isDuty')).toBe(true);
     expect(db.tables.has('fraction_laboratory_legacy')).toBe(true);
+    expect(db.tables.get('characters')!.cols.has('walkingStyle')).toBe(true);
+    expect(db.executed.filter((s) => s.startsWith('INSERT INTO `walkingstylelist`')).length).toBe(54);
     expect(await runMigrations(db, MIGRATIONS, true)).toEqual([]);
     expect(db.executed.some((s) => /DROP|DELETE|TRUNCATE/i.test(s))).toBe(false);
   });

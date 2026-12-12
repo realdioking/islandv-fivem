@@ -8,6 +8,7 @@ import { every } from '../core/timers';
 import { logLogin } from '../core/gamelog';
 import { world } from '../core/world';
 import { Character, characters } from './character';
+import { savedWalkingStyle } from './animation-menu';
 import { beginAppearanceEdit } from './creator';
 import { applySkin, loadAppearance, MODEL_FEMALE, MODEL_MALE, setPedModel } from './skin';
 
@@ -60,8 +61,8 @@ async function loadCharacter(p: IvPlayer, charId: number): Promise<Character | n
     p.triggerEvent('player_startEffect', 'Rampage');
     p.setShared('drunk', true);
   } else {
-    p.setShared('walkingStyle', 'none');
     p.triggerEvent('player_undrunk');
+    p.setShared('walkingStyle', savedWalkingStyle(c));
     p.setShared('drunk', false);
   }
   const active = () => characters.get(accId) === c && c.online;

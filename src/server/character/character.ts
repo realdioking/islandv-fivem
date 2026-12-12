@@ -173,6 +173,8 @@ export class Character {
   masked = false;
   /** Animations-Slots anim1–anim9 (IDs; das Animationssystem löst sie später auf). */
   animationSlots: number[] = [];
+  /** Gespeicherter Laufstil (characters.walkingStyle, V013); „none“ = keiner */
+  walkingStyle = 'none';
 
   // --- Laufzeitstatus (nicht persistiert) ---
   online = true;
@@ -340,6 +342,7 @@ export class Character {
     if ('civilduty_lastname' in r) this.civildutyLastName = r.civilduty_lastname == null ? null : String(r.civilduty_lastname);
     this.applyJailColumns(r);
     this.animationSlots = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => num(r[`anim${i}`], 0));
+    this.walkingStyle = typeof r.walkingStyle === 'string' && r.walkingStyle !== '' ? r.walkingStyle : 'none';
   }
 
   /**

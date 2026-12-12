@@ -356,4 +356,77 @@ const v012: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012];
+/**
+ * V013 – PLY-04 Laufstile (Betreiberwunsch 12.12.2026): der gewählte Laufstil wird gespeichert, weitere GTA-Laufstile.
+ * Nur Ergänzungen: neue Spalte (NULL = kein Laufstil) und neue Zeilen in walkingstylelist, wenn das Clipset noch fehlt –
+ * bestehende Zeilen bleiben unverändert.
+ */
+export const EXTRA_WALKING_STYLES: readonly (readonly [string, string])[] = [
+  ['Lässig 2', 'move_m@casual@b'],
+  ['Lässig 3', 'move_m@casual@c'],
+  ['Lässig 4', 'move_m@casual@d'],
+  ['Lässig 5', 'move_m@casual@e'],
+  ['Lässig 6', 'move_m@casual@f'],
+  ['Selbstbewusst', 'move_m@confident'],
+  ['Business 2', 'move_m@business@b'],
+  ['Business 3', 'move_m@business@c'],
+  ['Business Weiblich', 'move_f@business@a'],
+  ['Mollig Männlich', 'move_m@chubby@a'],
+  ['Mollig Weiblich', 'move_f@chubby@a'],
+  ['Feminin Männlich', 'move_m@femme@'],
+  ['Feminin Weiblich', 'move_f@femme@'],
+  ['Gangster Weiblich', 'move_f@gangster@ng'],
+  ['Normal Männlich', 'move_m@generic'],
+  ['Normal Weiblich', 'move_f@generic'],
+  ['Standard Männlich', 'move_m@multiplayer'],
+  ['Standard Weiblich', 'move_f@multiplayer'],
+  ['High Heels', 'move_f@heels@c'],
+  ['High Heels 2', 'move_f@heels@d'],
+  ['Wandern Männlich', 'move_m@hiking'],
+  ['Wandern Weiblich', 'move_f@hiking'],
+  ['Beeilen Weiblich', 'move_f@hurry@a'],
+  ['Verletzt Männlich', 'move_m@injured'],
+  ['Verletzt Weiblich', 'move_f@injured'],
+  ['Einschüchternd 2', 'move_m@intimidation@1h'],
+  ['Polizist', 'move_m@intimidation@cop@unarmed'],
+  ['Fröhlich Männlich', 'move_m@joy@a'],
+  ['Fröhlich Weiblich', 'move_f@joy@a'],
+  ['Vornehm Männlich', 'move_m@posh@'],
+  ['Vornehm Weiblich', 'move_f@posh@'],
+  ['Frech Männlich', 'move_m@sassy'],
+  ['Ängstlich Männlich', 'move_m@scared'],
+  ['Traurig Weiblich', 'move_f@sad@a'],
+  ['Fliehen Weiblich', 'move_f@flee@a'],
+  ['Joggen', 'move_m@jog@'],
+  ['Werkzeuggürtel', 'move_m@tool_belt@a'],
+  ['Laubbläser', 'move_m@leaf_blower'],
+  ['Gehstock', 'move_lester_CaneUp'],
+  ['Lester', 'move_heist_lester'],
+  ['Alien', 'move_m@alien'],
+  ['Schwer gepanzert', 'anim_group_move_ballistic'],
+  ['Lamar', 'anim_group_move_lemar_alley'],
+  ['Müllmann', 'clipset@move@trash_fast_turn'],
+  ['Eimer', 'move_ped_bucket'],
+  ['Wischmopp', 'move_ped_mop'],
+  ['Geduckt', 'move_ped_crouched'],
+  ['Hausmeister', 'move_p_m_zero_janitor'],
+  ['Langsam 2', 'move_p_m_zero_slow'],
+  ['Franklin', 'move_p_m_one'],
+  ['Aktentasche', 'move_p_m_one_briefcase'],
+  ['Angetrunken', 'move_m@drunk@slightlydrunk'],
+  ['Betrunken', 'move_m@drunk@moderatedrunk'],
+  ['Stark betrunken', 'move_m@drunk@verydrunk'],
+];
+const v013: Migration = {
+  version: 13,
+  name: 'walking_style_saved_and_extended',
+  async up(ctx) {
+    await ctx.addColumnIfMissing('characters', 'walkingStyle', "VARCHAR(64) NULL DEFAULT NULL COMMENT 'gewählter Laufstil (movementClipset)'");
+    for (const [name, clip] of EXTRA_WALKING_STYLES) {
+      const exists = await ctx.db.query('SELECT 1 FROM `walkingstylelist` WHERE `movementClipset` = ? LIMIT 1', [clip]);
+      if (exists.length === 0) await ctx.db.execute('INSERT INTO `walkingstylelist` (`displayName`, `movementClipset`) VALUES (?, ?)', [name, clip]);
+    }
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013];

@@ -83,41 +83,8 @@
                                 </tbody>
                             </table>
                             <div class="anim_pagination">
-                                <button v-if="page == 0" @click="showAnimPage(0)"
-                                    class="anim_pagination_btn active">1</button>
-                                <button v-if="page != 0" @click="showAnimPage(0)" class="anim_pagination_btn">1</button>
-                                <button v-if="page == 1" @click="showAnimPage(1)"
-                                    class="anim_pagination_btn active">2</button>
-                                <button v-if="page != 1" @click="showAnimPage(1)" class="anim_pagination_btn">2</button>
-                                <button v-if="page == 2" @click="showAnimPage(2)"
-                                    class="anim_pagination_btn active">3</button>
-                                <button v-if="page != 2" @click="showAnimPage(2)" class="anim_pagination_btn">3</button>
-                                <button v-if="page == 3" @click="showAnimPage(3)"
-                                    class="anim_pagination_btn active">4</button>
-                                <button v-if="page != 3" @click="showAnimPage(3)" class="anim_pagination_btn">4</button>
-                                <button v-if="page == 4" @click="showAnimPage(4)"
-                                    class="anim_pagination_btn active">5</button>
-                                <button v-if="page != 4" @click="showAnimPage(4)" class="anim_pagination_btn">5</button>
-                                <button v-if="page == 5" @click="showAnimPage(5)"
-                                    class="anim_pagination_btn active">6</button>
-                                <button v-if="page != 5" @click="showAnimPage(5)" class="anim_pagination_btn">6</button>
-                                <button v-if="page == 6" @click="showAnimPage(6)"
-                                    class="anim_pagination_btn active">7</button>
-                                <button v-if="page != 6" @click="showAnimPage(6)" class="anim_pagination_btn">7</button>
-                                <button v-if="page == 7" @click="showAnimPage(7)"
-                                    class="anim_pagination_btn active">8</button>
-                                <button v-if="page != 7" @click="showAnimPage(7)" class="anim_pagination_btn">8</button>
-                                <button v-if="page == 8" @click="showAnimPage(8)"
-                                    class="anim_pagination_btn active">9</button>
-                                <button v-if="page != 8" @click="showAnimPage(8)" class="anim_pagination_btn">9</button>
-                                <button v-if="page == 9" @click="showAnimPage(9)" class="anim_pagination_btn active">10</button>
-                                <button v-if="page != 9" @click="showAnimPage(9)" class="anim_pagination_btn">10</button>
-                                <button v-if="page == 10" @click="showAnimPage(10)" class="anim_pagination_btn active">11</button>
-                                <button v-if="page != 10" @click="showAnimPage(10)" class="anim_pagination_btn">11</button>
-                                <button v-if="page == 11" @click="showAnimPage(11)" class="anim_pagination_btn active">12</button>
-                                <button v-if="page != 11" @click="showAnimPage(11)" class="anim_pagination_btn">12</button>
-                                <button v-if="page == 12" @click="showAnimPage(12)" class="anim_pagination_btn active">13</button>
-                                <button v-if="page != 12" @click="showAnimPage(12)" class="anim_pagination_btn">13</button>
+                                <button v-for="n in animPageCount" :key="'a' + n" @click="showAnimPage(n - 1)"
+                                    :class="['anim_pagination_btn', { active: page == n - 1 }]">{{ n }}</button>
                             </div>
                         </div>
                     </div>
@@ -152,14 +119,8 @@
                                 </tbody>
                             </table>
                             <div class="anim_pagination">
-                                <button v-if="page == 0" @click="showWalkingPage(0)"
-                                    class="anim_pagination_btn active">1</button>
-                                <button v-if="page != 0" @click="showWalkingPage(0)"
-                                    class="anim_pagination_btn">1</button>
-                                <button v-if="page == 1" @click="showWalkingPage(1)"
-                                    class="anim_pagination_btn active">2</button>
-                                <button v-if="page != 1" @click="showWalkingPage(1)"
-                                    class="anim_pagination_btn">2</button>
+                                <button v-for="n in walkPageCount" :key="'w' + n" @click="showWalkingPage(n - 1)"
+                                    :class="['anim_pagination_btn', { active: page == n - 1 }]">{{ n }}</button>
                             </div>
                         </div>
                     </div>
@@ -207,6 +168,16 @@
                 searchString: "",
             }
         },
+        computed: {
+            // Seitenzahl aus der Listenlänge (Bestand: 13 bzw. 2 Knöpfe fest eingebaut, A-12)
+            animPageCount: function () {
+                var n = this.searchString.length != 0 ? this.animationSearch.length : this.animations.length
+                return Math.max(1, Math.ceil(n / 20))
+            },
+            walkPageCount: function () {
+                return Math.max(1, Math.ceil(this.walking.length / 20))
+            },
+        },
         methods: {
             close: function () {
                 mp.trigger("mouse_set", false)
@@ -224,7 +195,7 @@
                 this.page = pageValue
                 this.animationList = []
                 if (this.searchString.length != 0) {
-                    for (var i = this.page * 20; i < (this.page + 1) * 20 - 1; i++) {
+                    for (var i = this.page * 20; i < (this.page + 1) * 20; i++) {
                         if (i < this.animationSearch.length)
                             this.animationList.push(this.animationSearch[i])
                     }

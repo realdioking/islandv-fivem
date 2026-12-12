@@ -24,6 +24,7 @@ import { characterOf, type Character } from './character';
  * - BUG-02/23 Nummernblock: `press_n1–9` spielen Slot 1–9, `press_n0` (auch Minus) bricht ab – dieselben Regeln wie das
  *   N-Menü (im Bestand ohne Server-Handler, Belegung nach Ermessen festgelegt, OPEN-E11).
  * - A-13 Slots mit derselben Animation zeigen beide den Namen (Bestand: nur der erste).
+ * - Laufstil wird gespeichert und nach Login/Ausnüchtern wiederhergestellt (Bestand: weg nach Relog/Drunk-Ende, A-16).
  * - Slot-Namen gehen nicht mehr als öffentliche State Bags `anim{i}DisplayName` an alle Spieler, sondern mit den
  *   Slotdaten nur an den eigenen Client (das N-Menü liest sie dort).
  */
@@ -157,12 +158,22 @@ export async function bindSlot(p: IvPlayer, c: Character, slot: number, animId: 
   return true;
 }
 
-/** AnimationEvent player_animclip_set – nur Laufstile der Liste oder „none“ */
-export function setWalkingStyle(p: IvPlayer, _c: Character, val: string): boolean {
+/** Gespeicherter Laufstil, wenn er (noch) in der Liste steht – sonst „none“ */
+export function savedWalkingStyle(c: Character): string {
+  const v = c.walkingStyle;
+  return v !== 'none' && walkingStyles.some((w) => w.movementClipset === v && v !== 'remove') ? v : 'none';
+}
+
+/** AnimationEvent player_animclip_set – nur Laufstile der Liste oder „none“; wird gespeichert (V013, Betreiberwunsch) */
+export async function setWalkingStyle(p: IvPlayer, c: Character, val: string): Promise<boolean> {
   // Betrunken-Gang (Shared Data „drunk“ wie Login/Trinken) darf nicht überschrieben werden
   if (p.serverShared('drunk') === true) return false;
   if (val !== 'none' && !walkingStyles.some((w) => w.movementClipset === val && val !== 'remove')) return false;
   p.setShared('walkingStyle', val);
+  if (c.walkingStyle !== val) {
+    c.walkingStyle = val;
+    await db().execute('UPDATE `characters` SET `walkingStyle` = ? WHERE `id` = ?', [val === 'none' ? null : val, c.characterId]);
+  }
   return true;
 }
 

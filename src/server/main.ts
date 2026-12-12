@@ -101,6 +101,7 @@ import { onVehicleRemoved } from './vehicles/vehicle';
 import { loadStudios, registerStudios } from './appearance/studios';
 import { registerWeaponCrafting } from './fraction/weapon-crafting';
 import { loadAnimations, registerAnimationMenu } from './character/animation-menu';
+import { registerDrunk } from './character/drunk';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -203,6 +204,7 @@ export function registerSystems(): void {
   registerStudios();
   registerWeaponCrafting();
   registerAnimationMenu();
+  registerDrunk();
 }
 
 async function start(): Promise<void> {
