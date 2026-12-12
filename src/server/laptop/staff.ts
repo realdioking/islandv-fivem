@@ -1,0 +1,300 @@
+import { characters, type Character } from '../character/character';
+import { db, type Row } from '../core/db';
+import { logFractionActivity } from '../core/gamelog';
+import { notify } from '../core/notify';
+import type { IvPlayer } from '../core/player';
+import { world } from '../core/world';
+import { rankName } from '../interaction/documents';
+import { parseDbDate, toDbDateTime } from '../../shared/datetime';
+import { sendFractionInvite } from './invites';
+
+/**
+ * PLY-11 Laptop – gemeinsame Bausteine der Dienst-Apps SAMD (lsmc.ts), DMV (driving.ts) und Special Units (special.ts):
+ * JSON-Formen aus LaptopLSPDEvent.cs (memberData, overviewData, memberListData, memberSettings, serviceCallData –
+ * Feldnamen und -reihenfolge wie von Newtonsoft serialisiert, inkl. null/0/false für nicht gesetzte Eigenschaften),
+ * Ausführenden-Namen der Notruf-Annahme und die Mitgliederverwaltung (Einladen, Kündigen) der Staatsfraktionen.
+ */
+export const LEAD_RANK = 10;
+export const DENIED = 'Du bist dazu nicht berechtigt!';
+const DAY = 86_400_000;
+
+export const fullName = (c: { firstname: string; lastname: string }) => `${c.firstname} ${c.lastname}`;
+export const num = (v: unknown) => (v === null || v === undefined || Number.isNaN(Number(v)) ? 0 : Number(v));
+export const truthy = (v: unknown) => v === true || Number(v) === 1;
+const two = (n: number) => String(n).padStart(2, '0');
+
+/** DateTime.ToString("dd-MM-yyyy HH:mm:ss") (Notruf-Zeitstempel) */
+export const callTime = (d: Date) => `${two(d.getDate())}-${two(d.getMonth() + 1)}-${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+/** DateTime.ToString("yyyy-MM-dd HH:mm") (Suspendierung) */
+export const suspendTime = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+/** DateTime-Format "dd.MM.yyyy HH:mm" */
+export const shortTime = (d: Date) => `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}`;
+
+/** Funk-Anzeige der Dienst-Apps: SharedData funkKanal; fehlt, −1 oder 0 → "Aus", sonst der Kanal */
+export function funkText(c: Character): string {
+  const raw = c.player.serverShared('funkKanal');
+  const kanal = raw === undefined || raw === null ? -1 : Number(raw);
+  return kanal !== -1 && kanal !== 0 && Number.isFinite(kanal) ? String(kanal) : 'Aus';
+}
+
+/* ---------- JSON-Formen ---------- */
+
+export interface MemberData {
+  id: string;
+  dutyrank: string | null;
+  name: string;
+  rank: number;
+  rankname: string | null;
+  phone: number;
+  duty: boolean;
+  codename: string | null;
+  funkChannel: string;
+}
+export const memberData = (o: Partial<MemberData> & Pick<MemberData, 'id' | 'name' | 'rank' | 'phone' | 'duty' | 'funkChannel'>): MemberData => ({
+  id: o.id,
+  dutyrank: o.dutyrank ?? null,
+  name: o.name,
+  rank: o.rank,
+  rankname: o.rankname ?? null,
+  phone: o.phone,
+  duty: o.duty,
+  codename: o.codename ?? null,
+  funkChannel: o.funkChannel,
+});
+
+export interface OverviewData {
+  duty: number;
+  specialduty: number;
+  offduty: number;
+  officers: MemberData[];
+  leitstelle: string | null;
+  defconLevel: number;
+}
+
+export interface MemberListData {
+  rank: number;
+  rankname: string | null;
+  dutyrank: string | null;
+  name: string;
+  id: number;
+  number: number;
+  codename: string | null;
+  accountID: number;
+  gtf: boolean;
+  fmedic: boolean;
+  civilduty: boolean;
+  duty: boolean;
+  specialduty: boolean;
+  online: boolean;
+  suspend: string | null;
+}
+export const memberListData = (o: Partial<MemberListData> & Pick<MemberListData, 'rank' | 'name' | 'id' | 'number' | 'accountID' | 'online'>): MemberListData => ({
+  rank: o.rank,
+  rankname: o.rankname ?? null,
+  dutyrank: o.dutyrank ?? null,
+  name: o.name,
+  id: o.id,
+  number: o.number,
+  codename: o.codename ?? null,
+  accountID: o.accountID,
+  gtf: o.gtf ?? false,
+  fmedic: o.fmedic ?? false,
+  civilduty: o.civilduty ?? false,
+  duty: o.duty ?? false,
+  specialduty: o.specialduty ?? false,
+  online: o.online,
+  suspend: o.suspend ?? null,
+});
+
+/** memberSettings (Reihenfolge wie die C#-Klasse) */
+export const memberSettings = (rank: number, currentCharacterId: number, members: MemberListData[]) => ({
+  rank,
+  currentCharacterId,
+  swatchief: false,
+  hrtchief: false,
+  sfchief: false,
+  secrservchief: false,
+  members,
+});
+
+export interface ServiceCallData {
+  id: number;
+  name: string;
+  text: string;
+  phone: string;
+  x: number;
+  y: number;
+  z: number;
+  acceptedBy: string | null;
+  fractionTag: string | null;
+}
+interface CallLike {
+  id: number;
+  name: string;
+  phone: string | null;
+  x: number;
+  y: number;
+  z: number;
+  time: Date;
+  acceptedByCharacterID: number | null;
+  acceptedByFirstName: string | null;
+  acceptedByLastName: string | null;
+}
+/** serviceCallData aus einem Ruf: Text = "dd-MM-yyyy HH:mm:ss - <Text>", acceptedBy nur mit Annehmer-Namen */
+export function serviceCallData(call: CallLike, text: string, fractionTag: string | null = null): ServiceCallData {
+  const acceptedBy = call.acceptedByCharacterID !== null && call.acceptedByFirstName ? `${call.acceptedByFirstName} ${call.acceptedByLastName ?? ''}` : null;
+  return { id: call.id, name: call.name, text: `${callTime(call.time)} - ${text}`, phone: call.phone ?? '', x: call.x, y: call.y, z: call.z, acceptedBy, fractionTag };
+}
+
+/** Annahme speichern: Annehmer-ID, Anzeigename in acceptedByFirstName, LastName leer (wie im Bestand) */
+export function markAccepted(call: CallLike, c: Character, executorName: string): void {
+  call.acceptedByCharacterID = c.characterId;
+  call.acceptedByFirstName = executorName;
+  call.acceptedByLastName = '';
+}
+
+const SPECIAL_TITLE: Record<number, string> = { 2: 'SWAT Officer', 3: 'HRT Agent', 6: 'Secret Service Beamter', 7: 'Special Forces Soldat' };
+/** Name/Codename des Ausführenden bei Notruf-Annahme/-Abschluss */
+export function executorName(c: Character): string {
+  if (c.specialduty) {
+    const codename = ({ 2: c.swatcn, 3: c.hrtcn, 6: c.secrservcn, 7: c.sfcn } as Record<number, string | undefined>)[c.fractionId];
+    if (codename) return codename;
+    return SPECIAL_TITLE[c.fractionId] ?? 'Special Unit';
+  }
+  return `${rankName(c.fractionId, c.fracRank)} ${c.firstname} ${c.lastname}`;
+}
+
+/* ---------- Übersicht und Mitgliederliste (SAMD/DMV) ---------- */
+
+/** homeActive der Fraktions-Apps: Mitarbeiter online (ohne Admindienst), Dienstzähler, Leitstelle, DEFCON */
+export function fractionOverview(fractionId: number): OverviewData {
+  const officers: MemberData[] = [];
+  let duty = 0;
+  let offduty = 0;
+  for (const t of characters.values()) {
+    if (t.aduty || t.fractionId !== fractionId) continue;
+    officers.push(memberData({ id: t.dienstnummer, name: fullName(t), phone: t.phoneNumber, rank: t.fracRank, duty: t.duty, funkChannel: funkText(t) }));
+    if (t.duty) duty++;
+    else offduty++;
+  }
+  const ls = [...characters.values()].find((o) => o.fractionId === fractionId && o.duty && o.isLeitstelle);
+  return { duty, specialduty: 0, offduty, officers, leitstelle: ls ? fullName(ls) : null, defconLevel: world.defconLevel };
+}
+
+const activeSuspend = (d: Date | null) => (d && d.getTime() > Date.now() ? suspendTime(d) : null);
+/** Sortierung OrderByDescending(rank).ThenBy(name) */
+export const byRankThenName = (a: MemberListData, b: MemberListData) => b.rank - a.rank || a.name.localeCompare(b.name, 'de');
+
+/** manageActive der Fraktions-Apps: online (Speicher) + offline (DB), mit aktiver Suspendierung */
+export async function fractionMemberList(c: Character, fractionId: number) {
+  const members: MemberListData[] = [];
+  for (const o of characters.values()) {
+    if (o.fractionId !== fractionId) continue;
+    members.push(memberListData({ id: o.characterId, name: fullName(o), accountID: o.accountId, number: o.phoneNumber, rank: o.fracRank, online: true, suspend: activeSuspend(o.suspend) }));
+  }
+  const rows = await db().query('SELECT `id`, `account_id`, `firstname`, `lastname`, `fracRank`, `phoneNumber`, `suspend` FROM `characters` WHERE `fractionID` = ?', [fractionId]);
+  for (const r of rows) {
+    const id = num(r.id);
+    if (members.some((m) => m.id === id)) continue;
+    const sd = parseDbDate(r.suspend);
+    members.push(
+      memberListData({ id, name: `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`, accountID: num(r.account_id), number: num(r.phoneNumber), rank: num(r.fracRank), online: false, suspend: activeSuspend(sd) }),
+    );
+  }
+  members.sort(byRankThenName);
+  return memberSettings(c.fracRank, c.characterId, members);
+}
+
+/* ---------- Mitgliederverwaltung ---------- */
+
+/** addMember (Einladung durch Leitung ab Rang 10): Prüfungen Fraktion, Level 4, Fraktionssperre */
+export function inviteMember(p: IvPlayer, c: Character, fractionId: number, playerName: string): void {
+  if (c.fractionId !== fractionId || c.fracRank < LEAD_RANK) return; // Nur Leitung
+  const wanted = playerName.toLowerCase();
+  const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
+  if (!t) return;
+  if (t.fractionId !== 0) return notify(p, 'red', 'Einladung', 'Die Person ist bereits in einer Fraktion!');
+  if (t.level < 4) return notify(p, 'red', 'Einladung', 'Die Person kann derzeit nicht eingestellt werden!');
+  if (t.frakSperre && t.frakSperre.getTime() > Date.now()) {
+    const days = Math.floor((t.frakSperre.getTime() - Date.now()) / DAY);
+    return notify(p, 'red', 'Einladung', `Der Spieler kann erst in ${days} Tagen wieder eingeladen werden!`);
+  }
+  sendFractionInvite(t, c.fractionId);
+  notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
+}
+
+/** Fraktionssperre beim Kündigen: nur bei Rang > 0; Eintritt ≤ 7 Tage → 7 Tage, ≤ 14 Tage → 3 Tage */
+export function kickSperre(rank: number, frakInvite: Date | null, now = Date.now()): Date | null {
+  if (rank <= 0 || !frakInvite) return null;
+  const days = (now - frakInvite.getTime()) / DAY;
+  if (days <= 7) return new Date(now + 7 * DAY);
+  if (days <= 14) return new Date(now + 3 * DAY);
+  return null;
+}
+
+/** Offline-Mitglied (Bestand: erster Charakter des Accounts) */
+export async function offlineCharacter(accountId: number, columns: string): Promise<Row | undefined> {
+  const [r] = await db().query(`SELECT ${columns} FROM \`characters\` WHERE \`account_id\` = ? LIMIT 1`, [accountId]);
+  return r;
+}
+
+export interface KickOptions {
+  /** SAMD: zusätzlich gtf/fmedic/specialduty, Chief-Flags und Codenamen im Speicher zurücksetzen (wie /sf) */
+  fullReset: boolean;
+  /** Liste nach einem Offline-Kick neu senden */
+  refresh: () => Promise<void>;
+}
+
+/**
+ * kick: Leitung (Rang ≥ 10) der eigenen Fraktion, Ziel in derselben Fraktion mit niedrigerem Rang.
+ * DB: fractionID NULL, fracRank/duty/gtf/fmedic/specialduty 0, dienstnummer '' (+ frakSperre, falls fällig).
+ */
+export async function kickMember(p: IvPlayer, c: Character, fractionId: number, accountId: number, opts: KickOptions): Promise<void> {
+  if (c.fractionId !== fractionId) return;
+  const t = characters.get(accountId);
+  if (t) {
+    if (t.fractionId !== fractionId || c.fracRank < LEAD_RANK || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
+    logFractionActivity(t.characterId, false, t.fractionId);
+    const sperre = kickSperre(t.fracRank, t.frakInvite);
+    if (sperre) t.frakSperre = sperre;
+    // removeWeapons vor dem Zurücksetzen der Dienstflags: entfernt den aktiven (Dienst-)Waffensatz
+    await t.weapons.removeAll(db());
+    t.fractionId = 0;
+    t.fracRank = 0;
+    t.duty = false;
+    t.dienstnummer = '';
+    if (opts.fullReset) {
+      t.gtf = false;
+      t.fmedic = false;
+      t.specialduty = false;
+      t.swatchief = false;
+      t.hrtchief = false;
+      t.secrservchief = false;
+      t.sfchief = false;
+      t.swatcn = '';
+      t.hrtcn = '';
+      t.sfcn = '';
+      t.secrservcn = '';
+    }
+    notify(p, 'red', 'Kündigung', `Du hast ${fullName(t)} gekündigt!`);
+    notify(t.player, 'red', 'Kündigung', `Du wurdest von ${fullName(c)} gekündigt!`);
+    await db().execute(
+      `UPDATE \`characters\` SET \`fractionID\` = NULL, \`fracRank\` = 0, \`duty\` = 0, ${opts.fullReset ? '`gtf` = 0, `fmedic` = 0, `specialduty` = 0, ' : ''}\`dienstnummer\` = ''${sperre ? ', `frakSperre` = ?' : ''} WHERE \`id\` = ?`,
+      sperre ? [toDbDateTime(sperre), t.characterId] : [t.characterId],
+    );
+    return;
+  }
+  const r = await offlineCharacter(accountId, '`id`, `firstname`, `lastname`, `fractionID`, `fracRank`, `frakInvite`');
+  if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+  const memberRank = num(r.fracRank);
+  if (num(r.fractionID) !== fractionId || c.fracRank < LEAD_RANK || memberRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
+  const charId = num(r.id);
+  logFractionActivity(charId, false, fractionId);
+  const sperre = kickSperre(memberRank, parseDbDate(r.frakInvite));
+  await db().execute(
+    `UPDATE \`characters\` SET \`fractionID\` = NULL, \`fracRank\` = 0, \`duty\` = 0, ${opts.fullReset ? '`gtf` = 0, `fmedic` = 0, `specialduty` = 0, ' : ''}\`dienstnummer\` = ''${sperre ? ', `frakSperre` = ?' : ''} WHERE \`id\` = ? AND \`fractionID\` = ?`,
+    sperre ? [toDbDateTime(sperre), charId, fractionId] : [charId, fractionId],
+  );
+  notify(p, 'red', 'Kündigung', `Du hast ${String(r.firstname ?? '')} ${String(r.lastname ?? '')} gekündigt!`);
+  await opts.refresh();
+}

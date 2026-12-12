@@ -14,13 +14,29 @@ export interface MedicCall {
   x: number;
   y: number;
   z: number;
+  /** Eingang (LsmcCallHandler.time) */
+  time: Date;
+  /** Annahme über den Laptop (LsmcCallHandler.acceptedByCharacterID/FirstName/LastName) */
+  acceptedByCharacterID: number | null;
+  acceptedByFirstName: string | null;
+  acceptedByLastName: string | null;
 }
+type NewMedicCall = Pick<MedicCall, 'name' | 'reason' | 'phone' | 'x' | 'y' | 'z'>;
+const fresh = (id: number, x: NewMedicCall): MedicCall => ({ id, ...x, time: new Date(), acceptedByCharacterID: null, acceptedByFirstName: null, acceptedByLastName: null });
 
 const calls = new Map<number, MedicCall>();
 let lastId = 0; // Var.lastLsmcCall
 
 export function medicCalls(): readonly MedicCall[] {
   return [...calls.values()];
+}
+/** Var.medicCalls.TryGetValue (Laptop: Annehmen/Abschließen) */
+export function medicCallById(id: number): MedicCall | undefined {
+  return calls.get(id);
+}
+/** Var.medicCalls.Remove */
+export function removeMedicCall(id: number): boolean {
+  return calls.delete(id);
 }
 export function clearMedicCalls(): void {
   calls.clear();
@@ -52,7 +68,7 @@ export function displayName(c: Character): string {
 export function addMedicCall(c: Character): MedicCall | undefined {
   if (c.inv.getItemAmount(4) < 1 || c.flightMode) return undefined;
   const pos = c.player.position;
-  const call: MedicCall = { id: lastId, name: displayName(c), reason: 'Bewusstlos nach Unfall!', phone: String(c.phoneNumber), x: pos.x, y: pos.y, z: pos.z };
+  const call = fresh(lastId, { name: displayName(c), reason: 'Bewusstlos nach Unfall!', phone: String(c.phoneNumber), x: pos.x, y: pos.y, z: pos.z });
   calls.set(lastId, call);
   lastId++;
   for (const m of characters.values()) {
@@ -65,8 +81,8 @@ export function addMedicCall(c: Character): MedicCall | undefined {
 }
 
 /** Notruf aus der Service-App (smartphone_sendHelpRequest Typ 2) */
-export function addCustomMedicCall(x: Omit<MedicCall, 'id'>): MedicCall {
-  const call: MedicCall = { id: lastId, ...x };
+export function addCustomMedicCall(x: NewMedicCall): MedicCall {
+  const call = fresh(lastId, x);
   calls.set(lastId, call);
   lastId++;
   return call;

@@ -94,6 +94,18 @@ describe('App-Liste (Laptop.getData)', () => {
     c.duty = false;
     expect(pages()).toEqual(['E-Mail', 'Fahrzeuge']);
   });
+  it('BUG-79: GOV- und Army-Leitung sehen beide Seiten, U.S.ARMY öffnet ARMY', () => {
+    c.duty = true;
+    for (const f of [6, 7]) {
+      c.fractionId = f;
+      c.fracRank = 11;
+      expect(pages()).not.toContain('GOV');
+      c.fracRank = 12;
+      const apps = L.laptopApps(c, 0);
+      expect(apps.find((a) => a.appName === 'GOV')).toMatchObject({ page: 'GOVERMENT' });
+      expect(apps.find((a) => a.appName === 'U.S.ARMY')).toMatchObject({ page: 'ARMY' });
+    }
+  });
   it('BUG-75: SAMD für fmedic nur in Staatsfraktionen 2–10', () => {
     c.duty = true;
     c.fmedic = true;

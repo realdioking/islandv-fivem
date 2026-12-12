@@ -56,6 +56,7 @@
     import COMPANY from "./laptopApps/COMPANY"
     import VEHICLES from "./laptopApps/VEHICLES"
     import GOVERMENT from "./laptopApps/GOVERMENT"
+    import ARMY from "./laptopApps/ARMY"
     import SPECIAL from "./laptopApps/SPECIAL"
     import EMAIL from "./laptopApps/EMAIL"
     import GIFTS from "./laptopApps/GIFTS"
@@ -124,6 +125,7 @@
             COMPANY,
             VEHICLES,
             GOVERMENT,
+            ARMY,
             SPECIAL,
             EMAIL,
             GIFTS,

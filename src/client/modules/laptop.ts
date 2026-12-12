@@ -48,6 +48,15 @@ export function initLaptop(): void {
     onEvent(`laptop_${pr}_setZones`, (d: unknown) => callComponent(comp, 'setZones', [str(d)], true));
   }
   forward('laptop_army_sendMessage');
+  // U.S. Army (army.js – im Original nie importiert, ARMY.vue nie eingebunden; jetzt erreichbar, siehe BUG-79)
+  for (const a of ['homeActive', 'manageActive', 'gtf', 'fmedic', 'downrank', 'uprank', 'kick', 'addMember', 'prisonActive', 'servicesActive', 'acceptRequest', 'removeRequest']) forward(`laptop_army_${a}`);
+  for (const [ev, method] of [['setHomeActiveData', 'setHomeActiveData'], ['setManageActive', 'setMemberManageAction'], ['setPrisonActive', 'setPrisonActive'], ['setServiceActive', 'setServiceActive']] as const) {
+    manual.add(`laptop_army_${ev}`);
+    onEvent(`laptop_army_${ev}`, (d: unknown) => callComponent('ARMY', method, [parsed(d)], true));
+  }
+  // LSPD-Häftlingsliste: Bestand antwortete fälschlich mit laptop_lspd_prisonActive (Weiterleitung), Port mit setPrisonActive
+  manual.add('laptop_lspd_setPrisonActive');
+  onEvent('laptop_lspd_setPrisonActive', (d: unknown) => callComponent('LSPD', 'setPrisonActive', [parsed(d)], true));
   // Support-Computer (smartphone/support.js) – kick/ban/revive/teleport_player_to_me/toggle_chat waren im Original nie verdrahtet
   for (const a of ['supporthomeActive', 'supportplayerlistActive', 'supportteamActive', 'acceptTicket', 'chat', 'teleport', 'removeTicket', 'teleport_player', 'teleport_player_to_me', 'toggle_chat', 'kick', 'ban', 'revive']) forward(`laptop_support_${a}`);
   manual.add('laptop_support_setData');
@@ -83,6 +92,8 @@ export function initLaptop(): void {
   onEvent('laptop_navigate', (x: number, y: number) => SetNewWaypoint(Number(x), Number(y)));
   onEvent('laptop_lspd_navigate', (x: number, y: number) => SetNewWaypoint(Number(x), Number(y)));
   onEvent('laptop_fib_navigate', (x: number, y: number) => SetNewWaypoint(Number(x), Number(y)));
+  // SPECIAL.vue Notruf-Tab – im Bestand ohne Client-Empfänger
+  onEvent('laptop_special_navigate', (x: number, y: number) => SetNewWaypoint(Number(x), Number(y)));
   forward('laptop_getUserFractionID');
   onEvent('laptop_setUserFractionID', (fractionID: unknown, fracRank: unknown = 0, fmedic: unknown = false) => {
     const fid = typeof fractionID === 'number' && fractionID !== -1 ? fractionID : null;

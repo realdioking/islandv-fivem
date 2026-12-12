@@ -585,12 +585,12 @@
                     this.$refs.rundmeldungComponent.setZones(data);
                 }
             },
-            saveDetail: function(characterID, note) {
-                mp.trigger('laptop_GOVERMENT_saveDetails', characterID, '', '', note)
+            // BUG-80: AKTE.vue liefert (id, house, belong, note) bzw. (id, paragraph_id, reason_id) – vollständig weitergeben wie FIB.vue
+            saveDetail: function(characterID, house, belong, note) {
+                mp.trigger('laptop_GOVERMENT_saveDetails', characterID, house, belong, note)
             },
-            removeCrime: function(characterID, crimeId) {
-                // Extract paragraph_id and reason_id from crimeId if needed
-                mp.trigger('laptop_GOVERMENT_removeCrime', characterID, crimeId, 0)
+            removeCrime: function(characterID, paragraph_id, reason_id) {
+                mp.trigger('laptop_GOVERMENT_removeCrime', characterID, paragraph_id, reason_id)
             },
             removeLicense: function(characterID, licenseID) {
                 mp.trigger('laptop_GOVERMENT_removeLicense', characterID, licenseID)

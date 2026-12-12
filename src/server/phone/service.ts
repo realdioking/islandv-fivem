@@ -61,6 +61,25 @@ export const news: NewsEntry[] = [];
 
 export const serviceCalls = (kind: Kind): Map<number, ServiceCall> => calls[kind];
 export const allTaxiCalls = () => taxiCalls;
+
+/**
+ * Laptop-Pushes bei geänderten Notruflisten (Bestand: LaptopFIBEvent.UpdateAllFIBMembers /
+ * LaptopSpecialEvent.UpdateAllSPECIALMembers nach neuem Ruf, Annahme, Abschluss). 'medic' = death/medic-calls.
+ */
+export type ServiceCallKind = Kind | 'medic';
+const callListeners: ((kind: ServiceCallKind) => void)[] = [];
+export function onServiceCallsChanged(fn: (kind: ServiceCallKind) => void): void {
+  callListeners.push(fn);
+}
+export function serviceCallsChanged(kind: ServiceCallKind): void {
+  for (const fn of callListeners) {
+    try {
+      fn(kind);
+    } catch (e) {
+      log.error('onServiceCallsChanged-Listener fehlgeschlagen', e);
+    }
+  }
+}
 export function clearServiceCalls(): void {
   for (const k of Object.keys(calls) as Kind[]) {
     calls[k].clear();
@@ -128,6 +147,7 @@ export function sendHelpRequest(p: IvPlayer, c: Character, type: number, sendNum
   const add = (kind: Kind) => {
     const id = lastId[kind]++;
     calls[kind].set(id, { id, name, text: input, phone, x, y, z, time: new Date(), acceptedByCharacterID: null, acceptedByFirstName: null, acceptedByLastName: null });
+    serviceCallsChanged(kind);
   };
   const label = rpLabel(c);
   if (type === 1) {
@@ -138,6 +158,7 @@ export function sendHelpRequest(p: IvPlayer, c: Character, type: number, sendNum
   } else if (type === 2) {
     if (!anyOnline((m) => m.fractionId === 1 && m.duty)) return unavailable(p);
     addCustomMedicCall({ name, reason: input, phone, x, y, z });
+    serviceCallsChanged('medic');
     alarm((m) => (m.fractionId === 1 || m.fmedic) && m.duty, 'Service', 'Es kam ein neuer Notruf!');
     logService(c, `${label} im LSMD Notruf:${input}`);
   } else if (type === 3) {

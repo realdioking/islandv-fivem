@@ -37,9 +37,11 @@ export function laptopApps(c: Character, admin: number, businessName?: string): 
       if (f === 2 || f === 3 || f === 6 || f === 7) apps.push(['SAPD', 'LSPD', 'lspd.png']);
       if (((f === 2 || f === 6 || f === 7) && c.fracRank >= 12) || f === 3) apps.push(['FIB', 'FIB', 'fib.png']);
       if (f === 4 || f === 3) apps.push(['DMV', 'DRIVING', 'dmv.png']);
-      if (((f === 2 || f === 3 || f === 7) && c.fracRank >= 12) || f === 3) apps.push(['GOV', 'GOVERMENT', 'usms.png']);
-      // Bestand: U.S.ARMY öffnet die Seite GOVERMENT (ARMY.vue ist im Laptop nicht eingebunden)
-      if (((f === 2 || f === 3 || f === 6) && c.fracRank >= 12) || f === 3) apps.push(['U.S.ARMY', 'GOVERMENT', 'usms.png']);
+      // BUG-79: Im Bestand waren die Bezeichnungen vertauscht und ARMY.vue nie eingebunden – GOV (6) verwaltete sich über
+      // „U.S.ARMY“, die Army (7) landete auf der GOV-Seite ohne eigene Verwaltung. Jetzt: „GOV“ = GOV-Seite (eigene Leitung
+      // + Übersicht für 2/3/7), „U.S.ARMY“ = ARMY-Seite (eigene Leitung + Übersicht für 2/3/6). Rangschwellen unverändert.
+      if (((f === 2 || f === 3 || f === 6 || f === 7) && c.fracRank >= 12) || f === 3) apps.push(['GOV', 'GOVERMENT', 'usms.png']);
+      if (((f === 2 || f === 3 || f === 6 || f === 7) && c.fracRank >= 12) || f === 3) apps.push(['U.S.ARMY', 'ARMY', 'usms.png']);
       if (((f === 2 || f === 3 || f === 6 || f === 7) && c.fracRank >= 10) || c.specialduty || c.swatchief || c.hrtchief || c.sfchief || c.secrservchief) {
         apps.push(['Special Units', 'SPECIAL', 'hacker.png']);
       }

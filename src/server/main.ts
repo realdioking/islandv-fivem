@@ -53,6 +53,13 @@ import { registerLaptopGifts } from './laptop/gifts';
 import { registerLaptopVehicles } from './laptop/vehicles';
 import { registerLaptopCompany } from './laptop/company';
 import { registerLaptopDarknet } from './laptop/darknet';
+import { registerLaptopLspd } from './laptop/lspd';
+import { registerLaptopFib } from './laptop/fib';
+import { registerLaptopGov } from './laptop/gov';
+import { registerLaptopArmy } from './laptop/army';
+import { registerLaptopLsmc } from './laptop/lsmc';
+import { registerLaptopDriving } from './laptop/driving';
+import { registerLaptopSpecial } from './laptop/special';
 import { deleteStreifenByVehicle } from './fraction/streifen';
 import { onVehicleRemoved } from './vehicles/vehicle';
 import { loadStudios, registerStudios } from './appearance/studios';
@@ -137,6 +144,13 @@ async function start(): Promise<void> {
   registerLaptopVehicles();
   registerLaptopCompany();
   registerLaptopDarknet();
+  registerLaptopLspd();
+  registerLaptopFib();
+  registerLaptopGov();
+  registerLaptopArmy();
+  registerLaptopLsmc();
+  registerLaptopDriving();
+  registerLaptopSpecial();
   onVehicleRemoved((v) => deleteStreifenByVehicle(v.id));
   registerStudios();
 
