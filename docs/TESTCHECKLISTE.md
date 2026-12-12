@@ -57,6 +57,11 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Neuer Charakter und Schönheitsklinik funktionieren wie bisher (Regler schnell ziehen, danach stimmt das Aussehen)
 - [ ] Friseur: Farbe/Frisur wählen und bezahlen – gekauft wird genau die zuletzt gewählte Auswahl
 
+## Farming-Welt
+- [ ] Karte: je Route (Wein, Orangen, Dreck) Feld-, Verarbeiter- und Käufer-Blip in eigener Farbe, Feldpunkte gebündelt
+- [ ] Am Feld: grüne Bodenmarker an den Punkten (erst ab 30 m sichtbar)
+- [ ] Kokafeld betreten → „Du merkst hier etwas komisches.“ einmal; als Beamter im Dienst nicht; kein Marker/Blip
+
 ## Funk-HUD
 - [ ] Zwei Mitglieder im Fraktionskanal (z. B. 1001): PTT drücken → grüner Eintrag beim anderen, loslassen → grau, nach 3 s weg
 - [ ] Dauerfunk → blauer Eintrag bleibt stehen; Rang 10+ mit ★

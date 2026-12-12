@@ -4,6 +4,7 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Farming: sichtbare Feldpunkte, farbige Blips je legaler Route, Hinweis beim Betreten illegaler Felder.
 - Funk-HUD: zeigt im Fraktionskanal bis zu 5 Sprecher (Dauerfunk, Leitungssymbol).
 - Welt: keine Wanted-Sterne und KI-Polizei, unbegrenzte Ausdauer, Welt-NPCs wehren sich, weichere Animationsübergänge.
 - Fraktionsverwaltung: Leitung vergibt Einzelrechte (Waffenschein, Erste Hilfe, DMV-Lizenzarten, Gang-Lager) im Verwalten-Fenster.

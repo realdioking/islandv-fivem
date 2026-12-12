@@ -20,6 +20,8 @@ import { onPressE } from '../keypress/press-e';
 import { roundMoney, distance3 as dist } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
 import { quickOverride } from '../core/tuning';
+import { registerFarmingWorld, setupFarmingWorld } from './farming-routes';
+import type { Field, Processor, Seller } from './farming-types';
 
 /**
  * ECO-06 Farming (Load/LoadFarming.cs, Handler/Farming/*, SaveThreads.startFarming/startFarmingProcess,
@@ -49,40 +51,8 @@ import { quickOverride } from '../core/tuning';
  */
 const log = createLogger('farming');
 
-export interface Field {
-  id: number;
-  name: string;
-  pos: Vec3;
-  itemId: number;
-  min: number;
-  max: number;
-  distance: number;
-  farmingTime: number;
-  needItem: number;
-  animDict: string;
-  animName: string;
-  animFlag: number;
-}
-export interface Processor {
-  id: number;
-  name: string;
-  pos: Vec3;
-  itemId: number;
-  amount: number;
-  outItem: number;
-  outAmount: number;
-  time: number;
-  fractionId: number;
-}
-export interface Seller {
-  id: number;
-  name: string;
-  pos: Vec3;
-  itemId: number;
-  amount: number;
-  price: number;
-  fractionId: number;
-}
+export type { Field, Processor, Seller } from './farming-types';
+
 interface Working {
   fieldId: number;
   restTime: number;
@@ -144,6 +114,8 @@ export async function loadFarming(q: Queryable = db()): Promise<void> {
     if (test) addBlip(3, se.pos, 1, 44, se.name, 255, true);
   }
   log.info(`${fields.size} Farmfelder, ${processors.size} Verarbeiter, ${sellers.size} Verkäufer geladen`);
+  // Phase 3: sichtbare Punkte, Routen-Blips, Hinweis an illegalen Feldern (Testserver zeigt oben ohnehin alle Punkte)
+  if (!test) setupFarmingWorld([...fields.values()], [...processors.values()], [...sellers.values()]);
 }
 
 /* ---------- Feld ---------- */
@@ -514,6 +486,7 @@ export function registerFarming(): void {
   });
 
   every('farming', 1000, () => tickFarming());
+  registerFarmingWorld();
   every('farmingProcess', PROCESS_TICK_S * 1000, () => tickProcessing());
 }
 
