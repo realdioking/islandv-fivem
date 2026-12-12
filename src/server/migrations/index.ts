@@ -812,4 +812,21 @@ const v029: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022, v023, v024, v025, v026, v027, v028, v029];
+/**
+ * V030 (12.12.2026, Betreiberwunsch): Feldmedics der Army bekommen wie SAPD/FIB einen Defibrillator im
+ * Ausrüstungslager (fraction_weapon, isfmedic = 1). Kopiert die SAPD-Zeile; INSERT IGNORE über den UNIQUE-Schlüssel
+ * → mehrfach ausführbar, ändert keine vorhandenen Zeilen.
+ */
+const v030: Migration = {
+  version: 30,
+  name: 'army_fmedic_defibrillator',
+  async up(ctx) {
+    if (!(await ctx.tableExists('fraction_weapon'))) return;
+    await ctx.db.execute(
+      "INSERT IGNORE INTO `fraction_weapon` (`fractionID`, `title`, `description`, `function`, `fractionRank`, `isgtf`, `isfmedic`, `type`, `itemID`, `price`) " +
+        "SELECT 7, 'Defibrilator', '1x Defibrilator', 'nativeUI_addDefibrilator', 1, 0, 1, 0, NULL, 0 FROM DUAL WHERE EXISTS (SELECT 1 FROM `fraction` WHERE `id` = 7)",
+    );
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022, v023, v024, v025, v026, v027, v028, v029, v030];

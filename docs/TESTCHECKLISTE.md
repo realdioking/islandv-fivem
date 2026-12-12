@@ -111,6 +111,7 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] Rang 10+ im Dienst: Apps der anderen Staatsfraktionen sichtbar, nur Übersicht und Streifen; Orten/Anfordern geht, Erstellen/Bearbeiten/Löschen nicht
 - [ ] Notrufe: bei mitgesendeter Nummer Telefon-Knopf (LSPD/FIB/LSMC/Army/Gov/Special) ruft den Anrufer an; ohne Nummer kein Knopf
 - [ ] GOV/Army-Laptop: Häftlingsliste
+- [ ] Army: „Verwalten“ hat FMEDIC (ab Rang 11) wie SAPD/FIB; Feldmedic kann Defibrillator im Army-Lager nehmen und am OP-Platz wiederbeleben; GOV ohne FMEDIC
 - [ ] Army (Sand) und GOV (Grau): gleicher Aufbau wie SAPD – Reiterfolge, fünf Kacheln, Mitgliederkarten, „Verwalten“-Fenster mit Rechten/SF bzw. SecSer/Rang/Kick
 - [ ] Sperrzone: Radius 10–500 m, Kartenkreis so groß wie der Radius; ungültiger Radius → Hinweis im Formular
 - [ ] Munition auswerten: 10 s Balken mit Animation, E bricht ab (Meldung, Beweis bleibt); danach Minigame; Reihenfolge-Spiel zeigt gleiche Tasten getrennt, „Schritt x von 3“
@@ -160,6 +161,7 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] In den Punkt laufen startet das Sammeln automatisch (Animation blendet weich ein, Balken läuft genau so lange wie der Takt); danach nächster Punkt; Feld verlassen → Punkt weg
 - [ ] E während des Sammelns bricht ab (weich, kein Ertrag); am selben Punkt kein zweiter Autostart, erneut E startet wieder
 - [ ] Punkte liegen als Runde im Feld: man läuft im Kreis, nicht hin und her
+- [ ] Sammelpunkt nur am Boden (Scheibe + Ring, kein schwebender Pfeil) und als kleiner grüner Punkt „Sammelpunkt“ auf Karte/Minimap; verschwindet beim Verlassen des Feldes
 - [ ] Zu schnell zum Punkt (Teleport): „Nicht so schnell!“; volles Inventar oder ohne Werkzeug: keine Ernte; im Fahrzeug nicht
 - [ ] Kokafeld betreten → „Du merkst hier etwas komisches.“ einmal; als Beamter im Dienst nicht; kein Blip
 - [ ] Karte: Feld 801, Verarbeiter 365, Verkäufer 478 in Produktfarbe (Orange orange, Wein dunkelrot, Dreck braun …); nah beieinander nur ein Blip („A / B“)

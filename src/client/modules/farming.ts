@@ -18,6 +18,20 @@ let point: { x: number; y: number; z: number } | null = null;
 /** Bodenhöhe am Punkt (das Feld kann um den DB-Punkt herum abfallen) */
 let groundZ: number | null = null;
 let tick = 0;
+/** Kartenpunkt zum aktuellen Sammelpunkt (Betreiberwunsch 12.12.2026) */
+let blip = 0;
+
+function setBlip(x: number, y: number, z: number): void {
+  if (blip) RemoveBlip(blip);
+  blip = AddBlipForCoord(x, y, z);
+  SetBlipSprite(blip, 1);
+  SetBlipColour(blip, 2);
+  SetBlipScale(blip, 0.6);
+  SetBlipAsShortRange(blip, true);
+  BeginTextCommandSetBlipName('STRING');
+  AddTextComponentSubstringPlayerName('Sammelpunkt');
+  EndTextCommandSetBlipName(blip);
+}
 /** Erstkontakt mit dem aktuellen Punkt schon gemeldet */
 let reached = false;
 
@@ -31,8 +45,9 @@ function frame(): void {
   if (!point) return;
   if (groundZ === null) findGround(); // Kollision erst nach dem Einladen verfügbar
   const z = groundZ ?? point.z - 0.95;
-  DrawMarker(25, point.x, point.y, z + 0.05, 0, 0, 0, 0, 0, 0, 1.6, 1.6, 1.6, COLOR.r, COLOR.g, COLOR.b, 140, false, false, 2, false, null as unknown as string, null as unknown as string, false);
-  DrawMarker(2, point.x, point.y, z + 1.3, 0, 0, 0, 180, 0, 0, 0.45, 0.45, 0.45, COLOR.r, COLOR.g, COLOR.b, 200, true, true, 2, false, null as unknown as string, null as unknown as string, false);
+  // Betreiberwunsch 12.12.2026: nur noch am Boden (flache Scheibe + Ring), kein schwebender Pfeil mehr
+  DrawMarker(1, point.x, point.y, z - 0.02, 0, 0, 0, 0, 0, 0, 1.5, 1.5, 0.12, COLOR.r, COLOR.g, COLOR.b, 70, false, false, 2, false, null as unknown as string, null as unknown as string, false);
+  DrawMarker(25, point.x, point.y, z + 0.04, 0, 0, 0, 0, 0, 0, 1.6, 1.6, 1.6, COLOR.r, COLOR.g, COLOR.b, 170, false, false, 2, false, null as unknown as string, null as unknown as string, false);
   const [px, py] = GetEntityCoords(PlayerPedId(), true) as number[];
   if (Math.hypot(px! - point.x, py! - point.y) <= HINT_RANGE && !IsPedInAnyVehicle(PlayerPedId(), false)) {
     if (!reached) {
@@ -52,12 +67,15 @@ function show(x: unknown, y: unknown, z: unknown): void {
   reached = false;
   groundZ = null;
   findGround();
+  setBlip(p.x, p.y, p.z);
   if (!tick) tick = setTick(frame);
 }
 
 function clear(): void {
   point = null;
   groundZ = null;
+  if (blip) RemoveBlip(blip);
+  blip = 0;
   if (tick) clearTick(tick);
   tick = 0;
 }

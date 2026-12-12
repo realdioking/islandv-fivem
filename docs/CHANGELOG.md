@@ -10,6 +10,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - 165 neue Fahrzeugmodelle (bis zum aktuellen GTA-Update) mit passenden Werten für Typ, Kraftstoff, Tank und Kofferraum. Einsatz-, Militär- und bewaffnete Fahrzeuge, Züge und Anhänger sind nicht kaufbar; neue Flugzeuge sind wie die bisherigen deaktiviert.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Farming-Sammelpunkt am Boden und auf der Karte; Army mit Feldmedic (FMEDIC, Defibrillator im Lager, V030).
 - Login ohne sichtbaren Charakter; Charakterauswahl mit vollem Aussehen und am Boden.
 - Handy: Standort per SMS auch im neuen Chat; kein Versand mehr in den vorher geöffneten Chat.
 - Handy: Startbildschirm scrollbar, Geburtstag ohne Uhrzeit; Sprachreichweite als Kreis um den Charakter.

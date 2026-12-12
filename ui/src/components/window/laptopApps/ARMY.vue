@@ -269,6 +269,9 @@
                             <div class="army_modal_buttons">
                                 <button v-if="userFractionID === 7 && (armyManage.rank >= 12 || armyManage.sfchief)" @click="gtf(selectedMemberForManage)" type="button"
                                     :class="{ 'army_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.gtf, 'army_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.gtf }">SF</button>
+                                <!-- Feldmedic wie SAPD/FIB (Betreiberwunsch 12.12.2026): ab Rang 11, Server laptop_army_fmedic -->
+                                <button v-if="userFractionID === 7 && armyManage.rank >= 11" @click="fmedic(selectedMemberForManage)" type="button"
+                                    :class="{ 'army_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.fmedic, 'army_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.fmedic }">FMEDIC</button>
                                 <button v-if="(userFractionID === 3 && userFracRank >= 10)" @click="openSuspendModal(selectedMemberForManage)" type="button" class="army_emergency_btn_suspend">Suspendieren</button>
                                 <button v-if="userFractionID === 7 && armyManage.rank >= 10" @click="uprank(selectedMemberForManage)" type="button" class="army_emergency_btn_rangup">Rank +</button>
                                 <button v-if="userFractionID === 7 && armyManage.rank >= 10" @click="downrank(selectedMemberForManage)" type="button" class="army_emergency_btn_rangdown">Rank -</button>
@@ -535,6 +538,12 @@
                 if (this.armyManage.rank >= 11 || this.armyManage.sfchief) {
                     mp.trigger('laptop_army_gtf', member.accountID)
                     member.gtf = !member.gtf
+                }
+            },
+            fmedic: function (member) {
+                if (member && this.armyManage.rank >= 11) {
+                    mp.trigger('laptop_army_fmedic', member.accountID)
+                    member.fmedic = !member.fmedic
                 }
             },
             uprank(member) {
