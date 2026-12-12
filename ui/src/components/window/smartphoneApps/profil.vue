@@ -1,7 +1,7 @@
 <template>
     <div class="sp_phone_bg_sub">
         <div class="sp_phone_content_head">
-            <div class="sp_phone_sub_cat2 flex-fill">Einstellungen</div>
+            <div class="sp_phone_sub_cat2 flex-fill">Profil</div>
         </div>
 
         <div v-dragscroll="true" class="sp_phone_content_sub">
@@ -152,3 +152,4 @@
 
 <style scoped src="../../../style/smartphone.css"></style>
 <style scoped src="../../../style/theme/gen/smartphone.css"></style>
+<style scoped src="../../../style/theme/windows/smartphone.css"></style>

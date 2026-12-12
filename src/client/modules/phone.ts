@@ -74,8 +74,12 @@ export function initPhone(): void {
     flight = Boolean(flightMode);
     callComponent('settings', 'setSettings', [flight, wallpaperId], true);
     callComponent('Smartphone', 'setFlightMode', [flight], true);
+    callComponent('Smartphone', 'setWallpaper', [Number(wallpaperId) || 0], true);
   });
-  onEvent('smartphone_setWallpaper', (id: number) => callComponent('settings', 'setSettings', [flight, id], true));
+  onEvent('smartphone_setWallpaper', (id: number) => {
+    callComponent('settings', 'setSettings', [flight, id], true);
+    callComponent('Smartphone', 'setWallpaper', [Number(id) || 0], true);
+  });
 
   // Kontakte
   forward('smartphone_requestContacts', 'smartphone_sendLocationChat', 'smartphone_deleteContact', 'smartphone_editContact', 'smartphone_addNewContact', 'smartphone_toggleFavorite');

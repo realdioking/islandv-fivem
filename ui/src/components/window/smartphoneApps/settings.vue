@@ -36,7 +36,7 @@
                         v-for="(file, index) in wallpapers" 
                         :key="index" 
                         class="wallpaper-preview" 
-                        :style="{ backgroundImage: 'url(../../assets/window/Smartphone/bg/' + file + ')' }"
+                        :style="file ? { backgroundImage: 'url(' + file + ')' } : null"
                         @click="changeWallpaper(index)"
                         :class="{ selected: wallpaperId === index }"
                     ></div>
@@ -49,6 +49,7 @@
 
 <script>
 import Windows from "../../windows.js"
+import { WALLPAPERS } from "./wallpapers"
 import { dragscroll } from 'vue-dragscroll'
 
 export default Windows.register({
@@ -60,7 +61,8 @@ export default Windows.register({
             check: false,
             phonenumber: 0,
             wallpaperId: 0, // Standard = bg1
-            wallpapers: ['bg1.jpg','bg2.jpg','bg3.jpg','bg4.jpg','bg5.jpg'], // Bilder im Ordner
+            // 0 = Standard des Designs (Vorschau per CSS), danach die Bilder (Bestand: falsche Dateinamen, ohne Wirkung)
+            wallpapers: WALLPAPERS,
             themeOptions: [['default', 'Standard'], ['new', 'Neu'], ['old', 'Alt']],
         }
     },
@@ -89,6 +91,7 @@ export default Windows.register({
 
 <style scoped src="../../../style/smartphone.css"></style>
 <style scoped src="../../../style/theme/gen/smartphone.css"></style>
+<style scoped src="../../../style/theme/windows/smartphone.css"></style>
 
 <style scoped>
 .sp_phone_wallpapers {
@@ -114,3 +117,15 @@ export default Windows.register({
 .sp_theme_btn.selected { background: #1a73e8; border-color: #1a73e8; }
 </style>
 <style scoped src="../../../style/theme/gen/components/window/smartphoneApps/settings.css"></style>
+
+<style scoped>
+/* Hintergrund-Auswahl: Standard-Vorschau je Design; neues Design als Raster */
+.wallpaper-preview:first-child { background: url(../../../assets/window/Smartphone/bg/bg1.png) center / cover; }
+body.theme-new .wallpaper-preview:first-child { background: radial-gradient(ellipse at 15% 0%, rgba(79, 140, 255, 0.55), transparent 55%), radial-gradient(ellipse at 100% 100%, rgba(150, 95, 210, 0.45), transparent 55%), linear-gradient(170deg, #121a33 0%, #0a0e1a 100%); }
+body.theme-new .sp_phone_wallpapers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6vh; padding: 0.4vh 0.8vh 0.9vh; }
+body.theme-new .wallpaper-preview { width: auto; height: 7vh; border-radius: 0.8vh; border: 2px solid transparent; transition: transform 0.12s ease, border-color 0.12s ease; }
+body.theme-new .wallpaper-preview:hover { transform: scale(1.04); }
+body.theme-new .wallpaper-preview.selected { border-color: var(--iv-accent); box-shadow: 0 0 0 2px rgba(var(--iv-accent-rgb), 0.35); }
+body.theme-new .sp_theme_btn { border-radius: 0.8vh; }
+body.theme-new .sp_theme_btn.selected { background: var(--iv-accent); border-color: var(--iv-accent); }
+</style>

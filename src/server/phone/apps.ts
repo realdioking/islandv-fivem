@@ -83,6 +83,22 @@ export function openPhone(p: IvPlayer, c: Character): void {
 }
 
 /* ---------- Apps ---------- */
+/* ---------- Hintergrundbild ---------- */
+/** Anzahl der Hintergründe (ui settings.vue/Smartphone.vue: 0 = Standard, 1–6 = Bilder bg1–bg6) */
+export const WALLPAPER_COUNT = 7;
+const WALLPAPER_KEY = 'phone_wallpaper';
+// je Charakter-Objekt (neu nach jedem Login), damit ein Relog den gespeicherten Wert wieder lädt
+const wallpaperLoaded = new WeakSet<Character>();
+async function loadWallpaper(c: Character): Promise<void> {
+  if (wallpaperLoaded.has(c)) return;
+  wallpaperLoaded.add(c);
+  const rows = await db()
+    .query<{ value: string }>('SELECT `value` FROM `account_setting` WHERE `account_id` = ? AND `key` = ?', [c.accountId, WALLPAPER_KEY])
+    .catch(() => []);
+  const id = Number(rows[0]?.value);
+  if (Number.isInteger(id) && id >= 0 && id < WALLPAPER_COUNT) c.wallpaperId = id;
+}
+
 export function appList(c: Character): { id: number; name: string; window: string; image: string }[] {
   const apps: [string, string, string][] = [];
   if (c.inv.getItemAmount(RINGLE_ITEM) > 0) apps.push(['Ringle', 'snake', 'snake.png']);
@@ -348,15 +364,22 @@ export function registerPhoneApps(): void {
   }));
 
   onClient('smartphone_requestApps', [], withChar((p, c) => p.triggerEvent('smartphone_setApps', JSON.stringify(appList(c)))));
-  onClient('smartphone_requestSettings', [], withChar((p, c) => p.triggerEvent('smartphone_setSettings', c.flightMode, c.wallpaperId)));
+  onClient('smartphone_requestSettings', [], withChar(async (p, c) => {
+    await loadWallpaper(c);
+    p.triggerEvent('smartphone_setSettings', c.flightMode, c.wallpaperId);
+  }));
   onClient('smartphone_changeFlightMode', [arg.bool()] as const, withChar((p, c, state) => {
     c.flightMode = state;
     p.triggerEvent('smartphone_setSettings', c.flightMode, c.wallpaperId);
   }));
-  // Bestand: nur im Speicher, keine Spalte
-  onClient('smartphone_changeWallpaper', [arg.int(0, 100)] as const, withChar((p, c, id) => {
+  // Bestand: nur im Speicher und ohne Wirkung; jetzt je Account gespeichert (account_setting) und auf dem Handy angezeigt
+  onClient('smartphone_changeWallpaper', [arg.int(0, WALLPAPER_COUNT - 1)] as const, withChar(async (p, c, id) => {
     c.wallpaperId = id;
+    wallpaperLoaded.add(c);
     p.triggerEvent('smartphone_setWallpaper', c.wallpaperId);
+    await db()
+      .execute('INSERT INTO `account_setting` (`account_id`, `key`, `value`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)', [c.accountId, WALLPAPER_KEY, String(id)])
+      .catch((e) => log.error('Handy-Hintergrund nicht gespeichert', e));
   }));
 
   onClient('smartphone_requestContacts', [], withChar((p, c) => p.triggerEvent('smartphone_setContacts', JSON.stringify(contactList(c)))));

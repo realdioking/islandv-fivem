@@ -28,7 +28,7 @@
                 </div>
             </div>
 
-            <div class="sp_phone_bg" v-if="window == 'homescreen'">
+            <div class="sp_phone_bg" v-if="window == 'homescreen'" :style="wallpaper">
                 <div class="sp_phone_content">
                     <div class="spn_widget" v-if="$theme.current === 'new'">
                         <div class="spn_clock">{{ time }}</div>
@@ -45,7 +45,7 @@
                 </div>
             </div>
 
-            <div class="sp_phone_bg spn_app" v-if="window != 'homescreen'">
+            <div class="sp_phone_bg spn_app" v-if="window != 'homescreen'" :style="wallpaper">
                 <component :is="window"></component>
             </div>
         </div>
@@ -54,6 +54,7 @@
 
 <script>
 import Windows from "../windows.js"
+import { wallpaperStyle } from "./smartphoneApps/wallpapers"
 
 // Apps
 import phoneCall from "./smartphoneApps/phoneCall"
@@ -96,7 +97,11 @@ export default Windows.register({
             ],
             time: "",
             date: "",
+            wallpaperId: 0,
         }
+    },
+    computed: {
+        wallpaper() { return wallpaperStyle(this.wallpaperId) },
     },
     methods: {
         show(window, data = null) { this.window = window; this.data = data },
@@ -110,6 +115,9 @@ export default Windows.register({
         },
 
         // ← Wird vom Client Event aufgerufen, um Flugmodus zu syncen
+        setWallpaper(id) {
+            this.wallpaperId = Number(id) || 0
+        },
         setFlightMode(state) {
             this.flightMode = state
         }
@@ -132,6 +140,7 @@ export default Windows.register({
 
 <style scoped src="../../style/smartphone.css"></style>
 <style scoped src="../../style/theme/gen/smartphone.css"></style>
+<style scoped src="../../style/theme/windows/smartphone.css"></style>
 
 <style scoped>
 /* Design „Neu“: Smartphone ohne Bildrahmen – CSS-Gehäuse, Dynamic Island, Slide beim Herausholen.

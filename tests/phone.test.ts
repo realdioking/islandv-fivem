@@ -32,7 +32,7 @@ Object.assign(g, {
 });
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
-const rows: { contacts: Row[]; chats: Row[]; msgs: Row[] } = { contacts: [], chats: [], msgs: [] };
+const rows: { contacts: Row[]; chats: Row[]; msgs: Row[]; wallpaper: Row[] } = { contacts: [], chats: [], msgs: [], wallpaper: [] };
 let nextId = 500;
 const fakeDb: Queryable = {
   async query<T extends Row = Row>(sql: string): Promise<T[]> {
@@ -40,6 +40,7 @@ const fakeDb: Queryable = {
     if (sql.includes('FROM `character_chats_msg`')) return [...rows.msgs] as T[];
     if (sql.includes('FROM `character_chats`')) return rows.chats as T[];
     if (sql.includes('FROM `fraction`')) return [{ name: 'LSPD' }] as unknown as T[];
+    if (sql.includes('FROM `account_setting`')) return rows.wallpaper as T[];
     return [];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
@@ -124,6 +125,18 @@ describe('Apps und Einstellungen', () => {
     expect(to(1, 'smartphone_setSettings').at(-1)!.args).toEqual([true, 0]);
     await call('smartphone_requestApps', 1);
     expect(JSON.parse(String(to(1, 'smartphone_setApps').at(-1)!.args[0])).map((x: { window: string }) => x.window)).toEqual(['snake', 'settings', 'profil']);
+  });
+  it('Hintergrundbild: gespeichert je Account, beim ersten Abruf geladen, ungültige Nummer verworfen', async () => {
+    rows.wallpaper = [{ value: '3' }];
+    await call('smartphone_requestSettings', 2);
+    expect(to(2, 'smartphone_setSettings').at(-1)!.args[1]).toBe(3);
+    executed.length = 0;
+    await call('smartphone_changeWallpaper', 2, 5);
+    expect(to(2, 'smartphone_setWallpaper').at(-1)!.args).toEqual([5]);
+    expect(sqls('account_setting')[0]!.params).toEqual([expect.any(Number), 'phone_wallpaper', '5']);
+    await call('smartphone_changeWallpaper', 2, 7); // nur 0–6
+    expect(to(2, 'smartphone_setWallpaper')).toHaveLength(1);
+    rows.wallpaper = [];
   });
 });
 
