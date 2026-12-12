@@ -110,6 +110,7 @@ import { registerToolItems } from './inventory/use/tools';
 import { registerPlacedObjects } from './world/placed-objects';
 import { registerVehicleItems } from './vehicles/vehicle-items';
 import { registerFieldItems } from './death/field-items';
+import { registerFractionStorageSlot } from './fraction/storage-slot';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -221,6 +222,7 @@ export function registerSystems(): void {
   registerPlacedObjects();
   registerVehicleItems();
   registerFieldItems();
+  registerFractionStorageSlot();
 }
 
 async function start(): Promise<void> {

@@ -132,6 +132,8 @@ export async function loadFractions(q: Queryable): Promise<void> {
     banks.push(p);
     marker(p);
   }
+  // Fraktionslager vorladen: die Inventaranzeige greift synchron darauf zu (fraction/storage-slot.ts)
+  for (const f of fractions.values()) void fractionStorage(f.id).catch((e) => log.error(`Fraktionslager ${f.id}`, e));
   log.info(`Fraktionen (${fractions.size}), Ausrüstung (${[...fractions.values()].reduce((s, f) => s + f.weapons.length, 0)}), Basen (${bases.size}), Interaktionen (${interactions.length}), Fraktionsbanken (${banks.length}) geladen`);
 }
 

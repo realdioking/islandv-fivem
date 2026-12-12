@@ -4,6 +4,7 @@ import { onClient } from '../core/events';
 import { hooks } from '../core/hooks';
 import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
+import { ITEM_PHONE, onItemLeavesPocket } from '../inventory/item-effects';
 import { addHistory, contactName, hasPhone } from './data';
 
 /**
@@ -18,6 +19,9 @@ import { addHistory, contactName, hasPhone } from './data';
  *   Angerufene, auflegen nur ein Beteiligter.
  * - BUG-73: Verließ ein Gesprächspartner den Server, blieb der andere „im Gespräch“ und war bis zum Relog nicht
  *   mehr erreichbar. Jetzt wird der Anruf beendet.
+ * - BUG-142: Port beendete Anrufe weder beim Tod (Bestand setDeath → ResetFunkAndCalls) noch beim Wegwerfen/Weitergeben
+ *   des Handys (InventoryEvent.cs:870/1123/1903). Jetzt beides; beim Verschieben nur, wenn kein Handy mehr in der
+ *   Tasche ist (ohne Handy in der Tasche kann man auch nicht telefonieren).
  * Die Sprachverbindung (Bestand: YacaVoiceServer.CallPlayer, client:yaca:phone) kommt mit PLY-09 über onCallVoice.
  */
 export interface PhoneCall {
@@ -124,6 +128,9 @@ export function endCall(c: Character): void {
 }
 
 export function registerPhoneCalls(): void {
+  onItemLeavesPocket(ITEM_PHONE, (c) => {
+    if (!c.inv.hasItem(ITEM_PHONE)) endCall(c);
+  });
   onClient('smartphone_call', [arg.int(0, 2_147_483_647)] as const, (p, number) => {
     const c = characterOf(p);
     if (c) startCall(p, c, number);

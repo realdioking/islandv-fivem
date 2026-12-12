@@ -226,6 +226,8 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | – | Restliche Events im Spiel (Durchsuchen zeigt fremdes Inventar, RTW/Polizeiauto einladen, Krankenhaus ausladen, Strafzettel/Waffenschein/Krankenkasse/Klinik per E, Sirene J, Wegpunkt teilen) | nicht ausgeführt |
 | 12.12.2026 | Item-Prüfung: alle 60 Items mit Benutzen-Zweig im Bestand haben einen Handler (außer 230: ohne Wirkung, OPEN-E12; 367: im Bestand auskommentiert). `item-audit.test.ts` (15: Boni, Grinder, Papes, Spiele, Waffenkiste-Grenzen, Speed, Pilon/Abbau, /remobj, Reparatur, Kanister, GPS, Peilsender/Detektor, Defibrilator, Kochsalz, Alkoholtest). | bestanden |
 | – | Items im Spiel (Reparatur am Fahrzeug, Kanister, Absperrung aufstellen/abbauen, Defibrilator, Kochsalz) | nicht ausgeführt |
+| 12.12.2026 | Prüfpunkte: Anruf endet bei Tod/Handyverlust (`phone.test.ts`), Fraktionslager Platz 3 (`fraction-storage-slot.test.ts`, 4: Sichtbarkeit Basis/LSPD, Gewicht, Rang 10), Shop zeigt Unternehmensnamen (`shop.test.ts`). | bestanden |
+| – | Fraktionslager im Spiel (Basis betreten, I, ein-/auslagern), Anruf beim Tod | nicht ausgeführt |
 | 12.12.2026 | FRA-01: 9 Tests (Laden, Dienst nur nach Menü am Spind, Suspendierung/Leitstellen-Freigabe, Spezialdienst trägt aus Streifen aus, Ausrüstungsliste/Preis aus DB, Gang ohne Dienst, Lagerausbau-Kosten, Fraktionsbank, Streifen/Einsätze). Gesamtlauf, SQL-Prüfung 777. Serverstart: 13 Fraktionen, 72 Ausrüstung, 9 Basen, 20 Interaktionen, 12 Banken | 391/391, SQL 0 Fehler |
 | – | FRA-01 im Spiel (Dienst am Spind, Basis betreten, Fraktionsbank) | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |

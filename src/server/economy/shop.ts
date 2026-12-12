@@ -1,4 +1,4 @@
-import { businessBankTransaction } from '../business/bank';
+import { businessBankTransaction, businessInfo } from '../business/bank';
 import { characterOf, type Character } from '../character/character';
 import type { Queryable } from '../core/db';
 import { db } from '../core/db';
@@ -152,18 +152,22 @@ function nearShop(p: IvPlayer, max = SHOP_RANGE): Shop | undefined {
 }
 
 /** PressEEvent Shop-Zweig: Fenster mit allen Items (amount > 0) */
-export function openShop(p: IvPlayer): boolean {
+export function openShop(p: IvPlayer): boolean | Promise<boolean> {
   const s = nearShop(p);
   if (!s) return false;
-  const shopItems = [];
+  const shopItems: { id: number; amount: number; image: string; name: string; price: number; weight: number }[] = [];
   for (const si of s.items.values()) {
     const def = itemDef(si.itemId);
     if (si.amount > 0 && def) shopItems.push({ id: def.itemID, amount: 0, image: def.image, name: def.name, price: unitPrice(si), weight: def.weight });
   }
-  // Bestand: Business-Name, wenn der Laden einem Business gehört (ECO-05); sonst die Beschreibung
-  p.triggerEvent('window_show', 'Shop', JSON.stringify({ shopID: s.id, shopItems, shopName: `${s.name} - ${s.description}` }));
-  p.triggerEvent('mouse_set', true);
-  return true;
+  // Bestand: Business-Name, wenn der Laden einem Business gehört; sonst die Beschreibung (BUG-144: fehlte im Port)
+  const show = (owner: string) => {
+    p.triggerEvent('window_show', 'Shop', JSON.stringify({ shopID: s.id, shopItems, shopName: `${s.name} - ${owner}` }));
+    p.triggerEvent('mouse_set', true);
+    return true;
+  };
+  if (s.ownerBusinessId <= 0) return show(s.description);
+  return businessInfo(s.ownerBusinessId).then((b) => show(b?.name ?? s.description));
 }
 
 export interface CartLine {

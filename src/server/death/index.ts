@@ -1,4 +1,5 @@
 import { arg } from '../../shared/validation';
+import { endCall } from '../phone/calls';
 import { playAnimation, stopAnimation } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
 import { rpName } from '../character/lookup';
@@ -223,7 +224,8 @@ export async function setDeath(c: Character, reason: number): Promise<void> {
   p.setShared('dead', true);
   p.triggerEvent('mouse_disable');
   p.triggerEvent('death_godmode', true);
-  radioOff(c); // ResetFunkAndCalls – Telefonate beendet das Smartphone-System über hooks.characterDied
+  radioOff(c); // ResetFunkAndCalls
+  endCall(c);
   await hooks.leaveInteriors.run(p);
   await db().execute('UPDATE `characters` SET `dead` = 1, `deathTime` = ?, `respawnTime` = ? WHERE `id` = ?', [c.deathTime, c.respawnTime, c.characterId]);
 }

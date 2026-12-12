@@ -59,6 +59,7 @@ const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let interactionRows: Row[] = [];
 const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> } = {
   async query<T extends Row = Row>(sql: string): Promise<T[]> {
+    if (sql.includes('FROM `business`')) return [{ id: 7, name: 'Musterfirma', money: 0, ownHouse: 0 }] as unknown as T[];
     return (sql.includes('fraction_interaction') ? interactionRows : []) as T[];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
@@ -185,6 +186,9 @@ describe('Läden', () => {
     expect(S.shopById(5)!.items.get(20)!.storage).toBe(1);
     expect(executed.some((e) => e.sql.includes('UPDATE `business`') && e.params[0] === 8.5)).toBe(true);
     expect(executed.some((e) => e.sql.includes('log_business_money'))).toBe(true);
+    // BUG-144: Fenster zeigt den Namen des besitzenden Unternehmens
+    await S.openShop(a.player);
+    expect(JSON.parse(String(to(1, 'window_show').filter((e) => e.args[0] === 'Shop').at(-1)!.args[1])).shopName).toContain(' - Musterfirma');
   });
   it('Taschen schließen sich aus; Laden 37 hat Öffnungszeiten (BUG-46)', () => {
     S.buy(a, 5, JSON.stringify([{ id: 23, amount: 1 }, { id: 24, amount: 1 }]));

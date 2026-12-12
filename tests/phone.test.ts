@@ -231,6 +231,20 @@ describe('Anrufe', () => {
     expect(K.callOf(b)).toBeUndefined();
     expect(to(2, 'smartphone_destroycall')).toHaveLength(1);
   });
+  it('BUG-142: Handy verlässt die Tasche → Anruf endet (nur ohne weiteres Handy)', async () => {
+    await call('smartphone_call', 1, 2222);
+    await call('smartphone_callAccept', 2);
+    const { itemLeftPocket } = await import('../src/server/inventory/item-effects');
+    const had = a.inv.getItemAmount(4);
+    a.inv.addItem(4, 1);
+    itemLeftPocket(a, 4);
+    expect(K.inCall(a)).toBe(true);
+    a.inv.takeItem(4, a.inv.getItemAmount(4));
+    itemLeftPocket(a, 4);
+    expect(K.callOf(b)).toBeUndefined();
+    expect(to(2, 'smartphone_destroycall')).toHaveLength(1);
+    if (had) a.inv.addItem(4, had);
+  });
 });
 
 describe('Service', () => {
