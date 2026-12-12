@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 
 /** Phase 3 Gruppenchats: Rollen, Hinzufügen/Entfernen, Admin, Übertragen, Verlassen mit Nachfolge, Nachrichten. */
@@ -149,5 +149,69 @@ describe('Handy-Gruppen', () => {
     expect(view.messages[0]).toMatchObject({ self: false, system: false, name: '1111', text: 'Treffen um 8' });
     expect(view.messages[1]).toMatchObject({ system: true, text: '2222 wurde von 1111 entfernt.' });
     expect((await GR.groupView(owner, g)).messages[0]).toMatchObject({ self: true });
+  });
+});
+
+describe('Gruppenanrufe', () => {
+  let GC: typeof import('../src/server/phone/group-calls');
+  let calls: typeof import('../src/server/phone/calls');
+  beforeAll(async () => {
+    GC = await import('../src/server/phone/group-calls');
+    calls = await import('../src/server/phone/calls');
+    GC.registerGroupCalls();
+  });
+  beforeEach(() => {
+    vi.useFakeTimers();
+    GC.resetGroupCalls();
+    calls.resetCalls();
+    member.flightMode = false;
+  });
+  afterEach(() => vi.useRealTimers());
+  const voice = (src: number) => JSON.parse(String(to(src, 'voice_group').at(-1)?.args[0] ?? '[]')) as number[];
+
+  it('Anrufen klingelt bei erreichbaren Mitgliedern; Annehmen verbindet alle Teilnehmer per Sprache', async () => {
+    const g = await setup();
+    member.flightMode = true;
+    expect(GC.startGroupCall(other, g.id)).toBe('Du bist nicht in dieser Gruppe.');
+    expect(GC.startGroupCall(owner, g.id)).toBeNull();
+    expect(to(2, 'sound_play').at(-1)!.args[0]).toBe('call');
+    expect(to(3, 'sound_play')).toHaveLength(0); // Flugmodus
+    expect(GC.callInfo(g.id, admin.characterId)).toEqual({ participants: 1, inCall: false, ringing: true });
+    expect(GC.acceptGroupCall(admin, g.id)).toBeNull();
+    expect(voice(1)).toEqual([2]);
+    expect(voice(2)).toEqual([1]);
+    member.flightMode = false;
+    expect(GC.startGroupCall(member, g.id)).toBeNull(); // beitreten
+    expect(voice(1).sort()).toEqual([2, 3]);
+    expect(GR.groupList(member)[0]!.call).toEqual({ participants: 3, inCall: true, ringing: false });
+  });
+  it('Klingeln endet nach 30 s; ohne Annahme endet der Anruf', async () => {
+    const g = await setup();
+    GC.startGroupCall(owner, g.id);
+    vi.advanceTimersByTime(30_000);
+    expect(GC.callInfo(g.id, owner.characterId)).toBeNull();
+    expect(to(1, 'voice_group').at(-1)!.args[0]).toBe('[]');
+  });
+  it('Auflegen: bleibt einer übrig, endet das Gespräch; 1:1-Anruf und Gruppenanruf schließen sich aus', async () => {
+    const g = await setup();
+    GC.startGroupCall(owner, g.id);
+    GC.acceptGroupCall(admin, g.id);
+    GC.declineGroupCall(member, g.id);
+    // während des Gruppenanrufs ist der Teilnehmer für 1:1 besetzt
+    other.inv.addItem(4);
+    calls.startCall(other.player, other, 2222);
+    expect(calls.callOf(admin)).toBeUndefined();
+    GC.hangupGroupCall(admin);
+    expect(GC.callInfo(g.id, owner.characterId)).toBeNull();
+    expect(voice(1)).toEqual([]);
+  });
+  it('Wer aus der Gruppe entfernt wird, fliegt aus dem Anruf', async () => {
+    const g = await setup();
+    GC.startGroupCall(owner, g.id);
+    GC.acceptGroupCall(admin, g.id);
+    GC.acceptGroupCall(member, g.id);
+    await GR.removeMember(owner, g.id, member.characterId);
+    expect(GC.callInfo(g.id, owner.characterId)).toMatchObject({ participants: 2 });
+    expect(voice(3)).toEqual([]);
   });
 });

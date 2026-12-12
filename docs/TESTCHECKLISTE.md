@@ -74,6 +74,9 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Mitglieder-Ansicht: Admin ernennen/entziehen, Main-Admin übertragen, entfernen (Admin nur Mitglieder), hinzufügen, umbenennen
 - [ ] Main-Admin verlässt → dienstältester Admin wird Main-Admin; letzter verlässt → Gruppe weg
 - [ ] Neustart: Gruppen, Rollen und Verlauf bleiben
+- [ ] Gruppe anrufen (Hörer-Symbol im Chat): andere Mitglieder klingeln, Hinweis; Annehmen → alle hören sich; Ablehnen; nach 30 s Klingeln vorbei
+- [ ] Laufendem Gruppenanruf beitreten; Auflegen bis einer übrig → Anruf endet
+- [ ] Während des Gruppenanrufs 1:1 anrufen → besetzt
 
 ## Coast Guard / Air Force Radar
 - [ ] Admin im Kontrollturm: `/radarstation add 15 Tower Zancudo`, `/radarstation list`

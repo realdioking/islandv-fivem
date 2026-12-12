@@ -9,7 +9,7 @@ import { localPlayer as player } from '../core/player-state';
  *   Gesendet wird per Sprachziel an alle Spieler innerhalb der eigenen Reichweite (Mumble positioniert den Ton 3D).
  * - Funk: Während man sendet (Dauerbetrieb oder Push-to-Talk gedrückt), gehen die Kanalmitglieder mit ins Ziel;
  *   Sendende im eigenen Kanal werden unabhängig von der Entfernung in voller Lautstärke gehört (voice_radio vom Server).
- * - Telefon: Gesprächspartner immer im Ziel, volle Lautstärke (voice_call).
+ * - Telefon: Gesprächspartner immer im Ziel, volle Lautstärke (voice_call); Gruppenanruf: alle Teilnehmer (voice_group).
  * - /spy: unsichtbare Admins senden nicht (Bestand: Clients hörten sie nicht).
  * Nicht übernommen: TeamSpeak-Radiosender (radio_setRadioName/Musikbots) und der feste Raum „IV111L111S111“
  * (laut Bestand „NUR BIS 2021“) – beides hing am TeamSpeak-Server.
@@ -19,6 +19,8 @@ const TARGET = 1;
 
 let radio: { members: number[]; talking: number[] } = { members: [], talking: [] };
 let callPartner = -1;
+/** Phase 3 Gruppenanruf: übrige Teilnehmer (voice_group) */
+let groupPartners: number[] = [];
 /** Phase 3 Lautsprecher: Umstehende des Lautsprechers beim Gesprächspartner (voice_speakerListeners) */
 let speakerListeners: number[] = [];
 const SPEAKER_RANGE = 4;
@@ -51,6 +53,7 @@ function tick(): void {
     if (radio.talking.includes(myId)) for (const id of radio.members) if (id !== myId) targets.add(id);
     if (callPartner >= 0) targets.add(callPartner);
     for (const id of speakerListeners) targets.add(id);
+    for (const id of groupPartners) targets.add(id);
   }
   // Lautsprecher in der Nähe: dessen Gesprächspartner hören (leiser) und zu ihm sprechen
   const speakerVoices = new Set<number>();
@@ -70,6 +73,7 @@ function tick(): void {
   const loud = new Set<number>(radio.talking.filter((id) => id !== myId));
   if (callPartner >= 0) loud.add(callPartner);
   for (const id of speakerListeners) loud.add(id);
+  for (const id of groupPartners) loud.add(id);
   for (const id of loud) {
     MumbleSetVolumeOverrideByServerId(id, 1.0);
     overridden.add(id);
@@ -152,6 +156,14 @@ export function initVoice(): void {
   onEvent('voice_call', (id: number) => {
     callPartner = Number(id);
     if (callPartner < 0) speakerListeners = [];
+  });
+  onEvent('voice_group', (json: string) => {
+    try {
+      const ids = JSON.parse(String(json)) as unknown;
+      groupPartners = Array.isArray(ids) ? ids.map(Number).filter((n) => Number.isInteger(n) && n >= 0) : [];
+    } catch {
+      groupPartners = [];
+    }
   });
   onEvent('voice_speakerListeners', (json: string) => {
     try {

@@ -103,6 +103,7 @@ export function initPhone(): void {
   onEvent('smartphone_insertNewText', (name: string, text: string, chatId?: number) => callComponent('messages', 'insertNewText', [name, text, chatId], true));
 
   // Phase 3 Gruppenchats (smartphoneApps/groups.vue ↔ phone/groups.ts)
+  forward('groups_call', 'groups_callAccept', 'groups_callDecline', 'groups_callHangup');
   forward('groups_request', 'groups_open', 'groups_create', 'groups_send', 'groups_add', 'groups_remove', 'groups_setAdmin', 'groups_transfer', 'groups_leave', 'groups_rename');
   toComponent('groups_setList', 'groups', 'setList', true);
   toComponent('groups_setChat', 'groups', 'setChat', true);

@@ -46,6 +46,18 @@ interface GroupMessage {
   text: string;
   time: Date;
 }
+export interface CallInfo {
+  participants: number;
+  inCall: boolean;
+  ringing: boolean;
+}
+let callInfoOf: (groupId: number, characterId: number) => CallInfo | null = () => null;
+let dropFromCall: (groupId: number, characterId: number) => void = () => undefined;
+/** Gruppenanrufe (phone/group-calls.ts) melden sich hier an – ohne Import-Zyklus */
+export function setCallInfoProvider(info: typeof callInfoOf, drop: typeof dropFromCall): void {
+  callInfoOf = info;
+  dropFromCall = drop;
+}
 const groups = new Map<number, PhoneGroup>();
 /** Verlauf je Gruppe (nur geöffnete Gruppen werden geladen) */
 const history = new Map<number, GroupMessage[]>();
@@ -96,7 +108,7 @@ const memberName = (viewer: Character, m: Pick<GroupMember, 'characterId' | 'num
 export function groupList(c: Character) {
   return groupsOf(c.characterId)
     .sort((a, b) => b.lastMessage - a.lastMessage)
-    .map((g) => ({ id: g.id, name: g.name, role: g.members.get(c.characterId)!.role, members: g.members.size, time: g.lastMessage ? formatGermanDateTime(new Date(g.lastMessage)) : '' }));
+    .map((g) => ({ id: g.id, name: g.name, role: g.members.get(c.characterId)!.role, members: g.members.size, time: g.lastMessage ? formatGermanDateTime(new Date(g.lastMessage)) : '', call: callInfoOf(g.id, c.characterId) }));
 }
 
 export async function groupView(c: Character, g: PhoneGroup) {
@@ -111,7 +123,7 @@ export async function groupView(c: Character, g: PhoneGroup) {
     text: m.text,
     time: formatGermanDateTime(m.time),
   }));
-  return { id: g.id, name: g.name, role, members, messages };
+  return { id: g.id, name: g.name, role, members, messages, call: callInfoOf(g.id, c.characterId) };
 }
 
 /** Alle Mitglieder online benachrichtigen, dass sich die Gruppe geändert hat (Liste/Chat neu laden) */
@@ -208,6 +220,7 @@ export async function addMember(c: Character, groupId: number, number: number): 
 }
 
 async function deleteMember(g: PhoneGroup, characterId: number): Promise<void> {
+  dropFromCall(g.id, characterId);
   await db().execute('DELETE FROM `phone_group_member` WHERE `group_id` = ? AND `character_id` = ?', [g.id, characterId]);
   g.members.delete(characterId);
 }

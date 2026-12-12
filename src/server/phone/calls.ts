@@ -119,19 +119,26 @@ function ring(caller: Character, callee: Character, shownToCallee: string, shown
   addHistory(caller, historyCaller, false);
 }
 
+/** Phase 3: weitere „besetzt“-Gründe (Gruppenanruf, phone/group-calls.ts) – ohne Import-Zyklus */
+const busyChecks: ((c: Character) => boolean)[] = [];
+export function addBusyCheck(fn: (c: Character) => boolean): void {
+  busyChecks.push(fn);
+}
+const busyOther = (c: Character) => busyChecks.some((f) => f(c));
+
 export function startCall(p: IvPlayer, c: Character, number: number): void {
   if (world.eventName === 'halloween') {
     p.triggerEvent('sound_play', 'piepton', 20, true);
     return;
   }
-  if (active.has(c.characterId) || !hasPhone(c)) return;
+  if (active.has(c.characterId) || !hasPhone(c) || busyOther(c)) return;
 
   if (isLeitstelleCall(number) && c.fractionId >= 1 && c.fractionId <= 10) {
     const target = number === 999 ? 99 : LEITSTELLE[number] ?? -1;
     const l = [...characters.values()].find(
       (x) => x.duty && x.isLeitstelle && (target === 99 ? x.specialduty && x.fractionId >= 1 && x.fractionId <= 10 : x.fractionId === target),
     );
-    if (!l || l === c || active.has(l.characterId)) return busy(p, false);
+    if (!l || l === c || active.has(l.characterId) || busyOther(l)) return busy(p, false);
     if (!hasPhone(l)) return busy(p, true);
     if (l.flightMode) return busy(p, false);
     ring(c, l, contactName(l, c.phoneNumber), String(number), String(number), String(c.phoneNumber));
@@ -140,7 +147,7 @@ export function startCall(p: IvPlayer, c: Character, number: number): void {
 
   const t = [...characters.values()].find((x) => x.phoneNumber === number);
   if (!t || t === c) return busy(p, false);
-  if (active.has(t.characterId)) return busy(p, true);
+  if (active.has(t.characterId) || busyOther(t)) return busy(p, true);
   if (!hasPhone(t) || t.flightMode) return busy(p, false);
   let shown = c.phoneNumber;
   if (c.isLeitstelle) {

@@ -14,6 +14,8 @@
                     <div class="d-flex flex-column flex-fill grp_list_text">
                         <div class="sp_phone_msg_name">{{ g.name }}</div>
                         <div class="grp_sub">{{ g.members }} Mitglieder · {{ roleName(g.role) }}</div>
+                        <div v-if="g.call && g.call.ringing" class="grp_call_in">Eingehender Gruppenanruf</div>
+                        <div v-else-if="g.call" class="grp_call_on"><i class="fas fa-phone-alt"></i> {{ g.call.participants }} im Anruf</div>
                     </div>
                     <div class="d-flex sp_phone_msg_date">{{ g.time }}</div>
                 </button>
@@ -54,12 +56,28 @@
                             <i class="fas fa-chevron-left sp_phone_sub_cat_nav_icon"></i> {{ chat.name }}
                         </button>
                         <div class="d-flex sp_phone_sub_cat_nav_r">
+                            <button v-if="!chat.call || (!chat.call.inCall && !chat.call.ringing)" @click="call()" class="sp_phone_btn_null_apps sp_phone_msg_i_call" :title="chat.call ? 'Anruf beitreten' : 'Gruppe anrufen'">
+                                <i class="fas fa-phone-alt sp_phone_msg_icon_call"></i>
+                            </button>
                             <button @click="window = 'info'" class="sp_phone_btn_null_apps sp_phone_msg_i_call" title="Mitglieder">
                                 <i class="fas fa-users sp_phone_msg_icon_call"></i>
                             </button>
                         </div>
                     </div>
                 </div>
+            </div>
+            <div v-if="chat.call && chat.call.ringing" class="d-flex grp_callbar">
+                <div class="flex-fill">Gruppenanruf …</div>
+                <button class="grp_btn grp_btn_green" @click="accept()">Annehmen</button>
+                <button class="grp_btn grp_btn_red" @click="decline()">Ablehnen</button>
+            </div>
+            <div v-else-if="chat.call && chat.call.inCall" class="d-flex grp_callbar">
+                <div class="flex-fill"><i class="fas fa-phone-alt"></i> Im Gruppenanruf · {{ chat.call.participants }}</div>
+                <button class="grp_btn grp_btn_red" @click="hangup()">Auflegen</button>
+            </div>
+            <div v-else-if="chat.call" class="d-flex grp_callbar">
+                <div class="flex-fill">{{ chat.call.participants }} im Gruppenanruf</div>
+                <button class="grp_btn grp_btn_green" @click="call()">Beitreten</button>
             </div>
             <div v-dragscroll="true" class="sp_phone_content_msgdialog" ref="scroll">
                 <div v-for="(msg, i) in chat.messages" :key="i">
@@ -168,6 +186,10 @@
                 mp.trigger('groups_create', this.form.name, this.form.numbers || '')
             },
             open(id) { mp.trigger('groups_open', id) },
+            call() { if (this.chat) mp.trigger('groups_call', this.chat.id) },
+            accept() { if (this.chat) mp.trigger('groups_callAccept', this.chat.id) },
+            decline() { if (this.chat) mp.trigger('groups_callDecline', this.chat.id) },
+            hangup() { mp.trigger('groups_callHangup') },
             send() {
                 const t = this.text.trim()
                 if (!t || !this.chat) return
@@ -222,4 +244,8 @@
     .grp_actions { flex-wrap: wrap; gap: 4px; padding: 4px 0 6px; }
     .grp_btn { font-size: 11px; padding: 3px 8px; border-radius: 8px; background: #3c4043; color: #e8eaed; }
     .grp_btn_red { background: #c5221f; }
+    .grp_btn_green { background: #188038; }
+    .grp_callbar { align-items: center; gap: 6px; padding: 6px 12px; background: #202124; color: #e8eaed; font-size: 12px; }
+    .grp_call_in { color: #3ddc84; font-size: 11px; font-weight: bold; }
+    .grp_call_on { color: #8ab4f8; font-size: 11px; }
 </style>

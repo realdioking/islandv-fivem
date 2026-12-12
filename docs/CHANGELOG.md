@@ -4,6 +4,7 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Handy: Gruppenanrufe in der App „Gruppen“.
 - Handy: neue App „Gruppen“ mit Main-Admin, Admins und Mitgliedern.
 - Radar für alle in Army-Booten/-Luftfahrzeugen; `/abfangen` markiert einen Kontakt 2 min für die eigene Fraktion.
 - Heat ist wieder ein System (Produktion + Verkauf); Händler zahlen nach der Heat des Verkäufers mehr; Händler-Heat entfernt.
