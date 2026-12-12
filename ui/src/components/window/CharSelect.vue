@@ -138,6 +138,9 @@
             setCloth: function () {
                 if (this.selected == 0) {
 
+                } else if (this.characterData[this.selectedChar].preview !== false) {
+                    // 12.12.2026: Server setzt das vollständige Aussehen (Tattoos, Gesichtszüge, Accessoires …)
+                    mp.trigger("charselect_preview", this.selected)
                 } else {
                     mp.trigger("charselect_gender", this.characterData[this.selectedChar].gender)
                     this.resetCloth();

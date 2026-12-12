@@ -163,6 +163,13 @@ export async function loadCharacterList(q: Queryable, accountId: number): Promis
 }
 
 /** Sicherheitsprüfung, die im Bestand fehlte: gehört der Charakter zum eingeloggten Account? */
+/** Charakterauswahl-Vorschau: Geschlecht und fester Ped – nur wenn der Charakter zum Account gehört (sonst null). */
+export async function loadPreviewBase(q: Queryable, characterId: number, accountId: number): Promise<{ gender: boolean; ped: number } | null> {
+  const rows = await q.query('SELECT `gender`, `ped` FROM `characters` WHERE `id` = ? AND `account_id` = ? LIMIT 1', [characterId, accountId]);
+  const r = rows[0];
+  return r ? { gender: Number(r.gender) === 1, ped: Number(r.ped) || 0 } : null;
+}
+
 export async function characterBelongsToAccount(q: Queryable, characterId: number, accountId: number): Promise<boolean> {
   const rows = await q.query('SELECT `id` FROM `characters` WHERE `id` = ? AND `account_id` = ? LIMIT 1', [characterId, accountId]);
   return rows.length === 1;

@@ -15,6 +15,8 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] Erkannter Benutzername ist gesperrt (nicht bearbeitbar) und sieht aus wie das Passwortfeld; ohne Erkennung bleibt das Feld eingebbar
 - [ ] Login mit realdioji und dem neu gesetzten Passwort klappt; danach Passwort ändern
 - [ ] Hoher Ping: Meldung „Deine Verbindung ist gerade zu langsam“ statt stillem Abbruch
+- [ ] Login-Bildschirm: kein Charakter hinter dem Fenster sichtbar
+- [ ] Charakterauswahl: Charakter steht auf dem Boden (nicht schwebend) mit Kleidung, Gesicht, Gesichtszügen, Bart/Make-up, Tattoos und Accessoires wie im Spiel; Wechsel zwischen Charakteren zeigt jeweils den richtigen; nach „Einreisen“ sichtbar
 
 ### Betrieb und Datenbank
 - [ ] Backup alle 4 Stunden im Ordner `Backups`; nach 14 Tagen werden alte Backups ausgedünnt

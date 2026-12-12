@@ -136,6 +136,19 @@ describe('Login-Ablauf', () => {
     expect(dropped.at(-1)).toEqual({ src: '3', reason: 'Dieser Account ist bereits eingeloggt!' });
   });
 
+  it('Login versteckt den eigenen Ped; Vorschau nur für eigene Charaktere, volles Aussehen, am Boden (12.12.2026)', async () => {
+    expect(emitted.find((e) => e.name === 'iv:login:pedVisible')!.args).toEqual([false]); // Login-Bildschirm (Spieler 1)
+    const skins = () => emitted.filter((e) => e.target === 2 && e.name === 'iv:skin:apply');
+    const before = skins().length;
+    await fire('charselect_preview', 2, 99);
+    expect(skins()).toHaveLength(before);
+    await fire('charselect_preview', 2, 3);
+    const data = JSON.parse(String(skins().at(-1)!.args[0]));
+    expect(data.appearance).toMatchObject({ deco: [], faceFeature: expect.any(Array), headOverlay: expect.any(Object), prop: expect.any(Object) });
+    expect(data.at).toMatchObject({ ground: true });
+    expect(emitted.filter((e) => e.target === 2 && e.name === 'iv:login:pedVisible').at(-1)!.args).toEqual([true]);
+  });
+
   it('fremder Charakter wird abgelehnt, eigener genau einmal geladen, erneute Auswahl verworfen', async () => {
     await fire('login_select', 2, 99);
     expect(characters.size).toBe(0);

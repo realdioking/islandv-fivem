@@ -29,6 +29,7 @@ export function initLogin(): void {
 
   onEvent('login_select', (id: number) => {
     callRemote('login_select', id);
+    SetEntityVisible(PlayerPedId(), true, false); // falls die Vorschau ausblieb: nie unsichtbar einreisen
     const ped = PlayerPedId();
     FreezeEntityPosition(ped, true);
     setTimeout(() => FreezeEntityPosition(PlayerPedId(), false), 5000);

@@ -2,6 +2,11 @@ import { callRemote, onEvent } from '../core/events';
 
 /** Port von IslandV-Client/module/window/charselect/index.js. */
 export function initCharSelect(): void {
+  // Vorschau mit vollem Aussehen (Server lädt es, Anwenden über iv:skin:apply)
+  onEvent('charselect_preview', (id: number) => callRemote('charselect_preview', Number(id)));
+  // Eigener Ped im Login unsichtbar (der State "invisible" wirkt nur für andere), ab der Auswahl wieder sichtbar
+  onEvent('iv:login:pedVisible', (visible: boolean) => SetEntityVisible(PlayerPedId(), Boolean(visible), false));
+
   onEvent('charselect_setcloth', (component: number, drawable: number, texture: number) => {
     SetPedComponentVariation(PlayerPedId(), Number(component), Number(drawable), Number(texture), 2);
   });

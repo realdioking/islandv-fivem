@@ -2,7 +2,7 @@ import { primaryLicense } from '../../shared/identity';
 import { arg } from '../../shared/validation';
 import { characters } from '../character/character';
 import { MODEL_FEMALE, MODEL_MALE, selectCharacter } from '../character/lifecycle';
-import { setPedModel } from '../character/skin';
+import { loadAppearance, setPedModel } from '../character/skin';
 import { loadConfig } from '../core/config';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
@@ -23,6 +23,7 @@ import {
   findAccountByLicense,
   findAccountByUsername,
   loadCharacterList,
+  loadPreviewBase,
   recordIdentifiers,
   storeNewPasswordHash,
 } from './accounts';
@@ -73,6 +74,8 @@ async function showLoginScreen(p: IvPlayer): Promise<void> {
   p.position = LOGIN_POS;
   p.heading = LOGIN_POS.heading;
   p.setShared('invisible', true);
+  // Fix 12.12.2026: "invisible" blendet nur für andere aus – der eigene Ped stand sichtbar hinter dem Login-Fenster
+  p.triggerEvent('iv:login:pedVisible', false);
   p.dimension = 10000 + Math.floor(Math.random() * 90000);
 
   clearLoginTimer(p);
@@ -146,6 +149,25 @@ export function registerLogin(): void {
     }
     await selectCharacter(p, charId);
   });
+
+  /**
+   * Charakterauswahl-Vorschau (12.12.2026): vollständiges Aussehen wie im Spiel (Kleidung, Gesicht, Gesichtszüge,
+   * Make-up/Bart, Tattoos, Accessoires bzw. fester Ped) und am Boden stehend. Ersetzt in CharSelect.vue die
+   * Einzelaufrufe charselect_gender/_setcloth/_skin (die nur Kleidung und Grundgesicht setzten; Handler bleiben).
+   * Nur eigene Charaktere, nur vor der Auswahl; schnelle Klickfolgen: nur die letzte Anfrage wird angewendet.
+   */
+  onClient('charselect_preview', [arg.int(1)] as const, async (p, charId) => {
+    if (p.accountId === null || p.data.get('characterSelected')) return;
+    const seq = Number(p.data.get('charPreviewSeq') ?? 0) + 1;
+    p.data.set('charPreviewSeq', seq);
+    const base = await loadPreviewBase(db(), charId, p.accountId);
+    if (!base) return log.warn(`charselect_preview: Charakter ${charId} gehört nicht zu Account ${p.accountId} (Spieler ${p.id})`);
+    const appearance = base.ped === 0 ? await loadAppearance(db(), charId, base.gender) : undefined;
+    if (!isConnected(p) || p.data.get('characterSelected') || p.data.get('charPreviewSeq') !== seq) return;
+    const model = base.ped !== 0 ? base.ped : base.gender ? MODEL_MALE : MODEL_FEMALE;
+    p.triggerEvent('iv:skin:apply', JSON.stringify({ model, appearance, at: { ...LOGIN_POS, ground: true } }));
+    p.triggerEvent('iv:login:pedVisible', true);
+  }, { cost: 2 });
 
   // CharacterSelectEvent.charselect_gender – Vorschau in der Charakterauswahl.
   onClient('charselect_gender', [arg.bool()] as const, (p, gender) => {
