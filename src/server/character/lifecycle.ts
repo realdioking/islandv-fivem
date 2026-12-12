@@ -143,6 +143,8 @@ async function loadCharacter(p: IvPlayer, charId: number): Promise<Character | n
 /** LoginEvent.login_select – Besitzprüfung erfolgt vorher in auth/login.ts. */
 export async function selectCharacter(p: IvPlayer, charId: number): Promise<void> {
   const accId = p.accountId!;
+  // schneller Reconnect: erst den Speicherstand der alten Verbindung abwarten, dann laden
+  await leaveSettled(accId);
   const old = characters.get(accId);
   if (old) characters.delete(accId);
 
@@ -260,12 +262,43 @@ export function registerCharacterLifecycle(): void {
       }
     }
     if (p.accountName) logLogin(p.accountName, false);
-    void hooks.playerLeaving.run(p).finally(async () => {
-      const c = characters.get(accId);
-      if (!c || c.player !== p) return;
-      c.online = false;
-      await saveCharacter(c);
-      characters.delete(accId);
-    });
+    void leavePlayer(p, accId);
   });
+}
+
+/**
+ * Verlassen abwickeln: Verlassen-Hooks, dann speichern und austragen – je Spieler genau einmal.
+ * 12.12.2026 (Audit):
+ * - Schneller Reconnect: Der neue Login lud den Charakter, bevor der alte Stand gespeichert war (verlorene Änderungen).
+ *   selectCharacter wartet jetzt über leaveSettled() auf eine laufende Abwicklung desselben Accounts.
+ * - Auto-Restart speicherte ohne die Verlassen-Hooks; er nutzt jetzt ebenfalls diese Funktion.
+ */
+const leaveJobs = new Map<number, Promise<void>>();
+const leftPlayers = new WeakSet<IvPlayer>();
+
+export function leavePlayer(p: IvPlayer, accId: number): Promise<void> {
+  if (leftPlayers.has(p)) return leaveJobs.get(accId) ?? Promise.resolve();
+  leftPlayers.add(p);
+  const job = (async () => {
+    await hooks.playerLeaving.run(p);
+    const c = characters.get(accId);
+    if (!c || c.player !== p) return;
+    c.online = false;
+    try {
+      await saveCharacter(c);
+    } finally {
+      // nur austragen, wenn inzwischen kein neuer Charakter dieses Accounts geladen wurde
+      if (characters.get(accId) === c) characters.delete(accId);
+    }
+  })().catch((e) => log.error(`Verlassen von Account ${accId} nicht vollständig abgewickelt`, e));
+  const tracked = job.finally(() => {
+    if (leaveJobs.get(accId) === tracked) leaveJobs.delete(accId);
+  });
+  leaveJobs.set(accId, tracked);
+  return tracked;
+}
+
+/** Wartet, bis eine laufende Verlassen-Abwicklung des Accounts gespeichert hat (sofort, wenn keine läuft). */
+export function leaveSettled(accId: number): Promise<void> {
+  return leaveJobs.get(accId) ?? Promise.resolve();
 }

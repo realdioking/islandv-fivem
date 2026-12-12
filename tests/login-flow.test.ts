@@ -45,11 +45,14 @@ Object.assign(g, {
 
 const PW = md5('geheim');
 const account = { id: 7, username: 'Tester', password: legacySha1(PW), password_v2: null as string | null, adminLevel: 2, banned: 0, timeban: null, fivem_license: null as string | null };
+const account2 = { id: 8, username: 'Zweit', password: legacySha1(PW), password_v2: null as string | null, adminLevel: 0, banned: 0, timeban: null, fivem_license: null as string | null };
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+/** Speichern der Position künstlich verzögern (schneller Reconnect) */
+let saveDelayMs = 0;
 
 const fakeDb = {
   async query(sql: string, p: readonly SqlParam[] = []): Promise<Row[]> {
-    if (sql.includes('FROM `account` WHERE `username`')) return p[0] === 'Tester' ? [{ ...account }] : [];
+    if (sql.includes('FROM `account` WHERE `username`')) return p[0] === 'Tester' ? [{ ...account }] : p[0] === 'Zweit' ? [{ ...account2 }] : [];
     if (sql.includes('FROM `account` WHERE `fivem_license`')) return account.fivem_license === p[0] ? [{ ...account }] : [];
     if (sql.includes('FROM `characters` WHERE `account_id`')) return [{ id: 3, firstname: 'Max', lastname: 'Muster', moneyHand: 5, moneyBank: 6, level: 1, exp: 0, gender: 1 }];
     if (sql.includes('FROM `characters` WHERE `id` = ? AND `account_id`')) return p[0] === 3 && p[1] === 7 ? [{ id: 3 }] : [];
@@ -58,6 +61,7 @@ const fakeDb = {
     return [];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
+    if (saveDelayMs > 0 && sql.startsWith('UPDATE `characters`')) await sleep(saveDelayMs);
     executed.push({ sql, params });
     if (sql.startsWith('UPDATE `account` SET `fivem_license`')) account.fivem_license = String(params[0]);
     if (sql.startsWith('UPDATE `account` SET `password_v2`')) account.password_v2 = String(params[0]);
@@ -182,5 +186,83 @@ describe('Login-Ablauf', () => {
     // Name „Niemand“ wäre ein Fehlversuch; der Server nimmt „Tester“ (im Test noch von Spieler 2 belegt → Doppel-Login)
     expect(namesTo(5)).not.toContain('login_failed');
     expect(dropped.at(-1)).toEqual({ src: '5', reason: 'Dieser Account ist bereits eingeloggt!' });
+  });
+});
+
+describe('Verlassen, Reconnect, Doppel-Login, Restart (Audit 12.12.2026)', () => {
+  it('zwei gleichzeitige Logins auf denselben Account: genau einer kommt durch', async () => {
+    const before = dropped.length;
+    await Promise.all([fire('login_sendInformation', 40, PW, 'Zweit'), fire('login_sendInformation', 41, PW, 'Zweit')]);
+    await sleep(600);
+    const kicked = dropped.slice(before).filter((d) => d.reason === 'Dieser Account ist bereits eingeloggt!').map((d) => d.src);
+    expect(kicked).toHaveLength(1);
+    const ok = kicked[0] === '40' ? 41 : 40;
+    expect(players.find(ok)!.accountId).toBe(8);
+  });
+
+  it('Verlassen läuft einmal; leaveSettled wartet auf das Speichern; neuer Charakter wird nicht ausgetragen', async () => {
+    const L = await import('../src/server/character/lifecycle');
+    const { Character } = await import('../src/server/character/character');
+    const { hooks } = await import('../src/server/core/hooks');
+    let hookRuns = 0;
+    hooks.playerLeaving.add('test-count', () => void hookRuns++);
+    const p = players.get(50);
+    p.accountId = 50;
+    const c = new Character(p, 50, 500);
+    c.loaded = true;
+    c.online = true;
+    characters.set(50, c);
+    saveDelayMs = 40;
+    const first = L.leavePlayer(p, 50);
+    const second = L.leavePlayer(p, 50);
+    let settled = false;
+    void L.leaveSettled(50).then(() => (settled = true));
+    await sleep(10);
+    expect(settled).toBe(false); // Speichern läuft noch
+    expect(characters.get(50)).toBe(c);
+    await Promise.all([first, second]);
+    await sleep(0);
+    expect(settled).toBe(true);
+    expect(hookRuns).toBe(1);
+    expect(characters.has(50)).toBe(false);
+    // Neuer Charakter während des Speicherns bleibt eingetragen
+    const p2 = players.get(51);
+    p2.accountId = 51;
+    const old = new Character(p2, 51, 510);
+    characters.set(51, old);
+    const job = L.leavePlayer(p2, 51);
+    await sleep(5);
+    const fresh = new Character(players.get(52), 51, 511);
+    characters.set(51, fresh);
+    await job;
+    expect(characters.get(51)).toBe(fresh);
+    saveDelayMs = 0;
+  });
+
+  it('Auto-Restart führt die Verlassen-Hooks vor dem Speichern aus', async () => {
+    const { vi } = await import('vitest');
+    const { hooks } = await import('../src/server/core/hooks');
+    const { Character } = await import('../src/server/character/character');
+    const seen: number[] = [];
+    hooks.playerLeaving.add('test-restart', (p) => void seen.push(p.id));
+    const p = players.get(60);
+    p.accountId = 60;
+    const c = new Character(p, 60, 600);
+    c.loaded = true;
+    c.online = true;
+    characters.set(60, c);
+    vi.useFakeTimers();
+    try {
+      const { scheduleRestart } = await import('../src/server/admin/restart');
+      let quit = false;
+      scheduleRestart(1, () => (quit = true));
+      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(seen).toContain(60);
+      expect(characters.has(60)).toBe(false);
+      expect(quit).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

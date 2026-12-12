@@ -1,4 +1,5 @@
 import { characters } from '../character/character';
+import { leavePlayer } from '../character/lifecycle';
 import { db } from '../core/db';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
@@ -32,6 +33,9 @@ export function scheduleRestart(minutes: number, quit: () => void = () => Execut
     if (timer <= 0) {
       handle = null;
       world.allowConnect = false;
+      // 12.12.2026: wie beim normalen Verlassen zuerst die Verlassen-Hooks (Leitstelle, Anrufe, Fahrzeuge …), dann speichern
+      for (const p of players.all()) if (p.accountId !== null) await leavePlayer(p, p.accountId);
+      // übrige Charaktere ohne passende Verbindung wie bisher speichern
       for (const [accId, c] of [...characters.entries()]) {
         c.online = false;
         try {

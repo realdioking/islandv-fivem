@@ -6,6 +6,8 @@ const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
 const sql: { q: string; p: readonly unknown[] }[] = [];
 let vehicleRows: Row[] = [];
 let payRows: Row[] = [];
+/** hält die KFZ-Steuer-Abfrage an (Verbindungsabbruch während der Abrechnung) */
+let gate: Promise<void> | null = null;
 const g = globalThis as Record<string, unknown>;
 Object.assign(g, {
   on: () => undefined,
@@ -22,7 +24,10 @@ Object.assign(g, {
 const fakeDb: Queryable = {
   async query<T extends Row = Row>(q: string, p: readonly unknown[] = []): Promise<T[]> {
     sql.push({ q, p });
-    if (q.includes('vehiclePayment')) return vehicleRows as T[];
+    if (q.includes('vehiclePayment')) {
+      if (gate) await gate;
+      return vehicleRows as T[];
+    }
     if (q.includes('fraction_payday')) return payRows as T[];
     return [];
   },
@@ -133,6 +138,30 @@ describe('Payday', () => {
     expect(titles()).toEqual(expect.arrayContaining(['Lohnauszahlung Job:20000', 'Nachtzuschlag:2000']));
     expect(a.level).toBe(3);
     expect(a.exp).toBe(0);
+  });
+});
+
+describe('Payday und Verlassen (Audit 12.12.2026)', () => {
+  it('Verlassen-Hook wartet auf eine laufende Abrechnung – keine Buchung geht nach dem Speichern verloren', async () => {
+    const { hooks } = await import('../src/server/core/hooks');
+    P.registerPayday();
+    let release!: () => void;
+    gate = new Promise((r) => (release = r));
+    vehicleRows = [{ g: 0, s: 1000 }];
+    a.paydayTime = 1;
+    const tick = P.paydayTick(a);
+    let left = false;
+    const leaving = hooks.playerLeaving.run(a.player).then(() => (left = true));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(left).toBe(false);
+    expect(titles().some((t) => t.startsWith('KFZ Steuer'))).toBe(false);
+    release();
+    await tick;
+    await leaving;
+    expect(left).toBe(true);
+    expect(titles().some((t) => t.startsWith('KFZ Steuer'))).toBe(true);
+    gate = null;
   });
 });
 

@@ -1,5 +1,6 @@
 import { logAdmin } from '../admin/log';
-import { characters, type Character } from '../character/character';
+import { characterOf, characters, type Character } from '../character/character';
+import { hooks } from '../core/hooks';
 import { rpLabel } from '../character/lookup';
 import { command } from '../chat/registry';
 import { db } from '../core/db';
@@ -138,7 +139,8 @@ export async function payday(c: Character): Promise<void> {
   }
 }
 
-const running = new Set<number>();
+/** laufende Abrechnungen je Charakter (12.12.2026: das Verlassen wartet darauf, siehe registerPayday) */
+const running = new Map<number, Promise<void>>();
 /** checkTime(1), Payday-Teil */
 export async function paydayTick(c: Character, seconds = 1): Promise<void> {
   if (!c.loaded || !c.online || c.dead || !isConnected(c.player)) return;
@@ -149,15 +151,23 @@ export async function paydayTick(c: Character, seconds = 1): Promise<void> {
     return;
   }
   if (running.has(c.characterId)) return;
-  running.add(c.characterId);
+  const job = payday(c);
+  running.set(c.characterId, job.catch(() => undefined));
   try {
-    await payday(c);
+    await job;
   } finally {
     running.delete(c.characterId);
   }
 }
 
 export function registerPayday(): void {
+  // 12.12.2026 (Audit): Trennte die Verbindung während einer Abrechnung (DB-Abfragen), wurde der Charakter vorher
+  // gespeichert – spätere Buchungen (KFZ-Steuer, Miete, Lohn) gingen verloren, Fraktions-/Mieteinnahmen waren gebucht.
+  // Die Verlassen-Abwicklung speichert erst nach diesem Hook.
+  hooks.playerLeaving.add('payday-settle', async (p) => {
+    const c = characterOf(p);
+    if (c) await running.get(c.characterId);
+  });
   every('payday', 1000, async () => {
     for (const c of [...characters.values()]) await paydayTick(c).catch((e) => log.error(`Payday für ${c.characterId} fehlgeschlagen`, e));
   });

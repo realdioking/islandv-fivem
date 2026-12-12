@@ -234,12 +234,28 @@ async function attemptLogin(p: IvPlayer, username: string, passwordHash: string,
 
   const other = players.byAccount(account.id);
   if (other && other.id !== p.id) return p.kick('Dieser Account ist bereits eingeloggt!');
+  // 12.12.2026 (Audit): Zwischen dieser Prüfung und p.accountId = … liegen mehrere awaits – zwei gleichzeitige Logins
+  // auf denselben Account kamen beide durch. Reservierung synchron direkt nach der Prüfung.
+  const claim = loginClaims.get(account.id);
+  if (claim !== undefined && claim !== p.id && players.find(claim)) return p.kick('Dieser Account ist bereits eingeloggt!');
+  loginClaims.set(account.id, p.id);
+  try {
+    // SEC-09: SHA1-Althash ablösen – vorhandenen scrypt-Hash behalten, sonst neu erzeugen
+    const upgradePassword = pw.needsUpgrade ? async () => storeNewPasswordHash(q, account.id, account.password_v2 ?? (await hashPassword(passwordHash))) : null;
+    await finishLogin(p, account, testServer, q, upgradePassword);
+  } finally {
+    if (loginClaims.get(account.id) === p.id) loginClaims.delete(account.id);
+  }
+}
 
+/** Reservierte Accounts während eines laufenden Logins (accountId → Spieler-ID) */
+const loginClaims = new Map<number, number>();
+
+async function finishLogin(p: IvPlayer, account: NonNullable<Awaited<ReturnType<typeof findAccountByUsername>>>, testServer: boolean, q: ReturnType<typeof db>, upgradePassword: (() => Promise<unknown>) | null): Promise<void> {
   const adminLevel = Number(account.adminLevel) || 0;
   if (testServer && adminLevel === 0) return p.kick('Der Testserver ist nur für Teammitglieder.');
 
-  // SEC-09: SHA1-Althash ablösen – vorhandenen scrypt-Hash behalten, sonst neu erzeugen
-  if (pw.needsUpgrade) await storeNewPasswordHash(q, account.id, account.password_v2 ?? (await hashPassword(passwordHash)));
+  if (upgradePassword) await upgradePassword();
   await recordIdentifiers(q, account.id, p.identifiers().all, p.tokens()).catch((e) => log.error('Identifier konnten nicht gespeichert werden', e));
   const discordId = p.identifiers().discord;
   if (discordId) await bindDiscord(q, account.id, discordId).catch((e) => log.error('Discord-ID konnte nicht gespeichert werden', e));
