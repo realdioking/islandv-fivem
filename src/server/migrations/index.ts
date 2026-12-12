@@ -646,4 +646,28 @@ const v020: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020];
+/**
+ * V021 – Phase 3 Wirtschaft: Farming-Skill je Charakter; Dreck-Verkaufspreis 5,40 $ → 3,60 $, weil das Ernten 1,5×
+ * schneller wird und Dreck ohne Verarbeiter direkt verkauft wird (Stundenertrag bleibt ≈ 9.700 $ statt 14.600 $).
+ * Der Preis wird nur geändert, wenn er noch auf dem alten Wert steht (spätere Anpassungen bleiben unberührt).
+ */
+const v021: Migration = {
+  version: 21,
+  name: 'farming_skill_and_balance',
+  backupFirst: true,
+  async up(ctx) {
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`character_farming_skill\` (
+      \`character_id\` INT NOT NULL,
+      \`job_item\` INT NOT NULL DEFAULT 0,
+      \`count\` INT NOT NULL DEFAULT 0,
+      \`pending_item\` INT NOT NULL DEFAULT 0,
+      \`pending_count\` INT NOT NULL DEFAULT 0,
+      \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`character_id\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+    await ctx.db.execute('UPDATE `farming_sell` SET `price` = 3.6 WHERE `itemID` = 104 AND `price` = 5.4');
+    ctx.log('farming_sell: Dreck 5,40 $ → 3,60 $');
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021];

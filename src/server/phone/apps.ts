@@ -1,3 +1,4 @@
+import { skillOf, skillText } from '../economy/farming-skill';
 import { arg } from '../../shared/validation';
 import { playAnimation, stopAnimation } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
@@ -269,6 +270,8 @@ export async function profileArgs(c: Character): Promise<unknown[]> {
     c.trainingLevel,
     c.createdDate || '-',
     c.level,
+    // Phase 3: Farming-Skill
+    skillText(skillOf(c)),
   ];
 }
 

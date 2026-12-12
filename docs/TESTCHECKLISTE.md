@@ -57,6 +57,13 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Neuer Charakter und Schönheitsklinik funktionieren wie bisher (Regler schnell ziehen, danach stimmt das Aussehen)
 - [ ] Friseur: Farbe/Frisur wählen und bezahlen – gekauft wird genau die zuletzt gewählte Auswahl
 
+## Farming-Tempo und Skill
+- [ ] Orangenbaum: Ernte alle 4 s (vorher 6 s); Wein-Verarbeiter braucht 120 s je Durchlauf, nur solange man online ist
+- [ ] Dreck-Käufer zahlt 3,60 $ je Stück
+- [ ] Profil-App zeigt „Farming-Skill“ (z. B. „Orange – Stufe 1 (25 / 2.000 Ernten)“); nach 2.000 Ernten Meldung Stufe 2
+- [ ] Mit Skill Orange woanders farmen → Profil zeigt Zwischenstand der neuen Farm, Orange auf Stufenanfang zurück
+- [ ] Nach Relog bleibt der Skill erhalten
+
 ## Farming-Welt
 - [ ] Karte: je Route (Wein, Orangen, Dreck) Feld-, Verarbeiter- und Käufer-Blip in eigener Farbe, Feldpunkte gebündelt
 - [ ] Am Feld: grüne Bodenmarker an den Punkten (erst ab 30 m sichtbar)

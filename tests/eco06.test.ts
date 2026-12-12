@@ -189,8 +189,10 @@ describe('Farmfeld', () => {
     expect(notes(1)).toContain('Du hast die Arbeit gestartet!');
     const r = seq(0.5, pick(1, 100, 3)); // Menge, dann Gold-Wurf trifft 3
     F.tickFarming(r); // Start: Balken + Animation
-    expect(to(1, 'progress_value').at(-1)!.args).toEqual([3]);
-    for (let i = 0; i < 3; i++) F.tickFarming(r);
+    // Phase 3: Takt 1,5× schneller – farmingTime 3 (Takt 4 s) → Countdown 2 (Takt 3 s)
+    expect(to(1, 'progress_value').at(-1)!.args).toEqual([2]);
+    expect(F.farmCountdown({ farmingTime: 5 })).toBe(3); // Takt 6 s → 4 s
+    for (let i = 0; i < 2; i++) F.tickFarming(r);
     expect(a.inv.getItemAmount(45)).toBe(0);
     F.tickFarming(r);
     expect(a.inv.getItemAmount(45)).toBe(2);
@@ -231,9 +233,12 @@ describe('Verarbeiter', () => {
     expect(notes(1)).toContain('So viel platz hast du nicht mehr!');
     F.tickProcessing(); // 5 s
     expect(F.processBag(a, 5)!.amount(29)).toBe(0);
-    F.tickProcessing(); // 10 s
+    F.tickProcessing(); // 10 s – Phase 3: Verarbeitung 1,5× länger (time 10 → 15 s)
+    expect(F.processBag(a, 5)!.amount(29)).toBe(0);
+    F.tickProcessing(); // 15 s
     expect(F.processBag(a, 5)!.amount(29)).toBe(2);
     a.doubleFarmingUntil = new Date(Date.now() + 60_000);
+    F.tickProcessing();
     F.tickProcessing();
     F.tickProcessing();
     expect(F.processBag(a, 5)!.amount(29)).toBe(6);

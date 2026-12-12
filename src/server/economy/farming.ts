@@ -22,6 +22,7 @@ import { Fraction } from '../../shared/fractions';
 import { quickOverride } from '../core/tuning';
 import { registerFarmingWorld, setupFarmingWorld } from './farming-routes';
 import type { Field, Processor, Seller } from './farming-types';
+import { countHarvest, registerFarmingSkill, skillAmount } from './farming-skill';
 
 /**
  * ECO-06 Farming (Load/LoadFarming.cs, Handler/Farming/*, SaveThreads.startFarming/startFarmingProcess,
@@ -60,6 +61,18 @@ interface Working {
   animation: boolean;
   started: boolean;
 }
+
+/**
+ * Phase 3 Wirtschaft (Betreiber 12.12.2026: „schneller farmen, langsamer verarbeiten, Verarbeiten nur online“):
+ * Ernte-Takt 1,5× schneller (Takt = farmingTime + 1 s), Verarbeitung 1,5× länger. Die DB-Werte bleiben unverändert,
+ * die Faktoren gelten hier zentral. Rechnung je Route: docs/phase2/ROADMAP.md (Wirtschaft).
+ */
+export const FARM_SPEED_FACTOR = 1.5;
+export const PROCESS_TIME_FACTOR = 1.5;
+/** Sekunden-Countdown je Ernte (Takt = Wert + 1 s) */
+export const farmCountdown = (f: Pick<Field, 'farmingTime'>): number => Math.max(1, Math.round((f.farmingTime + 1) / FARM_SPEED_FACTOR) - 1);
+/** Verarbeitungsdauer je Durchlauf in Sekunden */
+export const processDuration = (pr: Pick<Processor, 'time'>): number => Math.round(pr.time * PROCESS_TIME_FACTOR);
 
 export const PROCESS_MAX_WEIGHT = 400;
 export const PROCESS_TICK_S = 5;
@@ -141,7 +154,7 @@ export function pressEField(p: IvPlayer, c: Character): boolean {
   for (const f of fields.values()) {
     if (dist(p.position, f.pos) > f.distance) continue;
     if (f.needItem === -1 || c.inv.hasItem(f.needItem)) {
-      if (!working.has(c.accountId)) working.set(c.accountId, { fieldId: f.id, restTime: f.farmingTime, quit: false, animation: false, started: false });
+      if (!working.has(c.accountId)) working.set(c.accountId, { fieldId: f.id, restTime: farmCountdown(f), quit: false, animation: false, started: false });
       p.triggerEvent('player_working', true);
       notify(p, 'green', 'Arbeit', 'Du hast die Arbeit gestartet!');
     } else {
@@ -156,6 +169,7 @@ function harvest(c: Character, f: Field, w: Working, random: () => number): void
   const p = c.player;
   let amount = next(f.min, f.max + 1, random);
   if (tookSpeed.has(c.characterId)) amount += next(1, 4, random);
+  amount = skillAmount(c, f.itemId, amount, random);
   const def = itemDef(f.itemId);
   if (!def) return;
   const full = () => {
@@ -167,9 +181,11 @@ function harvest(c: Character, f: Field, w: Working, random: () => number): void
     if (!c.inv.hasBackpack() || def.weight * amount + c.inv.getBackpackWeight() > c.inv.getBackPackSize()) return full();
     if (f.itemId === IRON && [3, 62, 91, 150, 190].includes(next(1, 250, random))) c.inv.addBackpackItem(GOLD, 1);
     c.inv.addBackpackItem(f.itemId, amount);
+    countHarvest(c, f.itemId);
   } else {
     if (f.itemId === IRON && [3, 6, 7, 13, 15, 31, 33, 56, 45, 76, 62, 80, 91].includes(next(1, 100, random))) c.inv.addItem(GOLD, 2);
     c.inv.addItem(f.itemId, amount);
+    countHarvest(c, f.itemId);
   }
   notify(p, 'red', 'Inventar', `Du hast ${amount}x${def.name} bekommen!`, 2);
 }
@@ -187,12 +203,12 @@ export function tickFarming(random: () => number = Math.random): void {
       const p = c.player;
       if (!w.started) {
         p.triggerEvent('progress_visible', true);
-        p.triggerEvent('progress_value', f.farmingTime);
+        p.triggerEvent('progress_value', farmCountdown(f));
         w.started = true;
       }
       if (w.animation && w.restTime === 0) {
         harvest(c, f, w, random);
-        w.restTime = f.farmingTime;
+        w.restTime = farmCountdown(f);
       } else if (w.animation && w.restTime > 0) {
         w.restTime--;
       }
@@ -251,7 +267,7 @@ export async function pressEProcessor(p: IvPlayer, c: Character): Promise<boolea
 }
 
 /** startFarmingProcess – alle 5 s, je Charakter höchstens ein Durchlauf je Verarbeiter */
-export function tickProcessing(now = new Date()): void {
+export function tickProcessing(now = new Date(), random: () => number = Math.random): void {
   for (const c of characters.values()) {
     if (!c.loaded) continue;
     const bags = processBags.get(c.characterId);
@@ -263,9 +279,11 @@ export function tickProcessing(now = new Date()): void {
       let times = processTime.get(c.characterId);
       if (!times) processTime.set(c.characterId, (times = new Map()));
       const t = times.get(prId) ?? 0;
-      if (t + PROCESS_TICK_S >= (PROCESS_TEST_S ?? pr.time)) {
+      if (t + PROCESS_TICK_S >= (PROCESS_TEST_S ?? processDuration(pr))) {
         bag.take(pr.itemId, pr.amount);
-        const out = c.doubleFarmingUntil && c.doubleFarmingUntil > now ? pr.outAmount * 2 : pr.outAmount;
+        const base = c.doubleFarmingUntil && c.doubleFarmingUntil > now ? pr.outAmount * 2 : pr.outAmount;
+        // Phase 3: Skill-Bonus auch beim Verarbeiten des eigenen Skill-Rohstoffs (sonst wirkt er auf Verarbeitungsrouten kaum)
+        const out = skillAmount(c, pr.itemId, base, random);
         bag.add(pr.outItem, out);
         times.set(prId, 0);
       } else {
@@ -487,6 +505,7 @@ export function registerFarming(): void {
 
   every('farming', 1000, () => tickFarming());
   registerFarmingWorld();
+  registerFarmingSkill();
   every('farmingProcess', PROCESS_TICK_S * 1000, () => tickProcessing());
 }
 

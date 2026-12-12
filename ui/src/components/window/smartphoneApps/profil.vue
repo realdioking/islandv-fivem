@@ -72,6 +72,11 @@
             </div>
 
             <div class="d-flex flex-row sp_phone_sub_line_b">
+                <div class="sp_phone_sub_line flex-fill">Farming-Skill</div>
+                <div class="sp_phone_sub_line">{{ farmSkill }}</div>
+            </div>
+
+            <div class="d-flex flex-row sp_phone_sub_line_b">
                 <div class="sp_phone_sub_line flex-fill">Visa</div>
                 <div class="sp_phone_sub_line">{{ createdDate }}</div>
             </div>
@@ -111,14 +116,15 @@
                 healthInsurance: "",
                 trainingLevel: 0,
                 createdDate: "",
-                level: 0
+                level: 0,
+                farmSkill: ""
             }
         },
         methods: {
             setProfil(
                 firstname, lastname, birthDate, phoneNumber, fractionName, fracRank,
                 dienstnummer, frakSperre, bankID, businessName, marriedName,
-                healthInsurance, trainingLevel, createdDate, level
+                healthInsurance, trainingLevel, createdDate, level, farmSkill
             ) {
                 this.firstname = firstname || "";
                 this.lastname = lastname || "";
@@ -135,6 +141,7 @@
                 this.trainingLevel = trainingLevel || 0;
                 this.createdDate = createdDate || "-";
                 this.level = level || 0;
+                this.farmSkill = farmSkill || "Kein Skill";
             }
         },
         mounted: function () {

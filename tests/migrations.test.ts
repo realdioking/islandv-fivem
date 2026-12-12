@@ -65,7 +65,7 @@ describe('Migrationen', () => {
 
   it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
     const db = dumpLike();
-    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
     expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `character_easter_progress`"))).toBe(true);
     expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `character_christmas`"))).toBe(true);
     expect(db.tables.get('account')!.cols.has('password_v2')).toBe(true);
@@ -351,12 +351,14 @@ describe('V010 Schlüssel für Labor-Lager (BUG-95)', () => {
     expect(calls).toBe(1);
     expect(db.applied.has(19)).toBe(false);
     expect(db.executed.some((s) => s.includes('BIGINT'))).toBe(false);
-    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([19, 20]);
+    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([19, 20, 21]);
     const money = db.executed.filter((s) => s.includes('moneyHand'));
     expect(money[0]).toBe('UPDATE `characters` SET `moneyHand` = ROUND(CAST(`moneyHand` AS DECIMAL(20,2))) WHERE `moneyHand` <> ROUND(`moneyHand`)');
     expect(money[1]).toBe('ALTER TABLE `characters` MODIFY COLUMN `moneyHand` BIGINT NOT NULL DEFAULT 2500');
     expect(db.executed.some((s) => s.endsWith('MODIFY COLUMN `money` BIGINT NOT NULL DEFAULT 14'))).toBe(true);
     expect(db.executed.some((s) => s.includes('`vehicles` MODIFY'))).toBe(false); // schon BIGINT
-    expect(db.executed.some((s) => /vehiclePayment|farming_sell/.test(s))).toBe(false); // Sätze bleiben
+    expect(db.executed.some((s) => /(vehiclePayment|farming_sell).*(BIGINT|ROUND)/.test(s))).toBe(false); // Sätze bleiben mit Cent
+    // V021: Dreck-Preis nur vom alten Wert 5,40 auf 3,60 (Phase 3 Wirtschaft)
+    expect(db.executed).toContain('UPDATE `farming_sell` SET `price` = 3.6 WHERE `itemID` = 104 AND `price` = 5.4');
   });
 });

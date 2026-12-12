@@ -135,6 +135,12 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-025 · Farming: Faktoren im Code, Skill mit Rücksetzregel (12.12.2026)
+- Tempo (Ernte ×1,5 schneller) und Verarbeitung (×1,5 länger) als zentrale Faktoren in `economy/farming.ts`, nicht als DB-Änderung: Die 175 Feld- und 17 Verarbeiter-Zeilen bleiben, die Faktoren sind an einer Stelle nachvollziehbar und leicht änderbar.
+- Ausnahme Dreck-Preis (V021, mit Backup): Direktverkauf ohne Verarbeiter würde durch schnelleres Ernten +50 % Geld bringen; der Preis wird nur vom alten Wert 5,40 $ geändert.
+- Skill zählt Ernte-Durchläufe (nicht Stückzahl), damit Speed/Bonus den Fortschritt nicht beschleunigen. Bonus probabilistisch gerundet (im Mittel exakt +10/+20 %). Volle Tasche zählt nicht.
+- Rücksetzregel nach Betreiber: alter Skill fällt auf den Anfang seiner Stufe und wird erst ersetzt, wenn die neue Farm Stufe 2 erreicht. Nur ein Zwischenstand; wechselt man zu einer dritten Farm, beginnt der Zwischenstand neu.
+
 ## ADR-024 · Fraktions-Einzelrechte: Rangschwelle + Vergabe, Speicher-Abbild (12.12.2026)
 - Jedes Einzelrecht behält die bisherige feste Rangschwelle (`minRank`), ab der es automatisch gilt. Die Leitung (Rang ≥ 10) kann es zusätzlich an niedrigere Ränge vergeben. So ändert sich für bestehende Ränge nichts.
 - Rechte hängen an Charakter UND Fraktion (`fraction_member_rights`, V020). Nach einem Wechsel oder einer Entlassung zählen sie nicht mehr; eine Lösch-Kaskade ist nicht nötig.
