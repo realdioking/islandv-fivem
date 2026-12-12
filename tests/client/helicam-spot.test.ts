@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-/** Helikamera-Suchscheinwerfer: Reichweite 200, Lichtfleck am Ziel etwa gleich groß (UX-02). */
+/** Helikamera-Suchscheinwerfer: Reichweite 150, Lichtfleck am Ziel etwa gleich groß (UX-02). */
 describe('spotParams', () => {
-  it('Reichweite fest 200 (Betreiberwunsch)', async () => {
-    const { spotParams } = await import('../../src/client/modules/helicam');
-    expect(spotParams(100).distance).toBe(200);
-    expect(spotParams(2000).distance).toBe(200);
+  it('Reichweite fest 150, dahinter löst sich die Fixierung (Betreiberwunsch)', async () => {
+    const { spotParams, lockLost } = await import('../../src/client/modules/helicam');
+    expect(spotParams(100).distance).toBe(150);
+    expect(spotParams(2000).distance).toBe(150);
+    expect(lockLost(150)).toBe(false);
+    expect(lockLost(150.5)).toBe(true);
   });
   it('Kegel wird mit der Entfernung enger, Fleck ≈ 2,5 m', async () => {
     const { spotParams } = await import('../../src/client/modules/helicam');
@@ -18,6 +20,6 @@ describe('spotParams', () => {
     }
     expect(Math.tan((spotParams(300).radius * Math.PI) / 180) * 300).toBeLessThan(3.2); // Untergrenze 0,6° (sichtbar)
     expect(spotParams(5).radius).toBe(9); // ganz nah: nicht breiter als im Bestand
-    expect(spotParams(50).brightness).toBe(10);
+    expect(spotParams(50).brightness).toBe(8);
   });
 });

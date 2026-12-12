@@ -30,14 +30,16 @@ const scanPressed = () => SCAN_KEYS.some((k) => IsDisabledControlJustPressed(0, 
 const SCAN_DURATION_MS = 10_000;
 const SPOTLIGHT_SYNC_MS = 100;
 /**
- * Suchscheinwerfer (Betreiberwunsch 12.12.2026, Bestand: feste Werte 55/10/1/9/2): Reichweite fest 200, der Kegel wird mit der Entfernung enger, sodass der Lichtfleck am Ziel etwa gleich groß bleibt (Radius SPOT_SPOT_M).
+ * Suchscheinwerfer (Betreiberwunsch 12.12.2026, Bestand: feste Werte 55/10/1/9/2): Reichweite fest 150 (dahinter löst sich auch die Fixierung), der Kegel wird mit der Entfernung enger, sodass der Lichtfleck am Ziel etwa gleich groß bleibt (Radius SPOT_SPOT_M).
  */
 const SPOT_SPOT_M = 2.5;
-const SPOT_DISTANCE = 200;
+export const SPOT_DISTANCE = 150;
+/** Ziel weiter weg als die Scheinwerfer-Reichweite → Fixierung löst sich (Betreiberwunsch 12.12.2026) */
+export const lockLost = (dist: number) => dist > SPOT_DISTANCE;
 export function spotParams(len: number): { distance: number; brightness: number; hardness: number; radius: number; falloff: number } {
   const l = Math.max(1, len);
   const angle = (Math.atan(SPOT_SPOT_M / l) * 180) / Math.PI;
-  return { distance: SPOT_DISTANCE, brightness: 10, hardness: 4, radius: Math.min(9, Math.max(0.6, angle)), falloff: 1 };
+  return { distance: SPOT_DISTANCE, brightness: 8, hardness: 4, radius: Math.min(9, Math.max(0.6, angle)), falloff: 1 };
 }
 
 type Target = { type: 'vehicle' | 'player'; entity: number; serverId?: number };
@@ -234,7 +236,9 @@ function frame(): void {
   const lockPressed = IsDisabledControlJustPressed(0, TOGGLE_LOCK_ON) || IsDisabledControlJustPressed(2, TOGGLE_LOCK_ON) || IsControlJustPressed(0, TOGGLE_LOCK_ON);
 
   if (locked) {
-    if (!DoesEntityExist(locked.entity)) {
+    const [lcx, lcy, lcz] = GetCamCoord(cam);
+    const [ltx, lty, ltz] = DoesEntityExist(locked.entity) ? GetEntityCoords(locked.entity, false) : [0, 0, 0];
+    if (!DoesEntityExist(locked.entity) || lockLost(Math.hypot(ltx! - lcx!, lty! - lcy!, ltz! - lcz!))) {
       clearLockOnly();
     } else {
       PointCamAtEntity(cam, locked.entity, 0, 0, 0, true);
