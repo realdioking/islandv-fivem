@@ -1,3 +1,4 @@
+import { registerDatabaseBackup } from './core/backup';
 import { loadConfig } from './core/config';
 import { Database, setDb } from './core/db';
 import { clearPlayerEventState } from './core/events';
@@ -187,6 +188,8 @@ async function start(): Promise<void> {
   });
 
   world.ready = true;
+  // CORE-04: Vollbackup beim Start und alle 4 Stunden (Main.cs: am Ende des Starts)
+  registerDatabaseBackup();
   log.info(`IslandV gestartet (${config.testServer ? 'Testmodus' : 'Livemodus'})`);
 }
 

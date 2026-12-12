@@ -1,0 +1,142 @@
+import { spawn } from 'node:child_process';
+import { createWriteStream, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { loadConfig } from './config';
+import { createLogger } from './logger';
+import { every } from './timers';
+
+/**
+ * CORE-04 Datenbank-Backup (Load/DatabaseBackup.cs, Main.cs): Vollbackup mit mysqldump beim Serverstart und alle
+ * 4 Stunden in den Ordner „Backups“ (backup_<db>_<yyyy-MM-dd_HH-mm-ss>.sql).
+ *
+ * - mysqldump: Convar `islandv_mysqldump` (Bestand: MysqldumpPath), sonst PATH, sonst übliche Installationsordner
+ *   (alle „MariaDB *“- und „MySQL Server *“-Versionen statt einer festen Liste).
+ * - Zugangsdaten aus `islandv_mysql` (URL); das Passwort geht wie im Bestand nur über MYSQL_PWD an den Prozess,
+ *   nie auf die Kommandozeile oder ins Log.
+ * - Zielordner: Convar `islandv_backup_dir`, sonst „Backups“ im Serverordner (Bestand: Ordner der Server-DLL).
+ * - Abweichung: Der Bestand wartete höchstens 2 min und meldete Erfolg auch bei abgebrochenem Dump. Port meldet
+ *   Erfolg nur bei Exit-Code 0; ein Dump, der länger als 10 min läuft, wird beendet und als Fehler gemeldet.
+ *   Alte Backups werden wie im Bestand nicht gelöscht (Speicherplatz im Blick behalten, OPEN-C4).
+ */
+const log = createLogger('backup');
+export const BACKUP_INTERVAL_MS = 4 * 60 * 60 * 1000;
+const TIMEOUT_MS = 10 * 60 * 1000;
+
+export interface DbTarget {
+  host: string;
+  port: string;
+  user: string;
+  password: string;
+  database: string;
+}
+
+export function parseMysqlUrl(url: string): DbTarget | null {
+  try {
+    const u = new URL(url);
+    const database = decodeURIComponent(u.pathname.replace(/^\//, ''));
+    if (!database) return null;
+    return { host: u.hostname || 'localhost', port: u.port || '3306', user: decodeURIComponent(u.username), password: decodeURIComponent(u.password), database };
+  } catch {
+    return null;
+  }
+}
+
+/** yyyy-MM-dd_HH-mm-ss */
+export function backupStamp(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
+}
+
+export function resolveMysqldump(env: NodeJS.ProcessEnv = process.env, exists: (f: string) => boolean = existsSync, list: (d: string) => string[] = safeList): string | null {
+  const configured = GetConvar('islandv_mysqldump', '').trim();
+  if (configured && exists(configured)) return configured;
+  const exe = process.platform === 'win32' ? 'mysqldump.exe' : 'mysqldump';
+  for (const part of (env.PATH ?? env.Path ?? '').split(process.platform === 'win32' ? ';' : ':')) {
+    if (!part.trim()) continue;
+    const c = join(part.trim(), exe);
+    if (exists(c)) return c;
+  }
+  for (const root of [env.ProgramFiles, env['ProgramFiles(x86)']].filter((r): r is string => !!r)) {
+    const dirs = [join(root, 'MariaDB'), ...list(root).filter((d) => /^MariaDB /i.test(d)).map((d) => join(root, d))];
+    const mysqlRoot = join(root, 'MySQL');
+    dirs.push(...list(mysqlRoot).filter((d) => /^MySQL Server /i.test(d)).map((d) => join(mysqlRoot, d)));
+    for (const d of dirs.sort().reverse()) {
+      const c = join(d, 'bin', exe);
+      if (exists(c)) return c;
+    }
+  }
+  return null;
+}
+function safeList(dir: string): string[] {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+}
+
+let running = false;
+
+export async function runBackup(now = new Date()): Promise<string | null> {
+  if (running) return null;
+  const target = parseMysqlUrl(loadConfig().mysqlUrl);
+  if (!target) {
+    log.warn('Keine gültige Datenbank-URL (islandv_mysql) – Backup übersprungen.');
+    return null;
+  }
+  const dump = resolveMysqldump();
+  if (!dump) {
+    log.warn("mysqldump nicht gefunden. Backup übersprungen. Optional per Convar 'islandv_mysqldump' setzen.");
+    return null;
+  }
+  const dir = GetConvar('islandv_backup_dir', '').trim() || join(process.cwd(), 'Backups');
+  try {
+    mkdirSync(dir, { recursive: true });
+  } catch (e) {
+    log.error('Backup-Ordner konnte nicht erstellt werden', e);
+    return null;
+  }
+  const file = join(dir, `backup_${target.database}_${backupStamp(now)}.sql`);
+  running = true;
+  try {
+    const code = await new Promise<number>((resolve, reject) => {
+      const args = [`--host=${target.host}`, `--port=${target.port}`, `--user=${target.user}`, '--single-transaction', '--routines', '--triggers', '--events', target.database];
+      const child = spawn(dump, args, { env: { ...process.env, MYSQL_PWD: target.password }, windowsHide: true });
+      const out = createWriteStream(file);
+      let stderr = '';
+      child.stdout.pipe(out);
+      child.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
+      const timer = setTimeout(() => {
+        child.kill();
+        reject(new Error('mysqldump hat das Zeitlimit überschritten'));
+      }, TIMEOUT_MS);
+      child.on('error', (e) => {
+        clearTimeout(timer);
+        reject(e);
+      });
+      child.on('close', (c) => {
+        clearTimeout(timer);
+        out.end();
+        if (c !== 0 && stderr.trim()) log.warn(`mysqldump Warnung/Fehler: ${stderr.trim()}`);
+        resolve(c ?? -1);
+      });
+    });
+    if (code !== 0) {
+      log.error(`Backup fehlgeschlagen (Exit-Code ${code}): ${file}`);
+      return null;
+    }
+    log.info(`Vollbackup erstellt: ${file}`);
+    return file;
+  } catch (e) {
+    log.error('Backup fehlgeschlagen', e);
+    return null;
+  } finally {
+    running = false;
+  }
+}
+
+/** DatabaseBackup.RunInitialAndSchedule */
+export function registerDatabaseBackup(): void {
+  void runBackup();
+  every('databaseBackup', BACKUP_INTERVAL_MS, () => void runBackup());
+}
