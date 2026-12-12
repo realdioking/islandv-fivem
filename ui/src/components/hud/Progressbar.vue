@@ -1,4 +1,5 @@
 <template>
+  <transition name="pb_fade">
    <div class="container" v-if="visible">
         <div class="progressbar">
             <div class="d-flex progressbar_bg">
@@ -7,6 +8,7 @@
             </div>
 		</div>
     </div>
+  </transition>
 </template>
 
 <script>
@@ -36,6 +38,9 @@
 			},
 			setProgress: function (state) {
 				mp.trigger("hud_disallow_windows")
+				// Ein neuer Balken ersetzt den alten (vorher liefen beide Intervalle weiter)
+				if (this.timer != null) clearInterval(this.timer)
+				this.progressData = 0
 				this.visible = true
 				this.maxTime = state
 				this.progressTime = 0
@@ -44,8 +49,8 @@
 			time: function () {
 				if (this.timer != null) {
 					if (!this.visible) {
-						this.timer = null
 						clearInterval(this.timer)
+						this.timer = null
 					} else {
 						this.progressTime++;
 						this.progressData = (((this.progressTime / this.maxTime) * 100))
@@ -66,3 +71,9 @@
 
 <style scoped src="../../style/progressbar.css"></style>
 <style scoped src="../../style/theme/gen/progressbar.css"></style>
+<style scoped>
+/* Balken läuft gleichmäßig zwischen den Sekundenschritten; beim Ende/Abbruch weich ausblenden */
+.progressbar_bar { transition: width 1s linear; }
+.pb_fade-leave-active { transition: opacity 0.35s ease; animation: none; }
+.pb_fade-leave-to { opacity: 0; }
+</style>

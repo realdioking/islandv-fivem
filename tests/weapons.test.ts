@@ -447,8 +447,21 @@ describe('Beweismittel Munition (373/374/375)', () => {
 
     await b.pdInformation.generateFingerprint(recording(fakeDb), b.characterId, () => 0);
     coords.set('1', [487.2, -984.4, 30.7]);
+    // 12.12.2026: erst 10 s Vorbereitung mit Balken; Abbruch (E erhöht den Task-Zähler) startet kein Minigame
+    await fire(1, 'inventory_useItem', 375);
+    expect(to(1, 'progress_value').at(-1)!.args).toEqual([10]);
+    expect(to(1, 'ammo_evaluation_start')).toHaveLength(0);
+    await fire(1, 'inventory_useItem', 375); // läuft schon → kein zweiter Balken
+    expect(to(1, 'progress_value')).toHaveLength(1);
+    a.itemUse = false;
+    a.task += 1;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(notes(1).at(-1)!.text).toBe('Auswertung abgebrochen. Die Munition bleibt in der Plastiktüte.');
+    expect(to(1, 'ammo_evaluation_start')).toHaveLength(0);
     // Phase 4: Abbrechen ohne Ergebnis – Beweis bleibt, ein nachgeschobenes Ergebnis zählt nicht
     await fire(1, 'inventory_useItem', 375);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(to(1, 'ammo_evaluation_start')).toHaveLength(1);
     await fire(1, 'ammo_minigame_cancel');
     expect(notes(1).at(-1)!.text).toBe('Auswertung abgebrochen. Die Munition bleibt in der Plastiktüte.');
     expect(a.inv.getItemAmount(375)).toBe(1);
@@ -457,6 +470,7 @@ describe('Beweismittel Munition (373/374/375)', () => {
     await fire(1, 'ammo_minigame_cancel');
     expect(notes(1)).toHaveLength(before);
     await fire(1, 'inventory_useItem', 375);
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(to(1, 'ammo_evaluation_start')).toHaveLength(2);
     await fire(1, 'ammo_minigame_result', true);
     expect(notes(1).at(-1)!.text).toBe('Positives Ergebnis: Fingerabdrücke konnten zugeordnet werden (AAAAAAAA).');

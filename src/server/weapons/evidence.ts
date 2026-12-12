@@ -9,6 +9,7 @@ import { refreshInventory } from '../inventory';
 import { addAmmoEvidence, evidenceOf, setEvidenceFingerprint } from '../inventory/ammo-evidence';
 import { registerItemUse } from '../inventory/use/registry';
 import { playAnimation } from '../character/animation';
+import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { onPressE } from '../keypress/press-e';
 import { distance3 as dist } from '../../shared/math';
 import { STATE_FRACTIONS } from '../../shared/fractions';
@@ -85,14 +86,35 @@ async function usePlasticBag(c: Character): Promise<void> {
   await refreshInventory(p);
 }
 
-/** 375 Beweis: an einer Auswertungsstelle das Minigame starten */
+/** Vorbereitung der Auswertung (Probe untersuchen) vor dem Minigame */
+export const EVALUATION_PREP_MS = 10_000;
+const EVALUATION_ANIM = { dict: 'amb@prop_human_parking_meter@male@base', name: 'base' };
+
+/** 375 Beweis: an einer Auswertungsstelle erst vorbereiten (10 s, abbrechbar), dann das Minigame starten */
 function useEvidence(c: Character, random: () => number = Math.random): void {
   const p = c.player;
   if (!isState(c) || evidenceOf(c.characterId).length === 0) return;
-  if (EVALUATION_POSITIONS.some((pos) => dist(pos, p.position) <= EVALUATION_RADIUS)) {
-    const type = Math.floor(random() * 5) + 1; // Random.Next(1, 6)
-    expectCallback(p, 'ammo_minigame_result', 10 * 60_000); // SEC-33: Ergebnis nur nach gestartetem Minigame
-    p.triggerEvent('ammo_evaluation_start', type);
+  const atStation = () => EVALUATION_POSITIONS.some((pos) => dist(pos, p.position) <= EVALUATION_RADIUS);
+  if (atStation()) {
+    if (!canStartUse(c)) return;
+    // Betreiberwunsch 12.12.2026: erst 10 s Vorbereitung mit Fortschrittsbalken (E bricht ab), dann das Minigame
+    startTimedUse(c, ITEM_AMMO_EVIDENCE, {
+      dict: EVALUATION_ANIM.dict,
+      anim: EVALUATION_ANIM.name,
+      ms: EVALUATION_PREP_MS,
+      freeze: true,
+      done: () => {
+        c.itemUse = false;
+        if (!atStation() || evidenceOf(c.characterId).length === 0) return;
+        const type = Math.floor(random() * 5) + 1; // Random.Next(1, 6)
+        expectCallback(p, 'ammo_minigame_result', 10 * 60_000); // SEC-33: Ergebnis nur nach gestartetem Minigame
+        p.triggerEvent('ammo_evaluation_start', type);
+      },
+      onCancel: () => {
+        c.itemUse = false;
+        if (isConnected(p)) notify(p, 'yellow', 'Auswertung', 'Auswertung abgebrochen. Die Munition bleibt in der Plastiktüte.');
+      },
+    });
     return;
   }
   notify(p, 'yellow', 'Auswertung', 'Gehe zu einer Auswertungsstelle (z. B. LSPD, FIB), um die Munition auszuwerten.');

@@ -183,7 +183,7 @@ body.theme-new [data-slide="tablet"].iv-out { animation: tab_out 0.24s ease-in f
     to { transform: translate(-50%, -42%) scale(0.96); opacity: 0; }
 }
 body.theme-new .lap_laptop {
-    width: 108vh;
+    width: 130vh;
     height: 72vh;
     background: #0f1015;
     border-radius: 3.6vh;
@@ -200,6 +200,11 @@ body.theme-new .tab_cam {
     border-radius: 50%;
     background: radial-gradient(circle at 35% 35%, #2b3a5c, #05070c 70%);
 }
+/* Breiter als der alte Laptop (124 statt 102 vh) – mehr Platz für Support-/Adminpanel und Fraktions-Apps */
+body.theme-new #laptop,
+body.theme-new .lap_laptop_bg,
+body.theme-new .lap_laptop_bottom_bar,
+body.theme-new .lap_laptop_bottom_content { width: 124vh; }
 body.theme-new #laptop {
     left: 3vh;
     top: 3vh;

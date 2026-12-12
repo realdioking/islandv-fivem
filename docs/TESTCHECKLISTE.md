@@ -225,3 +225,9 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] F4 bei eingestecktem Handy: Island verschwindet, Funkgerät liegt frei
 - [ ] F3: Tablet blendet ein, Uhr, Dock unten, Apps öffnen; Schließen blendet aus
 - [ ] Design „Alt“: Handy und Laptop wie bisher
+
+## Wünsche aus dem Ingame-Test (12.12.2026)
+- [ ] Tablet (Neu) ist breiter, Support-App/Adminpanel und Fraktions-Apps füllen die Breite
+- [ ] Munition auswerten: 10 s Balken mit Animation, E bricht ab (Meldung, Beweis bleibt); danach Minigame
+- [ ] Reihenfolge-Spiel: gleiche Taste mehrmals hintereinander blinkt sichtbar getrennt, Zähler „Schritt x von 3“
+- [ ] Item benutzen (z. B. Weste) und mit E abbrechen: Animation läuft weich aus, Balken blendet aus

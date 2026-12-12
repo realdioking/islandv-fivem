@@ -155,7 +155,8 @@ describe('Tasten (PLY-06)', () => {
     await press(2, 'press_eWeste');
     expect(c2.itemUse).toBe(false);
     expect(c2.task).toBe(t + 1);
-    expect(to(2, 'Client:StopAnimInstant')).toHaveLength(1);
+    expect(to(2, 'Client:StopAnimSmooth')).toHaveLength(1); // weich ausblenden statt hart abschneiden
+    expect(to(2, 'Client:StopAnimInstant')).toHaveLength(0);
   });
 
   it('Zeigen wird an andere Spieler verteilt, nicht an sich selbst', async () => {

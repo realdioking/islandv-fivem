@@ -1,5 +1,5 @@
 import { arg } from '../../shared/validation';
-import { playAnimation, stopAnimation, stopAnimationInstant } from '../character/animation';
+import { playAnimation, stopAnimation, stopAnimationSmooth } from '../character/animation';
 import { characterOf, type Character } from '../character/character';
 import { setAccessory, setClothes } from '../character/skin';
 import { onClient } from '../core/events';
@@ -156,7 +156,7 @@ export function registerKeypress(): void {
     if (!c.itemUse) return;
     c.itemUse = false;
     c.task += 1;
-    stopAnimationInstant(c);
+    stopAnimationSmooth(c);
     p.triggerEvent('progress_visible', false);
   });
 

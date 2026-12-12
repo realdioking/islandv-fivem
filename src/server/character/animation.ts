@@ -83,6 +83,23 @@ export function stopAnimationInstant(c: Character): void {
   emitNet('Client:SyncStopAnimInstant', -1, p.id);
 }
 
+/**
+ * Abbruch durch den Spieler (E bei laufender Item-Nutzung): Animation weich ausblenden statt hart abschneiden.
+ * Bestand nutzte hier stopAnimationInstant (ClearPedTasksImmediately) – wirkte ruckartig.
+ */
+export function stopAnimationSmooth(c: Character): void {
+  if (!c.animation || c.itemUse) return;
+  const p = c.player;
+  p.triggerEvent('progress_visible', false);
+  p.triggerEvent('player_itemUse', false);
+  p.triggerEvent('Client:StopAnimSmooth', c.currentAnimDict, c.currentAnimName);
+  c.animation = false;
+  c.itemUse = false;
+  p.triggerEvent('player_freeze', false);
+  p.setShared('anim', false);
+  emitNet('Client:SyncStopAnim', -1, p.id);
+}
+
 export function mustStopAnimation(c: Character): void {
   const p = c.player;
   p.triggerEvent('progress_visible', false);

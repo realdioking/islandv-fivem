@@ -99,6 +99,14 @@ export function initAnimation(): void {
     if (dict && name) StopAnimTask(PlayerPedId(), dict, name, 3.0);
   });
   onEvent('Client:StopAnimInstant', () => ClearPedTasksImmediately(PlayerPedId()));
+  // Abbruch durch den Spieler: langsam ausblenden (Blend 1.0 statt 3.0/sofort), danach Reste weich beenden
+  onEvent('Client:StopAnimSmooth', (dict: string | null, name: string | null) => {
+    const ped = PlayerPedId();
+    if (dict && name && IsEntityPlayingAnim(ped, dict, name, 3)) {
+      StopAnimTask(ped, dict, name, 1.0);
+      setTimeout(() => ClearPedSecondaryTask(PlayerPedId()), 600);
+    } else ClearPedTasks(ped);
+  });
   onEvent('Client:SyncStopAnim', (id: number) => {
     if (Number(id) === GetPlayerServerId(PlayerId())) return;
     const ped = pedOfServerId(id);
