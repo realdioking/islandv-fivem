@@ -16,7 +16,7 @@ import { allowTemporaryWeapon } from '../weapons/index';
 /**
  * EVT-01 Paintball – Lobby-System (Spezifikation docs/specs/EVT-01-paintball.md). Quellen:
  * RemoteEvent/Paintball/PaintballLobbyEvent.cs, Handler/Paintball/*, Load/LoadPaintball.cs, PlayerDeath.HandlePaintballRespawn,
- * ChatEvent /quitarena, PressSpecialEvent (`,`/`.` in der Arena). Das automatische Altsystem (yesNo_enterPaintball,
+ * ChatEvent /quitarena. Das automatische Altsystem (yesNo_enterPaintball,
  * SaveThreads.checkPaintballLobby) war im Bestand nicht erreichbar und wird nicht übernommen (OPEN-E7).
  *
  * Abweichungen (KNOWN_ISSUES SEC-88/89, BUG-125):
@@ -383,18 +383,7 @@ export function registerPaintball(): void {
     else notify(p, 'red', 'Fehler', 'Du bist in keiner Paintball Arena!');
   });
 
-  // PressSpecialEvent: in der Arena `,` heilt nach 3 s, `.` gibt nach 5 s Weste (ohne Item)
-  onClient('press_comma', [], withChar((p, c) => {
-    if (!c.inPaintball) return;
-    setTimeout(() => isConnected(p) && c.inPaintball && p.setHealth(100), 3000);
-  }));
-  onClient('press_dot', [], withChar((p, c) => {
-    if (!c.inPaintball) return;
-    setTimeout(() => {
-      if (isConnected(p) && c.inPaintball) p.armor = 100;
-    }, 5000);
-  }));
-
+  // `,`/`.` in der Arena ohne Item: keypress/special.ts
   interceptDeath('paintball', paintballDeath);
   allowTemporaryWeapon(paintballWeaponAllowed);
   hooks.playerLeaving.add('paintball', (p) => {

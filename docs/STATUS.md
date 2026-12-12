@@ -212,6 +212,7 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | – | EVT-01 im Spiel | nicht ausgeführt |
 | 12.12.2026 | EVT-02: 8 Tests (Zeitplan/Doppelstart/Stop-Reset, Giftzone-Staffel/Weste/Zombie, /infect/Ergebnis/Purge einmal/Zombie entwaffnet, Event-Objekte/Schneesperre/additem, Ostereier-Reihenfolge/Jahr, Advent, Loot-Tabellen, Training Start/Ende/Abbruch/Tod). V012 im Migrationstest. Dabei gefunden: `/quitarena` (EVT-01) war ohne „/“ registriert und im Chat nicht erreichbar – behoben. verify 711 grün. test:sql: 3 erwartete Fehler (V011, V012 – Tabellen entstehen beim Serverstart). | bestanden |
 | – | EVT-02 im Spiel | nicht ausgeführt |
+| 12.12.2026 | PLY-06 Schnelltasten `,`/`.`: 1 Test (ein Item bei Erfolg, ohne Item nichts, Arena frei). verify grün. | bestanden |
 | 12.12.2026 | FRA-01: 9 Tests (Laden, Dienst nur nach Menü am Spind, Suspendierung/Leitstellen-Freigabe, Spezialdienst trägt aus Streifen aus, Ausrüstungsliste/Preis aus DB, Gang ohne Dienst, Lagerausbau-Kosten, Fraktionsbank, Streifen/Einsätze). Gesamtlauf, SQL-Prüfung 777. Serverstart: 13 Fraktionen, 72 Ausrüstung, 9 Basen, 20 Interaktionen, 12 Banken | 391/391, SQL 0 Fehler |
 | – | FRA-01 im Spiel (Dienst am Spind, Basis betreten, Fraktionsbank) | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |

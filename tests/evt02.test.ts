@@ -292,3 +292,37 @@ describe('Training', () => {
     expect(notes(1)).toContain('Du bist bereits voll Trainiert!');
   });
 });
+
+describe('Schnelltasten , und . (PLY-06, BUG-130)', () => {
+  it('verbraucht genau ein Item erst bei Erfolg; ohne Item nichts; in der Arena ohne Item', async () => {
+    const K = await import('../src/server/keypress/special');
+    (await import('../src/server/inventory/catalog')).setItemCatalog([
+      { itemID: 1, name: 'Erste Hilfe Kasten', type_id: 5, weight: 0.1 },
+      { itemID: 10, name: 'Weste', type_id: 5, weight: 0.1 },
+      { itemID: 201, name: 'Dienstweste', type_id: 5, weight: 0.1 },
+    ]);
+    a.duty = true;
+    a.inv.addItem(1, 2);
+    K.quickUseForTests(a, 'heal');
+    expect(a.inv.getItemAmount(1)).toBe(2);
+    vi.advanceTimersByTime(3000);
+    expect(a.inv.getItemAmount(1)).toBe(1);
+    expect(to(1, 'iv:core:setHealth').at(-1)!.args).toEqual([100]);
+    a.itemUse = false;
+    K.quickUseForTests(a, 'vest');
+    vi.advanceTimersByTime(5000);
+    expect(armor.get(1)).toBe(0);
+    a.inv.addItem(10, 1);
+    K.quickUseForTests(a, 'vest');
+    vi.advanceTimersByTime(5000);
+    expect(armor.get(1)).toBe(100);
+    expect(a.inv.getItemAmount(10)).toBe(0);
+    a.duty = false;
+    a.inPaintball = true;
+    armor.set(1, 0);
+    K.quickUseForTests(a, 'vest');
+    vi.advanceTimersByTime(5000);
+    expect(armor.get(1)).toBe(100);
+    a.inPaintball = false;
+  });
+});
