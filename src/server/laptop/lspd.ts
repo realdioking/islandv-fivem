@@ -18,6 +18,7 @@ import { registerLaptopInvites, sendFractionInvite } from './invites';
 import { searchVehicle } from './kennzeichen';
 import * as rund from './rundmeldung';
 import { Fraction } from '../../shared/fractions';
+import { kickSperre } from '../fraction/recruit';
 
 /**
  * PLY-11 Laptop – LSPD/SAPD (RemoteEvent/Laptop/Apps/LaptopLSPDEvent.cs).
@@ -363,14 +364,6 @@ export function addMember(p: IvPlayer, c: Character, playerName: string, fractio
   notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
 }
 
-/** Fraktionssperre beim Kick: ≤ 7 Tage seit Einladung → 7 Tage, ≤ 14 Tage → 3 Tage */
-export function kickSperre(rank: number, invite: Date | null, now = new Date()): Date | null {
-  if (rank <= 0 || !invite) return null;
-  const days = (now.getTime() - invite.getTime()) / 86_400_000;
-  if (days <= 7) return new Date(now.getTime() + 7 * 86_400_000);
-  if (days <= 14) return new Date(now.getTime() + 3 * 86_400_000);
-  return null;
-}
 
 const KICK_RESET =
   "`fractionID` = NULL, `fracRank` = 0, `duty` = 0, `gtf` = 0, `fmedic` = 0, `specialduty` = 0, `swatchief` = 0, `swatcn` = '', `hrtchief` = 0, `hrtcn` = '', `sfchief` = 0, `sfcn` = '', `secrservchief` = 0, `secrservcn` = '', `dienstnummer` = ''";
@@ -389,7 +382,7 @@ export async function kick(p: IvPlayer, c: Character, accountId: number, cfg: St
   if (t) {
     if (c.fracRank < LEAD_RANK || t.fracRank >= c.fracRank) return deny(p);
     logFractionActivity(t.characterId, false, t.fractionId);
-    const sperre = kickSperre(t.fracRank, t.frakInvite);
+    const sperre = kickSperre(cfg.fractionId, t.fracRank, t.frakInvite);
     if (sperre) t.frakSperre = sperre;
     releaseFractionRoles(t);
     t.fractionId = 0;
@@ -426,7 +419,7 @@ export async function kick(p: IvPlayer, c: Character, accountId: number, cfg: St
   if (c.fracRank < LEAD_RANK || rank >= c.fracRank) return deny(p);
   const charId = num(r.id);
   logFractionActivity(charId, false, cfg.fractionId);
-  const sperre = kickSperre(rank, parseDbDate(r.frakInvite));
+  const sperre = kickSperre(cfg.fractionId, rank, parseDbDate(r.frakInvite));
   await db().execute(
     `UPDATE \`characters\` SET ${KICK_RESET}${cfg.civilduty ? KICK_RESET_CIVIL : ''}${sperre ? ', `frakSperre` = ?' : ''} WHERE \`id\` = ? AND \`fractionID\` = ?`,
     [...(sperre ? [toDbDateTime(sperre)] : []), charId, cfg.fractionId],

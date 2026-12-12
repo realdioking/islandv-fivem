@@ -8,6 +8,7 @@ import type { IvPlayer } from '../core/player';
 import { arg } from '../../shared/validation';
 import { toDbDateTime } from '../../shared/datetime';
 import { clearMemberRights } from '../fraction/member-rights';
+import { startRank } from '../fraction/recruit';
 
 /**
  * Einladungen per YesNo-Fenster (Objects/YesNo.getData "fractionInvite"/"businessInvite",
@@ -74,11 +75,13 @@ export async function acceptFractionInvite(p: IvPlayer, c: Character, fractionId
   if (c.fractionId !== 0) return;
   await clearMemberRights(c.characterId);
   if (c.fractionId !== 0) return;
-  c.fracRank = 1;
+  // Betreiberwunsch 12.12.2026: SAMD, SAPD und Army stellen als Rekrut (Rang 0) ein, die übrigen mit Rang 1
+  const rank = startRank(fractionId);
+  c.fracRank = rank;
   c.fractionId = fractionId;
   c.duty = false;
   c.frakInvite = new Date();
-  await db().execute('UPDATE `characters` SET `fractionID` = ?, `fracRank` = 1, `duty` = 0, `frakInvite` = ? WHERE `id` = ?', [fractionId, toDbDateTime(c.frakInvite), c.characterId]);
+  await db().execute('UPDATE `characters` SET `fractionID` = ?, `fracRank` = ?, `duty` = 0, `frakInvite` = ? WHERE `id` = ?', [fractionId, rank, toDbDateTime(c.frakInvite), c.characterId]);
   for (const fn of joinListeners) {
     try {
       await fn(c, fractionId);

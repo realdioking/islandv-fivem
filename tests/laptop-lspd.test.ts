@@ -262,7 +262,7 @@ describe('Verwaltung', () => {
   });
 
   it('kick online: Felder zurückgesetzt, Fraktionssperre, Waffen gelöscht, parametrisiert', async () => {
-    cop.frakInvite = new Date(Date.now() - 3 * 86_400_000);
+    cop.frakInvite = new Date(Date.now() - 2 * 86_400_000); // SAPD: unter 3 Tagen → 7 Tage Sperre (12.12.2026)
     Object.assign(cop, { gtf: true, swatcn: 'Ghost', dienstnummer: '17' });
     await call('laptop_lspd_kick', 1, 30);
     expect(cop).toMatchObject({ fractionId: 0, fracRank: 0, gtf: false, swatcn: '', dienstnummer: '' });

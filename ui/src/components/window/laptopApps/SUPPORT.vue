@@ -152,6 +152,7 @@
                                     <div><span>Fraktion</span>{{ detail.fractionId }} / Rang {{ detail.fracRank }}<template v-if="detail.teamRank"> · Team-Rang {{ detail.teamRank }}</template></div>
                                     <div><span>Geld</span>Bar {{ $money(detail.moneyHand) }} $ · Bank {{ $money(detail.moneyBank) }} $</div>
                                     <div><span>Charaktere</span>{{ detail.characterCount }} von {{ detail.maxCharacters }} erlaubt</div>
+                                    <div><span>Fraktionssperre</span><template v-if="detail.frakSperre">bis {{ new Date(detail.frakSperre).toLocaleString('de-DE') }}</template><template v-else>keine</template></div>
                                     <div><span>Ort</span>{{ detail.position.x }} / {{ detail.position.y }} / {{ detail.position.z }} · Dim {{ detail.dimension }}</div>
                                     <div><span>Status</span>
                                         <b v-if="detail.dead" class="sp_bad">tot</b>
@@ -217,6 +218,10 @@
                                     <input v-model="form.amount" placeholder="Betrag $"><input v-model="form.moneyReason" class="sp_wide" placeholder="Grund (Pflicht)">
                                     <button v-if="can('moneyGive')" class="support_emergency_btn_green" @click="act('moneyGive', { kind: form.kind, amount: form.amount, reason: form.moneyReason })">Geben</button>
                                     <button v-if="can('moneyTake')" class="support_emergency_btn_red" @click="act('moneyTake', { kind: form.kind, amount: form.amount, reason: form.moneyReason })">Nehmen</button>
+                                </div>
+                                <div v-if="can('remfs') && detail.frakSperre" class="sp_form">
+                                    <label>Fraktionssperre</label>
+                                    <button class="support_emergency_btn_green" @click="act('remfs', {})">Fraktionssperre aufheben</button>
                                 </div>
                                 <div v-if="can('maxchars')" class="sp_form">
                                     <label>Charaktere</label>

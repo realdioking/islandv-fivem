@@ -15,6 +15,7 @@ import { can, defineRights } from '../core/rights';
 import { formatGermanDateTime } from '../../shared/datetime';
 import { arg } from '../../shared/validation';
 import { AC_RIGHTS, acCaseView, acNote, acPardon, acRelease, acSet, acSettingsView, type AcCaseView } from '../anticheat';
+import { FRACTION_ADMIN_RIGHTS } from '../admin/commands/rights';
 import { SUPPORT_RIGHTS, banPlayer, kickPlayer, revivePlayer, teleportPlayerToMe, teleportToPlayer } from './support';
 
 /**
@@ -46,7 +47,7 @@ export const MAX_AJAIL_MINUTES = 10_080;
 /** Grenzen der Spielwelt (großzügig, nur gegen Unsinn/Unterwelt) */
 const WORLD = { xy: 10_000, zMin: -200, zMax: 3_000 } as const;
 
-export type PlayerAction = 'goto' | 'gethere' | 'tppos' | 'kick' | 'ban' | 'tban' | 'revive' | 'ajail' | 'cpjail' | 'warn' | 'moneyGive' | 'moneyTake' | 'recreate' | 'acpardon' | 'acrelease' | 'acnote' | 'maxchars';
+export type PlayerAction = 'goto' | 'gethere' | 'tppos' | 'kick' | 'ban' | 'tban' | 'revive' | 'ajail' | 'cpjail' | 'warn' | 'moneyGive' | 'moneyTake' | 'recreate' | 'acpardon' | 'acrelease' | 'acnote' | 'maxchars' | 'remfs';
 
 /** Welche Aktionen der Admin im Fenster sieht (Server prüft beim Ausführen erneut) */
 export function allowedActions(p: IvPlayer): Record<PlayerAction, boolean> {
@@ -68,6 +69,7 @@ export function allowedActions(p: IvPlayer): Record<PlayerAction, boolean> {
     acrelease: can(p, AC_RIGHTS.acrelease),
     acnote: can(p, AC_RIGHTS.acnote),
     maxchars: can(p, R.maxCharacters),
+    remfs: can(p, FRACTION_ADMIN_RIGHTS.remfs),
   };
 }
 
@@ -107,6 +109,8 @@ export interface PlayerDetail {
   characterCount: number;
   warns: WarnEntry[];
   adminLog: AdminLogEntry[];
+  /** Ende einer laufenden Fraktionssperre (ISO) oder null */
+  frakSperre: string | null;
   /** Anti-Cheat-Akte (nur mit Recht acinfo) */
   ac: AcCaseView | null;
   actions: Record<PlayerAction, boolean>;
@@ -134,6 +138,7 @@ export async function playerDetail(p: IvPlayer, t: Character): Promise<PlayerDet
     position: { x: Math.round(pos.x), y: Math.round(pos.y), z: Math.round(pos.z) },
     cpMax: CheckpointPrison.checkpointPositions.length,
     ...(await characterSlots(t.accountId)),
+    frakSperre: t.frakSperre && t.frakSperre.getTime() > Date.now() ? t.frakSperre.toISOString() : null,
     warns: canWarns ? await listWarns(t.accountId) : [],
     adminLog: await recentAdminLog(t.accountId),
     ac: can(p, AC_RIGHTS.acinfo) ? await acCaseView(t.accountId) : null,
@@ -185,6 +190,19 @@ export function moneyAction(p: IvPlayer, admin: Character, t: Character, kind: '
     true,
     { targetAccount: t.accountId, before, after },
   );
+  return null;
+}
+
+/** Fraktionssperre aufheben (Recht wie /remfs, Betreiberwunsch 12.12.2026). Liefert Fehlertext oder null. */
+export async function removeFractionLock(p: IvPlayer, admin: Character, t: Character): Promise<string | null> {
+  if (!can(p, FRACTION_ADMIN_RIGHTS.remfs)) return 'Keine Berechtigung';
+  if (!t.frakSperre || t.frakSperre.getTime() <= Date.now()) return 'Keine aktive Fraktionssperre';
+  const before = t.frakSperre;
+  t.frakSperre = null;
+  await db().execute('UPDATE `characters` SET `frakSperre` = NULL WHERE `id` = ?', [t.characterId]);
+  notify(t.player, 'green', 'FrakSperre', 'Deine Fraktions-Sperre wurde aufgehoben!');
+  notify(p, 'green', 'Support', `Fraktionssperre von ${fullName(t)} aufgehoben.`);
+  logAdmin(p, 'RemFrakSperre', `${rpLabel(admin)} hat die Fraktionssperre von ${rpLabel(t)} (bis ${before.toLocaleString('de-DE')}) aufgehoben.`, true, { targetAccount: t.accountId });
   return null;
 }
 
@@ -300,6 +318,8 @@ export async function runPlayerAction(p: IvPlayer, admin: Character, accName: st
       return acRelease(p, target);
     case 'acnote':
       return acNote(p, target, text(params.note, 500));
+    case 'remfs':
+      return removeFractionLock(p, admin, t);
     case 'maxchars': {
       const count = int(params.count, 1, MAX_CHARACTERS_LIMIT);
       if (count === null) return `Anzahl 1–${MAX_CHARACTERS_LIMIT}`;

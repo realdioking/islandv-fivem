@@ -1,3 +1,4 @@
+import { kickSperre } from '../fraction/recruit';
 import { stateCrossView } from './state-cross';
 import { characterOf, characters, type Character } from '../character/character';
 import { db, type Row } from '../core/db';
@@ -104,14 +105,6 @@ export function dispatchName(c: Character): string {
   return `${rankName(c.fractionId, c.fracRank)} ${c.firstname} ${c.lastname}`;
 }
 
-/** Frakssperre nach Kündigung (≤ 7 Tage dabei → 7 Tage, ≤ 14 Tage → 3 Tage, sonst keine) */
-export function kickSperre(rank: number, frakInvite: Date | null, now = new Date()): Date | null {
-  if (rank <= 0 || !frakInvite) return null;
-  const days = (now.getTime() - frakInvite.getTime()) / 86_400_000;
-  if (days <= 7) return new Date(now.getTime() + 7 * 86_400_000);
-  if (days > 7 && days <= 14) return new Date(now.getTime() + 3 * 86_400_000);
-  return null;
-}
 
 const RESET_SQL =
   "UPDATE `characters` SET `fractionID` = NULL, `fracRank` = 0, `duty` = 0, `gtf` = 0, `fmedic` = 0, `specialduty` = 0, `swatchief` = 0, `swatcn` = '', `hrtchief` = 0, `hrtcn` = '', `sfchief` = 0, `sfcn` = '', `secrservchief` = 0, `secrservcn` = '', `dienstnummer` = ''";
@@ -228,7 +221,7 @@ export function createStateApp(cfg: StateAppConfig) {
     if (t) {
       if (t.fractionId !== c.fractionId || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
       logFractionActivity(t.characterId, false, t.fractionId);
-      const sperre = kickSperre(t.fracRank, t.frakInvite);
+      const sperre = kickSperre(F, t.fracRank, t.frakInvite);
       if (sperre) {
         t.frakSperre = sperre;
         await db().execute('UPDATE `characters` SET `frakSperre` = ? WHERE `id` = ?', [toDbDateTime(sperre), t.characterId]);
@@ -264,7 +257,7 @@ export function createStateApp(cfg: StateAppConfig) {
     if (n(r.fractionID) !== c.fractionId || rank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
     const charId = n(r.id);
     logFractionActivity(charId, false, F);
-    const sperre = kickSperre(rank, parseDbDate(r.frakInvite));
+    const sperre = kickSperre(F, rank, parseDbDate(r.frakInvite));
     if (sperre) await db().execute(`${RESET_SQL}, \`frakSperre\` = ? WHERE \`id\` = ? AND \`fractionID\` = ?`, [toDbDateTime(sperre), charId, F]);
     else await db().execute(`${RESET_SQL} WHERE \`id\` = ? AND \`fractionID\` = ?`, [charId, F]);
     notify(p, 'red', 'Kündigung', `Du hast ${String(r.firstname ?? '')} ${String(r.lastname ?? '')} gekündigt!`);

@@ -17,9 +17,9 @@ const R = defineRights('Team', {
   setTeamVer: { label: '/settv – Teamverwaltung vergeben/entziehen', minRank: 7 },
   setFrakVer: { label: '/setfv – Fraktionsverwaltung vergeben/entziehen', minRank: 7, roles: ['teamver'] },
 });
-const RF = defineRights('Fraktionen', {
+export const FRACTION_ADMIN_RIGHTS = defineRights('Fraktionen', {
   setfs: { label: '/setfs – Fraktionssperre setzen', minRank: 7, roles: ['frakver'] },
-  remfs: { label: '/remfs – Fraktionssperre aufheben', minRank: 7, roles: ['frakver'] },
+  remfs: { label: '/remfs und Admin-Panel – Fraktionssperre aufheben', minRank: 7, roles: ['frakver'] },
   duty: { label: '/dienst, /specialdienst – (Spezial-)Dienst für sich oder andere setzen', minRank: 6 },
   setFraction: { label: '/sf – Fraktion und Rang eines Spielers vorübergehend setzen', minRank: 7 },
   unsuspend: { label: '/unsuspend – Suspendierung aufheben', minRank: 6 },
@@ -113,7 +113,7 @@ export function registerRightsCommands(): void {
   // /setfs – FrakSperre setzen
   command('/setfs', async ({ p, check }) => {
     if (check.length < 4) return notify(p, 'red', 'Syntax', 'Benutzung: /setfs [Vorname] [Nachname] [Tage]');
-    if (!can(p, RF.setfs)) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
+    if (!can(p, FRACTION_ADMIN_RIGHTS.setfs)) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
     const firstname = check[1]!;
     const lastname = check[2]!;
     const days = tryInt(check[3]);
@@ -132,7 +132,7 @@ export function registerRightsCommands(): void {
   // /remfs – FrakSperre entfernen
   command('/remfs', async ({ p, check }) => {
     if (check.length < 3) return notify(p, 'red', 'Syntax', 'Benutzung: /remfs [Vorname] [Nachname]');
-    if (!can(p, RF.remfs)) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
+    if (!can(p, FRACTION_ADMIN_RIGHTS.remfs)) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
     const firstname = check[1]!;
     const lastname = check[2]!;
     const t = findCharacterByName(firstname, lastname);
@@ -150,7 +150,7 @@ export function registerRightsCommands(): void {
 
   // /dienst und /specialdienst (AdminLevel 6+)
   const setDuty = async (p: IvPlayer, c: Character, check: string[], special: boolean): Promise<void> => {
-    if (!can(p, RF.duty)) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
+    if (!can(p, FRACTION_ADMIN_RIGHTS.duty)) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
     const title = special ? 'Spezialdienst' : 'Dienst';
     let target: Character | undefined = c;
     if (check.length >= 3) {
@@ -177,7 +177,7 @@ export function registerRightsCommands(): void {
 
   // /sf [Spieler] [Fraktion] [Rang] (SetFraction.cs, AdminLevel 7+): nur im Speicher und Dienst an, wie im Bestand
   command('/sf', ({ p, check }) => {
-    if (!can(p, RF.setFraction)) return;
+    if (!can(p, FRACTION_ADMIN_RIGHTS.setFraction)) return;
     const fid = tryInt(check[2]);
     const rank = tryInt(check[3]);
     if (check.length < 4 || fid === null || rank === null) return notify(p, 'red', 'Syntax', 'Benutzung: /sf [Spieler-ID|Accountname] [Fraktion] [Rang]');
@@ -196,7 +196,7 @@ export function registerRightsCommands(): void {
 
   // /unsuspend (AdminLevel 6+)
   command('/unsuspend', async ({ p, check }) => {
-    if (!can(p, RF.unsuspend)) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
+    if (!can(p, FRACTION_ADMIN_RIGHTS.unsuspend)) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
     if (check.length < 3) return notify(p, 'red', 'Syntax', 'Benutzung: /unsuspend [Vorname] [Nachname]');
     const firstname = check[1]!;
     const lastname = check[2]!;

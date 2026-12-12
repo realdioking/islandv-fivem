@@ -1,3 +1,4 @@
+import { kickSperre } from '../fraction/recruit';
 import { characters, type Character } from '../character/character';
 import { db, type Row } from '../core/db';
 import { logFractionActivity } from '../core/gamelog';
@@ -224,14 +225,6 @@ export function inviteMember(p: IvPlayer, c: Character, fractionId: number, play
   notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
 }
 
-/** Fraktionssperre beim Kündigen: nur bei Rang > 0; Eintritt ≤ 7 Tage → 7 Tage, ≤ 14 Tage → 3 Tage */
-export function kickSperre(rank: number, frakInvite: Date | null, now = Date.now()): Date | null {
-  if (rank <= 0 || !frakInvite) return null;
-  const days = (now - frakInvite.getTime()) / DAY;
-  if (days <= 7) return new Date(now + 7 * DAY);
-  if (days <= 14) return new Date(now + 3 * DAY);
-  return null;
-}
 
 /**
  * Offline-Mitglied (Bestand: erster Charakter des Accounts).
@@ -275,7 +268,7 @@ export async function kickMember(p: IvPlayer, c: Character, fractionId: number, 
   if (t) {
     if (t.fractionId !== fractionId || c.fracRank < LEAD_RANK || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
     logFractionActivity(t.characterId, false, t.fractionId);
-    const sperre = kickSperre(t.fracRank, t.frakInvite);
+    const sperre = kickSperre(fractionId, t.fracRank, t.frakInvite);
     if (sperre) t.frakSperre = sperre;
     // removeWeapons vor dem Zurücksetzen der Dienstflags: entfernt den aktiven (Dienst-)Waffensatz
     await t.weapons.removeAll(db());
@@ -311,7 +304,7 @@ export async function kickMember(p: IvPlayer, c: Character, fractionId: number, 
   if (num(r.fractionID) !== fractionId || c.fracRank < LEAD_RANK || memberRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
   const charId = num(r.id);
   logFractionActivity(charId, false, fractionId);
-  const sperre = kickSperre(memberRank, parseDbDate(r.frakInvite));
+  const sperre = kickSperre(fractionId, memberRank, parseDbDate(r.frakInvite));
   await db().execute(
     `UPDATE \`characters\` SET \`fractionID\` = NULL, \`fracRank\` = 0, \`duty\` = 0, ${opts.fullReset ? '`gtf` = 0, `fmedic` = 0, `specialduty` = 0, ' : ''}\`dienstnummer\` = ''${sperre ? ', `frakSperre` = ?' : ''} WHERE \`id\` = ? AND \`fractionID\` = ?`,
     sperre ? [toDbDateTime(sperre), charId, fractionId] : [charId, fractionId],

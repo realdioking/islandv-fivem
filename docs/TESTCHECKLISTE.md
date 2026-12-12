@@ -299,6 +299,13 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] ATM: Betrag mit Komma („50,5“) einzahlen/überweisen funktioniert
 - [ ] Megafon im Dienst, Dienst beenden: Reichweite zurück auf Normal
 
+## 11. Rekrutenrang und Fraktionssperre (12.12.2026)
+- [ ] SAPD/SAMD/Army einladen: neues Mitglied hat Rang 0, Laptop/Ausweis zeigen „Rekrut“; Befördern auf Rang 1 möglich, Herabstufen unter 1 nicht
+- [ ] Rekrut (Rang 0) kündigen: keine Fraktionssperre, sofort neu einladbar
+- [ ] Rang 1 am selben Tag kündigen: 7 Tage Sperre; nach 3–7 Tagen: 3 Tage; nach mehr als 7 Tagen: keine
+- [ ] FIB/DOJ/DMV/Gang einladen: weiterhin Rang 1, alte Sperrregel
+- [ ] Support-Laptop → Spieler: „Fraktionssperre bis …“ sichtbar, „Fraktionssperre aufheben“ hebt sie auf (nur mit Recht remfs, in /rechte einstellbar)
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

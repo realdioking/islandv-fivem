@@ -3,6 +3,11 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 12.12.2026 – Rekrutenrang und Fraktionssperre
+- **SAMD, SAPD und Army** stellen neue Mitglieder als **Rekrut (Rang 0)** ein. Wer als Rekrut kündigt oder gekündigt wird, bekommt keine Fraktionssperre.
+- Sperre ab Rang 1 nach Zeit seit der Einstellung: **unter 3 Tagen 7 Tage**, **Tag 3 bis 7 drei Tage**, **nach 7 Tagen keine** Sperre.
+- Teammitglieder mit dem Recht „/remfs und Admin-Panel – Fraktionssperre aufheben“ (einstellbar unter /rechte) sehen die Sperre im Spielerfenster des Support-Laptops und können sie dort aufheben.
+
 ## 12.12.2026 – Gesamt-Fehleranalyse
 - **Munition:** Waffen mit gleicher Munitionsart teilen sich den Vorrat – Verschießen wird richtig abgezogen, Einpacken zahlt keine doppelten Magazine mehr aus.
 - **Fahrzeuge:** Weitergegebene Schlüssel funktionieren nach Neustart/Ausparken wieder. Fehler beim Ausparken oder an der Verwahrstelle erstatten Geld. Limitierte Fahrzeuge lassen sich nicht mehr doppelt kaufen, Probefahrt kostet nur mit Fahrzeug. Asservaten-Verbrennung nur einmal.

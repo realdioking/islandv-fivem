@@ -181,7 +181,7 @@ describe('DARKNET', () => {
     await call('yesNo_fractionInvite', 5, 12, 1);
     expect(free.fractionId).toBe(12);
     expect(free.fracRank).toBe(1);
-    expect(executed.find((e) => e.sql.includes('`frakInvite`'))!.params).toEqual([12, expect.any(String), 500]);
+    expect(executed.find((e) => e.sql.includes('`frakInvite`'))!.params).toEqual([12, 1, expect.any(String), 500]); // Darknet: Rang 1
     expect(executed.find((e) => e.sql.includes('log_fractionactivity'))!.params).toEqual([500, 1, 12]);
     expect(texts(5)).toContain('Du bist der Organisation beigetreten!');
     await call('yesNo_fractionInvite', 5, 12, 1); // nur einmal
