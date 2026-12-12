@@ -68,6 +68,7 @@ import { registerPlayerStates } from './character/states';
 import { loadDrugDealers, registerDrugDealers } from './fraction/drug-dealer';
 import { loadWeed, registerWeed } from './fraction/weed';
 import { registerCamper } from './fraction/camper';
+import { loadLaboratories, registerLaboratories } from './fraction/laboratory';
 import { deleteStreifenByVehicle } from './fraction/streifen';
 import { onVehicleRemoved } from './vehicles/vehicle';
 import { loadStudios, registerStudios } from './appearance/studios';
@@ -109,6 +110,7 @@ async function start(): Promise<void> {
   await loadCells(db);
   await loadDrugDealers(db);
   await loadWeed(db);
+  await loadLaboratories(db);
   await loadNavigation();
   await loadStudios(db);
 
@@ -170,6 +172,7 @@ async function start(): Promise<void> {
   registerDrugDealers();
   registerWeed();
   registerCamper();
+  registerLaboratories();
   onVehicleRemoved((v) => deleteStreifenByVehicle(v.id));
   registerStudios();
 

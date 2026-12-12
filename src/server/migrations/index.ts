@@ -287,4 +287,32 @@ const v009: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009];
+/**
+ * V010 (BUG-95, FRA-02 Labore): `fraction_laboratory_inventory` hat keinen Schlüssel. Der Bestand speicherte mit
+ * INSERT … ON DUPLICATE KEY UPDATE – ohne Schlüssel entstand bei jedem Speichern eine neue Zeile. Eindeutiger
+ * Schlüssel (characterid, itemid). Gibt es schon doppelte Zeilen, stoppt die Migration (Backup, Daten prüfen).
+ */
+const v010: Migration = {
+  version: 10,
+  name: 'laboratory_inventory_key',
+  async up(ctx) {
+    if (!(await ctx.tableExists('fraction_laboratory_inventory'))) {
+      await ctx.db.execute(
+        'CREATE TABLE `fraction_laboratory_inventory` (`amount` INT NULL DEFAULT NULL, `characterid` INT NULL DEFAULT NULL, `itemid` INT NULL DEFAULT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci',
+      );
+    }
+    const idx = await ctx.db.query(
+      "SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'fraction_laboratory_inventory' AND INDEX_NAME = 'uniq_character_item' LIMIT 1",
+    );
+    if (idx.length > 0) return;
+    const dup = await ctx.db.query<{ n: number }>(
+      'SELECT COUNT(*) AS n FROM (SELECT 1 FROM `fraction_laboratory_inventory` GROUP BY `characterid`, `itemid` HAVING COUNT(*) > 1) d',
+    );
+    const n = Number(dup[0]?.n ?? 0);
+    if (n > 0) throw new Error(`fraction_laboratory_inventory hat ${n} doppelte Einträge. Backup erstellen, Daten zusammenführen und erneut starten.`);
+    await ctx.db.execute('ALTER TABLE `fraction_laboratory_inventory` ADD UNIQUE KEY `uniq_character_item` (`characterid`, `itemid`)');
+    ctx.log('fraction_laboratory_inventory: eindeutiger Schlüssel (characterid, itemid) ergänzt');
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010];

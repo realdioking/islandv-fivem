@@ -53,7 +53,7 @@ describe('Migrationen', () => {
 
   it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
     const db = dumpLike();
-    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(db.tables.get('account')!.cols.has('password_v2')).toBe(true);
     expect(db.tables.get('character_weapons')!.cols.has('isDuty')).toBe(true);
     expect(db.tables.has('fraction_laboratory_legacy')).toBe(true);
@@ -293,5 +293,34 @@ describe('V009 Gift-Codes und Sonder-Caps (DB-16)', () => {
     expect((await run('varchar', 0, false)).executed).toEqual([]);
     await expect(run('datetime', 3, false)).rejects.toThrow(/3 Werte/);
     expect((await run('datetime', 3, true)).executed).toHaveLength(1);
+  });
+});
+
+describe('V010 Schlüssel für Labor-Lager (BUG-95)', () => {
+  const v010 = MIGRATIONS.find((m) => m.version === 10)!;
+  const run = async (hasIndex: boolean, dups: number) => {
+    const executed: string[] = [];
+    const db: Queryable = {
+      async query<T extends Row = Row>(sql: string): Promise<T[]> {
+        if (sql.includes('STATISTICS')) return (hasIndex ? [{ x: 1 }] : []) as unknown as T[];
+        if (sql.includes('information_schema.TABLES')) return [{ x: 1 }] as unknown as T[];
+        return [{ n: dups }] as unknown as T[];
+      },
+      async execute(sql: string) {
+        executed.push(sql);
+        return { affectedRows: 0, insertId: 0 };
+      },
+    };
+    await v010.up({ db, allowStructural: false, log: () => undefined, tableExists: async () => true, columnExists: async () => true, rowCount: async () => 0, addColumnIfMissing: async () => undefined } as never);
+    return executed;
+  };
+  it('ergänzt den Schlüssel, wenn keine Dubletten da sind', async () => {
+    expect(await run(false, 0)).toEqual(['ALTER TABLE `fraction_laboratory_inventory` ADD UNIQUE KEY `uniq_character_item` (`characterid`, `itemid`)']);
+  });
+  it('stoppt bei Dubletten, ändert nichts', async () => {
+    await expect(run(false, 2)).rejects.toThrow(/2 doppelte/);
+  });
+  it('ist idempotent', async () => {
+    expect(await run(true, 0)).toEqual([]);
   });
 });

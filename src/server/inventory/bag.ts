@@ -75,6 +75,7 @@ export const BAG_TABLES = {
   storage: { table: 'storage_inventory', owner: 'storageID', item: 'itemID' },
   characterSpind: { table: 'character_spind', owner: 'characterid', item: 'itemid' },
   fractionSpind: { table: 'fraction_spind', owner: 'characterid', item: 'itemid' },
+  laboratory: { table: 'fraction_laboratory_inventory', owner: 'characterid', item: 'itemid' },
 } as const;
 export type BagTable = keyof typeof BAG_TABLES;
 

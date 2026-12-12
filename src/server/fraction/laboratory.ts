@@ -1,0 +1,366 @@
+import { toDbDateTime, parseDbDate } from '../../shared/datetime';
+import { characterOf, characters, type Character } from '../character/character';
+import { db, type Queryable } from '../core/db';
+import { hooks } from '../core/hooks';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
+import { every } from '../core/timers';
+import { PersistentBag } from '../inventory/bag';
+import { itemDef } from '../inventory/catalog';
+import { registerContainer } from '../inventory/containers';
+import { openInventory } from '../inventory/index';
+import { Inv, registerInventorySlot } from '../inventory/slots';
+import { interceptItemUse } from '../inventory/use/registry';
+import { onPressE } from '../keypress/press-e';
+import { onPressL, PressLOrder } from '../keypress/press-l';
+
+/**
+ * FRA-02 Paket c: Fraktionslabore (Handler/Fraction/FractionLaboratoryHandler.cs, Load/LoadFractionLaboratory.cs,
+ * SaveThreads.startLaboratoryProcess, PressE/PressL „Fraction Laboratory“, Inventory.cs Labor + Loot,
+ * InventoryEvent Platz 11/16 und Schweißbrenner 66 an der Labortür).
+ *
+ * - E am Eingang (1,5 m): eigene Fraktion betritt das offene Labor; Angreifer nach Aufbruch öffnen das Loot-Lager.
+ *   E am Ausgang (1,5 m) verlässt es. L in 3 m (Eingang, Ausgang, Lager) schließt auf/ab – nur die eigene Fraktion.
+ * - Labor-Lager (Platz 11): je Charakter, 400 kg, nur die Rohstoffe und das Produkt des Labors.
+ * - Alle 138 s: Für jedes Mitglied (online) werden die Rohstoffe (bis zu drei, je Menge) in das Produkt umgewandelt.
+ * - Schweißbrenner (66) an der verschlossenen Tür eines fremden Labors: SAPD/FIB oder Fraktion ≥ 11, jeweils Rang ≥ 7.
+ *   10 min, Abbruch mit E. Danach ist das Labor offen, 24 h nicht erneut angreifbar, und 5 % des Lagerbestands
+ *   aller Mitglieder (online) wandern in ein Loot-Lager (Platz 16) für die Angreifer-Fraktion.
+ *
+ * Abweichungen:
+ * - SEC-69: Einlagern (Platz 11) nahm die Labor-ID vom Client und prüfte weder Nähe noch Fraktion; Port: nur am
+ *   eigenen Lagerpunkt im Labor. Loot (Platz 16) ebenso nur in 3 m am Eingang.
+ * - BUG-94: Nach dem Aufbruch wurde das Labor nur in der Datenbank geöffnet, im Speicher blieb es verschlossen –
+ *   das Loot-Lager ließ sich deshalb nie öffnen. Entnahme aus dem Loot schrieb das Item zusätzlich direkt ins
+ *   Inventar (doppelte Items).
+ * - BUG-95: `fraction_laboratory_inventory` hatte keinen Schlüssel; jedes Speichern fügte neue Zeilen hinzu, beim
+ *   nächsten Laden brach das Laden der Labor-Items ab (doppelter Eintrag). Migration V010 ergänzt den Schlüssel.
+ * - Bucket: LAB_BUCKET_BASE + Fraktion (Bestand: Fraktion × 100, kollidierte mit Admin-Dimension 100).
+ */
+const log = createLogger('laboratory');
+
+export const LAB_BUCKET_BASE = 700_000;
+export const LAB_MAX_WEIGHT = 400;
+export const LAB_TICK_MS = 2 * 60 * 1150;
+export const BREAK_MS = 10 * 60 * 1000;
+export const TORCH_ITEM = 66;
+const RANGE = 1.5;
+const L_RANGE = 3;
+const LOOT_RANGE = 3;
+const TORCH_RANGE = 2;
+
+export interface Lab {
+  id: number;
+  fractionId: number;
+  entry: Vec3;
+  inside: Vec3;
+  inv: Vec3;
+  inputs: { itemId: number; amount: number }[];
+  outputItem: number;
+  outputAmount: number;
+  locked: boolean;
+  cooldownUntil: Date | null;
+}
+
+const labs = new Map<number, Lab>();
+const labBags = new Map<number, PersistentBag>();
+const breakIn = new Map<number, number>(); // Labor → Charakter-ID
+const attacker = new Map<number, number>(); // Labor → Angreifer-Fraktion
+const lootPool = new Map<number, Map<number, number>>();
+
+export const allLabs = () => labs.values();
+export const labById = (id: number) => labs.get(id);
+export const lootOf = (labId: number) => lootPool.get(labId);
+export const labBagOf = (c: Character) => labBags.get(c.characterId);
+const bucketOf = (lab: Lab) => LAB_BUCKET_BASE + lab.fractionId;
+const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const n = (v: unknown) => Number(v ?? 0);
+
+export async function loadLaboratories(q: Queryable = db()): Promise<void> {
+  labs.clear();
+  const rows = await q.query('SELECT * FROM `fraction_laboratory`');
+  for (const r of rows) {
+    const inputs: Lab['inputs'] = [];
+    for (const [i, a] of [['item_id', 'amount'], ['item_id2', 'amount2'], ['item_id3', 'amount3']] as const) {
+      if (r[i] !== null && r[i] !== undefined) inputs.push({ itemId: n(r[i]), amount: n(r[a]) });
+    }
+    labs.set(n(r.id), {
+      id: n(r.id),
+      fractionId: n(r.fraction_id),
+      entry: { x: n(r.x), y: n(r.y), z: n(r.z) },
+      inside: { x: n(r.xx), y: n(r.yy), z: n(r.zz) },
+      inv: { x: n(r.inv_x), y: n(r.inv_y), z: n(r.inv_z) },
+      inputs,
+      outputItem: n(r.getitem_id),
+      outputAmount: n(r.getamount),
+      locked: Boolean(n(r.locked)),
+      cooldownUntil: r.breakable_cooldown_until ? parseDbDate(r.breakable_cooldown_until as string | Date) : null,
+    });
+  }
+  log.info(`Labore geladen (${labs.size})`);
+}
+
+export const canBeAttacked = (lab: Lab, now = new Date()) => !lab.cooldownUntil || now >= lab.cooldownUntil;
+export const canUseItem = (lab: Lab, itemId: number) => lab.inputs.some((i) => i.itemId === itemId) || itemId === lab.outputItem;
+
+function setLocked(lab: Lab, locked: boolean): void {
+  lab.locked = locked;
+  void db().execute('UPDATE `fraction_laboratory` SET `locked` = ? WHERE `id` = ?', [locked ? 1 : 0, lab.id]);
+}
+
+/** Ein Produktionsschritt für einen Charakter (startLaboratoryProcess) */
+export function produce(lab: Lab, bag: PersistentBag): boolean {
+  if (bag.weight() > LAB_MAX_WEIGHT) return false;
+  if (!lab.inputs.every((i) => bag.amount(i.itemId) >= i.amount)) return false;
+  for (const i of lab.inputs) bag.take(i.itemId, i.amount);
+  bag.add(lab.outputItem, lab.outputAmount);
+  return true;
+}
+
+function insideLab(p: IvPlayer, lab: Lab, point: Vec3, range: number): boolean {
+  return p.dimension === bucketOf(lab) && dist(p.position, point) <= range;
+}
+
+function ownLabAtInventory(p: IvPlayer, c: Character): Lab | undefined {
+  for (const lab of labs.values()) if (lab.fractionId === c.fractionId && insideLab(p, lab, lab.inv, L_RANGE)) return lab;
+  return undefined;
+}
+function lootLabNear(p: IvPlayer, c: Character): Lab | undefined {
+  for (const lab of labs.values()) {
+    if (attacker.get(lab.id) !== c.fractionId || !lootPool.has(lab.id)) continue;
+    if (p.dimension === 0 && dist(p.position, lab.entry) <= LOOT_RANGE) return lab;
+  }
+  return undefined;
+}
+
+export function pressELab(p: IvPlayer, c: Character): boolean {
+  for (const lab of labs.values()) {
+    if (p.dimension === 0 && dist(p.position, lab.entry) <= RANGE) {
+      if (c.fractionId === lab.fractionId) {
+        if (lab.locked) notify(p, 'red', 'Labor', 'Das Labor ist abgeschlossen!');
+        else {
+          p.position = { ...lab.inside };
+          p.dimension = bucketOf(lab);
+          c.exitHouseAndJumppoint();
+          c.shortFreeze();
+        }
+      } else if (attacker.get(lab.id) === c.fractionId && !lab.locked) {
+        void openInventory(p, c);
+      } else notify(p, 'red', 'Labor', 'Du hast keinen Zugang zu diesem Labor!');
+      return true;
+    }
+    if (insideLab(p, lab, lab.inside, RANGE)) {
+      if (lab.locked) notify(p, 'red', 'Labor', 'Das Labor ist abgeschlossen!');
+      else {
+        p.position = { ...lab.entry };
+        p.dimension = 0;
+        c.exitHouseAndJumppoint();
+        c.shortFreeze();
+      }
+      return true;
+    }
+    if (insideLab(p, lab, lab.inv, RANGE)) {
+      if (c.fractionId === lab.fractionId) void openInventory(p, c);
+      else notify(p, 'red', 'Labor', 'Du hast keinen Zugang zu diesem Labor!');
+      return true;
+    }
+  }
+  return false;
+}
+
+export function pressLLab(p: IvPlayer, c: Character): boolean {
+  for (const lab of labs.values()) {
+    if (c.fractionId !== lab.fractionId) continue;
+    const near = (p.dimension === 0 && dist(p.position, lab.entry) <= L_RANGE) || insideLab(p, lab, lab.inside, L_RANGE) || insideLab(p, lab, lab.inv, L_RANGE);
+    if (!near) continue;
+    setLocked(lab, !lab.locked);
+    notify(p, 'yellow', 'Labor', lab.locked ? 'Das Labor wurde abgeschlossen!' : 'Das Labor wurde aufgeschlossen!');
+    return true;
+  }
+  return false;
+}
+
+/** Schweißbrenner an der Labortür (true = erledigt, sonst normale Benutzung, z. B. Türen) */
+export function torchAtLab(p: IvPlayer, c: Character, now = new Date()): boolean {
+  const lab = [...labs.values()].find(
+    (l) => p.dimension === 0 && dist(p.position, l.entry) <= TORCH_RANGE && l.locked && c.fractionId !== l.fractionId && canBeAttacked(l, now) && !breakIn.has(l.id),
+  );
+  if (!lab) {
+    if ([...labs.values()].some((l) => dist(p.position, l.entry) <= TORCH_RANGE && c.fractionId !== l.fractionId))
+      notify(p, 'red', 'Labor', 'Dieses Labor kann gerade nicht angegriffen werden (Cooldown oder bereits aufgebrochen).');
+    return false;
+  }
+  if (!((c.fractionId === 2 || c.fractionId === 3 || c.fractionId >= 11) && c.fracRank >= 7)) {
+    notify(p, 'red', 'Labor', 'Du hast keine Berechtigung, ein Labor anzugreifen!');
+    return true;
+  }
+  if (c.itemUse) return true;
+  c.task += 1;
+  const task = c.task;
+  c.inv.takeItem(TORCH_ITEM, 1);
+  c.itemUse = true;
+  p.triggerEvent('player_freeze', true);
+  p.triggerEvent('player_itemUse', true);
+  p.triggerEvent('progress_visible', true);
+  p.triggerEvent('progress_value', BREAK_MS / 1000);
+  breakIn.set(lab.id, c.characterId);
+  for (const o of characters.values()) {
+    if (o.loaded && o.fractionId === lab.fractionId && isConnected(o.player)) notify(o.player, 'red', 'Labor', 'Euer Labor wird aufgebrochen!');
+  }
+  const attackerFraction = c.fractionId;
+  const started = Date.now();
+  const end = (ok: boolean) => {
+    clearInterval(timer);
+    breakIn.delete(lab.id);
+    if (isConnected(p)) {
+      p.triggerEvent('progress_visible', false);
+      p.triggerEvent('player_freeze', false);
+      p.triggerEvent('player_itemUse', false);
+    }
+    c.itemUse = false;
+    if (ok) {
+      breakOpen(lab, attackerFraction);
+      notify(p, 'green', 'Labor', 'Die Tür ist aufgebrochen. Ihr habt Zugriff auf das Loot-Inventar.');
+    }
+  };
+  // Abbruch mit E (Task) gibt das Labor sofort frei
+  const timer = setInterval(() => {
+    if (!isConnected(p) || c.task !== task || c.dead) return end(false);
+    if (Date.now() - started >= BREAK_MS) end(true);
+  }, 1000);
+  return true;
+}
+
+/** Nach dem Aufbruch: offen, 24 h Sperre, Loot aus 5 % der Lager aller Mitglieder (online) */
+export function breakOpen(lab: Lab, attackerFraction: number): void {
+  setLocked(lab, false);
+  lab.cooldownUntil = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  void db().execute('UPDATE `fraction_laboratory` SET `breakable_cooldown_until` = ? WHERE `id` = ?', [toDbDateTime(lab.cooldownUntil), lab.id]);
+  attacker.set(lab.id, attackerFraction);
+  const pool = new Map<number, number>();
+  for (const o of characters.values()) {
+    if (!o.loaded || o.fractionId !== lab.fractionId) continue;
+    const bag = labBags.get(o.characterId);
+    if (!bag) continue;
+    for (const [itemId, amount] of bag.list()) {
+      const share = Math.floor(amount * 0.05);
+      if (share <= 0) continue;
+      bag.take(itemId, share);
+      pool.set(itemId, (pool.get(itemId) ?? 0) + share);
+    }
+  }
+  lootPool.set(lab.id, pool);
+}
+
+async function loadBag(c: Character): Promise<void> {
+  const bag = new PersistentBag('laboratory', c.characterId);
+  await bag.loadFrom(db());
+  labBags.set(c.characterId, bag);
+  c.inv.extraSources.push(bag);
+}
+
+export function registerLaboratories(): void {
+  onPressE('laboratory', pressELab);
+  onPressL('laboratory', pressLLab, PressLOrder.Jumppoint);
+  interceptItemUse(TORCH_ITEM, (p, c) => torchAtLab(p, c));
+
+  hooks.characterLoaded.add('laboratory', async (p) => {
+    const c = characterOf(p);
+    if (c) await loadBag(c);
+  });
+  hooks.playerLeaving.add('laboratory', async (p) => {
+    const c = characterOf(p);
+    if (!c) return;
+    const bag = labBags.get(c.characterId);
+    await bag?.flush();
+    if (![...characters.values()].some((o) => o !== c && o.characterId === c.characterId)) labBags.delete(c.characterId);
+  });
+
+  registerContainer({
+    key: 'loot',
+    source: 'Inventory.cs: Labor-Loot',
+    find(p, c) {
+      const lab = lootLabNear(p, c);
+      if (!lab) return null;
+      return { items: [...lootPool.get(lab.id)!.entries()].filter(([, a]) => a > 0), maxWeight: 0, type: lab.id };
+    },
+  });
+  registerContainer({
+    key: 'labWorking',
+    source: 'Inventory.cs: Labor',
+    find(p, c, found) {
+      if (found.has('loot')) return null;
+      const lab = ownLabAtInventory(p, c);
+      const bag = labBags.get(c.characterId);
+      if (!lab || !bag) return null;
+      return { items: bag.list(), maxWeight: LAB_MAX_WEIGHT, type: lab.id, workingName: 'Labor', bag };
+    },
+  });
+
+  registerInventorySlot({
+    code: Inv.Laboratory,
+    name: 'Labor',
+    accept({ p, c, itemId, amount }) {
+      const lab = ownLabAtInventory(p, c);
+      const bag = labBags.get(c.characterId);
+      if (!lab || !bag) return false;
+      if (!canUseItem(lab, itemId)) {
+        notify(p, 'red', 'Labor', 'Dieses Item kann nicht in das Labor gelegt werden!');
+        return false;
+      }
+      const w = (itemDef(itemId)?.weight ?? 0) * amount;
+      if (bag.weight() + w > LAB_MAX_WEIGHT) {
+        notify(p, 'red', 'Labor', 'Das Labor ist voll!');
+        return false;
+      }
+      return true;
+    },
+    release({ p, c, itemId, amount }) {
+      const bag = labBags.get(c.characterId);
+      if (!bag || !ownLabAtInventory(p, c)) return 'abort';
+      const have = bag.amount(itemId);
+      if (have <= 0 || have - amount < 0) return 'fail';
+      bag.take(itemId, amount);
+      return 'ok';
+    },
+    put({ p, c, itemId, amount }) {
+      if (ownLabAtInventory(p, c)) labBags.get(c.characterId)?.add(itemId, amount);
+    },
+  });
+  registerInventorySlot({
+    code: Inv.LabLoot,
+    name: 'Labor-Loot',
+    release({ p, c, itemId, amount }) {
+      const lab = lootLabNear(p, c);
+      const pool = lab && lootPool.get(lab.id);
+      if (!pool) return 'abort';
+      const have = pool.get(itemId) ?? 0;
+      if (have < amount) return 'fail';
+      if (have - amount <= 0) pool.delete(itemId);
+      else pool.set(itemId, have - amount);
+      return 'ok';
+    },
+  });
+
+  every('laboratoryProcess', LAB_TICK_MS, () => {
+    for (const lab of labs.values()) {
+      for (const c of characters.values()) {
+        if (!c.loaded || c.fractionId !== lab.fractionId) continue;
+        const bag = labBags.get(c.characterId);
+        if (bag) produce(lab, bag);
+      }
+    }
+  });
+}
+
+/** Für Tests */
+export function resetLabStateForTests(): void {
+  breakIn.clear();
+  attacker.clear();
+  lootPool.clear();
+  labBags.clear();
+}
+export async function loadLabBagForTests(c: Character): Promise<void> {
+  await loadBag(c);
+}
