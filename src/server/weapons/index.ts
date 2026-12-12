@@ -19,6 +19,12 @@ import { registerDamage } from './damage';
 import { registerEvidence } from './evidence';
 import { bulletCounter } from './character-weapons';
 import { FORBIDDEN_WEAPONS, MELEE_WEAPONS, weaponHash, weaponName } from './hashes';
+
+/** EVT-01 P-02: Lobbywaffen (z. B. MG/Combat MG) in der Arena nicht bannen – gesetzt von events/paintball.ts */
+let paintballAllows: (c: Character, name: string) => boolean = () => false;
+export function setPaintballWeaponCheck(fn: (c: Character, name: string) => boolean): void {
+  paintballAllows = fn;
+}
 import { packEntry } from './pack';
 
 /**
@@ -55,7 +61,7 @@ export async function onWeaponSwitch(c: Character, oldName: string | undefined, 
   const p = c.player;
   const lvl = adminLevel(p);
   lastWeapon.set(c.characterId, newName ?? 'Unarmed');
-  if (newName && FORBIDDEN_WEAPONS.has(newName) && lvl !== 8 && !(newName === 'Combatmg' && isOfficerOnDuty(c))) {
+  if (newName && FORBIDDEN_WEAPONS.has(newName) && !paintballAllows(c, newName) && lvl !== 8 && !(newName === 'Combatmg' && isOfficerOnDuty(c))) {
     if (lvl !== 7) await banForWeapon(p, c, 'Unallowed Weapon');
     return;
   }

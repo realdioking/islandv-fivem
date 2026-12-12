@@ -84,6 +84,7 @@ import { registerVoice } from './voice';
 import { registerAnticheat } from './admin/anticheat';
 import { loadCasino, registerCasino } from './economy/casino';
 import { registerBusiness } from './business';
+import { loadPaintball, registerPaintball } from './events/paintball';
 import { loadWeed, registerWeed } from './fraction/weed';
 import { registerCamper } from './fraction/camper';
 import { loadLaboratories, registerLaboratories } from './fraction/laboratory';
@@ -134,6 +135,7 @@ async function start(): Promise<void> {
   await loadFishingSpots(db);
   await loadItemSellers(db);
   await loadCasino(db);
+  await loadPaintball(db);
   await loadWeed(db);
   await loadLaboratories(db);
   await loadNavigation();
@@ -212,6 +214,7 @@ async function start(): Promise<void> {
   registerAnticheat();
   registerCasino();
   registerBusiness();
+  registerPaintball();
   registerAutoRestart();
   registerWeed();
   registerCamper();

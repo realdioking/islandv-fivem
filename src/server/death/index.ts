@@ -78,7 +78,7 @@ export function interceptDeath(name: string, fn: DeathInterceptor): void {
 }
 
 /** Client: Ped wiederbeleben (RAGE belebte über Health = 100 bzw. player_setDeath) */
-function resurrect(p: IvPlayer, at?: Vec3): void {
+export function resurrect(p: IvPlayer, at?: Vec3): void {
   p.triggerEvent('iv:death:resurrect', at ? [at.x, at.y, at.z] : null);
 }
 
@@ -95,7 +95,8 @@ function later(ms: number, c: Character, fn: () => void): void {
 export async function onPlayerDeath(c: Character, killer: Character | undefined, reason: number): Promise<void> {
   if (c.dead) return; // bereits verarbeitet
   reason = reason >>> 0;
-  if (world.eventName === 'halloween') return halloweenDeath(c);
+  // EVT-01 P-17: Paintball vor Halloween (Bestand machte Paintballspieler zu Zombies)
+  if (world.eventName === 'halloween' && !c.inPaintball) return halloweenDeath(c);
   if (c.fracFight) return fractionFightRespawn(c);
   for (const i of interceptors) if (i.fn(c, killer)) return;
   // BUG-42: Bestand prüfte (smgKnockdown || reason == SMG) – wer am Boden lag, wurde in diesen 30 s auch von

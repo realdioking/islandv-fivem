@@ -81,6 +81,8 @@ export function anticheatReport(p: IvPlayer, c: Character, reason: string): void
     for (const t of characters.values()) {
       if (adminLevel(t.player) >= 4 && t.toggleChat) notify(t.player, 'white', 'Anti Cheat', `${c.fullName}(${p.accountName ?? GetPlayerName(String(p.id))}) als Cheater erkannt! Grund: ${reason}`, 15);
     }
+    // EVT-01 P-02: In der Arena vergibt der Server die Waffen (auch MG) – keine Meldung/kein Bann
+    if (c.inPaintball && reason.toLowerCase() === UNALLOWED_WEAPON.toLowerCase()) return;
     if (reason.toLowerCase() === UNALLOWED_WEAPON.toLowerCase()) {
       void systemBan(p, UNALLOWED_WEAPON);
       sendAnticheatWebhook(p, c, 'Information', `Cheat erkannt! Grund: ${reason}`, '65425');
