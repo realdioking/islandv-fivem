@@ -32,4 +32,21 @@ describe('CORE-04 Backup', () => {
     expect(resolveMysqldump({ ProgramFiles: pf }, (f) => f === want || f === old, (d) => (d === pf ? ['MariaDB 10.4', 'MariaDB 11.3', 'Other'] : []))).toBe(want);
     expect(resolveMysqldump({}, () => false, () => [])).toBeNull();
   });
+  it('BUG-148: FXServer-Sandbox verweigert Dateiprüfungen – kein Absturz, Convar wird ungeprüft genutzt', async () => {
+    const { resolveMysqldump } = await import('../src/server/core/backup');
+    const denied = () => {
+      throw new Error('Access to this API has been restricted');
+    };
+    expect(resolveMysqldump({ PATH: '/a', ProgramFiles: '/pf' }, denied, () => ['MariaDB 11.3'])).toBeNull();
+    const g = globalThis as Record<string, unknown>;
+    const old = g.GetConvar;
+    g.GetConvar = (n: string, fb: string) => (n === 'islandv_mysqldump' ? 'C:/MariaDB/bin/mysqldump.exe' : fb);
+    try {
+      expect(resolveMysqldump({}, denied, () => [])).toBe('C:/MariaDB/bin/mysqldump.exe');
+      // ohne Sandbox: falscher Pfad wird weiterhin abgelehnt
+      expect(resolveMysqldump({}, () => false, () => [])).toBeNull();
+    } finally {
+      g.GetConvar = old;
+    }
+  });
 });
