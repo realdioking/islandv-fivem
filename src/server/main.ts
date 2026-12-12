@@ -73,6 +73,8 @@ import { loadCells, registerPrison } from './fraction/prison';
 import { registerPlayerStates } from './character/states';
 import { loadDrugDealers, registerDrugDealers } from './fraction/drug-dealer';
 import { loadGangwarLocations, registerGangwar } from './fraction/gangwar';
+import { loadSzenarios, registerSzenarios } from './fraction/szenario';
+import { registerShopRob } from './economy/shoprob';
 import { loadWeed, registerWeed } from './fraction/weed';
 import { registerCamper } from './fraction/camper';
 import { loadLaboratories, registerLaboratories } from './fraction/laboratory';
@@ -117,6 +119,7 @@ async function start(): Promise<void> {
   await loadCells(db);
   await loadDrugDealers(db);
   await loadGangwarLocations(db);
+  await loadSzenarios(db);
   await loadWeed(db);
   await loadLaboratories(db);
   await loadNavigation();
@@ -185,6 +188,8 @@ async function start(): Promise<void> {
   registerPlayerStates();
   registerDrugDealers();
   registerGangwar();
+  registerSzenarios();
+  registerShopRob();
   registerWeed();
   registerCamper();
   registerLaboratories();

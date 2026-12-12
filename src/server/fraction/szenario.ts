@@ -1,0 +1,568 @@
+import { characters, type Character } from '../character/character';
+import { db, type Queryable } from '../core/db';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
+import { every } from '../core/timers';
+import { createWorldObject } from '../core/world-entities';
+import { registerContainer, type ContainerKey } from '../inventory/containers';
+import { Inv, registerInventorySlot, type MoveContext, type ReleaseResult } from '../inventory/slots';
+import { canStartUse, startTimedUse } from '../inventory/use/common';
+import { registerItemUse } from '../inventory/use/registry';
+import { onPressE } from '../keypress/press-e';
+import { allVehicles, CAMPER_TYPES, type IvVehicle } from '../vehicles/vehicle';
+import { lockDoorsNear, setTorchFallback } from '../world/doors';
+import { toDbDateTime, parseDbDate } from '../../shared/datetime';
+import { onlineOnDuty } from './core';
+import { setLaboratorySlotFallback } from './laboratory';
+
+/**
+ * FRA-03 Szenarien (Handler/Szenario/SzenarioHandler.cs, SzenarioCapUpdate.cs, Load/LoadSzenario.cs, ItemTools
+ * Items 66/77/232, InventoryEvent/Inventory.cs Lager 5/6/11, PressEEvent Tresor-Teleport). Spezifikation:
+ * docs/specs/FRA-03-szenarien.md. Der Ladenraub (/rob) steht in economy/shoprob.ts.
+ *
+ * A. Tabelle `szenario`: Start mit dem Trigger-Item (Schweißbrenner 66) an einem Trigger-Ort, Fortschritt, danach
+ *    Lager offen (storage_open_minutes), Cooldown (cooldown_hours) und globale Sperre (cooldown_reset_minutes).
+ *    Lager im Inventar: Human Labs (Szenario 1, Fraktion ≥ 31, Platz 5), Staatsbank (2, Fraktion 11–30, Platz 6),
+ *    Flecca (3, Zivilisten, Platz 11). Cap-Anzeige Staat gegen Angreifer im Umkreis von 100 m.
+ * B. Tresor-Hack mit Item 232, danach Teleport zwischen zwei Punkten mit E.
+ * D. Brechstange (77): FIB bricht Fahrzeuge auf; Gangs brechen die Asservatenkammer auf.
+ *
+ * Abweichungen (Fehler im Bestand, KNOWN_ISSUES BUG-107 ff.):
+ * - Platz 11 war Labor und Flecca zugleich (Itemverlust); Lager ohne Offen-/Ortsprüfung; Human Labs/Staatsbank immer
+ *   Lager 0 → jetzt nur das offene Lager am Standort.
+ * - Beute nur beim Serverstart gewürfelt (danach leer bis Neustart) → bei jedem erfolgreichen Aufbruch neu.
+ * - Tresor-Hack und Asservatenkammer setzten „Szenario läuft“ nie zurück (alle Szenarien, /rob, Hack gesperrt),
+ *   Hack ließ itemUse hängen, Asservatenkammer blieb dauerhaft offen (10-min-Timer setzte erneut auf offen).
+ * - Abbruch wurde erst nach Ablauf bemerkt, Überfall-Meldungen kamen auch nach Abbruch; gleiches Szenario parallel
+ *   startbar; mehrere Cap-Schleifen; cooldown_hours ≤ 0 sperrte für immer.
+ */
+const log = createLogger('szenario');
+
+export const TORCH_ITEM = 66;
+export const CROWBAR_ITEM = 77;
+export const HACK_ITEM = 232;
+export const SZ_HUMANLABS = 1;
+export const SZ_STATEBANK = 2;
+export const SZ_FLECCA = 3;
+const CAP_RADIUS = 100;
+const KNEEL = { dict: 'amb@medic@standing@kneel@base', anim: 'base' } as const;
+export const EVIDENCE_POS: Vec3 = { x: 473.83472, y: -992.61743, z: 26.27342 };
+
+export interface SzLocation extends Vec3 {
+  radius: number;
+  type: 'trigger' | 'storage';
+  storageIndex: number;
+}
+export interface Szenario {
+  id: number;
+  name: string;
+  cooldownHours: number;
+  resetMinutes: number;
+  triggerItemId: number;
+  isBadfrak: boolean;
+  isZivi: boolean;
+  minOnline: { fractionIds: number[]; min: number } | null;
+  storageConfig: { itemId: number; min: number; max: number }[][];
+  progressSeconds: number;
+  notifyFractionIds: number[];
+  notifyMessage: string;
+  storageOpenMinutes: number;
+  hasSafe: boolean;
+  safePos: Vec3 | null;
+  safeTriggerItemId: number;
+  safeProgressSeconds: number;
+  safeOpenMinutes: number;
+  locations: SzLocation[];
+  safeTeleports: Vec3[];
+  /** Ende des Cooldowns */
+  cooldownUntil: Date | null;
+  storages: Map<number, Map<number, number>>;
+  open: Set<number>;
+  openSafe: boolean;
+}
+
+export interface Running {
+  /** Szenario-ID; -1 = Asservatenkammer */
+  id: number;
+  starterFractionId: number;
+  center: Vec3 | null;
+  characterId: number;
+}
+const szenarios = new Map<number, Szenario>();
+let running: Running | null = null;
+let resetLockedUntil = 0;
+/** Var.lspdStorageOpen – Fraktionslager des LSPD für Fremde sichtbar (FRA-01 Fraktionslager liest den Wert) */
+export let lspdStorageOpen = false;
+
+export const szenarioById = (id: number) => szenarios.get(id);
+export const runningSzenario = () => running;
+/** Var.szenario */
+export const szenarioActive = () => running !== null;
+
+const d3 = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const num = (v: unknown, fb: number) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? fb : Number(v));
+function json<T>(v: unknown): T | null {
+  if (v === null || v === undefined || String(v).trim() === '') return null;
+  try {
+    return JSON.parse(String(v)) as T;
+  } catch {
+    return null;
+  }
+}
+const vec = (o: Record<string, unknown> | null | undefined): Vec3 | null => (o ? { x: num(o.x, 0), y: num(o.y, 0), z: num(o.z, 0) } : null);
+
+/* ---------- Laden ---------- */
+
+export function parseSzenario(r: Record<string, unknown>, now = new Date()): Szenario {
+  const p1 = num(r.progress_phase1_seconds, 90);
+  const p2 = num(r.progress_phase2_seconds, 0);
+  let progress = num(r.progress_phase_seconds, 90);
+  if (progress <= 0) progress = p1 + (p2 > 0 ? p2 : 0);
+  if (progress <= 0) progress = 90;
+  const min = json<{ fraction_ids?: number[]; min?: number }>(r.min_online_json);
+  const locs = json<Record<string, unknown>[]>(r.locations_json) ?? [];
+  const sz: Szenario = {
+    id: num(r.id, 0),
+    name: String(r.name ?? ''),
+    cooldownHours: num(r.cooldown_hours, 8),
+    resetMinutes: num(r.cooldown_reset_minutes, 90),
+    triggerItemId: num(r.trigger_item_id, TORCH_ITEM),
+    isBadfrak: Boolean(num(r.isBadfrak, 0)),
+    isZivi: Boolean(num(r.isZivi, 0)),
+    minOnline: min ? { fractionIds: (min.fraction_ids ?? []).map(Number), min: num(min.min, 0) } : null,
+    storageConfig: (json<Record<string, unknown>[][]>(r.storage_items_json) ?? []).map((list) =>
+      (list ?? []).map((e) => ({ itemId: num(e.item_id, 0), min: num(e.min, 0), max: num(e.max, 0) })),
+    ),
+    progressSeconds: progress,
+    notifyFractionIds: String(r.notify_fraction_ids ?? '')
+      .split(',')
+      .map((x) => x.trim())
+      .filter((x) => x !== '' && Number.isFinite(Number(x)))
+      .map(Number),
+    notifyMessage: String(r.notify_message ?? ''),
+    storageOpenMinutes: num(r.storage_open_minutes, 30),
+    hasSafe: Boolean(num(r.has_safe, 0)),
+    safePos: vec(json<Record<string, unknown>>(r.safe_position_json)),
+    safeTriggerItemId: num(r.safe_trigger_item_id, 0),
+    safeProgressSeconds: num(r.safe_progress_seconds, 180),
+    safeOpenMinutes: num(r.safe_open_minutes, 180),
+    locations: locs.map((l) => ({
+      x: num(l.x, 0),
+      y: num(l.y, 0),
+      z: num(l.z, 0),
+      radius: num(l.radius, 0),
+      type: l.type === 'storage' ? 'storage' : 'trigger',
+      storageIndex: num(l.storage_index, 0),
+    })),
+    safeTeleports: (json<Record<string, unknown>[]>(r.safe_teleport_positions_json) ?? []).map((t) => vec(t)!),
+    cooldownUntil: null,
+    storages: new Map(),
+    open: new Set(),
+    openSafe: false,
+  };
+  // CheckLastDone: Spalte enthält das Cooldown-Ende (neu) oder den Abschluss (alt)
+  const raw = parseDbDate(r.lastDone);
+  if (raw) {
+    const legacyEnd = raw.getTime() + sz.cooldownHours * 3_600_000;
+    sz.cooldownUntil = raw.getTime() > now.getTime() ? raw : legacyEnd > now.getTime() ? new Date(legacyEnd) : raw;
+  }
+  return sz;
+}
+
+/** SetStorageItems: je Lager und Item rand(min..max) */
+export function rollStorages(sz: Szenario, random: () => number = Math.random): void {
+  sz.storages.clear();
+  sz.storageConfig.forEach((list, idx) => {
+    const m = new Map<number, number>();
+    for (const e of list) {
+      const amount = e.min + Math.floor(random() * (e.max - e.min + 1));
+      if (amount > 0) m.set(e.itemId, amount);
+    }
+    sz.storages.set(idx, m);
+  });
+}
+
+export async function loadSzenarios(q: Queryable, now = new Date(), random: () => number = Math.random): Promise<void> {
+  log.info('Szenarien werden geladen');
+  szenarios.clear();
+  for (const r of await q.query('SELECT * FROM `szenario`')) {
+    try {
+      const sz = parseSzenario(r, now);
+      rollStorages(sz, random);
+      for (const g of json<Record<string, unknown>[]>(r.grid_config_json) ?? []) {
+        const obj = createWorldObject(num(g.hash, 0), { x: num(g.x, 0), y: num(g.y, 0), z: num(g.z, 0) }, num(g.rz, 0));
+        if (obj) SetEntityRotation(obj, num(g.rx, 0), num(g.ry, 0), num(g.rz, 0), 2, true);
+      }
+      szenarios.set(sz.id, sz);
+    } catch (e) {
+      log.warn(`[LoadSzenario] Zeile übersprungen: ${String(r.id)} (${e instanceof Error ? e.message : String(e)})`);
+    }
+  }
+  log.info(`Szenarien wurden geladen: ${szenarios.size}`);
+}
+
+/* ---------- Regeln (SzenarioHandler) ---------- */
+
+export function fractionAllowed(sz: Szenario, fid: number): boolean {
+  if (sz.isBadfrak && sz.isZivi) return fid === 0 || fid >= 11;
+  if (sz.isBadfrak) return fid >= 11;
+  if (sz.isZivi) return fid === 0;
+  return false;
+}
+export function meetsMinOnline(sz: Szenario): boolean {
+  if (!sz.minOnline) return true;
+  return sz.minOnline.fractionIds.reduce((s, f) => s + onlineOnDuty(f), 0) >= sz.minOnline.min;
+}
+export function inCooldown(sz: Szenario, now = Date.now()): boolean {
+  if (sz.cooldownHours <= 0 || !sz.cooldownUntil) return false;
+  return now < sz.cooldownUntil.getTime();
+}
+export function triggerIndex(sz: Szenario, pos: Vec3, itemId: number): number | null {
+  if (itemId !== sz.triggerItemId) return null;
+  const l = sz.locations.find((x) => x.type === 'trigger' && d3(pos, x) <= x.radius);
+  return l ? l.storageIndex : null;
+}
+export function storageAt(sz: Szenario, pos: Vec3): number | null {
+  const l = sz.locations.find((x) => x.type === 'storage' && d3(pos, x) <= x.radius);
+  return l ? l.storageIndex : null;
+}
+const firstTrigger = (sz: Szenario): Vec3 | null => sz.locations.find((x) => x.type === 'trigger') ?? null;
+
+/** „HH:mm Uhr“ heute, sonst „dd.MM. HH:mm Uhr“ */
+export function untilText(d: Date | null, now = new Date()): string {
+  if (!d) return '-';
+  const p = (n: number) => String(n).padStart(2, '0');
+  const time = `${p(d.getHours())}:${p(d.getMinutes())} Uhr`;
+  return d.toDateString() === now.toDateString() ? time : `${p(d.getDate())}.${p(d.getMonth() + 1)}. ${time}`;
+}
+
+function notifyFractions(sz: Szenario, text: string, color = 'red'): void {
+  for (const c of characters.values()) if (sz.notifyFractionIds.includes(c.fractionId)) notify(c.player, color, sz.notifyMessage, text, 30);
+}
+
+/* ---------- A. Start mit dem Trigger-Item ---------- */
+
+export function torchSzenario(p: IvPlayer, c: Character, now = new Date(), random: () => number = Math.random): void {
+  const red = (t: string, title = 'Szenario', sec = 10) => notify(p, 'red', title, t, sec);
+  for (const sz of szenarios.values()) {
+    if (sz.triggerItemId !== TORCH_ITEM) continue;
+    const idx = triggerIndex(sz, p.position, TORCH_ITEM);
+    if (idx === null) continue;
+    if (!fractionAllowed(sz, c.fractionId)) return red('Deine Fraktion darf dieses Szenario nicht starten.');
+    if (inCooldown(sz, now.getTime())) return red(`Dieses Szenario kann erst wieder angegriffen werden (Cooldown bis ${untilText(sz.cooldownUntil, now)}).`);
+    if (now.getTime() < resetLockedUntil) return red(`Ein anderes Szenario wurde gerade abgeschlossen. Weitere Szenarien erst ab ${untilText(new Date(resetLockedUntil), now)} startbar.`);
+    if (running) return red('Ein anderes Szenario läuft gerade.');
+    if (!meetsMinOnline(sz)) return red('Du kannst derzeit kein weiteres Scenario machen!', 'Scenario', 15);
+    return startSzenario(c, sz, idx, random);
+  }
+  red('Du bist nicht an einer Szenario-Position oder der Trigger-Bereich wurde nicht getroffen.');
+}
+
+function startSzenario(c: Character, sz: Szenario, idx: number, random: () => number): void {
+  const p = c.player;
+  const run: Running = { id: sz.id, starterFractionId: c.fractionId, center: firstTrigger(sz), characterId: c.characterId };
+  running = run;
+  const raid = `Es wurde ein Überfall auf das ${sz.notifyMessage} Tresor gemeldet!`;
+  const success = `Das ${sz.notifyMessage} Tresor wurde aufgebrochen!`;
+  notifyFractions(sz, raid);
+  for (const ms of [30_000, 60_000]) setTimeout(() => running === run && notifyFractions(sz, raid), ms);
+  const finish = () => {
+    if (running === run) running = null;
+    hideCapAll();
+  };
+  startTimedUse(c, TORCH_ITEM, {
+    ...KNEEL,
+    flag: 49,
+    ms: sz.progressSeconds * 1000,
+    freeze: true,
+    onCancel: () => {
+      c.itemUse = false;
+      finish();
+    },
+    done: async () => {
+      c.itemUse = false;
+      p.triggerEvent('progress_visible', false);
+      if (random() < 0.8) c.inv.consumeOne(TORCH_ITEM);
+      rollStorages(sz, random);
+      const multi = sz.storages.size > 1;
+      const openIdx = multi ? idx : 0;
+      sz.open.add(openIdx);
+      setTimeout(() => (multi ? sz.open.clear() : sz.open.delete(0)), sz.storageOpenMinutes * 60_000);
+      await setLastDone(sz);
+      if (sz.resetMinutes > 0) resetLockedUntil = Date.now() + sz.resetMinutes * 60_000;
+      finish();
+      notify(p, 'green', sz.notifyMessage, success, 30);
+      notifyFractions(sz, success);
+    },
+  });
+}
+
+async function setLastDone(sz: Szenario): Promise<void> {
+  if (sz.cooldownHours <= 0) return;
+  const until = new Date(Date.now() + sz.cooldownHours * 3_600_000);
+  sz.cooldownUntil = until;
+  try {
+    await db().execute('UPDATE `szenario` SET `lastDone` = ? WHERE `id` = ?', [toDbDateTime(until), sz.id]);
+  } catch (e) {
+    log.error(`Szenario ${sz.id}: lastDone speichern fehlgeschlagen`, e);
+  }
+}
+
+/* ---------- Cap-Anzeige ---------- */
+
+const capShown = new Set<number>();
+
+export function capTick(): void {
+  const run = running;
+  if (!run || !run.center || run.starterFractionId === 0) {
+    if (capShown.size) hideCapAll();
+    return;
+  }
+  const inRange = [...characters.values()].filter((c) => !c.dead && isConnected(c.player) && d3(c.player.position, run.center!) <= CAP_RADIUS);
+  const stateCap = inRange.filter((c) => [2, 3, 7].includes(c.fractionId) || c.specialduty).length;
+  const badCap = inRange.filter((c) => c.fractionId === run.starterFractionId).length;
+  const payload = JSON.stringify({ stateCap, badCap });
+  const now = new Set(inRange.map((c) => c.player.id));
+  for (const c of inRange) {
+    c.player.triggerEvent('szenario_cap_update', payload);
+    capShown.add(c.player.id);
+  }
+  for (const c of characters.values()) {
+    if (capShown.has(c.player.id) && !now.has(c.player.id)) {
+      c.player.triggerEvent('szenario_cap_hide');
+      capShown.delete(c.player.id);
+    }
+  }
+}
+function hideCapAll(): void {
+  for (const c of characters.values()) if (capShown.has(c.player.id)) c.player.triggerEvent('szenario_cap_hide');
+  capShown.clear();
+}
+
+/* ---------- Lager 5/6/11 ---------- */
+
+const RULES: Record<number, (fid: number) => boolean> = {
+  [SZ_HUMANLABS]: (fid) => fid >= 31,
+  [SZ_STATEBANK]: (fid) => fid >= 11 && fid <= 30,
+  [SZ_FLECCA]: (fid) => fid <= 0,
+};
+
+/** Offenes Lager am Standort (Bestand: Anzeige mit Offen-Prüfung, Entnahme ohne) */
+export function openStorageAt(szId: number, c: Character): { sz: Szenario; idx: number } | null {
+  const sz = szenarios.get(szId);
+  if (!sz || !RULES[szId]!(c.fractionId)) return null;
+  const idx = storageAt(sz, c.player.position);
+  if (idx === null || !sz.open.has(idx)) return null;
+  return { sz, idx };
+}
+
+function view(szId: number, c: Character) {
+  const s = openStorageAt(szId, c);
+  if (!s) return null;
+  return { items: [...(s.sz.storages.get(s.idx) ?? new Map<number, number>()).entries()].filter(([, a]) => a > 0), maxWeight: 0 };
+}
+
+function release(szId: number, ctx: MoveContext): ReleaseResult {
+  const s = openStorageAt(szId, ctx.c);
+  if (!s) return 'abort';
+  const bag = s.sz.storages.get(s.idx);
+  const have = bag?.get(ctx.itemId) ?? 0;
+  if (!bag || have - ctx.amount < 0) return 'fail';
+  if (have - ctx.amount <= 0) bag.delete(ctx.itemId);
+  else bag.set(ctx.itemId, have - ctx.amount);
+  return 'ok';
+}
+
+function registerStorages(): void {
+  const none = (found: ReadonlySet<ContainerKey>, keys: ContainerKey[]) => keys.every((k) => !found.has(k));
+  registerContainer({
+    key: 'humanLab',
+    source: 'Inventory.cs: Human Labs (Szenario 1)',
+    find: (_p, c, found) => (none(found, ['frac', 'camper', 'storage']) ? view(SZ_HUMANLABS, c) : null),
+  });
+  registerContainer({
+    key: 'stateBank',
+    source: 'Inventory.cs: Staatsbank (Szenario 2)',
+    find: (_p, c, found) => (none(found, ['frac', 'camper', 'storage', 'humanLab']) ? view(SZ_STATEBANK, c) : null),
+  });
+  registerContainer({
+    key: 'flecca',
+    source: 'Inventory.cs: Flecca (Szenario 3)',
+    find: (p, c, found) =>
+      none(found, ['frac', 'humanLab', 'stateBank', 'storage', 'trunk', 'working', 'house', 'houseExpansion']) && GetVehiclePedIsIn(p.ped, false) === 0 && c.camperId === -1 ? view(SZ_FLECCA, c) : null,
+  });
+  // Hineinlegen in 5/6 war im Bestand gesperrt (kein accept → Platz nimmt nichts an)
+  registerInventorySlot({ code: Inv.HumanLabs, name: 'Human Labs', release: (ctx) => release(SZ_HUMANLABS, ctx) });
+  registerInventorySlot({ code: Inv.StateBank, name: 'Staatsbank', release: (ctx) => release(SZ_STATEBANK, ctx) });
+  setLaboratorySlotFallback((ctx) => release(SZ_FLECCA, ctx));
+}
+
+/* ---------- B. Tresor-Hack (232) und Teleport ---------- */
+
+export function useHackTool(p: IvPlayer, c: Character, random: () => number = Math.random): void {
+  if (!c.inv.hasItem(HACK_ITEM)) return;
+  for (const sz of szenarios.values()) {
+    if (!sz.hasSafe || !sz.safePos || sz.safeTriggerItemId !== HACK_ITEM || d3(p.position, sz.safePos) > 1.5) continue;
+    if (!fractionAllowed(sz, c.fractionId)) continue;
+    if (running) {
+      notify(p, 'red', 'Bank', 'Du kannst den Tresor derzeit nicht aufbrechen!');
+      return;
+    }
+    if (!canStartUse(c)) return;
+    const run: Running = { id: sz.id, starterFractionId: c.fractionId, center: null, characterId: c.characterId };
+    running = run;
+    startTimedUse(c, HACK_ITEM, {
+      ...KNEEL,
+      flag: 49,
+      ms: sz.safeProgressSeconds * 1000,
+      freeze: true,
+      onCancel: () => {
+        c.itemUse = false;
+        if (running === run) running = null;
+      },
+      done: () => {
+        c.itemUse = false;
+        if (random() < 0.7) c.inv.consumeOne(HACK_ITEM);
+        notify(p, 'green', 'Inventar', 'Schloss gehackt!');
+        p.triggerEvent('progress_visible', false);
+        sz.openSafe = true;
+        setTimeout(() => {
+          sz.openSafe = false;
+          if (running === run) running = null;
+        }, sz.safeOpenMinutes * 60_000);
+      },
+    });
+    return;
+  }
+}
+
+export function pressESafeTeleport(p: IvPlayer): boolean {
+  for (const sz of szenarios.values()) {
+    if (!sz.openSafe || sz.safeTeleports.length < 2) continue;
+    const [a, b] = sz.safeTeleports as [Vec3, Vec3];
+    if (d3(p.position, a) <= 1.3) p.position = b;
+    else if (d3(p.position, b) <= 1.3) p.position = a;
+    else continue;
+    return true;
+  }
+  return false;
+}
+
+/* ---------- D. Brechstange (77) ---------- */
+
+function nearestBreakable(p: IvPlayer, c: Character): IvVehicle | null | 'blocked' {
+  let best: IvVehicle | null = null;
+  let bestDist = Infinity;
+  for (const v of allVehicles()) {
+    if (!v.exists()) continue;
+    const dist = d3(p.position, v.position());
+    if (dist > 3 || dist >= bestDist) continue;
+    if (CAMPER_TYPES.has(v.typeId) && !((c.fractionId === 2 && c.gtf) || (c.fractionId === 3 && c.fracRank >= 3))) return 'blocked';
+    best = v;
+    bestDist = dist;
+  }
+  return best;
+}
+
+function breakVehicle(p: IvPlayer, c: Character): void {
+  const veh = nearestBreakable(p, c);
+  if (!veh || veh === 'blocked') return;
+  if (!canStartUse(c)) return;
+  for (const o of characters.values()) {
+    if (o.characterId !== veh.ownerCharacterId) continue;
+    for (let i = 0; i < 3; i++) notify(o.player, 'purple', 'Alarm', `Dein Fahrzeug ${veh.displayName} wird aufgebrochen!`, 120);
+  }
+  startTimedUse(c, CROWBAR_ITEM, {
+    ...KNEEL,
+    flag: 49,
+    ms: 45_000,
+    freeze: true,
+    done: () => {
+      c.itemUse = false;
+      veh.setLocked(false, false);
+      notify(p, 'green', 'Fahrzeug', 'Du hast das Schloss aufgebrochen!');
+      db()
+        .execute('INSERT INTO `log_breakLock` (`characterID`, `vehID`) VALUES (?, ?)', [c.characterId, veh.id])
+        .catch((e) => log.error('log_breakLock', e));
+      p.triggerEvent('progress_visible', false);
+      setTimeout(() => {
+        if (!veh.exists()) return;
+        const at = veh.position();
+        for (const o of characters.values()) if (d3(o.player.position, at) <= 30) o.player.triggerEvent('veh_stopAlarm', NetworkGetNetworkIdFromEntity(veh.entity));
+      }, 30_000);
+      setTimeout(() => veh.setLocked(true, false), 10 * 60_000);
+    },
+  });
+}
+
+export function useCrowbar(p: IvPlayer, c: Character): void {
+  if (c.fractionId === 3) return breakVehicle(p, c);
+  if (c.fractionId < 11 || d3(p.position, EVIDENCE_POS) > 1) return;
+  if (running) {
+    notify(p, 'red', 'Lager', 'Das Lager lässt sich derzeit nicht aufbrechen!');
+    return;
+  }
+  if (onlineOnDuty(2) + onlineOnDuty(3) + onlineOnDuty(6) < 16) {
+    notify(p, 'red', 'Lager', 'Die Kammer kann nicht aufgebrochen werden!');
+    return;
+  }
+  if (!canStartUse(c)) return;
+  const run: Running = { id: -1, starterFractionId: c.fractionId, center: null, characterId: c.characterId };
+  running = run;
+  const end = () => {
+    if (running === run) running = null;
+  };
+  for (const o of characters.values()) if ([2, 3, 6, 7].includes(o.fractionId)) notify(o.player, 'red', 'Lager', 'Die Asservatenkammer wird aufgebrochen!', 30);
+  notify(p, 'green', 'Lager', 'Du knackst das Schloss auf!');
+  startTimedUse(c, CROWBAR_ITEM, {
+    ...KNEEL,
+    flag: 49,
+    ms: 60_000,
+    freeze: true,
+    onCancel: () => {
+      c.itemUse = false;
+      end();
+    },
+    done: () => {
+      c.itemUse = false;
+      notify(p, 'green', 'Lager', 'Ihr braucht noch ca 3 Minuten bis das Schloss offen ist!');
+      p.triggerEvent('progress_visible', false);
+      c.inv.consumeOne(CROWBAR_ITEM);
+      const task = c.task;
+      setTimeout(() => {
+        if (c.task !== task || c.dead || !isConnected(p) || p.health <= 0) return end();
+        lspdStorageOpen = true;
+        notify(p, 'green', 'Lager', 'Du hast das Schloss aufgebrochen!');
+        lockDoorsNear(EVIDENCE_POS, 30);
+        setTimeout(() => {
+          lspdStorageOpen = false;
+          end();
+        }, 10 * 60_000);
+      }, 3 * 60_000);
+    },
+  });
+}
+
+/* ---------- Anmeldung ---------- */
+
+export function registerSzenarios(): void {
+  setTorchFallback((p, c) => torchSzenario(p, c));
+  registerItemUse(HACK_ITEM, (p, c) => useHackTool(p, c));
+  registerItemUse(CROWBAR_ITEM, (p, c) => useCrowbar(p, c));
+  onPressE('szenarioSafeTeleport', (p) => pressESafeTeleport(p));
+  registerStorages();
+  every('szenarioCap', 2000, capTick);
+}
+
+/** Für Tests */
+export function setSzenarios(list: Szenario[]): void {
+  szenarios.clear();
+  for (const s of list) szenarios.set(s.id, s);
+}
+export function resetSzenarioState(): void {
+  running = null;
+  resetLockedUntil = 0;
+  lspdStorageOpen = false;
+  capShown.clear();
+}

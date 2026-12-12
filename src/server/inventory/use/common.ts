@@ -22,6 +22,11 @@ export interface TimedUse {
   progress?: boolean;
   /** Läuft nach Ablauf, wenn die Benutzung nicht abgebrochen wurde */
   done: () => void | Promise<void>;
+  /**
+   * Abbruch (E, Tod, Verbindung weg) wird jede Sekunde geprüft und sofort gemeldet – Bestand bemerkte ihn erst
+   * nach Ablauf der Dauer. Ohne onCancel bleibt es beim Bestandsverhalten.
+   */
+  onCancel?: () => void;
 }
 
 /** Bestand: „if (!character.itemUse) … else Notification: Du kannst derzeit nichts benutzen!“ */
@@ -42,8 +47,23 @@ export function startTimedUse(c: Character, itemId: number, use: TimedUse): void
     p.triggerEvent('progress_visible', true);
     p.triggerEvent('progress_value', use.ms / 1000);
   }
-  setTimeout(() => {
-    if (!isConnected(p) || c.task !== task || c.dead || p.health <= 0) return;
+  const broken = () => !isConnected(p) || c.task !== task || c.dead || p.health <= 0;
+  let watch: ReturnType<typeof setInterval> | undefined;
+  if (use.onCancel) {
+    watch = setInterval(() => {
+      if (!broken()) return;
+      clearInterval(watch);
+      watch = undefined;
+      clearTimeout(timer);
+      use.onCancel!();
+    }, 1000);
+  }
+  const timer = setTimeout(() => {
+    if (watch) clearInterval(watch);
+    if (broken()) {
+      use.onCancel?.();
+      return;
+    }
     void use.done();
   }, use.ms);
 }

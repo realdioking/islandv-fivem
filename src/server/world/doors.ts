@@ -100,6 +100,20 @@ async function saveState(d: Door): Promise<void> {
   await db().execute('UPDATE `doors` SET `locked` = ? WHERE `id` = ?', [d.locked ? 1 : 0, d.id]);
 }
 
+/** Doors.change für alle Türen im Umkreis – nur im Speicher und an die Clients (Asservatenkammer, FRA-03) */
+export function lockDoorsNear(center: Vec3, radius: number): void {
+  const list = [...doors.values()].filter((d) => dist3(pos(d), center) <= radius);
+  for (const d of list) d.locked = true;
+  broadcastDoors(list);
+}
+
+/** Schweißbrenner ohne Tür: Szenario-Trigger (FRA-03, ItemTools-Reihenfolge Labor → Tür → Szenario) */
+type TorchFallback = (p: IvPlayer, c: Character) => void | Promise<void>;
+let torchFallback: TorchFallback | null = null;
+export function setTorchFallback(fn: TorchFallback): void {
+  torchFallback = fn;
+}
+
 /** PressLEvent.CanInteractWithDoor */
 export function canInteract(c: Character, p: IvPlayer, d: Door): boolean {
   const admin = adminLevel(p);
@@ -221,5 +235,6 @@ export function registerDoors(): void {
     if (!canStartUse(c)) return;
     const door = doorFor(p, ITEM_TORCH, TORCH_RANGE);
     if (door) breakDoor(c, ITEM_TORCH, door, 0.8);
+    else return torchFallback?.(p, c);
   });
 }

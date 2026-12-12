@@ -139,6 +139,13 @@ function alarm(filter: (m: Character) => boolean, header: string, text: string):
 const unavailable = (p: IvPlayer) => notify(p, 'red', 'Service', 'Der Service ist aktuell nicht erreichbar!', 5);
 const anyOnline = (f: (m: Character) => boolean) => [...characters.values()].some(f);
 
+/** new LspdCallHandler(Var.lastLspdCall++, name, text, phone, x, y, z) – z. B. „Ladenbesitzer“ beim Ladenraub (FRA-03) */
+export function addLspdCall(name: string, text: string, phone: string, at: { x: number; y: number; z: number }): void {
+  const id = lastId.lspd++;
+  calls.lspd.set(id, { id, name, text, phone, x: at.x, y: at.y, z: at.z, time: new Date(), acceptedByCharacterID: null, acceptedByFirstName: null, acceptedByLastName: null });
+  serviceCallsChanged('lspd');
+}
+
 /** smartphone_sendHelpRequest: 1 LSPD, 2 LSMD, 3 DMV, 5 GOV, 6 ARMY */
 export function sendHelpRequest(p: IvPlayer, c: Character, type: number, sendNumber: boolean, input: string): void {
   const name = serviceName(c, true);

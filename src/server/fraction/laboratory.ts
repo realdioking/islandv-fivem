@@ -10,7 +10,7 @@ import { PersistentBag } from '../inventory/bag';
 import { itemDef } from '../inventory/catalog';
 import { registerContainer } from '../inventory/containers';
 import { openInventory } from '../inventory/index';
-import { Inv, registerInventorySlot } from '../inventory/slots';
+import { Inv, registerInventorySlot, type MoveContext, type ReleaseResult } from '../inventory/slots';
 import { interceptItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
 import { onPressL, PressLOrder } from '../keypress/press-l';
@@ -260,6 +260,12 @@ async function loadBag(c: Character): Promise<void> {
   c.inv.extraSources.push(bag);
 }
 
+/** Inventar-Platz 11 außerhalb des Labors (Flecca-Szenario, FRA-03) */
+let slot11Fallback: ((ctx: MoveContext) => ReleaseResult) | null = null;
+export function setLaboratorySlotFallback(fn: (ctx: MoveContext) => ReleaseResult): void {
+  slot11Fallback = fn;
+}
+
 export function registerLaboratories(): void {
   onPressE('laboratory', pressELab);
   onPressL('laboratory', pressLLab, PressLOrder.Jumppoint);
@@ -316,9 +322,11 @@ export function registerLaboratories(): void {
       }
       return true;
     },
-    release({ p, c, itemId, amount }) {
+    release(ctx) {
+      const { p, c, itemId, amount } = ctx;
       const bag = labBags.get(c.characterId);
-      if (!bag || !ownLabAtInventory(p, c)) return 'abort';
+      // Platz 11 ist als Quelle auch das Flecca-Lager (FRA-03); Bestand: Labor-Block nahm, Flecca-Block verwarf → Itemverlust
+      if (!bag || !ownLabAtInventory(p, c)) return slot11Fallback ? slot11Fallback(ctx) : 'abort';
       const have = bag.amount(itemId);
       if (have <= 0 || have - amount < 0) return 'fail';
       bag.take(itemId, amount);
