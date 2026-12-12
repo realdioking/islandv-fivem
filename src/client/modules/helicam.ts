@@ -34,9 +34,10 @@ const SPOTLIGHT_SYNC_MS = 100;
  */
 const SPOT_SPOT_M = 2.5;
 export const SPOT_DISTANCE = 150;
-/** Fixierung löst sich jenseits dieser Entfernung (Betreiberwunsch 12.12.2026): Fahrzeuge 100 m, Spieler 50 m */
-export const LOCK_RANGE = { vehicle: 100, player: 50 } as const;
-export const lockLost = (dist: number, type: keyof typeof LOCK_RANGE) => dist > LOCK_RANGE[type];
+/** Fixierung löst sich jenseits dieser Entfernung (Betreiberwunsch 12.12.2026): Fahrzeuge (und Spieler in Fahrzeugen) 150 m, Spieler zu Fuß 50 m */
+export const LOCK_RANGE = { vehicle: 150, player: 50 } as const;
+export const lockLost = (dist: number, type: keyof typeof LOCK_RANGE, inVehicle = false) =>
+  dist > LOCK_RANGE[type === 'player' && inVehicle ? 'vehicle' : type];
 export function spotParams(len: number): { distance: number; brightness: number; hardness: number; radius: number; falloff: number } {
   const l = Math.max(1, len);
   const angle = (Math.atan(SPOT_SPOT_M / l) * 180) / Math.PI;
@@ -154,7 +155,7 @@ function pointingAt(): Target | null {
   if (type === 2) return { type: 'vehicle', entity: ent };
   if (type === 1 && IsPedAPlayer(ent) && ent !== ped) {
     const [ex, ey, ez] = GetEntityCoords(ent, false);
-    if (lockLost(Math.hypot(ex! - px!, ey! - py!, ez! - pz!), 'player')) return null; // gleich wieder gelöst → gar nicht erst fixieren
+    if (lockLost(Math.hypot(ex! - px!, ey! - py!, ez! - pz!), 'player', IsPedInAnyVehicle(ent, false))) return null; // gleich wieder gelöst → gar nicht erst fixieren
     return { type: 'player', entity: ent, serverId: GetPlayerServerId(NetworkGetPlayerIndexFromPed(ent)) };
   }
   return null;
@@ -241,7 +242,11 @@ function frame(): void {
   if (locked) {
     const [lcx, lcy, lcz] = GetCamCoord(cam);
     const [ltx, lty, ltz] = DoesEntityExist(locked.entity) ? GetEntityCoords(locked.entity, false) : [0, 0, 0];
-    if (!DoesEntityExist(locked.entity) || lockLost(Math.hypot(ltx! - lcx!, lty! - lcy!, ltz! - lcz!), locked.type)) {
+    if (!DoesEntityExist(locked.entity) || lockLost(
+        Math.hypot(ltx! - lcx!, lty! - lcy!, ltz! - lcz!),
+        locked.type,
+        locked.type === 'player' && IsPedInAnyVehicle(locked.entity, false),
+      )) {
       clearLockOnly();
     } else {
       PointCamAtEntity(cam, locked.entity, 0, 0, 0, true);
