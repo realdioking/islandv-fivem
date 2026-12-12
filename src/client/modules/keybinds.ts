@@ -120,7 +120,8 @@ export function initKeybinds(): void {
       }
     },
     () => {
-      if (showFinger && onFootFree()) {
+      // Audit 12.12.2026: auch im Sprung/Wasser zurücksetzen, sonst blieb Zeigen bis zum Reconnect gesperrt
+      if (showFinger) {
         callRemote('pointingStop');
         showFinger = false;
       }
@@ -485,6 +486,7 @@ const pointing = {
     if (this.active) return;
     this.active = true;
     await loadAnimDict('anim@mp_point');
+    if (!this.active) return; // während des Ladens losgelassen (sonst hängt der Ped in der Zeige-Animation)
     const p = ped();
     SetPedCurrentWeaponVisible(p, false, true, true, true);
     SetPedConfigFlag(p, 36, true);

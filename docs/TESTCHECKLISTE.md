@@ -45,6 +45,10 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] Design „Alt“: alle Fenster exakt wie bisher
 
 ### HUD und Meldungen
+- [ ] Gefesselt: Inventar/Handy/Einsteigen gesperrt; nach dem Lösen sofort wieder möglich (ohne Reconnect)
+- [ ] Slots: gewählter Einsatz bleibt nach einer Runde; zu weit weg → Meldung, Walzen stoppen
+- [ ] Tanken: nach vollem Tank/ESC keine Fehler, erneutes Tanken geht
+- [ ] Zeigen (B) im Sprung loslassen → danach wieder nutzbar
 - [ ] Tod (z. B. /kill oder Sturz): Charakter liegt am Boden und krümmt sich (keine Animation aus der Animationsliste); im Koma andere Liegepose (regungslos); nach Wiederbelebung/Respawn steht er normal; im RTW keine Liegeanimation
 - [ ] Admin öffnet Tablet ohne Tablet-Item: keine Tablet-Animation; mit Item wie bisher
 - [ ] HUD oben rechts (Design Neu): Geld, Funk, Sprachreichweite, Datum/Uhrzeit, Essen/Trinken/Training mit Balken; Design Alt unverändert

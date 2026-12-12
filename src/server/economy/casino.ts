@@ -205,8 +205,14 @@ export function pressESlots(p: IvPlayer, c: Character): boolean {
 const reel = (random: () => number) => 1 + Math.floor(random() * 99);
 
 export function startSlots(p: IvPlayer, c: Character, bet: number, random: () => number = Math.random): void {
-  if (spinning.has(c.characterId) || !nearAny(p, slotMachines, SLOTS_RANGE)) return;
-  if (bet < SLOTS_MIN || bet > SLOTS_MAX || bet > c.inv.getItemAmount(TOKEN)) return;
+  // Audit 12.12.2026: Ablehnung melden, sonst drehten die Walzen in der Oberfläche endlos und sie blieb gesperrt
+  const reject = (text: string) => {
+    notify(p, 'red', 'Casino', text);
+    p.triggerEvent('slots_rejected');
+  };
+  if (spinning.has(c.characterId)) return; // laufende Runde: deren Ergebnis entsperrt die Oberfläche
+  if (!nearAny(p, slotMachines, SLOTS_RANGE)) return reject('Du bist zu weit vom Automaten entfernt!');
+  if (bet < SLOTS_MIN || bet > SLOTS_MAX || bet > c.inv.getItemAmount(TOKEN)) return reject('Ungültiger Einsatz oder nicht genug Token!');
   c.inv.takeItem(TOKEN, bet);
   spinning.add(c.characterId);
   const s = [slotSymbol(reel(random)), slotSymbol(reel(random)), slotSymbol(reel(random))] as const;

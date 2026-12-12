@@ -31,6 +31,7 @@
                 winAmount: 0,
                 betAmount: 5000,
                 roll: false,
+                lastBet: 5000,
                 intervalA: null,
                 intervalB: null,
                 intervalC: null,
@@ -89,6 +90,7 @@
                         let anzeigeStatus = document.getElementById("aStatus");
                         
                         mp.trigger("slots_start", this.betAmount)
+                        this.lastBet = this.betAmount
 
                         this.betAmount = "GOOD";
                         this.winAmount = "LUCK";
@@ -146,6 +148,23 @@
                     this.imageC = this.images[image]
                 }
             },
+            /** Server hat abgelehnt (slots_rejected): Walzen anhalten, Einsatz wiederherstellen, Oberfläche entsperren */
+            cancel: function() {
+                clearInterval(this.intervalA)
+                clearInterval(this.intervalB)
+                clearInterval(this.intervalC)
+                for (const id of ["rolleA", "rolleB", "rolleC"]) {
+                    const el = document.getElementById(id)
+                    if (el) el.classList.remove("rolling")
+                }
+                for (const id of ["aGewinn", "aStatus"]) {
+                    const el = document.getElementById(id)
+                    if (el) el.classList.remove("blinking")
+                }
+                this.betAmount = this.lastBet
+                this.winAmount = 0
+                this.roll = false
+            },
             result: function(first, second, third, win) {
                 let rolleA = document.getElementById("rolleA");
                 let rolleB = document.getElementById("rolleB");
@@ -176,7 +195,8 @@
                     components.Slots.setImage(3, components.Slots.third);
                 }, 5000);
 
-                setInterval(() => {
+                setTimeout(() => {
+                    if (!components.Slots) return
                     components.Slots.betAmount = 5000
                     components.Slots.winAmount = win
                     components.Slots.roll = false;
@@ -198,6 +218,9 @@
             window.addEventListener("keyup", this.onKeyPress)
         },
         destroyed: function () {
+            clearInterval(this.intervalA)
+            clearInterval(this.intervalB)
+            clearInterval(this.intervalC)
             window.removeEventListener("keyup", this.onKeyPress)
         }
     });

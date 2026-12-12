@@ -10,6 +10,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - 165 neue Fahrzeugmodelle (bis zum aktuellen GTA-Update) mit passenden Werten für Typ, Kraftstoff, Tank und Kofferraum. Einsatz-, Militär- und bewaffnete Fahrzeuge, Züge und Anhänger sind nicht kaufbar; neue Flugzeuge sind wie die bisherigen deaktiviert.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Gesamtanalyse Teil 2: Fesseln-Status am Client, Zeigen, Helicam, Slots, Tankstelle, Inventar-Speicherleck, Item-Dupe beim Geben.
 - Tod/Koma mit Liegeposen, Tablet ohne Item ohne Animation, Kleidung im Laufen, Weste-Knopf, F6 blendet den Zeiger wieder aus.
 - Gesamtanalyse Teil 1: Anti-Cheat-Fehlalarme, Geld-/Item-Races (Fraktionskasse, Taxi, Probefahrt, Firma, Laden, Waffenherstellung), Hausverkauf, Rangprüfung bei Teambefehlen, Funkkanal-Zugang.
 - Farming-Sammelpunkt am Boden und auf der Karte; Army mit Feldmedic (FMEDIC, Defibrillator im Lager, V030).

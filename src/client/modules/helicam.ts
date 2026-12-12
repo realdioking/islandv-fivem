@@ -305,10 +305,21 @@ function frame(): void {
   DrawScaleformMovieFullscreen(scaleform, 255, 255, 255, 255, 0);
 }
 
+let opening = false;
 async function open(): Promise<void> {
+  if (opening || active) return; // Audit 12.12.2026: doppeltes G startete zwei Kameras
   const ped = PlayerPedId();
   const heli = GetVehiclePedIsIn(ped, false);
   if (!heli) return;
+  opening = true;
+  try {
+    await openCam(heli);
+  } finally {
+    opening = false;
+  }
+}
+
+async function openCam(heli: number): Promise<void> {
   SetTimecycleModifier('heliGunCam');
   SetTimecycleModifierStrength(0.3);
   scaleform = RequestScaleformMovie('HELI_CAM');

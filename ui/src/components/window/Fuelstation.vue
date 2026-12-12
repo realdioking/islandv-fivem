@@ -102,6 +102,9 @@
                 interval: false,
             }
         },
+        destroyed: function () {
+            if (this.interval) clearInterval(this.interval)
+        },
         methods: {
             fuel: function () {
                 if (this.interval == false) {
@@ -125,6 +128,7 @@
                                 }
                             }
                         } else {
+                            clearInterval(components.Fuelstation.interval)
                             components.Fuelstation.interval = false
                         }
                     }, 50)

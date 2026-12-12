@@ -35,6 +35,9 @@ function onKey(name: string, handler: (p: IvPlayer, c: Character) => void | Prom
   });
 }
 
+/** Sichtweite für die Zeige-Richtung anderer Spieler (m) */
+const FINGERPOINT_RANGE = 50;
+
 export function registerKeypress(): void {
   // F12 – Admindienst
   onKey('press_f12', (p, c) => {
@@ -160,11 +163,16 @@ export function registerKeypress(): void {
     p.triggerEvent('progress_visible', false);
   });
 
-  // B – Zeigen (AnimationList/FingerPointEvent.cs)
+  // B – Zeigen (AnimationList/FingerPointEvent.cs); Bestand: an alle Spieler
   onClient('fpsync.update', [arg.num(-1000, 1000), arg.num(-1000, 1000)] as const, (p, camPitch, camHeading) => {
     if (!characterOf(p)) return;
-    p.setShared('fingerpoint', true);
-    for (const other of players.all()) if (other.id !== p.id) other.triggerEvent('fpsync.update', p.id, camPitch, camHeading);
+    // Audit 12.12.2026: 10 Hz – Statebag nur beim Wechsel schreiben, Richtung nur an Spieler in Sichtweite
+    if (p.getShared('fingerpoint') !== true) p.setShared('fingerpoint', true);
+    const pos = p.position;
+    for (const other of players.all()) {
+      if (other.id === p.id || other.dimension !== p.dimension || other.distanceTo(pos) > FINGERPOINT_RANGE) continue;
+      other.triggerEvent('fpsync.update', p.id, camPitch, camHeading);
+    }
   });
   onKey('pointingStop', (p, c) => {
     if (inVehicle(p)) return;

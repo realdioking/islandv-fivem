@@ -125,8 +125,9 @@ export async function giveItem(p: IvPlayer, c: Character, itemId: number, amount
     notify(p, 'red', 'Inventar', 'Die Person kann nicht so viel tragen!');
     return;
   }
-  if (itemId === ITEM_AMMO_EVIDENCE) await transferAmmoEvidence(c.characterId, target.characterId, amount);
+  // Audit 12.12.2026: erst abziehen, dann warten – sonst konnte ein zweites Geben während des awaits die Patronen verdoppeln
   c.inv.takeItem(itemId, amount);
+  if (itemId === ITEM_AMMO_EVIDENCE) await transferAmmoEvidence(c.characterId, target.characterId, amount);
   itemLeftPocket(c, itemId);
   if (GetVehiclePedIsIn(p.ped, false) === 0) {
     playAnimation(c, 'mp_common', 'givetake1_a', { flag: 15, duration: 1500, freeze: true });

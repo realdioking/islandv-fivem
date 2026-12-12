@@ -115,6 +115,8 @@ class LocalPlayer {
     });
     onEvent('log_error', (message: unknown) => console.log(String(message)));
     onEvent('player_keypress', (value: boolean) => (this.keypress = Boolean(value)));
+    // Audit 12.12.2026: Server sendet player_setCuffed (Fesseln/Lösen), der Empfänger fehlte – Sperren blieben falsch
+    onEvent('player_setCuffed', (value: boolean) => (this.cuffed = Boolean(value)));
 
     onEvent('player_drunk', async () => {
       await requestAnimSet('move_m@drunk@verydrunk');

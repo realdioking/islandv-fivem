@@ -11,5 +11,6 @@ export function initCasino(): void {
   onEvent('roulette_reset', () => callComponent('Roulette', 'reset'));
   onEvent('roulette_setResult', (v: unknown) => callComponent('Roulette', 'setResult', [Math.trunc(Number(v))]));
   onEvent('roulette_setCurrentToken', (v: unknown) => callComponent('Roulette', 'setCurrentToken', [Math.trunc(Number(v))]));
+  onEvent('slots_rejected', () => callComponent('Slots', 'cancel', []));
   onEvent('slots_setresult', (a: unknown, b: unknown, c: unknown, win: unknown) => callComponent('Slots', 'result', [Number(a), Number(b), Number(c), Number(win)]));
 }

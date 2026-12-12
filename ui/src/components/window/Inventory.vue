@@ -2084,6 +2084,8 @@
             this.setInventoryWeight();
         },
         destroyed: function () {
+            window.removeEventListener("mousemove", this.mouseMove)
+            window.removeEventListener("mouseup", this.mouseUp)
             window.removeEventListener("keyup", this.onKeyPress)
         }
     })
