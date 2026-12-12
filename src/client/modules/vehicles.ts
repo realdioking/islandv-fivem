@@ -252,9 +252,13 @@ export function initVehicles(): void {
     const veh = GetVehiclePedIsIn(PlayerPedId(), true); // auch nach dem Aussteigen (Aufheben)
     if (veh) SetVehicleMaxSpeed(veh, Number(kmh) > 0 ? Number(kmh) / SPEED_FACTOR : 0);
   });
+  // Bestand veh.Repair(): Karosserie und Motor ganz instand, danach die Zustände aus den State Bags
   onEvent('veh_fix', (netId: number) => {
     const veh = NetToVeh(Number(netId));
-    if (veh) applyVehicleState(veh);
+    if (!veh) return;
+    SetVehicleFixed(veh);
+    SetVehicleDeformationFixed(veh);
+    applyVehicleState(veh);
   });
   onEvent('veh_startAlarm', (netId: number) => {
     const veh = NetToVeh(Number(netId));

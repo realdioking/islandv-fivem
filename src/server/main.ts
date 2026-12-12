@@ -106,6 +106,10 @@ import { registerOtherInventory } from './inventory/other';
 import { registerTransport } from './interaction/transport';
 import { registerServicePoints } from './world/service-points';
 import { registerVehicleOccupants } from './vehicles/occupants';
+import { registerToolItems } from './inventory/use/tools';
+import { registerPlacedObjects } from './world/placed-objects';
+import { registerVehicleItems } from './vehicles/vehicle-items';
+import { registerFieldItems } from './death/field-items';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -213,6 +217,10 @@ export function registerSystems(): void {
   registerTransport();
   registerServicePoints();
   registerVehicleOccupants();
+  registerToolItems();
+  registerPlacedObjects();
+  registerVehicleItems();
+  registerFieldItems();
 }
 
 async function start(): Promise<void> {

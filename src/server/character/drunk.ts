@@ -25,15 +25,19 @@ export function soberUp(c: Character): void {
     return;
   }
   c.drunkLevel = c.drunkLevel - 0.1 > 0 ? c.drunkLevel - 0.1 : 0;
-  if (p.serverShared('drunk') === true) {
-    c.drunkLevel = 0;
-    p.triggerEvent('player_undrunk');
-    p.setShared('drunk', false);
-    p.setShared('walkingStyle', savedWalkingStyle(c));
-    p.triggerEvent('player_stopEffect', 'MenuMGIn');
-    p.triggerEvent('player_stopEffect', 'PPFilter');
-    p.triggerEvent('player_stopEffect', 'Rampage');
-  }
+  if (p.serverShared('drunk') === true) endDrunk(c);
+}
+
+/** Rauschende: Pegel 0, Effekte aus, gespeicherter Laufstil (auch Kochsalzlösung, Item 125) */
+export function endDrunk(c: Character): void {
+  const p = c.player;
+  c.drunkLevel = 0;
+  p.triggerEvent('player_undrunk');
+  p.setShared('drunk', false);
+  p.setShared('walkingStyle', savedWalkingStyle(c));
+  p.triggerEvent('player_stopEffect', 'MenuMGIn');
+  p.triggerEvent('player_stopEffect', 'PPFilter');
+  p.triggerEvent('player_stopEffect', 'Rampage');
 }
 
 export function registerDrunk(): void {
