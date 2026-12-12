@@ -480,7 +480,7 @@ export function pressESeller(p: IvPlayer, c: Character): boolean {
 export const WEAPON_PARTS_POS: Vec3 = { x: 2461.4988, y: 1574.8317, z: 33.112602 };
 export const AIR_FILTER_POS: Vec3 = { x: 892.3714, y: -2171.9978, z: 32.28629 };
 
-function craft(c: Character, seconds: number, has: () => boolean, done: () => void): void {
+function craft(c: Character, seconds: number, has: () => boolean, done: () => void, at?: { pos: Vec3; range: number }): void {
   const p = c.player;
   crafting.add(c.characterId);
   p.triggerEvent('player_working', true);
@@ -493,6 +493,8 @@ function craft(c: Character, seconds: number, has: () => boolean, done: () => vo
     p.triggerEvent('player_working', false);
     p.triggerEvent('progress_visible', false);
     if (!has()) return;
+    // Audit 12.12.2026: am Ende noch an der Werkbank sein (Einfrieren macht nur der Client)
+    if (at && dist(p.position, at.pos) > at.range) return notify(p, 'red', 'Herstellung', 'Du bist zu weit weg!');
     done();
     notify(p, 'green', 'Herstellung', 'Du bist fertig mit der Herstellung!');
   }, seconds * 1000);
@@ -513,7 +515,7 @@ export function pressECraft(p: IvPlayer, c: Character): boolean {
           c.inv.takeItem(29, 4);
           c.inv.takeItem(30, 2);
           c.inv.addItem(192, 2);
-        });
+        }, { pos: WEAPON_PARTS_POS, range: 4 });
     }
     return true;
   }
@@ -529,7 +531,7 @@ export function pressECraft(p: IvPlayer, c: Character): boolean {
           c.inv.takeItem(51, 48);
           c.handTransaction('Luftfilter herstellen', -1500);
           c.inv.addItem(228, 1);
-        });
+        }, { pos: AIR_FILTER_POS, range: 6 });
     }
     return true;
   }

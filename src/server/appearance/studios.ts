@@ -287,9 +287,19 @@ export async function buyTattoo(p: IvPlayer, c: Character, tattooId: number): Pr
       if (c.moneyHand - t.tattooPrice < 0) {
         notify(p, 'red', 'Tattostudio', 'Du hast nicht genug Geld dabei!');
       } else {
+        // Audit 12.12.2026: vorhandenes Tattoo nicht erneut berechnen; Geld nur bei erfolgreichem Speichern
+        if (c.skin.deco.some((d) => (d.collection >>> 0) === (t.tattooCollection >>> 0) && (d.overlay >>> 0) === (t.tattooOverlay >>> 0))) {
+          notify(p, 'red', 'Tattostudio', 'Dieses Tattoo hast du bereits!');
+          break;
+        }
         c.handTransaction('Tattoo gekauft!', -t.tattooPrice);
-        if (!c.skin.deco.some((d) => (d.collection >>> 0) === (t.tattooCollection >>> 0) && (d.overlay >>> 0) === (t.tattooOverlay >>> 0))) {
+        try {
           await addTattoo(db(), c, t.tattooCollection, t.tattooOverlay);
+        } catch (e) {
+          c.handTransaction('Tattoo erstattet', t.tattooPrice);
+          log.error('Tattoo nicht gespeichert – erstattet', e);
+          notify(p, 'red', 'Tattostudio', 'Das Tattoo konnte nicht gestochen werden, Geld erstattet.');
+          break;
         }
         notify(p, 'green', 'Tattostudio', 'Du hast das Tattoo gekauft!');
         if (s.ownerBusinessId > 0) {

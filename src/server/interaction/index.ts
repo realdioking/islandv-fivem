@@ -193,11 +193,15 @@ export async function removeTattoos(c: Character): Promise<void> {
 }
 
 /* ---------- Registrierung ---------- */
+/** Audit 12.12.2026: Tote, Verletzte und Gefesselte können niemanden fesseln, durchsuchen oder tragen */
+const actorBlocked = (c: Character) => c.dead || c.cuffed || c.policeCuffed;
+
 function onTarget(name: string, fn: (c: Character, t: Character) => void | Promise<void>): void {
   onClient(name, [arg.int()] as const, (p: IvPlayer, accId) => {
     const c = characterOf(p);
     const t = characters.get(accId);
     if (!c || !t || t === c) return;
+    if (actorBlocked(c) && name !== 'menu_ped_stop_carry') return;
     return fn(c, t);
   });
 }
@@ -220,7 +224,7 @@ export function registerInteraction(): void {
       return;
     }
     const t = characters.get(accId);
-    if (t === c) return;
+    if (t === c || actorBlocked(c)) return;
     startCarry(c, t);
   });
   onClient('menu_ped_stop_carry_key', [], (p) => {

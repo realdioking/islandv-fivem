@@ -108,9 +108,12 @@ export function sellerMenu(s: ItemSeller) {
   return { windowTitle: 'Verkäufer', options };
 }
 
+/** Händler 5 kauft nur von Fraktionen ab 31 (Bestand; Audit 12.12.2026: auch beim Verkauf selbst geprüft) */
+const sellerAllowed = (s: ItemSeller, c: Character | undefined) => s.id !== 5 || (c !== undefined && c.fractionId >= 31);
+
 export function pressESeller(p: IvPlayer, c: Character): boolean {
   for (const s of sellers.values()) {
-    if (s.id === 5 && c.fractionId < 31) continue;
+    if (!sellerAllowed(s, c)) continue;
     if (dist(p.position, s.pos) > RANGE) continue;
     for (const it of s.items.values()) expectCallback(p, it.fn ? it.fn : 'item_seller_sell_item', MENU_TTL);
     p.triggerEvent('window_show', 'NativeUI', JSON.stringify(sellerMenu(s)));
@@ -121,7 +124,9 @@ export function pressESeller(p: IvPlayer, c: Character): boolean {
 
 /** Händler in Reichweite, der das Item ankauft */
 function sellerWith(p: IvPlayer, itemId: number): { s: ItemSeller; it: SellerItem } | null {
+  const c = characterOf(p);
   for (const s of sellers.values()) {
+    if (!sellerAllowed(s, c)) continue;
     if (dist(p.position, s.pos) > RANGE) continue;
     const it = s.items.get(itemId);
     if (it) return { s, it };
@@ -159,7 +164,7 @@ export function sellFish(c: Character, key: number, normal: number, small: numbe
 
 /* ---------- mit Fortschrittsbalken ---------- */
 
-export function sellWithProgress(c: Character, itemId: number, found: { it: SellerItem } | null): void {
+export function sellWithProgress(c: Character, itemId: number, found: { s?: ItemSeller; it: SellerItem } | null): void {
   const p = c.player;
   if (!found) {
     notify(p, 'red', 'Händler', 'Komm etwas Näher!');
@@ -191,6 +196,11 @@ export function sellWithProgress(c: Character, itemId: number, found: { it: Sell
       return;
     }
     c.itemUse = false;
+    // Audit 12.12.2026: Einfrieren macht nur der Client – am Ende erneut beim Händler sein
+    if (found.s && dist(p.position, found.s.pos) > RANGE) {
+      notify(p, 'red', 'Händler', 'Komm etwas Näher!');
+      return;
+    }
     const sold = Math.min(amount, c.inv.getItemAmount(itemId) + c.inv.getBackpackItemAmount(itemId));
     if (sold <= 0) {
       notify(p, 'red', 'Händler', 'Du hast nichts für mich!');
@@ -213,7 +223,7 @@ export function sellGeneric(c: Character, data: string): void {
   const s = sellers.get(Number.parseInt(parts[0]!, 10));
   const itemId = Number.parseInt(parts[1]!, 10);
   const price = Number(parts[2]);
-  if (!s) return;
+  if (!s || !sellerAllowed(s, c)) return;
   if (dist(p.position, s.pos) > RANGE) {
     notify(p, 'red', 'Händler', 'Komm etwas Näher!');
     return;
@@ -228,7 +238,7 @@ export function sellGeneric(c: Character, data: string): void {
     notify(p, 'red', 'Händler', 'Du hast nichts für mich!');
     return;
   }
-  sellWithProgress(c, itemId, { it });
+  sellWithProgress(c, itemId, { s, it });
 }
 
 export function registerItemSellers(): void {

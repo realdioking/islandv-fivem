@@ -458,9 +458,10 @@ describe('Nebenjob', () => {
     expect(locks.get(veh)).toBe(1);
     expect(notes(1)).toContain('Das Job-Fahrzeug wurde Aufgeschlossen!');
     J.checkPoint(a.player, a, () => pick(1, 100, 98));
-    expect(a.inv.getItemAmount(119)).toBe(1);
+    expect(a.inv.getItemAmount(119)).toBe(0); // Audit 12.12.2026: Fund erst bei abgeschlossener Stelle
     J.checkPoint(a.player, a); // läuft schon
     await vi.advanceTimersByTimeAsync(8000);
+    expect(a.inv.getItemAmount(119)).toBe(1);
     expect(a.workedMoney).toBe(136); // 135,89 → 136 $ (Phase 3)
     expect(to(1, 'job_next')).toHaveLength(1);
     J.stopJob(a.player, a);

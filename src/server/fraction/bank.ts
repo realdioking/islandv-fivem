@@ -4,7 +4,7 @@ import { roundMoney } from '../../shared/math';
 
 /**
  * Einzige Stelle, die Fraktionsgeld bucht (Phase 1c: vorher buchten `fraction/core.ts` und diese Datei getrennt).
- * Atomar in der Datenbank (`money = ROUND(money + ?, 2)`) und danach das geladene Fraktionsobjekt nachziehen (FRA-01).
+ * Atomar in der Datenbank (`money = ROUND(money + ?)`, ganze Dollar wie roundMoney) und danach das geladene Fraktionsobjekt nachziehen (FRA-01).
  * Der Bestand hielt das Geld nur im Speicher und schrieb den absoluten Betrag zurück.
  *
  * Das Nachziehen meldet `fraction/core.ts` per `setFractionMoneyMirror` an – so hängt diese Datei nicht von core ab

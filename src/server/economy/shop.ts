@@ -261,9 +261,12 @@ export async function deliver(c: Character, s: Shop, cart: CartLine[], total: nu
       stock.push([l.itemId, si.storage]);
     }
   }
-  if (s.owningFrac > 0) await fractionBankTransaction(s.owningFrac, total * FRACTION_SHARE).catch((e) => log.error('Schutzgeld-Anteil nicht gebucht', e));
+  // Audit 12.12.2026: Anteile so runden, dass zusammen nie mehr als der Kaufpreis verbucht wird
+  const fracShare = roundMoney(total * FRACTION_SHARE);
+  const businessShare = s.owningFrac > 0 ? Math.min(roundMoney(total * BUSINESS_SHARE), total - fracShare) : roundMoney(total * BUSINESS_SHARE);
+  if (s.owningFrac > 0) await fractionBankTransaction(s.owningFrac, fracShare).catch((e) => log.error('Schutzgeld-Anteil nicht gebucht', e));
   if (s.ownerBusinessId > 0) {
-    await businessBankTransaction(s.ownerBusinessId, 'Shopeinnahmen', total * BUSINESS_SHARE, c.characterId).catch((e) => log.error('Business-Anteil nicht gebucht', e));
+    await businessBankTransaction(s.ownerBusinessId, 'Shopeinnahmen', businessShare, c.characterId).catch((e) => log.error('Business-Anteil nicht gebucht', e));
     for (const [itemId] of stock) {
       const si = s.items.get(itemId);
       if (si) await db().execute('UPDATE `shop_item` SET `storage` = ? WHERE `shop_id` = ? AND `item_id` = ?', [si.storage, s.id, itemId]);

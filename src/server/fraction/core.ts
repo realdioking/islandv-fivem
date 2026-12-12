@@ -1,4 +1,5 @@
 import { arg } from '../../shared/validation';
+import { setVoiceRange, voiceRangeOf } from '../keypress/voice';
 import { characterOf, characters, type Character } from '../character/character';
 import { hooks } from '../core/hooks';
 import { logSupport } from '../admin/log';
@@ -18,7 +19,7 @@ import { removeMemberFromAll } from './streifen';
 import { dbNum as n, dbBool as b } from '../core/db-values';
 import { round2, roundMoney } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
-import { bookFractionMoney, setFractionMoneyMirror } from './bank';
+import { bookFractionMoney, debitFractionMoneyIfCovered, setFractionMoneyMirror } from './bank';
 
 /**
  * FRA-01 Fraktionskern (Load/LoadFraction.cs, Handler/Fraction/FractionHandler.cs, FractionWeapons.cs,
@@ -353,6 +354,22 @@ function releaseLeitstelle(c: Character, number: string): void {
 export function releaseFractionRoles(c: Character): void {
   if (c.isLeitstelle) releaseLeitstelle(c, leitstelleNumberText(c.fractionId));
   removeMemberFromAll(`${c.firstname} ${c.lastname}`);
+  // Audit 12.12.2026: laufender Fraktionskampf – releaseMembers erreicht Ehemalige nicht mehr (Kampfwaffen, Dimension)
+  if (c.fracFight) {
+    const p = c.player;
+    c.fracFight = false;
+    p.dimension = 0;
+    RemoveAllPedWeapons(p.ped, true);
+    c.weapons.giveAll();
+    p.triggerEvent('gangwar_invisible');
+    p.triggerEvent('gangwar_zoneRemove');
+    p.triggerEvent('player_destroyblips');
+  }
+  dropMegaphone(c);
+}
+/** Megafon gibt es nur im Dienst (Audit 12.12.2026: blieb nach Dienstende/Rauswurf aktiv) */
+export function dropMegaphone(c: Character): void {
+  if (voiceRangeOf(c.player) === 'Megafon') setVoiceRange(c.player, 'Normal');
 }
 
 export async function changeDuty(p: IvPlayer, c: Character): Promise<void> {
@@ -372,6 +389,7 @@ export async function changeDuty(p: IvPlayer, c: Character): Promise<void> {
   const wasLeitstelle = !entering && c.isLeitstelle;
   const number = leitstelleNumberText(c.fractionId);
   if (wasLeitstelle) releaseLeitstelle(c, number);
+  if (!entering) dropMegaphone(c);
   const text = `${rankName(c.fractionId, c.fracRank)} ${c.firstname} ${c.lastname} meldet sich ${entering ? 'in den Dienst' : 'ab vom Dienst'}!`;
   for (const o of characters.values()) if (o.fractionId === c.fractionId) notify(o.player, 'blue', 'Dienst', text);
   p.triggerEvent('switch_weapon_duty', c.duty);
@@ -429,13 +447,17 @@ export async function bankWithdraw(p: IvPlayer, c: Character, amount: number): P
   if (f.money - reserved - amount < 0) return notify(p, 'red', 'Fraktionsbank', 'So viel Geld ist nicht auf der Fraktionskasse vorhanden!');
   pendingWithdraw.set(f.id, reserved + amount);
   try {
-    await fractionTransaction(f, `${rpName(c)} hat Geld abgehoben`, -amount, c.characterId);
+    // Audit 12.12.2026: Deckung atomar in der DB prüfen (parallele Laptop-Käufe buchten sonst ins Minus)
+    if (!(await debitFractionMoneyIfCovered(f.id, amount))) return notify(p, 'red', 'Fraktionsbank', 'So viel Geld ist nicht auf der Fraktionskasse vorhanden!');
+    c.handTransaction(`Geld von der Fraktionskasse abgehoben! Fraktion: ${f.id}`, amount);
+    await db()
+      .execute('INSERT INTO `log_fraction_money` (`characterID`, `total`, `amount`, `text`, `fractionID`) VALUES (?, ?, ?, ?, ?)', [c.characterId, f.money, -amount, `${rpName(c)} hat Geld abgehoben`, f.id])
+      .catch((e) => log.error('Fraktionsgeld-Log nicht geschrieben', e));
   } finally {
     const left = (pendingWithdraw.get(f.id) ?? amount) - amount;
     if (left > 0) pendingWithdraw.set(f.id, left);
     else pendingWithdraw.delete(f.id);
   }
-  c.handTransaction(`Geld von der Fraktionskasse abgehoben! Fraktion: ${f.id}`, amount);
   notify(p, 'green', 'Fraktionsbank', 'Du hast Geld von der Fraktionsbank abgehoben!');
 }
 export async function bankDeposit(p: IvPlayer, c: Character, amount: number): Promise<void> {

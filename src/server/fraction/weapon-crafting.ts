@@ -269,13 +269,28 @@ export async function startOrder(p: IvPlayer, c: Character, recipe: GunRecipe, k
   try {
     const res = await db().execute(`INSERT INTO \`${table}\` (\`gunname\`, \`charID\`, \`dateTime\`) VALUES (?, ?, ?)`, [recipe.gunname, c.characterId, toDbDateTime(ready)]);
     entry.id = Number(res.insertId);
+  } catch (e) {
+    // Audit 12.12.2026: Auftrag nicht gespeichert → Material, Geld, Platz und Tageszähler zurück (vorher war alles verloren)
+    log.error(`Herstellungsauftrag ${recipe.gunname} für Charakter ${c.characterId} konnte nicht gespeichert werden – erstattet`, e);
+    const list = kind === 'gun' ? s.guns : s.mags;
+    const i = list.indexOf(entry);
+    if (i >= 0) list.splice(i, 1);
+    if (kind === 'gun') s.createdWeapon -= 1;
+    else s.createdAmmo -= 1;
+    for (const [item, amount] of recipe.needs) c.inv.addItem(item, amount);
+    c.handTransaction(`${recipe.txTitle} (Erstattung)`, recipe.price);
+    close(p);
+    notify(p, 'red', 'Waffenherstellung', 'Der Auftrag konnte nicht gestartet werden, alles wurde erstattet.');
+    return false;
+  }
+  try {
     await db().execute('INSERT INTO `log_guncreate` (`gunname`, `charID`) VALUES (?, ?)', [kind === 'gun' ? recipe.gunname : `${recipe.gunname} Magazin`, c.characterId]);
     await db().execute(
       `INSERT INTO \`${kind === 'gun' ? 'log_weaponcreated' : 'log_weaponammunationcreated'}\` (\`characterID\`, \`day\`, \`month\`, \`year\`, \`amount\`) VALUES (?, ?, ?, ?, 1) ON DUPLICATE KEY UPDATE \`amount\` = \`amount\` + 1`,
       [c.characterId, ...dateParts(now)],
     );
   } catch (e) {
-    log.error(`Herstellungsauftrag ${recipe.gunname} für Charakter ${c.characterId} konnte nicht gespeichert werden`, e);
+    log.error(`Herstellungs-Log ${recipe.gunname} für Charakter ${c.characterId} nicht geschrieben`, e);
   }
   addHeatFor(c, kind === 'gun' ? HEAT.weaponOrder : HEAT.ammoOrder, p.position); // Phase 3 Heat
   close(p);

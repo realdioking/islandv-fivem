@@ -197,15 +197,6 @@ export function checkPoint(p: IvPlayer, c: Character, random: () => number = Mat
         notify(p, 'red', 'Arbeit', 'Du hast das falsche Fahrzeug!');
         return retry();
       }
-      const num = 1 + Math.floor(random() * 99); // Next(1, 100)
-      if (num >= 93 && num <= 97) {
-        notify(p, 'green', 'Arbeit', 'Du hast etwas Geld im Müll gefunden!');
-        c.inv.addItem(120, 1);
-      }
-      if (num >= 98) {
-        notify(p, 'green', 'Arbeit', 'Du hast etwas Geld im Müll gefunden!');
-        c.inv.addItem(119, 1);
-      }
     }
   } else if (veh) {
     return retry();
@@ -227,6 +218,18 @@ export function checkPoint(p: IvPlayer, c: Character, random: () => number = Mat
     c.itemUse = false;
     if (!c.inJob) return;
     if (cancelled) return retry();
+    // Audit 12.12.2026: Müllfund erst bei abgeschlossener Stelle würfeln (Abbrechen + Neustarten würfelte sonst beliebig oft)
+    if (c.jobId === 2 && job.needVeh) {
+      const num = 1 + Math.floor(random() * 99); // Next(1, 100)
+      if (num >= 93 && num <= 97) {
+        notify(p, 'green', 'Arbeit', 'Du hast etwas Geld im Müll gefunden!');
+        c.inv.addItem(120, 1);
+      }
+      if (num >= 98) {
+        notify(p, 'green', 'Arbeit', 'Du hast etwas Geld im Müll gefunden!');
+        c.inv.addItem(119, 1);
+      }
+    }
     c.workedMoney = roundMoney(c.workedMoney + job.money);
     notify(p, 'green', 'Arbeit', 'Du hast die Stelle abgearbeitet!');
     nextPoint(p, c, job, 'job_next', random);

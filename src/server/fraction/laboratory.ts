@@ -110,7 +110,7 @@ export const canUseItem = (lab: Lab, itemId: number) => lab.inputs.some((i) => i
 
 function setLocked(lab: Lab, locked: boolean): void {
   lab.locked = locked;
-  void db().execute('UPDATE `fraction_laboratory` SET `locked` = ? WHERE `id` = ?', [locked ? 1 : 0, lab.id]);
+  void db().execute('UPDATE `fraction_laboratory` SET `locked` = ? WHERE `id` = ?', [locked ? 1 : 0, lab.id]).catch((e) => log.error(`Labor ${lab.id}: Schloss nicht gespeichert`, e));
 }
 
 /** Ein Produktionsschritt für einen Charakter (startLaboratoryProcess) */
@@ -240,7 +240,7 @@ export function torchAtLab(p: IvPlayer, c: Character, now = new Date()): boolean
 export function breakOpen(lab: Lab, attackerFraction: number): void {
   setLocked(lab, false);
   lab.cooldownUntil = new Date(Date.now() + LAB_COOLDOWN_MS());
-  void db().execute('UPDATE `fraction_laboratory` SET `breakable_cooldown_until` = ? WHERE `id` = ?', [toDbDateTime(lab.cooldownUntil), lab.id]);
+  void db().execute('UPDATE `fraction_laboratory` SET `breakable_cooldown_until` = ? WHERE `id` = ?', [toDbDateTime(lab.cooldownUntil), lab.id]).catch((e) => log.error(`Labor ${lab.id}: Sperre nicht gespeichert`, e));
   attacker.set(lab.id, attackerFraction);
   const pool = new Map<number, number>();
   for (const o of characters.values()) {

@@ -1,6 +1,6 @@
 import { arg } from '../../shared/validation';
 import { playAnimation, stopAnimation } from '../character/animation';
-import { characterOf, type Character } from '../character/character';
+import { characterOf, characters, type Character } from '../character/character';
 import { setAccessory, setClothes } from '../character/skin';
 import type { Queryable, Row } from '../core/db';
 import { db } from '../core/db';
@@ -481,7 +481,10 @@ export function registerClothes(): void {
 
   hooks.characterLoaded.add('clothes', async (p) => {
     const c = characterOf(p);
-    if (c) await loadOutfits(c.characterId);
+    if (!c) return;
+    await loadOutfits(c.characterId);
+    // Audit 12.12.2026: während des Ladens verlassen → Eintrag nicht liegen lassen
+    if (characters.get(c.accountId) !== c) outfits.delete(c.characterId);
   });
   hooks.playerLeaving.add('clothes', (p) => {
     const c = characterOf(p);

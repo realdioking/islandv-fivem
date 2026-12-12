@@ -137,7 +137,11 @@ async function halloweenDeath(c: Character, killer: Character | undefined): Prom
 }
 
 async function fractionFightRespawn(c: Character): Promise<void> {
-  if (c.fractionId < 11) return;
+  if (c.fractionId < 11) {
+    // Audit 12.12.2026: Fraktion während des Kampfs verloren – normaler Tod statt Festhängen
+    c.fracFight = false;
+    return onPlayerDeath(c, undefined, 0);
+  }
   await hooks.characterDied.run(c.player, 'fracFight');
   const rows = await db().query('SELECT `x`, `y`, `z` FROM `fraction_interaction` WHERE `fractionID` = ? ORDER BY `id` LIMIT 1', [c.fractionId]);
   later(6000, c, () => {
@@ -220,6 +224,7 @@ export async function setDeath(c: Character, reason: number): Promise<void> {
   c.deathLocation = p.position;
   stopAnimation(c);
   c.dead = true;
+  c.lsmdTreatment = false; // Audit 12.12.2026: RTW-Flag gilt nur für den laufenden Tod
   if (world.eventName !== 'halloween') addMedicCall(c);
   c.deathTime = DEATH_REASON_TEST_S ?? reasons.get(reason >>> 0) ?? DEFAULT_DEATH_TIME();
   c.respawnTime = Math.max(0, TOTAL_TIME() - c.deathTime);
@@ -441,6 +446,13 @@ export async function handleDeathReport(p: IvPlayer, cause: number): Promise<voi
 }
 
 export function registerDeath(): void {
+  // Audit 12.12.2026: Einträge je Charakter beim Verlassen entfernen (Knockdown-Ende läuft nach Disconnect nicht mehr)
+  hooks.playerLeaving.add('death-maps', (p) => {
+    const c = characterOf(p);
+    if (!c) return;
+    pending.delete(c.characterId);
+    knockdownRun.delete(c.characterId);
+  });
   // Client meldet den eigenen Tod; der Server glaubt nur, was er selbst sieht (SEC-34)
   onClient(
     'iv:death:died',

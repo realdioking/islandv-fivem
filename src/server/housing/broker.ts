@@ -10,7 +10,7 @@ import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
 import { despawnAndForget, vehicleByEntity, vehicleById } from '../vehicles/vehicle';
 import { allHouses, houseById, resetHouseOccupancy, type House } from './houses';
-import { allStorages, countStorages, STORAGE_LIMIT, storageById } from './storage';
+import { allStorages, countStorages, removeKeys, STORAGE_LIMIT, storageById } from './storage';
 import { roundMoney } from '../../shared/math';
 
 /**
@@ -186,14 +186,22 @@ export async function acceptSecond(p: IvPlayer, c: Character): Promise<void> {
     notify(p, 'green', 'Makler', `Du hast dein Haus für $${d.price} gekauft!`);
   } else if (d.kind === 'storage') {
     if (countStorages(c) >= STORAGE_LIMIT) return notify(p, 'red', 'Makler', 'Du hast bereits 3 Lagerhallen!');
-    storageById(d.id)!.ownerCharacterId = c.characterId;
+    const st = storageById(d.id)!;
+    st.ownerCharacterId = c.characterId;
+    // Audit 12.12.2026: Schlüssel des Verkäufers (und weitergegebene) gelten nicht weiter – wie beim Haus
+    st.keys.clear();
+    void removeKeys('storage_key', 'storageID', st.id).catch((e) => log.error(`Lager ${st.id}: Schlüssel beim Verkauf nicht gelöscht`, e));
     countStorages(c);
     countStorages(seller);
     what = `Lagerhalle mit der ID ${d.id}`;
     notify(seller.player, 'green', 'Makler', `Du hast die Lagerhalle für $${d.price} verkauft!`);
     notify(p, 'green', 'Makler', `Du hast die Lagerhalle für $${d.price} gekauft!`);
   } else {
-    vehicleById(d.id)!.ownerCharacterId = c.characterId;
+    const veh = vehicleById(d.id)!;
+    veh.ownerCharacterId = c.characterId;
+    // Audit 12.12.2026: alte Fahrzeugschlüssel ungültig
+    veh.keys.clear();
+    void removeKeys('vehicle_key', 'vehicleID', veh.id).catch((e) => log.error(`Fahrzeug ${veh.id}: Schlüssel beim Verkauf nicht gelöscht`, e));
     what = `Fahrzeug mit der ID ${d.id}`;
     notify(seller.player, 'green', 'Makler', `Du hast das Fahrzeug für $${d.price} verkauft!`);
     notify(p, 'green', 'Makler', `Du hast das Fahrzeug für $${d.price} gekauft!`);

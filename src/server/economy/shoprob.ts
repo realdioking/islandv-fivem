@@ -90,7 +90,8 @@ function robTick(c: Character, shop: Shop, task: number, count: number, random: 
       notify(p, 'red', 'Diebstahl', 'Der Laden hat kein Geld mehr!');
       return;
     }
-    if (p.distanceTo(shop) > ROB_RANGE) {
+    // Audit 12.12.2026: tot oder gefesselt endet der Raub
+    if (p.distanceTo(shop) > ROB_RANGE || c.dead || c.cuffed || c.policeCuffed) {
       p.triggerEvent('progress_visible', false);
       notify(p, 'red', 'Diebstahl', 'Du hast aufgehört den Laden auszurauben!');
       return;

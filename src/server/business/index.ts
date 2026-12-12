@@ -135,15 +135,19 @@ async function found(p: IvPlayer, c: Character, name: string): Promise<void> {
   c.handTransaction('Businessgründung', -FOUNDING_PRICE);
   let id = 0;
   try {
-    id = (await db().execute('INSERT INTO `business` (`name`) VALUES (?)', [name])).insertId;
+    // Audit 12.12.2026: Firma, Inhaber und Charakter-Zuordnung in einer Transaktion (keine Firma ohne Inhaber)
+    id = await db().transaction(async (tx) => {
+      const newId = (await tx.execute('INSERT INTO `business` (`name`) VALUES (?)', [name])).insertId;
+      await tx.execute('INSERT INTO `business_member` (`businessID`, `memberCharacterID`, `owner`) VALUES (?, ?, 1)', [newId, c.characterId]);
+      await tx.execute('UPDATE `characters` SET `inBusiness` = 1, `businessID` = ? WHERE `id` = ?', [newId, c.characterId]);
+      return newId;
+    });
   } catch (e) {
     c.handTransaction('Businessgründung (Erstattung)', FOUNDING_PRICE);
     log.warn(`Gründung "${name}" abgelehnt: ${e instanceof Error ? e.message : String(e)}`);
     notify(p, 'green', 'Unternehmen', `Du kannst das Unternehmen mit dem Namen ${name} nicht gründen!`);
     return;
   }
-  await db().execute('INSERT INTO `business_member` (`businessID`, `memberCharacterID`, `owner`) VALUES (?, ?, 1)', [id, c.characterId]);
-  await db().execute('UPDATE `characters` SET `inBusiness` = 1, `businessID` = ? WHERE `id` = ?', [id, c.characterId]);
   c.inBusiness = true;
   c.businessId = id;
   notify(p, 'green', 'Unternehmen', `Du hast das Unternehmen mit dem Namen ${name} gegründet!`);
@@ -373,8 +377,11 @@ export async function buyProperty(p: IvPlayer, c: Character, kind: keyof typeof 
   }
   if (o.owner() > 0 || !o.buyable || o.price <= 0) return;
   const key = `${kind}:${id}`;
-  if (buying.has(key)) return;
+  // Audit 12.12.2026: zusätzlich je Firma und Art sperren, sonst überschreiten parallele Käufe das Limit
+  const bizKey = `biz:${c.businessId}:${kind}`;
+  if (buying.has(key) || buying.has(bizKey)) return;
   buying.add(key);
+  buying.add(bizKey);
   try {
     if (!(await businessBankDebit(c.businessId, k.title(id), o.price, c.characterId))) {
       notify(p, 'red', k.header, 'Es ist nicht genug Geld auf dem Konto!');
@@ -386,6 +393,7 @@ export async function buyProperty(p: IvPlayer, c: Character, kind: keyof typeof 
     p.triggerEvent('window_close', 'BusinessControl');
   } finally {
     buying.delete(key);
+    buying.delete(bizKey);
   }
 }
 
@@ -533,15 +541,13 @@ export async function pickupCrate(p: IvPlayer, c: Character, item: number): Prom
     notify(p, 'red', 'Business', 'Du hast keine Kiste bestellt!');
     return;
   }
-  const where = c.inv.addItemSelfSelect(cr.crate, 1);
-  if (!where) {
+  // Audit 12.12.2026: erst atomar abziehen, dann ausgeben (kein Dupe-Fenster während des awaits)
+  const businessId = c.businessId;
+  const res = await db().execute('UPDATE `business_store_order` SET `amount` = `amount` - 1 WHERE `businessID` = ? AND `itemID` = ? AND `amount` > 0', [businessId, item]);
+  if (res.affectedRows === 0) return;
+  if (!c.inv.addItemSelfSelect(cr.crate, 1)) {
+    await db().execute('UPDATE `business_store_order` SET `amount` = `amount` + 1 WHERE `businessID` = ? AND `itemID` = ?', [businessId, item]);
     notify(p, 'red', 'Inventar', 'Du hast nicht genug Platz!');
-    return;
-  }
-  const res = await db().execute('UPDATE `business_store_order` SET `amount` = `amount` - 1 WHERE `businessID` = ? AND `itemID` = ? AND `amount` > 0', [c.businessId, item]);
-  if (res.affectedRows === 0) {
-    if (where === 'main') c.inv.takeItem(cr.crate, 1);
-    else c.inv.takeBackpackItem(cr.crate, 1);
     return;
   }
   notify(p, 'green', 'Business', 'Du hast eine Kiste abgeholt!');

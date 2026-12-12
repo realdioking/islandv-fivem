@@ -414,7 +414,7 @@ function registerStorageInventory(): void {
 }
 
 /* ---------- Item 64 Schlosswechsel (Mechaniker) ---------- */
-async function removeKeys(table: 'vehicle_key' | 'house_key' | 'storage_key', col: string, id: number): Promise<void> {
+export async function removeKeys(table: 'vehicle_key' | 'house_key' | 'storage_key', col: string, id: number): Promise<void> {
   await db().execute(`DELETE FROM \`${table}\` WHERE \`${col}\` = ?`, [id]);
 }
 
@@ -468,6 +468,14 @@ function useKeyChange(p: IvPlayer, c: Character): void {
   if (t.freeze) p.triggerEvent('player_freeze', true);
   setTimeout(() => {
     if (!isConnected(p) || c.task !== task || c.dead || p.health <= 0) return;
+    // Audit 12.12.2026: Schlösser erneut prüfen – in den 10 s weggelegt, wurde sonst gratis gewechselt
+    if (c.inv.getItemAmount(ITEM_KEY_CHANGE) < KEY_CHANGE_AMOUNT) {
+      c.itemUse = false;
+      p.triggerEvent('player_itemUse', false);
+      if (t.freeze) p.triggerEvent('player_freeze', false);
+      p.triggerEvent('progress_visible', false);
+      return notify(p, 'red', 'Mechaniker', 'Du hast nicht genug Schlösser!');
+    }
     c.inv.takeItem(ITEM_KEY_CHANGE, KEY_CHANGE_AMOUNT);
     p.triggerEvent('player_itemUse', false);
     if (t.freeze) p.triggerEvent('player_freeze', false);
@@ -518,6 +526,11 @@ export function registerStorages(): void {
     if (!c) return;
     countStorages(c);
     await loadSpinds(db(), c.characterId);
+    // Audit 12.12.2026: während des Ladens verlassen → Spinde nicht bis zum Neustart behalten
+    if (characters.get(c.accountId) !== c && ![...characters.values()].some((o) => o.characterId === c.characterId)) {
+      characterSpinds.delete(c.characterId);
+      fractionSpinds.delete(c.characterId);
+    }
   });
   hooks.playerLeaving.add('storages', async (p) => {
     const c = characterOf(p);

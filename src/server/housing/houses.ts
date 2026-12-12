@@ -513,10 +513,24 @@ async function mayUpgrade(c: Character, h: House): Promise<boolean> {
   if (h.ownerBusinessId > 0) return canManageBusiness(c, h.ownerBusinessId);
   return isOwner(c, h);
 }
+/** Audit 12.12.2026: laufende Ausbauten je Haus – ein Doppelklick während des awaits baute sonst zweimal aus */
+const upgrading = new Set<number>();
+async function withUpgradeLock(h: House, fn: () => Promise<void>): Promise<void> {
+  if (upgrading.has(h.id)) return;
+  upgrading.add(h.id);
+  try {
+    await fn();
+  } finally {
+    upgrading.delete(h.id);
+  }
+}
 
 export async function upgradeBasement(p: IvPlayer, c: Character, id: number): Promise<void> {
   const h = houseAtDoor(p, id);
   if (!h) return;
+  await withUpgradeLock(h, () => upgradeBasementLocked(p, c, h));
+}
+async function upgradeBasementLocked(p: IvPlayer, c: Character, h: House): Promise<void> {
   if (!(await mayUpgrade(c, h))) return notify(p, 'red', 'Haus', 'Du bist nicht der Besitzer des Hauses!');
   if (h.buildingLevel === 3) return notify(p, 'red', 'Haus', 'Dein Keller ist komplett ausgebaut!');
   if (c.moneyHand < UPGRADE_PRICE) return notify(p, 'red', 'Haus', 'Du hast nicht genug Geld mit!');
@@ -542,6 +556,9 @@ export async function upgradeBasement(p: IvPlayer, c: Character, id: number): Pr
 export async function upgradeGarage(p: IvPlayer, c: Character, id: number): Promise<void> {
   const h = houseAtDoor(p, id);
   if (!h) return;
+  await withUpgradeLock(h, () => upgradeGarageLocked(p, c, h));
+}
+async function upgradeGarageLocked(p: IvPlayer, c: Character, h: House): Promise<void> {
   if (!(await mayUpgrade(c, h))) return notify(p, 'red', 'Haus', 'Du bist nicht der Besitzer des Hauses!');
   if (c.moneyHand < UPGRADE_PRICE) return notify(p, 'red', 'Haus', 'Du hast nicht genug Geld mit!');
   if (!h.allowGarage) return notify(p, 'red', 'Haus', 'Du kannst keine Garage ausbauen!');
