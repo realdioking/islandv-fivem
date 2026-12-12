@@ -208,14 +208,23 @@ describe('Bewegung', () => {
     expect(acDetections()).toEqual(['speedhack']);
   });
 
-  it('Noclip: Ortsänderung ohne Eigengeschwindigkeit; angehängt (getragen) nicht', async () => {
+  it('Noclip: anhaltendes Steigen zu Fuß; angehängt (getragen) nicht', async () => {
     attached.add(1);
-    for (let i = 0; i <= 4; i++) await step(i * 5, 0, i * 2, i * 1000);
+    for (let i = 0; i <= 4; i++) await step(i * 5, 0, i * 6, i * 1000);
     expect(acDetections()).toEqual([]);
     attached.clear();
     M.resetMovement();
-    for (let i = 0; i <= 3; i++) await step(i * 5, 0, i * 2, 10_000 + i * 1000);
+    for (let i = 0; i <= 3; i++) await step(i * 5, 0, i * 6, 10_000 + i * 1000);
     expect(acDetections()).toEqual(['noclip']);
+  });
+
+  it('Ingame-Fehlalarm: Sprint (7 m/s) mit Server-Geschwindigkeit 0 ist kein Noclip; Leiter und Sprung auch nicht', async () => {
+    velocity.set(1, [0, 0, 0]);
+    for (let i = 0; i <= 10; i++) await step(i * 7.1, 0, 0, i * 1000);
+    for (let i = 0; i <= 6; i++) await step(71, 0, i * 1.5, 20_000 + i * 1000); // Leiter
+    await step(71, 0, 12, 28_000); // Sprung hoch …
+    await step(71, 0, 9, 29_000); // … und wieder runter
+    expect(acDetections()).toEqual([]);
   });
 
   it('Leben über Maximum und Godmode-Flag', async () => {

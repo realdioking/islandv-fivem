@@ -24,9 +24,12 @@ export const MOVE_RULES = {
   /** Sprintgeschwindigkeit liegt bei ~7 m/s */
   speedhack: 12,
   speedhackStreak: 3,
-  /** Noclip: Ortsänderung ohne Eigengeschwindigkeit */
-  noclipMinSpeed: 3,
-  noclipMaxVelocity: 0.5,
+  /**
+   * Noclip/Fly zu Fuß: anhaltendes Steigen. Leitern/Klettern liegen unter 2 m/s, ein Sprung steigt nur kurz.
+   * (Bis 12.12.2026 verglich die Prüfung mit GetEntityVelocity – das liefert serverseitig für Spielfiguren 0,
+   * dadurch galt jeder Sprint als Noclip; Ingame-Fehlalarm.)
+   */
+  noclipClimb: 4,
   noclipStreak: 3,
   healthStreak: 3,
   godmodeStreak: 30,
@@ -130,13 +133,12 @@ export async function sampleMovement(c: Character, now = Date.now()): Promise<vo
     }
   } else s.speed = 0;
 
-  const [vx = 0, vy = 0, vz = 0] = GetEntityVelocity(ped) as number[];
-  const velocity = Math.hypot(vx, vy, vz);
-  const moved = Math.hypot(dh, dz) / dt;
-  if (moved > MOVE_RULES.noclipMinSpeed && velocity < MOVE_RULES.noclipMaxVelocity) {
+  // GetEntityVelocity ist serverseitig für Spielfiguren nicht verlässlich (0) – nur die Positionen zählen
+  const climb = dz / dt;
+  if (climb > MOVE_RULES.noclipClimb) {
     if (++s.noclip >= MOVE_RULES.noclipStreak) {
       s.noclip = 0;
-      await detect(c, 'noclip', 'soft', `${f1(moved)} m/s Ortsänderung bei ${f1(velocity)} m/s Eigengeschwindigkeit`, now);
+      await detect(c, 'noclip', 'soft', `steigt zu Fuß ${f1(climb)} m/s über ${MOVE_RULES.noclipStreak} s`, now);
     }
   } else s.noclip = 0;
 }
