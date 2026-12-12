@@ -84,6 +84,8 @@ export interface Dealer {
 
 const dealers = new Map<number, Dealer>();
 export const dealerById = (id: number) => dealers.get(id);
+/** Alle Autohäuser (Var.vehicleShop) – für /refreshveh */
+export const allDealers = () => dealers.values();
 export function setDealers(list: Dealer[]): void {
   dealers.clear();
   for (const d of list) dealers.set(d.id, d);
@@ -128,7 +130,8 @@ const toOffer = (r: Row): Offer => ({
   limit: Number(r.amount ?? -1),
 });
 
-async function loadOffers(q: Queryable, d: Dealer): Promise<void> {
+/** VehicleShopHandler.load: Angebot (neu) laden – auch für /refreshveh */
+export async function loadOffers(q: Queryable, d: Dealer): Promise<void> {
   const rows = d.ignoreReroll
     ? await q.query(`${OFFER_COLS}FROM \`vehicleshop_vehicles_rotation\` t INNER JOIN \`vehicles\` v ON v.\`id\` = t.\`vehicleID\` WHERE t.\`vehicleshopID\` = ? LIMIT ?`, [d.id, d.maxVehicles])
     : await q.query(`${OFFER_COLS}FROM \`vehicleshop_vehicles\` t INNER JOIN \`vehicles\` v ON v.\`id\` = t.\`vehicleID\` WHERE t.\`vehicleshopID\` = ?`, [d.id]);

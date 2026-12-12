@@ -77,7 +77,8 @@ export async function onWeaponSwitch(c: Character, oldName: string | undefined, 
     if (lvl !== 7) await banForWeapon(p, c, 'Unallowed Weapon');
     return;
   }
-  if (newName === 'Firework' && lvl === 0) {
+  // Ausnahme: per /rocket bzw. /rocketall verteiltes Feuerwerk (admin/commands/items.ts) – Bestand bannte die Empfänger
+  if (newName === 'Firework' && lvl === 0 && !isTemporaryWeapon(c, newName)) {
     await banForWeapon(p, c, 'Unallowed Weapon');
     return;
   }

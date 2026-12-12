@@ -176,7 +176,7 @@ const typeFits = (garageType: number, v: IvVehicle) => garageType === 5 || garag
 
 /** Einparken-Liste: ausgeparkte Fahrzeuge in 25 m um den Spieler */
 export function parkableList(p: IvPlayer, c: Character, garageId: number): GarageVehicle[] {
-  const near = [...allVehicles()].filter((v) => v.exists() && p.distanceTo(v.position()) <= PARK_RANGE);
+  const near = [...allVehicles()].filter((v) => v.id >= 0 && v.exists() && /* Bestand: adminVEH nie einparken */ p.distanceTo(v.position()) <= PARK_RANGE);
   if (garageId > HOUSE_OFFSET) {
     // Hausgarage: nur Autos (vehicleType 0); 19 m wie im Bestand
     return near
