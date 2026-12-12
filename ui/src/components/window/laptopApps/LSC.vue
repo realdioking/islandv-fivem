@@ -292,4 +292,5 @@
 </script>
 
 <style scoped src="../../../style/laptop_tuning.css"></style>
+<style scoped src="../../../style/theme/gen/laptop_tuning.css"></style>
 <style scoped src="../../../style/scrollbar_laptop.css"></style>

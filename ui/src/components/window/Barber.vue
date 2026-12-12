@@ -304,3 +304,4 @@
 </script>
 
 <style scoped src="../../style/barber.css"></style>
+<style scoped src="../../style/theme/gen/barber.css"></style>

@@ -1,0 +1,4 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/core.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .core_btn_icon_close {
+  color: rgb(var(--iv-danger-rgb));
+}

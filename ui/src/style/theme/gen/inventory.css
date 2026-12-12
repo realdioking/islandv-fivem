@@ -1,0 +1,105 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/inventory.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .inv_title {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .inv_title_line {
+  border-bottom: 3px solid rgba(var(--iv-text-rgb), 0.2);
+}
+body.theme-new .inv_top {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .inv_content {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .inv_selected {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .inv_weight {
+  border-color: rgb(var(--iv-surface-rgb));
+}
+body.theme-new .inv_weight_layer_green {
+  background: rgba(var(--iv-success-rgb), 0.7);
+}
+body.theme-new .inv_weight_layer_yellow {
+  background: rgba(var(--iv-warn-rgb), 0.7);
+}
+body.theme-new .inv_weight_layer_red {
+  background: rgba(var(--iv-danger-rgb), 0.7);
+}
+body.theme-new .inv_item {
+  border-color: rgba(var(--iv-text-rgb), 0.1);
+}
+body.theme-new .inv_evidence_tooltip {
+  border: 1px solid rgba(var(--iv-text-rgb), 0.3);
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .inv_icon {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .inv_item_name {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .inv_item_info {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .inv_id_icon_close {
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .inv_btn {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .inv_btn_warning_l {
+  background: rgba(var(--iv-danger-rgb), 0.7) !important;
+}
+body.theme-new .inv_btn_warning_r {
+  background: rgba(var(--iv-danger-rgb), 0.7) !important;
+}
+body.theme-new .inv_btn_cash {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .inv_btn_throwaway {
+  background: rgba(var(--iv-danger-rgb), 0.7);
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .inv_btn_throwaway:hover {
+  background: rgba(var(--iv-danger-rgb), 0.8);
+}
+body.theme-new .inv_btn_throwaway_x {
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .inv_btn_use {
+  background: rgba(var(--iv-success-rgb), 0.7);
+  color: rgba(var(--iv-success-rgb), 0.7);
+}
+body.theme-new .inv_btn_use:hover {
+  background: rgba(var(--iv-success-rgb), 0.8);
+}
+body.theme-new .inv_btn_use_x {
+  color: rgba(var(--iv-success-rgb), 0.8);
+}
+body.theme-new .inv_btn_clothes_offx {
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .inv_btn_shop_minus_x {
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .inv_shop_name {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .inv_btn_checkout {
+  background: rgb(var(--iv-success-rgb));
+  border: 2px solid rgb(var(--iv-success-rgb));
+}
+body.theme-new .inv_btn_checkout:hover {
+  background: rgb(var(--iv-success-rgb));
+  border: 2px solid rgb(var(--iv-success-rgb));
+}
+body.theme-new .inv_cs_item {
+  border-color: rgba(var(--iv-text-rgb), 0.1);
+}
+body.theme-new .inv_item_cs {
+  border-color: rgba(var(--iv-text-rgb), 0.1);
+}
+body.theme-new .inv_item_name_cs {
+  color: rgb(var(--iv-text-rgb));
+}

@@ -74,3 +74,4 @@
 </script>
 
 <style scoped src="../../style/giveMoney.css"></style>
+<style scoped src="../../style/theme/gen/giveMoney.css"></style>

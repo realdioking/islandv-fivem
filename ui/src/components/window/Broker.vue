@@ -121,3 +121,4 @@
 </script>
 
 <style scoped src="../../style/broker.css"></style>
+<style scoped src="../../style/theme/gen/broker.css"></style>

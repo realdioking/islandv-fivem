@@ -102,6 +102,8 @@ export function initPhone(): void {
   });
   onEvent('smartphone_insertNewText', (name: string, text: string, chatId?: number) => callComponent('messages', 'insertNewText', [name, text, chatId], true));
 
+  forward('ui_setThemePreference');
+
   // Phase 3 Gruppenchats (smartphoneApps/groups.vue ↔ phone/groups.ts)
   forward('groups_call', 'groups_callAccept', 'groups_callDecline', 'groups_callHangup', 'groups_callSpeaker');
   onEvent('groups_speaker', (on: boolean) => callComponent('groups', 'setSpeaker', [Boolean(on)], true));

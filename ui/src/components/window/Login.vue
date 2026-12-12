@@ -127,3 +127,4 @@
 </script>
 
 <style scoped src="../../style/login.css"></style>
+<style scoped src="../../style/theme/gen/login.css"></style>

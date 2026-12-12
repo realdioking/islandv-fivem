@@ -1,0 +1,76 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/laptop_lsmd.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .lsmd_comp_db_tile_titlebar_rb {
+  color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-warn-rgb), 0.3);
+  border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.2);
+}
+body.theme-new .lsmd_comp_db_tile_titlebar_rb:focus,
+body.theme-new .lsmd_comp_db_tile_titlebar_rb.focus {
+  background: rgba(var(--iv-warn-rgb), 0.4);
+}
+body.theme-new .lsmd_comp_db_tile_titlebar_rb:hover {
+  background: rgba(var(--iv-warn-rgb), 0.4);
+}
+body.theme-new .lsmd_comp_db_value_o {
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .lsmd_comp_db_value_c {
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .lsmd_comp_db_value_mem_duty {
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .lsmd_search_warning {
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  border: 0.1vh solid rgba(var(--iv-danger-rgb), 0.2);
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .lsmd_emergency_btn_green {
+  background: rgba(var(--iv-success-rgb), 0.7);
+}
+body.theme-new .lsmd_emergency_btn_green:focus,
+body.theme-new .lsmd_emergency_btn_green.focus {
+  background: rgba(var(--iv-success-rgb), 0.8);
+}
+body.theme-new .lsmd_emergency_btn_green:hover {
+  background: rgba(var(--iv-success-rgb), 0.8);
+}
+body.theme-new .lsmd_emergency_btn_red {
+  background: rgba(var(--iv-danger-rgb), 0.7);
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .lsmd_emergency_btn_red:focus,
+body.theme-new .lsmd_emergency_btn_red.focus {
+  background: rgba(var(--iv-danger-rgb), 0.8);
+}
+body.theme-new .lsmd_emergency_btn_red:hover {
+  background: rgba(var(--iv-danger-rgb), 0.8);
+}
+body.theme-new .lsmd_emergency_btn_manage {
+  background: rgba(var(--iv-success-rgb), 0.7);
+}
+body.theme-new .lsmd_emergency_btn_manage:hover {
+  background: rgba(var(--iv-success-rgb), 0.9);
+}
+body.theme-new .lsmd_emergency_btn_rangup {
+  background: rgba(var(--iv-success-rgb), 0.7);
+  color: rgba(var(--iv-success-rgb), 0.7);
+}
+body.theme-new .lsmd_emergency_btn_rangup:focus,
+body.theme-new .lsmd_emergency_btn_rangup.focus {
+  background: rgba(var(--iv-success-rgb), 0.8);
+}
+body.theme-new .lsmd_emergency_btn_rangup:hover {
+  background: rgba(var(--iv-success-rgb), 0.8);
+}
+body.theme-new .lsmd_emergency_btn_rangdown {
+  background: rgba(var(--iv-danger-rgb), 0.7);
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .lsmd_emergency_btn_rangdown:focus,
+body.theme-new .lsmd_emergency_btn_rangdown.focus {
+  background: rgba(var(--iv-danger-rgb), 0.8);
+}
+body.theme-new .lsmd_emergency_btn_rangdown:hover {
+  background: rgba(var(--iv-danger-rgb), 0.8);
+}

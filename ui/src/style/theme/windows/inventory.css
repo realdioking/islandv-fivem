@@ -1,0 +1,51 @@
+/* Phase 4 – Inventar, neues Design (nur body.theme-new). Maße/Höhen bleiben wie im Bestand, nur die Optik ändert sich. */
+body.theme-new .inv_bg { filter: drop-shadow(0 1.2vh 2.4vh rgba(0, 0, 0, 0.45)); }
+body.theme-new .inv_top {
+  background: var(--iv-surface-2);
+  background-image: none;
+  border: 1px solid var(--iv-border);
+  border-bottom: 0.25vh solid var(--iv-accent);
+  border-radius: 1.2vh 1.2vh 0 0;
+  padding: 0.9vh 0;
+}
+body.theme-new .inv_title { color: var(--iv-text); letter-spacing: 0.15vh; text-shadow: none; }
+body.theme-new .inv_title_line { border-bottom: 1px solid var(--iv-border); }
+body.theme-new .inv_content {
+  background: var(--iv-bg);
+  border: 1px solid var(--iv-border);
+  border-top: 0;
+  border-radius: 0 0 1.2vh 1.2vh;
+  backdrop-filter: var(--iv-blur);
+  overflow: hidden;
+}
+body.theme-new .inv_weight { background: var(--iv-surface); border: 0; height: 2.1vh; }
+body.theme-new .inv_weight_layer_green,
+body.theme-new .inv_weight_layer_yellow,
+body.theme-new .inv_weight_layer_red { background-image: none; }
+body.theme-new .inv_weight_layer_green { background: rgba(var(--iv-success-rgb), 0.55); }
+body.theme-new .inv_weight_layer_yellow { background: rgba(var(--iv-warn-rgb), 0.55); }
+body.theme-new .inv_weight_layer_red { background: rgba(var(--iv-danger-rgb), 0.6); }
+body.theme-new .inv_label_weight { color: var(--iv-text); font-weight: 600; }
+body.theme-new .inv_item {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--iv-border);
+  transition: background 0.12s ease;
+}
+body.theme-new .inv_item:hover { background: rgba(var(--iv-accent-rgb), 0.08); }
+body.theme-new .inv_selected { background: rgba(var(--iv-accent-rgb), 0.22); box-shadow: inset 0.3vh 0 0 var(--iv-accent); }
+body.theme-new .inv_btn {
+  background: var(--iv-surface-2);
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-s);
+  color: var(--iv-text);
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+body.theme-new .inv_btn:hover { background: var(--iv-surface-3); border-color: var(--iv-border-strong); }
+body.theme-new .inv_btn_use { background: rgba(var(--iv-success-rgb), 0.18); border-color: rgba(var(--iv-success-rgb), 0.45); color: #bbf7d0; }
+body.theme-new .inv_btn_use:hover { background: rgba(var(--iv-success-rgb), 0.3); }
+body.theme-new .inv_btn_throwaway { background: rgba(var(--iv-danger-rgb), 0.16); border-color: rgba(var(--iv-danger-rgb), 0.45); color: #fecaca; }
+body.theme-new .inv_btn_throwaway:hover { background: rgba(var(--iv-danger-rgb), 0.28); }
+body.theme-new .inv_btn_checkout { background: var(--iv-success); border-color: transparent; color: #04210f; }
+body.theme-new .inv_btn_checkout:hover { background: #2fd56c; }
+body.theme-new .inv_evidence_tooltip { background: var(--iv-surface-2); border: 1px solid var(--iv-border-strong); border-radius: var(--iv-radius-s); box-shadow: var(--iv-shadow); }

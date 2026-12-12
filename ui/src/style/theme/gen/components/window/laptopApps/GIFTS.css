@@ -1,0 +1,8 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/laptopApps/GIFTS.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .gifts_name_display {
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .support_comp_nav_item.active {
+  background: rgba(var(--iv-success-rgb), 0.2) !important;
+  color: rgb(var(--iv-success-rgb));
+}

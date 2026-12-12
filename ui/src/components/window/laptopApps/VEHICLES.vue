@@ -113,4 +113,5 @@
 </script>
 
 <style scoped src="../../../style/laptop_darknet.css"></style>
+<style scoped src="../../../style/theme/gen/laptop_darknet.css"></style>
 <style scoped src="../../../style/scrollbar_laptop.css"></style>

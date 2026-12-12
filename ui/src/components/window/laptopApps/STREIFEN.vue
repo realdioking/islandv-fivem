@@ -621,3 +621,4 @@ export default Windows.register({
 </script>
 
 <style scoped src="../../../style/laptop_streifen.css"></style>
+<style scoped src="../../../style/theme/gen/laptop_streifen.css"></style>

@@ -1,0 +1,155 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import type { Queryable, Row, SqlParam } from '../src/server/core/db';
+
+/**
+ * Phase 4: Server-Einstellungen (Register, Prüfung, Laden/Speichern), Design Neu/Alt je Spieler mit Server-Standard
+ * und der Theme-Generator (generierte Dateien aktuell, Palettenzuordnung, Einbindung in jede Komponente).
+ */
+const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
+const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
+Object.assign(globalThis as Record<string, unknown>, {
+  on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
+  GetConvar: (_n: string, fb: string) => fb,
+  GetPlayerName: (src: string) => 'Spieler' + src,
+  GetPlayerPed: (src: string) => Number(src),
+  Player: () => ({ state: { set: () => undefined } }),
+  source: 0,
+});
+
+/** Kleine In-Memory-Tabellen für server_setting und account_setting */
+const serverSetting = new Map<string, string>();
+const accountSetting = new Map<string, string>();
+const fakeDb: Queryable = {
+  async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
+    if (sql.includes('FROM `server_setting`')) return [...serverSetting].map(([key, value]) => ({ key, value })) as unknown as T[];
+    if (sql.includes('FROM `account_setting`')) {
+      const v = accountSetting.get(`${params[0]}|${params[1]}`);
+      return (v === undefined ? [] : [{ value: v }]) as unknown as T[];
+    }
+    return [];
+  },
+  async execute(sql: string, params: readonly SqlParam[] = []) {
+    if (sql.startsWith('INSERT INTO `server_setting`')) serverSetting.set(String(params[0]), String(params[1]));
+    else if (sql.startsWith('DELETE FROM `server_setting`')) serverSetting.delete(String(params[0]));
+    else if (sql.startsWith('INSERT INTO `account_setting`')) accountSetting.set(`${params[0]}|${params[1]}`, String(params[2]));
+    else if (sql.startsWith('DELETE FROM `account_setting`')) accountSetting.delete(`${params[0]}|${params[1]}`);
+    return { affectedRows: 1, insertId: 0 };
+  },
+};
+const to = (src: number, name: string) => emitted.filter((e) => e.target === src && e.name === name);
+
+let S: typeof import('../src/server/core/server-settings');
+let T: typeof import('../src/server/ui/theme');
+let hooks: typeof import('../src/server/core/hooks').hooks;
+let reg: typeof import('../src/server/chat/registry');
+let players: typeof import('../src/server/core/player').players;
+
+beforeAll(async () => {
+  const dbm = await import('../src/server/core/db');
+  dbm.setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  S = await import('../src/server/core/server-settings');
+  T = await import('../src/server/ui/theme');
+  hooks = (await import('../src/server/core/hooks')).hooks;
+  reg = await import('../src/server/chat/registry');
+  players = (await import('../src/server/core/player')).players;
+  T.registerUiTheme();
+  for (const src of [1, 2]) players.get(src).accountId = src * 10;
+});
+beforeEach(async () => {
+  emitted.length = 0;
+  serverSetting.clear();
+  accountSetting.clear();
+  S.resetSettingValues();
+  T.resetThemePrefs();
+});
+
+describe('Server-Einstellungen', () => {
+  const num = () => S.settingSpec('test.zahl') ?? S.defineSetting({ key: 'test.zahl', label: 'Zahl', category: 'Test', type: 'int', default: 5, min: 1, max: 10 }).spec;
+  it('Standard ohne DB-Eintrag, Prüfung von Typ und Grenzen', () => {
+    const spec = num();
+    expect(S.currentValue('test.zahl')).toBe(5);
+    expect(S.parseSetting(spec, '7')).toEqual({ value: 7 });
+    expect(S.parseSetting(spec, '11')).toEqual({ error: 'Erlaubt: 1–10.' });
+    expect(S.parseSetting(spec, '2.5')).toEqual({ error: 'Nur ganze Zahlen.' });
+    expect(S.parseSetting(spec, 'abc')).toEqual({ error: 'Keine Zahl.' });
+    expect(S.parseSetting({ key: 'a.b', label: '', category: '', type: 'bool', default: false }, 'true')).toEqual({ value: true });
+  });
+  it('Setzen speichert, Laden übernimmt, null setzt auf Standard zurück; ungültige DB-Werte werden ignoriert', async () => {
+    num();
+    expect(await S.setSetting(fakeDb, 'test.zahl', '8', 99)).toEqual({ before: 5, after: 8 });
+    expect(serverSetting.get('test.zahl')).toBe('8');
+    S.resetSettingValues();
+    expect(S.currentValue('test.zahl')).toBe(5);
+    expect(await S.loadSettings(fakeDb)).toBe(1);
+    expect(S.currentValue('test.zahl')).toBe(8);
+    expect(await S.setSetting(fakeDb, 'test.zahl', null, 99)).toEqual({ before: 8, after: 5 });
+    expect(serverSetting.has('test.zahl')).toBe(false);
+    serverSetting.set('test.zahl', '"999"');
+    serverSetting.set('gibt.esnicht', '1');
+    expect(await S.loadSettings(fakeDb)).toBe(0);
+    expect(S.currentValue('test.zahl')).toBe(5);
+    expect(await S.setSetting(fakeDb, 'test.zahl', '0', 99)).toEqual({ error: 'Erlaubt: 1–10.' });
+    expect(await S.setSetting(fakeDb, 'gibt.esnicht', '1', 99)).toEqual({ error: 'Unbekannte Einstellung.' });
+  });
+  it('doppelte oder ungültige Schlüssel werden abgelehnt', () => {
+    num();
+    expect(() => S.defineSetting({ key: 'test.zahl', label: '', category: '', type: 'bool', default: false })).toThrow();
+    expect(() => S.defineSetting({ key: 'ohnepunkt', label: '', category: '', type: 'bool', default: false })).toThrow();
+  });
+});
+
+describe('Design Neu/Alt', () => {
+  const run = (src: number, msg: string) => {
+    const words = msg.split(' ');
+    return reg.commandHandler(words[0]!)!({ p: players.get(src), c: undefined as never, message: msg, words, check: msg.toLowerCase().split(' ') });
+  };
+  it('Server-Standard ist „alt“; Spieler ohne Wahl folgen dem Standard, auch wenn er geändert wird', async () => {
+    await hooks.characterLoaded.run(players.get(1));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(to(1, 'ui_setTheme').at(-1)!.args).toEqual(['old', 'default']);
+    emitted.length = 0;
+    await S.setSetting(fakeDb, 'ui.defaultTheme', 'new', 1);
+    expect(to(1, 'ui_setTheme').at(-1)!.args).toEqual(['new', 'default']);
+    await S.setSetting(fakeDb, 'ui.defaultTheme', null, 1);
+  });
+  it('/design speichert je Account; eigene Wahl bleibt bei geändertem Standard', async () => {
+    await run(2, '/design neu');
+    expect(accountSetting.get('20|ui.theme')).toBe('new');
+    expect(to(2, 'ui_setTheme').at(-1)!.args).toEqual(['new', 'new']);
+    emitted.length = 0;
+    await S.setSetting(fakeDb, 'ui.defaultTheme', 'old', 1);
+    expect(to(2, 'ui_setTheme')).toHaveLength(0);
+    T.resetThemePrefs();
+    expect(await T.loadPreference(20)).toBe('new');
+    await run(2, '/design standard');
+    expect(accountSetting.has('20|ui.theme')).toBe(false);
+    expect(T.themeFor(20)).toBe('old');
+  });
+  it('Handy-Einstellung: nur gültige Werte', async () => {
+    const h = handlers.get('ui_setThemePreference')![0]!;
+    (globalThis as Record<string, unknown>).source = 1;
+    await h('alt');
+    expect(accountSetting.get('10|ui.theme')).toBe('old');
+    await h('quatsch');
+    expect(accountSetting.get('10|ui.theme')).toBe('old');
+  });
+});
+
+describe('Theme-Generator', () => {
+  it('Palettenfarben werden ersetzt, Transparenz bleibt, fremde Farben bleiben', async () => {
+    const { mapValue } = await import('../scripts/gen-ui-theme.mjs');
+    expect(mapValue('#4f6c82')).toBe('rgb(var(--iv-accent-rgb))');
+    expect(mapValue('1px solid rgba(175, 194, 208, 0.2)')).toBe('1px solid rgba(var(--iv-text-rgb), 0.2)');
+    expect(mapValue('#123456')).toBeNull();
+  });
+  it('generierte Dateien und Einbindungen sind aktuell (sonst: node scripts/gen-ui-theme.mjs)', async () => {
+    const { generate } = await import('../scripts/gen-ui-theme.mjs');
+    const { files, components } = generate();
+    expect([...components.keys()]).toEqual([]);
+    for (const [path, css] of files) expect(readFileSync(path, 'utf8'), path).toBe(css);
+    expect(files.size).toBeGreaterThan(60);
+  });
+});

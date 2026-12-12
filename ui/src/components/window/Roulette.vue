@@ -416,3 +416,4 @@
 </script>
 
 <style scoped src="../../style/roulette.css"></style>
+<style scoped src="../../style/theme/gen/roulette.css"></style>

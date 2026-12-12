@@ -1,0 +1,35 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/xmenu.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .center-section {
+  background: rgb(var(--iv-accent-rgb));
+  background: linear-gradient(180deg, rgb(var(--iv-accent-rgb)) 0%, rgba(71,97,116,1) 100%);
+}
+body.theme-new .circular-menu li .bg {
+  background: rgba(var(--iv-surface-rgb), 0.7);
+}
+body.theme-new .circular-menu-label {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .circular-menu li:nth-child(1):hover .bg,
+body.theme-new .touch .circular-menu li:nth-child(1):focus .bg,
+body.theme-new .circular-menu li:nth-child(2):hover .bg,
+body.theme-new .touch .circular-menu li:nth-child(2):focus .bg,
+body.theme-new .circular-menu li:nth-child(3):hover .bg,
+body.theme-new .touch .circular-menu li:nth-child(3):focus .bg,
+body.theme-new .circular-menu li:nth-child(4):hover .bg,
+body.theme-new .touch .circular-menu li:nth-child(4):focus .bg,
+body.theme-new .circular-menu li:nth-child(5):hover .bg,
+body.theme-new .touch .circular-menu li:nth-child(5):focus .bg,
+body.theme-new .circular-menu li:nth-child(6):hover .bg,
+body.theme-new .touch .circular-menu li:nth-child(6):focus .bg,
+body.theme-new .circular-menu li:nth-child(7):hover .bg,
+body.theme-new .touch .circular-menu li:nth-child(7):focus .bg,
+body.theme-new .circular-menu li:nth-child(8):hover .bg,
+body.theme-new .touch .circular-menu li:nth-child(8):focus .bg,
+body.theme-new .circular-menu li:nth-child(9):hover .bg,
+body.theme-new .touch .circular-menu li:nth-child(9):focus .bg,
+body.theme-new .circular-menu li:nth-child(10):hover .bg,
+body.theme-new .touch .circular-menu li:nth-child(10):focus .bg,
+body.theme-new .circular-menu li:nth-child(11):hover .bg,
+body.theme-new .touch .circular-menu li:nth-child(11):focus .bg {
+  background: rgba(var(--iv-surface-rgb), 0.8);
+}

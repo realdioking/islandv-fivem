@@ -1,0 +1,37 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/setamount.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .give_money_top {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .give_money_content {
+  background: rgb(var(--iv-surface-rgb));
+}
+body.theme-new .give_money_title {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .give_money_title_line {
+  border-bottom: 3px solid rgba(var(--iv-text-rgb), 0.5);
+}
+body.theme-new .give_money_div .fa-money-bill {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .give_input {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .give_money_footer {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .give_money_footer a {
+  color: rgba(var(--iv-text-rgb), 0.8);
+}
+body.theme-new .give_money_footer a:hover {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .give_accept_footer {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .give_accept_footer a {
+  color: rgba(var(--iv-text-rgb), 0.8);
+}
+body.theme-new .give_accept_footer a:hover {
+  color: rgb(var(--iv-text-rgb));
+}

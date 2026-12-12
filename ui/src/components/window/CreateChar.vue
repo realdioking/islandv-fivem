@@ -873,6 +873,7 @@
 <script src="./index.js" type="text/javascript"></script>
 
 <style scoped src="../../style/character.css"></style>
+<style scoped src="../../style/theme/gen/character.css"></style>
 <style scoped>
     .cc_tools { display: flex; flex-wrap: wrap; gap: 0.5vh; margin: 1vh 0; }
     .cc_tool { flex: 1 1 45%; color: #e8eaed; background: rgba(38, 40, 47, 0.9); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 0.3vh; font-size: 1.15vh; padding: 0.4vh; cursor: pointer; }
@@ -884,3 +885,4 @@
     .cc_dragzone { height: 72vh; cursor: grab; }
     .cc_dragzone:active { cursor: grabbing; }
 </style>
+<style scoped src="../../style/theme/gen/components/window/CreateChar.css"></style>

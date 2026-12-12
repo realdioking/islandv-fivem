@@ -65,3 +65,4 @@
 </script>
 
 <style scoped src="../../style/progressbar.css"></style>
+<style scoped src="../../style/theme/gen/progressbar.css"></style>

@@ -93,3 +93,4 @@
 </script>
 
 <style scoped src="../../style/taxi.css"></style>
+<style scoped src="../../style/theme/gen/taxi.css"></style>

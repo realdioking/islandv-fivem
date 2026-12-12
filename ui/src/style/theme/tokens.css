@@ -1,0 +1,36 @@
+/*
+ * Phase 4 – Theme-Ebene (ADR-029): Farben, Radien und Schatten als CSS-Variablen.
+ * Die alte Oberfläche nutzt ihre bisherigen Stylesheets unverändert. Das neue Design (body.theme-new) liest nur
+ * diese Variablen – ein Farbwechsel geschieht hier an einer Stelle.
+ */
+:root {
+  /* RGB-Tripel für Farben mit Transparenz: rgba(var(--iv-accent-rgb), 0.5) – vom Generator genutzt */
+  --iv-accent-rgb: 79, 140, 255;
+  --iv-surface-rgb: 20, 23, 31;
+  --iv-text-rgb: 226, 232, 240;
+  --iv-success-rgb: 34, 197, 94;
+  --iv-danger-rgb: 239, 68, 68;
+  --iv-warn-rgb: 245, 158, 11;
+  --iv-bg: rgba(12, 14, 19, 0.94);
+  --iv-surface: rgba(24, 27, 35, 0.96);
+  --iv-surface-2: rgba(34, 38, 49, 0.96);
+  --iv-surface-3: rgba(46, 51, 65, 0.96);
+  --iv-border: rgba(255, 255, 255, 0.08);
+  --iv-border-strong: rgba(255, 255, 255, 0.16);
+  --iv-text: #e9edf2;
+  --iv-muted: #98a2b3;
+  --iv-accent: #4f8cff;
+  --iv-accent-soft: rgba(79, 140, 255, 0.16);
+  --iv-success: #22c55e;
+  --iv-success-soft: rgba(34, 197, 94, 0.16);
+  --iv-danger: #ef4444;
+  --iv-danger-soft: rgba(239, 68, 68, 0.16);
+  --iv-warn: #f59e0b;
+  --iv-warn-soft: rgba(245, 158, 11, 0.16);
+  --iv-radius-s: 6px;
+  --iv-radius: 10px;
+  --iv-radius-l: 16px;
+  --iv-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --iv-font: 'Inter', 'Segoe UI', 'Roboto', Arial, sans-serif;
+  --iv-blur: blur(14px);
+}

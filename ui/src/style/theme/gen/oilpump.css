@@ -1,0 +1,62 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/oilpump.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .oilpump_title {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .oilpump_title_line {
+  border-bottom: 3px solid rgba(var(--iv-text-rgb), 0.2);
+}
+body.theme-new .oilpump_top {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .oilpump_top_key {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .oilpump_content {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .oilpump_sub_item {
+  border-color: rgba(var(--iv-text-rgb), 0.1);
+}
+body.theme-new .oilpump_selected {
+  background: rgba(var(--iv-accent-rgb), 0.9);
+}
+body.theme-new .oilpump_icon {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .oilpump_label_top {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .oilpump_label_sub {
+  color: rgba(var(--iv-text-rgb), 0.9);
+}
+body.theme-new .oilpump_bc {
+  background: rgb(var(--iv-surface-rgb));
+}
+body.theme-new .oilpump_info_owner {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .oilpump_info_oil {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .oilpump_footer {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-oilpump {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .btn-oilpump:focus,
+body.theme-new .btn-oilpump.focus {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-fill {
+  color: rgb(var(--iv-text-rgb));
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-fill:focus,
+body.theme-new .btn-fill.focus {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-fill:hover {
+  color: rgb(var(--iv-text-rgb));
+  background: rgb(var(--iv-accent-rgb));
+}

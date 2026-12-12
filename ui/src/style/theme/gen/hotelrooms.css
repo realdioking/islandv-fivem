@@ -1,0 +1,122 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/hotelrooms.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .hotelrooms_top {
+  background-color: rgb(var(--iv-accent-rgb));
+  background-image: linear-gradient(to bottom, rgb(var(--iv-accent-rgb)), #6594b7);
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .hotelrooms_nav_item_sm {
+  background: rgba(var(--iv-accent-rgb), 0.7);
+}
+body.theme-new .hotelrooms_nav_item_sm:hover {
+  background: rgba(var(--iv-accent-rgb), 0.8);
+}
+body.theme-new .hotelrooms_nav_item {
+  background-color: rgba(var(--iv-accent-rgb), 0.7);
+}
+body.theme-new .hotelrooms_nav_item:hover {
+  background-color: rgba(var(--iv-accent-rgb), 0.8);
+}
+body.theme-new .hotelrooms_nav_item_green {
+  background: rgba(var(--iv-success-rgb), 0.7);
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .hotelrooms_nav_item_green:hover {
+  background: rgba(var(--iv-success-rgb), 0.8);
+}
+body.theme-new .hotelrooms_nav_item_red {
+  background-color: rgba(var(--iv-danger-rgb), 0.7);
+}
+body.theme-new .hotelrooms_nav_item_red:hover {
+  background-color: rgba(var(--iv-danger-rgb), 0.8);
+}
+body.theme-new .hotelrooms_title_content {
+  border-color: rgb(var(--iv-accent-rgb));
+  border-bottom: 0.4vh solid rgb(var(--iv-accent-rgb));
+}
+body.theme-new .hotelrooms_content {
+  background-color: rgba(var(--iv-surface-rgb), 0.9);
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .hotelrooms_overlay {
+  background: rgba(var(--iv-surface-rgb), 0.5);
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .hotelrooms_sub_item {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .hotelrooms_footer {
+  background-color: rgb(var(--iv-accent-rgb));
+  background-image: linear-gradient(to bottom, rgb(var(--iv-accent-rgb)), #6594b7);
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .hotelrooms_footer a {
+  color: rgba(var(--iv-text-rgb), 0.8);
+}
+body.theme-new .hotelrooms_footer a:hover {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .hotelrooms_btn {
+  background-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .hotelrooms_btn_save {
+  background-color: rgb(var(--iv-success-rgb));
+  background-image: linear-gradient(to bottom, #9bd069, rgb(var(--iv-success-rgb)));
+}
+body.theme-new .hotelrooms_btn_manage {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .hotelrooms_info_c_t:before {
+  background-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .hotelrooms_info_c_t:after {
+  background-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .hotelrooms_item {
+  background: rgb(var(--iv-surface-rgb));
+}
+body.theme-new .hotelrooms_item_name {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .hotelrooms_item_info {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .hotelrooms_icon_weight {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .hotelrooms_btn_hotelrooms_info {
+  background: rgba(var(--iv-accent-rgb), 0.7);
+  color: rgba(var(--iv-success-rgb), 0.7);
+}
+body.theme-new .hotelrooms_btn_hotelrooms_info:hover {
+  background: rgba(var(--iv-accent-rgb), 0.8);
+}
+body.theme-new .hotelrooms_btn_hotelrooms_open {
+  background: rgba(var(--iv-success-rgb), 0.7);
+  color: rgba(var(--iv-success-rgb), 0.7);
+}
+body.theme-new .hotelrooms_btn_hotelrooms_open:hover {
+  background: rgba(var(--iv-success-rgb), 0.8);
+}
+body.theme-new .hotelrooms_btn_hotelrooms_closed {
+  background-color: rgba(var(--iv-danger-rgb), 0.7);
+}
+body.theme-new .hotelrooms_btn_hotelrooms_closed:hover {
+  background-color: rgba(var(--iv-danger-rgb), 0.8);
+}
+body.theme-new .hotelrooms_btn_hotelrooms_plus {
+  background: rgba(var(--iv-success-rgb), 0.7);
+  color: rgba(var(--iv-success-rgb), 0.7);
+}
+body.theme-new .hotelrooms_btn_hotelrooms_plus:hover {
+  background: rgba(var(--iv-success-rgb), 0.8);
+}
+body.theme-new .hotelrooms_btn_hotelrooms_minus {
+  background: rgba(var(--iv-danger-rgb), 0.7);
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .hotelrooms_btn_hotelrooms_minus:hover {
+  background: rgba(var(--iv-danger-rgb), 0.8);
+}
+body.theme-new .hotelrooms_status_open {
+  color: rgb(var(--iv-success-rgb));
+}

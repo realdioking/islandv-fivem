@@ -1,0 +1,22 @@
+/* Phase 4 – neues Design: gemeinsame Grundlagen (nur mit body.theme-new aktiv) */
+body.theme-new {
+  font-family: var(--iv-font);
+  -webkit-font-smoothing: antialiased;
+}
+body.theme-new ::-webkit-scrollbar { width: 6px; height: 6px; }
+body.theme-new ::-webkit-scrollbar-track { background: transparent; }
+body.theme-new ::-webkit-scrollbar-thumb { background: var(--iv-border-strong); border-radius: 3px; }
+body.theme-new input:not([type='range']):not([type='checkbox']),
+body.theme-new select,
+body.theme-new textarea {
+  background: var(--iv-surface-2);
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-s);
+  color: var(--iv-text);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+body.theme-new input:not([type='range']):not([type='checkbox']):focus,
+body.theme-new select:focus,
+body.theme-new textarea:focus { border-color: var(--iv-accent); }
+body.theme-new input[type='range'] { accent-color: var(--iv-accent); }

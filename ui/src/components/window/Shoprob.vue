@@ -73,3 +73,4 @@
 </script>
 
 <style scoped src="../../style/shoprob.css"></style>
+<style scoped src="../../style/theme/gen/shoprob.css"></style>

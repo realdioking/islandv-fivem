@@ -214,4 +214,5 @@
 </script>
 
 <style scoped src="../../../style/laptop_email.css"></style>
+<style scoped src="../../../style/theme/gen/laptop_email.css"></style>
 <style scoped src="../../../style/scrollbar_laptop.css"></style>

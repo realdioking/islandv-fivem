@@ -1,0 +1,63 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/roulette.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .roulette_bg {
+  border: 1vh solid rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_bg_sub {
+  border: 1vh solid rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_top {
+  border: 0.1vh solid rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_info_t {
+  color: rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_f0 {
+  border: 0.1vh solid rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_f1 {
+  border: 0.1vh solid rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_f1_start {
+  border: 0.1vh solid rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_f1:hover,
+body.theme-new .roulette_f1_sub_end:hover,
+body.theme-new .roulette_f1_end:hover,
+body.theme-new .roulette_f1_bottom:hover {
+  background: rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_selected {
+  background: rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_f1_sub {
+  border: 0.1vh solid rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_f1_sub_end {
+  border: 0.1vh solid rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_f1_last {
+  border: 0.1vh solid rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_f1_sub_end_tb {
+  color: rgb(var(--iv-warn-rgb));
+  border: 0.3vh solid rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_f1_end {
+  border: 0.1vh solid rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_f1_end_tb {
+  color: rgb(var(--iv-warn-rgb));
+  border: 0.3vh solid rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_f1_bottom {
+  border: 0.1vh solid rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_f1_bottom_end {
+  border: 0.1vh solid rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_circle_transparent {
+  border: 0.3vh solid rgb(var(--iv-warn-rgb));
+}
+body.theme-new .roulette_footer_title {
+  color: rgb(var(--iv-warn-rgb));
+}

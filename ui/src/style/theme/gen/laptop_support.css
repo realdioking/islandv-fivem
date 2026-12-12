@@ -1,0 +1,101 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/laptop_support.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .support_comp_content_home {
+  background-color: rgb(var(--iv-surface-rgb));
+}
+body.theme-new .support_comp_top_bar {
+  background: rgba(var(--iv-accent-rgb), 0.7);
+}
+body.theme-new .support_comp_sub_bar {
+  background: rgba(var(--iv-accent-rgb), 0.7);
+}
+body.theme-new .support_comp_db_tile_titlebar_rb {
+  color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-warn-rgb), 0.3);
+  border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.2);
+}
+body.theme-new .support_comp_db_tile_titlebar_rb:focus,
+body.theme-new .support_comp_db_tile_titlebar_rb.focus {
+  background: rgba(var(--iv-warn-rgb), 0.4);
+}
+body.theme-new .support_comp_db_tile_titlebar_rb:hover {
+  background: rgba(var(--iv-warn-rgb), 0.4);
+}
+body.theme-new .support_comp_db_value_o {
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .support_comp_db_value_c {
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .support_comp_db_value_mem_duty {
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .support_comp_nav_item_i {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .support_search_warning {
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  border: 0.1vh solid rgba(var(--iv-danger-rgb), 0.2);
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .support_emergency_sub_1 {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .support_emergency_btn_green {
+  color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.3);
+  border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.2);
+}
+body.theme-new .support_emergency_btn_green:focus,
+body.theme-new .support_emergency_btn_green.focus {
+  background: rgba(var(--iv-warn-rgb), 0.4);
+}
+body.theme-new .support_emergency_btn_green:hover {
+  background: rgba(var(--iv-success-rgb), 0.4);
+}
+body.theme-new .support_emergency_btn_red {
+  color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  border: 0.2vh solid rgba(var(--iv-danger-rgb), 0.2);
+}
+body.theme-new .support_emergency_btn_red:focus,
+body.theme-new .support_emergency_btn_red.focus {
+  background: rgba(var(--iv-danger-rgb), 0.4);
+}
+body.theme-new .support_emergency_btn_red:hover {
+  background: rgba(var(--iv-danger-rgb), 0.4);
+}
+body.theme-new .support_emergency_btn_rangup {
+  color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.3);
+  border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.2);
+}
+body.theme-new .support_emergency_btn_rangup:focus,
+body.theme-new .support_emergency_btn_rangup.focus {
+  background: rgba(var(--iv-warn-rgb), 0.4);
+}
+body.theme-new .support_emergency_btn_rangup:hover {
+  background: rgba(var(--iv-success-rgb), 0.4);
+}
+body.theme-new .support_emergency_btn_rangdown {
+  color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  border: 0.2vh solid rgba(var(--iv-danger-rgb), 0.2);
+}
+body.theme-new .support_emergency_btn_rangdown:focus,
+body.theme-new .support_emergency_btn_rangdown.focus {
+  background: rgba(var(--iv-danger-rgb), 0.4);
+}
+body.theme-new .support_emergency_btn_rangdown:hover {
+  background: rgba(var(--iv-danger-rgb), 0.4);
+}
+body.theme-new .support_modal_close {
+  background: rgba(var(--iv-danger-rgb), 0.2);
+  border: 0.15vh solid rgba(var(--iv-danger-rgb), 0.4);
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .support_modal_close:hover {
+  background: rgba(var(--iv-danger-rgb), 0.4);
+}
+body.theme-new .support_modal_input_group label i {
+  color: rgb(var(--iv-text-rgb));
+}

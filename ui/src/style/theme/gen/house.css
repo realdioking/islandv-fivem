@@ -1,0 +1,131 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/house.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .house_top {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .house_content {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .house_content_conf {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .house_title {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .house_title_line {
+  border-bottom: 3px solid rgba(var(--iv-text-rgb), 0.2);
+}
+body.theme-new .house_label {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .house_label_c {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .house_big_c {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .house_tiny_icon {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .house_tiny_icon_r {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .house_footer {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .house_footer a {
+  color: rgba(var(--iv-text-rgb), 0.8);
+}
+body.theme-new .house_footer a:hover {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .btn-house {
+  color: rgb(var(--iv-text-rgb));
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-house:focus,
+body.theme-new .btn-house.focus {
+  color: rgb(var(--iv-text-rgb));
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-house:hover {
+  color: rgb(var(--iv-text-rgb));
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .ausbau_label {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .ausbau_info {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .btn-ausbau {
+  color: rgb(var(--iv-text-rgb));
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-ausbau:focus,
+body.theme-new .btn-ausbau.focus {
+  color: rgb(var(--iv-text-rgb));
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-ausbau:hover {
+  color: rgb(var(--iv-text-rgb));
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .house_settings_title_first {
+  color: rgb(var(--iv-text-rgb));
+  border-bottom: .1vh dotted rgba(var(--iv-text-rgb), 0.2);
+}
+body.theme-new .house_settings_title {
+  color: rgb(var(--iv-text-rgb));
+  border-bottom: 0.1vh dotted rgba(var(--iv-text-rgb), 0.2);
+}
+body.theme-new .house_settings_label_c {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .house_settings_input {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .house_btn_selected {
+  background: rgba(var(--iv-success-rgb), 0.7);
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .house_btn_selected:hover {
+  background: rgba(var(--iv-success-rgb), 0.8);
+}
+body.theme-new .house_btn_unselected {
+  background: rgba(var(--iv-danger-rgb), 0.7);
+}
+body.theme-new .house__btn_unselected:hover {
+  background: rgba(var(--iv-danger-rgb), 0.8);
+}
+body.theme-new .house_btn_neutral {
+  background: rgba(var(--iv-surface-rgb), 0.7);
+}
+body.theme-new .house_btn_neutral:hover {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .btn-settings-save {
+  background: rgb(var(--iv-success-rgb));
+  border: 2px solid rgb(var(--iv-success-rgb));
+}
+body.theme-new .btn-settings-save:focus,
+body.theme-new .btn-settings-save.focus {
+  background: rgb(var(--iv-success-rgb));
+  border: 0.2vh solid rgb(var(--iv-success-rgb));
+}
+body.theme-new .btn-settings-save:hover {
+  background: rgb(var(--iv-success-rgb));
+  border: 0.2vh solid rgb(var(--iv-success-rgb));
+}
+body.theme-new .house_btn_build {
+  background: rgba(var(--iv-success-rgb), 0.7);
+  color: rgba(var(--iv-success-rgb), 0.7);
+}
+body.theme-new .house_btn_build:hover {
+  background: rgba(var(--iv-success-rgb), 0.8);
+}
+body.theme-new .house_btn_remove {
+  background: rgba(var(--iv-danger-rgb), 0.7);
+}
+body.theme-new .house_btn_remove:hover {
+  background: rgba(var(--iv-danger-rgb), 0.8);
+}

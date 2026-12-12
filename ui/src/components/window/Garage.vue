@@ -215,4 +215,7 @@
 </script>
 
 <style scoped src="../../style/garage.css"></style>
+<style scoped src="../../style/theme/gen/garage.css"></style>
+<style scoped src="../../style/theme/windows/garage.css"></style>
 <style scoped src="../../style/scrollbar_garage.css"></style>
+<style scoped src="../../style/theme/gen/scrollbar_garage.css"></style>

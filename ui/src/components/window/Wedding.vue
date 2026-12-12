@@ -88,3 +88,4 @@
 </script>
 
 <style scoped src="../../style/wedding.css"></style>
+<style scoped src="../../style/theme/gen/wedding.css"></style>

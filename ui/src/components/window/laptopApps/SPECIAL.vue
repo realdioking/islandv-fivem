@@ -692,5 +692,7 @@
 </script>
 
 <style scoped src="../../../style/laptop_special.css"></style>
+<style scoped src="../../../style/theme/gen/laptop_special.css"></style>
 <style scoped src="../../../style/laptop_lspd.css"></style>
+<style scoped src="../../../style/theme/gen/laptop_lspd.css"></style>
 <style scoped src="../../../style/scrollbar_laptop.css"></style>

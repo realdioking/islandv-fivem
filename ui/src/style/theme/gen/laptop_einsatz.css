@@ -1,0 +1,88 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/laptop_einsatz.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .einsatz_header {
+  border-bottom: 0.2vh solid rgba(var(--iv-accent-rgb), 0.3);
+}
+body.theme-new .einsatz_header h2 {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .einsatz_btn_icon {
+  background: rgba(var(--iv-accent-rgb), 0.3);
+  border: 0.15vh solid rgba(var(--iv-accent-rgb), 0.5);
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .einsatz_btn_icon:hover {
+  background: rgba(var(--iv-accent-rgb), 0.7);
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .einsatz_list_scroll::-webkit-scrollbar-track {
+  background: rgba(var(--iv-accent-rgb), 0.1);
+}
+body.theme-new .einsatz_list_scroll::-webkit-scrollbar-thumb {
+  background: rgba(var(--iv-accent-rgb), 0.5);
+}
+body.theme-new .einsatz_list_scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--iv-accent-rgb), 0.7);
+}
+body.theme-new .einsatz_list_item {
+  border: 0.15vh solid rgba(var(--iv-accent-rgb), 0.3);
+}
+body.theme-new .einsatz_list_item:hover {
+  border-color: rgba(var(--iv-accent-rgb), 0.5);
+}
+body.theme-new .einsatz_item_name {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .einsatz_cap_info i {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .einsatz_created_by i {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .einsatz_registered_section {
+  border: 0.1vh solid rgba(var(--iv-accent-rgb), 0.2);
+}
+body.theme-new .einsatz_streife_item {
+  border-left: 0.2vh solid rgb(var(--iv-accent-rgb));
+}
+body.theme-new .einsatz_streife_name {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .einsatz_member_tag {
+  background: rgba(var(--iv-accent-rgb), 0.2);
+}
+body.theme-new .einsatz_register_section {
+  border-top: 0.1vh solid rgba(var(--iv-accent-rgb), 0.2);
+}
+body.theme-new .einsatz_modal_content {
+  border: 0.2vh solid rgba(var(--iv-accent-rgb), 0.5);
+}
+body.theme-new .einsatz_modal_header {
+  border-bottom: 0.15vh solid rgba(var(--iv-accent-rgb), 0.3);
+}
+body.theme-new .einsatz_modal_header h3 {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .einsatz_modal_input_group label {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .einsatz_modal_input_group label i {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .einsatz_modal_input_group input {
+  border: 0.15vh solid rgba(var(--iv-accent-rgb), 0.3);
+}
+body.theme-new .einsatz_modal_input_group input:focus {
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .einsatz_checkbox_label input[type="checkbox"] {
+  accent-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .einsatz_checkbox_label span {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .einsatz_checkbox_label span i {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .einsatz_modal_actions {
+  border-top: 0.15vh solid rgba(var(--iv-accent-rgb), 0.3);
+}

@@ -256,3 +256,4 @@
 </script>
 
 <style scoped src="../../style/carpainting.css"></style>
+<style scoped src="../../style/theme/gen/carpainting.css"></style>

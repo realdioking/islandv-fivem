@@ -240,5 +240,7 @@
 }
 .support_comp_nav_item.active { background: rgba(80, 199, 50, 0.2) !important; color: #71bd7a; }
 </style>
+<style scoped src="../../../style/theme/gen/components/window/laptopApps/GIFTS.css"></style>
 <style scoped src="../../../style/laptop_support.css"></style>
+<style scoped src="../../../style/theme/gen/laptop_support.css"></style>
 <style scoped src="../../../style/scrollbar_laptop.css"></style>

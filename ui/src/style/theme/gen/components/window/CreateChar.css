@@ -1,0 +1,10 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/CreateChar.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .cc_tool {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .cc_tool:hover {
+  background: rgba(var(--iv-success-rgb), 0.9);
+}
+body.theme-new .cc_tool_on {
+  background: rgb(var(--iv-success-rgb));
+}

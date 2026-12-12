@@ -47,3 +47,4 @@
 </script>
 
 <style scoped src="../../style/deathscreen.css"></style>
+<style scoped src="../../style/theme/gen/deathscreen.css"></style>

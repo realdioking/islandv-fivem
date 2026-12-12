@@ -185,3 +185,4 @@
 </script>
 
 <style scoped src="../../style/characterClothMenu.css"></style>
+<style scoped src="../../style/theme/gen/characterClothMenu.css"></style>

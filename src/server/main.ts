@@ -47,6 +47,8 @@ import { loadNavigation, registerPhoneApps } from './phone/apps';
 import { loadGroups, registerPhoneGroups } from './phone/groups';
 import { registerGroupCalls } from './phone/group-calls';
 import { registerPhoneIsland } from './phone/island';
+import { registerUiTheme } from './ui/theme';
+import { loadSettings } from './core/server-settings';
 import { registerPhoneCalls } from './phone/calls';
 import { registerPhoneService } from './phone/service';
 import { loadFractions, registerFractionCore } from './fraction/core';
@@ -171,6 +173,7 @@ export function registerSystems(): void {
   registerPhoneGroups();
   registerGroupCalls();
   registerPhoneIsland();
+  registerUiTheme();
   registerPhoneCalls();
   registerPhoneService();
   registerFractionCore();
@@ -305,6 +308,7 @@ async function start(): Promise<void> {
   await loadLaboratories(db);
   await loadNavigation();
   log.info(`Handy-Gruppen: ${await loadGroups(db)} geladen`);
+  log.info(`Server-Einstellungen: ${await loadSettings(db)} abweichend vom Standard`);
   await loadStudios(db);
   await loadAnimations(db);
 

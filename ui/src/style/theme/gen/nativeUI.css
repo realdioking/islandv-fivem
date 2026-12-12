@@ -1,0 +1,43 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/nativeUI.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .native_top {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .native_content {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .native_title {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .native_title_line {
+  border-bottom: 3px solid rgba(var(--iv-text-rgb), 0.2);
+}
+body.theme-new .native_label_c {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .native_icon {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .native_footer {
+  background: rgb(var(--iv-accent-rgb));
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .native_row:hover {
+  background: rgb(var(--iv-surface-rgb));
+}
+body.theme-new .btn-native {
+  color: rgb(var(--iv-text-rgb));
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-native:focus,
+body.theme-new .btn-native.focus {
+  color: rgb(var(--iv-text-rgb));
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-native:hover {
+  color: rgb(var(--iv-text-rgb));
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .native_selected {
+  background: rgba(var(--iv-accent-rgb), 0.8);
+  color: rgb(var(--iv-text-rgb));
+}

@@ -170,3 +170,4 @@
 </script>
 
 <style scoped src="../../style/charselect.css"></style>
+<style scoped src="../../style/theme/gen/charselect.css"></style>

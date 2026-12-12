@@ -1,0 +1,32 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/login.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .login_top {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .login_top_text {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .login_reg {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .login_reg_title {
+  color: rgb(var(--iv-text-rgb));
+  border-left: 0.3vh solid rgb(var(--iv-accent-rgb));
+}
+body.theme-new .login_reg_username {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-login {
+  color: rgb(var(--iv-text-rgb));
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-login:focus,
+body.theme-new .btn-login.focus {
+  background-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-login:hover {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new #read,
+body.theme-new #normal {
+  color: rgb(var(--iv-accent-rgb));
+}

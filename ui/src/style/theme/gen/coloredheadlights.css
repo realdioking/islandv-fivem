@@ -1,0 +1,68 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/coloredheadlights.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .ch_nav>li {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .ch_title {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .ch_headline {
+  background-color: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .ch_content_title {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .ch_small {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .ch_value {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .ch_sidebar {
+  background-color: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .ch_top_turn_text {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .ch_top_arrow_l {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .ch_top_arrow_r {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .ch_side_arrow_l {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .ch_side_arrow_r {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .ch_side_value {
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .ch_price {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .ch_btn {
+  background: rgb(var(--iv-success-rgb));
+}
+body.theme-new span.step {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new input[type=range] {
+  background: rgba(var(--iv-surface-rgb), 0.5);
+}
+body.theme-new input[type=range]::-webkit-slider-runnable-track {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new input[type=range]::-webkit-slider-thumb {
+  background: rgb(var(--iv-text-rgb));
+}
+body.theme-new input[type=range]:focus::-webkit-slider-runnable-track {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .ch_content::-webkit-scrollbar-thumb {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .ch_content::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(var(--iv-text-rgb));
+}

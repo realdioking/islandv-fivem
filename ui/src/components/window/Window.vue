@@ -200,4 +200,5 @@
     @import "../../style/font.css";
     @import "../../style/fontawesome.css";
     @import "../../style/core.css";
+    @import "../../style/theme/gen/core.css";
 </style>

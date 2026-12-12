@@ -1,0 +1,38 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/charselect.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .charselect_top {
+  background: rgb(var(--iv-accent-rgb));
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .charselect_title_line {
+  border-bottom: 3px solid rgba(var(--iv-text-rgb), 0.2);
+}
+body.theme-new .charselect_content {
+  background-color: rgba(var(--iv-surface-rgb), 0.9);
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .charselect_sub {
+  border-color: rgba(var(--iv-text-rgb), 0.1);
+}
+body.theme-new .charselect_sub_selected {
+  background: rgba(var(--iv-accent-rgb), 0.9);
+}
+body.theme-new .charselect_info {
+  border-color: rgba(var(--iv-text-rgb), 0.1);
+}
+body.theme-new .charselect_label_l {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .charselect_footer {
+  background: rgb(var(--iv-accent-rgb));
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .charselect_btn_green {
+  background: rgb(var(--iv-success-rgb));
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .charselect_btn_blue {
+  background: rgba(var(--iv-accent-rgb), 0.7);
+}
+body.theme-new .charselect_btn_blue:hover {
+  background: rgba(var(--iv-accent-rgb), 0.8);
+}

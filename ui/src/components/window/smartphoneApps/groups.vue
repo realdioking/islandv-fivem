@@ -234,6 +234,7 @@
 </script>
 
 <style scoped src="../../../style/smartphone.css"></style>
+<style scoped src="../../../style/theme/gen/smartphone.css"></style>
 <style scoped>
     .grp_error { color: #ff6b6b; font-size: 12px; padding: 6px 12px; }
     .grp_empty, .grp_hint { color: #9aa0a6; font-size: 12px; padding: 8px 12px; }

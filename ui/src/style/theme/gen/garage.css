@@ -1,0 +1,91 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/garage.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .garage_title {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .garage_title_line {
+  border-bottom: 3px solid rgba(var(--iv-text-rgb), 0.2);
+}
+body.theme-new .garage_top {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .garage_top_key {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .garage_search_wrap {
+  background: rgb(var(--iv-surface-rgb));
+}
+body.theme-new .garage_search_icon {
+  color: rgba(var(--iv-text-rgb), 0.75);
+}
+body.theme-new .garage_search_input {
+  color: rgba(var(--iv-text-rgb), 0.95);
+}
+body.theme-new .garage_search_input::placeholder {
+  color: rgba(var(--iv-text-rgb), 0.55);
+}
+body.theme-new .garage_search_clear {
+  color: rgba(var(--iv-text-rgb), 0.7);
+}
+body.theme-new .garage_content {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .garage_sub_item {
+  border-color: rgba(var(--iv-text-rgb), 0.1);
+}
+body.theme-new .garage_selected {
+  background: rgba(var(--iv-accent-rgb), 0.9);
+}
+body.theme-new .garage_icon {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .garage_label_top {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .garage_label_sub {
+  color: rgba(var(--iv-text-rgb), 0.9);
+}
+body.theme-new .garage_bl {
+  background: rgb(var(--iv-surface-rgb));
+}
+body.theme-new .garage_bc {
+  background: rgb(var(--iv-surface-rgb));
+}
+body.theme-new .garage_br {
+  background: rgb(var(--iv-surface-rgb));
+}
+body.theme-new .garage_footer {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-garage {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .btn-garage:focus,
+body.theme-new .btn-garage.focus {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-garage:hover {
+  background-color: rgb(var(--iv-surface-rgb));
+}
+body.theme-new .btn-ausparken {
+  color: rgb(var(--iv-text-rgb));
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-ausparken:focus,
+body.theme-new .btn-ausparken.focus {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .btn-ausparken:hover {
+  color: rgb(var(--iv-text-rgb));
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .garage_info_icon {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .garage_tooltip_content {
+  background: rgba(var(--iv-surface-rgb), 0.95);
+  color: rgb(var(--iv-text-rgb));
+  border: 0.1vh solid rgba(var(--iv-accent-rgb), 0.5);
+}
+body.theme-new .garage_tooltip::after {
+  border-top-color: rgba(var(--iv-surface-rgb), 0.95);
+}

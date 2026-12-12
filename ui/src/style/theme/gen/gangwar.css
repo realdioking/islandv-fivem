@@ -1,0 +1,16 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/gangwar.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .gw_points_team1 {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .gw_name_team1 {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .gw_name_team2 {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .gw_points_team2 {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .gw_time {
+  color: rgb(var(--iv-text-rgb));
+}

@@ -148,3 +148,4 @@
 </script>
 
 <style scoped src="../../style/fuelStation.css"></style>
+<style scoped src="../../style/theme/gen/fuelStation.css"></style>

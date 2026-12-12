@@ -1,0 +1,26 @@
+/* Phase 4 – Shop, neues Design (nur body.theme-new) */
+body.theme-new .shop_bg { filter: drop-shadow(0 1.2vh 2.4vh rgba(0, 0, 0, 0.45)); }
+body.theme-new .shop_top {
+  background: var(--iv-surface-2);
+  background-image: none;
+  border: 1px solid var(--iv-border);
+  border-bottom: 0.25vh solid var(--iv-accent);
+  border-radius: 1.2vh 1.2vh 0 0;
+}
+body.theme-new .shop_content {
+  background: var(--iv-bg);
+  border: 1px solid var(--iv-border);
+  border-top: 0;
+  border-radius: 0 0 1.2vh 1.2vh;
+  backdrop-filter: var(--iv-blur);
+  overflow: hidden;
+}
+body.theme-new .shop_item { background: transparent; border-bottom: 1px solid var(--iv-border); transition: background 0.12s ease; }
+body.theme-new .shop_item:hover { background: rgba(var(--iv-accent-rgb), 0.08); }
+body.theme-new .shop_selected { background: rgba(var(--iv-accent-rgb), 0.22); box-shadow: inset 0.3vh 0 0 var(--iv-accent); }
+body.theme-new .shop_btn { background: var(--iv-surface-2); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-s); color: var(--iv-text); }
+body.theme-new .shop_btn_shop_plus { background: rgba(var(--iv-success-rgb), 0.2); }
+body.theme-new .shop_btn_shop_minus { background: rgba(var(--iv-danger-rgb), 0.2); }
+body.theme-new .shop_btn_checkout { background: var(--iv-success); color: #04210f; border-color: transparent; }
+body.theme-new .shop_btn_checkout:hover { background: #2fd56c; }
+body.theme-new .shop_weight { background: var(--iv-surface); }

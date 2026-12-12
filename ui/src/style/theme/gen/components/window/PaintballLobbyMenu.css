@@ -1,0 +1,89 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/PaintballLobbyMenu.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .paintball_comp_content_home {
+  background: linear-gradient(180deg, rgba(var(--iv-surface-rgb), 0.95) 0%, rgba(32, 34, 40, 0.95) 100%);
+}
+body.theme-new .paintball_comp_logo {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .paintball_comp_sub_bar {
+  border-bottom: 0.1vh solid rgba(var(--iv-text-rgb), 0.08);
+}
+body.theme-new .paintball_list_header {
+  background: linear-gradient(180deg, rgb(var(--iv-accent-rgb)) 0%, #455d6f 100%);
+}
+body.theme-new .paintball_list_item {
+  border-bottom: 0.1vh solid rgba(var(--iv-text-rgb), 0.06);
+}
+body.theme-new .paintball_list_item:hover {
+  background: rgba(var(--iv-accent-rgb), 0.18);
+}
+body.theme-new .paintball_list_item.selected {
+  background: rgba(var(--iv-accent-rgb), 0.35);
+  border-left: 0.25vh solid rgb(var(--iv-accent-rgb));
+}
+body.theme-new .paintball_list_item_info_text i {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .paintball_empty_state {
+  background: radial-gradient(ellipse at center, rgba(var(--iv-accent-rgb), 0.06) 0%, transparent 70%);
+}
+body.theme-new .paintball_empty_icon {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .paintball_empty_state p {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .paintball_form_label {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .paintball_form_input {
+  border: 0.1vh solid rgba(var(--iv-text-rgb), 0.12);
+}
+body.theme-new .paintball_form_input:focus {
+  border-color: rgba(var(--iv-accent-rgb), 0.6);
+  box-shadow: 0 0 0 0.15vh rgba(var(--iv-accent-rgb), 0.2);
+}
+body.theme-new .paintball_option_btn {
+  background: rgb(var(--iv-accent-rgb));
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .paintball_option_btn:hover {
+  background: rgba(var(--iv-accent-rgb), 0.8);
+}
+body.theme-new .paintball_option_btn.active {
+  background: rgba(var(--iv-accent-rgb), 0.9);
+}
+body.theme-new .paintball_password_dialog {
+  background: rgba(var(--iv-surface-rgb), 0.95);
+}
+body.theme-new .paintball_password_title {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .paintball_password_input {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .paintball_password_input:focus {
+  border-color: rgba(var(--iv-accent-rgb), 0.6);
+}
+body.theme-new .paintball_password_btn_confirm {
+  background: rgba(var(--iv-success-rgb), 0.7);
+  color: rgba(var(--iv-success-rgb), 0.7);
+}
+body.theme-new .paintball_password_btn_confirm:hover {
+  background: rgba(var(--iv-success-rgb), 0.8);
+}
+body.theme-new .paintball_password_btn_cancel {
+  background: rgba(var(--iv-danger-rgb), 0.7);
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .paintball_password_btn_cancel:hover {
+  background: rgba(var(--iv-danger-rgb), 0.8);
+}
+body.theme-new .paintball_list_scroll::-webkit-scrollbar-thumb,
+body.theme-new .paintball_create_scroll::-webkit-scrollbar-thumb {
+  background: rgba(var(--iv-accent-rgb), 0.5);
+}
+body.theme-new .paintball_list_scroll::-webkit-scrollbar-thumb:hover,
+body.theme-new .paintball_create_scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--iv-accent-rgb), 0.7);
+}

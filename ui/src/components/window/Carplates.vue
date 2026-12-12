@@ -117,3 +117,4 @@ export default Windows.register({
 </script>
 
 <style scoped src="../../style/carplates.css"></style>
+<style scoped src="../../style/theme/gen/carplates.css"></style>

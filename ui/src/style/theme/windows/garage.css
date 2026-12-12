@@ -1,0 +1,26 @@
+/* Phase 4 – Garage, neues Design (nur body.theme-new) */
+body.theme-new .garage_top,
+body.theme-new .garage_top_key {
+  background: var(--iv-surface-2);
+  border-bottom: 0.25vh solid var(--iv-accent);
+  border-radius: 1.2vh 1.2vh 0 0;
+}
+body.theme-new .garage_content {
+  background: var(--iv-bg);
+  border: 1px solid var(--iv-border);
+  backdrop-filter: var(--iv-blur);
+}
+body.theme-new .garage_top_item { background: var(--iv-surface); border-radius: var(--iv-radius-s); }
+body.theme-new .garage_sub_item { background: transparent; border-bottom: 1px solid var(--iv-border); transition: background 0.12s ease; }
+body.theme-new .garage_sub_item:hover { background: rgba(var(--iv-accent-rgb), 0.08); }
+body.theme-new .garage_selected { background: rgba(var(--iv-accent-rgb), 0.22); box-shadow: inset 0.3vh 0 0 var(--iv-accent); }
+body.theme-new .garage_search_wrap { background: var(--iv-surface-2); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-s); }
+body.theme-new .garage_bl,
+body.theme-new .garage_bc,
+body.theme-new .garage_br { background: var(--iv-surface-2); }
+body.theme-new .garage_footer { background: var(--iv-surface-2); border-top: 1px solid var(--iv-border); border-radius: 0 0 1.2vh 1.2vh; }
+body.theme-new .btn-garage { border-radius: var(--iv-radius-s); }
+body.theme-new .btn-garage:hover { background: var(--iv-surface-3); }
+body.theme-new .btn-ausparken { background: var(--iv-accent); border-radius: var(--iv-radius-s); }
+body.theme-new .btn-ausparken:hover { background: #6b9fff; }
+body.theme-new .garage_tooltip_content { background: var(--iv-surface-2); border: 1px solid var(--iv-border-strong); border-radius: var(--iv-radius-s); box-shadow: var(--iv-shadow); }

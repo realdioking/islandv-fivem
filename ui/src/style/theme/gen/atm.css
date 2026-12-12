@@ -1,0 +1,16 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/atm.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .atm_content {
+  background-color: rgb(var(--iv-surface-rgb));
+}
+body.theme-new .atm_button_3 {
+  background: rgb(var(--iv-warn-rgb));
+}
+body.theme-new .atm_button_4 {
+  background: rgb(var(--iv-success-rgb));
+}
+body.theme-new .atm_sub3 {
+  background: rgb(var(--iv-warn-rgb));
+}
+body.theme-new .atm_sub4 {
+  background: rgb(var(--iv-success-rgb));
+}

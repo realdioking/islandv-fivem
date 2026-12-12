@@ -1,6 +1,7 @@
 import './externalJS/mp-shim.js' // FiveM-NUI-Brücke: stellt mp.trigger bereit und empfängt Nachrichten des Client-Skripts
 import Vue from 'vue'
 import App from './App.vue'
+import './style/theme/index.css'
 
 Vue.config.productionTip = false
 
@@ -12,6 +13,20 @@ Vue.prototype.$money = function (value) {
   const n = Number(value) || 0
   const r = Math.sign(n) * Math.round(Math.round(Math.abs(n) * 100) / 100)
   return (r === 0 ? 0 : r).toLocaleString('de-DE', { maximumFractionDigits: 0 })
+}
+
+/**
+ * Phase 4 – Design Neu/Alt (ADR-029): Der Client ruft uiTheme.set(theme, preference) auf (Server ui/theme.ts).
+ * Neu = Klasse `theme-new` am <body>; die neuen Styles in style/theme greifen nur dann, die alten bleiben unverändert.
+ */
+const theme = Vue.observable({ current: 'old', preference: 'default' })
+Vue.prototype.$theme = theme
+window.uiTheme = {
+  set(current, preference) {
+    theme.current = current === 'new' ? 'new' : 'old'
+    theme.preference = ['new', 'old'].includes(preference) ? preference : 'default'
+    document.body.classList.toggle('theme-new', theme.current === 'new')
+  },
 }
 
 new Vue({

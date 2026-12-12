@@ -754,4 +754,25 @@ const v025: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022, v023, v024, v025];
+/** V026 – Phase 4: ingame änderbare Server-Einstellungen (core/server-settings.ts) und Spieler-Einstellungen (Design Neu/Alt) */
+const v026: Migration = {
+  version: 26,
+  name: 'server_and_account_settings',
+  async up(ctx) {
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`server_setting\` (
+      \`key\` VARCHAR(64) NOT NULL,
+      \`value\` VARCHAR(512) NOT NULL COMMENT 'JSON',
+      \`updated_by\` INT NOT NULL DEFAULT 0 COMMENT 'Account-ID',
+      \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`key\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`account_setting\` (
+      \`account_id\` INT NOT NULL,
+      \`key\` VARCHAR(32) NOT NULL,
+      \`value\` VARCHAR(64) NOT NULL,
+      PRIMARY KEY (\`account_id\`, \`key\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022, v023, v024, v025, v026];

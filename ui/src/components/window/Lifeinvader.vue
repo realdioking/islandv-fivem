@@ -79,3 +79,4 @@
 </script>
 
 <style scoped src="../../style/lifeinvader.css"></style>
+<style scoped src="../../style/theme/gen/lifeinvader.css"></style>

@@ -1,0 +1,34 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/laptop_rundmeldung.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .rundmeldung_input {
+  color: var(--notification-primary-text, rgb(var(--iv-accent-rgb)));
+}
+body.theme-new .rundmeldung_send_btn {
+  color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.3);
+  border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.2);
+}
+body.theme-new .rundmeldung_send_btn:focus,
+body.theme-new .rundmeldung_send_btn.focus {
+  background: rgba(var(--iv-warn-rgb), 0.4);
+}
+body.theme-new .rundmeldung_send_btn:hover:not(:disabled) {
+  background: rgba(var(--iv-success-rgb), 0.4);
+}
+body.theme-new .rundmeldung_send_btn:disabled {
+  background: rgba(var(--iv-danger-rgb), 0.2);
+  color: rgba(var(--iv-danger-rgb), 0.5);
+}
+body.theme-new .rundmeldung_zone_input {
+  color: var(--notification-primary-text, rgb(var(--iv-accent-rgb)));
+}
+body.theme-new .rundmeldung_zone_btn_create {
+  color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.3);
+  border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.2);
+}
+body.theme-new .rundmeldung_zone_btn_create:hover {
+  background: rgba(var(--iv-success-rgb), 0.4);
+}
+body.theme-new .rundmeldung_zone_item_name {
+  color: var(--notification-primary-text, rgb(var(--iv-accent-rgb)));
+}

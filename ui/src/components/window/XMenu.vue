@@ -105,3 +105,4 @@ export default Windows.register({
 </script>
 
 <style scoped src="../../style/xmenu.css"></style>
+<style scoped src="../../style/theme/gen/xmenu.css"></style>

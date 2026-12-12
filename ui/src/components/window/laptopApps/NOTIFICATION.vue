@@ -58,4 +58,5 @@
 
 <style scoped>
     @import '../../../style/laptop_notification.css';
+    @import '../../../style/theme/gen/laptop_notification.css';
 </style>

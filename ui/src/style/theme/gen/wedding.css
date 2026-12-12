@@ -1,0 +1,13 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/wedding.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .wedding_label_c {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .wedding_footer a {
+  color: rgba(var(--iv-text-rgb), 0.8);
+}
+body.theme-new .wedding_footer a:hover {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .wedding_label_amount {
+  color: rgb(var(--iv-text-rgb)) !important;
+}

@@ -1,0 +1,36 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/carplates.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .carplates_top {
+  background-color: rgb(var(--iv-accent-rgb));
+  background-image: linear-gradient(to bottom, rgb(var(--iv-accent-rgb)), #6594b7);
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .carplates_content {
+  background-color: rgba(var(--iv-surface-rgb), 0.9);
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .carplates_label_c {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .carplates_footer {
+  background-color: rgb(var(--iv-accent-rgb));
+  background-image: linear-gradient(to bottom, rgb(var(--iv-accent-rgb)), #6594b7);
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .carplates_footer a {
+  color: rgba(var(--iv-text-rgb), 0.8);
+}
+body.theme-new .carplates_footer a:hover {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .carplates_btn {
+  background-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .carplates_btn_sell {
+  background: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .carplates_btn_finish {
+  background: rgb(var(--iv-success-rgb));
+}
+body.theme-new .carplates_label_amount {
+  color: rgb(var(--iv-text-rgb)) !important;
+}

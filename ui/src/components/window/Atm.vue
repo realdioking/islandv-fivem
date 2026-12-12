@@ -255,4 +255,6 @@
 </script>
 
 <style scoped src="../../style/atm.css"></style>
+<style scoped src="../../style/theme/gen/atm.css"></style>
+<style scoped src="../../style/theme/windows/atm.css"></style>
 <style scoped src="../../style/scrollbar_atm.css"></style>

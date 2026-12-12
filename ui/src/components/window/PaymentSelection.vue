@@ -199,6 +199,9 @@
     transform: translateY(-0.1vh);
 }
 </style>
+<style scoped src="../../style/theme/gen/components/window/PaymentSelection.css"></style>
 <style scoped src="../../style/payment.css"></style>
+<style scoped src="../../style/theme/gen/payment.css"></style>
 <style src="../../style/ClothShop.css"></style>
+<style src="../../style/theme/gen/ClothShop.css"></style>
 <style scoped src="../../style/scrollbar_laptop.css"></style>

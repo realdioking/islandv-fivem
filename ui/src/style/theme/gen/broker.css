@@ -1,0 +1,26 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/broker.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .broker_top {
+  background-color: rgb(var(--iv-accent-rgb));
+  background-image: linear-gradient(to bottom, rgb(var(--iv-accent-rgb)), #6594b7);
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .broker_content {
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .broker_label_c {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .broker_footer {
+  background-color: rgb(var(--iv-accent-rgb));
+  background-image: linear-gradient(to bottom, rgb(var(--iv-accent-rgb)), #6594b7);
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .broker_footer a {
+  color: rgba(var(--iv-text-rgb), 0.8);
+}
+body.theme-new .broker_footer a:hover {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .broker_label_amount {
+  color: rgb(var(--iv-text-rgb)) !important;
+}

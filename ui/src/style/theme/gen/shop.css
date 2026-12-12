@@ -1,0 +1,71 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/shop.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .shop_title {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .shop_title_line {
+  border-bottom: 3px solid rgba(var(--iv-text-rgb), 0.2);
+}
+body.theme-new .shop_top {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .shop_content {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .shop_selected {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .shop_item {
+  border-color: rgba(var(--iv-text-rgb), 0.1);
+}
+body.theme-new .shop_icon_weight {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .shop_item_name {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .shop_item_info {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .shop_id_icon_close {
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .shop_btn_cash {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .shop_btn_throwaway {
+  background: rgba(var(--iv-danger-rgb), 0.7);
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .shop_btn_throwaway:hover {
+  background: rgba(var(--iv-danger-rgb), 0.8);
+}
+body.theme-new .shop_btn_clothes_offx {
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .shop_btn_shop_plus {
+  background: rgba(var(--iv-success-rgb), 0.7);
+  color: rgba(var(--iv-success-rgb), 0.7);
+}
+body.theme-new .shop_btn_shop_minus {
+  background: rgba(var(--iv-danger-rgb), 0.7);
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .shop_shop_name {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .shop_btn_checkout {
+  background: rgba(var(--iv-success-rgb), 0.7);
+  color: rgba(var(--iv-success-rgb), 0.7);
+}
+body.theme-new .shop_btn_checkout:hover {
+  background: rgba(var(--iv-success-rgb), 0.8);
+}
+body.theme-new .shop_cs_item {
+  border-color: rgba(var(--iv-text-rgb), 0.1);
+}
+body.theme-new .shop_item_cs {
+  border-color: rgba(var(--iv-text-rgb), 0.1);
+}
+body.theme-new .shop_item_name_cs {
+  color: rgb(var(--iv-text-rgb));
+}

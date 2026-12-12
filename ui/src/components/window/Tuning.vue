@@ -209,4 +209,5 @@
 </script>
 
 <style scoped src="../../style/ls_customs.css"></style>
+<style scoped src="../../style/theme/gen/ls_customs.css"></style>
 <style scoped src="../../style/scrollbar_lsc.css"></style>

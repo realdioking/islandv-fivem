@@ -53,3 +53,4 @@
 </script>
 
 <style scoped src="../../style/gangwar.css"></style>
+<style scoped src="../../style/theme/gen/gangwar.css"></style>

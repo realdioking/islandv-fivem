@@ -267,3 +267,4 @@
 </script>
 
 <style scoped src="../../style/animations.css"></style>
+<style scoped src="../../style/theme/gen/animations.css"></style>

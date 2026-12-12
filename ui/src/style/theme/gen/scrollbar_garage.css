@@ -1,0 +1,7 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/scrollbar_garage.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new ::-webkit-scrollbar-thumb {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new ::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(var(--iv-accent-rgb));
+}

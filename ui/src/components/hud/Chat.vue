@@ -91,3 +91,4 @@ export default Components.register({
 </script>
 
 <style scoped src="../../style/chat.css"></style>
+<style scoped src="../../style/theme/gen/chat.css"></style>

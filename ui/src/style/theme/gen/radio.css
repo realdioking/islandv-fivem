@@ -1,0 +1,10 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/radio.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .radio_content {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .radio_btn_on {
+  background: rgba(var(--iv-success-rgb), 0.6);
+}
+body.theme-new .radio_btn_on:hover {
+  background: rgba(var(--iv-success-rgb), 0.7);
+}

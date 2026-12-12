@@ -88,3 +88,4 @@
 </script>
 
 <style scoped src="../../style/neonWindow.css"></style>
+<style scoped src="../../style/theme/gen/neonWindow.css"></style>

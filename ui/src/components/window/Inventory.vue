@@ -2090,6 +2090,11 @@
 </script>
 
 <style scoped src="../../style/inventory.css"></style>
+<style scoped src="../../style/theme/gen/inventory.css"></style>
+<style scoped src="../../style/theme/windows/inventory.css"></style>
 <style scoped src="../../style/yesno.css"></style>
+<style scoped src="../../style/theme/gen/yesno.css"></style>
 <style scoped src="../../style/setamount.css"></style>
+<style scoped src="../../style/theme/gen/setamount.css"></style>
 <style scoped src="../../style/scrollbar_inv.css"></style>
+<style scoped src="../../style/theme/gen/scrollbar_inv.css"></style>

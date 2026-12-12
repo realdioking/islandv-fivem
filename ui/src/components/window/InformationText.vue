@@ -106,6 +106,7 @@
 </script>
 
 <style scoped src="../../style/informationtext.css"></style>
+<style scoped src="../../style/theme/gen/informationtext.css"></style>
 <!-- 
 components.Hud.show('InformationText');
 components.Paintball.setData('{"member":[{"place":3,"name":"Toni Marino","kills":3},{"place":1,"name":"Zachary Clark","kills":5},{"place":2,"name":"Hikaru Hazama","kills":4},{"place":5,"name":"Pac White","kills":0},{"place":4,"name":"John Hunter","kills":1}],"ownKills":2,"time":10}');

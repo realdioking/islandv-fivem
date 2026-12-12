@@ -133,6 +133,7 @@ Ursprünglicher Vorschlag:
 
 ## Phase 4 – UI-Modernisierung
 - Theme-Ebene (Farben → CSS-Variablen), neues Design je Fenster (Inventar, Garage, Handy, Laptop, Shops …), Umschalter Neu/Alt in den Spieler-Einstellungen + Server-Standard; Tacho bleibt.
+  - ✅ 12.12.2026 Theme-Ebene `ui/src/style/theme/` (Variablen, Grundlagen), Generator `scripts/gen-ui-theme.mjs`: überträgt jede Farbe der Bestandspalette aus 70 alten Stylesheets und 4 Komponenten (1.133 Regeln) auf die Variablen, eingebunden scoped genau wie die alte Datei (gleiche Grenzen, keine Überschneidungen); Test prüft, dass alles aktuell ist. Handgestaltet: Inventar, Shop, Garage, Geldautomat (`theme/windows/`). Umschalter: Handy → Einstellungen → Design (Standard/Neu/Alt) bzw. `/design`, je Account (`account_setting`), Server-Standard `ui.defaultTheme` (Start: Alt). Vorschau aller Fenster mit Beispieldaten aus den Tests: UI auf localhost, `?design=1&w=<Fenster>&theme=new`.
 - Minigames neu gestaltet und jederzeit abbrechbar ohne Ergebnis.
 - **Charakter-Creator neu**: Seitenleiste mit Bereichen und Symbolen, große Schieberegler mit Zahlenwert, Farbpaletten statt Nummern, Vorschaubilder für Frisuren/Eltern, Fortschritt und „Fertig“-Prüfung; gilt auch für Schönheitsklinik und Friseur. Alte Oberfläche bleibt per Umschalter erhalten.
 - Ingame-Admin-Panel für häufige Einstellungen (Convars/DB-Werte ohne Neustart).

@@ -555,6 +555,7 @@
 </script>
 
 <style scoped src="../../../style/laptop_support.css"></style>
+<style scoped src="../../../style/theme/gen/laptop_support.css"></style>
 <style scoped>
     .sp_detail { margin-bottom: 12px; }
     .sp_facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; font-size: 13px; }

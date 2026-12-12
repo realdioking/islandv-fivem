@@ -1,0 +1,26 @@
+/* Phase 4 – Geldautomat, neues Design (nur body.theme-new) */
+body.theme-new .atm_head {
+  background-color: var(--iv-surface-2);
+  background-image: linear-gradient(120deg, rgba(var(--iv-accent-rgb), 0.35), transparent 60%);
+  border: 1px solid var(--iv-border);
+  border-radius: 1.4vh 1.4vh 0 0;
+}
+body.theme-new .atm_content {
+  background-color: var(--iv-bg);
+  background-image: none;
+  border: 1px solid var(--iv-border);
+  border-top: 0;
+  border-radius: 0 0 1.4vh 1.4vh;
+  box-shadow: var(--iv-shadow);
+}
+body.theme-new .atm_item_left,
+body.theme-new .atm_item_center,
+body.theme-new .atm_item_right { background: var(--iv-surface); border-radius: var(--iv-radius-s); }
+body.theme-new .atm_input { background: var(--iv-surface-2); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-s); color: var(--iv-text); }
+body.theme-new .atm_button { background: var(--iv-surface-2); color: var(--iv-text); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-s); }
+body.theme-new .atm_button:hover { background: var(--iv-surface-3); }
+body.theme-new .atm_button_1, body.theme-new .atm_sub1 { background: var(--iv-surface-3); color: var(--iv-text); }
+body.theme-new .atm_button_2, body.theme-new .atm_sub2 { background: var(--iv-surface-2); color: var(--iv-text); }
+body.theme-new .atm_button_3, body.theme-new .atm_sub3 { background: var(--iv-accent); color: #fff; }
+body.theme-new .atm_button_4, body.theme-new .atm_sub4 { background: var(--iv-success); color: #04210f; }
+body.theme-new .atm_button_1, body.theme-new .atm_button_2, body.theme-new .atm_button_3, body.theme-new .atm_button_4 { border-radius: var(--iv-radius); }

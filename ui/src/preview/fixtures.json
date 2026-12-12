@@ -1,0 +1,194 @@
+{
+ "Login": {
+  "kind": "window",
+  "data": ""
+ },
+ "Stats": {
+  "kind": "hud",
+  "data": null
+ },
+ "CreateChar": {
+  "kind": "window",
+  "data": null
+ },
+ "Inventory": {
+  "kind": "window",
+  "data": "{\"inventoryItems\":[{\"id\":1,\"image\":\"brot.png\",\"name\":\"Brot\",\"weight\":0.5,\"amount\":3,\"usable\":true}],\"maxInventoryWeight\":10,\"backpack\":false,\"maxBackpackWeight\":0,\"backpackItems\":null,\"trunk\":false,\"trunkItems\":null,\"trunkMaxWeight\":0,\"frac\":false,\"fracItems\":null,\"fracMaxWeight\":0,\"humanLab\":false,\"humanLabItems\":null,\"stateBank\":false,\"stateBankItems\":null,\"camperInv\":false,\"camperItems\":[],\"storageInv\":false,\"storageItems\":[],\"storageMax\":0,\"spindInv\":0,\"workingInv\":false,\"workingItems\":[],\"workingName\":\"\",\"houseInv\":false,\"houseItems\":[],\"houseMax\":0,\"houseExpansionInv\":false,\"houseExpansionItems\":[],\"houseExpansionMax\":0,\"fleccaInv\":false,\"fleccaItems\":[],\"lootInv\":false,\"lootItems\":[],\"gloveBoxInv\":false,\"gloveBoxItems\":[],\"fracRank\":0,\"money\":250,\"type\":-1,\"ownInventory\":true,\"accID\":-1,\"giveItem\":false}"
+ },
+ "PersonalID": {
+  "kind": "hud",
+  "data": "{\"id\":100,\"name\":\"Unbekannt Unbekannt\",\"birthDate\":\"12.12.2000\",\"enterDate\":\"\",\"house\":0,\"level\":1}"
+ },
+ "DutyID": {
+  "kind": "hud",
+  "data": "{\"name\":\"San Andreas Police Department\",\"id\":\"PD-7\",\"rank\":\"Deputy Chief\",\"clearance\":\"Sicherheitsfreigabe C\"}"
+ },
+ "Licenses": {
+  "kind": "hud",
+  "data": "{\"name\":\"Unbekannt\",\"car\":false,\"truck\":false,\"bike\":false,\"boat\":false,\"planeA\":false,\"planeB\":false,\"weapon\":false,\"firstAid\":false,\"transport\":false}"
+ },
+ "YesNo": {
+  "kind": "hud",
+  "data": "{\"title\":\"Schönheitsklinik\",\"text\":\"Möchtest du eine Schönheitsoperation in Anspruch nehmen? Preis: 7500$\",\"function\":\"yesNo_enterClinical\",\"id\":7500}"
+ },
+ "PaymentSelection": {
+  "kind": "window",
+  "data": "{\"transactionId\":5,\"title\":\"KFZ Anmeldung\",\"description\":\"Fahrzeupanmeldung (Kennzeichen: 8zzw)\",\"price\":3000,\"canPayCash\":true,\"canPayCard\":false}"
+ },
+ "VehicleGui": {
+  "kind": "hud",
+  "data": "{\"fuel\":100,\"km\":0,\"locked\":false,\"engine\":false}"
+ },
+ "Eject": {
+  "kind": "window",
+  "data": "0"
+ },
+ "Garage": {
+  "kind": "window",
+  "data": "{\"garageID\":1005,\"vehicles\":[{\"id\":7,\"plate\":\"IV 7\",\"displayName\":\"Sultan\",\"note\":\"\"}]}"
+ },
+ "Vehicleshop": {
+  "kind": "window",
+  "data": "{\"id\":3,\"vehicles\":[{\"onStorage\":-1,\"id\":7,\"weight\":40,\"vehicleHash\":\"sultan\",\"displayName\":\"Wagen7\",\"fuelType\":1,\"maxFuel\":60,\"price\":10000,\"tax\":0,\"vehType\":0,\"speedcap\":120},{\"onStorage\":2,\"id\":8,\"weight\":40,\"vehicleHash\":\"sultan\",\"displayName\":\"Wagen8\",\"fuelType\":1,\"maxFuel\":60,\"price\":10000,\"tax\":0,\"vehType\":2,\"speedcap\":120}],\"businessCarBuy\":false,\"fractionLeader\":false}"
+ },
+ "Tuning": {
+  "kind": "window",
+  "data": "{\"tuning\":[{\"id\":0,\"img\":\"\",\"name\":\"Spoiler\",\"text\":\"\"},{\"id\":11,\"img\":\"\",\"name\":\"Motor\",\"text\":\"\"}],\"price\":10000,\"isAdmin\":false}"
+ },
+ "Payment": {
+  "kind": "window",
+  "data": "{\"title\":\"Tuningkosten\",\"accept\":\"tuning_neon_accept\",\"acceptText\":\"Bezahlen\",\"deny\":\"tuning_neon_deny\",\"denyText\":\"Ablehnen\",\"input\":\"<h3>Kosten für den Anbau eines Neon Kits</h3></p><br>Für das Tuning von dem Fahrzeug ist folgender Kostenvoranschlag erstellt.</br> Die Kosten für das Tuning belaufen sich auf:</p><div>Materialkosten: <b> 25.000$ </b></br>Arbeitskosten: <b> 5102.3$ </b></br>Gesamtpreis: <b> 30102.3 $ </b></br></p>Arbeitsaufwand: <b> 30 Minuten</b></br></div>\",\"val\":7}"
+ },
+ "NeonWindow": {
+  "kind": "window",
+  "data": null
+ },
+ "Carplates": {
+  "kind": "window",
+  "data": null
+ },
+ "KeySystem": {
+  "kind": "window",
+  "data": "{\"giveKey\":true,\"vehicleKeys\":[],\"houseKeys\":[{\"id\":12,\"displayName\":\"Hausnummer 12\"}],\"storageKeys\":[]}"
+ },
+ "CharSelect": {
+  "kind": "window",
+  "data": "[{\"id\":4,\"name\":\"Alt Hase\",\"money\":null,\"moneyBank\":100000,\"level\":3,\"exp\":null,\"cloth\":[],\"gender\":false,\"skin\":{\"mother\":21,\"father\":3,\"shape\":0.5,\"skin\":0.25,\"hairPrimary\":2,\"hairSecondary\":3,\"eyeColor\":4}}]"
+ },
+ "InformationText": {
+  "kind": "window",
+  "data": "[{\"texts\":[\"Herzlich Willkommen auf IslandV. Um dir den Einstieg zu erleichtern, zeigen wir dir einige unserer wichtigsten Locations auf der Insel.\"],\"x\":-156.4248,\"xx\":-165.20326,\"y\":-517.5125,\"yy\":215.60286,\"z\":307.9313,\"zz\":123.45159},{\"texts\":[\"Hier siehst du unsere Stadthalle. Dort kannst du einen Job annehmen oder dein eigenes Unternehmen gründen und somit dein eigener Chef sein.\"],\"x\":-507.48843,\"xx\":-552.3508,\"y\":-270.68155,\"yy\":-191.11392,\"z\":67.98819,\"zz\":42.822834},{\"texts\":[\"Du stehst auf schnelle Autos? Dann bist du hier beim Luxus Autohändler genau richtig. Schau einfach vorbei und lass dir vom Verkäufer sein aktuelles Angebot zeigen.\",\"Das Angebot der Händler ändert sich am 01. und 15. eines Monats.\",\"Schaut auch bei den anderen Fahrzeughändlern auf der Insel vorbei und macht euch einen Überblick über die vielfältigen Angebote. Kleiner Tipp: Schaut euch die Apps auf eurem Handy genau an.\"],\"x\":-113.24975,\"xx\":-36.710125,\"y\":-1132.8319,\"yy\":-1101.9885,\"z\":49.54638,\"zz\":26.422352},{\"texts\":[\"Folgst du dem Trend oder kreierst du deinen eigenen? Im Kleidungsladen kannst du dir dein Outfit ganz nach deinen Wünschen zusammenstellen.\",\"Wenn du etwas passendes gefunden hast, pack es in den Einkaufwagen und bezahle es am Ende.\",\"Zieh deine gekaufte Kleidung direkt in der Umkleide an oder warte bis du zu Hause bist.\"],\"x\":397.691,\"xx\":421.98062,\"y\":-811.0335,\"yy\":-807.3447,\"z\":40.661545,\"zz\":29.491127},{\"texts\":[\"Du wirst bedroht oder siehst das jemand Hilfe benötigt, dann solltest du nicht zögern und mithilfe deines Handys einen Dispatch an das Police Department senden.\",\"Wenn du für Recht und Ordnung auf den Straßen sorgen möchtest, dann schau direkt beim PD vorbei und bewirb dich vor Ort. Ein super Gehalt und schnelle Aufstiegschancen sind hier garantiert.\"],\"x\":390.78748,\"xx\":445.6662,\"y\":-944.7147,\"yy\":-986.08466,\"z\":60.783054,\"zz\":35.931095},{\"texts\":[\"Du bist krank, hattest einen Unfall oder hast dich verletzt? Ruf einen Sanitäter über dein Handy oder fahre direkt zum Medical Department. Die ausgebildeten Fachkräfte werden sich deiner annehmen und haben bislang jeden wieder zusammengeflickt.\",\"Du hast bereits Erfahrung mit Dr. Bibber gesammelt und Menschen zu helfen steht für dich an erster Stelle? Das MD freut sich auf deine Bewerbung.\"],\"x\":234.23058,\"xx\":308.1649,\"y\":-561.9165,\"yy\":-586.68066,\"z\":74.13401,\"zz\":43.288544},{\"texts\":[\"Was du hier erblickst ist das DMV. Hier kannst du deine Führerscheine machen und deine Fahrzeuge anmelden.\",\"Du siehst ein Fahrzeug im Parkverbot oder ohne Kennzeichen auf der Straße, dann sende dem DMV einen Dispatch und es wird sich darum gekümmert. Du möchtest beim DMV arbeiten, dann mach dich auf ein super familiäres Team und ein abwechslungsreiches Aufgabenfeld gefasst.\"],\"x\":-834.3017,\"xx\":-805.756,\"y\":-1312.344,\"yy\":-1350.0511,\"z\":19.089356,\"zz\":5.219668},{\"texts\":[\"Solltest du mal zu viel Geld haben, dir dein Geld nicht mehr reichen oder du Lust am Glücksspiel hast, dann bist du hier richtig. Fordere das Glück heraus und geh als Sieger vom Tisch.\"],\"x\":829.2533,\"xx\":899.56244,\"y\":126.05179,\"yy\":60.730953,\"z\":102.27079,\"zz\":90.00275},{\"texts\":[\"Du hast dich entschieden dir ein Tattoo stechen zu lassen, dann schau bei einem der unzähligen Tattoo Läden vorbei und lass dir ein Tattoo stechen.\",\"Solltest du irgendwann nicht mehr zufrieden sein mit deinem Tattoo, lass es dir im Krankenhaus entfernen! Mach dafür am besten einen Termin.\"],\"x\":1836.5897,\"xx\":1863.8333,\"y\":3736.772,\"yy\":3750.1614,\"z\":38.810665,\"zz\":33.031887},{\"texts\":[\"Nun sind wir am 24/7 angekommen. Hier kannst du dir Kleinigkeiten wie z. B. ein Handy, Funkgerät und eine Tüte Chips kaufen.\",\"Eine Tüte Chips reicht dir nicht, dann besuche auch die Restaurants und gönne dir etwas für den gehobenen Gaumen\"],\"x\":1723.3016,\"xx\":1732.8357,\"y\":6393.1533,\"yy\":6414.9375,\"z\":45.11211,\"zz\":35.03722}]"
+ },
+ "NativeUI": {
+  "kind": "window",
+  "data": "{\"windowTitle\":\"Warenabholung\",\"options\":[{\"id\":0,\"title\":\"Exit\",\"description\":\"Fenster schließen\",\"function\":\"nativeUI_close\"},{\"id\":1,\"title\":\"Warenkiste Erste-Hilfe Kasten\",\"description\":\"Warenkiste für den Laden abholen\",\"function\":\"nativeUI_store_heal\"},{\"id\":2,\"title\":\"Warenkiste Reparatur Kit\",\"description\":\"Warenkiste für den Laden abholen\",\"function\":\"nativeUI_store_repair\"},{\"id\":3,\"title\":\"Warenkiste Notebook\",\"description\":\"Warenkiste für den Laden abholen\",\"function\":\"nativeUI_store_notebook\"},{\"id\":4,\"title\":\"Warenkiste Smartphone\",\"description\":\"Warenkiste für den Laden abholen\",\"function\":\"nativeUI_store_smartphone\"},{\"id\":5,\"title\":\"Warenkiste Funkgerät\",\"description\":\"Warenkiste für den Laden abholen\",\"function\":\"nativeUI_store_radio\"},{\"id\":6,\"title\":\"Warenkiste Kleiner Rucksack\",\"description\":\"Warenkiste für den Laden abholen\",\"function\":\"nativeUI_store_bag1\"},{\"id\":7,\"title\":\"Warenkiste Mittlerer Rucksack\",\"description\":\"Warenkiste für den Laden abholen\",\"function\":\"nativeUI_store_bag2\"},{\"id\":8,\"title\":\"Warenkiste Großer Rucksack\",\"description\":\"Warenkiste für den Laden abholen\",\"function\":\"nativeUI_store_bag3\"},{\"id\":9,\"title\":\"Warenkiste Militärtasche\",\"description\":\"Warenkiste für den Laden abholen\",\"function\":\"nativeUI_store_bag4\"},{\"id\":10,\"title\":\"Warenkiste Reservekanister\",\"description\":\"Warenkiste für den Laden abholen\",\"function\":\"nativeUI_store_fuel\"},{\"id\":11,\"title\":\"Warenkiste Münze\",\"description\":\"Warenkiste für den Laden abholen\",\"function\":\"nativeUI_store_coin\"},{\"id\":12,\"title\":\"Warenkiste Kartenspiel\",\"description\":\"Warenkiste für den Laden abholen\",\"function\":\"nativeUI_store_cards\"},{\"id\":13,\"title\":\"Warenkiste Würfel\",\"description\":\"Warenkiste für den Laden abholen\",\"function\":\"nativeUI_store_cube\"},{\"id\":14,\"title\":\"Warenkiste Wasser\",\"description\":\"Warenkiste für den Laden abholen\",\"function\":\"nativeUI_store_water\"},{\"id\":15,\"title\":\"Warenkiste Chips\",\"description\":\"Warenkiste für den Laden abholen\",\"function\":\"nativeUI_store_chips\"}]}"
+ },
+ "Deathscreen": {
+  "kind": "window",
+  "data": null
+ },
+ "Storage": {
+  "kind": "window",
+  "data": "{\"storageID\":3,\"isOwner\":false,\"storageLevel\":1,\"open\":false,\"owner\":\"Anna Test\",\"price\":500000,\"tax\":350}"
+ },
+ "Paintball": {
+  "kind": "hud",
+  "data": "{\"ownKills\":0,\"time\":300,\"member\":[{\"name\":\"Spieler 1\",\"kills\":0},{\"name\":\"Spieler 2\",\"kills\":0}]}"
+ },
+ "Broker": {
+  "kind": "window",
+  "data": "{\"id\":11,\"isStorage\":false,\"isHouse\":false,\"name\":\"Bea Test\",\"owner\":\"Sam Test\",\"price\":20000,\"sendRequest\":true,\"firstRequest\":false,\"ownRequest\":false,\"requestFrom\":\"Max Test\"}"
+ },
+ "CreateCompany": {
+  "kind": "window",
+  "data": null
+ },
+ "Fractionbank": {
+  "kind": "window",
+  "data": "{\"name\":\"Firma\",\"money\":0,\"business\":true}"
+ },
+ "BusinessControl": {
+  "kind": "window",
+  "data": "{\"freeFuelstation\":[{\"id\":1,\"name\":\"Tanke 1\",\"price\":2100000},{\"id\":3,\"name\":\"Tanke 3\",\"price\":2100000},{\"id\":4,\"name\":\"Tanke 4\",\"price\":2100000}],\"boughtFuelstation\":[],\"freeOilstation\":[],\"boughtOilstation\":[],\"freeShops\":[{\"id\":10,\"name\":\"Laden 10\",\"price\":1950000},{\"id\":13,\"name\":\"Laden 13\",\"price\":1950000}],\"boughtShops\":[],\"freeTattoo\":[],\"boughtTattoo\":[],\"freeTuning\":[],\"boughtTuning\":[],\"freeBarber\":[],\"boughtBarber\":[]}"
+ },
+ "OverviewGoods": {
+  "kind": "window",
+  "data": "{\"manager\":true,\"storeID\":10,\"storeName\":\"Laden 10\",\"orders\":[{\"amount\":0,\"id\":80,\"name\":\"Wasser\",\"price\":50,\"image\":\"\"},{\"amount\":0,\"id\":5,\"name\":\"Brot\",\"price\":50,\"image\":\"\"}],\"prices\":[{\"id\":80,\"name\":\"Wasser\",\"price\":10,\"image\":\"\"},{\"id\":5,\"name\":\"Brot\",\"price\":10,\"image\":\"\"}],\"stocks\":[{\"id\":80,\"name\":\"Wasser\",\"image\":\"\",\"storage\":0},{\"id\":5,\"name\":\"Brot\",\"image\":\"\",\"storage\":0}],\"fills\":[{\"id\":80,\"name\":\"Wasser\",\"image\":\"\"},{\"id\":5,\"name\":\"Brot\",\"image\":\"\"}]}"
+ },
+ "CivildutyName": {
+  "kind": "hud",
+  "data": ""
+ },
+ "CivildutyLeave": {
+  "kind": "hud",
+  "data": "{\"title\":\"Zivildienst\",\"text\":\"Möchtest du den Zivildienst verlassen?\",\"function\":\"yesNo_civildutyLeave\",\"id\":0}"
+ },
+ "Fuelstation": {
+  "kind": "window",
+  "data": "{\"id\":3,\"name\":\"Tanke\",\"type\":\"Benzin\",\"company\":\"Staat\",\"price\":2,\"fuelAmount\":0,\"fuel\":100,\"maxFuel\":50,\"vehicleID\":11}"
+ },
+ "Oilpump": {
+  "kind": "window",
+  "data": "{\"id\":1,\"owner\":\"Öl AG\",\"liters\":100,\"permission\":false,\"vehicles\":[{\"displayName\":\"Tanker\",\"id\":12,\"numplate\":\"OIL\"}]}"
+ },
+ "House": {
+  "kind": "window",
+  "data": "{\"houseID\":5,\"owner\":\"Anna Test\",\"price\":500000,\"ownHouse\":false,\"sold\":true,\"open\":false,\"rent\":150,\"income\":1200,\"renters\":[{\"name\":\"Ben Test\",\"characterID\":200,\"rent\":150}],\"mlo\":false,\"hasGarage\":false,\"allowGarage\":true,\"hasBasement\":false,\"renterAmount\":1,\"renterLimit\":2,\"vehLimit\":2,\"storageAmount\":100,\"buildingLevel\":0,\"isBusiness\":false}"
+ },
+ "RightsPanel": {
+  "kind": "window",
+  "data": "{\"ranks\":[{\"rank\":1,\"name\":\"Gamedesign\"},{\"rank\":2,\"name\":\"Einreisebeamter\"},{\"rank\":3,\"name\":\"Supporter\"},{\"rank\":4,\"name\":\"Moderator\"},{\"rank\":5,\"name\":\"Administrator\"},{\"rank\":6,\"name\":\"Superadministrator\"},{\"rank\":7,\"name\":\"Manager\"}],\"rights\":[{\"key\":\"moderation.tban\",\"label\":\"/tban – Zeitbann (Stunden)\",\"category\":\"Moderation\",\"allowed\":[false,false,false,true,true,true,true],\"defaults\":[false,false,false,true,true,true,true],\"roles\":[]},{\"key\":\"moderation.unwarn\",\"label\":\"/unwarn – Verwarnung zurücknehmen\",\"category\":\"Moderation\",\"allowed\":[false,false,false,true,true,true,true],\"defaults\":[false,false,false,true,true,true,true],\"roles\":[]},{\"key\":\"moderation.warn\",\"label\":\"/warn – Spieler verwarnen\",\"category\":\"Moderation\",\"allowed\":[false,false,true,true,true,true,true],\"defaults\":[false,false,true,true,true,true,true],\"roles\":[]},{\"key\":\"moderation.warns\",\"label\":\"/warns – Verwarnungen ansehen\",\"category\":\"Moderation\",\"allowed\":[false,false,true,true,true,true,true],\"defaults\":[false,false,true,true,true,true,true],\"roles\":[]},{\"key\":\"test.event\",\"label\":\"Event\",\"category\":\"Test\",\"allowed\":[false,false,false,false,false,true,true],\"defaults\":[false,false,false,false,false,true,true],\"roles\":[\"eventver\"]},{\"key\":\"test.ab5\",\"label\":\"Test\",\"category\":\"Test\",\"allowed\":[false,false,false,false,true,true,true],\"defaults\":[false,false,false,false,true,true,true],\"roles\":[]},{\"key\":\"test.only7\",\"label\":\"Test\",\"category\":\"Test\",\"allowed\":[false,false,false,false,false,false,true],\"defaults\":[false,false,false,false,false,false,true],\"roles\":[]}],\"roles\":{\"teamver\":\"Teamverwaltung\",\"frakver\":\"Fraktionsverwaltung\",\"eventver\":\"Eventverwaltung\",\"gamedesign\":\"Gamedesign\"},\"holders\":[]}"
+ },
+ "Roulette": {
+  "kind": "window",
+  "data": "{\"token\":1000,\"maximalToken\":50000,\"placeBetAllowed\":true}"
+ },
+ "Laptop": {
+  "kind": "window",
+  "data": "[{\"id\":0,\"appName\":\"Bennys\",\"page\":\"COMPANY\",\"icon\":\"company.png\"},{\"id\":1,\"appName\":\"E-Mail\",\"page\":\"EMAIL\",\"icon\":\"email.png\"},{\"id\":2,\"appName\":\"Fahrzeuge\",\"page\":\"VEHICLES\",\"icon\":\"vehicles.png\"}]"
+ },
+ "Slots": {
+  "kind": "window",
+  "data": "20000"
+ },
+ "CharacterClothMenu": {
+  "kind": "window",
+  "data": "{\"hat\":true,\"glasses\":true,\"top\":true,\"legs\":true,\"boots\":true,\"gloves\":false}"
+ },
+ "Barber": {
+  "kind": "window",
+  "data": "{\"hairList\":[{\"id\":1,\"name\":\"Unverändert\",\"price\":0},{\"id\":12,\"name\":\"Kurz\",\"price\":40}],\"hairPrimary\":5,\"hairSecondary\":6,\"eyebrownsList\":[{\"id\":0,\"name\":\"Unverändert\",\"price\":0}],\"eyebrownPrimary\":0,\"eyebrownSecondary\":0,\"eyebrownTransparency\":0,\"beardList\":[{\"id\":3,\"name\":\"Unverändert\",\"price\":0},{\"id\":3,\"name\":\"Vollbart\",\"price\":25}],\"beardPrimary\":2,\"beardSecondary\":2,\"beardTransparency\":80,\"gender\":true,\"moneyHand\":1000}"
+ },
+ "Tattoostudio": {
+  "kind": "window",
+  "data": "{\"removeTattoo\":false,\"tattoo\":[{\"tattooID\":7,\"tattooCollection\":3000000000,\"tattooOverlay\":12,\"tattooName\":\"Anker\",\"tattooType\":1,\"tattooPrice\":200}],\"accID\":-1}"
+ },
+ "Taxi": {
+  "kind": "window",
+  "data": null
+ },
+ "Boombox": {
+  "kind": "window",
+  "data": null
+ },
+ "Atm": {
+  "kind": "window",
+  "data": "{\"bankID\":\"IV-1\",\"bankMoney\":1000,\"handMoney\":100,\"name\":\"Anna Test\",\"history\":null}"
+ },
+ "GiveMoney": {
+  "kind": "hud",
+  "data": null
+ },
+ "Blackout": {
+  "kind": "hud",
+  "data": null
+ },
+ "Shop": {
+  "kind": "window",
+  "data": "{\"shopID\":5,\"shopItems\":[{\"id\":20,\"amount\":0,\"image\":\"\",\"name\":\"Wasser\",\"price\":5,\"weight\":0.5},{\"id\":4,\"amount\":0,\"image\":\"\",\"name\":\"Smartphone\",\"price\":450,\"weight\":0.1},{\"id\":23,\"amount\":0,\"image\":\"\",\"name\":\"Tasche\",\"price\":100,\"weight\":0},{\"id\":24,\"amount\":0,\"image\":\"\",\"name\":\"Tasche2\",\"price\":100,\"weight\":0}],\"shopName\":\"Laden - Musterfirma\"}"
+ },
+ "Funk": {
+  "kind": "window",
+  "data": null
+ }
+}

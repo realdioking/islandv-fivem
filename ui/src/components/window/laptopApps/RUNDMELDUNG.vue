@@ -148,4 +148,5 @@
 
 <style scoped>
     @import '../../../style/laptop_rundmeldung.css';
+    @import '../../../style/theme/gen/laptop_rundmeldung.css';
 </style>

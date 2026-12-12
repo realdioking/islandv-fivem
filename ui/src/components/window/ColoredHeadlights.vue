@@ -98,3 +98,4 @@
 </script>
 
 <style scoped src="../../style/coloredheadlights.css"></style>
+<style scoped src="../../style/theme/gen/coloredheadlights.css"></style>

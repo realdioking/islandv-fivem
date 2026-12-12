@@ -1,0 +1,24 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/characterClothMenu.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .characterClothMenu_content {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .characterClothMenu_title {
+  background: rgb(var(--iv-accent-rgb));
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .characterClothMenu_title_line {
+  border-bottom: 3px solid rgba(var(--iv-text-rgb), 0.2);
+}
+body.theme-new .selected {
+  background: rgba(var(--iv-success-rgb), 0.7);
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .selected:hover {
+  background: rgba(var(--iv-success-rgb), 0.8);
+}
+body.theme-new .unselected {
+  background: rgba(var(--iv-danger-rgb), 0.7);
+}
+body.theme-new .unselected:hover {
+  background: rgba(var(--iv-danger-rgb), 0.8);
+}

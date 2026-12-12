@@ -63,3 +63,4 @@
 </script>
 
 <style scoped src="../../../style/smartphone.css"></style>
+<style scoped src="../../../style/theme/gen/smartphone.css"></style>

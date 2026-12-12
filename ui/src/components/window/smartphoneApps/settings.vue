@@ -20,6 +20,14 @@
                 </div>
             </div>  
 
+            <!-- Phase 4: Design Neu/Alt (Server ui/theme.ts) -->
+            <div class="d-flex flex-column sp_phone_sub_line_b">
+                <div class="sp_phone_sub_line flex-fill mb-1">Design der Oberfläche</div>
+                <div class="d-flex sp_theme_choice">
+                    <button v-for="o in themeOptions" :key="o[0]" class="sp_theme_btn" :class="{ selected: $theme.preference === o[0] }" @click="setTheme(o[0])">{{ o[1] }}</button>
+                </div>
+            </div>
+
             <!-- Hintergrundbild / Wallpaper -->
             <div class="d-flex flex-column sp_phone_sub_line_b">
                 <div class="sp_phone_sub_line flex-fill mb-1">Hintergrundbild</div>
@@ -53,6 +61,7 @@ export default Windows.register({
             phonenumber: 0,
             wallpaperId: 0, // Standard = bg1
             wallpapers: ['bg1.jpg','bg2.jpg','bg3.jpg','bg4.jpg','bg5.jpg'], // Bilder im Ordner
+            themeOptions: [['default', 'Standard'], ['new', 'Neu'], ['old', 'Alt']],
         }
     },
     methods: {
@@ -63,6 +72,9 @@ export default Windows.register({
         changeWallpaper(id) {
             this.wallpaperId = id
             mp.trigger('smartphone_changeWallpaper', id) // int
+        },
+        setTheme(pref) {
+            mp.trigger('ui_setThemePreference', pref)
         },
         setSettings(flightMode, wallpaperId) {
             this.check = flightMode
@@ -76,6 +88,7 @@ export default Windows.register({
 </script>
 
 <style scoped src="../../../style/smartphone.css"></style>
+<style scoped src="../../../style/theme/gen/smartphone.css"></style>
 
 <style scoped>
 .sp_phone_wallpapers {
@@ -96,4 +109,7 @@ export default Windows.register({
 .wallpaper-preview.selected {
     border-color: #00f; /* markiert das aktuell ausgewählte Wallpaper */
 }
+.sp_theme_choice { gap: 4px; }
+.sp_theme_btn { flex: 1; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.06); color: #e8eaed; border-radius: 8px; padding: 4px 0; font-size: 12px; }
+.sp_theme_btn.selected { background: #1a73e8; border-color: #1a73e8; }
 </style>

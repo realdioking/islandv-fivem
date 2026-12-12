@@ -359,6 +359,7 @@
 </script>
 
 <style src="../../style/ClothShop.css"></style>
+<style src="../../style/theme/gen/ClothShop.css"></style>
 <style scoped>
 .fluid-container {
     display: flex;
@@ -891,3 +892,4 @@
     background: rgba(79, 108, 130, 0.7);
 }
 </style>
+<style scoped src="../../style/theme/gen/components/window/PaintballLobbyMenu.css"></style>

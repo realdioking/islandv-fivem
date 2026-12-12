@@ -1,0 +1,49 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/fractionbank.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .fractionbank_top {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .fractionbank_content {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .fractionbank_content_center {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .fractionbank_title {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .fractionbank_title_line {
+  border-bottom: 3px solid rgba(var(--iv-text-rgb), 0.2);
+}
+body.theme-new .fractionbank_sub {
+  background: rgb(var(--iv-surface-rgb));
+}
+body.theme-new .fractionbank_sub_left:before {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .fractionbank_sub_right:before {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .fractionbank_label_c {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .fractionbank_footer {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .fractionbank_footer a {
+  color: rgba(var(--iv-text-rgb), 0.8);
+}
+body.theme-new .fractionbank_footer a:hover {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .fractionbank_btn {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .fractionbank_input_pay_in {
+  background: rgba(var(--iv-success-rgb), 0.8);
+}
+body.theme-new .fractionbank_label_amount {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .fractionbank_btn_icon_close {
+  color: rgb(var(--iv-danger-rgb));
+}

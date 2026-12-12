@@ -185,3 +185,4 @@
 </script>
 
 <style scoped src="../../style/fractionbank.css"></style>
+<style scoped src="../../style/theme/gen/fractionbank.css"></style>

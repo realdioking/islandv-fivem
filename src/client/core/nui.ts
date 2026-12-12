@@ -92,6 +92,8 @@ class WindowManager {
     onEvent('hud_disallow_windows', () => {
       this.progressbar = true;
     });
+    // Phase 4 Design Neu/Alt (Server ui/theme.ts → ui/src/main.js uiTheme)
+    onEvent('ui_setTheme', (theme: string, preference: string) => callComponent('uiTheme', 'set', [String(theme), String(preference)], true));
     onEvent('mouse_set', (value: boolean) => setCursor(!!value));
     onEvent('radar_set', (value: boolean) => DisplayRadar(!!value));
     // BUG-09: radar_enable/disable (Login, Creator, Friseur) hatten im Bestand keinen Empfänger

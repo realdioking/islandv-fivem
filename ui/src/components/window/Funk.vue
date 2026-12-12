@@ -66,3 +66,4 @@
 </script>
 
 <style scoped src="../../style/radio.css"></style>
+<style scoped src="../../style/theme/gen/radio.css"></style>

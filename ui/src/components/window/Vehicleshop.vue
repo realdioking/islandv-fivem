@@ -211,6 +211,7 @@
 </script>
 
 <style scoped src="../../style/cartrader.css"></style>
+<style scoped src="../../style/theme/gen/cartrader.css"></style>
 
 <!--
 

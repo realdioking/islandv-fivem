@@ -1,0 +1,7 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/paintball.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .paintball_bg {
+  background: rgba(var(--iv-surface-rgb), 0.7);
+}
+body.theme-new .paintball_top {
+  background: rgb(var(--iv-accent-rgb));
+}

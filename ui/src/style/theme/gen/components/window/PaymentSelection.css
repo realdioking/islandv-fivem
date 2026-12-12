@@ -1,0 +1,15 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/PaymentSelection.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .payment_description {
+  color: rgb(var(--iv-text-rgb));
+  border-left: 0.3vh solid rgb(var(--iv-accent-rgb));
+}
+body.theme-new .payment_selection_divider {
+  background: linear-gradient(90deg, transparent, rgba(var(--iv-text-rgb), 0.15), transparent);
+}
+body.theme-new .payment_btn_card {
+  background: linear-gradient(180deg, rgb(var(--iv-accent-rgb)) 0%, #4a6d85 100%);
+}
+body.theme-new .payment_btn_card:hover:not(:disabled) {
+  background: linear-gradient(180deg, #6a8eaa 0%, rgb(var(--iv-accent-rgb)) 100%);
+  box-shadow: 0 0.3vh 0.8vh rgba(var(--iv-accent-rgb), 0.4);
+}

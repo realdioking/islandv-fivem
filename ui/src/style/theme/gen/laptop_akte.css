@@ -1,0 +1,95 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/laptop_akte.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .akte_comp_db_tile_titlebar_rb {
+  color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-warn-rgb), 0.3);
+  border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.2);
+}
+body.theme-new .akte_comp_db_tile_titlebar_rb:focus,
+body.theme-new .akte_comp_db_tile_titlebar_rb.focus {
+  background: rgba(var(--iv-warn-rgb), 0.4);
+}
+body.theme-new .akte_comp_db_tile_titlebar_rb:hover {
+  background: rgba(var(--iv-warn-rgb), 0.4);
+}
+body.theme-new .akte_search_input {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .akte_search_warning {
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  border: 0.1vh solid rgba(var(--iv-danger-rgb), 0.2);
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .akte_detail_left {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .akte_detail_input_small {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .akte_detail_textarea {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .akte_detail_yes {
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .akte_detail_no {
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .akte_detail_crimes {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .akte_detail_crime_clear {
+  color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-warn-rgb), 0.3);
+  border: 0.1vh solid rgba(var(--iv-warn-rgb), 0.2);
+}
+body.theme-new .akte_detail_crime_del {
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .akte_detail_overall {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .akte_crime_add_btn {
+  color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  border: 0.2vh solid rgba(var(--iv-danger-rgb), 0.2);
+}
+body.theme-new .akte_crime_add_btn:focus,
+body.theme-new .akte_crime_add_btn.focus {
+  background: rgba(var(--iv-danger-rgb), 0.4);
+}
+body.theme-new .akte_crime_add_btn:hover {
+  background: rgba(var(--iv-danger-rgb), 0.3);
+}
+body.theme-new .akte_case_cat {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .akte_case_sub {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .akte_case_footer {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .akte_emergency_btn_green {
+  color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.3);
+  border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.2);
+}
+body.theme-new .akte_emergency_btn_green:focus,
+body.theme-new .akte_emergency_btn_green.focus {
+  background: rgba(var(--iv-warn-rgb), 0.4);
+}
+body.theme-new .akte_emergency_btn_green:hover {
+  background: rgba(var(--iv-success-rgb), 0.4);
+}
+body.theme-new .akte_emergency_btn_red {
+  color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  border: 0.2vh solid rgba(var(--iv-danger-rgb), 0.2);
+}
+body.theme-new .akte_emergency_btn_red:focus,
+body.theme-new .akte_emergency_btn_red.focus {
+  background: rgba(var(--iv-danger-rgb), 0.4);
+}
+body.theme-new .akte_emergency_btn_red:hover {
+  background: rgba(var(--iv-danger-rgb), 0.4);
+}

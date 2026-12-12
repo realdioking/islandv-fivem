@@ -59,3 +59,4 @@ export default Components.register({
 </script>
 
 <style scoped src="../../style/civilduty.css"></style>
+<style scoped src="../../style/theme/gen/civilduty.css"></style>

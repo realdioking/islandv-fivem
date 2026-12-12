@@ -77,3 +77,4 @@
 </script>
 
 <style scoped src="../../style/yesno.css"></style>
+<style scoped src="../../style/theme/gen/yesno.css"></style>

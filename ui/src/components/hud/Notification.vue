@@ -122,3 +122,4 @@
 </script>
 
 <style scoped src="../../style/notification.css"></style>
+<style scoped src="../../style/theme/gen/notification.css"></style>

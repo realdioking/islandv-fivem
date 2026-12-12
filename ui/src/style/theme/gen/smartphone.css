@@ -1,0 +1,56 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/smartphone.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .sp_phone_bg_sub {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+}
+body.theme-new .sp_phone_sub_cat {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .sp_phone_sub_cat2 {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .sp_phone_sub_cat3 {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .sp_phone_add_c {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .sp_phone_sub_line_c {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .sp_phone_sub_cat_alphabetic {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .sp_phone_sub_cat_nav_l {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .sp_phone_sub_cat_nav_r {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .sp_phone_contact_input_edit {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .sp_phone_call_number_input {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .sp_phone_call_circle {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .sp_phone_in_call_number {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .sp_phone_in_call_time {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .sp_phone_msg_emojibtn {
+  background-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .sp_phone_btn_confirm {
+  background: rgb(var(--iv-success-rgb));
+}
+body.theme-new .sp_phone_btn_confirm:hover {
+  background: rgb(var(--iv-success-rgb));
+}
+body.theme-new .smartphone_emoji_list {
+  background: rgb(var(--iv-accent-rgb));
+  border: rgba(var(--iv-surface-rgb), 0.9) solid 2px;
+}

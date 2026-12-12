@@ -694,4 +694,6 @@
 </script>
 
 <style scoped src="../../style/hotelrooms.css"></style>
+<style scoped src="../../style/theme/gen/hotelrooms.css"></style>
 <style scoped src="../../style/businesscp-scrollbar.css"></style>
+<style scoped src="../../style/theme/gen/businesscp-scrollbar.css"></style>

@@ -135,6 +135,12 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-029 · Neues Design als Ebene über dem Bestand, Umschalter je Spieler (12.12.2026)
+- Betreiber: beide Varianten bleiben, Spieler wählen selbst, dazu ein Server-Standard. Die alten Stylesheets werden deshalb nicht angefasst; das neue Design liegt in `ui/src/style/theme/` und greift nur mit `body.theme-new`.
+- 115 Komponenten von Hand umzustylen wäre fehleranfällig und hätte Lücken gelassen. Der Bestand nutzt aber eine kleine, einheitliche Palette (rund 3.800 Farbangaben, die meisten aus etwa 30 Tönen). Ein Generator überträgt diese Palette deshalb auf Theme-Variablen. Jede Theme-Datei wird genau dort und genauso (`scoped`) eingebunden wie ihre alte Datei, sonst würden gleiche Klassennamen verschiedener Fenster ineinandergreifen (z. B. `.inv_*` in Inventar und Kleidungsladen).
+- Handgestaltete Fenster (`theme/windows/`) ändern die Form, nicht die Maße: Höhen bleiben, weil Fensterlogik teils darauf rechnet.
+- Einstellungen, die der Betreiber ingame ändern soll, laufen über ein Register mit Typ und Grenzen (`core/server-settings.ts`, Tabelle `server_setting`). Ohne Eintrag gilt der Code-Standard, es ändert sich also nichts, bis jemand umstellt.
+
 ## ADR-028 · Gruppenchats als eigene App, Mitgliedschaft am Charakter (12.12.2026)
 - Eigene App „Gruppen“ statt Umbau der SMS-Ansicht: Die SMS-Logik (zwei Nummern je Chat) bleibt unverändert, Gruppen brauchen Rollen und Mitgliederverwaltung.
 - Mitgliedschaft hängt an der Charakter-ID, angezeigt wird wie bei SMS Kontaktname bzw. Nummer; die Nummer wird beim Senden aktualisiert.

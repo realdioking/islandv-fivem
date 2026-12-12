@@ -1,0 +1,3 @@
+/* Phase 4 – Theme-Einstieg (ui/src/main.js). Reihenfolge: Variablen, Grundlagen, Fenster. */
+@import './tokens.css';
+@import './base.css';

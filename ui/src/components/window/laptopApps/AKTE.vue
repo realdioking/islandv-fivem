@@ -351,4 +351,5 @@ export default {
 </script>
 
 <style scoped src="../../../style/laptop_akte.css"></style>
+<style scoped src="../../../style/theme/gen/laptop_akte.css"></style>
 <style scoped src="../../../style/scrollbar_laptop.css"></style>

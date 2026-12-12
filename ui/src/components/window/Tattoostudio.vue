@@ -189,3 +189,4 @@
 </script>
 
 <style scoped src="../../style/tattoostudio.css"></style>
+<style scoped src="../../style/theme/gen/tattoostudio.css"></style>

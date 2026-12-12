@@ -147,3 +147,4 @@
 </script>
 
 <style scoped src="../../style/nativeUI.css"></style>
+<style scoped src="../../style/theme/gen/nativeUI.css"></style>

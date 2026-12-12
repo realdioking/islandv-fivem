@@ -314,4 +314,7 @@
 </script>
 
 <style scoped src="../../style/shop.css"></style>
+<style scoped src="../../style/theme/gen/shop.css"></style>
+<style scoped src="../../style/theme/windows/shop.css"></style>
 <style scoped src="../../style/scrollbar_inv.css"></style>
+<style scoped src="../../style/theme/gen/scrollbar_inv.css"></style>

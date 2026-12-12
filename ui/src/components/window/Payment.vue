@@ -78,5 +78,7 @@
 </script>
 
 <style scoped src="../../style/payment.css"></style>
+<style scoped src="../../style/theme/gen/payment.css"></style>
 <style src="../../style/ClothShop.css"></style>
+<style src="../../style/theme/gen/ClothShop.css"></style>
 <style scoped src="../../style/scrollbar_laptop.css"></style>

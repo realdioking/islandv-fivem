@@ -135,4 +135,6 @@
 </script>
 
 <style scoped src="../../style/oilpump.css"></style>
+<style scoped src="../../style/theme/gen/oilpump.css"></style>
 <style scoped src="../../style/scrollbar_garage.css"></style>
+<style scoped src="../../style/theme/gen/scrollbar_garage.css"></style>

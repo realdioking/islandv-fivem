@@ -180,3 +180,10 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 ## Betrieb
 - [ ] Backup alle 4 Stunden im Ordner `Backups`; nach 14 Tagen werden alte Backups ausgedünnt
 - [ ] Erster Login eines Altkontos: Passwort funktioniert, danach weiter mit demselben Passwort
+
+## Design Neu/Alt (Phase 4)
+- [ ] Handy → Einstellungen → Design: Neu/Alt/Standard schaltet sofort um; nach Relog bleibt die Wahl
+- [ ] `/design neu|alt|standard` mit Rückmeldung
+- [ ] Neu: Inventar, Shop, Garage, Geldautomat sehen modern aus; alle übrigen Fenster lesbar (Farben)
+- [ ] Alt: alles exakt wie bisher
+- [ ] Server-Standard im Einstellungs-Panel ändern: Spieler mit „Standard“ wechseln sofort

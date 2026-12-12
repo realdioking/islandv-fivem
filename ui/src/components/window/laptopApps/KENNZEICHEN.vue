@@ -69,4 +69,6 @@
 </script>
 
 <style scoped src="../../../style/laptop_lspd.css"></style>
+<style scoped src="../../../style/theme/gen/laptop_lspd.css"></style>
 <style scoped src="../../../style/laptop_kennzeichen.css"></style>
+<style scoped src="../../../style/theme/gen/laptop_kennzeichen.css"></style>

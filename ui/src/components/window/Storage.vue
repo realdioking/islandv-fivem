@@ -237,3 +237,4 @@
 </script>
 
 <style scoped src="../../style/house.css"></style>
+<style scoped src="../../style/theme/gen/house.css"></style>

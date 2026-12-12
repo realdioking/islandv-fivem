@@ -601,4 +601,6 @@
 </script>
 
 <style scoped src="../../style/ClothShop.css"></style>
+<style scoped src="../../style/theme/gen/ClothShop.css"></style>
 <style scoped src="../../style/scrollbar_inv.css"></style>
+<style scoped src="../../style/theme/gen/scrollbar_inv.css"></style>
