@@ -184,6 +184,7 @@ export async function handOver(p: IvPlayer, v: IvVehicle, minutes: number, now =
   preview.delete(v.id);
   previewColors.delete(v.id);
   despawnAndForget(v);
+  await v.flushStorage(); // Audit 12.12.2026: Behälter-Schreibvorgänge abschließen, bevor das Fahrzeug als eingeparkt gilt
   notify(p, 'red', 'Tuning', 'Das Fahrzeug wurde an den Tuner übergeben!');
   await db().execute('UPDATE `character_vehicles` SET `inGarage` = 1, `tuning` = 1 WHERE `id` = ?', [v.id]);
   await db().execute('INSERT INTO `vehicle_tuningtime` (`vehicleID`, `dateTime`) VALUES (?, ?)', [v.id, new Date(now.getTime() + minutes * 60_000)]);

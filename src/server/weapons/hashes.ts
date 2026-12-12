@@ -33,6 +33,36 @@ export function weaponName(hash: number): string | undefined {
   return byHash.get(hash | 0);
 }
 
+/**
+ * Audit 12.12.2026: GTA führt Munition je Munitionstyp (weapons.meta <AmmoInfo>), nicht je Waffe – Waffen eines
+ * Typs teilen einen Vorrat. Serverseitig gibt es kein GetPedAmmoTypeFromWeapon, daher statische Zuordnung.
+ * Nur sicher belegte Gruppen; nicht aufgeführte Waffen gelten als eigener Typ (Fehlzuordnung wäre ein falscher Abzug).
+ */
+const AMMO_GROUPS: Readonly<Record<string, readonly string[]>> = {
+  AMMO_PISTOL: [
+    'Pistol', 'Pistol_mk2', 'Combatpistol', 'Appistol', 'Pistol50', 'Snspistol', 'Snspistol_mk2', 'Heavypistol',
+    'Vintagepistol', 'Ceramicpistol', 'Revolver', 'Revolver_mk2', 'Doubleaction', 'Navyrevolver', 'Machinepistol',
+  ],
+  AMMO_SMG: ['Microsmg', 'Smg', 'Smg_mk2', 'Assaultsmg', 'Combatpdw', 'Minismg'],
+  AMMO_RIFLE: [
+    'Assaultrifle', 'Assaultrifle_mk2', 'Carbinerifle', 'Carbinerifle_mk2', 'Advancedrifle', 'Specialcarbine',
+    'Specialcarbine_mk2', 'Bullpuprifle', 'Bullpuprifle_mk2', 'Compactrifle', 'Militaryrifle', 'Heavyrifle',
+    'Tacticalrifle',
+  ],
+  AMMO_MG: ['Mg', 'Combatmg', 'Combatmg_mk2', 'Gusenberg'],
+  AMMO_SHOTGUN: [
+    'Pumpshotgun', 'Pumpshotgun_mk2', 'Sawnoffshotgun', 'Assaultshotgun', 'Bullpupshotgun', 'Heavyshotgun',
+    'Dbshotgun', 'Autoshotgun', 'Combatshotgun',
+  ],
+  AMMO_SNIPER: ['Sniperrifle', 'Heavysniper', 'Heavysniper_mk2', 'Marksmanrifle', 'Marksmanrifle_mk2', 'Precisionrifle'],
+};
+const AMMO_TYPE = new Map<string, string>(Object.entries(AMMO_GROUPS).flatMap(([t, ws]) => ws.map((w) => [w, t] as [string, string])));
+
+/** Munitionstyp einer Waffe (unbekannt → eigener Typ je Waffe) */
+export function ammoType(name: string): string {
+  return AMMO_TYPE.get(name) ?? `WEAPON:${name}`;
+}
+
 /** PlayerSwitchWeapon: verbotene Waffen (Bann, außer Adminlevel 8 bzw. 7) */
 export const FORBIDDEN_WEAPONS: ReadonlySet<string> = new Set([
   'Minigun', 'Rpg', 'Raycarbine', 'Rayminigun', 'Raypistol', 'Mg', 'Combatmg', 'Combatmg_mk2', 'Marksmanrifle_mk2',

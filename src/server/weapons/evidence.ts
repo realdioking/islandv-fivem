@@ -3,6 +3,7 @@ import { characterOf, characters, type Character } from '../character/character'
 import { db } from '../core/db';
 import { expectCallback, onClient, cancelCallback } from '../core/events';
 import { notify } from '../core/notify';
+import { every } from '../core/timers';
 import { isConnected, type Vec3 } from '../core/player';
 import { createWorldObject } from '../core/world-entities';
 import { refreshInventory } from '../inventory';
@@ -53,6 +54,15 @@ export function dropAmmunition(killerCharacterId: number, weaponHash: number, po
 }
 export function ammunitionDrops(): readonly AmmunitionDrop[] {
   return drops;
+}
+
+/** Audit 12.12.2026: Patronen-Props verfallen nach 60 min (Bestand: nie – Props und Einträge wuchsen unbegrenzt) */
+export const AMMUNITION_DROP_TTL_MS = 60 * 60_000;
+const DROP_CLEANUP_MS = 5 * 60_000;
+export function cleanupAmmunitionDrops(now = Date.now()): void {
+  for (let i = drops.length - 1; i >= 0; i--) {
+    if (now - drops[i]!.droppedAt.getTime() >= AMMUNITION_DROP_TTL_MS) removeDrop(i);
+  }
 }
 
 
@@ -199,6 +209,7 @@ export function pickUpAmmunition(c: Character): boolean {
 
 export function registerEvidence(): void {
   onPressE('ammunition', (_p, c) => pickUpAmmunition(c));
+  every('ammunitionDropCleanup', DROP_CLEANUP_MS, () => cleanupAmmunitionDrops()); // Audit 12.12.2026
   registerItemUse(ITEM_FINGERPRINT_KIT, (_p, c) => useFingerprintKit(c));
   registerItemUse(ITEM_PLASTIC_BAG, (_p, c) => usePlasticBag(c));
   registerItemUse(ITEM_AMMO_EVIDENCE, (_p, c) => useEvidence(c));

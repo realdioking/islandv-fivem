@@ -95,6 +95,8 @@ beforeAll(async () => {
   (await import('../src/server/inventory/catalog')).setItemCatalog([
     { itemID: 11, name: 'Assault Rifle', type_id: 3, value_one: 'Assaultrifle', value_two: '0' },
     { itemID: 13, name: 'Pistol', type_id: 3, value_one: 'Pistol', value_two: '0' },
+    { itemID: 15, name: 'Heavy Pistol', type_id: 3, value_one: 'Heavypistol', value_two: '0' },
+    { itemID: 19, name: 'Heavy Pistol Munition', type_id: 4, value_one: 'Heavypistol', value_two: '18', weight: 0.1 },
     { itemID: 17, name: 'Assault Rifle Munition', type_id: 4, value_one: 'Assaultrifle', value_two: '30', weight: 0.1 },
     { itemID: 21, name: 'Pistol Munition', type_id: 4, value_one: 'Pistol', value_two: '12', weight: 0.1 },
     { itemID: 36, name: 'Pumpshotgun Munition', type_id: 4, weight: 0.1 },
@@ -296,6 +298,41 @@ describe('Einpacken, Fallenlassen', () => {
     expect(a.weapons.has('Combatpistol')).toBe(true);
   });
 
+  it('Audit 12.12.2026: Munition je Munitionstyp – kein Dupe mit zwei Waffen desselben Typs', async () => {
+    // Pistol und Heavypistol teilen AMMO_PISTOL: Ped-Vorrat = 24 + 36 = 60
+    a.weapons.giveGun('Pistol', 24, false);
+    a.weapons.giveGun('Heavypistol', 36, false);
+    expect(a.weapons.typeAmmo('Pistol')).toBe(60);
+    // 40 Schuss mit der Pistole verschossen → Client meldet Typ-Vorrat 20
+    expect(a.weapons.reportAmmo('Pistol', 20)).toBe(40);
+    expect([a.weapons.ammo('Pistol'), a.weapons.ammo('Heavypistol')]).toEqual([0, 20]);
+    // Wechsel setzt den Typ-Vorrat (20), nicht den Stand einer einzelnen Waffe (vorher: Auffüllen)
+    hold(a, 'HEAVYPISTOL');
+    await fire(1, 'iv:weapon:switch', H('PISTOL'), H('HEAVYPISTOL'), 20, 20);
+    expect(pw(1).get(H('HEAVYPISTOL'))).toBe(20);
+    // Beide einpacken: zusammen nur 20 Schuss → 1 Magazin à 18 (vorher 2 + 2)
+    await W.packGun(a);
+    hold(a, 'PISTOL');
+    await W.packGun(a);
+    expect([a.inv.getItemAmount(19), a.inv.getItemAmount(21)]).toEqual([1, 0]);
+  });
+
+  it('Audit 12.12.2026: Einpacken setzt den Typ-Vorrat der übrigen Waffe auf deren Stand', async () => {
+    a.weapons.giveGun('Pistol', 24, false);
+    a.weapons.giveGun('Heavypistol', 36, false);
+    hold(a, 'PISTOL');
+    await W.packGun(a);
+    expect(pw(1).get(H('HEAVYPISTOL'))).toBe(36);
+    expect(a.inv.getItemAmount(21)).toBe(2);
+  });
+
+  it('Audit 12.12.2026: unterschiedliche Munitionstypen bleiben getrennt', () => {
+    a.weapons.giveGun('Pistol', 24, false);
+    a.weapons.giveGun('Assaultrifle', 90, false);
+    expect(a.weapons.reportAmmo('Pistol', 10)).toBe(14);
+    expect([a.weapons.ammo('Pistol'), a.weapons.ammo('Assaultrifle')]).toEqual([10, 90]);
+  });
+
   it('Fallenlassen entfernt die Waffe in der Hand, 2 s Sperre', async () => {
     a.weapons.giveGun('Pistol', 12, false);
     a.weapons.giveGun('Bat', 0, false);
@@ -489,6 +526,17 @@ describe('Beweismittel Munition (373/374/375)', () => {
     coords.set('1', [487.2, -984.4, 30.7]);
     await fire(1, 'inventory_useItem', 375);
     expect(to(1, 'ammo_evaluation_start')).toHaveLength(0);
+  });
+
+  it('Audit 12.12.2026: Patronen verfallen nach 60 min (Prop gelöscht)', async () => {
+    const E = await import('../src/server/weapons/evidence');
+    const start = E.ammunitionDrops().length;
+    const d = E.dropAmmunition(b.characterId, H('PISTOL'), { x: 50, y: 0, z: 1 });
+    E.cleanupAmmunitionDrops(Date.now() + E.AMMUNITION_DROP_TTL_MS - 1);
+    expect(E.ammunitionDrops()).toHaveLength(start + 1);
+    E.cleanupAmmunitionDrops(Date.now() + E.AMMUNITION_DROP_TTL_MS);
+    expect(E.ammunitionDrops()).toHaveLength(start);
+    expect(deleted).toContain(d.object);
   });
 
   it('Fingerabdruck-Kit nur für Staatsfraktionen, auf Person in 3 m', async () => {

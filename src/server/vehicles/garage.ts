@@ -4,6 +4,7 @@ import { playAnimation } from '../character/animation';
 import type { Queryable, Row } from '../core/db';
 import { db } from '../core/db';
 import { expectCallback, onClient } from '../core/events';
+import { hooks } from '../core/hooks';
 import { logTow } from '../core/gamelog';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
@@ -206,6 +207,24 @@ function freeSpawn(spawns: SpawnPoint[]): SpawnPoint | undefined {
   );
 }
 
+/**
+ * Audit 12.12.2026: evtl. noch vorhandene Kopie entfernen, deren Behälter-Schreibvorgänge abwarten, dann aus der DB
+ * spawnen. Fehler werden abgefangen (null), damit Aufrufer Zustand und Geld zurücksetzen können.
+ */
+async function respawnFromDb(vehId: number, spot: SpawnPoint): Promise<IvVehicle | null> {
+  try {
+    const old = vehicleById(vehId);
+    if (old) {
+      despawnAndForget(old);
+      await old.flushStorage();
+    }
+    return await spawnVehicleFromDb(db(), vehId, spot);
+  } catch (e) {
+    log.error(`Fahrzeug ${vehId} spawnen`, e);
+    return null;
+  }
+}
+
 async function takeOut(p: IvPlayer, vehId: number, spawns: SpawnPoint[]): Promise<boolean> {
   const spot = freeSpawn(spawns);
   if (!spot) {
@@ -215,11 +234,10 @@ async function takeOut(p: IvPlayer, vehId: number, spawns: SpawnPoint[]): Promis
   // isParked + UPDATE in einem Schritt: verhindert doppeltes Ausparken (Doppelklick, zwei Spieler)
   const res = await db().execute('UPDATE `character_vehicles` SET `inGarage` = 0, `x` = ?, `y` = ?, `z` = ?, `r` = ? WHERE `id` = ? AND `inGarage` = 1 AND `towed` = 0', [spot.x, spot.y, spot.z, spot.r, vehId]);
   if (res.affectedRows !== 1) return false;
-  const old = vehicleById(vehId);
-  if (old) despawnAndForget(old);
-  const v = await spawnVehicleFromDb(db(), vehId, spot);
+  // Audit 12.12.2026: Fehler beim Laden/Spawnen abfangen und den Garagenzustand zurücksetzen
+  const v = await respawnFromDb(vehId, spot);
   if (!v) {
-    await db().execute('UPDATE `character_vehicles` SET `inGarage` = 1 WHERE `id` = ?', [vehId]);
+    await db().execute('UPDATE `character_vehicles` SET `inGarage` = 1 WHERE `id` = ?', [vehId]).catch((e) => log.error(`Ausparken ${vehId}: Zurücksetzen`, e));
     notify(p, 'red', 'Garage', 'Das Fahrzeug konnte nicht ausgeparkt werden!');
     return false;
   }
@@ -238,6 +256,8 @@ export async function getVehicle(p: IvPlayer, c: Character, garageId: number, ve
 export async function park(p: IvPlayer, v: IvVehicle, garageId: number): Promise<void> {
   await Promise.all([v.saveSync(), v.savePosition(false), v.saveStats()]).catch((e) => log.error(`Fahrzeug ${v.id} speichern`, e));
   despawnAndForget(v);
+  // Audit 12.12.2026: Behälter-Schreibvorgänge abschließen, bevor das Fahrzeug als eingeparkt gilt (Ausparken lädt neu)
+  await v.flushStorage();
   await db().execute('UPDATE `character_vehicles` SET `inGarage` = 1, `garageID` = ? WHERE `id` = ?', [garageId, v.id]);
   notify(p, 'green', 'Garage', 'Das Fahrzeug wurde eingeparkt!');
 }
@@ -352,6 +372,7 @@ export function tow(p: IvPlayer, c: Character, v: IvVehicle): void {
         if (c.dead || !vehicleById(v.id) || !v.exists()) return;
         await Promise.all([v.saveSync(), v.savePosition(false), v.saveStats()]);
         despawnAndForget(v);
+        await v.flushStorage(); // Audit 12.12.2026: Behälter-Schreibvorgänge vor towed = 1 abschließen
         notify(p, 'red', 'Garage', 'Das Fahrzeug wurde abgeschleppt!');
         if (v.sender) {
           v.sender = false;
@@ -413,9 +434,17 @@ export async function freeTowed(p: IvPlayer, c: Character, vehId: number): Promi
     c.handTransaction('Verwahrstelle: Erstattung', TOW_PRICE);
     return;
   }
-  const old = vehicleById(vehId);
-  if (old) despawnAndForget(old);
-  await spawnVehicleFromDb(db(), vehId, spot);
+  // Audit 12.12.2026: Spawn-Fehler absichern – Fahrzeug zurück in die Verwahrstelle, Geld erstatten
+  const v = await respawnFromDb(vehId, spot);
+  if (!v) {
+    await db()
+      .execute('UPDATE `character_vehicles` SET `inGarage` = 1, `towed` = 1 WHERE `id` = ?', [vehId])
+      .catch((e) => log.error(`Verwahrstelle ${vehId}: Zurücksetzen`, e));
+    c.handTransaction('Verwahrstelle: Erstattung', TOW_PRICE);
+    notify(p, 'red', 'Verwahrstelle', 'Das Auto konnte nicht abgeholt werden!');
+    p.triggerEvent('window_close', 'NativeUI');
+    return;
+  }
   await fractionBankTransaction(TOW_FRACTION, TOW_FRACTION_SHARE).catch((e) => log.error('Verwahrstelle: Fraktionsanteil', e));
   notify(p, 'green', 'Verwahrstelle', 'Du hast dein Auto abgeholt!');
   p.triggerEvent('player_freeze', false);
@@ -437,6 +466,11 @@ export function impoundSpawns(impound: Vec3): SpawnPoint[] {
 }
 
 export function registerGarages(): void {
+  // Audit 12.12.2026: geöffnete Garage beim Verlassen vergessen (Map wuchs sonst unbegrenzt)
+  hooks.playerLeaving.add('garage', (p) => {
+    const c = characterOf(p);
+    if (c) openGarage.delete(c.accountId);
+  });
   onPressE('garage', async (p, c) => {
     for (const g of garages.values()) {
       if (p.distanceTo(g) > OPEN_RANGE) continue;

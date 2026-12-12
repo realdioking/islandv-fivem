@@ -27,6 +27,26 @@ const BURN_SPOTS = [
 ];
 const BURN_MS = 10 * 60_000;
 
+/**
+ * Audit 12.12.2026: laufende Verbrennungen je Fahrzeug. Mehrfachauslösung ist gesperrt; verbrannt wird nur, was beim
+ * Start im Kofferraum lag (später Eingelegtes bleibt), und nur, wenn das Fahrzeug noch dasselbe ist (nicht
+ * eingeparkt/neu geladen – sonst löschte der Timer den Kofferraum einer neuen Instanz bzw. eines alten Objekts).
+ */
+const burning = new Map<number, ReturnType<typeof setTimeout>>();
+export function startBurn(v: IvVehicle, ms = BURN_MS): boolean {
+  if (burning.has(v.id)) return false;
+  const snapshot = v.trunk.list();
+  burning.set(
+    v.id,
+    setTimeout(() => {
+      burning.delete(v.id);
+      if (vehicleById(v.id) !== v) return;
+      for (const [itemId, amount] of snapshot) v.trunk.take(itemId, amount);
+    }, ms),
+  );
+  return true;
+}
+
 function nearVehicle(p: IvPlayer, vehId: number): IvVehicle | undefined {
   const v = vehicleById(vehId);
   if (!v || !v.exists()) return undefined;
@@ -184,8 +204,11 @@ export function registerVehicleMenu(): void {
     if (!cur?.v || !BURN_VEHICLES.has(cur.v.id)) return;
     if (![2, 3, 6].includes(c.fractionId) || !BURN_SPOTS.some((s) => p.distanceTo(s) <= 5)) return;
     const v = cur.v;
+    if (!startBurn(v)) {
+      notify(p, 'red', 'Fahrzeuginformation', 'Der Inhalt wird bereits verbrannt!');
+      return;
+    }
     notify(p, 'green', 'Fahrzeuginformation', 'Der Inhalt wird nun verbrannt!');
     notify(p, 'green', 'Fahrzeuginformation', 'Dauer: 10 Minuten');
-    setTimeout(() => v.trunk.clear(), BURN_MS);
   }));
 }

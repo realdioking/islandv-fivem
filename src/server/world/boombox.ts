@@ -1,5 +1,6 @@
 import { characterOf, type Character } from '../character/character';
 import { onClient } from '../core/events';
+import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
@@ -129,6 +130,14 @@ export function pressEBoombox(p: IvPlayer, c: Character): boolean {
 
 export function registerBoombox(): void {
   registerItemUse(BOOMBOX_ITEM, useBoombox);
+  // Audit 12.12.2026: beim Verlassen Objekt löschen und Eintrag entfernen (Bestand: Boombox blieb verwaist stehen)
+  hooks.playerLeaving.add('boombox', (p) => {
+    const c = characterOf(p);
+    const b = c && boomboxes.get(c.characterId);
+    if (!b) return;
+    deleteBox(b);
+    boomboxes.delete(c.characterId);
+  });
   onPressE('boombox', pressEBoombox);
   const withBox =
     (fn: (b: Boombox, p: IvPlayer) => void) =>

@@ -18,7 +18,7 @@ import { registerTuning } from './tuning';
 import { registerKeys } from './keys';
 import { registerSpeedCameras } from './speedcam';
 import { registerGarages } from './garage';
-import { registerVehicleMenu } from './menu';
+import { registerVehicleMenu, setTrunk } from './menu';
 import { registerVehicleStorage } from './storage';
 import { allVehicles, type IvVehicle, vehicleByEntity } from './vehicle';
 
@@ -108,7 +108,8 @@ export async function pollSeats(): Promise<void> {
     const prev = seats.get(c.accountId);
     if (prev && prev.entity !== ent) {
       seats.delete(c.accountId);
-      await onExit(c, prev.entity, prev.driver);
+      // Audit 12.12.2026: nicht awaiten – ein langsames Speichern hielt sonst die Sitzabfrage aller Spieler auf
+      void onExit(c, prev.entity, prev.driver).catch((e) => log.error('Aussteigen', e));
     }
     if (ent !== 0 && (!prev || prev.entity !== ent)) {
       const driver = GetPedInVehicleSeat(ent, -1) === ped;
@@ -173,7 +174,7 @@ export function lockKey(p: IvPlayer, c: Character): boolean {
     if (!best) return false;
     // Bestand: außen ohne Speichern in der DB
     best.setLocked(!best.locked, false);
-    best.trunkOpen = false;
+    setTrunk(best, false); // Audit 12.12.2026: auch den State Bag schließen (sonst bleibt die Klappe sichtbar offen)
     notify(p, 'yellow', 'Fahrzeug', `Das Fahrzeug wurde ${best.locked ? 'abgeschlossen' : 'aufgeschlossen'}!`);
     return true;
   }
@@ -183,7 +184,7 @@ export function lockKey(p: IvPlayer, c: Character): boolean {
   const access = canUseInside(c, v);
   if (access) {
     v.setLocked(!v.locked, true);
-    if (v.locked) v.trunkOpen = false;
+    if (v.locked) setTrunk(v, false); // Audit 12.12.2026: State Bag mitsetzen
     notify(p, 'yellow', 'Fahrzeuginformation', `Das Fahrzeug wurde ${v.locked ? 'Abgeschlossen' : 'Aufgeschlossen'}!`);
   }
   p.triggerEvent('vehicleGui_changeDoor', v.locked);

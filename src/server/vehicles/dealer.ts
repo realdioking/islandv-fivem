@@ -314,23 +314,40 @@ export async function buyPrivate(p: IvPlayer, c: Character, shopId: number, vehI
   const price = Number(row?.price ?? o.price);
   const voucher = VOUCHERS.find(([item]) => c.inv.hasItem(item));
   const buyPrice = voucher ? price - price * voucher[1] : price;
-  requestPayment(c, 'Fahrzeughändler', `Fahrzeugkauf (VehicleID: ${vehId})`, buyPrice, async (cc) => {
-    // Erneut prüfen: Zahlungsfenster kann lange offen sein (Limit, Doppelkauf)
-    if (o.limit !== -1 && o.limit <= (await soldCount(vehId))) throw new Error('ausverkauft');
-    if (await exists('SELECT `id` FROM `character_vehicles` WHERE `vehicleID` = ? AND `ownerCharacterID` = ?', [vehId, cc.characterId])) throw new Error('bereits im Besitz');
-    // BUG-54: Gutschein erst nach der Zahlung abgezogen – wer ihn vorher ablegte, behielt Rabatt und Gutschein.
-    // Audit 12.12.2026: und erst nach den Prüfungen oben (vorher war er bei „ausverkauft“ weg)
-    if (voucher) {
-      if (!cc.inv.hasItem(voucher[0])) throw new Error('Gutschein nicht mehr vorhanden');
-      cc.inv.takeItem(voucher[0], 1);
-    }
-    notify(cc.player, 'green', 'Autohaus', `Du hast das Auto für ${buyPrice}$ gekauft!`);
-    await creditDealer(d, price);
-    await db().execute(
-      "INSERT INTO `character_vehicles` (`vehicleID`, `ownerCharacterID`, `numberPlate`, `x`, `y`, `z`, `r`, `inGarage`, `garageID`, `towed`, `tuning`) VALUES (?, ?, '', 0, 0, 0, 0, 1, ?, 0, 0)",
-      [vehId, cc.characterId, newCarGarage(o)],
-    );
-  });
+  requestPayment(c, 'Fahrzeughändler', `Fahrzeugkauf (VehicleID: ${vehId})`, buyPrice, (cc) =>
+    // Audit 12.12.2026: Sperre je Charakter+Modell und je limitiertem Modell – zwischen Prüfung und INSERT liegen awaits
+    withPurchaseLocks([`char:${cc.characterId}:${vehId}`, ...(o.limit !== -1 ? [`limited:${vehId}`] : [])], async () => {
+      // Erneut prüfen: Zahlungsfenster kann lange offen sein (Limit, Doppelkauf)
+      if (o.limit !== -1 && o.limit <= (await soldCount(vehId))) throw new Error('ausverkauft');
+      if (await exists('SELECT `id` FROM `character_vehicles` WHERE `vehicleID` = ? AND `ownerCharacterID` = ?', [vehId, cc.characterId])) throw new Error('bereits im Besitz');
+      // BUG-54: Gutschein erst nach der Zahlung abgezogen – wer ihn vorher ablegte, behielt Rabatt und Gutschein.
+      // Audit 12.12.2026: und erst nach den Prüfungen oben (vorher war er bei „ausverkauft“ weg)
+      if (voucher) {
+        if (!cc.inv.hasItem(voucher[0])) throw new Error('Gutschein nicht mehr vorhanden');
+        cc.inv.takeItem(voucher[0], 1);
+      }
+      notify(cc.player, 'green', 'Autohaus', `Du hast das Auto für ${buyPrice}$ gekauft!`);
+      await creditDealer(d, price);
+      await db().execute(
+        "INSERT INTO `character_vehicles` (`vehicleID`, `ownerCharacterID`, `numberPlate`, `x`, `y`, `z`, `r`, `inGarage`, `garageID`, `towed`, `tuning`) VALUES (?, ?, '', 0, 0, 0, 0, 1, ?, 0, 0)",
+        [vehId, cc.characterId, newCarGarage(o)],
+      );
+  }));
+}
+
+/**
+ * Audit 12.12.2026: laufende Fahrzeugkäufe (privat je Charakter+Modell, limitierte Modelle je Modell – auch
+ * Unternehmenskäufe). Gleichzeitige Käufe werden abgewiesen; bei privaten Käufen erstattet requestPayment.
+ */
+const purchaseLocks = new Set<string>();
+export async function withPurchaseLocks<T>(keys: string[], fn: () => Promise<T>): Promise<T> {
+  if (keys.some((k) => purchaseLocks.has(k))) throw new Error('Kauf läuft bereits');
+  for (const k of keys) purchaseLocks.add(k);
+  try {
+    return await fn();
+  } finally {
+    for (const k of keys) purchaseLocks.delete(k);
+  }
 }
 
 /* ---------- Kauf für die Fraktion ---------- */
@@ -382,11 +399,21 @@ const businessBuying = new Set<string>();
 export async function buyBusiness(p: IvPlayer, c: Character, shopId: number, vehId: number): Promise<void> {
   const lockKey = `${await managedBusiness(c)}:${vehId}`;
   if (businessBuying.has(lockKey)) return;
+  // Audit 12.12.2026: limitierte Modelle zusätzlich je Modell sperren (gemeinsam mit Privatkäufen, Überverkauf)
+  const d = sessionDealer(p, c, shopId);
+  const o = d && offerOf(d, vehId);
+  const limitedKey = o && o.limit !== -1 ? `limited:${vehId}` : null;
+  if (limitedKey && purchaseLocks.has(limitedKey)) {
+    notify(p, 'red', 'Fahrzeughandel', 'Dieses Fahrzeug wird gerade gekauft – versuche es gleich erneut.');
+    return;
+  }
   businessBuying.add(lockKey);
+  if (limitedKey) purchaseLocks.add(limitedKey);
   try {
     await buyBusinessLocked(p, c, shopId, vehId);
   } finally {
     businessBuying.delete(lockKey);
+    if (limitedKey) purchaseLocks.delete(limitedKey);
   }
 }
 
@@ -487,6 +514,14 @@ export async function startTestDrive(p: IvPlayer, c: Character, vehId: number): 
   }
   const returnPos = p.position;
   const bucket = TEST_DRIVE.bucketBase + c.accountId;
+  // Audit 12.12.2026: erst spawnen und prüfen, dann abbuchen (vorher: Geld weg, auch wenn kein Fahrzeug entstand)
+  const { x, y, z } = TEST_DRIVE.spawn;
+  const veh = CreateVehicleServerSetter(GetHashKey(model), spawnType(model, 0), x, y, z, TEST_DRIVE.heading);
+  if (!veh || !DoesEntityExist(veh)) {
+    c.inVehicleTest = false;
+    notify(p, 'red', 'Probefahrt', 'Das Fahrzeug für die Probefahrt konnte nicht erzeugt werden.');
+    return;
+  }
   c.bankTransaction('Probefahrt', -TEST_DRIVE.price);
   deletePreview(c);
   showrooms.delete(c.accountId);
@@ -497,8 +532,6 @@ export async function startTestDrive(p: IvPlayer, c: Character, vehId: number): 
   p.triggerEvent('window_close', 'Vehicleshop');
   p.triggerEvent('mouse_set', false);
   p.triggerEvent('carshop_destroy');
-  const { x, y, z } = TEST_DRIVE.spawn;
-  const veh = CreateVehicleServerSetter(GetHashKey(model), spawnType(model, 0), x, y, z, TEST_DRIVE.heading);
   SetEntityRoutingBucket(veh, bucket);
   SetVehicleColours(veh, 111, 111);
   SetVehicleNumberPlateText(veh, 'PROBE');

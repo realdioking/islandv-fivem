@@ -112,11 +112,13 @@ export async function onWeaponSwitch(c: Character, oldName: string | undefined, 
   void oldName; // Munition der alten Waffe kommt über iv:weapon:ammo
   if (newAmmo !== null && c.weapons.reportAmmo(newName, newAmmo) === 'cheat') {
     // Phase 1b: statt Systembann eindeutige Erkennung im Stufenmodell; Munition auf den Serverstand zurück
-    SetPedAmmo(p.ped, weaponHash(newName), c.weapons.ammo(newName));
-    await detect(c, 'ammo', 'hard', `${newName}: Client ${newAmmo} / Server ${c.weapons.ammo(newName)}`);
+    // Audit 12.12.2026: der Ped-Vorrat gilt je Munitionstyp → Summe aller Waffen dieses Typs setzen
+    SetPedAmmo(p.ped, weaponHash(newName), c.weapons.typeAmmo(newName));
+    await detect(c, 'ammo', 'hard', `${newName}: Client ${newAmmo} / Server ${c.weapons.typeAmmo(newName)}`);
     return;
   }
-  if (!c.fracFight) SetPedAmmo(p.ped, weaponHash(newName), c.weapons.ammo(newName));
+  // Audit 12.12.2026: Typ-Vorrat statt Stand dieser einen Waffe (sonst Auffüllen des geteilten Vorrats beim Wechsel)
+  if (!c.fracFight) SetPedAmmo(p.ped, weaponHash(newName), c.weapons.typeAmmo(newName));
   p.triggerEvent('switch_weapon', !MELEE_WEAPONS.has(newName));
 }
 
@@ -202,15 +204,18 @@ export async function removeGuns(c: Character, target: Character, random: () => 
       return;
     }
     if (c.fracRank < 3) return;
-    for (const [weapon, item, below30] of CONFISCATE) {
-      if (!target.weapons.has(weapon) || (below30 && target.fractionId >= 30)) continue;
+    // Audit 12.12.2026: erst Liste bilden und Waffen entfernen, dann ins Lager – sonst könnten parallele
+    // Aufrufe während der awaits dieselben Waffen mehrfach einlagern
+    const seized = CONFISCATE.filter(([weapon, , below30]) => target.weapons.has(weapon) && !(below30 && target.fractionId >= 30));
+    await target.weapons.removeAll(db());
+    for (const [, item] of seized) {
       // Random.Next(1, 100) liefert 1–99; > 50 → 49 von 99 Fällen
       if (Math.floor(random() * 99) + 1 > 50) await addFractionItem(2, item, 1);
     }
   } else if (c.fractionId >= 11) {
     if (!STATE_FRACTIONS.includes(target.fractionId)) return;
+    await target.weapons.removeAll(db());
   } else return;
-  await target.weapons.removeAll(db());
   notify(p, 'green', 'Waffen', 'Die Waffen wurden entfernt!');
   notify(target.player, 'red', 'Waffen', 'Deine Waffen wurden beschlagnahmt!');
 }

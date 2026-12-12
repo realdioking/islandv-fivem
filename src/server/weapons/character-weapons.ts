@@ -1,7 +1,7 @@
 import type { Character } from '../character/character';
 import type { Queryable } from '../core/db';
 import { createLogger } from '../core/logger';
-import { weaponHash } from './hashes';
+import { ammoType, weaponHash } from './hashes';
 
 const log = createLogger('weapons');
 
@@ -62,6 +62,25 @@ export class CharacterWeapons {
     return this.active.get(name)?.ammo ?? 0;
   }
 
+  /** Audit 12.12.2026: aktive Waffen desselben Munitionstyps (teilen in GTA einen Vorrat) */
+  private sameType(name: string): [string, WeaponEntry][] {
+    const t = ammoType(name);
+    return [...this.active].filter(([n]) => ammoType(n) === t);
+  }
+
+  /** Audit 12.12.2026: Vorrat des Munitionstyps = Summe aller aktiven Waffen dieses Typs (so steht er auch am Ped) */
+  typeAmmo(name: string): number {
+    let sum = 0;
+    for (const [, w] of this.sameType(name)) sum += Math.max(0, w.ammo);
+    return sum;
+  }
+
+  /** Audit 12.12.2026: Typ-Vorrat am Ped auf den Serverstand setzen (über eine noch vorhandene Waffe des Typs) */
+  syncTypeAmmo(name: string): void {
+    const holder = this.active.has(name) ? name : this.sameType(name)[0]?.[0];
+    if (holder) SetPedAmmo(this.ped, weaponHash(holder), this.typeAmmo(holder));
+  }
+
   /** giveWeapons: alle aktiven Waffen an den Ped, dann unbewaffnet in der Hand */
   giveAll(): void {
     for (const [name, w] of this.active) GiveWeaponToPed(this.ped, weaponHash(name), w.ammo, false, false);
@@ -77,13 +96,12 @@ export class CharacterWeapons {
   /** giveGun(weapon, ammo, add) */
   giveGun(name: string, ammo: number, add: boolean): void {
     const w = this.active.get(name);
-    const hash = weaponHash(name);
     if (!w) {
       this.active.set(name, { ammo });
-      GiveWeaponToPed(this.ped, hash, ammo, false, false);
+      GiveWeaponToPed(this.ped, weaponHash(name), ammo, false, false);
     } else {
       w.ammo = add ? w.ammo + ammo : ammo;
-      SetPedAmmo(this.ped, hash, w.ammo);
+      this.syncTypeAmmo(name); // Audit 12.12.2026: Typ-Vorrat statt nur dieser Waffe
     }
     this.dirty = true;
   }
@@ -93,7 +111,7 @@ export class CharacterWeapons {
     const w = this.active.get(name);
     if (!w) return;
     w.ammo += ammo;
-    SetPedAmmo(this.ped, weaponHash(name), w.ammo);
+    this.syncTypeAmmo(name); // Audit 12.12.2026: Typ-Vorrat statt nur dieser Waffe
     this.dirty = true;
   }
 
@@ -105,6 +123,8 @@ export class CharacterWeapons {
     this.active.delete(name);
     this.sets[this.currentKind()].delete(name);
     if (instantRemove) RemoveWeaponFromPed(this.ped, weaponHash(name));
+    // Audit 12.12.2026: der Typ-Vorrat am Ped enthielte sonst noch die Munition der entfernten Waffe
+    this.syncTypeAmmo(name);
     const [d, sd] = KIND_FLAGS[this.currentKind()];
     await q.execute('DELETE FROM `character_weapons` WHERE `character_id` = ? AND `weaponHash` = ? AND `isDuty` = ? AND `isSpecialDuty` = ?', [this.c.characterId, name, d, sd]);
   }
@@ -122,18 +142,28 @@ export class CharacterWeapons {
   /**
    * Munitionsmeldung des Clients. Steigt der Wert über den Server-Stand + 50, ist das Manipulation (Bestand: Bann);
    * sonst gilt der kleinere Wert. Rückgabe: 'cheat' oder die Zahl verbrauchter Schüsse.
+   * Audit 12.12.2026: Der Client meldet GetAmmoInPedWeapon = Vorrat des Munitionstyps. Verglichen wird mit der Summe
+   * aller Waffen dieses Typs; der Abzug trifft zuerst die gemeldete Waffe, dann die übrigen des Typs (vorher: mit
+   * Waffe A schießen, Waffe B behielt ihren Stand → doppelte Magazine beim Einpacken).
    */
   reportAmmo(name: string, clientAmmo: number): number | 'cheat' {
     const w = this.active.get(name);
     if (!w || this.c.fracFight || this.c.inPaintball) return 0;
-    // Audit 12.12.2026: GTA führt Munition je Munitionstyp (alle Pistolen teilen einen Vorrat). Wechsel von einer
-    // Waffe mit viel Munition auf eine mit wenig ist daher kein Cheat – Grenze ist der Gesamtvorrat aller Waffen.
+    const typePool = this.typeAmmo(name);
+    // Cheat-Grenze bewusst großzügig über alle Waffen (die statische Typ-Zuordnung ist nicht vollständig)
     let pool = 0;
     for (const x of this.active.values()) pool += Math.max(0, x.ammo);
-    if (w.ammo > 0 && clientAmmo > pool + 50) return 'cheat';
-    if (clientAmmo >= w.ammo) return 0;
-    const shot = w.ammo - clientAmmo;
-    w.ammo = clientAmmo;
+    if (typePool > 0 && clientAmmo > pool + 50) return 'cheat';
+    if (clientAmmo >= typePool) return 0;
+    const shot = typePool - clientAmmo;
+    let rest = shot;
+    const order = [w, ...this.sameType(name).filter(([n]) => n !== name).map(([, x]) => x)];
+    for (const x of order) {
+      const take = Math.min(Math.max(0, x.ammo), rest);
+      x.ammo -= take;
+      rest -= take;
+      if (rest <= 0) break;
+    }
     bulletCounter.value += shot;
     this.dirty = true;
     return shot;

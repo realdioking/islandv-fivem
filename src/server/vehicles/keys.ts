@@ -2,6 +2,7 @@ import { arg } from '../../shared/validation';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
+import { hooks } from '../core/hooks';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { vehicleById } from './vehicle';
@@ -108,6 +109,11 @@ export async function dropKey(p: IvPlayer, c: Character, window: Window, id: num
 }
 
 export function registerKeys(): void {
+  // Audit 12.12.2026: Schlüssel-Ziel beim Verlassen vergessen (Map wuchs sonst unbegrenzt)
+  hooks.playerLeaving.add('vehicleKeys', (p) => {
+    const c = characterOf(p);
+    if (c) targets.delete(c.accountId);
+  });
   onClient('menu_ped_giveKey', [arg.optional(arg.int(), 0)] as const, async (p, accId: number) => {
     const c = characterOf(p);
     if (c) await openKeyWindow(p, c, true, accId);

@@ -15,6 +15,7 @@ const leftVehicle: number[] = [];
 let nextVeh = 1000;
 const deleted = new Set<number>();
 let listRows: Row[] = [];
+let keyRows: Row[] = [];
 let towedRows: Row[] = [];
 let atomicOk = true;
 let bikeEnt = -1;
@@ -101,6 +102,7 @@ let detailRows: Row[] = [];
 const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> } = {
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     if (sql.includes('`inGarage` = 0')) return vehicleRows as T[];
+    if (sql.includes('FROM `vehicle_key` WHERE')) return keyRows as T[];
     if (sql.includes('AS typeId')) return detailRows.filter((r) => r.id === params[0]) as T[];
     if (sql.includes('AS n FROM `character_vehicles` WHERE `vehicleID`')) return [{ n: dq.sold }] as unknown as T[];
     if (sql.includes('SELECT `price` FROM `vehicles`')) return [{ price: 10000 }] as unknown as T[];
@@ -233,6 +235,12 @@ describe('Laden und Ausparken', () => {
     expect(st.engine).toBe(false);
     expect(st.window0).toBe(3);
     expect(VV.vehicleByEntity(v.entity)).toBe(v);
+  });
+  it('Audit 12.12.2026: Schlüssel werden für Privatfahrzeuge geladen (fractionID ist unsigned)', async () => {
+    keyRows = [{ characterID: 200 }];
+    const v = await spawn({ fractionID: 0 });
+    keyRows = [];
+    expect(v.keys.has(200)).toBe(true);
   });
   it('Tempolimit aus vehicles.speedcap (Hex-Hash)', async () => {
     vehicleRows = [];
@@ -429,6 +437,36 @@ describe('Fahrzeug-X-Menü (SEC-42)', () => {
     await call('menu_veh_openCar', 1, 7);
     expect(v.trunkOpen).toBe(false);
   });
+  it('Audit 12.12.2026: L außen schließt den Kofferraum auch im State Bag', async () => {
+    const v = await spawn({ x: 11, y: 0, z: 30 });
+    v.setLocked(false, false);
+    (await import('../src/server/vehicles/menu')).setTrunk(v, true);
+    expect(V.lockKey(a.player, a)).toBe(true);
+    expect(v.trunkOpen).toBe(false);
+    expect(states.get(v.entity)!.trunkOpen).toBe(false);
+  });
+  it('Audit 12.12.2026: Asservaten-Verbrennung einmal je Fahrzeug, nur der Inhalt beim Start', async () => {
+    vi.useFakeTimers();
+    try {
+      const M = await import('../src/server/vehicles/menu');
+      const v = await spawn({ id: 262 });
+      v.trunk.add(20, 3);
+      expect(M.startBurn(v, 1000)).toBe(true);
+      expect(M.startBurn(v, 1000)).toBe(false);
+      v.trunk.add(20, 2);
+      v.trunk.add(106, 1);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect([v.trunk.amount(20), v.trunk.amount(106)]).toEqual([2, 1]);
+      // neu geladene Instanz: der Timer der alten greift nicht
+      expect(M.startBurn(v, 1000)).toBe(true);
+      const v2 = await spawn({ id: 262 });
+      v2.trunk.add(20, 5);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(v2.trunk.amount(20)).toBe(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('Rauswerfen nur nach dem Menü und nur als Fahrer', async () => {
     const v = await spawn();
     seat(1, v.entity, -1);
@@ -509,6 +547,23 @@ describe('Garagen (VEH-02)', () => {
     atomicOk = true;
     coords.set(1, [30, 0, 30]);
     expect(await G.getVehicle(a.player, a, 5, 7)).toBe(false); // zu weit weg
+  });
+  it('Audit 12.12.2026: Fehler beim Spawnen → inGarage zurück, kein Fahrzeug', async () => {
+    listRows = [{ id: 7, numberPlate: 'IV 7', note: '', displayName: 'Sultan' }];
+    detailRows = [row({ id: 7 })];
+    await G.openGarageWindow(a.player, a, 5);
+    const orig = g.CreateVehicleServerSetter;
+    g.CreateVehicleServerSetter = () => {
+      throw new Error('kaputt');
+    };
+    try {
+      expect(await G.getVehicle(a.player, a, 5, 7)).toBe(false);
+    } finally {
+      g.CreateVehicleServerSetter = orig;
+    }
+    expect(VV.vehicleById(7)).toBeUndefined();
+    expect(executed.at(-1)!.sql).toContain('SET `inGarage` = 1 WHERE');
+    expect(notes(1).at(-1)!.text).toBe('Das Fahrzeug konnte nicht ausgeparkt werden!');
   });
   it('kein freier Stellplatz', async () => {
     listRows = [{ id: 7, numberPlate: 'IV 7', note: '', displayName: 'Sultan' }];
@@ -601,6 +656,25 @@ describe('Garagen (VEH-02)', () => {
       expect(a.moneyHand).toBe(1000);
       expect(VV.vehicleById(7)).toBeDefined();
       expect(executed.find((e) => e.sql.includes('UPDATE \`fraction\`'))!.params).toEqual([500, 4]);
+    });
+    it('Audit 12.12.2026: Freikaufen mit Spawn-Fehler → Geld zurück, wieder abgeschleppt', async () => {
+      coords.set(1, [-351.81357, -56.9197, 54.42265]);
+      G.setGarages([{ ...pub, x: -340, y: -50, spawns: [{ x: -330, y: -70, z: 54, r: 0 }] }]);
+      towedRows = [{ id: 7, numberPlate: 'IV 7', displayName: 'Sultan' }];
+      detailRows = [row({ id: 7 })];
+      a.moneyHand = 6000;
+      const orig = g.CreateVehicleServerSetter;
+      g.CreateVehicleServerSetter = () => 0;
+      try {
+        await G.freeTowed(a.player, a, 7);
+      } finally {
+        g.CreateVehicleServerSetter = orig;
+      }
+      expect(a.moneyHand).toBe(6000);
+      expect(VV.vehicleById(7)).toBeUndefined();
+      expect(executed.some((e) => e.sql.includes('SET \`inGarage\` = 1, \`towed\` = 1 WHERE'))).toBe(true);
+      expect(executed.some((e) => e.sql.includes('UPDATE \`fraction\`'))).toBe(false);
+      expect(notes(1).at(-1)!.text).toBe('Das Auto konnte nicht abgeholt werden!');
     });
   });
 });
@@ -708,6 +782,37 @@ describe('Autohaus (VEH-03)', () => {
     expect(ins.params).toEqual([7, 6, 9]);
     expect(to(1, 'carshop_destroy')).toHaveLength(1);
     expect(buckets.get(1)).toBe(0);
+    a.businessId = 0;
+    a.inBusiness = false;
+  });
+  it('Audit 12.12.2026: Probefahrt – Fahrzeug nicht erzeugt → nichts abgebucht', async () => {
+    await open();
+    const orig = g.CreateVehicleServerSetter;
+    g.CreateVehicleServerSetter = () => 0;
+    try {
+      await D.startTestDrive(a.player, a, 7);
+    } finally {
+      g.CreateVehicleServerSetter = orig;
+    }
+    expect(a.moneyBank).toBe(20000);
+    expect(a.inVehicleTest).toBe(false);
+    expect(notes(1).at(-1)!.text).toBe('Das Fahrzeug für die Probefahrt konnte nicht erzeugt werden.');
+  });
+  it('Audit 12.12.2026: Kaufsperre je Schlüssel – gleichzeitiger Kauf wird abgewiesen', async () => {
+    let release!: () => void;
+    const first = D.withPurchaseLocks(['limited:8'], () => new Promise<void>((r) => (release = r)));
+    await expect(D.withPurchaseLocks(['char:100:8', 'limited:8'], async () => 1)).rejects.toThrow('Kauf läuft bereits');
+    // Unternehmenskauf desselben limitierten Modells wartet nicht, sondern wird abgewiesen
+    a.businessId = 9;
+    a.inBusiness = true;
+    dq.member = [{ businessID: 9 }];
+    dq.biz = [{ money: 50000 }];
+    await open();
+    await D.buyBusiness(a.player, a, 3, 8);
+    expect(notes(1).at(-1)!.text).toBe('Dieses Fahrzeug wird gerade gekauft – versuche es gleich erneut.');
+    release();
+    await first;
+    expect(await D.withPurchaseLocks(['char:100:8', 'limited:8'], async () => 1)).toBe(1);
     a.businessId = 0;
     a.inBusiness = false;
   });

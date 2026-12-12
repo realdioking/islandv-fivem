@@ -291,4 +291,17 @@ describe('Boombox', () => {
     expect(to(1, 'progress_visible').at(-1)!.args).toEqual([false]);
     expect(a.inv.hasItem(127)).toBe(true);
   });
+
+  it('Audit 12.12.2026: Verlassen löscht Boombox und Eintrag', async () => {
+    a.inv.addItem(127);
+    at(1, 300, 300, 10);
+    B.useBoombox(a.player, a);
+    vi.advanceTimersByTime(5000);
+    const box = B.boomboxes.get(100)!;
+    const { hooks } = await import('../src/server/core/hooks');
+    await hooks.playerLeaving.run(a.player);
+    vi.advanceTimersByTime(200);
+    expect(B.boomboxes.has(100)).toBe(false);
+    expect(deleted).toContain(box.obj);
+  });
 });

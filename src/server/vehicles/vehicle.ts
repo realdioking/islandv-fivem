@@ -124,11 +124,15 @@ export class IvVehicle {
     this.camper = CAMPER_TYPES.has(this.typeId) ? new PersistentBag('camper', this.id) : null;
   }
 
-  /** loadVehicleSync, -Items, -GloveBoxItems, -Keys (nur Fraktion -1 wie im Bestand), CamperInv, Tuning */
+  /**
+   * loadVehicleSync, -Items, -GloveBoxItems, -Keys, CamperInv, Tuning.
+   * Audit 12.12.2026: Schlüssel immer laden wie im Bestand (VehicleHandler.loadVehicleKeys ohne Bedingung) – die
+   * frühere Bedingung fractionId === -1 griff nie (character_vehicles.fractionID ist unsigned).
+   */
   async loadDetails(q: Queryable): Promise<void> {
     const [sync, keys, tuning] = await Promise.all([
       q.query('SELECT * FROM `character_vehicles_sync` WHERE `vehID` = ?', [this.id]),
-      this.fractionId === -1 ? q.query('SELECT `characterID` FROM `vehicle_key` WHERE `vehicleID` = ?', [this.id]) : Promise.resolve([] as Row[]),
+      q.query('SELECT `characterID` FROM `vehicle_key` WHERE `vehicleID` = ?', [this.id]),
       q.query('SELECT `type`, `value` FROM `character_vehicles_tuning` WHERE `vehicleID` = ?', [this.id]),
       this.trunk.loadFrom(q),
       this.gloveBox.loadFrom(q),
@@ -178,6 +182,11 @@ export class IvVehicle {
 
   exists(): boolean {
     return this.entity !== 0 && DoesEntityExist(this.entity);
+  }
+
+  /** Audit 12.12.2026: offene Schreibvorgänge von Kofferraum/Handschuhfach/Camper abwarten (vor Despawn/Neuladen) */
+  async flushStorage(): Promise<void> {
+    await Promise.all([this.trunk.flush(), this.gloveBox.flush(), this.camper?.flush()]);
   }
 
   despawn(): void {
