@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 
 /** FRA-01 Fraktionskern, Streifen und Einsätze. */
@@ -250,6 +250,111 @@ describe('Fraktionsbank', () => {
     await call('fractionbank_withdraw', 1, 50);
     expect(F.fractionById(2)!.money).toBe(1050);
     a.fracRank = 5;
+  });
+});
+
+describe('Fraktionsbank – Tageslimit und Meldung an die Leitung (12.12.2026)', () => {
+  const S = () => import('../src/server/core/server-settings');
+  let leader: Ch;
+  const queries: { sql: string; params: readonly SqlParam[] }[] = [];
+  const origQuery = fakeDb.query;
+  let todayTotal: number | Error = 0;
+  beforeAll(async () => {
+    const chars = await import('../src/server/character/character');
+    const { players } = await import('../src/server/core/player');
+    const p = players.get(3);
+    p.accountId = 30;
+    leader = new chars.Character(p, 30, 300);
+    leader.firstname = 'Lea';
+    leader.lastname = 'Chef';
+    leader.loaded = true;
+    leader.online = true;
+    leader.fractionId = 2;
+    leader.fracRank = 12;
+    chars.characters.set(30, leader);
+  });
+  beforeEach(() => {
+    queries.length = 0;
+    todayTotal = 0;
+    fakeDb.query = (async (sql: string, params: readonly SqlParam[] = []) => {
+      if (sql.includes('log_fraction_money')) {
+        queries.push({ sql, params });
+        if (todayTotal instanceof Error) throw todayTotal;
+        return [{ total: todayTotal }];
+      }
+      return origQuery.call(fakeDb, sql, params);
+    }) as Queryable['query'];
+    coords.set(1, [BANK.x, BANK.y, BANK.z]);
+    coords.set(3, [BANK.x, BANK.y, BANK.z]);
+    F.fractionById(2)!.money = 1_000_000;
+    a.fracRank = 10;
+    a.moneyHand = 0;
+  });
+  afterEach(async () => {
+    fakeDb.query = origQuery;
+    (await S()).resetSettingValues();
+    a.fracRank = 5;
+  });
+
+  it('Rang 10: Standardlimit 50.000 $ je Tag, Summe aus log_fraction_money', async () => {
+    todayTotal = 40_000;
+    await call('fractionbank_withdraw', 1, 20_000);
+    expect(F.fractionById(2)!.money).toBe(1_000_000);
+    expect(notes(1).at(-1)).toBe('Tageslimit: Du kannst heute nur noch 10.000$ abheben (Limit für deinen Rang: 50.000$).');
+    expect(queries[0]!.params).toEqual([100, 2, '% hat Geld abgehoben']);
+    expect(queries[0]!.sql).toContain('`date` >= CURDATE()');
+    await call('fractionbank_withdraw', 1, 10_000);
+    expect(F.fractionById(2)!.money).toBe(990_000);
+    expect(a.moneyHand).toBe(10_000);
+    expect(notes(1).at(-1)).toBe('Du hast Geld von der Fraktionsbank abgehoben! Heute noch möglich: 0$.');
+    // Log-Text endet so, dass die Tagessumme ihn findet
+    expect(executed.find((e) => e.sql.includes('log_fraction_money'))!.params[3]).toBe('Anna Test hat Geld abgehoben');
+    todayTotal = 50_000;
+    await call('fractionbank_withdraw', 1, 1);
+    expect(notes(1).at(-1)).toBe('Du hast dein Tageslimit von 50.000$ für heute bereits ausgeschöpft.');
+  });
+
+  it('Limit je Rang einstellbar; höchster Rang standardmäßig ohne Limit', async () => {
+    const { setSetting } = await S();
+    await setSetting(fakeDb, 'fractionBank.dailyLimitRank10', 5_000, 1);
+    await call('fractionbank_withdraw', 1, 6_000);
+    expect(F.fractionById(2)!.money).toBe(1_000_000);
+    await setSetting(fakeDb, 'fractionBank.dailyLimitRank10', 0, 1);
+    await call('fractionbank_withdraw', 1, 6_000);
+    expect(F.fractionById(2)!.money).toBe(994_000);
+    expect(queries).toHaveLength(1); // ohne Limit keine Abfrage
+    a.fracRank = 12;
+    await call('fractionbank_withdraw', 1, 500_000);
+    expect(F.fractionById(2)!.money).toBe(494_000);
+  });
+
+  it('gleichzeitige Abhebungen zählen gegenseitig mit', async () => {
+    await Promise.all([call('fractionbank_withdraw', 1, 30_000), call('fractionbank_withdraw', 1, 30_000)]);
+    expect(F.fractionById(2)!.money).toBe(970_000);
+    expect(notes(1)).toContain('Tageslimit: Du kannst heute nur noch 20.000$ abheben (Limit für deinen Rang: 50.000$).');
+  });
+
+  it('ohne prüfbare Tagessumme wird nicht ausgezahlt', async () => {
+    todayTotal = new Error('DB weg');
+    await call('fractionbank_withdraw', 1, 100);
+    expect(F.fractionById(2)!.money).toBe(1_000_000);
+    expect(notes(1).at(-1)).toContain('kann gerade nicht geprüft werden');
+  });
+
+  it('Abhebungen ab der Schwelle werden der Leitung gemeldet (nicht dem Abhebenden selbst)', async () => {
+    await call('fractionbank_withdraw', 1, 24_999);
+    expect(notes(3)).toEqual([]);
+    await call('fractionbank_withdraw', 1, 25_000);
+    expect(notes(3)).toEqual(['Anna Test (Rang 10) hat 25.000$ von der Fraktionskasse abgehoben. Kontostand: 950.001$.']);
+    expect(notes(1).filter((t) => t.includes('von der Fraktionskasse abgehoben'))).toEqual([]);
+    // Leitung hebt selbst ab: keine Meldung an sich selbst; Melde-Rang einstellbar
+    emitted.length = 0;
+    await call('fractionbank_withdraw', 3, 30_000);
+    expect(notes(3)).toEqual(['Du hast Geld von der Fraktionsbank abgehoben!']);
+    const { setSetting } = await S();
+    await setSetting(fakeDb, 'fractionBank.reportToRank', 10, 1);
+    await call('fractionbank_withdraw', 3, 30_000);
+    expect(notes(1).at(-1)).toContain('Lea Chef (Rang 12) hat 30.000$');
   });
 });
 

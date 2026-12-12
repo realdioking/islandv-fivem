@@ -49,6 +49,9 @@ export function initHud(): void {
 
   // --- stats ---
   onEvent('stats_setFunk', (value: unknown) => callComponent('Stats', 'setFunk', [value]));
+  // 12.12.2026: Server meldet „Funk aus“ nach dem Verschieben des Funkgeräts (inventory/item-effects radioOffAfterMove)
+  // als hud_setFunk – im Bestand ohne Empfänger, die Funk-Anzeige blieb an. Gleiche Anzeige wie stats_setFunk.
+  onEvent('hud_setFunk', (value: unknown) => callComponent('Stats', 'setFunk', [Boolean(value)]));
   onEvent('stats_voiceRange', (volume: number) => {
     callComponent('Stats', 'setVoice', [volume]);
     // Bestand meldete die Reichweite an YaCA (server:yaca:changeVoiceRange); mit Mumble regelt sie modules/voice.ts.

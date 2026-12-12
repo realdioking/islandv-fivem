@@ -14,4 +14,12 @@ export function initPaintball(): void {
     if (!primary || typeof primary !== 'string' || !secondary || typeof secondary !== 'string') return;
     callRemote('paintball_lobby_create', Math.trunc(Number(arenaId)), String(password ?? ''), Math.trunc(Number(maxPlayers)), primary, secondary, Number(pot) || 0, Math.trunc(Number(minutes)));
   });
+  // 12.12.2026: Kill-Belohnung im Paintball (Server events/paintball.ts: player_syncHealth(health, armor), RAGE-Skala 0–100).
+  // Im Bestand ohne Client-Empfänger; der Server setzt die Werte zusätzlich über setHealth/armor – hier nur Abgleich.
+  onEvent('player_syncHealth', (health: unknown, armor: unknown) => {
+    const ped = PlayerPedId();
+    const h = Math.max(0, Math.min(100, Math.round(Number(health) || 0)));
+    if (h > 0 && !IsEntityDead(ped)) SetEntityHealth(ped, 100 + h);
+    SetPedArmour(ped, Math.max(0, Math.min(100, Math.round(Number(armor) || 0))));
+  });
 }

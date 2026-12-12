@@ -133,6 +133,7 @@ import { registerPlacedObjects } from './world/placed-objects';
 import { registerVehicleItems } from './vehicles/vehicle-items';
 import { registerFieldItems } from './death/field-items';
 import { registerFractionStorageSlot } from './fraction/storage-slot';
+import { registerMonitoring, startMonitoring } from './core/monitoring';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -261,6 +262,7 @@ export function registerSystems(): void {
   registerVehicleItems();
   registerFieldItems();
   registerFractionStorageSlot();
+  registerMonitoring();
 }
 
 async function start(): Promise<void> {
@@ -331,6 +333,8 @@ async function start(): Promise<void> {
   world.ready = true;
   // CORE-04: Vollbackup beim Start und alle 4 Stunden (Main.cs: am Ende des Starts)
   registerDatabaseBackup();
+  // Server-Monitoring (12.12.2026): Kennzahlen alle 60 s, Konsole alle 5 min, Warnungen per Webhook
+  startMonitoring();
   announceTuning();
   log.info(`IslandV gestartet (${config.testServer ? (quickTest() ? 'Testmodus, Schnellmodus' : 'Testmodus') : 'Livemodus'})`);
 }

@@ -7,7 +7,7 @@ import { db, type Queryable } from '../core/db';
 import { expectCallback, onClient } from '../core/events';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
-import type { IvPlayer, Vec3 } from '../core/player';
+import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { addMarker } from '../core/world-entities';
 import { interiorById } from '../housing/houses';
 import { rpName } from '../character/lookup';
@@ -19,7 +19,7 @@ import { removeMemberFromAll } from './streifen';
 import { dbNum as n, dbBool as b } from '../core/db-values';
 import { round2, roundMoney } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
-import { bookFractionMoney, debitFractionMoneyIfCovered, setFractionMoneyMirror } from './bank';
+import { bookFractionMoney, dailyWithdrawLimit, debitFractionMoneyIfCovered, setFractionMoneyMirror, WITHDRAW_LOG_SUFFIX, withdrawnToday, withdrawReportRank, withdrawReportThreshold } from './bank';
 
 /**
  * FRA-01 Fraktionskern (Load/LoadFraction.cs, Handler/Fraction/FractionHandler.cs, FractionWeapons.cs,
@@ -439,26 +439,75 @@ function nearOwnBank(p: IvPlayer, c: Character): boolean {
 }
 /** Audit 12.12.2026: laufende Abhebungen je Fraktion – schnelle Mehrfach-Events bestanden alle die Deckungsprüfung */
 const pendingWithdraw = new Map<number, number>();
+/** 12.12.2026: laufende Abhebungen je Charakter – zählen beim Tageslimit mit, bis der Log-Eintrag geschrieben ist */
+const pendingDaily = new Map<number, number>();
+const fmtMoney = (v: number) => roundMoney(v).toLocaleString('de-DE');
+function release(map: Map<number, number>, key: number, amount: number): void {
+  const left = (map.get(key) ?? amount) - amount;
+  if (left > 0) map.set(key, left);
+  else map.delete(key);
+}
+
 export async function bankWithdraw(p: IvPlayer, c: Character, amount: number): Promise<void> {
   if (c.fractionId < 1 || c.fracRank < 10 || !nearOwnBank(p, c)) return;
   const f = fractions.get(c.fractionId);
   if (!f) return;
   const reserved = pendingWithdraw.get(f.id) ?? 0;
   if (f.money - reserved - amount < 0) return notify(p, 'red', 'Fraktionsbank', 'So viel Geld ist nicht auf der Fraktionskasse vorhanden!');
+  // Tageslimit je Mitglied und Rang (Einstellungen „Fraktionsbank“); 0 = ohne Limit
+  const limit = dailyWithdrawLimit(c.fracRank);
+  const ownPending = pendingDaily.get(c.characterId) ?? 0;
   pendingWithdraw.set(f.id, reserved + amount);
+  pendingDaily.set(c.characterId, ownPending + amount);
+  let remaining: number | null = null;
   try {
+    if (limit > 0) {
+      let today: number;
+      try {
+        today = await withdrawnToday(db(), f.id, c.characterId);
+      } catch (e) {
+        // Ohne Tagessumme kein Abheben (sonst ließe ein DB-Fehler das Limit aus)
+        log.error('Tageslimit der Fraktionsbank nicht prüfbar', e);
+        return notify(p, 'red', 'Fraktionsbank', 'Dein Tageslimit kann gerade nicht geprüft werden. Bitte versuche es später erneut.');
+      }
+      const left = roundMoney(limit - today - ownPending);
+      if (amount > left) {
+        return notify(
+          p,
+          'red',
+          'Fraktionsbank',
+          left > 0
+            ? `Tageslimit: Du kannst heute nur noch ${fmtMoney(left)}$ abheben (Limit für deinen Rang: ${fmtMoney(limit)}$).`
+            : `Du hast dein Tageslimit von ${fmtMoney(limit)}$ für heute bereits ausgeschöpft.`,
+        );
+      }
+      remaining = roundMoney(left - amount);
+    }
     // Audit 12.12.2026: Deckung atomar in der DB prüfen (parallele Laptop-Käufe buchten sonst ins Minus)
     if (!(await debitFractionMoneyIfCovered(f.id, amount))) return notify(p, 'red', 'Fraktionsbank', 'So viel Geld ist nicht auf der Fraktionskasse vorhanden!');
     c.handTransaction(`Geld von der Fraktionskasse abgehoben! Fraktion: ${f.id}`, amount);
     await db()
-      .execute('INSERT INTO `log_fraction_money` (`characterID`, `total`, `amount`, `text`, `fractionID`) VALUES (?, ?, ?, ?, ?)', [c.characterId, f.money, -amount, `${rpName(c)} hat Geld abgehoben`, f.id])
+      .execute('INSERT INTO `log_fraction_money` (`characterID`, `total`, `amount`, `text`, `fractionID`) VALUES (?, ?, ?, ?, ?)', [c.characterId, f.money, -amount, `${rpName(c)}${WITHDRAW_LOG_SUFFIX}`, f.id])
       .catch((e) => log.error('Fraktionsgeld-Log nicht geschrieben', e));
   } finally {
-    const left = (pendingWithdraw.get(f.id) ?? amount) - amount;
-    if (left > 0) pendingWithdraw.set(f.id, left);
-    else pendingWithdraw.delete(f.id);
+    release(pendingWithdraw, f.id, amount);
+    release(pendingDaily, c.characterId, amount);
   }
-  notify(p, 'green', 'Fraktionsbank', 'Du hast Geld von der Fraktionsbank abgehoben!');
+  notify(p, 'green', 'Fraktionsbank', `Du hast Geld von der Fraktionsbank abgehoben!${remaining !== null ? ` Heute noch möglich: ${fmtMoney(remaining)}$.` : ''}`);
+  reportWithdrawToLeadership(c, f, amount);
+}
+
+/** 12.12.2026: Abhebungen ab der Melde-Schwelle an die online Fraktionsleitung (ab Melde-Rang, ohne den Abhebenden) */
+function reportWithdrawToLeadership(c: Character, f: Fraction, amount: number): void {
+  const from = withdrawReportThreshold();
+  if (from <= 0 || amount < from) return;
+  const minRank = withdrawReportRank();
+  const text = `${rpName(c)} (Rang ${c.fracRank}) hat ${fmtMoney(amount)}$ von der Fraktionskasse abgehoben. Kontostand: ${fmtMoney(f.money)}$.`;
+  for (const o of characters.values()) {
+    if (o === c || !o.loaded || o.fractionId !== f.id || o.fracRank < minRank || !isConnected(o.player)) continue;
+    notify(o.player, 'orange', 'Fraktionsbank', text, 20);
+  }
+  log.info(`Fraktion ${f.id}: ${rpName(c)} hat ${amount}$ abgehoben (Meldeschwelle ${from}$)`);
 }
 export async function bankDeposit(p: IvPlayer, c: Character, amount: number): Promise<void> {
   if (c.fractionId < 1 || c.fracRank < 1 || !nearOwnBank(p, c)) return;
