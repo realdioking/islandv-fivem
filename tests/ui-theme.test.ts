@@ -153,3 +153,69 @@ describe('Theme-Generator', () => {
     expect(files.size).toBeGreaterThan(60);
   });
 });
+
+describe('Einstellungs-Panel', () => {
+  let P: typeof import('../src/server/admin/settings-panel');
+  let rights: typeof import('../src/server/core/rights');
+  let perm: typeof import('../src/server/core/permissions');
+  beforeAll(async () => {
+    // Systeme mit ingame änderbaren Zeiten laden (melden ihre Einstellungen an)
+    await import('../src/server/death/index');
+    await import('../src/server/economy/payday');
+    await import('../src/server/economy/shoprob');
+    await import('../src/server/fraction/gangwar');
+    await import('../src/server/fraction/laboratory');
+    await import('../src/server/fraction/weed');
+    P = await import('../src/server/admin/settings-panel');
+    rights = await import('../src/server/core/rights');
+    perm = await import('../src/server/core/permissions');
+    P.registerSettingsPanel();
+  });
+  const fire = async (name: string, src: number, ...args: unknown[]) => {
+    (globalThis as Record<string, unknown>).source = src;
+    for (const h of handlers.get(name) ?? []) await h(...args);
+  };
+  it('Zeiten melden sich mit dem bisherigen Wert als Standard an (Einheit Minuten/Stunden)', async () => {
+    const t = await import('../src/server/core/tuning');
+    t.setQuickTest(false);
+    expect(S.currentValue('payday.interval')).toBe(60);
+    expect(S.currentValue('death.injuredTime')).toBe(6);
+    expect(S.currentValue('death.totalTime')).toBe(16);
+    expect(S.currentValue('shoprob.lockTime')).toBe(120);
+    expect(S.currentValue('shoprob.cooldownStart')).toBe(15);
+    expect(S.currentValue('gangwar.cooldown')).toBe(180);
+    expect(S.currentValue('laboratory.breakTime')).toBe(10);
+    expect(S.currentValue('laboratory.protection')).toBe(24);
+    expect(S.currentValue('weed.growTime')).toBe(8);
+    const payday = await import('../src/server/economy/payday');
+    const gangwar = await import('../src/server/fraction/gangwar');
+    expect(payday.PAYDAY_SECONDS()).toBe(3600);
+    expect(gangwar.COOLDOWN_MS()).toBe(180 * 60_000);
+    // ohne Neustart: sofort wirksam
+    await S.setSetting(fakeDb, 'gangwar.cooldown', '90', 1);
+    expect(gangwar.COOLDOWN_MS()).toBe(90 * 60_000);
+    t.setQuickTest(null);
+  });
+  it('nur mit Recht; Änderung geprüft, gespeichert, Panel aktualisiert', async () => {
+    const p = players.get(1);
+    perm.setAdminLevel(p, 0);
+    await reg.commandHandler('/settings')!({ p, c: undefined as never, message: '/settings', words: ['/settings'], check: ['/settings'] });
+    expect(to(1, 'window_show')).toHaveLength(0);
+    expect(await P.changeSetting(p, 'payday.interval', '30')).toBe('Dazu fehlt dir das Recht.');
+    const R = rights.rightDef('einstellungen.settings')!;
+    expect(R.minRank).toBe(8);
+    perm.setAdminLevel(p, 8);
+    await reg.commandHandler('/settings')!({ p, c: undefined as never, message: '/settings', words: ['/settings'], check: ['/settings'] });
+    const shown = to(1, 'window_show').at(-1)!;
+    expect(shown.args[0]).toBe('SettingsPanel');
+    const data = JSON.parse(String(shown.args[1])) as { categories: { name: string; settings: { key: string }[] }[] };
+    expect(data.categories.map((c) => c.name)).toEqual(expect.arrayContaining(['Oberfläche', 'Wirtschaft', 'Tod', 'Fraktionen', 'Kriminalität']));
+    await fire('settings_set', 1, 'payday.interval', '999');
+    expect(serverSetting.has('payday.interval')).toBe(false);
+    await fire('settings_set', 1, 'payday.interval', '45');
+    expect(serverSetting.get('payday.interval')).toBe('45');
+    expect(to(1, 'settings_setData')).not.toHaveLength(0);
+    await fire('settings_reset', 1, 'payday.interval');
+    expect(serverSetting.has('payday.interval')).toBe(false);
+  });
+});

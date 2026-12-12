@@ -13,7 +13,7 @@ import { addRentIncome, houseById, rentedHouses } from '../housing/houses';
 import { can, defineRights } from '../core/rights';
 import { roundMoney as r2 } from '../../shared/math';
 import { PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
-import { quickTest, tune } from '../core/tuning';
+import { MINUTES_S, quickTest, tunedSetting } from '../core/tuning';
 
 const R = defineRights('Wirtschaft', {
   givepayday: { label: '/givepayday – sich sofort einen Payday auszahlen', minRank: 6 },
@@ -40,7 +40,7 @@ const R = defineRights('Wirtschaft', {
  * entfällt), Rang-2-Zuschuss 2100 statt 21000 (Tippfehler im Bestand).
  */
 const log = createLogger('payday');
-export const PAYDAY_SECONDS = tune('Payday: Intervall (s)', 3600, 120);
+export const PAYDAY_SECONDS = tunedSetting('payday.interval', 'Payday: Intervall (s)', 'Wirtschaft', MINUTES_S, 3600, 120, { min: 10, max: 240 });
 const ADMIN_SUBSIDY: Record<number, number> = { 1: 1900, 2: 2100, 3: 1500, 4: 1900, 5: 2100, 6: 2300, 7: 2500, 8: 0 };
 const HOLIDAYS = new Set(['12-24', '12-25', '12-26', '12-31', '1-1']);
 
@@ -84,7 +84,7 @@ export async function payday(c: Character): Promise<void> {
   const bank = (title: string, amount: number, history = true) => c.bankTransaction(title, r2(amount), history);
 
   // Zähler sofort zurücksetzen – die DB-Abfragen unten dürfen keinen zweiten Payday auslösen
-  c.paydayTime = PAYDAY_SECONDS;
+  c.paydayTime = PAYDAY_SECONDS();
   const worked = c.workedMoney;
   c.workedMoney = 0;
 
@@ -143,7 +143,7 @@ const running = new Set<number>();
 export async function paydayTick(c: Character, seconds = 1): Promise<void> {
   if (!c.loaded || !c.online || c.dead || !isConnected(c.player)) return;
   // Schnellmodus: gespeicherte Restzeit (bis 3600 s) auf das kurze Intervall kürzen
-  if (quickTest() && c.paydayTime > PAYDAY_SECONDS) c.paydayTime = PAYDAY_SECONDS;
+  if (quickTest() && c.paydayTime > PAYDAY_SECONDS()) c.paydayTime = PAYDAY_SECONDS();
   if (c.paydayTime - seconds > 0) {
     c.paydayTime -= seconds;
     return;

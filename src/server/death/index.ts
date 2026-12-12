@@ -22,7 +22,7 @@ import { loadHospitals, operationPoints, respawnHospital } from './hospital';
 import { countHalloweenKill, rememberZombie, ZOMBIE_MODEL } from '../events/zombies';
 import { addMedicCall, removeMedicCallsOf } from './medic-calls';
 import { Fraction } from '../../shared/fractions';
-import { quickOverride, tune } from '../core/tuning';
+import { MINUTES_S, quickOverride, tunedSetting } from '../core/tuning';
 
 /**
  * PLY-02 Tod, Respawn & Krankenhaus.
@@ -38,8 +38,8 @@ import { quickOverride, tune } from '../core/tuning';
 const log = createLogger('death');
 
 export const WEAPON_SMG = 736523883;
-const DEFAULT_DEATH_TIME = tune('Tod: verletzt (s)', 6 * 60, 30);
-const TOTAL_TIME = tune('Tod: bis Krankenhaus gesamt (s)', 16 * 60, 90);
+const DEFAULT_DEATH_TIME = tunedSetting('death.injuredTime', 'Tod: verletzt (s)', 'Tod', MINUTES_S, 6 * 60, 30, { min: 1, max: 30 });
+const TOTAL_TIME = tunedSetting('death.totalTime', 'Tod: bis Krankenhaus gesamt (s)', 'Tod', MINUTES_S, 16 * 60, 90, { min: 2, max: 60 });
 const DEATH_REASON_TEST_S = quickOverride('Tod: verletzt je Todesursache (s)', 'deathreason.deathTime (DB)', 30);
 const RESPAWN_FOOD_INSURED = 50;
 const RESPAWN_FOOD_UNINSURED = 10;
@@ -220,8 +220,8 @@ export async function setDeath(c: Character, reason: number): Promise<void> {
   stopAnimation(c);
   c.dead = true;
   if (world.eventName !== 'halloween') addMedicCall(c);
-  c.deathTime = DEATH_REASON_TEST_S ?? reasons.get(reason >>> 0) ?? DEFAULT_DEATH_TIME;
-  c.respawnTime = TOTAL_TIME - c.deathTime;
+  c.deathTime = DEATH_REASON_TEST_S ?? reasons.get(reason >>> 0) ?? DEFAULT_DEATH_TIME();
+  c.respawnTime = Math.max(0, TOTAL_TIME() - c.deathTime);
   p.triggerEvent('window_show', 'Deathscreen');
   p.triggerEvent('player_setDeath', true);
   p.setShared('dead', true);

@@ -17,7 +17,7 @@ import { allDealers, dealerById, dealerCountOf, neutralizeDealer, setLastAttack,
 import { isClosed } from './dealer-closure';
 import { Fraction } from '../../shared/fractions';
 import { distance3 as d3 } from '../../shared/math';
-import { tune, tuneMin } from '../core/tuning';
+import { MINUTES_MS, tunedSetting, tuneMin } from '../core/tuning';
 
 /**
  * FRA-02 Paket d: Gangwar – Dealer-Erpressung und Laden-Schutzgeld (RemoteEvent/Keypress/PressF10Event.cs,
@@ -53,7 +53,7 @@ export const SHOP_FIGHT_SECONDS = 25 * 60;
 export const DEALER_FIGHT_SECONDS = 26 * 60;
 export const SCORING_FROM = 1200;
 export const DEALER_DISTANCE = 50;
-export const COOLDOWN_MS = tune('Gangwar: Cooldown (ms)', 180 * 60_000, 2 * 60_000);
+export const COOLDOWN_MS = tunedSetting('gangwar.cooldown', 'Gangwar: Cooldown (ms)', 'Fraktionen', MINUTES_MS, 180 * 60_000, 2 * 60_000, { min: 15, max: 1440 });
 const MIN_DEFENDERS = tuneMin('Gangwar: Mitglieder beider Seiten online (min.)', 1);
 export const GANGWAR_BUCKET_BASE = 800_000;
 const START_RANGE = 2.5;
@@ -172,11 +172,11 @@ function endFlags(ownerId: number, attackerId: number): void {
   const attacker = fractionById(attackerId);
   if (owner) {
     owner.inGangwar = false;
-    setTimeout(() => (owner.gangwarDefendCooldown = false), COOLDOWN_MS);
+    setTimeout(() => (owner.gangwarDefendCooldown = false), COOLDOWN_MS());
   }
   if (attacker) {
     attacker.inGangwar = false;
-    setTimeout(() => (attacker.gangwarAttackCooldown = false), COOLDOWN_MS);
+    setTimeout(() => (attacker.gangwarAttackCooldown = false), COOLDOWN_MS());
   }
 }
 
@@ -527,7 +527,7 @@ async function endRaid(key: string, fight: DealerFight): Promise<void> {
   if (owner) {
     owner.inGangwar = false;
     owner.gangwarDefendCooldown = true;
-    setTimeout(() => (owner.gangwarDefendCooldown = false), COOLDOWN_MS);
+    setTimeout(() => (owner.gangwarDefendCooldown = false), COOLDOWN_MS());
   }
   const defended = fight.ownerPoints >= fight.attackerPoints;
   const police = policeOnDuty();

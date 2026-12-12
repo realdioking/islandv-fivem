@@ -1,4 +1,5 @@
 import { createLogger } from './logger';
+import { defineSetting } from './server-settings';
 
 /**
  * Phase 2 – Testserver-Schnellmodus (Betreiberwunsch 12.12.2026).
@@ -44,6 +45,31 @@ export function quickOverride(label: string, liveText: string, test: number): nu
   registry.set(label, { label, live: liveText, test });
   return quickTest() ? test : null;
 }
+/**
+ * Phase 4 – wie tune(), aber ingame änderbar (Einstellungs-Panel /settings, ADR-030). Liefert einen Getter, der bei
+ * jedem Aufruf den aktuellen Wert liest: Schnellmodus → Testwert, sonst Einstellung × scale (Einstellung in einer
+ * lesbaren Einheit, z. B. Minuten; scale rechnet in die Code-Einheit um). Standard = bisheriger Live-Wert.
+ */
+export function tunedSetting(
+  key: string,
+  label: string,
+  category: string,
+  unit: { name: string; scale: number },
+  live: number,
+  test: number,
+  range: { min: number; max: number },
+): () => number {
+  const def = live / unit.scale;
+  if (!Number.isInteger(def)) throw new Error(`${key}: Live-Wert ${live} ist kein ganzzahliges Vielfaches der Einheit`);
+  tune(label, live, test);
+  const setting = defineSetting({ key, label: `${label.replace(/ \((s|ms)\)$/, '')} (${unit.name})`, category, type: 'int', default: def, ...range });
+  return () => (quickTest() ? test : setting.get() * unit.scale);
+}
+export const MINUTES_S = { name: 'Minuten', scale: 60 };
+export const MINUTES_MS = { name: 'Minuten', scale: 60_000 };
+export const HOURS_S = { name: 'Stunden', scale: 3600 };
+export const HOURS_MS = { name: 'Stunden', scale: 3_600_000 };
+
 /** Mindestanzahl (Spieler/Beamte): im Schnellmodus 0 */
 export function tuneMin(label: string, live: number): number {
   return tune(label, live, 0);

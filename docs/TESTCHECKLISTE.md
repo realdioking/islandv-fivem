@@ -191,3 +191,11 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 ## Munitionsauswertung abbrechen (Phase 4)
 - [ ] An der Auswertungsstelle Beweis benutzen, mit ESC oder „Abbrechen“ schließen: Meldung „Auswertung abgebrochen“, Beweis bleibt, Spieler nicht eingefroren, Mauszeiger weg
 - [ ] Danach erneut starten und abschließen: Ergebnis wie gewohnt
+
+## Einstellungs-Panel /settings (Phase 4)
+- [ ] Ohne Rang 8: „Dazu fehlt dir das Recht“; mit Rang 8 öffnet sich das Panel
+- [ ] Payday-Intervall auf 30 Minuten: neuer Payday-Zähler startet mit 30 Minuten (laufende Zähler bleiben)
+- [ ] Gangwar-Cooldown ändern: nächster Gangwar nutzt den neuen Wert
+- [ ] Ungültige Zahl (außerhalb des Bereichs): Fehlermeldung, Wert bleibt
+- [ ] „Standard“-Knopf setzt zurück; Eintrag im Admin-Log mit vorher/nachher
+- [ ] Nach Neustart bleiben geänderte Werte erhalten

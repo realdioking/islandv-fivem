@@ -1,0 +1,74 @@
+import { command } from '../chat/registry';
+import { db } from '../core/db';
+import { onClient } from '../core/events';
+import { notify } from '../core/notify';
+import type { IvPlayer } from '../core/player';
+import { can, defineRights } from '../core/rights';
+import { allSettings, currentValue, isOverridden, setSetting, type SettingSpec, type SettingValue } from '../core/server-settings';
+import { arg } from '../../shared/validation';
+import { logAdmin } from './log';
+
+/**
+ * Phase 4 – Einstellungs-Panel (ROADMAP „Ingame-Admin-Panel für häufige Einstellungen“, ADR-030).
+ * /settings öffnet alle im Register angemeldeten Einstellungen (core/server-settings.ts) nach Kategorie. Werte wirken
+ * sofort, ohne Neustart; Prüfung (Typ, Grenzen, Auswahl) macht der Server, jede Änderung steht mit Vorher/Nachher im
+ * Admin-Log. Standard: nur Projektleitung (Rang 8) – im Rechte-Panel an andere Ränge vergebbar.
+ */
+export const SETTINGS_WINDOW = 'SettingsPanel';
+const R = defineRights('Einstellungen', {
+  settings: { label: '/settings – Server-Einstellungen ohne Neustart ändern', minRank: 8 },
+});
+
+const text = (v: SettingValue | undefined) => (typeof v === 'boolean' ? (v ? 'an' : 'aus') : String(v));
+
+interface PanelEntry {
+  key: string;
+  label: string;
+  hint: string;
+  type: SettingSpec['type'];
+  value: SettingValue;
+  default: SettingValue;
+  overridden: boolean;
+  min?: number;
+  max?: number;
+  choices?: readonly (readonly [string, string])[];
+}
+
+export function panelData(): string {
+  const cats = new Map<string, PanelEntry[]>();
+  for (const s of allSettings()) {
+    const e: PanelEntry = { key: s.key, label: s.label, hint: s.hint ?? '', type: s.type, value: currentValue(s.key)!, default: s.default, overridden: isOverridden(s.key) };
+    if (s.type === 'int' || s.type === 'number') Object.assign(e, { min: s.min, max: s.max });
+    if (s.type === 'choice') e.choices = s.choices;
+    cats.set(s.category, [...(cats.get(s.category) ?? []), e]);
+  }
+  const categories = [...cats].sort(([a], [b]) => a.localeCompare(b)).map(([name, settings]) => ({ name, settings: settings.sort((a, b) => a.label.localeCompare(b.label)) }));
+  return JSON.stringify({ categories });
+}
+
+/** Wert setzen (raw null = Standard). Liefert Fehlertext oder null. */
+export async function changeSetting(p: IvPlayer, key: string, raw: string | null): Promise<string | null> {
+  if (!can(p, R.settings)) return 'Dazu fehlt dir das Recht.';
+  const res = await setSetting(db(), key, raw, p.accountId ?? 0);
+  if ('error' in res) return res.error;
+  if (res.before === res.after) return null;
+  logAdmin(p, 'Einstellungen', `${p.accountName ?? `Spieler ${p.id}`} hat „${key}“ von ${text(res.before)} auf ${text(res.after)} gesetzt${raw === null ? ' (Standard)' : ''}.`, true, {
+    before: res.before,
+    after: res.after,
+  });
+  return null;
+}
+
+export function registerSettingsPanel(): void {
+  command('/settings', ({ p }) => {
+    if (!can(p, R.settings)) return notify(p, 'red', 'Fehler', 'Dazu fehlt dir das Recht.');
+    p.triggerEvent('window_show', SETTINGS_WINDOW, panelData());
+  });
+  const answer = (p: IvPlayer, error: string | null) => {
+    if (error) notify(p, 'red', 'Einstellungen', error);
+    else notify(p, 'green', 'Einstellungen', 'Gespeichert – gilt ab sofort.');
+    if (can(p, R.settings)) p.triggerEvent('settings_setData', panelData());
+  };
+  onClient('settings_set', [arg.str(64, 1), arg.str(64)] as const, async (p, key, value) => answer(p, await changeSetting(p, key, value)));
+  onClient('settings_reset', [arg.str(64, 1)] as const, async (p, key) => answer(p, await changeSetting(p, key, null)));
+}

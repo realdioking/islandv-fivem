@@ -135,6 +135,11 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-030 · Ingame-Einstellungen über ein Register mit Einheiten (12.12.2026)
+- Jede Einstellung meldet sich im Code mit Typ, Grenzen und Standard an; ohne DB-Eintrag gilt exakt der bisherige Wert. So bleibt nachvollziehbar, was änderbar ist, und das Panel braucht keine eigene Liste.
+- Zeiten werden in Minuten bzw. Stunden eingestellt (lesbar), der Code rechnet in seine Einheit um. Die Stellen lesen den Wert beim Ereignis (Getter statt Konstante), daher wirkt eine Änderung ohne Neustart; bereits laufende Zähler bleiben unverändert.
+- Ausgenommen sind Takt-Timer, die Produktionsmengen bestimmen (Änderung wäre Balancing, gehört zu /balance-Entscheidungen), und Convars, die Eigenschaften des Servers sind (Autoneustart, Backups, Testserver).
+
 ## ADR-029 · Neues Design als Ebene über dem Bestand, Umschalter je Spieler (12.12.2026)
 - Betreiber: beide Varianten bleiben, Spieler wählen selbst, dazu ein Server-Standard. Die alten Stylesheets werden deshalb nicht angefasst; das neue Design liegt in `ui/src/style/theme/` und greift nur mit `body.theme-new`.
 - 115 Komponenten von Hand umzustylen wäre fehleranfällig und hätte Lücken gelassen. Der Bestand nutzt aber eine kleine, einheitliche Palette (rund 3.800 Farbangaben, die meisten aus etwa 30 Tönen). Ein Generator überträgt diese Palette deshalb auf Theme-Variablen. Jede Theme-Datei wird genau dort und genauso (`scoped`) eingebunden wie ihre alte Datei, sonst würden gleiche Klassennamen verschiedener Fenster ineinandergreifen (z. B. `.inv_*` in Inventar und Kleidungsladen).

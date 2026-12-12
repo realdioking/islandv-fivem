@@ -48,6 +48,7 @@ import { loadGroups, registerPhoneGroups } from './phone/groups';
 import { registerGroupCalls } from './phone/group-calls';
 import { registerPhoneIsland } from './phone/island';
 import { registerUiTheme } from './ui/theme';
+import { registerSettingsPanel } from './admin/settings-panel';
 import { loadSettings } from './core/server-settings';
 import { registerPhoneCalls } from './phone/calls';
 import { registerPhoneService } from './phone/service';
@@ -174,6 +175,7 @@ export function registerSystems(): void {
   registerGroupCalls();
   registerPhoneIsland();
   registerUiTheme();
+  registerSettingsPanel();
   registerPhoneCalls();
   registerPhoneService();
   registerFractionCore();

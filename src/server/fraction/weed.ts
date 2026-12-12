@@ -13,7 +13,7 @@ import { onPressE } from '../keypress/press-e';
 import { can, defineRights } from '../core/rights';
 import { distance3 as d3 } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
-import { tune } from '../core/tuning';
+import { HOURS_S, tune, tunedSetting } from '../core/tuning';
 
 const R = defineRights('Drogen', {
   checkweed: { label: '/checkweed – Hanfpflanzen in der Nähe prüfen', minRank: 4 },
@@ -43,7 +43,7 @@ const log = createLogger('weed');
 export const SEED_ITEM = 6;
 export const WET_BUD_ITEM = 8;
 export const HEDGE_SHEARS_ITEM = 58;
-export const GROW_SECONDS = tune('Weed: Wachstum (s)', 8 * 60 * 60, 4 * 60);
+export const GROW_SECONDS = tunedSetting('weed.growTime', 'Weed: Wachstum (s)', 'Fraktionen', HOURS_S, 8 * 60 * 60, 4 * 60, { min: 1, max: 48 });
 export const ROT_SECONDS = 24 * 60 * 60;
 const TICK_SECONDS = tune('Weed: Wachstumstakt (s)', 10 * 60, 20);
 const MIN_DISTANCE = 1.8;
@@ -188,9 +188,10 @@ export function plantLimit(c: Character, pos: Vec3): number | null {
 }
 
 async function createPlant(c: Character, pos: Vec3): Promise<Plant> {
+  const grow = GROW_SECONDS();
   const res = await db().execute(
     'INSERT INTO `weed_plant` (`accID`, `characterID`, `x`, `y`, `z`, `restTime`, `maxTime`, `destroyTime`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [c.accountId, c.characterId, round5(pos.x), round5(pos.y), round5(pos.z), GROW_SECONDS, GROW_SECONDS, ROT_SECONDS],
+    [c.accountId, c.characterId, round5(pos.x), round5(pos.y), round5(pos.z), grow, grow, ROT_SECONDS],
   );
   const pl: Plant = {
     id: res.insertId,
@@ -199,8 +200,8 @@ async function createPlant(c: Character, pos: Vec3): Promise<Plant> {
     x: round5(pos.x),
     y: round5(pos.y),
     z: round5(pos.z),
-    restTime: GROW_SECONDS,
-    maxTime: GROW_SECONDS,
+    restTime: grow,
+    maxTime: grow,
     destroyTime: ROT_SECONDS,
     giveAmountMax: rollYield(true),
     evolution: 1,

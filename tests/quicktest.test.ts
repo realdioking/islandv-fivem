@@ -29,9 +29,9 @@ describe('Schnellmodus', () => {
     const lab = await import('../src/server/fraction/laboratory');
     const t = await import('../src/server/core/tuning');
     expect(t.quickTest()).toBe(true);
-    expect(gangwar.COOLDOWN_MS).toBe(2 * 60_000);
-    expect(weed.GROW_SECONDS).toBe(240);
-    expect(payday.PAYDAY_SECONDS).toBe(120);
+    expect(gangwar.COOLDOWN_MS()).toBe(2 * 60_000);
+    expect(weed.GROW_SECONDS()).toBe(240);
+    expect(payday.PAYDAY_SECONDS()).toBe(120);
     expect(lab.LAB_TICK_MS).toBe(10_000);
     const labels = t.tunedValues().map((v) => v.label);
     expect(labels).toEqual(expect.arrayContaining(['Gangwar: Cooldown (ms)', 'Weed: Wachstum (s)', 'Payday: Intervall (s)', 'Gangwar: Mitglieder beider Seiten online (min.)']));

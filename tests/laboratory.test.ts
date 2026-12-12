@@ -169,7 +169,7 @@ describe('Labor', () => {
     expect(L.torchAtLab(cop.player, cop)).toBe(true);
     expect(cop.inv.getItemAmount(66)).toBe(0);
     expect(notes(1)).toContain('Euer Labor wird aufgebrochen!');
-    await vi.advanceTimersByTimeAsync(L.BREAK_MS + 1000);
+    await vi.advanceTimersByTimeAsync(L.BREAK_MS() + 1000);
     expect(lab.locked).toBe(false);
     expect(L.canBeAttacked(lab)).toBe(false);
     expect(bag.amount(27)).toBe(95);

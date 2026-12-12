@@ -8,7 +8,7 @@ import { addLspdCall } from '../phone/service';
 import { currentWeapon } from '../weapons/index';
 import { allShops, type Shop } from './shop';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
-import { tune, tuneMin } from '../core/tuning';
+import { MINUTES_MS, tunedSetting, tuneMin } from '../core/tuning';
 
 /**
  * FRA-03 C: Ladenraub /rob (ChatEvent.cs /rob, CharacterHandler.shopRob).
@@ -28,8 +28,8 @@ export const ROB_RANGE = 5;
 const TICK_MS = 20_000;
 const MAX_TICKS = 41;
 const MIN_SAPD = tuneMin('Ladenraub: SAPD online (min.)', 6);
-const ROBBED_MS = tune('Ladenraub: Sperre danach (ms)', 2 * 60 * 60_000, 2 * 60_000);
-const COOLDOWN_AFTER_MS = tune('Ladenraub: Cooldown-Beginn (ms)', 15 * 60_000, 30_000);
+const ROBBED_MS = tunedSetting('shoprob.lockTime', 'Ladenraub: Sperre danach (ms)', 'Kriminalität', MINUTES_MS, 2 * 60 * 60_000, 2 * 60_000, { min: 10, max: 720 });
+const COOLDOWN_AFTER_MS = tunedSetting('shoprob.cooldownStart', 'Ladenraub: Cooldown-Beginn (ms)', 'Kriminalität', MINUTES_MS, 15 * 60_000, 30_000, { min: 0, max: 120 });
 
 const robbed = new Set<number>();
 /** Var.cooldownShopRob – bis wann */
@@ -69,9 +69,9 @@ export function rob(p: IvPlayer, c: Character, random: () => number = Math.rando
   p.triggerEvent('progress_visible', true);
   p.triggerEvent('progress_value', 600);
   robbed.add(shop.id);
-  setTimeout(() => robbed.delete(shop.id), ROBBED_MS);
-  cooldownFrom = now + COOLDOWN_AFTER_MS;
-  cooldownUntil = now + ROBBED_MS;
+  setTimeout(() => robbed.delete(shop.id), ROBBED_MS());
+  cooldownFrom = now + COOLDOWN_AFTER_MS();
+  cooldownUntil = now + ROBBED_MS();
   c.task += 1;
   robTick(c, shop, c.task, 0, random);
 }

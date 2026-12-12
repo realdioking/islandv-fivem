@@ -55,6 +55,7 @@
     import AmmoMinigame from "./AmmoMinigame"
     import RightsPanel from "./RightsPanel"
     import BalancePanel from "./BalancePanel"
+    import SettingsPanel from "./SettingsPanel"
 
     /*
      * Schließen per Tastatur (Port-Ergänzung): ESC, Backspace (nicht beim Tippen) und die Taste, mit der das Fenster
@@ -189,7 +190,8 @@
             PaintballLobbyMenu,
             AmmoMinigame,
             RightsPanel,
-            BalancePanel
+            BalancePanel,
+            SettingsPanel
         }
     })
 </script>

@@ -17,7 +17,7 @@ import { onPressE } from '../keypress/press-e';
 import { onPressL, PressLOrder } from '../keypress/press-l';
 import { distance3 as dist } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
-import { tune } from '../core/tuning';
+import { HOURS_MS, MINUTES_MS, tune, tunedSetting } from '../core/tuning';
 
 /**
  * FRA-02 Paket c: Fraktionslabore (Handler/Fraction/FractionLaboratoryHandler.cs, Load/LoadFractionLaboratory.cs,
@@ -47,8 +47,8 @@ const log = createLogger('laboratory');
 export const LAB_BUCKET_BASE = 700_000;
 export const LAB_MAX_WEIGHT = 400;
 export const LAB_TICK_MS = tune('Labor: Verarbeitungstakt (ms)', 2 * 60 * 1150, 10_000);
-export const BREAK_MS = tune('Labor: Aufbrechen (ms)', 10 * 60 * 1000, 30_000);
-const LAB_COOLDOWN_MS = tune('Labor: Schutz nach Überfall (ms)', 24 * 60 * 60 * 1000, 2 * 60_000);
+export const BREAK_MS = tunedSetting('laboratory.breakTime', 'Labor: Aufbrechen (ms)', 'Fraktionen', MINUTES_MS, 10 * 60 * 1000, 30_000, { min: 1, max: 60 });
+const LAB_COOLDOWN_MS = tunedSetting('laboratory.protection', 'Labor: Schutz nach Überfall (ms)', 'Fraktionen', HOURS_MS, 24 * 60 * 60 * 1000, 2 * 60_000, { min: 1, max: 168 });
 export const TORCH_ITEM = 66;
 const RANGE = 1.5;
 const L_RANGE = 3;
@@ -207,7 +207,7 @@ export function torchAtLab(p: IvPlayer, c: Character, now = new Date()): boolean
   p.triggerEvent('player_freeze', true);
   p.triggerEvent('player_itemUse', true);
   p.triggerEvent('progress_visible', true);
-  p.triggerEvent('progress_value', BREAK_MS / 1000);
+  p.triggerEvent('progress_value', BREAK_MS() / 1000);
   breakIn.set(lab.id, c.characterId);
   for (const o of characters.values()) {
     if (o.loaded && o.fractionId === lab.fractionId && isConnected(o.player)) notify(o.player, 'red', 'Labor', 'Euer Labor wird aufgebrochen!');
@@ -231,7 +231,7 @@ export function torchAtLab(p: IvPlayer, c: Character, now = new Date()): boolean
   // Abbruch mit E (Task) gibt das Labor sofort frei
   const timer = setInterval(() => {
     if (!isConnected(p) || c.task !== task || c.dead) return end(false);
-    if (Date.now() - started >= BREAK_MS) end(true);
+    if (Date.now() - started >= BREAK_MS()) end(true);
   }, 1000);
   return true;
 }
@@ -239,7 +239,7 @@ export function torchAtLab(p: IvPlayer, c: Character, now = new Date()): boolean
 /** Nach dem Aufbruch: offen, 24 h Sperre, Loot aus 5 % der Lager aller Mitglieder (online) */
 export function breakOpen(lab: Lab, attackerFraction: number): void {
   setLocked(lab, false);
-  lab.cooldownUntil = new Date(Date.now() + LAB_COOLDOWN_MS);
+  lab.cooldownUntil = new Date(Date.now() + LAB_COOLDOWN_MS());
   void db().execute('UPDATE `fraction_laboratory` SET `breakable_cooldown_until` = ? WHERE `id` = ?', [toDbDateTime(lab.cooldownUntil), lab.id]);
   attacker.set(lab.id, attackerFraction);
   const pool = new Map<number, number>();
