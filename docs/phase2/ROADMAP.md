@@ -58,7 +58,14 @@ Server-seitig, weil Client-Meldungen fälschbar sind:
 - **Funk-HUD**: bis 5 Sprecher, Farbwechsel beim Loslassen, Dauerfunk dauerhaft, R10+-Symbol, nur fraktionsinterne Kanäle (Daten liegen im Client bereits vor).
 - **Waffenschein**: nicht mehr kaufbar, Ausstellung durch SAPD/FIB/GOV/Army mit Recht.
 - **Fraktionsverwaltung (Laptop, R10+)**: Spieler-Fenster mit Rechten (Waffenschein ausstellen, F-Medic, SWAT …, Lagerzugriff bei Gangs, Erste-Hilfe-Lizenz SAMD, Lizenzarten DMV), Uprank/Downrank/Entlassung im selben Fenster; gleiches für Business.
-- **Support-Laptop**: Spieler-Fenster mit goto, gethere, Teleport an Position, Kick, Ban, Adminjail, CP-Prison, Geld geben/nehmen (Bar/Bank) – nur Aktionen, die der eigene Rang darf.
+- **Support-Laptop**: Spieler-Fenster mit goto, gethere, Teleport an Position, Kick, Ban, Adminjail, CP-Prison, Geld geben/nehmen (Bar/Bank), **„Charakter neu erstellen lassen“** – nur Aktionen, die der eigene Rang darf (eigenes Recht `creator_reset` im Rechte-Panel).
+- **Charakter-Creator – Funktion** (Wunsch 12.12.2026; im Original gab es keinen Admin-Weg zurück in den Creator):
+  - Neuer Modus `recreate`: Spieler kommt in den Creator-Raum (eigene Dimension), aktuelles Aussehen als Startwert, Geschlecht änderbar, kostenlos; danach zurück an die vorherige Position – kein Intro, keine neue Telefonnummer/Bank-ID. Admin-Log mit Aussehen vorher/nachher. Offener Auftrag wird in der DB gemerkt und nach Disconnect beim nächsten Login fortgesetzt.
+  - Weniger Netzlast: Änderungen nur noch lokal anzeigen, beim Abschluss **ein** geprüftes Paket an den Server (wie heute schon bei der Schönheitsklinik) statt eines Server-Events pro Schieberegler-Bewegung.
+  - Kamera clientseitig: frei drehen mit der Maus, Zoom, automatische Kamera je Bereich (Gesicht/Oberkörper/Ganzkörper/Schuhe) mit weichen Übergängen; heute 2 feste Kameras und Drehen in 15°-Schritten über den Server.
+  - Zufallsgenerator, Zurücksetzen je Bereich, Rückgängig.
+  - Haaransätze (GTA-Haar-Overlays für natürliche Übergänge), Bart-/Augenbrauenfarbe getrennt, dritter Eltern-Anteil (Haut/Gesicht getrennt mischbar).
+  - Startkleidung als fertige Outfits statt roher Komponentenlisten (unpassende Kombinationen vermeiden).
 - **Garage**: Einparken per X-Menü nur außerhalb des Fahrzeugs bzw. im stehenden Fahrzeug nah an der Garage.
 - **Drogen/Waffen**: Heat-Level (steigt mit Produktion/Verkauf, sinkt über Zeit), Razzia-Hinweise für SAPD/FIB ab Schwellen, Gegenmaßnahmen (Standortwechsel, Bestechung, Luftfilter), mehr Rezepte/Qualitätsstufen.
 - **Feiertage & Events**: Ostern/Halloween/Weihnachten automatisch nach Datum, neue Aufgaben; generisches Admin-Event-Framework (Anmeldung, Teleport, Belohnungen, Ranglisten).
@@ -66,6 +73,7 @@ Server-seitig, weil Client-Meldungen fälschbar sind:
 ## Phase 4 – UI-Modernisierung
 - Theme-Ebene (Farben → CSS-Variablen), neues Design je Fenster (Inventar, Garage, Handy, Laptop, Shops …), Umschalter Neu/Alt in den Spieler-Einstellungen + Server-Standard; Tacho bleibt.
 - Minigames neu gestaltet und jederzeit abbrechbar ohne Ergebnis.
+- **Charakter-Creator neu**: Seitenleiste mit Bereichen und Symbolen, große Schieberegler mit Zahlenwert, Farbpaletten statt Nummern, Vorschaubilder für Frisuren/Eltern, Fortschritt und „Fertig“-Prüfung; gilt auch für Schönheitsklinik und Friseur. Alte Oberfläche bleibt per Umschalter erhalten.
 - Ingame-Admin-Panel für häufige Einstellungen (Convars/DB-Werte ohne Neustart).
 
 ## Laufend
