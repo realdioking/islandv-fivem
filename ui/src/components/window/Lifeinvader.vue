@@ -2,7 +2,7 @@
     <div class="container">
         <div class="lifeinvader_bg">
                     <div class="d-flex core_btn_close_bg">
-                        <button @click="close()" class="core_btn_close"><i @click="close()" class="fas fa-times core_btn_icon_close"></i></button>
+                        <button @click="close()" class="core_btn_close"><i class="fas fa-times core_btn_icon_close"></i></button>
                     </div>
             <div class="col-md-12 d-flex lifeinvader_top">
                 <div class="col-md-12 d-flex">
@@ -30,7 +30,7 @@
                 </div>
 
                 <div class="col-md-12 d-flex lifeinvader_info_c">
-                    <button class="lifeinvader_btn" @click="sendText()"><i @click="sendText()" class="fas fa-check"></i> Bestätigen</button>
+                    <button class="lifeinvader_btn" @click="sendText()"><i class="fas fa-check"></i> Bestätigen</button>
                 </div>
 
             </div>

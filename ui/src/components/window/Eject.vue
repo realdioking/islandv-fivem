@@ -5,7 +5,7 @@
                 <div @click="eject(1)" id="seat1" class="seat seat0"></div>
                 <div @click="eject(2)" id="seat1" class="seat seat1"></div>
                 <div @click="eject(3)" id="seat1" class="seat seat2"></div>
-                <div @click="close()" id="seatclose" class="back"><span @click="close()">Schließen</span></div>
+                <div @click="close()" id="seatclose" class="back"><span>Schließen</span></div>
             </div>
             <div class="ov" v-if="vehType == 1">
                 <div @click="eject(1)" id="seat1" class="seat seat0"></div>

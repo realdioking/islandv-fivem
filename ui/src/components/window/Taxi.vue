@@ -2,7 +2,7 @@
     <div class="container">
         <div class="taxi_bg">
             <div class="d-flex core_btn_close_bg">
-                <button @click="close()" class="core_btn_close"><i @click="close()"
+                <button @click="close()" class="core_btn_close"><i
                         class="fas fa-times core_btn_icon_close"></i></button>
             </div>
             <div class="col-md-12 d-flex taxi_top">
@@ -37,9 +37,9 @@
                 </div>
 
                 <div class="col-md-12 d-flex flex-row taxi_info_c">
-                    <div class="col-md-6 d-flex"><button class="taxi_btn" @click="enterJob()"><i @click="enterJob()"
+                    <div class="col-md-6 d-flex"><button class="taxi_btn" @click="enterJob()"><i
                                 class="fas fa-check"></i> Dienst betreten</button></div>
-                    <div class="col-md-6 d-flex"><button class="taxi_btn" @click="exitJob()"><i @click="exitJob()"
+                    <div class="col-md-6 d-flex"><button class="taxi_btn" @click="exitJob()"><i
                                 class="fas fa-times"></i> Dienst verlassen</button></div>
                 </div>
 

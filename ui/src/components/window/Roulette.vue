@@ -84,43 +84,43 @@
                     <div class="d-flex flex-column">
                         <div class="d-flex flex-row">
                             <div class="d-flex roulette_f1" v-on:click="placeBet(3)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(3)">3</div>
+                                <div class="d-flex roulette_circle_red">3</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(6)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(6)">6</div>
+                                <div class="d-flex roulette_circle_black">6</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(9)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(9)">9</div>
+                                <div class="d-flex roulette_circle_red">9</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(12)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(12)">12</div>
+                                <div class="d-flex roulette_circle_red">12</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(15)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(15)">15</div>
+                                <div class="d-flex roulette_circle_black">15</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(18)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(18)">18</div>
+                                <div class="d-flex roulette_circle_red">18</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(21)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(21)">21</div>
+                                <div class="d-flex roulette_circle_red">21</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(24)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(24)">24</div>
+                                <div class="d-flex roulette_circle_black">24</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(27)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(27)">27</div>
+                                <div class="d-flex roulette_circle_red">27</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(30)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(30)">30</div>
+                                <div class="d-flex roulette_circle_red">30</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(33)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(33)">33</div>
+                                <div class="d-flex roulette_circle_black">33</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(36)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(36)">36</div>
+                                <div class="d-flex roulette_circle_red">36</div>
                             </div>
                             <div class="d-flex roulette_f1_end" v-on:click="placeBet(37)">
-                                <div class="roulette_f1_end_tb" v-on:click="placeBet(37)">2 to 1</div>
+                                <div class="roulette_f1_end_tb">2 to 1</div>
                             </div>
                         </div>
                     </div>
@@ -129,43 +129,43 @@
                         <div class="d-flex flex-row">
 
                             <div class="d-flex roulette_f1" v-on:click="placeBet(2)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(2)">2</div>
+                                <div class="d-flex roulette_circle_black">2</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(5)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(5)">5</div>
+                                <div class="d-flex roulette_circle_red">5</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(8)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(8)">8</div>
+                                <div class="d-flex roulette_circle_black">8</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(11)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(11)">11</div>
+                                <div class="d-flex roulette_circle_black">11</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(14)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(14)">14</div>
+                                <div class="d-flex roulette_circle_red">14</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(17)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(17)">17</div>
+                                <div class="d-flex roulette_circle_black">17</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(20)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(20)">20</div>
+                                <div class="d-flex roulette_circle_black">20</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(23)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(23)">23</div>
+                                <div class="d-flex roulette_circle_red">23</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(26)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(26)">26</div>
+                                <div class="d-flex roulette_circle_black">26</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(29)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(29)">29</div>
+                                <div class="d-flex roulette_circle_black">29</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(32)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(32)">32</div>
+                                <div class="d-flex roulette_circle_red">32</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(35)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(35)">35</div>
+                                <div class="d-flex roulette_circle_black">35</div>
                             </div>
                             <div class="d-flex roulette_f1_end" v-on:click="placeBet(38)">
-                                <div class="roulette_f1_end_tb" v-on:click="placeBet(38)">2 to 1</div>
+                                <div class="roulette_f1_end_tb">2 to 1</div>
                             </div>
                         </div>
                     </div>
@@ -173,43 +173,43 @@
                         <div class="d-flex flex-row">
 
                             <div class="d-flex roulette_f1" v-on:click="placeBet(1)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(1)">1</div>
+                                <div class="d-flex roulette_circle_red">1</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(4)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(4)">4</div>
+                                <div class="d-flex roulette_circle_black">4</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(7)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(7)">7</div>
+                                <div class="d-flex roulette_circle_red">7</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(10)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(10)">10</div>
+                                <div class="d-flex roulette_circle_black">10</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(13)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(13)">13</div>
+                                <div class="d-flex roulette_circle_black">13</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(16)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(16)">16</div>
+                                <div class="d-flex roulette_circle_red">16</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(19)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(19)">19</div>
+                                <div class="d-flex roulette_circle_red">19</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(22)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(22)">22</div>
+                                <div class="d-flex roulette_circle_black">22</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(25)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(25)">25</div>
+                                <div class="d-flex roulette_circle_red">25</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(28)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(28)">28</div>
+                                <div class="d-flex roulette_circle_black">28</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(31)">
-                                <div class="d-flex roulette_circle_black" v-on:click="placeBet(31)">31</div>
+                                <div class="d-flex roulette_circle_black">31</div>
                             </div>
                             <div class="d-flex roulette_f1" v-on:click="placeBet(34)">
-                                <div class="d-flex roulette_circle_red" v-on:click="placeBet(34)">34</div>
+                                <div class="d-flex roulette_circle_red">34</div>
                             </div>
                             <div class="d-flex roulette_f1_end" v-on:click="placeBet(39)">
-                                <div class="roulette_f1_end_tb" v-on:click="placeBet(39)">2 to 1</div>
+                                <div class="roulette_f1_end_tb">2 to 1</div>
                             </div>
                         </div>
                     </div>
@@ -227,13 +227,13 @@
                     <div class="d-flex">
                         <div class="d-flex flex-row">
                             <div class="d-flex roulette_f1_sub roulette_f1_sub_end" v-on:click="placeBet(40)">
-                                <div class="roulette_f1_sub_end_tb" v-on:click="placeBet(40)">1st 12</div>
+                                <div class="roulette_f1_sub_end_tb">1st 12</div>
                             </div>
                             <div class="d-flex roulette_f1_sub roulette_f1_sub_end" v-on:click="placeBet(41)">
-                                <div class="roulette_f1_sub_end_tb" v-on:click="placeBet(41)">2nd 12</div>
+                                <div class="roulette_f1_sub_end_tb">2nd 12</div>
                             </div>
                             <div class="d-flex roulette_f1_sub roulette_f1_sub_end" v-on:click="placeBet(42)">
-                                <div class="roulette_f1_sub_end_tb" v-on:click="placeBet(42)">3rd 12</div>
+                                <div class="roulette_f1_sub_end_tb">3rd 12</div>
                             </div>
                         </div>
                     </div>
@@ -256,26 +256,26 @@
                     <div class="d-flex">
                         <div class="d-flex flex-row">
                             <div class="d-flex roulette_f1_bottom roulette_f1_bottom_end" v-on:click="placeBet(43)">
-                                <div class="roulette_f1_sub_end_tb" v-on:click="placeBet(43)">1 to 18</div>
+                                <div class="roulette_f1_sub_end_tb">1 to 18</div>
                             </div>
                             <div class="d-flex roulette_f1_bottom roulette_f1_bottom_end" v-on:click="placeBet(44)">
-                                <div class="roulette_f1_sub_end_tb" v-on:click="placeBet(44)">EVEN</div>
+                                <div class="roulette_f1_sub_end_tb">EVEN</div>
                             </div>
                             <div class="d-flex roulette_f1_bottom roulette_f1_bottom_end" v-on:click="placeBet(45)">
-                                <div class="roulette_f1_sub_end_special" v-on:click="placeBet(45)">
-                                    <div id="diamond_black" v-on:click="placeBet(45)"></div>
+                                <div class="roulette_f1_sub_end_special">
+                                    <div id="diamond_black"></div>
                                 </div>
                             </div>
                             <div class="d-flex roulette_f1_bottom roulette_f1_bottom_end" v-on:click="placeBet(46)">
-                                <div class="roulette_f1_sub_end_special" v-on:click="placeBet(46)">
-                                    <div id="diamond_red" v-on:click="placeBet(46)"></div>
+                                <div class="roulette_f1_sub_end_special">
+                                    <div id="diamond_red"></div>
                                 </div>
                             </div>
                             <div class="d-flex roulette_f1_bottom roulette_f1_bottom_end" v-on:click="placeBet(47)">
-                                <div class="roulette_f1_sub_end_tb" v-on:click="placeBet(47)">ODD</div>
+                                <div class="roulette_f1_sub_end_tb">ODD</div>
                             </div>
                             <div class="d-flex roulette_f1_bottom roulette_f1_bottom_end" v-on:click="placeBet(48)">
-                                <div class="roulette_f1_sub_end_tb" v-on:click="placeBet(48)">19 to 36</div>
+                                <div class="roulette_f1_sub_end_tb">19 to 36</div>
                             </div>
                         </div>
                     </div>

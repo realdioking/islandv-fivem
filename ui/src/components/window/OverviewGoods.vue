@@ -2,7 +2,7 @@
     <div class="container">
         <div class="overviewgoods_bg">
             <div class="d-flex core_btn_close_bg">
-                <button @click="close()" class="core_btn_close"><i @click="close()"
+                <button @click="close()" class="core_btn_close"><i
                         class="fas fa-times core_btn_icon_close"></i></button>
             </div>
             <div class="col-md-12 d-flex overviewgoods_top">
@@ -59,8 +59,8 @@
 
                         <button @click="show('overviewStorage')"
                             class="overviewgoods_nav_btn_null overviewgoods_nav_item flex-fill">
-                            <div @click="show('overviewStorage')" class="d-flex flex-column overviewgoods_nav_i_center">
-                                <div @click="show('overviewStorage')" class="d-flex"><i @click="show('overviewStorage')"
+                            <div class="d-flex flex-column overviewgoods_nav_i_center">
+                                <div class="d-flex"><i
                                         class="fas fa-people-carry overviewgoods_nav_item_i"></i></div>
                                 <div class="d-flex">Kisten einlagern</div>
                             </div>
@@ -229,7 +229,7 @@
 
                                 <div class="col-md-1 d-flex p-0">
                                     <button class="overviewgoods_btn_overviewgoods_plus" v-on:click="addWaretyPackage(fill.id)"><i
-                                            class="fas fa-box-open" v-on:click="addWaretyPackage(fill.id)"></i></button>
+                                            class="fas fa-box-open"></i></button>
                                 </div> 
 
                             </div>

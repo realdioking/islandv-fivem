@@ -2,7 +2,7 @@
     <div class="container">
         <div class="house_bg">
             <div class="d-flex core_btn_close_bg">
-                <button @click="ExitHouseMenu()" class="core_btn_close"><i @click="ExitHouseMenu()"
+                <button @click="ExitHouseMenu()" class="core_btn_close"><i
                         class="fas fa-times core_btn_icon_close"></i></button>
             </div>
             <div class="house_top">

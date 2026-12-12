@@ -9,10 +9,10 @@
                 <div v-dragscroll="true" class="sp_phone_content_sub">
                     <div v-for="msg in msgData" :key="msg.time">
                         <button @click="showSMS(msg.chatID, msg.charID, -1)" class="d-flex sp_phone_btn_null sp_phone_msg_sub">
-                            <div @click="showSMS(msg.chatID, msg.charID, -1)" class="d-flex sp_phone_msg_i"><i class="fas fa-comments sp_phone_msg_icon"></i>
+                            <div class="d-flex sp_phone_msg_i"><i class="fas fa-comments sp_phone_msg_icon"></i>
                             </div>
-                            <div @click="showSMS(msg.chatID, msg.charID, -1)" class="d-flex sp_phone_msg_name flex-fill">{{msg.name}}</div>
-                            <div @click="showSMS(msg.chatID, msg.charID, -1)" class="d-flex sp_phone_msg_date">{{msg.time.split('T')[0].split('-')[2] + "." + msg.time.split('T')[0].split('-')[1] + "." + msg.time.split('T')[0].split('-')[0] + " " + msg.time.split('T')[1].split('.')[0]}}</div>
+                            <div class="d-flex sp_phone_msg_name flex-fill">{{msg.name}}</div>
+                            <div class="d-flex sp_phone_msg_date">{{msg.time.split('T')[0].split('-')[2] + "." + msg.time.split('T')[0].split('-')[1] + "." + msg.time.split('T')[0].split('-')[0] + " " + msg.time.split('T')[1].split('.')[0]}}</div>
                         </button>
                     </div>
                 </div>
@@ -27,13 +27,13 @@
                         </button>
                         <div class="d-flex sp_phone_sub_cat_nav_r">
                             <button @click="callNumber()" class="sp_phone_btn_null_apps sp_phone_msg_i_call">
-                                <i @click="callNumber()" class="fas fa-phone-alt sp_phone_msg_icon_call"></i>
+                                <i class="fas fa-phone-alt sp_phone_msg_icon_call"></i>
                             </button>
                             <button @click="deleteChat()" class="sp_phone_btn_null_apps sp_phone_msg_i_del">
-                                <i @click="deleteChat()" class="fas fa-trash-alt sp_phone_msg_icon_del"></i>
+                                <i class="fas fa-trash-alt sp_phone_msg_icon_del"></i>
                             </button>
                             <button @click="sendNavigation()" class="sp_phone_btn_null_apps sp_phone_nav">
-                                <i @click="sendNavigation()" class="fas fa-location-arrow sp_phone_msg_icon_del"></i>
+                                <i class="fas fa-location-arrow sp_phone_msg_icon_del"></i>
                             </button>
                         </div>
                     </div>
@@ -49,7 +49,7 @@
                             </div>
                             <div class="d-flex flex-column sp_phone_msg_dialog_me_text">
                                 <div v-if="msg.text.indexOf('LOC$$') >= 0" v-on:click="navigate(msg.text)">
-                                    <i class="fas fa-location-arrow sp_phone_msg_icon_del" v-on:click="navigate(msg.text)"></i>
+                                    <i class="fas fa-location-arrow sp_phone_msg_icon_del"></i>
                                 </div>
                                 <div v-else>
                                     <div v-html="checkEmoji(msg.text)"></div>
@@ -64,7 +64,7 @@
                             </div>
                             <div class="d-flex flex-column sp_phone_msg_dialog_you_text">
                                 <div v-if="msg.text.indexOf('LOC$$') >= 0" v-on:click="navigate(msg.text)">
-                                    <i class="fas fa-location-arrow sp_phone_msg_icon_del" v-on:click="navigate(msg.text)"></i>
+                                    <i class="fas fa-location-arrow sp_phone_msg_icon_del"></i>
                                 </div>
                                 <div v-else>
                                     <div v-html="checkEmoji(msg.text)"></div>
@@ -104,7 +104,7 @@
             <div class="d-flex sp_phone_msg_pre_input">
                 <div class="d-flex"><input v-on:keyup.enter="sendSMS()" v-model="smsText" class="sp_phone_msg_input" id="normal" type="text"></div>
                 <button @click="showEmoji()" class="d-flex sp_phone_msg_emojibtn"></button>
-                <button @click="sendSMS()" class="d-flex sp_phone_msg_sendbtn"><i @click="sendSMS()" class="fas fa-paper-plane"></i></button>
+                <button @click="sendSMS()" class="d-flex sp_phone_msg_sendbtn"><i class="fas fa-paper-plane"></i></button>
             </div>
         </div>
     </div>

@@ -6,10 +6,10 @@
             </div>    
             <div class="vehicleLocation_top_right">
                 <div class="vehicleLocation_top_right_close" v-on:mousedown="close()" v-on:click="close()">
-                    <i class="fas fa-times" v-on:mousedown="close()" v-on:click="close()"></i>
+                    <i class="fas fa-times" v-on:mousedown="close()"></i>
                 </div>
                 <div class="vehicleLocation_top_right_minimize" v-on:mousedown="minimize()" v-on:click="minimize()">
-                    <i class="fas fa-minus" v-on:mousedown="minimize()" v-on:click="minimize()"></i>
+                    <i class="fas fa-minus" v-on:mousedown="minimize()"></i>
                 </div>
             </div>
         </div>

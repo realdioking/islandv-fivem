@@ -3,14 +3,14 @@
         <div class="sp_phone_bg_sub" v-if="window == 'contactList'">
             <div class="d-flex flex-row sp_phone_content_head">
                 <div class="sp_phone_sub_cat flex-fill">Kontakte</div>
-                <button @click="addContacts()" class="sp_phone_btn_null_bar sp_phone_add"><i @click="addContacts()" class="fas fa-plus sp_phone_add_i"></i>
+                <button @click="addContacts()" class="sp_phone_btn_null_bar sp_phone_add"><i class="fas fa-plus sp_phone_add_i"></i>
                 </button>
             </div>
             <div v-dragscroll="true" class="sp_phone_content_sub">
                 <button v-for="contact in contacts" :key="contact.name" class="d-flex flex-row sp_phone_btn_null sp_phone_sub_line_b"
                     @click="showContact(contact)">
-                    <div @click="showContact(contact)" class="sp_phone_sub_line flex-fill">{{ contact.name }}</div>
-                    <div @click="showContact(contact)" class="sp_phone_sub_line_ar"><i @click="showContact(contact)" class="fas fa-angle-right sp_phone_add_ar"></i></div>
+                    <div class="sp_phone_sub_line flex-fill">{{ contact.name }}</div>
+                    <div class="sp_phone_sub_line_ar"><i class="fas fa-angle-right sp_phone_add_ar"></i></div>
                 </button>
             </div>
         </div>
@@ -26,8 +26,8 @@
             <div v-dragscroll="true" class="sp_phone_content_sub">
                 <div class="sp_phone_sub_cat3 flex-fill">{{ showContactData.name }}</div>
                 <div class="d-flex flex-row sp_phone_contact">
-                <button @click="callNumber(showContactData.number)" class="sp_phone_btn_null_dial sp_phone_circle"><i @click="callNumber(showContactData.number)" class="fas fa-phone-alt sp_phone_add_c"></i></button>
-                <button @click="sendChatMessage(showContactData.number)" class="sp_phone_btn_null_dial sp_phone_circle"><i @click="sendChatMessage(showContactData.number)" class="fas fa-comment sp_phone_add_c"></i></button>
+                <button @click="callNumber(showContactData.number)" class="sp_phone_btn_null_dial sp_phone_circle"><i class="fas fa-phone-alt sp_phone_add_c"></i></button>
+                <button @click="sendChatMessage(showContactData.number)" class="sp_phone_btn_null_dial sp_phone_circle"><i class="fas fa-comment sp_phone_add_c"></i></button>
                 <button class="sp_phone_btn_null_dial sp_phone_circle"><i class="fas fa-star sp_phone_add_c"></i></button>
                 </div>
 
@@ -53,7 +53,7 @@
                     <div @click="sendLocation(showContactData.number)" class="sp_phone_sub_line_nc flex-fill">Standort teilen</div>
                 </div>
                 <button class="sp_phone_btn_del sp_phone_sub_line_del text-center" @click="deleteContact(showContactData.id)">
-                    <div @click="deleteContact(showContactData.id)" class="sp_phone_sub_line_nc flex-fill">Kontakt löschen</div>
+                    <div class="sp_phone_sub_line_nc flex-fill">Kontakt löschen</div>
                 </button>
 
             </div>
@@ -62,7 +62,7 @@
             <div class="d-flex sp_phone_content_head">
                 <div class="d-flex flex-row flex-fill">
                     <button @click="showContactList()" class="d-flex sp_phone_btn_null_bar sp_phone_sub_cat_nav_l flex-fill">
-                        <i @click="showContactList()" class="fas fa-chevron-left sp_phone_sub_cat_nav_icon"></i> Kontakte
+                        <i class="fas fa-chevron-left sp_phone_sub_cat_nav_icon"></i> Kontakte
                     </button>
                     <button @click="saveNewContact()" class="d-flex sp_phone_btn_null_bar sp_phone_sub_cat_nav_r"><a>Speichern</a></button>
                 </div>

@@ -13,10 +13,10 @@
                     <div v-for="(app, index) in laptopData.apps" :key="app.name">
                         <div v-if="index < 7">
                             <div class="laptop_screen_apps" v-on:click="openApp(app.appName)">
-                                <div class="laptop_screen_apps_icon" v-on:click="openApp(app.appName)">
+                                <div class="laptop_screen_apps_icon">
                                     <img width="20" height="20" v-on:click="openApp(app.name)" :src="path(app.img)">
                                 </div>
-                                <div class="laptop_screen_apps_title" v-on:click="openApp(app.appName)">
+                                <div class="laptop_screen_apps_title">
                                     {{ app.name }}
                                 </div>
                             </div>
@@ -26,10 +26,10 @@
                         <div v-for="(app, index) in laptopData.apps" :key="app.name">
                             <div v-if="index >= 7 && index <= 13">
                                 <div class="laptop_screen_apps" v-on:click="openApp(app.appName)">
-                                    <div class="laptop_screen_apps_icon" v-on:click="openApp(app.appName)">
-                                        <i class="fab fa-windows" v-on:click="openApp(app.appName)"></i>
+                                    <div class="laptop_screen_apps_icon">
+                                        <i class="fab fa-windows"></i>
                                     </div>
-                                    <div class="laptop_screen_apps_title" v-on:click="openApp(app.appName)">
+                                    <div class="laptop_screen_apps_title">
                                         {{ app.name }}
                                     </div>
                                 </div>
@@ -40,10 +40,10 @@
                         <div v-for="(app, index) in laptopData.apps" :key="app.name">
                             <div v-if="index >= 14 && index <= 20">
                                 <div class="laptop_screen_apps" v-on:click="openApp(app.appName)">
-                                    <div class="laptop_screen_apps_icon" v-on:click="openApp(app.appName)">
-                                        <i class="fab fa-windows" v-on:click="openApp(app.appName)"></i>
+                                    <div class="laptop_screen_apps_icon">
+                                        <i class="fab fa-windows"></i>
                                     </div>
-                                    <div class="laptop_screen_apps_title" v-on:click="openApp(app.appName)">
+                                    <div class="laptop_screen_apps_title">
                                         {{ app.name }}
                                     </div>
                                 </div>
@@ -73,7 +73,7 @@
                                 <button v-on:click="windowsMenu = !windowsMenu" type="button" class="laptop_bottom_bar_windows_button"><i class="fab fa-windows"></i></button>
                             </div>
                             <div class="laptop_bottom_bar_windows_apps">
-                                <button v-for="app in openApps" :key="app.name" type="button" class="laptop_bottom_bar_windows_apps_button" v-on:click="openApp(app.name)"><img v-on:click="openApp(app.name)" width="32" height="32" :src="path(app.img)"></button>
+                                <button v-for="app in openApps" :key="app.name" type="button" class="laptop_bottom_bar_windows_apps_button" v-on:click="openApp(app.name)"><img width="32" height="32" :src="path(app.img)"></button>
                             </div>
                         </div>
                     </div>

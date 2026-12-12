@@ -2,7 +2,7 @@
     <div class="container">
         <div class="characterClothMenu_bg">
             <div class="d-flex core_btn_close_bg">
-                <button @click="close()" class="core_btn_close"><i @click="close()"
+                <button @click="close()" class="core_btn_close"><i
                         class="fas fa-times core_btn_icon_close"></i></button>
             </div>
             <div class="characterClothMenu_title">
@@ -13,7 +13,7 @@
                 <div v-if="cloth.hat" v-on:click="changeCloth(0)"
                     class="d-flex col-md-12 characterClothMenu_sub characterClothMenu_clothing selected">
                     <div class="d-flex col-md-4 characterClothMenu_left"><img class="characterClothMenu_icon"
-                            v-on:click="changeCloth(0)" :src="require('@/assets/window/CharacterClothMenu/hat.png')">
+                            :src="require('@/assets/window/CharacterClothMenu/hat.png')">
                     </div>
                     <div class="d-flex col-md-8 characterClothMenu_right">Hut abnehmen</div>
                 </div>
@@ -21,7 +21,7 @@
                 <div v-if="!cloth.hat" v-on:click="changeCloth(0)"
                     class="d-flex col-md-12 characterClothMenu_sub characterClothMenu_clothing unselected">
                     <div class="d-flex col-md-4 characterClothMenu_left"><img class="characterClothMenu_icon"
-                            v-on:click="changeCloth(0)" :src="require('@/assets/window/CharacterClothMenu/hat.png')">
+                            :src="require('@/assets/window/CharacterClothMenu/hat.png')">
                     </div>
                     <div class="d-flex col-md-8 characterClothMenu_right">Hut aufsetzen</div>
                 </div>
@@ -29,7 +29,7 @@
                 <div v-if="cloth.glasses" v-on:click="changeCloth(1)"
                     class="d-flex col-md-12 characterClothMenu_sub characterClothMenu_clothing selected">
                     <div class="d-flex col-md-4 characterClothMenu_left"><img class="characterClothMenu_icon"
-                            v-on:click="changeCloth(1)"
+                           
                             :src="require('@/assets/window/CharacterClothMenu/glasses.png')"></div>
                     <div class="d-flex col-md-8 characterClothMenu_right">Brille abnehmen</div>
                 </div>
@@ -37,7 +37,7 @@
                 <div v-if="!cloth.glasses" v-on:click="changeCloth(1)"
                     class="d-flex col-md-12 characterClothMenu_sub characterClothMenu_clothing unselected">
                     <div class="d-flex col-md-4 characterClothMenu_left"><img class="characterClothMenu_icon"
-                            v-on:click="changeCloth(1)"
+                           
                             :src="require('@/assets/window/CharacterClothMenu/glasses.png')"></div>
                     <div class="d-flex col-md-8 characterClothMenu_right">Brille aufsetzen</div>
                 </div>
@@ -45,7 +45,7 @@
                 <div v-if="cloth.top" v-on:click="changeCloth(2)"
                     class="d-flex col-md-12 characterClothMenu_sub characterClothMenu_clothing selected">
                     <div class="d-flex col-md-4 characterClothMenu_left"><img class="characterClothMenu_icon"
-                            v-on:click="changeCloth(2)" :src="require('@/assets/window/CharacterClothMenu/top.png')">
+                            :src="require('@/assets/window/CharacterClothMenu/top.png')">
                     </div>
                     <div class="d-flex col-md-8 characterClothMenu_right">Oberteil ausziehen</div>
                 </div>
@@ -53,7 +53,7 @@
                 <div v-if="!cloth.top" v-on:click="changeCloth(2)"
                     class="d-flex col-md-12 characterClothMenu_sub characterClothMenu_clothing unselected">
                     <div class="d-flex col-md-4 characterClothMenu_left"><img class="characterClothMenu_icon"
-                            v-on:click="changeCloth(2)" :src="require('@/assets/window/CharacterClothMenu/top.png')">
+                            :src="require('@/assets/window/CharacterClothMenu/top.png')">
                     </div>
                     <div class="d-flex col-md-8 characterClothMenu_right">Oberteil anziehen</div>
                 </div>
@@ -61,7 +61,7 @@
                 <div v-if="cloth.legs" v-on:click="changeCloth(3)"
                     class="d-flex col-md-12 characterClothMenu_sub characterClothMenu_clothing selected">
                     <div class="d-flex col-md-4 characterClothMenu_left"><img class="characterClothMenu_icon"
-                            v-on:click="changeCloth(3)" :src="require('@/assets/window/CharacterClothMenu/legs.png')">
+                            :src="require('@/assets/window/CharacterClothMenu/legs.png')">
                     </div>
                     <div class="d-flex col-md-8 characterClothMenu_right">Hose ausziehen</div>
                 </div>
@@ -69,7 +69,7 @@
                 <div v-if="!cloth.legs" v-on:click="changeCloth(3)"
                     class="d-flex col-md-12 characterClothMenu_sub characterClothMenu_clothing unselected">
                     <div class="d-flex col-md-4 characterClothMenu_left"><img class="characterClothMenu_icon"
-                            v-on:click="changeCloth(3)" :src="require('@/assets/window/CharacterClothMenu/legs.png')">
+                            :src="require('@/assets/window/CharacterClothMenu/legs.png')">
                     </div>
                     <div class="d-flex col-md-8 characterClothMenu_right">Hose anziehen</div>
                 </div>
@@ -77,7 +77,7 @@
                 <div v-if="cloth.boots" v-on:click="changeCloth(4)"
                     class="d-flex col-md-12 characterClothMenu_sub characterClothMenu_clothing selected">
                     <div class="d-flex col-md-4 characterClothMenu_left"><img class="characterClothMenu_icon"
-                            v-on:click="changeCloth(4)" :src="require('@/assets/window/CharacterClothMenu/boots.png')">
+                            :src="require('@/assets/window/CharacterClothMenu/boots.png')">
                     </div>
                     <div class="d-flex col-md-8 characterClothMenu_right">Schuhe ausziehen</div>
                 </div>
@@ -85,7 +85,7 @@
                 <div v-if="!cloth.boots" v-on:click="changeCloth(4)"
                     class="d-flex col-md-12 characterClothMenu_sub characterClothMenu_clothing unselected">
                     <div class="d-flex col-md-4 characterClothMenu_left"><img class="characterClothMenu_icon"
-                            v-on:click="changeCloth(4)" :src="require('@/assets/window/CharacterClothMenu/boots.png')">
+                            :src="require('@/assets/window/CharacterClothMenu/boots.png')">
                     </div>
                     <div class="d-flex col-md-8 characterClothMenu_right">Schuhe anziehen</div>
                 </div>
@@ -93,7 +93,7 @@
                 <div v-if="cloth.gloves" v-on:click="changeCloth(5)"
                     class="d-flex col-md-12 characterClothMenu_sub characterClothMenu_clothing selected">
                     <div class="d-flex col-md-4 characterClothMenu_left"><img class="characterClothMenu_icon"
-                            v-on:click="changeCloth(5)" :src="require('@/assets/window/CharacterClothMenu/vest.png')">
+                            :src="require('@/assets/window/CharacterClothMenu/vest.png')">
                     </div>
                     <div class="d-flex col-md-8 characterClothMenu_right">Weste ausziehen</div>
                 </div>
@@ -101,7 +101,7 @@
                 <div v-if="!cloth.gloves" v-on:click="changeCloth(5)"
                     class="d-flex col-md-12 characterClothMenu_sub characterClothMenu_clothing unselected">
                     <div class="d-flex col-md-4 characterClothMenu_left"><img class="characterClothMenu_icon"
-                            v-on:click="changeCloth(5)" :src="require('@/assets/window/CharacterClothMenu/vest.png')">
+                            :src="require('@/assets/window/CharacterClothMenu/vest.png')">
                     </div>
                     <div class="d-flex col-md-8 characterClothMenu_right">Weste anziehen</div>
                 </div>

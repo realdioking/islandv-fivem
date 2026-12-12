@@ -56,7 +56,7 @@
                         <div class="sp_phone_call_circle" :class="speaker ? 'sp_phone_call_bubble_g' : 'sp_phone_btn_null_dial'"><i class="fas" :class="speaker ? 'fa-volume-up sp_phone_call_bubble_i' : 'fa-volume-off'"></i></div>
                     </a>
                     <a @click="hangUp()">
-                        <div @click="hangUp()" class="sp_phone_call_circle sp_phone_call_bubble_r"><i @click="hangUp()" class="fas fa-phone-slash sp_phone_call_bubble_i_r"></i></div>
+                        <div class="sp_phone_call_circle sp_phone_call_bubble_r"><i class="fas fa-phone-slash sp_phone_call_bubble_i_r"></i></div>
                     </a>
                 </div>
             </div>
@@ -71,8 +71,8 @@
                 </div>
 
                 <div class="d-flex sp_phone_dialpad sp_phone_bubble_pos">
-                    <a @click="acceptCall()"><div @click="acceptCall()" class="sp_phone_call_circle sp_phone_call_bubble_g"> <i @click="acceptCall()" class="fas fa-phone-alt sp_phone_call_bubble_i"></i> </div></a>
-                    <a @click="hangUp()"><div @click="hangUp()" class="sp_phone_call_circle sp_phone_call_bubble_r"><i @click="hangUp()" class="fas fa-phone-slash sp_phone_call_bubble_i_r"></i></div></a>
+                    <a @click="acceptCall()"><div class="sp_phone_call_circle sp_phone_call_bubble_g"> <i class="fas fa-phone-alt sp_phone_call_bubble_i"></i> </div></a>
+                    <a @click="hangUp()"><div class="sp_phone_call_circle sp_phone_call_bubble_r"><i class="fas fa-phone-slash sp_phone_call_bubble_i_r"></i></div></a>
                 </div>
             </div>
         </div>

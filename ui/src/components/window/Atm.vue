@@ -33,7 +33,7 @@
                             </div>
                         </div>
                         <div class="col-md-1 p-2 text-right">
-                            <a @click="close()"><img class="atm_card_out" @click="close()"
+                            <a @click="close()"><img class="atm_card_out"
                                     :src="require('@/assets/window/Atm/card_out.png')"></a>
                         </div>
                     </div>

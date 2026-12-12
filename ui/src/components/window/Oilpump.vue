@@ -64,23 +64,23 @@
                         <div class="col-md-12 d-flex flex-column" v-for="vehicle in oilpumpData.vehicles" :key="vehicle.id">
                             <div v-if="selected == vehicle.id" v-on:click="select(vehicle.id)" class="d-flex oilpump_sub_item oilpump_selected">
                                 <div class="col-md-6 oilpump_item">
-                                    <span v-on:click="select(vehicle.id)" class="oilpump_label_sub">{{ vehicle.displayName }}</span>
+                                    <span class="oilpump_label_sub">{{ vehicle.displayName }}</span>
                                 </div>
                                 <div class="col-md-3 oilpump_item">
-                                    <span v-on:click="select(vehicle.id)" class="oilpump_label_sub">{{ vehicle.id }}</span>
+                                    <span class="oilpump_label_sub">{{ vehicle.id }}</span>
                                 </div>
                                 <div class="col-md-3 oilpump_item">
-                                    <span v-on:click="select(vehicle.id)" class="oilpump_label_sub">{{ vehicle.numplate }}</span>
+                                    <span class="oilpump_label_sub">{{ vehicle.numplate }}</span>
                                 </div>
                             </div>
                             <div v-if="selected != vehicle.id" v-on:click="select(vehicle.id)" class="d-flex oilpump_sub_item">
-                                <div v-on:click="select(vehicle.id)" class="col-md-6 oilpump_item">
+                                <div class="col-md-6 oilpump_item">
                                     <span class="oilpump_label_sub">{{ vehicle.displayName }}</span>
                                 </div>
-                                <div v-on:click="select(vehicle.id)" class="col-md-3 oilpump_item">
+                                <div class="col-md-3 oilpump_item">
                                     <span class="oilpump_label_sub">{{ vehicle.id }}</span>
                                 </div>
-                                <div v-on:click="select(vehicle.id)" class="col-md-3 oilpump_item">
+                                <div class="col-md-3 oilpump_item">
                                     <span class="oilpump_label_sub">{{ vehicle.numplate }}</span>
                                 </div>
                             </div>

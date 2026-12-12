@@ -20,7 +20,7 @@
                 </div>
                 <div class="row">
                     <div class="col-md-12 d-flex">
-                        <button class="fractionbank_btn" @click="depositMoney()"><i @click="depositMoney()" class="fas fa-check"></i>
+                        <button class="fractionbank_btn" @click="depositMoney()"><i class="fas fa-check"></i>
                             Bestätigen</button>
                     </div>
                 </div>
@@ -33,7 +33,7 @@
 
         <div class="fractionbank_bg_center">
             <div class="d-flex fractionbank_btn_close_bg">
-                <button class="fractionbank_btn_close" @click="exit()"><i @click="exit()" class="fas fa-times fractionbank_btn_icon_close"></i></button>
+                <button class="fractionbank_btn_close" @click="exit()"><i class="fas fa-times fractionbank_btn_icon_close"></i></button>
             </div>
             <div class="col-md-12 d-flex flex-column">
 
@@ -97,7 +97,7 @@
                 </div>
                 <div class="row">
                     <div class="col-md-12 d-flex">
-                        <button class="fractionbank_btn" @click="withdrawMoney()"><i @click="withdrawMoney()" class="fas fa-check"></i>
+                        <button class="fractionbank_btn" @click="withdrawMoney()"><i class="fas fa-check"></i>
                             Bestätigen</button>
                     </div>
 

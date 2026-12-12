@@ -2,7 +2,7 @@
     <div class="container">
         <div class="payment_bg">
             <div class="d-flex inv_bg_shop_icons">
-                <button class="inv_btn inv_btn_round" @click="close()"><i @click="close()"
+                <button class="inv_btn inv_btn_round" @click="close()"><i
                         class="fas fa-times inv_id_icon_close"></i></button>
             </div>
             <div class="inv_top">

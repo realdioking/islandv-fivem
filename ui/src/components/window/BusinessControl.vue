@@ -2,7 +2,7 @@
     <div class="container">
         <div class="businesscp_bg">
             <div class="d-flex core_btn_close_bg" @click="close()">
-                <button @click="close()" class="core_btn_close"><i @click="close()"
+                <button class="core_btn_close"><i
                         class="fas fa-times core_btn_icon_close"></i></button>
             </div>
             <div class="col-md-12 d-flex businesscp_top">
@@ -32,46 +32,46 @@
                         <div class="d-flex businesscp_info_c_t">Kaufen</div>
 
                         <button @click="show('buyFUEL')" class="businesscp_nav_btn_null businesscp_nav_item flex-fill">
-                            <div @click="show('buyFUEL')" class="d-flex flex-column businesscp_nav_i_center">
-                                <div @click="show('buyFUEL')" class="d-flex"><i @click="show('buyFUEL')"
+                            <div class="d-flex flex-column businesscp_nav_i_center">
+                                <div class="d-flex"><i
                                         class="fas fa-gas-pump businesscp_nav_item_i"></i></div>
                                 <div class="d-flex">Tankstellen</div>
                             </div>
                         </button>
                         <button @click="show('buyOILPUMP')"
                             class="businesscp_nav_btn_null businesscp_nav_item flex-fill">
-                            <div @click="show('buyOILPUMP')" class="d-flex flex-column businesscp_nav_i_center">
-                                <div @click="show('buyOILPUMP')" class="d-flex"><i @click="show('buyOILPUMP')"
+                            <div class="d-flex flex-column businesscp_nav_i_center">
+                                <div class="d-flex"><i
                                         class="fas fa-tint businesscp_nav_item_i"></i></div>
                                 <div class="d-flex">Ölpumpen</div>
                             </div>
                         </button>
                         <button @click="show('buySTORE')" class="businesscp_nav_btn_null businesscp_nav_item flex-fill">
-                            <div @click="show('buySTORE')" class="d-flex flex-column businesscp_nav_i_center">
-                                <div @click="show('buySTORE')" class="d-flex"><i @click="show('buySTORE')"
+                            <div class="d-flex flex-column businesscp_nav_i_center">
+                                <div class="d-flex"><i
                                         class="fas fa-store-alt businesscp_nav_item_i"></i></div>
                                 <div class="d-flex">Läden</div>
                             </div>
                         </button>
                         <button @click="show('buyIMMO')" class="businesscp_nav_btn_null businesscp_nav_item flex-fill">
-                            <div @click="show('buyIMMO')" class="d-flex flex-column businesscp_nav_i_center">
-                                <div @click="show('buyIMMO')" class="d-flex"><i @click="show('buyIMMO')"
+                            <div class="d-flex flex-column businesscp_nav_i_center">
+                                <div class="d-flex"><i
                                         class="fas fa-tools businesscp_nav_item_i"></i></div>
                                 <div class="d-flex">Werkstätte</div>
                             </div>
                         </button>
                         <button @click="show('buyTATTOO')"
                             class="businesscp_nav_btn_null businesscp_nav_item flex-fill">
-                            <div @click="show('buyTATTOO')" class="d-flex flex-column businesscp_nav_i_center">
-                                <div @click="show('buyTATTOO')" class="d-flex"><i @click="show('buyTATTOO')"
+                            <div class="d-flex flex-column businesscp_nav_i_center">
+                                <div class="d-flex"><i
                                         class="fas fa-eye-dropper businesscp_nav_item_i"></i></div>
                                 <div class="d-flex">Tattoostudios</div>
                             </div>
                         </button>
                         <button @click="show('buyBARBER')"
                             class="businesscp_nav_btn_null businesscp_nav_item flex-fill">
-                            <div @click="show('buyBARBER')" class="d-flex flex-column businesscp_nav_i_center">
-                                <div @click="show('buyBARBER')" class="d-flex"><i @click="show('buyBARBER')"
+                            <div class="d-flex flex-column businesscp_nav_i_center">
+                                <div class="d-flex"><i
                                         class="fas fa-eye-dropper businesscp_nav_item_i"></i></div>
                                 <div class="d-flex">Friseur</div>
                             </div>
@@ -546,7 +546,7 @@
 
                     </div>
                     <button class="businesscp_footerbar businesscp_btn_overviewgoods_plus text-center" v-on:click="sendRequest()">
-                        <div class="d-flex" v-on:click="sendRequest()">Preise festlegen</div>
+                        <div class="d-flex">Preise festlegen</div>
                     </button>
                 </div>
             </div>

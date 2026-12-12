@@ -4,7 +4,7 @@
         <div class="cartrader_bg">
             <div class="d-flex cartrader_pos_close">
                 <button class="cartrader_btn_close" @click="close()">
-                    <i @click="close()" class="fas fa-times cartrader_icon_close"></i>
+                    <i class="fas fa-times cartrader_icon_close"></i>
                 </button>
             </div>
 

@@ -2,7 +2,7 @@
     <div class="fluid-container">
         <div class="paintball_comp_bg">
             <div class="d-flex inv_bg_shop_icons paintball_close_pos">
-                <button class="inv_btn inv_btn_round" @click="close()"><i @click="close()"
+                <button class="inv_btn inv_btn_round" @click="close()"><i
                         class="fas fa-times inv_id_icon_close"></i></button>
             </div>
             <div id="app" class="paintball_comp_inner">

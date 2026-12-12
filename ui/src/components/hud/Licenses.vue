@@ -7,7 +7,7 @@
 
                     <div class="row text-center">
                         <div class="ausweis_top">
-                            <div class="ausweis_close"><a @click="close()"><i @click="close()" class="fas fa-times ausweis_icon_close"></i></a></div>
+                            <div class="ausweis_close"><a @click="close()"><i class="fas fa-times ausweis_icon_close"></i></a></div>
                         </div>
                     </div>
                 </div>

@@ -3,7 +3,7 @@
 
         <div class="d-flex shop_overall_top flex-column">
             <div class="d-flex core_btn_close_bg">
-                <button class="shop_btn" @click="close()"><i @click="close()"
+                <button class="shop_btn" @click="close()"><i
                         class="fas fa-times core_btn_icon_close"></i></button>
             </div>
 

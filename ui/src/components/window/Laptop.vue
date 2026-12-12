@@ -13,10 +13,10 @@
                         <div class="d-flex flex-row flex-wrap tab_grid">
                             <!-- Apps getting loaded -->
                             <div class="lap_laptop_app_spacer d-flex flex-column" v-for="app in apps" v-bind:key="app.id" @click="showApp(app.page)">
-                                <button class="lap_laptop_btn_null" @click="showApp(app.page)">
-                                    <img class="lap_laptop_icon" @click="showApp(app.page)" :src="path(app.icon)" @error="iconFallback">
+                                <button class="lap_laptop_btn_null">
+                                    <img class="lap_laptop_icon" :src="path(app.icon)" @error="iconFallback">
                                 </button>
-                                <div @click="showApp(app.page)" class="lap_laptop_icon_text">{{ app.appName }}</div>
+                                <div class="lap_laptop_icon_text">{{ app.appName }}</div>
                             </div>
                             <!-- Apps end -->
                         </div>
@@ -32,7 +32,7 @@
                 <!------------------------------------ FOOTER Bar Anfang ------------------------------------>
                 <div class="lap_laptop_bottom_bar">
                     <div class="lap_laptop_bottom_content d-flex">
-                        <div class="lap_laptop_bottom_left"><button class="lap_laptop_btn_null" @click="mainPage()"><i @click="mainPage()"
+                        <div class="lap_laptop_bottom_left"><button class="lap_laptop_btn_null" @click="mainPage()"><i
                                     class="fas fa-bars lap_laptop_bottom_icon"></i></button>
                         </div>
                         <div class="lap_laptop_bottom_right d-flex flex-fill">

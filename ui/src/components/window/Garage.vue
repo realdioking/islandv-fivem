@@ -2,7 +2,7 @@
     <div class="container">
         <div class="garage_bg">
             <div class="d-flex core_btn_close_bg">
-                <button @click="ExitGarage()" class="core_btn_close"><i @click="ExitGarage()"
+                <button @click="ExitGarage()" class="core_btn_close"><i
                         class="fas fa-times core_btn_icon_close"></i></button>
             </div>
             <div class="garage_top_nav">
@@ -82,16 +82,16 @@
                     <!-- Core Anfang -->
 
                     <div class="row" v-for="vehicle in filteredVehicles" :key="vehicle.id" @click="select(vehicle.id)">
-                        <div @click="select(vehicle.id)" v-if="selected == vehicle.id" class="col-md-12 d-flex flex-column ">
-                            <div @click="select(vehicle.id)" class="d-flex garage_sub_item garage_selected">
-                                <div @click="select(vehicle.id)" class="col-md-5 garage_item">
-                                    <span @click="select(vehicle.id)" class="garage_label_sub">{{ vehicle.displayName }}</span>
+                        <div v-if="selected == vehicle.id" class="col-md-12 d-flex flex-column ">
+                            <div class="d-flex garage_sub_item garage_selected">
+                                <div class="col-md-5 garage_item">
+                                    <span class="garage_label_sub">{{ vehicle.displayName }}</span>
                                 </div>
-                                <div @click="select(vehicle.id)" class="col-md-2 garage_item">
-                                    <span @click="select(vehicle.id)" class="garage_label_sub">{{ vehicle.id }}</span>
+                                <div class="col-md-2 garage_item">
+                                    <span class="garage_label_sub">{{ vehicle.id }}</span>
                                 </div>
-                                <div @click="select(vehicle.id)" class="col-md-2 garage_item garage_plate_container">
-                                    <span @click="select(vehicle.id)" class="garage_label_sub garage_uppercase">{{ vehicle.plate }}</span>
+                                <div class="col-md-2 garage_item garage_plate_container">
+                                    <span class="garage_label_sub garage_uppercase">{{ vehicle.plate }}</span>
                                     <div v-if="vehicle.note && vehicle.note.trim() !== ''" 
                                          class="garage_info_wrapper"
                                          @click.stop="select(vehicle.id)"
@@ -106,16 +106,16 @@
                                 <div class="col-md-3 garage_item garage_item_search_spacer"></div>
                             </div>
                         </div>
-                        <div @click="select(vehicle.id)" v-else class="col-md-12 d-flex flex-column">
-                            <div @click="select(vehicle.id)" class="d-flex garage_sub_item">
-                                <div @click="select(vehicle.id)" class="col-md-5 garage_item">
-                                    <span @click="select(vehicle.id)" class="garage_label_sub">{{ vehicle.displayName }}</span>
+                        <div v-else class="col-md-12 d-flex flex-column">
+                            <div class="d-flex garage_sub_item">
+                                <div class="col-md-5 garage_item">
+                                    <span class="garage_label_sub">{{ vehicle.displayName }}</span>
                                 </div>
-                                <div @click="select(vehicle.id)" class="col-md-2 garage_item">
-                                    <span @click="select(vehicle.id)" class="garage_label_sub">{{ vehicle.id }}</span>
+                                <div class="col-md-2 garage_item">
+                                    <span class="garage_label_sub">{{ vehicle.id }}</span>
                                 </div>
-                                <div @click="select(vehicle.id)" class="col-md-2 garage_item garage_plate_container">
-                                    <span @click="select(vehicle.id)" class="garage_label_sub garage_uppercase">{{ vehicle.plate }}</span>
+                                <div class="col-md-2 garage_item garage_plate_container">
+                                    <span class="garage_label_sub garage_uppercase">{{ vehicle.plate }}</span>
                                     <div v-if="vehicle.note && vehicle.note.trim() !== ''" 
                                          class="garage_info_wrapper"
                                          @click.stop="select(vehicle.id)"

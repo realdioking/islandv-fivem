@@ -10,7 +10,7 @@
             <div class="akte_comp_content_max_search">
                 <a v-for="player in resultSearchPlayer" v-bind:key="player.id"
                     @click="selectPlayer(player)">
-                    <button class="lap_laptop_btn_null_sub akte_search_result" @click="selectPlayer(player)">{{ player.name }}</button>
+                    <button class="lap_laptop_btn_null_sub akte_search_result">{{ player.name }}</button>
                 </a>
             </div>
         </div>

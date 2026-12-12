@@ -2,7 +2,7 @@
        <div class="container">
             <div class="give_money_bg">
                     <div class="d-flex core_btn_close_bg">
-                        <button @click="close()" class="core_btn_close"><i @click="close()" class="fas fa-times core_btn_icon_close"></i></button>
+                        <button @click="close()" class="core_btn_close"><i class="fas fa-times core_btn_icon_close"></i></button>
                     </div>                
                 <div class="col-md-12 d-flex flex-column">
                     <div class="row text-center">

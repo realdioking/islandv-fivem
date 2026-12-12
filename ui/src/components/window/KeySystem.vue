@@ -2,7 +2,7 @@
     <div class="container">
         <div class="garage_bg">
             <div class="d-flex core_btn_close_bg">
-                <button @click="exit()" class="core_btn_close"><i @click="exit()"
+                <button @click="exit()" class="core_btn_close"><i
                         class="fas fa-times core_btn_icon_close"></i></button>
             </div>
 
@@ -83,15 +83,15 @@
                                         </div>
                                     </div>
                                 </div>
-                                <div v-else class="col-md-12 d-flex flex-column" @click="select(vehicle.id)">
-                                    <div class="d-flex garage_sub_item" @click="select(vehicle.id)">
-                                        <div class="col-md-6 garage_item" @click="select(vehicle.id)">
+                                <div v-else class="col-md-12 d-flex flex-column">
+                                    <div class="d-flex garage_sub_item">
+                                        <div class="col-md-6 garage_item">
                                             <span class="garage_label_sub">{{ vehicle.displayName }}</span>
                                         </div>
-                                        <div class="col-md-3 garage_item" @click="select(vehicle.id)">
+                                        <div class="col-md-3 garage_item">
                                             <span class="garage_label_sub">{{ vehicle.id }}</span>
                                         </div>
-                                        <div class="col-md-3 garage_item" @click="select(vehicle.id)">
+                                        <div class="col-md-3 garage_item">
                                             <span class="garage_label_sub garage_uppercase">{{ vehicle.plate }}</span>
                                         </div>
                                     </div>
@@ -128,10 +128,10 @@
                                         </div>
                                     </div>
                                 </div>
-                                <div v-else class="col-md-12 d-flex flex-column" @click="select(house.id)">
-                                    <div class="d-flex garage_sub_item" @click="select(house.id)">
-                                        <div class="col-md-12 garage_item" @click="select(house.id)">
-                                            <span class="garage_label_sub" @click="select(house.id)">{{ house.displayName }}</span>
+                                <div v-else class="col-md-12 d-flex flex-column">
+                                    <div class="d-flex garage_sub_item">
+                                        <div class="col-md-12 garage_item">
+                                            <span class="garage_label_sub">{{ house.displayName }}</span>
                                         </div>
                                     </div>  
                                 </div>
@@ -165,10 +165,10 @@
                                         </div>
                                     </div>
                                 </div>
-                                <div v-else class="col-md-12 d-flex flex-column" @click="select(storage.id)">
-                                    <div class="d-flex garage_sub_item" @click="select(storage.id)">
-                                        <div class="col-md-12 garage_item" @click="select(storage.id)">
-                                            <span class="garage_label_sub" @click="select(storage.id)">{{ storage.displayName }}</span>
+                                <div v-else class="col-md-12 d-flex flex-column">
+                                    <div class="d-flex garage_sub_item">
+                                        <div class="col-md-12 garage_item">
+                                            <span class="garage_label_sub">{{ storage.displayName }}</span>
                                         </div>
                                     </div>
                                 </div>

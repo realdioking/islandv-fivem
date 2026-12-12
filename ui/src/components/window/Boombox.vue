@@ -17,10 +17,10 @@
             <div class="timeline">
                 <!--<div class="soundline"></div>-->
                 <div class="controllers active">
-                    <button class="back" v-on:click="before"><i class="fas fa-step-backward" v-on:click="before"></i></button>
-                    <button class="play" v-if="active" v-on:click="pause"><i class="fas fa-pause" v-on:click="pause"></i></button>
-                    <button class="play" v-if="!active" v-on:click="play"><i class="fas fa-play" v-on:click="play"></i></button>
-                    <button class="forward" v-on:click="next"><i class="fas fa-step-forward" v-on:click="next"></i></button>
+                    <button class="back" v-on:click="before"><i class="fas fa-step-backward"></i></button>
+                    <button class="play" v-if="active" v-on:click="pause"><i class="fas fa-pause"></i></button>
+                    <button class="play" v-if="!active" v-on:click="play"><i class="fas fa-play"></i></button>
+                    <button class="forward" v-on:click="next"><i class="fas fa-step-forward"></i></button>
                 </div>
             </div>
         </div>

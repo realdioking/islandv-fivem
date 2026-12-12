@@ -3,7 +3,7 @@
 
         <div class="anim_bg anim_pos">
             <div class="d-flex core_btn_close_bg">
-                <button @click="close()" class="core_btn_close"><i @click="close()"
+                <button @click="close()" class="core_btn_close"><i
                         class="fas fa-times core_btn_icon_close"></i></button>
             </div>
             <div class="col-md-12 d-flex flex-column">
@@ -74,10 +74,10 @@
                                         <td>{{ anim.displayName }}</td>
                                         <td>{{ anim.typeName }}</td>
                                         <td><button @click="playAnim(anim)" class="anim_btn_green"><i
-                                                    @click="playAnim(anim)"
+                                                   
                                                     class="fas fa-play anim_btn_icon"></i></button></td>
                                         <td><button @click="showKey(anim)" class="anim_btn_green"><i
-                                                    @click="showKey(anim)"
+                                                   
                                                     class="fas fa-share anim_btn_icon"></i></button></td>
                                     </tr>
                                 </tbody>
@@ -113,7 +113,7 @@
                                         <td>{{ anim.displayName }}</td>
                                         <td>Gehstil</td>
                                         <td><button @click="playAnimclipset(anim)" class="anim_btn_green"><i
-                                                    @click="playAnimclipset(anim)"
+                                                   
                                                     class="fas fa-walking anim_btn_icon"></i></button></td>
                                     </tr>
                                 </tbody>

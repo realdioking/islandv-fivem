@@ -3,7 +3,7 @@
 
         <div class="sp_phone_grab" v-bind:class="{ sp_pos_active: fullscreen, sp_pos_inactive: !fullscreen }">
             <div @click="mainPage()" class="sp_home_button">
-                <a @click="mainPage()"><img class="sp_home_i" :src="path('home_button.png')"></a>
+                <a><img class="sp_home_i" :src="path('home_button.png')"></a>
             </div>
 
             <div class="sp_phone"></div>
@@ -24,7 +24,7 @@
 	                </div>   
                     <div class="d-flex flex-row flex-wrap">
                         <div class="d-flex flex-column" v-for="app in mobileApp" v-bind:key="app.id">
-                            <button class="sp_phone_btn_null_apps" @click="show(app.window)"><img @click="show(app.window)" class="sp_phone_icon"
+                            <button class="sp_phone_btn_null_apps" @click="show(app.window)"><img class="sp_phone_icon"
                                     :src="path(app.image)"></button>
                             <div class="sp_phone_icon_text">{{ app.name }}</div>
                         </div>

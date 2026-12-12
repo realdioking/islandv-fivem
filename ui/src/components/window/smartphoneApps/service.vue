@@ -7,34 +7,34 @@
             <div v-dragscroll="true" class="sp_phone_content_sub">
                 <div class="d-flex flex-row sp_phone_sub_line_b">
                     <div @click="showSub('police')" class="sp_phone_sub_line flex-fill">Police Department</div>
-                    <div @click="showSub('police')" class="sp_phone_sub_line_em"><i @click="showSub('police')" class="fas fa-angle-right sp_phone_add_ar"></i></div>
+                    <div @click="showSub('police')" class="sp_phone_sub_line_em"><i class="fas fa-angle-right sp_phone_add_ar"></i></div>
                 </div>
 
                 <div class="d-flex flex-row sp_phone_sub_line_b">
                     <div @click="showSub('medical')" class="sp_phone_sub_line flex-fill">Medical Department</div>
-                    <div @click="showSub('medical')" class="sp_phone_sub_line_em"><i @click="showSub('medical')" class="fas fa-angle-right sp_phone_add_ar"></i></div>
+                    <div @click="showSub('medical')" class="sp_phone_sub_line_em"><i class="fas fa-angle-right sp_phone_add_ar"></i></div>
                 </div>
 
                 <div class="d-flex flex-row sp_phone_sub_line_b">
                     <div @click="showSub('motor')" class="sp_phone_sub_line flex-fill">Department of Motor Vehicles
                     </div>
-                    <div @click="showSub('motor')" class="sp_phone_sub_line_em"><i @click="showSub('motor')" class="fas fa-angle-right sp_phone_add_ar"></i></div>
+                    <div @click="showSub('motor')" class="sp_phone_sub_line_em"><i class="fas fa-angle-right sp_phone_add_ar"></i></div>
                 </div>
 
                 <div class="d-flex flex-row sp_phone_sub_line_b">
                     <div @click="showSub('gov')" class="sp_phone_sub_line flex-fill">Government Department</div>
-                    <div @click="showSub('gov')" class="sp_phone_sub_line_em"><i @click="showSub('gov')" class="fas fa-angle-right sp_phone_add_ar"></i></div>
+                    <div @click="showSub('gov')" class="sp_phone_sub_line_em"><i class="fas fa-angle-right sp_phone_add_ar"></i></div>
                 </div>
 
                 <div class="d-flex flex-row sp_phone_sub_line_b">
                     <div @click="showSub('army')" class="sp_phone_sub_line flex-fill">Army Department</div>
-                    <div @click="showSub('army')" class="sp_phone_sub_line_em"><i @click="showSub('army')" class="fas fa-angle-right sp_phone_add_ar"></i></div>
+                    <div @click="showSub('army')" class="sp_phone_sub_line_em"><i class="fas fa-angle-right sp_phone_add_ar"></i></div>
                 </div>
 
                 <div class="d-flex flex-row sp_phone_sub_line_b">
                     <div @click="taxiDrivers()" class="sp_phone_sub_line flex-fill">Taxi rufen
                     </div>
-                    <div @click="taxiDrivers()" class="sp_phone_sub_line_em"><i @click="taxiDrivers()" class="fas fa-angle-right sp_phone_add_ar"></i></div>
+                    <div @click="taxiDrivers()" class="sp_phone_sub_line_em"><i class="fas fa-angle-right sp_phone_add_ar"></i></div>
                 </div>
 
             </div>
@@ -46,7 +46,7 @@
             <div v-dragscroll="true" class="sp_phone_content_sub">
                 <div v-for="taxiDriver in taxiDriverList" v-bind:key="taxiDriverList.driveTo" class="d-flex flex-row sp_phone_sub_line_b">
                     <div @click="showTaxi(taxiDriver.id)" class="sp_phone_sub_line flex-fill">{{ taxiDriver.name }} <br>Anfahrt: $ {{ taxiDriver.driveTo }} </br> Pro KM: $ {{ taxiDriver.driveTo }}</div>
-                    <div @click="showTaxi(taxiDriver.id)" class="sp_phone_sub_line_em"><i @click="showTaxi(taxiDriver.id)" class="fas fa-angle-right sp_phone_add_ar"></i></div>
+                    <div @click="showTaxi(taxiDriver.id)" class="sp_phone_sub_line_em"><i class="fas fa-angle-right sp_phone_add_ar"></i></div>
                 </div>
             </div>
         </div>

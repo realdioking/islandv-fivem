@@ -4,7 +4,7 @@
             <div class="col-lg-12 d-flex">
                 <div class="col-lg-2 d-flex flex-column barber_pos" id="sidebarRight" role="navigation">
                     <div class="d-flex core_btn_close_bg">
-                        <button @click="close()" class="core_btn_close"><i @click="close()" class="fas fa-times core_btn_icon_close"></i></button>
+                        <button @click="close()" class="core_btn_close"><i class="fas fa-times core_btn_icon_close"></i></button>
                     </div>
                     <div class="barber_sidebar sidebar-nav">
                         <div class="barber_title"><span class="barber_title_line">Friseur-Salon</span></div>

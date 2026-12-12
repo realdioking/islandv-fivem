@@ -102,14 +102,14 @@
                             <div class="col-md-2 d-flex flex-nowrap align-items-stretch p-0 inv_item_actions">
                                 <template v-if="playerData.ownInventory && !playerData.giveItem">
                                     <button class="inv_btn_use inv_btn_item" @click="useItem(item)"><i class="fas fa-caret-right inv_btn_use_x"></i></button>
-                                    <button class="inv_btn_throwaway inv_btn_item" @click="throwaway(item,0)"><i @click="throwaway(item,0)" class="fas fa-trash-alt inv_btn_throwaway_x"></i></button>
+                                    <button class="inv_btn_throwaway inv_btn_item" @click="throwaway(item,0)"><i class="fas fa-trash-alt inv_btn_throwaway_x"></i></button>
                                 </template>
                                 <template v-else-if="playerData.giveItem">
-                                    <button class="inv_btn_use inv_btn_item" @click="giveItemPlayer(item)"><i @click="giveItemPlayer(item)" class="fas fa-plus inv_btn_use_x"></i></button>
-                                    <button class="inv_btn_throwaway inv_btn_item" @click="throwaway(item,0)"><i @click="throwaway(item,0)" class="fas fa-trash-alt inv_btn_throwaway_x"></i></button>
+                                    <button class="inv_btn_use inv_btn_item" @click="giveItemPlayer(item)"><i class="fas fa-plus inv_btn_use_x"></i></button>
+                                    <button class="inv_btn_throwaway inv_btn_item" @click="throwaway(item,0)"><i class="fas fa-trash-alt inv_btn_throwaway_x"></i></button>
                                 </template>
                                 <template v-else>
-                                    <button class="inv_btn_throwaway inv_btn_item" @click="throwaway(item,0)"><i @click="throwaway(item,0)" class="fas fa-trash-alt inv_btn_throwaway_x"></i></button>
+                                    <button class="inv_btn_throwaway inv_btn_item" @click="throwaway(item,0)"><i class="fas fa-trash-alt inv_btn_throwaway_x"></i></button>
                                 </template>
                             </div>
 
@@ -121,13 +121,13 @@
                 </div>
 
                 <div class="d-flex inv_bg_icons">
-                    <button @click="showPerso()" class="inv_btn inv_btn_first"><i @click="showPerso()"
+                    <button @click="showPerso()" class="inv_btn inv_btn_first"><i
                             class="fas fa-id-card inv_id_icon"></i></button>
-                    <button @click="showLicense()" class="inv_btn"><i @click="showLicense()"
+                    <button @click="showLicense()" class="inv_btn"><i
                             class="fas fa-id-card-alt inv_id_icon"></i></button>
-                    <button @click="showKeys()" class="inv_btn"><i @click="showKeys()"
+                    <button @click="showKeys()" class="inv_btn"><i
                             class="fas fa-key inv_id_icon"></i></button>
-                    <button @click="showClothMenu()" class="inv_btn"><i @click="showClothMenu()"
+                    <button @click="showClothMenu()" class="inv_btn"><i
                             class="fas fa-tshirt inv_id_icon"></i></button>
                     <button class="inv_btn"><i class="fas fa-dollar-sign inv_id_icon_dollar"></i></button>
                     <button class="inv_btn inv_btn_dollar inv_btn_last">$ {{ $money(playerData.money) }}</button>

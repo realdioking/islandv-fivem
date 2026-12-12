@@ -760,11 +760,11 @@
                             <div class="cc_content_title">Sonnenschäden</div>
                             <div class="row cc_selection">
                                 <div class="col-lg-3 cc_center">
-                                        <button @click="left('sunDamage')" class="cc_btn_null cc_side_arrow_r"><i @click="left('sunDamage')" class="fas fa-chevron-left cc_icon_size_menu"></i></button>
+                                        <button @click="left('sunDamage')" class="cc_btn_null cc_side_arrow_r"><i class="fas fa-chevron-left cc_icon_size_menu"></i></button>
                                 </div>
                                 <div class="col-lg-6 cc_center cc_side_selection">{{ output.sunDamage[marks.sunDamageSelected] }}</div>
                                 <div class="col-lg-3 cc_center">
-                                        <button @click="right('sunDamage')" class="cc_btn_null cc_side_arrow_r"><i @click="right('sunDamage')" class="fas fa-chevron-right cc_icon_size_menu"></i></button>
+                                        <button @click="right('sunDamage')" class="cc_btn_null cc_side_arrow_r"><i class="fas fa-chevron-right cc_icon_size_menu"></i></button>
                                 </div>
                             </div>
 

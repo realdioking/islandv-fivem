@@ -8,7 +8,7 @@
             <div v-for="navi in navigations" :key="navi.name">
                 <div class="sp_phone_sub_cat_alphabetic">{{ navi.name }}</div>
                 <div v-for="nav in navi.input" :key="nav.name" @click="setWaypoint(nav)" class="d-flex flex-row sp_phone_sub_line_b">
-                    <div @click="setWaypoint(nav)" class="sp_phone_sub_line flex-fill">{{nav.name}}</div>
+                    <div class="sp_phone_sub_line flex-fill">{{nav.name}}</div>
                 </div>
             </div>
         </div>

@@ -4,7 +4,7 @@
             <div class="col-lg-12 d-flex">
                 <div class="col-lg-2 d-flex flex-column mechanic_pos" id="sidebarRight" role="navigation">
                     <div class="d-flex core_btn_close_bg">
-                        <button @click="close()" class="core_btn_close"><i @click="close()" class="fas fa-times core_btn_icon_close"></i></button>
+                        <button @click="close()" class="core_btn_close"><i class="fas fa-times core_btn_icon_close"></i></button>
                     </div>
                     <div class="mechanic_sidebar sidebar-nav">
                         <div class="mechanic_title">Mechaniker</div>
@@ -13,14 +13,14 @@
                             <div class="mechanic_content_title">Lackieren</div>
                             <div class="row mechanic_selection">
                                 <div class="col-lg-3 mechanic_center">
-                                    <button @click="left()" class="mechanic_btn_null mechanic_side_arrow_l"><i @click="left()"
+                                    <button @click="left()" class="mechanic_btn_null mechanic_side_arrow_l"><i
                                             class="fas fa-chevron-left mechanic_icon_size_menu"></i></button>
                                 </div>
                                 <div class="col-lg-6 mechanic_center mechanic_side_selection">
                                     {{ this.primary ? "Primär" : "Sekundär" }}</div>
                                 <div class="col-lg-3 mechanic_center">
                                     <button @click="right()"
-                                        class="mechanic_btn_null mechanic_side_arrow_r"><i @click="right()"
+                                        class="mechanic_btn_null mechanic_side_arrow_r"><i
                                             class="fas fa-chevron-right mechanic_icon_size_menu"></i></button>
                                 </div>
                             </div>
