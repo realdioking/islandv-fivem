@@ -87,6 +87,7 @@ import { registerBusiness } from './business';
 import { loadPaintball, registerPaintball } from './events/paintball';
 import { registerHalloween } from './events/halloween';
 import { registerQuickKeys } from './keypress/special';
+import { registerPayday } from './economy/payday';
 import { loadEventObjects, registerEventObjects } from './events/event-objects';
 import { registerSeasonal } from './events/seasonal';
 import { loadTraining, registerTraining } from './character/training';
@@ -227,6 +228,7 @@ async function start(): Promise<void> {
   registerTraining();
   registerHalloween();
   registerQuickKeys();
+  registerPayday();
   registerEventObjects();
   registerSeasonal();
   registerAutoRestart();

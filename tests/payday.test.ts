@@ -1,0 +1,137 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Queryable, Row } from '../src/server/core/db';
+
+/** PLY-01 Payday (CharacterHandler.checkTime, Payday-Teil). */
+const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
+const sql: { q: string; p: readonly unknown[] }[] = [];
+let vehicleRows: Row[] = [];
+let payRows: Row[] = [];
+const g = globalThis as Record<string, unknown>;
+Object.assign(g, {
+  on: () => undefined,
+  onNet: () => undefined,
+  emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
+  GetConvar: (_n: string, fb: string) => fb,
+  GetPlayerPed: (src: string) => Number(src),
+  GetPlayerName: (src: string) => 'Spieler' + src,
+  GetEntityCoords: () => [0, 0, 0],
+  GetEntityHealth: () => 200,
+  Player: () => ({ state: { set: () => undefined } }),
+  source: 0,
+});
+const fakeDb: Queryable = {
+  async query<T extends Row = Row>(q: string, p: readonly unknown[] = []): Promise<T[]> {
+    sql.push({ q, p });
+    if (q.includes('vehiclePayment')) return vehicleRows as T[];
+    if (q.includes('fraction_payday')) return payRows as T[];
+    return [];
+  },
+  async execute(q: string, p: readonly unknown[] = []) {
+    sql.push({ q, p });
+    return { affectedRows: 1, insertId: 0 };
+  },
+};
+type Ch = import('../src/server/character/character').Character;
+let P: typeof import('../src/server/economy/payday');
+let a: Ch;
+const fracMoney = new Map<number, number>();
+const titles = () => a.atmHistory.map((x) => `${x.title}:${x.amount}`);
+
+beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  (await import('../src/server/core/db')).setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  P = await import('../src/server/economy/payday');
+  const chars = await import('../src/server/character/character');
+  const { players } = await import('../src/server/core/player');
+  const p = players.get(1);
+  p.accountId = 10;
+  a = new chars.Character(p, 10, 100);
+  a.loaded = true;
+  a.online = true;
+  chars.characters.set(10, a);
+  const core = await import('../src/server/fraction/core');
+  core.setFractions([2, 3, 4].map((id) => ({ id, money: 0 }) as unknown as import('../src/server/fraction/core').Fraction));
+  for (const id of [2, 3, 4]) fracMoney.set(id, 0);
+  const H = await import('../src/server/housing/houses');
+  const h = H.newHouse({ id: 5, housePay: 400, ownerCharacterID: 100 });
+  const rented = H.newHouse({ id: 6, housePay: 0, ownerCharacterID: 999 });
+  rented.renters.set(100, 300);
+  H.setHouses([h, rented]);
+});
+beforeEach(() => {
+  a.atmHistory.length = 0;
+  emitted.length = 0;
+  sql.length = 0;
+  a.moneyBank = 0;
+  a.level = 2;
+  a.exp = 0;
+  a.dead = false;
+  a.duty = false;
+  a.fractionId = 0;
+  a.workedMoney = 0;
+  a.ownHouse = -1;
+  a.storageAmount = 0;
+  a.healthInsurance = false;
+  a.marriedCharacterId = 0;
+  a.partnerPayday = 0;
+  a.doublePaydayUntil = null;
+  vehicleRows = [];
+  payRows = [];
+  P.setPaydayClock(() => new Date(2026, 5, 10, 18, 0));
+});
+
+describe('Payday', () => {
+  it('zählt nur lebend herunter und rechnet bei 0 ab; Nebenjob-Lohn wird ausgezahlt und zurückgesetzt', async () => {
+    a.paydayTime = 2;
+    a.workedMoney = 1234.5;
+    await P.paydayTick(a);
+    expect(a.paydayTime).toBe(1);
+    a.dead = true;
+    await P.paydayTick(a);
+    expect(a.paydayTime).toBe(1);
+    a.dead = false;
+    await P.paydayTick(a);
+    expect(a.paydayTime).toBe(3600);
+    expect(titles()).toContain('Lohnauszahlung Nebenjob:1234.5');
+    expect(a.workedMoney).toBe(0);
+    expect(a.exp).toBe(1);
+  });
+
+  it('Haus, Ehe, Lager, Versicherung, KFZ-Steuer mit Fraktionsanteilen, Miete', async () => {
+    a.ownHouse = 5;
+    a.marriedCharacterId = 7;
+    a.storageAmount = 2;
+    a.healthInsurance = true;
+    vehicleRows = [{ g: 0, s: 1000 }, { g: 1, s: 400 }];
+    const H = await import('../src/server/housing/houses');
+    const incomeBefore = H.houseById(6)!.income;
+    await P.payday(a);
+    expect(titles()).toEqual([
+      'Sozialer Zuschuss:370',
+      'Lohnauszahlung Nebenjob:0',
+      'Krankenversicherung:-250',
+      'Steuern fürs Haus:-300',
+      'Miete für die Lagerhalle:-300',
+      'KFZ Steuer:-960',
+      'Miete:-240',
+    ]);
+    const core = await import('../src/server/fraction/core');
+    expect(core.fractionById(4)!.money).toBe(240);
+    expect(core.fractionById(2)!.money).toBe(144);
+    expect(H.houseById(6)!.income - incomeBefore).toBe(300);
+  });
+
+  it('Dienstlohn mit Nachtzuschlag, Doppel-Payday, Level-Aufstieg', async () => {
+    a.duty = true;
+    a.fractionId = 1;
+    a.fracRank = 3;
+    payRows = [{ amount: 10000 }];
+    a.doublePaydayUntil = new Date(2027, 0, 1);
+    P.setPaydayClock(() => new Date(2026, 5, 10, 23, 30));
+    a.exp = 5;
+    await P.payday(a);
+    expect(titles()).toEqual(expect.arrayContaining(['Lohnauszahlung Job:20000', 'Nachtzuschlag:2000']));
+    expect(a.level).toBe(3);
+    expect(a.exp).toBe(0);
+  });
+});
