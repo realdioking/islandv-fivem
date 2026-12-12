@@ -3,6 +3,7 @@ import { bindKey } from '../core/keys';
 import { callComponent, windows } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
 import { EMPTY_SLOT_TEXT, slotTitles } from './animation';
+import { phoneRinging } from './phone-island';
 
 /**
  * PLY-05 Client – X-Menü (module/keybind X, module/player/player.js getPlayerItems, module/window/x-menu)
@@ -173,6 +174,11 @@ function openPersonMenu(): void {
 /** N gedrückt: Animationsmenü – Befehl ohne Ziel (Bestand brauchte eine vorherige X-Interaktion, A-02) */
 function openAnimMenu(): void {
   player.clearAFK();
+  // Klingelt das Handy: N lehnt ab (Betreiberwunsch 12.12.2026) – statt Animationsmenü
+  if (phoneRinging() && !player.chat) {
+    callRemote('smartphone_keyAnswer', false);
+    return;
+  }
   if (IsPedInAnyVehicle(PlayerPedId(), false)) return;
   if (player.dead || player.cuffed || player.working || player.training || player.chat) return;
   player.menuCommand = '';

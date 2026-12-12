@@ -1,6 +1,6 @@
 <template>
-    <transition name="pi_t">
-    <div class="pi_wrap" v-if="visible">
+    <transition :name="open ? 'pi_t' : 'pi_s'">
+    <div class="pi_wrap" :class="{ pi_handover: handover }" v-if="visible">
         <div class="pi_phone">
             <!-- Design Neu: Statusleiste wie im geöffneten Handy (Uhrzeit links, Netz/Akku rechts), Island leer –
                  Oberteil und Handy sind so ein Objekt, beim Herausholen springt nichts (Betreiberwunsch 12.12.2026) -->
@@ -21,7 +21,7 @@
                 <template v-else-if="mode == 'ringing'">
                     <i class="fas fa-phone-alt pi_icon pi_shake"></i>
                     <div class="pi_marquee"><span :class="{ pi_run: shown.title.length > 18 }">{{ shown.title }}</span></div>
-                    <span class="pi_hint">F2</span>
+                    <span class="pi_hint">J / N</span>
                 </template>
 
                 <template v-else-if="mode == 'call'">
@@ -46,7 +46,8 @@
 import Components from "../components"
 
 /**
- * Phase 3 – Dynamic Island: Handy eingesteckt → nur das Oberteil ist unten rechts sichtbar (Uhrzeit, Netz/Flugmodus).
+ * Phase 3 – Dynamic Island: Handy eingesteckt → das Oberteil fährt unten rechts nur bei Nachricht, Anruf oder Klingeln
+ * hoch (seit 12.12.2026; vorher dauerhaft mit Uhrzeit, Netz/Flugmodus). Klingeln: J annimmt, N lehnt ab.
  * Eingehende und laufende Anrufe (1:1, Gruppe) und neue Nachrichten (SMS, Gruppen) erscheinen dort mit Lauftext.
  * Reihenfolge: Klingeln > laufender Anruf > ausgehender Anruf > Nachricht (je MESSAGE_MS, höchstens MAX_QUEUE) > Uhr.
  * Daten: Client modules/phone-island.ts. Ohne Handy oder bei geöffnetem Handy unsichtbar.
@@ -63,6 +64,8 @@ export default Components.register({
         return {
             hasPhone: false,
             open: false,
+            /** gerade vom geöffneten Handy übernommen (nicht hochgleiten, sondern einblenden) */
+            handover: false,
             flight: false,
             clock: "",
             call: { state: "", number: "", name: "", since: 0 },
@@ -74,8 +77,15 @@ export default Components.register({
         }
     },
     computed: {
+        /**
+         * Nur bei Bedarf (Betreiberwunsch 12.12.2026): Nachricht (MESSAGE_MS), Klingeln, ausgehender oder laufender
+         * Anruf. Sonst ist das Handy ganz weggesteckt. peek: das Handy fährt beim Öffnen/Wegstecken aus/bis zur Island.
+         */
+        peek() {
+            return this.hasPhone && this.mode != "idle"
+        },
         visible() {
-            return this.hasPhone && !this.open
+            return this.peek && !this.open
         },
         /** Design Neu und nichts los: leere Island wie im Handy, Uhr/Netz daneben in der Statusleiste */
         slim() {
@@ -104,7 +114,14 @@ export default Components.register({
     },
     methods: {
         setPhone(has) { this.hasPhone = !!has },
-        setOpen(open) { this.open = !!open },
+        setOpen(open) {
+            if (this.open && !open) {
+                this.handover = true
+                clearTimeout(this.handoverTimer)
+                this.handoverTimer = setTimeout(() => { this.handover = false }, 600)
+            }
+            this.open = !!open
+        },
         setFlight(flight) { this.flight = !!flight },
         setCall(state, number) {
             if (!state) {
@@ -205,6 +222,9 @@ export default Components.register({
     25% { transform: rotate(-15deg); }
     75% { transform: rotate(15deg); }
 }
+/* Nichts mehr los (Nachricht vorbei, Anruf beendet): Oberteil gleitet nach unten weg */
+.pi_s-leave-active { transition: transform 0.3s ease-in; }
+.pi_s-leave-to { transform: translateY(4.6vh); }
 /* Handy wird herausgeholt: Oberteil gleitet nach unten weg, das Handy gleitet hoch */
 .pi_t-leave-active { transition: transform 0.18s ease-in; }
 .pi_t-leave-to { transform: translateY(4.6vh); }
@@ -230,7 +250,9 @@ body.theme-new .pi_phone {
 body.theme-new .pi_wrap { right: 4.54vh; }
 body.theme-new .pi_t-leave-active { transition: opacity 0.08s linear; }
 body.theme-new .pi_t-leave-to { transform: none; opacity: 0; }
-body.theme-new .pi_phone { animation: pi_back 0.3s linear; }
+/* erscheint (Nachricht/Anruf): von unten hochgleiten; nach dem Wegstecken des Handys nahtlos übernehmen */
+body.theme-new .pi_phone { animation: pi_in 0.3s ease-out; }
+body.theme-new .pi_wrap.pi_handover .pi_phone { animation: pi_back 0.3s linear; }
 @keyframes pi_back {
     0%, 80% { opacity: 0; }
     100% { opacity: 1; }

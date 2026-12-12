@@ -271,3 +271,12 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Eingesteckt: leere Island, Uhrzeit links, Netz/Akku rechts
 - [ ] F2: Handy fährt aus dem Oberteil hoch, ohne Sprung der Island, Uhrzeit oder Symbole; Wegstecken genauso zurück
 - [ ] Anruf/Nachricht bei eingestecktem Handy: Island wird breit mit Text, danach wieder leer
+
+## Anruf per J/N, Island nur bei Bedarf (12.12.2026)
+- [ ] Eingehender Anruf bei eingestecktem Handy: Island fährt hoch („Anruf: …“, „J / N“); J nimmt an, N lehnt ab
+- [ ] Ohne Anruf: J = Sirene/Helm, N = Animationsmenü wie gewohnt
+- [ ] Gruppenanruf: J tritt bei, N lehnt ab
+- [ ] Während des Gesprächs Flugmodus an / Handy wegwerfen / weitergeben: Anruf endet bei beiden
+- [ ] Handy einstecken während des Gesprächs: Gespräch läuft weiter, Island zeigt Name/Nummer und Dauer
+- [ ] Nachricht: Island fährt für einige Sekunden hoch, dann wieder weg; ohne Ereignis keine Island
+- [ ] Handy öffnen/wegstecken ohne Anruf: fährt ganz von unten herein bzw. hinaus

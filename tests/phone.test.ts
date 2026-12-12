@@ -77,6 +77,7 @@ beforeAll(async () => {
   A.registerPhoneApps();
   K.registerPhoneCalls();
   S.registerPhoneService();
+  (await import('../src/server/phone/call-keys')).registerCallKeys();
   const chars = await import('../src/server/character/character');
   const { players } = await import('../src/server/core/player');
   const mk = (src: number, nr: number, first: string): Ch => {
@@ -190,6 +191,53 @@ describe('SMS', () => {
   it('Standort nur mit offenem Chat', async () => {
     await call('smartphone_sendLocationChat', 1, 2222);
     expect(notes(1).at(-1)).toBe('Du hast keinen Chat offen mit der Person!');
+  });
+});
+
+describe('Anruf per Taste J/N und Flugmodus (12.12.2026)', () => {
+  it('J nimmt den klingelnden Anruf an – nur der Angerufene', async () => {
+    await call('smartphone_call', 1, 2222);
+    await call('smartphone_keyAnswer', 1, true); // Anrufer selbst: nichts
+    expect(K.inCall(a)).toBe(false);
+    await call('smartphone_keyAnswer', 2, true);
+    expect(K.inCall(b)).toBe(true);
+    expect(to(1, 'smartphone_callAccepted')).toHaveLength(1);
+  });
+  it('N lehnt ab: Anruf beendet auf beiden Seiten; im laufenden Gespräch wirkt N nicht', async () => {
+    await call('smartphone_call', 1, 2222);
+    await call('smartphone_keyAnswer', 2, false);
+    expect(K.callOf(a)).toBeUndefined();
+    expect(to(1, 'smartphone_destroycall')).toHaveLength(1);
+    await call('smartphone_call', 1, 2222);
+    await call('smartphone_keyAnswer', 2, true);
+    await call('smartphone_keyAnswer', 2, false);
+    expect(K.inCall(a)).toBe(true);
+  });
+  it('J ohne Netz (Flugmodus) nimmt nicht an', async () => {
+    await call('smartphone_call', 1, 2222);
+    b.flightMode = true;
+    await call('smartphone_keyAnswer', 2, true);
+    expect(K.inCall(b)).toBe(false);
+  });
+  it('Flugmodus an beendet laufenden und klingelnden Anruf', async () => {
+    await call('smartphone_call', 1, 2222);
+    await call('smartphone_changeFlightMode', 2, true);
+    expect(K.callOf(a)).toBeUndefined();
+    b.flightMode = false;
+    await call('smartphone_call', 1, 2222);
+    await call('smartphone_keyAnswer', 2, true);
+    await call('smartphone_changeFlightMode', 1, true);
+    expect(K.callOf(b)).toBeUndefined();
+    expect(to(2, 'smartphone_destroycall').length).toBeGreaterThan(0);
+  });
+  it('Handy aus dem Inventar entfernt beendet den Anruf (bestehend, BUG-142)', async () => {
+    await call('smartphone_call', 1, 2222);
+    await call('smartphone_keyAnswer', 2, true);
+    const IE = await import('../src/server/inventory/item-effects');
+    b.inv.removeItem(4);
+    IE.itemLeftPocket(b, 4);
+    expect(K.callOf(a)).toBeUndefined();
+    b.inv.addItem(4, 1);
   });
 });
 

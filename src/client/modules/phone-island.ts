@@ -12,19 +12,40 @@ const OPEN_CHECK_MS = 300;
 const COVERING_WINDOWS = ['Smartphone', 'Funk'];
 const island = (method: string, args: unknown[]) => callComponent('PhoneIsland', method, args, true);
 
+/** Klingelt gerade ein Anruf (1:1 oder Gruppe)? Dann nehmen J/N ihn an bzw. lehnen ihn ab (keybinds, interaction). */
+let ringing = false;
+let groupRinging = false;
+export function phoneRinging(): boolean {
+  return ringing || groupRinging;
+}
+
 export function initPhoneIsland(): void {
   onEvent('smartphone_island', (has: boolean) => island('setPhone', [Boolean(has)]));
   onEvent('smartphone_setSettings', (flightMode: boolean) => island('setFlight', [Boolean(flightMode)]));
 
   // 1:1-Anruf (Ablauf wie phone.ts: callData = eingehend, call = ausgehend, callAccepted = verbunden)
-  onEvent('smartphone_callData', (number: number) => island('setCall', ['ringing', String(number)]));
+  onEvent('smartphone_callData', (number: number) => {
+    ringing = true;
+    island('setCall', ['ringing', String(number)]);
+  });
   onEvent('smartphone_call', (number: number) => island('setCall', ['outgoing', String(number)]));
   onEvent('smartphone_setCalledPhonePerson', (name: string) => island('setCallName', [String(name ?? '')]));
-  onEvent('smartphone_callAccepted', () => island('setCall', ['active', '']));
-  for (const end of ['smartphone_destroycall', 'smartphone_hangup', 'smartphone_noCall']) onEvent(end, () => island('setCall', ['', '']));
+  onEvent('smartphone_callAccepted', () => {
+    ringing = false;
+    island('setCall', ['active', '']);
+  });
+  for (const end of ['smartphone_destroycall', 'smartphone_hangup', 'smartphone_noCall']) {
+    onEvent(end, () => {
+      ringing = false;
+      island('setCall', ['', '']);
+    });
+  }
 
   // Gruppenanruf
-  onEvent('smartphone_islandCall', (state: string, name: string) => island('setGroupCall', [String(state ?? ''), String(name ?? '')]));
+  onEvent('smartphone_islandCall', (state: string, name: string) => {
+    groupRinging = state === 'ringing';
+    island('setGroupCall', [String(state ?? ''), String(name ?? '')]);
+  });
 
   // Nachrichten
   onEvent('smartphone_insertNewText', (name: string, text: string) => island('message', [String(name), String(text)]));

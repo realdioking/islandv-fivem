@@ -51,6 +51,7 @@ import { registerUiTheme } from './ui/theme';
 import { registerSettingsPanel } from './admin/settings-panel';
 import { loadSettings } from './core/server-settings';
 import { registerPhoneCalls } from './phone/calls';
+import { registerCallKeys } from './phone/call-keys';
 import { registerPhoneService } from './phone/service';
 import { loadFractions, registerFractionCore } from './fraction/core';
 import { registerLaptopCore } from './laptop/core';
@@ -177,6 +178,7 @@ export function registerSystems(): void {
   registerUiTheme();
   registerSettingsPanel();
   registerPhoneCalls();
+  registerCallKeys();
   registerPhoneService();
   registerFractionCore();
   registerLaptopCore();

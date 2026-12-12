@@ -30,6 +30,7 @@ import {
 } from './data';
 import { newsList, taxiCallsFor } from './service';
 import { bankData, phoneTransfer } from './banking';
+import { dropCallsForFlightMode } from './call-keys';
 import { Fraction } from '../../shared/fractions';
 
 /**
@@ -372,6 +373,8 @@ export function registerPhoneApps(): void {
   onClient('smartphone_changeFlightMode', [arg.bool()] as const, withChar((p, c, state) => {
     c.flightMode = state;
     p.triggerEvent('smartphone_setSettings', c.flightMode, c.wallpaperId);
+    // Kein Netz: laufende und klingelnde Anrufe enden (Betreiberwunsch 12.12.2026; Bestand lief weiter)
+    if (state) dropCallsForFlightMode(c);
   }));
   // Bestand: nur im Speicher und ohne Wirkung; jetzt je Account gespeichert (account_setting) und auf dem Handy angezeigt
   onClient('smartphone_changeWallpaper', [arg.int(0, WALLPAPER_COUNT - 1)] as const, withChar(async (p, c, id) => {

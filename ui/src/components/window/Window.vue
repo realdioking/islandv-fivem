@@ -89,6 +89,11 @@
     // Phase 4 (Design „Neu“): Handy und Tablet gleiten beim Wegstecken hinaus; alle anderen Fenster schließen sofort
     const LEAVE_MS = 260
 
+    function phoneIslandPeek() {
+        const pi = window.components && window.components.PhoneIsland
+        return !!(pi && pi.peek)
+    }
+
     function isTyping(target) {
         if (!target) return false
         const tag = (target.tagName || "").toLowerCase()
@@ -107,6 +112,8 @@
             leave: function (el, done) {
                 const slide = document.body.classList.contains("theme-new") && el.querySelector && el.querySelector("[data-slide]")
                 if (!slide) return done()
+                // Handy: nur bis zur Island zurück, wenn sie gleich übernimmt (Anruf/Nachricht), sonst ganz hinaus
+                if (slide.dataset.slide === "phone") slide.classList.toggle("spn_full", !phoneIslandPeek())
                 slide.classList.add("iv-out")
                 setTimeout(done, LEAVE_MS)
             },

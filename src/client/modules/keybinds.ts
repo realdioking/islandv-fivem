@@ -4,6 +4,7 @@ import { callComponent, setCursor, windows } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
 import { loadAnimDict } from '../core/util';
 import { helicamActive, helicamToggleSpotlight } from './helicam';
+import { phoneRinging } from './phone-island';
 
 /**
  * PLY-06 – Port von IslandV-Client/module/keybind/index.js.
@@ -188,6 +189,11 @@ export function initKeybinds(): void {
   // J – im Fahrzeug Sirenenton, zu Fuß Helm
   bindKey('siren_helmet', 'Sirene / Helm', 'J', () => {
     player.clearAFK();
+    // Klingelt das Handy: J nimmt an (Betreiberwunsch 12.12.2026) – statt Sirene/Helm
+    if (phoneRinging() && !player.chat && !player.dead) {
+      callRemote('smartphone_keyAnswer', true);
+      return;
+    }
     // einsatz.js: J meldet die eigene Streife schnell beim aktiven Einsatz an (Server prüft)
     if (!blocked()) callRemote('laptop_einsatz_quickRegister');
     if (blocked() || windows.window !== '') return;

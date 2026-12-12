@@ -185,6 +185,15 @@ describe('Gruppenanrufe', () => {
     expect(voice(1).sort()).toEqual([2, 3]);
     expect(GR.groupList(member)[0]!.call).toEqual({ participants: 3, inCall: true, ringing: false });
   });
+  it('J/N am Gruppenanruf: J tritt bei, N lehnt ab (12.12.2026)', async () => {
+    const CK = await import('../src/server/phone/call-keys');
+    const g = await setup();
+    expect(GC.startGroupCall(owner, g.id)).toBeNull();
+    CK.answerByKey(admin, true);
+    expect(GC.callInfo(g.id, admin.characterId)).toMatchObject({ inCall: true });
+    CK.answerByKey(member, false);
+    expect(GC.callInfo(g.id, member.characterId)).toMatchObject({ ringing: false, inCall: false });
+  });
   it('Klingeln endet nach 30 s; ohne Annahme endet der Anruf', async () => {
     const g = await setup();
     GC.startGroupCall(owner, g.id);

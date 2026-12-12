@@ -153,6 +153,10 @@ export default Windows.register({
         vehNavigation, lifeinvader, taxi, history, banking, quiz, snake, profil, groups
     },
     mounted() {
+        // Design Neu: ohne sichtbare Island (nichts los) fährt das Handy ganz von unten herein
+        const pi = window.components && window.components.PhoneIsland
+        const slide = this.$el && this.$el.querySelector && this.$el.querySelector("[data-slide=phone]")
+        if (slide) slide.classList.toggle("spn_full", !(pi && pi.peek))
         mp.trigger('smartphone_requestApps')
         mp.trigger('smartphone_requestSettings')
         this.getTime()
@@ -191,6 +195,17 @@ body.theme-new [data-slide="phone"].iv-out {
 @keyframes spn_out {
     from { transform: translateY(0); }
     to { transform: translateY(calc(100% - 3.2vh)); }
+}
+/* Island nicht sichtbar (kein Anruf, keine Nachricht): ganz aus dem Bild bzw. ganz von unten */
+body.theme-new [data-slide="phone"].spn_full { animation-name: spn_in_full; }
+body.theme-new [data-slide="phone"].spn_full.iv-out { animation-name: spn_out_full; }
+@keyframes spn_in_full {
+    from { transform: translateY(calc(100% + 4vh)); }
+    to { transform: translateY(0); }
+}
+@keyframes spn_out_full {
+    from { transform: translateY(0); }
+    to { transform: translateY(calc(100% + 4vh)); }
 }
 body.theme-new .sp_phone {
     width: 25vh;
