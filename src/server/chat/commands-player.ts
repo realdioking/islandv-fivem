@@ -6,17 +6,17 @@ import { sendWebhook } from '../core/discord';
 import { createLogger } from '../core/logger';
 import { announceAll, notify } from '../core/notify';
 import { hashPassword } from '../core/password';
-import { adminLevel } from '../core/permissions';
 import { players } from '../core/player';
 import { world } from '../core/world';
 import { md5 } from '../../shared/md5';
-import { addSupportCall } from '../admin/support';
 import { logSupport } from '../admin/log';
+import { SUPPORT_COOLDOWN_MS, submitSupportRequest, takeCooldown } from '../laptop/tickets';
+import { TICKET_LIMITS } from '../laptop/ticket-store';
 import { command, joinFrom } from './registry';
 import { rpLabel } from '../character/lookup';
 import { round2 } from '../../shared/math';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
-import { tryParseAmount } from '../../shared/validation';
+import { cleanText, tryParseAmount } from '../../shared/validation';
 
 /** PLY-07 – Spielerbefehle aus ChatEvent.chat_send (Abschnitt "Spieler COMMANDS"). */
 const log = createLogger('chat');
@@ -72,11 +72,15 @@ export function registerPlayerCommands(): void {
   });
 
   // /support Text
-  command('/support', ({ p, c, words }) => {
+  // 12.12.2026 Ticketsystem (laptop/tickets.ts): Anfrage wird als Ticket gespeichert (bzw. an das offene Ticket
+  // angehängt); Team-Hinweis, Live-Liste, Log und Discord-Webhook wie bisher. Neu: leerer Text wird abgelehnt und
+  // zwischen zwei Anfragen liegen mindestens 30 Sekunden (Spam-Schutz).
+  command('/support', async ({ p, c, words }) => {
     const chat = joinFrom(words, 1);
-    for (const a of characters.values()) {
-      if (adminLevel(a.player) >= 4 && a.toggleChat) notify(a.player, 'pink', 'Support', 'Neue Supportanfrage', 5);
-    }
+    const text = cleanText(chat, TICKET_LIMITS.text);
+    if (!text) return notify(p, 'red', 'Support', 'Verwendung: /support [Text] – beschreibe kurz dein Anliegen.', 8);
+    const wait = takeCooldown('support', c.accountId, SUPPORT_COOLDOWN_MS);
+    if (wait > 0) return notify(p, 'red', 'Support', `Bitte warte noch ${wait} Sekunden vor der nächsten Anfrage.`, 5);
     const here = p.position;
     const near = players
       .all()
@@ -84,13 +88,17 @@ export function registerPlayerCommands(): void {
       .map((o) => `${o.accountName ?? o.displayName}( ${round2(o.distanceTo(here))}m )`)
       .join(', ');
     const cleaned = chat.replace(/[^0-9a-zA-Z:,. üöäÜÄÖß?!]+/g, '');
-    addSupportCall(p.accountName ?? '', `${c.firstname} ${c.lastname}`, ` Text: ${cleaned} - Spieler in der Nähe: ${near}`, here.x, here.y, here.z);
-    logSupport(p, c.characterId, 'Support', `${rpLabel(c)} im Support:${chat}`);
-    notify(p, 'green', 'Support', 'Nachricht gesendet!', 5);
+    const ticketId = await submitSupportRequest(p, c, {
+      text,
+      nearby: near,
+      pos: { x: here.x, y: here.y, z: here.z },
+      liveText: ` Text: ${cleaned} - Spieler in der Nähe: ${near}`,
+    });
+    logSupport(p, c.characterId, 'Support', `${rpLabel(c)} im Support${ticketId !== null ? ` (Ticket #${ticketId})` : ''}:${chat}`);
     const cfg = loadConfig();
     if (!cfg.testServer) {
       sendWebhook(cfg.webhooks.support, `${c.firstname} ${c.lastname}(${p.accountName ?? ''})`, {
-        title: 'Supportanfrage',
+        title: ticketId !== null ? `Supportanfrage – Ticket #${ticketId}` : 'Supportanfrage',
         description: ` Text: ${chat} - Spieler in der Nähe: ${near}`,
         color: '1127128',
       });

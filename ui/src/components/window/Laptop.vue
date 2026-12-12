@@ -65,6 +65,7 @@
     import EMAIL from "./laptopApps/EMAIL"
     import GIFTS from "./laptopApps/GIFTS"
     import STREIFEN from "./laptopApps/STREIFEN.vue"
+    import MARKET from "./laptopApps/MARKET.vue"
 
     export default Windows.register({
         name: "Laptop",
@@ -143,6 +144,7 @@
             EMAIL,
             GIFTS,
             STREIFEN,
+            MARKET,
         },
         mounted: function () {
             this.getTime()

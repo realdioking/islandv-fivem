@@ -10,6 +10,8 @@ import { can, defineRights, rankAllowed } from '../core/rights';
 import { GIFTS_RIGHTS } from './gifts';
 import { SUPPORT_RIGHTS } from './support';
 import { stateCrossView } from './state-cross';
+import { registerLaptopMarket } from './market';
+import { registerSupportTickets } from './tickets';
 
 const R = defineRights('Laptop', {
   openWithoutItem: { label: 'Laptop (F3) ohne Laptop-Item öffnen', minRank: 3 },
@@ -78,6 +80,8 @@ export function laptopApps(c: Character, admin: number, businessName?: string): 
     }
     if (rankAllowed(SUPPORT_RIGHTS.use, admin) && c.toggleChat) apps.push(['Support Computer', 'SUPPORT', 'support.png']);
     apps.push(['E-Mail', 'EMAIL', 'email.svg'], ['Fahrzeuge', 'VEHICLES', 'vehicles.png']);
+    // 12.12.2026: Marktplatz/Kleinanzeigen für alle mit Tablet (laptop/market.ts)
+    apps.push(['Marktplatz', 'MARKET', 'vbay.png']);
     if (rankAllowed(GIFTS_RIGHTS.gifts, admin)) apps.push(['GIFTS', 'GIFTS', 'support.png']);
   } else if (rankAllowed(R.supportAppWithoutItem, admin)) {
     apps.push(['Support Computer', 'SUPPORT', 'support.png']);
@@ -118,4 +122,7 @@ export function registerLaptopCore(): void {
     const c = characterOf(p);
     if (c) p.triggerEvent('laptop_setUserFractionID', c.fractionId > 0 ? c.fractionId : -1, c.fracRank, c.fmedic);
   });
+  // 12.12.2026: neue App-Module hängen am Laptop-Kern (main.ts ruft registerLaptopCore auf; main.ts bleibt unverändert)
+  registerLaptopMarket();
+  registerSupportTickets();
 }

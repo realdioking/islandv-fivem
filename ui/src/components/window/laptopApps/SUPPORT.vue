@@ -9,7 +9,7 @@
                                 v-bind:src="path('support.png')"> IslandV</div>
                     </div>
                     <div class="support_comp_sub_bar">
-                        <button v-on:click="makeActive('supporthomeActive')" class="support_comp_nav_item flex-fill">
+                        <button v-on:click="makeActive('supportticketsActive')" class="support_comp_nav_item flex-fill">
                             <i class="fas fa-clipboard-list support_comp_nav_item_i"></i> Tickets
                         </button>
                         <button v-on:click="makeActive('supportplayerlistActive')" class="support_comp_nav_item flex-fill">
@@ -26,23 +26,88 @@
                     <!----------------------------------- Support Navigation Ende ------------------------------------>
 
                     <!----------------------------------- Support Dashboard Anfang ----------------------------------->
-                    <div id="home" v-show="isActiveTab('supporthomeActive')">
+                    <!-- Ticketsystem 12.12.2026: gespeicherte Tickets mit Status, Zuweisung, Verlauf und internen Notizen.
+                         Ersetzt die reine Live-Liste; Annehmen/Chat/Teleport/Beenden stecken in der Ticketansicht
+                         (Übernehmen, Chat, Teleport, Status „erledigt“). -->
+                    <div id="home" class="tk_tab" v-show="isActiveTab('supportticketsActive')">
 
-                        <div class="support_comp_db_tile_titlebar">Offene Tickets</div>
+                        <div class="support_comp_db_tile_titlebar">Tickets</div>
 
-                        <div class="support_comp_content_max_support">
+                        <div class="tk_toolbar">
+                            <select v-model="ticketFilter" class="tk_select" @change="loadTickets">
+                                <option value="active">Offen + in Bearbeitung</option>
+                                <option value="open">Offen</option>
+                                <option value="in_progress">In Bearbeitung</option>
+                                <option value="done">Erledigt</option>
+                                <option value="all">Alle</option>
+                            </select>
+                            <input v-model="ticketSearch" class="support_search_input tk_search" maxlength="60"
+                                placeholder="Suche: Nr., Name, Account, Text, Bearbeiter" @keyup.enter="loadTickets">
+                            <label class="tk_check"><input v-model="onlyMine" type="checkbox"> nur meine</label>
+                            <label class="tk_check"><input v-model="onlyFree" type="checkbox"> nur frei</label>
+                            <button class="support_emergency_btn_blue tk_btn" title="Aktualisieren" @click="loadTickets"><i class="fas fa-sync-alt"></i></button>
+                        </div>
 
-                            <div class="support_emergency_sub row" v-for="ticket in tickets" :key="ticket.id">
-                                <div class="support_emergency_sub_1 col-2">{{ ticket.charName }}</div>
-                                <div class="support_emergency_sub_2 col-5">{{ ticket.reason }}</div>
-                                <div class="support_emergency_sub_4 col-auto"><button type="submit" v-on:click="acceptTicket(ticket.id)"
-                                        class="support_emergency_btn_green">Annehmen</button></div>
-                                <div class="support_emergency_sub_4 col-auto"><button type="submit" v-on:click="chat(ticket.id)"
-                                        class="support_emergency_btn_green">Chat</button></div>
-                                <div class="support_emergency_sub_5 col-auto"><button type="submit" v-on:click="teleport(ticket.id)"
-                                        class="support_emergency_btn_red">Teleport</button></div>
-                                <div class="support_emergency_sub_5 col-auto"><button type="submit" v-on:click="removeTicket(ticket.id)"
-                                        class="support_emergency_btn_red">Beenden</button></div>
+                        <div class="tk_split">
+                            <div class="tk_list">
+                                <div v-if="!visibleTickets.length" class="sp_empty tk_pad">Keine Tickets für diesen Filter.</div>
+                                <div v-for="t in visibleTickets" :key="t.id" class="tk_item"
+                                    :class="{ tk_sel: openTicketId === t.id }" @click="openTicket(t.id)">
+                                    <div class="tk_item_head">
+                                        <b>#{{ t.id }}</b> {{ t.characterName }}
+                                        <i v-if="t.online" class="fas fa-circle tk_online" title="online"></i>
+                                        <span class="tk_badge" :class="'tk_badge_' + t.status">{{ t.statusLabel }}</span>
+                                    </div>
+                                    <div class="tk_item_text">{{ t.text }}</div>
+                                    <div class="tk_item_meta">{{ t.assigneeName ? 'Bearbeiter: ' + t.assigneeName : 'nicht zugewiesen' }} · {{ t.updatedAt }}</div>
+                                </div>
+                            </div>
+
+                            <div class="tk_detail">
+                                <div v-if="!ticketDetail" class="sp_empty tk_pad">Ticket links auswählen.</div>
+                                <template v-else>
+                                    <div class="tk_detail_head">
+                                        <div class="tk_detail_title">
+                                            #{{ ticketDetail.ticket.id }} · {{ ticketDetail.ticket.characterName }} ({{ ticketDetail.ticket.accountName }})
+                                            <span class="tk_badge" :class="'tk_badge_' + ticketDetail.ticket.status">{{ ticketDetail.ticket.statusLabel }}</span>
+                                        </div>
+                                        <div class="tk_detail_meta">
+                                            Erstellt {{ ticketDetail.ticket.createdAt }} ·
+                                            {{ ticketDetail.ticket.assigneeName ? 'Bearbeiter: ' + ticketDetail.ticket.assigneeName : 'nicht zugewiesen' }} ·
+                                            <span :class="ticketDetail.online ? 'sp_ok' : 'sp_bad'">{{ ticketDetail.online ? 'online' : 'offline' }}</span>
+                                        </div>
+                                        <div v-if="ticketDetail.ticket.nearby" class="tk_detail_meta">In der Nähe: {{ ticketDetail.ticket.nearby }}</div>
+                                    </div>
+
+                                    <div class="tk_actions">
+                                        <button v-if="canClaim" class="support_emergency_btn_green tk_btn" @click="ticketAction('claim')">Übernehmen</button>
+                                        <button v-if="canRelease" class="support_emergency_btn_yellow tk_btn" @click="ticketAction('release')">Abgeben</button>
+                                        <template v-if="canEditTicket">
+                                            <button v-if="ticketDetail.ticket.status !== 'open'" class="support_emergency_btn_blue tk_btn" @click="ticketAction('status', 'open')">{{ ticketDetail.ticket.status === 'done' ? 'Wieder öffnen' : 'Auf offen' }}</button>
+                                            <button v-if="ticketDetail.ticket.status !== 'in_progress'" class="support_emergency_btn_blue tk_btn" @click="ticketAction('status', 'in_progress')">In Bearbeitung</button>
+                                            <button v-if="ticketDetail.ticket.status !== 'done'" class="support_emergency_btn_red tk_btn" @click="ticketAction('status', 'done')">Erledigt</button>
+                                        </template>
+                                        <button class="support_emergency_btn_blue tk_btn" title="nur im Admindienst" @click="ticketAction('teleport')">Teleport</button>
+                                        <button v-if="ticketDetail.online" class="support_emergency_btn_yellow tk_btn" @click="ticketAction('chat')">Chat</button>
+                                    </div>
+
+                                    <div ref="ticketMessages" class="tk_messages">
+                                        <div v-for="m in ticketDetail.messages" :key="m.id" class="tk_msg" :class="'tk_msg_' + m.kind">
+                                            <div class="tk_msg_head">{{ kindLabel(m.kind) }} · {{ m.authorName }} · {{ m.createdAt }}</div>
+                                            <div class="tk_msg_text">{{ m.text }}</div>
+                                        </div>
+                                    </div>
+
+                                    <div class="tk_reply">
+                                        <textarea v-model="replyText" class="tk_textarea" maxlength="500"
+                                            :placeholder="ticketDetail.ticket.status === 'done' ? 'Ticket erledigt – zum Antworten wieder öffnen' : 'Antwort an den Spieler oder interne Notiz …'"></textarea>
+                                        <div class="tk_reply_btns">
+                                            <span class="tk_count">{{ replyText.length }}/500</span>
+                                            <button v-if="ticketDetail.canNotes" class="support_emergency_btn_yellow tk_btn" @click="sendReply('note')">Interne Notiz</button>
+                                            <button class="support_emergency_btn_green tk_btn" :disabled="ticketDetail.ticket.status === 'done'" @click="sendReply('reply')">An Spieler senden</button>
+                                        </div>
+                                    </div>
+                                </template>
                             </div>
                         </div>
                     </div>
@@ -385,7 +450,16 @@
                     { id: 2, charName: "Zachary Clark", accName: "MKI", rank: 7 },
                 ],
                 */
-                choice: 'supporthomeActive',
+                choice: 'supportticketsActive',
+                // Ticketsystem (12.12.2026)
+                ticketData: { me: 0, canNotes: false, canOverride: false, tickets: [] },
+                ticketFilter: 'active',
+                ticketSearch: '',
+                onlyMine: false,
+                onlyFree: false,
+                openTicketId: 0,
+                ticketDetail: null,
+                replyText: '',
                 playerSearchQuery: '',
                 showAdminPanelModal: false,
                 selectedPlayer: null,
@@ -403,6 +477,27 @@
             }
         },
         computed: {
+            /** Liste nach „nur meine“/„nur frei“ (Status und Suche filtert der Server) */
+            visibleTickets() {
+                const me = this.ticketData.me;
+                return this.ticketData.tickets.filter(t => (!this.onlyMine || t.assigneeAccountId === me) && (!this.onlyFree || t.assigneeAccountId === null));
+            },
+            ticketMine() {
+                return !!this.ticketDetail && this.ticketDetail.ticket.assigneeAccountId === this.ticketDetail.me;
+            },
+            ticketFree() {
+                return !!this.ticketDetail && this.ticketDetail.ticket.assigneeAccountId === null;
+            },
+            /** Anzeige der Knöpfe – der Server prüft jede Aktion erneut */
+            canEditTicket() {
+                return !!this.ticketDetail && (this.ticketMine || this.ticketFree || this.ticketDetail.canOverride);
+            },
+            canClaim() {
+                return this.canEditTicket && !this.ticketMine && this.ticketDetail.ticket.status !== 'done';
+            },
+            canRelease() {
+                return !!this.ticketDetail && !this.ticketFree && this.ticketDetail.ticket.status !== 'done' && (this.ticketMine || this.ticketDetail.canOverride);
+            },
             filteredPlayers() {
                 if (!this.playerSearchQuery) {
                     return this.players;
@@ -429,11 +524,46 @@
             },
             makeActive: function (val) {
                 this.choice = val;
+                if (val === 'supportticketsActive') return this.loadTickets();
                 mp.trigger("laptop_support_" + val)
+            },
+            loadTickets: function () {
+                mp.trigger("laptop_support_supportticketsActive", this.ticketFilter, this.ticketSearch.trim());
+            },
+            openTicket: function (id) {
+                if (this.openTicketId !== id) this.replyText = '';
+                this.openTicketId = id;
+                mp.trigger("laptop_support_ticket_open", id);
+            },
+            ticketAction: function (action, value) {
+                if (!this.ticketDetail) return;
+                mp.trigger("laptop_support_ticket_action", this.ticketDetail.ticket.id, action, value || '');
+            },
+            sendReply: function (kind) {
+                const text = this.replyText.trim();
+                if (!text || !this.ticketDetail) return;
+                this.ticketAction(kind, text);
+                this.replyText = '';
+            },
+            kindLabel: function (kind) {
+                return { player: 'Spieler', support: 'Antwort', internal: 'Interne Notiz', system: 'System' }[kind] || kind;
             },
             setData(window, val){
                 if(window == "ticket"){
                     this.tickets = JSON.parse(val);
+                }
+                if(window == "tickets"){
+                    const d = JSON.parse(val);
+                    this.ticketData = d;
+                    this.ticketFilter = d.filter || 'active';
+                    this.ticketSearch = d.search || '';
+                }
+                if(window == "ticketDetail"){
+                    const d = JSON.parse(val);
+                    if (d.ticket && d.ticket.id === this.openTicketId) {
+                        this.ticketDetail = d;
+                        this.$nextTick(() => { const el = this.$refs.ticketMessages; if (el) el.scrollTop = el.scrollHeight });
+                    }
                 }
                 if(window == "player"){
                     this.players = JSON.parse(val);
@@ -450,15 +580,6 @@
                     if (this.selectedPlayer && this.selectedPlayer.accName === d.account) { this.detail = d; this.form.maxChars = d.maxCharacters || 1 }
                 }
             },
-            acceptTicket: function (val) {
-                mp.trigger("laptop_support_acceptTicket", val)
-            },
-            chat: function (val) {
-                mp.trigger("laptop_support_chat", val)
-            },
-            teleport: function (val) {
-                mp.trigger("laptop_support_teleport", val)
-            },
             teleportPlayer: function (val) {
                 mp.trigger("laptop_support_teleport_player", val)
             },
@@ -467,9 +588,6 @@
             },
             toggleChat: function (val) {
                 mp.trigger("laptop_support_toggle_chat", val)
-            },
-            removeTicket: function (val) {
-                mp.trigger("laptop_support_removeTicket", val)
             },
             openAdminPanel: function (player) {
                 this.selectedPlayer = player;
@@ -604,5 +722,45 @@
     .sp_list_title { font-weight: 600; margin-bottom: 4px; }
     .sp_entry { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
     .sp_revoked { opacity: 0.45; text-decoration: line-through; }
+    /* Ticketsystem (12.12.2026) – Farben aus der Bestandspalette, damit das Design „Neu“ sie umfärbt */
+    /* Höhe fest wie der Tablet-Bildschirm (66 vh) abzüglich Kopf-, Reiter-, Titelleiste, Werkzeugleiste und Dock */
+    .tk_tab { display: flex; flex-direction: column; }
+    .tk_pad { padding: 1vh 1.5vh; }
+    .tk_toolbar { display: flex; align-items: center; gap: 0.8vh; padding: 0.6vh 1.5vh; flex-shrink: 0; font-size: 1.1vh; color: rgba(255,255,255,0.75); }
+    .tk_select { background: rgba(38, 40, 47, 1); color: rgba(255,255,255,0.85); border: 1px solid rgba(79, 108, 130, 0.7); border-radius: 0.3vh; padding: 0.3vh 0.6vh; font-size: 1.1vh; }
+    .tk_search { flex: 1; height: 2.6vh; font-size: 1.1vh; margin: 0; }
+    .tk_check { display: flex; align-items: center; gap: 0.4vh; white-space: nowrap; margin: 0; }
+    .tk_btn { padding: 0.4vh 1vh; font-size: 1.1vh; white-space: nowrap; }
+    .tk_btn:disabled { opacity: 0.45; cursor: default; }
+    .tk_split { height: 44vh; display: flex; gap: 1vh; padding: 0 1.5vh 1vh; }
+    .tk_list { width: 38%; overflow-y: auto; min-height: 0; }
+    .tk_item { padding: 0.7vh 1vh; margin-bottom: 0.5vh; border-radius: 0.4vh; background: rgba(38, 40, 47, 0.85); border-left: 0.3vh solid rgba(79, 108, 130, 0.7); cursor: pointer; font-size: 1.1vh; color: rgba(255,255,255,0.85); }
+    .tk_item:hover { background: rgba(79, 108, 130, 0.35); }
+    .tk_item.tk_sel { background: rgba(79, 108, 130, 0.55); }
+    .tk_item_head { display: flex; align-items: center; gap: 0.6vh; }
+    .tk_item_text { opacity: 0.8; margin: 0.3vh 0; word-break: break-word; }
+    .tk_item_meta { opacity: 0.55; font-size: 1vh; }
+    .tk_online { color: rgba(113, 189, 122, 1); font-size: 0.8vh; }
+    .tk_badge { margin-left: auto; padding: 0.1vh 0.7vh; border-radius: 1vh; font-size: 0.95vh; white-space: nowrap; }
+    .tk_badge_open { background: rgba(185, 156, 44, 0.35); color: rgba(254, 198, 39, 1); }
+    .tk_badge_in_progress { background: rgba(79, 108, 130, 0.6); color: rgba(162, 193, 216, 1); }
+    .tk_badge_done { background: rgba(79, 130, 111, 0.45); color: rgba(140, 197, 176, 1); }
+    .tk_detail { flex: 1; min-width: 0; display: flex; flex-direction: column; background: rgba(38, 40, 47, 0.6); border-radius: 0.4vh; color: rgba(255,255,255,0.85); font-size: 1.15vh; }
+    .tk_detail_head { padding: 0.8vh 1.2vh; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .tk_detail_title { display: flex; align-items: center; gap: 0.6vh; font-weight: bold; font-size: 1.3vh; }
+    .tk_detail_meta { opacity: 0.65; font-size: 1.05vh; margin-top: 0.3vh; word-break: break-word; }
+    .tk_actions { display: flex; flex-wrap: wrap; gap: 0.5vh; padding: 0.6vh 1.2vh; }
+    .tk_messages { flex: 1; min-height: 0; overflow-y: auto; padding: 0.6vh 1.2vh; }
+    .tk_msg { margin-bottom: 0.6vh; padding: 0.5vh 0.8vh; border-radius: 0.4vh; background: rgba(26, 27, 31, 0.8); word-break: break-word; }
+    .tk_msg_head { opacity: 0.6; font-size: 0.95vh; margin-bottom: 0.2vh; }
+    .tk_msg_player { border-left: 0.3vh solid rgba(79, 108, 130, 1); }
+    .tk_msg_support { border-left: 0.3vh solid rgba(79, 130, 111, 1); }
+    .tk_msg_internal { border-left: 0.3vh solid rgba(185, 156, 44, 1); background: rgba(111, 101, 64, 0.35); }
+    .tk_msg_system { opacity: 0.6; font-style: italic; background: transparent; }
+    .tk_reply { padding: 0.6vh 1.2vh 1vh; border-top: 1px solid rgba(255,255,255,0.06); }
+    .tk_textarea { width: 100%; height: 6vh; resize: none; background: rgba(26, 27, 31, 1); color: rgba(255,255,255,0.9); border: 1px solid rgba(79, 108, 130, 0.7); border-radius: 0.3vh; padding: 0.5vh 0.8vh; font-size: 1.15vh; }
+    .tk_reply_btns { display: flex; justify-content: flex-end; align-items: center; gap: 0.6vh; margin-top: 0.4vh; }
+    .tk_count { margin-right: auto; opacity: 0.5; font-size: 1vh; }
 </style>
+<style scoped src="../../../style/theme/gen/components/window/laptopApps/SUPPORT.css"></style>
 <style scoped src="../../../style/scrollbar_laptop.css"></style>

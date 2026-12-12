@@ -14,6 +14,7 @@ import { removeMedicCallsOf } from '../death/medic-calls';
 import { forgetLastHit } from '../weapons/damage';
 import { arg } from '../../shared/validation';
 import { can, defineRights } from '../core/rights';
+import { addTicketMessage, assignTicket, setTicketStatus } from './ticket-store';
 
 /**
  * PLY-11 Laptop – Support-Computer (RemoteEvent/Laptop/Apps/LaptopSupportEvent.cs, Handler/Laptop/Service/SupportCallHandler.cs).
@@ -29,6 +30,10 @@ import { can, defineRights } from '../core/rights';
  *   (mit leerem Namen). Jetzt genau einmal und nur, wenn der Spieler gefunden wurde.
  * - Bann: `account.banned` per Account-ID statt `username LIKE '…'` (LIKE mit `_`/`%` traf andere Accounts).
  * - Revive: zusätzlich offene LSMC-Rufe des Spielers entfernen und den letzten Treffer vergessen (wie die Behandlung).
+ *
+ * 12.12.2026 (Ticketsystem, laptop/tickets.ts): Live-Einträge mit `ticketId` schreiben Annehmen (→ übernommen,
+ * „in Bearbeitung“) und Beenden (→ „erledigt“) ins gespeicherte Ticket mit. Teleport und Chat sind als
+ * teleportAdminTo/startSupportChat herausgelöst und werden von der Ticket-App mitbenutzt.
  */
 const log = createLogger('laptop-support');
 /** Mindest-Teamlevel der Support-App (Objects/Laptop.getData: ab 3 mit Laptop, ab 4 ohne) */
@@ -87,7 +92,7 @@ export function teamList() {
 }
 
 /* ---------- Tickets ---------- */
-export function acceptTicket(p: IvPlayer, c: Character, ticketId: number): void {
+export async function acceptTicket(p: IvPlayer, c: Character, ticketId: number): Promise<void> {
   const t = supportCalls.get(ticketId);
   if (!t) return;
   for (const author of ticketAuthors(t)) {
@@ -100,12 +105,15 @@ export function acceptTicket(p: IvPlayer, c: Character, ticketId: number): void 
       notify(r.player, 'orange', 'Support', `${fullName(c)}(${acc(p)}) bearbeitet das Ticket von ${t.name}(${t.accname})`, 15);
     }
   }
+  // Gespeichertes Ticket: nur übernehmen, wenn es noch niemandem (oder schon diesem Teammitglied) gehört
+  if (t.ticketId !== undefined && (await assignTicket(t.ticketId, c.accountId, fullName(c), false))) {
+    await addTicketMessage(t.ticketId, 'system', c.accountId, fullName(c), `${fullName(c)} hat das Ticket übernommen.`);
+  }
 }
 
-export function startTicketChat(p: IvPlayer, c: Character, ticketId: number): void {
-  const t = supportCalls.get(ticketId);
-  if (!t) return;
-  for (const author of ticketAuthors(t)) {
+/** Support-Chat zwischen Teammitglied und den (online) Erstellern starten; `accName` = Account des Erstellers */
+export function startSupportChat(p: IvPlayer, c: Character, authors: readonly Character[], accName: string): void {
+  for (const author of authors) {
     if (author.supportChat) {
       notify(p, 'red', 'Support', 'Es wurde bereits ein Chat gestartet!');
       return;
@@ -114,22 +122,38 @@ export function startTicketChat(p: IvPlayer, c: Character, ticketId: number): vo
     notify(p, 'orange', 'Support', CHAT_STARTED, 20);
     author.supportChat = true;
     c.supportChat = true;
-    c.supportAccountName = t.accname;
+    c.supportAccountName = accName;
     author.supportAccountName = acc(p);
   }
 }
 
-export function teleportToTicket(p: IvPlayer, c: Character, ticketId: number): void {
+export function startTicketChat(p: IvPlayer, c: Character, ticketId: number): void {
+  const t = supportCalls.get(ticketId);
+  if (!t) return;
+  startSupportChat(p, c, ticketAuthors(t), t.accname);
+}
+
+/** Teleport des Teammitglieds an eine Ticket-Position (nur im Admindienst), alte Position wird gemerkt */
+export function teleportAdminTo(p: IvPlayer, c: Character, pos: { x: number; y: number; z: number }, label: string): boolean {
   // Audit 12.12.2026: Teleport nur im Admindienst
+  if (!c.aduty) {
+    notify(p, 'red', 'Support', 'Du bist nicht im Admindienst!');
+    return false;
+  }
+  c.supportLocation = p.position;
+  p.position = { x: pos.x, y: pos.y, z: pos.z };
+  logAdmin(p, 'Teleport', `${rpLabel(c)} hat sich zu ${label} teleportiert!`, true);
+  return true;
+}
+
+export function teleportToTicket(p: IvPlayer, c: Character, ticketId: number): void {
   if (!c.aduty) return notify(p, 'red', 'Support', 'Du bist nicht im Admindienst!');
   const t = supportCalls.get(ticketId);
   if (!t) return;
-  c.supportLocation = p.position;
-  p.position = { x: t.x, y: t.y, z: t.z };
-  logAdmin(p, 'Teleport', `${rpLabel(c)} hat sich zu ${t.name}(${t.accname}) teleportiert!`, true);
+  teleportAdminTo(p, c, t, `${t.name}(${t.accname})`);
 }
 
-function endChat(p: IvPlayer, c: Character, other: Character): void {
+export function endChat(p: IvPlayer, c: Character, other: Character): void {
   notify(other.player, 'orange', 'Support', 'Der Chat wurde beendet!');
   notify(p, 'orange', 'Support', 'Der Chat wurde beendet!');
   other.supportChat = false;
@@ -138,7 +162,7 @@ function endChat(p: IvPlayer, c: Character, other: Character): void {
   other.supportAccountName = '';
 }
 
-export function removeTicket(p: IvPlayer, c: Character, ticketId: number): void {
+export async function removeTicket(p: IvPlayer, c: Character, ticketId: number): Promise<void> {
   const t = supportCalls.get(ticketId);
   if (t) {
     for (const author of ticketAuthors(t)) {
@@ -149,6 +173,9 @@ export function removeTicket(p: IvPlayer, c: Character, ticketId: number): void 
       if (c.supportChat) endChat(p, c, author);
     }
     supportCalls.delete(t.id);
+    if (t.ticketId !== undefined && (await setTicketStatus(t.ticketId, 'done'))) {
+      await addTicketMessage(t.ticketId, 'system', c.accountId, fullName(c), `${fullName(c)} hat das Ticket als erledigt geschlossen.`);
+    }
   }
   p.triggerEvent('laptop_support_setData', 'ticket', JSON.stringify(ticketList('afterRemove')));
 }

@@ -131,3 +131,22 @@ export function parseArgs<S extends readonly ArgSpec<unknown>[]>(specs: S, args:
     }
   }) as unknown as ParsedArgs<S>;
 }
+
+/**
+ * Freitext aus Client/Chat bereinigen (12.12.2026, Support-Tickets und Marktplatz): Steuerzeichen entfernen,
+ * Leerraum zusammenfassen, trimmen und auf `max` Zeichen kürzen. Die Ausgabe in der Oberfläche escaped Vue selbst.
+ */
+export function cleanText(value: unknown, max: number): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max)
+    .trim();
+}
+
+/** Platzhalter für LIKE maskieren (`%`, `_`, `\`), damit Suchtexte wörtlich gesucht werden */
+export function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}

@@ -60,6 +60,11 @@ export function initLaptop(): void {
   // Support-Computer (smartphone/support.js) – kick/ban/revive/teleport_player_to_me/toggle_chat waren im Original nie verdrahtet
   for (const a of ['supporthomeActive', 'supportplayerlistActive', 'supportteamActive', 'acceptTicket', 'chat', 'teleport', 'removeTicket', 'teleport_player', 'teleport_player_to_me', 'toggle_chat', 'kick', 'ban', 'revive', 'player_open', 'player_action', 'supportacActive', 'ac_set']) forward(`laptop_support_${a}`);
   manual.add('laptop_support_setData');
+  // Support-Ticketsystem (12.12.2026, server/laptop/tickets.ts) – Antworten kommen über laptop_support_setData
+  for (const a of ['supportticketsActive', 'ticket_open', 'ticket_action']) forward(`laptop_support_${a}`);
+  // Marktplatz/Kleinanzeigen (12.12.2026, server/laptop/market.ts)
+  for (const a of ['list', 'create', 'delete', 'moderate']) forward(`laptop_market_${a}`);
+  onEvent('laptop_market_setData', (w: unknown, d: unknown) => callComponent('MARKET', 'setData', [str(w), str(d)], true));
   // Phase 3: Einzelrechte im Verwalten-Fenster (MemberRights.vue in den Fraktions-Apps)
   for (const ev of ['laptop_members_open', 'laptop_members_setRight']) forward(ev);
   manual.add('laptop_members_setData');

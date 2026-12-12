@@ -80,19 +80,19 @@ describe('App-Liste (Laptop.getData)', () => {
     expect(pages(0)).toEqual([]);
     expect(pages(4)).toEqual(['Support Computer']);
   });
-  it('Zivilist mit Laptop: E-Mail, Fahrzeuge; Gifts ab Admin 7', () => {
+  it('Zivilist mit Laptop: E-Mail, Fahrzeuge, Marktplatz (12.12.2026); Gifts ab Admin 7', () => {
     c.inv.addItem(3, 1);
-    expect(pages(0)).toEqual(['E-Mail', 'Fahrzeuge']);
-    expect(pages(7)).toEqual(['Support Computer', 'E-Mail', 'Fahrzeuge', 'GIFTS']);
+    expect(pages(0)).toEqual(['E-Mail', 'Fahrzeuge', 'Marktplatz']);
+    expect(pages(7)).toEqual(['Support Computer', 'E-Mail', 'Fahrzeuge', 'Marktplatz', 'GIFTS']);
   });
   it('FIB im Dienst bekommt SAMD, SAPD, FIB, DMV, GOV, Army, Special erst ab Rang 10', () => {
     c.fractionId = 3;
     c.duty = true;
-    expect(pages()).toEqual(['SAMD', 'SAPD', 'FIB', 'DMV', 'GOV', 'U.S.ARMY', 'E-Mail', 'Fahrzeuge']);
+    expect(pages()).toEqual(['SAMD', 'SAPD', 'FIB', 'DMV', 'GOV', 'U.S.ARMY', 'E-Mail', 'Fahrzeuge', 'Marktplatz']);
     c.fracRank = 10;
     expect(pages()).toContain('Special Units');
     c.duty = false;
-    expect(pages()).toEqual(['E-Mail', 'Fahrzeuge']);
+    expect(pages()).toEqual(['E-Mail', 'Fahrzeuge', 'Marktplatz']);
   });
   it('BUG-79: GOV- und Army-Leitung sehen beide Seiten, U.S.ARMY öffnet ARMY', () => {
     c.duty = true;
@@ -130,7 +130,7 @@ describe('App-Liste (Laptop.getData)', () => {
     c.fractionId = 2;
     expect(pages()).toContain('SAMD');
     c.fractionId = 12;
-    expect(pages()).toEqual(['LCN', 'E-Mail', 'Fahrzeuge']);
+    expect(pages()).toEqual(['LCN', 'E-Mail', 'Fahrzeuge', 'Marktplatz']);
     expect(L.laptopApps(c, 0)[0]).toMatchObject({ page: 'DARKNET', icon: 'LCN.svg' });
   });
 });
@@ -140,7 +140,7 @@ describe('F3 und Fraktions-Info', () => {
     c.inBusiness = true;
     c.businessId = 5;
     await call('press_f3');
-    expect(JSON.parse(String(to('window_show')[0]!.args[1])).map((a: { appName: string }) => a.appName)).toEqual(['Bennys', 'E-Mail', 'Fahrzeuge']);
+    expect(JSON.parse(String(to('window_show')[0]!.args[1])).map((a: { appName: string }) => a.appName)).toEqual(['Bennys', 'E-Mail', 'Fahrzeuge', 'Marktplatz']);
     await call('laptop_getUserFractionID');
     expect(to('laptop_setUserFractionID')[0]!.args).toEqual([-1, 0, false]);
   });
