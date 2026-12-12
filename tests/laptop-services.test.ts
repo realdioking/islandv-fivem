@@ -270,9 +270,16 @@ describe('LSMC', () => {
     expect(swat.fracRank).toBe(8);
     await call('laptop_lsmc_uprank', 1, 20);
     expect(medic.fracRank).toBe(6);
-    expect(executed.at(-1)!.params).toEqual([6, 200]);
+    // 12.12.2026: gemeinsame Rangänderung (staff.ts) prüft beim UPDATE zusätzlich die Fraktion
+    expect(executed.at(-1)!.params).toEqual([6, 200, 1]);
+    expect(texts(1).at(-1)).toBe('Du hast den Rang von Medic Test geändert!');
     await call('laptop_lsmc_downrank', 1, 20);
     expect(medic.fracRank).toBe(5);
+    // 12.12.2026: Uprank von Rang 0 möglich (offline)
+    respond = () => [{ id: 900, firstname: 'Off', lastname: 'Line', fractionID: 1, fracRank: 0 }];
+    await call('laptop_lsmc_uprank', 1, 90);
+    expect(executed.at(-1)!.params).toEqual([1, 900, 1]);
+    expect(texts(1).at(-1)).toBe('Du hast den Rang von Off Line geändert!');
     respond = () => [{ id: 900, firstname: 'Off', lastname: 'Line', fractionID: 1, fracRank: 1 }];
     executed.length = 0;
     await call('laptop_lsmc_downrank', 1, 90);

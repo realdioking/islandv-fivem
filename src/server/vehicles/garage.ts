@@ -196,6 +196,28 @@ export function parkableList(p: IvPlayer, c: Character, garageId: number): Garag
     .map(entryOf);
 }
 
+/* ---------- Sperre je Fahrzeug (12.12.2026) ---------- */
+/**
+ * 12.12.2026: Einparken, Abschleppen, Ausparken und Verwahrstelle desselben Fahrzeugs schließen sich gegenseitig aus.
+ * Zwischen Prüfung und Despawn/UPDATE liegen awaits – parallel liefen sonst z. B. Einparken und Abschleppen beide durch.
+ */
+const vehicleBusy = new Set<number>();
+/** Führt fn unter der Sperre der Fahrzeug-ID aus; ist sie belegt, Meldung und undefined */
+async function withVehicleLock<T>(p: IvPlayer, vehId: number, title: string, fn: () => Promise<T>): Promise<T | undefined> {
+  if (vehicleBusy.has(vehId)) {
+    notify(p, 'red', title, 'Mit diesem Fahrzeug passiert gerade schon etwas – versuche es gleich erneut.');
+    return undefined;
+  }
+  vehicleBusy.add(vehId);
+  try {
+    return await fn();
+  } finally {
+    vehicleBusy.delete(vehId);
+  }
+}
+/** Ist das Fahrzeug noch dieselbe registrierte Instanz (nicht inzwischen eingeparkt/abgeschleppt)? Nach awaits erneut prüfen */
+const stillSpawned = (v: IvVehicle) => vehicleById(v.id) === v;
+
 /* ---------- Ausparken ---------- */
 function freeSpawn(spawns: SpawnPoint[]): SpawnPoint | undefined {
   const ents = (GetAllVehicles() as number[]) ?? [];
@@ -226,6 +248,10 @@ async function respawnFromDb(vehId: number, spot: SpawnPoint): Promise<IvVehicle
 }
 
 async function takeOut(p: IvPlayer, vehId: number, spawns: SpawnPoint[]): Promise<boolean> {
+  return (await withVehicleLock(p, vehId, 'Garage', () => takeOutLocked(p, vehId, spawns))) ?? false;
+}
+
+async function takeOutLocked(p: IvPlayer, vehId: number, spawns: SpawnPoint[]): Promise<boolean> {
   const spot = freeSpawn(spawns);
   if (!spot) {
     notify(p, 'red', 'Garage', 'Es ist kein Parkplatz frei!');
@@ -254,12 +280,16 @@ export async function getVehicle(p: IvPlayer, c: Character, garageId: number, ve
 
 /* ---------- Einparken (GarageEvent.garage_parkVehicle) ---------- */
 export async function park(p: IvPlayer, v: IvVehicle, garageId: number): Promise<void> {
-  await Promise.all([v.saveSync(), v.savePosition(false), v.saveStats()]).catch((e) => log.error(`Fahrzeug ${v.id} speichern`, e));
-  despawnAndForget(v);
-  // Audit 12.12.2026: Behälter-Schreibvorgänge abschließen, bevor das Fahrzeug als eingeparkt gilt (Ausparken lädt neu)
-  await v.flushStorage();
-  await db().execute('UPDATE `character_vehicles` SET `inGarage` = 1, `garageID` = ? WHERE `id` = ?', [garageId, v.id]);
-  notify(p, 'green', 'Garage', 'Das Fahrzeug wurde eingeparkt!');
+  await withVehicleLock(p, v.id, 'Garage', async () => {
+    if (!stillSpawned(v)) return; // 12.12.2026: inzwischen abgeschleppt/eingeparkt
+    await Promise.all([v.saveSync(), v.savePosition(false), v.saveStats()]).catch((e) => log.error(`Fahrzeug ${v.id} speichern`, e));
+    if (!stillSpawned(v)) return; // 12.12.2026: nach dem await erneut prüfen
+    despawnAndForget(v);
+    // Audit 12.12.2026: Behälter-Schreibvorgänge abschließen, bevor das Fahrzeug als eingeparkt gilt (Ausparken lädt neu)
+    await v.flushStorage();
+    await db().execute('UPDATE `character_vehicles` SET `inGarage` = 1, `garageID` = ? WHERE `id` = ?', [garageId, v.id]);
+    notify(p, 'green', 'Garage', 'Das Fahrzeug wurde eingeparkt!');
+  });
 }
 
 async function parkChecked(p: IvPlayer, c: Character, garageId: number, v: IvVehicle): Promise<void> {
@@ -369,17 +399,21 @@ export function tow(p: IvPlayer, c: Character, v: IvVehicle): void {
   setTimeout(() => {
     void (async () => {
       try {
-        if (c.dead || !vehicleById(v.id) || !v.exists()) return;
-        await Promise.all([v.saveSync(), v.savePosition(false), v.saveStats()]);
-        despawnAndForget(v);
-        await v.flushStorage(); // Audit 12.12.2026: Behälter-Schreibvorgänge vor towed = 1 abschließen
-        notify(p, 'red', 'Garage', 'Das Fahrzeug wurde abgeschleppt!');
-        if (v.sender) {
-          v.sender = false;
-          await db().execute('UPDATE `character_vehicles` SET `sender` = 0 WHERE `id` = ?', [v.id]);
-        }
-        await db().execute('UPDATE `character_vehicles` SET `inGarage` = 1, `towed` = 1 WHERE `id` = ?', [v.id]);
-        logTow(c.characterId, v.id);
+        if (c.dead || !stillSpawned(v) || !v.exists()) return;
+        await withVehicleLock(p, v.id, 'Garage', async () => {
+          if (!stillSpawned(v)) return; // 12.12.2026: unter der Sperre erneut prüfen
+          await Promise.all([v.saveSync(), v.savePosition(false), v.saveStats()]);
+          if (!stillSpawned(v)) return; // 12.12.2026: nach dem await erneut prüfen (parallel eingeparkt o. Ä.)
+          despawnAndForget(v);
+          await v.flushStorage(); // Audit 12.12.2026: Behälter-Schreibvorgänge vor towed = 1 abschließen
+          notify(p, 'red', 'Garage', 'Das Fahrzeug wurde abgeschleppt!');
+          if (v.sender) {
+            v.sender = false;
+            await db().execute('UPDATE `character_vehicles` SET `sender` = 0 WHERE `id` = ?', [v.id]);
+          }
+          await db().execute('UPDATE `character_vehicles` SET `inGarage` = 1, `towed` = 1 WHERE `id` = ?', [v.id]);
+          logTow(c.characterId, v.id);
+        });
       } catch (e) {
         log.error(`Abschleppen ${v.id}`, e);
       } finally {
@@ -412,6 +446,10 @@ const nearImpound = (p: IvPlayer) => IMPOUNDS.find((i) => p.distanceTo(i) <= 2.5
  * der Verwahrstelle, 5000 $ vom Spieler, 500 $ an die Fraktion 4 – nur bei Erfolg.
  */
 export async function freeTowed(p: IvPlayer, c: Character, vehId: number): Promise<void> {
+  await withVehicleLock(p, vehId, 'Verwahrstelle', () => freeTowedLocked(p, c, vehId));
+}
+
+async function freeTowedLocked(p: IvPlayer, c: Character, vehId: number): Promise<void> {
   const impound = nearImpound(p);
   if (!impound) return;
   if (!(await towedList(c)).some((x) => x.id === vehId)) return;
@@ -558,4 +596,5 @@ export function registerGarages(): void {
 /** Für Tests */
 export function clearOpenGarages(): void {
   openGarage.clear();
+  vehicleBusy.clear();
 }

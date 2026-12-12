@@ -13,6 +13,7 @@ import { Fraction } from '../../shared/fractions';
 import {
   DENIED,
   LEAD_RANK,
+  changeMemberRank,
   executorName,
   fractionMemberList,
   fractionOverview,
@@ -20,10 +21,6 @@ import {
   inviteMember,
   kickMember,
   markAccepted,
-  num,
-  notMember,
-  offlineCharacter,
-  onlineCharacterIn,
   serviceCallData,
   type ServiceCallData,
 } from './staff';
@@ -126,50 +123,21 @@ export async function kick(p: IvPlayer, c: Character, accountId: number): Promis
   await kickMember(p, c, LSMC, accountId, { fullReset: true, refresh: () => lsmcManage(p, c) });
 }
 
-/** laptop_lsmc_downrank: Leitung; Ziel im SAMD mit niedrigerem Rang; nicht unter Rang 1 */
+/**
+ * laptop_lsmc_downrank: Leitung; Ziel im SAMD mit niedrigerem Rang; nicht unter Rang 1.
+ * 12.12.2026: gemeinsame Rangänderung aus staff.ts (online wie offline, Online-Wert erst nach dem Speichern).
+ */
 export async function downrank(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (c.fractionId !== LSMC) return;
   if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
-  const t = onlineCharacterIn(accountId, LSMC); // Audit 12.12.2026: mehrere Charaktere je Account
-  if (t) {
-    if (t.fractionId !== LSMC || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
-    if (t.fracRank > 1) {
-      t.fracRank--;
-      notify(p, 'red', 'Rangänderung', `Du hast den Rang von ${fullName(t)} geändert!`);
-      notify(t.player, 'red', 'Rangänderung', `Dein Rang wurde von ${fullName(c)} geändert!`);
-      await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ?', [t.fracRank, t.characterId]);
-    }
-    return;
-  }
-  const r = await offlineCharacter(accountId, '`id`, `fracRank`, `firstname`, `lastname`, `fractionID`', LSMC);
-  if (!r) return notMember(p, accountId);
-  const memberRank = num(r.fracRank);
-  if (num(r.fractionID) !== LSMC || memberRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
-  if (memberRank > 1) {
-    await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ? AND `fractionID` = ?', [memberRank - 1, num(r.id), LSMC]);
-    notify(p, 'red', 'Rangänderung', `Du hast den Rang von ${String(r.firstname ?? '')} ${String(r.lastname ?? '')} geändert!`);
-  }
+  await changeMemberRank(p, c, LSMC, accountId, -1, 1);
 }
 
-/** laptop_lsmc_uprank: Leitung; neuer Rang muss unter dem eigenen bleiben */
+/** laptop_lsmc_uprank: Leitung; neuer Rang muss unter dem eigenen bleiben (12.12.2026: über changeMemberRank, auch von Rang 0) */
 export async function uprank(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (c.fractionId !== LSMC) return;
   if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
-  const t = onlineCharacterIn(accountId, LSMC); // Audit 12.12.2026: mehrere Charaktere je Account
-  if (t) {
-    if (t.fractionId !== LSMC || t.fracRank + 1 >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
-    t.fracRank++;
-    notify(p, 'green', 'Rangänderung', `Du hast den Rang von ${fullName(t)} geändert!`);
-    notify(t.player, 'green', 'Rangänderung', `Dein Rang wurde von ${fullName(c)} geändert!`);
-    await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ?', [t.fracRank, t.characterId]);
-    return;
-  }
-  const r = await offlineCharacter(accountId, '`id`, `fracRank`, `firstname`, `lastname`, `fractionID`', LSMC);
-  if (!r) return notMember(p, accountId);
-  const memberRank = num(r.fracRank);
-  if (num(r.fractionID) !== LSMC || memberRank + 1 >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
-  await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ? AND `fractionID` = ?', [memberRank + 1, num(r.id), LSMC]);
-  notify(p, 'green', 'Rangänderung', `Du hast den Rang von ${String(r.firstname ?? '')} ${String(r.lastname ?? '')} geändert!`);
+  await changeMemberRank(p, c, LSMC, accountId, 1, 1);
 }
 
 export function registerLaptopLsmc(): void {

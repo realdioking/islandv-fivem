@@ -49,13 +49,25 @@ vi.mock('../src/server/core/timers', () => ({ every: () => undefined, after: () 
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 const LAB = { id: 3, fraction_id: 13, x: 100, y: 0, z: 0, xx: 500, yy: 0, zz: 0, inv_x: 505, inv_y: 0, inv_z: 0, item_id: 60, item_id2: 61, item_id3: null, amount: 1, amount2: 2, amount3: 0, getitem_id: 27, getamount: 2, locked: 1, breakable_cooldown_until: null };
+/** 12.12.2026: Labor-Lager offline (characterid, itemid, amount) – für die Offline-Beute */
+const offlineInv: { characterid: number; itemid: number; amount: number; fractionID: number }[] = [];
 const fakeDb: Queryable = {
-  async query<T extends Row = Row>(sql: string): Promise<T[]> {
+  async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     if (sql.includes('FROM `fraction_laboratory`')) return [LAB] as unknown as T[];
+    if (sql.includes('FROM `fraction_laboratory_inventory` i INNER JOIN')) {
+      return offlineInv.filter((r) => r.fractionID === params[0] && r.amount > 0).map((r) => ({ cid: r.characterid, item: r.itemid, n: r.amount })) as unknown as T[];
+    }
     return [];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
+    if (sql.startsWith('UPDATE `fraction_laboratory_inventory` SET `amount` = `amount` - ?')) {
+      const [x, cid, item, min] = params as number[];
+      const r = offlineInv.find((o) => o.characterid === cid && o.itemid === item);
+      if (!r || r.amount < min!) return { affectedRows: 0, insertId: 0 };
+      r.amount -= x!;
+      return { affectedRows: 1, insertId: 0 };
+    }
     return { affectedRows: 1, insertId: 0 };
   },
 };
@@ -166,10 +178,12 @@ describe('Labor', () => {
     expect(notes(3)).toContain('Du hast keine Berechtigung, ein Labor anzugreifen!');
     cop.fracRank = 7;
     cop.inv.addItem(66, 1);
+    const rnd = vi.spyOn(Math, 'random').mockReturnValue(0); // 12.12.2026: kleinster Anteil (5 %)
     expect(L.torchAtLab(cop.player, cop)).toBe(true);
     expect(cop.inv.getItemAmount(66)).toBe(0);
     expect(notes(1)).toContain('Euer Labor wird aufgebrochen!');
     await vi.advanceTimersByTimeAsync(L.BREAK_MS() + 1000);
+    rnd.mockRestore();
     expect(lab.locked).toBe(false);
     expect(L.canBeAttacked(lab)).toBe(false);
     expect(bag.amount(27)).toBe(95);
@@ -199,5 +213,74 @@ describe('Labor', () => {
     expect(L.torchAtLab(cop.player, cop)).toBe(true); // nicht mehr blockiert
     cop.task += 1;
     await vi.advanceTimersByTimeAsync(1000);
+  });
+
+  it('12.12.2026 (OPEN-D4): Anteil zufällig 5–15 %, Grenzen als Konstanten', () => {
+    expect([L.LOOT_MIN_PERCENT, L.LOOT_MAX_PERCENT]).toEqual([5, 15]);
+    expect(L.lootFraction(() => 0)).toBe(0.05);
+    expect(L.lootFraction(() => 0.5)).toBe(0.1);
+    expect(L.lootFraction(() => 0.999999)).toBe(0.15);
+    for (let i = 0; i < 200; i++) {
+      const f = L.lootFraction();
+      expect(f).toBeGreaterThanOrEqual(0.05);
+      expect(f).toBeLessThanOrEqual(0.15);
+    }
+  });
+  it('12.12.2026 (OPEN-D4): Beute auch aus Offline-Lagern (atomar), Online über die Bag, Zugriff zeitlich begrenzt', async () => {
+    L.resetLabStateForTests();
+    for (const c of [member, rival, cop]) await L.loadLabBagForTests(c);
+    const lab = L.labById(3)!;
+    const bag = L.labBagOf(member)!;
+    bag.clear();
+    bag.add(27, 100);
+    offlineInv.length = 0;
+    offlineInv.push(
+      { characterid: 900, itemid: 27, amount: 200, fractionID: 13 }, // offline, Labor-Fraktion
+      { characterid: 901, itemid: 60, amount: 50, fractionID: 13 },
+      { characterid: 902, itemid: 27, amount: 1000, fractionID: 14 }, // andere Fraktion
+      { characterid: member.characterId, itemid: 27, amount: 100, fractionID: 13 }, // online: nur über die Bag
+    );
+    await L.breakOpen(lab, 2, () => 0.5); // 10 %
+    expect(bag.amount(27)).toBe(90);
+    expect(offlineInv.map((r) => r.amount)).toEqual([180, 45, 1000, 100]);
+    expect(L.lootOf(3)!.get(27)).toBe(10 + 20);
+    expect(L.lootOf(3)!.get(60)).toBe(5);
+    const upd = executed.filter((e) => e.sql.startsWith('UPDATE `fraction_laboratory_inventory`'));
+    expect(upd.map((e) => e.params)).toEqual([[20, 900, 27, 20], [5, 901, 60, 5]]);
+    expect(upd[0]!.sql).toContain('`amount` >= ?');
+
+    // Angreifer greift am Eingang auf das Loot zu – bis LOOT_ACCESS_MS abgelaufen ist
+    coords.set(3, [100, 0, 0]);
+    buckets.set(3, 0);
+    const loot = slots.inventorySlot(16)!;
+    const ctx = { p: cop.player, c: cop, oldInv: 16, newInv: 1, itemId: 60, amount: 1, typeId: 3, weight: 0 };
+    expect(loot.release!(ctx)).toBe('ok');
+    vi.setSystemTime(Date.now() + L.LOOT_ACCESS_MS + 1);
+    expect(loot.release!(ctx)).toBe('abort');
+    expect(L.lootOf(3)).toBeUndefined();
+    emitted.length = 0;
+    L.pressELab(cop.player, cop);
+    expect(notes(3)).toContain('Du hast keinen Zugang zu diesem Labor!');
+  });
+  it('12.12.2026: gescheiterte Offline-Entnahme (Bestand inzwischen kleiner) kommt nicht ins Loot', async () => {
+    L.resetLabStateForTests();
+    for (const c of [member, rival, cop]) await L.loadLabBagForTests(c);
+    L.labBagOf(member)!.clear();
+    offlineInv.length = 0;
+    offlineInv.push({ characterid: 900, itemid: 27, amount: 100, fractionID: 13 });
+    const orig = fakeDb.query.bind(fakeDb);
+    // zwischen SELECT und UPDATE verbraucht (z. B. zweiter Server-Prozess/Team): nur noch 3 übrig
+    fakeDb.query = (async (sql: string, params?: readonly SqlParam[]) => {
+      const rows = await orig(sql, params);
+      if (sql.includes('INNER JOIN')) offlineInv[0]!.amount = 3;
+      return rows;
+    }) as typeof fakeDb.query;
+    try {
+      await L.breakOpen(L.labById(3)!, 2, () => 0.5);
+    } finally {
+      fakeDb.query = orig;
+    }
+    expect(offlineInv[0]!.amount).toBe(3);
+    expect(L.lootOf(3)!.has(27)).toBe(false);
   });
 });

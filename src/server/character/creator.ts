@@ -178,6 +178,20 @@ export function showIntro(p: IvPlayer): void {
   p.triggerEvent('window_show', 'InformationText', JSON.stringify(INTRO));
 }
 
+/** 12.12.2026: Charaktere, deren Abschluss gerade gespeichert wird (gegen doppeltes „Fertig“) */
+const completing = new Set<number>();
+
+/**
+ * 12.12.2026: Creator nach fehlgeschlagenem Speichern wieder öffnen. Das Vue-Fenster schließt sich bei „Fertig“
+ * selbst; der Server kennt die ganze Auswahl und gibt sie als Startwert zurück (wie bei der Neuerstellung).
+ */
+function reopenCreator(p: IvPlayer, c: Character): void {
+  if (!c.online) return;
+  p.triggerEvent('window_show', 'CreateChar');
+  p.triggerEvent('mouse_set', true);
+  p.triggerEvent('createChar_setRecreateData', JSON.stringify({ ...toCreatorData(c.skin), gender: c.gender ? 1 : 0 }));
+}
+
 /** Character.saveSkin + Character.createPhoneNumber in einer Transaktion. */
 async function finishCreation(c: Character): Promise<void> {
   const bankId = bankIdFor(c.characterId);
@@ -296,6 +310,22 @@ export function registerCharacterCreator(): void {
     const c = characterOf(p);
     if (c && editMode(p) === 'recreate') return finishRecreate(p, c);
     if (!c || editMode(p) !== 'create' || c.created) return;
+    // 12.12.2026: erst speichern, dann Creator beenden/teleportieren. Scheitert das Speichern, bleibt der Spieler im
+    // Creator-Raum, das Fenster öffnet sich mit seiner Auswahl erneut und „Fertig“ kann wiederholt werden
+    // (finishCreation: eine Transaktion, nur Upserts, Bank-ID/Nummer fest je Charakter-ID → idempotent).
+    if (completing.has(c.characterId)) return; // Doppelklick während des Speicherns
+    completing.add(c.characterId);
+    try {
+      await finishCreation(c);
+    } catch (e) {
+      log.error(`Charakter ${c.characterId} konnte nicht abgeschlossen werden`, e);
+      reopenCreator(p, c);
+      notify(p, 'red', 'Charakter', 'Speichern fehlgeschlagen, bitte erneut auf Fertig klicken. Bleibt der Fehler, melde dich beim Support.', 15);
+      return;
+    } finally {
+      completing.delete(c.characterId);
+    }
+    if (!c.online) return; // während des Speicherns getrennt: der nächste Login spawnt normal
     endAppearanceEdit(p);
     p.triggerEvent('window_close');
     p.triggerEvent('chat_enable');
@@ -306,13 +336,6 @@ export function registerCharacterCreator(): void {
     p.heading = NEW_PLAYER_SPAWN.heading;
     p.dimension = 1;
     applySkin(p, c);
-    try {
-      await finishCreation(c);
-    } catch (e) {
-      log.error(`Charakter ${c.characterId} konnte nicht abgeschlossen werden`, e);
-      notify(p, 'red', 'Charakter', 'Dein Charakter konnte nicht gespeichert werden. Bitte melde dich beim Support.');
-      return;
-    }
     setTimeout(() => showIntro(p), 500);
   });
 

@@ -205,7 +205,7 @@ describe('Einstellungs-Panel', () => {
     expect(S.currentValue('death.injuredTime')).toBe(6);
     expect(S.currentValue('death.totalTime')).toBe(16);
     expect(S.currentValue('shoprob.lockTime')).toBe(120);
-    expect(S.currentValue('shoprob.cooldownStart')).toBe(15);
+    expect(S.currentValue('shoprob.globalGap')).toBe(20); // 12.12.2026 OPEN-D6: ersetzt shoprob.cooldownStart
     expect(S.currentValue('gangwar.cooldown')).toBe(180);
     expect(S.currentValue('laboratory.breakTime')).toBe(10);
     expect(S.currentValue('laboratory.protection')).toBe(24);

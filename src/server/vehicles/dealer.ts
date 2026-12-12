@@ -326,12 +326,19 @@ export async function buyPrivate(p: IvPlayer, c: Character, shopId: number, vehI
         if (!cc.inv.hasItem(voucher[0])) throw new Error('Gutschein nicht mehr vorhanden');
         cc.inv.takeItem(voucher[0], 1);
       }
+      // 12.12.2026: erst das Fahrzeug anlegen, dann Händler gutschreiben und melden. Vorher lief die Gutschrift
+      // davor – scheiterte das INSERT, erstattete requestPayment dem Käufer, der Händler behielt seine 3 %.
+      try {
+        await db().execute(
+          "INSERT INTO `character_vehicles` (`vehicleID`, `ownerCharacterID`, `numberPlate`, `x`, `y`, `z`, `r`, `inGarage`, `garageID`, `towed`, `tuning`) VALUES (?, ?, '', 0, 0, 0, 0, 1, ?, 0, 0)",
+          [vehId, cc.characterId, newCarGarage(o)],
+        );
+      } catch (e) {
+        if (voucher) cc.inv.addItem(voucher[0], 1); // 12.12.2026: Gutschein zurück, Geld erstattet requestPayment
+        throw e;
+      }
+      await creditDealer(d, price).catch((e) => log.error(`Händlergutschrift (Händler ${d.id}) nicht gespeichert`, e));
       notify(cc.player, 'green', 'Autohaus', `Du hast das Auto für ${buyPrice}$ gekauft!`);
-      await creditDealer(d, price);
-      await db().execute(
-        "INSERT INTO `character_vehicles` (`vehicleID`, `ownerCharacterID`, `numberPlate`, `x`, `y`, `z`, `r`, `inGarage`, `garageID`, `towed`, `tuning`) VALUES (?, ?, '', 0, 0, 0, 0, 1, ?, 0, 0)",
-        [vehId, cc.characterId, newCarGarage(o)],
-      );
   }));
 }
 

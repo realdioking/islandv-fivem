@@ -22,6 +22,8 @@ let bikeEnt = -1;
 const owned = { veh: [] as Row[], storage: [] as Row[] };
 const buckets = new Map<number, number>();
 const dq = { sold: 0, owned: [] as Row[], frac: [] as Row[], biz: [] as Row[], member: [] as Row[] };
+/** 12.12.2026: nächstes INSERT in character_vehicles scheitern lassen */
+let failVehicleInsert = false;
 
 const hashOf = (s: string) => {
   let h = 0;
@@ -122,6 +124,10 @@ const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): P
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
+    if (failVehicleInsert && sql.startsWith('INSERT INTO `character_vehicles`')) {
+      failVehicleInsert = false;
+      throw new Error('DB weg');
+    }
     if (sql.includes('AND `inGarage` = 1 AND `towed` = 0') || sql.includes('AND `towed` = 1')) return { affectedRows: atomicOk ? 1 : 0, insertId: 0 };
     return { affectedRows: 1, insertId: 1 };
   },
@@ -641,6 +647,28 @@ describe('Garagen (VEH-02)', () => {
       expect(executed.some((e) => e.sql.includes('log_tow'))).toBe(true);
       expect(a.itemUse).toBe(false);
     });
+    it('12.12.2026: Sperre je Fahrzeug – paralleles Einparken/Abschleppen läuft nur einmal', async () => {
+      const v = await spawn({});
+      a.fractionId = 4;
+      a.fracRank = 3;
+      G.tow(a.player, a, v);
+      await vi.advanceTimersByTimeAsync(24_999);
+      // Einparken beginnt (awaits beim Speichern), Abschleppen endet währenddessen
+      const parking = G.park(a.player, v, 5);
+      await vi.advanceTimersByTimeAsync(1);
+      await parking;
+      await vi.advanceTimersByTimeAsync(10);
+      expect(VV.vehicleById(7)).toBeUndefined();
+      expect(executed.filter((e) => e.sql.includes('`inGarage` = 1, `garageID` = ?'))).toHaveLength(1);
+      expect(executed.some((e) => e.sql.includes('`towed` = 1 WHERE'))).toBe(false);
+      expect(executed.some((e) => e.sql.includes('log_tow'))).toBe(false);
+      expect(a.itemUse).toBe(false);
+      // zweimal gleichzeitig einparken → nur ein UPDATE
+      const w = await spawn({ id: 8 });
+      await Promise.all([G.park(a.player, w, 5), G.park(a.player, w, 5)]);
+      expect(executed.filter((e) => e.sql.includes('`inGarage` = 1, `garageID` = ?') && e.params[1] === 8)).toHaveLength(1);
+      expect(notes(1).some((n) => n.text.includes('passiert gerade schon etwas'))).toBe(true);
+    });
     it('Freikaufen (BUG-52): Geld, Stellplatz der nächsten Garage, 500 $ an Fraktion 4 nur bei Erfolg', async () => {
       coords.set(1, [-351.81357, -56.9197, 54.42265]);
       G.setGarages([{ ...pub, x: -340, y: -50, spawns: [{ x: -345, y: -60, z: 54, r: 0 }] }]);
@@ -744,6 +772,19 @@ describe('Autohaus (VEH-03)', () => {
     const ins = executed.find((e) => e.sql.startsWith('INSERT INTO `character_vehicles`'))!;
     expect(ins.params).toEqual([8, 100, 35]);
     expect(D.dealerById(3)!.money).toBe(300);
+  });
+  it('12.12.2026: INSERT scheitert → Käufer erstattet, Gutschein zurück, Händler ohne Gutschrift', async () => {
+    a.inv.items.add(117, 1);
+    await open();
+    await D.buyPrivate(a.player, a, 3, 8);
+    const before = D.dealerById(3)!.money;
+    failVehicleInsert = true;
+    await call('paymentSelection_trigger', 1, 'cash', lastPayment().transactionId);
+    expect(a.moneyHand).toBe(20000);
+    expect(a.inv.getItemAmount(117)).toBe(1);
+    expect(D.dealerById(3)!.money).toBe(before);
+    expect(executed.some((e) => e.sql.startsWith('UPDATE `vehicleshop` SET `money`'))).toBe(false);
+    a.inv.items.clear();
   });
   it('BUG-54: Gutschein vor der Zahlung abgelegt → Geld zurück, kein Fahrzeug', async () => {
     a.inv.items.add(118, 1);

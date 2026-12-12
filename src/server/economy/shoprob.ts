@@ -23,29 +23,65 @@ import { MINUTES_MS, tunedSetting, tuneMin } from '../core/tuning';
  * - BUG-111: Der globale Raub-Cooldown wurde 15 min nach dem ersten Raub gesetzt und nie wieder aufgehoben (danach
  *   bis zum Neustart kein Raub mehr). Port: Cooldown ab 15 min nach dem Start bis der Laden wieder freigegeben ist
  *   (2 h), siehe OPEN-D6. Der Beutezähler wird auch beim Verlassen des Ladens zurückgesetzt.
+ * - 12.12.2026 OPEN-D6 entschieden („Entscheide du erstmal“): Jeder Laden ist nach einem Raub ROBBED_MS (2 h) gesperrt
+ *   (wie bisher), zusätzlich liegen serverweit mindestens ROB_GAP_MS (20 min) zwischen zwei Raubstarts. Das globale
+ *   Fenster „15 min nach dem Start bis 2 h“ (Einstellung shoprob.cooldownStart) entfällt – es ließ serverweit nur
+ *   einen Raub je 2 h zu. Gesperrter Laden bzw. Abstand melden jetzt die Restzeit (Bestand: stumm bzw. ohne Zeit).
  */
 export const ROB_RANGE = 5;
 const TICK_MS = 20_000;
 const MAX_TICKS = 41;
 const MIN_SAPD = tuneMin('Ladenraub: SAPD online (min.)', 6);
 const ROBBED_MS = tunedSetting('shoprob.lockTime', 'Ladenraub: Sperre danach (ms)', 'Kriminalität', MINUTES_MS, 2 * 60 * 60_000, 2 * 60_000, { min: 10, max: 720 });
-const COOLDOWN_AFTER_MS = tunedSetting('shoprob.cooldownStart', 'Ladenraub: Cooldown-Beginn (ms)', 'Kriminalität', MINUTES_MS, 15 * 60_000, 30_000, { min: 0, max: 120 });
+/** 12.12.2026 (OPEN-D6): serverweiter Mindestabstand zwischen zwei Raubstarts (Schnellmodus: 30 s) */
+export const ROB_GAP_MS = tunedSetting('shoprob.globalGap', 'Ladenraub: Abstand zwischen zwei Raubstarts, serverweit (ms)', 'Kriminalität', MINUTES_MS, 20 * 60_000, 30_000, { min: 0, max: 240 });
 
-const robbed = new Set<number>();
-/** Var.cooldownShopRob – bis wann */
-let cooldownUntil = 0;
-let cooldownFrom = Infinity;
+/** Laden → gesperrt bis (12.12.2026: Zeitstempel statt Set + Timer, damit die Restzeit gemeldet werden kann) */
+const robbedUntil = new Map<number, number>();
+/** Start des letzten Raubs (serverweit) */
+let lastRobStart = -Infinity;
 /** Shop-Clubs (ShopHandler.isClub, im Bestand nur im Speicher und nie gesetzt) */
 export const clubShops = new Set<number>();
 
-export const shopRobCooldown = (now = Date.now()) => now >= cooldownFrom && now < cooldownUntil;
+/** 12.12.2026: true, solange seit dem letzten Raubstart weniger als ROB_GAP_MS vergangen sind */
+export const shopRobCooldown = (now = Date.now()) => now < lastRobStart + ROB_GAP_MS();
+/** Restzeit der serverweiten Sperre in ms (0 = frei) */
+export const shopRobGapLeft = (now = Date.now()) => Math.max(0, lastRobStart + ROB_GAP_MS() - now);
+/** Restzeit der Sperre dieses Ladens in ms (0 = frei) */
+export function shopLockLeft(shopId: number, now = Date.now()): number {
+  const until = robbedUntil.get(shopId) ?? 0;
+  if (until <= now) {
+    robbedUntil.delete(shopId);
+    return 0;
+  }
+  return until - now;
+}
+
+/** 12.12.2026: Restzeit lesbar („3 Minuten“, „45 Sekunden“), aufgerundet */
+export function remainingText(ms: number): string {
+  if (ms < 60_000) {
+    const sec = Math.max(1, Math.ceil(ms / 1000));
+    return `${sec} ${sec === 1 ? 'Sekunde' : 'Sekunden'}`;
+  }
+  const min = Math.ceil(ms / 60_000);
+  if (min < 60) return `${min} ${min === 1 ? 'Minute' : 'Minuten'}`;
+  const h = Math.floor(min / 60);
+  const rest = min % 60;
+  return `${h} ${h === 1 ? 'Stunde' : 'Stunden'}${rest ? ` ${rest} ${rest === 1 ? 'Minute' : 'Minuten'}` : ''}`;
+}
 
 function deny(p: IvPlayer): void {
   notify(p, 'red', 'Diebstahl', 'Du kannst den Laden derzeit nicht ausrauben!', 20);
 }
 
 export function rob(p: IvPlayer, c: Character, random: () => number = Math.random, now = Date.now()): void {
-  if (shopRobCooldown(now) || szenarioActive()) return deny(p);
+  if (szenarioActive()) return deny(p);
+  // 12.12.2026 (OPEN-D6): serverweiter Abstand zwischen zwei Raubstarts, mit Restzeit
+  const gapLeft = shopRobGapLeft(now);
+  if (gapLeft > 0) {
+    notify(p, 'red', 'Diebstahl', `Gerade wurde erst ein Laden überfallen. Der nächste Raub ist in ${remainingText(gapLeft)} möglich.`, 20);
+    return;
+  }
   const shop = [...allShops()].find((s) => p.distanceTo(s) <= ROB_RANGE);
   if (!shop) return;
   if (c.fractionId === Fraction.FIB && c.fracRank >= 10) {
@@ -60,7 +96,13 @@ export function rob(p: IvPlayer, c: Character, random: () => number = Math.rando
   if (c.fractionId !== 0 && c.fractionId < 10) return;
   const weapon = currentWeapon(c);
   if (!weapon || weapon === 'Unarmed') return;
-  if (!shop.shoprobAllowed || shop.isGunstore || clubShops.has(shop.id) || robbed.has(shop.id)) return;
+  if (!shop.shoprobAllowed || shop.isGunstore || clubShops.has(shop.id)) return;
+  // 12.12.2026 (OPEN-D6): Laden nach einem Raub gesperrt – jetzt mit Restzeit (Bestand: stumm)
+  const lockLeft = shopLockLeft(shop.id, now);
+  if (lockLeft > 0) {
+    notify(p, 'red', 'Diebstahl', `Dieser Laden wurde vor Kurzem überfallen. Er kann erst in ${remainingText(lockLeft)} wieder ausgeraubt werden.`, 20);
+    return;
+  }
   if (memberAmount(2) < MIN_SAPD) return deny(p);
   for (const o of characters.values()) {
     if (STATE_FRACTIONS.includes(o.fractionId)) notify(o.player, 'red', 'Diebstahl', `Es wird ein Laden ausgeraubt. Laden: ${shop.description}`, 20);
@@ -68,10 +110,8 @@ export function rob(p: IvPlayer, c: Character, random: () => number = Math.rando
   addLspdCall('Ladenbesitzer', 'Hilfe mein Laden wird überfallen!', '', shop);
   p.triggerEvent('progress_visible', true);
   p.triggerEvent('progress_value', 600);
-  robbed.add(shop.id);
-  setTimeout(() => robbed.delete(shop.id), ROBBED_MS());
-  cooldownFrom = now + COOLDOWN_AFTER_MS();
-  cooldownUntil = now + ROBBED_MS();
+  robbedUntil.set(shop.id, now + ROBBED_MS());
+  lastRobStart = now;
   c.task += 1;
   robTick(c, shop, c.task, 0, random);
 }
@@ -109,7 +149,6 @@ export function registerShopRob(): void {
 
 /** Für Tests */
 export function resetShopRob(): void {
-  robbed.clear();
-  cooldownUntil = 0;
-  cooldownFrom = Infinity;
+  robbedUntil.clear();
+  lastRobStart = -Infinity;
 }

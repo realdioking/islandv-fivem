@@ -29,8 +29,11 @@ import { HOURS_MS, MINUTES_MS, tune, tunedSetting } from '../core/tuning';
  * - Labor-Lager (Platz 11): je Charakter, 400 kg, nur die Rohstoffe und das Produkt des Labors.
  * - Alle 138 s: Für jedes Mitglied (online) werden die Rohstoffe (bis zu drei, je Menge) in das Produkt umgewandelt.
  * - Schweißbrenner (66) an der verschlossenen Tür eines fremden Labors: SAPD/FIB oder Fraktion ≥ 11, jeweils Rang ≥ 7.
- *   10 min, Abbruch mit E. Danach ist das Labor offen, 24 h nicht erneut angreifbar, und 5 % des Lagerbestands
- *   aller Mitglieder (online) wandern in ein Loot-Lager (Platz 16) für die Angreifer-Fraktion.
+ *   10 min, Abbruch mit E. Danach ist das Labor offen, 24 h nicht erneut angreifbar, und ein Teil des Lagerbestands
+ *   aller Mitglieder wandert in ein Loot-Lager (Platz 16) für die Angreifer-Fraktion.
+ *   12.12.2026 (OPEN-D4, Betreiber): je Aufbruch zufällig LOOT_MIN_PERCENT–LOOT_MAX_PERCENT % jedes Bestands, auch aus
+ *   den Lagern OFFLINE-Mitglieder (Bestand: 5 %, nur online); Zugriff auf das Loot nur LOOT_ACCESS_MS lang (Bestand:
+ *   bis zum Neustart), danach wird es entfernt.
  *
  * Abweichungen:
  * - SEC-69: Einlagern (Platz 11) nahm die Labor-ID vom Client und prüfte weder Nähe noch Fraktion; Port: nur am
@@ -54,6 +57,11 @@ const RANGE = 1.5;
 const L_RANGE = 3;
 const LOOT_RANGE = 3;
 const TORCH_RANGE = 2;
+/** 12.12.2026 (OPEN-D4): Anteil je Aufbruch – ein zufälliger ganzer Prozentsatz in diesem Bereich (einschließlich) */
+export const LOOT_MIN_PERCENT = 5;
+export const LOOT_MAX_PERCENT = 15;
+/** 12.12.2026 (OPEN-D4): so lange hat die Angreifer-Fraktion Zugriff auf das Loot, danach wird es entfernt */
+export const LOOT_ACCESS_MS = tune('Labor: Loot-Zugriff nach Aufbruch (ms)', 30 * 60_000, 3 * 60_000);
 
 export interface Lab {
   id: number;
@@ -73,10 +81,17 @@ const labBags = new Map<number, PersistentBag>();
 const breakIn = new Map<number, number>(); // Labor → Charakter-ID
 const attacker = new Map<number, number>(); // Labor → Angreifer-Fraktion
 const lootPool = new Map<number, Map<number, number>>();
+/** 12.12.2026: Labor → Ablauf des Loot-Zugriffs (Zeitstempel) und Aufräum-Timer */
+const lootExpires = new Map<number, number>();
+const lootTimers = new Map<number, ReturnType<typeof setTimeout>>();
+/** 12.12.2026: Charaktere, deren Labor-Lager gerade aus der DB geladen wird (Offline-Beute überspringt sie) */
+const bagsLoading = new Set<number>();
+/** 12.12.2026: laufende Offline-Entnahme – Laden eines Lagers wartet darauf (sonst alter Stand im Speicher) */
+let offlineRaid: Promise<void> | null = null;
 
 export const allLabs = () => labs.values();
 export const labById = (id: number) => labs.get(id);
-export const lootOf = (labId: number) => lootPool.get(labId);
+export const lootOf = (labId: number) => (lootActive(labId) ? lootPool.get(labId) : undefined);
 export const labBagOf = (c: Character) => labBags.get(c.characterId);
 const bucketOf = (lab: Lab) => LAB_BUCKET_BASE + lab.fractionId;
 const n = (v: unknown) => Number(v ?? 0);
@@ -130,9 +145,24 @@ function ownLabAtInventory(p: IvPlayer, c: Character): Lab | undefined {
   for (const lab of labs.values()) if (lab.fractionId === c.fractionId && insideLab(p, lab, lab.inv, L_RANGE)) return lab;
   return undefined;
 }
+/** 12.12.2026: Loot-Zugriff noch gültig? Abgelaufenes Loot wird dabei entfernt (der Timer räumt zusätzlich auf). */
+function lootActive(labId: number): boolean {
+  const until = lootExpires.get(labId);
+  if (until !== undefined && Date.now() >= until) clearLoot(labId);
+  return lootPool.has(labId);
+}
+function clearLoot(labId: number): void {
+  const t = lootTimers.get(labId);
+  if (t) clearTimeout(t);
+  lootTimers.delete(labId);
+  lootExpires.delete(labId);
+  lootPool.delete(labId);
+  attacker.delete(labId);
+}
+
 function lootLabNear(p: IvPlayer, c: Character): Lab | undefined {
   for (const lab of labs.values()) {
-    if (attacker.get(lab.id) !== c.fractionId || !lootPool.has(lab.id)) continue;
+    if (attacker.get(lab.id) !== c.fractionId || !lootActive(lab.id)) continue;
     if (p.dimension === 0 && dist(p.position, lab.entry) <= LOOT_RANGE) return lab;
   }
   return undefined;
@@ -149,7 +179,7 @@ export function pressELab(p: IvPlayer, c: Character): boolean {
           c.exitHouseAndJumppoint();
           c.shortFreeze();
         }
-      } else if (attacker.get(lab.id) === c.fractionId && !lab.locked) {
+      } else if (attacker.get(lab.id) === c.fractionId && !lab.locked && lootActive(lab.id)) {
         void openInventory(p, c);
       } else notify(p, 'red', 'Labor', 'Du hast keinen Zugang zu diesem Labor!');
       return true;
@@ -224,7 +254,7 @@ export function torchAtLab(p: IvPlayer, c: Character, now = new Date()): boolean
     }
     c.itemUse = false;
     if (ok) {
-      breakOpen(lab, attackerFraction);
+      void breakOpen(lab, attackerFraction).catch((e) => log.error(`Labor ${lab.id}: Beute aus Offline-Lagern`, e));
       notify(p, 'green', 'Labor', 'Die Tür ist aufgebrochen. Ihr habt Zugriff auf das Loot-Inventar.');
     }
   };
@@ -236,34 +266,85 @@ export function torchAtLab(p: IvPlayer, c: Character, now = new Date()): boolean
   return true;
 }
 
-/** Nach dem Aufbruch: offen, 24 h Sperre, Loot aus 5 % der Lager aller Mitglieder (online) */
-export function breakOpen(lab: Lab, attackerFraction: number): void {
+/** 12.12.2026: Beuteanteil je Aufbruch (ganzzahlig LOOT_MIN_PERCENT–LOOT_MAX_PERCENT %, als Bruch) */
+export function lootFraction(rng: () => number = Math.random): number {
+  const span = LOOT_MAX_PERCENT - LOOT_MIN_PERCENT + 1;
+  const pct = LOOT_MIN_PERCENT + Math.min(span - 1, Math.floor(rng() * span));
+  return pct / 100;
+}
+
+/**
+ * Nach dem Aufbruch: offen, 24 h Sperre, Loot aus den Lagern aller Mitglieder (12.12.2026: zufälliger Anteil, auch offline,
+ * Zugriff zeitlich begrenzt). Online-Lager werden sofort über die geladene Bag entnommen; Offline-Lager danach je Item
+ * atomar per DB (amount >= x), nur erfolgreich entnommene Mengen kommen ins Loot.
+ */
+export async function breakOpen(lab: Lab, attackerFraction: number, rng: () => number = Math.random): Promise<void> {
   setLocked(lab, false);
   lab.cooldownUntil = new Date(Date.now() + LAB_COOLDOWN_MS());
   void db().execute('UPDATE `fraction_laboratory` SET `breakable_cooldown_until` = ? WHERE `id` = ?', [toDbDateTime(lab.cooldownUntil), lab.id]).catch((e) => log.error(`Labor ${lab.id}: Sperre nicht gespeichert`, e));
+  clearLoot(lab.id);
   attacker.set(lab.id, attackerFraction);
+  const share = lootFraction(rng);
   const pool = new Map<number, number>();
+  const addLoot = (itemId: number, amount: number) => pool.set(itemId, (pool.get(itemId) ?? 0) + amount);
   for (const o of characters.values()) {
     if (!o.loaded || o.fractionId !== lab.fractionId) continue;
     const bag = labBags.get(o.characterId);
     if (!bag) continue;
     for (const [itemId, amount] of bag.list()) {
-      const share = Math.floor(amount * 0.05);
-      if (share <= 0) continue;
-      bag.take(itemId, share);
-      pool.set(itemId, (pool.get(itemId) ?? 0) + share);
+      const take = Math.floor(amount * share);
+      if (take <= 0) continue;
+      bag.take(itemId, take);
+      addLoot(itemId, take);
     }
   }
   lootPool.set(lab.id, pool);
+  const until = Date.now() + LOOT_ACCESS_MS;
+  lootExpires.set(lab.id, until);
+  lootTimers.set(lab.id, setTimeout(() => {
+    if (lootExpires.get(lab.id) === until) clearLoot(lab.id);
+  }, LOOT_ACCESS_MS));
+  // Offline-Mitglieder: Lager ohne geladene Bag (geladene/ladende Lager sind oben bzw. werden übersprungen)
+  const run = takeFromOfflineBags(lab, share, addLoot);
+  offlineRaid = run;
+  try {
+    await run;
+  } finally {
+    if (offlineRaid === run) offlineRaid = null;
+  }
+}
+
+async function takeFromOfflineBags(lab: Lab, share: number, addLoot: (itemId: number, amount: number) => void): Promise<void> {
+  const rows = await db().query(
+    'SELECT i.`characterid` AS cid, i.`itemid` AS item, i.`amount` AS n FROM `fraction_laboratory_inventory` i INNER JOIN `characters` ch ON ch.`id` = i.`characterid` WHERE ch.`fractionID` = ? AND i.`amount` > 0',
+    [lab.fractionId],
+  );
+  for (const r of rows) {
+    const characterId = n(r.cid);
+    if (labBags.has(characterId) || bagsLoading.has(characterId)) continue; // online: Bag ist maßgeblich
+    const take = Math.floor(n(r.n) * share);
+    if (take <= 0) continue;
+    const res = await db().execute(
+      'UPDATE `fraction_laboratory_inventory` SET `amount` = `amount` - ? WHERE `characterid` = ? AND `itemid` = ? AND `amount` >= ?',
+      [take, characterId, n(r.item), take],
+    );
+    if (res.affectedRows === 1) addLoot(n(r.item), take);
+  }
 }
 
 async function loadBag(c: Character): Promise<void> {
-  const bag = new PersistentBag('laboratory', c.characterId);
-  await bag.loadFrom(db());
-  labBags.set(c.characterId, bag);
-  c.inv.extraSources.push(bag);
+  // 12.12.2026: während einer Offline-Entnahme erst danach laden (sonst überschriebe die Bag die Entnahme)
+  bagsLoading.add(c.characterId);
+  try {
+    if (offlineRaid) await offlineRaid.catch(() => undefined);
+    const bag = new PersistentBag('laboratory', c.characterId);
+    await bag.loadFrom(db());
+    labBags.set(c.characterId, bag);
+    c.inv.extraSources.push(bag);
+  } finally {
+    bagsLoading.delete(c.characterId);
+  }
 }
-
 /** Inventar-Platz 11 außerhalb des Labors (Flecca-Szenario, FRA-03) */
 let slot11Fallback: ((ctx: MoveContext) => ReleaseResult) | null = null;
 export function setLaboratorySlotFallback(fn: (ctx: MoveContext) => ReleaseResult): void {
@@ -370,6 +451,7 @@ export function registerLaboratories(): void {
 /** Für Tests */
 export function resetLabStateForTests(): void {
   breakIn.clear();
+  for (const id of [...lootPool.keys()]) clearLoot(id);
   attacker.clear();
   lootPool.clear();
   labBags.clear();

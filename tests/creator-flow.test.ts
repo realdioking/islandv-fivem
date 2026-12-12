@@ -55,6 +55,8 @@ const charRows: Record<number, Row> = {
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let appearanceBackup: string | null = null;
 let transactions = 0;
+/** 12.12.2026: nächste Transaktion scheitern lassen (Speicherfehler beim Abschluss) */
+let failNextTransaction = false;
 
 const fakeDb = {
   async query(sql: string, p: readonly SqlParam[] = []): Promise<Row[]> {
@@ -80,6 +82,10 @@ const fakeDb = {
   },
   async transaction<T>(fn: (tx: unknown) => Promise<T>): Promise<T> {
     transactions++;
+    if (failNextTransaction) {
+      failNextTransaction = false;
+      throw new Error("DB weg");
+    }
     return fn(fakeDb);
   },
 };
@@ -197,6 +203,24 @@ describe('Charaktererstellung (AUTH-03)', () => {
     coords.set('2', [5, 5, 5]);
     await fire('complete_intro', 2);
     expect(coords.get('2')).toEqual([5, 5, 5]);
+  });
+
+  it('createChar_complete: Speicherfehler lässt den Spieler im Creator, Fenster öffnet erneut (12.12.2026)', async () => {
+    const c = characters.get(7)!;
+    const p = players.find(1)!;
+    coords.set('1', [402, -996, -99]);
+    const shows = to(1, 'window_show').length;
+    const closes = to(1, 'window_close').length;
+    failNextTransaction = true;
+    await fire('createChar_complete', 1);
+    expect(c.created).toBe(false);
+    expect(p.data.get('appearanceEdit')).toBe('create');
+    expect(buckets.get('1')).toBe(107); // kein Wechsel in die Welt
+    expect(coords.get('1')).toEqual([402, -996, -99]); // kein Teleport
+    expect(to(1, 'window_close').length).toBe(closes);
+    expect(to(1, 'window_show').length).toBe(shows + 1);
+    expect(JSON.parse(String(to(1, 'createChar_setRecreateData').at(-1)!.args[0]))).toMatchObject({ gender: 1 });
+    expect(String(to(1, 'notification_send').at(-1)!.args.join(' '))).toContain('Speichern fehlgeschlagen, bitte erneut auf Fertig klicken');
   });
 
   it('createChar_complete speichert in einer Transaktion und vergibt Bank-ID und Telefonnummer', async () => {
