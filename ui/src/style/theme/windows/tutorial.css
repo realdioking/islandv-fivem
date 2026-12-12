@@ -1,0 +1,31 @@
+/* Einsteiger-Tutorial, neues Design (12.12.2026): ruhige Karte mit Akzentkopf wie die übrigen HUD-Fenster */
+body.theme-new .tut_top {
+    background: var(--iv-surface-2);
+    background-image: none;
+    border: 1px solid var(--iv-border);
+    border-bottom: 2px solid var(--iv-accent);
+    border-radius: var(--iv-radius) var(--iv-radius) 0 0;
+    font-family: var(--iv-font);
+}
+body.theme-new .tut_title { color: var(--iv-text); text-shadow: none; letter-spacing: 0.05vh; }
+body.theme-new .tut_step { color: var(--iv-muted); }
+body.theme-new .tut_toggle { color: var(--iv-muted) !important; }
+body.theme-new .tut_content {
+    background: var(--iv-surface);
+    border: 1px solid var(--iv-border);
+    border-top: 0;
+    border-radius: 0 0 var(--iv-radius) var(--iv-radius);
+    box-shadow: var(--iv-shadow);
+    font-family: var(--iv-font);
+}
+body.theme-new .tut_text,
+body.theme-new .tut_key_label { color: var(--iv-text); }
+body.theme-new .tut_key { background: var(--iv-surface-3); border-color: var(--iv-border-strong); border-radius: var(--iv-radius-s); }
+body.theme-new .tut_place { background: var(--iv-accent-soft); color: var(--iv-accent-light); border-radius: var(--iv-radius-s); }
+body.theme-new .tut_reward { background: var(--iv-success-soft); color: var(--iv-success-light); border-radius: var(--iv-radius-s); }
+body.theme-new .tut_btn_next,
+body.theme-new .tut_btn_skip { background-image: none; border-radius: var(--iv-radius-s); padding: 0.8vh 0; font-weight: 600; text-shadow: none; }
+body.theme-new .tut_btn_next { background-color: var(--iv-confirm); color: #fff; }
+body.theme-new .tut_btn_next:hover { background-color: var(--iv-confirm-hover); }
+body.theme-new .tut_btn_skip { background-color: var(--iv-danger-soft); color: var(--iv-danger-light); }
+body.theme-new .tut_hint { color: var(--iv-muted); }

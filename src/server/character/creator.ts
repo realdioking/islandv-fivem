@@ -21,6 +21,7 @@ import { fractionBankTransaction } from '../fraction/bank';
 import { hooks } from '../core/hooks';
 import { characterOf, type Character } from './character';
 import { applySkin, MODEL_FEMALE, MODEL_MALE, saveAppearance, setPedModel } from './skin';
+import { beginTutorialForNewCharacter } from './tutorial';
 
 /**
  * AUTH-03 – Port von RemoteEvent/CharacterCreator/CharacterCreatorEvent.cs, RemoteEvent/Character/CharacterEvent.cs,
@@ -325,6 +326,7 @@ export function registerCharacterCreator(): void {
     } finally {
       completing.delete(c.characterId);
     }
+    beginTutorialForNewCharacter(c); // 12.12.2026: Einsteiger-Tutorial nach dem Intro (character/tutorial.ts)
     if (!c.online) return; // während des Speicherns getrennt: der nächste Login spawnt normal
     endAppearanceEdit(p);
     p.triggerEvent('window_close');

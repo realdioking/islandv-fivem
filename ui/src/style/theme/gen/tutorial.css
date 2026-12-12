@@ -1,0 +1,79 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/tutorial.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .tut_top {
+  background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh 1.2vh 0 0;
+}
+body.theme-new .tut_step {
+  color: rgba(var(--iv-text-rgb), 0.8);
+}
+body.theme-new .tut_title {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .tut_toggle {
+  color: rgb(var(--iv-text-rgb)) !important;
+}
+body.theme-new .tut_content {
+  background: rgba(var(--iv-surface-rgb), 0.9);
+  backdrop-filter: var(--iv-blur);
+  background-image: none;
+  border-radius: 0 0 1.2vh 1.2vh;
+}
+body.theme-new .tut_text {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .tut_key {
+  border: 0.1vh solid rgba(var(--iv-text-rgb), 0.2);
+}
+body.theme-new .tut_key_label {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .tut_place,
+body.theme-new .tut_reward {
+  color: rgb(var(--iv-text-rgb));
+  background: rgba(var(--iv-accent-rgb), 0.35);
+}
+body.theme-new .tut_reward {
+  background: rgba(var(--iv-success-rgb), 0.35);
+}
+body.theme-new .tut_btn_next,
+body.theme-new .tut_btn_skip {
+  border-radius: 0.72vh;
+}
+body.theme-new .tut_btn_next {
+  background-color: rgba(var(--iv-success-rgb), 0.7);
+  color: rgba(var(--iv-success-rgb), 0.9);
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
+}
+body.theme-new .tut_btn_next:hover {
+  background-color: rgba(var(--iv-success-rgb), 0.85);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
+}
+body.theme-new .tut_btn_skip {
+  background-color: rgba(var(--iv-danger-rgb), 0.7);
+  color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
+}
+body.theme-new .tut_btn_skip:hover {
+  background-color: rgba(var(--iv-danger-rgb), 0.85);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
+}
+body.theme-new .tut_hint {
+  color: rgba(var(--iv-text-rgb), 0.6);
+}

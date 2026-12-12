@@ -186,6 +186,11 @@ export class Character {
    * Raums, damit ein Disconnect den Spieler nicht im Creator-Raum (Dimension 0) spawnen lässt.
    */
   editReturn: Vec3 | null = null;
+  /**
+   * Einsteiger-Tutorial (characters.tutorialStep, 12.12.2026): null = nichts offen (Altbestand, abgeschlossen),
+   * 0 = übersprungen (Startbelohnung noch offen, /tutorial beginnt neu), 1–7 = aktueller Schritt des ersten Durchlaufs.
+   */
+  tutorialStep: number | null = null;
 
   // --- Laufzeitstatus (nicht persistiert) ---
   online = true;
@@ -355,6 +360,8 @@ export class Character {
     this.animationSlots = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => num(r[`anim${i}`], 0));
     this.walkingStyle = typeof r.walkingStyle === 'string' && r.walkingStyle !== '' ? r.walkingStyle : 'none';
     this.appearanceReset = num(r.appearance_reset, 0) === 1;
+    // 12.12.2026: ohne Spalte (ALTER noch nicht eingespielt) oder NULL → wie Altbestand, kein Tutorial offen
+    this.tutorialStep = r.tutorialStep === null || r.tutorialStep === undefined ? null : num(r.tutorialStep, 0);
   }
 
   /**
