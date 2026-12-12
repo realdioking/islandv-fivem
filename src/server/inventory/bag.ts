@@ -76,7 +76,11 @@ export const BAG_TABLES = {
   characterSpind: { table: 'character_spind', owner: 'characterid', item: 'itemid' },
   fractionSpind: { table: 'fraction_spind', owner: 'characterid', item: 'itemid' },
   laboratory: { table: 'fraction_laboratory_inventory', owner: 'characterid', item: 'itemid' },
+  /** je Charakter und Verarbeiter (ECO-06); `sub` = zweiter Schlüssel */
+  farmingProcess: { table: 'farming_process_inventory', owner: 'characterID', item: 'itemID', sub: 'farmingProcessID' },
 } as const;
+type BagDef = { table: string; owner: string; item: string; sub?: string };
+const def = (k: BagTable): BagDef => BAG_TABLES[k];
 export type BagTable = keyof typeof BAG_TABLES;
 
 /**
@@ -92,13 +96,20 @@ export class PersistentBag extends ItemBag {
   constructor(
     private readonly kind: BagTable,
     private readonly ownerId: number,
+    /** Wert des zweiten Schlüssels (nur Tabellen mit `sub`) */
+    private readonly subId = 0,
   ) {
     super();
   }
 
+  private where(t: BagDef): { sql: string; params: number[] } {
+    return t.sub ? { sql: `\`${t.owner}\` = ? AND \`${t.sub}\` = ?`, params: [this.ownerId, this.subId] } : { sql: `\`${t.owner}\` = ?`, params: [this.ownerId] };
+  }
+
   async loadFrom(q: Queryable): Promise<void> {
-    const t = BAG_TABLES[this.kind];
-    const rows = await q.query(`SELECT \`${t.item}\` AS id, \`amount\` AS n FROM \`${t.table}\` WHERE \`${t.owner}\` = ?`, [this.ownerId]);
+    const t = def(this.kind);
+    const w = this.where(t);
+    const rows = await q.query(`SELECT \`${t.item}\` AS id, \`amount\` AS n FROM \`${t.table}\` WHERE ${w.sql}`, w.params);
     for (const r of rows) this.load(Number(r.id), Number(r.n));
   }
 
@@ -117,20 +128,23 @@ export class PersistentBag extends ItemBag {
   protected override changed(itemId: number): void {
     if (this.pending.has(itemId)) return;
     this.pending.add(itemId);
-    const t = BAG_TABLES[this.kind];
+    const t = def(this.kind);
+    const w = this.where(t);
     this.enqueue(() => {
       this.pending.delete(itemId);
       const n = this.amount(itemId); // Stand zum Schreibzeitpunkt
-      return n > 0
-        ? db().execute(`INSERT INTO \`${t.table}\` (\`${t.owner}\`, \`${t.item}\`, \`amount\`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE \`amount\` = VALUES(\`amount\`)`, [this.ownerId, itemId, n])
-        : db().execute(`DELETE FROM \`${t.table}\` WHERE \`${t.owner}\` = ? AND \`${t.item}\` = ?`, [this.ownerId, itemId]);
+      if (n <= 0) return db().execute(`DELETE FROM \`${t.table}\` WHERE ${w.sql} AND \`${t.item}\` = ?`, [...w.params, itemId]);
+      return t.sub
+        ? db().execute(`INSERT INTO \`${t.table}\` (\`${t.owner}\`, \`${t.sub}\`, \`${t.item}\`, \`amount\`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE \`amount\` = VALUES(\`amount\`)`, [this.ownerId, this.subId, itemId, n])
+        : db().execute(`INSERT INTO \`${t.table}\` (\`${t.owner}\`, \`${t.item}\`, \`amount\`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE \`amount\` = VALUES(\`amount\`)`, [this.ownerId, itemId, n]);
     }, `Item ${itemId} speichern`);
   }
 
   protected override cleared(): void {
-    const t = BAG_TABLES[this.kind];
+    const t = def(this.kind);
+    const w = this.where(t);
     // Spätere Änderungen müssen nach dem Leeren geschrieben werden, nicht von einem früheren Auftrag
     this.pending.clear();
-    this.enqueue(() => db().execute(`DELETE FROM \`${t.table}\` WHERE \`${t.owner}\` = ?`, [this.ownerId]), 'Behälter leeren');
+    this.enqueue(() => db().execute(`DELETE FROM \`${t.table}\` WHERE ${w.sql}`, w.params), 'Behälter leeren');
   }
 }

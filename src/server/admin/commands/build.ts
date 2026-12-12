@@ -317,6 +317,27 @@ export function registerBuildCommands(): void {
     },
   });
 
+  /* ---------- ChatEvent /addfishingspot, /addjobspot (Testserver; Bestand: Admin 7+ bzw. genau 7) ---------- */
+  dev('/addfishingspot', {
+    level: 7,
+    args: [],
+    usage: '',
+    run: async (p) => {
+      await insert('INSERT INTO `fishing_position` (`x`, `y`, `z`) VALUES (?, ?, ?)', [...pos5(p)]);
+      notify(p, 'yellow', 'Admin', 'Du hast einen Spot zum Fischen hinzugefügt!');
+    },
+  });
+  dev('/addjobspot', {
+    level: 7,
+    exactLevel: true,
+    args: [],
+    usage: '',
+    run: async (p) => {
+      await insert('INSERT INTO `job_position` (`x`, `y`, `z`, `jobID`) VALUES (?, ?, ?, 2)', [...pos5(p)]);
+      notify(p, 'yellow', 'Admin', 'Du hast einen Spot für den Müllmann hinzugefügt!');
+    },
+  });
+
   /* ---------- CreateNavi.cs ---------- */
   dev('/createnavi', {
     level: 7,

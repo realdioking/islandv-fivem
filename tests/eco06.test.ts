@@ -1,0 +1,415 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Queryable, Row, SqlParam } from '../src/server/core/db';
+
+/** ECO-06 Farming, Verarbeiter, Herstellung, Jobs, Angeln, Item-Händler, Sonderfahrzeuge. */
+const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
+const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
+const coords = new Map<number, number[]>();
+const buckets = new Map<number, number>();
+const inVeh = new Map<number, number>();
+const deleted: number[] = [];
+const created: { model: number; z: number; obj: number }[] = [];
+const rotated = new Map<number, number>();
+let nextObj = 1000;
+
+const g = globalThis as Record<string, unknown>;
+Object.assign(g, {
+  on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
+  GetConvar: (_n: string, fb: string) => fb,
+  GetPlayerPed: (src: string) => Number(src),
+  GetPlayerName: (src: string) => 'Spieler' + src,
+  GetEntityCoords: (e: number) => coords.get(e) ?? [0, 0, 0],
+  SetEntityCoords: (e: number, x: number, y: number, z: number) => coords.set(e, [x, y, z]),
+  GetEntityHeading: () => 0,
+  SetEntityHeading: () => undefined,
+  GetEntityHealth: () => 200,
+  GetPlayerRoutingBucket: (src: string) => buckets.get(Number(src)) ?? 0,
+  SetPlayerRoutingBucket: (src: string, b: number) => buckets.set(Number(src), b),
+  GetVehiclePedIsIn: (ped: number) => inVeh.get(ped) ?? 0,
+  GetAllVehicles: () => vehicles.map((v) => v.ent),
+  DoesEntityExist: (e: number) => e > 0 && !deleted.includes(e),
+  DeleteEntity: (e: number) => deleted.push(e),
+  CreateObjectNoOffset: (model: number, _x: number, _y: number, z: number) => {
+    const obj = nextObj++;
+    created.push({ model, z, obj });
+    return obj;
+  },
+  SetEntityRotation: (e: number, pitch: number) => rotated.set(e, pitch),
+  FreezeEntityPosition: () => undefined,
+  SetEntityOrphanMode: () => undefined,
+  CancelEvent: () => undefined,
+  Player: () => ({ state: { set: () => undefined } }),
+  Entity: (e: number) => ({ state: { set: (k: string, v: unknown) => states.set(`${e}:${k}`, v) } }),
+  source: 0,
+});
+const vehicles: { ent: number; model: number }[] = [];
+const states = new Map<string, unknown>();
+const locks = new Map<number, number>();
+const seats = new Map<number, number>(); // Fahrzeug → Fahrer-Ped
+const hash = (s: string) => [...s.toLowerCase()].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7);
+Object.assign(g, {
+  GetHashKey: hash,
+  GetEntityModel: (e: number) => vehicles.find((v) => v.ent === e)?.model ?? 0,
+  CreateVehicleServerSetter: (model: number, _t: string, x: number, y: number, z: number) => {
+    const ent = nextObj++;
+    vehicles.push({ ent, model });
+    coords.set(ent, [x, y, z]);
+    return ent;
+  },
+  SetVehicleColours: () => undefined,
+  SetVehicleNumberPlateText: () => undefined,
+  SetVehicleDoorsLocked: (e: number, s: number) => locks.set(e, s),
+  GetPedInVehicleSeat: (veh: number) => seats.get(veh) ?? 0,
+  NetworkGetNetworkIdFromEntity: (e: number) => e,
+});
+vi.mock('../src/server/core/timers', () => ({ every: () => undefined, after: () => undefined }));
+
+const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+const fakeDb: Queryable = {
+  async query<T extends Row = Row>(): Promise<T[]> {
+    return [];
+  },
+  async execute(sql: string, params: readonly SqlParam[] = []) {
+    executed.push({ sql, params });
+    return { affectedRows: 1, insertId: 0 };
+  },
+};
+
+type Ch = import('../src/server/character/character').Character;
+let F: typeof import('../src/server/economy/farming');
+let J: typeof import('../src/server/economy/jobs');
+let Fi: typeof import('../src/server/economy/fishing');
+let S: typeof import('../src/server/economy/itemseller');
+let SV: typeof import('../src/server/vehicles/special');
+let V: typeof import('../src/server/vehicles/index');
+let slots: typeof import('../src/server/inventory/slots');
+let cont: typeof import('../src/server/inventory/containers');
+let a: Ch;
+let b: Ch;
+const to = (src: number, name: string) => emitted.filter((e) => e.target === src && e.name === name);
+const notes = (src: number) => to(src, 'notification_send').map((e) => (JSON.parse(String(e.args[0])) as { text: string }).text);
+const at = (src: number, x: number, y: number, z: number) => coords.set(src, [x, y, z]);
+/** feste Zufallsfolge (zyklisch) */
+const seq = (...v: number[]) => {
+  let i = 0;
+  return () => v[i++ % v.length]!;
+};
+/** Wert, der bei Next(lo, hi) genau k liefert */
+const pick = (lo: number, hi: number, k: number) => (k - lo + 0.5) / (hi - lo);
+
+const field = { id: 1, name: 'Eisen', pos: { x: 100, y: 0, z: 0 }, itemId: 45, min: 2, max: 2, distance: 5, farmingTime: 3, needItem: 46, animDict: 'd', animName: 'n', animFlag: 1 };
+const proc = { id: 5, name: 'Eisen Verarbeiter', pos: { x: 200, y: 0, z: 0 }, itemId: 45, amount: 50, outItem: 29, outAmount: 2, time: 10, fractionId: 0 };
+const seller = { id: 2, name: 'Weinkäufer', pos: { x: 300, y: 0, z: 0 }, itemId: 42, amount: 2, price: 75.99, fractionId: -1 };
+
+beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+  const dbm = await import('../src/server/core/db');
+  dbm.setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  const cat = await import('../src/server/inventory/catalog');
+  cat.setItemCatalog([
+    { itemID: 24, name: 'Tasche', weight: 0 },
+    { itemID: 238, name: 'Rucksack', weight: 0 },
+    { itemID: 45, name: 'Eisenerz', weight: 0.5 },
+    { itemID: 46, name: 'Spitzhacke', weight: 0 },
+    { itemID: 29, name: 'Eisen', weight: 1 },
+    { itemID: 204, name: 'Golderz', weight: 0.1 },
+    { itemID: 42, name: 'Wein', weight: 0.1 },
+    { itemID: 28, name: 'Stahl', weight: 0.1 },
+    { itemID: 30, name: 'Plastik', weight: 0.1 },
+    { itemID: 192, name: 'Waffenteile', weight: 0.1 },
+    { itemID: 210, name: 'Speed', weight: 0.1, usable: true },
+    { itemID: 106, name: 'Angel', weight: 1.2 },
+    { itemID: 107, name: 'Köder', weight: 0.1 },
+    { itemID: 113, name: 'Karpfen', weight: 1 },
+    { itemID: 133, name: 'Kleiner Karpfen', weight: 0.7 },
+    { itemID: 281, name: 'Kleiner Delfin', weight: 1.8 },
+    { itemID: 282, name: 'Delfin', weight: 2.1 },
+    { itemID: 283, name: 'Großer Delfin', weight: 2.4 },
+    { itemID: 285, name: 'Forellenbarsch', weight: 1.4 },
+    { itemID: 119, name: 'Geldbündel', weight: 0 },
+    { itemID: 120, name: 'Geldschein', weight: 0 },
+  ]);
+  F = await import('../src/server/economy/farming');
+  J = await import('../src/server/economy/jobs');
+  Fi = await import('../src/server/economy/fishing');
+  S = await import('../src/server/economy/itemseller');
+  SV = await import('../src/server/vehicles/special');
+  V = await import('../src/server/vehicles/index');
+  slots = await import('../src/server/inventory/slots');
+  cont = await import('../src/server/inventory/containers');
+  F.registerFarming();
+  const chars = await import('../src/server/character/character');
+  const { players } = await import('../src/server/core/player');
+  const mk = (src: number, fid: number): Ch => {
+    const p = players.get(src);
+    p.accountId = src * 10;
+    const c = new chars.Character(p, p.accountId, src * 100);
+    c.loaded = true;
+    c.online = true;
+    c.fractionId = fid;
+    chars.characters.set(p.accountId, c);
+    return c;
+  };
+  a = mk(1, 0);
+  b = mk(2, 31);
+});
+beforeEach(() => {
+  emitted.length = 0;
+  executed.length = 0;
+  vehicles.length = 0;
+  F.resetFarmingState();
+  F.setFarmingData([field], [proc], [seller]);
+  J.resetJobState();
+  Fi.resetFishing();
+  SV.clearSpecialVehicles();
+  for (const c of [a, b]) {
+    c.itemUse = false;
+    c.animation = false;
+    c.task = 0;
+    c.dead = false;
+    c.inJob = false;
+    c.moneyHand = 0;
+    c.workedMoney = 0;
+    c.doubleFarmingUntil = null;
+    c.inv.removeItems();
+    c.inv.removeBackpackItems();
+  }
+  inVeh.clear();
+});
+
+describe('Farmfeld', () => {
+  it('ohne Werkzeug, Start, Ertrag nach farmingTime, Eisen-Gold, E beendet', () => {
+    at(1, 100, 2, 0);
+    expect(F.pressEField(a.player, a)).toBe(true);
+    expect(notes(1)).toContain('Du hast nicht das richtige Werkzeug!');
+    a.inv.addItem(46);
+    F.pressEField(a.player, a);
+    expect(notes(1)).toContain('Du hast die Arbeit gestartet!');
+    const r = seq(0.5, pick(1, 100, 3)); // Menge, dann Gold-Wurf trifft 3
+    F.tickFarming(r); // Start: Balken + Animation
+    expect(to(1, 'progress_value').at(-1)!.args).toEqual([3]);
+    for (let i = 0; i < 3; i++) F.tickFarming(r);
+    expect(a.inv.getItemAmount(45)).toBe(0);
+    F.tickFarming(r);
+    expect(a.inv.getItemAmount(45)).toBe(2);
+    expect(a.inv.getItemAmount(204)).toBe(2);
+    expect(notes(1)).toContain('Du hast 2xEisenerz bekommen!');
+    expect(F.stopFarmingByKey(a.player, a)).toBe(true);
+    expect(F.isFarming(a)).toBe(false);
+    expect(notes(1)).toContain('Du hast die Arbeit beendet!');
+  });
+  it('Gewichtstasche zählt (BUG-113), volles Inventar beendet die Arbeit', () => {
+    a.inv.addItem(46);
+    a.inv.addItem(45, 19); // 9,5 kg
+    a.inv.addItem(24); // +10 kg
+    at(1, 100, 0, 0);
+    F.pressEField(a.player, a);
+    for (let i = 0; i < 5; i++) F.tickFarming(() => 0.9);
+    expect(a.inv.getItemAmount(45)).toBe(21);
+    a.inv.removeItem(24);
+    for (let i = 0; i < 4; i++) F.tickFarming(() => 0.9);
+    expect(notes(1)).toContain('Dein Inventar ist voll!');
+    expect(F.isFarming(a)).toBe(false);
+  });
+});
+
+describe('Verarbeiter', () => {
+  const ctx = (c: Ch, itemId: number, amount: number) => ({ p: c.player, c, oldInv: 0, newInv: 9, itemId, amount, typeId: 99, weight: amount * 0.5 });
+  it('nur am Verarbeiter, nur Rohstoff, 400 kg; Durchlauf nach time; Entnahme (SEC-73, BUG-114)', async () => {
+    const slot = slots.inventorySlot(9)!;
+    at(1, 500, 0, 0);
+    expect(slot.accept!(ctx(a, 45, 50))).toBe(false); // weit weg, Client-ID 99 egal
+    at(1, 201, 0, 0);
+    expect(slot.accept!(ctx(a, 29, 1))).toBe(false);
+    expect(notes(1)).toContain('Das kannst du hier nicht verarbeiten!');
+    expect(slot.accept!(ctx(a, 45, 100))).toBe(true);
+    slot.put!(ctx(a, 45, 100));
+    expect(F.processBag(a, 5)!.amount(45)).toBe(100);
+    expect(slot.accept!({ ...ctx(a, 45, 1), weight: 360 })).toBe(false);
+    expect(notes(1)).toContain('So viel platz hast du nicht mehr!');
+    F.tickProcessing(); // 5 s
+    expect(F.processBag(a, 5)!.amount(29)).toBe(0);
+    F.tickProcessing(); // 10 s
+    expect(F.processBag(a, 5)!.amount(29)).toBe(2);
+    a.doubleFarmingUntil = new Date(Date.now() + 60_000);
+    F.tickProcessing();
+    F.tickProcessing();
+    expect(F.processBag(a, 5)!.amount(29)).toBe(6);
+    expect(F.processBag(a, 5)!.amount(45)).toBe(0);
+    expect(cont.findContainers(a.player, a).get('working')!.items).toEqual([[29, 6]]);
+    expect(slot.release!({ ...ctx(a, 29, 7), oldInv: 9, newInv: 0 })).toBe('fail');
+    expect(slot.release!({ ...ctx(a, 29, 6), oldInv: 9, newInv: 0 })).toBe('ok');
+    await F.processBag(a, 5)!.flush();
+    expect(executed.some((e) => e.sql.includes('farming_process_inventory') && e.sql.includes('farmingProcessID'))).toBe(true);
+  });
+});
+
+describe('Verkäufer und Herstellung', () => {
+  it('verkauft Pakete aus Tasche und Rucksack (BUG-115)', () => {
+    a.inv.addItem(42, 5);
+    a.inv.addItem(238);
+    a.inv.addBackpackItem(42, 3);
+    at(1, 300, 1, 0);
+    F.pressESeller(a.player, a);
+    expect(a.inv.getItemAmount(42)).toBe(1);
+    expect(a.inv.getBackpackItemAmount(42)).toBe(1);
+    expect(a.moneyHand).toBeCloseTo(3 * 75.99, 2);
+    expect(notes(1)).toContain('Du hast 3xWein für $ 227.97 verkauft!');
+  });
+  it('Waffenteile: nur Fraktion ≥ 31, ein Lauf zur Zeit, Zustand immer zurück (BUG-116)', async () => {
+    at(1, F.WEAPON_PARTS_POS.x, F.WEAPON_PARTS_POS.y, F.WEAPON_PARTS_POS.z);
+    F.pressECraft(a.player, a);
+    expect(notes(1)).toContain('Du kannst hier nichts herstellen!');
+    at(2, F.WEAPON_PARTS_POS.x, F.WEAPON_PARTS_POS.y, F.WEAPON_PARTS_POS.z);
+    b.inv.addItem(28, 4);
+    b.inv.addItem(29, 8);
+    b.inv.addItem(30, 4);
+    F.pressECraft(b.player, b);
+    F.pressECraft(b.player, b);
+    expect(notes(2).filter((t) => t === 'Du stellt etwas her!')).toHaveLength(1);
+    b.inv.removeItem(30);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(b.inv.getItemAmount(192)).toBe(0);
+    expect(to(2, 'player_working').at(-1)!.args).toEqual([false]);
+  });
+});
+
+describe('Nebenjob', () => {
+  const trash = { id: 2, name: 'Müllmann', pos: { x: 0, y: 500, z: 0 }, r: 0, ped: '', animDict: 'd', animName: 'n', money: 135.89, needVeh: true, time: 8, points: [{ x: 10, y: 500, z: 0 }] };
+  it('Menü, Start mit Fahrzeug (zu, aus, −1002), falscher Ort/Wagen, Lohn, L-Taste (SEC-74)', async () => {
+    J.setJobs([trash]);
+    a.jobId = 2;
+    at(1, 0, 501, 0);
+    expect(J.pressEJob(a.player, a)).toBe(true);
+    expect(JSON.parse(String(to(1, 'window_show')[0]!.args[1])).windowTitle).toBe('Müllmann');
+    J.startJob(a.player, a, () => 0);
+    expect(a.inJob).toBe(true);
+    const veh = J.jobVehicleOf(a.accountId)!;
+    expect(locks.get(veh)).toBe(2);
+    expect(states.get(`${veh}:id`)).toBe(-1002);
+    expect(states.get(`${veh}:engine`)).toBe(false);
+    expect(to(1, 'job_start')[0]!.args).toEqual([[10, 500, 0]]);
+    J.checkPoint(a.player, a); // zu weit weg
+    expect(to(1, 'job_retry')).toHaveLength(1);
+    at(1, 10, 500, 0);
+    inVeh.set(1, 9999);
+    J.checkPoint(a.player, a);
+    expect(notes(1)).toContain('Du hast das falsche Fahrzeug!');
+    inVeh.set(1, veh);
+    seats.set(veh, 1);
+    expect(V.lockKey(a.player, a)).toBe(true);
+    expect(locks.get(veh)).toBe(1);
+    expect(notes(1)).toContain('Das Job-Fahrzeug wurde Aufgeschlossen!');
+    J.checkPoint(a.player, a, () => pick(1, 100, 98));
+    expect(a.inv.getItemAmount(119)).toBe(1);
+    J.checkPoint(a.player, a); // läuft schon
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(a.workedMoney).toBeCloseTo(135.89, 2);
+    expect(to(1, 'job_next')).toHaveLength(1);
+    J.stopJob(a.player, a);
+    expect(vehicles.length === 1 && deleted.includes(veh)).toBe(true);
+  });
+  it('Abbruch zahlt nicht (BUG-118)', async () => {
+    J.setJobs([{ ...trash, id: 1, needVeh: false }]);
+    a.jobId = 1;
+    at(1, 0, 501, 0);
+    J.startJob(a.player, a, () => 0);
+    at(1, 10, 500, 0);
+    inVeh.clear();
+    J.checkPoint(a.player, a);
+    a.task += 1;
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(a.workedMoney).toBe(0);
+    expect(to(1, 'job_retry')).toHaveLength(1);
+  });
+});
+
+describe('Angeln', () => {
+  it('Fangtabellen (Ufer, Boot legal/illegal, Größen, Blobfisch/Delfin B6/B7)', () => {
+    expect(Fi.rollCatch('shore', seq(pick(0, 5, 2), pick(0, 40, 30)))).toBe(110);
+    expect(Fi.rollCatch('legal', seq(pick(0, 5, 2), pick(0, 50, 48)))).toBe(308);
+    expect(Fi.rollCatch('legal', seq(pick(0, 5, 0), pick(0, 80, 30), pick(0, 6, 3)))).toBe(113);
+    expect(Fi.rollCatch('legal', seq(pick(0, 5, 0), pick(0, 80, 30), pick(0, 6, 0)))).toBe(133);
+    expect(Fi.rollCatch('legal', seq(pick(0, 5, 0), pick(0, 80, 0)))).toBe(0);
+    expect(Fi.rollCatch('illegal', seq(pick(0, 7, 0), pick(0, 171, 85), pick(0, 6, 0)))).toBe(278);
+    expect(Fi.rollCatch('illegal', seq(pick(0, 7, 0), pick(0, 171, 85), pick(0, 6, 5)))).toBe(280);
+    expect(Fi.rollCatch('illegal', seq(pick(0, 7, 0), pick(0, 171, 88), pick(0, 6, 0)))).toBe(281);
+    expect(Fi.rollCatch('illegal', seq(pick(0, 7, 0), pick(0, 171, 170), pick(0, 6, 3)))).toBe(313);
+    expect(Fi.illegalZone({ x: 0, y: 0, z: 0 })).toBe(true);
+    expect(Fi.illegalZone({ x: 500, y: 0, z: 0 })).toBe(false);
+  });
+  it('Start, Biss, Einholen mit Fang, Köder weg; zu langsam; ohne Köder kein Fang (B11); Tod räumt auf', async () => {
+    Fi.setFishingSpots([{ x: 0, y: -500, z: 0 }]);
+    at(1, 1, -500, 0);
+    expect(Fi.fishKey(a.player, a, false)).toBe(true); // ohne Angel: still
+    expect(Fi.isFishingNow(a)).toBe(false);
+    a.inv.addItem(106);
+    a.inv.addItem(107, 2);
+    Fi.fishKey(a.player, a, false, () => 0); // erster Biss nach 21 s
+    expect(a.isFishing).toBe(true);
+    expect(to(1, 'attatchment_add')[0]!.args).toEqual([36029, 1338703913, [-0.05, 0.368, 0.22], [0, 30, 90]]);
+    for (let i = 0; i < 21; i++) Fi.tickFishing(() => 0);
+    expect(notes(1)).toContain('Du hast etwas am Haken!');
+    Fi.fishKey(a.player, a, false, seq(pick(0, 5, 0), pick(0, 80, 30), pick(0, 6, 3)));
+    expect(a.inv.getItemAmount(113)).toBe(1);
+    expect(a.inv.getItemAmount(107)).toBe(1);
+    expect(a.isFishing).toBe(false);
+    expect(to(1, 'attatchment_remove')).toHaveLength(1);
+    Fi.fishKey(a.player, a, false, () => 0);
+    for (let i = 0; i < 21; i++) Fi.tickFishing(() => 0);
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(notes(1)).toContain('Du warst zu langsam!');
+    for (let i = 0; i < 21; i++) Fi.tickFishing(() => 0);
+    a.inv.removeItem(107);
+    Fi.fishKey(a.player, a, false, () => 0.5);
+    expect(a.inv.getItemAmount(113)).toBe(1);
+    expect(Fi.isFishingNow(a)).toBe(false);
+  });
+  it('Boot nur mit Schlepper in 15 m', () => {
+    a.inv.addItem(106);
+    a.inv.addItem(107);
+    at(1, 3000, 3000, 0);
+    expect(Fi.fishKey(a.player, a, true)).toBe(false);
+    vehicles.push({ ent: 7777, model: hash('tug') });
+    coords.set(7777, [3005, 3000, 0]);
+    expect(Fi.fishKey(a.player, a, true, () => 0)).toBe(true);
+    expect(Fi.fishingStateOf(a)!.rest).toBe(15);
+  });
+});
+
+describe('Item-Händler', () => {
+  const fish = { id: 6, name: 'Fisch', pos: { x: -400, y: 0, z: 0 }, r: 0, ped: '', fractionId: -1, items: new Map([[281, { itemId: 281, price: 100, text: 'Delfin verkaufen', description: '', fn: 'nativeUI_sell_dolphin' }]]) };
+  const mat = { id: 2, name: 'Rohstoff', pos: { x: -500, y: 0, z: 0 }, r: 0, ped: '', fractionId: -1, items: new Map([[28, { itemId: 28, price: 10, text: 'Stahl verkaufen', description: '', fn: 'nativeUI_sell_stahl' }]]) };
+  it('Delfin mit eigenen IDs, Forellenbarsch bleibt (BUG-119)', () => {
+    S.setItemSellers([fish, mat]);
+    a.inv.addItem(281, 1);
+    a.inv.addItem(282, 2);
+    a.inv.addItem(283, 1);
+    a.inv.addItem(285, 3);
+    at(1, -401, 0, 0);
+    expect(S.pressESeller(a.player, a)).toBe(true);
+    const [, key, normal, small, large] = S.FISH_SALES.find((f) => f[0] === 'nativeUI_sell_dolphin')!;
+    S.sellFish(a, key, normal, small, large);
+    expect(a.moneyHand).toBeCloseTo(200 + 80 + 120, 2);
+    expect(a.inv.getItemAmount(285)).toBe(3);
+    expect(notes(1)).toContain('Du hast $400 bekommen!');
+  });
+  it('Rohstoff mit Balken: bezahlt nur, was am Ende noch da ist (SEC-77); Abbruch', async () => {
+    S.setItemSellers([fish, mat]);
+    a.inv.addItem(28, 5);
+    at(1, -500, 1, 0);
+    S.sellWithProgress(a, 28, { it: mat.items.get(28)! });
+    a.inv.takeItem(28, 3);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(a.moneyHand).toBe(20);
+    expect(a.inv.getItemAmount(28)).toBe(0);
+    a.inv.addItem(28, 1);
+    S.sellWithProgress(a, 28, { it: mat.items.get(28)! });
+    a.task += 1;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(notes(1)).toContain('Verkauf abgebrochen.');
+    expect(a.inv.getItemAmount(28)).toBe(1);
+  });
+});

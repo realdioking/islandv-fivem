@@ -223,7 +223,7 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
   if (owner) {
     const share = price * o.ownerShare;
     await fractionTransaction(owner, 'Dealereinnahmen', share).catch((e) => log.error('Schutzgeld nicht gebucht', e));
-    if (o.ownFractionShare) notify(p, 'green', 'Verkäufer', `Du hast $ ${String(Math.round(share * 100) / 100)} Schutzgeld abdrücken müssen!`);
+    if (o.ownFractionShare && o.hint) notify(p, 'green', 'Verkäufer', `Du hast $ ${String(Math.round(share * 100) / 100)} Schutzgeld abdrücken müssen!`); // Waffenankauf ohne Hinweis
   }
   const own = o.ownFractionShare && c.fractionId !== 0 ? fractionById(c.fractionId) : undefined;
   if (own) await fractionTransaction(own, 'Dealereinnahmen', price * 0.01).catch((e) => log.error('Fraktionsanteil nicht gebucht', e));
@@ -290,6 +290,48 @@ const SALES: [event: string, itemId: number, hint: string][] = [
   ['nativeUI_sellPapers', 72, 'illegalen Papierhandel'],
 ];
 
+/** NativeUIItemSellWeaponEvent: Waffenankauf bei Dealer 6 (94 % an den Verkäufer, 5 % Besitzerfraktion, 1 % eigene Fraktion) */
+export const WEAPON_DEALER_ID = 6;
+const WEAPON_SALES: [event: string, itemId: number][] = [
+  ['nativeUI_sell_assualtRifle', 11], ['nativeUI_sell_pumpshotgun', 32], ['nativeUI_sell_advancedRifle', 33], ['nativeUI_sell_combatPDW', 34],
+  ['nativeUI_sell_gusenberg', 35], ['nativeUI_sell_revolver', 193], ['nativeUI_sell_miniSMG', 194], ['nativeUI_sell_sniper', 195],
+  ['nativeUI_sell_microMG', 196], ['nativeUI_sell_assaultRifleMK2', 255], ['nativeUI_sell_bullpupRifleMK2', 257], ['nativeUI_sell_compact', 258],
+  ['nativeUI_sell_bullpupRifle', 259], ['nativeUI_sell_carbineRifle', 260], ['nativeUI_sell_carbineRifleMK2', 261], ['nativeUI_sell_pumpshotgunMK2', 262],
+  ['nativeUI_sell_smg', 271], ['nativeUI_sell_assaultSMG', 272], ['nativeUI_sell_marksmanRifle', 337],
+];
+
+/**
+ * ProcessWeaponSale. SEC-76: Bestand prüfte weder Nähe zum Dealer noch Zugang (Waffen von überall verkaufbar);
+ * Port: in Reichweite von Dealer 6 mit Dealer-Zugang (Fraktion ≥ 31).
+ */
+export async function processWeaponSale(c: Character, itemId: number): Promise<void> {
+  const p = c.player;
+  if (!c.inv.hasItem(itemId) && !c.inv.hasBackpackItem(itemId)) {
+    notify(p, 'red', 'Händler', 'Du hast nichts für mich!');
+    return;
+  }
+  const d = dealers.get(WEAPON_DEALER_ID);
+  if (!d) {
+    notify(p, 'red', 'Händler', 'Der Waffen-Händler ist nicht verfügbar.');
+    return;
+  }
+  if (p.distanceTo(d.pos) > RANGE || !canUseDealer(c, d)) {
+    notify(p, 'red', 'Händler', 'Komm etwas Näher!');
+    return;
+  }
+  if (!d.items.has(itemId)) {
+    notify(p, 'red', 'Händler', 'Dieser Händler kauft dieses Item nicht an!');
+    return;
+  }
+  await runSale(c, d, itemId, {
+    title: 'Händler',
+    payoutShare: 0.94,
+    ownerShare: 0.05,
+    ownFractionShare: true,
+    doneText: (_n, money) => `Du hast ${String(money)} bekommen!`,
+  });
+}
+
 export function registerDrugDealers(): void {
   spawnPeds();
   onPressE('drugDealer', pressEDealer);
@@ -297,6 +339,12 @@ export function registerDrugDealers(): void {
     onClient(event, [], async (p) => {
       const c = characterOf(p);
       if (c) await processItemSale(c, itemId, hint);
+    });
+  }
+  for (const [event, itemId] of WEAPON_SALES) {
+    onClient(event, [], async (p) => {
+      const c = characterOf(p);
+      if (c) await processWeaponSale(c, itemId);
     });
   }
   // NativeUIGeneralEvent.dealer_sell_item("dealerID|itemID|price") – Preis nur noch vom Server (SEC-68)

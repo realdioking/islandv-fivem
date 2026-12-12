@@ -1,4 +1,5 @@
 import { arg } from '../../shared/validation';
+import { ownSpecialVehicle, specialEngineKey, specialLockKey, specialVehicleOf, toggleSpecialLock } from './special';
 import { characterOf, characters, type Character } from '../character/character';
 import { expectCallback, onClient } from '../core/events';
 import { notify } from '../core/notify';
@@ -65,6 +66,7 @@ export function toggleTrunk(p: IvPlayer, v: IvVehicle): void {
 /** menu_in_veh_engineCar: wie O, aber mit Meldungen */
 export function engineFromMenu(p: IvPlayer, c: Character): void {
   if (world.eventName === 'halloween') return;
+  if (specialEngineKey(p, c.accountId)) return;
   const cur = currentVehicle(p);
   if (!cur?.driver || !cur.v) return;
   const v = cur.v;
@@ -107,12 +109,17 @@ export function registerVehicleMenu(): void {
 
   /* ---------- außen ---------- */
   onClient('menu_veh_openCar', [arg.int()] as const, withChar((p, c, vehId: number) => {
+    const sp = vehId < 0 ? ownSpecialVehicle(c.accountId, vehId) : undefined;
+    if (sp) return toggleSpecialLock(p, sp);
     const v = nearVehicle(p, vehId);
-    if (!v) return; // Job- (−1002) und Probefahrt-Fahrzeuge (−1003) kommen mit ihren Systemen
+    if (!v) return; // Probefahrt-Fahrzeuge (−1003): wie im Port bisher ohne Schloss
     if (canLockOutside(c, v)) toggleLock(p, v, 'Fahrzeuginformation');
     else notify(p, 'red', 'Fahrzeug', 'Du hast keinen Schlüssel für dieses Fahrzeug!');
   }));
   onClient('menu_veh_information', [arg.int()] as const, (p, vehId: number) => {
+    const c = characterOf(p);
+    const sp = c && vehId < 0 ? ownSpecialVehicle(c.accountId, vehId) : undefined;
+    if (sp) return notify(p, 'yellow', 'Fahrzeuginformation', sp.info);
     const v = nearVehicle(p, vehId);
     if (v) notify(p, 'yellow', 'Fahrzeuginformation', `ID: ${v.id} Name: ${v.displayName}`);
   });
@@ -123,6 +130,7 @@ export function registerVehicleMenu(): void {
 
   /* ---------- innen ---------- */
   onClient('menu_in_veh_openCar', [], withChar((p, c) => {
+    if (specialLockKey(p, c.accountId)) return;
     const cur = currentVehicle(p);
     if (!cur?.driver || !cur.v) return;
     if (canUseInside(c, cur.v) || canLockOutside(c, cur.v)) toggleLock(p, cur.v, 'Fahrzeug');
@@ -158,6 +166,7 @@ export function registerVehicleMenu(): void {
   });
   onClient('menu_in_veh_openTrunk', [], (p) => {
     const cur = currentVehicle(p);
+    if (cur && specialVehicleOf(cur.ent)) return notify(p, 'red', 'Fahrzeuginformation', 'Der Kofferraum kann nicht aufgemacht werden!');
     if (!cur?.v) return;
     if (cur.v.locked) {
       notify(p, 'red', 'Fahrzeuginformation', 'Das Fahrzeug ist abgeschlossen!');

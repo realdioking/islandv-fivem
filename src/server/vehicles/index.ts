@@ -1,4 +1,5 @@
 import { arg } from '../../shared/validation';
+import { specialEngineKey, specialLockKey } from './special';
 import { characterOf, characters, type Character } from '../character/character';
 import type { Queryable } from '../core/db';
 import { onClient } from '../core/events';
@@ -212,6 +213,7 @@ function driveTick(): void {
 /* ---------- L / O ---------- */
 /** PressLEvent: außerhalb das nächste zugängliche Fahrzeug in 4 m, im Fahrzeug (Fahrer) Vehicles.setDoor */
 export function lockKey(p: IvPlayer, c: Character): boolean {
+  if (specialLockKey(p, c.accountId)) return true;
   const ent = GetVehiclePedIsIn(p.ped, false);
   if (ent === 0) {
     let best: IvVehicle | undefined;
@@ -247,6 +249,7 @@ export function lockKey(p: IvPlayer, c: Character): boolean {
 export function engineKey(p: IvPlayer, c: Character): void {
   if (world.eventName === 'halloween') return;
   logKeypress(c.characterId, 'O');
+  if (specialEngineKey(p, c.accountId)) return;
   const ent = GetVehiclePedIsIn(p.ped, false);
   if (ent === 0 || GetPedInVehicleSeat(ent, -1) !== p.ped) return;
   const v = vehicleByEntity(ent);

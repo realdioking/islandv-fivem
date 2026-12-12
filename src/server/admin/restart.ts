@@ -14,6 +14,9 @@ import { world } from '../core/world';
 const log = createLogger('restart');
 let timer = 5;
 let handle: ReturnType<typeof setTimeout> | null = null;
+/** Var.restartMode: nur der automatische Restart setzt es (Verarbeiter/Herstellung gesperrt). */
+let restartModeFlag = false;
+export const restartMode = (): boolean => restartModeFlag;
 
 export function restartMinutesLeft(): number {
   return timer;
@@ -37,7 +40,13 @@ export function scheduleRestart(minutes: number, quit: () => void = () => Execut
         }
         characters.delete(accId);
       }
+      const now = new Date();
+      if (now.getHours() >= 2 && now.getHours() < 3) {
+        // Bestand: täglicher Bonus wird beim Restart um 2 Uhr zurückgesetzt
+        await db().execute('UPDATE characters SET dailyBonus = 10800, usedDailyBonus = 0', []).catch((e: unknown) => log.error('dailyBonus zurücksetzen fehlgeschlagen', e));
+      }
       await hooks.serverShutdown.run();
+      for (const p of players.all()) notify(p, 'DeepPink', 'Restart', 'Der Server wird neugestartet!', 15);
       for (const p of players.all()) p.kick('Serverrestart!');
       setTimeout(() => {
         log.info('Server beendet sich jetzt für den Restart...');
@@ -49,4 +58,24 @@ export function scheduleRestart(minutes: number, quit: () => void = () => Execut
     handle = setTimeout(() => void tick(), 60_000);
   };
   handle = setTimeout(() => void tick(), 60_000);
+}
+
+/**
+ * SaveThreads.checkRestart: alle 55 s; um 12:00 und 02:00 startet ein 5-Minuten-Restart und setzt restartMode.
+ * Abschaltbar mit set islandv_autorestart false (z. B. lokaler Testserver ohne txAdmin, der nach dem Beenden nicht neu startet).
+ * Bestand schaltete zusätzlich alle Lichter verzögert an (LightControl) – folgt mit dem Licht-System.
+ */
+export function registerAutoRestart(now: () => Date = () => new Date()): void {
+  if (GetConvar('islandv_autorestart', 'true') !== 'true') return;
+  setInterval(() => {
+    const d = now();
+    if (((d.getHours() === 12 && d.getMinutes() === 0) || (d.getHours() === 2 && d.getMinutes() === 0)) && !restartModeFlag) {
+      restartModeFlag = true;
+      scheduleRestart(5);
+    }
+  }, 55_000);
+}
+/** Für Tests */
+export function setRestartModeForTests(v: boolean): void {
+  restartModeFlag = v;
 }

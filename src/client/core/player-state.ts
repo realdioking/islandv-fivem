@@ -135,6 +135,10 @@ class LocalPlayer {
     });
     onEvent('player_setEvent', (value: string) => (this.event = String(value)));
     onEvent('player_itemUse', (value: boolean) => (this.itemUse = Boolean(value)));
+    // module/player/index.js: Arbeit (Farming/Herstellung), Training, Job-Sperre
+    onEvent('player_working', (value: boolean) => (this.working = Boolean(value)));
+    onEvent('player_training', (value: boolean) => (this.training = Boolean(value)));
+    onEvent('player_jobfreeze', (value: boolean) => (this.jobfreeze = Boolean(value)));
     onEvent('player_setFraction', (id: number, rank: number) => {
       this.fractionID = Number(id);
       this.fractionRank = Number(rank);
