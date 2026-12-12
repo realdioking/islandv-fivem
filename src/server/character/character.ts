@@ -164,6 +164,9 @@ export class Character {
   isFishing = false;
   businessId = 0;
   marriedCharacterId = 0;
+  /** Hochzeit: Zustimmung und Partner während der Eheschließung (nicht gespeichert) */
+  weddingAccept = false;
+  weddingCharacterId = 0;
   masked = false;
   /** Animations-Slots anim1–anim9 (IDs; das Animationssystem löst sie später auf). */
   animationSlots: number[] = [];

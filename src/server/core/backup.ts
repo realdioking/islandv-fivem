@@ -135,8 +135,29 @@ export async function runBackup(now = new Date()): Promise<string | null> {
   }
 }
 
+const afterStartup: { name: string; fn: () => Promise<void> }[] = [];
+/**
+ * Aufräumarbeiten, die im Bestand beim Start Daten löschten (z. B. alte Logs), laufen im Port erst nach dem
+ * erfolgreichen Start-Backup – ohne Backup wird nichts gelöscht (Vorgabe: keine Löschung ohne Sicherung).
+ */
+export function afterStartupBackup(name: string, fn: () => Promise<void>): void {
+  afterStartup.push({ name, fn });
+}
+
 /** DatabaseBackup.RunInitialAndSchedule */
 export function registerDatabaseBackup(): void {
-  void runBackup();
+  void runBackup().then(async (file) => {
+    if (!file) {
+      if (afterStartup.length) log.warn(`Kein Start-Backup – Aufräumen übersprungen: ${afterStartup.map((a) => a.name).join(', ')}`);
+      return;
+    }
+    for (const a of afterStartup) {
+      try {
+        await a.fn();
+      } catch (e) {
+        log.error(`Aufräumen ${a.name} fehlgeschlagen`, e);
+      }
+    }
+  });
   every('databaseBackup', BACKUP_INTERVAL_MS, () => void runBackup());
 }

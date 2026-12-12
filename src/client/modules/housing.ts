@@ -1,4 +1,5 @@
 import { callRemote, onEvent } from '../core/events';
+import { callComponent } from '../core/nui';
 
 /** WRL Häuser: Fenster-Aktionen an den Server, Interior-IPL laden */
 export function initHousing(): void {
@@ -15,6 +16,14 @@ export function initHousing(): void {
   for (const name of ['broker_accept', 'broker_request', 'broker_sellState', 'broker_accept_first', 'broker_accept_second', 'broker_acceptHouseState'] as const) {
     onEvent(name, (...args: unknown[]) => callRemote(name, ...args));
   }
+  // WRL-06 Boombox, Lifeinvader, Taxi, Hochzeit (window/boombox, lifeinvader, taxi, wedding)
+  for (const name of ['boombox_leftSender', 'boombox_rightSender', 'boombox_pause', 'boombox_play', 'lifeinvader_sendText', 'taxi_exitJob', 'wedding_send'] as const) {
+    onEvent(name, (...args: unknown[]) => callRemote(name, ...args));
+  }
+  // Eingabefelder liefern Text – wie RAGE (double-Parameter) als Zahl senden
+  onEvent('taxi_joinJob', (driveTo: unknown, driveKM: unknown) => callRemote('taxi_joinJob', Number(driveTo), Number(driveKM)));
+  onEvent('boombox_sendData', (name: string, genre: string, image: string, active: boolean) =>
+    callComponent('Boombox', 'setData', [String(name), String(genre), String(image), Boolean(active)]));
   onEvent('house_setIPL', (ipl: string) => {
     if (typeof ipl === 'string' && ipl !== '') RequestIpl(ipl);
   });

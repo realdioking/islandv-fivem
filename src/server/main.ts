@@ -52,6 +52,10 @@ import { registerLaptopEmail } from './laptop/email';
 import { registerLaptopSupport } from './laptop/support';
 import { registerLaptopGifts } from './laptop/gifts';
 import { registerRedeem } from './economy/redeem';
+import { registerBoombox } from './world/boombox';
+import { registerLifeinvader } from './world/lifeinvader';
+import { registerTaxi } from './world/taxi';
+import { registerWedding } from './world/wedding';
 import { registerLaptopVehicles } from './laptop/vehicles';
 import { registerLaptopCompany } from './laptop/company';
 import { registerLaptopDarknet } from './laptop/darknet';
@@ -157,6 +161,11 @@ async function start(): Promise<void> {
   registerLaptopSupport();
   registerLaptopGifts();
   registerRedeem();
+  // WRL-06
+  registerLifeinvader();
+  registerWedding();
+  registerBoombox();
+  registerTaxi();
   registerLaptopVehicles();
   registerLaptopCompany();
   registerLaptopDarknet();
