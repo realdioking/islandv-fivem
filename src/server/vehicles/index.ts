@@ -20,6 +20,8 @@ import { registerSpeedCameras } from './speedcam';
 import { registerGarages } from './garage';
 import { registerVehicleMenu, setTrunk } from './menu';
 import { registerVehicleStorage } from './storage';
+import { registerVehicleRental } from './rental';
+import { registerVehicleTheft } from './theft';
 import { allVehicles, type IvVehicle, vehicleByEntity } from './vehicle';
 
 /**
@@ -220,6 +222,9 @@ export function registerVehicles(): void {
   registerTuning();
   registerKeys();
   registerSpeedCameras();
+  // 12.12.2026: Mietwagen (NPC-Verleih + Firmenflotte) und Fahrzeugdiebstahl – hier statt in main.ts registriert
+  registerVehicleRental();
+  registerVehicleTheft();
   every('vehicleSeats', 500, pollSeats);
   every('vehicleDrive', DRIVE_TICK_MS, driveTick);
   every('vehicleStats', STATS_SAVE_MS, async () => {

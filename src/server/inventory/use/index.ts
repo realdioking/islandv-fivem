@@ -13,8 +13,11 @@ import { pingTooHigh } from '../../core/ping';
  */
 export { interceptItemUse, registerItemType, registerItemUse } from './registry';
 
-/** Im Fahrzeug benutzbar (Bestand) */
-const USABLE_IN_VEHICLE = new Set([76, 64, 96, 205, 206, 211, 277, 317, 66]);
+/**
+ * Im Fahrzeug benutzbar (Bestand). 12.12.2026: + 65 Dietrich zum Kurzschließen (vehicles/theft.ts fängt die Benutzung
+ * im Fahrzeug vollständig ab – Tür/Fesseln laufen dort nie).
+ */
+const USABLE_IN_VEHICLE = new Set([76, 64, 96, 205, 206, 211, 277, 317, 66, 65]);
 
 export function registerItemUseSystem(): void {
   registerFood();

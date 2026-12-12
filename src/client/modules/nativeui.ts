@@ -9,7 +9,8 @@ import { callComponent } from '../core/nui';
  * Verbesserung: Daten gehen als Argument statt per String-Verkettung in browser.execute (dort brach ein
  * Hochkomma in den Daten das Skript).
  */
-const PREFIXED = ['fraction_buy_item', 'item_seller_sell_item', 'dealer_sell_item'] as const;
+// 12.12.2026: rental_menu (Mietwagen/Firmenverleih, Token wird serverseitig gegen die Menüsitzung geprüft)
+const PREFIXED = ['fraction_buy_item', 'item_seller_sell_item', 'dealer_sell_item', 'rental_menu'] as const;
 
 export function initNativeUi(): void {
   onEvent('nativeUI_sendData', (data: string) => callComponent('NativeUI', 'setData', [String(data ?? '')]));

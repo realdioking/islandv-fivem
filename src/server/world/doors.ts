@@ -155,6 +155,16 @@ function doorFor(p: IvPlayer, itemId: number, range: number): Door | undefined {
   return [...doors.values()].find((d) => p.distanceTo(pos(d)) <= range && d.itemId === itemId);
 }
 
+/**
+ * 12.12.2026 (Fahrzeugdiebstahl, vehicles/theft.ts): Hat der Dietrich hier ein Tür- oder Fessel-Ziel? Dann behält das
+ * bisherige Verhalten (Tür aufbrechen / Person befreien) Vorrang vor dem Fahrzeug.
+ */
+export function lockpickHasDoorOrCuffTarget(p: IvPlayer, c: Character): boolean {
+  if (doorFor(p, ITEM_LOCKPICK, LOCKPICK_RANGE)) return true;
+  for (const o of characters.values()) if (o !== c && o.loaded && o.policeCuffed && p.distanceTo(o.player.position) < 2) return true;
+  return false;
+}
+
 function finishUse(c: Character): void {
   c.itemUse = false;
   stopAnimation(c);
