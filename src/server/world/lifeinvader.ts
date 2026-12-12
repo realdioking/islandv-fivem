@@ -37,6 +37,8 @@ export const LIFEINVADER_POS: Vec3 = { x: -1083.1791, y: -245.891, z: 37.763317 
 export const NEWS_PRICE = 250;
 const PHONE_ITEM = 4;
 let nextNewsId = 0;
+/** Im Speicher gehaltene Anzeigen (älteste fallen heraus; Log bleibt in log_lifeinvader) */
+export const NEWS_KEEP = 100;
 
 
 /** Bestand: Regex.Replace(text, @"[^0-9a-zA-Z:,.: üöäÜÄÖß?!]+ -", "") und Anführungszeichen durch Leerzeichen */
@@ -61,6 +63,8 @@ export function sendNews(p: IvPlayer, c: Character, text: string, now = new Date
     .execute('INSERT INTO `log_lifeinvader`(`accID`, `charID`, `msgID`, `text`) VALUES (?, ?, ?, ?)', [c.accountId, c.characterId, id, clean])
     .catch((e) => log.error('Lifeinvader-Log fehlgeschlagen', e));
   news.push({ id, text: `${newsStamp(now)} - ${clean}`, number: c.phoneNumber });
+  // Audit 12.12.2026: Liste begrenzen (wuchs bis zum Neustart unbegrenzt; das Handy zeigt ohnehin nur die letzten 8)
+  if (news.length > NEWS_KEEP) news.splice(0, news.length - NEWS_KEEP);
   notify(p, 'green', 'Lifeinvader', 'Du hast die Nachricht versendet!');
   c.handTransaction('Versenden von News', -NEWS_PRICE);
   for (const o of characters.values()) {
@@ -96,7 +100,9 @@ export function registerLifeinvader(): void {
   afterStartupBackup('Lifeinvader-Logs', deleteOldLifeinvaderLogs);
   onClient('lifeinvader_sendText', [arg.str(1000)] as const, (p, text) => {
     const c = characterOf(p);
-    if (c) sendNews(p, c, text);
+    // Audit 12.12.2026: nur am Lifeinvader-Schalter (das Fenster öffnet nur dort – serverseitig vorher ungeprüft)
+    if (!c || d3(p.position, LIFEINVADER_POS) > 5 || text.trim() === '') return;
+    sendNews(p, c, text);
   });
   command('/remnews', ({ p, words }) => {
     const id = Number(words[1]);

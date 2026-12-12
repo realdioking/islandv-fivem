@@ -234,8 +234,10 @@ describe('V007 Materiallager-Schlüssel (DB-13)', () => {
   it('doppelte Zeilen: ohne Freigabe Abbruch, mit Freigabe zusammenführen und Original behalten', async () => {
     await expect(run(false, 2, false)).rejects.toThrow(/2 doppelte/);
     const ex = await run(false, 2, true);
-    expect(ex.some((s) => /DROP|DELETE|TRUNCATE/i.test(s))).toBe(false);
-    expect(ex[2]).toContain('`house_expansion_inventory_legacy`');
+    // erlaubt: nur der abgeleitete _merged-Rest eines abgebrochenen Laufs (Audit 12.12.2026)
+    expect(ex.some((s) => /DROP|DELETE|TRUNCATE/i.test(s) && !/^DROP TABLE IF EXISTS `\w+_merged`$/.test(s))).toBe(false);
+    expect(ex[0]).toBe('DROP TABLE IF EXISTS `house_expansion_inventory_merged`');
+    expect(ex[3]).toContain('`house_expansion_inventory_legacy`');
     expect(ex.at(-1)).toContain('ADD UNIQUE KEY');
   });
 });
@@ -267,7 +269,8 @@ describe('V008 Spind-Schlüssel (DB-14)', () => {
   it('doppelte Zeilen nur mit Freigabe, nichts wird gelöscht', async () => {
     await expect(run([], 1, false)).rejects.toThrow(/1 doppelte/);
     const ex = await run([], 1, true);
-    expect(ex.some((s) => /DROP|DELETE|TRUNCATE/i.test(s))).toBe(false);
+    // erlaubt: nur der abgeleitete _merged-Rest eines abgebrochenen Laufs (Audit 12.12.2026)
+    expect(ex.some((s) => /DROP|DELETE|TRUNCATE/i.test(s) && !/^DROP TABLE IF EXISTS `\w+_merged`$/.test(s))).toBe(false);
   });
 });
 

@@ -76,8 +76,14 @@ async function showLoginScreen(p: IvPlayer): Promise<void> {
   p.setShared('invisible', true);
   // Fix 12.12.2026: "invisible" blendet nur für andere aus – der eigene Ped stand sichtbar hinter dem Login-Fenster
   p.triggerEvent('iv:login:pedVisible', false);
-  p.dimension = 10000 + Math.floor(Math.random() * 90000);
+  p.dimension = loginBucket();
+  armLoginTimer(p);
+}
 
+/** Eigener Bucket je Einloggenden (keine Sicht auf die Spielwelt/andere Spieler vor dem Login) */
+const loginBucket = () => 10000 + Math.floor(Math.random() * 90000);
+
+function armLoginTimer(p: IvPlayer): void {
   clearLoginTimer(p);
   loginTimers.set(
     p.id,
@@ -93,6 +99,15 @@ export function registerLogin(): void {
   on('playerDropped', () => {
     const p = players.find(source);
     if (p) clearLoginTimer(p);
+  });
+
+  // Audit 12.12.2026: Wer nie iv:auth:clientReady meldet (abgestürzte NUI, manipulierter Client), stand ohne Frist in
+  // Bucket 0 in der Spielwelt. Ab dem Beitritt: eigener Bucket und Login-Frist; der Login-Bildschirm setzt beides neu.
+  on('playerJoining', () => {
+    const p = players.get(source);
+    if (p.accountId !== null) return;
+    p.dimension = loginBucket();
+    armLoginTimer(p);
   });
 
   // Ersatz für ServerEvent.PlayerConnected: der Client meldet sich, sobald Skript und NUI bereit sind.
@@ -147,7 +162,14 @@ export function registerLogin(): void {
       p.data.delete('characterSelected');
       return;
     }
-    await selectCharacter(p, charId);
+    // Audit 12.12.2026: Fehler beim Laden ließ den Spieler mit gesperrter Auswahl hängen. Ein teilweise geladener
+    // Charakter darf nicht ein zweites Mal geladen werden – daher sauber trennen (Verlassen-Hooks räumen auf).
+    try {
+      await selectCharacter(p, charId);
+    } catch (e) {
+      log.error(`login_select: Charakter ${charId} (Account ${p.accountId}) konnte nicht geladen werden`, e);
+      if (isConnected(p)) p.kick('Dein Charakter konnte nicht geladen werden. Bitte verbinde dich neu.');
+    }
   });
 
   /**

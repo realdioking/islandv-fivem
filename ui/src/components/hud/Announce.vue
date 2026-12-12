@@ -144,6 +144,7 @@
             if (typeof window !== "undefined") window.addEventListener("resize", this.updateCardSizes)
         },
         beforeDestroy() {
+            clearInterval(this.timer)
             if (typeof window !== "undefined") window.removeEventListener("resize", this.updateCardSizes)
         },
     })

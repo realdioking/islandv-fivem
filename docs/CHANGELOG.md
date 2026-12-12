@@ -10,6 +10,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - 165 neue Fahrzeugmodelle (bis zum aktuellen GTA-Update) mit passenden Werten für Typ, Kraftstoff, Tank und Kofferraum. Einsatz-, Militär- und bewaffnete Fahrzeuge, Züge und Anhänger sind nicht kaufbar; neue Flugzeuge sind wie die bisherigen deaktiviert.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Gesamtanalyse Teil 3: Akte, Dienstprüfungen, Abbuchungen nur bei Deckung, Gutschein, Stabilisieren, RTW, Verwahrstelle, Blitzer, Login-Frist, Handy-Prüfung, Lifeinvader.
 - Sprachreichweiten 3/9/27/54 m; im Animationsmenü (N) weiterlaufen.
 - Gesamtanalyse Teil 2: Fesseln-Status am Client, Zeigen, Helicam, Slots, Tankstelle, Inventar-Speicherleck, Item-Dupe beim Geben.
 - Tod/Koma mit Liegeposen, Tablet ohne Item ohne Animation, Kleidung im Laufen, Weste-Knopf, F6 blendet den Zeiger wieder aus.

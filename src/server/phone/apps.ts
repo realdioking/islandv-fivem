@@ -26,6 +26,7 @@ import {
   pushMessage,
   removedForOwn,
   RINGLE_ITEM,
+  reachable,
   storeMessage,
   type Chat,
 } from './data';
@@ -364,6 +365,13 @@ export function registerPhoneApps(): void {
       const c = characterOf(p);
       if (c) await fn(p, c, ...a);
     };
+  /** Audit 12.12.2026: Senden nur mit Handy im Inventar und ohne Flugmodus (die Oberfläche allein ist kein Schutz) */
+  const withPhone =
+    <A extends unknown[]>(fn: (p: IvPlayer, c: Character, ...a: A) => unknown) =>
+    async (p: IvPlayer, ...a: A) => {
+      const c = characterOf(p);
+      if (c && reachable(c)) await fn(p, c, ...a);
+    };
   const name = arg.str(128, 1);
   const number = arg.int(0, 2_147_483_647);
   const text = arg.str(MAX_TEXT, 1);
@@ -413,10 +421,10 @@ export function registerPhoneApps(): void {
     p.triggerEvent('smartphone_setSMSData', JSON.stringify(ch.messages));
   }));
   onClient('smartphone_deleteChat', [arg.int(0)] as const, withChar((_p, c, chatId) => deleteChat(c, chatId)));
-  onClient('smartphone_sendSMS', [arg.int(0), number, text] as const, withChar((_p, c, chatId, nr, t) => sendSms(c, chatId, nr, t)));
-  onClient('smartphone_sendSMSNavigation', [arg.int(0), number] as const, withChar((_p, c, chatId, nr) => sendSmsNavigation(c, chatId, nr)));
-  onClient('smartphone_sendLocationChat', [number] as const, withChar((_p, c, nr) => sendLocationChat(c, nr)));
-  onClient('smartphone_sendNewSMS', [number, text] as const, withChar((_p, c, nr, t) => sendNewSms(c, nr, t)));
+  onClient('smartphone_sendSMS', [arg.int(0), number, text] as const, withPhone((_p, c, chatId, nr, t) => sendSms(c, chatId, nr, t)));
+  onClient('smartphone_sendSMSNavigation', [arg.int(0), number] as const, withPhone((_p, c, chatId, nr) => sendSmsNavigation(c, chatId, nr)));
+  onClient('smartphone_sendLocationChat', [number] as const, withPhone((_p, c, nr) => sendLocationChat(c, nr)));
+  onClient('smartphone_sendNewSMS', [number, text] as const, withPhone((_p, c, nr, t) => sendNewSms(c, nr, t)));
 
   onClient('smartphone_requestHistory', [], withChar((p, c) => p.triggerEvent('smartphone_sendCallHistoryData', JSON.stringify(callHistory(c)))));
   onClient('smartphone_requestBanking', [], withChar((p, c) => p.triggerEvent('smartphone_responseBankData', bankData(c))));

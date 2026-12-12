@@ -7,6 +7,7 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { addCustomMedicCall } from '../death/medic-calls';
+import { reachable } from './data';
 import { Fraction } from '../../shared/fractions';
 
 /**
@@ -245,8 +246,15 @@ export function registerPhoneService(): void {
       const c = characterOf(p);
       if (c) await fn(p, c, ...a);
     };
+  /** Audit 12.12.2026: Senden nur mit Handy im Inventar und ohne Flugmodus (die Oberfläche allein ist kein Schutz) */
+  const withPhone =
+    <A extends unknown[]>(fn: (p: IvPlayer, c: Character, ...a: A) => unknown) =>
+    async (p: IvPlayer, ...a: A) => {
+      const c = characterOf(p);
+      if (c && reachable(c)) await fn(p, c, ...a);
+    };
   const text = arg.str(1000);
-  onClient('smartphone_sendHelpRequest', [arg.int(0, 10), arg.bool(), text] as const, withChar(sendHelpRequest));
-  onClient('smartphone_sendServiceRequest', [arg.int(), arg.int(0, 10), arg.bool(), text] as const, withChar(sendServiceRequest));
+  onClient('smartphone_sendHelpRequest', [arg.int(0, 10), arg.bool(), text] as const, withPhone(sendHelpRequest));
+  onClient('smartphone_sendServiceRequest', [arg.int(), arg.int(0, 10), arg.bool(), text] as const, withPhone(sendServiceRequest));
   onClient('smartphone_requestTaxiDrivers', [], withChar((p) => p.triggerEvent('smartphone_setTaxiDriverData', JSON.stringify(taxiDriverList()))));
 }

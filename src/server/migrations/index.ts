@@ -210,6 +210,8 @@ const v007: Migration = {
     const n = Number(dup[0]?.n ?? 0);
     if (n > 0) {
       if (!ctx.allowStructural) throw new Error(`house_expansion_inventory enthält ${n} doppelte Einträge. Backup erstellen und mit islandv_migrate_structural=true erneut starten.`);
+      // Audit 12.12.2026: Rest eines abgebrochenen Laufs (nur abgeleitete Daten, Original unverändert) – sonst brach CREATE ab
+      await ctx.db.execute('DROP TABLE IF EXISTS `house_expansion_inventory_merged`');
       await ctx.db.execute('CREATE TABLE `house_expansion_inventory_merged` LIKE `house_expansion_inventory`');
       await ctx.db.execute('INSERT INTO `house_expansion_inventory_merged` (`houseid`, `itemid`, `amount`) SELECT `houseid`, `itemid`, SUM(`amount`) FROM `house_expansion_inventory` GROUP BY `houseid`, `itemid`');
       await ctx.db.execute('RENAME TABLE `house_expansion_inventory` TO `house_expansion_inventory_legacy`, `house_expansion_inventory_merged` TO `house_expansion_inventory`');
@@ -243,6 +245,7 @@ const v008: Migration = {
       if (n > 0) {
         if (!ctx.allowStructural) throw new Error(`${table} enthält ${n} doppelte Einträge. Backup erstellen und mit islandv_migrate_structural=true erneut starten.`);
         const merged = ident(`${table}_merged`);
+        await ctx.db.execute(`DROP TABLE IF EXISTS ${merged}`); // Rest eines abgebrochenen Laufs (Audit 12.12.2026)
         await ctx.db.execute(`CREATE TABLE ${merged} LIKE ${t}`);
         await ctx.db.execute(`INSERT INTO ${merged} (\`characterid\`, \`itemid\`, \`amount\`) SELECT \`characterid\`, \`itemid\`, SUM(\`amount\`) FROM ${t} GROUP BY \`characterid\`, \`itemid\``);
         await ctx.db.execute(`RENAME TABLE ${t} TO ${ident(`${table}_legacy`)}, ${merged} TO ${t}`);

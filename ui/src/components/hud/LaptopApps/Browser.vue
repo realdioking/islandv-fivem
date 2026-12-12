@@ -143,6 +143,9 @@
             // SEC-08/BUG-12 behoben: Bestand rief hier mit fest eingebautem RapidAPI-Schlüssel Börsendaten ab und gab sie nur
             // in der Konsole aus (keine sichtbare Funktion; `require('request')` läuft im Browser nicht). Entfernt.
         },
+        beforeDestroy: function () {
+            window.removeEventListener("mouseup", this.mouseup)
+        },
     })
 </script>
 

@@ -45,6 +45,11 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] Design „Alt“: alle Fenster exakt wie bisher
 
 ### HUD und Meldungen
+- [ ] Außer Dienst: Rundmeldung, Sperrzone, Orten, Zelle, Führerschein/EH-Schein gehen nicht; im Dienst wie bisher; zweite Rundmeldung innerhalb 30 s → Hinweis
+- [ ] Akte: eigene Einträge lassen sich nicht löschen
+- [ ] Autohaus mit Gutschein bei ausverkauftem Modell: Gutschein bleibt, Geld zurück
+- [ ] Verwahrstelle: Abholen zieht 5000 $ ab, ohne Geld kein Abholen
+- [ ] Handy ohne Handy-Item oder im Flugmodus: SMS/Notruf gehen nicht raus
 - [ ] Gefesselt: Inventar/Handy/Einsteigen gesperrt; nach dem Lösen sofort wieder möglich (ohne Reconnect)
 - [ ] Slots: gewählter Einsatz bleibt nach einer Runde; zu weit weg → Meldung, Walzen stoppen
 - [ ] Tanken: nach vollem Tank/ESC keine Fehler, erneutes Tanken geht

@@ -31,7 +31,6 @@ Object.assign(g, {
   GetEntityAttachedTo: (e: number) => (attached.has(e) ? 99 : 0),
   GetVehiclePedIsIn: (ped: number) => vehicleOf.get(ped) ?? 0,
   GetVehicleType: () => 'automobile',
-  GetEntityVelocity: () => [0, 0, 0],
   GetPlayerRoutingBucket: () => 0,
   SetPlayerRoutingBucket: () => undefined,
   DropPlayer: () => undefined,
