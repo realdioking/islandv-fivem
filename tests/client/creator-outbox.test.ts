@@ -26,3 +26,15 @@ describe('createCoalescer', () => {
     vi.useRealTimers();
   });
 });
+
+/** Phase 3 Creator-Kamera: Zoom begrenzt, vier Bereiche mit Knochen */
+describe('Creator-Kamera', () => {
+  it('Zoom in Zehntelschritten zwischen ZOOM_MIN und ZOOM_MAX', async () => {
+    const { nextZoom, ZOOM_MIN, ZOOM_MAX, CAM_AREAS } = await import('../../src/client/modules/creator');
+    expect(nextZoom(1, 1)).toBe(0.9);
+    expect(nextZoom(1, -1)).toBe(1.1);
+    expect(nextZoom(ZOOM_MIN, 1)).toBe(ZOOM_MIN);
+    expect(nextZoom(ZOOM_MAX, -1)).toBe(ZOOM_MAX);
+    expect(Object.keys(CAM_AREAS)).toEqual(['face', 'upper', 'body', 'feet']);
+  });
+});

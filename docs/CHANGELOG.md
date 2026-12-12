@@ -4,6 +4,7 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Charakter-Creator: freie Kamera mit Zoom und Bereichen, Zufall, Zurücksetzen und Rückgängig.
 - Handy: Lautsprecher auch im Gruppenanruf.
 - Handy: Dynamic Island – eingestecktes Handy zeigt Anrufe und Nachrichten am Bildschirmrand.
 - Radar: /abfangen erst, wenn man die Radar-Blips auf der Karte hat, und nur für dort angezeigte Kontakte; Kontrollturm bleibt.

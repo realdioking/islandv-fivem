@@ -1,5 +1,18 @@
 import Windows from "../windows.js"
 
+/**
+ * Phase 3 – Creator-Funktionen (ROADMAP „Charakter-Creator – Funktion“): Kamera-Bereiche, Ziehen zum Drehen und
+ * Mausrad-Zoom (Client modules/creator.ts), Zufall und Zurücksetzen je Bereich, Rückgängig (bis UNDO_MAX Schritte).
+ * Jede Änderung läuft weiter über die bestehenden set*-Methoden (Server prüft wie bisher jeden Wert).
+ */
+const FACE_KEYS = ["noseWidth", "noseBottomHeight", "noseTipLength", "noseBridgeDepth", "noseTipHeight", "noseBroken", "browHeight", "browDepth", "cheekboneHeight", "cheekboneWidth", "cheekboneDepth", "eyeSize", "lipThickness", "jawWidth", "jawShape", "chinHeight", "chinDepth", "chinWidth", "chinIndent", "neckWidth"]
+const STATE_KEYS = ["parents", "selected", "face", "appearance", "hairy", "makeup", "marks", "age", "cloth"]
+const AREA_KEYS = { parents: ["parents", "selected"], appearance: ["appearance"], face: ["face"], hairy: ["hairy"], makeup: ["makeup"], marks: ["marks"], age: ["age"], cloth: ["cloth"] }
+const UNDO_MAX = 50
+const rnd = (n) => Math.floor(Math.random() * n)
+const between = (a, b) => a + rnd(b - a + 1)
+const chance = (p) => Math.random() < p
+
 export default Windows.register({
     name: "CreateChar",
     props: {
@@ -650,6 +663,14 @@ export default Windows.register({
                 blemishes: ["None", "Measles", "Pimples", "Spots", "Break Out", "Blackheads", "Build Up", "Pustules", "Zits", "Full Acne", "Acne", "Cheek Rash", "Face Rash", "Picker", "Puberty", "Eyesore", "Chin Rash", "Two Face", "T Zone", "Greasy", "Marked", "Acne Scarring", "Full Acne Scarring", "Cold Sores", "Impetigo"],
             },
             gender: 0,
+            camArea: "face",
+            undoStack: [],
+            lastState: null,
+            initial: null,
+            restoring: false,
+            pushPending: false,
+            dragX: null,
+            dragRest: 0,
         }
     },
     methods: {
@@ -662,10 +683,183 @@ export default Windows.register({
         },
         tab: function (name) {
             this.window = name
+            this.camArea = name == "cloth" ? "body" : "face"
             if (name == "cloth") {
                 mp.trigger("cloth")
             } else {
                 mp.trigger("face")
+            }
+        },
+        /* ---------- Kamera ---------- */
+        cam: function (area) {
+            this.camArea = area
+            mp.trigger("createChar_camArea", area)
+        },
+        dragStart: function (e) { this.dragX = e.clientX; this.dragRest = 0 },
+        dragMove: function (e) {
+            if (this.dragX === null || !(e.buttons & 1)) { this.dragX = null; return }
+            this.dragRest += e.clientX - this.dragX
+            this.dragX = e.clientX
+            // gebündelt, damit nicht jede Mausbewegung ein Event ist
+            if (Math.abs(this.dragRest) >= 6) { mp.trigger("createChar_camRotate", this.dragRest); this.dragRest = 0 }
+        },
+        dragEnd: function () { this.dragX = null },
+        wheel: function (e) { mp.trigger("createChar_camZoom", e.deltaY < 0 ? 1 : -1) },
+        /* ---------- Rückgängig / Zurücksetzen / Zufall ---------- */
+        snapshot: function () {
+            const o = {}
+            for (const k of STATE_KEYS) o[k] = this[k]
+            return JSON.stringify(o)
+        },
+        /** vor jeder Änderung: alten Stand merken (mehrere Aufrufe im selben Takt = ein Schritt) */
+        record: function () {
+            if (this.restoring) return
+            if (!this.pushPending) {
+                this.pushPending = true
+                if (this.lastState) {
+                    this.undoStack.push(this.lastState)
+                    if (this.undoStack.length > UNDO_MAX) this.undoStack.shift()
+                }
+                this.$nextTick(() => { this.pushPending = false; this.lastState = this.snapshot() })
+            }
+        },
+        resetHistory: function () {
+            this.undoStack = []
+            this.lastState = this.snapshot()
+            this.initial = this.lastState
+        },
+        restore: function (json, keys) {
+            const o = JSON.parse(json)
+            for (const k of keys || STATE_KEYS) if (o[k]) this[k] = Object.assign({}, this[k], o[k])
+        },
+        /** Änderung ohne eigenen Rückgängig-Schritt anwenden (Rückgängig/Zufall/Zurücksetzen erledigen das selbst) */
+        silently: function (fn) {
+            this.restoring = true
+            try { fn() } finally { this.restoring = false }
+            this.lastState = this.snapshot()
+        },
+        undo: function () {
+            const prev = this.undoStack.pop()
+            if (!prev) return
+            this.silently(() => {
+                this.restore(prev)
+                for (const area of this.areas()) this.applyArea(area)
+            })
+        },
+        areas: function () {
+            return Object.keys(AREA_KEYS).filter((a) => this.areaVisible(a))
+        },
+        areaVisible: function (area) {
+            if (area == "hairy") return !this.beautifyCharakter
+            if (area == "cloth") return !this.beautifyCharakter && !this.recreate
+            return true
+        },
+        /** Bereich auf den Startwert (Ersterstellung: Standard; Neuerstellung/Klinik: Aussehen beim Öffnen) */
+        resetArea: function () {
+            if (!this.initial || !AREA_KEYS[this.window]) return
+            const before = this.snapshot()
+            this.silently(() => {
+                this.restore(this.initial, AREA_KEYS[this.window])
+                this.applyArea(this.window)
+            })
+            if (before != this.lastState) this.pushUndo(before)
+        },
+        randomArea: function (all) {
+            const list = all ? this.areas() : [this.window]
+            const before = this.snapshot()
+            this.silently(() => {
+                for (const area of list) {
+                    if (!this.areaVisible(area)) continue
+                    this.randomize(area)
+                    this.applyArea(area)
+                }
+            })
+            this.pushUndo(before)
+        },
+        pushUndo: function (state) {
+            this.undoStack.push(state)
+            if (this.undoStack.length > UNDO_MAX) this.undoStack.shift()
+        },
+        randomize: function (area) {
+            const o = this.output
+            if (area == "parents") {
+                this.selected.selectedMother = rnd(o.motherNames.length)
+                this.selected.selectedFather = rnd(o.fatherNames.length)
+                this.parents.selectedMother = o.mothers[this.selected.selectedMother]
+                this.parents.selectedFather = o.fathers[this.selected.selectedFather]
+                this.parents.resemblace = rnd(101)
+                this.parents.skinTone = rnd(101)
+            } else if (area == "appearance") {
+                this.appearance.eyeColorSelected = rnd(9) // natürliche Augenfarben
+                if (!this.beautifyCharakter) this.appearance.hairListSelected = rnd(o.hairList[this.gender].length)
+                this.appearance.primaryColor = rnd(19) // natürliche Haarfarben
+                this.appearance.secondaryColor = rnd(19)
+            } else if (area == "face") {
+                for (const k of FACE_KEYS) this.face[k] = Math.round((Math.random() + Math.random() - 1) * 60)
+            } else if (area == "hairy") {
+                this.hairy.eyebrowsSelected = between(1, o.eyebrows.length - 1)
+                this.hairy.eyebrowsPrimary = this.appearance.primaryColor
+                this.hairy.eyebrowsSecondary = this.appearance.secondaryColor
+                this.hairy.eyebrowsTransparency = between(60, 100)
+                if (this.gender == 0) {
+                    this.hairy.beardSelected = chance(0.3) ? 0 : between(1, o.beard.length - 1)
+                    this.hairy.beardPrimary = this.appearance.primaryColor
+                    this.hairy.beardSecondary = this.appearance.secondaryColor
+                    this.hairy.beardTransparency = between(50, 100)
+                }
+            } else if (area == "makeup") {
+                const p = this.gender == 1 ? 0.5 : 0.1
+                this.makeup.makeupSelected = chance(p) ? between(1, o.makeup.length - 1) : 0
+                this.makeup.makeupPrimary = rnd(64)
+                this.makeup.makeupSecondary = rnd(64)
+                this.makeup.makeupTransparency = between(40, 100)
+                this.makeup.lipstickSelected = chance(p) ? between(1, o.lipstick.length - 1) : 0
+                this.makeup.lipstickPrimary = rnd(64)
+                this.makeup.lipstickSecondary = rnd(64)
+                this.makeup.lipstickTransparency = between(40, 100)
+            } else if (area == "marks") {
+                this.marks.frecklesSelected = chance(0.35) ? between(1, o.freckles.length - 1) : 0
+                this.marks.frecklesTransparency = between(20, 80)
+                this.marks.blemishesSelected = chance(0.2) ? between(1, o.blemishes.length - 1) : 0
+                this.marks.blemishesTransparency = between(20, 80)
+                this.marks.sunDamageSelected = chance(0.2) ? between(1, o.sunDamage.length - 1) : 0
+                this.marks.sunDamageTransparency = between(20, 80)
+            } else if (area == "age") {
+                this.age.wrinkleSelected = chance(0.5) ? between(1, o.wrinkle.length - 1) : 0
+                this.age.transparency = between(20, 80)
+            } else if (area == "cloth") {
+                this.cloth.topSelected = rnd(o.tops[this.gender].length)
+                this.cloth.legSelected = rnd(o.legs[this.gender].length)
+                this.cloth.shoeSelected = rnd(o.shoes[this.gender].length)
+            }
+        },
+        /** aktuellen Stand eines Bereichs auf den Ped anwenden (über die bestehenden set*-Methoden) */
+        applyArea: function (area) {
+            const h = this.hairy, m = this.makeup, k = this.marks, o = this.output
+            if (area == "parents") this.setParents()
+            else if (area == "appearance") {
+                this.setEye()
+                this.setHairColor(this.appearance.primaryColor, this.appearance.secondaryColor)
+                if (!this.beautifyCharakter) {
+                    const hair = o.hairList[this.gender][this.appearance.hairListSelected]
+                    if (hair) this.setCloth(2, hair.ID)
+                }
+            } else if (area == "face") FACE_KEYS.forEach((key, i) => this.setFace(i, Number(this.face[key]) || 0))
+            else if (area == "hairy") {
+                this.setHeadOverlay(2, h.eyebrowsSelected, h.eyebrowsPrimary, h.eyebrowsSecondary, h.eyebrowsTransparency)
+                if (this.gender == 0) this.setHeadOverlay(1, h.beardSelected, h.beardPrimary, h.beardSecondary, h.beardTransparency)
+            } else if (area == "makeup") {
+                this.setHeadOverlay(4, m.makeupSelected, m.makeupPrimary, m.makeupSecondary, m.makeupTransparency)
+                this.setHeadOverlay(8, m.lipstickSelected, m.lipstickPrimary, m.lipstickSecondary, m.lipstickTransparency)
+            } else if (area == "marks") {
+                this.setHeadOverlay(0, k.blemishesSelected, 0, 0, k.blemishesTransparency)
+                this.setHeadOverlay(9, k.frecklesSelected, 0, 0, k.frecklesTransparency)
+                this.setHeadOverlay(7, k.sunDamageSelected, 0, 0, k.sunDamageTransparency)
+            } else if (area == "age") this.setHeadOverlay(3, this.age.wrinkleSelected, this.age.primaryColor, this.age.secondaryColor, this.age.transparency)
+            else if (area == "cloth" && this.areaVisible("cloth")) {
+                this.setCloth(6, o.shoes[this.gender][this.cloth.shoeSelected].id)
+                this.setCloth(4, o.legs[this.gender][this.cloth.legSelected].id)
+                this.setCloth(11, o.tops[this.gender][this.cloth.topSelected].id)
             }
         },
         complete: function () {
@@ -903,24 +1097,30 @@ export default Windows.register({
             }
         },
         setFace: function (id, value) {
+            this.record()
             mp.trigger("createChar_setFace", id, (value * 0.01))
         },
         setParents: function () {
+            this.record()
             mp.trigger("createChar_setParents", this.parents.selectedMother, this.parents.selectedFather, (this.parents.resemblace * 0.01), (this.parents.skinTone * 0.01))
         },
         setEye: function () {
+            this.record()
             mp.trigger("createChar_setEye", this.appearance.eyeColorSelected)
         },
         setHairColor: function (primary, secondary) {
+            this.record()
             mp.trigger("createChar_setHaircolor", primary, secondary)
         },
         setCloth: function (id, cloth) {
+            this.record()
             mp.trigger("createChar_setCloth", id, cloth, 0)
         },
         beautifyChar: function () {
             this.beautifyCharakter = true
         },
         setHeadOverlay: function (id, index, primary, secondary, transparency) {
+            this.record()
             mp.trigger("createChar_setHeadOverlay", id, index, (transparency * 0.01), primary, secondary)
         },
         change: function() {
@@ -943,6 +1143,7 @@ export default Windows.register({
             this.age = temp.age
 
             this.beautifyCharakter = true
+            this.$nextTick(() => this.resetHistory())
         },
         setRecreateData: function (value) {
             var temp = JSON.parse(value)
@@ -961,6 +1162,7 @@ export default Windows.register({
             var idx = list.findIndex(function (h) { return h.ID == drawable })
             this.appearance.hairListSelected = idx >= 0 ? idx : 0
             if (idx >= 0) this.setCloth(2, list[idx].ID)
+            this.$nextTick(() => this.resetHistory())
         },
         setGender: function (gender) {
             this.gender = gender
@@ -979,10 +1181,16 @@ export default Windows.register({
                 this.setCloth(4, this.output.legs[this.gender][this.cloth.legSelected].id)
                 this.setCloth(11, this.output.tops[this.gender][this.cloth.topSelected].id)
             }
+            this.$nextTick(() => this.resetHistory())
         },
     },
     mounted: function () {
         mp.trigger('createChar_requestGender');
         mp.trigger('mouse_set', true);
+        this.resetHistory()
+        window.addEventListener("mouseup", this.dragEnd)
+    },
+    beforeDestroy: function () {
+        window.removeEventListener("mouseup", this.dragEnd)
     }
 })

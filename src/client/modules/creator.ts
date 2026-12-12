@@ -7,23 +7,69 @@ import { callComponent } from '../core/nui';
  * UI-Aufrufe (mp.trigger) kommen lokal an, werden auf den eigenen Ped angewendet und – außer in der
  * Schönheitsklinik („operation“) – an den Server gemeldet, der den Wert prüft und speichert.
  */
-const ROOM = { x: 402.8664, y: -996.4108 };
 let cam: number | null = null;
 /** true in der Schönheitsklinik: Server erhält erst beim Abschluss alle Daten (createChar_sendNewData). */
 let operation = false;
 
-function setCam(x: number, y: number, z: number, pointAt?: { x: number; y: number; z: number }): void {
-  if (cam !== null) DestroyCam(cam, false);
-  cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', x, y, z, 0, 0, 0, 45, false, 2);
-  if (pointAt) PointCamAtCoord(cam, pointAt.x, pointAt.y, pointAt.z);
-  SetCamActive(cam, true);
+/**
+ * Phase 3 – Creator-Kamera clientseitig (ROADMAP „Charakter-Creator – Funktion“): vier Bereiche mit weichem Übergang,
+ * Zoom per Mausrad, Drehen per Ziehen mit der Maus (dreht den Ped, die Kamera bleibt stehen). Ziel ist ein Knochen
+ * des Peds statt fester Raumkoordinaten (Bestand: zwei feste Kameras), so passt es auch bei anderer Größe/Position.
+ */
+export type CamArea = 'face' | 'upper' | 'body' | 'feet';
+export const CAM_AREAS: Record<CamArea, { bone: number; dz: number; dist: number; fov: number }> = {
+  face: { bone: 31086, dz: 0.03, dist: 0.75, fov: 40 }, // SKEL_Head
+  upper: { bone: 24818, dz: 0, dist: 1.5, fov: 45 }, // SKEL_Spine3
+  body: { bone: 11816, dz: 0, dist: 3.0, fov: 45 }, // SKEL_Pelvis
+  feet: { bone: 52301, dz: 0.15, dist: 1.3, fov: 45 }, // SKEL_R_Foot
+};
+export const ZOOM_MIN = 0.6;
+export const ZOOM_MAX = 1.6;
+const INTERP_MS = 500;
+let area: CamArea = 'face';
+let zoom = 1;
+
+/** Zoomfaktor nach Mausrad-Schritten (positiv = näher), begrenzt */
+export function nextZoom(current: number, steps: number): number {
+  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((current - steps * 0.1) * 100) / 100));
+}
+
+function camPose(): { from: [number, number, number]; to: [number, number, number]; fov: number } {
+  const a = CAM_AREAS[area];
+  const [x, y, z] = GetPedBoneCoords(PlayerPedId(), a.bone, 0, 0, 0) as [number, number, number];
+  const to: [number, number, number] = [x, y, z + a.dz];
+  // Blickrichtung wie die Bestandskameras (von -Y auf den Ped)
+  return { from: [x, y - a.dist * zoom, z + a.dz], to, fov: a.fov };
+}
+
+function showArea(next: CamArea, smooth = true): void {
+  area = next;
+  const pose = camPose();
+  const old = cam;
+  cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', pose.from[0], pose.from[1], pose.from[2], 0, 0, 0, pose.fov, false, 2);
+  PointCamAtCoord(cam, pose.to[0], pose.to[1], pose.to[2]);
+  if (old !== null && smooth) {
+    SetCamActiveWithInterp(cam, old, INTERP_MS, 1, 1);
+    setTimeout(() => DestroyCam(old, false), INTERP_MS + 100);
+  } else {
+    if (old !== null) DestroyCam(old, false);
+    SetCamActive(cam, true);
+  }
   RenderScriptCams(true, false, 0, false, false);
+}
+
+function applyZoom(): void {
+  if (cam === null) return;
+  const pose = camPose();
+  SetCamCoord(cam, pose.from[0], pose.from[1], pose.from[2]);
+  PointCamAtCoord(cam, pose.to[0], pose.to[1], pose.to[2]);
 }
 
 function stopCam(): void {
   RenderScriptCams(false, false, 0, false, false);
   if (cam !== null) DestroyCam(cam, false);
   cam = null;
+  zoom = 1;
 }
 
 const n = (v: unknown) => Number(v);
@@ -83,15 +129,29 @@ export function initCreator(): void {
     operation = false;
   });
 
-  // Kameras: Ganzkörper (Kleidung) und Gesicht
-  onEvent('cloth', () => setCam(402.5026, -1000.00001, -99.00404, { x: ROOM.x, y: ROOM.y, z: -98.5 }));
-  onEvent('face', () => setCam(402.8664, -997.5515, -98.5, { x: ROOM.x, y: ROOM.y, z: -98.5 }));
+  // Kameras: Bestand-Events (Kleidung = Ganzkörper, sonst Gesicht) und neue Bereiche/Zoom/Drehen
+  onEvent('cloth', () => showArea('body'));
+  onEvent('face', () => showArea('face'));
+  onEvent('createChar_camArea', (name: string) => {
+    if (name in CAM_AREAS) showArea(name as CamArea);
+  });
+  onEvent('createChar_camZoom', (steps: number) => {
+    const z = nextZoom(zoom, Math.sign(n(steps)));
+    if (z === zoom) return;
+    zoom = z;
+    applyZoom();
+  });
+  onEvent('createChar_camRotate', (dx: number) => {
+    const d = Math.max(-90, Math.min(90, n(dx) * 0.35));
+    if (Number.isFinite(d) && d !== 0) turn(d);
+  });
 
   onEvent('createChar_setGender', (value: number) => callComponent('CreateChar', 'setGender', [n(value)]));
 
   onEvent('createChar_requestGender', () => {
     callRemote('createChar_requestGender');
-    setCam(402.8664, -997.5515, -98.5);
+    zoom = 1;
+    showArea('face', false);
   });
 
   onEvent('createChar_setParents', (m: number, f: number, r: number, s: number) => {

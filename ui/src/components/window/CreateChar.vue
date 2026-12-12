@@ -20,6 +20,12 @@
                         </ul>
                     </div>
 
+                    <div class="cc_tools">
+                        <button type="button" class="cc_tool" @click="randomArea(false)" title="Aktuellen Bereich zufällig"><i class="fas fa-dice"></i> Bereich</button>
+                        <button type="button" class="cc_tool" @click="randomArea(true)" title="Alle Bereiche zufällig"><i class="fas fa-dice-five"></i> Alles</button>
+                        <button type="button" class="cc_tool" @click="resetArea()" title="Aktuellen Bereich zurücksetzen"><i class="fas fa-redo"></i> Zurücksetzen</button>
+                        <button type="button" class="cc_tool" :disabled="undoStack.length == 0" @click="undo()" title="Letzte Änderung rückgängig"><i class="fas fa-undo"></i> Rückgängig</button>
+                    </div>
                     <button v-if="!beautifyCharakter" type="button" class="cc_btn" @click="complete()">{{ recreate ? 'Fertig' : 'Einreisen' }}</button>
                     <button v-if="beautifyCharakter" type="button" class="cc_btn" @click="change()">Zur Operation</button>
                     <button v-if="beautifyCharakter" type="button" class="cc_btn_red" @click="exit()">Abbrechen</button>
@@ -36,13 +42,17 @@
                             <div class="col-lg-1 cc_center">
                                     <button @click="turn('left')" class="cc_btn_null cc_top_arrow_l"><</button>
                             </div>
-                            <div class="col-lg-10 cc_center cc_top_turn_text">Drehe deinen Charakter</div>
+                            <div class="col-lg-10 cc_center cc_top_turn_text">Ziehen zum Drehen · Mausrad zum Zoomen</div>
                             <div class="col-lg-1 cc_center">
                             <button @click="turn('right')" class="cc_btn_null cc_top_arrow_r">></button>
                             </div>
                         </div>
 
                     </div>
+                    <div class="cc_camrow">
+                        <button v-for="c in [['face','Gesicht'],['upper','Oberkörper'],['body','Ganzkörper'],['feet','Schuhe']]" :key="c[0]" type="button" class="cc_tool" :class="{ cc_tool_on: camArea == c[0] }" @click="cam(c[0])">{{ c[1] }}</button>
+                    </div>
+                    <div class="cc_dragzone" @mousedown="dragStart" @mousemove="dragMove" @wheel.prevent="wheel"></div>
 
                 </div>
                 <!--/row-->
@@ -863,3 +873,14 @@
 <script src="./index.js" type="text/javascript"></script>
 
 <style scoped src="../../style/character.css"></style>
+<style scoped>
+    .cc_tools { display: flex; flex-wrap: wrap; gap: 0.5vh; margin: 1vh 0; }
+    .cc_tool { flex: 1 1 45%; color: #e8eaed; background: rgba(38, 40, 47, 0.9); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 0.3vh; font-size: 1.15vh; padding: 0.4vh; cursor: pointer; }
+    .cc_tool:hover { background: rgba(79, 130, 111, 0.9); }
+    .cc_tool:disabled { opacity: 0.4; cursor: default; }
+    .cc_tool_on { background: rgba(79, 130, 111, 1); }
+    .cc_camrow { display: flex; gap: 0.5vh; margin-top: 0.8vh; }
+    .cc_camrow .cc_tool { flex: 1; }
+    .cc_dragzone { height: 72vh; cursor: grab; }
+    .cc_dragzone:active { cursor: grabbing; }
+</style>
