@@ -20,5 +20,5 @@ const IGNORE = new Map([
 ]);
 const missing = [...ui].filter(([n]) => !IGNORE.has(n) && !client.includes(`'${n}'`) && !client.includes(`"${n}"`));
 const strict = process.argv.includes('--list');
-console.log(`UI-Abdeckung: ${ui.size - missing.length}/${ui.size} NUI-Auslöser haben einen Client-Empfänger`);
+console.log(`UI-Abdeckung (statisch, ohne dynamisch erzeugte Weiterleitungen): ${ui.size - missing.length}/${ui.size} – maßgeblich ist tests/client/ui-runtime-coverage.test.ts`);
 if (strict) for (const [n, f] of missing) console.log(`  fehlt: ${n}  (${f})`);
