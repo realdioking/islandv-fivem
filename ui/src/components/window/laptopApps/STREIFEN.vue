@@ -34,7 +34,8 @@
                                         </div>
                                         <div class="streifen_list_vehicle">
                                             <i class="fas fa-car"></i>
-                                            <span v-if="s.vehicleName">
+                                            <span v-if="s.rideAlong">{{ s.vehicleName }}</span>
+                                            <span v-else-if="s.vehicleName">
                                                 {{ s.vehicleName }} (ID: {{ s.vehicleId }})
                                             </span>
                                             <span v-else>Fzg-ID: {{ s.vehicleId }}</span>
@@ -61,7 +62,7 @@
                                 <div class="streifen_detail_title_row">
                                     <h2 class="streifen_detail_title">{{ displaySelectedStreifen.name }}</h2>
                                     <div class="streifen_detail_actions">
-                                        <button class="streifen_btn_icon" @click="ortenStreifen" title="Streife orten">
+                                        <button v-if="!displaySelectedStreifen.rideAlong" class="streifen_btn_icon" @click="ortenStreifen" title="Streife orten">
                                             <i class="fas fa-map-marker-alt"></i>
                                         </button>
                                         <button class="streifen_btn_icon" @click="anforderungSenden" title="Anfordern">
@@ -83,7 +84,8 @@
                                     <i class="fas fa-car"></i>
                                     <span class="streifen_info_label">Fahrzeug:</span>
                                     <span class="streifen_info_value">
-                                        <span v-if="displaySelectedStreifen.vehicleName">
+                                        <span v-if="displaySelectedStreifen.rideAlong">{{ displaySelectedStreifen.vehicleName }}</span>
+                                        <span v-else-if="displaySelectedStreifen.vehicleName">
                                             {{ displaySelectedStreifen.vehicleName }} (ID: {{ displaySelectedStreifen.vehicleId }})
                                         </span>
                                         <span v-else>ID: {{ displaySelectedStreifen.vehicleId }}</span>
@@ -151,11 +153,12 @@
                                         Keine Mitglieder vorhanden
                                     </div>
                                     <div v-else>
-                                        <div v-for="m in displaySelectedStreifen.members"
+                                        <div v-for="(m, i) in displaySelectedStreifen.members"
                                              :key="m"
                                              class="streifen_member_item">
                                             <div class="streifen_member_name">
                                                 <i class="fas fa-user"></i>
+                                                <span v-if="memberRank(i)" class="streifen_member_rank">{{ memberRank(i) }}</span>
                                                 {{ m }}
                                             </div>
                                             <button v-if="!foreignApp" class="streifen_btn_icon streifen_btn_icon_danger" @click="removeMember(m)" title="Mitglied entfernen">
@@ -196,15 +199,18 @@
                             <div class="streifen_modal_input_group">
                                 <label>
                                     <i class="fas fa-car"></i>
-                                    Fahrzeug-ID
+                                    Fahrzeug
                                 </label>
-                                <input 
-                                    v-model="internalNewVehicleId" 
-                                    type="number"
-                                    placeholder="Fahrzeug-ID eingeben"
-                                    @keyup.enter="createStreifen"
-                                    min="1"
-                                />
+                                <select v-model="internalNewVehicleId" class="streifen_vehicle_select">
+                                    <option value="">Fahrzeug wählen …</option>
+                                    <option v-for="v in vehicleOptions.vehicles" :key="v.id" :value="v.id" :disabled="v.inStreife && v.id !== currentVehicleId(false)">
+                                        {{ v.name || 'Fahrzeug' }} – {{ v.numberPlate || 'ohne Kennzeichen' }} (ID {{ v.id }}){{ v.inStreife && v.id !== currentVehicleId(false) ? ' · in Streife' : '' }}
+                                    </option>
+                                    <optgroup v-if="vehicleOptions.rideAlong.length" label="Ohne eigenes Fahrzeug (nicht ortbar)">
+                                        <option v-for="r in vehicleOptions.rideAlong" :key="r.id" :value="r.id">{{ r.name }}</option>
+                                    </optgroup>
+                                </select>
+                                <div v-if="!vehicleOptions.vehicles.length" class="streifen_select_hint">Keine ausgeparkten Fraktionsfahrzeuge – Fahrzeug ausparken oder Mitfahrt wählen.</div>
                             </div>
                         </div>
 
@@ -248,15 +254,18 @@
                             <div class="streifen_modal_input_group">
                                 <label>
                                     <i class="fas fa-car"></i>
-                                    Fahrzeug-ID
+                                    Fahrzeug
                                 </label>
-                                <input 
-                                    v-model="internalEditVehicleId" 
-                                    type="number"
-                                    placeholder="Fahrzeug-ID eingeben"
-                                    @keyup.enter="updateStreifen"
-                                    min="1"
-                                />
+                                <select v-model="internalEditVehicleId" class="streifen_vehicle_select">
+                                    <option value="">Fahrzeug wählen …</option>
+                                    <option v-for="v in vehicleOptions.vehicles" :key="v.id" :value="v.id" :disabled="v.inStreife && v.id !== currentVehicleId(true)">
+                                        {{ v.name || 'Fahrzeug' }} – {{ v.numberPlate || 'ohne Kennzeichen' }} (ID {{ v.id }}){{ v.inStreife && v.id !== currentVehicleId(true) ? ' · in Streife' : '' }}
+                                    </option>
+                                    <optgroup v-if="vehicleOptions.rideAlong.length" label="Ohne eigenes Fahrzeug (nicht ortbar)">
+                                        <option v-for="r in vehicleOptions.rideAlong" :key="r.id" :value="r.id">{{ r.name }}</option>
+                                    </optgroup>
+                                </select>
+                                <div v-if="!vehicleOptions.vehicles.length" class="streifen_select_hint">Keine ausgeparkten Fraktionsfahrzeuge – Fahrzeug ausparken oder Mitfahrt wählen.</div>
                             </div>
                         </div>
 
@@ -379,6 +388,8 @@ export default Windows.register({
             internalMemberName: "",
             internalEditStreifenName: "",
             internalEditVehicleId: "",
+            /** Auswahlliste (laptop_streifen_setData 'vehicles'): ausgeparkte Fraktionsfahrzeuge + Mitfahrt (12.12.2026) */
+            vehicleOptions: { vehicles: [], rideAlong: [] },
         }
     },
     computed: {
@@ -421,6 +432,22 @@ export default Windows.register({
         }
     },
     methods: {
+        setVehicles(val) {
+            try {
+                const d = JSON.parse(val);
+                // ältere Form: nur ein Array {id, numberPlate}
+                this.vehicleOptions = Array.isArray(d) ? { vehicles: d, rideAlong: [] } : { vehicles: d.vehicles || [], rideAlong: d.rideAlong || [] };
+            } catch (e) {
+                this.vehicleOptions = { vehicles: [], rideAlong: [] };
+            }
+        },
+        currentVehicleId(edit) {
+            return edit && this.displaySelectedStreifen ? this.displaySelectedStreifen.vehicleId : null;
+        },
+        memberRank(i) {
+            const s = this.displaySelectedStreifen;
+            return s && Array.isArray(s.memberRanks) ? s.memberRanks[i] || '' : '';
+        },
         setData(window, val) {
             if (window === "streifen") {
                 const parsedStreifen = JSON.parse(val);
@@ -465,6 +492,8 @@ export default Windows.register({
         openCreateModal() {
             this.internalShowCreateModal = true;
             this.$emit('open-create-modal');
+            // Auswahlliste aktualisieren (gerade ausgeparkte Fahrzeuge)
+            if (typeof mp !== 'undefined' && mp.trigger) mp.trigger("laptop_streifen_homeActive");
             // Felder zurücksetzen
             this.internalNewStreifenName = "";
             this.internalNewVehicleId = "";
@@ -493,8 +522,8 @@ export default Windows.register({
                 return; // Name zu kurz
             }
 
-            if (!id || isNaN(id) || id <= 0) {
-                return; // Ungültige Fahrzeug ID
+            if (!id || isNaN(id)) {
+                return; // keine Auswahl (negativ = Mitfahrt bei einer anderen Fraktion)
             }
 
             mp.trigger(
@@ -518,8 +547,8 @@ export default Windows.register({
                 return;
             }
 
-            if (!id || isNaN(id) || id <= 0) {
-                return;
+            if (!id || isNaN(id)) {
+                return; // keine Auswahl (negativ = Mitfahrt)
             }
 
             // Event triggern

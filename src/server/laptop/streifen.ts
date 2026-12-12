@@ -10,6 +10,7 @@ import * as SH from '../fraction/streifen';
 import type { Streife } from '../fraction/streifen';
 import { vehicleById } from '../vehicles/vehicle';
 import { Fraction } from '../../shared/fractions';
+import { rankName } from '../interaction/documents';
 
 /**
  * PLY-11 Laptop – Streifen-App (RemoteEvent/Laptop/Apps/LaptopStreifenEvent.cs). Datenhaltung: fraction/streifen.ts
@@ -55,6 +56,30 @@ function changed(c: StreifenChange): void {
       log.error('onStreifenChanged-Listener fehlgeschlagen', e);
     }
   }
+}
+
+/* ---------- Mitfahrt (Betreiberwunsch 12.12.2026) ---------- */
+/**
+ * Streife ohne eigenes Fahrzeug, die bei einer anderen Fraktion mitfährt: vehicleId = −Fraktions-ID
+ * (z. B. −3 = Mitfahrt beim FIB). Solche Streifen lassen sich nicht orten und haben keinen Leitstellen-Blip.
+ */
+export const RIDE_ALONG: Readonly<Record<number, string>> = { 1: 'LSMC', 2: 'SAPD', 3: 'FIB', 6: 'GOV', 7: 'ARMY' };
+export const rideAlongFraction = (vehicleId: number): number => (vehicleId < 0 ? -vehicleId : 0);
+export const rideAlongLabel = (vehicleId: number): string | null => {
+  const f = rideAlongFraction(vehicleId);
+  return f > 0 && Object.hasOwn(RIDE_ALONG, f) ? `Mitfahrt bei ${RIDE_ALONG[f]}` : null;
+};
+/** Fahrzeugwahl prüfen; Fehlertext oder null */
+async function vehicleChoiceError(c: Character, vehicleId: number, currentVehicleId?: number): Promise<string | null> {
+  if (vehicleId === currentVehicleId) return null;
+  if (vehicleId < 0) {
+    const f = rideAlongFraction(vehicleId);
+    if (!Object.hasOwn(RIDE_ALONG, f) || f === c.fractionId) return 'Ungültige Mitfahrt-Auswahl!';
+    return null;
+  }
+  if (!(await vehicleUsable(vehicleId, c.fractionId))) return 'Fahrzeug existiert nicht oder ist eingeparkt!';
+  if (SH.isVehicleInAnyStreifen(vehicleId, c.fractionId)) return 'Fahrzeug ist bereits in einer Streife!';
+  return null;
 }
 
 /* ---------- Hilfen ---------- */
@@ -143,6 +168,8 @@ const sendEmpty = (p: IvPlayer) => {
 };
 
 async function vehicleNameFromDb(vehicleId: number): Promise<string | null> {
+  const ride = rideAlongLabel(vehicleId);
+  if (ride || vehicleId <= 0) return ride;
   const [r] = await db().query(
     'SELECT `vehicles`.`displayName` FROM `character_vehicles` INNER JOIN `vehicles` ON `character_vehicles`.`vehicleID` = `vehicles`.`id` WHERE `character_vehicles`.`id` = ? LIMIT 1',
     [vehicleId],
@@ -164,6 +191,14 @@ async function displayMembers(members: string[], cache: CodenameCache): Promise<
   return out;
 }
 
+/** Rang je Mitglied (gleiche Reihenfolge wie members; Betreiberwunsch 12.12.2026). Offline/unbekannt → "" */
+function memberRanks(members: string[]): string[] {
+  return members.map((m) => {
+    const o = onlineByName(m);
+    return o && o.fractionId > 0 ? rankName(o.fractionId, o.fracRank) : '';
+  });
+}
+
 async function streifenJson(fractionId: number, appPrefix: string, cache: CodenameCache): Promise<string> {
   const list = SH.streifenByFaction(fractionId).filter((s) => !SH.wasCreatedInSpecial(s.id) && SH.wasCreatedInApp(s.id, appPrefix));
   const out: Record<string, unknown>[] = [];
@@ -174,10 +209,12 @@ async function streifenJson(fractionId: number, appPrefix: string, cache: Codena
       vehicleId: s.vehicleId,
       fractionID: s.fractionID,
       members: await displayMembers(s.members, cache),
+      memberRanks: memberRanks(s.members),
       status: s.status ?? 'available',
       IsEmergency: s.IsEmergency,
       CreatedAt: netDate(s.CreatedAt),
       createdInSpecial: SH.wasCreatedInSpecial(s.id),
+      rideAlong: s.vehicleId < 0,
     };
     let vehicleName: string | null = null;
     const v = vehicleById(s.vehicleId);
@@ -212,8 +249,21 @@ export async function sendStreifenFor(p: IvPlayer, factionId: number, appPrefix 
 export async function sendVehicles(p: IvPlayer): Promise<void> {
   const c = characterOf(p);
   if (!c) return;
-  const rows = await db().query('SELECT `id`, `numberPlate` FROM `character_vehicles` WHERE `fractionID` = ? AND `inGarage` = 0', [c.fractionId]);
-  p.triggerEvent('laptop_streifen_setData', 'vehicles', JSON.stringify(rows.map((r) => ({ id: Number(r.id), numberPlate: String(r.numberPlate ?? '') }))));
+  // 12.12.2026: mit Modellname für die Auswahlliste; Mitfahrt-Optionen (ohne eigene Fraktion) für die App
+  const rows = await db().query(
+    'SELECT cv.`id`, cv.`numberPlate`, v.`displayName` FROM `character_vehicles` cv LEFT JOIN `vehicles` v ON v.`id` = cv.`vehicleID` WHERE cv.`fractionID` = ? AND cv.`inGarage` = 0 ORDER BY cv.`id`',
+    [c.fractionId],
+  );
+  const vehicles = rows.map((r) => ({
+    id: Number(r.id),
+    numberPlate: String(r.numberPlate ?? ''),
+    name: String(r.displayName ?? ''),
+    inStreife: SH.isVehicleInAnyStreifen(Number(r.id), c.fractionId),
+  }));
+  const rideAlong = Object.entries(RIDE_ALONG)
+    .filter(([f]) => Number(f) !== c.fractionId)
+    .map(([f, label]) => ({ id: -Number(f), name: `Mitfahrt bei ${label}` }));
+  p.triggerEvent('laptop_streifen_setData', 'vehicles', JSON.stringify({ vehicles, rideAlong }));
 }
 
 /** SendStreifenSpecial: alle im Special-Tab erstellten Streifen (fraktionsübergreifend) an SPECIAL.vue */
@@ -238,10 +288,12 @@ export async function sendStreifenSpecial(p: IvPlayer, c: Character, cache: Code
       vehicleName,
       fractionID: s.fractionID,
       members: await displayMembers(s.members, cache),
+      memberRanks: memberRanks(s.members),
       status: s.status ?? 'available',
       IsEmergency: s.IsEmergency,
       CreatedAt: netDate(s.CreatedAt),
       createdInSpecial: true,
+      rideAlong: s.vehicleId < 0,
     });
   }
   p.triggerEvent('laptop_special_setStreifen', 'streifen', JSON.stringify(out));
@@ -328,8 +380,8 @@ export async function createStreifen(p: IvPlayer, name: string, vehicleId: numbe
   const c = characterOf(p);
   if (!c || !inStreifenService(c)) return;
   if (!name || !name.trim()) return notify(p, 'red', 'Streifen', 'Name ungültig!');
-  if (!(await vehicleUsable(vehicleId, c.fractionId))) return notify(p, 'red', 'Streifen', 'Fahrzeug existiert nicht oder ist eingeparkt!');
-  if (SH.isVehicleInAnyStreifen(vehicleId, c.fractionId)) return notify(p, 'red', 'Streifen', 'Fahrzeug ist bereits in einer Streife!');
+  const vehicleError = await vehicleChoiceError(c, vehicleId);
+  if (vehicleError) return notify(p, 'red', 'Streifen', vehicleError);
   // In der App einer anderen Fraktion nur ansehen, orten und anfordern – keine Streife anlegen
   const appFaction = factionIdForPrefix(appPrefix);
   if (!c.specialduty && appFaction !== null && appFaction !== c.fractionId) return notify(p, 'red', 'Streifen', 'Streifen kannst du nur in der App deiner Fraktion erstellen!');
@@ -356,8 +408,8 @@ export async function createStreifenSpecial(p: IvPlayer, name: string, vehicleId
   if (!c || !inStreifenService(c)) return;
   if (!c.specialduty) return notify(p, 'red', 'Streifen', 'Du musst im Spezialdienst sein, um Streifen zu erstellen!');
   if (!name || !name.trim()) return notify(p, 'red', 'Streifen', 'Name ungültig!');
-  if (!(await vehicleUsable(vehicleId, c.fractionId))) return notify(p, 'red', 'Streifen', 'Fahrzeug existiert nicht oder ist eingeparkt!');
-  if (SH.isVehicleInAnyStreifen(vehicleId, c.fractionId)) return notify(p, 'red', 'Streifen', 'Fahrzeug ist bereits in einer Streife!');
+  const vehicleError = await vehicleChoiceError(c, vehicleId);
+  if (vehicleError) return notify(p, 'red', 'Streifen', vehicleError);
   const creatorName = fullName(c);
   const s = SH.createStreife(name.trim(), vehicleId, c.fractionId, creatorName, 'special');
   SH.addStreifenMember(s.id, fullName(c));
@@ -416,6 +468,8 @@ export function ortenStreifen(p: IvPlayer, streifenId: number): void {
   const c = characterOf(p);
   const s = SH.streifenById(streifenId);
   if (!c || !s || !canAccessStreife(c, s)) return;
+  const ride = rideAlongLabel(s.vehicleId);
+  if (ride) return notify(p, 'red', 'Streifen', `Diese Streife hat kein eigenes Fahrzeug (${ride}) – Orten nicht möglich.`);
   const v = vehicleById(s.vehicleId);
   if (!v || !v.exists()) return notify(p, 'red', 'Streifen', 'Fahrzeug ist nicht gespawnt!');
   const pos = v.position();
@@ -445,10 +499,8 @@ export async function updateStreifen(p: IvPlayer, streifenId: number, name: stri
   const s = ownStreife(c, streifenId);
   if (!c || !s) return;
   if (!name || !name.trim()) return notify(p, 'red', 'Streifen', 'Name ungültig!');
-  if (vehicleId !== s.vehicleId) {
-    if (!(await vehicleUsable(vehicleId, c.fractionId))) return notify(p, 'red', 'Streifen', 'Fahrzeug existiert nicht oder ist eingeparkt!');
-    if (SH.isVehicleInAnyStreifen(vehicleId, c.fractionId)) return notify(p, 'red', 'Streifen', 'Fahrzeug ist bereits in einer Streife!');
-  }
+  const vehicleError = await vehicleChoiceError(c, vehicleId, s.vehicleId);
+  if (vehicleError) return notify(p, 'red', 'Streifen', vehicleError);
   const oldVehicleId = s.vehicleId;
   SH.updateStreife(streifenId, name.trim(), vehicleId);
   changed({ kind: 'update', streifenId, removeBlipVehicleIds: [oldVehicleId !== vehicleId ? oldVehicleId : vehicleId] });
@@ -497,15 +549,17 @@ export async function deleteStreifen(p: IvPlayer, streifenId: number): Promise<v
 
 export function registerLaptopStreifen(): void {
   const id = arg.int(0, 2_147_483_647);
+  /** Fahrzeug-ID oder −Fraktion (Mitfahrt) */
+  const vehicle = arg.int(-10, 2_147_483_647);
   const name = arg.str(100);
   onClient('laptop_streifen_load', [] as const, (p) => loadStreifen(p));
   onClient('laptop_streifen_loadFor', [arg.optional(arg.str(32), '')] as const, (p, prefix) => loadStreifenFor(p, prefix));
-  onClient('laptop_streifen_create', [name, id, arg.optional(arg.str(32), '')] as const, (p, n, v, prefix) => createStreifen(p, n, v, prefix));
+  onClient('laptop_streifen_create', [name, vehicle, arg.optional(arg.str(32), '')] as const, (p, n, v, prefix) => createStreifen(p, n, v, prefix));
   onClient('laptop_streifen_addMember', [id, arg.str(100)] as const, (p, s, t) => addMember(p, s, t));
   onClient('laptop_streifen_removeMember', [id, arg.str(100)] as const, (p, s, m) => removeMember(p, s, m));
   onClient('laptop_streifen_orten', [id] as const, (p, s) => ortenStreifen(p, s));
   onClient('laptop_streifen_anforderung', [id] as const, (p, s) => anforderung(p, s));
-  onClient('laptop_streifen_update', [id, name, id] as const, (p, s, n, v) => updateStreifen(p, s, n, v));
+  onClient('laptop_streifen_update', [id, name, vehicle] as const, (p, s, n, v) => updateStreifen(p, s, n, v));
   onClient('laptop_streifen_setStatus', [id, arg.str(32)] as const, (p, s, st) => setStatus(p, s, st));
   onClient('laptop_streifen_delete', [id] as const, (p, s) => deleteStreifen(p, s));
 }

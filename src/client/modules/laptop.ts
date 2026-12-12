@@ -156,6 +156,7 @@ export function initLaptop(): void {
       callComponent('STREIFEN', 'setData', [win, data], true);
     } else if (win === 'vehicles') {
       for (const app of STREIFEN_APPS) callComponent(app, 'setStreifenVehicles', [data], true);
+      callComponent('STREIFEN', 'setVehicles', [data], true); // Auswahlliste „Neue Streife“ (12.12.2026)
     }
   });
   onEvent('laptop_streifen_closeCreateModal', () => {

@@ -242,3 +242,6 @@ body.theme-new .streifen_members_list::-webkit-scrollbar-thumb:hover,
 body.theme-new .streifen_modal_body::-webkit-scrollbar-thumb:hover {
   background: rgba(var(--iv-accent-rgb), 0.7);
 }
+body.theme-new .streifen_member_rank {
+  background: rgba(var(--iv-accent-rgb), 0.35);
+}

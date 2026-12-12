@@ -47,8 +47,8 @@ const fakeDb: Queryable = {
     if (sql.includes('WHERE `id` = ? AND `fractionID` = ? AND `inGarage` = 0')) {
       return vehicles.filter((v) => v.id === params[0] && v.fractionID === params[1] && v.inGarage === 0).map((v) => ({ id: v.id })) as unknown as T[];
     }
-    if (sql.includes('WHERE `fractionID` = ? AND `inGarage` = 0')) {
-      return vehicles.filter((v) => v.fractionID === params[0] && v.inGarage === 0).map((v) => ({ id: v.id, numberPlate: v.numberPlate })) as unknown as T[];
+    if (sql.includes('WHERE cv.`fractionID` = ? AND cv.`inGarage` = 0')) {
+      return vehicles.filter((v) => v.fractionID === params[0] && v.inGarage === 0).map((v) => ({ id: v.id, numberPlate: v.numberPlate, displayName: v.displayName })) as unknown as T[];
     }
     return [];
   },
@@ -171,19 +171,46 @@ describe('Streifen: Laden und Rechte', () => {
         vehicleId: 11,
         fractionID: 2,
         members: [],
+        memberRanks: [],
         status: 'available',
         IsEmergency: false,
         CreatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,7})?[+-]\d\d:\d\d$/),
         createdInSpecial: false,
+        rideAlong: false,
         vehicleName: 'Police Cruiser',
       },
     ]);
-    expect(data(1, 'laptop_streifen_setData', 'vehicles')).toEqual([
-      { id: 11, numberPlate: 'LSPD1' },
-      { id: 12, numberPlate: 'LSPD2' },
-    ]);
+    // 12.12.2026: Auswahlliste mit Modellname, Belegung und Mitfahrt-Optionen (ohne eigene Fraktion)
+    expect(data(1, 'laptop_streifen_setData', 'vehicles')).toEqual({
+      vehicles: [
+        { id: 11, numberPlate: 'LSPD1', name: 'Police Cruiser', inStreife: true },
+        { id: 12, numberPlate: 'LSPD2', name: 'Police Buffalo', inStreife: false },
+      ],
+      rideAlong: [
+        { id: -1, name: 'Mitfahrt bei LSMC' },
+        { id: -3, name: 'Mitfahrt bei FIB' },
+        { id: -6, name: 'Mitfahrt bei GOV' },
+        { id: -7, name: 'Mitfahrt bei ARMY' },
+      ],
+    });
     const vq = queries.find((q) => q.sql.includes('`numberPlate`'))!;
     expect(vq.params).toEqual([2]);
+  });
+
+  it('Mitfahrt (12.12.2026): −Fraktion statt Fahrzeug, mehrfach erlaubt, nicht ortbar; eigene Fraktion abgelehnt', async () => {
+    const s1 = await createLspd('Mit-FIB', -3);
+    expect(s1.vehicleId).toBe(-3);
+    const s2 = await createLspd('Mit-FIB-2', -3);
+    expect(s2.vehicleId).toBe(-3);
+    expect(await createLspd('Mit-SAPD', -2)).toBeUndefined();
+    expect(notes(1)).toContain('Ungültige Mitfahrt-Auswahl!');
+    emitted.length = 0;
+    await call('laptop_streifen_orten', 1, s1.id);
+    expect(notes(1).at(-1)).toBe('Diese Streife hat kein eigenes Fahrzeug (Mitfahrt bei FIB) – Orten nicht möglich.');
+    expect(to(1, 'player_setwaypoint')).toEqual([]);
+    await call('laptop_streifen_load', 1);
+    const list = data(1, 'laptop_streifen_setData', 'streifen');
+    expect(list.find((x: { name: string }) => x.name === 'Mit-FIB')).toMatchObject({ vehicleName: 'Mitfahrt bei FIB', rideAlong: true });
   });
 
   it('loadFor: FIB ab Rang 8 sieht LSPD-Streifen (ohne Fahrzeuge), LSPD Rang 5 keine FIB-Streifen, LSMC nie FIB', async () => {

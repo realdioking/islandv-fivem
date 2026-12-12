@@ -203,6 +203,8 @@ export function registerLaptopSpecial(): void {
   }
   const id = arg.int(0, 2_147_483_647);
   const name = arg.str(100);
+  /** Fahrzeug-ID oder −Fraktion (Mitfahrt, laptop/streifen.ts) */
+  const vehicle = arg.int(-10, 2_147_483_647);
   onClient('laptop_special_homeActive', [], withChar((p, c) => {
     if (specialAccess(c)) p.triggerEvent('laptop_special_setSPECIALOverview', JSON.stringify(specialOverview()));
   }));
@@ -211,8 +213,8 @@ export function registerLaptopSpecial(): void {
   }));
   // Streifen: LoadStreifenSpecial/CreateStreifenSpecial, der Rest wie die zentrale Streifen-App
   onClient('laptop_special_streifenActive', [] as const, (p) => ST.loadStreifenSpecial(p));
-  onClient('laptop_special_streifen_create', [name, id] as const, (p, n, v) => ST.createStreifenSpecial(p, n, v));
-  onClient('laptop_special_streifen_update', [id, name, id] as const, (p, s, n, v) => ST.updateStreifen(p, s, n, v));
+  onClient('laptop_special_streifen_create', [name, vehicle] as const, (p, n, v) => ST.createStreifenSpecial(p, n, v));
+  onClient('laptop_special_streifen_update', [id, name, vehicle] as const, (p, s, n, v) => ST.updateStreifen(p, s, n, v));
   onClient('laptop_special_streifen_delete', [id] as const, (p, s) => ST.deleteStreifen(p, s));
   onClient('laptop_special_streifen_addMember', [id, arg.str(100)] as const, (p, s, t) => ST.addMember(p, s, t));
   onClient('laptop_special_streifen_removeMember', [id, arg.str(100)] as const, (p, s, m) => ST.removeMember(p, s, m));

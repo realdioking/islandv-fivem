@@ -982,3 +982,18 @@
 .streifen_modal_body::-webkit-scrollbar-thumb:hover {
     background: rgba(79, 108, 130, 0.7);
 }
+
+/* 12.12.2026: Hinweis unter der Fahrzeugauswahl, Rang vor dem Mitgliedsnamen */
+.streifen_select_hint {
+    margin-top: 0.5vh;
+    font-size: 1.1vh;
+    color: rgba(255, 255, 255, 0.5);
+}
+.streifen_member_rank {
+    margin-right: 0.6vh;
+    padding: 0.1vh 0.6vh;
+    border-radius: 0.3vh;
+    background: rgba(79, 108, 130, 0.35);
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 1.05vh;
+}
