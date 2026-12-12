@@ -135,6 +135,12 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-026 · Heat je Gang bzw. Zivilist, gespeichert, mit Gebiets-Hinweisen (12.12.2026)
+- Labore, Waffenwerkbank und Dealer sind Gang-Systeme, deshalb sammelt sich Heat bei der Gang; Zivilisten (Weed, eigener Camper) tragen eigene Heat. Gang-Camper zählen zur Gang.
+- Hinweise nennen nie den genauen Ort: ein verschobener Punkt mit Radius, beim Razzia-Hinweis enger. Die Polizei muss weiter ermitteln.
+- Speicherung in `crime_heat`, damit ein Neustart keine Heat löscht (sonst Anreiz, vor Neustarts zu produzieren).
+- Alle Werte zentral in `HEAT`/Konstanten oben in `heat.ts`.
+
 ## ADR-025 · Farming: Faktoren im Code, Skill mit Rücksetzregel (12.12.2026)
 - Tempo (Ernte ×1,5 schneller) und Verarbeitung (×1,5 länger) als zentrale Faktoren in `economy/farming.ts`, nicht als DB-Änderung: Die 175 Feld- und 17 Verarbeiter-Zeilen bleiben, die Faktoren sind an einer Stelle nachvollziehbar und leicht änderbar.
 - Ausnahme Dreck-Preis (V021, mit Backup): Direktverkauf ohne Verarbeiter würde durch schnelleres Ernten +50 % Geld bringen; der Preis wird nur vom alten Wert 5,40 $ geändert.

@@ -670,4 +670,22 @@ const v021: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021];
+/** V022 – Phase 3: Heat für Drogen-/Waffenproduktion (fraction/heat.ts), übersteht Neustarts */
+const v022: Migration = {
+  version: 22,
+  name: 'crime_heat',
+  async up(ctx) {
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`crime_heat\` (
+      \`subject\` VARCHAR(16) NOT NULL,
+      \`heat\` DOUBLE NOT NULL DEFAULT 0,
+      \`x\` DOUBLE NOT NULL DEFAULT 0,
+      \`y\` DOUBLE NOT NULL DEFAULT 0,
+      \`z\` DOUBLE NOT NULL DEFAULT 0,
+      \`level\` TINYINT NOT NULL DEFAULT 0,
+      \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`subject\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022];

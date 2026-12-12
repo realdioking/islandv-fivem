@@ -4,6 +4,7 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Heat für Drogen-/Waffenproduktion: Tipps und Razzia-Hinweise an die Polizei, Bestechung, Standortwechsel, Luftfilter.
 - Farming: Ernten 1,5× schneller, Verarbeiten 1,5× länger (nur online), Dreck 3,60 $, Farming-Skill mit 3 Stufen in der Profil-App.
 - Farming: sichtbare Feldpunkte, farbige Blips je legaler Route, Hinweis beim Betreten illegaler Felder.
 - Funk-HUD: zeigt im Fraktionskanal bis zu 5 Sprecher (Dauerfunk, Leitungssymbol).

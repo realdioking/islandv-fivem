@@ -1,3 +1,4 @@
+import { loadHeat, registerHeat } from './fraction/heat';
 import { registerDatabaseBackup, runBackup } from './core/backup';
 import { loadConfig } from './core/config';
 import { Database, setDb } from './core/db';
@@ -196,6 +197,7 @@ export function registerSystems(): void {
   registerPrison();
   registerPlayerStates();
   registerDrugDealers();
+  registerHeat();
   registerGangwar();
   registerSzenarios();
   registerShopRob();
@@ -252,6 +254,7 @@ async function start(): Promise<void> {
   // Lader (Load/*.cs) – vor den Verbindungen, Spieler brauchen die Daten
   await loadRankRights(db);
   log.info(`Fraktions-Einzelrechte: ${await loadMemberRights(db)} vergeben`);
+  log.info(`Heat: ${await loadHeat(db)} Einträge geladen`);
   await loadAcSettings(db);
   await loadBalance(db);
   await loadItemCatalog(db);

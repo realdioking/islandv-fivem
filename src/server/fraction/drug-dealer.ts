@@ -1,3 +1,4 @@
+import { addHeatFor, bribe, BRIBE_COST, BRIBE_HEAT, HEAT } from './heat';
 import { arg } from '../../shared/validation';
 import { toDbDateTime, parseDbDate } from '../../shared/datetime';
 import { characterOf, characters, type Character } from '../character/character';
@@ -143,7 +144,10 @@ function pressEDealer(p: IvPlayer, c: Character): boolean {
   for (const d of dealers.values()) {
     if (p.distanceTo(d.pos) > RANGE) continue;
     if (canUseDealer(c, d)) {
-      p.triggerEvent('window_show', 'NativeUI', JSON.stringify(dealerMenu(d)));
+      const menu = dealerMenu(d);
+      // Phase 3: Informant bestechen (Heat senken)
+      menu.options.push({ id: 99, title: 'Informant bestechen', description: `$ ${BRIBE_COST}: Die Polizei verliert die Spur (Heat −${BRIBE_HEAT})`, function: 'nativeUI_bribeInformant' });
+      p.triggerEvent('window_show', 'NativeUI', JSON.stringify(menu));
       p.triggerEvent('chat_disable');
     }
     // Bestand: Fraktion 11–40 beendet die E-Kette am Händler; Zivilisten/Staat laufen weiter
@@ -217,6 +221,7 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
   const fromMain = Math.min(sold, c.inv.getItemAmount(itemId));
   if (fromMain > 0) c.inv.takeItem(itemId, fromMain);
   if (sold - fromMain > 0) c.inv.takeBackpackItem(itemId, sold - fromMain);
+  if (sold > 0) addHeatFor(c, HEAT.dealerSalePerItem * sold, d.pos); // Phase 3
   const price = roundMoney(currentPrice(dealerItem) * sold);
   const money = roundMoney(price * o.payoutShare);
   c.handTransaction(`Verkauf von Item ${itemName(itemId)}(${itemId}) bei Dealer ${d.id} für $${money}`, money);
@@ -370,6 +375,14 @@ export function registerDrugDealers(): void {
       ownFractionShare: false,
       doneText: (_n, money) => `Du hast $${money.toFixed(2)} bekommen!`,
     });
+  });
+  onClient('nativeUI_bribeInformant', [], (p) => {
+    const c = characterOf(p);
+    if (!c) return;
+    const d = nearestDealer(p);
+    if (!d || !canUseDealer(c, d)) return;
+    const error = bribe(c);
+    notify(p, error ? 'red' : 'green', 'Informant', error ?? 'Der Informant sorgt dafür, dass die Polizei eine falsche Spur verfolgt.');
   });
   command('/findhint', ({ c }) => {
     if (c) findHint(c);

@@ -57,6 +57,13 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Neuer Charakter und Schönheitsklinik funktionieren wie bisher (Regler schnell ziehen, danach stimmt das Aussehen)
 - [ ] Friseur: Farbe/Frisur wählen und bezahlen – gekauft wird genau die zuletzt gewählte Auswahl
 
+## Drogen/Waffen-Heat
+- [ ] Gang produziert im Labor / bestellt Waffen → `/heat` (Admin) zeigt steigenden Wert für f:<Gang>
+- [ ] Ab 40: SAPD/FIB im Dienst bekommen „Anonymer Tipp“ und ein rotes Gebiet (15 min); außer Dienst nichts
+- [ ] Ab 80: „Razzia-Hinweis“ mit kleinerem Gebiet
+- [ ] Dealer-Menü: „Informant bestechen“ kostet $ 10.000 bar, senkt Heat um 25, zweites Mal erst nach 1 h
+- [ ] Neustart: Heat bleibt erhalten
+
 ## Farming-Tempo und Skill
 - [ ] Orangenbaum: Ernte alle 4 s (vorher 6 s); Wein-Verarbeiter braucht 120 s je Durchlauf, nur solange man online ist
 - [ ] Dreck-Käufer zahlt 3,60 $ je Stück

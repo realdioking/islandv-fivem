@@ -6,6 +6,8 @@ import { onEvent } from '../core/events';
  */
 const RADIUS_MULTIPLIER = 6;
 const zoneBlips = new Map<number, number>();
+/** Heat-Hinweise in eigenem ID-Bereich (Rundmeldungs-Zonen haben kleine IDs) */
+const HEAT_ID_BASE = 1_000_000;
 
 function destroy(id: number): void {
   const blip = zoneBlips.get(id);
@@ -25,6 +27,17 @@ export function initZones(): void {
     SetBlipAlpha(blip, 100);
     SetBlipAsShortRange(blip, false);
     zoneBlips.set(id, blip);
+  });
+  // Phase 3 Heat: Hinweis-Gebiet für SAPD/FIB im Dienst, verschwindet nach Ablauf
+  onEvent('heat_hint', (id: unknown, x: unknown, y: unknown, z: unknown, radius: unknown, seconds: unknown) => {
+    const key = HEAT_ID_BASE + Number(id);
+    if (zoneBlips.has(key)) destroy(key);
+    const blip = AddBlipForRadius(Number(x), Number(y), Number(z), Math.max(50, Math.min(1000, Number(radius))));
+    SetBlipColour(blip, 1);
+    SetBlipAlpha(blip, 90);
+    SetBlipAsShortRange(blip, false);
+    zoneBlips.set(key, blip);
+    setTimeout(() => destroy(key), Math.max(10, Math.min(3600, Number(seconds))) * 1000);
   });
   onEvent('client:removeZoneBlip', (zoneId: unknown) => {
     const id = Number(zoneId);
