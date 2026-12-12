@@ -214,3 +214,7 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Schließen-X in mehreren Fenstern (Garage, Haus, Lager, Tankstelle): sitzt rechts bündig, Symbol mittig, Hover rötlich
 - [ ] Kleidungsmenü, ATM, Firmenverwaltung: keine grellen Vollflächen mehr
 - [ ] Design „Alt“ unverändert
+
+## Ladebildschirm
+- [ ] Beim Verbinden erscheint der Ladebildschirm (Insel bei Nacht), Prozent und Sonne steigen, Tipps wechseln
+- [ ] Nach dem Laden verschwindet er und der Login erscheint

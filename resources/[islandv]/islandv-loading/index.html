@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>IslandV</title>
+<!--
+  IslandV – Ladebildschirm.
+  Idee: Nacht über der Insel; der Ladefortschritt ist ein Sonnenaufgang hinter dem Horizont.
+  Eine Datei, keine externen Abhängigkeiten (kein CDN, keine Schriftarten aus dem Netz).
+  FiveM schickt den Fortschritt per postMessage (loadProgress, startInitFunctionOrder, onDataFileEntry …).
+-->
+<style>
+  :root {
+    --p: 0;                 /* Fortschritt 0–1, setzt das Skript */
+    --accent: #4f8cff;
+    --text: #e9edf2;
+    --muted: rgba(233, 237, 242, 0.55);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #070b16; }
+  body {
+    font-family: 'Segoe UI', 'Inter', 'Roboto', Arial, sans-serif;
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  /* Himmel: Nacht → Morgendämmerung mit dem Fortschritt */
+  .sky { position: absolute; inset: 0; background: linear-gradient(180deg, #060a15 0%, #0b1426 55%, #13203a 100%); }
+  .dawn {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, #0f1b36 0%, #2a3b66 45%, #b9706a 78%, #f0b27a 100%);
+    opacity: calc(var(--p) * 0.85);
+    transition: opacity 1.2s ease;
+  }
+  .stars { position: absolute; inset: 0 0 35% 0; opacity: calc(1 - var(--p) * 0.9); transition: opacity 1.2s ease; }
+  .stars i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; animation: twinkle 4s ease-in-out infinite; }
+  @keyframes twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.9; } }
+
+  /* Sonne: steigt mit dem Fortschritt hinter dem Horizont auf */
+  .sun {
+    position: absolute; left: 50%; bottom: 30%;
+    width: 22vh; height: 22vh; margin-left: -11vh; border-radius: 50%;
+    background: radial-gradient(circle, #ffe2b0 0%, #ffbf7a 45%, rgba(255, 160, 100, 0) 70%);
+    transform: translateY(calc(16vh - var(--p) * 20vh));
+    opacity: calc(0.25 + var(--p) * 0.75);
+    filter: blur(0.3px);
+    transition: transform 1.2s ease, opacity 1.2s ease;
+  }
+  .glow {
+    position: absolute; left: 0; right: 0; bottom: 30%; height: 30vh;
+    background: radial-gradient(ellipse 60% 100% at 50% 100%, rgba(255, 190, 130, 0.35), transparent 70%);
+    opacity: var(--p); transition: opacity 1.2s ease;
+  }
+
+  /* Meer und Insel */
+  .sea { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(180deg, #0b1528 0%, #060a14 100%); overflow: hidden; }
+  .sea::before { /* Spiegelung der Sonne */
+    content: ''; position: absolute; left: 50%; top: 0; width: 18vh; height: 100%; margin-left: -9vh;
+    background: linear-gradient(180deg, rgba(255, 200, 140, 0.45), transparent 75%);
+    opacity: var(--p); filter: blur(6px); transition: opacity 1.2s ease;
+  }
+  .waves { position: absolute; left: 0; top: 0; width: 200%; height: 100%; }
+  .waves path { fill: none; stroke: rgba(160, 190, 255, 0.10); stroke-width: 1.2; }
+  .w1 { animation: drift 26s linear infinite; }
+  .w2 { animation: drift 38s linear infinite reverse; top: 22%; }
+  .w3 { animation: drift 52s linear infinite; top: 48%; }
+  @keyframes drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  .island { position: absolute; right: 12%; bottom: 29.6%; width: 34vh; height: 15vh; }
+  .island path { fill: #04070f; }
+
+  /* Schriftzug */
+  .brand { position: absolute; left: 0; right: 0; top: 24%; text-align: center; }
+  .brand h1 { font-weight: 300; font-size: 7.2vh; letter-spacing: 1.6vh; text-indent: 1.6vh; color: var(--text); }
+  .brand h1 b { font-weight: 600; color: var(--accent); text-shadow: 0 0 3vh rgba(79, 140, 255, 0.45); }
+  .brand p { margin-top: 1.4vh; font-size: 1.5vh; letter-spacing: 0.9vh; text-indent: 0.9vh; text-transform: uppercase; color: var(--muted); }
+  .brand .line { width: 6vh; height: 1px; margin: 2.2vh auto 0; background: rgba(233, 237, 242, 0.25); }
+
+  /* Fußzeile: Status, Tipp, Fortschritt */
+  .foot { position: absolute; left: 5vh; right: 5vh; bottom: 4vh; display: flex; align-items: flex-end; justify-content: space-between; gap: 4vh; }
+  .status { font-size: 1.45vh; color: var(--muted); min-width: 30vh; }
+  .status b { display: block; font-size: 3.2vh; font-weight: 300; color: var(--text); margin-bottom: 0.4vh; font-variant-numeric: tabular-nums; }
+  .tip { max-width: 64vh; text-align: right; font-size: 1.8vh; line-height: 1.5; color: rgba(233, 237, 242, 0.9); transition: opacity 0.6s ease; }
+  .tip small { display: block; font-size: 1.25vh; letter-spacing: 0.35vh; text-transform: uppercase; color: var(--muted); margin-bottom: 0.5vh; }
+  .tip kbd {
+    display: inline-block; min-width: 2.6vh; padding: 0.1vh 0.7vh; margin: 0 0.2vh;
+    border: 1px solid rgba(233, 237, 242, 0.3); border-radius: 0.6vh; background: rgba(255, 255, 255, 0.06);
+    font: 600 1.35vh 'Segoe UI', Arial, sans-serif; text-align: center; color: var(--text);
+  }
+  .bar { position: absolute; left: 0; bottom: 0; height: 2px; width: calc(var(--p) * 100%); background: linear-gradient(90deg, rgba(79, 140, 255, 0.4), #ffd2a0); box-shadow: 0 0 1.2vh rgba(255, 210, 160, 0.6); transition: width 0.8s ease; }
+</style>
+</head>
+<body>
+  <div class="sky"></div>
+  <div class="dawn"></div>
+  <div class="stars" id="stars"></div>
+  <div class="glow"></div>
+  <div class="sun"></div>
+
+  <div class="sea">
+    <svg class="waves w1" viewBox="0 0 2000 100" preserveAspectRatio="none"><path d="M0 20 Q 125 10 250 20 T 500 20 T 750 20 T 1000 20 T 1250 20 T 1500 20 T 1750 20 T 2000 20"/></svg>
+    <svg class="waves w2" viewBox="0 0 2000 100" preserveAspectRatio="none"><path d="M0 20 Q 100 12 200 20 T 400 20 T 600 20 T 800 20 T 1000 20 T 1200 20 T 1400 20 T 1600 20 T 1800 20 T 2000 20"/></svg>
+    <svg class="waves w3" viewBox="0 0 2000 100" preserveAspectRatio="none"><path d="M0 20 Q 160 8 320 20 T 640 20 T 960 20 T 1280 20 T 1600 20 T 1920 20 T 2240 20"/></svg>
+  </div>
+
+  <!-- Insel mit zwei Palmen, nur Silhouette -->
+  <svg class="island" viewBox="0 0 340 150" preserveAspectRatio="xMidYMax meet">
+    <path d="M0 150 C 40 128 90 112 150 110 C 215 108 270 122 340 150 Z"/>
+    <path d="M150 112 C 152 80 158 52 170 28 L 173 29 C 162 54 157 82 156 112 Z"/>
+    <path d="M171 28 C 150 18 128 20 112 32 C 132 26 150 27 168 32 Z"/>
+    <path d="M171 28 C 186 12 208 8 228 16 C 208 16 190 22 174 32 Z"/>
+    <path d="M171 28 C 168 10 176 -2 190 -4 C 180 6 176 16 174 30 Z"/>
+    <path d="M171 29 C 158 34 146 46 142 60 C 152 48 162 40 173 33 Z"/>
+    <path d="M171 29 C 190 30 206 40 214 54 C 200 44 188 38 172 33 Z"/>
+    <path d="M206 116 C 207 96 211 80 219 66 L 221 67 C 214 82 211 98 211 116 Z"/>
+    <path d="M220 66 C 206 60 192 62 182 70 C 196 66 208 67 219 70 Z"/>
+    <path d="M220 66 C 232 56 246 54 258 60 C 246 60 234 64 222 70 Z"/>
+    <path d="M220 67 C 212 72 206 80 204 90 C 210 82 216 76 222 71 Z"/>
+    <path d="M220 67 C 232 70 240 78 243 88 C 236 80 228 75 221 71 Z"/>
+  </svg>
+
+  <div class="brand">
+    <h1>ISLAND<b>V</b></h1>
+    <div class="line"></div>
+    <p>Roleplay</p>
+  </div>
+
+  <div class="foot">
+    <div class="status"><b id="pct">0 %</b><span id="stage">Verbindung wird aufgebaut …</span></div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <div class="bar"></div>
+
+<script>
+  // Sterne einmalig verteilen
+  (function () {
+    var box = document.getElementById('stars');
+    for (var i = 0; i < 90; i++) {
+      var s = document.createElement('i');
+      s.style.left = (Math.random() * 100) + '%';
+      s.style.top = (Math.random() * 100) + '%';
+      s.style.opacity = (0.2 + Math.random() * 0.6).toFixed(2);
+      s.style.animationDelay = (Math.random() * 4).toFixed(2) + 's';
+      if (Math.random() < 0.15) { s.style.width = s.style.height = '3px'; }
+      box.appendChild(s);
+    }
+  })();
+
+  // Tipps (Tasten wie im Spiel voreingestellt, änderbar unter Einstellungen → Tastenbelegung → FiveM)
+  var TIPS = [
+    'Mit <kbd>F2</kbd> holst du dein Smartphone heraus.',
+    '<kbd>I</kbd> öffnet dein Inventar.',
+    'Halte <kbd>X</kbd> und schau eine Person an, um mit ihr zu interagieren.',
+    'Mit <kbd>E</kbd> interagierst du mit Türen, Läden und Automaten.',
+    '<kbd>L</kbd> schließt dein Fahrzeug auf und ab, <kbd>O</kbd> startet den Motor.',
+    'Mit <kbd>Y</kbd> änderst du, wie weit man dich hören kann.',
+    '<kbd>F5</kbd> öffnet die Animationen.',
+    'Das Funkgerät erreichst du mit <kbd>F4</kbd>.',
+    '<kbd>F6</kbd> blendet den Mauszeiger ein und aus.',
+    'Mit <kbd>F9</kbd> blendest du das HUD aus – perfekt für Screenshots.',
+    'Mit <kbd>/design neu</kbd> probierst du die neue Oberfläche aus.',
+    'Alle Tasten kannst du unter Einstellungen → Tastenbelegung → FiveM anpassen.'
+  ];
+  var tipEl = document.getElementById('tip');
+  var order = TIPS.map(function (_, i) { return i; }).sort(function () { return Math.random() - 0.5; });
+  var tipIndex = 0;
+  function showTip() {
+    tipEl.style.opacity = 0;
+    setTimeout(function () {
+      tipEl.innerHTML = '<small>Tipp</small>' + TIPS[order[tipIndex++ % order.length]];
+      tipEl.style.opacity = 1;
+    }, 600);
+  }
+  showTip();
+  setInterval(showTip, 8000);
+
+  // Fortschritt: nur vorwärts, sanft
+  var shown = 0;
+  var pctEl = document.getElementById('pct');
+  var stageEl = document.getElementById('stage');
+  function setProgress(f) {
+    f = Math.max(shown, Math.min(1, Number(f) || 0));
+    shown = f;
+    document.documentElement.style.setProperty('--p', f.toFixed(3));
+    pctEl.textContent = Math.round(f * 100) + ' %';
+  }
+  var STAGES = {
+    INIT_CORE: 'Spiel wird vorbereitet …',
+    INIT_BEFORE_MAP_LOADED: 'Ressourcen werden geladen …',
+    MAP: 'Die Insel wird aufgebaut …',
+    INIT_AFTER_MAP_LOADED: 'Letzte Details …',
+    INIT_SESSION: 'Gleich geht es los …'
+  };
+  var gotMessage = false;
+  window.addEventListener('message', function (e) {
+    var d = e.data || {};
+    gotMessage = true;
+    if (d.eventName === 'loadProgress') setProgress(d.loadFraction);
+    else if (d.eventName === 'startInitFunctionOrder' && STAGES[d.type]) stageEl.textContent = STAGES[d.type];
+    else if (d.eventName === 'startDataFileEntries') stageEl.textContent = 'Spieldaten werden geladen …';
+    else if (d.eventName === 'performMapLoadFunction') stageEl.textContent = 'Die Insel wird aufgebaut …';
+  });
+
+  // Außerhalb von FiveM (Vorschau im Browser): Ablauf vorführen
+  setTimeout(function () {
+    if (gotMessage || window.invokeNative) return;
+    var keys = Object.keys(STAGES), f = 0;
+    var t = setInterval(function () {
+      f = Math.min(1, f + 0.01 + Math.random() * 0.02);
+      setProgress(f);
+      stageEl.textContent = STAGES[keys[Math.min(keys.length - 1, Math.floor(f * keys.length))]];
+      if (f >= 1) clearInterval(t);
+    }, 220);
+  }, 1500);
+</script>
+</body>
+</html>
