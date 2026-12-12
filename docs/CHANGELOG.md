@@ -3,6 +3,20 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 12.12.2026 – Offene Punkte, Monitoring, Migrationen V032–V040
+
+- **Fraktionen:** Alle Fraktionen stellen mit Rang 0 „Rekrut“ ein; Sperre ab Rang 1 (< 3 Tage → 7, Tag 3–7 → 3, danach keine), auch im Darknet (vorher pauschal 7 Tage).
+- **Charaktererstellung:** Speichern vor Weltwechsel; scheitert es, öffnet sich der Creator erneut, „Fertig“ ist wiederholbar.
+- **Fahrzeuge:** Händlergutschrift erst nach gespeichertem Fahrzeug; gemeinsame Sperre je Fahrzeug für Einparken, Abschleppen, Ausparken und Verwahrstelle.
+- **LSMC:** Rangwechsel über die gemeinsame Funktion `changeMemberRank`.
+- **Labor-Aufbruch:** 5–15 % (zufällig) jedes Mitgliederlagers, auch offline (atomar); Beutezugriff 30 min.
+- **Ladenraub:** Laden 2 h gesperrt mit Restzeit-Meldung; serverweit mind. 20 min zwischen Raubstarts (`shoprob.globalGap`).
+- **Client:** Empfänger für `chat_enable`/`chat_disable`, `hud_setFunk`, `player_syncHealth`; neuer Test prüft alle Server→Client-Events.
+- **Monitoring:** `core/monitoring.ts` (Loop-Lag, DB-Latenz, Speicher, Fehlerrate), Discord-Warnungen mit Cooldown (Convar `islandv_webhook_monitoring`, sonst Admin-Webhook), Befehl `/monitor`.
+- **Fraktionsbank:** Tageslimit je Rang (10: 50.000 $, 11: 150.000 $, 12: ohne), Meldung an Leitung ab 25.000 $ – alles einstellbar.
+- **Darknet:** Abzeichen LCN, LSV, FYB, Highroll als SVG.
+- **Migrationen:** V032 Weed-Ertrag, V033 Items 322–376, V034 Szenarien, V035 Händler, V036 Primärschlüssel, V037 utf8mb4, V038 `0000-00-00` → NULL, V039 Fort Zancudo → Army, V040 Index Fraktionskasse.
+
 ## 12.12.2026 – Rekrutenrang und Fraktionssperre
 - **SAMD, SAPD und Army** stellen neue Mitglieder als **Rekrut (Rang 0)** ein. Wer als Rekrut kündigt oder gekündigt wird, bekommt keine Fraktionssperre.
 - Sperre ab Rang 1 nach Zeit seit der Einstellung: **unter 3 Tagen 7 Tage**, **Tag 3 bis 7 drei Tage**, **nach 7 Tagen keine** Sperre.

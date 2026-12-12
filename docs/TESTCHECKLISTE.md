@@ -306,6 +306,23 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] FIB/DOJ/DMV/Gang einladen: weiterhin Rang 1, alte Sperrregel
 - [ ] Support-Laptop → Spieler: „Fraktionssperre bis …“ sichtbar, „Fraktionssperre aufheben“ hebt sie auf (nur mit Recht remfs, in /rechte einstellbar)
 
+## 12. Offene Punkte und Migrationen V032–V040 (12.12.2026)
+
+- [ ] Serverstart: Konsole zeigt V032–V040 ohne FEHLER-Zeilen (Backup vorher angelegt)
+- [ ] FIB/Gang-Einladung: neues Mitglied ist „Rekrut“; Kündigung als Rekrut ohne Sperre, ab Rang 1 gestaffelt
+- [ ] Darknet-Kick nach 5 Tagen → 3 Tage Sperre; Darknet-Logos sichtbar
+- [ ] Charaktererstellung bis „Fertig“ normal durchlaufen
+- [ ] Fahrzeug parallel einparken und abschleppen lassen → Meldung „passiert gerade schon etwas“
+- [ ] Labor aufbrechen: Beute 5–15 %, auch aus Lagern von Offline-Mitgliedern; nach 30 min kein Zugriff mehr
+- [ ] Zwei Läden kurz hintereinander überfallen → zweiter Raub mit Restzeit abgelehnt
+- [ ] Fraktion: Chat-Sperre während Eingabefenster (chat_disable) und Freigabe danach
+- [ ] `/monitor` als Admin; Discord-Warnung bei hohem Lag (optional)
+- [ ] Fraktionsbank: Rang 10 hebt über 50.000 $/Tag ab → abgelehnt mit Restlimit; Leitung bekommt Meldung ab 25.000 $
+- [ ] Items 322–376 im Inventar sichtbar (Beamtenwaffen beim Einpacken)
+- [ ] Szenarien Humane Labs, Staatsbank, Fleeca: Startpunkte und Lager erreichbar, Meldung an Staat
+- [ ] Weed: Erntemenge nach Neustart unverändert
+- [ ] Fort Zancudo: Army-Fahrzeuge landen nach Kauf in „Fort Zancudo Garage Fraktion“
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt
