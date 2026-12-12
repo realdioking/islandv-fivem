@@ -50,6 +50,7 @@ import { registerLaptopRundmeldung } from './laptop/rundmeldung';
 import { registerLaptopEmail } from './laptop/email';
 import { registerLaptopSupport } from './laptop/support';
 import { registerLaptopGifts } from './laptop/gifts';
+import { registerRedeem } from './economy/redeem';
 import { registerLaptopVehicles } from './laptop/vehicles';
 import { registerLaptopCompany } from './laptop/company';
 import { registerLaptopDarknet } from './laptop/darknet';
@@ -154,6 +155,7 @@ async function start(): Promise<void> {
   registerLaptopEmail();
   registerLaptopSupport();
   registerLaptopGifts();
+  registerRedeem();
   registerLaptopVehicles();
   registerLaptopCompany();
   registerLaptopDarknet();

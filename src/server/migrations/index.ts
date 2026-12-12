@@ -315,4 +315,28 @@ const v010: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010];
+/**
+ * V011 (BUG-96, ECO-09): `redeem_redemptions.character_name` ist im Dump FLOAT, RedeemHandler schreibt den Namen.
+ * Im strikten Modus scheitert jedes Einlösen. Wie V009 nur umstellen, wenn die Spalte leer ist (sonst Freigabe).
+ */
+const v011: Migration = {
+  version: 11,
+  name: 'redeem_redemptions_name',
+  async up(ctx) {
+    if (!(await ctx.tableExists('redeem_redemptions'))) return;
+    const r = await ctx.db.query<{ t: string }>(
+      "SELECT DATA_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'redeem_redemptions' AND COLUMN_NAME = 'character_name' LIMIT 1",
+    );
+    const type = String(r[0]?.t ?? '').toLowerCase();
+    if (!['float', 'double', 'decimal', 'int', 'datetime'].includes(type)) return;
+    const filled = await ctx.db.query<{ n: number }>('SELECT COUNT(`character_name`) AS n FROM `redeem_redemptions`');
+    const n = Number(filled[0]?.n ?? 0);
+    if (n > 0 && !ctx.allowStructural) {
+      throw new Error(`redeem_redemptions.character_name enthält ${n} Werte. Backup erstellen und mit islandv_migrate_structural=true erneut starten.`);
+    }
+    await ctx.db.execute('ALTER TABLE `redeem_redemptions` MODIFY COLUMN `character_name` VARCHAR(255) NULL DEFAULT NULL');
+    ctx.log(`Spalte redeem_redemptions.character_name von ${type} auf VARCHAR(255) umgestellt`);
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011];
