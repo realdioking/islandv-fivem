@@ -468,6 +468,8 @@ export class Character {
 
   /** Positionslogik aus saveStats: in Interiors/Tests/Fights wird die Position nicht gespeichert. */
   positionToSave(): (Vec3 & { withVitals: boolean }) | null {
+    // Audit 12.12.2026: vor dem Setzen der gespeicherten Position (setStats) stünde hier der Login-Strand
+    if (!this.spawned) return null;
     if (this.inInterior || this.inBasement || this.inStorageId > 0 || this.inHouseId > 0 || this.inBusinessTower) return null;
     if (this.inVehicleTest || this.fracFight || this.inCamper) return null;
     let p: Vec3;
@@ -518,7 +520,10 @@ export class Character {
   }
 
   /** setStats: Gesundheit/Rüstung/Position nach dem Spawn setzen. */
+  /** false zwischen Laden und setStats (lifecycle setzt es beim Login zurück) */
+  spawned = true;
   setStats(): void {
+    this.spawned = true;
     this.player.setHealth(this.health);
     this.player.armor = this.armor;
     this.player.position = { x: this.x, y: this.y, z: this.z + 0.76 };

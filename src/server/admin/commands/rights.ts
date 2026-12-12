@@ -39,6 +39,9 @@ export function registerRightsCommands(): void {
     const newLevel = tryInt(usernameMode ? check[2] : check[3]);
     if (newLevel === null) return;
     if (newLevel >= 7 && myLevel < 8) return notify(p, 'red', 'Fehler', 'Nur die Projektleitung kann Level 7+ vergeben.');
+    // Audit 12.12.2026: nie negativ und (außer Projektleitung) nur unter den eigenen Rang
+    if (newLevel < 0) return notify(p, 'red', 'Fehler', 'Ungültiges Level.');
+    if (myLevel < 8 && newLevel >= myLevel) return notify(p, 'red', 'Fehler', 'Du kannst nur Ränge unter deinem eigenen vergeben.');
 
     const isInTeam = newLevel >= 1 ? 1 : 0;
     const rankName = adminLevelName(newLevel);

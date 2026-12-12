@@ -14,6 +14,7 @@ import {
   sendToCheckpointPrison,
 } from '../jail';
 import { logAdmin } from '../log';
+import { canTarget, TARGET_DENIED } from '../target';
 import { can, defineRights } from '../../core/rights';
 
 export const JAIL_RIGHTS = defineRights('Knast', {
@@ -96,6 +97,8 @@ export function registerJailCommands(): void {
 export async function adminJailAction(p: IvPlayer, target: JailTarget, minutes: number, reason: string): Promise<void> {
   const admin = characterOf(p);
   if (!admin) return;
+  // Audit 12.12.2026: wie Kick/Bann nur gegen niedrigere Ränge
+  if (!(await canTarget(p, target.accountId))) return notify(p, 'red', 'Admin Knast', TARGET_DENIED);
   await sendToAdminJail(target, minutes, reason);
   if (!target.online) notify(p, 'green', 'Admin Knast', `${target.displayName} wurde für ${minutes} Minuten Admin-gejailt (Offline). Beim nächsten Login spawnt er im Jail.`);
   notify(p, 'green', 'Admin Knast', `${target.displayName} wurde für ${minutes} Minuten in den Admin Knast geschickt!`);
@@ -111,6 +114,7 @@ export async function checkpointJailAction(p: IvPlayer, target: JailTarget, coun
   if (!Number.isInteger(count) || count < 1 || count > max) return notify(p, 'red', 'Fehler', `Ungültige Checkpoint-Anzahl (1-${max})!`), 'Anzahl';
   if (target.online && (target.online.adminJail || target.online.cpjail)) return notify(p, 'red', 'Fehler', 'Der Spieler ist bereits im Admin- oder Checkpoint-Jail!'), 'bereits';
   if (target.accountId <= 0) return notify(p, 'red', 'Fehler', NOT_FOUND), 'nicht gefunden';
+  if (!(await canTarget(p, target.accountId))) return notify(p, 'red', 'Checkpoint Prison', TARGET_DENIED), 'Rang';
   await sendToCheckpointPrison(target, count, reason);
   const adminName = rpName(admin);
   if (!target.online) notify(p, 'green', 'Checkpoint Prison', `${target.displayName} wurde für ${count} Checkpoints in das Checkpoint Prison geschickt (Offline). Beim nächsten Login spawnt er dort.`);

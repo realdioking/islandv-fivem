@@ -131,6 +131,14 @@ describe('Character.statsUpdate (saveStats)', () => {
     c.lastKnownPosition = { x: 11, y: 12, z: 13 };
     expect(c.statsUpdate()[2]!.params.slice(0, 3)).toEqual([11, 12, 13]);
   });
+  it('vor setStats keine Position speichern (Audit 12.12.2026: Login-Strand)', () => {
+    const c = new Character(fakePlayer().p, 7, 5);
+    c.spawned = false;
+    c.lastKnownPosition = { x: 11, y: 12, z: 13 };
+    expect(c.positionToSave()).toBeNull();
+    c.spawned = true; // setStats setzt das Flag
+    expect(c.positionToSave()).not.toBeNull();
+  });
 });
 
 describe('Geldbuchungen', () => {

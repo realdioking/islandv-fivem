@@ -37,6 +37,7 @@ async function loadCharacter(p: IvPlayer, charId: number): Promise<Character | n
   await c.inv.load(db());
   // Während des Ladens getrennt → keinen verwaisten Charakter anlegen.
   if (!isConnected(p) || p.accountId !== accId) return null;
+  c.spawned = false; // Audit 12.12.2026: bis setStats keine Position speichern (sonst Login-Strand)
   characters.set(accId, c);
 
   p.data.set('accID', accId);

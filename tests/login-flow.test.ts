@@ -170,6 +170,7 @@ describe('Login-Ablauf', () => {
   });
 
   it('Disconnect speichert und entfernt den Charakter', async () => {
+    await sleep(300); // Audit 12.12.2026: Position wird erst nach setStats (250 ms) gespeichert
     executed.length = 0;
     await fire('playerDropped', 2);
     await sleep(20);

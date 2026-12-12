@@ -74,6 +74,16 @@ export function toggleAduty(p: IvPlayer): void {
     return;
   }
 
+  // Audit 12.12.2026: Noclip, Unsichtbarkeit und Spy enden mit dem Admindienst (live sonst nicht mehr abschaltbar)
+  if (c.noClip) {
+    c.noClip = false;
+    p.triggerEvent('switch_noclip_state', false);
+  }
+  if (c.invisible) {
+    c.invisible = false;
+    p.setShared('invisible', false);
+  }
+  if (p.getShared('spy') === true) p.setShared('spy', false);
   setClothes(p, 1, 0, 0);
   p.setHealth(c.health);
   p.armor = c.armor;

@@ -170,7 +170,13 @@ export async function detect(c: Character, detector: string, severity: Severity,
   }
   if (!confirmed) return false;
   windows.delete(c.accountId);
-  await sanction(c, k, w, now);
+  // Audit 12.12.2026: Aufrufer rufen detect per void auf – Fehler der Sanktion hier abfangen statt unbehandelt
+  try {
+    await sanction(c, k, w, now);
+  } catch (e) {
+    log.error(`Anti-Cheat-Sanktion für Acc ${c.accountId} fehlgeschlagen`, e);
+    notifyTeam('Anti-Cheat', `Sanktion für ${c.fullName} (Acc ${c.accountId}) fehlgeschlagen – bitte manuell prüfen!`, { onlyToggleChat: false, color: 'red' });
+  }
   return true;
 }
 

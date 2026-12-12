@@ -66,8 +66,12 @@ export function createEvent(host: Character, name: string): string | null {
   return null;
 }
 
+/** Audit 12.12.2026: Gewahrsam/Tod – solche Spieler holt ein Event-Teleport nicht heraus */
+const restrained = (c: Character) => c.dead || c.cuffed || c.policeCuffed || c.inPrison || c.adminJail || c.cpjail;
+
 export function join(c: Character): string | null {
   if (!current) return 'Gerade läuft kein Event.';
+  if (restrained(c)) return 'Du kannst dich gerade nicht anmelden.';
   if (current.participants.has(c.characterId)) return 'Du bist bereits angemeldet.';
   if (!current.open) return 'Die Anmeldung ist geschlossen.';
   current.participants.set(c.characterId, { characterId: c.characterId, name: nameOf(c), points: 0 });
@@ -96,7 +100,7 @@ export function teleportAll(): number {
   let n = 0;
   for (const part of current.participants.values()) {
     const c = online(part.characterId);
-    if (!c) continue;
+    if (!c || restrained(c)) continue;
     if (!part.back) part.back = { pos: c.player.position, dimension: c.player.dimension };
     c.player.dimension = current.dimension;
     c.player.position = current.meet;

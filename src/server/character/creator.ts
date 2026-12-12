@@ -75,6 +75,8 @@ function onEdit<S extends readonly ArgSpec<unknown>[]>(name: string, specs: S, f
     const mode = editMode(p);
     if (!c || !mode) return;
     if (mode === 'barber') return barberSink?.(name, p, c, args as unknown[]);
+    // Audit 12.12.2026: in der Klinik sendet der Client keine Einzelwerte (nur createChar_sendNewData) – sonst gratis Aussehen/Kleidung
+    if (mode === 'surgery') return;
     fn(p, c, ...(args as unknown[]));
   });
 }
@@ -345,6 +347,7 @@ export function registerCharacterCreator(): void {
       await fractionBankTransaction(SURGERY_FRACTION_ID, price * 0.1).catch((e) => log.error('Fraktionsanteil der Operation nicht gebucht', e));
       c.skin = applyCreatorPayload(c.skin, { appearance, face, parents, marks, makeup, age } as CreatorPayload);
       await saveAppearance(db(), c.characterId, c.skin).catch((e) => log.error(`Aussehen von Charakter ${c.characterId} nicht gespeichert`, e));
+      c.editReturn = null; // Audit 12.12.2026: sonst speicherte jede Sicherung den Klinikausgang ohne Leben/Weste
       p.dimension = 0;
       p.position = CLINIC_EXIT;
       applySkin(p, c);
@@ -363,6 +366,8 @@ export function registerCharacterCreator(): void {
   onClient('character_setskin', [], (p) => {
     const c = characterOf(p);
     if (!c) return;
+    // Audit 12.12.2026: Zombie, Häftling und Admin-/Spy-Kleidung nicht per Client-Event zurücksetzen
+    if (c.isZombie || c.inPrison || c.aduty || c.invisible) return;
     // Friseur abgebrochen (Barber.vue schließt mit character_setskin): Auswahl verwerfen
     if (editMode(p) === 'barber') {
       barberSink?.('cancel', p, c, []);
@@ -377,6 +382,7 @@ export function registerCharacterCreator(): void {
     if (!target || !c) return;
     // Bestand: ohne Prüfung. Genutzt vom Tattoostudio für den Kunden in der Nähe.
     if (target.dimension !== p.dimension || target.distanceTo(p.position) > 15) return;
+    if (c.isZombie || c.inPrison || c.aduty || c.invisible) return; // Audit 12.12.2026
     applySkin(target, c);
   });
 }
