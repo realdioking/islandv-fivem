@@ -48,12 +48,12 @@ export function registerHelicam(): void {
   });
 
   const n = arg.num(-100_000, 100_000);
-  onClient('helicamSpotlightSync', [n, n, n, arg.num(-1, 1), arg.num(-1, 1), arg.num(-1, 1)] as const, (p, x, y, z, dx, dy, dz) => {
+  onClient('helicamSpotlightSync', [n, n, n, arg.num(-1, 1), arg.num(-1, 1), arg.num(-1, 1), arg.optional(arg.num(0, 1000), 100)] as const, (p, x, y, z, dx, dy, dz, len) => {
     if (!inHelicamVehicle(p)) return;
     for (const o of characters.values()) {
       if (o.player === p || !o.loaded) continue;
       if (o.player.distanceTo({ x, y, z }) > SPOTLIGHT_RANGE) continue;
-      o.player.triggerEvent('helicamSpotlightAt', x, y, z, dx, dy, dz);
+      o.player.triggerEvent('helicamSpotlightAt', x, y, z, dx, dy, dz, len);
     }
   });
 

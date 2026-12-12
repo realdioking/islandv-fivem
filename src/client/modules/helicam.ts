@@ -20,8 +20,17 @@ const TOGGLE_LOCK_ON = 22;
 const SCAN_KEY = 33;
 const SCAN_DURATION_MS = 10_000;
 const SPOTLIGHT_SYNC_MS = 100;
-/** Suchscheinwerfer (Betreiberwunsch 12.12.2026: schmaler, heller, mehr Reichweite; Bestand 55/10/1/9/2) */
-const SPOT = { distance: 400, brightness: 30, hardness: 4, radius: 4.5, falloff: 1 };
+/**
+ * Suchscheinwerfer (Betreiberwunsch 12.12.2026, Bestand: feste Werte 55/10/1/9/2): Reichweite endet kurz hinter dem Ziel,
+ * der Kegel wird mit der Entfernung enger, sodass der Lichtfleck am Ziel etwa gleich groß bleibt (Radius SPOT_SPOT_M).
+ */
+const SPOT_SPOT_M = 2.5;
+const SPOT_BEYOND_M = 15;
+export function spotParams(len: number): { distance: number; brightness: number; hardness: number; radius: number; falloff: number } {
+  const l = Math.max(1, len);
+  const angle = (Math.atan(SPOT_SPOT_M / l) * 180) / Math.PI;
+  return { distance: Math.min(600, l + SPOT_BEYOND_M), brightness: 10, hardness: 4, radius: Math.min(9, Math.max(0.6, angle)), falloff: 1 };
+}
 
 type Target = { type: 'vehicle' | 'player'; entity: number; serverId?: number };
 type Scanned = { unknown: true } | { firstname: string; lastname: string; birthDate: string } | { displayName: string; plate: string };
@@ -37,7 +46,7 @@ let scanInProgress = false;
 let scanStart = 0;
 let spotlightOn = false;
 let lastSpotlightSync = 0;
-let remoteSpotlight: { x: number; y: number; z: number; dx: number; dy: number; dz: number; ts: number } | null = null;
+let remoteSpotlight: { x: number; y: number; z: number; dx: number; dy: number; dz: number; len: number; ts: number } | null = null;
 let releaseCooldownFrames = 0;
 let tick = 0;
 
@@ -160,11 +169,12 @@ function drawSpotlight(): void {
   dx /= len;
   dy /= len;
   dz /= len;
-  DrawSpotLight(px!, py!, pz!, dx, dy, dz, 255, 255, 255, SPOT.distance, SPOT.brightness, SPOT.hardness, SPOT.radius, SPOT.falloff);
+  const sp = spotParams(len);
+  DrawSpotLight(px!, py!, pz!, dx, dy, dz, 255, 255, 255, sp.distance, sp.brightness, sp.hardness, sp.radius, sp.falloff);
   const now = GetGameTimer();
   if (now - lastSpotlightSync >= SPOTLIGHT_SYNC_MS) {
     lastSpotlightSync = now;
-    callRemote('helicamSpotlightSync', px, py, pz, dx, dy, dz);
+    callRemote('helicamSpotlightSync', px, py, pz, dx, dy, dz, len);
   }
 }
 
@@ -311,12 +321,13 @@ export function initHelicam(): void {
   onEvent('helicamCharacterData', (firstname: string, lastname: string, birthDate: string, masked: boolean) => {
     scanned = masked ? { unknown: true } : { firstname: firstname || '', lastname: lastname || '', birthDate: birthDate || '' };
   });
-  onEvent('helicamSpotlightAt', (x: number, y: number, z: number, dx: number, dy: number, dz: number) => {
-    remoteSpotlight = { x, y, z, dx, dy, dz, ts: GetGameTimer() };
+  onEvent('helicamSpotlightAt', (x: number, y: number, z: number, dx: number, dy: number, dz: number, len: number) => {
+    remoteSpotlight = { x, y, z, dx, dy, dz, len: Number(len) || 100, ts: GetGameTimer() };
   });
   setTick(() => {
     if (!remoteSpotlight || GetGameTimer() - remoteSpotlight.ts >= 150) return;
     const s = remoteSpotlight;
-    DrawSpotLight(s.x, s.y, s.z, s.dx, s.dy, s.dz, 255, 255, 255, SPOT.distance, SPOT.brightness, SPOT.hardness, SPOT.radius, SPOT.falloff);
+    const sp = spotParams(s.len);
+    DrawSpotLight(s.x, s.y, s.z, s.dx, s.dy, s.dz, 255, 255, 255, sp.distance, sp.brightness, sp.hardness, sp.radius, sp.falloff);
   });
 }

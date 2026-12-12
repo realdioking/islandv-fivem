@@ -275,6 +275,7 @@ describe('Helikamera', () => {
     coords.set(5, [5000, 0, 0]);
     await call('helicamSpotlightSync', 1, 0, 0, 50, 0, 0, -1);
     expect(to(2, 'helicamSpotlightAt')).toHaveLength(1);
+    expect(to(2, 'helicamSpotlightAt')[0]!.args.at(-1)).toBe(100); // Entfernung (ohne Angabe: 100)
     expect(to(5, 'helicamSpotlightAt')).toHaveLength(0);
     expect(to(1, 'helicamSpotlightAt')).toHaveLength(0);
     inVeh.delete(1);
