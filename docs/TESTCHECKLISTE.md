@@ -11,6 +11,8 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 ### Verbinden und Login
 - [ ] Ladebildschirm beim Verbinden (Insel bei Nacht), Prozent und Sonne steigen, Tipps wechseln; danach erscheint der Login
 - [ ] Erster Login eines Altkontos: Passwort funktioniert, danach weiter mit demselben Passwort
+- [ ] Mit Discord offen verbinden: Login-Feld zeigt automatisch den Kontonamen, der zur Discord-ID gehört (z. B. realdioji); ohne Discord wie bisher über die Lizenz
+- [ ] Login mit realdioji und dem neu gesetzten Passwort klappt; danach Passwort ändern
 - [ ] Hoher Ping: Meldung „Deine Verbindung ist gerade zu langsam“ statt stillem Abbruch
 
 ### Betrieb und Datenbank

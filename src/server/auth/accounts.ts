@@ -32,6 +32,29 @@ export async function findAccountByLicense(q: Queryable, license: string): Promi
   return rows[0] ?? null;
 }
 
+/** Discord-IDs sind Snowflakes (17–20 Ziffern); `account.discordID` ist BIGINT NOT NULL, 0 = nicht verknüpft. */
+const DISCORD_ID = /^\d{17,20}$/;
+export const isDiscordId = (v: string | undefined | null): v is string => !!v && DISCORD_ID.test(v);
+
+/**
+ * Konto zur Discord-ID (Betreiberwunsch 12.12.2026: Login-Name beim Verbinden vorbelegen). Nur bei genau einem
+ * Treffer – bei mehreren Konten mit derselben ID wird nichts vorbelegt.
+ */
+export async function findAccountByDiscord(q: Queryable, discordId: string): Promise<AccountRow | null> {
+  if (!isDiscordId(discordId)) return null;
+  const rows = await q.query<AccountRow & Record<string, unknown>>(`SELECT ${ACCOUNT_COLUMNS} FROM \`account\` WHERE \`discordID\` = ? LIMIT 2`, [discordId]);
+  return rows.length === 1 ? rows[0]! : null;
+}
+
+/** Discord-ID nach erfolgreichem Login übernehmen, wenn das Konto noch keine hat und kein anderes Konto sie trägt. */
+export async function bindDiscord(q: Queryable, accountId: number, discordId: string): Promise<boolean> {
+  if (!isDiscordId(discordId)) return false;
+  const used = await q.query<{ id: number }>('SELECT `id` FROM `account` WHERE `discordID` = ? AND `id` <> ? LIMIT 1', [discordId, accountId]);
+  if (used.length) return false;
+  const r = await q.execute('UPDATE `account` SET `discordID` = ? WHERE `id` = ? AND `discordID` = 0', [discordId, accountId]);
+  return r.affectedRows === 1;
+}
+
 /** Ersatz für insertSocialClub/insertSocialClubID: Account beim ersten FiveM-Login an die Rockstar-Lizenz binden. */
 export async function bindLicense(q: Queryable, accountId: number, license: string): Promise<boolean> {
   const r = await q.execute('UPDATE `account` SET `fivem_license` = ?, `fivem_linked_at` = NOW() WHERE `id` = ? AND `fivem_license` IS NULL', [license, accountId]);

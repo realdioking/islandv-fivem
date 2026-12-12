@@ -15,9 +15,11 @@ import { loadRoles } from '../core/rights';
 import { isConnected, players, type IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import {
+  bindDiscord,
   bindLicense,
   characterBelongsToAccount,
   evaluateBan,
+  findAccountByDiscord,
   findAccountByLicense,
   findAccountByUsername,
   loadCharacterList,
@@ -52,8 +54,12 @@ function clearLoginTimer(p: IvPlayer): void {
 async function showLoginScreen(p: IvPlayer): Promise<void> {
   p.setShared('finger_id', p.id);
   let prefill = '';
-  const license = primaryLicense(p.identifiers());
-  if (license) prefill = (await findAccountByLicense(db(), license))?.username ?? '';
+  // Vorbelegung: zuerst über die Discord-ID (account.discordID), sonst über die Rockstar-Lizenz. Nur der Name –
+  // das Passwort bleibt Pflicht.
+  const ids = p.identifiers();
+  if (ids.discord) prefill = (await findAccountByDiscord(db(), ids.discord))?.username ?? '';
+  const license = primaryLicense(ids);
+  if (!prefill && license) prefill = (await findAccountByLicense(db(), license))?.username ?? '';
   p.data.set('loginPrefill', prefill);
 
   p.triggerEvent('window_show', 'Login', prefill);
@@ -189,6 +195,8 @@ async function attemptLogin(p: IvPlayer, username: string, passwordHash: string,
   // SEC-09: SHA1-Althash ablösen – vorhandenen scrypt-Hash behalten, sonst neu erzeugen
   if (pw.needsUpgrade) await storeNewPasswordHash(q, account.id, account.password_v2 ?? (await hashPassword(passwordHash)));
   await recordIdentifiers(q, account.id, p.identifiers().all, p.tokens()).catch((e) => log.error('Identifier konnten nicht gespeichert werden', e));
+  const discordId = p.identifiers().discord;
+  if (discordId) await bindDiscord(q, account.id, discordId).catch((e) => log.error('Discord-ID konnte nicht gespeichert werden', e));
 
   clearLoginTimer(p);
   p.accountId = account.id;

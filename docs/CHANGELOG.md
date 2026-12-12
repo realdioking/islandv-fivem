@@ -4,6 +4,7 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Login: Der Kontoname wird beim Verbinden über deine Discord-ID vorbelegt.
 - Farming von Punkt zu Punkt statt Dauerernte mit Fortschrittsbalken; Blipfarbe passend zum Produkt; illegale Orte ohne Blip; Dreck ohne Skill; Hinweis beim Betreten eines Feldes.
 - Handy → Einstellungen: Blip-Kategorien ein- und ausblenden.
 - Notrufe im Tablet: Anrufer direkt anrufen.
