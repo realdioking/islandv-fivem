@@ -181,6 +181,8 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | – | FRA-05 im Spiel (Leitstelle mit zwei Spielern, Blips auf der Karte, Helikamera im Polizei-Heli, Zivildienst) | **nicht ausgeführt** |
 | 12.12.2026 | FRA-04: 8 Tests (Zellen laden, Haftzeit aus der Akte, Einsperren nur Staat/Zellentür/gefesselt/in der Nähe, Zeit, Kosten, Fraktionsanteile, Akte gelöscht, Knast-Handy, Fingerabdruck, Kleidung, ohne Haftzeit, Haftzeit-Zähler, Entlassung im und außerhalb des Gefängnisses), verify 588 grün, test:sql 1009/0. Serverneustart verschoben (Spieler eingeloggt). | bestanden |
 | – | FRA-04 im Spiel (Festnehmen, zur Zelle bringen, Einsperren, Haftzeit ablaufen lassen) | **nicht ausgeführt** |
+| 12.12.2026 | UX-01 Fenster per Taste schließen (4 Client-Tests) und Zeitgeber Hunger/Durst, E-Mails, Training (5 Tests), verify 597 grün, test:sql 1012/0, build:ui fertig. Serverneustart verschoben (Spieler eingeloggt). | bestanden |
+| – | UX-01 im Spiel (I/F2/F3/F4/F5 schließen, ESC/Backspace in mehreren Fenstern, Tippen in Textfeldern) und Hunger/Durst-Anzeige | **nicht ausgeführt** |
 | 12.12.2026 | FRA-01: 9 Tests (Laden, Dienst nur nach Menü am Spind, Suspendierung/Leitstellen-Freigabe, Spezialdienst trägt aus Streifen aus, Ausrüstungsliste/Preis aus DB, Gang ohne Dienst, Lagerausbau-Kosten, Fraktionsbank, Streifen/Einsätze). Gesamtlauf, SQL-Prüfung 777. Serverstart: 13 Fraktionen, 72 Ausrüstung, 9 Basen, 20 Interaktionen, 12 Banken | 391/391, SQL 0 Fehler |
 | – | FRA-01 im Spiel (Dienst am Spind, Basis betreten, Fraktionsbank) | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |

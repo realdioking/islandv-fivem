@@ -65,7 +65,34 @@ function pressNumpad(n: number): void {
   }
 }
 
+/**
+ * Schließen der Fenster, die mit derselben Taste geöffnet werden (I, F2, F3, F4, F5) – wie im Bestand inkl. Stop-Signal
+ * an den Server. Auch von der Oberfläche genutzt (ESC/Backspace/Öffnungstaste bei offenem Mauszeiger, Window.vue).
+ */
+const STOP_EVENT: Record<string, string | undefined> = { Smartphone: 'press_f2_stop', Laptop: 'press_f3_stop', Funk: 'press_f4_stop' };
+export const TOGGLE_WINDOWS = ['Inventory', 'Smartphone', 'Laptop', 'Funk', 'Animation'] as const;
+export function closeToggleWindow(name: string): boolean {
+  if (windows.window !== name || !(TOGGLE_WINDOWS as readonly string[]).includes(name)) return false;
+  windows.window = '';
+  callComponent(name, 'dismiss');
+  setCursor(false);
+  const stop = STOP_EVENT[name];
+  if (stop) callRemote(stop);
+  return true;
+}
+
 export function initKeybinds(): void {
+  // Oberfläche: Fenster per Taste schließen (Window.vue → window_keyClose)
+  onEvent('window_keyClose', (name: unknown) => {
+    if (typeof name === 'string') closeToggleWindow(name);
+  });
+
+  // Backspace – offenes Fenster schließen, wenn der Mauszeiger aus ist (F6); mit Mauszeiger übernimmt Window.vue
+  bindKey('close_window', 'Fenster schließen', 'BACK', () => {
+    if (player.chat || windows.window === '') return;
+    if (!closeToggleWindow(windows.window)) callComponent('Windows', 'keyClose', [], true);
+  });
+
   // B – Zeigen
   let showFinger = false;
   bindKey(
@@ -146,11 +173,7 @@ export function initKeybinds(): void {
     if (blocked() || player.itemUse) return;
     if (windows.window === '') {
       if (!pressed.has('press_i') && !windows.progressbar) callRemote('press_i');
-    } else if (windows.window === 'Inventory') {
-      callComponent('Inventory', 'dismiss');
-      windows.window = '';
-      setCursor(false);
-    }
+    } else if (windows.window === 'Inventory') closeToggleWindow('Inventory');
   });
 
   // J – im Fahrzeug Sirenenton, zu Fuß Helm
@@ -280,12 +303,7 @@ export function initKeybinds(): void {
         pressed.add('press_f2');
         callRemote('press_f2');
       }
-    } else if (windows.window === 'Smartphone') {
-      windows.window = '';
-      callComponent('Smartphone', 'dismiss');
-      setCursor(false);
-      callRemote('press_f2_stop');
-    }
+    } else if (windows.window === 'Smartphone') closeToggleWindow('Smartphone');
     cooldown('press_f2');
   });
 
@@ -299,12 +317,7 @@ export function initKeybinds(): void {
         pressed.add('press_f3');
         callRemote('press_f3');
       }
-    } else if (windows.window === 'Laptop') {
-      windows.window = '';
-      callComponent('Laptop', 'dismiss');
-      setCursor(false);
-      callRemote('press_f3_stop');
-    }
+    } else if (windows.window === 'Laptop') closeToggleWindow('Laptop');
     cooldown('press_f3');
   });
 
@@ -319,12 +332,7 @@ export function initKeybinds(): void {
         pressed.add('press_f4');
         callRemote('press_f4');
       }
-    } else if (windows.window === 'Funk') {
-      callComponent('Funk', 'dismiss');
-      windows.window = '';
-      setCursor(false);
-      callRemote('press_f4_stop');
-    }
+    } else if (windows.window === 'Funk') closeToggleWindow('Funk');
     cooldown('press_f4');
   });
 
@@ -335,11 +343,7 @@ export function initKeybinds(): void {
     if (windows.window === '') {
       pressed.add('press_f5');
       callRemote('press_f5');
-    } else if (windows.window === 'Animation') {
-      callComponent('Animation', 'dismiss');
-      windows.window = '';
-      setCursor(false);
-    }
+    } else if (windows.window === 'Animation') closeToggleWindow('Animation');
     cooldown('press_f5');
   });
 

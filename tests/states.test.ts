@@ -1,0 +1,125 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Queryable, Row, SqlParam } from '../src/server/core/db';
+
+/** Zeitgeber changePlayerStates, checkUnreadEmails, changePlayerTraining (SaveThreads.cs). */
+const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
+const health = new Map<number, number>();
+const g = globalThis as Record<string, unknown>;
+Object.assign(g, {
+  on: () => undefined,
+  onNet: () => undefined,
+  emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
+  GetConvar: (_n: string, fb: string) => fb,
+  GetPlayerPed: (src: string) => Number(src),
+  GetPlayerName: (src: string) => 'Spieler' + src,
+  GetEntityCoords: () => [0, 0, 0],
+  SetEntityHealth: (e: number, h: number) => health.set(e, h),
+  GetEntityHealth: (e: number) => health.get(e) ?? 200,
+  CancelEvent: () => undefined,
+  Player: () => ({ state: { set: () => undefined } }),
+  source: 0,
+});
+vi.mock('../src/server/core/timers', () => ({ every: () => undefined, after: () => undefined }));
+
+const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+let unread = 0;
+const fakeDb: Queryable = {
+  async query<T extends Row = Row>(): Promise<T[]> {
+    return [{ count: unread }] as unknown as T[];
+  },
+  async execute(sql: string, params: readonly SqlParam[] = []) {
+    executed.push({ sql, params });
+    return { affectedRows: 1, insertId: 1 };
+  },
+};
+type Ch = import('../src/server/character/character').Character;
+let c: Ch;
+let S: typeof import('../src/server/character/states');
+const to = (name: string) => emitted.filter((e) => e.target === 1 && e.name === name);
+
+beforeAll(async () => {
+  (await import('../src/server/core/db')).setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  S = await import('../src/server/character/states');
+  const chars = await import('../src/server/character/character');
+  const { players } = await import('../src/server/core/player');
+  const p = players.get(1);
+  p.accountId = 10;
+  c = new chars.Character(p, 10, 100);
+  c.loaded = true;
+  c.online = true;
+});
+beforeEach(() => {
+  emitted.length = 0;
+  executed.length = 0;
+  Object.assign(c, { foodLevel: 50, thirstLevel: 50, cooldownEat: false, cooldownDrink: false, aduty: false, dead: false, inPrison: false, pedId: 0, health: 100, trainingLevel: 100 });
+});
+
+describe('changePlayerStates', () => {
+  it('Hunger und Durst −1, Anzeige an den Client', () => {
+    S.stateTick(c);
+    expect([c.foodLevel, c.thirstLevel]).toEqual([49, 49]);
+    expect(to('stats_setHealthLevel')[0]!.args).toEqual([49, 49]);
+    expect(to('stats_setTrainingLevel')[0]!.args).toEqual([100]);
+  });
+  it('Abklingzeit nach dem Essen/Trinken, Admindienst, Häftling, Ped: kein Abzug', () => {
+    c.cooldownEat = true;
+    S.stateTick(c);
+    expect([c.foodLevel, c.thirstLevel]).toEqual([50, 49]);
+    c.aduty = true;
+    S.stateTick(c);
+    expect(c.thirstLevel).toBe(49);
+    c.aduty = false;
+    c.inPrison = true;
+    S.stateTick(c);
+    c.inPrison = false;
+    c.pedId = 5;
+    S.stateTick(c);
+    expect(c.thirstLevel).toBe(49);
+  });
+  it('Schaden alle 3 Minuten, je 5 für Hunger und Durst, nicht unter 20', () => {
+    c.foodLevel = 0;
+    c.thirstLevel = 0;
+    const t0 = 1_000_000_000;
+    S.stateTick(c, t0);
+    expect(c.health).toBe(90);
+    S.stateTick(c, t0 + 60_000);
+    expect(c.health).toBe(90);
+    S.stateTick(c, t0 + 180_000);
+    expect(c.health).toBe(80);
+    c.health = 24;
+    S.stateTick(c, t0 + 360_000);
+    expect(c.health).toBe(20);
+    S.stateTick(c, t0 + 540_000);
+    expect(c.health).toBe(20);
+  });
+});
+
+describe('checkUnreadEmails', () => {
+  it('Hinweis nur bei ungelesenen E-Mails, nicht wenn tot', async () => {
+    unread = 0;
+    await S.emailTick(c);
+    expect(to('notification_send')).toHaveLength(0);
+    unread = 3;
+    await S.emailTick(c);
+    expect(JSON.parse(String(to('notification_send')[0]!.args[0])).text).toBe('Sie haben 3 ungelesene E-Mail(s)!');
+    c.dead = true;
+    emitted.length = 0;
+    await S.emailTick(c);
+    expect(to('notification_send')).toHaveLength(0);
+  });
+});
+
+describe('changePlayerTraining (BUG-85)', () => {
+  it('nur über 100, −10 bis höchstens 100, gespeichert', async () => {
+    await S.trainingTick(c);
+    expect(executed).toHaveLength(0);
+    c.trainingLevel = 125;
+    await S.trainingTick(c);
+    expect(c.trainingLevel).toBe(115);
+    expect(executed[0]!.params).toEqual([115, 100]);
+    c.trainingLevel = 105;
+    await S.trainingTick(c);
+    expect(c.trainingLevel).toBe(100);
+    expect(to('updatePlayerTraining').at(-1)!.args).toEqual([100]);
+  });
+});

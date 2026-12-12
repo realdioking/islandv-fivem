@@ -64,6 +64,7 @@ import { registerLeitstelle } from './fraction/leitstelle';
 import { registerCivilduty } from './fraction/civilduty';
 import { registerHelicam } from './fraction/helicam';
 import { loadCells, registerPrison } from './fraction/prison';
+import { registerPlayerStates } from './character/states';
 import { deleteStreifenByVehicle } from './fraction/streifen';
 import { onVehicleRemoved } from './vehicles/vehicle';
 import { loadStudios, registerStudios } from './appearance/studios';
@@ -160,6 +161,7 @@ async function start(): Promise<void> {
   registerCivilduty();
   registerHelicam();
   registerPrison();
+  registerPlayerStates();
   onVehicleRemoved((v) => deleteStreifenByVehicle(v.id));
   registerStudios();
 

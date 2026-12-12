@@ -1,5 +1,5 @@
 <template>
-    <component :is="window" :data="data"></component>
+    <component :is="window" :data="data" ref="current"></component>
 </template>
 
 <script>
@@ -54,6 +54,37 @@
     import PaintballLobbyMenu from "./PaintballLobbyMenu"
     import AmmoMinigame from "./AmmoMinigame"
 
+    /*
+     * Schließen per Tastatur (Port-Ergänzung): ESC, Backspace (nicht beim Tippen) und die Taste, mit der das Fenster
+     * geöffnet wurde. Solange ein Fenster mit Mauszeiger offen ist, liegt die Tastatur bei der Oberfläche – die
+     * Spieltasten (I, F2 …) erreichen das Spiel dann nicht, deshalb wird hier abgefangen.
+     */
+    // Öffnungstasten (Standardbelegung)
+    const TOGGLE_KEYS = { Inventory: "i", Smartphone: "F2", Laptop: "F3", Funk: "F4", Animation: "F5" }
+    // Diese Fenster schließt der Client (Server bekommt dabei sein Stop-Signal, z. B. press_f2_stop)
+    const CLIENT_CLOSE = ["Inventory", "Smartphone", "Laptop", "Funk", "Animation"]
+    // Nicht per Taste schließbar (Pflichtfenster oder eigene Tastenlogik)
+    const NO_KEY_CLOSE = ["Login", "CharSelect", "CreateChar", "Deathscreen", "AmmoMinigame", "XMenu"]
+    // Tasten, die das Fenster schon selbst behandelt (sonst doppelt)
+    const OWN_KEYS = {
+        NativeUI: ["Escape", "Backspace"],
+        Boombox: ["Escape"],
+        CharacterClothMenu: ["Escape"],
+        ClothChange: ["Escape"],
+        ClothShop: ["Escape"],
+        House: ["Escape"],
+        Chat: ["Escape"]
+    }
+    // Abbrechen statt nur ausblenden, wo der Server auf eine Antwort wartet
+    const CLOSE_METHOD = { Amount: "exit", PaymentSelection: "cancel" }
+    const DEFAULT_METHODS = ["close", "exit", "ExitGarage", "ExitHouseMenu"]
+
+    function isTyping(target) {
+        if (!target) return false
+        const tag = (target.tagName || "").toLowerCase()
+        return tag === "input" || tag === "textarea" || tag === "select" || target.isContentEditable === true
+    }
+
     export default Components.register({
         name: "Windows",
         data: function () {
@@ -67,7 +98,43 @@
                 this.data = data
                 this.window = window
                 mp.trigger("player_freeze", true)
+            },
+            /** Fenster schließen wie über seinen Schließen-Knopf; true, wenn etwas geschlossen wurde */
+            keyClose: function () {
+                const name = this.window
+                if (!name || NO_KEY_CLOSE.includes(name)) return false
+                if (CLIENT_CLOSE.includes(name)) {
+                    mp.trigger("window_keyClose", name)
+                    return true
+                }
+                const inst = this.$refs.current
+                if (!inst) return false
+                const methods = CLOSE_METHOD[name] ? [CLOSE_METHOD[name]] : DEFAULT_METHODS
+                for (const m of methods) {
+                    if (typeof inst[m] === "function") {
+                        inst[m]()
+                        return true
+                    }
+                }
+                return false
+            },
+            onKeyDown: function (event) {
+                if (!this.window || event.repeat) return
+                const key = event.key
+                const own = OWN_KEYS[this.window] || []
+                if (own.includes(key)) return
+                const toggle = TOGGLE_KEYS[this.window]
+                let match = key === "Escape"
+                if (key === "Backspace" && !isTyping(event.target)) match = true
+                if (toggle && !isTyping(event.target) && (key === toggle || key.toLowerCase() === toggle.toLowerCase())) match = true
+                if (match && this.keyClose()) event.preventDefault()
             }
+        },
+        mounted: function () {
+            window.addEventListener("keydown", this.onKeyDown)
+        },
+        destroyed: function () {
+            window.removeEventListener("keydown", this.onKeyDown)
         },
         components: {
             Animation,
