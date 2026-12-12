@@ -1,6 +1,6 @@
 import { db } from '../core/db';
 import { createLogger } from '../core/logger';
-import { every } from '../core/timers';
+import { after, every } from '../core/timers';
 import { formatGermanDateTime, parseDbDate } from '../../shared/datetime';
 
 /**
@@ -20,6 +20,7 @@ export const ARCHIVE_KEEP_SQL = 'INTERVAL 1 MONTH';
 /** Höchstzahl angezeigter Archiveinträge je Person */
 export const ARCHIVE_SHOW_MAX = 200;
 const PURGE_INTERVAL_MS = 60 * 60 * 1000;
+const FIRST_PURGE_MS = 2 * 60 * 1000;
 
 export interface ArchivedCrime {
   category: number;
@@ -94,6 +95,7 @@ export function registerAkteArchive(): void {
         if (n > 0) log.info(`${n} archivierte Akteneinträge (älter als 1 Monat) gelöscht`);
       })
       .catch((e) => log.error('Aktenarchiv bereinigen fehlgeschlagen', e));
-  void run();
+  // erster Lauf kurz nach dem Start (die DB ist bei der Registrierung noch nicht verbunden), danach stündlich
+  after(FIRST_PURGE_MS, run);
   every('akte-archive-purge', PURGE_INTERVAL_MS, run);
 }

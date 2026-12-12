@@ -49,6 +49,8 @@ export const REPLACED_EVENTS: Record<string, string> = {
   ),
   // Laptop-Streifen: der Client leitet die App-Präfixe auf laptop_streifen_* um (client/modules/laptop.ts)
   ...Object.fromEntries(STREIFEN_APPS.flatMap((a) => STREIFEN_ACTIONS.map((x) => [`laptop_${a}_${x}`, 'Client leitet auf laptop_streifen_* um']))),
+  // Betreiberentscheidung 12.12.2026: Special Units ohne Notrufe (Notrufe bearbeiten SAPD/FIB in ihren Apps)
+  ...Object.fromEntries(['laptop_special_servicesActive', 'laptop_special_acceptRequest', 'laptop_special_removeRequest'].map((e) => [e, 'Special Units ohne Notrufe (12.12.2026)'])),
   // PLY-09: YaCA/TeamSpeak durch FiveM-Mumble ersetzt
   ...Object.fromEntries(
     ['addPlayer', 'changeActiveRadioChannel', 'changeRadioFrequency', 'changeVoiceRange', 'enableRadio', 'lipsync', 'muteRadioChannel', 'mutetToggle', 'newradiovolume', 'noVoicePlugin', 'phoneSpeakerEmit', 'useMegaphone', 'wsReady'].map((e) => [`server:yaca:${e}`, 'YaCA durch Mumble ersetzt (PLY-09)']),

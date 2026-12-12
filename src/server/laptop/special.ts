@@ -2,38 +2,29 @@ import { arg } from '../../shared/validation';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
-import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import { rankName } from '../interaction/documents';
-import { onServiceCallsChanged, serviceCalls, serviceCallsChanged } from '../phone/service';
 import * as ST from './streifen';
-import { Fraction } from '../../shared/fractions';
 import {
   byRankThenName,
-  executorName,
   fullName,
   funkText,
-  markAccepted,
   memberData,
   memberListData,
   memberSettings,
   num,
-  serviceCallData,
   truthy,
   type MemberData,
   type MemberListData,
   type OverviewData,
-  type ServiceCallData,
 } from './staff';
 
 /**
  * PLY-11 Laptop – Special Units (RemoteEvent/Laptop/Apps/LaptopSpecialEvent.cs): Übersicht, Mitglieder (GTF),
- * Special-Streifen (laptop_special_streifen* – gehen unverändert zum Server, Logik in laptop/streifen.ts) und die
- * LSPD-Notrufe für GTF-Mitglieder. Einsätze (laptop_special_einsatzActive) biegt der Client auf laptop_einsatz_loadFor um.
+ * Special-Streifen (laptop_special_streifen* – gehen unverändert zum Server, Logik in laptop/streifen.ts).
+ * Notrufe und Rundmeldungen gibt es hier seit 12.12.2026 nicht mehr (Betreiberentscheidung). Einsätze (laptop_special_einsatzActive) biegt der Client auf laptop_einsatz_loadFor um.
  *
- * UpdateAllSPECIALMembers (Bestand: nach neuem LSPD-Notruf sowie Annahme/Abschluss in LSPD-, FIB- und Special-App) hängt
- * an onServiceCallsChanged('lspd') aus phone/service.ts; wer LSPD-Rufe ändert, ruft serviceCallsChanged('lspd').
  *
  * Abweichungen mit Grund:
  * - SICHERHEIT homeActive/manageActive: Keine Rechteprüfung – jeder Spieler bekam die Liste aller Spezialkräfte mit
@@ -136,58 +127,12 @@ export async function specialMemberList(c: Character) {
   return memberSettings(c.fracRank, 0, members);
 }
 
-/** LSPD-Notrufe für den Special-Notruf-Tab */
-export function specialServiceList(): ServiceCallData[] {
-  return [...serviceCalls('lspd').values()].map((call) => serviceCallData(call, call.text, '(SAPD)'));
-}
+/*
+ * 12.12.2026 (Betreiberentscheidung): Notrufe und Rundmeldungen gehören nicht zu den Special Units.
+ * specialServices/acceptRequest/removeRequest (LSPD-Notrufe für GTF) und die Rundmeldungs-Ansicht sind entfernt;
+ * Notrufe bearbeitet weiterhin SAPD/FIB in ihren eigenen Apps.
+ */
 
-/** laptop_special_servicesActive: nur GTF, sonst leere Liste */
-export function specialServices(p: IvPlayer, c: Character): void {
-  if (!c.gtf) return p.triggerEvent('laptop_special_setServiceActive', '[]');
-  p.triggerEvent('laptop_special_setServiceActive', JSON.stringify(specialServiceList()));
-}
-
-/** UpdateAllSPECIALMembers: LSPD-Notrufe an alle GTF-Spieler */
-export function updateAllSpecialMembers(): void {
-  const json = JSON.stringify(specialServiceList());
-  for (const c of characters.values()) {
-    if (!c.gtf || !c.player?.exists) continue;
-    c.player.triggerEvent('laptop_special_setServiceActive', json);
-  }
-}
-
-const dispatchViewers = () => [...characters.values()].filter((o) => o.fractionId === Fraction.SAPD || o.fractionId === Fraction.FIB || o.specialduty);
-
-/** laptop_special_acceptRequest (GTF) */
-export function acceptRequest(p: IvPlayer, c: Character, requestId: number): void {
-  if (!c.gtf) return;
-  const call = serviceCalls('lspd').get(requestId);
-  if (!call) return;
-  if (call.acceptedByCharacterID !== null) return notify(p, 'red', 'Fehler', 'Dieser Notruf wurde bereits angenommen!');
-  const name = executorName(c);
-  markAccepted(call, c, name);
-  for (const o of dispatchViewers()) notify(o.player, 'green', 'Notruf angenommen', `${name} hat den dispatch von ${call.name} angenommen!`);
-  specialServices(p, c);
-  serviceCallsChanged('lspd'); // UpdateAllFIBMembers + UpdateAllSPECIALMembers
-}
-
-/** laptop_special_removeRequest (GTF, nur selbst angenommene) */
-export function removeRequest(p: IvPlayer, c: Character, requestId: number): void {
-  if (!c.gtf) return;
-  const calls = serviceCalls('lspd');
-  const call = calls.get(requestId);
-  if (!call) return;
-  if (call.acceptedByCharacterID === null) return notify(p, 'red', 'Fehler', 'Du musst den Notruf zuerst annehmen!');
-  if (call.acceptedByCharacterID !== c.characterId) return notify(p, 'red', 'Fehler', 'Du kannst nur deine eigenen Notrufe beenden!');
-  const name = executorName(c);
-  const creatorName = call.name;
-  calls.delete(requestId);
-  serviceCallsChanged('lspd');
-  for (const o of dispatchViewers()) notify(o.player, 'green', 'Dispatch abgeschlossen', `${name} hat den dispatch von ${creatorName} abgeschlossen.`);
-  specialServices(p, c);
-}
-
-let listening = false;
 export function registerLaptopSpecial(): void {
   const withChar =
     <A extends unknown[]>(fn: (p: IvPlayer, c: Character, ...a: A) => unknown) =>
@@ -195,12 +140,6 @@ export function registerLaptopSpecial(): void {
       const c = characterOf(p);
       if (c) await fn(p, c, ...a);
     };
-  if (!listening) {
-    listening = true;
-    onServiceCallsChanged((kind) => {
-      if (kind === 'lspd') updateAllSpecialMembers();
-    });
-  }
   const id = arg.int(0, 2_147_483_647);
   const name = arg.str(100);
   /** Fahrzeug-ID oder −Fraktion (Mitfahrt, laptop/streifen.ts) */
@@ -221,8 +160,4 @@ export function registerLaptopSpecial(): void {
   onClient('laptop_special_streifen_orten', [id] as const, (p, s) => ST.ortenStreifen(p, s));
   onClient('laptop_special_streifen_anforderung', [id] as const, (p, s) => ST.anforderung(p, s));
   onClient('laptop_special_streifen_setStatus', [id, arg.str(32)] as const, (p, s, st) => ST.setStatus(p, s, st));
-  // Notrufe (LSPD) für GTF
-  onClient('laptop_special_servicesActive', [], withChar(specialServices));
-  onClient('laptop_special_acceptRequest', [id] as const, withChar(acceptRequest));
-  onClient('laptop_special_removeRequest', [id, arg.optional(arg.any(), '')] as const, withChar((p, c, requestId) => removeRequest(p, c, requestId)));
 }

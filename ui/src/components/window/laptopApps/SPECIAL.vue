@@ -12,17 +12,11 @@
 						<button @click="makeActive('homeActive')" class="lap_laptop_btn_null_nav special_comp_nav_item flex-fill">
 							<i class="fas fa-home special_comp_nav_item_i"></i> Übersicht
 						</button>
-						<button @click="makeActive('notification')" class="lap_laptop_btn_null_nav special_comp_nav_item flex-fill">
-							<i class="fas fa-cog special_comp_nav_item_i"></i> Rundmeldungen
-						</button>
 						<button @click="makeActive('streifenActive')" class="lap_laptop_btn_null_nav special_comp_nav_item flex-fill">
 							<i class="fas fa-car-side special_comp_nav_item_i"></i> Streifen
 						</button>
 						<button @click="makeActive('einsatzActive')" class="lap_laptop_btn_null_nav special_comp_nav_item flex-fill">
 							<i class="fas fa-clipboard-list special_comp_nav_item_i"></i> Einsatz
-						</button>
-						<button @click="makeActive('servicesActive')" class="lap_laptop_btn_null_nav special_comp_nav_item flex-fill">
-							<i class="fas fa-first-aid special_comp_nav_item_i"></i> Notrufe
 						</button>
 						<button @click="makeActive('manageActive')" class="lap_laptop_btn_null_nav special_comp_nav_item flex-fill">
 							<i class="fas fa-cog special_comp_nav_item_i"></i> Verwaltung
@@ -136,17 +130,6 @@
 
 				<!---------------------------------------- SPECIAL Manage Ende ---------------------------------------->
 
-					<!------------------------------------ SPECIAL Notification Anfang ------------------------------------->
-					<div id="info" v-show="isActiveTab('notification')">
-						<NOTIFICATION
-							:fractionId="0"
-							:eventPrefix="'special'"
-							:activeTab="choice"
-							@send-notification="sendNotification"
-							ref="notificationComponent"
-						/>
-					</div>
-					<!----------------------------------------- SPECIAL Notification Ende --------------------------------------->
 
 					<!----------------------------------------- SPECIAL Streifen Anfang ------------------------------------->
 					<div id="streifen" v-show="isActiveTab('streifenActive')">
@@ -199,25 +182,6 @@
 					</div>
 					<!----------------------------------------- SPECIAL Einsatz Ende --------------------------------------->
 
-					<!----------------------------------------- SPECIAL Notrufe Anfang ------------------------------------->
-					<div id="info" v-show="isActiveTab('servicesActive')">
-						<div class="lspd_comp_db_tile_titlebar">Notrufe</div>
-						<div class="lspd_comp_content_max_services">
-							<div class="lspd_emergency_sub" v-for="call in specialEmergency" v-bind:key="call.id">
-								<div class="lspd_emergency_sub_1 col-2">{{ call.name }}</div>
-								<div class="lspd_emergency_sub_2 col-6">{{ call.text }}</div>
-								<div class="lspd_emergency_sub_3 col-2">{{ call.phone }}<button v-if="callable(call)" @click="callEmergency(call)" type="button" class="lspd_emergency_btn_green lspd_emergency_btn_call" title="Anrufer direkt anrufen"><i class="fas fa-phone"></i></button></div>
-								<div class="lspd_emergency_sub_4 col-1"><button @click="setWayPoint(call)"
-										type="submit" class="lspd_emergency_btn_green">Route</button></div>
-								<div class="lspd_emergency_sub_5 col-1" v-if="call.acceptedBy">{{ call.acceptedBy }}</div>
-								<div class="lspd_emergency_sub_5 col-1" v-if="!call.acceptedBy"><button @click="acceptRequest(call)"
-										type="submit" class="lspd_emergency_btn_green">Annehmen</button></div>
-								<div class="lspd_emergency_sub_6 col-1" v-if="call.acceptedBy"><button @click="removeRequest(call)"
-										type="submit" class="lspd_emergency_btn_red">Beenden</button></div>
-							</div>
-						</div>
-					</div>
-					<!----------------------------------------- SPECIAL Notrufe Ende --------------------------------------->
 
 			</div>
 
@@ -229,14 +193,12 @@
 
 <script>
     import Windows from "../../windows.js"
-    import NOTIFICATION from "./NOTIFICATION.vue"
     import STREIFEN from "./STREIFEN.vue"
     import EINSATZ from "./EINSATZ.vue"
 
     export default Windows.register({
 		name: 'SPECIAL',
 		components: {
-			NOTIFICATION,
 			STREIFEN,
 			EINSATZ
 		},
@@ -254,9 +216,6 @@
 						 { name: "Thomas Mayer", rank: 12, id: 1, phone: 3328483, duty: true }, 
 					] */
 				},
-				specialEmergency: [
-					/* { id: 0, name: "Thomas Ma3yer", text: "xxxx", phone: 3328483, x: 333.38, y: 333.38, z: 333.38 }, */
-				],
 				specialSearchPlayer: [
 					/*{ name: "Thomas Mayer", id: 2 },*/
 				],
@@ -318,7 +277,6 @@
 				crimeSubmenuID: -1,
 				crimePlayerHe: 0,
 				crimePlayerPay: 0.00,
-				notificationString: "",
 				streifen: [],
 				selectedStreifen: null,
 				showCreateModal: false,
@@ -335,9 +293,6 @@
 			}
 		},
 		methods: {
-			// Notruf mit mitgesendeter Nummer: Anrufer direkt über das eigene Handy anrufen (12.12.2026)
-			callable(call) { return /^\d+$/.test(String(call.phone || '')) },
-			callEmergency(call) { if (this.callable(call)) mp.trigger('smartphone_call', Number(call.phone)) },
 			makeActive: function (val) {
 				this.choice = val
 				mp.trigger("laptop_special_" + val)
@@ -345,8 +300,6 @@
 					mp.trigger('laptop_special_streifenActive')
 				} else if (val === 'einsatzActive') {
 					mp.trigger('laptop_special_einsatzActive')
-				} else if (val === 'servicesActive') {
-					mp.trigger('laptop_special_servicesActive')
 				}
 			},
 			makeActiveExtra: function (val, extra) {
@@ -366,9 +319,6 @@
 			setOverview: function (data) {
 				this.specialOverview = JSON.parse(JSON.stringify(data))
 			},
-			setServiceActive: function (data) {
-				this.specialEmergency = JSON.parse(JSON.stringify(data))
-			},
 			setSearchActive: function (data) {
 				this.specialSearchPlayer = JSON.parse(JSON.stringify(data))
 				//this.resultSearchPlayer = JSON.parse(JSON.stringify(data))
@@ -380,9 +330,6 @@
 			setVehicleData: function (data) {
 				this.vehiclePlateSearchVehicles = JSON.parse(JSON.stringify(data))
 				this.vehiclePlateSearchText = ""
-			},
-			setWayPoint: function (pos) {
-				mp.trigger('laptop_navigate', pos.x, pos.y)
 			},
 			setSPECIALCategory(data){
 				this.specialCategory = JSON.parse(JSON.stringify(data))
@@ -428,29 +375,11 @@
 				mp.trigger('laptop_special_giveCrime', this.specialCategory.accID, JSON.stringify(this.playerCrimes))
 				this.playerCrimes = []
 			},
-			setWayPoint: function (pos) {
-				mp.trigger('laptop_special_navigate', pos.x, pos.y)
-			},
-			removeRequest: function (pos) {
-				for (var i = 0; i < this.specialEmergency.length; i++) {
-					if (this.specialEmergency[i].id == pos.id) {
-						this.specialEmergency.splice(i, 1)
-						break
-					}
-				}
-				mp.trigger('laptop_special_removeRequest', pos.id, pos.name)
-			},
 			checkVehicleSearchString: function(){
 				mp.trigger('laptop_special_requestVehicleData', this.vehiclePlateSearchText)
 			},
 			sendMessage: function(type){
 				mp.trigger('laptop_special_sendMessage', type)
-			},
-			sendNotification: function (){
-				if(this.notificationString != ""){
-					mp.trigger('laptop_special_sendNotification', this.notificationString)
-					this.notificationString = ""
-				}
 			},
 			checkSearchString: function () {
 				if (this.searchString.length >= 3) {
@@ -545,9 +474,6 @@
 			},
 			saveDetail: function () {
 				mp.trigger('laptop_special_saveDetails', this.specialDetailPlayer.id, this.specialDetailPlayer.house, this.specialDetailPlayer.belong, this.specialDetailPlayer.note)
-			},
-			sendNotification: function(notificationString) {
-				mp.trigger('laptop_special_sendNotification', notificationString)
 			},
 			setStreifen: function(window, data){
 				if (window !== "streifen") return;
@@ -664,19 +590,6 @@
 				// Für Special: Alle Einsätze von LSPD, FIB, GOV, ARMY anzeigen
 				this.einsätze = parsedEinsätze;
 			},
-			acceptRequest: function (pos) {
-				mp.trigger('laptop_special_acceptRequest', pos.id)
-				// Liste wird vom Server aktualisiert
-			},
-			removeRequest: function (pos) {
-				for (var i = 0; i < this.specialEmergency.length; i++) {
-					if (this.specialEmergency[i].id == pos.id) {
-						this.specialEmergency.splice(i, 1)
-						break
-					}
-				}
-				mp.trigger('laptop_special_removeRequest', pos.id, pos.name)
-			},
             path: function(img){
                 return 'icons/laptop/'+img
             }
@@ -685,7 +598,6 @@
 			this.resultSearchPlayer = []
 			this.displayCrimeMenu = []
 			this.specialOverview = []
-			this.specialEmergency = []
 			this.specialSearchPlayer = []
 			this.specialDetailPlayer = []
 			this.specialMemberSettings = []

@@ -383,32 +383,11 @@ describe('SPECIAL', () => {
     expect(d.members[1]).toMatchObject({ name: 'Swat Test', codename: 'Viper', online: true, accountID: 70 });
   });
 
-  it('LSPD-Notrufe für GTF: Liste, Annahme, nur eigene beenden, Push an alle GTF', async () => {
-    SVC.serviceCalls('lspd').set(3, { id: 3, name: 'Bürger', text: 'Raub', phone: '42', x: 0, y: 0, z: 0, time: new Date(2026, 0, 1, 0, 0, 0), acceptedByCharacterID: null, acceptedByFirstName: null, acceptedByLastName: null });
-    await call('laptop_special_servicesActive', 4);
-    expect(to(4, 'laptop_special_setServiceActive')[0]!.args[0]).toBe('[]');
-    await call('laptop_special_acceptRequest', 4, 3);
-    expect(SVC.serviceCalls('lspd').get(3)!.acceptedByCharacterID).toBeNull();
-    await call('laptop_special_acceptRequest', 7, 3);
-    expect(SVC.serviceCalls('lspd').get(3)!.acceptedByFirstName).toBe('Viper');
-    expect(texts(3)).toContain('Viper hat den dispatch von Bürger angenommen!');
-    expect((lastData(7, 'laptop_special_setServiceActive') as { fractionTag: string; acceptedBy: string }[])[0]).toMatchObject({ fractionTag: '(SAPD)', acceptedBy: 'Viper ' });
-    cop.gtf = true;
-    await call('laptop_special_removeRequest', 3, 3, 'x');
-    expect(texts(3)).toContain('Du kannst nur deine eigenen Notrufe beenden!');
-    emitted.length = 0;
-    await call('laptop_special_removeRequest', 7, 3, 'x');
-    expect(SVC.serviceCalls('lspd').has(3)).toBe(false);
-    expect(texts(3)).toContain('Viper hat den dispatch von Bürger abgeschlossen.');
-    expect(to(3, 'laptop_special_setServiceActive')).toHaveLength(1); // Push an GTF
-  });
-
-  it('Neuer LSPD-Notruf über das Smartphone pusht an GTF (UpdateAllSPECIALMembers)', async () => {
+  it('Special Units ohne Notrufe/Rundmeldungen (Betreiberentscheidung 12.12.2026); Notruf pusht nicht mehr an GTF', async () => {
+    for (const n of ['servicesActive', 'acceptRequest', 'removeRequest', 'sendNotification']) expect(handlers.has(`laptop_special_${n}`)).toBe(false);
     const { players } = await import('../src/server/core/player');
     SVC.sendHelpRequest(players.get(4), civ, 1, true, 'Hilfe');
-    expect(to(7, 'laptop_special_setServiceActive')).toHaveLength(1);
-    expect((lastData(7, 'laptop_special_setServiceActive') as { text: string }[])[0]!.text).toMatch(/ - Hilfe$/);
-    expect(to(4, 'laptop_special_setServiceActive')).toHaveLength(0);
+    expect(to(7, 'laptop_special_setServiceActive')).toHaveLength(0);
   });
 
   it('Special-Streifen gehen an die zentrale Logik', async () => {

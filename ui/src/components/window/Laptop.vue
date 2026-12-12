@@ -54,7 +54,6 @@
     import LSPD from "./laptopApps/LSPD"
     import FIB from "./laptopApps/FIB"
     import LSMC from "./laptopApps/LSMC"
-    import LSC from "./laptopApps/LSC"
     import DARKNET from "./laptopApps/DARKNET"
     import DRIVING from "./laptopApps/DRIVING"
     import SUPPORT from "./laptopApps/SUPPORT"
@@ -133,7 +132,6 @@
             LSPD,
             FIB,
             LSMC,
-            LSC,
             DARKNET,
             DRIVING,
             SUPPORT,
