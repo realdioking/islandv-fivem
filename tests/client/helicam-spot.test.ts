@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 /** Helikamera-Suchscheinwerfer: Reichweite 150, Lichtfleck am Ziel etwa gleich groß (UX-02). */
 describe('spotParams', () => {
-  it('Reichweite fest 150, dahinter löst sich die Fixierung (Betreiberwunsch)', async () => {
+  it('Reichweite fest 150; Fixierung löst sich bei Fahrzeugen ab 100 m, bei Spielern ab 50 m', async () => {
     const { spotParams, lockLost } = await import('../../src/client/modules/helicam');
     expect(spotParams(100).distance).toBe(150);
     expect(spotParams(2000).distance).toBe(150);
-    expect(lockLost(150)).toBe(false);
-    expect(lockLost(150.5)).toBe(true);
+    expect(lockLost(100, 'vehicle')).toBe(false);
+    expect(lockLost(100.5, 'vehicle')).toBe(true);
+    expect(lockLost(50, 'player')).toBe(false);
+    expect(lockLost(50.5, 'player')).toBe(true);
   });
   it('Kegel wird mit der Entfernung enger, Fleck ≈ 2,5 m', async () => {
     const { spotParams } = await import('../../src/client/modules/helicam');

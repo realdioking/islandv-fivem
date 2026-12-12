@@ -30,12 +30,13 @@ const scanPressed = () => SCAN_KEYS.some((k) => IsDisabledControlJustPressed(0, 
 const SCAN_DURATION_MS = 10_000;
 const SPOTLIGHT_SYNC_MS = 100;
 /**
- * Suchscheinwerfer (Betreiberwunsch 12.12.2026, Bestand: feste Werte 55/10/1/9/2): Reichweite fest 150 (dahinter löst sich auch die Fixierung), der Kegel wird mit der Entfernung enger, sodass der Lichtfleck am Ziel etwa gleich groß bleibt (Radius SPOT_SPOT_M).
+ * Suchscheinwerfer (Betreiberwunsch 12.12.2026, Bestand: feste Werte 55/10/1/9/2): Reichweite fest 150, der Kegel wird mit der Entfernung enger, sodass der Lichtfleck am Ziel etwa gleich groß bleibt (Radius SPOT_SPOT_M).
  */
 const SPOT_SPOT_M = 2.5;
 export const SPOT_DISTANCE = 150;
-/** Ziel weiter weg als die Scheinwerfer-Reichweite → Fixierung löst sich (Betreiberwunsch 12.12.2026) */
-export const lockLost = (dist: number) => dist > SPOT_DISTANCE;
+/** Fixierung löst sich jenseits dieser Entfernung (Betreiberwunsch 12.12.2026): Fahrzeuge 100 m, Spieler 50 m */
+export const LOCK_RANGE = { vehicle: 100, player: 50 } as const;
+export const lockLost = (dist: number, type: keyof typeof LOCK_RANGE) => dist > LOCK_RANGE[type];
 export function spotParams(len: number): { distance: number; brightness: number; hardness: number; radius: number; falloff: number } {
   const l = Math.max(1, len);
   const angle = (Math.atan(SPOT_SPOT_M / l) * 180) / Math.PI;
@@ -152,6 +153,8 @@ function pointingAt(): Target | null {
   const type = GetEntityType(ent);
   if (type === 2) return { type: 'vehicle', entity: ent };
   if (type === 1 && IsPedAPlayer(ent) && ent !== ped) {
+    const [ex, ey, ez] = GetEntityCoords(ent, false);
+    if (lockLost(Math.hypot(ex! - px!, ey! - py!, ez! - pz!), 'player')) return null; // gleich wieder gelöst → gar nicht erst fixieren
     return { type: 'player', entity: ent, serverId: GetPlayerServerId(NetworkGetPlayerIndexFromPed(ent)) };
   }
   return null;
@@ -238,7 +241,7 @@ function frame(): void {
   if (locked) {
     const [lcx, lcy, lcz] = GetCamCoord(cam);
     const [ltx, lty, ltz] = DoesEntityExist(locked.entity) ? GetEntityCoords(locked.entity, false) : [0, 0, 0];
-    if (!DoesEntityExist(locked.entity) || lockLost(Math.hypot(ltx! - lcx!, lty! - lcy!, ltz! - lcz!))) {
+    if (!DoesEntityExist(locked.entity) || lockLost(Math.hypot(ltx! - lcx!, lty! - lcy!, ltz! - lcz!), locked.type)) {
       clearLockOnly();
     } else {
       PointCamAtEntity(cam, locked.entity, 0, 0, 0, true);
