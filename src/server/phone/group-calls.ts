@@ -3,10 +3,11 @@ import { arg } from '../../shared/validation';
 import { onClient } from '../core/events';
 import { hooks } from '../core/hooks';
 import { notify } from '../core/notify';
-import { isConnected, type IvPlayer } from '../core/player';
+import { isConnected, players, type IvPlayer } from '../core/player';
+import { every } from '../core/timers';
 import { world } from '../core/world';
 import { ITEM_PHONE, onItemLeavesPocket } from '../inventory/item-effects';
-import { addBusyCheck, callOf } from './calls';
+import { addBusyCheck, callOf, SPEAKER_RANGE } from './calls';
 import { hasPhone } from './data';
 import { groupById, setCallInfoProvider, type CallInfo } from './groups';
 
@@ -17,6 +18,10 @@ import { groupById, setCallInfoProvider, type CallInfo } from './groups';
  * - Klingeln endet nach RING_MS. Das Gespräch endet, wenn nur noch einer übrig ist und niemand mehr klingelt.
  * - Sprache: alle Teilnehmer hören sich gegenseitig in voller Lautstärke (Client voice_group).
  * - Ein Gruppenanruf und ein 1:1-Anruf schließen sich gegenseitig aus (addBusyCheck in calls.ts).
+ * - Lautsprecher (wie im 1:1-Anruf): Umstehende im Umkreis SPEAKER_RANGE eines Teilnehmers mit Lautsprecher hören
+ *   alle übrigen Teilnehmer und reden mit ihnen. Erkennung über den geschützten State-Bag speakerGroup (Server-IDs der
+ *   übrigen Teilnehmer); die Teilnehmer bekommen die Umstehenden aller Lautsprecher als Sprachziel
+ *   (voice_speakerListeners, jede Sekunde geprüft, nur bei Änderung gesendet).
  */
 export const RING_MS = 30_000;
 
@@ -24,6 +29,10 @@ interface GroupCall {
   groupId: number;
   participants: Set<number>;
   ringing: Map<number, ReturnType<typeof setTimeout>>;
+  /** Charakter-IDs mit Lautsprecher */
+  speakers: Set<number>;
+  /** zuletzt je Teilnehmer gesendete Umstehende */
+  sentListeners: Map<number, string>;
 }
 const calls = new Map<number, GroupCall>();
 
@@ -42,7 +51,57 @@ function refresh(groupId: number): void {
 /** Sprachziele aller Teilnehmer neu setzen */
 function syncVoice(k: GroupCall): void {
   const parts = [...k.participants].map(online).filter((c): c is Character => !!c);
-  for (const c of parts) c.player.triggerEvent('voice_group', JSON.stringify(parts.filter((o) => o !== c).map((o) => o.player.id)));
+  for (const c of parts) {
+    const others = parts.filter((o) => o !== c).map((o) => o.player.id);
+    c.player.triggerEvent('voice_group', JSON.stringify(others));
+    if (k.speakers.has(c.characterId)) c.player.setShared('speakerGroup', others);
+  }
+}
+
+/** Eigenen Lautsprecher aus; beim Verlassen (leaving) auch die gemeldeten Umstehenden der anderen zurücksetzen */
+function speakerOff(k: GroupCall, c: Character, leaving: boolean): void {
+  if (k.speakers.delete(c.characterId)) {
+    c.player.setShared('speakerGroup', []);
+    c.player.triggerEvent('groups_speaker', false);
+  }
+  if (leaving && k.sentListeners.delete(c.characterId)) c.player.triggerEvent('voice_speakerListeners', '[]');
+}
+
+/** Lautsprecher im Gruppenanruf umschalten (nur als Teilnehmer); liefert den neuen Zustand oder null */
+export function toggleGroupSpeaker(c: Character): boolean | null {
+  const k = groupCallOf(c.characterId);
+  if (!k?.participants.has(c.characterId)) return null;
+  if (k.speakers.has(c.characterId)) {
+    speakerOff(k, c, false);
+    syncGroupSpeakers();
+    return false;
+  }
+  k.speakers.add(c.characterId);
+  c.player.triggerEvent('groups_speaker', true);
+  syncVoice(k);
+  syncGroupSpeakers();
+  return true;
+}
+
+/** Teilnehmer bekommen die Umstehenden aller Lautsprecher (außer dem eigenen) als Sprachziel */
+export function syncGroupSpeakers(): void {
+  for (const k of calls.values()) {
+    const parts = [...k.participants].map(online).filter((c): c is Character => !!c);
+    const partIds = new Set(parts.map((c) => c.player.id));
+    const near = new Map<number, number[]>();
+    for (const h of parts) {
+      if (!k.speakers.has(h.characterId)) continue;
+      near.set(h.characterId, players.inRange(h.player.position, SPEAKER_RANGE, h.player.dimension).map((x) => x.id).filter((id) => !partIds.has(id)));
+    }
+    for (const c of parts) {
+      const ids = new Set<number>();
+      for (const [holder, list] of near) if (holder !== c.characterId) for (const id of list) ids.add(id);
+      const json = JSON.stringify([...ids].sort((a, b) => a - b));
+      if ((k.sentListeners.get(c.characterId) ?? '[]') === json) continue;
+      k.sentListeners.set(c.characterId, json);
+      c.player.triggerEvent('voice_speakerListeners', json);
+    }
+  }
 }
 
 /** Dynamic Island: Zustand des Gruppenanrufs (ringing | active | '') */
@@ -64,6 +123,7 @@ function endIfDone(k: GroupCall): void {
   for (const id of k.participants) {
     const c = online(id);
     if (c) {
+      speakerOff(k, c, true);
       c.player.triggerEvent('voice_group', '[]');
       c.player.triggerEvent('sound_stop');
       island(id, '', k.groupId);
@@ -91,7 +151,7 @@ export function startGroupCall(c: Character, groupId: number): string | null {
     return null;
   }
   if (busyElsewhere(c)) return 'Du telefonierst gerade.';
-  const k: GroupCall = { groupId, participants: new Set([c.characterId]), ringing: new Map() };
+  const k: GroupCall = { groupId, participants: new Set([c.characterId]), ringing: new Map(), speakers: new Set(), sentListeners: new Map() };
   for (const id of g.members.keys()) {
     if (id === c.characterId) continue;
     const o = online(id);
@@ -138,6 +198,7 @@ export function hangupGroupCall(c: Character): void {
   const k = groupCallOf(c.characterId);
   if (!k) return;
   if (k.ringing.has(c.characterId)) return declineGroupCall(c, k.groupId);
+  speakerOff(k, c, true);
   k.participants.delete(c.characterId);
   island(c.characterId, '', k.groupId);
   c.player.triggerEvent('voice_group', '[]');
@@ -183,6 +244,8 @@ export function registerGroupCalls(): void {
   onClient('groups_callAccept', [id] as const, withChar((p, c, gid) => answer(p, acceptGroupCall(c, gid))));
   onClient('groups_callDecline', [id] as const, withChar((_p, c, gid) => declineGroupCall(c, gid)));
   onClient('groups_callHangup', [], withChar((_p, c) => hangupGroupCall(c)));
+  onClient('groups_callSpeaker', [], withChar((_p, c) => toggleGroupSpeaker(c)));
+  every('groupSpeaker', 1000, syncGroupSpeakers);
   onItemLeavesPocket(ITEM_PHONE, (c) => {
     if (!c.inv.hasItem(ITEM_PHONE)) hangupGroupCall(c);
   });

@@ -205,6 +205,32 @@ describe('Gruppenanrufe', () => {
     expect(GC.callInfo(g.id, owner.characterId)).toBeNull();
     expect(voice(1)).toEqual([]);
   });
+  it('Lautsprecher: Umstehende gehen an die übrigen Teilnehmer, State-Bag speakerGroup, Auflegen räumt auf', async () => {
+    const g = await setup();
+    GC.startGroupCall(owner, g.id);
+    expect(GC.toggleGroupSpeaker(member)).toBeNull(); // klingelt nur
+    GC.acceptGroupCall(admin, g.id);
+    GC.declineGroupCall(member, g.id);
+    coords.set(4, [1, 0, 0]);
+    expect(GC.toggleGroupSpeaker(owner)).toBe(true);
+    expect(owner.player.serverShared('speakerGroup')).toEqual([2]);
+    expect(to(1, 'groups_speaker').at(-1)!.args).toEqual([true]);
+    GC.syncGroupSpeakers();
+    GC.syncGroupSpeakers();
+    expect(to(2, 'voice_speakerListeners').map((e) => e.args[0])).toEqual(['[3,4]']); // nur bei Änderung
+    expect(to(1, 'voice_speakerListeners')).toHaveLength(0); // eigener Lautsprecher zählt nicht
+    coords.set(4, [50, 0, 0]);
+    coords.set(3, [50, 0, 0]);
+    GC.syncGroupSpeakers();
+    expect(to(2, 'voice_speakerListeners').at(-1)!.args).toEqual(['[]']);
+    coords.clear();
+    expect(GC.toggleGroupSpeaker(owner)).toBe(false);
+    expect(owner.player.serverShared('speakerGroup')).toEqual([]);
+    GC.toggleGroupSpeaker(owner);
+    GC.hangupGroupCall(owner);
+    expect(owner.player.serverShared('speakerGroup')).toEqual([]);
+    expect(to(1, 'groups_speaker').at(-1)!.args).toEqual([false]);
+  });
   it('Wer aus der Gruppe entfernt wird, fliegt aus dem Anruf', async () => {
     const g = await setup();
     GC.startGroupCall(owner, g.id);

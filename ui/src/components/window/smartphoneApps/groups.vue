@@ -73,6 +73,7 @@
             </div>
             <div v-else-if="chat.call && chat.call.inCall" class="d-flex grp_callbar">
                 <div class="flex-fill"><i class="fas fa-phone-alt"></i> Im Gruppenanruf · {{ chat.call.participants }}</div>
+                <button class="grp_btn" :class="{ grp_btn_green: speaker }" @click="toggleSpeaker()" title="Lautsprecher"><i class="fas fa-volume-up"></i></button>
                 <button class="grp_btn grp_btn_red" @click="hangup()">Auflegen</button>
             </div>
             <div v-else-if="chat.call" class="d-flex grp_callbar">
@@ -164,6 +165,7 @@
                 list: [],
                 chat: null,
                 text: '',
+                speaker: false,
                 error: '',
                 form: { name: '', numbers: '', add: '', rename: '' },
             }
@@ -189,7 +191,9 @@
             call() { if (this.chat) mp.trigger('groups_call', this.chat.id) },
             accept() { if (this.chat) mp.trigger('groups_callAccept', this.chat.id) },
             decline() { if (this.chat) mp.trigger('groups_callDecline', this.chat.id) },
-            hangup() { mp.trigger('groups_callHangup') },
+            hangup() { mp.trigger('groups_callHangup'); this.speaker = false },
+            toggleSpeaker() { mp.trigger('groups_callSpeaker') },
+            setSpeaker(on) { this.speaker = !!on },
             send() {
                 const t = this.text.trim()
                 if (!t || !this.chat) return

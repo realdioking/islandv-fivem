@@ -88,6 +88,7 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Gruppe anrufen (Hörer-Symbol im Chat): andere Mitglieder klingeln, Hinweis; Annehmen → alle hören sich; Ablehnen; nach 30 s Klingeln vorbei
 - [ ] Laufendem Gruppenanruf beitreten; Auflegen bis einer übrig → Anruf endet
 - [ ] Während des Gruppenanrufs 1:1 anrufen → besetzt
+- [ ] Lautsprecher im Gruppenanruf: Umstehende hören alle Teilnehmer und werden gehört; ausschalten/auflegen → vorbei
 
 ## Coast Guard / Air Force Radar
 - [ ] Admin im Kontrollturm: `/radarstation add 15 Tower Zancudo`, `/radarstation list`

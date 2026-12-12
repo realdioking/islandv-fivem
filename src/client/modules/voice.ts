@@ -59,12 +59,18 @@ function tick(): void {
   const speakerVoices = new Set<number>();
   for (const pl of GetActivePlayers() as number[]) {
     if (pl === me) continue;
-    const partner = Number(Player(GetPlayerServerId(pl)).state.speakerPartner ?? -1);
-    if (partner < 0 || partner === myId || partner === callPartner) continue;
+    const bag = Player(GetPlayerServerId(pl)).state;
+    // 1:1 (speakerPartner) oder Gruppenanruf (speakerGroup: übrige Teilnehmer)
+    const single = Number(bag.speakerPartner ?? -1);
+    const group = Array.isArray(bag.speakerGroup) ? (bag.speakerGroup as unknown[]).map(Number) : [];
+    const partners = (single >= 0 ? [single, ...group] : group).filter((id) => Number.isInteger(id) && id >= 0 && id !== myId && id !== callPartner && !groupPartners.includes(id));
+    if (partners.length === 0) continue;
     const pp = GetEntityCoords(GetPlayerPed(pl), false) as number[];
     if (Math.hypot(pos[0] - pp[0], pos[1] - pp[1], pos[2] - pp[2]) > SPEAKER_RANGE) continue;
-    speakerVoices.add(partner);
-    if (!state.spy && !state.dead) targets.add(partner);
+    for (const partner of partners) {
+      speakerVoices.add(partner);
+      if (!state.spy && !state.dead) targets.add(partner);
+    }
   }
   for (const id of targets) MumbleAddVoiceTargetPlayerByServerId(TARGET, id);
   MumbleSetVoiceTarget(TARGET);
@@ -164,6 +170,7 @@ export function initVoice(): void {
     } catch {
       groupPartners = [];
     }
+    if (groupPartners.length === 0 && callPartner < 0) speakerListeners = [];
   });
   onEvent('voice_speakerListeners', (json: string) => {
     try {
