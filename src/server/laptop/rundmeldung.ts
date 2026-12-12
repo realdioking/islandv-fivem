@@ -76,12 +76,22 @@ export function isAllowedFractionForEvent(fractionID: number | null | undefined,
 }
 
 
+export const RUNDMELDUNG_COOLDOWN_MS = 30_000;
+const lastRundmeldung = new Map<number, number>();
+/** Höchstzahl gleichzeitiger Sperrzonen je Fraktion */
+export const ZONES_PER_FRACTION = 5;
+
 /** SendNotification: Rundmeldung an alle (eigene Fraktion des Präfixes, ab Rang 7) */
 export function sendNotification(p: IvPlayer, text: string, eventPrefix: string): void {
   const c = characterOf(p);
   if (!c) return;
   if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || c.fracRank < 7) return;
-  if (typeof text !== 'string' || text.length > RUNDMELDUNG_MAX_TEXT) return;
+  // Audit 12.12.2026: nur im Dienst, mit Abstand zwischen zwei Meldungen (gegen Spam an alle Spieler)
+  if (!c.duty) return notify(p, 'red', 'Rundmeldung', 'Du bist nicht im Dienst!');
+  if (typeof text !== 'string' || text.trim() === '' || text.length > RUNDMELDUNG_MAX_TEXT) return;
+  const last = lastRundmeldung.get(c.characterId) ?? 0;
+  if (Date.now() - last < RUNDMELDUNG_COOLDOWN_MS) return notify(p, 'red', 'Rundmeldung', 'Bitte warte kurz vor der nächsten Rundmeldung.');
+  lastRundmeldung.set(c.characterId, Date.now());
   // Staats-Rundmeldungen blau (Betreiberwunsch 12.12.2026; Bestand rot)
   announceAll(rundmeldungFractionName(c.fractionId), text, announceColor('blue'), 20);
 }
@@ -114,6 +124,10 @@ export function announceZone(p: IvPlayer, zoneName: string, radius: number, even
   if (!c) return;
   if (!isAllowedFractionForEvent(c.fractionId, eventPrefix)) return;
   if (c.fracRank < 8) return notify(p, 'red', 'Sperrzone', 'Sperrzonen gibt es ab Rang 8.');
+  if (!c.duty) return notify(p, 'red', 'Sperrzone', 'Du bist nicht im Dienst!');
+  if (activeZones.filter((z) => z.creatorFractionID === c.fractionId).length >= ZONES_PER_FRACTION) {
+    return notify(p, 'red', 'Sperrzone', `Deine Fraktion hat bereits ${ZONES_PER_FRACTION} aktive Sperrzonen.`);
+  }
   if (typeof radius !== 'number' || !Number.isFinite(radius) || radius < ZONE_RADIUS_MIN || radius > ZONE_RADIUS_MAX) {
     return notify(p, 'red', 'Sperrzone', `Radius ${ZONE_RADIUS_MIN}–${ZONE_RADIUS_MAX} m`);
   }

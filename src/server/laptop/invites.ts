@@ -7,6 +7,7 @@ import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { arg } from '../../shared/validation';
 import { toDbDateTime } from '../../shared/datetime';
+import { clearMemberRights } from '../fraction/member-rights';
 
 /**
  * Einladungen per YesNo-Fenster (Objects/YesNo.getData "fractionInvite"/"businessInvite",
@@ -61,6 +62,8 @@ export function onFractionJoined(fn: JoinListener): void {
 
 /** yesNo_fractionInvite angenommen */
 export async function acceptFractionInvite(p: IvPlayer, c: Character, fractionId: number): Promise<void> {
+  if (c.fractionId !== 0) return;
+  await clearMemberRights(c.characterId);
   if (c.fractionId !== 0) return;
   c.fracRank = 1;
   c.fractionId = fractionId;

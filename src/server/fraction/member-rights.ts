@@ -73,6 +73,15 @@ function cacheSet(characterId: number, key: string, fractionId: number | null): 
   if (!m) cache.set(characterId, (m = new Map()));
   m.set(key, fractionId);
 }
+/**
+ * Alle Einzelrechte eines Charakters entfernen (Audit 12.12.2026). Rechte überlebten einen Rauswurf und galten nach
+ * erneutem Beitritt in dieselbe Fraktion wieder – deshalb beim Beitritt immer frisch beginnen.
+ */
+export async function clearMemberRights(characterId: number): Promise<void> {
+  await db().execute('DELETE FROM `fraction_member_rights` WHERE `character_id` = ?', [characterId]);
+  cache?.delete(characterId);
+}
+
 /** Für Tests */
 export const resetMemberRightsCache = (): void => {
   cache = null;

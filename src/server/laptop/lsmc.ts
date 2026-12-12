@@ -92,7 +92,7 @@ export function removeRequest(p: IvPlayer, c: Character, requestId: number): voi
 
 /** laptop_lsmc_addEHK: Erste-Hilfe-Schein (SAMD ab Rang 8) */
 export async function addEhk(p: IvPlayer, c: Character, playerName: string): Promise<void> {
-  if (c.fractionId !== LSMC) return;
+  if (c.fractionId !== LSMC || !c.duty) return; // Audit 12.12.2026: nur im Dienst
   // Phase 3: ab Rang 8 wie bisher, darunter mit Einzelrecht der Leitung
   if (!(await hasMemberRight(c, 'firstAidLicense'))) return notify(p, 'green', 'Information', 'Du darf den Schein nicht ausgestellen!');
   const wanted = playerName.toLowerCase();

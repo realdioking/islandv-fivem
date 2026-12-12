@@ -193,6 +193,7 @@ describe('LSMC', () => {
   });
 
   it('Erste-Hilfe-Schein ab Rang 8', async () => {
+    medic.duty = true; // nur im Dienst (Audit 12.12.2026)
     await call('laptop_lsmc_addEHK', 2, 'civ test');
     expect(texts(2)).toContain('Du darf den Schein nicht ausgestellen!');
     expect(civ.firstAid).toBe(false);

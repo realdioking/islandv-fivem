@@ -185,6 +185,7 @@ export function resetFibState(): void {
 /** laptop_fib_locatePlayer: FIB oder LSPD ab Rang 12. Gründe: 1 ok, 2 keine Verbindung, 4 Cooldown, 5 Funkloch */
 export function locatePlayer(p: IvPlayer, c: Character, playerName: string): void {
   if (!(c.fractionId === FIB || (c.fractionId === LSPD && c.fracRank >= 12))) return;
+  if (!c.duty) return; // Audit 12.12.2026: Orten nur im Dienst
   const wanted = playerName.toLowerCase();
   const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
   if (!t || t.aduty || !t.inv.hasItem(PHONE_ITEM) || t.flightMode) return p.triggerEvent('laptop_fib_setLocateReason', 2);

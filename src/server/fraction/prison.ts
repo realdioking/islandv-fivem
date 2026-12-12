@@ -103,6 +103,7 @@ export async function sentenceOf(characterId: number): Promise<{ minutes: number
 export async function putInCell(c: Character, t: Character): Promise<void> {
   const p = c.player;
   if (!STATE_FRACTIONS.includes(c.fractionId)) return;
+  if (!c.duty) return notify(p, 'red', 'Gefängnis', 'Du bist nicht im Dienst!'); // Audit 12.12.2026
   let cell: Cell | undefined;
   for (const x of cells.values()) {
     if (p.distanceTo(x.outside) <= CELL_DOOR_RANGE) {

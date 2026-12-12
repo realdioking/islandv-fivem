@@ -493,6 +493,11 @@ const NOTIFY_COLOR_LICENSE: Record<number, string> = { 2: 'blue', 3: 'black', 6:
 export async function removeCrime(p: IvPlayer, characterId: number, reasonId: number, paragraphId: number, eventPrefix: string): Promise<void> {
   const executor = allowedCharacter(p, eventPrefix);
   if (!executor) return;
+  // Audit 12.12.2026: eigene Akte nicht selbst bereinigen
+  if (characterId === executor.characterId) {
+    notify(p, 'red', 'Fehler', 'Du kannst deine eigene Akte nicht bearbeiten!');
+    return;
+  }
   const exName = executorName(executor);
   const target = onlineByCharacterId(characterId);
 
@@ -785,12 +790,19 @@ function parseCrimeList(crimeData: string): { category: number; paragraph: numbe
   return out;
 }
 
+const MAX_CRIMES_PER_GIVE = 25;
+
 /** LaptopAkteEvent.GiveCrime(player, characterId, crimeData-JSON, prefix) */
 export async function giveCrime(p: IvPlayer, accID: number, crimeData: string, eventPrefix: string): Promise<void> {
   const executor = allowedCharacter(p, eventPrefix);
   if (!executor) return;
   const crimes = parseCrimeList(String(crimeData ?? ''));
   if (!crimes) return;
+  // Audit 12.12.2026: Obergrenze je Vergabe (UI-Liste hat nur wenige Einträge; schützt DB und Mail-Flut)
+  if (crimes.length > MAX_CRIMES_PER_GIVE) {
+    notify(p, 'red', 'Fehler', `Höchstens ${MAX_CRIMES_PER_GIVE} Akteneinträge auf einmal!`);
+    return;
+  }
   const exName = executorName(executor);
 
   const target = onlineByCharacterId(accID);

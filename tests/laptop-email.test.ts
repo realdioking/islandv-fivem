@@ -85,6 +85,7 @@ beforeAll(async () => {
     c.online = true;
     c.fractionId = fid;
     c.fracRank = rank;
+    c.duty = true; // Rundmeldung/Sperrzone nur im Dienst (Audit 12.12.2026)
     chars.characters.set(p.accountId, c);
     return c;
   };
@@ -227,6 +228,10 @@ describe('Rundmeldung', () => {
     lspd7.fracRank = 6;
     R.sendNotification(lspd7.player, 'Hallo', 'lspd');
     lspd7.fracRank = 7;
+    lspd8.duty = false;
+    R.sendNotification(lspd8.player, 'Hallo2', 'lspd'); // außer Dienst
+    lspd8.duty = true;
+    R.sendNotification(lspd7.player, 'Hallo3', 'lspd'); // Abstand 30 s
     expect(announces(4)).toEqual([]);
   });
 

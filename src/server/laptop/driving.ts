@@ -151,7 +151,7 @@ export const DMV_LICENSES: Record<number, LicenseDef> = {
 
 /** laptop_driving_givelicense(playerName, license): an alle Online-Charaktere mit diesem Namen (wie im Bestand) */
 export async function giveLicense(p: IvPlayer, c: Character, playerName: string, license: number): Promise<void> {
-  if (c.fractionId !== DRIVING) return;
+  if (c.fractionId !== DRIVING || !c.duty) return; // Audit 12.12.2026: nur im Dienst
   const wanted = playerName.toLowerCase();
   const def = Object.prototype.hasOwnProperty.call(DMV_LICENSES, license) ? DMV_LICENSES[license] : undefined;
   for (const t of [...characters.values()]) {

@@ -89,6 +89,7 @@ beforeAll(async () => {
     c.loaded = true;
     c.online = true;
     c.fractionId = fid;
+    c.duty = true; // Einsperren nur im Dienst (Audit 12.12.2026)
     chars.characters.set(p.accountId, c);
     return c;
   };
