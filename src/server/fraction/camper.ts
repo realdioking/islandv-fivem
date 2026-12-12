@@ -1,0 +1,195 @@
+import { characters, type Character } from '../character/character';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
+import { every } from '../core/timers';
+import { world } from '../core/world';
+import { registerContainer } from '../inventory/containers';
+import { Inv, registerInventorySlot } from '../inventory/slots';
+import { onPressE } from '../keypress/press-e';
+import { CAMPER_TYPES, allVehicles, vehicleById, type IvVehicle } from '../vehicles/vehicle';
+
+/**
+ * FRA-02 Paket b: Kokain-Küche im Camper (PressEEvent „Camper“, Inventory.cs/InventoryEvent Platz 7,
+ * SaveThreads.checkCamperInventory).
+ *
+ * - E an einem Camper (Fahrzeugtyp 668/671, 4 m, nicht abgeschlossen): Interior „TrevorsTrailerTidy“, eigener Bucket.
+ *   Verlassen mit E an der Tür (2 m), nur wenn der Camper offen ist.
+ * - Lager (Platz 7, 80 kg) nimmt nur Kokainpaste 60, Baggy 61, Labor Equipment 128, Gaskartusche 129, Luftfilter 228.
+ *   SAPD unter Rang 3 kann nichts herausnehmen.
+ * - Alle 138 s kocht jeder Camper mit Paste, Baggys, Equipment und Gaskartusche: 1 Paste + 1 (selten 2) Baggys →
+ *   1 (2) Kokain; 1:1000 geht eine Gaskartusche kaputt. FIB und GTF in 10 m riechen es, ein Luftfilter verhindert
+ *   das zu 61 % und ist nach 60 Kochvorgängen verbraucht.
+ *
+ * Abweichungen:
+ * - BUG-92: Der Luftfilter wurde nur im Kofferraum gesucht, ins Camper-Lager ließ er sich aber legen (und wirkte
+ *   dort nicht). Port: Camper-Lager zuerst, sonst Kofferraum.
+ * - BUG-93: Wurde der Camper eingeparkt oder gelöscht, während jemand drin war, kam der Spieler nicht mehr heraus
+ *   (Ausgang suchte das Fahrzeug). Port: Ausgang an der Stelle, an der er eingestiegen ist.
+ * - Bucket: CAMPER_BUCKET_BASE + Fahrzeug-ID (Bestand: Fahrzeug-ID als Dimension, kollidierte mit anderen Systemen).
+ */
+const log = createLogger('camper');
+
+export const CAMPER_BUCKET_BASE = 500_000;
+export const CAMPER_IPL = 'TrevorsTrailerTidy';
+export const CAMPER_INSIDE: Vec3 = { x: 1972.9081, y: 3816.4622, z: 33.42874 };
+export const CAMPER_MAX_WEIGHT = 80;
+export const CAMPER_ITEMS = new Set([60, 61, 128, 129, 228]);
+export const COOK_MS = 2 * 60 * 1150;
+const ENTER_RANGE = 4;
+const EXIT_RANGE = 2;
+const SMELL_RANGE = 10;
+const PASTE = 60;
+const BAGGY = 61;
+const EQUIPMENT = 128;
+const GAS = 129;
+const COCAINE = 27;
+const AIR_FILTER = 228;
+
+/** Einstiegspunkt je Charakter (Ausgang, falls der Camper weg ist) */
+const entryPoint = new WeakMap<Character, Vec3>();
+
+const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+export function camperOf(c: Character): IvVehicle | undefined {
+  if (!c.inCamper) return undefined;
+  const v = vehicleById(c.camperId);
+  return v && v.camper ? v : undefined;
+}
+
+function enterCamper(p: IvPlayer, c: Character, v: IvVehicle): void {
+  const pos = v.position();
+  entryPoint.set(c, { x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z });
+  p.triggerEvent('house_setIPL', CAMPER_IPL);
+  c.exitHouseAndJumppoint();
+  p.position = { ...CAMPER_INSIDE };
+  c.camperId = v.id;
+  c.inCamper = true;
+  p.dimension = CAMPER_BUCKET_BASE + v.id;
+}
+
+function leaveCamper(p: IvPlayer, c: Character, to: Vec3): void {
+  p.position = to;
+  c.exitHouseAndJumppoint();
+  c.camperId = -1;
+  c.inCamper = false;
+  entryPoint.delete(c);
+  p.dimension = 0;
+}
+
+export function pressECamper(p: IvPlayer, c: Character): boolean {
+  if (GetVehiclePedIsIn(p.ped, false) !== 0) return false;
+  if (!c.inCamper) {
+    for (const v of allVehicles()) {
+      if (!CAMPER_TYPES.has(v.typeId) || !v.exists()) continue;
+      if (p.distanceTo(v.position()) > ENTER_RANGE) continue;
+      if (world.eventName === 'halloween') return true;
+      if (v.locked) notify(p, 'red', 'Camper', 'Der Camper ist abgeschlossen!');
+      else enterCamper(p, c, v);
+      return true;
+    }
+    return false;
+  }
+  if (dist(p.position, CAMPER_INSIDE) > EXIT_RANGE) return false;
+  if (world.eventName === 'halloween') return true;
+  const v = vehicleById(c.camperId);
+  if (v && v.exists()) {
+    if (v.locked) {
+      notify(p, 'red', 'Camper', 'Der Camper ist abgeschlossen!');
+      return true;
+    }
+    const pos = v.position();
+    leaveCamper(p, c, { x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z });
+    return true;
+  }
+  // BUG-93: Camper weg → an der Einstiegsstelle hinaus
+  leaveCamper(p, c, entryPoint.get(c) ?? { ...CAMPER_INSIDE });
+  return true;
+}
+
+/** Ein Kochvorgang (checkCamperInventory) – Zufall injizierbar für Tests */
+export function cookOnce(v: IvVehicle, random: () => number = Math.random): boolean {
+  const bag = v.camper;
+  if (!bag) return false;
+  const roll = 1 + Math.floor(random() * 14); // Next(1, 15)
+  const amount = roll === 5 || roll === 9 ? 2 : 1;
+  if (!(bag.amount(PASTE) > 0 && bag.amount(BAGGY) >= amount && bag.amount(EQUIPMENT) > 0 && bag.amount(GAS) > 0)) return false;
+
+  let sendMsg = true;
+  const filterBag = bag.amount(AIR_FILTER) > 0 ? bag : v.trunk.amount(AIR_FILTER) > 0 ? v.trunk : null;
+  if (filterBag) {
+    const chance = Math.floor(random() * 100); // Next(0, 100)
+    v.airCleanerAmount++;
+    if (chance <= 60) sendMsg = false;
+    if (v.airCleanerAmount === 60) {
+      v.airCleanerAmount = 0;
+      filterBag.take(AIR_FILTER, 1);
+    }
+  }
+  if (sendMsg && v.exists()) {
+    const pos = v.position();
+    for (const o of characters.values()) {
+      if (!o.loaded || !isConnected(o.player)) continue;
+      if (!(o.fractionId === 3 || (o.fractionId === 2 && o.gtf))) continue;
+      if (o.player.distanceTo(pos) <= SMELL_RANGE) notify(o.player, 'yellow', 'Vorsicht', 'Es riecht hier komisch!', 15);
+    }
+  }
+  if (Math.floor(random() * 1000) === 4) bag.take(GAS, 1);
+  bag.take(BAGGY, amount);
+  bag.take(PASTE, 1);
+  bag.add(COCAINE, amount);
+  return true;
+}
+
+export function registerCamper(): void {
+  onPressE('camper', pressECamper);
+
+  registerContainer({
+    key: 'camper',
+    source: 'Inventory.cs: Camper',
+    find(_p, c, found) {
+      if (found.has('frac')) return null;
+      const v = camperOf(c);
+      return v ? { items: v.camper!.list(), maxWeight: CAMPER_MAX_WEIGHT, type: v.id, bag: v.camper! } : null;
+    },
+  });
+
+  registerInventorySlot({
+    code: Inv.Camper,
+    name: 'Camper',
+    accept({ p, c, itemId, weight }) {
+      if (!CAMPER_ITEMS.has(itemId)) return false;
+      const v = camperOf(c);
+      if (!v) return false;
+      if (v.camper!.weight() + weight > CAMPER_MAX_WEIGHT) {
+        notify(p, 'red', 'Inventar', 'So viel platz hast du nicht mehr!');
+        return false;
+      }
+      return true;
+    },
+    release({ c, itemId, amount }) {
+      const v = camperOf(c);
+      if (!v) return 'abort';
+      if (c.fractionId === 2 && c.fracRank < 3) return 'abort';
+      const have = v.camper!.amount(itemId);
+      if (have <= 0) return 'abort';
+      if (have - amount < 0) return 'fail';
+      v.camper!.take(itemId, amount);
+      return 'ok';
+    },
+    put({ c, itemId, amount }) {
+      camperOf(c)?.camper!.add(itemId, amount);
+    },
+  });
+
+  every('camperCook', COOK_MS, () => {
+    for (const v of allVehicles()) {
+      if (!CAMPER_TYPES.has(v.typeId)) continue;
+      try {
+        cookOnce(v);
+      } catch (e) {
+        log.error(`Camper ${v.id}`, e);
+      }
+    }
+  });
+}

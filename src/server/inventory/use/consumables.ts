@@ -6,7 +6,7 @@ import { registerItemUse } from './registry';
 /**
  * Verbrauchsmaterial (Typ 5, Objects/Items/ItemConsumable.cs).
  * Hier: Verbandskasten (1, 365), Westen (10, 201), Joints (57, 315), Zigaretten (275).
- * Mit ihren Systemen folgen: Reparaturkasten 2/366 und Kanister 62 (VEH), Weed-Samen 6 (Drogen/Pflanzen).
+ * Mit ihren Systemen folgen: Reparaturkasten 2/366 und Kanister 62 (VEH). Weed-Samen 6 und Heckenschere 58: fraction/weed.ts.
  */
 
 /**

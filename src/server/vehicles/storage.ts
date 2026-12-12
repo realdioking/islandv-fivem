@@ -9,7 +9,7 @@ import { allVehicles, vehicleByEntity, type IvVehicle } from './vehicle';
 
 /**
  * Kofferraum (Platz 2) und Handschuhfach (Platz 12) – Objects/Inventory.cs (Anzeige) und InventoryEvent.moveItem.
- * Der Camper (Platz 7) folgt mit dem Labor-Camper (FRA-02), der `camperID` setzt; sein Lager lädt IvVehicle schon.
+ * Der Camper (Platz 7) liegt in fraction/camper.ts (FRA-02).
  */
 const TRUNK_RANGE = 5;
 const GLOVEBOX_MAX = 3;

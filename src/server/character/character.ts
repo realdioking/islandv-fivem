@@ -217,6 +217,8 @@ export class Character {
   /** vehicle_enterCheck: steigt gerade ein (5 s) */
   enterVehicle = false;
   inCamper = false;
+  /** Fahrzeug-ID des betretenen Campers (FRA-02, -1 = keiner) */
+  camperId = -1;
   /** Beim Disconnect erfasste Position (der Ped kann beim asynchronen Speichern schon entfernt sein). */
   lastKnownPosition: Vec3 | null = null;
   /** Freie Ablage für Systeme, die noch nicht portiert sind (vermeidet ungetypte Zusatzfelder). */
