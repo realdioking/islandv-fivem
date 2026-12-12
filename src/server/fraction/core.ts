@@ -206,7 +206,19 @@ const RANGE_BANK = 3;
 /** Spielraum, solange das Menü offen ist */
 const ACTION_RANGE = 8;
 const TTL = 10 * 60_000;
-const MENU_EVENTS = ['nativeUI_changeDuty', 'nativeUI_changespecialDuty', 'nativeUI_equipment', 'nativeUI_weapons', 'nativeUI_ammo', 'nativeUI_upgradeStorage'] as const;
+const MENU_EVENTS = ['nativeUI_changeDuty', 'nativeUI_changespecialDuty', 'nativeUI_enterGangwar', 'nativeUI_equipment', 'nativeUI_weapons', 'nativeUI_ammo', 'nativeUI_upgradeStorage'] as const;
+
+/** nativeUI_enterGangwar – das Gangwar-System (FRA-02d) meldet sich hier an */
+type MenuAction = (p: IvPlayer, c: Character) => void | Promise<void>;
+let enterGangwarAction: MenuAction | null = null;
+export function setEnterGangwarAction(fn: MenuAction): void {
+  enterGangwarAction = fn;
+}
+/** Erster fraction_interaction-Punkt der Fraktion (Respawn-/Rückkehrpunkt, wie death/index.ts) */
+export function firstInteractionOf(fractionId: number): Vec3 | undefined {
+  const i = interactions.find((x) => x.fractionID === fractionId);
+  return i ? { x: i.x, y: i.y, z: i.z } : undefined;
+}
 
 const dist = (p: IvPlayer, v: Vec3) => p.distanceTo(v);
 /** Zugriff: eigene Fraktion; LSPD (2) und FIB (3) gegenseitig */
@@ -515,6 +527,7 @@ export function registerFractionCore(): void {
   onClient('nativeUI_weapons', [], sendMenu(1), opts);
   onClient('nativeUI_ammo', [], sendMenu(2), opts);
   onClient('nativeUI_upgradeStorage', [], atPoint(upgradeStorage), opts);
+  onClient('nativeUI_enterGangwar', [], atPoint((p, c) => enterGangwarAction?.(p, c)), opts);
   onClient(
     'fraction_buy_item',
     [arg.str(512, 1)] as const,

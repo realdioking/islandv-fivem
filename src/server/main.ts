@@ -72,6 +72,7 @@ import { registerHelicam } from './fraction/helicam';
 import { loadCells, registerPrison } from './fraction/prison';
 import { registerPlayerStates } from './character/states';
 import { loadDrugDealers, registerDrugDealers } from './fraction/drug-dealer';
+import { loadGangwarLocations, registerGangwar } from './fraction/gangwar';
 import { loadWeed, registerWeed } from './fraction/weed';
 import { registerCamper } from './fraction/camper';
 import { loadLaboratories, registerLaboratories } from './fraction/laboratory';
@@ -115,6 +116,7 @@ async function start(): Promise<void> {
   await loadParagraphs(db);
   await loadCells(db);
   await loadDrugDealers(db);
+  await loadGangwarLocations(db);
   await loadWeed(db);
   await loadLaboratories(db);
   await loadNavigation();
@@ -182,6 +184,7 @@ async function start(): Promise<void> {
   registerPrison();
   registerPlayerStates();
   registerDrugDealers();
+  registerGangwar();
   registerWeed();
   registerCamper();
   registerLaboratories();

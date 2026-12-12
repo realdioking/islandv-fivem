@@ -6,11 +6,12 @@ import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
-import { addBlip, createWorldPed } from '../core/world-entities';
+import { addBlip, createWorldPed, removeWorldItem } from '../core/world-entities';
 import { fractionBankTransaction } from '../fraction/bank';
 import { itemDef } from '../inventory/catalog';
 import { onPressE } from '../keypress/press-e';
 import { arg } from '../../shared/validation';
+import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { requestPayment } from './payment';
 
 /**
@@ -50,6 +51,37 @@ export interface Shop extends Vec3 {
   sellable: boolean;
   price: number;
   items: Map<number, ShopItem>;
+  /** FRA-02d Schutzgeld: letzter Kampf (shop.lastFight) */
+  lastFight?: Date | null;
+  /** Blip (Bestand ShopHandler.blip/blipID); -1 = unsichtbar */
+  blipId?: number;
+  blipSprite?: number;
+  /** shop.blipColor (Gunstore und Läden ohne Fraktion) */
+  blipColor?: number;
+}
+
+/** ShopHandler.fracFightAllowed: 3 Tage nach dem letzten Kampf, nie bei Waffenläden (Bestand: nur beim Laden berechnet) */
+export function fracFightAllowed(s: Shop, now = new Date()): boolean {
+  if (s.isGunstore) return false;
+  return !s.lastFight || now.getTime() >= s.lastFight.getTime() + 3 * 86_400_000;
+}
+
+/** ShopHandler.setBlip / setBlipColor: Blip mit neuer Farbe neu erstellen */
+export function setShopBlipColor(s: Shop, color: number): void {
+  if (s.blipId === undefined || s.blipId < 0) return;
+  removeWorldItem(s.blipId);
+  s.blipId = addBlip(s.blipSprite ?? 52, s, 1.0, color, s.name, 255, true);
+}
+
+/** ShopHandler.setBlipColor-Teil: lastFight = heute */
+export async function saveShopLastFight(s: Shop, now = new Date()): Promise<void> {
+  s.lastFight = now;
+  await db().execute('UPDATE `shop` SET `lastFight` = ? WHERE `id` = ?', [toDbDateTime(now).slice(0, 10), s.id]);
+}
+
+/** ShopHandler.save: Schutzgeld-Fraktion (0 → NULL) */
+export async function saveShopOwner(s: Shop): Promise<void> {
+  await db().execute('UPDATE `shop` SET `owningFrac` = ? WHERE `id` = ?', [s.owningFrac > 0 ? s.owningFrac : null, s.id]);
 }
 const shops = new Map<number, Shop>();
 export const shopById = (id: number) => shops.get(id);
@@ -95,11 +127,15 @@ export async function loadShops(q: Queryable): Promise<void> {
       sellable: Boolean(Number(r.sellable)),
       price: Number(r.price),
       items: shopItems,
+      lastFight: parseDbDate(r.lastFight),
+      blipId: -1,
+      blipSprite: Number(r.blip),
+      blipColor: Number(r.blipColor),
     };
     list.push(s);
     if (!Number(r.invisible)) {
       const color = !isGunstore && fracColor.has(s.owningFrac) ? fracColor.get(s.owningFrac)! : Number(r.blipColor);
-      addBlip(Number(r.blip), s, 1.0, color, s.name, 255, true);
+      s.blipId = addBlip(Number(r.blip), s, 1.0, color, s.name, 255, true);
     }
     const ped = String(r.ped ?? '').trim();
     if (ped !== '') createWorldPed(GetHashKey(ped), s, s.r);
