@@ -6,6 +6,43 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - Die HTML-Datei wird aus dieser Datei erzeugt: `node scripts/gen-testcheckliste.mjs` (läuft auch bei `npm run verify`).
 - Neue Funktionen kommen in den passenden Bereich. Ingame bestätigte Punkte wandern nach „Bereits ingame getestet“.
 
+## 0. Teststufe 1 – zuerst prüfen (Geld, Inventar, Dupes, Voice)
+
+Reihenfolge für den ersten strukturierten Ingame-Test (Betreiber 12.12.2026). Benötigt: **2 Spieler** (A, B), ein Admin. Vor dem Test Geldstand und Inventar beider notieren; nach jedem Block Werte vergleichen (`/monitor` und Admin-Log offen lassen).
+
+### 0.1 Geld (Erwartung: Summe A+B bleibt gleich, ganze Dollar)
+- [ ] A gibt B 1.234 $ bar → A −1.234, B +1.234, kein Cent-Rest
+- [ ] Überweisung Bank → Bank (Handy/ATM), dann Relog beider → Stände unverändert
+- [ ] ATM ein-/auszahlen mit krummen Beträgen (z. B. 99,6 → 100) → kaufmännisch gerundet
+- [ ] Shop-Kauf mit vollem Inventar → kein Abzug ohne Ware
+- [ ] Fraktionsbank: Einzahlen/Abheben, Tageslimit Rang 10 (> 50.000 $) wird abgelehnt
+- [ ] Payday abwarten → Lohn/Steuer/Miete im Bank-Verlauf
+- [ ] Tod mit Versicherung und 10.000 $ bar → 5.000 $ + Handy bleiben; ohne Versicherung → alles weg
+
+### 0.2 Inventar
+- [ ] Item an B geben, während B volles Inventar hat → Item bleibt bei A
+- [ ] Item in Kofferraum/Lager legen und herausnehmen, Relog, Server-Neustart → Mengen gleich
+- [ ] Stack teilen/zusammenführen, Gewichtsgrenze überschreiten → abgelehnt
+- [ ] Rucksack an-/ablegen mit Inhalt → Inhalt bleibt
+
+### 0.3 Dupe-Versuche (Erwartung: keiner gelingt)
+- [ ] Gleiches Item zweimal schnell geben (Doppelklick/Lag) → nur einmal
+- [ ] Item geben und sofort disconnecten (A) → Item genau einmal vorhanden
+- [ ] Kofferraum: A und B gleichzeitig herausnehmen → Menge nicht verdoppelt
+- [ ] Munition: Waffe A und B desselben Typs schießen, Relog → Munition je Typ korrekt (Revolver, Machinepistol, Mk2 gegenprüfen)
+- [ ] Fahrzeug gleichzeitig einparken und abschleppen → Meldung „passiert gerade schon etwas“, Fahrzeug nur einmal
+- [ ] Händler-Ankauf schnell mehrfach klicken → nur vorhandene Menge verkauft
+- [ ] Kisten/Business-Ware mit vollem Inventar aufnehmen → Bestand zurückgebucht
+
+### 0.4 Voice
+- [ ] Reichweiten 3/9/27/54 m mit B auf Abstand prüfen (HUD-Anzeige passt)
+- [ ] Funk: Frequenz beitreten, senden, verlassen; Funk-Anzeige verschwindet nach Ablegen des Funkgeräts
+- [ ] Anruf A→B, Auflegen; Tod während Anruf → Anruf beendet
+- [ ] Tot/gefesselt: Sprechen gedämpft bzw. nach Regel; nach Wiederbelebung wieder normal
+- [ ] Megafon (Dienstfahrzeug) nach Dienstende aus
+
+Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich gleiche mit Server-Log und Admin-Log ab.
+
 ## 1. Start, Konto, Betrieb
 
 ### Verbinden und Login

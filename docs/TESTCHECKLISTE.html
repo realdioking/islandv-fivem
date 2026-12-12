@@ -64,7 +64,40 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <p><b>Zum Abhaken:</b> <code>docs/TESTCHECKLISTE.html</code> im Browser öffnen. Kästchen anklicken, der Stand bleibt im Browser gespeichert. Mit „Erledigte kopieren“ kannst du mir die getesteten Punkte schicken; ich übernehme sie dann hier.</p>
 <p>Die HTML-Datei wird aus dieser Datei erzeugt: <code>node scripts/gen-testcheckliste.mjs</code> (läuft auch bei <code>npm run verify</code>).</p>
 <p>Neue Funktionen kommen in den passenden Bereich. Ingame bestätigte Punkte wandern nach „Bereits ingame getestet“.</p></div>
-<details class="sec" open data-sec="0"><summary><span class="st">1. Start, Konto, Betrieb</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="0"><summary><span class="st">0. Teststufe 1 – zuerst prüfen (Geld, Inventar, Dupes, Voice)</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group"><h3>0.1 Geld (Erwartung: Summe A+B bleibt gleich, ganze Dollar)</h3>
+<label class="item" data-id="11uwfdj"><input type="checkbox"><span class="box"></span><span class="txt">A gibt B 1.234 $ bar → A −1.234, B +1.234, kein Cent-Rest</span></label>
+<label class="item" data-id="1p5or44"><input type="checkbox"><span class="box"></span><span class="txt">Überweisung Bank → Bank (Handy/ATM), dann Relog beider → Stände unverändert</span></label>
+<label class="item" data-id="18lysdz"><input type="checkbox"><span class="box"></span><span class="txt">ATM ein-/auszahlen mit krummen Beträgen (z. B. 99,6 → 100) → kaufmännisch gerundet</span></label>
+<label class="item" data-id="1omghsi"><input type="checkbox"><span class="box"></span><span class="txt">Shop-Kauf mit vollem Inventar → kein Abzug ohne Ware</span></label>
+<label class="item" data-id="bwx0ew"><input type="checkbox"><span class="box"></span><span class="txt">Fraktionsbank: Einzahlen/Abheben, Tageslimit Rang 10 (&gt; 50.000 $) wird abgelehnt</span></label>
+<label class="item" data-id="11xrd5w"><input type="checkbox"><span class="box"></span><span class="txt">Payday abwarten → Lohn/Steuer/Miete im Bank-Verlauf</span></label>
+<label class="item" data-id="1o6r3b7"><input type="checkbox"><span class="box"></span><span class="txt">Tod mit Versicherung und 10.000 $ bar → 5.000 $ + Handy bleiben; ohne Versicherung → alles weg</span></label>
+</div>
+<div class="group"><h3>0.2 Inventar</h3>
+<label class="item" data-id="1ybu6zb"><input type="checkbox"><span class="box"></span><span class="txt">Item an B geben, während B volles Inventar hat → Item bleibt bei A</span></label>
+<label class="item" data-id="1rutaap"><input type="checkbox"><span class="box"></span><span class="txt">Item in Kofferraum/Lager legen und herausnehmen, Relog, Server-Neustart → Mengen gleich</span></label>
+<label class="item" data-id="1bfiddd"><input type="checkbox"><span class="box"></span><span class="txt">Stack teilen/zusammenführen, Gewichtsgrenze überschreiten → abgelehnt</span></label>
+<label class="item" data-id="s3p78z"><input type="checkbox"><span class="box"></span><span class="txt">Rucksack an-/ablegen mit Inhalt → Inhalt bleibt</span></label>
+</div>
+<div class="group"><h3>0.3 Dupe-Versuche (Erwartung: keiner gelingt)</h3>
+<label class="item" data-id="1vo2y92"><input type="checkbox"><span class="box"></span><span class="txt">Gleiches Item zweimal schnell geben (Doppelklick/Lag) → nur einmal</span></label>
+<label class="item" data-id="vegiew"><input type="checkbox"><span class="box"></span><span class="txt">Item geben und sofort disconnecten (A) → Item genau einmal vorhanden</span></label>
+<label class="item" data-id="nvs4yd"><input type="checkbox"><span class="box"></span><span class="txt">Kofferraum: A und B gleichzeitig herausnehmen → Menge nicht verdoppelt</span></label>
+<label class="item" data-id="x2ydcn"><input type="checkbox"><span class="box"></span><span class="txt">Munition: Waffe A und B desselben Typs schießen, Relog → Munition je Typ korrekt (Revolver, Machinepistol, Mk2 gegenprüfen)</span></label>
+<label class="item" data-id="50xqjr"><input type="checkbox"><span class="box"></span><span class="txt">Fahrzeug gleichzeitig einparken und abschleppen → Meldung „passiert gerade schon etwas“, Fahrzeug nur einmal</span></label>
+<label class="item" data-id="u97qs6"><input type="checkbox"><span class="box"></span><span class="txt">Händler-Ankauf schnell mehrfach klicken → nur vorhandene Menge verkauft</span></label>
+<label class="item" data-id="9t2f3h"><input type="checkbox"><span class="box"></span><span class="txt">Kisten/Business-Ware mit vollem Inventar aufnehmen → Bestand zurückgebucht</span></label>
+</div>
+<div class="group"><h3>0.4 Voice</h3>
+<label class="item" data-id="ybdz77"><input type="checkbox"><span class="box"></span><span class="txt">Reichweiten 3/9/27/54 m mit B auf Abstand prüfen (HUD-Anzeige passt)</span></label>
+<label class="item" data-id="ngquw5"><input type="checkbox"><span class="box"></span><span class="txt">Funk: Frequenz beitreten, senden, verlassen; Funk-Anzeige verschwindet nach Ablegen des Funkgeräts</span></label>
+<label class="item" data-id="4xjc0s"><input type="checkbox"><span class="box"></span><span class="txt">Anruf A→B, Auflegen; Tod während Anruf → Anruf beendet</span></label>
+<label class="item" data-id="ulj0ky"><input type="checkbox"><span class="box"></span><span class="txt">Tot/gefesselt: Sprechen gedämpft bzw. nach Regel; nach Wiederbelebung wieder normal</span></label>
+<label class="item" data-id="lryixc"><input type="checkbox"><span class="box"></span><span class="txt">Megafon (Dienstfahrzeug) nach Dienstende aus</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="1"><summary><span class="st">1. Start, Konto, Betrieb</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group"><h3>Verbinden und Login</h3>
 <label class="item" data-id="1toiks7"><input type="checkbox"><span class="box"></span><span class="txt">Ladebildschirm beim Verbinden (Insel bei Nacht), Prozent und Sonne steigen, Tipps wechseln; danach erscheint der Login</span></label>
 <label class="item" data-id="ihhne"><input type="checkbox"><span class="box"></span><span class="txt">Erster Login eines Altkontos: Passwort funktioniert, danach weiter mit demselben Passwort</span></label>
@@ -87,7 +120,7 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="1xk0fau"><input type="checkbox"><span class="box"></span><span class="txt">Ohne <code>islandv_quicktest</code>: alles wie vorher (Stichprobe Gangwar-Cooldown 180 min)</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="1"><summary><span class="st">2. Oberfläche und Steuerung</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="2"><summary><span class="st">2. Oberfläche und Steuerung</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group"><h3>Design Neu/Alt</h3>
 <label class="item" data-id="1xp2v21"><input type="checkbox"><span class="box"></span><span class="txt">Handy → Einstellungen → Design: Neu/Alt/Standard schaltet sofort um; nach Relog bleibt die Wahl</span></label>
 <label class="item" data-id="1l4u0ta"><input type="checkbox"><span class="box"></span><span class="txt"><code>/design neu|alt|standard</code> mit Rückmeldung</span></label>
@@ -141,7 +174,7 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="3ljklp"><input type="checkbox"><span class="box"></span><span class="txt">Funken im Fraktionskanal und im Staatsfunk (100–110, 911) bzw. Spezialkanal: Name erscheint rechts im HUD; öffentlicher Kanal: kein Name</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="2"><summary><span class="st">3. Handy</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="3"><summary><span class="st">3. Handy</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group"><h3>Öffnen und Dynamic Island</h3>
 <label class="item" data-id="ytbu5v"><input type="checkbox"><span class="box"></span><span class="txt">F2 ohne Anruf: Handy fährt ganz von unten herein, wegstecken fährt es ganz hinaus</span></label>
 <label class="item" data-id="bnan0o"><input type="checkbox"><span class="box"></span><span class="txt">F2 schnell zweimal hintereinander: Handy funktioniert danach normal (Apps laden)</span></label>
@@ -178,7 +211,7 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="1scglko"><input type="checkbox"><span class="box"></span><span class="txt">Überweisung 999 $, 1.000.001 $, an eigenes Konto, ohne Deckung → abgelehnt mit Hinweis, kein Geld bewegt</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="3"><summary><span class="st">4. Tablet und Fraktionen</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="4"><summary><span class="st">4. Tablet und Fraktionen</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group"><h3>Tablet allgemein</h3>
 <label class="item" data-id="10xbd9"><input type="checkbox"><span class="box"></span><span class="txt">F3: Tablet blendet ein, Uhr, Dock unten, Apps öffnen; Schließen blendet aus</span></label>
 <label class="item" data-id="zgp3ai"><input type="checkbox"><span class="box"></span><span class="txt">Tablet (Neu) ist breiter; Support-App und Fraktions-Apps füllen die Breite</span></label>
@@ -239,7 +272,7 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="1ds3amt"><input type="checkbox"><span class="box"></span><span class="txt">Neustart: Heat und Schließung bleiben erhalten</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="4"><summary><span class="st">5. Wirtschaft</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="5"><summary><span class="st">5. Wirtschaft</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group"><h3>Geld</h3>
 <label class="item" data-id="fddbuw"><input type="checkbox"><span class="box"></span><span class="txt">HUD, Inventar, Geldautomat, Handy-Banking, Fraktionsbank zeigen ganze Dollar mit Tausenderpunkt</span></label>
 <label class="item" data-id="1rghs1t"><input type="checkbox"><span class="box"></span><span class="txt">Geldautomat: 250,5 abheben → 251 $; 0,3 → abgelehnt; Shop/Kleidung/Friseur/Tankstelle rechnen ganze Dollar</span></label>
@@ -274,7 +307,7 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="rqlf43"><input type="checkbox"><span class="box"></span><span class="txt">Garage: X-Menü Einparken während der Fahrt → „muss stehen“; aus anderem Auto → „Steig zuerst aus“; Fahrzeug weit weg → abgelehnt</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="5"><summary><span class="st">6. Welt und Events</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="6"><summary><span class="st">6. Welt und Events</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group">
 <label class="item" data-id="1me5yef"><input type="checkbox"><span class="box"></span><span class="txt">Kartenlücken: Canyon-Fluss und Vinewood-Haus sichtbar</span></label>
 <label class="item" data-id="14iasoo"><input type="checkbox"><span class="box"></span><span class="txt">Auf NPC schießen / Auto klauen → keine Sterne, keine KI-Polizei</span></label>
@@ -288,7 +321,7 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="1m4kay1"><input type="checkbox"><span class="box"></span><span class="txt"><code>/ev points Vorname Nachname 5</code>, <code>/eventtop</code>; <code>/ev reward 1 1000</code> zahlt aufs Konto; <code>/ev end</code> meldet Rangliste</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="6"><summary><span class="st">7. Charakter</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="7"><summary><span class="st">7. Charakter</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group">
 <label class="item" data-id="11etghm"><input type="checkbox"><span class="box"></span><span class="txt">Elternporträts im Creator sichtbar; Farbpaletten zeigen echte Haar-/Makeup-Farben, Auswahl wirkt sofort</span></label>
 <label class="item" data-id="10y65i0"><input type="checkbox"><span class="box"></span><span class="txt">Maus dreht den Charakter flüssig, Mausrad zoomt, Kamera-Knöpfe mit weichem Übergang</span></label>
@@ -301,7 +334,7 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="nyekj1"><input type="checkbox"><span class="box"></span><span class="txt">Während der Neuerstellung ausloggen → beim Login am alten Ort, Creator öffnet sich wieder; <code>/restorechar</code> holt das alte Aussehen zurück</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="7"><summary><span class="st">8. Kampf und Anti-Cheat</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="8"><summary><span class="st">8. Kampf und Anti-Cheat</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group">
 <label class="item" data-id="7ymszb"><input type="checkbox"><span class="box"></span><span class="txt">Kopfschuss mit Pistole, Gewehr und Sniper macht nicht mehr Schaden als ein Körpertreffer</span></label>
 <label class="item" data-id="lhogzt"><input type="checkbox"><span class="box"></span><span class="txt">Normal spielen (laufen, fahren, fliegen, Fallschirm, Boot, Zug, getragen werden, Garage, Häuser, Jumppoints, Respawn): keine „Verdacht“-Meldungen</span></label>
@@ -315,7 +348,7 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="46cz3r"><input type="checkbox"><span class="box"></span><span class="txt">Checkpoint-Prison: Bereich verlassen, ins Fahrzeug steigen, Relog – jeweils zurück am Start</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="8"><summary><span class="st">9. Admin und Support</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="9"><summary><span class="st">9. Admin und Support</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group"><h3>Befehle</h3>
 <label class="item" data-id="vppp5d"><input type="checkbox"><span class="box"></span><span class="txt"><code>/veh</code>, <code>/dv</code>, <code>/fixveh</code>, <code>/getveh</code>, <code>/gotoveh</code>, <code>/revive</code>, <code>/reviveall</code>, <code>/uncuff</code>, <code>/rocket</code>, <code>/giveitem</code></span></label>
 <label class="item" data-id="ddd52n"><input type="checkbox"><span class="box"></span><span class="txt"><code>/createdv</code> und <code>/refreshvehicles</code> (Testserver, Level 7)</span></label>
@@ -346,7 +379,7 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="1awkchi"><input type="checkbox"><span class="box"></span><span class="txt">Handling sultan <code>fBrakeForce</code>/<code>fInitialDriveForce</code> → als Fahrer sofort spürbar; leer → Standard; Neu-Einsteigen übernimmt Werte</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="9"><summary><span class="st">10. Gesamt-Fehleranalyse (12.12.2026)</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="10"><summary><span class="st">10. Gesamt-Fehleranalyse (12.12.2026)</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group">
 <label class="item" data-id="1svuqxe"><input type="checkbox"><span class="box"></span><span class="txt">Pistole + Heavy Pistol: mit einer schießen, beide einpacken – Magazine entsprechen der tatsächlich übrigen Munition</span></label>
 <label class="item" data-id="17ouy1d"><input type="checkbox"><span class="box"></span><span class="txt">Revolver/Machinepistol/Mk2-Waffen: Munition wird beim Schießen korrekt abgezogen (Munitionstyp-Zuordnung)</span></label>
@@ -365,7 +398,7 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="1pqiqg2"><input type="checkbox"><span class="box"></span><span class="txt">Megafon im Dienst, Dienst beenden: Reichweite zurück auf Normal</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="10"><summary><span class="st">11. Rekrutenrang und Fraktionssperre (12.12.2026)</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="11"><summary><span class="st">11. Rekrutenrang und Fraktionssperre (12.12.2026)</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group">
 <label class="item" data-id="1blt7f0"><input type="checkbox"><span class="box"></span><span class="txt">SAPD/SAMD/Army einladen: neues Mitglied hat Rang 0, Laptop/Ausweis zeigen „Rekrut“; Befördern auf Rang 1 möglich, Herabstufen unter 1 nicht</span></label>
 <label class="item" data-id="2dmt70"><input type="checkbox"><span class="box"></span><span class="txt">Rekrut (Rang 0) kündigen: keine Fraktionssperre, sofort neu einladbar</span></label>
@@ -374,7 +407,7 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="haz9yw"><input type="checkbox"><span class="box"></span><span class="txt">Support-Laptop → Spieler: „Fraktionssperre bis …“ sichtbar, „Fraktionssperre aufheben“ hebt sie auf (nur mit Recht remfs, in /rechte einstellbar)</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="11"><summary><span class="st">12. Offene Punkte und Migrationen V032–V040 (12.12.2026)</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="12"><summary><span class="st">12. Offene Punkte und Migrationen V032–V040 (12.12.2026)</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group">
 <label class="item" data-id="qv0a2q"><input type="checkbox"><span class="box"></span><span class="txt">Serverstart: Konsole zeigt V032–V040 ohne FEHLER-Zeilen (Backup vorher angelegt)</span></label>
 <label class="item" data-id="155wrz7"><input type="checkbox"><span class="box"></span><span class="txt">FIB-Einladung: neues Mitglied ist „Rekrut“; Kündigung als Rekrut ohne Sperre, ab Rang 1 gestaffelt</span></label>
@@ -393,7 +426,7 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="f39mq5"><input type="checkbox"><span class="box"></span><span class="txt">Fort Zancudo: Army-Fahrzeuge landen nach Kauf in „Fort Zancudo Garage Fraktion“</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="12"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="13"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group">
 <label class="item fixed" data-id="t2acbu"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)</span></label>
 <label class="item fixed" data-id="1tnuh5d"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Laufstil wählen, ausloggen, einloggen – Laufstil bleibt</span></label>
