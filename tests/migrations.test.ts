@@ -58,7 +58,7 @@ describe('Migrationen', () => {
 
   it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
     const db = dumpLike();
-    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
     expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `character_easter_progress`"))).toBe(true);
     expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `character_christmas`"))).toBe(true);
     expect(db.tables.get('account')!.cols.has('password_v2')).toBe(true);

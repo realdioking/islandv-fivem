@@ -463,4 +463,17 @@ const v014: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014];
+/**
+ * V015 – Charakter neu erstellen lassen (Betreiberwunsch 12.12.2026): offener Auftrag (überlebt Disconnect) und
+ * Sicherung des bisherigen Aussehens als JSON (Wiederherstellung durch das Team möglich).
+ */
+const v015: Migration = {
+  version: 15,
+  name: 'character_appearance_reset',
+  async up(ctx) {
+    await ctx.addColumnIfMissing('characters', 'appearance_reset', "TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Team hat Neuerstellung des Aussehens angeordnet'");
+    await ctx.addColumnIfMissing('characters', 'appearance_backup', "MEDIUMTEXT NULL DEFAULT NULL COMMENT 'Aussehen vor der letzten Neuerstellung (JSON)'");
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015];

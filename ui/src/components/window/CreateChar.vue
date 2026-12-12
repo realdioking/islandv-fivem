@@ -16,11 +16,11 @@
                             <li><a @click="tab('makeup')"><span class="step">{{beautifyCharakter ? 4 : 5}}</span> Makeup</a></li>
                             <li><a @click="tab('marks')"><span class="step">{{beautifyCharakter ? 5 : 6}}</span> Merkmale</a></li>
                             <li><a @click="tab('age')"><span class="step">{{beautifyCharakter ? 6 : 7}}</span> Alter / Falten</a></li>
-                            <li v-if="!beautifyCharakter"><a @click="tab('cloth')"><span class="step">8</span> Kleidung</a></li>
+                            <li v-if="!beautifyCharakter && !recreate"><a @click="tab('cloth')"><span class="step">8</span> Kleidung</a></li>
                         </ul>
                     </div>
 
-                    <button v-if="!beautifyCharakter" type="button" class="cc_btn" @click="complete()">Einreisen</button>
+                    <button v-if="!beautifyCharakter" type="button" class="cc_btn" @click="complete()">{{ recreate ? 'Fertig' : 'Einreisen' }}</button>
                     <button v-if="beautifyCharakter" type="button" class="cc_btn" @click="change()">Zur Operation</button>
                     <button v-if="beautifyCharakter" type="button" class="cc_btn_red" @click="exit()">Abbrechen</button>
 

@@ -6,6 +6,7 @@ import { registerWorldCommands } from './world';
 import { registerPlayerCommands } from './player';
 import { registerDatabaseCommands } from './database';
 import { registerJailCommands } from './jail';
+import { registerAppearanceCommands } from './appearance';
 import { registerBuildCommands } from './build';
 import { registerVehicleCommands } from './vehicles';
 import { registerItemCommands } from './items';
@@ -23,6 +24,7 @@ export function registerAdminCommands(): void {
   registerPlayerCommands();
   registerDatabaseCommands();
   registerJailCommands();
+  registerAppearanceCommands();
   registerBuildCommands();
   registerVehicleCommands();
   registerItemCommands();

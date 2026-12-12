@@ -53,6 +53,7 @@ const charRows: Record<number, Row> = {
   4: { id: 4, account_id: 8, firstname: 'Alt', lastname: 'Hase', created: 1, level: 3, moneyBank: 100000, gender: 0, x: 1, y: 2, z: 3 },
 };
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+let appearanceBackup: string | null = null;
 let transactions = 0;
 
 const fakeDb = {
@@ -65,10 +66,12 @@ const fakeDb = {
     if (sql.includes('FROM `account` WHERE `id`')) return [{ adminJail: 0 }];
     if (sql.includes('FROM `character_skin`') && p[0] === 4) return [{ mother: 21, father: 3, shape: 0.5, skin: 0.25, hairPrimary: 2, hairSecondary: 3, eyeColor: 4 }];
     if (sql.includes('FROM `character_facefeature`') && p[0] === 4) return [{ faceFeatureID: 6, faceFeatureValue: 0.37 }];
+    if (sql.includes('SELECT `appearance_backup`')) return appearanceBackup ? [{ appearance_backup: appearanceBackup }] : [];
     return [];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
+    if (sql.startsWith('UPDATE `characters` SET `appearance_reset` = 1')) appearanceBackup = String(params[0]);
     if (sql.startsWith('UPDATE `account` SET `fivem_license`')) {
       const a = accounts.find((x) => x.id === params[1]);
       if (a) a.fivem_license = String(params[0]);
@@ -241,5 +244,53 @@ describe('Charaktererstellung (AUTH-03)', () => {
     buckets.set('1', 0);
     await fire('character_setskin_other', 2, 7);
     expect(to(1, 'iv:skin:apply').length).toBe(before + 1);
+  });
+});
+
+describe('Charakter neu erstellen (Team, 12.12.2026)', () => {
+  it('sichert das Aussehen, öffnet den vollen Creator in eigener Dimension und merkt den Rückkehrort', async () => {
+    const c = characters.get(8)!;
+    const p = c.player;
+    coords.set('2', [100, 200, 30]);
+    buckets.set('2', 0);
+    c.skin.cloth[11] = { drawable: 77, texture: 1 };
+    c.skin.cloth[2] = { drawable: 5, texture: 0 };
+    executed.length = 0;
+    expect(await creator.orderRecreate(c)).toBeNull();
+    expect(JSON.parse(appearanceBackup!).cloth[11]).toEqual({ drawable: 77, texture: 1 });
+    expect(c.appearanceReset).toBe(true);
+    expect(p.data.get('appearanceEdit')).toBe('recreate');
+    expect(buckets.get('2')).toBe(108);
+    expect(c.positionToSave()).toMatchObject({ x: 100, y: 200, z: 30 });
+    const data = JSON.parse(String(to(2, 'createChar_setRecreateData').at(-1)!.args[0]));
+    expect(data).toMatchObject({ gender: 0, appearance: { hairListSelected: 5 } });
+    expect(await creator.orderRecreate(c)).toBe('Der Spieler bearbeitet gerade sein Aussehen!');
+  });
+
+  it('Abschluss: neues Gesicht/Frisur gespeichert, Kleidung wie vorher, zurück an den Ort, kein Intro/keine neue Nummer', async () => {
+    const c = characters.get(8)!;
+    const p = c.player;
+    await fire('createChar_setEye', 2, 9);
+    await fire('createChar_setCloth', 2, 11, 15, 0); // Starter-Oberteil aus dem Creator
+    await fire('createChar_setCloth', 2, 2, 12, 0); // neue Frisur
+    executed.length = 0;
+    await fire('createChar_complete', 2);
+    expect(c.skin.eyeColor).toBe(9);
+    expect(c.skin.cloth[11]).toEqual({ drawable: 77, texture: 1 });
+    expect(c.skin.cloth[2]).toEqual({ drawable: 12, texture: 0 });
+    expect(executed.some((e) => e.sql.startsWith('UPDATE `characters` SET `appearance_reset` = 0'))).toBe(true);
+    expect(executed.some((e) => e.sql.includes('`created` = 1'))).toBe(false);
+    expect(c.appearanceReset).toBe(false);
+    expect(c.editReturn).toBeNull();
+    expect(p.data.get('appearanceEdit')).toBeUndefined();
+    expect(buckets.get('2')).toBe(0);
+    expect(coords.get('2')!.slice(0, 2)).toEqual([100, 200]);
+  });
+
+  it('Team kann das alte Aussehen aus der Sicherung zurückholen', async () => {
+    const c = characters.get(8)!;
+    expect(await creator.restoreAppearanceBackup(c.characterId, c)).toBe(true);
+    expect(c.skin.eyeColor).not.toBe(9);
+    expect(c.skin.cloth[2]).toEqual({ drawable: 5, texture: 0 });
   });
 });

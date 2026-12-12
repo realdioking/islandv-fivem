@@ -29,14 +29,50 @@ function stopCam(): void {
 const n = (v: unknown) => Number(v);
 const i = (v: unknown) => Math.trunc(Number(v));
 
+/**
+ * Weniger Netzlast (Betreiberwunsch 12.12.2026): Schieberegler lösen beim Ziehen dutzende Events pro Sekunde aus.
+ * Angezeigt wird sofort lokal; an den Server geht je Feld nur der letzte Wert, sobald 250 ms Ruhe sind – und vor
+ * Abschluss/Abbruch alles Offene (flush), damit der Server den Endstand hat.
+ */
+export function createCoalescer(send: (event: string, ...args: unknown[]) => void, delayMs = 250) {
+  const pending = new Map<string, [string, unknown[]]>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const flush = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    const items = [...pending.values()];
+    pending.clear();
+    for (const [event, args] of items) send(event, ...args);
+  };
+  const queue = (key: string, event: string, ...args: unknown[]) => {
+    pending.delete(key);
+    pending.set(key, [event, args]);
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(flush, delayMs);
+  };
+  return { queue, flush, size: () => pending.size };
+}
+const outbox = createCoalescer((event, ...args) => callRemote(event, ...args));
+/** Offene Creator-Änderungen sofort senden (Friseur vor Bezahlen/Abbrechen) */
+export const flushCreatorOutbox = () => outbox.flush();
+
 export function initCreator(): void {
-  onEvent('createChar_rightCam', () => callRemote('createChar_rightCam'));
-  onEvent('createChar_leftCam', () => callRemote('createChar_leftCam'));
-  onEvent('character_setskin', () => callRemote('character_setskin'));
+  // Drehen direkt am eigenen Ped (Bestand: Umweg über den Server je Klick). Die Server-Handler bleiben für alte Clients.
+  const turn = (deg: number) => {
+    const ped = PlayerPedId();
+    SetEntityHeading(ped, (GetEntityHeading(ped) + deg + 360) % 360);
+  };
+  onEvent('createChar_rightCam', () => turn(15));
+  onEvent('createChar_leftCam', () => turn(-15));
+  onEvent('character_setskin', () => {
+    outbox.flush();
+    callRemote('character_setskin');
+  });
   onEvent('character_setskin_other', (accId: number) => callRemote('character_setskin_other', i(accId)));
 
   onEvent('createChar_exit', () => {
     stopCam();
+    outbox.flush();
     callRemote('createChar_exit');
     operation = false;
   });
@@ -60,22 +96,22 @@ export function initCreator(): void {
 
   onEvent('createChar_setParents', (m: number, f: number, r: number, s: number) => {
     SetPedHeadBlendData(PlayerPedId(), i(m), i(f), 0, i(m), i(f), 0, n(r), n(s), 0, true);
-    if (!operation) callRemote('createChar_setParents', i(m), i(f), n(r), n(s));
+    if (!operation) outbox.queue('parents', 'createChar_setParents', i(m), i(f), n(r), n(s));
   });
 
   onEvent('createChar_setEye', (eye: number) => {
     SetPedEyeColor(PlayerPedId(), i(eye));
-    if (!operation) callRemote('createChar_setEye', i(eye));
+    if (!operation) outbox.queue('eye', 'createChar_setEye', i(eye));
   });
 
   onEvent('createChar_setFace', (id: number, value: number) => {
     SetPedFaceFeature(PlayerPedId(), i(id), n(value));
-    if (!operation) callRemote('createChar_setFace', i(id), n(value));
+    if (!operation) outbox.queue(`face:${i(id)}`, 'createChar_setFace', i(id), n(value));
   });
 
   onEvent('createChar_setHaircolor', (primary: number, secondary: number) => {
     SetPedHairColor(PlayerPedId(), i(primary), i(secondary));
-    if (!operation) callRemote('createChar_setHaircolor', i(primary), i(secondary));
+    if (!operation) outbox.queue('haircolor', 'createChar_setHaircolor', i(primary), i(secondary));
   });
 
   onEvent('createChar_setHeadOverlay', (id: number, index: number, transparency: number, primary: number, secondary: number) => {
@@ -83,18 +119,23 @@ export function initCreator(): void {
     SetPedHeadOverlay(ped, i(id), i(index), n(transparency));
     const type = overlayColorType(i(id));
     if (type !== 0) SetPedHeadOverlayColor(ped, i(id), type, i(primary), i(secondary));
-    if (!operation) callRemote('createChar_setHeadOverlay', i(id), i(index), n(transparency), i(primary), i(secondary));
+    if (!operation) outbox.queue(`overlay:${i(id)}`, 'createChar_setHeadOverlay', i(id), i(index), n(transparency), i(primary), i(secondary));
   });
 
   onEvent('createChar_setCloth', (id: number, cloth: number, texture: number) => {
     SetPedComponentVariation(PlayerPedId(), i(id), i(cloth), i(texture) || 0, 2);
-    if (!operation) callRemote('createChar_setCloth', i(id), i(cloth), i(texture) || 0);
+    if (!operation) outbox.queue(`cloth:${i(id)}`, 'createChar_setCloth', i(id), i(cloth), i(texture) || 0);
   });
 
   onEvent('createChar_complete', () => {
     stopCam();
+    outbox.flush();
     callRemote('createChar_complete');
   });
+
+  // Charakter neu erstellen (Team): voller Creator mit aktuellem Aussehen als Startwert, Änderungen gehen wie bei
+  // der Ersterstellung sofort an den Server (kein operation-Modus)
+  onEvent('createChar_setRecreateData', (value: string) => callComponent('CreateChar', 'setRecreateData', [String(value)]));
 
   onEvent('createChar_setLoadedData', (value: string) => {
     callComponent('CreateChar', 'setLoadedData', [String(value)]);

@@ -175,6 +175,13 @@ export class Character {
   animationSlots: number[] = [];
   /** Gespeicherter Laufstil (characters.walkingStyle, V013); „none“ = keiner */
   walkingStyle = 'none';
+  /** Team hat „Charakter neu erstellen“ angeordnet (characters.appearance_reset, V015) */
+  appearanceReset = false;
+  /**
+   * Rückkehrort während einer Aussehens-Bearbeitung (Creator-Raum, Klinik): gespeichert wird dieser Ort statt des
+   * Raums, damit ein Disconnect den Spieler nicht im Creator-Raum (Dimension 0) spawnen lässt.
+   */
+  editReturn: Vec3 | null = null;
 
   // --- Laufzeitstatus (nicht persistiert) ---
   online = true;
@@ -343,6 +350,7 @@ export class Character {
     this.applyJailColumns(r);
     this.animationSlots = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => num(r[`anim${i}`], 0));
     this.walkingStyle = typeof r.walkingStyle === 'string' && r.walkingStyle !== '' ? r.walkingStyle : 'none';
+    this.appearanceReset = num(r.appearance_reset, 0) === 1;
   }
 
   /**
@@ -459,6 +467,7 @@ export class Character {
     if (this.inInterior || this.inBasement || this.inStorageId > 0 || this.inHouseId > 0 || this.inBusinessTower) return null;
     if (this.inVehicleTest || this.fracFight || this.inCamper) return null;
     let p: Vec3;
+    if (this.editReturn) return { ...this.editReturn, withVitals: false };
     if (this.lastKnownPosition) p = this.lastKnownPosition;
     else {
       try {

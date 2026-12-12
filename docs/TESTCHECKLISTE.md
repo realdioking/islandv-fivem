@@ -35,6 +35,14 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Prison/Knast: Waffe ziehen und Inventar öffnen geht nicht; nach Entlassung sind die Waffen wieder da
 - [ ] Checkpoint-Prison: Bereich verlassen, ins Fahrzeug steigen, Relog – jeweils zurück am Start
 
+## Charakter-Creator
+- [ ] /recreatechar: Spieler landet im Creator mit seinem Aussehen und richtiger Frisur, Kleidung-Reiter fehlt, Knopf „Fertig“
+- [ ] Nach „Fertig“: neues Gesicht/Frisur, alte Kleidung, zurück am alten Ort und in der alten Dimension
+- [ ] Während der Neuerstellung ausloggen → beim nächsten Login am alten Ort, Creator öffnet sich wieder
+- [ ] /restorechar holt das alte Aussehen zurück
+- [ ] Neuer Charakter und Schönheitsklinik funktionieren wie bisher (Regler schnell ziehen, danach stimmt das Aussehen)
+- [ ] Friseur: Farbe/Frisur wählen und bezahlen – gekauft wird genau die zuletzt gewählte Auswahl
+
 ## Betrieb
 - [ ] Backup alle 4 Stunden im Ordner `Backups`; nach 14 Tagen werden alte Backups ausgedünnt
 - [ ] Erster Login eines Altkontos: Passwort funktioniert, danach weiter mit demselben Passwort

@@ -18,6 +18,7 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import { players, type IvPlayer } from '../core/player';
 import { fractionBankTransaction } from '../fraction/bank';
+import { hooks } from '../core/hooks';
 import { characterOf, type Character } from './character';
 import { applySkin, MODEL_FEMALE, MODEL_MALE, saveAppearance, setPedModel } from './skin';
 
@@ -32,7 +33,7 @@ import { applySkin, MODEL_FEMALE, MODEL_MALE, saveAppearance, setPedModel } from
  */
 const log = createLogger('character:creator');
 
-export type AppearanceEditMode = 'create' | 'surgery' | 'barber';
+export type AppearanceEditMode = 'create' | 'surgery' | 'barber' | 'recreate';
 const EDIT_KEY = 'appearanceEdit';
 const INTRO_KEY = 'introActive';
 
@@ -84,6 +85,7 @@ export function openSurgery(p: IvPlayer): boolean {
     notify(p, 'red', 'Schönheitsklinik', `Du hast nicht genug Geld auf deinem Konto! Kosten: $${price}`);
     return false;
   }
+  c.editReturn = { ...CLINIC_EXIT }; // Disconnect in der Klinik: Spawn am Ausgang statt im Creator-Raum
   p.dimension = 100 + c.accountId;
   setPedModel(p, c.gender ? MODEL_MALE : MODEL_FEMALE, { ...CREATE_ROOM, heading: CREATE_ROOM.heading });
   p.triggerEvent('iv:skin:component', 3, c.gender ? 0 : 15, 0);
@@ -182,6 +184,15 @@ async function finishCreation(c: Character): Promise<void> {
 const json = <T>() => arg.json<T>(8192);
 
 export function registerCharacterCreator(): void {
+  // Offener Neuerstellungs-Auftrag (z. B. nach Disconnect) nach dem Spawn fortsetzen
+  hooks.characterSpawned.add('appearance-reset', (p) => {
+    const c = characterOf(p);
+    if (!c || !c.appearanceReset) return;
+    setTimeout(() => {
+      if (characterOf(p) === c && c.online && !editMode(p) && !c.dead && !c.adminJail && !c.cpjail && !c.inPrison) startRecreate(c);
+    }, 2000);
+  });
+
   // Kamera drehen = Spieler drehen (Bestand: Rotation.Z ± 15)
   onEdit('createChar_rightCam', [], (p) => {
     p.heading = (p.heading + 15) % 360;
@@ -230,6 +241,7 @@ export function registerCharacterCreator(): void {
   // Charakter fertig erstellt → speichern, Telefonnummer/Bank-ID vergeben, Intro zeigen
   onClient('createChar_complete', [], async (p) => {
     const c = characterOf(p);
+    if (c && editMode(p) === 'recreate') return finishRecreate(p, c);
     if (!c || editMode(p) !== 'create' || c.created) return;
     endAppearanceEdit(p);
     p.triggerEvent('window_close');
@@ -318,8 +330,109 @@ export function registerCharacterCreator(): void {
   });
 }
 
+/* ---------- Charakter neu erstellen (Team, Betreiberwunsch 12.12.2026) ---------- */
+
+const RETURN_DIMENSION_KEY = 'recreateReturnDimension';
+const CLOTH_BACKUP_KEY = 'recreateCloth';
+/** Haare (Komponente 2) werden im Creator neu gewählt; Kleidung bleibt wie gekauft */
+const RECREATE_KEEPS_NEW_SLOT = 2;
+
+/**
+ * Ordnet die Neuerstellung an: bisheriges Aussehen als JSON sichern (characters.appearance_backup), Auftrag merken
+ * (übersteht Disconnect) und den Creator mit dem aktuellen Aussehen als Startwert öffnen. Kostenlos, kein Intro,
+ * Telefonnummer/Bankkonto bleiben. Liefert eine Fehlermeldung oder null.
+ */
+export async function orderRecreate(c: Character): Promise<string | null> {
+  const p = c.player;
+  if (!c.online || !c.loaded || !c.created) return 'Der Spieler ist nicht vollständig eingeloggt!';
+  if (editMode(p)) return 'Der Spieler bearbeitet gerade sein Aussehen!';
+  if (c.dead || c.adminJail || c.cpjail || c.inPrison) return 'Der Spieler ist bewusstlos oder im Gefängnis!';
+  if (!c.appearanceReset) {
+    await db().execute('UPDATE `characters` SET `appearance_reset` = 1, `appearance_backup` = ? WHERE `id` = ?', [JSON.stringify(c.skin), c.characterId]);
+    c.appearanceReset = true;
+  }
+  startRecreate(c);
+  return null;
+}
+
+function startRecreate(c: Character): void {
+  const p = c.player;
+  const pos = p.position;
+  c.editReturn = { x: pos.x, y: pos.y, z: pos.z };
+  p.data.set(RETURN_DIMENSION_KEY, p.dimension);
+  p.data.set(CLOTH_BACKUP_KEY, JSON.stringify(c.skin.cloth));
+  p.dimension = 100 + c.accountId;
+  setPedModel(p, c.gender ? MODEL_MALE : MODEL_FEMALE, { ...CREATE_ROOM, heading: CREATE_ROOM.heading });
+  p.position = CREATE_ROOM;
+  p.heading = CREATE_ROOM.heading;
+  beginAppearanceEdit(p, 'recreate');
+  p.triggerEvent('stats_setVisible', false);
+  p.triggerEvent('window_show', 'CreateChar');
+  p.triggerEvent('radar_disable');
+  p.triggerEvent('createChar_setRecreateData', JSON.stringify({ ...toCreatorData(c.skin), gender: c.gender ? 1 : 0 }));
+  notify(p, 'yellow', 'Charakter', 'Das Team hat angeordnet, dass du das Aussehen deines Charakters neu erstellst. Deine Kleidung, Nummer und dein Konto bleiben erhalten.', 20);
+}
+
+async function finishRecreate(p: IvPlayer, c: Character): Promise<void> {
+  // Kleidung bleibt wie vorher – nur die Frisur kommt aus dem Creator
+  const raw = p.data.get(CLOTH_BACKUP_KEY);
+  if (typeof raw === 'string') {
+    const before = JSON.parse(raw) as Character['skin']['cloth'];
+    const hair = c.skin.cloth[RECREATE_KEEPS_NEW_SLOT];
+    c.skin.cloth = { ...before };
+    if (hair) c.skin.cloth[RECREATE_KEEPS_NEW_SLOT] = hair;
+  }
+  try {
+    await db().transaction(async (tx) => {
+      await saveAppearance(tx, c.characterId, c.skin);
+      await tx.execute('UPDATE `characters` SET `appearance_reset` = 0 WHERE `id` = ?', [c.characterId]);
+    });
+  } catch (e) {
+    log.error(`Neuerstellung von Charakter ${c.characterId} konnte nicht gespeichert werden`, e);
+    notify(p, 'red', 'Charakter', 'Dein Aussehen konnte nicht gespeichert werden. Bitte versuche es erneut oder melde dich beim Support.');
+    p.triggerEvent('window_show', 'CreateChar');
+    p.triggerEvent('createChar_setRecreateData', JSON.stringify({ ...toCreatorData(c.skin), gender: c.gender ? 1 : 0 }));
+    return;
+  }
+  c.appearanceReset = false;
+  endAppearanceEdit(p);
+  const back = c.editReturn ?? CLINIC_EXIT;
+  const dimension = Number(p.data.get(RETURN_DIMENSION_KEY) ?? 0);
+  c.editReturn = null;
+  p.data.delete(RETURN_DIMENSION_KEY);
+  p.data.delete(CLOTH_BACKUP_KEY);
+  p.triggerEvent('window_close');
+  p.triggerEvent('chat_enable');
+  p.triggerEvent('freeze_set', false);
+  p.triggerEvent('mouse_disable');
+  p.triggerEvent('radar_enable');
+  p.dimension = dimension;
+  p.position = back;
+  applySkin(p, c);
+  restoreHud(p);
+  notify(p, 'green', 'Charakter', 'Dein neues Aussehen wurde gespeichert!');
+}
+
+/** Team: Aussehen aus der Sicherung vor der letzten Neuerstellung wiederherstellen (online oder offline) */
+export async function restoreAppearanceBackup(characterId: number, online?: Character): Promise<boolean> {
+  const [row] = await db().query<{ appearance_backup: string | null }>('SELECT `appearance_backup` FROM `characters` WHERE `id` = ? LIMIT 1', [characterId]);
+  if (!row?.appearance_backup) return false;
+  const skin = JSON.parse(row.appearance_backup) as Character['skin'];
+  await db().transaction(async (tx) => {
+    await saveAppearance(tx, characterId, skin);
+    await tx.execute('UPDATE `characters` SET `appearance_reset` = 0 WHERE `id` = ?', [characterId]);
+  });
+  if (online) {
+    online.skin = skin;
+    online.appearanceReset = false;
+    if (!editMode(online.player)) applySkin(online.player, online);
+  }
+  return true;
+}
+
 function leaveClinic(p: IvPlayer, c: Character): void {
   endAppearanceEdit(p);
+  c.editReturn = null;
   applySkin(p, c);
   p.dimension = 0;
   p.position = CLINIC_EXIT;

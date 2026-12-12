@@ -87,6 +87,7 @@ export default Windows.register({
                 hairListSelected: 0,
             },
             beautifyCharakter: false,
+            recreate: false,
             output: {
                 fathers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 42, 43, 44],
                 mothers: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 45],
@@ -669,10 +670,13 @@ export default Windows.register({
         },
         complete: function () {
             if(!this.beautifyCharakter){
-                this.setCloth(6, this.output.shoes[this.gender][this.cloth.shoeSelected].id)
+                // Neuerstellung durch das Team: Kleidung bleibt, nur die Frisur kommt aus dem Creator
+                if(!this.recreate){
+                    this.setCloth(6, this.output.shoes[this.gender][this.cloth.shoeSelected].id)
+                    this.setCloth(4, this.output.legs[this.gender][this.cloth.legSelected].id)
+                    this.setCloth(11, this.output.tops[this.gender][this.cloth.topSelected].id)
+                }
                 this.setCloth(2, this.output.hairList[this.gender][this.appearance.hairListSelected].ID)
-                this.setCloth(4, this.output.legs[this.gender][this.cloth.legSelected].id)
-                this.setCloth(11, this.output.tops[this.gender][this.cloth.topSelected].id)
             }
             mp.trigger('createChar_complete')
             mp.trigger('mouse_set', false)
@@ -940,9 +944,27 @@ export default Windows.register({
 
             this.beautifyCharakter = true
         },
+        setRecreateData: function (value) {
+            var temp = JSON.parse(value)
+            this.recreate = true
+            this.beautifyCharakter = false
+            this.gender = temp.gender == 1 ? 1 : 0
+            this.appearance = Object.assign({}, this.appearance, temp.appearance)
+            this.face = Object.assign({}, this.face, temp.facefeatures)
+            this.parents = Object.assign({}, this.parents, temp.parents)
+            this.marks = Object.assign({}, this.marks, temp.marks)
+            this.makeup = Object.assign({}, this.makeup, temp.makeup)
+            this.age = Object.assign({}, this.age, temp.age)
+            // Server liefert die Haar-Komponente (Drawable), die Liste braucht den Index
+            var list = this.output.hairList[this.gender] || []
+            var drawable = temp.appearance.hairListSelected
+            var idx = list.findIndex(function (h) { return h.ID == drawable })
+            this.appearance.hairListSelected = idx >= 0 ? idx : 0
+            if (idx >= 0) this.setCloth(2, list[idx].ID)
+        },
         setGender: function (gender) {
             this.gender = gender
-            if(!this.beautifyCharakter){
+            if(!this.beautifyCharakter && !this.recreate){
                 if (gender == 1) {
                     // OPEN-07/BUG-15 behoben: Bestand setzte hier 0 → Frauen bekamen die Männerlisten
                     this.gender = 1;

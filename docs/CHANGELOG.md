@@ -3,6 +3,18 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 12.12.2026 – Charakter neu erstellen, Prison-Sperren
+
+### Neu
+- Das Team kann dich bitten, das Aussehen deines Charakters neu zu erstellen. Du startest mit deinem aktuellen Aussehen, Kleidung, Telefonnummer und Konto bleiben. Das alte Aussehen wird gesichert und kann wiederhergestellt werden.
+
+### Angepasst
+- Charakter-Creator reagiert flüssiger: Drehen passiert sofort, Schieberegler belasten den Server deutlich weniger.
+- Im Admin-Knast und Checkpoint-Prison sind Waffen und Inventar gesperrt (deine Waffen bleiben dir erhalten).
+
+### Behoben
+- Wer in der Schönheitsklinik die Verbindung verlor, spawnte danach im Creator-Raum – jetzt am Klinik-Ausgang.
+
 ## 12.12.2026 – Neues Anti-Cheat
 
 ### Neu
