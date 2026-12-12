@@ -131,7 +131,7 @@ describe('App-Liste (Laptop.getData)', () => {
     expect(pages()).toContain('SAMD');
     c.fractionId = 12;
     expect(pages()).toEqual(['LCN', 'E-Mail', 'Fahrzeuge']);
-    expect(L.laptopApps(c, 0)[0]).toMatchObject({ page: 'DARKNET', icon: 'LCN.png' });
+    expect(L.laptopApps(c, 0)[0]).toMatchObject({ page: 'DARKNET', icon: 'LCN.svg' });
   });
 });
 

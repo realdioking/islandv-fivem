@@ -100,7 +100,7 @@
             path: function (img) {
                 return 'icons/laptop/' + img
             },
-            // Fehlende Bilder (z. B. Darknet-Logos LCN/LSV/FYB/highroll – schon im Original nicht vorhanden): neutrales Symbol
+            // Fehlende Bilder: neutrales Symbol (Darknet-Abzeichen liegen seit 12.12.2026 als SVG vor)
             iconFallback: function (e) {
                 const fallback = this.path('darknet.png')
                 if (!e.target.src.endsWith(fallback)) e.target.src = fallback

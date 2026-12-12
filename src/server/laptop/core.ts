@@ -44,7 +44,8 @@ const STATE_APPS: [number, [string, string, string]][] = [
   [6, ['GOV', 'GOVERMENT', 'usms.png']],
   [7, ['U.S.ARMY', 'ARMY', 'usms.png']],
 ];
-const DARKNET_ICON: Record<number, string> = { 12: 'LCN.png', 13: 'LSV.png', 14: 'FYB.png', 31: 'highroll.png' };
+// 12.12.2026: Abzeichen als SVG (im Original fehlten die PNGs); echte Logos einfach unter ui/public/icons/laptop ersetzen
+const DARKNET_ICON: Record<number, string> = { 12: 'LCN.svg', 13: 'LSV.svg', 14: 'FYB.svg', 31: 'highroll.svg' };
 
 export function laptopApps(c: Character, admin: number, businessName?: string): LaptopApp[] {
   const apps: [string, string, string][] = [];
