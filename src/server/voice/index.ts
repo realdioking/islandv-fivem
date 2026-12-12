@@ -1,0 +1,205 @@
+import { arg } from '../../shared/validation';
+import { playAnimation, stopAnimation } from '../character/animation';
+import { characterOf, type Character } from '../character/character';
+import { onClient } from '../core/events';
+import { logKeypress } from '../core/gamelog';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import { adminLevel } from '../core/permissions';
+import { isConnected, players, type IvPlayer } from '../core/player';
+import { every } from '../core/timers';
+import { db } from '../core/db';
+import { onCallVoice } from '../phone/calls';
+
+/**
+ * PLY-09 Sprachchat & Funk mit dem in FiveM eingebauten Sprachchat (Mumble) statt YaCA/TeamSpeak
+ * (Betreiberentscheidung). Quellen: RemoteEvent/Funk/FunkEvent.cs, Keypress/PressF4Event.cs, Bridge/YacaVoiceServer.cs,
+ * module/teamspeak/index.js, module/window/funk/index.js.
+ *
+ * - Reichweite (Taste Y, SharedData voiceRange): Flüstern 2 m, Normal 8 m, Schreien 22 m, Megafon 40 m (Client).
+ * - Tote und /spy-Admins sind stumm (Bestand: Client hörte sie nicht; jetzt serverseitig MumbleSetPlayerMuted bzw.
+ *   Client-Lautstärke 0).
+ * - Funk (Item 22, F4): Kanal betreten (Push-to-Talk oder Dauerbetrieb), Pfeil runter spricht, Piepton an den Kanal.
+ *   Wer im selben Kanal sendet, ist für die anderen hörbar – der Server meldet jedem Kanalmitglied die Mitglieder
+ *   und die gerade Sendenden (voice_radio), weil weit entfernte Spieler auf dem Client nicht bekannt sind.
+ * - Telefon: angenommener Anruf verbindet beide (voice_call), Auflegen trennt.
+ *
+ * Abweichungen:
+ * - SEC-79: checkFractionCanal endete mit „return true“ – jeder Spieler mit Funkgerät konnte jeden Fraktions-,
+ *   Staats- (100–110, 911) und Sondereinheitskanal (990–999) abhören. Port: diese Bereiche nur mit den im Bestand
+ *   genannten Rechten; alle übrigen Kanäle bleiben frei.
+ * - SEC-80: funk_activateFunk/changePushToTalk prüften den Kanal nicht – „funkPressPushToTalk“ ließ sich auch ohne
+ *   Kanal setzen. Port: nur mit Kanal.
+ */
+const log = createLogger('voice');
+
+export const ITEM_RADIO = 22;
+export const ADMIN_CHANNEL = 1337;
+const RADIO_SYNC_MS = 1000;
+
+/** FunkEvent.checkFractionCanal mit geschlossenem Ende (SEC-79) */
+export function channelAllowed(c: Pick<Character, 'duty' | 'fractionId' | 'fracRank' | 'specialduty'>, ch: number): boolean {
+  const { duty, fractionId, fracRank, specialduty } = c;
+  if (fractionId > 0 && ch >= fractionId * 1000 && ch <= fractionId * 1000 + 10) return true;
+  if ((ch >= 100 && ch <= 110) || ch === 911) return [1, 2, 3, 6, 7].includes(fractionId) && duty;
+  if (ch >= 990 && ch <= 999) return specialduty;
+  const stateNets = [1000, 2000, 6000, 7000].some((b) => ch >= b && ch <= b + 10);
+  if (stateNets && fractionId === 3 && duty) return true;
+  if (stateNets && ((([2, 3, 6, 7].includes(fractionId) && fracRank >= 10) || specialduty))) return true;
+  // Kanal im Bereich einer (anderen) Fraktion: gesperrt; sonst frei
+  const f = Math.floor(ch / 1000);
+  if (f >= 1 && ch % 1000 <= 10) return false;
+  return true;
+}
+
+function setMode(p: IvPlayer, ptt: boolean): void {
+  p.setShared('funkPushToTalk', ptt);
+  p.setShared('funkStayOnline', !ptt);
+  p.triggerEvent('stats_setFunk', ptt ? 3 : 1);
+}
+
+export function joinChannel(p: IvPlayer, c: Character, ch: number, ptt: boolean): void {
+  if ((p.serverShared('funkKanal') as number | undefined) !== -1 && (p.serverShared('funkKanal') as number | undefined) !== undefined) return;
+  if (!c.inv.hasItem(ITEM_RADIO)) return;
+  if (ch === ADMIN_CHANNEL) {
+    if (adminLevel(p) < 3) {
+      notify(p, 'red', 'Funk', 'Du konntest den Funk nicht betreten!');
+      return;
+    }
+    p.setShared('funkKanal', ch);
+    setMode(p, ptt);
+    p.triggerEvent('funk_setdata', ch);
+    return;
+  }
+  if (!channelAllowed(c, ch)) {
+    notify(p, 'red', 'Funk', 'Du konntest den Funk nicht betreten!');
+    return;
+  }
+  p.setShared('funkKanal', ch);
+  setMode(p, ptt);
+  p.triggerEvent('funk_setdata', ch);
+  notify(p, 'green', 'Funk', 'Du hast den Funk betreten!');
+  void db()
+    .execute('INSERT INTO `log_funk` (`characterID`, `funk`, `dateTime`) VALUES (?, ?, NOW())', [c.characterId, ch])
+    .catch((e) => log.error('Funk-Log', e));
+}
+
+export function leaveChannel(p: IvPlayer): void {
+  p.setShared('funkKanal', -1);
+  p.setShared('funkStayOnline', false);
+  p.setShared('funkPushToTalk', false);
+  p.setShared('funkPressPushToTalk', false);
+  p.triggerEvent('funk_setdata', -1);
+  notify(p, 'green', 'Funk', 'Du hast das Funkgerät ausgeschaltet!');
+  p.triggerEvent('stats_setFunk', 0);
+}
+
+const channelOf = (p: IvPlayer) => (p.serverShared('funkKanal') as number | undefined) ?? -1;
+const talking = (p: IvPlayer) => channelOf(p) !== -1 && !(p.serverShared('dead') as boolean | undefined) && ((p.serverShared('funkStayOnline') as boolean | undefined) === true || (p.serverShared('funkPressPushToTalk') as boolean | undefined) === true);
+
+function radioAnim(p: IvPlayer, c: Character): void {
+  if (GetVehiclePedIsIn(p.ped, false) === 0) playAnimation(c, 'random@arrests', 'generic_radio_chatter', { flag: 49, duration: -1 });
+}
+
+export function activate(p: IvPlayer, c: Character): void {
+  if (!c.inv.hasItem(ITEM_RADIO) || channelOf(p) === -1) return;
+  p.setShared('funkPressPushToTalk', true);
+  if ((p.serverShared('funkPushToTalk') as boolean | undefined) !== true) return;
+  radioAnim(p, c);
+  p.triggerEvent('funk_setdata', channelOf(p));
+  p.triggerEvent('stats_setFunk', 2);
+  const ch = channelOf(p);
+  if (ch !== 0) for (const o of players.all()) if (channelOf(o) === ch) o.triggerEvent('sound_play', 'police-beep', 5, false);
+}
+
+export function deactivate(p: IvPlayer, c: Character): void {
+  if (!c.inv.hasItem(ITEM_RADIO)) return;
+  p.setShared('funkPressPushToTalk', false);
+  if ((p.serverShared('funkPushToTalk') as boolean | undefined) !== true) return;
+  p.triggerEvent('stats_setFunk', 3);
+  if (GetVehiclePedIsIn(p.ped, false) === 0) stopAnimation(c);
+}
+
+export function togglePushToTalk(p: IvPlayer, c: Character): void {
+  if (!c.inv.hasItem(ITEM_RADIO) || channelOf(p) === -1) return;
+  const ptt = (p.serverShared('funkPushToTalk') as boolean | undefined) === true;
+  p.setShared('funkPushToTalk', !ptt);
+  p.setShared('funkStayOnline', ptt);
+  p.triggerEvent('sound_play', 'police-beep', 5, false);
+  p.triggerEvent('stats_setFunk', ptt ? 1 : 3);
+}
+
+/* ---------- Abgleich Funk und Tote ---------- */
+
+const lastRadio = new Map<number, string>();
+const lastMuted = new Map<number, boolean>();
+
+/** Jede Sekunde: Mitglieder/Sendende je Kanal an die Mitglieder; Tote stumm */
+export function syncVoice(): void {
+  const byChannel = new Map<number, IvPlayer[]>();
+  for (const p of players.all()) {
+    const muted = (p.serverShared('dead') as boolean | undefined) === true;
+    if (lastMuted.get(p.id) !== muted) {
+      lastMuted.set(p.id, muted);
+      if (typeof MumbleSetPlayerMuted === 'function') MumbleSetPlayerMuted(p.id, muted);
+    }
+    const ch = channelOf(p);
+    if (ch === -1) continue;
+    byChannel.set(ch, [...(byChannel.get(ch) ?? []), p]);
+  }
+  for (const p of players.all()) {
+    const ch = channelOf(p);
+    const members = ch === -1 ? [] : byChannel.get(ch) ?? [];
+    const data = JSON.stringify({ members: members.map((m) => m.id), talking: members.filter(talking).map((m) => m.id) });
+    if (lastRadio.get(p.id) === data) continue;
+    lastRadio.set(p.id, data);
+    p.triggerEvent('voice_radio', data);
+  }
+}
+
+export function registerVoice(): void {
+  const withChar = <A extends unknown[]>(fn: (p: IvPlayer, c: Character, ...a: A) => void) => (p: IvPlayer, ...a: A) => {
+    const c = characterOf(p);
+    if (c) fn(p, c, ...a);
+  };
+  onClient('funk_setFunkKanal', [arg.int(0, 999_999), arg.bool()] as const, withChar(joinChannel));
+  onClient('funk_setFunkOffline', [], (p) => leaveChannel(p));
+  onClient('funk_requestData', [], (p) => p.triggerEvent('funk_setdata', channelOf(p)));
+  onClient('funk_playAnim', [], withChar((p, c) => {
+    if (!c.inv.hasItem(ITEM_RADIO) || GetVehiclePedIsIn(p.ped, false) !== 0) return;
+    playAnimation(c, 'random@arrests', 'generic_radio_chatter', { flag: 49, duration: -1 });
+    setTimeout(() => {
+      if (isConnected(p)) stopAnimation(c);
+    }, 200);
+  }));
+  onClient('funk_activateFunk', [], withChar(activate));
+  onClient('funk_deactivateFunk', [], withChar(deactivate));
+  onClient('funk_changePushToTalk', [], withChar(togglePushToTalk));
+  // YaCA-Meldung des Clients (Pfeil runter): Senden läuft über funkPressPushToTalk – hier nichts weiter zu tun
+  onClient('server:yaca:radioTalking', [arg.bool()] as const, () => undefined);
+
+  onClient('press_f4', [], withChar((p, c) => {
+    logKeypress(c.characterId, 'F4');
+    if (c.isFishing || !c.inv.hasItem(ITEM_RADIO)) return;
+    radioAnim(p, c);
+    p.triggerEvent('window_show', 'Funk');
+    p.triggerEvent('mouse_set', true);
+  }));
+  onClient('press_f4_stop', [], withChar((p, c) => {
+    logKeypress(c.characterId, 'F4');
+    if (c.inv.hasItem(ITEM_RADIO) && GetVehiclePedIsIn(p.ped, false) === 0) stopAnimation(c);
+  }));
+
+  onCallVoice((a, b, connected) => {
+    a.triggerEvent('voice_call', connected ? b.id : -1);
+    b.triggerEvent('voice_call', connected ? a.id : -1);
+  });
+
+  every('voiceSync', RADIO_SYNC_MS, syncVoice);
+}
+
+/** Für Tests */
+export function resetVoiceSync(): void {
+  lastRadio.clear();
+  lastMuted.clear();
+}

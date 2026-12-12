@@ -1,0 +1,129 @@
+import { callLocal, callRemote, onEvent } from '../core/events';
+import { bindKey } from '../core/keys';
+import { callComponent } from '../core/nui';
+import { localPlayer as player } from '../core/player-state';
+
+/**
+ * PLY-09 Client: Sprachchat über FiveM-Mumble (Ersatz für module/teamspeak/index.js und YaCA).
+ * - Nähe: Reichweite nach eigenem voiceRange (Flüstern 2, Normal 8, Schreien 22, Megafon 40 m – Bestand syncVoice).
+ *   Gesendet wird per Sprachziel an alle Spieler innerhalb der eigenen Reichweite (Mumble positioniert den Ton 3D).
+ * - Funk: Während man sendet (Dauerbetrieb oder Push-to-Talk gedrückt), gehen die Kanalmitglieder mit ins Ziel;
+ *   Sendende im eigenen Kanal werden unabhängig von der Entfernung in voller Lautstärke gehört (voice_radio vom Server).
+ * - Telefon: Gesprächspartner immer im Ziel, volle Lautstärke (voice_call).
+ * - /spy: unsichtbare Admins senden nicht (Bestand: Clients hörten sie nicht).
+ * Nicht übernommen: TeamSpeak-Radiosender (radio_setRadioName/Musikbots) und der feste Raum „IV111L111S111“
+ * (laut Bestand „NUR BIS 2021“) – beides hing am TeamSpeak-Server.
+ */
+export const RANGE: Record<string, number> = { Flüstern: 2, Normal: 8, Schreien: 22, Megafon: 40 };
+const TARGET = 1;
+
+let radio: { members: number[]; talking: number[] } = { members: [], talking: [] };
+let callPartner = -1;
+const overridden = new Set<number>();
+
+export function rangeOf(state: string | undefined): number {
+  return RANGE[state ?? 'Normal'] ?? 8;
+}
+
+function tick(): void {
+  const me = PlayerId();
+  const myId = GetPlayerServerId(me);
+  const ped = PlayerPedId();
+  const pos = GetEntityCoords(ped, false) as number[];
+  const state = LocalPlayer.state;
+  const range = rangeOf(state.voiceRange as string | undefined);
+  MumbleSetAudioInputDistance(range);
+  MumbleSetAudioOutputDistance(40);
+
+  MumbleClearVoiceTargetPlayers(TARGET);
+  const targets = new Set<number>();
+  if (!state.spy && !state.dead) {
+    for (const pl of GetActivePlayers() as number[]) {
+      if (pl === me) continue;
+      const pp = GetEntityCoords(GetPlayerPed(pl), false) as number[];
+      const d = Math.hypot(pos[0] - pp[0], pos[1] - pp[1], pos[2] - pp[2]);
+      if (d < range) targets.add(GetPlayerServerId(pl));
+    }
+    if (radio.talking.includes(myId)) for (const id of radio.members) if (id !== myId) targets.add(id);
+    if (callPartner >= 0) targets.add(callPartner);
+  }
+  for (const id of targets) MumbleAddVoiceTargetPlayerByServerId(TARGET, id);
+  MumbleSetVoiceTarget(TARGET);
+
+  // Ferne Funk-/Telefonpartner in voller Lautstärke
+  const loud = new Set<number>(radio.talking.filter((id) => id !== myId));
+  if (callPartner >= 0) loud.add(callPartner);
+  for (const id of loud) {
+    MumbleSetVolumeOverrideByServerId(id, 1.0);
+    overridden.add(id);
+  }
+  for (const id of [...overridden]) {
+    if (loud.has(id)) continue;
+    MumbleSetVolumeOverrideByServerId(id, -1.0);
+    overridden.delete(id);
+  }
+}
+
+/** module/window/funk/index.js: Fenster → Server, Pfeil links/rechts */
+function initFunkWindow(): void {
+  const kanal = () => (LocalPlayer.state.funkKanal as number | undefined) ?? -1;
+  onEvent('funk_setFunkOffline', () => {
+    if (kanal() !== -1) callRemote('funk_setFunkOffline');
+  });
+  onEvent('funk_requestData', () => callRemote('funk_requestData'));
+  onEvent('funk_setFunkKanal', (canal: unknown, ptt: unknown) => {
+    if (kanal() !== -1) return;
+    callRemote('funk_setFunkKanal', Math.trunc(Number(canal)), Boolean(ptt));
+    player.hasPushToTalk = Boolean(ptt);
+  });
+  onEvent('funk_changePushToTalk', () => {
+    callRemote('funk_changePushToTalk');
+    player.hasPushToTalk = !player.hasPushToTalk;
+  });
+  onEvent('funk_setdata', (data: unknown) => callComponent('Funk', 'setData', [Number(data), player.hasPushToTalk]));
+  let lastFunkChannel = 0;
+  bindKey('funk_left', 'Funk: Dauer → PTT → aus', 'LEFT', () => {
+    const k = kanal();
+    if (k === -1) return;
+    if (LocalPlayer.state.funkStayOnline) {
+      callLocal('funk_changePushToTalk');
+      callRemote('funk_playAnim');
+    } else if (LocalPlayer.state.funkPushToTalk) {
+      lastFunkChannel = k;
+      callLocal('funk_setFunkOffline');
+      callRemote('funk_playAnim');
+    }
+  });
+  bindKey('funk_right', 'Funk: aus → PTT → Dauer', 'RIGHT', () => {
+    if (kanal() === -1) {
+      if (lastFunkChannel > 0) {
+        callLocal('funk_setFunkKanal', lastFunkChannel, true);
+        callRemote('funk_playAnim');
+      }
+      return;
+    }
+    if (LocalPlayer.state.funkPushToTalk && !LocalPlayer.state.funkStayOnline) {
+      callLocal('funk_changePushToTalk');
+      callRemote('funk_playAnim');
+    }
+  });
+}
+
+export function initVoice(): void {
+  initFunkWindow();
+  onEvent('voice_radio', (json: string) => {
+    try {
+      const d = JSON.parse(String(json)) as { members?: unknown; talking?: unknown };
+      radio = {
+        members: Array.isArray(d.members) ? d.members.map(Number) : [],
+        talking: Array.isArray(d.talking) ? d.talking.map(Number) : [],
+      };
+    } catch {
+      radio = { members: [], talking: [] };
+    }
+  });
+  onEvent('voice_call', (id: number) => {
+    callPartner = Number(id);
+  });
+  setInterval(tick, 300);
+}

@@ -12,6 +12,7 @@ import { initNativeUi } from './modules/nativeui';
 import { initInventory } from './modules/inventory';
 import { initWeapons } from './modules/weapons';
 import { initAttachment } from './modules/attachment';
+import { initVoice } from './modules/voice';
 import { initJobs } from './modules/jobs';
 import { initEconomy } from './modules/economy';
 import { initInteraction } from './modules/interaction';
@@ -73,6 +74,7 @@ initHelicam();
 initEconomy();
 initJobs();
 initAttachment();
+initVoice();
 
 // RAGE-Skala 0–100 → GTA 100–200 (RAGE rechnete intern ebenso um); 0 = tot.
 onEvent('iv:core:setHealth', (value: number) => {
