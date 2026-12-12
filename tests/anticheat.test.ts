@@ -46,6 +46,7 @@ const fakeDb = {
   async query<T extends Row = Row>(sql: string): Promise<T[]> {
     if (sql.includes('FROM `ac_case`')) return (caseRow ? [caseRow] : []) as T[];
     if (sql.includes('FROM `ac_detection`')) return detectionRows as T[];
+    if (sql.includes('FROM `log_login`')) return [{ n: 10 }] as unknown as T[];
     return [];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
@@ -380,4 +381,32 @@ describe('Teil 2 – Godmode, Kopfschuss-Quote, Wirtschaft, Werkzeuge', () => {
     await run('/acnote Max Test -', adm);
     expect(executed.find((e) => e.sql.includes('`note`'))!.params[1]).toBeNull();
   });
+
+describe('/acstats (12.12.2026)', () => {
+  it('nur mit Recht acstats (Rang 6); Auswertung im Chat, Zeitraum 1–90 Tage', async () => {
+    perm.setAdminLevel(adm.player, 5);
+    await run('/acstats', adm);
+    expect(notes(2).at(-1)).toBe('Du hast keine Berechtigung für diesen Befehl!');
+    perm.setAdminLevel(adm.player, 6);
+    await run('/acstats 0', adm);
+    expect(notes(2).at(-1)).toBe('Zeitraum: 1–90 Tage.');
+    detectionRows = [1, 2, 3, 4].map((acc) => ({ account_id: acc, detector: 'speedhack', severity: 'soft', details: '13.0 m/s zu Fuß über 3 s', confirmed: 0 }));
+    await run('/acstats 7', adm);
+    const out = notes(2);
+    expect(out.some((n) => n.startsWith('Anti-Cheat letzte 7 Tage: 4 Erkennungen, 10 aktive Accounts'))).toBe(true);
+    expect(out.some((n) => n.startsWith('Speedhack: 4 Treffer, 4 Spieler (40 %)'))).toBe(true);
+    expect(out.some((n) => n.includes('40 % aller aktiven Spieler') && n.includes('vermutlich zu scharf'))).toBe(true);
+  });
+
+  it('Bewegungsschwellen sind per /acset einstellbar, Standardwerte unverändert', async () => {
+    const st = await import('../src/server/anticheat/settings');
+    const v = (k: string) => st.settingDef(k)!.get();
+    expect([v('move_foot_speed'), v('move_foot_slack'), v('move_vehicle_speed'), v('move_air_speed'), v('move_vehicle_slack'), v('move_strong_teleport')]).toEqual([40, 15, 110, 200, 25, 300]);
+    expect([v('move_speedhack'), v('move_speedhack_streak'), v('move_noclip_climb'), v('move_noclip_streak'), v('move_health_streak'), v('move_godmode_streak')]).toEqual([12, 3, 4, 3, 3, 30]);
+    expect(st.applySetting('move_speedhack', 15)).toBeNull();
+    expect(M.MOVE_RULES.speedhack).toBe(15);
+    expect(st.applySetting('move_speedhack', 5)).toMatch(/Erlaubt/);
+    expect(st.applySetting('move_speedhack', 12)).toBeNull();
+  });
+});
 });

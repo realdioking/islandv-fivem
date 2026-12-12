@@ -63,4 +63,74 @@ describe('CORE-04 Backup', () => {
     const del = backupsToDelete([recent, w1, w2, w3, old, manual, foreign, 'notizen.txt'], 'islandv_fivem', now);
     expect(del).toEqual([old, w1, w2].sort());
   });
+  it('12.12.2026: .sql.gz zählt für Aufbewahrung; jüngste Sicherung auch mit Zusatz', async () => {
+    const { backupsToDelete, newestBackupAt } = await import('../src/server/core/backup');
+    const now = new Date(2026, 11, 12, 12, 0, 0);
+    const old = 'backup_islandv_fivem_2026-08-01_04-00-00.sql.gz';
+    expect(backupsToDelete([old, 'backup_islandv_fivem_2026-12-11_04-00-00.sql.gz'], 'islandv_fivem', now)).toEqual([old]);
+    expect(
+      newestBackupAt(['backup_islandv_fivem_2026-12-11_04-00-00.sql.gz', 'backup_islandv_fivem_2026-12-12_08-30-00_vor-migration.sql', 'backup_andere_2026-12-12_11-00-00.sql', 'x.txt'], 'islandv_fivem'),
+    ).toEqual(new Date(2026, 11, 12, 8, 30, 0));
+    expect(newestBackupAt([], 'islandv_fivem')).toBeNull();
+  });
+  it('12.12.2026: gzip-Komprimierung (node:zlib) ersetzt die .sql; abgeschaltet oder fehlende Datei → .sql bleibt', async () => {
+    const { compressBackup } = await import('../src/server/core/backup');
+    const { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { gunzipSync } = await import('node:zlib');
+    const dir = mkdtempSync(join(tmpdir(), 'iv-backup-'));
+    try {
+      const file = join(dir, 'backup_islandv_fivem_2026-12-12_04-00-00.sql');
+      const dump = 'INSERT INTO x VALUES (1);\n'.repeat(1000);
+      writeFileSync(file, dump);
+      expect(await compressBackup(file, { enabled: false })).toBe(file);
+      const gz = await compressBackup(file, { enabled: true, fallback: null });
+      expect(gz).toBe(file + '.gz');
+      expect(existsSync(file)).toBe(false);
+      expect(gunzipSync(readFileSync(gz)).toString()).toBe(dump);
+      const missing = join(dir, 'fehlt.sql');
+      expect(await compressBackup(missing, { enabled: true, fallback: null })).toBe(missing);
+      expect(existsSync(missing + '.gz')).toBe(false);
+      // Sandbox verweigert Node das Lesen → Ausweg (unter Windows PowerShell) übernimmt; fehlende Datei nie
+      const sandboxed = join(dir, 'backup_islandv_fivem_2026-12-12_08-00-00.sql');
+      writeFileSync(sandboxed, 'dump');
+      const denied = async () => {
+        throw Object.assign(new Error('Access to this API has been restricted'), { code: 'ERR_ACCESS_DENIED' });
+      };
+      const used: string[] = [];
+      const fallback = async (src: string, dst: string) => {
+        used.push(src);
+        writeFileSync(dst, 'gz');
+      };
+      expect(await compressBackup(sandboxed, { enabled: true, gzip: denied, fallback })).toBe(sandboxed + '.gz');
+      expect(used).toEqual([sandboxed]);
+      expect(existsSync(sandboxed)).toBe(false);
+      expect(await compressBackup(join(dir, 'weg.sql'), { enabled: true, fallback })).toBe(join(dir, 'weg.sql'));
+      expect(used).toHaveLength(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it('12.12.2026: Kopie nach islandv_backup_copy_dir mit derselben Aufbewahrung', async () => {
+    const { copyBackup } = await import('../src/server/core/backup');
+    const { mkdtempSync, writeFileSync, readdirSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const src = mkdtempSync(join(tmpdir(), 'iv-backup-src-'));
+    const dst = mkdtempSync(join(tmpdir(), 'iv-backup-dst-'));
+    try {
+      const file = join(src, 'backup_islandv_fivem_2026-12-12_04-00-00.sql.gz');
+      writeFileSync(file, 'x');
+      writeFileSync(join(dst, 'backup_islandv_fivem_2026-01-01_04-00-00.sql.gz'), 'alt');
+      writeFileSync(join(dst, 'eigene-datei.txt'), 'bleibt');
+      expect(await copyBackup(file, join(dst, 'neu'), 'islandv_fivem', new Date(2026, 11, 12, 5))).toBe(true);
+      expect(readdirSync(join(dst, 'neu'))).toEqual(['backup_islandv_fivem_2026-12-12_04-00-00.sql.gz']);
+      await copyBackup(file, dst, 'islandv_fivem', new Date(2026, 11, 12, 5));
+      expect(readdirSync(dst).sort()).toEqual(['backup_islandv_fivem_2026-12-12_04-00-00.sql.gz', 'eigene-datei.txt', 'neu']);
+    } finally {
+      rmSync(src, { recursive: true, force: true });
+      rmSync(dst, { recursive: true, force: true });
+    }
+  });
 });

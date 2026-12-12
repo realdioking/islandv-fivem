@@ -1,6 +1,10 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs';
-import { join, normalize } from 'node:path';
+import { once } from 'node:events';
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, unlinkSync, type WriteStream } from 'node:fs';
+import { copyFile } from 'node:fs/promises';
+import { basename, join, normalize } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { createGzip } from 'node:zlib';
 import { loadConfig } from './config';
 import { createLogger } from './logger';
 import { every } from './timers';
@@ -16,7 +20,12 @@ import { every } from './timers';
  * - Zielordner: Convar `islandv_backup_dir`, sonst „Backups“ im Serverordner (Bestand: Ordner der Server-DLL).
  * - Abweichung: Der Bestand wartete höchstens 2 min und meldete Erfolg auch bei abgebrochenem Dump. Port meldet
  *   Erfolg nur bei Exit-Code 0; ein Dump, der länger als 10 min läuft, wird beendet und als Fehler gemeldet.
- *   Alte Backups werden wie im Bestand nicht gelöscht (Speicherplatz im Blick behalten, OPEN-C4).
+ *   Alte Backups räumt die Aufbewahrung unten auf (OPEN-C4).
+ * - 12.12.2026: Jede fertige Sicherung wird mit gzip (node:zlib) komprimiert (`.sql.gz`, Convar
+ *   `islandv_backup_compress false` schaltet das ab). Verweigert die Sandbox das Lesen, bleibt die `.sql` liegen.
+ *   Optional wird jede Sicherung zusätzlich nach `islandv_backup_copy_dir` kopiert (Netzlaufwerk/anderer Datenträger,
+ *   Schutz bei Plattenausfall); dort gilt dieselbe Aufbewahrung. `lastBackupTime()` liefert die jüngste erfolgreiche
+ *   Sicherung – Löschjobs (z. B. core/log-retention.ts) laufen nur, wenn sie jünger als 24 h ist.
  * - FXServer-Sandbox (BUG-148): Node-Resources dürfen außerhalb der Resource-Ordner weder lesen noch schreiben und
  *   keine Programme starten. Deshalb schreibt mysqldump die Datei selbst (--result-file), Dateiprüfungen, die die
  *   Sandbox verweigert, gelten als „nicht gefunden“ (eine gesetzte Convar wird dann ohne Prüfung genutzt), und
@@ -118,7 +127,7 @@ export async function runBackup(now = new Date(), label = ''): Promise<string | 
     log.warn("mysqldump nicht gefunden. Backup übersprungen. Optional per Convar 'islandv_mysqldump' setzen.");
     return null;
   }
-  const dir = GetConvar('islandv_backup_dir', '').trim() || join(process.cwd(), 'Backups');
+  const dir = backupDir();
   try {
     mkdirSync(dir, { recursive: true });
   } catch {
@@ -164,10 +173,14 @@ export async function runBackup(now = new Date(), label = ''): Promise<string | 
       log.error(`Backup fehlgeschlagen (Exit-Code ${code}): ${file}`);
       return null;
     }
-    log.info(`Vollbackup erstellt: ${file}`);
+    const finalFile = await compressBackup(file);
+    lastSuccessAt = new Date();
+    log.info(`Vollbackup erstellt: ${finalFile}`);
     // OPEN-C4: alte Backups erst nach einem erfolgreichen neuen Backup aufräumen
     await pruneBackups(dir, target.database, now).catch((e) => log.error('Alte Backups konnten nicht aufgeräumt werden', e));
-    return file;
+    const copyDir = GetConvar('islandv_backup_copy_dir', '').trim();
+    if (copyDir) await copyBackup(finalFile, copyDir, target.database, now);
+    return finalFile;
   } catch (e) {
     const denied = e instanceof Error && /permission|ERR_ACCESS_DENIED/i.test(`${e.message} ${(e as NodeJS.ErrnoException).code ?? ''}`);
     log.error(denied ? 'Backup fehlgeschlagen: FXServer erlaubt den Start von mysqldump nicht (server.cfg: add_unsafe_child_process_permission islandv)' : 'Backup fehlgeschlagen', e);
@@ -182,7 +195,9 @@ export async function runBackup(now = new Date(), label = ''): Promise<string | 
  * Manuelle Backups (Name endet auf „_manuell.sql“) und fremde Dateien werden nie angefasst. */
 export const KEEP_ALL_DAYS = 14;
 export const KEEP_WEEKLY_DAYS = 90;
-const BACKUP_FILE = /^backup_(.+)_(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})\.sql$/;
+const BACKUP_FILE = /^backup_(.+)_(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})\.sql(?:\.gz)?$/;
+/** wie BACKUP_FILE, aber auch mit Zusatz (vor-migration, manuell …) – für „wann war die letzte Sicherung“ */
+const ANY_BACKUP_FILE = /^backup_(.+)_(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})(?:_[a-z0-9-]{1,32})?\.sql(?:\.gz)?$/;
 const DAY_MS = 86_400_000;
 
 /** Montag 00:00 der Woche als Schlüssel */
@@ -191,14 +206,29 @@ function weekKey(d: Date): string {
   return `${m.getFullYear()}-${m.getMonth()}-${m.getDate()}`;
 }
 
+function backupDate(re: RegExp, name: string, database: string): Date | null {
+  const m = re.exec(name);
+  if (!m || m[1] !== database) return null;
+  const [y, mo, d, h, mi, se] = m.slice(2, 8).map(Number) as [number, number, number, number, number, number];
+  return new Date(y, mo - 1, d, h, mi, se);
+}
+
+/** Zeitpunkt der jüngsten Sicherung dieser Datenbank laut Dateinamen (auch mit Zusatz, auch .sql.gz) */
+export function newestBackupAt(names: readonly string[], database: string): Date | null {
+  let best: Date | null = null;
+  for (const name of names) {
+    const at = backupDate(ANY_BACKUP_FILE, name, database);
+    if (at && (!best || at > best)) best = at;
+  }
+  return best;
+}
+
 /** Welche Backup-Dateien nach der Aufbewahrungsregel gelöscht werden (reine Logik, getestet). */
 export function backupsToDelete(names: readonly string[], database: string, now: Date): string[] {
   const parsed: { name: string; at: Date }[] = [];
   for (const name of names) {
-    const m = BACKUP_FILE.exec(name);
-    if (!m || m[1] !== database) continue;
-    const [y, mo, d, h, mi, se] = m.slice(2).map(Number) as [number, number, number, number, number, number];
-    parsed.push({ name, at: new Date(y, mo - 1, d, h, mi, se) });
+    const at = backupDate(BACKUP_FILE, name, database);
+    if (at) parsed.push({ name, at });
   }
   const del: string[] = [];
   const weekly = new Map<string, { name: string; at: Date }>();
@@ -251,6 +281,142 @@ async function removeFile(path: string): Promise<void> {
     const r = await runCmd(['del', '/q', '/f', normalize(path)]);
     if (r.code !== 0) throw new Error(`del fehlgeschlagen (${r.code})`);
   }
+}
+
+function backupDir(): string {
+  return GetConvar('islandv_backup_dir', '').trim() || join(process.cwd(), 'Backups');
+}
+
+let lastSuccessAt: Date | null = null;
+
+/**
+ * Jüngste erfolgreiche Sicherung: aus diesem Serverlauf oder – nach einem Neustart – aus den Dateinamen im
+ * Backup-Ordner. null, wenn keine Sicherung bekannt ist (oder der Ordner nicht lesbar ist).
+ */
+export async function lastBackupTime(): Promise<Date | null> {
+  const target = parseMysqlUrl(loadConfig().mysqlUrl);
+  let fromFiles: Date | null = null;
+  if (target) {
+    try {
+      fromFiles = newestBackupAt(await listDir(backupDir()), target.database);
+    } catch {
+      fromFiles = null;
+    }
+  }
+  if (!lastSuccessAt) return fromFiles;
+  return fromFiles && fromFiles > lastSuccessAt ? fromFiles : lastSuccessAt;
+}
+
+/** Für Tests */
+export function setLastBackupForTests(at: Date | null): void {
+  lastSuccessAt = at;
+}
+
+/** gzip mit node:zlib; wirft bei Fehlern (halbe .gz wird entfernt) */
+async function gzipWithNode(file: string, gz: string): Promise<void> {
+  let output: WriteStream | null = null;
+  try {
+    // Quelle zuerst öffnen: fehlt sie oder verweigert die Sandbox das Lesen, entsteht gar keine .gz
+    const input = createReadStream(file);
+    await once(input, 'open');
+    output = createWriteStream(gz);
+    await pipeline(input, createGzip({ level: 6 }), output);
+  } catch (e) {
+    if (output) {
+      // Windows: erst nach dem Schließen löschbar
+      if (!output.closed) await once(output, 'close').catch(() => undefined);
+      try {
+        unlinkSync(gz);
+      } catch {
+        // keine halbe .gz vorhanden
+      }
+    }
+    throw e;
+  }
+}
+
+/**
+ * FXServer-Sandbox (BUG-148): Node darf außerhalb der Resource nicht lesen, Kindprozesse sind aber erlaubt.
+ * Unter Windows komprimiert dann PowerShell mit .NET-GZipStream (echtes gzip, kein Zusatzprogramm). Pfade gehen nur
+ * über Umgebungsvariablen an das Skript, nie in den Befehlstext.
+ */
+function gzipWithPowerShell(file: string, gz: string): Promise<void> {
+  const script = [
+    "$ErrorActionPreference = 'Stop'",
+    'try {',
+    '  $i = [IO.File]::OpenRead($env:IV_GZ_SRC)',
+    '  try { $o = [IO.File]::Create($env:IV_GZ_DST); try { $g = New-Object IO.Compression.GZipStream($o, [IO.Compression.CompressionLevel]::Optimal); $i.CopyTo($g); $g.Dispose() } finally { $o.Dispose() } } finally { $i.Dispose() }',
+    '} catch { Remove-Item -LiteralPath $env:IV_GZ_DST -ErrorAction SilentlyContinue; throw }',
+  ].join('\n');
+  return new Promise((resolve, reject) => {
+    const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      env: { ...process.env, IV_GZ_SRC: normalize(file), IV_GZ_DST: normalize(gz) },
+      windowsHide: true,
+    });
+    let stderr = '';
+    child.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
+    child.on('error', reject);
+    child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`PowerShell-gzip fehlgeschlagen (${code}): ${stderr.trim().slice(0, 300)}`))));
+  });
+}
+
+export interface CompressOptions {
+  enabled?: boolean;
+  /** für Tests austauschbar */
+  gzip?: (file: string, gz: string) => Promise<void>;
+  /** Ausweg, wenn Node nicht lesen darf (Standard: PowerShell unter Windows, sonst keiner) */
+  fallback?: ((file: string, gz: string) => Promise<void>) | null;
+}
+
+/**
+ * gzip-Komprimierung einer fertigen Sicherung (node:zlib, kein Zusatzpaket). Liefert den Pfad der Datei, die
+ * jetzt gilt: `.sql.gz` bei Erfolg (die `.sql` wird gelöscht), sonst unverändert die `.sql`.
+ */
+export async function compressBackup(file: string, opts: CompressOptions = {}): Promise<string> {
+  const enabled = opts.enabled ?? GetConvar('islandv_backup_compress', 'true') !== 'false';
+  if (!enabled || file.endsWith('.gz')) return file;
+  const gz = `${file}.gz`;
+  const fallback = opts.fallback === undefined ? (process.platform === 'win32' ? gzipWithPowerShell : null) : opts.fallback;
+  try {
+    try {
+      await (opts.gzip ?? gzipWithNode)(file, gz);
+    } catch (e) {
+      // fehlende Datei → kein Ausweg nötig; verweigerter Zugriff (Sandbox) → über den Ausweg
+      if (!fallback || (e as NodeJS.ErrnoException)?.code === 'ENOENT') throw e;
+      await fallback(file, gz);
+    }
+    await removeFile(file);
+    return gz;
+  } catch (e) {
+    log.warn(`Backup konnte nicht komprimiert werden (bleibt unkomprimiert): ${e instanceof Error ? e.message : String(e)}`);
+    return file;
+  }
+}
+
+/** Sicherung zusätzlich in einen zweiten Ordner kopieren und dort dieselbe Aufbewahrung anwenden */
+export async function copyBackup(file: string, copyDir: string, database: string, now = new Date()): Promise<boolean> {
+  const dest = join(copyDir, basename(file));
+  try {
+    try {
+      mkdirSync(copyDir, { recursive: true });
+    } catch {
+      // Sandbox: Ordner muss bestehen
+    }
+    try {
+      await copyFile(file, dest);
+    } catch (e) {
+      if (process.platform !== 'win32') throw e;
+      // FXServer-Sandbox: kein Zugriff außerhalb der Resource → über cmd kopieren
+      const r = await runCmd(['copy', '/y', normalize(file), normalize(dest)]);
+      if (r.code !== 0) throw new Error(`copy fehlgeschlagen (${r.code})`);
+    }
+    log.info(`Backup-Kopie abgelegt: ${dest}`);
+  } catch (e) {
+    log.error(`Backup konnte nicht nach ${copyDir} kopiert werden`, e);
+    return false;
+  }
+  await pruneBackups(copyDir, database, now).catch((e) => log.error(`Alte Backups in ${copyDir} konnten nicht aufgeräumt werden`, e));
+  return true;
 }
 
 export async function pruneBackups(dir: string, database: string, now = new Date()): Promise<number> {

@@ -15,6 +15,10 @@ import { DETECTOR_LABEL, detect, forgetAccount, loadCase, onProbation, pardon, r
 import { can, defineRights } from '../core/rights';
 import type { IvPlayer } from '../core/player';
 import { formatGermanDateTime } from '../../shared/datetime';
+import { formatAcStats, loadAcStats } from './stats';
+import { createLogger } from '../core/logger';
+
+const log = createLogger('anticheat');
 
 export const AC_RIGHTS = defineRights('Anti-Cheat', {
   acinfo: { key: 'anticheat.acinfo', label: '/acinfo – Anti-Cheat-Akte eines Spielers ansehen', minRank: 3 },
@@ -22,6 +26,7 @@ export const AC_RIGHTS = defineRights('Anti-Cheat', {
   acrelease: { key: 'anticheat.acrelease', label: '/acrelease – letzte Auto-Strafe aufheben (Fehlerkennung, Erstattung)', minRank: 6 },
   acnote: { key: 'anticheat.acnote', label: '/acnote – Einspruch/Vermerk zur Anti-Cheat-Akte', minRank: 3 },
   acset: { key: 'anticheat.acset', label: '/acset – Anti-Cheat-Schwellen ändern', minRank: 8 },
+  acstats: { key: 'anticheat.acstats', label: '/acstats – Auswertung der Anti-Cheat-Erkennungen (Schwellen-Feinabstimmung)', minRank: 6 },
 });
 const R = AC_RIGHTS;
 
@@ -125,6 +130,16 @@ export async function acSet(p: IvPlayer, key: string, value: number): Promise<st
   return null;
 }
 
+/** /acstats [Tage] – Auswertung je Prüfung; volle Ausgabe zusätzlich in der Serverkonsole */
+export async function acStats(p: IvPlayer, days: number): Promise<string | null> {
+  if (!can(p, R.acstats)) return 'Du hast keine Berechtigung für diesen Befehl!';
+  if (!Number.isInteger(days) || days < 1 || days > 90) return 'Zeitraum: 1–90 Tage.';
+  const lines = formatAcStats(await loadAcStats(db(), days));
+  for (const line of lines) notify(p, line.startsWith('  →') ? 'yellow' : 'white', 'Anti-Cheat-Statistik', line.trim(), 30);
+  log.info(`/acstats ${days} von ${p.accountName ?? p.id}:\n${lines.join('\n')}`);
+  return null;
+}
+
 export const acSettingsView = () => AC_SETTINGS.map((s) => ({ key: s.key, label: s.label, value: s.get(), min: s.min, max: s.max, int: s.int }));
 
 /**
@@ -211,6 +226,13 @@ export function registerAnticheatSystem(): void {
     }
     if (!target || target.accountId <= 0) return notify(p, 'red', 'Fehler', 'Spieler/Account nicht gefunden!');
     const error = await acNote(p, target, words.slice(from).join(' '));
+    if (error) notify(p, 'red', 'Fehler', error);
+  });
+
+  // 12.12.2026: /acstats [Tage] – Treffer, betroffene Spieler, Messwerte relativ zur Schwelle, Vorschläge (Standard 7 Tage)
+  command('/acstats', async ({ p, words }) => {
+    if (!can(p, R.acstats)) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
+    const error = await acStats(p, words[1] ? Number(words[1]) : 7);
     if (error) notify(p, 'red', 'Fehler', error);
   });
 

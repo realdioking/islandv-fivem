@@ -214,6 +214,6 @@ describe('Anti-Cheat-Panel', () => {
     expect(await AC.acSet(admin.player, 'CONFIRM_SCORE', before + 1)).toBeNull();
     expect(AC.acSettingsView().find((x) => x.key === 'confirm_score')!.value).toBe(before + 1);
     await AC.acSet(admin.player, 'confirm_score', before);
-    expect(AC.acSettingsView()).toHaveLength(14);
+    expect(AC.acSettingsView()).toHaveLength(26); // 14 + 12 Bewegungsschwellen (12.12.2026)
   });
 });

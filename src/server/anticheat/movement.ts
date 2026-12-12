@@ -10,6 +10,7 @@ import { detect } from './strikes';
  * Ausnahmen: nicht geladen, Admindienst/Noclip, tot, Intro/Creator, kurz nach einer Ortsänderung durch den Server,
  * Fahrzeug- oder Dimensionswechsel zwischen zwei Messungen, angehängt (getragen, abgeführt).
  */
+/** Die meisten Werte sind per /acset ingame einstellbar (anticheat/settings.ts, Tabelle ac_settings) */
 export const MOVE_RULES = {
   /** Nach Teleport/Dimensionswechsel durch den Server */
   graceMs: 5_000,
@@ -33,7 +34,7 @@ export const MOVE_RULES = {
   noclipStreak: 3,
   healthStreak: 3,
   godmodeStreak: 30,
-} as const;
+};
 
 interface Sample {
   x: number;

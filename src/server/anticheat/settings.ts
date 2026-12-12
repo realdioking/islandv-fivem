@@ -2,6 +2,7 @@ import type { Queryable } from '../core/db';
 import { createLogger } from '../core/logger';
 import { AIMBOT_RULES, GODMODE_RULES, HEADSHOT_RULES } from './combat';
 import { ECONOMY_RULES } from './economy';
+import { MOVE_RULES } from './movement';
 import { AC_RULES } from './strikes';
 
 /**
@@ -42,6 +43,19 @@ export const AC_SETTINGS: readonly SettingDef[] = [
   def(HEADSHOT_RULES, 'strongRatio', 'headshot_strong', 'Kopfschuss-Quote: starker Verdacht ab (0–1)', 0.3, 1, false),
   def(ECONOMY_RULES, 'moneyNotice', 'economy_money', 'Geldsprung: Hinweis ab $ in 10 min', 1000, 1_000_000_000),
   def(ECONOMY_RULES, 'itemNotice', 'economy_items', 'Item-Sprung: Hinweis ab Stück in 10 min', 10, 1_000_000),
+  // 12.12.2026: Bewegungsprüfung (anticheat/movement.ts) – Standardwerte unverändert, für die Feinabstimmung per /acstats
+  def(MOVE_RULES, 'footSpeed', 'move_foot_speed', 'Teleport zu Fuß: erlaubte m/s', 20, 200),
+  def(MOVE_RULES, 'footSlack', 'move_foot_slack', 'Teleport zu Fuß: Zuschlag je Messung (m)', 5, 200),
+  def(MOVE_RULES, 'vehicleSpeed', 'move_vehicle_speed', 'Teleport im Fahrzeug: erlaubte m/s', 50, 400),
+  def(MOVE_RULES, 'aircraftSpeed', 'move_air_speed', 'Teleport im Flugzeug/Heli: erlaubte m/s', 100, 600),
+  def(MOVE_RULES, 'vehicleSlack', 'move_vehicle_slack', 'Teleport im Fahrzeug: Zuschlag je Messung (m)', 5, 300),
+  def(MOVE_RULES, 'strongTeleport', 'move_strong_teleport', 'Teleport gilt als stark ab (m)', 50, 5000),
+  def(MOVE_RULES, 'speedhack', 'move_speedhack', 'Speedhack: ab m/s zu Fuß', 8, 50),
+  def(MOVE_RULES, 'speedhackStreak', 'move_speedhack_streak', 'Speedhack: Sekunden in Folge', 1, 30),
+  def(MOVE_RULES, 'noclipClimb', 'move_noclip_climb', 'Noclip: Steigen zu Fuß ab m/s', 2, 30),
+  def(MOVE_RULES, 'noclipStreak', 'move_noclip_streak', 'Noclip: Sekunden in Folge', 1, 30),
+  def(MOVE_RULES, 'healthStreak', 'move_health_streak', 'Leben/Weste über Maximum: Sekunden in Folge', 1, 30),
+  def(MOVE_RULES, 'godmodeStreak', 'move_godmode_streak', 'Godmode (unverwundbar): Sekunden in Folge', 10, 300),
 ];
 
 export const settingDef = (key: string) => AC_SETTINGS.find((s) => s.key === key);
