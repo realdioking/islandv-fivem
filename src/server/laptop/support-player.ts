@@ -35,15 +35,18 @@ export const SUPPORT_PLAYER_RIGHTS = defineRights('Support', {
   teleportPosition: { label: 'Support-Laptop – Spieler an Koordinaten teleportieren (im Admindienst)', minRank: 3 },
   moneyGive: { label: 'Support-Laptop – Spieler Geld geben (Bar/Bank, mit Grund)', minRank: 7 },
   moneyTake: { label: 'Support-Laptop – Spieler Geld abziehen (Bar/Bank, mit Grund)', minRank: 6 },
+  maxCharacters: { label: 'Support-Laptop – erlaubte Charakteranzahl des Accounts festlegen', minRank: 6 },
 });
 const R = SUPPORT_PLAYER_RIGHTS;
 
 export const MAX_MONEY_ACTION = 10_000_000;
+/** Obergrenze für account.maxCharacters (Spalte TINYINT) */
+export const MAX_CHARACTERS_LIMIT = 10;
 export const MAX_AJAIL_MINUTES = 10_080;
 /** Grenzen der Spielwelt (großzügig, nur gegen Unsinn/Unterwelt) */
 const WORLD = { xy: 10_000, zMin: -200, zMax: 3_000 } as const;
 
-export type PlayerAction = 'goto' | 'gethere' | 'tppos' | 'kick' | 'ban' | 'tban' | 'revive' | 'ajail' | 'cpjail' | 'warn' | 'moneyGive' | 'moneyTake' | 'recreate' | 'acpardon' | 'acrelease' | 'acnote';
+export type PlayerAction = 'goto' | 'gethere' | 'tppos' | 'kick' | 'ban' | 'tban' | 'revive' | 'ajail' | 'cpjail' | 'warn' | 'moneyGive' | 'moneyTake' | 'recreate' | 'acpardon' | 'acrelease' | 'acnote' | 'maxchars';
 
 /** Welche Aktionen der Admin im Fenster sieht (Server prüft beim Ausführen erneut) */
 export function allowedActions(p: IvPlayer): Record<PlayerAction, boolean> {
@@ -64,6 +67,7 @@ export function allowedActions(p: IvPlayer): Record<PlayerAction, boolean> {
     acpardon: can(p, AC_RIGHTS.acpardon),
     acrelease: can(p, AC_RIGHTS.acrelease),
     acnote: can(p, AC_RIGHTS.acnote),
+    maxchars: can(p, R.maxCharacters),
   };
 }
 
@@ -98,6 +102,9 @@ export interface PlayerDetail {
   dimension: number;
   position: { x: number; y: number; z: number };
   cpMax: number;
+  /** erlaubte und vorhandene Charaktere des Accounts */
+  maxCharacters: number;
+  characterCount: number;
   warns: WarnEntry[];
   adminLog: AdminLogEntry[];
   /** Anti-Cheat-Akte (nur mit Recht acinfo) */
@@ -126,6 +133,7 @@ export async function playerDetail(p: IvPlayer, t: Character): Promise<PlayerDet
     dimension: t.player.dimension,
     position: { x: Math.round(pos.x), y: Math.round(pos.y), z: Math.round(pos.z) },
     cpMax: CheckpointPrison.checkpointPositions.length,
+    ...(await characterSlots(t.accountId)),
     warns: canWarns ? await listWarns(t.accountId) : [],
     adminLog: await recentAdminLog(t.accountId),
     ac: can(p, AC_RIGHTS.acinfo) ? await acCaseView(t.accountId) : null,
@@ -177,9 +185,34 @@ export function moneyAction(p: IvPlayer, admin: Character, t: Character, kind: '
   return null;
 }
 
+/** Erlaubte (account.maxCharacters) und vorhandene Charaktere eines Accounts */
+export async function characterSlots(accountId: number): Promise<{ maxCharacters: number; characterCount: number }> {
+  const [a] = await db().query<{ maxCharacters: number }>('SELECT `maxCharacters` FROM `account` WHERE `id` = ? LIMIT 1', [accountId]);
+  const [c] = await db().query<{ n: number }>('SELECT COUNT(*) AS `n` FROM `characters` WHERE `account_id` = ?', [accountId]);
+  return { maxCharacters: Number(a?.maxCharacters ?? 1), characterCount: Number(c?.n ?? 0) };
+}
+
+/** Erlaubte Charakteranzahl setzen (Recht support.maxCharacters). Liefert Fehlertext oder null. */
+export async function setMaxCharacters(p: IvPlayer, admin: Character, t: Character, count: number): Promise<string | null> {
+  if (!can(p, R.maxCharacters)) return 'Keine Berechtigung';
+  if (!Number.isInteger(count) || count < 1 || count > MAX_CHARACTERS_LIMIT) return `Anzahl 1–${MAX_CHARACTERS_LIMIT}`;
+  const { maxCharacters: before, characterCount } = await characterSlots(t.accountId);
+  if (count < characterCount) return `Der Account hat bereits ${characterCount} Charaktere – weniger geht nicht`;
+  if (count === before) return null;
+  await db().execute('UPDATE `account` SET `maxCharacters` = ? WHERE `id` = ?', [count, t.accountId]);
+  notify(p, 'green', 'Support', `${fullName(t)}: ${count} Charaktere erlaubt (vorher ${before}).`);
+  notify(t.player, 'green', 'Support', `Dein Account darf jetzt ${count} Charaktere haben.`, 10);
+  logAdmin(p, 'Charakteranzahl', `${rpLabel(admin)} hat für ${rpLabel(t)} (Acc ${t.accountId}) die erlaubten Charaktere von ${before} auf ${count} gesetzt.`, true, {
+    targetAccount: t.accountId,
+    before,
+    after: count,
+  });
+  return null;
+}
+
 /* ---------- Aktionen ---------- */
 
-const ACTIONS = new Set<PlayerAction>(['goto', 'gethere', 'tppos', 'kick', 'ban', 'tban', 'revive', 'ajail', 'cpjail', 'warn', 'moneyGive', 'moneyTake', 'recreate', 'acpardon', 'acrelease', 'acnote']);
+const ACTIONS = new Set<PlayerAction>(['goto', 'gethere', 'tppos', 'kick', 'ban', 'tban', 'revive', 'ajail', 'cpjail', 'warn', 'moneyGive', 'moneyTake', 'recreate', 'acpardon', 'acrelease', 'acnote', 'maxchars']);
 
 /** Führt eine Aktion aus. Liefert Fehlertext oder null; Rechte werden hier bzw. in der gemeinsamen Funktion geprüft. */
 export async function runPlayerAction(p: IvPlayer, admin: Character, accName: string, action: string, params: Params): Promise<string | null> {
@@ -264,6 +297,11 @@ export async function runPlayerAction(p: IvPlayer, admin: Character, accName: st
       return acRelease(p, target);
     case 'acnote':
       return acNote(p, target, text(params.note, 500));
+    case 'maxchars': {
+      const count = int(params.count, 1, MAX_CHARACTERS_LIMIT);
+      if (count === null) return `Anzahl 1–${MAX_CHARACTERS_LIMIT}`;
+      return setMaxCharacters(p, admin, t, count);
+    }
   }
 }
 

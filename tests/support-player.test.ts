@@ -158,6 +158,24 @@ describe('Zeitbann im Panel (12.12.2026)', () => {
   });
 });
 
+describe('Erlaubte Charakteranzahl (12.12.2026)', () => {
+  it('Recht support.maxCharacters (Standard Rang 6), Anzahl 1–10, nicht unter vorhandene; schreibt account.maxCharacters', async () => {
+    perm.setAdminLevel(admin.player, 5);
+    expect(S.allowedActions(admin.player).maxchars).toBe(false);
+    expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'maxchars', { count: 3 })).toBe('Keine Berechtigung');
+    perm.setAdminLevel(admin.player, 6);
+    expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'maxchars', { count: 0 })).toMatch(/Anzahl 1–10/);
+    expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'maxchars', { count: 11 })).toMatch(/Anzahl 1–10/);
+    executed.length = 0;
+    expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'maxchars', { count: 3 })).toBeNull();
+    const upd = executed.find((e) => e.sql.startsWith('UPDATE `account` SET `maxCharacters`'));
+    expect(upd?.params).toEqual([3, target.accountId]);
+    expect(executed.some((e) => e.sql.startsWith('INSERT INTO `log_admin`'))).toBe(true);
+    const d = await S.playerDetail(admin.player, target);
+    expect([d.maxCharacters, d.characterCount]).toEqual([1, 1]);
+  });
+});
+
 describe('Anti-Cheat-Panel', () => {
   it('Akte im Spielerfenster nur mit Recht acinfo (Rang 3); Aktionen je Rang', async () => {
     perm.setAdminLevel(admin.player, 2);

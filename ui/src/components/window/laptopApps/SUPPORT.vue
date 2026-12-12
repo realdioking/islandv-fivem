@@ -151,6 +151,7 @@
                                     <div><span>Charakter</span>{{ detail.name }} (#{{ detail.characterId }}) · Level {{ detail.level }}</div>
                                     <div><span>Fraktion</span>{{ detail.fractionId }} / Rang {{ detail.fracRank }}<template v-if="detail.teamRank"> · Team-Rang {{ detail.teamRank }}</template></div>
                                     <div><span>Geld</span>Bar {{ $money(detail.moneyHand) }} $ · Bank {{ $money(detail.moneyBank) }} $</div>
+                                    <div><span>Charaktere</span>{{ detail.characterCount }} von {{ detail.maxCharacters }} erlaubt</div>
                                     <div><span>Ort</span>{{ detail.position.x }} / {{ detail.position.y }} / {{ detail.position.z }} · Dim {{ detail.dimension }}</div>
                                     <div><span>Status</span>
                                         <b v-if="detail.dead" class="sp_bad">tot</b>
@@ -216,6 +217,11 @@
                                     <input v-model="form.amount" placeholder="Betrag $"><input v-model="form.moneyReason" class="sp_wide" placeholder="Grund (Pflicht)">
                                     <button v-if="can('moneyGive')" class="support_emergency_btn_green" @click="act('moneyGive', { kind: form.kind, amount: form.amount, reason: form.moneyReason })">Geben</button>
                                     <button v-if="can('moneyTake')" class="support_emergency_btn_red" @click="act('moneyTake', { kind: form.kind, amount: form.amount, reason: form.moneyReason })">Nehmen</button>
+                                </div>
+                                <div v-if="can('maxchars')" class="sp_form">
+                                    <label>Charaktere</label>
+                                    <select v-model="form.maxChars"><option v-for="n in 10" :key="n" :value="n" :disabled="detail && n < detail.characterCount">{{ n }}</option></select>
+                                    <button class="support_emergency_btn_green" @click="act('maxchars', { count: form.maxChars })">Erlaubte Anzahl speichern</button>
                                 </div>
                                 <div v-if="can('tban')" class="sp_form">
                                     <label>Zeitbann</label>
@@ -383,7 +389,7 @@
                 kickReason: '',
                 banReason: '',
                 detail: null,
-                form: { x: '', y: '', z: '', minutes: '', jailReason: '', count: '', cpReason: '', kind: 'hand', amount: '', moneyReason: '', warnReason: '', acNote: '', tbanHours: 24, tbanReason: '' },
+                form: { x: '', y: '', z: '', minutes: '', jailReason: '', count: '', cpReason: '', kind: 'hand', amount: '', moneyReason: '', warnReason: '', acNote: '', tbanHours: 24, tbanReason: '', maxChars: 1 },
                 // Zeitbann-Dauern (Stunden, Server prüft 1–8760)
                 tbanPresets: [[1, '1 Stunde'], [6, '6 Stunden'], [12, '12 Stunden'], [24, '1 Tag'], [48, '2 Tage'], [72, '3 Tage'], [168, '1 Woche'], [336, '2 Wochen'], [720, '30 Tage'], [2160, '90 Tage'], [8760, '1 Jahr']],
                 acSettings: { canEdit: false, settings: [] },
@@ -436,7 +442,7 @@
                 }
                 if(window == "playerDetail"){
                     const d = JSON.parse(val);
-                    if (this.selectedPlayer && this.selectedPlayer.accName === d.account) this.detail = d;
+                    if (this.selectedPlayer && this.selectedPlayer.accName === d.account) { this.detail = d; this.form.maxChars = d.maxCharacters || 1 }
                 }
             },
             acceptTicket: function (val) {

@@ -161,6 +161,7 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | 11.12.2026 | Makler/Export: 7 Tests (Vertrag nur Job 4 beim Eigentümer, nicht handelbare Fahrzeuge, Hausverkauf mit Mindestpreis und Anteilen, SEC-52 ohne Vertrag, Lager-Limit und Fahrzeug, BUG-67 Staat, Export). Gesamtlauf, SQL-Prüfung 639 | 336/336, SQL 0 Fehler |
 | 11.12.2026 | Makler/Export Serverstart ohne Fehler | OK |
 | – | Makler/Export im Spiel | **nicht ausgeführt** |
+| 12.12.2026 | Erlaubte Charakteranzahl je Account: Spalte `account.maxCharacters` (Migration V029, Standard 1), im Support-Laptop-Adminpanel anzeigen und setzen (1–10, nicht unter vorhandene Charaktere), Recht `support.maxCharacters` in /rechte (Standard Rang 6), Admin-Log mit Vorher/Nachher. Neue Charaktere legt der Gameserver nicht an (Bestand) – die anlegende Stelle (Website/UCP) muss die Spalte prüfen. Ingame nicht getestet. | bestanden |
 | 12.12.2026 | WRL-03: 10 Tests (Türgruppe per L, Rechte, Login-Daten, Schweißbrenner/BUG-69, Dietrich mit Meldung und Fesseln, Jumppoint E/L mit BUG-68, IPL-Jumppoint, Laden). Gesamtlauf, SQL-Prüfung 652 | 346/346, SQL 0 Fehler |
 | 12.12.2026 | WRL-03 Serverstart: „Türen geladen (439)“, „Jumppoints (21), mit IPL (1), Blips (11), Map-Objekte (13), Peds (75)“, ohne Fehler | OK |
 | – | WRL-03 im Spiel (Türen sichtbar zu/auf, Peds, Blips, Map-Objekte, Arcade) | **nicht ausgeführt** |

@@ -228,6 +228,7 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] Geld geben/nehmen (Bar/Bank) mit Grund, Spieler bekommt Hinweis, Admin-Log mit Vorher/Nachher
 - [ ] Teleport an Koordinaten, Admin-Knast, CP-Prison, Charakter neu erstellen aus dem Fenster
 - [ ] Zeitbann mit Dauer und Grund (ab Rang 4): Spieler wird gekickt, Login danach gesperrt
+- [ ] Charaktere: „x von y erlaubt“ sichtbar; Anzahl setzen (ab Rang 6, in /rechte änderbar), weniger als vorhandene nicht wählbar; Admin-Log
 - [ ] Anti-Cheat-Akte ab Rang 3; Vermerk setzen/löschen; Rang 6 „Strafe aufheben“/„Akte zurücksetzen“ erst nach zweitem Klick
 - [ ] Reiter „Anti-Cheat“: Schwellen sichtbar; ab Rang 8 speichern, ungültige Werte abgelehnt; Admin-Log
 
