@@ -89,7 +89,11 @@ export async function openLaptop(p: IvPlayer, c: Character): Promise<void> {
   if (c.isFishing) return;
   const admin = adminLevel(p);
   if (c.inv.getItemAmount(LAPTOP_ITEM) < 1 && !can(p, R.openWithoutItem)) return;
-  if (!inVehicle(p)) playAnimation(c, ANIM[0], ANIM[1], { flag: 49, duration: -1 });
+  // Betreiberwunsch 12.12.2026: ohne Tablet-Item (Admin) keine Tablet-Animation
+  if (!inVehicle(p) && c.inv.getItemAmount(LAPTOP_ITEM) > 0) {
+    playAnimation(c, ANIM[0], ANIM[1], { flag: 49, duration: -1 });
+    p.data.set('tabletAnim', true);
+  }
   let business: string | undefined;
   if (c.inBusiness && c.businessId > 0) {
     const [r] = await db().query('SELECT `name` FROM `business` WHERE `id` = ? LIMIT 1', [c.businessId]);
@@ -106,7 +110,8 @@ export function registerLaptopCore(): void {
   });
   onClient('press_f3_stop', [], (p) => {
     const c = characterOf(p);
-    if (c && (c.inv.getItemAmount(LAPTOP_ITEM) > 0 || adminLevel(p) > 4) && !inVehicle(p)) stopAnimation(c);
+    if (c && p.data.get('tabletAnim') && !inVehicle(p)) stopAnimation(c);
+    p.data.delete('tabletAnim');
   });
   onClient('laptop_getUserFractionID', [], (p) => {
     const c = characterOf(p);

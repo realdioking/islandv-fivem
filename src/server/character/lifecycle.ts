@@ -112,6 +112,7 @@ async function loadCharacter(p: IvPlayer, charId: number): Promise<Character | n
     p.triggerEvent('player_freeze', true);
     c.deathLocation = { x: c.x, y: c.y, z: c.z };
     p.triggerEvent('player_setDeath', true);
+    if (c.pedId === 0) p.triggerEvent('death_pose', c.respawn ? 'coma' : 'injured');
     p.triggerEvent('death_godmode', true);
     p.triggerEvent('window_show', 'Deathscreen');
     p.position = c.deathLocation;

@@ -47,6 +47,16 @@ window.uiTheme = {
     document.addEventListener("focusout", () => setTimeout(update, 0))
 })()
 
+/*
+ * F6 bei sichtbarem Mauszeiger (Betreiberwunsch 12.12.2026): Mit NUI-Fokus kommt die Taste nicht im Spiel an, der Zeiger
+ * ließ sich deshalb nicht mehr ausblenden. Der Client entscheidet (core/nui.ts), ob er die Meldung braucht.
+ */
+document.addEventListener("keydown", (e) => {
+    if (e.key !== "F6" && e.keyCode !== 117) return
+    e.preventDefault()
+    if (!e.repeat && window.mp) mp.trigger("ui_toggleCursor")
+})
+
 new Vue({
   render: h => h(App),
 }).$mount('#app')

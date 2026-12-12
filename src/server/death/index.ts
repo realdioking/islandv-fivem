@@ -224,6 +224,7 @@ export async function setDeath(c: Character, reason: number): Promise<void> {
   c.respawnTime = Math.max(0, TOTAL_TIME() - c.deathTime);
   p.triggerEvent('window_show', 'Deathscreen');
   p.triggerEvent('player_setDeath', true);
+  if (c.pedId === 0) deathPose(c); // vorher stand der Charakter eingefroren da
   p.setShared('dead', true);
   p.triggerEvent('mouse_disable');
   p.triggerEvent('death_godmode', true);
@@ -234,7 +235,10 @@ export async function setDeath(c: Character, reason: number): Promise<void> {
 }
 
 /* ---------- checkTime (sekündlich, Todesteil) ---------- */
-function backToDeathLocation(c: Character, dict: string, anim: string, flag: number, observatoryRadius: number): void {
+/** Liegepose am Client (verletzt/Koma, 12.12.2026 – nicht aus der Animationsliste; Client hält sie, modules/death.ts) */
+export const deathPose = (c: Character) => c.player.triggerEvent('death_pose', c.respawn ? 'coma' : 'injured');
+
+function backToDeathLocation(c: Character, observatoryRadius: number): void {
   const p = c.player;
   const loc = c.deathLocation;
   if (!loc) return;
@@ -243,10 +247,10 @@ function backToDeathLocation(c: Character, dict: string, anim: string, flag: num
     p.position = loc;
     p.triggerEvent('death_clearBlood');
     stopAnimation(c);
-    if (c.pedId === 0) playAnimation(c, 'combat@damage@rb_writhe', 'rb_writhe_loop', { flag: 9, duration: -1 });
+    if (c.pedId === 0) deathPose(c);
   } else if (p.distanceTo(loc) >= 2) {
     p.position = loc;
-    if (c.pedId === 0) playAnimation(c, dict, anim, { flag, duration: -1 });
+    if (c.pedId === 0) deathPose(c);
   }
 }
 
@@ -257,7 +261,7 @@ export async function deathTick(c: Character, time = 1): Promise<void> {
     c.respawnTime -= time;
     p.triggerEvent('death_setTime', Math.trunc(c.respawnTime / 60));
     p.triggerEvent('death_setText', 'Du bist ins Koma gefallen!');
-    backToDeathLocation(c, 'missheistfbi3b_ig8_2', 'cpr_to_cower_victim', 10, 1);
+    backToDeathLocation(c, 1);
     if (c.respawnTime <= 0) {
       p.setShared('dead', false);
       p.setShared('stabilisiert', false);
@@ -278,12 +282,13 @@ export async function deathTick(c: Character, time = 1): Promise<void> {
   p.triggerEvent('death_setText', 'Du bist verletzt!');
   p.triggerEvent('death_setTime', Math.trunc(c.deathTime / 60));
   c.deathTime -= time;
-  if (!c.lsmdTreatment) backToDeathLocation(c, 'combat@damage@rb_writhe', 'rb_writhe_loop', 9, 35);
+  if (!c.lsmdTreatment) backToDeathLocation(c, 35);
   else c.deathLocation = p.position;
   if (c.deathTime <= 0) {
     c.dead = true;
     c.deathTime = 0;
     c.respawn = true;
+    if (c.pedId === 0) deathPose(c); // Koma: andere Liegepose
   }
 }
 

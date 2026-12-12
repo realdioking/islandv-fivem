@@ -90,7 +90,7 @@
                     <div class="d-flex col-md-8 characterClothMenu_right">Schuhe anziehen</div>
                 </div>
 
-                <div v-if="cloth.boots" v-on:click="changeCloth(5)"
+                <div v-if="cloth.gloves" v-on:click="changeCloth(5)"
                     class="d-flex col-md-12 characterClothMenu_sub characterClothMenu_clothing selected">
                     <div class="d-flex col-md-4 characterClothMenu_left"><img class="characterClothMenu_icon"
                             v-on:click="changeCloth(5)" :src="require('@/assets/window/CharacterClothMenu/vest.png')">
@@ -98,7 +98,7 @@
                     <div class="d-flex col-md-8 characterClothMenu_right">Weste ausziehen</div>
                 </div>
 
-                <div v-if="!cloth.boots" v-on:click="changeCloth(5)"
+                <div v-if="!cloth.gloves" v-on:click="changeCloth(5)"
                     class="d-flex col-md-12 characterClothMenu_sub characterClothMenu_clothing unselected">
                     <div class="d-flex col-md-4 characterClothMenu_left"><img class="characterClothMenu_icon"
                             v-on:click="changeCloth(5)" :src="require('@/assets/window/CharacterClothMenu/vest.png')">

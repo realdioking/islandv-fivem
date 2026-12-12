@@ -24,7 +24,7 @@ export function callSubComponent(target: string, refs: string[], method: string,
  * Textfeld aktiv ist, kommen Tastatureingaben weiter im Spiel an (SetNuiFocusKeepInput); Kamera, Angriff, Waffenrad
  * und Pausenmenü bleiben gesperrt, damit Maus und ESC nur das Fenster bedienen.
  */
-export const WALK_WINDOWS: ReadonlySet<string> = new Set(['Smartphone', 'Laptop', 'Funk', 'Animation']);
+export const WALK_WINDOWS: ReadonlySet<string> = new Set(['Smartphone', 'Laptop', 'Funk', 'Animation', 'CharacterClothMenu']); // Kleidung an/aus: 12.12.2026
 let cursorVisible = false;
 /** Abfrage des GTA-Pausenmenüs (ESC) für das Ausblenden der Oberfläche */
 export const PAUSE_CHECK_MS = 150;
@@ -33,6 +33,9 @@ let textFocus = false;
 let keepInput = false;
 /** Spielsteuerung, die bei offenem Fenster + Laufen gesperrt bleibt (Kamera, Angriff/Zielen, Nahkampf, Waffenrad/-wechsel, Pause) */
 export const WALK_BLOCKED_CONTROLS = [1, 2, 24, 25, 37, 140, 141, 142, 257, 263, 14, 15, 16, 17, 99, 100, 115, 116, 199, 200, 245];
+
+/** Kommen Tasten trotz NUI-Fokus im Spiel an? (dann löst die F6-Tastenbelegung selbst aus) */
+export const gameReceivesKeys = (): boolean => keepInput || !cursorVisible;
 
 export function walkInputAllowed(window: string, cursor: boolean, typing: boolean): boolean {
   return cursor && !typing && WALK_WINDOWS.has(window);

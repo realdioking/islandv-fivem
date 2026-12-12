@@ -1,6 +1,6 @@
 import { callLocal, callRemote, onEvent } from '../core/events';
 import { bindKey } from '../core/keys';
-import { callComponent, setCursor, windows } from '../core/nui';
+import { callComponent, gameReceivesKeys, setCursor, windows } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
 import { loadAnimDict } from '../core/util';
 import { helicamActive, helicamToggleSpotlight } from './helicam';
@@ -363,8 +363,12 @@ export function initKeybinds(): void {
     cooldown('press_f5');
   });
 
-  // F6 – Mauszeiger umschalten
-  bindKey('cursor', 'Mauszeiger', 'F6', () => {
+  // F6 – Mauszeiger umschalten; bei NUI-Fokus meldet die Oberfläche die Taste (ui_toggleCursor, 12.12.2026)
+  onEvent('ui_toggleCursor', () => {
+    if (!gameReceivesKeys()) toggleCursor();
+  });
+  bindKey('cursor', 'Mauszeiger', 'F6', toggleCursor);
+  function toggleCursor(): void {
     player.clearAFK();
     if (player.chat) return;
     if (windows.window === 'Login') return;
@@ -377,7 +381,7 @@ export function initKeybinds(): void {
       if (bodyWindows.includes(windows.window)) callLocal('clothShop_showBody');
     }
     windows.mouse = !windows.mouse;
-  });
+  }
 
   // F7 – Namen anzeigen (Admin)
   bindKey('names', 'Namen anzeigen (Team)', 'F7', () => {

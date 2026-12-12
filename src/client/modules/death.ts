@@ -48,6 +48,46 @@ function groundZ(x: number, y: number, z: number): number | null {
 
 let smgTimer: ReturnType<typeof setTimeout> | null = null;
 
+/**
+ * Liegeposition im Todesablauf (Betreiberwunsch 12.12.2026): Der Charakter stand nach dem Tod eingefroren da.
+ * Verletzt: am Boden krümmen; Koma: regungslos liegen (andere Pose). Bewusst Animationen, die NICHT in der
+ * Animationsliste (animation_list) vorkommen. Der Server meldet die Phase (death_pose), hier wird sie gehalten,
+ * falls etwas anderes die Animation beendet (Wiederbeleben, Stabilisieren, Zurücksetzen an den Todesort).
+ */
+export const DEATH_POSES = {
+  injured: { dict: 'combat@damage@rb_writhe', name: 'rb_writhe_loop' },
+  coma: { dict: 'dead', name: 'dead_a' },
+} as const;
+let pose: keyof typeof DEATH_POSES | null = null;
+let poseTimer: ReturnType<typeof setInterval> | null = null;
+
+function holdPose(): void {
+  if (!pose || !localPlayer.dead) return stopPose();
+  const ped = PlayerPedId();
+  if (IsPedInAnyVehicle(ped, false)) return; // im RTW/Fahrzeug keine Liegeanimation
+  const { dict, name } = DEATH_POSES[pose];
+  if (IsEntityPlayingAnim(ped, dict, name, 3)) return;
+  if (!HasAnimDictLoaded(dict)) {
+    RequestAnimDict(dict);
+    return; // nächster Durchlauf spielt sie
+  }
+  TaskPlayAnim(ped, dict, name, 2.0, -2.0, -1, 1, 0, false, false, false);
+}
+
+function setPose(next: keyof typeof DEATH_POSES | null): void {
+  pose = next;
+  if (!next) return stopPose();
+  RequestAnimDict(DEATH_POSES[next].dict);
+  if (!poseTimer) poseTimer = setInterval(holdPose, 400);
+  holdPose();
+}
+
+function stopPose(): void {
+  pose = null;
+  if (poseTimer) clearInterval(poseTimer);
+  poseTimer = null;
+}
+
 export function initDeath(): void {
   setInterval(reportDeath, POLL_MS);
 
@@ -60,10 +100,13 @@ export function initDeath(): void {
       return;
     }
     localPlayer.dead = false;
+    stopPose();
     windows.clearDeathscreenSync();
     ensureAlive();
     for (const ms of [100, 300]) setTimeout(() => !localPlayer.dead && ensureAlive(), ms);
   });
+
+  onEvent('death_pose', (phase: string) => setPose(phase === 'injured' || phase === 'coma' ? phase : null));
 
   onEvent('death_godmode', (state: boolean) => SetEntityInvincible(PlayerPedId(), Boolean(state) || localPlayer.aduty));
   onEvent('death_clearBlood', () => ClearPedBloodDamage(PlayerPedId()));
