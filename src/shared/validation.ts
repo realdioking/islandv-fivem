@@ -1,3 +1,4 @@
+import { roundMoney } from './math';
 /**
  * Serverseitige Eingabevalidierung für Netzwerk-Events.
  * Grundsatz: Client-Daten sind nie vertrauenswürdig (siehe KNOWN_ISSUES SEC-01 bis SEC-07).
@@ -19,20 +20,24 @@ export interface AmountOptions {
   max?: number;
   /** Nur ganze Zahlen zulassen. */
   integer?: boolean;
-  /** Anzahl erlaubter Nachkommastellen (Standard: 2, Geldbeträge). */
+  /** Anzahl erlaubter Nachkommastellen (Standard: 0 – Geld in ganzen Dollar, kaufmännisch gerundet, Phase 3). */
   decimals?: number;
 }
 
 /** Prüft einen Geld-/Mengenbetrag. Wirft ValidationError bei ungültigen Werten (negativ, NaN, Infinity, zu groß). */
 export function parseAmount(value: unknown, opts: AmountOptions = {}): number {
-  const { min = 0, minInclusive = false, max = 1_000_000_000, integer = false, decimals = 2 } = opts;
+  const { min = 0, minInclusive = false, max = 1_000_000_000, integer = false, decimals = 0 } = opts;
   const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
   if (typeof n !== 'number' || !Number.isFinite(n)) throw new ValidationError('Betrag ist keine gültige Zahl');
   if (integer && !Number.isInteger(n)) throw new ValidationError('Betrag muss ganzzahlig sein');
   if (minInclusive ? n < min : n <= min) throw new ValidationError(`Betrag muss ${minInclusive ? 'mindestens' : 'größer als'} ${min} sein`);
   if (n > max) throw new ValidationError(`Betrag darf höchstens ${max} sein`);
+  if (integer) return n;
   const factor = 10 ** decimals;
-  return integer ? n : Math.round(n * factor) / factor;
+  const r = decimals === 0 ? roundMoney(n) : Math.round(n * factor) / factor;
+  // 0,3 $ wird zu 0 $ – dann gilt die Untergrenze erneut
+  if (minInclusive ? r < min : r <= min) throw new ValidationError(`Betrag muss ${minInclusive ? 'mindestens' : 'größer als'} ${min} sein`);
+  return r;
 }
 
 /** Bequeme Variante: liefert null statt Ausnahme. */
@@ -68,6 +73,11 @@ export const arg = {
       if (n < min || n > max) throw new ValidationError(`Wert außerhalb ${min}..${max}`);
       return n;
     });
+  },
+  /** Geldbetrag aus dem Client: Zahl im Bereich, auf ganze Dollar kaufmännisch gerundet (Phase 3) */
+  money(min = -Number.MAX_VALUE, max = Number.MAX_VALUE): ArgSpec<number> {
+    const n = arg.num(min, max);
+    return spec('money', (v) => roundMoney(n.parse(v)));
   },
   amount(opts: AmountOptions = {}): ArgSpec<number> {
     return spec('amount', (v) => parseAmount(v, opts));

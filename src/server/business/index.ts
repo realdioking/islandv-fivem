@@ -14,7 +14,7 @@ import { allOilPumps, allStations, oilPumpById, stationById } from '../vehicles/
 import { tuningStores } from '../vehicles/tuning';
 import { barberById, tattooShopById } from '../appearance/studios';
 import { businessBankDebit, businessBankTransaction, businessInfo } from './bank';
-import { round2 } from '../../shared/math';
+import { round2, roundMoney } from '../../shared/math';
 
 /**
  * ECO-05 Business (Spezifikation docs/specs/ECO-05-business.md). Quellen: CreateCompanyEvent.cs, CompanyEvent.cs,
@@ -437,7 +437,7 @@ export async function setWaretyPrice(p: IvPlayer, c: Character, data: string, sh
   if (!Array.isArray(list)) return;
   for (const e of list as { id?: unknown; price?: unknown }[]) {
     const id = Number(e?.id);
-    const price = round2(Number(e?.price));
+    const price = roundMoney(Number(e?.price));
     const d = itemDef(id);
     const si = s.items.get(id);
     if (!d || !si || !Number.isFinite(price)) continue;
@@ -534,7 +534,7 @@ export function registerBusiness(): void {
   onClient('CreateCompanyEvent_create', [arg.str(64)] as const, withChar(createCompany), { requireExpectation: true });
   onClient('yesNo_deleteBusiness', [arg.int(), arg.int()] as const, withChar((p, c, _id: number, st: number) => deleteBusiness(p, c, st)), { requireExpectation: true });
   onClient('yesNo_exitBusiness', [arg.int(), arg.int()] as const, withChar((p, c, _id: number, st: number) => exitBusiness(p, c, st)), { requireExpectation: true });
-  const money = arg.num(-1e12, 1e12);
+  const money = arg.money(-1e12, 1e12);
   onClient('businessbank_withdraw', [money] as const, withChar(bankWithdraw));
   onClient('businessbank_deposit', [money] as const, withChar(bankDeposit));
   const price = arg.num(-1e6, 1e6);

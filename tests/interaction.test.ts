@@ -198,8 +198,8 @@ describe('Geld geben (SEC-36)', () => {
     I.giveMoney(b, a, 600);
     expect(notes(2).at(-1)!.text).toContain('nicht genug');
     I.giveMoney(b, a, 120.555);
-    expect(b.moneyHand).toBeCloseTo(379.44);
-    expect(a.moneyHand).toBeCloseTo(120.56);
+    expect(b.moneyHand).toBe(379); // 120,555 → 121 $ (Phase 3)
+    expect(a.moneyHand).toBe(121);
   });
   it('Entfernung > 3 m', () => {
     b.moneyHand = 50;

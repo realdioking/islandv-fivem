@@ -7,6 +7,7 @@ import { CharacterWeapons } from '../weapons/character-weapons';
 import { PoliceInformation } from '../police/information';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { dbBool as bool } from '../core/db-values';
+import { roundMoney } from '../../shared/math';
 
 /**
  * Port des Kerns von Handler/Characters/CharacterHandler.cs (Felder, Laden, Speichern, Geld).
@@ -268,8 +269,8 @@ export class Character {
     this.firstname = str(r.firstname, 'Unbekannt');
     this.lastname = str(r.lastname, 'Unbekannt');
     this.createdDate = str(r.createdDate, '');
-    this.moneyHand = num(r.moneyHand, 0);
-    this.moneyBank = num(r.moneyBank, 0);
+    this.moneyHand = roundMoney(num(r.moneyHand, 0));
+    this.moneyBank = roundMoney(num(r.moneyBank, 0));
     this.bankId = str(r.bankID, '');
     this.health = num(r.health, 100);
     this.armor = num(r.armor, 0);
@@ -280,7 +281,7 @@ export class Character {
     this.exp = num(r.exp, 0);
     this.paydayTime = num(r.paydayTime, 3600);
     this.created = bool(r.created);
-    this.workedMoney = num(r.workedMoney, 0);
+    this.workedMoney = roundMoney(num(r.workedMoney, 0));
     this.x = num(r.x, 0);
     this.y = num(r.y, 0);
     this.z = num(r.z, 0);
@@ -327,7 +328,7 @@ export class Character {
     this.ownHouse = num(r.ownHouse, -1);
     this.jobId = num(r.jobID, 0);
     this.flightMode = bool(r.flightMode);
-    this.partnerPayday = num(r.partnerPayday, 0);
+    this.partnerPayday = roundMoney(num(r.partnerPayday, 0));
     this.dailyBonusTime = num(r.dailyBonus, 0);
     this.usedDailyBonus = num(r.usedDailyBonus, 0) === 1;
     this.healthInsurance = bool(r.healthInsurance);
@@ -513,6 +514,7 @@ export class Character {
   /** bankTransaction(title, amount): Betrag kann negativ sein (Abbuchung). Prüfungen liegen beim Aufrufer. */
   bankTransaction(title: string, amount: number, showAtmHistory = true): void {
     assertFinite(amount);
+    amount = roundMoney(amount);
     this.moneyBank += amount;
     for (const l of moneyListeners) l(this, amount, title);
     if (showAtmHistory) this.atmHistory.push({ title, amount, time: localIso(new Date()) });
@@ -522,6 +524,7 @@ export class Character {
   /** handTransaction(title, amount) inkl. stats_setMoney. */
   handTransaction(title: string, amount: number): void {
     assertFinite(amount);
+    amount = roundMoney(amount);
     this.moneyHand += amount;
     for (const l of moneyListeners) l(this, amount, title);
     logMoney(this.characterId, this.moneyHand, amount, title, false);

@@ -141,7 +141,7 @@
             <div class="akte_case_footer">
                 <div class="col-5">Insgesamt</div>
                 <div class="col-2">{{ crimePlayerHe }} Hafteinheiten</div>
-                <div class="col-2">$ {{ crimePlayerPay.toFixed(2) }} </div>
+                <div class="col-2">$ {{ $money(crimePlayerPay) }} </div>
                 <div class="col-1"><button type="submit" @click="givePlayerCrimes()"
                         class="akte_emergency_btn_green akte_case_btn_spacer">Vergeben</button></div>
                 <div class="col-2"><button type="submit" @click="deleteAllCrime()"

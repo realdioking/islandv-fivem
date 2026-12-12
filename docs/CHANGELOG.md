@@ -3,6 +3,11 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Geld wird überall in ganzen Dollar gebucht und angezeigt (kaufmännisch gerundet); V019 stellt 44 Spalten auf BIGINT um, vorher automatisches Vollbackup.
+- `/balance`: Waffenschaden je Waffe und Fahrzeug-Handling je Modell live einstellbar, mit Verlauf und Rückgängig (V018).
+- Testserver-Schnellmodus `islandv_quicktest` (nur mit `islandv_testserver`): kurze Timer, keine Mindestanzahlen.
+
 ## 12.12.2026 – Anti-Cheat Teil 2
 
 ### Neu

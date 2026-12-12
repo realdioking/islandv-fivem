@@ -121,7 +121,7 @@
                         <div class="d-flex inv_shop_name">Insgesamt</div>
                         <div class="d-flex inv_item_info">
                             <span class="inv_item_weight"><i class="inv_icon fas fa-dollar-sign"></i>
-                                {{ parseFloat(price).toFixed(2) }}</span>
+                                {{ $money(price) }}</span>
                         </div>
                     </div>
                     <div class="col-md-4 d-flex p-0">

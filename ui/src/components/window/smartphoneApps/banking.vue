@@ -6,7 +6,7 @@
             </div>
             <div v-dragscroll="true" class="sp_phone_content_lifeinvader">
                 <div class="sp_phone_lifeinvader_all">
-                    <div class="d-flex flex-column sp_phone_lifeinvader_dialog">Kontostand: $ {{ banking.bankMoney.toFixed(2) }}</div>
+                    <div class="d-flex flex-column sp_phone_lifeinvader_dialog">Kontostand: $ {{ $money(banking.bankMoney) }}</div>
                     <div class="d-flex flex-column sp_phone_lifeinvader_dialog">Transaktionen:</div>
                     <div v-if="banking != null">
                         ------------------------------------<br>
@@ -18,9 +18,9 @@
                                 <br>{{ item.title }}
                             </div>
                             <div style="font-size:10px;">
-                                <span v-if="item.amount > 0" style="color:lightgreen;">+{{item.amount.toFixed(2)}} $</span>
-                                <span v-if="item.amount < 0" style="color:red;">{{item.amount.toFixed(2)}} $</span>
-                                <span v-if="item.amount == 0"  style="color:white;">{{item.amount.toFixed(2)}} $</span>
+                                <span v-if="item.amount > 0" style="color:lightgreen;">+{{ $money(item.amount) }} $</span>
+                                <span v-if="item.amount < 0" style="color:red;">{{ $money(item.amount) }} $</span>
+                                <span v-if="item.amount == 0"  style="color:white;">{{ $money(item.amount) }} $</span>
                             </div>
                             ------------------------------------<br>
                         </div>

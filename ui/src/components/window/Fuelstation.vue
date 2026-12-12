@@ -61,7 +61,7 @@
                             <div class="gasstation_overview">
                                 <div class="gasstation_label_c">Preis</div>
                                 <span class="gasstation_big_c">$
-                                    {{ parseFloat(station.price * station.fuelAmount).toFixed(2) }}</span>
+                                    {{ $money(station.price * station.fuelAmount) }}</span>
                             </div>
                         </div>
                     </div>

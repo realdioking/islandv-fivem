@@ -135,6 +135,13 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-023 · Geld in ganzen Dollar (12.12.2026)
+- Betreiber: kaufmännisch runden, vorher Backup. `roundMoney`: erst auf Cent (Gleitkomma-Reste), dann x,5 von null weg.
+- Zentrale Rundung an allen Buchungsstellen: `bankTransaction`/`handTransaction`, `bookFractionMoney`, Business-Bank, Haus-Einnahmen, Autohaus-Kasse, Nebenjob-Lohn, Log-Einträge. Eingaben aus dem Client (`parseAmount`, neues `arg.money`) werden ebenfalls gerundet; unter 0,50 $ wird abgelehnt.
+- Sätze bleiben mit Cent (farming_sell.price, vehiclePayment, Literpreise, Händler-Faktoren), weil Runden dort die Wirtschaft verschieben würde (z. B. KFZ-Steuer 0,03 $ → 0 $). Das Ergebnis jeder Rechnung wird gerundet.
+- Folge: Bei Aufteilungen (94 % / 5 % / 1 %) kann die Summe der gerundeten Anteile 1 $ vom Gesamtbetrag abweichen.
+- Migration mit neuem `backupFirst`: Der Runner erstellt vorher ein Vollbackup (wird von der Aufbewahrung nie gelöscht). Scheitert es, werden V019 und spätere Migrationen ausgelassen, der Server startet trotzdem.
+
 ## ADR-022 · Balancing über Datenbank statt Ressourcen-Dateien (12.12.2026)
 - Waffenschaden: Der Server rechnet den Schaden ohnehin selbst (weapons/damage.ts) – ein Faktor je Waffe aus `weapon_balance` ist damit manipulationssicher und wirkt ohne Neustart.
 - Handling: Statt `handling.meta`-Streaming (Neustart nötig) setzt der Fahrer-Client `SetVehicleHandlingFloat` für das Fahrzeug, in dem er sitzt. Nur 10 freigegebene Felder mit Grenzen; Originalwerte merkt sich der Client je Modell für „zurück auf Standard“. Clientseitig manipulierbar wie jedes Fahrverhalten – Geschwindigkeit bleibt durch den SpeedCap und den Anti-Cheat geschützt.

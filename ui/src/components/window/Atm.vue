@@ -23,13 +23,13 @@
                         <div class="col-md-2 text-right">
                             <div class="atm_balance_title">Bargeld
                                 <div class="atm_title_balance">
-                                    {{ atmData.handMoney.toFixed(2).toLocaleString('de-DE') }} $</div>
+                                    {{ $money(atmData.handMoney) }} $</div>
                             </div>
                         </div>
                         <div class="col-md-2 text-right">
                             <div class="atm_balance_title">Kontostand
                                 <div class="atm_title_balance">
-                                    {{ atmData.bankMoney.toFixed(2).toLocaleString('de-DE') }} $</div>
+                                    {{ $money(atmData.bankMoney) }} $</div>
                             </div>
                         </div>
                         <div class="col-md-1 p-2 text-right">
@@ -153,13 +153,13 @@
                                         </div>
                                         <div class="col-md-2 p-0 text-right">
                                             <span v-if="item.amount > 0"
-                                                class="atm_money_plus">+{{item.amount.toFixed(2)}}
+                                                class="atm_money_plus">+{{ $money(item.amount) }}
                                                 $</span>
                                             <span v-if="item.amount < 0"
-                                                class="atm_money_minus">{{item.amount.toFixed(2)}}
+                                                class="atm_money_minus">{{ $money(item.amount) }}
                                                 $</span>
                                             <span v-if="item.amount == 0"
-                                                class="atm_money_neutral">{{item.amount.toFixed(2)}}
+                                                class="atm_money_neutral">{{ $money(item.amount) }}
                                                 $</span>
                                         </div>
                                     </div>

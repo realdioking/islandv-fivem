@@ -46,7 +46,7 @@
                                     <div class="d-flex shop_item_name">{{ item.name }}</div>
                                     <div class="d-flex shop_item_info">
                                         <span class="shop_item_weight"><i class="shop_icon fas fa-dollar-sign"></i>
-                                            {{ item.price.toFixed(2) }}</span>
+                                            {{ $money(item.price) }}</span>
                                         <span class="shop_item_spacer">|</span>
                                         <span class="shop_item_weight"><i
                                                 class="shop_icon_weight fas fa-weight-hanging"></i>
@@ -146,7 +146,7 @@
                                 <div class="d-flex shop_shop_name">Insgesamt</div>
                                 <div class="d-flex shop_item_info">
                                     <span class="shop_item_weight"><i class="shop_icon fas fa-dollar-sign"></i>
-                                        {{ shoppingCartPrice.toFixed(2) }}</span>
+                                        {{ $money(shoppingCartPrice) }}</span>
                                     <span class="shop_item_spacer">|</span>
                                     <span class="shop_item_weight"><i
                                             class="shop_icon_weight fas fa-weight-hanging"></i>

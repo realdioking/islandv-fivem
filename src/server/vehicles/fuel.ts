@@ -13,7 +13,7 @@ import { addBlip } from '../core/world-entities';
 import { onPressE } from '../keypress/press-e';
 import { ownSpecialVehicle } from './special';
 import { allVehicles, vehicleByEntity, vehicleById, type IvVehicle } from './vehicle';
-import { round2, distance3 as dist } from '../../shared/math';
+import { round2, roundMoney, distance3 as dist } from '../../shared/math';
 import { dbNum as n } from '../core/db-values';
 
 /**
@@ -226,7 +226,7 @@ export async function payFuel(p: IvPlayer, c: Character, fuel: number, vehId: nu
   if (!found || !Number.isFinite(fuel) || fuel <= 0) return;
   const { s, v } = found;
   const type = fuelTypeName(v.fuelType);
-  const price = round2(fuelPrice(s, v.fuelType) * fuel);
+  const price = roundMoney(fuelPrice(s, v.fuelType) * fuel); // Literpreis bleibt mit Cent, Rechnung in ganzen Dollar
   if (price === 0) return;
   if (c.moneyHand - price < 0) return notify(p, 'red', 'Tankstelle', 'Du hast nicht genug Bargeld mit!');
   const employer = v.fractionId >= 1 && v.fractionId <= 6;

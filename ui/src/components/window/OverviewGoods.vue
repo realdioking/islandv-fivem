@@ -128,7 +128,7 @@
                                     <div class="d-flex overviewgoods_item_info">
                                         <span class="overviewgoods_item_weight"><i
                                                 class="overviewgoods_icon fas fa-dollar-sign"></i>
-                                            {{ order.price.toFixed(2) }}</span>
+                                            {{ $money(order.price) }}</span>
                                     </div>
 
                                 </div>
@@ -152,7 +152,7 @@
                     <button class="overviewgoods_footerbar overviewgoods_btn_overviewgoods_plus" v-on:click="orderWarety()">
                         <div class="d-flex col-md-12">
                             <div class="col-md-4 text-left">Insgesamt: <i
-                                    class="businesscp_icon_dollar fas fa-dollar-sign"></i> {{ price.toFixed(2) }}</div>
+                                    class="businesscp_icon_dollar fas fa-dollar-sign"></i> {{ $money(price) }}</div>
                             <div class="col-md-8 text-left">Bestellung abschließen</div>
                         </div>
                     </button>
@@ -181,7 +181,7 @@
                                     <div class="d-flex overviewgoods_item_info">
                                         <span class="overviewgoods_item_weight"><i
                                                 class="overviewgoods_icon fas fa-dollar-sign"></i>
-                                            {{ price.price.toFixed(2) }}</span>
+                                            {{ $money(price.price) }}</span>
                                     </div>
 
                                 </div>

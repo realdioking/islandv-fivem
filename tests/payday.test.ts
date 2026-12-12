@@ -83,7 +83,7 @@ beforeEach(() => {
 describe('Payday', () => {
   it('zählt nur lebend herunter und rechnet bei 0 ab; Nebenjob-Lohn wird ausgezahlt und zurückgesetzt', async () => {
     a.paydayTime = 2;
-    a.workedMoney = 1234.5;
+    a.workedMoney = 1234;
     await P.paydayTick(a);
     expect(a.paydayTime).toBe(1);
     a.dead = true;
@@ -92,7 +92,7 @@ describe('Payday', () => {
     a.dead = false;
     await P.paydayTick(a);
     expect(a.paydayTime).toBe(3600);
-    expect(titles()).toContain('Lohnauszahlung Nebenjob:1234.5');
+    expect(titles()).toContain('Lohnauszahlung Nebenjob:1234');
     expect(a.workedMoney).toBe(0);
     expect(a.exp).toBe(1);
   });

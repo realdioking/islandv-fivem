@@ -13,7 +13,7 @@ import { onPressE } from '../keypress/press-e';
 import { arg } from '../../shared/validation';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { requestPayment } from './payment';
-import { round2 } from '../../shared/math';
+import { roundMoney } from '../../shared/math';
 
 /**
  * ECO-04 Läden (Load/LoadShop.cs, Handler/Shop/ShopHandler.cs, RemoteEvent/Shop/ShopEvent.cs shop_buy/_complete,
@@ -199,7 +199,7 @@ export function parseCart(s: Shop, data: string): CartLine[] | null {
 }
 
 export function cartTotal(s: Shop, cart: CartLine[]): number {
-  return round2(cart.reduce((sum, l) => sum + unitPrice(s.items.get(l.itemId)!) * l.amount, 0));
+  return roundMoney(cart.reduce((sum, l) => sum + unitPrice(s.items.get(l.itemId)!) * l.amount, 0));
 }
 const cartWeight = (cart: CartLine[]) => cart.reduce((w, l) => w + (itemDef(l.itemId)?.weight ?? 0) * l.amount, 0);
 

@@ -299,7 +299,7 @@
 								v-bind:key="member.id">
 								<div class="fib_emergency_sub_1 col-5">{{ member.name }}</div>
 								<div class="fib_emergency_sub_2 col-2">Hafteinheiten {{ member.time }}</div>
-								<div class="fib_emergency_sub_3 col-3">Geldstrafe {{ member.money.toFixed(2) }} $</div>
+								<div class="fib_emergency_sub_3 col-3">Geldstrafe {{ $money(member.money) }} $</div>
                             </div>
                         </div>
                     </div>

@@ -46,7 +46,7 @@
             </div>
             <div class="fractionbank_sub d-flex">
                 <div class="col-md-7 d-flex fractionbank_sub_left">{{ fractiondata.name }} - Vermögen:</div>
-                <div class="col-md-5 d-flex fractionbank_sub_right">{{ fractiondata.money.toFixed(2) }}</div>
+                <div class="col-md-5 d-flex fractionbank_sub_right">{{ $money(fractiondata.money) }}</div>
             </div>
             <div class="fractionbank_content_center">
                 <div class="row">

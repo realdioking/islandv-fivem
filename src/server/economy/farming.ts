@@ -17,7 +17,7 @@ import { Inv, registerInventorySlot } from '../inventory/slots';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
-import { round2, distance3 as dist } from '../../shared/math';
+import { roundMoney, distance3 as dist } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
 import { quickOverride } from '../core/tuning';
 
@@ -335,7 +335,7 @@ export function pressESeller(p: IvPlayer, c: Character): boolean {
     if (lotsMain > 0) c.inv.takeItem(se.itemId, lotsMain * size);
     if (lotsBack > 0) c.inv.takeBackpackItem(se.itemId, lotsBack * size);
     const lots = lotsMain + lotsBack;
-    const money = round2(lots * se.price);
+    const money = roundMoney(lots * se.price);
     if (money > 0) c.handTransaction(`Verkauf von ${itemName(se.itemId)} bei Händler ${se.id}`, money);
     notify(p, 'green', 'Verkäufer', `Du hast ${lots}x${itemName(se.itemId)} für $ ${money} verkauft!`);
     return true;

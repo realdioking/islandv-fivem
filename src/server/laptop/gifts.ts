@@ -191,7 +191,7 @@ export function registerLaptopGifts(): void {
   onClient('laptop_gifts_codesActive', [], withChar(async (p) => {
     if (can(p, GIFTS_RIGHTS.gifts)) await loadGifts(p);
   }));
-  const money = arg.optional(arg.num(0, 1_000_000_000), 0);
+  const money = arg.optional(arg.money(0, 1_000_000_000), 0);
   onClient(
     'laptop_gifts_createCode',
     [

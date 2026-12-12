@@ -12,10 +12,11 @@ import { world } from '../core/world';
 import { md5 } from '../../shared/md5';
 import { addSupportCall } from '../admin/support';
 import { logSupport } from '../admin/log';
-import { command, joinFrom, tryNum } from './registry';
+import { command, joinFrom } from './registry';
 import { rpLabel } from '../character/lookup';
 import { round2 } from '../../shared/math';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
+import { tryParseAmount } from '../../shared/validation';
 
 /** PLY-07 – Spielerbefehle aus ChatEvent.chat_send (Abschnitt "Spieler COMMANDS"). */
 const log = createLogger('chat');
@@ -61,11 +62,11 @@ export function registerPlayerCommands(): void {
 
   // /dropmoney Betrag – Bargeld verbrennen
   command('/dropmoney', ({ p, c, check }) => {
-    const amount = tryNum(check[1]);
-    if (amount === null || !(amount > 0)) return;
+    const amount = tryParseAmount(String(check[1] ?? '').replace(',', '.'));
+    if (amount === null) return;
     if (c.moneyHand - amount < 0) return;
     for (const other of players.all()) {
-      if (other.distanceTo(p.position) <= 5) notify(other, 'purple', 'Bargeld', `${c.firstname} ${c.lastname} hat ${round2(amount)}$ verbrannt!`);
+      if (other.distanceTo(p.position) <= 5) notify(other, 'purple', 'Bargeld', `${c.firstname} ${c.lastname} hat ${amount}$ verbrannt!`);
     }
     c.handTransaction('Geld verbrannt!', -amount);
   });

@@ -11,6 +11,7 @@ import { onPressE } from '../keypress/press-e';
 import { spawnType } from '../vehicles/model-type';
 import { addSpecialVehicle, removeSpecialVehicle, specialVehicleOf } from '../vehicles/special';
 import { distance3 as dist } from '../../shared/math';
+import { roundMoney } from '../../shared/math';
 
 /**
  * ECO-06 Nebenjobs (Load/LoadJobs.cs, Handler/Jobs/JobsHandler.cs, RemoteEvent/Jobs/JobEvent.cs,
@@ -226,7 +227,7 @@ export function checkPoint(p: IvPlayer, c: Character, random: () => number = Mat
     c.itemUse = false;
     if (!c.inJob) return;
     if (cancelled) return retry();
-    c.workedMoney += job.money;
+    c.workedMoney = roundMoney(c.workedMoney + job.money);
     notify(p, 'green', 'Arbeit', 'Du hast die Stelle abgearbeitet!');
     nextPoint(p, c, job, 'job_next', random);
   }, job.time * 1000);

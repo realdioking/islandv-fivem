@@ -14,7 +14,7 @@ import { addBlip } from '../core/world-entities';
 import { requestPayment } from '../economy/payment';
 import { onPressE } from '../keypress/press-e';
 import { dbNum as n } from '../core/db-values';
-import { round2 } from '../../shared/math';
+import { roundMoney } from '../../shared/math';
 
 /**
  * WRL-05 Friseur und Tattoostudio (Handler/Barber, Handler/Tattoo, Load/LoadBarber.cs, LoadTattoo.cs,
@@ -222,7 +222,7 @@ export function barberPrice(c: Character, b: Barber, sel: BarberSelection): numb
     pick(1, sel.hair, c.skin.cloth[2]?.drawable ?? 0) &&
     pick(2, sel.eyebrow?.index ?? null, c.skin.headOverlay[2]?.index ?? 0) &&
     pick(3, sel.beard?.index ?? null, c.skin.headOverlay[1]?.index ?? 0);
-  return ok ? round2(price) : undefined;
+  return ok ? roundMoney(price) : undefined;
 }
 
 export function completeBarber(p: IvPlayer, c: Character): void {

@@ -1,4 +1,4 @@
-import { registerDatabaseBackup } from './core/backup';
+import { registerDatabaseBackup, runBackup } from './core/backup';
 import { loadConfig } from './core/config';
 import { Database, setDb } from './core/db';
 import { clearPlayerEventState } from './core/events';
@@ -241,7 +241,7 @@ async function start(): Promise<void> {
 
   const db = Database.connect(config.mysqlUrl, 'islandv_gameserver');
   setDb(db);
-  const applied = await runMigrations(db, MIGRATIONS, GetConvar('islandv_migrate_structural', 'false') === 'true');
+  const applied = await runMigrations(db, MIGRATIONS, GetConvar('islandv_migrate_structural', 'false') === 'true', () => runBackup(new Date(), 'vor-migration'));
   log.info(applied.length ? `Migrationen angewendet: ${applied.join(', ')}` : 'Datenbankschema aktuell');
 
   // Lader (Load/*.cs) – vor den Verbindungen, Spieler brauchen die Daten

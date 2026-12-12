@@ -9,11 +9,17 @@ class FakeDb implements Queryable {
   executed: string[] = [];
   applied = new Set<number>();
   walkClips = new Set<string>(['move_m@business@a']);
+  /** table.column → Spalteninfo für V019 (Geld) */
+  types = new Map<string, { t: string; n: string; d: string | null }>();
   constructor(init: Record<string, { cols: string[]; rows?: number }>) {
     for (const [t, v] of Object.entries(init)) this.tables.set(t, { cols: new Set(v.cols), rows: v.rows ?? 0 });
   }
   async query<T extends Row = Row>(sql: string, p: readonly SqlParam[] = []): Promise<T[]> {
     if (sql.includes('information_schema.TABLES')) return (this.tables.has(String(p[0])) ? [{}] : []) as T[];
+    if (sql.includes('information_schema.COLUMNS') && sql.includes('DATA_TYPE AS t, IS_NULLABLE')) {
+      const info = this.types.get(`${String(p[0])}.${String(p[1])}`);
+      return (info ? [info] : []) as unknown as T[];
+    }
     if (sql.includes('information_schema.COLUMNS')) return (this.tables.get(String(p[0]))?.cols.has(String(p[1])) ? [{}] : []) as T[];
     if (sql.includes('information_schema.STATISTICS')) return [] as T[];
     if (sql.startsWith('SELECT COUNT(*)')) {
@@ -59,7 +65,7 @@ describe('Migrationen', () => {
 
   it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
     const db = dumpLike();
-    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
     expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `character_easter_progress`"))).toBe(true);
     expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `character_christmas`"))).toBe(true);
     expect(db.tables.get('account')!.cols.has('password_v2')).toBe(true);
@@ -67,7 +73,7 @@ describe('Migrationen', () => {
     expect(db.tables.has('fraction_laboratory_legacy')).toBe(true);
     expect(db.tables.get('characters')!.cols.has('walkingStyle')).toBe(true);
     expect(db.executed.filter((s) => s.startsWith('INSERT INTO `walkingstylelist`')).length).toBe(54);
-    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([]);
+    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([]);
     expect(db.executed.some((s) => /DROP|DELETE|TRUNCATE/i.test(s))).toBe(false);
   });
 
@@ -332,5 +338,25 @@ describe('V010 Schlüssel für Labor-Lager (BUG-95)', () => {
   });
   it('ist idempotent', async () => {
     expect(await run(true, 0)).toEqual([]);
+  });
+
+  it('V019 Geld: ohne erfolgreiches Backup ausgelassen, mit Backup kaufmännisch gerundet und auf BIGINT', async () => {
+    const db = dumpLike();
+    db.types.set('characters.moneyHand', { t: 'double', n: 'NO', d: '2500.00' });
+    db.types.set('jobs.money', { t: 'double', n: 'NO', d: '13.53' });
+    db.types.set('vehicles.price', { t: 'bigint', n: 'NO', d: null });
+    let calls = 0;
+    const failing = async () => (calls++, null);
+    expect(await runMigrations(db, MIGRATIONS, true, failing)).not.toContain(19);
+    expect(calls).toBe(1);
+    expect(db.applied.has(19)).toBe(false);
+    expect(db.executed.some((s) => s.includes('BIGINT'))).toBe(false);
+    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([19]);
+    const money = db.executed.filter((s) => s.includes('moneyHand'));
+    expect(money[0]).toBe('UPDATE `characters` SET `moneyHand` = ROUND(CAST(`moneyHand` AS DECIMAL(20,2))) WHERE `moneyHand` <> ROUND(`moneyHand`)');
+    expect(money[1]).toBe('ALTER TABLE `characters` MODIFY COLUMN `moneyHand` BIGINT NOT NULL DEFAULT 2500');
+    expect(db.executed.some((s) => s.endsWith('MODIFY COLUMN `money` BIGINT NOT NULL DEFAULT 14'))).toBe(true);
+    expect(db.executed.some((s) => s.includes('`vehicles` MODIFY'))).toBe(false); // schon BIGINT
+    expect(db.executed.some((s) => /vehiclePayment|farming_sell/.test(s))).toBe(false); // Sätze bleiben
   });
 });

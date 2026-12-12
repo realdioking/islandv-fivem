@@ -8,7 +8,7 @@ import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { createWorldPed } from '../core/world-entities';
 import { itemDef } from '../inventory/catalog';
 import { onPressE } from '../keypress/press-e';
-import { distance3 as dist, round2 } from '../../shared/math';
+import { distance3 as dist, round2, roundMoney } from '../../shared/math';
 
 /**
  * ECO-04/ECO-06 Item-Händler (Load/LoadItemseller.cs, Handler/ItemSeller/*, PressE „Item Seller“,
@@ -148,7 +148,7 @@ export function sellFish(c: Character, key: number, normal: number, small: numbe
     c.inv.removeBackpackItem(id);
     total += round2(price * factor * amount);
   }
-  total = round2(total);
+  total = roundMoney(total);
   if (total === 0) {
     notify(p, 'red', 'Händler', 'Du hast nichts für mich!');
     return;
@@ -199,7 +199,7 @@ export function sellWithProgress(c: Character, itemId: number, found: { it: Sell
     const fromMain = Math.min(sold, c.inv.getItemAmount(itemId));
     if (fromMain > 0) c.inv.takeItem(itemId, fromMain);
     if (sold - fromMain > 0) c.inv.takeBackpackItem(itemId, sold - fromMain);
-    const total = round2(found.it.price * sold);
+    const total = roundMoney(found.it.price * sold);
     c.handTransaction(found.it.text, total);
     notify(p, 'green', 'Händler', `Du hast $${total.toFixed(2)} bekommen!`);
   }, amount * SELL_MS_PER_ITEM);

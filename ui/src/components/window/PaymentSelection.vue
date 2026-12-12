@@ -21,7 +21,7 @@
                     <div class="payment_description">{{ paymentData.description }}</div>
                     <div class="payment_price_block">
                         <span class="payment_price_label">Zu zahlen</span>
-                        <span class="payment_price">${{ paymentData.price.toFixed(2) }}</span>
+                        <span class="payment_price">${{ $money(paymentData.price) }}</span>
                     </div>
                 </div>
                 <div class="payment_selection_divider"></div>

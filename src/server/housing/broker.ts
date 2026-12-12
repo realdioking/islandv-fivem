@@ -11,7 +11,7 @@ import { onPressE } from '../keypress/press-e';
 import { despawnAndForget, vehicleByEntity, vehicleById } from '../vehicles/vehicle';
 import { allHouses, houseById, type House } from './houses';
 import { allStorages, countStorages, STORAGE_LIMIT, storageById } from './storage';
-import { round2 } from '../../shared/math';
+import { roundMoney } from '../../shared/math';
 
 /**
  * Makler und Export-Händler (RemoteEvent/Broker/BrokerEvent.cs, ItemRessource Item 96 „Vertrag“, PressE „Export Händler“).
@@ -142,7 +142,7 @@ export function brokerRequest(p: IvPlayer, c: Character, isStorage: boolean, isH
   const buyer = byName(name);
   const seller = byCharId(d.sellerId);
   if (!buyer || !seller) return notify(p, 'red', 'Verkauf', 'Die Person ist nicht in der Stadt!');
-  Object.assign(d, { buyerId: buyer.characterId, price: round2(price), stage: 'seller', at: Date.now() });
+  Object.assign(d, { buyerId: buyer.characterId, price: roundMoney(price), stage: 'seller', at: Date.now() });
   showBroker(seller.player, { id, ...flags(kind), name: fullName(buyer), owner: fullName(seller), price: d.price, sendRequest: true, firstRequest: true, ownRequest: false, requestFrom: fullName(c) });
 }
 
@@ -198,8 +198,8 @@ export async function acceptSecond(p: IvPlayer, c: Character): Promise<void> {
   }
   deals.delete(d.brokerId);
   c.handTransaction(`${what} von ${sellerName} gekauft`, -d.price);
-  seller.handTransaction(`${what} an ${buyerName} verkauft`, round2(d.price * SELLER_SHARE));
-  broker.handTransaction(`${what} an ${buyerName} verkauft`, round2(d.price * BROKER_SHARE));
+  seller.handTransaction(`${what} an ${buyerName} verkauft`, roundMoney(d.price * SELLER_SHARE));
+  broker.handTransaction(`${what} an ${buyerName} verkauft`, roundMoney(d.price * BROKER_SHARE));
   log.info(`${what}: ${sellerName} → ${buyerName} für ${d.price} (Makler ${fullName(broker)})`);
   if (d.kind === 'house') {
     await db().execute('UPDATE `house` SET `ownerCharacterID` = ? WHERE `id` = ?', [c.characterId, d.id]);
@@ -222,7 +222,7 @@ export function sellState(_p: IvPlayer, c: Character, id: number): void {
   if (!owner) return;
   deals.delete(c.characterId);
   stateOffers.set(owner.characterId, { houseId: id, at: Date.now() });
-  showBroker(owner.player, { id, isHouse: true, isStorage: false, name: 'Staat', owner: fullName(owner), price: round2(h.price * STATE_SHARE), sendRequest: true, firstRequest: false, ownRequest: false });
+  showBroker(owner.player, { id, isHouse: true, isStorage: false, name: 'Staat', owner: fullName(owner), price: roundMoney(h.price * STATE_SHARE), sendRequest: true, firstRequest: false, ownRequest: false });
 }
 
 export async function acceptHouseState(p: IvPlayer, c: Character): Promise<void> {
@@ -231,7 +231,7 @@ export async function acceptHouseState(p: IvPlayer, c: Character): Promise<void>
   const h: House | undefined = houseById(offer.houseId);
   if (!h || c.ownHouse !== h.id || !h.sold || h.ownerCharacterId !== c.characterId) return;
   stateOffers.delete(c.characterId);
-  c.handTransaction('Hausverkauf', round2(h.price * STATE_SHARE));
+  c.handTransaction('Hausverkauf', roundMoney(h.price * STATE_SHARE));
   c.ownHouse = 0;
   h.sold = false;
   h.ownerCharacterId = 0;
@@ -257,7 +257,7 @@ function pressEExport(p: IvPlayer, c: Character): boolean {
     notify(p, 'red', 'Export', 'Du bist nicht der Besitzer!');
     return true;
   }
-  const price = round2(v.price * EXPORT_SHARE);
+  const price = roundMoney(v.price * EXPORT_SHARE);
   exportOffers.set(c.characterId, { vehicleId: v.id, price, at: Date.now() });
   showBroker(p, { id: v.id, isHouse: false, name: EXPORT_NAME, owner: fullName(c), price, sendRequest: true, ownRequest: true, firstRequest: false });
   return true;
@@ -290,7 +290,7 @@ export function registerBroker(): void {
     };
   const id = arg.int(0, 1_000_000);
   // Bestand: (isStorage, isHouse, id, owner, name, price) – owner wird ignoriert, der Server kennt den Eigentümer
-  onClient('broker_request', [arg.bool(), arg.bool(), id, arg.str(128), arg.str(128), arg.num(0, 1_000_000_000)] as const, withChar((p, c, isStorage, isHouse, i, _owner, name, price) => brokerRequest(p, c, isStorage, isHouse, i, name, price)));
+  onClient('broker_request', [arg.bool(), arg.bool(), id, arg.str(128), arg.str(128), arg.money(0, 1_000_000_000)] as const, withChar((p, c, isStorage, isHouse, i, _owner, name, price) => brokerRequest(p, c, isStorage, isHouse, i, name, price)));
   onClient('broker_accept_first', [], withChar(acceptFirst));
   onClient('broker_accept_second', [], withChar(acceptSecond));
   onClient('broker_sellState', [id] as const, withChar(sellState));

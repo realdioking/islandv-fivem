@@ -164,7 +164,7 @@
                         <div class="d-flex barber_price">
                             <div class="d-flex flex-row barber_price_l flex-fill">Kosten</div>
                             <div class="d-flex barber_price_r"><i class="barber_price_icon fas fa-dollar-sign"></i>
-                                {{ price.toFixed(2) }}</div>
+                                {{ $money(price) }}</div>
                         </div>
                         <div class="d-flex"><button type="button" class="barber_btn"
                                 @click="change()">Bestätigen</button></div>

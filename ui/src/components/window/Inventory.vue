@@ -130,7 +130,7 @@
                     <button @click="showClothMenu()" class="inv_btn"><i @click="showClothMenu()"
                             class="fas fa-tshirt inv_id_icon"></i></button>
                     <button class="inv_btn"><i class="fas fa-dollar-sign inv_id_icon_dollar"></i></button>
-                    <button class="inv_btn inv_btn_dollar inv_btn_last">$ {{ (playerData.money).toFixed(2) }}</button>
+                    <button class="inv_btn inv_btn_dollar inv_btn_last">$ {{ $money(playerData.money) }}</button>
 
                     <!-- DISABLED <button class="inv_btn"><i class="fas fa-tshirt inv_id_icon"></i></button>
                     <button class="inv_btn inv_btn_last"><i class="fas fa-key inv_id_icon"></i></button>

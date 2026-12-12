@@ -51,7 +51,7 @@ describe('Character.applyCharacterRow (loadCharacterInformations)', () => {
     expect(c.firstname).toBe('Erika');
     expect(c.gender).toBe(true);
     expect(c.birthDate).toBe('12.12.2000');
-    expect(c.moneyHand).toBe(150.25);
+    expect(c.moneyHand).toBe(150); // Phase 3: alte Cent-Beträge werden beim Laden gerundet
     expect(c.health).toBe(100);
     expect(c.thirstLevel).toBe(100);
     expect(c.ownHouse).toBe(-1);

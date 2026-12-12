@@ -255,8 +255,8 @@ describe('Verkäufer und Herstellung', () => {
     F.pressESeller(a.player, a);
     expect(a.inv.getItemAmount(42)).toBe(1);
     expect(a.inv.getBackpackItemAmount(42)).toBe(1);
-    expect(a.moneyHand).toBeCloseTo(3 * 75.99, 2);
-    expect(notes(1)).toContain('Du hast 3xWein für $ 227.97 verkauft!');
+    expect(a.moneyHand).toBe(228); // 3 × 75,99 = 227,97 → 228 $ (Phase 3)
+    expect(notes(1)).toContain('Du hast 3xWein für $ 228 verkauft!');
   });
   it('Waffenteile: nur Fraktion ≥ 31, ein Lauf zur Zeit, Zustand immer zurück (BUG-116)', async () => {
     at(1, F.WEAPON_PARTS_POS.x, F.WEAPON_PARTS_POS.y, F.WEAPON_PARTS_POS.z);
@@ -306,7 +306,7 @@ describe('Nebenjob', () => {
     expect(a.inv.getItemAmount(119)).toBe(1);
     J.checkPoint(a.player, a); // läuft schon
     await vi.advanceTimersByTimeAsync(8000);
-    expect(a.workedMoney).toBeCloseTo(135.89, 2);
+    expect(a.workedMoney).toBe(136); // 135,89 → 136 $ (Phase 3)
     expect(to(1, 'job_next')).toHaveLength(1);
     J.stopJob(a.player, a);
     expect(vehicles.length === 1 && deleted.includes(veh)).toBe(true);

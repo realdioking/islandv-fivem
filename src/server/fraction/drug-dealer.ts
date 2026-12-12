@@ -11,7 +11,7 @@ import { createWorldPed } from '../core/world-entities';
 import { itemDef } from '../inventory/catalog';
 import { onPressE } from '../keypress/press-e';
 import { fractionById, fractionTransaction } from './core';
-import { round2 } from '../../shared/math';
+import { round2, roundMoney } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
 
 /**
@@ -217,15 +217,15 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
   const fromMain = Math.min(sold, c.inv.getItemAmount(itemId));
   if (fromMain > 0) c.inv.takeItem(itemId, fromMain);
   if (sold - fromMain > 0) c.inv.takeBackpackItem(itemId, sold - fromMain);
-  const price = round2(currentPrice(dealerItem) * sold);
-  const money = round2(price * o.payoutShare);
+  const price = roundMoney(currentPrice(dealerItem) * sold);
+  const money = roundMoney(price * o.payoutShare);
   c.handTransaction(`Verkauf von Item ${itemName(itemId)}(${itemId}) bei Dealer ${d.id} für $${money}`, money);
   notify(p, 'green', o.hint ? 'Verkäufer' : header, o.doneText(sold, money));
   const owner = d.owningFractionId > 0 ? fractionById(d.owningFractionId) : undefined;
   if (owner) {
     const share = price * o.ownerShare;
     await fractionTransaction(owner, 'Dealereinnahmen', share).catch((e) => log.error('Schutzgeld nicht gebucht', e));
-    if (o.ownFractionShare && o.hint) notify(p, 'green', 'Verkäufer', `Du hast $ ${String(round2(share))} Schutzgeld abdrücken müssen!`); // Waffenankauf ohne Hinweis
+    if (o.ownFractionShare && o.hint) notify(p, 'green', 'Verkäufer', `Du hast $ ${String(roundMoney(share))} Schutzgeld abdrücken müssen!`); // Waffenankauf ohne Hinweis
   }
   const own = o.ownFractionShare && c.fractionId !== 0 ? fractionById(c.fractionId) : undefined;
   if (own) await fractionTransaction(own, 'Dealereinnahmen', price * 0.01).catch((e) => log.error('Fraktionsanteil nicht gebucht', e));
@@ -248,7 +248,7 @@ export async function processItemSale(c: Character, itemId: number, hint: string
     ownerShare: 0.05,
     ownFractionShare: true,
     hint,
-    doneText: (n, money) => `Du hast ${n}x${itemName(itemId)} für $ ${String(round2(money))} verkauft!`,
+    doneText: (n, money) => `Du hast ${n}x${itemName(itemId)} für $ ${String(roundMoney(money))} verkauft!`,
   });
 }
 

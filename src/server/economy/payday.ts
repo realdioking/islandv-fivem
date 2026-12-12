@@ -11,7 +11,7 @@ import { every } from '../core/timers';
 import { fractionById, fractionTransaction } from '../fraction/core';
 import { addRentIncome, houseById, rentedHouses } from '../housing/houses';
 import { can, defineRights } from '../core/rights';
-import { round2 as r2 } from '../../shared/math';
+import { roundMoney as r2 } from '../../shared/math';
 import { PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
 import { quickTest, tune } from '../core/tuning';
 

@@ -1,6 +1,6 @@
 import { db } from './db';
 import { createLogger } from './logger';
-import { round2 } from '../../shared/math';
+import { roundMoney } from '../../shared/math';
 
 /** Objects/Log.cs – nach und nach portiert. Alle Einträge parametrisiert (Bestand: Stringverkettung). */
 const log = createLogger('gamelog');
@@ -20,8 +20,8 @@ export function logLogin(name: string, loggedIn: boolean): void {
 export function logMoney(characterId: number, total: number, amount: number, text: string, isBank: boolean): void {
   fire('INSERT INTO `log_money` (`characterID`, `total`, `amount`, `text`, `isBankTransaction`) VALUES (?, ?, ?, ?, ?)', [
     characterId,
-    round2(total),
-    round2(amount),
+    roundMoney(total),
+    roundMoney(amount),
     text,
     isBank ? 1 : 0,
   ]);

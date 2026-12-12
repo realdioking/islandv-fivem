@@ -105,7 +105,8 @@ function safeList(dir: string): string[] {
 
 let running = false;
 
-export async function runBackup(now = new Date()): Promise<string | null> {
+/** `label` (z. B. „vor-migration“) hängt an den Dateinamen an – solche Backups löscht die Aufbewahrung nie. */
+export async function runBackup(now = new Date(), label = ''): Promise<string | null> {
   if (running) return null;
   const target = parseMysqlUrl(loadConfig().mysqlUrl);
   if (!target) {
@@ -123,7 +124,8 @@ export async function runBackup(now = new Date()): Promise<string | null> {
   } catch {
     // Sandbox: Ordner kann nicht angelegt/geprüft werden – er muss bestehen, mysqldump meldet sonst den Fehler
   }
-  const file = join(dir, `backup_${target.database}_${backupStamp(now)}.sql`);
+  const suffix = /^[a-z0-9-]{1,32}$/.test(label) ? `_${label}` : '';
+  const file = join(dir, `backup_${target.database}_${backupStamp(now)}${suffix}.sql`);
   running = true;
   try {
     const code = await new Promise<number>((resolve, reject) => {

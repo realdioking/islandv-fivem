@@ -572,4 +572,51 @@ const v018: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018];
+/**
+ * V019 – Phase 3 Geld ohne Nachkomma (Betreiber: kaufmännisch runden, vorher Backup).
+ * Kontostände, Beträge und Festpreise werden ganze Dollar (BIGINT). Rundung über DECIMAL, damit x,5 immer von null
+ * weg gerundet wird (DOUBLE-ROUND rundet je nach C-Bibliothek zur geraden Zahl).
+ * Bewusst NICHT umgestellt, weil sie mit Mengen/Zeit multipliziert werden (Sätze, Ergebnis wird gerundet):
+ * farming_sell.price (je Paket), vehicles(_dumb).vehiclePayment (KFZ-Steuer je Fahrzeug, teils 0,03 $).
+ * Keine Geldspalten: Gewichte, Lagergröße, km/h, Abstand.
+ */
+export const MONEY_COLUMNS: readonly (readonly [string, string])[] = [
+  ['atm', 'money'], ['barbershop', 'price'], ['business', 'money'],
+  ['characters', 'moneyBank'], ['characters', 'moneyHand'], ['characters', 'partnerPayday'], ['characters', 'workedMoney'],
+  ['clothitem', 'price'], ['clothshop', 'money'], ['crime_paragraph', 'price'], ['dealer_items', 'max'], ['dealer_items', 'min'],
+  ['fraction', 'money'], ['fraction_payday', 'amount'], ['fraction_weapon', 'price'], ['fuelstation', 'price'], ['hairstyles', 'price'],
+  ['house', 'housePay'], ['house', 'income'], ['house', 'price'], ['item_seller_items', 'price'], ['jobs', 'money'],
+  ['log_business_money', 'amount'], ['log_business_money', 'total'], ['log_company_money', 'amount'], ['log_company_money', 'total'],
+  ['log_fraction_money', 'amount'], ['log_fraction_money', 'total'], ['log_money', 'amount'], ['log_money', 'total'],
+  ['oilstation', 'price'], ['storage', 'price'], ['storage', 'tax'], ['tattoo_list', 'tattooPrice'], ['tattoo_shop', 'price'],
+  ['tuning_store', 'price'], ['vehicles', 'price'], ['vehicleshop', 'money'], ['vehicles_dumb', 'price'],
+  // Ladenpreise (Stückpreis im Laden, ≥ 1 $) und Gutscheine
+  ['item_list', 'price'], ['shop', 'price'], ['shop_item', 'customPrice'], ['redeem_codes', 'money_bank'], ['redeem_codes', 'money_hand'],
+];
+const v019: Migration = {
+  version: 19,
+  name: 'money_whole_dollars',
+  backupFirst: true,
+  async up(ctx) {
+    for (const [table, column] of MONEY_COLUMNS) {
+      const r = await ctx.db.query<{ t: string; n: string; d: string | null }>(
+        'SELECT DATA_TYPE AS t, IS_NULLABLE AS n, COLUMN_DEFAULT AS d FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+        [table, column],
+      );
+      const info = r[0];
+      if (!info) continue; // Tabelle/Spalte gibt es hier nicht
+      const type = String(info.t).toLowerCase();
+      if (type !== 'double' && type !== 'float' && type !== 'decimal') continue; // schon umgestellt
+      const t = ident(table);
+      const c = ident(column);
+      await ctx.db.execute(`UPDATE ${t} SET ${c} = ROUND(CAST(${c} AS DECIMAL(20,2))) WHERE ${c} <> ROUND(${c})`);
+      const nullable = String(info.n).toUpperCase() === 'YES';
+      const raw = info.d === null || info.d === undefined || String(info.d).toUpperCase() === 'NULL' ? null : Number(info.d);
+      const def = raw !== null && Number.isFinite(raw) ? ` DEFAULT ${Math.sign(raw) * Math.round(Math.abs(raw))}` : nullable ? ' DEFAULT NULL' : '';
+      await ctx.db.execute(`ALTER TABLE ${t} MODIFY COLUMN ${c} BIGINT ${nullable ? 'NULL' : 'NOT NULL'}${def}`);
+      ctx.log(`${table}.${column}: ${type} → BIGINT (ganze Dollar)`);
+    }
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019];

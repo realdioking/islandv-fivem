@@ -168,7 +168,7 @@ describe('Läden', () => {
     expect(a.inv.getItemAmount(20)).toBe(4);
     expect(a.inv.getItemAmount(4)).toBe(1);
     const frac = executed.find((e) => e.sql.includes('UPDATE `fraction`'))!;
-    expect(frac.params).toEqual([470 * 0.15, 12]);
+    expect(frac.params).toEqual([71, 12]); // 470 × 15 % = 70,5 → 71 $ (Phase 3)
   });
   it('SEC-40: fremde Items, negative/gebrochene Mengen, Kauf aus der Ferne', () => {
     for (const bad of [[{ id: 99, amount: 1 }], [{ id: 20, amount: -3 }], [{ id: 20, amount: 1.5 }], 'kaputt'])
@@ -184,7 +184,7 @@ describe('Läden', () => {
     S.buy(a, 5, JSON.stringify([{ id: 20, amount: 2 }]));
     await call('paymentSelection_trigger', 1, 'cash', lastPayment().transactionId);
     expect(S.shopById(5)!.items.get(20)!.storage).toBe(1);
-    expect(executed.some((e) => e.sql.includes('UPDATE `business`') && e.params[0] === 8.5)).toBe(true);
+    expect(executed.some((e) => e.sql.includes('UPDATE `business`') && e.params[0] === 9)).toBe(true);
     expect(executed.some((e) => e.sql.includes('log_business_money'))).toBe(true);
     // BUG-144: Fenster zeigt den Namen des besitzenden Unternehmens
     await S.openShop(a.player);

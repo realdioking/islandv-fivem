@@ -24,3 +24,12 @@ describe('gemeinsame Helfer', () => {
     expect([30, 31, 40, 41].map(isWeaponGang)).toEqual([false, true, true, false]);
   });
 });
+
+describe('roundMoney (Phase 3, kaufmännisch)', () => {
+  it('rundet x,5 von null weg und ignoriert Gleitkomma-Reste', async () => {
+    const { roundMoney } = await import('../src/shared/math');
+    expect([roundMoney(2.5), roundMoney(-2.5), roundMoney(2.49), roundMoney(0.1 + 0.2), roundMoney(1.005 * 1000)]).toEqual([3, -3, 2, 0, 1005]);
+    expect(roundMoney(2.4999999999)).toBe(3); // auf Cent = 2,50
+    expect(Object.is(roundMoney(-0.2), 0)).toBe(true);
+  });
+});

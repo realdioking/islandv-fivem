@@ -341,7 +341,7 @@ describe('GIFTS', () => {
     await call('laptop_gifts_createCode', 3, " neu'1 ", 5, '[{"itemID":5,"amount":2},{"itemID":-1},{"x":1}]', 100.5, 0, 'kaputt');
     const ins = executed.find((e) => e.sql.startsWith('INSERT INTO `redeem_codes`'))!;
     expect(ins.sql).not.toContain("NEU'1");
-    expect(ins.params).toEqual(["NEU'1", 5, 30, 'Max Test (MaxAcc)', '[{"itemID":5,"amount":2}]', 100.5, 0, '[]']);
+    expect(ins.params).toEqual(["NEU'1", 5, 30, 'Max Test (MaxAcc)', '[{"itemID":5,"amount":2}]', 101, 0, '[]']);
     expect(executed.find((e) => e.sql.includes('`redeem_log`'))!.params).toEqual([30, 'Max Test (MaxAcc)', "NEU'1", 42]);
     expect(texts(3)).toContain("Code 'NEU'1' erfolgreich erstellt!");
     expect(to(3, 'laptop_gifts_codeCreated')).toHaveLength(1);

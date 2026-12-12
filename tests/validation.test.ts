@@ -7,9 +7,12 @@ describe('parseAmount – schließt die Geld-Exploits SEC-01..SEC-07', () => {
   it.each([-1, -0.01, 0, NaN, Infinity, -Infinity, '', 'abc', null, undefined, {}, 2_000_000_000])('lehnt %s ab', (v) => {
     expect(() => parseAmount(v)).toThrow(ValidationError);
   });
-  it('akzeptiert positive Beträge und rundet auf Cent', () => {
+  it('akzeptiert positive Beträge und rundet kaufmännisch auf ganze Dollar (Phase 3)', () => {
     expect(parseAmount(10)).toBe(10);
-    expect(parseAmount('25.555')).toBe(25.56);
+    expect(parseAmount('25.5')).toBe(26);
+    expect(parseAmount('25.49')).toBe(25);
+    expect(parseAmount('25.555', { decimals: 2 })).toBe(25.56);
+    expect(tryParseAmount('0.3')).toBeNull();
   });
   it('unterstützt ganzzahlige Mengen', () => {
     expect(parseAmount(3, { integer: true })).toBe(3);
@@ -20,7 +23,7 @@ describe('parseAmount – schließt die Geld-Exploits SEC-01..SEC-07', () => {
 describe('parseArgs', () => {
   it('validiert Argumentlisten', () => {
     const [id, amount, text] = parseArgs([arg.int(1), arg.amount(), arg.str(10)] as const, [5, '12.5', 'hallo']);
-    expect([id, amount, text]).toEqual([5, 12.5, 'hallo']);
+    expect([id, amount, text]).toEqual([5, 13, 'hallo']);
   });
   it('meldet das fehlerhafte Argument', () => {
     expect(() => parseArgs([arg.int(), arg.amount()] as const, [1, -5])).toThrow(/Argument 2/);

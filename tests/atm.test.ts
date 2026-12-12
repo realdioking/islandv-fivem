@@ -137,13 +137,14 @@ describe('Geldautomat', () => {
   });
   it('abheben/einzahlen mit Prüfung und Kontoauszug mit Zeit', async () => {
     await call('atm_withdraw', 1, '250.5');
-    expect(a.moneyBank).toBe(749.5);
-    expect(a.moneyHand).toBe(350.5);
+    // Phase 3: ganze Dollar – 250,5 wird kaufmännisch auf 251 gerundet
+    expect(a.moneyBank).toBe(749);
+    expect(a.moneyHand).toBe(351);
     expect(a.atmHistory[0]!.time).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/);
     await call('atm_deposit', 1, 1000);
     expect(notes(1).at(-1)!.text).toContain('nicht');
     await call('atm_deposit', 1, 50);
-    expect(a.moneyHand).toBe(300.5);
+    expect(a.moneyHand).toBe(301);
   });
   it('SEC-01: negative und ungültige Beträge werden verworfen', async () => {
     await call('atm_transfer', 1, 'IV-2', -500);

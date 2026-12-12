@@ -83,6 +83,7 @@ Ursprünglicher Vorschlag:
 
 ## Phase 3 – Gameplay
 - **Geld ohne Nachkomma**: Migration der 35 Geldspalten (kaufmännisch gerundet, vorher Backup), Server-Rundungsregeln, UI-Formatierung.
+  - ✅ 12.12.2026 umgesetzt (V019, `roundMoney` in `shared/math.ts`, `$money` in der UI, ADR-023). 44 Spalten → BIGINT (Kontostände, Beträge, Festpreise, Ladenpreise, Logs). Bewusst mit Cent: Sätze, die mit Mengen multipliziert werden (Farming-Verkauf je Paket, KFZ-Steuer je Fahrzeug, Literpreis) – das Ergebnis wird gerundet. Vollbackup `…_vor-migration.sql` vor V019 automatisch, ohne Backup läuft V019 nicht. Probelauf auf einer Kopie der Server-DB erfolgreich.
 - **Wirtschaft**: Farming schneller, Verarbeitung länger (nur online, wie heute), Point-to-Point-Farming mit sichtbaren Punkten im Radius, Skill-System (3 Stufen, +10 %/+20 %, nur ein Farmjob – neuer Skill ersetzt alten), Anzeige in der Profil-App, Feld-Notify (illegal: „Du merkst hier etwas komisches.“, Beamte im Dienst ohne Notify), Blips für legale Routen (gebündelt, je Route eigene Farbe). Danach Balance-Durchlauf mit Rechnung €/Stunde je Route.
 - **Welt**: Open-World-NPCs und Verkehr, Wanted-Sterne aus, eigene NPCs wehren sich und sind nicht eingefroren, unbegrenzte Ausdauer, flüssigere Animationen (Blend-Zeiten).
 - **Handy**: Lautsprecher (Umstehende hören mit), Gruppenanrufe, Gruppenchats (Main-Admin, Admins, Mitglieder, Verlassen/Übertragen-Regeln), Gruppe anrufen. Dynamic Island: eingesteckt nur Oberteil sichtbar, Anruf-/SMS-Anzeige mit Lauftext.

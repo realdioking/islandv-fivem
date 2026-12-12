@@ -177,11 +177,11 @@ describe('Verkauf (ProcessItemSale)', () => {
     expect(gang.inv.getItemAmount(27)).toBe(0);
     expect(gang.moneyHand).toBe(987); // 3 × 350 × 0,94
     expect(notes(1)).toContain('Du hast 3xKokain für $ 987 verkauft!');
-    expect(notes(1)).toContain('Du hast $ 52.5 Schutzgeld abdrücken müssen!');
+    expect(notes(1)).toContain('Du hast $ 53 Schutzgeld abdrücken müssen!');
     const fm = executed.filter((e) => e.sql.startsWith('UPDATE `fraction` SET `money`')).map((e) => e.params);
     expect(fm).toEqual([
-      [52.5, 12],
-      [10.5, 13],
+      [53, 12], // Phase 3: ganze Dollar
+      [11, 13],
     ]);
     expect(to(1, 'progress_value')[0]!.args).toEqual([6]);
   });

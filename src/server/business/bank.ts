@@ -1,6 +1,6 @@
 import { db } from '../core/db';
 import { createLogger } from '../core/logger';
-import { round2 } from '../../shared/math';
+import { roundMoney } from '../../shared/math';
 
 /**
  * Übergangslösung bis ECO-05 (Business-System): BusinessHandler.transaction(title, amount, player).
@@ -11,8 +11,9 @@ const log = createLogger('business:bank');
 
 export async function businessBankTransaction(businessId: number, title: string, amount: number, characterId = -99): Promise<void> {
   if (!Number.isFinite(amount)) throw new RangeError('Ungültiger Betrag');
+  amount = roundMoney(amount);
   await db().transaction(async (tx) => {
-    const res = await tx.execute('UPDATE `business` SET `money` = ROUND(`money` + ?, 2) WHERE `id` = ?', [amount, businessId]);
+    const res = await tx.execute('UPDATE `business` SET `money` = ROUND(`money` + ?) WHERE `id` = ?', [amount, businessId]);
     if (res.affectedRows === 0) {
       log.warn(`Business ${businessId} nicht gefunden – Buchung ${amount} verworfen`);
       return;
@@ -20,8 +21,8 @@ export async function businessBankTransaction(businessId: number, title: string,
     const [row] = await tx.query<{ money: number }>('SELECT `money` FROM `business` WHERE `id` = ?', [businessId]);
     await tx.execute('INSERT INTO `log_business_money` (`characterID`, `total`, `amount`, `text`, `businessID`) VALUES (?, ?, ?, ?, ?)', [
       characterId,
-      round2(Number(row?.money ?? 0)),
-      round2(amount),
+      roundMoney(Number(row?.money ?? 0)),
+      amount,
       title,
       businessId,
     ]);
@@ -31,16 +32,18 @@ export async function businessBankTransaction(businessId: number, title: string,
 /** Abbuchung nur bei Deckung (atomar). false = nicht genug Geld oder Business fehlt. */
 export async function businessBankDebit(businessId: number, title: string, amount: number, characterId = -99): Promise<boolean> {
   if (!Number.isFinite(amount) || amount <= 0) throw new RangeError('Ungültiger Betrag');
+  amount = roundMoney(amount);
+  if (amount <= 0) return true; // unter 0,50 $: nichts abzubuchen
   let ok = false;
   await db().transaction(async (tx) => {
-    const res = await tx.execute('UPDATE `business` SET `money` = ROUND(`money` - ?, 2) WHERE `id` = ? AND `money` >= ?', [amount, businessId, amount]);
+    const res = await tx.execute('UPDATE `business` SET `money` = ROUND(`money` - ?) WHERE `id` = ? AND `money` >= ?', [amount, businessId, amount]);
     if (res.affectedRows === 0) return;
     ok = true;
     const [row] = await tx.query<{ money: number }>('SELECT `money` FROM `business` WHERE `id` = ?', [businessId]);
     await tx.execute('INSERT INTO `log_business_money` (`characterID`, `total`, `amount`, `text`, `businessID`) VALUES (?, ?, ?, ?, ?)', [
       characterId,
-      round2(Number(row?.money ?? 0)),
-      -round2(amount),
+      roundMoney(Number(row?.money ?? 0)),
+      -amount,
       title,
       businessId,
     ]);

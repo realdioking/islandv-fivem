@@ -57,6 +57,12 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Neuer Charakter und Schönheitsklinik funktionieren wie bisher (Regler schnell ziehen, danach stimmt das Aussehen)
 - [ ] Friseur: Farbe/Frisur wählen und bezahlen – gekauft wird genau die zuletzt gewählte Auswahl
 
+## Geld ohne Nachkomma
+- [ ] Startlog: „Backup vor Datenänderung: …_vor-migration.sql“ und V019 angewendet; Datei liegt im Backup-Ordner
+- [ ] HUD, Inventar, Geldautomat, Handy-Banking, Fraktionsbank zeigen ganze Dollar mit Tausenderpunkt
+- [ ] Geldautomat: 250,5 abheben → 251 $; 0,3 → abgelehnt; Shop/Kleidung/Friseur/Tankstelle rechnen ganze Dollar
+- [ ] Payday-Abrechnung ohne Cent
+
 ## Balancing (/balance)
 - [ ] Panel öffnet sich (Rang 7 nur ansehen, Rang 8 ändern); Faktor Pistol 0,5 → Treffer spürbar stärker; Rückgängig
 - [ ] Handling sultan fBrakeForce/fInitialDriveForce setzen → als Fahrer sofort spürbar; leer → Standard; Neu-Einsteigen übernimmt Werte

@@ -855,7 +855,7 @@ describe('Tuning & Optik (VEH-04)', () => {
     await pay(2);
     expect(a.inv.getItemAmount(277)).toBe(0);
     expect(executed.find((e) => e.sql.includes('`hasNeon` = 1'))!.params).toEqual([0, 0, 255, 7]);
-    expect(a.moneyBank).toBeCloseTo(25000 + 5102.3 * 0.1, 2);
+    expect(a.moneyBank).toBe(25510); // 25000 + 510,23 → 510 $ (Phase 3)
     const v2 = await inCar({ hasNeon: 1, neonBlue: 255 });
     await call('press_k', 1);
     expect(states.get(v2.entity)!.neon).toEqual([0, 0, 255]);

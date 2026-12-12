@@ -11,5 +11,15 @@ export interface Point3 {
 /** Abstand im Raum (Math.hypot über x/y/z) */
 export const distance3 = (a: Point3, b: Point3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
-/** Auf Cent runden wie bisher überall: Math.round(v * 100) / 100 (Geld ohne Nachkomma folgt in Phase 3) */
+/** Auf zwei Nachkommastellen runden (Mengen, Liter, Promille, Stückpreise/Sätze) */
 export const round2 = (v: number): number => Math.round(v * 100) / 100;
+
+/**
+ * Phase 3 – Geld ohne Nachkomma (Betreiber: kaufmännisch runden): ganze Dollar, x,5 von null weg (2,5 → 3; −2,5 → −3).
+ * Erst auf Cent, damit Gleitkomma-Reste (2,4999999) nicht falsch abrunden.
+ */
+export const roundMoney = (v: number): number => {
+  if (!Number.isFinite(v)) return v;
+  const r = Math.sign(v) * Math.round(round2(Math.abs(v)));
+  return r === 0 ? 0 : r;
+};

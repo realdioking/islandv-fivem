@@ -18,7 +18,7 @@ import { onPressL, PressLOrder } from '../keypress/press-l';
 import { openGarageWindow, setHouseGarages, type GarageVehicle, type SpawnPoint } from '../vehicles/garage';
 import { onKeyChanged, setHouseOwnerCheck } from '../vehicles/keys';
 import { can, defineRights } from '../core/rights';
-import { round2 } from '../../shared/math';
+import { round2, roundMoney } from '../../shared/math';
 import { dbNum as n } from '../core/db-values';
 
 const R = defineRights('Immobilien', {
@@ -436,7 +436,7 @@ export async function setRent(p: IvPlayer, c: Character, id: number, rent: numbe
   if (!isOwner(c, h)) return notify(p, 'red', 'Haus', 'Du bist nicht der Besitzer des Hauses!');
   if (rent >= RENT_MAX) return notify(p, 'red', 'Haus', 'Die Miete ist zu hoch!');
   if (rent < 0) return notify(p, 'red', 'Haus', 'Die Miete darf nicht negativ sein!'); // SEC-50
-  h.rent = round2(rent);
+  h.rent = roundMoney(rent);
   notify(p, 'green', 'Haus', 'Die Miete wurde angepasst!');
   await db().execute('UPDATE `house` SET `rent` = ? WHERE `id` = ?', [h.rent, h.id]);
 }
@@ -657,7 +657,7 @@ export function rentedHouses(characterId: number): { house: House; rent: number 
 }
 /** Mieteinnahme gutschreiben (HouseHandler.addRent) */
 export async function addRentIncome(h: House, amount: number): Promise<void> {
-  h.income = round2(h.income + amount);
+  h.income = roundMoney(h.income + amount);
   await db().execute('UPDATE `house` SET `income` = ? WHERE `id` = ?', [h.income, h.id]);
 }
 

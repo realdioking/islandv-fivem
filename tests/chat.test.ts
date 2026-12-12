@@ -201,7 +201,7 @@ describe('Chat-Kern (PLY-07)', () => {
     await say(3, '/dropmoney 80');
     expect(made.user!.moneyHand).toBe(50);
     await say(3, '/dropmoney 12,5');
-    expect(made.user!.moneyHand).toBe(37.5);
+    expect(made.user!.moneyHand).toBe(37); // Phase 3: 12,5 → 13 $
   });
 
   it('repariert doppelt kodierte Umlaute (/fixdb)', async () => {

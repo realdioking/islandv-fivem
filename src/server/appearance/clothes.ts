@@ -14,7 +14,7 @@ import { addBlip } from '../core/world-entities';
 import { requestPayment } from '../economy/payment';
 import { onPressE } from '../keypress/press-e';
 import { dbNum as n } from '../core/db-values';
-import { round2 } from '../../shared/math';
+import { roundMoney } from '../../shared/math';
 
 /**
  * WRL-05 Kleidung: Kleidungsläden, Umkleiden mit Outfits, Kleidungsmenü (Handler/ClothShop, Handler/ClothChange,
@@ -205,7 +205,7 @@ export async function buyClothes(p: IvPlayer, c: Character, ids: number[]): Prom
     if (item && !have.has(id)) buy.push(item);
   }
   if (buy.length === 0) return notify(p, 'red', 'Kleidungsladen', 'Du hast bereits alle ausgesuchten Kleidungsstücke!');
-  const total = round2(buy.reduce((sum, x) => sum + x.price, 0));
+  const total = roundMoney(buy.reduce((sum, x) => sum + x.price, 0));
   requestPayment(c, 'Kleidungsladen', `Kleidungskauf (${buy.length} Kleidungsstücke)`, total, async (pc) => {
     for (const item of buy) await db().execute('INSERT IGNORE INTO `character_owngoods` (`character_id`, `cloth_itemid`) VALUES (?, ?)', [pc.characterId, item.id]);
     await loadOwnedCloth(pc);

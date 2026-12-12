@@ -16,7 +16,7 @@ import { onPressE } from '../keypress/press-e';
 import { fractionStorage } from './storage';
 import { removeMemberFromAll } from './streifen';
 import { dbNum as n, dbBool as b } from '../core/db-values';
-import { round2 } from '../../shared/math';
+import { round2, roundMoney } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
 import { bookFractionMoney, setFractionMoneyMirror } from './bank';
 
@@ -143,13 +143,13 @@ export async function loadFractions(q: Queryable): Promise<void> {
 /** FractionHandler.transaction(title, amount, player) / transaction(amount) (-99 = System) – mit log_fraction_money */
 export async function fractionTransaction(f: Fraction, title: string, amount: number, characterId = -99): Promise<void> {
   // Phase 1c: über die eine Buchungsstelle (fraction/bank.ts); sie zieht f.money nach
-  if (!(await bookFractionMoney(f.id, amount))) f.money = round2(f.money + amount);
+  if (!(await bookFractionMoney(f.id, amount))) f.money = roundMoney(f.money + amount);
   await db().execute('INSERT INTO `log_fraction_money` (`characterID`, `total`, `amount`, `text`, `fractionID`) VALUES (?, ?, ?, ?, ?)', [characterId, f.money, amount, title, f.id]);
 }
 /** Nachziehen des geladenen Fraktionsobjekts nach einer Buchung (angemeldet bei fraction/bank.ts) */
 export function mirrorFractionMoney(fractionId: number, amount: number): void {
   const f = fractions.get(fractionId);
-  if (f) f.money = round2(f.money + amount);
+  if (f) f.money = roundMoney(f.money + roundMoney(amount));
 }
 setFractionMoneyMirror(mirrorFractionMoney);
 
@@ -541,7 +541,7 @@ export function registerFractionCore(): void {
     }),
     opts,
   );
-  const money = arg.num(0.01, 1_000_000_000);
+  const money = arg.money(0.01, 1_000_000_000);
   onClient('fractionbank_withdraw', [money] as const, withChar(bankWithdraw));
   onClient('fractionbank_deposit', [money] as const, withChar(bankDeposit));
 

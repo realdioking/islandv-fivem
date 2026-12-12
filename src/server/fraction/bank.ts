@@ -1,5 +1,6 @@
 import { db } from '../core/db';
 import { createLogger } from '../core/logger';
+import { roundMoney } from '../../shared/math';
 
 /**
  * Einzige Stelle, die Fraktionsgeld bucht (Phase 1c: vorher buchten `fraction/core.ts` und diese Datei getrennt).
@@ -19,7 +20,8 @@ export function setFractionMoneyMirror(fn: (fractionId: number, amount: number) 
 /** Bucht den Betrag; false, wenn es die Fraktion nicht gibt */
 export async function bookFractionMoney(fractionId: number, amount: number): Promise<boolean> {
   if (!Number.isFinite(amount)) throw new RangeError('Ungültiger Betrag');
-  const res = await db().execute('UPDATE `fraction` SET `money` = ROUND(`money` + ?, 2) WHERE `id` = ?', [amount, fractionId]);
+  amount = roundMoney(amount);
+  const res = await db().execute('UPDATE `fraction` SET `money` = ROUND(`money` + ?) WHERE `id` = ?', [amount, fractionId]);
   if (res.affectedRows === 0) return false;
   mirror?.(fractionId, amount);
   return true;
