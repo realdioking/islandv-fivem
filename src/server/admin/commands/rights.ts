@@ -178,7 +178,8 @@ export function registerRightsCommands(): void {
     const rank = tryInt(check[3]);
     if (check.length < 4 || fid === null || rank === null) return notify(p, 'red', 'Syntax', 'Benutzung: /sf [Spieler-ID|Accountname] [Fraktion] [Rang]');
     const id = tryInt(check[1]);
-    const target = (id !== null ? players.get(id) : undefined) ?? findPlayer(true, check[1]!, '', '');
+    // Audit 12.12.2026: find statt get – get legte für jede Zahl einen Phantom-Spieler im Register an
+    const target = (id !== null ? players.find(id) : undefined) ?? findPlayer(true, check[1]!, '', '');
     const t = target && characterOf(target);
     if (!t) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden.');
     t.fracRank = rank;

@@ -47,7 +47,12 @@ export function useWeaponItem(c: Character, item: ItemDef): void {
     p.triggerEvent('progress_value', has ? 6 : 10);
     setTimeout(() => {
       if (!isConnected(p) || !alive(c)) return;
-      c.inv.consumeOne(item.itemID);
+      // Audit 12.12.2026: Item inzwischen abgelegt/weitergegeben/doppelt benutzt → keine Waffe ohne Verbrauch
+      if (!c.inv.consumeOne(item.itemID)) {
+        c.itemUse = false;
+        p.triggerEvent('progress_visible', false);
+        return;
+      }
       c.weapons.giveGun(weapon, parseIntValue(item.value_three, 0), has);
       notify(p, 'green', 'Inventar', 'Gegenstand benutzt!');
       c.itemUse = false;
@@ -62,7 +67,7 @@ export function useWeaponItem(c: Character, item: ItemDef): void {
   if (c.level < MIN_LEVEL) return;
   logItemUse(c.characterId, item.itemID);
   if (!alive(c)) return;
-  c.inv.consumeOne(item.itemID);
+  if (!c.inv.consumeOne(item.itemID)) return;
   c.weapons.giveGun(weapon, 0, false);
   notify(p, 'green', 'Inventar', 'Gegenstand benutzt!');
 }

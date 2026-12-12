@@ -11,6 +11,7 @@ import { db } from '../core/db';
 import { onCallVoice } from '../phone/calls';
 import { can, defineRights } from '../core/rights';
 import { Fraction, STATE_AND_MEDIC_FRACTIONS, STATE_FRACTIONS } from '../../shared/fractions';
+import { hooks } from '../core/hooks';
 
 const R = defineRights('Funk', {
   adminChannel: { label: 'Admin-Funkkanal betreten', minRank: 3 },
@@ -169,8 +170,18 @@ export function syncVoice(): void {
       lastMuted.set(p.id, muted);
       if (typeof MumbleSetPlayerMuted === 'function') MumbleSetPlayerMuted(p.id, muted);
     }
-    const ch = channelOf(p);
+    let ch = channelOf(p);
     if (ch === -1) continue;
+    // Audit 12.12.2026: Berechtigung laufend prüfen – wer aus dem Dienst/der Fraktion geht oder das Funkgerät
+    // abgibt, hörte bisher im Staats-/Fraktionskanal weiter mit
+    const c = characterOf(p);
+    const allowed = c && c.inv.hasItem(ITEM_RADIO) && (ch === ADMIN_CHANNEL ? can(p, R.adminChannel) : channelAllowed(c, ch));
+    if (c && !allowed) {
+      leaveChannel(p);
+      notify(p, 'red', 'Funk', 'Du hast keinen Zugang mehr zu diesem Funkkanal.');
+      ch = -1;
+      continue;
+    }
     byChannel.set(ch, [...(byChannel.get(ch) ?? []), p]);
   }
   for (const p of players.all()) {
@@ -187,6 +198,11 @@ export function syncVoice(): void {
 }
 
 export function registerVoice(): void {
+  // Audit 12.12.2026: Caches je Server-ID beim Verlassen leeren (IDs steigen fortlaufend → wuchs bis zum Neustart)
+  hooks.playerLeaving.add('voice-caches', (p) => {
+    lastRadio.delete(p.id);
+    lastMuted.delete(p.id);
+  });
   const withChar = <A extends unknown[]>(fn: (p: IvPlayer, c: Character, ...a: A) => void) => (p: IvPlayer, ...a: A) => {
     const c = characterOf(p);
     if (c) fn(p, c, ...a);

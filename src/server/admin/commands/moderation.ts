@@ -5,6 +5,7 @@ import { logAdmin } from '../log';
 import { command } from '../../chat/registry';
 import { teamRecipients } from './shared';
 import { can, defineRights } from '../../core/rights';
+import { canTarget, TARGET_DENIED } from '../target';
 
 const R = defineRights('Moderation', {
   kick: { label: '/kick – Spieler kicken', minRank: 3 },
@@ -15,7 +16,7 @@ const R = defineRights('Moderation', {
 /** ADM-01 / PLY-07 – Kick und Bann (/kick, /ban, /unban). Quelle: ChatEvent.chat_send (Abschnitt "TEAM COMMANDS"). */
 export function registerModerationCommands(): void {
   // /kick Vorname Nachname Grund (Level 3+)
-  command('/kick', ({ p, c, check }) => {
+  command('/kick', async ({ p, c, check }) => {
     if (check.length < 4) return;
     const firstname = check[1]!;
     const lastname = check[2]!;
@@ -23,6 +24,7 @@ export function registerModerationCommands(): void {
     if (!can(p, R.kick)) return;
     let forum = '';
     const t = findCharacterByName(firstname, lastname);
+    if (t && !(await canTarget(p, t.accountId))) return notify(p, 'red', 'Kick', TARGET_DENIED);
     if (t) {
       forum = t.player.accountName ?? '';
       t.player.kick('Du wurdest gekickt!');
@@ -43,6 +45,7 @@ export function registerModerationCommands(): void {
     if (!can(p, R.ban)) return;
     let forum = '';
     const t = findCharacterByName(firstname, lastname);
+    if (t && !(await canTarget(p, t.accountId))) return notify(p, 'red', 'Bann', TARGET_DENIED);
     if (t) {
       await db().execute('UPDATE `account` SET `banned` = 1 WHERE `id` = ?', [t.accountId]);
       notify(p, 'red', 'Bann', `Du hast ${t.player.accountName ?? ''} gebannt!`);

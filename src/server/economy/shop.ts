@@ -251,14 +251,22 @@ export async function deliver(c: Character, s: Shop, cart: CartLine[], total: nu
     if (BAG_ITEMS.has(l.itemId)) for (let i = 0; i < l.amount; i++) c.inv.addItem(l.itemId, 1);
     else c.inv.addItem(l.itemId, l.amount);
   }
-  if (s.owningFrac > 0) await fractionBankTransaction(s.owningFrac, total * FRACTION_SHARE).catch((e) => log.error('Schutzgeld-Anteil nicht gebucht', e));
+  // Audit 12.12.2026: Lagerbestand sofort (vor den awaits) senken – parallele Käufe bekamen sonst beide die Ware
+  const stock: [number, number][] = [];
   if (s.ownerBusinessId > 0) {
-    await businessBankTransaction(s.ownerBusinessId, 'Shopeinnahmen', total * BUSINESS_SHARE, c.characterId).catch((e) => log.error('Business-Anteil nicht gebucht', e));
     for (const l of cart) {
       const si = s.items.get(l.itemId);
       if (!si) continue;
       si.storage -= l.amount;
-      await db().execute('UPDATE `shop_item` SET `storage` = ? WHERE `shop_id` = ? AND `item_id` = ?', [si.storage, s.id, l.itemId]);
+      stock.push([l.itemId, si.storage]);
+    }
+  }
+  if (s.owningFrac > 0) await fractionBankTransaction(s.owningFrac, total * FRACTION_SHARE).catch((e) => log.error('Schutzgeld-Anteil nicht gebucht', e));
+  if (s.ownerBusinessId > 0) {
+    await businessBankTransaction(s.ownerBusinessId, 'Shopeinnahmen', total * BUSINESS_SHARE, c.characterId).catch((e) => log.error('Business-Anteil nicht gebucht', e));
+    for (const [itemId] of stock) {
+      const si = s.items.get(itemId);
+      if (si) await db().execute('UPDATE `shop_item` SET `storage` = ? WHERE `shop_id` = ? AND `item_id` = ?', [si.storage, s.id, itemId]);
     }
   }
 }

@@ -45,7 +45,8 @@ export function joinTaxi(p: IvPlayer, c: Character, driveTo: number, perKM: numb
     notify(p, 'red', 'Taxizentrale', 'Du bist bereits im Dienst!');
     return;
   }
-  taxiDrivers.set(c.characterId, { costDriveTo: driveTo, costPerKM: perKM });
+  // Geld ohne Nachkomma (Betreiberentscheidung): kaufmännisch runden
+  taxiDrivers.set(c.characterId, { costDriveTo: Math.round(driveTo), costPerKM: Math.round(perKM) });
   notify(p, 'yellow', 'Taxizentrale', 'Du hast den Taxidienst betreten!');
   c.inJob = true;
 }
@@ -53,6 +54,9 @@ export function joinTaxi(p: IvPlayer, c: Character, driveTo: number, perKM: numb
 export function exitTaxi(p: IvPlayer, c: Character): void {
   if (c.jobId !== TAXI_JOB) return;
   taxiDrivers.delete(c.characterId);
+  // Audit 12.12.2026: offene Anfragen an diesen Fahrer verfallen (sonst Preis nach Neuanmeldung änderbar)
+  const calls = allTaxiCalls();
+  for (const [id, call] of calls) if (call.driverCharacterId === c.characterId) calls.delete(id);
   notify(p, 'yellow', 'Taxizentrale', 'Du hast den Taxidienst verlassen!');
   c.inJob = false;
 }
@@ -64,11 +68,16 @@ export function acceptTaxiCall(p: IvPlayer, c: Character, callId: number): void 
   const driver = taxiDrivers.get(c.characterId);
   if (driver && c.jobId === TAXI_JOB && c.inJob) {
     const requester = [...characters.values()].find((o) => o.characterId === call.characterId);
-    if (requester) {
+    // Audit 12.12.2026: Preis aus der Anfrage, nur mit Deckung (vorher ohne Prüfung → Kundenkonto im Minus)
+    const price = Math.max(0, Math.round(call.price ?? driver.costDriveTo));
+    if (requester && requester.moneyBank < price) {
+      notify(p, 'red', 'Taxizentrale', 'Der Kunde kann die Anfahrt nicht bezahlen!');
+      notify(requester.player, 'red', 'Taxizentrale', 'Dein Kontostand reicht für die Taxi-Anfahrt nicht aus!');
+    } else if (requester) {
       notify(p, 'green', 'Taxizentrale', 'Du hast die Anfrage angenommen!');
       notify(requester.player, 'green', 'Taxizentrale', 'Deine Anfrage wurde angenommen!');
-      requester.bankTransaction('Taxicall', -1 * driver.costDriveTo);
-      c.bankTransaction('Taxicall', driver.costDriveTo);
+      requester.bankTransaction('Taxicall', -price);
+      c.bankTransaction('Taxicall', price);
     }
   }
   calls.delete(callId);

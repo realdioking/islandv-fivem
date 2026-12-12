@@ -9,7 +9,7 @@ import type { IvPlayer, Vec3 } from '../core/player';
 import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
 import { despawnAndForget, vehicleByEntity, vehicleById } from '../vehicles/vehicle';
-import { allHouses, houseById, type House } from './houses';
+import { allHouses, houseById, resetHouseOccupancy, type House } from './houses';
 import { allStorages, countStorages, STORAGE_LIMIT, storageById } from './storage';
 import { roundMoney } from '../../shared/math';
 
@@ -176,6 +176,8 @@ export async function acceptSecond(p: IvPlayer, c: Character): Promise<void> {
   if (d.kind === 'house') {
     if (c.ownHouse > 0) return notify(p, 'red', 'Makler', 'Du hast bereits ein Haus!');
     const h = houseById(d.id)!;
+    // Audit 12.12.2026: Schlüssel des Verkäufers gelten nicht weiter, Mieteinnahmen bekommt der Verkäufer
+    void resetHouseOccupancy(h, seller, false).catch((e) => log.error(`Haus ${h.id}: Aufräumen beim Verkauf fehlgeschlagen`, e));
     h.ownerCharacterId = c.characterId;
     c.ownHouse = h.id;
     seller.ownHouse = 0;
@@ -237,6 +239,7 @@ export async function acceptHouseState(p: IvPlayer, c: Character): Promise<void>
   h.ownerCharacterId = 0;
   h.ownerBusinessId = 0;
   notify(p, 'green', 'Makler', 'Du hast dein Haus verkauft!');
+  await resetHouseOccupancy(h, c, true);
   await db().execute('UPDATE `house` SET `ownerCharacterID` = NULL, `ownerBusinessID` = NULL, `sold` = 0 WHERE `id` = ?', [h.id]);
   await db().execute('UPDATE `characters` SET `ownHouse` = 0 WHERE `id` = ?', [c.characterId]);
 }

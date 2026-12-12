@@ -50,6 +50,8 @@ const fakeDb: Queryable = {
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
+    // Firmensitz wird atomar belegt (Audit 12.12.2026): kein Treffer, wenn die Firma schon einen Sitz hat
+    if (sql.includes('SET `ownHouse` = 1 WHERE `id` = ? AND `ownHouse` = 0')) return { affectedRows: Number(dq.business?.[0]?.ownHouse ?? 0) === 1 ? 0 : 1, insertId: 0 };
     return { affectedRows: 1, insertId: 1 };
   },
 };
@@ -264,7 +266,8 @@ describe('Kaufen und Mieten', () => {
     dq.business = [{ ownHouse: 0 }];
     await call('house_buyBase', 2, 5);
     expect(H.houseById(5)!.ownerBusinessId).toBe(9);
-    expect(sqls('UPDATE `business` SET `ownHouse` = 1')).toHaveLength(1);
+    expect(sqls('UPDATE `business` SET `ownHouse` = 1')).toHaveLength(2); // abgelehnter + erfolgreicher Versuch
+    expect(sqls('UPDATE `business` SET `ownHouse` = 0')).toHaveLength(0);
   });
   it('Einmieten bis zum Limit, ausmieten; BUG-60: Charakter-ID als Schlüssel', async () => {
     H.houseById(5)!.renterLimit = 1;

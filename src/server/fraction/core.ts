@@ -409,12 +409,22 @@ export function endCivilduty(c: Character): void {
 function nearOwnBank(p: IvPlayer, c: Character): boolean {
   return banks.some((b) => b.fractionID === c.fractionId && dist(p, b) <= ACTION_RANGE);
 }
+/** Audit 12.12.2026: laufende Abhebungen je Fraktion – schnelle Mehrfach-Events bestanden alle die Deckungsprüfung */
+const pendingWithdraw = new Map<number, number>();
 export async function bankWithdraw(p: IvPlayer, c: Character, amount: number): Promise<void> {
   if (c.fractionId < 1 || c.fracRank < 10 || !nearOwnBank(p, c)) return;
   const f = fractions.get(c.fractionId);
   if (!f) return;
-  if (f.money - amount < 0) return notify(p, 'red', 'Fraktionsbank', 'So viel Geld ist nicht auf der Fraktionskasse vorhanden!');
-  await fractionTransaction(f, `${rpName(c)} hat Geld abgehoben`, -amount, c.characterId);
+  const reserved = pendingWithdraw.get(f.id) ?? 0;
+  if (f.money - reserved - amount < 0) return notify(p, 'red', 'Fraktionsbank', 'So viel Geld ist nicht auf der Fraktionskasse vorhanden!');
+  pendingWithdraw.set(f.id, reserved + amount);
+  try {
+    await fractionTransaction(f, `${rpName(c)} hat Geld abgehoben`, -amount, c.characterId);
+  } finally {
+    const left = (pendingWithdraw.get(f.id) ?? amount) - amount;
+    if (left > 0) pendingWithdraw.set(f.id, left);
+    else pendingWithdraw.delete(f.id);
+  }
   c.handTransaction(`Geld von der Fraktionskasse abgehoben! Fraktion: ${f.id}`, amount);
   notify(p, 'green', 'Fraktionsbank', 'Du hast Geld von der Fraktionsbank abgehoben!');
 }

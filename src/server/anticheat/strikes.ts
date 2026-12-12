@@ -153,6 +153,9 @@ export async function detect(c: Character, detector: string, severity: Severity,
     log.error('ac_case konnte nicht geladen werden', e);
     k = { offences: 0, probationUntil: null };
   }
+  // Audit 12.12.2026: parallele Erkennungen (z. B. MG-Salve) – hat eine andere das Fenster während des awaits schon
+  // bestraft, nicht ein zweites Mal sanktionieren
+  if (windows.get(c.accountId) !== w) return false;
   const probation = onProbation(k, now);
   const { score, confirmed } = evaluate(w.detections, probation);
 

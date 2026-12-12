@@ -9,7 +9,7 @@ import { onClient } from '../core/events';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
-import type { IvPlayer, Vec3 } from '../core/player';
+import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { addBlip, createWorldPed } from '../core/world-entities';
 import { world } from '../core/world';
 import { requestPayment } from '../economy/payment';
@@ -444,10 +444,19 @@ export async function startTestDrive(p: IvPlayer, c: Character, vehId: number): 
     notify(p, 'red', 'Probefahrt', 'Du hast nicht genug Geld auf der Bank! Kosten: 5.000$');
     return;
   }
-  const [row] = await db().query('SELECT `vehicleName` FROM `vehicles` WHERE `id` = ?', [vehId]);
-  const model = String(row?.vehicleName ?? '');
-  if (!model || model === 'oracle') {
-    notify(p, 'red', 'Probefahrt', 'Dieses Fahrzeug konnte nicht gefunden werden.');
+  // Audit 12.12.2026: vor dem await sperren – ein Doppelklick buchte 2× ab und spawnte zwei Fahrzeuge
+  c.inVehicleTest = true;
+  let model = '';
+  try {
+    const [row] = await db().query('SELECT `vehicleName` FROM `vehicles` WHERE `id` = ?', [vehId]);
+    model = String(row?.vehicleName ?? '');
+  } catch (e) {
+    c.inVehicleTest = false;
+    throw e;
+  }
+  if (!model || model === 'oracle' || !isConnected(p) || c.moneyBank < TEST_DRIVE.price) {
+    c.inVehicleTest = false;
+    if (isConnected(p)) notify(p, 'red', 'Probefahrt', model && model !== 'oracle' ? 'Du hast nicht genug Geld auf der Bank! Kosten: 5.000$' : 'Dieses Fahrzeug konnte nicht gefunden werden.');
     return;
   }
   const returnPos = p.position;

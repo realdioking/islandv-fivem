@@ -12,6 +12,7 @@ import { onPressE } from '../keypress/press-e';
 import { emitBusinessMemberChanged, member, removeMember } from '../laptop/company';
 import { allOilPumps, allStations, oilPumpById, stationById } from '../vehicles/fuel';
 import { tuningStores } from '../vehicles/tuning';
+import { allHouses } from '../housing/houses';
 import { barberById, tattooShopById } from '../appearance/studios';
 import { businessBankDebit, businessBankTransaction, businessInfo } from './bank';
 import { round2, roundMoney } from '../../shared/math';
@@ -112,15 +113,31 @@ export async function createCompany(p: IvPlayer, c: Character, name: string): Pr
     notify(p, 'red', 'Unternehmen', 'Du hast nicht genug Geld mit!');
     return;
   }
+  // Audit 12.12.2026: während der DB-Schritte gesperrt – zweite Gründung parallel ergab zwei Firmen und Minusgeld
+  if (founding.has(c.characterId)) return;
+  founding.add(c.characterId);
+  try {
+    await found(p, c, name);
+  } finally {
+    founding.delete(c.characterId);
+  }
+}
+
+const founding = new Set<number>();
+async function found(p: IvPlayer, c: Character, name: string): Promise<void> {
   const dup = await db().query('SELECT `id` FROM `business` WHERE LOWER(`name`) = LOWER(?) LIMIT 1', [name]);
   if (dup.length > 0) {
     notify(p, 'green', 'Unternehmen', `Du kannst das Unternehmen mit dem Namen ${name} nicht gründen!`);
     return;
   }
+  // Geld vor dem Anlegen abbuchen (nach dem await erneut geprüft), bei Fehlschlag zurück
+  if (c.moneyHand - FOUNDING_PRICE < 0 || c.businessId > 0) return notify(p, 'red', 'Unternehmen', 'Du hast nicht genug Geld mit!');
+  c.handTransaction('Businessgründung', -FOUNDING_PRICE);
   let id = 0;
   try {
     id = (await db().execute('INSERT INTO `business` (`name`) VALUES (?)', [name])).insertId;
   } catch (e) {
+    c.handTransaction('Businessgründung (Erstattung)', FOUNDING_PRICE);
     log.warn(`Gründung "${name}" abgelehnt: ${e instanceof Error ? e.message : String(e)}`);
     notify(p, 'green', 'Unternehmen', `Du kannst das Unternehmen mit dem Namen ${name} nicht gründen!`);
     return;
@@ -130,7 +147,6 @@ export async function createCompany(p: IvPlayer, c: Character, name: string): Pr
   c.inBusiness = true;
   c.businessId = id;
   notify(p, 'green', 'Unternehmen', `Du hast das Unternehmen mit dem Namen ${name} gegründet!`);
-  c.handTransaction('Businessgründung', -FOUNDING_PRICE);
   emitBusinessMemberChanged(id, c.characterId, { owner: true, coOwner: false, bankPermission: false });
 }
 
@@ -142,6 +158,13 @@ async function releaseProperties(businessId: number): Promise<void> {
   for (const t of allTattooShops()) if (t.ownerBusinessId === businessId) t.ownerBusinessId = 0;
   for (const b of allBarbers()) if (b.ownerBusinessId === businessId) b.ownerBusinessId = 0;
   for (const t of tuningStores()) if (t.businessOwnerId === businessId) t.businessOwnerId = 0;
+  // Audit 12.12.2026: Firmensitz wieder verkäuflich (blieb „verkauft“ ohne Eigentümer – nach Neustart für immer weg)
+  for (const h of allHouses()) {
+    if (h.ownerBusinessId !== businessId) continue;
+    h.ownerBusinessId = 0;
+    h.sold = false;
+  }
+  await db().execute('UPDATE `house` SET `sold` = 0 WHERE `ownerBusinessID` = ? AND (`ownerCharacterID` IS NULL OR `ownerCharacterID` = 0)', [businessId]);
   const sql: [string, string][] = [
     ['fuelstation', 'owningBusinessID'], ['oilstation', 'ownerBusinessID'], ['shop', 'ownerBusinessID'], ['tattoo_shop', 'ownerBusinessID'],
     ['barbershop', 'ownerBusinessID'], ['tuning_store', 'businessOwnerID'], ['house', 'ownerBusinessID'],

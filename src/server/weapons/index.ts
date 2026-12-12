@@ -28,7 +28,7 @@ const temporaryWeapons: ((c: Character, name: string) => boolean)[] = [];
 export function allowTemporaryWeapon(fn: (c: Character, name: string) => boolean): void {
   temporaryWeapons.push(fn);
 }
-const isTemporaryWeapon = (c: Character, name: string) => temporaryWeapons.some((fn) => fn(c, name));
+export const isTemporaryWeapon = (c: Character, name: string) => temporaryWeapons.some((fn) => fn(c, name));
 import { packEntry } from './pack';
 import { can, defineRights } from '../core/rights';
 import { STATE_FRACTIONS } from '../../shared/fractions';
@@ -142,6 +142,9 @@ export async function dropGun(c: Character): Promise<void> {
 }
 
 /** Gangwar-Teilnehmer (Var.fractionFight) – meldet das Gangwar-System an */
+/** Audit 12.12.2026: Waffe ist rechtmäßig – im Besitz oder vorübergehend erlaubt (Gangwar, Purge, /rocket …) */
+export const weaponLegit = (c: Character, name: string): boolean => c.weapons.has(name) || isTemporaryWeapon(c, name);
+
 export const gangwar = { isParticipant: (_c: Character): boolean => false };
 
 /** inventory_packgun: Waffe in der Hand zurück ins Inventar, Munition als Magazine */

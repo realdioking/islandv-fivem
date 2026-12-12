@@ -11,7 +11,7 @@ import { allShops, fracFightAllowed, saveShopLastFight, saveShopOwner, setShopBl
 import { onPressF10 } from '../keypress/press-f10';
 import { spawnType } from '../vehicles/model-type';
 import { weaponHash } from '../weapons/hashes';
-import { gangwar as weaponGangwar } from '../weapons/index';
+import { allowTemporaryWeapon, gangwar as weaponGangwar } from '../weapons/index';
 import { firstInteractionOf, fractionById, isInGangwar, memberAmount, setEnterGangwarAction } from './core';
 import { allDealers, dealerById, dealerCountOf, neutralizeDealer, setLastAttack, takeOverDealer, type Dealer } from './drug-dealer';
 import { isClosed } from './dealer-closure';
@@ -587,6 +587,9 @@ export function registerGangwar(): void {
   onPressF10('shopProtection', (p, c) => pressF10Shop(p, c));
   setEnterGangwarAction(enterGangwar);
   weaponGangwar.isParticipant = (c) => fightOf(c) !== undefined;
+  // Audit 12.12.2026: Kampfwaffen kommen nur per GiveWeaponToPed – ohne Freigabe nahm checkWeapons sie nach 2 s weg
+  // und jeder Treffer war ein Anti-Cheat-Verdacht (weapon_hit)
+  allowTemporaryWeapon((c, name) => c.fracFight && FIGHT_WEAPONS.some((w) => w.toLowerCase() === name.toLowerCase()));
   hooks.characterDied.add('gangwar', (p, kind) => {
     if (kind === 'fracFight') p.triggerEvent('gangwar_zoneRemove');
   });

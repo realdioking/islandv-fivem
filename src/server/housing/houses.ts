@@ -391,16 +391,20 @@ export async function buyBase(p: IvPlayer, c: Character, id: number): Promise<vo
   if (!h) return;
   if (h.sold) return notify(p, 'red', 'Haus', 'Das Haus ist schon Verkauft!');
   if (c.businessId <= 0) return;
-  const [business] = await db().query('SELECT `ownHouse` FROM `business` WHERE `id` = ? LIMIT 1', [c.businessId]);
-  if (!business) return;
-  if (b(business.ownHouse)) return notify(p, 'red', 'Firma', 'Du hast bereits einen Firmensitz!');
-  if (h.sold) return; // während der Abfrage verkauft
   if (c.moneyHand - h.price < 0) return notify(p, 'red', 'Haus', 'Du hast nicht genügend Geld für das Haus!');
+  // Audit 12.12.2026: Firmensitz atomar belegen – zwei gleichzeitige Käufe ergaben zwei Firmensitze
+  const businessId = c.businessId;
+  const claim = await db().execute('UPDATE `business` SET `ownHouse` = 1 WHERE `id` = ? AND `ownHouse` = 0', [businessId]);
+  if (claim.affectedRows !== 1) return notify(p, 'red', 'Firma', 'Du hast bereits einen Firmensitz!');
+  if (h.sold || c.businessId !== businessId || c.moneyHand - h.price < 0) {
+    // während der Abfrage verkauft / Firma verlassen / Geld ausgegeben → Belegung zurücknehmen
+    await db().execute('UPDATE `business` SET `ownHouse` = 0 WHERE `id` = ?', [businessId]);
+    return;
+  }
   h.sold = true;
-  h.ownerBusinessId = c.businessId;
+  h.ownerBusinessId = businessId;
   c.handTransaction(`Haus ${h.id} für Business gekauft`, -h.price);
   notify(p, 'green', 'Haus', 'Du hast das Haus gekauft!');
-  await db().execute('UPDATE `business` SET `ownHouse` = 1 WHERE `id` = ?', [c.businessId]);
   await saveOwner(h);
 }
 
@@ -450,6 +454,29 @@ export async function takeRent(p: IvPlayer, c: Character, id: number): Promise<v
   c.handTransaction('Miete abgehoben!', amount);
   notify(p, 'green', 'Haus', `Du hast dir ${amount}$ ausgezahlt!`);
   await db().execute('UPDATE `house` SET `income` = 0 WHERE `id` = ?', [h.id]);
+}
+
+/**
+ * Audit 12.12.2026: Eigentümerwechsel eines Hauses aufräumen. Schlüssel gehen nie an den neuen Eigentümer mit;
+ * angesparte Mieteinnahmen gehören dem bisherigen Eigentümer (`payIncomeTo`). Mit `evictRenters` (Verkauf an den
+ * Staat) verlieren auch alle Mieter ihre Wohnung – vorher blieben sie im Haus ohne Eigentümer hängen und konnten
+ * nach einem Neustart weder ausziehen noch neu mieten.
+ */
+export async function resetHouseOccupancy(h: House, payIncomeTo: Character | undefined, evictRenters: boolean): Promise<void> {
+  if (payIncomeTo && h.income > 0) payIncomeTo.handTransaction(`Mieteinnahmen Haus ${h.id}`, h.income);
+  h.income = 0;
+  h.keys.clear();
+  const renters = evictRenters ? [...h.renters.keys()] : [];
+  if (evictRenters) {
+    h.renters.clear();
+    for (const other of characters.values()) if (renters.includes(other.characterId) && other.ownHouse === h.id) other.ownHouse = 0;
+  }
+  await db().execute('UPDATE `house` SET `income` = 0 WHERE `id` = ?', [h.id]);
+  await db().execute('DELETE FROM `house_key` WHERE `houseID` = ?', [h.id]);
+  if (evictRenters) {
+    await db().execute('DELETE FROM `house_renter` WHERE `houseID` = ?', [h.id]);
+    for (const id of renters) await db().execute('UPDATE `characters` SET `ownHouse` = 0 WHERE `id` = ? AND `ownHouse` = ?', [id, h.id]);
+  }
 }
 
 export async function kickRenter(p: IvPlayer, c: Character, id: number, charId: number): Promise<void> {
@@ -518,6 +545,8 @@ export async function upgradeGarage(p: IvPlayer, c: Character, id: number): Prom
   if (!(await mayUpgrade(c, h))) return notify(p, 'red', 'Haus', 'Du bist nicht der Besitzer des Hauses!');
   if (c.moneyHand < UPGRADE_PRICE) return notify(p, 'red', 'Haus', 'Du hast nicht genug Geld mit!');
   if (!h.allowGarage) return notify(p, 'red', 'Haus', 'Du kannst keine Garage ausbauen!');
+  // Audit 12.12.2026: zweiter Klick kostete erneut 250.000 $ ohne Gegenleistung (auch im Bestand)
+  if (h.hasGarage) return notify(p, 'red', 'Haus', 'Das Haus hat bereits eine Garage!');
   if (!takeExpansionMaterials(h, c, MATERIALS_GARAGE)) return notify(p, 'red', 'Haus', materialsText(MATERIALS_GARAGE));
   c.handTransaction(`Garage Ausbau. Haus ID: ${h.id}`, -UPGRADE_PRICE);
   h.hasGarage = true;

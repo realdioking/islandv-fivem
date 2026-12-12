@@ -126,7 +126,11 @@ export class CharacterWeapons {
   reportAmmo(name: string, clientAmmo: number): number | 'cheat' {
     const w = this.active.get(name);
     if (!w || this.c.fracFight || this.c.inPaintball) return 0;
-    if (w.ammo > 0 && clientAmmo > w.ammo + 50) return 'cheat';
+    // Audit 12.12.2026: GTA führt Munition je Munitionstyp (alle Pistolen teilen einen Vorrat). Wechsel von einer
+    // Waffe mit viel Munition auf eine mit wenig ist daher kein Cheat – Grenze ist der Gesamtvorrat aller Waffen.
+    let pool = 0;
+    for (const x of this.active.values()) pool += Math.max(0, x.ammo);
+    if (w.ammo > 0 && clientAmmo > pool + 50) return 'cheat';
     if (clientAmmo >= w.ammo) return 0;
     const shot = w.ammo - clientAmmo;
     w.ammo = clientAmmo;

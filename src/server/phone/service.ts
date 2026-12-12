@@ -39,6 +39,8 @@ export interface TaxiCall extends ServiceCall {
   driverCharacterId: number;
   /** Anfragender */
   characterId: number;
+  /** Audit 12.12.2026: Anfahrtspreis beim Absenden festgehalten (Fahrer konnte ihn vorher nachträglich ändern) */
+  price?: number;
 }
 export interface TaxiDriver {
   costPerKM: number;
@@ -192,6 +194,11 @@ export function sendHelpRequest(p: IvPlayer, c: Character, type: number, sendNum
 export function sendServiceRequest(p: IvPlayer, c: Character, driverId: number, type: number, sendNumber: boolean, input: string): void {
   const name = serviceName(c, false);
   if (type === 4) {
+    const driver = taxiDrivers.get(driverId);
+    if (!driver) {
+      notify(p, 'red', 'Service', 'Dieser Fahrer ist nicht mehr im Dienst!', 5);
+      return;
+    }
     const { x, y, z } = p.position;
     // Bestand: ID = Anzahl der offenen Rufe, Schlüssel = laufender Zähler
     taxiCalls.set(taxiCallAmount, {
@@ -208,6 +215,7 @@ export function sendServiceRequest(p: IvPlayer, c: Character, driverId: number, 
       acceptedByLastName: null,
       driverCharacterId: driverId,
       characterId: c.characterId,
+      price: driver.costDriveTo,
     });
     taxiCallAmount++;
     for (const m of characters.values()) {

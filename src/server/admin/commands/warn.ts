@@ -8,6 +8,7 @@ import { formatGermanDateTime, toDbDateTime } from '../../../shared/datetime';
 import { fullName, resolveJailTarget, type JailTarget } from '../jail';
 import { logAdmin } from '../log';
 import { teamRecipients } from './shared';
+import { canTarget, TARGET_DENIED } from '../target';
 
 /**
  * Phase 1c – Verwarnungen und Zeitbann (Betreiberwunsch 12.12.2026).
@@ -46,6 +47,7 @@ async function syncWarnCount(accountId: number): Promise<number> {
 /** Verwarnen (Rechte prüft der Aufrufer) – /warn und Support-Laptop */
 export async function warnAction(p: IvPlayer, t: JailTarget, reason: string): Promise<void> {
   if (t.accountId === p.accountId) return notify(p, 'red', 'Fehler', 'Du kannst dich nicht selbst verwarnen!');
+  if (!(await canTarget(p, t.accountId))) return notify(p, 'red', 'Fehler', TARGET_DENIED);
   await db().execute('INSERT INTO `account_warn` (`account_id`, `admin_account`, `reason`) VALUES (?, ?, ?)', [t.accountId, p.accountId, reason.slice(0, 512)]);
   const count = await syncWarnCount(t.accountId);
   if (t.online) notify(t.online.player, 'red', 'Verwarnung', `Du wurdest verwarnt (${count}. aktive Verwarnung). Grund: ${reason}`, 20);
@@ -81,6 +83,7 @@ export async function tbanAction(p: IvPlayer, t: JailTarget, hours: number, reas
   if (!Number.isInteger(hours) || hours < 1 || hours > MAX_TBAN_HOURS) return `Dauer 1–${MAX_TBAN_HOURS} Stunden!`;
   if (!reason) return 'Bitte einen Grund angeben';
   if (t.accountId === p.accountId) return 'Du kannst dich nicht selbst bannen!';
+  if (!(await canTarget(p, t.accountId))) return TARGET_DENIED;
   const by = adminName(p);
   const until = new Date(Date.now() + hours * 3_600_000);
   await db().execute('UPDATE `account` SET `timeban` = ? WHERE `id` = ?', [toDbDateTime(until), t.accountId]);

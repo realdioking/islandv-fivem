@@ -261,9 +261,14 @@ export async function startOrder(p: IvPlayer, c: Character, recipe: GunRecipe, k
   const ready = new Date(now.getTime() + (CRAFT_MS ?? recipe.hours * 3_600_000));
   const table = kind === 'gun' ? 'creategun' : 'createammu';
   const s = stateOf(c);
+  // Audit 12.12.2026: Platz und Tageszähler vor dem ersten await belegen – parallele Aufträge bestanden sonst alle mayBuild
+  const entry = { id: 0, gunname: recipe.gunname, date: ready };
+  (kind === 'gun' ? s.guns : s.mags).push(entry);
+  if (kind === 'gun') s.createdWeapon += 1;
+  else s.createdAmmo += 1;
   try {
     const res = await db().execute(`INSERT INTO \`${table}\` (\`gunname\`, \`charID\`, \`dateTime\`) VALUES (?, ?, ?)`, [recipe.gunname, c.characterId, toDbDateTime(ready)]);
-    (kind === 'gun' ? s.guns : s.mags).push({ id: Number(res.insertId), gunname: recipe.gunname, date: ready });
+    entry.id = Number(res.insertId);
     await db().execute('INSERT INTO `log_guncreate` (`gunname`, `charID`) VALUES (?, ?)', [kind === 'gun' ? recipe.gunname : `${recipe.gunname} Magazin`, c.characterId]);
     await db().execute(
       `INSERT INTO \`${kind === 'gun' ? 'log_weaponcreated' : 'log_weaponammunationcreated'}\` (\`characterID\`, \`day\`, \`month\`, \`year\`, \`amount\`) VALUES (?, ?, ?, ?, 1) ON DUPLICATE KEY UPDATE \`amount\` = \`amount\` + 1`,
@@ -272,8 +277,6 @@ export async function startOrder(p: IvPlayer, c: Character, recipe: GunRecipe, k
   } catch (e) {
     log.error(`Herstellungsauftrag ${recipe.gunname} für Charakter ${c.characterId} konnte nicht gespeichert werden`, e);
   }
-  if (kind === 'gun') s.createdWeapon += 1;
-  else s.createdAmmo += 1;
   addHeatFor(c, kind === 'gun' ? HEAT.weaponOrder : HEAT.ammoOrder, p.position); // Phase 3 Heat
   close(p);
   notify(p, 'green', 'Waffenherstellung', kind === 'gun' ? 'Du hast die Waffenherstellung gestartet!' : 'Du hast die Muntionsherstellung gestartet!');

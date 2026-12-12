@@ -4,6 +4,7 @@ import { detect } from '../anticheat/strikes';
 import { characterOf, type Character } from '../character/character';
 import { players, type IvPlayer } from '../core/player';
 import { weaponName } from './hashes';
+import { weaponLegit } from './index';
 
 /**
  * PLY-03 Teil 2 – Schaden zwischen Spielern.
@@ -87,7 +88,7 @@ export function handleWeaponDamage(attacker: IvPlayer, data: WeaponDamageData): 
 
   const ac = characterOf(attacker);
   const name = weaponName(data.weaponType | 0);
-  if (ac && !ac.inPaintball && name && name !== 'Unarmed' && !ac.weapons.has(name)) {
+  if (ac && !ac.inPaintball && name && name !== 'Unarmed' && !weaponLegit(ac, name)) {
     void detect(ac, 'weapon_hit', 'strong', `Treffer mit ${name}, die laut Server nicht im Besitz ist`);
     return true;
   }
