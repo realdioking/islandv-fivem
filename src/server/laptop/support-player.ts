@@ -1,0 +1,275 @@
+import { characterOf, type Character } from '../character/character';
+import { findCharacterByAccountName, rpLabel } from '../character/lookup';
+import { APPEARANCE_RIGHTS, recreateAction } from '../admin/commands/appearance';
+import { JAIL_RIGHTS, adminJailAction, checkpointJailAction } from '../admin/commands/jail';
+import { WARN_RIGHTS, listWarns, warnAction, type WarnEntry } from '../admin/commands/warn';
+import { CheckpointPrison, fullName, type JailTarget } from '../admin/jail';
+import { logAdmin } from '../admin/log';
+import { db } from '../core/db';
+import { onClient } from '../core/events';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import { adminLevel } from '../core/permissions';
+import type { IvPlayer } from '../core/player';
+import { can, defineRights } from '../core/rights';
+import { formatGermanDateTime } from '../../shared/datetime';
+import { arg } from '../../shared/validation';
+import { SUPPORT_RIGHTS, banPlayer, kickPlayer, revivePlayer, teleportPlayerToMe, teleportToPlayer } from './support';
+
+/**
+ * Phase 3 – Spielerfenster im Support-Laptop (Betreiberwunsch 12.12.2026).
+ * Klick auf einen Spieler in der Spielerliste öffnet ein Fenster mit Übersicht (Geld, Fraktion, Status, Verwarnungen,
+ * letzte Admin-Aktionen gegen den Account) und allen Aktionen, die der eigene Rang darf. Jede Aktion nutzt dieselbe
+ * Funktion wie der Chat-Befehl (keine doppelte Logik) und prüft das Recht serverseitig erneut.
+ *
+ * Neu dazugekommen (gab es vorher nur als Befehl oder gar nicht):
+ * - Spieler an Koordinaten teleportieren (Recht support.teleportPosition)
+ * - Geld geben/nehmen, Bar oder Bank, mit Pflichtgrund; Nehmen nur bis zum vorhandenen Betrag (support.moneyGive/Take)
+ */
+const log = createLogger('laptop-support-player');
+
+export const SUPPORT_PLAYER_RIGHTS = defineRights('Support', {
+  teleportPosition: { label: 'Support-Laptop – Spieler an Koordinaten teleportieren (im Admindienst)', minRank: 3 },
+  moneyGive: { label: 'Support-Laptop – Spieler Geld geben (Bar/Bank, mit Grund)', minRank: 7 },
+  moneyTake: { label: 'Support-Laptop – Spieler Geld abziehen (Bar/Bank, mit Grund)', minRank: 6 },
+});
+const R = SUPPORT_PLAYER_RIGHTS;
+
+export const MAX_MONEY_ACTION = 10_000_000;
+export const MAX_AJAIL_MINUTES = 10_080;
+/** Grenzen der Spielwelt (großzügig, nur gegen Unsinn/Unterwelt) */
+const WORLD = { xy: 10_000, zMin: -200, zMax: 3_000 } as const;
+
+export type PlayerAction = 'goto' | 'gethere' | 'tppos' | 'kick' | 'ban' | 'revive' | 'ajail' | 'cpjail' | 'warn' | 'moneyGive' | 'moneyTake' | 'recreate';
+
+/** Welche Aktionen der Admin im Fenster sieht (Server prüft beim Ausführen erneut) */
+export function allowedActions(p: IvPlayer): Record<PlayerAction, boolean> {
+  return {
+    goto: can(p, SUPPORT_RIGHTS.teleportToPlayer),
+    gethere: can(p, SUPPORT_RIGHTS.teleportPlayerToMe),
+    tppos: can(p, R.teleportPosition),
+    kick: can(p, SUPPORT_RIGHTS.kick),
+    ban: can(p, SUPPORT_RIGHTS.ban),
+    revive: can(p, SUPPORT_RIGHTS.revive),
+    ajail: can(p, JAIL_RIGHTS.ajail),
+    cpjail: can(p, JAIL_RIGHTS.cpjail),
+    warn: can(p, WARN_RIGHTS.warn),
+    moneyGive: can(p, R.moneyGive),
+    moneyTake: can(p, R.moneyTake),
+    recreate: can(p, APPEARANCE_RIGHTS.recreatechar),
+  };
+}
+
+interface AdminLogEntry {
+  time: string;
+  type: string;
+  text: string;
+}
+async function recentAdminLog(accountId: number): Promise<AdminLogEntry[]> {
+  const rows = await db().query<{ time: Date | string; type: string; text: string }>(
+    'SELECT `time`, `type`, `text` FROM `log_admin` WHERE `target_account` = ? ORDER BY `id` DESC LIMIT 10',
+    [accountId],
+  );
+  return rows.map((r) => ({ time: formatGermanDateTime(new Date(r.time)), type: String(r.type), text: String(r.text) }));
+}
+
+export interface PlayerDetail {
+  account: string;
+  accountId: number;
+  characterId: number;
+  name: string;
+  level: number;
+  teamRank: number;
+  fractionId: number;
+  fracRank: number;
+  moneyHand: number;
+  moneyBank: number;
+  dead: boolean;
+  aduty: boolean;
+  adminJail: boolean;
+  cpjail: boolean;
+  dimension: number;
+  position: { x: number; y: number; z: number };
+  cpMax: number;
+  warns: WarnEntry[];
+  adminLog: AdminLogEntry[];
+  actions: Record<PlayerAction, boolean>;
+}
+
+export async function playerDetail(p: IvPlayer, t: Character): Promise<PlayerDetail> {
+  const pos = t.player.position;
+  const canWarns = can(p, WARN_RIGHTS.warns);
+  return {
+    account: t.player.accountName ?? '',
+    accountId: t.accountId,
+    characterId: t.characterId,
+    name: fullName(t),
+    level: t.level,
+    teamRank: adminLevel(t.player),
+    fractionId: t.fractionId,
+    fracRank: t.fracRank,
+    moneyHand: t.moneyHand,
+    moneyBank: t.moneyBank,
+    dead: t.dead,
+    aduty: t.aduty,
+    adminJail: Boolean(t.adminJail),
+    cpjail: Boolean(t.cpjail),
+    dimension: t.player.dimension,
+    position: { x: Math.round(pos.x), y: Math.round(pos.y), z: Math.round(pos.z) },
+    cpMax: CheckpointPrison.checkpointPositions.length,
+    warns: canWarns ? await listWarns(t.accountId) : [],
+    adminLog: await recentAdminLog(t.accountId),
+    actions: allowedActions(p),
+  };
+}
+
+async function sendDetail(p: IvPlayer, t: Character): Promise<void> {
+  p.triggerEvent('laptop_support_setData', 'playerDetail', JSON.stringify(await playerDetail(p, t)));
+}
+
+/* ---------- Parameter ---------- */
+
+type Params = Record<string, unknown>;
+const text = (v: unknown, max = 256) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const int = (v: unknown, min: number, max: number) => {
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+  return typeof n === 'number' && Number.isInteger(n) && n >= min && n <= max ? n : null;
+};
+const coord = (v: unknown, min: number, max: number) => {
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v.replace(',', '.')) : v;
+  return typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max ? n : null;
+};
+
+/* ---------- Geld ---------- */
+
+/** Geld geben (+) oder nehmen (−). Liefert Fehlertext oder null. */
+export function moneyAction(p: IvPlayer, admin: Character, t: Character, kind: 'hand' | 'bank', amount: number, give: boolean, reason: string): string | null {
+  if (!can(p, give ? R.moneyGive : R.moneyTake)) return 'Keine Berechtigung';
+  if (!Number.isInteger(amount) || amount < 1 || amount > MAX_MONEY_ACTION) return `Betrag 1–${MAX_MONEY_ACTION.toLocaleString('de-DE')} $`;
+  if (reason.length < 3) return 'Bitte einen Grund angeben';
+  const before = kind === 'hand' ? t.moneyHand : t.moneyBank;
+  if (!give && before < amount) return `Nicht genug ${kind === 'hand' ? 'Bargeld' : 'Kontoguthaben'} (${before} $)`;
+  const delta = give ? amount : -amount;
+  const title = `Support ${give ? 'Gutschrift' : 'Abzug'}: ${reason}`;
+  if (kind === 'hand') t.handTransaction(title, delta);
+  else t.bankTransaction(title, delta);
+  const after = kind === 'hand' ? t.moneyHand : t.moneyBank;
+  const where = kind === 'hand' ? 'Bargeld' : 'Bank';
+  notify(t.player, give ? 'green' : 'red', 'Support', `Dir wurden ${amount} $ (${where}) ${give ? 'gutgeschrieben' : 'abgezogen'}. Grund: ${reason}`, 15);
+  notify(p, 'green', 'Support', `${fullName(t)}: ${give ? '+' : '−'}${amount} $ (${where}).`);
+  logAdmin(
+    p,
+    give ? 'Geld gegeben' : 'Geld abgezogen',
+    `${rpLabel(admin)} hat ${rpLabel(t)} ${amount} $ (${where}) ${give ? 'gegeben' : 'abgezogen'}. Grund: ${reason}`,
+    true,
+    { targetAccount: t.accountId, before, after },
+  );
+  return null;
+}
+
+/* ---------- Aktionen ---------- */
+
+const ACTIONS = new Set<PlayerAction>(['goto', 'gethere', 'tppos', 'kick', 'ban', 'revive', 'ajail', 'cpjail', 'warn', 'moneyGive', 'moneyTake', 'recreate']);
+
+/** Führt eine Aktion aus. Liefert Fehlertext oder null; Rechte werden hier bzw. in der gemeinsamen Funktion geprüft. */
+export async function runPlayerAction(p: IvPlayer, admin: Character, accName: string, action: string, params: Params): Promise<string | null> {
+  if (!ACTIONS.has(action as PlayerAction)) return 'Unbekannte Aktion';
+  const a = action as PlayerAction;
+  if (!allowedActions(p)[a]) return 'Keine Berechtigung';
+  const t = findCharacterByAccountName(accName.trim());
+  if (!t) return 'Spieler nicht (mehr) online';
+  const target: JailTarget = { online: t, accountId: t.accountId, displayName: fullName(t) };
+  switch (a) {
+    case 'goto':
+      if (!admin.aduty) return 'Nur im Admindienst';
+      teleportToPlayer(p, admin, accName);
+      return null;
+    case 'gethere':
+      if (!admin.aduty) return 'Nur im Admindienst';
+      teleportPlayerToMe(p, admin, accName);
+      return null;
+    case 'tppos': {
+      if (!admin.aduty) return 'Nur im Admindienst';
+      const x = coord(params.x, -WORLD.xy, WORLD.xy);
+      const y = coord(params.y, -WORLD.xy, WORLD.xy);
+      const z = coord(params.z, WORLD.zMin, WORLD.zMax);
+      if (x === null || y === null || z === null) return 'Ungültige Koordinaten';
+      t.player.position = { x, y, z };
+      notify(t.player, 'purple', 'Teleport', `${p.accountName ?? ''} hat dich teleportiert!`);
+      notify(p, 'purple', 'Teleport', `${fullName(t)} wurde nach ${x.toFixed(1)} / ${y.toFixed(1)} / ${z.toFixed(1)} teleportiert.`);
+      logAdmin(p, 'Teleport', `${rpLabel(admin)} hat ${rpLabel(t)} an Position ${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)} teleportiert!`, true, { targetAccount: t.accountId });
+      return null;
+    }
+    case 'kick':
+      kickPlayer(p, admin, accName, text(params.reason));
+      return null;
+    case 'ban':
+      await banPlayer(p, admin, accName, text(params.reason));
+      return null;
+    case 'revive':
+      revivePlayer(p, admin, accName);
+      return null;
+    case 'ajail': {
+      const minutes = int(params.minutes, 1, MAX_AJAIL_MINUTES);
+      const reason = text(params.reason);
+      if (minutes === null) return `Minuten 1–${MAX_AJAIL_MINUTES}`;
+      if (!reason) return 'Bitte einen Grund angeben';
+      await adminJailAction(p, target, minutes, reason);
+      return null;
+    }
+    case 'cpjail': {
+      const count = int(params.count, 1, CheckpointPrison.checkpointPositions.length);
+      const reason = text(params.reason);
+      if (count === null) return `Checkpoints 1–${CheckpointPrison.checkpointPositions.length}`;
+      if (!reason) return 'Bitte einen Grund angeben';
+      return checkpointJailAction(p, target, count, reason);
+    }
+    case 'warn': {
+      const reason = text(params.reason, 512);
+      if (!reason) return 'Bitte einen Grund angeben';
+      await warnAction(p, target, reason);
+      return null;
+    }
+    case 'moneyGive':
+    case 'moneyTake': {
+      const kind = params.kind === 'bank' ? 'bank' : params.kind === 'hand' ? 'hand' : null;
+      const amount = int(params.amount, 1, MAX_MONEY_ACTION);
+      if (!kind) return 'Bar oder Bank wählen';
+      if (amount === null) return `Betrag 1–${MAX_MONEY_ACTION.toLocaleString('de-DE')} $ (ganze Dollar)`;
+      return moneyAction(p, admin, t, kind, amount, a === 'moneyGive', text(params.reason));
+    }
+    case 'recreate':
+      await recreateAction(p, target);
+      return null;
+  }
+}
+
+export function registerSupportPlayerWindow(): void {
+  onClient('laptop_support_player_open', [arg.str(64, 1)] as const, async (p, accName) => {
+    const c = characterOf(p);
+    if (!c || !can(p, SUPPORT_RIGHTS.use)) return;
+    const t = findCharacterByAccountName(accName.trim());
+    if (!t) return notify(p, 'red', 'Support', 'Spieler nicht (mehr) online!');
+    await sendDetail(p, t);
+  });
+  onClient('laptop_support_player_action', [arg.str(64, 1), arg.str(16, 1), arg.str(1024)] as const, async (p, accName, action, rawParams) => {
+    const c = characterOf(p);
+    if (!c || !can(p, SUPPORT_RIGHTS.use)) return;
+    let params: Params = {};
+    try {
+      const parsed: unknown = rawParams ? JSON.parse(rawParams) : {};
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) params = parsed as Params;
+    } catch {
+      return notify(p, 'red', 'Support', 'Ungültige Eingabe');
+    }
+    try {
+      const error = await runPlayerAction(p, c, accName, action, params);
+      if (error) notify(p, 'red', 'Support', error);
+    } catch (e) {
+      log.error(`Aktion ${action} fehlgeschlagen`, e);
+      notify(p, 'red', 'Support', 'Aktion fehlgeschlagen');
+    }
+    const t = findCharacterByAccountName(accName.trim());
+    if (t) await sendDetail(p, t);
+  });
+}

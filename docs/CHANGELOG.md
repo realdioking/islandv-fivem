@@ -4,6 +4,7 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Support-Laptop: Adminpanel je Spieler mit Übersicht, Verwarnungen, Admin-Verlauf und allen Aktionen nach Rang (inkl. Geld geben/nehmen, Teleport an Position, Knast, CP-Prison, Charakter neu erstellen).
 - Geld wird überall in ganzen Dollar gebucht und angezeigt (kaufmännisch gerundet); V019 stellt 44 Spalten auf BIGINT um, vorher automatisches Vollbackup.
 - `/balance`: Waffenschaden je Waffe und Fahrzeug-Handling je Modell live einstellbar, mit Verlauf und Rückgängig (V018).
 - Testserver-Schnellmodus `islandv_quicktest` (nur mit `islandv_testserver`): kurze Timer, keine Mindestanzahlen.

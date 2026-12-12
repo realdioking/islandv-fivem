@@ -5,7 +5,7 @@ import { announceAll, notify } from '../../core/notify';
 import type { IvPlayer } from '../../core/player';
 import { can, defineRight } from '../../core/rights';
 import { formatGermanDateTime, toDbDateTime } from '../../../shared/datetime';
-import { fullName, resolveJailTarget } from '../jail';
+import { fullName, resolveJailTarget, type JailTarget } from '../jail';
 import { logAdmin } from '../log';
 import { teamRecipients } from './shared';
 
@@ -43,6 +43,35 @@ async function syncWarnCount(accountId: number): Promise<number> {
   return n;
 }
 
+/** Verwarnen (Rechte prüft der Aufrufer) – /warn und Support-Laptop */
+export async function warnAction(p: IvPlayer, t: JailTarget, reason: string): Promise<void> {
+  if (t.accountId === p.accountId) return notify(p, 'red', 'Fehler', 'Du kannst dich nicht selbst verwarnen!');
+  await db().execute('INSERT INTO `account_warn` (`account_id`, `admin_account`, `reason`) VALUES (?, ?, ?)', [t.accountId, p.accountId, reason.slice(0, 512)]);
+  const count = await syncWarnCount(t.accountId);
+  if (t.online) notify(t.online.player, 'red', 'Verwarnung', `Du wurdest verwarnt (${count}. aktive Verwarnung). Grund: ${reason}`, 20);
+  notify(p, 'green', 'Verwarnung', `${t.displayName} wurde verwarnt (${count} aktiv).`);
+  logAdmin(p, 'Verwarnung', `${adminName(p)} hat ${t.displayName} (Acc ${t.accountId}) verwarnt: ${reason}`, true, { targetAccount: t.accountId, before: count - 1, after: count });
+  if (count >= WARN_TEAM_NOTICE) {
+    for (const r of teamRecipients(3)) if (r.player !== p) notify(r.player, 'yellow', 'Verwarnung', `${t.displayName} hat jetzt ${count} aktive Verwarnungen.`, 15);
+  }
+}
+
+export interface WarnEntry {
+  id: number;
+  reason: string;
+  created: string;
+  revoked: boolean;
+  admin: string;
+}
+/** Letzte Verwarnungen eines Accounts (neueste zuerst) */
+export async function listWarns(accountId: number, limit = 10): Promise<WarnEntry[]> {
+  const rows = await db().query<{ id: number; reason: string; created_at: Date | string; revoked_at: Date | string | null; admin: string | null }>(
+    'SELECT w.`id`, w.`reason`, w.`created_at`, w.`revoked_at`, a.`username` AS `admin` FROM `account_warn` w LEFT JOIN `account` a ON a.`id` = w.`admin_account` WHERE w.`account_id` = ? ORDER BY w.`id` DESC LIMIT ?',
+    [accountId, limit],
+  );
+  return rows.map((r) => ({ id: Number(r.id), reason: String(r.reason), created: formatGermanDateTime(new Date(r.created_at)), revoked: Boolean(r.revoked_at), admin: r.admin ?? '?' }));
+}
+
 export function registerWarnCommands(): void {
   command('/warn', async ({ p, words }) => {
     if (!can(p, R.warn)) return notify(p, 'red', 'Fehler', NO_RIGHTS);
@@ -50,15 +79,7 @@ export function registerWarnCommands(): void {
     if (words.length < 4 || !reason) return notify(p, 'red', 'Syntax', 'Benutzung: /warn [Vorname] [Nachname] [Grund]');
     const t = await resolveJailTarget(false, words[1]!, words[2]!);
     if (!t) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
-    if (t.accountId === p.accountId) return notify(p, 'red', 'Fehler', 'Du kannst dich nicht selbst verwarnen!');
-    await db().execute('INSERT INTO `account_warn` (`account_id`, `admin_account`, `reason`) VALUES (?, ?, ?)', [t.accountId, p.accountId, reason.slice(0, 512)]);
-    const count = await syncWarnCount(t.accountId);
-    if (t.online) notify(t.online.player, 'red', 'Verwarnung', `Du wurdest verwarnt (${count}. aktive Verwarnung). Grund: ${reason}`, 20);
-    notify(p, 'green', 'Verwarnung', `${t.displayName} wurde verwarnt (${count} aktiv).`);
-    logAdmin(p, 'Verwarnung', `${adminName(p)} hat ${t.displayName} (Acc ${t.accountId}) verwarnt: ${reason}`, true, { targetAccount: t.accountId, before: count - 1, after: count });
-    if (count >= WARN_TEAM_NOTICE) {
-      for (const r of teamRecipients(3)) if (r.player !== p) notify(r.player, 'yellow', 'Verwarnung', `${t.displayName} hat jetzt ${count} aktive Verwarnungen.`, 15);
-    }
+    await warnAction(p, t, reason);
   });
 
   command('/warns', async ({ p, words }) => {
@@ -66,16 +87,12 @@ export function registerWarnCommands(): void {
     if (words.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /warns [Vorname] [Nachname] ODER /warns [Accountname]');
     const t = await resolveJailTarget(words.length === 2, words[1]!, words[2] ?? '');
     if (!t) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
-    const rows = await db().query<{ id: number; reason: string; created_at: Date | string; revoked_at: Date | string | null; admin: string | null }>(
-      'SELECT w.`id`, w.`reason`, w.`created_at`, w.`revoked_at`, a.`username` AS `admin` FROM `account_warn` w LEFT JOIN `account` a ON a.`id` = w.`admin_account` WHERE w.`account_id` = ? ORDER BY w.`id` DESC LIMIT 10',
-      [t.accountId],
-    );
+    const rows = await listWarns(t.accountId);
     if (rows.length === 0) return notify(p, 'green', 'Verwarnungen', `${t.displayName} hat keine Verwarnungen.`);
-    const active = rows.filter((r) => !r.revoked_at).length;
+    const active = rows.filter((r) => !r.revoked).length;
     notify(p, 'yellow', 'Verwarnungen', `${t.displayName}: ${active} aktiv (letzte ${rows.length} unten)`, 15);
     for (const r of rows) {
-      const date = formatGermanDateTime(new Date(r.created_at));
-      notify(p, r.revoked_at ? 'white' : 'red', `#${r.id}${r.revoked_at ? ' (zurückgenommen)' : ''}`, `${date} von ${r.admin ?? '?'}: ${r.reason}`, 15);
+      notify(p, r.revoked ? 'white' : 'red', `#${r.id}${r.revoked ? ' (zurückgenommen)' : ''}`, `${r.created} von ${r.admin}: ${r.reason}`, 15);
     }
   });
 

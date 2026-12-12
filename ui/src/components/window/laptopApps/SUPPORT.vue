@@ -125,31 +125,96 @@
                         </div>
 
                         <div class="support_modal_body">
+                            <div v-if="detail" class="sp_detail">
+                                <div class="sp_facts">
+                                    <div><span>Account</span>{{ detail.account }} (#{{ detail.accountId }})</div>
+                                    <div><span>Charakter</span>{{ detail.name }} (#{{ detail.characterId }}) · Level {{ detail.level }}</div>
+                                    <div><span>Fraktion</span>{{ detail.fractionId }} / Rang {{ detail.fracRank }}<template v-if="detail.teamRank"> · Team-Rang {{ detail.teamRank }}</template></div>
+                                    <div><span>Geld</span>Bar {{ $money(detail.moneyHand) }} $ · Bank {{ $money(detail.moneyBank) }} $</div>
+                                    <div><span>Ort</span>{{ detail.position.x }} / {{ detail.position.y }} / {{ detail.position.z }} · Dim {{ detail.dimension }}</div>
+                                    <div><span>Status</span>
+                                        <b v-if="detail.dead" class="sp_bad">tot</b>
+                                        <b v-if="detail.adminJail" class="sp_bad">Admin-Knast</b>
+                                        <b v-if="detail.cpjail" class="sp_bad">CP-Prison</b>
+                                        <b v-if="detail.aduty" class="sp_ok">Admindienst</b>
+                                        <b v-if="!detail.dead && !detail.adminJail && !detail.cpjail && !detail.aduty">normal</b>
+                                    </div>
+                                </div>
+                            </div>
+                            <div v-else class="sp_loading">Lade Spielerdaten …</div>
+
                             <div class="support_modal_actions_grid">
-                                <button type="submit" v-on:click="handleTeleportPlayer" 
+                                <button v-if="can('goto')" type="submit" v-on:click="handleTeleportPlayer"
                                     class="support_emergency_btn_green support_modal_btn">
                                     Zu Spieler
                                 </button>
-                                <button type="submit" v-on:click="handleTeleportPlayerToMe" 
+                                <button v-if="can('gethere')" type="submit" v-on:click="handleTeleportPlayerToMe"
                                     class="support_emergency_btn_blue support_modal_btn">
                                     Zu Mir
                                 </button>
-                                <button type="submit" v-on:click="handleToggleChat" 
+                                <button type="submit" v-on:click="handleToggleChat"
                                     class="support_emergency_btn_yellow support_modal_btn">
                                     Chat
                                 </button>
-                                <button type="submit" v-on:click="openKickModal" 
+                                <button v-if="can('kick')" type="submit" v-on:click="openKickModal"
                                     class="support_emergency_btn_red support_modal_btn">
                                     Kick
                                 </button>
-                                <button type="submit" v-on:click="openBanModal" 
+                                <button v-if="can('ban')" type="submit" v-on:click="openBanModal"
                                     class="support_emergency_btn_red support_modal_btn">
                                     Ban
                                 </button>
-                                <button type="submit" v-on:click="handleRevive" 
+                                <button v-if="can('revive')" type="submit" v-on:click="handleRevive"
                                     class="support_emergency_btn_green support_modal_btn">
                                     Revive
                                 </button>
+                                <button v-if="can('recreate')" type="submit" v-on:click="confirmRecreate"
+                                    class="support_emergency_btn_yellow support_modal_btn">
+                                    Charakter neu erstellen
+                                </button>
+                            </div>
+
+                            <div v-if="detail" class="sp_forms">
+                                <div v-if="can('tppos')" class="sp_form">
+                                    <label>An Position teleportieren</label>
+                                    <input v-model="form.x" placeholder="X"><input v-model="form.y" placeholder="Y"><input v-model="form.z" placeholder="Z">
+                                    <button class="support_emergency_btn_blue" @click="act('tppos', { x: form.x, y: form.y, z: form.z })">Teleport</button>
+                                </div>
+                                <div v-if="can('ajail')" class="sp_form">
+                                    <label>Admin-Knast</label>
+                                    <input v-model="form.minutes" placeholder="Minuten"><input v-model="form.jailReason" class="sp_wide" placeholder="Grund">
+                                    <button class="support_emergency_btn_red" @click="act('ajail', { minutes: form.minutes, reason: form.jailReason })">Einsperren</button>
+                                </div>
+                                <div v-if="can('cpjail')" class="sp_form">
+                                    <label>CP-Prison (max. {{ detail.cpMax }})</label>
+                                    <input v-model="form.count" placeholder="Checkpoints"><input v-model="form.cpReason" class="sp_wide" placeholder="Grund">
+                                    <button class="support_emergency_btn_red" @click="act('cpjail', { count: form.count, reason: form.cpReason })">Einsperren</button>
+                                </div>
+                                <div v-if="can('moneyGive') || can('moneyTake')" class="sp_form">
+                                    <label>Geld</label>
+                                    <select v-model="form.kind"><option value="hand">Bar</option><option value="bank">Bank</option></select>
+                                    <input v-model="form.amount" placeholder="Betrag $"><input v-model="form.moneyReason" class="sp_wide" placeholder="Grund (Pflicht)">
+                                    <button v-if="can('moneyGive')" class="support_emergency_btn_green" @click="act('moneyGive', { kind: form.kind, amount: form.amount, reason: form.moneyReason })">Geben</button>
+                                    <button v-if="can('moneyTake')" class="support_emergency_btn_red" @click="act('moneyTake', { kind: form.kind, amount: form.amount, reason: form.moneyReason })">Nehmen</button>
+                                </div>
+                                <div v-if="can('warn')" class="sp_form">
+                                    <label>Verwarnen</label>
+                                    <input v-model="form.warnReason" class="sp_wide" placeholder="Grund">
+                                    <button class="support_emergency_btn_yellow" @click="act('warn', { reason: form.warnReason })">Verwarnen</button>
+                                </div>
+                            </div>
+
+                            <div v-if="detail" class="sp_lists">
+                                <div class="sp_list">
+                                    <div class="sp_list_title">Verwarnungen ({{ detail.warns.filter(w => !w.revoked).length }} aktiv)</div>
+                                    <div v-if="!detail.warns.length" class="sp_empty">keine</div>
+                                    <div v-for="w in detail.warns" :key="w.id" class="sp_entry" :class="{ sp_revoked: w.revoked }">#{{ w.id }} · {{ w.created }} · {{ w.admin }}: {{ w.reason }}</div>
+                                </div>
+                                <div class="sp_list">
+                                    <div class="sp_list_title">Letzte Admin-Aktionen</div>
+                                    <div v-if="!detail.adminLog.length" class="sp_empty">keine</div>
+                                    <div v-for="(l, k) in detail.adminLog" :key="k" class="sp_entry">{{ l.time }} · {{ l.type }}: {{ l.text }}</div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -271,6 +336,8 @@
                 showBanModal: false,
                 kickReason: '',
                 banReason: '',
+                detail: null,
+                form: { x: '', y: '', z: '', minutes: '', jailReason: '', count: '', cpReason: '', kind: 'hand', amount: '', moneyReason: '', warnReason: '' },
             }
         },
         computed: {
@@ -312,6 +379,10 @@
                 if(window == "team"){
                     this.team = JSON.parse(val);
                 }
+                if(window == "playerDetail"){
+                    const d = JSON.parse(val);
+                    if (this.selectedPlayer && this.selectedPlayer.accName === d.account) this.detail = d;
+                }
             },
             acceptTicket: function (val) {
                 mp.trigger("laptop_support_acceptTicket", val)
@@ -336,11 +407,26 @@
             },
             openAdminPanel: function (player) {
                 this.selectedPlayer = player;
+                this.detail = null;
                 this.showAdminPanelModal = true;
+                mp.trigger("laptop_support_player_open", player.accName);
             },
             closeAdminPanel: function () {
                 this.showAdminPanelModal = false;
                 this.selectedPlayer = null;
+                this.detail = null;
+            },
+            /** Aktion im Fenster erlaubt? (Server prüft erneut) */
+            can: function (action) {
+                return !!(this.detail && this.detail.actions[action]);
+            },
+            act: function (action, params) {
+                if (!this.selectedPlayer) return;
+                mp.trigger("laptop_support_player_action", this.selectedPlayer.accName, action, JSON.stringify(params || {}));
+            },
+            confirmRecreate: function () {
+                if (!this.selectedPlayer) return;
+                this.act('recreate', {});
             },
             handleTeleportPlayer: function () {
                 if (this.selectedPlayer) {
@@ -406,4 +492,23 @@
 </script>
 
 <style scoped src="../../../style/laptop_support.css"></style>
+<style scoped>
+    .sp_detail { margin-bottom: 12px; }
+    .sp_facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; font-size: 13px; }
+    .sp_facts span { display: inline-block; min-width: 78px; opacity: 0.6; }
+    .sp_bad { color: #ff6b6b; margin-right: 6px; }
+    .sp_ok { color: #6bd68a; margin-right: 6px; }
+    .sp_loading, .sp_empty { opacity: 0.6; font-size: 13px; padding: 6px 0; }
+    .sp_forms { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .sp_form { display: flex; align-items: center; gap: 6px; }
+    .sp_form label { min-width: 170px; font-size: 13px; opacity: 0.8; }
+    .sp_form input, .sp_form select { width: 90px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); color: inherit; border-radius: 4px; padding: 4px 6px; }
+    .sp_form select option { background: #1b1e25; }
+    .sp_form .sp_wide { flex: 1; width: auto; }
+    .sp_lists { margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .sp_list { max-height: 160px; overflow: auto; font-size: 12px; }
+    .sp_list_title { font-weight: 600; margin-bottom: 4px; }
+    .sp_entry { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .sp_revoked { opacity: 0.45; text-decoration: line-through; }
+</style>
 <style scoped src="../../../style/scrollbar_laptop.css"></style>

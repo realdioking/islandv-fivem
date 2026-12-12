@@ -54,6 +54,7 @@ import { registerLaptopKennzeichen } from './laptop/kennzeichen';
 import { registerLaptopRundmeldung } from './laptop/rundmeldung';
 import { registerLaptopEmail } from './laptop/email';
 import { registerLaptopSupport } from './laptop/support';
+import { registerSupportPlayerWindow } from './laptop/support-player';
 import { registerLaptopGifts } from './laptop/gifts';
 import { registerRedeem } from './economy/redeem';
 import { registerBoombox } from './world/boombox';
@@ -168,6 +169,7 @@ export function registerSystems(): void {
   registerLaptopRundmeldung();
   registerLaptopEmail();
   registerLaptopSupport();
+  registerSupportPlayerWindow();
   registerLaptopGifts();
   registerRedeem();
   // WRL-06

@@ -6,6 +6,7 @@ import { rpName } from '../../character/lookup';
 import {
   CheckpointPrison,
   fullName,
+  type JailTarget,
   releaseFromAdminJail,
   releaseFromCheckpointPrison,
   resolveJailTarget,
@@ -15,12 +16,14 @@ import {
 import { logAdmin } from '../log';
 import { can, defineRights } from '../../core/rights';
 
-const R = defineRights('Knast', {
+export const JAIL_RIGHTS = defineRights('Knast', {
   ajail: { label: '/ajail – Spieler in den Admin-Knast stecken', minRank: 4 },
   uajail: { label: '/uajail – Spieler aus dem Admin-Knast holen', minRank: 4 },
   cpjail: { label: '/cpjail – Spieler ins Checkpoint-Prison stecken', minRank: 4 },
   ucpjail: { label: '/ucpjail – Spieler aus dem Checkpoint-Prison holen', minRank: 4 },
 });
+
+const R = JAIL_RIGHTS;
 
 /** ADM-01 – /ajail, /uajail, /cpjail, /ucpjail (ChatEvent.cs). Logik in `admin/jail.ts`. */
 
@@ -40,16 +43,9 @@ export function registerJailCommands(): void {
     const minutes = tryInt(accountMode ? check[2] : check[3]);
     if (minutes === null || minutes <= 0) return notify(p, 'red', 'Fehler', 'Die Zeit muss eine positive Zahl sein!');
     const reason = reasonFrom(words, accountMode ? 3 : 4);
-    const admin = characterOf(p);
-    if (!admin) return;
     const target = await resolveJailTarget(accountMode, words[1]!, words[2] ?? '');
     if (!target || target.accountId <= 0) return notify(p, 'red', 'Fehler', NOT_FOUND);
-
-    await sendToAdminJail(target, minutes, reason);
-    if (!target.online) notify(p, 'green', 'Admin Knast', `${target.displayName} wurde für ${minutes} Minuten Admin-gejailt (Offline). Beim nächsten Login spawnt er im Jail.`);
-    notify(p, 'green', 'Admin Knast', `${target.displayName} wurde für ${minutes} Minuten in den Admin Knast geschickt!`);
-    announceAll('Administration', `${rpName(admin)} hat ${target.displayName} für ${minutes} Minuten ins Adminjail gesteckt! Grund: ${reason}`, '773f3f', 20);
-    logAdmin(p, 'AdminJail', `${fullName(admin)} hat ${target.displayName} für ${minutes} Minuten in den Admin Knast geschickt. Grund: ${reason}`, true);
+    await adminJailAction(p, target, minutes, reason);
   });
 
   // /uajail [Vorname] [Nachname] ODER [Accountname] (Level 4+)
@@ -76,19 +72,9 @@ export function registerJailCommands(): void {
     const count = tryInt(accountMode ? check[2] : check[3]);
     if (count === null || count < 1 || count > max) return notify(p, 'red', 'Fehler', `Ungültige Checkpoint-Anzahl (1-${max})!`);
     const reason = reasonFrom(words, accountMode ? 3 : 4);
-    const admin = characterOf(p);
-    if (!admin) return;
     const target = await resolveJailTarget(accountMode, words[1]!, words[2] ?? '');
     if (!target) return notify(p, 'red', 'Fehler', NOT_FOUND);
-    if (target.online && (target.online.adminJail || target.online.cpjail)) return notify(p, 'red', 'Fehler', 'Der Spieler ist bereits im Admin- oder Checkpoint-Jail!');
-    if (target.accountId <= 0) return notify(p, 'red', 'Fehler', NOT_FOUND);
-
-    await sendToCheckpointPrison(target, count, reason);
-    const adminName = rpName(admin);
-    if (!target.online) notify(p, 'green', 'Checkpoint Prison', `${target.displayName} wurde für ${count} Checkpoints in das Checkpoint Prison geschickt (Offline). Beim nächsten Login spawnt er dort.`);
-    notify(p, 'green', 'Checkpoint Prison', `${target.displayName} wurde von ${adminName} in das Checkpoint Prison geschickt (${count} Checkpoints)!`);
-    announceAll('Administration', `${adminName} hat ${target.displayName} für ${count} Checkpoints in das Checkpoint Prison geschickt! Grund: ${reason}`, '773f3f', 20);
-    logAdmin(p, 'CPJail', `${fullName(admin)} hat ${target.displayName} für ${count} Checkpoints in das Checkpoint Prison geschickt. Grund: ${reason}`, true);
+    await checkpointJailAction(p, target, count, reason);
   });
 
   // /ucpjail [Vorname] [Nachname] ODER [Accountname] (Level 4+)
@@ -104,4 +90,32 @@ export function registerJailCommands(): void {
     const admin = characterOf(p);
     if (admin) logAdmin(p, 'UnCPJail', `${fullName(admin)} hat ${target.displayName} aus der Checkpoint Prison entlassen.`, true);
   });
+}
+
+/** Admin-Knast (Rechte prüft der Aufrufer). Gemeinsam für /ajail und das Spielerfenster im Support-Laptop. */
+export async function adminJailAction(p: IvPlayer, target: JailTarget, minutes: number, reason: string): Promise<void> {
+  const admin = characterOf(p);
+  if (!admin) return;
+  await sendToAdminJail(target, minutes, reason);
+  if (!target.online) notify(p, 'green', 'Admin Knast', `${target.displayName} wurde für ${minutes} Minuten Admin-gejailt (Offline). Beim nächsten Login spawnt er im Jail.`);
+  notify(p, 'green', 'Admin Knast', `${target.displayName} wurde für ${minutes} Minuten in den Admin Knast geschickt!`);
+  announceAll('Administration', `${rpName(admin)} hat ${target.displayName} für ${minutes} Minuten ins Adminjail gesteckt! Grund: ${reason}`, '773f3f', 20);
+  logAdmin(p, 'AdminJail', `${fullName(admin)} hat ${target.displayName} für ${minutes} Minuten in den Admin Knast geschickt. Grund: ${reason}`, true, { targetAccount: target.accountId });
+}
+
+/** Checkpoint-Prison (Rechte prüft der Aufrufer). Liefert Fehlertext oder null. */
+export async function checkpointJailAction(p: IvPlayer, target: JailTarget, count: number, reason: string): Promise<string | null> {
+  const admin = characterOf(p);
+  if (!admin) return 'Kein Charakter';
+  const max = CheckpointPrison.checkpointPositions.length;
+  if (!Number.isInteger(count) || count < 1 || count > max) return notify(p, 'red', 'Fehler', `Ungültige Checkpoint-Anzahl (1-${max})!`), 'Anzahl';
+  if (target.online && (target.online.adminJail || target.online.cpjail)) return notify(p, 'red', 'Fehler', 'Der Spieler ist bereits im Admin- oder Checkpoint-Jail!'), 'bereits';
+  if (target.accountId <= 0) return notify(p, 'red', 'Fehler', NOT_FOUND), 'nicht gefunden';
+  await sendToCheckpointPrison(target, count, reason);
+  const adminName = rpName(admin);
+  if (!target.online) notify(p, 'green', 'Checkpoint Prison', `${target.displayName} wurde für ${count} Checkpoints in das Checkpoint Prison geschickt (Offline). Beim nächsten Login spawnt er dort.`);
+  notify(p, 'green', 'Checkpoint Prison', `${target.displayName} wurde von ${adminName} in das Checkpoint Prison geschickt (${count} Checkpoints)!`);
+  announceAll('Administration', `${adminName} hat ${target.displayName} für ${count} Checkpoints in das Checkpoint Prison geschickt! Grund: ${reason}`, '773f3f', 20);
+  logAdmin(p, 'CPJail', `${fullName(admin)} hat ${target.displayName} für ${count} Checkpoints in das Checkpoint Prison geschickt. Grund: ${reason}`, true, { targetAccount: target.accountId });
+  return null;
 }

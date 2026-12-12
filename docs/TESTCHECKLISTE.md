@@ -57,6 +57,12 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Neuer Charakter und Schönheitsklinik funktionieren wie bisher (Regler schnell ziehen, danach stimmt das Aussehen)
 - [ ] Friseur: Farbe/Frisur wählen und bezahlen – gekauft wird genau die zuletzt gewählte Auswahl
 
+## Support-Laptop Spielerfenster
+- [ ] Spielerliste → Adminpanel zeigt Daten, Verwarnungen, letzte Admin-Aktionen
+- [ ] Rang 3: nur Teleport/Kick/Verwarnen/Chat sichtbar; Rang 7: alles
+- [ ] Geld geben/nehmen (Bar/Bank) mit Grund, Spieler bekommt Hinweis, Admin-Log mit Vorher/Nachher
+- [ ] Teleport an Koordinaten, Admin-Knast, CP-Prison, Charakter neu erstellen aus dem Fenster
+
 ## Geld ohne Nachkomma
 - [ ] Startlog: „Backup vor Datenänderung: …_vor-migration.sql“ und V019 angewendet; Datei liegt im Backup-Ordner
 - [ ] HUD, Inventar, Geldautomat, Handy-Banking, Fraktionsbank zeigen ganze Dollar mit Tausenderpunkt

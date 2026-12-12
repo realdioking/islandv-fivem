@@ -3,11 +3,12 @@ import { orderRecreate, restoreAppearanceBackup } from '../../character/creator'
 import { command } from '../../chat/registry';
 import { db } from '../../core/db';
 import { notify } from '../../core/notify';
-import { fullName, resolveJailTarget } from '../jail';
+import { fullName, resolveJailTarget, type JailTarget } from '../jail';
+import type { IvPlayer } from '../../core/player';
 import { logAdmin } from '../log';
 import { can, defineRights } from '../../core/rights';
 
-const R = defineRights('Charakter', {
+export const APPEARANCE_RIGHTS = defineRights('Charakter', {
   recreatechar: { label: '/recreatechar – Spieler zur Neuerstellung des Aussehens schicken', minRank: 4 },
   restorechar: { label: '/restorechar – gesichertes Aussehen wiederherstellen', minRank: 6 },
 });
@@ -18,7 +19,18 @@ const R = defineRights('Charakter', {
  * - /recreatechar (Level 4+): Neuerstellung anordnen (nur online; Aussehen wird vorher gesichert)
  * - /restorechar (Level 6+): Aussehen aus der Sicherung vor der letzten Neuerstellung zurückholen
  */
+const R = APPEARANCE_RIGHTS;
 const NO_RIGHTS = 'Du hast keine Berechtigung für diesen Befehl!';
+
+/** Neuerstellung anordnen (Rechte prüft der Aufrufer) – /recreatechar und Support-Laptop */
+export async function recreateAction(p: IvPlayer, target: JailTarget): Promise<void> {
+  if (!target.online) return notify(p, 'red', 'Fehler', 'Der Spieler muss online sein!');
+  const error = await orderRecreate(target.online);
+  if (error) return notify(p, 'red', 'Fehler', error);
+  notify(p, 'green', 'Charakter', `${target.displayName} erstellt jetzt das Aussehen neu. Das alte Aussehen ist gesichert (/restorechar).`);
+  const admin = characterOf(p);
+  logAdmin(p, 'Charakter neu erstellen', `${admin ? fullName(admin) : p.accountName ?? ''} hat bei ${target.displayName} (Acc ${target.accountId}) die Neuerstellung des Aussehens angeordnet.`, true, { targetAccount: target.accountId });
+}
 
 export function registerAppearanceCommands(): void {
   command('/recreatechar', async ({ p, words, check }) => {
@@ -26,11 +38,7 @@ export function registerAppearanceCommands(): void {
     if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /recreatechar [Vorname] [Nachname] ODER /recreatechar [Accountname]');
     const target = await resolveJailTarget(check.length === 2, words[1]!, words[2] ?? '');
     if (!target?.online) return notify(p, 'red', 'Fehler', 'Der Spieler muss online sein!');
-    const error = await orderRecreate(target.online);
-    if (error) return notify(p, 'red', 'Fehler', error);
-    notify(p, 'green', 'Charakter', `${target.displayName} erstellt jetzt das Aussehen neu. Das alte Aussehen ist gesichert (/restorechar).`);
-    const admin = characterOf(p);
-    logAdmin(p, 'Charakter neu erstellen', `${admin ? fullName(admin) : p.accountName ?? ''} hat bei ${target.displayName} (Acc ${target.accountId}) die Neuerstellung des Aussehens angeordnet.`, true);
+    await recreateAction(p, target);
   });
 
   command('/restorechar', async ({ p, words, check }) => {
