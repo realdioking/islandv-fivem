@@ -21,15 +21,14 @@ const SCAN_KEY = 33;
 const SCAN_DURATION_MS = 10_000;
 const SPOTLIGHT_SYNC_MS = 100;
 /**
- * Suchscheinwerfer (Betreiberwunsch 12.12.2026, Bestand: feste Werte 55/10/1/9/2): Reichweite endet kurz hinter dem Ziel,
- * der Kegel wird mit der Entfernung enger, sodass der Lichtfleck am Ziel etwa gleich groß bleibt (Radius SPOT_SPOT_M).
+ * Suchscheinwerfer (Betreiberwunsch 12.12.2026, Bestand: feste Werte 55/10/1/9/2): Reichweite fest 200, der Kegel wird mit der Entfernung enger, sodass der Lichtfleck am Ziel etwa gleich groß bleibt (Radius SPOT_SPOT_M).
  */
 const SPOT_SPOT_M = 2.5;
-const SPOT_BEYOND_M = 15;
+const SPOT_DISTANCE = 200;
 export function spotParams(len: number): { distance: number; brightness: number; hardness: number; radius: number; falloff: number } {
   const l = Math.max(1, len);
   const angle = (Math.atan(SPOT_SPOT_M / l) * 180) / Math.PI;
-  return { distance: Math.min(600, l + SPOT_BEYOND_M), brightness: 10, hardness: 4, radius: Math.min(9, Math.max(0.6, angle)), falloff: 1 };
+  return { distance: SPOT_DISTANCE, brightness: 10, hardness: 4, radius: Math.min(9, Math.max(0.6, angle)), falloff: 1 };
 }
 
 type Target = { type: 'vehicle' | 'player'; entity: number; serverId?: number };
