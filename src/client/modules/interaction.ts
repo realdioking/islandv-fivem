@@ -114,10 +114,14 @@ function lookAtEntity(): number {
 }
 
 let menuOpen = false;
+let animMenu = false;
+/** N-Animationsmenü offen: Laufen bleibt erlaubt (Betreiberwunsch 12.12.2026, modules/controls.ts) */
+export const animMenuOpen = (): boolean => menuOpen && animMenu;
 /** Befehl ohne Ziel: Innenmenü im Fahrzeug und N-Menü (Bestand: callRemote(menuCommand)) */
 let menuInVehicle = false;
 function closeMenu(): void {
   menuOpen = false;
+  animMenu = false;
   windows.window = '';
   callComponent('XMenu', 'dismiss', [], true);
   SetNuiFocusKeepInput(false);
@@ -184,6 +188,7 @@ function openAnimMenu(): void {
   player.menuCommand = '';
   if (windows.window !== '' || menuOpen) return;
   showMenu(animMenuItems(slotTitles()), true);
+  animMenu = true;
 }
 
 function releaseMenu(): void {

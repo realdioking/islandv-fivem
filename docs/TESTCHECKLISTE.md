@@ -53,13 +53,14 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] Admin öffnet Tablet ohne Tablet-Item: keine Tablet-Animation; mit Item wie bisher
 - [ ] HUD oben rechts (Design Neu): Geld, Funk, Sprachreichweite, Datum/Uhrzeit, Essen/Trinken/Training mit Balken; Design Alt unverändert
 - [ ] HUD liegt hinter offenen Fenstern (z. B. Animationen)
-- [ ] Sprachreichweite wechseln (Flüstern/Normal/Schreien/Megafon): Kreis am Boden um den Charakter zeigt ca. 3 s die Reichweite (2/8/22/40 m), folgt beim Laufen, blendet weich aus; nach dem Einloggen kein Kreis
+- [ ] Sprachreichweite wechseln (Flüstern/Normal/Schreien/Megafon): Kreis am Boden um den Charakter zeigt ca. 3 s die Reichweite (3/9/27/54 m), folgt beim Laufen, blendet weich aus; nach dem Einloggen kein Kreis
 - [ ] Benachrichtigungen: Erfolg grün, Fehler rot, Info gelb; Ankündigungen im neuen Design; Staats-Rundmeldung blau
 - [ ] `/announce Test` rot, `/announce Test blue` blau (Text ohne „blue“)
 
 ### Laufen mit offenen Fenstern
 - [ ] Kleidung an-/ausziehen (Inventar): man kann dabei laufen; Schuhe ausziehen färbt nur „Schuhe“, „Weste“ ändert sich erst beim eigenen Klick
 - [ ] F6 blendet den Mauszeiger ein und mit F6 wieder aus (auch ohne offenes Fenster und mit Handy/Tablet)
+- [ ] Animationsmenü (N gehalten): laufen geht weiter
 - [ ] Handy (F2), Tablet (F3), Funk (F4), Animationen (F5) offen: laufen und sprinten geht; Maus bewegt nur den Zeiger, kein Schießen/Zielen/Springen
 - [ ] In ein Textfeld klicken: Figur bleibt stehen, Buchstaben landen nur im Feld; nach Klick daneben wieder laufen
 - [ ] F2/F3/F4/F5 schließt das jeweilige Fenster einmal, ohne es sofort wieder zu öffnen

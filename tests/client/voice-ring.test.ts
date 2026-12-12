@@ -22,12 +22,12 @@ describe('Sprachreichweiten-Kreis', () => {
     expect(V.onRangeChanged(8, 0)).toBe(false); // erster Wert nach dem Einloggen
     expect(V.onRangeChanged(8, 100)).toBe(false); // unverändert
     expect(ticks).toHaveLength(0);
-    expect(V.onRangeChanged(22, 1000)).toBe(true); // Schreien
+    expect(V.onRangeChanged(27, 1000)).toBe(true); // Schreien
     expect(ticks).toHaveLength(1);
     const until = 1000 + V.RANGE_RING_MS;
     expect(V.ringAlpha(1000, until)).toBe(110);
     expect(V.ringAlpha(until - 400, until)).toBeLessThan(110);
     expect(V.ringAlpha(until, until)).toBe(0);
-    expect(V.rangeOf('Schreien')).toBe(22);
+    expect(V.rangeOf('Schreien')).toBe(27);
   });
 });

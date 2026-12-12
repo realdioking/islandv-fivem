@@ -1,5 +1,6 @@
 import { walkingWithWindow, windows } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
+import { animMenuOpen } from './interaction';
 
 /**
  * Steuerungssperre und Unsichtbarkeit aus dem render-Tick von module/player/index.js (ab Zeile 840).
@@ -16,7 +17,7 @@ function lockControls(): void {
   const p = player;
   // Handy/Tablet/Funk ohne aktives Textfeld: zu Fuß laufen erlaubt (Betreiberwunsch 12.12.2026); Springen, Einsteigen,
   // Zielen/Angriff und Fahrzeugsteuerung bleiben gesperrt. Andere Sperren (Tod, Fesseln, Arbeit …) gelten weiter.
-  if (walkingWithWindow() && !(p.dead || p.jobfreeze || p.cuffed || p.smgKnockdown || p.working || p.afreeze || p.freeze || p.shopfreeze || p.training)) {
+  if ((walkingWithWindow() || animMenuOpen()) && !(p.dead || p.jobfreeze || p.cuffed || p.smgKnockdown || p.working || p.afreeze || p.freeze || p.shopfreeze || p.training)) {
     off(0, 22, 23, 25, 47, 49, 140, 141, 142, 263);
     off(2, 75, 141);
     off(0, 71, 63, 72, 64);

@@ -22,7 +22,7 @@ const R = defineRights('Funk', {
  * (Betreiberentscheidung). Quellen: RemoteEvent/Funk/FunkEvent.cs, Keypress/PressF4Event.cs, Bridge/YacaVoiceServer.cs,
  * module/teamspeak/index.js, module/window/funk/index.js.
  *
- * - Reichweite (Taste Y, SharedData voiceRange): Flüstern 2 m, Normal 8 m, Schreien 22 m, Megafon 40 m (Client).
+ * - Reichweite (Taste Y, SharedData voiceRange): Flüstern 3 m, Normal 9 m, Schreien 27 m, Megafon 54 m (Client, seit 12.12.2026; Bestand 2/8/22/40).
  * - Tote und /spy-Admins sind stumm (Bestand: Client hörte sie nicht; jetzt serverseitig MumbleSetPlayerMuted bzw.
  *   Client-Lautstärke 0).
  * - Funk (Item 22, F4): Kanal betreten (Push-to-Talk oder Dauerbetrieb), Pfeil runter spricht, Piepton an den Kanal.

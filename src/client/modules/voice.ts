@@ -5,7 +5,7 @@ import { localPlayer as player } from '../core/player-state';
 
 /**
  * PLY-09 Client: Sprachchat über FiveM-Mumble (Ersatz für module/teamspeak/index.js und YaCA).
- * - Nähe: Reichweite nach eigenem voiceRange (Flüstern 2, Normal 8, Schreien 22, Megafon 40 m – Bestand syncVoice).
+ * - Nähe: Reichweite nach eigenem voiceRange (Flüstern 3, Normal 9, Schreien 27, Megafon 54 m; Bestand syncVoice: 2/8/22/40).
  *   Gesendet wird per Sprachziel an alle Spieler innerhalb der eigenen Reichweite (Mumble positioniert den Ton 3D).
  * - Funk: Während man sendet (Dauerbetrieb oder Push-to-Talk gedrückt), gehen die Kanalmitglieder mit ins Ziel;
  *   Sendende im eigenen Kanal werden unabhängig von der Entfernung in voller Lautstärke gehört (voice_radio vom Server).
@@ -14,7 +14,8 @@ import { localPlayer as player } from '../core/player-state';
  * Nicht übernommen: TeamSpeak-Radiosender (radio_setRadioName/Musikbots) und der feste Raum „IV111L111S111“
  * (laut Bestand „NUR BIS 2021“) – beides hing am TeamSpeak-Server.
  */
-export const RANGE: Record<string, number> = { Flüstern: 2, Normal: 8, Schreien: 22, Megafon: 40 };
+// Betreiberwunsch 12.12.2026 (Bestand: 2 / 8 / 22 / 40 m)
+export const RANGE: Record<string, number> = { Flüstern: 3, Normal: 9, Schreien: 27, Megafon: 54 };
 const TARGET = 1;
 
 let radio: { members: number[]; talking: number[] } = { members: [], talking: [] };
