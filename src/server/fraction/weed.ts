@@ -102,7 +102,11 @@ function despawn(pl: Plant): void {
   pl.obj = 0;
 }
 
-/** Bestand: neu 2/9 Chance auf 2–3, sonst 1; beim Laden 1/9 Chance auf 2 */
+/**
+ * Bestand: neu 2/9 Chance auf 2–3, sonst 1; beim Laden 1/9 Chance auf 2.
+ * Port (OPEN-D3, Betreiber 12.12.2026): die Menge wird beim Pflanzen gespeichert und beim Laden übernommen; die
+ * Lade-Variante (fresh = false) wird nicht mehr verwendet und bleibt nur zum Vergleich mit dem Bestand.
+ */
 export function rollYield(fresh: boolean, random: () => number = Math.random): number {
   const r = 1 + Math.floor(random() * 9); // Next(1, 10)
   if (fresh) return r >= 8 ? 2 + Math.floor(random() * 2) : 1;
@@ -112,10 +116,16 @@ export function rollYield(fresh: boolean, random: () => number = Math.random): n
 export async function loadWeed(q: Queryable = db(), random: () => number = Math.random): Promise<void> {
   for (const pl of plants.values()) despawn(pl);
   plants.clear();
-  const rows = await q.query('SELECT `id`, `accID`, `characterID`, `x`, `y`, `z`, `restTime`, `maxTime`, `destroyTime` FROM `weed_plant`');
+  const rows = await q.query('SELECT `id`, `accID`, `characterID`, `x`, `y`, `z`, `restTime`, `maxTime`, `destroyTime`, `giveAmountMax` FROM `weed_plant`');
   for (const r of rows) {
     const restTime = Number(r.restTime);
     const maxTime = Number(r.maxTime);
+    // OPEN-D3 (V032): gespeicherte Erntemenge übernehmen. Pflanzen von vor V032 haben keinen Wert → einmal wie beim
+    // Pflanzen würfeln und speichern, danach bleibt die Menge über Neustarts gleich.
+    const stored = Number(r.giveAmountMax);
+    const missing = !(Number.isInteger(stored) && stored >= 1 && stored <= 3);
+    const giveAmountMax = missing ? rollYield(true, random) : stored;
+    if (missing) await q.execute('UPDATE `weed_plant` SET `giveAmountMax` = ? WHERE `id` = ?', [giveAmountMax, Number(r.id)]);
     const pl: Plant = {
       id: Number(r.id),
       accId: Number(r.accID),
@@ -126,7 +136,7 @@ export async function loadWeed(q: Queryable = db(), random: () => number = Math.
       restTime,
       maxTime,
       destroyTime: Number(r.destroyTime),
-      giveAmountMax: rollYield(false, random),
+      giveAmountMax,
       evolution: stageOf(restTime, maxTime),
       collected: false,
       obj: 0,
@@ -189,9 +199,10 @@ export function plantLimit(c: Character, pos: Vec3): number | null {
 
 async function createPlant(c: Character, pos: Vec3): Promise<Plant> {
   const grow = GROW_SECONDS();
+  const giveAmountMax = rollYield(true);
   const res = await db().execute(
-    'INSERT INTO `weed_plant` (`accID`, `characterID`, `x`, `y`, `z`, `restTime`, `maxTime`, `destroyTime`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [c.accountId, c.characterId, round5(pos.x), round5(pos.y), round5(pos.z), grow, grow, ROT_SECONDS],
+    'INSERT INTO `weed_plant` (`accID`, `characterID`, `x`, `y`, `z`, `restTime`, `maxTime`, `destroyTime`, `giveAmountMax`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [c.accountId, c.characterId, round5(pos.x), round5(pos.y), round5(pos.z), grow, grow, ROT_SECONDS, giveAmountMax],
   );
   const pl: Plant = {
     id: res.insertId,
@@ -203,7 +214,7 @@ async function createPlant(c: Character, pos: Vec3): Promise<Plant> {
     restTime: grow,
     maxTime: grow,
     destroyTime: ROT_SECONDS,
-    giveAmountMax: rollYield(true),
+    giveAmountMax,
     evolution: 1,
     collected: false,
     obj: 0,

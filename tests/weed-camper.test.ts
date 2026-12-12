@@ -49,12 +49,13 @@ vi.mock('../src/server/core/timers', () => ({ every: () => undefined, after: () 
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let insertId = 500;
+const loadUpdates: { sql: string; params: readonly SqlParam[] }[] = [];
 const fakeDb: Queryable = {
   async query<T extends Row = Row>(sql: string): Promise<T[]> {
     if (sql.includes('FROM `weed_plant`'))
       return [
-        { id: 7, accID: 10, characterID: 100, x: 50, y: 0, z: 1, restTime: 0, maxTime: 28800, destroyTime: 600 },
-        { id: 8, accID: 10, characterID: 100, x: 60, y: 0, z: 1, restTime: 9000, maxTime: 28800, destroyTime: 86400 },
+        { id: 7, accID: 10, characterID: 100, x: 50, y: 0, z: 1, restTime: 0, maxTime: 28800, destroyTime: 600, giveAmountMax: 3 },
+        { id: 8, accID: 10, characterID: 100, x: 60, y: 0, z: 1, restTime: 9000, maxTime: 28800, destroyTime: 86400, giveAmountMax: null },
       ] as unknown as T[];
     return [];
   },
@@ -100,6 +101,7 @@ beforeAll(async () => {
   use = await import('../src/server/inventory/use/registry');
   slots = await import('../src/server/inventory/slots');
   await W.loadWeed(fakeDb, () => 0);
+  loadUpdates.push(...executed.filter((e) => e.sql.includes('giveAmountMax')));
   W.registerWeed();
   K.registerCamper();
   const chars = await import('../src/server/character/character');
@@ -145,6 +147,11 @@ describe('Weed laden und wachsen', () => {
     expect(W.rollYield(true, () => 0.9)).toBe(3); // Next(1,10)=9 → Next(2,4)
     expect(W.rollYield(false, () => 0.8)).toBe(2); // Next(1,10)=8
   });
+  it('V032: gespeicherte Erntemenge wird übernommen, fehlende einmal gewürfelt und gespeichert (OPEN-D3)', () => {
+    expect(W.plantById(7)!.giveAmountMax).toBe(3);
+    expect(W.plantById(8)!.giveAmountMax).toBe(1); // random 0 → Next(1,10)=1 → 1
+    expect(loadUpdates).toEqual([{ sql: 'UPDATE `weed_plant` SET `giveAmountMax` = ? WHERE `id` = ?', params: [1, 8] }]);
+  });
   it('Wachstum speichert per ID, Modell nur beim Stufenwechsel neu (BUG-90/91), Geruch für SAPD/FIB in 20 m', async () => {
     coords.set(3, [62, 0, 1]);
     coords.set(4, [500, 0, 0]);
@@ -179,7 +186,8 @@ describe('Pflanzen (Item 6)', () => {
     await vi.advanceTimersByTimeAsync(15000);
     expect(gang.inv.getItemAmount(6)).toBe(1);
     const ins = executed.find((e) => e.sql.startsWith('INSERT INTO `weed_plant`'))!;
-    expect(ins.params).toEqual([10, 100, 0, 0, 1, 28800, 28800, 86400]);
+    expect(ins.params.slice(0, 8)).toEqual([10, 100, 0, 0, 1, 28800, 28800, 86400]);
+    expect([1, 2, 3]).toContain(ins.params[8]); // V032: Erntemenge wird mitgespeichert
     expect(W.plantCountOf(100)).toBe(2);
     emitted.length = 0;
     coords.set(1, [1, 0, 1]);

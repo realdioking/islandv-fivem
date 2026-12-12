@@ -1,6 +1,8 @@
 import type { Migration } from '../core/migrations';
 import { ident } from '../core/migrations';
 import { v028 } from './v028-catalog';
+import { GAMEPLAY_DATA_MIGRATIONS } from './v032-gameplay-data';
+import { DB05_MIGRATIONS } from './v036-db05';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -858,4 +860,9 @@ const v031: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022, v023, v024, v025, v026, v027, v028, v029, v030, v031];
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022, v023, v024, v025, v026, v027, v028, v029, v030, v031,
+  // V032–V035, V039, V040: Spieldaten (Weed, Items 322–376, Szenarien, Händler, Fort Zancudo, Index Fraktionskasse)
+  ...GAMEPLAY_DATA_MIGRATIONS,
+  // V036–V038: DB-05 Primärschlüssel, utf8mb4, 0000-00-00
+  ...DB05_MIGRATIONS,
+];

@@ -65,7 +65,7 @@ describe('Migrationen', () => {
 
   it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
     const db = dumpLike();
-    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]);
+    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]);
     expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `character_easter_progress`"))).toBe(true);
     expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `character_christmas`"))).toBe(true);
     expect(db.tables.get('account')!.cols.has('password_v2')).toBe(true);
@@ -354,7 +354,7 @@ describe('V010 Schlüssel für Labor-Lager (BUG-95)', () => {
     expect(calls).toBe(1);
     expect(db.applied.has(19)).toBe(false);
     expect(db.executed.some((s) => s.includes('BIGINT'))).toBe(false);
-    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]);
+    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]);
     const money = db.executed.filter((s) => s.includes('moneyHand'));
     expect(money[0]).toBe('UPDATE `characters` SET `moneyHand` = ROUND(CAST(`moneyHand` AS DECIMAL(20,2))) WHERE `moneyHand` <> ROUND(`moneyHand`)');
     expect(money[1]).toBe('ALTER TABLE `characters` MODIFY COLUMN `moneyHand` BIGINT NOT NULL DEFAULT 2500');
@@ -363,5 +363,249 @@ describe('V010 Schlüssel für Labor-Lager (BUG-95)', () => {
     expect(db.executed.some((s) => /(vehiclePayment|farming_sell).*(BIGINT|ROUND)/.test(s))).toBe(false); // Sätze bleiben mit Cent
     // V021: Dreck-Preis nur vom alten Wert 5,40 auf 3,60 (Phase 3 Wirtschaft)
     expect(db.executed).toContain('UPDATE `farming_sell` SET `price` = 3.6 WHERE `itemID` = 104 AND `price` = 5.4');
+  });
+});
+
+/* ---------- V032–V040 (Runde 12.12.2026) ---------- */
+
+/** Kontext mit frei steuerbaren Abfrageantworten; protokolliert alle Änderungen */
+function scriptedCtx(answer: (sql: string, p: readonly SqlParam[]) => Row[], opts: { tables?: string[]; columns?: string[]; affected?: (sql: string) => number; failOn?: RegExp } = {}) {
+  const executed: { sql: string; p: readonly SqlParam[] }[] = [];
+  const logs: string[] = [];
+  const db: Queryable = {
+    async query<T extends Row = Row>(sql: string, p: readonly SqlParam[] = []): Promise<T[]> {
+      return answer(sql, p) as T[];
+    },
+    async execute(sql: string, p: readonly SqlParam[] = []) {
+      if (opts.failOn?.test(sql)) throw new Error('simulierter Fehler');
+      executed.push({ sql, p });
+      return { affectedRows: opts.affected?.(sql) ?? 1, insertId: 0 };
+    },
+  };
+  const ctx = {
+    db,
+    allowStructural: false,
+    log: (m: string) => void logs.push(m),
+    tableExists: async (t: string) => (opts.tables ? opts.tables.includes(t) : true),
+    columnExists: async (t: string, c: string) => (opts.columns ? opts.columns.includes(`${t}.${c}`) : true),
+    rowCount: async () => 0,
+    addColumnIfMissing: async (t: string, c: string, d: string) => {
+      if (opts.columns?.includes(`${t}.${c}`)) return false;
+      executed.push({ sql: `ADD ${t}.${c} ${d}`, p: [] });
+      return true;
+    },
+  };
+  return { ctx, executed, logs };
+}
+const mig = (v: number) => MIGRATIONS.find((m) => m.version === v)!;
+
+describe('V032 Weed-Erntemenge (OPEN-D3)', () => {
+  it('legt die Spalte nur an, wenn sie fehlt', async () => {
+    const a = scriptedCtx(() => [], { columns: [] });
+    await mig(32).up(a.ctx);
+    expect(a.executed.map((e) => e.sql)).toEqual([expect.stringMatching(/^ADD weed_plant\.giveAmountMax TINYINT UNSIGNED NULL DEFAULT NULL/)]);
+    const b = scriptedCtx(() => [], { columns: ['weed_plant.giveAmountMax'] });
+    await mig(32).up(b.ctx);
+    expect(b.executed).toEqual([]);
+  });
+});
+
+describe('V033 Items 322–376 (DB-11)', async () => {
+  const { MISSING_ITEMS, ITEM_INSERT_SQL } = await import('../src/server/migrations/v032-gameplay-data');
+  const { WEAPON_NAMES } = await import('../src/server/weapons/hashes');
+  const { PACK_STATE } = await import('../src/server/weapons/pack');
+  it('fügt nur per INSERT IGNORE ein (überschreibt nie), IDs im Bereich und eindeutig', async () => {
+    const a = scriptedCtx(() => []);
+    await mig(33).up(a.ctx);
+    expect(a.executed).toHaveLength(MISSING_ITEMS.length);
+    expect(a.executed.every((e) => e.sql === ITEM_INSERT_SQL && e.sql.startsWith('INSERT IGNORE'))).toBe(true);
+    const ids = MISSING_ITEMS.map((i) => i.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.every((id) => id >= 322 && id <= 376)).toBe(true);
+    for (const unused of [353, 358, 359, 360, 361, 364, 367, 369, 370]) expect(ids).not.toContain(unused);
+    expect(MISSING_ITEMS.every((i) => i.name.length <= 64 && i.image.length <= 128)).toBe(true);
+  });
+  it('jede Staatswaffe/-munition aus pack.ts existiert, mit „Beamten“ (Dienst-Sperre), gültigem Waffennamen und Magazingröße', () => {
+    const byId = new Map(MISSING_ITEMS.map((i) => [i.id, i]));
+    for (const [weapon, e] of Object.entries(PACK_STATE)) {
+      const w = byId.get(e.item)!;
+      expect(w, `Waffe ${weapon}`).toBeDefined();
+      expect(w.type).toBe(3);
+      expect(w.v1).toBe(weapon);
+      expect(w.name).toContain('Beamten');
+      if (e.mag) {
+        const a = byId.get(e.mag.item)!;
+        expect(a.type).toBe(4);
+        expect(a.v1).toBe(weapon);
+        expect(Number(a.v2)).toBe(e.mag.size);
+        expect(a.name).toContain('Beamten');
+      }
+    }
+    for (const i of MISSING_ITEMS.filter((x) => x.type === 3 || x.type === 4)) expect(WEAPON_NAMES).toContain(i.v1);
+    expect(byId.get(365)!.name).toBe('Beamten Verbandskasten');
+    expect(byId.get(366)!.name).toBe('Beamten Reparaturkasten');
+    expect(byId.get(337)!.name).not.toContain('Beamten'); // zivil (Ankauf Waffenhändler)
+  });
+  it('ohne Tabelle nichts', async () => {
+    const a = scriptedCtx(() => [], { tables: [] });
+    await mig(33).up(a.ctx);
+    expect(a.executed).toEqual([]);
+  });
+});
+
+describe('V034 Szenarien (OPEN-D7)', async () => {
+  const { SZENARIO_DATA, SZENARIO_UPDATE_SQL, SZENARIO_FLAGS_SQL } = await import('../src/server/migrations/v032-gameplay-data');
+  it('füllt nur leere Felder und setzt Freigaben nur, solange beide 0 sind', async () => {
+    const a = scriptedCtx(() => []);
+    await mig(34).up(a.ctx);
+    expect(a.executed.map((e) => e.sql)).toEqual(SZENARIO_DATA.flatMap(() => [SZENARIO_UPDATE_SQL, SZENARIO_FLAGS_SQL]));
+    expect(SZENARIO_UPDATE_SQL).toMatch(/COALESCE\(NULLIF\(TRIM\(`locations_json`\), ''\), \?\)/);
+    expect(SZENARIO_FLAGS_SQL).toContain('`isBadfrak` = 0 AND `isZivi` = 0');
+    expect(mig(34).backupFirst).toBe(true);
+  });
+  it('Daten passen zum Lader (parseSzenario) und zu den Lager-Regeln', async () => {
+    const g = globalThis as Record<string, unknown>;
+    g.GetConvar ??= (_n: string, fb: string) => fb;
+    g.on ??= () => undefined;
+    g.onNet ??= () => undefined;
+    const sz = await import('../src/server/fraction/szenario');
+    const a = scriptedCtx(() => []);
+    await mig(34).up(a.ctx);
+    const used = new Set<number>([1, 7, 71, 72, 119, 120, 128, 129, 208, 228, 233, 315]); // live in item_list vorhanden
+    for (let i = 0; i < SZENARIO_DATA.length; i++) {
+      const d = SZENARIO_DATA[i]!;
+      const p = a.executed[i * 2]!.p;
+      const parsed = sz.parseSzenario({ id: d.id, name: p[0], min_online_json: p[1], storage_items_json: p[2], notify_fraction_ids: p[3], notify_message: p[4], locations_json: p[5], isBadfrak: d.isBadfrak, isZivi: d.isZivi });
+      expect(parsed.locations.filter((l) => l.type === 'trigger')).toHaveLength(parsed.storageConfig.length);
+      for (const l of parsed.locations) expect(l.storageIndex).toBeLessThan(parsed.storageConfig.length);
+      for (const list of parsed.storageConfig) for (const e of list) {
+        expect(used.has(e.itemId)).toBe(true);
+        expect(e.min).toBeLessThanOrEqual(e.max);
+      }
+      expect(parsed.notifyFractionIds).toEqual(expect.arrayContaining([2, 3]));
+      // Wer starten darf, muss das Lager auch öffnen können (szenario.ts RULES)
+      const starter = d.id === sz.SZ_HUMANLABS ? 31 : d.id === sz.SZ_STATEBANK ? 12 : 0;
+      expect(sz.fractionAllowed(parsed, starter)).toBe(true);
+      expect(sz.fractionAllowed(parsed, 2)).toBe(false);
+    }
+    expect(sz.fractionAllowed(sz.parseSzenario({ id: 3, isBadfrak: 0, isZivi: 1 }), 12)).toBe(false); // Flecca: nur Zivilisten (Lager ≤ 0)
+  });
+});
+
+describe('V035 Händler (OPEN-D5)', async () => {
+  const { DEALER_ORPHAN_SQL } = await import('../src/server/migrations/v032-gameplay-data');
+  const dealers = [
+    { id: 1, x: 10, y: 10, z: 1 },
+    { id: 3, x: 20, y: 20, z: 1 },
+    { id: 6, x: 20, y: 20, z: 1 },
+    { id: 7, x: 10, y: 10, z: 1 },
+  ];
+  const spots = [
+    { x: 10, y: 10, z: 1, r: 0 },
+    { x: 20, y: 20, z: 1, r: 0 },
+    { x: 30, y: 30, z: 1, r: 90 },
+    { x: 40, y: 40, z: 1, r: 180 },
+  ];
+  const answer = (sql: string) => (sql.includes('FROM `dealer_position`') ? spots : sql.includes('FROM `dealer`') ? dealers.map((d) => ({ ...d })) : []);
+  it('neutralisiert Händler ohne existierende Fraktion und trennt doppelte Plätze auf freie dealer_position', async () => {
+    const a = scriptedCtx(answer);
+    await mig(35).up(a.ctx);
+    expect(a.executed[0]!.sql).toBe(DEALER_ORPHAN_SQL);
+    const moves = a.executed.slice(1);
+    expect(moves.map((m) => m.p)).toEqual([
+      [30, 30, 1, 90, 6],
+      [40, 40, 1, 180, 7],
+    ]);
+    expect(a.executed.some((e) => /DELETE|DROP/i.test(e.sql))).toBe(false);
+  });
+  it('getrennte Händler bleiben unverändert (idempotent)', async () => {
+    const a = scriptedCtx((sql) => (sql.includes('FROM `dealer_position`') ? spots : sql.includes('FROM `dealer`') ? [dealers[0], dealers[1]] : []));
+    await mig(35).up(a.ctx);
+    expect(a.executed.map((e) => e.sql)).toEqual([DEALER_ORPHAN_SQL]);
+  });
+});
+
+describe('V036–V038 DB-05', async () => {
+  const db05 = await import('../src/server/migrations/v036-db05');
+  it('Primärschlüssel: eindeutiger NOT-NULL-Index → PK, id ohne Duplikate → PK, sonst neue id; Archivtabellen bleiben', async () => {
+    const answer = (sql: string, p: readonly SqlParam[]): Row[] => {
+      if (sql === db05.NO_PK_TABLES_SQL) return ['inv', 'logs', 'withid', 'dupid', 'backup_x', 'old_legacy', 'nullable_uk'].map((t) => ({ t }));
+      if (sql === db05.UNIQUE_INDEX_SQL) {
+        if (p[0] === 'inv') return [{ i: 'character_id', c: 'character_id', n: '' }, { i: 'character_id', c: 'item_ID', n: '' }];
+        if (p[0] === 'nullable_uk') return [{ i: 'character_item', c: 'characterid', n: 'YES' }];
+        return [];
+      }
+      if (sql === db05.ID_COLUMN_SQL) return p[0] === 'withid' || p[0] === 'dupid' ? [{ n: 'NO' }] : [];
+      if (sql.includes('COUNT(DISTINCT')) return [{ n: sql.includes('`dupid`') ? 3 : 0 }];
+      throw new Error('unerwartet ' + sql);
+    };
+    const a = scriptedCtx(answer);
+    await mig(36).up(a.ctx);
+    expect(a.executed.map((e) => e.sql)).toEqual([
+      'ALTER TABLE `inv` DROP INDEX `character_id`, ADD PRIMARY KEY (`character_id`, `item_ID`)',
+      'ALTER TABLE `logs` ADD COLUMN `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY',
+      'ALTER TABLE `withid` ADD PRIMARY KEY (`id`)',
+      'ALTER TABLE `nullable_uk` ADD COLUMN `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY',
+    ]);
+    expect(a.logs.some((l) => l.startsWith('dupid:'))).toBe(true);
+    expect(mig(36).backupFirst).toBe(true);
+  });
+  it('Primärschlüssel: braucht ein Fremdschlüssel den Index, bleibt er und der PK kommt dazu', async () => {
+    const a = scriptedCtx(
+      (sql, p) => (sql === db05.NO_PK_TABLES_SQL ? [{ t: 'inv' }] : sql === db05.UNIQUE_INDEX_SQL && p[0] === 'inv' ? [{ i: 'k', c: 'a', n: '' }] : []),
+      { failOn: /DROP INDEX/ },
+    );
+    await mig(36).up(a.ctx);
+    expect(a.executed.map((e) => e.sql)).toEqual(['ALTER TABLE `inv` ADD PRIMARY KEY (`a`)']);
+  });
+  it('Zeichensatz: alle abweichenden Tabellen auf utf8mb4_general_ci, Fehler einer Tabelle stoppt die anderen nicht', async () => {
+    const a = scriptedCtx((sql) => (sql === db05.CHARSET_TABLES_SQL ? ['a', 'b', 'backup_20261211_x', 'c'].map((t) => ({ t })) : []), { failOn: /`b` CONVERT/ });
+    await mig(37).up(a.ctx);
+    expect(a.executed.map((e) => e.sql)).toEqual([
+      'ALTER TABLE `a` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci',
+      'ALTER TABLE `c` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci',
+    ]);
+    expect(a.logs.some((l) => l.startsWith('FEHLER') && l.includes('b ('))).toBe(true);
+  });
+  it('0000-00-00: Spalte nullable (Standard NULL), Nullwerte → NULL; saubere Spalten unverändert', async () => {
+    const cols = [
+      { t: 'account', c: 'timeban', ty: 'datetime', nl: 'NO', d: "'0000-00-00 00:00:00'", x: '', cm: '' },
+      { t: 'account', c: 'created', ty: 'datetime', nl: 'NO', d: 'current_timestamp()', x: '', cm: '' },
+      { t: 'szenario', c: 'lastDone', ty: 'datetime', nl: 'NO', d: 'current_timestamp()', x: 'on update current_timestamp()', cm: "Ende 'Cooldown'" },
+    ];
+    const a = scriptedCtx((sql) => (sql === db05.DATE_COLUMNS_SQL ? cols : sql.includes('`timeban`') ? [{ n: 4 }] : sql.includes('`lastDone`') ? [{ n: 1 }] : [{ n: 0 }]));
+    await mig(38).up(a.ctx);
+    expect(a.executed.map((e) => e.sql)).toEqual([
+      'ALTER TABLE `account` MODIFY COLUMN `timeban` datetime NULL DEFAULT NULL',
+      "UPDATE `account` SET `timeban` = NULL WHERE CAST(`timeban` AS CHAR) LIKE '0000-00-00%'",
+      "ALTER TABLE `szenario` MODIFY COLUMN `lastDone` datetime NULL DEFAULT current_timestamp() ON UPDATE CURRENT_TIMESTAMP COMMENT 'Ende ''Cooldown'''",
+      "UPDATE `szenario` SET `lastDone` = NULL WHERE CAST(`lastDone` AS CHAR) LIKE '0000-00-00%'",
+    ]);
+  });
+});
+
+describe('V039 Fort Zancudo → Army, V040 Index Fraktionskasse', () => {
+  it('stellt nur DOJ-Zancudo-Garagen um, Standardgarage nur vom Standard aus, DOJ-Fahrzeuge werden nur gemeldet', async () => {
+    const a = scriptedCtx((sql) => (sql.includes('FROM `fraction`') ? [{ x: 1 }] : sql.includes('character_vehicles') ? [{ n: 2 }] : []));
+    await mig(39).up(a.ctx);
+    expect(a.executed.map((e) => e.sql)).toEqual([
+      'UPDATE `garages` SET `fractionID` = 7 WHERE `garageName` LIKE ? AND `fractionID` = 6',
+      'UPDATE `fraction` f JOIN `garages` g ON g.`garageName` = ? AND g.`fractionID` = 7 SET f.`fractionGarage` = g.`id` WHERE f.`id` = 7 AND (f.`fractionGarage` IS NULL OR f.`fractionGarage` = 6)',
+    ]);
+    expect(a.executed.some((e) => e.sql.includes('character_vehicles'))).toBe(false);
+    expect(a.logs.some((l) => l.includes('2 DOJ-Fahrzeuge'))).toBe(true);
+  });
+  it('ohne Army nichts', async () => {
+    const a = scriptedCtx(() => []);
+    await mig(39).up(a.ctx);
+    expect(a.executed).toEqual([]);
+  });
+  it('Index nur, wenn die Spalten existieren (CREATE INDEX IF NOT EXISTS)', async () => {
+    const a = scriptedCtx(() => []);
+    await mig(40).up(a.ctx);
+    expect(a.executed.map((e) => e.sql)).toEqual(['CREATE INDEX IF NOT EXISTS `idx_lfm_char_frac_date` ON `log_fraction_money` (`characterID`, `fractionID`, `date`)']);
+    const b = scriptedCtx(() => [], { columns: ['log_fraction_money.characterID'] });
+    await mig(40).up(b.ctx);
+    expect(b.executed).toEqual([]);
   });
 });
