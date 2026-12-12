@@ -103,6 +103,12 @@ const outbox = createCoalescer((event, ...args) => callRemote(event, ...args));
 /** Offene Creator-Änderungen sofort senden (Friseur vor Bezahlen/Abbrechen) */
 export const flushCreatorOutbox = () => outbox.flush();
 
+/** 64 Haar- und 64 Makeup-Farben als [r, g, b] (GTA-Indizes 0–63, wie die Regler der alten Oberfläche) */
+export function creatorPalettes(): string {
+  const read = (fn: (i: number) => [number, number, number]) => Array.from({ length: 64 }, (_, i) => fn(i));
+  return JSON.stringify({ hair: read(GetPedHairRgbColor), makeup: read(GetPedMakeupRgbColor) });
+}
+
 export function initCreator(): void {
   // Drehen direkt am eigenen Ped (Bestand: Umweg über den Server je Klick). Die Server-Handler bleiben für alte Clients.
   const turn = (deg: number) => {
@@ -148,6 +154,13 @@ export function initCreator(): void {
   });
 
   onEvent('createChar_setGender', (value: number) => callComponent('CreateChar', 'setGender', [n(value)]));
+  // Phase 4 – neue Creator-Oberfläche: Farbpaletten (Haar/Makeup) aus dem Spiel statt Nummern, Elternporträts laden
+  onEvent('createChar_requestPalettes', () => {
+    RequestStreamedTextureDict('char_creator_portraits', true);
+    const palettes = creatorPalettes();
+    callComponent('CreateChar', 'setPalettes', [palettes], true);
+    callComponent('Barber', 'setPalettes', [palettes], true);
+  });
 
   onEvent('createChar_requestGender', () => {
     callRemote('createChar_requestGender');

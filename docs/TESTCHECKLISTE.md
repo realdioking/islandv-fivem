@@ -199,3 +199,11 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Ungültige Zahl (außerhalb des Bereichs): Fehlermeldung, Wert bleibt
 - [ ] „Standard“-Knopf setzt zurück; Eintrag im Admin-Log mit vorher/nachher
 - [ ] Nach Neustart bleiben geänderte Werte erhalten
+
+## Creator und Friseur, neue Oberfläche (Phase 4, Design „Neu“)
+- [ ] Elternporträts werden angezeigt (sonst Anfangsbuchstabe – dann lädt `char_creator_portraits` nicht)
+- [ ] Farbpaletten zeigen die echten Haar-/Makeup-Farben; Auswahl wirkt sofort am Charakter
+- [ ] Regler ziehen: Charakter ändert sich live; Rückgängig nimmt den ganzen Zug zurück
+- [ ] „Einreisen“ mit nicht angesehenen Bereichen: Hinweis, zweiter Klick reist ein
+- [ ] Schönheitsklinik und Neuerstellung: nur die erlaubten Bereiche, Abschluss wie bisher
+- [ ] Friseur: Frisur aus Liste, Farben, Preis stimmt, Bestätigen bezahlt; zu wenig Bargeld → Hinweis

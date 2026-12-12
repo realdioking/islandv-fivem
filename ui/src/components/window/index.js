@@ -9,6 +9,51 @@ const FACE_KEYS = ["noseWidth", "noseBottomHeight", "noseTipLength", "noseBridge
 const STATE_KEYS = ["parents", "selected", "face", "appearance", "hairy", "makeup", "marks", "age", "cloth"]
 const AREA_KEYS = { parents: ["parents", "selected"], appearance: ["appearance"], face: ["face"], hairy: ["hairy"], makeup: ["makeup"], marks: ["marks"], age: ["age"], cloth: ["cloth"] }
 const UNDO_MAX = 50
+
+/*
+ * Phase 4 – neue Creator-Oberfläche (ROADMAP „Charakter-Creator neu“, nur Design „Neu“; „Alt“ bleibt unverändert).
+ * Gleiche Daten und Setter wie die alte Oberfläche – hier nur die Beschreibung der Bereiche für die Vorlage.
+ */
+const SECTIONS = [
+    { key: "parents", label: "Eltern", icon: "fa-users" },
+    { key: "appearance", label: "Aussehen", icon: "fa-eye" },
+    { key: "face", label: "Gesicht", icon: "fa-smile" },
+    { key: "hairy", label: "Behaarung", icon: "fa-cut" },
+    { key: "makeup", label: "Makeup", icon: "fa-paint-brush" },
+    { key: "marks", label: "Merkmale", icon: "fa-star" },
+    { key: "age", label: "Alter", icon: "fa-hourglass-half" },
+    { key: "cloth", label: "Kleidung", icon: "fa-tshirt" },
+]
+/** Gesichtsregler: [Gruppe, Beschriftung, ID für createChar_setFace, Feld] – wie in der alten Vorlage */
+const FACE_SLIDERS = [
+    ["Nase", "Breite", 0, "noseWidth"], ["Nase", "Höhe", 1, "noseBottomHeight"], ["Nase", "Länge", 2, "noseTipLength"],
+    ["Nase", "Rücken", 3, "noseBridgeDepth"], ["Nase", "Spitze", 4, "noseTipHeight"], ["Nase", "Verschiebung", 5, "noseBroken"],
+    ["Augenbrauen", "Höhe", 6, "browHeight"], ["Augenbrauen", "Breite", 7, "browDepth"],
+    ["Wangen", "Knochen Höhe", 8, "cheekboneHeight"], ["Wangen", "Knochen Breite", 9, "cheekboneWidth"], ["Wangen", "Breite", 10, "cheekboneDepth"],
+    ["Augen", "Größe", 11, "eyeSize"], ["Lippen", "Dicke", 12, "lipThickness"],
+    ["Kiefer", "Breite", 13, "jawWidth"], ["Kiefer", "Höhe", 14, "jawShape"],
+    ["Kinn", "Länge", 15, "chinHeight"], ["Kinn", "Position", 16, "chinDepth"], ["Kinn", "Breite", 17, "chinWidth"], ["Kinn", "Form", 18, "chinIndent"],
+    ["Nacken", "Breite", 19, "neckWidth"],
+]
+/** Overlays: Liste in output, Overlay-ID, Felder (Auswahl, Farben, Deckkraft), Palette – wie in der alten Vorlage */
+const OVERLAYS = {
+    eyebrows: { label: "Augenbrauen", id: 2, list: "eyebrows", group: "hairy", sel: "eyebrowsSelected", primary: "eyebrowsPrimary", secondary: "eyebrowsSecondary", opacity: "eyebrowsTransparency", palette: "hair" },
+    beard: { label: "Bart", id: 1, list: "beard", group: "hairy", sel: "beardSelected", primary: "beardPrimary", secondary: "beardSecondary", opacity: "beardTransparency", palette: "hair", male: true },
+    makeup: { label: "Makeup", id: 4, list: "makeup", group: "makeup", sel: "makeupSelected", primary: "makeupPrimary", secondary: "makeupSecondary", opacity: "makeupTransparency", palette: "makeup" },
+    lipstick: { label: "Lippenstift", id: 8, list: "lipstick", group: "makeup", sel: "lipstickSelected", primary: "lipstickPrimary", secondary: "lipstickSecondary", opacity: "lipstickTransparency", palette: "makeup" },
+    blemishes: { label: "Hautunreinheiten", id: 0, list: "blemishes", group: "marks", sel: "blemishesSelected", opacity: "blemishesTransparency" },
+    freckles: { label: "Sommersprossen", id: 9, list: "freckles", group: "marks", sel: "frecklesSelected", opacity: "frecklesTransparency" },
+    sunDamage: { label: "Sonnenschäden", id: 7, list: "sunDamage", group: "marks", sel: "sunDamageSelected", opacity: "sunDamageTransparency" },
+    age: { label: "Falten", id: 3, list: "wrinkle", group: "age", sel: "wrinkleSelected", primary: "primaryColor", secondary: "secondaryColor", opacity: "transparency" },
+}
+const OVERLAYS_BY_SECTION = { hairy: ["eyebrows", "beard"], makeup: ["makeup", "lipstick"], marks: ["blemishes", "freckles", "sunDamage"], age: ["age"] }
+/** Elternporträts aus dem Spiel (Texturwörterbuch char_creator_portraits, Client lädt es) */
+function portraitName(id) {
+    if (id <= 20) return "male_" + id
+    if (id <= 41) return "female_" + (id - 21)
+    if (id <= 44) return "special_male_" + (id - 42)
+    return "special_female_" + (id - 45)
+}
 const rnd = (n) => Math.floor(Math.random() * n)
 const between = (a, b) => a + rnd(b - a + 1)
 const chance = (p) => Math.random() < p
@@ -671,9 +716,143 @@ export default Windows.register({
             pushPending: false,
             dragX: null,
             dragRest: 0,
+            // Phase 4 – neue Oberfläche
+            visited: ["parents"],
+            palettes: { hair: [], makeup: [] },
+            confirmFinish: false,
+            hairSearch: "",
+            portraitFailed: {},
         }
     },
+    computed: {
+        /** Bereiche der neuen Oberfläche (Klinik ohne Behaarung/Kleidung, Neuerstellung ohne Kleidung) */
+        sections: function () {
+            return SECTIONS.filter((s) => this.areaVisible(s.key))
+        },
+        progress: function () {
+            const keys = this.sections.map((s) => s.key)
+            return Math.round((keys.filter((k) => this.visited.includes(k)).length / keys.length) * 100)
+        },
+        missing: function () {
+            return this.sections.filter((s) => !this.visited.includes(s.key))
+        },
+        faceGroups: function () {
+            const groups = []
+            for (const [group, label, id, key] of FACE_SLIDERS) {
+                let g = groups.find((x) => x.name === group)
+                if (!g) groups.push((g = { name: group, sliders: [] }))
+                g.sliders.push({ label, id, key })
+            }
+            return groups
+        },
+        sectionOverlays: function () {
+            return (OVERLAYS_BY_SECTION[this.window] || []).map((k) => Object.assign({ key: k }, OVERLAYS[k])).filter((o) => !o.male || this.gender == 0)
+        },
+        hairOptions: function () {
+            const q = this.hairSearch.trim().toLowerCase()
+            return (this.output.hairList[this.gender] || []).map((h, i) => ({ i, name: h.Name })).filter((h) => !q || h.name.toLowerCase().includes(q))
+        },
+        sectionLabel: function () {
+            const s = SECTIONS.find((x) => x.key === this.window)
+            return s ? s.label : ""
+        },
+    },
     methods: {
+        /* ---------- Phase 4: neue Oberfläche ---------- */
+        open: function (key) {
+            if (!this.visited.includes(key)) this.visited.push(key)
+            this.confirmFinish = false
+            this.tab(key)
+        },
+        /** Auswahl aus einer Liste – gleiche Wirkung wie die Pfeile der alten Oberfläche (right/left) */
+        choose: function (side, i) {
+            if (side == "mother") {
+                this.selected.selectedMother = i
+                this.parents.selectedMother = this.output.mothers[i]
+                this.setParents()
+            } else if (side == "father") {
+                this.selected.selectedFather = i
+                this.parents.selectedFather = this.output.fathers[i]
+                this.setParents()
+            } else if (side == "eyeColor") {
+                this.appearance.eyeColorSelected = i
+                this.setEye()
+            } else if (side == "hair") {
+                this.appearance.hairListSelected = i
+                this.setCloth(2, this.output.hairList[this.gender][i].ID)
+            } else if (side == "tops") {
+                this.cloth.topSelected = i
+                this.setCloth(11, this.output.tops[this.gender][i].id)
+            } else if (side == "legs") {
+                this.cloth.legSelected = i
+                this.setCloth(4, this.output.legs[this.gender][i].id)
+            } else if (side == "shoes") {
+                this.cloth.shoeSelected = i
+                this.setCloth(6, this.output.shoes[this.gender][i].id)
+            }
+        },
+        /** Overlay anwenden (Auswahl, Farben, Deckkraft wie setHeadOverlay der alten Oberfläche) */
+        applyOverlay: function (o) {
+            const g = this[o.group]
+            this.setHeadOverlay(o.id, g[o.sel], o.primary ? g[o.primary] : 0, o.secondary ? g[o.secondary] : 0, g[o.opacity])
+        },
+        chooseOverlay: function (o, i) {
+            this[o.group][o.sel] = i
+            this.applyOverlay(o)
+        },
+        /** Live-Vorschau beim Ziehen ohne eigenen Rückgängig-Schritt; beim Loslassen zählt die Änderung einmal */
+        live: function (fn) {
+            const was = this.restoring
+            this.restoring = true
+            try { fn() } finally { this.restoring = was }
+        },
+        setFaceLive: function (s, value, done) {
+            this.face[s.key] = Number(value)
+            if (done) this.setFace(s.id, this.face[s.key])
+            else this.live(() => this.setFace(s.id, this.face[s.key]))
+        },
+        setParentsLive: function (field, value, done) {
+            this.parents[field] = Number(value)
+            if (done) this.setParents()
+            else this.live(() => this.setParents())
+        },
+        setOverlayValue: function (o, field, value, done) {
+            this[o.group][field] = Number(value)
+            if (done) this.applyOverlay(o)
+            else this.live(() => this.applyOverlay(o))
+        },
+        setHairColorIndex: function (which, i) {
+            this.appearance[which] = i
+            this.setHairColor(this.appearance.primaryColor, this.appearance.secondaryColor)
+        },
+        setOverlayColor: function (o, which, i) {
+            this[o.group][o[which]] = i
+            this.applyOverlay(o)
+        },
+        /** Farbe einer Palette (vom Client aus dem Spiel gelesen); bis dahin Graustufe */
+        swatch: function (palette, i) {
+            const c = this.palettes[palette] && this.palettes[palette][i]
+            return c ? "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")" : "hsl(0,0%," + (20 + (i % 8) * 8) + "%)"
+        },
+        setPalettes: function (json) {
+            try {
+                const p = JSON.parse(json)
+                this.palettes = { hair: p.hair || [], makeup: p.makeup || [] }
+            } catch (e) { /* bleibt Graustufe */ }
+        },
+        portrait: function (id) {
+            return "https://nui-img/char_creator_portraits/" + portraitName(id)
+        },
+        /** „Fertig“-Prüfung: noch nicht angesehene Bereiche nennen, zweiter Klick bestätigt */
+        finish: function () {
+            if (this.missing.length && !this.confirmFinish) {
+                this.confirmFinish = true
+                return
+            }
+            this.confirmFinish = false
+            if (this.beautifyCharakter) this.change()
+            else this.complete()
+        },
         turn: function (side) {
             if (side == "right") {
                 mp.trigger('createChar_rightCam');
@@ -1186,6 +1365,7 @@ export default Windows.register({
     },
     mounted: function () {
         mp.trigger('createChar_requestGender');
+        mp.trigger('createChar_requestPalettes');
         mp.trigger('mouse_set', true);
         this.resetHistory()
         window.addEventListener("mouseup", this.dragEnd)

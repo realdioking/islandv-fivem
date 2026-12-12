@@ -38,3 +38,18 @@ describe('Creator-Kamera', () => {
     expect(Object.keys(CAM_AREAS)).toEqual(['face', 'upper', 'body', 'feet']);
   });
 });
+
+describe('creatorPalettes', () => {
+  it('liest 64 Haar- und 64 Makeup-Farben aus dem Spiel (Phase 4: Paletten statt Nummern)', async () => {
+    const g = globalThis as Record<string, unknown>;
+    for (const k of ['onNet', 'RegisterCommand', 'RegisterKeyMapping', 'RegisterNuiCallback']) g[k] ??= () => undefined;
+    g.GetPedHairRgbColor = (i: number) => [i, 0, 0];
+    g.GetPedMakeupRgbColor = (i: number) => [0, i, 0];
+    const { creatorPalettes } = await import('../../src/client/modules/creator');
+    const p = JSON.parse(creatorPalettes()) as { hair: number[][]; makeup: number[][] };
+    expect(p.hair).toHaveLength(64);
+    expect(p.makeup).toHaveLength(64);
+    expect(p.hair[63]).toEqual([63, 0, 0]);
+    expect(p.makeup[5]).toEqual([0, 5, 0]);
+  });
+});

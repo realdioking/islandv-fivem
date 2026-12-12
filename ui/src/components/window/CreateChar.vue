@@ -1,5 +1,5 @@
 <template>
-    <div class="cc_bg container-fluid">
+    <div v-if="$theme.current !== 'new'" class="cc_bg container-fluid">
         <div class="row">
             <div class="col-lg-12 d-flex">
                 <div class="col-lg-3 d-flex flex-column" id="sidebarLeft" role="navigation">
@@ -868,6 +868,140 @@
             </div>
         </div>
     </div>
+    <!-- Phase 4 – neue Creator-Oberfläche (nur Design „Neu“), gleiche Daten und Setter wie oben (index.js) -->
+    <div v-else class="ccn">
+        <aside class="ccn-side">
+            <div class="ccn-brand">
+                <div class="ccn-brand-title">{{ beautifyCharakter ? 'Schönheitsklinik' : (recreate ? 'Charakter anpassen' : 'Charaktererstellung') }}</div>
+                <div class="ccn-progress"><div class="ccn-progress-bar" :style="{ width: progress + '%' }"></div></div>
+                <div class="ccn-progress-text">{{ progress }} % angesehen</div>
+            </div>
+            <nav class="ccn-nav">
+                <button v-for="s in sections" :key="s.key" type="button" :class="{ active: window == s.key, done: visited.includes(s.key) }" @click="open(s.key)">
+                    <i class="fas" :class="s.icon"></i><span>{{ s.label }}</span><i v-if="visited.includes(s.key)" class="fas fa-check ccn-done"></i>
+                </button>
+            </nav>
+            <div class="ccn-tools">
+                <button type="button" @click="randomArea(false)" title="Aktuellen Bereich zufällig"><i class="fas fa-dice"></i></button>
+                <button type="button" @click="randomArea(true)" title="Alles zufällig"><i class="fas fa-dice-five"></i></button>
+                <button type="button" @click="resetArea()" title="Bereich zurücksetzen"><i class="fas fa-redo"></i></button>
+                <button type="button" :disabled="undoStack.length == 0" @click="undo()" title="Rückgängig"><i class="fas fa-undo"></i></button>
+            </div>
+            <div v-if="confirmFinish" class="ccn-confirm">
+                Noch nicht angesehen: <b>{{ missing.map((m) => m.label).join(', ') }}</b>. Trotzdem fortfahren?
+            </div>
+            <button type="button" class="ccn-finish" @click="finish()">
+                {{ beautifyCharakter ? 'Zur Operation' : (recreate ? 'Fertig' : 'Einreisen') }}{{ confirmFinish ? ' – bestätigen' : '' }}
+            </button>
+            <button v-if="beautifyCharakter" type="button" class="ccn-cancel" @click="exit()">Abbrechen</button>
+        </aside>
+
+        <div class="ccn-stage">
+            <div class="ccn-cam">
+                <button type="button" @click="turn('left')"><i class="fas fa-undo-alt"></i></button>
+                <button v-for="c in [['face','Gesicht'],['upper','Oberkörper'],['body','Ganzkörper'],['feet','Schuhe']]" :key="c[0]" type="button" :class="{ on: camArea == c[0] }" @click="cam(c[0])">{{ c[1] }}</button>
+                <button type="button" @click="turn('right')"><i class="fas fa-redo-alt"></i></button>
+            </div>
+            <div class="ccn-drag" @mousedown="dragStart" @mousemove="dragMove" @wheel.prevent="wheel"></div>
+            <div class="ccn-hint">Ziehen zum Drehen · Mausrad zum Zoomen</div>
+        </div>
+
+        <section class="ccn-panel">
+            <div class="ccn-panel-head">{{ sectionLabel }}</div>
+            <div class="ccn-panel-body">
+
+                <template v-if="window == 'parents'">
+                    <div class="ccn-label">Mutter <span>{{ output.motherNames[selected.selectedMother] }}</span></div>
+                    <div class="ccn-portraits">
+                        <button v-for="(name, i) in output.motherNames" :key="'m' + i" type="button" :class="{ on: selected.selectedMother == i }" :title="name" @click="choose('mother', i)">
+                            <img v-if="!portraitFailed[output.mothers[i]]" :src="portrait(output.mothers[i])" @error="$set(portraitFailed, output.mothers[i], true)">
+                            <span v-else>{{ name.charAt(0) }}</span>
+                        </button>
+                    </div>
+                    <div class="ccn-label">Vater <span>{{ output.fatherNames[selected.selectedFather] }}</span></div>
+                    <div class="ccn-portraits">
+                        <button v-for="(name, i) in output.fatherNames" :key="'f' + i" type="button" :class="{ on: selected.selectedFather == i }" :title="name" @click="choose('father', i)">
+                            <img v-if="!portraitFailed[output.fathers[i]]" :src="portrait(output.fathers[i])" @error="$set(portraitFailed, output.fathers[i], true)">
+                            <span v-else>{{ name.charAt(0) }}</span>
+                        </button>
+                    </div>
+                    <div class="ccn-slider">
+                        <div class="ccn-slider-head"><span>Ähnlichkeit</span><span class="ccn-ends">Mutter · Vater</span><b>{{ parents.resemblace }} %</b></div>
+                        <input type="range" min="0" max="100" :value="parents.resemblace" @input="setParentsLive('resemblace', $event.target.value, false)" @change="setParentsLive('resemblace', $event.target.value, true)">
+                    </div>
+                    <div class="ccn-slider">
+                        <div class="ccn-slider-head"><span>Hautton</span><span class="ccn-ends">Mutter · Vater</span><b>{{ parents.skinTone }} %</b></div>
+                        <input type="range" min="0" max="100" :value="parents.skinTone" @input="setParentsLive('skinTone', $event.target.value, false)" @change="setParentsLive('skinTone', $event.target.value, true)">
+                    </div>
+                </template>
+
+                <template v-else-if="window == 'appearance'">
+                    <div class="ccn-label">Augenfarbe <span>{{ output.eyeColor[appearance.eyeColorSelected] }}</span></div>
+                    <div class="ccn-chips">
+                        <button v-for="(c, i) in output.eyeColor" :key="'e' + i" type="button" :class="{ on: appearance.eyeColorSelected == i }" @click="choose('eyeColor', i)">{{ c }}</button>
+                    </div>
+                    <template v-if="!beautifyCharakter">
+                        <div class="ccn-label">Frisur <span>{{ (output.hairList[gender][appearance.hairListSelected] || {}).Name }}</span></div>
+                        <input v-model="hairSearch" class="ccn-search" type="text" placeholder="Frisur suchen …">
+                        <div class="ccn-list">
+                            <button v-for="h in hairOptions" :key="'h' + h.i" type="button" :class="{ on: appearance.hairListSelected == h.i }" @click="choose('hair', h.i)">{{ h.name }}</button>
+                        </div>
+                    </template>
+                    <div class="ccn-label">Haarfarbe</div>
+                    <div class="ccn-palette">
+                        <button v-for="i in 64" :key="'hp' + i" type="button" :class="{ on: appearance.primaryColor == i - 1 }" :style="{ background: swatch('hair', i - 1) }" :title="'Farbe ' + (i - 1)" @click="setHairColorIndex('primaryColor', i - 1)"></button>
+                    </div>
+                    <div class="ccn-label">Strähnen</div>
+                    <div class="ccn-palette">
+                        <button v-for="i in 64" :key="'hs' + i" type="button" :class="{ on: appearance.secondaryColor == i - 1 }" :style="{ background: swatch('hair', i - 1) }" :title="'Farbe ' + (i - 1)" @click="setHairColorIndex('secondaryColor', i - 1)"></button>
+                    </div>
+                </template>
+
+                <template v-else-if="window == 'face'">
+                    <div v-for="g in faceGroups" :key="g.name" class="ccn-group">
+                        <div class="ccn-group-title">{{ g.name }}</div>
+                        <div v-for="s in g.sliders" :key="s.key" class="ccn-slider">
+                            <div class="ccn-slider-head"><span>{{ s.label }}</span><b>{{ face[s.key] > 0 ? '+' : '' }}{{ face[s.key] }}</b></div>
+                            <input type="range" min="-100" max="100" :value="face[s.key]" @input="setFaceLive(s, $event.target.value, false)" @change="setFaceLive(s, $event.target.value, true)" @dblclick="setFaceLive(s, 0, true)">
+                        </div>
+                    </div>
+                    <div class="ccn-note">Doppelklick auf einen Regler setzt ihn auf 0.</div>
+                </template>
+
+                <template v-else-if="window == 'cloth'">
+                    <div v-for="c in [['tops', 'Oberteil', 'topSelected'], ['legs', 'Hose', 'legSelected'], ['shoes', 'Schuhe', 'shoeSelected']]" :key="c[0]" class="ccn-group">
+                        <div class="ccn-label">{{ c[1] }} <span>{{ output[c[0]][gender][cloth[c[2]]].name }}</span></div>
+                        <div class="ccn-list ccn-list-short">
+                            <button v-for="(o, i) in output[c[0]][gender]" :key="c[0] + i" type="button" :class="{ on: cloth[c[2]] == i }" @click="choose(c[0], i)">{{ o.name }}</button>
+                        </div>
+                    </div>
+                </template>
+
+                <template v-else>
+                    <div v-for="o in sectionOverlays" :key="o.key" class="ccn-group">
+                        <div class="ccn-label">{{ o.label }} <span>{{ output[o.list][$data[o.group][o.sel]] }}</span></div>
+                        <div class="ccn-chips">
+                            <button v-for="(name, i) in output[o.list]" :key="o.key + i" type="button" :class="{ on: $data[o.group][o.sel] == i }" @click="chooseOverlay(o, i)">{{ name }}</button>
+                        </div>
+                        <div class="ccn-slider">
+                            <div class="ccn-slider-head"><span>Deckkraft</span><b>{{ $data[o.group][o.opacity] }} %</b></div>
+                            <input type="range" min="0" max="100" :value="$data[o.group][o.opacity]" @input="setOverlayValue(o, o.opacity, $event.target.value, false)" @change="setOverlayValue(o, o.opacity, $event.target.value, true)">
+                        </div>
+                        <template v-if="o.palette">
+                            <div class="ccn-sublabel">Farbe</div>
+                            <div class="ccn-palette">
+                                <button v-for="i in 64" :key="o.key + 'p' + i" type="button" :class="{ on: $data[o.group][o.primary] == i - 1 }" :style="{ background: swatch(o.palette, i - 1) }" @click="setOverlayColor(o, 'primary', i - 1)"></button>
+                            </div>
+                            <div class="ccn-sublabel">Zweitfarbe</div>
+                            <div class="ccn-palette">
+                                <button v-for="i in 64" :key="o.key + 's' + i" type="button" :class="{ on: $data[o.group][o.secondary] == i - 1 }" :style="{ background: swatch(o.palette, i - 1) }" @click="setOverlayColor(o, 'secondary', i - 1)"></button>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+            </div>
+        </section>
+    </div>
 </template>
 
 <script src="./index.js" type="text/javascript"></script>
@@ -886,3 +1020,71 @@
     .cc_dragzone:active { cursor: grabbing; }
 </style>
 <style scoped src="../../style/theme/gen/components/window/CreateChar.css"></style>
+<style scoped>
+/* Phase 4 – neue Creator-Oberfläche (nur im Design „Neu“ gerendert) */
+.ccn { position: absolute; inset: 0; display: flex; justify-content: space-between; font-family: var(--iv-font); color: var(--iv-text); pointer-events: none; }
+.ccn > * { pointer-events: auto; }
+.ccn-side { width: 250px; margin: 2.5vh 0 2.5vh 2.5vh; display: flex; flex-direction: column; gap: 12px; padding: 18px; background: var(--iv-bg); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-l); box-shadow: var(--iv-shadow); backdrop-filter: var(--iv-blur); }
+.ccn-brand-title { font-size: 18px; font-weight: 700; }
+.ccn-progress { height: 6px; background: var(--iv-surface-2); border-radius: 3px; margin-top: 10px; overflow: hidden; }
+.ccn-progress-bar { height: 100%; background: linear-gradient(90deg, var(--iv-accent), #8ab4ff); transition: width 0.3s ease; }
+.ccn-progress-text { font-size: 11px; color: var(--iv-muted); margin-top: 5px; }
+.ccn-nav { display: flex; flex-direction: column; gap: 3px; flex: 1; overflow: auto; }
+.ccn-nav button { display: flex; align-items: center; gap: 12px; background: none; border: 0; color: var(--iv-muted); padding: 10px 12px; border-radius: var(--iv-radius); text-align: left; font-size: 14px; cursor: pointer; transition: background 0.12s, color 0.12s; }
+.ccn-nav button i:first-child { width: 18px; text-align: center; }
+.ccn-nav button span { flex: 1; }
+.ccn-nav button:hover { background: var(--iv-surface-2); color: var(--iv-text); }
+.ccn-nav button.active { background: var(--iv-accent-soft); color: var(--iv-text); box-shadow: inset 3px 0 0 var(--iv-accent); }
+.ccn-done { color: var(--iv-success); font-size: 11px; }
+.ccn-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ccn-tools button { background: var(--iv-surface-2); border: 1px solid var(--iv-border); color: var(--iv-text); border-radius: var(--iv-radius-s); padding: 8px 0; cursor: pointer; }
+.ccn-tools button:hover:not(:disabled) { border-color: var(--iv-accent); }
+.ccn-tools button:disabled { opacity: 0.35; cursor: default; }
+.ccn-confirm { font-size: 12px; line-height: 1.45; background: var(--iv-warn-soft); border: 1px solid rgba(var(--iv-warn-rgb), 0.5); border-radius: var(--iv-radius-s); padding: 8px 10px; }
+.ccn-finish { background: var(--iv-success); color: #04210f; border: 0; border-radius: var(--iv-radius); padding: 12px; font-weight: 700; font-size: 15px; cursor: pointer; }
+.ccn-finish:hover { background: #2fd56c; }
+.ccn-cancel { background: none; border: 1px solid var(--iv-border-strong); color: var(--iv-muted); border-radius: var(--iv-radius); padding: 9px; cursor: pointer; }
+.ccn-stage { flex: 1; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.ccn-stage > * { pointer-events: auto; }
+.ccn-cam { display: flex; gap: 6px; margin-top: 2.5vh; background: var(--iv-bg); border: 1px solid var(--iv-border); border-radius: 999px; padding: 5px; }
+.ccn-cam button { background: none; border: 0; color: var(--iv-muted); border-radius: 999px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+.ccn-cam button.on, .ccn-cam button:hover { background: var(--iv-accent); color: #fff; }
+.ccn-drag { flex: 1; width: 100%; cursor: grab; }
+.ccn-drag:active { cursor: grabbing; }
+.ccn-hint { margin-bottom: 2.5vh; font-size: 12px; color: rgba(255, 255, 255, 0.75); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+.ccn-panel { width: 400px; margin: 2.5vh 2.5vh 2.5vh 0; display: flex; flex-direction: column; background: var(--iv-bg); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-l); box-shadow: var(--iv-shadow); backdrop-filter: var(--iv-blur); overflow: hidden; }
+.ccn-panel-head { padding: 16px 20px; font-size: 17px; font-weight: 700; border-bottom: 1px solid var(--iv-border); }
+.ccn-panel-body { flex: 1; overflow: auto; padding: 14px 20px 20px; }
+.ccn-label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; font-size: 13px; margin: 14px 0 8px; }
+.ccn-label span { font-weight: 400; color: var(--iv-muted); font-size: 12px; }
+.ccn-sublabel { font-size: 12px; color: var(--iv-muted); margin: 10px 0 6px; }
+.ccn-group { padding-bottom: 6px; border-bottom: 1px solid var(--iv-border); margin-bottom: 6px; }
+.ccn-group:last-child { border-bottom: 0; }
+.ccn-group-title { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--iv-accent); margin: 14px 0 4px; font-weight: 700; }
+.ccn-portraits { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.ccn-portraits button { aspect-ratio: 1; padding: 0; background: var(--iv-surface-2); border: 2px solid transparent; border-radius: var(--iv-radius); overflow: hidden; cursor: pointer; color: var(--iv-muted); font-weight: 700; }
+.ccn-portraits button img { width: 100%; height: 100%; object-fit: cover; }
+.ccn-portraits button.on { border-color: var(--iv-accent); box-shadow: 0 0 0 2px var(--iv-accent-soft); color: var(--iv-text); }
+.ccn-slider { margin: 10px 0 4px; }
+.ccn-slider-head { display: flex; align-items: baseline; gap: 8px; font-size: 13px; margin-bottom: 4px; }
+.ccn-slider-head span:first-child { flex: 1; }
+.ccn-slider-head b { min-width: 46px; text-align: right; font-variant-numeric: tabular-nums; color: var(--iv-accent); }
+.ccn-ends { font-size: 11px; color: var(--iv-muted); }
+/* .ccn davor: schlägt die Reglerregeln aus character.css (gelten für jedes input[type=range] der Komponente) */
+.ccn .ccn-slider input[type='range'] { -webkit-appearance: none; width: 100%; height: 18px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; outline: none; }
+.ccn .ccn-slider input[type='range']::-webkit-slider-runnable-track { height: 6px; border: 0; border-radius: 3px; background: var(--iv-surface-3); }
+.ccn .ccn-slider input[type='range']:focus::-webkit-slider-runnable-track { background: var(--iv-surface-3); }
+.ccn .ccn-slider input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: #fff; border: 3px solid var(--iv-accent); cursor: pointer; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
+.ccn-chips { display: flex; flex-wrap: wrap; gap: 5px; max-height: 150px; overflow: auto; }
+.ccn-chips button, .ccn-list button { background: var(--iv-surface-2); border: 1px solid var(--iv-border); color: var(--iv-text); border-radius: 999px; padding: 4px 11px; font-size: 12px; cursor: pointer; }
+.ccn-chips button.on, .ccn-list button.on { background: var(--iv-accent); border-color: var(--iv-accent); color: #fff; }
+.ccn-chips button:hover:not(.on), .ccn-list button:hover:not(.on) { border-color: var(--iv-accent); }
+.ccn-search { width: 100%; padding: 7px 10px; margin-bottom: 8px; }
+.ccn-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; max-height: 210px; overflow: auto; }
+.ccn-list button { border-radius: var(--iv-radius-s); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 7px 10px; }
+.ccn-list-short { max-height: 130px; }
+.ccn-palette { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; }
+.ccn-palette button { aspect-ratio: 1; padding: 0; border: 1px solid rgba(0, 0, 0, 0.35); border-radius: 4px; cursor: pointer; }
+.ccn-palette button.on { outline: 2px solid #fff; outline-offset: 1px; transform: scale(1.15); }
+.ccn-note { font-size: 11px; color: var(--iv-muted); margin-top: 10px; }
+</style>
