@@ -44,7 +44,7 @@ Teil 2 – ✅ 12.12.2026 (Tests `anticheat.test.ts` 21, V017):
 - ✅ Godmode über Schaden: sinken Leben+Weste 2 s nach einem Treffer nicht (mind. 60 Schaden, < 10 % Verlust), zählt das; 4× in 60 s → starker Verdacht. Ausnahmen: Admindienst, tot, Paintball, Heilung/Weste durch den Server.
 - ✅ Kopfschuss-Quote: je 25 Schusswaffen-Treffer auf Spieler (10 min) ab 60 % Kopf leichter, ab 80 % starker Verdacht. `hitComponent` 20 = Kopf – **ingame gegenprüfen**.
 - ✅ Wirtschaft: Netto-Geldzugang ≥ $250.000 bzw. ≥ 1.000 Items in 10 min → nur Hinweis ans Team (Stufe „info“, nie Strafe).
-- ✅ `/acrelease` (Rang 6, letzte Auto-Strafe aufheben: Verstoß −1, Bewährung endet, Rückbuchung erstattet, Prison beendet), `/acnote` (Rang 3, Einspruchsvermerk, in `/acinfo` sichtbar), `/acset` (Rang 8, 14 Schwellen mit Grenzen, Tabelle `ac_settings`). Ein grafisches Anti-Cheat-Panel kommt mit dem Support-Laptop (Phase 3).
+- ✅ `/acrelease` (Rang 6, letzte Auto-Strafe aufheben: Verstoß −1, Bewährung endet, Rückbuchung erstattet, Prison beendet), `/acnote` (Rang 3, Einspruchsvermerk, in `/acinfo` sichtbar), `/acset` (Rang 8, 14 Schwellen mit Grenzen, Tabelle `ac_settings`). Grafisches Anti-Cheat-Panel ✅ 12.12.2026 im Support-Laptop: Akte im Spielerfenster (Verstöße, Bewährung, Vermerk, Rückbuchung, letzte 10 Erkennungen; ab acinfo), Knöpfe Vermerk / Strafe aufheben / Akte zurücksetzen (Bestätigung per zweitem Klick), Reiter „Anti-Cheat“ mit allen 14 Schwellen (ansehen ab acinfo, ändern mit acset). Befehle und Laptop nutzen dieselben Funktionen in `anticheat/index.ts`.
 - Feinabstimmung der Schwellen nach den ersten Live-Tagen (`/acinfo`, Tabelle `ac_detection`).
 
 ### 1c Admin-Abuse-Logging und Rechte

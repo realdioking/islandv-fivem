@@ -14,6 +14,7 @@ import type { IvPlayer } from '../core/player';
 import { can, defineRights } from '../core/rights';
 import { formatGermanDateTime } from '../../shared/datetime';
 import { arg } from '../../shared/validation';
+import { AC_RIGHTS, acCaseView, acNote, acPardon, acRelease, acSet, acSettingsView, type AcCaseView } from '../anticheat';
 import { SUPPORT_RIGHTS, banPlayer, kickPlayer, revivePlayer, teleportPlayerToMe, teleportToPlayer } from './support';
 
 /**
@@ -25,6 +26,8 @@ import { SUPPORT_RIGHTS, banPlayer, kickPlayer, revivePlayer, teleportPlayerToMe
  * Neu dazugekommen (gab es vorher nur als Befehl oder gar nicht):
  * - Spieler an Koordinaten teleportieren (Recht support.teleportPosition)
  * - Geld geben/nehmen, Bar oder Bank, mit Pflichtgrund; Nehmen nur bis zum vorhandenen Betrag (support.moneyGive/Take)
+ * - Anti-Cheat-Panel (ROADMAP 1b): Akte im Spielerfenster (acinfo), Zurücksetzen/Strafe aufheben/Vermerk; Reiter
+ *   „Anti-Cheat“ mit allen Schwellen (ansehen mit acinfo, ändern mit acset) – dieselben Funktionen wie die Befehle.
  */
 const log = createLogger('laptop-support-player');
 
@@ -40,7 +43,7 @@ export const MAX_AJAIL_MINUTES = 10_080;
 /** Grenzen der Spielwelt (großzügig, nur gegen Unsinn/Unterwelt) */
 const WORLD = { xy: 10_000, zMin: -200, zMax: 3_000 } as const;
 
-export type PlayerAction = 'goto' | 'gethere' | 'tppos' | 'kick' | 'ban' | 'revive' | 'ajail' | 'cpjail' | 'warn' | 'moneyGive' | 'moneyTake' | 'recreate';
+export type PlayerAction = 'goto' | 'gethere' | 'tppos' | 'kick' | 'ban' | 'revive' | 'ajail' | 'cpjail' | 'warn' | 'moneyGive' | 'moneyTake' | 'recreate' | 'acpardon' | 'acrelease' | 'acnote';
 
 /** Welche Aktionen der Admin im Fenster sieht (Server prüft beim Ausführen erneut) */
 export function allowedActions(p: IvPlayer): Record<PlayerAction, boolean> {
@@ -57,6 +60,9 @@ export function allowedActions(p: IvPlayer): Record<PlayerAction, boolean> {
     moneyGive: can(p, R.moneyGive),
     moneyTake: can(p, R.moneyTake),
     recreate: can(p, APPEARANCE_RIGHTS.recreatechar),
+    acpardon: can(p, AC_RIGHTS.acpardon),
+    acrelease: can(p, AC_RIGHTS.acrelease),
+    acnote: can(p, AC_RIGHTS.acnote),
   };
 }
 
@@ -93,6 +99,8 @@ export interface PlayerDetail {
   cpMax: number;
   warns: WarnEntry[];
   adminLog: AdminLogEntry[];
+  /** Anti-Cheat-Akte (nur mit Recht acinfo) */
+  ac: AcCaseView | null;
   actions: Record<PlayerAction, boolean>;
 }
 
@@ -119,6 +127,7 @@ export async function playerDetail(p: IvPlayer, t: Character): Promise<PlayerDet
     cpMax: CheckpointPrison.checkpointPositions.length,
     warns: canWarns ? await listWarns(t.accountId) : [],
     adminLog: await recentAdminLog(t.accountId),
+    ac: can(p, AC_RIGHTS.acinfo) ? await acCaseView(t.accountId) : null,
     actions: allowedActions(p),
   };
 }
@@ -169,7 +178,7 @@ export function moneyAction(p: IvPlayer, admin: Character, t: Character, kind: '
 
 /* ---------- Aktionen ---------- */
 
-const ACTIONS = new Set<PlayerAction>(['goto', 'gethere', 'tppos', 'kick', 'ban', 'revive', 'ajail', 'cpjail', 'warn', 'moneyGive', 'moneyTake', 'recreate']);
+const ACTIONS = new Set<PlayerAction>(['goto', 'gethere', 'tppos', 'kick', 'ban', 'revive', 'ajail', 'cpjail', 'warn', 'moneyGive', 'moneyTake', 'recreate', 'acpardon', 'acrelease', 'acnote']);
 
 /** Führt eine Aktion aus. Liefert Fehlertext oder null; Rechte werden hier bzw. in der gemeinsamen Funktion geprüft. */
 export async function runPlayerAction(p: IvPlayer, admin: Character, accName: string, action: string, params: Params): Promise<string | null> {
@@ -241,10 +250,32 @@ export async function runPlayerAction(p: IvPlayer, admin: Character, accName: st
     case 'recreate':
       await recreateAction(p, target);
       return null;
+    case 'acpardon':
+      return acPardon(p, target);
+    case 'acrelease':
+      return acRelease(p, target);
+    case 'acnote':
+      return acNote(p, target, text(params.note, 500));
   }
 }
 
+/** Reiter „Anti-Cheat“: Schwellen (ansehen ab acinfo, ändern mit acset) */
+function sendAcSettings(p: IvPlayer): void {
+  p.triggerEvent('laptop_support_setData', 'acSettings', JSON.stringify({ canEdit: can(p, AC_RIGHTS.acset), settings: acSettingsView() }));
+}
+
 export function registerSupportPlayerWindow(): void {
+  onClient('laptop_support_supportacActive', [], (p) => {
+    if (!characterOf(p) || !can(p, SUPPORT_RIGHTS.use)) return;
+    if (!can(p, AC_RIGHTS.acinfo)) return notify(p, 'red', 'Anti-Cheat', 'Keine Berechtigung');
+    sendAcSettings(p);
+  });
+  onClient('laptop_support_ac_set', [arg.str(40, 1), arg.num(-1e12, 1e12)] as const, async (p, key, value) => {
+    if (!characterOf(p) || !can(p, SUPPORT_RIGHTS.use)) return;
+    const error = await acSet(p, key, value);
+    if (error) notify(p, 'red', 'Anti-Cheat', error);
+    sendAcSettings(p);
+  });
   onClient('laptop_support_player_open', [arg.str(64, 1)] as const, async (p, accName) => {
     const c = characterOf(p);
     if (!c || !can(p, SUPPORT_RIGHTS.use)) return;

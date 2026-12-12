@@ -3,7 +3,7 @@ import { itemGainListeners } from '../inventory/character-inventory';
 import { forgetEconomy, trackItemGain, trackMoneyChange } from './economy';
 import { AC_SETTINGS, applySetting, saveSetting, settingDef } from './settings';
 import { command } from '../chat/registry';
-import { fullName, releaseFromCheckpointPrison, resolveJailTarget, setCppViolationHandler } from '../admin/jail';
+import { fullName, releaseFromCheckpointPrison, resolveJailTarget, setCppViolationHandler, type JailTarget } from '../admin/jail';
 import { logAdmin } from '../admin/log';
 import { db } from '../core/db';
 import { hooks } from '../core/hooks';
@@ -13,14 +13,119 @@ import { forgetCombat, registerCombatChecks } from './combat';
 import { forgetMovement, sampleMovement } from './movement';
 import { DETECTOR_LABEL, detect, forgetAccount, loadCase, onProbation, pardon, releaseLastSanction, setCaseNote } from './strikes';
 import { can, defineRights } from '../core/rights';
+import type { IvPlayer } from '../core/player';
+import { formatGermanDateTime } from '../../shared/datetime';
 
-const R = defineRights('Anti-Cheat', {
+export const AC_RIGHTS = defineRights('Anti-Cheat', {
   acinfo: { key: 'anticheat.acinfo', label: '/acinfo – Anti-Cheat-Akte eines Spielers ansehen', minRank: 3 },
   acpardon: { key: 'anticheat.acpardon', label: '/acpardon – Anti-Cheat-Strikes eines Spielers erlassen', minRank: 6 },
   acrelease: { key: 'anticheat.acrelease', label: '/acrelease – letzte Auto-Strafe aufheben (Fehlerkennung, Erstattung)', minRank: 6 },
   acnote: { key: 'anticheat.acnote', label: '/acnote – Einspruch/Vermerk zur Anti-Cheat-Akte', minRank: 3 },
   acset: { key: 'anticheat.acset', label: '/acset – Anti-Cheat-Schwellen ändern', minRank: 8 },
 });
+const R = AC_RIGHTS;
+
+/* ---------- Gemeinsame Funktionen (Chat-Befehle und Support-Laptop, Phase 3 Anti-Cheat-Panel) ---------- */
+
+export interface AcDetectionView {
+  time: string;
+  label: string;
+  severity: string;
+  details: string;
+  confirmed: boolean;
+}
+export interface AcCaseView {
+  offences: number;
+  probation: string | null;
+  note: string;
+  lastRefund: number;
+  detections: AcDetectionView[];
+}
+
+/** Akte eines Accounts (letzte `limit` Erkennungen) */
+export async function acCaseView(accountId: number, limit = 10): Promise<AcCaseView> {
+  const k = await loadCase(accountId);
+  const extra = await db().query<{ note: string | null; last_refund: number }>('SELECT `note`, `last_refund` FROM `ac_case` WHERE `account_id` = ?', [accountId]);
+  const rows = await db().query<{ detector: string; severity: string; details: string; created_at: Date | string; confirmed: number }>(
+    'SELECT `detector`, `severity`, `details`, `created_at`, `confirmed` FROM `ac_detection` WHERE `account_id` = ? ORDER BY `id` DESC LIMIT ?',
+    [accountId, limit],
+  );
+  return {
+    offences: k.offences,
+    probation: onProbation(k) ? formatGermanDateTime(k.probationUntil!) : null,
+    note: String(extra[0]?.note ?? ''),
+    lastRefund: Number(extra[0]?.last_refund ?? 0),
+    detections: rows.map((r) => ({
+      time: formatGermanDateTime(new Date(r.created_at)),
+      label: DETECTOR_LABEL[r.detector] ?? r.detector,
+      severity: String(r.severity),
+      details: String(r.details),
+      confirmed: Boolean(r.confirmed),
+    })),
+  };
+}
+
+const adminName = (p: IvPlayer) => {
+  const a = characterOf(p);
+  return a ? fullName(a) : p.accountName ?? '';
+};
+
+/** Akte zurücksetzen (Recht acpardon); liefert Fehlertext oder null */
+export async function acPardon(p: IvPlayer, target: JailTarget): Promise<string | null> {
+  if (!can(p, R.acpardon)) return 'Du hast keine Berechtigung für diesen Befehl!';
+  await pardon(target.accountId);
+  notify(p, 'green', 'Anti-Cheat', `Die Anti-Cheat-Akte von ${target.displayName} wurde zurückgesetzt. Ein laufendes Checkpoint-Prison beendest du mit /ucpjail.`);
+  logAdmin(p, 'AC-Pardon', `${adminName(p)} hat die Anti-Cheat-Akte von ${target.displayName} (Acc ${target.accountId}) zurückgesetzt.`, true);
+  return null;
+}
+
+/** Letzte Auto-Strafe aufheben, aus dem Prison entlassen, Rückbuchung erstatten (Recht acrelease) */
+export async function acRelease(p: IvPlayer, target: JailTarget): Promise<string | null> {
+  if (!can(p, R.acrelease)) return 'Du hast keine Berechtigung für diesen Befehl!';
+  const result = await releaseLastSanction(target.accountId, target.online);
+  if (!result) return 'Es gibt keine Anti-Cheat-Strafe, die aufgehoben werden kann.';
+  const inPrison = target.online ? target.online.cpjail : (await db().query('SELECT 1 FROM `account` WHERE `id` = ? AND `cpjail` = 1', [target.accountId])).length > 0;
+  if (inPrison) await releaseFromCheckpointPrison(target);
+  const refundText = result.refunded > 0 ? ` $${result.refunded} wurden dir erstattet.` : '';
+  if (target.online) notify(target.online.player, 'green', 'Anti-Cheat', `Deine Anti-Cheat-Strafe wurde aufgehoben.${refundText} Entschuldige die Unannehmlichkeit!`, 20);
+  notify(p, 'green', 'Anti-Cheat', `Strafe von ${target.displayName} aufgehoben${inPrison ? ', aus dem Prison entlassen' : ''}${result.refunded > 0 ? `, $${result.refunded} erstattet` : ''}.`);
+  logAdmin(p, 'AC-Strafe aufgehoben', `${adminName(p)} hat die letzte Anti-Cheat-Strafe von ${target.displayName} (Acc ${target.accountId}) aufgehoben (Erstattung $${result.refunded}).`, true, {
+    targetAccount: target.accountId,
+    before: result.offences + 1,
+    after: result.offences,
+  });
+  return null;
+}
+
+/** Vermerk setzen („-“ oder leer löscht; Recht acnote) */
+export async function acNote(p: IvPlayer, target: JailTarget, text: string): Promise<string | null> {
+  if (!can(p, R.acnote)) return 'Du hast keine Berechtigung für diesen Befehl!';
+  const t = text.trim().slice(0, 500);
+  const note = t === '-' || t === '' ? '' : `${new Date().toLocaleDateString('de-DE')} ${p.accountName ?? ''}: ${t}`;
+  await setCaseNote(target.accountId, note);
+  notify(p, 'green', 'Anti-Cheat', note ? 'Vermerk gespeichert.' : 'Vermerk gelöscht.');
+  logAdmin(p, 'AC-Vermerk', `${adminName(p)} hat den Anti-Cheat-Vermerk von ${target.displayName} (Acc ${target.accountId}) ${note ? 'gesetzt' : 'gelöscht'}.`, false, {
+    targetAccount: target.accountId,
+    after: note || null,
+  });
+  return null;
+}
+
+/** Schwelle ändern (Recht acset, Grenzen aus settings.ts) */
+export async function acSet(p: IvPlayer, key: string, value: number): Promise<string | null> {
+  if (!can(p, R.acset)) return 'Du hast keine Berechtigung für diesen Befehl!';
+  const s = settingDef(key.toLowerCase());
+  if (!s) return 'Unbekannte Einstellung (/acset zeigt alle).';
+  const before = s.get();
+  const error = applySetting(s.key, value);
+  if (error) return error;
+  await saveSetting(db(), s.key, value);
+  notify(p, 'green', 'Anti-Cheat', `${s.label}: ${before} → ${value}`);
+  logAdmin(p, 'AC-Einstellung', `${adminName(p)} hat „${s.label}“ (${s.key}) von ${before} auf ${value} gesetzt.`, true, { before, after: value });
+  return null;
+}
+
+export const acSettingsView = () => AC_SETTINGS.map((s) => ({ key: s.key, label: s.label, value: s.get(), min: s.min, max: s.max, int: s.int }));
 
 /**
  * Phase 1b – Anti-Cheat (Stufenmodell, ADR-019). Einstieg: Bewegungsprüfung jede Sekunde, Kampf-/Explosionsprüfung,
@@ -64,21 +169,13 @@ export function registerAnticheatSystem(): void {
     if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /acinfo [Vorname] [Nachname] ODER /acinfo [Accountname]');
     const target = await resolveJailTarget(check.length === 2, words[1]!, words[2] ?? '');
     if (!target || target.accountId <= 0) return notify(p, 'red', 'Fehler', 'Spieler/Account nicht gefunden!');
-    const k = await loadCase(target.accountId);
-    const probation = onProbation(k) ? `Bewährung bis ${k.probationUntil!.toLocaleString('de-DE')}` : 'keine Bewährung';
+    const k = await acCaseView(target.accountId, 5);
+    const probation = k.probation ? `Bewährung bis ${k.probation}` : 'keine Bewährung';
     notify(p, 'white', 'Anti-Cheat', `${target.displayName}: ${k.offences} bestätigte Verstöße, ${probation}.`, 20);
-    const extra = await db().query<{ note: string | null; last_refund: number }>('SELECT `note`, `last_refund` FROM `ac_case` WHERE `account_id` = ?', [target.accountId]);
-    if (extra[0]?.note) notify(p, 'white', 'Anti-Cheat – Vermerk', String(extra[0].note), 20);
-    if (Number(extra[0]?.last_refund) > 0) notify(p, 'white', 'Anti-Cheat', `Letzte Rückbuchung: $${extra[0]!.last_refund} (wird bei /acrelease erstattet)`, 20);
-    const rows = await db().query<{ detector: string; severity: string; details: string; created_at: Date | string; confirmed: number }>(
-      'SELECT `detector`, `severity`, `details`, `created_at`, `confirmed` FROM `ac_detection` WHERE `account_id` = ? ORDER BY `id` DESC LIMIT 5',
-      [target.accountId],
-    );
-    if (rows.length === 0) notify(p, 'white', 'Anti-Cheat', 'Keine Erkennungen gespeichert.', 20);
-    for (const r of rows) {
-      const at = new Date(r.created_at).toLocaleString('de-DE');
-      notify(p, r.confirmed ? 'red' : 'yellow', 'Anti-Cheat', `${at} – ${DETECTOR_LABEL[r.detector] ?? r.detector} (${r.severity}): ${r.details}`, 20);
-    }
+    if (k.note) notify(p, 'white', 'Anti-Cheat – Vermerk', k.note, 20);
+    if (k.lastRefund > 0) notify(p, 'white', 'Anti-Cheat', `Letzte Rückbuchung: $${k.lastRefund} (wird bei /acrelease erstattet)`, 20);
+    if (k.detections.length === 0) notify(p, 'white', 'Anti-Cheat', 'Keine Erkennungen gespeichert.', 20);
+    for (const d of k.detections) notify(p, d.confirmed ? 'red' : 'yellow', 'Anti-Cheat', `${d.time} – ${d.label} (${d.severity}): ${d.details}`, 20);
   });
 
   // /acpardon [Vorname] [Nachname] ODER [Accountname] – Akte zurücksetzen (z. B. nach Fehlerkennung)
@@ -87,16 +184,9 @@ export function registerAnticheatSystem(): void {
     if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /acpardon [Vorname] [Nachname] ODER /acpardon [Accountname]');
     const target = await resolveJailTarget(check.length === 2, words[1]!, words[2] ?? '');
     if (!target || target.accountId <= 0) return notify(p, 'red', 'Fehler', 'Spieler/Account nicht gefunden!');
-    await pardon(target.accountId);
-    notify(p, 'green', 'Anti-Cheat', `Die Anti-Cheat-Akte von ${target.displayName} wurde zurückgesetzt. Ein laufendes Checkpoint-Prison beendest du mit /ucpjail.`);
-    const admin = characterOf(p);
-    logAdmin(p, 'AC-Pardon', `${admin ? fullName(admin) : p.accountName ?? ''} hat die Anti-Cheat-Akte von ${target.displayName} (Acc ${target.accountId}) zurückgesetzt.`, true);
+    const error = await acPardon(p, target);
+    if (error) notify(p, 'red', 'Fehler', error);
   });
-
-  const adminName = (p: Parameters<typeof logAdmin>[0]) => {
-    const a = characterOf(p);
-    return a ? fullName(a) : p.accountName ?? '';
-  };
 
   // Teil 2: /acrelease [Vorname] [Nachname] ODER [Accountname] – letzte Auto-Strafe aufheben (Fehlerkennung)
   command('/acrelease', async ({ p, words, check }) => {
@@ -104,18 +194,8 @@ export function registerAnticheatSystem(): void {
     if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /acrelease [Vorname] [Nachname] ODER /acrelease [Accountname]');
     const target = await resolveJailTarget(check.length === 2, words[1]!, words[2] ?? '');
     if (!target || target.accountId <= 0) return notify(p, 'red', 'Fehler', 'Spieler/Account nicht gefunden!');
-    const result = await releaseLastSanction(target.accountId, target.online);
-    if (!result) return notify(p, 'red', 'Fehler', 'Es gibt keine Anti-Cheat-Strafe, die aufgehoben werden kann.');
-    const inPrison = target.online ? target.online.cpjail : (await db().query('SELECT 1 FROM `account` WHERE `id` = ? AND `cpjail` = 1', [target.accountId])).length > 0;
-    if (inPrison) await releaseFromCheckpointPrison(target);
-    const refundText = result.refunded > 0 ? ` $${result.refunded} wurden dir erstattet.` : '';
-    if (target.online) notify(target.online.player, 'green', 'Anti-Cheat', `Deine Anti-Cheat-Strafe wurde aufgehoben.${refundText} Entschuldige die Unannehmlichkeit!`, 20);
-    notify(p, 'green', 'Anti-Cheat', `Strafe von ${target.displayName} aufgehoben${inPrison ? ', aus dem Prison entlassen' : ''}${result.refunded > 0 ? `, $${result.refunded} erstattet` : ''}.`);
-    logAdmin(p, 'AC-Strafe aufgehoben', `${adminName(p)} hat die letzte Anti-Cheat-Strafe von ${target.displayName} (Acc ${target.accountId}) aufgehoben (Erstattung $${result.refunded}).`, true, {
-      targetAccount: target.accountId,
-      before: result.offences + 1,
-      after: result.offences,
-    });
+    const error = await acRelease(p, target);
+    if (error) notify(p, 'red', 'Fehler', error);
   });
 
   // Teil 2: /acnote [Vorname] [Nachname] [Text] ODER [Accountname] [Text] – Einspruch/Vermerk („-“ löscht)
@@ -130,14 +210,8 @@ export function registerAnticheatSystem(): void {
       from = 2;
     }
     if (!target || target.accountId <= 0) return notify(p, 'red', 'Fehler', 'Spieler/Account nicht gefunden!');
-    const text = words.slice(from).join(' ').trim();
-    const note = text === '-' ? '' : `${new Date().toLocaleDateString('de-DE')} ${p.accountName ?? ''}: ${text}`;
-    await setCaseNote(target.accountId, note);
-    notify(p, 'green', 'Anti-Cheat', note ? 'Vermerk gespeichert.' : 'Vermerk gelöscht.');
-    logAdmin(p, 'AC-Vermerk', `${adminName(p)} hat den Anti-Cheat-Vermerk von ${target.displayName} (Acc ${target.accountId}) ${note ? 'gesetzt' : 'gelöscht'}.`, false, {
-      targetAccount: target.accountId,
-      after: note || null,
-    });
+    const error = await acNote(p, target, words.slice(from).join(' '));
+    if (error) notify(p, 'red', 'Fehler', error);
   });
 
   // Teil 2: /acset – ohne Angaben Liste, sonst /acset [Schlüssel] [Wert]
@@ -147,15 +221,7 @@ export function registerAnticheatSystem(): void {
       for (const s of AC_SETTINGS) notify(p, 'white', s.key, `${s.label}: ${s.get()} (${s.min}–${s.max})`, 30);
       return notify(p, 'yellow', 'Syntax', 'Benutzung: /acset [Schlüssel] [Wert]');
     }
-    const key = words[1]!.toLowerCase();
-    const s = settingDef(key);
-    if (!s) return notify(p, 'red', 'Fehler', 'Unbekannte Einstellung (/acset zeigt alle).');
-    const before = s.get();
-    const value = Number(words[2]!.replace(',', '.'));
-    const error = applySetting(key, value);
-    if (error) return notify(p, 'red', 'Fehler', error);
-    await saveSetting(db(), key, value);
-    notify(p, 'green', 'Anti-Cheat', `${s.label}: ${before} → ${value}`);
-    logAdmin(p, 'AC-Einstellung', `${adminName(p)} hat „${s.label}“ (${key}) von ${before} auf ${value} gesetzt.`, true, { before, after: value });
+    const error = await acSet(p, words[1]!, Number(words[2]!.replace(',', '.')));
+    if (error) notify(p, 'red', 'Fehler', error);
   });
 }

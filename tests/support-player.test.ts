@@ -34,6 +34,9 @@ const fakeDb: Queryable = {
     if (sql.includes('FROM `log_admin`')) return [{ time: '2026-12-12 10:00:00', type: 'Kick', text: 'Test' }] as unknown as T[];
     if (sql.includes('FROM `account_warn`') && sql.includes('LEFT JOIN')) return [{ id: 4, reason: 'RDM', created_at: '2026-12-12 09:00:00', revoked_at: null, admin: 'Boss' }] as unknown as T[];
     if (sql.includes('COUNT(*)')) return [{ n: 1 }] as unknown as T[];
+    if (sql.includes('SELECT `offences`, `probation_until` FROM `ac_case`')) return [{ offences: 2, probation_until: null }] as unknown as T[];
+    if (sql.includes('SELECT `note`, `last_refund` FROM `ac_case`')) return [{ note: 'Einspruch offen', last_refund: 5000 }] as unknown as T[];
+    if (sql.includes('FROM `ac_detection`')) return [{ detector: 'speed', severity: 'hard', details: '180 km/h zu Fuß', created_at: '2026-12-12 08:00:00', confirmed: 1 }] as unknown as T[];
     return [];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
@@ -135,5 +138,42 @@ describe('Teleport und Knast', () => {
     expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'ajail', { minutes: 0, reason: 'x' })).toMatch(/Minuten/);
     expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'ajail', { minutes: 10, reason: '' })).toMatch(/Grund/);
     expect(await S.runPlayerAction(admin.player, admin, 'Nieman', 'ajail', { minutes: 10, reason: 'x' })).toMatch(/nicht/);
+  });
+});
+
+describe('Anti-Cheat-Panel', () => {
+  it('Akte im Spielerfenster nur mit Recht acinfo (Rang 3); Aktionen je Rang', async () => {
+    perm.setAdminLevel(admin.player, 2);
+    expect((await S.playerDetail(admin.player, target)).ac).toBeNull();
+    perm.setAdminLevel(admin.player, 3);
+    const d = await S.playerDetail(admin.player, target);
+    expect(d.ac).toMatchObject({ offences: 2, probation: null, note: 'Einspruch offen', lastRefund: 5000 });
+    expect(d.ac!.detections[0]).toMatchObject({ severity: 'hard', details: '180 km/h zu Fuß', confirmed: true });
+    expect([d.actions.acnote, d.actions.acpardon, d.actions.acrelease]).toEqual([true, false, false]);
+    perm.setAdminLevel(admin.player, 6);
+    const a6 = S.allowedActions(admin.player);
+    expect([a6.acpardon, a6.acrelease]).toEqual([true, true]);
+  });
+  it('Vermerk über das Fenster: gleiche Funktion wie /acnote, Log ohne Notruf', async () => {
+    perm.setAdminLevel(admin.player, 3);
+    expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'acnote', { note: 'Fehlalarm geprüft' })).toBeNull();
+    const row = executed.find((e) => e.sql.startsWith('INSERT INTO `ac_case`'))!;
+    expect(row.params[0]).toBe(20);
+    expect(String(row.params[1])).toContain('Admin: Fehlalarm geprüft');
+    expect(notes(1)).toContain('Vermerk gespeichert.');
+    expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'acpardon', {})).toBe('Keine Berechtigung');
+  });
+  it('Schwellen: ändern nur mit acset (Rang 8), Grenzen wie /acset', async () => {
+    const AC = await import('../src/server/anticheat');
+    perm.setAdminLevel(admin.player, 7);
+    expect(await AC.acSet(admin.player, 'confirm_score', 5)).toBe('Du hast keine Berechtigung für diesen Befehl!');
+    perm.setAdminLevel(admin.player, 8);
+    expect(await AC.acSet(admin.player, 'confirm_score', 999)).not.toBeNull();
+    expect(await AC.acSet(admin.player, 'gibtsnicht', 1)).toContain('Unbekannte Einstellung');
+    const before = AC.acSettingsView().find((x) => x.key === 'confirm_score')!.value;
+    expect(await AC.acSet(admin.player, 'CONFIRM_SCORE', before + 1)).toBeNull();
+    expect(AC.acSettingsView().find((x) => x.key === 'confirm_score')!.value).toBe(before + 1);
+    await AC.acSet(admin.player, 'confirm_score', before);
+    expect(AC.acSettingsView()).toHaveLength(14);
   });
 });

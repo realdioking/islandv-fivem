@@ -58,7 +58,7 @@ export function initLaptop(): void {
   manual.add('laptop_lspd_setPrisonActive');
   onEvent('laptop_lspd_setPrisonActive', (d: unknown) => callComponent('LSPD', 'setPrisonActive', [parsed(d)], true));
   // Support-Computer (smartphone/support.js) – kick/ban/revive/teleport_player_to_me/toggle_chat waren im Original nie verdrahtet
-  for (const a of ['supporthomeActive', 'supportplayerlistActive', 'supportteamActive', 'acceptTicket', 'chat', 'teleport', 'removeTicket', 'teleport_player', 'teleport_player_to_me', 'toggle_chat', 'kick', 'ban', 'revive', 'player_open', 'player_action']) forward(`laptop_support_${a}`);
+  for (const a of ['supporthomeActive', 'supportplayerlistActive', 'supportteamActive', 'acceptTicket', 'chat', 'teleport', 'removeTicket', 'teleport_player', 'teleport_player_to_me', 'toggle_chat', 'kick', 'ban', 'revive', 'player_open', 'player_action', 'supportacActive', 'ac_set']) forward(`laptop_support_${a}`);
   manual.add('laptop_support_setData');
   // Phase 3: Einzelrechte im Verwalten-Fenster (MemberRights.vue in den Fraktions-Apps)
   for (const ev of ['laptop_members_open', 'laptop_members_setRight']) forward(ev);

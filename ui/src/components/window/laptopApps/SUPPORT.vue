@@ -18,6 +18,9 @@
                         <button v-on:click="makeActive('supportteamActive')" class="support_comp_nav_item flex-fill">
                             <i class="fas fa-heart support_comp_nav_item_i"></i> Team
                         </button>
+                        <button v-on:click="makeActive('supportacActive')" class="support_comp_nav_item flex-fill">
+                            <i class="fas fa-shield-alt support_comp_nav_item_i"></i> Anti-Cheat
+                        </button>
                     </div>
 
                     <!----------------------------------- Support Navigation Ende ------------------------------------>
@@ -112,6 +115,23 @@
 
                     <!---------------------------------------- Team Ende ---------------------------------------->
 
+                    <!-- Phase 3 Anti-Cheat-Schwellen (wie /acset; ändern nur mit Recht anticheat.acset) -->
+                    <div id="ac" v-show="isActiveTab('supportacActive')">
+                        <div class="support_comp_db_tile_titlebar">Anti-Cheat-Schwellen</div>
+                        <div class="support_comp_content_max_support">
+                            <div v-if="!acSettings.settings.length" class="sp_empty">Lade …</div>
+                            <div v-for="st in acSettings.settings" :key="st.key" class="sp_form ac_row">
+                                <label class="ac_label">{{ st.label }}<small>{{ st.key }} · {{ st.min }}–{{ st.max }}</small></label>
+                                <template v-if="acSettings.canEdit">
+                                    <input v-model="acEdit[st.key]" :placeholder="String(st.value)">
+                                    <button class="support_emergency_btn_green" @click="saveAcSetting(st)">Speichern</button>
+                                </template>
+                                <b v-else>{{ st.value }}</b>
+                            </div>
+                            <div v-if="acSettings.settings.length && !acSettings.canEdit" class="sp_empty">Ändern nur mit Recht „/acset“ (Standard Rang 8).</div>
+                        </div>
+                    </div>
+
                 </div>
 
                 <!-- Adminpanel Modal -->
@@ -201,6 +221,26 @@
                                     <label>Verwarnen</label>
                                     <input v-model="form.warnReason" class="sp_wide" placeholder="Grund">
                                     <button class="support_emergency_btn_yellow" @click="act('warn', { reason: form.warnReason })">Verwarnen</button>
+                                </div>
+                            </div>
+
+                            <div v-if="detail && detail.ac" class="sp_ac">
+                                <div class="sp_list_title">Anti-Cheat-Akte</div>
+                                <div class="sp_facts">
+                                    <div><span>Verstöße</span><b>{{ detail.ac.offences }}</b></div>
+                                    <div><span>Bewährung</span><b>{{ detail.ac.probation ? 'bis ' + detail.ac.probation : 'keine' }}</b></div>
+                                    <div v-if="detail.ac.lastRefund > 0"><span>Rückbuchung</span><b>{{ $money ? $money(detail.ac.lastRefund) : detail.ac.lastRefund + ' $' }}</b></div>
+                                    <div v-if="detail.ac.note" class="ac_note"><span>Vermerk</span>{{ detail.ac.note }}</div>
+                                </div>
+                                <div class="sp_list">
+                                    <div v-if="!detail.ac.detections.length" class="sp_empty">Keine Erkennungen gespeichert.</div>
+                                    <div v-for="(d, k) in detail.ac.detections" :key="k" class="sp_entry" :class="{ ac_confirmed: d.confirmed }">{{ d.time }} · {{ d.label }} ({{ d.severity }}): {{ d.details }}</div>
+                                </div>
+                                <div class="sp_form">
+                                    <input v-if="can('acnote')" v-model="form.acNote" class="sp_wide" placeholder="Vermerk/Einspruch („-“ löscht)" maxlength="500">
+                                    <button v-if="can('acnote')" class="support_emergency_btn_blue" @click="act('acnote', { note: form.acNote }); form.acNote = ''">Vermerk</button>
+                                    <button v-if="can('acrelease')" class="support_emergency_btn_yellow" @click="confirmAc('acrelease')">{{ acConfirm == 'acrelease' ? 'Wirklich aufheben?' : 'Strafe aufheben' }}</button>
+                                    <button v-if="can('acpardon')" class="support_emergency_btn_red" @click="confirmAc('acpardon')">{{ acConfirm == 'acpardon' ? 'Wirklich zurücksetzen?' : 'Akte zurücksetzen' }}</button>
                                 </div>
                             </div>
 
@@ -337,7 +377,10 @@
                 kickReason: '',
                 banReason: '',
                 detail: null,
-                form: { x: '', y: '', z: '', minutes: '', jailReason: '', count: '', cpReason: '', kind: 'hand', amount: '', moneyReason: '', warnReason: '' },
+                form: { x: '', y: '', z: '', minutes: '', jailReason: '', count: '', cpReason: '', kind: 'hand', amount: '', moneyReason: '', warnReason: '', acNote: '' },
+                acSettings: { canEdit: false, settings: [] },
+                acEdit: {},
+                acConfirm: '',
             }
         },
         computed: {
@@ -379,6 +422,10 @@
                 if(window == "team"){
                     this.team = JSON.parse(val);
                 }
+                if(window == "acSettings"){
+                    this.acSettings = JSON.parse(val);
+                    this.acEdit = {};
+                }
                 if(window == "playerDetail"){
                     const d = JSON.parse(val);
                     if (this.selectedPlayer && this.selectedPlayer.accName === d.account) this.detail = d;
@@ -419,6 +466,22 @@
             /** Aktion im Fenster erlaubt? (Server prüft erneut) */
             can: function (action) {
                 return !!(this.detail && this.detail.actions[action]);
+            },
+            /** zweiter Klick innerhalb von 4 s bestätigt (NUI hat keine Browser-Dialoge) */
+            confirmAc: function (action) {
+                if (this.acConfirm === action) {
+                    this.acConfirm = '';
+                    this.act(action, {});
+                    return;
+                }
+                this.acConfirm = action;
+                setTimeout(() => { if (this.acConfirm === action) this.acConfirm = '' }, 4000);
+            },
+            saveAcSetting: function (st) {
+                const raw = String(this.acEdit[st.key] == null ? '' : this.acEdit[st.key]).replace(',', '.').trim();
+                const value = Number(raw);
+                if (raw === '' || !Number.isFinite(value)) return;
+                mp.trigger("laptop_support_ac_set", st.key, value);
             },
             act: function (action, params) {
                 if (!this.selectedPlayer) return;
@@ -499,6 +562,13 @@
     .sp_bad { color: #ff6b6b; margin-right: 6px; }
     .sp_ok { color: #6bd68a; margin-right: 6px; }
     .sp_loading, .sp_empty { opacity: 0.6; font-size: 13px; padding: 6px 0; }
+    .sp_ac { margin-top: 12px; padding: 8px; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; }
+    .sp_ac .sp_form { margin-top: 6px; flex-wrap: wrap; }
+    .ac_note { grid-column: 1 / -1; }
+    .ac_confirmed { color: #ff8a80; }
+    .ac_row { padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .ac_label { flex: 1; }
+    .ac_label small { display: block; opacity: 0.5; }
     .sp_forms { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
     .sp_form { display: flex; align-items: center; gap: 6px; }
     .sp_form label { min-width: 170px; font-size: 13px; opacity: 0.8; }

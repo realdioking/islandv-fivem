@@ -263,6 +263,7 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | 12.12.2026 | Phase 3 Lautsprecher im Gruppenanruf (938 Tests). Ingame nicht getestet. | bestanden |
 | 12.12.2026 | Phase 3 Creator: Kamera frei/Zoom/Bereiche, Zufall, Zurücksetzen, Rückgängig (939 Tests, UI-Logik in Node geprüft). Ingame nicht getestet. | bestanden |
 | 12.12.2026 | Phase 3 Haaransätze; State-Bags speakerPartner/speakerGroup/hairStyle geschützt (941 Tests). Ingame nicht getestet. | bestanden |
+| 12.12.2026 | Anti-Cheat-Panel im Support-Laptop; AC-Befehle auf gemeinsame Funktionen umgestellt (944 Tests). Ingame nicht getestet. | bestanden |
 | 12.12.2026 | FRA-01: 9 Tests (Laden, Dienst nur nach Menü am Spind, Suspendierung/Leitstellen-Freigabe, Spezialdienst trägt aus Streifen aus, Ausrüstungsliste/Preis aus DB, Gang ohne Dienst, Lagerausbau-Kosten, Fraktionsbank, Streifen/Einsätze). Gesamtlauf, SQL-Prüfung 777. Serverstart: 13 Fraktionen, 72 Ausrüstung, 9 Basen, 20 Interaktionen, 12 Banken | 391/391, SQL 0 Fehler |
 | – | FRA-01 im Spiel (Dienst am Spind, Basis betreten, Fraktionsbank) | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |

@@ -68,6 +68,11 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] /ev create Rennen → alle bekommen Hinweis; /eventjoin; /ev tp holt Teilnehmer zum Treffpunkt; /ev back bringt zurück
 - [ ] /ev points Vorname Nachname 5, /eventtop zeigt Rangliste; /ev reward 1 1000 zahlt aufs Konto; /ev end meldet Rangliste
 
+## Anti-Cheat-Panel (Support-Laptop)
+- [ ] Spielerfenster: Akte sichtbar ab Rang 3 (Verstöße, Bewährung, Vermerk, Erkennungen); Vermerk setzen/löschen („-“)
+- [ ] Rang 6: „Strafe aufheben“ und „Akte zurücksetzen“ erst nach zweitem Klick; Ergebnis wie /acrelease bzw. /acpardon
+- [ ] Reiter „Anti-Cheat“: Schwellen sichtbar; ab Rang 8 speichern, Werte außerhalb der Grenzen abgelehnt; Admin-Log
+
 ## Charakter-Creator: Kamera, Zufall, Rückgängig
 - [ ] Haaransatz: Frisur im Creator/Friseur wechseln → Übergang am Haaransatz sichtbar, Tattoos bleiben; andere Spieler sehen den Ansatz (auch nach Friseur)
 - [ ] Ziehen mit der Maus dreht den Charakter flüssig, Mausrad zoomt, Knöpfe Gesicht/Oberkörper/Ganzkörper/Schuhe mit weichem Übergang
