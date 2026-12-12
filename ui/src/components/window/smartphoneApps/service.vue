@@ -44,8 +44,9 @@
                 <div class="sp_phone_sub_cat2 flex-fill">Taxifahrer</div>
             </div>
             <div v-dragscroll="true" class="sp_phone_content_sub">
-                <div v-for="taxiDriver in taxiDriverList" v-bind:key="taxiDriverList.driveTo" class="d-flex flex-row sp_phone_sub_line_b">
-                    <div @click="showTaxi(taxiDriver.id)" class="sp_phone_sub_line flex-fill">{{ taxiDriver.name }} <br>Anfahrt: $ {{ taxiDriver.driveTo }} </br> Pro KM: $ {{ taxiDriver.driveTo }}</div>
+                <!-- Audit 12.12.2026: key auf Fahrer-ID, Pro KM zeigt driveKM -->
+                <div v-for="taxiDriver in taxiDriverList" v-bind:key="taxiDriver.id" class="d-flex flex-row sp_phone_sub_line_b">
+                    <div @click="showTaxi(taxiDriver.id)" class="sp_phone_sub_line flex-fill">{{ taxiDriver.name }} <br>Anfahrt: $ {{ taxiDriver.driveTo }} </br> Pro KM: $ {{ taxiDriver.driveKM }}</div>
                     <div @click="showTaxi(taxiDriver.id)" class="sp_phone_sub_line_em"><i class="fas fa-angle-right sp_phone_add_ar"></i></div>
                 </div>
             </div>

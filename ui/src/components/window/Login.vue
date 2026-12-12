@@ -114,15 +114,19 @@
                         },
                         stopTimer: function () {
                             this.window = "time"
-                            this.timer = null
+                            // Audit 12.12.2026: erst Intervall stoppen, dann null; login_kick hatte keinen Empfänger (Server kickt selbst)
                             clearInterval(this.timer)
-                            mp.trigger('login_kick')
+                            this.timer = null
                         }
                     },
                 mounted: function () {
                     mp.trigger("mouse_set", true);
                     this.timer = setInterval(this.time, 1000)
                     this.clickLogin = false
+                },
+                beforeDestroy: function () {
+                    clearInterval(this.timer) // Audit 12.12.2026
+                    this.timer = null
                 }
             })
 </script>

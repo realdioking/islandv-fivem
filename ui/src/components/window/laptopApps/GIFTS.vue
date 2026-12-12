@@ -195,7 +195,7 @@
             createCode() {
                 const code = (this.form.code || '').trim().toUpperCase()
                 if (!code) {
-                    if (typeof mp !== 'undefined' && mp.trigger) mp.trigger('notification_show', 'red', 'Fehler', 'Bitte Code eingeben!')
+                    if (typeof mp !== 'undefined' && mp.trigger) mp.trigger('notification_send', JSON.stringify({ color: 'red', header: 'Fehler', text: 'Bitte Code eingeben!', time: 5000 })) // Audit 12.12.2026: notification_show hatte keinen Empfänger
                     return
                 }
                 const itemsFiltered = this.form.items.filter(i => i.itemID > 0 && i.amount > 0)

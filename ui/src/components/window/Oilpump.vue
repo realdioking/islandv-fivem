@@ -125,7 +125,7 @@
                 this.oilpumpData = JSON.parse(returnData)
             },
             fillveh(){
-                if(this.select != -1){
+                if (this.selected != -1) { // Audit 12.12.2026: verglich die Methode statt der Auswahl
                     mp.trigger("oilpump_fill", this.selected);
                 }
                 this.close()

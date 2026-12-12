@@ -856,12 +856,12 @@
                 if (this.isBrowserMode() || !this.selectedMemberForSuspend) return;
                 var dt = this.suspendDateTime;
                 if (!dt) {
-                    if (typeof mp !== "undefined" && mp.trigger) mp.trigger("notification_show", "red", "Fehler", "Bitte Datum und Uhrzeit eingeben (TT.MM.JJJJ HH:mm).");
+                    if (typeof mp !== "undefined" && mp.trigger) mp.trigger("notification_send", JSON.stringify({ color: "red", header: "Fehler", text: "Bitte Datum und Uhrzeit eingeben (TT.MM.JJJJ HH:mm).", time: 5000 })); // Audit 12.12.2026: notification_show hatte keinen Empfänger
                     return;
                 }
                 var str = this.parseGermanDateTime(dt);
                 if (!str) {
-                    if (typeof mp !== "undefined" && mp.trigger) mp.trigger("notification_show", "red", "Fehler", "Ungültiges Format. Bitte TT.MM.JJJJ HH:mm eingeben.");
+                    if (typeof mp !== "undefined" && mp.trigger) mp.trigger("notification_send", JSON.stringify({ color: "red", header: "Fehler", text: "Ungültiges Format. Bitte TT.MM.JJJJ HH:mm eingeben.", time: 5000 })); // Audit 12.12.2026
                     return;
                 }
                 mp.trigger('laptop_fib_setSuspend', this.selectedMemberForSuspend.id, str, 3);

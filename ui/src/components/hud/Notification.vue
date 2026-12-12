@@ -115,7 +115,13 @@
                 }
             },
             addNotification: function (data) {
-                const note = typeof data === 'string' ? JSON.parse(data) : data
+                // Audit 12.12.2026: ungültiges JSON nicht werfen lassen – reinen Text als Inhalt übernehmen
+                let note = data
+                if (typeof data === 'string') {
+                    try { note = JSON.parse(data) } catch (e) { note = null }
+                    if (!note || typeof note !== 'object') note = { color: 'white', header: '', text: data, time: 5000 }
+                }
+                if (!note || typeof note !== 'object') return
                 note.id = this.nextId++
                 const timeMs = typeof note.time === 'number' ? note.time : (parseInt(note.time, 10) || 10) * 1000
                 note.time = timeMs
@@ -130,6 +136,8 @@
             if (typeof window !== "undefined") window.addEventListener("resize", this.updateCardSizes)
         },
         beforeDestroy() {
+            clearInterval(this.timer) // Audit 12.12.2026
+            this.timer = null
             if (typeof window !== "undefined") window.removeEventListener("resize", this.updateCardSizes)
         }
     })

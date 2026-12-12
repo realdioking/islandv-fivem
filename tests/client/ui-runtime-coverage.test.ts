@@ -50,8 +50,6 @@ Object.setPrototypeOf(
 const DEAD_IN_ORIGINAL = new Map<string, string>([
   ['clothShop_showBody', 'keybind/index.js ruft es lokal auf, niemand registriert es'],
   ['clothShop_unshowBody', 'dito'],
-  ['notification_show', 'FIB.vue – kein Empfänger im Original'],
-  ['login_kick', 'Login.vue – kein Empfänger im Original'],
   ['shoprob_sendText', 'Shoprob.vue – kein Empfänger im Original'],
   ['quizfight_requestMainscreen', 'kein Empfänger im Original'],
   ['quizfight_requestToplist', 'Client leitete weiter, Server ohne RemoteEvent'],

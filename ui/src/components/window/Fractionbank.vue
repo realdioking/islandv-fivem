@@ -14,7 +14,7 @@
                 <div class="row">
                     <div class="col-md-12 d-flex fractionbank_input_center justify-content-center">
                         <div class="d-flex"><input class="fractionbank_input_pay_in" id="normal" type="text"
-                                name="fractionamount" v-on:change="check()" v-on:blur="deposit.replace(',', '.')"
+                                name="fractionamount" v-on:change="check()" v-on:blur="check()"
                                 v-model="deposit" placeholder="0,00"></div>
                     </div>
                 </div>
@@ -90,7 +90,7 @@
                 <div class="row">
                     <div class="col-md-12 d-flex fractionbank_input_center justify-content-center">
                         <div class="d-flex"><input class="fractionbank_input_pay_out" id="normal" type="text"
-                                name="fractionamount" v-on:change="check()" v-on:blur="withdraw.replace(',', '.')"
+                                name="fractionamount" v-on:change="check()" v-on:blur="check()"
                                 v-model="withdraw" placeholder="0,00"></div>
                     </div>
 
@@ -138,19 +138,14 @@
                 mp.trigger("mouse_set", false)
                 this.dismiss()
             },
+            // Audit 12.12.2026: Komma → Punkt auch bei Zahl/null robust, Obergrenze als String (Blur nutzt dieselbe Prüfung)
+            normalizeAmount: function (value) {
+                const s = String(value == null ? '' : value).replace(",", ".")
+                return Number(s) > 1000000 ? "1000000.00" : s
+            },
             check: function () {
-                if (this.withdraw != 0) {
-                    this.withdraw = this.withdraw.replace(",", ".")
-                    if (this.withdraw > 1000000) {
-                        this.withdraw = 1000000.00
-                    }
-                }
-                if (this.deposit != 0) {
-                    this.deposit = this.deposit.replace(",", ".")
-                    if (this.deposit > 1000000) {
-                        this.deposit = 1000000.00
-                    }
-                }
+                if (this.withdraw != 0) this.withdraw = this.normalizeAmount(this.withdraw)
+                if (this.deposit != 0) this.deposit = this.normalizeAmount(this.deposit)
             },
             withdrawMoney: function () {
                 if (this.withdraw != 0) {

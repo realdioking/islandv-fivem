@@ -31,6 +31,8 @@ const zoneBlips = new Map<number, number>();
 export const zoneBlipRadius = (r: number): number => Math.max(1, Math.min(5000, r));
 /** Heat-Hinweise in eigenem ID-Bereich (Rundmeldungs-Zonen haben kleine IDs) */
 const HEAT_ID_BASE = 1_000_000;
+/** Audit 12.12.2026: Ablauf-Timer der heat_hint-Gebiete je Key */
+const heatTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
 function destroy(id: number): void {
   const blip = zoneBlips.get(id);
@@ -62,7 +64,13 @@ export function initZones(): void {
     SetBlipAlpha(blip, 90);
     SetBlipAsShortRange(blip, false);
     zoneBlips.set(key, blip);
-    setTimeout(() => destroy(key), Math.max(10, Math.min(3600, Number(seconds))) * 1000);
+    // Audit 12.12.2026: alten Ablauf-Timer je Key löschen, sonst entfernt er den neu gesetzten Hinweis zu früh
+    const old = heatTimers.get(key);
+    if (old) clearTimeout(old);
+    heatTimers.set(key, setTimeout(() => {
+      heatTimers.delete(key);
+      destroy(key);
+    }, Math.max(10, Math.min(3600, Number(seconds) || 0)) * 1000));
   });
   onEvent('client:removeZoneBlip', (zoneId: unknown) => {
     const id = Number(zoneId);

@@ -327,7 +327,7 @@
                 this.ExitHouseMenu()
             },
             setRent: function () {
-                mp.trigger('house_setRent', this.houseData.houseID, this.houseData.rent.replace(",", "."))
+                mp.trigger('house_setRent', this.houseData.houseID, String(this.houseData.rent).replace(",", ".") /* Audit 12.12.2026: Server liefert Zahl */)
                 this.ExitHouseMenu()
             },
             enterHouse: function () {

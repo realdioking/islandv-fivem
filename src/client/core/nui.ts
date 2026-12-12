@@ -50,6 +50,10 @@ export function setCursor(visible: boolean): void {
   if (!visible) textFocus = false;
   applyFocus();
 }
+/** Fokus des Fenstermanagers neu setzen (Audit 12.12.2026: X/N-Menü setzt den NUI-Fokus direkt und gibt ihn so zurück) */
+export function reapplyFocus(): void {
+  applyFocus();
+}
 /** true, solange ein Fenster offen ist und das Spiel trotzdem Tastatureingaben bekommt */
 export function walkingWithWindow(): boolean {
   return keepInput;
@@ -145,6 +149,8 @@ class WindowManager {
       sendNui({ type: 'visibility', visible: !paused });
     }, PAUSE_CHECK_MS);
     onEvent('mouse_set', (value: boolean) => setCursor(!!value));
+    // Audit 12.12.2026: Server sendet mouse_enable (ATM, Fremdinventar, Servicepunkte) – Gegenstück zu mouse_disable
+    onEvent('mouse_enable', () => setCursor(true));
     // Oberfläche meldet, ob ein Textfeld den Fokus hat (ui/src/main.js) – dann keine Spieleingaben (kein Laufen beim Tippen)
     onEvent('ui_textFocus', (value: unknown) => {
       if (textFocus === !!value) return;
@@ -177,6 +183,8 @@ class WindowManager {
     const check = typeof name === 'string' ? name : this.window;
     const dismiss = typeof name === 'string' && name !== '' ? name : this.window;
     if (this.window === check || this.window.toLowerCase() === check.toLowerCase()) {
+      // Audit 12.12.2026: Handy/Laptop/Funk/Inventar samt Cursor und Stopp-Event (press_fX_stop) schließen
+      if (this.closeToggle?.(this.window)) return;
       this.window = '';
       callComponent(dismiss, 'dismiss', [], true);
     }
@@ -186,6 +194,8 @@ class WindowManager {
     if (!this.window) return;
     const matches = typeof name === 'string' ? this.window === name || this.window.toLowerCase() === name.toLowerCase() : true;
     if (matches) {
+      // Audit 12.12.2026: wie closeWindow – Tasten-Fenster mit Cursor und Stopp-Event schließen
+      if (this.closeToggle?.(this.window)) return;
       callComponent(this.window, 'dismiss', [], true);
       this.window = '';
     }

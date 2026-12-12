@@ -68,7 +68,7 @@
                                         <div class="atm_item_center text-center">
                                             <p><img class="atm_item_img"
                                                     :src="require('@/assets/window/Atm/circle_right.png')"></p>
-                                            <div><input class="atm_input" v-on:blur="withdrawAmount.replace(',', '.')"
+                                            <div><input class="atm_input" v-on:blur="check()"
                                                     v-on:change="check()" v-on:keyup.enter="withdraw()"
                                                     v-model="withdrawAmount" type="text" id="text"
                                                     placeholder="Betrag eingeben"></div>
@@ -96,7 +96,7 @@
                                         <div class="atm_item_center text-center">
                                             <p><img class="atm_item_img"
                                                     :src="require('@/assets/window/Atm/circle_right.png')"></p>
-                                            <div><input class="atm_input" v-on:blur="transferAmount.replace(',', '.')"
+                                            <div><input class="atm_input" v-on:blur="check()"
                                                     v-on:change="check()" v-model="transferAmount" type="text" id="text"
                                                     placeholder="Betrag eingeben"></div>
                                             <div><button class="btn atm_button" @click="transfer()"
@@ -127,7 +127,7 @@
                                             <p><img class="atm_item_img"
                                                     :src="require('@/assets/window/Atm/circle_right.png')"></p>
                                             <div><input v-on:keyup.enter="deposit()" v-on:change="check()"
-                                                    v-on:blur="depositAmount.replace(',', '.')" v-model="depositAmount"
+                                                    v-on:blur="check()" v-model="depositAmount"
                                                     class="atm_input" type="text" id="text"
                                                     placeholder="Betrag eingeben"></div>
                                             <div><button class="btn atm_button" @click="deposit()"
@@ -212,25 +212,16 @@
                 mp.trigger("mouse_set", false)
                 this.dismiss()
             },
+            // Audit 12.12.2026: Komma → Punkt auch bei Zahl/null robust, Obergrenze als String (Blur nutzt dieselbe Prüfung)
+            normalizeAmount: function (value) {
+                if (value == null) return value
+                const s = String(value).replace(",", ".")
+                return Number(s) > 1000000 ? "1000000.00" : s
+            },
             check: function () {
-                if (this.withdrawAmount != null) {
-                    this.withdrawAmount = this.withdrawAmount.replace(",", ".")
-                    if (this.withdrawAmount > 1000000) {
-                        this.withdrawAmount = 1000000.00
-                    }
-                }
-                if (this.depositAmount != null) {
-                    this.depositAmount = this.depositAmount.replace(",", ".")
-                    if (this.depositAmount > 1000000) {
-                        this.depositAmount = 1000000.00
-                    }
-                }
-                if (this.transferAmount != null) {
-                    this.transferAmount = this.transferAmount.replace(",", ".")
-                    if (this.depositransferAmounttAmount > 1000000) {
-                        this.transferAmount = 1000000.00
-                    }
-                }
+                this.withdrawAmount = this.normalizeAmount(this.withdrawAmount)
+                this.depositAmount = this.normalizeAmount(this.depositAmount)
+                this.transferAmount = this.normalizeAmount(this.transferAmount)
             },
             setWindow: function (name) {
                 this.window = name

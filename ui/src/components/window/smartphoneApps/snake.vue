@@ -48,25 +48,28 @@
                 maxTail: 5,
                 showText: false,
                 lastInput: "",
-                gameOver: false
+                gameOver: false,
+                gameTimer: null // Audit 12.12.2026: ID der setTimeout-Kette
             }
         },
         methods: {
             startGame: function(){  
                 this.windowName = "game"
-                setTimeout(
-                    function(){
-                        components.snake.start();
-                        components.snake.showText = true;
-                        components.snake.gameOver = false;
-                    }, 
-                1000);
+                // Audit 12.12.2026: Timer-ID merken (Abbruch beim Schließen), this statt components.snake
+                clearTimeout(this.gameTimer)
+                this.gameTimer = setTimeout(() => {
+                    this.start();
+                    this.showText = true;
+                    this.gameOver = false;
+                }, 1000);
             },
             start: function(){
-                setTimeout(function(){ components.snake.game(); },1000/(9+((this.tail-5)/3)));
+                clearTimeout(this.gameTimer)
+                this.gameTimer = setTimeout(() => { this.game(); }, 1000/(9+((this.tail-5)/3)));
             },
             game: function(){
                 var canv = document.getElementById("gc")
+                if (!canv) return // Audit 12.12.2026: Spiel bereits geschlossen
                 var ctx = canv.getContext("2d")
 
                 this.px+=this.xv;
@@ -147,6 +150,10 @@
         },
         created: function () {
             window.addEventListener("keydown", this.onKeyPress)
+        },
+        beforeDestroy: function () {
+            clearTimeout(this.gameTimer) // Audit 12.12.2026
+            this.gameTimer = null
         },
         destroyed: function () {
             window.removeEventListener("keydown", this.onKeyPress)

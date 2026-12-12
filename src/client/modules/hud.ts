@@ -7,7 +7,6 @@ import { localPlayer } from '../core/player-state';
  * Statt browser.execute(...) mit zusammengesetztem JavaScript werden die Werte als Argumente
  * übergeben; damit entfallen die Escaping-Probleme des Bestands (z. B. Apostrophe in Texten).
  */
-let voiceMarker: { x: number; y: number; z: number; size: number; until: number } | null = null;
 
 /** HUD_COLOUR_WAYPOINT – Wegpunkt und Route in der IslandV-Akzentfarbe #4f8cff (ui tokens --iv-accent; Betreiberwunsch 12.12.2026) */
 export const HUD_COLOUR_WAYPOINT = 142;
@@ -52,15 +51,8 @@ export function initHud(): void {
   onEvent('stats_setFunk', (value: unknown) => callComponent('Stats', 'setFunk', [value]));
   onEvent('stats_voiceRange', (volume: number) => {
     callComponent('Stats', 'setVoice', [volume]);
-    let size = 2;
-    if (volume == 1) size = 3; // Flüstern
-    if (volume == 2) size = 8; // Normal
-    if (volume == 3) size = 20; // Schreien
-    if (volume == 4) size = 40; // Megafon
-    // Bestand meldete die Reichweite an YaCA (server:yaca:changeVoiceRange); mit Mumble regelt sie modules/voice.ts
-    const [x, y, z] = GetEntityCoords(PlayerPedId(), true);
-    const [, groundZ] = GetGroundZFor_3dCoord(x, y, z, false);
-    voiceMarker = { x, y, z: groundZ + 0.15, size, until: GetGameTimer() + 500 };
+    // Bestand meldete die Reichweite an YaCA (server:yaca:changeVoiceRange); mit Mumble regelt sie modules/voice.ts.
+    // Audit 12.12.2026: alter Bodenmarker (3/8/20/40 m) entfernt – den Reichweitenring zeichnet modules/voice.ts
   });
   onEvent('stats_setHealthLevel', (food: number, drink: number) => callComponent('Stats', 'setHealthLevel', [food, drink]));
   onEvent('stats_setVisible', (state: boolean) => callComponent('Stats', 'setVisible', [state]));
@@ -70,15 +62,4 @@ export function initHud(): void {
   });
   onEvent('stats_setTrainingLevel', (level: number) => callComponent('Stats', 'setTraining', [level]));
   onEvent('stats_setMoney', (money: number) => callComponent('Stats', 'setMoney', [money]));
-
-  // RAGE-Marker waren Objekte; in FiveM wird der Marker 500 ms lang pro Frame gezeichnet.
-  setTick(() => {
-    if (!voiceMarker) return;
-    if (GetGameTimer() > voiceMarker.until) {
-      voiceMarker = null;
-      return;
-    }
-    const m = voiceMarker;
-    DrawMarker(1, m.x, m.y, m.z, 0, 0, 0, 180, 0, 0, m.size, m.size, m.size, 21, 140, 153, 110, false, false, 2, false, '', '', false);
-  });
 }

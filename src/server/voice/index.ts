@@ -239,7 +239,8 @@ export function registerVoice(): void {
   }));
   onClient('press_f4_stop', [], withChar((p, c) => {
     logKeypress(c.characterId, 'F4');
-    if (c.inv.hasItem(ITEM_RADIO) && GetVehiclePedIsIn(p.ped, false) === 0) stopAnimation(c);
+    // Audit 12.12.2026: der Client meldet das Schließen jetzt auch, wenn der Server das Fenster schließt – Fessel-/Todesanimation nicht abbrechen
+    if (c.inv.hasItem(ITEM_RADIO) && GetVehiclePedIsIn(p.ped, false) === 0 && !c.dead && !c.cuffed && !c.policeCuffed) stopAnimation(c);
   }));
 
   onCallVoice((a, b, connected) => {

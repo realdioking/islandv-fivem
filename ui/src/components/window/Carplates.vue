@@ -83,7 +83,8 @@ export default Windows.register({
                 mp.trigger("carplates_checkPlate", this.plate)
             } else {
                 // Optional: Feedback an Spieler
-                mp.trigger("notification_send", "Das Kennzeichen muss zwischen 1 und 8 Zeichen lang sein.")
+                // Audit 12.12.2026: gleiches JSON-Format wie der Server (core/notify.ts)
+                mp.trigger("notification_send", JSON.stringify({ color: "red", header: "Kennzeichen", text: "Das Kennzeichen muss zwischen 1 und 8 Zeichen lang sein.", time: 5000 }))
             }
         },
         setPlateChecked() {
@@ -106,7 +107,8 @@ export default Windows.register({
                 mp.trigger("carplates_changePlate", this.plate, this.requested)
                 this.close()
             } else {
-                mp.trigger("notification_send", "Das Kennzeichen muss zwischen 1 und 8 Zeichen lang sein.")
+                // Audit 12.12.2026: gleiches JSON-Format wie der Server (core/notify.ts)
+                mp.trigger("notification_send", JSON.stringify({ color: "red", header: "Kennzeichen", text: "Das Kennzeichen muss zwischen 1 und 8 Zeichen lang sein.", time: 5000 }))
             }
         },
     },

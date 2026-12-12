@@ -169,7 +169,8 @@
                 this.showEmojiWindow = !this.showEmojiWindow
             },
             deleteChat() {
-                mp.trigger('smartphone_deleteChat', this.selectedChatID)
+                // Audit 12.12.2026: Chat ohne Server-ID (-1) existiert noch nicht – nichts senden
+                if (this.selectedChatID >= 0) mp.trigger('smartphone_deleteChat', this.selectedChatID)
                 this.window = "menu"
                 mp.trigger('smartphone_requestChats')
             },
@@ -229,7 +230,7 @@
                 if (this.newChat || this.selectedChatID < 0) {
                     if (this.selectedNumber <= 0) return
                     mp.trigger('smartphone_sendSMSNavigation', 0, this.selectedNumber)
-                    this.newChat = false
+                    // Audit 12.12.2026: newChat bleibt bis Smartphone_sendInformationData die Chat-ID liefert
                 } else {
                     mp.trigger('smartphone_sendSMSNavigation', this.selectedChatID, Math.max(0, this.callableNumber))
                 }
@@ -317,18 +318,21 @@
             },
             sendChatInformationData(chatID){
                 this.selectedChatID = chatID
+                // Audit 12.12.2026: erst mit gültiger Chat-ID vom Neu-Chat-Weg auf smartphone_sendSMS wechseln
+                if (Number(chatID) >= 0) this.newChat = false
             },
             sendSMS() {
-                if (this.chatID != -1) {
+                // Audit 12.12.2026: Schutz prüfte this.chatID (gibt es nicht); solange keine Chat-ID da ist, über den
+                // Neu-Chat-Weg senden (Server findet einen bestehenden Chat zur Nummer selbst) statt sendSMS(-1, …)
+                const pendingNewChat = this.newChat || this.selectedChatID < 0
+                if (!pendingNewChat || this.selectedNumber > 0) {
                     if (this.smsText != "") {
 
-                        if (this.newChat) {
+                        if (pendingNewChat) {
                             mp.trigger('smartphone_sendNewSMS', this.selectedNumber, this.smsText)
                         } else {
                             mp.trigger('smartphone_sendSMS', this.selectedChatID, this.selectedCharID, this.smsText)
                         }
-
-                        this.newChat = false
                         
                         var temp = new Object();
                         temp["time"] = "Gerade";

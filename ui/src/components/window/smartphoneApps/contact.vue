@@ -166,17 +166,22 @@
                         this.contacts[i].number = this.showContactData.number
                     } 
                 }
-                mp.trigger('smartphone_editContact', this.showContactData.id, this.showContactData.name, this.showContactData.number)
+                // Audit 12.12.2026: lokal eingefügter Kontakt (id -1) ist dem Server noch unbekannt – nicht senden
+                if (this.showContactData.id >= 0) mp.trigger('smartphone_editContact', this.showContactData.id, this.showContactData.name, this.showContactData.number)
                 this.showContactInfo()
             },
             saveNewContact(){
-                if(this.createContact.name != "" && this.createContact.number != null)
-                mp.trigger('smartphone_addNewContact', this.createContact.name, this.createContact.number)
+                // Audit 12.12.2026: nur gültige Eingaben (Name nicht leer, Nummer ganzzahlig > 0) senden und lokal einfügen;
+                // die echte ID kommt mit der neuen Liste vom Server (smartphone_setContacts → setContactData)
+                const name = String(this.createContact.name == null ? "" : this.createContact.name).trim()
+                const number = Number(this.createContact.number)
+                if (name === "" || name.length > 128 || !Number.isInteger(number) || number <= 0 || number > 2147483647) return
+                mp.trigger('smartphone_addNewContact', name, number)
 
                 var temp = new Object();
                 temp["id"] = -1;
-                temp["number"] = this.createContact.number;
-                temp["name"] = this.createContact.name;
+                temp["number"] = number;
+                temp["name"] = name;
 
                 this.contacts.push(temp);
 
@@ -208,7 +213,7 @@
                 mp.trigger('smartphone_sendLocationChat', num)
             },
             deleteContact(contactID) {
-                if(contactID != -1){
+                if(contactID >= 0){ // Audit 12.12.2026: auch andere negative (lokale) IDs nicht senden
                     mp.trigger('smartphone_deleteContact', contactID)
                     mp.trigger('smartphone_requestContacts')
                     this.window = "contactList"

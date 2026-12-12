@@ -1,6 +1,6 @@
 import { callRemote, onEvent } from '../core/events';
 import { bindKey } from '../core/keys';
-import { callComponent, windows } from '../core/nui';
+import { callComponent, reapplyFocus, windows } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
 import { EMPTY_SLOT_TEXT, slotTitles } from './animation';
 import { phoneRinging } from './phone-island';
@@ -128,6 +128,16 @@ function closeMenu(): void {
   SetNuiFocus(false, false);
   player.menuCommand = '';
 }
+/**
+ * Audit 12.12.2026: XMenu wurde vom Server durch ein anderes Fenster ersetzt (Tod, PaymentSelection, CreateChar) –
+ * Menüzustand verwerfen, ohne das neue Fenster zu schließen; Fokus wieder dem Fenstermanager überlassen.
+ */
+function dropReplacedMenu(): void {
+  menuOpen = false;
+  animMenu = false;
+  player.menuCommand = '';
+  reapplyFocus();
+}
 
 function showMenu(items: MenuItem[], inVehicle: boolean): void {
   menuInVehicle = inVehicle;
@@ -192,7 +202,8 @@ function openAnimMenu(): void {
 }
 
 function releaseMenu(): void {
-  if (!menuOpen || windows.window !== 'XMenu') return;
+  if (!menuOpen) return;
+  if (windows.window !== 'XMenu') return dropReplacedMenu(); // Audit 12.12.2026
   const cmd = player.menuCommand;
   if (cmd !== '' && menuInVehicle) callRemote(cmd);
   else if (cmd !== '' && player.interactionID > 0) callRemote(cmd, player.interactionID);
@@ -242,6 +253,8 @@ export function initInteraction(): void {
   setInterval(carryTick, 1500);
 
   setTick(() => {
+    // Audit 12.12.2026: ersetztes XMenu sperrt sonst dauerhaft Kamera und Angriff
+    if (menuOpen && windows.window !== 'XMenu') dropReplacedMenu();
     if (menuOpen) {
       // Kamera und Angriff ruhig halten, solange der Cursor offen ist (RAGE: Cursor sperrt die Kamera)
       for (const c of [1, 2, 24, 25, 140, 141, 142]) DisableControlAction(0, c, true);

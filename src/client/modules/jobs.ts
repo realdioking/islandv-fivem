@@ -11,6 +11,9 @@ let point: [number, number, number] | null = null;
 let marker = 0;
 let tick = 0;
 let waiting = false;
+/** Audit 12.12.2026: Zeitpunkt der letzten Meldung – ohne Serverantwort nach 3 s Punkt wiederherstellen (wie cpjail.ts) */
+let waitingSince = 0;
+const SERVER_TIMEOUT_MS = 3000;
 /** Nach Ablehnung erst wieder auslösen, wenn der Punkt verlassen wurde */
 let mustLeave = false;
 
@@ -39,7 +42,13 @@ function stop(): void {
 }
 
 function frame(): void {
-  if (!point || waiting) return;
+  if (!point) return;
+  if (waiting && GetGameTimer() - waitingSince > SERVER_TIMEOUT_MS) {
+    // Audit 12.12.2026: Server antwortete nicht – Checkpoint wieder anzeigen und erneut auslösen lassen
+    waiting = false;
+    if (!marker) marker = CreateCheckpoint(1, point[0], point[1], point[2] - 1, 0, 0, 0, 4, 0, 0, 255, 30, 0);
+  }
+  if (waiting) return;
   const ped = PlayerPedId();
   const [x, y, z] = GetEntityCoords(ped, true) as number[];
   const d = Math.hypot(x! - point[0], y! - point[1], z! - point[2]);
@@ -51,6 +60,7 @@ function frame(): void {
   const veh = GetVehiclePedIsIn(ped, false);
   if (veh && GetEntitySpeed(veh) * 4.8 > 10) return;
   waiting = true;
+  waitingSince = GetGameTimer();
   clearMarker();
   callRemote('job_checkPoint');
 }
