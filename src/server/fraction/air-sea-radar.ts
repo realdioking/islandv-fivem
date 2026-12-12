@@ -16,11 +16,14 @@ import { allVehicles, vehicleByEntity } from '../vehicles/vehicle';
 /**
  * Phase 3 – Coast Guard / Air Force Radar (Betreiber 12.12.2026, ADR-027).
  *
- * Army-Mitglieder im Dienst sehen alle ausgeparkten Boote und Luftfahrzeuge (vehicleType 2 Boot, 3 Heli,
- * 4 Flugzeug) als Blip mit Modell und Fahrzeug-ID, solange sie
- * - in einem Boot oder Luftfahrzeug der Army sitzen oder
- * - in einer Radarstation stehen (Kontrollturm; per /radarstation von der Administration gesetzt, weil die
+ * Jeder Spieler (Betreiber: „bei allen, aber nur in Luft- oder Wasserfahrzeugen der Army“) sieht alle ausgeparkten
+ * Boote und Luftfahrzeuge (vehicleType 2 Boot, 3 Heli, 4 Flugzeug) als Blip mit Modell und Fahrzeug-ID, solange er
+ * - in einem Boot oder Luftfahrzeug der Army sitzt oder
+ * - in einer Radarstation steht (Kontrollturm; per /radarstation von der Administration gesetzt, weil die
  *   Turm-Position nicht im Bestand steht).
+ * Abfangen (/abfangen <Fahrzeug-ID>): Fraktionsmitglieder mit Radarsicht markieren einen Kontakt; alle Mitglieder
+ * ihrer Fraktion sehen ihn MARK_MS (2 min) lang, aktualisiert alle 30 s (4 Meldungen). Danach 3 min Abklingzeit
+ * ab dem Befehl (je Spieler).
  * Die Kontakte werden alle RADAR_MS (30 s) neu gesendet; wer neu Sicht bekommt, erhält sie sofort, wer sie
  * verliert, dessen Blips verschwinden spätestens nach VIEW_CHECK_MS.
  * Nur Fahrzeuge in der normalen Welt (Routing-Bucket 0) – keine Gangwar-/Event-Dimensionen.
@@ -31,6 +34,8 @@ const VIEW_CHECK_MS = 5_000;
 export const RADAR_TYPES: ReadonlySet<number> = new Set([2, 3, 4]);
 const RADIUS_MIN = 3;
 const RADIUS_MAX = 150;
+export const MARK_MS = 2 * 60_000;
+export const MARK_COOLDOWN_MS = 3 * 60_000;
 
 const R = defineRights('Radar', {
   manage: { label: '/radarstation – Kontrollturm/Radarstationen für das Army-Radar setzen', minRank: 6 },
@@ -67,7 +72,7 @@ function inStation(c: Character): boolean {
 }
 
 export function canSeeRadar(c: Character): boolean {
-  return c.loaded && c.fractionId === Fraction.ARMY && c.duty && !c.aduty && isConnected(c.player) && (inArmyCraft(c) || inStation(c));
+  return c.loaded && isConnected(c.player) && (inArmyCraft(c) || inStation(c));
 }
 
 /** Kontakte: [Fahrzeug-ID, Modell, x, y, z, vehicleType] */
@@ -106,6 +111,51 @@ export function updateViewers(sendAll = false): void {
   for (const src of now) viewers.add(src);
 }
 
+/* ---------- Abfangen ---------- */
+
+interface Mark {
+  id: number;
+  fractionId: number;
+  vehicleId: number;
+  timers: ReturnType<typeof setTimeout>[];
+}
+const marks = new Map<number, Mark>();
+const markCooldown = new Map<number, number>();
+let markSeq = 0;
+
+const contact = (vehicleId: number) => radarContacts().find((x) => x[0] === vehicleId);
+const fractionMembers = (fractionId: number) => [...characters.values()].filter((c) => c.loaded && c.fractionId === fractionId && isConnected(c.player));
+
+function sendMark(m: Mark): void {
+  const k = contact(m.vehicleId);
+  if (!k) return endMark(m);
+  const json = JSON.stringify([m.id, ...k]);
+  for (const c of fractionMembers(m.fractionId)) c.player.triggerEvent('radar_mark', json);
+}
+
+function endMark(m: Mark): void {
+  if (!marks.delete(m.id)) return;
+  for (const t of m.timers) clearTimeout(t);
+  for (const c of fractionMembers(m.fractionId)) c.player.triggerEvent('radar_unmark', m.id);
+}
+
+/** Kontakt für die eigene Fraktion markieren; liefert eine Fehlermeldung oder null */
+export function intercept(c: Character, vehicleId: number, now = Date.now()): string | null {
+  if (c.fractionId <= 0) return 'Abfangen ist nur für Fraktionen möglich.';
+  if (!canSeeRadar(c)) return 'Du hast keine Radarsicht (Army-Boot/-Luftfahrzeug oder Kontrollturm).';
+  const wait = (markCooldown.get(c.characterId) ?? -Infinity) + MARK_COOLDOWN_MS - now;
+  if (wait > 0) return `Du kannst erst in ${Math.ceil(wait / 1000)} s wieder abfangen.`;
+  if (!contact(vehicleId)) return `Kein Radarkontakt mit der ID ${vehicleId}.`;
+  markCooldown.set(c.characterId, now);
+  const m: Mark = { id: ++markSeq, fractionId: c.fractionId, vehicleId, timers: [] };
+  marks.set(m.id, m);
+  sendMark(m);
+  for (let i = 1; i < MARK_MS / RADAR_MS; i++) m.timers.push(setTimeout(() => sendMark(m), i * RADAR_MS));
+  m.timers.push(setTimeout(() => endMark(m), MARK_MS));
+  for (const o of fractionMembers(c.fractionId)) notify(o.player, 'yellow', 'Abfangen', `${c.firstname} ${c.lastname} hat Kontakt ${vehicleId} markiert (2 min).`, 8);
+  return null;
+}
+
 /* ---------- Stationen ---------- */
 
 export async function loadRadarStations(q: Queryable = db()): Promise<number> {
@@ -136,6 +186,13 @@ export function registerRadar(): void {
   every('radarViewers', VIEW_CHECK_MS, () => updateViewers());
   hooks.playerLeaving.add('radar', (p) => {
     viewers.delete(p.id);
+  });
+
+  command('/abfangen', ({ p, c, check }) => {
+    const id = tryInt(check[1]);
+    if (id === null) return notify(p, 'red', 'Abfangen', '/abfangen <Fahrzeug-ID vom Radar>');
+    const error = intercept(c, id);
+    if (error) notify(p, 'red', 'Abfangen', error);
   });
 
   // /radarstation add <Radius> <Name> | list | remove <ID>
@@ -172,6 +229,9 @@ export function registerRadar(): void {
 
 /** Für Tests */
 export function resetRadar(): void {
+  for (const m of [...marks.values()]) for (const t of m.timers) clearTimeout(t);
+  marks.clear();
+  markCooldown.clear();
   stations.clear();
   viewers.clear();
   snapshot = '[]';

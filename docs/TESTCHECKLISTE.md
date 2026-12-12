@@ -70,9 +70,10 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 
 ## Coast Guard / Air Force Radar
 - [ ] Admin im Kontrollturm: `/radarstation add 15 Tower Zancudo`, `/radarstation list`
-- [ ] Army im Dienst im Turm: Blips aller ausgeparkten Boote/Helis/Flugzeuge mit Modell und ID; außerhalb des Radius verschwinden sie (≤ 5 s)
-- [ ] Army im Dienst in Army-Heli/-Boot: gleiche Blips, sie wandern alle 30 s mit
-- [ ] Army außer Dienst, andere Fraktion oder Army-LKW: keine Blips
+- [ ] Beliebiger Spieler im Turm: Blips aller ausgeparkten Boote/Helis/Flugzeuge mit Modell und ID; außerhalb des Radius verschwinden sie (≤ 5 s)
+- [ ] Beliebiger Spieler in Army-Heli/-Boot: gleiche Blips, sie wandern alle 30 s mit; im Army-LKW oder privaten Heli keine
+- [ ] Fraktionsmitglied im Army-Heli: `/abfangen <ID>` → alle Mitglieder der Fraktion sehen roten Blinker, 4× aktualisiert, nach 2 min weg
+- [ ] Erneut `/abfangen` innerhalb von 3 min: Abklingzeit-Meldung; Zivilist: „nur für Fraktionen“
 
 ## Heat, Razzia, neutrale Händler
 - [ ] Gang produziert im Labor / bestellt Waffen / kocht im Camper / verkauft → `/heat` zeigt steigenden Wert für f:<Gang>

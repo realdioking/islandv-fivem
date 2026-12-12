@@ -1,7 +1,7 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Queryable, Row } from '../src/server/core/db';
 
-/** Phase 3 Coast Guard / Air Force Radar: Sicht nur für Army im Dienst in Army-Boot/-Luftfahrzeug oder Radarstation. */
+/** Phase 3 Coast Guard / Air Force Radar: Sicht für alle in Army-Boot/-Luftfahrzeug oder Radarstation; Abfangen für Fraktionen. */
 const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
 const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
 const g = globalThis as Record<string, unknown>;
@@ -94,15 +94,16 @@ describe('Army-Radar', () => {
       [13, 'Luxor', 50, 60, 70, 4],
     ]);
   });
-  it('Sicht im Army-Heli; nicht im Army-LKW, nicht außer Dienst, nicht für andere Fraktionen', () => {
+  it('Sicht für alle im Army-Heli/-Boot (auch außer Dienst, auch andere Fraktionen); nicht im Army-LKW oder privaten Heli', () => {
     seat.set(1, 504);
     expect(RD.canSeeRadar(army)).toBe(false);
     seat.set(1, 501);
     expect(RD.canSeeRadar(army)).toBe(true);
     army.duty = false;
-    expect(RD.canSeeRadar(army)).toBe(false);
-    army.duty = true;
+    expect(RD.canSeeRadar(army)).toBe(true);
     seat.set(2, 501);
+    expect(RD.canSeeRadar(cop)).toBe(true);
+    seat.set(2, 503);
     expect(RD.canSeeRadar(cop)).toBe(false);
   });
   it('Sicht im Kontrollturm (Radarstation) nur im Radius', async () => {
@@ -126,5 +127,55 @@ describe('Army-Radar', () => {
     seat.set(1, 501);
     RD.updateViewers(); // wieder drin → sofort der letzte Stand
     expect(to(1, 'radar_contacts')).toHaveLength(2);
+  });
+
+  describe('Abfangen', () => {
+    let civ: Ch;
+    let army2: Ch;
+    beforeAll(async () => {
+      const chars = await import('../src/server/character/character');
+      const { players } = await import('../src/server/core/player');
+      const mk = (src: number, fractionId: number): Ch => {
+        const p = players.get(src);
+        p.accountId = src * 10;
+        const c = new chars.Character(p, p.accountId, src * 100);
+        Object.assign(c, { loaded: true, online: true, fractionId, firstname: 'P' + src, lastname: 'Test' });
+        chars.characters.set(p.accountId, c);
+        return c;
+      };
+      civ = mk(3, 0);
+      army2 = mk(4, 7);
+    });
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+    const marks = (src: number) => to(src, 'radar_mark').map((e) => JSON.parse(String(e.args[0])) as unknown[]);
+
+    it('nur Fraktionen mit Radarsicht, nur echte Kontakte', () => {
+      seat.set(3, 501);
+      expect(RD.intercept(civ, 12)).toBe('Abfangen ist nur für Fraktionen möglich.');
+      expect(RD.intercept(army, 12)).toContain('keine Radarsicht');
+      seat.set(1, 501);
+      expect(RD.intercept(army, 14)).toBe('Kein Radarkontakt mit der ID 14.');
+      expect(RD.intercept(army, 15)).toBe('Kein Radarkontakt mit der ID 15.'); // andere Dimension
+    });
+    it('alle Fraktionsmitglieder sehen die Markierung 2 min mit 4 Aktualisierungen; 3 min Abklingzeit ab dem Befehl', () => {
+      seat.set(1, 501);
+      expect(RD.intercept(army, 12, Date.now())).toBeNull();
+      expect(marks(4)).toHaveLength(1); // Kollege ohne Radar sieht sie
+      expect(marks(4)[0]!.slice(1)).toEqual([12, 'Dinghy', -1000, -2000, 0, 2]);
+      expect(marks(2)).toHaveLength(0); // andere Fraktion nicht
+      coords.set(502, [-900, -2000, 0]);
+      vi.advanceTimersByTime(30_000);
+      expect(marks(4).at(-1)!.slice(3, 5)).toEqual([-900, -2000]);
+      vi.advanceTimersByTime(60_000);
+      expect(marks(4)).toHaveLength(4);
+      expect(to(4, 'radar_unmark')).toHaveLength(0);
+      vi.advanceTimersByTime(30_000);
+      expect(marks(4)).toHaveLength(4);
+      expect(to(4, 'radar_unmark')).toHaveLength(1);
+      expect(RD.intercept(army, 13, Date.now())).toContain('wieder abfangen');
+      vi.advanceTimersByTime(60_000);
+      expect(RD.intercept(army, 13, Date.now())).toBeNull();
+    });
   });
 });

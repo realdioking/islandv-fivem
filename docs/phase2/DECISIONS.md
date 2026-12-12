@@ -137,7 +137,8 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 
 ## ADR-027 · Army-Radar mit setzbaren Radarstationen (12.12.2026)
 - Die Kontrollturm-Position der Army-Basis steht weder im Bestand noch in der Datenbank (die Army-Interaktion liegt in Bolingbroke). Statt Koordinaten zu raten, setzt die Administration Radarstationen ingame; mehrere sind möglich (z. B. Zancudo-Tower und eine Coast-Guard-Wache).
-- Sicht nur für Army-Mitglieder im Dienst: Ein gestohlenes Army-Fahrzeug gibt Zivilisten kein Radar.
+- Sicht für alle Spieler in Army-Booten/-Luftfahrzeugen (Betreiber); die Radarstation gilt ebenfalls für alle, die darin stehen (Zugang regelt der Ort).
+- Abfangen nur für Fraktionsmitglieder; die Markierung läuft unabhängig von der Radarsicht der Empfänger 2 min mit 4 Meldungen, Abklingzeit je Spieler 3 min ab dem Befehl.
 - Der Server sendet die Kontakte (alle 30 s, wie gefordert) statt dass Clients Fahrzeuge suchen: Mit OneSync kennt ein Client ferne Fahrzeuge gar nicht.
 - Blip-Symbole aus der vorhandenen Leitstellen-Zuordnung (vehicleType 2/3/4).
 
