@@ -103,6 +103,7 @@ Ursprünglicher Vorschlag:
   - Haaransätze (GTA-Haar-Overlays für natürliche Übergänge), Bart-/Augenbrauenfarbe getrennt, dritter Eltern-Anteil (Haut/Gesicht getrennt mischbar).
   - Startkleidung als fertige Outfits statt roher Komponentenlisten (unpassende Kombinationen vermeiden).
 - **Garage**: Einparken per X-Menü nur außerhalb des Fahrzeugs bzw. im stehenden Fahrzeug nah an der Garage.
+  - ✅ 12.12.2026 umgesetzt (`vehicles/garage.ts` parkFromMenu): von außen nur, wenn man selbst in keinem Fahrzeug sitzt; Fahrzeug muss stehen (≤ 1 m/s); Fahrzeug selbst höchstens 25 m von der Garage (vorher zählte nur die Spielerposition).
 - **Drogen/Waffen**: Heat-Level (steigt mit Produktion/Verkauf, sinkt über Zeit), Razzia-Hinweise für SAPD/FIB ab Schwellen, Gegenmaßnahmen (Standortwechsel, Bestechung, Luftfilter), mehr Rezepte/Qualitätsstufen.
 - **Feiertage & Events**: Ostern/Halloween/Weihnachten automatisch nach Datum, neue Aufgaben; generisches Admin-Event-Framework (Anmeldung, Teleport, Belohnungen, Ranglisten).
 

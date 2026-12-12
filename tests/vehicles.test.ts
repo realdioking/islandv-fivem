@@ -8,6 +8,7 @@ const coords = new Map<number, number[]>();
 const states = new Map<number, Record<string, unknown>>();
 const seats = new Map<number, Map<number, number>>(); // Fahrzeug → Sitz → Ped
 const inVeh = new Map<number, number>(); // Ped → Fahrzeug
+const speeds = new Map<number, number>(); // Fahrzeug → m/s
 const locks = new Map<number, number>();
 const engineHealth = new Map<number, number>();
 const leftVehicle: number[] = [];
@@ -50,6 +51,7 @@ Object.assign(g, {
   GetEntityHealth: () => 200,
   GetPedArmour: () => 0,
   GetVehiclePedIsIn: (ped: number) => inVeh.get(ped) ?? 0,
+  GetEntitySpeed: (ent: number) => speeds.get(ent) ?? 0,
   GetPedInVehicleSeat: (veh: number, seat: number) => seats.get(veh)?.get(seat) ?? 0,
   GetEntityCoords: (e: number) => coords.get(e) ?? [0, 0, 0],
   SetEntityCoords: (e: number, x: number, y: number, z: number) => coords.set(e, [x, y, z]),
@@ -548,6 +550,22 @@ describe('Garagen (VEH-02)', () => {
     coords.set(1, [500, 0, 30]);
     await G.parkFromMenu(a.player, a, car, false);
     expect(notes(1).at(-1)!.text).toBe('Keine Garage in der Nähe!');
+  });
+  it('Einparken per X-Menü (Phase 3): nur zu Fuß bzw. im stehenden Fahrzeug, Fahrzeug selbst nah an der Garage', async () => {
+    const car = await spawn({ id: 9 });
+    inVeh.set(1, 4242); // sitzt in einem anderen Fahrzeug
+    await G.parkFromMenu(a.player, a, car, false);
+    expect(notes(1).at(-1)!.text).toBe('Steig zuerst aus, um dieses Fahrzeug einzuparken!');
+    inVeh.delete(1);
+    speeds.set(car.entity, 8);
+    await G.parkFromMenu(a.player, a, car, true);
+    expect(notes(1).at(-1)!.text).toBe('Das Fahrzeug muss stehen, um eingeparkt zu werden!');
+    speeds.delete(car.entity);
+    const far = await spawn({ id: 10, x: 300, y: 0, z: 30 });
+    await G.parkFromMenu(a.player, a, far, false);
+    expect(notes(1).at(-1)!.text).toBe('Das Fahrzeug steht zu weit von der Garage entfernt!');
+    await G.parkFromMenu(a.player, a, car, false);
+    expect(VV.vehicleById(9)).toBeUndefined();
   });
   describe('Abschleppen und Verwahrstelle', () => {
     beforeEach(() => vi.useFakeTimers());

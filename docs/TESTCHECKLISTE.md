@@ -57,6 +57,9 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Neuer Charakter und Schönheitsklinik funktionieren wie bisher (Regler schnell ziehen, danach stimmt das Aussehen)
 - [ ] Friseur: Farbe/Frisur wählen und bezahlen – gekauft wird genau die zuletzt gewählte Auswahl
 
+## Garage
+- [ ] X-Menü Einparken während der Fahrt → „muss stehen“; aus einem anderen Auto heraus → „Steig zuerst aus“; Fahrzeug weit weg → abgelehnt
+
 ## Waffenschein
 - [ ] Schalter am PD: kein Kauf mehr, Hinweis
 - [ ] Akte: Knopf „Ausstellen“ beim Waffenschein; Leitung (Rang 10+) kann, Mitglied ohne Recht nicht; nicht an sich selbst; mit Sperre abgelehnt

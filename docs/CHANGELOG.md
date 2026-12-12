@@ -4,6 +4,7 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Garage: Einparken per X-Menü nur zu Fuß oder im stehenden Fahrzeug direkt an der Garage.
 - Waffenschein nicht mehr kaufbar; SAPD/FIB/DOJ/Army stellen ihn in der Akte aus (Einzelrecht, Protokoll).
 - Support-Laptop: Adminpanel je Spieler mit Übersicht, Verwarnungen, Admin-Verlauf und allen Aktionen nach Rang (inkl. Geld geben/nehmen, Teleport an Position, Knast, CP-Prison, Charakter neu erstellen).
 - Geld wird überall in ganzen Dollar gebucht und angezeigt (kaufmännisch gerundet); V019 stellt 44 Spalten auf BIGINT um, vorher automatisches Vollbackup.

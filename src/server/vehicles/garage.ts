@@ -34,6 +34,8 @@ const OPEN_RANGE = 1.5;
 const WINDOW_RANGE = 6;
 const PARK_RANGE = 25;
 const MENU_RANGE = 15;
+/** Phase 3: Einparken per X-Menü nur im Stand (m/s, ≈ 3,6 km/h) */
+export const PARK_MAX_SPEED = 1;
 const SPAWN_BUSY = 1.5;
 const TUNING_GARAGE = 66;
 const HOUSE_OFFSET = 1000;
@@ -273,6 +275,16 @@ export async function parkFromWindow(p: IvPlayer, c: Character, garageId: number
 
 /** menu_veh_ParkIn / menu_in_veh_ParkIn */
 export async function parkFromMenu(p: IvPlayer, c: Character, v: IvVehicle, inside: boolean): Promise<void> {
+  // Phase 3 (Betreiberwunsch 12.12.2026): von außen nur zu Fuß, von innen nur im stehenden Fahrzeug – kein Einparken im
+  // Vorbeifahren und kein Einparken fremder Fahrzeuge aus dem eigenen Wagen heraus.
+  if (!inside && GetVehiclePedIsIn(p.ped, false) !== 0) {
+    notify(p, 'red', 'Garage', 'Steig zuerst aus, um dieses Fahrzeug einzuparken!');
+    return;
+  }
+  if (v.entity && GetEntitySpeed(v.entity) > PARK_MAX_SPEED) {
+    notify(p, 'red', 'Garage', 'Das Fahrzeug muss stehen, um eingeparkt zu werden!');
+    return;
+  }
   const pos = p.position;
   let garage: Garage | undefined;
   for (const g of garages.values()) {
@@ -285,6 +297,13 @@ export async function parkFromMenu(p: IvPlayer, c: Character, v: IvVehicle, insi
   const house = garage ? undefined : [...houseGarages()].filter((h) => h.canOpen(c) && p.distanceTo(h.position) <= PARK_RANGE).sort((a, b) => p.distanceTo(a.position) - p.distanceTo(b.position))[0];
   if (!garage && !house) {
     notify(p, 'red', 'Garage', 'Keine Garage in der Nähe!');
+    return;
+  }
+  // Auch das Fahrzeug selbst muss an der Garage stehen (nicht nur der Spieler)
+  const at = garage ? { x: garage.x, y: garage.y, z: garage.z } : house!.position;
+  const vp = v.position();
+  if (Math.hypot(vp.x - at.x, vp.y - at.y, vp.z - at.z) > PARK_RANGE) {
+    notify(p, 'red', 'Garage', 'Das Fahrzeug steht zu weit von der Garage entfernt!');
     return;
   }
   if (!canLockOutside(c, v)) {
