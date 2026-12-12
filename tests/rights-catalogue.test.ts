@@ -116,6 +116,7 @@ describe('Rechtekatalog', () => {
       'fraktionen.duty': 6,
       'anticheat.acinfo': 3,
       'anticheat.acpardon': 6,
+      'anticheat.acstats': 6,
       'anticheat.weaponExempt': 5,
       'charakter.recreatechar': 4,
       'charakter.restorechar': 6,

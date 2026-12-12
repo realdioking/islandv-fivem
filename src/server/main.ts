@@ -1,5 +1,6 @@
 import { loadHeat, registerHeat } from './fraction/heat';
 import { registerDatabaseBackup, runBackup } from './core/backup';
+import { registerLogRetention } from './core/log-retention';
 import { loadConfig } from './core/config';
 import { Database, setDb } from './core/db';
 import { clearPlayerEventState } from './core/events';
@@ -89,6 +90,8 @@ import { loadCells, registerPrison } from './fraction/prison';
 import { registerPlayerStates } from './character/states';
 import { loadDrugDealers, registerDrugDealers } from './fraction/drug-dealer';
 import { loadGangwarLocations, registerGangwar } from './fraction/gangwar';
+import { loadTerritories, registerTerritories } from './fraction/territories';
+import { registerTutorial } from './character/tutorial';
 import { loadRadarStations, registerRadar } from './fraction/air-sea-radar';
 import { loadDealerClosures } from './fraction/dealer-closure';
 import { loadSzenarios, registerSzenarios } from './fraction/szenario';
@@ -219,6 +222,8 @@ export function registerSystems(): void {
   registerDrugDealers();
   registerHeat();
   registerGangwar();
+  registerTerritories(); // Gang-Gebiete (12.12.2026)
+  registerTutorial(); // Einsteiger-Tutorial (12.12.2026)
   registerRadar();
   registerSzenarios();
   registerShopRob();
@@ -303,6 +308,7 @@ async function start(): Promise<void> {
   await loadCells(db);
   await loadDrugDealers(db);
   await loadGangwarLocations(db);
+  log.info(`Gebiete: ${await loadTerritories(db)} Besitzeinträge geladen`);
   await loadSzenarios(db);
   await loadFarming(db);
   await loadJobs(db);
@@ -333,6 +339,7 @@ async function start(): Promise<void> {
   world.ready = true;
   // CORE-04: Vollbackup beim Start und alle 4 Stunden (Main.cs: am Ende des Starts)
   registerDatabaseBackup();
+  registerLogRetention(); // Log-Aufbewahrung (12.12.2026): täglich 05:00, nur mit Sicherung < 24 h
   // Server-Monitoring (12.12.2026): Kennzahlen alle 60 s, Konsole alle 5 min, Warnungen per Webhook
   startMonitoring();
   announceTuning();
