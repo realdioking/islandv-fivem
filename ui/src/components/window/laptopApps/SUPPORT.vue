@@ -136,7 +136,7 @@
 
                 <!-- Adminpanel Modal -->
                 <div v-if="showAdminPanelModal" class="support_modal" @click.self="closeAdminPanel">
-                    <div class="support_modal_content">
+                    <div class="support_modal_content support_modal_wide">
                         <div class="support_modal_header">
                             <h3>Adminpanel - {{ selectedPlayer ? selectedPlayer.charName : '' }}</h3>
                             <button class="support_modal_close" @click="closeAdminPanel">
@@ -571,8 +571,12 @@
     .ac_label { flex: 1; }
     .ac_label small { display: block; opacity: 0.5; }
     .sp_forms { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
-    .sp_form { display: flex; align-items: center; gap: 6px; }
-    .sp_form label { min-width: 170px; font-size: 13px; opacity: 0.8; }
+    .sp_form { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .sp_form label { min-width: 150px; font-size: 13px; opacity: 0.8; }
+    .sp_form button { flex: 0 0 auto; white-space: nowrap; }
+    /* Adminpanel: breit genug für alle Eingaben und Knöpfe einer Zeile (Ingame: „Nehmen“ war abgeschnitten) */
+    .support_modal_content.support_modal_wide { width: 110vh; max-width: 94%; max-height: 94%; }
+    .support_modal_wide .support_modal_body { flex: 1; min-height: 0; overflow-y: auto; }
     .sp_form input, .sp_form select { width: 90px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); color: inherit; border-radius: 4px; padding: 4px 6px; }
     .sp_form select option { background: #1b1e25; }
     .sp_form .sp_wide { flex: 1; width: auto; }

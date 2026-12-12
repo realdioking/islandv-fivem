@@ -37,7 +37,11 @@
                     <div class="d-flex flex-row flex-wrap">
                         <div class="d-flex flex-column" v-for="app in mobileApp" :key="app.id">
                             <button class="sp_phone_btn_null_apps" @click="show(app.window)">
-                                <img class="sp_phone_icon" :src="path(app.image)">
+                                <!-- Design „Neu“: einheitliche App-Kacheln mit Symbol; unbekannte Apps behalten ihr Bild -->
+                                <div v-if="$theme.current === 'new' && appIcon(app.window)" class="sp_phone_icon spn_icon" :style="appIcon(app.window).style">
+                                    <i :class="appIcon(app.window).icon"></i>
+                                </div>
+                                <img v-else class="sp_phone_icon" :src="path(app.image)">
                             </button>
                             <div class="sp_phone_icon_text">{{ app.name }}</div>
                         </div>
@@ -55,6 +59,24 @@
 <script>
 import Windows from "../windows.js"
 import { wallpaperStyle } from "./smartphoneApps/wallpapers"
+
+// Design „Neu“: Symbol und Verlauf je App (Fenstername aus phone/apps.ts appList)
+const APP_ICONS = {
+    contact: ['fas fa-address-book', '#8e9aaf', '#5b6478'],
+    phoneCall: ['fas fa-phone', '#4cd964', '#1e9e3e'],
+    messages: ['fas fa-comment', '#5ee27a', '#22a84a'],
+    groups: ['fas fa-users', '#4fd1c5', '#1c8c86'],
+    history: ['fas fa-history', '#ffb340', '#e57a00'],
+    service: ['fas fa-life-ring', '#ff6b6b', '#c92a2a'],
+    banking: ['fas fa-university', '#38c172', '#11733d'],
+    lifeinvader: ['fas fa-bullhorn', '#ef4444', '#991b1b'],
+    navigation: ['fas fa-location-arrow', '#5ab0ff', '#1d5fd6'],
+    vehNavigation: ['fas fa-car', '#818cf8', '#4338ca'],
+    snake: ['fas fa-gamepad', '#c084fc', '#7e22ce'],
+    taxi: ['fas fa-taxi', '#fcd34d', '#d69e00'],
+    settings: ['fas fa-cog', '#9ca3af', '#4b5563'],
+    profil: ['fas fa-id-card', '#60a5fa', '#2563eb'],
+}
 
 // Apps
 import phoneCall from "./smartphoneApps/phoneCall"
@@ -115,6 +137,10 @@ export default Windows.register({
         },
 
         // ← Wird vom Client Event aufgerufen, um Flugmodus zu syncen
+        appIcon(window) {
+            const d = APP_ICONS[window]
+            return d ? { icon: d[0], style: { background: 'linear-gradient(160deg, ' + d[1] + ', ' + d[2] + ')' } } : null
+        },
         setWallpaper(id) {
             this.wallpaperId = Number(id) || 0
         },
@@ -145,20 +171,26 @@ export default Windows.register({
 <style scoped>
 /* Design „Neu“: Smartphone ohne Bildrahmen – CSS-Gehäuse, Dynamic Island, Slide beim Herausholen.
    Bildschirmmaße (24,5 × 51 vh) bleiben, damit alle Apps unverändert passen. Alt bleibt unverändert. */
+/*
+ * Öffnen/Wegstecken durch die Dynamic Island: Im eingesteckten Zustand ragt unten rechts nur die Oberkante
+ * des Handys mit der Island heraus (hud/PhoneIsland, gleiche Spalte right 5vh, 4,2vh hoch). Das Handy startet
+ * genau in dieser Lage und fährt daraus hoch; beim Wegstecken fährt es bis dorthin zurück, dann übernimmt
+ * wieder die Island. Kein Sprung, weil Start-/Endlage und Island deckungsgleich sind.
+ */
 body.theme-new [data-slide="phone"] {
-    animation: spn_in 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.06);
+    animation: spn_in 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.04);
 }
 body.theme-new [data-slide="phone"].iv-out {
-    animation: spn_out 0.26s ease-in forwards;
+    animation: spn_out 0.26s cubic-bezier(0.55, 0, 0.8, 0.4) forwards;
     pointer-events: none;
 }
 @keyframes spn_in {
-    from { transform: translateY(56vh); }
+    from { transform: translateY(calc(100% - 3.2vh)); }
     to { transform: translateY(0); }
 }
 @keyframes spn_out {
     from { transform: translateY(0); }
-    to { transform: translateY(56vh); }
+    to { transform: translateY(calc(100% - 3.2vh)); }
 }
 body.theme-new .sp_phone {
     width: 25vh;
@@ -202,6 +234,7 @@ body.theme-new .spn_island::after { /* Kamera */
 body.theme-new .sp_phone_bg {
     border-radius: 3.6vh;
     overflow: hidden;
+    position: relative; /* Bezugsrahmen für App-Inhalte, damit nichts aus dem Bildschirm ragt */
     background: radial-gradient(ellipse at 15% 0%, rgba(79, 140, 255, 0.55), transparent 55%),
         radial-gradient(ellipse at 100% 100%, rgba(150, 95, 210, 0.45), transparent 55%),
         linear-gradient(170deg, #121a33 0%, #0a0e1a 100%);
@@ -236,6 +269,16 @@ body.theme-new .sp_phone_icon {
     border-radius: 1.1vh;
     box-shadow: 0 0.4vh 1vh rgba(0, 0, 0, 0.35);
     transition: transform 0.12s ease;
+}
+body.theme-new .spn_icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 2vh;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 0.4vh 1vh rgba(0, 0, 0, 0.35), inset 0 0.25vh 0.4vh rgba(255, 255, 255, 0.25);
+    text-shadow: 0 0.15vh 0.3vh rgba(0, 0, 0, 0.25);
 }
 body.theme-new .sp_phone_btn_null_apps:hover .sp_phone_icon { transform: scale(1.07); }
 body.theme-new .sp_phone_btn_null_apps:active .sp_phone_icon { transform: scale(0.94); }

@@ -4,6 +4,10 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Neu: Überweisungen in der Banking-App des Handys – an die Kontonummer eines Spielers, 1.000 bis 1.000.000 $, Gebühr 1 %.
+- Behoben: Der Anti-Cheat hielt längeres Sprinten für Noclip und schickte Spieler ins Checkpoint-Prison.
+- Handy: neue App-Symbole, das Handy fährt aus der Dynamic Island heraus und wieder hinein; die Profil-App bleibt im Bildschirm.
+- Geldautomat: neueste Kontobewegung oben, Schrift und Symbole weiß. Adminpanel deutlich breiter.
 - Alle Handy-Apps, die Fraktions- und Firmen-Apps im Tablet sowie Roulette, „Unternehmen gründen“, Lifeinvader-Werbung und Taxi-Dienst haben jetzt den Look des neuen Designs. Banking zeigt Kontostand und Umsätze übersichtlich.
 - Das Handy-Hintergrundbild lässt sich jetzt wirklich wählen (7 Motive) und bleibt gespeichert.
 - Charakter-Creator, Schönheitsklinik und Friseur im neuen Design: Bereiche mit Symbolen, Fortschritt, große Regler, echte Farbpaletten, Elternporträts, Frisurensuche.

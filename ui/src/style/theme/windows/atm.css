@@ -25,3 +25,18 @@ body.theme-new .atm_button_2, body.theme-new .atm_sub2 { background: var(--iv-su
 body.theme-new .atm_button_3, body.theme-new .atm_sub3 { background: var(--iv-accent-soft); border-color: rgba(var(--iv-accent-rgb), 0.5); color: var(--iv-accent-light); }
 body.theme-new .atm_button_4, body.theme-new .atm_sub4 { background: var(--iv-success-soft); border-color: rgba(var(--iv-success-rgb), 0.5); color: var(--iv-success-light); }
 body.theme-new .atm_button_1, body.theme-new .atm_button_2, body.theme-new .atm_button_3, body.theme-new .atm_button_4 { border-radius: var(--iv-radius); }
+/* Ingame-Wunsch 12.12.2026: Schrift und Symbole in allen Bereichen weiß */
+body.theme-new .atm_button_1,
+body.theme-new .atm_button_2,
+body.theme-new .atm_button_3,
+body.theme-new .atm_button_4 { color: #fff; }
+body.theme-new .atm_sub,
+body.theme-new .atm_sub_line,
+body.theme-new .atm_item_left,
+body.theme-new .atm_item_center,
+body.theme-new .atm_item_right { color: #fff; }
+body.theme-new .atm_sub_line { border-bottom-color: rgba(255, 255, 255, 0.08); font-weight: 600; }
+body.theme-new .atm_sub_line b { color: rgba(255, 255, 255, 0.65); font-weight: 600; }
+body.theme-new .atm_item_img { filter: brightness(0) invert(1); }
+body.theme-new .atm_button { color: #fff; }
+body.theme-new .atm_input::placeholder { color: rgba(255, 255, 255, 0.5); }

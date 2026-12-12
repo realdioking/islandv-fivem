@@ -9,10 +9,12 @@
                 <div v-if="banking" class="bkn_card">
                     <div class="bkn_label">Kontostand</div>
                     <div class="bkn_balance">$ {{ $money(banking.bankMoney) }}</div>
+                    <div class="bkn_iban">Konto {{ banking.bankID }}</div>
                 </div>
+                <bank-transfer v-if="banking" ref="transfer" :balance="Number(banking.bankMoney) || 0" :own-id="String(banking.bankID || '')" :limits="limits"></bank-transfer>
                 <div v-if="banking" class="bkn_title">Umsätze</div>
                 <div v-if="banking && banking.history && banking.history.length" class="bkn_list">
-                    <div v-for="item in banking.history" :key="item.id" class="bkn_row">
+                    <div v-for="item in banking.history.slice().reverse()" :key="item.id" class="bkn_row">
                         <div class="bkn_main">
                             <div class="bkn_text">{{ item.title }}</div>
                             <div class="bkn_date">{{ formatTime(item.time) }}</div>
@@ -26,10 +28,11 @@
             <div v-else-if="banking" v-dragscroll="true" class="sp_phone_content_lifeinvader">
                 <div class="sp_phone_lifeinvader_all">
                     <div class="d-flex flex-column sp_phone_lifeinvader_dialog">Kontostand: $ {{ $money(banking.bankMoney) }}</div>
+                    <bank-transfer ref="transfer" :balance="Number(banking.bankMoney) || 0" :own-id="String(banking.bankID || '')" :limits="limits"></bank-transfer>
                     <div class="d-flex flex-column sp_phone_lifeinvader_dialog">Transaktionen:</div>
                     <div v-if="banking != null">
                         ------------------------------------<br>
-                        <div v-for="item in banking.history" :key="item.id" style="margin-left: 2px;">
+                        <div v-for="item in (banking.history || []).slice().reverse()" :key="item.id" style="margin-left: 2px;">
                             <div style="font-size:10px;font-weight:bold;">
                                 <b>{{ item.time.split('T')[0].split('-')[2] }}.{{ item.time.split('T')[0].split('-')[1] }}.{{ item.time.split('T')[0].split('-')[0] }} {{ item.time.split('T')[1].split('.')[0] }}</b>
                             </div>
@@ -52,6 +55,7 @@
 
 <script>
     import Windows from "../../windows.js"
+    import BankTransfer from "./bankTransfer.vue"
 
     import {
         dragscroll
@@ -59,6 +63,7 @@
 
     export default Windows.register({
         name: 'banking',
+        components: { BankTransfer },
         directives: {
             'dragscroll': dragscroll
         },
@@ -70,9 +75,17 @@
                 banking: null
             }
         },
+        computed: {
+            limits() {
+                return (this.banking && this.banking.transfer) || { min: 1000, max: 1000000, feeRate: 0.01 }
+            },
+        },
         methods: {
             setData: function(data){
                 this.banking = JSON.parse(data)
+            },
+            transferDone: function (ok) {
+                if (this.$refs.transfer) this.$refs.transfer.done(ok)
             },
             formatTime: function (time) {
                 const [d, t] = String(time || '').split('T')
@@ -101,6 +114,7 @@ body.theme-new .bkn_card {
 }
 body.theme-new .bkn_label { font-size: 1vh; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.15vh; }
 body.theme-new .bkn_balance { font-size: 2.6vh; font-weight: 300; margin-top: 0.4vh; font-variant-numeric: tabular-nums; }
+body.theme-new .bkn_iban { font-size: 0.95vh; opacity: 0.7; margin-top: 0.6vh; letter-spacing: 0.1vh; }
 body.theme-new .bkn_title { color: rgba(255, 255, 255, 0.6); font-size: 1vh; text-transform: uppercase; letter-spacing: 0.15vh; margin: 1.6vh 0 0.6vh 0.4vh; }
 body.theme-new .bkn_list { background: rgba(255, 255, 255, 0.05); border-radius: 1.2vh; overflow: hidden; }
 body.theme-new .bkn_row { display: flex; align-items: center; gap: 0.8vh; padding: 0.9vh 1.1vh; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }

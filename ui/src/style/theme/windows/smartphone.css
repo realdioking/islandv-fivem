@@ -248,3 +248,21 @@ body.theme-new .sp_phone_msg_date {
   color: rgba(255, 255, 255, 0.45);
   font-size: 0.9vh;
 }
+
+/*
+ * App-Inhalt fest im Bildschirm halten (Ingame: Profil-Liste ragte unten aus dem Handy). Der Bildschirm wird
+ * Bezugsrahmen der absolut positionierten Inhalte und schneidet ab; die Liste endet über der Home-Leiste und
+ * blendet unten weich aus.
+ */
+body.theme-new .sp_phone_content_sub {
+  height: auto;
+  max-height: none;
+  top: 3vh;
+  bottom: 3.4vh;
+  margin-bottom: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2vh), transparent);
+}
+body.theme-new .sp_phone_content_sub::-webkit-scrollbar { display: none; }

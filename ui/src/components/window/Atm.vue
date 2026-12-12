@@ -146,7 +146,7 @@
                             <div class="atm_sub atm_sub1">
                                 <!-- Anfang -->
                                 <div v-if="atmData.history != null">
-                                    <div v-for="item in atmData.history" :key="item.id" class="atm_sub_line d-flex">
+                                    <div v-for="item in historyNewestFirst" :key="item.id" class="atm_sub_line d-flex">
                                         <div class="col-md-10 p-0">
                                             <b>{{ item.time.split('T')[0].split('-')[2] }}.{{ item.time.split('T')[0].split('-')[1] }}.{{ item.time.split('T')[0].split('-')[0] }}
                                                 {{ item.time.split('T')[1].split('.')[0] }}</b> - {{ item.title }}
@@ -199,6 +199,13 @@
                 transferPerson: null,
                 window: 'movement',
             }
+        },
+        computed: {
+            // Kontobewegungen: neueste oben (Server liefert in Buchungsreihenfolge)
+            historyNewestFirst() {
+                const h = this.atmData && this.atmData.history
+                return Array.isArray(h) ? h.slice().reverse() : []
+            },
         },
         methods: {
             close: function () {

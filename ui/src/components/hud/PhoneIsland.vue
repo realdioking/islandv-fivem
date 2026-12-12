@@ -210,6 +210,17 @@ body.theme-new .pi_phone {
     box-shadow: 0 0 0 0.22vh #3c3f48, 0 0 0 0.3vh #1b1c21;
     padding-top: 0.55vh;
 }
+/* Handy übernimmt beim Herausholen nahtlos (Smartphone.vue spn_in) – Island verschwindet ohne Wegrutschen,
+   beim Wegstecken erscheint sie, wenn das Handy in ihrer Lage angekommen ist */
+/* deckungsgleich mit dem Gehäuse des neuen Handys (Smartphone.vue .sp_phone, 25 vh breit) */
+body.theme-new .pi_wrap { right: 4.54vh; }
+body.theme-new .pi_t-leave-active { transition: opacity 0.08s linear; }
+body.theme-new .pi_t-leave-to { transform: none; opacity: 0; }
+body.theme-new .pi_phone { animation: pi_back 0.3s linear; }
+@keyframes pi_back {
+    0%, 80% { opacity: 0; }
+    100% { opacity: 1; }
+}
 body.theme-new .pi_island {
     height: 2.5vh;
     border-radius: 1.25vh;

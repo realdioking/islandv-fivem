@@ -10,11 +10,11 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Hoher Ping: Meldung „Deine Verbindung ist gerade zu langsam“ statt stillem Abbruch
 
 ## Wirtschaft & Welt
-- [ ] Geldautomat ein-/auszahlen, Überweisung
-- [ ] Shop eines Unternehmens zeigt den Unternehmensnamen
+- [x] Geldautomat ein-/auszahlen, Überweisung
+- [x] Shop eines Unternehmens zeigt den Unternehmensnamen
 - [ ] Payday (verheiratet zur Miete: Vermieter bekommt 80 %)
 - [ ] Rathaus: Job annehmen, Job kündigen während der Arbeit (Fahrzeug weg, Checkpoint weg)
-- [ ] Tankstelle: Jobfahrzeug lässt sich nicht tanken (Meldung)
+- [x] Tankstelle: Jobfahrzeug lässt sich nicht tanken (Meldung)
 - [ ] Kartenlücken: Canyon-Fluss und Vinewood-Haus sichtbar
 
 ## Kampf
@@ -239,3 +239,12 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Roulette: Filz mit Goldlinien, Zahlen als Chips, Einsatz-Knöpfe, Auswahl hervorgehoben; Setzen funktioniert wie bisher
 - [ ] Unternehmen gründen, Lifeinvader-Werbung, Taxi-Dienst: Karte mit Markenfarbe, Eingaben und Knöpfe funktionieren
 - [ ] Design „Alt“: alle genannten Fenster unverändert
+
+## Ingame-Wünsche Teil 2 (12.12.2026)
+- [ ] Anti-Cheat: 30 s geradeaus sprinten → keine Meldung, kein Checkpoint-Prison
+- [ ] Handy-Banking: an Kontonummer eines anderen Spielers 10.000 $ überweisen → eigenes Konto −10.100 $, Empfänger +10.000 $, beide bekommen eine Meldung; Umsätze neueste oben
+- [ ] Überweisung 999 $, 1.000.001 $, an eigenes Konto, ohne Deckung → abgelehnt mit Hinweis, kein Geld bewegt
+- [ ] Handy (Neu): App-Symbole als farbige Kacheln; Profil-App bleibt im Handy, Liste scrollt
+- [ ] F2: Handy fährt aus der Island-Leiste unten hoch; wegstecken fährt es bis zur Leiste zurück, dann ist wieder die Island zu sehen (kein Sprung)
+- [ ] Geldautomat: Kontobewegung neueste oben, Schrift weiß; Überweisung/Auszahlung/Einzahlung mit weißer Schrift und weißem Symbol
+- [ ] Support-App → Spieler → Adminpanel: breit, Geld „Geben“ und „Nehmen“ sichtbar, Kopfzeile sichtbar

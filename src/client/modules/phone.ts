@@ -181,6 +181,8 @@ export function initPhone(): void {
   forward('smartphone_requestHistory', 'smartphone_requestBanking', 'smartphone_requestProfil', 'smartphone_requestNews');
   toComponent('smartphone_sendCallHistoryData', 'history', 'setData', false);
   toComponent('smartphone_responseBankData', 'banking', 'setData', false);
+  forward('smartphone_bankTransfer');
+  onEvent('smartphone_bankTransferResult', (ok: boolean) => callComponent('banking', 'transferDone', [Boolean(ok)], true));
   toComponent('smartphone_setNewsData', 'lifeinvader', 'setNewsData', false);
   onEvent('smartphone_setProfil', (...args: unknown[]) => callComponent('profil', 'setProfil', args, true));
 

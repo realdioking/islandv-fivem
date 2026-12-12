@@ -29,6 +29,7 @@ import {
   type Chat,
 } from './data';
 import { newsList, taxiCallsFor } from './service';
+import { bankData, phoneTransfer } from './banking';
 import { Fraction } from '../../shared/fractions';
 
 /**
@@ -407,9 +408,13 @@ export function registerPhoneApps(): void {
   onClient('smartphone_sendNewSMS', [number, text] as const, withChar((_p, c, nr, t) => sendNewSms(c, nr, t)));
 
   onClient('smartphone_requestHistory', [], withChar((p, c) => p.triggerEvent('smartphone_sendCallHistoryData', JSON.stringify(callHistory(c)))));
-  onClient('smartphone_requestBanking', [], withChar((p, c) =>
-    p.triggerEvent('smartphone_responseBankData', JSON.stringify({ bankID: c.bankId, bankMoney: c.moneyBank, history: c.atmHistory.map(({ amount, time, title }) => ({ amount, time, title })) })),
-  ));
+  onClient('smartphone_requestBanking', [], withChar((p, c) => p.triggerEvent('smartphone_responseBankData', bankData(c))));
+  // Neu: Überweisung per Handy (1 % Gebühr, 1.000–1.000.000 $) – Prüfungen in phone/banking.ts
+  onClient('smartphone_bankTransfer', [arg.str(32, 1), arg.num()] as const, withChar((p, c, bankId, amount) => {
+    const ok = phoneTransfer(c, bankId, amount);
+    p.triggerEvent('smartphone_responseBankData', bankData(c));
+    p.triggerEvent('smartphone_bankTransferResult', ok);
+  }), { cost: 3 });
   onClient('smartphone_requestProfil', [], withChar(async (p, c) => p.triggerEvent('smartphone_setProfil', ...(await profileArgs(c)))));
   onClient('smartphone_requestNavigation', [], withChar(async (p, c) => p.triggerEvent('smartphone_sendNavigation', JSON.stringify(await navigationData(c)))));
   onClient('smartphone_requestVehicleNavigation', [], withChar((p, c) => p.triggerEvent('smartphone_sendVehicleNavigation', JSON.stringify(vehicleNavigation(c)))));
