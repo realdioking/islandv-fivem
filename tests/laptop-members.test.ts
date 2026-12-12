@@ -250,18 +250,15 @@ describe('DARKNET', () => {
     expect(texts(4)).toContain('Du bist dazu nicht berechtigt!');
   });
 
-  it('fmedic: Rang 11 eigene Gang, Cap beim Vergeben (SEC: Bestand ohne Fraktionsprüfung)', async () => {
+  it('fmedic: Rang 11 eigene Gang; Leitung (Rang 10+) ist vom Cap ausgenommen (OPEN-L1)', async () => {
     await call('laptop_darknet_fmedic', 4, 30); // LSPD Rang 12 an Gangmitglied
     expect(member.fmedic).toBe(false);
     await call('laptop_darknet_fmedic', 2, 30); // Rang 10
     expect(member.fmedic).toBe(false);
     respond = (sql) => (sql.includes('fraction_special_cap') ? [{ v: 1 }] : sql.includes('COUNT(*)') ? [{ n: 1 }] : []);
-    await call('laptop_darknet_fmedic', 1, 30);
-    expect(member.fmedic).toBe(false);
-    expect(texts(1)).toContain('Das FMEDIC-Cap ist bereits erreicht!');
-    respond = () => [];
-    await call('laptop_darknet_fmedic', 1, 30);
+    await call('laptop_darknet_fmedic', 1, 30); // Cap erreicht, aber Rang 11 vergibt trotzdem
     expect(member.fmedic).toBe(true);
+    expect(texts(1)).not.toContain('Das FMEDIC-Cap ist bereits erreicht!');
     expect(executed.at(-1)!.params).toEqual([1, 300]);
     expect(texts(3)).toContain('Du bist nun Feldmedic!');
     respond = (sql) => (sql.includes('fraction_special_cap') ? [{ v: 0 }] : []);

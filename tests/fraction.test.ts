@@ -271,3 +271,12 @@ describe('Streifen und Einsätze', () => {
     expect(ST.streifenById(s1.id)).toBeUndefined();
   });
 });
+
+describe('Cap-Ausnahme (OPEN-L1)', () => {
+  it('Leitungsränge ab 10 sind ausgenommen', async () => {
+    const { capExemptRank } = await import('../src/server/fraction/core');
+    expect(capExemptRank({ fracRank: 9 })).toBe(false);
+    expect(capExemptRank({ fracRank: 10 })).toBe(true);
+    expect(capExemptRank({ fracRank: 12 })).toBe(true);
+  });
+});

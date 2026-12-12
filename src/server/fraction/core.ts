@@ -184,6 +184,8 @@ async function capReached(column: 'gtfCap' | 'fmedicCap', flag: 'gtf' | 'fmedic'
   );
   return Number(rows[0]?.n ?? 0) >= limit;
 }
+/** FractionCapHandler: „Caps gelten NICHT für fracRank 10+“ – bezogen auf den Ausführenden (Betreiberentscheidung OPEN-L1). */
+export const capExemptRank = (c: { fracRank: number }): boolean => c.fracRank >= 10;
 export const isGtfCapReached = (fractionId: number, excludeAccountId?: number) => capReached('gtfCap', 'gtf', fractionId, excludeAccountId);
 export const isFmedicCapReached = (fractionId: number, excludeAccountId?: number) => capReached('fmedicCap', 'fmedic', fractionId, excludeAccountId);
 

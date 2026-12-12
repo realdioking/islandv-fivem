@@ -4,7 +4,7 @@ import { onClient } from '../core/events';
 import { logFractionActivity } from '../core/gamelog';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
-import { isFmedicCapReached } from '../fraction/core';
+import { capExemptRank, isFmedicCapReached } from '../fraction/core';
 import { arg } from '../../shared/validation';
 import { toDbDateTime } from '../../shared/datetime';
 import { registerLaptopInvites, sendFractionInvite } from './invites';
@@ -22,7 +22,7 @@ import { registerLaptopInvites, sendFractionInvite } from './invites';
  *   niedrigeren Rang als den eigenen (Bestand: auch gleichrangige Leitung, UI: nur niedrigere).
  * - SICHERHEIT fmedic: Keine Fraktionsprüfung – jedes Mitglied ab Rang 11 irgendeiner Fraktion konnte jedem Spieler
  *   (online/offline) Feldmedic geben oder nehmen. Jetzt nur eigene Gang (Fraktion ≥ 11, Rang ≥ 11), Ziel in derselben
- *   Fraktion; beim Vergeben gilt das FMEDIC-Cap der Badfraks (isFmedicCapReached, wie im FIB-Laptop).
+ *   Fraktion; das FMEDIC-Cap gilt nur für Ausführende unter Rang 10 (capExemptRank) – da hier Rang 11 Pflicht ist, greift es wie im Original nie.
  * - SICHERHEIT addMember: Einladungen werden serverseitig gemerkt (siehe invites.ts).
  * - BUG kick (online): `duty`/`fmedic` wurden nur im Speicher zurückgesetzt, nicht in der Datenbank – nach dem Neuladen
  *   war der Gekündigte weiter Feldmedic. Jetzt wie beim Offline-Kick auch in der Datenbank.
@@ -212,7 +212,7 @@ export async function toggleFmedic(p: IvPlayer, c: Character, accountId: number)
   const t = characters.get(accountId);
   if (t) {
     if (!allowed || t.fractionId !== c.fractionId) return notify(p, 'red', 'Berechtigung', DENIED);
-    if (!t.fmedic && (await isFmedicCapReached(t.fractionId, accountId))) return notify(p, 'red', 'Cap erreicht', 'Das FMEDIC-Cap ist bereits erreicht!');
+    if (!t.fmedic && !capExemptRank(c) && (await isFmedicCapReached(t.fractionId, accountId))) return notify(p, 'red', 'Cap erreicht', 'Das FMEDIC-Cap ist bereits erreicht!');
     t.fmedic = !t.fmedic;
     notify(p, 'red', 'Rangänderung', fmedicText(fullName(t), t.fmedic));
     notify(t.player, 'red', 'Rangänderung', t.fmedic ? 'Du bist nun Feldmedic!' : 'Du bist als Feldmedic entfernt worden!');
@@ -223,7 +223,7 @@ export async function toggleFmedic(p: IvPlayer, c: Character, accountId: number)
   if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
   if (!allowed || n(r.fractionID) !== c.fractionId) return notify(p, 'red', 'Berechtigung', DENIED);
   const next = !bool(r.fmedic);
-  if (next && (await isFmedicCapReached(c.fractionId, accountId))) return notify(p, 'red', 'Cap erreicht', 'Das FMEDIC-Cap ist bereits erreicht!');
+  if (next && !capExemptRank(c) && (await isFmedicCapReached(c.fractionId, accountId))) return notify(p, 'red', 'Cap erreicht', 'Das FMEDIC-Cap ist bereits erreicht!');
   await db().execute('UPDATE `characters` SET `fmedic` = ? WHERE `id` = ? AND `fractionID` = ?', [next ? 1 : 0, n(r.id), c.fractionId]);
   notify(p, 'red', 'Rangänderung', fmedicText(`${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`, next));
 }
