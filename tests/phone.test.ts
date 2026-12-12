@@ -188,6 +188,19 @@ describe('SMS', () => {
     await call('smartphone_requestChats', 2);
     expect(JSON.parse(String(to(2, 'smartphone_setSMSMenuData').at(-1)!.args[0]))).toEqual([]);
   });
+  it('Standort im neu geöffneten Chat (Chat-ID 0) legt den Chat an; danach mit Chat-ID (12.12.2026)', async () => {
+    await call('smartphone_sendSMSNavigation', 1, 0, 2222);
+    const chatId = Number(to(1, 'Smartphone_sendInformationData')[0]!.args[0]);
+    expect(chatId).toBeGreaterThan(0);
+    expect(D.phoneOf(b).chats.get(chatId)!.messages.at(-1)).toMatchObject({ self: false, number: 1111 });
+    expect(String(D.phoneOf(b).chats.get(chatId)!.messages.at(-1)!.text)).toMatch(/^LOC\$\$-?\d+X-?\d+$/);
+    await call('smartphone_sendSMSNavigation', 1, chatId, 0);
+    expect(D.phoneOf(b).chats.get(chatId)!.messages).toHaveLength(2);
+    expect(sqls('INSERT INTO `character_chats` ')).toHaveLength(1);
+    // an die eigene Nummer: nichts
+    await call('smartphone_sendSMSNavigation', 1, 0, 1111);
+    expect(sqls('INSERT INTO `character_chats` ')).toHaveLength(1);
+  });
   it('Standort nur mit offenem Chat', async () => {
     await call('smartphone_sendLocationChat', 1, 2222);
     expect(notes(1).at(-1)).toBe('Du hast keinen Chat offen mit der Person!');

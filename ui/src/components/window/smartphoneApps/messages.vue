@@ -152,9 +152,14 @@
                     mp.trigger('smartphone_callContact', this.callableNumber)
             },
             setChat(num) {
+                // neuer Chat über die Kontakte: noch keine Chat-ID, nichts vom zuletzt geöffneten Chat übernehmen
                 this.window = "sms"
                 this.selectedNumber = num
                 this.selectedCharID = num
+                this.selectedChatID = -1
+                this.callableNumber = num
+                this.chat = []
+                this.smsText = ""
                 this.newChat = true
             },
             addEmoji(emoji) {
@@ -220,7 +225,14 @@
             },
             sendNavigation(){
                 this.showEmojiWindow = false
-                mp.trigger('smartphone_sendSMSNavigation',  this.selectedChatID, this.callableNumber)
+                // neuer Chat: Chat-ID 0 + Nummer, der Server legt den Chat an (Fix 12.12.2026, vorher -1 → abgelehnt)
+                if (this.newChat || this.selectedChatID < 0) {
+                    if (this.selectedNumber <= 0) return
+                    mp.trigger('smartphone_sendSMSNavigation', 0, this.selectedNumber)
+                    this.newChat = false
+                } else {
+                    mp.trigger('smartphone_sendSMSNavigation', this.selectedChatID, Math.max(0, this.callableNumber))
+                }
                 mp.trigger('smartphone_requestNavigationSMS')
             },
             setNavigationText(x,y){
@@ -291,6 +303,7 @@
                 this.scrollBottom()
                 this.newChat = false
 
+                this.callableNumber = -1 // nicht die Nummer des vorher geöffneten Chats behalten
                 for (var i = 0; i < this.chat.length; i++) {
                     if (!this.chat[i].self) {
                         this.callableNumber = this.chat[i].number

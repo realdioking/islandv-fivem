@@ -190,10 +190,16 @@ export async function sendSms(c: Character, chatId: number, number: number, text
   const ch = phoneOf(c).chats.get(chatId);
   if (ch) await deliver(c, ch, text, 'withChat');
 }
+/**
+ * Standort per SMS. Bestand: nur in einen offenen Chat (chatId). Fix 12.12.2026: In einem über die Kontakte neu
+ * geöffneten Chat gibt es noch keine Chat-ID (die App schickte -1 → vom Server abgelehnt, oder sogar die ID des
+ * zuletzt geöffneten Chats). Jetzt: chatId 0 + Nummer → wie die erste SMS eines neuen Chats (sendNewSms).
+ */
 export async function sendSmsNavigation(c: Character, chatId: number, number: number): Promise<void> {
   if (c.phoneNumber === number) return;
   const ch = phoneOf(c).chats.get(chatId);
-  if (ch) await deliver(c, ch, locationText(c.player), 'withoutChat');
+  if (ch) return deliver(c, ch, locationText(c.player), 'withoutChat');
+  if (chatId === 0 && number > 0) await sendNewSms(c, number, locationText(c.player));
 }
 export async function sendLocationChat(c: Character, number: number): Promise<void> {
   const ch = chatWith(c, number);
@@ -210,6 +216,7 @@ export async function sendNewSms(c: Character, number: number, text: string): Pr
   const existing = chatWith(c, number);
   const other = characterByNumber(number);
   if (existing) {
+    c.player.triggerEvent('Smartphone_sendInformationData', existing.chatId); // App kennt danach die Chat-ID
     pushMessage(existing, { number: c.phoneNumber, name: '', self: true, text, time });
     existing.chatTime = new Date();
     await storeMessage(existing.chatId, c.phoneNumber, text, false);

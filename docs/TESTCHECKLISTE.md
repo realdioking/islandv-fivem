@@ -90,6 +90,7 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] Anrufen (Wähltasten rund), Nachrichten (eigene Blasen blau), Kontakte, Verlauf, Notruf, Profil, Banking im Design Neu; App-Symbole als farbige Kacheln
 - [ ] Startbildschirm mit vielen Apps: lässt sich scrollen, keine Beschriftung (z. B. „Profil“) mehr über dem Rand/Home-Balken
 - [ ] Profil-App: Geburtstag nur als Datum (TT.MM.JJJJ), ohne Uhrzeit
+- [ ] Nachrichten: Kontakt → SMS (noch kein Chat) → Standort-Knopf: Empfänger bekommt den Standort, Chat erscheint bei beiden; danach normale SMS im selben Chat; kein Standort landet im vorher geöffneten Chat
 - [ ] Hintergrundbild wählen → Startbildschirm und Apps zeigen es; nach Relog noch gewählt; „Standard“ = Verlauf (Neu) bzw. bg1 (Alt)
 - [ ] Einstellungen → Blips: Kategorie aus/an wirkt sofort auf Karte und Minimap und bleibt nach Neuverbinden
 - [ ] Banking: 10.000 $ an andere Kontonummer → eigenes Konto −10.100 $, Empfänger +10.000 $, beide bekommen eine Meldung; Umsätze neueste oben
