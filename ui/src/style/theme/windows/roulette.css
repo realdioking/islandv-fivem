@@ -1,0 +1,112 @@
+/*
+ * Phase 4 – Design „Neu“ für den Roulette-Tisch (Handdatei zu style/roulette.css).
+ * Tiefgrüner Filz mit feinen Goldlinien statt grellem Grün mit dicken Rahmen; Zahlen als glänzende Chips,
+ * Einsatzknöpfe und Infofelder im Glas-Look. Aufbau und Felder bleiben unverändert.
+ */
+body.theme-new .roulette_bg {
+  border: 0.15vh solid rgba(212, 180, 90, 0.55);
+  border-radius: 2vh;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 0%, #1d5a3a 0%, #0f3524 60%, #0a2619 100%);
+  box-shadow: 0 2.5vh 6vh rgba(0, 0, 0, 0.6), inset 0 0 6vh rgba(0, 0, 0, 0.45);
+  animation: rl_in 0.3s ease-out;
+}
+@keyframes rl_in {
+  from { opacity: 0; transform: translateY(1.5vh) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+body.theme-new .roulette_bg_sub { border: 0; border-radius: 0; }
+body.theme-new .roulette_top {
+  background: rgba(0, 0, 0, 0.35);
+  background-image: none;
+  border: 0;
+  border-bottom: 1px solid rgba(212, 180, 90, 0.35);
+  padding: 1.2vh 1.6vh;
+}
+body.theme-new .roulette_info {
+  background: rgba(255, 255, 255, 0.06);
+  background-image: none;
+  border: 1px solid rgba(212, 180, 90, 0.25);
+  border-radius: 1vh;
+}
+body.theme-new .roulette_info_t { color: #e7c873; letter-spacing: 0.05vh; }
+body.theme-new .roulette_info_c { color: rgba(255, 255, 255, 0.85); font-variant-numeric: tabular-nums; }
+
+/* Spielfeld: transparenter Filz, feine Goldlinien */
+body.theme-new .roulette_f0,
+body.theme-new .roulette_f1,
+body.theme-new .roulette_f1_start,
+body.theme-new .roulette_f1_sub,
+body.theme-new .roulette_f1_sub_end,
+body.theme-new .roulette_f1_last,
+body.theme-new .roulette_f1_end,
+body.theme-new .roulette_f1_bottom,
+body.theme-new .roulette_f1_bottom_end {
+  background: transparent;
+  background-image: none;
+  border: 1px solid rgba(212, 180, 90, 0.28);
+  transition: background 0.15s ease;
+}
+body.theme-new .roulette_f1:hover,
+body.theme-new .roulette_f1_sub_end:hover,
+body.theme-new .roulette_f1_end:hover,
+body.theme-new .roulette_f1_bottom:hover {
+  background: rgba(212, 180, 90, 0.18);
+}
+body.theme-new .roulette_selected {
+  background: rgba(212, 180, 90, 0.38) !important;
+  box-shadow: inset 0 0 0 0.2vh #e7c873;
+}
+body.theme-new .roulette_f1_sub_end_tb,
+body.theme-new .roulette_f1_end_tb {
+  background: rgba(0, 0, 0, 0.35);
+  color: #e7c873;
+  border: 1px solid rgba(212, 180, 90, 0.55);
+  border-radius: 0.8vh;
+  padding: 0.5vh 1vh;
+}
+
+/* Zahlen als glänzende Chips */
+body.theme-new .roulette_circle_red,
+body.theme-new .roulette_circle_black,
+body.theme-new .roulette_circle_transparent {
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 0.4vh 1vh rgba(0, 0, 0, 0.45), inset 0 0.3vh 0.5vh rgba(255, 255, 255, 0.18);
+  transition: transform 0.12s ease;
+}
+body.theme-new .roulette_circle_red { background: radial-gradient(circle at 35% 30%, #ef4b43, #b3211b 70%); }
+body.theme-new .roulette_circle_black { background: radial-gradient(circle at 35% 30%, #3b3f45, #121417 70%); }
+body.theme-new .roulette_circle_transparent { background: radial-gradient(circle at 35% 30%, #2e8f5a, #135c37 70%); }
+body.theme-new .roulette_f1:hover .roulette_circle_red,
+body.theme-new .roulette_f1:hover .roulette_circle_black,
+body.theme-new .roulette_f0:hover .roulette_circle_transparent { transform: scale(1.08); }
+
+/* Einsatz: Chip-Knöpfe und Eingabe */
+body.theme-new .roulette_footer_title { color: #e7c873; }
+body.theme-new .roulette_btn_plus,
+body.theme-new .roulette_btn_minus,
+body.theme-new .roulette_input {
+  border-radius: 999px;
+  font-weight: 700;
+}
+body.theme-new .roulette_btn_plus {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+body.theme-new .roulette_btn_plus:hover { background: rgba(255, 255, 255, 0.16); }
+body.theme-new .roulette_btn_minus {
+  background: rgba(var(--iv-danger-rgb), 0.2);
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.55);
+  color: var(--iv-danger-light);
+}
+body.theme-new .roulette_btn_minus:hover { background: rgba(var(--iv-danger-rgb), 0.35); }
+body.theme-new .roulette_input {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(212, 180, 90, 0.45);
+  color: #e7c873;
+  text-align: center;
+}
+body.theme-new .roulette_win { color: var(--iv-success-light); }
+body.theme-new .roulette_lose { color: var(--iv-danger-light); }

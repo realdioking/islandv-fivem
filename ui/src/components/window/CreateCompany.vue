@@ -78,3 +78,4 @@
 
 <style scoped src="../../style/createcompany.css"></style>
 <style scoped src="../../style/theme/gen/createcompany.css"></style>
+<style scoped src="../../style/theme/windows/createcompany.css"></style>

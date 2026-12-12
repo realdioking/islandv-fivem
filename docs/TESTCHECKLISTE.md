@@ -4,9 +4,9 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Neue Funktionen kommen unten dazu.
 
 ## Grundfunktionen
-- [ ] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
-- [ ] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt
-- [ ] Hände hoch (H): geht lebend; geht nicht tot oder gefesselt
+- [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
+- [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt
+- [x] Hände hoch (H): geht lebend; geht nicht tot oder gefesselt
 - [ ] Hoher Ping: Meldung „Deine Verbindung ist gerade zu langsam“ statt stillem Abbruch
 
 ## Wirtschaft & Welt
@@ -231,3 +231,11 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Munition auswerten: 10 s Balken mit Animation, E bricht ab (Meldung, Beweis bleibt); danach Minigame
 - [ ] Reihenfolge-Spiel: gleiche Taste mehrmals hintereinander blinkt sichtbar getrennt, Zähler „Schritt x von 3“
 - [ ] Item benutzen (z. B. Weste) und mit E abbrechen: Animation läuft weich aus, Balken blendet aus
+
+## Bestehende Apps und Fenster im Design „Neu“
+- [ ] Handy: Anrufen (Wähltasten rund), Nachrichten (Chat-Liste, eigene Blasen blau), Kontakte, Verlauf, Notruf, Profil (Titel „Profil“), Banking (Kontokarte, Umsätze)
+- [ ] Handy-Einstellungen: Hintergrundbild wählen → Startbildschirm und Apps zeigen es; nach Relog noch gewählt; „Standard“ = Verlauf (Neu) bzw. bg1 (Alt)
+- [ ] Tablet: LSPD/FIB/LSMD/GOV/Army/Fahrschule/Special/Darknet/LSC/Unternehmen/Support/Fahrzeuge – Kopfzeile in Fraktionsfarbe, Kacheln, Reiter, Knöpfe lesbar, Dienststatus gut erkennbar
+- [ ] Roulette: Filz mit Goldlinien, Zahlen als Chips, Einsatz-Knöpfe, Auswahl hervorgehoben; Setzen funktioniert wie bisher
+- [ ] Unternehmen gründen, Lifeinvader-Werbung, Taxi-Dienst: Karte mit Markenfarbe, Eingaben und Knöpfe funktionieren
+- [ ] Design „Alt“: alle genannten Fenster unverändert

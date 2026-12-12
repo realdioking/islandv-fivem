@@ -4,6 +4,8 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Alle Handy-Apps, die Fraktions- und Firmen-Apps im Tablet sowie Roulette, „Unternehmen gründen“, Lifeinvader-Werbung und Taxi-Dienst haben jetzt den Look des neuen Designs. Banking zeigt Kontostand und Umsätze übersichtlich.
+- Das Handy-Hintergrundbild lässt sich jetzt wirklich wählen (7 Motive) und bleibt gespeichert.
 - Charakter-Creator, Schönheitsklinik und Friseur im neuen Design: Bereiche mit Symbolen, Fortschritt, große Regler, echte Farbpaletten, Elternporträts, Frisurensuche.
 - Tablet breiter – mehr Platz im Support-/Adminpanel und in den Fraktions-Apps.
 - Munition auswerten: erst 10 Sekunden Vorbereitung (mit E abbrechbar), dann das Minigame. Beim Reihenfolge-Spiel siehst du jetzt jeden Schritt einzeln – auch wenn dieselbe Taste mehrmals hintereinander kommt.

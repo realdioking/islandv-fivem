@@ -1,0 +1,77 @@
+/*
+ * Phase 4 – Design „Neu“ für den Taxi-Ruf (Handdatei zu style/taxi.css).
+ * Gleiche Kartenform wie „Unternehmen gründen“; die Kopfzeile behält die Markenfarbe.
+ */
+body.theme-new .taxi_bg {
+  border-radius: var(--iv-radius-l);
+  box-shadow: var(--iv-shadow);
+  animation: taxi_in 0.28s ease-out;
+}
+@keyframes taxi_in {
+  from { opacity: 0; transform: translateY(1.5vh); }
+  to { opacity: 1; transform: none; }
+}
+body.theme-new .taxi_top {
+  background: linear-gradient(120deg, #f5c518, #c99700);
+  border: 0;
+  border-radius: var(--iv-radius-l) var(--iv-radius-l) 0 0;
+  padding-top: 1.2vh;
+  padding-bottom: 1.2vh;
+}
+body.theme-new .taxi_logo { filter: drop-shadow(0 0.8vh 1.6vh rgba(0, 0, 0, 0.55)); }
+body.theme-new .taxi_title { color: #1a1600; text-shadow: none; letter-spacing: 0.15vh; }
+body.theme-new .taxi_title_line { border-left-color: rgba(255, 255, 255, 0.4); }
+body.theme-new .taxi_content {
+  background: var(--iv-surface);
+  border: 1px solid var(--iv-border);
+  border-top: 0;
+  border-bottom: 0;
+  padding: 1.6vh 2vh;
+}
+body.theme-new .taxi_label,
+body.theme-new .taxi_label_c,
+body.theme-new .taxi_label_amount {
+  color: var(--iv-text) !important;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0.03vh;
+}
+body.theme-new .taxi_info_l,
+body.theme-new .taxi_info_c,
+body.theme-new .taxi_info_r { color: var(--iv-accent-light); }
+body.theme-new .taxi_input {
+  height: 3.6vh;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-s);
+  color: #fff;
+  transition: border-color 0.15s ease;
+}
+body.theme-new .taxi_input:focus { border-color: rgba(var(--iv-accent-rgb), 0.75); }
+body.theme-new .taxi_btn {
+  background: var(--iv-accent);
+  background-image: none;
+  border: 0;
+  border-radius: var(--iv-radius-s);
+  color: #fff;
+  text-shadow: none;
+  font-weight: 600;
+  padding: 0.8vh 0;
+  transition: filter 0.15s ease;
+}
+body.theme-new .taxi_btn:hover { background: var(--iv-accent); filter: brightness(1.12); }
+body.theme-new .taxi_footer {
+  background: var(--iv-surface-2);
+  background-image: none;
+  border: 1px solid var(--iv-border);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 0 0 var(--iv-radius-l) var(--iv-radius-l);
+}
+
+body.theme-new .taxi_title_line { border-left-color: rgba(0, 0, 0, 0.35); }
+body.theme-new .taxi_info_input {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-s);
+  color: #fff;
+}
