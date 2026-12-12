@@ -14,12 +14,15 @@ export interface PlayAnimationOptions {
   progressbar?: boolean;
   ignoreitemuse?: boolean;
   keepWeapon?: boolean;
+  /** GTA-Blend beim Start (Standard Client 4.0; kleiner = weicher) */
+  blendIn?: number;
 }
 
 export function playAnimation(c: Character, dict: string, name: string, opts: PlayAnimationOptions = {}): void {
-  const { flag = 49, duration = 3000, freeze = false, progressbar = false, ignoreitemuse = false, keepWeapon = false } = opts;
+  const { flag = 49, duration = 3000, freeze = false, progressbar = false, ignoreitemuse = false, keepWeapon = false, blendIn } = opts;
   const p = c.player;
-  p.triggerEvent('iv:anim:play', dict, name, flag, !keepWeapon);
+  if (blendIn === undefined) p.triggerEvent('iv:anim:play', dict, name, flag, !keepWeapon);
+  else p.triggerEvent('iv:anim:play', dict, name, flag, !keepWeapon, blendIn);
   c.currentAnimDict = dict;
   c.currentAnimName = name;
   p.setShared('anim', true);

@@ -33,11 +33,12 @@
                 <input 
                     class="rundmeldung_zone_input" 
                     type="number" 
-                    placeholder="Radius (m)" 
+                    placeholder="Radius (10–500 m)" 
                     v-model="zoneRadius"
-                    min="25"
-                    max="2000"
+                    min="10"
+                    max="500"
                 >
+                <div v-if="zoneError" class="rundmeldung_zone_error">{{ zoneError }}</div>
                 <button @click="announceZone()" type="submit" class="rundmeldung_zone_btn_create">
                     Bekanntgeben
                 </button>
@@ -86,6 +87,7 @@
                 notificationString: "",
                 zoneLocation: "",
                 zoneRadius: 0,
+                zoneError: "",
                 activeZones: []
             }
         },
@@ -111,9 +113,12 @@
                     return;
                 }
 
-                if (!radius || radius < 25 || radius > 2000) {
+                // gleiche Grenzen wie der Server (10–500 m)
+                if (!radius || radius < 10 || radius > 500) {
+                    this.zoneError = "Radius muss zwischen 10 und 500 m liegen.";
                     return;
                 }
+                this.zoneError = "";
 
                 this.$emit('announce-zone', location, radius);
                 // Felder zurücksetzen

@@ -1,8 +1,9 @@
-import { playAnimation, stopAnimation } from '../character/animation';
+import { playAnimation, stopAnimationSmooth } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
 import { restartMode } from '../admin/restart';
 import { loadConfig } from '../core/config';
 import { db, type Queryable } from '../core/db';
+import { onClient } from '../core/events';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
@@ -37,6 +38,10 @@ import { countHarvest, registerFarmingSkill, skillAmount } from './farming-skill
  *   Tasche, in den Rucksack. Danach kommt ein neuer Punkt an anderer Stelle. Der Server prüft Punktabstand, Laufzeit
  *   zum Punkt (kein Teleport-/Spam-Ernten), Werkzeug und Platz. Verlassen des Feldes: `farming_point_clear`.
  *   Erneut E, Tod oder Verbindungsende bricht den laufenden Takt ohne Ertrag ab. Gilt für legale und illegale Felder.
+ *   Betreiberwunsch 12.12.2026 (2): Beim ersten Kontakt mit einem Punkt startet die Ernte automatisch (Client meldet
+ *   `farming_reachPoint`, der Server prüft wie bei E); E bricht ab, erneut E startet wieder. Die Punkte liegen als
+ *   Runde (routeLoop) im Feld – man läuft im Kreis statt hin und her. Der Takt endet genau nach der angezeigten Dauer
+ *   (Zeitstempel statt Sekundenzähler), Start und Ende der Animation werden weich überblendet.
  * - Verarbeiter (farming_processor): E in 5 m öffnet das Inventar; Platz 9 nimmt nur den Rohstoff des Verarbeiters,
  *   höchstens 400 kg. Alle 5 s wird je Charakter (online) `Amount` Rohstoff nach `time` s in `outgoingAmount` Produkt
  *   umgewandelt (doppelt mit Item 372). fractionID 1 = Staat (1–10), 2 = Gangs (Zugang 11–30, Verarbeitung 11–40).
@@ -60,8 +65,8 @@ export type { Field, Processor, Seller } from './farming-types';
 
 interface Working {
   fieldId: number;
-  /** verbleibende Sekunden bis zum Ertrag */
-  restTime: number;
+  /** Zeitpunkt des Ertrags (ms) – passt genau zur Progressbar */
+  endsAt: number;
 }
 
 /** Aktiver Sammelpunkt eines Spielers (nur der Server legt ihn fest) */
@@ -69,8 +74,14 @@ interface Spot {
   area: FieldCluster;
   field: Field;
   point: Vec3;
-  /** frühestens dann darf am Punkt geerntet werden (Laufzeit vom vorigen Punkt) */
+  /** Stelle des Punkts in der Runde (routeLoop) */
+  index: number;
+  /** frühestens dann darf am Punkt geerntet werden (Mindestabstand zwischen zwei Ernten) */
   readyAt: number;
+  /** früher als das ist nur per Teleport möglich (Laufzeit vom vorigen Ort mit MAX_RUN_SPEED) → Anti-Cheat-Log */
+  cheatAt: number;
+  /** automatischer Start beim ersten Kontakt schon versucht (danach nur noch per E) */
+  autoTried: boolean;
   /** „zu schnell“ je Punkt nur einmal ins Anti-Cheat-Log */
   flagged: boolean;
 }
@@ -101,10 +112,16 @@ const SPEED_MS = 18 * 60 * 1000;
 export const POINT_RANGE = 2.5;
 /** … und diesem Höhenunterschied (Punkt-z = Feldpunkt-z, der Boden kann im Feld abweichen) */
 export const POINT_HEIGHT = 10;
-/** Punkte streuen um den Feldpunkt höchstens Radius × 0,5, maximal so weit (m) */
+/** Runde um einen Feldpunkt: Radius höchstens Feldradius × 0,5, maximal so weit (m) */
 export const POINT_SPREAD_MAX = 15;
-/** Neuer Punkt möglichst so weit vom vorigen entfernt (m) */
-export const MIN_POINT_SPACING = 4;
+/** Abstand der Punkte auf einer Runde (m), 4–12 Punkte je Runde */
+export const RING_SPACING = 6;
+export const RING_MIN_POINTS = 4;
+export const RING_MAX_POINTS = 12;
+/** Ernte-Takt prüft so oft, ob die Zeit um ist (ms) */
+export const FARM_TICK_MS = 250;
+/** Weiches Einblenden der Ernte-Animation (GTA-Blend; Standard 4.0 = schnell) */
+export const FARM_BLEND_IN = 1.5;
 /** Schnellste erlaubte Laufgeschwindigkeit zum nächsten Punkt (Sprint ≈ 7 m/s) */
 export const MAX_RUN_SPEED = 10;
 /** Mindestzeit zwischen zwei Ernten an verschiedenen Punkten (ms) */
@@ -168,7 +185,7 @@ function cancelWork(c: Character, message: boolean): void {
   const p = c.player;
   p.triggerEvent('player_working', false);
   p.triggerEvent('progress_visible', false);
-  stopAnimation(c);
+  stopAnimationSmooth(c);
   p.triggerEvent('player_freeze', false);
   p.setShared('player_freeze', false);
   p.triggerEvent('player_itemUse', false);
@@ -183,27 +200,58 @@ export function stopFarmingByKey(_p: IvPlayer, c: Character): boolean {
 }
 
 /**
- * Nächsten Sammelpunkt wählen: ein anderer Feldpunkt der Gruppe (wenn es mehrere gibt), zufällig gestreut um
- * höchstens min(Radius × 0,5, POINT_SPREAD_MAX), möglichst MIN_POINT_SPACING vom vorigen Punkt entfernt.
+ * Runde der Sammelpunkte eines Feldes (Betreiberwunsch 12.12.2026: „im Kreis laufen, nicht hin und her“).
+ * - ab 3 Feldpunkten: die Feldpunkte selbst, nach Winkel um die Feldmitte sortiert (eine Runde durchs Feld)
+ * - 1–2 Feldpunkte: je Feldpunkt ein Kreis (Radius min(Feldradius × 0,5, POINT_SPREAD_MAX)), Punkte alle
+ *   RING_SPACING m, nacheinander abgelaufen
+ * Die Runde ist fest je Feld, gestartet wird am Punkt, der dem Spieler am nächsten ist.
  */
-export function pickPoint(area: FieldCluster, prev: { field: Field; point: Vec3 } | undefined, random: () => number = Math.random): { field: Field; point: Vec3 } {
-  const pool = prev && area.fields.length > 1 ? area.fields.filter((f) => f !== prev.field) : area.fields;
-  let pick: { field: Field; point: Vec3 } | undefined;
-  for (let i = 0; i < 10; i++) {
-    const field = pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))]!;
-    const r = Math.min(field.distance * 0.5, POINT_SPREAD_MAX) * Math.sqrt(random());
-    const a = random() * 2 * Math.PI;
-    pick = { field, point: { x: field.pos.x + r * Math.cos(a), y: field.pos.y + r * Math.sin(a), z: field.pos.z } };
-    if (!prev || flat(pick.point, prev.point) >= MIN_POINT_SPACING) break;
+const loops = new WeakMap<FieldCluster, { field: Field; point: Vec3 }[]>();
+export function routeLoop(area: FieldCluster): { field: Field; point: Vec3 }[] {
+  const cached = loops.get(area);
+  if (cached) return cached;
+  const angle = (p: Vec3, m: Vec3) => Math.atan2(p.y - m.y, p.x - m.x);
+  let out: { field: Field; point: Vec3 }[];
+  if (area.fields.length >= 3) {
+    out = area.fields.map((field) => ({ field, point: { ...field.pos } })).sort((x, y) => angle(x.point, area.center) - angle(y.point, area.center));
+  } else {
+    out = [];
+    for (const field of area.fields) {
+      const r = Math.min(field.distance * 0.5, POINT_SPREAD_MAX) * 0.98;
+      const count = Math.max(RING_MIN_POINTS, Math.min(RING_MAX_POINTS, Math.round((2 * Math.PI * r) / RING_SPACING)));
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * 2 * Math.PI;
+        out.push({ field, point: { x: field.pos.x + r * Math.cos(a), y: field.pos.y + r * Math.sin(a), z: field.pos.z } });
+      }
+    }
   }
-  return pick!;
+  loops.set(area, out);
+  return out;
 }
 
-/** Neuen Punkt setzen und nur diesem Spieler schicken; `from` = Ort, von dem aus er losläuft (null = Feld betreten) */
-function issuePoint(c: Character, area: FieldCluster, prev: Spot | undefined, from: Vec3 | null, random: () => number = Math.random, now = Date.now()): void {
-  const { field, point } = pickPoint(area, prev, random);
-  const travel = from ? (flat(from, point) / MAX_RUN_SPEED) * 1000 : 0;
-  spots.set(c.accountId, { area, field, point, readyAt: now + Math.max(MIN_POINT_MS, travel), flagged: false });
+/** Nächster Punkt der Runde; ohne vorigen Punkt der dem Ort `near` nächste */
+export function nextLoopPoint(area: FieldCluster, prevIndex: number | null, near: Vec3 | null): { field: Field; point: Vec3; index: number } {
+  const loop = routeLoop(area);
+  let index = 0;
+  if (prevIndex !== null) index = (prevIndex + 1) % loop.length;
+  else if (near) {
+    let best = Infinity;
+    loop.forEach((l, i) => {
+      const d = flat(l.point, near);
+      if (d < best) {
+        best = d;
+        index = i;
+      }
+    });
+  }
+  return { ...loop[index]!, index };
+}
+
+/** Neuen Punkt setzen und nur diesem Spieler schicken; `from` = Ort, von dem aus er losläuft */
+function issuePoint(c: Character, area: FieldCluster, prev: Spot | undefined, from: Vec3, now = Date.now()): void {
+  const { field, point, index } = nextLoopPoint(area, prev ? prev.index : null, from);
+  const travel = (flat(from, point) / MAX_RUN_SPEED) * 1000;
+  spots.set(c.accountId, { area, field, point, index, readyAt: now + Math.max(prev ? MIN_POINT_MS : 0, travel), cheatAt: now + travel, autoTried: false, flagged: false });
   c.player.triggerEvent('farming_point', point.x, point.y, point.z);
 }
 
@@ -219,8 +267,8 @@ function hasRoom(c: Character, f: Field): boolean {
   return c.inv.hasBackpack() && w + c.inv.getBackpackWeight() <= c.inv.getBackPackSize();
 }
 
-/** E am Sammelpunkt: Takt starten. false = nicht am Punkt (andere E-Handler sind dran) */
-export function pressEField(p: IvPlayer, c: Character, now = Date.now()): boolean {
+/** E am Sammelpunkt: Takt starten. false = nicht am Punkt (andere E-Handler sind dran). auto = erster Kontakt */
+export function pressEField(p: IvPlayer, c: Character, now = Date.now(), auto = false): boolean {
   if (inVehicle(p)) return false;
   const spot = spots.get(c.accountId);
   if (!spot) return false;
@@ -233,10 +281,18 @@ export function pressEField(p: IvPlayer, c: Character, now = Date.now()): boolea
     return true;
   }
   if (now < spot.readyAt) {
-    // schneller am Punkt, als man laufen kann (Teleport) oder E-Spam direkt nach der letzten Ernte
-    if (!spot.flagged) {
+    // schneller am Punkt, als man laufen kann → Teleport-Verdacht; sonst nur Mindestabstand zwischen zwei Ernten
+    if (now < spot.cheatAt && !spot.flagged) {
       spot.flagged = true;
-      anticheatLog(c, `Farming: Sammelpunkt zu schnell erreicht (Feld ${f.id}, ${Math.round(spot.readyAt - now)} ms zu früh)`);
+      anticheatLog(c, `Farming: Sammelpunkt zu schnell erreicht (Feld ${f.id}, ${Math.round(spot.cheatAt - now)} ms zu früh)`);
+    }
+    if (auto && now >= spot.cheatAt) {
+      // automatischer Start: kurz warten statt abweisen (Sprint über kurze Strecken)
+      const wait = spot.readyAt - now;
+      setTimeout(() => {
+        if (spots.get(c.accountId) === spot && !working.has(c.accountId) && isConnected(p)) pressEField(p, c, Date.now(), true);
+      }, wait);
+      return true;
     }
     notify(p, 'red', 'Arbeit', 'Nicht so schnell!');
     return true;
@@ -247,12 +303,22 @@ export function pressEField(p: IvPlayer, c: Character, now = Date.now()): boolea
     return true;
   }
   const seconds = farmCountdown(f) + 1;
-  working.set(c.accountId, { fieldId: f.id, restTime: seconds - 1 });
-  playAnimation(c, f.animDict, f.animName, { flag: f.animFlag, duration: -1, freeze: true });
+  working.set(c.accountId, { fieldId: f.id, endsAt: now + seconds * 1000 });
+  playAnimation(c, f.animDict, f.animName, { flag: f.animFlag, duration: -1, freeze: true, blendIn: FARM_BLEND_IN });
   p.triggerEvent('player_working', true);
   p.triggerEvent('progress_visible', true);
   p.triggerEvent('progress_value', seconds);
   return true;
+}
+
+/** Erster Kontakt mit dem Sammelpunkt (Client-Meldung): einmal je Punkt automatisch starten, Prüfung wie bei E */
+export function reachPoint(p: IvPlayer, c: Character, now = Date.now()): void {
+  const spot = spots.get(c.accountId);
+  if (!spot || spot.autoTried || working.has(c.accountId)) return;
+  const pos = p.position;
+  if (flat(pos, spot.point) > POINT_RANGE || Math.abs(pos.z - spot.point.z) > POINT_HEIGHT) return;
+  spot.autoTried = true;
+  pressEField(p, c, now, true);
 }
 
 /** Ertrag eines Takts; false = kein Platz (Punkt bleibt, damit der Spieler nach dem Ausräumen weitermachen kann) */
@@ -280,7 +346,7 @@ function harvest(c: Character, f: Field, random: () => number): boolean {
   return true;
 }
 
-/** Ernte-Takte (jede Sekunde): nach Ablauf Ertrag und nächster Punkt */
+/** Ernte-Takte (alle FARM_TICK_MS): nach Ablauf Ertrag und nächster Punkt */
 export function tickFarming(random: () => number = Math.random, now = Date.now()): void {
   for (const [accountId, w] of [...working]) {
     const c = characters.get(accountId);
@@ -289,21 +355,18 @@ export function tickFarming(random: () => number = Math.random, now = Date.now()
       spots.delete(accountId);
       continue;
     }
-    if (w.restTime > 0) {
-      w.restTime--;
-      continue;
-    }
+    if (now < w.endsAt) continue;
     const p = c.player;
     working.delete(accountId);
     p.triggerEvent('player_working', false);
     p.triggerEvent('progress_visible', false);
-    stopAnimation(c);
+    stopAnimationSmooth(c);
     const spot = spots.get(accountId);
     const f = fields.get(w.fieldId);
     if (!spot || !f || spot.field.id !== f.id) continue;
     // weggezogen/teleportiert während des Takts: kein Ertrag
     if (flat(p.position, spot.point) > POINT_RANGE || Math.abs(p.position.z - spot.point.z) > POINT_HEIGHT) continue;
-    if (harvest(c, f, random)) issuePoint(c, spot.area, spot, spot.point, random, now);
+    if (harvest(c, f, random)) issuePoint(c, spot.area, spot, spot.point, now);
   }
 }
 
@@ -581,11 +644,15 @@ export function registerFarming(): void {
   // Punkt-zu-Punkt: Feld betreten → Sammelpunkt, verlassen → Punkt weg (Gegenwart prüft farming-routes.ts)
   onFieldPresence({
     enter: (c, area) => {
-      if (!spots.has(c.accountId)) issuePoint(c, area, undefined, null);
+      if (!spots.has(c.accountId)) issuePoint(c, area, undefined, c.player.position);
     },
     leave: (c) => clearSpot(c),
   });
-  every('farming', 1000, () => tickFarming());
+  every('farming', FARM_TICK_MS, () => tickFarming());
+  onClient('farming_reachPoint', [] as const, (p) => {
+    const c = characterOf(p);
+    if (c) reachPoint(p, c);
+  }, { cost: 1 });
   registerFarmingWorld();
   registerFarmingSkill();
   every('farmingProcess', PROCESS_TICK_S * 1000, () => tickProcessing());

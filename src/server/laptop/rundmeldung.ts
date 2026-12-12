@@ -104,12 +104,19 @@ function stopZoneAnnounceTimer(zoneId: number): void {
   zoneAnnounceTimers.delete(zoneId);
 }
 
+/** Erlaubter Sperrzonen-Radius in Metern (Bestand C#: 10–500; die Oberfläche erlaubte fälschlich 25–2000) */
+export const ZONE_RADIUS_MIN = 10;
+export const ZONE_RADIUS_MAX = 500;
+
 /** AnnounceZone: Sperrzone an der eigenen Position (ab Rang 8) */
 export function announceZone(p: IvPlayer, zoneName: string, radius: number, eventPrefix: string): void {
   const c = characterOf(p);
   if (!c) return;
-  if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || c.fracRank < 8) return;
-  if (typeof radius !== 'number' || !Number.isFinite(radius) || radius < 10 || radius > 500) return;
+  if (!isAllowedFractionForEvent(c.fractionId, eventPrefix)) return;
+  if (c.fracRank < 8) return notify(p, 'red', 'Sperrzone', 'Sperrzonen gibt es ab Rang 8.');
+  if (typeof radius !== 'number' || !Number.isFinite(radius) || radius < ZONE_RADIUS_MIN || radius > ZONE_RADIUS_MAX) {
+    return notify(p, 'red', 'Sperrzone', `Radius ${ZONE_RADIUS_MIN}–${ZONE_RADIUS_MAX} m`);
+  }
   if (typeof zoneName !== 'string' || zoneName.trim() === '' || zoneName.length > ZONE_NAME_MAX) return;
   // C#: int-Parameter
   const r = Math.trunc(radius);

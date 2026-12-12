@@ -196,3 +196,9 @@
 .rundmeldung_zone_btn_cancel:hover {
     background: rgba(217, 83, 79, 0.4);
 }
+
+.rundmeldung_zone_error {
+    color: #e05555;
+    font-size: 1.1vh;
+    margin: 0.4vh 0;
+}

@@ -1,4 +1,5 @@
-import { onEvent } from '../core/events';
+import { callRemote, onEvent } from '../core/events';
+import { localPlayer } from '../core/player-state';
 
 /**
  * Phase 3 Punkt-zu-Punkt-Farming (Betreiberwunsch 12.12.2026), Gegenstück zu server/economy/farming.ts.
@@ -6,6 +7,8 @@ import { onEvent } from '../core/events';
  * (`farming_point_clear`). Der Client zeichnet nur: Bodenring + Pfeil und in Reichweite den E-Hinweis. Gesammelt wird
  * mit der normalen E-Taste; ob der Spieler am Punkt steht, prüft allein der Server.
  * Der Zeichen-Tick läuft nur, solange ein Punkt aktiv ist.
+ * Betreiberwunsch 12.12.2026 (2): Beim ersten Betreten des Punktes meldet der Client einmal `farming_reachPoint` –
+ * der Server startet dann selbst (gleiche Prüfung wie E). E bricht ab bzw. startet erneut.
  */
 /** Reichweite für den E-Hinweis (Server: POINT_RANGE 2,5 m) */
 const HINT_RANGE = 2.5;
@@ -15,6 +18,8 @@ let point: { x: number; y: number; z: number } | null = null;
 /** Bodenhöhe am Punkt (das Feld kann um den DB-Punkt herum abfallen) */
 let groundZ: number | null = null;
 let tick = 0;
+/** Erstkontakt mit dem aktuellen Punkt schon gemeldet */
+let reached = false;
 
 function findGround(): void {
   if (!point) return;
@@ -30,8 +35,12 @@ function frame(): void {
   DrawMarker(2, point.x, point.y, z + 1.3, 0, 0, 0, 180, 0, 0, 0.45, 0.45, 0.45, COLOR.r, COLOR.g, COLOR.b, 200, true, true, 2, false, null as unknown as string, null as unknown as string, false);
   const [px, py] = GetEntityCoords(PlayerPedId(), true) as number[];
   if (Math.hypot(px! - point.x, py! - point.y) <= HINT_RANGE && !IsPedInAnyVehicle(PlayerPedId(), false)) {
+    if (!reached) {
+      reached = true;
+      callRemote('farming_reachPoint');
+    }
     BeginTextCommandDisplayHelp('STRING');
-    AddTextComponentSubstringPlayerName('Drücke ~INPUT_CONTEXT~ zum Sammeln');
+    AddTextComponentSubstringPlayerName(localPlayer.working ? 'Drücke ~INPUT_CONTEXT~ zum Abbrechen' : 'Drücke ~INPUT_CONTEXT~ zum Sammeln');
     EndTextCommandDisplayHelp(0, false, false, -1);
   }
 }
@@ -40,6 +49,7 @@ function show(x: unknown, y: unknown, z: unknown): void {
   const p = { x: Number(x), y: Number(y), z: Number(z) };
   if (![p.x, p.y, p.z].every(Number.isFinite)) return;
   point = p;
+  reached = false;
   groundZ = null;
   findGround();
   if (!tick) tick = setTick(frame);

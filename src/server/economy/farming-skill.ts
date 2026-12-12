@@ -20,8 +20,8 @@ import { itemDef } from '../inventory/catalog';
  */
 const log = createLogger('farming-skill');
 
-/** Ab so vielen Ernten gilt Stufe 1, 2, 3 */
-export const SKILL_THRESHOLDS = [0, 2000, 6000] as const;
+/** Ab so vielen Ernten gilt Stufe 1, 2, 3 (Betreiberwunsch 12.12.2026: Stufe 2 nach 1.000, Stufe 3 nach weiteren 1.000) */
+export const SKILL_THRESHOLDS = [0, 1000, 2000] as const;
 /** Ertragsbonus je Stufe */
 export const SKILL_BONUS = [0, 0.1, 0.2] as const;
 const SAVE_MS = 30_000;

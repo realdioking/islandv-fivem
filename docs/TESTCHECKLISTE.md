@@ -105,6 +105,8 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] Rang 10+ im Dienst: Apps der anderen Staatsfraktionen sichtbar, nur Übersicht und Streifen; Orten/Anfordern geht, Erstellen/Bearbeiten/Löschen nicht
 - [ ] Notrufe: bei mitgesendeter Nummer Telefon-Knopf (LSPD/FIB/LSMC/Army/Gov/Special) ruft den Anrufer an; ohne Nummer kein Knopf
 - [ ] GOV/Army-Laptop: Häftlingsliste
+- [ ] Army (Sand) und GOV (Grau): gleicher Aufbau wie SAPD – Reiterfolge, fünf Kacheln, Mitgliederkarten, „Verwalten“-Fenster mit Rechten/SF bzw. SecSer/Rang/Kick
+- [ ] Sperrzone: Radius 10–500 m, Kartenkreis so groß wie der Radius; ungültiger Radius → Hinweis im Formular
 - [ ] Munition auswerten: 10 s Balken mit Animation, E bricht ab (Meldung, Beweis bleibt); danach Minigame; Reihenfolge-Spiel zeigt gleiche Tasten getrennt, „Schritt x von 3“
 - [ ] Auswertung mit ESC/„Abbrechen“ schließen: Meldung, Beweis bleibt, nicht eingefroren, Mauszeiger weg; erneut starten klappt
 
@@ -118,7 +120,7 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] DMV-Leitung gibt Rang 1 „LKW-Führerschein“ → Rang 1 kann LKW ausstellen; Entzug → wieder abgelehnt
 - [ ] Gang-Leitung gibt Rang 3 „Aus dem Lager entnehmen“ → Entnahme klappt; ohne Recht nicht
 - [ ] SAMD Rang 5 mit Erste-Hilfe-Recht kann den Schein ausstellen; Nicht-Leiter sehen den Block nicht
-- [ ] GOV/Army: Knopf „Rechte“ nur ab Rang 10; eigener Eintrag/gleicher Rang nicht änderbar
+- [ ] GOV/Army: Rechte im „Verwalten“-Fenster nur ab Rang 10; eigener Eintrag/gleicher Rang nicht änderbar
 - [ ] Fraktionslager: in der Basis mit I öffnen, einlagern, ab Rang 10 entnehmen; LSPD-Lager nur mit genug Beamten
 - [ ] Funk-HUD im Fraktionskanal (z. B. 1001): PTT → grüner Eintrag beim anderen, loslassen → grau, nach 3 s weg; Dauerfunk blau; Rang 10+ mit ★
 - [ ] Freier Kanal (z. B. 4242) und Staatskanal 100 → kein Funk-HUD; 6 Sprecher → nur 5 angezeigt
@@ -149,13 +151,15 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 
 ### Farming
 - [ ] Legales Feld betreten: Hinweis „Du siehst …, die man sammeln kann“, persönlicher Sammelpunkt erscheint
-- [ ] E am Punkt sammelt einen Takt (Animation, Balken), dann erscheint der nächste Punkt; Feld verlassen → Punkt weg
+- [ ] In den Punkt laufen startet das Sammeln automatisch (Animation blendet weich ein, Balken läuft genau so lange wie der Takt); danach nächster Punkt; Feld verlassen → Punkt weg
+- [ ] E während des Sammelns bricht ab (weich, kein Ertrag); am selben Punkt kein zweiter Autostart, erneut E startet wieder
+- [ ] Punkte liegen als Runde im Feld: man läuft im Kreis, nicht hin und her
 - [ ] Zu schnell zum Punkt (Teleport): „Nicht so schnell!“; volles Inventar oder ohne Werkzeug: keine Ernte; im Fahrzeug nicht
 - [ ] Kokafeld betreten → „Du merkst hier etwas komisches.“ einmal; als Beamter im Dienst nicht; kein Blip
 - [ ] Karte: Feld 801, Verarbeiter 365, Verkäufer 478 in Produktfarbe (Orange orange, Wein dunkelrot, Dreck braun …); nah beieinander nur ein Blip („A / B“)
 - [ ] Keine Blips für illegale Felder, Verarbeiter und Händler (auch auf dem Testserver)
 - [ ] Wein-Verarbeiter braucht 120 s je Durchlauf, nur solange man online ist; Dreck-Käufer zahlt 3,60 $ je Stück
-- [ ] Profil-App zeigt „Farming-Skill“ (z. B. „Orange – Stufe 1 (25 / 2.000 Ernten)“); nach 2.000 Ernten Stufe 2; bleibt nach Relog
+- [ ] Profil-App zeigt „Farming-Skill“ (z. B. „Orange – Stufe 1 (25 / 1.000 Ernten)“); nach 1.000 Ernten Stufe 2, nach 2.000 Stufe 3; bleibt nach Relog
 - [ ] Mit Skill Orange woanders farmen → Profil zeigt neue Farm, Orange auf Stufenanfang zurück
 - [ ] Dreck sammeln: kein Skill-Fortschritt, kein Skill-Bonus
 

@@ -227,8 +227,11 @@ describe('Farmfeld (Punkt-zu-Punkt)', () => {
     expect(F.farmCountdown({ farmingTime: 5 })).toBe(3); // Takt 6 s → 4 s
     const r = seq(0.5, pick(1, 100, 3)); // Menge, dann Gold-Wurf trifft 3
     F.pressEField(a.player, a); // Spam während des Takts: kein zweiter Takt
-    for (let i = 0; i < 2; i++) F.tickFarming(r);
+    // Ertrag genau nach der angezeigten Dauer (3 s), nicht früher
+    vi.advanceTimersByTime(2999);
+    F.tickFarming(r);
     expect(a.inv.getItemAmount(45)).toBe(0);
+    vi.advanceTimersByTime(1);
     F.tickFarming(r);
     expect(a.inv.getItemAmount(45)).toBe(2);
     expect(a.inv.getItemAmount(204)).toBe(2);
@@ -267,7 +270,8 @@ describe('Farmfeld (Punkt-zu-Punkt)', () => {
     goTo(F.farmPoint(a)!);
     expect(F.pressEField(a.player, a)).toBe(true);
     at(1, 120, 0, 0);
-    for (let i = 0; i < 3; i++) F.tickFarming(() => 0.5);
+    vi.advanceTimersByTime(3000);
+    F.tickFarming(() => 0.5);
     expect(a.inv.getItemAmount(45)).toBe(0);
     expect(F.isFarming(a)).toBe(false);
   });
@@ -280,7 +284,8 @@ describe('Farmfeld (Punkt-zu-Punkt)', () => {
     vi.advanceTimersByTime(1000);
     goTo(F.farmPoint(a)!);
     F.pressEField(a.player, a);
-    for (let i = 0; i < 3; i++) F.tickFarming(() => 0.9);
+    vi.advanceTimersByTime(3000);
+    F.tickFarming(() => 0.9);
     expect(a.inv.getItemAmount(45)).toBe(21);
     a.inv.removeItem(24);
     const pt = F.farmPoint(a)!;
@@ -290,6 +295,75 @@ describe('Farmfeld (Punkt-zu-Punkt)', () => {
     expect(notes(1)).toContain('Dein Inventar ist voll!');
     expect(F.isFarming(a)).toBe(false);
     expect(F.farmPoint(a)).toEqual(pt);
+  });
+});
+
+describe('Farmfeld: Runde und automatischer Start (12.12.2026)', () => {
+  const enter = async () => {
+    const FR = await import('../src/server/economy/farming-routes');
+    FR.tickFieldPresence();
+  };
+  it('Punkte liegen auf einer Runde um den Feldpunkt und werden der Reihe nach abgelaufen (kein Hin und Her)', async () => {
+    const FR = await import('../src/server/economy/farming-routes');
+    const area = FR.clusterFields([field])[0]!;
+    const loop = F.routeLoop(area);
+    expect(loop.length).toBe(F.RING_MIN_POINTS);
+    for (const l of loop) expect(Math.hypot(l.point.x - 100, l.point.y)).toBeLessThanOrEqual(2.5);
+    // Startpunkt = nächster zum Spieler, danach immer der nächste in derselben Richtung, nach einer Runde wieder vorn
+    const start = F.nextLoopPoint(area, null, { x: 100, y: 10, z: 0 });
+    expect(start.point.y).toBeGreaterThan(2);
+    let idx = start.index;
+    const seen: number[] = [];
+    for (let i = 0; i < loop.length; i++) {
+      idx = F.nextLoopPoint(area, idx, null).index;
+      seen.push(idx);
+    }
+    expect(seen.at(-1)).toBe(start.index);
+    expect(new Set(seen).size).toBe(loop.length);
+    // ab 3 Feldpunkten: Feldpunkte nach Winkel um die Mitte (eine Runde)
+    const many = [0, 1, 2, 3].map((i) => ({ ...field, id: 10 + i, pos: { x: 100 + 20 * Math.cos(i * 2.1), y: 20 * Math.sin(i * 2.1), z: 0 } }));
+    const big = FR.clusterFields(many)[0]!;
+    const angles = F.routeLoop(big).map((l) => Math.atan2(l.point.y - big.center.y, l.point.x - big.center.x));
+    expect([...angles].sort((x, y) => x - y)).toEqual(angles);
+  });
+  it('erster Kontakt startet automatisch; E bricht ab, kein zweiter Autostart am selben Punkt, E startet wieder', async () => {
+    a.inv.addItem(46);
+    at(1, 108, 0, 0);
+    await enter();
+    vi.advanceTimersByTime(2000);
+    const pt = F.farmPoint(a)!;
+    // Meldung außerhalb des Punkts: nichts
+    F.reachPoint(a.player, a);
+    expect(F.isFarming(a)).toBe(false);
+    at(1, pt.x, pt.y, pt.z);
+    F.reachPoint(a.player, a);
+    expect(F.isFarming(a)).toBe(true);
+    expect(F.stopFarmingByKey(a.player, a)).toBe(true);
+    F.reachPoint(a.player, a);
+    expect(F.isFarming(a)).toBe(false);
+    expect(F.pressEField(a.player, a)).toBe(true);
+    expect(F.isFarming(a)).toBe(true);
+  });
+  it('Autostart kurz nach der letzten Ernte wartet bis zur Mindestzeit statt abzuweisen (kein Anti-Cheat bei normalem Laufen)', async () => {
+    a.inv.addItem(46);
+    at(1, 108, 0, 0);
+    await enter();
+    vi.advanceTimersByTime(2000);
+    at(1, F.farmPoint(a)!.x, F.farmPoint(a)!.y, 0);
+    F.reachPoint(a.player, a);
+    vi.advanceTimersByTime(3000);
+    F.tickFarming(() => 0.5);
+    const pt2 = F.farmPoint(a)!;
+    vi.advanceTimersByTime(600); // gelaufen, aber noch unter MIN_POINT_MS
+    at(1, pt2.x, pt2.y, 0);
+    executed.length = 0;
+    F.reachPoint(a.player, a);
+    expect(F.isFarming(a)).toBe(false);
+    expect(notes(1)).not.toContain('Nicht so schnell!');
+    vi.advanceTimersByTime(500);
+    expect(F.isFarming(a)).toBe(true);
+    await Promise.resolve();
+    expect(executed.filter((e) => e.sql.includes('log_anticheat'))).toHaveLength(0);
   });
 });
 

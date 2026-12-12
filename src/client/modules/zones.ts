@@ -2,7 +2,9 @@ import { onEvent } from '../core/events';
 
 /**
  * Sperrzonen-Blips der Rundmeldung (IslandV-Client/module/player/index.js: client:createZoneBlip /
- * client:removeZoneBlip). Radius ×6, begrenzt auf 1–5000, Alpha 100, nicht nur in der Nähe sichtbar.
+ * client:removeZoneBlip). Alpha 100, nicht nur in der Nähe sichtbar.
+ * Radius: AddBlipForRadius rechnet in Metern – der Blip zeigt genau den eingegebenen Radius (Bestand RAGE ×6 für
+ * mp.blips-Radius; in FiveM war der Kreis dadurch sechsmal zu groß, Betreiberprüfung 12.12.2026).
  * Farbe: Bestand weiß (0); Betreiberwunsch 12.12.2026 – klassisches Polizei-Blinken Rot/Blau.
  */
 /** GTA-Blipfarben Rot und Blau, Wechsel alle ZONE_FLASH_MS */
@@ -24,8 +26,9 @@ function updateFlash(): void {
     flashTimer = null;
   }
 }
-const RADIUS_MULTIPLIER = 6;
 const zoneBlips = new Map<number, number>();
+/** Blip-Radius in Metern = Zonenradius (begrenzt gegen Unsinn) */
+export const zoneBlipRadius = (r: number): number => Math.max(1, Math.min(5000, r));
 /** Heat-Hinweise in eigenem ID-Bereich (Rundmeldungs-Zonen haben kleine IDs) */
 const HEAT_ID_BASE = 1_000_000;
 
@@ -43,7 +46,7 @@ export function initZones(): void {
     if (zoneBlips.has(id)) destroy(id);
     const r = Number(radius);
     if (!Number.isFinite(r) || r <= 0) return;
-    const blip = AddBlipForRadius(Number(x), Number(y), Number(z), Math.max(1, Math.min(5000, r * RADIUS_MULTIPLIER)));
+    const blip = AddBlipForRadius(Number(x), Number(y), Number(z), zoneBlipRadius(r));
     SetBlipColour(blip, ZONE_FLASH_COLORS[flashPhase]!);
     SetBlipAlpha(blip, 100);
     SetBlipAsShortRange(blip, false);

@@ -10,9 +10,11 @@
                             U.S. Army</div>
                     </div>
                     <div class="army_comp_sub_bar">
-                        <button @click="makeActive('homeActive')"
-                            class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
+                        <button @click="makeActive('homeActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
                             <i class="fas fa-home army_comp_nav_item_i"></i> Übersicht
+                        </button>
+                        <button v-if="hasTabPermission('servicesActive')" @click="makeActive('servicesActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
+                            <i class="fas fa-first-aid army_comp_nav_item_i"></i> Notrufe
                         </button>
                         <button v-if="hasTabPermission('searchActive')" @click="makeActive('searchActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
                             <i class="fas fa-users army_comp_nav_item_i"></i> Akte
@@ -20,14 +22,10 @@
                         <button v-if="hasTabPermission('vehicleActive')" @click="makeActive('vehicleActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
                             <i class="fas fa-car army_comp_nav_item_i"></i> Kennzeichen
                         </button>
-                        <button v-if="hasTabPermission('servicesActive')" @click="makeActive('servicesActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
-                            <i class="fas fa-users army_comp_nav_item_i"></i> Notrufe
-                        </button>
                         <button v-if="hasTabPermission('notification')" @click="makeActive('notification')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
                             <i class="fas fa-cog army_comp_nav_item_i"></i> Rundmeldungen
                         </button>
-                        <button v-if="hasTabPermission('prisonActive')" @click="makeActive('prisonActive')"
-                            class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
+                        <button v-if="hasTabPermission('prisonActive')" @click="makeActive('prisonActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
                             <i class="fas fa-stopwatch army_comp_nav_item_i"></i> Häftlinge
                         </button>
                         <button v-if="hasTabPermission('streifenActive')" @click="makeActive('streifenActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
@@ -36,8 +34,7 @@
                         <button v-if="hasTabPermission('einsatzActive')" @click="makeActive('einsatzActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
                             <i class="fas fa-clipboard-list army_comp_nav_item_i"></i> Einsatz
                         </button>
-                        <button v-if="hasTabPermission('manageActive')" @click="makeActive('manageActive')"
-                            class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
+                        <button v-if="hasTabPermission('manageActive')" @click="makeActive('manageActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
                             <i class="fas fa-cog army_comp_nav_item_i"></i> Verwaltung
                         </button>
                     </div>
@@ -49,7 +46,7 @@
 
                         <div class="d-flex flex-column">
 
-                            <div class="d-flex flex-row army_comp_sub_bg">
+                            <div class="d-flex flex-row">
 
                                 <div class="army_comp_db_sideinfo army_comp_db_sideinfo_army">Status</div>
 
@@ -68,10 +65,17 @@
                                 </div>
                                 <!-- Bereich Ende -->
 
+                                <!-- Bereich Anfang -->
+                                <div class="army_comp_db_tile">
+                                    <div class="army_comp_db_value_o">{{ armyOverview.offduty }}</div>
+                                    <div class="army_comp_db_info">Mitglieder außer Dienst</div>
+                                </div>
+                                <!-- Bereich Ende -->
+
 								<!-- Bereich Anfang -->
 								<div class="army_comp_db_tile">
 									<div class="army_comp_db_info">Leitstelle:</div>
-									<div class="army_comp_db_value_c">
+									<div class="army_comp_db_value_l">
 										{{ armyOverview.leitstelle ? armyOverview.leitstelle : 'Leitstelle nicht besetzt' }}
 									</div>
 								</div>
@@ -80,7 +84,7 @@
 								<!-- Bereich Anfang DEFCON -->
 								<div class="army_comp_db_tile">
 									<div class="army_comp_db_info">DEFCON:</div>
-									<div class="army_comp_db_value_c">
+									<div class="army_comp_db_value_l">
 										{{ armyOverview.defconLevel != null ? armyOverview.defconLevel : 3 }}
 									</div>
 								</div>
@@ -99,17 +103,19 @@
                                         v-bind:key="member.id">
                                         <div class="army_comp_db_value_mem_name">{{ member.name }}</div>
                                         <div class="army_comp_db_value_mem_rank">Rang {{ member.rank }}</div>
+                                        <div v-if="member.rankname" class="army_comp_db_value_mem_rankname">{{ member.rankname }}</div>
                                         <div class="d-flex flex-row">
-                                            <div class="army_comp_db_value_mem_dnumber text-left flex-fill">
+                                            <div class="army_comp_db_value_mem_number text-left flex-fill">
                                                 DN: {{ member.id }}</div>
-                                            <div class="army_comp_db_value_mem_number text-right flex-fill">
+                                            <div class="army_comp_db_value_mem_phonenumber text-center flex-fill">
                                                 Tel. {{ member.phone }}
                                             </div>
-                                            <div class="army_comp_db_value_mem_duty text-right flex-fill">
-                                                {{ member.duty ? "Im Dienst" : "Außer Dienst" }}
+                                            <div class="army_comp_db_value_mem_duty text-right flex-fill"
+                                                :style="{ color: member.duty ? '#006617' : '#66000a' }">
+                                                {{ member.duty ? "Im Dienst" : "Nicht im Dienst" }}
                                             </div>
                                         </div>
-									    <div class="army_comp_db_value_mem_funkcanal">Funk: {{ member.funkChannel }}</div>
+                                        <div class="army_comp_db_value_mem_funkcanal">Funk: {{ member.funkChannel }}</div>
                                     </div>
                                     <!-- Bereich Ende -->
 
@@ -123,19 +129,19 @@
                     <!------------------------------------ ARMY Notrufe Anfang ------------------------------------>
 
                     <div id="info" v-show="isActiveTab('servicesActive')">
-						<div class="lspd_comp_db_tile_titlebar">Notrufe</div>
-						<div class="lspd_comp_content_max_services">
-							<div class="lspd_emergency_sub" v-for="call in armyEmergency" v-bind:key="call.id">
-								<div class="lspd_emergency_sub_1 col-2">{{ call.name }}</div>
-								<div class="lspd_emergency_sub_2 col-6">{{ call.text }}</div>
-								<div class="lspd_emergency_sub_3 col-2">{{ call.phone }}<button v-if="callable(call)" @click="callEmergency(call)" type="button" class="lspd_emergency_btn_green lspd_emergency_btn_call" title="Anrufer direkt anrufen"><i class="fas fa-phone"></i></button></div>
-								<div class="lspd_emergency_sub_4 col-1"><button @click="setWayPoint(call)"
-										type="submit" class="lspd_emergency_btn_green">Route</button></div>
-								<div class="lspd_emergency_sub_5 col-1" v-if="call.acceptedBy">{{ call.acceptedBy }}</div>
-								<div class="lspd_emergency_sub_5 col-1" v-if="!call.acceptedBy"><button @click="acceptRequest(call)"
-										type="submit" class="lspd_emergency_btn_green">Annehmen</button></div>
-								<div class="lspd_emergency_sub_6 col-1" v-if="call.acceptedBy"><button @click="removeRequest(call)"
-										type="submit" class="lspd_emergency_btn_red">Beenden</button></div>
+						<div class="army_comp_db_tile_titlebar">Notrufe</div>
+						<div class="army_comp_content_max_services">
+							<div class="army_emergency_sub" v-for="call in armyEmergency" v-bind:key="call.id">
+								<div class="army_emergency_sub_1 col-2">{{ call.name }}</div>
+								<div class="army_emergency_sub_2 col-6">{{ call.text }}</div>
+								<div class="army_emergency_sub_3 col-2">{{ call.phone }}<button v-if="callable(call)" @click="callEmergency(call)" type="button" class="army_emergency_btn_green army_emergency_btn_call" title="Anrufer direkt anrufen"><i class="fas fa-phone"></i></button></div>
+								<div class="army_emergency_sub_4 col-1"><button @click="setWayPoint(call)"
+										type="submit" class="army_emergency_btn_green">Route</button></div>
+								<div class="army_emergency_sub_5 col-1" v-if="call.acceptedBy">{{ call.acceptedBy }}</div>
+								<div class="army_emergency_sub_5 col-1" v-if="!call.acceptedBy"><button @click="acceptRequest(call)"
+										type="submit" class="army_emergency_btn_green">Annehmen</button></div>
+								<div class="army_emergency_sub_6 col-1" v-if="call.acceptedBy"><button @click="removeRequest(call)"
+										type="submit" class="army_emergency_btn_red">Beenden</button></div>
 							</div>
 						</div>
 					</div>
@@ -255,11 +261,20 @@
 
                     <!----------------------------------------- ARMY Manage Anfang ------------------------------------->
 
-                    <div v-if="rightsMember" class="lspd_modal_overlay" @click.self="rightsMember = null">
-                        <div class="lspd_modal_suspend">
-                            <div class="lspd_modal_title">Rechte – {{ rightsMember.name }}</div>
-                            <MemberRights ref="memberRights" :accountId="rightsMember.accountID" />
-                            <div class="lspd_modal_buttons"><button type="button" class="lspd_modal_btn_cancel" @click="rightsMember = null">Schließen</button></div>
+                    <!-- Modal Verwalten – alle Verwaltungsfunktionen pro Mitglied (Aufbau wie SAPD) -->
+                    <div v-if="showManageModal" class="army_modal_overlay" @click.self="closeManageModal">
+                        <div class="army_modal_suspend">
+                            <div class="army_modal_title">Verwalten – {{ selectedMemberForManage ? selectedMemberForManage.name : '' }}</div>
+                            <MemberRights v-if="selectedMemberForManage && armyManage.rank >= 10" ref="memberRights" :accountId="selectedMemberForManage.accountID" />
+                            <div class="army_modal_buttons">
+                                <button v-if="userFractionID === 7 && (armyManage.rank >= 12 || armyManage.sfchief)" @click="gtf(selectedMemberForManage)" type="button"
+                                    :class="{ 'army_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.gtf, 'army_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.gtf }">SF</button>
+                                <button v-if="(userFractionID === 3 && userFracRank >= 10)" @click="openSuspendModal(selectedMemberForManage)" type="button" class="army_emergency_btn_suspend">Suspendieren</button>
+                                <button v-if="userFractionID === 7 && armyManage.rank >= 10" @click="uprank(selectedMemberForManage)" type="button" class="army_emergency_btn_rangup">Rank +</button>
+                                <button v-if="userFractionID === 7 && armyManage.rank >= 10" @click="downrank(selectedMemberForManage)" type="button" class="army_emergency_btn_rangdown">Rank -</button>
+                                <button v-if="userFractionID === 7 && armyManage.rank >= 10" @click="kick(selectedMemberForManage)" type="button" class="army_emergency_btn_rangdown">Kick</button>
+                                <button type="button" class="army_modal_btn_cancel" @click="closeManageModal()">Schließen</button>
+                            </div>
                         </div>
                     </div>
                     <div id="info" v-show="isActiveTab('manageActive')">
@@ -275,51 +290,30 @@
 
                             <div class="army_emergency_sub" v-for="member in armyManage.members"
                                 v-bind:key="member.id">
-                                <div class="army_emergency_sub_1 col-4">{{ member.name }} <span v-if="member.suspend" class="lspd_suspend_badge">Suspendiert bis {{ formatSuspend(member.suspend) }}</span></div>
+                                <div class="army_emergency_sub_1 col-4">{{ member.name }} <span v-if="member.suspend" class="army_suspend_badge">Suspendiert bis {{ formatSuspend(member.suspend) }}</span></div>
                                 <div class="army_emergency_sub_2 col-2">Rang {{ member.rank }}</div>
                                 <div class="army_emergency_sub_3 col-3">{{ member.number }}</div>
-                                <div v-if="armyManage.rank >= 10" class="army_emergency_sub_4 col-auto"><button @click="rightsMember = member" type="submit" class="army_emergency_btn_rangup">Rechte</button></div>
-                                <div v-if="(userFractionID === 3 && userFracRank >= 10)" class="army_emergency_sub_4 col-auto"><button
-                                        @click="openSuspendModal(member)" type="submit" class="lspd_emergency_btn_suspend">Suspendieren</button></div>
-                                <div v-if="userFractionID === 7 && (armyManage.rank >= 12 || armyManage.sfchief)" class="army_emergency_sub_4 col-auto">
-                                    <button
-                                        @click="gtf(member)"
-                                        type="submit"
-                                        v-bind:class="{
-                                            'army_emergency_btn_rangup': member.gtf,
-                                            'army_emergency_btn_rangdown': !member.gtf
-                                        }"
-                                    >
-                                        SF
-                                    </button>
+                                <div v-if="canManage" class="army_emergency_sub_4 col-auto">
+                                    <button @click="openManageModal(member)" type="submit" class="army_emergency_btn_manage">Verwalten</button>
                                 </div>
-                                <div v-if="userFractionID === 7 && armyManage.rank >= 10" class="army_emergency_sub_4 col-auto"><button
-                                        @click="uprank(member)" type="submit" class="army_emergency_btn_rangup">Rank
-                                        +</button></div>
-                                <div v-if="userFractionID === 7 && armyManage.rank >= 10" class="army_emergency_sub_5 col-auto"><button
-                                        @click="downrank(member)" type="submit" class="army_emergency_btn_rangdown">Rank
-                                        -</button></div>
-                                <div v-if="userFractionID === 7 && armyManage.rank >= 10" class="army_emergency_sub_5 col-auto"><button
-                                        @click="kick(member)" type="submit"
-                                        class="army_emergency_btn_rangdown">Kick</button></div>
                             </div>
 
                         </div>
                     </div>
 
                     <!-- Modal Suspendierung (FIB 10+ im ARMY Manage) -->
-                    <div v-if="showSuspendModal" class="lspd_modal_overlay" @click.self="closeSuspendModal">
-                        <div class="lspd_modal_suspend">
-                            <div class="lspd_modal_title">Suspendierung – {{ selectedMemberForSuspend ? selectedMemberForSuspend.name : '' }}</div>
-                            <div v-if="suspendCurrentValue" class="lspd_modal_current">Aktuelle Suspendierung bis: {{ formatSuspend(suspendCurrentValue) }}</div>
-                            <div class="lspd_modal_row">
+                    <div v-if="showSuspendModal" class="army_modal_overlay" @click.self="closeSuspendModal">
+                        <div class="army_modal_suspend">
+                            <div class="army_modal_title">Suspendierung – {{ selectedMemberForSuspend ? selectedMemberForSuspend.name : '' }}</div>
+                            <div v-if="suspendCurrentValue" class="army_modal_current">Aktuelle Suspendierung bis: {{ formatSuspend(suspendCurrentValue) }}</div>
+                            <div class="army_modal_row">
                                 <label>Datum & Uhrzeit (bis wann suspendiert):</label>
-                                <input type="datetime-local" v-model="suspendDateTime" class="lspd_modal_input" />
+                                <input type="datetime-local" v-model="suspendDateTime" class="army_modal_input" />
                             </div>
-                            <div class="lspd_modal_buttons">
-                                <button type="button" class="lspd_emergency_btn_green" @click="submitSuspend()">Suspendieren</button>
-                                <button type="button" class="lspd_emergency_btn_rangdown" @click="removeSuspend()">Aufheben</button>
-                                <button type="button" class="lspd_modal_btn_cancel" @click="closeSuspendModal()">Abbrechen</button>
+                            <div class="army_modal_buttons">
+                                <button type="button" class="army_emergency_btn_green" @click="submitSuspend()">Suspendieren</button>
+                                <button type="button" class="army_emergency_btn_rangdown" @click="removeSuspend()">Aufheben</button>
+                                <button type="button" class="army_modal_btn_cancel" @click="closeSuspendModal()">Abbrechen</button>
                             </div>
                         </div>
                     </div>
@@ -356,7 +350,8 @@
         },
         data() {
             return {
-                rightsMember: null,
+                showManageModal: false,
+                selectedMemberForManage: null,
                 choice: 'homeActive',
                 userFractionID: null, // Wird vom Backend gesetzt
                 userFracRank: 0, // Wird vom Backend gesetzt
@@ -423,6 +418,11 @@
             }
         },
         computed: {
+            /** „Verwalten“ sichtbar, wenn mindestens eine Aktion im Fenster erlaubt ist (wie bisher je Knopf) */
+            canManage() {
+                const m = this.armyManage;
+                return m.rank >= 10 || (this.userFractionID === 7 && !!m.sfchief) || (this.userFractionID === 3 && this.userFracRank >= 10);
+            },
             hasTabPermission() {
                 return (tabName) => {
                     // Übersicht ist immer sichtbar
@@ -764,6 +764,14 @@
             },
             path: function (img) {
                 return 'icons/laptop/' + img
+            },
+            openManageModal: function(member) {
+                this.selectedMemberForManage = member;
+                this.showManageModal = true;
+            },
+            closeManageModal: function() {
+                this.showManageModal = false;
+                this.selectedMemberForManage = null;
             },
             openSuspendModal: function(member) {
                 if (this.isBrowserMode()) return;

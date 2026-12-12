@@ -162,6 +162,8 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="1mktkam"><input type="checkbox"><span class="box"></span><span class="txt">Rang 10+ im Dienst: Apps der anderen Staatsfraktionen sichtbar, nur Übersicht und Streifen; Orten/Anfordern geht, Erstellen/Bearbeiten/Löschen nicht</span></label>
 <label class="item" data-id="2eqkiz"><input type="checkbox"><span class="box"></span><span class="txt">Notrufe: bei mitgesendeter Nummer Telefon-Knopf (LSPD/FIB/LSMC/Army/Gov/Special) ruft den Anrufer an; ohne Nummer kein Knopf</span></label>
 <label class="item" data-id="glkfw8"><input type="checkbox"><span class="box"></span><span class="txt">GOV/Army-Laptop: Häftlingsliste</span></label>
+<label class="item" data-id="1nk2imx"><input type="checkbox"><span class="box"></span><span class="txt">Army (Sand) und GOV (Grau): gleicher Aufbau wie SAPD – Reiterfolge, fünf Kacheln, Mitgliederkarten, „Verwalten“-Fenster mit Rechten/SF bzw. SecSer/Rang/Kick</span></label>
+<label class="item" data-id="hftjf4"><input type="checkbox"><span class="box"></span><span class="txt">Sperrzone: Radius 10–500 m, Kartenkreis so groß wie der Radius; ungültiger Radius → Hinweis im Formular</span></label>
 <label class="item" data-id="11qxreg"><input type="checkbox"><span class="box"></span><span class="txt">Munition auswerten: 10 s Balken mit Animation, E bricht ab (Meldung, Beweis bleibt); danach Minigame; Reihenfolge-Spiel zeigt gleiche Tasten getrennt, „Schritt x von 3“</span></label>
 <label class="item" data-id="7d6ri1"><input type="checkbox"><span class="box"></span><span class="txt">Auswertung mit ESC/„Abbrechen“ schließen: Meldung, Beweis bleibt, nicht eingefroren, Mauszeiger weg; erneut starten klappt</span></label>
 </div>
@@ -175,7 +177,7 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="14a4ef5"><input type="checkbox"><span class="box"></span><span class="txt">DMV-Leitung gibt Rang 1 „LKW-Führerschein“ → Rang 1 kann LKW ausstellen; Entzug → wieder abgelehnt</span></label>
 <label class="item" data-id="c8xmtz"><input type="checkbox"><span class="box"></span><span class="txt">Gang-Leitung gibt Rang 3 „Aus dem Lager entnehmen“ → Entnahme klappt; ohne Recht nicht</span></label>
 <label class="item" data-id="1yj91r7"><input type="checkbox"><span class="box"></span><span class="txt">SAMD Rang 5 mit Erste-Hilfe-Recht kann den Schein ausstellen; Nicht-Leiter sehen den Block nicht</span></label>
-<label class="item" data-id="4oksar"><input type="checkbox"><span class="box"></span><span class="txt">GOV/Army: Knopf „Rechte“ nur ab Rang 10; eigener Eintrag/gleicher Rang nicht änderbar</span></label>
+<label class="item" data-id="17ixshp"><input type="checkbox"><span class="box"></span><span class="txt">GOV/Army: Rechte im „Verwalten“-Fenster nur ab Rang 10; eigener Eintrag/gleicher Rang nicht änderbar</span></label>
 <label class="item" data-id="1whzaxz"><input type="checkbox"><span class="box"></span><span class="txt">Fraktionslager: in der Basis mit I öffnen, einlagern, ab Rang 10 entnehmen; LSPD-Lager nur mit genug Beamten</span></label>
 <label class="item" data-id="1d5u2hm"><input type="checkbox"><span class="box"></span><span class="txt">Funk-HUD im Fraktionskanal (z. B. 1001): PTT → grüner Eintrag beim anderen, loslassen → grau, nach 3 s weg; Dauerfunk blau; Rang 10+ mit ★</span></label>
 <label class="item" data-id="110r1yz"><input type="checkbox"><span class="box"></span><span class="txt">Freier Kanal (z. B. 4242) und Staatskanal 100 → kein Funk-HUD; 6 Sprecher → nur 5 angezeigt</span></label>
@@ -206,13 +208,15 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 </div>
 <div class="group"><h3>Farming</h3>
 <label class="item" data-id="35h31c"><input type="checkbox"><span class="box"></span><span class="txt">Legales Feld betreten: Hinweis „Du siehst …, die man sammeln kann“, persönlicher Sammelpunkt erscheint</span></label>
-<label class="item" data-id="19ylfbo"><input type="checkbox"><span class="box"></span><span class="txt">E am Punkt sammelt einen Takt (Animation, Balken), dann erscheint der nächste Punkt; Feld verlassen → Punkt weg</span></label>
+<label class="item" data-id="1ws7owf"><input type="checkbox"><span class="box"></span><span class="txt">In den Punkt laufen startet das Sammeln automatisch (Animation blendet weich ein, Balken läuft genau so lange wie der Takt); danach nächster Punkt; Feld verlassen → Punkt weg</span></label>
+<label class="item" data-id="1heqxsd"><input type="checkbox"><span class="box"></span><span class="txt">E während des Sammelns bricht ab (weich, kein Ertrag); am selben Punkt kein zweiter Autostart, erneut E startet wieder</span></label>
+<label class="item" data-id="1h7hp4l"><input type="checkbox"><span class="box"></span><span class="txt">Punkte liegen als Runde im Feld: man läuft im Kreis, nicht hin und her</span></label>
 <label class="item" data-id="8qfxl9"><input type="checkbox"><span class="box"></span><span class="txt">Zu schnell zum Punkt (Teleport): „Nicht so schnell!“; volles Inventar oder ohne Werkzeug: keine Ernte; im Fahrzeug nicht</span></label>
 <label class="item" data-id="1uly3ef"><input type="checkbox"><span class="box"></span><span class="txt">Kokafeld betreten → „Du merkst hier etwas komisches.“ einmal; als Beamter im Dienst nicht; kein Blip</span></label>
 <label class="item" data-id="9pdvak"><input type="checkbox"><span class="box"></span><span class="txt">Karte: Feld 801, Verarbeiter 365, Verkäufer 478 in Produktfarbe (Orange orange, Wein dunkelrot, Dreck braun …); nah beieinander nur ein Blip („A / B“)</span></label>
 <label class="item" data-id="b08ofg"><input type="checkbox"><span class="box"></span><span class="txt">Keine Blips für illegale Felder, Verarbeiter und Händler (auch auf dem Testserver)</span></label>
 <label class="item" data-id="atc6kl"><input type="checkbox"><span class="box"></span><span class="txt">Wein-Verarbeiter braucht 120 s je Durchlauf, nur solange man online ist; Dreck-Käufer zahlt 3,60 $ je Stück</span></label>
-<label class="item" data-id="l1xrsn"><input type="checkbox"><span class="box"></span><span class="txt">Profil-App zeigt „Farming-Skill“ (z. B. „Orange – Stufe 1 (25 / 2.000 Ernten)“); nach 2.000 Ernten Stufe 2; bleibt nach Relog</span></label>
+<label class="item" data-id="j7uwkr"><input type="checkbox"><span class="box"></span><span class="txt">Profil-App zeigt „Farming-Skill“ (z. B. „Orange – Stufe 1 (25 / 1.000 Ernten)“); nach 1.000 Ernten Stufe 2, nach 2.000 Stufe 3; bleibt nach Relog</span></label>
 <label class="item" data-id="2qtvy9"><input type="checkbox"><span class="box"></span><span class="txt">Mit Skill Orange woanders farmen → Profil zeigt neue Farm, Orange auf Stufenanfang zurück</span></label>
 <label class="item" data-id="1ca5jvi"><input type="checkbox"><span class="box"></span><span class="txt">Dreck sammeln: kein Skill-Fortschritt, kein Skill-Bonus</span></label>
 </div>

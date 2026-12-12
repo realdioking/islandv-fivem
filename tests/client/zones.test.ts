@@ -5,9 +5,10 @@ const handlers = new Map<string, (...a: unknown[]) => unknown>();
 const colour = new Map<number, number>();
 let next = 1;
 const alive = new Set<number>();
+const radii: number[] = [];
 Object.assign(globalThis, {
   onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, f),
-  AddBlipForRadius: () => (alive.add(next), next++),
+  AddBlipForRadius: (_x: number, _y: number, _z: number, r: number) => (radii.push(r), alive.add(next), next++),
   SetBlipColour: (b: number, c: number) => colour.set(b, c),
   SetBlipAlpha: () => undefined,
   SetBlipAsShortRange: () => undefined,
@@ -45,5 +46,12 @@ describe('Sperrzonen-Blinken', () => {
     vi.advanceTimersByTime(Z.ZONE_FLASH_MS * 3);
     expect(colour.size).toBe(0);
     expect(before).toBeGreaterThan(0);
+  });
+
+  it('Blip-Radius entspricht dem Zonenradius in Metern (kein ×6 mehr)', async () => {
+    radii.length = 0;
+    await fire('client:createZoneBlip', 9, 0, 0, 0, 120);
+    expect(radii).toEqual([120]);
+    await fire('client:removeZoneBlip', 9);
   });
 });

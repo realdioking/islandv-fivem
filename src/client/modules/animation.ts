@@ -83,11 +83,13 @@ export function initAnimation(): void {
   }, 1000);
 
   // RAGE player.PlayAnimation(dict, name, flag) + SetPlayerCurrentWeapon(Unarmed)
-  onEvent('iv:anim:play', async (dict: string, name: string, flag: number, unarmed: boolean) => {
+  // optionaler 5. Wert: weicheres Einblenden (z. B. Farming 1.5); begrenzt auf 0.5–8
+  onEvent('iv:anim:play', async (dict: string, name: string, flag: number, unarmed: boolean, blendIn?: number) => {
     const ped = PlayerPedId();
     if (unarmed) SetCurrentPedWeapon(ped, WEAPON_UNARMED, true);
     if (!(await loadAnimDict(String(dict)))) return;
-    TaskPlayAnim(ped, String(dict), String(name), ANIM_BLEND_IN, ANIM_BLEND_OUT, -1, Number(flag) || 0, 0, false, false, false);
+    const blend = Number.isFinite(Number(blendIn)) && blendIn !== undefined ? Math.max(0.5, Math.min(8, Number(blendIn))) : ANIM_BLEND_IN;
+    TaskPlayAnim(ped, String(dict), String(name), blend, ANIM_BLEND_OUT, -1, Number(flag) || 0, 0, false, false, false);
     RemoveAnimDict(String(dict));
   });
 

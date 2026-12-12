@@ -1,44 +1,29 @@
 /* CSS Variables für ARMY */
 :root {
-    --akte-primary-color: #6f6540; /* ARMY top_bar */
-    --akte-primary-rgba: rgba(111, 101, 64, 0.7); /* ARMY top_bar */
-    --akte-primary-light: rgba(111, 101, 64, 0.3); /* ARMY top_bar */
-    --akte-primary-border: rgba(111, 101, 64, 0.5); /* ARMY top_bar */
+    --akte-primary-color: #8b7646; /* ARMY top_bar */
+    --akte-primary-rgba: rgba(139, 118, 70, 0.7); /* ARMY top_bar */
+    --akte-primary-light: rgba(139, 118, 70, 0.3); /* ARMY top_bar */
+    --akte-primary-border: rgba(139, 118, 70, 0.5); /* ARMY top_bar */
     --akte-primary-text: rgba(255, 255, 255, 0.6); /* ARMY title */
-    --kennzeichen-primary-color: #6f6540; /* ARMY top_bar */
-    --kennzeichen-primary-rgba: rgba(111, 101, 64, 0.7); /* ARMY top_bar */
-    --kennzeichen-primary-light: rgba(111, 101, 64, 0.3); /* ARMY top_bar */
-    --kennzeichen-primary-border: rgba(111, 101, 64, 0.5); /* ARMY top_bar */
+    --kennzeichen-primary-color: #8b7646; /* ARMY top_bar */
+    --kennzeichen-primary-rgba: rgba(139, 118, 70, 0.7); /* ARMY top_bar */
+    --kennzeichen-primary-light: rgba(139, 118, 70, 0.3); /* ARMY top_bar */
+    --kennzeichen-primary-border: rgba(139, 118, 70, 0.5); /* ARMY top_bar */
     --kennzeichen-primary-text: rgba(255, 255, 255, 0.6); /* ARMY title */
-    --notification-primary-color: #6f6540; /* ARMY top_bar */
-    --notification-primary-rgba: rgba(111, 101, 64, 0.7); /* ARMY top_bar */
-    --notification-primary-border: rgba(111, 101, 64, 0.5); /* ARMY top_bar */
+    --notification-primary-color: #8b7646; /* ARMY top_bar */
+    --notification-primary-rgba: rgba(139, 118, 70, 0.7); /* ARMY top_bar */
+    --notification-primary-border: rgba(139, 118, 70, 0.5); /* ARMY top_bar */
     --notification-primary-text: rgba(255, 255, 255, 0.6); /* ARMY title */
-    --streifen-primary-color: #6f6540; /* ARMY top_bar */
-    --streifen-primary-rgba: rgba(111, 101, 64, 0.7); /* ARMY top_bar */
-    --streifen-primary-light: rgba(111, 101, 64, 0.3); /* ARMY top_bar */
-    --streifen-primary-border: rgba(111, 101, 64, 0.5); /* ARMY top_bar */
+    --streifen-primary-color: #8b7646; /* ARMY top_bar */
+    --streifen-primary-rgba: rgba(139, 118, 70, 0.7); /* ARMY top_bar */
+    --streifen-primary-light: rgba(139, 118, 70, 0.3); /* ARMY top_bar */
+    --streifen-primary-border: rgba(139, 118, 70, 0.5); /* ARMY top_bar */
     --streifen-primary-text: rgba(255, 255, 255, 0.6); /* ARMY title */
 }
 
 .lap_comp_bg_sub {
     width: 140vh;
     height: 86vh;
-}
-
-.army_comp_content_home {
-    background: url(../assets/window/Laptop/bg2.png) repeat #292929;
-    height: 100vh;
-    margin: 0 auto;
-    overflow: hidden;
-    z-index: 10;
-}
-
-.army_comp_content_max {
-    flex: 1;
-    min-height: 0;
-    overflow: scroll;
-    overflow-x: hidden;
 }
 
 .army_comp_content_max_search {
@@ -56,20 +41,6 @@
     overflow-x: hidden;
 }
 
-.army_comp_content_max_services {
-    flex: 1;
-    min-height: 0;
-    overflow: scroll;
-    overflow-x: hidden;
-}
-
-.army_comp_content_max_manage {
-    flex: 1;
-    min-height: 0;
-    overflow: scroll;
-    overflow-x: auto;
-}
-
 .army_comp_content_max_vehicle {
     flex: 1;
     min-height: 0;
@@ -84,82 +55,14 @@
     overflow-x: hidden;
 }
 
-.army_comp_logo {
-    width: 3vh;
-    height: 3vh;
-    margin-right: 1vh;
-}
-
-.army_comp_top_bar {
-    background: #6f6540;
-    background-image: linear-gradient(0deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
-    height: 4vh;
-    display: flex;
-    align-items: center;
-    padding: 0 3vh;
-}
-
-.army_comp_title {
-    font-size: 1.3vh;
-    color: rgba(255, 255, 255, 0.6);
-    font-weight: bold;
-}
-
-.army_comp_sub_bar {
-    background: rgba(255, 255, 255, 0.1);
-    background-image: linear-gradient(0deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
-    height: 3vh;
-    display: flex;
-    align-items: center;
-}
-
 .army_comp_sub_bg {
     background: rgba(255, 255, 255, 0.1);
     background-image: linear-gradient(0deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
 }
 
-.army_comp_db_sideinfo {
-    display: flex;
-    align-items: center;
-    width: 4vh;
-    font-size: 1.3vh;
-    height: 6vh;
-    margin: 0.5vh 0 0vh 1vh;
-    padding: 1vh 2vh;
-    border-radius: 0.5vh;
-    writing-mode: vertical-lr;
-    justify-content: center;
-    font-weight: 600;
-}
-
 .army_comp_db_sideinfo_army {
     background: rgba(0, 0, 0, 0.3);
-    color: #a99b69;
-}
-
-.army_comp_db_tile {
-    background: rgba(0, 0, 0, 0.3);
-    width: 100%;
-    height: 6vh;
-    margin: 0.5vh;
-    padding: 0.5vh 2vh;
-    border-radius: 0.5vh;
-}
-
-.army_comp_db_tile_titlebar {
-    display: flex;
-    color: rgba(255,255,255,0.6);
-    background: rgba(0, 0, 0, 0.5);
-    background-image: linear-gradient(0deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
-    width: 100%;
-    height: 3vh;
-    font-size: 1.2vh;
-    margin: 0;
-    padding: 0;
-    justify-content: center;
-    align-items: center;
-    font-weight: 600;
-    box-shadow: 0px 15px 15px 0px rgba(255, 255, 255, 0.1);
+    color: #c9b47e;
 }
 
 .army_comp_db_tile_titlebar_c {
@@ -194,143 +97,10 @@
     transition: all 0.5s ease;
 }
 
-.army_comp_db_tile_wrap {
-    flex-wrap: wrap;
-}
-
-.army_comp_db_tile_member {
-    background: rgba(0, 0, 0, 0.2);
-    background-image: linear-gradient(0deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
-    width: 19vh;
-    height: 9vh;
-    margin: 0.5vh;
-    padding: 1vh 1vh;
-    border-radius: 0.5vh;
-}
-
-.army_comp_db_value_a {
-    font-size: 2vh;
-    color: #a99b69;
-    text-align: center;
-}
-
-.army_comp_db_value_o {
-    font-size: 2vh;
-    color: #924848;
-    text-align: center;
-}
-
-.army_comp_db_value_c {
-    font-size: 2vh;
-    color: #6aa969;
-    text-align: center;
-}
-
-.army_comp_db_value_l {
-    font-size: 1vh;
-    color: #a99b69;
-    text-align: center;
-}
-
-.army_comp_db_value_mem_rank {
-    font-size: 1.2vh;
-    font-weight: bold;
-    color: rgba(255, 255, 255, 0.6);
-    text-align: center;
-    margin: 0 0 1vh 0;
-}
-
-.army_comp_db_value_mem_name {
-    font-size: 1.2vh;
-    color: #a99b69;
-    text-align: center;
-}
-
-.army_comp_db_value_mem_number {
-    font-size: 1.0vh;
-    color: #3753b9;
-    text-align: center;
-}
-
-.army_comp_db_value_mem_phonenumber {
-    font-size: 1.0vh;
-    color: rgba(255, 255, 255, 0.6);
-    text-align: center;
-}
-
-.army_comp_db_value_mem_duty {
-    font-size: 1.0vh;
-    color: #489269;
-}
-
 .army_comp_db_value_mem_dnumber {
     font-size: 1.1vh;
-    color: #a99b69;
+    color: #c9b47e;
     text-align: center;
-}
-
-.army_comp_db_value_mem_funkcanal {
-    font-size: 1.0vh;
-    color: rgba(255, 255, 255, 0.6);
-    text-align: center;
-}
-
-.army_comp_db_info {
-    font-size: 1.2vh;
-    color: rgba(255, 255, 255, 0.6);
-    text-align: center;
-}
-
-.army_comp_nav_item {
-    display: flex;
-    background: rgba(0, 0, 0, 0.1);
-    color: rgba(255, 255, 255, 0.5);
-    padding: 0.5vh 1vh;
-    height: 3vh;
-    border-right: 1px solid rgba(0, 0, 0, 0.1);
-    border-bottom: 0.1vh solid #6f6540;
-    min-width: 7vh;
-    font-size: 1.2vh;
-    justify-content: center;
-    align-items: center;
-    border: 0;
-    outline: 0;
-    color: rgba(255, 255, 255, 0.7);
-}
-
-.army_comp_nav_item:hover {
-    background: rgba(0, 0, 0, 0.2);
-}
-
-.army_comp_nav_item a {
-    color: rgba(255, 255, 255, 0.7);
-}
-
-.army_comp_nav_item a {
-    color: rgba(255, 255, 255, 0.9);
-    text-decoration: none;
-}
-
-.army_comp_nav_item_i {
-    color: rgba(255, 255, 255, 0.6);
-    font-size: 1.4vh;
-    margin-right: 1vh;
-}
-
-.army_search {
-    padding: 1vh 2vh;
-}
-
-.army_search_input {
-    width: 100%;
-    color: rgba(255, 255, 255, 0.6);
-    background: rgba(0, 0, 0, 0.3);
-    font-size: 1.2vh;
-    border-radius: 0.2vh;
-    border: 1px solid rgba(0, 0, 0, 0.1);
-    outline: 0;
-    height: 3vh;
-    padding: 1vh 2vh;
 }
 
 .army_search_warning {
@@ -352,12 +122,241 @@
     border: 0.1vh solid rgba(0, 0, 0, 0.1);
 }
 
+/*  SAPD-Aufbau (12.12.2026): Regeln aus laptop_lspd.css übernommen, Präfix army_, Fraktionsfarbe  */
+
+.army_comp_content_home {
+    background: url(../assets/window/Laptop/bg2.png) repeat #4a3f26;
+    height: 100vh;
+    margin: 0 auto;
+    overflow: hidden;
+    z-index: 10;
+}
+
+.army_comp_content_max {
+    flex: 1;
+    min-height: 0;
+    overflow: scroll;
+    overflow-x: hidden;
+}
+
+.army_comp_content_max_services {
+    flex: 1;
+    min-height: 0;
+    overflow: scroll;
+    overflow-x: hidden;
+}
+
+.army_comp_content_max_manage {
+    flex: 1;
+    min-height: 0;
+    overflow: scroll;
+    overflow-x: auto;
+}
+
+.army_comp_logo {
+    width: 3vh;
+    height: 3vh;
+}
+
+.army_comp_top_bar {
+    background: #8b7646;
+    background-image: linear-gradient( 0deg , transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    height: 4vh;
+    display: flex;
+    align-items: center;
+    padding: 0 3vh;
+}
+
+.army_comp_title {
+    font-size: 1.3vh;
+    color: #c9b47e;
+    font-weight: bold;
+}
+
+.army_comp_sub_bar {
+    background: rgba(255, 255, 255, 0.1);
+    height: 3vh;
+    display: flex;
+    align-items: center;
+}
+
+.army_comp_db_sideinfo {
+    display: flex;
+    align-items: center;
+    width: 4vh;
+    font-size: 1.3vh;
+    height: 6vh;
+    font-weight: bold;
+    margin: 0.5vh 0 0vh 1vh;
+    padding: 1vh 2vh;
+    border-radius: 0.5vh;
+    writing-mode: vertical-lr;
+    justify-content: center;
+}
+
+.army_comp_db_tile {
+    background: rgba(0, 0, 0, 0.2);
+    width: 100%;
+    height: 6vh;
+    margin: 0.5vh;
+    padding: 0.5vh 2vh;
+    border-radius: 0.5vh;
+}
+.army_comp_db_tile_titlebar {
+    display: flex;
+    color: rgba(255,255,255,0.6);
+    background: rgba(0, 0, 0, 0.5);
+    width: 100%;
+    height: 3.5vh;
+    font-size: 1.3vh;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+}
+
+.army_comp_db_tile_wrap {
+    flex-wrap: wrap;
+}
+
+.army_comp_db_tile_member {
+    background: rgba(0, 0, 0, 0.2);
+    width: 19vh;
+    height: 10vh;
+    margin: 0.5vh;
+    padding: 1vh 1vh;
+    border-radius: 0.5vh;
+}
+
+.army_comp_db_value_a {
+    font-size: 2vh;
+    color: #8b7646;
+    text-align: center;
+}
+
+.army_comp_db_value_o {
+    font-size: 2vh;
+    color: #924848;
+    text-align: center;
+}
+
+.army_comp_db_value_c {
+    font-size: 2vh;
+    color: #489269;
+    text-align: center;
+}
+
+.army_comp_db_value_l {
+    font-size: 1vh;
+    color: #8b7646;
+    text-align: center;
+}
+
+.army_comp_db_value_mem_rank {
+    font-size: 1.2vh;
+    font-weight: bold;
+    color: #c9b47e;
+    text-align: center;
+    margin: 0 0 0.1vh 0;
+}
+
+.army_comp_db_value_mem_rankname {
+    font-size: 1.2vh;
+    font-weight: bold;
+    color: #c9b47e;
+    text-align: center;
+    margin: 0 0 0.2vh 0;
+}
+
+.army_comp_db_value_mem_name {
+    font-size: 1.2vh;
+    color: rgba(255, 255, 255, 0.8);
+    text-align: center;
+}
+
+.army_comp_db_value_mem_number {
+    font-size: 1.0vh;
+    color: #8b7646;
+    text-align: center;
+}
+
+.army_comp_db_value_mem_phonenumber {
+    font-size: 1.0vh;
+    color: #8b7646;
+    text-align: center;
+}
+
+.army_comp_db_value_mem_duty {
+    font-size: 1.0vh;
+    color: #489269;
+}
+
+.army_comp_db_value_mem_funkcanal {
+    font-size: 1.0vh;
+    color: #8b7646;
+    text-align: center;
+}
+
+.army_comp_db_info {
+    font-size: 1.2vh;
+    color: rgba(255, 255, 255, 0.5);
+    text-align: center;
+}
+
+.army_comp_nav_item {
+    display: flex;
+    background: rgba(0, 0, 0, 0.1);
+    padding: 0.5vh 1vh;
+    height: 3vh;
+    border-right: 1px solid rgba(0, 0, 0, 0.1);
+    min-width: 7vh;
+    font-size: 1.2vh;
+    justify-content: center;
+    align-items: center;
+    border: 0;
+    outline: 0;
+    color: rgba(255,255,255,0.7);    
+}
+
+.army_comp_nav_item:hover {
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.army_comp_nav_item a {
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.army_comp_nav_item a {
+    color: rgba(255, 255, 255, 0.9);
+    text-decoration: none;
+}
+
+.army_comp_nav_item_i {
+    color: rgba(255, 255, 255, 1);
+    font-size: 1.4vh;
+    margin-right: 1vh;
+}
+.army_search { padding: 1vh 2vh; }
+
+.army_search_input {
+    width: 100%;
+    color: #c9b47e;
+    background: rgba(0, 0, 0, 0.3);
+    font-size: 1.2vh;
+    border-radius: 0.2vh;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    outline: 0;
+    height: 3vh;
+    padding: 1vh 2vh;
+}
+
 .army_emergency_sub {
     display: flex;
     background: rgba(0, 0, 0, 0.2);
     font-size: 1.2vh;
     font-weight: bold;
-    padding: 1vh 5vh 1vh 1vh;
+    padding: 1vh 20vh 1vh 1vh;
     margin: 1vh 1vh 1vh 2vh;
     border-radius: 0.2vh;
     border: 0.1vh solid rgba(0, 0, 0, 0.1);
@@ -365,67 +364,78 @@
 }
 
 .army_emergency_sub_1 {
-    color: rgba(255, 255, 255, 0.6);
+    color: #c9b47e;
 }
 
 .army_emergency_sub_2 {
     overflow: hidden;
 }
 
-.army_emergency_sub_5 {
+.army_emergency_sub_3 {}
+
+.army_emergency_sub_4 {
     padding: 0 1vh 0 0;
 }
 
+.army_emergency_sub_5 {
+    padding: 0 5vh 0 0;
+    white-space: nowrap;
+    min-width: 10vh;
+    text-align: center;
+}
+
 .army_emergency_btn_green {
-    width: 100%;
-    border: 0;
-    background: rgba(79, 130, 96, 0.7);
-    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
-    color: rgb(140, 175, 116);
-    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
-    font-weight: 500;
-    border-radius: 0.3vh;
-    font-size: 1.2vh;
-    padding: 0.5vh;
-    transition: 0.5s all ease;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.1vh;
+    color: #71bd7a;
+    outline: 0;
+    border-radius: 0.5vh;
+    background: rgba(80, 199, 50, 0.3);
+    padding: 0 0.5vh;
+    text-transform: uppercase;
+    letter-spacing: 0.05vh;
+    border: 0.2vh solid rgba(183, 199, 50, 0.2);
+    box-shadow: none;
 }
 
 .army_emergency_btn_green:focus,
 .army_emergency_btn_green.focus {
-    background: rgba(79, 130, 96, 0.8);
-    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    background: rgba(183, 199, 50, 0.4);
     outline: 0;
 }
 
 .army_emergency_btn_green:hover {
-    background: rgba(79, 130, 96, 0.8);
-    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    background: rgba(80, 199, 50, 0.4);
+    transition: all 0.5s ease;
 }
 
 .army_emergency_btn_red {
-    width: 100%;
-    border: 0;
-    background: rgba(130, 79, 79, 0.7);
-    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
-    color: rgb(175, 116, 116);
-    text-shadow: 0 1px 0 rgb(0 0 0 / 70%);
-    font-weight: 500;
-    border-radius: 0.3vh;
-    font-size: 1.2vh;
-    padding: 0.5vh;
-    transition: 0.5s all ease;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.1vh;
+    color: #bd7171;
+    outline: 0;
+    border-radius: 0.5vh;
+    background: rgba(199, 50, 50, 0.3);
+    padding: 0 0.5vh;
+    text-transform: uppercase;
+    letter-spacing: 0.05vh;
+    border: 0.2vh solid rgba(199, 50, 50, 0.2);
+    box-shadow: none;
 }
 
 .army_emergency_btn_red:focus,
 .army_emergency_btn_red.focus {
-    background: rgba(130, 79, 79, 0.8);
-    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    background: rgba(199, 50, 50, 0.4);
     outline: 0;
 }
 
 .army_emergency_btn_red:hover {
-    background: rgba(130, 79, 79, 0.8);
-    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    background: rgba(199, 50, 50, 0.4);
+    transition: all 0.5s ease;
 }
 
 .army_emergency_btn_rangup {
@@ -478,4 +488,55 @@
 .army_emergency_btn_rangdown:hover {
     background: rgba(130, 79, 79, 0.8);
     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+
+.army_emergency_btn_manage {
+    padding: 0.5vh 1vh;
+    border: 0;
+    background: rgba(79, 130, 111, 0.7);
+    color: #fff;
+    font-weight: 500;
+    border-radius: 0.3vh;
+    font-size: 1.2vh;
+    cursor: pointer;
+}
+.army_emergency_btn_manage:hover {
+    background: rgba(79, 130, 111, 0.9);
+}
+.army_emergency_btn_suspend {
+    background: rgba(133, 69, 27, 0.7);
+    color: rgba(200, 150, 100, 1);
+    border: 0;
+    border-radius: 0.3vh;
+    font-size: 1.2vh;
+    padding: 0.5vh;
+}
+.army_emergency_btn_suspend:hover { background: rgba(133, 69, 27, 0.9); }
+.army_suspend_badge { font-size: 0.9em; color: #c09060; margin-left: 0.5em; }
+.army_modal_overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.12); display: flex; align-items: center; justify-content: center; z-index: 9999;
+}
+.army_modal_suspend {
+    background: linear-gradient(180deg, #4a3f26 0%, #2e281a 100%);
+    border: 1px solid rgba(139, 118, 70, 0.6); border-radius: 0.5vh; padding: 2vh; min-width: 320px; max-width: 90%;
+}
+.army_modal_title { font-size: 1.5vh; color: #c9b47e; margin-bottom: 1.5vh; font-weight: 600; }
+.army_modal_current { font-size: 1.2vh; color: #c09060; margin-bottom: 1vh; }
+.army_modal_row { margin-bottom: 1.5vh; }
+.army_modal_row label { display: block; font-size: 1.2vh; color: rgba(255,255,255,0.85); margin-bottom: 0.5vh; }
+.army_modal_input {
+    width: 100%; padding: 0.6vh; font-size: 1.2vh;
+    background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.2); border-radius: 0.3vh; color: #fff;
+}
+.army_modal_buttons { display: flex; gap: 1vh; flex-wrap: wrap; margin-top: 1.5vh; }
+.army_modal_buttons button { padding: 0.6vh 1.2vh; font-size: 1.2vh; border-radius: 0.3vh; border: 0; cursor: pointer; }
+.army_modal_btn_cancel { background: rgba(100, 100, 100, 0.6); color: #ccc; }
+.army_modal_btn_cancel:hover { background: rgba(120, 120, 120, 0.7); }
+.army_emergency_btn_call {
+    display: inline-flex;
+    margin-left: 0.6vh;
+    height: 2.2vh;
+    vertical-align: middle;
+    cursor: pointer;
 }
