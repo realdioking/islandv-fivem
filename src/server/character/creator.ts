@@ -11,7 +11,7 @@ import {
   toCreatorData,
   type CreatorPayload,
 } from '../../shared/appearance';
-import { arg, type ArgSpec } from '../../shared/validation';
+import { arg, parseArgs, type ArgSpec } from '../../shared/validation';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
@@ -61,8 +61,15 @@ export function setBarberEditSink(fn: BarberEditSink): void {
   barberSink = fn;
 }
 
+/** Geprüfte Änderungs-Handler je Event – auch für das Paket beim Abschluss (createChar_package) */
+const editHandlers = new Map<string, { specs: readonly ArgSpec<unknown>[]; fn: (p: IvPlayer, c: Character, ...a: any[]) => void }>();
+/** Phase 4: so viele Einträge kann ein vollständiges Aussehen höchstens haben (Eltern, Augen, 20 Gesicht, Haarfarbe, Overlays, Kleidung) */
+export const PACKAGE_MAX_ENTRIES = 80;
+const PACKAGE_EVENTS = new Set(['createChar_setParents', 'createChar_setEye', 'createChar_setFace', 'createChar_setHaircolor', 'createChar_setHeadOverlay', 'createChar_setCloth']);
+
 /** Handler, der nur während einer Aussehens-Bearbeitung läuft. */
 function onEdit<S extends readonly ArgSpec<unknown>[]>(name: string, specs: S, fn: (p: IvPlayer, c: Character, ...a: any[]) => void): void {
+  editHandlers.set(name, { specs, fn });
   onClient(name, specs, (p, ...args) => {
     const c = characterOf(p);
     const mode = editMode(p);
@@ -183,6 +190,30 @@ async function finishCreation(c: Character): Promise<void> {
 
 const json = <T>() => arg.json<T>(8192);
 
+/** Paket prüfen und anwenden; liefert den Grund bei Ablehnung (dann wird nichts übernommen) */
+export function applyPackage(p: IvPlayer, c: Character, raw: string): string | null {
+  let list: unknown;
+  try {
+    list = JSON.parse(raw);
+  } catch {
+    return 'kein JSON';
+  }
+  if (!Array.isArray(list) || list.length > PACKAGE_MAX_ENTRIES) return 'keine Liste oder zu lang';
+  const checked: { fn: (p: IvPlayer, c: Character, ...a: any[]) => void; args: unknown[] }[] = [];
+  for (const entry of list) {
+    if (!Array.isArray(entry) || typeof entry[0] !== 'string' || !Array.isArray(entry[1])) return 'ungültiger Eintrag';
+    const h = PACKAGE_EVENTS.has(entry[0]) ? editHandlers.get(entry[0]) : undefined;
+    if (!h) return `unbekanntes Event ${String(entry[0]).slice(0, 40)}`;
+    try {
+      checked.push({ fn: h.fn, args: parseArgs(h.specs, entry[1]) as unknown[] });
+    } catch (e) {
+      return `${entry[0]}: ${e instanceof Error ? e.message : String(e)}`;
+    }
+  }
+  for (const e of checked) e.fn(p, c, ...e.args);
+  return null;
+}
+
 export function registerCharacterCreator(): void {
   // Offener Neuerstellungs-Auftrag (z. B. nach Disconnect) nach dem Spawn fortsetzen
   hooks.characterSpawned.add('appearance-reset', (p) => {
@@ -237,6 +268,25 @@ export function registerCharacterCreator(): void {
   onEdit('createChar_setCloth', [arg.int(0, 11), arg.int(0, LIMITS.drawable), arg.optional(arg.int(0, LIMITS.texture), 0)] as const, (_p, c, id: number, drawable: number, texture: number) => {
     if (isValidClothSlot(id)) c.skin.cloth[id] = { drawable, texture };
   });
+
+  /*
+   * Phase 4 (ROADMAP Creator „ein geprüftes Paket statt Event je Regler“): Der Client zeigt Änderungen nur lokal und
+   * schickt beim Abschluss ein Paket aus denselben Events. Jeder Eintrag läuft durch dieselbe Argumentprüfung und
+   * denselben Handler wie das Einzel-Event; ist ein Eintrag ungültig, wird das ganze Paket verworfen.
+   * Nur Ersterstellung und Neuerstellung (Klinik und Friseur haben eigene Abläufe).
+   */
+  onClient(
+    'createChar_package',
+    [arg.str(20_000)] as const,
+    (p, raw) => {
+      const c = characterOf(p);
+      const mode = editMode(p);
+      if (!c || (mode !== 'create' && mode !== 'recreate')) return;
+      const result = applyPackage(p, c, raw);
+      if (result) log.warn(`Creator-Paket von ${p.accountName ?? p.id} verworfen: ${result}`);
+    },
+    { cost: 5 },
+  );
 
   // Charakter fertig erstellt → speichern, Telefonnummer/Bank-ID vergeben, Intro zeigen
   onClient('createChar_complete', [], async (p) => {

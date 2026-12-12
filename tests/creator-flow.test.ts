@@ -157,6 +157,27 @@ describe('Charaktererstellung (AUTH-03)', () => {
     expect(characters.get(8)!.skin.mother).toBe(21);
   });
 
+  it('Paket beim Abschluss: gleiche Prüfung wie Einzel-Events, ein ungültiger Eintrag verwirft alles (Phase 4)', async () => {
+    const c = characters.get(7)!;
+    await fire('createChar_package', 1, JSON.stringify([['createChar_setEye', [3]], ['createChar_setFace', [2, -0.25]], ['createChar_setCloth', [11, 20, 1]]]));
+    expect(c.skin.eyeColor).toBe(3);
+    expect(c.skin.faceFeature[2]).toBe(-0.25);
+    expect(c.skin.cloth[11]).toEqual({ drawable: 20, texture: 1 });
+    // ungültiger Wert → nichts übernommen
+    await fire('createChar_package', 1, JSON.stringify([['createChar_setEye', [5]], ['createChar_setFace', [2, 7]]]));
+    expect(c.skin.eyeColor).toBe(3);
+    // fremdes Event im Paket → abgelehnt
+    await fire('createChar_package', 1, JSON.stringify([['createChar_setEye', [6]], ['createChar_complete', []]]));
+    expect(c.skin.eyeColor).toBe(3);
+    // kein JSON / zu lang
+    await fire('createChar_package', 1, 'kaputt');
+    await fire('createChar_package', 1, JSON.stringify(Array.from({ length: 81 }, () => ['createChar_setEye', [7]])));
+    expect(c.skin.eyeColor).toBe(3);
+    // ohne Bearbeitung wirkungslos
+    await fire('createChar_package', 2, JSON.stringify([['createChar_setEye', [9]]]));
+    expect(characters.get(8)!.skin.eyeColor).toBe(4);
+  });
+
   it('Drehen ändert die Blickrichtung nur in der Bearbeitung', async () => {
     await fire('createChar_rightCam', 1);
     expect(headings.get('1')).toBe((180.2 + 15) % 360);

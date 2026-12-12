@@ -1,6 +1,6 @@
 import { overlayColorType } from '../../shared/appearance';
 import { callRemote, onEvent } from '../core/events';
-import { callComponent } from '../core/nui';
+import { callComponent, windows } from '../core/nui';
 import { refreshOwnHair } from './skin';
 
 /**
@@ -100,6 +100,24 @@ export function createCoalescer(send: (event: string, ...args: unknown[]) => voi
   return { queue, flush, size: () => pending.size };
 }
 const outbox = createCoalescer((event, ...args) => callRemote(event, ...args));
+/**
+ * Phase 4: Im Creator-Fenster (Ersterstellung/Neuerstellung) bleiben Änderungen lokal und gehen beim Abschluss als
+ * ein Paket an den Server (createChar_package, je Feld der letzte Wert). Friseur nutzt weiter die Outbox.
+ */
+const draft = new Map<string, [string, unknown[]]>();
+const send = (key: string, event: string, ...args: unknown[]) => {
+  if (windows.window === 'CreateChar') {
+    draft.delete(key);
+    draft.set(key, [event, args]);
+  } else outbox.queue(key, event, ...args);
+};
+/** Paket der lokalen Änderungen (für Tests exportiert); leert den Entwurf */
+export function takeDraftPackage(): string | null {
+  if (!draft.size) return null;
+  const json = JSON.stringify([...draft.values()]);
+  draft.clear();
+  return json;
+}
 /** Offene Creator-Änderungen sofort senden (Friseur vor Bezahlen/Abbrechen) */
 export const flushCreatorOutbox = () => outbox.flush();
 
@@ -163,6 +181,7 @@ export function initCreator(): void {
   });
 
   onEvent('createChar_requestGender', () => {
+    draft.clear(); // neues Creator-Fenster: alter Entwurf gilt nicht mehr
     callRemote('createChar_requestGender');
     zoom = 1;
     showArea('face', false);
@@ -170,22 +189,22 @@ export function initCreator(): void {
 
   onEvent('createChar_setParents', (m: number, f: number, r: number, s: number) => {
     SetPedHeadBlendData(PlayerPedId(), i(m), i(f), 0, i(m), i(f), 0, n(r), n(s), 0, true);
-    if (!operation) outbox.queue('parents', 'createChar_setParents', i(m), i(f), n(r), n(s));
+    if (!operation) send('parents', 'createChar_setParents', i(m), i(f), n(r), n(s));
   });
 
   onEvent('createChar_setEye', (eye: number) => {
     SetPedEyeColor(PlayerPedId(), i(eye));
-    if (!operation) outbox.queue('eye', 'createChar_setEye', i(eye));
+    if (!operation) send('eye', 'createChar_setEye', i(eye));
   });
 
   onEvent('createChar_setFace', (id: number, value: number) => {
     SetPedFaceFeature(PlayerPedId(), i(id), n(value));
-    if (!operation) outbox.queue(`face:${i(id)}`, 'createChar_setFace', i(id), n(value));
+    if (!operation) send(`face:${i(id)}`, 'createChar_setFace', i(id), n(value));
   });
 
   onEvent('createChar_setHaircolor', (primary: number, secondary: number) => {
     SetPedHairColor(PlayerPedId(), i(primary), i(secondary));
-    if (!operation) outbox.queue('haircolor', 'createChar_setHaircolor', i(primary), i(secondary));
+    if (!operation) send('haircolor', 'createChar_setHaircolor', i(primary), i(secondary));
   });
 
   onEvent('createChar_setHeadOverlay', (id: number, index: number, transparency: number, primary: number, secondary: number) => {
@@ -193,18 +212,20 @@ export function initCreator(): void {
     SetPedHeadOverlay(ped, i(id), i(index), n(transparency));
     const type = overlayColorType(i(id));
     if (type !== 0) SetPedHeadOverlayColor(ped, i(id), type, i(primary), i(secondary));
-    if (!operation) outbox.queue(`overlay:${i(id)}`, 'createChar_setHeadOverlay', i(id), i(index), n(transparency), i(primary), i(secondary));
+    if (!operation) send(`overlay:${i(id)}`, 'createChar_setHeadOverlay', i(id), i(index), n(transparency), i(primary), i(secondary));
   });
 
   onEvent('createChar_setCloth', (id: number, cloth: number, texture: number) => {
     SetPedComponentVariation(PlayerPedId(), i(id), i(cloth), i(texture) || 0, 2);
     if (i(id) === 2) refreshOwnHair(i(cloth));
-    if (!operation) outbox.queue(`cloth:${i(id)}`, 'createChar_setCloth', i(id), i(cloth), i(texture) || 0);
+    if (!operation) send(`cloth:${i(id)}`, 'createChar_setCloth', i(id), i(cloth), i(texture) || 0);
   });
 
   onEvent('createChar_complete', () => {
     stopCam();
     outbox.flush();
+    const pkg = takeDraftPackage();
+    if (pkg) callRemote('createChar_package', pkg);
     callRemote('createChar_complete');
   });
 

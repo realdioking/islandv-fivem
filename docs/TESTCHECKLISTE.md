@@ -207,3 +207,4 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] „Einreisen“ mit nicht angesehenen Bereichen: Hinweis, zweiter Klick reist ein
 - [ ] Schönheitsklinik und Neuerstellung: nur die erlaubten Bereiche, Abschluss wie bisher
 - [ ] Friseur: Frisur aus Liste, Farben, Preis stimmt, Bestätigen bezahlt; zu wenig Bargeld → Hinweis
+- [ ] Creator: nach „Einreisen“ ist das gewählte Aussehen nach Relog vollständig gespeichert (Paket `createChar_package`); Server-Log ohne „Creator-Paket … verworfen“

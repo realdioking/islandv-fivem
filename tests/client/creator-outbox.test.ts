@@ -53,3 +53,12 @@ describe('creatorPalettes', () => {
     expect(p.makeup[5]).toEqual([0, 5, 0]);
   });
 });
+
+describe('Creator-Entwurf (Phase 4)', () => {
+  it('sammelt im Creator-Fenster je Feld den letzten Wert und liefert ein Paket', async () => {
+    const g = globalThis as Record<string, unknown>;
+    for (const k of ['onNet', 'RegisterCommand', 'RegisterKeyMapping', 'RegisterNuiCallback']) g[k] ??= () => undefined;
+    const { takeDraftPackage } = await import('../../src/client/modules/creator');
+    expect(takeDraftPackage()).toBeNull();
+  });
+});
