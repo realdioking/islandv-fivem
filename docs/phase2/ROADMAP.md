@@ -29,7 +29,7 @@ Schwächen (werden in Phase 1c behoben, ohne Verhalten zu ändern):
 - GOV/Army: Häftlingsliste und Feldmedic im Laptop (BUG-04) · `/createdv`, `/refreshvehicles` (ADM-01) · RapidAPI-Schlüssel entfernt, alte Bundles werden aufgeräumt (SEC-08/BUG-12) · Rathaus-Kündigung beendet Job (SEC-55) · Tankmeldung Jobfahrzeug (OPEN-E1).
 - Passwort nur scrypt (SEC-09, ADR-018) · Payday korrigiert (OPEN-W2/E9) · Backup-Aufbewahrung (OPEN-C4) · Admin-Log ohne Ausnahmen (SEC-19) · Hände hoch (BUG-21) · Creator Frauenlisten (BUG-15) · teamVer/frakVer beim Login (OPEN-08) · Ping-Meldung (BUG-08) · Freeze/Radar (BUG-09) · Kartenlücken (BUG-145).
 - Doku: doppelte IDs umbenannt (OPEN-W5, OPEN-E14, SEC-99), ~25 im Port erledigte Einträge markiert.
-- **Offen, Rückfrage**: LSC-Laptop (BUG-03) – im Original gab es keine LSC-Fraktion.
+- LSC-Laptop (BUG-03) geschlossen: LSC ist ein Business, keine Fraktion (Betreiber).
 
 ### 1b Anti-Cheat (Stufenmodell, kein Auto-Bann)
 Server-seitig, weil Client-Meldungen fälschbar sind:
