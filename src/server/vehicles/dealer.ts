@@ -322,7 +322,7 @@ export async function buyPrivate(p: IvPlayer, c: Character, shopId: number, vehI
     }
     // Erneut prüfen: Zahlungsfenster kann lange offen sein (Limit, Doppelkauf)
     if (o.limit !== -1 && o.limit <= (await soldCount(vehId))) throw new Error('ausverkauft');
-    notify(cc.player, 'yellow', 'Autohaus', `Du hast das Auto für ${buyPrice}$ gekauft!`);
+    notify(cc.player, 'green', 'Autohaus', `Du hast das Auto für ${buyPrice}$ gekauft!`);
     await creditDealer(d, price);
     await db().execute(
       "INSERT INTO `character_vehicles` (`vehicleID`, `ownerCharacterID`, `numberPlate`, `x`, `y`, `z`, `r`, `inGarage`, `garageID`, `towed`, `tuning`) VALUES (?, ?, '', 0, 0, 0, 0, 1, ?, 0, 0)",
@@ -354,7 +354,7 @@ export async function buyFraction(p: IvPlayer, c: Character, shopId: number, veh
     return;
   }
   await fractionBankTransaction(c.fractionId, -buyPrice);
-  notify(p, 'yellow', 'Autohaus', `Du hast das Auto für ${buyPrice}$ beantragt!`);
+  notify(p, 'green', 'Autohaus', `Du hast das Auto für ${buyPrice}$ beantragt!`);
   await creditDealer(d, price);
   sendWebhook(loadConfig().webhooks.vehicleRequest, String(frac.name), {
     title: 'Fahrzeugbestellung für die Fraktion',
@@ -408,7 +408,7 @@ export async function buyBusiness(p: IvPlayer, c: Character, shopId: number, veh
     return;
   }
   await businessBankTransaction(businessId, 'Fahrzeug Kauf', -buyPrice, c.characterId);
-  notify(p, 'yellow', 'Autohaus', `Du hast das Auto für ${buyPrice}$ für dein Unternehmen gekauft!`);
+  notify(p, 'green', 'Autohaus', `Du hast das Auto für ${buyPrice}$ für dein Unternehmen gekauft!`);
   await creditDealer(d, buyPrice);
   await db().execute(
     "INSERT INTO `character_vehicles` (`vehicleID`, `ownerCharacterID`, `numberPlate`, `x`, `y`, `z`, `r`, `inGarage`, `garageID`, `fractionID`, `businessID`, `request`, `towed`, `tuning`) VALUES (?, 0, '', 0, 0, 0, 0, 1, ?, 0, ?, 0, 0, 0)",

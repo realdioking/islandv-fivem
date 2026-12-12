@@ -1,0 +1,51 @@
+/* Benachrichtigungen im Design Neu (Betreiberwunsch 12.12.2026): Glas-Karte mit Symbol;
+   gut = grün, schlecht = rot, alles andere (neutral) = gelb. Die Farbe kommt vom Server (notify color);
+   Alt zeigt sie unverändert über note.color. */
+body.theme-new .notification_card {
+  /* neutral: gelb */
+  --nt: #facc15;
+  --nt-rgb: 250, 204, 21;
+  width: 32vh;
+  max-width: 380px;
+  border-radius: var(--iv-radius);
+  border: 1px solid rgba(var(--nt-rgb), 0.35);
+  background: linear-gradient(100deg, rgba(var(--nt-rgb), 0.16), rgba(var(--iv-surface-rgb), 0.94) 45%);
+  box-shadow: var(--iv-shadow), 0 0 1.4vh rgba(var(--nt-rgb), 0.12);
+  animation: nt_in 0.28s cubic-bezier(0.2, 0.9, 0.25, 1.1);
+}
+body.theme-new .nt_good { --nt: var(--iv-success); --nt-rgb: var(--iv-success-rgb); }
+body.theme-new .nt_bad { --nt: var(--iv-danger); --nt-rgb: var(--iv-danger-rgb); }
+body.theme-new .notification_inner { padding-left: 4.6vh; min-height: 4.6vh; }
+body.theme-new .nt_icon {
+  position: absolute;
+  left: 1vh;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2.8vh;
+  height: 2.8vh;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25vh;
+  color: #fff;
+  background: var(--nt);
+  box-shadow: 0 0 1vh rgba(var(--nt-rgb), 0.55);
+}
+body.theme-new .notification_header {
+  background: transparent;
+  padding: 0.8vh 1vh 0.1vh 0.6vh;
+  color: var(--nt) !important;
+  font-size: 1.1vh;
+}
+body.theme-new .notification_body {
+  background: transparent;
+  padding: 0.2vh 1vh 1.1vh 0.6vh;
+}
+body.theme-new .notification_content { font-size: 1.2vh; color: rgba(255, 255, 255, 0.92); }
+body.theme-new .notification_progress_track { height: 3px; background: rgba(255, 255, 255, 0.06); }
+body.theme-new .notification_progress_fill { background: var(--nt) !important; border-radius: 0; }
+@keyframes nt_in {
+  from { opacity: 0; transform: translateX(-1.5vh); }
+  to { opacity: 1; transform: none; }
+}

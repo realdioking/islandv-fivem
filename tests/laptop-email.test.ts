@@ -220,7 +220,7 @@ describe('Rundmeldung', () => {
   it('sendNotification: nur eigene Fraktion des Präfixes ab Rang 7', () => {
     R.sendNotification(lspd7.player, 'Hallo', 'lspd');
     const [a] = announces(4);
-    expect(a).toEqual({ sender: 'LSPD', text: 'Hallo', time: 20000, color: '#773f3f' });
+    expect(a).toEqual({ sender: 'LSPD', text: 'Hallo', time: 20000, color: '#2f6fcc' }); // Staats-Rundmeldung blau (12.12.2026)
     emitted.length = 0;
     R.sendNotification(lspd7.player, 'Hallo', 'fib');
     R.sendNotification(civ.player, 'Hallo', 'lspd');
@@ -295,8 +295,8 @@ describe('Rundmeldung', () => {
     R.sendMessage(lspd8.player, 'unbekannt', 'lspd');
     R.sendMessage(lspd7.player, 'casino', 'lspd');
     expect(announces(4).map((a) => [a.sender, a.text, a.color])).toEqual([
-      ['LSPD', 'Der Juwelier und die Umgebung sind ab sofort eine Sperrzone. Unbefugtes betreten oder befahren wird mit einer Festnahme geahndet!', '#3f5977'],
-      ['LSPD', 'Der staatliche Warentransport ist abgeschlossen. Die Sperrungen werden aufgehoben.', '#3f5977'],
+      ['LSPD', 'Der Juwelier und die Umgebung sind ab sofort eine Sperrzone. Unbefugtes betreten oder befahren wird mit einer Festnahme geahndet!', '#2f6fcc'],
+      ['LSPD', 'Der staatliche Warentransport ist abgeschlossen. Die Sperrungen werden aufgehoben.', '#2f6fcc'],
     ]);
   });
 });

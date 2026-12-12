@@ -98,13 +98,31 @@ describe('App-Liste (Laptop.getData)', () => {
     c.duty = true;
     for (const f of [6, 7]) {
       c.fractionId = f;
-      c.fracRank = 11;
+      c.fracRank = 9;
       expect(pages()).not.toContain('GOV');
+      expect(pages()).not.toContain('U.S.ARMY');
       c.fracRank = 12;
       const apps = L.laptopApps(c, 0);
       expect(apps.find((a) => a.appName === 'GOV')).toMatchObject({ page: 'GOVERMENT' });
       expect(apps.find((a) => a.appName === 'U.S.ARMY')).toMatchObject({ page: 'ARMY' });
     }
+  });
+  it('Staatsleitung ab Rang 10 im Dienst sieht die Apps aller anderen Staatsfraktionen (12.12.2026)', () => {
+    c.duty = true;
+    c.fractionId = 2;
+    c.fracRank = 9;
+    expect(pages()).not.toContain('FIB');
+    c.fracRank = 10;
+    expect(pages()).toEqual(expect.arrayContaining(['SAMD', 'SAPD', 'FIB', 'DMV', 'GOV', 'U.S.ARMY']));
+    c.fractionId = 1; // SAMD-Leitung
+    expect(pages()).toEqual(expect.arrayContaining(['SAMD', 'SAPD', 'FIB', 'DMV', 'GOV', 'U.S.ARMY']));
+    c.duty = false;
+    expect(pages()).not.toContain('FIB');
+    c.fractionId = 12; // Gang
+    c.duty = true;
+    expect(pages()).not.toContain('SAPD');
+    c.fractionId = 0;
+    c.fracRank = 0;
   });
   it('BUG-75: SAMD für fmedic nur in Staatsfraktionen 2–10', () => {
     c.duty = true;

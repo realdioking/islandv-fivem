@@ -1,3 +1,4 @@
+import { stateCrossView } from './state-cross';
 import { arg } from '../../shared/validation';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
@@ -122,6 +123,7 @@ export const inStreifenService = (c: Character) => c.duty && c.fractionId >= 1 &
 export function hasCrossFactionStreifenAccess(c: Character | undefined, target: number): boolean {
   if (!c) return false;
   if (c.fractionId === target) return true;
+  if (stateCrossView(c, target)) return true;
   if (c.fractionId === Fraction.FIB && c.fracRank >= 8) return target === 1 || target === 2 || target === 4 || target === 6 || target === 7;
   const isGovLspdFibArmy = c.fractionId === Fraction.SAPD || c.fractionId === Fraction.FIB || c.fractionId === Fraction.DOJ || c.fractionId === Fraction.ARMY;
   if (!isGovLspdFibArmy || c.fracRank < 10) return false;
@@ -328,6 +330,9 @@ export async function createStreifen(p: IvPlayer, name: string, vehicleId: numbe
   if (!name || !name.trim()) return notify(p, 'red', 'Streifen', 'Name ungültig!');
   if (!(await vehicleUsable(vehicleId, c.fractionId))) return notify(p, 'red', 'Streifen', 'Fahrzeug existiert nicht oder ist eingeparkt!');
   if (SH.isVehicleInAnyStreifen(vehicleId, c.fractionId)) return notify(p, 'red', 'Streifen', 'Fahrzeug ist bereits in einer Streife!');
+  // In der App einer anderen Fraktion nur ansehen, orten und anfordern – keine Streife anlegen
+  const appFaction = factionIdForPrefix(appPrefix);
+  if (!c.specialduty && appFaction !== null && appFaction !== c.fractionId) return notify(p, 'red', 'Streifen', 'Streifen kannst du nur in der App deiner Fraktion erstellen!');
   let prefix: string;
   if (c.specialduty) prefix = 'special';
   // Sicherheit: nur bekannte Fraktions-Apps; sonst aus der Fraktion ableiten

@@ -111,7 +111,7 @@ export function useBoltCutter(p: IvPlayer, c: Character): void {
       c.itemUse = false;
       p.triggerEvent('progress_visible', false);
       base.locked = false;
-      notify(p, 'purple', 'Labor', 'Das Labor wurde aufgebrochen!');
+      notify(p, 'green', 'Labor', 'Das Labor wurde aufgebrochen!');
     },
   });
 }

@@ -2,8 +2,28 @@ import { onEvent } from '../core/events';
 
 /**
  * Sperrzonen-Blips der Rundmeldung (IslandV-Client/module/player/index.js: client:createZoneBlip /
- * client:removeZoneBlip). Radius ×6, begrenzt auf 1–5000, Farbe 0, Alpha 100, nicht nur in der Nähe sichtbar.
+ * client:removeZoneBlip). Radius ×6, begrenzt auf 1–5000, Alpha 100, nicht nur in der Nähe sichtbar.
+ * Farbe: Bestand weiß (0); Betreiberwunsch 12.12.2026 – klassisches Polizei-Blinken Rot/Blau.
  */
+/** GTA-Blipfarben Rot und Blau, Wechsel alle ZONE_FLASH_MS */
+export const ZONE_FLASH_COLORS = [1, 3] as const;
+export const ZONE_FLASH_MS = 500;
+let flashTimer: ReturnType<typeof setInterval> | null = null;
+let flashPhase = 0;
+/** nur Rundmeldungs-Sperrzonen blinken (Heat-Hinweise bleiben ruhig rot) */
+const isZone = (id: number) => id < HEAT_ID_BASE;
+function flash(): void {
+  flashPhase = (flashPhase + 1) % ZONE_FLASH_COLORS.length;
+  for (const [id, blip] of zoneBlips) if (isZone(id) && DoesBlipExist(blip)) SetBlipColour(blip, ZONE_FLASH_COLORS[flashPhase]!);
+}
+function updateFlash(): void {
+  const any = [...zoneBlips.keys()].some(isZone);
+  if (any && !flashTimer) flashTimer = setInterval(flash, ZONE_FLASH_MS);
+  else if (!any && flashTimer) {
+    clearInterval(flashTimer);
+    flashTimer = null;
+  }
+}
 const RADIUS_MULTIPLIER = 6;
 const zoneBlips = new Map<number, number>();
 /** Heat-Hinweise in eigenem ID-Bereich (Rundmeldungs-Zonen haben kleine IDs) */
@@ -13,6 +33,7 @@ function destroy(id: number): void {
   const blip = zoneBlips.get(id);
   if (blip !== undefined && DoesBlipExist(blip)) RemoveBlip(blip);
   zoneBlips.delete(id);
+  updateFlash();
 }
 
 export function initZones(): void {
@@ -23,10 +44,11 @@ export function initZones(): void {
     const r = Number(radius);
     if (!Number.isFinite(r) || r <= 0) return;
     const blip = AddBlipForRadius(Number(x), Number(y), Number(z), Math.max(1, Math.min(5000, r * RADIUS_MULTIPLIER)));
-    SetBlipColour(blip, 0);
+    SetBlipColour(blip, ZONE_FLASH_COLORS[flashPhase]!);
     SetBlipAlpha(blip, 100);
     SetBlipAsShortRange(blip, false);
     zoneBlips.set(id, blip);
+    updateFlash();
   });
   // Phase 3 Heat: Hinweis-Gebiet für SAPD/FIB im Dienst, verschwindet nach Ablauf
   onEvent('heat_hint', (id: unknown, x: unknown, y: unknown, z: unknown, radius: unknown, seconds: unknown) => {

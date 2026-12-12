@@ -42,7 +42,7 @@ export function joinTaxi(p: IvPlayer, c: Character, driveTo: number, perKM: numb
   if (driveTo < 0 || perKM < 0) return;
   if (c.jobId !== TAXI_JOB || d3(p.position, TAXI_CENTER) > WINDOW_RANGE) return;
   if (c.inJob) {
-    notify(p, 'yellow', 'Taxizentrale', 'Du bist bereits im Dienst!');
+    notify(p, 'red', 'Taxizentrale', 'Du bist bereits im Dienst!');
     return;
   }
   taxiDrivers.set(c.characterId, { costDriveTo: driveTo, costPerKM: perKM });
@@ -65,8 +65,8 @@ export function acceptTaxiCall(p: IvPlayer, c: Character, callId: number): void 
   if (driver && c.jobId === TAXI_JOB && c.inJob) {
     const requester = [...characters.values()].find((o) => o.characterId === call.characterId);
     if (requester) {
-      notify(p, 'yellow', 'Taxizentrale', 'Du hast die Anfrage angenommen!');
-      notify(requester.player, 'yellow', 'Taxizentrale', 'Deine Anfrage wurde angenommen!');
+      notify(p, 'green', 'Taxizentrale', 'Du hast die Anfrage angenommen!');
+      notify(requester.player, 'green', 'Taxizentrale', 'Deine Anfrage wurde angenommen!');
       requester.bankTransaction('Taxicall', -1 * driver.costDriveTo);
       c.bankTransaction('Taxicall', driver.costDriveTo);
     }

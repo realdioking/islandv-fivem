@@ -68,6 +68,8 @@
     const TOGGLE_KEYS = { Inventory: "i", Smartphone: "F2", Laptop: "F3", Funk: "F4", Animation: "F5" }
     // Diese Fenster schließt der Client (Server bekommt dabei sein Stop-Signal, z. B. press_f2_stop)
     const CLIENT_CLOSE = ["Inventory", "Smartphone", "Laptop", "Funk", "Animation"]
+    // Fenster, mit denen man weiterlaufen kann (Client core/nui.ts WALK_WINDOWS)
+    const WALK_WINDOWS = ["Smartphone", "Laptop", "Funk", "Animation"]
     // Nicht per Taste schließbar (Pflichtfenster oder eigene Tastenlogik)
     const NO_KEY_CLOSE = ["Login", "CharSelect", "CreateChar", "Deathscreen", "AmmoMinigame", "XMenu"]
     // Tasten, die das Fenster schon selbst behandelt (sonst doppelt)
@@ -111,7 +113,8 @@
             show: function (window, data = null) {
                 this.data = data
                 this.window = window
-                mp.trigger("player_freeze", true)
+                // Handy, Tablet und Funk: Spieler darf damit laufen (Client modules/controls.ts) – nicht festsetzen
+                if (!WALK_WINDOWS.includes(window)) mp.trigger("player_freeze", true)
             },
             /** Fenster schließen wie über seinen Schließen-Knopf; true, wenn etwas geschlossen wurde */
             keyClose: function () {

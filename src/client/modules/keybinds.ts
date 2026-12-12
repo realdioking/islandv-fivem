@@ -71,9 +71,17 @@ function pressNumpad(n: number): void {
  */
 const STOP_EVENT: Record<string, string | undefined> = { Smartphone: 'press_f2_stop', Laptop: 'press_f3_stop', Funk: 'press_f4_stop' };
 export const TOGGLE_WINDOWS = ['Inventory', 'Smartphone', 'Laptop', 'Funk', 'Animation'] as const;
+/**
+ * Zeitpunkt des letzten Schließens: Beim Laufen mit Handy/Tablet/Funk erreicht die Öffnungstaste Oberfläche UND Spiel –
+ * schließt die Oberfläche zuerst, darf derselbe Tastendruck das Fenster nicht sofort wieder öffnen.
+ */
+let lastToggleClose = -10000;
+const REOPEN_GUARD_MS = 400;
+const justClosed = () => GetGameTimer() - lastToggleClose < REOPEN_GUARD_MS;
 export function closeToggleWindow(name: string): boolean {
   if (windows.window !== name || !(TOGGLE_WINDOWS as readonly string[]).includes(name)) return false;
   windows.window = '';
+  lastToggleClose = GetGameTimer();
   callComponent(name, 'dismiss');
   setCursor(false);
   const stop = STOP_EVENT[name];
@@ -300,7 +308,7 @@ export function initKeybinds(): void {
     if (carrying()) return;
     if (player.dead || player.cuffed || keycooldown || player.chat || (IsEntityInAir(ped()) && !inVehicle())) return;
     if (windows.window === '') {
-      if (!windows.progressbar) {
+      if (!windows.progressbar && !justClosed()) {
         pressed.add('press_f2');
         callRemote('press_f2');
       }
@@ -314,7 +322,7 @@ export function initKeybinds(): void {
     if (carrying()) return;
     if (blocked() || (IsEntityInAir(ped()) && !inVehicle())) return;
     if (windows.window === '') {
-      if (!windows.progressbar) {
+      if (!windows.progressbar && !justClosed()) {
         pressed.add('press_f3');
         callRemote('press_f3');
       }
@@ -329,7 +337,7 @@ export function initKeybinds(): void {
     if (carrying()) return;
     if (blocked()) return;
     if (windows.window === '') {
-      if (!windows.progressbar) {
+      if (!windows.progressbar && !justClosed()) {
         pressed.add('press_f4');
         callRemote('press_f4');
       }
@@ -342,6 +350,7 @@ export function initKeybinds(): void {
     player.clearAFK();
     if (blocked()) return;
     if (windows.window === '') {
+      if (justClosed()) return;
       pressed.add('press_f5');
       callRemote('press_f5');
     } else if (windows.window === 'Animation') closeToggleWindow('Animation');

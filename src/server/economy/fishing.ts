@@ -213,7 +213,7 @@ export function tickFishing(random: () => number = Math.random): void {
       st.bite = bite;
       setTimeout(() => {
         if (fishing.get(accountId) !== st || st.bite !== bite || !st.found) return;
-        notify(c.player, 'yellow', 'Angeln', 'Du warst zu langsam!', 5);
+        notify(c.player, 'red', 'Angeln', 'Du warst zu langsam!', 5);
         st.found = false;
       }, REACT_MS);
     } else {

@@ -9,7 +9,12 @@ import { localPlayer } from '../core/player-state';
  */
 let voiceMarker: { x: number; y: number; z: number; size: number; until: number } | null = null;
 
+/** HUD_COLOUR_WAYPOINT – Wegpunkt und Route in der IslandV-Akzentfarbe #4f8cff (ui tokens --iv-accent; Betreiberwunsch 12.12.2026) */
+export const HUD_COLOUR_WAYPOINT = 142;
+export const SERVER_ACCENT_RGB = [79, 140, 255] as const;
+
 export function initHud(): void {
+  ReplaceHudColourWithRgba(HUD_COLOUR_WAYPOINT, SERVER_ACCENT_RGB[0], SERVER_ACCENT_RGB[1], SERVER_ACCENT_RGB[2], 255);
   onEvent('notification_send', (value: string) => {
     PlaySoundFrontend(-1, 'ATM_WINDOW', 'HUD_FRONTEND_DEFAULT_SOUNDSET', true);
     callComponent('Notification', 'addNotification', [value]);

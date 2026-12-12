@@ -22,7 +22,7 @@ export async function dailyBonusTick(c: Character): Promise<void> {
   c.dailyBonusTime = Math.max(0, c.dailyBonusTime - STEP);
   if (c.dailyBonusTime === 0 && !c.usedDailyBonus) {
     c.usedDailyBonus = true;
-    notify(c.player, 'lightblue', '', 'Du hast deinen Daily Bonus erhalten!');
+    notify(c.player, 'green', '', 'Du hast deinen Daily Bonus erhalten!');
   }
   await db().execute('UPDATE `characters` SET `dailyBonus` = ?, `usedDailyBonus` = ? WHERE `id` = ?', [c.dailyBonusTime, c.usedDailyBonus ? 1 : 0, c.characterId]);
 }

@@ -205,6 +205,7 @@
 					<div id="info" v-show="isActiveTab('streifenActive')">
 						<STREIFEN
 							:fractionId="2"
+                            :userFractionId="userFractionID"
 							:eventPrefix="'lspd'"
 							:activeTab="choice"
 							:streifen="streifen"

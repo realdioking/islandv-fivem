@@ -1,3 +1,4 @@
+import { stateCrossView } from './state-cross';
 import { characterOf, characters, type Character } from '../character/character';
 import { db, type Row } from '../core/db';
 import { onClient } from '../core/events';
@@ -122,7 +123,7 @@ export function createStateApp(cfg: StateAppConfig) {
   /* ---------- Übersicht ---------- */
   function overview(c: Character) {
     const isOwn = c.fractionId === F;
-    const cross = cfg.crossFractions.includes(c.fractionId) && c.fracRank >= LEAD_RANK;
+    const cross = (cfg.crossFractions.includes(c.fractionId) && c.fracRank >= LEAD_RANK) || stateCrossView(c, F);
     if (!isOwn && !cross) return null;
     const officers: Record<string, unknown>[] = [];
     let duty = 0;

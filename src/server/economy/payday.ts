@@ -71,7 +71,7 @@ function gainExp(c: Character, amount: number): void {
   if (3 * c.level <= c.exp) {
     c.exp = 0;
     c.level += 1;
-    notify(c.player, 'yellow', 'Payday', 'Du hast eine Erhöhung der Sozialstufe bekommen!');
+    notify(c.player, 'green', 'Payday', 'Du hast eine Erhöhung der Sozialstufe bekommen!');
   }
 }
 
@@ -134,7 +134,7 @@ export async function payday(c: Character): Promise<void> {
   if (3 * c.level <= c.exp) {
     c.exp = 0;
     c.level += 1;
-    notify(c.player, 'yellow', 'Payday', 'Du hast eine Erhöhung der Sozialstufe bekommen!');
+    notify(c.player, 'green', 'Payday', 'Du hast eine Erhöhung der Sozialstufe bekommen!');
   }
 }
 

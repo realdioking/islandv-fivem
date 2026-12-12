@@ -241,10 +241,23 @@ body.theme-new #laptop [class*="_emergency_btn_red "]:hover {
   background: rgba(var(--iv-danger-rgb), 0.28);
 }
 
+/* Rang+/aktiv = grün, Rang−/Kick/inaktiv = rot (wie im Bestand; SWAT/FMEDIC zeigen damit ihren Zustand) */
 body.theme-new #laptop [class$="_emergency_btn_rangup"],
-body.theme-new #laptop [class*="_emergency_btn_rangup "],
+body.theme-new #laptop [class*="_emergency_btn_rangup "] {
+  background: rgba(var(--iv-success-rgb), 0.18);
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+}
+body.theme-new #laptop [class$="_emergency_btn_rangup"]:hover,
+body.theme-new #laptop [class*="_emergency_btn_rangup "]:hover { background: rgba(var(--iv-success-rgb), 0.3); }
 body.theme-new #laptop [class$="_emergency_btn_rangdown"],
-body.theme-new #laptop [class*="_emergency_btn_rangdown "],
+body.theme-new #laptop [class*="_emergency_btn_rangdown "] {
+  background: rgba(var(--iv-danger-rgb), 0.16);
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+}
+body.theme-new #laptop [class$="_emergency_btn_rangdown"]:hover,
+body.theme-new #laptop [class*="_emergency_btn_rangdown "]:hover { background: rgba(var(--iv-danger-rgb), 0.28); }
 body.theme-new #laptop [class$="_emergency_btn_manage"],
 body.theme-new #laptop [class*="_emergency_btn_manage "] {
   background: rgba(255, 255, 255, 0.07);
@@ -278,8 +291,8 @@ body.theme-new #laptop [class*="_search_input "]:focus {
 /* Dialoge innerhalb der Apps */
 body.theme-new #laptop [class$="_modal_overlay"],
 body.theme-new #laptop [class*="_modal_overlay "] {
-  background: rgba(5, 7, 12, 0.65);
-  backdrop-filter: blur(0.4vh);
+  background: rgba(5, 7, 12, 0.55);
+  /* kein backdrop-filter: der Weichzeichner färbte die runden Ecken des Tablets schwarz (Ingame-Meldung) */
 }
 
 body.theme-new #laptop [class$="_modal_body"],
@@ -306,3 +319,7 @@ body.theme-new #laptop [class*="_comp_db_value_mem_duty "] {
   filter: brightness(2.4) saturate(0.8);
   font-weight: 600;
 }
+/* Streifen/Einsatz liegen absolut unter Kopf- und Reiterleiste (Bestand: 4 + 3 vh); im neuen Design sind
+   die Leisten 5 + 3,8 vh hoch – sonst ragt der Inhalt über die Reiter (Ingame-Meldung 12.12.2026) */
+body.theme-new #laptop .streifen_comp_bg,
+body.theme-new #laptop .einsatz_comp_bg { top: 8.8vh; }

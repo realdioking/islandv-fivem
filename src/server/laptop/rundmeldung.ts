@@ -82,7 +82,8 @@ export function sendNotification(p: IvPlayer, text: string, eventPrefix: string)
   if (!c) return;
   if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || c.fracRank < 7) return;
   if (typeof text !== 'string' || text.length > RUNDMELDUNG_MAX_TEXT) return;
-  announceAll(rundmeldungFractionName(c.fractionId), text, '773f3f', 20);
+  // Staats-Rundmeldungen blau (Betreiberwunsch 12.12.2026; Bestand rot)
+  announceAll(rundmeldungFractionName(c.fractionId), text, announceColor('blue'), 20);
 }
 
 function startZoneAnnounceTimer(zoneId: number, fractionName: string, announceText: string, color: string): void {
@@ -214,18 +215,18 @@ export function sendMessage(p: IvPlayer, messageType: string, eventPrefix: strin
   const fractionName = rundmeldungFractionName(c.fractionId);
   switch (messageType) {
     case 'warentransportstart':
-      announceAll(fractionName, 'Vorbereitungen für den staatlichen Warentransport laufen! Die Route wird gesichert. Unbefugtes Betreten wird geahndet.', '3f5977', 20);
+      announceAll(fractionName, 'Vorbereitungen für den staatlichen Warentransport laufen! Die Route wird gesichert. Unbefugtes Betreten wird geahndet.', announceColor('blue'), 20);
       break;
     case 'warentransport':
-      announceAll(fractionName, 'Der staatliche Warentransport rollt! Annäherungen oder Störungen sind verboten und werden mit einer Festnahme geahndet!', '3f5977', 20);
+      announceAll(fractionName, 'Der staatliche Warentransport rollt! Annäherungen oder Störungen sind verboten und werden mit einer Festnahme geahndet!', announceColor('blue'), 20);
       break;
     case 'warentransportend':
-      announceAll(fractionName, 'Der staatliche Warentransport ist abgeschlossen. Die Sperrungen werden aufgehoben.', '3f5977', 20);
+      announceAll(fractionName, 'Der staatliche Warentransport ist abgeschlossen. Die Sperrungen werden aufgehoben.', announceColor('blue'), 20);
       break;
     default: {
       const scenarioName = Object.prototype.hasOwnProperty.call(SCENARIOS, messageType) ? SCENARIOS[messageType] : undefined;
       if (scenarioName === undefined) return;
-      announceAll(fractionName, `${scenarioName} und die Umgebung sind ab sofort eine Sperrzone. Unbefugtes betreten oder befahren wird mit einer Festnahme geahndet!`, '3f5977', 20);
+      announceAll(fractionName, `${scenarioName} und die Umgebung sind ab sofort eine Sperrzone. Unbefugtes betreten oder befahren wird mit einer Festnahme geahndet!`, announceColor('blue'), 20);
     }
   }
 }

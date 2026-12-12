@@ -185,7 +185,7 @@ export function sendHelpRequest(p: IvPlayer, c: Character, type: number, sendNum
     alarm((m) => m.fractionId === Fraction.ARMY && m.duty, 'Service', 'Es kam ein neuer Notruf!');
     logService(c, `${label} im ARMY Notruf:${input}`);
   }
-  notify(p, 'yellow', 'Service', 'Deine Anfrage wurde versendet!', 5);
+  notify(p, 'green', 'Service', 'Deine Anfrage wurde versendet!', 5);
 }
 
 /** smartphone_sendServiceRequest: Taxi (Typ 4) an einen bestimmten Fahrer */
@@ -218,7 +218,7 @@ export function sendServiceRequest(p: IvPlayer, c: Character, driverId: number, 
     }
     logService(c, `${rpLabel(c)} sendet eine Taxi Anfrage:${input}`);
   }
-  notify(p, 'yellow', 'Service', 'Deine Anfrage wurde versendet!', 5);
+  notify(p, 'green', 'Service', 'Deine Anfrage wurde versendet!', 5);
 }
 
 export function taxiDriverList() {

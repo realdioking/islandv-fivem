@@ -117,7 +117,7 @@ export function registerFractionRankCommands(): void {
     t.dienstnummer = nummer;
     await db().execute('UPDATE `characters` SET `dienstnummer` = ? WHERE `id` = ?', [nummer, t.characterId]);
     notify(p, 'green', 'System', `Die Dienstnummer ${nummer} wurde ${t.firstname} ${t.lastname} zugewiesen.`);
-    notify(t.player, 'yellow', 'System', `Dir wurde die Dienstnummer ${nummer} zugewiesen.`);
+    notify(t.player, 'green', 'System', `Dir wurde die Dienstnummer ${nummer} zugewiesen.`);
   });
 
   // /chief Vorname Nachname | none – LSPD/FIB/GOV/Army ab Rang 12
@@ -152,7 +152,7 @@ export function registerFractionRankCommands(): void {
     await removeChiefs(def.field);
     await setChief(t, def.field, true);
     notify(p, 'green', def.title, `${t.firstname} ${t.lastname} wurde zum ${def.name} ernannt.`);
-    notify(t.player, 'yellow', def.title, `Du wurdest zum ${def.name} ernannt!`);
+    notify(t.player, 'green', def.title, `Du wurdest zum ${def.name} ernannt!`);
   });
 
   // /codename Vorname Nachname Codename|none – SWAT/HRT/SF/Secret Service ab Rang 10 oder als Chief, nur GTF-Mitglieder
@@ -186,7 +186,7 @@ export function registerFractionRankCommands(): void {
     if (check.length === 4 && check[3]!.toLowerCase() === 'none') {
       await setCodename(t, def.field, null);
       notify(p, 'green', def.title, `Der ${def.name} von ${t.firstname} ${t.lastname} wurde entfernt.`);
-      notify(t.player, 'yellow', def.title, `Dein ${def.name} wurde entfernt.`);
+      notify(t.player, 'red', def.title, `Dein ${def.name} wurde entfernt.`);
       return;
     }
     if (check.length < 4) {
@@ -207,6 +207,6 @@ export function registerFractionRankCommands(): void {
     }
     await setCodename(t, def.field, full);
     notify(p, 'green', def.title, `${t.firstname} ${t.lastname} wurde der Codename ${full} zugewiesen.`);
-    notify(t.player, 'yellow', def.title, `Dir wurde der ${def.name} ${full} zugewiesen.`);
+    notify(t.player, 'green', def.title, `Dir wurde der ${def.name} ${full} zugewiesen.`);
   });
 }

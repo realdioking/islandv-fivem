@@ -240,7 +240,7 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
   p.triggerEvent('player_freeze', false);
   p.triggerEvent('player_itemUse', false);
   if (c.task !== task) {
-    notify(p, 'yellow', header, 'Verkauf abgebrochen.');
+    notify(p, 'red', header, 'Verkauf abgebrochen.');
     return;
   }
   c.itemUse = false;

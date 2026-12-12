@@ -164,7 +164,7 @@ async function changeRank(p: IvPlayer, c: Character, accountId: number, next: (m
   const updated = next(m);
   if (!updated) return;
   await updateMember(c.businessId, t.characterId, updated);
-  notify(p, 'yellow', 'Business', `Du hast den Rang von ${t.name} geändert!`);
+  notify(p, 'green', 'Business', `Du hast den Rang von ${t.name} geändert!`);
   if (t.online) notify(t.online.player, 'yellow', 'Business', `Dein Rang wurde von ${fullName(c)} geändert!`);
 }
 

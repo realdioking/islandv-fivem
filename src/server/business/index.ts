@@ -272,7 +272,7 @@ export async function updateFuelPrice(p: IvPlayer, c: Character, id: number, ben
   if (!s || s.ownerBusinessId !== c.businessId) return;
   [s.benzin, s.diesel, s.electro, s.kerosin] = [round2(benzin), round2(diesel), round2(electro), round2(kerosin)];
   await db().execute('UPDATE `fuelstation` SET `benzin` = ?, `diesel` = ?, `electro` = ?, `kersoin` = ? WHERE `id` = ?', [s.benzin, s.diesel, s.electro, s.kerosin, id]);
-  notify(p, 'yellow', 'Tankstelle', 'Du hast den Preis geändert!');
+  notify(p, 'green', 'Tankstelle', 'Du hast den Preis geändert!');
 }
 
 interface Property { id: number; price: number; owner: () => number; setOwner: (b: number) => void; buyable: boolean }
@@ -506,7 +506,7 @@ export async function pickupCrate(p: IvPlayer, c: Character, item: number): Prom
   }
   const where = c.inv.addItemSelfSelect(cr.crate, 1);
   if (!where) {
-    notify(p, c.inv.hasBackpack() ? 'green' : 'red', 'Inventar', 'Du hast nicht genug Platz!');
+    notify(p, 'red', 'Inventar', 'Du hast nicht genug Platz!');
     return;
   }
   const res = await db().execute('UPDATE `business_store_order` SET `amount` = `amount` - 1 WHERE `businessID` = ? AND `itemID` = ? AND `amount` > 0', [c.businessId, item]);

@@ -239,7 +239,7 @@ export async function park(p: IvPlayer, v: IvVehicle, garageId: number): Promise
   await Promise.all([v.saveSync(), v.savePosition(false), v.saveStats()]).catch((e) => log.error(`Fahrzeug ${v.id} speichern`, e));
   despawnAndForget(v);
   await db().execute('UPDATE `character_vehicles` SET `inGarage` = 1, `garageID` = ? WHERE `id` = ?', [garageId, v.id]);
-  notify(p, garageId > HOUSE_OFFSET ? 'green' : 'red', 'Garage', 'Das Fahrzeug wurde eingeparkt!');
+  notify(p, 'green', 'Garage', 'Das Fahrzeug wurde eingeparkt!');
 }
 
 async function parkChecked(p: IvPlayer, c: Character, garageId: number, v: IvVehicle): Promise<void> {

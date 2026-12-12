@@ -122,7 +122,7 @@ export function registerRecoveryCommands(): void {
     t.player.triggerEvent('player_setCuffed', false);
     t.player.triggerEvent('player_freeze', false);
     stopAnimation(t);
-    notify(p, 'blue', 'Entfesseln', `Du hast ${rpLabel(t)} entfesselt!`);
+    notify(p, 'green', 'Entfesseln', `Du hast ${rpLabel(t)} entfesselt!`);
     logAdmin(p, 'Entfesseln', `${rpLabel(c)} hat ${rpLabel(t)} entfesselt!`, true);
   });
 

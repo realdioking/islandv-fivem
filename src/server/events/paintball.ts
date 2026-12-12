@@ -304,7 +304,7 @@ export function endLobby(l: Lobby): void {
     }
   }
   if (winner && l.paid > 0) {
-    notify(winner.player, 'yellow', 'Paintball', `Du hast ${l.paid}$ gewonnen!`);
+    notify(winner.player, 'green', 'Paintball', `Du hast ${l.paid}$ gewonnen!`);
     winner.handTransaction('Paintball Gewonnen', l.paid);
   }
   for (const id of [...l.players]) {

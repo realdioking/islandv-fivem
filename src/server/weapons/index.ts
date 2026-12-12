@@ -195,7 +195,7 @@ export async function removeGuns(c: Character, target: Character, random: () => 
   if (!(target.cuffed || target.policeCuffed || target.dead)) return;
   if (STATE_FRACTIONS.includes(c.fractionId)) {
     if (target.deathTime === 0 && target.dead) {
-      notify(p, 'brown', 'Waffen', 'Die Person ist bereits verstorben!');
+      notify(p, 'red', 'Waffen', 'Die Person ist bereits verstorben!');
       return;
     }
     if (c.fracRank < 3) return;
@@ -208,8 +208,8 @@ export async function removeGuns(c: Character, target: Character, random: () => 
     if (!STATE_FRACTIONS.includes(target.fractionId)) return;
   } else return;
   await target.weapons.removeAll(db());
-  notify(p, 'brown', 'Waffen', 'Die Waffen wurden entfernt!');
-  notify(target.player, 'brown', 'Waffen', 'Deine Waffen wurden beschlagnahmt!');
+  notify(p, 'green', 'Waffen', 'Die Waffen wurden entfernt!');
+  notify(target.player, 'red', 'Waffen', 'Deine Waffen wurden beschlagnahmt!');
 }
 
 /** Für Tests */

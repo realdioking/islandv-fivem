@@ -106,7 +106,7 @@ export function toggleLeitstelle(c: Character): void {
   if (current) {
     current.isLeitstelle = false;
     sendVehicleBlips(current);
-    notify(current.player, 'orange', 'Leitstelle', `Die Leitstelle wurde dir von ${name} entzogen.`);
+    notify(current.player, 'red', 'Leitstelle', `Die Leitstelle wurde dir von ${name} entzogen.`);
     notify(p, 'orange', 'Leitstelle', `${fullName(current)} wurde als Leitstelle abgesetzt.`);
   }
 

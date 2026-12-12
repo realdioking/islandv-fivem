@@ -476,7 +476,7 @@ function breakVehicle(p: IvPlayer, c: Character): void {
   if (!canStartUse(c)) return;
   for (const o of characters.values()) {
     if (o.characterId !== veh.ownerCharacterId) continue;
-    for (let i = 0; i < 3; i++) notify(o.player, 'purple', 'Alarm', `Dein Fahrzeug ${veh.displayName} wird aufgebrochen!`, 120);
+    for (let i = 0; i < 3; i++) notify(o.player, 'red', 'Alarm', `Dein Fahrzeug ${veh.displayName} wird aufgebrochen!`, 120);
   }
   startTimedUse(c, CROWBAR_ITEM, {
     ...KNEEL,

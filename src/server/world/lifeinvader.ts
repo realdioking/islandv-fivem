@@ -102,6 +102,6 @@ export function registerLifeinvader(): void {
     const id = Number(words[1]);
     if (!Number.isInteger(id)) return;
     if (!can(p, R.remnews)) return;
-    if (removeNews(id)) notify(p, 'pink', 'Lifeinvader', 'Nachricht gelöscht!', 15);
+    if (removeNews(id)) notify(p, 'green', 'Lifeinvader', 'Nachricht gelöscht!', 15);
   });
 }

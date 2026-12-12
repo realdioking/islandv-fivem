@@ -97,13 +97,13 @@ export function useSaline(p: IvPlayer, c: Character): boolean {
       c.itemUse = false;
       if (!c.inv.consumeOne(125)) return;
       p.triggerEvent('progress_visible', false);
-      notify(p, 'yellow', 'Medizin', 'Du hast die Kochsalzlösung gelegt!');
+      notify(p, 'green', 'Medizin', 'Du hast die Kochsalzlösung gelegt!');
       setTimeout(() => {
         if (!isConnected(tp)) return;
         if (t.drunkLevel - 0.8 > 0) t.drunkLevel -= 0.8;
         else endDrunk(t);
         tp.triggerEvent('progress_visible', false);
-        if (isConnected(p)) notify(p, 'yellow', 'Medizin', 'Die Kochsalzlösung ist durchgelaufen!');
+        if (isConnected(p)) notify(p, 'green', 'Medizin', 'Die Kochsalzlösung ist durchgelaufen!');
       }, 53_000);
     },
   });

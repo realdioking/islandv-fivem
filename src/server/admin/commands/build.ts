@@ -373,7 +373,7 @@ export function registerBuildCommands(): void {
     usage: '',
     run: async (p) => {
       await insert('INSERT INTO `fishing_position` (`x`, `y`, `z`) VALUES (?, ?, ?)', [...pos5(p)]);
-      notify(p, 'yellow', 'Admin', 'Du hast einen Spot zum Fischen hinzugefügt!');
+      notify(p, 'green', 'Admin', 'Du hast einen Spot zum Fischen hinzugefügt!');
     },
   });
   dev('/addjobspot', {
@@ -382,7 +382,7 @@ export function registerBuildCommands(): void {
     usage: '',
     run: async (p) => {
       await insert('INSERT INTO `job_position` (`x`, `y`, `z`, `jobID`) VALUES (?, ?, ?, 2)', [...pos5(p)]);
-      notify(p, 'yellow', 'Admin', 'Du hast einen Spot für den Müllmann hinzugefügt!');
+      notify(p, 'green', 'Admin', 'Du hast einen Spot für den Müllmann hinzugefügt!');
     },
   });
 

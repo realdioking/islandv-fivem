@@ -63,7 +63,7 @@ function finish(c: Character): void {
   void db()
     .execute('UPDATE `characters` SET `trainingLevel` = ? WHERE `id` = ?', [c.trainingLevel, c.characterId])
     .catch((e) => log.error('Trainingslevel speichern', e));
-  notify(p, 'lightblue', 'Training', `Dein neues Trainings Level: ${c.trainingLevel}%`);
+  notify(p, 'green', 'Training', `Dein neues Trainings Level: ${c.trainingLevel}%`);
 }
 
 export function pressETraining(c: Character): boolean {

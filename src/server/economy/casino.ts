@@ -108,7 +108,7 @@ export function setBet(p: IvPlayer, c: Character, field: number, amount: number)
   }
   c.inv.takeItem(TOKEN, amount);
   roulette.bets.push({ characterId: c.characterId, field, amount });
-  notify(p, 'yellow', 'Roulette', `Du hast ${amount} Token gesetzt!`);
+  notify(p, 'green', 'Roulette', `Du hast ${amount} Token gesetzt!`);
 }
 
 export function closeBet(): void {

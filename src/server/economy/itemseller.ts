@@ -187,7 +187,7 @@ export function sellWithProgress(c: Character, itemId: number, found: { it: Sell
     p.triggerEvent('player_freeze', false);
     p.triggerEvent('player_itemUse', false);
     if (c.task !== task) {
-      notify(p, 'yellow', 'Händler', 'Verkauf abgebrochen.');
+      notify(p, 'red', 'Händler', 'Verkauf abgebrochen.');
       return;
     }
     c.itemUse = false;

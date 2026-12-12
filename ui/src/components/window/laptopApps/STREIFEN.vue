@@ -9,7 +9,7 @@
                         <div class="streifen_list_header">
                             <span>Aktive Streifen</span>
                             <span v-if="streifen.length > 0" class="streifen_count_badge">{{ streifen.length }}</span>
-                            <button class="streifen_add_btn" @click="openCreateModal" title="Neue Streife erstellen">
+                            <button v-if="!foreignApp" class="streifen_add_btn" @click="openCreateModal" title="Neue Streife erstellen">
                                 <i class="fas fa-plus"></i>
                             </button>
                         </div>
@@ -67,10 +67,10 @@
                                         <button class="streifen_btn_icon" @click="anforderungSenden" title="Anfordern">
                                             <i class="fas fa-bell"></i>
                                         </button>
-                                        <button class="streifen_edit_btn" @click="openEditModal" title="Streife bearbeiten">
+                                        <button v-if="!foreignApp" class="streifen_edit_btn" @click="openEditModal" title="Streife bearbeiten">
                                             <i class="fas fa-edit"></i>
                                         </button>
-                                        <button class="streifen_btn_icon streifen_btn_icon_danger" @click="deleteStreifen" title="Streife löschen">
+                                        <button v-if="!foreignApp" class="streifen_btn_icon streifen_btn_icon_danger" @click="deleteStreifen" title="Streife löschen">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </div>
@@ -141,7 +141,7 @@
                                         <i class="fas fa-users"></i>
                                         Mitglieder
                                     </span>
-                                    <button class="streifen_btn_icon" @click="internalShowMemberModal = true" title="Mitglied hinzufügen">
+                                    <button v-if="!foreignApp" class="streifen_btn_icon" @click="internalShowMemberModal = true" title="Mitglied hinzufügen">
                                         <i class="fas fa-plus"></i>
                                     </button>
                                 </div>
@@ -158,7 +158,7 @@
                                                 <i class="fas fa-user"></i>
                                                 {{ m }}
                                             </div>
-                                            <button class="streifen_btn_icon streifen_btn_icon_danger" @click="removeMember(m)" title="Mitglied entfernen">
+                                            <button v-if="!foreignApp" class="streifen_btn_icon streifen_btn_icon_danger" @click="removeMember(m)" title="Mitglied entfernen">
                                                 <i class="fas fa-minus"></i>
                                             </button>
                                         </div>
@@ -322,6 +322,8 @@ export default Windows.register({
     name: "STREIFEN",
     props: {
         fractionId: Number,
+        /** Fraktion des Spielers – in der App einer anderen Fraktion nur ansehen, orten, anfordern */
+        userFractionId: { type: Number, default: null },
         eventPrefix: String,
         activeTab: String,
         streifen: {
@@ -380,6 +382,9 @@ export default Windows.register({
         }
     },
     computed: {
+        foreignApp() {
+            return this.userFractionId !== null && this.userFractionId !== undefined && this.fractionId > 0 && this.userFractionId !== this.fractionId;
+        },
         displayStreifen() {
             const allStreifen = this.streifen && this.streifen.length > 0 ? this.streifen : this.internalStreifen;
             

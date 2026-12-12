@@ -1,8 +1,10 @@
 <template>
     <div class="container">
         <div class="notification_pos">
-            <div class="notification_card" v-for="note in notes" :key="note.id" ref="cardRef">
+            <div class="notification_card" :class="'nt_' + tone(note.color)" v-for="note in notes" :key="note.id" ref="cardRef">
                 <div class="notification_inner">
+                    <!-- Design Neu: Symbol je Grundton (gut/schlecht/neutral) -->
+                    <span v-if="$theme.current === 'new'" class="nt_icon"><i :class="toneIcon(note.color)"></i></span>
                     <div class="notification_header" :style="{ color: note.color }">
                         <span class="notification_header_text">{{ note.header }}</span>
                     </div>
@@ -66,6 +68,18 @@
                     }
                 })
             },
+            /** Grundton für das neue Design: gut = grün, schlecht = rot, sonst neutral (Alt nutzt weiter note.color) */
+            // Neutral = gelb (Betreiberwunsch 12.12.2026)
+            tone(color) {
+                const c = String(color || "").trim().toLowerCase()
+                if (c === "green" || c === "#28a745") return "good"
+                if (c === "red") return "bad"
+                return "info"
+            },
+            toneIcon(color) {
+                const t = this.tone(color)
+                return t === "good" ? "fas fa-check" : t === "bad" ? "fas fa-times" : "fas fa-info"
+            },
             progressBarColor(note) {
                 const hex = note.color || '#28a745'
                 return this.hexToRgbaVivid(hex)
@@ -123,3 +137,4 @@
 
 <style scoped src="../../style/notification.css"></style>
 <style scoped src="../../style/theme/gen/notification.css"></style>
+<style scoped src="../../style/theme/windows/notification.css"></style>

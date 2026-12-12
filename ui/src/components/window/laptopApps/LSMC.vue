@@ -243,6 +243,7 @@
                     <div id="streifen" v-if="hasTabPermission('streifenActive')" v-show="isActiveTab('streifenActive')">
                         <STREIFEN
                             :fractionId="1"
+                            :userFractionId="userFractionID"
                             :eventPrefix="'lsmc'"
                             :activeTab="choice"
                             :streifen="streifen"

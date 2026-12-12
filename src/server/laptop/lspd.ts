@@ -1,3 +1,4 @@
+import { stateCrossView } from './state-cross';
 import { characterOf, characters, type Character } from '../character/character';
 import { db, type Row } from '../core/db';
 import { onClient } from '../core/events';
@@ -549,7 +550,7 @@ export function lspdOverview(c: Character): OverviewData {
   let duty = 0;
   let specialduty = 0;
   let offduty = 0;
-  const allowed = c.fractionId === LSPD || ((c.fractionId === FIB || c.fractionId === Fraction.DOJ || c.fractionId === Fraction.ARMY) && c.fracRank >= LEAD_RANK);
+  const allowed = c.fractionId === LSPD || ((c.fractionId === FIB || c.fractionId === Fraction.DOJ || c.fractionId === Fraction.ARMY) && c.fracRank >= LEAD_RANK) || stateCrossView(c, LSPD);
   if (allowed) {
     for (const t of characters.values()) {
       if (!t.aduty && !t.specialduty && t.fractionId === LSPD) {

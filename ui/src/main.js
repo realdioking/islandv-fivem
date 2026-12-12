@@ -29,6 +29,24 @@ window.uiTheme = {
   },
 }
 
+/*
+ * Textfeld-Fokus an den Client melden (core/nui.ts ui_textFocus): Mit Handy, Tablet und Funk läuft der Spieler weiter,
+ * solange er nicht tippt – sonst kämen die Buchstaben auch im Spiel an.
+ */
+;(function () {
+    let typing = false
+    const isText = (el) => !!el && (el.isContentEditable === true || ["input", "textarea", "select"].includes((el.tagName || "").toLowerCase()))
+    const update = () => {
+        const now = isText(document.activeElement)
+        if (now === typing) return
+        typing = now
+        if (window.mp) mp.trigger("ui_textFocus", now)
+    }
+    document.addEventListener("focusin", update)
+    // nach focusout steht das neue activeElement erst im nächsten Takt fest
+    document.addEventListener("focusout", () => setTimeout(update, 0))
+})()
+
 new Vue({
   render: h => h(App),
 }).$mount('#app')

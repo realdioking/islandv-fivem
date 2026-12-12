@@ -6,6 +6,8 @@ const commands = new Map<string, () => void>();
 const sent: unknown[][] = [];
 const nui: { target?: string; method?: string }[] = [];
 const focus: boolean[][] = [];
+const keep: boolean[] = [];
+let clock = 100000;
 Object.assign(globalThis, {
   onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, f),
   on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, f),
@@ -13,6 +15,8 @@ Object.assign(globalThis, {
   emitNet: (...a: unknown[]) => sent.push(a),
   SendNuiMessage: (m: string) => nui.push(JSON.parse(m)),
   SetNuiFocus: (a: boolean, b: boolean) => focus.push([a, b]),
+  SetNuiFocusKeepInput: (k: boolean) => keep.push(k),
+  setTick: () => undefined,
   RegisterCommand: (n: string, f: () => void) => commands.set(n, f),
   RegisterKeyMapping: () => undefined,
   RegisterNuiCallback: () => undefined,
@@ -20,7 +24,7 @@ Object.assign(globalThis, {
   IsPedInAnyVehicle: () => false,
   IsEntityInAir: () => false,
   LocalPlayer: { state: {} },
-  GetGameTimer: () => 0,
+  GetGameTimer: () => clock,
 });
 const fire = async (n: string, ...a: unknown[]) => {
   handlers.get(n)!(...a);
@@ -30,12 +34,53 @@ let W: typeof import('../../src/client/core/nui');
 
 beforeAll(async () => {
   W = await import('../../src/client/core/nui');
+  W.windows.init();
   (await import('../../src/client/modules/keybinds')).initKeybinds();
 });
 beforeEach(() => {
   sent.length = 0;
   nui.length = 0;
   focus.length = 0;
+  keep.length = 0;
+  clock += 10000;
+});
+
+describe('Laufen mit Handy/Tablet/Funk (12.12.2026)', () => {
+  it('Spieleingaben bleiben bei Handy, Tablet, Funk aktiv – nicht bei anderen Fenstern und nicht beim Tippen', () => {
+    expect(W.walkInputAllowed('Smartphone', true, false)).toBe(true);
+    expect(W.walkInputAllowed('Laptop', true, false)).toBe(true);
+    expect(W.walkInputAllowed('Funk', true, false)).toBe(true);
+    expect(W.walkInputAllowed('Inventory', true, false)).toBe(false);
+    expect(W.walkInputAllowed('Smartphone', true, true)).toBe(false);
+    expect(W.walkInputAllowed('Smartphone', false, false)).toBe(false);
+  });
+  it('Textfeld-Fokus schaltet die Spieleingaben ab und wieder an; Schließen beendet das Laufen', async () => {
+    W.windows.window = 'Smartphone';
+    W.setCursor(true);
+    expect(keep.at(-1)).toBe(true);
+    expect(W.walkingWithWindow()).toBe(true);
+    await fire('ui_textFocus', true);
+    expect(keep.at(-1)).toBe(false);
+    await fire('ui_textFocus', false);
+    expect(keep.at(-1)).toBe(true);
+    await fire('window_keyClose', 'Smartphone');
+    expect(keep.at(-1)).toBe(false);
+    expect(W.walkingWithWindow()).toBe(false);
+  });
+  it('derselbe Tastendruck öffnet das gerade per Oberfläche geschlossene Handy nicht sofort wieder', async () => {
+    W.windows.window = 'Smartphone';
+    await fire('window_keyClose', 'Smartphone');
+    await new Promise((r) => setTimeout(r, 550)); // Tasten-Cooldown aus vorherigen Tests abwarten
+    clock += 100; // gleicher Tastendruck
+    commands.get('+iv_phone')!();
+    expect(JSON.stringify(sent)).not.toContain('"press_f2"');
+    await new Promise((r) => setTimeout(r, 550));
+    clock += 1000;
+    commands.get('+iv_phone')!();
+    expect(JSON.stringify(sent)).toContain('"press_f2"');
+    W.windows.window = '';
+    await new Promise((r) => setTimeout(r, 550)); // Cooldown nicht in die folgenden Tests tragen
+  });
 });
 
 describe('Fenster per Taste schließen', () => {

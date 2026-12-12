@@ -285,7 +285,7 @@ export async function saveOutfit(c: Character, outfitId: number, rawName: string
   const o = outfitsOf(c);
   if (!o || outfitId < 1 || outfitId > 8) return;
   const name = cleanOutfitName(rawName);
-  notify(c.player, 'yellow', 'Outfit', 'Du hast dein Outfit gespeichert!');
+  notify(c.player, 'green', 'Outfit', 'Du hast dein Outfit gespeichert!');
   const outfit: Outfit = [];
   for (let i = 1; i < 12; i++) {
     const v = c.skin.cloth[i];

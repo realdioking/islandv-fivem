@@ -1,4 +1,4 @@
-import { windows } from '../core/nui';
+import { walkingWithWindow, windows } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
 
 /**
@@ -13,8 +13,17 @@ const off = (group: number, ...controls: number[]) => {
 };
 
 function lockControls(): void {
-  const blockingWindow = windows.window !== '';
   const p = player;
+  // Handy/Tablet/Funk ohne aktives Textfeld: zu Fuß laufen erlaubt (Betreiberwunsch 12.12.2026); Springen, Einsteigen,
+  // Zielen/Angriff und Fahrzeugsteuerung bleiben gesperrt. Andere Sperren (Tod, Fesseln, Arbeit …) gelten weiter.
+  if (walkingWithWindow() && !(p.dead || p.jobfreeze || p.cuffed || p.smgKnockdown || p.working || p.afreeze || p.freeze || p.shopfreeze || p.training)) {
+    off(0, 22, 23, 25, 47, 49, 140, 141, 142, 263);
+    off(2, 75, 141);
+    off(0, 71, 63, 72, 64);
+    off(2, 71, 63, 72, 64);
+    return;
+  }
+  const blockingWindow = windows.window !== '';
   if (p.dead || p.jobfreeze || p.cuffed || p.smgKnockdown || p.working || p.afreeze || p.freeze || p.shopfreeze || p.training || blockingWindow) {
     off(0, 22, 23, 25, 47, 49); // Leertaste, Einsteigen, Rechtsklick, G, F
     off(2, 75, 141); // Aussteigen, Linksklick

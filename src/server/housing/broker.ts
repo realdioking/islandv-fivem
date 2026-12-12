@@ -180,21 +180,21 @@ export async function acceptSecond(p: IvPlayer, c: Character): Promise<void> {
     c.ownHouse = h.id;
     seller.ownHouse = 0;
     what = `Haus mit der Hausnummer ${d.id}`;
-    notify(seller.player, 'yellow', 'Makler', `Du hast dein Haus für $${d.price} verkauft!`);
-    notify(p, 'yellow', 'Makler', `Du hast dein Haus für $${d.price} gekauft!`);
+    notify(seller.player, 'green', 'Makler', `Du hast dein Haus für $${d.price} verkauft!`);
+    notify(p, 'green', 'Makler', `Du hast dein Haus für $${d.price} gekauft!`);
   } else if (d.kind === 'storage') {
     if (countStorages(c) >= STORAGE_LIMIT) return notify(p, 'red', 'Makler', 'Du hast bereits 3 Lagerhallen!');
     storageById(d.id)!.ownerCharacterId = c.characterId;
     countStorages(c);
     countStorages(seller);
     what = `Lagerhalle mit der ID ${d.id}`;
-    notify(seller.player, 'yellow', 'Makler', `Du hast die Lagerhalle für $${d.price} verkauft!`);
-    notify(p, 'yellow', 'Makler', `Du hast die Lagerhalle für $${d.price} gekauft!`);
+    notify(seller.player, 'green', 'Makler', `Du hast die Lagerhalle für $${d.price} verkauft!`);
+    notify(p, 'green', 'Makler', `Du hast die Lagerhalle für $${d.price} gekauft!`);
   } else {
     vehicleById(d.id)!.ownerCharacterId = c.characterId;
     what = `Fahrzeug mit der ID ${d.id}`;
-    notify(seller.player, 'yellow', 'Makler', `Du hast das Fahrzeug für $${d.price} verkauft!`);
-    notify(p, 'yellow', 'Makler', `Du hast das Fahrzeug für $${d.price} gekauft!`);
+    notify(seller.player, 'green', 'Makler', `Du hast das Fahrzeug für $${d.price} verkauft!`);
+    notify(p, 'green', 'Makler', `Du hast das Fahrzeug für $${d.price} gekauft!`);
   }
   deals.delete(d.brokerId);
   c.handTransaction(`${what} von ${sellerName} gekauft`, -d.price);
@@ -236,7 +236,7 @@ export async function acceptHouseState(p: IvPlayer, c: Character): Promise<void>
   h.sold = false;
   h.ownerCharacterId = 0;
   h.ownerBusinessId = 0;
-  notify(p, 'yellow', 'Makler', 'Du hast dein Haus verkauft!');
+  notify(p, 'green', 'Makler', 'Du hast dein Haus verkauft!');
   await db().execute('UPDATE `house` SET `ownerCharacterID` = NULL, `ownerBusinessID` = NULL, `sold` = 0 WHERE `id` = ?', [h.id]);
   await db().execute('UPDATE `characters` SET `ownHouse` = 0 WHERE `id` = ?', [c.characterId]);
 }
@@ -271,7 +271,7 @@ export async function acceptExport(p: IvPlayer, c: Character, name: string): Pro
   const v = vehicleById(offer.vehicleId);
   if (!v || v.ownerCharacterId !== c.characterId || v.nontradeable || !atExport(p)) return;
   despawnAndForget(v);
-  notify(p, 'yellow', EXPORT_NAME, `Du hast dein Fahrzeug für $${offer.price} verkauft!`);
+  notify(p, 'green', EXPORT_NAME, `Du hast dein Fahrzeug für $${offer.price} verkauft!`);
   c.handTransaction('Fahrzeug verkauft am Export Händler', offer.price);
   log.info(`Export: Fahrzeug ${v.id} von ${fullName(c)} für ${offer.price}`);
   await db().execute('DELETE FROM `vehicle_inventory` WHERE `vehicle_ID` = ?', [v.id]);

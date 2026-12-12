@@ -19,8 +19,34 @@ export function callSubComponent(target: string, refs: string[], method: string,
   sendNui({ type: 'call', target, method, args, optional: true, refs, fallbackMethod });
 }
 
+/**
+ * Fenster, mit denen man weiterlaufen kann (Betreiberwunsch 12.12.2026): Handy, Tablet, Funk, Animationen. Solange dort kein
+ * Textfeld aktiv ist, kommen Tastatureingaben weiter im Spiel an (SetNuiFocusKeepInput); Kamera, Angriff, Waffenrad
+ * und Pausenmenü bleiben gesperrt, damit Maus und ESC nur das Fenster bedienen.
+ */
+export const WALK_WINDOWS: ReadonlySet<string> = new Set(['Smartphone', 'Laptop', 'Funk', 'Animation']);
+let cursorVisible = false;
+let textFocus = false;
+let keepInput = false;
+/** Spielsteuerung, die bei offenem Fenster + Laufen gesperrt bleibt (Kamera, Angriff/Zielen, Nahkampf, Waffenrad/-wechsel, Pause) */
+export const WALK_BLOCKED_CONTROLS = [1, 2, 24, 25, 37, 140, 141, 142, 257, 263, 14, 15, 16, 17, 99, 100, 115, 116, 199, 200, 245];
+
+export function walkInputAllowed(window: string, cursor: boolean, typing: boolean): boolean {
+  return cursor && !typing && WALK_WINDOWS.has(window);
+}
+function applyFocus(): void {
+  SetNuiFocus(cursorVisible, cursorVisible);
+  keepInput = walkInputAllowed(windows.window, cursorVisible, textFocus);
+  SetNuiFocusKeepInput(keepInput);
+}
 export function setCursor(visible: boolean): void {
-  SetNuiFocus(visible, visible);
+  cursorVisible = visible;
+  if (!visible) textFocus = false;
+  applyFocus();
+}
+/** true, solange ein Fenster offen ist und das Spiel trotzdem Tastatureingaben bekommt */
+export function walkingWithWindow(): boolean {
+  return keepInput;
 }
 
 /**
@@ -106,6 +132,21 @@ class WindowManager {
     // Phase 4 Design Neu/Alt (Server ui/theme.ts → ui/src/main.js uiTheme)
     onEvent('ui_setTheme', (theme: string, preference: string) => callComponent('uiTheme', 'set', [String(theme), String(preference)], true));
     onEvent('mouse_set', (value: boolean) => setCursor(!!value));
+    // Oberfläche meldet, ob ein Textfeld den Fokus hat (ui/src/main.js) – dann keine Spieleingaben (kein Laufen beim Tippen)
+    onEvent('ui_textFocus', (value: unknown) => {
+      if (textFocus === !!value) return;
+      textFocus = !!value;
+      if (cursorVisible) applyFocus();
+    });
+    setTick(() => {
+      if (!keepInput) return;
+      // Fenster ohne Cursor-Wechsel geschlossen (z. B. vom Server ersetzt) → Laufen wieder beenden
+      if (!WALK_WINDOWS.has(windows.window)) {
+        applyFocus();
+        return;
+      }
+      for (const c of WALK_BLOCKED_CONTROLS) DisableControlAction(0, c, true);
+    });
     // Server schickt mouse_disable nach Creator, Studio, Tod und Spawn – hatte im Bestand keinen Empfänger
     onEvent('mouse_disable', () => setCursor(false));
     onEvent('radar_set', (value: boolean) => DisplayRadar(!!value));

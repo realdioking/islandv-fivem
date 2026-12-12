@@ -443,7 +443,7 @@ export async function saveDetails(p: IvPlayer, characterId: number, house: strin
         if (o.fractionId === Fraction.SAPD) notify(o.player, 'blue', 'San Andreas Police Department', text);
         else if (o.fractionId === Fraction.FIB) notify(o.player, 'black', 'Federal Investigation Bureau', text);
       } else {
-        notify(p, 'blue', 'San Andreas Police Department', 'Du hast die Akte bearbeitet!');
+        notify(p, 'green', 'San Andreas Police Department', 'Du hast die Akte bearbeitet!');
       }
     }
     return;

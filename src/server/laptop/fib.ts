@@ -1,3 +1,4 @@
+import { stateCrossView } from './state-cross';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
@@ -95,14 +96,16 @@ const onlineByCharacterId = (id: number) => [...characters.values()].find((c) =>
 export function fibOverview(c: Character): OverviewData | null {
   const own = c.fractionId === FIB;
   const cross = (c.fractionId === LSPD || c.fractionId === Fraction.DOJ || c.fractionId === Fraction.ARMY) && c.fracRank >= LEAD_RANK;
-  if (!own && !cross) return null;
+  // Staatsleitung ab Rang 10 im Dienst sieht auch, wer da ist (Betreiberwunsch 12.12.2026; Spezialdienst bleibt verborgen)
+  const crossView = stateCrossView(c, FIB);
+  if (!own && !cross && !crossView) return null;
   const officers: MemberData[] = [];
   let duty = 0;
   let specialduty = 0;
   let offduty = 0;
   for (const t of characters.values()) {
     if (!t.aduty && !t.specialduty && t.fractionId === FIB) {
-      if (own) officers.push(officerEntry(t));
+      if (own || crossView) officers.push(officerEntry(t));
       if (t.duty) duty++;
       else offduty++;
     }
@@ -211,7 +214,7 @@ export async function toggleCivilduty(p: IvPlayer, c: Character, accountId: numb
     t.civilduty = !t.civilduty;
     if (!t.civilduty) endCivilduty(t);
     notify(p, 'green', 'Zivildienst', `Du hast ${fullName(t)}${t.civilduty ? ' zum Zivildienst hinzugefügt!' : ' aus dem Zivildienst entfernt!'}`);
-    notify(t.player, 'blue', 'Zivildienst', t.civilduty ? 'Du kannst nun am Zivildienst-Punkt in den Undercover-Einsatz gehen.' : 'Du wurdest aus dem Zivildienst entfernt.');
+    notify(t.player, t.civilduty ? 'green' : 'red', 'Zivildienst', t.civilduty ? 'Du kannst nun am Zivildienst-Punkt in den Undercover-Einsatz gehen.' : 'Du wurdest aus dem Zivildienst entfernt.');
     await db().execute('UPDATE `characters` SET `civilduty` = ?, `civilduty_active` = 0, `civilduty_firstname` = NULL, `civilduty_lastname` = NULL WHERE `id` = ?', [
       t.civilduty ? 1 : 0,
       t.characterId,

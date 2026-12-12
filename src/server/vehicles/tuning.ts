@@ -628,10 +628,10 @@ export async function requestUnplate(p: IvPlayer, c: Character, vehId: number): 
   if (!v || !v.exists() || p.distanceTo(v.position()) > 15 || v.plate === '') return;
   const payer = await ownerOnline(v);
   if (!payer) {
-    notify(p, 'yellow', 'KFZ System', 'Der Besitzer ist nicht vor Ort!');
+    notify(p, 'red', 'KFZ System', 'Der Besitzer ist nicht vor Ort!');
     return;
   }
-  notify(p, 'yellow', 'KFZ System', 'Die Papiere wurden übergeben für die Abmeldung!');
+  notify(p, 'green', 'KFZ System', 'Die Papiere wurden übergeben für die Abmeldung!');
   const text =
     '<h3>Fahrzeug Abmeldung</h3></p><br>Für die Abmeldung vom Fahrzeug kommen folgende Kosten auf sie zu:</p><div>' +
     'Arbeitskosten: <b> 450$ </b></br>Änderungen im KFZ System: <b> 350$ </b></br>Synchonisierung mit dem Police Department: <b> 200$ </b></br>' +

@@ -214,3 +214,9 @@
 .hud_training_wide {
     width: 7vh;
 }
+
+/* Statusanzeige oben rechts (Funk, Essen, Sprachreichweite, Geld …) liegt immer hinter offenen Fenstern
+   (Betreiberwunsch 12.12.2026): negative Ebene statt z-index 1 – Fenster werden davor gezeichnet. */
+.hud {
+    z-index: -1;
+}

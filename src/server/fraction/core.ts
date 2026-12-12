@@ -292,13 +292,13 @@ export function buyItem(p: IvPlayer, c: Character, data: string): void {
   if (c.fractionId >= 1 && c.fractionId <= 10 && !c.duty) return notify(p, 'red', 'Ausrüstung', 'Du bist nicht im Dienst!');
   const item = itemDef(itemId);
   if (!item) return notify(p, 'red', 'Ausrüstung', 'Item existiert nicht!');
-  if (!c.inv.canAddItem(itemId, 1)) return notify(p, 'yellow', 'Ausrüstung', 'Du hast zu viel bei dir!');
+  if (!c.inv.canAddItem(itemId, 1)) return notify(p, 'red', 'Ausrüstung', 'Du hast zu viel bei dir!');
   if (w.price > 0) {
     if (c.moneyBank < w.price) return notify(p, 'red', 'Ausrüstung', 'Du hast nicht genug Geld auf der Bank!');
     c.bankTransaction(`${w.title} - ${w.description}`, -w.price);
   }
   c.inv.addItem(itemId, 1);
-  notify(p, 'yellow', 'Ausrüstung', w.price > 0 ? `Du hast dir ${w.title} gekauft!` : `Du hast dir ${w.title} genommen!`);
+  notify(p, 'green', 'Ausrüstung', w.price > 0 ? `Du hast dir ${w.title} gekauft!` : `Du hast dir ${w.title} genommen!`);
 }
 
 /** nativeUI_upgradeStorage */

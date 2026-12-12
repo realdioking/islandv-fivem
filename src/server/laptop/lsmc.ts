@@ -1,3 +1,4 @@
+import { stateCrossView } from './state-cross';
 import { hasMemberRight } from '../fraction/member-rights';
 import { arg } from '../../shared/validation';
 import { characterOf, characters, type Character } from '../character/character';
@@ -50,7 +51,7 @@ const hasCallAccess = (c: Character) => c.fractionId === LSMC || (c.fmedic && FM
 /** laptop_lsmc_homeActive: SAMD, oder FIB/DOJ ab Rang 10 */
 export function lsmcHome(p: IvPlayer, c: Character): void {
   const own = c.fractionId === LSMC;
-  const cross = (c.fractionId === Fraction.FIB || c.fractionId === Fraction.DOJ) && c.fracRank >= LEAD_RANK;
+  const cross = ((c.fractionId === Fraction.FIB || c.fractionId === Fraction.DOJ) && c.fracRank >= LEAD_RANK) || stateCrossView(c, LSMC);
   if (!own && !cross) return;
   p.triggerEvent('laptop_lsmc_setHomeActiveData', JSON.stringify(fractionOverview(LSMC)));
 }

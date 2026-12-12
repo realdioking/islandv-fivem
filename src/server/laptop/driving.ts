@@ -1,3 +1,4 @@
+import { stateCrossView } from './state-cross';
 import { hasMemberRight, type MemberRightKey } from '../fraction/member-rights';
 import { arg } from '../../shared/validation';
 import { characterOf, characters, type Character } from '../character/character';
@@ -48,7 +49,7 @@ const DRIVING = 4;
 /** laptop_driving_homeActive: DMV, oder FIB/DOJ ab Rang 10 */
 export function drivingHome(p: IvPlayer, c: Character): void {
   const own = c.fractionId === DRIVING;
-  const cross = (c.fractionId === Fraction.FIB || c.fractionId === Fraction.DOJ) && c.fracRank >= LEAD_RANK;
+  const cross = ((c.fractionId === Fraction.FIB || c.fractionId === Fraction.DOJ) && c.fracRank >= LEAD_RANK) || stateCrossView(c, DRIVING);
   if (!own && !cross) return;
   p.triggerEvent('laptop_driving_setHomeActive', JSON.stringify(fractionOverview(DRIVING)));
 }

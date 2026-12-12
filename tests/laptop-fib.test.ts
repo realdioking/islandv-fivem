@@ -137,12 +137,16 @@ beforeEach(() => {
 });
 
 describe('Übersicht / Most Wanted', () => {
-  it('fibhomeActive: FIB sieht Beamte; LSPD-Leitung nur Zähler; LSPD Rang 9 nichts', async () => {
+  it('fibhomeActive: FIB sieht Beamte; LSPD-Leitung im Dienst sieht Beamte (12.12.2026), außer Dienst nur Zähler; Rang 9 nichts', async () => {
     dir.isLeitstelle = true;
     await call('laptop_fib_fibhomeActive', 2);
     const d = lastData<{ officers: { name: string }[]; duty: number; offduty: number; leitstelle: string }>(2, 'laptop_fib_setHomeActiveData')!;
     expect(d.officers).toHaveLength(4);
     expect(d).toMatchObject({ duty: 3, offduty: 1, leitstelle: 'Dir Test' });
+    cop.duty = true;
+    await call('laptop_fib_fibhomeActive', 4);
+    expect(lastData<{ officers: unknown[]; duty: number }>(4, 'laptop_fib_setHomeActiveData')!.officers).toHaveLength(4);
+    cop.duty = false;
     await call('laptop_fib_fibhomeActive', 4);
     expect(lastData<{ officers: unknown[]; duty: number }>(4, 'laptop_fib_setHomeActiveData')).toMatchObject({ officers: [], duty: 3 });
     cop.fracRank = 9;

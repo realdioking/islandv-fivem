@@ -150,7 +150,7 @@ export async function evaluationResult(c: Character, success: boolean): Promise<
   if (fp) {
     await setEvidenceFingerprint(ev, fp).catch(() => undefined);
     notify(p, 'green', 'Auswertung', `Positives Ergebnis: Fingerabdrücke konnten zugeordnet werden (${fp}).`);
-  } else notify(p, 'yellow', 'Auswertung', 'Keine Fingerabdrücke des Täters im System gefunden.');
+  } else notify(p, 'red', 'Auswertung', 'Keine Fingerabdrücke des Täters im System gefunden.');
 }
 
 /** Fingerabdruck nehmen (373) – vom Kit aus dem Inventar oder gezielt auf eine Person */

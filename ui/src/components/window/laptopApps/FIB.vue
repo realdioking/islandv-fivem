@@ -215,6 +215,7 @@
                     <div id="info" v-if="hasTabPermission('streifenActive')" v-show="isActiveTab('streifenActive')">
                         <STREIFEN
                             :fractionId="3"
+                            :userFractionId="userFractionID"
                             :eventPrefix="'fib'"
                             :activeTab="choice"
                             :streifen="streifen"
@@ -535,8 +536,11 @@
                     mp.trigger('laptop_fib_streifenActive');
                 }
             },
-            setUserFractionID: function(fractionID) {
+            // Client ruft setUserFractionID(fid, rank, fmedic) – Rang wird für die Fremd-Einsicht gebraucht (laptop-permissions.js)
+            setUserFractionID: function(fractionID, fracRank = 0, fmedic = false) {
                 this.userFractionID = fractionID;
+                this.userFracRank = fracRank || 0;
+                this.userFmedic = fmedic || false;
             },  
             makeActiveExtra: function(val, extra) {
                 this.choice = val;

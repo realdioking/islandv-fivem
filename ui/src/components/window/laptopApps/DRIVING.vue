@@ -280,6 +280,7 @@
                     <div id="streifen" v-if="hasTabPermission('streifenActive')" v-show="isActiveTab('streifenActive')">
                         <STREIFEN
                             :fractionId="4"
+                            :userFractionId="userFractionID"
                             :eventPrefix="'driving'"
                             :activeTab="choice"
                             :streifen="streifen"

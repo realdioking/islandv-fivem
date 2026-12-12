@@ -53,7 +53,7 @@ export function cuff(c: Character, t: Character): void {
   const behind = isBehind(p.position, t.player.position, t.player.heading);
   if (behind === null) return;
   if (!behind) {
-    notify(p, 'yellow', 'Festnehmen', 'Du kannst die Person nur von hinten festnehmen oder entfesseln!');
+    notify(p, 'red', 'Festnehmen', 'Du kannst die Person nur von hinten festnehmen oder entfesseln!');
     return;
   }
   if (t.policeCuffed || t.cuffed) {
@@ -102,7 +102,7 @@ export function cuff(c: Character, t: Character): void {
   }
   t.player.triggerEvent('player_setCuffed', true);
   t.player.triggerEvent('player_freeze', true);
-  notify(p, 'yellow', 'Festnehmen', 'Du hast die Person festgenommen!');
+  notify(p, 'green', 'Festnehmen', 'Du hast die Person festgenommen!');
   notify(t.player, 'red', 'Festnehmen', 'Du wurdest festgenommen!');
 }
 

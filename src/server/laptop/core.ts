@@ -9,6 +9,7 @@ import { fractionById } from '../fraction/core';
 import { can, defineRights, rankAllowed } from '../core/rights';
 import { GIFTS_RIGHTS } from './gifts';
 import { SUPPORT_RIGHTS } from './support';
+import { stateCrossView } from './state-cross';
 
 const R = defineRights('Laptop', {
   openWithoutItem: { label: 'Laptop (F3) ohne Laptop-Item öffnen', minRank: 3 },
@@ -34,6 +35,15 @@ export interface LaptopApp {
   icon: string;
 }
 
+/** Fraktions-App je Staatsfraktion (für die gegenseitige Einsicht, state-cross.ts) */
+const STATE_APPS: [number, [string, string, string]][] = [
+  [1, ['SAMD', 'LSMC', 'lsmc.png']],
+  [2, ['SAPD', 'LSPD', 'lspd.png']],
+  [3, ['FIB', 'FIB', 'fib.png']],
+  [4, ['DMV', 'DRIVING', 'dmv.png']],
+  [6, ['GOV', 'GOVERMENT', 'usms.png']],
+  [7, ['U.S.ARMY', 'ARMY', 'usms.png']],
+];
 const DARKNET_ICON: Record<number, string> = { 12: 'LCN.png', 13: 'LSV.png', 14: 'FYB.png', 31: 'highroll.png' };
 
 export function laptopApps(c: Character, admin: number, businessName?: string): LaptopApp[] {
@@ -52,6 +62,10 @@ export function laptopApps(c: Character, admin: number, businessName?: string): 
       if (((f === 2 || f === 3 || f === 6 || f === 7) && c.fracRank >= 12) || f === 3) apps.push(['U.S.ARMY', 'ARMY', 'usms.png']);
       if (((f === 2 || f === 3 || f === 6 || f === 7) && c.fracRank >= 10) || c.specialduty || c.swatchief || c.hrtchief || c.sfchief || c.secrservchief) {
         apps.push(['Special Units', 'SPECIAL', 'hacker.png']);
+      }
+      // Leitung ab Rang 10 einer Staatsfraktion: Apps der anderen Staatsfraktionen (nur Übersicht + Streifen)
+      for (const [fid, entry] of STATE_APPS) {
+        if (stateCrossView(c, fid) && !apps.some((a) => a[1] === entry[1])) apps.push(entry);
       }
     }
     if (f >= 11) {

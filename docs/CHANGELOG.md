@@ -4,6 +4,13 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Mit offenem Handy, Tablet, Funk oder Animationsfenster kann man laufen – außer beim Tippen in einem Textfeld.
+- Sperrzonen blinken auf der Karte rot/blau; der Wegpunkt hat die IslandV-Farbe.
+- Benachrichtigungen: Gutes grün, Schlechtes rot, Neutrales gelb, mit neuem Design; Ankündigungen im neuen Design.
+- Staats-Rundmeldungen sind blau; `/announce <text> [farbe]` ist ohne Farbangabe rot (Farbe jetzt am Ende statt am Anfang).
+- Leitung ab Rang 10 der Staatsfraktionen sieht im Dienst Übersicht und Streifen der anderen Staats-Apps (orten, anfordern).
+- Tablet: Verwalten mit Häkchen für Einzelrechte und farbigen Knöpfen; Streifen-Reiter überlappt nicht mehr.
+- Die Statusanzeige oben rechts liegt hinter offenen Fenstern.
 - NPCs an Läden, Jobs und Händlern stehen wieder fest: kein Wegschubsen, kein Zurückschlagen.
 - Farming auf der Karte: eigene Symbole für Felder, Verarbeiter und Verkäufer; nah beieinander liegende Felder haben nur noch einen Blip.
 - Neu: Überweisungen in der Banking-App des Handys – an die Kontonummer eines Spielers, 1.000 bis 1.000.000 $, Gebühr 1 %.

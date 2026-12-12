@@ -78,6 +78,14 @@ export function hasTabPermission(laptopType, userFractionID, tabName, userFracRa
         return true;
     }
 
+    // Betreiberwunsch 12.12.2026: Leitung ab Rang 10 der Staatsfraktionen (1, 2, 3, 4, 6, 7) sieht in den Apps der
+    // anderen Staatsfraktionen Übersicht und Streifen (Server: src/server/laptop/state-cross.ts)
+    const STATE_FRACTIONS = [1, 2, 3, 4, 6, 7];
+    const isOverviewTab = tabName === TABS.OVERVIEW || tabName === 'homeActive' || tabName === 'fibhomeActive';
+    if ((isOverviewTab || tabName === TABS.STREIFEN) && userFracRank >= 10 && STATE_FRACTIONS.includes(userFractionID) && laptopType !== LAPTOP_TYPES.SPECIAL) {
+        return true;
+    }
+
     // Sonderfall: Cross-Faction Zugriff auf LSMC Notrufe (servicesActive) für fmedic (nur 2,3,6,7)
     if (laptopType === LAPTOP_TYPES.LSMC && tabName === 'servicesActive') {
         return !!userFmedic && (userFractionID === 2 || userFractionID === 3 || userFractionID === 6 || userFractionID === 7);

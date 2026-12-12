@@ -58,7 +58,7 @@ export function registerRightsCommands(): void {
       );
     }
     const label = usernameMode ? username : `${firstname} ${lastname}`;
-    notify(p, 'blue', 'Team', `${label} auf ${rankName} gesetzt (${foundOnline ? 'Online' : 'Offline/Zu hoher Rang'}).`);
+    notify(p, 'green', 'Team', `${label} auf ${rankName} gesetzt (${foundOnline ? 'Online' : 'Offline/Zu hoher Rang'}).`);
     logAdmin(p, 'SetAdmin', `${p.accountName ?? ''} hat ${label} auf ${newLevel} gesetzt.`, true);
   });
 
@@ -76,11 +76,11 @@ export function registerRightsCommands(): void {
     const target = findPlayer(usernameMode, username, firstname, lastname);
     if (target) {
       setTeamVer(target, state);
-      notify(target, 'blue', 'Berechtigung', state === 1 ? 'Du bist nun Team-Verwaltung.' : 'Team-Verwaltung entzogen.');
+      notify(target, state === 1 ? 'green' : 'red', 'Berechtigung', state === 1 ? 'Du bist nun Team-Verwaltung.' : 'Team-Verwaltung entzogen.');
     }
     if (usernameMode) await db().execute('UPDATE `account` SET `teamVer` = ? WHERE `username` = ?', [state, username]);
     else await db().execute('UPDATE `account` a INNER JOIN `characters` c ON a.`id` = c.`account_id` SET a.`teamVer` = ? WHERE c.`firstname` = ? AND c.`lastname` = ?', [state, firstname, lastname]);
-    notify(p, 'blue', 'Erfolg', `TV für ${usernameMode ? username : `${firstname} ${lastname}`} auf ${state} gesetzt.`);
+    notify(p, 'green', 'Erfolg', `TV für ${usernameMode ? username : `${firstname} ${lastname}`} auf ${state} gesetzt.`);
   });
 
   // /setfv – Fraktions-Verwaltung
@@ -97,12 +97,12 @@ export function registerRightsCommands(): void {
     const target = findPlayer(usernameMode, username, firstname, lastname);
     if (target) {
       setFrakVer(target, state);
-      notify(target, 'blue', 'Berechtigung', state === 1 ? 'Du bist nun Teil der Fraktions-Verwaltung.' : 'Du wurdest aus der Fraktions-Verwaltung entfernt.');
+      notify(target, state === 1 ? 'green' : 'red', 'Berechtigung', state === 1 ? 'Du bist nun Teil der Fraktions-Verwaltung.' : 'Du wurdest aus der Fraktions-Verwaltung entfernt.');
     }
     if (usernameMode) await db().execute('UPDATE `account` SET `frakVer` = ? WHERE `username` = ?', [state, username]);
     else await db().execute('UPDATE `account` a INNER JOIN `characters` c ON a.`id` = c.`account_id` SET a.`frakVer` = ? WHERE c.`firstname` = ? AND c.`lastname` = ?', [state, firstname, lastname]);
     const label = usernameMode ? username : `${firstname} ${lastname}`;
-    notify(p, 'blue', 'Erfolg', `FrakVer für ${label} auf ${state} gesetzt (${target ? 'Online' : 'Offline'}).`);
+    notify(p, 'green', 'Erfolg', `FrakVer für ${label} auf ${state} gesetzt (${target ? 'Online' : 'Offline'}).`);
     logAdmin(p, 'SetFrakVer', `${p.accountName ?? ''} hat Frak-Verwaltung für ${label} auf ${state} gesetzt.`, true);
   });
 

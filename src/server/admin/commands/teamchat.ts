@@ -3,7 +3,7 @@ import { announceAll, notify } from '../../core/notify';
 import { adminLevel } from '../../core/permissions';
 import { logAdmin } from '../log';
 import { command, joinFrom } from '../../chat/registry';
-import { announceColor, teamRecipients } from './shared';
+import { announceColor, parseAnnounce, teamRecipients } from './shared';
 import { can, defineRights } from '../../core/rights';
 
 const R = defineRights('Teamchat', {
@@ -39,13 +39,12 @@ export function registerTeamchatCommands(): void {
     notify(p, 'purple', 'Admin', c.toggleChat ? 'Du lässt dir die Chats anzeigen!' : 'Du lässt dir die Chats nicht mehr anzeigen!');
   });
 
-  // /announce <farbe> <nachricht> (Level 4+)
+  // /announce <nachricht> [farbe] (Level 4+) – Standard rot, Farbe optional als letztes Wort
   command('/announce', ({ p, c, words }) => {
     if (!can(p, R.announce)) return;
-    if (words.length < 3) return notify(p, 'red', 'Syntax', 'Benutzung: /announce <farbe> <nachricht>');
-    const colorName = words[1]!;
-    const chat = joinFrom(words, 2);
-    announceAll(p.accountName ?? '', chat.trim(), announceColor(colorName), 20);
+    const { text: chat, colorName } = parseAnnounce(words.slice(1));
+    if (!chat) return notify(p, 'red', 'Syntax', 'Benutzung: /announce <nachricht> [farbe: red, blue, cyan, green, yellow, orange, purple]');
+    announceAll(p.accountName ?? '', chat, announceColor(colorName), 20);
     logAdmin(p, 'Announce', `${rpName(c)} (${p.accountName ?? ''}) Announce [${colorName}]: ${chat}`, true);
   });
 

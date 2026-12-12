@@ -6,6 +6,21 @@ export const ADMIN_ISLAND = { x: -151.16011, y: -971.0538, z: 254.13017 };
 /** PedHash.Rhesus */
 export const PED_RHESUS = 3268439891;
 
+/** Farbnamen, die /announce am Textende als Farbe erkennt */
+export const ANNOUNCE_COLOR_NAMES = ['red', 'blue', 'cyan', 'green', 'yellow', 'orange', 'purple'] as const;
+
+/**
+ * /announce <nachricht> [farbe] (Betreiberwunsch 12.12.2026, Bestand: /announce <farbe> <nachricht>):
+ * Standard rot; ist das letzte Wort ein Farbname, gilt diese Farbe und das Wort gehört nicht zum Text.
+ */
+export function parseAnnounce(words: string[]): { text: string; colorName: string } {
+  const last = (words[words.length - 1] ?? '').toLowerCase();
+  if (words.length >= 2 && (ANNOUNCE_COLOR_NAMES as readonly string[]).includes(last)) {
+    return { text: words.slice(0, -1).join(' ').trim(), colorName: last };
+  }
+  return { text: words.join(' ').trim(), colorName: 'red' };
+}
+
 /** GetAnnounceColor */
 export function announceColor(color: string): string {
   switch (color.toLowerCase()) {

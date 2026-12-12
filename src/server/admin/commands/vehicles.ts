@@ -135,7 +135,7 @@ export function registerVehicleCommands(): void {
       v.fuel = v.maxFuel;
       v.fix();
       emitAll('veh_fix', NetworkGetNetworkIdFromEntity(v.entity));
-      notify(p, 'yellow', 'Repariert', 'Das Fahrzeug wurde repariert!');
+      notify(p, 'green', 'Repariert', 'Das Fahrzeug wurde repariert!');
       logAdmin(p, 'Fahrzeug', `${rpLabel(c)} hat das Fahrzeug mit der ID ${v.id} repariert!`, true);
       return;
     }
@@ -143,7 +143,7 @@ export function registerVehicleCommands(): void {
       if (!v.exists() || p.distanceTo(v.position()) > 3) continue;
       v.fix();
       emitAll('veh_fix', NetworkGetNetworkIdFromEntity(v.entity));
-      notify(p, 'yellow', 'Repariert', 'Das Fahrzeug wurde repariert!');
+      notify(p, 'green', 'Repariert', 'Das Fahrzeug wurde repariert!');
       logAdmin(p, 'Fahrzeug', `${rpLabel(c)} hat das Fahrzeug mit der ID ${v.id} repariert!`, true);
     }
   });
@@ -247,7 +247,7 @@ export function registerVehicleCommands(): void {
   command('/dvr', async ({ p, c, check }) => {
     if (!can(p, R.dvr)) return;
     if (check.length !== 2) {
-      notify(p, 'lightgray', 'Syntax', 'Nutze: /dvr [Radius]');
+      notify(p, 'red', 'Syntax', 'Nutze: /dvr [Radius]');
       return;
     }
     const radius = tryNum(check[1]);

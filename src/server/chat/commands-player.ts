@@ -86,7 +86,7 @@ export function registerPlayerCommands(): void {
     const cleaned = chat.replace(/[^0-9a-zA-Z:,. üöäÜÄÖß?!]+/g, '');
     addSupportCall(p.accountName ?? '', `${c.firstname} ${c.lastname}`, ` Text: ${cleaned} - Spieler in der Nähe: ${near}`, here.x, here.y, here.z);
     logSupport(p, c.characterId, 'Support', `${rpLabel(c)} im Support:${chat}`);
-    notify(p, 'pink', 'Support', 'Nachricht gesendet!', 5);
+    notify(p, 'green', 'Support', 'Nachricht gesendet!', 5);
     const cfg = loadConfig();
     if (!cfg.testServer) {
       sendWebhook(cfg.webhooks.support, `${c.firstname} ${c.lastname}(${p.accountName ?? ''})`, {

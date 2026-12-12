@@ -195,6 +195,7 @@
 					<div id="streifen" v-show="isActiveTab('streifenActive')">
 						<STREIFEN
 							:fractionId="6"
+                            :userFractionId="userFractionID"
 							:eventPrefix="'GOVERMENT'"
 							:activeTab="choice"
 							:streifen="streifen"

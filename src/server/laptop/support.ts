@@ -91,7 +91,7 @@ export function acceptTicket(p: IvPlayer, c: Character, ticketId: number): void 
   const t = supportCalls.get(ticketId);
   if (!t) return;
   for (const author of ticketAuthors(t)) {
-    notify(author.player, 'orange', 'Support', 'Deine Supportanfrage wird bearbeitet!');
+    notify(author.player, 'green', 'Support', 'Deine Supportanfrage wird bearbeitet!');
     if (t.worker === '') {
       t.worker = fullName(c);
       t.text = `Bearbeiter: ${t.worker} - ${t.text}`;

@@ -253,3 +253,16 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Laden-NPC und Job-/Händler-NPC anrempeln und schlagen: bleibt stehen, reagiert nicht, wehrt sich nicht
 - [ ] Nach Wegfahren und Zurückkommen (neu eingestreamt) gilt das weiterhin
 - [ ] Karte: Felder mit Symbol 801, Verarbeiter 365, Verkäufer 478; nah beieinander liegende Felder nur ein Blip (Name „A / B“)
+
+## Ingame-Wünsche Teil 3 (12.12.2026)
+- [ ] Handy (F2), Tablet (F3), Funk (F4), Animationen (F5) offen: laufen und sprinten geht; Maus bewegt nur den Zeiger, kein Schießen/Zielen/Springen, ESC öffnet kein Pausenmenü
+- [ ] In ein Textfeld klicken (z. B. Nachricht schreiben): Figur bleibt stehen, Buchstaben landen nur im Feld; nach Klick daneben wieder laufen
+- [ ] F2/F3/F4/F5 schließt das jeweilige Fenster einmal, ohne es sofort wieder zu öffnen
+- [ ] Sperrzone per Rundmeldung: Kreis blinkt rot/blau, nach Aufheben weg
+- [ ] Wegpunkt setzen (Karte, Orten): Wegpunkt und Route in Blau #4f8cff
+- [ ] Benachrichtigungen: Erfolg grün, Fehler rot, Info gelb; Ankündigungen im neuen Design; Staats-Rundmeldung blau
+- [ ] `/announce Test` rot, `/announce Test blue` blau (Text ohne „blue“)
+- [ ] Als Rang 10+ einer Staatsfraktion im Dienst: Apps der anderen Staatsfraktionen sichtbar, nur Übersicht und Streifen; Orten/Anfordern geht, Erstellen/Bearbeiten/Löschen nicht
+- [ ] Tablet Verwalten: keine schwarzen Ecken; SWAT/FMEDIC grün wenn aktiv, rot wenn nicht; Rang+ grün, Rang−/Kick rot; Einzelrechte per Häkchen
+- [ ] Streifen-Reiter: Inhalt überlappt die Reiterleiste nicht
+- [ ] Statusanzeige oben rechts liegt hinter offenen Fenstern (z. B. Animationen)

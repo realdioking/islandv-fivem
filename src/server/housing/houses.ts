@@ -459,7 +459,7 @@ export async function kickRenter(p: IvPlayer, c: Character, id: number, charId: 
   if (!h.renters.has(charId)) return; // SEC-49
   h.renters.delete(charId);
   for (const other of characters.values()) if (other.characterId === charId) other.ownHouse = 0;
-  notify(p, 'yellow', 'Haus', 'Der Mieter wurde rausgeworfen!');
+  notify(p, 'green', 'Haus', 'Der Mieter wurde rausgeworfen!');
   await db().execute('DELETE FROM `house_renter` WHERE `characterID` = ? AND `houseID` = ?', [charId, h.id]);
   await db().execute('UPDATE `characters` SET `ownHouse` = 0 WHERE `id` = ? AND `ownHouse` = ?', [charId, h.id]);
 }

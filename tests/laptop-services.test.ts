@@ -131,11 +131,12 @@ beforeEach(() => {
 
 /* ================= SAMD / LSMC ================= */
 describe('LSMC', () => {
-  it('Übersicht: nur SAMD bzw. FIB/DOJ ab Rang 10; overviewData-Form', async () => {
+  it('Übersicht: SAMD, FIB/DOJ ab Rang 10 und Staatsleitung ab Rang 10 im Dienst (12.12.2026); overviewData-Form', async () => {
     await call('laptop_lsmc_homeActive', 4);
     expect(to(4, 'laptop_lsmc_setHomeActiveData')).toHaveLength(0);
+    // SAPD-Leitung im Dienst: gegenseitige Einsicht der Staats-Apps
     await call('laptop_lsmc_homeActive', 3);
-    expect(to(3, 'laptop_lsmc_setHomeActiveData')).toHaveLength(0);
+    expect(to(3, 'laptop_lsmc_setHomeActiveData')).toHaveLength(cop.fracRank >= 10 && cop.duty ? 1 : 0);
     chief.player.setShared('funkKanal', 7);
     medic.player.setShared('funkKanal', 0);
     await call('laptop_lsmc_homeActive', 8);

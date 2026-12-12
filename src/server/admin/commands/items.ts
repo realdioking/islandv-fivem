@@ -85,7 +85,7 @@ export function registerItemCommands(): void {
     }
     t.inv.addItem(itemId, amount);
     notify(p, 'green', 'Admin', `Du hast ${first} ${last} ${amount}x ${item.name} gegeben!`);
-    notify(t.player, 'blue', 'Admin', `Ein Admin hat dir ${amount}x ${item.name} gegeben.`);
+    notify(t.player, 'green', 'Admin', `Ein Admin hat dir ${amount}x ${item.name} gegeben.`);
     logAdmin(p, 'Item', `${p.accountName ?? ''} hat ${first} ${last} ${amount}x ${item.name} gegeben!`, true);
   });
 

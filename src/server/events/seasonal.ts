@@ -89,7 +89,7 @@ export function pressEEaster(c: Character): boolean {
     if (found === i) {
       const next = i + 1;
       eggsFound.set(c.characterId, next);
-      if (next >= 10) notify(p, 'yellow', 'Ostern', 'Du hast alle Ostereier gefunden! Vielen lieben Dank!', 15);
+      if (next >= 10) notify(p, 'green', 'Ostern', 'Du hast alle Ostereier gefunden! Vielen lieben Dank!', 15);
       else notify(p, 'yellow', 'Ostern', EASTER_NOTES[next]!, 60);
       void db()
         .execute(

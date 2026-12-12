@@ -9,7 +9,9 @@
           ref="cardRef"
           class="announce_card announce-item"
           :style="{
-            background: announceBackground(n)
+            background: announceBackground(n),
+            '--an': hexToRgba(n.color || '#773f3f', 1),
+            '--an-soft': hexToRgba(n.color || '#773f3f', 0.35)
           }"
         >
           <div class="announce_inner">
@@ -148,3 +150,4 @@
 </script>
 
 <style scoped src="../../style/announce.css"></style>
+<style scoped src="../../style/theme/windows/announce.css"></style>
