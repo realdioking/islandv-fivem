@@ -65,7 +65,7 @@ describe('Migrationen', () => {
 
   it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
     const db = dumpLike();
-    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]);
+    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43]);
     expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `character_easter_progress`"))).toBe(true);
     expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `character_christmas`"))).toBe(true);
     expect(db.tables.get('account')!.cols.has('password_v2')).toBe(true);
@@ -354,7 +354,7 @@ describe('V010 Schlüssel für Labor-Lager (BUG-95)', () => {
     expect(calls).toBe(1);
     expect(db.applied.has(19)).toBe(false);
     expect(db.executed.some((s) => s.includes('BIGINT'))).toBe(false);
-    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]);
+    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43]);
     const money = db.executed.filter((s) => s.includes('moneyHand'));
     expect(money[0]).toBe('UPDATE `characters` SET `moneyHand` = ROUND(CAST(`moneyHand` AS DECIMAL(20,2))) WHERE `moneyHand` <> ROUND(`moneyHand`)');
     expect(money[1]).toBe('ALTER TABLE `characters` MODIFY COLUMN `moneyHand` BIGINT NOT NULL DEFAULT 2500');
@@ -607,5 +607,111 @@ describe('V039 Fort Zancudo → Army, V040 Index Fraktionskasse', () => {
     const b = scriptedCtx(() => [], { columns: ['log_fraction_money.characterID'] });
     await mig(40).up(b.ctx);
     expect(b.executed).toEqual([]);
+  });
+});
+
+/* ---------- V041–V043 (Betreiber-Entscheidungen 12.12.2026) ---------- */
+describe('V041 Fort Zancudo → Army (Türen, Umkleide, Equip, Jumppoint)', async () => {
+  const fx = await import('../src/server/migrations/v041-data-fixes');
+  it('stellt nur Zancudo-Einträge mit DOJ (6) um, Einträge mit „DOJ“ im Namen bleiben', async () => {
+    const a = scriptedCtx((sql) => (sql.includes('FROM `fraction`') ? [{ x: 1 }] : sql.startsWith('SELECT `id`') ? [{ id: 700 }, { id: 701 }] : []));
+    await mig(41).up(a.ctx);
+    expect(a.executed.map((e) => e.sql)).toEqual([
+      "UPDATE `doors` SET `fraction_id` = 7 WHERE `name` LIKE '%Zancudo%' AND `name` NOT LIKE '%DOJ%' AND `fraction_id` = 6",
+      "UPDATE `cloth_change` SET `fracID` = 7 WHERE `Name` LIKE '%Zancudo%' AND `Name` NOT LIKE '%DOJ%' AND `fracID` = 6",
+      "UPDATE `fraction_interaction` SET `fractionID` = 7 WHERE `name` LIKE '%Zancudo%' AND `name` NOT LIKE '%DOJ%' AND `fractionID` = 6",
+      "UPDATE `jumppoint` SET `fractionID` = 7 WHERE `description` LIKE '%Zancudo%' AND `description` NOT LIKE '%DOJ%' AND `fractionID` = 6",
+    ]);
+    expect(fx.ZANCUDO_TARGETS).toHaveLength(4);
+    expect(mig(41).backupFirst).toBe(true);
+  });
+  it('schon umgestellt (keine Treffer) oder ohne Army: nichts; Fehler einer Tabelle stoppt die anderen nicht', async () => {
+    const a = scriptedCtx((sql) => (sql.includes('FROM `fraction`') ? [{ x: 1 }] : []));
+    await mig(41).up(a.ctx);
+    expect(a.executed).toEqual([]);
+    const b = scriptedCtx(() => []);
+    await mig(41).up(b.ctx);
+    expect(b.executed).toEqual([]);
+    const c = scriptedCtx((sql) => (sql.includes('FROM `fraction`') ? [{ x: 1 }] : sql.startsWith('SELECT `id`') ? [{ id: 69 }] : []), { failOn: /`cloth_change`/ });
+    await mig(41).up(c.ctx);
+    expect(c.executed).toHaveLength(3);
+    expect(c.logs.some((l) => l.startsWith('FEHLER cloth_change'))).toBe(true);
+  });
+});
+
+describe('V042 Primärschlüssel acp_questions / server_informations', async () => {
+  const fx = await import('../src/server/migrations/v041-data-fixes');
+  const answer = (acp: Row, si: Row) => (sql: string) => (sql.includes('TABLE_CONSTRAINTS') ? [] : sql === fx.ACP_STATE_SQL ? [acp] : sql === fx.SI_STATE_SQL ? [si] : []);
+  it('Live-Stand: PK (id, qid), server_informations leer → nur NOT NULL + PK', async () => {
+    const a = scriptedCtx(answer({ nq: '0', dup: 0 }, { nn: null, dup: 0, top: 25 }));
+    await mig(42).up(a.ctx);
+    expect(a.executed.map((e) => e.sql)).toEqual([fx.ACP_PK_SQL, fx.SI_PK_SQL]);
+    expect(mig(42).backupFirst).toBe(true);
+  });
+  it('NULL-IDs bekommen neue IDs oberhalb von 25, (id, qid) nicht eindeutig → rowId; nichts wird gelöscht', async () => {
+    const a = scriptedCtx(answer({ nq: '1', dup: 0 }, { nn: '2', dup: 0, top: 25 }));
+    await mig(42).up(a.ctx);
+    expect(a.executed).toEqual([
+      { sql: fx.ACP_ROWID_SQL, p: [] },
+      { sql: fx.SI_FILL_SQL, p: [26] },
+      { sql: fx.SI_FILL_SQL, p: [27] },
+      { sql: fx.SI_PK_SQL, p: [] },
+    ]);
+    expect(a.executed.some((e) => /DELETE|DROP/i.test(e.sql))).toBe(false);
+  });
+  it('doppelte server_informations-IDs → ausgelassen; vorhandener PK → nichts', async () => {
+    const a = scriptedCtx(answer({ nq: 0, dup: 0 }, { nn: 0, dup: 1, top: 25 }));
+    await mig(42).up(a.ctx);
+    expect(a.executed.map((e) => e.sql)).toEqual([fx.ACP_PK_SQL]);
+    expect(a.logs.some((l) => l.includes('doppelte IDs'))).toBe(true);
+    const b = scriptedCtx((sql) => (sql.includes('TABLE_CONSTRAINTS') ? [{ x: 1 }] : []));
+    await mig(42).up(b.ctx);
+    expect(b.executed).toEqual([]);
+  });
+});
+
+describe('V043 Kaputte Umlaute (Mojibake)', async () => {
+  const fx = await import('../src/server/migrations/v041-data-fixes');
+  it('repariert einfache und doppelte Mojibake (Live-Beispiele), cp1252-Zeichen und Emojis', () => {
+    expect(fx.repairMojibake('GÃ¤rtner')).toBe('Gärtner');
+    expect(fx.repairMojibake('MÃ¼llmann')).toBe('Müllmann');
+    expect(fx.repairMojibake('Ãœbermacht Oracle')).toBe('Übermacht Oracle');
+    expect(fx.repairMojibake('MermaidÂ´s Curse')).toBe('Mermaid´s Curse');
+    expect(fx.repairMojibake('wÃƒÂ¤hrend erschieÃƒÅ¸t')).toBe('während erschießt');
+    expect(fx.repairMojibake('StraÃŸe â€“ â€žHalloâ€œ 5 â‚¬')).toBe('Straße – „Hallo“ 5 €');
+    expect(fx.repairMojibake('ðŸ˜€')).toBe('😀');
+  });
+  it('lässt korrekte Texte unverändert, auch gemischt mit Mojibake', () => {
+    for (const ok of ['Gärtner', 'Größe – „Test“ 5 € 😀', 'São Paulo', 'Ä Ö Ü ß', 'Ã', 'Â ', '?? kaputt ??', 'Café']) expect(fx.repairMojibake(ok)).toBe(ok);
+    expect(fx.repairMojibake('Größe und GrÃ¶ÃŸe')).toBe('Größe und Größe');
+  });
+  it('schreibt je Zeile über den Primärschlüssel mit altem Wert als Bedingung, Archivtabellen bleiben', async () => {
+    const a = scriptedCtx((sql, p) => {
+      if (sql === fx.TEXT_COLUMNS_SQL) return [{ t: 'jobs', c: 'name' }, { t: 'backup_jobs', c: 'name' }, { t: 'nopk', c: 'txt' }, { t: 'islandv_schema_migrations', c: 'name' }];
+      if (sql === fx.PK_COLUMNS_SQL) return p[0] === 'jobs' ? [{ c: 'jobID' }] : [];
+      if (sql.includes('FROM `jobs`')) return [{ k0: 1, v: 'GÃ¤rtner' }, { k0: 2, v: 'Gärtner' }];
+      if (sql.includes('FROM `nopk`')) return [{ v: 'HÃ¤ndler' }, { v: 'HÃ¤ndler' }];
+      throw new Error('unerwartet ' + sql);
+    });
+    await mig(43).up(a.ctx);
+    expect(a.executed).toEqual([
+      { sql: 'UPDATE `jobs` SET `name` = ? WHERE `jobID` = ? AND `name` = ? COLLATE utf8mb4_bin', p: ['Gärtner', 1, 'GÃ¤rtner'] },
+      { sql: 'UPDATE `nopk` SET `txt` = ? WHERE `txt` = ? COLLATE utf8mb4_bin', p: ['Händler', 'HÃ¤ndler'] },
+    ]);
+    expect(fx.mojibakeCandidatesSql('jobs', 'name', ['jobID'])).toBe('SELECT `jobID` AS `k0`, `name` AS `v` FROM `jobs` WHERE CONVERT(`name` USING utf8mb4) COLLATE utf8mb4_bin REGEXP ?');
+    expect(mig(43).backupFirst).toBe(true);
+  });
+  it('Fehler je Zeile werden gezählt und gemeldet, die übrigen laufen weiter', async () => {
+    const a = scriptedCtx(
+      (sql) => (sql === fx.TEXT_COLUMNS_SQL ? [{ t: 'a', c: 'x' }] : sql === fx.PK_COLUMNS_SQL ? [{ c: 'id' }] : [{ k0: 1, v: 'Ã¤' }, { k0: 2, v: 'Ã¶' }]),
+      { failOn: /`a`/ },
+    );
+    await mig(43).up(a.ctx);
+    expect(a.logs.some((l) => l.includes('2 fehlgeschlagen'))).toBe(true);
+    expect(a.logs.some((l) => l.includes('FEHLER: 2'))).toBe(true);
+  });
+  it('SQL-Vorauswahl erfasst die Startzeichen (MariaDB-PCRE-Syntax)', () => {
+    expect(fx.MOJIBAKE_SQL_PATTERN.startsWith('[\\x{C2}-\\x{F4}][\\x{80}-\\x{BF}')).toBe(true);
+    expect(fx.MOJIBAKE_SQL_PATTERN).toContain('\\x{20AC}');
   });
 });

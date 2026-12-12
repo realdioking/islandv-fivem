@@ -3,6 +3,7 @@ import { ident } from '../core/migrations';
 import { v028 } from './v028-catalog';
 import { GAMEPLAY_DATA_MIGRATIONS } from './v032-gameplay-data';
 import { DB05_MIGRATIONS } from './v036-db05';
+import { DATA_FIX_MIGRATIONS } from './v041-data-fixes';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -865,4 +866,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...GAMEPLAY_DATA_MIGRATIONS,
   // V036–V038: DB-05 Primärschlüssel, utf8mb4, 0000-00-00
   ...DB05_MIGRATIONS,
+  // V041–V043: Fort Zancudo (Türen/Umkleide/Equip/Jumppoint) → Army, Primärschlüssel acp_questions/server_informations, Umlaute
+  ...DATA_FIX_MIGRATIONS,
 ];
