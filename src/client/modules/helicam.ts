@@ -4,10 +4,11 @@ import { delay } from '../core/util';
 /**
  * Helikamera (IslandV-Client/helicam/index.js). G öffnet/schließt (Server prüft Fraktion 2/3/7 + Helikopter),
  * Maus dreht, Mausrad/Zoom-Tasten zoomen, Rechtsklick wechselt Nacht-/Wärmebild, Leertaste fokussiert ein Fahrzeug
- * bzw. einen Spieler (erneut: lösen), S scannt (10 s), E schaltet den Suchscheinwerfer (wird synchronisiert).
+ * bzw. einen Spieler (erneut: lösen), Q scannt (10 s; Bestand: S), E schaltet den Suchscheinwerfer (wird synchronisiert).
  *
  * Unterschiede zum Bestand (technisch): Spotlight-Sync alle 100 ms statt jedes zweite Frame (Server-Rate-Limit, der
- * Empfänger zeigt den Schein ohnehin 150 ms lang); S wird hier als Steuerung 33 (bei gesperrten Steuerungen) gelesen,
+ * Empfänger zeigt den Schein ohnehin 150 ms lang); Scan auf Q (Steuerung 44/85, Betreiberwunsch 12.12.2026), weil der
+ * Pilot jetzt mit W/A/S/D und Numpad weiterfliegen kann (Bestand: alle Steuerungen gesperrt, Scan auf S);
  * E über die Tastenbelegung in keybinds.ts (helicamActive()).
  */
 const FOV_MAX = 80.0;
@@ -17,7 +18,15 @@ const SPEED_LR = 3.0;
 const SPEED_UD = 3.0;
 const TOGGLE_VISION = 25;
 const TOGGLE_LOCK_ON = 22;
-const SCAN_KEY = 33;
+/** Q: INPUT_COVER (44), im Fahrzeug zusätzlich INPUT_VEH_RADIO_WHEEL (85) */
+const SCAN_KEYS = [44, 85];
+/**
+ * Flugsteuerung, die für den Piloten in der Helikamera frei bleibt (Betreiberwunsch 12.12.2026):
+ * W/S Schub (87/88), A/D Gieren (89/90), Numpad 4/6 Rollen (107–109), Numpad 8/5 Nicken (110–112),
+ * dazu die allgemeinen Fahrzeug-Achsen (71/72 Gas/Bremse, 59–64 Lenken/Neigen).
+ */
+const FLY_CONTROLS = [87, 88, 89, 90, 107, 108, 109, 110, 111, 112, 71, 72, 59, 60, 61, 62, 63, 64];
+const scanPressed = () => SCAN_KEYS.some((k) => IsDisabledControlJustPressed(0, k) || IsDisabledControlJustPressed(2, k));
 const SCAN_DURATION_MS = 10_000;
 const SPOTLIGHT_SYNC_MS = 100;
 /**
@@ -202,6 +211,12 @@ function frame(): void {
     DisableAllControlActions(2);
     EnableControlAction(2, TOGGLE_LOCK_ON, true);
     EnableControlAction(0, TOGGLE_LOCK_ON, true);
+    if (GetPedInVehicleSeat(veh, -1) === ped) {
+      for (const k of FLY_CONTROLS) {
+        EnableControlAction(0, k, true);
+        EnableControlAction(2, k, true);
+      }
+    }
     const x = (GetDisabledControlNormal(7, 1) || GetDisabledControlNormal(2, 1)) * SPEED_LR;
     const y = (GetDisabledControlNormal(7, 2) || GetDisabledControlNormal(2, 2)) * SPEED_UD;
     const zoomIn = (GetDisabledControlNormal(2, 40) || GetDisabledControlNormal(2, 15) || GetDisabledControlNormal(0, 15)) * ZOOM_SPEED;
@@ -223,7 +238,7 @@ function frame(): void {
       clearLockOnly();
     } else {
       PointCamAtEntity(cam, locked.entity, 0, 0, 0, true);
-      if (!scanInProgress && (IsDisabledControlJustPressed(0, SCAN_KEY) || IsDisabledControlJustPressed(2, SCAN_KEY))) {
+      if (!scanInProgress && scanPressed()) {
         scanInProgress = true;
         scanStart = GetGameTimer();
         scanned = null;

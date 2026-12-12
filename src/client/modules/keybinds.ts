@@ -8,7 +8,7 @@ import { helicamActive, helicamToggleSpotlight } from './helicam';
 /**
  * PLY-06 – Port von IslandV-Client/module/keybind/index.js.
  * Tasten laufen über RegisterKeyMapping und lassen sich unter Einstellungen → Tastenbelegung → FiveM ändern.
- * Offen (eigene Systeme): X und N (X-Menü, PLY-05). Helicam: G hier, E (Scheinwerfer) hier, S/Leertaste in helicam.ts.
+ * Offen (eigene Systeme): X und N (X-Menü, PLY-05). Helicam: G hier, E (Scheinwerfer) hier, Q (Scan)/Leertaste in helicam.ts.
  * `isTypingInTextChat` entfällt: Der RAGE-Chat war ausgeblendet, der eigene Chat setzt `player.chat`.
  */
 
