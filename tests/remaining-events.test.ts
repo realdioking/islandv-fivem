@@ -186,26 +186,20 @@ describe('Einladen (SEC-94)', () => {
 });
 
 describe('Ja/Nein-Schalter (SEC-95)', () => {
-  it('Waffenschein: Preis, Fraktionsanteil, Sperre', async () => {
-    expect(await S.buyWeaponPass(me, 1)).toBe(false);
-    expect(notes(1)).toContain('Du hast nicht genug Geld dabei!');
+  it('Waffenschein ist nicht mehr kaufbar (Phase 3): alte Ja/Nein-Antwort bewirkt nichts', async () => {
     me.moneyHand = 20000;
-    me.licenseSperreWeapon = new Date(Date.now() + 86_400_000);
+    me.weapon = false;
     expect(await S.buyWeaponPass(me, 1)).toBe(false);
-    me.licenseSperreWeapon = null;
-    expect(await S.buyWeaponPass(me, 0)).toBe(false);
-    expect(await S.buyWeaponPass(me, 1)).toBe(true);
-    expect(me.weapon).toBe(true);
-    expect(me.moneyHand).toBe(5000);
-    expect(sql.some((s) => s.q.includes('SET `weapon` = 1'))).toBe(true);
-    expect(await S.buyWeaponPass(me, 1)).toBe(false);
+    expect(me.weapon).toBe(false);
+    expect(me.moneyHand).toBe(20000);
+    expect(sql.some((s) => s.q.includes('SET `weapon` = 1'))).toBe(false);
   });
-  it('Waffenschein-Schalter: nur in Reichweite, Dialog wird erwartet', () => {
+  it('Waffenschein-Schalter: nur in Reichweite, Hinweis auf die Behörden statt Kauf-Dialog', () => {
     expect(S.pressWeaponPassDesk(me.player, me)).toBe(false);
     pos.set(1, [S.WEAPON_PASS_DESK.x, S.WEAPON_PASS_DESK.y, S.WEAPON_PASS_DESK.z]);
     expect(S.pressWeaponPassDesk(me.player, me)).toBe(true);
-    const yn = JSON.parse(String(to(1, 'hud_show').at(-1)!.args[1]));
-    expect(yn.function).toBe('yesNo_buyWeaponPass');
+    expect(to(1, 'hud_show')).toHaveLength(0);
+    expect(notes(1).at(-1)).toContain('nicht mehr verkauft');
   });
   it('Krankenversicherung abschließen/kündigen, ablehnen', async () => {
     await S.setInsurance(me, true, 1);

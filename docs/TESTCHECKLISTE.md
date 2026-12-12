@@ -57,6 +57,10 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Neuer Charakter und Schönheitsklinik funktionieren wie bisher (Regler schnell ziehen, danach stimmt das Aussehen)
 - [ ] Friseur: Farbe/Frisur wählen und bezahlen – gekauft wird genau die zuletzt gewählte Auswahl
 
+## Waffenschein
+- [ ] Schalter am PD: kein Kauf mehr, Hinweis
+- [ ] Akte: Knopf „Ausstellen“ beim Waffenschein; Leitung (Rang 10+) kann, Mitglied ohne Recht nicht; nicht an sich selbst; mit Sperre abgelehnt
+
 ## Support-Laptop Spielerfenster
 - [ ] Spielerliste → Adminpanel zeigt Daten, Verwarnungen, letzte Admin-Aktionen
 - [ ] Rang 3: nur Teleport/Kick/Verwarnen/Chat sichtbar; Rang 7: alles

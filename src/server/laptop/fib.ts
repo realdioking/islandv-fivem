@@ -390,6 +390,7 @@ export function registerLaptopFib(): void {
   // FIB.vue sendet (characterId, paragraph_id, reason_id) – getauscht an die Akte (reason_id = Kategorie)
   onClient('laptop_fib_removeCrime', [ID, arg.int(), arg.int()] as const, (p, id, paragraphId, reasonId) => akte.removeCrime(p, id, reasonId, paragraphId, 'fib'));
   onClient('laptop_fib_removeLicense', [ID, arg.int()] as const, (p, id, l) => akte.removeLicense(p, id, l, 'fib'));
+  onClient('laptop_fib_issueLicense', [ID, arg.int()] as const, (p, id, l) => akte.issueLicenseAndRefresh(p, id, l, 'fib'));
   onClient('laptop_fib_extendLicenseBan', [ID, arg.int()] as const, (p, id, l) => akte.extendLicenseBan(p, id, l, 'fib'));
   onClient('laptop_fib_requestVehicleData', [arg.optional(arg.str(64), '')] as const, (p, v) => searchVehicle(p, v, 'fib'));
 

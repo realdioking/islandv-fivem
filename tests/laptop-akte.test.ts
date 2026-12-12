@@ -257,7 +257,7 @@ describe('Detailansicht', () => {
     const d = lastJson(3, 'laptop_fib_setdetailActive');
     expect(d).toMatchObject({ id: 901, crime: null, house: '', belong: 'LCN', note: '', fingerprint: null, crimePay: 0, crimeTime: 0 });
     expect(d.license[0]).toEqual({ id: 0, name: 'PKW Führerschein', hasLicense: true, licenseSperre: null });
-    expect(d.license[6]).toEqual({ id: 6, name: 'Waffenschein', hasLicense: true, licenseSperre: '01.01.2999 10:30' });
+    expect(d.license[6]).toEqual({ id: 6, name: 'Waffenschein', hasLicense: true, licenseSperre: '01.01.2999 10:30', issuable: true });
     expect(d.license[8].hasLicense).toBe(true);
     expect(queried.find((x) => x.sql.includes('LEFT JOIN'))!.params).toEqual([901]);
   });
@@ -431,6 +431,38 @@ describe('Lizenzen', () => {
     expect(to(1, 'laptop_lspd_setdetailActive')).toHaveLength(1);
     await A.extendLicenseBan(lspd.player, 999999, 0, 'lspd');
     expect(texts(1).at(-1)).toBe('Spieler nicht gefunden!');
+  });
+});
+
+describe('Waffenschein ausstellen (Phase 3)', () => {
+  it('ohne Einzelrecht abgelehnt; Leitung (Rang 10+) darf; nicht an sich selbst; Sperre und Doppelt geprüft', async () => {
+    civ.weapon = false;
+    civ.licenseSperreWeapon = null;
+    expect(await A.issueLicense(lspd.player, 400, 6, 'lspd')).toMatch(/Recht/);
+    expect(queried.some((q) => q.sql.includes('fraction_member_rights'))).toBe(true);
+    expect(await A.issueLicense(lspd.player, 400, 0, 'lspd')).toMatch(/nicht ausgestellt/); // PKW nicht hier
+    const rank = lspd.fracRank;
+    lspd.fracRank = 10;
+    expect(await A.issueLicense(lspd.player, lspd.characterId, 6, 'lspd')).toMatch(/selbst/);
+    civ.licenseSperreWeapon = new Date(Date.now() + 3600_000);
+    expect(await A.issueLicense(lspd.player, 400, 6, 'lspd')).toMatch(/Lizenzsperre/);
+    civ.licenseSperreWeapon = null;
+    expect(await A.issueLicense(lspd.player, 400, 6, 'lspd')).toBeNull();
+    expect(civ.weapon).toBe(true);
+    expect(executed.map((e) => e.sql)).toEqual([
+      'UPDATE `characters` SET `weapon` = 1 WHERE `id` = ?',
+      'INSERT INTO `log_license_issue` (`license`, `character_id`, `issuer_character_id`, `fraction_id`) VALUES (?, ?, ?, ?)',
+    ]);
+    expect(texts(4).at(-1)).toContain('hat dir den Waffenschein ausgestellt');
+    expect(texts(3).at(-1)).toContain('den Waffenschein ausgestellt!'); // FIB wird informiert
+    expect(await A.issueLicense(lspd.player, 400, 6, 'lspd')).toMatch(/bereits/);
+    lspd.fracRank = rank;
+  });
+  it('Mitglied mit vergebenem Recht darf; Zivilist bekommt nichts', async () => {
+    civ.weapon = false;
+    routes = [['fraction_member_rights', () => [{ 1: 1 }]]];
+    expect(await A.issueLicense(lspd.player, 400, 6, 'lspd')).toBeNull();
+    expect(await A.issueLicense(civ.player, 400, 6, 'lspd')).toBe('Nur im Dienst');
   });
 });
 

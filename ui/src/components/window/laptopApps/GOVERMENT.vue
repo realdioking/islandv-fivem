@@ -152,6 +152,7 @@
                         @save-detail="saveDetail"
                         @remove-crime="removeCrime"
                         @remove-license="removeLicense"
+                        @issue-license="issueLicense"
                         @extend-license-ban="extendLicenseBan"
                         @request-paragraph="requestParagraph"
                         @give-crimes="givePlayerCrimes"
@@ -591,6 +592,9 @@
             },
             removeCrime: function(characterID, paragraph_id, reason_id) {
                 mp.trigger('laptop_GOVERMENT_removeCrime', characterID, paragraph_id, reason_id)
+            },
+            issueLicense: function (characterID, licenseID) {
+            	mp.trigger('laptop_GOVERMENT_issueLicense', characterID, licenseID)
             },
             removeLicense: function(characterID, licenseID) {
                 mp.trigger('laptop_GOVERMENT_removeLicense', characterID, licenseID)

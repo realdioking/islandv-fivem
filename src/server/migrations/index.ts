@@ -619,4 +619,31 @@ const v019: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019];
+/** V020 – Phase 3: Einzelrechte für Fraktionsmitglieder, Protokoll ausgestellter Lizenzen */
+const v020: Migration = {
+  version: 20,
+  name: 'fraction_member_rights',
+  async up(ctx) {
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`fraction_member_rights\` (
+      \`character_id\` INT NOT NULL,
+      \`right_key\` VARCHAR(32) NOT NULL,
+      \`fraction_id\` INT NOT NULL,
+      \`granted_by\` INT NULL DEFAULT NULL,
+      \`granted_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`character_id\`, \`right_key\`),
+      KEY \`idx_fraction\` (\`fraction_id\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`log_license_issue\` (
+      \`id\` INT NOT NULL AUTO_INCREMENT,
+      \`license\` VARCHAR(16) NOT NULL,
+      \`character_id\` INT NOT NULL,
+      \`issuer_character_id\` INT NOT NULL,
+      \`fraction_id\` INT NOT NULL,
+      \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`id\`),
+      KEY \`idx_character\` (\`character_id\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020];

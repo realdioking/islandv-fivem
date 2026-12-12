@@ -242,6 +242,7 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | 12.12.2026 | Phase 2b Balancing (V018, `balance.test.ts` 7); verify grün, 874 Tests. V014–V018 nicht live, ingame nicht getestet. | bestanden |
 | 12.12.2026 | Phase 3 Geld ohne Nachkomma (V019, 876 Tests, Probelauf V019 auf DB-Kopie ok). V014–V019 nicht live, ingame nicht getestet. | bestanden |
 | 12.12.2026 | Phase 3 Support-Laptop-Spielerfenster (`support-player.test.ts` 6, 882 Tests). Ingame nicht getestet. | bestanden |
+| 12.12.2026 | Phase 3 Waffenschein durch Behörden (V020, 884 Tests). Ingame nicht getestet. | bestanden |
 | 12.12.2026 | FRA-01: 9 Tests (Laden, Dienst nur nach Menü am Spind, Suspendierung/Leitstellen-Freigabe, Spezialdienst trägt aus Streifen aus, Ausrüstungsliste/Preis aus DB, Gang ohne Dienst, Lagerausbau-Kosten, Fraktionsbank, Streifen/Einsätze). Gesamtlauf, SQL-Prüfung 777. Serverstart: 13 Fraktionen, 72 Ausrüstung, 9 Basen, 20 Interaktionen, 12 Banken | 391/391, SQL 0 Fehler |
 | – | FRA-01 im Spiel (Dienst am Spind, Basis betreten, Fraktionsbank) | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |

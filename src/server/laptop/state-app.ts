@@ -456,6 +456,7 @@ export function createStateApp(cfg: StateAppConfig) {
     );
     onClient(ev('removeCrime'), [ID, ID, arg.optional(ID, 0)] as const, withChar(removeCrime));
     onClient(ev('removeLicense'), [ID, ID] as const, (p, id, lic) => akte.removeLicense(p, id, lic, cfg.prefix));
+    onClient(ev('issueLicense'), [ID, ID] as const, (p, id, lic) => akte.issueLicenseAndRefresh(p, id, lic, cfg.prefix));
     onClient(ev('extendLicenseBan'), [ID, ID] as const, (p, id, lic) => akte.extendLicenseBan(p, id, lic, cfg.prefix));
   }
 

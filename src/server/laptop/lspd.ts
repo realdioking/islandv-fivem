@@ -610,6 +610,7 @@ export function registerLaptopLspd(): void {
   // LSPD.vue sendet (characterId, reason_id, paragraph_id) – Reihenfolge wie die Akte
   onClient('laptop_lspd_removeCrime', [ID, arg.int(), arg.int()] as const, (p, id, reasonId, paragraphId) => akte.removeCrime(p, id, reasonId, paragraphId, 'lspd'));
   onClient('laptop_lspd_removeLicense', [ID, arg.int()] as const, (p, id, l) => akte.removeLicense(p, id, l, 'lspd'));
+  onClient('laptop_lspd_issueLicense', [ID, arg.int()] as const, (p, id, l) => akte.issueLicenseAndRefresh(p, id, l, 'lspd'));
   onClient('laptop_lspd_extendLicenseBan', [ID, arg.int()] as const, (p, id, l) => akte.extendLicenseBan(p, id, l, 'lspd'));
   onClient('laptop_lspd_extra_detailActive', [ID] as const, (p, id) => akte.detailActive(p, id, 'lspd'));
   onClient('laptop_lspd_extra_createcaseActive', [ID] as const, (p, id) => akte.createCaseActive(p, id, 'lspd'));

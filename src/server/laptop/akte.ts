@@ -8,6 +8,7 @@ import { addCrime } from '../records';
 import { formatGermanDateTime, parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { createFineEmail as fineEmail } from './email';
 import { Fraction } from '../../shared/fractions';
+import { hasMemberRight } from '../fraction/member-rights';
 
 /** LaptopEmailEvent.createFineEmail mit der Argumentreihenfolge des Bestands */
 const createFineEmail = (
@@ -189,6 +190,8 @@ export interface LicenseData {
   name: string;
   hasLicense: boolean;
   licenseSperre: string | null;
+  /** Phase 3: Behörde kann diese Lizenz im Laptop ausstellen (Knopf „Ausstellen“) */
+  issuable?: boolean;
 }
 export interface PlayerDetailData {
   id: number;
@@ -328,6 +331,7 @@ export async function buildDetail(characterId: number, now = new Date()): Promis
       hasLicense: flags[id],
       licenseSperre: activeBan(target[l.ban], now),
     }));
+    for (const x of license) if (ISSUABLE_LICENSES[x.id]) x.issuable = true;
     license.push({ id: 8, name: 'Erste-Hilfe-Kurs', hasLicense: target.firstAid, licenseSperre: null });
     return {
       id: target.characterId,
@@ -355,6 +359,7 @@ export async function buildDetail(characterId: number, now = new Date()): Promis
     hasLicense: truthy(row[l.column]),
     licenseSperre: activeBan(parseDbDate(row[l.ban]), now),
   }));
+  for (const x of license) if (ISSUABLE_LICENSES[x.id]) x.issuable = true;
   license.push({ id: 8, name: 'Erste-Hilfe-Kurs', hasLicense: truthy(row.firstAid), licenseSperre: null });
   const { crimes, time, pay } = buildCrimes(await crimeRows(), false);
   let fingerprint: string | null = null;
@@ -577,6 +582,53 @@ export async function removeLicense(p: IvPlayer, characterId: number, id: number
   }
 }
 
+/** Lizenzen, die Behörden ausstellen dürfen (Phase 3: Waffenschein nicht mehr kaufbar) → nötiges Einzelrecht */
+export const ISSUABLE_LICENSES: Readonly<Record<number, 'weaponLicense'>> = { 6: 'weaponLicense' };
+
+/**
+ * Phase 3 – Lizenz ausstellen (Betreiberwunsch 12.12.2026): SAPD/FIB/DOJ/Army im Dienst mit Einzelrecht
+ * (Leitung immer). Nicht an sich selbst, nicht bei aktiver Sperre, nicht doppelt. Online sofort, offline in der DB.
+ * Jede Ausstellung steht in `log_license_issue` und wird allen Behörden gemeldet.
+ */
+export async function issueLicense(p: IvPlayer, characterId: number, id: number, eventPrefix: string, now = new Date()): Promise<string | null> {
+  const c = allowedCharacter(p, eventPrefix);
+  if (!c) return 'Nur im Dienst';
+  const right = ISSUABLE_LICENSES[id];
+  const l = Number.isInteger(id) ? LICENSES[id] : undefined;
+  if (!right || !l) return 'Diese Lizenz kann hier nicht ausgestellt werden';
+  if (!(await hasMemberRight(c, right))) return 'Dir fehlt das Recht, diese Lizenz auszustellen';
+  if (characterId === c.characterId) return 'Du kannst dir selbst keine Lizenz ausstellen';
+  const target = onlineByCharacterId(characterId);
+  let first: string;
+  let last: string;
+  if (target) {
+    if ((target as unknown as Record<LicenseColumn, boolean>)[l.column]) return 'Die Person hat diese Lizenz bereits';
+    const ban = target[l.ban];
+    if (ban && ban > now) return `Lizenzsperre bis ${formatGermanDateTime(ban)}`;
+    (target as unknown as Record<LicenseColumn, boolean>)[l.column] = true;
+    first = target.firstname;
+    last = target.lastname;
+  } else {
+    const [row] = await db().query(`SELECT \`firstname\`, \`lastname\`, \`${l.column}\` AS has_license, \`${l.ban}\` AS ban FROM \`characters\` WHERE \`id\` = ? LIMIT 1`, [characterId]);
+    if (!row) return 'Person nicht gefunden';
+    if (Number(row.has_license) === 1) return 'Die Person hat diese Lizenz bereits';
+    const ban = parseDbDate(row.ban);
+    if (ban && ban > now) return `Lizenzsperre bis ${formatGermanDateTime(ban)}`;
+    first = String(row.firstname ?? '');
+    last = String(row.lastname ?? '');
+  }
+  await db().execute(`UPDATE \`characters\` SET \`${l.column}\` = 1 WHERE \`id\` = ?`, [characterId]);
+  await db().execute('INSERT INTO `log_license_issue` (`license`, `character_id`, `issuer_character_id`, `fraction_id`) VALUES (?, ?, ?, ?)', [l.column, characterId, c.characterId, c.fractionId]);
+  const exName = executorName(c);
+  if (target) notify(target.player, 'green', l.name, `${exName} hat dir den ${l.name} ausgestellt.`);
+  notify(p, 'green', 'Lizenz ausgestellt', `Du hast ${first} ${last} den ${l.name} ausgestellt!`);
+  for (const o of characters.values()) {
+    if (!isAuthority(o.fractionId) || o === c) continue;
+    notify(o.player, NOTIFY_COLOR_LICENSE[o.fractionId], NOTIFY_NAME_LICENSE[o.fractionId], `Der Beamte ${exName} hat ${first} ${last} den ${l.name} ausgestellt!`);
+  }
+  return null;
+}
+
 /** LaptopAkteEvent.ExtendLicenseBan – laufende Sperre um 1 h verlängern, danach Detailansicht neu senden */
 export async function extendLicenseBan(p: IvPlayer, characterId: number, id: number, eventPrefix: string, now = new Date()): Promise<void> {
   const c = allowedCharacter(p, eventPrefix);
@@ -718,4 +770,16 @@ export async function checkAndAddZwangsvollstreckung(characterId: number): Promi
  */
 export function registerLaptopAkte(): void {
   /* bewusst leer */
+}
+
+/** Ausstellen mit Meldung und neuer Detailansicht (Laptop-Ereignis) */
+export async function issueLicenseAndRefresh(p: IvPlayer, characterId: number, id: number, eventPrefix: string): Promise<void> {
+  try {
+    const error = await issueLicense(p, characterId, id, eventPrefix);
+    if (error) notify(p, 'red', 'Lizenz', error);
+  } catch (e) {
+    log.error('Lizenz ausstellen fehlgeschlagen', e);
+    notify(p, 'red', 'Lizenz', 'Ausstellen fehlgeschlagen');
+  }
+  if (allowedCharacter(p, eventPrefix)) await detailActive(p, characterId, eventPrefix);
 }

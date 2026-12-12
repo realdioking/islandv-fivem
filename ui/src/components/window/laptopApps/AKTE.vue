@@ -75,6 +75,7 @@
                         <span v-else-if="license.hasLicense" class="akte_detail_yes">
                             <button class="akte_crime_add_btn" v-on:click="removeLicense(license)">Entfernen</button>Vorhanden
                         </span>
+                        <span v-else-if="license.issuable"><button class="akte_crime_add_btn" v-on:click="issueLicense(license)">Ausstellen</button></span>
                         <span v-else class="akte_detail_no">Nicht vorhanden</span>
                     </div>
                 </div>
@@ -267,6 +268,9 @@ export default {
                 const in4h = new Date(Date.now() + 4 * 60 * 60 * 1000);
                 entry.licenseSperre = in4h.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
             }
+        },
+        issueLicense(license) {
+            this.$emit('issue-license', this.detailPlayer.id, license.id);
         },
         extendLicenseBan(license) {
             this.$emit('extend-license-ban', this.detailPlayer.id, license.id);
