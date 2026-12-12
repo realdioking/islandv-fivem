@@ -332,8 +332,21 @@ describe('DRIVING', () => {
     expect(dmv.fracRank).toBe(3);
     await call('laptop_driving_downrank', 5, 60);
     expect(dmv.fracRank).toBe(2);
+    // 12.12.2026: gespeichert und nicht unter Rang 1
+    expect(executed.filter((e) => e.sql.includes('SET `fracRank` = ?')).at(-1)!.params).toEqual([2, dmv.characterId, 4]);
+    dmv.fracRank = 1;
+    await call('laptop_driving_downrank', 5, 60);
+    expect(dmv.fracRank).toBe(1);
+    dmv.fracRank = 2;
+    // 12.12.2026: Rauswurf gibt Leitstelle frei und trägt aus Streifen aus
+    const ST = await import('../src/server/fraction/streifen');
+    const st = ST.createStreife('DMV-1', 1, 4);
+    ST.addStreifenMember(st.id, 'Lehrer Test');
+    dmv.isLeitstelle = true;
     await call('laptop_driving_kick', 5, 60);
-    expect(dmv).toMatchObject({ fractionId: 0, fracRank: 0, duty: false, dienstnummer: '' });
+    expect(dmv).toMatchObject({ fractionId: 0, fracRank: 0, duty: false, dienstnummer: '', isLeitstelle: false });
+    expect(ST.streifenById(st.id)!.members).toEqual([]);
+    ST.deleteStreife(st.id);
     const u = executed.find((e) => e.sql.includes('`fractionID` = NULL'))!;
     expect(u.sql).toContain("`duty` = 0, `dienstnummer` = ''");
     expect(u.sql).not.toContain('`gtf`');

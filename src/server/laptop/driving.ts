@@ -18,6 +18,7 @@ import {
   fractionOverview,
   fullName,
   inviteMember,
+  changeMemberRank,
   kickMember,
   markAccepted,
   serviceCallData,
@@ -100,29 +101,18 @@ export async function kick(p: IvPlayer, c: Character, accountId: number): Promis
   await kickMember(p, c, DRIVING, accountId, { fullReset: false, refresh: () => drivingManage(p, c) });
 }
 
-/** laptop_driving_downrank (nur online, wie im Bestand; Rang wird über saveStats gespeichert) */
-export function downrank(p: IvPlayer, c: Character, accountId: number): void {
+/** laptop_driving_downrank – 12.12.2026: sofort gespeichert, auch offline; nicht mehr unter Rang 1 (Bestand erlaubte 0) */
+export async function downrank(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (c.fractionId !== DRIVING) return;
-  const t = characters.get(accountId);
-  if (!t || t.fractionId !== c.fractionId) return;
-  if (c.fracRank < LEAD_RANK || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
-  if (t.fracRank - 1 >= 0) {
-    t.fracRank--;
-    notify(p, 'red', 'Rangänderung', `Du hast den Rang von ${fullName(t)} geändert!`);
-    notify(t.player, 'red', 'Rangänderung', `Dein Rang wurde von ${fullName(c)} geändert!`);
-  }
+  if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
+  await changeMemberRank(p, c, DRIVING, accountId, -1);
 }
 
-/** laptop_driving_uprank (nur online, wie im Bestand) */
-export function uprank(p: IvPlayer, c: Character, accountId: number): void {
-  if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
+/** laptop_driving_uprank – 12.12.2026: sofort gespeichert, auch offline */
+export async function uprank(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (c.fractionId !== DRIVING) return;
-  const t = characters.get(accountId);
-  if (!t || t.fractionId !== c.fractionId) return;
-  if (t.fracRank + 1 >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
-  t.fracRank++;
-  notify(p, 'green', 'Rangänderung', `Du hast den Rang von ${fullName(t)} geändert!`);
-  notify(t.player, 'green', 'Rangänderung', `Dein Rang wurde von ${fullName(c)} geändert!`);
+  if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
+  await changeMemberRank(p, c, DRIVING, accountId, 1);
 }
 
 type LicenseCol = 'car' | 'truck' | 'bike' | 'boat' | 'planeA' | 'planeB' | 'transport';

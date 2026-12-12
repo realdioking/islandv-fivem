@@ -7,7 +7,7 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
-import { capExemptRank, endCivilduty, isFmedicCapReached, isGtfCapReached } from '../fraction/core';
+import { capExemptRank, endCivilduty, isFmedicCapReached, isGtfCapReached, releaseFractionRoles } from '../fraction/core';
 import { rankName } from '../interaction/documents';
 import { serviceCalls, serviceCallsChanged, type ServiceCall } from '../phone/service';
 import { arg } from '../../shared/validation';
@@ -391,6 +391,7 @@ export async function kick(p: IvPlayer, c: Character, accountId: number, cfg: St
     logFractionActivity(t.characterId, false, t.fractionId);
     const sperre = kickSperre(t.fracRank, t.frakInvite);
     if (sperre) t.frakSperre = sperre;
+    releaseFractionRoles(t);
     t.fractionId = 0;
     t.fracRank = 0;
     t.duty = false;

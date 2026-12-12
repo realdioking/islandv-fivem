@@ -345,6 +345,16 @@ function releaseLeitstelle(c: Character, number: string): void {
   }
 }
 
+/**
+ * Vor dem Verlassen einer Fraktion (Kündigung, Rauswurf, /sf): Leitstelle freigeben und aus allen Streifen austragen.
+ * 12.12.2026: Bisher blieb ein Gekündigter Leitstelle (blockierte sie für die Fraktion) und Streifenmitglied.
+ * Muss aufgerufen werden, solange c.fractionId noch die alte Fraktion ist.
+ */
+export function releaseFractionRoles(c: Character): void {
+  if (c.isLeitstelle) releaseLeitstelle(c, leitstelleNumberText(c.fractionId));
+  removeMemberFromAll(`${c.firstname} ${c.lastname}`);
+}
+
 export async function changeDuty(p: IvPlayer, c: Character): Promise<void> {
   if (c.specialduty) return notify(p, 'red', 'Dienst', 'Beende zuerst den Spezialdienst!');
   if (c.civildutyActive) return notify(p, 'red', 'Dienst', 'Beende zuerst den Zivildienst!');

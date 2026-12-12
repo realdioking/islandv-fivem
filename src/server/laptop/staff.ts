@@ -7,6 +7,7 @@ import { world } from '../core/world';
 import { rankName } from '../interaction/documents';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { sendFractionInvite } from './invites';
+import { releaseFractionRoles } from '../fraction/core';
 
 /**
  * PLY-11 Laptop – gemeinsame Bausteine der Dienst-Apps SAMD (lsmc.ts), DMV (driving.ts) und Special Units (special.ts):
@@ -259,6 +260,7 @@ export async function kickMember(p: IvPlayer, c: Character, fractionId: number, 
     if (sperre) t.frakSperre = sperre;
     // removeWeapons vor dem Zurücksetzen der Dienstflags: entfernt den aktiven (Dienst-)Waffensatz
     await t.weapons.removeAll(db());
+    releaseFractionRoles(t);
     t.fractionId = 0;
     t.fracRank = 0;
     t.duty = false;
@@ -297,4 +299,39 @@ export async function kickMember(p: IvPlayer, c: Character, fractionId: number, 
   );
   notify(p, 'red', 'Kündigung', `Du hast ${String(r.firstname ?? '')} ${String(r.lastname ?? '')} gekündigt!`);
   await opts.refresh();
+}
+
+/**
+ * Rang eines Mitglieds um eine Stufe ändern und speichern (online wie offline).
+ * 12.12.2026: gemeinsam für LSMC, DMV und Darknet – DMV und Darknet änderten den Rang bisher nur im laufenden Server
+ * (ging beim Neustart verloren, offline gar nicht), der DMV erlaubte Rang 0.
+ * Regeln: Ziel in derselben Fraktion und unter dem eigenen Rang; nach oben höchstens bis eine Stufe unter dem eigenen,
+ * nach unten nicht unter `minRank` (Standard 1). Die Berechtigung des Ausführenden prüft der Aufrufer.
+ */
+export async function changeMemberRank(p: IvPlayer, c: Character, fractionId: number, accountId: number, delta: 1 | -1, minRank = 1): Promise<void> {
+  const t = characters.get(accountId);
+  let rank: number;
+  let characterId: number;
+  let name: string;
+  if (t) {
+    if (t.fractionId !== fractionId) return notify(p, 'red', 'Berechtigung', DENIED);
+    ({ fracRank: rank, characterId } = t);
+    name = fullName(t);
+  } else {
+    const r = await offlineCharacter(accountId, '`id`, `fracRank`, `firstname`, `lastname`, `fractionID`');
+    if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+    if (num(r.fractionID) !== fractionId) return notify(p, 'red', 'Berechtigung', DENIED);
+    rank = num(r.fracRank);
+    characterId = num(r.id);
+    name = `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`;
+  }
+  const next = rank + delta;
+  if (rank >= c.fracRank || next >= c.fracRank || next < minRank) return notify(p, 'red', 'Berechtigung', DENIED);
+  await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ? AND `fractionID` = ?', [next, characterId, fractionId]);
+  // Online-Wert erst nach dem Speichern setzen (und nur, wenn das Ziel noch in der Fraktion ist)
+  const live = characters.get(accountId);
+  if (live && live.characterId === characterId && live.fractionId === fractionId) live.fracRank = next;
+  const color = delta > 0 ? 'green' : 'red';
+  notify(p, color, 'Rangänderung', `Du hast den Rang von ${name} geändert!`);
+  if (live?.player) notify(live.player, color, 'Rangänderung', `Dein Rang wurde von ${fullName(c)} geändert!`);
 }

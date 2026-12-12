@@ -4,10 +4,11 @@ import { onClient } from '../core/events';
 import { logFractionActivity } from '../core/gamelog';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
-import { capExemptRank, isFmedicCapReached } from '../fraction/core';
+import { capExemptRank, isFmedicCapReached, releaseFractionRoles } from '../fraction/core';
 import { arg } from '../../shared/validation';
 import { toDbDateTime } from '../../shared/datetime';
 import { registerLaptopInvites, sendFractionInvite } from './invites';
+import { changeMemberRank } from './staff';
 import { dbNum as n, dbBool as bool } from '../core/db-values';
 
 /**
@@ -159,6 +160,7 @@ export async function kickMember(p: IvPlayer, c: Character, accountId: number): 
   if (t) {
     if (c.fractionId !== t.fractionId || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
     logFractionActivity(t.characterId, false, t.fractionId);
+    releaseFractionRoles(t);
     t.frakSperre = sperre;
     t.fractionId = 0;
     t.duty = false;
@@ -184,24 +186,16 @@ export async function kickMember(p: IvPlayer, c: Character, accountId: number): 
   p.triggerEvent('laptop_darknet_setManageActive', JSON.stringify(await darknetManage(c)));
 }
 
-export function downrank(p: IvPlayer, c: Character, accountId: number): void {
+/** laptop_darknet_downrank – 12.12.2026: gespeichert (vorher nur im laufenden Server), auch offline */
+export async function downrank(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (!isLead(c)) return notify(p, 'red', 'Berechtigung', DENIED);
-  const t = characters.get(accountId);
-  if (!t || t.fractionId !== c.fractionId) return;
-  if (t.fracRank <= 11 && t.fracRank > 1) {
-    if (t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
-    t.fracRank--;
-    notify(p, 'red', 'Rangänderung', `Du hast den Rang von ${fullName(t)} geändert!`);
-  } else notify(p, 'red', 'Berechtigung', DENIED);
+  await changeMemberRank(p, c, c.fractionId, accountId, -1);
 }
 
-export function uprank(p: IvPlayer, c: Character, accountId: number): void {
+/** laptop_darknet_uprank – 12.12.2026: gespeichert, auch offline */
+export async function uprank(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (!isLead(c)) return notify(p, 'red', 'Berechtigung', DENIED);
-  const t = characters.get(accountId);
-  if (!t || t.fractionId !== c.fractionId) return;
-  if (t.fracRank + 1 >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
-  t.fracRank++;
-  notify(p, 'green', 'Rangänderung', `Du hast den Rang von ${fullName(t)} geändert!`);
+  await changeMemberRank(p, c, c.fractionId, accountId, 1);
 }
 
 const fmedicText = (name: string, on: boolean) => `Du hast ${name}${on ? ' zu Feldmedic hinzugefügt!' : ' als Feldmedic entfernt!'}`;

@@ -3,11 +3,13 @@ import { callRemote, onEvent } from '../core/events';
 import { callComponent, windows } from '../core/nui';
 
 /** Port von IslandV-Client/module/window/login/index.js. */
+/**
+ * 12.12.2026 (Betreibermeldung „Berg beim Anwesen von Devin Weston unsichtbar, man fällt durch“): Der Bestand
+ * entfernte zusätzlich hei_bh1_22, hei_bh1_lod, hei_cs1_05 und hei_cs1_lod2. Unter RageMP ersetzte eine eigene Map
+ * diese Kartenabschnitte; unter FiveM gibt es sie nicht (kein stream-Ordner, keine Map-Ressource) – übrig blieb ein
+ * Loch im Gelände (cs1_05 = Hügel am Weston-Anwesen). Die vier Einträge bleiben deshalb geladen.
+ */
 const REMOVED_IPLS = [
-  'hei_bh1_22',
-  'hei_bh1_lod',
-  'hei_cs1_05',
-  'hei_cs1_lod2',
   'rc12b_destroyed', // altes Pillbox-Krankenhaus
   'rc12b_default',
   'rc12b_hospitalinterior_lod',

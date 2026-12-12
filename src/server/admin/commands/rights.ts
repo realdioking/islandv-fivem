@@ -10,6 +10,7 @@ import { toggleAduty } from '../aduty';
 import { logAdmin } from '../log';
 import { command, tryInt } from '../../chat/registry';
 import { can, defineRights } from '../../core/rights';
+import { releaseFractionRoles } from '../../fraction/core';
 
 const R = defineRights('Team', {
   setRank: { label: '/sa – Adminrang setzen (Rang 7+ vergibt nur die Projektleitung)', minRank: 7, roles: ['teamver'] },
@@ -182,6 +183,7 @@ export function registerRightsCommands(): void {
     const target = (id !== null ? players.find(id) : undefined) ?? findPlayer(true, check[1]!, '', '');
     const t = target && characterOf(target);
     if (!t) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden.');
+    if (t.fractionId !== fid) releaseFractionRoles(t); // 12.12.2026: Leitstelle/Streifen der alten Fraktion freigeben
     t.fracRank = rank;
     t.fractionId = fid;
     t.duty = true;

@@ -226,6 +226,8 @@ describe('DARKNET', () => {
   it('Uprank/Downrank: nur Gang-Leitung, nicht bis zum eigenen Rang, keine Staatsfraktion', async () => {
     await call('laptop_darknet_uprank', 1, 30);
     expect(member.fracRank).toBe(4);
+    // 12.12.2026: Rang wird gespeichert (vorher nur im laufenden Server)
+    expect(executed.find((e) => e.sql.startsWith('UPDATE `characters` SET `fracRank` = ?'))!.params).toEqual([4, member.characterId, member.fractionId]);
     member.fracRank = 9;
     await call('laptop_darknet_uprank', 1, 30);
     expect(member.fracRank).toBe(10);
@@ -248,6 +250,12 @@ describe('DARKNET', () => {
     await call('laptop_darknet_downrank', 4, 60);
     expect(cop2.fracRank).toBe(3);
     expect(texts(4)).toContain('Du bist dazu nicht berechtigt!');
+    // offline: aus der DB, gespeichert mit Fraktionsbedingung
+    executed.length = 0;
+    respond = (sql) => (sql.includes('`account_id` = ?') ? [{ id: 777, fracRank: 3, firstname: 'Off', lastname: 'Line', fractionID: member.fractionId }] : []);
+    await call('laptop_darknet_uprank', 1, 99_999);
+    expect(executed.find((e) => e.sql.includes('SET `fracRank` = ?'))!.params).toEqual([4, 777, member.fractionId]);
+    respond = () => [];
   });
 
   it('fmedic: Rang 11 eigene Gang; Leitung (Rang 10+) ist vom Cap ausgenommen (OPEN-L1)', async () => {

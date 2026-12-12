@@ -49,6 +49,13 @@ const HUD_LEADER_RANK = 10;
 
 /** Fraktionsinterner Kanal: Fraktion × 1000 bis + 10 (Staats-, Sondereinheits- und freie Kanäle nicht) */
 export const isFractionChannel = (ch: number): boolean => ch >= 1000 && ch % 1000 <= 10;
+/**
+ * Geschlossene Kanäle (nur mit Berechtigung betretbar): Fraktionskanäle, Staatskanäle 100–110 und 911, Spezialkanäle
+ * 990–999, Admin-Kanal. Dort zeigt das Funk-HUD Namen (12.12.2026: vorher nur Fraktionskanäle – im gemeinsamen
+ * Staatsfunk blieb das HUD leer). Öffentliche Kanäle bleiben anonym.
+ */
+export const isClosedChannel = (ch: number): boolean =>
+  isFractionChannel(ch) || (ch >= 100 && ch <= 110) || ch === 911 || (ch >= 990 && ch <= 999) || ch === ADMIN_CHANNEL;
 
 export interface HudSpeaker {
   id: number;
@@ -188,8 +195,8 @@ export function syncVoice(): void {
     const ch = channelOf(p);
     const members = ch === -1 ? [] : byChannel.get(ch) ?? [];
     const sending = members.filter(talking);
-    // Phase 3 Funk-HUD: Namen nur in fraktionsinternen Kanälen (dort kennen sich alle); sonst nur IDs wie bisher
-    const speakers = isFractionChannel(ch) ? sending.slice(0, HUD_MAX_SPEAKERS).map(hudSpeaker).filter((s): s is HudSpeaker => s !== null) : [];
+    // Phase 3 Funk-HUD: Namen nur in geschlossenen Kanälen (dort kennen sich alle); sonst nur IDs wie bisher
+    const speakers = isClosedChannel(ch) ? sending.slice(0, HUD_MAX_SPEAKERS).map(hudSpeaker).filter((s): s is HudSpeaker => s !== null) : [];
     const data = JSON.stringify({ members: members.map((m) => m.id), talking: sending.map((m) => m.id), channel: ch, speakers });
     if (lastRadio.get(p.id) === data) continue;
     lastRadio.set(p.id, data);
