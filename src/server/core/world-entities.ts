@@ -52,6 +52,9 @@ export function createWorldObject(model: number, pos: Vec3, heading: number): nu
 export function createWorldPed(model: number, pos: Vec3, heading: number): number {
   const ped = CreatePed(4, model, pos.x, pos.y, pos.z, heading, true, true);
   SetEntityOrphanMode(ped, 2);
+  // feste NPCs: eingefroren; Unverwundbarkeit/keine Reaktion setzt jeder Client (modules/world.ts, ivStatic)
+  FreezeEntityPosition(ped, true);
+  Entity(ped).state.set('ivStatic', true, true);
   return ped;
 }
 

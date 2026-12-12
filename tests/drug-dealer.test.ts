@@ -76,7 +76,7 @@ beforeAll(async () => {
   vi.setSystemTime(EVENING);
   const dbm = await import('../src/server/core/db');
   dbm.setDb(fakeDb as unknown as import('../src/server/core/db').Database);
-  Object.assign(g, { GetHashKey: () => 1, CreatePed: () => 77, SetEntityOrphanMode: () => undefined });
+  Object.assign(g, { GetHashKey: () => 1, CreatePed: () => 77, SetEntityOrphanMode: () => undefined, FreezeEntityPosition: () => undefined, Entity: () => ({ state: { set: () => undefined } }) });
   const cat = await import('../src/server/inventory/catalog');
   cat.setItemCatalog([
     { itemID: 27, name: 'Kokain', weight: 0 },

@@ -248,3 +248,8 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] F2: Handy fährt aus der Island-Leiste unten hoch; wegstecken fährt es bis zur Leiste zurück, dann ist wieder die Island zu sehen (kein Sprung)
 - [ ] Geldautomat: Kontobewegung neueste oben, Schrift weiß; Überweisung/Auszahlung/Einzahlung mit weißer Schrift und weißem Symbol
 - [ ] Support-App → Spieler → Adminpanel: breit, Geld „Geben“ und „Nehmen“ sichtbar, Kopfzeile sichtbar
+
+## NPCs und Farming-Blips (12.12.2026)
+- [ ] Laden-NPC und Job-/Händler-NPC anrempeln und schlagen: bleibt stehen, reagiert nicht, wehrt sich nicht
+- [ ] Nach Wegfahren und Zurückkommen (neu eingestreamt) gilt das weiterhin
+- [ ] Karte: Felder mit Symbol 801, Verarbeiter 365, Verkäufer 478; nah beieinander liegende Felder nur ein Blip (Name „A / B“)

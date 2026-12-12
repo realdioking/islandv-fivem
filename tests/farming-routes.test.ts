@@ -86,7 +86,27 @@ describe('Routen', () => {
     const items = world();
     expect(items.filter((i) => i.kind === 'marker')).toHaveLength(6); // 8 Punkte − 2 Koka
     const blips = items.filter((i) => i.kind === 'blip').map((i) => i.name);
-    expect(blips).toEqual(['Weinfeld', 'Wein Verarbeiter', 'Weinkäufer', 'Orangenbaum', 'Orangensaft Verarbeiter', 'Orangensaftkäufer', 'Dreck', 'Dreck Käufer Links', 'Dreck Käufer Rechts']);
+    expect(blips).toEqual(['Wein Verarbeiter', 'Weinkäufer', 'Orangensaft Verarbeiter', 'Orangensaftkäufer', 'Dreck Käufer Links', 'Dreck Käufer Rechts', 'Weinfeld', 'Orangenbaum', 'Dreck']);
+    const sprite = (n: string) => (items.find((i) => i.kind === 'blip' && i.name === n) as unknown as { sprite: number }).sprite;
+    expect([sprite('Weinfeld'), sprite('Wein Verarbeiter'), sprite('Weinkäufer')]).toEqual([801, 365, 478]);
+  });
+  it('Feld-Blips im Abstand von 100 m (auch verschiedene Felder) werden einer – keine doppelten Blips', () => {
+    const m = FR.mergeFieldBlips([
+      { pos: { x: 0, y: 0, z: 0 }, name: 'Apfel', color: 1 },
+      { pos: { x: 90, y: 0, z: 0 }, name: 'Birne', color: 2 },
+      { pos: { x: 180, y: 0, z: 0 }, name: 'Apfel', color: 1 }, // Kette über Birne
+      { pos: { x: 500, y: 0, z: 0 }, name: 'Wein', color: 3 },
+    ]);
+    expect(m.map((b) => b.name)).toEqual(['Apfel / Birne', 'Wein']);
+    expect(m[0]!.pos.x).toBe(90);
+    expect(m[0]!.color).toBe(1);
+  });
+  it('Testserver: zusätzlich Punkte ohne Route (Koka, Eisen, Koka-Verarbeiter) mit den Farming-Symbolen', () => {
+    FR.setupFarmingWorld(fields, processors, sellers, true);
+    const blips = world().filter((i) => i.kind === 'blip') as unknown as { name: string; sprite: number }[];
+    expect(blips.map((b) => b.name)).toEqual(expect.arrayContaining(['Eisenmiene', 'Kokainblätter', 'Eisen Verarbeiter', 'Kokainpaste Verarbeiter']));
+    expect(blips.filter((b) => b.name === 'Kokainblätter')).toHaveLength(1);
+    expect(new Set(blips.map((b) => b.sprite))).toEqual(new Set([801, 365, 478]));
   });
 });
 

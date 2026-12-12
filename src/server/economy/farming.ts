@@ -8,7 +8,6 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { every } from '../core/timers';
-import { addBlip } from '../core/world-entities';
 import { PersistentBag } from '../inventory/bag';
 import { itemDef } from '../inventory/catalog';
 import { registerContainer } from '../inventory/containers';
@@ -111,7 +110,6 @@ export async function loadFarming(q: Queryable = db()): Promise<void> {
       distance: n(r.distance), farmingTime: n(r.farmingTime), needItem: n(r.needItem), animDict: s(r.animDict), animName: s(r.animName), animFlag: n(r.animFlag),
     };
     fields.set(f.id, f);
-    if (test) addBlip(3, f.pos, 1, 44, f.name, 255, true);
   }
   for (const r of await q.query('SELECT * FROM `farming_processor`')) {
     const pr: Processor = {
@@ -119,16 +117,15 @@ export async function loadFarming(q: Queryable = db()): Promise<void> {
       outAmount: n(r.outgoingAmount), time: n(r.time), fractionId: n(r.fractionID),
     };
     processors.set(pr.id, pr);
-    if (test) addBlip(3, pr.pos, 1, 44, pr.name, 255, true);
   }
   for (const r of await q.query('SELECT * FROM `farming_sell`')) {
     const se: Seller = { id: n(r.id), name: s(r.name), pos: { x: n(r.x), y: n(r.y), z: n(r.z) }, itemId: n(r.itemID), amount: n(r.amount), price: n(r.price), fractionId: n(r.fractionID) };
     sellers.set(se.id, se);
-    if (test) addBlip(3, se.pos, 1, 44, se.name, 255, true);
   }
   log.info(`${fields.size} Farmfelder, ${processors.size} Verarbeiter, ${sellers.size} Verkäufer geladen`);
-  // Phase 3: sichtbare Punkte, Routen-Blips, Hinweis an illegalen Feldern (Testserver zeigt oben ohnehin alle Punkte)
-  if (!test) setupFarmingWorld([...fields.values()], [...processors.values()], [...sellers.values()]);
+  // Phase 3: sichtbare Punkte, Routen-Blips, Hinweis an illegalen Feldern. Testserver: zusätzlich alle übrigen Punkte
+  // (Bestand: je Punkt ein Blip 3 – jetzt mit den Farming-Symbolen und ohne doppelte Feld-Blips)
+  setupFarmingWorld([...fields.values()], [...processors.values()], [...sellers.values()], test);
 }
 
 /* ---------- Feld ---------- */

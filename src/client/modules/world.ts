@@ -1,4 +1,5 @@
 import type { WorldItem, WorldMarker } from '../../shared/world';
+import { makeStatic } from './places';
 import { onEvent } from '../core/events';
 import { loadAnimDict } from '../core/util';
 import { ANIM_BLEND_IN, ANIM_BLEND_OUT } from './world-rules';
@@ -65,4 +66,17 @@ export function initWorld(): void {
     TaskPlayAnim(ped, String(dict), String(anim), ANIM_BLEND_IN, ANIM_BLEND_OUT, -1, loop ? 1 : 0, 0, false, false, false);
   });
   startMarkerLoop();
+  // Serverseitige feste NPCs (ivStatic): beim Einstreamen ruhigstellen – auch nach erneutem Einstreamen (neues Handle)
+  const calmed = new Set<number>();
+  setInterval(() => {
+    const present = new Set<number>();
+    for (const ped of GetGamePool('CPed') as number[]) {
+      if (IsPedAPlayer(ped)) continue;
+      present.add(ped);
+      if (calmed.has(ped) || !NetworkGetEntityIsNetworked(ped) || !Entity(ped).state.ivStatic) continue;
+      makeStatic(ped);
+      calmed.add(ped);
+    }
+    for (const ped of calmed) if (!present.has(ped)) calmed.delete(ped);
+  }, 1500);
 }
