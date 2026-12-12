@@ -187,3 +187,7 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Neu: Inventar, Shop, Garage, Geldautomat sehen modern aus; alle übrigen Fenster lesbar (Farben)
 - [ ] Alt: alles exakt wie bisher
 - [ ] Server-Standard im Einstellungs-Panel ändern: Spieler mit „Standard“ wechseln sofort
+
+## Munitionsauswertung abbrechen (Phase 4)
+- [ ] An der Auswertungsstelle Beweis benutzen, mit ESC oder „Abbrechen“ schließen: Meldung „Auswertung abgebrochen“, Beweis bleibt, Spieler nicht eingefroren, Mauszeiger weg
+- [ ] Danach erneut starten und abschließen: Ergebnis wie gewohnt

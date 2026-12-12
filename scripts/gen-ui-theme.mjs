@@ -227,7 +227,8 @@ export function generate() {
     let next = injectThemeStyles(text, themed);
     // eigene <style>-Blöcke der Komponente → gen/components/<Pfad>.css, eingebunden direkt hinter dem Block
     const relVue = relative(COMPONENT_DIR, vue).replace(/\\/g, '/');
-    const inline = [...next.matchAll(INLINE_STYLE)];
+    // Blöcke, die selbst schon Theme-Regeln sind (body.theme-new …), gehören zum neuen Design – nicht erneut umsetzen
+    const inline = [...next.matchAll(INLINE_STYLE)].filter((m) => !m[2].includes('body.theme-new'));
     const chunks = inline.map((m) => themeFor(m[2]));
     if (chunks.some((c) => c.length)) {
       const rel = `components/${relVue.replace(/\.vue$/, '.css')}`;
@@ -240,7 +241,10 @@ export function generate() {
       const last = inline[chunks.map((c) => c.length > 0).lastIndexOf(true)];
       const line = `<style${last[1]} src="${src}"></style>`;
       const end = last.index + last[0].length;
-      if (!next.slice(end).replace(/^\s*/, '').startsWith(line)) next = `${next.slice(0, end)}\n${line}${next.slice(end)}`;
+      // genau eine Einbindung, direkt hinter dem Block (weitere an anderer Stelle entfernen)
+      const before = next.slice(0, end).split(`\n${line}`).join('');
+      const rest = next.slice(end).replace(/^\r?\n/, '\n').split(`\n${line}`).join('');
+      next = `${before}\n${line}${rest}`;
     }
     if (next !== text) components.set(vue, next);
   }

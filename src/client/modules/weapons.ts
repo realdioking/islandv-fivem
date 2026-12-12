@@ -20,13 +20,20 @@ export function initWeapons(): void {
     windows.window = 'AmmoMinigame';
     setCursor(true);
   });
+  const closeMinigame = () => {
+    if (windows.window !== 'AmmoMinigame') return;
+    windows.closeWindow('AmmoMinigame');
+    setCursor(false);
+    callLocal('player_freeze', false);
+  };
   onEvent('ammo_minigame_result', (success: unknown) => {
     callRemote('ammo_minigame_result', success);
-    if (windows.window === 'AmmoMinigame') {
-      windows.closeWindow('AmmoMinigame');
-      setCursor(false);
-      callLocal('player_freeze', false);
-    }
+    closeMinigame();
+  });
+  // Phase 4: Abbrechen (Knopf/ESC) ohne Ergebnis
+  onEvent('ammo_minigame_cancel', () => {
+    callRemote('ammo_minigame_cancel');
+    closeMinigame();
   });
   let current = 0;
   let lastAmmo = -1;

@@ -3,6 +3,7 @@
     <div class="ammo-minigame__overlay">
       <div class="ammo-minigame__box">
         <div class="ammo-minigame__title">Munitionsauswertung</div>
+        <div class="ammo-minigame__step">Verfahren: {{ ['Zeitfenster', 'Probencode', 'Reihenfolge', 'Feinjustierung', 'Befund'][gameType - 1] }}</div>
 
         <!-- Typ 1: Klicke wenn der Balken in der grünen Zone ist -->
         <div v-if="gameType === 1" class="ammo-minigame__game">
@@ -46,6 +47,8 @@
           <p>Wähle die richtige Aussage:</p>
           <button v-for="(opt, i) in options" :key="i" class="ammo-minigame__opt" @click="checkOption(i)">{{ opt }}</button>
         </div>
+        <!-- Phase 4: jederzeit abbrechbar ohne Ergebnis (Server zieht die Freigabe zurück) -->
+        <button class="ammo-minigame__cancel" @click="cancel">Abbrechen <span>ESC</span></button>
       </div>
     </div>
   </div>
@@ -59,6 +62,11 @@ export default Components.register({
   props: ['data'],
   mounted() {
     if (this.data) this.show(this.data)
+    window.addEventListener('keydown', this.onKey)
+  },
+  beforeDestroy() {
+    window.removeEventListener('keydown', this.onKey)
+    this.stopAll()
   },
   watch: {
     data(v) { if (v) this.show(v) }
@@ -86,6 +94,7 @@ export default Components.register({
       sliderTargetStart: 40,
       sliderTargetEnd: 60,
       sliderInterval: null,
+      seqInterval: null,
       // Typ 5
       options: ['Falsch', 'Richtig', 'Falsch'],
       correctIndex: 1
@@ -118,6 +127,8 @@ export default Components.register({
     stopAll() {
       if (this.runnerInterval) clearInterval(this.runnerInterval)
       if (this.sliderInterval) clearInterval(this.sliderInterval)
+      if (this.seqInterval) clearInterval(this.seqInterval)
+      this.seqInterval = null
       this.runnerInterval = null
       this.sliderInterval = null
     },
@@ -163,7 +174,7 @@ export default Components.register({
       this.phase = 'watch'
       this.seqIndex = 0
       let idx = 0
-      const t = setInterval(() => {
+      const t = this.seqInterval = setInterval(() => {
         if (idx > 0) this.$set(this.sequenceShow, this.sequence[idx - 1], false)
         if (idx >= 3) {
           clearInterval(t)
@@ -200,6 +211,17 @@ export default Components.register({
     checkOption(i) {
       this.finish(i === this.correctIndex)
     },
+    onKey(e) {
+      if (this.visible && e.key === 'Escape') {
+        e.preventDefault()
+        this.cancel()
+      }
+    },
+    cancel() {
+      this.stopAll()
+      this.visible = false
+      if (typeof mp !== 'undefined' && mp.trigger) mp.trigger('ammo_minigame_cancel')
+    },
     finish(success) {
       this.stopAll()
       this.visible = false
@@ -226,6 +248,29 @@ export default Components.register({
 .ammo-minigame__seq-btn.lit { background: #6a6; color: #fff; }
 .ammo-minigame__slider-bg { height: 28px; background: #111; border-radius: 4px; position: relative; margin: 12px 0; }
 .ammo-minigame__slider-zone { position: absolute; top: 0; bottom: 0; background: rgba(0,255,0,0.4); border-radius: 4px; }
+.ammo-minigame__step { font-size: 12px; opacity: 0.6; text-align: center; margin: -10px 0 14px; }
+.ammo-minigame__cancel { display: block; margin: 14px auto 0; background: transparent; border: 1px solid #555; color: #bbb; border-radius: 4px; padding: 6px 14px; cursor: pointer; }
+.ammo-minigame__cancel span { font-size: 10px; opacity: 0.6; margin-left: 6px; border: 1px solid #666; border-radius: 3px; padding: 0 4px; }
 .ammo-minigame__slider-knob { position: absolute; top: 0; width: 8px; height: 100%; background: #fff; border-radius: 4px; transform: translateX(-50%); }
 </style>
 <style scoped src="../../style/theme/gen/components/window/AmmoMinigame.css"></style>
+
+<style scoped>
+/* Phase 4 – neues Design (nur body.theme-new) */
+body.theme-new .ammo-minigame__overlay { background: rgba(5, 7, 12, 0.72); backdrop-filter: blur(4px); }
+body.theme-new .ammo-minigame__box { background: var(--iv-bg); border: 1px solid var(--iv-border); border-top: 3px solid var(--iv-accent); border-radius: var(--iv-radius-l); box-shadow: var(--iv-shadow); min-width: 380px; padding: 26px 28px 20px; color: var(--iv-text); }
+body.theme-new .ammo-minigame__title { font-size: 17px; font-weight: 700; letter-spacing: 0.3px; }
+body.theme-new .ammo-minigame__game p { color: var(--iv-muted); text-align: center; }
+body.theme-new .ammo-minigame__bar-bg, body.theme-new .ammo-minigame__slider-bg { background: var(--iv-surface-2); border: 1px solid var(--iv-border); border-radius: 999px; overflow: hidden; }
+body.theme-new .ammo-minigame__zone, body.theme-new .ammo-minigame__slider-zone { background: rgba(var(--iv-success-rgb), 0.35); box-shadow: inset 0 0 0 1px rgba(var(--iv-success-rgb), 0.8); border-radius: 999px; }
+body.theme-new .ammo-minigame__runner, body.theme-new .ammo-minigame__slider-knob { background: #fff; box-shadow: 0 0 10px rgba(255, 255, 255, 0.8); }
+body.theme-new .ammo-minigame__btn { background: var(--iv-accent); font-weight: 700; border-radius: var(--iv-radius); padding: 12px; }
+body.theme-new .ammo-minigame__btn:hover { background: #6b9fff; }
+body.theme-new .ammo-minigame__opt { background: var(--iv-surface-2); border: 1px solid var(--iv-border); border-radius: var(--iv-radius); text-align: left; padding: 12px 14px; }
+body.theme-new .ammo-minigame__opt:hover { border-color: var(--iv-accent); background: var(--iv-accent-soft); }
+body.theme-new .ammo-minigame__input { width: 140px; letter-spacing: 8px; border-radius: var(--iv-radius); display: block; margin: 8px auto; }
+body.theme-new .ammo-minigame__seq-btn { background: var(--iv-surface-2); border: 1px solid var(--iv-border-strong); border-radius: var(--iv-radius); color: var(--iv-muted); transition: all 0.15s ease; }
+body.theme-new .ammo-minigame__seq-btn.lit { background: var(--iv-accent); border-color: var(--iv-accent); color: #fff; box-shadow: 0 0 18px rgba(var(--iv-accent-rgb), 0.7); }
+body.theme-new .ammo-minigame__cancel { border-color: var(--iv-border-strong); color: var(--iv-muted); border-radius: var(--iv-radius-s); }
+body.theme-new .ammo-minigame__cancel:hover { color: var(--iv-text); border-color: rgba(var(--iv-danger-rgb), 0.6); }
+</style>

@@ -190,5 +190,9 @@
  "Funk": {
   "kind": "window",
   "data": null
+ },
+ "AmmoMinigame": {
+  "kind": "window",
+  "data": "3"
  }
 }

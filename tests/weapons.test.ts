@@ -447,8 +447,17 @@ describe('Beweismittel Munition (373/374/375)', () => {
 
     await b.pdInformation.generateFingerprint(recording(fakeDb), b.characterId, () => 0);
     coords.set('1', [487.2, -984.4, 30.7]);
+    // Phase 4: Abbrechen ohne Ergebnis – Beweis bleibt, ein nachgeschobenes Ergebnis zählt nicht
     await fire(1, 'inventory_useItem', 375);
-    expect(to(1, 'ammo_evaluation_start')).toHaveLength(1);
+    await fire(1, 'ammo_minigame_cancel');
+    expect(notes(1).at(-1)!.text).toBe('Auswertung abgebrochen. Die Munition bleibt in der Plastiktüte.');
+    expect(a.inv.getItemAmount(375)).toBe(1);
+    const before = notes(1).length;
+    await fire(1, 'ammo_minigame_result', true);
+    await fire(1, 'ammo_minigame_cancel');
+    expect(notes(1)).toHaveLength(before);
+    await fire(1, 'inventory_useItem', 375);
+    expect(to(1, 'ammo_evaluation_start')).toHaveLength(2);
     await fire(1, 'ammo_minigame_result', true);
     expect(notes(1).at(-1)!.text).toBe('Positives Ergebnis: Fingerabdrücke konnten zugeordnet werden (AAAAAAAA).');
   });

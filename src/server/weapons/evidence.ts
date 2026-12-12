@@ -1,7 +1,7 @@
 import { arg } from '../../shared/validation';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
-import { expectCallback, onClient } from '../core/events';
+import { expectCallback, onClient, cancelCallback } from '../core/events';
 import { notify } from '../core/notify';
 import { isConnected, type Vec3 } from '../core/player';
 import { createWorldObject } from '../core/world-entities';
@@ -190,6 +190,10 @@ export function registerEvidence(): void {
     },
     { requireExpectation: true },
   );
+  // Phase 4: Minigame jederzeit abbrechbar ohne Ergebnis – Munition bleibt in der Tüte, Freigabe verfällt sofort
+  onClient('ammo_minigame_cancel', [], (p) => {
+    if (cancelCallback(p, 'ammo_minigame_result')) notify(p, 'yellow', 'Auswertung', 'Auswertung abgebrochen. Die Munition bleibt in der Plastiktüte.');
+  });
 
   onClient('inventory_useItemOnTarget', [arg.int(0), arg.int()] as const, async (p, itemId, accID) => {
     const c = characterOf(p);

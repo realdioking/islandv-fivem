@@ -4,6 +4,7 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Munitionsauswertung: jederzeit mit ESC oder „Abbrechen“ beenden, der Beweis bleibt erhalten.
 - Neu: Oberfläche im neuen Design, wählbar im Handy unter Einstellungen → Design (oder `/design`); das alte Design bleibt erhalten.
 - Support-Laptop: Anti-Cheat-Akte im Spielerfenster und Reiter „Anti-Cheat“ mit allen Schwellen.
 - Aussehen: natürliche Haaransätze je Frisur; Lautsprecher-State-Bags gegen Client-Manipulation geschützt.

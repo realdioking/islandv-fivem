@@ -73,6 +73,11 @@ function consumeExpectation(player: IvPlayer, name: string): boolean {
   return until !== undefined && until >= Date.now();
 }
 
+/** Erwartung zurückziehen (z. B. Minigame abgebrochen) – ein später nachgeschobenes Ergebnis zählt dann nicht mehr. */
+export function cancelCallback(player: IvPlayer, name: string): boolean {
+  return expectations.delete(key(player, name));
+}
+
 export function clearPlayerEventState(player: IvPlayer): void {
   limiter.clear(`${player.id}:`);
   for (const k of expectations.keys()) if (k.startsWith(`${player.id}|`)) expectations.delete(k);
