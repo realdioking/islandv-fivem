@@ -26,3 +26,29 @@ export async function businessBankTransaction(businessId: number, title: string,
     ]);
   });
 }
+
+/** Abbuchung nur bei Deckung (atomar). false = nicht genug Geld oder Business fehlt. */
+export async function businessBankDebit(businessId: number, title: string, amount: number, characterId = -99): Promise<boolean> {
+  if (!Number.isFinite(amount) || amount <= 0) throw new RangeError('Ungültiger Betrag');
+  let ok = false;
+  await db().transaction(async (tx) => {
+    const res = await tx.execute('UPDATE `business` SET `money` = ROUND(`money` - ?, 2) WHERE `id` = ? AND `money` >= ?', [amount, businessId, amount]);
+    if (res.affectedRows === 0) return;
+    ok = true;
+    const [row] = await tx.query<{ money: number }>('SELECT `money` FROM `business` WHERE `id` = ?', [businessId]);
+    await tx.execute('INSERT INTO `log_business_money` (`characterID`, `total`, `amount`, `text`, `businessID`) VALUES (?, ?, ?, ?, ?)', [
+      characterId,
+      Math.round(Number(row?.money ?? 0) * 100) / 100,
+      -Math.round(amount * 100) / 100,
+      title,
+      businessId,
+    ]);
+  });
+  return ok;
+}
+
+export async function businessInfo(businessId: number): Promise<{ id: number; name: string; money: number; ownHouse: boolean } | undefined> {
+  if (businessId <= 0) return undefined;
+  const [r] = await db().query('SELECT `id`, `name`, `money`, `ownHouse` FROM `business` WHERE `id` = ? LIMIT 1', [businessId]);
+  return r ? { id: Number(r.id), name: String(r.name ?? ''), money: Number(r.money ?? 0), ownHouse: Number(r.ownHouse) === 1 } : undefined;
+}

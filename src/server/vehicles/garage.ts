@@ -40,11 +40,8 @@ const TOW_MS = 25_000;
 const TOW_PRICE = 5000;
 const TOW_FRACTION = 4;
 const TOW_FRACTION_SHARE = 500;
-/** Verwahrstellen (PressEEvent, 2,5 m) */
-export const IMPOUNDS: Vec3[] = [
-  { x: -351.81357, y: -56.9197, z: 54.42265 },
-  { x: -58.05668, y: 6522.7485, z: 31.490854 },
-];
+/** Verwahrstelle (PressEEvent, 2,5 m). Der zweite „Verwahrstelle“-Punkt in Paleto ist die Business-Warenabholung (business/index.ts). */
+export const IMPOUNDS: Vec3[] = [{ x: -351.81357, y: -56.9197, z: 54.42265 }];
 
 export interface SpawnPoint {
   x: number;

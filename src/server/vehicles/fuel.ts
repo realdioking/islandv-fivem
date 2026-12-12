@@ -95,6 +95,8 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 
 export const stationById = (id: number) => stations.get(id);
 export const oilPumpById = (id: number) => oilPumps.get(id);
+export const allStations = () => stations.values();
+export const allOilPumps = () => oilPumps.values();
 export const fillingJobs = () => filling;
 export const unloadingJobs = () => unloading;
 export function setFuel(s: FuelStation[], o: OilPump[] = []): void {

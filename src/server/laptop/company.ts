@@ -42,7 +42,8 @@ const listeners: MemberListener[] = [];
 export function onBusinessMemberChanged(fn: MemberListener): void {
   listeners.push(fn);
 }
-const changed = (b: number, ch: number, m: BusinessMember | null) => listeners.forEach((fn) => fn(b, ch, m));
+export const emitBusinessMemberChanged = (b: number, ch: number, m: BusinessMember | null) => listeners.forEach((fn) => fn(b, ch, m));
+const changed = emitBusinessMemberChanged;
 
 async function businessExists(id: number): Promise<boolean> {
   if (id <= 0) return false;
@@ -52,7 +53,7 @@ async function members(businessId: number): Promise<Map<number, BusinessMember>>
   const rows = await db().query('SELECT `memberCharacterID`, `owner`, `coOwner`, `bankPermission` FROM `business_member` WHERE `businessID` = ?', [businessId]);
   return new Map(rows.map((r: Row) => [n(r.memberCharacterID), { owner: bool(r.owner), coOwner: bool(r.coOwner), bankPermission: bool(r.bankPermission) }]));
 }
-async function member(businessId: number, characterId: number): Promise<BusinessMember | undefined> {
+export async function member(businessId: number, characterId: number): Promise<BusinessMember | undefined> {
   const [r] = await db().query('SELECT `owner`, `coOwner`, `bankPermission` FROM `business_member` WHERE `businessID` = ? AND `memberCharacterID` = ? LIMIT 1', [businessId, characterId]);
   return r ? { owner: bool(r.owner), coOwner: bool(r.coOwner), bankPermission: bool(r.bankPermission) } : undefined;
 }
@@ -68,7 +69,7 @@ async function updateMember(businessId: number, characterId: number, m: Business
   changed(businessId, characterId, m);
 }
 /** BusinessHandler.removeMember + characters zurücksetzen */
-async function removeMember(businessId: number, characterId: number): Promise<void> {
+export async function removeMember(businessId: number, characterId: number): Promise<void> {
   await db().execute('DELETE FROM `business_member` WHERE `businessID` = ? AND `memberCharacterID` = ?', [businessId, characterId]);
   await db().execute('UPDATE `characters` SET `inBusiness` = 0, `businessID` = 0 WHERE `id` = ?', [characterId]);
   changed(businessId, characterId, null);

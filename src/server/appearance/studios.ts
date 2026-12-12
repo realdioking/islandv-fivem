@@ -89,6 +89,8 @@ const tattooKey = (collection: number, overlay: number) => `${collection >>> 0}:
 
 export const barberById = (id: number) => barbers.get(id);
 export const tattooShopById = (id: number) => tattooShops.get(id);
+export const allBarbers = () => barbers.values();
+export const allTattooShops = () => tattooShops.values();
 export function setStudios(b: Barber[], t: TattooShop[] = []): void {
   barbers.clear();
   tattooShops.clear();

@@ -83,6 +83,7 @@ import { loadItemSellers, registerItemSellers } from './economy/itemseller';
 import { registerVoice } from './voice';
 import { registerAnticheat } from './admin/anticheat';
 import { loadCasino, registerCasino } from './economy/casino';
+import { registerBusiness } from './business';
 import { loadWeed, registerWeed } from './fraction/weed';
 import { registerCamper } from './fraction/camper';
 import { loadLaboratories, registerLaboratories } from './fraction/laboratory';
@@ -210,6 +211,7 @@ async function start(): Promise<void> {
   registerVoice();
   registerAnticheat();
   registerCasino();
+  registerBusiness();
   registerAutoRestart();
   registerWeed();
   registerCamper();
