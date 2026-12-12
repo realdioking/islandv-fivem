@@ -6,12 +6,16 @@ import { emitAll } from '../core/events';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
-import { adminLevel } from '../core/permissions';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { houseById } from '../housing/houses';
 import { registerItemUse } from '../inventory/use/registry';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { onPressL, PressLOrder } from '../keypress/press-l';
+import { can, defineRights } from '../core/rights';
+
+const R = defineRights('Türen', {
+  fractionDoors: { key: 'tueren.fraktion', label: 'Fraktionstüren auf-/abschließen (LSPD/FIB immer, übrige im Admindienst)', minRank: 5 },
+});
 
 /**
  * WRL-03 Türen (Handler/Door, Load/LoadDoor.cs, Objects/Doors.cs, PressL „TÜREN“, ItemTools Item 65 Dietrich / 66 Schweißbrenner).
@@ -116,7 +120,7 @@ export function setTorchFallback(fn: TorchFallback): void {
 
 /** PressLEvent.CanInteractWithDoor */
 export function canInteract(c: Character, p: IvPlayer, d: Door): boolean {
-  const admin = adminLevel(p);
+  const admin = can(p, R.fractionDoors);
   if (d.fractionId === -2) {
     if (!d.isHouseDoor) return false;
     const h = houseById(d.houseId);
@@ -124,9 +128,9 @@ export function canInteract(c: Character, p: IvPlayer, d: Door): boolean {
     return h.ownerCharacterId === c.characterId || h.keys.has(c.characterId);
   }
   if (d.fractionId === 99) return c.inv.hasItem(321) && c.fractionId === 12;
-  if (d.fractionId === 2) return c.fractionId === 2 || c.fractionId === 3 || c.fractionId === 6 || admin >= 5;
-  if (d.fractionId === 3) return c.fractionId === 3 || c.fractionId === 6 || admin >= 5;
-  if (d.fractionId !== 0) return c.fractionId === d.fractionId || (admin >= 5 && c.aduty);
+  if (d.fractionId === 2) return c.fractionId === 2 || c.fractionId === 3 || c.fractionId === 6 || admin;
+  if (d.fractionId === 3) return c.fractionId === 3 || c.fractionId === 6 || admin;
+  if (d.fractionId !== 0) return c.fractionId === d.fractionId || (admin && c.aduty);
   return false;
 }
 

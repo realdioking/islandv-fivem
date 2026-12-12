@@ -3,8 +3,12 @@ import { detect } from '../anticheat/strikes';
 import { anticheatLog } from '../anticheat/report';
 import { characterOf, type Character } from '../character/character';
 import { onClient } from '../core/events';
-import { adminLevel } from '../core/permissions';
 import { isConnected, type IvPlayer } from '../core/player';
+import { can, defineRights } from '../core/rights';
+
+const R = defineRights('Anti-Cheat', {
+  weaponExempt: { key: 'anticheat.weaponExempt', label: 'Ausnahme: Client-Meldung „verbotene Waffe“ wird ignoriert (kein Waffenentzug/Strike)', minRank: 5 },
+});
 
 /**
  * ADM-02: anticheat_send / afk_kick (RemoteEvent/AntiCheat/AntiCheatEvent.cs).
@@ -27,7 +31,7 @@ export async function anticheatReport(p: IvPlayer, c: Character, reason: string)
   }
   if (r === UNALLOWED_WEAPON) {
     // Bestand: Team ab Level 5 ausgenommen; Paintball vergibt die Waffen selbst (EVT-01 P-02)
-    if (adminLevel(p) > 4 || c.inPaintball) return;
+    if (can(p, R.weaponExempt) || c.inPaintball) return;
     RemoveAllPedWeapons(p.ped, true);
     c.weapons.selectUnarmed();
     await detect(c, 'weapon', 'hard', 'Client meldet Schuss mit verbotener Waffe');

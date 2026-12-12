@@ -53,6 +53,7 @@
     import ColoredHeadlights from "./ColoredHeadlights"
     import PaintballLobbyMenu from "./PaintballLobbyMenu"
     import AmmoMinigame from "./AmmoMinigame"
+    import RightsPanel from "./RightsPanel"
 
     /*
      * Schließen per Tastatur (Port-Ergänzung): ESC, Backspace (nicht beim Tippen) und die Taste, mit der das Fenster
@@ -185,7 +186,8 @@
             NeonWindow,
             ColoredHeadlights,
             PaintballLobbyMenu,
-            AmmoMinigame
+            AmmoMinigame,
+            RightsPanel
         }
     })
 </script>

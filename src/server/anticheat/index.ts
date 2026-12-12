@@ -5,11 +5,16 @@ import { logAdmin } from '../admin/log';
 import { db } from '../core/db';
 import { hooks } from '../core/hooks';
 import { notify } from '../core/notify';
-import { adminLevel } from '../core/permissions';
 import { every } from '../core/timers';
 import { forgetCombat, registerCombatChecks } from './combat';
 import { forgetMovement, sampleMovement } from './movement';
 import { DETECTOR_LABEL, detect, forgetAccount, loadCase, onProbation, pardon } from './strikes';
+import { can, defineRights } from '../core/rights';
+
+const R = defineRights('Anti-Cheat', {
+  acinfo: { key: 'anticheat.acinfo', label: '/acinfo – Anti-Cheat-Akte eines Spielers ansehen', minRank: 3 },
+  acpardon: { key: 'anticheat.acpardon', label: '/acpardon – Anti-Cheat-Strikes eines Spielers erlassen', minRank: 6 },
+});
 
 /**
  * Phase 1b – Anti-Cheat (Stufenmodell, ADR-019). Einstieg: Bewegungsprüfung jede Sekunde, Kampf-/Explosionsprüfung,
@@ -41,7 +46,7 @@ export function registerAnticheatSystem(): void {
 
   // /acinfo [Vorname] [Nachname] ODER [Accountname] – Akte und letzte Erkennungen
   command('/acinfo', async ({ p, words, check }) => {
-    if (adminLevel(p) < 3) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
+    if (!can(p, R.acinfo)) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
     if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /acinfo [Vorname] [Nachname] ODER /acinfo [Accountname]');
     const target = await resolveJailTarget(check.length === 2, words[1]!, words[2] ?? '');
     if (!target || target.accountId <= 0) return notify(p, 'red', 'Fehler', 'Spieler/Account nicht gefunden!');
@@ -61,7 +66,7 @@ export function registerAnticheatSystem(): void {
 
   // /acpardon [Vorname] [Nachname] ODER [Accountname] – Akte zurücksetzen (z. B. nach Fehlerkennung)
   command('/acpardon', async ({ p, words, check }) => {
-    if (adminLevel(p) < 6) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
+    if (!can(p, R.acpardon)) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
     if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /acpardon [Vorname] [Nachname] ODER /acpardon [Accountname]');
     const target = await resolveJailTarget(check.length === 2, words[1]!, words[2] ?? '');
     if (!target || target.accountId <= 0) return notify(p, 'red', 'Fehler', 'Spieler/Account nicht gefunden!');

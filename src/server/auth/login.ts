@@ -11,6 +11,7 @@ import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { checkPassword, hashPassword } from '../core/password';
 import { setFrakVer, setTeamVer } from '../core/permissions';
+import { loadRoles } from '../core/rights';
 import { isConnected, players, type IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import {
@@ -198,6 +199,8 @@ async function attemptLogin(p: IvPlayer, username: string, passwordHash: string,
   // OPEN-08 behoben: Team-/Fraktionsverwaltung aus der DB laden (Bestand setzte sie nur bis zum nächsten Reconnect)
   setTeamVer(p, Number(account.teamver) === 1 ? 1 : 0);
   setFrakVer(p, Number(account.frakver) === 1 ? 1 : 0);
+  // Phase 1c: neue Zusatzrollen (Eventverwaltung, Gamedesign)
+  await loadRoles(q, p).catch((e) => log.error('Zusatzrollen konnten nicht geladen werden', e));
   p.setShared('aduty', false);
   p.setShared('spy', false);
 

@@ -9,7 +9,6 @@ import { logBullets, logPackgun } from '../core/gamelog';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
-import { adminLevel } from '../core/permissions';
 import { isConnected, type IvPlayer } from '../core/player';
 import { every } from '../core/timers';
 import { addFractionItem } from '../fraction/storage';
@@ -31,6 +30,13 @@ export function allowTemporaryWeapon(fn: (c: Character, name: string) => boolean
 }
 const isTemporaryWeapon = (c: Character, name: string) => temporaryWeapons.some((fn) => fn(c, name));
 import { packEntry } from './pack';
+import { can, defineRights } from '../core/rights';
+
+const R = defineRights('Waffen', {
+  forbiddenWeapons: { label: 'Verbotene Waffen führen (keine Entfernung, kein Bann)', minRank: 8 },
+  forbiddenNoBan: { label: 'Verbotene Waffe: nur entfernen statt bannen', minRank: 7, defaultRanks: [7] },
+  firework: { label: 'Feuerwerkswerfer führen ohne Bann (auch ohne /rocket)', minRank: 1 },
+});
 
 /**
  * WEAPON Teil 1 – Waffen der Charaktere (PLY-03 ohne Schadens-/Nahkampfauswertung):
@@ -64,7 +70,6 @@ const lastWeapon = new Map<number, string>();
  */
 export async function onWeaponSwitch(c: Character, oldName: string | undefined, newName: string | undefined, newAmmo: number | null): Promise<void> {
   const p = c.player;
-  const lvl = adminLevel(p);
   lastWeapon.set(c.characterId, newName ?? 'Unarmed');
   // PlayerSwitchWeapon: Zombies (Halloween) nur unbewaffnet – vor der Bann-Prüfung wie im Bestand
   if (c.isZombie) {
@@ -80,12 +85,12 @@ export async function onWeaponSwitch(c: Character, oldName: string | undefined, 
     p.triggerEvent('switch_weapon', false);
     return;
   }
-  if (newName && FORBIDDEN_WEAPONS.has(newName) && !isTemporaryWeapon(c, newName) && lvl !== 8 && !(newName === 'Combatmg' && isOfficerOnDuty(c))) {
-    if (lvl !== 7) await punishForbiddenWeapon(p, c, 'Unallowed Weapon');
+  if (newName && FORBIDDEN_WEAPONS.has(newName) && !isTemporaryWeapon(c, newName) && !can(p, R.forbiddenWeapons) && !(newName === 'Combatmg' && isOfficerOnDuty(c))) {
+    if (!can(p, R.forbiddenNoBan)) await punishForbiddenWeapon(p, c, 'Unallowed Weapon');
     return;
   }
   // Ausnahme: per /rocket bzw. /rocketall verteiltes Feuerwerk (admin/commands/items.ts) – Bestand bannte die Empfänger
-  if (newName === 'Firework' && lvl === 0 && !isTemporaryWeapon(c, newName)) {
+  if (newName === 'Firework' && !can(p, R.firework) && !isTemporaryWeapon(c, newName)) {
     await punishForbiddenWeapon(p, c, 'Unallowed Weapon');
     return;
   }

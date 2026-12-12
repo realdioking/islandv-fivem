@@ -1,16 +1,27 @@
 import { appendFile } from 'node:fs/promises';
 import { findCharacterByName, rpLabel } from '../../character/lookup';
 import { notify } from '../../core/notify';
-import { adminLevel } from '../../core/permissions';
 import { logAdmin } from '../log';
 import { command, tryInt, tryNum } from '../../chat/registry';
 import { ADMIN_ISLAND } from './shared';
+import { can, defineRights } from '../../core/rights';
+
+const R = defineRights('Teleport', {
+  ai: { label: '/ai – zur Admin-Insel teleportieren (im Admindienst)', minRank: 1 },
+  back: { label: '/back – zurück zur letzten Position', minRank: 1 },
+  gethere: { label: '/gethere – Spieler zu sich holen', minRank: 1 },
+  goto: { label: '/goto – zu einem Spieler teleportieren', minRank: 1 },
+  gotopos: { label: '/gotopos – zu Koordinaten teleportieren (im Admindienst)', minRank: 1 },
+  stp: { label: '/stp – Silent Teleport', minRank: 6 },
+  setdim: { label: '/setdim – Dimension eines Spielers setzen (im Admindienst)', minRank: 1 },
+  loc: { label: '/loc – Position in positions.txt speichern', minRank: 6 },
+});
 
 /** ADM-01 / PLY-07 – Teleport und Position (/ai, /back, /gethere, /goto, /gotopos, /stp, /setdim, /loc). Quelle: ChatEvent.chat_send (Abschnitt "TEAM COMMANDS"). */
 export function registerTeleportCommands(): void {
   // /ai – Admin Insel
   command('/ai', ({ p, c }) => {
-    if (adminLevel(p) < 1 || !c.aduty) return;
+    if (!can(p, R.ai) || !c.aduty) return;
     c.supportLocation = p.position;
     p.position = ADMIN_ISLAND;
     notify(p, 'purple', 'Teleport', 'Du bist nun auf der Admin Insel!');
@@ -19,7 +30,7 @@ export function registerTeleportCommands(): void {
 
   // /back
   command('/back', ({ p, c }) => {
-    if (adminLevel(p) < 1) return;
+    if (!can(p, R.back)) return;
     if (!c.supportLocation) return; // Bestand: Position = null → Ausnahme, keine Wirkung
     p.position = c.supportLocation;
     logAdmin(p, 'Teleport', `${rpLabel(c)} ging zu seiner alten Position zurück!`, true);
@@ -28,7 +39,7 @@ export function registerTeleportCommands(): void {
   // /gethere Vorname Nachname
   command('/gethere', ({ p, c, check }) => {
     if (check.length < 3) return;
-    if (adminLevel(p) < 1) return;
+    if (!can(p, R.gethere)) return;
     const t = findCharacterByName(check[1]!, check[2]!);
     if (!t || !c.aduty) return;
     t.player.position = p.position;
@@ -41,7 +52,7 @@ export function registerTeleportCommands(): void {
   // /goto Vorname Nachname
   command('/goto', ({ p, c, check }) => {
     if (check.length < 3) return;
-    if (adminLevel(p) < 1) return;
+    if (!can(p, R.goto)) return;
     const t = findCharacterByName(check[1]!, check[2]!);
     if (!t || !c.aduty) return;
     c.supportLocation = p.position;
@@ -60,7 +71,7 @@ export function registerTeleportCommands(): void {
     const y = tryNum(check[2]);
     const z = tryNum(check[3]);
     if (x === null || y === null || z === null) return; // Bestand: double.Parse wirft
-    if (adminLevel(p) < 1 || !c.aduty) return;
+    if (!can(p, R.gotopos) || !c.aduty) return;
     c.supportLocation = p.position;
     p.position = { x, y, z };
     notify(p, 'purple', 'Teleport', 'Du hast dich zur angegebenen Koordinate teleportiert!');
@@ -70,7 +81,7 @@ export function registerTeleportCommands(): void {
   // /stp – Silent Teleport (Level 6+)
   command('/stp', ({ p, c, check }) => {
     if (check.length < 3) return;
-    if (adminLevel(p) < 6) return;
+    if (!can(p, R.stp)) return;
     const t = findCharacterByName(check[1]!, check[2]!);
     if (!t || !c.aduty) return;
     c.supportLocation = p.position;
@@ -86,7 +97,7 @@ export function registerTeleportCommands(): void {
     if (check.length < 4) return;
     const dim = tryInt(check[3]);
     if (dim === null || dim < 0 || dim > 0xffffffff) return notify(p, 'red', 'Fehler', 'Ungültige Dimension!');
-    if (adminLevel(p) < 1 || !c.aduty) return;
+    if (!can(p, R.setdim) || !c.aduty) return;
     const t = findCharacterByName(check[1]!, check[2]!);
     if (!t) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden oder nicht online!');
     t.player.dimension = dim;
@@ -97,7 +108,7 @@ export function registerTeleportCommands(): void {
 
   // /loc [Text] (Level 6+) – schreibt positions.txt im Serverordner
   command('/loc', async ({ p, check }) => {
-    if (adminLevel(p) < 6) return;
+    if (!can(p, R.loc)) return;
     const wordText = check.slice(1).join(' ');
     const f = (n: number) => String(n);
     const veh = GetVehiclePedIsIn(p.ped, false);

@@ -10,13 +10,23 @@ import { setAdminOutfit } from '../aduty';
 import { logAdmin } from '../log';
 import { command, tryInt } from '../../chat/registry';
 import { PED_RHESUS } from './shared';
+import { can, defineRights } from '../../core/rights';
+
+const R = defineRights('Spieler', {
+  kill: { label: '/kill – Spieler töten', minRank: 7 },
+  heal: { label: '/heal – Spieler heilen', minRank: 4 },
+  healall: { label: '/healall – alle Spieler heilen', minRank: 6 },
+  armor: { label: '/armor – Spieler Rüstung geben', minRank: 4 },
+  setped: { label: '/setped – Ped-Modell eines Spielers setzen', minRank: 4 },
+  kleidung: { label: '/cc, /cp – eigene Kleidung/Accessoires dauerhaft setzen', minRank: 7 },
+});
 
 /** ADM-01 / PLY-07 – Spieler beeinflussen (/kill, /heal, /healall, /armor, /setped, /spy, /cc, /cp). Quelle: ChatEvent.chat_send (Abschnitt "TEAM COMMANDS"). */
 export function registerPlayerCommands(): void {
   // /kill (Level 7+)
   command('/kill', ({ p, c, check }) => {
     if (check.length < 3) return;
-    if (adminLevel(p) < 7) return;
+    if (!can(p, R.kill)) return;
     const t = findCharacterByName(check[1]!, check[2]!);
     if (!t) return;
     t.player.setHealth(0);
@@ -29,7 +39,7 @@ export function registerPlayerCommands(): void {
   // /heal (Level 4+)
   command('/heal', ({ p, c, check }) => {
     if (check.length < 3) return notify(p, 'red', 'ADMIN', 'Verwendung: /heal [Vorname] [Nachname]');
-    if (adminLevel(p) < 4) return;
+    if (!can(p, R.heal)) return;
     const t = findCharacterByName(check[1]!, check[2]!);
     if (!t) return;
     t.player.setHealth(100);
@@ -43,7 +53,7 @@ export function registerPlayerCommands(): void {
 
   // /healall (Level 6+)
   command('/healall', ({ p, c }) => {
-    if (adminLevel(p) < 6) return;
+    if (!can(p, R.healall)) return;
     for (const t of characters.values()) {
       t.player.setHealth(100);
       t.health = 100;
@@ -58,7 +68,7 @@ export function registerPlayerCommands(): void {
   // /armor (Level 4+)
   command('/armor', ({ p, c, check }) => {
     if (check.length < 3) return notify(p, 'red', 'ADMIN', 'Verwendung: /armor [Vorname] [Nachname]');
-    if (adminLevel(p) < 4) return;
+    if (!can(p, R.armor)) return;
     const t = findCharacterByName(check[1]!, check[2]!);
     if (!t) return;
     t.player.armor = 100;
@@ -70,7 +80,7 @@ export function registerPlayerCommands(): void {
 
   // /setped Hash [Vorname Nachname] (Level 4+)
   command('/setped', ({ p, c, check }) => {
-    if (adminLevel(p) < 4) return;
+    if (!can(p, R.setped)) return;
     const ped = tryInt(check[1]);
     if (ped === null || ped < 0 || ped > 0xffffffff) return; // Convert.ToUInt32
     if (check.length >= 4) {
@@ -115,7 +125,7 @@ export function registerPlayerCommands(): void {
     const drawable = tryInt(check[2]);
     const texture = tryInt(check[3]);
     if (component === null || drawable === null || texture === null) return;
-    if (adminLevel(p) < 7) return;
+    if (!can(p, R.kleidung)) return;
     if (component === -1 || drawable === -1) return;
     if (prop) {
       c.skin.prop[component] = { drawable, texture };

@@ -15,6 +15,51 @@ import { rpLabel } from '../../character/lookup';
 import { allDealers, refreshDealerOffers } from '../../vehicles/dealer';
 import { logAdmin } from '../log';
 import { multiVehicleModel } from './vehicles';
+import { can, defineRights } from '../../core/rights';
+
+/** Rechte der Bau-Befehle (Rechte-Panel). Standard = bisheriges Level; Gamedesign-Rolle für alles, was ingame angelegt wird. */
+const R = defineRights('Bauen', {
+  island: { label: '/island – zur Admin-Insel teleportieren (Testserver)', minRank: 7 },
+  tattoo: { label: '/tattoo – Tattoo-Vorschau (Testserver)', minRank: 7 },
+  ci: { label: '/ci – Gefängniszelle anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  co: { label: '/co – Ausgang einer Gefängniszelle setzen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  cl: { label: '/cl – Gefängnis-Entlassungspunkt anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  createcc: { label: '/createcc – Umkleide anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  creategarage: { label: '/creategarage – Garage anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  creategsp: { label: '/creategsp – Garagen-Ausparkpunkt anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  hi: { label: '/hi – OP-Raum im Krankenhaus anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  hs: { label: '/hs – Respawnpunkt anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  createfarming: { label: '/createfarming – Farmspot anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  createspeedcam: { label: '/createspeedcam – Blitzer anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  createcam: { label: '/createcam – Blitzer-Objekt platzieren (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  createfarmingprocess: { label: '/createfarmingprocess – Verarbeiter anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  createfarmingsell: { label: '/createfarmingsell – Farm-Händler anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  createfuel: { label: '/createfuel – Tankstelle anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  createpump: { label: '/createpump – Zapfsäule anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  createoil: { label: '/createoil – Ölpumpe anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  createstorage: { label: '/createstorage – Lagerhalle anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  createjob: { label: '/createjob – Job anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  addjobpoint: { label: '/addjobpoint – Job-Punkt anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  addfishingspot: { label: '/addfishingspot – Angelspot anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  createnavi: { label: '/createnavi – Navi-Ziel anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  createped: { label: '/createped – Ped dauerhaft anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  spawnped: { label: '/spawnped – Test-Ped erzeugen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  animped: { label: '/animped – Animation am Test-Ped abspielen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  createshop: { label: '/createshop – Shop anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  createdv: { label: '/createdv – Ausstellungsfahrzeug im Autohaus anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  refreshvehicles: { label: '/refreshvehicles – Autohaus-Rotation ausführen (Testserver)', minRank: 7 },
+  cvs: { label: '/cvs – Fahrzeughändler anlegen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  cvsc: { label: '/cvsc – Kamera eines Fahrzeughändlers setzen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  cvsv: { label: '/cvsv – Fahrzeugzone eines Fahrzeughändlers setzen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  cvsvs: { label: '/cvsvs – Kaufzone eines Fahrzeughändlers setzen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  setanim: { label: '/setanim – Animation an sich abspielen (Testserver)', minRank: 8 },
+  fx: { label: '/fx – Bildschirmeffekt an sich abspielen (Testserver)', minRank: 8 },
+  sfs: { label: '/sfs – Fraktionslager setzen (Testserver)', minRank: 7, roles: ['gamedesign'] },
+  sfi: { label: '/sfi – Fraktions-Interaktionspunkt anlegen (Testserver)', minRank: 8, roles: ['gamedesign'] },
+  spawnhos: { label: '/spawnhos – Krankenhaus-Respawn anlegen (Testserver)', minRank: 8, roles: ['gamedesign'] },
+  sfm: { label: '/sfm – Fraktionsbank anlegen (Testserver)', minRank: 8, roles: ['gamedesign'] },
+  sfe: { label: '/sfe – Fraktionseingang anlegen (Testserver)', minRank: 8, roles: ['gamedesign'] },
+});
 
 /**
  * ADM-01 – Bau- und Testserver-Befehle aus src/Command/Admin/*.cs ([Command]-Attribute).
@@ -32,9 +77,11 @@ type Arg = 'int' | 'num' | 'str' | 'bool';
 type Parsed<T extends readonly Arg[]> = { [K in keyof T]: T[K] extends 'int' | 'num' ? number : T[K] extends 'bool' ? boolean : string };
 
 interface DevCommand<T extends readonly Arg[]> {
-  level: number;
-  /** Bestand: `== 7` statt `>= 7` (nur /getteam) */
-  exactLevel?: boolean;
+  /**
+   * Recht aus R (Rechte-Panel). Ausnahme `{ exactLevel }`: Bestand prüfte `== 7` statt `>= 7` (/getteam, /addjobspot) – schließt
+   * Rang 8 aus und ist deshalb kein Recht (Rang 8 hätte immer alle Rechte), sondern bleibt eine exakte Rangprüfung.
+   */
+  right: string | { exactLevel: number };
   args: T;
   /** Anzahl Pflichtargumente (Rest optional, z. B. createGarage type = 0) */
   required?: number;
@@ -60,8 +107,7 @@ function parseArg(type: Arg, raw: string | undefined): number | string | boolean
 function dev<const T extends readonly Arg[]>(name: string, def: DevCommand<T>): void {
   command(name, async ({ p, c, words }) => {
     if (!loadConfig().testServer) return;
-    const lv = adminLevel(p);
-    if (def.exactLevel ? lv !== def.level : lv < def.level) return;
+    if (typeof def.right === 'string' ? !can(p, def.right) : adminLevel(p) !== def.right.exactLevel) return;
     const required = def.required ?? def.args.length;
     const values: unknown[] = [];
     for (let i = 0; i < def.args.length; i++) {
@@ -104,17 +150,16 @@ let myPed = 0;
 export function registerBuildCommands(): void {
   /* ---------- Teleport.cs ---------- */
   dev('/getteam', {
-    level: 7,
-    exactLevel: true,
+    right: { exactLevel: 7 },
     args: [],
     usage: '',
     run: (p) => {
       for (const t of characters.values()) if (adminLevel(t.player) >= 1) t.player.position = p.position;
     },
   });
-  dev('/island', { level: 7, args: [], usage: '', run: (p) => void (p.position = ADMIN_JAIL_POS) });
+  dev('/island', { right: R.island, args: [], usage: '', run: (p) => void (p.position = ADMIN_JAIL_POS) });
   dev('/tattoo', {
-    level: 7,
+    right: R.tattoo,
     args: ['str', 'str'],
     usage: '[Collection] [Overlay]',
     run: (p, c, [collection, overlay]) => {
@@ -128,13 +173,13 @@ export function registerBuildCommands(): void {
 
   /* ---------- CreateCell.cs ---------- */
   dev('/ci', {
-    level: 7,
+    right: R.ci,
     args: [],
     usage: '',
     run: async (p) => saved(p, 'Zelle', (await insert('INSERT INTO `prison_cell` (`inX`, `inY`, `inZ`) VALUES (?, ?, ?)', [...pos4(p)])).insertId),
   });
   dev('/co', {
-    level: 7,
+    right: R.co,
     args: ['int'],
     usage: '[Zellen-ID]',
     run: async (p, _c, [cellId]) => {
@@ -144,7 +189,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/cl', {
-    level: 7,
+    right: R.cl,
     args: [],
     usage: '',
     run: async (p) => {
@@ -155,7 +200,7 @@ export function registerBuildCommands(): void {
 
   /* ---------- CreateClothShop.cs ---------- */
   dev('/createcc', {
-    level: 7,
+    right: R.createcc,
     args: ['str'],
     usage: '[Name]',
     run: async (p, _c, [name]) => saved(p, 'Umkleide', (await insert('INSERT INTO `cloth_change` (`x`, `y`, `z`, `name`) VALUES (?, ?, ?, ?)', [...pos4(p), name])).insertId),
@@ -163,7 +208,7 @@ export function registerBuildCommands(): void {
 
   /* ---------- CreateGarage.cs ---------- */
   dev('/creategarage', {
-    level: 7,
+    right: R.creategarage,
     args: ['str', 'int'],
     required: 1,
     usage: '[Name] [Typ=0]',
@@ -173,7 +218,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/creategsp', {
-    level: 7,
+    right: R.creategsp,
     args: ['int'],
     usage: '[Garagen-ID]',
     run: async (p, _c, [garageId]) => {
@@ -184,13 +229,13 @@ export function registerBuildCommands(): void {
 
   /* ---------- CreateHospital.cs ---------- */
   dev('/hi', {
-    level: 7,
+    right: R.hi,
     args: ['str'],
     usage: '[OP-Raum-Name]',
     run: async (p, _c, [name]) => saved(p, 'Krankenhaus', (await insert('INSERT INTO `hospital_operating_room` (`x`, `y`, `z`, `name`) VALUES (?, ?, ?, ?)', [...pos4(p), name])).insertId),
   });
   dev('/hs', {
-    level: 7,
+    right: R.hs,
     args: [],
     usage: '',
     run: async (p) => saved(p, 'Respawn', (await insert('INSERT INTO `respawn_point` (`x`, `y`, `z`, `r`) VALUES (?, ?, ?, ?)', [...pos4(p), r4(heading(p))])).insertId),
@@ -198,7 +243,7 @@ export function registerBuildCommands(): void {
 
   /* ---------- CreateFarm.cs ---------- */
   dev('/createfarming', {
-    level: 7,
+    right: R.createfarming,
     args: ['str', 'int', 'int', 'int'],
     usage: '[Name] [Item-ID] [Min] [Max]',
     run: async (p, _c, [name, itemId, min, max]) => {
@@ -207,7 +252,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/createspeedcam', {
-    level: 7,
+    right: R.createspeedcam,
     args: ['int'],
     usage: '[km/h]',
     run: async (p, _c, [speed]) => {
@@ -218,7 +263,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/createcam', {
-    level: 7,
+    right: R.createcam,
     args: [],
     usage: '',
     run: async (p) => {
@@ -230,7 +275,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/createfarmingprocess', {
-    level: 7,
+    right: R.createfarmingprocess,
     args: ['str', 'int', 'int', 'int', 'int', 'int'],
     usage: '[Name] [Item-ID] [Menge] [Neue Item-ID] [Neue Menge] [Zeit]',
     run: async (p, _c, [name, itemId, amount, newItemId, newAmount, time]) => {
@@ -242,7 +287,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/createfarmingsell', {
-    level: 7,
+    right: R.createfarmingsell,
     args: ['str', 'int', 'int', 'num'],
     usage: '[Name] [Item-ID] [Menge] [Preis]',
     run: async (p, _c, [name, itemId, amount, price]) => {
@@ -260,7 +305,7 @@ export function registerBuildCommands(): void {
 
   /* ---------- CreateFuelstation.cs ---------- */
   dev('/createfuel', {
-    level: 7,
+    right: R.createfuel,
     args: ['str'],
     usage: '[Name]',
     run: async (p, _c, [name]) => {
@@ -269,7 +314,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/createpump', {
-    level: 7,
+    right: R.createpump,
     args: ['int'],
     usage: '[Tankstellen-ID]',
     run: async (p, _c, [stationId]) => {
@@ -278,7 +323,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/createoil', {
-    level: 7,
+    right: R.createoil,
     args: [],
     usage: '',
     run: async (p) => {
@@ -290,7 +335,7 @@ export function registerBuildCommands(): void {
 
   /* ---------- CreateHouse.cs ---------- */
   dev('/createstorage', {
-    level: 7,
+    right: R.createstorage,
     args: [],
     usage: '',
     run: async (p) => {
@@ -303,7 +348,7 @@ export function registerBuildCommands(): void {
 
   /* ---------- CreateJob.cs ---------- */
   dev('/createjob', {
-    level: 7,
+    right: R.createjob,
     args: ['str'],
     usage: '[Name]',
     run: async (p, _c, [name]) => {
@@ -312,7 +357,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/addjobpoint', {
-    level: 7,
+    right: R.addjobpoint,
     args: ['int'],
     usage: '[Job-ID]',
     run: async (p, _c, [jobId]) => {
@@ -323,7 +368,7 @@ export function registerBuildCommands(): void {
 
   /* ---------- ChatEvent /addfishingspot, /addjobspot (Testserver; Bestand: Admin 7+ bzw. genau 7) ---------- */
   dev('/addfishingspot', {
-    level: 7,
+    right: R.addfishingspot,
     args: [],
     usage: '',
     run: async (p) => {
@@ -332,8 +377,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/addjobspot', {
-    level: 7,
-    exactLevel: true,
+    right: { exactLevel: 7 },
     args: [],
     usage: '',
     run: async (p) => {
@@ -344,7 +388,7 @@ export function registerBuildCommands(): void {
 
   /* ---------- CreateNavi.cs ---------- */
   dev('/createnavi', {
-    level: 7,
+    right: R.createnavi,
     args: ['str', 'int'],
     usage: '[Name] [Typ]',
     run: async (p, _c, [name, type]) => {
@@ -356,13 +400,13 @@ export function registerBuildCommands(): void {
 
   /* ---------- CreatePed.cs ---------- */
   dev('/createped', {
-    level: 7,
+    right: R.createped,
     args: ['str'],
     usage: '[Ped-Name]',
     run: async (p, _c, [pedName]) => saved(p, 'Ped', (await insert('INSERT INTO `ped` (`x`, `y`, `z`, `r`, `pedName`) VALUES (?, ?, ?, ?, ?)', [...pos4(p), r4(heading(p)), pedName])).insertId),
   });
   dev('/spawnped', {
-    level: 7,
+    right: R.spawnped,
     args: ['str'],
     usage: '[Ped-Name]',
     run: (p, _c, [pedName]) => {
@@ -370,7 +414,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/animped', {
-    level: 7,
+    right: R.animped,
     args: ['str', 'str'],
     usage: '[Dict] [Anim]',
     run: (_p, _c, [dict, anim]) => {
@@ -382,7 +426,7 @@ export function registerBuildCommands(): void {
   // Bestand schrieb keine `description` (NOT NULL ohne Standardwert) → INSERT scheiterte immer (BUG-33).
   // Die Beschreibung ist der Ortsname des Shops (LoadShop.cs); optional, sonst wie der Name.
   dev('/createshop', {
-    level: 7,
+    right: R.createshop,
     args: ['str', 'str'],
     required: 1,
     usage: '[Name] [Ort_mit_Unterstrichen]',
@@ -399,7 +443,7 @@ export function registerBuildCommands(): void {
   // Wie im Bestand nur in der Datenbank – das Fahrzeug erscheint nach dem nächsten Laden der Autohäuser (Neustart);
   // das Multi-Fahrzeug selbst steht bis dahin an derselben Stelle.
   dev('/createdv', {
-    level: 7,
+    right: R.createdv,
     args: [],
     usage: '',
     run: async (p, c) => {
@@ -421,7 +465,7 @@ export function registerBuildCommands(): void {
   // Unterschied zu /refreshveh (Chat, nur genau Level 7, überall): hier Testserver und Level 7+.
   // Ausstellungsfahrzeuge (vehicleshop_displayvehicle) hängen nicht an der Rotation und bleiben – wie im Bestand – stehen.
   dev('/refreshvehicles', {
-    level: 7,
+    right: R.refreshvehicles,
     args: [],
     usage: '',
     run: async (p, c) => {
@@ -441,7 +485,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/cvs', {
-    level: 7,
+    right: R.cvs,
     args: ['str'],
     usage: '[Name]',
     run: async (p, _c, [name]) => {
@@ -450,7 +494,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/cvsc', {
-    level: 7,
+    right: R.cvsc,
     args: ['int'],
     usage: '[Autohaus-ID]',
     run: async (p, _c, [shopId]) => {
@@ -460,7 +504,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/cvsv', {
-    level: 7,
+    right: R.cvsv,
     args: ['int'],
     usage: '[Autohaus-ID]',
     run: async (p, _c, [shopId]) => {
@@ -469,7 +513,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/cvsvs', {
-    level: 7,
+    right: R.cvsvs,
     args: ['int'],
     usage: '[Autohaus-ID]',
     run: async (p, _c, [shopId]) => {
@@ -480,17 +524,17 @@ export function registerBuildCommands(): void {
 
   /* ---------- SetAnim.cs ---------- */
   dev('/setanim', {
-    level: 8,
+    right: R.setanim,
     args: ['str', 'str', 'int'],
     usage: '[Dict] [Anim] [Flag]',
     run: (p, _c, [dict, anim, flag]) => p.triggerEvent('iv:anim:play', dict, anim, flag, false),
   });
-  dev('/fx', { level: 8, args: ['str'], usage: '[Effekt]', run: (p, _c, [name]) => p.triggerEvent('player_startEffect', name) });
+  dev('/fx', { right: R.fx, args: ['str'], usage: '[Effekt]', run: (p, _c, [name]) => p.triggerEvent('player_startEffect', name) });
 
   /* ---------- SetFraction.cs (Fraktion muss existieren: Bestand prüfte Var.fraction) ---------- */
   const fractionExists = async (id: number) => (await db().query('SELECT 1 FROM `fraction` WHERE `id` = ? LIMIT 1', [id])).length > 0;
   dev('/sfs', {
-    level: 7,
+    right: R.sfs,
     args: ['int'],
     usage: '[Fraktions-ID]',
     run: async (p, _c, [fid]) => {
@@ -500,7 +544,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/sfi', {
-    level: 8,
+    right: R.sfi,
     args: ['str', 'int'],
     usage: '[Name] [Fraktions-ID]',
     run: async (p, _c, [name, fid]) => {
@@ -509,14 +553,14 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/spawnhos', {
-    level: 8,
+    right: R.spawnhos,
     args: ['bool'],
     usage: '[Versicherung true/false]',
     run: async (p, _c, [insurance]) =>
       saved(p, 'Respawn', (await insert('INSERT INTO `respawn_point` (`x`, `y`, `z`, `r`, `insurance`) VALUES (?, ?, ?, ?, ?)', [...pos4(p), r4(heading(p)), insurance ? 1 : 0])).insertId),
   });
   dev('/sfm', {
-    level: 8,
+    right: R.sfm,
     args: ['int'],
     usage: '[Fraktions-ID]',
     run: async (p, _c, [fid]) => {
@@ -525,7 +569,7 @@ export function registerBuildCommands(): void {
     },
   });
   dev('/sfe', {
-    level: 8,
+    right: R.sfe,
     args: ['str', 'int', 'int'],
     usage: '[Name] [Fraktions-ID] [Interior-ID]',
     run: async (p, _c, [name, fid, interiorId]) => {

@@ -181,7 +181,7 @@ describe('/createdv', () => {
     expect(notes(mgr).at(-1)).toMatchObject({ color: 'green', header: 'Vehicle Shop', text: 'Du hast ein Fahrzeug angelegt!' });
     const log = sqls('`log_admin`');
     expect(log).toHaveLength(1);
-    expect(log[0]!.params).toEqual([70, 'Vehicle Shop', expect.stringContaining('Ausstellungsfahrzeug (sultan)')]);
+    expect(log[0]!.params.slice(0, 3)).toEqual([70, 'Vehicle Shop', expect.stringContaining('Ausstellungsfahrzeug (sultan)')]);
   });
 
   it('nur Testserver und Level 7+', async () => {
@@ -224,7 +224,7 @@ describe('/refreshvehicles', () => {
     expect(sqls('DELETE FROM `vehicleshop_vehicles`').every((e) => e.params[0] !== 2)).toBe(true);
     expect(queried.some((q) => q.sql.includes('FROM `vehicleshop_vehicles_rotation` t') && q.params[0] === 2 && q.params[1] === 5)).toBe(true);
     expect(notes(C.Mgr!).at(-1)?.text).toBe('Angebot von 2 Autohäusern neu geladen.');
-    expect(sqls('`log_admin`')[0]!.params).toEqual([70, 'Rotation', expect.stringMatching(/ hat die Rotation der Fahrzeuge ausgeführt!$/)]);
+    expect(sqls('`log_admin`')[0]!.params.slice(0, 3)).toEqual([70, 'Rotation', expect.stringMatching(/ hat die Rotation der Fahrzeuge ausgeführt!$/)]);
   });
 
   it('Fehler bei einem Händler bricht die übrigen nicht ab', async () => {

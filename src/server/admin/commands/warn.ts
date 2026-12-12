@@ -1,0 +1,118 @@
+import { characterOf } from '../../character/character';
+import { command, joinFrom, tryInt } from '../../chat/registry';
+import { db } from '../../core/db';
+import { announceAll, notify } from '../../core/notify';
+import type { IvPlayer } from '../../core/player';
+import { can, defineRight } from '../../core/rights';
+import { formatGermanDateTime, toDbDateTime } from '../../../shared/datetime';
+import { fullName, resolveJailTarget } from '../jail';
+import { logAdmin } from '../log';
+import { teamRecipients } from './shared';
+
+/**
+ * Phase 1c – Verwarnungen und Zeitbann (Betreiberwunsch 12.12.2026).
+ * Bestand: `account.warns` wurde nie benutzt, `account.timeban` beim Verbinden geprüft (auth/accounts.ts
+ * evaluateBan), aber von keinem Befehl gesetzt. Jetzt:
+ * - /warn Vorname Nachname Grund (Rang 3+) – Verwarnung mit Grund, Spieler wird informiert; `account.warns` = Anzahl aktiver
+ * - /warns Vorname Nachname | Accountname (Rang 3+) – Verwarnungen anzeigen
+ * - /unwarn ID (Rang 4+) – Verwarnung zurücknehmen (bleibt mit Vermerk gespeichert)
+ * - /tban Vorname Nachname Stunden Grund (Rang 4+, 1–8760 h) – Zeitbann; Ablauf prüft der Login wie bisher
+ * Keine automatische Strafe ab einer Warn-Anzahl (Betreiberentscheidung: keine Auto-Banns); das Team wird ab 3 aktiven
+ * Verwarnungen nur informiert.
+ */
+const R = {
+  warn: defineRight({ key: 'moderation.warn', label: '/warn – Spieler verwarnen', category: 'Moderation', minRank: 3 }),
+  warns: defineRight({ key: 'moderation.warns', label: '/warns – Verwarnungen ansehen', category: 'Moderation', minRank: 3 }),
+  unwarn: defineRight({ key: 'moderation.unwarn', label: '/unwarn – Verwarnung zurücknehmen', category: 'Moderation', minRank: 4 }),
+  tban: defineRight({ key: 'moderation.tban', label: '/tban – Zeitbann (Stunden)', category: 'Moderation', minRank: 4 }),
+};
+export const WARN_RIGHTS = R;
+export const WARN_TEAM_NOTICE = 3;
+export const MAX_TBAN_HOURS = 8760;
+const NO_RIGHTS = 'Du hast keine Berechtigung für diesen Befehl!';
+
+function adminName(p: IvPlayer): string {
+  const c = characterOf(p);
+  return c ? fullName(c) : p.accountName ?? '';
+}
+
+async function syncWarnCount(accountId: number): Promise<number> {
+  const rows = await db().query<{ n: number }>('SELECT COUNT(*) AS `n` FROM `account_warn` WHERE `account_id` = ? AND `revoked_at` IS NULL', [accountId]);
+  const n = Number(rows[0]?.n ?? 0);
+  await db().execute('UPDATE `account` SET `warns` = ? WHERE `id` = ?', [n, accountId]);
+  return n;
+}
+
+export function registerWarnCommands(): void {
+  command('/warn', async ({ p, words }) => {
+    if (!can(p, R.warn)) return notify(p, 'red', 'Fehler', NO_RIGHTS);
+    const reason = joinFrom(words, 3).trim();
+    if (words.length < 4 || !reason) return notify(p, 'red', 'Syntax', 'Benutzung: /warn [Vorname] [Nachname] [Grund]');
+    const t = await resolveJailTarget(false, words[1]!, words[2]!);
+    if (!t) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+    if (t.accountId === p.accountId) return notify(p, 'red', 'Fehler', 'Du kannst dich nicht selbst verwarnen!');
+    await db().execute('INSERT INTO `account_warn` (`account_id`, `admin_account`, `reason`) VALUES (?, ?, ?)', [t.accountId, p.accountId, reason.slice(0, 512)]);
+    const count = await syncWarnCount(t.accountId);
+    if (t.online) notify(t.online.player, 'red', 'Verwarnung', `Du wurdest verwarnt (${count}. aktive Verwarnung). Grund: ${reason}`, 20);
+    notify(p, 'green', 'Verwarnung', `${t.displayName} wurde verwarnt (${count} aktiv).`);
+    logAdmin(p, 'Verwarnung', `${adminName(p)} hat ${t.displayName} (Acc ${t.accountId}) verwarnt: ${reason}`, true, { targetAccount: t.accountId, before: count - 1, after: count });
+    if (count >= WARN_TEAM_NOTICE) {
+      for (const r of teamRecipients(3)) if (r.player !== p) notify(r.player, 'yellow', 'Verwarnung', `${t.displayName} hat jetzt ${count} aktive Verwarnungen.`, 15);
+    }
+  });
+
+  command('/warns', async ({ p, words }) => {
+    if (!can(p, R.warns)) return notify(p, 'red', 'Fehler', NO_RIGHTS);
+    if (words.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /warns [Vorname] [Nachname] ODER /warns [Accountname]');
+    const t = await resolveJailTarget(words.length === 2, words[1]!, words[2] ?? '');
+    if (!t) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+    const rows = await db().query<{ id: number; reason: string; created_at: Date | string; revoked_at: Date | string | null; admin: string | null }>(
+      'SELECT w.`id`, w.`reason`, w.`created_at`, w.`revoked_at`, a.`username` AS `admin` FROM `account_warn` w LEFT JOIN `account` a ON a.`id` = w.`admin_account` WHERE w.`account_id` = ? ORDER BY w.`id` DESC LIMIT 10',
+      [t.accountId],
+    );
+    if (rows.length === 0) return notify(p, 'green', 'Verwarnungen', `${t.displayName} hat keine Verwarnungen.`);
+    const active = rows.filter((r) => !r.revoked_at).length;
+    notify(p, 'yellow', 'Verwarnungen', `${t.displayName}: ${active} aktiv (letzte ${rows.length} unten)`, 15);
+    for (const r of rows) {
+      const date = formatGermanDateTime(new Date(r.created_at));
+      notify(p, r.revoked_at ? 'white' : 'red', `#${r.id}${r.revoked_at ? ' (zurückgenommen)' : ''}`, `${date} von ${r.admin ?? '?'}: ${r.reason}`, 15);
+    }
+  });
+
+  command('/unwarn', async ({ p, words }) => {
+    if (!can(p, R.unwarn)) return notify(p, 'red', 'Fehler', NO_RIGHTS);
+    const id = tryInt(words[1]);
+    if (id === null) return notify(p, 'red', 'Syntax', 'Benutzung: /unwarn [ID] (siehe /warns)');
+    const rows = await db().query<{ account_id: number; reason: string }>('SELECT `account_id`, `reason` FROM `account_warn` WHERE `id` = ? AND `revoked_at` IS NULL', [id]);
+    const w = rows[0];
+    if (!w) return notify(p, 'red', 'Fehler', 'Keine aktive Verwarnung mit dieser ID!');
+    await db().execute('UPDATE `account_warn` SET `revoked_at` = NOW(), `revoked_by` = ? WHERE `id` = ?', [p.accountId, id]);
+    const count = await syncWarnCount(Number(w.account_id));
+    notify(p, 'green', 'Verwarnung', `Verwarnung #${id} zurückgenommen (${count} aktiv).`);
+    logAdmin(p, 'Verwarnung zurückgenommen', `${adminName(p)} hat Verwarnung #${id} (Acc ${w.account_id}, „${w.reason}“) zurückgenommen.`, true, { targetAccount: Number(w.account_id), before: count + 1, after: count });
+  });
+
+  command('/tban', async ({ p, c, words }) => {
+    if (!can(p, R.tban)) return notify(p, 'red', 'Fehler', NO_RIGHTS);
+    const hours = tryInt(words[3]);
+    const reason = joinFrom(words, 4).trim();
+    if (words.length < 5 || hours === null || !reason) return notify(p, 'red', 'Syntax', 'Benutzung: /tban [Vorname] [Nachname] [Stunden] [Grund]');
+    if (hours < 1 || hours > MAX_TBAN_HOURS) return notify(p, 'red', 'Fehler', `Dauer 1–${MAX_TBAN_HOURS} Stunden!`);
+    const t = await resolveJailTarget(false, words[1]!, words[2]!);
+    if (!t) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+    if (t.accountId === p.accountId) return notify(p, 'red', 'Fehler', 'Du kannst dich nicht selbst bannen!');
+    const until = new Date(Date.now() + hours * 3_600_000);
+    await db().execute('UPDATE `account` SET `timeban` = ? WHERE `id` = ?', [toDbDateTime(until), t.accountId]);
+    const untilText = formatGermanDateTime(until);
+    notify(p, 'red', 'Zeitbann', `${t.displayName} ist bis ${untilText} gebannt.`);
+    logAdmin(p, 'Zeitbann', `${fullName(c)} hat ${t.displayName} (Acc ${t.accountId}) für ${hours} h gebannt (bis ${untilText}): ${reason}`, true, { targetAccount: t.accountId, after: untilText });
+    if (t.online) {
+      const target = t.online.player;
+      target.dimension = 100;
+      notify(target, 'red', 'Bann', `Du wurdest bis ${untilText} gebannt. Grund: ${reason}`, 10);
+      setTimeout(() => target.kick(`Du hast noch einen Bann! Ablauf: ${untilText}`), 10_000);
+    }
+    // Ansage wie /ban
+    announceAll('Administration', `Der Spieler ${t.displayName} wurde von ${fullName(c)} für ${hours} Stunden vom Server gebannt! Grund: ${reason}`, '773f3f', 20);
+  });
+}

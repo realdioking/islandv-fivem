@@ -1,10 +1,16 @@
 import { findCharacterByName, rpLabel, rpName } from '../../character/lookup';
 import { db } from '../../core/db';
 import { announceAll, notify } from '../../core/notify';
-import { adminLevel } from '../../core/permissions';
 import { logAdmin } from '../log';
 import { command } from '../../chat/registry';
 import { teamRecipients } from './shared';
+import { can, defineRights } from '../../core/rights';
+
+const R = defineRights('Moderation', {
+  kick: { label: '/kick – Spieler kicken', minRank: 3 },
+  ban: { label: '/ban – Spieler bannen', minRank: 4 },
+  unban: { label: '/unban – Bann aufheben', minRank: 4 },
+});
 
 /** ADM-01 / PLY-07 – Kick und Bann (/kick, /ban, /unban). Quelle: ChatEvent.chat_send (Abschnitt "TEAM COMMANDS"). */
 export function registerModerationCommands(): void {
@@ -14,7 +20,7 @@ export function registerModerationCommands(): void {
     const firstname = check[1]!;
     const lastname = check[2]!;
     const reason = check[3]!;
-    if (adminLevel(p) < 3) return;
+    if (!can(p, R.kick)) return;
     let forum = '';
     const t = findCharacterByName(firstname, lastname);
     if (t) {
@@ -34,7 +40,7 @@ export function registerModerationCommands(): void {
     const firstname = check[1]!;
     const lastname = check[2]!;
     const reason = check[3]!;
-    if (adminLevel(p) < 4) return;
+    if (!can(p, R.ban)) return;
     let forum = '';
     const t = findCharacterByName(firstname, lastname);
     if (t) {
@@ -52,13 +58,13 @@ export function registerModerationCommands(): void {
     for (const r of teamRecipients(1)) notify(r.player, 'red', 'Bann', `${rpLabel(c)} hat ${firstname} ${lastname}(${forum}) gebannt!`, 15);
   });
 
-  // /unban [Vorname Nachname | Username] (Level 4+)
+  // /unban [Vorname Nachname | Username] (Level 4+) – hebt seit Phase 1c auch einen Zeitbann (/tban) auf
   command('/unban', async ({ p, check }) => {
-    if (adminLevel(p) < 4) return;
+    if (!can(p, R.unban)) return;
     if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /unban [Vorname] [Nachname] ODER /unban [Username]');
     const usernameMode = check.length === 2;
-    if (usernameMode) await db().execute('UPDATE `account` SET `banned` = 0 WHERE `username` = ?', [check[1]!]);
-    else await db().execute('UPDATE `account` a INNER JOIN `characters` c ON a.`id` = c.`account_id` SET a.`banned` = 0 WHERE c.`firstname` = ? AND c.`lastname` = ?', [check[1]!, check[2]!]);
+    if (usernameMode) await db().execute('UPDATE `account` SET `banned` = 0, `timeban` = NULL WHERE `username` = ?', [check[1]!]);
+    else await db().execute('UPDATE `account` a INNER JOIN `characters` c ON a.`id` = c.`account_id` SET a.`banned` = 0, a.`timeban` = NULL WHERE c.`firstname` = ? AND c.`lastname` = ?', [check[1]!, check[2]!]);
     const label = usernameMode ? check[1]! : `${check[1]!} ${check[2]!}`;
     notify(p, 'green', 'Erfolg', `Der Spieler ${label} wurde entbannt.`);
     logAdmin(p, 'Unban', `${p.accountName ?? ''} hat ${label} entbannt.`, true);

@@ -5,6 +5,12 @@ import { adminLevel } from '../core/permissions';
 import type { IvPlayer } from '../core/player';
 import { logAdmin } from './log';
 import { rpLabel } from '../character/lookup';
+import { can, defineRights } from '../core/rights';
+
+const R = defineRights('Admindienst', {
+  aduty: { label: '/aduty, F12 – Admindienst an/aus', minRank: 1 },
+  showName: { label: 'Admindienst: Spielernamen beim Dienstwechsel ein-/ausblenden', minRank: 4 },
+});
 
 /** Texturvariante der Admin-Kleidung je Adminlevel (PressF12Event.ToggleAduty). */
 export function adutyClothesRank(level: number): number {
@@ -49,13 +55,13 @@ export function toggleAduty(p: IvPlayer): void {
   const c = characterOf(p);
   if (!c) return;
   const level = adminLevel(p);
-  if (level < 1) return;
+  if (!can(p, R.aduty)) return;
 
   c.aduty = !c.aduty;
   p.triggerEvent('player_aduty', c.aduty, level);
   p.setShared('aduty', c.aduty);
 
-  if (level > 3) {
+  if (can(p, R.showName)) {
     c.showName = !c.showName;
     p.setShared('aShowName', c.showName);
     p.triggerEvent('player_aShow', c.showName);

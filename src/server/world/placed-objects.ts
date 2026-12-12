@@ -1,12 +1,16 @@
 import type { Character } from '../character/character';
 import { command } from '../chat/registry';
 import { notify } from '../core/notify';
-import { adminLevel } from '../core/permissions';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { createWorldObject } from '../core/world-entities';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
+import { can, defineRights } from '../core/rights';
+
+const R = defineRights('Welt', {
+  remobj: { label: '/remobj – platzierte Objekte in der Nähe entfernen', minRank: 6 },
+});
 
 /**
  * Platzierbare Objekte (Handler/Elements/PlacedElementsHandler.cs, Var.placedObjects): Absperrung 95, Pilon 236,
@@ -111,7 +115,7 @@ export function registerPlacedObjects(): void {
   for (const id of Object.keys(PLACEABLES).map(Number)) registerItemUse(id, (p, c) => void usePlaceable(p, c, id));
   onPressE('placedObjects', pickUpPlaced);
   command('/remobj', ({ p }) => {
-    if (adminLevel(p) < 6) return;
+    if (!can(p, R.remobj)) return;
     removePlacedNear(p);
   });
 }

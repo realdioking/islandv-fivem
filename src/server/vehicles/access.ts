@@ -1,5 +1,10 @@
 import type { Character } from '../character/character';
 import type { IvVehicle } from './vehicle';
+import { defineRights, rankAllowed } from '../core/rights';
+
+const R = defineRights('Fahrzeuge', {
+  motorAdmin: { label: 'Motor jedes Fahrzeugs starten (im Admindienst)', minRank: 4 },
+});
 
 /**
  * Wer darf ein Fahrzeug auf-/abschließen bzw. den Motor schalten? Der Bestand prüfte an drei Stellen
@@ -41,5 +46,5 @@ export function canStartEngine(c: Character, v: IvVehicle, adminLevel: number): 
   if (v.keys.has(c.characterId)) return true;
   if (hasBusinessKey(c, v)) return true;
   if (c.specialduty && [2, 3, 6, 7].includes(v.fractionId)) return true;
-  return adminLevel >= 4 && c.aduty;
+  return rankAllowed(R.motorAdmin, adminLevel) && c.aduty;
 }

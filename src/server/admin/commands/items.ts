@@ -2,13 +2,20 @@ import { characters } from '../../character/character';
 import { findCharacterByName, rpLabel } from '../../character/lookup';
 import { hooks } from '../../core/hooks';
 import { announceAll, notify } from '../../core/notify';
-import { adminLevel } from '../../core/permissions';
 import { players } from '../../core/player';
 import { itemDef } from '../../inventory/catalog';
 import { weaponHash } from '../../weapons/hashes';
 import { allowTemporaryWeapon } from '../../weapons/index';
 import { logAdmin } from '../log';
 import { command, tryInt } from '../../chat/registry';
+import { can, defineRights } from '../../core/rights';
+
+const R = defineRights('Items', {
+  giveitem: { label: '/giveitem – einem Spieler Items geben', minRank: 5 },
+  giveall: { label: '/giveall – allen Spielern ein Item geben', minRank: 6 },
+  rocket: { label: '/rocket – sich einen Feuerwerkswerfer geben', minRank: 6 },
+  rocketall: { label: '/rocketall – allen Spielern Feuerwerk geben', minRank: 6 },
+});
 
 /**
  * ADM-01 / PLY-07 – Items und Feuerwerk aus ChatEvent.chat_send ("TEAM COMMANDS"): /giveitem, /giveall, /rocket, /rocketall.
@@ -45,7 +52,7 @@ export function registerItemCommands(): void {
 
   // /giveitem Vorname Nachname ItemID Anzahl (Level 5+)
   command('/giveitem', ({ p, check }) => {
-    if (adminLevel(p) < 5) {
+    if (!can(p, R.giveitem)) {
       notify(p, 'red', 'Fehler', 'Deine Rechte reichen hierfür nicht aus.');
       return;
     }
@@ -89,7 +96,7 @@ export function registerItemCommands(): void {
     const itemId = toInt32(check[1]) ?? -1;
     const amount = itemId === -1 ? 1 : (toInt32(check[2]) ?? 1);
     if (itemId === -1) return;
-    if (adminLevel(p) < 6) return;
+    if (!can(p, R.giveall)) return;
     if (amount < 1) return;
     const item = itemDef(itemId);
     if (!item) {
@@ -104,13 +111,13 @@ export function registerItemCommands(): void {
 
   // /rocket (Level 6+) – Feuerwerkswerfer mit 5 Schuss
   command('/rocket', ({ p }) => {
-    if (adminLevel(p) < 6) return;
+    if (!can(p, R.rocket)) return;
     giveFirework(p.id, p.ped, 5);
   });
 
   // /rocketall (Level 6+) – jedem verbundenen Spieler 3 Schuss
   command('/rocketall', ({ p }) => {
-    if (adminLevel(p) < 6) return;
+    if (!can(p, R.rocketall)) return;
     for (const t of players.all()) giveFirework(t.id, t.ped, 3);
   });
 }

@@ -3,9 +3,16 @@ import { findCharacterByName, rpLabel } from '../character/lookup';
 import { loadConfig } from '../core/config';
 import { onClient } from '../core/events';
 import { notify } from '../core/notify';
-import { adminLevel } from '../core/permissions';
 import { command } from '../chat/registry';
 import { logAdmin } from './log';
+import { can, defineRights } from '../core/rights';
+
+const R = defineRights('Moderation', {
+  afreeze: { label: '/afreeze – Spieler einfrieren/auftauen', minRank: 4 },
+});
+const RT = defineRights('Teleport', {
+  noclip: { label: 'Noclip (Taste) – frei fliegen (live nur im Admindienst)', minRank: 4 },
+});
 
 /**
  * ADM-01 – /afreeze (ChatEvent.cs) und Noclip (RemoteEvent/Noclip/NoclipEvent.cs).
@@ -14,7 +21,7 @@ export function registerAdminTools(): void {
   // /afreeze [Vorname] [Nachname] (Level 4+, nur im Admindienst) – schaltet die Steuerungssperre des Ziels um
   command('/afreeze', ({ p, c, check }) => {
     if (check.length < 3) return;
-    if (adminLevel(p) < 4) return;
+    if (!can(p, R.afreeze)) return;
     const t = findCharacterByName(check[1]!, check[2]!);
     if (!t) return;
     if (c.aduty) {
@@ -27,7 +34,7 @@ export function registerAdminTools(): void {
   // Noclip (Taste im Client, Level 4+). Live nur im Admindienst; dann auch unsichtbar.
   onClient('noclip_switch', [], (p) => {
     const c = characterOf(p);
-    if (!c || adminLevel(p) < 4) return;
+    if (!c || !can(p, RT.noclip)) return;
     if (!loadConfig().testServer && !c.aduty) return;
     c.noClip = !c.noClip;
     if (!loadConfig().testServer) {

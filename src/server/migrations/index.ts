@@ -476,4 +476,50 @@ const v015: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015];
+/**
+ * V016 – Phase 1c Rechte-Panel: abweichende Häkchen je Adminrang (nur Abweichungen vom Standard) und neue
+ * Zusatzrollen (Eventverwaltung, Gamedesign). Teamverwaltung/Fraktionsverwaltung bleiben in `account.teamver/frakver`.
+ * Dazu Verwarnungen (`account_warn`, `account.warns` = Anzahl aktiver) und strukturiertes Admin-Log: Rang, Ziel-Account, Ort/Dimension, Vorher/Nachher (bestehende Zeilen bleiben, Spalten NULL).
+ */
+const v016: Migration = {
+  version: 16,
+  name: 'admin_rights_and_roles',
+  async up(ctx) {
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`admin_rank_rights\` (
+      \`rank\` TINYINT NOT NULL,
+      \`right_key\` VARCHAR(64) NOT NULL,
+      \`allowed\` TINYINT(1) NOT NULL,
+      PRIMARY KEY (\`rank\`, \`right_key\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`account_roles\` (
+      \`account_id\` INT NOT NULL,
+      \`role\` VARCHAR(32) NOT NULL,
+      \`granted_by\` INT NULL DEFAULT NULL,
+      \`granted_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`account_id\`, \`role\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`account_warn\` (
+      \`id\` INT NOT NULL AUTO_INCREMENT,
+      \`account_id\` INT NOT NULL,
+      \`admin_account\` INT NULL DEFAULT NULL,
+      \`reason\` VARCHAR(512) NOT NULL,
+      \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      \`revoked_by\` INT NULL DEFAULT NULL,
+      \`revoked_at\` DATETIME NULL DEFAULT NULL,
+      PRIMARY KEY (\`id\`),
+      KEY \`idx_account_warn_account\` (\`account_id\`, \`revoked_at\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+    await ctx.addColumnIfMissing('log_admin', 'admin_rank', 'TINYINT NULL DEFAULT NULL');
+    await ctx.addColumnIfMissing('log_admin', 'target_account', 'INT NULL DEFAULT NULL');
+    await ctx.addColumnIfMissing('log_admin', 'x', 'FLOAT NULL DEFAULT NULL');
+    await ctx.addColumnIfMissing('log_admin', 'y', 'FLOAT NULL DEFAULT NULL');
+    await ctx.addColumnIfMissing('log_admin', 'z', 'FLOAT NULL DEFAULT NULL');
+    await ctx.addColumnIfMissing('log_admin', 'dimension', 'INT NULL DEFAULT NULL');
+    await ctx.addColumnIfMissing('log_admin', 'before_value', 'TEXT NULL DEFAULT NULL');
+    await ctx.addColumnIfMissing('log_admin', 'after_value', 'TEXT NULL DEFAULT NULL');
+    await ctx.db.execute('CREATE INDEX IF NOT EXISTS `idx_log_admin_acc_time` ON `log_admin` (`accID`, `time`)');
+    await ctx.db.execute('CREATE INDEX IF NOT EXISTS `idx_log_admin_target_time` ON `log_admin` (`target_account`, `time`)');
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016];

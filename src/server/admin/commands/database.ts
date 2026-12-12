@@ -1,12 +1,16 @@
 import { db } from '../../core/db';
-import { adminLevel } from '../../core/permissions';
 import { command } from '../../chat/registry';
+import { can, defineRights } from '../../core/rights';
+
+const R = defineRights('Server', {
+  fixdb: { label: '/fixdb – Datenbank-Reparaturbefehle ausführen', minRank: 7 },
+});
 
 /** ADM-01 / PLY-07 – Datenbankpflege (/fixdb). Quelle: ChatEvent.chat_send (Abschnitt "TEAM COMMANDS"). */
 export function registerDatabaseCommands(): void {
   // /fixdb Tabelle Feld Schlüssel (Level 7+) – repariert doppelt kodierte Umlaute
   command('/fixdb', async ({ p, check }) => {
-    if (adminLevel(p) < 7) return;
+    if (!can(p, R.fixdb)) return;
     const [, table, field, unique] = check;
     const ident = /^[a-z0-9_]{1,64}$/;
     if (!table || !field || !unique || !ident.test(table) || !ident.test(field) || !ident.test(unique)) return;

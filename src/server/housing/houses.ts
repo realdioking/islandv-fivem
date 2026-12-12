@@ -8,7 +8,6 @@ import { onClient } from '../core/events';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
-import { adminLevel } from '../core/permissions';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { world } from '../core/world';
 import { PersistentBag } from '../inventory/bag';
@@ -18,6 +17,14 @@ import { onPressE } from '../keypress/press-e';
 import { onPressL, PressLOrder } from '../keypress/press-l';
 import { openGarageWindow, setHouseGarages, type GarageVehicle, type SpawnPoint } from '../vehicles/garage';
 import { onKeyChanged, setHouseOwnerCheck } from '../vehicles/keys';
+import { can, defineRights } from '../core/rights';
+
+const R = defineRights('Immobilien', {
+  sethousegarage: { label: '/sethousegarage – Garage eines Hauses setzen', minRank: 6, roles: ['gamedesign'] },
+  sethousegarageamount: { label: '/sethousegarageamount – Garagenplätze eines Hauses setzen', minRank: 6 },
+  gotohouse: { label: '/gotohouse – zu einem Haus teleportieren', minRank: 1 },
+  tphouse: { label: '/tphouse – in ein Haus teleportieren (Testserver)', minRank: 7 },
+});
 
 /**
  * WRL-01 Häuser, Interiors, Mieter (Handler/House/*, Load/LoadHouse.cs, Load/LoadInterior.cs, Objects/House.cs,
@@ -671,11 +678,11 @@ async function setHouseGarage(p: IvPlayer, id: number): Promise<void> {
 function registerCommands(): void {
   const houseArg = (raw: string | undefined) => (raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : -1);
   command('/sethousegarage', async ({ p, words }) => {
-    if (words.length < 2 || adminLevel(p) < 6) return;
+    if (words.length < 2 || !can(p, R.sethousegarage)) return;
     await setHouseGarage(p, houseArg(words[1]));
   });
   command('/sethousegarageamount', async ({ p, words }) => {
-    if (words.length < 3 || adminLevel(p) < 6) return;
+    if (words.length < 3 || !can(p, R.sethousegarageamount)) return;
     const h = houses.get(houseArg(words[1]));
     const limit = houseArg(words[2]);
     if (!h || limit < 0) return notify(p, 'green', 'Teleport', 'Das Haus wurde nicht gefunden!');
@@ -692,11 +699,11 @@ function registerCommands(): void {
     notify(p, 'green', 'Teleport', `Du hast dich zu dem Haus ${id} teleportiert!`);
   };
   command('/gotohouse', ({ p, words }) => {
-    if (words.length < 2 || adminLevel(p) < 1) return;
+    if (words.length < 2 || !can(p, R.gotohouse)) return;
     tp(p, words[1]);
   });
   command('/tphouse', ({ p, words }) => {
-    if (!loadConfig().testServer || adminLevel(p) < 7) return;
+    if (!loadConfig().testServer || !can(p, R.tphouse)) return;
     tp(p, words[1]);
   });
 }

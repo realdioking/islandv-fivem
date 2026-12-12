@@ -13,6 +13,21 @@ import { allVehicles, despawnAndForget, indexEntity, vehicleByEntity, vehicleByI
 import { logAdmin } from '../log';
 import { command, tryInt, tryNum } from '../../chat/registry';
 import { AdminVehicle, seatDriverLater, spawnAdminVehicle, vehicleTypeOf } from './admin-vehicle';
+import { can, defineRights } from '../../core/rights';
+
+const R = defineRights('Fahrzeuge', {
+  aveh: { label: '/aveh – Admin-Oppressor an/aus', minRank: 1 },
+  veh: { label: '/veh – eigenes Admin-Fahrzeug erzeugen', minRank: 3 },
+  fixveh: { label: '/fixveh – Fahrzeuge reparieren', minRank: 3 },
+  getveh: { label: '/getveh – Fahrzeug zu sich holen', minRank: 3 },
+  gotoveh: { label: '/gotoveh – zu einem Fahrzeug teleportieren', minRank: 3 },
+  mveh: { label: '/mveh – Multi-Fahrzeug (ohne Datenbank) erzeugen', minRank: 5 },
+  dvm: { label: '/dvm – alle Multi-Fahrzeuge entfernen', minRank: 5 },
+  dv: { label: '/dv – Fahrzeug einparken/entfernen', minRank: 3 },
+  dvr: { label: '/dvr – Fahrzeuge im Umkreis einparken/entfernen', minRank: 3 },
+  sfv: { label: '/sfv – Fraktionsfahrzeuge anlegen', minRank: 6 },
+  mod: { label: '/mod – Tuningteil testweise setzen (Testserver)', minRank: 7 },
+});
 
 /**
  * ADM-01 / PLY-07 – Fahrzeug-Teambefehle aus ChatEvent.chat_send ("TEAM COMMANDS"/"TESTING"):
@@ -63,7 +78,7 @@ async function parkVehicle(v: IvVehicle): Promise<void> {
 export function registerVehicleCommands(): void {
   // /aveh – Oppressor Mk II an/aus (Level 1+)
   command('/aveh', async ({ p, c }) => {
-    if (adminLevel(p) < 1) return;
+    if (!can(p, R.aveh)) return;
     const existing = vehicleById(avehId(c));
     if (existing) {
       despawnAndForget(existing);
@@ -77,7 +92,7 @@ export function registerVehicleCommands(): void {
   // /veh MODELL (Level 3+) – eigenes Admin-Fahrzeug erzeugen bzw. Modell tauschen
   command('/veh', async ({ p, c, check }) => {
     if (check.length < 2) return;
-    if (adminLevel(p) < 3) return;
+    if (!can(p, R.veh)) return;
     const model = check[1]!;
     const v = vehicleById(vehId(c));
     if (v instanceof AdminVehicle) {
@@ -112,7 +127,7 @@ export function registerVehicleCommands(): void {
 
   // /fixveh (Level 3+) – im Fahrzeug: dieses inkl. Tank; zu Fuß: alle Fahrzeuge in 3 m
   command('/fixveh', ({ p, c }) => {
-    if (adminLevel(p) < 3) return;
+    if (!can(p, R.fixveh)) return;
     const ent = pedVehicle(p);
     if (ent !== 0) {
       const v = vehicleByEntity(ent);
@@ -138,7 +153,7 @@ export function registerVehicleCommands(): void {
     if (check.length < 2) return;
     const id = tryInt(check[1]);
     if (id === null) return;
-    if (adminLevel(p) < 3) return;
+    if (!can(p, R.getveh)) return;
     if (id < 0) return;
     const v = vehicleById(id);
     if (!v || !v.exists()) return;
@@ -161,7 +176,7 @@ export function registerVehicleCommands(): void {
     if (check.length < 2) return;
     const id = tryInt(check[1]);
     if (id === null) return;
-    if (adminLevel(p) < 3) return;
+    if (!can(p, R.gotoveh)) return;
     const v = vehicleById(id);
     if (!v || !v.exists()) return;
     p.position = v.position();
@@ -174,7 +189,7 @@ export function registerVehicleCommands(): void {
   // /mveh MODELL (Level 5+) – Multi-Fahrzeug ohne Datenbank
   command('/mveh', async ({ p, c, check }) => {
     if (check.length < 2) return;
-    if (adminLevel(p) < 5) return;
+    if (!can(p, R.mveh)) return;
     const model = check[1]!;
     const pos = p.position;
     const ent = CreateVehicleServerSetter(GetHashKey(model), spawnType(model, await vehicleTypeOf(model)), pos.x, pos.y, pos.z, p.heading);
@@ -190,7 +205,7 @@ export function registerVehicleCommands(): void {
 
   // /dvm (Level 5+) – alle Multi-Fahrzeuge entfernen
   command('/dvm', ({ p, c }) => {
-    if (adminLevel(p) < 5) return;
+    if (!can(p, R.dvm)) return;
     for (const ent of [...multiVehicles.keys()]) {
       multiVehicles.delete(ent);
       if (!DoesEntityExist(ent)) continue;
@@ -202,7 +217,7 @@ export function registerVehicleCommands(): void {
   // /dv [ID] (Level 3+) – einparken; negative ID: Admin-Fahrzeug nur entfernen
   command('/dv', async ({ p, c, check }) => {
     if (check.length === 1) {
-      if (adminLevel(p) < 3) return; // Bestand: ohne Prüfung (siehe Kopf)
+      if (!can(p, R.dv)) return; // Bestand: ohne Prüfung (siehe Kopf)
       const ent = pedVehicle(p);
       if (ent === 0) return;
       const v = vehicleByEntity(ent);
@@ -215,7 +230,7 @@ export function registerVehicleCommands(): void {
     if (check.length !== 2) return;
     const id = tryInt(check[1]);
     if (id === null) return;
-    if (adminLevel(p) < 3) return;
+    if (!can(p, R.dv)) return;
     const v = vehicleById(id);
     if (!v) return;
     if (id >= 0) {
@@ -230,7 +245,7 @@ export function registerVehicleCommands(): void {
 
   // /dvr RADIUS (Level 3+) – alle Fahrzeuge im Umkreis einparken bzw. löschen
   command('/dvr', async ({ p, c, check }) => {
-    if (adminLevel(p) < 3) return;
+    if (!can(p, R.dvr)) return;
     if (check.length !== 2) {
       notify(p, 'lightgray', 'Syntax', 'Nutze: /dvr [Radius]');
       return;
@@ -261,7 +276,7 @@ export function registerVehicleCommands(): void {
 
   // /sfv FRAKTION GARAGE FAHRZEUGTYP ANZAHL PRIMÄR SEKUNDÄR (Level 6+) – Fraktionsfahrzeuge anlegen
   command('/sfv', async ({ p, c, check }) => {
-    if (adminLevel(p) < 6) return;
+    if (!can(p, R.sfv)) return;
     const [fractionId, garageId, vehicleId, amount, primary, secondary] = [1, 2, 3, 4, 5, 6].map((i) => tryInt(check[i]));
     if (fractionId == null || garageId == null || vehicleId == null || amount == null || primary == null || secondary == null) return; // Int32.Parse → catch → return
     if (amount > SFV_MAX) return;
@@ -298,7 +313,7 @@ export function registerVehicleCommands(): void {
   command('/mod', ({ p, check }) => {
     if (!loadConfig().testServer) return;
     if (check.length < 3) return;
-    if (adminLevel(p) < 7) return;
+    if (!can(p, R.mod)) return;
     const ent = pedVehicle(p);
     if (ent === 0) return;
     const type = tryInt(check[1]);

@@ -3,9 +3,14 @@ import { orderRecreate, restoreAppearanceBackup } from '../../character/creator'
 import { command } from '../../chat/registry';
 import { db } from '../../core/db';
 import { notify } from '../../core/notify';
-import { adminLevel } from '../../core/permissions';
 import { fullName, resolveJailTarget } from '../jail';
 import { logAdmin } from '../log';
+import { can, defineRights } from '../../core/rights';
+
+const R = defineRights('Charakter', {
+  recreatechar: { label: '/recreatechar – Spieler zur Neuerstellung des Aussehens schicken', minRank: 4 },
+  restorechar: { label: '/restorechar – gesichertes Aussehen wiederherstellen', minRank: 6 },
+});
 
 /**
  * Betreiberwunsch 12.12.2026 – Spieler zurück in den Charakter-Creator schicken. Übergangsweise als Chat-Befehl;
@@ -17,7 +22,7 @@ const NO_RIGHTS = 'Du hast keine Berechtigung für diesen Befehl!';
 
 export function registerAppearanceCommands(): void {
   command('/recreatechar', async ({ p, words, check }) => {
-    if (adminLevel(p) < 4) return notify(p, 'red', 'Fehler', NO_RIGHTS);
+    if (!can(p, R.recreatechar)) return notify(p, 'red', 'Fehler', NO_RIGHTS);
     if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /recreatechar [Vorname] [Nachname] ODER /recreatechar [Accountname]');
     const target = await resolveJailTarget(check.length === 2, words[1]!, words[2] ?? '');
     if (!target?.online) return notify(p, 'red', 'Fehler', 'Der Spieler muss online sein!');
@@ -29,7 +34,7 @@ export function registerAppearanceCommands(): void {
   });
 
   command('/restorechar', async ({ p, words, check }) => {
-    if (adminLevel(p) < 6) return notify(p, 'red', 'Fehler', NO_RIGHTS);
+    if (!can(p, R.restorechar)) return notify(p, 'red', 'Fehler', NO_RIGHTS);
     if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /restorechar [Vorname] [Nachname] ODER /restorechar [Accountname]');
     const target = await resolveJailTarget(check.length === 2, words[1]!, words[2] ?? '');
     if (!target || target.accountId <= 0) return notify(p, 'red', 'Fehler', 'Spieler/Account nicht gefunden!');

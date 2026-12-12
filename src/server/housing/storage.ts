@@ -8,7 +8,6 @@ import { logItemUse } from '../core/gamelog';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
-import { adminLevel } from '../core/permissions';
 import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { every } from '../core/timers';
 import { world } from '../core/world';
@@ -21,6 +20,11 @@ import { onPressL, PressLOrder } from '../keypress/press-l';
 import { onKeyChanged } from '../vehicles/keys';
 import { vehicleByEntity } from '../vehicles/vehicle';
 import { allHouses } from './houses';
+import { can, defineRights } from '../core/rights';
+
+const R = defineRights('Immobilien', {
+  gotostorage: { label: '/gotostorage – zu einer Lagerhalle teleportieren', minRank: 1 },
+});
 
 /**
  * WRL-02 Lagerhallen und Spinde (Handler/Storage/*, Load/LoadStorage.cs, Load/CheckVariables.storage,
@@ -494,7 +498,7 @@ export function registerStorages(): void {
   registerItemUse(ITEM_KEY_CHANGE, (p, c) => useKeyChange(p, c));
 
   command('/gotostorage', ({ p, words }) => {
-    if (words.length < 2 || adminLevel(p) < 1) return;
+    if (words.length < 2 || !can(p, R.gotostorage)) return;
     const s = /^\d+$/.test(words[1] ?? '') ? storages.get(Number(words[1])) : undefined;
     if (!s) return notify(p, 'green', 'Teleport', 'Die Lagerhalle wurde nicht gefunden!');
     p.position = { x: s.x, y: s.y, z: s.z };

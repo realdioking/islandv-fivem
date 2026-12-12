@@ -10,6 +10,11 @@ import { isConnected } from '../core/player';
 import { every } from '../core/timers';
 import { fractionById, fractionTransaction } from '../fraction/core';
 import { addRentIncome, houseById, rentedHouses } from '../housing/houses';
+import { can, defineRights } from '../core/rights';
+
+const R = defineRights('Wirtschaft', {
+  givepayday: { label: '/givepayday – sich sofort einen Payday auszahlen', minRank: 6 },
+});
 
 /**
  * Payday (CharacterHandler.checkTime, Payday-Teil; SaveThreads.refreshPlayers ruft checkTime sekündlich).
@@ -153,7 +158,7 @@ export function registerPayday(): void {
     for (const c of [...characters.values()]) await paydayTick(c).catch((e) => log.error(`Payday für ${c.characterId} fehlgeschlagen`, e));
   });
   command('/givepayday', ({ p, c }) => {
-    if (adminLevel(p) < 6) return;
+    if (!can(p, R.givepayday)) return;
     for (const x of characters.values()) x.paydayTime = 1;
     logAdmin(p, 'PayDay', `${rpLabel(c)} hat jedem einen Payday gegeben!`, true);
   });

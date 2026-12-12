@@ -4,11 +4,18 @@ import { findCharacterByName, rpLabel } from '../../character/lookup';
 import { applySkin, loadAppearance, setClothes } from '../../character/skin';
 import { db } from '../../core/db';
 import { notify } from '../../core/notify';
-import { adminLevel } from '../../core/permissions';
 import { removeMedicCallsOf } from '../../death/medic-calls';
 import { forgetLastHit } from '../../weapons/damage';
 import { logAdmin } from '../log';
 import { command } from '../../chat/registry';
+import { can, defineRights } from '../../core/rights';
+
+const R = defineRights('Spieler', {
+  revive: { label: '/revive – Spieler wiederbeleben', minRank: 4 },
+  reviveall: { label: '/reviveall – alle Spieler wiederbeleben', minRank: 6 },
+  uncuff: { label: '/uncuff – Handschellen eines Spielers lösen', minRank: 3 },
+  remped: { label: '/remped – Ped-Modell zurücksetzen', minRank: 5 },
+});
 
 /**
  * ADM-01 / PLY-07 – Spielerzustand zurücksetzen aus ChatEvent.chat_send ("TEAM COMMANDS"): /revive, /reviveall, /uncuff, /remped.
@@ -68,7 +75,7 @@ export function registerRecoveryCommands(): void {
   // /revive Vorname Nachname (Level 4+)
   command('/revive', ({ p, c, check }) => {
     if (check.length < 3) return;
-    if (adminLevel(p) < 4) return;
+    if (!can(p, R.revive)) return;
     const t = findCharacterByName(check[1]!, check[2]!);
     if (!t) return;
     const wasDead = t.dead;
@@ -92,7 +99,7 @@ export function registerRecoveryCommands(): void {
   // /reviveall Vorname Nachname (Level 6+) – Namen werden wie im Bestand verlangt, aber nicht genutzt
   command('/reviveall', ({ p, c, check }) => {
     if (check.length < 3) return;
-    if (adminLevel(p) < 6) return;
+    if (!can(p, R.reviveall)) return;
     for (const t of [...characters.values()]) {
       resetDeathState(t);
       notify(p, 'green', 'Admin', `${t.player.accountName ?? ''} wurde wiederbelebt!`);
@@ -106,7 +113,7 @@ export function registerRecoveryCommands(): void {
   // /uncuff Vorname Nachname (Level 3+, nur im Admindienst)
   command('/uncuff', ({ p, c, check }) => {
     if (check.length < 3) return;
-    if (adminLevel(p) < 3) return;
+    if (!can(p, R.uncuff)) return;
     const t = findCharacterByName(check[1]!, check[2]!);
     if (!t || !c.aduty) return;
     t.cuffed = false;
@@ -120,7 +127,7 @@ export function registerRecoveryCommands(): void {
 
   // /remped [Vorname Nachname] (Level 5+) – Modell zurücksetzen (genau 3 Wörter: Ziel, sonst man selbst)
   command('/remped', async ({ p, c, check }) => {
-    if (adminLevel(p) < 5) return;
+    if (!can(p, R.remped)) return;
     if (check.length === 3) {
       const f = check[1]!.toLowerCase();
       const l = check[2]!.toLowerCase();

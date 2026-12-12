@@ -6,10 +6,14 @@ import { db } from '../core/db';
 import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
-import { adminLevel } from '../core/permissions';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { onPressE } from '../keypress/press-e';
 import { news } from '../phone/service';
+import { can, defineRights } from '../core/rights';
+
+const R = defineRights('Welt', {
+  remnews: { label: '/remnews – Lifeinvader-Anzeige löschen', minRank: 3 },
+});
 
 /**
  * WRL-06 Lifeinvader (RemoteEvent/Lifeinvader/Lifeinvader.cs, Handler/Lifeinvader/LifeinvaderHandler.cs,
@@ -97,7 +101,7 @@ export function registerLifeinvader(): void {
   command('/remnews', ({ p, words }) => {
     const id = Number(words[1]);
     if (!Number.isInteger(id)) return;
-    if (adminLevel(p) < 3) return;
+    if (!can(p, R.remnews)) return;
     if (removeNews(id)) notify(p, 'pink', 'Lifeinvader', 'Nachricht gelöscht!', 15);
   });
 }

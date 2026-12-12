@@ -1,6 +1,5 @@
 import { characterOf } from '../../character/character';
 import { announceAll, notify } from '../../core/notify';
-import { adminLevel } from '../../core/permissions';
 import type { IvPlayer } from '../../core/player';
 import { command, tryInt } from '../../chat/registry';
 import { rpName } from '../../character/lookup';
@@ -14,12 +13,20 @@ import {
   sendToCheckpointPrison,
 } from '../jail';
 import { logAdmin } from '../log';
+import { can, defineRights } from '../../core/rights';
+
+const R = defineRights('Knast', {
+  ajail: { label: '/ajail – Spieler in den Admin-Knast stecken', minRank: 4 },
+  uajail: { label: '/uajail – Spieler aus dem Admin-Knast holen', minRank: 4 },
+  cpjail: { label: '/cpjail – Spieler ins Checkpoint-Prison stecken', minRank: 4 },
+  ucpjail: { label: '/ucpjail – Spieler aus dem Checkpoint-Prison holen', minRank: 4 },
+});
 
 /** ADM-01 – /ajail, /uajail, /cpjail, /ucpjail (ChatEvent.cs). Logik in `admin/jail.ts`. */
 
 const NO_RIGHTS = 'Du hast keine Berechtigung für diesen Befehl!';
 const NOT_FOUND = 'Spieler/Account nicht gefunden!';
-const denied = (p: IvPlayer) => adminLevel(p) < 4 && (notify(p, 'red', 'Fehler', NO_RIGHTS), true);
+const denied = (p: IvPlayer, right: string) => !can(p, right) && (notify(p, 'red', 'Fehler', NO_RIGHTS), true);
 
 /** Grund in Originalschreibweise; der Bestand nahm checkWord (kleingeschrieben) – KNOWN_ISSUES BUG-26. */
 const reasonFrom = (words: readonly string[], from: number) => words.slice(from).join(' ');
@@ -27,7 +34,7 @@ const reasonFrom = (words: readonly string[], from: number) => words.slice(from)
 export function registerJailCommands(): void {
   // /ajail [Vorname] [Nachname] ODER [Accountname] [Minuten] [Grund] (Level 4+)
   command('/ajail', async ({ p, words, check }) => {
-    if (denied(p)) return;
+    if (denied(p, R.ajail)) return;
     if (check.length < 4) return notify(p, 'red', 'Syntax', 'Benutzung: /ajail [Vorname] [Nachname] ODER [Accountname] [Zeit in Minuten] [Grund]');
     const accountMode = tryInt(check[2]) !== null;
     const minutes = tryInt(accountMode ? check[2] : check[3]);
@@ -47,7 +54,7 @@ export function registerJailCommands(): void {
 
   // /uajail [Vorname] [Nachname] ODER [Accountname] (Level 4+)
   command('/uajail', async ({ p, words, check }) => {
-    if (denied(p)) return;
+    if (denied(p, R.uajail)) return;
     if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /uajail [Vorname] [Nachname] ODER /uajail [Accountname]');
     const target = await resolveJailTarget(check.length === 2, words[1]!, words[2] ?? '');
     if (!target) return notify(p, 'red', 'Fehler', NOT_FOUND);
@@ -61,7 +68,7 @@ export function registerJailCommands(): void {
 
   // /cpjail [Vorname] [Nachname] ODER [Accountname] [Anzahl Checkpoints] [Grund] (Level 4+)
   command('/cpjail', async ({ p, words, check }) => {
-    if (denied(p)) return;
+    if (denied(p, R.cpjail)) return;
     if (check.length < 4) return notify(p, 'red', 'Syntax', 'Benutzung: /cpjail [Vorname] [Nachname] ODER [Accountname] [Anzahl Checkpoints] [Grund]');
     const max = CheckpointPrison.checkpointPositions.length;
     const accountMode = tryInt(check[2]) !== null;
@@ -86,7 +93,7 @@ export function registerJailCommands(): void {
 
   // /ucpjail [Vorname] [Nachname] ODER [Accountname] (Level 4+)
   command('/ucpjail', async ({ p, words, check }) => {
-    if (denied(p)) return;
+    if (denied(p, R.ucpjail)) return;
     if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /ucpjail [Vorname] [Nachname] ODER /ucpjail [Accountname]');
     const target = await resolveJailTarget(check.length === 2, words[1]!, words[2] ?? '', true);
     if (!target) return notify(p, 'red', 'Fehler', 'Spieler/Account nicht gefunden oder nicht in der Checkpoint Prison!');

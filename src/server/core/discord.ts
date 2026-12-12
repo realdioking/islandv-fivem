@@ -13,11 +13,17 @@ export interface DiscordEmbed {
 }
 
 export function sendWebhook(url: string, username: string, embed: DiscordEmbed): void {
-  if (!url) return;
+  sendWebhookEmbeds(url, username, [embed]);
+}
+
+/** Mehrere Einträge in einer Nachricht (Discord: höchstens 10 Embeds je Nachricht) */
+export function sendWebhookEmbeds(url: string, username: string, embeds: readonly DiscordEmbed[]): void {
+  if (!url || embeds.length === 0) return;
   fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, embeds: [embed] }),
+    // Farbe als Zahl senden (Discord erwartet einen Integer; Bestand übergab Zahlen-Text)
+    body: JSON.stringify({ username, embeds: embeds.slice(0, 10).map((e) => ({ ...e, color: Number(e.color) || undefined })) }),
   })
     .then((r) => {
       if (!r.ok) log.warn(`Webhook antwortete mit ${r.status}`);

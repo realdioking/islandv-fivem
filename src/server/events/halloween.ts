@@ -10,7 +10,6 @@ import { emitAll } from '../core/events';
 import { hooks } from '../core/hooks';
 import { setAllLights } from '../core/lights';
 import { announceAll, notify } from '../core/notify';
-import { adminLevel } from '../core/permissions';
 import { isConnected, type Vec3 } from '../core/player';
 import { world } from '../core/world';
 import { ZOMBIE_POSITIONS } from '../death/index';
@@ -22,6 +21,12 @@ import { weaponHash } from '../weapons/hashes';
 import { allowTemporaryWeapon } from '../weapons/index';
 import { addEventObjectHere } from './event-objects';
 import { killedAsZombie, killedZombie, rememberZombie, resetZombieState, ZOMBIE_MODEL, zombieIds, zombieNames } from './zombies';
+import { can, defineRights } from '../core/rights';
+
+const R = defineRights('Events', {
+  event: { label: '/event – Events/Minigames starten, stoppen, Objekte setzen, Zone/Ort/Ergebnis', minRank: 6, roles: ['eventver'] },
+  infect: { label: '/infect – Spieler im Halloween-Event infizieren', minRank: 5, roles: ['eventver'] },
+});
 
 /**
  * EVT-02 Halloween/Zombie/Purge (docs/specs/EVT-02-events-training.md §2–§3). Quellen: ChatEvent /event + /infect,
@@ -242,7 +247,7 @@ function pressEPurge(_p: unknown, c: Character): boolean {
 export function registerHalloween(): void {
   command('/event', ({ p, c, check }) => {
     if (check.length < 3) return;
-    if (adminLevel(p) < 6) return;
+    if (!can(p, R.event)) return;
     const [, action, name] = check as [string, string, string];
     const ev = (color: 'yellow' | 'red', text: string) => notify(p, color, 'Event', text);
     if (action === 'start') {
@@ -285,7 +290,7 @@ export function registerHalloween(): void {
 
   command('/infect', ({ p, c, check }) => {
     if (check.length < 3) return;
-    if (adminLevel(p) < 5) return;
+    if (!can(p, R.infect)) return;
     if (world.eventName !== HALLOWEEN) return;
     const t = online().find((x) => x.firstname.toLowerCase() === check[1] && x.lastname.toLowerCase() === check[2]);
     if (!t) return;

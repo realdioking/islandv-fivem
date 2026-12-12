@@ -13,6 +13,7 @@ import { isConnected, type IvPlayer } from '../core/player';
 import { removeMedicCallsOf } from '../death/medic-calls';
 import { forgetLastHit } from '../weapons/damage';
 import { arg } from '../../shared/validation';
+import { can, defineRights } from '../core/rights';
 
 /**
  * PLY-11 Laptop – Support-Computer (RemoteEvent/Laptop/Apps/LaptopSupportEvent.cs, Handler/Laptop/Service/SupportCallHandler.cs).
@@ -32,6 +33,15 @@ import { arg } from '../../shared/validation';
 const log = createLogger('laptop-support');
 /** Mindest-Teamlevel der Support-App (Objects/Laptop.getData: ab 3 mit Laptop, ab 4 ohne) */
 export const SUPPORT_MIN_LEVEL = 3;
+export const SUPPORT_RIGHTS = defineRights('Support', {
+  use: { label: 'Laptop-App Support – Tickets annehmen/bearbeiten, Spieler- und Teamliste', minRank: SUPPORT_MIN_LEVEL },
+  teleportToPlayer: { label: 'Support-App – zu Spieler teleportieren (im Admindienst)', minRank: 1 },
+  teleportPlayerToMe: { label: 'Support-App – Spieler zu sich holen', minRank: 1 },
+  toggleChat: { label: 'Support-App – Chat mit Spieler öffnen/schließen (im Admindienst)', minRank: 1 },
+  kick: { label: 'Support-App – Spieler kicken', minRank: 3 },
+  ban: { label: 'Support-App – Spieler bannen', minRank: 4 },
+  revive: { label: 'Support-App – Spieler wiederbeleben', minRank: 4 },
+});
 const CHAT_STARTED = 'Der Chat wurde gestartet! Anworten per normalem Chat! Mit /close kann der Chat beendet werden!';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -143,7 +153,7 @@ export function removeTicket(p: IvPlayer, c: Character, ticketId: number): void 
 
 /* ---------- Spieler ---------- */
 export function teleportToPlayer(p: IvPlayer, c: Character, accName: string): void {
-  if (adminLevel(p) < 1 || !c.aduty) return;
+  if (!can(p, SUPPORT_RIGHTS.teleportToPlayer) || !c.aduty) return;
   const t = byAccount(accName);
   if (!t) return;
   c.supportLocation = p.position;
@@ -156,7 +166,7 @@ export function teleportToPlayer(p: IvPlayer, c: Character, accName: string): vo
 }
 
 export function teleportPlayerToMe(p: IvPlayer, c: Character, accName: string): void {
-  if (adminLevel(p) < 1) return;
+  if (!can(p, SUPPORT_RIGHTS.teleportPlayerToMe)) return;
   const t = byAccount(accName);
   if (!t || !c.aduty) return;
   t.player.position = p.position;
@@ -167,7 +177,7 @@ export function teleportPlayerToMe(p: IvPlayer, c: Character, accName: string): 
 }
 
 export function toggleChat(p: IvPlayer, c: Character, accName: string): void {
-  if (adminLevel(p) < 1 || !c.aduty) return;
+  if (!can(p, SUPPORT_RIGHTS.toggleChat) || !c.aduty) return;
   const t = byAccount(accName);
   if (!t) return;
   if (t.supportChat) {
@@ -189,7 +199,7 @@ export function toggleChat(p: IvPlayer, c: Character, accName: string): void {
 const reasonOrDefault = (r: string) => (r.trim().length === 0 ? 'Kein Grund angegeben' : r);
 
 export function kickPlayer(p: IvPlayer, c: Character, accName: string, reasonIn: string): void {
-  if (adminLevel(p) < 3) return;
+  if (!can(p, SUPPORT_RIGHTS.kick)) return;
   const reason = reasonOrDefault(reasonIn);
   const t = byAccount(accName);
   if (!t) return;
@@ -204,7 +214,7 @@ export function kickPlayer(p: IvPlayer, c: Character, accName: string, reasonIn:
 }
 
 export async function banPlayer(p: IvPlayer, c: Character, accName: string, reasonIn: string): Promise<void> {
-  if (adminLevel(p) < 4) return;
+  if (!can(p, SUPPORT_RIGHTS.ban)) return;
   const reason = reasonOrDefault(reasonIn);
   const t = byAccount(accName);
   if (!t) return;
@@ -223,7 +233,7 @@ export async function banPlayer(p: IvPlayer, c: Character, accName: string, reas
 }
 
 export function revivePlayer(p: IvPlayer, c: Character, accName: string): void {
-  if (adminLevel(p) < 4) return;
+  if (!can(p, SUPPORT_RIGHTS.revive)) return;
   const t = byAccount(accName);
   if (!t) return;
   const tp = t.player;
@@ -259,7 +269,7 @@ export function registerLaptopSupport(): void {
     <A extends unknown[]>(fn: (p: IvPlayer, c: Character, ...a: A) => unknown) =>
     async (p: IvPlayer, ...a: A) => {
       const c = characterOf(p);
-      if (c && adminLevel(p) >= SUPPORT_MIN_LEVEL) await fn(p, c, ...a);
+      if (c && can(p, SUPPORT_RIGHTS.use)) await fn(p, c, ...a);
     };
   /** Charakter geladen; Rechte prüft der Handler wie im Original selbst */
   const withChar =

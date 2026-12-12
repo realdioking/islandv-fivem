@@ -4,13 +4,17 @@ import { characterOf, type Character } from '../character/character';
 import { setAccessory, setClothes } from '../character/skin';
 import { onClient } from '../core/events';
 import { logKeypress } from '../core/gamelog';
-import { adminLevel } from '../core/permissions';
 import { players, type IvPlayer } from '../core/player';
 import { logAdmin } from '../admin/log';
 import { toggleAduty } from '../admin/aduty';
 import { rpLabel } from '../character/lookup';
 import { setVoiceRange, voiceRangeOf } from './voice';
 import { pressE } from './press-e';
+import { can, defineRights } from '../core/rights';
+
+const R = defineRights('Admindienst', {
+  f7Names: { label: 'F7 – Spielernamen anzeigen (unbewaffnet)', minRank: 5 },
+});
 
 /**
  * PLY-06 – Server-Gegenstücke der Tasten (RemoteEvent/Keypress/*.cs, AnimationList/FingerPointEvent.cs).
@@ -40,7 +44,7 @@ export function registerKeypress(): void {
   // F7 – Namen anzeigen (Admin 5+, unbewaffnet)
   onKey('press_f7', (p, c) => {
     logKeypress(c.characterId, 'F7');
-    if (adminLevel(p) < 5) return;
+    if (!can(p, R.f7Names)) return;
     if (GetSelectedPedWeapon(p.ped) >>> 0 !== WEAPON_UNARMED) return;
     c.showName = !c.showName;
     p.setShared('aShowName', c.showName);

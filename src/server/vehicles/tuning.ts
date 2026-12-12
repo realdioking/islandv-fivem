@@ -10,7 +10,6 @@ import { logKeypress } from '../core/gamelog';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
-import { adminLevel } from '../core/permissions';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { every } from '../core/timers';
 import { addBlip } from '../core/world-entities';
@@ -20,6 +19,12 @@ import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
 import { onPressF10, registerPressF10 } from '../keypress/press-f10';
 import { despawnAndForget, vehicleByEntity, vehicleById, type IvVehicle } from './vehicle';
+import { can, defineRights } from '../core/rights';
+
+const R = defineRights('Tuning', {
+  tune: { label: '/tune – Tuning-Menü am eigenen Fahrzeug öffnen', minRank: 7 },
+  freeTuning: { label: 'Tuning ohne eigene Werkstatt vorschauen und kostenlos direkt speichern', minRank: 8 },
+});
 
 /**
  * VEH-04 Tuning & Optik: Load/LoadTuning.cs, Handler/Tuning/*, RemoteEvent/Tuning/TuningEvent.cs, Neon/NeonEvent.cs,
@@ -296,7 +301,7 @@ export function pressF10Tuning(p: IvPlayer, c: Character): boolean {
 }
 
 /** Vorschau erlaubt: Admin ≥ 8 oder eigene Werkstatt, ≤ 5 m an einer Tuning-Position */
-const mayPreview = (p: IvPlayer, c: Character) => adminLevel(p) >= 8 || ownedStores(c).some((s) => nearPosition(p, s, 5));
+const mayPreview = (p: IvPlayer, c: Character) => can(p, R.freeTuning) || ownedStores(c).some((s) => nearPosition(p, s, 5));
 
 export function showPart(p: IvPlayer, c: Character, category: number, part: number): void {
   const v = session(p, c, 'tuning', false);
@@ -339,7 +344,7 @@ export async function addParts(p: IvPlayer, c: Character, data: string, payPerso
     .filter((x) => Number.isInteger(x.categoryID) && Number.isInteger(x.tuningID) && (x.tuningID === -1 || validPart(x.categoryID, x.tuningID)));
   if (parts.length === 0) return;
 
-  if (adminLevel(p) >= 8) {
+  if (can(p, R.freeTuning)) {
     await saveParts(v, parts);
     resetPreview(v);
     setTimeout(() => {
@@ -707,7 +712,7 @@ export function registerTuning(): void {
   onClient('press_k', [], withChar(toggleNeon));
 
   command('/tune', ({ p, c }) => {
-    if (adminLevel(p) < 7) return;
+    if (!can(p, R.tune)) return;
     const v = driverVehicle(p, false);
     if (!v) return;
     openTuningWindow(p, c, v, true);

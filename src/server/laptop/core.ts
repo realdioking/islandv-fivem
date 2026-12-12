@@ -6,6 +6,14 @@ import { adminLevel } from '../core/permissions';
 import type { IvPlayer } from '../core/player';
 import { db } from '../core/db';
 import { fractionById } from '../fraction/core';
+import { can, defineRights, rankAllowed } from '../core/rights';
+import { GIFTS_RIGHTS } from './gifts';
+import { SUPPORT_RIGHTS } from './support';
+
+const R = defineRights('Laptop', {
+  openWithoutItem: { label: 'Laptop (F3) ohne Laptop-Item öffnen', minRank: 3 },
+  supportAppWithoutItem: { label: 'Laptop ohne Laptop-Item: Support-App anzeigen', minRank: 4 },
+});
 
 /**
  * PLY-11 Laptop – Öffnen (PressF3Event), App-Liste (Objects/Laptop.getData), laptop_getUserFractionID.
@@ -53,10 +61,10 @@ export function laptopApps(c: Character, admin: number, businessName?: string): 
     if (c.inBusiness) {
       if (businessName !== undefined) apps.push([businessName, 'COMPANY', 'company.png']);
     }
-    if (admin >= 3 && c.toggleChat) apps.push(['Support Computer', 'SUPPORT', 'support.png']);
+    if (rankAllowed(SUPPORT_RIGHTS.use, admin) && c.toggleChat) apps.push(['Support Computer', 'SUPPORT', 'support.png']);
     apps.push(['E-Mail', 'EMAIL', 'email.png'], ['Fahrzeuge', 'VEHICLES', 'vehicles.png']);
-    if (admin >= 7) apps.push(['GIFTS', 'GIFTS', 'support.png']);
-  } else if (admin >= 4) {
+    if (rankAllowed(GIFTS_RIGHTS.gifts, admin)) apps.push(['GIFTS', 'GIFTS', 'support.png']);
+  } else if (rankAllowed(R.supportAppWithoutItem, admin)) {
     apps.push(['Support Computer', 'SUPPORT', 'support.png']);
   }
   return apps.map(([appName, page, icon], id) => ({ id, appName, page, icon }));
@@ -66,7 +74,7 @@ export async function openLaptop(p: IvPlayer, c: Character): Promise<void> {
   logKeypress(c.characterId, 'F3');
   if (c.isFishing) return;
   const admin = adminLevel(p);
-  if (c.inv.getItemAmount(LAPTOP_ITEM) < 1 && admin < 3) return;
+  if (c.inv.getItemAmount(LAPTOP_ITEM) < 1 && !can(p, R.openWithoutItem)) return;
   if (!inVehicle(p)) playAnimation(c, ANIM[0], ANIM[1], { flag: 49, duration: -1 });
   let business: string | undefined;
   if (c.inBusiness && c.businessId > 0) {

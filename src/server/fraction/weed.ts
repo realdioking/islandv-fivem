@@ -3,13 +3,18 @@ import { command } from '../chat/registry';
 import { db, type Queryable } from '../core/db';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
-import { adminLevel } from '../core/permissions';
 import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { every } from '../core/timers';
 import { itemDef } from '../inventory/catalog';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
+import { can, defineRights } from '../core/rights';
+
+const R = defineRights('Drogen', {
+  checkweed: { label: '/checkweed – Hanfpflanzen in der Nähe prüfen', minRank: 4 },
+  remweed: { label: '/remweed – Hanfpflanze entfernen', minRank: 4 },
+});
 
 /**
  * FRA-02 Paket b: Weed-Anbau (Handler/Drugs/WeedHandler.cs, Load/LoadWeed.cs, SaveThreads.setWeedTimer,
@@ -297,14 +302,14 @@ export function registerWeed(): void {
     }
   });
   command('/checkweed', ({ p }) => {
-    if (adminLevel(p) < 4) return;
+    if (!can(p, R.checkweed)) return;
     for (const pl of plants.values()) {
       if (d3(pl, p.position) > ADMIN_RANGE) continue;
       notify(p, 'purple', 'Pflanze', `PflanzenID: ${pl.id} Hersteller AccID: ${pl.accId} CharakterID: ${pl.charId}`);
     }
   });
   command('/remweed', async ({ p }) => {
-    if (adminLevel(p) < 4) return;
+    if (!can(p, R.remweed)) return;
     for (const pl of [...plants.values()]) {
       if (d3(pl, p.position) > ADMIN_RANGE) continue;
       await removePlant(pl);

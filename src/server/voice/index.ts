@@ -5,11 +5,15 @@ import { onClient } from '../core/events';
 import { logKeypress } from '../core/gamelog';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
-import { adminLevel } from '../core/permissions';
 import { isConnected, players, type IvPlayer } from '../core/player';
 import { every } from '../core/timers';
 import { db } from '../core/db';
 import { onCallVoice } from '../phone/calls';
+import { can, defineRights } from '../core/rights';
+
+const R = defineRights('Funk', {
+  adminChannel: { label: 'Admin-Funkkanal betreten', minRank: 3 },
+});
 
 /**
  * PLY-09 Sprachchat & Funk mit dem in FiveM eingebauten Sprachchat (Mumble) statt YaCA/TeamSpeak
@@ -62,7 +66,7 @@ export function joinChannel(p: IvPlayer, c: Character, ch: number, ptt: boolean)
   if ((p.serverShared('funkKanal') as number | undefined) !== -1 && (p.serverShared('funkKanal') as number | undefined) !== undefined) return;
   if (!c.inv.hasItem(ITEM_RADIO)) return;
   if (ch === ADMIN_CHANNEL) {
-    if (adminLevel(p) < 3) {
+    if (!can(p, R.adminChannel)) {
       notify(p, 'red', 'Funk', 'Du konntest den Funk nicht betreten!');
       return;
     }

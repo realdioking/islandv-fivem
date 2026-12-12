@@ -29,6 +29,12 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] `/veh`, `/dv`, `/fixveh`, `/getveh`, `/gotoveh`, `/revive`, `/reviveall`, `/uncuff`, `/rocket`, `/giveitem`
 - [ ] `/createdv` und `/refreshvehicles` (Testserver, Level 7)
 - [ ] Admin-Log: jede Admin-Handlung erscheint im Log (auch für frühere Ausnahme-Accounts)
+- [ ] Admin-Log: neue Einträge haben Rang, Ort, Dimension und (wo sinnvoll) Ziel-Account; Discord-Kanal `admin` bekommt sie gesammelt
+- [ ] `/rechte` (nur Projektleiter): Panel öffnet sich, Suche/Kategorie filtern, Häkchen setzen → betroffener Rang darf/kann sofort (ohne Neustart), Rang zurücksetzen
+- [ ] Ohne gesetzte Häkchen darf jeder Rang genau das, was er vorher durfte (Stichprobe: Supporter /kick ja, /ban nein)
+- [ ] Zusatzrolle vergeben (Eventverwaltung, Gamedesign) → Spieler bekommt Meldung, darf die markierten Befehle; Entziehen wirkt sofort
+- [ ] `/warn`, `/warns`, `/unwarn`: Verwarnung erscheint beim Spieler, Liste zeigt sie, Zurücknehmen zählt neu
+- [ ] `/tban Vorname Nachname 1 Test`: Spieler wird nach 10 s getrennt, Login nennt das Ablaufdatum, nach Ablauf wieder möglich; `/unban` hebt auch den Zeitbann auf
 
 ## Anti-Cheat (wichtig: Fehltreffer finden)
 - [ ] Normal spielen (laufen, fahren, fliegen, Fallschirm, Boot, Zug, getragen werden, Garage, Häuser, Jumppoints, Respawn): keine „Verdacht“-Meldungen im Team

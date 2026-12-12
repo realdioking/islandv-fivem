@@ -4,11 +4,11 @@ import { db, type Row } from '../core/db';
 import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
-import { adminLevel } from '../core/permissions';
 import type { IvPlayer } from '../core/player';
 import { allItems, itemDef } from '../inventory/catalog';
 import { arg } from '../../shared/validation';
 import { parseDbDate } from '../../shared/datetime';
+import { can, defineRights } from '../core/rights';
 
 /**
  * PLY-11 Laptop – GIFTS (RemoteEvent/Laptop/Apps/LaptopGiftsEvent.cs): Gutscheincodes anlegen und auflisten (ab Teamlevel 7).
@@ -27,6 +27,9 @@ import { parseDbDate } from '../../shared/datetime';
  */
 const log = createLogger('laptop-gifts');
 export const GIFTS_MIN_LEVEL = 7;
+export const GIFTS_RIGHTS = defineRights('Laptop', {
+  gifts: { label: 'Laptop-App GIFTS – Geschenkcodes ansehen und anlegen', minRank: GIFTS_MIN_LEVEL },
+});
 const MAX_ID = 2_147_483_647;
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -118,7 +121,7 @@ export async function giftsData() {
 }
 
 export async function loadGifts(p: IvPlayer): Promise<void> {
-  if (adminLevel(p) < GIFTS_MIN_LEVEL) {
+  if (!can(p, GIFTS_RIGHTS.gifts)) {
     notify(p, 'red', 'GIFTS', 'Keine Berechtigung!');
     return;
   }
@@ -135,7 +138,7 @@ export async function createCode(
   moneyBank: number,
   vehiclesJson: string,
 ): Promise<void> {
-  if (adminLevel(p) < GIFTS_MIN_LEVEL) {
+  if (!can(p, GIFTS_RIGHTS.gifts)) {
     notify(p, 'red', 'GIFTS', 'Keine Berechtigung!');
     return;
   }
@@ -186,7 +189,7 @@ export function registerLaptopGifts(): void {
     };
   onClient('laptop_gifts_load', [], withChar((p) => loadGifts(p)));
   onClient('laptop_gifts_codesActive', [], withChar(async (p) => {
-    if (adminLevel(p) >= GIFTS_MIN_LEVEL) await loadGifts(p);
+    if (can(p, GIFTS_RIGHTS.gifts)) await loadGifts(p);
   }));
   const money = arg.optional(arg.num(0, 1_000_000_000), 0);
   onClient(

@@ -3,6 +3,17 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 12.12.2026 – Rechteverwaltung, Verwarnungen, Zeitbann
+
+### Neu
+- Der Projektleiter legt mit `/rechte` für jeden Teamrang fest, welche Befehle erlaubt sind. Bis jemand etwas ändert, gelten genau die bisherigen Rechte.
+- Zusatzrollen: Eventverwaltung und Gamedesign können unabhängig vom Teamrang vergeben werden (dazu wie bisher Team- und Fraktionsverwaltung).
+- Verwarnungen: `/warn`, `/warns`, `/unwarn`.
+- Zeitbann: `/tban Vorname Nachname Stunden Grund`.
+
+### Angepasst
+- Das Admin-Log hält zusätzlich Rang, Ort, betroffenen Spieler und Vorher/Nachher fest und meldet alles im Discord-Admin-Kanal.
+
 ## 12.12.2026 – Charakter neu erstellen, Prison-Sperren
 
 ### Neu

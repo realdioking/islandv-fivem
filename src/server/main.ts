@@ -4,6 +4,7 @@ import { Database, setDb } from './core/db';
 import { clearPlayerEventState } from './core/events';
 import { createLogger, setDebug } from './core/logger';
 import { runMigrations } from './core/migrations';
+import { loadRankRights } from './core/rights';
 import { players } from './core/player';
 import { MIGRATIONS } from './migrations';
 import { registerConnectionChecks } from './auth/connect';
@@ -83,6 +84,7 @@ import { loadItemSellers, registerItemSellers } from './economy/itemseller';
 import { registerVoice } from './voice';
 import { registerAnticheat } from './admin/anticheat';
 import { registerAnticheatSystem } from './anticheat';
+import { registerRightsPanel } from './admin/rights-panel';
 import { loadCasino, registerCasino } from './economy/casino';
 import { registerBusiness } from './business';
 import { loadPaintball, registerPaintball } from './events/paintball';
@@ -196,6 +198,7 @@ export function registerSystems(): void {
   registerVoice();
   registerAnticheat();
   registerAnticheatSystem();
+  registerRightsPanel();
   registerCasino();
   registerBusiness();
   registerPaintball();
@@ -238,6 +241,7 @@ async function start(): Promise<void> {
   log.info(applied.length ? `Migrationen angewendet: ${applied.join(', ')}` : 'Datenbankschema aktuell');
 
   // Lader (Load/*.cs) – vor den Verbindungen, Spieler brauchen die Daten
+  await loadRankRights(db);
   await loadItemCatalog(db);
   await loadDeathData(db);
   await loadAtms(db);

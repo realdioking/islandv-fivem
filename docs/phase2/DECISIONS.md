@@ -132,3 +132,19 @@ Umsetzung (12.12.2026): Punkte je Erkennung (leicht 1, stark 2, eindeutig 3) im 
 - Reihenfolge: Sicherheit → Testserver-Modus → Gameplay → UI.
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
+
+## ADR-021 · Benannte Admin-Rechte, Rechte-Panel, Zusatzrollen (12.12.2026)
+
+Problem: Rund 110 Stellen prüften `adminLevel(p) < N` mit fest eingebauten Zahlen. Der Betreiber will je Rang ingame festlegen, was erlaubt ist, und Zusatzrollen (Eventverwaltung, Gamedesign, Fraktionsverwaltung) unabhängig vom Rang vergeben.
+
+Entscheidung:
+- Jede Berechtigungsprüfung fragt `can(p, 'bereich.aktion')` (`src/server/core/rights.ts`). Jedes Recht wird dort angemeldet, wo es geprüft wird (`defineRights` am Modulanfang). So gibt es keine zentrale Liste, die veralten kann; der Katalog entsteht beim Laden.
+- **Standard = bisherige Schwelle.** `admin_rank_rights` speichert nur Abweichungen vom Standard. Eine leere Tabelle bedeutet exakt das alte Verhalten, und ein „Zurücksetzen“ löscht nur Zeilen.
+- **Rang 8 (Projektleiter) hat immer alle Rechte und ist im Panel nicht einstellbar.** So kann sich niemand aussperren. Nur Rang 8 öffnet das Panel (`/rechte`).
+- Zusatzrollen geben die Rechte, die bei der Anmeldung `roles: [...]` nennen. Teamverwaltung und Fraktionsverwaltung bleiben in `account.teamver/frakver` (bestehende Befehle `/settv`, `/setfv` funktionieren weiter). Eventverwaltung und Gamedesign stehen in `account_roles`.
+- Nicht umgestellt (keine Berechtigungen): Anzeige des Rangnamens, Payday-Zuschuss je Rang, Empfängerlisten für Team-Meldungen, Rang-gegen-Rang-Vergleiche.
+- Rechtschlüssel sind dauerhaft (stehen in der DB) und dürfen nicht umbenannt werden. Ein entferntes Recht hinterlässt nur eine wirkungslose Zeile.
+
+Admin-Log: `log_admin` bekommt Rang, Ziel-Account, Ort/Dimension und Vorher/Nachher (V016). Bestehende Zeilen bleiben. Jeder Eintrag geht zusätzlich gesammelt (alle 5 s, höchstens 10 je Nachricht wegen des Discord-Ratenlimits) an den Webhook `islandv_webhook_admin`.
+
+Verwarnungen/Zeitbann: Tabelle `account_warn`, `account.warns` zählt die aktiven. `/tban` setzt `account.timeban`, das der Login schon immer prüfte. Keine automatische Strafe ab einer Warn-Anzahl (ADR-019: keine Auto-Banns); ab 3 aktiven Verwarnungen wird nur das Team informiert.
