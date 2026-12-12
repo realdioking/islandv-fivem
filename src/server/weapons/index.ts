@@ -74,6 +74,12 @@ export async function onWeaponSwitch(c: Character, oldName: string | undefined, 
     }
     return;
   }
+  // Phase 1b: im Admin-Knast/Checkpoint-Prison nur unbewaffnet (Waffen bleiben im Besitz)
+  if ((c.adminJail || c.cpjail) && newName && newName !== 'Unarmed') {
+    c.weapons.selectUnarmed();
+    p.triggerEvent('switch_weapon', false);
+    return;
+  }
   if (newName && FORBIDDEN_WEAPONS.has(newName) && !isTemporaryWeapon(c, newName) && lvl !== 8 && !(newName === 'Combatmg' && isOfficerOnDuty(c))) {
     if (lvl !== 7) await punishForbiddenWeapon(p, c, 'Unallowed Weapon');
     return;

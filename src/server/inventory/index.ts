@@ -36,6 +36,11 @@ const ITEM_NOT_MOVABLE = 212;
 
 /** Inventory.getInventory → window_show "Inventory" */
 export async function openInventory(p: IvPlayer, c: Character, ownInv = true, accID = -1, giveItem = false): Promise<void> {
+  // Phase 1b: im Admin-Knast/Checkpoint-Prison kein Inventar (keine Gegenstände, kein Verstecken von Beute)
+  if (c.adminJail || c.cpjail) {
+    notify(p, 'red', 'Inventar', 'Im Gefängnis hast du keinen Zugriff auf dein Inventar!');
+    return;
+  }
   const json = await buildInventory(p, c, { ownInv, accID, giveItem, includeLoot: true });
   if (!isConnected(p)) return;
   p.triggerEvent('window_show', 'Inventory', JSON.stringify(json));

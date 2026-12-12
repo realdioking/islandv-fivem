@@ -14,6 +14,9 @@ const dropped: string[] = [];
 
 const g = globalThis as Record<string, unknown>;
 Object.assign(g, {
+  GetHashKey: (s: string) => [...s.toUpperCase()].reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) | 0, 0),
+  GiveWeaponToPed: () => undefined,
+  SetCurrentPedWeapon: () => undefined,
   on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
   onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
   emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),

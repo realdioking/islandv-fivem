@@ -85,6 +85,7 @@ export async function sendToAdminJail(target: JailTarget, minutes: number, reaso
   t.adminJail = true;
   t.adminJailTime = jailEnd;
   t.adminJailReason = reason;
+  t.weapons.selectUnarmed(); // Phase 1b: im Knast unbewaffnet
   t.player.position = ADMIN_JAIL_POS;
   t.player.dimension = JAIL_DIMENSION;
   await db().execute('UPDATE `account` SET `adminJailOldX` = ?, `adminJailOldY` = ?, `adminJailOldZ` = ? WHERE `id` = ?', [pos.x, pos.y, pos.z, target.accountId]);
@@ -147,6 +148,7 @@ export async function sendToCheckpointPrison(target: JailTarget, count: number, 
   t.cpjailCheckpointsTotal = count;
   t.cpjailCheckpointsDone = 0;
   t.cpjailReason = reason;
+  t.weapons.selectUnarmed(); // Phase 1b: im Prison unbewaffnet
   t.player.position = CheckpointPrison.spawnPosition;
   t.player.dimension = JAIL_DIMENSION;
   t.cpjailLastCheckpointTime = new Date();

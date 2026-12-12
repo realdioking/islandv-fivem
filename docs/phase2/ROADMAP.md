@@ -40,7 +40,8 @@ Umgesetzt (`src/server/anticheat/`, Tests `anticheat.test.ts`, ADR-019):
 - **Befehle**: `/acinfo` (Level 3+, Akte und letzte Erkennungen), `/acpardon` (Level 6+, Akte zurücksetzen, geloggt).
 
 Teil 2 (offen):
-- Waffen-/Inventarsperre im Prison; Godmode über Schaden ohne HP-Verlust; Kopfschuss-Quote.
+- ✅ Waffen-/Inventarsperre im Admin-Knast und Checkpoint-Prison (unbewaffnet, kein Inventar/Item-Nutzen; Waffen bleiben im Besitz).
+- Godmode über Schaden ohne HP-Verlust; Kopfschuss-Quote.
 - Wirtschaft: Geld-/Item-Sprünge gegen Erwartung (Ratenlimit pro Event besteht bereits in `core/events.ts`).
 - Im Admin-Panel (1c): Auto-Strafe mit einem Klick aufheben, Einspruchsvermerk; Schwellen ingame einstellbar.
 - Feinabstimmung der Schwellen nach den ersten Live-Tagen (`/acinfo`, Tabelle `ac_detection`).

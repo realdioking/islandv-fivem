@@ -129,6 +129,7 @@ beforeEach(() => {
   emitted.length = 0;
   executed.length = 0;
   cancelled = 0;
+  for (const ch of [a, b]) if (ch) Object.assign(ch, { cpjail: false, adminJail: false });
   weaponRows = [];
   for (const c of [a, b]) {
     Object.assign(c, { duty: false, specialduty: false, fractionId: 0, fracRank: 0, level: 5, itemUse: false, dead: false, cuffed: false, policeCuffed: false, deathTime: 0, animation: false, fracFight: false, inPaintball: false, dropGun: false });
@@ -236,6 +237,16 @@ describe('Waffenwechsel (PlayerSwitchWeapon)', () => {
     lastWeaponReset();
     await W.checkWeapons();
     expect(acDetections()).toEqual(['weapon']);
+  });
+
+  it('Phase 1b: im Prison/Knast nur unbewaffnet, Waffe bleibt im Besitz', async () => {
+    a.weapons.giveGun('Snspistol', 20, false);
+    a.cpjail = true;
+    hold(a, 'SNSPISTOL');
+    await fire(1, 'iv:weapon:switch', H('UNARMED'), H('SNSPISTOL'), -1, 20);
+    expect(to(1, 'switch_weapon').at(-1)!.args).toEqual([false]);
+    expect(a.weapons.has('Snspistol')).toBe(true);
+    expect(acDetections()).toEqual([]);
   });
 
   it('gemeldeter Wechsel, den der Server nicht sieht, wird ignoriert', async () => {

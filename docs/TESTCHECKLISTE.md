@@ -32,6 +32,7 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Admin: /tp, /goto, /gethere, /getveh mit Insassen, Noclip im Admindienst – keine Meldungen
 - [ ] Halloween-Event: Fahrzeug-Explosionen lösen nichts aus
 - [ ] /acinfo und /acpardon; /cpjail mit 1–8 Checkpoints wie gewohnt
+- [ ] Prison/Knast: Waffe ziehen und Inventar öffnen geht nicht; nach Entlassung sind die Waffen wieder da
 - [ ] Checkpoint-Prison: Bereich verlassen, ins Fahrzeug steigen, Relog – jeweils zurück am Start
 
 ## Betrieb

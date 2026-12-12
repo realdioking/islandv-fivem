@@ -25,6 +25,7 @@ export function registerItemUseSystem(): void {
     if (GetVehiclePedIsIn(p.ped, false) !== 0 && !USABLE_IN_VEHICLE.has(itemId)) return;
     const c = characterOf(p);
     if (!c || c.itemUse || c.cuffed) return;
+    if (c.adminJail || c.cpjail) return; // Phase 1b: Inventarsperre im Gefängnis
     if (c.inv.getItemAmount(itemId) < 1) return;
     await dispatchItemUse(p, c, itemId);
     await refreshInventory(p);
