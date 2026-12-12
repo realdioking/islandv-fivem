@@ -266,3 +266,8 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Tablet Verwalten: keine schwarzen Ecken; SWAT/FMEDIC grün wenn aktiv, rot wenn nicht; Rang+ grün, Rang−/Kick rot; Einzelrechte per Häkchen
 - [ ] Streifen-Reiter: Inhalt überlappt die Reiterleiste nicht
 - [ ] Statusanzeige oben rechts liegt hinter offenen Fenstern (z. B. Animationen)
+
+## Dynamic Island = Handy (12.12.2026)
+- [ ] Eingesteckt: leere Island, Uhrzeit links, Netz/Akku rechts
+- [ ] F2: Handy fährt aus dem Oberteil hoch, ohne Sprung der Island, Uhrzeit oder Symbole; Wegstecken genauso zurück
+- [ ] Anruf/Nachricht bei eingestecktem Handy: Island wird breit mit Text, danach wieder leer

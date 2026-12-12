@@ -2,8 +2,18 @@
     <transition name="pi_t">
     <div class="pi_wrap" v-if="visible">
         <div class="pi_phone">
-            <div class="pi_island" :class="['pi_' + mode, { pi_wide: mode != 'idle' }]">
-                <template v-if="mode == 'idle'">
+            <!-- Design Neu: Statusleiste wie im geöffneten Handy (Uhrzeit links, Netz/Akku rechts), Island leer –
+                 Oberteil und Handy sind so ein Objekt, beim Herausholen springt nichts (Betreiberwunsch 12.12.2026) -->
+            <div v-if="slim" class="pi_bar">
+                <span class="pi_bar_time">{{ clock }}</span>
+                <span class="pi_bar_status">
+                    <i v-if="flight" class="fas fa-plane pi_i2"></i>
+                    <template v-else><i class="fas fa-wifi pi_i1"></i><i class="fas fa-signal pi_i2"></i></template>
+                    <i class="fas fa-battery-full pi_i3"></i>
+                </span>
+            </div>
+            <div class="pi_island" :class="['pi_' + mode, { pi_wide: mode != 'idle', pi_slim: slim }]">
+                <template v-if="mode == 'idle' && !slim">
                     <span class="pi_time">{{ clock }}</span>
                     <i class="fas pi_status" :class="flight ? 'fa-plane' : 'fa-signal'"></i>
                 </template>
@@ -66,6 +76,10 @@ export default Components.register({
     computed: {
         visible() {
             return this.hasPhone && !this.open
+        },
+        /** Design Neu und nichts los: leere Island wie im Handy, Uhr/Netz daneben in der Statusleiste */
+        slim() {
+            return this.mode == "idle" && this.$theme && this.$theme.current === "new"
         },
         mode() {
             if (this.call.state == "ringing" || this.group.state == "ringing") return "ringing"
@@ -224,6 +238,44 @@ body.theme-new .pi_phone { animation: pi_back 0.3s linear; }
 body.theme-new .pi_island {
     height: 2.5vh;
     border-radius: 1.25vh;
-    transition: width 0.4s cubic-bezier(0.3, 1.4, 0.5, 1), background 0.35s ease;
+    transition: width 0.4s cubic-bezier(0.3, 1.4, 0.5, 1), height 0.4s ease, background 0.35s ease;
 }
+/* leere Island – Maße wie Smartphone.vue .spn_island (7,6 × 1,7 vh, Kamera rechts) */
+body.theme-new .pi_island.pi_slim {
+    position: relative;
+    width: 7.6vh;
+    height: 1.7vh;
+    padding: 0;
+    border-radius: 1vh;
+    box-shadow: none;
+}
+body.theme-new .pi_island.pi_slim::after {
+    content: "";
+    position: absolute;
+    right: 0.6vh;
+    top: 0.45vh;
+    width: 0.8vh;
+    height: 0.8vh;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #2b3a5c, #05070c 70%);
+}
+/* Statusleiste – Lage wie Smartphone.vue .sp_phone_bar / .sp_phone_time / .sp_phone_status */
+body.theme-new .pi_phone { position: relative; }
+body.theme-new .pi_bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: var(--pi-bar-top, 0.1vh);
+    height: 1.7vh;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #fff;
+    font-size: 1.1vh;
+}
+body.theme-new .pi_bar_time { padding-left: 1.9vh; letter-spacing: 0.02vh; }
+body.theme-new .pi_bar_status { padding-right: 1.6vh; display: flex; align-items: center; }
+body.theme-new .pi_i1 { font-size: 0.9vh; padding-right: 0.3vh; }
+body.theme-new .pi_i2 { font-size: 1vh; padding-right: 0.3vh; }
+body.theme-new .pi_i3 { font-size: 1vh; }
 </style>

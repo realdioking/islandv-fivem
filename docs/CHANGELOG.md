@@ -4,6 +4,7 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Handy und Dynamic Island sind ein Objekt: Die Island bleibt leer, Uhrzeit und Netz stehen wie im geöffneten Handy daneben.
 - Mit offenem Handy, Tablet, Funk oder Animationsfenster kann man laufen – außer beim Tippen in einem Textfeld.
 - Sperrzonen blinken auf der Karte rot/blau; der Wegpunkt hat die IslandV-Farbe.
 - Benachrichtigungen: Gutes grün, Schlechtes rot, Neutrales gelb, mit neuem Design; Ankündigungen im neuen Design.
