@@ -47,6 +47,13 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 ### HUD und Meldungen
 - [ ] Außer Dienst: Rundmeldung, Sperrzone, Orten, Zelle, Führerschein/EH-Schein gehen nicht; im Dienst wie bisher; zweite Rundmeldung innerhalb 30 s → Hinweis
 - [ ] Akte: eigene Einträge lassen sich nicht löschen
+- [ ] SMS mit Standort: kommt genau einmal an; normale SMS und Roulette-Einsatz ebenfalls nur einmal
+- [ ] Handy-Überweisung: Empfänger per „Vorname Nachname“ (Groß-/Kleinschreibung egal); falscher/mehrdeutiger Name oder an sich selbst → Hinweis
+- [ ] Berg am Anwesen von Devin Weston (Tongva Hills): Gelände sichtbar, kein Durchfallen; auch Vinewood-Hills-Abschnitte ohne Lücken
+- [ ] Schnell trennen und sofort wieder einloggen: Geld, Inventar und Position wie beim Verlassen
+- [ ] Zweimal gleichzeitig mit demselben Account einloggen: einer wird getrennt
+- [ ] Verbindung genau beim Payday trennen: Abrechnung vollständig (KFZ-Steuer, Miete, Lohn im Kontoauszug)
+- [ ] Auto-Restart (12:00/02:00, nur mit txAdmin): Leitstelle/Anrufe werden wie beim normalen Verlassen beendet
 - [ ] Autohaus mit Gutschein bei ausverkauftem Modell: Gutschein bleibt, Geld zurück
 - [ ] Verwahrstelle: Abholen zieht 5000 $ ab, ohne Geld kein Abholen
 - [ ] Handy ohne Handy-Item oder im Flugmodus: SMS/Notruf gehen nicht raus
@@ -74,6 +81,7 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] ESC-Menü öffnen: HUD, Island, Benachrichtigungen und offene Fenster unsichtbar; nach dem Schließen wieder da
 - [ ] Im ESC-Menü mit Pfeiltasten blättern: Funk ändert sich nicht, keine IslandV-Taste (F2, J, N …) wirkt
 - [ ] Funk-PTT halten, ESC öffnen, loslassen: Funk endet
+- [ ] Funken im Fraktionskanal und im Staatsfunk (100–110, 911) bzw. Spezialkanal: Name erscheint rechts im HUD; öffentlicher Kanal: kein Name
 
 ## 3. Handy
 
@@ -117,13 +125,20 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 ### Tablet allgemein
 - [ ] F3: Tablet blendet ein, Uhr, Dock unten, Apps öffnen; Schließen blendet aus
 - [ ] Tablet (Neu) ist breiter; Support-App und Fraktions-Apps füllen die Breite
-- [ ] LSPD/FIB/LSMD/GOV/Army/Fahrschule/Special/Darknet/LSC/Unternehmen/Support/Fahrzeuge: Kopfzeile in Fraktionsfarbe, Kacheln, Reiter, Knöpfe lesbar, Dienststatus gut erkennbar
+- [ ] LSPD/FIB/LSMD/GOV/Army/Fahrschule/Special/Darknet/Unternehmen/Support/Fahrzeuge: Kopfzeile in Fraktionsfarbe, Kacheln, Reiter, Knöpfe lesbar, Dienststatus gut erkennbar
 - [ ] Streifen-Reiter: Inhalt überlappt die Reiterleiste nicht
+- [ ] „Neue Streife erstellen“/„Bearbeiten“: Fahrzeug per Auswahlliste (Modell – Kennzeichen, nur ausgeparkte Fraktionsfahrzeuge); belegte Fahrzeuge ausgegraut; frisch ausgeparktes Fahrzeug erscheint beim erneuten Öffnen
+- [ ] Mitfahrt: z. B. PD wählt „Mitfahrt bei FIB/GOV/ARMY/LSMC“ – Streife zeigt „Mitfahrt bei …“, kein Orten-Knopf, kein Leitstellen-Blip; eigene Fraktion nicht wählbar
+- [ ] Streifen-Mitglieder: Rang vor dem Namen (nur bei Online-Mitgliedern)
+- [ ] Special Units: keine Reiter „Rundmeldungen“ und „Notrufe“ mehr; Übersicht, Streifen, Einsatz, Verwaltung wie bisher
+- [ ] Keine LSC-App im Tablet
+- [ ] Darknet und Fahrschule: Rang hoch/runter bleibt nach Reconnect bzw. Neustart erhalten; auch bei Offline-Mitgliedern; Fahrschule nicht unter Rang 1
+- [ ] Rauswurf aus der Fraktion (Tablet-Kick oder /sf): war die Person Leitstelle, wird die Leitstelle freigegeben; sie verschwindet aus allen Streifen
 - [ ] Verwalten: keine schwarzen Ecken; SWAT/FMEDIC grün wenn aktiv, rot wenn nicht; Rang+ grün, Rang−/Kick rot; Einzelrechte per Häkchen
 
 ### Staatsfraktionen
 - [ ] Rang 10+ im Dienst: Apps der anderen Staatsfraktionen sichtbar, nur Übersicht und Streifen; Orten/Anfordern geht, Erstellen/Bearbeiten/Löschen nicht
-- [ ] Notrufe: bei mitgesendeter Nummer Telefon-Knopf (LSPD/FIB/LSMC/Army/Gov/Special) ruft den Anrufer an; ohne Nummer kein Knopf
+- [ ] Notrufe: bei mitgesendeter Nummer Telefon-Knopf (LSPD/FIB/LSMC/Army/Gov) ruft den Anrufer an; ohne Nummer kein Knopf
 - [ ] GOV/Army-Laptop: Häftlingsliste
 - [ ] Army: „Verwalten“ hat FMEDIC (ab Rang 11) wie SAPD/FIB; Feldmedic kann Defibrillator im Army-Lager nehmen und am OP-Platz wiederbeleben; GOV ohne FMEDIC
 - [ ] Army (Sand) und GOV (Grau): gleicher Aufbau wie SAPD – Reiterfolge, fünf Kacheln, Mitgliederkarten, „Verwalten“-Fenster mit Rechten/SF bzw. SecSer/Rang/Kick
@@ -132,6 +147,9 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] Auswertung mit ESC/„Abbrechen“ schließen: Meldung, Beweis bleibt, nicht eingefroren, Mauszeiger weg; erneut starten klappt
 
 ### Akte und Lizenzen
+- [ ] Einsperren: Akte ist danach leer; in der Akte unter „Archiv (letzte 30 Tage)“ stehen die Einträge mit „Inhaftierung (x Min.)“, wer eingesperrt hat und wann
+- [ ] Akteneintrag löschen bzw. Bußgeld per E-Mail bezahlen: Eintrag erscheint im Archiv mit „Aus der Akte gelöscht“ bzw. „Bußgeld bezahlt“
+- [ ] Archiv-Einträge älter als ein Monat verschwinden (spätestens eine Stunde nach Ablauf bzw. zwei Minuten nach Serverstart)
 - [ ] Lizenz vorhanden → „Entziehen“; danach „Nicht vorhanden“ + „Sperre verhängen“
 - [ ] Gesperrt → „Gesperrt bis …“, „Verlängern“, „Sperre aufheben“ nur ab Rang 10; gesperrte Lizenz kann nicht ausgestellt werden (Fahrschule, Waffenschein)
 - [ ] Waffenschein: Knopf „Ausstellen“ in der Akte; Leitung (Rang 10+) kann, Mitglied ohne Recht nicht; nicht an sich selbst

@@ -104,6 +104,13 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <div class="group"><h3>HUD und Meldungen</h3>
 <label class="item" data-id="edzddy"><input type="checkbox"><span class="box"></span><span class="txt">Außer Dienst: Rundmeldung, Sperrzone, Orten, Zelle, Führerschein/EH-Schein gehen nicht; im Dienst wie bisher; zweite Rundmeldung innerhalb 30 s → Hinweis</span></label>
 <label class="item" data-id="d3gm4j"><input type="checkbox"><span class="box"></span><span class="txt">Akte: eigene Einträge lassen sich nicht löschen</span></label>
+<label class="item" data-id="177oflb"><input type="checkbox"><span class="box"></span><span class="txt">SMS mit Standort: kommt genau einmal an; normale SMS und Roulette-Einsatz ebenfalls nur einmal</span></label>
+<label class="item" data-id="16lxqjj"><input type="checkbox"><span class="box"></span><span class="txt">Handy-Überweisung: Empfänger per „Vorname Nachname“ (Groß-/Kleinschreibung egal); falscher/mehrdeutiger Name oder an sich selbst → Hinweis</span></label>
+<label class="item" data-id="14lmrcu"><input type="checkbox"><span class="box"></span><span class="txt">Berg am Anwesen von Devin Weston (Tongva Hills): Gelände sichtbar, kein Durchfallen; auch Vinewood-Hills-Abschnitte ohne Lücken</span></label>
+<label class="item" data-id="dcq4dg"><input type="checkbox"><span class="box"></span><span class="txt">Schnell trennen und sofort wieder einloggen: Geld, Inventar und Position wie beim Verlassen</span></label>
+<label class="item" data-id="oeroye"><input type="checkbox"><span class="box"></span><span class="txt">Zweimal gleichzeitig mit demselben Account einloggen: einer wird getrennt</span></label>
+<label class="item" data-id="sikx2d"><input type="checkbox"><span class="box"></span><span class="txt">Verbindung genau beim Payday trennen: Abrechnung vollständig (KFZ-Steuer, Miete, Lohn im Kontoauszug)</span></label>
+<label class="item" data-id="1l97697"><input type="checkbox"><span class="box"></span><span class="txt">Auto-Restart (12:00/02:00, nur mit txAdmin): Leitstelle/Anrufe werden wie beim normalen Verlassen beendet</span></label>
 <label class="item" data-id="ip1efw"><input type="checkbox"><span class="box"></span><span class="txt">Autohaus mit Gutschein bei ausverkauftem Modell: Gutschein bleibt, Geld zurück</span></label>
 <label class="item" data-id="1kd59o8"><input type="checkbox"><span class="box"></span><span class="txt">Verwahrstelle: Abholen zieht 5000 $ ab, ohne Geld kein Abholen</span></label>
 <label class="item" data-id="n7kbyj"><input type="checkbox"><span class="box"></span><span class="txt">Handy ohne Handy-Item oder im Flugmodus: SMS/Notruf gehen nicht raus</span></label>
@@ -131,6 +138,7 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="1daoras"><input type="checkbox"><span class="box"></span><span class="txt">ESC-Menü öffnen: HUD, Island, Benachrichtigungen und offene Fenster unsichtbar; nach dem Schließen wieder da</span></label>
 <label class="item" data-id="1y2nrri"><input type="checkbox"><span class="box"></span><span class="txt">Im ESC-Menü mit Pfeiltasten blättern: Funk ändert sich nicht, keine IslandV-Taste (F2, J, N …) wirkt</span></label>
 <label class="item" data-id="7jmdbe"><input type="checkbox"><span class="box"></span><span class="txt">Funk-PTT halten, ESC öffnen, loslassen: Funk endet</span></label>
+<label class="item" data-id="3ljklp"><input type="checkbox"><span class="box"></span><span class="txt">Funken im Fraktionskanal und im Staatsfunk (100–110, 911) bzw. Spezialkanal: Name erscheint rechts im HUD; öffentlicher Kanal: kein Name</span></label>
 </div>
 </details>
 <details class="sec" open data-sec="2"><summary><span class="st">3. Handy</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
@@ -174,13 +182,20 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <div class="group"><h3>Tablet allgemein</h3>
 <label class="item" data-id="10xbd9"><input type="checkbox"><span class="box"></span><span class="txt">F3: Tablet blendet ein, Uhr, Dock unten, Apps öffnen; Schließen blendet aus</span></label>
 <label class="item" data-id="zgp3ai"><input type="checkbox"><span class="box"></span><span class="txt">Tablet (Neu) ist breiter; Support-App und Fraktions-Apps füllen die Breite</span></label>
-<label class="item" data-id="8it0c3"><input type="checkbox"><span class="box"></span><span class="txt">LSPD/FIB/LSMD/GOV/Army/Fahrschule/Special/Darknet/LSC/Unternehmen/Support/Fahrzeuge: Kopfzeile in Fraktionsfarbe, Kacheln, Reiter, Knöpfe lesbar, Dienststatus gut erkennbar</span></label>
+<label class="item" data-id="1mn2srw"><input type="checkbox"><span class="box"></span><span class="txt">LSPD/FIB/LSMD/GOV/Army/Fahrschule/Special/Darknet/Unternehmen/Support/Fahrzeuge: Kopfzeile in Fraktionsfarbe, Kacheln, Reiter, Knöpfe lesbar, Dienststatus gut erkennbar</span></label>
 <label class="item" data-id="1h3tseo"><input type="checkbox"><span class="box"></span><span class="txt">Streifen-Reiter: Inhalt überlappt die Reiterleiste nicht</span></label>
+<label class="item" data-id="m5binb"><input type="checkbox"><span class="box"></span><span class="txt">„Neue Streife erstellen“/„Bearbeiten“: Fahrzeug per Auswahlliste (Modell – Kennzeichen, nur ausgeparkte Fraktionsfahrzeuge); belegte Fahrzeuge ausgegraut; frisch ausgeparktes Fahrzeug erscheint beim erneuten Öffnen</span></label>
+<label class="item" data-id="1iw3fq3"><input type="checkbox"><span class="box"></span><span class="txt">Mitfahrt: z. B. PD wählt „Mitfahrt bei FIB/GOV/ARMY/LSMC“ – Streife zeigt „Mitfahrt bei …“, kein Orten-Knopf, kein Leitstellen-Blip; eigene Fraktion nicht wählbar</span></label>
+<label class="item" data-id="zdxmny"><input type="checkbox"><span class="box"></span><span class="txt">Streifen-Mitglieder: Rang vor dem Namen (nur bei Online-Mitgliedern)</span></label>
+<label class="item" data-id="zxkyiw"><input type="checkbox"><span class="box"></span><span class="txt">Special Units: keine Reiter „Rundmeldungen“ und „Notrufe“ mehr; Übersicht, Streifen, Einsatz, Verwaltung wie bisher</span></label>
+<label class="item" data-id="6yx543"><input type="checkbox"><span class="box"></span><span class="txt">Keine LSC-App im Tablet</span></label>
+<label class="item" data-id="12axb59"><input type="checkbox"><span class="box"></span><span class="txt">Darknet und Fahrschule: Rang hoch/runter bleibt nach Reconnect bzw. Neustart erhalten; auch bei Offline-Mitgliedern; Fahrschule nicht unter Rang 1</span></label>
+<label class="item" data-id="13t887x"><input type="checkbox"><span class="box"></span><span class="txt">Rauswurf aus der Fraktion (Tablet-Kick oder /sf): war die Person Leitstelle, wird die Leitstelle freigegeben; sie verschwindet aus allen Streifen</span></label>
 <label class="item" data-id="yi365y"><input type="checkbox"><span class="box"></span><span class="txt">Verwalten: keine schwarzen Ecken; SWAT/FMEDIC grün wenn aktiv, rot wenn nicht; Rang+ grün, Rang−/Kick rot; Einzelrechte per Häkchen</span></label>
 </div>
 <div class="group"><h3>Staatsfraktionen</h3>
 <label class="item" data-id="1mktkam"><input type="checkbox"><span class="box"></span><span class="txt">Rang 10+ im Dienst: Apps der anderen Staatsfraktionen sichtbar, nur Übersicht und Streifen; Orten/Anfordern geht, Erstellen/Bearbeiten/Löschen nicht</span></label>
-<label class="item" data-id="2eqkiz"><input type="checkbox"><span class="box"></span><span class="txt">Notrufe: bei mitgesendeter Nummer Telefon-Knopf (LSPD/FIB/LSMC/Army/Gov/Special) ruft den Anrufer an; ohne Nummer kein Knopf</span></label>
+<label class="item" data-id="5u41cb"><input type="checkbox"><span class="box"></span><span class="txt">Notrufe: bei mitgesendeter Nummer Telefon-Knopf (LSPD/FIB/LSMC/Army/Gov) ruft den Anrufer an; ohne Nummer kein Knopf</span></label>
 <label class="item" data-id="glkfw8"><input type="checkbox"><span class="box"></span><span class="txt">GOV/Army-Laptop: Häftlingsliste</span></label>
 <label class="item" data-id="v95f2v"><input type="checkbox"><span class="box"></span><span class="txt">Army: „Verwalten“ hat FMEDIC (ab Rang 11) wie SAPD/FIB; Feldmedic kann Defibrillator im Army-Lager nehmen und am OP-Platz wiederbeleben; GOV ohne FMEDIC</span></label>
 <label class="item" data-id="1nk2imx"><input type="checkbox"><span class="box"></span><span class="txt">Army (Sand) und GOV (Grau): gleicher Aufbau wie SAPD – Reiterfolge, fünf Kacheln, Mitgliederkarten, „Verwalten“-Fenster mit Rechten/SF bzw. SecSer/Rang/Kick</span></label>
@@ -189,6 +204,9 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="7d6ri1"><input type="checkbox"><span class="box"></span><span class="txt">Auswertung mit ESC/„Abbrechen“ schließen: Meldung, Beweis bleibt, nicht eingefroren, Mauszeiger weg; erneut starten klappt</span></label>
 </div>
 <div class="group"><h3>Akte und Lizenzen</h3>
+<label class="item" data-id="psme3g"><input type="checkbox"><span class="box"></span><span class="txt">Einsperren: Akte ist danach leer; in der Akte unter „Archiv (letzte 30 Tage)“ stehen die Einträge mit „Inhaftierung (x Min.)“, wer eingesperrt hat und wann</span></label>
+<label class="item" data-id="1d42n25"><input type="checkbox"><span class="box"></span><span class="txt">Akteneintrag löschen bzw. Bußgeld per E-Mail bezahlen: Eintrag erscheint im Archiv mit „Aus der Akte gelöscht“ bzw. „Bußgeld bezahlt“</span></label>
+<label class="item" data-id="8pwedd"><input type="checkbox"><span class="box"></span><span class="txt">Archiv-Einträge älter als ein Monat verschwinden (spätestens eine Stunde nach Ablauf bzw. zwei Minuten nach Serverstart)</span></label>
 <label class="item" data-id="1wc7uae"><input type="checkbox"><span class="box"></span><span class="txt">Lizenz vorhanden → „Entziehen“; danach „Nicht vorhanden“ + „Sperre verhängen“</span></label>
 <label class="item" data-id="muckjl"><input type="checkbox"><span class="box"></span><span class="txt">Gesperrt → „Gesperrt bis …“, „Verlängern“, „Sperre aufheben“ nur ab Rang 10; gesperrte Lizenz kann nicht ausgestellt werden (Fahrschule, Waffenschein)</span></label>
 <label class="item" data-id="1gwh4gq"><input type="checkbox"><span class="box"></span><span class="txt">Waffenschein: Knopf „Ausstellen“ in der Akte; Leitung (Rang 10+) kann, Mitglied ohne Recht nicht; nicht an sich selbst</span></label>
