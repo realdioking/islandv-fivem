@@ -135,6 +135,9 @@ export function initPhone(): void {
     phone.inCall = true;
     phone.startedCall = true;
   });
+  // Phase 3 Lautsprecher
+  onEvent('smartphone_toggleSpeaker', () => callRemote('smartphone_toggleSpeaker'));
+  onEvent('smartphone_speaker', (on: boolean) => callComponent('phoneCall', 'setSpeaker', [Boolean(on)], true));
   onEvent('smartphone_callAccepted', (id: unknown) => {
     if (phone.callTimer !== null) clearInterval(phone.callTimer);
     phone.callTimer = null;

@@ -2,7 +2,8 @@ import { arg } from '../../shared/validation';
 import { characterOf, characters, type Character } from '../character/character';
 import { onClient } from '../core/events';
 import { hooks } from '../core/hooks';
-import type { IvPlayer } from '../core/player';
+import { every } from '../core/timers';
+import { players, type IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import { ITEM_PHONE, onItemLeavesPocket } from '../inventory/item-effects';
 import { addHistory, contactName, hasPhone } from './data';
@@ -28,6 +29,56 @@ export interface PhoneCall {
   caller: Character;
   callee: Character;
   accepted: boolean;
+  /** Phase 3 Lautsprecher: Charakter-IDs mit eingeschaltetem Lautsprecher */
+  speakers: Set<number>;
+  /** zuletzt an den Gesprächspartner gemeldete Zuhörer (je Lautsprecher-Seite) */
+  sentListeners: Map<number, string>;
+}
+/** Phase 3: Umkreis, in dem Umstehende ein Lautsprecher-Gespräch hören und mitreden */
+export const SPEAKER_RANGE = 4;
+const SPEAKER_SYNC_MS = 1000;
+const partnerOf = (call: PhoneCall, c: Character) => (call.caller === c ? call.callee : call.caller);
+
+/** Lautsprecher umschalten (nur im angenommenen Gespräch); liefert den neuen Zustand oder null */
+export function toggleSpeaker(c: Character): boolean | null {
+  const call = active.get(c.characterId);
+  if (!call?.accepted) return null;
+  const on = !call.speakers.has(c.characterId);
+  setSpeaker(call, c, on);
+  return on;
+}
+
+function setSpeaker(call: PhoneCall, c: Character, on: boolean): void {
+  const partner = partnerOf(call, c);
+  if (on) call.speakers.add(c.characterId);
+  else call.speakers.delete(c.characterId);
+  // Umstehende erkennen den Lautsprecher am State-Bag und senden/hören zum Gesprächspartner
+  c.player.setShared('speakerPartner', on ? partner.player.id : -1);
+  c.player.triggerEvent('smartphone_speaker', on);
+  if (!on) {
+    call.sentListeners.delete(c.characterId);
+    partner.player.triggerEvent('voice_speakerListeners', '[]');
+  }
+}
+
+/** Gesprächspartner bekommt die Umstehenden des Lautsprechers als Sprachziel (er ist meist außer Reichweite) */
+export function syncSpeakers(): void {
+  for (const call of new Set(active.values())) {
+    if (!call.accepted) continue;
+    for (const id of call.speakers) {
+      const holder = id === call.caller.characterId ? call.caller : call.callee;
+      const partner = partnerOf(call, holder);
+      const ids = players
+        .inRange(holder.player.position, SPEAKER_RANGE, holder.player.dimension)
+        .map((x) => x.id)
+        .filter((x) => x !== holder.player.id && x !== partner.player.id)
+        .sort((a, b) => a - b);
+      const json = JSON.stringify(ids);
+      if (call.sentListeners.get(id) === json) continue;
+      call.sentListeners.set(id, json);
+      partner.player.triggerEvent('voice_speakerListeners', json);
+    }
+  }
 }
 const active = new Map<number, PhoneCall>();
 type VoiceHook = (a: IvPlayer, b: IvPlayer, connected: boolean) => void;
@@ -55,7 +106,7 @@ function busy(p: IvPlayer, destroy: boolean): void {
 
 /** Klingeln starten (beide Seiten), Verlauf eintragen */
 function ring(caller: Character, callee: Character, shownToCallee: string, shownToCaller: string, historyCaller: string, historyCallee: string): void {
-  const call: PhoneCall = { caller, callee, accepted: false };
+  const call: PhoneCall = { caller, callee, accepted: false, speakers: new Set(), sentListeners: new Map() };
   active.set(caller.characterId, call);
   active.set(callee.characterId, call);
   callee.player.triggerEvent('smartphone_callData', caller.phoneNumber);
@@ -118,6 +169,7 @@ export function endCall(c: Character): void {
     c.player.triggerEvent('sound_stop');
     return;
   }
+  for (const x of [call.caller, call.callee]) if (call.speakers.has(x.characterId)) setSpeaker(call, x, false);
   active.delete(call.caller.characterId);
   active.delete(call.callee.characterId);
   for (const x of [call.caller, call.callee]) {
@@ -144,6 +196,11 @@ export function registerPhoneCalls(): void {
     const c = characterOf(p);
     if (c) endCall(c);
   });
+  onClient('smartphone_toggleSpeaker', [], (p) => {
+    const c = characterOf(p);
+    if (c) toggleSpeaker(c);
+  });
+  every('phoneSpeaker', SPEAKER_SYNC_MS, syncSpeakers);
   hooks.playerLeaving.add('phoneCalls', (p) => {
     const c = characterOf(p);
     if (c && active.has(c.characterId)) endCall(c);

@@ -57,6 +57,11 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Neuer Charakter und Schönheitsklinik funktionieren wie bisher (Regler schnell ziehen, danach stimmt das Aussehen)
 - [ ] Friseur: Farbe/Frisur wählen und bezahlen – gekauft wird genau die zuletzt gewählte Auswahl
 
+## Handy-Lautsprecher
+- [ ] Im aktiven Anruf Lautsprecher-Knopf: wird grün; Spieler daneben (≤ 4 m) hören den Partner und er hört sie
+- [ ] Wer weiter als 4 m weg ist, hört nichts; erneuter Knopfdruck schaltet ab
+- [ ] Auflegen: Lautsprecher aus, Umstehende hören nichts mehr
+
 ## Feiertage und Event-Framework
 - [ ] Systemzeit/Datum 24.12.: Schnee (XMAS) und Fußspuren; 27.12. zurück zum vorherigen Wetter
 - [ ] Ostern: Eier nur Karfreitag–Ostermontag des echten Datums

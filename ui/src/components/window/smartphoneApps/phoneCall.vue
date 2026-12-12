@@ -52,6 +52,9 @@
                 </div>
 
                 <div class="d-flex sp_phone_dialpad sp_phone_bubble_pos">
+                    <a @click="toggleSpeaker()" :title="speaker ? 'Lautsprecher aus' : 'Lautsprecher an'">
+                        <div class="sp_phone_call_circle" :class="speaker ? 'sp_phone_call_bubble_g' : 'sp_phone_btn_null_dial'"><i class="fas" :class="speaker ? 'fa-volume-up sp_phone_call_bubble_i' : 'fa-volume-off'"></i></div>
+                    </a>
                     <a @click="hangUp()">
                         <div @click="hangUp()" class="sp_phone_call_circle sp_phone_call_bubble_r"><i @click="hangUp()" class="fas fa-phone-slash sp_phone_call_bubble_i_r"></i></div>
                     </a>
@@ -92,6 +95,7 @@
             return {
                 window: "number",
                 number: "",
+                speaker: false,
                 callData: {
                     callNumber: "",
                     time: 504,
@@ -110,8 +114,15 @@
             removeNumber(){
                 this.number = ""
             },
+            toggleSpeaker() {
+                mp.trigger("smartphone_toggleSpeaker")
+            },
+            setSpeaker(on) {
+                this.speaker = Boolean(on)
+            },
             hangUp() {
                 this.window = "number"
+                this.speaker = false
                 mp.trigger("smartphone_hangup")
             },
             acceptCall() {

@@ -15,6 +15,7 @@ Object.assign(g, {
   GetPlayerPed: (src: string) => Number(src),
   GetPlayerName: (src: string) => 'Spieler' + src,
   GetEntityCoords: () => [0, 0, 0],
+  GetPlayerRoutingBucket: () => 0,
   GetVehiclePedIsIn: (ped: number) => inVeh.get(ped) ?? 0,
   MumbleSetPlayerMuted: (src: number, m: boolean) => muted.set(src, m),
   ClearPedTasks: () => undefined,
@@ -237,5 +238,26 @@ describe('Sprachchat', () => {
     calls.endCall(a);
     expect(to(1, 'voice_call').at(-1)!.args).toEqual([-1]);
     expect(to(2, 'voice_call').at(-1)!.args).toEqual([-1]);
+  });
+
+  it('Phase 3 Lautsprecher: nur im angenommenen Gespräch; Umstehende gehen an den Partner, Auflegen schaltet ab', () => {
+    calls.resetCalls();
+    a.inv.addItem(4);
+    b.inv.addItem(4);
+    a.phoneNumber = 11111;
+    b.phoneNumber = 22222;
+    calls.startCall(a.player, a, 22222);
+    expect(calls.toggleSpeaker(a)).toBeNull();
+    calls.acceptCall(b);
+    expect(calls.toggleSpeaker(a)).toBe(true);
+    expect(a.player.serverShared('speakerPartner')).toBe(2);
+    expect(to(1, 'smartphone_speaker').at(-1)!.args).toEqual([true]);
+    calls.syncSpeakers();
+    calls.syncSpeakers();
+    expect(to(2, 'voice_speakerListeners').map((e) => e.args[0])).toEqual(['[3]']); // nur bei Änderung
+    calls.endCall(b);
+    expect(a.player.serverShared('speakerPartner')).toBe(-1);
+    expect(to(2, 'voice_speakerListeners').at(-1)!.args).toEqual(['[]']);
+    expect(to(1, 'smartphone_speaker').at(-1)!.args).toEqual([false]);
   });
 });

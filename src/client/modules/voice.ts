@@ -19,6 +19,10 @@ const TARGET = 1;
 
 let radio: { members: number[]; talking: number[] } = { members: [], talking: [] };
 let callPartner = -1;
+/** Phase 3 Lautsprecher: Umstehende des Lautsprechers beim Gesprächspartner (voice_speakerListeners) */
+let speakerListeners: number[] = [];
+const SPEAKER_RANGE = 4;
+const SPEAKER_VOLUME = 0.7;
 const overridden = new Set<number>();
 
 export function rangeOf(state: string | undefined): number {
@@ -46,6 +50,18 @@ function tick(): void {
     }
     if (radio.talking.includes(myId)) for (const id of radio.members) if (id !== myId) targets.add(id);
     if (callPartner >= 0) targets.add(callPartner);
+    for (const id of speakerListeners) targets.add(id);
+  }
+  // Lautsprecher in der Nähe: dessen Gesprächspartner hören (leiser) und zu ihm sprechen
+  const speakerVoices = new Set<number>();
+  for (const pl of GetActivePlayers() as number[]) {
+    if (pl === me) continue;
+    const partner = Number(Player(GetPlayerServerId(pl)).state.speakerPartner ?? -1);
+    if (partner < 0 || partner === myId || partner === callPartner) continue;
+    const pp = GetEntityCoords(GetPlayerPed(pl), false) as number[];
+    if (Math.hypot(pos[0] - pp[0], pos[1] - pp[1], pos[2] - pp[2]) > SPEAKER_RANGE) continue;
+    speakerVoices.add(partner);
+    if (!state.spy && !state.dead) targets.add(partner);
   }
   for (const id of targets) MumbleAddVoiceTargetPlayerByServerId(TARGET, id);
   MumbleSetVoiceTarget(TARGET);
@@ -53,9 +69,16 @@ function tick(): void {
   // Ferne Funk-/Telefonpartner in voller Lautstärke
   const loud = new Set<number>(radio.talking.filter((id) => id !== myId));
   if (callPartner >= 0) loud.add(callPartner);
+  for (const id of speakerListeners) loud.add(id);
   for (const id of loud) {
     MumbleSetVolumeOverrideByServerId(id, 1.0);
     overridden.add(id);
+  }
+  for (const id of speakerVoices) {
+    if (loud.has(id)) continue;
+    MumbleSetVolumeOverrideByServerId(id, SPEAKER_VOLUME);
+    overridden.add(id);
+    loud.add(id);
   }
   for (const id of [...overridden]) {
     if (loud.has(id)) continue;
@@ -128,6 +151,15 @@ export function initVoice(): void {
   });
   onEvent('voice_call', (id: number) => {
     callPartner = Number(id);
+    if (callPartner < 0) speakerListeners = [];
+  });
+  onEvent('voice_speakerListeners', (json: string) => {
+    try {
+      const ids = JSON.parse(String(json)) as unknown;
+      speakerListeners = Array.isArray(ids) ? ids.map(Number).filter((n) => Number.isInteger(n) && n >= 0) : [];
+    } catch {
+      speakerListeners = [];
+    }
   });
   setInterval(tick, 300);
 }
