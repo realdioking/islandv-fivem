@@ -1,0 +1,232 @@
+import { arg } from '../../shared/validation';
+import { stopAnimation } from '../character/animation';
+import { characterOf, characters, type Character } from '../character/character';
+import { setClothes } from '../character/skin';
+import { db, type Queryable } from '../core/db';
+import { onClient } from '../core/events';
+import { hooks } from '../core/hooks';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import type { IvPlayer, Vec3 } from '../core/player';
+import { every } from '../core/timers';
+import { setVoiceRange } from '../keypress/voice';
+import { findParagraph } from '../laptop/akte';
+import { fractionBankTransaction } from './bank';
+
+/**
+ * FRA-04 Gefängnis (Strafvollzug durch den Staat):
+ * - Zellen: Load/LoadCell.cs + Handler/Cells/CellHandler.cs (`prison_cell`, `prison_leave`).
+ * - Einsperren: RemoteEvent/Menu/MenuPlayerEvent.menu_ped_put_in_cell + CharacterHandler.setInCell/removeCrimes.
+ * - Haftzeit: CharacterHandler.checkTime (Gefängnisteil, sekündlich, Zeit in Sekunden).
+ * - Gefängniskleidung nach dem Einloggen (CharacterHandler.load, 5 s).
+ * Checkpoint-Prison und Admin-Knast liegen in admin/jail.ts; /jailtime in chat/commands-player.ts,
+ * Respawn in der Zelle in death/index.ts, Kleiderschrank-/Kleidermenü-Sperre in appearance/clothes.ts.
+ *
+ * Unterschiede zum Bestand (mit Grund):
+ * - SEC-67: Der Gefangene musste nicht in der Nähe sein – ein Beamter an einer Zellentür konnte jeden gefesselten
+ *   Spieler auf der Karte per Account-ID einsperren. Jetzt höchstens 5 m vom Beamten entfernt.
+ * - Doppelauslösung (zwei Beamte gleichzeitig) während der Datenbankabfrage wird abgefangen.
+ * - BUG-84: Ohne Straftaten in der Akte passierte im Bestand nichts (keine Meldung). Jetzt mit Hinweis.
+ * - SQL parametrisiert; Straftaten liegen im Port nur in `character_crime` (siehe laptop/akte.ts).
+ */
+const log = createLogger('prison');
+const STATE_FRACTIONS = new Set([2, 3, 6, 7]);
+const CELL_DOOR_RANGE = 1.5;
+const PRISONER_RANGE = 5;
+const ITEM_PRISON_PHONE = 234;
+
+export interface Cell {
+  id: number;
+  inside: Vec3;
+  outside: Vec3;
+  leave: Vec3;
+}
+const cells = new Map<number, Cell>();
+const jailing = new Set<number>();
+
+export async function loadCells(q: Queryable): Promise<void> {
+  const rows = await q.query(
+    'SELECT `c`.`cell_ID`, `c`.`inX`, `c`.`inY`, `c`.`inZ`, `c`.`outX`, `c`.`outY`, `c`.`outZ`, `l`.`x`, `l`.`y`, `l`.`z` FROM `prison_cell` `c` LEFT JOIN `prison_leave` `l` ON `l`.`leave_ID` = `c`.`leaveID` ORDER BY `c`.`cell_ID`',
+  );
+  cells.clear();
+  for (const r of rows) {
+    const id = Number(r.cell_ID);
+    cells.set(id, {
+      id,
+      inside: { x: Number(r.inX), y: Number(r.inY), z: Number(r.inZ) },
+      outside: { x: Number(r.outX), y: Number(r.outY), z: Number(r.outZ) },
+      // CellHandler: ohne passenden prison_leave-Eintrag blieb die Position 0/0/0
+      leave: { x: Number(r.x ?? 0), y: Number(r.y ?? 0), z: Number(r.z ?? 0) },
+    });
+  }
+  log.info(`Gefängniszellen geladen (${cells.size})`);
+}
+export const allCells = (): IterableIterator<Cell> => cells.values();
+
+/** Gefängniskleidung (gleich in PressF12Event, CharacterHandler.load, menu_ped_put_in_cell) */
+export function applyPrisonClothes(p: IvPlayer, gender: boolean): void {
+  const set: [number, number, number][] = gender
+    ? [
+        [3, 5, 0],
+        [4, 9, 4],
+        [6, 8, 0],
+        [8, 15, 0],
+        [9, 0, 0],
+        [11, 5, 0],
+      ]
+    : [
+        [3, 0, 0],
+        [4, 4, 5],
+        [6, 1, 0],
+        [8, 14, 0],
+        [9, 0, 0],
+        [11, 23, 0],
+      ];
+  for (const [slot, d, t] of set) setClothes(p, slot, d, t);
+}
+
+/** Summe aus `crime_paragraph.jailtime` (Minuten) und `price` über die offenen Straftaten */
+export async function sentenceOf(characterId: number): Promise<{ minutes: number; price: number }> {
+  const rows = await db().query('SELECT `category`, `paragraph` FROM `character_crime` WHERE `character_id` = ?', [characterId]);
+  let minutes = 0;
+  let price = 0;
+  for (const r of rows) {
+    const par = findParagraph(Number(r.category), Number(r.paragraph));
+    if (!par) continue;
+    minutes += par.time;
+    price += par.price;
+  }
+  return { minutes, price };
+}
+
+/** menu_ped_put_in_cell */
+export async function putInCell(c: Character, t: Character): Promise<void> {
+  const p = c.player;
+  if (!STATE_FRACTIONS.has(c.fractionId)) return;
+  let cell: Cell | undefined;
+  for (const x of cells.values()) {
+    if (p.distanceTo(x.outside) <= CELL_DOOR_RANGE) {
+      cell = x;
+      break;
+    }
+  }
+  if (!cell) {
+    notify(p, 'red', 'Gefängnis', 'Bring die Person bitte zur Zelle!');
+    return;
+  }
+  if (!t.policeCuffed) {
+    notify(p, 'red', 'Gefängnis', 'Die Person wurde nicht festgenommen!');
+    return;
+  }
+  if (t.player.distanceTo(p.position) > PRISONER_RANGE) {
+    notify(p, 'red', 'Gefängnis', 'Bring die Person bitte zur Zelle!');
+    return;
+  }
+  if (jailing.has(t.characterId)) return;
+  jailing.add(t.characterId);
+  try {
+    const { minutes, price } = await sentenceOf(t.characterId);
+    if (!t.online || !t.policeCuffed) return;
+    if (minutes === 0) {
+      notify(p, 'red', 'Gefängnis', 'Die Person hat keine Straftaten mit Haftzeit in der Akte!');
+      return;
+    }
+    const tp = t.player;
+    notify(p, 'red', 'Gefängnis', 'Du hast den Gefangenen eingesperrt!');
+    notify(tp, 'red', 'Gefängnis', 'Du wurdest eingesperrt!', 45);
+    notify(tp, 'red', 'Gefängnis', `Zeit in der Zelle: ${minutes}`, 45);
+    notify(tp, 'red', 'Gefängnis', `Kosten für den Einsatz: ${price}`, 45);
+    tp.position = cell.inside;
+    await setInCell(t, cell);
+    t.prisonTime += minutes * 60;
+    t.bankTransaction('Kosten für den Polizeieinsatz', -price);
+    stopAnimation(t);
+    for (const [fid, share] of [
+      [1, 0.05],
+      [2, 0.25],
+      [3, 0.2],
+    ] as const) {
+      await fractionBankTransaction(fid, price * share).catch((e) => log.error(`Anteil Einsatzkosten an Fraktion ${fid} nicht gebucht`, e));
+    }
+    setVoiceRange(tp, 'Normal');
+    tp.triggerEvent('stats_voiceRange', 2);
+    t.inv.addItem(ITEM_PRISON_PHONE, 1);
+    // Fingerabdrücke bei Inhaftierung (7 Tage im Aktensystem)
+    const fp = await t.pdInformation.generateFingerprint(db(), t.characterId).catch((e) => (log.error('Fingerabdruck nicht gespeichert', e), ''));
+    if (fp) notify(p, 'blue', 'Aktensystem', `Fingerabdrücke aufgenommen: ${fp}`);
+    applyPrisonClothes(tp, t.gender);
+  } finally {
+    jailing.delete(t.characterId);
+  }
+}
+
+/** CharacterHandler.setInCell + removeCrimes */
+async function setInCell(t: Character, cell: Cell): Promise<void> {
+  t.inPrisonX = cell.inside.x;
+  t.inPrisonY = cell.inside.y;
+  t.inPrisonZ = cell.inside.z;
+  t.inPrison = true;
+  t.cuffed = false;
+  t.policeCuffed = false;
+  t.inPrisonCell = cell.id;
+  t.player.triggerEvent('player_setCuffed', false);
+  await db().execute('UPDATE `characters` SET `inPrison` = 1, `inPrisonCell` = ?, `inPrisonX` = ?, `inPrisonY` = ?, `inPrisonZ` = ? WHERE `id` = ?', [
+    cell.id,
+    Math.round(cell.inside.x * 10_000) / 10_000,
+    Math.round(cell.inside.y * 10_000) / 10_000,
+    Math.round(cell.inside.z * 10_000) / 10_000,
+    t.characterId,
+  ]);
+  await db().execute('DELETE FROM `character_crime` WHERE `character_id` = ?', [t.characterId]);
+}
+
+/** Bolingbroke (x 1520–1909, y 2369–2797) oder Mission Row (x 416–491, y −1023…−965) – Bestandsgrenzen */
+export function inPrisonArea(pos: Vec3): boolean {
+  const xIn = (pos.x < 1909.1196 && pos.x > 1520.281) || (pos.x < 491.79495 && pos.x > 416.09634);
+  const yIn = (pos.y < 2797.7617 && pos.y > 2369.8677) || (pos.y < -965.0796 && pos.y > -1023.93835);
+  return xIn && yIn;
+}
+
+function removePrisonPhone(c: Character): void {
+  if (c.inv.hasItem(ITEM_PRISON_PHONE)) c.inv.removeItem(ITEM_PRISON_PHONE);
+  if (c.inv.hasBackpack() && c.inv.hasBackpackItem(ITEM_PRISON_PHONE)) c.inv.removeBackpackItem(ITEM_PRISON_PHONE);
+}
+
+/** CharacterHandler.checkTime – Gefängnisteil (`time` in Sekunden) */
+export function prisonTick(c: Character, time = 1): void {
+  if (!c.online || !c.loaded || !c.inPrison || c.dead) return;
+  if (c.prisonTime - time > 0) {
+    c.prisonTime -= time;
+    return;
+  }
+  c.prisonTime = 0;
+  c.inPrison = false;
+  const p = c.player;
+  if (inPrisonArea(p.position)) {
+    const cell = cells.get(c.inPrisonCell);
+    if (cell) p.position = cell.leave;
+    notify(p, 'green', 'Gefängnis', 'Du bist aus dem Knast!');
+  } else {
+    notify(p, 'green', 'Gefängnis', 'Du bist wieder Frei!');
+  }
+  removePrisonPhone(c);
+}
+
+export function registerPrison(): void {
+  onClient('menu_ped_put_in_cell', [arg.int()] as const, async (p, accId) => {
+    const c = characterOf(p);
+    const t = characters.get(accId);
+    if (!c || !t || t === c) return;
+    await putInCell(c, t);
+  });
+  // CharacterHandler.load: Gefängniskleidung 5 s nach dem Einloggen
+  hooks.characterSpawned.add('prison', (p: IvPlayer) => {
+    setTimeout(() => {
+      const c = characterOf(p);
+      if (c?.inPrison && !c.aduty) applyPrisonClothes(p, c.gender);
+    }, 5000);
+  });
+  every('prisonCheck', 1000, () => {
+    for (const c of [...characters.values()]) prisonTick(c);
+  });
+}

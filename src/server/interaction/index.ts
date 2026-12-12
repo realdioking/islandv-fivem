@@ -19,7 +19,7 @@ import { dutyIdJson, licensesJson, personalIdJson } from './documents';
  * PLY-05 Teil 1 – Aktionen des X-Menüs an Personen (RemoteEvent/Menu/MenuPlayerEvent.cs, GiveMoneyEvent.cs,
  * YesNoEvent.yesNo_removeTattoo). Stabilisieren/Versorgen liegen im Todessystem (death/index.ts).
  * Später mit ihren Systemen: Schlüssel geben (VEH-05), Einladen/Ausladen RTW und Polizeiauto (VEH-01),
- * Einsperren (FRA-04), Fahrzeug-Menüs (VEH).
+ * Fahrzeug-Menüs (VEH). Einsperren: fraction/prison.ts (FRA-04).
  */
 const log = createLogger('interaction');
 const STATE_FRACTIONS = new Set([2, 3, 6, 7]);

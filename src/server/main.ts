@@ -63,6 +63,7 @@ import { registerLaptopSpecial } from './laptop/special';
 import { registerLeitstelle } from './fraction/leitstelle';
 import { registerCivilduty } from './fraction/civilduty';
 import { registerHelicam } from './fraction/helicam';
+import { loadCells, registerPrison } from './fraction/prison';
 import { deleteStreifenByVehicle } from './fraction/streifen';
 import { onVehicleRemoved } from './vehicles/vehicle';
 import { loadStudios, registerStudios } from './appearance/studios';
@@ -101,6 +102,7 @@ async function start(): Promise<void> {
   await loadFuel(db);
   await loadFractions(db);
   await loadParagraphs(db);
+  await loadCells(db);
   await loadNavigation();
   await loadStudios(db);
 
@@ -157,6 +159,7 @@ async function start(): Promise<void> {
   registerLeitstelle();
   registerCivilduty();
   registerHelicam();
+  registerPrison();
   onVehicleRemoved((v) => deleteStreifenByVehicle(v.id));
   registerStudios();
 

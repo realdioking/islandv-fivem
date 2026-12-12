@@ -9,6 +9,7 @@ import { adminLevel } from '../../core/permissions';
 import type { IvPlayer } from '../../core/player';
 import { addBlip, addMarker, createWorldObject, createWorldPed, playWorldPedAnimation } from '../../core/world-entities';
 import { ADMIN_JAIL_POS } from '../../character/lifecycle';
+import { loadCells } from '../../fraction/prison';
 import { command, tryInt, tryNum } from '../../chat/registry';
 
 /**
@@ -135,13 +136,17 @@ export function registerBuildCommands(): void {
     run: async (p, _c, [cellId]) => {
       await insert('UPDATE `prison_cell` SET `outX` = ?, `outY` = ?, `outZ` = ? WHERE `cell_ID` = ?', [...pos4(p), cellId]);
       notify(p, 'green', 'Zelle', `Ausgang für Zelle ${cellId} gesetzt.`);
+      await loadCells(db()); // Port: sofort nutzbar (Bestand erst nach Neustart)
     },
   });
   dev('/cl', {
     level: 7,
     args: [],
     usage: '',
-    run: async (p) => saved(p, 'Gefängnis', (await insert('INSERT INTO `prison_leave` (`x`, `y`, `z`) VALUES (?, ?, ?)', [...pos4(p)])).insertId),
+    run: async (p) => {
+      saved(p, 'Gefängnis', (await insert('INSERT INTO `prison_leave` (`x`, `y`, `z`) VALUES (?, ?, ?)', [...pos4(p)])).insertId);
+      await loadCells(db());
+    },
   });
 
   /* ---------- CreateClothShop.cs ---------- */
