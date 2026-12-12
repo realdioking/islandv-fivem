@@ -10,7 +10,8 @@ import { stopJob } from '../economy/jobs';
  * RemoteEvent/NativeUI/Cityhall/NativeUICityhallEvent.cs).
  *
  * E am Rathaus öffnet das NativeUI-Menü „Stadthalle“: Job kündigen (Arbeitslosengeld) oder Job suchen
- * (Gärtner 1, Müllmann 2 mit LKW-Lizenz, Mechaniker 3, Makler 4, Taxifahrer 5, Priester 6).
+ * (Gärtner 1, Müllmann 2 mit LKW-Lizenz, Mechaniker 3, Makler 4, Taxifahrer 5, Priester 6; neu 12.12.2026: Trucker 7 und
+ * Busfahrer 9 mit LKW-Lizenz, Lieferfahrer 8 mit Führerschein – economy/route-jobs.ts).
  *
  * Abweichung mit Grund (SEC-55): Im Original waren alle Menü-Events jederzeit und von überall aufrufbar – ein Job
  * ließ sich ohne Rathausbesuch annehmen. Jetzt gibt der Server die Einträge nur frei, wenn er das Menü am Rathaus
@@ -28,6 +29,8 @@ interface Job {
   event: string;
   name: string;
   needsTruck?: boolean;
+  /** 12.12.2026: Führerschein (PKW) nötig – Lieferfahrer */
+  needsCar?: boolean;
 }
 export const JOBS: Job[] = [
   { id: 1, title: 'Gärtner', event: 'nativeUI_takeJob_gardener', name: 'Gärtner' },
@@ -36,6 +39,10 @@ export const JOBS: Job[] = [
   { id: 4, title: 'Makler', event: 'nativeUI_takeJob_makler', name: 'Makler' },
   { id: 5, title: 'Taxifahrer', event: 'nativeUI_takeJob_taxidriver', name: 'Taxifahrer' },
   { id: 6, title: 'Priester', event: 'nativeUI_takeJob_priest', name: 'Priester' },
+  // 12.12.2026 (Betreiber „Ja gerne“): Routenjobs, Ablauf in economy/route-jobs.ts
+  { id: 7, title: 'Trucker', event: 'nativeUI_takeJob_trucker', name: 'Trucker', needsTruck: true },
+  { id: 8, title: 'Lieferfahrer', event: 'nativeUI_takeJob_deliverydriver', name: 'Lieferfahrer', needsCar: true },
+  { id: 9, title: 'Busfahrer', event: 'nativeUI_takeJob_busdriver', name: 'Busfahrer', needsTruck: true },
 ];
 
 const near = (p: IvPlayer, range: number) => p.distanceTo(CITYHALL) <= range;
@@ -95,6 +102,10 @@ export function takeJob(p: IvPlayer, c: Character, job: Job): void {
     notify(p, 'red', 'Job', 'Du hast bereits einen Job!');
   } else if (job.needsTruck && !c.truck) {
     notify(p, 'red', 'Job', 'Du brauchst eine LKW Lizenz!');
+    rearm(p);
+    return;
+  } else if (job.needsCar && !c.car) {
+    notify(p, 'red', 'Job', 'Du brauchst einen Führerschein!');
     rearm(p);
     return;
   } else {

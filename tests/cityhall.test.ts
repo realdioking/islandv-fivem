@@ -103,7 +103,7 @@ describe('Rathaus', () => {
     await pressE(a.player, a);
     await call('nativeUI_getJoblist', 1);
     const list = JSON.parse(String(to(1, 'nativeUI_sendData').at(-1)!.args[0])) as { options: { function: string }[] };
-    expect(list.options).toHaveLength(7);
+    expect(list.options).toHaveLength(10); // 12.12.2026: + Trucker, Lieferfahrer, Busfahrer
     await call('nativeUI_takeJob_priest', 1);
     expect(a.jobId).toBe(6);
     expect(notes(1).at(-1)).toBe('Du hast den Job als Priester angenommen!');

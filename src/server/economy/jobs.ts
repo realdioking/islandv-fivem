@@ -1,6 +1,6 @@
 import { playAnimation } from '../character/animation';
 import { characterOf, type Character } from '../character/character';
-import { expectCallback, onClient } from '../core/events';
+import { onClient } from '../core/events';
 import { db, type Queryable } from '../core/db';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
@@ -8,8 +8,9 @@ import { notify } from '../core/notify';
 import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { createWorldPed } from '../core/world-entities';
 import { onPressE } from '../keypress/press-e';
-import { spawnType } from '../vehicles/model-type';
-import { addSpecialVehicle, removeSpecialVehicle, specialVehicleOf } from '../vehicles/special';
+import { specialVehicleOf } from '../vehicles/special';
+import { deleteJobVehicles, JOB_VEHICLE_ID, jobVehicleOf, resetJobVehicles, showJobMenu, spawnJobVehicles, type JobVehicleDef } from './job-common';
+import { isRouteJob, registerRouteJobs, resetRouteJobState, routeCheckPoint, routeJobStart, spawnRouteJobDepots, startRouteJob, stopRouteJob } from './route-jobs';
 import { distance3 as dist } from '../../shared/math';
 import { roundMoney } from '../../shared/math';
 
@@ -32,6 +33,10 @@ import { roundMoney } from '../../shared/math';
  * - SEC-75: nativeUI_startJob/stopJob ohne Menü und ohne Nähe; Port: nur nach dem Menü, Start in 6 m.
  * - BUG-118: Abbruch (E, Tod) zahlte trotzdem; Jobfahrzeug blieb nach Verbindungsende stehen (Var.jobVeh je
  *   Player-Objekt). Port: Abbruch zahlt nicht, Punkt bleibt; Fahrzeug weg beim Verlassen.
+ *
+ * Erweiterung 12.12.2026 (Betreiber): Routenjobs Trucker (7), Lieferfahrer (8), Busfahrer (9) in economy/route-jobs.ts
+ * (Routen im Code, route-jobs-data.ts). Start/Ende/Checkpoint werden hierher gemeldet und dorthin weitergereicht;
+ * Spawn-Mechanik und Job-Menü liegen gemeinsam in economy/job-common.ts.
  */
 const log = createLogger('jobs');
 
@@ -49,12 +54,11 @@ export interface Job {
   points: Vec3[];
 }
 
-export const JOB_VEHICLE_ID = -1002;
+export { JOB_VEHICLE_ID, jobVehicleOf };
 const MENU_RANGE = 2.4;
 const START_RANGE = 6;
 const POINT_RANGE = 4;
-const MENU_TTL = 10 * 60_000;
-const VEHICLES: Record<number, { model: string; heading: number; spawns: Vec3[] }> = {
+const VEHICLES: Record<number, JobVehicleDef> = {
   1: {
     model: 'caddy',
     heading: 180,
@@ -76,7 +80,6 @@ const VEHICLES: Record<number, { model: string; heading: number; spawns: Vec3[] 
 };
 
 const jobs = new Map<number, Job>();
-const jobVehicles = new Map<number, number>(); // Account → Fahrzeug
 const currentPoint = new Map<number, Vec3>(); // Account → Punkt
 const inProgress = new Set<number>();
 
@@ -95,10 +98,16 @@ export async function loadJobs(q: Queryable = db()): Promise<void> {
     jobs.set(id, job);
     if (job.ped && typeof CreatePed === 'function') createWorldPed(GetHashKey(job.ped), job.pos, job.r);
   }
-  log.info(`${jobs.size} Jobs geladen`);
+  spawnRouteJobDepots();
+  log.info(`${jobs.size} Jobs geladen (+ Routenjobs Trucker, Lieferfahrer, Busfahrer)`);
 }
 
 export const jobById = (id: number) => jobs.get(id);
+/** Startpunkt eines Jobs – Bestandsjob (DB) oder Routenjob (Code); für Hinweise wie das Tutorial */
+export function jobStartPoint(id: number): { name: string; pos: Vec3 } | undefined {
+  const job = jobs.get(id);
+  return job ? { name: job.name, pos: job.pos } : routeJobStart(id);
+}
 
 function nextPoint(p: IvPlayer, c: Character, job: Job, event: 'job_start' | 'job_next', random: () => number): void {
   if (job.points.length === 0) return;
@@ -112,54 +121,20 @@ function nextPoint(p: IvPlayer, c: Character, job: Job, event: 'job_start' | 'jo
 export function pressEJob(p: IvPlayer, c: Character): boolean {
   const job = jobs.get(c.jobId);
   if (!job || dist(p.position, job.pos) > MENU_RANGE) return false;
-  expectCallback(p, 'nativeUI_startJob', MENU_TTL);
-  expectCallback(p, 'nativeUI_stopJob', MENU_TTL);
-  p.triggerEvent(
-    'window_show',
-    'NativeUI',
-    JSON.stringify({
-      windowTitle: job.name,
-      options: [
-        { id: 0, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' },
-        { id: 1, title: 'Job starten', description: 'Den Job starten!', function: 'nativeUI_startJob' },
-        { id: 2, title: 'Job beenden', description: 'Den Job beenden!', function: 'nativeUI_stopJob' },
-      ],
-    }),
-  );
+  showJobMenu(p, job.name);
   return true;
 }
 
-function deleteJobVehicle(accountId: number): void {
-  const veh = jobVehicles.get(accountId);
-  if (veh === undefined) return;
-  jobVehicles.delete(accountId);
-  removeSpecialVehicle(veh);
-}
-
+/** Spawn-Mechanik in job-common.ts (12.12.2026 herausgelöst, Verhalten unverändert) */
 function spawnJobVehicle(p: IvPlayer, c: Character, jobId: number): boolean {
   const def = VEHICLES[jobId];
   if (!def) return true;
-  const occupied = (pos: Vec3) =>
-    (GetAllVehicles() as number[]).some((v) => {
-      const [x, y, z] = GetEntityCoords(v);
-      return dist({ x: x!, y: y!, z: z! }, pos) < 2;
-    });
-  const spawn = def.spawns.find((s) => !occupied(s));
-  if (!spawn) {
-    notify(p, 'red', 'Arbeit', 'Es ist kein Parkplatz frei!');
-    return false;
-  }
-  deleteJobVehicle(c.accountId);
-  const veh = CreateVehicleServerSetter(GetHashKey(def.model), spawnType(def.model, 0), spawn.x, spawn.y, spawn.z, def.heading);
-  if (!veh) return false;
-  SetVehicleColours(veh, 0, 0);
-  SetVehicleNumberPlateText(veh, 'JOB');
-  addSpecialVehicle({ entity: veh, id: JOB_VEHICLE_ID, accountId: c.accountId, locked: true, engine: false, info: `ID: ${p.id} Name: Biff`, lockLabel: 'Job-Fahrzeug' });
-  jobVehicles.set(c.accountId, veh);
-  return true;
+  return spawnJobVehicles(p, c.accountId, def);
 }
 
 export function startJob(p: IvPlayer, c: Character, random: () => number = Math.random): void {
+  // 12.12.2026: Trucker, Lieferfahrer, Busfahrer (Routen im Code, economy/route-jobs.ts)
+  if (isRouteJob(c.jobId)) return startRouteJob(p, c, random);
   const job = jobs.get(c.jobId);
   if (!job || c.inJob) return;
   if (dist(p.position, job.pos) > START_RANGE) return;
@@ -172,7 +147,8 @@ export function startJob(p: IvPlayer, c: Character, random: () => number = Math.
 
 export function stopJob(p: IvPlayer, c: Character): void {
   if (!c.inJob) return;
-  deleteJobVehicle(c.accountId);
+  deleteJobVehicles(c.accountId);
+  stopRouteJob(c.accountId);
   c.inJob = false;
   currentPoint.delete(c.accountId);
   p.triggerEvent('job_stop');
@@ -183,6 +159,7 @@ export function stopJob(p: IvPlayer, c: Character): void {
 /* ---------- Arbeitspunkt ---------- */
 
 export function checkPoint(p: IvPlayer, c: Character, random: () => number = Math.random): void {
+  if (isRouteJob(c.jobId)) return routeCheckPoint(p, c, random);
   if (!c.inJob || inProgress.has(c.accountId)) return;
   const job = jobs.get(c.jobId);
   const pt = currentPoint.get(c.accountId);
@@ -240,6 +217,7 @@ export function checkPoint(p: IvPlayer, c: Character, random: () => number = Mat
 
 export function registerJobs(): void {
   onPressE('job', pressEJob);
+  registerRouteJobs();
   const withChar = (fn: (p: IvPlayer, c: Character) => void) => (p: IvPlayer) => {
     const c = characterOf(p);
     if (c) fn(p, c);
@@ -250,7 +228,8 @@ export function registerJobs(): void {
   hooks.playerLeaving.add('jobs', (p) => {
     const c = characterOf(p);
     if (!c) return;
-    deleteJobVehicle(c.accountId);
+    deleteJobVehicles(c.accountId);
+    stopRouteJob(c.accountId);
     currentPoint.delete(c.accountId);
     inProgress.delete(c.accountId);
   });
@@ -262,9 +241,9 @@ export function setJobs(list: Job[]): void {
   for (const j of list) jobs.set(j.id, j);
 }
 export function resetJobState(): void {
-  jobVehicles.clear();
+  resetJobVehicles();
+  resetRouteJobState();
   currentPoint.clear();
   inProgress.clear();
 }
-export const jobVehicleOf = (accountId: number) => jobVehicles.get(accountId);
 export const currentJobPoint = (accountId: number) => currentPoint.get(accountId);
