@@ -61,8 +61,8 @@ const DEAD_IN_ORIGINAL = new Map<string, string>([
     (a) => [`laptop_special_${a}`, 'SPECIAL.vue – im Original ohne Client-/Server-Empfänger'] as [string, string],
   ),
 ]);
-/** Noch zu portieren (PLY-04 Animationsmenü) */
-const PENDING = new Set(['animation_playAnim', 'animation_bindkey', 'animation_request']);
+/** Noch zu portieren (leer = alle UI-Auslöser haben einen Empfänger) */
+const PENDING = new Set<string>([]);
 
 const walk = (d: string, ext: string[]): string[] =>
   readdirSync(d).flatMap((f) => {

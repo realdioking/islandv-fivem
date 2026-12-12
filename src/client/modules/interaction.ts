@@ -2,6 +2,7 @@ import { callRemote, onEvent } from '../core/events';
 import { bindKey } from '../core/keys';
 import { callComponent, windows } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
+import { EMPTY_SLOT_TEXT, slotTitles } from './animation';
 
 /**
  * PLY-05 Client – X-Menü (module/keybind X, module/player/player.js getPlayerItems, module/window/x-menu)
@@ -92,6 +93,14 @@ export function vehicleOutItems(ctx: { fractionID: number; fractionRank: number 
 }
 
 /** Blick-Raycast von der Spielkamera; liefert das getroffene Entity oder 0 */
+/** N-Menü (player.js getAnimItems) */
+export function animMenuItems(titles: string[]): MenuItem[] {
+  return [
+    { id: 1, title: 'Animation Abbrechen', image: 'close.png', command: 'menu_Anim_StopAnim' },
+    ...titles.map((title, i) => ({ id: i + 2, title, image: title === EMPTY_SLOT_TEXT ? 'dot.png' : 'anim.png', command: `menu_Anim_Play${i + 1}` })),
+  ];
+}
+
 function lookAtEntity(): number {
   const [cx, cy, cz] = GetGameplayCamCoord();
   const [rx, , rz] = GetGameplayCamRot(2);
@@ -104,7 +113,7 @@ function lookAtEntity(): number {
 }
 
 let menuOpen = false;
-/** Innenmenü: Befehl ohne Ziel (Bestand: callRemote(menuCommand)) */
+/** Befehl ohne Ziel: Innenmenü im Fahrzeug und N-Menü (Bestand: callRemote(menuCommand)) */
 let menuInVehicle = false;
 function closeMenu(): void {
   menuOpen = false;
@@ -161,6 +170,16 @@ function openPersonMenu(): void {
   );
 }
 
+/** N gedrückt: Animationsmenü – Befehl ohne Ziel (Bestand brauchte eine vorherige X-Interaktion, A-02) */
+function openAnimMenu(): void {
+  player.clearAFK();
+  if (IsPedInAnyVehicle(PlayerPedId(), false)) return;
+  if (player.dead || player.cuffed || player.working || player.training || player.chat) return;
+  player.menuCommand = '';
+  if (windows.window !== '' || menuOpen) return;
+  showMenu(animMenuItems(slotTitles()), true);
+}
+
 function releaseMenu(): void {
   if (!menuOpen || windows.window !== 'XMenu') return;
   const cmd = player.menuCommand;
@@ -194,6 +213,7 @@ function carryTick(): void {
 
 export function initInteraction(): void {
   bindKey('xmenu', 'Interaktionsmenü', 'X', openPersonMenu, releaseMenu);
+  bindKey('animmenu', 'Animationsmenü', 'N', openAnimMenu, releaseMenu);
   onEvent('menu_sendCMD', (cmd: string) => (player.menuCommand = String(cmd ?? '')));
 
   onEvent('player_carried_start', (carrier: number) => {

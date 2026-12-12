@@ -409,7 +409,7 @@ export function initKeybinds(): void {
     }
   });
 
-  // Nummernblock 0–9 (Animations-Schnelltasten; Server-Gegenstücke fehlen im Bestand – KNOWN_ISSUES BUG-23)
+  // Nummernblock 0–9: Slot 1–9 abspielen, 0 abbrechen (Server: character/animation-menu.ts; im Bestand ohne Server-Handler, BUG-23)
   for (let n = 0; n <= 9; n++) bindKey(`numpad${n}`, `Animation ${n}`, `NUMPAD${n}`, () => pressNumpad(n));
   // Minus = Nummernblock 0
   bindKey('minus', 'Animation 0 (Minus)', 'MINUS', () => pressNumpad(0));
