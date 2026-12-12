@@ -254,6 +254,13 @@
 
                     <!----------------------------------------- ARMY Manage Anfang ------------------------------------->
 
+                    <div v-if="rightsMember" class="lspd_modal_overlay" @click.self="rightsMember = null">
+                        <div class="lspd_modal_suspend">
+                            <div class="lspd_modal_title">Rechte – {{ rightsMember.name }}</div>
+                            <MemberRights ref="memberRights" :accountId="rightsMember.accountID" />
+                            <div class="lspd_modal_buttons"><button type="button" class="lspd_modal_btn_cancel" @click="rightsMember = null">Schließen</button></div>
+                        </div>
+                    </div>
                     <div id="info" v-show="isActiveTab('manageActive')">
                         <div v-if="userFractionID === 7" class="army_comp_db_tile_titlebar">Einladung</div>
                         <div v-if="userFractionID === 7" class="army_search">
@@ -270,6 +277,7 @@
                                 <div class="army_emergency_sub_1 col-4">{{ member.name }} <span v-if="member.suspend" class="lspd_suspend_badge">Suspendiert bis {{ formatSuspend(member.suspend) }}</span></div>
                                 <div class="army_emergency_sub_2 col-2">Rang {{ member.rank }}</div>
                                 <div class="army_emergency_sub_3 col-3">{{ member.number }}</div>
+                                <div v-if="armyManage.rank >= 10" class="army_emergency_sub_4 col-auto"><button @click="rightsMember = member" type="submit" class="army_emergency_btn_rangup">Rechte</button></div>
                                 <div v-if="(userFractionID === 3 && userFracRank >= 10)" class="army_emergency_sub_4 col-auto"><button
                                         @click="openSuspendModal(member)" type="submit" class="lspd_emergency_btn_suspend">Suspendieren</button></div>
                                 <div v-if="userFractionID === 7 && (armyManage.rank >= 12 || armyManage.sfchief)" class="army_emergency_sub_4 col-auto">
@@ -324,6 +332,7 @@
 
 <script>
     import Windows from "../../windows.js"
+    import MemberRights from "./MemberRights.vue"
     import STREIFEN from "./STREIFEN.vue"
     import EINSATZ from "./EINSATZ.vue"
     import AKTE from "./AKTE.vue"
@@ -334,6 +343,7 @@
     export default Windows.register({
         name: 'ARMY',
         components: {
+            MemberRights,
             STREIFEN,
             EINSATZ,
             AKTE,
@@ -345,6 +355,7 @@
         },
         data() {
             return {
+                rightsMember: null,
                 choice: 'homeActive',
                 userFractionID: null, // Wird vom Backend gesetzt
                 userFracRank: 0, // Wird vom Backend gesetzt

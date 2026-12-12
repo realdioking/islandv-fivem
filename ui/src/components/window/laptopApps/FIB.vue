@@ -336,6 +336,7 @@
                     <div v-if="showManageModal" class="fib_modal_overlay" @click.self="closeManageModal">
                         <div class="fib_modal_suspend">
                             <div class="fib_modal_title">Verwalten – {{ selectedMemberForManage ? selectedMemberForManage.name : '' }}</div>
+                            <MemberRights v-if="selectedMemberForManage" ref="memberRights" :accountId="selectedMemberForManage.accountID" />
                             <div class="fib_modal_buttons">
                                 <button v-if="fibManage.rank >= 11 || fibManage.hrtchief" @click="gtf(selectedMemberForManage)" type="button"
                                     :class="{ 'fib_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.gtf, 'fib_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.gtf }">HRT</button>
@@ -383,6 +384,7 @@
 
 <script>
     import Windows from "../../windows.js"
+    import MemberRights from "./MemberRights.vue"
     import AKTE from "./AKTE.vue"
     import KENNZEICHEN from "./KENNZEICHEN.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
@@ -396,6 +398,7 @@
             data: String
         },
         components: {
+            MemberRights,
             AKTE,
             KENNZEICHEN,
             RUNDMELDUNG,

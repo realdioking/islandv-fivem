@@ -1,3 +1,4 @@
+import { hasMemberRight } from '../fraction/member-rights';
 import { arg } from '../../shared/validation';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
@@ -91,7 +92,8 @@ export function removeRequest(p: IvPlayer, c: Character, requestId: number): voi
 /** laptop_lsmc_addEHK: Erste-Hilfe-Schein (SAMD ab Rang 8) */
 export async function addEhk(p: IvPlayer, c: Character, playerName: string): Promise<void> {
   if (c.fractionId !== LSMC) return;
-  if (c.fracRank < 8) return notify(p, 'green', 'Information', 'Du darf den Schein nicht ausgestellen!');
+  // Phase 3: ab Rang 8 wie bisher, darunter mit Einzelrecht der Leitung
+  if (!(await hasMemberRight(c, 'firstAidLicense'))) return notify(p, 'green', 'Information', 'Du darf den Schein nicht ausgestellen!');
   const wanted = playerName.toLowerCase();
   const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
   if (!t) return;

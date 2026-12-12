@@ -281,6 +281,7 @@
 					<div v-if="showManageModal" class="lspd_modal_overlay" @click.self="closeManageModal">
 						<div class="lspd_modal_suspend">
 							<div class="lspd_modal_title">Verwalten – {{ selectedMemberForManage ? selectedMemberForManage.name : '' }}</div>
+							<MemberRights v-if="selectedMemberForManage" ref="memberRights" :accountId="selectedMemberForManage.accountID" />
 							<div class="lspd_modal_buttons">
 								<button v-if="userFractionID === 2 && (lspdMemberSettings.rank >= 11 || lspdMemberSettings.swatchief)" @click="gtf(selectedMemberForManage)" type="button"
 									:class="{ 'lspd_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.gtf, 'lspd_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.gtf }">SWAT</button>
@@ -337,6 +338,7 @@
 
 <script>
     import Windows from "../../windows.js"
+    import MemberRights from "./MemberRights.vue"
     import STREIFEN from "./STREIFEN.vue"
     import EINSATZ from "./EINSATZ.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
@@ -350,6 +352,7 @@
 			data: String
 		},
 		components: {
+            MemberRights,
 			STREIFEN,
 			EINSATZ,
 			RUNDMELDUNG,

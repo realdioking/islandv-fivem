@@ -135,6 +135,12 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-024 · Fraktions-Einzelrechte: Rangschwelle + Vergabe, Speicher-Abbild (12.12.2026)
+- Jedes Einzelrecht behält die bisherige feste Rangschwelle (`minRank`), ab der es automatisch gilt. Die Leitung (Rang ≥ 10) kann es zusätzlich an niedrigere Ränge vergeben. So ändert sich für bestehende Ränge nichts.
+- Rechte hängen an Charakter UND Fraktion (`fraction_member_rights`, V020). Nach einem Wechsel oder einer Entlassung zählen sie nicht mehr; eine Lösch-Kaskade ist nicht nötig.
+- Die Tabelle wird beim Start einmal ins Speicher-Abbild geladen und bei jeder Vergabe mitgeführt. Synchrone Prüfungen wie die Lagerentnahme im Inventar brauchen so keine DB-Abfrage. Ohne geladenes Abbild (Tests) fragt `hasMemberRight` die DB.
+- Business: Die Ränge (Mitarbeiter, Finanzmanager, Manager) sind dort selbst die Rechte und liegen schon im Verwalten-Fenster. Weitere Business-Einzelrechte gibt der Bestand nicht her, deshalb wurden keine erfunden.
+
 ## ADR-023 · Geld in ganzen Dollar (12.12.2026)
 - Betreiber: kaufmännisch runden, vorher Backup. `roundMoney`: erst auf Cent (Gleitkomma-Reste), dann x,5 von null weg.
 - Zentrale Rundung an allen Buchungsstellen: `bankTransaction`/`handTransaction`, `bookFractionMoney`, Business-Bank, Haus-Einnahmen, Autohaus-Kasse, Nebenjob-Lohn, Log-Einträge. Eingaben aus dem Client (`parseAmount`, neues `arg.money`) werden ebenfalls gerundet; unter 0,50 $ wird abgelehnt.

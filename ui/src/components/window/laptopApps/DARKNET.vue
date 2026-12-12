@@ -112,6 +112,7 @@
                     <div v-if="showManageModal" class="dnet_modal_overlay" @click.self="closeManageModal">
                         <div class="dnet_modal_box">
                             <div class="dnet_modal_title">Verwalten – {{ selectedMemberForManage ? selectedMemberForManage.name : '' }}</div>
+                            <MemberRights v-if="selectedMemberForManage" ref="memberRights" :accountId="selectedMemberForManage.accountID" />
                             <div class="dnet_modal_buttons">
                                 <button v-if="darknetManage.rank >= 11" @click="fmedic(selectedMemberForManage)" type="button"
                                     :class="{ 'dnet_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.fmedic, 'dnet_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.fmedic }">FMEDIC</button>
@@ -133,6 +134,7 @@
 
 <script>
     import Windows from "../../windows.js"
+    import MemberRights from "./MemberRights.vue"
 
     export default Windows.register({
         name: 'DARKNET',
@@ -147,6 +149,7 @@
                     online: 1,
                     members: [{
                         name: "Thomas Mayer",
+        components: { MemberRights },
                         rank: 12,
                         id: 1,
                         phone: 3328483

@@ -1,3 +1,4 @@
+import { hasMemberRight, type MemberRightKey } from '../fraction/member-rights';
 import { arg } from '../../shared/validation';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
@@ -133,16 +134,18 @@ interface LicenseDef {
   /** "den PKW Führerschein" usw. */
   title: string;
   minRank: number;
+  /** Phase 3: Einzelrecht (ab minRank automatisch, darunter per Vergabe der Leitung) */
+  right: MemberRightKey;
 }
 /** Lizenz-ID der DMV-App (1–7) → Spalte, Sperre, Texte, Mindestrang */
 export const DMV_LICENSES: Record<number, LicenseDef> = {
-  1: { column: 'car', sperre: 'licenseSperreCar', typeName: 'PKW', title: 'den PKW Führerschein', minRank: 1 },
-  2: { column: 'truck', sperre: 'licenseSperreTruck', typeName: 'LKW', title: 'den LKW Führerschein', minRank: 3 },
-  3: { column: 'bike', sperre: 'licenseSperreBike', typeName: 'Motorrad', title: 'den Motorrad Führerschein', minRank: 2 },
-  4: { column: 'boat', sperre: 'licenseSperreBoat', typeName: 'Boot', title: 'den Bootsschein', minRank: 4 },
-  5: { column: 'planeA', sperre: 'licenseSperrePlaneA', typeName: 'Flugschein A', title: 'den Flugschein A', minRank: 6 },
-  6: { column: 'planeB', sperre: 'licenseSperrePlaneB', typeName: 'Flugschein B', title: 'den Flugschein B', minRank: 7 },
-  7: { column: 'transport', sperre: 'licenseSperreTransport', typeName: 'Personenbeförderung', title: 'den Personen Beförderungsschein', minRank: 5 },
+  1: { column: 'car', sperre: 'licenseSperreCar', typeName: 'PKW', title: 'den PKW Führerschein', minRank: 1, right: 'dmvCar' },
+  2: { column: 'truck', sperre: 'licenseSperreTruck', typeName: 'LKW', title: 'den LKW Führerschein', minRank: 3, right: 'dmvTruck' },
+  3: { column: 'bike', sperre: 'licenseSperreBike', typeName: 'Motorrad', title: 'den Motorrad Führerschein', minRank: 2, right: 'dmvBike' },
+  4: { column: 'boat', sperre: 'licenseSperreBoat', typeName: 'Boot', title: 'den Bootsschein', minRank: 4, right: 'dmvBoat' },
+  5: { column: 'planeA', sperre: 'licenseSperrePlaneA', typeName: 'Flugschein A', title: 'den Flugschein A', minRank: 6, right: 'dmvPlaneA' },
+  6: { column: 'planeB', sperre: 'licenseSperrePlaneB', typeName: 'Flugschein B', title: 'den Flugschein B', minRank: 7, right: 'dmvPlaneB' },
+  7: { column: 'transport', sperre: 'licenseSperreTransport', typeName: 'Personenbeförderung', title: 'den Personen Beförderungsschein', minRank: 5, right: 'dmvTransport' },
 };
 
 /** laptop_driving_givelicense(playerName, license): an alle Online-Charaktere mit diesem Namen (wie im Bestand) */
@@ -164,7 +167,7 @@ export async function giveLicense(p: IvPlayer, c: Character, playerName: string,
       return;
     }
     if (!def) continue;
-    if (c.fracRank < def.minRank) {
+    if (!(await hasMemberRight(c, def.right))) {
       notify(p, 'green', 'Führerschein', 'Du kannst den Führerschein nicht ausstellen!');
       continue;
     }

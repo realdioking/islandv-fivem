@@ -1,3 +1,5 @@
+import { memberRight } from './member-rights';
+import { isGang } from '../../shared/fractions';
 import type { Character } from '../character/character';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
@@ -69,7 +71,8 @@ export function registerFractionStorageSlot(): void {
       return true;
     },
     release(ctx) {
-      if (ctx.c.fracRank < MIN_RANK_TAKE) return 'fail';
+      // Phase 3: Gangs ab Rang 10 wie bisher, darunter mit Einzelrecht „Aus dem Lager entnehmen“ der Leitung
+      if (!(isGang(ctx.c.fractionId) ? memberRight(ctx.c, 'storageTake') : ctx.c.fracRank >= MIN_RANK_TAKE)) return 'fail';
       const s = storageFor(ctx);
       if (!s) return 'abort';
       if (s.f.id === LSPD && onlineOnDuty(2) + onlineOnDuty(3) < MIN_STATE_ONLINE) return 'fail';

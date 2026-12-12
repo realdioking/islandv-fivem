@@ -231,6 +231,7 @@
                     <div v-if="showManageModal" class="lspd_modal_overlay" @click.self="closeManageModal">
                         <div class="lspd_modal_suspend">
                             <div class="lspd_modal_title">Verwalten – {{ selectedMemberForManage ? selectedMemberForManage.name : '' }}</div>
+                            <MemberRights v-if="selectedMemberForManage" ref="memberRights" :accountId="selectedMemberForManage.accountID" />
                             <div class="lspd_modal_buttons">
                                 <button v-if="(userFractionID === 3 && userFracRank >= 10) && selectedMemberForManage && selectedMemberForManage.id !== drivingManage.currentCharacterId" @click="openSuspendModal(selectedMemberForManage)" type="button" class="lspd_emergency_btn_suspend">Suspendieren</button>
                                 <button v-if="userFractionID === 4 && drivingManage.rank >= 10" @click="uprank(selectedMemberForManage)" type="button" class="fs_emergency_btn_rangup">Rank +</button>
@@ -318,6 +319,7 @@
 
 <script>
     import Windows from "../../windows.js"
+    import MemberRights from "./MemberRights.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
     import STREIFEN from "./STREIFEN.vue"
     import { hasTabPermission, LAPTOP_TYPES, TABS } from "../../../../../src/shared/laptop-permissions.js"
@@ -325,6 +327,7 @@
     export default Windows.register({
         name: 'DRIVING',
         components: {
+            MemberRights,
             RUNDMELDUNG,
             STREIFEN
         },

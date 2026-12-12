@@ -57,6 +57,12 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Neuer Charakter und Schönheitsklinik funktionieren wie bisher (Regler schnell ziehen, danach stimmt das Aussehen)
 - [ ] Friseur: Farbe/Frisur wählen und bezahlen – gekauft wird genau die zuletzt gewählte Auswahl
 
+## Fraktions-Einzelrechte
+- [ ] DMV-Leitung gibt Rang 1 „LKW-Führerschein“ → Rang 1 kann LKW ausstellen; Entzug → wieder abgelehnt
+- [ ] Gang-Leitung gibt Rang 3 „Aus dem Lager entnehmen“ → Entnahme klappt; ohne Recht → nicht
+- [ ] SAMD Rang 5 mit Erste-Hilfe-Recht kann den Schein ausstellen; Nicht-Leiter sehen den Block nicht
+- [ ] GOV/Army: Knopf „Rechte“ nur ab Rang 10; eigener Eintrag/gleicher Rang nicht änderbar
+
 ## Garage
 - [ ] X-Menü Einparken während der Fahrt → „muss stehen“; aus einem anderen Auto heraus → „Steig zuerst aus“; Fahrzeug weit weg → abgelehnt
 

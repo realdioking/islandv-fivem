@@ -55,6 +55,8 @@ import { registerLaptopRundmeldung } from './laptop/rundmeldung';
 import { registerLaptopEmail } from './laptop/email';
 import { registerLaptopSupport } from './laptop/support';
 import { registerSupportPlayerWindow } from './laptop/support-player';
+import { registerMemberWindow } from './laptop/members';
+import { loadMemberRights } from './fraction/member-rights';
 import { registerLaptopGifts } from './laptop/gifts';
 import { registerRedeem } from './economy/redeem';
 import { registerBoombox } from './world/boombox';
@@ -170,6 +172,7 @@ export function registerSystems(): void {
   registerLaptopEmail();
   registerLaptopSupport();
   registerSupportPlayerWindow();
+  registerMemberWindow();
   registerLaptopGifts();
   registerRedeem();
   // WRL-06
@@ -248,6 +251,7 @@ async function start(): Promise<void> {
 
   // Lader (Load/*.cs) – vor den Verbindungen, Spieler brauchen die Daten
   await loadRankRights(db);
+  log.info(`Fraktions-Einzelrechte: ${await loadMemberRights(db)} vergeben`);
   await loadAcSettings(db);
   await loadBalance(db);
   await loadItemCatalog(db);
