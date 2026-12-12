@@ -4,6 +4,7 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Radar: /abfangen erst, wenn man die Radar-Blips auf der Karte hat, und nur für dort angezeigte Kontakte; Kontrollturm bleibt.
 - Handy: Gruppenanrufe in der App „Gruppen“.
 - Handy: neue App „Gruppen“ mit Main-Admin, Admins und Mitgliedern.
 - Radar für alle in Army-Booten/-Luftfahrzeugen; `/abfangen` markiert einen Kontakt 2 min für die eigene Fraktion.

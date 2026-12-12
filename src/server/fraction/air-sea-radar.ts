@@ -21,7 +21,8 @@ import { allVehicles, vehicleByEntity } from '../vehicles/vehicle';
  * - in einem Boot oder Luftfahrzeug der Army sitzt oder
  * - in einer Radarstation steht (Kontrollturm; per /radarstation von der Administration gesetzt, weil die
  *   Turm-Position nicht im Bestand steht).
- * Abfangen (/abfangen <Fahrzeug-ID>): Fraktionsmitglieder mit Radarsicht markieren einen Kontakt; alle Mitglieder
+ * Abfangen (/abfangen <Fahrzeug-ID>): Fraktionsmitglieder, die die Radar-Blips auf der Karte haben, markieren einen
+ * dort angezeigten Kontakt; alle Mitglieder
  * ihrer Fraktion sehen ihn MARK_MS (2 min) lang, aktualisiert alle 30 s (4 Meldungen). Danach 3 min Abklingzeit
  * ab dem Befehl (je Spieler).
  * Die Kontakte werden alle RADAR_MS (30 s) neu gesendet; wer neu Sicht bekommt, erhält sie sofort, wer sie
@@ -142,10 +143,12 @@ function endMark(m: Mark): void {
 /** Kontakt für die eigene Fraktion markieren; liefert eine Fehlermeldung oder null */
 export function intercept(c: Character, vehicleId: number, now = Date.now()): string | null {
   if (c.fractionId <= 0) return 'Abfangen ist nur für Fraktionen möglich.';
-  if (!canSeeRadar(c)) return 'Du hast keine Radarsicht (Army-Boot/-Luftfahrzeug oder Kontrollturm).';
+  // Betreiber: erst wenn die Radar-Blips auf der Karte sind (Sicht geprüft und Kontakte gesendet)
+  if (!viewers.has(c.player.id) || !canSeeRadar(c)) return 'Abfangen geht erst, wenn du die Radar-Blips auf der Karte hast.';
   const wait = (markCooldown.get(c.characterId) ?? -Infinity) + MARK_COOLDOWN_MS - now;
   if (wait > 0) return `Du kannst erst in ${Math.ceil(wait / 1000)} s wieder abfangen.`;
-  if (!contact(vehicleId)) return `Kein Radarkontakt mit der ID ${vehicleId}.`;
+  const shown = (JSON.parse(snapshot) as [number][]).some((x) => x[0] === vehicleId);
+  if (!shown || !contact(vehicleId)) return `Kein Radarkontakt mit der ID ${vehicleId} auf deiner Karte.`;
   markCooldown.set(c.characterId, now);
   const m: Mark = { id: ++markSeq, fractionId: c.fractionId, vehicleId, timers: [] };
   marks.set(m.id, m);

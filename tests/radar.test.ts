@@ -152,13 +152,16 @@ describe('Army-Radar', () => {
     it('nur Fraktionen mit Radarsicht, nur echte Kontakte', () => {
       seat.set(3, 501);
       expect(RD.intercept(civ, 12)).toBe('Abfangen ist nur für Fraktionen möglich.');
-      expect(RD.intercept(army, 12)).toContain('keine Radarsicht');
+      expect(RD.intercept(army, 12)).toContain('Radar-Blips auf der Karte');
       seat.set(1, 501);
-      expect(RD.intercept(army, 14)).toBe('Kein Radarkontakt mit der ID 14.');
-      expect(RD.intercept(army, 15)).toBe('Kein Radarkontakt mit der ID 15.'); // andere Dimension
+      expect(RD.intercept(army, 12)).toContain('Radar-Blips auf der Karte'); // im Heli, aber Blips noch nicht da
+      RD.refreshRadar();
+      expect(RD.intercept(army, 14)).toBe('Kein Radarkontakt mit der ID 14 auf deiner Karte.');
+      expect(RD.intercept(army, 15)).toBe('Kein Radarkontakt mit der ID 15 auf deiner Karte.'); // andere Dimension
     });
     it('alle Fraktionsmitglieder sehen die Markierung 2 min mit 4 Aktualisierungen; 3 min Abklingzeit ab dem Befehl', () => {
       seat.set(1, 501);
+      RD.refreshRadar();
       expect(RD.intercept(army, 12, Date.now())).toBeNull();
       expect(marks(4)).toHaveLength(1); // Kollege ohne Radar sieht sie
       expect(marks(4)[0]!.slice(1)).toEqual([12, 'Dinghy', -1000, -2000, 0, 2]);
