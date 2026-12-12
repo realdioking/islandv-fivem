@@ -1,4 +1,5 @@
 import { arg } from '../../shared/validation';
+import { canSearch, openOtherInventory } from './other';
 import { playAnimation, stopAnimation } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
 import { anticheatLog, notifyTeam } from '../admin/anticheat';
@@ -164,8 +165,12 @@ export function registerInventory(): void {
     },
     { cost: 1 },
   );
+  // Port-Fehler behoben: zeigt das Inventar der durchsuchten Person (nur solange Durchsuchen erlaubt ist)
   onClient('inventory_requestData_other', [arg.int(-1)] as const, async (p, accID) => {
-    if (!tooLaggy(p)) await refreshInventory(p, false, accID);
+    if (tooLaggy(p)) return;
+    const c = characterOf(p);
+    const t = characters.get(accID);
+    if (c && canSearch(c, t)) await openOtherInventory(c, t, false);
   });
   onClient('inventory_requestData_give', [arg.int(-1)] as const, async (p, accID) => {
     if (!tooLaggy(p)) await refreshInventory(p, true, accID, true);

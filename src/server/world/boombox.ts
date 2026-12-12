@@ -19,7 +19,7 @@ import { onPressE } from '../keypress/press-e';
  * Abweichungen:
  * - BUG-98: Beim Aufheben blieb der Fortschrittsbalken stehen; Port blendet ihn aus.
  * - Der Ton lief im Bestand über einen TeamSpeak-Radiokanal (radio_requestSender/radio_setRadioName); den gibt es
- *   mit FiveM-Mumble nicht, siehe OPEN-W3. Senderwahl und Zustand bleiben serverseitig erhalten.
+ *   mit FiveM-Mumble nicht, siehe OPEN-W4. Senderwahl und Zustand bleiben serverseitig erhalten.
  */
 const log = createLogger('boombox');
 

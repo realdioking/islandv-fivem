@@ -40,6 +40,7 @@ import { initControls } from './modules/controls';
 import { initNoclip } from './modules/noclip';
 import { initCpjail } from './modules/cpjail';
 import { initWorld } from './modules/world';
+import { initVehicleOccupants } from './modules/vehicle-occupants';
 import { localPlayer } from './core/player-state';
 
 /** Einstieg des Client-Skripts. Systemmodule werden in Phase 3 welleweise ergänzt. */
@@ -61,6 +62,7 @@ initControls();
 initNoclip();
 initCpjail();
 initWorld();
+initVehicleOccupants();
 initBootstrap();
 initDeath();
 initInteraction();

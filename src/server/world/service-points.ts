@@ -1,0 +1,183 @@
+import { arg } from '../../shared/validation';
+import { surgeryPrice } from '../../shared/appearance';
+import { characterOf, type Character } from '../character/character';
+import { openSurgery } from '../character/creator';
+import { db } from '../core/db';
+import { expectCallback, onClient } from '../core/events';
+import { notify } from '../core/notify';
+import type { IvPlayer, Vec3 } from '../core/player';
+import { requestPayment } from '../economy/payment';
+import { fractionById, fractionTransaction } from '../fraction/core';
+import { onPressE } from '../keypress/press-e';
+import { findParagraph } from '../laptop/akte';
+
+/**
+ * Ja/Nein-Schalter an festen Orten – PressEEvent.cs (Schönheitsklinik 650, Strafzettel 2146, Krankenkasse 2173,
+ * Waffenschein 2178), Objects/YesNo.getData und RemoteEvent/YesNo/YesNoEvent.cs (yesNo_payPolieTicket,
+ * yesNo_payPolieTicket_paid, yesNo_acceptHealthInsurance, yesNo_cancleHealthInsurance, yesNo_buyWeaponPass,
+ * yesNo_enterClinical). Orte, Preise und Texte 1:1.
+ *
+ * Abweichungen (SEC-95):
+ * - Alle yesNo_*-Antworten nur nach einem vom Server geöffneten Dialog (expectCallback) – im Bestand jederzeit
+ *   aufrufbar (z. B. Waffenschein von überall, Krankenversicherung ohne Schalter).
+ * - yesNo_enterClinical: Preis kam als `id` vom Client zurück – jetzt serverseitig (openSurgery).
+ * - Strafzettel: Bezahlt werden genau die Akteneinträge, die beim Öffnen offen waren (Bestand: neu gelesen, sodass ein
+ *   inzwischen hinzugekommener Eintrag ohne Zahlung gelöscht werden konnte); Fortsetzung ist eine Server-Funktion
+ *   statt yesNo_payPolieTicket_paid (SEC-39).
+ * - Waffenschein: nicht während einer Lizenzsperre (Bestand prüfte licenseSperreWeapon hier nicht und hob die
+ *   Sperre so aus); bei zu wenig Bargeld eine Meldung (Bestand: still).
+ */
+export const CLINIC: Vec3 = { x: -463.47964, y: -294.8194, z: 34.91078 };
+export const TICKET_DESK: Vec3 = { x: 442.673462, y: -981.873, z: 30.6915874 };
+export const INSURANCE_DESK: Vec3 = { x: -435.76624, y: -325.96915, z: 34.91075 };
+export const WEAPON_PASS_DESK: Vec3 = { x: 442.02994, y: -979.42584, z: 30.689585 };
+export const WEAPON_PASS_PRICE = 15000;
+const TTL = 5 * 60_000;
+
+const near = (p: IvPlayer, pos: Vec3, r: number) => p.distanceTo(pos) <= r;
+
+function yesNo(p: IvPlayer, title: string, text: string, fn: string, id: number): void {
+  expectCallback(p, fn, TTL);
+  p.triggerEvent('hud_show', 'YesNo', JSON.stringify({ title, text, function: fn, id }));
+}
+
+/* ---------- Strafzettel ---------- */
+interface OpenFine {
+  id: number;
+  category: number;
+  paragraph: number;
+  price: number;
+  time: number;
+}
+/** character.loadCrime + Abgleich mit Var.paragraph (nur Einträge mit gültigem Paragraphen) */
+export async function openFines(characterId: number): Promise<OpenFine[]> {
+  const rows = await db().query('SELECT `id`, `category`, `paragraph` FROM `character_crime` WHERE `character_id` = ?', [characterId]);
+  const out: OpenFine[] = [];
+  for (const r of rows) {
+    const para = findParagraph(Number(r.category), Number(r.paragraph));
+    if (para) out.push({ id: Number(r.id), category: para.category, paragraph: para.paragraph, price: para.price, time: para.time });
+  }
+  return out;
+}
+const formatPay = (n: number) => Math.trunc(n).toLocaleString('en-US').replace(/,/g, '.');
+
+export async function pressTicketDesk(p: IvPlayer, c: Character): Promise<boolean> {
+  if (!near(p, TICKET_DESK, 2.5)) return false;
+  const fines = await openFines(c.characterId);
+  const pay = fines.filter((f) => f.time === 0).reduce((s, f) => s + f.price, 0);
+  if (pay > 0) yesNo(p, 'Ticket bezahlen', `Du hast noch offene Tickets. Preis: $${formatPay(pay)}`, 'yesNo_payPolieTicket', -1);
+  else notify(p, 'green', 'Strafzettel', 'Du hast kein offenes Bußgeld!');
+  return true;
+}
+
+/** yesNo_payPolieTicket: nur ohne Haftstrafen (Bestand: jailtime == 0), dann Zahlungsauswahl */
+export async function acceptTicket(c: Character, state: number): Promise<boolean> {
+  if (state !== 1) return false;
+  const fines = await openFines(c.characterId);
+  if (fines.some((f) => f.time !== 0)) return false;
+  const pay = fines.reduce((s, f) => s + f.price, 0);
+  if (pay <= 0) return false;
+  requestPayment(c, 'Ticket bezahlen', 'Ticket bezahlen', pay, (pc) => ticketPaid(pc, fines, pay));
+  return true;
+}
+
+/** yesNo_payPolieTicket_paid */
+export async function ticketPaid(c: Character, fines: readonly OpenFine[], pay: number): Promise<void> {
+  const lspd = fractionById(2);
+  const fib = fractionById(3);
+  if (lspd) await fractionTransaction(lspd, 'Ticket bezahlt!', pay * 0.5, c.characterId);
+  if (fib) await fractionTransaction(fib, 'Ticket bezahlt!', pay * 0.25, c.characterId);
+  for (const f of fines) {
+    if (f.time !== 0) continue;
+    await db().execute(
+      'UPDATE `character_emails` SET `paid` = 1 WHERE `character_id` = ? AND `crime_category` = ? AND `crime_paragraph` = ? AND `paid` = 0',
+      [c.characterId, f.category, f.paragraph],
+    );
+    await db().execute('DELETE FROM `character_crime` WHERE `id` = ? AND `character_id` = ?', [f.id, c.characterId]);
+  }
+  notify(c.player, 'green', 'Information', 'Du hast deine Tickets bezahlt!');
+  c.player.triggerEvent('mouse_enable');
+  c.player.triggerEvent('window_close');
+}
+
+/* ---------- Krankenkasse ---------- */
+export function pressInsuranceDesk(p: IvPlayer, c: Character): boolean {
+  if (!near(p, INSURANCE_DESK, 2)) return false;
+  if (!c.healthInsurance) yesNo(p, 'Krankenversicherung', 'Möchtest du eine Krankenversicherung abschließen? Preis: 250$ pro Gehaltsabrechnung', 'yesNo_acceptHealthInsurance', -1);
+  else yesNo(p, 'Krankenversicherung', 'Möchtest du eine Krankenversicherung kündigen?', 'yesNo_cancleHealthInsurance', -1);
+  return true;
+}
+export async function setInsurance(c: Character, want: boolean, state: number): Promise<void> {
+  const p = c.player;
+  if (state !== 1) {
+    notify(p, 'red', 'Krankenversicherung', 'Du hast das Angebot abgelehnt!');
+    return;
+  }
+  if (c.healthInsurance === want) return;
+  c.healthInsurance = want;
+  await db().execute('UPDATE `characters` SET `healthInsurance` = ? WHERE `id` = ?', [want ? 1 : 0, c.characterId]);
+  if (want) notify(p, 'green', 'Krankenversicherung', 'Du hast die Krankenversicherung abgeschlossen!');
+  else notify(p, 'green', 'Krankenversicherung', 'Du hast deine Krankenversicherung gekündigt!');
+}
+
+/* ---------- Waffenschein ---------- */
+const banned = (d: Date | null, now = new Date()) => !!d && d.getTime() > now.getTime();
+
+export function pressWeaponPassDesk(p: IvPlayer, c: Character): boolean {
+  if (!near(p, WEAPON_PASS_DESK, 2)) return false;
+  if (c.weapon) notify(p, 'red', 'Waffenschein', 'Du hast bereits einen Waffenschein!');
+  else yesNo(p, 'Waffenschein', 'Möchtest du einen Wafenschein beantragen? Kosten: 15.000$', 'yesNo_buyWeaponPass', -1);
+  return true;
+}
+export async function buyWeaponPass(c: Character, state: number): Promise<boolean> {
+  if (state !== 1 || c.weapon) return false;
+  const p = c.player;
+  if (banned(c.licenseSperreWeapon)) {
+    notify(p, 'red', 'Waffenschein', 'Du hast eine Sperre für den Waffenschein!');
+    return false;
+  }
+  if (c.moneyHand - WEAPON_PASS_PRICE < 0) {
+    notify(p, 'red', 'Waffenschein', 'Du hast nicht genug Geld dabei!');
+    return false;
+  }
+  c.handTransaction('Waffenschein', -WEAPON_PASS_PRICE);
+  const lspd = fractionById(2);
+  const fib = fractionById(3);
+  if (lspd) await fractionTransaction(lspd, 'Waffenschein', WEAPON_PASS_PRICE * 0.25, c.characterId);
+  if (fib) await fractionTransaction(fib, 'Waffenschein', WEAPON_PASS_PRICE * 0.25, c.characterId);
+  c.weapon = true;
+  await db().execute('UPDATE `characters` SET `weapon` = 1 WHERE `id` = ?', [c.characterId]);
+  notify(p, 'yellow', 'Waffenschein', 'Du hast den Waffenschein bekommen!');
+  return true;
+}
+
+/* ---------- Schönheitsklinik ---------- */
+export function pressClinic(p: IvPlayer, c: Character): boolean {
+  if (!near(p, CLINIC, 4)) return false;
+  const price = surgeryPrice(c.level);
+  if (price === 0) return true;
+  yesNo(p, 'Schönheitsklinik', `Möchtest du eine Schönheitsoperation in Anspruch nehmen? Preis: ${price}$`, 'yesNo_enterClinical', price);
+  return true;
+}
+
+export function registerServicePoints(): void {
+  onPressE('clinic', pressClinic);
+  onPressE('ticketDesk', pressTicketDesk);
+  onPressE('insuranceDesk', pressInsuranceDesk);
+  onPressE('weaponPassDesk', pressWeaponPassDesk);
+  const answer = (name: string, fn: (p: IvPlayer, c: Character, state: number) => unknown) =>
+    onClient(
+      name,
+      [arg.int(), arg.int()] as const,
+      async (p, _id, state) => {
+        const c = characterOf(p);
+        if (c) await fn(p, c, state);
+      },
+      { requireExpectation: true },
+    );
+  answer('yesNo_payPolieTicket', (_p, c, s) => acceptTicket(c, s));
+  answer('yesNo_acceptHealthInsurance', (_p, c, s) => setInsurance(c, true, s));
+  answer('yesNo_cancleHealthInsurance', (_p, c, s) => setInsurance(c, false, s));
+  answer('yesNo_buyWeaponPass', (_p, c, s) => buyWeaponPass(c, s));
+  answer('yesNo_enterClinical', (p, _c, s) => s === 1 && openSurgery(p));
+}

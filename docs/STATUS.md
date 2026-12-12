@@ -107,7 +107,7 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 
 ## Event-Abdeckung
 
-`node scripts/event-coverage.mjs` → Server-Events migriert: 38/716 (Stand Gesamtprüfung).
+`node scripts/event-coverage.mjs` zählt statisch. Maßgeblich ist der Laufzeittest `tests/server-registration.test.ts`: **716/716** – 624 Bestands-Events haben einen Handler, 92 sind mit Grund ersetzt oder waren im Bestand tot (SEC-39 Zahlungsfortsetzungen, Streifen-Präfixe, YaCA→Mumble, BUG-38, BUG-137, OPEN-E7, OPEN-W4). Der Test schlägt fehl, sobald ein Event weder Handler noch dokumentierten Ersatz hat.
 
 ## Testprotokoll
 
@@ -222,6 +222,8 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | 12.12.2026 | PLY-04: `animation-menu.test.ts` (6: Slotdaten, Slot 1/5 und Sperren, Belegen 1–9/IDs, Liste nur freigegeben + Tier-Ped, Laufstil-Whitelist/betrunken, Abbrechen), `client/anim-menu.test.ts` (N-Menü). UI-Abdeckung zur Laufzeit 483/483, Server-Events zur Laufzeit 610/716. | bestanden |
 | 12.12.2026 | PLY-04 Laufstil speichern: V013 (Spalte `characters.walkingStyle`, 54 Laufstile nur ergänzt), Speichern/Laden/Wiederherstellen nach Ausnüchtern, Ausnüchtern portiert, Animationsfenster mit dynamischen Seiten. Tests: Laufstil-Speicherung, ungültig gespeicherter Stil, Ausnüchtern, Migration 13. | bestanden |
 | – | PLY-04 im Spiel (F5 abspielen/belegen, N-Menü, Nummernblock, Laufstil bei anderen sichtbar, Laufstil nach Relog, neue Laufstile laden) | nicht ausgeführt |
+| 12.12.2026 | Restliche Server-Events: `remaining-events.test.ts` (15: Ausweise eigene/fremde, Wegwerfen gefesselt/tot/Reichweite/Funk/Rucksack, Einladen Rechte, Waffenschein Preis/Sperre, Versicherung, Strafzettel Preis/Haft/genau die offenen Einträge, Klinik, Sirene, Wegpunkt). Server-Events 716/716 (Laufzeit, mit Ersatzliste). | bestanden |
+| – | Restliche Events im Spiel (Durchsuchen zeigt fremdes Inventar, RTW/Polizeiauto einladen, Krankenhaus ausladen, Strafzettel/Waffenschein/Krankenkasse/Klinik per E, Sirene J, Wegpunkt teilen) | nicht ausgeführt |
 | 12.12.2026 | FRA-01: 9 Tests (Laden, Dienst nur nach Menü am Spind, Suspendierung/Leitstellen-Freigabe, Spezialdienst trägt aus Streifen aus, Ausrüstungsliste/Preis aus DB, Gang ohne Dienst, Lagerausbau-Kosten, Fraktionsbank, Streifen/Einsätze). Gesamtlauf, SQL-Prüfung 777. Serverstart: 13 Fraktionen, 72 Ausrüstung, 9 Basen, 20 Interaktionen, 12 Banken | 391/391, SQL 0 Fehler |
 | – | FRA-01 im Spiel (Dienst am Spind, Basis betreten, Fraktionsbank) | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |

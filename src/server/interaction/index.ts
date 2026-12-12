@@ -1,4 +1,5 @@
 import { arg, tryParseAmount } from '../../shared/validation';
+import { openOtherInventory } from '../inventory/other';
 import { playAnimation, stopAnimation } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
 import { applySkin, setClothes } from '../character/skin';
@@ -145,7 +146,7 @@ export function giveMoney(c: Character, t: Character | undefined, money: number)
 export async function searchPerson(c: Character, t: Character): Promise<void> {
   if (!(t.cuffed || t.policeCuffed || t.dead) || !near(c, t, 2)) return;
   for (const name of t.weapons.active.keys()) notify(c.player, 'brown', 'Waffe', `${name} gefunden!`, 15);
-  await openInventory(c.player, c, false, t.accountId);
+  await openOtherInventory(c, t);
 }
 export async function openGiveItem(c: Character, t: Character): Promise<void> {
   if (near(c, t, 2)) await openInventory(c.player, c, true, t.accountId, true);

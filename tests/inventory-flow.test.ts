@@ -150,7 +150,13 @@ describe('Öffnen und Aktualisieren', () => {
     await fire(1, 'inventory_requestData');
     expect(lastData(1)).toMatchObject({ trunk: true, trunkMaxWeight: 120, type: 55 });
     expect(lastData(1).trunkItems[0]).toMatchObject({ id: 2, amount: 1 });
+    // BUG-136/SEC-93: fremdes Inventar nur, solange Durchsuchen erlaubt ist (gefesselt/tot, in Reichweite)
+    const before = to(1, 'inventory_setData').length;
     await fire(1, 'inventory_requestData_other', 20);
+    expect(to(1, 'inventory_setData')).toHaveLength(before);
+    b.cuffed = true;
+    await fire(1, 'inventory_requestData_other', 20);
+    b.cuffed = false;
     expect(lastData(1)).toMatchObject({ trunk: false, trunkItems: null, trunkMaxWeight: 0, ownInventory: false, accID: 20 });
   });
 });
