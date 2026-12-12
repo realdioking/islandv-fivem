@@ -13,6 +13,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - Im Admin-Knast und Checkpoint-Prison sind Waffen und Inventar gesperrt (deine Waffen bleiben dir erhalten).
 
 ### Behoben
+- Bodyshot abgesichert: Kopfschüsse machen keinen zusätzlichen Schaden (kein Kopfschuss-Oneshot).
 - Wer in der Schönheitsklinik die Verbindung verlor, spawnte danach im Creator-Raum – jetzt am Klinik-Ausgang.
 
 ## 12.12.2026 – Neues Anti-Cheat

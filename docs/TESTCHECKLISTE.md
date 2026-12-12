@@ -17,6 +17,9 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Tankstelle: Jobfahrzeug lässt sich nicht tanken (Meldung)
 - [ ] Kartenlücken: Canyon-Fluss und Vinewood-Haus sichtbar
 
+## Kampf
+- [ ] Bodyshot: Kopfschuss mit Pistole, Gewehr und Sniper macht nicht mehr Schaden als ein Körpertreffer (kein Oneshot)
+
 ## Fraktionen
 - [ ] Fraktionslager: in der Basis mit I öffnen, einlagern, ab Rang 10 entnehmen; LSPD-Lager nur mit genug Beamten
 - [ ] GOV/Army-Laptop: Häftlingsliste

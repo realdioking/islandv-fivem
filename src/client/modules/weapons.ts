@@ -30,8 +30,16 @@ export function initWeapons(): void {
   });
   let current = 0;
   let lastAmmo = -1;
+  let bodyshotPed = 0;
   setInterval(() => {
     const ped = PlayerPedId();
+    // Bodyshot-Server (Bestand: Kopf wie Körper): GTA-Kopftreffer-Kritische für den eigenen Ped aus – zusätzlich zur
+    // serverseitigen 35-%-Regel, damit der gemeldete Trefferschaden keinen Kopfschuss-Multiplikator enthält.
+    // Neu gesetzt, sobald sich der Ped ändert (Spawn, Modellwechsel).
+    if (ped !== bodyshotPed) {
+      bodyshotPed = ped;
+      SetPedSuffersCriticalHits(ped, false);
+    }
     const weapon = GetSelectedPedWeapon(ped) | 0;
     if (weapon !== current) {
       const old = current;
