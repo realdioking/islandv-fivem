@@ -3,11 +3,12 @@ import { bindKey } from '../core/keys';
 import { callComponent, setCursor, windows } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
 import { loadAnimDict } from '../core/util';
+import { helicamActive, helicamToggleSpotlight } from './helicam';
 
 /**
  * PLY-06 – Port von IslandV-Client/module/keybind/index.js.
  * Tasten laufen über RegisterKeyMapping und lassen sich unter Einstellungen → Tastenbelegung → FiveM ändern.
- * Offen (eigene Systeme): X und N (X-Menü, PLY-05), Helicam-Zusätze an G/S/E/Leertaste (Helicam, FRA).
+ * Offen (eigene Systeme): X und N (X-Menü, PLY-05). Helicam: G hier, E (Scheinwerfer) hier, S/Leertaste in helicam.ts.
  * `isTypingInTextChat` entfällt: Der RAGE-Chat war ausgeblendet, der eigene Chat setzt `player.chat`.
  */
 
@@ -99,6 +100,7 @@ export function initKeybinds(): void {
 
   // E (beim Loslassen)
   bindKey('interact', 'Interagieren', 'E', undefined, () => {
+    if (helicamActive()) return helicamToggleSpotlight();
     player.clearAFK();
     callRemote('press_eWeste');
     if (player.dead || player.cuffed || keycooldown || player.chat) return;

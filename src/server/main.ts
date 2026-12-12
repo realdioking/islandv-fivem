@@ -60,6 +60,9 @@ import { registerLaptopArmy } from './laptop/army';
 import { registerLaptopLsmc } from './laptop/lsmc';
 import { registerLaptopDriving } from './laptop/driving';
 import { registerLaptopSpecial } from './laptop/special';
+import { registerLeitstelle } from './fraction/leitstelle';
+import { registerCivilduty } from './fraction/civilduty';
+import { registerHelicam } from './fraction/helicam';
 import { deleteStreifenByVehicle } from './fraction/streifen';
 import { onVehicleRemoved } from './vehicles/vehicle';
 import { loadStudios, registerStudios } from './appearance/studios';
@@ -151,6 +154,9 @@ async function start(): Promise<void> {
   registerLaptopLsmc();
   registerLaptopDriving();
   registerLaptopSpecial();
+  registerLeitstelle();
+  registerCivilduty();
+  registerHelicam();
   onVehicleRemoved((v) => deleteStreifenByVehicle(v.id));
   registerStudios();
 

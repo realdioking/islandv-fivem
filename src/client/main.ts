@@ -22,6 +22,8 @@ import { initFuel } from './modules/fuel';
 import { initPhone } from './modules/phone';
 import { initLaptop } from './modules/laptop';
 import { initZones } from './modules/zones';
+import { initLeitstelle } from './modules/leitstelle';
+import { initHelicam } from './modules/helicam';
 import { initDeath } from './modules/death';
 import { initAnimation } from './modules/animation';
 import { initKeybinds } from './modules/keybinds';
@@ -62,6 +64,8 @@ initFuel();
 initPhone();
 initLaptop();
 initZones();
+initLeitstelle();
+initHelicam();
 initEconomy();
 
 // RAGE-Skala 0–100 → GTA 100–200 (RAGE rechnete intern ebenso um); 0 = tot.
