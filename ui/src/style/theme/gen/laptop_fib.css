@@ -52,6 +52,7 @@ body.theme-new .fib_emergency_sub_1 {
 }
 body.theme-new .fib_emergency_btn_green {
   background: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .fib_emergency_btn_green:focus,
 body.theme-new .fib_emergency_btn_green.focus {
@@ -63,6 +64,7 @@ body.theme-new .fib_emergency_btn_green:hover {
 body.theme-new .fib_emergency_btn_red {
   background: rgba(var(--iv-danger-rgb), 0.7);
   color: rgb(var(--iv-danger-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .fib_emergency_btn_red:focus,
 body.theme-new .fib_emergency_btn_red.focus {
@@ -74,6 +76,7 @@ body.theme-new .fib_emergency_btn_red:hover {
 body.theme-new .fib_emergency_btn_rangup {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .fib_emergency_btn_rangup:focus,
 body.theme-new .fib_emergency_btn_rangup.focus {
@@ -85,6 +88,7 @@ body.theme-new .fib_emergency_btn_rangup:hover {
 body.theme-new .fib_emergency_btn_rangdown {
   background: rgba(var(--iv-danger-rgb), 0.7);
   color: rgb(var(--iv-danger-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .fib_emergency_btn_rangdown:focus,
 body.theme-new .fib_emergency_btn_rangdown.focus {
@@ -93,11 +97,18 @@ body.theme-new .fib_emergency_btn_rangdown.focus {
 body.theme-new .fib_emergency_btn_rangdown:hover {
   background: rgba(var(--iv-danger-rgb), 0.8);
 }
+body.theme-new .fib_emergency_btn_kick {
+  border-radius: 0.72vh;
+}
 body.theme-new .fib_emergency_btn_manage {
   background: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .fib_emergency_btn_manage:hover {
   background: rgba(var(--iv-success-rgb), 0.9);
+}
+body.theme-new .fib_emergency_btn_suspend {
+  border-radius: 0.72vh;
 }
 body.theme-new .fib_modal_title {
   color: rgb(var(--iv-accent-rgb));

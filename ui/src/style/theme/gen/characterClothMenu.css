@@ -1,6 +1,9 @@
 /* Generiert von scripts/gen-ui-theme.mjs aus style/characterClothMenu.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
 body.theme-new .characterClothMenu_content {
   background: rgba(var(--iv-surface-rgb), 0.9);
+  backdrop-filter: var(--iv-blur);
+  background-image: none;
+  border-radius: 0 0 1.2vh 1.2vh;
 }
 body.theme-new .characterClothMenu_title {
   background: rgb(var(--iv-accent-rgb));

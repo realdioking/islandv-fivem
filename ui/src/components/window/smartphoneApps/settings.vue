@@ -113,3 +113,4 @@ export default Windows.register({
 .sp_theme_btn { flex: 1; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.06); color: #e8eaed; border-radius: 8px; padding: 4px 0; font-size: 12px; }
 .sp_theme_btn.selected { background: #1a73e8; border-color: #1a73e8; }
 </style>
+<style scoped src="../../../style/theme/gen/components/window/smartphoneApps/settings.css"></style>

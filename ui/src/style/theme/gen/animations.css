@@ -4,9 +4,16 @@ body.theme-new .table th {
 }
 body.theme-new .anim_top {
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh 1.2vh 0 0;
 }
 body.theme-new .anim_content {
   background: rgba(var(--iv-surface-rgb), 0.9);
+  backdrop-filter: var(--iv-blur);
+  background-image: none;
+  border-radius: 0 0 1.2vh 1.2vh;
 }
 body.theme-new .anim_title {
   color: rgb(var(--iv-text-rgb));
@@ -26,6 +33,10 @@ body.theme-new .anim_sub_line_center {
 }
 body.theme-new .anim_footer {
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-top: 1px solid var(--iv-border);
+  border-radius: 0 0 1.2vh 1.2vh;
 }
 body.theme-new .anim_footer a {
   color: rgba(var(--iv-text-rgb), 0.8);
@@ -49,6 +60,7 @@ body.theme-new .anim_input {
 }
 body.theme-new .anim_pagination_btn {
   color: rgb(var(--iv-text-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .anim_pagination_btn.active {
   background: rgba(var(--iv-accent-rgb), 0.7);
@@ -60,6 +72,7 @@ body.theme-new .anim_btn-outline-primary:not(:disabled):not(.disabled).active {
 body.theme-new .anim_btn_green {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.24vh;
 }
 body.theme-new .anim_btn_green:hover {
   background: rgba(var(--iv-success-rgb), 0.8);

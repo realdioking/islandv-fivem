@@ -1,9 +1,18 @@
 /* Generiert von scripts/gen-ui-theme.mjs aus style/radio.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
 body.theme-new .radio_content {
   background: rgba(var(--iv-surface-rgb), 0.9);
+  backdrop-filter: var(--iv-blur);
+  background-image: none;
+}
+body.theme-new .radio_btn_off {
+  border-radius: 50%;
+}
+body.theme-new .radio_btn_p2t {
+  border-radius: 50%;
 }
 body.theme-new .radio_btn_on {
   background: rgba(var(--iv-success-rgb), 0.6);
+  border-radius: 50%;
 }
 body.theme-new .radio_btn_on:hover {
   background: rgba(var(--iv-success-rgb), 0.7);

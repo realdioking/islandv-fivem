@@ -1,9 +1,15 @@
 /* Generiert von scripts/gen-ui-theme.mjs aus style/yesno.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
 body.theme-new .yn_top {
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh 1.2vh 0 0;
 }
 body.theme-new .yn_content {
   background: rgba(var(--iv-surface-rgb), 0.9);
+  backdrop-filter: var(--iv-blur);
+  background-image: none;
 }
 body.theme-new .yn_title {
   color: rgb(var(--iv-text-rgb));
@@ -16,6 +22,10 @@ body.theme-new .yn_label_c {
 }
 body.theme-new .yn_footer {
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-top: 1px solid var(--iv-border);
+  border-radius: 0 0 1.2vh 1.2vh;
 }
 body.theme-new .yn_footer a {
   color: rgba(var(--iv-text-rgb), 0.8) !important;
@@ -26,6 +36,7 @@ body.theme-new .yn_footer a:hover {
 body.theme-new .yn_btn_yes {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .yn_btn_yes:hover {
   background: rgba(var(--iv-success-rgb), 0.8);
@@ -33,6 +44,7 @@ body.theme-new .yn_btn_yes:hover {
 body.theme-new .yn_btn_no {
   background: rgba(var(--iv-danger-rgb), 0.7);
   color: rgb(var(--iv-danger-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .yn_btn_no:hover {
   background: rgba(var(--iv-danger-rgb), 0.8);

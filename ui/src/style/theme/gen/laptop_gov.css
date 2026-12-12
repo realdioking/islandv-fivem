@@ -30,6 +30,7 @@ body.theme-new .gov_search_warning {
 }
 body.theme-new .gov_emergency_btn_green {
   background: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .gov_emergency_btn_green:focus,
 body.theme-new .gov_emergency_btn_green.focus {
@@ -41,6 +42,7 @@ body.theme-new .gov_emergency_btn_green:hover {
 body.theme-new .gov_emergency_btn_red {
   background: rgba(var(--iv-danger-rgb), 0.7);
   color: rgb(var(--iv-danger-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .gov_emergency_btn_red:focus,
 body.theme-new .gov_emergency_btn_red.focus {
@@ -52,6 +54,7 @@ body.theme-new .gov_emergency_btn_red:hover {
 body.theme-new .gov_emergency_btn_rangup {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .gov_emergency_btn_rangup:focus,
 body.theme-new .gov_emergency_btn_rangup.focus {
@@ -63,6 +66,7 @@ body.theme-new .gov_emergency_btn_rangup:hover {
 body.theme-new .gov_emergency_btn_rangdown {
   background: rgba(var(--iv-danger-rgb), 0.7);
   color: rgb(var(--iv-danger-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .gov_emergency_btn_rangdown:focus,
 body.theme-new .gov_emergency_btn_rangdown.focus {

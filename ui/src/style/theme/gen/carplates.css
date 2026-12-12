@@ -3,10 +3,16 @@ body.theme-new .carplates_top {
   background-color: rgb(var(--iv-accent-rgb));
   background-image: linear-gradient(to bottom, rgb(var(--iv-accent-rgb)), #6594b7);
   border-color: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh 1.2vh 0 0;
 }
 body.theme-new .carplates_content {
   background-color: rgba(var(--iv-surface-rgb), 0.9);
   border-color: rgb(var(--iv-accent-rgb));
+  backdrop-filter: var(--iv-blur);
+  background-image: none;
 }
 body.theme-new .carplates_label_c {
   color: rgb(var(--iv-text-rgb)) !important;
@@ -15,6 +21,10 @@ body.theme-new .carplates_footer {
   background-color: rgb(var(--iv-accent-rgb));
   background-image: linear-gradient(to bottom, rgb(var(--iv-accent-rgb)), #6594b7);
   border-color: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-top: 1px solid var(--iv-border);
+  border-radius: 0 0 1.2vh 1.2vh;
 }
 body.theme-new .carplates_footer a {
   color: rgba(var(--iv-text-rgb), 0.8);
@@ -24,12 +34,15 @@ body.theme-new .carplates_footer a:hover {
 }
 body.theme-new .carplates_btn {
   background-color: rgb(var(--iv-accent-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .carplates_btn_sell {
   background: rgb(var(--iv-danger-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .carplates_btn_finish {
   background: rgb(var(--iv-success-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .carplates_label_amount {
   color: rgb(var(--iv-text-rgb)) !important;

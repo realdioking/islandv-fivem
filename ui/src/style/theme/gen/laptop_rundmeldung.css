@@ -6,6 +6,7 @@ body.theme-new .rundmeldung_send_btn {
   color: rgb(var(--iv-success-rgb));
   background: rgba(var(--iv-success-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.2);
+  border-radius: 1.2vh;
 }
 body.theme-new .rundmeldung_send_btn:focus,
 body.theme-new .rundmeldung_send_btn.focus {
@@ -25,10 +26,14 @@ body.theme-new .rundmeldung_zone_btn_create {
   color: rgb(var(--iv-success-rgb));
   background: rgba(var(--iv-success-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.2);
+  border-radius: 1.2vh;
 }
 body.theme-new .rundmeldung_zone_btn_create:hover {
   background: rgba(var(--iv-success-rgb), 0.4);
 }
 body.theme-new .rundmeldung_zone_item_name {
   color: var(--notification-primary-text, rgb(var(--iv-accent-rgb)));
+}
+body.theme-new .rundmeldung_zone_btn_cancel {
+  border-radius: 1.2vh;
 }

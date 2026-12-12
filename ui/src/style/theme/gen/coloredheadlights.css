@@ -44,6 +44,7 @@ body.theme-new .ch_price {
 }
 body.theme-new .ch_btn {
   background: rgb(var(--iv-success-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new span.step {
   background: rgb(var(--iv-accent-rgb));
@@ -65,4 +66,7 @@ body.theme-new .ch_content::-webkit-scrollbar-thumb {
 }
 body.theme-new .ch_content::-webkit-scrollbar-thumb:hover {
   background-color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .ch_btn_color {
+  border-radius: 0.72vh;
 }

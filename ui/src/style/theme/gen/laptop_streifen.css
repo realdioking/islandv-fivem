@@ -3,6 +3,7 @@ body.theme-new .streifen_add_btn {
   background: rgba(var(--iv-success-rgb), 0.4);
   border: 0.15vh solid rgba(var(--iv-success-rgb), 0.6);
   color: rgb(var(--iv-success-rgb));
+  border-radius: 0.96vh;
 }
 body.theme-new .streifen_add_btn:hover {
   background: rgba(var(--iv-success-rgb), 0.6);
@@ -21,6 +22,9 @@ body.theme-new .streifen_status_indicator.streifen_status_unavailable {
   color: rgb(var(--iv-danger-rgb));
   box-shadow: 0 0 0.5vh rgba(var(--iv-danger-rgb), 0.6);
 }
+body.theme-new .streifen_btn_icon {
+  border-radius: 0.72vh;
+}
 body.theme-new .streifen_btn_icon_danger {
   background: rgba(var(--iv-danger-rgb), 0.3);
   border-color: rgba(var(--iv-danger-rgb), 0.5);
@@ -30,10 +34,14 @@ body.theme-new .streifen_btn_icon_danger:hover {
   background: rgba(var(--iv-danger-rgb), 0.5);
   border-color: rgba(var(--iv-danger-rgb), 0.8);
 }
+body.theme-new .streifen_edit_btn {
+  border-radius: 0.72vh;
+}
 body.theme-new .streifen_btn {
   background: rgba(var(--iv-success-rgb), 0.3);
   border: 0.15vh solid rgba(var(--iv-success-rgb), 0.5);
   color: rgb(var(--iv-success-rgb));
+  border-radius: 0.96vh;
 }
 body.theme-new .streifen_btn:hover {
   background: rgba(var(--iv-success-rgb), 0.5);
@@ -52,6 +60,7 @@ body.theme-new .streifen_btn_icon {
   background: rgba(var(--iv-accent-rgb), 0.3);
   border: 0.15vh solid rgba(var(--iv-accent-rgb), 0.5);
   color: rgb(var(--iv-text-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .streifen_btn_icon:hover {
   background: rgba(var(--iv-accent-rgb), 0.5);
@@ -63,6 +72,9 @@ body.theme-new .streifen_btn_icon_danger {
 }
 body.theme-new .streifen_btn_icon_danger:hover {
   background: rgba(var(--iv-danger-rgb), 0.4);
+}
+body.theme-new .streifen_status_btn {
+  border-radius: 0.96vh;
 }
 body.theme-new .streifen_status_btn_green {
   border-color: rgba(var(--iv-success-rgb), 0.5);

@@ -87,6 +87,7 @@ body.theme-new .lspd_crime_add_btn {
   color: rgb(var(--iv-danger-rgb));
   background: rgba(var(--iv-danger-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-danger-rgb), 0.2);
+  border-radius: 1.2vh;
 }
 body.theme-new .lspd_crime_add_btn:focus,
 body.theme-new .lspd_crime_add_btn.focus {
@@ -126,6 +127,7 @@ body.theme-new .lspd_emergency_btn_green {
   color: rgb(var(--iv-success-rgb));
   background: rgba(var(--iv-success-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.2);
+  border-radius: 1.2vh;
 }
 body.theme-new .lspd_emergency_btn_green:focus,
 body.theme-new .lspd_emergency_btn_green.focus {
@@ -138,6 +140,7 @@ body.theme-new .lspd_emergency_btn_red {
   color: rgb(var(--iv-danger-rgb));
   background: rgba(var(--iv-danger-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-danger-rgb), 0.2);
+  border-radius: 1.2vh;
 }
 body.theme-new .lspd_emergency_btn_red:focus,
 body.theme-new .lspd_emergency_btn_red.focus {
@@ -149,6 +152,7 @@ body.theme-new .lspd_emergency_btn_red:hover {
 body.theme-new .lspd_emergency_btn_rangup {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .lspd_emergency_btn_rangup:focus,
 body.theme-new .lspd_emergency_btn_rangup.focus {
@@ -160,6 +164,7 @@ body.theme-new .lspd_emergency_btn_rangup:hover {
 body.theme-new .lspd_emergency_btn_rangdown {
   background: rgba(var(--iv-danger-rgb), 0.7);
   color: rgb(var(--iv-danger-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .lspd_emergency_btn_rangdown:focus,
 body.theme-new .lspd_emergency_btn_rangdown.focus {
@@ -168,12 +173,16 @@ body.theme-new .lspd_emergency_btn_rangdown.focus {
 body.theme-new .lspd_emergency_btn_rangdown:hover {
   background: rgba(var(--iv-danger-rgb), 0.8);
 }
+body.theme-new .lspd_emergency_btn_kick {
+  border-radius: 0.72vh;
+}
 body.theme-new .lspd_emergency_btn_cancel:hover {
   background: rgba(var(--iv-danger-rgb), 0.8);
 }
 body.theme-new .lspd_emergency_btn_cancel {
   background: rgba(var(--iv-danger-rgb), 0.7);
   color: rgb(var(--iv-danger-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .lspd_emergency_btn_cancel:focus,
 body.theme-new .lspd_emergency_btn_cancel.focus {
@@ -193,9 +202,13 @@ body.theme-new .lspd_case_footer {
 }
 body.theme-new .lspd_emergency_btn_manage {
   background: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .lspd_emergency_btn_manage:hover {
   background: rgba(var(--iv-success-rgb), 0.9);
+}
+body.theme-new .lspd_emergency_btn_suspend {
+  border-radius: 0.72vh;
 }
 body.theme-new .lspd_modal_suspend {
   border: 1px solid rgba(var(--iv-accent-rgb), 0.6);

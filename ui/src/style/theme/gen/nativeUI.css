@@ -1,9 +1,15 @@
 /* Generiert von scripts/gen-ui-theme.mjs aus style/nativeUI.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
 body.theme-new .native_top {
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh 1.2vh 0 0;
 }
 body.theme-new .native_content {
   background: rgba(var(--iv-surface-rgb), 0.9);
+  backdrop-filter: var(--iv-blur);
+  background-image: none;
 }
 body.theme-new .native_title {
   color: rgb(var(--iv-text-rgb));
@@ -20,6 +26,10 @@ body.theme-new .native_icon {
 body.theme-new .native_footer {
   background: rgb(var(--iv-accent-rgb));
   color: rgb(var(--iv-text-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-top: 1px solid var(--iv-border);
+  border-radius: 0 0 1.2vh 1.2vh;
 }
 body.theme-new .native_row:hover {
   background: rgb(var(--iv-surface-rgb));
@@ -27,6 +37,7 @@ body.theme-new .native_row:hover {
 body.theme-new .btn-native {
   color: rgb(var(--iv-text-rgb));
   background: rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh;
 }
 body.theme-new .btn-native:focus,
 body.theme-new .btn-native.focus {

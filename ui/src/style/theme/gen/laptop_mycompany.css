@@ -29,6 +29,7 @@ body.theme-new .mycompany_emergency_btn_green {
   color: rgb(var(--iv-success-rgb));
   background: rgba(var(--iv-success-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.2);
+  border-radius: 1.2vh;
 }
 body.theme-new .mycompany_emergency_btn_green:focus,
 body.theme-new .mycompany_emergency_btn_green.focus {
@@ -41,6 +42,7 @@ body.theme-new .mycompany_emergency_btn_red {
   color: rgb(var(--iv-danger-rgb));
   background: rgba(var(--iv-danger-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-danger-rgb), 0.2);
+  border-radius: 1.2vh;
 }
 body.theme-new .mycompany_emergency_btn_red:focus,
 body.theme-new .mycompany_emergency_btn_red.focus {
@@ -51,6 +53,7 @@ body.theme-new .mycompany_emergency_btn_red:hover {
 }
 body.theme-new .mycompany_emergency_btn_manage {
   background: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .mycompany_emergency_btn_manage:hover {
   background: rgba(var(--iv-success-rgb), 0.9);
@@ -58,6 +61,7 @@ body.theme-new .mycompany_emergency_btn_manage:hover {
 body.theme-new .mycompany_emergency_btn_rangup {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .mycompany_emergency_btn_rangup:focus,
 body.theme-new .mycompany_emergency_btn_rangup.focus {
@@ -69,6 +73,7 @@ body.theme-new .mycompany_emergency_btn_rangup:hover {
 body.theme-new .mycompany_emergency_btn_rangdown {
   background: rgba(var(--iv-danger-rgb), 0.7);
   color: rgb(var(--iv-danger-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .mycompany_emergency_btn_rangdown:focus,
 body.theme-new .mycompany_emergency_btn_rangdown.focus {

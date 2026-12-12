@@ -7,9 +7,16 @@ body.theme-new .shop_title_line {
 }
 body.theme-new .shop_top {
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh 1.2vh 0 0;
 }
 body.theme-new .shop_content {
   background: rgba(var(--iv-surface-rgb), 0.9);
+  backdrop-filter: var(--iv-blur);
+  background-image: none;
+  border-radius: 0 0 1.2vh 1.2vh;
 }
 body.theme-new .shop_selected {
   background: rgb(var(--iv-accent-rgb));
@@ -28,6 +35,9 @@ body.theme-new .shop_item_info {
 }
 body.theme-new .shop_id_icon_close {
   color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .shop_btn {
+  border-radius: 1.2vh;
 }
 body.theme-new .shop_btn_cash {
   color: rgb(var(--iv-text-rgb));
@@ -56,6 +66,7 @@ body.theme-new .shop_shop_name {
 body.theme-new .shop_btn_checkout {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .shop_btn_checkout:hover {
   background: rgba(var(--iv-success-rgb), 0.8);

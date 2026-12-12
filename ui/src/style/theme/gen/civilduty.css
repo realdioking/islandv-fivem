@@ -5,12 +5,19 @@ body.theme-new .civilduty_bg {
 body.theme-new .civilduty_top {
   background: rgb(var(--iv-accent-rgb));
   color: rgb(var(--iv-text-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh 1.2vh 0 0;
 }
 body.theme-new .civilduty_input {
   color: rgb(var(--iv-text-rgb));
 }
 body.theme-new .civilduty_input::placeholder {
   color: rgba(var(--iv-text-rgb), 0.5);
+}
+body.theme-new .civilduty_btn {
+  border-radius: 0.72vh;
 }
 body.theme-new .civilduty_btn_yes {
   background: rgba(var(--iv-success-rgb), 0.7);

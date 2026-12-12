@@ -228,3 +228,4 @@ export default Components.register({
 .ammo-minigame__slider-zone { position: absolute; top: 0; bottom: 0; background: rgba(0,255,0,0.4); border-radius: 4px; }
 .ammo-minigame__slider-knob { position: absolute; top: 0; width: 8px; height: 100%; background: #fff; border-radius: 4px; transform: translateX(-50%); }
 </style>
+<style scoped src="../../style/theme/gen/components/window/AmmoMinigame.css"></style>

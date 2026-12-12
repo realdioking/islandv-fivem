@@ -7,6 +7,10 @@ body.theme-new .inv_title_line {
 }
 body.theme-new .inv_top {
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh 1.2vh 0 0;
 }
 body.theme-new .inv_top_3 {
   background: rgb(var(--iv-accent-rgb));
@@ -16,6 +20,9 @@ body.theme-new .inv_top_4 {
 }
 body.theme-new .inv_content {
   background: rgba(var(--iv-surface-rgb), 0.9);
+  backdrop-filter: var(--iv-blur);
+  background-image: none;
+  border-radius: 0 0 1.2vh 1.2vh;
 }
 body.theme-new .inv_selected {
   background: rgb(var(--iv-accent-rgb));
@@ -44,9 +51,19 @@ body.theme-new .inv_item_info {
 body.theme-new .inv_id_icon_close {
   color: rgb(var(--iv-danger-rgb));
 }
+body.theme-new .inv_btn_first {
+  border-radius: 1.2vh 0 0 1.2vh;
+}
+body.theme-new .inv_btn_round {
+  border-radius: 1.2vh;
+}
+body.theme-new .inv_btn_last {
+  border-radius: 0 1.2vh 1.2vh 0;
+}
 body.theme-new .inv_btn_catselect {
   color: rgb(var(--iv-text-rgb));
   background: rgb(var(--iv-accent-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .inv_btn_throwaway {
   background: rgba(var(--iv-accent-rgb), 0.7);
@@ -90,6 +107,7 @@ body.theme-new .inv_shop_name {
 body.theme-new .inv_btn_checkout {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .inv_btn_checkout:hover {
   background: rgba(var(--iv-success-rgb), 0.8);

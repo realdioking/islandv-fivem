@@ -61,3 +61,9 @@ body.theme-new .roulette_circle_transparent {
 body.theme-new .roulette_footer_title {
   color: rgb(var(--iv-warn-rgb));
 }
+body.theme-new .roulette_btn_plus {
+  border-radius: 1.2vh;
+}
+body.theme-new .roulette_btn_minus {
+  border-radius: 1.2vh;
+}

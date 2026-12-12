@@ -1,9 +1,15 @@
 /* Generiert von scripts/gen-ui-theme.mjs aus style/setamount.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
 body.theme-new .give_money_top {
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh 1.2vh 0 0;
 }
 body.theme-new .give_money_content {
   background: rgb(var(--iv-surface-rgb));
+  backdrop-filter: var(--iv-blur);
+  background-image: none;
 }
 body.theme-new .give_money_title {
   color: rgb(var(--iv-text-rgb));
@@ -19,6 +25,10 @@ body.theme-new .give_input {
 }
 body.theme-new .give_money_footer {
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-top: 1px solid var(--iv-border);
+  border-radius: 0 0 0 1.2vh;
 }
 body.theme-new .give_money_footer a {
   color: rgba(var(--iv-text-rgb), 0.8);
@@ -28,6 +38,10 @@ body.theme-new .give_money_footer a:hover {
 }
 body.theme-new .give_accept_footer {
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-top: 1px solid var(--iv-border);
+  border-radius: 0 0 1.2vh 0;
 }
 body.theme-new .give_accept_footer a {
   color: rgba(var(--iv-text-rgb), 0.8);

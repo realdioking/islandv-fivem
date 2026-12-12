@@ -86,6 +86,47 @@ function cssFiles(dir) {
   return out;
 }
 
+/** Familie der ersten Palettenfarbe in einem Wert (oder null) */
+function familyIn(value) {
+  for (const c of value.match(COLOR_RE) ?? []) {
+    const p = parseColor(c);
+    const fam = p && familyOf.get(p.rgb);
+    if (fam) return fam;
+  }
+  return null;
+}
+
+/** vh-Radien des Bestands (meist 0,3–0,5vh) für das neue Design vergrößern, höchstens 1,2vh */
+function roundMore(value) {
+  return value.replace(/([\d.]+)vh/g, (_, n) => `${Math.min(1.2, Math.round(Number(n) * 2.4 * 100) / 100)}vh`);
+}
+
+/**
+ * Rollen im Fensteraufbau des Bestands, erkannt am Klassennamen + Palettenfarbe:
+ * Kopf (`*_top|_head|_header` in Akzentfarbe), Fuß (`*_footer` in Akzentfarbe), Fläche (`*_content` in Flächenfarbe),
+ * Knopf (`btn` im Namen). Ergebnis: zusätzliche Deklarationen mit der neuen Form (Maße bleiben).
+ */
+function roleDecls(rule) {
+  const names = rule.selectors.map((sel) => /\.([A-Za-z0-9_-]+)\s*$/.exec(sel.trim())?.[1]);
+  if (names.some((n) => !n)) return [];
+  const decl = (prop) => rule.nodes.find((n) => n.type === 'decl' && n.prop === prop);
+  const bg = decl('background') ?? decl('background-color');
+  const fam = bg ? familyIn(bg.value) : null;
+  const radius = decl('border-radius');
+  const out = [];
+  if (names.every((n) => /_(top|head|header)$/.test(n)) && fam === 'accent') {
+    out.push('  background: rgba(var(--iv-surface-rgb), 0.98);', '  background-image: none;', '  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));');
+  } else if (names.every((n) => /_footer$/.test(n)) && fam === 'accent') {
+    out.push('  background: rgba(var(--iv-surface-rgb), 0.98);', '  background-image: none;', '  border-top: 1px solid var(--iv-border);');
+  } else if (names.every((n) => /_content$/.test(n)) && fam === 'surface') {
+    out.push('  backdrop-filter: var(--iv-blur);', '  background-image: none;');
+  } else if (!names.every((n) => /(^|[_-])btn/i.test(n))) {
+    return [];
+  }
+  if (radius) out.push(`  border-radius: ${roundMore(radius.value)};`);
+  return out;
+}
+
 /** Theme-CSS für eine alte Datei (leer = keine Palettenfarbe darin) */
 export function themeFor(source) {
   const ast = postcss.parse(source);
@@ -114,6 +155,9 @@ export function themeFor(source) {
       const v = mapValue(d.value);
       if (v) decls.push(`  ${d.prop}: ${v}${imp};`);
     });
+    // Rollen nur für Regeln mit Palettenfarbe (sonst wäre es kein Bestandsfenster-Rahmen) bzw. Knöpfe mit Radius
+    const roles = roleDecls(rule);
+    if (roles.length && (decls.length || roles.some((r) => r.includes('border-radius')))) decls.push(...roles);
     if (!decls.length) return;
     const sels = rule.selectors.map(prefix).filter(Boolean);
     if (!sels.length) return;

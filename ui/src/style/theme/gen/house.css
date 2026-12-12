@@ -1,9 +1,16 @@
 /* Generiert von scripts/gen-ui-theme.mjs aus style/house.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
 body.theme-new .house_top {
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh 1.2vh 0 0;
 }
 body.theme-new .house_content {
   background: rgba(var(--iv-surface-rgb), 0.9);
+  backdrop-filter: var(--iv-blur);
+  background-image: none;
+  border-radius: 0;
 }
 body.theme-new .house_content_conf {
   background: rgba(var(--iv-surface-rgb), 0.9);
@@ -31,6 +38,10 @@ body.theme-new .house_tiny_icon_r {
 }
 body.theme-new .house_footer {
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-top: 1px solid var(--iv-border);
+  border-radius: 0 0 1.2vh 1.2vh;
 }
 body.theme-new .house_footer a {
   color: rgba(var(--iv-text-rgb), 0.8);
@@ -41,6 +52,7 @@ body.theme-new .house_footer a:hover {
 body.theme-new .btn-house {
   color: rgb(var(--iv-text-rgb));
   background: rgb(var(--iv-accent-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .btn-house:focus,
 body.theme-new .btn-house.focus {
@@ -60,6 +72,7 @@ body.theme-new .ausbau_info {
 body.theme-new .btn-ausbau {
   color: rgb(var(--iv-text-rgb));
   background: rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh;
 }
 body.theme-new .btn-ausbau:focus,
 body.theme-new .btn-ausbau.focus {
@@ -103,9 +116,13 @@ body.theme-new .house_btn_neutral {
 body.theme-new .house_btn_neutral:hover {
   background: rgba(var(--iv-surface-rgb), 0.9);
 }
+body.theme-new .btn-settings {
+  border-radius: 0.72vh;
+}
 body.theme-new .btn-settings-save {
   background: rgb(var(--iv-success-rgb));
   border: 2px solid rgb(var(--iv-success-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .btn-settings-save:focus,
 body.theme-new .btn-settings-save.focus {
@@ -119,12 +136,14 @@ body.theme-new .btn-settings-save:hover {
 body.theme-new .house_btn_build {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .house_btn_build:hover {
   background: rgba(var(--iv-success-rgb), 0.8);
 }
 body.theme-new .house_btn_remove {
   background: rgba(var(--iv-danger-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .house_btn_remove:hover {
   background: rgba(var(--iv-danger-rgb), 0.8);

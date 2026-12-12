@@ -46,6 +46,7 @@ body.theme-new .sp_phone_msg_emojibtn {
 }
 body.theme-new .sp_phone_btn_confirm {
   background: rgb(var(--iv-success-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .sp_phone_btn_confirm:hover {
   background: rgb(var(--iv-success-rgb));

@@ -4,4 +4,8 @@ body.theme-new .paintball_bg {
 }
 body.theme-new .paintball_top {
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 0 1.2vh 0 0;
 }

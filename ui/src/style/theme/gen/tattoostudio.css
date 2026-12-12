@@ -56,6 +56,7 @@ body.theme-new .tattoostudio_price {
 }
 body.theme-new .tattoostudio_btn {
   background: rgb(var(--iv-success-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new span.step {
   background: rgb(var(--iv-accent-rgb));

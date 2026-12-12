@@ -46,6 +46,7 @@ body.theme-new .special_crime_add_btn {
   color: rgb(var(--iv-danger-rgb));
   background: rgba(var(--iv-danger-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-danger-rgb), 0.2);
+  border-radius: 1.2vh;
 }
 body.theme-new .special_crime_add_btn:focus,
 body.theme-new .special_crime_add_btn.focus {
@@ -59,6 +60,7 @@ body.theme-new .special_emergency_sub_1 {
 }
 body.theme-new .special_emergency_btn_green {
   background: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .special_emergency_btn_green:focus,
 body.theme-new .special_emergency_btn_green.focus {
@@ -70,6 +72,7 @@ body.theme-new .special_emergency_btn_green:hover {
 body.theme-new .special_emergency_btn_red {
   background: rgba(var(--iv-danger-rgb), 0.7);
   color: rgb(var(--iv-danger-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .special_emergency_btn_red:focus,
 body.theme-new .special_emergency_btn_red.focus {
@@ -81,6 +84,7 @@ body.theme-new .special_emergency_btn_red:hover {
 body.theme-new .special_emergency_btn_rangup {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .special_emergency_btn_rangup:focus,
 body.theme-new .special_emergency_btn_rangup.focus {
@@ -92,6 +96,7 @@ body.theme-new .special_emergency_btn_rangup:hover {
 body.theme-new .special_emergency_btn_rangdown {
   background: rgba(var(--iv-danger-rgb), 0.7);
   color: rgb(var(--iv-danger-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .special_emergency_btn_rangdown:focus,
 body.theme-new .special_emergency_btn_rangdown.focus {
@@ -102,6 +107,7 @@ body.theme-new .special_emergency_btn_rangdown:hover {
 }
 body.theme-new .special_emergency_btn_gtf {
   background: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .special_emergency_btn_gtf:focus,
 body.theme-new .special_emergency_btn_gtf.focus {

@@ -9,6 +9,7 @@ body.theme-new .einsatz_btn_icon {
   background: rgba(var(--iv-accent-rgb), 0.3);
   border: 0.15vh solid rgba(var(--iv-accent-rgb), 0.5);
   color: rgb(var(--iv-text-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .einsatz_btn_icon:hover {
   background: rgba(var(--iv-accent-rgb), 0.7);
@@ -53,6 +54,9 @@ body.theme-new .einsatz_member_tag {
 body.theme-new .einsatz_register_section {
   border-top: 0.1vh solid rgba(var(--iv-accent-rgb), 0.2);
 }
+body.theme-new .einsatz_btn_register {
+  border-radius: 0.72vh;
+}
 body.theme-new .einsatz_modal_content {
   border: 0.2vh solid rgba(var(--iv-accent-rgb), 0.5);
 }
@@ -85,4 +89,7 @@ body.theme-new .einsatz_checkbox_label span i {
 }
 body.theme-new .einsatz_modal_actions {
   border-top: 0.15vh solid rgba(var(--iv-accent-rgb), 0.3);
+}
+body.theme-new .einsatz_btn {
+  border-radius: 0.72vh;
 }

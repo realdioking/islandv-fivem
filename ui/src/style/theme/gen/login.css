@@ -1,6 +1,10 @@
 /* Generiert von scripts/gen-ui-theme.mjs aus style/login.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
 body.theme-new .login_top {
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh 1.2vh 0 0;
 }
 body.theme-new .login_top_text {
   color: rgb(var(--iv-text-rgb));
@@ -18,6 +22,7 @@ body.theme-new .login_reg_username {
 body.theme-new .btn-login {
   color: rgb(var(--iv-text-rgb));
   background: rgb(var(--iv-accent-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .btn-login:focus,
 body.theme-new .btn-login.focus {

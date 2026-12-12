@@ -1,6 +1,9 @@
 /* Generiert von scripts/gen-ui-theme.mjs aus style/atm.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
 body.theme-new .atm_content {
   background-color: rgb(var(--iv-surface-rgb));
+  backdrop-filter: var(--iv-blur);
+  background-image: none;
+  border-radius: 0 0 1.2vh 1.2vh;
 }
 body.theme-new .atm_button_3 {
   background: rgb(var(--iv-warn-rgb));

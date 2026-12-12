@@ -15,15 +15,20 @@ body.theme-new .cartrader_info {
 body.theme-new .cartrader_icon_close {
   color: rgb(var(--iv-danger-rgb));
 }
+body.theme-new .cartrader_btn_close {
+  border-radius: 1.2vh;
+}
 body.theme-new .cartrader_btn_green {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgb(var(--iv-success-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .cartrader_btn_green:hover {
   background: rgba(var(--iv-success-rgb), 0.8);
 }
 body.theme-new .cartrader_btn_red {
   background: rgba(var(--iv-danger-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .cartrader_btn_red:hover {
   background: rgba(var(--iv-danger-rgb), 0.8);

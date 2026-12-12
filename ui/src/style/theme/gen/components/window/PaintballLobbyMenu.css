@@ -10,6 +10,9 @@ body.theme-new .paintball_comp_sub_bar {
 }
 body.theme-new .paintball_list_header {
   background: linear-gradient(180deg, rgb(var(--iv-accent-rgb)) 0%, #455d6f 100%);
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
 }
 body.theme-new .paintball_list_item {
   border-bottom: 0.1vh solid rgba(var(--iv-text-rgb), 0.06);
@@ -46,6 +49,7 @@ body.theme-new .paintball_form_input:focus {
 body.theme-new .paintball_option_btn {
   background: rgb(var(--iv-accent-rgb));
   color: rgb(var(--iv-text-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .paintball_option_btn:hover {
   background: rgba(var(--iv-accent-rgb), 0.8);
@@ -68,6 +72,7 @@ body.theme-new .paintball_password_input:focus {
 body.theme-new .paintball_password_btn_confirm {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgba(var(--iv-success-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .paintball_password_btn_confirm:hover {
   background: rgba(var(--iv-success-rgb), 0.8);
@@ -75,6 +80,7 @@ body.theme-new .paintball_password_btn_confirm:hover {
 body.theme-new .paintball_password_btn_cancel {
   background: rgba(var(--iv-danger-rgb), 0.7);
   color: rgb(var(--iv-danger-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .paintball_password_btn_cancel:hover {
   background: rgba(var(--iv-danger-rgb), 0.8);

@@ -52,6 +52,7 @@ body.theme-new .akte_crime_add_btn {
   color: rgb(var(--iv-danger-rgb));
   background: rgba(var(--iv-danger-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-danger-rgb), 0.2);
+  border-radius: 1.2vh;
 }
 body.theme-new .akte_crime_add_btn:focus,
 body.theme-new .akte_crime_add_btn.focus {
@@ -73,6 +74,7 @@ body.theme-new .akte_emergency_btn_green {
   color: rgb(var(--iv-success-rgb));
   background: rgba(var(--iv-success-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.2);
+  border-radius: 1.2vh;
 }
 body.theme-new .akte_emergency_btn_green:focus,
 body.theme-new .akte_emergency_btn_green.focus {
@@ -85,6 +87,7 @@ body.theme-new .akte_emergency_btn_red {
   color: rgb(var(--iv-danger-rgb));
   background: rgba(var(--iv-danger-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-danger-rgb), 0.2);
+  border-radius: 1.2vh;
 }
 body.theme-new .akte_emergency_btn_red:focus,
 body.theme-new .akte_emergency_btn_red.focus {

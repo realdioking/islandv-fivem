@@ -254,3 +254,4 @@
     .grp_call_in { color: #3ddc84; font-size: 11px; font-weight: bold; }
     .grp_call_on { color: #8ab4f8; font-size: 11px; }
 </style>
+<style scoped src="../../../style/theme/gen/components/window/smartphoneApps/groups.css"></style>

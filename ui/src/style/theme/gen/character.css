@@ -48,9 +48,11 @@ body.theme-new .cc_side_value {
 }
 body.theme-new .cc_btn {
   background: rgb(var(--iv-success-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .cc_btn_red {
   background: rgb(var(--iv-danger-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new span.step {
   background: rgba(var(--iv-accent-rgb), 0.8);

@@ -2,6 +2,10 @@
 body.theme-new .charselect_top {
   background: rgb(var(--iv-accent-rgb));
   color: rgb(var(--iv-text-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh 1.2vh 0 0;
 }
 body.theme-new .charselect_title_line {
   border-bottom: 3px solid rgba(var(--iv-text-rgb), 0.2);
@@ -9,6 +13,9 @@ body.theme-new .charselect_title_line {
 body.theme-new .charselect_content {
   background-color: rgba(var(--iv-surface-rgb), 0.9);
   border-color: rgb(var(--iv-accent-rgb));
+  backdrop-filter: var(--iv-blur);
+  background-image: none;
+  border-radius: 0 0 1.2vh 1.2vh;
 }
 body.theme-new .charselect_sub {
   border-color: rgba(var(--iv-text-rgb), 0.1);
@@ -25,13 +32,19 @@ body.theme-new .charselect_label_l {
 body.theme-new .charselect_footer {
   background: rgb(var(--iv-accent-rgb));
   color: rgb(var(--iv-text-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-top: 1px solid var(--iv-border);
+  border-radius: 0 0 1.2vh 1.2vh;
 }
 body.theme-new .charselect_btn_green {
   background: rgb(var(--iv-success-rgb));
   color: rgb(var(--iv-success-rgb));
+  border-radius: 0.72vh;
 }
 body.theme-new .charselect_btn_blue {
   background: rgba(var(--iv-accent-rgb), 0.7);
+  border-radius: 0.72vh;
 }
 body.theme-new .charselect_btn_blue:hover {
   background: rgba(var(--iv-accent-rgb), 0.8);

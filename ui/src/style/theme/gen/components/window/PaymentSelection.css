@@ -6,6 +6,9 @@ body.theme-new .payment_description {
 body.theme-new .payment_selection_divider {
   background: linear-gradient(90deg, transparent, rgba(var(--iv-text-rgb), 0.15), transparent);
 }
+body.theme-new .payment_btn {
+  border-radius: 0.96vh;
+}
 body.theme-new .payment_btn_card {
   background: linear-gradient(180deg, rgb(var(--iv-accent-rgb)) 0%, #4a6d85 100%);
 }

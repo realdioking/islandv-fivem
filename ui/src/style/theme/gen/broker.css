@@ -3,6 +3,10 @@ body.theme-new .broker_top {
   background-color: rgb(var(--iv-accent-rgb));
   background-image: linear-gradient(to bottom, rgb(var(--iv-accent-rgb)), #6594b7);
   border-color: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh 1.2vh 0 0;
 }
 body.theme-new .broker_content {
   border-color: rgb(var(--iv-accent-rgb));
@@ -14,6 +18,10 @@ body.theme-new .broker_footer {
   background-color: rgb(var(--iv-accent-rgb));
   background-image: linear-gradient(to bottom, rgb(var(--iv-accent-rgb)), #6594b7);
   border-color: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-top: 1px solid var(--iv-border);
+  border-radius: 0 0 1.2vh 1.2vh;
 }
 body.theme-new .broker_footer a {
   color: rgba(var(--iv-text-rgb), 0.8);
