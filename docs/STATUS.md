@@ -57,7 +57,7 @@ Stand: 11.12.2026 (Phase 3, Welle 1 – Teil 2: AUTH-03)
 | EVT-01 | Paintball | Welle 7 | Migration geplant |  |
 | EVT-02 | Saison-/Event-Objekte & Training | Welle 7 | Migration geplant |  |
 | ADM-01 | Admin- & Teamwerkzeuge | Welle 1 | Teilweise migriert | Portiert: /ajail, /uajail, /cpjail, /ucpjail inkl. Checkpoint-Parcours, Sicherheitsbann, Login-Fortsetzung und Sekundenprüfung (`admin/jail.ts`, Client `modules/cpjail.ts`); /afreeze mit Steuerungssperre (`modules/controls.ts`); Noclip (`admin/tools.ts`, Client `modules/noclip.ts`, Standardtaste F11 statt F8 = FiveM-Konsole); Unsichtbarkeit (/spy, Noclip) wirkt jetzt im Client. Bau-/Testserver-Befehle aus `Command/Admin/*.cs` portiert (`admin/commands/build.ts`, 38 Befehle; /loc und /sf deckt der Chat ab: Zellen, Garagen, Krankenhaus, Farming, Blitzer, Tankstellen, Lager, Jobs, Navi, Peds, Shops, Autohaus, Fraktionspunkte, /setanim, /fx, /getteam, /island, /tattoo), parametrisiertes SQL, DB-Fehler werden angezeigt; weltweite Blips/Marker/Objekte/Peds über `core/world-entities.ts` + Client `modules/world.ts`. Offen: /tphouse (braucht HOUSE), /createdv und /refreshvehicles (brauchen VEH/Autohaus) und der Support-Bereich im Admin-Laptop (braucht Laptop/F3). Im Spiel noch nicht getestet. |
-| ADM-02 | Anticheat & Logging | Welle 8 | Migration geplant |  |
+| ADM-02 | Anticheat & Logging | Welle 8 | Migriert (ohne Spieltest) | `admin/anticheat.ts` (anticheat_send: Flyhack-Strikes 3/30 min → Kick, unerlaubte Waffe → Systembann, Team-Info ab Level 4, Webhook; afk_kick; Reset 30 min), Schadens-Distanzprüfung in `weapons/damage.ts` (SEC-81), Client `modules/anticheat.ts` (unerlaubte Waffen). Ratenlimit aller Events über core/events (bestand). Logging-Funktionen (log_*) liegen in core/gamelog.ts. OPEN-E4. |
 
 ## PLY-07 Befehle
 
@@ -202,6 +202,8 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | – | ECO-06 im Spiel | nicht ausgeführt |
 | 12.12.2026 | PLY-09: 7 Tests (Kanalrechte, Funk betreten/Senden/Piepton/Modus/aus, Adminfunk, F4, Tote stumm, Telefon verbindet/trennt). verify 681 grün. | bestanden |
 | – | PLY-09 im Spiel (Ton, Reichweite, Funk über Entfernung) | nicht ausgeführt |
+| 12.12.2026 | ADM-02: 5 Tests (Flyhack-Strikes/Ausnahmen/Reset, unerlaubte Waffe Bann, AFK-Kick, Distanzgrenzen, Treffer verworfen/angewendet). verify 686 grün. | bestanden |
+| – | ADM-02 im Spiel | nicht ausgeführt |
 | 12.12.2026 | FRA-01: 9 Tests (Laden, Dienst nur nach Menü am Spind, Suspendierung/Leitstellen-Freigabe, Spezialdienst trägt aus Streifen aus, Ausrüstungsliste/Preis aus DB, Gang ohne Dienst, Lagerausbau-Kosten, Fraktionsbank, Streifen/Einsätze). Gesamtlauf, SQL-Prüfung 777. Serverstart: 13 Fraktionen, 72 Ausrüstung, 9 Basen, 20 Interaktionen, 12 Banken | 391/391, SQL 0 Fehler |
 | – | FRA-01 im Spiel (Dienst am Spind, Basis betreten, Fraktionsbank) | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |

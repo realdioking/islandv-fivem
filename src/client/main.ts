@@ -13,6 +13,7 @@ import { initInventory } from './modules/inventory';
 import { initWeapons } from './modules/weapons';
 import { initAttachment } from './modules/attachment';
 import { initVoice } from './modules/voice';
+import { initAnticheat } from './modules/anticheat';
 import { initJobs } from './modules/jobs';
 import { initEconomy } from './modules/economy';
 import { initInteraction } from './modules/interaction';
@@ -75,6 +76,7 @@ initEconomy();
 initJobs();
 initAttachment();
 initVoice();
+initAnticheat();
 
 // RAGE-Skala 0–100 → GTA 100–200 (RAGE rechnete intern ebenso um); 0 = tot.
 onEvent('iv:core:setHealth', (value: number) => {

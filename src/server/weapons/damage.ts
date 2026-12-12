@@ -19,6 +19,19 @@ export const DAMAGE_MULTIPLIER = 0.35;
 const STUN_GUN = 911657153;
 const FIREWORK = 2138347493;
 const MAX_DAMAGE = 10000; // Obergrenze der Bestands-Kodierung
+/** AntiCheatValidator.MaxDamagePerHit */
+export const MAX_DAMAGE_PER_HIT = 650;
+const MELEE = new Set([0x92a27487, 0x958a4a8f, 0xf9e6aa4b, 0x84bd7bfd, 0xa2719263, 0x8bb05fd7, 0x440e4788, 0x4e875f73, 0xf9dcbf2d, 0xd8df3c3c, 0x99b507ea, 0xdd5df8d9, 0xdfe37640, 0x678b81b1, 0x19044ee0, 0xcd274149, 0x94117305, 0x3813fc08, 0x6589186a, 0xdac00025]);
+const EXPLOSIVE = new Set([0xb1ca77b1, 0xa284510b, 0x93e220bd, 0x24b17070, 0x2c3731d9, 0xab564b93, 0xba45e8b8, 0x63ab0442, 0x0781fe4a]);
+/** AntiCheatValidator.IsDistancePlausible (Nahkampf 4 m, Sprengstoff 35 m, sonst 520 m) */
+export function distancePlausible(weaponHash: number, distance: number): boolean {
+  if (!Number.isFinite(distance) || distance < 0) return false;
+  const h = weaponHash >>> 0;
+  if (MELEE.has(h)) return distance <= 4;
+  if (EXPLOSIVE.has(h)) return distance <= 35;
+  return distance <= 520;
+}
+const dist = (a: number[], b: number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
 
 export interface WeaponDamageData {
   hitGlobalId?: number;
@@ -74,7 +87,16 @@ export function handleWeaponDamage(attacker: IvPlayer, data: WeaponDamageData): 
     return true;
   }
 
-  const amount = Math.floor(Math.max(0, Math.min(MAX_DAMAGE, Number(data.weaponDamage) || 0)) * DAMAGE_MULTIPLIER);
+  // ADM-02: Distanz Angreifer → Opfer serverseitig (Bestand nur im ungenutzten dmg_outgoingDamage, BUG-38)
+  const from = GetEntityCoords(attacker.ped) as number[];
+  for (const v of victims) {
+    const d = dist(from, GetEntityCoords(v.ped) as number[]);
+    if (!distancePlausible(weapon, d)) {
+      if (ac) anticheatLog(ac, `Ungültige Schadens-Distanz: weapon=${weapon} dist=${d.toFixed(1)}`);
+      return true;
+    }
+  }
+  const amount = Math.min(MAX_DAMAGE_PER_HIT, Math.floor(Math.max(0, Math.min(MAX_DAMAGE, Number(data.weaponDamage) || 0)) * DAMAGE_MULTIPLIER));
   for (const v of victims) {
     const vc = characterOf(v);
     if (vc && ac) lastHits.set(vc.characterId, { attackerCharacterId: ac.characterId, attackerSource: attacker.id, weaponHash: weapon, at: Date.now() });

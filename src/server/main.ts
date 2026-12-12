@@ -81,6 +81,7 @@ import { registerAutoRestart } from './admin/restart';
 import { loadFishingSpots, registerFishing } from './economy/fishing';
 import { loadItemSellers, registerItemSellers } from './economy/itemseller';
 import { registerVoice } from './voice';
+import { registerAnticheat } from './admin/anticheat';
 import { loadWeed, registerWeed } from './fraction/weed';
 import { registerCamper } from './fraction/camper';
 import { loadLaboratories, registerLaboratories } from './fraction/laboratory';
@@ -205,6 +206,7 @@ async function start(): Promise<void> {
   registerFishing();
   registerItemSellers();
   registerVoice();
+  registerAnticheat();
   registerAutoRestart();
   registerWeed();
   registerCamper();
