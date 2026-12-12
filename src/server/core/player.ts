@@ -47,7 +47,16 @@ export class IvPlayer {
     return { x, y, z };
   }
   set position(p: Vec3) {
+    this.lastServerMove = Date.now();
     SetEntityCoords(this.ped, p.x, p.y, p.z, false, false, false, false);
+  }
+  /**
+   * Zeitpunkt der letzten vom Server veranlassten Ortsänderung (Teleport, Dimensionswechsel, Modellwechsel mit Ziel,
+   * Einsetzen in ein Fahrzeug). Das Anti-Cheat wertet Bewegungen kurz danach nicht als Teleport.
+   */
+  lastServerMove = 0;
+  markServerMove(): void {
+    this.lastServerMove = Date.now();
   }
   get heading(): number {
     return GetEntityHeading(this.ped);
@@ -60,6 +69,7 @@ export class IvPlayer {
     return GetPlayerRoutingBucket(this.src);
   }
   set dimension(bucket: number) {
+    this.lastServerMove = Date.now();
     SetPlayerRoutingBucket(this.src, bucket);
   }
   get armor(): number {

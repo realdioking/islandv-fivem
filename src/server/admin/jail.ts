@@ -113,7 +113,7 @@ export async function releaseFromAdminJail(target: JailTarget): Promise<void> {
 /* ---------- Checkpoint-Prison ---------- */
 
 function startCpjailClient(c: Character): void {
-  const positions = CheckpointPrison.checkpointPositions.slice(0, c.cpjailCheckpointsTotal).map((v) => [v.x, v.y, v.z]);
+  const positions = CheckpointPrison.checkpointPositions.slice(0, Math.min(c.cpjailCheckpointsTotal, CheckpointPrison.checkpointPositions.length)).map((v) => [v.x, v.y, v.z]);
   c.player.triggerEvent('cpjail_start', c.cpjailCheckpointsTotal, JSON.stringify(positions), CheckpointPrison.checkpointRadius, JAIL_DIMENSION);
 }
 
@@ -166,15 +166,33 @@ export async function releaseFromCheckpointPrison(target: JailTarget): Promise<v
   notify(t.player, 'green', 'Checkpoint Prison', 'Du wurdest aus der Checkpoint Prison entlassen!');
 }
 
+/** Phase 1b: das Anti-Cheat meldet sich hier an (vermeidet den Import-Zyklus jail ↔ anticheat) */
+let cppViolation: ((c: Character, details: string) => Promise<unknown>) | undefined;
+export function setCppViolationHandler(fn: (c: Character, details: string) => Promise<unknown>): void {
+  cppViolation = fn;
+}
+
+/** Ausbruchsicher (Phase 1b): Mittelpunkt und Radius der Strecke inkl. Startpunkt, 40 m Rand */
+const route = [CheckpointPrison.spawnPosition, ...CheckpointPrison.checkpointPositions];
+const xs = route.map((v) => v.x);
+const ys = route.map((v) => v.y);
+export const CPP_AREA = (() => {
+  const center = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+  return { center, radius: Math.max(...route.map((v) => Math.hypot(v.x - center.x, v.y - center.y))) + 40 };
+})();
+const outsideCpp = (pos: Vec3) => Math.hypot(pos.x - CPP_AREA.center.x, pos.y - CPP_AREA.center.y) > CPP_AREA.radius;
+
 export async function checkpointReached(c: Character, checkpointIndex: number): Promise<void> {
   const p = c.player;
   if (!c.cpjail) return;
   if (checkpointIndex !== c.cpjailCheckpointsDone) return;
-  const to = CheckpointPrison.checkpointPositions[checkpointIndex];
+  // Phase 1b: mehr Checkpoints als Streckenpunkte (Anti-Cheat-Strafen) = Runden; bis 8 wie im Bestand
+  const route = CheckpointPrison.checkpointPositions.slice(0, Math.min(c.cpjailCheckpointsTotal, CheckpointPrison.checkpointPositions.length));
+  const to = route[checkpointIndex % route.length];
   if (!to) return;
   // Serverseitige Positionsprüfung (Bestand vertraute dem Client – KNOWN_ISSUES SEC-24)
   if (p.dimension !== JAIL_DIMENSION || p.distanceTo(to) > CheckpointPrison.checkpointRadius + 3) return;
-  const from = c.cpjailCheckpointsDone === 0 ? CheckpointPrison.spawnPosition : CheckpointPrison.checkpointPositions[c.cpjailCheckpointsDone - 1]!;
+  const from = c.cpjailCheckpointsDone === 0 ? CheckpointPrison.spawnPosition : route[(c.cpjailCheckpointsDone - 1) % route.length]!;
   const distance = dist(from, to);
   const minSeconds = distance / CheckpointPrison.maxSpeedBetweenCheckpoints;
 
@@ -182,25 +200,14 @@ export async function checkpointReached(c: Character, checkpointIndex: number): 
     const elapsed = (Date.now() - c.cpjailLastCheckpointTime.getTime()) / 1000;
     const effectiveMin = Math.max(minSeconds * CheckpointPrison.banToleranceFactor, CheckpointPrison.minGraceSeconds);
     if (elapsed < effectiveMin) {
-      const banReason = 'Sicherheitsban - CPP';
-      await db().execute('UPDATE `account` SET `banned` = 1 WHERE `id` = ?', [c.accountId]);
-      await db().execute('UPDATE `account` SET `cpjail` = 0, `cpjailCheckpointsTotal` = 0, `cpjailCheckpointsDone` = 0, `cpjailReason` = NULL WHERE `id` = ?', [c.accountId]);
-      c.cpjail = false;
-      c.cpjailCheckpointsTotal = 0;
+      // Phase 1b (ADR-019): kein automatischer Bann mehr – Fortschritt verfällt, eindeutige Erkennung im Stufenmodell
       c.cpjailCheckpointsDone = 0;
-      c.cpjailLastCheckpointTime = null;
-      p.triggerEvent('cpjail_stop');
-      // Bestand: SendChatMessage (RAGE-Chat war ausgeblendet) – hier sichtbar als Benachrichtigung
-      notify(p, 'red', 'Bann', `Du wurdest gebannt! Grund: ${banReason}`);
-      const name = fullName(c);
-      announceAll('Administration', `${name} wurde vom System gebannt. Grund: ${banReason}`, '773f3f', 20);
-      logAdmin(
-        p,
-        'CPP-Sicherheitsban',
-        `${name} (AccID:${c.accountId}) wurde automatisch gebannt. Zu schnell zwischen Checkpoints (Elapsed:${elapsed.toFixed(1)}s, erforderlich:${effectiveMin.toFixed(1)}s, Distanz:${distance.toFixed(0)}m).`,
-        true,
-      );
-      setTimeout(() => p.kick(`Du wurdest gebannt! Grund: ${banReason}`), 2000);
+      c.cpjailLastCheckpointTime = new Date();
+      await db().execute('UPDATE `account` SET `cpjailCheckpointsDone` = 0 WHERE `id` = ?', [c.accountId]);
+      p.position = CheckpointPrison.spawnPosition;
+      p.triggerEvent('cpjail_nextCheckpoint', 0, c.cpjailCheckpointsTotal);
+      notify(p, 'red', 'Checkpoint Prison', 'Zu schnell zwischen den Checkpoints – dein Fortschritt wurde zurückgesetzt!');
+      await cppViolation?.(c, `${elapsed.toFixed(1)} s statt mindestens ${effectiveMin.toFixed(1)} s für ${distance.toFixed(0)} m`);
       return;
     }
   }
@@ -234,13 +241,14 @@ export async function jailTick(c: Character, now = new Date()): Promise<void> {
       p.dimension = 0;
       await db().execute(CLEAR_ADMIN_JAIL, [c.accountId]);
       notify(p, 'green', 'Admin Knast', 'Du bist aus dem Admin Knast entlassen worden!');
-    } else if (p.distanceTo(ADMIN_JAIL_POS) > 100) {
+    } else if (p.distanceTo(ADMIN_JAIL_POS) > 100 || p.dimension !== JAIL_DIMENSION || GetVehiclePedIsIn(p.ped, false) !== 0) {
       p.position = ADMIN_JAIL_POS;
       p.dimension = JAIL_DIMENSION;
       notify(p, 'red', 'Admin Knast', 'Du darfst das Gebiet nicht verlassen!');
     }
   }
-  if (c.cpjail && p.distanceTo(CheckpointPrison.spawnPosition) > 500) {
+  // Phase 1b: enger Bereich um die Strecke, eigene Dimension, kein Fahrzeug (Bestand: 500 m um den Start)
+  if (c.cpjail && !c.adminJail && (outsideCpp(p.position) || p.dimension !== JAIL_DIMENSION || GetVehiclePedIsIn(p.ped, false) !== 0)) {
     p.position = CheckpointPrison.spawnPosition;
     p.dimension = JAIL_DIMENSION;
     notify(p, 'red', 'Checkpoint Prison', 'Du darfst das Gebiet nicht verlassen!');

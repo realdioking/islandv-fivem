@@ -167,13 +167,31 @@ describe('Checkpoint-Prison (ADM-01)', () => {
     expect(to(2, 'cpjail_nextCheckpoint').at(-1)!.args).toEqual([1, 3]);
   });
 
-  it('zu schnell zwischen Checkpoints → Sicherheitsbann', async () => {
+  it('zu schnell zwischen Checkpoints → Fortschritt zurück + Anti-Cheat statt Bann (Phase 1b)', async () => {
+    const seen: string[] = [];
+    jail.setCppViolationHandler(async (_c, details) => void seen.push(details));
     user.cpjailLastCheckpointTime = new Date(); // gerade eben
     at(1);
     await fire(2, 'cpjail_checkpointReached', 1);
-    expect(executed.some((e) => e.sql.includes('`banned` = 1') && e.params[0] === 20)).toBe(true);
+    expect(executed.some((e) => e.sql.includes('`banned` = 1'))).toBe(false);
+    expect(user.cpjail).toBe(true);
+    expect(user.cpjailCheckpointsDone).toBe(0);
+    expect(to(2, 'cpjail_nextCheckpoint').at(-1)!.args).toEqual([0, user.cpjailCheckpointsTotal]);
+    expect(notes(2).at(-1)!.text).toBe('Zu schnell zwischen den Checkpoints – dein Fortschritt wurde zurückgesetzt!');
+    expect(seen).toHaveLength(1);
+    // für den nächsten Test: Prison beenden
+    await say(1, '/ucpjail Max Muster');
     expect(user.cpjail).toBe(false);
-    expect(to(2, 'cpjail_stop')).toHaveLength(1);
+  });
+
+  it('mehr Checkpoints als Streckenpunkte laufen als Runden (Phase 1b)', async () => {
+    await jail.sendToCheckpointPrison({ online: user, accountId: user.accountId, displayName: 'Max Muster' }, 10, 'Test');
+    user.cpjailCheckpointsDone = 8;
+    user.cpjailLastCheckpointTime = new Date(Date.now() - 600_000);
+    at(0);
+    await fire(2, 'cpjail_checkpointReached', 8);
+    expect(user.cpjailCheckpointsDone).toBe(9);
+    await say(1, '/ucpjail Max Muster');
   });
 
   it('alle Checkpoints geschafft → frei', async () => {

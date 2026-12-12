@@ -2,7 +2,7 @@ import { arg } from '../../shared/validation';
 import { canSearch, openOtherInventory } from './other';
 import { playAnimation, stopAnimation } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
-import { anticheatLog, notifyTeam } from '../admin/anticheat';
+import { anticheatLog, notifyTeam } from '../anticheat/report';
 import { hooks } from '../core/hooks';
 import { onClient } from '../core/events';
 import { logItemMove, logItemsGiven, logKeypress } from '../core/gamelog';

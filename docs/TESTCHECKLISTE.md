@@ -27,6 +27,13 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] `/createdv` und `/refreshvehicles` (Testserver, Level 7)
 - [ ] Admin-Log: jede Admin-Handlung erscheint im Log (auch für frühere Ausnahme-Accounts)
 
+## Anti-Cheat (wichtig: Fehltreffer finden)
+- [ ] Normal spielen (laufen, fahren, fliegen, Fallschirm, Boot, Zug, getragen werden, Garage, Häuser, Jumppoints, Respawn): keine „Verdacht“-Meldungen im Team
+- [ ] Admin: /tp, /goto, /gethere, /getveh mit Insassen, Noclip im Admindienst – keine Meldungen
+- [ ] Halloween-Event: Fahrzeug-Explosionen lösen nichts aus
+- [ ] /acinfo und /acpardon; /cpjail mit 1–8 Checkpoints wie gewohnt
+- [ ] Checkpoint-Prison: Bereich verlassen, ins Fahrzeug steigen, Relog – jeweils zurück am Start
+
 ## Betrieb
 - [ ] Backup alle 4 Stunden im Ordner `Backups`; nach 14 Tagen werden alte Backups ausgedünnt
 - [ ] Erster Login eines Altkontos: Passwort funktioniert, danach weiter mit demselben Passwort

@@ -112,7 +112,7 @@ export async function redeemCode(p: IvPlayer, c: Character, raw: string): Promis
     if (first !== null) {
       try {
         const veh = await spawnVehicleFromDb(db(), first, at);
-        if (veh) setTimeout(() => isConnected(p) && veh.exists() && SetPedIntoVehicle(p.ped, veh.entity, -1), 600);
+        if (veh) setTimeout(() => isConnected(p) && veh.exists() && (p.markServerMove(), SetPedIntoVehicle(p.ped, veh.entity, -1)), 600);
       } catch (e) {
         log.error('Fahrzeug spawnen', e);
       }

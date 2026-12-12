@@ -25,6 +25,12 @@ Object.assign(g, {
   GetHashKey: (s: string) => [...s.toUpperCase()].reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) | 0, 0),
   NetworkGetEntityOwner: (e: number) => e,
   Player: () => ({ state: { set: () => undefined } }),
+  RemoveAllPedWeapons: () => undefined,
+  GiveWeaponToPed: () => undefined,
+  SetCurrentPedWeapon: () => undefined,
+  SetEntityCoords: () => undefined,
+  SetPlayerRoutingBucket: () => undefined,
+  GetPlayerRoutingBucket: () => 0,
   source: 0,
 });
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
@@ -39,6 +45,7 @@ const fakeDb: Queryable = {
 };
 type Ch = import('../src/server/character/character').Character;
 let AC: typeof import('../src/server/admin/anticheat');
+let S: typeof import('../src/server/anticheat/strikes');
 let D: typeof import('../src/server/weapons/damage');
 let perm: typeof import('../src/server/core/permissions');
 let a: Ch;
@@ -56,6 +63,7 @@ beforeAll(async () => {
   const dbm = await import('../src/server/core/db');
   dbm.setDb(fakeDb as unknown as import('../src/server/core/db').Database);
   AC = await import('../src/server/admin/anticheat');
+  S = await import('../src/server/anticheat/strikes');
   D = await import('../src/server/weapons/damage');
   perm = await import('../src/server/core/permissions');
   AC.registerAnticheat();
@@ -78,42 +86,44 @@ beforeEach(() => {
   emitted.length = 0;
   executed.length = 0;
   kicked.length = 0;
-  AC.resetAnticheat();
+  S.resetStrikes();
+  a.cpjail = false;
   a.newLogin = false;
   a.exitPointUntil = 0;
   a.fracFight = false;
 });
 
-describe('anticheat_send', () => {
-  it('Flyhack: erst bei der 3. Meldung Kick, ausgenommen ExitPoint/neuer Login, Reset nach 30 Minuten', async () => {
+const acDetections = () => executed.filter((e) => e.sql.startsWith('INSERT INTO `ac_detection`')).map((e) => e.params[2]);
+
+describe('anticheat_send (Phase 1b: Stufenmodell statt Kick/Bann)', () => {
+  it('Flyhack-Meldung: ausgenommen ExitPoint/neuer Login; drei Meldungen bestätigen → Checkpoint-Prison, kein Kick', async () => {
     a.exitPointUntil = Date.now() + 5000;
     await fire('anticheat_send', 1, 'Flyhack/Teleport');
-    expect(AC.cheatCount(a)).toBe(0);
     a.exitPointUntil = 0;
     a.newLogin = true;
     await fire('anticheat_send', 1, 'Flyhack/Teleport');
-    expect(AC.cheatCount(a)).toBe(0);
+    expect(acDetections()).toEqual([]);
     a.newLogin = false;
     await fire('anticheat_send', 1, 'Flyhack/Teleport');
     await fire('anticheat_send', 1, 'Flyhack/Teleport');
-    vi.advanceTimersByTime(600);
-    expect(kicked).toHaveLength(0);
+    expect(a.cpjail).toBe(false);
     await fire('anticheat_send', 1, 'Flyhack/Teleport');
-    vi.advanceTimersByTime(600);
-    expect(kicked[0]!.reason).toContain('Flyhack/Teleport');
-    expect(executed.some((e) => e.sql.includes('log_anticheat') && String(e.params[2]).includes('Anzahl Meldungen in den letzten 30 Minuten: 3'))).toBe(true);
-    vi.advanceTimersByTime(30 * 60 * 1000);
-    expect(AC.cheatCount(a)).toBe(0);
+    expect(acDetections()).toEqual(['client', 'client', 'client']);
+    expect(a.cpjail).toBe(true);
+    expect(a.cpjailCheckpointsTotal).toBe(30);
+    vi.advanceTimersByTime(5000);
+    expect(kicked).toHaveLength(0);
+    expect(notes(1).at(-1)).toContain('Du musst 30 Checkpoints ablaufen');
   });
 
-  it('Unerlaubte Waffe: Team ab Level 4 informiert, Bann mit log_acp, Kick', async () => {
+  it('Unerlaubte Waffe: eindeutig → sofort Prison, Team informiert, kein Bann/Kick', async () => {
     await fire('anticheat_send', 1, 'Unallowed Weapon');
-    expect(notes(2)[0]).toContain('als Cheater erkannt! Grund: Unallowed Weapon');
-    await vi.advanceTimersByTimeAsync(600);
-    expect(executed.some((e) => e.sql.includes('`banned` = 1'))).toBe(true);
-    expect(executed.some((e) => e.sql.includes('log_acp'))).toBe(true);
-    expect(notes(1)).toContain('Bye Bye!');
-    expect(kicked).toHaveLength(1);
+    expect(acDetections()).toEqual(['weapon']);
+    expect(notes(2).some((t) => t.startsWith('Bestätigt:'))).toBe(true);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(executed.some((e) => e.sql.includes('`banned`') || e.sql.includes('log_acp'))).toBe(false);
+    expect(a.cpjail).toBe(true);
+    expect(kicked).toHaveLength(0);
   });
 
   it('AFK-Kick nach 1,5 s mit Log', async () => {
@@ -141,7 +151,7 @@ describe('Schadens-Distanz', () => {
     // Faust (WEAPON_UNARMED) aus 10 m
     expect(D.handleWeaponDamage(a.player, { hitGlobalId: 2, weaponType: 0xa2719263 | 0, weaponDamage: 50 })).toBe(true);
     expect(to(2, 'iv:dmg:apply')).toHaveLength(0);
-    expect(executed.some((e) => String(e.params[2]).startsWith('Ungültige Schadens-Distanz'))).toBe(true);
+    expect(acDetections()).toEqual(['damage_distance']);
     coords.set(2, [2, 0, 0]);
     D.handleWeaponDamage(a.player, { hitGlobalId: 2, weaponType: 0xa2719263 | 0, weaponDamage: 50 });
     expect(to(2, 'iv:dmg:apply')[0]!.args).toEqual([17]);

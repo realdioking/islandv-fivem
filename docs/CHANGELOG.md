@@ -3,6 +3,16 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 12.12.2026 – Neues Anti-Cheat
+
+### Neu
+- Neues Anti-Cheat, das auf dem Server prüft statt im Spiel: Teleport, Noclip, Speedhack, Godmode, zu viel Leben/Weste, Aimbot-Muster, Explosionen ohne Waffe, verbotene Waffen und Munitions-Tricks.
+- Ein einzelner Verdacht bestraft niemanden – das Team wird informiert. Erst wenn sich der Verdacht bestätigt, geht es automatisch ins Checkpoint-Prison; bei Wiederholung länger, danach Bewährung. Ercheatetes Geld wird zurückgebucht.
+
+### Angepasst
+- Keine automatischen Banns mehr: Auch verbotene Waffen, Munitions-Manipulation und zu schnelles Checkpoint-Prison führen jetzt ins Prison statt zum Bann. Banns vergibt nur noch das Team.
+- Checkpoint-Prison ist ausbruchsicher: Wer den Bereich, die Dimension verlässt oder in ein Fahrzeug steigt, steht sofort wieder am Start. Längere Strafen werden in Runden gelaufen.
+
 ## 12.12.2026 – Umzug auf FiveM abgeschlossen, erste Verbesserungen
 
 ### Neu

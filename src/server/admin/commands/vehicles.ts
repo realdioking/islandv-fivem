@@ -6,7 +6,7 @@ import { emitAll } from '../../core/events';
 import { createLogger } from '../../core/logger';
 import { notify } from '../../core/notify';
 import { adminLevel } from '../../core/permissions';
-import type { IvPlayer } from '../../core/player';
+import { players, type IvPlayer } from '../../core/player';
 import { allDealers, refreshDealerOffers } from '../../vehicles/dealer';
 import { spawnType } from '../../vehicles/model-type';
 import { allVehicles, despawnAndForget, indexEntity, vehicleByEntity, vehicleById, type IvVehicle } from '../../vehicles/vehicle';
@@ -143,6 +143,8 @@ export function registerVehicleCommands(): void {
     const v = vehicleById(id);
     if (!v || !v.exists()) return;
     const pos = p.position;
+    // Insassen werden mitversetzt – für das Anti-Cheat kein Teleport
+    for (const o of players.all()) if (GetVehiclePedIsIn(o.ped, false) === v.entity) o.markServerMove();
     SetEntityCoords(v.entity, pos.x, pos.y, pos.z, false, false, false, false);
     SetEntityHeading(v.entity, p.heading);
     notify(p, 'yellow', 'Admin', `Du hast das Fahrzeug mit der ID ${id} zu dir teleportiert!`);

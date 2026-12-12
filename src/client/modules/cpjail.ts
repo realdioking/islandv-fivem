@@ -23,8 +23,9 @@ function clearMarker(): void {
 
 function createCurrentCheckpoint(): void {
   clearMarker();
-  if (currentIndex >= positions.length || currentIndex >= totalCount) return;
-  const pos = positions[currentIndex];
+  // Phase 1b: mehr Checkpoints als Streckenpunkte = mehrere Runden (Index läuft im Kreis)
+  if (positions.length === 0 || currentIndex >= totalCount) return;
+  const pos = positions[currentIndex % positions.length];
   if (!pos) return;
   SetNewWaypoint(pos[0]!, pos[1]!);
   marker = CreateCheckpoint(1, pos[0]!, pos[1]!, pos[2]! - 1, 0, 0, 0, radius, 255, 100, 0, 80, 0);
@@ -42,7 +43,7 @@ function stop(): void {
 
 function frame(): void {
   if (!active) return;
-  const pos = positions[currentIndex];
+  const pos = positions.length ? positions[currentIndex % positions.length] : undefined;
   if (!pos || currentIndex >= totalCount) return;
   if (waitingForServer && Date.now() - lastTriggerAt > 3000) waitingForServer = false;
   if (waitingForServer) return;

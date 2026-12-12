@@ -31,14 +31,19 @@ Schwächen (werden in Phase 1c behoben, ohne Verhalten zu ändern):
 - Doku: doppelte IDs umbenannt (OPEN-W5, OPEN-E14, SEC-99), ~25 im Port erledigte Einträge markiert.
 - LSC-Laptop (BUG-03) geschlossen: LSC ist ein Business, keine Fraktion (Betreiber).
 
-### 1b Anti-Cheat (Stufenmodell, kein Auto-Bann)
-Server-seitig, weil Client-Meldungen fälschbar sind:
-- **Bewegung**: Teleport/Noclip/Speedhack aus Server-Positionsverlauf (OneSync) – erlaubte Teleports (Admin, Jumppoints, Respawn, Garage …) setzen eine Freigabe, sonst Fehltreffer. Fahrzeug- vs. Fußgeschwindigkeit, Höhe ohne Fahrzeug/Fallschirm.
-- **Kampf**: Godmode (Schaden ohne HP-Verlust), Health/Armor über Server-Stand, Waffen/Munition (vorhanden), Aimbot-Heuristik (Kopfschuss-Quote, Trefferquote über Zeit, Ziel-Snap), Schadensreichweite (vorhanden).
-- **Wirtschaft**: Geld/Items gegen Erwartung (Sprünge, negative Werte), Event-Flut (Rate-Limit pro Event).
-- **Stufen**: 1 Verdacht → `log_anticheat` + Admin-Meldung ingame + Discord. 2 Bestätigung (mehrere Treffer im Zeitfenster, verschiedene Detektoren) → automatisch Checkpoint-Prison, Dauer steigt mit Wiederholungen. 3 Bann nur manuell.
-- **Checkpoint-Prison ausbruchsicher**: eigene Dimension, Positions-/Fahrzeug-/Waffen-/Inventarsperre, Rücksetzen bei Verlassen der Zone, Fortschritt nur bei Server-Bestätigung, bleibt über Relog/Neustart bestehen.
-- **Fehlstrafen-Schutz**: Ping/Lag-Toleranz, Kulanzfenster nach Teleport/Spawn, Admin-Überprüfung jeder Auto-Strafe mit 1 Klick aufhebbar, Einspruchsvermerk.
+### 1b Anti-Cheat (Stufenmodell, kein Auto-Bann) – Teil 1 ✅ 12.12.2026
+Umgesetzt (`src/server/anticheat/`, Tests `anticheat.test.ts`, ADR-019):
+- **Bewegung** (jede Sekunde, serverseitig): Teleport zu Fuß/im Fahrzeug (Luftfahrzeuge mit höherer Grenze), Speedhack (3 Messungen in Folge, Sturz ausgenommen), Noclip (Ortsänderung ohne Eigengeschwindigkeit), Leben/Weste über Maximum, Godmode-Flag. Freigaben: Server-Teleport/Dimensionswechsel/Modellwechsel/Einsetzen ins Fahrzeug (5 s), Fahrzeug-/Dimensionswechsel zwischen zwei Messungen, angehängt (getragen/abgeführt), Admindienst, Noclip, tot, Intro/Creator.
+- **Kampf**: verbotene Waffe, Munitions-Manipulation, Treffer mit nicht besessener Waffe, unplausible Trefferdistanz, Aimbot-Muster (3 Fernziele in 2 s), Explosionen ohne passende Waffe (Halloween-Event gibt frei).
+- **Stufen**: Verdacht → `ac_detection` + `log_anticheat` + Team-Meldung (gedrosselt). Bestätigt (15-min-Fenster, Punkte leicht 1/stark 2/eindeutig 3, Schwelle 3, auf Bewährung 2) → Checkpoint-Prison 30/60/120/240 Checkpoints (Runden), Bewährung 7 Tage je Verstoß, Rückbuchung des Geldgewinns seit dem ersten Verdacht, Discord-Webhook. Bann nur manuell. Alle bisherigen Auto-Banns (verbotene Waffe, Munition, CPP zu schnell) und der Flyhack-Kick laufen jetzt über das Stufenmodell.
+- **Checkpoint-Prison ausbruchsicher**: enger Bereich um die Strecke, eigene Dimension, kein Fahrzeug – sonst sofort zurück; zu schnell = Fortschritt zurück + eindeutige Erkennung; bleibt über Relog bestehen (DB).
+- **Befehle**: `/acinfo` (Level 3+, Akte und letzte Erkennungen), `/acpardon` (Level 6+, Akte zurücksetzen, geloggt).
+
+Teil 2 (offen):
+- Waffen-/Inventarsperre im Prison; Godmode über Schaden ohne HP-Verlust; Kopfschuss-Quote.
+- Wirtschaft: Geld-/Item-Sprünge gegen Erwartung (Ratenlimit pro Event besteht bereits in `core/events.ts`).
+- Im Admin-Panel (1c): Auto-Strafe mit einem Klick aufheben, Einspruchsvermerk; Schwellen ingame einstellbar.
+- Feinabstimmung der Schwellen nach den ersten Live-Tagen (`/acinfo`, Tabelle `ac_detection`).
 
 ### 1c Admin-Abuse-Logging und Rechte
 - Jede Admin-Handlung mit Ziel, Ort, Vorher/Nachher-Wert in `log_admin` (strukturierte Spalten), Discord-Webhook `admin`. Ausnahme-Accounts (SEC-19) nur nach deiner Zustimmung entfernen.

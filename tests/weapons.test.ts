@@ -35,6 +35,8 @@ Object.assign(g, {
   GetHashKey: hashOf,
   GiveWeaponToPed: (ped: number, h: number, ammo: number) => pw(ped).set(h, (pw(ped).get(h) ?? 0) + ammo),
   SetPedAmmo: (ped: number, h: number, ammo: number) => pw(ped).set(h, ammo),
+  SetEntityCoords: () => undefined,
+  SetPlayerRoutingBucket: () => undefined,
   RemoveWeaponFromPed: (ped: number, h: number) => pw(ped).delete(h),
   RemoveAllPedWeapons: (ped: number) => pw(ped).clear(),
   SetCurrentPedWeapon: (ped: number, h: number) => selected.set(ped, h),
@@ -142,6 +144,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+const acDetections = () => executed.filter((e) => e.sql.startsWith('INSERT INTO `ac_detection`')).map((e) => e.params[2]);
+
 describe('Laden, Ausrüsten, Speichern', () => {
   it('lädt drei Sätze und rüstet den zum Dienststatus passenden aus', async () => {
     weaponRows = [
@@ -205,31 +209,33 @@ describe('Waffenwechsel (PlayerSwitchWeapon)', () => {
     expect(a.weapons.ammo('Pistol')).toBe(22);
   });
 
-  it('verbotene Waffe → Systembann; Adminlevel 7 nicht', async () => {
+  it('verbotene Waffe → Anti-Cheat (eindeutig, Checkpoint-Prison statt Bann); Adminlevel 7 nicht', async () => {
     hold(a, 'RPG');
     await fire(1, 'iv:weapon:switch', H('UNARMED'), H('RPG'), -1, 1);
-    expect(executed.find((e) => e.sql.includes('`banned` = 1'))!.params).toEqual([10]);
-    expect(executed.find((e) => e.sql.includes('log_acp'))!.params).toEqual([10, 'Unallowed Weapon']);
+    expect(acDetections()).toEqual(['weapon']);
+    expect(executed.some((e) => e.sql.includes('`banned`'))).toBe(false);
+    expect(executed.some((e) => e.sql.includes('INSERT INTO `ac_case`'))).toBe(true);
+    expect(executed.some((e) => e.sql.includes('SET `cpjail` = 1'))).toBe(true);
     executed.length = 0;
     clock += 60_000;
     vi.setSystemTime(clock);
     b.player.data.set('adminlevel', 7);
     hold(b, 'RPG');
     await fire(2, 'iv:weapon:switch', H('UNARMED'), H('RPG'), -1, 1);
-    expect(executed.some((e) => e.sql.includes('banned'))).toBe(false);
+    expect(acDetections()).toEqual([]);
   });
 
-  it('Combat MG: Beamte im Dienst ja, sonst Bann (OPEN-W1)', async () => {
+  it('Combat MG: Beamte im Dienst ja, sonst Anti-Cheat (OPEN-W1)', async () => {
     Object.assign(a, { fractionId: 2, duty: true });
     a.weapons.giveGun('Combatmg', 100, false);
     hold(a, 'COMBATMG');
     await fire(1, 'iv:weapon:switch', H('UNARMED'), H('COMBATMG'), -1, 100);
-    expect(executed.some((e) => e.sql.includes('banned'))).toBe(false);
+    expect(acDetections()).toEqual([]);
     expect(to(1, 'switch_weapon').at(-1)!.args).toEqual([true]);
     a.duty = false;
     lastWeaponReset();
     await W.checkWeapons();
-    expect(executed.some((e) => e.sql.includes('banned'))).toBe(true);
+    expect(acDetections()).toEqual(['weapon']);
   });
 
   it('gemeldeter Wechsel, den der Server nicht sieht, wird ignoriert', async () => {

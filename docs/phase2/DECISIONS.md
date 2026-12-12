@@ -123,6 +123,8 @@ Entscheidung: **nur noch scrypt** (Node-Bordmittel, keine neue Abhängigkeit, sp
 
 Ziel des Betreibers: weg von Bans, jeder soll seine Strafe absitzen/abarbeiten. Stufe 1 Verdacht → Log + Admin-Meldung; Stufe 2 mehrfach bestätigt (mehrere Treffer im Zeitfenster bzw. verschiedene Detektoren) → automatisch Checkpoint-Prison/Sozialstunden, Dauer steigt mit Wiederholung, danach Bewährung (schärfere Beobachtung) und Rückbuchung unrechtmäßig erlangter Werte; Stufe 3 Bann nur manuell. Erkennung serverseitig, weil Client-Meldungen fälschbar sind. Details: docs/phase2/ROADMAP.md Phase 1b.
 
+Umsetzung (12.12.2026): Punkte je Erkennung (leicht 1, stark 2, eindeutig 3) im 15-Minuten-Fenster; bestätigt ab 3 Punkten (Bewährung: 2), wenn eine eindeutige Erkennung oder mindestens zwei Erkennungen vorliegen – ein einzelner Messfehler reicht nie. Strafe: Checkpoint-Prison 30 · 2^(n−1) Checkpoints (max. 240; die 8-Punkte-Strecke wird in Runden gelaufen), Bewährung 7 Tage · n, Rückbuchung des Geldzuwachses seit dem ersten Verdacht (zuerst Bank, dann Bargeld). Tabellen `ac_detection` (jede Erkennung mit Position) und `ac_case` (Akte). Freigaben gegen Fehlstrafen: jede Ortsänderung durch den Server setzt `IvPlayer.lastServerMove` (5 s Kulanz). Admin-/cpjail per Befehl bleibt wie im Bestand bei 1–8 Checkpoints.
+
 ## ADR-020 · Weitere Betreiberentscheidungen Phase 2 (12.12.2026)
 
 - Geld ohne Nachkomma: bestehende Beträge einmalig kaufmännisch runden (nach Backup).

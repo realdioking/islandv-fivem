@@ -125,5 +125,6 @@ export function setAccessory(p: IvPlayer, slot: number, drawable: number, textur
  * Teleports/Gesundheit/Rüstung ungültig. `at` teleportiert nach dem Wechsel im Client.
  */
 export function setPedModel(p: IvPlayer, model: number, at?: Vec3 & { heading?: number }): void {
+  if (at) p.markServerMove();
   p.triggerEvent('iv:skin:apply', JSON.stringify(at ? { model, at } : { model }));
 }

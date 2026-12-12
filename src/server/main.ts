@@ -82,6 +82,7 @@ import { loadFishingSpots, registerFishing } from './economy/fishing';
 import { loadItemSellers, registerItemSellers } from './economy/itemseller';
 import { registerVoice } from './voice';
 import { registerAnticheat } from './admin/anticheat';
+import { registerAnticheatSystem } from './anticheat';
 import { loadCasino, registerCasino } from './economy/casino';
 import { registerBusiness } from './business';
 import { loadPaintball, registerPaintball } from './events/paintball';
@@ -194,6 +195,7 @@ export function registerSystems(): void {
   registerItemSellers();
   registerVoice();
   registerAnticheat();
+  registerAnticheatSystem();
   registerCasino();
   registerBusiness();
   registerPaintball();

@@ -429,4 +429,38 @@ const v013: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013];
+/**
+ * V014 – Anti-Cheat-Stufenmodell (Phase 1b, ADR-019): strukturierte Verdachtsfälle und Akte je Account
+ * (Anzahl bestätigter Verstöße, Bewährung). `log_anticheat` bleibt für das ACP unverändert bestehen.
+ */
+const v014: Migration = {
+  version: 14,
+  name: 'anticheat_detections_and_cases',
+  async up(ctx) {
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`ac_detection\` (
+      \`id\` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+      \`account_id\` INT NOT NULL,
+      \`character_id\` INT NOT NULL,
+      \`detector\` VARCHAR(32) NOT NULL,
+      \`severity\` VARCHAR(8) NOT NULL,
+      \`details\` VARCHAR(255) NOT NULL,
+      \`x\` DOUBLE NOT NULL DEFAULT 0,
+      \`y\` DOUBLE NOT NULL DEFAULT 0,
+      \`z\` DOUBLE NOT NULL DEFAULT 0,
+      \`confirmed\` TINYINT(1) NOT NULL DEFAULT 0,
+      \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`id\`),
+      KEY \`idx_account_time\` (\`account_id\`, \`created_at\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`ac_case\` (
+      \`account_id\` INT NOT NULL,
+      \`offences\` INT NOT NULL DEFAULT 0,
+      \`last_offence\` DATETIME NULL DEFAULT NULL,
+      \`probation_until\` DATETIME NULL DEFAULT NULL,
+      \`last_reason\` VARCHAR(255) NULL DEFAULT NULL,
+      PRIMARY KEY (\`account_id\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014];

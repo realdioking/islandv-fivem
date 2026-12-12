@@ -91,7 +91,10 @@ export async function vehicleTypeOf(model: string): Promise<number> {
 /** NAPI.Task.Run(() => player.SetIntoVehicle(vehicle, 0), 200) – RAGE-Sitz 0 = Fahrer = FiveM −1 */
 export function seatDriverLater(p: IvPlayer, entity: number, ms = 200): void {
   setTimeout(() => {
-    if (entity && DoesEntityExist(entity)) SetPedIntoVehicle(p.ped, entity, -1);
+    if (entity && DoesEntityExist(entity)) {
+      p.markServerMove();
+      SetPedIntoVehicle(p.ped, entity, -1);
+    }
   }, ms);
 }
 

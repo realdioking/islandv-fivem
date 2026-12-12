@@ -478,6 +478,7 @@ export async function startTestDrive(p: IvPlayer, c: Character, vehId: number): 
   setTimeout(() => {
     if (!testDrives.has(c.accountId) || !DoesEntityExist(veh)) return;
     p.position = TEST_DRIVE.spawn;
+    p.markServerMove();
     SetPedIntoVehicle(p.ped, veh, -1);
     p.triggerEvent('vehicleGui_changeMotor', true);
   }, 1000);

@@ -1,5 +1,6 @@
 import { arg } from '../../shared/validation';
-import { anticheatLog, notifyTeam, systemBan } from '../admin/anticheat';
+import { anticheatLog } from '../anticheat/report';
+import { detect } from '../anticheat/strikes';
 import { playAnimation } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
@@ -74,12 +75,12 @@ export async function onWeaponSwitch(c: Character, oldName: string | undefined, 
     return;
   }
   if (newName && FORBIDDEN_WEAPONS.has(newName) && !isTemporaryWeapon(c, newName) && lvl !== 8 && !(newName === 'Combatmg' && isOfficerOnDuty(c))) {
-    if (lvl !== 7) await banForWeapon(p, c, 'Unallowed Weapon');
+    if (lvl !== 7) await punishForbiddenWeapon(p, c, 'Unallowed Weapon');
     return;
   }
   // Ausnahme: per /rocket bzw. /rocketall verteiltes Feuerwerk (admin/commands/items.ts) – Bestand bannte die Empfänger
   if (newName === 'Firework' && lvl === 0 && !isTemporaryWeapon(c, newName)) {
-    await banForWeapon(p, c, 'Unallowed Weapon');
+    await punishForbiddenWeapon(p, c, 'Unallowed Weapon');
     return;
   }
   if (c.inPaintball) return;
@@ -99,20 +100,21 @@ export async function onWeaponSwitch(c: Character, oldName: string | undefined, 
   }
   void oldName; // Munition der alten Waffe kommt über iv:weapon:ammo
   if (newAmmo !== null && c.weapons.reportAmmo(newName, newAmmo) === 'cheat') {
-    const text = `${p.accountName ?? ''} als Cheater erkannt! Grund: Ammo Manipulation (${newName}: Client ${newAmmo} / DB ${c.weapons.ammo(newName)})`;
-    notifyTeam('Anti Cheat', text, { onlyToggleChat: false });
-    await systemBan(p, 'Ammo Manipulation');
+    // Phase 1b: statt Systembann eindeutige Erkennung im Stufenmodell; Munition auf den Serverstand zurück
+    SetPedAmmo(p.ped, weaponHash(newName), c.weapons.ammo(newName));
+    await detect(c, 'ammo', 'hard', `${newName}: Client ${newAmmo} / Server ${c.weapons.ammo(newName)}`);
     return;
   }
   if (!c.fracFight) SetPedAmmo(p.ped, weaponHash(newName), c.weapons.ammo(newName));
   p.triggerEvent('switch_weapon', !MELEE_WEAPONS.has(newName));
 }
 
-async function banForWeapon(p: IvPlayer, c: Character, reason: string): Promise<void> {
-  notifyTeam('Anti Cheat', `${p.accountName ?? ''} als Cheater erkannt! Grund: ${reason}`);
-  anticheatLog(c, `Verbotene Waffe: ${currentWeapon(c) ?? '?'}`);
+/** Phase 1b: verbotene Waffe → Waffen weg, eindeutige Erkennung im Stufenmodell (Bestand: Systembann) */
+async function punishForbiddenWeapon(p: IvPlayer, c: Character, reason: string): Promise<void> {
+  const weapon = currentWeapon(c) ?? '?';
   RemoveAllPedWeapons(p.ped, true);
-  await systemBan(p, reason);
+  c.weapons.selectUnarmed();
+  await detect(c, 'weapon', 'hard', `${reason}: ${weapon}`);
 }
 
 /** inventory_dropgun: Waffe in der Hand fallen lassen (geht verloren, wie im Bestand) */

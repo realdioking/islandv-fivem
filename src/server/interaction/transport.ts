@@ -62,6 +62,7 @@ export function putInRTW(c: Character, t: Character): boolean {
     notify(p, 'red', 'Einladen', 'Kein freier Platz!');
     return false;
   }
+  t.player.markServerMove();
   SetPedIntoVehicle(t.player.ped, veh, seat);
   stopAnimation(t);
   t.player.triggerEvent('player_freeze', true);
@@ -95,6 +96,7 @@ export function putInPoliceVehicle(c: Character, t: Character): boolean {
   }
   for (let seat = 1; seat <= 9; seat++) {
     if (!seatFree(veh, seat)) continue;
+    t.player.markServerMove();
     SetPedIntoVehicle(t.player.ped, veh, seat);
     break;
   }

@@ -1,3 +1,4 @@
+import { allowExplosions } from '../anticheat/combat';
 import { logAdmin } from '../admin/log';
 import { characterOf, characters, type Character } from '../character/character';
 import { rpLabel } from '../character/lookup';
@@ -78,6 +79,8 @@ function emp(): void {
     radioOff(c);
   }
   emitAll('player_setEvent', HALLOWEEN);
+  // Phase 1b: Explosionen des Events sind erlaubt (Anti-Cheat prüft sonst die Waffe)
+  allowExplosions(60_000);
   emitAll('vehicle_explosion');
   startEventTimers();
 }

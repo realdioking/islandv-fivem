@@ -1,4 +1,5 @@
-import { anticheatLog } from '../admin/anticheat';
+import { trackHit } from '../anticheat/combat';
+import { detect } from '../anticheat/strikes';
 import { characterOf, type Character } from '../character/character';
 import { players, type IvPlayer } from '../core/player';
 import { weaponName } from './hashes';
@@ -83,23 +84,29 @@ export function handleWeaponDamage(attacker: IvPlayer, data: WeaponDamageData): 
   const ac = characterOf(attacker);
   const name = weaponName(data.weaponType | 0);
   if (ac && !ac.inPaintball && name && name !== 'Unarmed' && !ac.weapons.has(name)) {
-    anticheatLog(ac, `Treffer mit nicht besessener Waffe: ${name}`);
+    void detect(ac, 'weapon_hit', 'strong', `Treffer mit ${name}, die laut Server nicht im Besitz ist`);
     return true;
   }
 
   // ADM-02: Distanz Angreifer → Opfer serverseitig (Bestand nur im ungenutzten dmg_outgoingDamage, BUG-38)
   const from = GetEntityCoords(attacker.ped) as number[];
+  const distances = new Map<IvPlayer, number>();
   for (const v of victims) {
     const d = dist(from, GetEntityCoords(v.ped) as number[]);
     if (!distancePlausible(weapon, d)) {
-      if (ac) anticheatLog(ac, `Ungültige Schadens-Distanz: weapon=${weapon} dist=${d.toFixed(1)}`);
+      if (ac) void detect(ac, 'damage_distance', 'soft', `${name ?? weapon} aus ${d.toFixed(1)} m`);
       return true;
     }
+    distances.set(v, d);
   }
   const amount = Math.min(MAX_DAMAGE_PER_HIT, Math.floor(Math.max(0, Math.min(MAX_DAMAGE, Number(data.weaponDamage) || 0)) * DAMAGE_MULTIPLIER));
   for (const v of victims) {
     const vc = characterOf(v);
-    if (vc && ac) lastHits.set(vc.characterId, { attackerCharacterId: ac.characterId, attackerSource: attacker.id, weaponHash: weapon, at: Date.now() });
+    if (vc && ac) {
+      lastHits.set(vc.characterId, { attackerCharacterId: ac.characterId, attackerSource: attacker.id, weaponHash: weapon, at: Date.now() });
+      // Phase 1b: Aimbot-Muster (mehrere Fernziele in kurzer Zeit)
+      if (!ac.aduty) trackHit(ac, vc.characterId, distances.get(v) ?? 0, EXPLOSIVE.has(weapon) || MELEE.has(weapon));
+    }
     if (amount > 0) v.triggerEvent('iv:dmg:apply', amount);
   }
   return true;

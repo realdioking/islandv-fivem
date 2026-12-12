@@ -1,4 +1,4 @@
-import { anticheatLog, notifyTeam } from '../admin/anticheat';
+import { anticheatLog, notifyTeam } from '../anticheat/report';
 import type { Character } from '../character/character';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
