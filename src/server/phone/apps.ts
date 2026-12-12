@@ -1,4 +1,5 @@
 import { skillOf, skillText } from '../economy/farming-skill';
+import { formatGermanDate } from '../../shared/datetime';
 import { arg } from '../../shared/validation';
 import { playAnimation, stopAnimation } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
@@ -275,7 +276,7 @@ export async function profileArgs(c: Character): Promise<unknown[]> {
   return [
     c.firstname ?? '',
     c.lastname ?? '',
-    c.birthDate || '-',
+    c.birthDate ? formatGermanDate(c.birthDate) : '-',
     c.phoneNumber,
     fractionName,
     c.fracRank,

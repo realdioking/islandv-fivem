@@ -24,3 +24,15 @@ export function formatGermanDateTime(d: Date): string {
 export function toDbDateTime(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
+
+/**
+ * Nur das Datum "dd.MM.yyyy" für die Anzeige (Betreiberwunsch 12.12.2026: Geburtstag in der Profil-App ohne Uhrzeit).
+ * Nimmt DB-Werte ("YYYY-MM-DD HH:MM:SS"), deutsche Werte ("dd.MM.yyyy HH:mm:ss") und Date; sonst unverändert.
+ */
+export function formatGermanDate(value: unknown): string {
+  const d = parseDbDate(value);
+  if (d) return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+  const s = String(value ?? '').trim();
+  const de = /^(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(s);
+  return de ? `${pad(Number(de[1]))}.${pad(Number(de[2]))}.${de[3]}` : s;
+}

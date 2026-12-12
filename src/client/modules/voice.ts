@@ -31,6 +31,52 @@ export function rangeOf(state: string | undefined): number {
   return RANGE[state ?? 'Normal'] ?? 8;
 }
 
+/**
+ * Sprachreichweite sichtbar machen (Betreiberwunsch 12.12.2026): Nach jedem Wechsel zeigt ein Kreis am Boden um den
+ * eigenen Charakter, wie weit man gehört wird (Radius = Reichweite). Er folgt dem Charakter und blendet nach
+ * RANGE_RING_MS aus. Der Zeichen-Tick läuft nur, solange der Kreis sichtbar ist.
+ */
+export const RANGE_RING_MS = 3000;
+const RANGE_RING_FADE_MS = 800;
+const RANGE_RING_COLOR = { r: 79, g: 140, b: 255 };
+let ringRange = 0;
+let ringUntil = 0;
+let ringTick = 0;
+let lastRange: number | null = null;
+
+/** Deckkraft des Kreises zum Zeitpunkt now (0 = vorbei); am Ende weich ausblenden */
+export function ringAlpha(now: number, until: number, max = 110): number {
+  const left = until - now;
+  if (left <= 0) return 0;
+  return Math.round(max * Math.min(1, left / RANGE_RING_FADE_MS));
+}
+
+function drawRing(): void {
+  const alpha = ringAlpha(GetGameTimer(), ringUntil);
+  if (alpha <= 0) {
+    clearTick(ringTick);
+    ringTick = 0;
+    return;
+  }
+  const [x, y, z] = GetEntityCoords(PlayerPedId(), false) as number[];
+  const d = ringRange * 2;
+  const { r, g, b } = RANGE_RING_COLOR;
+  // flacher Zylinder am Boden (Durchmesser = 2 × Reichweite) und eine kräftigere Randlinie
+  DrawMarker(1, x!, y!, z! - 0.98, 0, 0, 0, 0, 0, 0, d, d, 0.5, r, g, b, Math.round(alpha * 0.35), false, false, 2, false, null as unknown as string, null as unknown as string, false);
+  DrawMarker(25, x!, y!, z! - 0.95, 0, 0, 0, 0, 0, 0, d, d, 1, r, g, b, alpha, false, false, 2, false, null as unknown as string, null as unknown as string, false);
+}
+
+/** Kreis für die neue Reichweite zeigen (bei jedem Wechsel, nicht beim ersten Setzen nach dem Einloggen) */
+export function onRangeChanged(range: number, now: number): boolean {
+  const changed = lastRange !== null && lastRange !== range;
+  lastRange = range;
+  if (!changed) return false;
+  ringRange = range;
+  ringUntil = now + RANGE_RING_MS;
+  if (!ringTick) ringTick = setTick(drawRing);
+  return true;
+}
+
 function tick(): void {
   const me = PlayerId();
   const myId = GetPlayerServerId(me);
@@ -38,6 +84,7 @@ function tick(): void {
   const pos = GetEntityCoords(ped, false) as number[];
   const state = LocalPlayer.state;
   const range = rangeOf(state.voiceRange as string | undefined);
+  onRangeChanged(range, GetGameTimer());
   MumbleSetAudioInputDistance(range);
   MumbleSetAudioOutputDistance(40);
 

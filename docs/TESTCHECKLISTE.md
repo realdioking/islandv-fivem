@@ -45,6 +45,7 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 ### HUD und Meldungen
 - [ ] HUD oben rechts (Design Neu): Geld, Funk, Sprachreichweite, Datum/Uhrzeit, Essen/Trinken/Training mit Balken; Design Alt unverändert
 - [ ] HUD liegt hinter offenen Fenstern (z. B. Animationen)
+- [ ] Sprachreichweite wechseln (Flüstern/Normal/Schreien/Megafon): Kreis am Boden um den Charakter zeigt ca. 3 s die Reichweite (2/8/22/40 m), folgt beim Laufen, blendet weich aus; nach dem Einloggen kein Kreis
 - [ ] Benachrichtigungen: Erfolg grün, Fehler rot, Info gelb; Ankündigungen im neuen Design; Staats-Rundmeldung blau
 - [ ] `/announce Test` rot, `/announce Test blue` blau (Text ohne „blue“)
 
@@ -87,6 +88,8 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 
 ### Apps und Einstellungen
 - [ ] Anrufen (Wähltasten rund), Nachrichten (eigene Blasen blau), Kontakte, Verlauf, Notruf, Profil, Banking im Design Neu; App-Symbole als farbige Kacheln
+- [ ] Startbildschirm mit vielen Apps: lässt sich scrollen, keine Beschriftung (z. B. „Profil“) mehr über dem Rand/Home-Balken
+- [ ] Profil-App: Geburtstag nur als Datum (TT.MM.JJJJ), ohne Uhrzeit
 - [ ] Hintergrundbild wählen → Startbildschirm und Apps zeigen es; nach Relog noch gewählt; „Standard“ = Verlauf (Neu) bzw. bg1 (Alt)
 - [ ] Einstellungen → Blips: Kategorie aus/an wirkt sofort auf Karte und Minimap und bleibt nach Neuverbinden
 - [ ] Banking: 10.000 $ an andere Kontonummer → eigenes Konto −10.100 $, Empfänger +10.000 $, beide bekommen eine Meldung; Umsätze neueste oben

@@ -29,7 +29,7 @@
             </div>
 
             <div class="sp_phone_bg" v-if="window == 'homescreen'" :style="wallpaper">
-                <div class="sp_phone_content">
+                <div class="sp_phone_content sp_home_scroll">
                     <div class="spn_widget" v-if="$theme.current === 'new'">
                         <div class="spn_clock">{{ time }}</div>
                         <div class="spn_date">{{ date }}</div>
@@ -308,6 +308,20 @@ body.theme-new .sp_phone_icon_text {
     text-shadow: 0 0.1vh 0.3vh rgba(0, 0, 0, 0.6);
 }
 /* Home-Leiste statt Bild-Taste */
+/* Startbildschirm scrollbar, wenn die Apps nicht mehr passen (Betreiberwunsch 12.12.2026): endet über dem
+   Home-Balken, nichts ragt mehr über den Rand; Scrollleiste unsichtbar, unten weich ausgeblendet */
+.sp_home_scroll {
+    height: 44.6vh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+    padding-bottom: 1vh;
+}
+.sp_home_scroll::-webkit-scrollbar { display: none; }
+body.theme-new .sp_home_scroll {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2vh), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 2vh), transparent 100%);
+}
 body.theme-new .sp_home_button {
     left: 50%;
     bottom: 1.25vh;
