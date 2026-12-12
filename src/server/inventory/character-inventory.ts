@@ -25,6 +25,12 @@ export interface ExtraItemSource {
   take(itemId: number, amount: number): number;
 }
 
+/** Phase 1b Teil 2: Item-Zugänge ins Charakterinventar (Anti-Cheat Wirtschaft meldet sich hier an, ohne Import-Zyklus) */
+export const itemGainListeners = new Set<(player: IvPlayer, itemId: number, amount: number) => void>();
+function gained(player: IvPlayer, itemId: number, amount: number): void {
+  for (const l of itemGainListeners) l(player, itemId, amount);
+}
+
 export class CharacterInventory {
   readonly items: PersistentBag;
   readonly backpackItems: PersistentBag;
@@ -150,9 +156,11 @@ export class CharacterInventory {
   addItem(itemId: number, amount = 1): void {
     if (!this.canPossessItemInMain(itemId, amount)) return;
     this.items.add(itemId, amount);
+    gained(this.player, itemId, amount);
   }
   addBackpackItem(itemId: number, amount: number): void {
     this.backpackItems.add(itemId, amount);
+    gained(this.player, itemId, amount);
   }
   /** Ins Hauptinventar, sonst in den Rucksack – nur wenn es passt. Liefert, wo es gelandet ist. */
   addItemSelfSelect(itemId: number, amount: number): 'main' | 'backpack' | null {
@@ -160,10 +168,12 @@ export class CharacterInventory {
     if (!item || !this.canPossessItemInMain(itemId, amount)) return null;
     if (this.getInventoryWeight() + item.weight * amount <= this.getMaxInventoryWeight()) {
       this.items.add(itemId, amount);
+      gained(this.player, itemId, amount);
       return 'main';
     }
     if (this.hasBackpack() && this.getBackpackWeight() + item.weight * amount <= this.getBackPackSize()) {
       this.backpackItems.add(itemId, amount);
+      gained(this.player, itemId, amount);
       return 'backpack';
     }
     return null;

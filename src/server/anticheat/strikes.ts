@@ -20,9 +20,11 @@ import { notify } from '../core/notify';
  */
 const log = createLogger('anticheat:strikes');
 
-export type Severity = 'soft' | 'strong' | 'hard';
-const WEIGHT: Record<Severity, number> = { soft: 1, strong: 2, hard: 3 };
+/** info = nur Hinweis ans Team (z. B. Wirtschaftssprung): wird gespeichert, zählt aber nie zur Bestätigung */
+export type Severity = 'info' | 'soft' | 'strong' | 'hard';
+const WEIGHT: Record<Severity, number> = { info: 0, soft: 1, strong: 2, hard: 3 };
 
+/** Schwellen; die mit * sind per /acset ingame einstellbar (anticheat/settings.ts, Tabelle ac_settings) */
 export const AC_RULES = {
   windowMs: 15 * 60_000,
   confirmScore: 3,
@@ -31,7 +33,7 @@ export const AC_RULES = {
   maxCheckpoints: 240,
   probationDaysPerOffence: 7,
   notifyCooldownMs: 30_000,
-} as const;
+};
 
 /** Anzeigenamen der Prüfungen (Meldungen, Logs, /acinfo) */
 export const DETECTOR_LABEL: Record<string, string> = {
@@ -47,6 +49,10 @@ export const DETECTOR_LABEL: Record<string, string> = {
   aimbot: 'Aimbot-Muster',
   explosion: 'Explosion ohne passende Waffe',
   cpp_speed: 'Checkpoint-Prison zu schnell',
+  godmode_damage: 'Godmode (Treffer ohne Lebensverlust)',
+  headshot_ratio: 'Auffällige Kopfschuss-Quote',
+  economy_money: 'Geldsprung',
+  economy_items: 'Item-Sprung',
   client: 'Client-Meldung',
 };
 const label = (d: string) => DETECTOR_LABEL[d] ?? d;
@@ -121,6 +127,15 @@ export async function detect(c: Character, detector: string, severity: Severity,
     ])
     .catch((e) => log.error('ac_detection konnte nicht gespeichert werden', e));
   anticheatLog(c, `Verdacht ${label(detector)} (${severity}): ${text}`);
+  if (severity === 'info') {
+    const key = `${c.accountId}:${detector}`;
+    const last = lastNotify.get(key);
+    if (last === undefined || now - last >= AC_RULES.notifyCooldownMs) {
+      lastNotify.set(key, now);
+      notifyTeam('Anti-Cheat', `Hinweis: ${c.fullName} (Acc ${c.accountId}) – ${label(detector)}: ${text}`, { onlyToggleChat: false, color: 'yellow' });
+    }
+    return false;
+  }
 
   let w = windows.get(c.accountId);
   if (!w) {
@@ -174,7 +189,8 @@ async function sanction(c: Character, k: AcCase, w: Window, now: number): Promis
     log.error('ac_case konnte nicht gespeichert werden', e);
   }
 
-  // Rückbuchung: was seit dem ersten Verdacht dazugekommen ist (zuerst Bank, dann Bargeld)
+  // Rückbuchung: was seit dem ersten Verdacht dazugekommen ist (zuerst Bank, dann Bargeld). Betrag wird gemerkt,
+  // damit „Strafe aufheben“ (/acrelease) ihn erstatten kann.
   const gained = Math.max(0, Math.round(money(c) - w.moneySnapshot));
   let refunded = 0;
   if (gained > 0) {
@@ -184,6 +200,9 @@ async function sanction(c: Character, k: AcCase, w: Window, now: number): Promis
     if (fromHand > 0) c.handTransaction('Anti-Cheat Rückbuchung', -fromHand);
     refunded = fromBank + fromHand;
   }
+  db()
+    .execute('UPDATE `ac_case` SET `last_refund` = ?, `last_character_id` = ? WHERE `account_id` = ?', [refunded, c.characterId, c.accountId])
+    .catch((e) => log.error('Rückbuchung konnte nicht vermerkt werden', e));
 
   await sendToCheckpointPrison({ online: c, accountId: c.accountId, displayName: fullName(c) }, checkpoints, reason);
   const until = probationUntil.toLocaleDateString('de-DE');
@@ -205,6 +224,46 @@ export async function pardon(accountId: number): Promise<void> {
   await db().execute('UPDATE `ac_case` SET `offences` = 0, `probation_until` = NULL WHERE `account_id` = ?', [accountId]);
   cases.delete(accountId);
   windows.delete(accountId);
+}
+
+export interface ReleaseResult {
+  refunded: number;
+  offences: number;
+}
+
+/**
+ * Teil 2 – Auto-Strafe mit einem Befehl aufheben (Fehlerkennung): letzter Verstoß wird abgezogen, Bewährung endet,
+ * die Rückbuchung wird auf das Bankkonto des damaligen Charakters erstattet, die Erkennungen seit der letzten Strafe
+ * gelten nicht mehr als bestätigt. Das Checkpoint-Prison beendet der Aufrufer. Liefert null, wenn es keine Strafe gibt.
+ */
+export async function releaseLastSanction(accountId: number, online: Character | undefined): Promise<ReleaseResult | null> {
+  const rows = await db().query<{ offences: number; last_refund: number; last_character_id: number | null; last_offence: Date | string | null }>(
+    'SELECT `offences`, `last_refund`, `last_character_id`, `last_offence` FROM `ac_case` WHERE `account_id` = ?',
+    [accountId],
+  );
+  const r = rows[0];
+  if (!r || Number(r.offences) <= 0) return null;
+  const offences = Number(r.offences) - 1;
+  const refund = Math.max(0, Math.round(Number(r.last_refund) || 0));
+  await db().transaction(async (tx) => {
+    await tx.execute('UPDATE `ac_case` SET `offences` = ?, `probation_until` = NULL, `last_refund` = 0 WHERE `account_id` = ?', [offences, accountId]);
+    if (r.last_offence) await tx.execute('UPDATE `ac_detection` SET `confirmed` = 0 WHERE `account_id` = ? AND `confirmed` = 1 AND `created_at` >= ?', [accountId, new Date(new Date(r.last_offence).getTime() - AC_RULES.windowMs)]);
+    if (refund > 0 && r.last_character_id && !(online && online.characterId === Number(r.last_character_id))) {
+      await tx.execute('UPDATE `characters` SET `moneyBank` = `moneyBank` + ? WHERE `id` = ? AND `account_id` = ?', [refund, Number(r.last_character_id), accountId]);
+    }
+  });
+  if (refund > 0 && online && online.characterId === Number(r.last_character_id)) online.bankTransaction('Anti-Cheat Erstattung', refund);
+  cases.delete(accountId);
+  windows.delete(accountId);
+  return { refunded: refund, offences };
+}
+
+/** Teil 2 – Einspruch/Vermerk zur Akte (leer = löschen) */
+export async function setCaseNote(accountId: number, note: string): Promise<void> {
+  await db().execute(
+    'INSERT INTO `ac_case` (`account_id`, `offences`, `note`) VALUES (?, 0, ?) ON DUPLICATE KEY UPDATE `note` = VALUES(`note`)',
+    [accountId, note.trim() === '' ? null : note.trim().slice(0, 512)],
+  );
 }
 
 /** Beim Verlassen: Zwischenspeicher aufräumen (das Fenster verfällt – Erkennungen stehen in der DB) */

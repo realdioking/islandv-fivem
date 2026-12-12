@@ -42,7 +42,7 @@ Object.assign(g, {
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let caseRow: Row | null = null;
 let detectionRows: Row[] = [];
-const fakeDb: Queryable = {
+const fakeDb = {
   async query<T extends Row = Row>(sql: string): Promise<T[]> {
     if (sql.includes('FROM `ac_case`')) return (caseRow ? [caseRow] : []) as T[];
     if (sql.includes('FROM `ac_detection`')) return detectionRows as T[];
@@ -52,7 +52,10 @@ const fakeDb: Queryable = {
     executed.push({ sql, params });
     return { affectedRows: 1, insertId: 0 };
   },
-};
+  async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
+    return fn(fakeDb);
+  },
+} as Queryable;
 type Ch = import('../src/server/character/character').Character;
 let S: typeof import('../src/server/anticheat/strikes');
 let M: typeof import('../src/server/anticheat/movement');
@@ -271,5 +274,101 @@ describe('Befehle', () => {
     await run('/acpardon Max Test', adm);
     expect(executed.some((e) => e.sql.startsWith('UPDATE `ac_case` SET `offences` = 0') && e.params[0] === 10)).toBe(true);
     expect(notes(2).at(-1)).toContain('wurde zurückgesetzt');
+  });
+});
+
+describe('Teil 2 – Godmode, Kopfschuss-Quote, Wirtschaft, Werkzeuge', () => {
+  it('Godmode: mehrere Treffer ohne Lebensverlust ergeben einen starken Verdacht, echter Verlust nicht', async () => {
+    let t = 1_000_000;
+    for (let i = 0; i < 3; i++) {
+      C.expectDamage(a, 80, t);
+      expect(await C.checkDamageTaken(a, t + 2000)).toBe(false);
+      t += 5000;
+    }
+    expect(acDetections()).not.toContain('godmode_damage');
+    C.expectDamage(a, 80, t);
+    expect(await C.checkDamageTaken(a, t + 2000)).toBe(true);
+    expect(acDetections()).toContain('godmode_damage');
+
+    C.resetCombat();
+    for (let i = 0; i < 5; i++) {
+      health.set(1, 200);
+      C.expectDamage(a, 80, t);
+      health.set(1, 130);
+      expect(await C.checkDamageTaken(a, t + 2000)).toBe(false);
+      t += 5000;
+    }
+  });
+
+  it('Godmode: Heilung durch den Server, Admindienst und Paintball zählen nicht', async () => {
+    const t = 2_000_000;
+    C.expectDamage(a, 80, t);
+    a.player.lastServerHeal = t + 500;
+    expect(await C.checkDamageTaken(a, t + 2000)).toBe(false);
+    a.player.lastServerHeal = 0;
+    a.aduty = true;
+    C.expectDamage(a, 80, t);
+    expect(await C.checkDamageTaken(a, t + 2000)).toBe(false);
+  });
+
+  it('Kopfschuss-Quote: fast nur Kopftreffer → stark, gemischt → nichts', () => {
+    const t = 3_000_000;
+    let r: string | null = null;
+    for (let i = 0; i < 25; i++) r = C.trackHeadshot(a, i < 22 ? 20 : 11, t + i);
+    expect(r).toBe('strong');
+    expect(acDetections()).toContain('headshot_ratio');
+    for (let i = 0; i < 25; i++) r = C.trackHeadshot(a, i % 3 === 0 ? 20 : 11, t + 100 + i);
+    expect(r).toBeNull();
+    expect(C.trackHeadshot(a, undefined, t)).toBeNull();
+  });
+
+  it('Wirtschaft: großer Geldzugang ist nur ein Hinweis (keine Strafe), Ein-/Auszahlen hebt sich auf', () => {
+    a.handTransaction('ATM', -200_000);
+    a.bankTransaction('ATM', 200_000, false);
+    expect(acDetections()).not.toContain('economy_money');
+    a.bankTransaction('Hausverkauf', 300_000, false);
+    expect(acDetections()).toContain('economy_money');
+    expect(S.windowOf(a.accountId)).toBeUndefined();
+    expect(notes(2).some((n) => n.startsWith('Hinweis:'))).toBe(true);
+    a.bankTransaction('Hausverkauf', 300_000, false);
+    expect(acDetections().filter((d) => d === 'economy_money')).toHaveLength(1);
+  });
+
+  it('Schwellen: /acset nur innerhalb der Grenzen, wirkt sofort und wird gespeichert', async () => {
+    const st = await import('../src/server/anticheat/settings');
+    expect(st.applySetting('confirm_score', 1)).toMatch(/Erlaubt/);
+    expect(st.applySetting('headshot_soft', 0.5)).toBeNull();
+    expect(st.applySetting('base_checkpoints', 2.5)).toMatch(/Ganze Zahl/);
+    perm.setAdminLevel(adm.player, 8);
+    await run('/acset base_checkpoints 40', adm);
+    expect(S.checkpointsFor(1)).toBe(40);
+    expect(executed.some((e) => e.sql.startsWith('INSERT INTO `ac_settings`') && e.params[0] === 'base_checkpoints')).toBe(true);
+    expect(st.applySetting('base_checkpoints', 30)).toBeNull();
+    expect(st.applySetting('headshot_soft', 0.6)).toBeNull();
+    perm.setAdminLevel(adm.player, 6);
+    await run('/acset base_checkpoints 50', adm);
+    expect(S.checkpointsFor(1)).toBe(30);
+  });
+
+  it('/acrelease hebt die letzte Strafe auf, erstattet die Rückbuchung und entlässt aus dem Prison', async () => {
+    caseRow = { offences: 1, last_refund: 500, last_character_id: 100, last_offence: new Date() };
+    a.cpjail = true;
+    await run('/acrelease Max Test', adm);
+    expect(a.moneyBank).toBe(1500);
+    expect(executed.some((e) => e.sql.startsWith('UPDATE `ac_case` SET `offences` = ?') && e.params[0] === 0)).toBe(true);
+    expect(a.cpjail).toBe(false);
+    expect(notes(1).at(-1)).toContain('aufgehoben');
+    caseRow = { offences: 0, last_refund: 0 };
+    await run('/acrelease Max Test', adm);
+    expect(notes(2).at(-1)).toContain('keine Anti-Cheat-Strafe');
+  });
+
+  it('/acnote speichert einen Vermerk, „-“ löscht ihn', async () => {
+    await run('/acnote Max Test Einspruch per Ticket 123', adm);
+    const ins = executed.find((e) => e.sql.includes('`note`'))!;
+    expect(String(ins.params[1])).toContain('Einspruch per Ticket 123');
+    executed.length = 0;
+    await run('/acnote Max Test -', adm);
+    expect(executed.find((e) => e.sql.includes('`note`'))!.params[1]).toBeNull();
   });
 });

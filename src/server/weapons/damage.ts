@@ -1,4 +1,4 @@
-import { trackHit } from '../anticheat/combat';
+import { expectDamage, trackHeadshot, trackHit } from '../anticheat/combat';
 import { detect } from '../anticheat/strikes';
 import { characterOf, type Character } from '../character/character';
 import { players, type IvPlayer } from '../core/player';
@@ -40,6 +40,8 @@ export interface WeaponDamageData {
   weaponType: number;
   weaponDamage: number;
   willKill?: boolean;
+  /** GTA-Ped-Komponente des Treffers (20 = Kopf) */
+  hitComponent?: number;
 }
 
 export interface LastHit {
@@ -105,9 +107,17 @@ export function handleWeaponDamage(attacker: IvPlayer, data: WeaponDamageData): 
     if (vc && ac) {
       lastHits.set(vc.characterId, { attackerCharacterId: ac.characterId, attackerSource: attacker.id, weaponHash: weapon, at: Date.now() });
       // Phase 1b: Aimbot-Muster (mehrere Fernziele in kurzer Zeit)
-      if (!ac.aduty) trackHit(ac, vc.characterId, distances.get(v) ?? 0, EXPLOSIVE.has(weapon) || MELEE.has(weapon));
+      if (!ac.aduty) {
+        trackHit(ac, vc.characterId, distances.get(v) ?? 0, EXPLOSIVE.has(weapon) || MELEE.has(weapon));
+        // Teil 2: Kopfschuss-Quote (nur Schusswaffen, nicht im Paintball)
+        if (!ac.inPaintball && !EXPLOSIVE.has(weapon) && !MELEE.has(weapon)) trackHeadshot(ac, data.hitComponent);
+      }
     }
-    if (amount > 0) v.triggerEvent('iv:dmg:apply', amount);
+    if (amount > 0) {
+      v.triggerEvent('iv:dmg:apply', amount);
+      // Teil 2: Godmode – sinkt Leben/Weste danach nicht, ist das ein Verdacht
+      if (vc) expectDamage(vc, amount);
+    }
   }
   return true;
 }

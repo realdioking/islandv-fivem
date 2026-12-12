@@ -24,6 +24,9 @@ export function localIso(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
+/** Phase 1b Teil 2: jede Geldbuchung (Anti-Cheat Wirtschaft meldet sich hier an, ohne Import-Zyklus) */
+export const moneyListeners = new Set<(c: Character, amount: number, title: string) => void>();
+
 export class Character {
   // --- Identität ---
   accountId: number;
@@ -511,6 +514,7 @@ export class Character {
   bankTransaction(title: string, amount: number, showAtmHistory = true): void {
     assertFinite(amount);
     this.moneyBank += amount;
+    for (const l of moneyListeners) l(this, amount, title);
     if (showAtmHistory) this.atmHistory.push({ title, amount, time: localIso(new Date()) });
     logMoney(this.characterId, this.moneyBank, amount, `${this.fullName}(${this.player.accountName ?? ''})${title}`, true);
   }
@@ -519,6 +523,7 @@ export class Character {
   handTransaction(title: string, amount: number): void {
     assertFinite(amount);
     this.moneyHand += amount;
+    for (const l of moneyListeners) l(this, amount, title);
     logMoney(this.characterId, this.moneyHand, amount, title, false);
     this.player.triggerEvent('stats_setMoney', this.moneyHand);
   }

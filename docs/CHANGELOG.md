@@ -3,6 +3,13 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 12.12.2026 – Anti-Cheat Teil 2
+
+### Neu
+- Das Anti-Cheat erkennt jetzt auch Godmode (Treffer ohne Lebensverlust) und eine auffällige Kopfschuss-Quote.
+- Ungewöhnlich große Geld- oder Item-Zugänge werden dem Team als Hinweis gemeldet (keine Strafe).
+- Team: `/acrelease` hebt eine Fehlstrafe komplett auf und erstattet zurückgebuchtes Geld, `/acnote` speichert einen Einspruch, `/acset` stellt die Anti-Cheat-Schwellen ein.
+
 ## 12.12.2026 – Rechteverwaltung, Verwarnungen, Zeitbann
 
 ### Neu

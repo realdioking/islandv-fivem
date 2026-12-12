@@ -39,11 +39,12 @@ Umgesetzt (`src/server/anticheat/`, Tests `anticheat.test.ts`, ADR-019):
 - **Checkpoint-Prison ausbruchsicher**: enger Bereich um die Strecke, eigene Dimension, kein Fahrzeug – sonst sofort zurück; zu schnell = Fortschritt zurück + eindeutige Erkennung; bleibt über Relog bestehen (DB).
 - **Befehle**: `/acinfo` (Level 3+, Akte und letzte Erkennungen), `/acpardon` (Level 6+, Akte zurücksetzen, geloggt).
 
-Teil 2 (offen):
+Teil 2 – ✅ 12.12.2026 (Tests `anticheat.test.ts` 21, V017):
 - ✅ Waffen-/Inventarsperre im Admin-Knast und Checkpoint-Prison (unbewaffnet, kein Inventar/Item-Nutzen; Waffen bleiben im Besitz).
-- Godmode über Schaden ohne HP-Verlust; Kopfschuss-Quote.
-- Wirtschaft: Geld-/Item-Sprünge gegen Erwartung (Ratenlimit pro Event besteht bereits in `core/events.ts`).
-- Im Admin-Panel (1c): Auto-Strafe mit einem Klick aufheben, Einspruchsvermerk; Schwellen ingame einstellbar.
+- ✅ Godmode über Schaden: sinken Leben+Weste 2 s nach einem Treffer nicht (mind. 60 Schaden, < 10 % Verlust), zählt das; 4× in 60 s → starker Verdacht. Ausnahmen: Admindienst, tot, Paintball, Heilung/Weste durch den Server.
+- ✅ Kopfschuss-Quote: je 25 Schusswaffen-Treffer auf Spieler (10 min) ab 60 % Kopf leichter, ab 80 % starker Verdacht. `hitComponent` 20 = Kopf – **ingame gegenprüfen**.
+- ✅ Wirtschaft: Netto-Geldzugang ≥ $250.000 bzw. ≥ 1.000 Items in 10 min → nur Hinweis ans Team (Stufe „info“, nie Strafe).
+- ✅ `/acrelease` (Rang 6, letzte Auto-Strafe aufheben: Verstoß −1, Bewährung endet, Rückbuchung erstattet, Prison beendet), `/acnote` (Rang 3, Einspruchsvermerk, in `/acinfo` sichtbar), `/acset` (Rang 8, 14 Schwellen mit Grenzen, Tabelle `ac_settings`). Ein grafisches Anti-Cheat-Panel kommt mit dem Support-Laptop (Phase 3).
 - Feinabstimmung der Schwellen nach den ersten Live-Tagen (`/acinfo`, Tabelle `ac_detection`).
 
 ### 1c Admin-Abuse-Logging und Rechte
@@ -58,6 +59,11 @@ Teil 2 (offen):
 
 ## Phase 2 – Testserver-Modus
 - `islandv_debug true`: Mindestspieler-/Mindestbeamten-Grenzen aus (Ladenraub 6, LSPD-Lager 10, Asservatenkammer 16, Szenario `minOnline`, Gangwar), lange Timer/Cooldowns auf Sekunden (Weed 8 h, Labor, Waffenherstellung 3–20 h, Payday, Gangwar 180 min, Szenario 8 h, Tod 6/16 min …). Zentral in `core/tuning.ts`, damit nichts übersehen wird; im Live-Modus exakt die heutigen Werte.
+
+## Phase 2b – Balancing-System (Vorschlag 12.12.2026, Reihenfolge vorläufig)
+- **Waffen**: Tabelle `weapon_balance` (Schadensfaktor je Waffe, optional Reichweitenabfall/Westenfaktor); der Server berechnet den Schaden schon selbst → sofort wirksam, kein Neustart. Standard ohne Eintrag: heutige 35 %.
+- **Fahrzeuge**: Tabelle `vehicle_handling` (Abweichungen je Modell: Beschleunigung, Höchstgeschwindigkeit, Grip, Bremse …); Server hängt die Werte per State Bag ans Fahrzeug, jeder Client wendet sie an (`SetVehicleHandlingFloat`), auch auf fahrende Fahrzeuge; LSC-Tuning rechnet obendrauf. Anti-Cheat prüft danach Höchstgeschwindigkeit je Modell.
+- Balancing-Panel mit eigenem Recht (Standard Rang 8 + Rolle Gamedesign), jede Änderung mit Vorher/Nachher im Admin-Log, gespeicherte Stände zum Zurückrollen.
 
 ## Phase 3 – Gameplay
 - **Geld ohne Nachkomma**: Migration der 35 Geldspalten (kaufmännisch gerundet, vorher Backup), Server-Rundungsregeln, UI-Formatierung.

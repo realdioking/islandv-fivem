@@ -12,6 +12,8 @@ Object.assign(g, {
   onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
   emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
   GetConvar: (_n: string, fb: string) => fb,
+  GetEntityHealth: () => 200,
+  GetPedArmour: () => 0,
   GetPlayerPed: (src: string) => Number(src),
   GetPlayerName: (src: string) => 'Spieler' + src,
   GetEntityCoords: (e: number) => coords.get(e) ?? [0, 0, 0],

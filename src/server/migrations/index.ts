@@ -522,4 +522,23 @@ const v016: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016];
+/**
+ * V017 – Anti-Cheat Teil 2: Rückbuchung und Charakter der letzten Strafe (für „Strafe aufheben“), Einspruchsvermerk,
+ * ingame einstellbare Schwellen (`ac_settings`, nur Abweichungen vom Code-Standard).
+ */
+const v017: Migration = {
+  version: 17,
+  name: 'anticheat_release_and_settings',
+  async up(ctx) {
+    await ctx.addColumnIfMissing('ac_case', 'last_refund', "INT NOT NULL DEFAULT 0 COMMENT 'Rückbuchung der letzten Strafe ($)'");
+    await ctx.addColumnIfMissing('ac_case', 'last_character_id', 'INT NULL DEFAULT NULL');
+    await ctx.addColumnIfMissing('ac_case', 'note', "VARCHAR(512) NULL DEFAULT NULL COMMENT 'Einspruch/Vermerk des Teams'");
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`ac_settings\` (
+      \`setting_key\` VARCHAR(64) NOT NULL,
+      \`value\` DOUBLE NOT NULL,
+      PRIMARY KEY (\`setting_key\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017];

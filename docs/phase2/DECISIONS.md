@@ -125,6 +125,8 @@ Ziel des Betreibers: weg von Bans, jeder soll seine Strafe absitzen/abarbeiten. 
 
 Umsetzung (12.12.2026): Punkte je Erkennung (leicht 1, stark 2, eindeutig 3) im 15-Minuten-Fenster; bestätigt ab 3 Punkten (Bewährung: 2), wenn eine eindeutige Erkennung oder mindestens zwei Erkennungen vorliegen – ein einzelner Messfehler reicht nie. Strafe: Checkpoint-Prison 30 · 2^(n−1) Checkpoints (max. 240; die 8-Punkte-Strecke wird in Runden gelaufen), Bewährung 7 Tage · n, Rückbuchung des Geldzuwachses seit dem ersten Verdacht (zuerst Bank, dann Bargeld). Tabellen `ac_detection` (jede Erkennung mit Position) und `ac_case` (Akte). Freigaben gegen Fehlstrafen: jede Ortsänderung durch den Server setzt `IvPlayer.lastServerMove` (5 s Kulanz). Admin-/cpjail per Befehl bleibt wie im Bestand bei 1–8 Checkpoints.
 
+Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erkennungen (Ausnahmen siehe ROADMAP). Wirtschaftssprünge bekommen die neue Stufe `info` (Gewicht 0, nie Teil einer Bestätigung), weil große Zugänge legal sein können. Fehlstrafen hebt `/acrelease` vollständig auf (inkl. Erstattung der gemerkten Rückbuchung); Schwellen sind per `/acset` innerhalb fester Grenzen einstellbar und in `ac_settings` gespeichert, damit ein Tippfehler das System weder abschaltet noch jeden bestraft.
+
 ## ADR-020 · Weitere Betreiberentscheidungen Phase 2 (12.12.2026)
 
 - Geld ohne Nachkomma: bestehende Beträge einmalig kaufmännisch runden (nach Backup).

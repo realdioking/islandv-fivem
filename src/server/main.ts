@@ -5,6 +5,7 @@ import { clearPlayerEventState } from './core/events';
 import { createLogger, setDebug } from './core/logger';
 import { runMigrations } from './core/migrations';
 import { loadRankRights } from './core/rights';
+import { loadAcSettings } from './anticheat/settings';
 import { players } from './core/player';
 import { MIGRATIONS } from './migrations';
 import { registerConnectionChecks } from './auth/connect';
@@ -242,6 +243,7 @@ async function start(): Promise<void> {
 
   // Lader (Load/*.cs) – vor den Verbindungen, Spieler brauchen die Daten
   await loadRankRights(db);
+  await loadAcSettings(db);
   await loadItemCatalog(db);
   await loadDeathData(db);
   await loadAtms(db);

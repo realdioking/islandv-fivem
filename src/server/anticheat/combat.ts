@@ -12,7 +12,7 @@ import { detect } from './strikes';
  * oder in einem Fahrzeug sitzt (Fahrzeugwaffen). Server-Events, die selbst Explosionen auslösen (Halloween), geben
  * mit `allowExplosions` ein Zeitfenster frei.
  */
-export const AIMBOT_RULES = { windowMs: 2_000, minDistance: 40, minVictims: 3 } as const;
+export const AIMBOT_RULES = { windowMs: 2_000, minDistance: 40, minVictims: 3 };
 
 interface Hit {
   victim: number;
@@ -69,11 +69,94 @@ export function registerCombatChecks(): void {
   });
 }
 
+/* ---------- Godmode über Schaden (Teil 2) ---------- */
+
+/**
+ * Der Server schickt dem Opfer den Schaden (`iv:dmg:apply`). Sinkt Leben + Weste danach nicht, obwohl genug Schaden
+ * geschickt wurde, zählt das als „Treffer ohne Verlust“. Erst mehrere davon in 60 s ergeben einen starken Verdacht –
+ * ein einzelner Messfehler (Netzverzögerung, gleichzeitige Heilung) reicht nie.
+ * Ausnahmen: Admindienst, tot, Paintball, Heilung/Weste durch den Server im Messzeitraum.
+ */
+export const GODMODE_RULES = { checkAfterMs: 2_000, windowMs: 60_000, misses: 4, minDamage: 60, minLossShare: 0.1 };
+
+interface PendingDamage {
+  before: number;
+  total: number;
+  startedAt: number;
+}
+const pendingDamage = new Map<number, PendingDamage>();
+const godmodeMisses = new Map<number, number[]>();
+
+const vitalsOf = (c: Character) => Math.max(0, GetEntityHealth(c.player.ped) - 100) + GetPedArmour(c.player.ped);
+const godmodeExempt = (c: Character) => !c.loaded || c.aduty || c.dead || c.inPaintball;
+
+/** Vom Schadenssystem nach jedem angewendeten Treffer aufgerufen */
+export function expectDamage(victim: Character, amount: number, now = Date.now()): void {
+  if (amount <= 0 || godmodeExempt(victim)) return;
+  const pending = pendingDamage.get(victim.characterId);
+  if (pending) {
+    pending.total += amount;
+    return;
+  }
+  pendingDamage.set(victim.characterId, { before: vitalsOf(victim), total: amount, startedAt: now });
+  setTimeout(() => void checkDamageTaken(victim), GODMODE_RULES.checkAfterMs);
+}
+
+/** Auswertung eines Messzeitraums; liefert true, wenn ein Verdacht gemeldet wurde */
+export async function checkDamageTaken(victim: Character, now = Date.now()): Promise<boolean> {
+  const pending = pendingDamage.get(victim.characterId);
+  pendingDamage.delete(victim.characterId);
+  if (!pending || !victim.online || godmodeExempt(victim)) return false;
+  if (victim.player.lastServerHeal >= pending.startedAt) return false;
+  if (pending.total < GODMODE_RULES.minDamage) return false;
+  const loss = pending.before - vitalsOf(victim);
+  if (loss >= pending.total * GODMODE_RULES.minLossShare) return false;
+  const list = (godmodeMisses.get(victim.characterId) ?? []).filter((t) => now - t <= GODMODE_RULES.windowMs);
+  list.push(now);
+  godmodeMisses.set(victim.characterId, list);
+  if (list.length < GODMODE_RULES.misses) return false;
+  godmodeMisses.delete(victim.characterId);
+  await detect(victim, 'godmode_damage', 'strong', `${list.length}× Treffer ohne Lebensverlust in ${GODMODE_RULES.windowMs / 1000} s (zuletzt ${pending.total} Schaden, Verlust ${loss})`, now);
+  return true;
+}
+
+/* ---------- Kopfschuss-Quote (Teil 2) ---------- */
+
+/**
+ * Bodyshot-Server: Kopftreffer bringen keinen Vorteil, ein Mensch trifft deshalb nicht auffällig oft den Kopf.
+ * Aimbots zielen meist auf den Kopf. Gezählt werden Treffer mit Schusswaffen auf Spieler (kein Nahkampf/Sprengstoff)
+ * in den letzten 10 Minuten; ab `minHits` Treffern wird die Quote bewertet, danach beginnt die Zählung neu.
+ * `hitComponent` 20 = Kopf (GTA-Ped-Komponente) – ingame mit /acinfo gegenprüfen (TESTCHECKLISTE).
+ */
+export const HEAD_COMPONENTS = new Set([20]);
+export const HEADSHOT_RULES = { windowMs: 10 * 60_000, minHits: 25, softRatio: 0.6, strongRatio: 0.8 };
+const headshots = new Map<number, { head: boolean; at: number }[]>();
+
+/** Treffer zählen; liefert die gemeldete Stufe oder null */
+export function trackHeadshot(attacker: Character, hitComponent: number | undefined, now = Date.now()): 'soft' | 'strong' | null {
+  if (hitComponent === undefined || !Number.isFinite(Number(hitComponent))) return null;
+  const list = (headshots.get(attacker.characterId) ?? []).filter((h) => now - h.at <= HEADSHOT_RULES.windowMs);
+  list.push({ head: HEAD_COMPONENTS.has(Number(hitComponent)), at: now });
+  headshots.set(attacker.characterId, list);
+  if (list.length < HEADSHOT_RULES.minHits) return null;
+  headshots.delete(attacker.characterId);
+  const ratio = list.filter((h) => h.head).length / list.length;
+  const severity = ratio >= HEADSHOT_RULES.strongRatio ? 'strong' : ratio >= HEADSHOT_RULES.softRatio ? 'soft' : null;
+  if (severity) void detect(attacker, 'headshot_ratio', severity, `${Math.round(ratio * 100)} % Kopftreffer bei ${list.length} Treffern`, now);
+  return severity;
+}
+
 export function forgetCombat(characterId: number): void {
   hits.delete(characterId);
+  pendingDamage.delete(characterId);
+  godmodeMisses.delete(characterId);
+  headshots.delete(characterId);
 }
 /** Für Tests */
 export function resetCombat(): void {
   hits.clear();
+  pendingDamage.clear();
+  godmodeMisses.clear();
+  headshots.clear();
   explosionsAllowedUntil = 0;
 }

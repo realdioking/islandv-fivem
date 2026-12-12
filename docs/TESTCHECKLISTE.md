@@ -44,6 +44,11 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Prison/Knast: Waffe ziehen und Inventar öffnen geht nicht; nach Entlassung sind die Waffen wieder da
 - [ ] Checkpoint-Prison: Bereich verlassen, ins Fahrzeug steigen, Relog – jeweils zurück am Start
 
+- [ ] Kopfschuss-Quote: mit /acinfo prüfen, ob Kopftreffer als Kopf erkannt werden (`hitComponent` 20) – sonst keine Erkennung nutzen
+- [ ] Godmode-Prüfung: normaler Schusswechsel, Medikit/Weste während des Kampfs, Paintball – keine Erkennung
+- [ ] Hausverkauf o. ä. großer Geldzugang → nur Hinweis „Hinweis: … Geldsprung“ im Team, keine Strafe
+- [ ] `/acrelease` nach einer Strafe: Prison beendet, Geld erstattet, Akte −1; `/acnote`, `/acset` (Liste, Wert ändern, Grenze verletzt)
+
 ## Charakter-Creator
 - [ ] /recreatechar: Spieler landet im Creator mit seinem Aussehen und richtiger Frisur, Kleidung-Reiter fehlt, Knopf „Fertig“
 - [ ] Nach „Fertig“: neues Gesicht/Frisur, alte Kleidung, zurück am alten Ort und in der alten Dimension

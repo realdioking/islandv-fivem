@@ -55,6 +55,8 @@ export class IvPlayer {
    * Einsetzen in ein Fahrzeug). Das Anti-Cheat wertet Bewegungen kurz danach nicht als Teleport.
    */
   lastServerMove = 0;
+  /** Phase 1b Teil 2: letzte Heilung/Weste durch den Server (Godmode-Prüfung über Schaden) */
+  lastServerHeal = 0;
   markServerMove(): void {
     this.lastServerMove = Date.now();
   }
@@ -76,6 +78,7 @@ export class IvPlayer {
     return GetPedArmour(this.ped);
   }
   set armor(v: number) {
+    this.lastServerHeal = Date.now();
     SetPedArmour(this.ped, Math.max(0, Math.min(100, Math.round(v))));
   }
   /** RAGE-Skala 0–100 (GTA-Ped-Gesundheit 100–200; ≤ 100 = tot). */
@@ -87,6 +90,7 @@ export class IvPlayer {
    * Wird clientseitig gesetzt (kein Server-Setter in FiveM); der Client rechnet auf 100–200 um, 0 tötet.
    */
   setHealth(v: number): void {
+    this.lastServerHeal = Date.now();
     this.triggerEvent('iv:core:setHealth', Math.max(0, Math.min(100, Math.round(v))));
   }
 
