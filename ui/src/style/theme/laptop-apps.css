@@ -1,0 +1,308 @@
+/*
+ * Phase 4 – Design „Neu“ für die Tablet-Apps der Fraktionen und Firmen (LSPD, FIB, LSMD, GOV, Army, Fahrschule,
+ * Special, Darknet, LSC, Unternehmen, Support). Alle elf Apps haben denselben Aufbau mit eigenem Präfix
+ * (<präfix>_comp_top_bar, <präfix>_emergency_btn_green …). Statt elf Kopien greifen diese Regeln über die
+ * Klassen-Endung. Die Farbe jeder Fraktion (Kopfzeile, Werte) bleibt erhalten; nur Flächen, Formen und Abstände
+ * werden modern. Nur im Tablet (#laptop) und nur mit body.theme-new aktiv. Eingebunden über theme/index.css.
+ */
+
+/* Grundfläche: ruhiges Dunkel statt Kachelmuster */
+body.theme-new #laptop [class$="_comp_content_home"],
+body.theme-new #laptop [class*="_comp_content_home "] {
+  background: linear-gradient(170deg, #121a2e 0%, #0b0f1a 100%);
+}
+
+/* Kopfzeile: Fraktionsfarbe bleibt, wirkt durch Verlauf und Schatten wie eine App-Leiste */
+body.theme-new #laptop [class$="_comp_top_bar"],
+body.theme-new #laptop [class*="_comp_top_bar "] {
+  height: 5vh;
+  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.25) 100%);
+  box-shadow: 0 0.4vh 1.6vh rgba(0, 0, 0, 0.35);
+  position: relative;
+  z-index: 2;
+}
+
+body.theme-new #laptop [class$="_comp_title"],
+body.theme-new #laptop [class*="_comp_title "] {
+  color: #fff;
+  font-size: 1.6vh;
+  font-weight: 700;
+  letter-spacing: 0.03vh;
+  display: flex;
+  align-items: center;
+}
+
+body.theme-new #laptop [class$="_comp_logo"],
+body.theme-new #laptop [class*="_comp_logo "] {
+  width: 3.2vh;
+  height: 3.2vh;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.2vh rgba(255, 255, 255, 0.25);
+}
+
+/* Reiter */
+body.theme-new #laptop [class$="_comp_sub_bar"],
+body.theme-new #laptop [class*="_comp_sub_bar "] {
+  background: rgba(255, 255, 255, 0.03);
+  background-image: none;
+  height: 3.8vh;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+body.theme-new #laptop [class$="_comp_nav_item"],
+body.theme-new #laptop [class*="_comp_nav_item "] {
+  background: transparent;
+  border: 0;
+  border-bottom: 0.25vh solid transparent;
+  color: rgba(255, 255, 255, 0.6);
+  height: 3.8vh;
+  font-size: 1.25vh;
+  font-weight: 600;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+body.theme-new #laptop [class$="_comp_nav_item"]:hover,
+body.theme-new #laptop [class*="_comp_nav_item "]:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  border-bottom-color: rgba(var(--iv-accent-rgb), 0.8);
+}
+
+body.theme-new #laptop [class$="_comp_nav_item_i"],
+body.theme-new #laptop [class*="_comp_nav_item_i "] {
+  color: inherit;
+  opacity: 0.85;
+}
+
+/* Übersicht: Kennzahl-Kacheln und Seitenmarke */
+body.theme-new #laptop [class$="_comp_db_sideinfo"],
+body.theme-new #laptop [class*="_comp_db_sideinfo "] {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 1vh;
+}
+
+body.theme-new #laptop [class$="_comp_db_tile"],
+body.theme-new #laptop [class*="_comp_db_tile "] {
+  background: rgba(255, 255, 255, 0.05);
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 1.2vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  transition: background 0.15s ease;
+}
+
+body.theme-new #laptop [class$="_comp_db_tile"]:hover,
+body.theme-new #laptop [class*="_comp_db_tile "]:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+body.theme-new #laptop [class$="_comp_db_value_a"],
+body.theme-new #laptop [class*="_comp_db_value_a "],
+body.theme-new #laptop [class$="_comp_db_value_o"],
+body.theme-new #laptop [class*="_comp_db_value_o "],
+body.theme-new #laptop [class$="_comp_db_value_c"],
+body.theme-new #laptop [class*="_comp_db_value_c "] {
+  font-size: 2.4vh;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+
+body.theme-new #laptop [class$="_comp_db_info"],
+body.theme-new #laptop [class*="_comp_db_info "] {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 1.1vh;
+  text-transform: uppercase;
+  letter-spacing: 0.1vh;
+}
+
+/* Abschnittsleiste („Alle Beamten“ …) */
+body.theme-new #laptop [class$="_comp_db_tile_titlebar"],
+body.theme-new #laptop [class*="_comp_db_tile_titlebar "] {
+  background: transparent;
+  background-image: none;
+  color: rgba(255, 255, 255, 0.75);
+  height: 3.6vh;
+  font-size: 1.15vh;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12vh;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+body.theme-new #laptop [class$="_comp_db_tile_titlebar_rb"],
+body.theme-new #laptop [class*="_comp_db_tile_titlebar_rb "] {
+  background: var(--iv-accent-soft);
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.45);
+  color: var(--iv-accent-light);
+  border-radius: 0.8vh;
+  box-shadow: none;
+  text-shadow: none;
+  transition: background 0.15s ease;
+}
+
+body.theme-new #laptop [class$="_comp_db_tile_titlebar_rb"]:hover,
+body.theme-new #laptop [class*="_comp_db_tile_titlebar_rb "]:hover {
+  background: rgba(var(--iv-accent-rgb), 0.3);
+}
+
+/* Mitglieder-Karten */
+body.theme-new #laptop [class$="_comp_db_tile_member"],
+body.theme-new #laptop [class*="_comp_db_tile_member "] {
+  background: rgba(255, 255, 255, 0.05);
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 1.2vh;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+body.theme-new #laptop [class$="_comp_db_tile_member"]:hover,
+body.theme-new #laptop [class*="_comp_db_tile_member "]:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(var(--iv-accent-rgb), 0.35);
+  transform: translateY(-0.2vh);
+}
+
+body.theme-new #laptop [class$="_comp_db_value_mem_rank"],
+body.theme-new #laptop [class*="_comp_db_value_mem_rank "] {
+  color: #fff;
+}
+
+/* Listenzeilen (Tickets, Einsätze, Akten …) */
+body.theme-new #laptop [class$="_emergency_sub"],
+body.theme-new #laptop [class*="_emergency_sub "],
+body.theme-new #laptop [class$="_search_result"],
+body.theme-new #laptop [class*="_search_result "] {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 1vh;
+  color: rgba(255, 255, 255, 0.85);
+  transition: background 0.15s ease;
+}
+
+body.theme-new #laptop [class$="_emergency_sub"]:hover,
+body.theme-new #laptop [class*="_emergency_sub "]:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+body.theme-new #laptop [class$="_search_warning"],
+body.theme-new #laptop [class*="_search_warning "] {
+  background: var(--iv-danger-soft);
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.35);
+  border-radius: 1vh;
+  color: var(--iv-danger-light);
+}
+
+/* Aktionsknöpfe: getönt statt grell, einheitlich gerundet */
+body.theme-new #laptop [class$="_emergency_btn_green"],
+body.theme-new #laptop [class*="_emergency_btn_green "],
+body.theme-new #laptop [class$="_emergency_btn_red"],
+body.theme-new #laptop [class*="_emergency_btn_red "],
+body.theme-new #laptop [class$="_emergency_btn_rangup"],
+body.theme-new #laptop [class*="_emergency_btn_rangup "],
+body.theme-new #laptop [class$="_emergency_btn_rangdown"],
+body.theme-new #laptop [class*="_emergency_btn_rangdown "],
+body.theme-new #laptop [class$="_emergency_btn_manage"],
+body.theme-new #laptop [class*="_emergency_btn_manage "],
+body.theme-new #laptop [class$="_emergency_btn_cancel"],
+body.theme-new #laptop [class*="_emergency_btn_cancel "] {
+  background-image: none;
+  border-radius: 0.8vh;
+  text-shadow: none;
+  font-weight: 600;
+  transition: background 0.15s ease, transform 0.08s ease;
+}
+
+body.theme-new #laptop [class$="_emergency_btn_green"],
+body.theme-new #laptop [class*="_emergency_btn_green "] {
+  background: rgba(var(--iv-success-rgb), 0.18);
+  border: 1px solid rgba(var(--iv-success-rgb), 0.45);
+  color: var(--iv-success-light);
+}
+
+body.theme-new #laptop [class$="_emergency_btn_green"]:hover,
+body.theme-new #laptop [class*="_emergency_btn_green "]:hover {
+  background: rgba(var(--iv-success-rgb), 0.3);
+}
+
+body.theme-new #laptop [class$="_emergency_btn_red"],
+body.theme-new #laptop [class*="_emergency_btn_red "],
+body.theme-new #laptop [class$="_emergency_btn_cancel"],
+body.theme-new #laptop [class*="_emergency_btn_cancel "] {
+  background: rgba(var(--iv-danger-rgb), 0.16);
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.45);
+  color: var(--iv-danger-light);
+}
+
+body.theme-new #laptop [class$="_emergency_btn_red"]:hover,
+body.theme-new #laptop [class*="_emergency_btn_red "]:hover {
+  background: rgba(var(--iv-danger-rgb), 0.28);
+}
+
+body.theme-new #laptop [class$="_emergency_btn_rangup"],
+body.theme-new #laptop [class*="_emergency_btn_rangup "],
+body.theme-new #laptop [class$="_emergency_btn_rangdown"],
+body.theme-new #laptop [class*="_emergency_btn_rangdown "],
+body.theme-new #laptop [class$="_emergency_btn_manage"],
+body.theme-new #laptop [class*="_emergency_btn_manage "] {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+body.theme-new #laptop [class$="_emergency_btn_manage"]:hover,
+body.theme-new #laptop [class*="_emergency_btn_manage "]:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* Suchfelder und Eingaben */
+body.theme-new #laptop [class$="_search_input"],
+body.theme-new #laptop [class*="_search_input "],
+body.theme-new #laptop [class$="_modal_input"],
+body.theme-new #laptop [class*="_modal_input "] {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.8vh;
+  color: #fff;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+body.theme-new #laptop [class$="_search_input"]:focus,
+body.theme-new #laptop [class*="_search_input "]:focus {
+  border-color: rgba(var(--iv-accent-rgb), 0.7);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+/* Dialoge innerhalb der Apps */
+body.theme-new #laptop [class$="_modal_overlay"],
+body.theme-new #laptop [class*="_modal_overlay "] {
+  background: rgba(5, 7, 12, 0.65);
+  backdrop-filter: blur(0.4vh);
+}
+
+body.theme-new #laptop [class$="_modal_body"],
+body.theme-new #laptop [class*="_modal_body "] {
+  background: var(--iv-surface);
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-l);
+  box-shadow: var(--iv-shadow);
+}
+
+body.theme-new #laptop [class$="_modal_header"],
+body.theme-new #laptop [class*="_modal_header "] {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+body.theme-new #laptop [class$="_modal_title"],
+body.theme-new #laptop [class*="_modal_title "] {
+  color: #fff;
+}
+
+/* Dienststatus der Mitglieder: im Bestand als feste dunkle Inline-Farbe (#006617/#66000a) – auf dunklem Grund aufhellen */
+body.theme-new #laptop [class$="_comp_db_value_mem_duty"],
+body.theme-new #laptop [class*="_comp_db_value_mem_duty "] {
+  filter: brightness(2.4) saturate(0.8);
+  font-weight: 600;
+}
