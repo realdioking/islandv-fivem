@@ -68,6 +68,13 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] /ev create Rennen → alle bekommen Hinweis; /eventjoin; /ev tp holt Teilnehmer zum Treffpunkt; /ev back bringt zurück
 - [ ] /ev points Vorname Nachname 5, /eventtop zeigt Rangliste; /ev reward 1 1000 zahlt aufs Konto; /ev end meldet Rangliste
 
+## Dynamic Island
+- [ ] Mit Handy im Inventar: unten rechts Oberteil mit Uhrzeit; ohne Handy (wegwerfen) nach ≤ 5 s weg; Flugmodus-Symbol
+- [ ] F2 öffnet das Handy → Insel weg; schließen → wieder da
+- [ ] Eingehender Anruf: grüne Insel „Anruf: Name“ + F2; annehmen → Name und Gesprächszeit; auflegen → Uhr
+- [ ] SMS und Gruppennachricht: „Name: Text“ 6 s, lange Texte laufen durch; mehrere nacheinander
+- [ ] Gruppenanruf: Klingeln und laufender Anruf erscheinen; Darstellung bei verschiedenen Auflösungen
+
 ## Abfangen nur mit Radar-Blips
 - [ ] /abfangen ohne Radar-Blips auf der Karte → „erst, wenn du die Radar-Blips auf der Karte hast“
 - [ ] Im Army-Heli/-Boot bzw. im Kontrollturm nach der ersten Aktualisierung → Abfangen klappt

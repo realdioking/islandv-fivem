@@ -149,7 +149,7 @@ async function post(g: PhoneGroup, sender: Character | null, text: string): Prom
     const o = onlineById(m.characterId);
     if (!o || !hasPhone(o)) continue;
     const name = sender ? contactName(o, sender.phoneNumber) : 'System';
-    o.player.triggerEvent('groups_newMessage', g.id, name, text, formatGermanDateTime(now), !sender);
+    o.player.triggerEvent('groups_newMessage', g.id, name, text, formatGermanDateTime(now), !sender, g.name);
     if (sender && !o.flightMode) o.player.triggerEvent('sound_play', 'sms', 30, false);
   }
 }

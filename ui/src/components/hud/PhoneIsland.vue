@@ -1,0 +1,196 @@
+<template>
+    <div class="pi_wrap" v-if="visible">
+        <div class="pi_phone">
+            <div class="pi_island" :class="['pi_' + mode, { pi_wide: mode != 'idle' }]">
+                <template v-if="mode == 'idle'">
+                    <span class="pi_time">{{ clock }}</span>
+                    <i class="fas pi_status" :class="flight ? 'fa-plane' : 'fa-signal'"></i>
+                </template>
+
+                <template v-else-if="mode == 'ringing'">
+                    <i class="fas fa-phone-alt pi_icon pi_shake"></i>
+                    <div class="pi_marquee"><span :class="{ pi_run: shown.title.length > 18 }">{{ shown.title }}</span></div>
+                    <span class="pi_hint">F2</span>
+                </template>
+
+                <template v-else-if="mode == 'call'">
+                    <i class="fas fa-phone-alt pi_icon"></i>
+                    <div class="pi_marquee"><span :class="{ pi_run: shown.title.length > 18 }">{{ shown.title }}</span></div>
+                    <span class="pi_timer">{{ shown.timer }}</span>
+                </template>
+
+                <template v-else-if="mode == 'message'">
+                    <i class="fas fa-comment pi_icon"></i>
+                    <div class="pi_marquee">
+                        <span :class="{ pi_run: (shown.title + shown.text).length > 22 }" :key="msgKey"><b>{{ shown.title }}:</b> {{ shown.text }}</span>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
+</template>
+
+<script>
+import Components from "../components"
+
+/**
+ * Phase 3 – Dynamic Island: Handy eingesteckt → nur das Oberteil ist unten rechts sichtbar (Uhrzeit, Netz/Flugmodus).
+ * Eingehende und laufende Anrufe (1:1, Gruppe) und neue Nachrichten (SMS, Gruppen) erscheinen dort mit Lauftext.
+ * Reihenfolge: Klingeln > laufender Anruf > ausgehender Anruf > Nachricht (je MESSAGE_MS, höchstens MAX_QUEUE) > Uhr.
+ * Daten: Client modules/phone-island.ts. Ohne Handy oder bei geöffnetem Handy unsichtbar.
+ */
+const MESSAGE_MS = 6000
+const MAX_QUEUE = 5
+
+const pad = (n) => String(n).padStart(2, "0")
+const duration = (sec) => `${pad(Math.floor(sec / 60))}:${pad(sec % 60)}`
+
+export default Components.register({
+    name: "PhoneIsland",
+    data() {
+        return {
+            hasPhone: false,
+            open: false,
+            flight: false,
+            clock: "",
+            call: { state: "", number: "", name: "", since: 0 },
+            group: { state: "", name: "", since: 0 },
+            queue: [],
+            current: null,
+            msgKey: 0,
+            now: Date.now(),
+        }
+    },
+    computed: {
+        visible() {
+            return this.hasPhone && !this.open
+        },
+        mode() {
+            if (this.call.state == "ringing" || this.group.state == "ringing") return "ringing"
+            if (this.call.state == "active" || this.call.state == "outgoing" || this.group.state == "active") return "call"
+            if (this.current) return "message"
+            return "idle"
+        },
+        shown() {
+            const callName = this.call.name || this.call.number
+            if (this.mode == "ringing") {
+                return { title: this.call.state == "ringing" ? `Anruf: ${callName}` : `Gruppenanruf: ${this.group.name}` }
+            }
+            if (this.mode == "call") {
+                if (this.call.state == "outgoing") return { title: `Rufe ${callName} an …`, timer: "" }
+                const c = this.call.state == "active" ? this.call : this.group
+                const title = this.call.state == "active" ? callName : `Gruppe ${this.group.name}`
+                return { title, timer: duration(Math.max(0, Math.floor((this.now - c.since) / 1000))) }
+            }
+            if (this.mode == "message") return this.current
+            return {}
+        },
+    },
+    methods: {
+        setPhone(has) { this.hasPhone = !!has },
+        setOpen(open) { this.open = !!open },
+        setFlight(flight) { this.flight = !!flight },
+        setCall(state, number) {
+            if (!state) {
+                this.call = { state: "", number: "", name: "", since: 0 }
+                return
+            }
+            const keep = state == "active" ? { number: this.call.number, name: this.call.name } : { number: number || "", name: "" }
+            this.call = { state, ...keep, since: Date.now() }
+        },
+        setCallName(name) { this.call.name = name || "" },
+        setGroupCall(state, name) {
+            if (state == this.group.state && name == this.group.name) return
+            this.group = { state: state || "", name: name || "", since: Date.now() }
+        },
+        message(title, text) {
+            this.queue.push({ title: String(title), text: String(text) })
+            if (this.queue.length > MAX_QUEUE) this.queue.shift()
+            if (!this.current) this.next()
+        },
+        next() {
+            this.current = this.queue.shift() || null
+            this.msgKey++
+            if (this.current) this.msgTimer = setTimeout(this.next, MESSAGE_MS)
+        },
+        tick() {
+            this.now = Date.now()
+            this.clock = new Date(this.now).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
+        },
+    },
+    mounted() {
+        this.tick()
+        this.ticker = setInterval(this.tick, 1000)
+    },
+    beforeDestroy() {
+        clearInterval(this.ticker)
+        clearTimeout(this.msgTimer)
+    },
+})
+</script>
+
+<style scoped>
+.pi_wrap {
+    position: fixed;
+    right: 5vh;
+    bottom: 0;
+    width: 25vh;
+    pointer-events: none;
+    z-index: 5;
+}
+/* Oberteil des eingesteckten Handys */
+.pi_phone {
+    height: 4.2vh;
+    margin: 0 0.6vh;
+    background: linear-gradient(#26272b, #111214);
+    border: 0.35vh solid #3a3b40;
+    border-bottom: none;
+    border-radius: 3.2vh 3.2vh 0 0;
+    display: flex;
+    justify-content: center;
+    padding-top: 0.7vh;
+    animation: pi_in 0.3s ease-out;
+}
+.pi_island {
+    display: flex;
+    align-items: center;
+    gap: 0.6vh;
+    height: 2.6vh;
+    width: 9vh;
+    padding: 0 1vh;
+    background: #000;
+    border-radius: 1.3vh;
+    color: #f1f3f4;
+    font-size: 1.15vh;
+    overflow: hidden;
+    transition: width 0.35s ease, background 0.35s ease;
+    box-shadow: 0 0 0.6vh rgba(0, 0, 0, 0.6);
+}
+.pi_wide { width: 21vh; }
+.pi_ringing { background: #0b3d1f; }
+.pi_time { flex: 1; font-weight: 600; }
+.pi_status { font-size: 1vh; opacity: 0.8; }
+.pi_icon { font-size: 1.1vh; }
+.pi_ringing .pi_icon, .pi_call .pi_icon { color: #3ddc84; }
+.pi_message .pi_icon { color: #8ab4f8; }
+.pi_hint { font-size: 0.95vh; padding: 0.1vh 0.5vh; border-radius: 0.6vh; background: #188038; }
+.pi_timer { font-variant-numeric: tabular-nums; color: #3ddc84; }
+.pi_marquee { flex: 1; overflow: hidden; white-space: nowrap; }
+.pi_marquee span { display: inline-block; }
+.pi_run { padding-left: 100%; animation: pi_scroll 9s linear infinite; }
+.pi_shake { animation: pi_ring 0.8s ease-in-out infinite; }
+
+@keyframes pi_scroll {
+    from { transform: translateX(0); }
+    to { transform: translateX(-100%); }
+}
+@keyframes pi_ring {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-15deg); }
+    75% { transform: rotate(15deg); }
+}
+@keyframes pi_in {
+    from { transform: translateY(4.2vh); }
+    to { transform: translateY(0); }
+}
+</style>

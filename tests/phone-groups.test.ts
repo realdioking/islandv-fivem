@@ -141,7 +141,7 @@ describe('Handy-Gruppen', () => {
     expect(await GR.sendGroupMessage(member, g.id, 'Hi')).toBe('Kein Netz.');
     member.flightMode = false;
     expect(await GR.sendGroupMessage(owner, g.id, '  Treffen um 8  ')).toBeNull();
-    expect(to(2, 'groups_newMessage')[0]!.args).toEqual([g.id, '1111', 'Treffen um 8', expect.any(String), false]);
+    expect(to(2, 'groups_newMessage')[0]!.args).toEqual([g.id, '1111', 'Treffen um 8', expect.any(String), false, 'Crew 3']);
     expect(to(3, 'sound_play')).toHaveLength(1);
     expect(to(1, 'groups_newMessage')).toHaveLength(0);
     await GR.removeMember(owner, g.id, admin.characterId);
@@ -213,5 +213,42 @@ describe('Gruppenanrufe', () => {
     await GR.removeMember(owner, g.id, member.characterId);
     expect(GC.callInfo(g.id, owner.characterId)).toMatchObject({ participants: 2 });
     expect(voice(3)).toEqual([]);
+  });
+});
+
+describe('Dynamic Island', () => {
+  let IS: typeof import('../src/server/phone/island');
+  beforeAll(async () => {
+    IS = await import('../src/server/phone/island');
+  });
+  it('meldet „Handy dabei“ nur bei Änderung', () => {
+    IS.resetIslands();
+    emitted.length = 0;
+    IS.syncIslands();
+    expect(to(1, 'smartphone_island').map((e) => e.args)).toEqual([[true]]);
+    IS.syncIslands();
+    expect(to(1, 'smartphone_island')).toHaveLength(1);
+    owner.inv.removeItem(4);
+    IS.syncIslands();
+    expect(to(1, 'smartphone_island').at(-1)!.args).toEqual([false]);
+    owner.inv.addItem(4);
+  });
+  it('Gruppenanruf meldet Klingeln, Aktiv und Ende an die Insel', async () => {
+    const GC = await import('../src/server/phone/group-calls');
+    GC.resetGroupCalls();
+    const g = await setup();
+    emitted.length = 0;
+    GC.startGroupCall(owner, g.id);
+    expect(to(2, 'smartphone_islandCall').at(-1)!.args).toEqual(['ringing', 'Crew 3']);
+    expect(to(1, 'smartphone_islandCall').at(-1)!.args).toEqual(['active', 'Crew 3']);
+    GC.acceptGroupCall(admin, g.id);
+    expect(to(2, 'smartphone_islandCall').at(-1)!.args).toEqual(['active', 'Crew 3']);
+    GC.hangupGroupCall(admin);
+    expect(to(1, 'smartphone_islandCall').at(-1)!.args[0]).toBe('active'); // Mitglied 3 klingelt noch
+    GC.declineGroupCall(member, g.id);
+    expect(to(3, 'smartphone_islandCall').at(-1)!.args[0]).toBe('');
+    expect(to(1, 'smartphone_islandCall').at(-1)!.args[0]).toBe('');
+    expect(to(2, 'smartphone_islandCall').at(-1)!.args[0]).toBe('');
+    GC.resetGroupCalls();
   });
 });

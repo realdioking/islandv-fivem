@@ -1,0 +1,41 @@
+import { onEvent } from '../core/events';
+import { callComponent, windows } from '../core/nui';
+
+/**
+ * Phase 3 – Dynamic Island (hud/PhoneIsland.vue): Ist das Handy eingesteckt, sieht man unten rechts nur dessen
+ * Oberteil. Eingehende/laufende Anrufe (1:1 und Gruppe) und neue Nachrichten (SMS, Gruppen) erscheinen dort mit
+ * Lauftext. Die Daten stammen aus den bestehenden Handy-Events; neu ist nur smartphone_island (Handy dabei, Server
+ * phone/island.ts) und smartphone_islandCall (Gruppenanruf, phone/group-calls.ts).
+ * Ob das Handy-Fenster offen ist, wird alle OPEN_CHECK_MS verglichen und nur bei Änderung gemeldet (keine Natives).
+ */
+const OPEN_CHECK_MS = 300;
+const island = (method: string, args: unknown[]) => callComponent('PhoneIsland', method, args, true);
+
+export function initPhoneIsland(): void {
+  onEvent('smartphone_island', (has: boolean) => island('setPhone', [Boolean(has)]));
+  onEvent('smartphone_setSettings', (flightMode: boolean) => island('setFlight', [Boolean(flightMode)]));
+
+  // 1:1-Anruf (Ablauf wie phone.ts: callData = eingehend, call = ausgehend, callAccepted = verbunden)
+  onEvent('smartphone_callData', (number: number) => island('setCall', ['ringing', String(number)]));
+  onEvent('smartphone_call', (number: number) => island('setCall', ['outgoing', String(number)]));
+  onEvent('smartphone_setCalledPhonePerson', (name: string) => island('setCallName', [String(name ?? '')]));
+  onEvent('smartphone_callAccepted', () => island('setCall', ['active', '']));
+  for (const end of ['smartphone_destroycall', 'smartphone_hangup', 'smartphone_noCall']) onEvent(end, () => island('setCall', ['', '']));
+
+  // Gruppenanruf
+  onEvent('smartphone_islandCall', (state: string, name: string) => island('setGroupCall', [String(state ?? ''), String(name ?? '')]));
+
+  // Nachrichten
+  onEvent('smartphone_insertNewText', (name: string, text: string) => island('message', [String(name), String(text)]));
+  onEvent('groups_newMessage', (_id: number, name: string, text: string, _time: string, system: boolean, group?: string) => {
+    if (!system) island('message', [`${String(group ?? 'Gruppe')} · ${String(name)}`, String(text)]);
+  });
+
+  let open = false;
+  setInterval(() => {
+    const now = windows.window === 'Smartphone';
+    if (now === open) return;
+    open = now;
+    island('setOpen', [open]);
+  }, OPEN_CHECK_MS);
+}

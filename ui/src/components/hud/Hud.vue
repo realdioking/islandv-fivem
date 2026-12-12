@@ -29,6 +29,7 @@ import Smartphone from "./Smartphone"
 import Laptop from "./Laptop"
 import SzenarioCap from "./SzenarioCap"
 import FunkHud from "./FunkHud"
+import PhoneIsland from "./PhoneIsland"
     
 export default Components.register({
     name: "Hud",
@@ -53,7 +54,8 @@ export default Components.register({
         DutyID,
         Smartphone,
         SzenarioCap,
-        FunkHud
+        FunkHud,
+        PhoneIsland
     },
     data() {
         return {
@@ -65,6 +67,7 @@ export default Components.register({
                 Gangwar,
                 SzenarioCap,
                 FunkHud,
+                PhoneIsland,
                 Announce,
             ]
         }

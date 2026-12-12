@@ -45,11 +45,17 @@ function syncVoice(k: GroupCall): void {
   for (const c of parts) c.player.triggerEvent('voice_group', JSON.stringify(parts.filter((o) => o !== c).map((o) => o.player.id)));
 }
 
+/** Dynamic Island: Zustand des Gruppenanrufs (ringing | active | '') */
+function island(characterId: number, state: '' | 'ringing' | 'active', groupId: number): void {
+  online(characterId)?.player.triggerEvent('smartphone_islandCall', state, state ? (groupById(groupId)?.name ?? 'Gruppe') : '');
+}
+
 function stopRing(k: GroupCall, characterId: number): void {
   const t = k.ringing.get(characterId);
   if (t) clearTimeout(t);
   k.ringing.delete(characterId);
   online(characterId)?.player.triggerEvent('sound_stop');
+  if (!k.participants.has(characterId)) island(characterId, '', k.groupId);
 }
 
 function endIfDone(k: GroupCall): void {
@@ -60,6 +66,7 @@ function endIfDone(k: GroupCall): void {
     if (c) {
       c.player.triggerEvent('voice_group', '[]');
       c.player.triggerEvent('sound_stop');
+      island(id, '', k.groupId);
       notify(c.player, 'yellow', 'Gruppenanruf', 'Der Gruppenanruf ist beendet.');
     }
   }
@@ -78,6 +85,7 @@ export function startGroupCall(c: Character, groupId: number): string | null {
     if (running.ringing.has(c.characterId)) return acceptGroupCall(c, groupId);
     if (busyElsewhere(c)) return 'Du telefonierst gerade.';
     running.participants.add(c.characterId);
+    island(c.characterId, 'active', groupId);
     syncVoice(running);
     refresh(groupId);
     return null;
@@ -90,6 +98,7 @@ export function startGroupCall(c: Character, groupId: number): string | null {
     if (!o || !hasPhone(o) || o.flightMode || busyElsewhere(o)) continue;
     k.ringing.set(id, setTimeout(() => declineGroupCall(o, groupId), RING_MS));
     o.player.triggerEvent('sound_play', 'call', 20, true);
+    island(id, 'ringing', groupId);
     notify(o.player, 'yellow', 'Gruppenanruf', `„${g.name}“ ruft an – Handy (F2) → Gruppen.`, 10);
   }
   if (k.ringing.size === 0) {
@@ -97,6 +106,7 @@ export function startGroupCall(c: Character, groupId: number): string | null {
     return 'Niemand aus der Gruppe ist gerade erreichbar.';
   }
   calls.set(groupId, k);
+  island(c.characterId, 'active', groupId);
   c.player.triggerEvent('sound_play', 'piepton', 20, true);
   refresh(groupId);
   return null;
@@ -107,8 +117,9 @@ export function acceptGroupCall(c: Character, groupId: number): string | null {
   if (!k?.ringing.has(c.characterId)) return 'Dieser Anruf ist vorbei.';
   if (!hasPhone(c) || c.flightMode) return 'Kein Netz.';
   if (callOf(c)) return 'Du telefonierst gerade.';
-  stopRing(k, c.characterId);
   k.participants.add(c.characterId);
+  stopRing(k, c.characterId);
+  island(c.characterId, 'active', groupId);
   for (const id of k.participants) online(id)?.player.triggerEvent('sound_stop');
   syncVoice(k);
   refresh(groupId);
@@ -128,6 +139,7 @@ export function hangupGroupCall(c: Character): void {
   if (!k) return;
   if (k.ringing.has(c.characterId)) return declineGroupCall(c, k.groupId);
   k.participants.delete(c.characterId);
+  island(c.characterId, '', k.groupId);
   c.player.triggerEvent('voice_group', '[]');
   c.player.triggerEvent('sound_stop');
   if (k.participants.size === 0) {

@@ -46,6 +46,7 @@ import { registerPhoneData } from './phone/data';
 import { loadNavigation, registerPhoneApps } from './phone/apps';
 import { loadGroups, registerPhoneGroups } from './phone/groups';
 import { registerGroupCalls } from './phone/group-calls';
+import { registerPhoneIsland } from './phone/island';
 import { registerPhoneCalls } from './phone/calls';
 import { registerPhoneService } from './phone/service';
 import { loadFractions, registerFractionCore } from './fraction/core';
@@ -169,6 +170,7 @@ export function registerSystems(): void {
   registerPhoneApps();
   registerPhoneGroups();
   registerGroupCalls();
+  registerPhoneIsland();
   registerPhoneCalls();
   registerPhoneService();
   registerFractionCore();
