@@ -670,17 +670,14 @@ const v021: Migration = {
   },
 };
 
-/** V022 – Phase 3: Heat und Schließzeit der illegalen Händler (fraction/heat.ts), übersteht Neustarts */
+/** V022 – Phase 3: Schließzeit der Händler nach einer Razzia (fraction/dealer-closure.ts), übersteht Neustarts */
 const v022: Migration = {
   version: 22,
-  name: 'dealer_heat',
+  name: 'dealer_raid',
   async up(ctx) {
-    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`dealer_heat\` (
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`dealer_raid\` (
       \`dealer_id\` INT NOT NULL,
-      \`heat\` DOUBLE NOT NULL DEFAULT 0,
-      \`level\` TINYINT NOT NULL DEFAULT 0,
-      \`closed_until\` DATETIME NULL DEFAULT NULL,
-      \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      \`closed_until\` DATETIME NOT NULL,
       PRIMARY KEY (\`dealer_id\`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
   },
@@ -705,7 +702,7 @@ const v023: Migration = {
   },
 };
 
-/** V024 – Phase 3: Produktions-Heat (Testbetrieb, fraction/production-heat.ts), übersteht Neustarts */
+/** V024 – Phase 3: Heat für Produktion/Verkauf (fraction/heat.ts), übersteht Neustarts */
 const v024: Migration = {
   version: 24,
   name: 'crime_heat',

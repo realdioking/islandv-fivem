@@ -162,7 +162,7 @@ describe('Zugang (E am Händler)', () => {
     expect(D.canUseDealer(fib, d1)).toBe(false);
   });
   it('Menü mit aktuellem Preis und Funktion (BUG-88)', () => {
-    const m = D.dealerMenu(D.dealerById(5)!, EVENING);
+    const m = D.dealerMenu(D.dealerById(5)!, { fractionId: 0, characterId: 1 }, EVENING);
     expect(m.options[1]).toMatchObject({ title: 'Joint Verkaufen', description: 'Joint - 250$', function: 'nativeUI_sellJoints' });
     expect(m.options[2]!.function).toBe('dealer_sell_item|5|71|100');
   });

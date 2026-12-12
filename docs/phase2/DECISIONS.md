@@ -141,12 +141,12 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Der Server sendet die Kontakte (alle 30 s, wie gefordert) statt dass Clients Fahrzeuge suchen: Mit OneSync kennt ein Client ferne Fahrzeuge gar nicht.
 - Blip-Symbole aus der vorhandenen Leitstellen-Zuordnung (vehicleType 2/3/4).
 
-## ADR-026 · Heat gehört dem Händler, Razzia macht ihn neutral (12.12.2026)
-- Betreibervorgabe: Heat ist für die illegalen Händler gedacht – je höher, desto mehr zahlt der Händler. Damit ist Heat Lohn und Risiko zugleich: hohe Preise, aber die Polizei bekommt Hinweise mit Gebiet.
-- Heat aus Umsatz statt Stückzahl, damit Kokain (≈ $ 370/Stück) und Waffen (≈ $ 75.000/Stück) vergleichbar sind; der Waffenhändler zählt fünfmal schwächer, sonst stünde er nach wenigen Waffen auf 100.
-- Razzia nutzt den vorhandenen Dealer-Kampf (Punkte, HUD, 26 min) statt eines neuen Systems; SAPD und FIB zählen zusammen. Der Staat bekommt keine Gangwar-Sperren, damit eine Razzia keine anderen Einsätze blockiert; die Besitzer bekommen die normale Verteidigungssperre.
-- Neutrale Händler wechseln per Erpressung ohne Kampf den Besitzer (es gibt keinen Verteidiger). Danach 5 Tage Schutz wie nach jedem Kampf – sonst könnte die nächste Gang sofort angreifen.
-- Gespeichert in `dealer_heat` (Heat, Hinweisstufe, geschlossen bis), damit ein Neustart weder Heat noch Schließung löscht. V022 war noch nirgends angewendet (Live-DB auf V013) und wurde deshalb ersetzt statt ergänzt.
+## ADR-026 · Eine Heat für Produktion und Verkauf, Preisaufschlag, Razzia macht Händler neutral (12.12.2026)
+- Betreiber: Heat soll nicht nur für Händler sein (Produktion zählt mit), und je höher die Heat, desto mehr zahlt der Händler. Ein zwischenzeitlich gebautes zweites System „Heat je Händler“ wurde auf Wunsch wieder entfernt.
+- Heat gehört der Gang bzw. dem Zivilisten. Der Preisaufschlag richtet sich nach der Heat des Verkäufers: Wer viel produziert, verdient mehr, wird aber eher von der Polizei gefunden.
+- Razzia nutzt den vorhandenen Dealer-Kampf; SAPD und FIB zählen zusammen, der Staat bekommt keine Gangwar-Sperren. Gewinnt der Staat: Händler neutral, Heat der Besitzer-Gang 0, Händler 3 h geschlossen (`dealer_raid`, übersteht Neustarts).
+- Neutrale Händler wechseln per Erpressung ohne Kampf den Besitzer; danach 5 Tage Schutz wie nach jedem Kampf.
+- V022 und die zwischenzeitliche Heat-Tabelle waren noch nirgends angewendet (Live-DB auf V013) und wurden ersetzt.
 
 ## ADR-025 · Farming: Faktoren im Code, Skill mit Rücksetzregel (12.12.2026)
 - Tempo (Ernte ×1,5 schneller) und Verarbeitung (×1,5 länger) als zentrale Faktoren in `economy/farming.ts`, nicht als DB-Änderung: Die 175 Feld- und 17 Verarbeiter-Zeilen bleiben, die Faktoren sind an einer Stelle nachvollziehbar und leicht änderbar.

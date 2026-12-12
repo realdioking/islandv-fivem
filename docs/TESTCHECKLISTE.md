@@ -68,24 +68,20 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] /ev create Rennen → alle bekommen Hinweis; /eventjoin; /ev tp holt Teilnehmer zum Treffpunkt; /ev back bringt zurück
 - [ ] /ev points Vorname Nachname 5, /eventtop zeigt Rangliste; /ev reward 1 1000 zahlt aufs Konto; /ev end meldet Rangliste
 
-## Produktions-Heat (Testbetrieb)
-- [ ] Gang produziert im Labor / bestellt Waffen / kocht im Camper → `/prodheat` zeigt steigenden Wert für f:<Gang>
-- [ ] Ab 40: SAPD/FIB im Dienst bekommen „Anonymer Tipp“ mit rotem Gebiet; ab 80 „Razzia-Hinweis“
-- [ ] Dealer-Menü „Produktionsspuren verwischen“: $ 10.000, −25, zweites Mal erst nach 1 h
-- [ ] Gefällt es? → Entscheidung Betreiber
-
 ## Coast Guard / Air Force Radar
 - [ ] Admin im Kontrollturm: `/radarstation add 15 Tower Zancudo`, `/radarstation list`
 - [ ] Army im Dienst im Turm: Blips aller ausgeparkten Boote/Helis/Flugzeuge mit Modell und ID; außerhalb des Radius verschwinden sie (≤ 5 s)
 - [ ] Army im Dienst in Army-Heli/-Boot: gleiche Blips, sie wandern alle 30 s mit
 - [ ] Army außer Dienst, andere Fraktion oder Army-LKW: keine Blips
 
-## Händler-Heat, Razzia, neutrale Händler
-- [ ] Am Händler verkaufen → `/heat` (Admin) zeigt steigende Heat; Menütitel „Dealer · Heat X (+Y %)“, Preise steigen mit
-- [ ] Ab 40: SAPD/FIB im Dienst bekommen „Anonymer Tipp“ mit rotem Gebiet; ab 80 „Razzia-Hinweis“ mit kleinerem Gebiet
-- [ ] Polizist im Dienst (Rang ≥ 5, mind. 4 Beamte im Dienst) drückt F10 am Händler einer Gang → Razzia-Kampf, Gang wird benachrichtigt
-- [ ] Staat gewinnt: Händler gehört niemandem, Heat 0, Menü sagt „dicht gemacht … in X min“; F10 einer Gang wird abgelehnt
-- [ ] Nach 3 h: Gang (Rang 10) drückt F10 am neutralen Händler → gehört sofort der Gang, Schutzgeld fließt
+## Heat, Razzia, neutrale Händler
+- [ ] Gang produziert im Labor / bestellt Waffen / kocht im Camper / verkauft → `/heat` zeigt steigenden Wert für f:<Gang>
+- [ ] Dealer-Menütitel „Dealer · Heat X (+Y %)“, Preise steigen mit der Gang-Heat
+- [ ] Ab 40: SAPD/FIB im Dienst bekommen „Anonymer Tipp“ mit rotem Gebiet; ab 80 „Razzia-Hinweis“
+- [ ] Dealer-Menü „Informant bestechen“: $ 10.000, −25, zweites Mal erst nach 1 h
+- [ ] Polizist im Dienst (Rang ≥ 5, mind. 4 Beamte im Dienst) drückt F10 am Händler einer Gang → Razzia-Kampf
+- [ ] Staat gewinnt: Händler neutral, Gang-Heat 0, Menü sagt „dicht gemacht … in X min“; F10 einer Gang abgelehnt
+- [ ] Nach 3 h: Gang (Rang 10) drückt F10 am neutralen Händler → gehört sofort der Gang
 - [ ] Neustart: Heat und Schließung bleiben erhalten
 
 ## Farming-Tempo und Skill

@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-/** Phase 3 Händler-Heat: Umsatz → Heat → Preisaufschlag, Hinweise an SAPD/FIB im Dienst, Abbau, Razzia-Schließung, Bestechung. */
+/** Phase 3 Heat: Anstieg, Schwellen-Hinweise an SAPD/FIB im Dienst, Abbau, Standortwechsel, Bestechung. */
 const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
 const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
 const g = globalThis as Record<string, unknown>;
@@ -30,8 +30,10 @@ Object.assign(g, {
 type Ch = import('../src/server/character/character').Character;
 let H: typeof import('../src/server/fraction/heat');
 let gang: Ch;
+let civ: Ch;
 const notes = (src: number) => emitted.filter((e) => e.target === src && e.name === 'notification_send').map((e) => String((JSON.parse(String(e.args[0])) as { text: string }).text));
 const hints = (src: number) => emitted.filter((e) => e.target === src && e.name === 'heat_hint');
+const LAB = { x: 1000, y: 1000, z: 30 };
 
 beforeAll(async () => {
   const dbm = await import('../src/server/core/db');
@@ -48,7 +50,7 @@ beforeAll(async () => {
     return c;
   };
   gang = mk(1, 12);
-  mk(2, 0);
+  civ = mk(2, 0);
   mk(3, 2, true);
   mk(4, 3, false);
 });
@@ -58,61 +60,68 @@ beforeEach(() => {
   gang.moneyHand = 20_000;
 });
 
-const POS = { x: 1000, y: 1000, z: 30 };
-
-describe('Händler-Heat', () => {
-  it('steigt mit dem Umsatz (1 je $ 5.000, Waffenhändler je $ 25.000) und erhöht den Preis bis +40 %', () => {
-    H.addSaleHeat(2, POS, 50_000, false);
-    expect(H.heatOf(2)).toBe(10);
-    expect(H.heatPriceFactor(2)).toBeCloseTo(1.04);
-    H.addSaleHeat(6, POS, 250_000, true);
-    expect(H.heatOf(6)).toBe(10);
-    H.addSaleHeat(2, POS, 10_000_000, false);
-    expect(H.heatOf(2)).toBe(H.MAX_HEAT);
-    expect(H.heatPriceFactor(2)).toBeCloseTo(1.4);
+describe('Heat', () => {
+  it('Gang → Fraktions-Heat, Zivilist → Charakter-Heat', () => {
+    expect(H.subjectOf(gang)).toBe('f:12');
+    expect(H.subjectOf(civ)).toBe('c:200');
+    H.addHeatFor(gang, 5, LAB);
+    expect(H.heatOf('f:12')).toBe(5);
   });
-  it('Tipp ab 40, Razzia-Hinweis ab 80 – je einmal, nur an Polizei im Dienst, Gebiet in der Nähe', () => {
-    H.addSaleHeat(2, POS, 195_000, false, () => 0.5); // 39
+  it('Tipp ab 40, Razzia ab 80 – je einmal, nur an Polizei im Dienst, Gebiet in der Nähe', () => {
+    H.addHeat('f:12', 39, LAB, 0, () => 0.5);
     expect(notes(3)).toEqual([]);
-    H.addSaleHeat(2, POS, 5_000, false, () => 0.5);
-    H.addSaleHeat(2, POS, 5_000, false, () => 0.5);
+    H.addHeat('f:12', 1, LAB, 0, () => 0.5);
+    H.addHeat('f:12', 1, LAB, 0, () => 0.5);
     expect(notes(3)).toHaveLength(1);
     expect(notes(3)[0]).toContain('Anonymer Tipp');
     expect(notes(4)).toEqual([]); // FIB außer Dienst
     const [, x, y, , radius] = hints(3)[0]!.args as number[];
-    expect(Math.hypot(x! - POS.x, y! - POS.y)).toBeLessThanOrEqual(300);
+    expect(Math.hypot(x! - LAB.x, y! - LAB.y)).toBeLessThanOrEqual(300);
     expect(radius).toBe(500);
-    H.addSaleHeat(2, POS, 200_000, false, () => 0.5);
+    H.addHeat('f:12', 40, LAB, 0, () => 0.5);
     expect(notes(3).at(-1)).toContain('Razzia-Hinweis');
+    expect(H.heatOf('f:12')).toBe(81);
+    H.addHeat('f:12', 50, LAB, 0, () => 0.5);
+    expect(H.heatOf('f:12')).toBe(H.MAX_HEAT);
     expect(notes(3)).toHaveLength(2);
   });
-  it('Abbau 2 je 10 min; Hinweis erst nach deutlichem Absinken wieder scharf', () => {
-    H.addSaleHeat(2, POS, 225_000, false, () => 0.5); // 45
+  it('Abbau alle 10 min; Hinweis erst nach deutlichem Absinken wieder scharf', () => {
+    H.addHeat('f:12', 45, LAB, 0, () => 0.5);
     expect(notes(3)).toHaveLength(1);
-    H.decayHeat(); // 43
-    H.addSaleHeat(2, POS, 5_000, false, () => 0.5);
-    expect(notes(3)).toHaveLength(1);
-    for (let i = 0; i < 8; i++) H.decayHeat(); // 44 → 28: wieder scharf
-    H.addSaleHeat(2, POS, 75_000, false, () => 0.5);
+    H.decayHeat(); // 42
+    H.addHeat('f:12', 1, LAB, 0, () => 0.5);
+    expect(notes(3)).toHaveLength(1); // noch nicht erneut
+    for (let i = 0; i < 4; i++) H.decayHeat(); // 43 → 31 (< 30? nein) → weiter
+    H.decayHeat(); // 28 → unter 30: wieder scharf
+    H.addHeat('f:12', 15, LAB, 0, () => 0.5);
     expect(notes(3)).toHaveLength(2);
-    for (let i = 0; i < 30; i++) H.decayHeat();
-    expect(H.heatOf(2)).toBe(0);
+    for (let i = 0; i < 20; i++) H.decayHeat();
+    expect(H.heatEntry('f:12')).toBeUndefined();
   });
-  it('Razzia: Heat 0 und 3 h geschlossen', () => {
-    H.addSaleHeat(2, POS, 300_000, false);
-    H.closeDealer(2, 1_000);
-    expect(H.heatOf(2)).toBe(0);
-    expect(H.isClosed(2, 1_000 + 3 * 3_600_000 - 1)).toBe(true);
-    expect(H.isClosed(2, 1_000 + 3 * 3_600_000)).toBe(false);
+  it('Standortwechsel > 1 km senkt die Heat um 30 % (höchstens alle 6 h)', () => {
+    H.addHeat('c:200', 30, LAB, 0);
+    H.addHeat('c:200', 1, { x: 5000, y: 1000, z: 30 }, 1000);
+    expect(H.heatOf('c:200')).toBeCloseTo(22);
+    H.addHeat('c:200', 1, LAB, 2000);
+    expect(H.heatOf('c:200')).toBeCloseTo(23);
   });
-  it('Bestechung am Händler: $10.000 bar gegen −25, danach 1 h Pause', () => {
-    expect(H.bribe(gang, 2, 0)).toBe('Hier gibt es nichts zu vertuschen.');
-    H.addSaleHeat(2, POS, 300_000, false);
-    expect(H.bribe(gang, 2, 10)).toBeNull();
+  it('Bestechung: $10.000 bar gegen −25, danach 1 h Pause', () => {
+    expect(H.bribe(gang, 0)).toBe('Hier gibt es nichts zu vertuschen.');
+    H.addHeat('f:12', 60, LAB, 0);
+    expect(H.bribe(gang, 10)).toBeNull();
     expect(gang.moneyHand).toBe(10_000);
-    expect(H.heatOf(2)).toBe(35);
-    expect(H.bribe(gang, 2, 20)).toContain('später');
+    expect(H.heatOf('f:12')).toBe(35);
+    expect(H.bribe(gang, 20)).toContain('später');
     gang.moneyHand = 100;
-    expect(H.bribe(gang, 2, 4_000_000)).toContain('10000');
+    expect(H.bribe(gang, 4_000_000)).toContain('10000');
+  });
+  it('Preisaufschlag beim Händler nach eigener (Gang-)Heat, Razzia setzt zurück', () => {
+    expect(H.heatPriceFactor(gang)).toBe(1);
+    H.addHeat('f:12', 50, LAB, 0);
+    expect(H.heatPriceFactor(gang)).toBeCloseTo(1.2);
+    H.addHeat('f:12', 80, LAB, 0);
+    expect(H.heatPriceFactor(gang)).toBeCloseTo(1.4);
+    H.resetHeat('f:12');
+    expect(H.heatOf('f:12')).toBe(0);
   });
 });

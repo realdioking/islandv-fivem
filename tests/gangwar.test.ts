@@ -226,9 +226,11 @@ describe('Dealer-Erpressung', () => {
 
 describe('Phase 3: Razzia des Staats und neutrale Händler', () => {
   let H: typeof import('../src/server/fraction/heat');
+  let DC: typeof import('../src/server/fraction/dealer-closure');
   const cops: Ch[] = [];
   beforeAll(async () => {
     H = await import('../src/server/fraction/heat');
+    DC = await import('../src/server/fraction/dealer-closure');
     const chars = await import('../src/server/character/character');
     const { players } = await import('../src/server/core/player');
     for (const src of [7, 8, 9, 10]) {
@@ -242,6 +244,7 @@ describe('Phase 3: Razzia des Staats und neutrale Händler', () => {
   });
   beforeEach(() => {
     H.resetHeatForTests();
+    DC.resetDealerClosures();
     for (const c of cops) {
       c.duty = true;
       c.fracRank = 5;
@@ -269,8 +272,8 @@ describe('Phase 3: Razzia des Staats und neutrale Händler', () => {
     expect(notes(7).at(-1)).toContain('arbeitet für niemanden');
     expect(G.dealerFights.size).toBe(0);
   });
-  it('Razzia gewonnen: Beamte (SAPD + FIB) zählen zusammen, Händler neutral, Heat 0, geschlossen', async () => {
-    H.addSaleHeat(2, { x: 0, y: 0, z: 0 }, 300_000, false);
+  it('Razzia gewonnen: Beamte (SAPD + FIB) zählen zusammen, Händler neutral, Gang-Heat 0, geschlossen', async () => {
+    H.addHeat('f:12', 60, { x: 0, y: 0, z: 0 });
     expect(startRaid()).toBe(true);
     expect(notes(1)).toContain('Der Staat führt eine Razzia an eurem Dealer durch – verteidigt ihn!');
     expect(fr[12]!.inGangwar).toBe(true);
@@ -287,8 +290,8 @@ describe('Phase 3: Razzia des Staats und neutrale Händler', () => {
     await G.tickDealerFight(key, fight);
     const d = D.dealerById(2)!;
     expect(d.owningFractionId).toBe(0);
-    expect(H.heatOf(2)).toBe(0);
-    expect(H.isClosed(2)).toBe(true);
+    expect(H.heatOf('f:12')).toBe(0); // Heat der Besitzer-Gang zurückgesetzt
+    expect(DC.isClosed(2)).toBe(true);
     expect(fr[12]!.inGangwar).toBe(false);
     expect(notes(2)).toContain('Die Razzia war erfolgreich – euer Dealer ist weg!');
     expect(notes(8)).toContain('Razzia erfolgreich: Der Dealer ist zerschlagen und vorerst geschlossen!');
@@ -305,7 +308,7 @@ describe('Phase 3: Razzia des Staats und neutrale Händler', () => {
     fight.restTime = 0;
     await G.tickDealerFight(key, fight);
     expect(D.dealerById(2)!.owningFractionId).toBe(12);
-    expect(H.isClosed(2)).toBe(false);
+    expect(DC.isClosed(2)).toBe(false);
     expect(notes(1)).toContain('Ihr habt die Razzia abgewehrt!');
   });
   it('neutraler, offener Händler: Gang übernimmt ihn per F10 direkt (ohne Kampf)', () => {

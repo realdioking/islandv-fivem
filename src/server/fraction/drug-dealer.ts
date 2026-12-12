@@ -1,5 +1,5 @@
-import { addHeatFor as addProductionHeat, bribeProduction, BRIBE_COST as PROD_BRIBE_COST, BRIBE_HEAT as PROD_BRIBE_HEAT, HEAT as PROD_HEAT } from './production-heat';
-import { addSaleHeat, bribe, BRIBE_COST, BRIBE_HEAT, closeDealer, closedUntil, heatOf, heatPriceFactor, isClosed } from './heat';
+import { addHeatFor, bribe, BRIBE_COST, BRIBE_HEAT, HEAT, heatOf, heatPriceFactor, resetHeat, subjectOf } from './heat';
+import { closeDealer, closedUntil, isClosed } from './dealer-closure';
 import { arg } from '../../shared/validation';
 import { toDbDateTime, parseDbDate } from '../../shared/datetime';
 import { characterOf, characters, type Character } from '../character/character';
@@ -21,8 +21,8 @@ import { Fraction } from '../../shared/fractions';
  * Load/LoadDealer.cs, Handler/Dealers/DealerHandler.cs + DealerItemHandler.cs, Objects/NativeUI ("<id>D"),
  * PressEEvent (DEALER INTERAKTION), RemoteEvent/NativeUI/Drugs/NativeUIDrugs.cs (ProcessItemSale),
  * NativeUIGeneralEvent.dealer_sell_item, ChatEvent /findhint.
- * Kampf um Händler (Erpressung, F10): fraction/gangwar.ts. Phase 3: Heat je Händler (fraction/heat.ts) – Preis-
- * aufschlag, Razzia durch den Staat (neutral + geschlossen), Erpressung neutraler Händler.
+ * Kampf um Händler (Erpressung, F10): fraction/gangwar.ts. Phase 3: Heat (fraction/heat.ts) – Preis-
+ * aufschlag nach der Heat des Verkäufers, Razzia durch den Staat (neutral + geschlossen), Erpressung neutraler Händler.
  *
  * Unterschiede zum Bestand (mit Grund):
  * - BUG-86: Verkauf an einen Händler, der das Item gar nicht kauft (Client sendet z. B. sellGold am Kokain-Händler),
@@ -72,13 +72,14 @@ export function currentPrice(item: DealerItem, now = new Date()): number {
   return round2(item.basePrice * factor);
 }
 
-/** Phase 3: Preis am Händler inklusive Heat-Aufschlag (bis +40 %) */
-export function dealerPrice(d: Dealer, item: DealerItem, now = new Date()): number {
-  return round2(currentPrice(item, now) * heatPriceFactor(d.id));
+/** Phase 3: Preis für diesen Verkäufer inklusive Heat-Aufschlag seiner Gang bzw. seiner eigenen Heat (bis +40 %) */
+export function dealerPrice(c: Pick<Character, 'fractionId' | 'characterId'>, item: DealerItem, now = new Date()): number {
+  return round2(currentPrice(item, now) * heatPriceFactor(c));
 }
 
 /** Phase 3: Razzia des Staats gewonnen – Händler neutral, Heat 0, für einige Stunden geschlossen */
 export async function neutralizeDealer(d: Dealer, now = new Date()): Promise<void> {
+  if (d.owningFractionId > 0) resetHeat(`f:${d.owningFractionId}`);
   d.owningFractionId = 0;
   d.allowFight = false;
   closeDealer(d.id, now.getTime());
@@ -153,16 +154,16 @@ const itemName = (id: number) => itemDef(id)?.name ?? `Item ${id}`;
 const fmt = (n: number) => String(n).replace('.', ',');
 
 /** NativeUI.getData("<id>D") */
-export function dealerMenu(d: Dealer, now = new Date()) {
+export function dealerMenu(d: Dealer, seller: Pick<Character, 'fractionId' | 'characterId'>, now = new Date()) {
   const options: { id: number; title: string; description: string; function: string }[] = [{ id: 0, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' }];
   let i = 1;
   for (const it of d.items.values()) {
-    const price = dealerPrice(d, it, now);
+    const price = dealerPrice(seller, it, now);
     const fn = it.function || `dealer_sell_item|${d.id}|${it.itemId}|${price}`;
     options.push({ id: i++, title: `${itemName(it.itemId)} Verkaufen`, description: `${itemName(it.itemId)} - ${fmt(price)}$`, function: fn });
   }
-  const h = Math.round(heatOf(d.id));
-  return { windowTitle: h > 0 ? `Dealer · Heat ${h} (+${Math.round((heatPriceFactor(d.id) - 1) * 100)} %)` : 'Dealer', options };
+  const h = Math.round(heatOf(subjectOf(seller)));
+  return { windowTitle: h > 0 ? `Dealer · Heat ${h} (+${Math.round((heatPriceFactor(seller) - 1) * 100)} %)` : 'Dealer', options };
 }
 
 function pressEDealer(p: IvPlayer, c: Character): boolean {
@@ -170,11 +171,9 @@ function pressEDealer(p: IvPlayer, c: Character): boolean {
     if (p.distanceTo(d.pos) > RANGE) continue;
     if (canUseDealer(c, d) && isClosed(d.id)) notify(p, 'red', 'Dealer', closedText(d));
     else if (canUseDealer(c, d)) {
-      const menu = dealerMenu(d);
+      const menu = dealerMenu(d, c);
       // Phase 3: Informant bestechen (Heat senken)
       menu.options.push({ id: 99, title: 'Informant bestechen', description: `$ ${BRIBE_COST}: Die Polizei verliert die Spur (Heat −${BRIBE_HEAT})`, function: 'nativeUI_bribeInformant' });
-      // Phase 3 Produktions-Heat (Testbetrieb): Spuren der eigenen Produktion verwischen
-      menu.options.push({ id: 98, title: 'Produktionsspuren verwischen', description: `$ ${PROD_BRIBE_COST}: Die Polizei verliert die Spur zu euren Laboren (Produktions-Heat −${PROD_BRIBE_HEAT})`, function: 'nativeUI_bribeProduction' });
       p.triggerEvent('window_show', 'NativeUI', JSON.stringify(menu));
       p.triggerEvent('chat_disable');
     }
@@ -253,9 +252,8 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
   const fromMain = Math.min(sold, c.inv.getItemAmount(itemId));
   if (fromMain > 0) c.inv.takeItem(itemId, fromMain);
   if (sold - fromMain > 0) c.inv.takeBackpackItem(itemId, sold - fromMain);
-  const price = roundMoney(dealerPrice(d, dealerItem) * sold);
-  addSaleHeat(d.id, d.pos, price, d.id === WEAPON_DEALER_ID); // Phase 3: Umsatz macht den Händler heiß
-  addProductionHeat(c, PROD_HEAT.dealerSalePerItem * sold, d.pos); // Phase 3 Produktions-Heat (Testbetrieb)
+  const price = roundMoney(dealerPrice(c, dealerItem) * sold);
+  addHeatFor(c, HEAT.dealerSalePerItem * sold, d.pos); // Phase 3
   const money = roundMoney(price * o.payoutShare);
   c.handTransaction(`Verkauf von Item ${itemName(itemId)}(${itemId}) bei Dealer ${d.id} für $${money}`, money);
   notify(p, 'green', o.hint ? 'Verkäufer' : header, o.doneText(sold, money));
@@ -414,16 +412,8 @@ export function registerDrugDealers(): void {
     if (!c) return;
     const d = nearestDealer(p);
     if (!d || !canUseDealer(c, d)) return;
-    const error = bribe(c, d.id);
+    const error = bribe(c);
     notify(p, error ? 'red' : 'green', 'Informant', error ?? 'Der Informant sorgt dafür, dass die Polizei eine falsche Spur verfolgt.');
-  });
-  onClient('nativeUI_bribeProduction', [], (p) => {
-    const c = characterOf(p);
-    if (!c) return;
-    const d = nearestDealer(p);
-    if (!d || !canUseDealer(c, d)) return;
-    const error = bribeProduction(c);
-    notify(p, error ? 'red' : 'green', 'Informant', error ?? 'Der Informant lenkt die Polizei von euren Produktionsorten ab.');
   });
   command('/findhint', ({ c }) => {
     if (c) findHint(c);

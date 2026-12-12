@@ -4,6 +4,7 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Heat ist wieder ein System (Produktion + Verkauf); Händler zahlen nach der Heat des Verkäufers mehr; Händler-Heat entfernt.
 - Produktions-Heat wieder aktiv (Testbetrieb) – zusätzlich zur Händler-Heat.
 - Army-Radar: Boote und Luftfahrzeuge als Blips mit Modell und ID für Army in Army-Boot/-Luftfahrzeug oder im Kontrollturm.
 - Handy: Lautsprecher im Anruf – Umstehende hören mit und reden mit.

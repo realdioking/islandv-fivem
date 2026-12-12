@@ -1,4 +1,4 @@
-import { addHeat, HEAT } from './production-heat';
+import { addHeat, HEAT } from './heat';
 import { characters, type Character } from '../character/character';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
@@ -141,7 +141,7 @@ export function cookOnce(v: IvVehicle, random: () => number = Math.random): bool
   bag.take(BAGGY, amount);
   bag.take(PASTE, 1);
   bag.add(COCAINE, amount);
-  // Phase 3 Produktions-Heat (Testbetrieb): Gang-Fahrzeug → Gang, sonst Besitzer-Charakter; Luftfilter senkt sie
+  // Phase 3 Heat: Gang-Fahrzeug → Gang, sonst Besitzer-Charakter; Luftfilter senkt sie
   if (v.exists()) addHeat(v.fractionId >= 11 && v.fractionId <= 40 ? `f:${v.fractionId}` : `c:${v.ownerCharacterId}`, filterBag ? HEAT.camperCookFiltered : HEAT.camperCook, v.position());
   return true;
 }

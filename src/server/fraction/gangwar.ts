@@ -14,7 +14,7 @@ import { weaponHash } from '../weapons/hashes';
 import { gangwar as weaponGangwar } from '../weapons/index';
 import { firstInteractionOf, fractionById, isInGangwar, memberAmount, setEnterGangwarAction } from './core';
 import { allDealers, dealerById, dealerCountOf, neutralizeDealer, setLastAttack, takeOverDealer, type Dealer } from './drug-dealer';
-import { isClosed } from './heat';
+import { isClosed } from './dealer-closure';
 import { Fraction } from '../../shared/fractions';
 import { distance3 as d3 } from '../../shared/math';
 import { tune, tuneMin } from '../core/tuning';
