@@ -112,15 +112,19 @@ function initFunkWindow(): void {
 export function initVoice(): void {
   initFunkWindow();
   onEvent('voice_radio', (json: string) => {
+    let speakers: unknown[] = [];
     try {
-      const d = JSON.parse(String(json)) as { members?: unknown; talking?: unknown };
+      const d = JSON.parse(String(json)) as { members?: unknown; talking?: unknown; speakers?: unknown };
       radio = {
         members: Array.isArray(d.members) ? d.members.map(Number) : [],
         talking: Array.isArray(d.talking) ? d.talking.map(Number) : [],
       };
+      if (Array.isArray(d.speakers)) speakers = d.speakers;
     } catch {
       radio = { members: [], talking: [] };
     }
+    // Phase 3 Funk-HUD (hud/FunkHud.vue): nur Fraktionskanäle liefern Sprecher; Ausblenden/Farbwechsel macht die UI
+    callComponent('FunkHud', 'setSpeakers', [JSON.stringify(speakers)], true);
   });
   onEvent('voice_call', (id: number) => {
     callPartner = Number(id);

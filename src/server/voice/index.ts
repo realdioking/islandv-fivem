@@ -41,6 +41,21 @@ const log = createLogger('voice');
 export const ITEM_RADIO = 22;
 export const ADMIN_CHANNEL = 1337;
 const RADIO_SYNC_MS = 1000;
+/** Phase 3 Funk-HUD: höchstens so viele Sprecher werden angezeigt */
+export const HUD_MAX_SPEAKERS = 5;
+/** Ab diesem Fraktionsrang erscheint das Leitungssymbol (wie fraction/member-rights LEADER_RANK) */
+const HUD_LEADER_RANK = 10;
+
+/** Fraktionsinterner Kanal: Fraktion × 1000 bis + 10 (Staats-, Sondereinheits- und freie Kanäle nicht) */
+export const isFractionChannel = (ch: number): boolean => ch >= 1000 && ch % 1000 <= 10;
+
+export interface HudSpeaker {
+  id: number;
+  name: string;
+  leader: boolean;
+  /** Dauerfunk (bleibt dauerhaft im HUD) */
+  stay: boolean;
+}
 
 /** FunkEvent.checkFractionCanal mit geschlossenem Ende (SEC-79) */
 export function channelAllowed(c: Pick<Character, 'duty' | 'fractionId' | 'fracRank' | 'specialduty'>, ch: number): boolean {
@@ -139,6 +154,12 @@ export function togglePushToTalk(p: IvPlayer, c: Character): void {
 const lastRadio = new Map<number, string>();
 const lastMuted = new Map<number, boolean>();
 
+function hudSpeaker(p: IvPlayer): HudSpeaker | null {
+  const c = characterOf(p);
+  if (!c) return null;
+  return { id: p.id, name: `${c.firstname} ${c.lastname}`, leader: c.fracRank >= HUD_LEADER_RANK, stay: (p.serverShared('funkStayOnline') as boolean | undefined) === true };
+}
+
 /** Jede Sekunde: Mitglieder/Sendende je Kanal an die Mitglieder; Tote stumm */
 export function syncVoice(): void {
   const byChannel = new Map<number, IvPlayer[]>();
@@ -155,7 +176,10 @@ export function syncVoice(): void {
   for (const p of players.all()) {
     const ch = channelOf(p);
     const members = ch === -1 ? [] : byChannel.get(ch) ?? [];
-    const data = JSON.stringify({ members: members.map((m) => m.id), talking: members.filter(talking).map((m) => m.id) });
+    const sending = members.filter(talking);
+    // Phase 3 Funk-HUD: Namen nur in fraktionsinternen Kanälen (dort kennen sich alle); sonst nur IDs wie bisher
+    const speakers = isFractionChannel(ch) ? sending.slice(0, HUD_MAX_SPEAKERS).map(hudSpeaker).filter((s): s is HudSpeaker => s !== null) : [];
+    const data = JSON.stringify({ members: members.map((m) => m.id), talking: sending.map((m) => m.id), channel: ch, speakers });
     if (lastRadio.get(p.id) === data) continue;
     lastRadio.set(p.id, data);
     p.triggerEvent('voice_radio', data);

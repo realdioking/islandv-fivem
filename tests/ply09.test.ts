@@ -114,6 +114,25 @@ describe('Kanalrechte (SEC-79)', () => {
 });
 
 describe('Funk', () => {
+  it('Funk-HUD: höchstens 5 Sprecher, Leitungssymbol ab Rang 10, freie Kanäle ohne Namen', async () => {
+    expect(Vo.HUD_MAX_SPEAKERS).toBe(5);
+    a.fracRank = 10;
+    await fire('funk_setFunkKanal', 1, 4242, false);
+    await fire('funk_setFunkKanal', 2, 4242, false);
+    Vo.syncVoice();
+    const free = JSON.parse(String(to(1, 'voice_radio').at(-1)!.args[0])) as { talking: number[]; speakers: unknown[] };
+    expect(free.talking.sort()).toEqual([1, 2]);
+    expect(free.speakers).toEqual([]);
+    await fire('funk_setFunkOffline', 1);
+    await fire('funk_setFunkOffline', 2);
+    await fire('funk_setFunkKanal', 1, 1001, false);
+    Vo.syncVoice();
+    const own = JSON.parse(String(to(1, 'voice_radio').at(-1)!.args[0])) as { speakers: { leader: boolean }[] };
+    expect(own.speakers[0]!.leader).toBe(true);
+    await fire('funk_setFunkOffline', 1);
+    a.fracRank = 0;
+    Vo.syncVoice();
+  });
   it('betreten mit Log, PTT senden mit Piepton, Wechsel Dauerbetrieb, ausschalten', async () => {
     await fire('funk_setFunkKanal', 1, 1003, true);
     expect(notes(1)).toContain('Du hast den Funk betreten!');
@@ -135,6 +154,12 @@ describe('Funk', () => {
     const ra = JSON.parse(String(to(1, 'voice_radio').at(-1)!.args[0])) as { members: number[]; talking: number[] };
     expect(ra.members.sort()).toEqual([1, 2]);
     expect(ra.talking.sort()).toEqual([1, 2]);
+    // Phase 3 Funk-HUD: Fraktionskanal 1003 → Sprecher mit Name, Leitung (Rang 10+), Dauerfunk
+    const hud = (JSON.parse(String(to(1, 'voice_radio').at(-1)!.args[0])) as { speakers: { id: number; name: string; leader: boolean; stay: boolean }[] }).speakers;
+    expect(hud.map((x) => [x.id, x.stay]).sort()).toEqual([[1, false], [2, true]]);
+    expect(hud.find((x) => x.id === 1)!.name).toBe(`${a.firstname} ${a.lastname}`);
+    expect(Vo.isFractionChannel(1003)).toBe(true);
+    expect([Vo.isFractionChannel(1011), Vo.isFractionChannel(911), Vo.isFractionChannel(105), Vo.isFractionChannel(995)]).toEqual([false, false, false, false]);
     await fire('funk_deactivateFunk', 1);
     expect(to(1, 'stats_setFunk').at(-1)!.args).toEqual([3]);
     await fire('funk_changePushToTalk', 1);
