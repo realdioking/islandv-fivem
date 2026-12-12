@@ -135,6 +135,32 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-033 · Gang-Gebiete, Mietwagen, Fahrzeugdiebstahl, Rekrut-Sperre (12.12.2026)
+- Gebiete = vorhandene Gangwar-Orte (7), Besitz = letzter Sieger eines Schutzgeld-Kampfs dort; Startverteilung per `/gebiet setzen`. Für alle sichtbar (Laden-Blips sind es bereits). Einkommen in die Fraktionskasse nur mit ≥ 2 Mitgliedern online, Heat-Abschlag bis −50 %.
+- Mietwagen (Betreiber: NPC + Business): zwei Schalter am LSIA (Ankunftsort neuer Charaktere), Mieten nicht persistent, Firmenflotte in `business_rental_fleet`.
+- Diebstahl (Betreiber: NPC + Spieler temporär): NPC-Wagen kurzschließen und beim Hehler (nur Gangs) verkaufen; Spielerfahrzeuge nur fahren, Alarm + Leitstelle, Besitz bleibt, verlassen → Verwahrstelle. Staats-/Fraktionsfahrzeuge gesperrt.
+- Rekrut (Rang 0) in allen Fraktionen; sperrfreie Kündigung als Rekrut nur im öffentlichen Dienst (SAMD, SAPD, FIB, DMV, DOJ, Army).
+- Log-Aufbewahrung: Geld-/Item-Logs abweichend vom Wunsch „täglich löschen“ 30 Tage (Kategorie B), weil der Support sie für Rückerstattungen und Dupe-Prüfungen braucht; einstellbar.
+
+## ADR-032 · Log-Aufbewahrung nach Kategorien, Backups komprimiert und optional gespiegelt (12.12.2026)
+
+**Entscheidung:** `core/log-retention.ts` kürzt täglich um 05:00 jede `log_*`-Tabelle auf ihre Frist – A Admin/Anti-Cheat/Sanktionen 90 Tage, B Geld/Handel/Items/Tod/Login 30 Tage, C von Spielfunktionen gelesen ≥ 7 Tage, D übrige Rohdaten 1 Tag (Einstellungen `logs.*`, Kategorie „Logs“). Gelöscht wird nur, wenn die letzte Sicherung jünger als 24 h ist, in Stapeln zu 5000 Zeilen. Datumsspalte live aus information_schema (Einfügezeitpunkt, sonst Tag/Monat/Jahr). Neue, nicht eingeordnete Tabellen werden nie geleert, sondern gemeldet. `log_lifeinvader` behält seine Bestandsregel (60 Tage). Backups werden mit gzip komprimiert (node:zlib, in der FXServer-Sandbox über PowerShell/.NET-GZipStream) und optional nach `islandv_backup_copy_dir` kopiert (gleiche Aufbewahrung).
+
+**Begründung:** Betreibervorgabe (Admin-/AC-Logs 1–3 Monate, Rest täglich). B bleibt 30 Tage, weil der Support Rückerstattungen und Dupe-/Betrugsfälle nur mit Geld- und Item-Verläufen prüfen kann. Unbekannte Tabellen nicht zu löschen verhindert, dass eine neue Funktion ihre Daten verliert. Die Sicherungs-Sperre erfüllt „keine Löschung ohne Sicherung“.
+
+**Folgen:** Die meisten Log-Tabellen haben keinen Index auf der Datumsspalte – jeder Stapel liest die Tabelle; bei großen Tabellen später per Migration Indizes ergänzen. Neue Log-Tabellen müssen in `LOG_TABLES` eingetragen werden (Test prüft das gegen den Servercode).
+
+## ADR-031 · Neue Routenjobs Trucker, Lieferfahrer, Busfahrer – Routen im Code, Lohn in $/h (12.12.2026)
+- Betreiber „Ja gerne“: drei neue Nebenjobs (IDs 7–9) auf der bestehenden Job-Struktur (Rathaus-Annahme, E am Depot, Jobfahrzeug −1002, Checkpoint-Client, Lohn über `workedMoney` zum Payday). Code: `economy/route-jobs.ts`, Daten `economy/route-jobs-data.ts`, gemeinsame Spawn-Mechanik/Job-Menü `economy/job-common.ts`.
+- Routen und Orte im Code statt in `jobs`/`job_position`: Depot-Rückfahrt, Touren, Linienreihenfolge, Anhänger und Radien passen nicht ins Tabellenschema; so ist keine Migration nötig. Koordinaten wo möglich aus Projektdaten (garages_spawnpoint, fuelstation_fuelpumps, shop.fill*, ped), sonst im Code als „geschätzt – ingame prüfen“ markiert.
+- Sicherheit serverseitig: Start nur mit Job, am Depot, mit Lizenz (Trucker/Bus LKW, Lieferfahrer PKW); Server wählt den Stopp und prüft Radius; eigenes Jobfahrzeug am Steuer (bzw. zu Fuß mit Wagen ≤ 60 m); Anhänger ≤ 30 m vom Stopp; Mindestzeit je Abschnitt = Luftlinie ÷ 160 km/h (Einstellung) gegen Teleport; Geld mit `roundMoney`.
+- Werte als Einstellungen (Kategorie „Jobs“): `jobs.trucker.payPerKm` 80, `jobs.delivery.payPerStop` 120, `jobs.delivery.tourBonus` 100, `jobs.delivery.stopsPerTour` 5, `jobs.bus.payPerStop` 48, `jobs.route.maxSpeedKmh` 160.
+- Bezugsgröße Müllmann (Bestand): 136 $/Stelle, 41 Punkte, mittlere Luftlinie 1.527 m × Straßenfaktor 1,3 ≈ 2,0 km bei ≈ 40 km/h ≈ 180 s + 8 s Arbeit + ≈ 10 s Anfahrt ≈ 18 Stellen/h ≈ **2.500 $/h**. Gärtner 95 $/Stelle bei 165 m mittlerem Abstand – stark vom Laufen/Caddy abhängig (≈ 2.500 $/h zu Fuß). Taxi zahlt der Kunde (kein Systemgeld) und ist nicht vergleichbar.
+- Trucker: 9 Ziele, mittlere Luftlinie Hafen↔Ziel 6,51 km (3,7–9,0 km → 295–722 $ je Fahrt), Straße ≈ ×1,3; je Fahrt ≈ 45 s Rangieren/Abladen. Bei 55/65/80 km/h Schnitt 6,0/7,0/8,5 Fahrten/h × 6,51 km × 80 $ ≈ **3.130 / 3.650 / 4.400 $/h** (Ziel 3.000–4.000; 80 km/h Schnitt mit Anhänger ist die Obergrenze). Hin- und Rückfracht werden bezahlt.
+- Lieferfahrer: 17 Stadtstopps, Tour 5 Pakete (nächster-Nachbar-Reihenfolge ab Depot, zurück zum Depot) im Mittel 6,9 km Luftlinie (Simulation 20.000 Touren), Straße ×1,35, je Paket ≈ 44 s Parken/Laufen/Übergabe. Bei 40/50/60 km/h 3,3/3,9/4,4 Touren/h × (5 × 120 $ + 100 $) ≈ **2.300 / 2.720 / 3.100 $/h** (Ziel 2.500–3.000).
+- Busfahrer: Linie 1 mit 8 Haltestellen, Runde 3,93 km Luftlinie, Straße ×1,35, je Halt ≈ 16 s (5 s Fahrgastwechsel + Bremsen/Anfahren). Bei 35/45/55 km/h 43/52/61 Halte/h × 48 $ ≈ **2.050 / 2.500 / 2.900 $/h** (Ziel ≈ 2.500).
+- Alle Rechnungen sind Schätzungen ohne Spieltest; nach den ersten Ingame-Fahrten die Sätze im Einstellungs-Panel nachziehen.
+
 ## ADR-030 · Ingame-Einstellungen über ein Register mit Einheiten (12.12.2026)
 - Jede Einstellung meldet sich im Code mit Typ, Grenzen und Standard an; ohne DB-Eintrag gilt exakt der bisherige Wert. So bleibt nachvollziehbar, was änderbar ist, und das Panel braucht keine eigene Liste.
 - Zeiten werden in Minuten bzw. Stunden eingestellt (lesbar), der Code rechnet in seine Einheit um. Die Stellen lesen den Wert beim Ereignis (Getter statt Konstante), daher wirkt eine Änderung ohne Neustart; bereits laufende Zähler bleiben unverändert.

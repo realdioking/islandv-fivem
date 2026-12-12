@@ -361,6 +361,19 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Weed: Erntemenge nach Neustart unverändert
 - [ ] Fort Zancudo: Army-Fahrzeuge landen nach Kauf in „Fort Zancudo Garage Fraktion“
 
+## 13. Neue Systeme (12.12.2026)
+
+- [ ] Serverstart: V041–V044 ohne FEHLER; Stichprobe Umlaute (jobs: „Gärtner“), Zancudo-Tore für Army
+- [ ] Log-Aufbewahrung: am Folgetag Konsole 05:00 „Log-Aufbewahrung“ prüfen; Backup-Datei .sql.gz vorhanden
+- [ ] `/acstats 7` liefert Auswertung
+- [ ] Trucker/Lieferfahrer/Bus: Job im Rathaus annehmen, Depot, eine Tour fahren, Lohn im Payday; Koordinaten (Depots, Haltestellen) prüfen
+- [ ] `/support Text` → Ticket im Support-Laptop, übernehmen, antworten, Spieler sieht Antwort, `/ticket 1 Text`
+- [ ] Tablet → Marktplatz: Anzeige aufgeben (Gebühr), suchen, löschen; Moderation mit Grund
+- [ ] Neuer Charakter: Tutorial nach Intro, alle 7 Wegpunkte, Belohnung einmal; `/tutorial skip`
+- [ ] `/gebiet setzen 3 13` → Kreis in Gangfarbe; Einkommen (Schnellmodus 2 min); `/gebiete`, `/schutzgeld` an Shop 13
+- [ ] Mietwagen am LSIA mieten, abschließen (L), Motor (O), Rückgabe mit Kaution; `/firmenverleih`
+- [ ] Dietrich an NPC-Wagen: aufbrechen, im Wagen kurzschließen, beim Hehler (Gang) verkaufen; Spielerfahrzeug → Alarm + Leitstelle
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

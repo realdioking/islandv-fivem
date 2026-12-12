@@ -3,6 +3,18 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 12.12.2026 – Neue Systeme: Jobs, Tickets, Marktplatz, Tutorial, Gebiete, Mietwagen, Diebstahl
+
+- **Datenbank:** V041 Fort Zancudo (Türen, Umkleide, Equip, Jumppoint) → Army; V042 Primärschlüssel acp_questions/server_informations; V043 kaputte Umlaute repariert; V044 Tabellen gang_territory, support_tickets(+_messages), market_ads, business_rental_fleet, Spalte characters.tutorialStep.
+- **Aufräumen:** tote Events (SaltyChat/YaCA, ungenutzte Anfrage/Antwort-Paare) entfernt.
+- **Betrieb:** Log-Aufbewahrung täglich 05:00 (Admin/AC 90, Geld/Items 30, Funktions-Logs 7, Rest 1 Tag; einstellbar), Backups gzip und optional gespiegelt (`islandv_backup_copy_dir`), `/acstats`.
+- **Jobs:** Trucker (Hafen LS), Lieferfahrer (La Mesa), Busfahrer (Linie 1).
+- **Support:** Tickets mit Status, Zuweisung, Verlauf, internen Notizen; Spieler antworten mit `/ticket`.
+- **Tablet:** Marktplatz (Kleinanzeigen, 5 aktiv, 7 Tage, 50 $ Gebühr).
+- **Einsteiger:** Tutorial in 7 Schritten, `/tutorial`, einmalig 500 $.
+- **Gangs:** Gebiete mit Schutzgeld, `/gebiete`, `/schutzgeld`, `/gebiet setzen` (Admin).
+- **Fahrzeuge:** Mietwagen am LSIA, `/firmenverleih`; Diebstahl mit Dietrich, Hehler Rogers Salvage.
+
 ## 12.12.2026 – Offene Punkte, Monitoring, Migrationen V032–V040
 
 - **Fraktionen:** Alle Fraktionen stellen mit Rang 0 „Rekrut“ ein. Staffel: < 3 Tage → 7, Tag 3–7 → 3, danach keine Sperre, auch im Darknet (vorher pauschal 7 Tage). Kündigung als Rekrut ist nur im öffentlichen Dienst (SAMD, SAPD, FIB, DMV, DOJ, Army) sperrfrei; bei Gangs gilt die Staffel auch für Rang 0.
