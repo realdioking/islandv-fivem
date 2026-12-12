@@ -1,16 +1,20 @@
 <template>
     <div class="container">
-        <div class="lap_pos">
-            <div class="lap_laptop"></div>
+        <div class="lap_pos" data-slide="tablet">
+            <div class="lap_laptop"><div class="tab_cam" v-if="$theme.current === 'new'"></div></div>
 			<div id="laptop">
                 <!--------------------------------------- Homescreen Anfang --------------------------------------->
                 <div class="lap_laptop_bg" v-if="window == ''">
                     <div class="lap_laptop_content_home">
-                        <div class="d-flex flex-row flex-wrap">
+                        <div class="tab_widget" v-if="$theme.current === 'new'">
+                            <div class="tab_clock">{{ clock }}</div>
+                            <div class="tab_date">{{ date }}</div>
+                        </div>
+                        <div class="d-flex flex-row flex-wrap tab_grid">
                             <!-- Apps getting loaded -->
                             <div class="lap_laptop_app_spacer d-flex flex-column" v-for="app in apps" v-bind:key="app.id" @click="showApp(app.page)">
                                 <button class="lap_laptop_btn_null" @click="showApp(app.page)">
-                                    <img class="lap_laptop_icon" @click="showApp(app.page)" :src="path(app.icon)">
+                                    <img class="lap_laptop_icon" @click="showApp(app.page)" :src="path(app.icon)" @error="iconFallback">
                                 </button>
                                 <div @click="showApp(app.page)" class="lap_laptop_icon_text">{{ app.appName }}</div>
                             </div>
@@ -18,7 +22,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="lap_laptop_bg" v-if="page">
+                <div class="lap_laptop_bg tab_app" v-if="page">
                     <component :is="window" :data="data" :gifts-data="window === 'GIFTS' ? giftsData : null"></component>
                     <!-- 
                         <component :is="window" :data="data"></component>
@@ -32,6 +36,7 @@
                                     class="fas fa-bars lap_laptop_bottom_icon"></i></button>
                         </div>
                         <div class="lap_laptop_bottom_right d-flex flex-fill">
+                            <div class="tab_status" v-if="$theme.current === 'new'"><i class="fas fa-wifi"></i><i class="fas fa-battery-three-quarters"></i></div>
                             <div class="lap_laptop_bottom_time">{{ time.replace(",","") }}</div>
                         </div>
                     </div>
@@ -84,6 +89,8 @@
                 { id: 99, appName: "SUPPORT", icon: "lspd.png", page: "SUPPORT" },
                 ],*/
                 time: "",
+                clock: "",
+                date: "",
             }
         },
         methods: {
@@ -93,6 +100,11 @@
             },
             path: function (img) {
                 return 'icons/laptop/' + img
+            },
+            // Fehlende Bilder (z. B. Darknet-Logos LCN/LSV/FYB/highroll – schon im Original nicht vorhanden): neutrales Symbol
+            iconFallback: function (e) {
+                const fallback = this.path('darknet.png')
+                if (!e.target.src.endsWith(fallback)) e.target.src = fallback
             },
             mainPage: function () {
                 this.window = ""
@@ -104,7 +116,10 @@
 				this.window = page
             },
             getTime: function () {
-                this.time = new Date().toLocaleString("de-DE")
+                const now = new Date()
+                this.time = now.toLocaleString("de-DE")
+                this.clock = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
+                this.date = now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })
             },
             setGiftsData: function (json) {
                 try {
@@ -132,7 +147,7 @@
             STREIFEN,
         },
         mounted: function () {
-            this.time = new Date().toLocaleString("de-DE")
+            this.getTime()
             this._onGiftsData = (e) => {
                 if (e && e.detail) {
                     this.giftsData = e.detail
@@ -141,15 +156,115 @@
             window.addEventListener('laptop_gifts_setData', this._onGiftsData)
         },
         beforeDestroy: function () {
+            clearInterval(this.clockTimer)
             if (this._onGiftsData) {
                 window.removeEventListener('laptop_gifts_setData', this._onGiftsData)
             }
         },
         created: function () {
-            setInterval(this.getTime, 1000);
+            this.clockTimer = setInterval(this.getTime, 1000);
         },
     })
 </script>
 
 <style scoped src="../../style/laptop.css"></style>
 <style scoped src="../../style/scrollbar_laptop.css"></style>
+<style scoped>
+/* Design „Neu“: Tablet statt Laptop – CSS-Gehäuse um denselben Bildschirm (102 × 66 vh, Apps bleiben unverändert),
+   Startbildschirm mit Uhr, Dock unten, Ein-/Ausblenden. Alt bleibt unverändert. */
+body.theme-new [data-slide="tablet"] { animation: tab_in 0.38s cubic-bezier(0.2, 0.9, 0.25, 1.04); }
+body.theme-new [data-slide="tablet"].iv-out { animation: tab_out 0.24s ease-in forwards; pointer-events: none; }
+@keyframes tab_in {
+    from { transform: translate(-50%, -42%) scale(0.96); opacity: 0; }
+    to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+@keyframes tab_out {
+    from { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    to { transform: translate(-50%, -42%) scale(0.96); opacity: 0; }
+}
+body.theme-new .lap_laptop {
+    width: 108vh;
+    height: 72vh;
+    background: #0f1015;
+    border-radius: 3.6vh;
+    box-shadow: 0 0 0 0.25vh #3c3f48, 0 0 0 0.35vh #17181d, 0 3vh 7vh rgba(0, 0, 0, 0.6);
+    position: relative;
+}
+body.theme-new .tab_cam {
+    position: absolute;
+    top: 1.05vh;
+    left: 50%;
+    width: 0.9vh;
+    height: 0.9vh;
+    margin-left: -0.45vh;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #2b3a5c, #05070c 70%);
+}
+body.theme-new #laptop {
+    left: 3vh;
+    top: 3vh;
+    margin: 0;
+    border-radius: 1.6vh;
+    background: radial-gradient(ellipse at 10% 0%, rgba(79, 140, 255, 0.45), transparent 55%),
+        radial-gradient(ellipse at 100% 100%, rgba(150, 95, 210, 0.35), transparent 55%),
+        linear-gradient(160deg, #121a33 0%, #0a0e1a 100%);
+}
+body.theme-new .lap_laptop_bg:not(.tab_app) { background: transparent; }
+body.theme-new .tab_app { animation: tab_app 0.2s ease-out; }
+@keyframes tab_app {
+    from { transform: scale(0.97); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+body.theme-new .lap_laptop_content_home { padding: 5vh 6vh 0; }
+body.theme-new .tab_widget { color: #fff; margin-bottom: 3.5vh; }
+body.theme-new .tab_clock { font-size: 7vh; font-weight: 200; line-height: 1; }
+body.theme-new .tab_date { margin-top: 0.8vh; font-size: 1.7vh; opacity: 0.75; }
+body.theme-new .tab_grid { gap: 2.6vh 3.4vh; }
+body.theme-new .lap_laptop_app_spacer {
+    margin: 0;
+    width: 9vh;
+    align-items: center;
+    cursor: pointer;
+}
+body.theme-new .lap_laptop_icon {
+    width: 7.6vh;
+    height: 7.6vh;
+    border-radius: 1.9vh;
+    object-fit: cover;
+    box-shadow: 0 0.6vh 1.6vh rgba(0, 0, 0, 0.4);
+    transition: transform 0.12s ease;
+}
+body.theme-new .lap_laptop_app_spacer:hover .lap_laptop_icon { transform: scale(1.06); }
+body.theme-new .lap_laptop_app_spacer:active .lap_laptop_icon { transform: scale(0.95); }
+body.theme-new .lap_laptop_icon_text {
+    background: none;
+    margin-top: 0.8vh;
+    font-size: 1.3vh;
+    color: rgba(255, 255, 255, 0.92);
+    text-shadow: 0 0.1vh 0.4vh rgba(0, 0, 0, 0.6);
+    white-space: nowrap;
+}
+/* Dock */
+body.theme-new .lap_laptop_bottom_content {
+    background: rgba(8, 10, 16, 0.55);
+    backdrop-filter: blur(1.2vh);
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    align-items: center;
+}
+body.theme-new .lap_laptop_bottom_icon {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    border-radius: 0.9vh;
+    width: 3vh;
+    height: 3vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    transition: background 0.12s ease;
+}
+body.theme-new .lap_laptop_bottom_icon:hover { background: rgba(255, 255, 255, 0.2); }
+body.theme-new .lap_laptop_bottom_right { align-items: center; gap: 1.4vh; }
+body.theme-new .tab_status { display: flex; gap: 0.9vh; color: rgba(255, 255, 255, 0.8); font-size: 1.3vh; }
+body.theme-new .lap_laptop_bottom_time { color: rgba(255, 255, 255, 0.85); }
+</style>

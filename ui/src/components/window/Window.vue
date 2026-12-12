@@ -1,5 +1,7 @@
 <template>
-    <component :is="window" :data="data" ref="current"></component>
+    <transition :css="false" @leave="leave">
+        <component :is="window" :data="data" ref="current"></component>
+    </transition>
 </template>
 
 <script>
@@ -82,6 +84,9 @@
     const CLOSE_METHOD = { Amount: "exit", PaymentSelection: "cancel" }
     const DEFAULT_METHODS = ["close", "exit", "ExitGarage", "ExitHouseMenu"]
 
+    // Phase 4 (Design „Neu“): Handy und Tablet gleiten beim Wegstecken hinaus; alle anderen Fenster schließen sofort
+    const LEAVE_MS = 260
+
     function isTyping(target) {
         if (!target) return false
         const tag = (target.tagName || "").toLowerCase()
@@ -97,6 +102,12 @@
             }
         },
         methods: {
+            leave: function (el, done) {
+                const slide = document.body.classList.contains("theme-new") && el.querySelector && el.querySelector("[data-slide]")
+                if (!slide) return done()
+                slide.classList.add("iv-out")
+                setTimeout(done, LEAVE_MS)
+            },
             show: function (window, data = null) {
                 this.data = data
                 this.window = window

@@ -218,3 +218,10 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 ## Ladebildschirm
 - [ ] Beim Verbinden erscheint der Ladebildschirm (Insel bei Nacht), Prozent und Sonne steigen, Tipps wechseln
 - [ ] Nach dem Laden verschwindet er und der Login erscheint
+
+## Smartphone, Tablet, Dynamic Island (Design „Neu“)
+- [ ] F2: Handy gleitet hoch, Uhr/Datum, Apps im 4er-Raster, Home-Leiste führt zurück; F2/ESC: Handy gleitet runter, Island kommt hoch
+- [ ] F2 schnell zweimal hintereinander: Handy funktioniert danach normal (Apps laden)
+- [ ] F4 bei eingestecktem Handy: Island verschwindet, Funkgerät liegt frei
+- [ ] F3: Tablet blendet ein, Uhr, Dock unten, Apps öffnen; Schließen blendet aus
+- [ ] Design „Alt“: Handy und Laptop wie bisher

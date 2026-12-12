@@ -65,7 +65,7 @@
         },
         mounted: function () {
             const vm = this;
-            window.setChatInput = function(text) {
+            window.setChatInput = vm._chatInput = function(text) {
                 vm.text = text || "";
                 vm.$nextTick(() => {
                     const input = vm.$refs.chat;
@@ -81,7 +81,7 @@
             });
         },
         beforeDestroy: function () {
-            if (window.setChatInput) window.setChatInput = undefined;
+            if (window.setChatInput === this._chatInput) window.setChatInput = undefined;
         }
     });
 </script>

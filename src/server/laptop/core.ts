@@ -62,7 +62,7 @@ export function laptopApps(c: Character, admin: number, businessName?: string): 
       if (businessName !== undefined) apps.push([businessName, 'COMPANY', 'company.png']);
     }
     if (rankAllowed(SUPPORT_RIGHTS.use, admin) && c.toggleChat) apps.push(['Support Computer', 'SUPPORT', 'support.png']);
-    apps.push(['E-Mail', 'EMAIL', 'email.png'], ['Fahrzeuge', 'VEHICLES', 'vehicles.png']);
+    apps.push(['E-Mail', 'EMAIL', 'email.svg'], ['Fahrzeuge', 'VEHICLES', 'vehicles.png']);
     if (rankAllowed(GIFTS_RIGHTS.gifts, admin)) apps.push(['GIFTS', 'GIFTS', 'support.png']);
   } else if (rankAllowed(R.supportAppWithoutItem, admin)) {
     apps.push(['Support Computer', 'SUPPORT', 'support.png']);

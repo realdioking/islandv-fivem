@@ -94,7 +94,7 @@ export function appList(c: Character): { id: number; name: string; window: strin
     }
     apps.push(['Ringle', 'snake', 'ringle.png']);
     if (c.jobId === 5 && c.inJob) apps.push(['Taxi', 'taxi', 'taxi.png']);
-    apps.push(['Einstellungen', 'settings', 'settings.png'], ['Profil', 'profil', 'profil.png']);
+    apps.push(['Einstellungen', 'settings', 'settings.png'], ['Profil', 'profil', 'profil.svg']);
   }
   return apps.map(([name, window, image], id) => ({ id, name, window, image }));
 }

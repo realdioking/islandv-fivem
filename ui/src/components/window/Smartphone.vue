@@ -1,16 +1,16 @@
 <template>
     <div class="container">
 
-        <div class="sp_pos sp_phone_grab">
+        <div class="sp_pos sp_phone_grab" data-slide="phone">
             <div @click="mainPage()" class="sp_home_button">
                 <img class="sp_home_i" :src="path('home_button.png')">
             </div>
 
-            <div class="sp_phone"></div>
+            <div class="sp_phone"><div class="spn_island" v-if="$theme.current === 'new'"></div></div>
 
             <!-- Status Bar -->
             <div class="sp_phone_bar glass d-flex">
-                <div class="sp_phone_time d-flex">IV {{ time }}</div>
+                <div class="sp_phone_time d-flex"><span class="spn_brand">IV&nbsp;</span>{{ time }}</div>
 
                 <div class="sp_phone_status d-flex ml-auto">
                     <!-- Flugmodus -->
@@ -30,6 +30,10 @@
 
             <div class="sp_phone_bg" v-if="window == 'homescreen'">
                 <div class="sp_phone_content">
+                    <div class="spn_widget" v-if="$theme.current === 'new'">
+                        <div class="spn_clock">{{ time }}</div>
+                        <div class="spn_date">{{ date }}</div>
+                    </div>
                     <div class="d-flex flex-row flex-wrap">
                         <div class="d-flex flex-column" v-for="app in mobileApp" :key="app.id">
                             <button class="sp_phone_btn_null_apps" @click="show(app.window)">
@@ -41,7 +45,7 @@
                 </div>
             </div>
 
-            <div class="sp_phone_bg" v-if="window != 'homescreen'">
+            <div class="sp_phone_bg spn_app" v-if="window != 'homescreen'">
                 <component :is="window"></component>
             </div>
         </div>
@@ -91,6 +95,7 @@ export default Windows.register({
                 { window: "settings", iconClass: "fas fa-wrench", id: 3, name: "Settings", bgColor: "#e67e22" },*/
             ],
             time: "",
+            date: "",
         }
     },
     methods: {
@@ -99,8 +104,9 @@ export default Windows.register({
         setApps(apps) { this.mobileApp = JSON.parse(JSON.stringify(apps)) },
         path(img) { return 'icons/smartphone/' + img },
         getTime() {
-            const t = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-            this.time = t
+            const now = new Date()
+            this.time = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
+            this.date = now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })
         },
 
         // ← Wird vom Client Event aufgerufen, um Flugmodus zu syncen
@@ -116,10 +122,146 @@ export default Windows.register({
         mp.trigger('smartphone_requestApps')
         mp.trigger('smartphone_requestSettings')
         this.getTime()
-        setInterval(this.getTime, 1000)
+        this.clockTimer = setInterval(this.getTime, 1000)
+    },
+    beforeDestroy() {
+        clearInterval(this.clockTimer)
     }
 })
 </script>
 
 <style scoped src="../../style/smartphone.css"></style>
 <style scoped src="../../style/theme/gen/smartphone.css"></style>
+
+<style scoped>
+/* Design „Neu“: Smartphone ohne Bildrahmen – CSS-Gehäuse, Dynamic Island, Slide beim Herausholen.
+   Bildschirmmaße (24,5 × 51 vh) bleiben, damit alle Apps unverändert passen. Alt bleibt unverändert. */
+body.theme-new [data-slide="phone"] {
+    animation: spn_in 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.06);
+}
+body.theme-new [data-slide="phone"].iv-out {
+    animation: spn_out 0.26s ease-in forwards;
+    pointer-events: none;
+}
+@keyframes spn_in {
+    from { transform: translateY(56vh); }
+    to { transform: translateY(0); }
+}
+@keyframes spn_out {
+    from { transform: translateY(0); }
+    to { transform: translateY(56vh); }
+}
+body.theme-new .sp_phone {
+    width: 25vh;
+    background: none;
+    border: 0.65vh solid #121318;
+    border-radius: 3.6vh;
+    box-shadow: 0 0 0 0.22vh #3c3f48, 0 0 0 0.3vh #1b1c21, 0 2.4vh 5vh rgba(0, 0, 0, 0.55);
+    pointer-events: none;
+}
+/* Seitentasten */
+body.theme-new .sp_phone::before,
+body.theme-new .sp_phone::after {
+    content: "";
+    position: absolute;
+    width: 0.35vh;
+    border-radius: 0.2vh;
+    background: #2c2e35;
+}
+body.theme-new .sp_phone::before { left: -1.25vh; top: 9vh; height: 4.5vh; box-shadow: 0 6vh 0 #2c2e35; }
+body.theme-new .sp_phone::after { right: -1.25vh; top: 12vh; height: 7vh; }
+body.theme-new .spn_island {
+    position: absolute;
+    top: 0.55vh;
+    left: 50%;
+    width: 7.6vh;
+    height: 1.7vh;
+    margin-left: -3.8vh;
+    border-radius: 1vh;
+    background: #000;
+}
+body.theme-new .spn_island::after { /* Kamera */
+    content: "";
+    position: absolute;
+    right: 0.6vh;
+    top: 0.45vh;
+    width: 0.8vh;
+    height: 0.8vh;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #2b3a5c, #05070c 70%);
+}
+body.theme-new .sp_phone_bg {
+    border-radius: 3.6vh;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 15% 0%, rgba(79, 140, 255, 0.55), transparent 55%),
+        radial-gradient(ellipse at 100% 100%, rgba(150, 95, 210, 0.45), transparent 55%),
+        linear-gradient(170deg, #121a33 0%, #0a0e1a 100%);
+}
+body.theme-new .spn_app { animation: spn_app 0.22s ease-out; }
+@keyframes spn_app {
+    from { transform: scale(0.94); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+/* Statusleiste: Uhrzeit links, Symbole rechts, die Insel dazwischen */
+body.theme-new .sp_phone_bar {
+    background: transparent;
+    margin-top: 0.75vh;
+    margin-left: 0.65vh;
+    width: 23.7vh;
+    height: 1.7vh;
+    align-items: center;
+}
+body.theme-new .spn_brand { display: none; }
+body.theme-new .sp_phone_time { padding: 0 0 0 1.9vh; font-size: 1.1vh; color: #fff; letter-spacing: 0.02vh; }
+body.theme-new .sp_phone_status { padding: 0 1.6vh 0 0; align-items: center; }
+body.theme-new .sp_phone_status i { color: #fff; }
+/* Startbildschirm */
+body.theme-new .spn_widget { text-align: center; color: #fff; margin: 1.6vh 0 2.2vh; }
+body.theme-new .spn_clock { font-size: 5.6vh; font-weight: 200; line-height: 1; letter-spacing: 0.1vh; }
+body.theme-new .spn_date { margin-top: 0.6vh; font-size: 1.15vh; opacity: 0.75; }
+body.theme-new .sp_phone_content > .d-flex.flex-row { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 1.3vh; }
+body.theme-new .sp_phone_content .d-flex.flex-column { align-items: center; min-width: 0; }
+body.theme-new .sp_phone_icon {
+    width: 4.4vh;
+    height: 4.4vh;
+    border-radius: 1.1vh;
+    box-shadow: 0 0.4vh 1vh rgba(0, 0, 0, 0.35);
+    transition: transform 0.12s ease;
+}
+body.theme-new .sp_phone_btn_null_apps:hover .sp_phone_icon { transform: scale(1.07); }
+body.theme-new .sp_phone_btn_null_apps:active .sp_phone_icon { transform: scale(0.94); }
+body.theme-new .sp_phone_icon_text {
+    margin: 0.45vh 0 0;
+    max-width: 5.4vh;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.95vh;
+    color: rgba(255, 255, 255, 0.92);
+    text-shadow: 0 0.1vh 0.3vh rgba(0, 0, 0, 0.6);
+}
+/* Home-Leiste statt Bild-Taste */
+body.theme-new .sp_home_button {
+    left: 50%;
+    bottom: 1.25vh;
+    width: 9vh;
+    height: 1.4vh;
+    margin-left: -4.5vh;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+body.theme-new .sp_home_button::after {
+    content: "";
+    width: 8vh;
+    height: 0.45vh;
+    border-radius: 0.3vh;
+    background: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 0 0.4vh rgba(0, 0, 0, 0.4);
+    transition: width 0.15s ease;
+}
+body.theme-new .sp_home_button:hover::after { width: 8.8vh; }
+body.theme-new .sp_home_i { display: none; }
+</style>

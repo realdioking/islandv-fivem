@@ -9,6 +9,7 @@ import { callComponent, windows } from '../core/nui';
  * Ob das Handy-Fenster offen ist, wird alle OPEN_CHECK_MS verglichen und nur bei Änderung gemeldet (keine Natives).
  */
 const OPEN_CHECK_MS = 300;
+const COVERING_WINDOWS = ['Smartphone', 'Funk'];
 const island = (method: string, args: unknown[]) => callComponent('PhoneIsland', method, args, true);
 
 export function initPhoneIsland(): void {
@@ -33,7 +34,8 @@ export function initPhoneIsland(): void {
 
   let open = false;
   setInterval(() => {
-    const now = windows.window === 'Smartphone';
+    // Handy offen oder Funkgerät davor (liegt an derselben Stelle unten rechts): Island gleitet weg
+    const now = COVERING_WINDOWS.includes(windows.window);
     if (now === open) return;
     open = now;
     island('setOpen', [open]);

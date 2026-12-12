@@ -1,4 +1,5 @@
 <template>
+    <transition name="pi_t">
     <div class="pi_wrap" v-if="visible">
         <div class="pi_phone">
             <div class="pi_island" :class="['pi_' + mode, { pi_wide: mode != 'idle' }]">
@@ -28,6 +29,7 @@
             </div>
         </div>
     </div>
+    </transition>
 </template>
 
 <script>
@@ -141,7 +143,7 @@ export default Components.register({
 /* Oberteil des eingesteckten Handys */
 .pi_phone {
     height: 4.2vh;
-    margin: 0 0.6vh;
+    margin: 0;
     background: linear-gradient(#26272b, #111214);
     border: 0.35vh solid #3a3b40;
     border-bottom: none;
@@ -156,8 +158,8 @@ export default Components.register({
     align-items: center;
     gap: 0.6vh;
     height: 2.6vh;
-    width: 9vh;
-    padding: 0 1vh;
+    width: 10.5vh;
+    padding: 0 1.1vh;
     background: #000;
     border-radius: 1.3vh;
     color: #f1f3f4;
@@ -166,7 +168,7 @@ export default Components.register({
     transition: width 0.35s ease, background 0.35s ease;
     box-shadow: 0 0 0.6vh rgba(0, 0, 0, 0.6);
 }
-.pi_wide { width: 21vh; }
+.pi_wide { width: 22.5vh; }
 .pi_ringing { background: #0b3d1f; }
 .pi_time { flex: 1; font-weight: 600; }
 .pi_status { font-size: 1vh; opacity: 0.8; }
@@ -189,8 +191,28 @@ export default Components.register({
     25% { transform: rotate(-15deg); }
     75% { transform: rotate(15deg); }
 }
+/* Handy wird herausgeholt: Oberteil gleitet nach unten weg, das Handy gleitet hoch */
+.pi_t-leave-active { transition: transform 0.18s ease-in; }
+.pi_t-leave-to { transform: translateY(4.6vh); }
 @keyframes pi_in {
     from { transform: translateY(4.2vh); }
     to { transform: translateY(0); }
+}
+</style>
+
+<style scoped>
+/* Design „Neu“: Oberteil sieht aus wie das neue Smartphone (Gehäuse, Rahmen, Hintergrund) */
+body.theme-new .pi_phone {
+    background: radial-gradient(ellipse at 15% 0%, rgba(79, 140, 255, 0.55), transparent 70%), linear-gradient(170deg, #121a33, #0d1325);
+    border: 0.65vh solid #121318;
+    border-bottom: none;
+    border-radius: 3.6vh 3.6vh 0 0;
+    box-shadow: 0 0 0 0.22vh #3c3f48, 0 0 0 0.3vh #1b1c21;
+    padding-top: 0.55vh;
+}
+body.theme-new .pi_island {
+    height: 2.5vh;
+    border-radius: 1.25vh;
+    transition: width 0.4s cubic-bezier(0.3, 1.4, 0.5, 1), background 0.35s ease;
 }
 </style>

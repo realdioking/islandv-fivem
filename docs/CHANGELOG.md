@@ -5,6 +5,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
 - Charakter-Creator, Schönheitsklinik und Friseur im neuen Design: Bereiche mit Symbolen, Fortschritt, große Regler, echte Farbpaletten, Elternporträts, Frisurensuche.
+- Neues Smartphone und Tablet im Design „Neu“: modernes Gehäuse, Uhr auf dem Startbildschirm, das Handy gleitet beim Herausholen hoch und beim Wegstecken runter. Die Dynamic Island ist breiter und verschwindet hinter dem Funkgerät.
 - Behoben: Wer bei offenem Laptop oder Handy zur Neuerstellung des Aussehens geschickt wurde, landete ohne Creator und ohne Mauszeiger im Creator-Raum.
 - Neuer Ladebildschirm: Sonnenaufgang über der Insel als Ladefortschritt, dazu Tipps zu den wichtigsten Tasten.
 - Weniger Datenbanklast: Spielerstände werden alle 10 s nur noch bei Änderungen geschrieben (jede Minute vollständig).
