@@ -57,6 +57,11 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Neuer Charakter und Schönheitsklinik funktionieren wie bisher (Regler schnell ziehen, danach stimmt das Aussehen)
 - [ ] Friseur: Farbe/Frisur wählen und bezahlen – gekauft wird genau die zuletzt gewählte Auswahl
 
+## Balancing (/balance)
+- [ ] Panel öffnet sich (Rang 7 nur ansehen, Rang 8 ändern); Faktor Pistol 0,5 → Treffer spürbar stärker; Rückgängig
+- [ ] Handling sultan fBrakeForce/fInitialDriveForce setzen → als Fahrer sofort spürbar; leer → Standard; Neu-Einsteigen übernimmt Werte
+- [ ] Admin-Log/Webhook zeigt Vorher/Nachher
+
 ## Testserver-Schnellmodus
 - [ ] Mit `islandv_testserver true` + `islandv_quicktest true`: Startlog zeigt „TESTSERVER-SCHNELLMODUS AKTIV“ und die Liste
 - [ ] Ladenraub allein möglich, Gangwar ohne Gegner, Weed nach ~4 min fertig, Payday nach 2 min, Tod → Krankenhaus nach 90 s

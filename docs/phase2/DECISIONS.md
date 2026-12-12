@@ -135,6 +135,11 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-022 · Balancing über Datenbank statt Ressourcen-Dateien (12.12.2026)
+- Waffenschaden: Der Server rechnet den Schaden ohnehin selbst (weapons/damage.ts) – ein Faktor je Waffe aus `weapon_balance` ist damit manipulationssicher und wirkt ohne Neustart.
+- Handling: Statt `handling.meta`-Streaming (Neustart nötig) setzt der Fahrer-Client `SetVehicleHandlingFloat` für das Fahrzeug, in dem er sitzt. Nur 10 freigegebene Felder mit Grenzen; Originalwerte merkt sich der Client je Modell für „zurück auf Standard“. Clientseitig manipulierbar wie jedes Fahrverhalten – Geschwindigkeit bleibt durch den SpeedCap und den Anti-Cheat geschützt.
+- Jede Änderung wird mit Vorher/Nachher protokolliert und kann zurückgenommen werden.
+
 ## ADR-021 · Benannte Admin-Rechte, Rechte-Panel, Zusatzrollen (12.12.2026)
 
 Problem: Rund 110 Stellen prüften `adminLevel(p) < N` mit fest eingebauten Zahlen. Der Betreiber will je Rang ingame festlegen, was erlaubt ist, und Zusatzrollen (Eventverwaltung, Gamedesign, Fraktionsverwaltung) unabhängig vom Rang vergeben.

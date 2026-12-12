@@ -12,6 +12,7 @@ import { every } from '../core/timers';
 import { world } from '../core/world';
 import { onPressL, pressL } from '../keypress/press-l';
 import { canLockOutside, canStartEngine, canUseInside } from './access';
+import { applyHandlingOnEnter } from '../balance';
 import { registerDealers } from './dealer';
 import { registerTuning } from './tuning';
 import { registerKeys } from './keys';
@@ -66,6 +67,8 @@ export function onEnter(c: Character, ent: number, driver: boolean): void {
   const v = vehicleByEntity(ent);
   // SpeedCapScript: nur Fahrer, für jedes Fahrzeug nach Modell
   if (driver) p.triggerEvent('setVehicleSpeedCap', speedCapFor(GetEntityModel(ent)));
+  // Phase 2b: Handling-Werte aus dem Balancing an den Fahrer (er simuliert das Fahrzeug)
+  if (driver) applyHandlingOnEnter(p, ent);
   if (world.eventName === 'halloween' && !c.aduty) {
     v?.setEngine(false, false);
     p.position = p.position;

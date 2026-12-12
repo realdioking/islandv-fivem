@@ -1,4 +1,5 @@
 import { expectDamage, trackHeadshot, trackHit } from '../anticheat/combat';
+import { weaponFactor } from '../balance';
 import { detect } from '../anticheat/strikes';
 import { characterOf, type Character } from '../character/character';
 import { players, type IvPlayer } from '../core/player';
@@ -16,7 +17,8 @@ import { weaponName } from './hashes';
  * und lässt den Opfer-Client 35 % anwenden. Neu dabei: Treffer mit einer Waffe, die der Angreifer laut Server
  * nicht besitzt, werden verworfen (SEC-32); der letzte Treffer je Opfer wird für das Todessystem gemerkt.
  */
-export const DAMAGE_MULTIPLIER = 0.35;
+// Phase 2b: Faktor je Waffe aus dem Balancing (Standard weiterhin 0,35)
+export { DAMAGE_MULTIPLIER } from '../balance';
 const STUN_GUN = 911657153;
 const FIREWORK = 2138347493;
 const MAX_DAMAGE = 10000; // Obergrenze der Bestands-Kodierung
@@ -101,7 +103,7 @@ export function handleWeaponDamage(attacker: IvPlayer, data: WeaponDamageData): 
     }
     distances.set(v, d);
   }
-  const amount = Math.min(MAX_DAMAGE_PER_HIT, Math.floor(Math.max(0, Math.min(MAX_DAMAGE, Number(data.weaponDamage) || 0)) * DAMAGE_MULTIPLIER));
+  const amount = Math.min(MAX_DAMAGE_PER_HIT, Math.floor(Math.max(0, Math.min(MAX_DAMAGE, Number(data.weaponDamage) || 0)) * weaponFactor(name)));
   for (const v of victims) {
     const vc = characterOf(v);
     if (vc && ac) {

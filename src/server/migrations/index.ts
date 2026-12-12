@@ -541,4 +541,35 @@ const v017: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017];
+/** V018 – Phase 2b Balancing: Waffenschaden je Waffe, Handling je Fahrzeugmodell, Verlauf für Rückgängig */
+const v018: Migration = {
+  version: 18,
+  name: 'balancing',
+  async up(ctx) {
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`weapon_balance\` (
+      \`weapon\` VARCHAR(32) NOT NULL,
+      \`damage_factor\` DOUBLE NOT NULL,
+      PRIMARY KEY (\`weapon\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`vehicle_handling\` (
+      \`model\` VARCHAR(32) NOT NULL,
+      \`field\` VARCHAR(40) NOT NULL,
+      \`value\` DOUBLE NOT NULL,
+      PRIMARY KEY (\`model\`, \`field\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`balance_history\` (
+      \`id\` INT NOT NULL AUTO_INCREMENT,
+      \`kind\` VARCHAR(16) NOT NULL,
+      \`target\` VARCHAR(32) NOT NULL,
+      \`field\` VARCHAR(40) NOT NULL,
+      \`before_value\` DOUBLE NULL DEFAULT NULL,
+      \`after_value\` DOUBLE NULL DEFAULT NULL,
+      \`account_id\` INT NULL DEFAULT NULL,
+      \`undone\` TINYINT(1) NOT NULL DEFAULT 0,
+      \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`id\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018];

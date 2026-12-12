@@ -70,6 +70,13 @@ Ursprünglicher Plan:
 - `islandv_debug true`: Mindestspieler-/Mindestbeamten-Grenzen aus (Ladenraub 6, LSPD-Lager 10, Asservatenkammer 16, Szenario `minOnline`, Gangwar), lange Timer/Cooldowns auf Sekunden (Weed 8 h, Labor, Waffenherstellung 3–20 h, Payday, Gangwar 180 min, Szenario 8 h, Tod 6/16 min …). Zentral in `core/tuning.ts`, damit nichts übersehen wird; im Live-Modus exakt die heutigen Werte.
 
 ## Phase 2b – Balancing-System (Vorschlag 12.12.2026, Reihenfolge vorläufig)
+- ✅ 12.12.2026 umgesetzt (`server/balance`, `client/modules/balance.ts`, `BalancePanel.vue`, V018, Test `balance.test.ts`):
+  - `/balance` öffnet das Panel (Recht `balance.open`, Rang 7 oder Rolle Gamedesign); Ändern: `balance.weapons` / `balance.vehicles` (Rang 8 oder Gamedesign).
+  - Waffen: Schadensfaktor je Waffe (0–3), ohne Eintrag weiter 0,35 (Bodyshot). Wirkt beim nächsten Treffer.
+  - Fahrzeuge: 10 freigegebene Handling-Felder je Modell mit Grenzen; Fahrer bekommen die Werte beim Einsteigen und bei Änderung sofort. Leer = Fahrzeug-Standard.
+  - Verlauf `balance_history`, Admin-Log mit Vorher/Nachher, `/balanceundo` bzw. Button „Rückgängig“.
+
+Ursprünglicher Vorschlag:
 - **Waffen**: Tabelle `weapon_balance` (Schadensfaktor je Waffe, optional Reichweitenabfall/Westenfaktor); der Server berechnet den Schaden schon selbst → sofort wirksam, kein Neustart. Standard ohne Eintrag: heutige 35 %.
 - **Fahrzeuge**: Tabelle `vehicle_handling` (Abweichungen je Modell: Beschleunigung, Höchstgeschwindigkeit, Grip, Bremse …); Server hängt die Werte per State Bag ans Fahrzeug, jeder Client wendet sie an (`SetVehicleHandlingFloat`), auch auf fahrende Fahrzeuge; LSC-Tuning rechnet obendrauf. Anti-Cheat prüft danach Höchstgeschwindigkeit je Modell.
 - Balancing-Panel mit eigenem Recht (Standard Rang 8 + Rolle Gamedesign), jede Änderung mit Vorher/Nachher im Admin-Log, gespeicherte Stände zum Zurückrollen.

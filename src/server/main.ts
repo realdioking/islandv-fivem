@@ -7,6 +7,7 @@ import { runMigrations } from './core/migrations';
 import { loadRankRights } from './core/rights';
 import { announceTuning, quickTest } from './core/tuning';
 import { loadAcSettings } from './anticheat/settings';
+import { loadBalance, registerBalance } from './balance';
 import { players } from './core/player';
 import { MIGRATIONS } from './migrations';
 import { registerConnectionChecks } from './auth/connect';
@@ -201,6 +202,7 @@ export function registerSystems(): void {
   registerAnticheat();
   registerAnticheatSystem();
   registerRightsPanel();
+  registerBalance();
   registerCasino();
   registerBusiness();
   registerPaintball();
@@ -245,6 +247,7 @@ async function start(): Promise<void> {
   // Lader (Load/*.cs) – vor den Verbindungen, Spieler brauchen die Daten
   await loadRankRights(db);
   await loadAcSettings(db);
+  await loadBalance(db);
   await loadItemCatalog(db);
   await loadDeathData(db);
   await loadAtms(db);
