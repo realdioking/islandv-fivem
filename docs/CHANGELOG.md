@@ -7,6 +7,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - Handy: Lautsprecher im Anruf – Umstehende hören mit und reden mit.
 - Feiertage automatisch (Ostern nach echtem Datum, Halloween-/Weihnachtswetter); Admin-Event-Framework mit Anmeldung, Teleport, Punkten, Preisen.
 - Heat für Drogen-/Waffenproduktion: Tipps und Razzia-Hinweise an die Polizei, Bestechung, Standortwechsel, Luftfilter.
+- Heat gehört jetzt dem Händler: mehr Heat = bessere Preise; Razzia des Staats macht Händler neutral und schließt ihn 3 h; neutrale Händler per Erpressung übernehmen. Produktions-Heat entfernt.
 - Farming: Ernten 1,5× schneller, Verarbeiten 1,5× länger (nur online), Dreck 3,60 $, Farming-Skill mit 3 Stufen in der Profil-App.
 - Farming: sichtbare Feldpunkte, farbige Blips je legaler Route, Hinweis beim Betreten illegaler Felder.
 - Funk-HUD: zeigt im Fraktionskanal bis zu 5 Sprecher (Dauerfunk, Leitungssymbol).

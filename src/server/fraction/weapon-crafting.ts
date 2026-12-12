@@ -1,4 +1,3 @@
-import { addHeatFor, HEAT } from './heat';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { characterOf, type Character } from '../character/character';
 import { db } from '../core/db';
@@ -274,7 +273,6 @@ export async function startOrder(p: IvPlayer, c: Character, recipe: GunRecipe, k
   }
   if (kind === 'gun') s.createdWeapon += 1;
   else s.createdAmmo += 1;
-  addHeatFor(c, kind === 'gun' ? HEAT.weaponOrder : HEAT.ammoOrder, p.position); // Phase 3
   close(p);
   notify(p, 'green', 'Waffenherstellung', kind === 'gun' ? 'Du hast die Waffenherstellung gestartet!' : 'Du hast die Muntionsherstellung gestartet!');
   return true;

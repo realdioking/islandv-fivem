@@ -135,11 +135,12 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
-## ADR-026 · Heat je Gang bzw. Zivilist, gespeichert, mit Gebiets-Hinweisen (12.12.2026)
-- Labore, Waffenwerkbank und Dealer sind Gang-Systeme, deshalb sammelt sich Heat bei der Gang; Zivilisten (Weed, eigener Camper) tragen eigene Heat. Gang-Camper zählen zur Gang.
-- Hinweise nennen nie den genauen Ort: ein verschobener Punkt mit Radius, beim Razzia-Hinweis enger. Die Polizei muss weiter ermitteln.
-- Speicherung in `crime_heat`, damit ein Neustart keine Heat löscht (sonst Anreiz, vor Neustarts zu produzieren).
-- Alle Werte zentral in `HEAT`/Konstanten oben in `heat.ts`.
+## ADR-026 · Heat gehört dem Händler, Razzia macht ihn neutral (12.12.2026)
+- Betreibervorgabe: Heat ist für die illegalen Händler gedacht – je höher, desto mehr zahlt der Händler. Damit ist Heat Lohn und Risiko zugleich: hohe Preise, aber die Polizei bekommt Hinweise mit Gebiet.
+- Heat aus Umsatz statt Stückzahl, damit Kokain (≈ $ 370/Stück) und Waffen (≈ $ 75.000/Stück) vergleichbar sind; der Waffenhändler zählt fünfmal schwächer, sonst stünde er nach wenigen Waffen auf 100.
+- Razzia nutzt den vorhandenen Dealer-Kampf (Punkte, HUD, 26 min) statt eines neuen Systems; SAPD und FIB zählen zusammen. Der Staat bekommt keine Gangwar-Sperren, damit eine Razzia keine anderen Einsätze blockiert; die Besitzer bekommen die normale Verteidigungssperre.
+- Neutrale Händler wechseln per Erpressung ohne Kampf den Besitzer (es gibt keinen Verteidiger). Danach 5 Tage Schutz wie nach jedem Kampf – sonst könnte die nächste Gang sofort angreifen.
+- Gespeichert in `dealer_heat` (Heat, Hinweisstufe, geschlossen bis), damit ein Neustart weder Heat noch Schließung löscht. V022 war noch nirgends angewendet (Live-DB auf V013) und wurde deshalb ersetzt statt ergänzt.
 
 ## ADR-025 · Farming: Faktoren im Code, Skill mit Rücksetzregel (12.12.2026)
 - Tempo (Ernte ×1,5 schneller) und Verarbeitung (×1,5 länger) als zentrale Faktoren in `economy/farming.ts`, nicht als DB-Änderung: Die 175 Feld- und 17 Verarbeiter-Zeilen bleiben, die Faktoren sind an einer Stelle nachvollziehbar und leicht änderbar.

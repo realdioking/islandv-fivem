@@ -1,4 +1,3 @@
-import { addHeatFor, HEAT } from './heat';
 import { characters, type Character } from '../character/character';
 import { command } from '../chat/registry';
 import { db, type Queryable } from '../core/db';
@@ -259,7 +258,6 @@ export function pressEHarvest(p: IvPlayer, c: Character): boolean {
       }
       pl.collected = true;
       c.inv.addItem(WET_BUD_ITEM, pl.giveAmountMax);
-      addHeatFor(c, HEAT.weedHarvest, { x: pl.x, y: pl.y, z: pl.z }); // Phase 3
       void removePlant(pl);
       notify(p, 'green', 'Pflanze', 'Du hast die Pflanze geerntet!');
     }

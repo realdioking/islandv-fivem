@@ -224,6 +224,102 @@ describe('Dealer-Erpressung', () => {
   });
 });
 
+describe('Phase 3: Razzia des Staats und neutrale Händler', () => {
+  let H: typeof import('../src/server/fraction/heat');
+  const cops: Ch[] = [];
+  beforeAll(async () => {
+    H = await import('../src/server/fraction/heat');
+    const chars = await import('../src/server/character/character');
+    const { players } = await import('../src/server/core/player');
+    for (const src of [7, 8, 9, 10]) {
+      const p = players.get(src);
+      p.accountId = src * 10;
+      const c = new chars.Character(p, p.accountId, src * 100);
+      Object.assign(c, { firstname: 'Cop' + src, lastname: 'Test', loaded: true, online: true, fractionId: src === 10 ? 3 : 2, fracRank: 5, duty: true });
+      chars.characters.set(p.accountId, c);
+      cops.push(c);
+    }
+  });
+  beforeEach(() => {
+    H.resetHeatForTests();
+    for (const c of cops) {
+      c.duty = true;
+      c.fracRank = 5;
+      c.dead = false;
+      c.aduty = false;
+    }
+  });
+  const startRaid = () => {
+    at(7, 0, 1, 0);
+    return G.pressF10Raid(cops[0]!.player, cops[0]!, AFTERNOON);
+  };
+  it('Prüfungen: Rang, genug Beamte im Dienst, nur Händler mit Besitzer; Gangs lösen keine Razzia aus', () => {
+    at(4, 0, 1, 0);
+    expect(G.pressF10Raid(a1.player, a1, AFTERNOON)).toBe(false);
+    cops[0]!.fracRank = 4;
+    startRaid();
+    expect(notes(7)).toContain('Eine Razzia darf erst ab Rang 5 angeordnet werden!');
+    cops[0]!.fracRank = 5;
+    cops[3]!.duty = false;
+    startRaid();
+    expect(notes(7)).toContain('Für eine Razzia müssen mindestens 4 Beamte im Dienst sein!');
+    cops[3]!.duty = true;
+    D.dealerById(2)!.owningFractionId = 0;
+    startRaid();
+    expect(notes(7).at(-1)).toContain('arbeitet für niemanden');
+    expect(G.dealerFights.size).toBe(0);
+  });
+  it('Razzia gewonnen: Beamte (SAPD + FIB) zählen zusammen, Händler neutral, Heat 0, geschlossen', async () => {
+    H.addSaleHeat(2, { x: 0, y: 0, z: 0 }, 300_000, false);
+    expect(startRaid()).toBe(true);
+    expect(notes(1)).toContain('Der Staat führt eine Razzia an eurem Dealer durch – verteidigt ihn!');
+    expect(fr[12]!.inGangwar).toBe(true);
+    expect(fr[13]!.inGangwar).toBe(false);
+    const [key, fight] = [...G.dealerFights.entries()][0]!;
+    expect(fight.raid).toBe(true);
+    at(9, 10, 0, 0);
+    at(10, 10, 0, 0); // FIB zählt mit
+    for (const s of [1, 2, 3]) at(s, 5000, 0, 0);
+    fight.restTime = 100;
+    await G.tickDealerFight(key, fight);
+    expect(fight.attackerPoints).toBe(1);
+    fight.restTime = 0;
+    await G.tickDealerFight(key, fight);
+    const d = D.dealerById(2)!;
+    expect(d.owningFractionId).toBe(0);
+    expect(H.heatOf(2)).toBe(0);
+    expect(H.isClosed(2)).toBe(true);
+    expect(fr[12]!.inGangwar).toBe(false);
+    expect(notes(2)).toContain('Die Razzia war erfolgreich – euer Dealer ist weg!');
+    expect(notes(8)).toContain('Razzia erfolgreich: Der Dealer ist zerschlagen und vorerst geschlossen!');
+    expect(executed.some((e) => e.sql.includes('UPDATE `dealer` SET `owningFractionID`') && e.params[0] === 0)).toBe(true);
+    // geschlossen: niemand kann ihn erpressen
+    at(4, 0, 1, 0);
+    G.pressF10Dealer(a1.player, a1, AFTERNOON);
+    expect(notes(4)).toContain('Der Dealer hat nach einer Razzia dicht gemacht!');
+    expect(d.owningFractionId).toBe(0);
+  });
+  it('Razzia abgewehrt: Besitz bleibt, nicht geschlossen', async () => {
+    startRaid();
+    const [key, fight] = [...G.dealerFights.entries()][0]!;
+    fight.restTime = 0;
+    await G.tickDealerFight(key, fight);
+    expect(D.dealerById(2)!.owningFractionId).toBe(12);
+    expect(H.isClosed(2)).toBe(false);
+    expect(notes(1)).toContain('Ihr habt die Razzia abgewehrt!');
+  });
+  it('neutraler, offener Händler: Gang übernimmt ihn per F10 direkt (ohne Kampf)', () => {
+    D.dealerById(2)!.owningFractionId = 0;
+    at(4, 0, 1, 0);
+    expect(G.pressF10Dealer(a1.player, a1, AFTERNOON)).toBe(true);
+    expect(D.dealerById(2)!.owningFractionId).toBe(13);
+    expect(G.dealerFights.size).toBe(0);
+    expect(notes(5)).toContain('Der Dealer zahlt ab jetzt Schutzgeld an euch!');
+    // danach gilt die normale Sperre bis zum nächsten Angriff
+    expect(G.dealerAllowFight(D.dealerById(2)!)).toBe(false);
+  });
+});
+
 describe('Schutzgeld', () => {
   const start = async () => {
     at(4, 200, 1, 0);

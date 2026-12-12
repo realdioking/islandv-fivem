@@ -670,20 +670,18 @@ const v021: Migration = {
   },
 };
 
-/** V022 – Phase 3: Heat für Drogen-/Waffenproduktion (fraction/heat.ts), übersteht Neustarts */
+/** V022 – Phase 3: Heat und Schließzeit der illegalen Händler (fraction/heat.ts), übersteht Neustarts */
 const v022: Migration = {
   version: 22,
-  name: 'crime_heat',
+  name: 'dealer_heat',
   async up(ctx) {
-    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`crime_heat\` (
-      \`subject\` VARCHAR(16) NOT NULL,
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`dealer_heat\` (
+      \`dealer_id\` INT NOT NULL,
       \`heat\` DOUBLE NOT NULL DEFAULT 0,
-      \`x\` DOUBLE NOT NULL DEFAULT 0,
-      \`y\` DOUBLE NOT NULL DEFAULT 0,
-      \`z\` DOUBLE NOT NULL DEFAULT 0,
       \`level\` TINYINT NOT NULL DEFAULT 0,
+      \`closed_until\` DATETIME NULL DEFAULT NULL,
       \`updated_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      PRIMARY KEY (\`subject\`)
+      PRIMARY KEY (\`dealer_id\`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
   },
 };

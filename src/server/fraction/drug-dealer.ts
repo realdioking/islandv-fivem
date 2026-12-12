@@ -1,4 +1,4 @@
-import { addHeatFor, bribe, BRIBE_COST, BRIBE_HEAT, HEAT } from './heat';
+import { addSaleHeat, bribe, BRIBE_COST, BRIBE_HEAT, closeDealer, closedUntil, heatOf, heatPriceFactor, isClosed } from './heat';
 import { arg } from '../../shared/validation';
 import { toDbDateTime, parseDbDate } from '../../shared/datetime';
 import { characterOf, characters, type Character } from '../character/character';
@@ -20,7 +20,8 @@ import { Fraction } from '../../shared/fractions';
  * Load/LoadDealer.cs, Handler/Dealers/DealerHandler.cs + DealerItemHandler.cs, Objects/NativeUI ("<id>D"),
  * PressEEvent (DEALER INTERAKTION), RemoteEvent/NativeUI/Drugs/NativeUIDrugs.cs (ProcessItemSale),
  * NativeUIGeneralEvent.dealer_sell_item, ChatEvent /findhint.
- * Kampf um Händler (Erpressung, F10) folgt mit FRA-02 Paket d; dafür sind `allowFight` und `setLastAttack` hier.
+ * Kampf um Händler (Erpressung, F10): fraction/gangwar.ts. Phase 3: Heat je Händler (fraction/heat.ts) – Preis-
+ * aufschlag, Razzia durch den Staat (neutral + geschlossen), Erpressung neutraler Händler.
  *
  * Unterschiede zum Bestand (mit Grund):
  * - BUG-86: Verkauf an einen Händler, der das Item gar nicht kauft (Client sendet z. B. sellGold am Kokain-Händler),
@@ -69,6 +70,28 @@ export function currentPrice(item: DealerItem, now = new Date()): number {
   const factor = now.getHours() < 16 ? 0.8 : 1.0;
   return round2(item.basePrice * factor);
 }
+
+/** Phase 3: Preis am Händler inklusive Heat-Aufschlag (bis +40 %) */
+export function dealerPrice(d: Dealer, item: DealerItem, now = new Date()): number {
+  return round2(currentPrice(item, now) * heatPriceFactor(d.id));
+}
+
+/** Phase 3: Razzia des Staats gewonnen – Händler neutral, Heat 0, für einige Stunden geschlossen */
+export async function neutralizeDealer(d: Dealer, now = new Date()): Promise<void> {
+  d.owningFractionId = 0;
+  d.allowFight = false;
+  closeDealer(d.id, now.getTime());
+  await setLastAttack(d, now);
+}
+
+/** Phase 3: neutralen Händler erpressen – gehört danach direkt der Fraktion */
+export async function takeOverDealer(d: Dealer, fractionId: number, now = new Date()): Promise<void> {
+  d.owningFractionId = fractionId;
+  d.allowFight = false;
+  await setLastAttack(d, now);
+}
+
+const closedText = (d: Dealer, now = Date.now()) => `Der Händler hat nach einer Razzia dicht gemacht. Komm in ${Math.max(1, Math.ceil((closedUntil(d.id) - now) / 60_000))} min wieder.`;
 
 const same = (a: Vec3, b: Vec3) => Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01 && Math.abs(a.z - b.z) < 0.01;
 
@@ -133,17 +156,19 @@ export function dealerMenu(d: Dealer, now = new Date()) {
   const options: { id: number; title: string; description: string; function: string }[] = [{ id: 0, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' }];
   let i = 1;
   for (const it of d.items.values()) {
-    const price = currentPrice(it, now);
+    const price = dealerPrice(d, it, now);
     const fn = it.function || `dealer_sell_item|${d.id}|${it.itemId}|${price}`;
     options.push({ id: i++, title: `${itemName(it.itemId)} Verkaufen`, description: `${itemName(it.itemId)} - ${fmt(price)}$`, function: fn });
   }
-  return { windowTitle: 'Dealer', options };
+  const h = Math.round(heatOf(d.id));
+  return { windowTitle: h > 0 ? `Dealer · Heat ${h} (+${Math.round((heatPriceFactor(d.id) - 1) * 100)} %)` : 'Dealer', options };
 }
 
 function pressEDealer(p: IvPlayer, c: Character): boolean {
   for (const d of dealers.values()) {
     if (p.distanceTo(d.pos) > RANGE) continue;
-    if (canUseDealer(c, d)) {
+    if (canUseDealer(c, d) && isClosed(d.id)) notify(p, 'red', 'Dealer', closedText(d));
+    else if (canUseDealer(c, d)) {
       const menu = dealerMenu(d);
       // Phase 3: Informant bestechen (Heat senken)
       menu.options.push({ id: 99, title: 'Informant bestechen', description: `$ ${BRIBE_COST}: Die Polizei verliert die Spur (Heat −${BRIBE_HEAT})`, function: 'nativeUI_bribeInformant' });
@@ -188,6 +213,10 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
     notify(p, 'red', header, 'Du bist noch beschäftigt!');
     return;
   }
+  if (isClosed(d.id)) {
+    notify(p, 'red', header, closedText(d));
+    return;
+  }
   c.itemUse = true;
   c.task += 1;
   const task = c.task;
@@ -221,8 +250,8 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
   const fromMain = Math.min(sold, c.inv.getItemAmount(itemId));
   if (fromMain > 0) c.inv.takeItem(itemId, fromMain);
   if (sold - fromMain > 0) c.inv.takeBackpackItem(itemId, sold - fromMain);
-  if (sold > 0) addHeatFor(c, HEAT.dealerSalePerItem * sold, d.pos); // Phase 3
-  const price = roundMoney(currentPrice(dealerItem) * sold);
+  const price = roundMoney(dealerPrice(d, dealerItem) * sold);
+  addSaleHeat(d.id, d.pos, price, d.id === WEAPON_DEALER_ID); // Phase 3: Umsatz macht den Händler heiß
   const money = roundMoney(price * o.payoutShare);
   c.handTransaction(`Verkauf von Item ${itemName(itemId)}(${itemId}) bei Dealer ${d.id} für $${money}`, money);
   notify(p, 'green', o.hint ? 'Verkäufer' : header, o.doneText(sold, money));
@@ -381,7 +410,7 @@ export function registerDrugDealers(): void {
     if (!c) return;
     const d = nearestDealer(p);
     if (!d || !canUseDealer(c, d)) return;
-    const error = bribe(c);
+    const error = bribe(c, d.id);
     notify(p, error ? 'red' : 'green', 'Informant', error ?? 'Der Informant sorgt dafür, dass die Polizei eine falsche Spur verfolgt.');
   });
   command('/findhint', ({ c }) => {

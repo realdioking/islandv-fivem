@@ -68,12 +68,13 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] /ev create Rennen → alle bekommen Hinweis; /eventjoin; /ev tp holt Teilnehmer zum Treffpunkt; /ev back bringt zurück
 - [ ] /ev points Vorname Nachname 5, /eventtop zeigt Rangliste; /ev reward 1 1000 zahlt aufs Konto; /ev end meldet Rangliste
 
-## Drogen/Waffen-Heat
-- [ ] Gang produziert im Labor / bestellt Waffen → `/heat` (Admin) zeigt steigenden Wert für f:<Gang>
-- [ ] Ab 40: SAPD/FIB im Dienst bekommen „Anonymer Tipp“ und ein rotes Gebiet (15 min); außer Dienst nichts
-- [ ] Ab 80: „Razzia-Hinweis“ mit kleinerem Gebiet
-- [ ] Dealer-Menü: „Informant bestechen“ kostet $ 10.000 bar, senkt Heat um 25, zweites Mal erst nach 1 h
-- [ ] Neustart: Heat bleibt erhalten
+## Händler-Heat, Razzia, neutrale Händler
+- [ ] Am Händler verkaufen → `/heat` (Admin) zeigt steigende Heat; Menütitel „Dealer · Heat X (+Y %)“, Preise steigen mit
+- [ ] Ab 40: SAPD/FIB im Dienst bekommen „Anonymer Tipp“ mit rotem Gebiet; ab 80 „Razzia-Hinweis“ mit kleinerem Gebiet
+- [ ] Polizist im Dienst (Rang ≥ 5, mind. 4 Beamte im Dienst) drückt F10 am Händler einer Gang → Razzia-Kampf, Gang wird benachrichtigt
+- [ ] Staat gewinnt: Händler gehört niemandem, Heat 0, Menü sagt „dicht gemacht … in X min“; F10 einer Gang wird abgelehnt
+- [ ] Nach 3 h: Gang (Rang 10) drückt F10 am neutralen Händler → gehört sofort der Gang, Schutzgeld fließt
+- [ ] Neustart: Heat und Schließung bleiben erhalten
 
 ## Farming-Tempo und Skill
 - [ ] Orangenbaum: Ernte alle 4 s (vorher 6 s); Wein-Verarbeiter braucht 120 s je Durchlauf, nur solange man online ist

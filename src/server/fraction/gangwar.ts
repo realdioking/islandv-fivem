@@ -13,7 +13,9 @@ import { spawnType } from '../vehicles/model-type';
 import { weaponHash } from '../weapons/hashes';
 import { gangwar as weaponGangwar } from '../weapons/index';
 import { firstInteractionOf, fractionById, isInGangwar, memberAmount, setEnterGangwarAction } from './core';
-import { allDealers, dealerById, dealerCountOf, setLastAttack, type Dealer } from './drug-dealer';
+import { allDealers, dealerById, dealerCountOf, neutralizeDealer, setLastAttack, takeOverDealer, type Dealer } from './drug-dealer';
+import { isClosed } from './heat';
+import { Fraction } from '../../shared/fractions';
 import { distance3 as d3 } from '../../shared/math';
 import { tune, tuneMin } from '../core/tuning';
 
@@ -28,6 +30,10 @@ import { tune, tuneMin } from '../core/tuning';
  * - Schutzgeld: Kampf an einem zufälligen Gangwar-Ort in eigener Dimension, 25 min, davon 5 min Vorbereitung.
  *   Beitritt über das Fraktionsmenü (nur wer beim Start online war): Teleport, 100 HP, Gusenberg/Advanced Rifle/
  *   Combat Pistol mit je 9000 Schuss, Schafter6 in Fraktionsfarbe. Ab 3 Teilnehmern in der Zone +1 Punkt/s.
+ * - Phase 3 (ADR-026): Razzia – SAPD/FIB im Dienst ab RAID_MIN_RANK starten mit F10 an einem Händler mit Besitzer
+ *   einen Kampf wie die Erpressung (Beamte beider Behörden zählen zusammen). Gewinnt der Staat, wird der Händler
+ *   neutral, verliert seine Heat und ist einige Stunden geschlossen. Neutrale, offene Händler übernimmt eine Gang
+ *   per F10 direkt (Erpressung ohne Kampf, gleiche Grenzen wie beim Angriff).
  * - Ende: Verteidiger behält bei Gleichstand. Beide Fraktionen 3 h ohne Angriff/Verteidigung.
  *   Laden: Blip in Gewinnerfarbe, lastFight, Besitz (nicht auf dem Testserver). Dealer: Besitz und lastFight.
  *
@@ -55,6 +61,10 @@ const FIGHT_WEAPONS = ['Gusenberg', 'AdvancedRifle', 'CombatPistol'] as const;
 const FIGHT_AMMO = 9000;
 const VEHICLE_MODEL = 'schafter6';
 const DAY = 86_400_000;
+export const RAID_MIN_RANK = 5;
+const MIN_RAID_OFFICERS = tuneMin('Razzia: Beamte im Dienst online (min.)', 4);
+const POLICE: readonly number[] = [Fraction.SAPD, Fraction.FIB];
+const policeOnDuty = () => [...characters.values()].filter((c) => POLICE.includes(c.fractionId) && c.duty && !c.aduty && isConnected(c.player));
 
 export interface Spawn extends Vec3 {
   r: number;
@@ -91,6 +101,8 @@ export interface DealerFight {
   dealerId: number;
   pos: Vec3;
   restTime: number;
+  /** Phase 3: Razzia des Staats (attackerId = Behörde des Startenden; es zählen SAPD und FIB im Dienst) */
+  raid?: boolean;
 }
 
 const locations = new Map<number, FightLocation>();
@@ -192,9 +204,13 @@ export function dealerAllowFight(d: Dealer, now = Date.now()): boolean {
 export function pressF10Dealer(p: IvPlayer, c: Character, now = new Date()): boolean {
   if (c.fractionId < 11 || c.fractionId > 40 || c.fracRank < 10) return false;
   for (const d of allDealers()) {
-    if (d.owningFractionId === -1 || d.owningFractionId === 0) continue;
+    if (d.owningFractionId === -1) continue;
     if (d3(p.position, d.pos) >= START_RANGE) continue;
     const red = (t: string) => notify(p, 'red', 'Erpressung', t);
+    if (d.owningFractionId === 0) {
+      extortNeutral(c, d, now);
+      return true;
+    }
     if (c.fractionId >= 31 && d.id !== 6) return true;
     if (dealerCountOf(c.fractionId) >= 3) red('Du kannst nicht mehr besitzen!');
     else if (lunchLock(now)) red('Der Dealer kann derzeit nicht erpresst werden!');
@@ -208,6 +224,60 @@ export function pressF10Dealer(p: IvPlayer, c: Character, now = new Date()): boo
     return true;
   }
   return false;
+}
+
+/** Phase 3: neutralen Händler erpressen – ohne Kampf, gehört danach direkt der Fraktion */
+export function extortNeutral(c: Character, d: Dealer, now = new Date()): boolean {
+  const red = (t: string) => {
+    notify(c.player, 'red', 'Erpressung', t);
+    return false;
+  };
+  if (d.owningFractionId !== 0) return red('Der Dealer gehört schon jemandem!');
+  // gleiche Gruppen wie beim Zugang: Waffenhändler nur Fraktionen ab 31, alle anderen nur 11–30
+  if ((d.id === 6) !== (c.fractionId >= 31)) return red('Mit euch macht dieser Dealer keine Geschäfte!');
+  if (isClosed(d.id, now.getTime())) return red('Der Dealer hat nach einer Razzia dicht gemacht!');
+  if (dealerCountOf(c.fractionId) >= 3) return red('Du kannst nicht mehr besitzen!');
+  if (lunchLock(now)) return red('Der Dealer kann derzeit nicht erpresst werden!');
+  if (isInGangwar(c.fractionId)) return red('Ihr seid gerade in einem Kampf!');
+  void takeOverDealer(d, c.fractionId, now).catch((e) => log.error(`Dealer ${d.id} übernehmen`, e));
+  dealerFoughtAt.set(d.id, now.getTime());
+  for (const m of members(c.fractionId)) notify(m.player, 'green', 'Erpressung', 'Der Dealer zahlt ab jetzt Schutzgeld an euch!', 15);
+  discord(c, ` Erpressung: ${fracName(c.fractionId)} übernimmt den neutralen Dealer ${d.id}`);
+  log.info(`Dealer ${d.id}: neutral → ${c.fractionId}`);
+  return true;
+}
+
+/* ---------- F10 Razzia (Staat) ---------- */
+
+export function pressF10Raid(p: IvPlayer, c: Character, now = new Date()): boolean {
+  if (!POLICE.includes(c.fractionId) || !c.duty) return false;
+  for (const d of allDealers()) {
+    if (d3(p.position, d.pos) >= START_RANGE) continue;
+    const red = (t: string) => notify(p, 'red', 'Razzia', t);
+    if (c.fracRank < RAID_MIN_RANK) red(`Eine Razzia darf erst ab Rang ${RAID_MIN_RANK} angeordnet werden!`);
+    else if (d.owningFractionId <= 0) red('Dieser Dealer arbeitet für niemanden – hier gibt es nichts zu zerschlagen.');
+    else if ([...dealerFights.values()].some((f) => f.dealerId === d.id)) red('Um diesen Dealer wird bereits gekämpft!');
+    else if (isInGangwar(d.owningFractionId)) red('Die Besitzer sind gerade in einem anderen Kampf!');
+    else if (policeOnDuty().length < MIN_RAID_OFFICERS) red(`Für eine Razzia müssen mindestens ${MIN_RAID_OFFICERS} Beamte im Dienst sein!`);
+    else if (memberAmount(d.owningFractionId) < MIN_DEFENDERS) red('Von den Besitzern ist niemand da!');
+    else startRaid(c, d, now);
+    return true;
+  }
+  return false;
+}
+
+function startRaid(c: Character, d: Dealer, now: Date): void {
+  const ownerId = d.owningFractionId;
+  const owner = fractionById(ownerId);
+  if (owner) owner.inGangwar = true;
+  const key = `${ownerId}-raid-${d.id}`;
+  dealerFights.set(key, { ownerId, attackerId: c.fractionId, ownerPoints: 0, attackerPoints: 0, dealerId: d.id, pos: d.pos, restTime: DEALER_FIGHT_SECONDS, raid: true });
+  for (const m of [...members(ownerId), ...policeOnDuty()]) {
+    m.player.triggerEvent('player_blips', d.pos.x, d.pos.y, 'Razzia', 0);
+    notify(m.player, 'red', 'Razzia', POLICE.includes(m.fractionId) ? 'Eine Razzia am Dealer wurde angeordnet!' : 'Der Staat führt eine Razzia an eurem Dealer durch – verteidigt ihn!', 15);
+  }
+  discord(c, ` Razzia: ${fracName(c.fractionId)} stürmt den Dealer von ${fracName(ownerId)}`);
+  log.info(`Razzia Dealer ${d.id}: ${c.fractionId} gegen ${ownerId} (${now.toISOString()})`);
 }
 
 function startDealerFight(c: Character, d: Dealer, now: Date): void {
@@ -368,6 +438,9 @@ function sweepVehicles(fight: ShopFight): void {
 }
 
 /** Anwesende einer Seite: Abstand, lebend, nicht im Admindienst; Schutzgeld zusätzlich im Kampf und in der Dimension */
+/** Phase 3 Razzia: Beamte (SAPD + FIB) im Dienst in Dimension 0 am Händler */
+const presentPolice = (center: Vec3) => policeOnDuty().filter((m) => !m.dead && m.player.dimension === 0 && d3(m.player.position, center) <= DEALER_DISTANCE).length;
+
 function present(fractionId: number, center: Vec3, distance: number, bucket: number, needFight: boolean): number {
   return members(fractionId).filter(
     (m) => !m.dead && !m.aduty && (!needFight || m.fracFight) && m.player.dimension === bucket && d3(m.player.position, center) <= distance,
@@ -390,12 +463,13 @@ export async function tickShopFight(fight: ShopFight): Promise<void> {
 export async function tickDealerFight(key: string, fight: DealerFight): Promise<void> {
   if (fight.restTime > 0 && fight.restTime < SCORING_FROM) {
     if (present(fight.ownerId, fight.pos, DEALER_DISTANCE, 0, false) >= 2) fight.ownerPoints++;
-    if (present(fight.attackerId, fight.pos, DEALER_DISTANCE, 0, false) >= 2) fight.attackerPoints++;
+    const attackers = fight.raid ? presentPolice(fight.pos) : present(fight.attackerId, fight.pos, DEALER_DISTANCE, 0, false);
+    if (attackers >= 2) fight.attackerPoints++;
   }
   if (fight.restTime <= 0) return endDealerFight(key, fight);
   fight.restTime--;
   const json = pointsJson(fight.attackerPoints, fight.ownerPoints, fight.restTime);
-  for (const m of [...members(fight.ownerId), ...members(fight.attackerId)]) m.player.triggerEvent('gangwar_setpoints', json);
+  for (const m of [...members(fight.ownerId), ...(fight.raid ? policeOnDuty() : members(fight.attackerId))]) m.player.triggerEvent('gangwar_setpoints', json);
 }
 
 /** Kampfende für alle Mitglieder: HUD und Blip weg, Teilnehmer zurück an den Fraktionspunkt mit eigenen Waffen */
@@ -447,7 +521,36 @@ async function endShopFight(fight: ShopFight): Promise<void> {
   log.info(`Schutzgeld-Kampf ${fight.id} beendet: ${fight.ownerPoints}:${fight.attackerPoints} (Laden ${s.id} → ${winner})`);
 }
 
+async function endRaid(key: string, fight: DealerFight): Promise<void> {
+  dealerFights.delete(key);
+  const owner = fractionById(fight.ownerId);
+  if (owner) {
+    owner.inGangwar = false;
+    owner.gangwarDefendCooldown = true;
+    setTimeout(() => (owner.gangwarDefendCooldown = false), COOLDOWN_MS);
+  }
+  const defended = fight.ownerPoints >= fight.attackerPoints;
+  const police = policeOnDuty();
+  for (const m of members(fight.ownerId))
+    notify(m.player, defended ? 'green' : 'red', 'Razzia', defended ? 'Ihr habt die Razzia abgewehrt!' : 'Die Razzia war erfolgreich – euer Dealer ist weg!', 15);
+  for (const m of police) notify(m.player, defended ? 'red' : 'green', 'Razzia', defended ? 'Die Razzia ist gescheitert.' : 'Razzia erfolgreich: Der Dealer ist zerschlagen und vorerst geschlossen!', 15);
+  for (const m of [...members(fight.ownerId), ...police]) {
+    m.player.triggerEvent('gangwar_invisible');
+    m.player.triggerEvent('player_destroyblips');
+  }
+  const d = dealerById(fight.dealerId);
+  if (!d || defended) return;
+  dealerFoughtAt.set(d.id, Date.now());
+  try {
+    await neutralizeDealer(d);
+  } catch (e) {
+    log.error(`Razzia ${fight.dealerId}: Speichern fehlgeschlagen`, e);
+  }
+  log.info(`Razzia Dealer ${fight.dealerId} beendet: ${fight.ownerPoints}:${fight.attackerPoints} → neutral`);
+}
+
 async function endDealerFight(key: string, fight: DealerFight): Promise<void> {
+  if (fight.raid) return endRaid(key, fight);
   dealerFights.delete(key);
   endFlags(fight.ownerId, fight.attackerId);
   const defended = fight.ownerPoints >= fight.attackerPoints;
@@ -480,6 +583,7 @@ export async function gangwarTick(): Promise<void> {
 
 export function registerGangwar(): void {
   onPressF10('dealerExtortion', (p, c) => pressF10Dealer(p, c));
+  onPressF10('dealerRaid', (p, c) => pressF10Raid(p, c));
   onPressF10('shopProtection', (p, c) => pressF10Shop(p, c));
   setEnterGangwarAction(enterGangwar);
   weaponGangwar.isParticipant = (c) => fightOf(c) !== undefined;
