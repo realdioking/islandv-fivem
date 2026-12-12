@@ -180,8 +180,8 @@ describe('DARKNET', () => {
     expect(free.fractionId).toBe(0);
     await call('yesNo_fractionInvite', 5, 12, 1);
     expect(free.fractionId).toBe(12);
-    expect(free.fracRank).toBe(1);
-    expect(executed.find((e) => e.sql.includes('`frakInvite`'))!.params).toEqual([12, 1, expect.any(String), 500]); // Darknet: Rang 1
+    expect(free.fracRank).toBe(0); // Rekrut (Betreiberwunsch 12.12.2026)
+    expect(executed.find((e) => e.sql.includes('`frakInvite`'))!.params).toEqual([12, 0, expect.any(String), 500]);
     expect(executed.find((e) => e.sql.includes('log_fractionactivity'))!.params).toEqual([500, 1, 12]);
     expect(texts(5)).toContain('Du bist der Organisation beigetreten!');
     await call('yesNo_fractionInvite', 5, 12, 1); // nur einmal
@@ -197,6 +197,7 @@ describe('DARKNET', () => {
     await call('laptop_darknet_kick', 1, 40); // fremde Fraktion
     expect(cop.fractionId).toBe(2);
     member.fmedic = true;
+    member.frakInvite = new Date(Date.now() - 86_400_000); // seit 1 Tag dabei → 7 Tage Sperre
     await call('laptop_darknet_kick', 2, 30);
     expect(member.fractionId).toBe(0);
     expect(member.fmedic).toBe(false);
@@ -212,7 +213,7 @@ describe('DARKNET', () => {
     await call('laptop_darknet_kick', 1, 77);
     expect(executed).toHaveLength(0);
     expect(texts(1)).toContain('Du bist dazu nicht berechtigt!');
-    respond = (sql, params) => (sql.includes('`account_id` = ?') && params[0] === 77 ? [{ id: 700, firstname: 'Ex', lastname: 'Gang', fractionID: 12, fracRank: 3 }] : []);
+    respond = (sql, params) => (sql.includes('`account_id` = ?') && params[0] === 77 ? [{ id: 700, firstname: 'Ex', lastname: 'Gang', fractionID: 12, fracRank: 3, frakInvite: new Date(Date.now() - 5 * 86_400_000) }] : []);
     await call('laptop_darknet_kick', 1, 77);
     const upd = executed.find((e) => e.sql.startsWith('UPDATE `characters`'))!;
     expect(upd.params).toEqual([expect.any(String), 700, 12]);

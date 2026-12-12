@@ -75,7 +75,7 @@ export async function acceptFractionInvite(p: IvPlayer, c: Character, fractionId
   if (c.fractionId !== 0) return;
   await clearMemberRights(c.characterId);
   if (c.fractionId !== 0) return;
-  // Betreiberwunsch 12.12.2026: SAMD, SAPD und Army stellen als Rekrut (Rang 0) ein, die übrigen mit Rang 1
+  // Betreiberwunsch 12.12.2026: alle Fraktionen stellen als Rekrut (Rang 0) ein
   const rank = startRank(fractionId);
   c.fracRank = rank;
   c.fractionId = fractionId;

@@ -6,7 +6,8 @@ import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { capExemptRank, isFmedicCapReached, releaseFractionRoles } from '../fraction/core';
 import { arg } from '../../shared/validation';
-import { toDbDateTime } from '../../shared/datetime';
+import { parseDbDate, toDbDateTime } from '../../shared/datetime';
+import { kickSperre } from '../fraction/recruit';
 import { registerLaptopInvites, sendFractionInvite } from './invites';
 import { changeMemberRank, notMember, offlineCharacter, onlineCharacterIn } from './staff';
 import { dbNum as n, dbBool as bool } from '../core/db-values';
@@ -150,30 +151,35 @@ export function addMember(p: IvPlayer, c: Character, playerName: string): void {
 
 export async function kickMember(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (!isLead(c)) return notify(p, 'red', 'Berechtigung', DENIED);
-  const sperre = new Date(Date.now() + 7 * 86_400_000);
   const t = onlineCharacterIn(accountId, c.fractionId); // Audit 12.12.2026: mehrere Charaktere je Account
   if (t) {
     if (c.fractionId !== t.fractionId || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
     logFractionActivity(t.characterId, false, t.fractionId);
+    // Betreiberwunsch 12.12.2026: gestaffelte Sperre wie alle Fraktionen (vorher pauschal 7 Tage)
+    const sperre = kickSperre(t.fractionId, t.fracRank, t.frakInvite);
     releaseFractionRoles(t);
-    t.frakSperre = sperre;
+    if (sperre) t.frakSperre = sperre;
     t.fractionId = 0;
     t.duty = false;
     t.fmedic = false;
     t.fracRank = 0;
     notify(p, 'red', 'Kündigung', `Du hast ${fullName(t)} gekündigt!`);
     notify(t.player, 'red', 'Kündigung', `Du wurdest von ${fullName(c)} gekündigt!`);
-    await db().execute('UPDATE `characters` SET `fractionID` = NULL, `fracRank` = 0, `duty` = 0, `fmedic` = 0, `frakSperre` = ? WHERE `id` = ?', [toDbDateTime(sperre), t.characterId]);
+    await db().execute(`UPDATE \`characters\` SET \`fractionID\` = NULL, \`fracRank\` = 0, \`duty\` = 0, \`fmedic\` = 0${sperre ? ', \`frakSperre\` = ?' : ''} WHERE \`id\` = ?`, [
+      ...(sperre ? [toDbDateTime(sperre)] : []),
+      t.characterId,
+    ]);
     return;
   }
-  const r = await offlineCharacter(accountId, '`id`, `firstname`, `lastname`, `fractionID`, `fracRank`', c.fractionId);
+  const r = await offlineCharacter(accountId, '`id`, `firstname`, `lastname`, `fractionID`, `fracRank`, `frakInvite`', c.fractionId);
   if (!r) return notMember(p, accountId);
   if (n(r.fractionID) !== c.fractionId || n(r.fracRank) >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
   const charId = n(r.id);
   logFractionActivity(charId, false, c.fractionId);
+  const sperre = kickSperre(c.fractionId, n(r.fracRank), parseDbDate(r.frakInvite));
   // Bedingung auf die Fraktion: zwischen Abfrage und Update nicht anderswo eingetreten
-  await db().execute('UPDATE `characters` SET `fractionID` = NULL, `fracRank` = 0, `duty` = 0, `fmedic` = 0, `frakSperre` = ? WHERE `id` = ? AND `fractionID` = ?', [
-    toDbDateTime(sperre),
+  await db().execute(`UPDATE \`characters\` SET \`fractionID\` = NULL, \`fracRank\` = 0, \`duty\` = 0, \`fmedic\` = 0${sperre ? ', \`frakSperre\` = ?' : ''} WHERE \`id\` = ? AND \`fractionID\` = ?`, [
+    ...(sperre ? [toDbDateTime(sperre)] : []),
     charId,
     c.fractionId,
   ]);

@@ -1,5 +1,5 @@
 import type { Character } from '../character/character';
-import { RECRUIT_FRACTIONS, RECRUIT_RANK_NAME } from '../fraction/recruit';
+import { RECRUIT_RANK, RECRUIT_RANK_NAME } from '../fraction/recruit';
 
 /**
  * Ausweise (Objects/PersonalID.cs, Objects/License.cs): JSON für die HUD-Fenster PersonalID, DutyID und Licenses.
@@ -86,7 +86,7 @@ const RANKS: Record<number, string[]> = {
 };
 /** PersonalID.getRank */
 export function rankName(fractionId: number, rank: number): string {
-  if (rank === 0 && RECRUIT_FRACTIONS.has(fractionId)) return RECRUIT_RANK_NAME; // Rekrutenrang (12.12.2026)
+  if (rank === RECRUIT_RANK && fractionId > 0) return RECRUIT_RANK_NAME; // Rekrutenrang (12.12.2026)
   return RANKS[fractionId]?.[rank - 1] ?? '';
 }
 
