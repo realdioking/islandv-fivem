@@ -23,7 +23,8 @@ export function initHud(): void {
 
   onEvent('giveMoney_sendMoney', (money: unknown) => callRemote('giveMoney_sendMoney', money, localPlayer.interactionID));
 
-  onEvent('license_getInformation', () => callRemote('license_getInformation', localPlayer.hudExtras));
+  // hud/licenses: Bestand schickte hudExtras an ein Server-Event, das es nie gab (kein Empfänger) – nicht weitergeleitet
+  onEvent('license_getInformation', () => undefined);
   // Bestand: huds.hud["licenses"] war nirgends definiert – der Aufruf lief ins Leere. Ziel bleibt optional.
   onEvent('license_sendInformation', (value: string) => callComponent('license', 'returnData', [value], true));
 
@@ -51,7 +52,7 @@ export function initHud(): void {
     if (volume == 2) size = 8; // Normal
     if (volume == 3) size = 20; // Schreien
     if (volume == 4) size = 40; // Megafon
-    callRemote('server:yaca:changeVoiceRange', size);
+    // Bestand meldete die Reichweite an YaCA (server:yaca:changeVoiceRange); mit Mumble regelt sie modules/voice.ts
     const [x, y, z] = GetEntityCoords(PlayerPedId(), true);
     const [, groundZ] = GetGroundZFor_3dCoord(x, y, z, false);
     voiceMarker = { x, y, z: groundZ + 0.15, size, until: GetGameTimer() + 500 };
