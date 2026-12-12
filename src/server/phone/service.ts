@@ -26,6 +26,12 @@ export interface ServiceCall {
   x: number;
   y: number;
   z: number;
+  /** Eingang (LspdCallHandler.time) */
+  time: Date;
+  /** Annahme über den Laptop (acceptedByCharacterID/FirstName/LastName) */
+  acceptedByCharacterID: number | null;
+  acceptedByFirstName: string | null;
+  acceptedByLastName: string | null;
 }
 export interface TaxiCall extends ServiceCall {
   /** angefragter Fahrer */
@@ -121,7 +127,7 @@ export function sendHelpRequest(p: IvPlayer, c: Character, type: number, sendNum
   const phone = sendNumber ? String(c.phoneNumber) : '';
   const add = (kind: Kind) => {
     const id = lastId[kind]++;
-    calls[kind].set(id, { id, name, text: input, phone, x, y, z });
+    calls[kind].set(id, { id, name, text: input, phone, x, y, z, time: new Date(), acceptedByCharacterID: null, acceptedByFirstName: null, acceptedByLastName: null });
   };
   const label = rpLabel(c);
   if (type === 1) {
@@ -159,7 +165,21 @@ export function sendServiceRequest(p: IvPlayer, c: Character, driverId: number, 
   if (type === 4) {
     const { x, y, z } = p.position;
     // Bestand: ID = Anzahl der offenen Rufe, Schlüssel = laufender Zähler
-    taxiCalls.set(taxiCallAmount, { id: taxiCalls.size, name, text: input, phone: sendNumber ? String(c.phoneNumber) : '', x, y, z, driverCharacterId: driverId, characterId: c.characterId });
+    taxiCalls.set(taxiCallAmount, {
+      id: taxiCalls.size,
+      name,
+      text: input,
+      phone: sendNumber ? String(c.phoneNumber) : '',
+      x,
+      y,
+      z,
+      time: new Date(),
+      acceptedByCharacterID: null,
+      acceptedByFirstName: null,
+      acceptedByLastName: null,
+      driverCharacterId: driverId,
+      characterId: c.characterId,
+    });
     taxiCallAmount++;
     for (const m of characters.values()) {
       if (m.jobId === 5 && m.inJob && m.characterId === driverId) {

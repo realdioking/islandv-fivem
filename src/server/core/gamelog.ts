@@ -86,3 +86,8 @@ export function logVehicleEnterExit(characterId: number, vehicleId: number, ente
 export function logTow(characterId: number, vehicleId: number): void {
   fire('INSERT INTO `log_tow` (`characterID`, `vehID`) VALUES (?, ?)', [characterId, vehicleId]);
 }
+
+/** Log.logFractionActivity (Ein-/Austritt aus einer Fraktion) */
+export function logFractionActivity(characterId: number, invite: boolean, fractionId: number): void {
+  fire('INSERT INTO `log_fractionactivity` (`characterID`, `invite`, `fractionID`) VALUES (?, ?, ?)', [characterId, invite ? 1 : 0, fractionId]);
+}

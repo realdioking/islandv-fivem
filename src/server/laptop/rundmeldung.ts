@@ -1,0 +1,247 @@
+import { characterOf, characters } from '../character/character';
+import { hooks } from '../core/hooks';
+import { announceAll, notify } from '../core/notify';
+import { players, type IvPlayer, type Vec3 } from '../core/player';
+import { announceColor } from '../admin/commands/shared';
+
+/**
+ * PLY-11 Laptop – Rundmeldungen und Sperrzonen (RemoteEvent/Laptop/Apps/LaptopRundmeldungEvent.cs).
+ * Die Datei hat im Bestand keine eigenen [RemoteEvent]s: die Fraktions-Apps rufen die Funktionen mit ihrem Präfix auf
+ * (laptop_lspd_sendNotification → sendNotification(p, text, 'lspd'), laptop_GOVERMENT_announceZone →
+ * announceZone(p, name, radius, 'GOVERMENT') usw.).
+ *
+ * Abweichungen mit Grund:
+ * - BUG: Neu verbundene/gespawnte Spieler bekamen im Bestand keine Sperrzonen-Blips (client:createZoneBlip ging nur
+ *   beim Anlegen an die damals verbundenen Spieler). Hier beim Spawn nachgereicht (hooks.characterSpawned).
+ * - BUG: SendZonesToAllPlayers schickte die Liste nur unter dem Präfix des Auslösers (z.B. laptop_lspd_setZones auch an
+ *   FIB/DOJ/Army). Die Liste ist global; damit jede geöffnete Sperrzonen-Ansicht aktuell bleibt, geht sie an jeden
+ *   Berechtigten unter allen Sperrzonen-Präfixen (lspd, fib, GOVERMENT, army).
+ * - „Es existiert aktuell keine Sperrzone.“ war ein SendChatMessage (RAGE-Chat ausgeblendet) – hier als Benachrichtigung.
+ * - Texte werden serverseitig begrenzt (Bestand: unbegrenzt, Ansage an alle Spieler).
+ */
+
+/** Zeitabstand der wiederholten Sperrzonen-Ansage (Bestand: 10 * 60 * 1000, Kommentar sagte fälschlich 5 Minuten). */
+export const ZONE_ANNOUNCE_INTERVAL_MS = 10 * 60 * 1000;
+/** Sicherheitsgrenzen für Texte, die an alle Spieler gehen (Bestand: keine). */
+export const RUNDMELDUNG_MAX_TEXT = 1000;
+export const ZONE_NAME_MAX = 100;
+/** Präfixe der Apps mit Sperrzonen-Ansicht (rundmeldung.js: lspd, fib, GOVERMENT, army). */
+export const ZONE_PREFIXES = ['lspd', 'fib', 'GOVERMENT', 'army'] as const;
+
+export interface ZoneData {
+  id: number;
+  name: string;
+  position: Vec3;
+  radius: number;
+  creatorName: string;
+  creatorFractionID: number;
+}
+
+let nextZoneId = 1;
+const activeZones: ZoneData[] = [];
+const zoneAnnounceTimers = new Map<number, ReturnType<typeof setInterval>>();
+
+/** Aktuelle Sperrzonen (Kopie). */
+export function activeZoneList(): ZoneData[] {
+  return activeZones.map((z) => ({ ...z, position: { ...z.position } }));
+}
+
+/** GetFractionName */
+export function rundmeldungFractionName(fractionID: number): string {
+  switch (fractionID) {
+    case 1: return 'LSMC';
+    case 2: return 'LSPD';
+    case 3: return 'FIB';
+    case 4: return 'DRIVING';
+    case 6: return 'DOJ';
+    case 7: return 'ARMY';
+    case 9: return 'SPECIAL';
+    default: return 'UNBEKANNT';
+  }
+}
+
+/** IsAllowedFractionForEvent: nur die eigene Fraktion des Präfixes */
+export function isAllowedFractionForEvent(fractionID: number | null | undefined, eventPrefix: string): boolean {
+  if (fractionID === null || fractionID === undefined || fractionID === 0) return false;
+  switch (String(eventPrefix).toLowerCase()) {
+    case 'lspd': return fractionID === 2;
+    case 'fib': return fractionID === 3;
+    case 'goverment': return fractionID === 6;
+    case 'army': return fractionID === 7;
+    case 'driving': return fractionID === 4;
+    case 'lsmc': return fractionID === 1;
+    default: return false;
+  }
+}
+
+const STATE_FRACTIONS = new Set([2, 3, 6, 7]);
+
+/** SendNotification: Rundmeldung an alle (eigene Fraktion des Präfixes, ab Rang 7) */
+export function sendNotification(p: IvPlayer, text: string, eventPrefix: string): void {
+  const c = characterOf(p);
+  if (!c) return;
+  if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || c.fracRank < 7) return;
+  if (typeof text !== 'string' || text.length > RUNDMELDUNG_MAX_TEXT) return;
+  announceAll(rundmeldungFractionName(c.fractionId), text, '773f3f', 20);
+}
+
+function startZoneAnnounceTimer(zoneId: number, fractionName: string, announceText: string, color: string): void {
+  stopZoneAnnounceTimer(zoneId);
+  const timer = setInterval(() => {
+    if (!activeZones.some((z) => z.id === zoneId)) {
+      stopZoneAnnounceTimer(zoneId);
+      return;
+    }
+    announceAll(fractionName, announceText, color, 20);
+  }, ZONE_ANNOUNCE_INTERVAL_MS);
+  zoneAnnounceTimers.set(zoneId, timer);
+}
+
+function stopZoneAnnounceTimer(zoneId: number): void {
+  const t = zoneAnnounceTimers.get(zoneId);
+  if (t !== undefined) clearInterval(t);
+  zoneAnnounceTimers.delete(zoneId);
+}
+
+/** AnnounceZone: Sperrzone an der eigenen Position (ab Rang 8) */
+export function announceZone(p: IvPlayer, zoneName: string, radius: number, eventPrefix: string): void {
+  const c = characterOf(p);
+  if (!c) return;
+  if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || c.fracRank < 8) return;
+  if (typeof radius !== 'number' || !Number.isFinite(radius) || radius < 10 || radius > 500) return;
+  if (typeof zoneName !== 'string' || zoneName.trim() === '' || zoneName.length > ZONE_NAME_MAX) return;
+  // C#: int-Parameter
+  const r = Math.trunc(radius);
+
+  const zone: ZoneData = {
+    id: nextZoneId++,
+    name: zoneName.trim(),
+    position: p.position,
+    radius: r,
+    creatorName: `${c.firstname} ${c.lastname}`,
+    creatorFractionID: c.fractionId,
+  };
+  activeZones.push(zone);
+
+  const fractionName = rundmeldungFractionName(c.fractionId);
+  const color = announceColor('blue');
+  // Bestand: der ungetrimmte Name im Ansagetext
+  const announceText = `${zoneName} (+${r}m) ist ab sofort eine Sperrzone. Unbefugtes betreten oder befahren wird mit einer Festnahme geahndet!`;
+  announceAll(fractionName, announceText, color, 20);
+
+  for (const target of players.all()) {
+    target.triggerEvent('client:createZoneBlip', zone.id, zone.position.x, zone.position.y, zone.position.z, zone.radius);
+  }
+
+  startZoneAnnounceTimer(zone.id, fractionName, announceText, color);
+  sendZonesToAllPlayers(eventPrefix);
+}
+
+/** CancelZone: Sperrzone aufheben (zoneId 0 = erste Zone, Legacy) */
+export function cancelZone(p: IvPlayer, zoneId: number, eventPrefix: string): void {
+  const c = characterOf(p);
+  if (!c) return;
+  if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || c.fracRank < 8) return;
+
+  const idx = !zoneId ? (activeZones.length > 0 ? 0 : -1) : activeZones.findIndex((z) => z.id === zoneId);
+  if (idx < 0) {
+    notify(p, 'red', 'Sperrzone', 'Es existiert aktuell keine Sperrzone.');
+    return;
+  }
+  const [zone] = activeZones.splice(idx, 1);
+
+  const fractionName = rundmeldungFractionName(c.fractionId);
+  const playerName = `${c.firstname} ${c.lastname}`;
+  const announceText = `Die Sperrzone '${zone.name}' wurde aufgehoben. Vielen dank für ihre Kooperation und Geduld!`;
+  const color = announceColor('blue');
+
+  stopZoneAnnounceTimer(zone.id);
+  announceAll(fractionName, announceText, color, 20);
+
+  for (const entry of characters.values()) {
+    if (entry.player.exists && STATE_FRACTIONS.has(entry.fractionId)) {
+      notify(entry.player, 'green', 'Sperrzone', `${playerName} hat die Sperrzone '${zone.name}' aufgehoben.`);
+    }
+  }
+
+  for (const target of players.all()) {
+    if (target.exists) target.triggerEvent('client:removeZoneBlip', zone.id);
+  }
+
+  sendZonesToAllPlayers(eventPrefix);
+}
+
+/** GetZones (ab Rang 8) */
+export function getZones(p: IvPlayer, eventPrefix: string): void {
+  const c = characterOf(p);
+  if (!c) return;
+  if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || c.fracRank < 8) return;
+  sendZonesToPlayer(p, eventPrefix);
+}
+
+function zonesJson(): string {
+  return JSON.stringify(activeZones.map((z) => ({ id: z.id, name: z.name, radius: z.radius, creatorName: z.creatorName })));
+}
+
+function sendZonesToPlayer(p: IvPlayer, eventPrefix: string): void {
+  p.triggerEvent(`laptop_${eventPrefix}_setZones`, zonesJson());
+}
+
+/** SendZonesToAllPlayers: Staatsfraktionen (2,3,6,7) ab Rang 8 */
+function sendZonesToAllPlayers(eventPrefix: string): void {
+  const json = zonesJson();
+  const prefixes = new Set<string>([eventPrefix, ...ZONE_PREFIXES]);
+  for (const c of characters.values()) {
+    if (STATE_FRACTIONS.has(c.fractionId) && c.fracRank >= 8) {
+      for (const prefix of prefixes) c.player.triggerEvent(`laptop_${prefix}_setZones`, json);
+    }
+  }
+}
+
+const SCENARIOS: Record<string, string> = {
+  staatsbank: 'Die Staatsbank',
+  juwelier: 'Der Juwelier',
+  humanelabs: 'Das Humane Labs',
+  casino: 'Das Casino',
+  mazebank: 'Die Maze Bank',
+};
+
+/** SendMessage: vorgefertigte Szenario-Ansagen (ab Rang 8) */
+export function sendMessage(p: IvPlayer, messageType: string, eventPrefix: string): void {
+  const c = characterOf(p);
+  if (!c) return;
+  if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || c.fracRank < 8) return;
+  const fractionName = rundmeldungFractionName(c.fractionId);
+  switch (messageType) {
+    case 'warentransportstart':
+      announceAll(fractionName, 'Vorbereitungen für den staatlichen Warentransport laufen! Die Route wird gesichert. Unbefugtes Betreten wird geahndet.', '3f5977', 20);
+      break;
+    case 'warentransport':
+      announceAll(fractionName, 'Der staatliche Warentransport rollt! Annäherungen oder Störungen sind verboten und werden mit einer Festnahme geahndet!', '3f5977', 20);
+      break;
+    case 'warentransportend':
+      announceAll(fractionName, 'Der staatliche Warentransport ist abgeschlossen. Die Sperrungen werden aufgehoben.', '3f5977', 20);
+      break;
+    default: {
+      const scenarioName = Object.prototype.hasOwnProperty.call(SCENARIOS, messageType) ? SCENARIOS[messageType] : undefined;
+      if (scenarioName === undefined) return;
+      announceAll(fractionName, `${scenarioName} und die Umgebung sind ab sofort eine Sperrzone. Unbefugtes betreten oder befahren wird mit einer Festnahme geahndet!`, '3f5977', 20);
+    }
+  }
+}
+
+/** Nur für Tests: Zustand zurücksetzen */
+export function resetZonesForTests(): void {
+  for (const id of [...zoneAnnounceTimers.keys()]) stopZoneAnnounceTimer(id);
+  activeZones.length = 0;
+  nextZoneId = 1;
+}
+
+/**
+ * Keine eigenen RemoteEvents (siehe oben). Registriert nur das Nachreichen der Sperrzonen-Blips beim Spawn.
+ */
+export function registerLaptopRundmeldung(): void {
+  hooks.characterSpawned.add('laptop-sperrzonen', (p) => {
+    for (const z of activeZones) p.triggerEvent('client:createZoneBlip', z.id, z.position.x, z.position.y, z.position.z, z.radius);
+  });
+}

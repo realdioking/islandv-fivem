@@ -53,7 +53,7 @@ describe('Migrationen', () => {
 
   it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
     const db = dumpLike();
-    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(await runMigrations(db, MIGRATIONS, true)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(db.tables.get('account')!.cols.has('password_v2')).toBe(true);
     expect(db.tables.get('character_weapons')!.cols.has('isDuty')).toBe(true);
     expect(db.tables.has('fraction_laboratory_legacy')).toBe(true);
@@ -252,5 +252,46 @@ describe('V008 Spind-Schlüssel (DB-14)', () => {
     await expect(run([], 1, false)).rejects.toThrow(/1 doppelte/);
     const ex = await run([], 1, true);
     expect(ex.some((s) => /DROP|DELETE|TRUNCATE/i.test(s))).toBe(false);
+  });
+});
+
+describe('V009 Gift-Codes und Sonder-Caps (DB-16)', () => {
+  const v009 = MIGRATIONS.find((m) => m.version === 9)!;
+  const run = async (type: string, filled: number, allow: boolean) => {
+    const executed: string[] = [];
+    const added: string[] = [];
+    const db: Queryable = {
+      async query<T extends Row = Row>(sql: string): Promise<T[]> {
+        if (sql.includes('DATA_TYPE')) return [{ t: type }] as unknown as T[];
+        return [{ n: filled }] as unknown as T[];
+      },
+      async execute(sql: string) {
+        executed.push(sql);
+        return { affectedRows: 0, insertId: 0 };
+      },
+    };
+    await v009.up({
+      db,
+      allowStructural: allow,
+      log: () => undefined,
+      tableExists: async () => true,
+      columnExists: async () => true,
+      rowCount: async () => 0,
+      addColumnIfMissing: async (t: string, c: string) => {
+        added.push(`${t}.${c}`);
+        return true;
+      },
+    });
+    return { executed, added };
+  };
+  it('stellt die leere DATETIME-Spalte um und ergänzt die Cap-Spalten', async () => {
+    const r = await run('datetime', 0, false);
+    expect(r.executed).toEqual(['ALTER TABLE `redeem_codes` MODIFY COLUMN `created_by_name` VARCHAR(255) NULL DEFAULT NULL']);
+    expect(r.added).toEqual(['fraction_special_cap.fractionID', 'fraction_special_cap.gtfCap', 'fraction_special_cap.fmedicCap']);
+  });
+  it('bereits VARCHAR: nichts umstellen; gefüllt nur mit Freigabe', async () => {
+    expect((await run('varchar', 0, false)).executed).toEqual([]);
+    await expect(run('datetime', 3, false)).rejects.toThrow(/3 Werte/);
+    expect((await run('datetime', 3, true)).executed).toHaveLength(1);
   });
 });

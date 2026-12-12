@@ -10,6 +10,10 @@ export interface NuiCallMessage {
   args: unknown[];
   /** true: stillschweigend ignorieren, wenn Ziel/Methode fehlt (Bestand: "if (typeof components !== 'undefined' && …)"). */
   optional?: boolean;
+  /** Unterkomponente über $refs (z.B. ['akteComponent'] = components.LSPD.$refs.akteComponent) */
+  refs?: string[];
+  /** Methode an der Hauptkomponente, falls die Unterkomponente/Methode fehlt (akte.js: execToAkteComponentOrFallback) */
+  fallbackMethod?: string;
 }
 export interface NuiVisibilityMessage {
   type: 'visibility';
@@ -35,8 +39,14 @@ export function dispatchNuiMessage(msg: NuiMessage, components: Registry, global
     setVisible(msg.visible);
     return true;
   }
-  const target = components[msg.target] ?? globals[msg.target];
-  const fn = target?.[msg.method];
+  const root = components[msg.target] ?? globals[msg.target];
+  let target: Record<string, unknown> | undefined = root;
+  for (const r of msg.refs ?? []) target = (target?.$refs as Record<string, Record<string, unknown> | undefined> | undefined)?.[r];
+  let fn = target?.[msg.method];
+  if (typeof fn !== 'function' && msg.fallbackMethod && root) {
+    target = root;
+    fn = root[msg.fallbackMethod];
+  }
   if (typeof fn !== 'function') {
     if (!msg.optional) console.warn(`[NUI] Ziel nicht gefunden: ${msg.target}.${msg.method}`);
     return false;

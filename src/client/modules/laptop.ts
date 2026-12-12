@@ -1,0 +1,163 @@
+import { callRemote, onEvent } from '../core/events';
+import { callComponent, callSubComponent } from '../core/nui';
+import { LAPTOP_FORWARDS, LAPTOP_RESPONSES } from './laptop-table';
+
+/**
+ * PLY-11 Laptop clientseitig (module/window/laptop/**): Weiterleitungen an den Server, Antworten an die
+ * Laptop-Komponenten. Statt browser.execute mit String-Verkettung gehen die Daten als Argument (ein Hochkomma in
+ * Namen/Texten brach im Bestand das Skript). Doppelt registrierte Weiterleitungen (z.B. laptop_GOVERMENT_gtf)
+ * senden nur noch einmal. army.js war im Bestand nirgends eingebunden und bleibt außen vor.
+ */
+const STREIFEN_APPS = ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY', 'SPECIAL'];
+const EINSATZ_APPS = ['LSPD', 'FIB', 'GOVERMENT', 'ARMY', 'SPECIAL'];
+const SUSPEND_APPS = ['FIB', 'LSPD', 'LSMC', 'DRIVING', 'GOVERMENT'];
+const FRACTION_APPS = ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY', 'SPECIAL', 'DARKNET'];
+
+/** Rohe JSON-Einsetzung des Bestands: Objekt, wenn parsebar, sonst der Text */
+const parsed = (data: unknown): unknown => {
+  if (typeof data !== 'string') return data;
+  try {
+    return JSON.parse(data);
+  } catch {
+    return data;
+  }
+};
+const str = (v: unknown) => (v === undefined || v === null ? '' : String(v));
+const forwarded = new Set<string>();
+/** Jede Weiterleitung nur einmal registrieren (der Bestand registrierte manche in mehreren Dateien) */
+const forward = (event: string, remote = event, map: (...a: unknown[]) => unknown[] = (...a) => a) => {
+  if (forwarded.has(event)) return;
+  forwarded.add(event);
+  onEvent(event, (...args: unknown[]) => callRemote(remote, ...map(...args)));
+};
+
+export function initLaptop(): void {
+  const byEvent = new Map<string, [string, string][]>();
+  // Sperrzonen (rundmeldung.js): RUNDMELDUNG.setZones erwartet JSON-Text – nicht als Objekt einsetzen
+  const ZONE_PREFIXES: [string, string][] = [['lspd', 'LSPD'], ['fib', 'FIB'], ['GOVERMENT', 'GOVERMENT'], ['army', 'ARMY']];
+  const manual = new Set(ZONE_PREFIXES.map(([pr]) => `laptop_${pr}_setZones`));
+  for (const pr of ['lsmc', 'lspd', 'fib', 'driving', 'GOVERMENT', 'army']) forward(`laptop_${pr}_sendNotification`);
+  for (const [pr, comp] of ZONE_PREFIXES) {
+    forward(`laptop_${pr}_announceZone`);
+    onEvent(`laptop_${pr}_cancelZone`, (zoneId: unknown) => {
+      const id = zoneId ? Number(zoneId) : 0;
+      if (!Number.isNaN(id)) callRemote(`laptop_${pr}_cancelZone`, id);
+    });
+    forwarded.add(`laptop_${pr}_cancelZone`);
+    forward(`laptop_${pr}_getZones`);
+    onEvent(`laptop_${pr}_setZones`, (d: unknown) => callComponent(comp, 'setZones', [str(d)], true));
+  }
+  forward('laptop_army_sendMessage');
+  // Support-Computer (smartphone/support.js) – kick/ban/revive/teleport_player_to_me/toggle_chat waren im Original nie verdrahtet
+  for (const a of ['supporthomeActive', 'supportplayerlistActive', 'supportteamActive', 'acceptTicket', 'chat', 'teleport', 'removeTicket', 'teleport_player', 'teleport_player_to_me', 'toggle_chat', 'kick', 'ban', 'revive']) forward(`laptop_support_${a}`);
+  manual.add('laptop_support_setData');
+  onEvent('laptop_support_setData', (w: unknown, d: unknown) => callComponent('SUPPORT', 'setData', [w, str(d)], true));
+  // Akte und Kennzeichen (akte.js, kennzeichen.js): an $refs.akteComponent, sonst an die App selbst
+  const AKTE_ANSWERS: [string, string, string][] = [
+    ['setSearchActive', 'setSearchActive', 'setSearchActive'],
+    ['setdetailActive', 'setDetailActive', 'setDetailActive'],
+    ['setcreatecaseActive', 'setCategory', 'setLSPDCategory'],
+    ['setParagraph', 'setSubMenu', 'setSubMenu'],
+  ];
+  for (const [pr, comp] of ZONE_PREFIXES) {
+    for (const a of ['searchPlayer', 'extra_detailActive', 'saveDetails', 'removeCrime', 'removeLicense', 'extendLicenseBan', 'extra_createcaseActive', 'requestParagraph', 'giveCrime', 'requestVehicleData']) {
+      forward(`laptop_${pr}_${a}`);
+    }
+    for (const [ev, method, fallback] of AKTE_ANSWERS) {
+      manual.add(`laptop_${pr}_${ev}`);
+      onEvent(`laptop_${pr}_${ev}`, (d: unknown) => callSubComponent(comp, ['akteComponent'], method, fallback, [parsed(d)]));
+    }
+    manual.add(`laptop_${pr}_setVehicleData`);
+    onEvent(`laptop_${pr}_setVehicleData`, (d: unknown) => callComponent(comp, 'setVehicleData', [parsed(d)], true));
+  }
+  for (const [event, target, method] of LAPTOP_RESPONSES) if (!manual.has(event)) byEvent.set(event, [...(byEvent.get(event) ?? []), [target, method]]);
+  for (const [event, targets] of byEvent) {
+    onEvent(event, (data: unknown) => {
+      for (const [target, method] of targets) callComponent(target, method, [parsed(data)], true);
+    });
+  }
+
+  // laptop.js
+  // events/playerSetWaypointEvent.js – Orten/Anforderung/Marker von Streifen und Einsätzen
+  onEvent('player_setwaypoint', (x: number, y: number) => SetNewWaypoint(Number(x), Number(y)));
+  onEvent('laptop_navigate', (x: number, y: number) => SetNewWaypoint(Number(x), Number(y)));
+  onEvent('laptop_lspd_navigate', (x: number, y: number) => SetNewWaypoint(Number(x), Number(y)));
+  onEvent('laptop_fib_navigate', (x: number, y: number) => SetNewWaypoint(Number(x), Number(y)));
+  forward('laptop_getUserFractionID');
+  onEvent('laptop_setUserFractionID', (fractionID: unknown, fracRank: unknown = 0, fmedic: unknown = false) => {
+    const fid = typeof fractionID === 'number' && fractionID !== -1 ? fractionID : null;
+    const rank = typeof fracRank === 'number' ? fracRank : 0;
+    for (const app of FRACTION_APPS) callComponent(app, 'setUserFractionID', [fid, rank, Boolean(fmedic)], true);
+  });
+
+  // Weiterleitungen mit anderem Servernamen
+  forward('laptop_driving_serviceActive', 'laptop_driving_servicesActive');
+  forward('laptop_lsc_serviceActive', 'laptop_lsc_servicesActive');
+  forward('laptop_gifts_createActive', 'laptop_gifts_load');
+  forward('laptop_gifts_codeCreated', 'laptop_gifts_load');
+  forward('laptop_special_einsatzActive', 'laptop_einsatz_loadFor', () => ['special']);
+
+  // Texte in Hochkommas (components.X.m('…'))
+  onEvent('laptop_company_setOverview', (d: unknown) => callComponent('COMPANY', 'setHomeActiveData', [str(d)], true));
+  onEvent('laptop_company_setManageActive', (d: unknown) => callComponent('COMPANY', 'setMemberManageAction', [str(d)], true));
+  onEvent('laptop_vehicles_setlist', (d: unknown) => callComponent('VEHICLES', 'setlist', [str(d)], true));
+  onEvent('laptop_email_setData', (w: unknown, d: unknown) => callComponent('EMAIL', 'setData', [str(w), str(d)], true));
+  onEvent('laptop_email_newEmail', () => undefined);
+  for (const [event, target] of [
+    ['laptop_driving_setStreifen', 'DRIVING'],
+    ['laptop_fib_setStreifen', 'FIB'],
+    ['laptop_lsmc_setStreifen', 'LSMC'],
+    ['laptop_special_setStreifen', 'SPECIAL'],
+  ] as const) {
+    onEvent(event, (w: unknown, d: unknown) => callComponent(target, 'setStreifen', [str(w), str(d)], true));
+  }
+  onEvent('laptop_special_setEinsätze', (w: unknown, d: unknown) => callComponent('SPECIAL', 'setEinsätze', [str(w), str(d)], true));
+  // in fünf Dateien registriert – im Bestand liefen alle
+  onEvent('laptop_fib_setSuspendData', (characterId: unknown, suspend: unknown) => {
+    for (const app of SUSPEND_APPS) callComponent(app, 'setSuspendData', [characterId, str(suspend)], true);
+  });
+
+  // Gifts: Laptop.setGiftsData(JSON-Text) und CustomEvent im Fenster (über die Komponente)
+  onEvent('laptop_gifts_setData', (d: unknown) => callComponent('Laptop', 'setGiftsData', [typeof d === 'string' ? d || '{}' : JSON.stringify(d ?? {})], true));
+
+  // Streifen (streifen.js): App-Präfix → zentrale Server-Events
+  const streifenPrefixes = ['lspd', 'fib', 'GOVERMENT', 'army', 'driving', 'lsmc'];
+  const streifenActions = ['update', 'delete', 'addMember', 'removeMember', 'setStatus', 'orten', 'anforderung'];
+  for (const prefix of streifenPrefixes) {
+    forward(`laptop_${prefix}_streifenActive`, 'laptop_streifen_loadFor', () => [prefix]);
+    forward(`laptop_${prefix}_streifen_create`, 'laptop_streifen_create', (name, vehicleId) => [name, vehicleId, prefix]);
+    for (const a of streifenActions) forward(`laptop_${prefix}_streifen_${a}`, `laptop_streifen_${a}`);
+  }
+  forward('laptop_streifen_homeActive', 'laptop_streifen_loadFor', () => [null]);
+  forward('laptop_streifen_create', 'laptop_streifen_create', (name, vehicleId) => [name, vehicleId, '']);
+  for (const a of streifenActions) forward(`laptop_streifen_${a}`);
+  onEvent('laptop_streifen_setData', (w: unknown, d: unknown) => {
+    const win = str(w);
+    const data = str(d);
+    if (win === 'streifen') {
+      for (const app of STREIFEN_APPS) callComponent(app, 'setStreifen', [win, data], true);
+      callComponent('STREIFEN', 'setData', [win, data], true);
+    } else if (win === 'vehicles') {
+      for (const app of STREIFEN_APPS) callComponent(app, 'setStreifenVehicles', [data], true);
+    }
+  });
+  onEvent('laptop_streifen_closeCreateModal', () => {
+    for (const app of [...STREIFEN_APPS, 'STREIFEN']) callComponent(app, 'closeCreateModal', [], true);
+  });
+
+  // Einsätze (einsatz.js)
+  for (const prefix of ['lspd', 'fib', 'GOVERMENT', 'army', 'special']) {
+    forward(`laptop_${prefix}_einsatzActive`, 'laptop_einsatz_loadFor', () => [prefix]);
+    for (const a of ['create', 'bell', 'update', 'delete', 'register', 'unregister', 'requestMarker']) forward(`laptop_${prefix}_einsatz_${a}`, `laptop_einsatz_${a}`);
+  }
+  forward('laptop_einsatz_quickRegister');
+  for (const name of LAPTOP_FORWARDS) forward(name);
+
+  onEvent('laptop_einsatz_setData', (w: unknown, d: unknown) => {
+    const win = str(w);
+    const data = str(d);
+    if (win !== 'einsätze') return;
+    for (const app of EINSATZ_APPS) callComponent(app, 'setEinsätze', [win, data], true);
+    callComponent('EINSATZ', 'setData', [win, data], true);
+  });
+}

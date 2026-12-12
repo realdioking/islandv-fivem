@@ -14,6 +14,11 @@ export function callComponent(target: string, method: string, args: unknown[] = 
 }
 
 /** Ersatz für mp.gui.cursor.show(a, b). */
+/** components.<target>.$refs.<refs…>.<method>(…), sonst components.<target>.<fallbackMethod>(…) */
+export function callSubComponent(target: string, refs: string[], method: string, fallbackMethod: string, args: unknown[] = []): void {
+  sendNui({ type: 'call', target, method, args, optional: true, refs, fallbackMethod });
+}
+
 export function setCursor(visible: boolean): void {
   SetNuiFocus(visible, visible);
 }

@@ -1,0 +1,117 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Queryable, Row, SqlParam } from '../src/server/core/db';
+
+/** PLY-11 Laptop-Kern. */
+const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
+const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
+const coords = new Map<number, number[]>();
+const buckets = new Map<number, number>();
+const inVeh = new Map<number, number>();
+
+const g = globalThis as Record<string, unknown>;
+Object.assign(g, {
+  on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
+  GetConvar: (_n: string, fb: string) => fb,
+  GetPlayerPed: (src: string) => Number(src),
+  GetPlayerName: (src: string) => 'Spieler' + src,
+  GetEntityCoords: (e: number) => coords.get(e) ?? [0, 0, 0],
+  SetEntityCoords: (e: number, x: number, y: number, z: number) => coords.set(e, [x, y, z]),
+  GetEntityHeading: () => 0,
+  SetEntityHeading: () => undefined,
+  GetEntityHealth: () => 200,
+  GetPlayerRoutingBucket: (src: string) => buckets.get(Number(src)) ?? 0,
+  SetPlayerRoutingBucket: (src: string, b: number) => buckets.set(Number(src), b),
+  GetVehiclePedIsIn: (ped: number) => inVeh.get(ped) ?? 0,
+  GetAllVehicles: () => [],
+  DoesEntityExist: (e: number) => e > 0,
+  CancelEvent: () => undefined,
+  Player: () => ({ state: { set: () => undefined } }),
+  source: 0,
+});
+
+const fakeDb: Queryable = {
+  async query<T extends Row = Row>(sql: string): Promise<T[]> {
+    if (sql.includes('FROM `business`')) return [{ name: 'Bennys' }] as unknown as T[];
+    return [];
+  },
+  async execute(_sql: string, _params: readonly SqlParam[] = []) {
+    return { affectedRows: 1, insertId: 1 };
+  },
+};
+type Ch = import('../src/server/character/character').Character;
+let c: Ch;
+let L: typeof import('../src/server/laptop/core');
+const to = (name: string) => emitted.filter((e) => e.target === 1 && e.name === name);
+const call = async (name: string, ...args: unknown[]) => {
+  (g as { source: number }).source = 1;
+  for (const f of handlers.get(name) ?? []) await f(...args);
+};
+const pages = (admin = 0) => L.laptopApps(c, admin).map((a) => a.appName);
+
+beforeAll(async () => {
+  const dbm = await import('../src/server/core/db');
+  dbm.setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  const F = await import('../src/server/fraction/core');
+  F.setFractions([{ id: 12, name: 'LCN' } as never]);
+  L = await import('../src/server/laptop/core');
+  L.registerLaptopCore();
+  const chars = await import('../src/server/character/character');
+  const { players } = await import('../src/server/core/player');
+  const p = players.get(1);
+  p.accountId = 10;
+  c = new chars.Character(p, 10, 100);
+  c.loaded = true;
+  chars.characters.set(10, c);
+});
+beforeEach(() => {
+  emitted.length = 0;
+  c.fractionId = 0;
+  c.fracRank = 0;
+  c.duty = false;
+  c.fmedic = false;
+  c.specialduty = false;
+  c.inBusiness = false;
+});
+
+describe('App-Liste (Laptop.getData)', () => {
+  it('ohne Laptop-Item nur Support ab Admin 4', () => {
+    expect(pages(0)).toEqual([]);
+    expect(pages(4)).toEqual(['Support Computer']);
+  });
+  it('Zivilist mit Laptop: E-Mail, Fahrzeuge; Gifts ab Admin 7', () => {
+    c.inv.addItem(3, 1);
+    expect(pages(0)).toEqual(['E-Mail', 'Fahrzeuge']);
+    expect(pages(7)).toEqual(['Support Computer', 'E-Mail', 'Fahrzeuge', 'GIFTS']);
+  });
+  it('FIB im Dienst bekommt SAMD, SAPD, FIB, DMV, GOV, Army, Special erst ab Rang 10', () => {
+    c.fractionId = 3;
+    c.duty = true;
+    expect(pages()).toEqual(['SAMD', 'SAPD', 'FIB', 'DMV', 'GOV', 'U.S.ARMY', 'E-Mail', 'Fahrzeuge']);
+    c.fracRank = 10;
+    expect(pages()).toContain('Special Units');
+    c.duty = false;
+    expect(pages()).toEqual(['E-Mail', 'Fahrzeuge']);
+  });
+  it('BUG-75: SAMD für fmedic nur in Staatsfraktionen 2–10', () => {
+    c.duty = true;
+    c.fmedic = true;
+    c.fractionId = 2;
+    expect(pages()).toContain('SAMD');
+    c.fractionId = 12;
+    expect(pages()).toEqual(['LCN', 'E-Mail', 'Fahrzeuge']);
+    expect(L.laptopApps(c, 0)[0]).toMatchObject({ page: 'DARKNET', icon: 'LCN.png' });
+  });
+});
+
+describe('F3 und Fraktions-Info', () => {
+  it('öffnet mit Business-App, meldet Fraktion', async () => {
+    c.inBusiness = true;
+    c.businessId = 5;
+    await call('press_f3');
+    expect(JSON.parse(String(to('window_show')[0]!.args[1])).map((a: { appName: string }) => a.appName)).toEqual(['Bennys', 'E-Mail', 'Fahrzeuge']);
+    await call('laptop_getUserFractionID');
+    expect(to('laptop_setUserFractionID')[0]!.args).toEqual([-1, 0, false]);
+  });
+});

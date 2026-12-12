@@ -1,0 +1,483 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Queryable, Row, SqlParam } from '../src/server/core/db';
+
+/** PLY-11 Laptop: zentrale Akte (LaptopAkteEvent) und Fahrzeugsuche (LaptopKennzeichenEvent). */
+const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
+const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
+
+const g = globalThis as Record<string, unknown>;
+Object.assign(g, {
+  on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
+  GetConvar: (_n: string, fb: string) => fb,
+  GetPlayerPed: (src: string) => Number(src),
+  GetPlayerName: (src: string) => 'Spieler' + src,
+  GetEntityCoords: () => [0, 0, 0],
+  SetEntityCoords: () => undefined,
+  GetEntityHeading: () => 0,
+  GetEntityHealth: () => 200,
+  GetPlayerRoutingBucket: () => 0,
+  GetVehiclePedIsIn: () => 0,
+  Player: () => ({ state: { set: () => undefined } }),
+  source: 0,
+});
+
+const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+const queried: { sql: string; params: readonly SqlParam[] }[] = [];
+/** Antworten je SQL-Fragment (erster Treffer gewinnt) */
+let routes: [string, (params: readonly SqlParam[]) => Row[]][] = [];
+const fakeDb: Queryable = {
+  async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
+    queried.push({ sql, params });
+    for (const [frag, fn] of routes) if (sql.includes(frag)) return fn(params) as T[];
+    return [];
+  },
+  async execute(sql: string, params: readonly SqlParam[] = []) {
+    executed.push({ sql, params });
+    return { affectedRows: 1, insertId: 1 };
+  },
+};
+(fakeDb as unknown as { transaction: unknown }).transaction = async (fn: (q: Queryable) => Promise<unknown>) => fn(fakeDb);
+
+type Ch = import('../src/server/character/character').Character;
+let A: typeof import('../src/server/laptop/akte');
+let K: typeof import('../src/server/laptop/kennzeichen');
+let lspd: Ch; // LSPD Rang 5 (src 1)
+let lspdLow: Ch; // LSPD Rang 2 (src 2)
+let fib: Ch; // FIB Rang 4 (src 3)
+let civ: Ch; // Zivilist (src 4)
+let army: Ch; // Army Rang 6 (src 5)
+
+const to = (src: number, name: string) => emitted.filter((e) => e.target === src && e.name === name);
+const notes = (src: number) => to(src, 'notification_send').map((e) => JSON.parse(String(e.args[0])) as { color: string; header: string; text: string });
+const texts = (src: number) => notes(src).map((n) => n.text);
+const lastJson = (src: number, name: string) => JSON.parse(String(to(src, name).at(-1)!.args[0]));
+
+const PARAGRAPHS = [
+  { paragraph_id: 100, paragraph_text: '§1 Zu schnell', category_id: 1, category: 'StVO §1', price: 263.5, jailtime: 0 },
+  { paragraph_id: 101, paragraph_text: '§2 Viel zu schnell', category_id: 1, category: 'StVO §1', price: 1000, jailtime: 10 },
+  { paragraph_id: 700, paragraph_text: '§1 Waffenbesitz', category_id: 7, category: 'StGB §2', price: 59000, jailtime: 0 },
+  { paragraph_id: 999, paragraph_text: 'Zwangsvollstreckung', category_id: 10, category: 'StGB §5', price: 0, jailtime: 10 },
+];
+const CATEGORIES = [
+  { id: 1, category: 'StVO §1' },
+  { id: 7, category: 'StGB §2' },
+  { id: 10, category: 'StGB §5' },
+];
+
+beforeAll(async () => {
+  const dbm = await import('../src/server/core/db');
+  dbm.setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  A = await import('../src/server/laptop/akte');
+  K = await import('../src/server/laptop/kennzeichen');
+  const F = await import('../src/server/fraction/core');
+  routes = [['FROM `fraction`', () => [{ id: 2, name: 'San Andreas Police Department', storageX: 0, storageY: 0, storageZ: 0, storageSize: 1, money: 0, blipColor: 0, vehColor: 0, fractionGarage: null }]]];
+  await F.loadFractions(fakeDb);
+  routes = [
+    ['FROM `crime_paragraph` INNER JOIN', () => PARAGRAPHS],
+    ['FROM `crime_category`', () => CATEGORIES],
+  ];
+  await A.loadParagraphs(fakeDb);
+  const chars = await import('../src/server/character/character');
+  const { players } = await import('../src/server/core/player');
+  const mk = (src: number, fid: number, rank: number, first: string): Ch => {
+    const p = players.get(src);
+    p.accountId = src * 10;
+    const c = new chars.Character(p, p.accountId, src * 100);
+    c.firstname = first;
+    c.lastname = 'Test';
+    c.loaded = true;
+    c.online = true;
+    c.fractionId = fid;
+    c.fracRank = rank;
+    c.duty = fid > 0;
+    chars.characters.set(p.accountId, c);
+    return c;
+  };
+  lspd = mk(1, 2, 5, 'Anna');
+  lspdLow = mk(2, 2, 2, 'Ben');
+  fib = mk(3, 3, 4, 'Fiona');
+  civ = mk(4, 0, 0, 'Carl');
+  army = mk(5, 7, 6, 'Arne');
+  const V = await import('../src/server/vehicles/vehicle');
+  V.addVehicle(new V.IvVehicle({ id: 55, displayName: 'Sultan', numberPlate: 'ab123', ownerCharacterID: 400, typeId: 1 }));
+  V.addVehicle(new V.IvVehicle({ id: 56, displayName: 'Polizei', numberPlate: 'LSPD1', fractionID: 2, typeId: 1 }));
+  V.addVehicle(new V.IvVehicle({ id: 1550, displayName: 'Faggio', numberPlate: '', ownerCharacterID: 400, typeId: 1 }));
+});
+
+beforeEach(() => {
+  emitted.length = 0;
+  executed.length = 0;
+  queried.length = 0;
+  routes = [];
+  lspd.duty = true;
+  lspd.specialduty = false;
+  lspd.fracRank = 5;
+  civ.car = true;
+  civ.licenseSperreCar = null;
+  civ.pdInformation.house = '';
+  civ.pdInformation.note = '';
+  civ.pdInformation.belong = '';
+});
+
+describe('Katalog und Rechte', () => {
+  it('loadParagraphs: exakte Preise, Kategorien in Reihenfolge', () => {
+    expect(A.crimeParagraphs().map((p) => p.paragraph)).toEqual([100, 101, 700, 999]);
+    expect(A.findParagraph(1, 100)).toMatchObject({ price: 263.5, time: 0, paragraphText: '§1 Zu schnell' });
+    expect(A.crimeCategories()).toEqual([
+      { category: 1, text: 'StVO §1' },
+      { category: 7, text: 'StGB §2' },
+      { category: 10, text: 'StGB §5' },
+    ]);
+  });
+  it('Prefix → Fraktion (case-insensitive, GOVERMENT = 6)', () => {
+    expect(A.isAllowedFractionForEvent(2, 'lspd')).toBe(true);
+    expect(A.isAllowedFractionForEvent(3, 'lspd')).toBe(false);
+    expect(A.isAllowedFractionForEvent(6, 'GOVERMENT')).toBe(true);
+    expect(A.isAllowedFractionForEvent(7, 'army')).toBe(true);
+    expect(A.isAllowedFractionForEvent(3, 'fib')).toBe(true);
+    expect(A.isAllowedFractionForEvent(0, 'lspd')).toBe(false);
+    expect(A.isAllowedFractionForEvent(2, 'xyz')).toBe(false);
+  });
+  it('verboten: falsche Fraktion, Zivilist, außer Dienst → keine Antwort, keine Abfrage', async () => {
+    await A.searchPlayer(fib.player, 'Carl', 'lspd');
+    await A.searchPlayer(civ.player, 'Carl', 'lspd');
+    lspd.duty = false;
+    await A.searchPlayer(lspd.player, 'Carl', 'lspd');
+    A.createCaseActive(lspd.player, 400, 'lspd');
+    await A.giveCrime(lspd.player, 400, '[{"category":1,"paragraph":100}]', 'lspd');
+    expect(emitted.filter((e) => String(e.name).startsWith('laptop_'))).toEqual([]);
+    expect(queried).toEqual([]);
+    expect(executed).toEqual([]);
+  });
+});
+
+describe('Personensuche', () => {
+  it('leer → leere Liste', async () => {
+    await A.searchPlayer(lspd.player, '   ', 'lspd');
+    expect(lastJson(1, 'laptop_lspd_setSearchActive')).toEqual([]);
+  });
+  it('online + Fingerabdruck + offline, ohne Doppelte; parametrisiert', async () => {
+    routes = [
+      ['INNER JOIN `character_lspd_information`', () => [{ id: 777, firstname: 'Finger', lastname: 'Print' }, { id: 400, firstname: 'Carl', lastname: 'Test' }]],
+      ['FROM `characters` WHERE', () => [{ id: 900, firstname: "O'Brien", lastname: 'Offline' }, { id: 400, firstname: 'Carl', lastname: 'Test' }]],
+    ];
+    await A.searchPlayer(lspd.player, "carl tes'", 'lspd');
+    await A.searchPlayer(lspd.player, 'CARL', 'lspd');
+    const res = lastJson(1, 'laptop_lspd_setSearchActive');
+    expect(res).toEqual([
+      { id: 400, name: 'Carl Test' },
+      { id: 900, name: "O'Brien Offline" },
+    ]);
+    const q = queried.find((x) => x.sql.includes("LOWER(CONCAT(`firstname`, ' ', `lastname`)) LIKE LOWER(?)") && x.params.length === 5)!;
+    expect(q.params).toEqual(['%carl%', "%tes'%", "%tes'%", '%carl%', "%carl tes'%"]);
+    expect(q.sql).not.toContain("tes'");
+  });
+  it('8 Zeichen → Fingerabdrucksuche vor den Namenstreffern', async () => {
+    routes = [
+      ['INNER JOIN `character_lspd_information`', () => [{ id: 777, firstname: 'Finger', lastname: 'Print' }]],
+      ['FROM `characters` WHERE', () => [{ id: 901, firstname: 'Abcdefgh', lastname: 'X' }]],
+    ];
+    await A.searchPlayer(fib.player, ' ABCDEFGH ', 'fib');
+    expect(lastJson(3, 'laptop_fib_setSearchActive')).toEqual([
+      { id: 777, name: 'Finger Print' },
+      { id: 901, name: 'Abcdefgh X' },
+    ]);
+    expect(queried.find((x) => x.sql.includes('`fingerprint` = ?'))!.params).toEqual(['ABCDEFGH']);
+  });
+  it('LIKE-Platzhalter werden maskiert', () => {
+    expect(A.likeContains('a%b_c\\')).toBe('%a\\%b\\_c\\\\%');
+  });
+  it('searchActive ist Alias, Prefix bestimmt das Antwort-Event', async () => {
+    await A.searchActive(lspd.player, '', 'lspd');
+    expect(to(1, 'laptop_lspd_setSearchActive')).toHaveLength(1);
+  });
+});
+
+describe('Detailansicht', () => {
+  it('online: Akten aus DB mit Katalog, Lizenzen, Sperre, Fingerabdruck; JSON-Form', async () => {
+    const now = new Date();
+    civ.licenseSperreCar = new Date(now.getTime() + 3600_000);
+    civ.car = false;
+    civ.pdInformation.house = 'Haus 5';
+    civ.pdInformation.fingerprint = 'ABCDEFGH';
+    civ.pdInformation.fingerprintExpiresAt = new Date(now.getTime() + 86_400_000);
+    routes = [
+      [
+        'FROM `character_crime`',
+        () => [
+          { category: 1, paragraph: 100, givenBy: 'Officer X', dateTime: '2026-12-01 13:05:09' },
+          { category: 5, paragraph: 5, givenBy: 'unbekannt', dateTime: '2026-12-01 13:05:09' },
+          { category: 1, paragraph: 101, givenBy: 'Staat', dateTime: '2026-12-02 08:00:00' },
+        ],
+      ],
+    ];
+    await A.detailActive(lspd.player, 400, 'lspd');
+    const d = lastJson(1, 'laptop_lspd_setdetailActive');
+    expect(Object.keys(d)).toEqual(['id', 'crimeTime', 'crimePay', 'firstname', 'lastname', 'house', 'belong', 'note', 'fingerprint', 'crime', 'license']);
+    expect(d).toMatchObject({ id: 400, crimeTime: 10, crimePay: 1263.5, firstname: 'Carl', house: 'Haus 5', fingerprint: 'ABCDEFGH' });
+    expect(d.crime[0]).toEqual({ id: 0, paragraph_id: 100, reason_id: 1, name: '§1 Zu schnell', reason: 'StVO §1', price: 263.5, he: 0, date: '01.12.2026 13:05:09', givenBy: 'Officer X' });
+    expect(d.crime[1].id).toBe(2); // online: Index zählt jede Akte (Bestand)
+    expect(d.license).toHaveLength(9);
+    expect(d.license[0]).toMatchObject({ id: 0, name: 'PKW Führerschein', hasLicense: false });
+    expect(d.license[0].licenseSperre).toMatch(/^\d\d\.\d\d\.\d{4} \d\d:\d\d$/);
+    expect(d.license[8]).toEqual({ id: 8, name: 'Erste-Hilfe-Kurs', hasLicense: false, licenseSperre: null });
+    civ.pdInformation.fingerprint = null;
+  });
+  it('offline: ohne Akten → crime null; abgelaufene Sperre/Fingerabdruck ausgeblendet', async () => {
+    routes = [
+      [
+        'LEFT JOIN `character_lspd_information`',
+        () => [
+          {
+            firstname: 'Otto',
+            lastname: 'Off',
+            car: 1,
+            truck: 0,
+            bike: 0,
+            boat: 0,
+            planeA: 0,
+            planeB: 0,
+            weapon: 1,
+            transport: 0,
+            firstAid: 1,
+            licenseSperreCar: '2000-01-01 00:00:00',
+            licenseSperreWeapon: '2999-01-01 10:30:00',
+            house: null,
+            belong: 'LCN',
+            note: null,
+            fingerprint: 'ZZZZZZZZ',
+            fingerprint_expires_at: '2000-01-01 00:00:00',
+          },
+        ],
+      ],
+    ];
+    await A.detailActive(fib.player, 901, 'fib');
+    const d = lastJson(3, 'laptop_fib_setdetailActive');
+    expect(d).toMatchObject({ id: 901, crime: null, house: '', belong: 'LCN', note: '', fingerprint: null, crimePay: 0, crimeTime: 0 });
+    expect(d.license[0]).toEqual({ id: 0, name: 'PKW Führerschein', hasLicense: true, licenseSperre: null });
+    expect(d.license[6]).toEqual({ id: 6, name: 'Waffenschein', hasLicense: true, licenseSperre: '01.01.2999 10:30' });
+    expect(d.license[8].hasLicense).toBe(true);
+    expect(queried.find((x) => x.sql.includes('LEFT JOIN'))!.params).toEqual([901]);
+  });
+  it('offline unbekannt → Fehlermeldung', async () => {
+    await A.detailActive(lspd.player, 12345, 'lspd');
+    expect(to(1, 'laptop_lspd_setdetailActive')).toHaveLength(0);
+    expect(texts(1)).toEqual(['Spieler nicht gefunden!']);
+  });
+});
+
+describe('Akte anlegen', () => {
+  it('Kategorien (lspdCatalog) und Paragraphen (lspdParagraph)', () => {
+    A.createCaseActive(lspd.player, 400, 'lspd');
+    const cat = lastJson(1, 'laptop_lspd_setcreatecaseActive');
+    expect(cat).toEqual({ accID: 400, category: [{ text: 'StVO §1', category: 1 }, { text: 'StGB §2', category: 7 }, { text: 'StGB §5', category: 10 }], paragraph: null });
+    A.requestParagraph(army.player, 1, 'army');
+    expect(lastJson(5, 'laptop_army_setParagraph')).toEqual([
+      { category: 1, paragraph: 100, text: '§1 Zu schnell', he: 0, price: 263.5 },
+      { category: 1, paragraph: 101, text: '§2 Viel zu schnell', he: 10, price: 1000 },
+    ]);
+  });
+});
+
+describe('Akte vergeben', () => {
+  const para = (id: number) => (params: readonly SqlParam[]) => (params[0] === id || id < 0 ? PARAGRAPHS.filter((p) => p.paragraph_id === params[0]) : []);
+  it('online: Kategorie aus dem Katalog, Log, Bußgeld-Mail nur ohne Haft, Benachrichtigung', async () => {
+    routes = [
+      ['FROM `crime_paragraph` WHERE `paragraph_id` = ?', para(-1)],
+      ['SUM(cp.`price`)', () => [{ total: 263.5 }]],
+    ];
+    lspd.specialduty = true;
+    lspd.swatcn = "SWAT'1";
+    await A.giveCrime(lspd.player, 400, JSON.stringify([{ category: 7, paragraph: 100, text: 'x', he: 0, price: 1 }, { category: 1, paragraph: 101 }, { category: 1, paragraph: 4242 }]), 'lspd');
+    const crimes = executed.filter((e) => e.sql.includes('INSERT INTO `character_crime`'));
+    expect(crimes.map((e) => e.params)).toEqual([
+      [400, 1, 100, "SWAT'1"],
+      [400, 1, 101, "SWAT'1"],
+    ]);
+    const logs = executed.filter((e) => e.sql.includes('log_lspd_akten'));
+    expect(logs.map((e) => e.params)).toEqual([
+      [400, 1, 100, 100, 1],
+      [400, 1, 101, 100, 1],
+    ]);
+    const mails = executed.filter((e) => e.sql.includes('INSERT INTO `character_emails`'));
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.params[0]).toBe(400);
+    expect(mails[0]!.params[1]).toBe('San Andreas Police Department');
+    expect(mails[0]!.params[2]).toBe('Bußgeldbescheid – §1 Zu schnell');
+    expect(mails[0]!.params.slice(4)).toEqual([263.5, 1, 100]);
+    expect(notes(3).map((n) => [n.color, n.header, n.text])).toContainEqual(['black', 'Federal Investigation Bureau', "SWAT'1 hat Carl Test die Akte §1 Zu schnell vergeben!"]);
+    expect(notes(5).map((n) => n.header)).toContain('United States Army');
+    expect(texts(4)).toContain('Du hast eine neue Mail erhalten!');
+  });
+  it('offline: unbekannt → Meldung; bekannt → INSERT mit NOW() und Zwangsvollstreckung ab 60000', async () => {
+    await A.giveCrime(lspd.player, 5555, '[{"category":7,"paragraph":700}]', 'lspd');
+    expect(notes(1).at(-1)).toMatchObject({ header: 'LSPD', text: 'Spieler nicht gefunden!' });
+    routes = [
+      ['SELECT `id`, `firstname`, `lastname`, `gender` FROM `characters`', () => [{ id: 901, firstname: 'Otto', lastname: 'Off', gender: 1 }]],
+      ['FROM `crime_paragraph` WHERE `paragraph_id` = ?', para(-1)],
+      ['SUM(cp.`price`)', () => [{ total: '60263.50' }]],
+    ];
+    await A.giveCrime(lspd.player, 901, '[{"category":7,"paragraph":700}]', 'lspd');
+    const ins = executed.filter((e) => e.sql.includes('INSERT INTO `character_crime`'));
+    expect(ins[0]!.sql).toContain('NOW()');
+    expect(ins[0]!.params).toEqual([901, 7, 700, 'Corporal Anna Test']);
+    expect(ins[1]!.sql).toContain("VALUES (?, 10, 999, 'System', NOW())");
+    expect(ins[1]!.params).toEqual([901]);
+    const mail = executed.find((e) => e.sql.includes('INSERT INTO `character_emails`'))!;
+    expect(String(mail.params[3])).toContain('Sehr Geehrter Otto Off');
+  });
+  it('kaputtes JSON → nichts', async () => {
+    await A.giveCrime(lspd.player, 400, 'kein json', 'lspd');
+    await A.giveCrime(lspd.player, 400, '{"a":1}', 'lspd');
+    expect(executed).toEqual([]);
+  });
+  it('Zwangsvollstreckung nicht doppelt', async () => {
+    routes = [['AND `paragraph` = 999', () => [{ 1: 1 }]]];
+    await A.checkAndAddZwangsvollstreckung(400);
+    expect(executed).toEqual([]);
+    routes = [['SUM(cp.`price`)', () => [{ total: 59999.99 }]]];
+    await A.checkAndAddZwangsvollstreckung(400);
+    expect(executed).toEqual([]);
+  });
+});
+
+describe('Akte bearbeiten / löschen', () => {
+  it('saveDetails online: Speicher + Upsert, Meldungen wie Bestand', async () => {
+    await A.saveDetails(lspd.player, 400, 'Haus 1', 'LCN', 'Notiz', 'lspd');
+    expect(civ.pdInformation).toMatchObject({ house: 'Haus 1', belong: 'LCN', note: 'Notiz' });
+    expect(executed[0]!.sql).toContain('INSERT INTO `character_lspd_information`');
+    expect(executed[0]!.params.slice(0, 4)).toEqual([400, 'Haus 1', 'LCN', 'Notiz']);
+    expect(texts(1)).toEqual(['Du hast die Akte bearbeitet!']);
+    expect(notes(3)[0]).toMatchObject({ color: 'black', header: 'Federal Investigation Bureau', text: 'Die Akte von Carl Test wurde von Anna Test bearbeitet!' });
+    expect(notes(5)).toEqual([]); // Army im Bestand nicht benachrichtigt
+  });
+  it('saveDetails offline: UPDATE bzw. INSERT, Längen begrenzt', async () => {
+    routes = [
+      ['SELECT `id`, `firstname`, `lastname` FROM `characters`', () => [{ id: 901, firstname: 'Otto', lastname: 'Off' }]],
+      ['SELECT `character_id` FROM `character_lspd_information`', () => [{ character_id: 901 }]],
+    ];
+    await A.saveDetails(fib.player, 901, 'h'.repeat(100), 'b', 'n', 'fib');
+    expect(executed[0]!.sql).toContain('UPDATE `character_lspd_information`');
+    expect(executed[0]!.params).toEqual(['h'.repeat(64), 'b', 'n', 901]);
+    expect(texts(3)).toEqual(['Die Akte von Otto Off wurde von Fiona Test bearbeitet!']);
+    routes = routes.slice(0, 1);
+    await A.saveDetails(fib.player, 901, 'h', 'b', 'n', 'fib');
+    expect(executed[1]!.sql).toContain('INSERT INTO `character_lspd_information`');
+    routes = [];
+    await A.saveDetails(fib.player, 999999, 'h', 'b', 'n', 'fib');
+    expect(texts(3).at(-1)).toBe('Spieler wurde nicht gefunden!');
+  });
+  it('removeCrime online: genau ein Eintrag, Log, Meldung, Erlass-Mail und bezahlt markiert', async () => {
+    await A.removeCrime(lspd.player, 400, 1, 100, 'lspd');
+    expect(executed[0]).toEqual({ sql: expect.stringContaining('LIMIT 1') as unknown as string, params: [400, 1, 100] });
+    expect(executed.some((e) => e.sql.includes('log_lspd_akten') && e.params.join() === '400,1,100,100,0')).toBe(true);
+    expect(notes(3)[0]).toMatchObject({ color: 'black', text: 'Corporal Anna Test hat die Akte §1 Zu schnell von Carl Test gelöscht!' });
+    expect(notes(1)[0]).toMatchObject({ color: 'lightblue', header: 'San Andreas Police Department' });
+    const mail = executed.find((e) => e.sql.includes('INSERT INTO `character_emails`'))!;
+    expect(mail.params[2]).toBe("Bußgeldbescheid – Die Akte '§1 Zu schnell' wurde erlassen");
+    expect(mail.params[4]).toBe(0);
+    expect(executed.at(-1)!.sql).toContain('SET `paid` = 1');
+    expect(executed.at(-1)!.params).toEqual([400, 1, 100]);
+  });
+  it('removeCrime offline: alle passenden, unbekannt → nichts', async () => {
+    await A.removeCrime(lspd.player, 901, 1, 100, 'lspd');
+    expect(executed).toEqual([]);
+    routes = [['SELECT `firstname`, `lastname` FROM `characters`', () => [{ firstname: 'Otto', lastname: 'Off' }]]];
+    await A.removeCrime(lspd.player, 901, 1, 100, 'lspd');
+    expect(executed[0]!.sql).not.toContain('LIMIT');
+    expect(executed[0]!.params).toEqual([901, 1, 100]);
+  });
+});
+
+describe('Lizenzen', () => {
+  it('removeLicense online: Rang < 3 verboten, sonst Entzug + 4 h Sperre im Speicher und in der DB', async () => {
+    await A.removeLicense(lspdLow.player, 400, 0, 'lspd');
+    expect(texts(2)).toEqual(['Du bist dazu nicht berechtigt!']);
+    expect(civ.car).toBe(true);
+    const now = new Date(2026, 11, 12, 10, 0, 0);
+    await A.removeLicense(lspd.player, 400, 0, 'lspd', now);
+    expect(civ.car).toBe(false);
+    expect(civ.licenseSperreCar).toEqual(new Date(2026, 11, 12, 14, 0, 0));
+    expect(executed[0]).toEqual({ sql: 'UPDATE `characters` SET `car` = 0, `licenseSperreCar` = ? WHERE `id` = ?', params: ['2026-12-12 14:00:00', 400] });
+    expect(texts(1)[0]).toBe('Du hast Carl Test den PKW-Schein entzogen!');
+    expect(notes(3)[0]).toMatchObject({ header: 'Federal Investigation Bureu', text: 'Der Beamte Corporal Anna Test hat Carl Test den PKW-Schein entzogen!' });
+    // laufende Sperre wird um 4 h verlängert
+    await A.removeLicense(lspd.player, 400, 0, 'lspd', now);
+    expect(civ.licenseSperreCar).toEqual(new Date(2026, 11, 12, 18, 0, 0));
+    await A.removeLicense(lspd.player, 400, 8, 'lspd', now);
+    expect(texts(1).at(-1)).toBe('Ungültige Lizenz-ID!');
+  });
+  it('removeLicense offline: Rang < 3 → Meldung; sonst UPDATE', async () => {
+    await A.removeLicense(lspdLow.player, 901, 6, 'lspd');
+    expect(texts(2)).toEqual(['Dein Rang reicht nicht aus, um Lizenzen offline zu entziehen!']);
+    routes = [['FROM `characters` WHERE `id` = ?', () => [{ firstname: 'Otto', lastname: 'Off', licenseSperreWeapon: '2999-01-01 00:00:00' }]]];
+    await A.removeLicense(lspd.player, 901, 6, 'lspd');
+    expect(executed[0]).toEqual({ sql: 'UPDATE `characters` SET `weapon` = 0, `licenseSperreWeapon` = ? WHERE `id` = ?', params: ['2999-01-01 04:00:00', 901] });
+    expect(notes(5)[0]).toMatchObject({ color: 'green', header: 'United States Army', text: 'Der Beamte Corporal Anna Test hat Otto Off den Waffenschein-Schein entzogen!' });
+  });
+  it('extendLicenseBan: Rang, keine Sperre, Verlängerung um 1 h + Detail neu', async () => {
+    await A.extendLicenseBan(lspdLow.player, 400, 0, 'lspd');
+    expect(texts(2)).toEqual(['Du bist dazu nicht berechtigt!']);
+    await A.extendLicenseBan(lspd.player, 400, 0, 'lspd');
+    expect(texts(1)).toEqual(['Keine aktive Sperre vorhanden!']);
+    civ.licenseSperreCar = new Date(Date.now() + 3600_000);
+    const before = civ.licenseSperreCar.getTime();
+    await A.extendLicenseBan(lspd.player, 400, 0, 'lspd');
+    expect(civ.licenseSperreCar!.getTime()).toBe(before + 3600_000);
+    expect(executed[0]!.sql).toBe('UPDATE `characters` SET `licenseSperreCar` = ? WHERE `id` = ?');
+    expect(texts(1).at(-1)).toBe('Du hast die PKW-Sperre um 1 Stunde verlängert!');
+    expect(to(1, 'laptop_lspd_setdetailActive')).toHaveLength(1);
+    await A.extendLicenseBan(lspd.player, 999999, 0, 'lspd');
+    expect(texts(1).at(-1)).toBe('Spieler nicht gefunden!');
+  });
+});
+
+describe('Kennzeichen', () => {
+  it('verboten / leer', async () => {
+    await K.searchVehicle(civ.player, 'ab', 'lspd');
+    expect(emitted).toEqual([]);
+    await K.searchVehicle(lspd.player, ' ', 'lspd');
+    expect(to(1, 'laptop_lspd_setVehicleData')[0]!.args).toEqual(['[]']);
+  });
+  it('online nach Kennzeichen und ID, offline nach ID und Kennzeichen; Besitzernamen', async () => {
+    routes = [
+      ['SELECT `firstname`, `lastname` FROM `characters`', (pa) => (pa[0] === 400 ? [{ firstname: 'Carl', lastname: 'Test' }] : [])],
+      ['SELECT `name` FROM `business`', () => [{ name: 'Burger Shot' }]],
+      ['WHERE cv.`id` = ?', () => [{ id: 155, numberPlate: null, ownerCharacterID: 400, fractionID: null, businessID: null, displayName: 'Blista' }]],
+      [
+        'WHERE cv.`numberPlate` LIKE ?',
+        () => [
+          { id: 55, numberPlate: 'ab123', ownerCharacterID: 400, fractionID: 0, businessID: 0, displayName: 'Sultan' },
+          { id: 300, numberPlate: 'x155', ownerCharacterID: 0, fractionID: 0, businessID: 3, displayName: null },
+        ],
+      ],
+    ];
+    await K.searchVehicle(fib.player, '155', 'fib');
+    const res = lastJson(3, 'laptop_fib_setVehicleData');
+    expect(res).toEqual([
+      { id: 1550, name: 'Faggio', plate: 'UNANGEMELDET', owner: 'Unbekannt' },
+      { id: 155, name: 'Blista', plate: 'UNANGEMELDET', owner: 'Unbekannt' },
+      { id: 55, name: 'Sultan', plate: 'AB123', owner: 'Carl Test' },
+      { id: 300, name: 'Unbekannt', plate: 'X155', owner: 'Burger Shot' },
+    ]);
+    expect(queried.find((q) => q.sql.includes('LIKE ?'))!.params).toEqual(['%155%']);
+    expect(queried.find((q) => q.sql.includes('cv.`id` = ?'))!.params).toEqual([155]);
+  });
+  it('Fraktionsfahrzeug zeigt Fraktionsnamen; Prefix GOVERMENT', async () => {
+    await K.searchVehicle(lspd.player, 'lspd', 'lspd');
+    expect(lastJson(1, 'laptop_lspd_setVehicleData')).toEqual([{ id: 56, name: 'Polizei', plate: 'LSPD1', owner: 'San Andreas Police Department' }]);
+    expect(queried.some((q) => q.sql.includes('cv.`id` = ?'))).toBe(false);
+  });
+});
+
+describe('Registrierung', () => {
+  it('keine eigenen Events (Bestand ohne [RemoteEvent])', async () => {
+    const ev = await import('../src/server/core/events');
+    const before = ev.registeredEventNames().length;
+    A.registerLaptopAkte();
+    K.registerLaptopKennzeichen();
+    expect(ev.registeredEventNames().length).toBe(before);
+  });
+});

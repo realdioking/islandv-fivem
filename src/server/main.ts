@@ -41,6 +41,18 @@ import { loadNavigation, registerPhoneApps } from './phone/apps';
 import { registerPhoneCalls } from './phone/calls';
 import { registerPhoneService } from './phone/service';
 import { loadFractions, registerFractionCore } from './fraction/core';
+import { registerLaptopCore } from './laptop/core';
+import { registerLaptopStreifen } from './laptop/streifen';
+import { registerLaptopEinsatz } from './laptop/einsatz';
+import { loadParagraphs, registerLaptopAkte } from './laptop/akte';
+import { registerLaptopKennzeichen } from './laptop/kennzeichen';
+import { registerLaptopRundmeldung } from './laptop/rundmeldung';
+import { registerLaptopEmail } from './laptop/email';
+import { registerLaptopSupport } from './laptop/support';
+import { registerLaptopGifts } from './laptop/gifts';
+import { registerLaptopVehicles } from './laptop/vehicles';
+import { registerLaptopCompany } from './laptop/company';
+import { registerLaptopDarknet } from './laptop/darknet';
 import { deleteStreifenByVehicle } from './fraction/streifen';
 import { onVehicleRemoved } from './vehicles/vehicle';
 import { loadStudios, registerStudios } from './appearance/studios';
@@ -78,6 +90,7 @@ async function start(): Promise<void> {
   await loadClothes(db);
   await loadFuel(db);
   await loadFractions(db);
+  await loadParagraphs(db);
   await loadNavigation();
   await loadStudios(db);
 
@@ -112,6 +125,18 @@ async function start(): Promise<void> {
   registerPhoneCalls();
   registerPhoneService();
   registerFractionCore();
+  registerLaptopCore();
+  registerLaptopStreifen();
+  registerLaptopEinsatz();
+  registerLaptopAkte();
+  registerLaptopKennzeichen();
+  registerLaptopRundmeldung();
+  registerLaptopEmail();
+  registerLaptopSupport();
+  registerLaptopGifts();
+  registerLaptopVehicles();
+  registerLaptopCompany();
+  registerLaptopDarknet();
   onVehicleRemoved((v) => deleteStreifenByVehicle(v.id));
   registerStudios();
 

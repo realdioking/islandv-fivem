@@ -1,0 +1,91 @@
+import { playAnimation, stopAnimation } from '../character/animation';
+import { characterOf, type Character } from '../character/character';
+import { onClient } from '../core/events';
+import { logKeypress } from '../core/gamelog';
+import { adminLevel } from '../core/permissions';
+import type { IvPlayer } from '../core/player';
+import { db } from '../core/db';
+import { fractionById } from '../fraction/core';
+
+/**
+ * PLY-11 Laptop – Öffnen (PressF3Event), App-Liste (Objects/Laptop.getData), laptop_getUserFractionID.
+ * Die Apps liegen in eigenen Modulen unter src/server/laptop/; jede App prüft ihre Rechte selbst (Bestand: die
+ * Tab-Rechte im Client waren nur Anzeige).
+ *
+ * Abweichung mit Grund (KNOWN_ISSUES BUG-75): Die SAMD-Bedingung `(fractionID >= 2 || fractionID <= 10) && fmedic`
+ * war immer wahr für fmedic (auch Gangs). Der Bestand meinte erkennbar „Fraktion 2–10 mit fmedic“ – so umgesetzt.
+ */
+export const LAPTOP_ITEM = 3;
+const ANIM = ['amb@code_human_in_bus_passenger_idles@female@tablet@idle_a', 'idle_a'] as const;
+const inVehicle = (p: IvPlayer) => GetVehiclePedIsIn(p.ped, false) !== 0;
+
+export interface LaptopApp {
+  id: number;
+  appName: string;
+  page: string;
+  icon: string;
+}
+
+const DARKNET_ICON: Record<number, string> = { 12: 'LCN.png', 13: 'LSV.png', 14: 'FYB.png', 31: 'highroll.png' };
+
+export function laptopApps(c: Character, admin: number, businessName?: string): LaptopApp[] {
+  const apps: [string, string, string][] = [];
+  const f = c.fractionId;
+  if (c.inv.getItemAmount(LAPTOP_ITEM) > 0) {
+    if (c.duty) {
+      if (f === 1 || f === 3 || (f >= 2 && f <= 10 && c.fmedic)) apps.push(['SAMD', 'LSMC', 'lsmc.png']);
+      if (f === 2 || f === 3 || f === 6 || f === 7) apps.push(['SAPD', 'LSPD', 'lspd.png']);
+      if (((f === 2 || f === 6 || f === 7) && c.fracRank >= 12) || f === 3) apps.push(['FIB', 'FIB', 'fib.png']);
+      if (f === 4 || f === 3) apps.push(['DMV', 'DRIVING', 'dmv.png']);
+      if (((f === 2 || f === 3 || f === 7) && c.fracRank >= 12) || f === 3) apps.push(['GOV', 'GOVERMENT', 'usms.png']);
+      // Bestand: U.S.ARMY öffnet die Seite GOVERMENT (ARMY.vue ist im Laptop nicht eingebunden)
+      if (((f === 2 || f === 3 || f === 6) && c.fracRank >= 12) || f === 3) apps.push(['U.S.ARMY', 'GOVERMENT', 'usms.png']);
+      if (((f === 2 || f === 3 || f === 6 || f === 7) && c.fracRank >= 10) || c.specialduty || c.swatchief || c.hrtchief || c.sfchief || c.secrservchief) {
+        apps.push(['Special Units', 'SPECIAL', 'hacker.png']);
+      }
+    }
+    if (f >= 11) {
+      const fr = fractionById(f);
+      if (fr) apps.push([fr.name, 'DARKNET', DARKNET_ICON[f] ?? 'darknet.png']);
+    }
+    if (c.inBusiness) {
+      if (businessName !== undefined) apps.push([businessName, 'COMPANY', 'company.png']);
+    }
+    if (admin >= 3 && c.toggleChat) apps.push(['Support Computer', 'SUPPORT', 'support.png']);
+    apps.push(['E-Mail', 'EMAIL', 'email.png'], ['Fahrzeuge', 'VEHICLES', 'vehicles.png']);
+    if (admin >= 7) apps.push(['GIFTS', 'GIFTS', 'support.png']);
+  } else if (admin >= 4) {
+    apps.push(['Support Computer', 'SUPPORT', 'support.png']);
+  }
+  return apps.map(([appName, page, icon], id) => ({ id, appName, page, icon }));
+}
+
+export async function openLaptop(p: IvPlayer, c: Character): Promise<void> {
+  logKeypress(c.characterId, 'F3');
+  if (c.isFishing) return;
+  const admin = adminLevel(p);
+  if (c.inv.getItemAmount(LAPTOP_ITEM) < 1 && admin < 3) return;
+  if (!inVehicle(p)) playAnimation(c, ANIM[0], ANIM[1], { flag: 49, duration: -1 });
+  let business: string | undefined;
+  if (c.inBusiness && c.businessId > 0) {
+    const [r] = await db().query('SELECT `name` FROM `business` WHERE `id` = ? LIMIT 1', [c.businessId]);
+    if (r) business = String(r.name ?? '');
+  }
+  p.triggerEvent('window_show', 'Laptop', JSON.stringify(laptopApps(c, admin, business)));
+  p.triggerEvent('mouse_set', true);
+}
+
+export function registerLaptopCore(): void {
+  onClient('press_f3', [], async (p) => {
+    const c = characterOf(p);
+    if (c) await openLaptop(p, c);
+  });
+  onClient('press_f3_stop', [], (p) => {
+    const c = characterOf(p);
+    if (c && (c.inv.getItemAmount(LAPTOP_ITEM) > 0 || adminLevel(p) > 4) && !inVehicle(p)) stopAnimation(c);
+  });
+  onClient('laptop_getUserFractionID', [], (p) => {
+    const c = characterOf(p);
+    if (c) p.triggerEvent('laptop_setUserFractionID', c.fractionId > 0 ? c.fractionId : -1, c.fracRank, c.fmedic);
+  });
+}

@@ -253,4 +253,38 @@ const v008: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008];
+/**
+ * V009 (DB-16, Laptop PLY-11):
+ * - redeem_codes.created_by_name ist DATETIME (Import mit geratenen Typen); LaptopGiftsEvent schreibt dort den Namen
+ *   des Admins → jeder neue Gift-Code scheitert im strikten Modus. Wie V006 nur umstellen, wenn die Spalte leer ist.
+ * - fraction_special_cap hat nur `id`; FractionCapHandler liest fractionID/gtfCap/fmedicCap (OPEN-F2). Spalten
+ *   ergänzen (NULL = kein Cap, wie GetGTFCap/GetFMedicCap ohne Zeile). Bestehende Zeilen bleiben unverändert.
+ */
+const v009: Migration = {
+  version: 9,
+  name: 'redeem_codes_and_special_cap',
+  async up(ctx) {
+    if (await ctx.tableExists('redeem_codes')) {
+      const r = await ctx.db.query<{ t: string }>(
+        "SELECT DATA_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'redeem_codes' AND COLUMN_NAME = 'created_by_name' LIMIT 1",
+      );
+      const type = String(r[0]?.t ?? '').toLowerCase();
+      if (type === 'datetime' || type === 'timestamp' || type === 'date') {
+        const filled = await ctx.db.query<{ n: number }>('SELECT COUNT(`created_by_name`) AS n FROM `redeem_codes`');
+        const n = Number(filled[0]?.n ?? 0);
+        if (n > 0 && !ctx.allowStructural) {
+          throw new Error(`redeem_codes.created_by_name enthält ${n} Werte. Backup erstellen und mit islandv_migrate_structural=true erneut starten.`);
+        }
+        await ctx.db.execute('ALTER TABLE `redeem_codes` MODIFY COLUMN `created_by_name` VARCHAR(255) NULL DEFAULT NULL');
+        ctx.log(`Spalte redeem_codes.created_by_name von ${type} auf VARCHAR(255) umgestellt`);
+      }
+    }
+    if (await ctx.tableExists('fraction_special_cap')) {
+      await ctx.addColumnIfMissing('fraction_special_cap', 'fractionID', 'INT NULL DEFAULT NULL');
+      await ctx.addColumnIfMissing('fraction_special_cap', 'gtfCap', "INT NULL DEFAULT NULL COMMENT 'max. GTF-Mitglieder, NULL = kein Cap'");
+      await ctx.addColumnIfMissing('fraction_special_cap', 'fmedicCap', "INT NULL DEFAULT NULL COMMENT 'max. Feldmedics, NULL = kein Cap'");
+    }
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009];

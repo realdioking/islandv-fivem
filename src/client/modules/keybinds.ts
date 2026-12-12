@@ -154,6 +154,8 @@ export function initKeybinds(): void {
   // J – im Fahrzeug Sirenenton, zu Fuß Helm
   bindKey('siren_helmet', 'Sirene / Helm', 'J', () => {
     player.clearAFK();
+    // einsatz.js: J meldet die eigene Streife schnell beim aktiven Einsatz an (Server prüft)
+    if (!blocked()) callRemote('laptop_einsatz_quickRegister');
     if (blocked() || windows.window !== '') return;
     if (!pressed.has('press_j')) {
       pressed.add('press_j');
