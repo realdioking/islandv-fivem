@@ -1,3 +1,4 @@
+import { isEaster } from './holidays';
 import { characterOf, type Character } from '../character/character';
 import { db } from '../core/db';
 import { hooks } from '../core/hooks';
@@ -11,7 +12,7 @@ import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
 
 /**
- * EVT-02 Saisonales (docs/specs/EVT-02-events-training.md §4.1, §5, §6, §3.8): goldene Ostereier (2.–5. April),
+ * EVT-02 Saisonales (docs/specs/EVT-02-events-training.md §4.1, §5, §6, §3.8): goldene Ostereier (Karfreitag–Ostermontag),
  * Adventskalender (1.–24. Dezember) und die Event-Items 97, 98, 102, 119, 120, 191, 226.
  * Loot-Tabellen 1:1 aus ItemRessource.cs (inkl. der „nichts“-Lücken, Betreiberfrage OPEN-E8).
  *
@@ -20,7 +21,8 @@ import { onPressE } from '../keypress/press-e';
  *   im Bestand galt ein einmal gefundenes Ei bzw. ein Kalendertag für immer.
  * - E-09: Ei 2 ist am Objekt und am alten Fundpunkt (≈ 18 m daneben) auffindbar.
  * - Adventskalender prüft das Gewicht und beendet die E-Verarbeitung.
- * - Ostereier erscheinen auch, wenn der Server schon vor dem 2. April lief.
+ * - Ostereier erscheinen auch, wenn der Server schon vor Ostern lief.
+ * - Phase 3: Zeitraum nach dem echten Osterdatum (Karfreitag–Ostermontag) statt fest 2.–5. April.
  */
 const log = createLogger('seasonal');
 const KNEEL = { dict: 'amb@medic@standing@kneel@base', anim: 'base', flag: 49, freeze: true } as const;
@@ -49,7 +51,8 @@ export const EASTER_NOTES = [
 const EASTER_INTRO =
   'Es wurden 10 goldene Eier versteckt. Jedoch braucht der Osterhase diese wieder. Er hat nurnoch einige Notizen dazu. Bring ihm diese wieder und du wirst belohnt.';
 
-export const isEaster = (d: Date) => d.getMonth() === 3 && d.getDate() >= 2 && d.getDate() <= 5;
+/** Phase 3: Ostern nach echtem Datum (Karfreitag–Ostermontag), siehe holidays.ts */
+export { isEaster };
 export const isAdvent = (d: Date) => d.getMonth() === 11 && d.getDate() >= 1 && d.getDate() <= 24;
 
 let now: () => Date = () => new Date();

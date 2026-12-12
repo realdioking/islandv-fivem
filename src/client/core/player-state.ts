@@ -168,6 +168,10 @@ class LocalPlayer {
       this.weather = String(w);
       ClearOverrideWeather();
       SetWeatherTypeNowPersist(this.weather);
+      // Phase 3 Weihnachten: Spuren im Schnee nur bei XMAS
+      const snow = this.weather === 'XMAS';
+      SetForceVehicleTrails(snow);
+      SetForcePedFootstepsTracks(snow);
     });
     onEvent('player_aduty', (toggle: boolean, rank: number) => {
       SetEntityInvincible(PlayerPedId(), Boolean(toggle));

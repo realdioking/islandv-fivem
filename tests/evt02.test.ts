@@ -219,7 +219,7 @@ describe('Event-Objekte', () => {
 
 describe('Ostern, Advent, Items', () => {
   it('Ostereier nur in Reihenfolge, Fortschritt je Jahr gespeichert', () => {
-    S.setSeasonalClock(() => new Date(2027, 3, 3));
+    S.setSeasonalClock(() => new Date(2027, 2, 27)); // Ostersamstag 2027 (Ostern 28.3.)
     S.setEggsFound(a, 0);
     const egg = S.GOLDEN_EGGS;
     place(a, egg[1]!.x, egg[1]!.y, egg[1]!.z);
@@ -233,7 +233,7 @@ describe('Ostern, Advent, Items', () => {
     place(a, 1082.45374, -1999.2583, 36.49);
     S.pressEEaster(a);
     expect(S.eggsFoundOf(a)).toBe(2);
-    S.setSeasonalClock(() => new Date(2027, 3, 6));
+    S.setSeasonalClock(() => new Date(2027, 2, 30)); // Dienstag nach Ostern
     expect(S.pressEEaster(a)).toBe(false);
   });
 

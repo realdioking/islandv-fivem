@@ -57,6 +57,12 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Neuer Charakter und Schönheitsklinik funktionieren wie bisher (Regler schnell ziehen, danach stimmt das Aussehen)
 - [ ] Friseur: Farbe/Frisur wählen und bezahlen – gekauft wird genau die zuletzt gewählte Auswahl
 
+## Feiertage und Event-Framework
+- [ ] Systemzeit/Datum 24.12.: Schnee (XMAS) und Fußspuren; 27.12. zurück zum vorherigen Wetter
+- [ ] Ostern: Eier nur Karfreitag–Ostermontag des echten Datums
+- [ ] /ev create Rennen → alle bekommen Hinweis; /eventjoin; /ev tp holt Teilnehmer zum Treffpunkt; /ev back bringt zurück
+- [ ] /ev points Vorname Nachname 5, /eventtop zeigt Rangliste; /ev reward 1 1000 zahlt aufs Konto; /ev end meldet Rangliste
+
 ## Drogen/Waffen-Heat
 - [ ] Gang produziert im Labor / bestellt Waffen → `/heat` (Admin) zeigt steigenden Wert für f:<Gang>
 - [ ] Ab 40: SAPD/FIB im Dienst bekommen „Anonymer Tipp“ und ein rotes Gebiet (15 min); außer Dienst nichts

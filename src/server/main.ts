@@ -101,6 +101,8 @@ import { registerPayday } from './economy/payday';
 import { registerDailyBonus } from './character/daily-bonus';
 import { loadEventObjects, registerEventObjects } from './events/event-objects';
 import { registerSeasonal } from './events/seasonal';
+import { registerHolidays } from './events/holidays';
+import { registerEventFramework } from './events/event-framework';
 import { loadTraining, registerTraining } from './character/training';
 import { registerLights } from './core/lights';
 import { loadWeed, registerWeed } from './fraction/weed';
@@ -221,6 +223,8 @@ export function registerSystems(): void {
   registerDailyBonus();
   registerEventObjects();
   registerSeasonal();
+  registerHolidays();
+  registerEventFramework();
   registerAutoRestart();
   registerWeed();
   registerCamper();
