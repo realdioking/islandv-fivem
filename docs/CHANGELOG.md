@@ -3,6 +3,16 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 12.12.2026 – Gesamt-Fehleranalyse
+- **Munition:** Waffen mit gleicher Munitionsart teilen sich den Vorrat – Verschießen wird richtig abgezogen, Einpacken zahlt keine doppelten Magazine mehr aus.
+- **Fahrzeuge:** Weitergegebene Schlüssel funktionieren nach Neustart/Ausparken wieder. Fehler beim Ausparken oder an der Verwahrstelle erstatten Geld. Limitierte Fahrzeuge lassen sich nicht mehr doppelt kaufen, Probefahrt kostet nur mit Fahrzeug. Asservaten-Verbrennung nur einmal.
+- **Geld:** Fraktionskasse kann nicht mehr ins Minus. Shop-Anteile, Firmengründung, Kistenabholung, Hausausbau und Firmenkauf-Limit gegen Doppelklicks abgesichert. Tattoo kostet nichts, wenn man es schon hat.
+- **Makler:** Beim Verkauf von Lagerhalle oder Fahrzeug gelten alte Schlüssel nicht mehr.
+- **Fraktionen:** Rauswurf beendet laufenden Fraktionskampf und Megafon; Megafon endet mit dem Dienst. Rundmeldungen, Sperrzonen und Notrufe nur im Dienst. Kick/Rang finden bei mehreren Charakteren den richtigen. Bußgeld-Mails nach der Haft kosten nichts mehr.
+- **Spieler:** Tote, Verletzte und Gefesselte können niemanden fesseln, durchsuchen oder tragen. Tote sind am Handy nicht erreichbar, Anrufe enden beim Tod.
+- **Admin:** Admindienst-Ende schaltet Noclip, Unsichtbarkeit und Spy aus. Admin-/CP-Knast und /sa nur gegen niedrigere Ränge.
+- **Oberfläche:** X-/N-Menü bleibt nach Tod nicht mehr gesperrt; schließt der Server Handy/Laptop/Funk, verschwinden Mauszeiger und Animation. ATM-/Fraktionsbank-Beträge mit Komma, Taxi-Preis pro km, SMS im neuen Chat, Kontakte, Ölpumpe und mehrere Meldungen korrigiert.
+
 ## 12.12.2026 – Kleidungsläden mit Kategorien, neue Kleidung und Fahrzeuge
 - Kleidungsläden gibt es jetzt in vier Kategorien: **Ponsonbys** (hochwertig), **Binco** (günstig), **Suburban** (Streetwear) und **Discount Store** (sehr günstig). Alle Läden einer Kategorie haben dasselbe Angebot. Die bisherigen Discount Stores in Textile City und Vespucci sind jetzt Binco.
 - Maskenladen verkauft nur Masken, Hutladen nur Hüte, der Juwelier alle Accessoires (Brillen, Ketten, Uhren, Ohrringe, Armbänder). Körper (Arme/Handschuhe) gibt es in jedem Laden.

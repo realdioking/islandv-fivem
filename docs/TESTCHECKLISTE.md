@@ -282,6 +282,23 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] `/balance`: Rang 7 ansehen, Rang 8 ändern; Faktor Pistol 0,5 spürbar; Rückgängig; Admin-Log/Webhook mit Vorher/Nachher
 - [ ] Handling sultan `fBrakeForce`/`fInitialDriveForce` → als Fahrer sofort spürbar; leer → Standard; Neu-Einsteigen übernimmt Werte
 
+## 10. Gesamt-Fehleranalyse (12.12.2026)
+- [ ] Pistole + Heavy Pistol: mit einer schießen, beide einpacken – Magazine entsprechen der tatsächlich übrigen Munition
+- [ ] Revolver/Machinepistol/Mk2-Waffen: Munition wird beim Schießen korrekt abgezogen (Munitionstyp-Zuordnung)
+- [ ] Fahrzeugschlüssel weitergeben, Server neu starten: Schlüsselinhaber kann auf-/abschließen und starten
+- [ ] Lagerhalle/Fahrzeug per Makler verkaufen: alte Schlüssel funktionieren nicht mehr
+- [ ] Fraktionskasse abheben bei knappem Stand: kein Minus
+- [ ] Im X-Menü sterben: danach Kamera frei, X/N funktionieren wieder
+- [ ] Handy offen, aus dem Fahrzeug geworfen: Mauszeiger weg, Handy-Animation endet
+- [ ] Gefesselt mit offenem Handy: Fesselanimation bleibt
+- [ ] Admindienst verlassen mit Noclip: Noclip und Unsichtbarkeit aus
+- [ ] Notruf annehmen/Rundmeldung außer Dienst: abgelehnt
+- [ ] Inhaftieren, danach Bußgeld-Mail bezahlen: kein Geld abgebucht
+- [ ] Gruppenanruf, Teilnehmer stirbt: aus dem Anruf entfernt
+- [ ] SMS an neue Nummer, sofort zweite SMS: beide kommen an
+- [ ] ATM: Betrag mit Komma („50,5“) einzahlen/überweisen funktioniert
+- [ ] Megafon im Dienst, Dienst beenden: Reichweite zurück auf Normal
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt
