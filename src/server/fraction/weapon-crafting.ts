@@ -7,6 +7,7 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { onPressE } from '../keypress/press-e';
+import { quickOverride } from '../core/tuning';
 
 /**
  * Waffen- und Munitionsherstellung der Gangs (Fraktion 31–40) an der Werkbank – Original:
@@ -163,6 +164,7 @@ export function ammoBuildAllowed(activity: number, created: number): boolean {
   return false;
 }
 
+const CRAFT_MS = quickOverride('Waffenherstellung: Dauer (ms)', '3–20 h je Rezept', 60_000);
 const isGang = (c: Character) => c.fractionId >= 31 && c.fractionId <= 40;
 const nearBench = (p: IvPlayer, range: number) => p.distanceTo(BENCH) <= range;
 const close = (p: IvPlayer) => p.triggerEvent('window_close', 'NativeUI');
@@ -255,7 +257,7 @@ export async function startOrder(p: IvPlayer, c: Character, recipe: GunRecipe, k
   }
   for (const [item, amount] of recipe.needs) c.inv.takeItem(item, amount);
   c.handTransaction(recipe.txTitle, -recipe.price);
-  const ready = new Date(now.getTime() + recipe.hours * 3_600_000);
+  const ready = new Date(now.getTime() + (CRAFT_MS ?? recipe.hours * 3_600_000));
   const table = kind === 'gun' ? 'creategun' : 'createammu';
   const s = stateOf(c);
   try {

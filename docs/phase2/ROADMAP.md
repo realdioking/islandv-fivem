@@ -60,6 +60,13 @@ Teil 2 – ✅ 12.12.2026 (Tests `anticheat.test.ts` 21, V017):
 - Refactoring ohne Verhaltensänderung: `shared/money.ts`, `enum Fraction`, gemeinsame Helfer, Import-Zyklus, Fraktionsgeld einmal buchen.
 
 ## Phase 2 – Testserver-Modus
+- ✅ 12.12.2026 umgesetzt (`core/tuning.ts`, Test `quicktest.test.ts`): Schalter `islandv_quicktest true` – wirkt **nur zusammen mit** `islandv_testserver true`, damit der Live-Server nie kurze Timer bekommt. Beim Start steht die komplette Liste „live → test“ im Log. Ohne Schalter exakt die bisherigen Werte.
+  - Mindestanzahlen aus: Ladenraub (SAPD 6), LSPD-Lager (10), Asservatenkammer (16), Szenario-`minOnline`, Gangwar (1 je Seite).
+  - Verkürzt: Ladenraub-Sperre 2 h → 2 min, Gangwar 180 → 2 min, Szenario-Cooldown → 2 min, Labor (Takt 10 s, Aufbrechen 30 s, Schutz 24 h → 2 min), Waffenherstellung 3–20 h → 1 min, Weed 8 h → 4 min, Camper-Takt 10 s, Payday 60 → 2 min, Tod 6/16 min → 30/90 s, Farming-Verarbeitung → 5 s.
+  - Bewusst nicht verkürzt: Essen/Trinken-Cooldowns (Hunger ist auf dem Testserver ohnehin aus), Ablaufzeiten von Menüs/Angeboten, Backups.
+  - Aktivieren (Testserver-`server.cfg`, Änderung durch dich): `setr islandv_testserver true` und `setr islandv_quicktest true`.
+
+Ursprünglicher Plan:
 - `islandv_debug true`: Mindestspieler-/Mindestbeamten-Grenzen aus (Ladenraub 6, LSPD-Lager 10, Asservatenkammer 16, Szenario `minOnline`, Gangwar), lange Timer/Cooldowns auf Sekunden (Weed 8 h, Labor, Waffenherstellung 3–20 h, Payday, Gangwar 180 min, Szenario 8 h, Tod 6/16 min …). Zentral in `core/tuning.ts`, damit nichts übersehen wird; im Live-Modus exakt die heutigen Werte.
 
 ## Phase 2b – Balancing-System (Vorschlag 12.12.2026, Reihenfolge vorläufig)

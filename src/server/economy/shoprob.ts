@@ -8,6 +8,7 @@ import { addLspdCall } from '../phone/service';
 import { currentWeapon } from '../weapons/index';
 import { allShops, type Shop } from './shop';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
+import { tune, tuneMin } from '../core/tuning';
 
 /**
  * FRA-03 C: Ladenraub /rob (ChatEvent.cs /rob, CharacterHandler.shopRob).
@@ -26,8 +27,9 @@ import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 export const ROB_RANGE = 5;
 const TICK_MS = 20_000;
 const MAX_TICKS = 41;
-const ROBBED_MS = 2 * 60 * 60_000;
-const COOLDOWN_AFTER_MS = 15 * 60_000;
+const MIN_SAPD = tuneMin('Ladenraub: SAPD online (min.)', 6);
+const ROBBED_MS = tune('Ladenraub: Sperre danach (ms)', 2 * 60 * 60_000, 2 * 60_000);
+const COOLDOWN_AFTER_MS = tune('Ladenraub: Cooldown-Beginn (ms)', 15 * 60_000, 30_000);
 
 const robbed = new Set<number>();
 /** Var.cooldownShopRob – bis wann */
@@ -59,7 +61,7 @@ export function rob(p: IvPlayer, c: Character, random: () => number = Math.rando
   const weapon = currentWeapon(c);
   if (!weapon || weapon === 'Unarmed') return;
   if (!shop.shoprobAllowed || shop.isGunstore || clubShops.has(shop.id) || robbed.has(shop.id)) return;
-  if (memberAmount(2) < 6) return deny(p);
+  if (memberAmount(2) < MIN_SAPD) return deny(p);
   for (const o of characters.values()) {
     if (STATE_FRACTIONS.includes(o.fractionId)) notify(o.player, 'red', 'Diebstahl', `Es wird ein Laden ausgeraubt. Laden: ${shop.description}`, 20);
   }

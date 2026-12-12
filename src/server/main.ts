@@ -5,6 +5,7 @@ import { clearPlayerEventState } from './core/events';
 import { createLogger, setDebug } from './core/logger';
 import { runMigrations } from './core/migrations';
 import { loadRankRights } from './core/rights';
+import { announceTuning, quickTest } from './core/tuning';
 import { loadAcSettings } from './anticheat/settings';
 import { players } from './core/player';
 import { MIGRATIONS } from './migrations';
@@ -292,7 +293,8 @@ async function start(): Promise<void> {
   world.ready = true;
   // CORE-04: Vollbackup beim Start und alle 4 Stunden (Main.cs: am Ende des Starts)
   registerDatabaseBackup();
-  log.info(`IslandV gestartet (${config.testServer ? 'Testmodus' : 'Livemodus'})`);
+  announceTuning();
+  log.info(`IslandV gestartet (${config.testServer ? (quickTest() ? 'Testmodus, Schnellmodus' : 'Testmodus') : 'Livemodus'})`);
 }
 
 // Verbindungsprüfung sofort registrieren; bis Datenbank und Migrationen bereit sind, wird abgewiesen.

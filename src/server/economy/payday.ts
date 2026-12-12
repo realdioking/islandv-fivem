@@ -13,6 +13,7 @@ import { addRentIncome, houseById, rentedHouses } from '../housing/houses';
 import { can, defineRights } from '../core/rights';
 import { round2 as r2 } from '../../shared/math';
 import { PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
+import { quickTest, tune } from '../core/tuning';
 
 const R = defineRights('Wirtschaft', {
   givepayday: { label: '/givepayday – sich sofort einen Payday auszahlen', minRank: 6 },
@@ -39,7 +40,7 @@ const R = defineRights('Wirtschaft', {
  * entfällt), Rang-2-Zuschuss 2100 statt 21000 (Tippfehler im Bestand).
  */
 const log = createLogger('payday');
-export const PAYDAY_SECONDS = 3600;
+export const PAYDAY_SECONDS = tune('Payday: Intervall (s)', 3600, 120);
 const ADMIN_SUBSIDY: Record<number, number> = { 1: 1900, 2: 2100, 3: 1500, 4: 1900, 5: 2100, 6: 2300, 7: 2500, 8: 0 };
 const HOLIDAYS = new Set(['12-24', '12-25', '12-26', '12-31', '1-1']);
 
@@ -141,6 +142,8 @@ const running = new Set<number>();
 /** checkTime(1), Payday-Teil */
 export async function paydayTick(c: Character, seconds = 1): Promise<void> {
   if (!c.loaded || !c.online || c.dead || !isConnected(c.player)) return;
+  // Schnellmodus: gespeicherte Restzeit (bis 3600 s) auf das kurze Intervall kürzen
+  if (quickTest() && c.paydayTime > PAYDAY_SECONDS) c.paydayTime = PAYDAY_SECONDS;
   if (c.paydayTime - seconds > 0) {
     c.paydayTime -= seconds;
     return;

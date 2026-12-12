@@ -12,6 +12,7 @@ import { onPressE } from '../keypress/press-e';
 import { can, defineRights } from '../core/rights';
 import { distance3 as d3 } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
+import { tune } from '../core/tuning';
 
 const R = defineRights('Drogen', {
   checkweed: { label: '/checkweed – Hanfpflanzen in der Nähe prüfen', minRank: 4 },
@@ -41,9 +42,9 @@ const log = createLogger('weed');
 export const SEED_ITEM = 6;
 export const WET_BUD_ITEM = 8;
 export const HEDGE_SHEARS_ITEM = 58;
-export const GROW_SECONDS = 8 * 60 * 60;
+export const GROW_SECONDS = tune('Weed: Wachstum (s)', 8 * 60 * 60, 4 * 60);
 export const ROT_SECONDS = 24 * 60 * 60;
-const TICK_SECONDS = 10 * 60;
+const TICK_SECONDS = tune('Weed: Wachstumstakt (s)', 10 * 60, 20);
 const MIN_DISTANCE = 1.8;
 const HARVEST_RANGE = 1;
 const SMELL_RANGE = 20;

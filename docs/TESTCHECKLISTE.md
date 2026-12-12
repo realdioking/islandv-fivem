@@ -57,6 +57,11 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Neuer Charakter und Schönheitsklinik funktionieren wie bisher (Regler schnell ziehen, danach stimmt das Aussehen)
 - [ ] Friseur: Farbe/Frisur wählen und bezahlen – gekauft wird genau die zuletzt gewählte Auswahl
 
+## Testserver-Schnellmodus
+- [ ] Mit `islandv_testserver true` + `islandv_quicktest true`: Startlog zeigt „TESTSERVER-SCHNELLMODUS AKTIV“ und die Liste
+- [ ] Ladenraub allein möglich, Gangwar ohne Gegner, Weed nach ~4 min fertig, Payday nach 2 min, Tod → Krankenhaus nach 90 s
+- [ ] Ohne `islandv_quicktest`: alles wie vorher (Stichprobe Gangwar-Cooldown 180 min)
+
 ## Betrieb
 - [ ] Backup alle 4 Stunden im Ordner `Backups`; nach 14 Tagen werden alte Backups ausgedünnt
 - [ ] Erster Login eines Altkontos: Passwort funktioniert, danach weiter mit demselben Passwort

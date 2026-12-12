@@ -238,6 +238,7 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | 12.12.2026 | Phase 1c: Rechte/Panel/Rollen/Warn/Zeitbann/Log (`admin-rights.test.ts` 10, `rights-catalogue.test.ts` 4); verify 854 grün. V014–V016 noch nicht auf dem Server angewendet, ingame nicht getestet. | bestanden |
 | 12.12.2026 | Anti-Cheat Teil 2: Godmode/Kopfschuss/Wirtschaft/acrelease/acnote/acset (`anticheat.test.ts` 21); verify 861 grün. V014–V017 noch nicht auf dem Server, ingame nicht getestet. | bestanden |
 | 12.12.2026 | Phase 1c Refactoring (Helfer, Fraktions-IDs, eine Fraktionsgeld-Buchung, Import-Zyklen): verify 865 grün, `shared-helpers.test.ts` 4. Keine Verhaltensänderung beabsichtigt; ingame nicht getestet. | bestanden |
+| 12.12.2026 | Phase 2 Testserver-Schnellmodus (`quicktest.test.ts` 2); verify grün. Ingame nicht getestet, Schalter nicht gesetzt. | bestanden |
 | 12.12.2026 | FRA-01: 9 Tests (Laden, Dienst nur nach Menü am Spind, Suspendierung/Leitstellen-Freigabe, Spezialdienst trägt aus Streifen aus, Ausrüstungsliste/Preis aus DB, Gang ohne Dienst, Lagerausbau-Kosten, Fraktionsbank, Streifen/Einsätze). Gesamtlauf, SQL-Prüfung 777. Serverstart: 13 Fraktionen, 72 Ausrüstung, 9 Basen, 20 Interaktionen, 12 Banken | 391/391, SQL 0 Fehler |
 | – | FRA-01 im Spiel (Dienst am Spind, Basis betreten, Fraktionsbank) | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |

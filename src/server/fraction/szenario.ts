@@ -17,6 +17,7 @@ import { onlineOnDuty } from './core';
 import { setLaboratorySlotFallback } from './laboratory';
 import { distance3 as d3 } from '../../shared/math';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
+import { quickOverride, tuneMin } from '../core/tuning';
 
 /**
  * FRA-03 Szenarien (Handler/Szenario/SzenarioHandler.cs, SzenarioCapUpdate.cs, Load/LoadSzenario.cs, ItemTools
@@ -211,8 +212,11 @@ export function fractionAllowed(sz: Szenario, fid: number): boolean {
   if (sz.isZivi) return fid === 0;
   return false;
 }
+const SZ_COOLDOWN_MS = quickOverride('Szenario: Cooldown (ms)', 'cooldownHours je Szenario (DB, z. B. 8 h)', 2 * 60_000);
+const EVIDENCE_MIN_STATE = tuneMin('Asservatenkammer: SAPD+FIB+DOJ im Dienst (min.)', 16);
+const SZ_MIN_ONLINE_OFF = quickOverride('Szenario: Mindestanzahl im Dienst', 'je Szenario (DB)', 0) !== null;
 export function meetsMinOnline(sz: Szenario): boolean {
-  if (!sz.minOnline) return true;
+  if (!sz.minOnline || SZ_MIN_ONLINE_OFF) return true;
   return sz.minOnline.fractionIds.reduce((s, f) => s + onlineOnDuty(f), 0) >= sz.minOnline.min;
 }
 export function inCooldown(sz: Szenario, now = Date.now()): boolean {
@@ -301,7 +305,7 @@ function startSzenario(c: Character, sz: Szenario, idx: number, random: () => nu
 
 async function setLastDone(sz: Szenario): Promise<void> {
   if (sz.cooldownHours <= 0) return;
-  const until = new Date(Date.now() + sz.cooldownHours * 3_600_000);
+  const until = new Date(Date.now() + (SZ_COOLDOWN_MS ?? sz.cooldownHours * 3_600_000));
   sz.cooldownUntil = until;
   try {
     await db().execute('UPDATE `szenario` SET `lastDone` = ? WHERE `id` = ?', [toDbDateTime(until), sz.id]);
@@ -504,7 +508,7 @@ export function useCrowbar(p: IvPlayer, c: Character): void {
     notify(p, 'red', 'Lager', 'Das Lager lässt sich derzeit nicht aufbrechen!');
     return;
   }
-  if (onlineOnDuty(2) + onlineOnDuty(3) + onlineOnDuty(6) < 16) {
+  if (onlineOnDuty(2) + onlineOnDuty(3) + onlineOnDuty(6) < EVIDENCE_MIN_STATE) {
     notify(p, 'red', 'Lager', 'Die Kammer kann nicht aufgebrochen werden!');
     return;
   }

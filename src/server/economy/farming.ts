@@ -19,6 +19,7 @@ import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
 import { round2, distance3 as dist } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
+import { quickOverride } from '../core/tuning';
 
 /**
  * ECO-06 Farming (Load/LoadFarming.cs, Handler/Farming/*, SaveThreads.startFarming/startFarmingProcess,
@@ -92,6 +93,7 @@ interface Working {
 
 export const PROCESS_MAX_WEIGHT = 400;
 export const PROCESS_TICK_S = 5;
+const PROCESS_TEST_S = quickOverride('Farming: Verarbeitungszeit (s)', 'je Verarbeiter (DB)', PROCESS_TICK_S);
 const PROCESS_E_RANGE = 5;
 const PROCESS_INV_RANGE = 3;
 const SELL_RANGE = 3;
@@ -289,7 +291,7 @@ export function tickProcessing(now = new Date()): void {
       let times = processTime.get(c.characterId);
       if (!times) processTime.set(c.characterId, (times = new Map()));
       const t = times.get(prId) ?? 0;
-      if (t + PROCESS_TICK_S >= pr.time) {
+      if (t + PROCESS_TICK_S >= (PROCESS_TEST_S ?? pr.time)) {
         bag.take(pr.itemId, pr.amount);
         const out = c.doubleFarmingUntil && c.doubleFarmingUntil > now ? pr.outAmount * 2 : pr.outAmount;
         bag.add(pr.outItem, out);

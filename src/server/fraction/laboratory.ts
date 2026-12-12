@@ -16,6 +16,7 @@ import { onPressE } from '../keypress/press-e';
 import { onPressL, PressLOrder } from '../keypress/press-l';
 import { distance3 as dist } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
+import { tune } from '../core/tuning';
 
 /**
  * FRA-02 Paket c: Fraktionslabore (Handler/Fraction/FractionLaboratoryHandler.cs, Load/LoadFractionLaboratory.cs,
@@ -44,8 +45,9 @@ const log = createLogger('laboratory');
 
 export const LAB_BUCKET_BASE = 700_000;
 export const LAB_MAX_WEIGHT = 400;
-export const LAB_TICK_MS = 2 * 60 * 1150;
-export const BREAK_MS = 10 * 60 * 1000;
+export const LAB_TICK_MS = tune('Labor: Verarbeitungstakt (ms)', 2 * 60 * 1150, 10_000);
+export const BREAK_MS = tune('Labor: Aufbrechen (ms)', 10 * 60 * 1000, 30_000);
+const LAB_COOLDOWN_MS = tune('Labor: Schutz nach Überfall (ms)', 24 * 60 * 60 * 1000, 2 * 60_000);
 export const TORCH_ITEM = 66;
 const RANGE = 1.5;
 const L_RANGE = 3;
@@ -236,7 +238,7 @@ export function torchAtLab(p: IvPlayer, c: Character, now = new Date()): boolean
 /** Nach dem Aufbruch: offen, 24 h Sperre, Loot aus 5 % der Lager aller Mitglieder (online) */
 export function breakOpen(lab: Lab, attackerFraction: number): void {
   setLocked(lab, false);
-  lab.cooldownUntil = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  lab.cooldownUntil = new Date(Date.now() + LAB_COOLDOWN_MS);
   void db().execute('UPDATE `fraction_laboratory` SET `breakable_cooldown_until` = ? WHERE `id` = ?', [toDbDateTime(lab.cooldownUntil), lab.id]);
   attacker.set(lab.id, attackerFraction);
   const pool = new Map<number, number>();

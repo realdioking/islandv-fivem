@@ -15,6 +15,7 @@ import { gangwar as weaponGangwar } from '../weapons/index';
 import { firstInteractionOf, fractionById, isInGangwar, memberAmount, setEnterGangwarAction } from './core';
 import { allDealers, dealerById, dealerCountOf, setLastAttack, type Dealer } from './drug-dealer';
 import { distance3 as d3 } from '../../shared/math';
+import { tune, tuneMin } from '../core/tuning';
 
 /**
  * FRA-02 Paket d: Gangwar – Dealer-Erpressung und Laden-Schutzgeld (RemoteEvent/Keypress/PressF10Event.cs,
@@ -46,7 +47,8 @@ export const SHOP_FIGHT_SECONDS = 25 * 60;
 export const DEALER_FIGHT_SECONDS = 26 * 60;
 export const SCORING_FROM = 1200;
 export const DEALER_DISTANCE = 50;
-export const COOLDOWN_MS = 180 * 60_000;
+export const COOLDOWN_MS = tune('Gangwar: Cooldown (ms)', 180 * 60_000, 2 * 60_000);
+const MIN_DEFENDERS = tuneMin('Gangwar: Mitglieder beider Seiten online (min.)', 1);
 export const GANGWAR_BUCKET_BASE = 800_000;
 const START_RANGE = 2.5;
 const FIGHT_WEAPONS = ['Gusenberg', 'AdvancedRifle', 'CombatPistol'] as const;
@@ -200,7 +202,7 @@ export function pressF10Dealer(p: IvPlayer, c: Character, now = new Date()): boo
     else if (!dealerAllowFight(d, now.getTime())) red('Der Dealer kann noch nicht erpresst werden!');
     else if (fractionById(d.owningFractionId)?.gangwarDefendCooldown) red('Die Gegenpartei kann derzeit nicht angegriffen werden!');
     else if (fractionById(c.fractionId)?.gangwarAttackCooldown) red('Ihr könnt gerade nicht angreifen!');
-    else if (memberAmount(d.owningFractionId) < 1 || memberAmount(c.fractionId) < 1) red('Nicht genügend Verteidiger vor Ort!');
+    else if (memberAmount(d.owningFractionId) < MIN_DEFENDERS || memberAmount(c.fractionId) < MIN_DEFENDERS) red('Nicht genügend Verteidiger vor Ort!');
     else if (isInGangwar(d.owningFractionId) || isInGangwar(c.fractionId)) red('Es wird bereits um den Dealer gekämpft!');
     else startDealerFight(c, d, now);
     return true;
@@ -244,7 +246,7 @@ export async function pressF10Shop(p: IvPlayer, c: Character, now = new Date(), 
     else {
       await new Promise((r) => setTimeout(r, delayMs));
       if (!isConnected(p)) return true;
-      if (memberAmount(s.owningFrac) < 1 || memberAmount(c.fractionId) < 1) red('Nicht genügend Verteidiger vor Ort!');
+      if (memberAmount(s.owningFrac) < MIN_DEFENDERS || memberAmount(c.fractionId) < MIN_DEFENDERS) red('Nicht genügend Verteidiger vor Ort!');
       else if (isInGangwar(s.owningFrac) || isInGangwar(c.fractionId)) red('Es wird derzeit schon Schutzgeld erpresst!');
       else startShopFight(c, s, now, random);
     }

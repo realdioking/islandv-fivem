@@ -6,6 +6,7 @@ import { Inv, registerInventorySlot, type MoveContext } from '../inventory/slots
 import { allFractions, onlineOnDuty, type Fraction } from './core';
 import { loadedFractionStorage } from './storage';
 import { lspdStorageOpen } from './szenario';
+import { tuneMin } from '../core/tuning';
 
 /**
  * Fraktionslager im Inventar (Platz 3) – Objects/Inventory.cs:120-185 (Anzeige), InventoryEvent.cs:1591 (Ziel),
@@ -22,7 +23,7 @@ const LSPD = 2;
 const LSPD_RANGE = 3;
 const BASE_RANGE = 20;
 const MIN_RANK_TAKE = 10;
-const MIN_STATE_ONLINE = 10;
+const MIN_STATE_ONLINE = tuneMin('LSPD-Lager: SAPD+FIB im Dienst (min.)', 10);
 const LSPD_MEMBERS = new Set([2, 3, 7]);
 
 /** Welches Fraktionslager der Spieler gerade sieht (Bestand: erste passende Fraktion) */

@@ -10,6 +10,7 @@ import { onPressE } from '../keypress/press-e';
 import { CAMPER_TYPES, allVehicles, vehicleById, type IvVehicle } from '../vehicles/vehicle';
 import { distance3 as dist } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
+import { tune } from '../core/tuning';
 
 /**
  * FRA-02 Paket b: Kokain-Küche im Camper (PressEEvent „Camper“, Inventory.cs/InventoryEvent Platz 7,
@@ -37,7 +38,7 @@ export const CAMPER_IPL = 'TrevorsTrailerTidy';
 export const CAMPER_INSIDE: Vec3 = { x: 1972.9081, y: 3816.4622, z: 33.42874 };
 export const CAMPER_MAX_WEIGHT = 80;
 export const CAMPER_ITEMS = new Set([60, 61, 128, 129, 228]);
-export const COOK_MS = 2 * 60 * 1150;
+export const COOK_MS = tune('Camper: Kochtakt (ms)', 2 * 60 * 1150, 10_000);
 const ENTER_RANGE = 4;
 const EXIT_RANGE = 2;
 const SMELL_RANGE = 10;
