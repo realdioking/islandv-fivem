@@ -69,6 +69,7 @@ const dmvOnline = () => [...characters.values()].filter((o) => o.fractionId === 
 /** laptop_driving_acceptRequest */
 export function acceptRequest(p: IvPlayer, c: Character, requestId: number): void {
   if (c.fractionId !== DRIVING) return;
+  if (!c.duty) return notify(p, 'red', 'Fehler', 'Du musst im Dienst sein!'); // Audit 12.12.2026: Anfragen nur im Dienst
   const call = serviceCalls('driving').get(requestId);
   if (!call) return;
   if (call.acceptedByCharacterID !== null) return notify(p, 'red', 'Fehler', 'Dieser Notruf wurde bereits angenommen!');
@@ -81,6 +82,7 @@ export function acceptRequest(p: IvPlayer, c: Character, requestId: number): voi
 /** laptop_lsmv_removeRequest (der Name vom Client wird nicht mehr verwendet, siehe oben) */
 export function removeRequest(p: IvPlayer, c: Character, requestId: number): void {
   if (c.fractionId !== DRIVING) return;
+  if (!c.duty) return notify(p, 'red', 'Fehler', 'Du musst im Dienst sein!'); // Audit 12.12.2026: Anfragen nur im Dienst
   const calls = serviceCalls('driving');
   const call = calls.get(requestId);
   if (!call) return;

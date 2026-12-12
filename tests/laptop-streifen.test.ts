@@ -446,6 +446,19 @@ describe('Einsätze', () => {
     expect(notes(1)).toContain("Einsatz 'Bank' gelöscht!");
   });
 
+  it('Audit 12.12.2026: eigene Streife aus fremdem Einsatz austragen, fremde Streife nicht', async () => {
+    await call('laptop_einsatz_create', 3, 'FIB-Lage', 10, false, false);
+    const s = await createLspd();
+    ST.addStreifenMember(s.id, 'Anna Test');
+    await call('laptop_einsatz_register', 1, 1);
+    expect(notes(1)).toContain('Streife erfolgreich registriert!');
+    await call('laptop_einsatz_unregister', 2, 1, s.id); // Ben ist nicht in der Streife
+    expect(notes(2)).toContain('Einsatz nicht gefunden!');
+    await call('laptop_einsatz_unregister', 1, 1, s.id);
+    expect(notes(1)).toContain('Streife erfolgreich ausgetragen!');
+    expect(ST.einsatzById(1)!.registeredStreifen).toHaveLength(0);
+  });
+
   it('Sicherheit: interner Einsatz einer anderen Fraktion ist per ID nicht eintragbar/anforderbar', async () => {
     await call('laptop_einsatz_create', 3, 'Geheim', 5, true, false);
     await call('laptop_streifen_create', 1, 'Adam-1', 11, 'lspd');
@@ -486,6 +499,10 @@ describe('Einsätze', () => {
     ST.addStreifenMember(s.id, 'Ben Test');
     await call('laptop_einsatz_create', 1, 'Eins', 5, false, true);
     vi.advanceTimersByTime(2000);
+    // Audit 12.12.2026: Alarmierung je Charakter nur alle 30 s
+    await call('laptop_einsatz_create', 1, 'Gesperrt', 5, false, true);
+    expect(ST.allEinsaetze().some((e) => e.name === 'Gesperrt')).toBe(false);
+    LE.resetEinsatzState(); // Sperre aufheben (der alte J-Timer läuft weiter)
     await call('laptop_einsatz_create', 1, 'Zwei', 5, false, true);
     vi.advanceTimersByTime(1500);
     expect(LE.pendingQuickRegisterFor(20)).toBe(2);

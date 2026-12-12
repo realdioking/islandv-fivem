@@ -180,9 +180,15 @@ async function resolveNumber(number: number): Promise<{ characterId: number; num
   return rows[0] ? { characterId: Number(rows[0].id), number } : null;
 }
 
+/** Audit 12.12.2026: Platz sofort im Speicher belegen (Prüfung + Belegung ohne await dazwischen), bei DB-Fehler zurücknehmen */
 async function insertMember(g: PhoneGroup, m: GroupMember): Promise<void> {
-  await db().execute('INSERT INTO `phone_group_member` (`group_id`, `character_id`, `phone_number`, `role`) VALUES (?, ?, ?, ?)', [g.id, m.characterId, m.number, m.role]);
   g.members.set(m.characterId, m);
+  try {
+    await db().execute('INSERT INTO `phone_group_member` (`group_id`, `character_id`, `phone_number`, `role`) VALUES (?, ?, ?, ?)', [g.id, m.characterId, m.number, m.role]);
+  } catch (e) {
+    if (g.members.get(m.characterId) === m) g.members.delete(m.characterId);
+    throw e;
+  }
 }
 
 export async function createGroup(c: Character, name: string, numbers: number[]): Promise<{ error: string } | { group: PhoneGroup }> {
@@ -191,6 +197,11 @@ export async function createGroup(c: Character, name: string, numbers: number[])
   if (!clean) return { error: 'Bitte einen Gruppennamen angeben.' };
   if (groupsOf(c.characterId).length >= MAX_GROUPS) return { error: `Du bist schon in ${MAX_GROUPS} Gruppen.` };
   const res = await db().execute('INSERT INTO `phone_group` (`name`) VALUES (?)', [clean]);
+  // Audit 12.12.2026: nach dem await erneut prüfen (gleichzeitiges Erstellen)
+  if (groupsOf(c.characterId).length >= MAX_GROUPS) {
+    await db().execute('DELETE FROM `phone_group` WHERE `id` = ?', [res.insertId]);
+    return { error: `Du bist schon in ${MAX_GROUPS} Gruppen.` };
+  }
   const g: PhoneGroup = { id: res.insertId, name: clean, members: new Map(), lastMessage: Date.now() };
   groups.set(g.id, g);
   await insertMember(g, { characterId: c.characterId, number: c.phoneNumber, role: ROLE.owner, joined: Date.now() });
@@ -211,6 +222,11 @@ export async function addMember(c: Character, groupId: number, number: number): 
   if (g.members.size >= MAX_MEMBERS) return `Die Gruppe ist voll (${MAX_MEMBERS}).`;
   const t = await resolveNumber(number);
   if (!t) return `Die Nummer ${number} ist nicht vergeben.`;
+  // Audit 12.12.2026: nach dem await erneut prüfen (Gruppe/Recht/Größe können sich geändert haben)
+  const meNow = groups.get(groupId) === g ? g.members.get(c.characterId) : undefined;
+  if (!meNow) return 'Du bist nicht in dieser Gruppe.';
+  if (meNow.role < ROLE.admin) return 'Nur Admins können Mitglieder hinzufügen.';
+  if (g.members.size >= MAX_MEMBERS) return `Die Gruppe ist voll (${MAX_MEMBERS}).`;
   if (g.members.has(t.characterId)) return 'Die Person ist schon in der Gruppe.';
   if (groupsOf(t.characterId).length >= MAX_GROUPS) return `Die Person ist schon in ${MAX_GROUPS} Gruppen.`;
   await insertMember(g, { characterId: t.characterId, number: t.number, role: ROLE.member, joined: Date.now() });

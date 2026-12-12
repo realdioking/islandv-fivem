@@ -171,6 +171,11 @@ describe('Support – Tickets', () => {
   it('Teleport zum Ticket merkt die alte Position', async () => {
     coords.set(1, [9, 9, 9]);
     const t = S.addSupportCall('UdoAcc', 'Udo Test', 'Hilfe', 11, 22, 33);
+    // Audit 12.12.2026: nur im Admindienst
+    admin.aduty = false;
+    await call('laptop_support_teleport', 1, t.id);
+    expect(coords.get(1)).toEqual([9, 9, 9]);
+    admin.aduty = true;
     await call('laptop_support_teleport', 1, t.id);
     expect(coords.get(1)).toEqual([11, 22, 33]);
     expect(admin.supportLocation).toEqual({ x: 9, y: 9, z: 9 });

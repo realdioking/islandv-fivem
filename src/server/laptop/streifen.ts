@@ -82,6 +82,11 @@ async function vehicleChoiceError(c: Character, vehicleId: number, currentVehicl
   return null;
 }
 
+/** Audit 12.12.2026: direkt vor dem Anlegen/Ändern erneut prüfen (vehicleChoiceError wartet auf die DB) */
+function vehicleTakenNow(c: Character, vehicleId: number, currentVehicleId?: number): boolean {
+  return vehicleId > 0 && vehicleId !== currentVehicleId && SH.isVehicleInAnyStreifen(vehicleId, c.fractionId);
+}
+
 /* ---------- Hilfen ---------- */
 const upper = (s: string) => s.toUpperCase();
 export const fullName = (c: Character) => `${c.firstname} ${c.lastname}`;
@@ -167,9 +172,25 @@ const sendEmpty = (p: IvPlayer) => {
   p.triggerEvent('laptop_streifen_setData', 'vehicles', '[]');
 };
 
+/** Audit 12.12.2026: Fahrzeugnamen aus der DB kurz zwischenspeichern (Broadcasts fragten je Streife und Empfänger ab) */
+const VEHICLE_NAME_TTL_MS = 10 * 60 * 1000;
+const vehicleNameCache = new Map<number, { name: string | null; until: number }>();
+
 async function vehicleNameFromDb(vehicleId: number): Promise<string | null> {
   const ride = rideAlongLabel(vehicleId);
   if (ride || vehicleId <= 0) return ride;
+  const hit = vehicleNameCache.get(vehicleId);
+  if (hit && hit.until > Date.now()) return hit.name;
+  const name = await vehicleNameQuery(vehicleId);
+  vehicleNameCache.set(vehicleId, { name, until: Date.now() + VEHICLE_NAME_TTL_MS });
+  return name;
+}
+/** Nur für Tests */
+export function clearVehicleNameCache(): void {
+  vehicleNameCache.clear();
+}
+
+async function vehicleNameQuery(vehicleId: number): Promise<string | null> {
   const [r] = await db().query(
     'SELECT `vehicles`.`displayName` FROM `character_vehicles` INNER JOIN `vehicles` ON `character_vehicles`.`vehicleID` = `vehicles`.`id` WHERE `character_vehicles`.`id` = ? LIMIT 1',
     [vehicleId],
@@ -269,6 +290,10 @@ export async function sendVehicles(p: IvPlayer): Promise<void> {
 /** SendStreifenSpecial: alle im Special-Tab erstellten Streifen (fraktionsübergreifend) an SPECIAL.vue */
 export async function sendStreifenSpecial(p: IvPlayer, c: Character, cache: CodenameCache = new Map()): Promise<void> {
   if (!c.gtf) return;
+  p.triggerEvent('laptop_special_setStreifen', 'streifen', await streifenSpecialJson(cache));
+}
+
+async function streifenSpecialJson(cache: CodenameCache): Promise<string> {
   const out: Record<string, unknown>[] = [];
   for (const s of SH.allStreifen().filter((x) => SH.wasCreatedInSpecial(x.id))) {
     let vehicleName = 'Unbekannt';
@@ -296,22 +321,24 @@ export async function sendStreifenSpecial(p: IvPlayer, c: Character, cache: Code
       rideAlong: s.vehicleId < 0,
     });
   }
-  p.triggerEvent('laptop_special_setStreifen', 'streifen', JSON.stringify(out));
+  return JSON.stringify(out);
 }
 
 /** BroadcastStreifen: an alle, die die Streifen der Fraktion sehen dürfen */
 export async function broadcastStreifen(targetFactionId: number): Promise<void> {
-  const cache: CodenameCache = new Map();
+  // Audit 12.12.2026: Eigene Fraktion und Fremdzugriff erhalten dieselbe Liste (Fraktion + deren App-Präfix) –
+  // JSON einmal bauen statt je Empfänger (vorher N×M DB-Abfragen)
+  let json: string | undefined;
   for (const ch of [...characters.values()]) {
     try {
       if (!ch?.player || !ch.player.exists) continue;
-      if (ch.fractionId === targetFactionId) {
-        await sendStreifen(ch.player, appPrefixFor(ch.fractionId), cache);
-        continue;
+      if (ch.fractionId !== targetFactionId) {
+        // LSMC sieht nie FIB-Streifen (einseitig)
+        if (targetFactionId === 3 && ch.fractionId === Fraction.SAMD) continue;
+        if (!hasCrossFactionStreifenAccess(ch, targetFactionId)) continue;
       }
-      // LSMC sieht nie FIB-Streifen (einseitig)
-      if (targetFactionId === 3 && ch.fractionId === Fraction.SAMD) continue;
-      if (hasCrossFactionStreifenAccess(ch, targetFactionId)) await sendStreifenFor(ch.player, targetFactionId, appPrefixFor(targetFactionId), cache);
+      json ??= await streifenJson(targetFactionId, appPrefixFor(targetFactionId), new Map());
+      if (ch.player.exists) ch.player.triggerEvent('laptop_streifen_setData', 'streifen', json);
     } catch (e) {
       log.error('BroadcastStreifen fehlgeschlagen', e);
     }
@@ -319,11 +346,13 @@ export async function broadcastStreifen(targetFactionId: number): Promise<void> 
 }
 /** BroadcastStreifenSpecial: an alle mit gtf */
 export async function broadcastStreifenSpecial(): Promise<void> {
-  const cache: CodenameCache = new Map();
+  // Audit 12.12.2026: Liste ist für alle gleich – einmal bauen
+  let json: string | undefined;
   for (const ch of [...characters.values()]) {
     try {
       if (!ch?.player || !ch.player.exists || !ch.gtf) continue;
-      await sendStreifenSpecial(ch.player, ch, cache);
+      json ??= await streifenSpecialJson(new Map());
+      if (ch.player.exists) ch.player.triggerEvent('laptop_special_setStreifen', 'streifen', json);
     } catch (e) {
       log.error('BroadcastStreifenSpecial fehlgeschlagen', e);
     }
@@ -389,6 +418,8 @@ export async function createStreifen(p: IvPlayer, name: string, vehicleId: numbe
   if (c.specialduty) prefix = 'special';
   // Sicherheit: nur bekannte Fraktions-Apps; sonst aus der Fraktion ableiten
   else prefix = appPrefix && Object.prototype.hasOwnProperty.call(PREFIX_FACTION, appPrefix) ? appPrefix : appPrefixFor(c.fractionId);
+  if (!inStreifenService(c)) return;
+  if (vehicleTakenNow(c, vehicleId)) return notify(p, 'red', 'Streifen', 'Fahrzeug ist bereits in einer Streife!');
   const s = SH.createStreife(name.trim(), vehicleId, c.fractionId, '', prefix);
   changed({ kind: 'create', streifenId: s.id, removeBlipVehicleIds: [] });
   notify(p, 'green', 'Streifen', 'Streife erstellt!');
@@ -410,6 +441,8 @@ export async function createStreifenSpecial(p: IvPlayer, name: string, vehicleId
   if (!name || !name.trim()) return notify(p, 'red', 'Streifen', 'Name ungültig!');
   const vehicleError = await vehicleChoiceError(c, vehicleId);
   if (vehicleError) return notify(p, 'red', 'Streifen', vehicleError);
+  if (!inStreifenService(c) || !c.specialduty) return;
+  if (vehicleTakenNow(c, vehicleId)) return notify(p, 'red', 'Streifen', 'Fahrzeug ist bereits in einer Streife!');
   const creatorName = fullName(c);
   const s = SH.createStreife(name.trim(), vehicleId, c.fractionId, creatorName, 'special');
   SH.addStreifenMember(s.id, fullName(c));
@@ -501,6 +534,9 @@ export async function updateStreifen(p: IvPlayer, streifenId: number, name: stri
   if (!name || !name.trim()) return notify(p, 'red', 'Streifen', 'Name ungültig!');
   const vehicleError = await vehicleChoiceError(c, vehicleId, s.vehicleId);
   if (vehicleError) return notify(p, 'red', 'Streifen', vehicleError);
+  // Audit 12.12.2026: Streife kann während des awaits gelöscht oder das Fahrzeug vergeben worden sein
+  if (ownStreife(c, streifenId) !== s) return;
+  if (vehicleTakenNow(c, vehicleId, s.vehicleId)) return notify(p, 'red', 'Streifen', 'Fahrzeug ist bereits in einer Streife!');
   const oldVehicleId = s.vehicleId;
   SH.updateStreife(streifenId, name.trim(), vehicleId);
   changed({ kind: 'update', streifenId, removeBlipVehicleIds: [oldVehicleId !== vehicleId ? oldVehicleId : vehicleId] });

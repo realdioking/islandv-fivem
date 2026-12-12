@@ -404,10 +404,17 @@ describe('Akte bearbeiten / löschen', () => {
     expect(notes(3)[0]).toMatchObject({ color: 'black', text: 'Corporal Anna Test hat die Akte §1 Zu schnell von Carl Test gelöscht!' });
     expect(notes(1)[0]).toMatchObject({ color: 'lightblue', header: 'San Andreas Police Department' });
     const mail = executed.find((e) => e.sql.includes('INSERT INTO `character_emails`'))!;
-    expect(mail.params[2]).toBe("Bußgeldbescheid – Die Akte '§1 Zu schnell' wurde erlassen");
+    // Audit 12.12.2026: „Akte erlassen“-Mail; nur so viele Bußgeldmails erledigt wie archiviert (LIMIT 1)
+    expect(mail.params[2]).toBe('Akte erlassen – §1 Zu schnell');
     expect(mail.params[4]).toBe(0);
     expect(executed.at(-1)!.sql).toContain('SET `paid` = 1');
+    expect(executed.at(-1)!.sql).toContain('ORDER BY `id` LIMIT 1');
     expect(executed.at(-1)!.params).toEqual([400, 1, 100]);
+  });
+  it('removeCrime: Eintrag schon weg → Abbruch ohne Mail', async () => {
+    await A.removeCrime(lspd.player, 400, 1, 100, 'lspd');
+    expect(executed).toEqual([]);
+    expect(texts(1).at(-1)).toBe('Dieser Akteneintrag existiert nicht mehr!');
   });
   it('removeCrime offline: alle passenden, unbekannt → nichts', async () => {
     await A.removeCrime(lspd.player, 901, 1, 100, 'lspd');
@@ -421,6 +428,7 @@ describe('Akte bearbeiten / löschen', () => {
     expect(sel.sql).not.toContain('LIMIT');
     expect(sel.params).toEqual([901, 1, 100]);
     expect(executed[1]).toEqual({ sql: 'DELETE FROM `character_crime` WHERE `id` IN (?, ?)', params: [8, 9] });
+    expect(executed.at(-1)!.sql).toContain('LIMIT 2');
   });
 });
 

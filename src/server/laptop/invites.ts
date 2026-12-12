@@ -27,7 +27,16 @@ type Pending = Map<number, Map<number, number>>; // characterId → (id → gül
 const pendingFraction: Pending = new Map();
 const pendingCompany: Pending = new Map();
 
+/** Audit 12.12.2026: abgelaufene Einladungen entfernen (die Maps wuchsen mit jeder unbeantworteten Einladung) */
+function prune(store: Pending, now = Date.now()): void {
+  for (const [characterId, m] of store) {
+    for (const [id, until] of m) if (until < now) m.delete(id);
+    if (m.size === 0) store.delete(characterId);
+  }
+}
+
 function remember(store: Pending, c: Character, id: number): void {
+  prune(store);
   const m = store.get(c.characterId) ?? new Map<number, number>();
   m.set(id, Date.now() + TTL);
   store.set(c.characterId, m);
@@ -84,13 +93,14 @@ export async function acceptFractionInvite(p: IvPlayer, c: Character, fractionId
 /** yesNo_companyInvite angenommen (BusinessHandler.addMember) */
 export async function acceptCompanyInvite(p: IvPlayer, c: Character, businessId: number): Promise<void> {
   if (c.inBusiness) return;
+  // Audit 12.12.2026: Unternehmen inzwischen aufgelöst → nicht beitreten (vorher Mitgliedschaft ohne Unternehmen)
+  const [business] = await db().query('SELECT `id` FROM `business` WHERE `id` = ? LIMIT 1', [businessId]);
+  if (!business) return notify(p, 'red', 'Information', 'Das Unternehmen existiert nicht mehr!');
+  if (c.inBusiness) return;
   c.inBusiness = true;
   c.businessId = businessId;
-  const [business] = await db().query('SELECT `id` FROM `business` WHERE `id` = ? LIMIT 1', [businessId]);
-  if (business) {
-    const [member] = await db().query('SELECT `memberCharacterID` FROM `business_member` WHERE `businessID` = ? AND `memberCharacterID` = ? LIMIT 1', [businessId, c.characterId]);
-    if (!member) await db().execute('INSERT INTO `business_member` (`businessID`, `memberCharacterID`) VALUES (?, ?)', [businessId, c.characterId]);
-  }
+  const [member] = await db().query('SELECT `memberCharacterID` FROM `business_member` WHERE `businessID` = ? AND `memberCharacterID` = ? LIMIT 1', [businessId, c.characterId]);
+  if (!member) await db().execute('INSERT INTO `business_member` (`businessID`, `memberCharacterID`) VALUES (?, ?)', [businessId, c.characterId]);
   await db().execute('UPDATE `characters` SET `inBusiness` = 1, `businessID` = ? WHERE `id` = ?', [businessId, c.characterId]);
   notify(p, 'green', 'Information', 'Du bist dem Unternehmen beigetreten!');
 }

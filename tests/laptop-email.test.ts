@@ -29,10 +29,13 @@ const queried: { sql: string; params: readonly SqlParam[] }[] = [];
 let emails: Row[] = [];
 let jailCount = 0;
 let claimAffected = 1;
+let crimeCount = 1;
+let crimeIds: Row[] = [{ id: 55 }];
 const fakeDb: Queryable = {
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     queried.push({ sql, params });
-    if (sql.includes('SELECT `id` FROM `character_crime`')) return [{ id: 55 }] as unknown as T[];
+    if (sql.includes('SELECT `id` FROM `character_crime`')) return crimeIds as T[];
+    if (sql.includes('COUNT(*) AS `count` FROM `character_crime` WHERE')) return [{ count: crimeCount }] as unknown as T[];
     if (sql.includes('FROM `character_crime`')) return [{ count: jailCount }] as unknown as T[];
     if (sql.includes('SUM(`fine`)')) return [{ total: '175.50' }] as unknown as T[];
     if (sql.includes('FROM `character_emails`')) {
@@ -103,6 +106,8 @@ beforeEach(() => {
   queried.length = 0;
   jailCount = 0;
   claimAffected = 1;
+  crimeCount = 1;
+  crimeIds = [{ id: 55 }];
   civ.moneyBank = 1000;
   emails = [
     { id: 1, character_id: 400, sender: 'San Andreas Government', subject: 'Blitzer', body: '<p>Sehr Geehrte &amp; Co,</p>\n<p>Text</p>', date: '2026-12-01 10:20:30', read: 0, fine: '150.00', paid: 0, crime_category: 3, crime_paragraph: 7 },
@@ -173,6 +178,21 @@ describe('E-Mail', () => {
     expect(executed.find((e) => e.sql.startsWith('DELETE FROM `character_crime`'))?.params).toEqual([55]);
     expect(sqls.length).toBeGreaterThanOrEqual(3);
     expect(notes(4)).toContain('Bußgeld in Höhe von $150,00 wurde erfolgreich bezahlt! Das Crime wurde aus Ihrer Akte entfernt.');
+  });
+
+  it('payFine: Akteneintrag schon archiviert → Mail erledigt, keine Buchung (Audit 12.12.2026)', async () => {
+    crimeCount = 0;
+    await call('laptop_email_payFine', 4, 1);
+    expect(civ.moneyBank).toBe(1000);
+    expect(executed).toEqual([{ sql: 'UPDATE `character_emails` SET `paid` = 1 WHERE `id` = ? AND `character_id` = ?', params: [1, 400] }]);
+    expect(notes(4)).toContain('Der zugehörige Akteneintrag existiert nicht mehr (z.B. nach Inhaftierung) – das Bußgeld entfällt.');
+  });
+
+  it('payFine: Eintrag verschwindet beim Archivieren → Betrag erstattet', async () => {
+    crimeIds = [];
+    await call('laptop_email_payFine', 4, 1);
+    expect(civ.moneyBank).toBe(1000);
+    expect(notes(4)).toContain('Der zugehörige Akteneintrag existiert nicht mehr (z.B. nach Inhaftierung) – das Bußgeld entfällt.');
   });
 
   it('payFine: doppelte Zahlung wird verhindert', async () => {
@@ -298,8 +318,28 @@ describe('Rundmeldung', () => {
     expect(notes(1)).toContain('Es existiert aktuell keine Sperrzone.');
   });
 
+  it('cancelZone (Audit 12.12.2026): nur im Dienst; ID 0 nur für Zonen der eigenen Fraktion', () => {
+    vi.useFakeTimers();
+    R.announceZone(lspd8.player, 'Pier', 100, 'lspd');
+    const [zone] = R.activeZoneList();
+    R.cancelZone(fib9.player, 0, 'fib');
+    expect(R.activeZoneList()).toHaveLength(1);
+    expect(notes(3)).toContain('Es existiert aktuell keine Sperrzone.');
+    fib9.duty = false;
+    R.cancelZone(fib9.player, zone!.id, 'fib');
+    expect(R.activeZoneList()).toHaveLength(1);
+    expect(notes(3)).toContain('Du bist nicht im Dienst!');
+    fib9.duty = true;
+    R.cancelZone(fib9.player, zone!.id, 'fib');
+    expect(R.activeZoneList()).toEqual([]);
+  });
+
   it('sendMessage: Szenarien mit Texten des Bestands', () => {
     R.sendMessage(lspd8.player, 'juwelier', 'lspd');
+    // Audit 12.12.2026: Abstand wie bei Rundmeldungen
+    R.sendMessage(lspd8.player, 'warentransportend', 'lspd');
+    expect(notes(1)).toContain('Bitte warte kurz vor der nächsten Rundmeldung.');
+    R.resetZonesForTests();
     R.sendMessage(lspd8.player, 'warentransportend', 'lspd');
     R.sendMessage(lspd8.player, 'unbekannt', 'lspd');
     R.sendMessage(lspd7.player, 'casino', 'lspd');

@@ -107,17 +107,16 @@ export async function addMember(p: IvPlayer, c: Character, playerName: string): 
 
 /** Ziel online (Var.character per Account-ID) oder offline aus der Datenbank */
 async function resolveTarget(p: IvPlayer, c: Character, accountId: number): Promise<{ characterId: number; name: string; online?: Character } | null> {
+  // Audit 12.12.2026: mehrere Charaktere je Account – online nur bei passendem Unternehmen, sonst der Charakter des
+  // Accounts in diesem Unternehmen aus der Datenbank
   const t = characters.get(accountId);
-  if (t) {
-    if (t.businessId !== c.businessId) {
-      notify(p, 'red', 'Fehler', 'Die Person ist nicht in deinem Unternehmen!');
-      return null;
-    }
-    return { characterId: t.characterId, name: fullName(t), online: t };
-  }
-  const [r] = await db().query('SELECT `id`, `firstname`, `lastname`, `businessID` FROM `characters` WHERE `account_id` = ? LIMIT 1', [accountId]);
+  if (t && t.businessId === c.businessId) return { characterId: t.characterId, name: fullName(t), online: t };
+  const [r] = await db().query('SELECT `id`, `firstname`, `lastname`, `businessID` FROM `characters` WHERE `account_id` = ? AND `businessID` = ? LIMIT 1', [
+    accountId,
+    c.businessId,
+  ]);
   if (!r) {
-    notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+    notify(p, 'red', 'Fehler', t ? 'Die Person ist nicht in deinem Unternehmen!' : 'Spieler nicht gefunden!');
     return null;
   }
   if (n(r.businessID) !== c.businessId) {

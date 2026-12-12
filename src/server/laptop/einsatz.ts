@@ -45,6 +45,7 @@ export const QUICK_REGISTER_MS = 3000;
 /** Für Tests */
 export function resetEinsatzState(): void {
   pendingQuickRegister.clear();
+  lastEinsatzNotify.clear();
 }
 export const pendingQuickRegisterFor = (accountId: number) => pendingQuickRegister.get(accountId);
 
@@ -159,12 +160,28 @@ export async function loadEinsaetzeFor(p: IvPlayer, prefix: string): Promise<voi
   await sendEinsaetze(p);
 }
 
+/** Audit 12.12.2026: Abstand zwischen zwei Einsätzen mit Benachrichtigung aller Einsatzkräfte (gegen Spam) */
+export const EINSATZ_NOTIFY_COOLDOWN_MS = 30_000;
+const lastEinsatzNotify = new Map<number, number>();
+/** true = Benachrichtigung erlaubt (und vorgemerkt); sonst Meldung an den Spieler */
+function takeNotifySlot(p: IvPlayer, characterId: number): boolean {
+  const now = Date.now();
+  for (const [id, t] of lastEinsatzNotify) if (now - t >= EINSATZ_NOTIFY_COOLDOWN_MS) lastEinsatzNotify.delete(id);
+  if (lastEinsatzNotify.has(characterId)) {
+    notify(p, 'red', 'Einsatz', 'Bitte warte kurz, bevor du erneut alle Einsatzkräfte alarmierst.');
+    return false;
+  }
+  lastEinsatzNotify.set(characterId, now);
+  return true;
+}
+
 /** laptop_einsatz_create */
 export async function createEinsatz(p: IvPlayer, name: string, cap: number, isFactionInternal: boolean, notifyForces: boolean): Promise<void> {
   const c = characterOf(p);
   if (!c || !inEinsatzService(c)) return;
   if (!name || !name.trim()) return notify(p, 'red', 'Einsatz', 'Name ungültig!');
   if (cap <= 0) return notify(p, 'red', 'Einsatz', 'Cap muss größer als 0 sein!');
+  if (notifyForces && !takeNotifySlot(p, c.characterId)) return;
   const e = SH.createEinsatz(name.trim(), cap, c.fractionId, isFactionInternal, creatorDisplayName(c));
   notify(p, 'green', 'Einsatz', 'Einsatz erstellt!');
   if (notifyForces) notifyEinsatzkraefte(c.fractionId, e);
@@ -175,6 +192,7 @@ export async function createEinsatz(p: IvPlayer, name: string, cap: number, isFa
 export async function bellEinsatz(p: IvPlayer): Promise<void> {
   const c = characterOf(p);
   if (!c || !inEinsatzService(c)) return;
+  if (!takeNotifySlot(p, c.characterId)) return;
   const e = SH.createEinsatz('1199', 33, c.fractionId, false, creatorDisplayName(c));
   notify(p, 'green', 'Einsatz', 'Einsatz 1199 erstellt!');
   notifyEinsatzkraefte(c.fractionId, e);
@@ -238,10 +256,13 @@ export async function unregisterStreifen(p: IvPlayer, einsatzId: number, streife
   const c = characterOf(p);
   if (!c || !inEinsatzService(c)) return;
   const e = SH.einsatzById(einsatzId);
-  if (!e || e.fractionID !== c.fractionId) return notify(p, 'red', 'Einsatz', 'Einsatz nicht gefunden!');
+  // Audit 12.12.2026: die eigene Streife darf man auch aus dem Einsatz einer anderen Fraktion austragen
+  const ownStreife = activeStreifeOf(c.fractionId, fullName(c));
+  const allowed = e && (e.fractionID === c.fractionId || (canSeeEinsatz(c, e) && ownStreife?.id === streifenId));
+  if (!e || !allowed) return notify(p, 'red', 'Einsatz', 'Einsatz nicht gefunden!');
   if (SH.unregisterStreife(einsatzId, streifenId)) {
     notify(p, 'green', 'Einsatz', 'Streife erfolgreich ausgetragen!');
-    await broadcastEinsaetze(c.fractionId);
+    await broadcastEinsaetze(e.fractionID);
   } else {
     notify(p, 'red', 'Einsatz', 'Austragung fehlgeschlagen!');
   }

@@ -153,6 +153,11 @@ describe('Übersicht / Notrufe / Häftlinge', () => {
     SVC.serviceCalls('lspd').set(4, { id: 4, name: 'Anrufer', text: 'x', phone: '', x: 0, y: 0, z: 0, time: new Date(), acceptedByCharacterID: null, acceptedByFirstName: null, acceptedByLastName: null });
     await call('laptop_lspd_acceptRequest', 5, 4);
     expect(SVC.serviceCalls('lspd').get(4)!.acceptedByCharacterID).toBeNull();
+    // Audit 12.12.2026: ohne Dienst kein Annehmen
+    await call('laptop_lspd_acceptRequest', 3, 4);
+    expect(SVC.serviceCalls('lspd').get(4)!.acceptedByCharacterID).toBeNull();
+    expect(texts(3)).toContain('Du musst im Dienst sein!');
+    cop.duty = true;
     await call('laptop_lspd_acceptRequest', 3, 4);
     const c = SVC.serviceCalls('lspd').get(4)!;
     expect(c.acceptedByCharacterID).toBe(300);
@@ -167,13 +172,16 @@ describe('Übersicht / Notrufe / Häftlinge', () => {
 
   it('acceptRequest im Spezialdienst: Codename bzw. "SWAT Officer"', async () => {
     SVC.serviceCalls('lspd').set(1, { id: 1, name: 'A', text: 'x', phone: '', x: 0, y: 0, z: 0, time: new Date(), acceptedByCharacterID: null, acceptedByFirstName: null, acceptedByLastName: null });
-    Object.assign(cop, { specialduty: true, swatcn: '' });
+    Object.assign(cop, { specialduty: true, swatcn: '', duty: true });
     await call('laptop_lspd_acceptRequest', 3, 1);
     expect(SVC.serviceCalls('lspd').get(1)!.acceptedByFirstName).toBe('SWAT Officer');
   });
 
   it('removeRequest (SICHERHEIT): nur LSPD, nur angenommene, Name aus dem Notruf statt vom Client', async () => {
     SVC.serviceCalls('lspd').set(2, { id: 2, name: 'Echt', text: 'x', phone: '', x: 0, y: 0, z: 0, time: new Date(), acceptedByCharacterID: null, acceptedByFirstName: null, acceptedByLastName: null });
+    await call('laptop_lspd_removeRequest', 3, 2, 'Echt');
+    expect(texts(3)).toContain('Du musst im Dienst sein!'); // Audit 12.12.2026
+    cop.duty = true;
     await call('laptop_lspd_removeRequest', 3, 2, 'Echt');
     expect(texts(3)).toContain('Du musst den Notruf zuerst annehmen!');
     SVC.serviceCalls('lspd').get(2)!.acceptedByCharacterID = 100;

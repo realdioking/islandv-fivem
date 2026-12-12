@@ -1,5 +1,5 @@
 import { characterOf, characters, type Character } from '../character/character';
-import { db, type Row } from '../core/db';
+import { db } from '../core/db';
 import { onClient } from '../core/events';
 import { logFractionActivity } from '../core/gamelog';
 import { notify } from '../core/notify';
@@ -8,7 +8,7 @@ import { capExemptRank, isFmedicCapReached, releaseFractionRoles } from '../frac
 import { arg } from '../../shared/validation';
 import { toDbDateTime } from '../../shared/datetime';
 import { registerLaptopInvites, sendFractionInvite } from './invites';
-import { changeMemberRank } from './staff';
+import { changeMemberRank, notMember, offlineCharacter, onlineCharacterIn } from './staff';
 import { dbNum as n, dbBool as bool } from '../core/db-values';
 
 /**
@@ -147,16 +147,11 @@ export function addMember(p: IvPlayer, c: Character, playerName: string): void {
   notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
 }
 
-/** Offline-Mitglied (Bestand: erster Charakter des Accounts) */
-async function offlineCharacter(accountId: number, columns: string): Promise<Row | undefined> {
-  const [r] = await db().query(`SELECT ${columns} FROM \`characters\` WHERE \`account_id\` = ? LIMIT 1`, [accountId]);
-  return r;
-}
 
 export async function kickMember(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (!isLead(c)) return notify(p, 'red', 'Berechtigung', DENIED);
   const sperre = new Date(Date.now() + 7 * 86_400_000);
-  const t = characters.get(accountId);
+  const t = onlineCharacterIn(accountId, c.fractionId); // Audit 12.12.2026: mehrere Charaktere je Account
   if (t) {
     if (c.fractionId !== t.fractionId || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
     logFractionActivity(t.characterId, false, t.fractionId);
@@ -171,8 +166,8 @@ export async function kickMember(p: IvPlayer, c: Character, accountId: number): 
     await db().execute('UPDATE `characters` SET `fractionID` = NULL, `fracRank` = 0, `duty` = 0, `fmedic` = 0, `frakSperre` = ? WHERE `id` = ?', [toDbDateTime(sperre), t.characterId]);
     return;
   }
-  const r = await offlineCharacter(accountId, '`id`, `firstname`, `lastname`, `fractionID`, `fracRank`');
-  if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+  const r = await offlineCharacter(accountId, '`id`, `firstname`, `lastname`, `fractionID`, `fracRank`', c.fractionId);
+  if (!r) return notMember(p, accountId);
   if (n(r.fractionID) !== c.fractionId || n(r.fracRank) >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
   const charId = n(r.id);
   logFractionActivity(charId, false, c.fractionId);
@@ -202,7 +197,7 @@ const fmedicText = (name: string, on: boolean) => `Du hast ${name}${on ? ' zu Fe
 
 export async function toggleFmedic(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   const allowed = c.fractionId >= BAD_FRACTION_MIN && c.fracRank >= 11;
-  const t = characters.get(accountId);
+  const t = onlineCharacterIn(accountId, c.fractionId); // Audit 12.12.2026: mehrere Charaktere je Account
   if (t) {
     if (!allowed || t.fractionId !== c.fractionId) return notify(p, 'red', 'Berechtigung', DENIED);
     if (!t.fmedic && !capExemptRank(c) && (await isFmedicCapReached(t.fractionId, accountId))) return notify(p, 'red', 'Cap erreicht', 'Das FMEDIC-Cap ist bereits erreicht!');
@@ -212,8 +207,8 @@ export async function toggleFmedic(p: IvPlayer, c: Character, accountId: number)
     await db().execute('UPDATE `characters` SET `fmedic` = ? WHERE `id` = ?', [t.fmedic ? 1 : 0, t.characterId]);
     return;
   }
-  const r = await offlineCharacter(accountId, '`id`, `fmedic`, `firstname`, `lastname`, `fractionID`');
-  if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+  const r = await offlineCharacter(accountId, '`id`, `fmedic`, `firstname`, `lastname`, `fractionID`', c.fractionId);
+  if (!r) return notMember(p, accountId);
   if (!allowed || n(r.fractionID) !== c.fractionId) return notify(p, 'red', 'Berechtigung', DENIED);
   const next = !bool(r.fmedic);
   if (next && !capExemptRank(c) && (await isFmedicCapReached(c.fractionId, accountId))) return notify(p, 'red', 'Cap erreicht', 'Das FMEDIC-Cap ist bereits erreicht!');

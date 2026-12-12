@@ -110,7 +110,7 @@ export function registerLaptopCore(): void {
   });
   onClient('press_f3_stop', [], (p) => {
     const c = characterOf(p);
-    if (c && p.data.get('tabletAnim') && !inVehicle(p)) stopAnimation(c);
+    if (c && p.data.get('tabletAnim') && !inVehicle(p) && !c.dead && !c.cuffed && !c.policeCuffed) stopAnimation(c); // Audit 12.12.2026
     p.data.delete('tabletAnim');
   });
   onClient('laptop_getUserFractionID', [], (p) => {

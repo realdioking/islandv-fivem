@@ -120,6 +120,8 @@ export function startTicketChat(p: IvPlayer, c: Character, ticketId: number): vo
 }
 
 export function teleportToTicket(p: IvPlayer, c: Character, ticketId: number): void {
+  // Audit 12.12.2026: Teleport nur im Admindienst
+  if (!c.aduty) return notify(p, 'red', 'Support', 'Du bist nicht im Admindienst!');
   const t = supportCalls.get(ticketId);
   if (!t) return;
   c.supportLocation = p.position;

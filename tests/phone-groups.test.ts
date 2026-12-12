@@ -104,6 +104,13 @@ describe('Handy-Gruppen', () => {
     expect(await GR.addMember(admin, g.id, 5555)).toBe('Die Nummer 5555 ist nicht vergeben.');
     expect(to(4, 'groups_changed')).toHaveLength(2);
   });
+  it('Audit 12.12.2026: gleichzeitiges Hinzufügen prüft nach dem await erneut (keine Doppelten)', async () => {
+    const g = await setup();
+    const res = await Promise.all([GR.addMember(admin, g.id, 4444), GR.addMember(owner, g.id, 4444)]);
+    expect(res.filter((x) => x === null)).toHaveLength(1);
+    expect(res).toContain('Die Person ist schon in der Gruppe.');
+    expect(executed.filter((e) => e.sql.startsWith('INSERT INTO `phone_group_member`') && e.params[1] === other.characterId)).toHaveLength(1);
+  });
   it('Entfernen: Admin nur Mitglieder, Main-Admin alle; Admin-Rechte nur vom Main-Admin', async () => {
     const g = await setup();
     await GR.addMember(owner, g.id, 4444);
@@ -165,6 +172,24 @@ describe('Gruppenanrufe', () => {
     GC.resetGroupCalls();
     calls.resetCalls();
     member.flightMode = false;
+    member.dead = false;
+    admin.dead = false;
+  });
+  it('Audit 12.12.2026: Tote werden nicht angeklingelt und nehmen nicht an', async () => {
+    const g = await setup();
+    member.dead = true;
+    expect(GC.startGroupCall(owner, g.id)).toBeNull();
+    expect(GC.callInfo(g.id, member.characterId)).toMatchObject({ ringing: false });
+    admin.dead = true;
+    expect(GC.acceptGroupCall(admin, g.id)).toBe('Kein Netz.');
+  });
+  it('Audit 12.12.2026: hangupAllCalls beendet den Gruppenanruf', async () => {
+    const CK = await import('../src/server/phone/call-keys');
+    const g = await setup();
+    GC.startGroupCall(owner, g.id);
+    GC.acceptGroupCall(admin, g.id);
+    CK.hangupAllCalls(admin);
+    expect(GC.callInfo(g.id, admin.characterId)?.inCall ?? false).toBe(false);
   });
   afterEach(() => vi.useRealTimers());
   const voice = (src: number) => JSON.parse(String(to(src, 'voice_group').at(-1)?.args[0] ?? '[]')) as number[];

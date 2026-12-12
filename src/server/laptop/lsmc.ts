@@ -21,7 +21,9 @@ import {
   kickMember,
   markAccepted,
   num,
+  notMember,
   offlineCharacter,
+  onlineCharacterIn,
   serviceCallData,
   type ServiceCallData,
 } from './staff';
@@ -65,11 +67,15 @@ export function lsmcServices(p: IvPlayer, c: Character): void {
   p.triggerEvent('laptop_lsmc_setServiceActive', JSON.stringify(lsmcServiceList(c)));
 }
 
-const medicsOnline = () => [...characters.values()].filter((o) => o.fractionId === LSMC || o.fmedic);
+/** Audit 12.12.2026: Notrufzugang wie hasCallAccess (Feldmedic nur der berechtigten Fraktionen) und im Dienst */
+const canHandleCalls = (c: Character) => hasCallAccess(c) && c.duty;
+const medicsOnline = () => [...characters.values()].filter(canHandleCalls);
 
 /** laptop_lsmc_acceptRequest */
 export function acceptRequest(p: IvPlayer, c: Character, requestId: number): void {
   if (!hasCallAccess(c)) return;
+  // Audit 12.12.2026: Notrufe nur im Dienst annehmen (auch Feldmedics anderer Fraktionen)
+  if (!c.duty) return notify(p, 'red', 'Fehler', 'Du musst im Dienst sein!');
   const call = medicCallById(requestId);
   if (!call) return;
   if (call.acceptedByCharacterID !== null) return notify(p, 'red', 'Fehler', 'Dieser Notruf wurde bereits angenommen!');
@@ -82,6 +88,8 @@ export function acceptRequest(p: IvPlayer, c: Character, requestId: number): voi
 /** laptop_lsmc_removeRequest (der Name vom Client wird nicht mehr verwendet, siehe oben) */
 export function removeRequest(p: IvPlayer, c: Character, requestId: number): void {
   if (!hasCallAccess(c)) return;
+  // Audit 12.12.2026: nur im Dienst abschließen
+  if (!c.duty) return notify(p, 'red', 'Fehler', 'Du musst im Dienst sein!');
   const call = medicCallById(requestId);
   if (!call) return;
   if (call.acceptedByCharacterID === null) return notify(p, 'red', 'Fehler', 'Du musst den Notruf zuerst annehmen!');
@@ -122,7 +130,7 @@ export async function kick(p: IvPlayer, c: Character, accountId: number): Promis
 export async function downrank(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (c.fractionId !== LSMC) return;
   if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
-  const t = characters.get(accountId);
+  const t = onlineCharacterIn(accountId, LSMC); // Audit 12.12.2026: mehrere Charaktere je Account
   if (t) {
     if (t.fractionId !== LSMC || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
     if (t.fracRank > 1) {
@@ -133,8 +141,8 @@ export async function downrank(p: IvPlayer, c: Character, accountId: number): Pr
     }
     return;
   }
-  const r = await offlineCharacter(accountId, '`id`, `fracRank`, `firstname`, `lastname`, `fractionID`');
-  if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+  const r = await offlineCharacter(accountId, '`id`, `fracRank`, `firstname`, `lastname`, `fractionID`', LSMC);
+  if (!r) return notMember(p, accountId);
   const memberRank = num(r.fracRank);
   if (num(r.fractionID) !== LSMC || memberRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
   if (memberRank > 1) {
@@ -147,7 +155,7 @@ export async function downrank(p: IvPlayer, c: Character, accountId: number): Pr
 export async function uprank(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (c.fractionId !== LSMC) return;
   if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
-  const t = characters.get(accountId);
+  const t = onlineCharacterIn(accountId, LSMC); // Audit 12.12.2026: mehrere Charaktere je Account
   if (t) {
     if (t.fractionId !== LSMC || t.fracRank + 1 >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
     t.fracRank++;
@@ -156,8 +164,8 @@ export async function uprank(p: IvPlayer, c: Character, accountId: number): Prom
     await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ?', [t.fracRank, t.characterId]);
     return;
   }
-  const r = await offlineCharacter(accountId, '`id`, `fracRank`, `firstname`, `lastname`, `fractionID`');
-  if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+  const r = await offlineCharacter(accountId, '`id`, `fracRank`, `firstname`, `lastname`, `fractionID`', LSMC);
+  if (!r) return notMember(p, accountId);
   const memberRank = num(r.fracRank);
   if (num(r.fractionID) !== LSMC || memberRank + 1 >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
   await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ? AND `fractionID` = ?', [memberRank + 1, num(r.id), LSMC]);

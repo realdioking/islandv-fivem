@@ -7,7 +7,7 @@ import { rankName } from '../interaction/documents';
 import { addCrime } from '../records';
 import { formatGermanDateTime, parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { archiveCrimes, loadArchive, type ArchivedCrime } from './akte-archive';
-import { createFineEmail as fineEmail } from './email';
+import { createCrimeRemovedEmail, createFineEmail as fineEmail } from './email';
 import { Fraction } from '../../shared/fractions';
 import { hasMemberRight } from '../fraction/member-rights';
 
@@ -523,9 +523,10 @@ export async function removeCrime(p: IvPlayer, characterId: number, reasonId: nu
 
   let first: string;
   let last: string;
+  let removed: number;
   if (target) {
     // CharacterHandler.removeCrime: genau ein Eintrag (12.12.2026: vorher ins Aktenarchiv)
-    await archiveCrimes(target.characterId, 'Aus der Akte gelöscht', exName, { category: reasonId, paragraph: paragraphId }, true);
+    removed = await archiveCrimes(target.characterId, 'Aus der Akte gelöscht', exName, { category: reasonId, paragraph: paragraphId }, true);
     first = target.firstname;
     last = target.lastname;
   } else {
@@ -534,7 +535,12 @@ export async function removeCrime(p: IvPlayer, characterId: number, reasonId: nu
     first = String(row.firstname ?? '');
     last = String(row.lastname ?? '');
     // Bestand (offline): alle passenden Einträge (12.12.2026: vorher ins Aktenarchiv)
-    await archiveCrimes(characterId, 'Aus der Akte gelöscht', exName, { category: reasonId, paragraph: paragraphId });
+    removed = await archiveCrimes(characterId, 'Aus der Akte gelöscht', exName, { category: reasonId, paragraph: paragraphId });
+  }
+  // Audit 12.12.2026: nichts gelöscht (Eintrag schon weg) → keine Meldung, keine Mail, kein Log
+  if (removed === 0) {
+    notify(p, 'red', 'Fehler', 'Dieser Akteneintrag existiert nicht mehr!');
+    return;
   }
 
   logLspdAkten(characterId, executor.characterId, reasonId, paragraphId, false);
@@ -546,11 +552,14 @@ export async function removeCrime(p: IvPlayer, characterId: number, reasonId: nu
   }
 
   if (paragraphText) {
-    const subject = `Die Akte '${paragraphText}' wurde erlassen`;
-    if (target) await createFineEmail(target.characterId, target.firstname, target.lastname, target.gender, 0, subject, reasonId, paragraphId, executor.fractionId);
-    else await createFineEmail(characterId, first, last, false, 0, subject, reasonId, paragraphId, executor.fractionId);
-    // Mail(s) zu dieser Akte als bezahlt markieren, damit sie gelöscht werden können
-    await db().execute('UPDATE `character_emails` SET `paid` = 1 WHERE `character_id` = ? AND `crime_category` = ? AND `crime_paragraph` = ?', [characterId, reasonId, paragraphId]);
+    // Audit 12.12.2026: passende „Akte erlassen“-Mail statt Bußgeldmail über 0 $
+    if (target) await createCrimeRemovedEmail(target, paragraphText, reasonId, paragraphId);
+    else await createCrimeRemovedEmail({ characterId, firstname: first, lastname: last, gender: false }, paragraphText, reasonId, paragraphId);
+    // Audit 12.12.2026: nur so viele offene Bußgeldmails erledigen, wie Einträge archiviert wurden (älteste zuerst)
+    await db().execute(
+      `UPDATE \`character_emails\` SET \`paid\` = 1 WHERE \`character_id\` = ? AND \`crime_category\` = ? AND \`crime_paragraph\` = ? AND \`paid\` = 0 AND \`fine\` > 0 ORDER BY \`id\` LIMIT ${Math.trunc(removed)}`,
+      [characterId, reasonId, paragraphId],
+    );
   }
 }
 

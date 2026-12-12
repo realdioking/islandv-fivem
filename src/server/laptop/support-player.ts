@@ -163,6 +163,9 @@ const coord = (v: unknown, min: number, max: number) => {
 /** Geld geben (+) oder nehmen (−). Liefert Fehlertext oder null. */
 export function moneyAction(p: IvPlayer, admin: Character, t: Character, kind: 'hand' | 'bank', amount: number, give: boolean, reason: string): string | null {
   if (!can(p, give ? R.moneyGive : R.moneyTake)) return 'Keine Berechtigung';
+  // Audit 12.12.2026: nur im Admindienst, nie am eigenen Charakter
+  if (!admin.aduty) return 'Nur im Admindienst';
+  if (t.characterId === admin.characterId || t.accountId === admin.accountId) return 'Nicht am eigenen Charakter';
   if (!Number.isInteger(amount) || amount < 1 || amount > MAX_MONEY_ACTION) return `Betrag 1–${MAX_MONEY_ACTION.toLocaleString('de-DE')} $`;
   if (reason.length < 3) return 'Bitte einen Grund angeben';
   const before = kind === 'hand' ? t.moneyHand : t.moneyBank;

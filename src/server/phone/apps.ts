@@ -127,6 +127,8 @@ export function contactList(c: Character) {
 export async function addContact(c: Character, name: string, number: number): Promise<void> {
   await db().execute('INSERT INTO `character_contacts` (`characterID`, `number`, `name`) VALUES (?, ?, ?)', [c.characterId, number, name]);
   await loadContacts(c);
+  // Audit 12.12.2026: neue Liste mit echter ID an die App (der lokal eingefügte Kontakt hatte id -1)
+  c.player.triggerEvent('smartphone_setContacts', JSON.stringify(contactList(c)));
   notify(c.player, 'green', 'Kontakte', 'Du hast einen neuen Kontakt angelegt!');
 }
 export async function editContact(c: Character, id: number, name: string, number: number): Promise<void> {
@@ -189,7 +191,9 @@ async function deliver(c: Character, ch: Chat, text: string, insert: 'withChat' 
 export async function sendSms(c: Character, chatId: number, number: number, text: string): Promise<void> {
   if (c.phoneNumber === number) return;
   const ch = phoneOf(c).chats.get(chatId);
-  if (ch) await deliver(c, ch, text, 'withChat');
+  if (ch) return deliver(c, ch, text, 'withChat');
+  // Audit 12.12.2026: ohne Chat-ID (0) + Nummer wie die erste SMS eines neuen Chats (wie sendSmsNavigation)
+  if (chatId === 0 && number > 0) await sendNewSms(c, number, text);
 }
 /**
  * Standort per SMS. Bestand: nur in einen offenen Chat (chatId). Fix 12.12.2026: In einem über die Kontakte neu
@@ -210,9 +214,30 @@ export async function sendLocationChat(c: Character, number: number): Promise<vo
   await deliver(c, ch, locationText(c.player), 'none');
 }
 
+/**
+ * Audit 12.12.2026: Chat-Anlage je Nummernpaar nacheinander – zwei gleichzeitige erste SMS (Doppelklick oder beide
+ * Seiten zugleich) legten sonst zwei Chats für dasselbe Paar an.
+ */
+const chatLocks = new Map<string, Promise<void>>();
+async function withChatLock(a: number, b: number, fn: () => Promise<void>): Promise<void> {
+  const key = a < b ? `${a}:${b}` : `${b}:${a}`;
+  const run = (chatLocks.get(key) ?? Promise.resolve()).then(fn);
+  const tail = run.catch(() => undefined);
+  chatLocks.set(key, tail);
+  try {
+    await run;
+  } finally {
+    if (chatLocks.get(key) === tail) chatLocks.delete(key);
+  }
+}
+
 /** smartphone_sendNewSMS: an bestehenden Chat anhängen oder neuen Chat anlegen */
 export async function sendNewSms(c: Character, number: number, text: string): Promise<void> {
   if (number <= 0 || number === c.phoneNumber || c.phoneNumber <= 0) return;
+  await withChatLock(c.phoneNumber, number, () => sendNewSmsLocked(c, number, text));
+}
+
+async function sendNewSmsLocked(c: Character, number: number, text: string): Promise<void> {
   const time = nowText();
   const existing = chatWith(c, number);
   const other = characterByNumber(number);
@@ -220,9 +245,14 @@ export async function sendNewSms(c: Character, number: number, text: string): Pr
     c.player.triggerEvent('Smartphone_sendInformationData', existing.chatId); // App kennt danach die Chat-ID
     pushMessage(existing, { number: c.phoneNumber, name: '', self: true, text, time });
     existing.chatTime = new Date();
-    await storeMessage(existing.chatId, c.phoneNumber, text, false);
+    // Audit 12.12.2026: gelöschten Chat wieder einblenden (wie deliver), auch in der DB
+    existing.removedFirst = false;
+    existing.removedSecond = false;
+    await storeMessage(existing.chatId, c.phoneNumber, text, true);
     const och = other && phoneOf(other).chats.get(existing.chatId);
     if (other && och) {
+      och.removedFirst = false;
+      och.removedSecond = false;
       pushMessage(och, { number: c.phoneNumber, name: contactName(other, c.phoneNumber), self: false, text, time });
       if (hasPhone(other)) other.player.triggerEvent('sound_play', 'sms', 30, false);
       och.chatTime = new Date();
@@ -378,7 +408,8 @@ export function registerPhoneApps(): void {
 
   onClient('press_f2', [], withChar(openPhone));
   onClient('press_f2_stop', [], withChar((p, c) => {
-    if ((hasPhone(c) || c.inv.getItemAmount(RINGLE_ITEM) > 0) && !inVehicle(p)) stopAnimation(c);
+    // Audit 12.12.2026: kommt auch, wenn der Server das Handy schließt – Fessel-/Todesanimation nicht abbrechen
+    if ((hasPhone(c) || c.inv.getItemAmount(RINGLE_ITEM) > 0) && !inVehicle(p) && !c.dead && !c.cuffed && !c.policeCuffed) stopAnimation(c);
   }));
 
   onClient('smartphone_requestApps', [], withChar((p, c) => p.triggerEvent('smartphone_setApps', JSON.stringify(appList(c)))));

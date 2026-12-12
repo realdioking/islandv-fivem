@@ -6,7 +6,7 @@ import { logFractionActivity } from '../core/gamelog';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
-import { capExemptRank, isFmedicCapReached, isGtfCapReached } from '../fraction/core';
+import { capExemptRank, isFmedicCapReached, isGtfCapReached, releaseFractionRoles } from '../fraction/core';
 import { rankName } from '../interaction/documents';
 import { serviceCalls } from '../phone/service';
 import { arg } from '../../shared/validation';
@@ -14,7 +14,8 @@ import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import * as akte from './akte';
 import { registerLaptopInvites, sendFractionInvite } from './invites';
 import { searchVehicle } from './kennzeichen';
-import { prisonList } from './lspd';
+import { offlineMember, onlineMember, prisonList } from './lspd';
+import { changeMemberRank, notMember } from './staff';
 import * as rundmeldung from './rundmeldung';
 import { dbNum as n, dbBool as bool } from '../core/db-values';
 import { Fraction } from '../../shared/fractions';
@@ -218,12 +219,12 @@ export function createStateApp(cfg: StateAppConfig) {
     notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
   }
 
-  const offlineByAccount = async (accountId: number, columns: string): Promise<Row | undefined> =>
-    (await db().query(`SELECT ${columns} FROM \`characters\` WHERE \`account_id\` = ? LIMIT 1`, [accountId]))[0];
+  /** Audit 12.12.2026: mehrere Charaktere je Account – nur der Charakter in der App-Fraktion (wie lspd.ts) */
+  const offlineByAccount = (accountId: number, columns: string): Promise<Row | undefined> => offlineMember(accountId, F, columns);
 
   async function kick(p: IvPlayer, c: Character, accountId: number): Promise<void> {
     if (c.fractionId !== F || c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
-    const t = characters.get(accountId);
+    const t = onlineMember(accountId, F);
     if (t) {
       if (t.fractionId !== c.fractionId || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
       logFractionActivity(t.characterId, false, t.fractionId);
@@ -232,6 +233,8 @@ export function createStateApp(cfg: StateAppConfig) {
         t.frakSperre = sperre;
         await db().execute('UPDATE `characters` SET `frakSperre` = ? WHERE `id` = ?', [toDbDateTime(sperre), t.characterId]);
       }
+      // Audit 12.12.2026: Leitstelle/Streifen/Fraktionskampf freigeben, solange fractionId noch die alte ist
+      releaseFractionRoles(t);
       Object.assign(t, {
         fractionId: 0,
         fracRank: 0,
@@ -256,7 +259,7 @@ export function createStateApp(cfg: StateAppConfig) {
       return;
     }
     const r = await offlineByAccount(accountId, '`id`, `firstname`, `lastname`, `fractionID`, `fracRank`, `frakInvite`');
-    if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+    if (!r) return notMember(p, accountId);
     const rank = n(r.fracRank);
     if (n(r.fractionID) !== c.fractionId || rank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
     const charId = n(r.id);
@@ -271,33 +274,15 @@ export function createStateApp(cfg: StateAppConfig) {
   async function changeRank(p: IvPlayer, c: Character, accountId: number, up: boolean): Promise<void> {
     if (c.fractionId !== F) return;
     if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
-    const color = up ? 'green' : 'red';
-    const blocked = (rank: number) => (up ? rank + 1 >= c.fracRank : rank >= c.fracRank);
-    const t = characters.get(accountId);
-    if (t) {
-      if (t.fractionId !== c.fractionId || blocked(t.fracRank)) return notify(p, 'red', 'Berechtigung', DENIED);
-      // Bestand: online nur bis Rang 1 herunter (offline bis 0)
-      if (!up && t.fracRank <= 1) return;
-      t.fracRank += up ? 1 : -1;
-      notify(p, color, 'Rangänderung', `Du hast den Rang von ${fullName(t)} geändert!`);
-      notify(t.player, color, 'Rangänderung', `Dein Rang wurde von ${fullName(c)} geändert!`);
-      await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ?', [t.fracRank, t.characterId]);
-      return;
-    }
-    const r = await offlineByAccount(accountId, '`id`, `fracRank`, `firstname`, `lastname`, `fractionID`');
-    if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
-    const rank = n(r.fracRank);
-    if (n(r.fractionID) !== c.fractionId || blocked(rank)) return notify(p, 'red', 'Berechtigung', DENIED);
-    if (!up && rank <= 0) return;
-    await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ? AND `fractionID` = ?', [rank + (up ? 1 : -1), n(r.id), F]);
-    notify(p, color, 'Rangänderung', `Du hast den Rang von ${String(r.firstname ?? '')} ${String(r.lastname ?? '')} geändert!`);
+    // Audit 12.12.2026: gemeinsame Rangänderung (staff.ts) – offline jetzt ebenfalls nicht unter Rang 1
+    await changeMemberRank(p, c, F, accountId, up ? 1 : -1);
   }
 
   const capText = 'Das GTF-Cap für diese Fraction ist bereits erreicht!';
   async function gtf(p: IvPlayer, c: Character, accountId: number): Promise<void> {
     const allowed = c.fractionId === F && (c.fracRank >= GTF_RANK || c[cfg.chief]);
     const capReached = async () => !capExemptRank(c) && (await isGtfCapReached(F, accountId));
-    const t = characters.get(accountId);
+    const t = onlineMember(accountId, F);
     if (t) {
       if (!allowed || t.fractionId !== F) return notify(p, 'red', 'Berechtigung', DENIED);
       if (!t.gtf && (await capReached())) return notify(p, 'red', 'Cap erreicht', capText);
@@ -310,7 +295,7 @@ export function createStateApp(cfg: StateAppConfig) {
       return;
     }
     const r = await offlineByAccount(accountId, '`id`, `gtf`, `firstname`, `lastname`, `fractionID`');
-    if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+    if (!r) return notMember(p, accountId);
     if (!allowed || n(r.fractionID) !== F) return notify(p, 'red', 'Berechtigung', DENIED);
     const next = !bool(r.gtf);
     if (next && (await capReached())) return notify(p, 'red', 'Cap erreicht', capText);
@@ -327,7 +312,7 @@ export function createStateApp(cfg: StateAppConfig) {
     const allowed = c.fracRank >= FMEDIC_RANK;
     // Cap gilt nur für Ausführende unter Rang 10 (capExemptRank) – bei Mindestrang 11 also faktisch nie, wie im LSPD
     const capReached = async () => !capExemptRank(c) && (await isFmedicCapReached(F, accountId));
-    const t = characters.get(accountId);
+    const t = onlineMember(accountId, F);
     if (t) {
       if (!allowed || t.fractionId !== F) return notify(p, 'red', 'Berechtigung', DENIED);
       if (!t.fmedic && (await capReached())) return notify(p, 'red', 'Cap erreicht', fmedicCapText);
@@ -338,7 +323,7 @@ export function createStateApp(cfg: StateAppConfig) {
       return;
     }
     const r = await offlineByAccount(accountId, '`id`, `fmedic`, `firstname`, `lastname`, `fractionID`');
-    if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+    if (!r) return notMember(p, accountId);
     if (!allowed || n(r.fractionID) !== F) return notify(p, 'red', 'Berechtigung', DENIED);
     const next = !bool(r.fmedic);
     if (next && (await capReached())) return notify(p, 'red', 'Cap erreicht', fmedicCapText);
@@ -366,6 +351,7 @@ export function createStateApp(cfg: StateAppConfig) {
 
   function acceptRequest(p: IvPlayer, c: Character, requestId: number): void {
     if (c.fractionId !== F) return;
+    if (!c.duty) return notify(p, 'red', 'Fehler', 'Du musst im Dienst sein!'); // Audit 12.12.2026: Notrufe nur im Dienst
     const call = serviceCalls(cfg.callKind).get(requestId);
     if (!call) return;
     if (call.acceptedByCharacterID !== null) return notify(p, 'red', 'Fehler', 'Dieser Notruf wurde bereits angenommen!');
@@ -379,6 +365,7 @@ export function createStateApp(cfg: StateAppConfig) {
 
   function removeRequest(p: IvPlayer, c: Character, requestId: number): void {
     if (c.fractionId !== F) return;
+    if (!c.duty) return notify(p, 'red', 'Fehler', 'Du musst im Dienst sein!'); // Audit 12.12.2026: Notrufe nur im Dienst
     const calls = serviceCalls(cfg.callKind);
     const call = calls.get(requestId);
     if (!call) return;

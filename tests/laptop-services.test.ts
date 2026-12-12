@@ -160,6 +160,11 @@ describe('LSMC', () => {
 
   it('Annehmen und Abschließen; Abschließen ohne Recht verboten (SEC)', async () => {
     const c = MC.addCustomMedicCall({ name: 'Opfer', reason: 'Hilfe', phone: '123', x: 1, y: 2, z: 3 });
+    // Audit 12.12.2026: ohne Dienst weder annehmen noch abschließen
+    await call('laptop_lsmc_acceptRequest', 2, c.id);
+    expect(c.acceptedByCharacterID).toBeNull();
+    expect(texts(2)).toContain('Du musst im Dienst sein!');
+    medic.duty = true;
     await call('laptop_lsmc_removeRequest', 2, c.id, 'x');
     expect(texts(2)).toContain('Du musst den Notruf zuerst annehmen!');
     await call('laptop_lsmc_acceptRequest', 2, c.id);

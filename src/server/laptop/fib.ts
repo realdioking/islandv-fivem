@@ -2,6 +2,7 @@ import { stateCrossView } from './state-cross';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
+import { hooks } from '../core/hooks';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
@@ -192,6 +193,9 @@ export function locatePlayer(p: IvPlayer, c: Character, playerName: string): voi
   const until = locateCooldown.get(t.characterId) ?? 0;
   if (until > Date.now()) return p.triggerEvent('laptop_fib_setLocateReason', 4);
   if (t.player.dimension !== 0) return p.triggerEvent('laptop_fib_setLocateReason', 5);
+  // Audit 12.12.2026: abgelaufene Sperren entfernen (Map wuchs mit jedem georteten Charakter)
+  const now = Date.now();
+  for (const [id, u] of locateCooldown) if (u <= now) locateCooldown.delete(id);
   locateCooldown.set(t.characterId, Date.now() + LOCATE_COOLDOWN_MS);
   const pos = t.player.position;
   p.triggerEvent('laptop_fib_setLocateReason', 1);
@@ -334,6 +338,11 @@ export async function setSuspend(p: IvPlayer, c: Character, characterId: number,
 
 export function registerLaptopFib(): void {
   registerLaptopInvites();
+  // Audit 12.12.2026: Orten-Sperre beim Verlassen des Servers verwerfen
+  hooks.playerLeaving.add('laptop-fib-locate', (p) => {
+    const c = characterOf(p);
+    if (c) locateCooldown.delete(c.characterId);
+  });
   const withChar =
     <A extends unknown[]>(fn: (p: IvPlayer, c: Character, ...a: A) => unknown) =>
     async (p: IvPlayer, ...a: A) => {
@@ -414,6 +423,7 @@ export function registerLaptopFib(): void {
     [ID, tag] as const,
     withChar((p, c, id, t) => {
       if (c.fractionId !== FIB || !isLspdTag(t)) return; // weitere Fraktionen: im Bestand nicht umgesetzt
+      if (!c.duty) return notify(p, 'red', 'Fehler', 'Du musst im Dienst sein!'); // Audit 12.12.2026: Notrufe nur im Dienst
       if (!acceptLspdCall(p, c, id)) return;
       sendFibServices(p, c);
       serviceCallsChanged('lspd'); // → updateAllFibMembers
@@ -424,6 +434,7 @@ export function registerLaptopFib(): void {
     [ID, name, tag] as const,
     withChar((p, c, id, _n, t) => {
       if (c.fractionId !== FIB || !isLspdTag(t)) return;
+      if (!c.duty) return notify(p, 'red', 'Fehler', 'Du musst im Dienst sein!'); // Audit 12.12.2026: Notrufe nur im Dienst
       if (!closeLspdCall(p, c, id, true)) return;
       sendFibServices(p, c);
       serviceCallsChanged('lspd'); // → updateAllFibMembers + Special

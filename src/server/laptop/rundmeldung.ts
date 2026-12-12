@@ -164,8 +164,10 @@ export function cancelZone(p: IvPlayer, zoneId: number, eventPrefix: string): vo
   const c = characterOf(p);
   if (!c) return;
   if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || c.fracRank < 8) return;
+  // Audit 12.12.2026: nur im Dienst; Legacy-ID 0 hebt nur die erste Zone der eigenen Fraktion auf (nicht fremde)
+  if (!c.duty) return notify(p, 'red', 'Sperrzone', 'Du bist nicht im Dienst!');
 
-  const idx = !zoneId ? (activeZones.length > 0 ? 0 : -1) : activeZones.findIndex((z) => z.id === zoneId);
+  const idx = !zoneId ? activeZones.findIndex((z) => z.creatorFractionID === c.fractionId) : activeZones.findIndex((z) => z.id === zoneId);
   if (idx < 0) {
     notify(p, 'red', 'Sperrzone', 'Es existiert aktuell keine Sperrzone.');
     return;
@@ -233,6 +235,13 @@ export function sendMessage(p: IvPlayer, messageType: string, eventPrefix: strin
   const c = characterOf(p);
   if (!c) return;
   if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || c.fracRank < 8) return;
+  // Audit 12.12.2026: nur im Dienst und mit demselben Abstand wie sendNotification (Ansage an alle Spieler)
+  if (!c.duty) return notify(p, 'red', 'Rundmeldung', 'Du bist nicht im Dienst!');
+  const known = ['warentransportstart', 'warentransport', 'warentransportend'].includes(messageType) || Object.prototype.hasOwnProperty.call(SCENARIOS, messageType);
+  if (!known) return;
+  const last = lastRundmeldung.get(c.characterId) ?? 0;
+  if (Date.now() - last < RUNDMELDUNG_COOLDOWN_MS) return notify(p, 'red', 'Rundmeldung', 'Bitte warte kurz vor der nächsten Rundmeldung.');
+  lastRundmeldung.set(c.characterId, Date.now());
   const fractionName = rundmeldungFractionName(c.fractionId);
   switch (messageType) {
     case 'warentransportstart':
@@ -257,6 +266,7 @@ export function resetZonesForTests(): void {
   for (const id of [...zoneAnnounceTimers.keys()]) stopZoneAnnounceTimer(id);
   activeZones.length = 0;
   nextZoneId = 1;
+  lastRundmeldung.clear();
 }
 
 /**

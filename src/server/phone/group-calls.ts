@@ -138,7 +138,7 @@ export function startGroupCall(c: Character, groupId: number): string | null {
   const g = groupById(groupId);
   if (!g?.members.has(c.characterId)) return 'Du bist nicht in dieser Gruppe.';
   if (world.eventName === 'halloween') return 'Kein Netz.';
-  if (!hasPhone(c) || c.flightMode) return 'Kein Netz.';
+  if (!hasPhone(c) || c.flightMode || c.dead) return 'Kein Netz.';
   const running = calls.get(groupId);
   if (running) {
     if (running.participants.has(c.characterId)) return null;
@@ -155,7 +155,7 @@ export function startGroupCall(c: Character, groupId: number): string | null {
   for (const id of g.members.keys()) {
     if (id === c.characterId) continue;
     const o = online(id);
-    if (!o || !hasPhone(o) || o.flightMode || busyElsewhere(o)) continue;
+    if (!o || !hasPhone(o) || o.flightMode || o.dead || busyElsewhere(o)) continue; // Audit 12.12.2026: Tote nicht anklingeln
     k.ringing.set(id, setTimeout(() => declineGroupCall(o, groupId), RING_MS));
     o.player.triggerEvent('sound_play', 'call', 20, true);
     island(id, 'ringing', groupId);
@@ -175,7 +175,7 @@ export function startGroupCall(c: Character, groupId: number): string | null {
 export function acceptGroupCall(c: Character, groupId: number): string | null {
   const k = calls.get(groupId);
   if (!k?.ringing.has(c.characterId)) return 'Dieser Anruf ist vorbei.';
-  if (!hasPhone(c) || c.flightMode) return 'Kein Netz.';
+  if (!hasPhone(c) || c.flightMode || c.dead) return 'Kein Netz.'; // Audit 12.12.2026: Tote nehmen nicht ab
   if (callOf(c)) return 'Du telefonierst gerade.';
   k.participants.add(c.characterId);
   stopRing(k, c.characterId);

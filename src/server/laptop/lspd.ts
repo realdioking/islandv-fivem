@@ -634,6 +634,7 @@ export function registerLaptopLspd(): void {
     [ID] as const,
     withChar((p, c, id) => {
       if (c.fractionId !== LSPD) return;
+      if (!c.duty) return notify(p, 'red', 'Fehler', 'Du musst im Dienst sein!'); // Audit 12.12.2026: Notrufe nur im Dienst
       if (!acceptLspdCall(p, c, id)) return;
       sendLspdServices(p, c);
       // Bestand: LaptopFIBEvent.UpdateAllFIBMembers – fib.ts hängt sich an onServiceCallsChanged
@@ -645,6 +646,7 @@ export function registerLaptopLspd(): void {
     [ID, arg.optional(arg.str(256), '')] as const,
     withChar((p, c, id) => {
       if (c.fractionId !== LSPD) return;
+      if (!c.duty) return notify(p, 'red', 'Fehler', 'Du musst im Dienst sein!'); // Audit 12.12.2026: Notrufe nur im Dienst
       if (!closeLspdCall(p, c, id, false)) return;
       // Bestand: UpdateAllFIBMembers + LaptopSpecialEvent.UpdateAllSPECIALMembers (beide über onServiceCallsChanged)
       serviceCallsChanged('lspd');

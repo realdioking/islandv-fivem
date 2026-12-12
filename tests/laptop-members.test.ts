@@ -365,6 +365,15 @@ describe('COMPANY', () => {
     expect(texts(14)).toContain('Du bist dem Unternehmen beigetreten!');
   });
 
+  it('Audit 12.12.2026: Einladung in ein inzwischen aufgelöstes Unternehmen wird nicht angenommen', async () => {
+    const I = await import('../src/server/laptop/invites');
+    I.sendCompanyInvite(outsider, 99);
+    await call('yesNo_companyInvite', 14, 99, 1);
+    expect(outsider.inBusiness).toBe(false);
+    expect(texts(14)).toContain('Das Unternehmen existiert nicht mehr!');
+    expect(executed.filter((e) => e.sql.includes('business'))).toHaveLength(0);
+  });
+
   it('Kündigen: Mitarbeiter nicht, Manager darf Mitarbeiter, nicht Besitzer/Manager, nur eigenes Unternehmen', async () => {
     await call('laptop_company_kick', 13, 120);
     expect(texts(13)).toContain('Du bist dazu nicht berechtigt!');

@@ -208,6 +208,9 @@ describe('Dispatch', () => {
     await call('laptop_fib_acceptRequest', 7, 3, '(GOV)');
     expect(SVC.serviceCalls('lspd').get(3)!.acceptedByCharacterID).toBeNull();
     await call('laptop_fib_acceptRequest', 7, 3, '');
+    expect(SVC.serviceCalls('lspd').get(3)!.acceptedByCharacterID).toBeNull(); // Audit 12.12.2026: nicht im Dienst
+    newbie.duty = true;
+    await call('laptop_fib_acceptRequest', 7, 3, '');
     expect(SVC.serviceCalls('lspd').get(3)!.acceptedByFirstName).toBe('Junior Agent New Test');
     expect(texts(4)).toContain('Junior Agent New Test hat den dispatch von Echt angenommen!');
     expect(to(1, 'laptop_fib_setServiceActive').length).toBeGreaterThan(0);

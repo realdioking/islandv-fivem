@@ -110,6 +110,11 @@ describe('Spielerdaten', () => {
 describe('Geld', () => {
   it('geben und nehmen nur mit Grund, ganzzahlig, nicht unter 0; Log mit Vorher/Nachher', async () => {
     perm.setAdminLevel(admin.player, 7);
+    // Audit 12.12.2026: nur im Admindienst
+    admin.aduty = false;
+    expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'moneyGive', { kind: 'bank', amount: 250, reason: 'Erstattung' })).toBe('Nur im Admindienst');
+    admin.aduty = true;
+    expect(S.moneyAction(admin.player, admin, admin, 'bank', 250, true, 'Selbst')).toBe('Nicht am eigenen Charakter');
     expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'moneyGive', { kind: 'bank', amount: 250, reason: '' })).toBe('Bitte einen Grund angeben');
     expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'moneyGive', { kind: 'bank', amount: 2.5, reason: 'Erstattung' })).toMatch(/Betrag/);
     expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'moneyGive', { kind: 'bank', amount: 250, reason: 'Erstattung Bug' })).toBeNull();

@@ -131,7 +131,8 @@ export function startCall(p: IvPlayer, c: Character, number: number): void {
     p.triggerEvent('sound_play', 'piepton', 20, true);
     return;
   }
-  if (active.has(c.characterId) || !hasPhone(c) || busyOther(c)) return;
+  // Audit 12.12.2026: keine stillen Abbrüche mehr (Client blieb im „Anrufen“-Zustand); Anrufer im Flugmodus/tot → kein Netz
+  if (active.has(c.characterId) || !hasPhone(c) || busyOther(c) || c.flightMode || c.dead) return busy(p, false);
 
   if (isLeitstelleCall(number) && c.fractionId >= 1 && c.fractionId <= 10) {
     const target = number === 999 ? 99 : LEITSTELLE[number] ?? -1;
@@ -140,7 +141,7 @@ export function startCall(p: IvPlayer, c: Character, number: number): void {
     );
     if (!l || l === c || active.has(l.characterId) || busyOther(l)) return busy(p, false);
     if (!hasPhone(l)) return busy(p, true);
-    if (l.flightMode) return busy(p, false);
+    if (l.flightMode || l.dead) return busy(p, false); // Audit 12.12.2026: Tote sind nicht erreichbar
     ring(c, l, contactName(l, c.phoneNumber), String(number), String(number), String(c.phoneNumber));
     return;
   }
@@ -148,7 +149,7 @@ export function startCall(p: IvPlayer, c: Character, number: number): void {
   const t = [...characters.values()].find((x) => x.phoneNumber === number);
   if (!t || t === c) return busy(p, false);
   if (active.has(t.characterId) || busyOther(t)) return busy(p, true);
-  if (!hasPhone(t) || t.flightMode) return busy(p, false);
+  if (!hasPhone(t) || t.flightMode || t.dead) return busy(p, false); // Audit 12.12.2026: Tote sind nicht erreichbar
   let shown = c.phoneNumber;
   if (c.isLeitstelle) {
     const nr = leitstelleNumber(c.fractionId);
@@ -160,6 +161,7 @@ export function startCall(p: IvPlayer, c: Character, number: number): void {
 export function acceptCall(c: Character): void {
   const call = active.get(c.characterId);
   if (!call || call.accepted || call.callee !== c) return;
+  if (c.dead) return; // Audit 12.12.2026: Tote nehmen nicht ab
   call.accepted = true;
   const { caller, callee } = call;
   callee.player.triggerEvent('smartphone_callAccepted', caller.player.id);

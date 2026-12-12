@@ -109,6 +109,7 @@ beforeEach(() => {
   S.clearServiceCalls();
   for (const c of [a, b, L]) {
     c.flightMode = false;
+    c.dead = false;
     c.duty = false;
     c.fractionId = 0;
     c.isLeitstelle = false;
@@ -159,6 +160,30 @@ describe('Kontakte', () => {
     expect(A.contactList(a).map((x) => x.name)).toEqual(['Ben', 'Zora']);
     expect(D.contactName(a, 2222)).toBe('Ben');
     expect(D.contactName(a, 9)).toBe('9');
+  });
+});
+
+describe('Audit 12.12.2026 – Kontakte/SMS', () => {
+  it('neuer Kontakt: Liste mit echter ID geht an die App', async () => {
+    rows.contacts = [{ id: 41, number: 2222, name: 'Ben', favorite: 0 }];
+    await call('smartphone_addNewContact', 1, 'Ben', 2222);
+    expect(JSON.parse(String(to(1, 'smartphone_setContacts').at(-1)!.args[0]))).toEqual([{ id: 41, name: 'Ben', number: 2222, favorite: false }]);
+  });
+  it('sendSMS mit Chat-ID 0 und Nummer legt den Chat an (wie sendNewSMS)', async () => {
+    await call('smartphone_sendSMS', 1, 0, 2222, 'Hallo');
+    expect(sqls('INSERT INTO `character_chats` ')).toHaveLength(1);
+    expect(to(1, 'Smartphone_sendInformationData')).toHaveLength(1);
+  });
+  it('gleichzeitige erste SMS legen nur einen Chat an; bestehender gelöschter Chat wird wieder eingeblendet', async () => {
+    await Promise.all([call('smartphone_sendNewSMS', 1, 2222, 'Eins'), call('smartphone_sendNewSMS', 1, 2222, 'Zwei'), call('smartphone_sendNewSMS', 2, 1111, 'Drei')]);
+    expect(sqls('INSERT INTO `character_chats` ')).toHaveLength(1);
+    const chatId = Number(to(1, 'Smartphone_sendInformationData')[0]!.args[0]);
+    await call('smartphone_deleteChat', 2, chatId);
+    expect(D.removedForOwn(D.phoneOf(b).chats.get(chatId)!)).toBe(true);
+    executed.length = 0;
+    await call('smartphone_sendNewSMS', 1, 2222, 'Wieder da');
+    expect(D.removedForOwn(D.phoneOf(b).chats.get(chatId)!)).toBe(false);
+    expect(sqls('`deletedFirst` = 0, `deletedSecond` = 0')).toHaveLength(1);
   });
 });
 
@@ -251,6 +276,39 @@ describe('Anruf per Taste J/N und Flugmodus (12.12.2026)', () => {
     IE.itemLeftPocket(b, 4);
     expect(K.callOf(a)).toBeUndefined();
     b.inv.addItem(4, 1);
+  });
+});
+
+describe('Anrufe – Audit 12.12.2026', () => {
+  it('Tote sind nicht erreichbar und nehmen nicht ab', async () => {
+    b.dead = true;
+    await call('smartphone_call', 1, 2222);
+    expect(K.callOf(a)).toBeUndefined();
+    expect(names(1)).toEqual(['sound_play', 'smartphone_noCall']);
+    b.dead = false;
+    await call('smartphone_call', 1, 2222);
+    b.dead = true;
+    await call('smartphone_callAccept', 2, 1111);
+    await call('smartphone_keyAnswer', 2, true);
+    expect(K.inCall(b)).toBe(false);
+  });
+  it('keine stillen Abbrüche: ohne Handy, im Flugmodus, schon im Anruf → smartphone_noCall', async () => {
+    a.flightMode = true;
+    await call('smartphone_call', 1, 2222);
+    expect(names(1)).toEqual(['sound_play', 'smartphone_noCall']);
+    a.flightMode = false;
+    await call('smartphone_call', 1, 2222);
+    emitted.length = 0;
+    await call('smartphone_call', 1, 3333);
+    expect(names(1)).toEqual(['sound_play', 'smartphone_noCall']);
+    expect(K.callOf(L)).toBeUndefined();
+  });
+  it('Tod (hooks.characterDied) beendet laufende Anrufe', async () => {
+    await call('smartphone_call', 1, 2222);
+    await call('smartphone_callAccept', 2, 1111);
+    const { hooks } = await import('../src/server/core/hooks');
+    await hooks.characterDied.run(b.player, 'standard');
+    expect(K.callOf(a)).toBeUndefined();
   });
 });
 

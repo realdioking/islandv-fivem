@@ -233,10 +233,29 @@ export function kickSperre(rank: number, frakInvite: Date | null, now = Date.now
   return null;
 }
 
-/** Offline-Mitglied (Bestand: erster Charakter des Accounts) */
-export async function offlineCharacter(accountId: number, columns: string): Promise<Row | undefined> {
-  const [r] = await db().query(`SELECT ${columns} FROM \`characters\` WHERE \`account_id\` = ? LIMIT 1`, [accountId]);
+/**
+ * Offline-Mitglied (Bestand: erster Charakter des Accounts).
+ * Audit 12.12.2026: mit `fractionId` nur der Charakter des Accounts in dieser Fraktion (mehrere Charaktere je Account).
+ */
+export async function offlineCharacter(accountId: number, columns: string, fractionId?: number): Promise<Row | undefined> {
+  if (fractionId === undefined) {
+    const [r] = await db().query(`SELECT ${columns} FROM \`characters\` WHERE \`account_id\` = ? LIMIT 1`, [accountId]);
+    return r;
+  }
+  const [r] = await db().query(`SELECT ${columns} FROM \`characters\` WHERE \`account_id\` = ? AND \`fractionID\` = ? LIMIT 1`, [accountId, fractionId]);
   return r;
+}
+
+/** Audit 12.12.2026: kein Charakter des Accounts in der Fraktion – online in anderer Fraktion → keine Berechtigung */
+export function notMember(p: IvPlayer, accountId: number): void {
+  if (characters.has(accountId)) notify(p, 'red', 'Berechtigung', DENIED);
+  else notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+}
+
+/** Audit 12.12.2026: Online-Charakter des Accounts nur, wenn er in dieser Fraktion ist (sonst ggf. Offline-Charakter) */
+export function onlineCharacterIn(accountId: number, fractionId: number): Character | undefined {
+  const t = characters.get(accountId);
+  return t && t.fractionId === fractionId ? t : undefined;
 }
 
 export interface KickOptions {
@@ -252,7 +271,7 @@ export interface KickOptions {
  */
 export async function kickMember(p: IvPlayer, c: Character, fractionId: number, accountId: number, opts: KickOptions): Promise<void> {
   if (c.fractionId !== fractionId) return;
-  const t = characters.get(accountId);
+  const t = onlineCharacterIn(accountId, fractionId);
   if (t) {
     if (t.fractionId !== fractionId || c.fracRank < LEAD_RANK || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
     logFractionActivity(t.characterId, false, t.fractionId);
@@ -286,8 +305,8 @@ export async function kickMember(p: IvPlayer, c: Character, fractionId: number, 
     );
     return;
   }
-  const r = await offlineCharacter(accountId, '`id`, `firstname`, `lastname`, `fractionID`, `fracRank`, `frakInvite`');
-  if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+  const r = await offlineCharacter(accountId, '`id`, `firstname`, `lastname`, `fractionID`, `fracRank`, `frakInvite`', fractionId);
+  if (!r) return notMember(p, accountId);
   const memberRank = num(r.fracRank);
   if (num(r.fractionID) !== fractionId || c.fracRank < LEAD_RANK || memberRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
   const charId = num(r.id);
@@ -309,7 +328,7 @@ export async function kickMember(p: IvPlayer, c: Character, fractionId: number, 
  * nach unten nicht unter `minRank` (Standard 1). Die Berechtigung des Ausführenden prüft der Aufrufer.
  */
 export async function changeMemberRank(p: IvPlayer, c: Character, fractionId: number, accountId: number, delta: 1 | -1, minRank = 1): Promise<void> {
-  const t = characters.get(accountId);
+  const t = onlineCharacterIn(accountId, fractionId);
   let rank: number;
   let characterId: number;
   let name: string;
@@ -318,8 +337,8 @@ export async function changeMemberRank(p: IvPlayer, c: Character, fractionId: nu
     ({ fracRank: rank, characterId } = t);
     name = fullName(t);
   } else {
-    const r = await offlineCharacter(accountId, '`id`, `fracRank`, `firstname`, `lastname`, `fractionID`');
-    if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+    const r = await offlineCharacter(accountId, '`id`, `fracRank`, `firstname`, `lastname`, `fractionID`', fractionId);
+    if (!r) return notMember(p, accountId);
     if (num(r.fractionID) !== fractionId) return notify(p, 'red', 'Berechtigung', DENIED);
     rank = num(r.fracRank);
     characterId = num(r.id);

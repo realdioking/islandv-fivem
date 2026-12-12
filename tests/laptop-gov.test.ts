@@ -233,6 +233,16 @@ describe('Verwaltung', () => {
     expect(texts(1).filter((t) => t === 'Du bist dazu nicht berechtigt!')).toHaveLength(2);
   });
 
+  it('Audit 12.12.2026: mehrere Charaktere je Account – online in anderer Fraktion, GOV-Charakter offline wird gekündigt', async () => {
+    respond = (sql, params) =>
+      sql.includes('`account_id` = ? AND `fractionID` = ?') && params[1] === 6 ? [{ id: 4400, firstname: 'Zweit', lastname: 'Char', fractionID: 6, fracRank: 2, frakInvite: null }] : [];
+    await call('laptop_GOVERMENT_kick', 1, cop.accountId);
+    expect(cop.fractionId).toBe(2);
+    const e = executed.find((x) => x.sql.includes('`fractionID` = NULL'))!;
+    expect(e.params).toEqual([4400, 6]);
+    expect(texts(1)).toContain('Du hast Zweit Char gekündigt!');
+  });
+
   it('kick online: Reset im Speicher und in der DB, Frak-Sperre 7 Tage bei < 7 Tagen Mitgliedschaft', async () => {
     Object.assign(mem, { gtf: true, secrservchief: true, secrservcn: 'Eagle', frakInvite: new Date(Date.now() - 2 * 86_400_000) });
     await call('laptop_GOVERMENT_kick', 2, mem.accountId);
@@ -263,7 +273,8 @@ describe('Verwaltung', () => {
     expect(texts(3)).toContain('Du bist dazu nicht berechtigt!');
     await call('laptop_GOVERMENT_uprank', 1, chief.accountId);
     expect(chief.fracRank).toBe(6);
-    expect(executed.at(-1)).toEqual({ sql: 'UPDATE `characters` SET `fracRank` = ? WHERE `id` = ?', params: [6, 800] });
+    // Audit 12.12.2026: gemeinsame Rangänderung (staff.ts) mit Fraktionsbedingung
+    expect(executed.at(-1)).toEqual({ sql: 'UPDATE `characters` SET `fracRank` = ? WHERE `id` = ? AND `fractionID` = ?', params: [6, 800, 6] });
     lead.fracRank = 11;
     await call('laptop_GOVERMENT_uprank', 1, lead.accountId); // 11 + 1 >= 12
     expect(lead.fracRank).toBe(11);
@@ -345,6 +356,9 @@ describe('Notrufe', () => {
     await call('laptop_GOVERMENT_acceptRequest', 7, 5);
     expect(SVC.serviceCalls('gov').get(5)!.acceptedByCharacterID).toBeNull();
     mem.specialduty = true;
+    await call('laptop_GOVERMENT_acceptRequest', 3, 5);
+    expect(SVC.serviceCalls('gov').get(5)!.acceptedByCharacterID).toBeNull(); // Audit 12.12.2026: nicht im Dienst
+    mem.duty = true;
     await call('laptop_GOVERMENT_acceptRequest', 3, 5);
     expect(SVC.serviceCalls('gov').get(5)).toMatchObject({ acceptedByCharacterID: 300, acceptedByFirstName: 'Secret Service Beamter', acceptedByLastName: '' });
     expect(texts(1)).toContain('Secret Service Beamter hat den dispatch von Opfer angenommen!');

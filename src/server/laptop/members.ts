@@ -24,12 +24,13 @@ interface Member {
   online?: Character;
 }
 
-async function memberByAccount(accountId: number): Promise<Member | null> {
+/** Audit 12.12.2026: mehrere Charaktere je Account – online nur bei passender Fraktion, offline mit Fraktionsbedingung */
+async function memberByAccount(accountId: number, fractionId: number): Promise<Member | null> {
   const online = characters.get(accountId);
-  if (online) return { characterId: online.characterId, accountId, name: `${online.firstname} ${online.lastname}`, fractionId: online.fractionId, fracRank: online.fracRank, online };
+  if (online && online.fractionId === fractionId) return { characterId: online.characterId, accountId, name: `${online.firstname} ${online.lastname}`, fractionId: online.fractionId, fracRank: online.fracRank, online };
   const [r] = await db().query<{ id: number; firstname: string; lastname: string; fractionID: number; fracRank: number }>(
-    'SELECT `id`, `firstname`, `lastname`, `fractionID`, `fracRank` FROM `characters` WHERE `account_id` = ? LIMIT 1',
-    [accountId],
+    'SELECT `id`, `firstname`, `lastname`, `fractionID`, `fracRank` FROM `characters` WHERE `account_id` = ? AND `fractionID` = ? LIMIT 1',
+    [accountId, fractionId],
   );
   if (!r) return null;
   return { characterId: Number(r.id), accountId, name: `${r.firstname ?? ''} ${r.lastname ?? ''}`.trim(), fractionId: Number(r.fractionID), fracRank: Number(r.fracRank) };
@@ -54,7 +55,7 @@ export interface MemberWindowData {
 /** Liefert Fehlertext oder das Mitglied, wenn der Leiter es bearbeiten darf */
 async function editableMember(c: Character, accountId: number): Promise<Member | string> {
   if (!isLeader(c)) return 'Nur die Leitung (ab Rang 10) kann Rechte vergeben';
-  const m = await memberByAccount(accountId);
+  const m = await memberByAccount(accountId, c.fractionId);
   if (!m || m.fractionId !== c.fractionId) return 'Kein Mitglied deiner Fraktion';
   return m;
 }

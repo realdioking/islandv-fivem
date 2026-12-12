@@ -101,6 +101,13 @@ async function hasJailtimeCrime(characterId: number): Promise<boolean> {
   return toNumber(r?.count) > 0;
 }
 
+/** Audit 12.12.2026: Mail ohne Buchung als erledigt markieren (Akteneintrag existiert nicht mehr) */
+async function closeOrphanFine(p: IvPlayer, c: Character, emailId: number): Promise<void> {
+  await db().execute('UPDATE `character_emails` SET `paid` = 1 WHERE `id` = ? AND `character_id` = ?', [emailId, c.characterId]);
+  notify(p, 'yellow', 'E-Mail', 'Der zugehörige Akteneintrag existiert nicht mehr (z.B. nach Inhaftierung) – das Bußgeld entfällt.');
+  await sendInbox(p, c);
+}
+
 export async function payFine(p: IvPlayer, c: Character, emailId: number): Promise<void> {
   const [row] = await db().query(
     'SELECT `fine`, `paid`, `crime_category`, `crime_paragraph` FROM `character_emails` WHERE `id` = ? AND `character_id` = ?',
@@ -122,6 +129,25 @@ export async function payFine(p: IvPlayer, c: Character, emailId: number): Promi
   // Bestand: stiller Abbruch (die Meldung war auskommentiert)
   if (await hasJailtimeCrime(c.characterId)) return;
 
+  const category = row.crime_category;
+  const paragraph = row.crime_paragraph;
+  const match =
+    category !== null && category !== undefined && paragraph !== null && paragraph !== undefined
+      ? { category: Math.trunc(toNumber(category)), paragraph: Math.trunc(toNumber(paragraph)) }
+      : undefined;
+  // Audit 12.12.2026: Akteneintrag schon archiviert (Inhaftierung/Löschung) → Mail erledigt, keine Buchung
+  if (match) {
+    const [cnt] = await db().query('SELECT COUNT(*) AS `count` FROM `character_crime` WHERE `character_id` = ? AND `category` = ? AND `paragraph` = ?', [
+      c.characterId,
+      match.category,
+      match.paragraph,
+    ]);
+    if (toNumber(cnt?.count) <= 0) {
+      await closeOrphanFine(p, c, emailId);
+      return;
+    }
+  }
+
   if (c.moneyBank < fine) {
     notify(p, 'red', 'E-Mail', 'Du hast nicht genug Geld auf deinem Bankkonto! Benötigt: $' + formatN2(fine));
     return;
@@ -142,11 +168,16 @@ export async function payFine(p: IvPlayer, c: Character, emailId: number): Promi
   c.bankTransaction('Bußgeld bezahlt', -fine);
   await db().execute('UPDATE `characters` SET `moneyBank` = ? WHERE `id` = ?', [Math.round(c.moneyBank * 10000) / 10000, c.characterId]);
 
-  const category = row.crime_category;
-  const paragraph = row.crime_paragraph;
-  if (category !== null && category !== undefined && paragraph !== null && paragraph !== undefined) {
+  if (match) {
     // 12.12.2026: vorher ins Aktenarchiv
-    await archiveCrimes(c.characterId, 'Bußgeld bezahlt', `${c.firstname} ${c.lastname}`, { category: Math.trunc(toNumber(category)), paragraph: Math.trunc(toNumber(paragraph)) }, true);
+    const archived = await archiveCrimes(c.characterId, 'Bußgeld bezahlt', `${c.firstname} ${c.lastname}`, match, true);
+    if (archived === 0) {
+      // Audit 12.12.2026: Eintrag inzwischen weg (Wettlauf mit Inhaftierung) → Betrag erstatten
+      c.bankTransaction('Bußgeld erstattet', fine);
+      await db().execute('UPDATE `characters` SET `moneyBank` = ? WHERE `id` = ?', [Math.round(c.moneyBank * 10000) / 10000, c.characterId]);
+      await closeOrphanFine(p, c, emailId);
+      return;
+    }
   }
 
   notify(p, 'green', 'E-Mail', 'Bußgeld in Höhe von $' + formatN2(fine) + ' wurde erfolgreich bezahlt! Das Crime wurde aus Ihrer Akte entfernt.');
