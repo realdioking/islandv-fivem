@@ -1,5 +1,6 @@
 import type { Migration } from '../core/migrations';
 import { ident } from '../core/migrations';
+import { v028 } from './v028-catalog';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -798,4 +799,4 @@ const v027: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022, v023, v024, v025, v026, v027];
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022, v023, v024, v025, v026, v027, v028];

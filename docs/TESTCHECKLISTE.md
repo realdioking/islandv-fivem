@@ -19,6 +19,7 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] Backup alle 4 Stunden im Ordner `Backups`; nach 14 Tagen werden alte Backups ausgedünnt
 - [ ] Startlog: „Backup vor Datenänderung: …_vor-migration.sql“ und Migration V019 angewendet; Datei liegt im Backup-Ordner
 - [ ] Nach dem nächsten Start: Migration V027 (`log_license_ban`) angewendet
+- [ ] Startlog V028: „13316 Kleidungsstücke angelegt“, „27480 Kategoriezuordnungen“, „165 Fahrzeugmodelle angelegt“, danach „Kategorieware (27480)“ beim Laden der Kleidungsläden
 
 ### Testserver-Schnellmodus
 - [ ] Mit `islandv_testserver true` + `islandv_quicktest true`: Startlog zeigt „TESTSERVER-SCHNELLMODUS AKTIV“ und die Liste
@@ -156,6 +157,15 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 - [ ] Profil-App zeigt „Farming-Skill“ (z. B. „Orange – Stufe 1 (25 / 2.000 Ernten)“); nach 2.000 Ernten Stufe 2; bleibt nach Relog
 - [ ] Mit Skill Orange woanders farmen → Profil zeigt neue Farm, Orange auf Stufenanfang zurück
 - [ ] Dreck sammeln: kein Skill-Fortschritt, kein Skill-Bonus
+
+### Kleidungsläden (Kategorien)
+- [ ] Karte: Blips heißen „Ponsonbys“, „Binco“, „Suburban“, „Discount Store“, „Maskenladen“, „Hutladen“, „Juwelier“; Binco in Textile City und Vespucci
+- [ ] Zwei Läden derselben Kategorie (z. B. Suburban Hawick und Del Perro): gleiches Angebot, gleiche Preise; Binco teurer als Discount Store
+- [ ] Maskenladen nur Masken, Hutladen nur Hüte, Juwelier Brillen/Ohrringe/Uhren/Armbänder/Ketten; in jedem Laden die Kategorie „Körper“
+- [ ] Als Mann und als Frau je ein neues Teil kaufen (Vorschau passt, Kauf über Zahlungsfenster, danach in der Umkleide anziehbar)
+- [ ] Stichprobe neue Teile: Name verständlich, Teil sieht wie Alltagskleidung aus (keine Uniform/kein Kostüm); Auffälliges notieren
+- [ ] Bademoden-, Casino- und Event-Läden verkaufen weiter ihr eigenes Angebot
+- [ ] Neues Fahrzeug spawnen (z. B. `/veh omnisegt`, `/veh manchez3`, `/veh trailers5`): richtige Art (Auto, Motorrad, Anhänger), Elektro tankt an der Ladesäule
 
 ### Jobs und Dienste
 - [ ] Rathaus: Job annehmen, Job kündigen während der Arbeit (Fahrzeug weg, Checkpoint weg)

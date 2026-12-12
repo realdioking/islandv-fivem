@@ -251,3 +251,33 @@ describe('Tattoostudio', () => {
     expect(S.previewTattoo(a.player, 3_000_000_000, 12)).toBe(true);
   });
 });
+
+describe('Kleidungsladen-Kategorien (V028)', () => {
+  it('Läden einer Kategorie verkaufen dieselbe Ware zum Kategoriepreis, dazu alle Körper; Läden ohne Kategorie wie bisher', async () => {
+    const item = (id: number, component: number, gender: number, price: number, accessoire = 0) => ({ id, clothName: `Teil ${id}`, component, drawable: id, texture: 0, price, gender, accessoire });
+    const q: Queryable = {
+      async query<T extends Row = Row>(sql: string): Promise<T[]> {
+        if (sql.includes('FROM `clothgoods`')) return [{ clothShopID: -1, ...item(1, 3, 0, 1) }, { clothShopID: -1, ...item(2, 8, 0, 30) }, { clothShopID: 20, ...item(3, 4, 0, 35) }, { clothShopID: 8, ...item(9, 11, 0, 77) }] as unknown as T[];
+        if (sql.includes('FROM `clothshop_category_goods`')) return [{ category: 'binco', ...item(4, 11, 2, 65) }, { category: 'mask', ...item(5, 1, 2, 300) }, { category: 'unbekannt', ...item(6, 11, 0, 1) }] as unknown as T[];
+        if (sql.includes('FROM `clothshop`')) {
+          return [
+            { id: 8, x: 0, y: 0, z: 0, name: 'Binco 1', distance: 7, category: 'binco' },
+            { id: 10, x: 0, y: 0, z: 0, name: 'Binco 2', distance: 7, category: 'binco' },
+            { id: 17, x: 0, y: 0, z: 0, name: 'Masken Shop', distance: 7, category: 'mask' },
+            { id: 20, x: 0, y: 0, z: 0, name: 'Bademoden Shop', distance: 7, category: null },
+          ] as unknown as T[];
+        }
+        return [];
+      },
+      execute: fakeDb.execute,
+    };
+    await C.loadClothes(q, false);
+    const ids = (id: number) => C.clothShopById(id)!.male.map((c) => [c.id, c.price]);
+    expect(ids(8)).toEqual([[4, 65], [1, 1]]);
+    expect(ids(10)).toEqual(ids(8));
+    expect(ids(17)).toEqual([[5, 300], [1, 1]]);
+    expect(C.clothShopById(8)!.female.map((c) => c.id)).toEqual([4]);
+    expect(ids(20)).toEqual([[3, 35], [1, 1], [2, 30]]);
+    expect(C.clothShopById(8)!.category).toBe('binco');
+  });
+});

@@ -3,6 +3,12 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 12.12.2026 – Kleidungsläden mit Kategorien, neue Kleidung und Fahrzeuge
+- Kleidungsläden gibt es jetzt in vier Kategorien: **Ponsonbys** (hochwertig), **Binco** (günstig), **Suburban** (Streetwear) und **Discount Store** (sehr günstig). Alle Läden einer Kategorie haben dasselbe Angebot. Die bisherigen Discount Stores in Textile City und Vespucci sind jetzt Binco.
+- Maskenladen verkauft nur Masken, Hutladen nur Hüte, der Juwelier alle Accessoires (Brillen, Ketten, Uhren, Ohrringe, Armbänder). Körper (Arme/Handschuhe) gibt es in jedem Laden.
+- Rund 13.300 neue Kleidungsstücke aus GTA für Männer und Frauen – nur Alltagskleidung, keine Uniformen, Einsatzausrüstung oder Kostüme.
+- 165 neue Fahrzeugmodelle (bis zum aktuellen GTA-Update) mit passenden Werten für Typ, Kraftstoff, Tank und Kofferraum. Einsatz-, Militär- und bewaffnete Fahrzeuge, Züge und Anhänger sind nicht kaufbar; neue Flugzeuge sind wie die bisherigen deaktiviert.
+
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
 - Login: Der Kontoname wird beim Verbinden über deine Discord-ID vorbelegt.
 - Farming von Punkt zu Punkt statt Dauerernte mit Fortschrittsbalken; Blipfarbe passend zum Produkt; illegale Orte ohne Blip; Dreck ohne Skill; Hinweis beim Betreten eines Feldes.

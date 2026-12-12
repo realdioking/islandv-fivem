@@ -11,13 +11,13 @@ const BIKES = new Set(
     'akuma avarus bagger bati bati2 bf400 carbonrs chimera cliffhanger daemon daemon2 deathbike deathbike2 deathbike3 defiler diablous diablous2 ' +
     'double enduro esskey faggio faggio2 faggio3 fcr fcr2 gargoyle hakuchou hakuchou2 hexer innovation lectro manchez manchez2 nemesis nightblade ' +
     'oppressor oppressor2 pcj policeb ratbike reever rrocket ruffian sanchez sanchez2 sanctus shinobi shotaro sovereign stryder thrust vader ' +
-    'vindicator vortex wolfsbane zombiea zombieb powersurge pizzaboy ' +
+    'vindicator vortex wolfsbane zombiea zombieb powersurge pizzaboy manchez3 policeb2 ' +
     // Fahrräder
     'bmx cruiser fixter scorcher tribike tribike2 tribike3 inductor inductor2'
   ).split(' '),
 );
-const TRAINS = new Set('freight freightcar freightcar2 freightcont1 freightcont2 freightgrain metrotrain tankercar'.split(' '));
-const TRAILERS = new Set('trailersmall2 trailers trailers2 trailers3 trailers4 trailerlogs trailerlarge tanker tanker2 boattrailer tvtrailer armytanker armytrailer armytrailer2 baletrailer docktrailer graintrailer proptrailer raketrailer tr2 tr3 tr4 trflat trailersmall'.split(' '));
+const TRAINS = new Set('freight freightcar freightcar2 freightcont1 freightcont2 freightgrain metrotrain tankercar freight2 freightcar3'.split(' '));
+const TRAILERS = new Set('trailersmall2 trailers trailers2 trailers3 trailers4 trailerlogs trailerlarge tanker tanker2 boattrailer tvtrailer armytanker armytrailer armytrailer2 baletrailer docktrailer graintrailer proptrailer raketrailer tr2 tr3 tr4 trflat trailersmall boattrailer2 boattrailer3 trailers5 tvtrailer2'.split(' '));
 const SUBMARINES = new Set('submersible submersible2 kosatka avisa'.split(' '));
 
 export function spawnType(modelName: string, vehicleType: number): SpawnType {

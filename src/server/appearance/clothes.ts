@@ -42,6 +42,24 @@ export interface Cloth {
   price: number;
   accessoire: boolean;
 }
+/**
+ * Ladenkategorien (Betreiberwunsch 12.12.2026, Migration V028): alle Läden einer Kategorie verkaufen dieselbe Ware aus
+ * `clothshop_category_goods` (mit eigenem Preis je Kategorie). Läden ohne Kategorie (Bademoden, Casino, Event-Läden)
+ * verkaufen wie bisher ihre eigene Ware aus `clothgoods`. Körper (Komponente 3) aus der allgemeinen Ware (-1) gibt es
+ * in jedem Laden.
+ */
+export const CLOTH_SHOP_CATEGORIES = {
+  ponsonbys: 'Ponsonbys',
+  binco: 'Binco',
+  suburban: 'Suburban',
+  discount: 'Discount Store',
+  mask: 'Maskenladen',
+  hat: 'Hutladen',
+  jewelry: 'Juwelier',
+} as const;
+export type ClothShopCategory = keyof typeof CLOTH_SHOP_CATEGORIES;
+export const isClothShopCategory = (v: unknown): v is ClothShopCategory => typeof v === 'string' && Object.hasOwn(CLOTH_SHOP_CATEGORIES, v);
+
 export interface ClothShop {
   id: number;
   x: number;
@@ -51,6 +69,8 @@ export interface ClothShop {
   distance: number;
   male: Cloth[];
   female: Cloth[];
+  /** null/fehlend = eigene Ware aus clothgoods */
+  category?: ClothShopCategory | null;
 }
 export interface ClothChange {
   id: number;
@@ -121,13 +141,30 @@ export async function loadClothes(q: Queryable, spawn = true): Promise<void> {
   );
   const byShop = new Map<number, Row[]>();
   for (const r of goods) byShop.set(n(r.clothShopID), [...(byShop.get(n(r.clothShopID)) ?? []), r]);
+  // V028: Ware je Kategorie, Preis aus der Kategorie
+  const byCategory = new Map<ClothShopCategory, Row[]>();
+  let categoryGoods = 0;
+  for (const r of await q.query(
+    'SELECT c.`category`, i.`id`, i.`clothName`, i.`component`, i.`drawable`, i.`texture`, c.`price`, i.`gender`, i.`accessoire` FROM `clothshop_category_goods` c INNER JOIN `clothitem` i ON c.`clothItemID` = i.`id` ORDER BY i.`component`, i.`drawable`, i.`texture`, i.`id`',
+  )) {
+    if (!isClothShopCategory(r.category)) continue;
+    const list = byCategory.get(r.category) ?? [];
+    list.push(r);
+    byCategory.set(r.category, list);
+    categoryGoods++;
+  }
+  const bodies = (byShop.get(-1) ?? []).filter((g) => n(g.component) === 3 && !b(g.accessoire));
   for (const r of await q.query('SELECT * FROM `clothshop`')) {
     const id = n(r.id);
-    if (spawn && !b(r.invisible)) addBlip(73, { x: n(r.x), y: n(r.y), z: n(r.z) }, 1.0, 4, String(r.name ?? ''), 255, true, 'style');
+    const category = isClothShopCategory(r.category) ? r.category : null;
+    const blipName = category ? CLOTH_SHOP_CATEGORIES[category] : String(r.name ?? '');
+    if (spawn && !b(r.invisible)) addBlip(73, { x: n(r.x), y: n(r.y), z: n(r.z) }, 1.0, 4, blipName, 255, true, 'style');
     if (b(r.disabled)) continue;
-    const shop: ClothShop = { id, x: n(r.x), y: n(r.y), z: n(r.z), name: String(r.name ?? ''), distance: n(r.distance), male: [], female: [] };
-    // Bestand: Reihenfolge der Abfrage „clothShopID = id OR = -1“ – hier eigene Teile vor den allgemeinen
-    for (const g of [...(byShop.get(id) ?? []), ...(byShop.get(-1) ?? [])]) {
+    const shop: ClothShop = { id, x: n(r.x), y: n(r.y), z: n(r.z), name: String(r.name ?? ''), distance: n(r.distance), male: [], female: [], category };
+    // Bestand: Reihenfolge der Abfrage „clothShopID = id OR = -1“ – hier eigene Teile vor den allgemeinen.
+    // Mit Kategorie: Ware der Kategorie, dazu alle Körper aus der allgemeinen Ware.
+    const list = category ? [...(byCategory.get(category) ?? []), ...bodies] : [...(byShop.get(id) ?? []), ...(byShop.get(-1) ?? [])];
+    for (const g of list) {
       const gender = n(g.gender);
       if (gender === 0 || gender === 2) shop.male.push(toCloth(g));
       if (gender === 1 || gender === 2) shop.female.push(toCloth(g));
@@ -135,7 +172,7 @@ export async function loadClothes(q: Queryable, spawn = true): Promise<void> {
     shops.set(id, shop);
   }
   changes = (await q.query('SELECT * FROM `cloth_change`')).map((r) => ({ id: n(r.id), x: n(r.x), y: n(r.y), z: n(r.z), name: String(r.Name ?? r.name ?? ''), distance: n(r.distance), fracId: n(r.fracID) }));
-  log.info(`Kleidungsläden (${shops.size}), Kleidungsstücke (${goods.length}), Umkleiden (${changes.length}) geladen`);
+  log.info(`Kleidungsläden (${shops.size}), Kleidungsstücke (${goods.length}), Kategorieware (${categoryGoods}), Umkleiden (${changes.length}) geladen`);
 }
 
 const listFor = (s: ClothShop, c: Character) => (c.gender ? s.male : s.female);

@@ -76,6 +76,7 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="1i4xg5z"><input type="checkbox"><span class="box"></span><span class="txt">Backup alle 4 Stunden im Ordner <code>Backups</code>; nach 14 Tagen werden alte Backups ausgedünnt</span></label>
 <label class="item" data-id="1s6dtdf"><input type="checkbox"><span class="box"></span><span class="txt">Startlog: „Backup vor Datenänderung: …_vor-migration.sql“ und Migration V019 angewendet; Datei liegt im Backup-Ordner</span></label>
 <label class="item" data-id="1fjj306"><input type="checkbox"><span class="box"></span><span class="txt">Nach dem nächsten Start: Migration V027 (<code>log_license_ban</code>) angewendet</span></label>
+<label class="item" data-id="joa3ue"><input type="checkbox"><span class="box"></span><span class="txt">Startlog V028: „13316 Kleidungsstücke angelegt“, „27480 Kategoriezuordnungen“, „165 Fahrzeugmodelle angelegt“, danach „Kategorieware (27480)“ beim Laden der Kleidungsläden</span></label>
 </div>
 <div class="group"><h3>Testserver-Schnellmodus</h3>
 <label class="item" data-id="7gdsbj"><input type="checkbox"><span class="box"></span><span class="txt">Mit <code>islandv_testserver true</code> + <code>islandv_quicktest true</code>: Startlog zeigt „TESTSERVER-SCHNELLMODUS AKTIV“ und die Liste</span></label>
@@ -213,6 +214,15 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="l1xrsn"><input type="checkbox"><span class="box"></span><span class="txt">Profil-App zeigt „Farming-Skill“ (z. B. „Orange – Stufe 1 (25 / 2.000 Ernten)“); nach 2.000 Ernten Stufe 2; bleibt nach Relog</span></label>
 <label class="item" data-id="2qtvy9"><input type="checkbox"><span class="box"></span><span class="txt">Mit Skill Orange woanders farmen → Profil zeigt neue Farm, Orange auf Stufenanfang zurück</span></label>
 <label class="item" data-id="1ca5jvi"><input type="checkbox"><span class="box"></span><span class="txt">Dreck sammeln: kein Skill-Fortschritt, kein Skill-Bonus</span></label>
+</div>
+<div class="group"><h3>Kleidungsläden (Kategorien)</h3>
+<label class="item" data-id="15270ap"><input type="checkbox"><span class="box"></span><span class="txt">Karte: Blips heißen „Ponsonbys“, „Binco“, „Suburban“, „Discount Store“, „Maskenladen“, „Hutladen“, „Juwelier“; Binco in Textile City und Vespucci</span></label>
+<label class="item" data-id="1ay0fau"><input type="checkbox"><span class="box"></span><span class="txt">Zwei Läden derselben Kategorie (z. B. Suburban Hawick und Del Perro): gleiches Angebot, gleiche Preise; Binco teurer als Discount Store</span></label>
+<label class="item" data-id="1tt9z72"><input type="checkbox"><span class="box"></span><span class="txt">Maskenladen nur Masken, Hutladen nur Hüte, Juwelier Brillen/Ohrringe/Uhren/Armbänder/Ketten; in jedem Laden die Kategorie „Körper“</span></label>
+<label class="item" data-id="g0jpje"><input type="checkbox"><span class="box"></span><span class="txt">Als Mann und als Frau je ein neues Teil kaufen (Vorschau passt, Kauf über Zahlungsfenster, danach in der Umkleide anziehbar)</span></label>
+<label class="item" data-id="1lisb03"><input type="checkbox"><span class="box"></span><span class="txt">Stichprobe neue Teile: Name verständlich, Teil sieht wie Alltagskleidung aus (keine Uniform/kein Kostüm); Auffälliges notieren</span></label>
+<label class="item" data-id="qm7fq2"><input type="checkbox"><span class="box"></span><span class="txt">Bademoden-, Casino- und Event-Läden verkaufen weiter ihr eigenes Angebot</span></label>
+<label class="item" data-id="8spxma"><input type="checkbox"><span class="box"></span><span class="txt">Neues Fahrzeug spawnen (z. B. <code>/veh omnisegt</code>, <code>/veh manchez3</code>, <code>/veh trailers5</code>): richtige Art (Auto, Motorrad, Anhänger), Elektro tankt an der Ladesäule</span></label>
 </div>
 <div class="group"><h3>Jobs und Dienste</h3>
 <label class="item" data-id="12mgnrm"><input type="checkbox"><span class="box"></span><span class="txt">Rathaus: Job annehmen, Job kündigen während der Arbeit (Fahrzeug weg, Checkpoint weg)</span></label>
