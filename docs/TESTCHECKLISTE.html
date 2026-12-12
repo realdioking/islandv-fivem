@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IslandV – Testcheckliste (ingame)</title>
+<!-- Erzeugt von scripts/gen-testcheckliste.mjs aus docs/TESTCHECKLISTE.md – nicht von Hand ändern. -->
+<style>
+:root { --bg: #0b0f1a; --card: #141a2a; --line: #232c42; --txt: #e8ecf5; --mut: #8f9ab3; --acc: #4f8cff; --ok: #22c55e; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--txt); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { position: sticky; top: 0; z-index: 5; background: rgba(11,15,26,.94); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); padding: 12px 16px; }
+h1 { margin: 0 0 8px; font-size: 19px; }
+.total { display: flex; align-items: center; gap: 10px; color: var(--mut); font-size: 13px; }
+.total .bar { flex: 1; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+button, .tools label { background: var(--card); color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+button:hover { border-color: var(--acc); }
+.tools input[type=search] { flex: 1; min-width: 160px; background: var(--card); color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; }
+main { max-width: 980px; margin: 0 auto; padding: 14px 16px 60px; }
+.intro { color: var(--mut); font-size: 13px; }
+.intro p { margin: 4px 0; }
+code { background: #1d2538; border-radius: 4px; padding: 0 4px; font-size: .92em; }
+.sec { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 12px 0; overflow: hidden; }
+summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; font-weight: 650; font-size: 16px; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "▸"; color: var(--mut); transition: transform .15s; }
+details[open] > summary::before { transform: rotate(90deg); }
+.st { flex: 1; }
+.cnt { color: var(--mut); font-weight: 500; font-size: 13px; white-space: nowrap; }
+.bar { width: 110px; height: 6px; background: #232c42; border-radius: 3px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .2s; }
+.sec.complete .bar i, .total.complete .bar i { background: var(--ok); }
+.group { padding: 2px 14px 10px; }
+h3 { margin: 10px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--acc); }
+.item { display: flex; gap: 10px; align-items: flex-start; padding: 7px 6px; border-radius: 8px; cursor: pointer; }
+.item:hover { background: rgba(79,140,255,.08); }
+.item input { position: absolute; opacity: 0; pointer-events: none; }
+.box { flex: 0 0 20px; height: 20px; margin-top: 1px; border: 2px solid #3a4560; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+.item input:checked + .box { background: var(--ok); border-color: var(--ok); }
+.item input:checked + .box::after { content: "✓"; color: #08120b; font-weight: 800; font-size: 14px; }
+.item input:checked ~ .txt { color: var(--mut); text-decoration: line-through; text-decoration-color: rgba(143,154,179,.5); }
+.item.fixed { cursor: default; }
+body.open-only .item.on, body.open-only .item.fixed { display: none; }
+.item.hide { display: none; }
+.toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ok); color: #08120b; padding: 8px 14px; border-radius: 8px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+<h1>IslandV – Testcheckliste (ingame)</h1>
+<div class="total"><span id="total"></span><span class="bar"><i id="totalBar"></i></span></div>
+<div class="tools">
+<input type="search" id="q" placeholder="Suchen …">
+<label><input type="checkbox" id="openOnly"> nur offene</label>
+<button id="copy">Erledigte kopieren</button>
+<button id="fold">Alle zuklappen</button>
+<button id="reset">Zurücksetzen</button>
+</div>
+</header>
+<main>
+<div class="intro"><p>Alles, was im Code fertig und automatisch getestet ist, aber <b>noch nicht im Spiel</b> geprüft wurde.</p>
+<p><b>Zum Abhaken:</b> <code>docs/TESTCHECKLISTE.html</code> im Browser öffnen. Kästchen anklicken, der Stand bleibt im Browser gespeichert. Mit „Erledigte kopieren“ kannst du mir die getesteten Punkte schicken; ich übernehme sie dann hier.</p>
+<p>Die HTML-Datei wird aus dieser Datei erzeugt: <code>node scripts/gen-testcheckliste.mjs</code> (läuft auch bei <code>npm run verify</code>).</p>
+<p>Neue Funktionen kommen in den passenden Bereich. Ingame bestätigte Punkte wandern nach „Bereits ingame getestet“.</p></div>
+<details class="sec" open data-sec="0"><summary><span class="st">1. Start, Konto, Betrieb</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group"><h3>Verbinden und Login</h3>
+<label class="item" data-id="1toiks7"><input type="checkbox"><span class="box"></span><span class="txt">Ladebildschirm beim Verbinden (Insel bei Nacht), Prozent und Sonne steigen, Tipps wechseln; danach erscheint der Login</span></label>
+<label class="item" data-id="ihhne"><input type="checkbox"><span class="box"></span><span class="txt">Erster Login eines Altkontos: Passwort funktioniert, danach weiter mit demselben Passwort</span></label>
+<label class="item" data-id="zt61w9"><input type="checkbox"><span class="box"></span><span class="txt">Hoher Ping: Meldung „Deine Verbindung ist gerade zu langsam“ statt stillem Abbruch</span></label>
+</div>
+<div class="group"><h3>Betrieb und Datenbank</h3>
+<label class="item" data-id="1i4xg5z"><input type="checkbox"><span class="box"></span><span class="txt">Backup alle 4 Stunden im Ordner <code>Backups</code>; nach 14 Tagen werden alte Backups ausgedünnt</span></label>
+<label class="item" data-id="1s6dtdf"><input type="checkbox"><span class="box"></span><span class="txt">Startlog: „Backup vor Datenänderung: …_vor-migration.sql“ und Migration V019 angewendet; Datei liegt im Backup-Ordner</span></label>
+<label class="item" data-id="1fjj306"><input type="checkbox"><span class="box"></span><span class="txt">Nach dem nächsten Start: Migration V027 (<code>log_license_ban</code>) angewendet</span></label>
+</div>
+<div class="group"><h3>Testserver-Schnellmodus</h3>
+<label class="item" data-id="7gdsbj"><input type="checkbox"><span class="box"></span><span class="txt">Mit <code>islandv_testserver true</code> + <code>islandv_quicktest true</code>: Startlog zeigt „TESTSERVER-SCHNELLMODUS AKTIV“ und die Liste</span></label>
+<label class="item" data-id="1orscqx"><input type="checkbox"><span class="box"></span><span class="txt">Ladenraub allein möglich, Gangwar ohne Gegner, Weed nach ~4 min fertig, Payday nach 2 min, Tod → Krankenhaus nach 90 s</span></label>
+<label class="item" data-id="1xk0fau"><input type="checkbox"><span class="box"></span><span class="txt">Ohne <code>islandv_quicktest</code>: alles wie vorher (Stichprobe Gangwar-Cooldown 180 min)</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="1"><summary><span class="st">2. Oberfläche und Steuerung</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group"><h3>Design Neu/Alt</h3>
+<label class="item" data-id="1xp2v21"><input type="checkbox"><span class="box"></span><span class="txt">Handy → Einstellungen → Design: Neu/Alt/Standard schaltet sofort um; nach Relog bleibt die Wahl</span></label>
+<label class="item" data-id="1l4u0ta"><input type="checkbox"><span class="box"></span><span class="txt"><code>/design neu|alt|standard</code> mit Rückmeldung</span></label>
+<label class="item" data-id="1r0vy32"><input type="checkbox"><span class="box"></span><span class="txt">Server-Standard im Einstellungs-Panel ändern: Spieler mit „Standard“ wechseln sofort</span></label>
+<label class="item" data-id="1iu9f4n"><input type="checkbox"><span class="box"></span><span class="txt">Neu: Inventar, Shop, Garage, Geldautomat modern; alle übrigen Fenster lesbar</span></label>
+<label class="item" data-id="dfaji1"><input type="checkbox"><span class="box"></span><span class="txt">Ja/Nein-Abfrage: beide Knöpfe gleich breit, Schrift gut lesbar, Nein mit X-Symbol (auch im Design „Alt“)</span></label>
+<label class="item" data-id="1cm4z1y"><input type="checkbox"><span class="box"></span><span class="txt">Schließen-X (Garage, Haus, Lager, Tankstelle): rechts bündig, Symbol mittig, Hover rötlich</span></label>
+<label class="item" data-id="1pzjsxg"><input type="checkbox"><span class="box"></span><span class="txt">Kleidungsmenü, Geldautomat, Firmenverwaltung: keine grellen Vollflächen mehr</span></label>
+<label class="item" data-id="1qh9ojv"><input type="checkbox"><span class="box"></span><span class="txt">Roulette: Filz mit Goldlinien, Zahlen als Chips, Einsatz-Knöpfe; Setzen funktioniert wie bisher</span></label>
+<label class="item" data-id="57bxhw"><input type="checkbox"><span class="box"></span><span class="txt">Unternehmen gründen, Lifeinvader-Werbung, Taxi-Dienst: Karte mit Markenfarbe, Eingaben und Knöpfe funktionieren</span></label>
+<label class="item" data-id="mna6ag"><input type="checkbox"><span class="box"></span><span class="txt">Geldautomat: Kontobewegung neueste oben; Überweisung/Auszahlung/Einzahlung mit weißer Schrift und weißem Symbol</span></label>
+<label class="item" data-id="xp68zi"><input type="checkbox"><span class="box"></span><span class="txt">Design „Alt“: alle Fenster exakt wie bisher</span></label>
+</div>
+<div class="group"><h3>HUD und Meldungen</h3>
+<label class="item" data-id="5t1t8u"><input type="checkbox"><span class="box"></span><span class="txt">HUD oben rechts (Design Neu): Geld, Funk, Sprachreichweite, Datum/Uhrzeit, Essen/Trinken/Training mit Balken; Design Alt unverändert</span></label>
+<label class="item" data-id="pyzhb3"><input type="checkbox"><span class="box"></span><span class="txt">HUD liegt hinter offenen Fenstern (z. B. Animationen)</span></label>
+<label class="item" data-id="j10o6u"><input type="checkbox"><span class="box"></span><span class="txt">Benachrichtigungen: Erfolg grün, Fehler rot, Info gelb; Ankündigungen im neuen Design; Staats-Rundmeldung blau</span></label>
+<label class="item" data-id="jp6wr2"><input type="checkbox"><span class="box"></span><span class="txt"><code>/announce Test</code> rot, <code>/announce Test blue</code> blau (Text ohne „blue“)</span></label>
+</div>
+<div class="group"><h3>Laufen mit offenen Fenstern</h3>
+<label class="item" data-id="1vpaxu6"><input type="checkbox"><span class="box"></span><span class="txt">Handy (F2), Tablet (F3), Funk (F4), Animationen (F5) offen: laufen und sprinten geht; Maus bewegt nur den Zeiger, kein Schießen/Zielen/Springen</span></label>
+<label class="item" data-id="71l8aj"><input type="checkbox"><span class="box"></span><span class="txt">In ein Textfeld klicken: Figur bleibt stehen, Buchstaben landen nur im Feld; nach Klick daneben wieder laufen</span></label>
+<label class="item" data-id="xr7o7u"><input type="checkbox"><span class="box"></span><span class="txt">F2/F3/F4/F5 schließt das jeweilige Fenster einmal, ohne es sofort wieder zu öffnen</span></label>
+</div>
+<div class="group"><h3>GTA-Pausenmenü (ESC)</h3>
+<label class="item" data-id="1daoras"><input type="checkbox"><span class="box"></span><span class="txt">ESC-Menü öffnen: HUD, Island, Benachrichtigungen und offene Fenster unsichtbar; nach dem Schließen wieder da</span></label>
+<label class="item" data-id="1y2nrri"><input type="checkbox"><span class="box"></span><span class="txt">Im ESC-Menü mit Pfeiltasten blättern: Funk ändert sich nicht, keine IslandV-Taste (F2, J, N …) wirkt</span></label>
+<label class="item" data-id="7jmdbe"><input type="checkbox"><span class="box"></span><span class="txt">Funk-PTT halten, ESC öffnen, loslassen: Funk endet</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="2"><summary><span class="st">3. Handy</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group"><h3>Öffnen und Dynamic Island</h3>
+<label class="item" data-id="ytbu5v"><input type="checkbox"><span class="box"></span><span class="txt">F2 ohne Anruf: Handy fährt ganz von unten herein, wegstecken fährt es ganz hinaus</span></label>
+<label class="item" data-id="bnan0o"><input type="checkbox"><span class="box"></span><span class="txt">F2 schnell zweimal hintereinander: Handy funktioniert danach normal (Apps laden)</span></label>
+<label class="item" data-id="1iw7660"><input type="checkbox"><span class="box"></span><span class="txt">Ohne Ereignis keine Island; ohne Handy im Inventar nie eine Island</span></label>
+<label class="item" data-id="pnm97c"><input type="checkbox"><span class="box"></span><span class="txt">SMS und Gruppennachricht: Island fährt für einige Sekunden hoch („Name: Text“, lange Texte laufen durch), dann wieder weg</span></label>
+<label class="item" data-id="1690g66"><input type="checkbox"><span class="box"></span><span class="txt">F4 bei eingestecktem Handy: Funkgerät liegt frei</span></label>
+<label class="item" data-id="1pj2evp"><input type="checkbox"><span class="box"></span><span class="txt">Darstellung bei verschiedenen Auflösungen</span></label>
+</div>
+<div class="group"><h3>Anrufe</h3>
+<label class="item" data-id="18mri3b"><input type="checkbox"><span class="box"></span><span class="txt">Eingehender Anruf: Island fährt hoch („Anruf: …“, „J / N“); J nimmt an, N lehnt ab</span></label>
+<label class="item" data-id="1e20n08"><input type="checkbox"><span class="box"></span><span class="txt">Ohne Anruf: J = Sirene/Helm, N = Animationsmenü wie gewohnt</span></label>
+<label class="item" data-id="y6yvq2"><input type="checkbox"><span class="box"></span><span class="txt">Laufendes Gespräch, Handy eingesteckt: Island zeigt Name/Nummer und Dauer; Gespräch läuft weiter</span></label>
+<label class="item" data-id="5gloto"><input type="checkbox"><span class="box"></span><span class="txt">Gespräch endet bei beiden: Flugmodus an, Handy wegwerfen/weitergeben, Tod</span></label>
+<label class="item" data-id="1qrio0m"><input type="checkbox"><span class="box"></span><span class="txt">Lautsprecher-Knopf: wird grün; Spieler ≤ 4 m hören den Partner und er hört sie; weiter weg hört nichts; erneuter Knopfdruck/Auflegen schaltet ab</span></label>
+</div>
+<div class="group"><h3>Gruppen</h3>
+<label class="item" data-id="si8vap"><input type="checkbox"><span class="box"></span><span class="txt">App „Gruppen“: Gruppe mit Name und Nummern anlegen → alle sehen sie, Ersteller ist Main-Admin</span></label>
+<label class="item" data-id="1eykmsc"><input type="checkbox"><span class="box"></span><span class="txt">Nachricht senden: andere Mitglieder bekommen Ton und sehen sie live; Flugmodus: „Kein Netz“</span></label>
+<label class="item" data-id="1cifmts"><input type="checkbox"><span class="box"></span><span class="txt">Mitglieder: Admin ernennen/entziehen, Main-Admin übertragen, entfernen (Admin nur Mitglieder), hinzufügen, umbenennen</span></label>
+<label class="item" data-id="1hxunbd"><input type="checkbox"><span class="box"></span><span class="txt">Main-Admin verlässt → dienstältester Admin wird Main-Admin; letzter verlässt → Gruppe weg</span></label>
+<label class="item" data-id="1qjurd3"><input type="checkbox"><span class="box"></span><span class="txt">Neustart: Gruppen, Rollen und Verlauf bleiben</span></label>
+<label class="item" data-id="ysd914"><input type="checkbox"><span class="box"></span><span class="txt">Gruppenanruf: andere klingeln (J tritt bei, N lehnt ab); Annehmen → alle hören sich; nach 30 s Klingeln vorbei</span></label>
+<label class="item" data-id="e5aidx"><input type="checkbox"><span class="box"></span><span class="txt">Laufendem Gruppenanruf beitreten; Auflegen bis einer übrig → Anruf endet; währenddessen 1:1 anrufen → besetzt</span></label>
+<label class="item" data-id="1rjfq4c"><input type="checkbox"><span class="box"></span><span class="txt">Lautsprecher im Gruppenanruf: Umstehende hören alle Teilnehmer und werden gehört</span></label>
+</div>
+<div class="group"><h3>Apps und Einstellungen</h3>
+<label class="item" data-id="314phc"><input type="checkbox"><span class="box"></span><span class="txt">Anrufen (Wähltasten rund), Nachrichten (eigene Blasen blau), Kontakte, Verlauf, Notruf, Profil, Banking im Design Neu; App-Symbole als farbige Kacheln</span></label>
+<label class="item" data-id="1l1lrgp"><input type="checkbox"><span class="box"></span><span class="txt">Hintergrundbild wählen → Startbildschirm und Apps zeigen es; nach Relog noch gewählt; „Standard“ = Verlauf (Neu) bzw. bg1 (Alt)</span></label>
+<label class="item" data-id="1o097in"><input type="checkbox"><span class="box"></span><span class="txt">Einstellungen → Blips: Kategorie aus/an wirkt sofort auf Karte und Minimap und bleibt nach Neuverbinden</span></label>
+<label class="item" data-id="1vkxbbg"><input type="checkbox"><span class="box"></span><span class="txt">Banking: 10.000 $ an andere Kontonummer → eigenes Konto −10.100 $, Empfänger +10.000 $, beide bekommen eine Meldung; Umsätze neueste oben</span></label>
+<label class="item" data-id="1scglko"><input type="checkbox"><span class="box"></span><span class="txt">Überweisung 999 $, 1.000.001 $, an eigenes Konto, ohne Deckung → abgelehnt mit Hinweis, kein Geld bewegt</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="3"><summary><span class="st">4. Tablet und Fraktionen</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group"><h3>Tablet allgemein</h3>
+<label class="item" data-id="10xbd9"><input type="checkbox"><span class="box"></span><span class="txt">F3: Tablet blendet ein, Uhr, Dock unten, Apps öffnen; Schließen blendet aus</span></label>
+<label class="item" data-id="zgp3ai"><input type="checkbox"><span class="box"></span><span class="txt">Tablet (Neu) ist breiter; Support-App und Fraktions-Apps füllen die Breite</span></label>
+<label class="item" data-id="8it0c3"><input type="checkbox"><span class="box"></span><span class="txt">LSPD/FIB/LSMD/GOV/Army/Fahrschule/Special/Darknet/LSC/Unternehmen/Support/Fahrzeuge: Kopfzeile in Fraktionsfarbe, Kacheln, Reiter, Knöpfe lesbar, Dienststatus gut erkennbar</span></label>
+<label class="item" data-id="1h3tseo"><input type="checkbox"><span class="box"></span><span class="txt">Streifen-Reiter: Inhalt überlappt die Reiterleiste nicht</span></label>
+<label class="item" data-id="yi365y"><input type="checkbox"><span class="box"></span><span class="txt">Verwalten: keine schwarzen Ecken; SWAT/FMEDIC grün wenn aktiv, rot wenn nicht; Rang+ grün, Rang−/Kick rot; Einzelrechte per Häkchen</span></label>
+</div>
+<div class="group"><h3>Staatsfraktionen</h3>
+<label class="item" data-id="1mktkam"><input type="checkbox"><span class="box"></span><span class="txt">Rang 10+ im Dienst: Apps der anderen Staatsfraktionen sichtbar, nur Übersicht und Streifen; Orten/Anfordern geht, Erstellen/Bearbeiten/Löschen nicht</span></label>
+<label class="item" data-id="2eqkiz"><input type="checkbox"><span class="box"></span><span class="txt">Notrufe: bei mitgesendeter Nummer Telefon-Knopf (LSPD/FIB/LSMC/Army/Gov/Special) ruft den Anrufer an; ohne Nummer kein Knopf</span></label>
+<label class="item" data-id="glkfw8"><input type="checkbox"><span class="box"></span><span class="txt">GOV/Army-Laptop: Häftlingsliste</span></label>
+<label class="item" data-id="11qxreg"><input type="checkbox"><span class="box"></span><span class="txt">Munition auswerten: 10 s Balken mit Animation, E bricht ab (Meldung, Beweis bleibt); danach Minigame; Reihenfolge-Spiel zeigt gleiche Tasten getrennt, „Schritt x von 3“</span></label>
+<label class="item" data-id="7d6ri1"><input type="checkbox"><span class="box"></span><span class="txt">Auswertung mit ESC/„Abbrechen“ schließen: Meldung, Beweis bleibt, nicht eingefroren, Mauszeiger weg; erneut starten klappt</span></label>
+</div>
+<div class="group"><h3>Akte und Lizenzen</h3>
+<label class="item" data-id="1wc7uae"><input type="checkbox"><span class="box"></span><span class="txt">Lizenz vorhanden → „Entziehen“; danach „Nicht vorhanden“ + „Sperre verhängen“</span></label>
+<label class="item" data-id="muckjl"><input type="checkbox"><span class="box"></span><span class="txt">Gesperrt → „Gesperrt bis …“, „Verlängern“, „Sperre aufheben“ nur ab Rang 10; gesperrte Lizenz kann nicht ausgestellt werden (Fahrschule, Waffenschein)</span></label>
+<label class="item" data-id="1gwh4gq"><input type="checkbox"><span class="box"></span><span class="txt">Waffenschein: Knopf „Ausstellen“ in der Akte; Leitung (Rang 10+) kann, Mitglied ohne Recht nicht; nicht an sich selbst</span></label>
+<label class="item" data-id="lu2gxq"><input type="checkbox"><span class="box"></span><span class="txt">Waffenschein-Schalter am PD: kein Kauf mehr, Hinweis</span></label>
+</div>
+<div class="group"><h3>Rechte, Lager, Funk</h3>
+<label class="item" data-id="14a4ef5"><input type="checkbox"><span class="box"></span><span class="txt">DMV-Leitung gibt Rang 1 „LKW-Führerschein“ → Rang 1 kann LKW ausstellen; Entzug → wieder abgelehnt</span></label>
+<label class="item" data-id="c8xmtz"><input type="checkbox"><span class="box"></span><span class="txt">Gang-Leitung gibt Rang 3 „Aus dem Lager entnehmen“ → Entnahme klappt; ohne Recht nicht</span></label>
+<label class="item" data-id="1yj91r7"><input type="checkbox"><span class="box"></span><span class="txt">SAMD Rang 5 mit Erste-Hilfe-Recht kann den Schein ausstellen; Nicht-Leiter sehen den Block nicht</span></label>
+<label class="item" data-id="4oksar"><input type="checkbox"><span class="box"></span><span class="txt">GOV/Army: Knopf „Rechte“ nur ab Rang 10; eigener Eintrag/gleicher Rang nicht änderbar</span></label>
+<label class="item" data-id="1whzaxz"><input type="checkbox"><span class="box"></span><span class="txt">Fraktionslager: in der Basis mit I öffnen, einlagern, ab Rang 10 entnehmen; LSPD-Lager nur mit genug Beamten</span></label>
+<label class="item" data-id="1d5u2hm"><input type="checkbox"><span class="box"></span><span class="txt">Funk-HUD im Fraktionskanal (z. B. 1001): PTT → grüner Eintrag beim anderen, loslassen → grau, nach 3 s weg; Dauerfunk blau; Rang 10+ mit ★</span></label>
+<label class="item" data-id="110r1yz"><input type="checkbox"><span class="box"></span><span class="txt">Freier Kanal (z. B. 4242) und Staatskanal 100 → kein Funk-HUD; 6 Sprecher → nur 5 angezeigt</span></label>
+</div>
+<div class="group"><h3>Radar und Abfangen (Coast Guard / Air Force)</h3>
+<label class="item" data-id="1llrs0j"><input type="checkbox"><span class="box"></span><span class="txt">Admin im Kontrollturm: <code>/radarstation add 15 Tower Zancudo</code>, <code>/radarstation list</code></span></label>
+<label class="item" data-id="8qva2w"><input type="checkbox"><span class="box"></span><span class="txt">Spieler im Turm: Blips aller ausgeparkten Boote/Helis/Flugzeuge mit Modell und ID; außerhalb des Radius weg (≤ 5 s)</span></label>
+<label class="item" data-id="o4j25j"><input type="checkbox"><span class="box"></span><span class="txt">Spieler in Army-Heli/-Boot: gleiche Blips, alle 30 s aktualisiert; im Army-LKW oder privaten Heli keine</span></label>
+<label class="item" data-id="1c94fw5"><input type="checkbox"><span class="box"></span><span class="txt"><code>/abfangen</code> ohne Radar-Blips → Hinweis; mit Blips: alle Mitglieder sehen roten Blinker, 4× aktualisiert, nach 2 min weg</span></label>
+<label class="item" data-id="k2eehj"><input type="checkbox"><span class="box"></span><span class="txt">Erneut <code>/abfangen</code> innerhalb von 3 min: Abklingzeit; Zivilist: „nur für Fraktionen“</span></label>
+</div>
+<div class="group"><h3>Heat, Razzia, neutrale Händler</h3>
+<label class="item" data-id="mrfaom"><input type="checkbox"><span class="box"></span><span class="txt">Gang produziert/bestellt/kocht/verkauft → <code>/heat</code> zeigt steigenden Wert für f:&lt;Gang&gt;</span></label>
+<label class="item" data-id="1s9ak9d"><input type="checkbox"><span class="box"></span><span class="txt">Dealer-Menütitel „Dealer · Heat X (+Y %)“, Preise steigen mit der Gang-Heat</span></label>
+<label class="item" data-id="1a5fnt3"><input type="checkbox"><span class="box"></span><span class="txt">Ab 40: SAPD/FIB im Dienst bekommen „Anonymer Tipp“ mit rotem Gebiet; ab 80 „Razzia-Hinweis“</span></label>
+<label class="item" data-id="4tdkfg"><input type="checkbox"><span class="box"></span><span class="txt">„Informant bestechen“: 10.000 $, −25, zweites Mal erst nach 1 h</span></label>
+<label class="item" data-id="113iwqq"><input type="checkbox"><span class="box"></span><span class="txt">Polizist (Rang ≥ 5, mind. 4 im Dienst) drückt F10 am Gang-Händler → Razzia-Kampf</span></label>
+<label class="item" data-id="a49dig"><input type="checkbox"><span class="box"></span><span class="txt">Staat gewinnt: Händler neutral, Gang-Heat 0, „dicht gemacht … in X min“; F10 einer Gang abgelehnt</span></label>
+<label class="item" data-id="1shtcac"><input type="checkbox"><span class="box"></span><span class="txt">Nach 3 h: Gang (Rang 10) drückt F10 am neutralen Händler → gehört sofort der Gang</span></label>
+<label class="item" data-id="1ds3amt"><input type="checkbox"><span class="box"></span><span class="txt">Neustart: Heat und Schließung bleiben erhalten</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="4"><summary><span class="st">5. Wirtschaft</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group"><h3>Geld</h3>
+<label class="item" data-id="fddbuw"><input type="checkbox"><span class="box"></span><span class="txt">HUD, Inventar, Geldautomat, Handy-Banking, Fraktionsbank zeigen ganze Dollar mit Tausenderpunkt</span></label>
+<label class="item" data-id="1rghs1t"><input type="checkbox"><span class="box"></span><span class="txt">Geldautomat: 250,5 abheben → 251 $; 0,3 → abgelehnt; Shop/Kleidung/Friseur/Tankstelle rechnen ganze Dollar</span></label>
+<label class="item" data-id="hsv9xv"><input type="checkbox"><span class="box"></span><span class="txt">Payday ohne Cent; verheiratet zur Miete: Vermieter bekommt 80 %</span></label>
+</div>
+<div class="group"><h3>Farming</h3>
+<label class="item" data-id="35h31c"><input type="checkbox"><span class="box"></span><span class="txt">Legales Feld betreten: Hinweis „Du siehst …, die man sammeln kann“, persönlicher Sammelpunkt erscheint</span></label>
+<label class="item" data-id="19ylfbo"><input type="checkbox"><span class="box"></span><span class="txt">E am Punkt sammelt einen Takt (Animation, Balken), dann erscheint der nächste Punkt; Feld verlassen → Punkt weg</span></label>
+<label class="item" data-id="8qfxl9"><input type="checkbox"><span class="box"></span><span class="txt">Zu schnell zum Punkt (Teleport): „Nicht so schnell!“; volles Inventar oder ohne Werkzeug: keine Ernte; im Fahrzeug nicht</span></label>
+<label class="item" data-id="1uly3ef"><input type="checkbox"><span class="box"></span><span class="txt">Kokafeld betreten → „Du merkst hier etwas komisches.“ einmal; als Beamter im Dienst nicht; kein Blip</span></label>
+<label class="item" data-id="9pdvak"><input type="checkbox"><span class="box"></span><span class="txt">Karte: Feld 801, Verarbeiter 365, Verkäufer 478 in Produktfarbe (Orange orange, Wein dunkelrot, Dreck braun …); nah beieinander nur ein Blip („A / B“)</span></label>
+<label class="item" data-id="b08ofg"><input type="checkbox"><span class="box"></span><span class="txt">Keine Blips für illegale Felder, Verarbeiter und Händler (auch auf dem Testserver)</span></label>
+<label class="item" data-id="atc6kl"><input type="checkbox"><span class="box"></span><span class="txt">Wein-Verarbeiter braucht 120 s je Durchlauf, nur solange man online ist; Dreck-Käufer zahlt 3,60 $ je Stück</span></label>
+<label class="item" data-id="l1xrsn"><input type="checkbox"><span class="box"></span><span class="txt">Profil-App zeigt „Farming-Skill“ (z. B. „Orange – Stufe 1 (25 / 2.000 Ernten)“); nach 2.000 Ernten Stufe 2; bleibt nach Relog</span></label>
+<label class="item" data-id="2qtvy9"><input type="checkbox"><span class="box"></span><span class="txt">Mit Skill Orange woanders farmen → Profil zeigt neue Farm, Orange auf Stufenanfang zurück</span></label>
+<label class="item" data-id="1ca5jvi"><input type="checkbox"><span class="box"></span><span class="txt">Dreck sammeln: kein Skill-Fortschritt, kein Skill-Bonus</span></label>
+</div>
+<div class="group"><h3>Jobs und Dienste</h3>
+<label class="item" data-id="12mgnrm"><input type="checkbox"><span class="box"></span><span class="txt">Rathaus: Job annehmen, Job kündigen während der Arbeit (Fahrzeug weg, Checkpoint weg)</span></label>
+<label class="item" data-id="rqlf43"><input type="checkbox"><span class="box"></span><span class="txt">Garage: X-Menü Einparken während der Fahrt → „muss stehen“; aus anderem Auto → „Steig zuerst aus“; Fahrzeug weit weg → abgelehnt</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="5"><summary><span class="st">6. Welt und Events</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group">
+<label class="item" data-id="1me5yef"><input type="checkbox"><span class="box"></span><span class="txt">Kartenlücken: Canyon-Fluss und Vinewood-Haus sichtbar</span></label>
+<label class="item" data-id="14iasoo"><input type="checkbox"><span class="box"></span><span class="txt">Auf NPC schießen / Auto klauen → keine Sterne, keine KI-Polizei</span></label>
+<label class="item" data-id="1ybedod"><input type="checkbox"><span class="box"></span><span class="txt">Lange sprinten/schwimmen → Ausdauer nie leer</span></label>
+<label class="item" data-id="1h4y2kr"><input type="checkbox"><span class="box"></span><span class="txt">Laden-, Job- und Händler-NPC anrempeln und schlagen: bleibt stehen, reagiert nicht, wehrt sich nicht – auch nach erneutem Einstreamen; Ladenraub und Shop weiter nutzbar</span></label>
+<label class="item" data-id="1fg0xa9"><input type="checkbox"><span class="box"></span><span class="txt">/anim-Animationen: weicher Übergang; Item benutzen und mit E abbrechen: Animation läuft weich aus</span></label>
+<label class="item" data-id="1dygbuq"><input type="checkbox"><span class="box"></span><span class="txt">Sperrzone per Rundmeldung: Kreis blinkt rot/blau, nach Aufheben weg</span></label>
+<label class="item" data-id="17br5dl"><input type="checkbox"><span class="box"></span><span class="txt">Wegpunkt setzen (Karte, Orten): Wegpunkt und Route in Blau #4f8cff</span></label>
+<label class="item" data-id="14klcpm"><input type="checkbox"><span class="box"></span><span class="txt">24.12.: Schnee (XMAS) und Fußspuren; 27.12. zurück zum vorherigen Wetter; Ostereier nur Karfreitag–Ostermontag</span></label>
+<label class="item" data-id="h5d32p"><input type="checkbox"><span class="box"></span><span class="txt"><code>/ev create Rennen</code> → alle bekommen Hinweis; <code>/eventjoin</code>; <code>/ev tp</code>; <code>/ev back</code></span></label>
+<label class="item" data-id="1m4kay1"><input type="checkbox"><span class="box"></span><span class="txt"><code>/ev points Vorname Nachname 5</code>, <code>/eventtop</code>; <code>/ev reward 1 1000</code> zahlt aufs Konto; <code>/ev end</code> meldet Rangliste</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="6"><summary><span class="st">7. Charakter</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group">
+<label class="item" data-id="11etghm"><input type="checkbox"><span class="box"></span><span class="txt">Elternporträts im Creator sichtbar; Farbpaletten zeigen echte Haar-/Makeup-Farben, Auswahl wirkt sofort</span></label>
+<label class="item" data-id="10y65i0"><input type="checkbox"><span class="box"></span><span class="txt">Maus dreht den Charakter flüssig, Mausrad zoomt, Kamera-Knöpfe mit weichem Übergang</span></label>
+<label class="item" data-id="1rmhu6j"><input type="checkbox"><span class="box"></span><span class="txt">Regler ziehen: live; Rückgängig nimmt den ganzen Zug zurück; „Zufall Bereich/Alles“, „Zurücksetzen“</span></label>
+<label class="item" data-id="gquqst"><input type="checkbox"><span class="box"></span><span class="txt">„Einreisen“ mit nicht angesehenen Bereichen: Hinweis, zweiter Klick reist ein; nach Relog alles gespeichert, Server-Log ohne „Creator-Paket … verworfen“</span></label>
+<label class="item" data-id="ljh7w9"><input type="checkbox"><span class="box"></span><span class="txt">Haaransatz: Übergang sichtbar, Tattoos bleiben; andere Spieler sehen ihn (auch nach Friseur)</span></label>
+<label class="item" data-id="dptdwe"><input type="checkbox"><span class="box"></span><span class="txt">Friseur: Frisur aus Liste, Farben, Preis stimmt; gekauft wird die zuletzt gewählte Auswahl; zu wenig Bargeld → Hinweis</span></label>
+<label class="item" data-id="16lx65v"><input type="checkbox"><span class="box"></span><span class="txt">Schönheitsklinik: nur erlaubte Bereiche; Regler schnell ziehen, danach stimmt das Aussehen</span></label>
+<label class="item" data-id="g8qntw"><input type="checkbox"><span class="box"></span><span class="txt"><code>/recreatechar</code>: Creator mit eigenem Aussehen, ohne Kleidung-Reiter; „Fertig“ → neues Gesicht, alte Kleidung, alter Ort/Dimension</span></label>
+<label class="item" data-id="nyekj1"><input type="checkbox"><span class="box"></span><span class="txt">Während der Neuerstellung ausloggen → beim Login am alten Ort, Creator öffnet sich wieder; <code>/restorechar</code> holt das alte Aussehen zurück</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="7"><summary><span class="st">8. Kampf und Anti-Cheat</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group">
+<label class="item" data-id="7ymszb"><input type="checkbox"><span class="box"></span><span class="txt">Kopfschuss mit Pistole, Gewehr und Sniper macht nicht mehr Schaden als ein Körpertreffer</span></label>
+<label class="item" data-id="lhogzt"><input type="checkbox"><span class="box"></span><span class="txt">Normal spielen (laufen, fahren, fliegen, Fallschirm, Boot, Zug, getragen werden, Garage, Häuser, Jumppoints, Respawn): keine „Verdacht“-Meldungen</span></label>
+<label class="item" data-id="1k92h0e"><input type="checkbox"><span class="box"></span><span class="txt">30 s geradeaus sprinten → keine Meldung, kein Checkpoint-Prison</span></label>
+<label class="item" data-id="eztr1f"><input type="checkbox"><span class="box"></span><span class="txt">Admin: /tp, /goto, /gethere, /getveh mit Insassen, Noclip im Admindienst – keine Meldungen</span></label>
+<label class="item" data-id="o13t6o"><input type="checkbox"><span class="box"></span><span class="txt">Halloween-Event: Fahrzeug-Explosionen lösen nichts aus</span></label>
+<label class="item" data-id="1ilkcrf"><input type="checkbox"><span class="box"></span><span class="txt">Kopfschuss-Quote: mit /acinfo prüfen, ob Kopftreffer erkannt werden (<code>hitComponent</code> 20)</span></label>
+<label class="item" data-id="1ffpcyd"><input type="checkbox"><span class="box"></span><span class="txt">Godmode-Prüfung: Schusswechsel, Medikit/Weste im Kampf, Paintball – keine Erkennung</span></label>
+<label class="item" data-id="nvy3iy"><input type="checkbox"><span class="box"></span><span class="txt">Großer Geldzugang (z. B. Hausverkauf) → nur Hinweis „Geldsprung“ im Team, keine Strafe</span></label>
+<label class="item" data-id="1ceoqz2"><input type="checkbox"><span class="box"></span><span class="txt">Prison: Waffe ziehen und Inventar öffnen geht nicht; nach Entlassung Waffen wieder da</span></label>
+<label class="item" data-id="46cz3r"><input type="checkbox"><span class="box"></span><span class="txt">Checkpoint-Prison: Bereich verlassen, ins Fahrzeug steigen, Relog – jeweils zurück am Start</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="8"><summary><span class="st">9. Admin und Support</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group"><h3>Befehle</h3>
+<label class="item" data-id="vppp5d"><input type="checkbox"><span class="box"></span><span class="txt"><code>/veh</code>, <code>/dv</code>, <code>/fixveh</code>, <code>/getveh</code>, <code>/gotoveh</code>, <code>/revive</code>, <code>/reviveall</code>, <code>/uncuff</code>, <code>/rocket</code>, <code>/giveitem</code></span></label>
+<label class="item" data-id="ddd52n"><input type="checkbox"><span class="box"></span><span class="txt"><code>/createdv</code> und <code>/refreshvehicles</code> (Testserver, Level 7)</span></label>
+<label class="item" data-id="7mbc1t"><input type="checkbox"><span class="box"></span><span class="txt"><code>/warn</code>, <code>/warns</code>, <code>/unwarn</code>: Verwarnung beim Spieler, Liste, Zurücknehmen zählt neu</span></label>
+<label class="item" data-id="19s0o79"><input type="checkbox"><span class="box"></span><span class="txt"><code>/tban Vorname Nachname 1 Test</code>: Spieler nach 10 s getrennt, Login nennt Ablaufdatum, danach wieder möglich; <code>/unban</code> hebt auch den Zeitbann auf</span></label>
+<label class="item" data-id="rbetek"><input type="checkbox"><span class="box"></span><span class="txt"><code>/acinfo</code>, <code>/acpardon</code>, <code>/acrelease</code> (Prison beendet, Geld erstattet, Akte −1), <code>/acnote</code>, <code>/acset</code>; <code>/cpjail</code> mit 1–8 Checkpoints</span></label>
+<label class="item" data-id="1hcz0jv"><input type="checkbox"><span class="box"></span><span class="txt"><code>/fraktionsfahrzeuge</code>: Setzen (Fraktion, Garage, Modell, Menge) → Fahrzeuge in der Fraktionsgarage; Übersicht; Löschen mit Bestätigung (auch ausgeparkt verschwindet)</span></label>
+</div>
+<div class="group"><h3>Rechte und Protokoll</h3>
+<label class="item" data-id="v78mu9"><input type="checkbox"><span class="box"></span><span class="txt"><code>/rechte</code> (nur Projektleiter): Suche/Kategorie, Häkchen wirken sofort, Rang zurücksetzen</span></label>
+<label class="item" data-id="1qako57"><input type="checkbox"><span class="box"></span><span class="txt">Ohne gesetzte Häkchen darf jeder Rang genau das, was er vorher durfte (Supporter /kick ja, /ban nein)</span></label>
+<label class="item" data-id="10qcrq7"><input type="checkbox"><span class="box"></span><span class="txt">Zusatzrolle vergeben (Eventverwaltung, Gamedesign) → Meldung, Befehle erlaubt; Entziehen wirkt sofort</span></label>
+<label class="item" data-id="1j9s9l4"><input type="checkbox"><span class="box"></span><span class="txt">Admin-Log: jede Admin-Handlung erscheint, mit Rang, Ort, Dimension und Ziel-Account; Discord-Kanal <code>admin</code> bekommt sie gesammelt</span></label>
+</div>
+<div class="group"><h3>Support-Laptop (Adminpanel)</h3>
+<label class="item" data-id="zb573l"><input type="checkbox"><span class="box"></span><span class="txt">Spielerliste → Adminpanel: breit, Daten, Verwarnungen, letzte Admin-Aktionen, Kopfzeile sichtbar</span></label>
+<label class="item" data-id="1v0qssa"><input type="checkbox"><span class="box"></span><span class="txt">Rang 3: nur Teleport/Kick/Verwarnen/Chat; Rang 7: alles</span></label>
+<label class="item" data-id="hinktf"><input type="checkbox"><span class="box"></span><span class="txt">Geld geben/nehmen (Bar/Bank) mit Grund, Spieler bekommt Hinweis, Admin-Log mit Vorher/Nachher</span></label>
+<label class="item" data-id="10q4squ"><input type="checkbox"><span class="box"></span><span class="txt">Teleport an Koordinaten, Admin-Knast, CP-Prison, Charakter neu erstellen aus dem Fenster</span></label>
+<label class="item" data-id="j2fsdc"><input type="checkbox"><span class="box"></span><span class="txt">Zeitbann mit Dauer und Grund (ab Rang 4): Spieler wird gekickt, Login danach gesperrt</span></label>
+<label class="item" data-id="1ihp65y"><input type="checkbox"><span class="box"></span><span class="txt">Anti-Cheat-Akte ab Rang 3; Vermerk setzen/löschen; Rang 6 „Strafe aufheben“/„Akte zurücksetzen“ erst nach zweitem Klick</span></label>
+<label class="item" data-id="r0dy9t"><input type="checkbox"><span class="box"></span><span class="txt">Reiter „Anti-Cheat“: Schwellen sichtbar; ab Rang 8 speichern, ungültige Werte abgelehnt; Admin-Log</span></label>
+</div>
+<div class="group"><h3>Einstellungen und Balancing</h3>
+<label class="item" data-id="rrfbhn"><input type="checkbox"><span class="box"></span><span class="txt"><code>/settings</code>: ohne Rang 8 abgelehnt; Payday-Intervall 30 min, Gangwar-Cooldown wirken; ungültige Zahl abgelehnt; „Standard“ setzt zurück; nach Neustart erhalten; Admin-Log vorher/nachher</span></label>
+<label class="item" data-id="6vyzxw"><input type="checkbox"><span class="box"></span><span class="txt"><code>/balance</code>: Rang 7 ansehen, Rang 8 ändern; Faktor Pistol 0,5 spürbar; Rückgängig; Admin-Log/Webhook mit Vorher/Nachher</span></label>
+<label class="item" data-id="1awkchi"><input type="checkbox"><span class="box"></span><span class="txt">Handling sultan <code>fBrakeForce</code>/<code>fInitialDriveForce</code> → als Fahrer sofort spürbar; leer → Standard; Neu-Einsteigen übernimmt Werte</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="9"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group">
+<label class="item fixed" data-id="t2acbu"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)</span></label>
+<label class="item fixed" data-id="1tnuh5d"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Laufstil wählen, ausloggen, einloggen – Laufstil bleibt</span></label>
+<label class="item fixed" data-id="12wiqf1"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Hände hoch (H): geht lebend; geht nicht tot oder gefesselt</span></label>
+<label class="item fixed" data-id="1ey08ig"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Geldautomat ein-/auszahlen, Überweisung</span></label>
+<label class="item fixed" data-id="1ezlbcg"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Shop eines Unternehmens zeigt den Unternehmensnamen</span></label>
+<label class="item fixed" data-id="81s3os"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Tankstelle: Jobfahrzeug lässt sich nicht tanken (Meldung)</span></label>
+</div>
+</details>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+  const KEY = 'iv_testcheckliste_v1';
+  const toast = (t) => { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2200); };
+  let state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { state = {}; }
+  let canStore = true;
+  const save = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch (e) { if (canStore) { canStore = false; toast('Speichern hier nicht möglich – Häkchen gehen beim Schließen verloren'); } }
+  };
+  const items = [...document.querySelectorAll('.item')];
+  function refresh() {
+    let all = 0, done = 0;
+    for (const sec of document.querySelectorAll('.sec')) {
+      const list = [...sec.querySelectorAll('.item:not(.fixed)')];
+      const n = list.filter((i) => i.querySelector('input').checked).length;
+      all += list.length; done += n;
+      sec.querySelector('.cnt').textContent = list.length ? n + ' / ' + list.length : 'erledigt';
+      sec.querySelector('.bar i').style.width = (list.length ? (n / list.length) * 100 : 100) + '%';
+      sec.classList.toggle('complete', !list.length || n === list.length);
+    }
+    document.getElementById('total').textContent = done + ' von ' + all + ' Punkten getestet';
+    document.getElementById('totalBar').style.width = (all ? (done / all) * 100 : 0) + '%';
+    document.querySelector('.total').classList.toggle('complete', all > 0 && done === all);
+  }
+  for (const it of items) {
+    if (it.classList.contains('fixed')) continue;
+    const cb = it.querySelector('input');
+    cb.checked = !!state[it.dataset.id];
+    it.classList.toggle('on', cb.checked);
+    cb.addEventListener('change', () => {
+      if (cb.checked) state[it.dataset.id] = Date.now(); else delete state[it.dataset.id];
+      it.classList.toggle('on', cb.checked);
+      save(); refresh();
+    });
+  }
+  document.getElementById('openOnly').addEventListener('change', (e) => document.body.classList.toggle('open-only', e.target.checked));
+  document.getElementById('q').addEventListener('input', (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    for (const it of items) it.classList.toggle('hide', !!q && !it.textContent.toLowerCase().includes(q));
+    if (q) for (const d of document.querySelectorAll('.sec')) d.open = true;
+  });
+  document.getElementById('fold').addEventListener('click', (e) => {
+    const secs = [...document.querySelectorAll('.sec')];
+    const open = secs.some((d) => d.open);
+    for (const d of secs) d.open = !open;
+    e.target.textContent = open ? 'Alle aufklappen' : 'Alle zuklappen';
+  });
+  document.getElementById('copy').addEventListener('click', async () => {
+    const lines = [];
+    for (const sec of document.querySelectorAll('.sec')) {
+      const done = [...sec.querySelectorAll('.item.on')].map((i) => '- [x] ' + i.querySelector('.txt').textContent);
+      if (done.length) lines.push(sec.querySelector('.st').textContent, ...done, '');
+    }
+    const text = lines.length ? 'Ingame getestet:\n\n' + lines.join('\n') : '';
+    if (!text) return toast('Noch nichts abgehakt');
+    try { await navigator.clipboard.writeText(text); toast('Kopiert – einfach an Claude schicken'); }
+    catch (e) { prompt('Zum Kopieren markieren:', text); }
+  });
+  document.getElementById('reset').addEventListener('click', () => {
+    if (!confirm('Alle Häkchen auf dieser Seite entfernen?')) return;
+    state = {}; save();
+    for (const it of items) if (!it.classList.contains('fixed')) { it.querySelector('input').checked = false; it.classList.remove('on'); }
+    refresh();
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>
