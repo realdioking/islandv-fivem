@@ -8,9 +8,9 @@
                 <div class="login_reg">
 
                     <h2 class="login_reg_title">Benutzername</h2>
-                    <!-- FiveM: Benutzername wird eingegeben (RAGE: Spielername = Accountname) -->
-                    <input class="login_reg_input" id="username" v-on:keyup.enter="login()" v-model="name" type="text"
-                        maxlength="32" autocomplete="off" spellcheck="false">
+                    <!-- FiveM: per Discord/Lizenz erkannter Account ist fest (Server prüft das), sonst Eingabe -->
+                    <input class="login_reg_input login_reg_name" id="username" v-on:keyup.enter="login()" v-model="name" type="text"
+                        :readonly="locked" :tabindex="locked ? -1 : 0" maxlength="32" autocomplete="off" spellcheck="false">
                     <h2 class="login_reg_title">Passwort</h2>
                     <input class="login_reg_input" id="normal" v-on:keyup.enter="login()" v-model="pwd" type="password"
                         name="password123">
@@ -72,6 +72,7 @@
                     return {
                         pwd: null,
                         name: this.data || "",
+                        locked: !!this.data,
                         loginTry: 0,
                         loginFailed: false,
                         window: "login",

@@ -38,6 +38,7 @@ body.theme-new .btn-login:hover {
   color: var(--iv-accent-light);
 }
 body.theme-new #read,
-body.theme-new #normal {
+body.theme-new #normal,
+body.theme-new #username {
   color: rgb(var(--iv-accent-rgb));
 }

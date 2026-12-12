@@ -160,4 +160,14 @@ describe('Login-Ablauf', () => {
     expect(executed.some((e) => e.sql.startsWith('UPDATE `characters` SET `x`') && e.params[0] === 10)).toBe(true);
     expect(executed.some((e) => e.sql.startsWith('INSERT INTO `log_login`') && e.params[1] === 0)).toBe(true);
   });
+
+  it('erkannter Account: Login-Fenster mit gesperrtem Namen, Server ignoriert einen anderen Namen', async () => {
+    await fire('iv:auth:clientReady', 5);
+    const show = emitted.find((e) => e.target === 5 && e.name === 'window_show' && e.args[0] === 'Login');
+    expect(show!.args[1]).toBe('Tester');
+    await fire('login_sendInformation', 5, PW, 'Niemand');
+    // Name „Niemand“ wäre ein Fehlversuch; der Server nimmt „Tester“ (im Test noch von Spieler 2 belegt → Doppel-Login)
+    expect(namesTo(5)).not.toContain('login_failed');
+    expect(dropped.at(-1)).toEqual({ src: '5', reason: 'Dieser Account ist bereits eingeloggt!' });
+  });
 });

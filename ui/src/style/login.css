@@ -142,7 +142,8 @@
 }
 
 #read,
-#normal {
+#normal,
+#username {
     background: rgba(0,0,0,.3);
     background-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.1) 110%);
     font-size: 1.2vh;
@@ -154,4 +155,12 @@
     width: 100%;
     border-radius: 0.3vh;
     text-align: center;
+}
+/* Benutzername wie Passwortfeld; erkannter Account ist gesperrt */
+#username {
+    margin-bottom: 2vh;
+}
+#username[readonly] {
+    cursor: default;
+    pointer-events: none;
 }

@@ -118,7 +118,9 @@ export function registerLogin(): void {
     [arg.str(64), arg.optional(arg.str(64), '')] as const,
     async (p, passwordHash, usernameRaw) => {
       if (p.accountId !== null || p.data.get('loginBusy')) return;
-      const username = usernameRaw.trim();
+      // Erkannter Account (Discord/Lizenz) ist im Login-Fenster gesperrt – serverseitig gilt nur dieser Name.
+      const prefill = String(p.data.get('loginPrefill') ?? '');
+      const username = prefill || usernameRaw.trim();
       if (!PASSWORD_HASH.test(passwordHash) || !USERNAME.test(username)) return loginFailed(p);
       p.data.set('loginBusy', true);
       try {
