@@ -491,12 +491,29 @@ function releaseMembers(ownerId: number, attackerId: number): void {
   }
 }
 
+/**
+ * Gang-Gebiete (fraction/territories.ts, 12.12.2026): Wer einen Schutzgeld-Kampf gewinnt, kontrolliert danach das
+ * Gebiet um den Kampfort. Listener statt Import, damit gangwar.ts nicht von territories.ts abhängt (kein Zyklus).
+ */
+type ShopFightEndListener = (fight: ShopFight, winnerId: number) => void | Promise<void>;
+const shopFightEndListeners: ShopFightEndListener[] = [];
+export function onShopFightEnd(fn: ShopFightEndListener): void {
+  shopFightEndListeners.push(fn);
+}
+
 async function endShopFight(fight: ShopFight): Promise<void> {
   shopFights.delete(fight.id);
   const s = shopById(fight.shopId);
   endFlags(fight.ownerId, fight.attackerId);
   const defended = fight.ownerPoints >= fight.attackerPoints;
   const winner = defended ? fight.ownerId : fight.attackerId;
+  for (const fn of shopFightEndListeners) {
+    try {
+      await fn(fight, winner);
+    } catch (e) {
+      log.error(`Schutzgeld-Kampf ${fight.id}: Folgeaktion fehlgeschlagen`, e);
+    }
+  }
   for (const m of members(fight.ownerId))
     notify(m.player, defended ? 'green' : 'red', 'Schutzgeld', defended ? 'Ihr habt den Laden verteidigt!' : 'Ihr habt den Laden nicht verteidigen können!', 15);
   for (const m of members(fight.attackerId))
