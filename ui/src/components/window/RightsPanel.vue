@@ -149,7 +149,8 @@
     .rp-title i { color: #6ea8ff; margin-right: 6px; }
     .rp-tabs { display: flex; gap: 6px; flex: 1; }
     .rp-tabs button, .rp-btn { background: rgba(255, 255, 255, 0.06); color: inherit; border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
-    .rp-tabs button.active, .rp-btn { background: #3b6fd8; }
+    .rp-tabs button.active { background: rgba(59, 111, 216, 0.3); box-shadow: inset 0 -2px 0 #3b6fd8; }
+    .rp-btn { background: #3b6fd8; }
     .rp-btn:disabled { opacity: 0.4; cursor: default; }
     .rp-close { background: none; border: 0; color: #aaa; font-size: 18px; cursor: pointer; }
     .rp-body { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 12px 18px; }

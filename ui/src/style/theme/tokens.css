@@ -27,6 +27,14 @@
   --iv-danger-soft: rgba(239, 68, 68, 0.16);
   --iv-warn: #f59e0b;
   --iv-warn-soft: rgba(245, 158, 11, 0.16);
+  /* helle Schrift auf getönten Knöpfen (Ja/Nein, Kaufen, Löschen …) */
+  --iv-accent-light: #b4cdff;
+  --iv-success-light: #86efac;
+  --iv-danger-light: #fca5a5;
+  --iv-warn-light: #fcd34d;
+  /* Hauptaktion (Bezahlen, Bestätigen, Einreisen): gedecktes Grün mit weißer Schrift statt Signalgrün */
+  --iv-confirm: #16a34a;
+  --iv-confirm-hover: #15803d;
   --iv-radius-s: 6px;
   --iv-radius: 10px;
   --iv-radius-l: 16px;

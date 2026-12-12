@@ -106,15 +106,71 @@ function roundMore(value) {
  * Kopf (`*_top|_head|_header` in Akzentfarbe), Fuß (`*_footer` in Akzentfarbe), Fläche (`*_content` in Flächenfarbe),
  * Knopf (`btn` im Namen). Ergebnis: zusätzliche Deklarationen mit der neuen Form (Maße bleiben).
  */
-function roleDecls(rule) {
-  const names = rule.selectors.map((sel) => /\.([A-Za-z0-9_-]+)\s*$/.exec(sel.trim())?.[1]);
-  if (names.some((n) => !n)) return [];
+const COLORED = new Set(['accent', 'success', 'danger', 'warn']);
+const isBtn = (n) => /(^|[_-])btn/i.test(n);
+
+/** Farbfläche, die im neuen Design getönt wird: Knopf mit Palettenfläche oder Schrift in derselben Familie wie die Fläche */
+function tintFamily(rule) {
   const decl = (prop) => rule.nodes.find((n) => n.type === 'decl' && n.prop === prop);
   const bg = decl('background') ?? decl('background-color');
   const fam = bg ? familyIn(bg.value) : null;
+  if (!fam || !COLORED.has(fam)) return null;
+  const names = rule.selectors.map((sel) => /\.([A-Za-z0-9_-]+)\s*$/.exec(sel.trim())?.[1]);
+  // Kopf/Fuß/Fläche behalten ihre Rahmen-Rolle (roleDecls)
+  if (names.some((n) => !n || /_(top|head|header|title|footer|content)$/.test(n))) return null;
+  const color = decl('color');
+  if (names.every(isBtn) || (color && familyIn(color.value) === fam)) return fam;
+  return null;
+}
+
+/** Klassen, deren Grundregel getönt wird (für ihre :hover/:active-Regeln) */
+function tintedClasses(ast) {
+  const set = new Set();
+  ast.walkRules((rule) => {
+    if (!tintFamily(rule)) return;
+    for (const sel of rule.selectors) set.add(/\.([A-Za-z0-9_-]+)\s*$/.exec(sel.trim())[1]);
+  });
+  return set;
+}
+
+/** Menü-/Listen-/Knopfflächen (am Klassennamen), die im Bestand vollflächig in Akzentfarbe waren */
+const MENU_LIKE = /(nav|item|btn|button|tab|menu|entry|option|sub|card|box|arrow)/i;
+function solidAccentMenu(rule) {
+  const names = rule.selectors.map((sel) => /\.([A-Za-z0-9_-]+)(?::hover|:active|:focus|\.active)?\s*$/.exec(sel.trim())?.[1]);
+  if (names.some((n) => !n || !MENU_LIKE.test(n) || /_(top|head|header|title|footer|content)$/.test(n))) return false;
+  const bg = rule.nodes.find((n) => n.type === 'decl' && (n.prop === 'background' || n.prop === 'background-color'));
+  if (!bg) return false;
+  return (bg.value.match(COLOR_RE) ?? []).some((c) => {
+    const p = parseColor(c);
+    return p && familyOf.get(p.rgb) === 'accent' && p.a >= 0.65;
+  });
+}
+
+function roleDecls(rule, tintedSet = new Set()) {
+  const decl = (prop) => rule.nodes.find((n) => n.type === 'decl' && n.prop === prop);
+  const bg = decl('background') ?? decl('background-color');
+  const fam = bg ? familyIn(bg.value) : null;
+  // Zustände (:hover/:active/:focus/.active) getönter Flächen: etwas kräftiger, aber nicht vollflächig
+  const states = rule.selectors.map((sel) => /\.([A-Za-z0-9_-]+)(?::hover|:active|:focus|\.active)\s*$/.exec(sel.trim())?.[1]);
+  if (states.every((n) => n && (isBtn(n) || tintedSet.has(n)))) {
+    if (fam && COLORED.has(fam)) return tinted(fam, 0.3);
+    return [];
+  }
+  // Vollflächiges Akzentblau auf Menüeinträgen wirkt im neuen Design grell: leichte Tönung mit Rand
+  if (solidAccentMenu(rule)) {
+    const hover = /:hover|:active|:focus|\.active/.test(rule.selector);
+    return [`  background-color: rgba(var(--iv-accent-rgb), ${hover ? 0.3 : 0.16});`, '  background-image: none;', `  border: 1px solid rgba(var(--iv-accent-rgb), ${hover ? 0.6 : 0.4});`];
+  }
+  const tint = tintFamily(rule);
+  if (tint) {
+    const radius = decl('border-radius');
+    return [...tinted(tint, 0.18), '  text-shadow: none;', ...(radius ? [`  border-radius: ${roundMore(radius.value)};`] : [])];
+  }
+  const names = rule.selectors.map((sel) => /\.([A-Za-z0-9_-]+)\s*$/.exec(sel.trim())?.[1]);
+  if (names.some((n) => !n)) return [];
   const radius = decl('border-radius');
   const out = [];
-  if (names.every((n) => /_(top|head|header)$/.test(n)) && fam === 'accent') {
+  if (names.every((n) => /_(top|head|header|title)$/.test(n)) && fam === 'accent') {
     out.push('  background: rgba(var(--iv-surface-rgb), 0.98);', '  background-image: none;', '  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));');
   } else if (names.every((n) => /_footer$/.test(n)) && fam === 'accent') {
     out.push('  background: rgba(var(--iv-surface-rgb), 0.98);', '  background-image: none;', '  border-top: 1px solid var(--iv-border);');
@@ -127,10 +183,23 @@ function roleDecls(rule) {
   return out;
 }
 
+/** Getönter Knopf einer Farbfamilie (Deckkraft der Fläche je Zustand) */
+function tinted(fam, alpha) {
+  return [
+    `  background: rgba(var(--iv-${fam}-rgb), ${alpha});`,
+    '  background-image: none;',
+    `  border: 1px solid rgba(var(--iv-${fam}-rgb), ${alpha + 0.32});`,
+    `  color: var(--iv-${fam}-light);`,
+  ];
+}
+
 /** Theme-CSS für eine alte Datei (leer = keine Palettenfarbe darin) */
 export function themeFor(source) {
   const ast = postcss.parse(source);
   const chunk = [];
+  // Bestand: Fläche und Schrift oft in derselben Farbfamilie (Grün auf Grün) – im neuen Design unlesbar und grell.
+  // Solche Flächen und alle Knöpfe mit Farbfläche werden getönt: leichte Fläche, farbiger Rand, helle Schrift.
+  const tintedSet = tintedClasses(ast);
   ast.walkRules((rule) => {
     // keine Keyframes/Fontface; Media-Regeln bleiben mit ihrer Bedingung erhalten
     let parent = rule.parent;
@@ -156,7 +225,7 @@ export function themeFor(source) {
       if (v) decls.push(`  ${d.prop}: ${v}${imp};`);
     });
     // Rollen nur für Regeln mit Palettenfarbe (sonst wäre es kein Bestandsfenster-Rahmen) bzw. Knöpfe mit Radius
-    const roles = roleDecls(rule);
+    const roles = roleDecls(rule, tintedSet);
     if (roles.length && (decls.length || roles.some((r) => r.includes('border-radius')))) decls.push(...roles);
     if (!decls.length) return;
     const sels = rule.selectors.map(prefix).filter(Boolean);

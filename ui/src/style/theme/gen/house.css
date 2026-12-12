@@ -52,7 +52,9 @@ body.theme-new .house_footer a:hover {
 body.theme-new .btn-house {
   color: rgb(var(--iv-text-rgb));
   background: rgb(var(--iv-accent-rgb));
-  border-radius: 0.72vh;
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .btn-house:focus,
 body.theme-new .btn-house.focus {
@@ -62,6 +64,10 @@ body.theme-new .btn-house.focus {
 body.theme-new .btn-house:hover {
   color: rgb(var(--iv-text-rgb));
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-accent-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.62);
+  color: var(--iv-accent-light);
 }
 body.theme-new .ausbau_label {
   color: rgb(var(--iv-text-rgb)) !important;
@@ -72,7 +78,9 @@ body.theme-new .ausbau_info {
 body.theme-new .btn-ausbau {
   color: rgb(var(--iv-text-rgb));
   background: rgb(var(--iv-accent-rgb));
-  border-radius: 1.2vh;
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .btn-ausbau:focus,
 body.theme-new .btn-ausbau.focus {
@@ -82,6 +90,10 @@ body.theme-new .btn-ausbau.focus {
 body.theme-new .btn-ausbau:hover {
   color: rgb(var(--iv-text-rgb));
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-accent-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.62);
+  color: var(--iv-accent-light);
 }
 body.theme-new .house_settings_title_first {
   color: rgb(var(--iv-text-rgb));
@@ -100,15 +112,33 @@ body.theme-new .house_settings_input {
 body.theme-new .house_btn_selected {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
 }
 body.theme-new .house_btn_selected:hover {
   background: rgba(var(--iv-success-rgb), 0.8);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }
 body.theme-new .house_btn_unselected {
   background: rgba(var(--iv-danger-rgb), 0.7);
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
 }
 body.theme-new .house__btn_unselected:hover {
   background: rgba(var(--iv-danger-rgb), 0.8);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
 }
 body.theme-new .house_btn_neutral {
   background: rgba(var(--iv-surface-rgb), 0.7);
@@ -122,6 +152,11 @@ body.theme-new .btn-settings {
 body.theme-new .btn-settings-save {
   background: rgb(var(--iv-success-rgb));
   border: 2px solid rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .btn-settings-save:focus,
@@ -132,19 +167,41 @@ body.theme-new .btn-settings-save.focus {
 body.theme-new .btn-settings-save:hover {
   background: rgb(var(--iv-success-rgb));
   border: 0.2vh solid rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }
 body.theme-new .house_btn_build {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgba(var(--iv-success-rgb), 0.7);
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .house_btn_build:hover {
   background: rgba(var(--iv-success-rgb), 0.8);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }
 body.theme-new .house_btn_remove {
   background: rgba(var(--iv-danger-rgb), 0.7);
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .house_btn_remove:hover {
   background: rgba(var(--iv-danger-rgb), 0.8);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
 }

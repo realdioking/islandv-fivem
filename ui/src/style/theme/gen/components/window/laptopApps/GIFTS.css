@@ -5,4 +5,9 @@ body.theme-new .gifts_name_display {
 body.theme-new .support_comp_nav_item.active {
   background: rgba(var(--iv-success-rgb), 0.2) !important;
   color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
 }

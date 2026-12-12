@@ -105,3 +105,4 @@
 </script>
 
 <style scoped src="../../style/boombox.css"></style>
+<style scoped src="../../style/theme/windows/boombox.css"></style>

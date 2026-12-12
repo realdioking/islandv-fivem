@@ -26,7 +26,7 @@
                                 <button class="yn_btn_yes" @click="select(1)"><i class="fas fa-check"></i> Ja</button>
                             </div>
                             <div class="col-md-9 d-flex">
-                                <button class="yn_btn_no" @click="select(0)"><i class="fas fa-Times"></i> Nein</button>
+                                <button class="yn_btn_no" @click="select(0)"><i class="fas fa-times"></i> Nein</button>
                             </div>
                         </div>
     
@@ -78,3 +78,4 @@
 
 <style scoped src="../../style/yesno.css"></style>
 <style scoped src="../../style/theme/gen/yesno.css"></style>
+<style scoped src="../../style/theme/windows/yesno.css"></style>

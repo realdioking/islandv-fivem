@@ -5,6 +5,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
 - Charakter-Creator, Schönheitsklinik und Friseur im neuen Design: Bereiche mit Symbolen, Fortschritt, große Regler, echte Farbpaletten, Elternporträts, Frisurensuche.
+- Neues Design ruhiger: farbige Knöpfe getönt statt grell, Schließen-X überall gleich, bessere Lesbarkeit (Ja/Nein, Kleidungsmenü, Boombox, Funk).
 - Charakter-Creator: Änderungen gehen erst beim Abschluss als ein Paket an den Server (weniger Netzlast).
 - Team: `/settings` – Server-Einstellungen (Payday, Todeszeiten, Ladenraub, Gangwar, Labor, Weed, Design-Standard) ingame ohne Neustart ändern.
 - Munitionsauswertung: jederzeit mit ESC oder „Abbrechen“ beenden, der Beweis bleibt erhalten.

@@ -79,7 +79,9 @@ body.theme-new .btn-garage:hover {
 body.theme-new .btn-ausparken {
   color: rgb(var(--iv-text-rgb));
   background: rgb(var(--iv-accent-rgb));
-  border-radius: 0.72vh;
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .btn-ausparken:focus,
 body.theme-new .btn-ausparken.focus {
@@ -88,6 +90,10 @@ body.theme-new .btn-ausparken.focus {
 body.theme-new .btn-ausparken:hover {
   color: rgb(var(--iv-text-rgb));
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-accent-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.62);
+  color: var(--iv-accent-light);
 }
 body.theme-new .garage_info_icon {
   color: rgb(var(--iv-text-rgb));

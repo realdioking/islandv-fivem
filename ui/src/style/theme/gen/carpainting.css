@@ -4,6 +4,10 @@ body.theme-new .mechanic_nav>li {
 }
 body.theme-new .mechanic_title {
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh 1.2vh 0 0;
 }
 body.theme-new .mechanic_headline {
   background-color: rgba(var(--iv-surface-rgb), 0.9);
@@ -25,15 +29,27 @@ body.theme-new .mechanic_top_turn_text {
 }
 body.theme-new .mechanic_top_arrow_l {
   background: rgb(var(--iv-accent-rgb));
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .mechanic_top_arrow_r {
   background: rgb(var(--iv-accent-rgb));
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .mechanic_side_arrow_l {
   background: rgb(var(--iv-accent-rgb));
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .mechanic_side_arrow_r {
   background: rgb(var(--iv-accent-rgb));
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .mechanic_side_value {
   color: rgb(var(--iv-success-rgb));
@@ -44,6 +60,11 @@ body.theme-new .mechanic_price {
 }
 body.theme-new .mechanic_btn {
   background-color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 1.2vh;
 }
 body.theme-new span.step {

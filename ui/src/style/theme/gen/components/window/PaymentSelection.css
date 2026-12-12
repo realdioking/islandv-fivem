@@ -11,6 +11,9 @@ body.theme-new .payment_btn {
 }
 body.theme-new .payment_btn_card {
   background: linear-gradient(180deg, rgb(var(--iv-accent-rgb)) 0%, #4a6d85 100%);
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .payment_btn_card:hover:not(:disabled) {
   background: linear-gradient(180deg, #6a8eaa 0%, rgb(var(--iv-accent-rgb)) 100%);

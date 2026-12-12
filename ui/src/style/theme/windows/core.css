@@ -1,0 +1,17 @@
+/* Phase 4 – gemeinsamer Schließen-Knopf (X) aller Fenster, neues Design (nur body.theme-new) */
+body.theme-new .core_btn_close_bg { margin-bottom: 0.8vh; justify-content: flex-start; }
+body.theme-new .core_btn_close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 4.2vh;
+  height: 4.2vh;
+  padding: 0;
+  background: var(--iv-bg);
+  border: 1px solid var(--iv-border-strong);
+  border-radius: 1vh;
+  box-shadow: var(--iv-shadow);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+body.theme-new .core_btn_close:hover { background: var(--iv-danger-soft); border-color: rgba(var(--iv-danger-rgb), 0.55); }
+body.theme-new .core_btn_icon_close { margin: 0; font-size: 1.9vh; line-height: 1; color: var(--iv-danger-light); }

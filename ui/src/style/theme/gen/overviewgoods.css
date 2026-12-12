@@ -10,6 +10,9 @@ body.theme-new .overviewgoods_top {
 }
 body.theme-new .overviewgoods_nav_item {
   background-color: rgb(var(--iv-accent-rgb));
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .overviewgoods_content {
   background-color: rgba(var(--iv-surface-rgb), 0.9);
@@ -41,10 +44,18 @@ body.theme-new .overviewgoods_footer a:hover {
 }
 body.theme-new .overviewgoods_btn {
   background-color: rgb(var(--iv-accent-rgb));
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .overviewgoods_btn_save {
   background-color: rgb(var(--iv-success-rgb));
   background-image: linear-gradient(to bottom, #9bd069, rgb(var(--iv-success-rgb)));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 1.2vh;
 }
 body.theme-new .overviewgoods_btn_manage {
@@ -81,14 +92,32 @@ body.theme-new .overviewgoods_icon_weight {
 body.theme-new .overviewgoods_btn_overviewgoods_plus {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgba(var(--iv-success-rgb), 0.7);
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
 }
 body.theme-new .overviewgoods_btn_overviewgoods_plus:hover {
   background: rgba(var(--iv-success-rgb), 0.8);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }
 body.theme-new .overviewgoods_btn_overviewgoods_minus {
   background: rgba(var(--iv-danger-rgb), 0.7);
   color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
 }
 body.theme-new .overviewgoods_btn_overviewgoods_minus:hover {
   background: rgba(var(--iv-danger-rgb), 0.8);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
 }

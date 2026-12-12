@@ -21,6 +21,7 @@ body.theme-new .atm_button { background: var(--iv-surface-2); color: var(--iv-te
 body.theme-new .atm_button:hover { background: var(--iv-surface-3); }
 body.theme-new .atm_button_1, body.theme-new .atm_sub1 { background: var(--iv-surface-3); color: var(--iv-text); }
 body.theme-new .atm_button_2, body.theme-new .atm_sub2 { background: var(--iv-surface-2); color: var(--iv-text); }
-body.theme-new .atm_button_3, body.theme-new .atm_sub3 { background: var(--iv-accent); color: #fff; }
-body.theme-new .atm_button_4, body.theme-new .atm_sub4 { background: var(--iv-success); color: #04210f; }
+/* Auszahlen/Einzahlen: getönt statt vollflächig (Phase-4-Durchsicht) */
+body.theme-new .atm_button_3, body.theme-new .atm_sub3 { background: var(--iv-accent-soft); border-color: rgba(var(--iv-accent-rgb), 0.5); color: var(--iv-accent-light); }
+body.theme-new .atm_button_4, body.theme-new .atm_sub4 { background: var(--iv-success-soft); border-color: rgba(var(--iv-success-rgb), 0.5); color: var(--iv-success-light); }
 body.theme-new .atm_button_1, body.theme-new .atm_button_2, body.theme-new .atm_button_3, body.theme-new .atm_button_4 { border-radius: var(--iv-radius); }

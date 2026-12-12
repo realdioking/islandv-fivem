@@ -43,13 +43,25 @@ body.theme-new .sp_phone_in_call_time {
 }
 body.theme-new .sp_phone_msg_emojibtn {
   background-color: rgb(var(--iv-accent-rgb));
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .sp_phone_btn_confirm {
   background: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .sp_phone_btn_confirm:hover {
   background: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }
 body.theme-new .smartphone_emoji_list {
   background: rgb(var(--iv-accent-rgb));

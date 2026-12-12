@@ -1041,8 +1041,8 @@
 .ccn-tools button:hover:not(:disabled) { border-color: var(--iv-accent); }
 .ccn-tools button:disabled { opacity: 0.35; cursor: default; }
 .ccn-confirm { font-size: 12px; line-height: 1.45; background: var(--iv-warn-soft); border: 1px solid rgba(var(--iv-warn-rgb), 0.5); border-radius: var(--iv-radius-s); padding: 8px 10px; }
-.ccn-finish { background: var(--iv-success); color: #04210f; border: 0; border-radius: var(--iv-radius); padding: 12px; font-weight: 700; font-size: 15px; cursor: pointer; }
-.ccn-finish:hover { background: #2fd56c; }
+.ccn-finish { background: var(--iv-confirm); color: #fff; border: 0; border-radius: var(--iv-radius); padding: 12px; font-weight: 700; font-size: 15px; cursor: pointer; }
+.ccn-finish:hover { background: var(--iv-confirm-hover); }
 .ccn-cancel { background: none; border: 1px solid var(--iv-border-strong); color: var(--iv-muted); border-radius: var(--iv-radius); padding: 9px; cursor: pointer; }
 .ccn-stage { flex: 1; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 .ccn-stage > * { pointer-events: auto; }

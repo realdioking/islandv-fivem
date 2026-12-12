@@ -43,6 +43,11 @@ body.theme-new .give_money_footer a:hover {
 body.theme-new .give_money_btn_yes {
   background: rgb(var(--iv-success-rgb));
   border: 0.2vh solid rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .give_money_btn_show {
@@ -51,4 +56,8 @@ body.theme-new .give_money_btn_show {
 body.theme-new .give_money_btn_yes:hover {
   background: rgb(var(--iv-success-rgb));
   border: 2px solid rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }

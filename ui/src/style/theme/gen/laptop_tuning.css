@@ -36,6 +36,12 @@ body.theme-new .lsc_search_warning {
   background: rgba(var(--iv-danger-rgb), 0.3);
   border: 0.1vh solid rgba(var(--iv-danger-rgb), 0.2);
   color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
+  border-radius: 0.48vh;
 }
 body.theme-new .lsc_emergency_sub_1 {
   color: rgb(var(--iv-accent-rgb));
@@ -44,6 +50,11 @@ body.theme-new .lsc_emergency_btn_green {
   color: rgb(var(--iv-success-rgb));
   background: rgba(var(--iv-success-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.2);
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 1.2vh;
 }
 body.theme-new .lsc_emergency_btn_green:focus,
@@ -52,11 +63,20 @@ body.theme-new .lsc_emergency_btn_green.focus {
 }
 body.theme-new .lsc_emergency_btn_green:hover {
   background: rgba(var(--iv-success-rgb), 0.4);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }
 body.theme-new .lsc_emergency_btn_red {
   color: rgb(var(--iv-danger-rgb));
   background: rgba(var(--iv-danger-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-danger-rgb), 0.2);
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
   border-radius: 1.2vh;
 }
 body.theme-new .lsc_emergency_btn_red:focus,
@@ -65,10 +85,19 @@ body.theme-new .lsc_emergency_btn_red.focus {
 }
 body.theme-new .lsc_emergency_btn_red:hover {
   background: rgba(var(--iv-danger-rgb), 0.4);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
 }
 body.theme-new .lsc_emergency_btn_rangup {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgba(var(--iv-success-rgb), 0.7);
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .lsc_emergency_btn_rangup:focus,
@@ -77,10 +106,19 @@ body.theme-new .lsc_emergency_btn_rangup.focus {
 }
 body.theme-new .lsc_emergency_btn_rangup:hover {
   background: rgba(var(--iv-success-rgb), 0.8);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }
 body.theme-new .lsc_emergency_btn_rangdown {
   background: rgba(var(--iv-danger-rgb), 0.7);
   color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .lsc_emergency_btn_rangdown:focus,
@@ -89,13 +127,26 @@ body.theme-new .lsc_emergency_btn_rangdown.focus {
 }
 body.theme-new .lsc_emergency_btn_rangdown:hover {
   background: rgba(var(--iv-danger-rgb), 0.8);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
 }
 body.theme-new .lsc_emergency_btn_manage {
   background: rgba(var(--iv-success-rgb), 0.7);
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .lsc_emergency_btn_manage:hover {
   background: rgba(var(--iv-success-rgb), 0.9);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }
 body.theme-new .lsc_modal_box {
   border: 1px solid rgba(var(--iv-accent-rgb), 0.6);

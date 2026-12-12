@@ -27,6 +27,12 @@ body.theme-new .special_search_warning {
   background: rgba(var(--iv-danger-rgb), 0.3);
   border: 0.1vh solid rgba(var(--iv-danger-rgb), 0.2);
   color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
+  border-radius: 0.48vh;
 }
 body.theme-new .special_detail_yes {
   color: rgb(var(--iv-success-rgb));
@@ -46,6 +52,11 @@ body.theme-new .special_crime_add_btn {
   color: rgb(var(--iv-danger-rgb));
   background: rgba(var(--iv-danger-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-danger-rgb), 0.2);
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
   border-radius: 1.2vh;
 }
 body.theme-new .special_crime_add_btn:focus,
@@ -54,12 +65,21 @@ body.theme-new .special_crime_add_btn.focus {
 }
 body.theme-new .special_crime_add_btn:hover {
   background: rgba(var(--iv-danger-rgb), 0.3);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
 }
 body.theme-new .special_emergency_sub_1 {
   color: rgba(var(--iv-danger-rgb), 0.3);
 }
 body.theme-new .special_emergency_btn_green {
   background: rgba(var(--iv-success-rgb), 0.7);
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .special_emergency_btn_green:focus,
@@ -68,10 +88,19 @@ body.theme-new .special_emergency_btn_green.focus {
 }
 body.theme-new .special_emergency_btn_green:hover {
   background: rgba(var(--iv-success-rgb), 0.8);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }
 body.theme-new .special_emergency_btn_red {
   background: rgba(var(--iv-danger-rgb), 0.7);
   color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .special_emergency_btn_red:focus,
@@ -80,10 +109,19 @@ body.theme-new .special_emergency_btn_red.focus {
 }
 body.theme-new .special_emergency_btn_red:hover {
   background: rgba(var(--iv-danger-rgb), 0.8);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
 }
 body.theme-new .special_emergency_btn_rangup {
   background: rgba(var(--iv-success-rgb), 0.7);
   color: rgba(var(--iv-success-rgb), 0.7);
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .special_emergency_btn_rangup:focus,
@@ -92,10 +130,19 @@ body.theme-new .special_emergency_btn_rangup.focus {
 }
 body.theme-new .special_emergency_btn_rangup:hover {
   background: rgba(var(--iv-success-rgb), 0.8);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }
 body.theme-new .special_emergency_btn_rangdown {
   background: rgba(var(--iv-danger-rgb), 0.7);
   color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .special_emergency_btn_rangdown:focus,
@@ -104,9 +151,18 @@ body.theme-new .special_emergency_btn_rangdown.focus {
 }
 body.theme-new .special_emergency_btn_rangdown:hover {
   background: rgba(var(--iv-danger-rgb), 0.8);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
 }
 body.theme-new .special_emergency_btn_gtf {
   background: rgba(var(--iv-success-rgb), 0.7);
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .special_emergency_btn_gtf:focus,
@@ -115,4 +171,8 @@ body.theme-new .special_emergency_btn_gtf.focus {
 }
 body.theme-new .special_emergency_btn_gtf:hover {
   background: rgba(var(--iv-success-rgb), 0.8);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }

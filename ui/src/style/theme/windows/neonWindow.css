@@ -1,0 +1,2 @@
+/* Phase 4 – Neon, neues Design: Anzeige-Knopf getönt statt Oliv */
+body.theme-new .give_money_btn_show { background: var(--iv-warn-soft); background-image: none; border: 1px solid rgba(var(--iv-warn-rgb), 0.5); color: var(--iv-warn-light); }

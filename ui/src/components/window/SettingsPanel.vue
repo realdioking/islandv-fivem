@@ -125,8 +125,8 @@
     .sp-side { width: 210px; padding: 12px; border-right: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; gap: 4px; }
     .sp-side button { display: flex; justify-content: space-between; align-items: center; text-align: left; background: none; border: 0; color: inherit; border-radius: 6px; padding: 8px 10px; cursor: pointer; }
     .sp-side button:hover { background: rgba(255, 255, 255, 0.05); }
-    .sp-side button.active { background: #3b6fd8; }
-    .sp-count { background: rgba(224, 180, 76, 0.25); color: #e0b44c; border-radius: 10px; padding: 0 7px; font-size: 11px; }
+    .sp-side button.active { background: rgba(59, 111, 216, 0.3); box-shadow: inset 3px 0 0 #3b6fd8; }
+    .sp-count { background: rgba(224, 180, 76, 0.25); color: #f5d58a; border-radius: 10px; padding: 0 7px; font-size: 11px; }
     .sp-side-hint { margin-top: auto; font-size: 11px; color: #8a8a96; line-height: 1.5; }
     .sp-body { flex: 1; overflow: auto; padding: 12px 18px; display: flex; flex-direction: column; gap: 6px; }
     .sp-row { display: flex; align-items: center; gap: 16px; padding: 10px 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.03); }

@@ -441,5 +441,5 @@
 .bbn-price { display: flex; justify-content: space-between; font-size: 15px; }
 .bbn-price b { color: var(--iv-success); }
 .bbn-warn { font-size: 12px; color: #fca5a5; }
-.bbn-confirm { background: var(--iv-success); color: #04210f; border: 0; border-radius: var(--iv-radius); padding: 11px; font-weight: 700; cursor: pointer; }
+.bbn-confirm { background: var(--iv-confirm); color: #fff; border: 0; border-radius: var(--iv-radius); padding: 11px; font-weight: 700; cursor: pointer; }
 </style>

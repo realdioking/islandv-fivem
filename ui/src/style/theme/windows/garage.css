@@ -21,6 +21,6 @@ body.theme-new .garage_br { background: var(--iv-surface-2); }
 body.theme-new .garage_footer { background: var(--iv-surface-2); border-top: 1px solid var(--iv-border); border-radius: 0 0 1.2vh 1.2vh; }
 body.theme-new .btn-garage { border-radius: var(--iv-radius-s); }
 body.theme-new .btn-garage:hover { background: var(--iv-surface-3); }
-body.theme-new .btn-ausparken { background: var(--iv-accent); border-radius: var(--iv-radius-s); }
-body.theme-new .btn-ausparken:hover { background: #6b9fff; }
+body.theme-new .btn-ausparken { background: var(--iv-accent-soft); border: 1px solid rgba(var(--iv-accent-rgb), 0.45); color: var(--iv-accent-light); border-radius: var(--iv-radius-s); }
+body.theme-new .btn-ausparken:hover { background: rgba(var(--iv-accent-rgb), 0.3); }
 body.theme-new .garage_tooltip_content { background: var(--iv-surface-2); border: 1px solid var(--iv-border-strong); border-radius: var(--iv-radius-s); box-shadow: var(--iv-shadow); }

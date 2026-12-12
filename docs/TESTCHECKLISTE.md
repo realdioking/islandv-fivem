@@ -208,3 +208,9 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Schönheitsklinik und Neuerstellung: nur die erlaubten Bereiche, Abschluss wie bisher
 - [ ] Friseur: Frisur aus Liste, Farben, Preis stimmt, Bestätigen bezahlt; zu wenig Bargeld → Hinweis
 - [ ] Creator: nach „Einreisen“ ist das gewählte Aussehen nach Relog vollständig gespeichert (Paket `createChar_package`); Server-Log ohne „Creator-Paket … verworfen“
+
+## Design-Durchsicht (Design „Neu“)
+- [ ] Ja/Nein-Abfrage: beide Knöpfe gleich breit, Schrift gut lesbar, Nein mit X-Symbol (auch im Design „Alt“)
+- [ ] Schließen-X in mehreren Fenstern (Garage, Haus, Lager, Tankstelle): sitzt rechts bündig, Symbol mittig, Hover rötlich
+- [ ] Kleidungsmenü, ATM, Firmenverwaltung: keine grellen Vollflächen mehr
+- [ ] Design „Alt“ unverändert

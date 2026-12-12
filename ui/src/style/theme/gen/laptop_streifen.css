@@ -3,11 +3,20 @@ body.theme-new .streifen_add_btn {
   background: rgba(var(--iv-success-rgb), 0.4);
   border: 0.15vh solid rgba(var(--iv-success-rgb), 0.6);
   color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 0.96vh;
 }
 body.theme-new .streifen_add_btn:hover {
   background: rgba(var(--iv-success-rgb), 0.6);
   border-color: rgba(var(--iv-success-rgb), 0.8);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }
 body.theme-new .streifen_list_header {
   color: rgb(var(--iv-text-rgb));
@@ -16,11 +25,21 @@ body.theme-new .streifen_status_indicator.streifen_status_available {
   background: rgba(var(--iv-success-rgb), 0.8);
   color: rgb(var(--iv-success-rgb));
   box-shadow: 0 0 0.5vh rgba(var(--iv-success-rgb), 0.6);
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
 }
 body.theme-new .streifen_status_indicator.streifen_status_unavailable {
   background: rgba(var(--iv-danger-rgb), 0.8);
   color: rgb(var(--iv-danger-rgb));
   box-shadow: 0 0 0.5vh rgba(var(--iv-danger-rgb), 0.6);
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
 }
 body.theme-new .streifen_btn_icon {
   border-radius: 0.72vh;
@@ -29,10 +48,19 @@ body.theme-new .streifen_btn_icon_danger {
   background: rgba(var(--iv-danger-rgb), 0.3);
   border-color: rgba(var(--iv-danger-rgb), 0.5);
   color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
 }
 body.theme-new .streifen_btn_icon_danger:hover {
   background: rgba(var(--iv-danger-rgb), 0.5);
   border-color: rgba(var(--iv-danger-rgb), 0.8);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
 }
 body.theme-new .streifen_edit_btn {
   border-radius: 0.72vh;
@@ -41,37 +69,73 @@ body.theme-new .streifen_btn {
   background: rgba(var(--iv-success-rgb), 0.3);
   border: 0.15vh solid rgba(var(--iv-success-rgb), 0.5);
   color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 0.96vh;
 }
 body.theme-new .streifen_btn:hover {
   background: rgba(var(--iv-success-rgb), 0.5);
   border-color: rgba(var(--iv-success-rgb), 0.8);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }
 body.theme-new .streifen_btn_danger {
   background: rgba(var(--iv-danger-rgb), 0.3);
   border-color: rgba(var(--iv-danger-rgb), 0.5);
   color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
 }
 body.theme-new .streifen_btn_danger:hover {
   background: rgba(var(--iv-danger-rgb), 0.5);
   border-color: rgba(var(--iv-danger-rgb), 0.8);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
 }
 body.theme-new .streifen_btn_icon {
   background: rgba(var(--iv-accent-rgb), 0.3);
   border: 0.15vh solid rgba(var(--iv-accent-rgb), 0.5);
   color: rgb(var(--iv-text-rgb));
+  background: rgba(var(--iv-accent-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.5);
+  color: var(--iv-accent-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .streifen_btn_icon:hover {
   background: rgba(var(--iv-accent-rgb), 0.5);
+  background: rgba(var(--iv-accent-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.62);
+  color: var(--iv-accent-light);
 }
 body.theme-new .streifen_btn_icon_danger {
   background: rgba(var(--iv-danger-rgb), 0.2);
   border-color: rgba(var(--iv-danger-rgb), 0.4);
   color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
 }
 body.theme-new .streifen_btn_icon_danger:hover {
   background: rgba(var(--iv-danger-rgb), 0.4);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
 }
 body.theme-new .streifen_status_btn {
   border-radius: 0.96vh;
@@ -83,12 +147,20 @@ body.theme-new .streifen_status_btn_green {
 body.theme-new .streifen_status_btn_green:hover {
   background: rgba(var(--iv-success-rgb), 0.2);
   border-color: rgba(var(--iv-success-rgb), 0.8);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }
 body.theme-new .streifen_status_btn_green.active {
   background: rgba(var(--iv-success-rgb), 0.4);
   border-color: rgba(var(--iv-success-rgb), 0.8);
   color: rgb(var(--iv-success-rgb));
   box-shadow: 0 0 0.5vh rgba(var(--iv-success-rgb), 0.4);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }
 body.theme-new .streifen_status_btn_red {
   border-color: rgba(var(--iv-danger-rgb), 0.5);
@@ -97,12 +169,20 @@ body.theme-new .streifen_status_btn_red {
 body.theme-new .streifen_status_btn_red:hover {
   background: rgba(var(--iv-danger-rgb), 0.2);
   border-color: rgba(var(--iv-danger-rgb), 0.8);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
 }
 body.theme-new .streifen_status_btn_red.active {
   background: rgba(var(--iv-danger-rgb), 0.4);
   border-color: rgba(var(--iv-danger-rgb), 0.8);
   color: rgb(var(--iv-danger-rgb));
   box-shadow: 0 0 0.5vh rgba(var(--iv-danger-rgb), 0.4);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
 }
 body.theme-new .streifen_member_header {
   color: rgb(var(--iv-text-rgb));
@@ -117,9 +197,19 @@ body.theme-new .streifen_modal_close {
   background: rgba(var(--iv-danger-rgb), 0.2);
   border: 0.15vh solid rgba(var(--iv-danger-rgb), 0.4);
   color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
+  border-radius: 0.72vh;
 }
 body.theme-new .streifen_modal_close:hover {
   background: rgba(var(--iv-danger-rgb), 0.4);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
 }
 body.theme-new .streifen_modal_input_group label i {
   color: rgba(var(--iv-accent-rgb), 0.8);

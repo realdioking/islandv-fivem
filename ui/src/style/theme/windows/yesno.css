@@ -1,0 +1,6 @@
+/* Phase 4 – Ja/Nein-Abfrage, neues Design: beide Knöpfe gleich breit, ruhige Fläche */
+body.theme-new .yn_content .col-md-3,
+body.theme-new .yn_content .col-md-9 { flex: 1 1 0; max-width: 50%; }
+body.theme-new .yn_btn_yes,
+body.theme-new .yn_btn_no { padding: 0.9vh 0; font-size: 1.35vh; font-weight: 600; }
+body.theme-new .yn_label_c { line-height: 1.5; }

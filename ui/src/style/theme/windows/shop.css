@@ -21,6 +21,6 @@ body.theme-new .shop_selected { background: rgba(var(--iv-accent-rgb), 0.22); bo
 body.theme-new .shop_btn { background: var(--iv-surface-2); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-s); color: var(--iv-text); }
 body.theme-new .shop_btn_shop_plus { background: rgba(var(--iv-success-rgb), 0.2); }
 body.theme-new .shop_btn_shop_minus { background: rgba(var(--iv-danger-rgb), 0.2); }
-body.theme-new .shop_btn_checkout { background: var(--iv-success); color: #04210f; border-color: transparent; }
+body.theme-new .shop_btn_checkout { background: var(--iv-confirm); color: #fff; border-color: transparent; }
 body.theme-new .shop_btn_checkout:hover { background: #2fd56c; }
 body.theme-new .shop_weight { background: var(--iv-surface); }

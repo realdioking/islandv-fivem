@@ -37,7 +37,9 @@ body.theme-new .native_row:hover {
 body.theme-new .btn-native {
   color: rgb(var(--iv-text-rgb));
   background: rgb(var(--iv-accent-rgb));
-  border-radius: 1.2vh;
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .btn-native:focus,
 body.theme-new .btn-native.focus {
@@ -47,6 +49,10 @@ body.theme-new .btn-native.focus {
 body.theme-new .btn-native:hover {
   color: rgb(var(--iv-text-rgb));
   background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-accent-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.62);
+  color: var(--iv-accent-light);
 }
 body.theme-new .native_selected {
   background: rgba(var(--iv-accent-rgb), 0.8);

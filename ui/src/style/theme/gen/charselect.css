@@ -22,6 +22,9 @@ body.theme-new .charselect_sub {
 }
 body.theme-new .charselect_sub_selected {
   background: rgba(var(--iv-accent-rgb), 0.9);
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .charselect_info {
   border-color: rgba(var(--iv-text-rgb), 0.1);
@@ -40,12 +43,23 @@ body.theme-new .charselect_footer {
 body.theme-new .charselect_btn_green {
   background: rgb(var(--iv-success-rgb));
   color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .charselect_btn_blue {
   background: rgba(var(--iv-accent-rgb), 0.7);
-  border-radius: 0.72vh;
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .charselect_btn_blue:hover {
   background: rgba(var(--iv-accent-rgb), 0.8);
+  background: rgba(var(--iv-accent-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.62);
+  color: var(--iv-accent-light);
 }

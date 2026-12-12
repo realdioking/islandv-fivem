@@ -34,14 +34,26 @@ body.theme-new .carplates_footer a:hover {
 }
 body.theme-new .carplates_btn {
   background-color: rgb(var(--iv-accent-rgb));
-  border-radius: 0.72vh;
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .carplates_btn_sell {
   background: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .carplates_btn_finish {
   background: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 0.72vh;
 }
 body.theme-new .carplates_label_amount {

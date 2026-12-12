@@ -47,7 +47,9 @@ body.theme-new .fractionbank_footer a:hover {
 }
 body.theme-new .fractionbank_btn {
   background: rgb(var(--iv-accent-rgb));
-  border-radius: 0.72vh;
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .fractionbank_input_pay_in {
   background: rgba(var(--iv-success-rgb), 0.8);

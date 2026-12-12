@@ -46,6 +46,6 @@ body.theme-new .inv_btn_use { background: rgba(var(--iv-success-rgb), 0.18); bor
 body.theme-new .inv_btn_use:hover { background: rgba(var(--iv-success-rgb), 0.3); }
 body.theme-new .inv_btn_throwaway { background: rgba(var(--iv-danger-rgb), 0.16); border-color: rgba(var(--iv-danger-rgb), 0.45); color: #fecaca; }
 body.theme-new .inv_btn_throwaway:hover { background: rgba(var(--iv-danger-rgb), 0.28); }
-body.theme-new .inv_btn_checkout { background: var(--iv-success); border-color: transparent; color: #04210f; }
+body.theme-new .inv_btn_checkout { background: var(--iv-confirm); border-color: transparent; color: #fff; }
 body.theme-new .inv_btn_checkout:hover { background: #2fd56c; }
 body.theme-new .inv_evidence_tooltip { background: var(--iv-surface-2); border: 1px solid var(--iv-border-strong); border-radius: var(--iv-radius-s); box-shadow: var(--iv-shadow); }

@@ -12,8 +12,17 @@ body.theme-new .radio_btn_p2t {
 }
 body.theme-new .radio_btn_on {
   background: rgba(var(--iv-success-rgb), 0.6);
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
   border-radius: 50%;
 }
 body.theme-new .radio_btn_on:hover {
   background: rgba(var(--iv-success-rgb), 0.7);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }

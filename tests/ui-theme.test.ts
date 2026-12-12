@@ -145,6 +145,29 @@ describe('Theme-Generator', () => {
     expect(mapValue('1px solid rgba(175, 194, 208, 0.2)')).toBe('1px solid rgba(var(--iv-text-rgb), 0.2)');
     expect(mapValue('#123456')).toBeNull();
   });
+  it('Farbflächen werden getönt: Grün auf Grün, Knöpfe, Zustände, Akzent-Menüeinträge (Durchsicht 12.12.2026)', async () => {
+    const { themeFor } = await import('../scripts/gen-ui-theme.mjs');
+    const css = themeFor(`
+      .x_btn_yes { background: rgba(79, 130, 111, 0.7); color: rgba(140, 197, 176, 0.7); border-radius: 0.3vh; }
+      .x_btn_yes:hover { background: rgba(79, 130, 111, 0.8); }
+      .selected { background: rgba(79, 130, 111, 0.7); color: rgba(140, 197, 176, 1); }
+      .selected:hover { background: rgba(79, 130, 111, 0.8); }
+      .menu_item { background-color: #5a7e9a; }
+      .win_top { background: #4f6c82; color: #afc2d0; }
+      .bar { background: #4f6c82; }`).join('\n');
+    const block = (sel: string) => css.split('}').find((b) => b.trim().startsWith('body.theme-new ' + sel + ' {')) ?? '';
+    for (const sel of ['.x_btn_yes', '.selected']) {
+      expect(block(sel)).toContain('background: rgba(var(--iv-success-rgb), 0.18)');
+      expect(block(sel)).toContain('color: var(--iv-success-light)');
+    }
+    expect(block('.x_btn_yes')).toContain('border-radius: 0.72vh');
+    expect(block('.x_btn_yes:hover')).toContain('rgba(var(--iv-success-rgb), 0.3)');
+    expect(block('.selected:hover')).toContain('rgba(var(--iv-success-rgb), 0.3)');
+    expect(block('.menu_item')).toContain('rgba(var(--iv-accent-rgb), 0.16)');
+    // Kopfzeile behält ihre Rahmen-Rolle, sonstige Flächen werden nur umgefärbt
+    expect(block('.win_top')).toContain('border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb))');
+    expect(block('.bar')).not.toContain('0.16');
+  });
   it('generierte Dateien und Einbindungen sind aktuell (sonst: node scripts/gen-ui-theme.mjs)', async () => {
     const { generate } = await import('../scripts/gen-ui-theme.mjs');
     const { files, components } = generate();

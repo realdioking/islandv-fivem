@@ -3,6 +3,12 @@ body.theme-new .kennzeichen_search_warning {
   background: rgba(var(--iv-danger-rgb), 0.3);
   border: 0.1vh solid rgba(var(--iv-danger-rgb), 0.2);
   color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
+  border-radius: 0.48vh;
 }
 body.theme-new .kennzeichen_search_input {
   color: var(--kennzeichen-primary-text, rgb(var(--iv-accent-rgb)));

@@ -1,0 +1,9 @@
+/* Phase 4 – Boombox, neues Design: dunkle Karte statt Weiß, Titel lesbar auf dem Hintergrundbild */
+body.theme-new .player { background-color: var(--iv-bg); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-l); box-shadow: var(--iv-shadow); overflow: hidden; }
+body.theme-new .player .head .front { background: linear-gradient(180deg, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.55)); }
+body.theme-new .player .head .titulo_song { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+body.theme-new .player .timeline { background: var(--iv-surface); }
+body.theme-new .player .timeline .controllers .back,
+body.theme-new .player .timeline .controllers .play,
+body.theme-new .player .timeline .controllers .forward { background: var(--iv-surface-2); color: var(--iv-text); border: 1px solid var(--iv-border); }
+body.theme-new .player .timeline .controllers .play:hover { background: var(--iv-accent-soft); }

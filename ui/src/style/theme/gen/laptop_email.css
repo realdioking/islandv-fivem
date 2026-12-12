@@ -10,6 +10,9 @@ body.theme-new .email_badge_top {
 }
 body.theme-new .email_comp_sub_bar {
   background: rgba(var(--iv-accent-rgb), 0.7);
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
 body.theme-new .email_comp_nav_item.active {
   background: rgba(var(--iv-accent-rgb), 0.5);
@@ -41,9 +44,19 @@ body.theme-new .email_list_item_delete {
   background: rgba(var(--iv-danger-rgb), 0.2);
   border: 1px solid rgba(var(--iv-danger-rgb), 0.4);
   color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
+  border-radius: 0.72vh;
 }
 body.theme-new .email_list_item_delete:hover {
   background: rgba(var(--iv-danger-rgb), 0.4);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
 }
 body.theme-new .email_detail_sender {
   color: rgb(var(--iv-text-rgb));
@@ -55,10 +68,20 @@ body.theme-new .email_pay_button_inline {
   background: rgba(var(--iv-success-rgb), 0.3);
   border: 0.15vh solid rgba(var(--iv-warn-rgb), 0.5);
   color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
+  border-radius: 0.96vh;
 }
 body.theme-new .email_pay_button_inline:hover {
   background: rgba(var(--iv-success-rgb), 0.5);
   border-color: rgba(var(--iv-warn-rgb), 0.8);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }
 body.theme-new .email_detail_fine {
   background: rgba(var(--iv-danger-rgb), 0.1);
@@ -74,17 +97,37 @@ body.theme-new .email_pay_button {
   background: rgba(var(--iv-success-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.5);
   color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
+  border-radius: 1.2vh;
 }
 body.theme-new .email_pay_button:hover {
   background: rgba(var(--iv-success-rgb), 0.5);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
 }
 body.theme-new .email_delete_button {
   background: rgba(var(--iv-danger-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-danger-rgb), 0.5);
   color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
+  border-radius: 1.2vh;
 }
 body.theme-new .email_delete_button:hover {
   background: rgba(var(--iv-danger-rgb), 0.5);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
 }
 body.theme-new .email_list_scroll::-webkit-scrollbar-thumb,
 body.theme-new .email_detail_body_wrapper::-webkit-scrollbar-thumb {
