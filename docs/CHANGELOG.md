@@ -5,7 +5,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Offene Punkte, Monitoring, Migrationen V032–V040
 
-- **Fraktionen:** Alle Fraktionen stellen mit Rang 0 „Rekrut“ ein; Sperre ab Rang 1 (< 3 Tage → 7, Tag 3–7 → 3, danach keine), auch im Darknet (vorher pauschal 7 Tage).
+- **Fraktionen:** Alle Fraktionen stellen mit Rang 0 „Rekrut“ ein. Staffel: < 3 Tage → 7, Tag 3–7 → 3, danach keine Sperre, auch im Darknet (vorher pauschal 7 Tage). Kündigung als Rekrut ist nur im öffentlichen Dienst (SAMD, SAPD, FIB, DMV, DOJ, Army) sperrfrei; bei Gangs gilt die Staffel auch für Rang 0.
 - **Charaktererstellung:** Speichern vor Weltwechsel; scheitert es, öffnet sich der Creator erneut, „Fertig“ ist wiederholbar.
 - **Fahrzeuge:** Händlergutschrift erst nach gespeichertem Fahrzeug; gemeinsame Sperre je Fahrzeug für Einparken, Abschleppen, Ausparken und Verwahrstelle.
 - **LSMC:** Rangwechsel über die gemeinsame Funktion `changeMemberRank`.

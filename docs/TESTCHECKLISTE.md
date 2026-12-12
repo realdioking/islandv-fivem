@@ -309,7 +309,8 @@ Alles, was im Code fertig und automatisch getestet ist, aber **noch nicht im Spi
 ## 12. Offene Punkte und Migrationen V032–V040 (12.12.2026)
 
 - [ ] Serverstart: Konsole zeigt V032–V040 ohne FEHLER-Zeilen (Backup vorher angelegt)
-- [ ] FIB/Gang-Einladung: neues Mitglied ist „Rekrut“; Kündigung als Rekrut ohne Sperre, ab Rang 1 gestaffelt
+- [ ] FIB-Einladung: neues Mitglied ist „Rekrut“; Kündigung als Rekrut ohne Sperre, ab Rang 1 gestaffelt
+- [ ] Gang-Einladung: „Rekrut“; Kündigung als Rekrut nach 1 Tag → 7 Tage Sperre
 - [ ] Darknet-Kick nach 5 Tagen → 3 Tage Sperre; Darknet-Logos sichtbar
 - [ ] Charaktererstellung bis „Fertig“ normal durchlaufen
 - [ ] Fahrzeug parallel einparken und abschleppen lassen → Meldung „passiert gerade schon etwas“

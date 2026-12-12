@@ -21,8 +21,13 @@ describe('Rekrutenrang und Fraktionssperre (Betreiberwunsch 12.12.2026, alle Fra
     expect(rankName(2, 1)).toBe('Cadet');
     expect(rankName(0, 0)).toBe('');
   });
-  it('Rekrut (Rang 0): keine Sperre', () => {
-    for (const f of ALL) expect(lockDays(f, 0, 1)).toBe(0);
+  it('Rekrut (Rang 0): keine Sperre nur im öffentlichen Dienst (SAMD, SAPD, FIB, DMV, DOJ, Army)', () => {
+    for (const f of [1, 2, 3, 4, 6, 7]) expect(lockDays(f, 0, 1)).toBe(0);
+    for (const f of [12, 15, 31]) {
+      expect(lockDays(f, 0, 1)).toBe(7); // Gang: Staffel gilt auch für Rang 0
+      expect(lockDays(f, 0, 5)).toBe(3);
+      expect(lockDays(f, 0, 8)).toBe(0);
+    }
   });
   it('ab Rang 1: < 3 Tage → 7 Tage, Tag 3–7 → 3 Tage, danach keine', () => {
     for (const f of ALL) {
