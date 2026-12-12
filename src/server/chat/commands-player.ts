@@ -5,7 +5,7 @@ import { db } from '../core/db';
 import { sendWebhook } from '../core/discord';
 import { createLogger } from '../core/logger';
 import { announceAll, notify } from '../core/notify';
-import { hashPassword, legacySha1 } from '../core/password';
+import { hashPassword } from '../core/password';
 import { adminLevel } from '../core/permissions';
 import { players } from '../core/player';
 import { world } from '../core/world';
@@ -18,10 +18,10 @@ import { rpLabel } from '../character/lookup';
 /** PLY-07 – Spielerbefehle aus ChatEvent.chat_send (Abschnitt "Spieler COMMANDS"). */
 const log = createLogger('chat');
 
-/** Speichert ein neues Passwort im Alt- (SHA1(MD5)) und Neuformat (scrypt über MD5, wie beim Login gesendet). */
+/** Speichert ein neues Passwort (scrypt über MD5, wie beim Login gesendet); SEC-09: kein SHA1-Althash mehr. */
 export async function storePassword(accountId: number, plain: string): Promise<void> {
   const md5hex = md5(plain);
-  await db().execute('UPDATE `account` SET `password` = ?, `password_v2` = ? WHERE `id` = ?', [legacySha1(md5hex), await hashPassword(md5hex), accountId]);
+  await db().execute('UPDATE `account` SET `password` = ?, `password_v2` = ? WHERE `id` = ?', ['', await hashPassword(md5hex), accountId]);
 }
 
 /** Math.Round(x, 2) */

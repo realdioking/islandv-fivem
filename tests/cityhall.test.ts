@@ -135,5 +135,7 @@ describe('Rathaus', () => {
     await call('nativeUI_getSocialpay', 1);
     expect([a.jobId, a.inJob]).toEqual([0, false]);
     expect(notes(1).at(-1)).toBe('Du hast den Job gekündigt!');
+    // SEC-55: laufender Job wird sauber beendet (Checkpoint/Jobfahrzeug)
+    expect(to(1, 'job_stop')).toHaveLength(1);
   });
 });

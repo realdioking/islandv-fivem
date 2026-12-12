@@ -25,7 +25,7 @@ import { onPressE } from '../keypress/press-e';
  *   Platz!“. B6/B7: Kleiner Blobfisch/Delfin geben ihre eigenen Items (278/281), große Blobfische 280. B11: Ohne Köder
  *   beim Einholen kein Fang. B12: Animation läuft bis zum Einholen. B13/B14/B22: Austragen bei Tod, Verbindungsende,
  *   Fahrzeug; nicht im Fahrzeug, nicht tot/gefesselt starten. B15: Biss-Zeitfenster mit Kennung. B21: Farbe „yellow“.
- * - Unverändert (OPEN-E1): B1 Boot nur „Schlepper in 15 m“, B4 Wurf 0 = nichts gefangen (Köder weg), B8 Größen 1/6–3/6–2/6.
+ * - Unverändert (OPEN-E14, vormals doppelt als OPEN-E1 geführt): B1 Boot nur „Schlepper in 15 m“, B4 Wurf 0 = nichts gefangen (Köder weg), B8 Größen 1/6–3/6–2/6.
  */
 const log = createLogger('fishing');
 

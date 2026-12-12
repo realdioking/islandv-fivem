@@ -5,6 +5,7 @@ import { refreshInventory } from '..';
 import { registerConsumables } from './consumables';
 import { registerFood } from './food';
 import { dispatchItemUse } from './registry';
+import { pingTooHigh } from '../../core/ping';
 
 /**
  * inventory_useItem (InventoryEvent.cs). Die Typen melden sich in ihren Dateien an; Schweißbrenner 66 am Labor
@@ -20,7 +21,7 @@ export function registerItemUseSystem(): void {
   registerConsumables();
 
   onClient('inventory_useItem', [arg.int(0)] as const, async (p, itemId) => {
-    if (GetPlayerPing(String(p.id)) > 120) return;
+    if (pingTooHigh(p)) return;
     if (GetVehiclePedIsIn(p.ped, false) !== 0 && !USABLE_IN_VEHICLE.has(itemId)) return;
     const c = characterOf(p);
     if (!c || c.itemUse || c.cuffed) return;

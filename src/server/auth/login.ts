@@ -10,6 +10,7 @@ import { logLogin } from '../core/gamelog';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { checkPassword, hashPassword } from '../core/password';
+import { setFrakVer, setTeamVer } from '../core/permissions';
 import { isConnected, players, type IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import {
@@ -184,7 +185,8 @@ async function attemptLogin(p: IvPlayer, username: string, passwordHash: string,
   const adminLevel = Number(account.adminLevel) || 0;
   if (testServer && adminLevel === 0) return p.kick('Der Testserver ist nur für Teammitglieder.');
 
-  if (pw.needsUpgrade) await storeNewPasswordHash(q, account.id, await hashPassword(passwordHash));
+  // SEC-09: SHA1-Althash ablösen – vorhandenen scrypt-Hash behalten, sonst neu erzeugen
+  if (pw.needsUpgrade) await storeNewPasswordHash(q, account.id, account.password_v2 ?? (await hashPassword(passwordHash)));
   await recordIdentifiers(q, account.id, p.identifiers().all, p.tokens()).catch((e) => log.error('Identifier konnten nicht gespeichert werden', e));
 
   clearLoginTimer(p);
@@ -193,6 +195,9 @@ async function attemptLogin(p: IvPlayer, username: string, passwordHash: string,
   p.data.set('accID', account.id);
   p.data.set('adminlevel', adminLevel);
   p.setShared('adminRank', adminLevel);
+  // OPEN-08 behoben: Team-/Fraktionsverwaltung aus der DB laden (Bestand setzte sie nur bis zum nächsten Reconnect)
+  setTeamVer(p, Number(account.teamver) === 1 ? 1 : 0);
+  setFrakVer(p, Number(account.frakver) === 1 ? 1 : 0);
   p.setShared('aduty', false);
   p.setShared('spy', false);
 

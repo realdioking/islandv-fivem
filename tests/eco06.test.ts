@@ -217,7 +217,7 @@ describe('Farmfeld', () => {
 
 describe('Verarbeiter', () => {
   const ctx = (c: Ch, itemId: number, amount: number) => ({ p: c.player, c, oldInv: 0, newInv: 9, itemId, amount, typeId: 99, weight: amount * 0.5 });
-  it('nur am Verarbeiter, nur Rohstoff, 400 kg; Durchlauf nach time; Entnahme (SEC-73, BUG-114)', async () => {
+  it('nur am Verarbeiter, nur Rohstoff, 400 kg; Durchlauf nach time; Entnahme (SEC-99, BUG-114)', async () => {
     const slot = slots.inventorySlot(9)!;
     at(1, 500, 0, 0);
     expect(slot.accept!(ctx(a, 45, 50))).toBe(false); // weit weg, Client-ID 99 egal

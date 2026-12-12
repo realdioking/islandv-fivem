@@ -118,7 +118,7 @@ describe('Payday', () => {
     const core = await import('../src/server/fraction/core');
     expect(core.fractionById(4)!.money).toBe(240);
     expect(core.fractionById(2)!.money).toBe(144);
-    expect(H.houseById(6)!.income - incomeBefore).toBe(300);
+    expect(H.houseById(6)!.income - incomeBefore).toBe(240); // OPEN-W2 korrigiert: Haus erhält, was der verheiratete Mieter zahlt (80 %)
   });
 
   it('Dienstlohn mit Nachtzuschlag, Doppel-Payday, Level-Aufstieg', async () => {

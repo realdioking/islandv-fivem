@@ -944,7 +944,8 @@ export default Windows.register({
             this.gender = gender
             if(!this.beautifyCharakter){
                 if (gender == 1) {
-                    this.gender = 0;
+                    // OPEN-07/BUG-15 behoben: Bestand setzte hier 0 → Frauen bekamen die Männerlisten
+                    this.gender = 1;
                     mp.trigger("createChar_setCloth", 8, 15, 0)
                 } else {
                     this.gender = 0;

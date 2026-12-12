@@ -99,8 +99,8 @@ export function registerKeypress(): void {
   onKey('press_h', (p, c) => {
     logKeypress(c.characterId, 'H');
     if (inVehicle(p)) return;
-    // Bestand: (!dead || !cuffed || !policeCuffed) – praktisch immer wahr; unverändert (KNOWN_ISSUES BUG-21).
-    if (!c.dead || !c.cuffed || !c.policeCuffed) {
+    // BUG-21 behoben: Bestand prüfte (!dead || !cuffed || !policeCuffed) – immer wahr; Hände hoch nur lebend und ungefesselt
+    if (!c.dead && !c.cuffed && !c.policeCuffed) {
       c.handUp = !c.handUp;
       if (c.handUp) playAnimation(c, 'mp_pol_bust_out', 'guard_handsup_loop', { flag: 49 });
       else stopAnimation(c);

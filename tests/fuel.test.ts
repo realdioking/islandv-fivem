@@ -26,6 +26,9 @@ Object.assign(g, {
   GetVehiclePedIsIn: (ped: number) => inVeh.get(ped) ?? 0,
   GetAllVehicles: () => [],
   DoesEntityExist: (e: number) => e > 0,
+  SetVehicleDoorsLocked: () => undefined,
+  DeleteEntity: () => undefined,
+  Entity: () => ({ state: { set: () => undefined, get: () => undefined } }),
   CancelEvent: () => undefined,
   Player: () => ({ state: { set: () => undefined } }),
   source: 0,
@@ -115,6 +118,16 @@ beforeEach(() => {
 });
 
 describe('Tanken', () => {
+  it('OPEN-E1: Jobfahrzeug (−1002) und −1003 können nicht getankt werden', async () => {
+    const sp = await import('../src/server/vehicles/special');
+    sp.addSpecialVehicle({ entity: 777, id: -1002, accountId: a.accountId, locked: false, engine: false, info: '', lockLabel: '' });
+    await call('menu_veh_fillFuel', 1, -1002);
+    expect(notes(1).at(-1)).toBe('Der Fahrzeug kann nicht getankt werden!');
+    sp.removeSpecialVehicle(777);
+    const before = notes(1).length;
+    await call('menu_veh_fillFuel', 1, -1002); // kein eigenes Jobfahrzeug → still (Bestand)
+    expect(notes(1).length).toBe(before);
+  });
   it('Säulenart, Motor und Tür werden geprüft', async () => {
     car.fuelType = 0;
     await call('menu_veh_fillFuel', 1, 11);

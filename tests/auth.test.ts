@@ -31,6 +31,14 @@ describe('md5 (Port der Client-Funktion)', () => {
     await expect(checkPassword(md5('geheim'), stored, null)).resolves.toEqual({ ok: true, needsUpgrade: true });
     await expect(checkPassword(md5('falsch'), stored, null)).resolves.toEqual({ ok: false, needsUpgrade: false });
   });
+  it('SEC-09: mit scrypt-Hash zählt nur scrypt; ein noch vorhandener Althash wird zum Leeren markiert', async () => {
+    const { hashPassword } = await import('../src/server/core/password');
+    const v2 = await hashPassword(md5('geheim'));
+    await expect(checkPassword(md5('geheim'), legacySha1(md5('geheim')), v2)).resolves.toEqual({ ok: true, needsUpgrade: true });
+    await expect(checkPassword(md5('geheim'), '', v2)).resolves.toEqual({ ok: true, needsUpgrade: false });
+    // Althash allein reicht nicht mehr, sobald scrypt existiert
+    await expect(checkPassword(md5('falsch'), legacySha1(md5('falsch')), v2)).resolves.toMatchObject({ ok: false });
+  });
 });
 
 describe('Datumswerte', () => {

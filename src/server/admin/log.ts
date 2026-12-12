@@ -16,13 +16,10 @@ function fire(sql: string, params: (string | number)[]): void {
 
 /**
  * Log.logAdmin(player, type, text, sendText).
- * Bestand: Für die Accounts "Rykon" (nur Typ Teleport), "MKI" und "IVToni" wurde nichts protokolliert –
- * unverändert übernommen, siehe KNOWN_ISSUES SEC-19 (Rückfrage offen).
+ * Bestand: Für die Accounts "Rykon" (nur Typ Teleport), "MKI" und "IVToni" wurde nichts protokolliert.
+ * SEC-19 behoben (Betreiber 12.12.2026: Admin-Abuse lückenlos nachvollziehbar) – jede Admin-Handlung wird geloggt.
  */
 export function logAdmin(p: IvPlayer, type: string, text: string, sendText = false): void {
-  const name = p.accountName ?? '';
-  if (name === 'Rykon' && type === 'Teleport') return;
-  if (name === 'MKI' || name === 'IVToni') return;
   fire('INSERT INTO `log_admin` (`accID`, `type`, `text`) VALUES (?, ?, ?)', [p.accountId ?? -1, type, text]);
   if (!sendText) return;
   for (const c of characters.values()) {

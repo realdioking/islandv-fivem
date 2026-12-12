@@ -140,24 +140,8 @@
         mounted: function () {
             window.addEventListener("mouseup", this.mouseup)
 
-            const request = require('request');
-
-            const options = {
-            method: 'GET',
-            url: 'https://alpha-apis-finance1.p.rapidapi.com/companies/AAPL/historical_data/marketcap',
-            qs: {start_date: '2018-01-01', frequency: 'daily', page_size: '100'},
-            headers: {
-                'x-rapidapi-key': '7dfc355d1amsh898fe8cbb21de25p1d2ddajsnbea6486e91ed',
-                'x-rapidapi-host': 'alpha-apis-finance1.p.rapidapi.com',
-                useQueryString: true
-            }
-            };
-
-            request(options, function (error, response, body) {
-                if (error) throw new Error(error);
-
-                console.log(body);
-            });
+            // SEC-08/BUG-12 behoben: Bestand rief hier mit fest eingebautem RapidAPI-Schlüssel Börsendaten ab und gab sie nur
+            // in der Konsole aus (keine sichtbare Funktion; `require('request')` läuft im Browser nicht). Entfernt.
         },
     })
 </script>

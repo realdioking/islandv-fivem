@@ -11,6 +11,7 @@ import type { IvPlayer, Vec3 } from '../core/player';
 import { every } from '../core/timers';
 import { addBlip } from '../core/world-entities';
 import { onPressE } from '../keypress/press-e';
+import { ownSpecialVehicle } from './special';
 import { allVehicles, vehicleByEntity, vehicleById, type IvVehicle } from './vehicle';
 
 /**
@@ -180,7 +181,8 @@ async function stationData(s: FuelStation, v: IvVehicle, roundLiters: boolean): 
 
 /** menu_veh_fillFuel */
 export async function openFuelWindow(p: IvPlayer, vehId: number): Promise<void> {
-  if (vehId === -1003) {
+  // Bestand: Jobfahrzeug (−1002, nur das eigene) und −1003 können nicht getankt werden (MenuVehicleEvent.cs:423-437)
+  if (vehId === -1003 || (vehId === -1002 && p.accountId != null && ownSpecialVehicle(p.accountId, -1002))) {
     notify(p, 'red', 'Fahrzeuginformation', 'Der Fahrzeug kann nicht getankt werden!');
     return;
   }

@@ -34,16 +34,18 @@ export async function verifyScrypt(password: string, stored: string): Promise<bo
 
 export interface PasswordCheck {
   ok: boolean;
-  /** true, wenn das Passwort nur im Altformat (SHA1) vorlag und jetzt ein neuer Hash gespeichert werden sollte. */
+  /** true, wenn noch ein SHA1-Althash gespeichert ist: nach erfolgreichem Login scrypt speichern und den Althash leeren. */
   needsUpgrade: boolean;
 }
 
 /**
  * Prüft ein Passwort gegen neuen Hash (falls vorhanden) und sonst gegen den alten SHA1-Hash.
- * Der alte Hash bleibt in `account.password` erhalten (Kompatibilität mit ACP/Website).
+ * SEC-09 (Betreiberentscheidung 12.12.2026, „alle Passwort-Systeme gleich“): einziges Verfahren ist scrypt über den
+ * vom Client gesendeten MD5-Wert (Format scrypt$N$r$p$salt$hash). Der SHA1-Althash wird nicht mehr geschrieben und
+ * nach dem ersten erfolgreichen Login geleert. ACP/Website müssen dasselbe Verfahren nutzen (docs/phase2/DECISIONS.md).
  */
 export async function checkPassword(password: string, legacyHash: string | null, newHash: string | null): Promise<PasswordCheck> {
-  if (newHash) return { ok: await verifyScrypt(password, newHash), needsUpgrade: false };
+  if (newHash) return { ok: await verifyScrypt(password, newHash), needsUpgrade: !!legacyHash };
   if (!legacyHash) return { ok: false, needsUpgrade: false };
   const a = Buffer.from(legacySha1(password));
   const b = Buffer.from(legacyHash.toLowerCase());

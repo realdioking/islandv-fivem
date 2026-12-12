@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Row, SqlParam } from '../src/server/core/db';
-import { legacySha1, verifyScrypt } from '../src/server/core/password';
+import { verifyScrypt } from '../src/server/core/password';
 import { md5 } from '../src/shared/md5';
 
 /**
@@ -163,7 +163,7 @@ describe('Chat-Kern (PLY-07)', () => {
   it('/changepw speichert das Passwort mit Groß-/Kleinschreibung (BUG-19)', async () => {
     await say(3, '/changepw GeHeim12 GeHeim12');
     const upd = executed.find((e) => e.sql.startsWith('UPDATE `account` SET `password`'))!;
-    expect(upd.params[0]).toBe(legacySha1(md5('GeHeim12')));
+    expect(upd.params[0]).toBe(''); // SEC-09/ADR-018: kein SHA1-Althash mehr
     expect(await verifyScrypt(md5('GeHeim12'), String(upd.params[1]))).toBe(true);
     expect(upd.params[2]).toBe(30);
   });

@@ -5,7 +5,7 @@ import { logFractionActivity } from '../core/gamelog';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
-import { capExemptRank, isGtfCapReached } from '../fraction/core';
+import { capExemptRank, isFmedicCapReached, isGtfCapReached } from '../fraction/core';
 import { rankName } from '../interaction/documents';
 import { serviceCalls } from '../phone/service';
 import { arg } from '../../shared/validation';
@@ -13,6 +13,7 @@ import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import * as akte from './akte';
 import { registerLaptopInvites, sendFractionInvite } from './invites';
 import { searchVehicle } from './kennzeichen';
+import { prisonList } from './lspd';
 import * as rundmeldung from './rundmeldung';
 
 /**
@@ -38,12 +39,23 @@ import * as rundmeldung from './rundmeldung';
  *   removeCrime, removeLicense, extendLicenseBan) sendet die UI (GOVERMENT.vue/ARMY.vue über AKTE.vue), der Client
  *   leitet sie weiter, im Bestand gab es dafür aber keinen Server-Handler (Akte-Details öffneten nie). Jetzt
  *   registriert und an akte.ts delegiert (dort: Fraktion des Präfixes + Dienst).
+ * - BUG prisonActive (KNOWN_ISSUES BUG-04): GOVERMENT.vue/ARMY.vue haben einen Häftlings-Tab, goverment.js/army.js
+ *   leiten `laptop_<Präfix>_prisonActive` weiter und erwarten `laptop_<Präfix>_setPrisonActive` – der Bestand hatte
+ *   dafür keinen Server-Handler (Tab blieb leer). Jetzt wie im LSPD-Laptop (lspd.ts prisonList: Online-Häftlinge,
+ *   Restzeit in HE), nur für Mitglieder der App-Fraktion (laptopPermissions.js zeigt Fremdfraktionen den Tab nicht).
+ * - BUG fmedic (KNOWN_ISSUES BUG-04): goverment.js/army.js leiten `laptop_<Präfix>_fmedic(accountID)` weiter, ein
+ *   Server-Handler fehlte. Jetzt wie laptop_lspd_fmedic (LaptopLSPDEvent.cs): Ausführender ab Rang 11 der
+ *   App-Fraktion, Ziel in derselben Fraktion, FMEDIC-Cap mit Ausnahme der Leitung ab Rang 10 (Betreiberentscheidung
+ *   OPEN-L1, capExemptRank), Texte 1:1 aus dem LSPD-Handler. Die Verwaltungsliste liefert dafür jetzt den echten
+ *   `fmedic`-Wert (vorher fest false).
  * - SQL parametrisiert (Bestand: Stringverkettung).
  */
 
 const DENIED = 'Du bist dazu nicht berechtigt!';
 const LEAD_RANK = 10;
 const GTF_RANK = 11;
+/** laptop_lspd_fmedic: Feldmedic vergeben/entziehen ab Rang 11 */
+const FMEDIC_RANK = 11;
 const ACCOUNT_ID = arg.int(0, 2_147_483_647);
 const ID = arg.int(-2_147_483_648, 2_147_483_647);
 
@@ -143,7 +155,7 @@ export function createStateApp(cfg: StateAppConfig) {
   /* ---------- Verwaltung ---------- */
   async function manageData(c: Character) {
     let list: Record<string, unknown>[] = [];
-    const entry = (e: { id: number; name: string; accountID: number; number: number; rank: number; gtf: boolean; online: boolean; suspend: string | null }) => ({
+    const entry = (e: { id: number; name: string; accountID: number; number: number; rank: number; gtf: boolean; fmedic: boolean; online: boolean; suspend: string | null }) => ({
       rank: e.rank,
       rankname: null,
       dutyrank: null,
@@ -153,7 +165,7 @@ export function createStateApp(cfg: StateAppConfig) {
       codename: null,
       accountID: e.accountID,
       gtf: e.gtf,
-      fmedic: false,
+      fmedic: e.fmedic,
       civilduty: false,
       duty: false,
       specialduty: false,
@@ -163,15 +175,15 @@ export function createStateApp(cfg: StateAppConfig) {
     const now = Date.now();
     for (const o of members()) {
       const suspend = o.suspend && o.suspend.getTime() > now ? formatSuspend(o.suspend) : null;
-      list.push(entry({ id: o.characterId, name: fullName(o), accountID: o.accountId, number: o.phoneNumber, rank: o.fracRank, gtf: o.gtf, online: true, suspend }));
+      list.push(entry({ id: o.characterId, name: fullName(o), accountID: o.accountId, number: o.phoneNumber, rank: o.fracRank, gtf: o.gtf, fmedic: o.fmedic, online: true, suspend }));
     }
-    const rows = await db().query('SELECT `id`, `account_id`, `firstname`, `lastname`, `fracRank`, `phoneNumber`, `gtf`, `suspend` FROM `characters` WHERE `fractionID` = ?', [F]);
+    const rows = await db().query('SELECT `id`, `account_id`, `firstname`, `lastname`, `fracRank`, `phoneNumber`, `gtf`, `fmedic`, `suspend` FROM `characters` WHERE `fractionID` = ?', [F]);
     for (const r of rows) {
       const id = n(r.id);
       if (list.some((m) => m.id === id)) continue;
       const sd = parseDbDate(r.suspend);
       const suspend = sd && sd.getTime() > now ? formatSuspend(sd) : null;
-      list.push(entry({ id, name: `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`, accountID: n(r.account_id), number: n(r.phoneNumber), rank: n(r.fracRank), gtf: bool(r.gtf), online: false, suspend }));
+      list.push(entry({ id, name: `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`, accountID: n(r.account_id), number: n(r.phoneNumber), rank: n(r.fracRank), gtf: bool(r.gtf), fmedic: bool(r.fmedic), online: false, suspend }));
     }
     list = list.sort((a, b) => Number(b.rank) - Number(a.rank) || String(a.name).localeCompare(String(b.name), 'de'));
     return {
@@ -306,6 +318,39 @@ export function createStateApp(cfg: StateAppConfig) {
     notify(p, 'red', 'Rangänderung', `Du hast ${String(r.firstname ?? '')} ${String(r.lastname ?? '')}${next ? cfg.gtfText.added : cfg.gtfText.removed}`);
   }
 
+  const fmedicCapText = 'Das FMEDIC-Cap für diese Fraction ist bereits erreicht!';
+  const fmedicText = (name: string, on: boolean) => `Du hast ${name}${on ? ' zu Feldmedic hinzugefügt!' : ' als Feldmedic entfernt!'}`;
+  /** laptop_<Präfix>_fmedic (Bestand: kein Handler) – Rechte, Cap und Texte wie laptop_lspd_fmedic */
+  async function fmedic(p: IvPlayer, c: Character, accountId: number): Promise<void> {
+    if (c.fractionId !== F) return;
+    const allowed = c.fracRank >= FMEDIC_RANK;
+    // Cap gilt nur für Ausführende unter Rang 10 (capExemptRank) – bei Mindestrang 11 also faktisch nie, wie im LSPD
+    const capReached = async () => !capExemptRank(c) && (await isFmedicCapReached(F, accountId));
+    const t = characters.get(accountId);
+    if (t) {
+      if (!allowed || t.fractionId !== F) return notify(p, 'red', 'Berechtigung', DENIED);
+      if (!t.fmedic && (await capReached())) return notify(p, 'red', 'Cap erreicht', fmedicCapText);
+      t.fmedic = !t.fmedic;
+      notify(p, 'red', 'Rangänderung', fmedicText(fullName(t), t.fmedic));
+      notify(t.player, 'red', 'Rangänderung', t.fmedic ? 'Du bist nun Feldmedic!' : 'Du bist als Feldmedic entfernt worden!');
+      await db().execute('UPDATE `characters` SET `fmedic` = ? WHERE `id` = ?', [t.fmedic ? 1 : 0, t.characterId]);
+      return;
+    }
+    const r = await offlineByAccount(accountId, '`id`, `fmedic`, `firstname`, `lastname`, `fractionID`');
+    if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+    if (!allowed || n(r.fractionID) !== F) return notify(p, 'red', 'Berechtigung', DENIED);
+    const next = !bool(r.fmedic);
+    if (next && (await capReached())) return notify(p, 'red', 'Cap erreicht', fmedicCapText);
+    await db().execute('UPDATE `characters` SET `fmedic` = ? WHERE `id` = ? AND `fractionID` = ?', [next ? 1 : 0, n(r.id), F]);
+    notify(p, 'red', 'Rangänderung', fmedicText(`${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`, next));
+  }
+
+  /* ---------- Häftlinge (Bestand: kein Handler, siehe Kopf) ---------- */
+  function prisonActive(p: IvPlayer, c: Character): void {
+    if (c.fractionId !== F) return;
+    p.triggerEvent(ev('setPrisonActive'), JSON.stringify(prisonList()));
+  }
+
   /* ---------- Notrufe ---------- */
   function servicesActive(p: IvPlayer, c: Character): void {
     const list: Record<string, unknown>[] = [];
@@ -384,6 +429,8 @@ export function createStateApp(cfg: StateAppConfig) {
     onClient(ev('uprank'), [ACCOUNT_ID] as const, withChar((p, c, a: number) => changeRank(p, c, a, true)));
     onClient(ev('manageActive'), [], withChar(manageActive));
     onClient(ev('gtf'), [ACCOUNT_ID] as const, withChar(gtf));
+    onClient(ev('fmedic'), [ACCOUNT_ID] as const, withChar(fmedic));
+    onClient(ev('prisonActive'), [], withChar(prisonActive));
     onClient(ev('servicesActive'), [], withChar(servicesActive));
     onClient(ev('acceptRequest'), [ID] as const, withChar(acceptRequest));
     onClient(ev('removeRequest'), [ID, arg.optional(arg.str(256), '')] as const, withChar((p, c, id: number) => removeRequest(p, c, id)));
@@ -412,5 +459,5 @@ export function createStateApp(cfg: StateAppConfig) {
     onClient(ev('extendLicenseBan'), [ID, ID] as const, (p, id, lic) => akte.extendLicenseBan(p, id, lic, cfg.prefix));
   }
 
-  return { register, overview, manageData, homeActive, manageActive, addMember, kick, changeRank, gtf, servicesActive, acceptRequest, removeRequest, removeCrime, saveDetails };
+  return { register, overview, manageData, homeActive, manageActive, addMember, kick, changeRank, gtf, fmedic, prisonActive, servicesActive, acceptRequest, removeRequest, removeCrime, saveDetails };
 }

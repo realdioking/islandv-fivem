@@ -11,6 +11,10 @@ import { addBlip, addMarker, createWorldObject, createWorldPed, playWorldPedAnim
 import { ADMIN_JAIL_POS } from '../../character/lifecycle';
 import { loadCells } from '../../fraction/prison';
 import { command, tryInt, tryNum } from '../../chat/registry';
+import { rpLabel } from '../../character/lookup';
+import { allDealers, refreshDealerOffers } from '../../vehicles/dealer';
+import { logAdmin } from '../log';
+import { multiVehicleModel } from './vehicles';
 
 /**
  * ADM-01 – Bau- und Testserver-Befehle aus src/Command/Admin/*.cs ([Command]-Attribute).
@@ -390,7 +394,52 @@ export function registerBuildCommands(): void {
   });
 
   /* ---------- CreateVehicleShop.cs ---------- */
-  // /createdv und /refreshvehicles folgen mit VEH bzw. dem Autohaus (brauchen mVeh-Fahrzeugdaten und Var.vehicleShop).
+  // /createdv – Ausstellungsfahrzeug aus dem Multi-Fahrzeug (/mveh) anlegen, in dem der Admin sitzt.
+  // Bestand: player.Vehicle mit Data "mVeh", Modell aus "vehName", Position/Rotation.Z/Farben des Fahrzeugs.
+  // Wie im Bestand nur in der Datenbank – das Fahrzeug erscheint nach dem nächsten Laden der Autohäuser (Neustart);
+  // das Multi-Fahrzeug selbst steht bis dahin an derselben Stelle.
+  dev('/createdv', {
+    level: 7,
+    args: [],
+    usage: '',
+    run: async (p, c) => {
+      const ent = GetVehiclePedIsIn(p.ped, false);
+      if (ent === 0) return;
+      const model = multiVehicleModel(ent);
+      if (model === undefined) return; // kein Multi-Fahrzeug (Bestand: HasData("mVeh"))
+      const [x = 0, y = 0, z = 0] = GetEntityCoords(ent);
+      const [primary, secondary] = GetVehicleColours(ent);
+      const res = await insert(
+        'INSERT INTO `vehicleshop_displayvehicle` (`model`, `x`, `y`, `z`, `r`, `primaryColor`, `secondaryColor`) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [model, r5(x), r5(y), r5(z), r4(GetEntityHeading(ent)), primary, secondary],
+      );
+      notify(p, 'green', 'Vehicle Shop', 'Du hast ein Fahrzeug angelegt!');
+      logAdmin(p, 'Vehicle Shop', `${rpLabel(c)} hat ein Ausstellungsfahrzeug (${model}) angelegt! (ID ${res.insertId})`, true);
+    },
+  });
+  // /refreshvehicles – Rotation aller Autohäuser (Bestand: foreach Var.vehicleShop → changeVehicles()).
+  // Unterschied zu /refreshveh (Chat, nur genau Level 7, überall): hier Testserver und Level 7+.
+  // Ausstellungsfahrzeuge (vehicleshop_displayvehicle) hängen nicht an der Rotation und bleiben – wie im Bestand – stehen.
+  dev('/refreshvehicles', {
+    level: 7,
+    args: [],
+    usage: '',
+    run: async (p, c) => {
+      let count = 0;
+      for (const d of [...allDealers()]) {
+        try {
+          await refreshDealerOffers(db(), d);
+          count++;
+        } catch (e) {
+          // Bestand: Fehler je Händler nur in der Konsole, die übrigen Händler laufen weiter
+          log.error(`Fehler beim Laden der Fahrzeuge für Vehicleshop ID ${d.id}`, e);
+        }
+      }
+      // Port: Rückmeldung (Bestand blieb still)
+      notify(p, 'green', 'Vehicle Shop', `Angebot von ${count} Autohäusern neu geladen.`);
+      logAdmin(p, 'Rotation', `${rpLabel(c)} hat die Rotation der Fahrzeuge ausgeführt!`, true);
+    },
+  });
   dev('/cvs', {
     level: 7,
     args: ['str'],

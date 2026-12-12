@@ -49,4 +49,18 @@ describe('CORE-04 Backup', () => {
       g.GetConvar = old;
     }
   });
+  it('OPEN-C4: 14 Tage alles, bis 90 Tage ein Backup je Woche, älter löschen; manuelle/fremde nie', async () => {
+    const { backupsToDelete } = await import('../src/server/core/backup');
+    const now = new Date(2026, 11, 12, 12, 0, 0);
+    const n = (d: Date, extra = '') => `backup_islandv_fivem_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_04-00-00${extra}.sql`;
+    const daysAgo = (k: number, h = 4) => new Date(2026, 11, 12 - k, h, 0, 0);
+    const recent = n(daysAgo(3));
+    // Woche mit Mo 16.11. – So 22.11.2026: drei Backups, nur das neueste (Sa 21.11.) bleibt
+    const w1 = n(new Date(2026, 10, 16, 4)), w2 = n(new Date(2026, 10, 18, 4)), w3 = n(new Date(2026, 10, 21, 4));
+    const old = n(daysAgo(120));
+    const manual = n(daysAgo(200), '_manuell');
+    const foreign = n(daysAgo(200)).replace('islandv_fivem', 'andere_db');
+    const del = backupsToDelete([recent, w1, w2, w3, old, manual, foreign, 'notizen.txt'], 'islandv_fivem', now);
+    expect(del).toEqual([old, w1, w2].sort());
+  });
 });

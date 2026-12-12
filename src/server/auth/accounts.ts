@@ -12,9 +12,11 @@ export interface AccountRow {
   banned: number | boolean | null;
   timeban: string | null;
   fivem_license: string | null;
+  teamver?: number | null;
+  frakver?: number | null;
 }
 
-const ACCOUNT_COLUMNS = '`id`, `username`, `password`, `password_v2`, `adminLevel`, `banned`, `timeban`, `fivem_license`';
+const ACCOUNT_COLUMNS = '`id`, `username`, `password`, `password_v2`, `adminLevel`, `banned`, `timeban`, `fivem_license`, `teamver`, `frakver`';
 
 /**
  * Bestand: `WHERE username LIKE @username` – LIKE wertet % und _ als Platzhalter aus.
@@ -37,7 +39,8 @@ export async function bindLicense(q: Queryable, accountId: number, license: stri
 }
 
 export async function storeNewPasswordHash(q: Queryable, accountId: number, hash: string): Promise<void> {
-  await q.execute('UPDATE `account` SET `password_v2` = ? WHERE `id` = ?', [hash, accountId]);
+  // SEC-09: Althash leeren (Spalte ist NOT NULL) – nur noch scrypt
+  await q.execute('UPDATE `account` SET `password_v2` = ?, `password` = ? WHERE `id` = ?', [hash, '', accountId]);
 }
 
 /** Alle Identifier/Tokens für spätere Bann-/Multiaccount-Prüfungen festhalten (Tabellen aus V001). */

@@ -21,18 +21,19 @@ import { addRentIncome, houseById, rentedHouses } from '../housing/houses';
  *  + Zuschuss vom Staat (Admin ≥ 1, nach Rang), Twitch Partner, Lohnauszahlung Nebenjob (workedMoney), Zusatzzahlung
  *  − Krankenversicherung 250, Steuern fürs Haus (Eigentümer, verheiratet 75 %), Miete für die Lagerhalle
  *    (175 bzw. 150 je Halle), KFZ Steuer (ausgeparkt voll, in der Garage halb, verheiratet 80 %; 15/15/25 % an die
- *    Fraktionen 2/3/4), Miete (verheiratet 80 %; das Haus erhält die volle Miete – OPEN-W2)
+ *    Fraktionen 2/3/4), Miete (verheiratet 80 %; das Haus erhält denselben Betrag – OPEN-W2 korrigiert)
  *  + im Dienst: Lohnauszahlung Job (fraction_payday nach Rang), Nachtzuschlag 10 % (23–16 Uhr, Fraktionen 1/2/3/4/6/7)
  *  + außer Dienst in Fraktion > 10: Gehalt (fraction_payday)
  *  Doppel-Payday verdoppelt die Einnahmen; Erfahrung +1 (Doppel-XP +2, an Feiertagen zweimal), Level-Aufstieg bei 3 × Level.
  *
  * Abweichung (BUG-131): Das Gehalt für Fraktionen > 10 fragte im Bestand die Funktion für Fraktionen 1–9 ab und war
  * immer 0; hier wird fraction_payday für die eigene Fraktion gelesen (derzeit keine Zeilen für > 10 → weiterhin 0).
- * Doppelte Partnerzahlung („Twitch Partner“ + „Zusatzzahlung“) und Rang-2-Zuschuss 21000 sind Betreiberfragen (OPEN-E9).
+ * OPEN-E9 (Betreiber 12.12.2026, korrigiert): Partnerbetrag nur einmal („Twitch Partner“, die doppelte „Zusatzzahlung“
+ * entfällt), Rang-2-Zuschuss 2100 statt 21000 (Tippfehler im Bestand).
  */
 const log = createLogger('payday');
 export const PAYDAY_SECONDS = 3600;
-const ADMIN_SUBSIDY: Record<number, number> = { 1: 1900, 2: 21000, 3: 1500, 4: 1900, 5: 2100, 6: 2300, 7: 2500, 8: 0 };
+const ADMIN_SUBSIDY: Record<number, number> = { 1: 1900, 2: 2100, 3: 1500, 4: 1900, 5: 2100, 6: 2300, 7: 2500, 8: 0 };
 const HOLIDAYS = new Set(['12-24', '12-25', '12-26', '12-31', '1-1']);
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -85,7 +86,6 @@ export async function payday(c: Character): Promise<void> {
   if (lvl >= 1) bank('Zuschuss vom Staat', (ADMIN_SUBSIDY[lvl] ?? 0) * mult, false);
   if (c.partnerPayday > 0) bank('Twitch Partner', c.partnerPayday * mult, false);
   bank('Lohnauszahlung Nebenjob', worked * mult);
-  bank('Zusatzzahlung', c.partnerPayday * mult, false);
   if (c.healthInsurance) bank('Krankenversicherung', -250);
 
   if (c.ownHouse > 0) {
@@ -107,7 +107,8 @@ export async function payday(c: Character): Promise<void> {
   const rented = rentedHouses(c.characterId);
   let rent = rented.reduce((s, x) => s + x.rent, 0);
   if (married) rent = r2(rent * 0.8);
-  for (const x of rented) await addRentIncome(x.house, x.rent);
+  // OPEN-W2 (Betreiber 12.12.2026): das Haus erhält genau, was der Mieter zahlt (verheiratet 80 %)
+  for (const x of rented) await addRentIncome(x.house, married ? r2(x.rent * 0.8) : x.rent);
   if (rent !== 0) bank('Miete', -rent);
 
   if (c.duty) {

@@ -15,7 +15,7 @@ export function setAdminLevel(p: IvPlayer, level: number): void {
   p.setShared('adminRank', level);
 }
 
-/** isTeamVer: SharedData "teamVer" == 1 (Bestand lädt den Wert beim Login nicht – siehe KNOWN_ISSUES OPEN-08). */
+/** isTeamVer: "teamVer" == 1 (seit OPEN-08 beim Login aus `account.teamver` geladen). */
 export function isTeamVer(p: IvPlayer | null | undefined): boolean {
   return !!p && p.data.get('teamVer') === 1;
 }

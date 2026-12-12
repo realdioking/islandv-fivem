@@ -149,6 +149,16 @@ export async function rotate(q: Queryable, d: Dealer, now = new Date(), rand = M
   await q.execute('UPDATE `vehicleshop` SET `nextRotate` = ? WHERE `id` = ?', [next, d.id]);
 }
 
+/**
+ * VehicleShopHandler.changeVehicles (unbedingt, ohne Blick auf nextRotate): Händler mit Rotation bekommen ein neues
+ * Angebot, danach wird das Angebot neu geladen. Bestand lud erst fest 10 s später (Rotation wurde nicht abgewartet)
+ * und hängte dabei an die bestehende Liste an, ohne sie zu leeren – hier wird nach der Rotation sofort ersetzt.
+ */
+export async function refreshDealerOffers(q: Queryable, d: Dealer): Promise<void> {
+  if (!d.ignoreReroll) await rotate(q, d);
+  await loadOffers(q, d);
+}
+
 export async function loadDealers(q: Queryable): Promise<void> {
   const rows = await q.query('SELECT * FROM `vehicleshop` WHERE `disabled` = 0');
   const list: Dealer[] = rows.map((r) => ({

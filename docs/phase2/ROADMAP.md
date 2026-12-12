@@ -1,0 +1,79 @@
+# IslandV – Roadmap nach der Migration (Wunschliste 12.12.2026)
+
+Stand: 12.12.2026. Grundlage: Wunschliste des Betreibers, drei Analysen (Known-Issues-Triage, Code-Audit, Abgleich Wunsch ↔ Bestand).
+Betreiberentscheidungen: Geld kaufmännisch runden · UI Neu/Alt pro Spieler wählbar (Server-Standard) · Anti-Cheat-Stufenmodell ohne Auto-Bann · Sicherheit zuerst.
+
+Status-Begriffe wie in CLAUDE.md: analysiert · implementiert · Tests erfolgreich · ingame getestet · abgenommen.
+
+## Antwort auf „Ist das Projekt sauber strukturiert, ohne Funktionen zu verlieren?“
+
+**Ja, überwiegend.** 250 TS-Dateien / 41.000 Zeilen in klaren Fachmodulen, gemeinsamer Kern (`core/`), nur 3× `any`, 800 Tests, 716/716 Server-Events und 97/97 Befehle abgedeckt, keine Platzhalter oder Stubs. Kein Hinweis auf verlorene Funktionen.
+Schwächen (werden in Phase 1c behoben, ohne Verhalten zu ändern):
+
+| Schwäche | Umfang |
+|---|---|
+| Kleinst-Helfer mehrfach kopiert | Abstand 14×, Cent-Rundung 34×, DB-Parser 15× |
+| Fraktions-IDs als nackte Zahlen | ~200 Vergleiche in 33 Dateien, Staatsfraktions-Liste 7× kopiert |
+| Geld als Gleitkommazahl | `+=` ohne Rundung, Drift möglich; 35 Geldspalten `double(12,2)` |
+| Fraktionsgeld-Buchung doppelt | `fraction/core.ts` und `fraction/bank.ts` |
+| 1 Import-Zyklus | fraction/bank → fraction/core → housing/houses → vehicles/garage |
+| Sehr lange Funktionen | `registerBuildCommands` 388, `initKeybinds` 364, `createStateApp` 312 Zeilen |
+| Permanente Client-Ticks | `controls.ts` (Schleife über alle Spieler pro Frame), `vehicles.ts` |
+| Charakter-Vollspeicherung alle 10 s ohne Änderungsprüfung | PERF-02 |
+| Testlücken | Admin-Befehle, `laptop/state-app`, `laptop/staff`, 37 von 42 Client-Modulen |
+| UI-Stack veraltet | Vue 2 + webpack 4; ~5.200 harte Farbwerte, kaum CSS-Variablen |
+
+## Phase 1 – Sicherheit und Fundament
+
+### 1a Known Issues – ✅ erledigt 12.12.2026
+- GOV/Army: Häftlingsliste und Feldmedic im Laptop (BUG-04) · `/createdv`, `/refreshvehicles` (ADM-01) · RapidAPI-Schlüssel entfernt, alte Bundles werden aufgeräumt (SEC-08/BUG-12) · Rathaus-Kündigung beendet Job (SEC-55) · Tankmeldung Jobfahrzeug (OPEN-E1).
+- Passwort nur scrypt (SEC-09, ADR-018) · Payday korrigiert (OPEN-W2/E9) · Backup-Aufbewahrung (OPEN-C4) · Admin-Log ohne Ausnahmen (SEC-19) · Hände hoch (BUG-21) · Creator Frauenlisten (BUG-15) · teamVer/frakVer beim Login (OPEN-08) · Ping-Meldung (BUG-08) · Freeze/Radar (BUG-09) · Kartenlücken (BUG-145).
+- Doku: doppelte IDs umbenannt (OPEN-W5, OPEN-E14, SEC-99), ~25 im Port erledigte Einträge markiert.
+- **Offen, Rückfrage**: LSC-Laptop (BUG-03) – im Original gab es keine LSC-Fraktion.
+
+### 1b Anti-Cheat (Stufenmodell, kein Auto-Bann)
+Server-seitig, weil Client-Meldungen fälschbar sind:
+- **Bewegung**: Teleport/Noclip/Speedhack aus Server-Positionsverlauf (OneSync) – erlaubte Teleports (Admin, Jumppoints, Respawn, Garage …) setzen eine Freigabe, sonst Fehltreffer. Fahrzeug- vs. Fußgeschwindigkeit, Höhe ohne Fahrzeug/Fallschirm.
+- **Kampf**: Godmode (Schaden ohne HP-Verlust), Health/Armor über Server-Stand, Waffen/Munition (vorhanden), Aimbot-Heuristik (Kopfschuss-Quote, Trefferquote über Zeit, Ziel-Snap), Schadensreichweite (vorhanden).
+- **Wirtschaft**: Geld/Items gegen Erwartung (Sprünge, negative Werte), Event-Flut (Rate-Limit pro Event).
+- **Stufen**: 1 Verdacht → `log_anticheat` + Admin-Meldung ingame + Discord. 2 Bestätigung (mehrere Treffer im Zeitfenster, verschiedene Detektoren) → automatisch Checkpoint-Prison, Dauer steigt mit Wiederholungen. 3 Bann nur manuell.
+- **Checkpoint-Prison ausbruchsicher**: eigene Dimension, Positions-/Fahrzeug-/Waffen-/Inventarsperre, Rücksetzen bei Verlassen der Zone, Fortschritt nur bei Server-Bestätigung, bleibt über Relog/Neustart bestehen.
+- **Fehlstrafen-Schutz**: Ping/Lag-Toleranz, Kulanzfenster nach Teleport/Spawn, Admin-Überprüfung jeder Auto-Strafe mit 1 Klick aufhebbar, Einspruchsvermerk.
+
+### 1c Admin-Abuse-Logging und Rechte
+- Jede Admin-Handlung mit Ziel, Ort, Vorher/Nachher-Wert in `log_admin` (strukturierte Spalten), Discord-Webhook `admin`. Ausnahme-Accounts (SEC-19) nur nach deiner Zustimmung entfernen.
+- **Rechte-Panel**: Rechte pro Adminrang in der DB (`admin_rank_permissions`), Projektleiter (Rang 8) setzt Häkchen ingame; alle `adminLevel(p) < N`-Prüfungen laufen über benannte Rechte mit den heutigen Werten als Standard (kein Verhaltenswechsel bis du etwas änderst).
+- Zusatzrollen vergebbar: **Eventverwaltung**, **Gamedesign**, **Fraktionsverwaltung** (je eigener Rechtesatz).
+- Warn-System (Tabelle, Befehl, Laptop), Zeitbann (Ablaufdatum) für manuelle Bans.
+- Refactoring ohne Verhaltensänderung: `shared/money.ts`, `enum Fraction`, gemeinsame Helfer, Import-Zyklus, Fraktionsgeld einmal buchen.
+
+## Phase 2 – Testserver-Modus
+- `islandv_debug true`: Mindestspieler-/Mindestbeamten-Grenzen aus (Ladenraub 6, LSPD-Lager 10, Asservatenkammer 16, Szenario `minOnline`, Gangwar), lange Timer/Cooldowns auf Sekunden (Weed 8 h, Labor, Waffenherstellung 3–20 h, Payday, Gangwar 180 min, Szenario 8 h, Tod 6/16 min …). Zentral in `core/tuning.ts`, damit nichts übersehen wird; im Live-Modus exakt die heutigen Werte.
+
+## Phase 3 – Gameplay
+- **Geld ohne Nachkomma**: Migration der 35 Geldspalten (kaufmännisch gerundet, vorher Backup), Server-Rundungsregeln, UI-Formatierung.
+- **Wirtschaft**: Farming schneller, Verarbeitung länger (nur online, wie heute), Point-to-Point-Farming mit sichtbaren Punkten im Radius, Skill-System (3 Stufen, +10 %/+20 %, nur ein Farmjob – neuer Skill ersetzt alten), Anzeige in der Profil-App, Feld-Notify (illegal: „Du merkst hier etwas komisches.“, Beamte im Dienst ohne Notify), Blips für legale Routen (gebündelt, je Route eigene Farbe). Danach Balance-Durchlauf mit Rechnung €/Stunde je Route.
+- **Welt**: Open-World-NPCs und Verkehr, Wanted-Sterne aus, eigene NPCs wehren sich und sind nicht eingefroren, unbegrenzte Ausdauer, flüssigere Animationen (Blend-Zeiten).
+- **Handy**: Lautsprecher (Umstehende hören mit), Gruppenanrufe, Gruppenchats (Main-Admin, Admins, Mitglieder, Verlassen/Übertragen-Regeln), Gruppe anrufen. Dynamic Island: eingesteckt nur Oberteil sichtbar, Anruf-/SMS-Anzeige mit Lauftext.
+- **Funk-HUD**: bis 5 Sprecher, Farbwechsel beim Loslassen, Dauerfunk dauerhaft, R10+-Symbol, nur fraktionsinterne Kanäle (Daten liegen im Client bereits vor).
+- **Waffenschein**: nicht mehr kaufbar, Ausstellung durch SAPD/FIB/GOV/Army mit Recht.
+- **Fraktionsverwaltung (Laptop, R10+)**: Spieler-Fenster mit Rechten (Waffenschein ausstellen, F-Medic, SWAT …, Lagerzugriff bei Gangs, Erste-Hilfe-Lizenz SAMD, Lizenzarten DMV), Uprank/Downrank/Entlassung im selben Fenster; gleiches für Business.
+- **Support-Laptop**: Spieler-Fenster mit goto, gethere, Teleport an Position, Kick, Ban, Adminjail, CP-Prison, Geld geben/nehmen (Bar/Bank) – nur Aktionen, die der eigene Rang darf.
+- **Garage**: Einparken per X-Menü nur außerhalb des Fahrzeugs bzw. im stehenden Fahrzeug nah an der Garage.
+- **Drogen/Waffen**: Heat-Level (steigt mit Produktion/Verkauf, sinkt über Zeit), Razzia-Hinweise für SAPD/FIB ab Schwellen, Gegenmaßnahmen (Standortwechsel, Bestechung, Luftfilter), mehr Rezepte/Qualitätsstufen.
+- **Feiertage & Events**: Ostern/Halloween/Weihnachten automatisch nach Datum, neue Aufgaben; generisches Admin-Event-Framework (Anmeldung, Teleport, Belohnungen, Ranglisten).
+
+## Phase 4 – UI-Modernisierung
+- Theme-Ebene (Farben → CSS-Variablen), neues Design je Fenster (Inventar, Garage, Handy, Laptop, Shops …), Umschalter Neu/Alt in den Spieler-Einstellungen + Server-Standard; Tacho bleibt.
+- Minigames neu gestaltet und jederzeit abbrechbar ohne Ergebnis.
+- Ingame-Admin-Panel für häufige Einstellungen (Convars/DB-Werte ohne Neustart).
+
+## Laufend
+- **Changelog** (`docs/CHANGELOG.md`: Neu / Angepasst / Behoben / Entfernt, community-tauglich) und **Testcheckliste** (`docs/TESTCHECKLISTE.md`: alles, was ingame noch getestet werden muss; getestete Punkte fliegen raus).
+
+## Weitere Strafideen (zur Auswahl)
+- **Sozialstunden**: Strafe als Arbeitsauftrag (Müll sammeln, Straßen reinigen) statt reiner Wartezeit – Checkpoint-Prison mit sinnvoller Tätigkeit.
+- **Warnpunkte mit Verfall**: Punkte verfallen nach X Wochen ohne Vorfall; ab Schwellen automatisch Adminjail/CP-Prison.
+- **Gezielte Sperren**: Waffen-, Fahrzeug-, Funk- oder Handy-Sperre für eine Zeit, passend zum Vergehen.
+- **Bewährung**: nach Prison eine Zeit mit verschärfter Anti-Cheat-Beobachtung (niedrigere Schwellen).
+- **Geldbuße/Rückabwicklung**: unrechtmäßig erlangtes Geld/Items werden zurückgebucht (aus Logs belegbar).

@@ -91,6 +91,8 @@ export function initAnimation(): void {
   });
 
   onEvent('player_freeze', (freeze: boolean) => (localPlayer.freeze = Boolean(freeze)));
+  // BUG-09: freeze_set (Login, Creator, Friseur) hatte im Bestand keinen Empfänger – gleiche Wirkung wie player_freeze
+  onEvent('freeze_set', (freeze: boolean) => (localPlayer.freeze = Boolean(freeze)));
 
   onEvent('Client:StopAnim', (dict: string | null, name: string | null) => {
     if (dict && name) StopAnimTask(PlayerPedId(), dict, name, 3.0);

@@ -7,6 +7,7 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { onPressE } from '../keypress/press-e';
+import { pingTooHigh } from '../core/ping';
 
 /**
  * ECO-01 Geldautomaten (Handler/Atm, Load/LoadAtm.cs, RemoteEvent/Atm/AtmEvent.cs, PressEEvent ATM-Zweig).
@@ -105,7 +106,7 @@ export function transfer(c: Character, bankId: string, value: number): void {
 
 /** Eingaben nur am Automaten (Bestand prüfte die Position nicht – SEC-38) */
 function atAtm(p: IvPlayer): Character | undefined {
-  if (GetPlayerPing(p.src) > MAX_PING) return undefined;
+  if (pingTooHigh(p, MAX_PING)) return undefined;
   const c = characterOf(p);
   if (!c || c.dead || c.cuffed || c.policeCuffed) return undefined;
   if (!atms.some((a) => p.distanceTo(a) <= 3)) return undefined;

@@ -7,7 +7,7 @@ import { createLogger } from '../../core/logger';
 import { notify } from '../../core/notify';
 import { adminLevel } from '../../core/permissions';
 import type { IvPlayer } from '../../core/player';
-import { allDealers, loadOffers, rotate } from '../../vehicles/dealer';
+import { allDealers, refreshDealerOffers } from '../../vehicles/dealer';
 import { spawnType } from '../../vehicles/model-type';
 import { allVehicles, despawnAndForget, indexEntity, vehicleByEntity, vehicleById, type IvVehicle } from '../../vehicles/vehicle';
 import { logAdmin } from '../log';
@@ -283,8 +283,7 @@ export function registerVehicleCommands(): void {
     if (adminLevel(p) !== 7) return;
     for (const d of [...allDealers()]) {
       try {
-        if (!d.ignoreReroll) await rotate(db(), d);
-        await loadOffers(db(), d);
+        await refreshDealerOffers(db(), d);
       } catch (e) {
         log.error(`Fehler beim Laden der Fahrzeuge für Vehicleshop ID ${d.id}`, e);
       }

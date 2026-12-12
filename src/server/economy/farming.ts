@@ -37,7 +37,7 @@ import { onPressE } from '../keypress/press-e';
  * - BUG-113: Felder rechneten immer mit 10 kg Tasche (Gewichtstaschen 23–26 zählten nicht).
  * - BUG-114: Verarbeiter-Gewicht: Bestand zählte nur das letzte Item (= statt +=) bzw. alle Items mit dem Gewicht
  *   des gerade verschobenen Items. Port: echtes Gesamtgewicht.
- * - SEC-73: Platz 9 nahm die Verarbeiter-ID vom Client ohne Nähe- und Fraktionsprüfung (überall verarbeiten). Port: nur
+ * - SEC-99 (vormals doppelt als SEC-73 geführt): Platz 9 nahm die Verarbeiter-ID vom Client ohne Nähe- und Fraktionsprüfung (überall verarbeiten). Port: nur
  *   am Verarbeiter in 3 m (wie die Anzeige) mit Fraktionsrecht.
  * - BUG-115: Verkauf mit Paketgröße > 1 zog eine falsche Menge ab. Port: genau Pakete × Größe.
  * - BUG-116: Herstellung: E mehrfach startete parallele Läufe (schneller herstellen); fehlten danach Teile, blieb der

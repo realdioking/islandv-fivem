@@ -110,3 +110,23 @@ Entscheidung:
 - Jede Lagerart wird mit ihrem System portiert (Fraktion, Fahrzeuge, Haus …) und bringt ihren Anbieter mit. Bis dahin liefert das Inventar nur Tasche und Rucksack; die übrigen Felder sind wie im Bestand leer/false.
 
 Rückverfolgbarkeit: Jeder Anbieter nennt im Kopfkommentar den Zweig aus `Inventory.cs`/`InventoryEvent.cs`, den er ersetzt; ein Test prüft die Abfragereihenfolge.
+
+## ADR-018 · Ein Passwortverfahren: scrypt (Betreiber 12.12.2026)
+
+Vorgabe: „alle Passwort-Systeme gleich, Verfahren entscheidest du“. Bisher wurden zwei Hashes gespeichert: der ungesalzene SHA1(MD5(pw)) des Bestands (für ACP/Website) und scrypt über MD5(pw).
+
+Entscheidung: **nur noch scrypt** (Node-Bordmittel, keine neue Abhängigkeit, speicherhart, von OWASP empfohlen). Format in `account.password_v2`: `scrypt$N$r$p$salt(base64)$hash(base64)` mit N=16384, r=8, p=1, 32 Byte. Eingabe ist wie bisher der vom Client gesendete MD5-Hex-Wert des Passworts.
+- Konten mit nur SHA1 werden beim nächsten Login umgestellt; danach wird `account.password` geleert (Spalte ist NOT NULL → Leerstring). `/changepw` schreibt nur noch scrypt.
+- ACP/Website müssen dasselbe Verfahren prüfen: `scrypt(md5hex(passwort), salt, 32, {N, r, p})` und mit dem gespeicherten Hash vergleichen. PHP hat scrypt nicht im Kern – dort die PECL-Erweiterung `scrypt` oder eine kleine Prüfroutine in Node/Python nutzen.
+
+## ADR-019 · Anti-Cheat-Stufenmodell statt Auto-Bann (Betreiber 12.12.2026)
+
+Ziel des Betreibers: weg von Bans, jeder soll seine Strafe absitzen/abarbeiten. Stufe 1 Verdacht → Log + Admin-Meldung; Stufe 2 mehrfach bestätigt (mehrere Treffer im Zeitfenster bzw. verschiedene Detektoren) → automatisch Checkpoint-Prison/Sozialstunden, Dauer steigt mit Wiederholung, danach Bewährung (schärfere Beobachtung) und Rückbuchung unrechtmäßig erlangter Werte; Stufe 3 Bann nur manuell. Erkennung serverseitig, weil Client-Meldungen fälschbar sind. Details: docs/phase2/ROADMAP.md Phase 1b.
+
+## ADR-020 · Weitere Betreiberentscheidungen Phase 2 (12.12.2026)
+
+- Geld ohne Nachkomma: bestehende Beträge einmalig kaufmännisch runden (nach Backup).
+- Neue UI: Spieler wählen Neu/Alt selbst, dazu ein Server-Standard; beide Varianten bleiben gepflegt; Tacho bleibt.
+- Reihenfolge: Sicherheit → Testserver-Modus → Gameplay → UI.
+- Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
+- Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.

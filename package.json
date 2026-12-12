@@ -13,7 +13,7 @@
     "build": "node scripts/build.mjs",
     "test": "vitest run",
     "verify": "npm run typecheck && npm test && npm run build && node scripts/smoke-server.cjs && node scripts/event-coverage.mjs && node scripts/ui-coverage.mjs",
-    "build:ui": "npm run build && npm --prefix ui run build",
+    "build:ui": "npm run build && npm --prefix ui run build && node scripts/prune-ui-bundles.mjs",
     "test:sql": "node scripts/sql-check.mjs ../txData/FiveMBasicServerCFXDefault_1B45CD.base/secrets.cfg"
   },
   "devDependencies": {

@@ -14,6 +14,7 @@ import { ITEM_RADIO, itemLeftPocket, radioOffAfterMove, radioOffIfLast } from '.
 import { Inv, inventorySlot, type MoveContext } from './slots';
 import { buildInventory, ITEM_AMMO_EVIDENCE } from './view';
 import { registerItemUseSystem } from './use';
+import { pingTooHigh } from '../core/ping';
 
 /**
  * ECO-03 Inventar – Events aus RemoteEvent/Inventory/InventoryEvent.cs und RemoteEvent/Keypress/PressIEvent.cs.
@@ -25,7 +26,7 @@ export { loadItemCatalog } from './catalog';
 /** player.Ping-Grenzen des Bestands (Schutz gegen Dupes bei Lag) */
 const PING_LIMIT = 120;
 const PING_LIMIT_MOVE = 399;
-const tooLaggy = (p: IvPlayer, limit = PING_LIMIT) => GetPlayerPing(String(p.id)) > limit;
+const tooLaggy = (p: IvPlayer, limit = PING_LIMIT) => pingTooHigh(p, limit);
 
 /** Tasche ↔ Rucksack ↔ Handschuhfach ohne Animation (Bestand) */
 const QUIET_MOVES = new Set(['0>1', '1>0', '1>12', '0>12', '12>0', '12>1']);

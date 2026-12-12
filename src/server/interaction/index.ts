@@ -15,6 +15,7 @@ import { itemByName } from '../inventory/catalog';
 import { onPressE } from '../keypress/press-e';
 import { carriedBy, startCarry, stopCarryKey, stopCarryOnDeath, stopCarryOnLeave, stopCarryTarget } from './carry';
 import { dutyIdJson, licensesJson, personalIdJson } from './documents';
+import { pingTooHigh } from '../core/ping';
 
 /**
  * PLY-05 Teil 1 – Aktionen des X-Menüs an Personen (RemoteEvent/Menu/MenuPlayerEvent.cs, GiveMoneyEvent.cs,
@@ -235,7 +236,7 @@ export function registerInteraction(): void {
     'giveMoney_sendMoney',
     [arg.num(), arg.int()] as const,
     (p, money, accId) => {
-      if (GetPlayerPing(p.src) > 120) return;
+      if (pingTooHigh(p)) return;
       const c = characterOf(p);
       if (c) giveMoney(c, characters.get(accId), money);
     },

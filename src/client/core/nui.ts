@@ -94,6 +94,9 @@ class WindowManager {
     });
     onEvent('mouse_set', (value: boolean) => setCursor(!!value));
     onEvent('radar_set', (value: boolean) => DisplayRadar(!!value));
+    // BUG-09: radar_enable/disable (Login, Creator, Friseur) hatten im Bestand keinen Empfänger
+    onEvent('radar_enable', () => DisplayRadar(true));
+    onEvent('radar_disable', () => DisplayRadar(false));
   }
 
   showWindow(name: string, args?: string): void {

@@ -3,6 +3,7 @@ import { expectCallback, onClient } from '../core/events';
 import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { onPressE } from '../keypress/press-e';
+import { stopJob } from '../economy/jobs';
 
 /**
  * WRL-07 Rathaus / Stadthalle (PressEEvent „Stadthalle“, Objects/NativeUI.getData "S",
@@ -79,6 +80,8 @@ const rearm = (p: IvPlayer) => {
 
 /** nativeUI_getSocialpay: Job kündigen */
 export function quitJob(p: IvPlayer, c: Character): void {
+  // SEC-55: laufenden Job sauber beenden (Jobfahrzeug, Checkpoint) – Bestand setzte nur die Flags zurück
+  if (c.inJob) stopJob(p, c);
   c.inJob = false;
   c.jobId = 0;
   notify(p, 'yellow', 'Job', 'Du hast den Job gekündigt!');
