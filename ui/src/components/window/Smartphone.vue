@@ -66,6 +66,7 @@ import banking from "./smartphoneApps/banking"
 import quiz from "./smartphoneApps/quizDuell"
 import snake from "./smartphoneApps/snake"
 import profil from "./smartphoneApps/profil"
+import groups from "./smartphoneApps/groups"
 
 export default Windows.register({
     name: "Smartphone",
@@ -109,7 +110,7 @@ export default Windows.register({
     },
     components: {
         phoneCall, messages, contact, settings, navigation, service,
-        vehNavigation, lifeinvader, taxi, history, banking, quiz, snake, profil
+        vehNavigation, lifeinvader, taxi, history, banking, quiz, snake, profil, groups
     },
     mounted() {
         mp.trigger('smartphone_requestApps')

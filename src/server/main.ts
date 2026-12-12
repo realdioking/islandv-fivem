@@ -44,6 +44,7 @@ import { loadClothes, registerClothes } from './appearance/clothes';
 import { loadFuel, registerFuel } from './vehicles/fuel';
 import { registerPhoneData } from './phone/data';
 import { loadNavigation, registerPhoneApps } from './phone/apps';
+import { loadGroups, registerPhoneGroups } from './phone/groups';
 import { registerPhoneCalls } from './phone/calls';
 import { registerPhoneService } from './phone/service';
 import { loadFractions, registerFractionCore } from './fraction/core';
@@ -165,6 +166,7 @@ export function registerSystems(): void {
   registerFuel();
   registerPhoneData();
   registerPhoneApps();
+  registerPhoneGroups();
   registerPhoneCalls();
   registerPhoneService();
   registerFractionCore();
@@ -298,6 +300,7 @@ async function start(): Promise<void> {
   await loadWeed(db);
   await loadLaboratories(db);
   await loadNavigation();
+  log.info(`Handy-Gruppen: ${await loadGroups(db)} geladen`);
   await loadStudios(db);
   await loadAnimations(db);
 

@@ -720,4 +720,38 @@ const v024: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022, v023, v024];
+/** V025 – Phase 3: Gruppenchats im Handy (phone/groups.ts) */
+const v025: Migration = {
+  version: 25,
+  name: 'phone_groups',
+  async up(ctx) {
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`phone_group\` (
+      \`id\` INT NOT NULL AUTO_INCREMENT,
+      \`name\` VARCHAR(32) NOT NULL,
+      \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      \`last_message\` DATETIME NULL DEFAULT NULL,
+      PRIMARY KEY (\`id\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`phone_group_member\` (
+      \`group_id\` INT NOT NULL,
+      \`character_id\` INT NOT NULL,
+      \`phone_number\` INT NOT NULL,
+      \`role\` TINYINT NOT NULL DEFAULT 0 COMMENT '0 Mitglied, 1 Admin, 2 Main-Admin',
+      \`joined_at\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      PRIMARY KEY (\`group_id\`, \`character_id\`),
+      KEY \`character_id\` (\`character_id\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`phone_group_msg\` (
+      \`id\` INT NOT NULL AUTO_INCREMENT,
+      \`group_id\` INT NOT NULL,
+      \`sender_character_id\` INT NOT NULL DEFAULT 0,
+      \`sender_number\` INT NOT NULL DEFAULT 0 COMMENT '0 = Systemzeile',
+      \`text\` VARCHAR(1000) NOT NULL,
+      \`time\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`id\`),
+      KEY \`group_id\` (\`group_id\`, \`id\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022, v023, v024, v025];

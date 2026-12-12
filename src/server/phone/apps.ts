@@ -88,7 +88,7 @@ export function appList(c: Character): { id: number; name: string; window: strin
   if (c.inv.getItemAmount(RINGLE_ITEM) > 0) apps.push(['Ringle', 'snake', 'snake.png']);
   else {
     if (!c.flightMode) {
-      apps.push(['Kontakte', 'contact', 'contact.png'], ['Anruf', 'phoneCall', 'call.png'], ['Nachrichten', 'messages', 'messages.png'], ['Anrufverlauf', 'history', 'history.png']);
+      apps.push(['Kontakte', 'contact', 'contact.png'], ['Anruf', 'phoneCall', 'call.png'], ['Nachrichten', 'messages', 'messages.png'], ['Gruppen', 'groups', 'groups.svg'], ['Anrufverlauf', 'history', 'history.png']);
       apps.push(['Service', 'service', 'service.png'], ['Banking', 'banking', 'banking.png'], ['Lifeinvader', 'lifeinvader', 'lifeinvader.png'], ['Navigation', 'navigation', 'navigation.png']);
       apps.push(['Fahrzeug Orten', 'vehNavigation', 'vehicle.png']);
     }

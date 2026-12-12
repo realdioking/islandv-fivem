@@ -135,6 +135,12 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-028 · Gruppenchats als eigene App, Mitgliedschaft am Charakter (12.12.2026)
+- Eigene App „Gruppen“ statt Umbau der SMS-Ansicht: Die SMS-Logik (zwei Nummern je Chat) bleibt unverändert, Gruppen brauchen Rollen und Mitgliederverwaltung.
+- Mitgliedschaft hängt an der Charakter-ID, angezeigt wird wie bei SMS Kontaktname bzw. Nummer; die Nummer wird beim Senden aktualisiert.
+- Nachfolge beim Verlassen des Main-Admins automatisch (dienstältester Admin, sonst dienstältestes Mitglied), damit keine Gruppe ohne Leitung bleibt.
+- Grenzen (20 Mitglieder, 10 Gruppen, 50 Nachrichten Verlauf) gegen Spam und Speicher.
+
 ## ADR-027 · Army-Radar mit setzbaren Radarstationen (12.12.2026)
 - Die Kontrollturm-Position der Army-Basis steht weder im Bestand noch in der Datenbank (die Army-Interaktion liegt in Bolingbroke). Statt Koordinaten zu raten, setzt die Administration Radarstationen ingame; mehrere sind möglich (z. B. Zancudo-Tower und eine Coast-Guard-Wache).
 - Sicht für alle Spieler in Army-Booten/-Luftfahrzeugen (Betreiber); die Radarstation gilt ebenfalls für alle, die darin stehen (Zugang regelt der Ort).

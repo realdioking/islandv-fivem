@@ -102,6 +102,16 @@ export function initPhone(): void {
   });
   onEvent('smartphone_insertNewText', (name: string, text: string, chatId?: number) => callComponent('messages', 'insertNewText', [name, text, chatId], true));
 
+  // Phase 3 Gruppenchats (smartphoneApps/groups.vue ↔ phone/groups.ts)
+  forward('groups_request', 'groups_open', 'groups_create', 'groups_send', 'groups_add', 'groups_remove', 'groups_setAdmin', 'groups_transfer', 'groups_leave', 'groups_rename');
+  toComponent('groups_setList', 'groups', 'setList', true);
+  toComponent('groups_setChat', 'groups', 'setChat', true);
+  onEvent('groups_error', (text: string) => callComponent('groups', 'setError', [String(text)], true));
+  onEvent('groups_changed', (id: number) => callComponent('groups', 'changed', [Number(id)], true));
+  onEvent('groups_newMessage', (id: number, name: string, text: string, time: string, system: boolean) =>
+    callComponent('groups', 'newMessage', [Number(id), String(name), String(text), String(time), Boolean(system)], true),
+  );
+
   // Anrufe (call.js)
   onEvent('smartphone_call', (number: number) => {
     if (phone.callRequest) return;
