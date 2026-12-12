@@ -20,6 +20,8 @@ const TOGGLE_LOCK_ON = 22;
 const SCAN_KEY = 33;
 const SCAN_DURATION_MS = 10_000;
 const SPOTLIGHT_SYNC_MS = 100;
+/** Suchscheinwerfer (Betreiberwunsch 12.12.2026: schmaler, heller, mehr Reichweite; Bestand 55/10/1/9/2) */
+const SPOT = { distance: 400, brightness: 30, hardness: 4, radius: 4.5, falloff: 1 };
 
 type Target = { type: 'vehicle' | 'player'; entity: number; serverId?: number };
 type Scanned = { unknown: true } | { firstname: string; lastname: string; birthDate: string } | { displayName: string; plate: string };
@@ -83,6 +85,12 @@ function close(): void {
 
 /** Nur Fokus lösen – Kamera bleibt */
 function clearLockOnly(): void {
+  // Kamera vom Ziel lösen und die aktuelle Blickrichtung behalten (fehlte: Kamera blieb am Ziel hängen)
+  if (cam) {
+    const [rx, , rz] = GetCamRot(cam, 2);
+    StopCamPointing(cam);
+    SetCamRot(cam, rx!, 0, rz!, 2);
+  }
   locked = null;
   scanned = null;
   scanInProgress = false;
@@ -152,7 +160,7 @@ function drawSpotlight(): void {
   dx /= len;
   dy /= len;
   dz /= len;
-  DrawSpotLight(px!, py!, pz!, dx, dy, dz, 255, 255, 255, 55, 10, 1, 9, 2);
+  DrawSpotLight(px!, py!, pz!, dx, dy, dz, 255, 255, 255, SPOT.distance, SPOT.brightness, SPOT.hardness, SPOT.radius, SPOT.falloff);
   const now = GetGameTimer();
   if (now - lastSpotlightSync >= SPOTLIGHT_SYNC_MS) {
     lastSpotlightSync = now;
@@ -309,6 +317,6 @@ export function initHelicam(): void {
   setTick(() => {
     if (!remoteSpotlight || GetGameTimer() - remoteSpotlight.ts >= 150) return;
     const s = remoteSpotlight;
-    DrawSpotLight(s.x, s.y, s.z, s.dx, s.dy, s.dz, 255, 255, 255, 55, 10, 1, 9, 2);
+    DrawSpotLight(s.x, s.y, s.z, s.dx, s.dy, s.dz, 255, 255, 255, SPOT.distance, SPOT.brightness, SPOT.hardness, SPOT.radius, SPOT.falloff);
   });
 }

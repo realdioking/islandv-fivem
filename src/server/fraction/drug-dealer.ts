@@ -1,0 +1,327 @@
+import { arg } from '../../shared/validation';
+import { toDbDateTime, parseDbDate } from '../../shared/datetime';
+import { characterOf, characters, type Character } from '../character/character';
+import { command } from '../chat/registry';
+import { db, type Queryable } from '../core/db';
+import { onClient } from '../core/events';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
+import { createWorldPed } from '../core/world-entities';
+import { itemDef } from '../inventory/catalog';
+import { onPressE } from '../keypress/press-e';
+import { fractionById, fractionTransaction } from './core';
+
+/**
+ * FRA-02 Paket a – Drogen-/Schwarzmarkthändler:
+ * Load/LoadDealer.cs, Handler/Dealers/DealerHandler.cs + DealerItemHandler.cs, Objects/NativeUI ("<id>D"),
+ * PressEEvent (DEALER INTERAKTION), RemoteEvent/NativeUI/Drugs/NativeUIDrugs.cs (ProcessItemSale),
+ * NativeUIGeneralEvent.dealer_sell_item, ChatEvent /findhint.
+ * Kampf um Händler (Erpressung, F10) folgt mit FRA-02 Paket d; dafür sind `allowFight` und `setLastAttack` hier.
+ *
+ * Unterschiede zum Bestand (mit Grund):
+ * - BUG-86: Verkauf an einen Händler, der das Item gar nicht kauft (Client sendet z. B. sellGold am Kokain-Händler),
+ *   nahm den ganzen Stapel für 0 $. Jetzt Hinweis, kein Verlust.
+ * - BUG-87: Der Bestand merkte sich die Menge zu Beginn, entfernte am Ende aber den ganzen Stapel – was in den
+ *   Sekunden dazwischen dazukam, war weg. Jetzt wird genau die verkaufte Menge entnommen und bezahlt (höchstens das,
+ *   was am Ende noch da ist).
+ * - BUG-88: Das Menü zeigte den Preis vom Serverstart (Primetime-Abzug von damals), bezahlt wurde mit dem aktuellen.
+ *   Jetzt zeigt das Menü den aktuellen Preis.
+ * - SEC-68: `dealer_sell_item` nahm den Preis vom Client (±1 %) und prüfte keine Fraktion. Jetzt zählt nur der
+ *   Serverpreis, und es gelten dieselben Zugangsregeln wie beim Öffnen des Menüs. (Mit den aktuellen Daten ungenutzt:
+ *   alle dealer_items haben eine function.)
+ * - Rotation: Sind alle Positionen belegt, lief der Bestand in eine Endlosschleife. Jetzt bleibt der Händler stehen.
+ * - Abbruch mit E beendet Verkauf und Sperre sofort (Bestand: erst nach Ablauf der vollen Dauer).
+ */
+const log = createLogger('drug-dealer');
+const RANGE = 1.5;
+const SELL_MS_PER_ITEM = 2000;
+const HINT_MS = 30_000;
+const PAPER_PLACE: Vec3 = { x: -2166.575, y: 5198.212, z: 16.88039 };
+
+export interface DealerItem {
+  itemId: number;
+  basePrice: number;
+  function: string;
+}
+export interface Dealer {
+  id: number;
+  pos: Vec3;
+  heading: number;
+  ped: string;
+  owningFractionId: number;
+  allowFight: boolean;
+  items: Map<number, DealerItem>;
+}
+const dealers = new Map<number, Dealer>();
+/** NativeUIDrugs.ActiveDealerHints: Händler → Ablaufzeit */
+const hints = new Map<number, number>();
+
+export const allDealers = (): IterableIterator<Dealer> => dealers.values();
+export const dealerById = (id: number) => dealers.get(id);
+export const dealerCountOf = (fractionId: number) => [...dealers.values()].filter((d) => d.owningFractionId === fractionId).length;
+
+/** DealerItemHandler.GetCurrentDealerItemPrice: 00:00–15:59 nur 80 % */
+export function currentPrice(item: DealerItem, now = new Date()): number {
+  const factor = now.getHours() < 16 ? 0.8 : 1.0;
+  return Math.round(item.basePrice * factor * 100) / 100;
+}
+
+const same = (a: Vec3, b: Vec3) => Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01 && Math.abs(a.z - b.z) < 0.01;
+
+export async function loadDrugDealers(q: Queryable, now = new Date(), random: () => number = Math.random): Promise<void> {
+  dealers.clear();
+  const [rows, positions, itemRows] = await Promise.all([
+    q.query('SELECT * FROM `dealer` ORDER BY `id`'),
+    q.query('SELECT * FROM `dealer_position`'),
+    q.query('SELECT * FROM `dealer_items`'),
+  ]);
+  for (const r of rows) {
+    const id = Number(r.id);
+    const owner = Number(r.owningFractionID ?? 0);
+    const lastFight = parseDbDate(r.lastFight);
+    const allowFight = owner > 0 && (!lastFight || now.getTime() >= lastFight.getTime() + 5 * 86_400_000);
+    let pos: Vec3 = { x: Number(r.x), y: Number(r.y), z: Number(r.z) };
+    let heading = Number(r.r);
+    const nextRotation = parseDbDate(r.nextRotation);
+    if (!Number(r.ignoreRotation) && (!nextRotation || now.getTime() >= nextRotation.getTime())) {
+      const taken = [...dealers.values()].map((d) => d.pos).concat(rows.filter((o) => Number(o.id) > id).map((o) => ({ x: Number(o.x), y: Number(o.y), z: Number(o.z) })));
+      const free = positions.filter((p) => !taken.some((t) => same(t, { x: Number(p.x), y: Number(p.y), z: Number(p.z) })));
+      if (free.length > 0) {
+        const n = free[Math.floor(random() * free.length)]!;
+        pos = { x: Number(n.x), y: Number(n.y), z: Number(n.z) };
+        heading = Number(n.r);
+        const next = new Date(now.getTime() + (11 + Math.floor(random() * 3)) * 86_400_000); // Random(11,14): 11–13 Tage
+        await q.execute('UPDATE `dealer` SET `x` = ?, `y` = ?, `z` = ?, `r` = ?, `nextRotation` = ? WHERE `id` = ?', [pos.x, pos.y, pos.z, heading, toDbDateTime(next), id]);
+      } else log.warn(`Händler ${id}: keine freie Position für die Rotation`);
+    }
+    const items = new Map<number, DealerItem>();
+    for (const it of itemRows.filter((x) => Number(x.dealerID) === id)) {
+      const min = Number(it.min);
+      let max = Number(it.max);
+      if (same(pos, PAPER_PLACE) && id >= 1 && id <= 4) max += 4;
+      items.set(Number(it.itemID), { itemId: Number(it.itemID), basePrice: random() * (max - min) + min, function: String(it.function ?? '') });
+    }
+    dealers.set(id, { id, pos, heading, ped: String(r.ped ?? ''), owningFractionId: owner, allowFight, items });
+  }
+  log.info(`Händler geladen (${dealers.size})`);
+}
+
+function spawnPeds(): void {
+  for (const d of dealers.values()) if (d.ped) createWorldPed(GetHashKey(d.ped), d.pos, d.heading);
+}
+
+/** DealerHandler.setLastAttack */
+export async function setLastAttack(d: Dealer, now = new Date()): Promise<void> {
+  await db().execute('UPDATE `dealer` SET `owningFractionID` = ?, `lastFight` = ? WHERE `id` = ?', [d.owningFractionId, toDbDateTime(now).slice(0, 10), d.id]);
+}
+
+/** Zugang wie PressEEvent: Fraktion 11–30 an allen außer 6, ab 31 nur an 6; Zivilisten nur an Händler 5 */
+export function canUseDealer(c: Character, d: Dealer): boolean {
+  if (c.fractionId >= 11 && c.fractionId <= 40) return d.id === 6 ? c.fractionId >= 31 : c.fractionId <= 30;
+  return c.fractionId === 0 && d.id === 5;
+}
+
+const itemName = (id: number) => itemDef(id)?.name ?? `Item ${id}`;
+const fmt = (n: number) => String(n).replace('.', ',');
+
+/** NativeUI.getData("<id>D") */
+export function dealerMenu(d: Dealer, now = new Date()) {
+  const options: { id: number; title: string; description: string; function: string }[] = [{ id: 0, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' }];
+  let i = 1;
+  for (const it of d.items.values()) {
+    const price = currentPrice(it, now);
+    const fn = it.function || `dealer_sell_item|${d.id}|${it.itemId}|${price}`;
+    options.push({ id: i++, title: `${itemName(it.itemId)} Verkaufen`, description: `${itemName(it.itemId)} - ${fmt(price)}$`, function: fn });
+  }
+  return { windowTitle: 'Dealer', options };
+}
+
+function pressEDealer(p: IvPlayer, c: Character): boolean {
+  for (const d of dealers.values()) {
+    if (p.distanceTo(d.pos) > RANGE) continue;
+    if (canUseDealer(c, d)) {
+      p.triggerEvent('window_show', 'NativeUI', JSON.stringify(dealerMenu(d)));
+      p.triggerEvent('chat_disable');
+    }
+    // Bestand: Fraktion 11–40 beendet die E-Kette am Händler; Zivilisten/Staat laufen weiter
+    return c.fractionId >= 11 && c.fractionId <= 40;
+  }
+  return false;
+}
+
+const nearestDealer = (p: IvPlayer) => [...dealers.values()].find((d) => p.distanceTo(d.pos) <= RANGE);
+
+interface SaleOptions {
+  title: string;
+  /** Anteil an den Verkäufer */
+  payoutShare: number;
+  /** Anteil an die Besitzerfraktion des Händlers */
+  ownerShare: number;
+  /** 1 % an die eigene Fraktion (nur ProcessItemSale) */
+  ownFractionShare: boolean;
+  hint?: string;
+  doneText: (amount: number, money: number) => string;
+}
+
+/** Gemeinsamer Ablauf: 2 s je Stück mit Fortschrittsbalken, Abbruch mit E (press_eWeste erhöht c.task) */
+async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions): Promise<void> {
+  const p = c.player;
+  const header = o.title;
+  const dealerItem = d.items.get(itemId);
+  const amount = c.inv.getItemAmount(itemId) + c.inv.getBackpackItemAmount(itemId);
+  if (amount <= 0) {
+    notify(p, 'red', header, 'Du hast nichts für mich!');
+    return;
+  }
+  if (!dealerItem) {
+    notify(p, 'red', header, 'Das kaufe ich nicht!');
+    return;
+  }
+  if (c.itemUse) {
+    notify(p, 'red', header, 'Du bist noch beschäftigt!');
+    return;
+  }
+  c.itemUse = true;
+  c.task += 1;
+  const task = c.task;
+  p.triggerEvent('player_freeze', true);
+  p.triggerEvent('player_itemUse', true);
+  p.triggerEvent('progress_visible', true);
+  p.triggerEvent('progress_value', amount * 2);
+  const end = Date.now() + amount * SELL_MS_PER_ITEM;
+  await new Promise<void>((resolve) => {
+    const iv = setInterval(() => {
+      if (c.task !== task || !isConnected(p) || Date.now() >= end) {
+        clearInterval(iv);
+        resolve();
+      }
+    }, 100);
+  });
+  if (!isConnected(p)) return;
+  p.triggerEvent('progress_visible', false);
+  p.triggerEvent('player_freeze', false);
+  p.triggerEvent('player_itemUse', false);
+  if (c.task !== task) {
+    notify(p, 'yellow', header, 'Verkauf abgebrochen.');
+    return;
+  }
+  c.itemUse = false;
+  const sold = Math.min(amount, c.inv.getItemAmount(itemId) + c.inv.getBackpackItemAmount(itemId));
+  if (sold <= 0) {
+    notify(p, 'red', header, 'Du hast nichts für mich!');
+    return;
+  }
+  const fromMain = Math.min(sold, c.inv.getItemAmount(itemId));
+  if (fromMain > 0) c.inv.takeItem(itemId, fromMain);
+  if (sold - fromMain > 0) c.inv.takeBackpackItem(itemId, sold - fromMain);
+  const price = Math.round(currentPrice(dealerItem) * sold * 100) / 100;
+  const money = Math.round(price * o.payoutShare * 100) / 100;
+  c.handTransaction(`Verkauf von Item ${itemName(itemId)}(${itemId}) bei Dealer ${d.id} für $${money}`, money);
+  notify(p, 'green', o.hint ? 'Verkäufer' : header, o.doneText(sold, money));
+  const owner = d.owningFractionId > 0 ? fractionById(d.owningFractionId) : undefined;
+  if (owner) {
+    const share = price * o.ownerShare;
+    await fractionTransaction(owner, 'Dealereinnahmen', share).catch((e) => log.error('Schutzgeld nicht gebucht', e));
+    if (o.ownFractionShare) notify(p, 'green', 'Verkäufer', `Du hast $ ${String(Math.round(share * 100) / 100)} Schutzgeld abdrücken müssen!`);
+  }
+  const own = o.ownFractionShare && c.fractionId !== 0 ? fractionById(c.fractionId) : undefined;
+  if (own) await fractionTransaction(own, 'Dealereinnahmen', price * 0.01).catch((e) => log.error('Fraktionsanteil nicht gebucht', e));
+  if (o.hint && Math.random() < 0.05) {
+    hints.set(d.id, Date.now() + HINT_MS);
+    for (const t of characters.values()) {
+      if (t.fractionId === 3 && t.duty && isConnected(t.player)) notify(t.player, 'red', 'FIB', `Ein anonymer Tipp deutet auf ${o.hint} hin. Nutze /findhint (30s)!`);
+    }
+  }
+}
+
+/** ProcessItemSale */
+export async function processItemSale(c: Character, itemId: number, hint: string): Promise<void> {
+  if (c.fractionId < 11 || c.fractionId > 30) return;
+  const d = nearestDealer(c.player);
+  if (!d) return;
+  await runSale(c, d, itemId, {
+    title: 'Händler',
+    payoutShare: 0.94,
+    ownerShare: 0.05,
+    ownFractionShare: true,
+    hint,
+    doneText: (n, money) => `Du hast ${n}x${itemName(itemId)} für $ ${String(Math.round(money * 100) / 100)} verkauft!`,
+  });
+}
+
+/** /findhint */
+export function findHint(c: Character, now = Date.now(), random: () => number = Math.random): void {
+  const p = c.player;
+  if (c.fractionId !== 3 || !c.duty) {
+    notify(p, 'red', 'Fehler', 'Diesen Befehl dürfen nur Polizeibeamte im Dienst nutzen.');
+    return;
+  }
+  let oldest = 0;
+  let oldestTime = Infinity;
+  for (const [id, exp] of [...hints]) {
+    if (exp < now) hints.delete(id);
+    else if (exp < oldestTime) {
+      oldestTime = exp;
+      oldest = id;
+    }
+  }
+  const d = oldest ? dealers.get(oldest) : undefined;
+  if (!d) {
+    notify(p, 'red', 'Fehler', 'Aktuell liegen keine frischen Hinweise vor oder sie sind abgelaufen.');
+    return;
+  }
+  const angle = random() * Math.PI * 2;
+  const radius = 10 + random() * 80;
+  p.triggerEvent('player_setwaypoint', Math.round(d.pos.x + Math.cos(angle) * radius), Math.round(d.pos.y + Math.sin(angle) * radius));
+  hints.delete(oldest);
+  notify(p, 'blue', 'Einsatz', 'Ein anonymer Hinweis hat den ungefähren Standort auf deinem GPS markiert!');
+}
+
+export function resetDealerHintsForTests(): void {
+  hints.clear();
+}
+export const activeHints = () => new Map(hints);
+
+const SALES: [event: string, itemId: number, hint: string][] = [
+  ['nativeUI_sellDrugs', 27, 'Drogenaktivität (Kokain)'],
+  ['nativeUI_sellJoints', 57, 'Drogenaktivität (Joints)'],
+  ['nativeUI_sellGold', 71, 'illegalen Goldhandel'],
+  ['nativeUI_sellPapers', 72, 'illegalen Papierhandel'],
+];
+
+export function registerDrugDealers(): void {
+  spawnPeds();
+  onPressE('drugDealer', pressEDealer);
+  for (const [event, itemId, hint] of SALES) {
+    onClient(event, [], async (p) => {
+      const c = characterOf(p);
+      if (c) await processItemSale(c, itemId, hint);
+    });
+  }
+  // NativeUIGeneralEvent.dealer_sell_item("dealerID|itemID|price") – Preis nur noch vom Server (SEC-68)
+  onClient('dealer_sell_item', [arg.str(64)] as const, async (p, data) => {
+    const c = characterOf(p);
+    if (!c) return;
+    const parts = data.split('|');
+    if (parts.length !== 3) return;
+    const d = dealers.get(Number.parseInt(parts[0]!, 10));
+    const itemId = Number.parseInt(parts[1]!, 10);
+    if (!d || !Number.isFinite(itemId)) return;
+    if (p.distanceTo(d.pos) > RANGE) {
+      notify(p, 'red', 'Dealer', 'Komm etwas Näher!');
+      return;
+    }
+    if (!canUseDealer(c, d) || !d.items.has(itemId)) return;
+    await runSale(c, d, itemId, {
+      title: 'Dealer',
+      payoutShare: 1,
+      ownerShare: 0.1,
+      ownFractionShare: false,
+      doneText: (_n, money) => `Du hast $${money.toFixed(2)} bekommen!`,
+    });
+  });
+  command('/findhint', ({ c }) => {
+    if (c) findHint(c);
+  });
+}
