@@ -207,10 +207,14 @@ describe('Akte / Rundmeldung (Delegation)', () => {
   });
 
   it('removeCrime: (characterId, reason_id, paragraph_id) → Kategorie/Paragraph richtig', async () => {
-    respond = (sql) => (sql.includes('FROM `characters`') ? [{ firstname: 'Off', lastname: 'Line' }] : []);
+    // 12.12.2026: Auswahl per (Person, Kategorie, Paragraf), dann Archiv + Löschen per ID
+    let sel: readonly unknown[] = [];
+    respond = (sql, params) => (sql.includes('SELECT `id` FROM `character_crime`') ? ((sel = params), [{ id: 5 }]) : sql.includes('FROM `characters`') ? [{ firstname: 'Off', lastname: 'Line' }] : []);
     await call('laptop_lspd_removeCrime', 1, 900, 4, 12);
+    expect(sel).toEqual([900, 4, 12]);
     const del = executed.find((e) => e.sql.startsWith('DELETE FROM `character_crime`'))!;
-    expect(del.params).toEqual([900, 4, 12]);
+    expect(del.params).toEqual([5]);
+    expect(executed.find((e) => e.sql.startsWith('INSERT INTO `character_crime_archive`'))!.params).toEqual([expect.any(String), 'Aus der Akte gelöscht', 5]);
   });
 
   it('sendNotification: Rundmeldung erst ab Rang 7, Präfix lspd', async () => {

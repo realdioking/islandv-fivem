@@ -108,6 +108,21 @@
                     <div class="akte_detail_overall_he">$ {{ detailPlayer.crimePay }}</div>
                 </div>
 
+                <!-- Aktenarchiv (12.12.2026): erledigte Straftaten des letzten Monats mit Grund und Ausführendem -->
+                <div class="akte_detail_crimes akte_archive_head" v-on:click="showArchive = !showArchive">
+                    <i :class="showArchive ? 'fas fa-chevron-down' : 'fas fa-chevron-right'"></i>
+                    Archiv (letzte 30 Tage) – {{ archiveList.length }} {{ archiveList.length === 1 ? 'Eintrag' : 'Einträge' }}
+                </div>
+                <template v-if="showArchive">
+                    <div class="akte_detail_crime_clear" v-if="archiveList.length === 0">Keine archivierten Akten im letzten Monat</div>
+                    <div class="d-flex flex-row akte_details_sub_last akte_archive_row" v-for="(a, i) in archiveList" v-bind:key="'ar' + i">
+                        <div class="akte_detail_crime_4">§{{ a.category + "." + a.paragraph + " " + a.reasonText }}</div>
+                        <div class="akte_detail_crime_3">Vergeben von {{ a.givenBy }} am {{ a.date }}</div>
+                        <div class="akte_detail_crime_4 flex-fill">{{ a.name }}</div>
+                        <div class="akte_detail_crime_3 akte_archive_reason">{{ a.reason }} – {{ a.archivedBy }}, {{ a.archivedAt }}</div>
+                    </div>
+                </template>
+
             </div>
         </div>
 
@@ -168,6 +183,7 @@ export default {
     },
     data() {
         return {
+            showArchive: false,
             searchString: "",
             searchPlayer: [],
             resultSearchPlayer: [],
@@ -214,6 +230,9 @@ export default {
         }
     },
     computed: {
+        archiveList() {
+            return this.detailPlayer && Array.isArray(this.detailPlayer.archive) ? this.detailPlayer.archive : [];
+        },
         // Knopf-Sichtbarkeit aus der Detailansicht des Servers (je Betrachter); jede Aktion prüft der Server erneut
         canBanLicense() {
             return this.detailPlayer.canBanLicense === true || this.isBrowserMode();

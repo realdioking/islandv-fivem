@@ -1,3 +1,4 @@
+import { archiveCrimes } from './akte-archive';
 import { characterOf, type Character } from '../character/character';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
@@ -144,11 +145,8 @@ export async function payFine(p: IvPlayer, c: Character, emailId: number): Promi
   const category = row.crime_category;
   const paragraph = row.crime_paragraph;
   if (category !== null && category !== undefined && paragraph !== null && paragraph !== undefined) {
-    await db().execute('DELETE FROM `character_crime` WHERE `character_id` = ? AND `category` = ? AND `paragraph` = ? ORDER BY `id` ASC LIMIT 1', [
-      c.characterId,
-      Math.trunc(toNumber(category)),
-      Math.trunc(toNumber(paragraph)),
-    ]);
+    // 12.12.2026: vorher ins Aktenarchiv
+    await archiveCrimes(c.characterId, 'Bußgeld bezahlt', `${c.firstname} ${c.lastname}`, { category: Math.trunc(toNumber(category)), paragraph: Math.trunc(toNumber(paragraph)) }, true);
   }
 
   notify(p, 'green', 'E-Mail', 'Bußgeld in Höhe von $' + formatN2(fine) + ' wurde erfolgreich bezahlt! Das Crime wurde aus Ihrer Akte entfernt.');

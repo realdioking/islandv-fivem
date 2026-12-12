@@ -10,7 +10,8 @@ import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { every } from '../core/timers';
 import { setVoiceRange } from '../keypress/voice';
-import { findParagraph } from '../laptop/akte';
+import { executorName, findParagraph } from '../laptop/akte';
+import { archiveCrimes } from '../laptop/akte-archive';
 import { fractionBankTransaction } from './bank';
 import { STATE_FRACTIONS } from '../../shared/fractions';
 
@@ -138,7 +139,7 @@ export async function putInCell(c: Character, t: Character): Promise<void> {
     notify(tp, 'red', 'Gefängnis', `Zeit in der Zelle: ${minutes}`, 45);
     notify(tp, 'red', 'Gefängnis', `Kosten für den Einsatz: ${price}`, 45);
     tp.position = cell.inside;
-    await setInCell(t, cell);
+    await setInCell(t, cell, `Inhaftierung (${minutes} Min.)`, executorName(c));
     t.prisonTime += minutes * 60;
     t.bankTransaction('Kosten für den Polizeieinsatz', -price);
     stopAnimation(t);
@@ -161,8 +162,8 @@ export async function putInCell(c: Character, t: Character): Promise<void> {
   }
 }
 
-/** CharacterHandler.setInCell + removeCrimes */
-async function setInCell(t: Character, cell: Cell): Promise<void> {
+/** CharacterHandler.setInCell + removeCrimes (12.12.2026: Straftaten wandern ins Aktenarchiv, laptop/akte-archive.ts) */
+async function setInCell(t: Character, cell: Cell, archiveReason: string, archivedBy: string): Promise<void> {
   t.inPrisonX = cell.inside.x;
   t.inPrisonY = cell.inside.y;
   t.inPrisonZ = cell.inside.z;
@@ -178,7 +179,7 @@ async function setInCell(t: Character, cell: Cell): Promise<void> {
     Math.round(cell.inside.z * 10_000) / 10_000,
     t.characterId,
   ]);
-  await db().execute('DELETE FROM `character_crime` WHERE `character_id` = ?', [t.characterId]);
+  await archiveCrimes(t.characterId, archiveReason, archivedBy);
 }
 
 /** Bolingbroke (x 1520–1909, y 2369–2797) oder Mission Row (x 416–491, y −1023…−965) – Bestandsgrenzen */

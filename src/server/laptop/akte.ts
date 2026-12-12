@@ -6,6 +6,7 @@ import type { IvPlayer } from '../core/player';
 import { rankName } from '../interaction/documents';
 import { addCrime } from '../records';
 import { formatGermanDateTime, parseDbDate, toDbDateTime } from '../../shared/datetime';
+import { archiveCrimes, loadArchive, type ArchivedCrime } from './akte-archive';
 import { createFineEmail as fineEmail } from './email';
 import { Fraction } from '../../shared/fractions';
 import { hasMemberRight } from '../fraction/member-rights';
@@ -210,6 +211,15 @@ export interface PlayerDetailData {
   canBanLicense?: boolean;
   /** Nur detailActive (je Betrachter): darf Sperren aufheben (Rang ≥ 10) */
   canLiftLicenseBan?: boolean;
+  /** Nur detailActive: Aktenarchiv des letzten Monats (12.12.2026) */
+  archive?: ArchivedCrimeView[];
+}
+
+export interface ArchivedCrimeView extends ArchivedCrime {
+  name: string;
+  reasonText: string;
+  price: number;
+  he: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -399,6 +409,10 @@ export async function detailActive(p: IvPlayer, characterId: number, eventPrefix
   // Nur Anzeige der Knöpfe – jede Aktion prüft den Rang erneut serverseitig
   data.canBanLicense = viewer.fracRank >= LICENSE_RANK_REMOVE;
   data.canLiftLicenseBan = viewer.fracRank >= LICENSE_RANK_LIFT;
+  data.archive = (await loadArchive(characterId)).map((a) => {
+    const para = findParagraph(a.category, a.paragraph);
+    return { ...a, name: para?.paragraphText ?? `§ ${a.paragraph}`, reasonText: (para && categoryById(para.category)?.text) || '', price: para?.price ?? 0, he: para?.time ?? 0 };
+  });
   p.triggerEvent(`laptop_${eventPrefix}_setdetailActive`, JSON.stringify(data));
 }
 
@@ -510,8 +524,8 @@ export async function removeCrime(p: IvPlayer, characterId: number, reasonId: nu
   let first: string;
   let last: string;
   if (target) {
-    // CharacterHandler.removeCrime: genau ein Eintrag
-    await db().execute('DELETE FROM `character_crime` WHERE `character_id` = ? AND `category` = ? AND `paragraph` = ? LIMIT 1', [target.characterId, reasonId, paragraphId]);
+    // CharacterHandler.removeCrime: genau ein Eintrag (12.12.2026: vorher ins Aktenarchiv)
+    await archiveCrimes(target.characterId, 'Aus der Akte gelöscht', exName, { category: reasonId, paragraph: paragraphId }, true);
     first = target.firstname;
     last = target.lastname;
   } else {
@@ -519,8 +533,8 @@ export async function removeCrime(p: IvPlayer, characterId: number, reasonId: nu
     if (!row) return;
     first = String(row.firstname ?? '');
     last = String(row.lastname ?? '');
-    // Bestand (offline): alle passenden Einträge
-    await db().execute('DELETE FROM `character_crime` WHERE `character_id` = ? AND `category` = ? AND `paragraph` = ?', [characterId, reasonId, paragraphId]);
+    // Bestand (offline): alle passenden Einträge (12.12.2026: vorher ins Aktenarchiv)
+    await archiveCrimes(characterId, 'Aus der Akte gelöscht', exName, { category: reasonId, paragraph: paragraphId });
   }
 
   logLspdAkten(characterId, executor.characterId, reasonId, paragraphId, false);

@@ -393,10 +393,12 @@ describe('Delegationen (Akte, Kennzeichen, Rundmeldung)', () => {
   });
 
   it('BUG removeCrime (characterID, paragraph_id, 0): Kategorie aus dem Akteneintrag', async () => {
-    respond = (sql) => (sql.includes('SELECT `category` FROM `character_crime`') ? [{ category: 4 }] : []);
+    respond = (sql) => (sql.includes('SELECT `category` FROM `character_crime`') ? [{ category: 4 }] : sql.includes('SELECT `id` FROM `character_crime`') ? [{ id: 5 }] : []);
     await call('laptop_GOVERMENT_removeCrime', 1, 300, 12, 0);
+    // 12.12.2026: Auswahl per (Person, Kategorie, Paragraf), dann Archiv + Löschen per ID
+    expect(queried.find((q) => q.sql.includes('SELECT `id` FROM `character_crime`'))!.params).toEqual([300, 4, 12]);
     const del = executed.find((e) => e.sql.startsWith('DELETE FROM `character_crime`'))!;
-    expect(del.params).toEqual([300, 4, 12]);
+    expect(del.params).toEqual([5]);
   });
 
   it('removeCrime: ohne Dienst bzw. als Army unter GOVERMENT keine DB-Abfrage', async () => {

@@ -42,6 +42,7 @@ const fakeDb: Queryable = {
         { cell_ID: 1, inX: 486.9, inY: -1014.1, inZ: 25.2, outX: 486.3, outY: -1011.6, outZ: 25.2, x: 457.06, y: -971.43, z: 30.5 },
         { cell_ID: 2, inX: 0, inY: 0, inZ: 0, outX: 100, outY: 100, outZ: 0, x: null, y: null, z: null },
       ] as unknown as T[];
+    if (sql.includes('SELECT `id` FROM `character_crime`')) return crimes.map((_, i) => ({ id: i + 1 })) as unknown as T[];
     if (sql.includes('FROM `character_crime`')) return crimes as T[];
     if (sql.includes('FROM `crime_paragraph`'))
       return [
@@ -154,7 +155,10 @@ describe('Einsperren (menu_ped_put_in_cell)', () => {
     expect(crook.inv.getItemAmount(234)).toBe(1);
     const sqls = executed.map((e) => e.sql);
     expect(sqls.some((s) => s.startsWith('UPDATE `characters` SET `inPrison` = 1'))).toBe(true);
-    expect(sqls).toContain('DELETE FROM `character_crime` WHERE `character_id` = ?');
+    // 12.12.2026: Straftaten wandern ins Aktenarchiv (Grund: Inhaftierung), dann werden sie gelöscht
+    expect(sqls.some((q) => q.startsWith('INSERT INTO `character_crime_archive`'))).toBe(true);
+    expect(sqls.some((q) => q.startsWith('DELETE FROM `character_crime` WHERE `id` IN ('))).toBe(true);
+    expect(executed.find((e) => e.sql.startsWith('INSERT INTO `character_crime_archive`'))!.params[1]).toMatch(/^Inhaftierung \(\d+ Min\.\)$/);
     const shares = executed.filter((e) => e.sql.startsWith('UPDATE `fraction` SET `money`')).map((e) => e.params);
     expect(shares).toEqual([
       [110, 1],

@@ -56,6 +56,7 @@ import { registerPhoneService } from './phone/service';
 import { loadFractions, registerFractionCore } from './fraction/core';
 import { registerLaptopCore } from './laptop/core';
 import { registerLaptopStreifen } from './laptop/streifen';
+import { registerAkteArchive } from './laptop/akte-archive';
 import { registerLaptopEinsatz } from './laptop/einsatz';
 import { loadParagraphs, registerLaptopAkte } from './laptop/akte';
 import { registerLaptopKennzeichen } from './laptop/kennzeichen';
@@ -183,6 +184,7 @@ export function registerSystems(): void {
   registerFractionCore();
   registerLaptopCore();
   registerLaptopStreifen();
+  registerAkteArchive();
   registerLaptopEinsatz();
   registerLaptopAkte();
   registerLaptopKennzeichen();

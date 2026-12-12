@@ -204,6 +204,7 @@ describe('Detailansicht', () => {
     civ.pdInformation.fingerprint = 'ABCDEFGH';
     civ.pdInformation.fingerprintExpiresAt = new Date(now.getTime() + 86_400_000);
     routes = [
+      ['FROM `character_crime_archive`', () => []],
       [
         'FROM `character_crime`',
         () => [
@@ -215,7 +216,8 @@ describe('Detailansicht', () => {
     ];
     await A.detailActive(lspd.player, 400, 'lspd');
     const d = lastJson(1, 'laptop_lspd_setdetailActive');
-    expect(Object.keys(d)).toEqual(['id', 'crimeTime', 'crimePay', 'firstname', 'lastname', 'house', 'belong', 'note', 'fingerprint', 'crime', 'license', 'canBanLicense', 'canLiftLicenseBan']);
+    expect(Object.keys(d)).toEqual(['id', 'crimeTime', 'crimePay', 'firstname', 'lastname', 'house', 'belong', 'note', 'fingerprint', 'crime', 'license', 'canBanLicense', 'canLiftLicenseBan', 'archive']);
+    expect(d.archive).toEqual([]);
     expect(d).toMatchObject({ canBanLicense: true, canLiftLicenseBan: false }); // Rang 5
     expect(d).toMatchObject({ id: 400, crimeTime: 10, crimePay: 1263.5, firstname: 'Carl', house: 'Haus 5', fingerprint: 'ABCDEFGH' });
     expect(d.crime[0]).toEqual({ id: 0, paragraph_id: 100, reason_id: 1, name: '§1 Zu schnell', reason: 'StVO §1', price: 263.5, he: 0, date: '01.12.2026 13:05:09', givenBy: 'Officer X' });
@@ -225,6 +227,27 @@ describe('Detailansicht', () => {
     expect(d.license[0].licenseSperre).toMatch(/^\d\d\.\d\d\.\d{4} \d\d:\d\d$/);
     expect(d.license[8]).toEqual({ id: 8, name: 'Erste-Hilfe-Kurs', hasLicense: false, licenseSperre: null });
     civ.pdInformation.fingerprint = null;
+  });
+  it('Aktenarchiv (12.12.2026): letzter Monat, mit Katalogtext, Grund und Ausführendem', async () => {
+    routes = [
+      [
+        'FROM `character_crime_archive`',
+        () => [{ category: 1, paragraph: 100, givenBy: 'Officer X', dateTime: '2026-12-01 13:05:09', archivedAt: '2026-12-10 18:00:00', archivedBy: 'Sergeant Y', reason: 'Inhaftierung (10 Min.)' }],
+      ],
+    ];
+    await A.detailActive(lspd.player, 400, 'lspd');
+    const d = lastJson(1, 'laptop_lspd_setdetailActive');
+    expect(d.archive).toEqual([
+      { category: 1, paragraph: 100, givenBy: 'Officer X', date: '01.12.2026 13:05:09', archivedAt: '10.12.2026 18:00:00', archivedBy: 'Sergeant Y', reason: 'Inhaftierung (10 Min.)', name: '§1 Zu schnell', reasonText: 'StVO §1', price: 263.5, he: 0 },
+    ]);
+    const q = queried.find((x) => x.sql.includes('FROM `character_crime_archive`'))!;
+    expect(q.sql).toContain('NOW() - INTERVAL 1 MONTH');
+    expect(q.params).toEqual([400]);
+  });
+  it('Aktenarchiv: Bereinigung löscht nur Einträge älter als einen Monat', async () => {
+    const AR = await import('../src/server/laptop/akte-archive');
+    await AR.purgeArchive();
+    expect(executed.at(-1)!.sql).toBe('DELETE FROM `character_crime_archive` WHERE `archivedAt` < NOW() - INTERVAL 1 MONTH');
   });
   it('offline: ohne Akten → crime null; abgelaufene Sperre/Fingerabdruck ausgeblendet', async () => {
     routes = [
@@ -371,8 +394,12 @@ describe('Akte bearbeiten / löschen', () => {
     expect(texts(3).at(-1)).toBe('Spieler wurde nicht gefunden!');
   });
   it('removeCrime online: genau ein Eintrag, Log, Meldung, Erlass-Mail und bezahlt markiert', async () => {
+    // 12.12.2026: ältester passender Eintrag wird archiviert (Grund + Ausführender) und dann per ID gelöscht
+    routes = [['SELECT `id` FROM `character_crime`', () => [{ id: 77 }]]];
     await A.removeCrime(lspd.player, 400, 1, 100, 'lspd');
-    expect(executed[0]).toEqual({ sql: expect.stringContaining('LIMIT 1') as unknown as string, params: [400, 1, 100] });
+    expect(queried.find((q) => q.sql.includes('SELECT `id` FROM `character_crime`'))).toEqual({ sql: expect.stringContaining('LIMIT 1') as unknown as string, params: [400, 1, 100] });
+    expect(executed[0]).toEqual({ sql: expect.stringContaining('INSERT INTO `character_crime_archive`') as unknown as string, params: ['Corporal Anna Test', 'Aus der Akte gelöscht', 77] });
+    expect(executed[1]).toEqual({ sql: 'DELETE FROM `character_crime` WHERE `id` IN (?)', params: [77] });
     expect(executed.some((e) => e.sql.includes('log_lspd_akten') && e.params.join() === '400,1,100,100,0')).toBe(true);
     expect(notes(3)[0]).toMatchObject({ color: 'black', text: 'Corporal Anna Test hat die Akte §1 Zu schnell von Carl Test gelöscht!' });
     expect(notes(1)[0]).toMatchObject({ color: 'lightblue', header: 'San Andreas Police Department' });
@@ -385,10 +412,15 @@ describe('Akte bearbeiten / löschen', () => {
   it('removeCrime offline: alle passenden, unbekannt → nichts', async () => {
     await A.removeCrime(lspd.player, 901, 1, 100, 'lspd');
     expect(executed).toEqual([]);
-    routes = [['SELECT `firstname`, `lastname` FROM `characters`', () => [{ firstname: 'Otto', lastname: 'Off' }]]];
+    routes = [
+      ['SELECT `firstname`, `lastname` FROM `characters`', () => [{ firstname: 'Otto', lastname: 'Off' }]],
+      ['SELECT `id` FROM `character_crime`', () => [{ id: 8 }, { id: 9 }]],
+    ];
     await A.removeCrime(lspd.player, 901, 1, 100, 'lspd');
-    expect(executed[0]!.sql).not.toContain('LIMIT');
-    expect(executed[0]!.params).toEqual([901, 1, 100]);
+    const sel = queried.find((q) => q.sql.includes('SELECT `id` FROM `character_crime`'))!;
+    expect(sel.sql).not.toContain('LIMIT');
+    expect(sel.params).toEqual([901, 1, 100]);
+    expect(executed[1]).toEqual({ sql: 'DELETE FROM `character_crime` WHERE `id` IN (?, ?)', params: [8, 9] });
   });
 });
 

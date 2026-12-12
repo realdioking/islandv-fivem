@@ -317,9 +317,12 @@ describe('Verwaltung', () => {
   });
 
   it('removeCrime (BUG): FIB.vue (characterId, paragraph_id, reason_id) → Akte mit Kategorie/Paragraph', async () => {
-    respond = (sql) => (sql.includes('FROM `characters`') ? [{ firstname: 'Off', lastname: 'Line' }] : []);
+    // 12.12.2026: Auswahl per (Person, Kategorie, Paragraf), dann Archiv + Löschen per ID
+    let sel: readonly unknown[] = [];
+    respond = (sql, params) => (sql.includes('SELECT `id` FROM `character_crime`') ? ((sel = params), [{ id: 5 }]) : sql.includes('FROM `characters`') ? [{ firstname: 'Off', lastname: 'Line' }] : []);
     await call('laptop_fib_removeCrime', 1, 900, 12, 4);
-    expect(executed.find((e) => e.sql.startsWith('DELETE FROM `character_crime`'))!.params).toEqual([900, 4, 12]);
+    expect(sel).toEqual([900, 4, 12]);
+    expect(executed.find((e) => e.sql.startsWith('DELETE FROM `character_crime`'))!.params).toEqual([5]);
   });
 
   it('prisonActive: Antwort laptop_fib_setPrisonActive, nur FIB', async () => {

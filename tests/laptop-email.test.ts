@@ -32,6 +32,7 @@ let claimAffected = 1;
 const fakeDb: Queryable = {
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     queried.push({ sql, params });
+    if (sql.includes('SELECT `id` FROM `character_crime`')) return [{ id: 55 }] as unknown as T[];
     if (sql.includes('FROM `character_crime`')) return [{ count: jailCount }] as unknown as T[];
     if (sql.includes('SUM(`fine`)')) return [{ total: '175.50' }] as unknown as T[];
     if (sql.includes('FROM `character_emails`')) {
@@ -164,9 +165,12 @@ describe('E-Mail', () => {
       params: [1, 400],
     });
     expect(executed.find((e) => e.sql.startsWith('UPDATE `characters`'))?.params).toEqual([850, 400]);
-    const del = executed.find((e) => e.sql.startsWith('DELETE FROM `character_crime`'));
-    expect(del?.sql).toContain('LIMIT 1');
-    expect(del?.params).toEqual([400, 3, 7]);
+    // 12.12.2026: ältester passender Eintrag → Aktenarchiv („Bußgeld bezahlt“), dann Löschen per ID
+    const sel = queried.find((q) => q.sql.includes('SELECT `id` FROM `character_crime`'))!;
+    expect(sel.sql).toContain('LIMIT 1');
+    expect(sel.params).toEqual([400, 3, 7]);
+    expect(executed.find((e) => e.sql.startsWith('INSERT INTO `character_crime_archive`'))?.params).toEqual(['Dora Test', 'Bußgeld bezahlt', 55]);
+    expect(executed.find((e) => e.sql.startsWith('DELETE FROM `character_crime`'))?.params).toEqual([55]);
     expect(sqls.length).toBeGreaterThanOrEqual(3);
     expect(notes(4)).toContain('Bußgeld in Höhe von $150,00 wurde erfolgreich bezahlt! Das Crime wurde aus Ihrer Akte entfernt.');
   });

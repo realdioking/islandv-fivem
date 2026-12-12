@@ -832,4 +832,30 @@ const v030: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022, v023, v024, v025, v026, v027, v028, v029, v030];
+/**
+ * V031 (12.12.2026, Betreiberwunsch): Aktenarchiv. Straftaten, die beim Einsperren, Löschen oder Bezahlen aus
+ * `character_crime` verschwinden, werden mit Grund und Ausführendem hier abgelegt (laptop/akte-archive.ts) und nach
+ * einem Monat gelöscht. Nur neue Tabelle – vorhandene Daten bleiben unberührt.
+ */
+const v031: Migration = {
+  version: 31,
+  name: 'character_crime_archive',
+  async up(ctx) {
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`character_crime_archive\` (
+      \`id\` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+      \`character_id\` INT UNSIGNED NOT NULL,
+      \`category\` INT NOT NULL,
+      \`paragraph\` INT NOT NULL,
+      \`givenBy\` VARCHAR(128) NULL DEFAULT NULL,
+      \`dateTime\` DATETIME NULL DEFAULT NULL COMMENT 'ursprüngliche Eintragung',
+      \`archivedAt\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      \`archivedBy\` VARCHAR(128) NOT NULL DEFAULT '',
+      \`reason\` VARCHAR(255) NOT NULL DEFAULT '',
+      PRIMARY KEY (\`id\`),
+      KEY \`idx_character_archived\` (\`character_id\`, \`archivedAt\`),
+      KEY \`idx_archived\` (\`archivedAt\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022, v023, v024, v025, v026, v027, v028, v029, v030, v031];
