@@ -285,6 +285,7 @@ describe('Charakter neu erstellen (Team, 12.12.2026)', () => {
     expect(c.positionToSave()).toMatchObject({ x: 100, y: 200, z: 30 });
     const data = JSON.parse(String(to(2, 'createChar_setRecreateData').at(-1)!.args[0]));
     expect(data).toMatchObject({ gender: 0, appearance: { hairListSelected: 5 } });
+    expect(to(2, 'mouse_set').at(-1)!.args).toEqual([true]); // ohne vorheriges Fenster sonst kein Mauszeiger
     expect(await creator.orderRecreate(c)).toBe('Der Spieler bearbeitet gerade sein Aussehen!');
   });
 

@@ -101,6 +101,7 @@ export function openSurgery(p: IvPlayer): boolean {
   beginAppearanceEdit(p, 'surgery');
   p.triggerEvent('stats_setVisible', false);
   p.triggerEvent('window_show', 'CreateChar');
+  p.triggerEvent('mouse_set', true);
   p.triggerEvent('radar_disable');
   p.triggerEvent('createChar_setLoadedData', JSON.stringify(toCreatorData(c.skin)));
   return true;
@@ -418,6 +419,8 @@ function startRecreate(c: Character): void {
   beginAppearanceEdit(p, 'recreate');
   p.triggerEvent('stats_setVisible', false);
   p.triggerEvent('window_show', 'CreateChar');
+  // Ohne vorheriges Fenster (Befehl vom Team, Fortsetzen nach dem Spawn) gab es sonst keinen Mauszeiger
+  p.triggerEvent('mouse_set', true);
   p.triggerEvent('radar_disable');
   p.triggerEvent('createChar_setRecreateData', JSON.stringify({ ...toCreatorData(c.skin), gender: c.gender ? 1 : 0 }));
   notify(p, 'yellow', 'Charakter', 'Das Team hat angeordnet, dass du das Aussehen deines Charakters neu erstellst. Deine Kleidung, Nummer und dein Konto bleiben erhalten.', 20);

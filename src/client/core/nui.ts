@@ -23,6 +23,13 @@ export function setCursor(visible: boolean): void {
   SetNuiFocus(visible, visible);
 }
 
+/**
+ * Fenster, die der Server erzwingt und die ein offenes Fenster ersetzen (Bestand: nur Deathscreen).
+ * CreateChar: Neuerstellung per Team-Befehl/Support-Laptop – sonst blieb der Spieler mit offenem Laptop/Handy
+ * ohne Creator im Creator-Raum hängen.
+ */
+const REPLACING_WINDOWS = new Set(['Deathscreen', 'CreateChar']);
+
 class WindowManager {
   /** Name des offenen Fensters ("" = keins) – entspricht windows.window im Bestand. */
   window = '';
@@ -32,6 +39,8 @@ class WindowManager {
   /** windows.val (vom X-/N-Menü gesetzt) */
   val = false;
   extra: unknown = -1;
+  /** Schließt ein Tasten-Fenster samt Stopp-Event (Handy-/Laptop-Animation); setzt modules/keybinds.ts */
+  closeToggle: ((name: string) => boolean) | null = null;
 
   init(): void {
     RegisterNuiCallback(NUI_TRIGGER_CALLBACK, (data: NuiTriggerPayload, cb: (r: unknown) => void) => {
@@ -40,7 +49,9 @@ class WindowManager {
     });
 
     onEvent('window_show', (name: string, args?: string) => {
-      if (this.window !== '' && name === 'Deathscreen') this.closeWindow(this.window);
+      if (this.window !== '' && REPLACING_WINDOWS.has(name)) {
+        if (!this.closeToggle?.(this.window)) this.closeWindow(this.window);
+      }
       if (this.window !== '' && name === 'PaymentSelection') {
         this.closeWindow(this.window);
         setTimeout(() => {
@@ -95,6 +106,8 @@ class WindowManager {
     // Phase 4 Design Neu/Alt (Server ui/theme.ts → ui/src/main.js uiTheme)
     onEvent('ui_setTheme', (theme: string, preference: string) => callComponent('uiTheme', 'set', [String(theme), String(preference)], true));
     onEvent('mouse_set', (value: boolean) => setCursor(!!value));
+    // Server schickt mouse_disable nach Creator, Studio, Tod und Spawn – hatte im Bestand keinen Empfänger
+    onEvent('mouse_disable', () => setCursor(false));
     onEvent('radar_set', (value: boolean) => DisplayRadar(!!value));
     // BUG-09: radar_enable/disable (Login, Creator, Friseur) hatten im Bestand keinen Empfänger
     onEvent('radar_enable', () => DisplayRadar(true));

@@ -82,6 +82,7 @@ export function closeToggleWindow(name: string): boolean {
 }
 
 export function initKeybinds(): void {
+  windows.closeToggle = closeToggleWindow;
   // Oberfläche: Fenster per Taste schließen (Window.vue → window_keyClose)
   onEvent('window_keyClose', (name: unknown) => {
     if (typeof name === 'string') closeToggleWindow(name);

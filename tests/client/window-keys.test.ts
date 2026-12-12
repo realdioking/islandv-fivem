@@ -87,3 +87,24 @@ describe('Fenster per Taste schließen', () => {
     expect(sent.at(-1)).toEqual(['press_f2_stop']);
   });
 });
+
+describe('Vom Server erzwungene Fenster', () => {
+  it('CreateChar ersetzt ein offenes Laptop samt Stop-Signal (Neuerstellung über den Support-Laptop)', async () => {
+    if (!handlers.has('window_show')) W.windows.init();
+    W.windows.window = 'Laptop';
+    await fire('window_show', 'CreateChar');
+    expect(W.windows.window).toBe('CreateChar');
+    expect(sent).toContainEqual(['press_f3_stop']);
+    expect(nui.at(-2)).toMatchObject({ target: 'Laptop', method: 'dismiss' });
+    expect(nui.at(-1)).toMatchObject({ target: 'Windows', method: 'show', args: ['CreateChar'] });
+  });
+  it('andere Fenster werden weiterhin nicht ersetzt; mouse_disable nimmt den Mauszeiger weg', async () => {
+    if (!handlers.has('window_show')) W.windows.init();
+    W.windows.window = 'Laptop';
+    await fire('window_show', 'Atm');
+    expect(W.windows.window).toBe('Laptop');
+    expect(nui).toHaveLength(0);
+    await fire('mouse_disable');
+    expect(focus.at(-1)).toEqual([false, false]);
+  });
+});
