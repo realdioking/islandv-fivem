@@ -1,0 +1,386 @@
+import { parseDbDate, toDbDateTime } from '../../shared/datetime';
+import { characterOf, type Character } from '../character/character';
+import { db } from '../core/db';
+import { onClient } from '../core/events';
+import { hooks } from '../core/hooks';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import type { IvPlayer, Vec3 } from '../core/player';
+import { onPressE } from '../keypress/press-e';
+
+/**
+ * Waffen- und Munitionsherstellung der Gangs (Fraktion 31–40) an der Werkbank – Original:
+ * RemoteEvent/NativeUI/Weapons/NativeUIGunsEvent.cs, NativeUICreateGunEvent.cs, Objects/NativeUI.cs ("W"),
+ * PressEEvent.cs:1290, Fraction.createGun/createAmmunation, CharacterHandler (isWeaponBuildAllowed,
+ * isWeaponAmmunationBuildAllowed, addWeapon/addAmmo, loadActivity, loadCreated*).
+ *
+ * Preise, Ränge, Dauer, Materialien, Grenzen und Meldungstexte 1:1. Abweichungen (SEC-91, BUG-133):
+ * - Die Herstellungs-Events prüften im Bestand weder Fraktion, Rang, Tageslimit, volle Maschine noch den Ort –
+ *   nur das Menü blendete sie aus. Jetzt prüft jeder Auftrag serverseitig alles, was das Menü prüft, plus Nähe.
+ * - Abholung war vor Fertigstellung möglich (nur das Menü zeigte „in der Fabrikation“) – jetzt Zeitprüfung.
+ * - Waffen-Abholung legte die Waffe doppelt ab, wenn Taschen und Rucksack Platz hatten (Duplikat); Munition
+ *   prüfte den Rucksack, legte aber in die Taschen. Jetzt genau einmal: Taschen, sonst Rucksack.
+ * - Abholung löscht den Auftrag zuerst atomar (DELETE … AND charID), erst danach gibt es das Item (kein
+ *   doppeltes Abholen bei schnellen Klicks).
+ * - log_weaponcreated/log_weaponammunationcreated haben keinen eindeutigen Schlüssel: ON DUPLICATE KEY griff nie,
+ *   jede Herstellung legte eine Zeile mit amount=1 an und das Laden las nur eine davon (Tageszähler nach
+ *   Neuverbindung = 1). Das Laden summiert jetzt alle Zeilen des Tages; Schreiben unverändert.
+ * - log_activity wurde im Port beim Login nicht geladen (Tagesaktivität begann nach jedem Login bei 0).
+ */
+const log = createLogger('weapon-crafting');
+
+export const BENCH: Vec3 = { x: -2337.4968, y: 1336.4644, z: 201.99991 };
+const OPEN_RANGE = 1.5;
+/** Spielraum für Menü-Aktionen nach dem Öffnen */
+const ACTION_RANGE = 4;
+
+interface Order {
+  id: number;
+  gunname: string;
+  date: Date;
+}
+interface CraftState {
+  guns: Order[];
+  mags: Order[];
+  activity: number;
+  createdWeapon: number;
+  createdAmmo: number;
+}
+const state = new Map<number, CraftState>();
+const stateOf = (c: Character): CraftState => {
+  let s = state.get(c.characterId);
+  if (!s) {
+    s = { guns: [], mags: [], activity: 0, createdWeapon: 0, createdAmmo: 0 };
+    state.set(c.characterId, s);
+  }
+  s.activity = c.activity;
+  return s;
+};
+
+interface GunRecipe {
+  event: string;
+  title: string;
+  description: string;
+  gunname: string;
+  rank: number;
+  price: number;
+  hours: number;
+  /** Transaktionstitel wörtlich aus dem Bestand */
+  txTitle: string;
+  needs: [number, number][];
+  missing: string;
+}
+const parts = (n: string) => ({ needs: [[192, 1]] as [number, number][], missing: 'Benötigt: 1x Waffenteile!', txTitle: `Waffenherstellung ${n}` });
+export const GUNS: GunRecipe[] = [
+  { event: 'nativeUI_creategun_minismg', title: 'Mini SMG', description: 'Minismg herstellen', gunname: 'Minismg', rank: 2, price: 46000, hours: 3, ...parts('Minismg: 46000$') },
+  { event: 'nativeUI_creategun_microsmg', title: 'Micro SMG', description: 'Maschienenpistole herstellen', gunname: 'Microsmg', rank: 2, price: 46000, hours: 3, ...parts('Micro SMG: 46000$') },
+  { event: 'nativeUI_creategun_pdw', title: 'PDW', description: 'PDW herstellen', gunname: 'Combatpdw', rank: 3, price: 59150, hours: 4, ...parts('Combatpdw: 59150$') },
+  { event: 'nativeUI_creategun_assaultrifle', title: 'Assault Rifle', description: 'Assault Rifle herstellen', gunname: 'Assaultrifle', rank: 3, price: 68500, hours: 5, ...parts('Assaultrifle: 68500$') },
+  { event: 'nativeUI_creategun_pumpshotgun', title: 'Pump Shotgun', description: 'Pump Shotgun herstellen', gunname: 'Pumpshotgun', rank: 4, price: 62000, hours: 4, ...parts('Pumpshotgun: 62000$') },
+  { event: 'nativeUI_creategun_gusenberg', title: 'Gusenberg', description: 'Gusenberg herstellen', gunname: 'Gusenberg', rank: 4, price: 70000, hours: 5, ...parts('Gusenberg: 70000$') },
+  { event: 'nativeUI_creategun_advancedrifle', title: 'Advanced Rifle', description: 'Advanced Rifle herstellen', gunname: 'Advancedrifle', rank: 5, price: 73500, hours: 6, ...parts('Advancedrifle: 73500$') },
+  { event: 'nativeUI_creategun_compactrifle', title: 'Compact Rifle', description: 'Compact Rifle herstellen', gunname: 'Compactrifle', rank: 7, price: 67000, hours: 5, ...parts('Compact Rifle : 67000$') },
+  {
+    event: 'nativeUI_creategun_assaultrifle_mk2',
+    title: 'Assault Rifle MK2',
+    description: 'Assault Rifle MK2 herstellen',
+    gunname: 'Assaultrifle_mk2',
+    rank: 11,
+    price: 100500,
+    hours: 9,
+    needs: [
+      [192, 1],
+      [28, 3],
+    ],
+    missing: 'Benötigt: 1x Waffenteile und 3x Stahl!',
+    txTitle: 'Waffenherstellung Assault Rifle MK2: 100500$',
+  },
+  { event: 'nativeUI_creategun_revolver', title: 'Revolver', description: 'Revolver herstellen', gunname: 'Revolver', rank: 11, price: 82500, hours: 20, ...parts('Revolver: 82500$') },
+];
+const powder = (iron: number) => ({
+  needs: [
+    [29, iron],
+    [40, 3],
+  ] as [number, number][],
+  missing: `Benötigt: ${iron}x Eisen 3x Schwarzpulver!`,
+});
+export const MAGS: GunRecipe[] = [
+  { event: 'nativeUI_creategun_minismg_mag', title: 'Mini SMG Magazin', description: 'Minismg Magazin herstellen', gunname: 'Minismg', rank: 2, price: 3500, hours: 4, txTitle: 'Herstellung Minismg Magazin: ', ...powder(1) },
+  { event: 'nativeUI_creategun_microsmg_mag', title: 'Micro SMG Magazin', description: 'Maschienenpistolen Magazin herstellen', gunname: 'Microsmg', rank: 2, price: 3500, hours: 4, txTitle: 'Herstellung Micro SMG Magazin: ', ...powder(1) },
+  { event: 'nativeUI_creategun_pdw_mag', title: 'PDW Magazin', description: 'PDW Magazin herstellen', gunname: 'Combatpdw', rank: 3, price: 4500, hours: 4, txTitle: 'Herstellung Combatpdw Magazin: ', ...powder(1) },
+  { event: 'nativeUI_creategun_assaultrifle_mag', title: 'Assault Rifle Magazin', description: 'Assault Rifle Magazin herstellen', gunname: 'Assaultrifle', rank: 3, price: 4700, hours: 4, txTitle: 'Herstellung Assaultrifle Magazin: ', ...powder(1) },
+  { event: 'nativeUI_creategun_pumpshotgun_mag', title: 'Pump Shotgun Magazin', description: 'Pump Shotgun Magazin herstellen', gunname: 'Pumpshotgun', rank: 4, price: 3950, hours: 4, txTitle: 'Herstellung Pumpshotgun Magazin: ', ...powder(1) },
+  { event: 'nativeUI_creategun_gusenberg_mag', title: 'Gusenberg Magazin', description: 'Gusenberg Magazin herstellen', gunname: 'Gusenberg', rank: 4, price: 5000, hours: 4, txTitle: 'Herstellung Gusenberg Magazin: ', ...powder(1) },
+  { event: 'nativeUI_creategun_advancedrifle_mag', title: 'Advanced Rifle Magazin', description: 'Advanced Rifle Magazin herstellen', gunname: 'Advancedrifle', rank: 5, price: 5000, hours: 4, txTitle: 'Herstellung Advancedrifle Magazin: ', ...powder(1) },
+  // Titel „Compact Rifle“ ohne „Magazin“ wie im Bestand
+  { event: 'nativeUI_creategun_compactrifle_mag', title: 'Compact Rifle', description: 'Compact Rifle Magazin herstellen', gunname: 'Compactrifle', rank: 7, price: 4500, hours: 4, txTitle: 'Herstellung Compact Rifle Magazin: ', ...powder(3) },
+  { event: 'nativeUI_creategun_assaultrifle_mk2_mag', title: 'Assault Rifle MK2 Magazin', description: 'Assault Rifle MK2 Magazin herstellen', gunname: 'Assaultrifle_mk2', rank: 11, price: 8000, hours: 4, txTitle: 'Herstellung Assault Rifle MK2 Magazin: ', ...powder(3) },
+  { event: 'nativeUI_creategun_revolver_mag', title: 'Revolver Magazin', description: 'Revolver Magazin herstellen', gunname: 'Revolver', rank: 11, price: 12000, hours: 6, txTitle: 'Herstellung Revolver Magazin: ', ...powder(1) },
+];
+
+/** Abholung: Item je Waffe bzw. Magazin (Menge 3) – NativeUIGunsEvent.cs */
+export const GUN_PICKUP: Record<string, { item: number; text: string }> = {
+  Advancedrifle: { item: 33, text: 'Du hast eine Advanced Rifle verkauft!' },
+  Pumpshotgun: { item: 32, text: 'Du hast eine Pumpshotgun verkauft!' },
+  Assaultrifle: { item: 11, text: 'Du hast eine Assault Rifle verkauft!' },
+  Combatpdw: { item: 34, text: 'Du hast eine Combat PDW verkauft!' },
+  Gusenberg: { item: 35, text: 'Du hast eine Gusenberg verkauft!' },
+  Revolver: { item: 193, text: 'Du hast einen Revolver abgeholt!' },
+  Minismg: { item: 194, text: 'Du hast eine Mini SMG verkauft!' },
+  Microsmg: { item: 196, text: 'Du hast eine Micro SMG verkauft!' },
+  Assaultrifle_mk2: { item: 255, text: 'Du hast eine Assault Rifle MK2 abgeholt!' },
+  Compactrifle: { item: 258, text: 'Du hast eine Compact Rifle abgeholt!' },
+};
+export const MAG_PICKUP: Record<string, { item: number; text: string }> = {
+  Advancedrifle: { item: 37, text: 'Du hast ein Advanced Rifle Magazin abgeholt!' },
+  Assaultrifle: { item: 17, text: 'Du hast ein Assault Rifle Magazin abgeholt!' },
+  Gusenberg: { item: 39, text: 'Du hast ein Gusenberg Magazin abgeholt!' },
+  Combatpdw: { item: 38, text: 'Du hast ein Combat PDW Magazin abgeholt!' },
+  Pumpshotgun: { item: 36, text: 'Du hast ein Pumpshotgun Magazin abgeholt!' },
+  Revolver: { item: 197, text: 'Du hast ein Revolver Magazin abgeholt!' },
+  Minismg: { item: 198, text: 'Du hast ein Mini SMG Magazin abgeholt!' },
+  Sniperrifle: { item: 199, text: 'Du hast ein Sniper Rifle Magazin abgeholt!' },
+  Microsmg: { item: 200, text: 'Du hast ein Micro SMG Magazin abgeholt!' },
+  Compactrifle: { item: 266, text: 'Du hast ein Compact Rifle Magazin abgeholt!' },
+  Assaultrifle_mk2: { item: 263, text: 'Du hast ein Assault Rifle MK2 Magazin abgeholt!' },
+};
+const MAG_AMOUNT = 3;
+
+/** CharacterHandler.isWeaponBuildAllowed (Schwellen 1:1, die Lücke „>= 4“ ist wirkungslos) */
+export function weaponBuildAllowed(activity: number, created: number): boolean {
+  if (activity < 3600) return false;
+  if (created < 5) return activity >= 3600;
+  if (created < 10) return activity >= 14400;
+  if (created < 15) return activity >= 25200;
+  return false;
+}
+/** CharacterHandler.isWeaponAmmunationBuildAllowed */
+export function ammoBuildAllowed(activity: number, created: number): boolean {
+  if (activity < 3600) return false;
+  if (created < 5) return activity >= 3600;
+  if (created < 10) return activity >= 10800;
+  if (created < 15) return activity >= 18000;
+  return false;
+}
+
+const isGang = (c: Character) => c.fractionId >= 31 && c.fractionId <= 40;
+const nearBench = (p: IvPlayer, range: number) => p.distanceTo(BENCH) <= range;
+const close = (p: IvPlayer) => p.triggerEvent('window_close', 'NativeUI');
+const menu = (windowTitle: string, options: { title: string; description: string; function: string }[]) =>
+  JSON.stringify({
+    windowTitle,
+    options: [{ id: 0, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' }, ...options.map((o, i) => ({ id: i + 1, ...o }))],
+  });
+
+const dateParts = (now: Date) => [now.getDate(), now.getMonth() + 1, now.getFullYear()];
+
+/** Aufträge, Tagesaktivität und Tageszähler laden (CharacterHandler: loadCreatedGuns/-Mags, loadActivity, loadCreated*Amount) */
+export async function loadCrafting(c: Character, now: Date = new Date()): Promise<void> {
+  const q = db();
+  const orders = async (table: 'creategun' | 'createammu') =>
+    (await q.query(`SELECT \`id\`, \`gunname\`, \`dateTime\` FROM \`${table}\` WHERE \`charID\` = ? ORDER BY \`id\``, [c.characterId])).map((r) => ({
+      id: Number(r.id),
+      gunname: String(r.gunname),
+      date: parseDbDate(r.dateTime) ?? new Date(0),
+    }));
+  const sumOf = async (sql: string) => Number((await q.query(sql, [c.characterId, ...dateParts(now)]))[0]?.v ?? 0) || 0;
+  const s = stateOf(c);
+  s.guns = await orders('creategun');
+  s.mags = await orders('createammu');
+  c.activity = await sumOf('SELECT `time` AS v FROM `log_activity` WHERE `characterID` = ? AND `day` = ? AND `month` = ? AND `year` = ?');
+  s.activity = c.activity;
+  s.createdWeapon = await sumOf('SELECT SUM(`amount`) AS v FROM `log_weaponcreated` WHERE `characterID` = ? AND `day` = ? AND `month` = ? AND `year` = ?');
+  s.createdAmmo = await sumOf('SELECT SUM(`amount`) AS v FROM `log_weaponammunationcreated` WHERE `characterID` = ? AND `day` = ? AND `month` = ? AND `year` = ?');
+}
+
+function weaponMenu(c: Character): string {
+  return menu(
+    'Waffenherstellung',
+    GUNS.filter((g) => c.fracRank >= g.rank).map((g) => ({ title: g.title, description: g.description, function: g.event })),
+  );
+}
+function ammoMenu(c: Character): string {
+  return menu(
+    'Munitionsherstellung',
+    MAGS.filter((g) => c.fracRank >= g.rank).map((g) => ({ title: g.title, description: g.description, function: g.event })),
+  );
+}
+/** Abholmenü (nativeUI_get) */
+export function pickupMenu(c: Character, now: Date = new Date()): string {
+  const s = stateOf(c);
+  const opts = [
+    ...s.guns.map((w) =>
+      w.date <= now
+        ? { title: w.gunname, description: `${w.gunname} abholbereit!`, function: `nativeUI_getGun_${w.gunname}` }
+        : { title: w.gunname, description: `${w.gunname} in der Fabrikation!`, function: 'nativeUI_close' },
+    ),
+    ...s.mags.map((m) =>
+      m.date <= now
+        ? { title: `${m.gunname} Magazin`, description: `${m.gunname} Magazin abholbereit!`, function: `nativeUI_getAmmo_${m.gunname}` }
+        : { title: `${m.gunname} Magazin`, description: `${m.gunname} Magazin in der Fabrikation!`, function: 'nativeUI_close' },
+    ),
+  ];
+  return menu('Waffenabholung', opts);
+}
+
+/** Gemeinsame Prüfung für das Untermenü und jeden Auftrag. Liefert false (mit Meldung), wenn gesperrt. */
+function mayBuild(p: IvPlayer, c: Character, kind: 'gun' | 'mag'): boolean {
+  const s = stateOf(c);
+  const allowed = kind === 'gun' ? weaponBuildAllowed(s.activity, s.createdWeapon) : ammoBuildAllowed(s.activity, s.createdAmmo);
+  if (!allowed) {
+    notify(p, 'red', 'Herstellung', 'Du kannst derzeit nichts herstellen!');
+    close(p);
+    return false;
+  }
+  // Bestand: Waffen voll ab 5, Magazine erst ab 6 (Count > 5) – unverändert übernommen
+  const full = kind === 'gun' ? s.guns.length >= 5 : s.mags.length > 5;
+  if (full) {
+    notify(p, 'red', 'Herstellung', 'Die Maschine ist voll!');
+    close(p);
+    return false;
+  }
+  return true;
+}
+
+export async function startOrder(p: IvPlayer, c: Character, recipe: GunRecipe, kind: 'gun' | 'mag', now: Date = new Date()): Promise<boolean> {
+  if (!isGang(c) || c.fracRank < recipe.rank || !nearBench(p, ACTION_RANGE)) return false;
+  if (!mayBuild(p, c, kind)) return false;
+  if (c.moneyHand - recipe.price < 0) {
+    notify(p, 'red', 'Waffenherstellung', 'Du hast nicht genug Geld dabei!');
+    return false;
+  }
+  if (!recipe.needs.every(([item, amount]) => c.inv.getItemAmount(item) >= amount)) {
+    notify(p, 'red', 'Waffenherstellung', recipe.missing);
+    return false;
+  }
+  for (const [item, amount] of recipe.needs) c.inv.takeItem(item, amount);
+  c.handTransaction(recipe.txTitle, -recipe.price);
+  const ready = new Date(now.getTime() + recipe.hours * 3_600_000);
+  const table = kind === 'gun' ? 'creategun' : 'createammu';
+  const s = stateOf(c);
+  try {
+    const res = await db().execute(`INSERT INTO \`${table}\` (\`gunname\`, \`charID\`, \`dateTime\`) VALUES (?, ?, ?)`, [recipe.gunname, c.characterId, toDbDateTime(ready)]);
+    (kind === 'gun' ? s.guns : s.mags).push({ id: Number(res.insertId), gunname: recipe.gunname, date: ready });
+    await db().execute('INSERT INTO `log_guncreate` (`gunname`, `charID`) VALUES (?, ?)', [kind === 'gun' ? recipe.gunname : `${recipe.gunname} Magazin`, c.characterId]);
+    await db().execute(
+      `INSERT INTO \`${kind === 'gun' ? 'log_weaponcreated' : 'log_weaponammunationcreated'}\` (\`characterID\`, \`day\`, \`month\`, \`year\`, \`amount\`) VALUES (?, ?, ?, ?, 1) ON DUPLICATE KEY UPDATE \`amount\` = \`amount\` + 1`,
+      [c.characterId, ...dateParts(now)],
+    );
+  } catch (e) {
+    log.error(`Herstellungsauftrag ${recipe.gunname} für Charakter ${c.characterId} konnte nicht gespeichert werden`, e);
+  }
+  if (kind === 'gun') s.createdWeapon += 1;
+  else s.createdAmmo += 1;
+  close(p);
+  notify(p, 'green', 'Waffenherstellung', kind === 'gun' ? 'Du hast die Waffenherstellung gestartet!' : 'Du hast die Muntionsherstellung gestartet!');
+  return true;
+}
+
+export async function pickup(p: IvPlayer, c: Character, gunname: string, kind: 'gun' | 'mag', now: Date = new Date()): Promise<boolean> {
+  if (!isGang(c) || !nearBench(p, ACTION_RANGE)) return false;
+  const s = stateOf(c);
+  const list = kind === 'gun' ? s.guns : s.mags;
+  const def = (kind === 'gun' ? GUN_PICKUP : MAG_PICKUP)[gunname];
+  const order = list.find((o) => o.gunname === gunname);
+  if (!def || !order) return false;
+  const header = kind === 'gun' ? 'Waffenabholung' : 'Magazinabholung';
+  if (order.date > now) {
+    notify(p, 'red', header, `${gunname}${kind === 'mag' ? ' Magazin' : ''} in der Fabrikation!`);
+    return false;
+  }
+  const amount = kind === 'gun' ? 1 : MAG_AMOUNT;
+  if (!c.inv.canAddItem(def.item, amount)) {
+    notify(p, 'red', header, 'Du hast nicht genug Platz!');
+    return false;
+  }
+  const table = kind === 'gun' ? 'creategun' : 'createammu';
+  const res = await db().execute(`DELETE FROM \`${table}\` WHERE \`id\` = ? AND \`charID\` = ?`, [order.id, c.characterId]);
+  const idx = list.indexOf(order);
+  if (idx >= 0) list.splice(idx, 1);
+  if (res.affectedRows !== 1) return false;
+  if (!c.inv.addItemSelfSelect(def.item, amount)) {
+    log.error(`Abholung ${gunname} (${kind}) für Charakter ${c.characterId}: Item ${def.item} x${amount} passte nach der Prüfung nicht mehr`);
+    return false;
+  }
+  close(p);
+  notify(p, 'green', header, def.text);
+  return true;
+}
+
+export function registerWeaponCrafting(): void {
+  hooks.characterLoaded.add('weapon-crafting', async (p) => {
+    const c = characterOf(p);
+    if (c) await loadCrafting(c);
+  });
+  hooks.playerLeaving.add('weapon-crafting', (p) => {
+    const c = characterOf(p);
+    if (c) state.delete(c.characterId);
+  });
+
+  onPressE('weapon-crafting', (p, c) => {
+    if (!isGang(c) || !nearBench(p, OPEN_RANGE)) return false;
+    p.triggerEvent(
+      'window_show',
+      'NativeUI',
+      menu('Waffenherstellung', [
+        { title: 'Herstellung', description: 'Die Ware herstellen!', function: 'nativeUI_create' },
+        { title: 'Abholung', description: 'Die fertige Ware abholen!', function: 'nativeUI_get' },
+      ]),
+    );
+    return true;
+  });
+
+  const withChar =
+    <A extends unknown[]>(fn: (p: IvPlayer, c: Character, ...a: A) => unknown) =>
+    async (p: IvPlayer, ...a: A) => {
+      const c = characterOf(p);
+      if (c) await fn(p, c, ...a);
+    };
+
+  onClient(
+    'nativeUI_create',
+    [],
+    withChar((p, c) => {
+      if (!isGang(c) || c.fracRank < 2 || !nearBench(p, ACTION_RANGE)) return;
+      p.triggerEvent(
+        'nativeUI_sendData',
+        menu('Herstellung', [
+          { title: 'Waffen herstellen', description: 'Stelle Waffen her', function: 'nativeUI_createWeapon' },
+          { title: 'Munition herstellen', description: 'Stelle Munition her', function: 'nativeUI_createAmmo' },
+        ]),
+      );
+    }),
+  );
+  onClient(
+    'nativeUI_createWeapon',
+    [],
+    withChar((p, c) => {
+      if (!nearBench(p, ACTION_RANGE) || !mayBuild(p, c, 'gun')) return;
+      if (isGang(c) && c.fracRank >= 2) p.triggerEvent('nativeUI_sendData', weaponMenu(c));
+    }),
+  );
+  onClient(
+    'nativeUI_createAmmo',
+    [],
+    withChar((p, c) => {
+      if (!nearBench(p, ACTION_RANGE) || !mayBuild(p, c, 'mag')) return;
+      if (isGang(c) && c.fracRank >= 2) p.triggerEvent('nativeUI_sendData', ammoMenu(c));
+    }),
+  );
+  onClient(
+    'nativeUI_get',
+    [],
+    withChar((p, c) => {
+      if (isGang(c) && nearBench(p, ACTION_RANGE)) p.triggerEvent('nativeUI_sendData', pickupMenu(c));
+    }),
+  );
+  for (const g of GUNS) onClient(g.event, [], withChar((p, c) => startOrder(p, c, g, 'gun')));
+  for (const g of MAGS) onClient(g.event, [], withChar((p, c) => startOrder(p, c, g, 'mag')));
+  for (const name of Object.keys(GUN_PICKUP)) onClient(`nativeUI_getGun_${name}`, [], withChar((p, c) => pickup(p, c, name, 'gun')));
+  for (const name of Object.keys(MAG_PICKUP)) onClient(`nativeUI_getAmmo_${name}`, [], withChar((p, c) => pickup(p, c, name, 'mag')));
+}
+
+/** Für Tests */
+export function craftStateForTests(c: Character): CraftState {
+  return stateOf(c);
+}

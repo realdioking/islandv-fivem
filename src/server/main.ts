@@ -99,6 +99,7 @@ import { loadLaboratories, registerLaboratories } from './fraction/laboratory';
 import { deleteStreifenByVehicle } from './fraction/streifen';
 import { onVehicleRemoved } from './vehicles/vehicle';
 import { loadStudios, registerStudios } from './appearance/studios';
+import { registerWeaponCrafting } from './fraction/weapon-crafting';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -199,6 +200,7 @@ export function registerSystems(): void {
   registerLaboratories();
   onVehicleRemoved((v) => deleteStreifenByVehicle(v.id));
   registerStudios();
+  registerWeaponCrafting();
 }
 
 async function start(): Promise<void> {
