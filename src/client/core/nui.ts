@@ -26,6 +26,9 @@ export function callSubComponent(target: string, refs: string[], method: string,
  */
 export const WALK_WINDOWS: ReadonlySet<string> = new Set(['Smartphone', 'Laptop', 'Funk', 'Animation']);
 let cursorVisible = false;
+/** Abfrage des GTA-Pausenmenüs (ESC) für das Ausblenden der Oberfläche */
+export const PAUSE_CHECK_MS = 150;
+let uiHiddenForPause = false;
 let textFocus = false;
 let keepInput = false;
 /** Spielsteuerung, die bei offenem Fenster + Laufen gesperrt bleibt (Kamera, Angriff/Zielen, Nahkampf, Waffenrad/-wechsel, Pause) */
@@ -131,6 +134,13 @@ class WindowManager {
     });
     // Phase 4 Design Neu/Alt (Server ui/theme.ts → ui/src/main.js uiTheme)
     onEvent('ui_setTheme', (theme: string, preference: string) => callComponent('uiTheme', 'set', [String(theme), String(preference)], true));
+    // GTA-Pausenmenü offen: ganze Oberfläche (Fenster, HUD, Island) ausblenden, beim Schließen wieder zeigen
+    setInterval(() => {
+      const paused = IsPauseMenuActive();
+      if (paused === uiHiddenForPause) return;
+      uiHiddenForPause = paused;
+      sendNui({ type: 'visibility', visible: !paused });
+    }, PAUSE_CHECK_MS);
     onEvent('mouse_set', (value: boolean) => setCursor(!!value));
     // Oberfläche meldet, ob ein Textfeld den Fokus hat (ui/src/main.js) – dann keine Spieleingaben (kein Laufen beim Tippen)
     onEvent('ui_textFocus', (value: unknown) => {

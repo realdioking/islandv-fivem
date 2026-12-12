@@ -8,6 +8,7 @@ const nui: { target?: string; method?: string }[] = [];
 const focus: boolean[][] = [];
 const keep: boolean[] = [];
 let clock = 100000;
+let paused = false;
 Object.assign(globalThis, {
   onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, f),
   on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, f),
@@ -25,6 +26,7 @@ Object.assign(globalThis, {
   IsEntityInAir: () => false,
   LocalPlayer: { state: {} },
   GetGameTimer: () => clock,
+  IsPauseMenuActive: () => paused,
 });
 const fire = async (n: string, ...a: unknown[]) => {
   handlers.get(n)!(...a);
@@ -43,6 +45,30 @@ beforeEach(() => {
   focus.length = 0;
   keep.length = 0;
   clock += 10000;
+});
+
+describe('GTA-Pausenmenü (12.12.2026)', () => {
+  it('im Pausenmenü wirkt keine Taste (z. B. Handy öffnen)', async () => {
+    await new Promise((r) => setTimeout(r, 550));
+    W.windows.window = '';
+    paused = true;
+    commands.get('+iv_phone')!();
+    expect(JSON.stringify(sent)).not.toContain('"press_f2"');
+    paused = false;
+    clock += 5000;
+    commands.get('+iv_phone')!();
+    expect(JSON.stringify(sent)).toContain('"press_f2"');
+    await new Promise((r) => setTimeout(r, 550));
+  });
+  it('Oberfläche wird im Pausenmenü ausgeblendet und danach wieder gezeigt', async () => {
+    paused = true;
+    await new Promise((r) => setTimeout(r, W.PAUSE_CHECK_MS * 2 + 20));
+    expect(nui.some((m) => (m as { type?: string; visible?: boolean }).type === 'visibility' && (m as { visible?: boolean }).visible === false)).toBe(true);
+    nui.length = 0;
+    paused = false;
+    await new Promise((r) => setTimeout(r, W.PAUSE_CHECK_MS * 2 + 20));
+    expect(nui.some((m) => (m as { type?: string; visible?: boolean }).type === 'visibility' && (m as { visible?: boolean }).visible === true)).toBe(true);
+  });
 });
 
 describe('Laufen mit Handy/Tablet/Funk (12.12.2026)', () => {

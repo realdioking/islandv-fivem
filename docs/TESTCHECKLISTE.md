@@ -280,3 +280,8 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] Handy einstecken während des Gesprächs: Gespräch läuft weiter, Island zeigt Name/Nummer und Dauer
 - [ ] Nachricht: Island fährt für einige Sekunden hoch, dann wieder weg; ohne Ereignis keine Island
 - [ ] Handy öffnen/wegstecken ohne Anruf: fährt ganz von unten herein bzw. hinaus
+
+## GTA-Pausenmenü (12.12.2026)
+- [ ] ESC-Menü öffnen: HUD, Island, Benachrichtigungen und offene Fenster unsichtbar; nach dem Schließen wieder da
+- [ ] Im ESC-Menü mit Pfeiltasten blättern: Funk ändert sich nicht, keine anderen IslandV-Tasten (F2, J, N …) wirken
+- [ ] Funk-PTT halten, ESC öffnen, loslassen: Funk endet
