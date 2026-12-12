@@ -340,13 +340,13 @@ describe('Service', () => {
 describe('Banking-Überweisung (Handy)', () => {
   const setup = () => {
     a.bankId = 'IV-A';
-    b.bankId = 'IV-B';
+    b.bankId = 'ben  TEST';
     a.moneyBank = 20_000;
     b.moneyBank = 0;
   };
   it('bucht Betrag plus 1 % Gebühr ab, schreibt dem Empfänger nur den Betrag gut', async () => {
     setup();
-    await call('smartphone_bankTransfer', 1, 'IV-B', 10_000);
+    await call('smartphone_bankTransfer', 1, 'ben  TEST', 10_000);
     expect(a.moneyBank).toBe(20_000 - 10_000 - 100);
     expect(b.moneyBank).toBe(10_000);
     expect(to(1, 'smartphone_bankTransferResult').at(-1)!.args).toEqual([true]);
@@ -359,24 +359,34 @@ describe('Banking-Überweisung (Handy)', () => {
   });
   it('lehnt unter 1.000, über 1.000.000, Kommabeträge, eigenes Konto und fehlende Deckung ab', async () => {
     setup();
-    for (const [nr, amount] of [['IV-B', 999], ['IV-B', 1_000_001], ['IV-B', 1500.5], ['IV-B', -5000], ['IV-A', 5000], ['IV-X', 5000]] as const) {
+    for (const [nr, amount] of [['ben  TEST', 999], ['ben  TEST', 1_000_001], ['ben  TEST', 1500.5], ['ben  TEST', -5000], ['Anna Test', 5000], ['Niemand Da', 5000], ['Ben', 5000]] as const) {
       await call('smartphone_bankTransfer', 1, nr, amount);
       expect(to(1, 'smartphone_bankTransferResult').at(-1)!.args).toEqual([false]);
     }
     a.moneyBank = 1_009; // 1.000 + 10 Gebühr nötig
-    await call('smartphone_bankTransfer', 1, 'IV-B', 1_000);
+    await call('smartphone_bankTransfer', 1, 'ben  TEST', 1_000);
     expect(to(1, 'smartphone_bankTransferResult').at(-1)!.args).toEqual([false]);
     expect(a.moneyBank).toBe(1_009);
     expect(b.moneyBank).toBe(0);
     a.moneyBank = 1_010;
-    await call('smartphone_bankTransfer', 1, 'IV-B', 1_000);
+    await call('smartphone_bankTransfer', 1, 'ben  TEST', 1_000);
     expect(a.moneyBank).toBe(0);
     expect(b.moneyBank).toBe(1_000);
+  });
+  it('Empfänger per Vor- und Nachname (12.12.2026): gleichnamige Charaktere → abgelehnt', async () => {
+    setup();
+    L.firstname = 'Ben';
+    await call('smartphone_bankTransfer', 1, 'Ben Test', 5_000);
+    expect(to(1, 'smartphone_bankTransferResult').at(-1)!.args).toEqual([false]);
+    expect(b.moneyBank + L.moneyBank).toBe(0);
+    L.firstname = 'Lea';
+    await call('smartphone_bankTransfer', 1, 'Ben Test', 5_000);
+    expect(b.moneyBank).toBe(5_000);
   });
   it('ohne Handy oder im Flugmodus keine Überweisung', async () => {
     setup();
     a.flightMode = true;
-    await call('smartphone_bankTransfer', 1, 'IV-B', 5_000);
+    await call('smartphone_bankTransfer', 1, 'ben  TEST', 5_000);
     expect(a.moneyBank).toBe(20_000);
   });
 });

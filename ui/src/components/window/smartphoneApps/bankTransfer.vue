@@ -2,7 +2,7 @@
     <!-- Überweisung an andere Spieler (Prüfung von Betrag, Gebühr und Deckung zusätzlich serverseitig: phone/banking.ts) -->
     <div class="btf">
         <div class="btf_head">Überweisen</div>
-        <input v-model.trim="bankId" class="btf_input" maxlength="32" placeholder="Kontonummer des Empfängers" :disabled="pending">
+        <input v-model="recipient" class="btf_input" maxlength="64" placeholder="Vor- und Nachname des Empfängers" :disabled="pending">
         <input v-model="amount" class="btf_input" type="number" :min="limits.min" :max="limits.max" step="1" placeholder="Betrag in $" :disabled="pending">
         <div class="btf_info">
             <span>Gebühr ({{ Math.round(limits.feeRate * 100) }} %)</span><span>{{ $money(fee) }} $</span>
@@ -24,7 +24,7 @@ export default {
         limits: { type: Object, default: () => ({ min: 1000, max: 1000000, feeRate: 0.01 }) },
     },
     data() {
-        return { bankId: '', amount: '', pending: false, timer: null }
+        return { recipient: '', amount: '', pending: false, timer: null }
     },
     computed: {
         value() {
@@ -40,11 +40,13 @@ export default {
             if (this.value < this.limits.min) return `Mindestens ${this.$money(this.limits.min)} $.`
             if (this.value > this.limits.max) return `Höchstens ${this.$money(this.limits.max)} $.`
             if (this.total > this.balance) return 'Nicht genug Guthaben (inkl. Gebühr).'
-            if (this.bankId && this.bankId === this.ownId) return 'Das ist dein eigenes Konto.'
+            if (this.name !== '' && !this.name.includes(' ')) return 'Bitte Vor- und Nachname angeben.'
             return ''
         },
+        // Empfänger per Vor- und Nachname (Betreiberwunsch 12.12.2026; vorher Kontonummer)
+        name() { return this.recipient.trim().replace(/\s+/g, ' ') },
         valid() {
-            return this.bankId !== '' && this.bankId !== this.ownId && Number.isFinite(this.value)
+            return this.name.includes(' ') && Number.isFinite(this.value)
                 && this.value >= this.limits.min && this.value <= this.limits.max && this.total <= this.balance
         },
     },
@@ -52,14 +54,14 @@ export default {
         send() {
             if (!this.valid || this.pending) return
             this.pending = true
-            mp.trigger('smartphone_bankTransfer', this.bankId, this.value)
+            mp.trigger('smartphone_bankTransfer', this.name, this.value)
             // Falls keine Antwort kommt (z. B. Ratenlimit), Maske nach 5 s wieder freigeben
             this.timer = setTimeout(() => { this.pending = false }, 5000)
         },
         done(ok) {
             clearTimeout(this.timer)
             this.pending = false
-            if (ok) { this.bankId = ''; this.amount = '' }
+            if (ok) { this.recipient = ''; this.amount = '' }
         },
     },
     beforeDestroy() {

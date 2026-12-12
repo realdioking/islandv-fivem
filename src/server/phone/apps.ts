@@ -429,8 +429,8 @@ export function registerPhoneApps(): void {
   onClient('smartphone_requestHistory', [], withChar((p, c) => p.triggerEvent('smartphone_sendCallHistoryData', JSON.stringify(callHistory(c)))));
   onClient('smartphone_requestBanking', [], withChar((p, c) => p.triggerEvent('smartphone_responseBankData', bankData(c))));
   // Neu: Überweisung per Handy (1 % Gebühr, 1.000–1.000.000 $) – Prüfungen in phone/banking.ts
-  onClient('smartphone_bankTransfer', [arg.str(32, 1), arg.num()] as const, withChar((p, c, bankId, amount) => {
-    const ok = phoneTransfer(c, bankId, amount);
+  onClient('smartphone_bankTransfer', [arg.str(64, 1), arg.num()] as const, withChar((p, c, recipient, amount) => {
+    const ok = phoneTransfer(c, recipient, amount);
     p.triggerEvent('smartphone_responseBankData', bankData(c));
     p.triggerEvent('smartphone_bankTransferResult', ok);
   }), { cost: 3 });

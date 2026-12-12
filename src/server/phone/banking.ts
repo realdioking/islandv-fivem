@@ -6,9 +6,10 @@ import { hasPhone } from './data';
 
 /**
  * Handy-Banking: Überweisung an andere Spieler (neue Funktion, Betreiberwunsch 12.12.2026; im Original gab es
- * Überweisungen nur am Geldautomaten). Ziel ist die Kontonummer eines eingeloggten Charakters – wie am ATM.
+ * Überweisungen nur am Geldautomaten). Ziel ist ein eingeloggter Charakter, angegeben mit Vor- und Nachname
+ * (Betreiberwunsch 12.12.2026; vorher Kontonummer wie am ATM). Gleichnamige Charaktere online → keine Überweisung.
  * Gebühr 1 % der Summe (kaufmännisch gerundet), zusätzlich abgebucht; Betrag 1.000–1.000.000 $.
- * Alle Prüfungen serverseitig; der Client schickt nur Kontonummer und Betrag.
+ * Alle Prüfungen serverseitig; der Client schickt nur Name und Betrag.
  */
 export const TRANSFER_MIN = 1_000;
 export const TRANSFER_MAX = 1_000_000;
@@ -26,7 +27,7 @@ export function bankData(c: Character): string {
 }
 
 /** Führt die Überweisung aus; Rückgabe: Erfolg (für die Rückmeldung an die App) */
-export function phoneTransfer(c: Character, bankId: string, value: unknown): boolean {
+export function phoneTransfer(c: Character, recipientName: string, value: unknown): boolean {
   const p = c.player;
   const title = 'Banking';
   if (!hasPhone(c) || c.flightMode) return false;
@@ -36,9 +37,13 @@ export function phoneTransfer(c: Character, bankId: string, value: unknown): boo
     notify(p, 'red', title, `Überweisungen sind von ${TRANSFER_MIN.toLocaleString('de-DE')} $ bis ${TRANSFER_MAX.toLocaleString('de-DE')} $ möglich (ganze Dollar).`);
     return false;
   }
-  const target = bankId.trim();
-  if (target === '' || target === c.bankId) {
-    notify(p, 'red', title, 'Bitte eine fremde Kontonummer angeben.');
+  const wanted = recipientName.trim().replace(/\s+/g, ' ').toLowerCase();
+  if (!wanted.includes(' ')) {
+    notify(p, 'red', title, 'Bitte Vor- und Nachname des Empfängers angeben.');
+    return false;
+  }
+  if (wanted === `${c.firstname} ${c.lastname}`.toLowerCase()) {
+    notify(p, 'red', title, 'Du kannst nicht an dich selbst überweisen.');
     return false;
   }
   const fee = transferFee(amount);
@@ -46,15 +51,21 @@ export function phoneTransfer(c: Character, bankId: string, value: unknown): boo
     notify(p, 'red', title, `Nicht genug Guthaben – benötigt werden ${(amount + fee).toLocaleString('de-DE')} $ inkl. ${fee.toLocaleString('de-DE')} $ Gebühr.`);
     return false;
   }
-  const to = [...characters.values()].find((o) => o.bankId === target && o !== c);
-  if (!to) {
-    notify(p, 'red', title, 'Das Konto wurde nicht gefunden oder der Inhaber ist nicht erreichbar!');
+  const matches = [...characters.values()].filter((o) => o !== c && o.loaded && `${o.firstname} ${o.lastname}`.toLowerCase() === wanted);
+  if (matches.length === 0) {
+    notify(p, 'red', title, 'Der Empfänger wurde nicht gefunden oder ist nicht erreichbar!');
     return false;
   }
-  c.bankTransaction(`Überweisung an Konto ${target}`, -amount);
+  if (matches.length > 1) {
+    notify(p, 'red', title, 'Der Name ist nicht eindeutig – Überweisung bitte am Geldautomaten per Kontonummer.');
+    return false;
+  }
+  const to = matches[0]!;
+  const toName = `${to.firstname} ${to.lastname}`;
+  c.bankTransaction(`Überweisung an ${toName}`, -amount);
   c.bankTransaction('Überweisungsgebühr (1 %)', -fee);
-  to.bankTransaction(`Überweisung von Konto ${c.bankId}`, amount);
-  notify(p, 'green', title, `Du hast ${amount.toLocaleString('de-DE')} $ überwiesen (Gebühr ${fee.toLocaleString('de-DE')} $).`);
-  notify(to.player, 'green', title, `Eingang: ${amount.toLocaleString('de-DE')} $ von Konto ${c.bankId}.`);
+  to.bankTransaction(`Überweisung von ${c.firstname} ${c.lastname}`, amount);
+  notify(p, 'green', title, `Du hast ${toName} ${amount.toLocaleString('de-DE')} $ überwiesen (Gebühr ${fee.toLocaleString('de-DE')} $).`);
+  notify(to.player, 'green', title, `Eingang: ${amount.toLocaleString('de-DE')} $ von ${c.firstname} ${c.lastname}.`);
   return true;
 }
