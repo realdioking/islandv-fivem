@@ -174,6 +174,7 @@ async function smgKnockdown(c: Character): Promise<void> {
     p.triggerEvent('player_setSmgKnockdown', true, 30000);
     later(30000, c, () => {
       if (knockdownRun.get(c.characterId) !== run) return;
+      knockdownRun.delete(c.characterId); // Audit: Eintrag nicht dauerhaft behalten
       c.smgKnockdown = false;
       p.triggerEvent('player_setSmgKnockdown', false, 0);
       if (!c.cuffed && !c.policeCuffed) p.triggerEvent('player_freeze', false);
@@ -361,7 +362,12 @@ export function stabilize(medic: Character, patient: Character): void {
       medic.itemUse = false;
       return;
     }
-    if (!medic.dead) {
+    // Audit 12.12.2026: nach 15 s erneut prüfen – Patient inzwischen im Koma, respawnt, ausgeloggt oder weggetragen
+    const stillValid = patient.online && patient.dead && !patient.respawn && medic.player.distanceTo(patient.player.position) < 3;
+    if (!medic.dead && !stillValid) {
+      stopAnimation(medic);
+      notify(p, 'red', 'Behandlung', 'Die Behandlung wurde abgebrochen!');
+    } else if (!medic.dead) {
       if (!patient.revived) {
         patient.revived = true;
         patient.deathTime += 180;

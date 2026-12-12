@@ -405,9 +405,14 @@ export async function freeTowed(p: IvPlayer, c: Character, vehId: number): Promi
     p.triggerEvent('window_close', 'NativeUI');
     return;
   }
-  const res = await db().execute('UPDATE `character_vehicles` SET `inGarage` = 0, `towed` = 0, `x` = ?, `y` = ?, `z` = ?, `r` = ? WHERE `id` = ? AND `towed` = 1', [spot.x, spot.y, spot.z, spot.r, vehId]);
-  if (res.affectedRows !== 1) return;
+  // Audit 12.12.2026: Geld vor dem await abziehen (zwei Abholungen gleichzeitig ließen das Bargeld negativ werden)
+  if (c.moneyHand - TOW_PRICE < 0) return;
   c.handTransaction('Auto aus der Verwahrstelle geholt!', -TOW_PRICE);
+  const res = await db().execute('UPDATE `character_vehicles` SET `inGarage` = 0, `towed` = 0, `x` = ?, `y` = ?, `z` = ?, `r` = ? WHERE `id` = ? AND `towed` = 1', [spot.x, spot.y, spot.z, spot.r, vehId]);
+  if (res.affectedRows !== 1) {
+    c.handTransaction('Verwahrstelle: Erstattung', TOW_PRICE);
+    return;
+  }
   const old = vehicleById(vehId);
   if (old) despawnAndForget(old);
   await spawnVehicleFromDb(db(), vehId, spot);

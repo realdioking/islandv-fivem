@@ -56,10 +56,13 @@ export function fineFor(over: number): { paragraph: number; fine: number } | nul
 }
 
 const cooldown = new Set<number>();
-export async function speedShot(p: IvPlayer, c: Character, speed: number): Promise<void> {
+export async function speedShot(p: IvPlayer, c: Character, reported: number): Promise<void> {
   if (world.minigame) return;
   const veh = GetVehiclePedIsIn(p.ped, false);
   if (!veh || GetPedInVehicleSeat(veh, -1) !== p.ped) return;
+  // Audit 12.12.2026: nicht allein der Client-Angabe trauen – Server-Geschwindigkeit (OneSync) zählt, wenn sie höher ist
+  const [vx, vy, vz] = GetEntityVelocity(veh) as number[];
+  const speed = Math.round(Math.max(reported, Math.hypot(vx ?? 0, vy ?? 0, vz ?? 0) * 3.6));
   // Bestand: isOnAnyBike – Motorräder und Fahrräder haben den Server-Fahrzeugtyp „bike“
   if (c.fracFight || c.aduty || GetVehicleType(veh) === 'bike' || cooldown.has(c.accountId)) return;
   const pos = p.position;

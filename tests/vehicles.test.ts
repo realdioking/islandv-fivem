@@ -83,6 +83,7 @@ Object.assign(g, {
   SetPedArmour: () => undefined,
   SetVehicleDirtLevel: () => undefined,
   GetVehicleType: (e: number) => (e === bikeEnt ? 'bike' : 'automobile'),
+  GetEntityVelocity: () => [0, 0, 0],
   SetPlayerRoutingBucket: (src: string, b: number) => buckets.set(Number(src), b),
   SetPedIntoVehicle: (ped: number, veh: number, s: number) => seat(ped, veh, s),
   GetAllVehicles: () => [...coords.keys()].filter((e) => e >= 1000 && states.has(e) && !deleted.has(e)),

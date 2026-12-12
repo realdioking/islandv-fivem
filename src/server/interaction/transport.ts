@@ -66,9 +66,12 @@ export function putInRTW(c: Character, t: Character): boolean {
   SetPedIntoVehicle(t.player.ped, veh, seat);
   stopAnimation(t);
   t.player.triggerEvent('player_freeze', true);
+  // Audit 12.12.2026: Zeitgutschrift nur beim ersten Einladen (Aus- und Einladen verlängerte beliebig)
+  if (!t.lsmdTreatment) {
+    t.deathTime += 300;
+    t.respawnTime += 300;
+  }
   t.lsmdTreatment = true;
-  t.deathTime += 300;
-  t.respawnTime += 300;
   notify(p, 'green', 'Einladen', 'Du hast die Person ins Fahrzeug eingeladen!');
   return true;
 }

@@ -315,13 +315,15 @@ export async function buyPrivate(p: IvPlayer, c: Character, shopId: number, vehI
   const voucher = VOUCHERS.find(([item]) => c.inv.hasItem(item));
   const buyPrice = voucher ? price - price * voucher[1] : price;
   requestPayment(c, 'Fahrzeughändler', `Fahrzeugkauf (VehicleID: ${vehId})`, buyPrice, async (cc) => {
-    // BUG-54: Gutschein erst nach der Zahlung abgezogen – wer ihn vorher ablegte, behielt Rabatt und Gutschein
+    // Erneut prüfen: Zahlungsfenster kann lange offen sein (Limit, Doppelkauf)
+    if (o.limit !== -1 && o.limit <= (await soldCount(vehId))) throw new Error('ausverkauft');
+    if (await exists('SELECT `id` FROM `character_vehicles` WHERE `vehicleID` = ? AND `ownerCharacterID` = ?', [vehId, cc.characterId])) throw new Error('bereits im Besitz');
+    // BUG-54: Gutschein erst nach der Zahlung abgezogen – wer ihn vorher ablegte, behielt Rabatt und Gutschein.
+    // Audit 12.12.2026: und erst nach den Prüfungen oben (vorher war er bei „ausverkauft“ weg)
     if (voucher) {
       if (!cc.inv.hasItem(voucher[0])) throw new Error('Gutschein nicht mehr vorhanden');
       cc.inv.takeItem(voucher[0], 1);
     }
-    // Erneut prüfen: Zahlungsfenster kann lange offen sein (Limit, Doppelkauf)
-    if (o.limit !== -1 && o.limit <= (await soldCount(vehId))) throw new Error('ausverkauft');
     notify(cc.player, 'green', 'Autohaus', `Du hast das Auto für ${buyPrice}$ gekauft!`);
     await creditDealer(d, price);
     await db().execute(
