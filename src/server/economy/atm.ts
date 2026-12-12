@@ -1,5 +1,4 @@
 import { arg, tryParseAmount } from '../../shared/validation';
-import { rpName } from '../character/lookup';
 import { characterOf, characters, type Character } from '../character/character';
 import type { Queryable } from '../core/db';
 import { onClient } from '../core/events';
@@ -43,16 +42,16 @@ export function validAmount(v: unknown): number | null {
   return a !== null && a > 0 ? a : null;
 }
 
-function atmData(c: Character, full: boolean): string {
+function atmData(c: Character): string {
   const history = c.atmHistory.map((h) => ({ time: h.time, title: h.title, amount: h.amount }));
-  const name = full ? `${c.firstname} ${c.lastname}` : rpName(c);
-  return JSON.stringify({ bankID: c.bankId, bankMoney: c.moneyBank, handMoney: c.moneyHand, name, history: full && history.length === 0 ? null : history });
+  const name = `${c.firstname} ${c.lastname}`;
+  return JSON.stringify({ bankID: c.bankId, bankMoney: c.moneyBank, handMoney: c.moneyHand, name, history: history.length === 0 ? null : history });
 }
 
 /** PressEEvent: am Automaten (0,5 m) öffnet E das Fenster */
 export function openAtm(p: IvPlayer, c: Character): boolean {
   if (!nearestAtm(p)) return false;
-  p.triggerEvent('window_show', 'Atm', atmData(c, true));
+  p.triggerEvent('window_show', 'Atm', atmData(c));
   p.triggerEvent('mouse_set', true);
   return true;
 }
@@ -114,12 +113,7 @@ function atAtm(p: IvPlayer): Character | undefined {
 }
 
 export function registerAtm(): void {
-  onClient('atm_requestData', [], (p) => {
-    const c = atAtm(p);
-    if (!c) return;
-    p.triggerEvent('atm_responseData', atmData(c, false));
-    p.triggerEvent('mouse_enable');
-  });
+  // atm_requestData/atm_responseData entfernt 12.12.2026 (tot): kein Client/UI fragte an, Daten kommen per window_show
   onClient('atm_withdraw', [arg.num()] as const, (p, amount) => {
     const c = atAtm(p);
     if (c) withdraw(c, amount);

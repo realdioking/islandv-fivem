@@ -68,7 +68,7 @@ Template-Namen wie `laptop_${prefix}_giveCrime` wurden mit den im jeweiligen Mod
 | `character_setskin` | AUTH-02 | src/RemoteEvent/Character/CharacterEvent.cs:13 | Player | window/createChar/index.js | Analysiert |
 | `character_setskin_other` | AUTH-02 | src/RemoteEvent/Character/CharacterEvent.cs:19 | Player, int accID | window/tattoo/index.js | Analysiert |
 | `charselect_gender` | AUTH-02 | src/RemoteEvent/Character/CharacterSelectEvent.cs:10 | Player, bool gender | window/charselect/index.js | Analysiert |
-| `login_getUsername` | AUTH-02 | src/RemoteEvent/Login/LoginEvent.cs:20 | Player | dynamisch (Name als String im Server, z.B. NativeUI/YesNo/Payment-Callback) | Analysiert |
+| `login_getUsername` | AUTH-02 | src/RemoteEvent/Login/LoginEvent.cs:20 | Player | dynamisch (Name als String im Server, z.B. NativeUI/YesNo/Payment-Callback) | Analysiert – **entfernt 12.12.2026 (tot)** |
 | `login_select` | AUTH-02 | src/RemoteEvent/Login/LoginEvent.cs:26 | Player, int charID | window/login/index.js | Analysiert |
 | `login_sendInformation` | AUTH-02 | src/RemoteEvent/Login/LoginEvent.cs:131 | Player, String password | window/login/index.js | Analysiert |
 | `complete_intro` | AUTH-03 | src/RemoteEvent/CharacterCreator/CharacterCreatorEvent.cs:145 | Player | cam/index.js | Analysiert |
@@ -85,7 +85,7 @@ Template-Namen wie `laptop_${prefix}_giveCrime` wurden mit den im jeweiligen Mod
 | `createChar_setHeadOverlay` | AUTH-03 | src/RemoteEvent/CharacterCreator/CharacterCreatorEvent.cs:93 | Player, int id, int index, float transparency, int primary, int secondary | window/createChar/index.js | Analysiert |
 | `createChar_setParents` | AUTH-03 | src/RemoteEvent/CharacterCreator/CharacterCreatorEvent.cs:45 | Player, int m, int f, float r, float s | window/createChar/index.js | Analysiert |
 | `atm_deposit` | ECO-01 | src/RemoteEvent/Atm/AtmEvent.cs:56 | Player, double amount | window/atm/index.js | Analysiert |
-| `atm_requestData` | ECO-01 | src/RemoteEvent/Atm/AtmEvent.cs:15 | Player | KEIN Aufrufer gefunden | Analysiert |
+| `atm_requestData` | ECO-01 | src/RemoteEvent/Atm/AtmEvent.cs:15 | Player | KEIN Aufrufer gefunden | Analysiert – **entfernt 12.12.2026 (tot)** |
 | `atm_transfer` | ECO-01 | src/RemoteEvent/Atm/AtmEvent.cs:77 | Player, String bankID, double amount | window/atm/index.js | Analysiert |
 | `atm_withdraw` | ECO-01 | src/RemoteEvent/Atm/AtmEvent.cs:35 | Player, double amount | window/atm/index.js | Analysiert |
 | `giveMoney_sendMoney` | ECO-01 | src/RemoteEvent/GiveMoney/GiveMoneyEvent.cs:13 | Player, double money, int accountID | hud/giveMoney/index.js | Analysiert |
@@ -247,7 +247,7 @@ Template-Namen wie `laptop_${prefix}_giveCrime` wurden mit den im jeweiligen Mod
 | `nativeUI_startJob` | ECO-06 | src/RemoteEvent/NativeUI/Jobs/NativeUIJobEvent.cs:75 | Player | dynamisch (Name als String im Server, z.B. NativeUI/YesNo/Payment-Callback) | Analysiert |
 | `nativeUI_stopJob` | ECO-06 | src/RemoteEvent/NativeUI/Jobs/NativeUIJobEvent.cs:132 | Player | dynamisch (Name als String im Server, z.B. NativeUI/YesNo/Payment-Callback) | Analysiert |
 | `fuelStation_pay` | ECO-07 | src/RemoteEvent/Fuelstation/FuelstationEvent.cs:56 | Player, double fuel, int vehID, int stationID, String type | window/fuelstation/index.js | Analysiert |
-| `fuelstation_request` | ECO-07 | src/RemoteEvent/Fuelstation/FuelstationEvent.cs:18 | Player, String information | window/fuelstation/index.js | Analysiert |
+| `fuelstation_request` | ECO-07 | src/RemoteEvent/Fuelstation/FuelstationEvent.cs:18 | Player, String information | window/fuelstation/index.js | Analysiert – **entfernt 12.12.2026 (tot)** |
 | `oilpump_fill` | ECO-07 | src/RemoteEvent/Oilpump/OilpumpEvent.cs:14 | Player, int vehID | window/oilpump/index.js | Analysiert |
 | `roulette_close` | ECO-08 | src/RemoteEvent/Casino/RouletteEvent.cs:42 | Player | window/roulette/index.js | Analysiert |
 | `roulette_setBet` | ECO-08 | src/RemoteEvent/Casino/RouletteEvent.cs:13 | Player, int field, int bet | window/roulette/index.js | Analysiert |
@@ -754,7 +754,7 @@ Template-Namen wie `laptop_${prefix}_giveCrime` wurden mit den im jeweiligen Mod
 | `clothShop_buy` | WRL-05 | src/RemoteEvent/ClothShop/ClothShopEvent.cs:96 | Player, string data | window/clothShop/index.js | Analysiert |
 | `clothShop_buy_complete` | WRL-05 | src/RemoteEvent/ClothShop/ClothShopEvent.cs:154 | Player, string callbackDataJson, string paymentType | window/paymentSelection/index.js | Analysiert |
 | `clothShop_requestClothItem` | WRL-05 | src/RemoteEvent/ClothShop/ClothShopEvent.cs:41 | Player, int clothShopID, int category, bool accessiore | window/clothShop/index.js | Analysiert |
-| `clothShop_requestData` | WRL-05 | src/RemoteEvent/ClothShop/ClothShopEvent.cs:18 | Player, int clothShopID | KEIN Aufrufer gefunden | Analysiert |
+| `clothShop_requestData` | WRL-05 | src/RemoteEvent/ClothShop/ClothShopEvent.cs:18 | Player, int clothShopID | KEIN Aufrufer gefunden | Analysiert – **entfernt 12.12.2026 (tot)** |
 | `clothShop_requestOutfits` | WRL-05 | src/RemoteEvent/ClothChange/ClothChangeEvent.cs:43 | Player | window/clothChange/index.js | Analysiert |
 | `clothShop_showAccessoire` | WRL-05 | src/RemoteEvent/ClothShop/ClothShopEvent.cs:90 | Player, int component, int drawable, int texture | window/clothShop/index.js | Analysiert |
 | `clothShop_showCloth` | WRL-05 | src/RemoteEvent/ClothShop/ClothShopEvent.cs:84 | Player, int component, int drawable, int texture | window/clothShop/index.js | Analysiert |
@@ -791,14 +791,14 @@ Template-Namen wie `laptop_${prefix}_giveCrime` wurden mit den im jeweiligen Mod
 | `Client:StopAnimInstant` | 4 | CharacterHandler.cs | player/index.js | Analysiert |
 | `Client:SyncStopAnim` | 1 | CharacterHandler.cs | player/index.js | Analysiert |
 | `Client:SyncStopAnimInstant` | 2 | CharacterHandler.cs | player/index.js | Analysiert |
-| `SaltyChat_PlayerDied` | 1 | PlayerDeath.cs | **kein Client-Handler** | Analysiert |
+| `SaltyChat_PlayerDied` | 1 | PlayerDeath.cs | **kein Client-Handler** | Analysiert – **entfernt 12.12.2026 (tot)** |
 | `SetPlayerLeitstelleBlip` | 2 | ChatEvent.cs | **kein Client-Handler** | Analysiert |
 | `Smartphone_sendInformationData` | 1 | CharacterHandler.cs | window/smartphone/contact.js | Analysiert |
 | `ammo_evaluation_start` | 1 | AmmunitionEvaluationEvent.cs | window/ammoMinigame/index.js | Analysiert |
 | `animation_sendData` | 1 | CharacterHandler.cs | window/animation/index.js | Analysiert |
 | `animation_updateKeybinds` | 1 | CharacterHandler.cs | window/animation/index.js | Analysiert |
 | `announce_send` | 3 | Notification.cs, LaptopRundmeldungEvent.cs | hud/announce/index.js | Analysiert |
-| `atm_responseData` | 1 | AtmEvent.cs | **kein Client-Handler** | Analysiert |
+| `atm_responseData` | 1 | AtmEvent.cs | **kein Client-Handler** | Analysiert – **entfernt 12.12.2026 (tot)** |
 | `attatchment_add` | 2 | FishingEvent.cs, PressEEvent.cs | attachment/index.js | Analysiert |
 | `attatchment_add_CMD` | 1 | ChatEvent.cs | attachment/index.js | Analysiert |
 | `attatchment_remove` | 2 | FishingEvent.cs, PressEEvent.cs | attachment/index.js | Analysiert |
@@ -835,7 +835,7 @@ Template-Namen wie `laptop_${prefix}_giveCrime` wurden mit den im jeweiligen Mod
 | `client:yaca:setRadioMuteState` | 1 | YacaVoiceServer.cs | **kein Client-Handler** | Analysiert |
 | `clothChange_responseData` | 1 | ClothChangeEvent.cs | window/clothChange/index.js | Analysiert |
 | `clothChange_setOutfits` | 1 | ClothChangeEvent.cs | window/clothChange/index.js | Analysiert |
-| `clothShop_responseData` | 2 | ClothShopEvent.cs | **kein Client-Handler** | Analysiert |
+| `clothShop_responseData` | 2 | ClothShopEvent.cs | **kein Client-Handler** | Analysiert – **entfernt 12.12.2026 (tot)** |
 | `clothShop_setClothItem` | 2 | ClothShopEvent.cs | window/clothShop/index.js | Analysiert |
 | `cpjail_nextCheckpoint` | 2 | LoginEvent.cs, CpjailEvent.cs | cpjail/index.js | Analysiert |
 | `cpjail_start` | 2 | LoginEvent.cs, ChatEvent.cs | cpjail/index.js | Analysiert |
@@ -853,7 +853,7 @@ Template-Namen wie `laptop_${prefix}_giveCrime` wurden mit den im jeweiligen Mod
 | `exitVoice` | 1 | YacaVoiceServer.cs | **kein Client-Handler** | Analysiert |
 | `fpsync.update` | 1 | FingerPointEvent.cs | keybind/index.js | Analysiert |
 | `freeze_set` | 4 | PlayerConnected.cs, LoginEvent.cs, BarberEvent.cs … | **kein Client-Handler** | Analysiert |
-| `fuelstation_responseData` | 1 | FuelstationEvent.cs | window/fuelstation/index.js | Analysiert |
+| `fuelstation_responseData` | 1 | FuelstationEvent.cs | window/fuelstation/index.js | Analysiert – **entfernt 12.12.2026 (tot)** |
 | `funk_setdata` | 13 | FunkEvent.cs, InventoryEvent.cs, PlayerDeath.cs … | window/funk/index.js | Analysiert |
 | `gangwar_invisible` | 4 | SaveThreads.cs | hud/gangwar/index.js | Analysiert |
 | `gangwar_setpoints` | 8 | SaveThreads.cs | hud/gangwar/index.js | Analysiert |
@@ -916,7 +916,7 @@ Template-Namen wie `laptop_${prefix}_giveCrime` wurden mit den im jeweiligen Mod
 | `light_setAllLightsForPlayer` | 1 | LightControl.cs | lightcontrol/index.js | Analysiert |
 | `light_setSpecialLight` | 1 | LightControl.cs | lightcontrol/index.js | Analysiert |
 | `login_failed` | 1 | LoginEvent.cs | window/login/index.js | Analysiert |
-| `login_getUsername` | 1 | LoginEvent.cs | **kein Client-Handler** | Analysiert |
+| `login_getUsername` | 1 | LoginEvent.cs | **kein Client-Handler** | Analysiert – **entfernt 12.12.2026 (tot)** |
 | `menu_sendCommands` | 3 | MenuEvent.cs | **kein Client-Handler** | Analysiert |
 | `minimap_set` | 2 | NewPlayer.cs, CharacterCreatorEvent.cs | cam/index.js | Analysiert |
 | `mouse_disable` | 5 | CharacterHandler.cs, LoginEvent.cs, BarberEvent.cs … | **kein Client-Handler** | Analysiert |
@@ -934,7 +934,7 @@ Template-Namen wie `laptop_${prefix}_giveCrime` wurden mit den im jeweiligen Mod
 | `player_blips` | 4 | PressF10Event.cs | player/index.js | Analysiert |
 | `player_carried_start` | 1 | MenuPlayerEvent.cs | player/carry.js | Analysiert |
 | `player_carried_stop` | 5 | PlayerDeath.cs, MenuPlayerEvent.cs, PressEEvent.cs | player/carry.js | Analysiert |
-| `player_carry_start` | 1 | MenuPlayerEvent.cs | **kein Client-Handler** | Analysiert |
+| `player_carry_start` | 1 | MenuPlayerEvent.cs | **kein Client-Handler** | Analysiert – **entfernt 12.12.2026 (tot)** |
 | `player_carry_stop` | 5 | PlayerDeath.cs, MenuPlayerEvent.cs, PressEEvent.cs | **kein Client-Handler** | Analysiert |
 | `player_destroyblips` | 4 | SaveThreads.cs | player/index.js | Analysiert |
 | `player_drunk` | 2 | ItemDrink.cs, CharacterHandler.cs | player/player.js | Analysiert |
@@ -1036,7 +1036,7 @@ Template-Namen wie `laptop_${prefix}_giveCrime` wurden mit den im jeweiligen Mod
 | `window_open` | 1 | LoginEvent.cs | **kein Client-Handler** | Analysiert |
 | `window_show` | 82 | PressEEvent.cs, ItemRessource.cs, ItemTools.cs … | window/window.js | Analysiert |
 | `window_showExtra` | 1 | PressEEvent.cs | window/window.js | Analysiert |
-| `yaca:setAlive` | 2 | CharacterHandler.cs | **kein Client-Handler** | Analysiert |
+| `yaca:setAlive` | 2 | CharacterHandler.cs | **kein Client-Handler** | Analysiert – **entfernt 12.12.2026 (tot)** |
 | `yaca:synclips` | 1 | YacaVoiceServer.cs | **kein Client-Handler** | Analysiert |
 
 ## 6. UI → Client (mp.trigger) – vollständige Liste
@@ -1590,6 +1590,8 @@ Template-Namen wie `laptop_${prefix}_giveCrime` wurden mit den im jeweiligen Mod
 
 Die `client:yaca:*`-Events gehören zur YaCA-Voice-Integration, deren Client-Teil im Repository fehlt. Die übrigen (z.B. `chat_enable`, `mouse_enable`, `freeze_set`, `radar_enable`) sind vermutlich Altlasten aus früheren Client-Versionen.
 
+**Port (entfernt 12.12.2026, tot):** `SaltyChat_PlayerDied`, `atm_responseData`, `clothShop_responseData`, `fuelstation_responseData`, `login_getUsername`, `player_carry_start`, `yaca:setAlive` sendet der FiveM-Port nicht mehr (Betreiberfreigabe; kein Empfänger in Client/UI).
+
 ### 8.3 UI ruft Client-Event auf, das nicht existiert (wörtliche Namen)
 
 | Trigger | Anmerkung |
@@ -1626,6 +1628,8 @@ Die `client:yaca:*`-Events gehören zur YaCA-Voice-Integration, deren Client-Tei
 ### 8.4 Server-Events ohne erkennbaren Aufrufer
 
 `atm_requestData`, `client_zoneBlipRemove`, `client_zoneBlipRemoveResult`, `clothShop_requestData`, `inventory_requestData_give`, `inventory_requestData_other`, `inventory_useItemOnTarget`, `laptop_einsatz_load`, `laptop_streifen_load`, `melee_hit`, `menu_Anim_Play1`, `menu_Anim_Play2`, `menu_Anim_Play3`, `menu_Anim_Play4`, `menu_Anim_Play5`, `menu_Anim_Play6`, `menu_Anim_Play7`, `menu_Anim_Play8`, `menu_Anim_Play9`, `menu_in_veh_openTrunk`, `menu_in_veh_openWindow`, `menu_ped_stop_carry`, `menu_ped_stop_carry_key`, `menu_requestMenu_in_veh`, `menu_requestMenu_ped`, `menu_requestMenu_veh`, `nativeUI_getAmmo_Advancedrifle`, `nativeUI_getAmmo_Assaultrifle`, `nativeUI_getAmmo_Assaultrifle_mk2`, `nativeUI_getAmmo_Combatpdw`, `nativeUI_getAmmo_Compactrifle`, `nativeUI_getAmmo_Gusenberg`, `nativeUI_getAmmo_Microsmg`, `nativeUI_getAmmo_Minismg`, `nativeUI_getAmmo_Pumpshotgun`, `nativeUI_getAmmo_Revolver`, `nativeUI_getAmmo_Sniperrifle`, `nativeUI_getGun_Advancedrifle`, `nativeUI_getGun_Assaultrifle`, `nativeUI_getGun_Assaultrifle_mk2`, `nativeUI_getGun_Combatpdw`, `nativeUI_getGun_Compactrifle`, `nativeUI_getGun_Gusenberg`, `nativeUI_getGun_Microsmg`, `nativeUI_getGun_Minismg`, `nativeUI_getGun_Pumpshotgun`, `nativeUI_getGun_Revolver`, `nativeUI_sellDrugs`, `nativeUI_sellGold`, `nativeUI_sellJoints`, `nativeUI_sellPapers`, `nativeUI_sell_aal`, `nativeUI_sell_advancedRifle`, `nativeUI_sell_algen`, `nativeUI_sell_assaultRifleMK2`, `nativeUI_sell_assaultSMG`, `nativeUI_sell_assualtRifle`, `nativeUI_sell_blob`, `nativeUI_sell_brassen`, `nativeUI_sell_bullpupRifle`, `nativeUI_sell_bullpupRifleMK2`, `nativeUI_sell_carbineRifle`, `nativeUI_sell_carbineRifleMK2`, `nativeUI_sell_combatPDW`, `nativeUI_sell_compact`, `nativeUI_sell_dolphin`, `nativeUI_sell_eisen`, `nativeUI_sell_forellenbarsch`, `nativeUI_sell_glas`, `nativeUI_sell_gusenberg`, `nativeUI_sell_hecht`, `nativeUI_sell_karpfen`, `nativeUI_sell_kugelfisch`, `nativeUI_sell_lachs`, `nativeUI_sell_lantern`, `nativeUI_sell_marksmanRifle`, `nativeUI_sell_microMG`, `nativeUI_sell_miniSMG`, `nativeUI_sell_oktopus`, `nativeUI_sell_plastik`, `nativeUI_sell_pumpshotgun`, `nativeUI_sell_pumpshotgunMK2`, `nativeUI_sell_revolver`, `nativeUI_sell_rochen`, `nativeUI_sell_schuh`, `nativeUI_sell_schwarzpulver`, `nativeUI_sell_seahorse`, `nativeUI_sell_seeteufel`, `nativeUI_sell_shark`, `nativeUI_sell_smg`, `nativeUI_sell_sniper`, `nativeUI_sell_stahl`, `nativeUI_sell_thunfisch`, `nativeUI_sell_tilapia`, `nativeUI_sell_token`, `nativeUI_sell_turtle`, `paintball_lobby_cancelJoin`, `paintball_lobby_getMenu`, `personalID_getInformation`, `server:yaca:addPlayer`, `server:yaca:changeActiveRadioChannel`, `server:yaca:changeRadioFrequency`, `server:yaca:enableRadio`, `server:yaca:lipsync`, `server:yaca:muteRadioChannel`, `server:yaca:mutetToggle`, `server:yaca:newradiovolume`, `server:yaca:noVoicePlugin`, `server:yaca:phoneSpeakerEmit`, `server:yaca:useMegaphone`, `server:yaca:wsReady`, `smartphone_toggleFavorite`, `toggleMute`, `toggleSpeaker`, `vehicle_setDefekt`, `yaca:synclips:server`
+
+**Port (entfernt 12.12.2026, tot):** `atm_requestData`, `clothShop_requestData` und zusätzlich `fuelstation_request`, `login_getUsername` haben im FiveM-Port keinen Server-Handler mehr (Betreiberfreigabe; Abdeckung: tests/server-registration.test.ts REPLACED_EVENTS).
 
 ### 8.5 Doppelt registriert
 

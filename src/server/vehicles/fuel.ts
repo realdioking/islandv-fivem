@@ -163,7 +163,7 @@ async function companyName(businessId: number): Promise<string> {
   return String(r?.name ?? '');
 }
 
-async function stationData(s: FuelStation, v: IvVehicle, roundLiters: boolean): Promise<string> {
+async function stationData(s: FuelStation, v: IvVehicle): Promise<string> {
   const missing = v.maxFuel - v.fuel >= 0.01 ? v.maxFuel - v.fuel : 0;
   return JSON.stringify({
     id: s.id,
@@ -172,7 +172,7 @@ async function stationData(s: FuelStation, v: IvVehicle, roundLiters: boolean): 
     company: await companyName(s.ownerBusinessId),
     price: fuelPrice(s, v.fuelType),
     fuelAmount: 0,
-    fuel: roundLiters ? round2(s.liters) : s.liters,
+    fuel: round2(s.liters),
     maxFuel: missing,
     vehicleID: v.id,
   });
@@ -196,7 +196,7 @@ export async function openFuelWindow(p: IvPlayer, vehId: number): Promise<void> 
       if (v.engine) return notify(p, 'red', 'Fahrzeuginformation', 'Der Motor vom Fahrzeug muss ausgemacht werden!');
       if (v.locked) return notify(p, 'red', 'Fahrzeuginformation', 'Das Fahrzeug muss offen sein!');
       p.data.set(FUEL_KEY, { stationId: s.id, vehId: v.id });
-      p.triggerEvent('window_show', 'Fuelstation', await stationData(s, v, true));
+      p.triggerEvent('window_show', 'Fuelstation', await stationData(s, v));
       p.triggerEvent('mouse_set', true);
       return;
     }
@@ -214,12 +214,7 @@ function fuelSession(p: IvPlayer, stationId: number, vehId: number): { s: FuelSt
   return { s, v };
 }
 
-/** fuelstation_request("<Tankstelle>T<Fahrzeug>") – im Bestand vom Client nicht mehr genutzt, hier abgesichert */
-export async function requestFuelData(p: IvPlayer, info: string): Promise<void> {
-  const [a, b] = info.split('T');
-  const found = fuelSession(p, Number.parseInt(a ?? '', 10), Number.parseInt(b ?? '', 10));
-  if (found) p.triggerEvent('fuelstation_responseData', await stationData(found.s, found.v, false));
-}
+// fuelstation_request/fuelstation_responseData entfernt 12.12.2026 (tot): kein Client/UI fragte an, Daten kommen per window_show
 
 export async function payFuel(p: IvPlayer, c: Character, fuel: number, vehId: number, stationId: number): Promise<void> {
   const found = fuelSession(p, stationId, vehId);
@@ -362,7 +357,6 @@ export function registerFuel(): void {
   onPressE('oilpump', pressEOilPump);
   onPressE('fuelstationUnload', pressEUnload);
   onClient('menu_veh_fillFuel', [arg.int()] as const, withChar((p, _c, vehId) => openFuelWindow(p, vehId)));
-  onClient('fuelstation_request', [arg.str(32)] as const, withChar((p, _c, info) => requestFuelData(p, info)));
   // Bestand: (fuel, vehID, stationID, type) – die Art kommt aus dem Fahrzeug
   onClient('fuelStation_pay', [arg.num(0, 100_000), arg.int(), arg.int(), arg.optional(arg.str(16), '')] as const, withChar((p, c, fuel, vehId, stationId) =>
     payFuel(p, c, fuel, vehId, stationId),

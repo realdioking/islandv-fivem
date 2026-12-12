@@ -122,14 +122,7 @@ export function registerLogin(): void {
     { requireLogin: false },
   );
 
-  onClient(
-    'login_getUsername',
-    [],
-    (p) => {
-      p.triggerEvent('login_getUsername', p.accountName ?? String(p.data.get('loginPrefill') ?? ''));
-    },
-    { requireLogin: false },
-  );
+  // login_getUsername entfernt 12.12.2026 (tot): kein Client/UI fragte an, Vorbelegung kommt mit dem Login-Fenster (loginPrefill)
 
   onClient(
     'login_sendInformation',

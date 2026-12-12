@@ -436,10 +436,7 @@ export function registerClothes(): void {
   onPressE('clothShop', pressEShop);
   onPressE('clothChange', pressEChange);
 
-  onClient('clothShop_requestData', [arg.int(0, 100_000)] as const, withChar((p, c, id) => {
-    const s = openShop(p, c);
-    if (s && s.id === id) p.triggerEvent('clothShop_responseData', JSON.stringify(categories(listFor(s, c))));
-  }));
+  // clothShop_requestData/clothShop_responseData entfernt 12.12.2026 (tot): kein Client/UI fragte an
   onClient('clothShop_requestClothItem', [arg.int(0, 100_000), slot, arg.bool()] as const, withChar((p, c, id, component, accessoire) => {
     const items = shopItems(p, c, id, component, accessoire);
     if (items) p.triggerEvent('clothShop_setClothItem', JSON.stringify(items));

@@ -71,6 +71,11 @@ export const REPLACED_EVENTS: Record<string, string> = {
   vehicle_setDefekt: 'BUG-137: kein Aufrufer (und ungeschützt: hätte jedes Fahrzeug, in dem man sitzt, defekt gesetzt)',
   speedcamera_accept: 'BUG-137: mobiler Blitzer (Item 230) im Bestand ohne Wirkung – Bestätigen leer, kein Blitzer erzeugt',
   speedcamera_deny: 'BUG-137: mobiler Blitzer (Item 230) im Bestand ohne Wirkung',
+  // Tote Events entfernt 12.12.2026 (Betreiberfreigabe): kein Client/UI sendete sie, Antworten liefen ins Leere
+  atm_requestData: 'entfernt 12.12.2026 (tot) – ATM-Daten kommen per window_show',
+  clothShop_requestData: 'entfernt 12.12.2026 (tot) – Kleidungsladen lädt per clothShop_requestClothItem',
+  fuelstation_request: 'entfernt 12.12.2026 (tot) – Tankstellen-Daten kommen per window_show',
+  login_getUsername: 'entfernt 12.12.2026 (tot) – Vorbelegung kommt mit dem Login-Fenster (loginPrefill)',
   yesNo_enterPaintball: 'OPEN-E7: altes Paintball-System im Bestand nicht erreichbar, ersetzt durch Lobby-System',
 };
 

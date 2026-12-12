@@ -60,7 +60,7 @@ export function startCarry(c: Character, target: Character | undefined): void {
   target.player.setShared('beingCarried', true);
   playAnimation(c, 'missfinale_c2mcs_1', 'fin_c2_mcs_1_camman', { flag: 49, duration: -1 });
   playAnimation(target, 'nm', 'firemans_carry', { flag: 33, duration: -1 });
-  p.triggerEvent('player_carry_start', target.player.id);
+  // player_carry_start entfernt 12.12.2026 (tot): Träger-Seite läuft über State-Bag carry
   target.player.triggerEvent('player_carried_start', p.id);
   notify(p, 'green', 'Tragen', 'Du trägst jetzt die Person! Drücke E um loszulassen.');
 }

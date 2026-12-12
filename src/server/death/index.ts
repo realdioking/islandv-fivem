@@ -188,7 +188,7 @@ async function smgKnockdown(c: Character): Promise<void> {
 
 async function standardDeath(c: Character, killer: Character | undefined, reason: number): Promise<void> {
   const p = c.player;
-  p.triggerEvent('SaltyChat_PlayerDied');
+  // SaltyChat_PlayerDied entfernt 12.12.2026 (tot): Mumble schaltet Tote über state.dead stumm
   await hooks.characterDied.run(p, 'standard'); // Tragen, Farming beenden (Bestand: vor setDeath)
   p.triggerEvent('progress_visible', false);
   if (c.dead) return;
@@ -340,7 +340,7 @@ export async function respawnCharacter(c: Character): Promise<void> {
   stopAnimation(c);
   removeMedicCallsOf(c);
   if (c.healthInsurance && !c.inPrison && smartphone) c.inv.addItem(4, 1);
-  p.triggerEvent('yaca:setAlive', true);
+  // yaca:setAlive entfernt 12.12.2026 (tot): Mumble regelt Revive über state.dead
   forgetLastHit(c);
 }
 

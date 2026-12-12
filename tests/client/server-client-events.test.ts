@@ -49,18 +49,9 @@ Object.setPrototypeOf(
  * Server-Events, die bewusst keinen Client-Empfänger haben – mit Begründung. Jeder Eintrag muss im Servercode
  * noch vorkommen (sonst veraltet und zu löschen).
  */
-const NO_RECEIVER = new Map<string, string>([
-  // Voice: Bestand nutzte SaltyChat/YaCA-Plugins; jetzt FiveM-Mumble (modules/voice.ts schaltet Tote über state.dead stumm)
-  ['SaltyChat_PlayerDied', 'SaltyChat-Plugin-Event (PlayerDeath.cs) – Mumble regelt Tod über den dead-State'],
-  ['yaca:setAlive', 'YaCA-Plugin-Event (CharacterHandler.cs) – Mumble regelt Tod/Revive über den dead-State'],
-  // Antworten auf Anfragen, die weder der Bestands-Client noch die Oberfläche je gesendet hat
-  ['atm_responseData', 'Antwort auf atm_requestData – kein Client/UI fragt an; Atm-Fenster bekommt Daten per window_show'],
-  ['clothShop_responseData', 'Antwort auf clothShop_requestData – kein Client/UI fragt an; ClothShop lädt per clothShop_requestClothItem'],
-  ['fuelstation_responseData', 'Antwort auf fuelstation_request – Bestands-Empfänger erreichte das Fenster nie, Fuelstation.vue hat kein setData'],
-  ['login_getUsername', 'Antwort auf login_getUsername – kein Client/UI fragt an; Vorbelegung kommt mit dem Login-Fenster (loginPrefill)'],
-  // Träger-Seite: Animation setzt der Server, Anheften steuert der Getragene (player_carried_start) bzw. State-Bag „carry“
-  ['player_carry_start', 'im Bestand ohne Empfänger; Tragen läuft über State-Bag carry + player_carried_start'],
-]);
+// 12.12.2026: SaltyChat_PlayerDied, yaca:setAlive, atm_responseData, clothShop_responseData, fuelstation_responseData,
+// login_getUsername und player_carry_start wurden als tote Events entfernt (Betreiberfreigabe) – die Liste ist leer.
+const NO_RECEIVER = new Map<string, string>([]);
 
 const walk = (d: string): string[] =>
   readdirSync(d).flatMap((f) => {
