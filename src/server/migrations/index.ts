@@ -686,4 +686,23 @@ const v022: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022];
+/** V023 – Phase 3: Radarstationen (Kontrollturm) für das Army-Radar (fraction/air-sea-radar.ts) */
+const v023: Migration = {
+  version: 23,
+  name: 'radar_station',
+  async up(ctx) {
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`radar_station\` (
+      \`id\` INT NOT NULL AUTO_INCREMENT,
+      \`name\` VARCHAR(40) NOT NULL,
+      \`x\` DOUBLE NOT NULL,
+      \`y\` DOUBLE NOT NULL,
+      \`z\` DOUBLE NOT NULL,
+      \`radius\` SMALLINT NOT NULL,
+      \`dimension\` INT NOT NULL DEFAULT 0,
+      \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`id\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022, v023];

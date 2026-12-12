@@ -81,6 +81,7 @@ import { loadCells, registerPrison } from './fraction/prison';
 import { registerPlayerStates } from './character/states';
 import { loadDrugDealers, registerDrugDealers } from './fraction/drug-dealer';
 import { loadGangwarLocations, registerGangwar } from './fraction/gangwar';
+import { loadRadarStations, registerRadar } from './fraction/air-sea-radar';
 import { loadSzenarios, registerSzenarios } from './fraction/szenario';
 import { registerShopRob } from './economy/shoprob';
 import { loadFarming, registerFarming } from './economy/farming';
@@ -201,6 +202,7 @@ export function registerSystems(): void {
   registerDrugDealers();
   registerHeat();
   registerGangwar();
+  registerRadar();
   registerSzenarios();
   registerShopRob();
   registerFarming();
@@ -259,6 +261,7 @@ async function start(): Promise<void> {
   await loadRankRights(db);
   log.info(`Fraktions-Einzelrechte: ${await loadMemberRights(db)} vergeben`);
   log.info(`Heat: ${await loadHeat(db)} Einträge geladen`);
+  log.info(`Radarstationen: ${await loadRadarStations(db)} geladen`);
   await loadAcSettings(db);
   await loadBalance(db);
   await loadItemCatalog(db);

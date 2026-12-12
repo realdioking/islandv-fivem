@@ -68,6 +68,12 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] /ev create Rennen → alle bekommen Hinweis; /eventjoin; /ev tp holt Teilnehmer zum Treffpunkt; /ev back bringt zurück
 - [ ] /ev points Vorname Nachname 5, /eventtop zeigt Rangliste; /ev reward 1 1000 zahlt aufs Konto; /ev end meldet Rangliste
 
+## Coast Guard / Air Force Radar
+- [ ] Admin im Kontrollturm: `/radarstation add 15 Tower Zancudo`, `/radarstation list`
+- [ ] Army im Dienst im Turm: Blips aller ausgeparkten Boote/Helis/Flugzeuge mit Modell und ID; außerhalb des Radius verschwinden sie (≤ 5 s)
+- [ ] Army im Dienst in Army-Heli/-Boot: gleiche Blips, sie wandern alle 30 s mit
+- [ ] Army außer Dienst, andere Fraktion oder Army-LKW: keine Blips
+
 ## Händler-Heat, Razzia, neutrale Händler
 - [ ] Am Händler verkaufen → `/heat` (Admin) zeigt steigende Heat; Menütitel „Dealer · Heat X (+Y %)“, Preise steigen mit
 - [ ] Ab 40: SAPD/FIB im Dienst bekommen „Anonymer Tipp“ mit rotem Gebiet; ab 80 „Razzia-Hinweis“ mit kleinerem Gebiet

@@ -135,6 +135,12 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-027 · Army-Radar mit setzbaren Radarstationen (12.12.2026)
+- Die Kontrollturm-Position der Army-Basis steht weder im Bestand noch in der Datenbank (die Army-Interaktion liegt in Bolingbroke). Statt Koordinaten zu raten, setzt die Administration Radarstationen ingame; mehrere sind möglich (z. B. Zancudo-Tower und eine Coast-Guard-Wache).
+- Sicht nur für Army-Mitglieder im Dienst: Ein gestohlenes Army-Fahrzeug gibt Zivilisten kein Radar.
+- Der Server sendet die Kontakte (alle 30 s, wie gefordert) statt dass Clients Fahrzeuge suchen: Mit OneSync kennt ein Client ferne Fahrzeuge gar nicht.
+- Blip-Symbole aus der vorhandenen Leitstellen-Zuordnung (vehicleType 2/3/4).
+
 ## ADR-026 · Heat gehört dem Händler, Razzia macht ihn neutral (12.12.2026)
 - Betreibervorgabe: Heat ist für die illegalen Händler gedacht – je höher, desto mehr zahlt der Händler. Damit ist Heat Lohn und Risiko zugleich: hohe Preise, aber die Polizei bekommt Hinweise mit Gebiet.
 - Heat aus Umsatz statt Stückzahl, damit Kokain (≈ $ 370/Stück) und Waffen (≈ $ 75.000/Stück) vergleichbar sind; der Waffenhändler zählt fünfmal schwächer, sonst stünde er nach wenigen Waffen auf 100.
