@@ -1,3 +1,4 @@
+import { addHeatFor, HEAT } from './production-heat';
 import { toDbDateTime, parseDbDate } from '../../shared/datetime';
 import { characterOf, characters, type Character } from '../character/character';
 import { db, type Queryable } from '../core/db';
@@ -359,7 +360,8 @@ export function registerLaboratories(): void {
       for (const c of characters.values()) {
         if (!c.loaded || c.fractionId !== lab.fractionId) continue;
         const bag = labBags.get(c.characterId);
-        if (bag) produce(lab, bag);
+        // Phase 3 Produktions-Heat (Testbetrieb): Produktion erzeugt Heat für die Gang (Ort: Labor-Eingang)
+        if (bag && produce(lab, bag)) addHeatFor(c, HEAT.labStep, lab.entry);
       }
     }
   });

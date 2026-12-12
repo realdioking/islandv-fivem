@@ -68,6 +68,12 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] /ev create Rennen → alle bekommen Hinweis; /eventjoin; /ev tp holt Teilnehmer zum Treffpunkt; /ev back bringt zurück
 - [ ] /ev points Vorname Nachname 5, /eventtop zeigt Rangliste; /ev reward 1 1000 zahlt aufs Konto; /ev end meldet Rangliste
 
+## Produktions-Heat (Testbetrieb)
+- [ ] Gang produziert im Labor / bestellt Waffen / kocht im Camper → `/prodheat` zeigt steigenden Wert für f:<Gang>
+- [ ] Ab 40: SAPD/FIB im Dienst bekommen „Anonymer Tipp“ mit rotem Gebiet; ab 80 „Razzia-Hinweis“
+- [ ] Dealer-Menü „Produktionsspuren verwischen“: $ 10.000, −25, zweites Mal erst nach 1 h
+- [ ] Gefällt es? → Entscheidung Betreiber
+
 ## Coast Guard / Air Force Radar
 - [ ] Admin im Kontrollturm: `/radarstation add 15 Tower Zancudo`, `/radarstation list`
 - [ ] Army im Dienst im Turm: Blips aller ausgeparkten Boote/Helis/Flugzeuge mit Modell und ID; außerhalb des Radius verschwinden sie (≤ 5 s)

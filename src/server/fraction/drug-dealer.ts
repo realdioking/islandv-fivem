@@ -1,3 +1,4 @@
+import { addHeatFor as addProductionHeat, bribeProduction, BRIBE_COST as PROD_BRIBE_COST, BRIBE_HEAT as PROD_BRIBE_HEAT, HEAT as PROD_HEAT } from './production-heat';
 import { addSaleHeat, bribe, BRIBE_COST, BRIBE_HEAT, closeDealer, closedUntil, heatOf, heatPriceFactor, isClosed } from './heat';
 import { arg } from '../../shared/validation';
 import { toDbDateTime, parseDbDate } from '../../shared/datetime';
@@ -172,6 +173,8 @@ function pressEDealer(p: IvPlayer, c: Character): boolean {
       const menu = dealerMenu(d);
       // Phase 3: Informant bestechen (Heat senken)
       menu.options.push({ id: 99, title: 'Informant bestechen', description: `$ ${BRIBE_COST}: Die Polizei verliert die Spur (Heat −${BRIBE_HEAT})`, function: 'nativeUI_bribeInformant' });
+      // Phase 3 Produktions-Heat (Testbetrieb): Spuren der eigenen Produktion verwischen
+      menu.options.push({ id: 98, title: 'Produktionsspuren verwischen', description: `$ ${PROD_BRIBE_COST}: Die Polizei verliert die Spur zu euren Laboren (Produktions-Heat −${PROD_BRIBE_HEAT})`, function: 'nativeUI_bribeProduction' });
       p.triggerEvent('window_show', 'NativeUI', JSON.stringify(menu));
       p.triggerEvent('chat_disable');
     }
@@ -252,6 +255,7 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
   if (sold - fromMain > 0) c.inv.takeBackpackItem(itemId, sold - fromMain);
   const price = roundMoney(dealerPrice(d, dealerItem) * sold);
   addSaleHeat(d.id, d.pos, price, d.id === WEAPON_DEALER_ID); // Phase 3: Umsatz macht den Händler heiß
+  addProductionHeat(c, PROD_HEAT.dealerSalePerItem * sold, d.pos); // Phase 3 Produktions-Heat (Testbetrieb)
   const money = roundMoney(price * o.payoutShare);
   c.handTransaction(`Verkauf von Item ${itemName(itemId)}(${itemId}) bei Dealer ${d.id} für $${money}`, money);
   notify(p, 'green', o.hint ? 'Verkäufer' : header, o.doneText(sold, money));
@@ -412,6 +416,14 @@ export function registerDrugDealers(): void {
     if (!d || !canUseDealer(c, d)) return;
     const error = bribe(c, d.id);
     notify(p, error ? 'red' : 'green', 'Informant', error ?? 'Der Informant sorgt dafür, dass die Polizei eine falsche Spur verfolgt.');
+  });
+  onClient('nativeUI_bribeProduction', [], (p) => {
+    const c = characterOf(p);
+    if (!c) return;
+    const d = nearestDealer(p);
+    if (!d || !canUseDealer(c, d)) return;
+    const error = bribeProduction(c);
+    notify(p, error ? 'red' : 'green', 'Informant', error ?? 'Der Informant lenkt die Polizei von euren Produktionsorten ab.');
   });
   command('/findhint', ({ c }) => {
     if (c) findHint(c);
