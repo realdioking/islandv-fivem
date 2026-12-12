@@ -128,7 +128,7 @@
 							<div class="lspd_emergency_sub" v-for="call in armyEmergency" v-bind:key="call.id">
 								<div class="lspd_emergency_sub_1 col-2">{{ call.name }}</div>
 								<div class="lspd_emergency_sub_2 col-6">{{ call.text }}</div>
-								<div class="lspd_emergency_sub_3 col-2">{{ call.phone }}</div>
+								<div class="lspd_emergency_sub_3 col-2">{{ call.phone }}<button v-if="callable(call)" @click="callEmergency(call)" type="button" class="lspd_emergency_btn_green lspd_emergency_btn_call" title="Anrufer direkt anrufen"><i class="fas fa-phone"></i></button></div>
 								<div class="lspd_emergency_sub_4 col-1"><button @click="setWayPoint(call)"
 										type="submit" class="lspd_emergency_btn_green">Route</button></div>
 								<div class="lspd_emergency_sub_5 col-1" v-if="call.acceptedBy">{{ call.acceptedBy }}</div>
@@ -446,6 +446,9 @@
             }
         },
         methods: {
+        	// Notruf mit mitgesendeter Nummer: Anrufer direkt über das eigene Handy anrufen (12.12.2026)
+        	callable(call) { return /^\d+$/.test(String(call.phone || '')) },
+        	callEmergency(call) { if (this.callable(call)) mp.trigger('smartphone_call', Number(call.phone)) },
             isBrowserMode: function() {
                 return typeof mp === "undefined" || (typeof window !== "undefined" && !window.mp);
             },

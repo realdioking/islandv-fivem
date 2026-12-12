@@ -72,6 +72,32 @@ export async function listWarns(accountId: number, limit = 10): Promise<WarnEntr
   return rows.map((r) => ({ id: Number(r.id), reason: String(r.reason), created: formatGermanDateTime(new Date(r.created_at)), revoked: Boolean(r.revoked_at), admin: r.admin ?? '?' }));
 }
 
+/**
+ * Zeitbann setzen (gemeinsam für /tban und das Admin-Panel, 12.12.2026). Rechte prüft der Aufrufer bzw. hier erneut.
+ * Liefert Fehlertext oder null.
+ */
+export async function tbanAction(p: IvPlayer, t: JailTarget, hours: number, reason: string): Promise<string | null> {
+  if (!can(p, R.tban)) return NO_RIGHTS;
+  if (!Number.isInteger(hours) || hours < 1 || hours > MAX_TBAN_HOURS) return `Dauer 1–${MAX_TBAN_HOURS} Stunden!`;
+  if (!reason) return 'Bitte einen Grund angeben';
+  if (t.accountId === p.accountId) return 'Du kannst dich nicht selbst bannen!';
+  const by = adminName(p);
+  const until = new Date(Date.now() + hours * 3_600_000);
+  await db().execute('UPDATE `account` SET `timeban` = ? WHERE `id` = ?', [toDbDateTime(until), t.accountId]);
+  const untilText = formatGermanDateTime(until);
+  notify(p, 'red', 'Zeitbann', `${t.displayName} ist bis ${untilText} gebannt.`);
+  logAdmin(p, 'Zeitbann', `${by} hat ${t.displayName} (Acc ${t.accountId}) für ${hours} h gebannt (bis ${untilText}): ${reason}`, true, { targetAccount: t.accountId, after: untilText });
+  if (t.online) {
+    const target = t.online.player;
+    target.dimension = 100;
+    notify(target, 'red', 'Bann', `Du wurdest bis ${untilText} gebannt. Grund: ${reason}`, 10);
+    setTimeout(() => target.kick(`Du hast noch einen Bann! Ablauf: ${untilText}`), 10_000);
+  }
+  // Ansage wie /ban
+  announceAll('Administration', `Der Spieler ${t.displayName} wurde von ${by} für ${hours} Stunden vom Server gebannt! Grund: ${reason}`, '773f3f', 20);
+  return null;
+}
+
 export function registerWarnCommands(): void {
   command('/warn', async ({ p, words }) => {
     if (!can(p, R.warn)) return notify(p, 'red', 'Fehler', NO_RIGHTS);
@@ -109,7 +135,7 @@ export function registerWarnCommands(): void {
     logAdmin(p, 'Verwarnung zurückgenommen', `${adminName(p)} hat Verwarnung #${id} (Acc ${w.account_id}, „${w.reason}“) zurückgenommen.`, true, { targetAccount: Number(w.account_id), before: count + 1, after: count });
   });
 
-  command('/tban', async ({ p, c, words }) => {
+  command('/tban', async ({ p, words }) => {
     if (!can(p, R.tban)) return notify(p, 'red', 'Fehler', NO_RIGHTS);
     const hours = tryInt(words[3]);
     const reason = joinFrom(words, 4).trim();
@@ -117,19 +143,7 @@ export function registerWarnCommands(): void {
     if (hours < 1 || hours > MAX_TBAN_HOURS) return notify(p, 'red', 'Fehler', `Dauer 1–${MAX_TBAN_HOURS} Stunden!`);
     const t = await resolveJailTarget(false, words[1]!, words[2]!);
     if (!t) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
-    if (t.accountId === p.accountId) return notify(p, 'red', 'Fehler', 'Du kannst dich nicht selbst bannen!');
-    const until = new Date(Date.now() + hours * 3_600_000);
-    await db().execute('UPDATE `account` SET `timeban` = ? WHERE `id` = ?', [toDbDateTime(until), t.accountId]);
-    const untilText = formatGermanDateTime(until);
-    notify(p, 'red', 'Zeitbann', `${t.displayName} ist bis ${untilText} gebannt.`);
-    logAdmin(p, 'Zeitbann', `${fullName(c)} hat ${t.displayName} (Acc ${t.accountId}) für ${hours} h gebannt (bis ${untilText}): ${reason}`, true, { targetAccount: t.accountId, after: untilText });
-    if (t.online) {
-      const target = t.online.player;
-      target.dimension = 100;
-      notify(target, 'red', 'Bann', `Du wurdest bis ${untilText} gebannt. Grund: ${reason}`, 10);
-      setTimeout(() => target.kick(`Du hast noch einen Bann! Ablauf: ${untilText}`), 10_000);
-    }
-    // Ansage wie /ban
-    announceAll('Administration', `Der Spieler ${t.displayName} wurde von ${fullName(c)} für ${hours} Stunden vom Server gebannt! Grund: ${reason}`, '773f3f', 20);
+    const err = await tbanAction(p, t, hours, reason);
+    if (err) notify(p, 'red', 'Fehler', err);
   });
 }

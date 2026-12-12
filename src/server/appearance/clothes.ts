@@ -123,7 +123,7 @@ export async function loadClothes(q: Queryable, spawn = true): Promise<void> {
   for (const r of goods) byShop.set(n(r.clothShopID), [...(byShop.get(n(r.clothShopID)) ?? []), r]);
   for (const r of await q.query('SELECT * FROM `clothshop`')) {
     const id = n(r.id);
-    if (spawn && !b(r.invisible)) addBlip(73, { x: n(r.x), y: n(r.y), z: n(r.z) }, 1.0, 4, String(r.name ?? ''), 255, true);
+    if (spawn && !b(r.invisible)) addBlip(73, { x: n(r.x), y: n(r.y), z: n(r.z) }, 1.0, 4, String(r.name ?? ''), 255, true, 'style');
     if (b(r.disabled)) continue;
     const shop: ClothShop = { id, x: n(r.x), y: n(r.y), z: n(r.z), name: String(r.name ?? ''), distance: n(r.distance), male: [], female: [] };
     // Bestand: Reihenfolge der Abfrage „clothShopID = id OR = -1“ – hier eigene Teile vor den allgemeinen

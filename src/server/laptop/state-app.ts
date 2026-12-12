@@ -39,7 +39,7 @@ import { Fraction } from '../../shared/fractions';
  *   dem vom Client gelieferten Namen an alle Fraktionsmitglieder (beliebiger Text, Spam). Jetzt nur App-Fraktion,
  *   nur existierende angenommene Notrufe, Name aus dem gespeicherten Notruf.
  * - BUG: Die Akte-Events (extra_detailActive, extra_createcaseActive, requestParagraph, giveCrime, saveDetails,
- *   removeCrime, removeLicense, extendLicenseBan) sendet die UI (GOVERMENT.vue/ARMY.vue über AKTE.vue), der Client
+ *   removeCrime, removeLicense, extendLicenseBan; seit 12.12.2026 auch banLicense, liftLicenseBan) sendet die UI (GOVERMENT.vue/ARMY.vue über AKTE.vue), der Client
  *   leitet sie weiter, im Bestand gab es dafür aber keinen Server-Handler (Akte-Details öffneten nie). Jetzt
  *   registriert und an akte.ts delegiert (dort: Fraktion des Präfixes + Dienst).
  * - BUG prisonActive (KNOWN_ISSUES BUG-04): GOVERMENT.vue/ARMY.vue haben einen Häftlings-Tab, goverment.js/army.js
@@ -459,6 +459,8 @@ export function createStateApp(cfg: StateAppConfig) {
     onClient(ev('removeLicense'), [ID, ID] as const, (p, id, lic) => akte.removeLicense(p, id, lic, cfg.prefix));
     onClient(ev('issueLicense'), [ID, ID] as const, (p, id, lic) => akte.issueLicenseAndRefresh(p, id, lic, cfg.prefix));
     onClient(ev('extendLicenseBan'), [ID, ID] as const, (p, id, lic) => akte.extendLicenseBan(p, id, lic, cfg.prefix));
+    onClient(ev('banLicense'), [ID, ID] as const, (p, id, lic) => akte.banLicenseAndRefresh(p, id, lic, cfg.prefix));
+    onClient(ev('liftLicenseBan'), [ID, ID] as const, (p, id, lic) => akte.liftLicenseBanAndRefresh(p, id, lic, cfg.prefix));
   }
 
   return { register, overview, manageData, homeActive, manageActive, addMember, kick, changeRank, gtf, fmedic, prisonActive, servicesActive, acceptRequest, removeRequest, removeCrime, saveDetails };

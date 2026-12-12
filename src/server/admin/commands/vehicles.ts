@@ -15,6 +15,7 @@ import { command, tryInt, tryNum } from '../../chat/registry';
 import { AdminVehicle, seatDriverLater, spawnAdminVehicle, vehicleTypeOf } from './admin-vehicle';
 import { can, defineRights } from '../../core/rights';
 import { round2 as r2 } from '../../../shared/math';
+import { FV_MAX, insertFractionVehicles } from '../fraction-vehicles';
 
 const R = defineRights('Fahrzeuge', {
   aveh: { label: '/aveh – Admin-Oppressor an/aus', minRank: 1 },
@@ -62,7 +63,7 @@ const vehId = (c: Character) => -1 * c.characterId;
 const multiVehicles = new Map<number, string>();
 /** Modellname eines Multi-Fahrzeugs (Bestand: GetData<String>("vehName"), z. B. für /createdv) */
 export const multiVehicleModel = (entity: number) => multiVehicles.get(entity);
-const SFV_MAX = 100;
+const SFV_MAX = FV_MAX;
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
 const pedVehicle = (p: IvPlayer) => GetVehiclePedIsIn(p.ped, false);
@@ -281,17 +282,8 @@ export function registerVehicleCommands(): void {
     if (fractionId == null || garageId == null || vehicleId == null || amount == null || primary == null || secondary == null) return; // Int32.Parse → catch → return
     if (amount > SFV_MAX) return;
     notify(p, 'SkyBlue', 'Fraktion', 'Fahrzeug hinzugefügt!', 15);
-    if (amount > 0) {
-      await db().transaction(async (tx) => {
-        for (let i = 0; i < amount; i++) {
-          await tx.execute(
-            'INSERT INTO `character_vehicles` (`id`, `vehicleID`, `ownerCharacterID`, `numberPlate`, `buyTime`, `lastUsed`, `x`, `y`, `z`, `r`, `fuel`, `km`, `door`, `engine`, `primaryColor`, `secondaryColor`, `inGarage`, `garageID`, `fractionID`, `businessID`, `towed`, `alarm`, `gps`, `tuning`, `request`, `sender`, `hasNeon`, `neonRed`, `neonGreen`, `neonBlue`, `colorHeadlights`, `nontradeable`) ' +
-              "VALUES (NULL, ?, NULL, '', current_timestamp(), current_timestamp(), '0', '0', '0', '0', '15.00', '0.000', '1', '0', ?, ?, '1', ?, ?, NULL, '0', '1', '1', '0', '0', '0', '0', '0', '0', '0', '0', '0')",
-            [vehicleId, primary, secondary, garageId, fractionId],
-          );
-        }
-      });
-    }
+    // gleiche Einfügung wie das Panel /fraktionsfahrzeuge (admin/fraction-vehicles.ts)
+    if (amount > 0) await db().transaction((tx) => insertFractionVehicles(tx, { vehicleId, primary, secondary, garageId, fractionId }, amount));
     logAdmin(p, 'Fahrzeuge', `${rpLabel(c)} hat Fahrzeuge in eine Fraktion gesetzt. FraktionsID: ${fractionId} Garage: ${garageId} FahrzeugID: ${vehicleId} Anzahl: ${amount}`, true);
   });
 

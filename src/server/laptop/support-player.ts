@@ -2,7 +2,7 @@ import { characterOf, type Character } from '../character/character';
 import { findCharacterByAccountName, rpLabel } from '../character/lookup';
 import { APPEARANCE_RIGHTS, recreateAction } from '../admin/commands/appearance';
 import { JAIL_RIGHTS, adminJailAction, checkpointJailAction } from '../admin/commands/jail';
-import { WARN_RIGHTS, listWarns, warnAction, type WarnEntry } from '../admin/commands/warn';
+import { MAX_TBAN_HOURS, WARN_RIGHTS, listWarns, tbanAction, warnAction, type WarnEntry } from '../admin/commands/warn';
 import { CheckpointPrison, fullName, type JailTarget } from '../admin/jail';
 import { logAdmin } from '../admin/log';
 import { db } from '../core/db';
@@ -43,7 +43,7 @@ export const MAX_AJAIL_MINUTES = 10_080;
 /** Grenzen der Spielwelt (großzügig, nur gegen Unsinn/Unterwelt) */
 const WORLD = { xy: 10_000, zMin: -200, zMax: 3_000 } as const;
 
-export type PlayerAction = 'goto' | 'gethere' | 'tppos' | 'kick' | 'ban' | 'revive' | 'ajail' | 'cpjail' | 'warn' | 'moneyGive' | 'moneyTake' | 'recreate' | 'acpardon' | 'acrelease' | 'acnote';
+export type PlayerAction = 'goto' | 'gethere' | 'tppos' | 'kick' | 'ban' | 'tban' | 'revive' | 'ajail' | 'cpjail' | 'warn' | 'moneyGive' | 'moneyTake' | 'recreate' | 'acpardon' | 'acrelease' | 'acnote';
 
 /** Welche Aktionen der Admin im Fenster sieht (Server prüft beim Ausführen erneut) */
 export function allowedActions(p: IvPlayer): Record<PlayerAction, boolean> {
@@ -53,6 +53,7 @@ export function allowedActions(p: IvPlayer): Record<PlayerAction, boolean> {
     tppos: can(p, R.teleportPosition),
     kick: can(p, SUPPORT_RIGHTS.kick),
     ban: can(p, SUPPORT_RIGHTS.ban),
+    tban: can(p, WARN_RIGHTS.tban),
     revive: can(p, SUPPORT_RIGHTS.revive),
     ajail: can(p, JAIL_RIGHTS.ajail),
     cpjail: can(p, JAIL_RIGHTS.cpjail),
@@ -178,7 +179,7 @@ export function moneyAction(p: IvPlayer, admin: Character, t: Character, kind: '
 
 /* ---------- Aktionen ---------- */
 
-const ACTIONS = new Set<PlayerAction>(['goto', 'gethere', 'tppos', 'kick', 'ban', 'revive', 'ajail', 'cpjail', 'warn', 'moneyGive', 'moneyTake', 'recreate', 'acpardon', 'acrelease', 'acnote']);
+const ACTIONS = new Set<PlayerAction>(['goto', 'gethere', 'tppos', 'kick', 'ban', 'tban', 'revive', 'ajail', 'cpjail', 'warn', 'moneyGive', 'moneyTake', 'recreate', 'acpardon', 'acrelease', 'acnote']);
 
 /** Führt eine Aktion aus. Liefert Fehlertext oder null; Rechte werden hier bzw. in der gemeinsamen Funktion geprüft. */
 export async function runPlayerAction(p: IvPlayer, admin: Character, accName: string, action: string, params: Params): Promise<string | null> {
@@ -215,6 +216,13 @@ export async function runPlayerAction(p: IvPlayer, admin: Character, accName: st
     case 'ban':
       await banPlayer(p, admin, accName, text(params.reason));
       return null;
+    case 'tban': {
+      const hours = int(params.hours, 1, MAX_TBAN_HOURS);
+      const reason = text(params.reason);
+      if (hours === null) return `Stunden 1–${MAX_TBAN_HOURS}`;
+      if (!reason) return 'Bitte einen Grund angeben';
+      return tbanAction(p, target, hours, reason);
+    }
     case 'revive':
       revivePlayer(p, admin, accName);
       return null;

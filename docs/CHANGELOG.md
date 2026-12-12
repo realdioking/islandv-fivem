@@ -4,6 +4,12 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Farming von Punkt zu Punkt statt Dauerernte mit Fortschrittsbalken; Blipfarbe passend zum Produkt; illegale Orte ohne Blip; Dreck ohne Skill; Hinweis beim Betreten eines Feldes.
+- Handy → Einstellungen: Blip-Kategorien ein- und ausblenden.
+- Notrufe im Tablet: Anrufer direkt anrufen.
+- Admin: Zeitbann im Panel; neues Fenster /fraktionsfahrzeuge.
+- Akte: Lizenzsperre verhängen und (ab Rang 10) aufheben.
+- Neues HUD oben rechts (Design Neu).
 - Im GTA-Pausenmenü (ESC) ist die IslandV-Oberfläche ausgeblendet und keine IslandV-Taste wirkt (z. B. kein Funkwechsel mit den Pfeiltasten).
 - Eingehende Anrufe mit J annehmen oder mit N ablehnen, ohne das Handy zu öffnen; Flugmodus beendet Anrufe.
 - Die Dynamic Island erscheint nur noch bei Nachrichten (kurz), beim Klingeln und während eines Anrufs.

@@ -329,7 +329,7 @@ export function registerBuildCommands(): void {
     run: async (p) => {
       await insert('INSERT INTO `oilstation` (`x`, `y`, `z`) VALUES (?, ?, ?)', [...pos4(p)]);
       notify(p, 'green', 'Pumpe', 'Du hast eine Ölpumpe hergestellt!');
-      addBlip(415, p.position, 1.0, 3, 'Ölpumpe', 255, true);
+      addBlip(415, p.position, 1.0, 3, 'Ölpumpe', 255, true, 'farming');
     },
   });
 

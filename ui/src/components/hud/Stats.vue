@@ -1,6 +1,45 @@
 <template>
   <div class="fluid-container" v-if="visible">
-    <div class="hud">
+    <!-- Design „Neu“ (Betreibervorlage 12.12.2026): Geld oben, darunter Funk / Sprachreichweite / Datum+Uhrzeit,
+         rechts senkrecht Essen, Trinken, Training – Füllstand als Balken unter dem Symbol. Design „Alt“ unverändert. -->
+    <div class="hud hud_n" v-if="$theme.current === 'new'">
+      <div class="hn_money">
+        <div class="hn_money_icon"><i class="fas fa-dollar-sign"></i></div>
+        <div class="hn_money_amount">{{ formattedMoney }}</div>
+      </div>
+      <div class="hn_row">
+        <div class="hn_tile" :class="{ hn_on: playerData.funk > 0 }" title="Funk">
+          <i class="fa-solid fa-walkie-talkie"></i>
+          <div class="hn_bar" :style="{ width: playerData.funk > 0 ? '100%' : '0%', background: getFunkColor(playerData.funk) }"></div>
+        </div>
+        <div class="hn_tile" title="Sprachreichweite">
+          <i class="fas fa-volume-up"></i>
+          <div class="hn_bar hn_bar_blue" :style="{ width: playerData.voice * 25 + '%' }"></div>
+        </div>
+        <div class="hn_time">
+          <i class="fas fa-clock"></i>
+          <div>
+            <div class="hn_date">{{ currentDate }}</div>
+            <div class="hn_clock">{{ currentTime }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="hn_col">
+        <div class="hn_tile hn_tile_l" title="Essen">
+          <i class="fas fa-hamburger"></i>
+          <div class="hn_bar" :style="{ width: playerData.foodLevel + '%', background: newLevelColor(playerData.foodLevel, 'green') }"></div>
+        </div>
+        <div class="hn_tile hn_tile_l" title="Trinken">
+          <i class="fas fa-wine-glass"></i>
+          <div class="hn_bar" :style="{ width: playerData.drinkLevel + '%', background: newLevelColor(playerData.drinkLevel, 'blue') }"></div>
+        </div>
+        <div class="hn_tile hn_tile_l" title="Training">
+          <i class="fas fa-dumbbell"></i>
+          <div class="hn_bar hn_bar_blue" :style="{ width: getTrainingHeight(playerData.training) + '%' }"></div>
+        </div>
+      </div>
+    </div>
+    <div class="hud" v-else>
 
       <!-- MONEY BOX -->
       <div class="hud_bg hud_money_bg">
@@ -187,6 +226,13 @@ export default Components.register({
       return "rgba(67,171,54,0.4)"
     },
 
+    /** Design „Neu“: kräftige Balkenfarbe, bei wenig Vorrat gelb bzw. rot */
+    newLevelColor(level, base) {
+      if (level <= 15) return "#ef4444"
+      if (level <= 30) return "#facc15"
+      return base === "green" ? "#22c55e" : "#4f8cff"
+    },
+
     getDrinkColor(level) {
       if (level <= 15) return "rgba(171,54,54,0.8)"
       if (level <= 30) return "rgba(171,171,54,0.8)"
@@ -208,3 +254,4 @@ export default Components.register({
 </script>
 
 <style scoped src="../../style/hud.css"></style>
+<style scoped src="../../style/theme/windows/hud.css"></style>

@@ -1,0 +1,122 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/fractionvehicles.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .fv_top {
+  background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh 1.2vh 0 0;
+}
+body.theme-new .fv_title {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .fv_close_btn {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .fv_tabs {
+  background: rgba(var(--iv-surface-rgb), 0.95);
+}
+body.theme-new .fv_tab_btn {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .fv_tab_btn.active {
+  background: rgba(var(--iv-accent-rgb), 0.9);
+  border-bottom-color: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-accent-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.62);
+  color: var(--iv-accent-light);
+}
+body.theme-new .fv_content {
+  background: rgba(var(--iv-surface-rgb), 0.95);
+  backdrop-filter: var(--iv-blur);
+  background-image: none;
+}
+body.theme-new .fv_label {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .fv_input {
+  border: 0.1vh solid rgba(var(--iv-text-rgb), 0.2);
+}
+body.theme-new .fv_input:focus {
+  border-color: rgba(var(--iv-text-rgb), 0.6);
+}
+body.theme-new .fv_input option {
+  background: rgb(var(--iv-surface-rgb));
+}
+body.theme-new .fv_hint {
+  color: rgba(var(--iv-text-rgb), 0.7);
+}
+body.theme-new .fv_hint_warn {
+  color: rgb(var(--iv-warn-rgb));
+}
+body.theme-new .fv_summary {
+  border-left: 0.3vh solid rgb(var(--iv-accent-rgb));
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .fv_btn {
+  border: 0.1vh solid rgba(var(--iv-text-rgb), 0.2);
+  color: rgb(var(--iv-text-rgb));
+  border-radius: 0.72vh;
+}
+body.theme-new .fv_btn_confirm {
+  background: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
+}
+body.theme-new .fv_btn_delete {
+  background: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
+}
+body.theme-new .fv_btn_delete:hover {
+  background: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
+}
+body.theme-new .fv_table_head {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .fv_item {
+  border-color: rgba(var(--iv-text-rgb), 0.1);
+}
+body.theme-new .fv_item.confirm {
+  background: rgba(var(--iv-danger-rgb), 0.35);
+  border-color: rgba(var(--iv-danger-rgb), 0.5);
+}
+body.theme-new .fv_c_id {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .fv_c_garage small {
+  color: rgba(var(--iv-text-rgb), 0.7);
+}
+body.theme-new .fv_state.in {
+  background: rgba(var(--iv-success-rgb), 0.45);
+}
+body.theme-new .fv_state.out {
+  background: rgba(var(--iv-warn-rgb), 0.45);
+}
+body.theme-new .fv_state.towed {
+  background: rgba(var(--iv-danger-rgb), 0.45);
+}
+body.theme-new .fv_confirm_text i {
+  color: rgb(var(--iv-warn-rgb));
+}
+body.theme-new .fv_empty {
+  color: rgba(var(--iv-text-rgb), 0.7);
+}
+body.theme-new .fv_footer {
+  background: rgb(var(--iv-accent-rgb));
+  color: rgb(var(--iv-text-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-top: 1px solid var(--iv-border);
+  border-radius: 0 0 1.2vh 1.2vh;
+}

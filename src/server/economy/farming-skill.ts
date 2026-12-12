@@ -14,6 +14,8 @@ import { itemDef } from '../inventory/catalog';
  *   1. Der alte Skill fällt auf den Anfang seiner Stufe zurück (Stufe 2 mit 4.000 → 2.000), bleibt aber erhalten.
  *   2. Der Fortschritt der neuen Farm wird getrennt gezählt. Erst wenn sie Stufe 2 erreicht, ersetzt sie den alten
  *      Skill. Ist der alte Skill nur Stufe 1, ersetzt die neue Farm ihn sofort (es gibt nichts zu verlieren).
+ * - Dreck (Item 104) zählt nicht: kein Fortschritt, kein Bonus, verändert keinen bestehenden Skill
+ *   (Betreiberwunsch 12.12.2026: „für Dreck farmen soll das Skill-System nicht gelten“).
  * - Gespeichert in `character_farming_skill` (V021), gesammelt alle 30 s und beim Verlassen.
  */
 const log = createLogger('farming-skill');
@@ -23,6 +25,9 @@ export const SKILL_THRESHOLDS = [0, 2000, 6000] as const;
 /** Ertragsbonus je Stufe */
 export const SKILL_BONUS = [0, 0.1, 0.2] as const;
 const SAVE_MS = 30_000;
+/** Farmen ohne Skill-System (Dreck) */
+export const SKILL_EXCLUDED_ITEMS: ReadonlySet<number> = new Set([104]);
+export const skillApplies = (job: number): boolean => !SKILL_EXCLUDED_ITEMS.has(job);
 
 export interface FarmSkill {
   /** Item-ID des Feldes (0 = noch keiner) */
@@ -43,6 +48,9 @@ const levelBase = (level: number) => SKILL_THRESHOLDS[level - 1]!;
 
 /** Eine Ernte auf Feld `job` verbuchen (reine Regel, verändert `s`) */
 export function recordHarvest(s: FarmSkill, job: number): void {
+  if (!skillApplies(job)) return;
+  // Altbestand: ein vor der Ausnahme gesammelter Dreck-Skill gilt als „kein Skill“
+  if (s.job !== 0 && !skillApplies(s.job)) Object.assign(s, emptySkill());
   if (s.job === job || s.job === 0) {
     s.job = job;
     s.count++;
@@ -64,7 +72,7 @@ export function recordHarvest(s: FarmSkill, job: number): void {
 
 /** Ertrag mit Skill-Bonus (nur auf der eigenen Farm); Bruchteile per Zufall, damit der Bonus im Mittel genau stimmt */
 export function withSkillBonus(s: FarmSkill, job: number, amount: number, random: () => number = Math.random): number {
-  if (s.job !== job) return amount;
+  if (s.job !== job || !skillApplies(job)) return amount;
   const extra = amount * SKILL_BONUS[skillLevel(s.count) - 1]!;
   if (extra === 0) return amount;
   return amount + Math.floor(extra) + (random() < extra - Math.floor(extra) ? 1 : 0);
@@ -80,6 +88,7 @@ export const skillAmount = (c: Character, job: number, amount: number, random: (
 
 /** Erfolgreiche Ernte zählen (volle Tasche zählt nicht); meldet Stufenaufstieg/-wechsel */
 export function countHarvest(c: Character, job: number): void {
+  if (!skillApplies(job)) return;
   let s = skills.get(c.characterId);
   if (!s) skills.set(c.characterId, (s = emptySkill()));
   const before = { job: s.job, level: skillLevel(s.count) };

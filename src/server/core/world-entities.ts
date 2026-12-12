@@ -1,4 +1,4 @@
-import type { WorldBlip, WorldItem, WorldMarker } from '../../shared/world';
+import type { BlipCategory, WorldBlip, WorldItem, WorldMarker } from '../../shared/world';
 import { emitAll } from './events';
 import { hooks } from './hooks';
 import type { IvPlayer, Vec3 } from './player';
@@ -19,8 +19,8 @@ function publish(item: WorldItem): number {
 }
 
 /** NAPI.Blip.CreateBlip(sprite, pos, scale, color, name, alpha, drawDistance, shortRange) */
-export function addBlip(sprite: number, pos: Vec3, scale: number, color: number, name: string, alpha = 255, shortRange = false): number {
-  const b: WorldBlip = { id: nextId++, kind: 'blip', sprite, x: pos.x, y: pos.y, z: pos.z, scale, color, name, alpha, shortRange };
+export function addBlip(sprite: number, pos: Vec3, scale: number, color: number, name: string, alpha = 255, shortRange = false, category: BlipCategory = 'other'): number {
+  const b: WorldBlip = { id: nextId++, kind: 'blip', sprite, x: pos.x, y: pos.y, z: pos.z, scale, color, name, alpha, shortRange, category };
   return publish(b);
 }
 

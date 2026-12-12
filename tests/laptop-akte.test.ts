@@ -215,7 +215,8 @@ describe('Detailansicht', () => {
     ];
     await A.detailActive(lspd.player, 400, 'lspd');
     const d = lastJson(1, 'laptop_lspd_setdetailActive');
-    expect(Object.keys(d)).toEqual(['id', 'crimeTime', 'crimePay', 'firstname', 'lastname', 'house', 'belong', 'note', 'fingerprint', 'crime', 'license']);
+    expect(Object.keys(d)).toEqual(['id', 'crimeTime', 'crimePay', 'firstname', 'lastname', 'house', 'belong', 'note', 'fingerprint', 'crime', 'license', 'canBanLicense', 'canLiftLicenseBan']);
+    expect(d).toMatchObject({ canBanLicense: true, canLiftLicenseBan: false }); // Rang 5
     expect(d).toMatchObject({ id: 400, crimeTime: 10, crimePay: 1263.5, firstname: 'Carl', house: 'Haus 5', fingerprint: 'ABCDEFGH' });
     expect(d.crime[0]).toEqual({ id: 0, paragraph_id: 100, reason_id: 1, name: '§1 Zu schnell', reason: 'StVO §1', price: 263.5, he: 0, date: '01.12.2026 13:05:09', givenBy: 'Officer X' });
     expect(d.crime[1].id).toBe(2); // online: Index zählt jede Akte (Bestand)
@@ -392,32 +393,130 @@ describe('Akte bearbeiten / löschen', () => {
 });
 
 describe('Lizenzen', () => {
-  it('removeLicense online: Rang < 3 verboten, sonst Entzug + 4 h Sperre im Speicher und in der DB', async () => {
+  const LOG_SQL = 'INSERT INTO `log_license_ban` (`action`, `license`, `character_id`, `executor_character_id`, `fraction_id`, `ban_until`) VALUES (?, ?, ?, ?, ?, ?)';
+  const detail = (src: number, prefix: string) => lastJson(src, `laptop_${prefix}_setdetailActive`);
+
+  it('removeLicense online: Rang < 3 verboten, sonst Entzug OHNE Sperre, Protokoll, danach „Nicht vorhanden“', async () => {
     await A.removeLicense(lspdLow.player, 400, 0, 'lspd');
     expect(texts(2)).toEqual(['Du bist dazu nicht berechtigt!']);
     expect(civ.car).toBe(true);
-    const now = new Date(2026, 11, 12, 10, 0, 0);
-    await A.removeLicense(lspd.player, 400, 0, 'lspd', now);
+    await A.removeLicense(lspd.player, 400, 0, 'lspd');
     expect(civ.car).toBe(false);
-    expect(civ.licenseSperreCar).toEqual(new Date(2026, 11, 12, 14, 0, 0));
-    expect(executed[0]).toEqual({ sql: 'UPDATE `characters` SET `car` = 0, `licenseSperreCar` = ? WHERE `id` = ?', params: ['2026-12-12 14:00:00', 400] });
+    expect(civ.licenseSperreCar).toBeNull();
+    expect(executed[0]).toEqual({ sql: 'UPDATE `characters` SET `car` = 0 WHERE `id` = ?', params: [400] });
+    expect(executed[1]).toEqual({ sql: LOG_SQL, params: ['remove', 'car', 400, lspd.characterId, 2, null] });
     expect(texts(1)[0]).toBe('Du hast Carl Test den PKW-Schein entzogen!');
     expect(notes(3)[0]).toMatchObject({ header: 'Federal Investigation Bureu', text: 'Der Beamte Corporal Anna Test hat Carl Test den PKW-Schein entzogen!' });
-    // laufende Sperre wird um 4 h verlängert
-    await A.removeLicense(lspd.player, 400, 0, 'lspd', now);
-    expect(civ.licenseSperreCar).toEqual(new Date(2026, 11, 12, 18, 0, 0));
-    await A.removeLicense(lspd.player, 400, 8, 'lspd', now);
+    // Detailansicht nach Serverbestätigung: nicht vorhanden, nicht gesperrt, Knopf „Sperre verhängen“ erlaubt
+    const d = detail(1, 'lspd');
+    expect(d.license[0]).toMatchObject({ id: 0, hasLicense: false, licenseSperre: null });
+    expect(d).toMatchObject({ canBanLicense: true, canLiftLicenseBan: false });
+    // erneut entziehen → Meldung, nichts geschrieben
+    executed.length = 0;
+    await A.removeLicense(lspd.player, 400, 0, 'lspd');
+    expect(texts(1).at(-1)).toBe('Carl Test hat keinen PKW-Schein!');
+    expect(executed).toEqual([]);
+    await A.removeLicense(lspd.player, 400, 8, 'lspd');
     expect(texts(1).at(-1)).toBe('Ungültige Lizenz-ID!');
   });
-  it('removeLicense offline: Rang < 3 → Meldung; sonst UPDATE', async () => {
+  it('removeLicense: laufende Sperre bleibt unverändert', async () => {
+    const ban = new Date(Date.now() + 7_200_000);
+    civ.licenseSperreCar = ban;
+    await A.removeLicense(lspd.player, 400, 0, 'lspd');
+    expect(civ.car).toBe(false);
+    expect(civ.licenseSperreCar).toBe(ban);
+  });
+  it('removeLicense offline: Rang < 3 → Meldung; sonst UPDATE nur der Lizenz', async () => {
     await A.removeLicense(lspdLow.player, 901, 6, 'lspd');
     expect(texts(2)).toEqual(['Dein Rang reicht nicht aus, um Lizenzen offline zu entziehen!']);
-    routes = [['FROM `characters` WHERE `id` = ?', () => [{ firstname: 'Otto', lastname: 'Off', licenseSperreWeapon: '2999-01-01 00:00:00' }]]];
+    routes = [['FROM `characters` WHERE `id` = ?', () => [{ firstname: 'Otto', lastname: 'Off', has_license: 1, ban: null }]]];
     await A.removeLicense(lspd.player, 901, 6, 'lspd');
-    expect(executed[0]).toEqual({ sql: 'UPDATE `characters` SET `weapon` = 0, `licenseSperreWeapon` = ? WHERE `id` = ?', params: ['2999-01-01 04:00:00', 901] });
+    expect(executed[0]).toEqual({ sql: 'UPDATE `characters` SET `weapon` = 0 WHERE `id` = ?', params: [901] });
     expect(notes(5)[0]).toMatchObject({ color: 'green', header: 'United States Army', text: 'Der Beamte Corporal Anna Test hat Otto Off den Waffenschein-Schein entzogen!' });
   });
-  it('extendLicenseBan: Rang, keine Sperre, Verlängerung um 1 h + Detail neu', async () => {
+
+  it('banLicense: Rechte, Lizenz-ID, vorhandene Lizenz, doppelte Sperre werden abgelehnt', async () => {
+    expect(await A.banLicense(lspdLow.player, 400, 0, 'lspd')).toBe('Du bist dazu nicht berechtigt!');
+    expect(await A.banLicense(civ.player, 400, 0, 'lspd')).toBe('Nur im Dienst');
+    lspd.duty = false;
+    expect(await A.banLicense(lspd.player, 400, 0, 'lspd')).toBe('Nur im Dienst');
+    lspd.duty = true;
+    expect(await A.banLicense(fib.player, 400, 0, 'lspd')).toBe('Nur im Dienst'); // falscher Prefix
+    expect(await A.banLicense(lspd.player, 400, 8, 'lspd')).toBe('Ungültige Lizenz-ID!');
+    expect(await A.banLicense(lspd.player, 400, -1, 'lspd')).toBe('Ungültige Lizenz-ID!');
+    expect(await A.banLicense(lspd.player, 400, 0, 'lspd')).toMatch(/zuerst entziehen/); // civ.car = true
+    civ.car = false;
+    civ.licenseSperreCar = new Date(Date.now() + 3600_000);
+    expect(await A.banLicense(lspd.player, 400, 0, 'lspd')).toMatch(/bereits eine PKW-Sperre/);
+    expect(await A.banLicense(lspd.player, 999999, 0, 'lspd')).toBe('Spieler nicht gefunden!');
+    expect(executed).toEqual([]);
+  });
+  it('banLicense online: 4 h Sperre im Speicher + DB, Protokoll, Meldungen; Detail zeigt „Gesperrt“', async () => {
+    civ.car = false;
+    const now = new Date(2026, 11, 12, 10, 0, 0);
+    expect(await A.banLicense(lspd.player, 400, 0, 'lspd', now)).toBeNull();
+    expect(civ.licenseSperreCar).toEqual(new Date(2026, 11, 12, 14, 0, 0));
+    expect(executed[0]).toEqual({ sql: 'UPDATE `characters` SET `licenseSperreCar` = ? WHERE `id` = ?', params: ['2026-12-12 14:00:00', 400] });
+    expect(executed[1]).toEqual({ sql: LOG_SQL, params: ['ban', 'car', 400, lspd.characterId, 2, '2026-12-12 14:00:00'] });
+    expect(texts(4).at(-1)).toBe('Corporal Anna Test hat gegen dich eine PKW-Sperre bis 12.12.2026 14:00 verhängt.');
+    expect(texts(3).at(-1)).toBe('Der Beamte Corporal Anna Test hat gegen Carl Test eine PKW-Sperre verhängt!');
+    // Refresh-Variante (Laptop-Ereignis) mit echter Zeit: Detail mit aktiver Sperre
+    civ.licenseSperreCar = null;
+    await A.banLicenseAndRefresh(lspd.player, 400, 0, 'lspd');
+    expect(detail(1, 'lspd').license[0].licenseSperre).toMatch(/^\d\d\.\d\d\.\d{4} \d\d:\d\d$/);
+  });
+  it('banLicense offline: UPDATE in der DB', async () => {
+    routes = [['FROM `characters` WHERE `id` = ?', () => [{ firstname: 'Otto', lastname: 'Off', has_license: 0, ban: '2000-01-01 00:00:00' }]]];
+    const now = new Date(2026, 11, 12, 10, 0, 0);
+    expect(await A.banLicense(fib.player, 901, 6, 'fib', now)).toBeNull();
+    expect(executed[0]).toEqual({ sql: 'UPDATE `characters` SET `licenseSperreWeapon` = ? WHERE `id` = ?', params: ['2026-12-12 14:00:00', 901] });
+    expect(executed[1]!.params).toEqual(['ban', 'weapon', 901, fib.characterId, 3, '2026-12-12 14:00:00']);
+  });
+
+  it('liftLicenseBan: nur Rang 10+, nur aktive Sperre, nicht die eigene', async () => {
+    civ.car = false;
+    civ.licenseSperreCar = new Date(Date.now() + 3600_000);
+    expect(await A.liftLicenseBan(lspd.player, 400, 0, 'lspd')).toBe('Sperren aufheben erst ab Rang 10!'); // Rang 5
+    expect(civ.licenseSperreCar).not.toBeNull();
+    lspd.fracRank = 10;
+    expect(await A.liftLicenseBan(lspd.player, 400, 8, 'lspd')).toBe('Ungültige Lizenz-ID!');
+    expect(await A.liftLicenseBan(lspd.player, lspd.characterId, 0, 'lspd')).toMatch(/eigene Sperre/);
+    expect(await A.liftLicenseBan(lspd.player, 400, 1, 'lspd')).toBe('Keine aktive Sperre vorhanden!'); // LKW ohne Sperre
+    expect(executed).toEqual([]);
+    expect(await A.liftLicenseBan(lspd.player, 400, 0, 'lspd')).toBeNull();
+    expect(civ.licenseSperreCar).toBeNull();
+    expect(executed[0]).toEqual({ sql: 'UPDATE `characters` SET `licenseSperreCar` = ? WHERE `id` = ?', params: [null, 400] });
+    expect(executed[1]).toEqual({ sql: LOG_SQL, params: ['lift', 'car', 400, lspd.characterId, 2, null] });
+    expect(texts(4).at(-1)).toBe('Chief of Department Anna Test hat deine PKW-Sperre aufgehoben.');
+    expect(texts(5).at(-1)).toBe('Der Beamte Chief of Department Anna Test hat die PKW-Sperre von Carl Test aufgehoben!');
+  });
+  it('liftLicenseBanAndRefresh: Ablehnung als Meldung, Detail neu; Rang 10 sieht den Aufheben-Knopf', async () => {
+    civ.licenseSperreCar = new Date(Date.now() + 3600_000);
+    await A.liftLicenseBanAndRefresh(lspd.player, 400, 0, 'lspd');
+    expect(notes(1).at(-1)).toMatchObject({ color: 'red', header: 'Lizenz', text: 'Sperren aufheben erst ab Rang 10!' });
+    expect(detail(1, 'lspd')).toMatchObject({ canBanLicense: true, canLiftLicenseBan: false });
+    lspd.fracRank = 12;
+    await A.liftLicenseBanAndRefresh(lspd.player, 400, 0, 'lspd');
+    expect(civ.licenseSperreCar).toBeNull();
+    expect(detail(1, 'lspd')).toMatchObject({ canBanLicense: true, canLiftLicenseBan: true });
+    expect(detail(1, 'lspd').license[0].licenseSperre).toBeNull();
+    await A.detailActive(lspdLow.player, 400, 'lspd');
+    expect(detail(2, 'lspd')).toMatchObject({ canBanLicense: false, canLiftLicenseBan: false });
+  });
+  it('Sperre blockiert das Ausstellen in der Akte (Waffenschein) bis zum Aufheben', async () => {
+    civ.weapon = false;
+    civ.licenseSperreWeapon = null;
+    lspd.fracRank = 10; // Leitung: Einzelrecht Waffenschein immer
+    expect(await A.banLicense(lspd.player, 400, 6, 'lspd')).toBeNull();
+    expect(await A.issueLicense(lspd.player, 400, 6, 'lspd')).toMatch(/Lizenzsperre bis/);
+    expect(civ.weapon).toBe(false);
+    expect(await A.liftLicenseBan(lspd.player, 400, 6, 'lspd')).toBeNull();
+    expect(await A.issueLicense(lspd.player, 400, 6, 'lspd')).toBeNull();
+    expect(civ.weapon).toBe(true);
+    civ.weapon = false;
+  });
+
+  it('extendLicenseBan: Rang, keine Sperre, Verlängerung um 1 h + Protokoll + Detail neu', async () => {
     await A.extendLicenseBan(lspdLow.player, 400, 0, 'lspd');
     expect(texts(2)).toEqual(['Du bist dazu nicht berechtigt!']);
     await A.extendLicenseBan(lspd.player, 400, 0, 'lspd');
@@ -427,6 +526,7 @@ describe('Lizenzen', () => {
     await A.extendLicenseBan(lspd.player, 400, 0, 'lspd');
     expect(civ.licenseSperreCar!.getTime()).toBe(before + 3600_000);
     expect(executed[0]!.sql).toBe('UPDATE `characters` SET `licenseSperreCar` = ? WHERE `id` = ?');
+    expect(executed[1]!.params.slice(0, 3)).toEqual(['extend', 'car', 400]);
     expect(texts(1).at(-1)).toBe('Du hast die PKW-Sperre um 1 Stunde verlängert!');
     expect(to(1, 'laptop_lspd_setdetailActive')).toHaveLength(1);
     await A.extendLicenseBan(lspd.player, 999999, 0, 'lspd');

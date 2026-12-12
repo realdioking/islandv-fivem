@@ -118,7 +118,7 @@ export async function loadStudios(q: Queryable, spawn = true): Promise<void> {
       ownerBusinessId: n(r.ownerBusinessID),
       hairs: hairs.filter((h) => n(h.barbershopID) === id || n(h.barbershopID) === -1).map((h) => ({ id: n(h.id), name: String(h.name ?? ''), type: n(h.type), price: n(h.price), gender: n(h.gender) })),
     });
-    if (spawn) addBlip(71, { x: n(r.x), y: n(r.y), z: n(r.z) }, 1.0, 40, 'Friseur', 255, true);
+    if (spawn) addBlip(71, { x: n(r.x), y: n(r.y), z: n(r.z) }, 1.0, 40, 'Friseur', 255, true, 'style');
   }
   const items = await q.query(
     'SELECT s.`shopID`, l.`id`, l.`tattooCollection`, l.`tattooOverlay`, l.`tattooName`, l.`tattooType`, l.`tattooPrice`, l.`tattooGender` FROM `tattoo_shop_items` s INNER JOIN `tattoo_list` l ON s.`tattooID` = l.`id`',
@@ -131,7 +131,7 @@ export async function loadStudios(q: Queryable, spawn = true): Promise<void> {
       (n(t.tattooGender) ? shop.male : shop.female).set(tattoo.tattooID, tattoo);
     }
     shops.push(shop);
-    if (spawn) addBlip(75, pos(shop), 1.0, 4, 'Tattoo', 255, true);
+    if (spawn) addBlip(75, pos(shop), 1.0, 4, 'Tattoo', 255, true, 'style');
   }
   setStudios(list, shops);
   log.info(`Friseure (${barbers.size}), Frisuren (${hairs.length}), Tattoostudios (${tattooShops.size}), Tattoos im Angebot (${items.length}) geladen`);

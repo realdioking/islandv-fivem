@@ -1,0 +1,353 @@
+/* Fraktionsfahrzeug-Panel (/fraktionsfahrzeuge) – Design „Alt“ im Stil der Bestandsfenster (Garage, Taxi). */
+.fv_wrap {
+     position: absolute;
+     inset: 0;
+     display: flex;
+     align-items: center;
+     justify-content: center;
+}
+
+.fv_bg {
+     width: 100vh;
+     max-width: 94vw;
+     height: 72vh;
+     display: flex;
+     flex-direction: column;
+     font-size: 1.2vh;
+}
+
+.fv_top {
+     display: flex;
+     align-items: center;
+     background: #4f6c82;
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     border-radius: 0.5vh 0.5vh 0 0;
+     border-style: solid;
+     border-width: 0.1vh 0.1vh 0 0.1vh;
+     border-color: rgba(0, 0, 0, 0.2);
+     padding: 0.9vh 1.4vh;
+}
+
+.fv_title {
+     flex: 1;
+     color: #afc2d0;
+     font-size: 1.5vh;
+     font-weight: 600;
+     letter-spacing: 0.1vw;
+     text-transform: uppercase;
+     text-shadow: 0 0.1vh 0 rgba(0, 0, 0, 0.7);
+}
+
+.fv_title i {
+     margin-right: 0.6vh;
+}
+
+.fv_close_btn {
+     background: transparent;
+     border: 0;
+     outline: 0;
+     color: #afc2d0;
+     font-size: 1.7vh;
+     cursor: pointer;
+     transition: 0.2s all ease;
+}
+
+.fv_close_btn:hover {
+     color: #fff;
+}
+
+.fv_tabs {
+     display: flex;
+     background: rgba(26, 27, 31, 0.95);
+}
+
+.fv_tab_btn {
+     flex: 1;
+     background: rgba(0, 0, 0, 0.3);
+     border: 0;
+     border-bottom: 0.3vh solid transparent;
+     outline: 0;
+     color: #afc2d0;
+     font-weight: 600;
+     font-size: 1.25vh;
+     text-transform: uppercase;
+     padding: 1vh 0;
+     cursor: pointer;
+     transition: 0.2s all ease;
+}
+
+.fv_tab_btn i {
+     margin-right: 0.5vh;
+}
+
+.fv_tab_btn:hover {
+     background: rgba(0, 0, 0, 0.45);
+     color: #fff;
+}
+
+.fv_tab_btn.active {
+     background: rgba(79, 108, 130, 0.9);
+     border-bottom-color: #a2c1d8;
+     color: #fff;
+}
+
+.fv_count {
+     display: inline-block;
+     min-width: 2.2vh;
+     margin-left: 0.6vh;
+     padding: 0 0.6vh;
+     border-radius: 1vh;
+     background: rgba(0, 0, 0, 0.35);
+     font-size: 1.05vh;
+}
+
+.fv_content {
+     flex: 1;
+     min-height: 0;
+     display: flex;
+     flex-direction: column;
+     background: rgba(38, 40, 47, 0.95);
+     color: #fff;
+     padding: 1.6vh 2vh;
+     overflow: hidden;
+}
+
+.fv_form {
+     display: flex;
+     flex-direction: column;
+     gap: 1.3vh;
+     overflow-y: auto;
+}
+
+.fv_field {
+     display: flex;
+     flex-direction: column;
+     gap: 0.5vh;
+     min-width: 0;
+}
+
+.fv_label {
+     margin: 0;
+     color: #afc2d0;
+     font-size: 1.1vh;
+     font-weight: 600;
+     text-transform: uppercase;
+     letter-spacing: 0.05vw;
+}
+
+.fv_input {
+     height: 3.4vh;
+     background: rgba(0, 0, 0, 0.35);
+     border: 0.1vh solid rgba(175, 194, 208, 0.2);
+     border-radius: 0.3vh;
+     outline: 0;
+     color: #fff;
+     font-size: 1.2vh;
+     padding: 0 1vh;
+}
+
+.fv_input:focus {
+     border-color: rgba(175, 194, 208, 0.6);
+}
+
+.fv_input:disabled {
+     opacity: 0.5;
+}
+
+.fv_input option {
+     background: #26282f;
+     color: #fff;
+}
+
+.fv_row {
+     display: flex;
+     gap: 0.8vh;
+     align-items: center;
+}
+
+.fv_search {
+     width: 24vh;
+}
+
+.fv_grow {
+     flex: 1;
+     min-width: 0;
+}
+
+.fv_grid3 {
+     display: grid;
+     grid-template-columns: repeat(3, 1fr);
+     gap: 1.2vh;
+}
+
+.fv_hint {
+     color: rgba(175, 194, 208, 0.7);
+     font-size: 1.05vh;
+}
+
+.fv_hint_warn {
+     color: #fec627;
+}
+
+.fv_summary {
+     background: rgba(0, 0, 0, 0.3);
+     border-left: 0.3vh solid #4f6c82;
+     padding: 0.9vh 1.2vh;
+     color: #afc2d0;
+}
+
+.fv_summary b {
+     color: #fff;
+}
+
+.fv_actions {
+     display: flex;
+     justify-content: flex-end;
+}
+
+.fv_btn {
+     background: rgba(0, 0, 0, 0.35);
+     border: 0.1vh solid rgba(175, 194, 208, 0.2);
+     border-radius: 0.3vh;
+     outline: 0;
+     color: #afc2d0;
+     font-weight: 600;
+     font-size: 1.15vh;
+     padding: 0.7vh 1.3vh;
+     cursor: pointer;
+     white-space: nowrap;
+     transition: 0.2s all ease;
+}
+
+.fv_btn:hover {
+     background: rgba(0, 0, 0, 0.5);
+     color: #fff;
+}
+
+.fv_btn:disabled {
+     opacity: 0.45;
+     cursor: default;
+}
+
+.fv_btn_confirm {
+     background: #4f826f;
+     border-color: rgba(0, 0, 0, 0.2);
+     color: #fff;
+     padding: 0.9vh 2.4vh;
+     text-transform: uppercase;
+}
+
+.fv_btn_confirm:hover {
+     background: #48926f;
+}
+
+.fv_btn_delete {
+     background: #824f4f;
+     border-color: rgba(0, 0, 0, 0.2);
+     color: #fff;
+}
+
+.fv_btn_delete:hover {
+     background: #924848;
+}
+
+.fv_list {
+     flex: 1;
+     min-height: 0;
+     display: flex;
+     flex-direction: column;
+     gap: 1vh;
+}
+
+.fv_filter .fv_input:first-child {
+     width: 30vh;
+}
+
+.fv_table_head,
+.fv_item {
+     display: flex;
+     align-items: center;
+     gap: 1vh;
+     padding: 0.7vh 1vh;
+}
+
+.fv_table_head {
+     background: rgba(0, 0, 0, 0.5);
+     border-bottom: 1px solid #000;
+     color: #afc2d0;
+     font-size: 1.05vh;
+     font-weight: 600;
+     text-transform: uppercase;
+}
+
+.fv_table {
+     flex: 1;
+     min-height: 0;
+     overflow-y: auto;
+}
+
+.fv_item {
+     background: rgba(0, 0, 0, 0.3);
+     border-style: dashed;
+     border-width: 0 0 0.1vh 0;
+     border-color: rgba(175, 194, 208, 0.1);
+}
+
+.fv_item:hover {
+     background: rgba(0, 0, 0, 0.4);
+}
+
+.fv_item.confirm {
+     background: rgba(130, 79, 79, 0.35);
+     border-color: rgba(189, 113, 113, 0.5);
+}
+
+.fv_c_id { width: 7vh; color: #afc2d0; }
+.fv_c_model { flex: 1.3; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fv_c_plate { width: 11vh; }
+.fv_c_garage { flex: 1.5; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fv_c_garage small { display: block; color: rgba(175, 194, 208, 0.7); font-size: 1vh; overflow: hidden; text-overflow: ellipsis; }
+.fv_c_state { width: 15vh; }
+.fv_c_action { width: 11vh; text-align: right; }
+
+.fv_state {
+     display: inline-block;
+     padding: 0.2vh 0.8vh;
+     border-radius: 0.3vh;
+     font-size: 1.05vh;
+     font-weight: 600;
+}
+
+.fv_state.in { background: rgba(79, 130, 111, 0.45); }
+.fv_state.out { background: rgba(185, 156, 44, 0.45); }
+.fv_state.towed { background: rgba(130, 79, 79, 0.45); }
+
+.fv_confirm_text {
+     flex: 1;
+     min-width: 0;
+}
+
+.fv_confirm_text i {
+     color: #fec627;
+     margin-right: 0.5vh;
+}
+
+.fv_confirm_actions {
+     display: flex;
+     gap: 0.6vh;
+}
+
+.fv_empty {
+     color: rgba(175, 194, 208, 0.7);
+     padding: 2vh;
+     text-align: center;
+}
+
+.fv_footer {
+     background: #4f6c82;
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     border-radius: 0 0 0.5vh 0.5vh;
+     color: #afc2d0;
+     font-size: 1.05vh;
+     padding: 0.7vh 1.4vh;
+}

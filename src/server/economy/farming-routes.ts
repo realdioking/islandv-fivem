@@ -1,43 +1,118 @@
-import { characters } from '../character/character';
+import { characters, type Character } from '../character/character';
+import { itemDef } from '../inventory/catalog';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { Vec3 } from '../core/player';
 import { every } from '../core/timers';
-import { addBlip, addMarker } from '../core/world-entities';
+import { addBlip } from '../core/world-entities';
 import { distance3 as dist } from '../../shared/math';
 import { STATE_FRACTIONS } from '../../shared/fractions';
 import type { Field, Processor, Seller } from './farming-types';
 
 /**
- * Phase 3 – Farming-Welt (Betreiberwunsch 12.12.2026, ROADMAP „Wirtschaft“):
- * - Sichtbare Punkte: Die Felder sind in der DB schon einzelne Punkte (z. B. 23 Orangenbäume à 5 m). Jeder legale
- *   Punkt bekommt einen Bodenmarker, sichtbar erst in der Nähe (MARKER_DRAW m).
- * - Legale Routen = Ketten Feld → (Verarbeiter →) Käufer (farming_sell). Je Route eine Farbe; Feldpunkte werden
- *   gebündelt (ein Blip je Gruppe statt je Punkt).
- * - Illegale Felder (ILLEGAL_FIELD_ITEMS): keine Marker/Blips; wer hineinläuft, bekommt einmal je Betreten
- *   „Du merkst hier etwas komisches.“ – Beamte im Dienst (SAPD, FIB, DOJ, Army) nicht.
- *   Hinweis: item_list hat kein Illegal-Kennzeichen, deshalb die feste Liste (Kokablätter, Ephedra).
+ * Phase 3 – Farming-Welt (Betreiberwünsche 12.12.2026, ROADMAP „Wirtschaft“):
+ * - Legale Routen = Ketten Feld → (Verarbeiter →) Käufer (farming_sell). Feldpunkte werden gebündelt (ein Blip je
+ *   Gruppe statt je Punkt). Jede Route bekommt die Blipfarbe ihres Produkts (FARM_PRODUCTS: Orangen orange, Wein
+ *   dunkelrot …), alle Farming-Blips in der Blip-Kategorie „farming“.
+ * - Illegales (Felder ILLEGAL_FIELD_ITEMS, Verarbeiter/Händler von ILLEGAL_GOODS, Gang-Verarbeiter fractionID 2)
+ *   bekommt nie einen Blip – auch nicht auf dem Testserver.
+ * - Feld-Gegenwart (tickFieldPresence): wer ein Feld betritt, bekommt einmal je Betreten einen Hinweis – legal
+ *   „Du siehst Orangen, die man sammeln kann.“, illegal „Du merkst hier etwas komisches.“ (nicht für Beamte im
+ *   Dienst: SAPD, FIB, DOJ, Army). Betreten/Verlassen wird an farming.ts gemeldet (Punkt-zu-Punkt-Farming).
+ *   Hinweis: item_list hat kein Illegal-Kennzeichen, deshalb die festen Listen.
  */
 const log = createLogger('farming-routes');
 
+/** Illegale Feld-Rohstoffe (Kokablätter, Ephedra) */
 export const ILLEGAL_FIELD_ITEMS: ReadonlySet<number> = new Set([59, 207]);
+/** Illegale Waren: Weed (nass/trocken), Kokablätter/-paste, Ephedra/Ephedrin/Speed */
+export const ILLEGAL_GOODS: ReadonlySet<number> = new Set([8, 9, 59, 60, 207, 208, 209]);
+/** farming_processor.fractionID 2 = nur Gangs (Bestand-Kommentar „2 = bad“) */
+const GANG_PROCESSOR = 2;
 export const ILLEGAL_NOTIFY_TEXT = 'Du merkst hier etwas komisches.';
-/** Feldpunkte gleichen Items in diesem Abstand bilden eine Gruppe (ein Blip) */
+/** Feldpunkte gleichen Items in diesem Abstand bilden eine Gruppe (ein Blip, ein Feld) */
 export const CLUSTER_RANGE = 150;
-/** Zusätzlicher Rand um illegale Feldpunkte für den Hinweis */
-const NOTIFY_MARGIN = 10;
-const MARKER_DRAW = 30;
-const NOTIFY_TICK_MS = 2000;
-/** GTA-Blipfarben je Route (Reihenfolge = Reihenfolge der Käufer) */
-const ROUTE_COLORS = [27, 17, 25, 3, 46, 8, 38, 5];
+/** Rand um die Feldpunkte: betreten ab Radius + ENTER_MARGIN, verlassen erst ab Radius + LEAVE_MARGIN (kein Flackern) */
+export const ENTER_MARGIN = 10;
+export const LEAVE_MARGIN = 20;
+const PRESENCE_TICK_MS = 1000;
 /** Blip-Symbole (Betreiberwunsch 12.12.2026): Feld 801, Verarbeiter 365, Verkäufer 478 */
 export const BLIP_FIELD = 801;
 export const BLIP_PROCESSOR = 365;
 export const BLIP_SELLER = 478;
 /** Feld-Blips, die näher als dieser Abstand beieinander liegen (auch verschiedene Felder), werden zu einem Blip */
 export const BLIP_MERGE_RANGE = 100;
-/** Farbe für Testserver-Blips von Punkten ohne legale Route (illegal, ohne Käufer) */
-const TEST_COLOR = 44;
+
+/**
+ * Produkt → GTA-Blipfarbe (Betreiberwunsch 12.12.2026: „jeder Job seine eigene, passende Farbe“) und Anzeigename
+ * für den Feld-Hinweis. Rohstoff und Produkte einer Kette haben dieselbe Farbe. Farb-IDs nach der GTA-Blipfarbliste.
+ */
+interface FarmProduct {
+  color: number;
+  /** Mehrzahl/Stoffname für „Du siehst …“ */
+  label?: string;
+  /** Relativpronomen zum Label (die/den/das) */
+  rel?: 'die' | 'den' | 'das';
+}
+const C = {
+  DARK_RED: 76,
+  ORANGE: 17,
+  BROWN: 56,
+  SILVER: 55,
+  GOLD: 46,
+  BEIGE: 36,
+  DARK_GRAY: 40,
+  LIGHT_GRAY: 39,
+  YELLOW: 5,
+  LIGHT_BROWN: 10,
+} as const;
+export const FARM_PRODUCTS: ReadonlyMap<number, FarmProduct> = new Map<number, FarmProduct>([
+  [41, { color: C.DARK_RED, label: 'Weintrauben', rel: 'die' }], // Weintraube
+  [42, { color: C.DARK_RED }], // Wein
+  [43, { color: C.ORANGE, label: 'Orangen', rel: 'die' }], // Orange
+  [44, { color: C.ORANGE }], // Orangensaft
+  [104, { color: C.BROWN, label: 'Dreck', rel: 'den' }], // Dreck
+  [45, { color: C.SILVER, label: 'Eisen-Nuggets', rel: 'die' }], // Eisen Nugget
+  [29, { color: C.SILVER }], // Eisen
+  [28, { color: C.SILVER }], // Stahl
+  [204, { color: C.GOLD }], // Golderz
+  [71, { color: C.GOLD }], // Goldbarren
+  [233, { color: C.GOLD }], // Schmuck
+  [50, { color: C.BEIGE, label: 'Sand', rel: 'den' }], // Sand
+  [31, { color: C.BEIGE }], // Glas
+  [51, { color: C.DARK_GRAY, label: 'Holzkohlepulver', rel: 'das' }], // Holzkohlepulver
+  [40, { color: C.DARK_GRAY }], // Schwarzpulver
+  [52, { color: C.DARK_GRAY, label: 'Öl', rel: 'das' }], // Öl
+  [30, { color: C.DARK_GRAY }], // Plastik
+  [54, { color: C.YELLOW, label: 'Aramidfasern', rel: 'die' }], // Aramid
+  [55, { color: C.YELLOW }], // Kevlar
+  [10, { color: C.YELLOW }], // Weste
+  [223, { color: C.LIGHT_GRAY, label: 'Steine', rel: 'die' }], // Stein
+  [224, { color: C.LIGHT_GRAY }], // Zement
+  [221, { color: C.LIGHT_BROWN, label: 'Holz', rel: 'das' }], // Holz
+  [222, { color: C.LIGHT_BROWN }], // Planken
+]);
+/** Farbe für Produkte ohne Eintrag in FARM_PRODUCTS (Weiß) */
+export const FALLBACK_COLOR = 0;
+
+/** Blipfarbe: erstes Item der Liste mit Eintrag (Rohstoff vor Produkt), sonst FALLBACK_COLOR */
+export function productColor(itemIds: readonly number[]): number {
+  for (const id of itemIds) {
+    const p = FARM_PRODUCTS.get(id);
+    if (p) return p.color;
+  }
+  return FALLBACK_COLOR;
+}
+
+/** Hinweistext beim Betreten eines legalen Feldes */
+export function legalFieldText(itemId: number, fallbackName: string): string {
+  const p = FARM_PRODUCTS.get(itemId);
+  if (p?.label && p.rel) return `Du siehst ${p.label}, ${p.rel} man sammeln kann.`;
+  return `Hier kannst du ${itemDef(itemId)?.name ?? fallbackName} sammeln.`;
+}
+
+export const isIllegalProcessor = (pr: Processor): boolean => ILLEGAL_GOODS.has(pr.itemId) || ILLEGAL_GOODS.has(pr.outItem) || pr.fractionId === GANG_PROCESSOR;
+export const isIllegalSeller = (se: Seller): boolean => ILLEGAL_GOODS.has(se.itemId);
 
 interface FieldBlip {
   pos: Vec3;
@@ -81,6 +156,8 @@ export interface FieldCluster {
   /** größte Entfernung eines Punktes (inkl. Radius) vom Mittelpunkt */
   radius: number;
   fields: Field[];
+  /** Feld eines illegalen Rohstoffs (kein Blip, eigener Hinweis) */
+  illegal: boolean;
 }
 export interface FarmRoute {
   color: number;
@@ -94,7 +171,7 @@ export function clusterFields(fields: Field[]): FieldCluster[] {
   for (const f of fields) {
     const c = out.find((x) => x.itemId === f.itemId && x.fields.some((o) => dist(o.pos, f.pos) <= CLUSTER_RANGE));
     if (c) c.fields.push(f);
-    else out.push({ itemId: f.itemId, name: f.name, center: f.pos, radius: 0, fields: [f] });
+    else out.push({ itemId: f.itemId, name: f.name, center: f.pos, radius: 0, fields: [f], illegal: ILLEGAL_FIELD_ITEMS.has(f.itemId) });
   }
   for (const c of out) {
     const k = c.fields.length;
@@ -104,34 +181,54 @@ export function clusterFields(fields: Field[]): FieldCluster[] {
   return out;
 }
 
-/** Legale Routen: Käufer ← Feld direkt oder Käufer ← Verarbeiter ← Feld */
+/** Legale Routen: Käufer ← Feld direkt oder Käufer ← Verarbeiter ← Feld; Farbe = Produktfarbe der Kette */
 export function legalRoutes(fields: Field[], processors: Processor[], sellers: Seller[]): FarmRoute[] {
   const clusters = clusterFields(fields.filter((f) => !ILLEGAL_FIELD_ITEMS.has(f.itemId)));
   const routes: FarmRoute[] = [];
-  let colors = 0;
   for (const seller of sellers) {
-    const procs = processors.filter((p) => p.outItem === seller.itemId);
+    if (isIllegalSeller(seller)) continue;
+    const procs = processors.filter((p) => p.outItem === seller.itemId && !isIllegalProcessor(p));
     const inputs = new Set([seller.itemId, ...procs.map((p) => p.itemId)]);
     const cl = clusters.filter((c) => inputs.has(c.itemId));
     if (!cl.length) continue;
-    // gleiche Kette mit zweitem Käufer (z. B. Dreck links/rechts): gleiche Farbe, nur Käufer ergänzen
-    const same = routes.find((r) => r.clusters.length === cl.length && r.clusters.every((c, i) => c === cl[i]));
-    const color = same ? same.color : ROUTE_COLORS[colors++ % ROUTE_COLORS.length]!;
+    const color = productColor([...cl.map((c) => c.itemId), ...procs.map((p) => p.outItem), seller.itemId]);
     routes.push({ color, seller, processors: procs, clusters: cl });
   }
   return routes;
 }
 
-let illegal: FieldCluster[] = [];
-/** Account → Index der illegalen Gruppe, in der der Spieler gerade steht */
-const insideIllegal = new Map<number, number>();
+/* ---------- Feld-Gegenwart ---------- */
 
-/** testServer: zusätzlich Blips für Punkte ohne legale Route (Bestand zeigte auf dem Testserver alle Punkte) */
-export function setupFarmingWorld(fields: Field[], processors: Processor[], sellers: Seller[], testServer = false): void {
-  for (const f of fields) {
-    if (ILLEGAL_FIELD_ITEMS.has(f.itemId)) continue;
-    addMarker(25, { x: f.pos.x, y: f.pos.y, z: f.pos.z - 0.95 }, Math.min(Math.max(f.distance, 1.5), 4), { r: 90, g: 200, b: 120, a: 110 }, MARKER_DRAW);
+export interface FieldPresenceListener {
+  enter(c: Character, area: FieldCluster): void;
+  leave(c: Character, area: FieldCluster): void;
+}
+let areas: FieldCluster[] = [];
+/** Account → Feld, in dem der Spieler gerade steht */
+const inside = new Map<number, FieldCluster>();
+const listeners: FieldPresenceListener[] = [];
+
+/** farming.ts meldet sich hier für Betreten/Verlassen an (Punkt-zu-Punkt-Farming) */
+export function onFieldPresence(l: FieldPresenceListener): void {
+  listeners.push(l);
+}
+/** Feld, in dem der Charakter laut letzter Prüfung steht */
+export const currentFieldArea = (c: Character): FieldCluster | undefined => inside.get(c.accountId);
+
+/** Felder (alle, legal und illegal) für die Gegenwartsprüfung setzen – ohne Blips */
+export function setFieldAreas(fields: Field[]): void {
+  for (const [accountId, area] of [...inside]) {
+    inside.delete(accountId);
+    const c = characters.get(accountId);
+    if (c) for (const l of listeners) l.leave(c, area);
   }
+  areas = clusterFields(fields);
+}
+
+const within = (pos: Vec3, a: FieldCluster, margin: number) => dist(pos, a.center) <= a.radius + margin && a.fields.some((f) => dist(pos, f.pos) <= f.distance + margin);
+
+/** Blips der legalen Routen. testServer: zusätzlich legale Punkte ohne Route (Bestand zeigte dort alle Punkte) – nie Illegales */
+export function setupFarmingWorld(fields: Field[], processors: Processor[], sellers: Seller[], testServer = false): void {
   const routes = legalRoutes(fields, processors, sellers);
   const shown = new Set<unknown>();
   const fieldBlips: { pos: Vec3; name: string; color: number }[] = [];
@@ -144,41 +241,50 @@ export function setupFarmingWorld(fields: Field[], processors: Processor[], sell
     for (const p of r.processors) {
       if (shown.has(p)) continue;
       shown.add(p);
-      addBlip(BLIP_PROCESSOR, p.pos, 0.8, r.color, p.name, 255, true);
+      addBlip(BLIP_PROCESSOR, p.pos, 0.8, r.color, p.name, 255, true, 'farming');
     }
     shown.add(r.seller);
-    addBlip(BLIP_SELLER, r.seller.pos, 0.8, r.color, r.seller.name, 255, true);
+    addBlip(BLIP_SELLER, r.seller.pos, 0.8, r.color, r.seller.name, 255, true, 'farming');
   }
   if (testServer) {
     const covered = new Set(routes.flatMap((r) => r.clusters.flatMap((c) => c.fields)));
-    for (const c of clusterFields(fields.filter((f) => !covered.has(f)))) fieldBlips.push({ pos: c.center, name: c.name, color: TEST_COLOR });
-    for (const p of processors) if (!shown.has(p)) addBlip(BLIP_PROCESSOR, p.pos, 0.8, TEST_COLOR, p.name, 255, true);
-    for (const se of sellers) if (!shown.has(se)) addBlip(BLIP_SELLER, se.pos, 0.8, TEST_COLOR, se.name, 255, true);
+    const rest = fields.filter((f) => !covered.has(f) && !ILLEGAL_FIELD_ITEMS.has(f.itemId));
+    for (const c of clusterFields(rest)) fieldBlips.push({ pos: c.center, name: c.name, color: productColor([c.itemId]) });
+    for (const p of processors) if (!shown.has(p) && !isIllegalProcessor(p)) addBlip(BLIP_PROCESSOR, p.pos, 0.8, productColor([p.itemId, p.outItem]), p.name, 255, true, 'farming');
+    for (const se of sellers) if (!shown.has(se) && !isIllegalSeller(se)) addBlip(BLIP_SELLER, se.pos, 0.8, productColor([se.itemId]), se.name, 255, true, 'farming');
   }
-  for (const b of mergeFieldBlips(fieldBlips)) addBlip(BLIP_FIELD, b.pos, 0.8, b.color, b.name, 255, true);
-  illegal = clusterFields(fields.filter((f) => ILLEGAL_FIELD_ITEMS.has(f.itemId)));
-  insideIllegal.clear();
-  log.info(`${routes.length} legale Farming-Routen, ${illegal.length} illegale Feldgruppen`);
+  for (const b of mergeFieldBlips(fieldBlips)) addBlip(BLIP_FIELD, b.pos, 0.8, b.color, b.name, 255, true, 'farming');
+  setFieldAreas(fields);
+  log.info(`${routes.length} legale Farming-Routen, ${areas.filter((a) => !a.illegal).length} legale / ${areas.filter((a) => a.illegal).length} illegale Felder`);
 }
 
-/** Hinweis beim Betreten eines illegalen Feldes (einmal je Betreten) */
-export function tickIllegalFields(): void {
+/** Betreten/Verlassen der Felder (jede Sekunde): Hinweis einmal je Betreten, Meldung an farming.ts */
+export function tickFieldPresence(): void {
+  const seen = new Set<number>();
   for (const c of characters.values()) {
     if (!c.loaded) continue;
-    const onDuty = c.duty && STATE_FRACTIONS.includes(c.fractionId);
+    seen.add(c.accountId);
     const pos = c.player.position;
-    const idx = illegal.findIndex((g) => dist(pos, g.center) <= g.radius + NOTIFY_MARGIN && g.fields.some((f) => dist(pos, f.pos) <= f.distance + NOTIFY_MARGIN));
-    const before = insideIllegal.get(c.accountId);
-    if (idx === -1) {
-      insideIllegal.delete(c.accountId);
-      continue;
+    const before = inside.get(c.accountId);
+    if (before && within(pos, before, LEAVE_MARGIN)) continue;
+    const now = areas.find((a) => within(pos, a, ENTER_MARGIN));
+    if (before && before !== now) {
+      inside.delete(c.accountId);
+      for (const l of listeners) l.leave(c, before);
     }
-    if (before === idx) continue;
-    insideIllegal.set(c.accountId, idx);
-    if (!onDuty) notify(c.player, 'yellow', 'Hmm …', ILLEGAL_NOTIFY_TEXT);
+    if (!now) continue;
+    inside.set(c.accountId, now);
+    if (now.illegal) {
+      if (!(c.duty && STATE_FRACTIONS.includes(c.fractionId))) notify(c.player, 'yellow', 'Hmm …', ILLEGAL_NOTIFY_TEXT);
+    } else {
+      notify(c.player, 'blue', 'Farming', legalFieldText(now.itemId, now.name));
+    }
+    for (const l of listeners) l.enter(c, now);
   }
+  // abgemeldete Charaktere austragen (kein Speicherleck)
+  for (const accountId of [...inside.keys()]) if (!seen.has(accountId)) inside.delete(accountId);
 }
 
 export function registerFarmingWorld(): void {
-  every('farmingIllegalNotify', NOTIFY_TICK_MS, tickIllegalFields);
+  every('farmingFieldPresence', PRESENCE_TICK_MS, tickFieldPresence);
 }

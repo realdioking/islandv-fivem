@@ -75,7 +75,7 @@ export function initLaptop(): void {
     ['setParagraph', 'setSubMenu', 'setSubMenu'],
   ];
   for (const [pr, comp] of ZONE_PREFIXES) {
-    for (const a of ['searchPlayer', 'extra_detailActive', 'saveDetails', 'removeCrime', 'removeLicense', 'issueLicense', 'extendLicenseBan', 'extra_createcaseActive', 'requestParagraph', 'giveCrime', 'requestVehicleData']) {
+    for (const a of ['searchPlayer', 'extra_detailActive', 'saveDetails', 'removeCrime', 'removeLicense', 'issueLicense', 'extendLicenseBan', 'banLicense', 'liftLicenseBan', 'extra_createcaseActive', 'requestParagraph', 'giveCrime', 'requestVehicleData']) {
       forward(`laptop_${pr}_${a}`);
     }
     for (const [ev, method, fallback] of AKTE_ANSWERS) {

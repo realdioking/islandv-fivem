@@ -103,7 +103,7 @@ export async function loadTuning(q: Queryable): Promise<void> {
     positions: locs.filter((l) => Number(l.tuningStoreID) === Number(r.id)).map((l) => ({ x: Number(l.x), y: Number(l.y), z: Number(l.z) })),
   }));
   setTuningData(cats, list);
-  for (const s of list) addBlip(446, s, 1.0, 4, 'Tuning', 255, true);
+  for (const s of list) addBlip(446, s, 1.0, 4, 'Tuning', 255, true, 'tuning');
   plates.clear();
   for (const r of await q.query("SELECT `numberPlate` FROM `character_vehicles` WHERE `numberPlate` <> ''")) plates.add(String(r.numberPlate).toLowerCase());
   log.info(`Tuning geladen: ${cats.length} Kategorien, ${list.length} Werkstätten, ${plates.size} Kennzeichen`);

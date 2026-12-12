@@ -129,7 +129,7 @@ export async function loadFuel(q: Queryable, spawn = true): Promise<void> {
       sellable: Boolean(n(r.sellable)),
       pumps: pumps.filter((p) => n(p.fuelstationID) === id).map((p) => ({ x: n(p.x), y: n(p.y), z: n(p.z), type: n(p.type) })),
     });
-    if (spawn) addBlip(361, { x: n(r.x), y: n(r.y), z: n(r.z) }, 1.0, 44, 'Tankstelle', 255, true);
+    if (spawn) addBlip(361, { x: n(r.x), y: n(r.y), z: n(r.z) }, 1.0, 44, 'Tankstelle', 255, true, 'fuel');
   }
   const oil: OilPump[] = (await q.query('SELECT * FROM `oilstation`')).map((r) => ({
     id: n(r.id),
@@ -140,7 +140,7 @@ export async function loadFuel(q: Queryable, spawn = true): Promise<void> {
     price: n(r.price),
     ownerBusinessId: n(r.ownerBusinessID),
   }));
-  if (spawn && loadConfig().testServer) for (const o of oil) addBlip(415, pos(o), 1.0, 3, 'Ölpumpe', 255, true);
+  if (spawn && loadConfig().testServer) for (const o of oil) addBlip(415, pos(o), 1.0, 3, 'Ölpumpe', 255, true, 'farming');
   setFuel(list, oil);
   log.info(`Tankstellen (${stations.size}), Zapfsäulen (${pumps.length}), Ölpumpen (${oilPumps.size}) geladen`);
 }

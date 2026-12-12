@@ -285,3 +285,15 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] ESC-Menü öffnen: HUD, Island, Benachrichtigungen und offene Fenster unsichtbar; nach dem Schließen wieder da
 - [ ] Im ESC-Menü mit Pfeiltasten blättern: Funk ändert sich nicht, keine anderen IslandV-Tasten (F2, J, N …) wirken
 - [ ] Funk-PTT halten, ESC öffnen, loslassen: Funk endet
+
+## Farming, Blips, Notruf, Admin, Akte, HUD (12.12.2026)
+- [ ] Legales Feld betreten: Hinweis „Du siehst …“, Sammelpunkt erscheint; E sammelt, nächster Punkt erscheint; Feld verlassen → Punkt weg
+- [ ] Zu schnell zum Punkt (Teleport): „Nicht so schnell!“; volles Inventar: keine Ernte
+- [ ] Dreck sammeln: kein Skill-Fortschritt
+- [ ] Karte: Farming-Blips in Produktfarbe (Orange orange, Wein dunkelrot …); keine Blips für illegale Felder/Verarbeiter/Händler
+- [ ] Handy → Einstellungen → Blips: Kategorie aus/an wirkt sofort und bleibt nach Neuverbinden
+- [ ] Notruf mit Nummer: Telefon-Knopf in LSPD/FIB/LSMC/Army/Gov/Special ruft an; ohne Nummer kein Knopf
+- [ ] Admin-Panel: Zeitbann mit Dauer und Grund (ab Rang 4), Spieler wird gekickt, Login danach gesperrt
+- [ ] /fraktionsfahrzeuge: Setzen (Fahrzeuge erscheinen in der Fraktionsgarage), Übersicht, Löschen mit Bestätigung (auch ausgeparktes Fahrzeug verschwindet)
+- [ ] Akte: Entziehen → „Nicht vorhanden“ + „Sperre verhängen“; gesperrt → „Sperre aufheben“ nur ab Rang 10; gesperrte Lizenz kann nicht ausgestellt werden
+- [ ] HUD oben rechts (Design Neu): Geld, Funk, Sprachreichweite, Datum/Uhrzeit, Essen/Trinken/Training mit Balken; Design Alt unverändert

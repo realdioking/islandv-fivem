@@ -2,6 +2,19 @@
  * Netzwerkformat für weltweite Blips und Marker (Ersatz für NAPI.Blip.CreateBlip / NAPI.Marker.CreateMarker,
  * die in RAGE serverseitig für alle Spieler existierten). Der Server führt die Liste, die Clients zeichnen.
  */
+/** Blip-Kategorien (Handy → Einstellungen → Blips, Betreiberwunsch 12.12.2026) */
+export const BLIP_CATEGORIES = {
+  farming: 'Farming & Jobs',
+  shops: 'Läden',
+  fuel: 'Tankstellen',
+  garages: 'Garagen',
+  dealers: 'Autohäuser',
+  tuning: 'Tuning',
+  style: 'Kleidung, Friseur & Tattoo',
+  other: 'Sonstiges',
+} as const;
+export type BlipCategory = keyof typeof BLIP_CATEGORIES;
+
 export interface WorldBlip {
   id: number;
   kind: 'blip';
@@ -14,6 +27,8 @@ export interface WorldBlip {
   name: string;
   alpha: number;
   shortRange: boolean;
+  /** Kategorie für die Blip-Einstellungen im Handy (Spieler blendet Kategorien aus) */
+  category: BlipCategory;
 }
 
 export interface WorldMarker {

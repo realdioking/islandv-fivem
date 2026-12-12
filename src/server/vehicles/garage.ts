@@ -122,7 +122,7 @@ export async function loadGarages(q: Queryable): Promise<void> {
   setGarages(list);
   for (const g of list) {
     createWorldPed(GetHashKey(g.ped), g, g.r);
-    if (!g.fractionGarage && !g.invisible) addBlip(524, g, 1.0, 37, 'Öffentliche Garage', 255, true);
+    if (!g.fractionGarage && !g.invisible) addBlip(524, g, 1.0, 37, 'Öffentliche Garage', 255, true, 'garages');
   }
   log.info(`Garagen geladen (${list.length}), Stellplätze (${spawnRows.length})`);
 }

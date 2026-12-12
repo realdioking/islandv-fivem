@@ -1,0 +1,98 @@
+/* HUD oben rechts – Design „Neu“ nach Betreibervorlage (12.12.2026). Nur .hud_n, Design „Alt“ bleibt unverändert. */
+.hud_n {
+    top: 1.8vh;
+    right: 1.8vh;
+    gap: 0.9vh;
+    font-family: inherit;
+}
+.hud_n .hn_money {
+    display: flex;
+    align-items: center;
+    gap: 1.1vh;
+    min-width: 19.5vh;
+    padding: 0.7vh 1.4vh 0.7vh 0.7vh;
+    border-radius: 0.8vh;
+    background: rgba(18, 20, 26, 0.72);
+    box-shadow: 0 0.4vh 1.4vh rgba(0, 0, 0, 0.35);
+}
+.hud_n .hn_money_icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.2vh;
+    height: 3.2vh;
+    border-radius: 0.6vh;
+    background: #2f9e44;
+    color: #fff;
+    font-size: 1.6vh;
+}
+.hud_n .hn_money_amount {
+    color: #fff;
+    font-size: 1.7vh;
+    font-weight: 700;
+    letter-spacing: 0.02vh;
+    text-shadow: 0 0.1vh 0.3vh rgba(0, 0, 0, 0.5);
+}
+.hud_n .hn_row {
+    display: flex;
+    align-items: center;
+    gap: 0.8vh;
+}
+.hud_n .hn_tile {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.6vh;
+    height: 3.6vh;
+    border-radius: 0.6vh;
+    background: rgba(18, 20, 26, 0.72);
+    color: #fff;
+    font-size: 1.6vh;
+    overflow: hidden;
+}
+.hud_n .hn_tile_l {
+    width: 4.2vh;
+    height: 4.2vh;
+    font-size: 1.9vh;
+}
+.hud_n .hn_bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 0.35vh;
+    background: #4f8cff;
+    transition: width 0.4s ease, background-color 0.4s ease;
+}
+.hud_n .hn_bar_blue {
+    background: #4f8cff;
+}
+.hud_n .hn_time {
+    display: flex;
+    align-items: center;
+    gap: 0.8vh;
+    height: 3.6vh;
+    padding: 0 1.1vh;
+    border-radius: 0.6vh;
+    background: rgba(18, 20, 26, 0.72);
+    color: #fff;
+}
+.hud_n .hn_time > i {
+    font-size: 1.6vh;
+}
+.hud_n .hn_date {
+    font-size: 1.15vh;
+    font-weight: 700;
+    line-height: 1.2;
+}
+.hud_n .hn_clock {
+    font-size: 1vh;
+    color: rgba(255, 255, 255, 0.65);
+    line-height: 1.2;
+}
+.hud_n .hn_col {
+    display: flex;
+    flex-direction: column;
+    gap: 1vh;
+    margin-top: 1vh;
+}

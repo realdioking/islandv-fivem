@@ -28,6 +28,20 @@
                 </div>
             </div>
 
+            <!-- Blips: Kategorien auf der Karte ein-/ausblenden (12.12.2026, lokal gespeichert) -->
+            <div class="d-flex flex-column sp_phone_sub_line_b">
+                <div class="sp_phone_sub_line flex-fill mb-1">Blips auf der Karte</div>
+                <div v-for="b in blipSettings" :key="b.key" class="d-flex flex-row sp_blip_row">
+                    <div class="sp_phone_sub_line flex-fill">{{ b.label }}</div>
+                    <div class="sp_phone_sub_line_ar">
+                        <label class="sp_switch">
+                            <input type="checkbox" :checked="b.shown" @change="setBlip(b.key, $event.target.checked)">
+                            <span class="sp_slider round"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
             <!-- Hintergrundbild / Wallpaper -->
             <div class="d-flex flex-column sp_phone_sub_line_b">
                 <div class="sp_phone_sub_line flex-fill mb-1">Hintergrundbild</div>
@@ -64,6 +78,7 @@ export default Windows.register({
             // 0 = Standard des Designs (Vorschau per CSS), danach die Bilder (Bestand: falsche Dateinamen, ohne Wirkung)
             wallpapers: WALLPAPERS,
             themeOptions: [['default', 'Standard'], ['new', 'Neu'], ['old', 'Alt']],
+            blipSettings: [],
         }
     },
     methods: {
@@ -78,6 +93,12 @@ export default Windows.register({
         setTheme(pref) {
             mp.trigger('ui_setThemePreference', pref)
         },
+        setBlip(key, shown) {
+            mp.trigger('blips_setHidden', key, !shown)
+        },
+        setBlipSettings(list) {
+            this.blipSettings = Array.isArray(list) ? list : []
+        },
         setSettings(flightMode, wallpaperId) {
             this.check = flightMode
             this.wallpaperId = wallpaperId
@@ -85,6 +106,7 @@ export default Windows.register({
     },
     mounted() {
         mp.trigger('smartphone_requestSettings')
+        mp.trigger('blips_requestSettings')
     },
 })
 </script>
@@ -113,6 +135,7 @@ export default Windows.register({
     border-color: #00f; /* markiert das aktuell ausgewählte Wallpaper */
 }
 .sp_theme_choice { gap: 4px; }
+.sp_blip_row { padding: 2px 0; }
 .sp_theme_btn { flex: 1; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.06); color: #e8eaed; border-radius: 8px; padding: 4px 0; font-size: 12px; }
 .sp_theme_btn.selected { background: #1a73e8; border-color: #1a73e8; }
 </style>

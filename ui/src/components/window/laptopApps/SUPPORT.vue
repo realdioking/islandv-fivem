@@ -217,6 +217,12 @@
                                     <button v-if="can('moneyGive')" class="support_emergency_btn_green" @click="act('moneyGive', { kind: form.kind, amount: form.amount, reason: form.moneyReason })">Geben</button>
                                     <button v-if="can('moneyTake')" class="support_emergency_btn_red" @click="act('moneyTake', { kind: form.kind, amount: form.amount, reason: form.moneyReason })">Nehmen</button>
                                 </div>
+                                <div v-if="can('tban')" class="sp_form">
+                                    <label>Zeitbann</label>
+                                    <select v-model="form.tbanHours"><option v-for="o in tbanPresets" :key="o[0]" :value="o[0]">{{ o[1] }}</option></select>
+                                    <input v-model="form.tbanReason" class="sp_wide" placeholder="Grund (Pflicht)">
+                                    <button class="support_emergency_btn_red" @click="act('tban', { hours: form.tbanHours, reason: form.tbanReason })">Zeitbann</button>
+                                </div>
                                 <div v-if="can('warn')" class="sp_form">
                                     <label>Verwarnen</label>
                                     <input v-model="form.warnReason" class="sp_wide" placeholder="Grund">
@@ -377,7 +383,9 @@
                 kickReason: '',
                 banReason: '',
                 detail: null,
-                form: { x: '', y: '', z: '', minutes: '', jailReason: '', count: '', cpReason: '', kind: 'hand', amount: '', moneyReason: '', warnReason: '', acNote: '' },
+                form: { x: '', y: '', z: '', minutes: '', jailReason: '', count: '', cpReason: '', kind: 'hand', amount: '', moneyReason: '', warnReason: '', acNote: '', tbanHours: 24, tbanReason: '' },
+                // Zeitbann-Dauern (Stunden, Server prüft 1–8760)
+                tbanPresets: [[1, '1 Stunde'], [6, '6 Stunden'], [12, '12 Stunden'], [24, '1 Tag'], [48, '2 Tage'], [72, '3 Tage'], [168, '1 Woche'], [336, '2 Wochen'], [720, '30 Tage'], [2160, '90 Tage'], [8760, '1 Jahr']],
                 acSettings: { canEdit: false, settings: [] },
                 acEdit: {},
                 acConfirm: '',

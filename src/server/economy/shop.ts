@@ -71,7 +71,7 @@ export function fracFightAllowed(s: Shop, now = new Date()): boolean {
 export function setShopBlipColor(s: Shop, color: number): void {
   if (s.blipId === undefined || s.blipId < 0) return;
   removeWorldItem(s.blipId);
-  s.blipId = addBlip(s.blipSprite ?? 52, s, 1.0, color, s.name, 255, true);
+  s.blipId = addBlip(s.blipSprite ?? 52, s, 1.0, color, s.name, 255, true, 'shops');
 }
 
 /** ShopHandler.setBlipColor-Teil: lastFight = heute */
@@ -136,7 +136,7 @@ export async function loadShops(q: Queryable): Promise<void> {
     list.push(s);
     if (!Number(r.invisible)) {
       const color = !isGunstore && fracColor.has(s.owningFrac) ? fracColor.get(s.owningFrac)! : Number(r.blipColor);
-      s.blipId = addBlip(Number(r.blip), s, 1.0, color, s.name, 255, true);
+      s.blipId = addBlip(Number(r.blip), s, 1.0, color, s.name, 255, true, 'shops');
     }
     const ped = String(r.ped ?? '').trim();
     if (ped !== '') createWorldPed(GetHashKey(ped), s, s.r);

@@ -67,16 +67,22 @@
                 <div class="d-flex flex-row akte_details_sub" v-for="license in detailPlayer.license"
                     v-bind:key="license.id">
                     <div class="akte_detail_left flex-fill">{{ license.name }}</div>
-                    <div class="akte_detail_right">
-                        <span v-if="license.licenseSperre" style="color: red;">
-                            Sperre: {{ license.licenseSperre }}
-                            <button class="akte_crime_add_btn" v-on:click="extendLicenseBan(license)" style="margin-left: 10px;">Verlängern</button>
-                        </span>
-                        <span v-else-if="license.hasLicense" class="akte_detail_yes">
-                            <button class="akte_crime_add_btn" v-on:click="removeLicense(license)">Entfernen</button>Vorhanden
-                        </span>
-                        <span v-else-if="license.issuable"><button class="akte_crime_add_btn" v-on:click="issueLicense(license)">Ausstellen</button></span>
-                        <span v-else class="akte_detail_no">Nicht vorhanden</span>
+                    <div class="akte_detail_right akte_license_cell">
+                        <!-- Gesperrt: Status, Verlängern (wie Entziehen, Rang 3+), Aufheben nur Rang 10+ (Server prüft erneut) -->
+                        <template v-if="license.licenseSperre">
+                            <span class="akte_license_banned">Gesperrt bis {{ license.licenseSperre }}</span>
+                            <button v-if="canBanLicense" class="akte_crime_add_btn akte_license_btn" v-on:click="extendLicenseBan(license)">Verlängern</button>
+                            <button v-if="canLiftLicenseBan" class="akte_emergency_btn_green akte_license_btn" v-on:click="liftLicenseBan(license)">Sperre aufheben</button>
+                        </template>
+                        <template v-else-if="license.hasLicense">
+                            <span class="akte_detail_yes">Vorhanden</span>
+                            <button v-if="canBanLicense && isManageableLicense(license)" class="akte_crime_add_btn akte_license_btn" v-on:click="removeLicense(license)">Entziehen</button>
+                        </template>
+                        <template v-else>
+                            <span class="akte_detail_no">Nicht vorhanden</span>
+                            <button v-if="license.issuable" class="akte_emergency_btn_green akte_license_btn" v-on:click="issueLicense(license)">Ausstellen</button>
+                            <button v-if="canBanLicense && isManageableLicense(license)" class="akte_crime_add_btn akte_license_btn" v-on:click="banLicense(license)">Sperre verhängen</button>
+                        </template>
                     </div>
                 </div>
 
@@ -207,6 +213,15 @@ export default {
             }
         }
     },
+    computed: {
+        // Knopf-Sichtbarkeit aus der Detailansicht des Servers (je Betrachter); jede Aktion prüft der Server erneut
+        canBanLicense() {
+            return this.detailPlayer.canBanLicense === true || this.isBrowserMode();
+        },
+        canLiftLicenseBan() {
+            return this.detailPlayer.canLiftLicenseBan === true || this.isBrowserMode();
+        }
+    },
     watch: {
         activeTab: {
             handler(tab) {
@@ -258,22 +273,37 @@ export default {
                 }
             }
         },
-        removeLicense(license) {
-            this.$emit('remove-license', this.detailPlayer.id, license.id);
-            // UI sofort aktualisieren: Lizenz als entzogen + Sperre anzeigen (Backend setzt 4h Sperre)
+        // Lizenz-IDs 0–7 (Führerscheine, Waffenschein, Beförderung) sind entzieh-/sperrbar; 8 = Erste-Hilfe-Kurs nicht
+        isManageableLicense(license) {
+            return Number.isInteger(license.id) && license.id >= 0 && license.id <= 7;
+        },
+        // Nur Browser-Vorschau (kein Server): Lizenzzeile lokal ändern
+        previewLicense(license, changes) {
             const entry = this.detailPlayer.license && this.detailPlayer.license.find(l => l.id === license.id);
-            if (entry) {
-                entry.hasLicense = false;
-                // Lizenz-Sperre: Backend setzt 4h Sperre – Anzeige sofort aktualisieren
-                const in4h = new Date(Date.now() + 4 * 60 * 60 * 1000);
-                entry.licenseSperre = in4h.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-            }
+            if (entry) Object.assign(entry, changes);
+        },
+        // Entziehen: Anzeige kommt nach Serverbestätigung (neue Detailansicht) → „Nicht vorhanden“ + „Sperre verhängen“
+        removeLicense(license) {
+            if (this.isBrowserMode()) return this.previewLicense(license, { hasLicense: false });
+            this.$emit('remove-license', this.detailPlayer.id, license.id);
         },
         issueLicense(license) {
             this.$emit('issue-license', this.detailPlayer.id, license.id);
         },
         extendLicenseBan(license) {
             this.$emit('extend-license-ban', this.detailPlayer.id, license.id);
+        },
+        // Sperre verhängen / aufheben: direkt an laptop_<prefix>_… (Server antwortet mit neuer Detailansicht)
+        banLicense(license) {
+            if (this.isBrowserMode()) {
+                const until = new Date(Date.now() + 4 * 60 * 60 * 1000);
+                return this.previewLicense(license, { licenseSperre: until.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '') });
+            }
+            mp.trigger('laptop_' + this.eventPrefix + '_banLicense', this.detailPlayer.id, license.id);
+        },
+        liftLicenseBan(license) {
+            if (this.isBrowserMode()) return this.previewLicense(license, { licenseSperre: null });
+            mp.trigger('laptop_' + this.eventPrefix + '_liftLicenseBan', this.detailPlayer.id, license.id);
         },
         submenu(id) {
             this.crimeSubmenuID = id;
@@ -353,3 +383,26 @@ export default {
 <style scoped src="../../../style/laptop_akte.css"></style>
 <style scoped src="../../../style/theme/gen/laptop_akte.css"></style>
 <style scoped src="../../../style/scrollbar_laptop.css"></style>
+<style scoped>
+/* Lizenzzeile: Status und Knöpfe nebeneinander (Alt und Neu; Farben aus akte_crime_add_btn = rot, akte_emergency_btn_green = grün) */
+.akte_license_cell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.6vh;
+}
+.akte_license_btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 1.5vh;
+    min-height: 2.2vh;
+    margin: 0;
+}
+.akte_license_banned {
+    color: red;
+}
+body.theme-new .akte_license_banned {
+    color: var(--iv-danger-light);
+}
+</style>

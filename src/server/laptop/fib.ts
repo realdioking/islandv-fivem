@@ -395,6 +395,8 @@ export function registerLaptopFib(): void {
   onClient('laptop_fib_removeLicense', [ID, arg.int()] as const, (p, id, l) => akte.removeLicense(p, id, l, 'fib'));
   onClient('laptop_fib_issueLicense', [ID, arg.int()] as const, (p, id, l) => akte.issueLicenseAndRefresh(p, id, l, 'fib'));
   onClient('laptop_fib_extendLicenseBan', [ID, arg.int()] as const, (p, id, l) => akte.extendLicenseBan(p, id, l, 'fib'));
+  onClient('laptop_fib_banLicense', [ID, arg.int()] as const, (p, id, l) => akte.banLicenseAndRefresh(p, id, l, 'fib'));
+  onClient('laptop_fib_liftLicenseBan', [ID, arg.int()] as const, (p, id, l) => akte.liftLicenseBanAndRefresh(p, id, l, 'fib'));
   onClient('laptop_fib_requestVehicleData', [arg.optional(arg.str(64), '')] as const, (p, v) => searchVehicle(p, v, 'fib'));
 
   // Rundmeldungen (zentral)

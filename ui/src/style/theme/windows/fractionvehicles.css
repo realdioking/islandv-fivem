@@ -1,0 +1,128 @@
+/*
+ * Design „Neu“ für das Fraktionsfahrzeug-Panel (Handdatei zu style/fractionvehicles.css, nur body.theme-new).
+ * Karte wie die übrigen neuen Fenster: dunkle Fläche, Akzent-Kopfzeile, Reiter mit Akzent-Unterstrich.
+ */
+body.theme-new .fv_bg {
+  border-radius: var(--iv-radius-l);
+  box-shadow: var(--iv-shadow);
+  font-family: var(--iv-font);
+  overflow: hidden;
+  animation: fv_in 0.25s ease-out;
+}
+@keyframes fv_in {
+  from { opacity: 0; transform: translateY(1.5vh); }
+  to { opacity: 1; transform: none; }
+}
+body.theme-new .fv_top {
+  background: var(--iv-surface-2);
+  background-image: none;
+  border: 1px solid var(--iv-border);
+  border-bottom: 0.25vh solid var(--iv-accent);
+  border-radius: var(--iv-radius-l) var(--iv-radius-l) 0 0;
+}
+body.theme-new .fv_title { color: var(--iv-text); text-shadow: none; letter-spacing: 0.05vh; text-transform: none; }
+body.theme-new .fv_title i { color: var(--iv-accent); }
+body.theme-new .fv_close_btn { color: var(--iv-muted); }
+body.theme-new .fv_close_btn:hover { color: #fff; }
+body.theme-new .fv_tabs {
+  background: var(--iv-surface);
+  border-left: 1px solid var(--iv-border);
+  border-right: 1px solid var(--iv-border);
+  gap: 0.6vh;
+  padding: 0.8vh 1.4vh 0;
+}
+body.theme-new .fv_tab_btn {
+  background: transparent;
+  color: var(--iv-muted);
+  text-transform: none;
+  border-radius: var(--iv-radius-s) var(--iv-radius-s) 0 0;
+  border-bottom: 0.25vh solid transparent;
+}
+body.theme-new .fv_tab_btn:hover { background: rgba(var(--iv-accent-rgb), 0.08); color: var(--iv-text); }
+body.theme-new .fv_tab_btn.active {
+  background: rgba(var(--iv-accent-rgb), 0.14);
+  border: 0;
+  border-bottom: 0.25vh solid var(--iv-accent);
+  color: #fff;
+}
+body.theme-new .fv_count { background: rgba(var(--iv-accent-rgb), 0.25); color: var(--iv-accent-light); }
+body.theme-new .fv_content {
+  background: var(--iv-bg);
+  backdrop-filter: var(--iv-blur);
+  border: 1px solid var(--iv-border);
+  border-top: 1px solid var(--iv-border);
+  color: var(--iv-text);
+}
+body.theme-new .fv_label { color: var(--iv-muted); text-transform: none; letter-spacing: 0.03vh; }
+body.theme-new .fv_input {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-s);
+  color: var(--iv-text);
+  transition: border-color 0.15s ease;
+}
+body.theme-new .fv_input:focus { border-color: rgba(var(--iv-accent-rgb), 0.75); }
+body.theme-new .fv_input option { background: #1a1d24; }
+body.theme-new .fv_hint { color: var(--iv-muted); }
+body.theme-new .fv_hint_warn { color: var(--iv-warn-light); }
+body.theme-new .fv_summary {
+  background: var(--iv-accent-soft);
+  border-left: 0.3vh solid var(--iv-accent);
+  border-radius: var(--iv-radius-s);
+  color: var(--iv-text);
+}
+body.theme-new .fv_btn {
+  background: rgba(255, 255, 255, 0.06);
+  background-image: none;
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-s);
+  color: var(--iv-text);
+}
+body.theme-new .fv_btn:hover { background: var(--iv-surface-3); color: #fff; }
+body.theme-new .fv_btn_confirm {
+  background: var(--iv-confirm);
+  border: 0;
+  color: #fff;
+  text-transform: none;
+}
+body.theme-new .fv_btn_confirm:hover { background: var(--iv-confirm-hover); }
+body.theme-new .fv_btn_delete {
+  background: var(--iv-danger-soft);
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+}
+body.theme-new .fv_btn_delete:hover { background: rgba(var(--iv-danger-rgb), 0.3); color: #fff; }
+body.theme-new .fv_table_head {
+  background: var(--iv-surface-2);
+  border: 0;
+  border-radius: var(--iv-radius-s);
+  color: var(--iv-muted);
+}
+body.theme-new .fv_item {
+  background: transparent;
+  border-style: solid;
+  border-color: var(--iv-border);
+  transition: background 0.12s ease;
+}
+body.theme-new .fv_item:hover { background: rgba(var(--iv-accent-rgb), 0.06); }
+body.theme-new .fv_item.confirm {
+  background: var(--iv-danger-soft);
+  border-color: rgba(var(--iv-danger-rgb), 0.4);
+  border-radius: var(--iv-radius-s);
+}
+body.theme-new .fv_c_id,
+body.theme-new .fv_c_garage small { color: var(--iv-muted); }
+body.theme-new .fv_state { border-radius: var(--iv-radius-s); }
+body.theme-new .fv_state.in { background: var(--iv-success-soft); color: var(--iv-success-light); }
+body.theme-new .fv_state.out { background: var(--iv-warn-soft); color: var(--iv-warn-light); }
+body.theme-new .fv_state.towed { background: var(--iv-danger-soft); color: var(--iv-danger-light); }
+body.theme-new .fv_confirm_text i { color: var(--iv-warn); }
+body.theme-new .fv_empty { color: var(--iv-muted); }
+body.theme-new .fv_footer {
+  background: var(--iv-surface-2);
+  background-image: none;
+  border: 1px solid var(--iv-border);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 0 0 var(--iv-radius-l) var(--iv-radius-l);
+  color: var(--iv-muted);
+}

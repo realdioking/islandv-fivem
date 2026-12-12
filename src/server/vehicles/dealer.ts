@@ -182,7 +182,7 @@ export async function loadDealers(q: Queryable): Promise<void> {
   const test = loadConfig().testServer;
   for (const d of list) {
     createWorldPed(GetHashKey(d.ped), d, d.r);
-    if (test) addBlip(524, d, 1.0, 33, d.name, 255, true);
+    if (test) addBlip(524, d, 1.0, 33, d.name, 255, true, 'dealers');
     try {
       if (!d.ignoreReroll && !(Date.now() < d.nextRotate.getTime())) await rotate(q, d);
       await loadOffers(q, d);

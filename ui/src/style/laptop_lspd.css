@@ -811,3 +811,11 @@
 .lspd_modal_buttons button { padding: 0.6vh 1.2vh; font-size: 1.2vh; border-radius: 0.3vh; border: 0; cursor: pointer; }
 .lspd_modal_btn_cancel { background: rgba(100, 100, 100, 0.6); color: #ccc; }
 .lspd_modal_btn_cancel:hover { background: rgba(120, 120, 120, 0.7); }
+/* Notruf: Anrufer direkt anrufen (12.12.2026) */
+.lspd_emergency_btn_call {
+    display: inline-flex;
+    margin-left: 0.6vh;
+    height: 2.2vh;
+    vertical-align: middle;
+    cursor: pointer;
+}

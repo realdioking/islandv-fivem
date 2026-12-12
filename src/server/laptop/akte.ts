@@ -36,7 +36,8 @@ const createFineEmail = (
  * - Zusätzlich Dienstprüfung (die Apps sind nur im Dienst sichtbar, Laptop.getData; der Server prüfte es nicht).
  * - Akten liegen im Port nur in `character_crime` (kein Speicher-Abbild); online und offline lesen daher dieselbe Tabelle.
  * - Preise aus crime_paragraph werden exakt (double) geführt; der Bestand las sie mit GetInt32 (gerundet).
- * - RemoveLicense (online) aktualisiert jetzt auch die Sperre im Speicher (Bestand: nur DB → Akte zeigte keine Sperre).
+ * - RemoveLicense setzt keine Sperre mehr (Betreiberwunsch 12.12.2026); Sperren werden ausdrücklich verhängt
+ *   (banLicense, Rang ≥ 3) und ab Rang 10 aufgehoben (liftLicenseBan). Alle Lizenzaktionen stehen in log_license_ban.
  * - GiveCrime nimmt die Kategorie des Paragraphen aus der Datenbank, nicht vom Client.
  */
 const log = createLogger('laptop-akte');
@@ -205,6 +206,10 @@ export interface PlayerDetailData {
   fingerprint: string | null;
   crime: CrimeData[] | null;
   license: LicenseData[];
+  /** Nur detailActive (je Betrachter): darf entziehen / Sperre verhängen bzw. verlängern (Rang ≥ 3) */
+  canBanLicense?: boolean;
+  /** Nur detailActive (je Betrachter): darf Sperren aufheben (Rang ≥ 10) */
+  canLiftLicenseBan?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -384,12 +389,16 @@ export async function buildDetail(characterId: number, now = new Date()): Promis
 
 /** LaptopAkteEvent.DetailActive → laptop_<prefix>_setdetailActive */
 export async function detailActive(p: IvPlayer, characterId: number, eventPrefix: string): Promise<void> {
-  if (!allowedCharacter(p, eventPrefix)) return;
+  const viewer = allowedCharacter(p, eventPrefix);
+  if (!viewer) return;
   const data = await buildDetail(characterId);
   if (!data) {
     notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
     return;
   }
+  // Nur Anzeige der Knöpfe – jede Aktion prüft den Rang erneut serverseitig
+  data.canBanLicense = viewer.fracRank >= LICENSE_RANK_REMOVE;
+  data.canLiftLicenseBan = viewer.fracRank >= LICENSE_RANK_LIFT;
   p.triggerEvent(`laptop_${eventPrefix}_setdetailActive`, JSON.stringify(data));
 }
 
@@ -532,54 +541,141 @@ export async function removeCrime(p: IvPlayer, characterId: number, reasonId: nu
 
 const addHours = (d: Date, h: number) => new Date(d.getTime() + h * 3_600_000);
 
-/** LaptopAkteEvent.RemoveLicense – Lizenz entziehen + 4 h Sperre (laufende Sperre wird um 4 h verlängert) */
-export async function removeLicense(p: IvPlayer, characterId: number, id: number, eventPrefix: string, now = new Date()): Promise<void> {
-  const c = allowedCharacter(p, eventPrefix);
-  if (!c) return;
-  const exName = executorName(c);
+/** Mindestrang: Entziehen, Sperre verhängen und verlängern (Bestand: Rang 3 für Entziehen/Verlängern) */
+export const LICENSE_RANK_REMOVE = 3;
+/** Mindestrang: Sperre aufheben (Betreiberwunsch 12.12.2026: Rang 10+) */
+export const LICENSE_RANK_LIFT = 10;
+/** Dauer einer neu verhängten Sperre – wie die bisher beim Entziehen automatisch gesetzte Sperre */
+export const LICENSE_BAN_HOURS = 4;
+
+type LicenseDef = (typeof LICENSES)[number];
+type LicenseAction = 'remove' | 'ban' | 'extend' | 'lift';
+
+/** Lizenzstand einer Person (online aus dem Speicher, sonst aus der DB); null = Person unbekannt */
+async function licenseState(characterId: number, l: LicenseDef): Promise<{ target: Character | undefined; first: string; last: string; has: boolean; ban: Date | null } | null> {
   const target = onlineByCharacterId(characterId);
-
   if (target) {
-    if (c.fracRank < 3) {
-      // Bestand: online stillschweigend nichts getan (die UI zeigte trotzdem „entzogen“) – Meldung ergänzt
-      notify(p, 'red', 'Fehler', 'Du bist dazu nicht berechtigt!');
-      return;
-    }
-    const l = LICENSES[id];
-    if (!Number.isInteger(id) || !l) {
-      notify(p, 'red', 'Fehler', 'Ungültige Lizenz-ID!');
-      return;
-    }
-    const current = target[l.ban];
-    const finalBan = current === null || current < now ? addHours(now, 4) : addHours(current, 4);
-    (target as unknown as Record<LicenseColumn, boolean>)[l.column] = false;
-    (target as unknown as Record<BanColumn, Date | null>)[l.ban] = finalBan;
-    await db().execute(`UPDATE \`characters\` SET \`${l.column}\` = 0, \`${l.ban}\` = ? WHERE \`id\` = ?`, [toDbDateTime(finalBan), target.characterId]);
-    notify(p, 'green', 'Lizenz entzogen', `Du hast ${target.firstname} ${target.lastname} den ${l.name}-Schein entzogen!`);
-    for (const o of characters.values()) {
-      if (!isAuthority(o.fractionId)) continue;
-      notify(o.player, NOTIFY_COLOR_LICENSE[o.fractionId], NOTIFY_NAME_LICENSE[o.fractionId], `Der Beamte ${exName} hat ${target.firstname} ${target.lastname} den ${l.name}-Schein entzogen!`);
-    }
-    return;
+    return { target, first: target.firstname, last: target.lastname, has: (target as unknown as Record<LicenseColumn, boolean>)[l.column], ban: target[l.ban] };
   }
+  const [row] = await db().query(`SELECT \`firstname\`, \`lastname\`, \`${l.column}\` AS has_license, \`${l.ban}\` AS ban FROM \`characters\` WHERE \`id\` = ? LIMIT 1`, [characterId]);
+  if (!row) return null;
+  return { target: undefined, first: String(row.firstname ?? ''), last: String(row.lastname ?? ''), has: truthy(row.has_license), ban: parseDbDate(row.ban) };
+}
 
-  if (c.fracRank < 3) {
-    notify(p, 'red', 'Fehler', 'Dein Rang reicht nicht aus, um Lizenzen offline zu entziehen!');
-    return;
-  }
-  const l = Number.isInteger(id) ? LICENSES[id] : undefined;
-  if (!l) return;
-  const [check] = await db().query(`SELECT \`firstname\`, \`lastname\`, \`${l.ban}\` FROM \`characters\` WHERE \`id\` = ? LIMIT 1`, [characterId]);
-  if (!check) return;
-  const existing = parseDbDate(check[l.ban]);
-  const finalBan = existing === null || existing < now ? addHours(now, 4) : addHours(existing, 4);
-  await db().execute(`UPDATE \`characters\` SET \`${l.column}\` = 0, \`${l.ban}\` = ? WHERE \`id\` = ?`, [toDbDateTime(finalBan), characterId]);
-  const first = String(check.firstname ?? '');
-  const last = String(check.lastname ?? '');
+/** Sperre im Speicher (online) und in der DB setzen bzw. löschen (null) */
+async function writeLicenseBan(characterId: number, target: Character | undefined, l: LicenseDef, ban: Date | null): Promise<void> {
+  if (target) (target as unknown as Record<BanColumn, Date | null>)[l.ban] = ban;
+  await db().execute(`UPDATE \`characters\` SET \`${l.ban}\` = ? WHERE \`id\` = ?`, [ban ? toDbDateTime(ban) : null, characterId]);
+}
+
+/** Protokoll (log_license_ban, Migration V027); Fehler blockieren die Aktion nicht – wie logLspdAkten */
+function logLicenseAction(action: LicenseAction, l: LicenseDef, characterId: number, executor: Character, banUntil: Date | null): void {
+  db()
+    .execute('INSERT INTO `log_license_ban` (`action`, `license`, `character_id`, `executor_character_id`, `fraction_id`, `ban_until`) VALUES (?, ?, ?, ?, ?, ?)', [
+      action,
+      l.column,
+      characterId,
+      executor.characterId,
+      executor.fractionId,
+      banUntil ? toDbDateTime(banUntil) : null,
+    ])
+    .catch((e) => log.error('log_license_ban fehlgeschlagen', e));
+}
+
+/** Meldung an alle Behörden (SAPD/FIB/DOJ/Army) wie beim Entziehen im Bestand */
+function notifyAuthorities(text: string): void {
   for (const o of characters.values()) {
     if (!isAuthority(o.fractionId)) continue;
-    notify(o.player, NOTIFY_COLOR_LICENSE[o.fractionId], NOTIFY_NAME_LICENSE[o.fractionId], `Der Beamte ${exName} hat ${first} ${last} den ${l.name}-Schein entzogen!`);
+    notify(o.player, NOTIFY_COLOR_LICENSE[o.fractionId], NOTIFY_NAME_LICENSE[o.fractionId], text);
   }
+}
+
+const licenseById = (id: number): LicenseDef | undefined => (Number.isInteger(id) ? LICENSES[id] : undefined);
+
+/**
+ * LaptopAkteEvent.RemoveLicense – Lizenz entziehen. Betreiberwunsch 12.12.2026: das Entziehen setzt KEINE Sperre
+ * mehr (Bestand: automatisch 4 h bzw. +4 h); danach steht „Nicht vorhanden“ mit dem Knopf „Sperre verhängen“
+ * (banLicense, gleiche Dauer). Eine laufende Sperre bleibt unverändert. Danach wird die Detailansicht neu gesendet.
+ */
+export async function removeLicense(p: IvPlayer, characterId: number, id: number, eventPrefix: string): Promise<void> {
+  const c = allowedCharacter(p, eventPrefix);
+  if (!c) return;
+  const online = !!onlineByCharacterId(characterId);
+  if (c.fracRank < LICENSE_RANK_REMOVE) {
+    // Bestand: online stillschweigend nichts getan (die UI zeigte trotzdem „entzogen“) – Meldung ergänzt
+    notify(p, 'red', 'Fehler', online ? 'Du bist dazu nicht berechtigt!' : 'Dein Rang reicht nicht aus, um Lizenzen offline zu entziehen!');
+    return;
+  }
+  const l = licenseById(id);
+  if (!l) {
+    notify(p, 'red', 'Fehler', 'Ungültige Lizenz-ID!');
+    return;
+  }
+  const s = await licenseState(characterId, l);
+  if (!s) {
+    notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+    return;
+  }
+  if (!s.has) {
+    notify(p, 'red', 'Fehler', `${s.first} ${s.last} hat keinen ${l.name}-Schein!`);
+    await detailActive(p, characterId, eventPrefix);
+    return;
+  }
+  if (s.target) (s.target as unknown as Record<LicenseColumn, boolean>)[l.column] = false;
+  await db().execute(`UPDATE \`characters\` SET \`${l.column}\` = 0 WHERE \`id\` = ?`, [characterId]);
+  logLicenseAction('remove', l, characterId, c, s.ban);
+  notify(p, 'green', 'Lizenz entzogen', `Du hast ${s.first} ${s.last} den ${l.name}-Schein entzogen!`);
+  notifyAuthorities(`Der Beamte ${executorName(c)} hat ${s.first} ${s.last} den ${l.name}-Schein entzogen!`);
+  await detailActive(p, characterId, eventPrefix);
+}
+
+/**
+ * Sperre verhängen (Betreiberwunsch 12.12.2026): nur wenn die Lizenz nicht vorhanden und nicht schon gesperrt ist;
+ * gleiche Berechtigung wie Entziehen (Behörde des Prefix, im Dienst, Rang ≥ 3). Dauer LICENSE_BAN_HOURS; verlängern
+ * weiter über extendLicenseBan. Die Sperre blockiert das Erteilen (Fahrschule, Akte-Ausstellung, Waffenschein-Schalter).
+ * Rückgabe: Fehlermeldung oder null.
+ */
+export async function banLicense(p: IvPlayer, characterId: number, id: number, eventPrefix: string, now = new Date()): Promise<string | null> {
+  const c = allowedCharacter(p, eventPrefix);
+  if (!c) return 'Nur im Dienst';
+  if (c.fracRank < LICENSE_RANK_REMOVE) return 'Du bist dazu nicht berechtigt!';
+  const l = licenseById(id);
+  if (!l) return 'Ungültige Lizenz-ID!';
+  const s = await licenseState(characterId, l);
+  if (!s) return 'Spieler nicht gefunden!';
+  if (s.has) return `${s.first} ${s.last} besitzt den ${l.name}-Schein – zuerst entziehen`;
+  if (s.ban && s.ban > now) return `Es besteht bereits eine ${l.name}-Sperre bis ${fmtShort(s.ban)}`;
+  const until = addHours(now, LICENSE_BAN_HOURS);
+  await writeLicenseBan(characterId, s.target, l, until);
+  logLicenseAction('ban', l, characterId, c, until);
+  const exName = executorName(c);
+  notify(p, 'green', 'Sperre verhängt', `Du hast gegen ${s.first} ${s.last} eine ${l.name}-Sperre bis ${fmtShort(until)} verhängt!`);
+  if (s.target) notify(s.target.player, 'red', 'Lizenzsperre', `${exName} hat gegen dich eine ${l.name}-Sperre bis ${fmtShort(until)} verhängt.`);
+  notifyAuthorities(`Der Beamte ${exName} hat gegen ${s.first} ${s.last} eine ${l.name}-Sperre verhängt!`);
+  return null;
+}
+
+/**
+ * Sperre aufheben (Betreiberwunsch 12.12.2026): nur Rang ≥ 10 der Behörde im Dienst, nur bei aktiver Sperre,
+ * nicht die eigene. Rückgabe: Fehlermeldung oder null.
+ */
+export async function liftLicenseBan(p: IvPlayer, characterId: number, id: number, eventPrefix: string, now = new Date()): Promise<string | null> {
+  const c = allowedCharacter(p, eventPrefix);
+  if (!c) return 'Nur im Dienst';
+  if (c.fracRank < LICENSE_RANK_LIFT) return `Sperren aufheben erst ab Rang ${LICENSE_RANK_LIFT}!`;
+  const l = licenseById(id);
+  if (!l) return 'Ungültige Lizenz-ID!';
+  if (characterId === c.characterId) return 'Du kannst deine eigene Sperre nicht aufheben';
+  const s = await licenseState(characterId, l);
+  if (!s) return 'Spieler nicht gefunden!';
+  if (!s.ban || s.ban <= now) return 'Keine aktive Sperre vorhanden!';
+  await writeLicenseBan(characterId, s.target, l, null);
+  logLicenseAction('lift', l, characterId, c, null);
+  const exName = executorName(c);
+  notify(p, 'green', 'Sperre aufgehoben', `Du hast die ${l.name}-Sperre von ${s.first} ${s.last} aufgehoben!`);
+  if (s.target) notify(s.target.player, 'green', 'Lizenzsperre', `${exName} hat deine ${l.name}-Sperre aufgehoben.`);
+  notifyAuthorities(`Der Beamte ${exName} hat die ${l.name}-Sperre von ${s.first} ${s.last} aufgehoben!`);
+  return null;
 }
 
 /** Lizenzen, die Behörden ausstellen dürfen (Phase 3: Waffenschein nicht mehr kaufbar) → nötiges Einzelrecht */
@@ -633,11 +729,11 @@ export async function issueLicense(p: IvPlayer, characterId: number, id: number,
 export async function extendLicenseBan(p: IvPlayer, characterId: number, id: number, eventPrefix: string, now = new Date()): Promise<void> {
   const c = allowedCharacter(p, eventPrefix);
   if (!c) return;
-  if (c.fracRank < 3) {
+  if (c.fracRank < LICENSE_RANK_REMOVE) {
     notify(p, 'red', 'Fehler', 'Du bist dazu nicht berechtigt!');
     return;
   }
-  const l = Number.isInteger(id) ? LICENSES[id] : undefined;
+  const l = licenseById(id);
   if (!l) {
     notify(p, 'red', 'Fehler', 'Ungültige Lizenz-ID!');
     return;
@@ -659,8 +755,8 @@ export async function extendLicenseBan(p: IvPlayer, characterId: number, id: num
     return;
   }
   const finalBan = addHours(current, 1);
-  if (target) (target as unknown as Record<BanColumn, Date | null>)[l.ban] = finalBan;
-  await db().execute(`UPDATE \`characters\` SET \`${l.ban}\` = ? WHERE \`id\` = ?`, [toDbDateTime(finalBan), target ? target.characterId : characterId]);
+  await writeLicenseBan(characterId, target, l, finalBan);
+  logLicenseAction('extend', l, characterId, c, finalBan);
   notify(p, 'green', 'Sperre verlängert', `Du hast die ${l.name}-Sperre um 1 Stunde verlängert!`);
   await detailActive(p, characterId, eventPrefix);
 }
@@ -772,14 +868,31 @@ export function registerLaptopAkte(): void {
   /* bewusst leer */
 }
 
-/** Ausstellen mit Meldung und neuer Detailansicht (Laptop-Ereignis) */
-export async function issueLicenseAndRefresh(p: IvPlayer, characterId: number, id: number, eventPrefix: string): Promise<void> {
+/** Lizenzaktion mit Fehlermeldung und neuer Detailansicht (die UI zeigt erst den bestätigten Stand) */
+async function licenseActionAndRefresh(
+  action: (p: IvPlayer, characterId: number, id: number, eventPrefix: string) => Promise<string | null>,
+  failText: string,
+  p: IvPlayer,
+  characterId: number,
+  id: number,
+  eventPrefix: string,
+): Promise<void> {
   try {
-    const error = await issueLicense(p, characterId, id, eventPrefix);
+    const error = await action(p, characterId, id, eventPrefix);
     if (error) notify(p, 'red', 'Lizenz', error);
   } catch (e) {
-    log.error('Lizenz ausstellen fehlgeschlagen', e);
-    notify(p, 'red', 'Lizenz', 'Ausstellen fehlgeschlagen');
+    log.error(`Lizenz: ${failText}`, e);
+    notify(p, 'red', 'Lizenz', failText);
   }
   if (allowedCharacter(p, eventPrefix)) await detailActive(p, characterId, eventPrefix);
 }
+
+/** Ausstellen mit Meldung und neuer Detailansicht (Laptop-Ereignis) */
+export const issueLicenseAndRefresh = (p: IvPlayer, characterId: number, id: number, eventPrefix: string) =>
+  licenseActionAndRefresh(issueLicense, 'Ausstellen fehlgeschlagen', p, characterId, id, eventPrefix);
+/** Sperre verhängen mit Meldung und neuer Detailansicht (laptop_<prefix>_banLicense) */
+export const banLicenseAndRefresh = (p: IvPlayer, characterId: number, id: number, eventPrefix: string) =>
+  licenseActionAndRefresh(banLicense, 'Sperre verhängen fehlgeschlagen', p, characterId, id, eventPrefix);
+/** Sperre aufheben mit Meldung und neuer Detailansicht (laptop_<prefix>_liftLicenseBan) */
+export const liftLicenseBanAndRefresh = (p: IvPlayer, characterId: number, id: number, eventPrefix: string) =>
+  licenseActionAndRefresh(liftLicenseBan, 'Sperre aufheben fehlgeschlagen', p, characterId, id, eventPrefix);

@@ -141,6 +141,23 @@ describe('Teleport und Knast', () => {
   });
 });
 
+describe('Zeitbann im Panel (12.12.2026)', () => {
+  it('nur ab Rang 4, Stunden 1–8760 und Grund; setzt account.timeban wie /tban', async () => {
+    perm.setAdminLevel(admin.player, 3);
+    expect(S.allowedActions(admin.player).tban).toBe(false);
+    expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'tban', { hours: 24, reason: 'x' })).toBe('Keine Berechtigung');
+    perm.setAdminLevel(admin.player, 4);
+    expect(S.allowedActions(admin.player).tban).toBe(true);
+    expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'tban', { hours: 0, reason: 'x' })).toMatch(/Stunden/);
+    expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'tban', { hours: 9000, reason: 'x' })).toMatch(/Stunden/);
+    expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'tban', { hours: 24, reason: '' })).toMatch(/Grund/);
+    executed.length = 0;
+    expect(await S.runPlayerAction(admin.player, admin, 'Ziel', 'tban', { hours: 24, reason: 'Regelbruch' })).toBeNull();
+    const row = executed.find((e) => e.sql.startsWith('UPDATE `account` SET `timeban`'));
+    expect(row?.params[1]).toBe(target.accountId);
+  });
+});
+
 describe('Anti-Cheat-Panel', () => {
   it('Akte im Spielerfenster nur mit Recht acinfo (Rang 3); Aktionen je Rang', async () => {
     perm.setAdminLevel(admin.player, 2);

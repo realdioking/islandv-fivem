@@ -1,0 +1,58 @@
+import { onEvent } from '../core/events';
+
+/**
+ * Phase 3 Punkt-zu-Punkt-Farming (Betreiberwunsch 12.12.2026), Gegenstück zu server/economy/farming.ts.
+ * Der Server schickt nur diesem Spieler den aktuellen Sammelpunkt (`farming_point` x, y, z) bzw. nimmt ihn weg
+ * (`farming_point_clear`). Der Client zeichnet nur: Bodenring + Pfeil und in Reichweite den E-Hinweis. Gesammelt wird
+ * mit der normalen E-Taste; ob der Spieler am Punkt steht, prüft allein der Server.
+ * Der Zeichen-Tick läuft nur, solange ein Punkt aktiv ist.
+ */
+/** Reichweite für den E-Hinweis (Server: POINT_RANGE 2,5 m) */
+const HINT_RANGE = 2.5;
+const COLOR = { r: 90, g: 200, b: 120 };
+
+let point: { x: number; y: number; z: number } | null = null;
+/** Bodenhöhe am Punkt (das Feld kann um den DB-Punkt herum abfallen) */
+let groundZ: number | null = null;
+let tick = 0;
+
+function findGround(): void {
+  if (!point) return;
+  const [ok, gz] = GetGroundZFor_3dCoord(point.x, point.y, point.z + 15, false);
+  groundZ = ok ? gz : null;
+}
+
+function frame(): void {
+  if (!point) return;
+  if (groundZ === null) findGround(); // Kollision erst nach dem Einladen verfügbar
+  const z = groundZ ?? point.z - 0.95;
+  DrawMarker(25, point.x, point.y, z + 0.05, 0, 0, 0, 0, 0, 0, 1.6, 1.6, 1.6, COLOR.r, COLOR.g, COLOR.b, 140, false, false, 2, false, null as unknown as string, null as unknown as string, false);
+  DrawMarker(2, point.x, point.y, z + 1.3, 0, 0, 0, 180, 0, 0, 0.45, 0.45, 0.45, COLOR.r, COLOR.g, COLOR.b, 200, true, true, 2, false, null as unknown as string, null as unknown as string, false);
+  const [px, py] = GetEntityCoords(PlayerPedId(), true) as number[];
+  if (Math.hypot(px! - point.x, py! - point.y) <= HINT_RANGE && !IsPedInAnyVehicle(PlayerPedId(), false)) {
+    BeginTextCommandDisplayHelp('STRING');
+    AddTextComponentSubstringPlayerName('Drücke ~INPUT_CONTEXT~ zum Sammeln');
+    EndTextCommandDisplayHelp(0, false, false, -1);
+  }
+}
+
+function show(x: unknown, y: unknown, z: unknown): void {
+  const p = { x: Number(x), y: Number(y), z: Number(z) };
+  if (![p.x, p.y, p.z].every(Number.isFinite)) return;
+  point = p;
+  groundZ = null;
+  findGround();
+  if (!tick) tick = setTick(frame);
+}
+
+function clear(): void {
+  point = null;
+  groundZ = null;
+  if (tick) clearTick(tick);
+  tick = 0;
+}
+
+export function initFarming(): void {
+  onEvent('farming_point', show);
+  onEvent('farming_point_clear', clear);
+}

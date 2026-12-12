@@ -775,4 +775,27 @@ const v026: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022, v023, v024, v025, v026];
+/**
+ * V027 – Lizenzsperren in der Akte (Betreiberwunsch 12.12.2026, laptop/akte.ts): Protokoll für Entziehen, Sperre
+ * verhängen, verlängern und aufheben. Die Sperre selbst bleibt in den vorhandenen Spalten `characters.licenseSperre*`.
+ */
+const v027: Migration = {
+  version: 27,
+  name: 'log_license_ban',
+  async up(ctx) {
+    await ctx.db.execute(`CREATE TABLE IF NOT EXISTS \`log_license_ban\` (
+      \`id\` INT NOT NULL AUTO_INCREMENT,
+      \`action\` VARCHAR(8) NOT NULL COMMENT 'remove, ban, extend, lift',
+      \`license\` VARCHAR(16) NOT NULL,
+      \`character_id\` INT NOT NULL,
+      \`executor_character_id\` INT NOT NULL,
+      \`fraction_id\` INT NOT NULL,
+      \`ban_until\` DATETIME NULL DEFAULT NULL COMMENT 'Sperrende nach der Aktion (NULL = keine Sperre)',
+      \`created_at\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`id\`),
+      KEY \`idx_character\` (\`character_id\`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`);
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012, v013, v014, v015, v016, v017, v018, v019, v020, v021, v022, v023, v024, v025, v026, v027];

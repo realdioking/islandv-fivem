@@ -179,41 +179,117 @@ beforeEach(() => {
   inVeh.clear();
 });
 
-describe('Farmfeld', () => {
-  it('ohne Werkzeug, Start, Ertrag nach farmingTime, Eisen-Gold, E beendet', () => {
-    at(1, 100, 2, 0);
+describe('Farmfeld (Punkt-zu-Punkt)', () => {
+  const enter = async () => {
+    const FR = await import('../src/server/economy/farming-routes');
+    FR.tickFieldPresence();
+  };
+  const goTo = (pt: { x: number; y: number; z: number }) => at(1, pt.x, pt.y, pt.z);
+  it('Feld betreten → Punkt nur für diesen Spieler; falscher Punkt, zu schnell, ohne Werkzeug abgelehnt; Ertrag nach Takt, nächster Punkt', async () => {
+    at(1, 130, 0, 0); // 30 m weg: außerhalb
+    await enter();
+    expect(to(1, 'farming_point')).toHaveLength(0);
+    at(1, 108, 0, 0);
+    at(2, 0, 0, 0);
+    await enter();
+    expect(to(1, 'farming_point')).toHaveLength(1);
+    expect(to(2, 'farming_point')).toHaveLength(0);
+    expect(notes(1)).toContain('Du siehst Eisen-Nuggets, die man sammeln kann.');
+    const pt = F.farmPoint(a)!;
+    expect(Math.hypot(pt.x - 100, pt.y)).toBeLessThanOrEqual(2.5); // Streuung höchstens Radius × 0,5
+    expect(to(1, 'farming_point')[0]!.args).toEqual([pt.x, pt.y, pt.z]);
+    // falscher Ort (4 m neben dem Punkt, aber im Feld): nicht zuständig, keine Ernte
+    at(1, pt.x + 4, pt.y, 0);
+    expect(F.pressEField(a.player, a)).toBe(false);
+    // sofort am Punkt (schneller als laufen): abgelehnt + Anti-Cheat-Log
+    goTo(pt);
+    a.inv.addItem(46);
+    expect(F.pressEField(a.player, a)).toBe(true);
+    expect(notes(1)).toContain('Nicht so schnell!');
+    expect(F.isFarming(a)).toBe(false);
+    F.pressEField(a.player, a); // Spam: nur ein Log-Eintrag je Punkt
+    await Promise.resolve();
+    expect(executed.filter((e) => e.sql.includes('log_anticheat'))).toHaveLength(1);
+    vi.advanceTimersByTime(1000);
+    a.inv.removeItem(46);
     expect(F.pressEField(a.player, a)).toBe(true);
     expect(notes(1)).toContain('Du hast nicht das richtige Werkzeug!');
+    expect(F.isFarming(a)).toBe(false);
     a.inv.addItem(46);
-    F.pressEField(a.player, a);
-    expect(notes(1)).toContain('Du hast die Arbeit gestartet!');
-    const r = seq(0.5, pick(1, 100, 3)); // Menge, dann Gold-Wurf trifft 3
-    F.tickFarming(r); // Start: Balken + Animation
-    // Phase 3: Takt 1,5× schneller – farmingTime 3 (Takt 4 s) → Countdown 2 (Takt 3 s)
-    expect(to(1, 'progress_value').at(-1)!.args).toEqual([2]);
+    // im Fahrzeug nicht
+    inVeh.set(1, 77);
+    expect(F.pressEField(a.player, a)).toBe(false);
+    inVeh.clear();
+    expect(F.pressEField(a.player, a)).toBe(true);
+    expect(F.isFarming(a)).toBe(true);
+    // Phase 3: Takt 1,5× schneller – farmingTime 3 (Takt 4 s) → 3 s
+    expect(to(1, 'progress_value').at(-1)!.args).toEqual([3]);
     expect(F.farmCountdown({ farmingTime: 5 })).toBe(3); // Takt 6 s → 4 s
+    const r = seq(0.5, pick(1, 100, 3)); // Menge, dann Gold-Wurf trifft 3
+    F.pressEField(a.player, a); // Spam während des Takts: kein zweiter Takt
     for (let i = 0; i < 2; i++) F.tickFarming(r);
     expect(a.inv.getItemAmount(45)).toBe(0);
     F.tickFarming(r);
     expect(a.inv.getItemAmount(45)).toBe(2);
     expect(a.inv.getItemAmount(204)).toBe(2);
     expect(notes(1)).toContain('Du hast 2xEisenerz bekommen!');
+    expect(F.isFarming(a)).toBe(false);
+    // nächster Punkt
+    expect(to(1, 'farming_point')).toHaveLength(2);
+    const pt2 = F.farmPoint(a)!;
+    expect(pt2).not.toEqual(pt);
+    // am alten Punkt geht nichts mehr (sofern weit genug weg)
+    if (Math.hypot(pt.x - pt2.x, pt.y - pt2.y) > 2.5) expect(F.pressEField(a.player, a)).toBe(false);
+    // direkt nach der Ernte am neuen Punkt: zu schnell
+    goTo(pt2);
+    expect(F.pressEField(a.player, a)).toBe(true);
+    expect(F.isFarming(a)).toBe(false);
+    vi.advanceTimersByTime(1000);
+    expect(F.pressEField(a.player, a)).toBe(true);
+    expect(F.isFarming(a)).toBe(true);
+    // erneut E bricht den Takt ohne Ertrag ab, Punkt bleibt
     expect(F.stopFarmingByKey(a.player, a)).toBe(true);
     expect(F.isFarming(a)).toBe(false);
     expect(notes(1)).toContain('Du hast die Arbeit beendet!');
+    expect(F.farmPoint(a)).toEqual(pt2);
+    // Feld verlassen: Punkt weg
+    at(1, 500, 0, 0);
+    await enter();
+    expect(to(1, 'farming_point_clear')).toHaveLength(1);
+    expect(F.farmPoint(a)).toBeUndefined();
+    expect(F.pressEField(a.player, a)).toBe(false);
   });
-  it('Gewichtstasche zählt (BUG-113), volles Inventar beendet die Arbeit', () => {
+  it('vom Punkt weggezogen während des Takts: kein Ertrag', async () => {
+    a.inv.addItem(46);
+    at(1, 100, 0, 0);
+    await enter();
+    vi.advanceTimersByTime(1000);
+    goTo(F.farmPoint(a)!);
+    expect(F.pressEField(a.player, a)).toBe(true);
+    at(1, 120, 0, 0);
+    for (let i = 0; i < 3; i++) F.tickFarming(() => 0.5);
+    expect(a.inv.getItemAmount(45)).toBe(0);
+    expect(F.isFarming(a)).toBe(false);
+  });
+  it('Gewichtstasche zählt (BUG-113), volles Inventar: kein Start, Punkt bleibt', async () => {
     a.inv.addItem(46);
     a.inv.addItem(45, 19); // 9,5 kg
     a.inv.addItem(24); // +10 kg
     at(1, 100, 0, 0);
+    await enter();
+    vi.advanceTimersByTime(1000);
+    goTo(F.farmPoint(a)!);
     F.pressEField(a.player, a);
-    for (let i = 0; i < 5; i++) F.tickFarming(() => 0.9);
+    for (let i = 0; i < 3; i++) F.tickFarming(() => 0.9);
     expect(a.inv.getItemAmount(45)).toBe(21);
     a.inv.removeItem(24);
-    for (let i = 0; i < 4; i++) F.tickFarming(() => 0.9);
+    const pt = F.farmPoint(a)!;
+    goTo(pt);
+    vi.advanceTimersByTime(2000);
+    expect(F.pressEField(a.player, a)).toBe(true);
     expect(notes(1)).toContain('Dein Inventar ist voll!');
     expect(F.isFarming(a)).toBe(false);
+    expect(F.farmPoint(a)).toEqual(pt);
   });
 });
 

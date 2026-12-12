@@ -613,6 +613,8 @@ export function registerLaptopLspd(): void {
   onClient('laptop_lspd_removeLicense', [ID, arg.int()] as const, (p, id, l) => akte.removeLicense(p, id, l, 'lspd'));
   onClient('laptop_lspd_issueLicense', [ID, arg.int()] as const, (p, id, l) => akte.issueLicenseAndRefresh(p, id, l, 'lspd'));
   onClient('laptop_lspd_extendLicenseBan', [ID, arg.int()] as const, (p, id, l) => akte.extendLicenseBan(p, id, l, 'lspd'));
+  onClient('laptop_lspd_banLicense', [ID, arg.int()] as const, (p, id, l) => akte.banLicenseAndRefresh(p, id, l, 'lspd'));
+  onClient('laptop_lspd_liftLicenseBan', [ID, arg.int()] as const, (p, id, l) => akte.liftLicenseBanAndRefresh(p, id, l, 'lspd'));
   onClient('laptop_lspd_extra_detailActive', [ID] as const, (p, id) => akte.detailActive(p, id, 'lspd'));
   onClient('laptop_lspd_extra_createcaseActive', [ID] as const, (p, id) => akte.createCaseActive(p, id, 'lspd'));
   onClient('laptop_lspd_requestParagraph', [arg.int()] as const, (p, cat) => akte.requestParagraph(p, cat, 'lspd'));
