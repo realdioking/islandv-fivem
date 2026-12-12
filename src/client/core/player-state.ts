@@ -1,4 +1,10 @@
 import { callLocal, callRemote, onEvent } from './events';
+
+/** setFitness: über 100 linear bis ×1.25 bei 125 */
+export function fitnessMultiplier(level: number): number {
+  if (level <= 100) return 1.0;
+  return Math.min(1.25, 1 + ((Math.min(level, 125) - 100) * 0.25) / 25);
+}
 import { delay } from './util';
 
 /**
@@ -41,6 +47,8 @@ class LocalPlayer {
   menuCommand = '';
   event = '';
   zombie = false;
+  /** Trainingslevel (updatePlayerTraining) */
+  fitness = 100;
   inVehicle = false;
   seat = -3;
   chat = false;
@@ -94,7 +102,7 @@ class LocalPlayer {
           InvalidateIdleCam();
           InvalidateVehicleIdleCam();
         }, 20_000);
-        SetRunSprintMultiplierForPlayer(PlayerId(), 1.0);
+        SetRunSprintMultiplierForPlayer(PlayerId(), this.zombie ? 1.25 : fitnessMultiplier(this.fitness));
         SetPlayerHealthRechargeMultiplier(PlayerId(), 0.0);
         callLocal('player_characterReady');
       },
@@ -131,7 +139,13 @@ class LocalPlayer {
     onEvent('player_aShow', (value: boolean) => (this.aShowName = Boolean(value)));
     onEvent('player_setZombie', (value: boolean) => {
       this.zombie = Boolean(value);
-      SetRunSprintMultiplierForPlayer(PlayerId(), value ? 1.25 : 1.0);
+      // EVT-02 T-07: nach dem Zombie-Ende wieder den Fitness-Bonus statt 1.0
+      SetRunSprintMultiplierForPlayer(PlayerId(), value ? 1.25 : fitnessMultiplier(this.fitness));
+    });
+    // module/player/index.js setFitness: Trainingslevel 100–125 → Sprint ×1.0–×1.25
+    onEvent('updatePlayerTraining', (level: number) => {
+      this.fitness = Number(level) || 100;
+      if (!this.zombie) SetRunSprintMultiplierForPlayer(PlayerId(), fitnessMultiplier(this.fitness));
     });
     onEvent('player_setEvent', (value: string) => (this.event = String(value)));
     onEvent('player_itemUse', (value: boolean) => (this.itemUse = Boolean(value)));

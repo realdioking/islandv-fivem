@@ -172,10 +172,10 @@ describe('Kills, Ende, Verlassen', () => {
     P.leaveLobby(b, false, false);
     expect(P.lobbies.get(1)!.players).toEqual([100]);
     const { commandHandler } = await import('../src/server/chat/registry');
-    await commandHandler('quitarena')!({ p: a.player, c: a, message: '/quitarena', words: ['/quitarena'], check: ['/quitarena'] });
+    await commandHandler('/quitarena')!({ p: a.player, c: a, message: '/quitarena', words: ['/quitarena'], check: ['/quitarena'] });
     expect(notes(1)).toContain('Du hast die Arena verlassen!');
     expect(P.lobbies.size).toBe(0);
-    await commandHandler('quitarena')!({ p: a.player, c: a, message: '/quitarena', words: ['/quitarena'], check: ['/quitarena'] });
+    await commandHandler('/quitarena')!({ p: a.player, c: a, message: '/quitarena', words: ['/quitarena'], check: ['/quitarena'] });
     expect(notes(1)).toContain('Du bist in keiner Paintball Arena!');
   });
 

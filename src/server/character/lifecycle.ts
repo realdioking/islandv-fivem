@@ -155,7 +155,7 @@ export async function selectCharacter(p: IvPlayer, charId: number): Promise<void
   p.triggerEvent('mouse_set', false);
   p.triggerEvent('hud_show', 'Stats');
   p.dimension = p.id;
-  // LightControl.setAllLightsForPlayer folgt mit dem LIGHT-System (hooks.characterLoaded).
+  // LightControl.setAllLightsForPlayer: core/lights.ts (hooks.characterLoaded)
 
   if (!c.created) {
     p.dimension = 100 + accId;

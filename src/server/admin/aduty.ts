@@ -74,8 +74,8 @@ export function toggleAduty(p: IvPlayer): void {
   applySkin(p, c); // Character.load(player) → setSkin
   notify(p, 'red', 'ADUTY', 'Du bist aus dem Dienst gegangen!');
   setTimeout(() => {
-    // isZombie wird vom Halloween-Event-System (noch nicht portiert) in c.ext gesetzt.
-    if (c.ext.get('isZombie') === true) setTimeout(() => setPedModel(p, 2890614022), 500);
+    // PressF12Event:96-104 – Zombie-Skin nach dem Dienst wieder setzen (EVT-02)
+    if (c.isZombie) setTimeout(() => setPedModel(p, 2890614022), 500);
     if (c.inPrison) {
       if (c.gender) {
         setClothes(p, 3, 5, 0);

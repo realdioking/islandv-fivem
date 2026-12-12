@@ -17,6 +17,7 @@ import { initAnticheat } from './modules/anticheat';
 import { initCasino } from './modules/casino';
 import { initBusiness } from './modules/business';
 import { initPaintball } from './modules/paintball';
+import { initLights } from './modules/lights';
 import { initJobs } from './modules/jobs';
 import { initEconomy } from './modules/economy';
 import { initInteraction } from './modules/interaction';
@@ -83,6 +84,7 @@ initAnticheat();
 initCasino();
 initBusiness();
 initPaintball();
+initLights();
 
 // RAGE-Skala 0–100 → GTA 100–200 (RAGE rechnete intern ebenso um); 0 = tot.
 onEvent('iv:core:setHealth', (value: number) => {

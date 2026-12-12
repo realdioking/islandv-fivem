@@ -20,11 +20,15 @@ import { registerEvidence } from './evidence';
 import { bulletCounter } from './character-weapons';
 import { FORBIDDEN_WEAPONS, MELEE_WEAPONS, weaponHash, weaponName } from './hashes';
 
-/** EVT-01 P-02: Lobbywaffen (z. B. MG/Combat MG) in der Arena nicht bannen – gesetzt von events/paintball.ts */
-let paintballAllows: (c: Character, name: string) => boolean = () => false;
-export function setPaintballWeaponCheck(fn: (c: Character, name: string) => boolean): void {
-  paintballAllows = fn;
+/**
+ * Vom Server befristet ausgegebene Waffen, die nicht im Waffenbesitz stehen (EVT-01 Paintball-Lobbywaffen,
+ * EVT-02 Purge-Waffe): kein Bann, kein Entzug beim Wechsel. Systeme melden sich mit einer Prüffunktion an.
+ */
+const temporaryWeapons: ((c: Character, name: string) => boolean)[] = [];
+export function allowTemporaryWeapon(fn: (c: Character, name: string) => boolean): void {
+  temporaryWeapons.push(fn);
 }
+const isTemporaryWeapon = (c: Character, name: string) => temporaryWeapons.some((fn) => fn(c, name));
 import { packEntry } from './pack';
 
 /**
@@ -61,7 +65,15 @@ export async function onWeaponSwitch(c: Character, oldName: string | undefined, 
   const p = c.player;
   const lvl = adminLevel(p);
   lastWeapon.set(c.characterId, newName ?? 'Unarmed');
-  if (newName && FORBIDDEN_WEAPONS.has(newName) && !paintballAllows(c, newName) && lvl !== 8 && !(newName === 'Combatmg' && isOfficerOnDuty(c))) {
+  // PlayerSwitchWeapon: Zombies (Halloween) nur unbewaffnet – vor der Bann-Prüfung wie im Bestand
+  if (c.isZombie) {
+    if (newName && newName !== 'Unarmed') {
+      RemoveAllPedWeapons(p.ped, true);
+      c.weapons.selectUnarmed();
+    }
+    return;
+  }
+  if (newName && FORBIDDEN_WEAPONS.has(newName) && !isTemporaryWeapon(c, newName) && lvl !== 8 && !(newName === 'Combatmg' && isOfficerOnDuty(c))) {
     if (lvl !== 7) await banForWeapon(p, c, 'Unallowed Weapon');
     return;
   }
@@ -73,6 +85,10 @@ export async function onWeaponSwitch(c: Character, oldName: string | undefined, 
   if (!newName || newName === 'Unarmed') {
     c.weapons.selectUnarmed();
     p.triggerEvent('switch_weapon', false);
+    return;
+  }
+  if (isTemporaryWeapon(c, newName)) {
+    p.triggerEvent('switch_weapon', !MELEE_WEAPONS.has(newName));
     return;
   }
   if (!c.weapons.has(newName)) {

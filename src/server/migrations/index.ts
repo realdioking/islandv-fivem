@@ -339,4 +339,21 @@ const v011: Migration = {
   },
 };
 
-export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011];
+/**
+ * EVT-02 E-10/E-12: Oster- und Adventsfortschritt je Jahr. Die Bestandstabellen character_easter
+ * (UNIQUE characterID+found, kein Jahr) und character_christmas_2020 (kein Jahr) bleiben unangetastet.
+ */
+const v012: Migration = {
+  version: 12,
+  name: 'seasonal_progress_per_year',
+  async up(ctx) {
+    await ctx.db.execute(
+      'CREATE TABLE IF NOT EXISTS `character_easter_progress` (`character_id` INT UNSIGNED NOT NULL, `year` SMALLINT UNSIGNED NOT NULL, `found` TINYINT UNSIGNED NOT NULL DEFAULT 0, PRIMARY KEY (`character_id`, `year`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
+    );
+    await ctx.db.execute(
+      'CREATE TABLE IF NOT EXISTS `character_christmas` (`character_id` INT UNSIGNED NOT NULL, `year` SMALLINT UNSIGNED NOT NULL, `day` TINYINT UNSIGNED NOT NULL, `taken_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (`character_id`, `year`, `day`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4',
+    );
+  },
+};
+
+export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v006, v007, v008, v009, v010, v011, v012];

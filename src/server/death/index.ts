@@ -18,6 +18,7 @@ import { radioOff } from '../inventory/item-effects';
 import { forgetLastHit, lastHitOf } from '../weapons/damage';
 import { dropAmmunition } from '../weapons/evidence';
 import { loadHospitals, operationPoints, respawnHospital } from './hospital';
+import { countHalloweenKill, rememberZombie, ZOMBIE_MODEL } from '../events/zombies';
 import { addMedicCall, removeMedicCallsOf } from './medic-calls';
 
 /**
@@ -41,7 +42,6 @@ const RESPAWN_FOOD_UNINSURED = 10;
 /** Standard-Spawn (Observatorium) */
 const OBSERVATORY: Vec3 = { x: -427.52, y: 1116.45, z: 326.78 };
 const ADMIN_JAIL_POS: Vec3 = { x: 4840.571, y: -5174.425, z: 2.0 };
-const ZOMBIE_MODEL = 2890614022 | 0;
 /** Var.zombiePos */
 export const ZOMBIE_POSITIONS: readonly Vec3[] = [
   [-118.11141, -968.17224, 27.27934], [280.88458, -489.5288, 43.24847], [129.37138, -1299.9512, 29.241571],
@@ -70,7 +70,7 @@ type DeathInterceptor = (c: Character, killer: Character | undefined) => boolean
 const interceptors: { name: string; fn: DeathInterceptor }[] = [];
 /**
  * Probefahrt (VehicleShopEvent.EndProbefahrt) und Paintball (HandlePaintballRespawn) hängen sich hier ein, wenn
- * ihre Systeme portiert sind. Rückgabe true = Tod behandelt. Reihenfolge wie im Bestand: nach Halloween/Fraktionskampf,
+ * ihre Systeme portiert sind. Rückgabe true = Tod behandelt. Reihenfolge: nach Fraktionskampf, vor Halloween (EVT-02 E-06),
  * vor SMG-Knockdown und Standard-Tod.
  */
 export function interceptDeath(name: string, fn: DeathInterceptor): void {
@@ -95,10 +95,10 @@ function later(ms: number, c: Character, fn: () => void): void {
 export async function onPlayerDeath(c: Character, killer: Character | undefined, reason: number): Promise<void> {
   if (c.dead) return; // bereits verarbeitet
   reason = reason >>> 0;
-  // EVT-01 P-17: Paintball vor Halloween (Bestand machte Paintballspieler zu Zombies)
-  if (world.eventName === 'halloween' && !c.inPaintball) return halloweenDeath(c);
+  // EVT-01 P-17 / EVT-02 E-06: Fraktionskampf, Probefahrt und Paintball vor Halloween (Bestand machte sie zu Zombies)
   if (c.fracFight) return fractionFightRespawn(c);
   for (const i of interceptors) if (i.fn(c, killer)) return;
+  if (world.eventName === 'halloween') return halloweenDeath(c, killer);
   // BUG-42: Bestand prüfte (smgKnockdown || reason == SMG) – wer am Boden lag, wurde in diesen 30 s auch von
   // jeder anderen Waffe nur erneut umgeworfen statt getötet. Maßgeblich ist jetzt allein die tödliche Waffe.
   if (reason === WEAPON_SMG) {
@@ -114,7 +114,8 @@ export async function onPlayerDeath(c: Character, killer: Character | undefined,
   return standardDeath(c, killer, reason);
 }
 
-async function halloweenDeath(c: Character): Promise<void> {
+async function halloweenDeath(c: Character, killer: Character | undefined): Promise<void> {
+  countHalloweenKill(c, killer);
   await hooks.characterDied.run(c.player, 'halloween');
   later(6000, c, () => {
     const p = c.player;
@@ -123,6 +124,7 @@ async function halloweenDeath(c: Character): Promise<void> {
     resurrect(p, pos);
     p.position = pos;
     c.isZombie = true;
+    rememberZombie(c); // E-05: Reconnect bleibt Zombie
     later(500, c, () => setPedModel(p, ZOMBIE_MODEL));
     p.setHealth(100);
     p.armor = 100;

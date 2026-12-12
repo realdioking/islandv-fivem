@@ -4,6 +4,7 @@ import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import { players } from '../core/player';
+import { setAllLightsDelayed } from '../core/lights';
 import { world } from '../core/world';
 
 /**
@@ -63,7 +64,7 @@ export function scheduleRestart(minutes: number, quit: () => void = () => Execut
 /**
  * SaveThreads.checkRestart: alle 55 s; um 12:00 und 02:00 startet ein 5-Minuten-Restart und setzt restartMode.
  * Abschaltbar mit set islandv_autorestart false (z. B. lokaler Testserver ohne txAdmin, der nach dem Beenden nicht neu startet).
- * Bestand schaltete zusätzlich alle Lichter verzögert an (LightControl) – folgt mit dem Licht-System.
+ * Wie im Bestand schalten sich dabei die Lichtgruppen gestaffelt ab (LightControl.setAllLightsDelayed(true, 15250)).
  */
 export function registerAutoRestart(now: () => Date = () => new Date()): void {
   if (GetConvar('islandv_autorestart', 'true') !== 'true') return;
@@ -71,6 +72,7 @@ export function registerAutoRestart(now: () => Date = () => new Date()): void {
     const d = now();
     if (((d.getHours() === 12 && d.getMinutes() === 0) || (d.getHours() === 2 && d.getMinutes() === 0)) && !restartModeFlag) {
       restartModeFlag = true;
+      setAllLightsDelayed(true, 15250);
       scheduleRestart(5);
     }
   }, 55_000);

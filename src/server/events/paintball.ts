@@ -11,7 +11,7 @@ import { every } from '../core/timers';
 import { interceptDeath, resurrect } from '../death/index';
 import { onPressE } from '../keypress/press-e';
 import { WEAPON_NAMES, weaponHash } from '../weapons/hashes';
-import { setPaintballWeaponCheck } from '../weapons/index';
+import { allowTemporaryWeapon } from '../weapons/index';
 
 /**
  * EVT-01 Paintball – Lobby-System (Spezifikation docs/specs/EVT-01-paintball.md). Quellen:
@@ -378,7 +378,7 @@ export function registerPaintball(): void {
   onClient('paintball_lobby_joinWithPassword', [arg.str(64)] as const, withChar(joinWithPassword));
   onClient('paintball_lobby_cancelJoin', [arg.optional(arg.any(), null)] as const, withChar((_p, c) => void pending.delete(c.characterId)));
 
-  command('quitarena', ({ p, c }) => {
+  command('/quitarena', ({ p, c }) => {
     if (c.inPaintball && lobbyOf.has(c.characterId)) leaveLobby(c, true);
     else notify(p, 'red', 'Fehler', 'Du bist in keiner Paintball Arena!');
   });
@@ -396,7 +396,7 @@ export function registerPaintball(): void {
   }));
 
   interceptDeath('paintball', paintballDeath);
-  setPaintballWeaponCheck(paintballWeaponAllowed);
+  allowTemporaryWeapon(paintballWeaponAllowed);
   hooks.playerLeaving.add('paintball', (p) => {
     menuOpen.delete(p);
     const c = characterOf(p);
