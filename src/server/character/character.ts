@@ -53,6 +53,9 @@ export class Character {
   cooldownDrink = true;
   cooldownEat = true;
   partnerPayday = 0;
+  /** characters.dailyBonus – Restsekunden bis zum Tagesbonus (SaveThreads.checkDailyBonus) */
+  dailyBonusTime = 0;
+  usedDailyBonus = false;
   paydayTime = 3600;
   doubleXpUntil: Date | null = null;
   doubleFarmingUntil: Date | null = null;
@@ -313,6 +316,8 @@ export class Character {
     this.jobId = num(r.jobID, 0);
     this.flightMode = bool(r.flightMode);
     this.partnerPayday = num(r.partnerPayday, 0);
+    this.dailyBonusTime = num(r.dailyBonus, 0);
+    this.usedDailyBonus = num(r.usedDailyBonus, 0) === 1;
     this.healthInsurance = bool(r.healthInsurance);
     this.inBusiness = bool(r.inBusiness);
     if (r.businessID !== null && r.businessID !== undefined) this.businessId = num(r.businessID, 0);

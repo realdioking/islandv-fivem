@@ -135,3 +135,22 @@ describe('Payday', () => {
     expect(a.exp).toBe(0);
   });
 });
+
+describe('Tagesbonus (checkDailyBonus, BUG-132)', () => {
+  it('zählt je Minute 60 s herunter, meldet einmal und speichert je Charakter', async () => {
+    const D = await import('../src/server/character/daily-bonus');
+    a.dailyBonusTime = 90;
+    a.usedDailyBonus = false;
+    await D.dailyBonusTick(a);
+    expect(a.dailyBonusTime).toBe(30);
+    await D.dailyBonusTick(a);
+    expect(a.dailyBonusTime).toBe(0);
+    expect(a.usedDailyBonus).toBe(true);
+    const msgs = emitted.filter((e) => e.name === 'notification_send').map((e) => String(e.args[0]));
+    expect(msgs.filter((m) => m.includes('Daily Bonus'))).toHaveLength(1);
+    expect(sql.at(-1)!.q).toContain('WHERE `id` = ?');
+    sql.length = 0;
+    await D.dailyBonusTick(a);
+    expect(sql).toHaveLength(0);
+  });
+});

@@ -215,6 +215,7 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | 12.12.2026 | PLY-06 Schnelltasten `,`/`.`: 1 Test (ein Item bei Erfolg, ohne Item nichts, Arena frei). verify grün. | bestanden |
 | 12.12.2026 | PLY-01 Payday: 3 Tests (Herunterzählen nur lebend, Nebenjob-Lohn; Haus/Ehe/Lager/Versicherung/KFZ-Steuer mit Fraktionsanteilen/Miete; Dienstlohn, Nachtzuschlag, Doppel-Payday, Level). verify 715 grün, test:sql: Payday-Abfragen fehlerfrei. | bestanden |
 | – | Payday im Spiel | nicht ausgeführt |
+| 12.12.2026 | Tagesbonus: 1 Test (−60 s je Minute, eine Meldung, WHERE id, ohne Restzeit keine Schreibzugriffe). verify grün. | bestanden |
 | 12.12.2026 | FRA-01: 9 Tests (Laden, Dienst nur nach Menü am Spind, Suspendierung/Leitstellen-Freigabe, Spezialdienst trägt aus Streifen aus, Ausrüstungsliste/Preis aus DB, Gang ohne Dienst, Lagerausbau-Kosten, Fraktionsbank, Streifen/Einsätze). Gesamtlauf, SQL-Prüfung 777. Serverstart: 13 Fraktionen, 72 Ausrüstung, 9 Basen, 20 Interaktionen, 12 Banken | 391/391, SQL 0 Fehler |
 | – | FRA-01 im Spiel (Dienst am Spind, Basis betreten, Fraktionsbank) | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |

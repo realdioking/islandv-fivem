@@ -101,7 +101,7 @@ async function loadCharacter(p: IvPlayer, charId: number): Promise<Character | n
   setTimeout(() => {
     p.triggerEvent('stats_setHealthLevel', c.foodLevel, c.thirstLevel);
     p.triggerEvent('updatePlayerTraining', c.trainingLevel);
-    p.triggerEvent('stats_setDailyTime', 0); // dailyBonusTime – folgt mit DAILY-BONUS
+    p.triggerEvent('stats_setDailyTime', c.dailyBonusTime);
     p.triggerEvent('stats_setMoney', c.moneyHand);
     p.triggerEvent('stats_setTrainingLevel', c.trainingLevel);
   }, 1500);
