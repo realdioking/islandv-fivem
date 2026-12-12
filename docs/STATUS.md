@@ -231,6 +231,7 @@ Hinweise: `/spy` (unsichtbar) und `/afreeze` wirken seit ADM-01 über `client/mo
 | 12.12.2026 | Chat-Befehle: `chat-commands-audit.test.ts` (26: Rechte + Wirkung je Befehl); Abgleich 97/97 Original-Befehle registriert. | bestanden |
 | – | Admin-Befehle im Spiel (/veh, /dv, /revive, /rocket …) | nicht ausgeführt |
 | 12.12.2026 | Neustart: Migrationen V010–V013 angewendet (Startlog), Start ohne Fehler bis auf BUG-148 (Backup-Sandbox); `backup.test.ts` um Sandbox-Fall erweitert. | bestanden |
+| 12.12.2026 | Neustart mit Backup-Freigabe: „Vollbackup erstellt“ im Log, Datei vollständig („Dump completed“); Start-Aufräumen danach gelaufen. | bestanden |
 | 12.12.2026 | FRA-01: 9 Tests (Laden, Dienst nur nach Menü am Spind, Suspendierung/Leitstellen-Freigabe, Spezialdienst trägt aus Streifen aus, Ausrüstungsliste/Preis aus DB, Gang ohne Dienst, Lagerausbau-Kosten, Fraktionsbank, Streifen/Einsätze). Gesamtlauf, SQL-Prüfung 777. Serverstart: 13 Fraktionen, 72 Ausrüstung, 9 Basen, 20 Interaktionen, 12 Banken | 391/391, SQL 0 Fehler |
 | – | FRA-01 im Spiel (Dienst am Spind, Basis betreten, Fraktionsbank) | **nicht ausgeführt** |
 | – | ECO-01 im Spiel (E am Automaten, abheben, einzahlen, überweisen) | **nicht ausgeführt** |
