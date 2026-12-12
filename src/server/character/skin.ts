@@ -100,6 +100,7 @@ export function applySkin(p: IvPlayer, c: Character): void {
   if (c.pedId !== 0) {
     p.setShared('faceFeature', null);
     p.setShared('decorations', null);
+    p.setShared('hairStyle', -1);
     p.triggerEvent('iv:skin:apply', JSON.stringify({ model: c.pedId }));
     return;
   }
@@ -108,6 +109,8 @@ export function applySkin(p: IvPlayer, c: Character): void {
   setTimeout(() => {
     p.setShared('faceFeature', c.skin.faceFeature);
     p.setShared('decorations', c.skin.deco);
+    // Phase 3 Haaransatz: andere Clients setzen ihn neu, wenn sich die Frisur ändert (modules/skin.ts)
+    p.setShared('hairStyle', c.skin.cloth[2]?.drawable ?? -1);
   }, 350);
 }
 

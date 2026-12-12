@@ -15,6 +15,8 @@ export const PROTECTED_KEYS = new Set([
   'aShowName', 'accID', 'adminRank', 'aduty', 'anim', 'beingCarried', 'charID', 'dead', 'decorations', 'drunk',
   'faceFeature', 'fingerpoint', 'frakVer', 'funkKanal', 'funkPressPushToTalk', 'funkPushToTalk', 'funkStayOnline',
   'id', 'invisible', 'isCarrying', 'isPlayer', 'name', 'spy', 'teamVer', 'voiceRange', 'walkingStyle',
+  // Phase 3: Lautsprecher (1:1, Gruppe) und Haaransatz
+  'speakerPartner', 'speakerGroup', 'hairStyle',
 ]);
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);

@@ -4,6 +4,7 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 12.12.2026 – Geld ohne Nachkomma, Balancing, Testserver-Schnellmodus
+- Aussehen: natürliche Haaransätze je Frisur; Lautsprecher-State-Bags gegen Client-Manipulation geschützt.
 - Charakter-Creator: freie Kamera mit Zoom und Bereichen, Zufall, Zurücksetzen und Rückgängig.
 - Handy: Lautsprecher auch im Gruppenanruf.
 - Handy: Dynamic Island – eingestecktes Handy zeigt Anrufe und Nachrichten am Bildschirmrand.

@@ -1,4 +1,5 @@
 import { CLOTH_SLOTS, FACE_FEATURE_COUNT, overlayColorType, PROP_SLOTS, type Appearance, type Decoration } from '../../shared/appearance';
+import { hairOverlayFor } from '../../shared/hair-overlays';
 import { callRemote, onEvent } from '../core/events';
 import { loadModel } from '../core/util';
 
@@ -33,10 +34,30 @@ function applyFaceFeatures(ped: number, features: readonly number[] | null | und
   }
 }
 
-function applyDecorations(ped: number, deco: readonly Decoration[] | null | undefined): void {
+/** Freemode-Geschlecht des Peds (null = fester Ped ohne Haaransatz); Hashes erst bei Bedarf */
+function freemodeMale(ped: number): boolean | null {
+  const model = GetEntityModel(ped);
+  if (model === GetHashKey('mp_m_freemode_01')) return true;
+  if (model === GetHashKey('mp_f_freemode_01')) return false;
+  return null;
+}
+/** zuletzt angewendete Tattoos des eigenen Peds – damit ein Frisurwechsel (Creator/Friseur) sie nicht löscht */
+let ownDeco: readonly Decoration[] = [];
+
+/** Tattoos + Phase 3 Haaransatz zur Frisur (ClearPedDecorations entfernt beides, daher immer zusammen) */
+function applyDecorations(ped: number, deco: readonly Decoration[] | null | undefined, hairDrawable?: number): void {
   ClearPedDecorations(ped);
-  if (!Array.isArray(deco)) return;
-  for (const d of deco) AddPedDecorationFromHashes(ped, d.collection, d.overlay);
+  if (Array.isArray(deco)) for (const d of deco) AddPedDecorationFromHashes(ped, d.collection, d.overlay);
+  const male = freemodeMale(ped);
+  if (male === null) return;
+  const drawable = hairDrawable ?? GetPedDrawableVariation(ped, 2);
+  const hair = hairOverlayFor(male, drawable);
+  if (hair) AddPedDecorationFromHashes(ped, GetHashKey(hair[0]), GetHashKey(hair[1]));
+}
+
+/** Eigene Frisur geändert (Creator, Friseur, einzelne Komponente): Haaransatz neu, Tattoos bleiben */
+export function refreshOwnHair(drawable?: number): void {
+  applyDecorations(PlayerPedId(), ownDeco, drawable);
 }
 
 export function applyAppearance(ped: number, a: Appearance): void {
@@ -56,7 +77,8 @@ export function applyAppearance(ped: number, a: Appearance): void {
     const type = overlayColorType(id);
     if (type !== 0) SetPedHeadOverlayColor(ped, id, type, o.color, o.secondaryColor);
   }
-  applyDecorations(ped, a.deco);
+  if (ped === PlayerPedId()) ownDeco = Array.isArray(a.deco) ? a.deco : [];
+  applyDecorations(ped, a.deco, a.cloth[2]?.drawable);
   for (const slot of PROP_SLOTS) {
     const p = a.prop[slot];
     if (!p || p.drawable < 0) ClearPedProp(ped, slot);
@@ -76,7 +98,8 @@ function applyRemote(serverId: number): void {
   if (!ped || !DoesEntityExist(ped)) return;
   const state = Player(serverId).state;
   applyFaceFeatures(ped, state.faceFeature as number[] | null);
-  if (state.decorations !== undefined) applyDecorations(ped, state.decorations as Decoration[] | null);
+  const hair = Number(state.hairStyle);
+  if (state.decorations !== undefined || Number.isInteger(hair)) applyDecorations(ped, state.decorations as Decoration[] | null, Number.isInteger(hair) && hair >= 0 ? hair : undefined);
   appliedPed.set(serverId, ped);
 }
 
@@ -110,6 +133,7 @@ export function initSkin(): void {
 
   onEvent('iv:skin:component', inOrder((component: number, drawable: number, texture: number) => {
     SetPedComponentVariation(PlayerPedId(), Number(component), Number(drawable), Number(texture), 2);
+    if (Number(component) === 2) refreshOwnHair(Number(drawable));
   }));
   // player.SetAccessories(slot, drawable, texture) – drawable < 0 entfernt das Prop
   onEvent('iv:skin:prop', inOrder((slot: number, drawable: number, texture: number) => {
@@ -127,6 +151,7 @@ export function initSkin(): void {
   };
   AddStateBagChangeHandler('faceFeature', '', onBag);
   AddStateBagChangeHandler('decorations', '', onBag);
+  AddStateBagChangeHandler('hairStyle', '', onBag);
 
   // entityStreamIn: neu gestreamte Peds einmal je Ped-Handle versorgen (1 s Intervall statt Tick)
   setInterval(() => {

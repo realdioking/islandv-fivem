@@ -1,0 +1,97 @@
+/**
+ * Phase 3 – Haaransätze (ROADMAP „Charakter-Creator – Funktion“): GTA-Haar-Overlays je Frisur für natürliche
+ * Übergänge am Haaransatz. Quelle: Frisurenliste des Bestands (IslandV-Frontend CreateChar, hairList mit Collection/
+ * Overlay), dort vorhanden, aber nie angewendet. Schlüssel = Drawable der Haar-Komponente (2).
+ * Test hair-overlays.test.ts prüft, dass diese Tabelle mit der Liste in ui/src/components/window/index.js übereinstimmt.
+ */
+export type HairOverlay = readonly [collection: string, overlay: string];
+
+export const HAIR_OVERLAYS_MALE: Readonly<Record<number, HairOverlay>> = {
+  0: ['mpbeach_overlays', 'FM_Hair_Fuzz'],
+  1: ['multiplayer_overlays', 'NG_M_Hair_001'],
+  2: ['multiplayer_overlays', 'NG_M_Hair_002'],
+  3: ['multiplayer_overlays', 'NG_M_Hair_003'],
+  4: ['multiplayer_overlays', 'NG_M_Hair_004'],
+  5: ['multiplayer_overlays', 'NG_M_Hair_005'],
+  6: ['multiplayer_overlays', 'NG_M_Hair_006'],
+  7: ['multiplayer_overlays', 'NG_M_Hair_007'],
+  8: ['multiplayer_overlays', 'NG_M_Hair_008'],
+  9: ['multiplayer_overlays', 'NG_M_Hair_009'],
+  10: ['multiplayer_overlays', 'NG_M_Hair_013'],
+  11: ['multiplayer_overlays', 'NG_M_Hair_002'],
+  12: ['multiplayer_overlays', 'NG_M_Hair_011'],
+  13: ['multiplayer_overlays', 'NG_M_Hair_012'],
+  14: ['multiplayer_overlays', 'NG_M_Hair_014'],
+  15: ['multiplayer_overlays', 'NG_M_Hair_015'],
+  16: ['multiplayer_overlays', 'NGBea_M_Hair_000'],
+  17: ['multiplayer_overlays', 'NGBea_M_Hair_001'],
+  18: ['multiplayer_overlays', 'NGBus_M_Hair_000'],
+  19: ['multiplayer_overlays', 'NGBus_M_Hair_001'],
+  20: ['multiplayer_overlays', 'NGHip_M_Hair_000'],
+  21: ['multiplayer_overlays', 'NGHip_M_Hair_001'],
+  22: ['multiplayer_overlays', 'NGInd_M_Hair_000'],
+  24: ['mplowrider_overlays', 'LR_M_Hair_000'],
+  25: ['mplowrider_overlays', 'LR_M_Hair_001'],
+  26: ['mplowrider_overlays', 'LR_M_Hair_002'],
+  27: ['mplowrider_overlays', 'LR_M_Hair_003'],
+  28: ['mplowrider2_overlays', 'LR_M_Hair_004'],
+  29: ['mplowrider2_overlays', 'LR_M_Hair_005'],
+  30: ['mplowrider2_overlays', 'LR_M_Hair_006'],
+  31: ['mpbiker_overlays', 'MP_Biker_Hair_000_M'],
+  32: ['mpbiker_overlays', 'MP_Biker_Hair_001_M'],
+  33: ['mpbiker_overlays', 'MP_Biker_Hair_002_M'],
+  34: ['mpbiker_overlays', 'MP_Biker_Hair_003_M'],
+  35: ['mpbiker_overlays', 'MP_Biker_Hair_004_M'],
+  36: ['mpbiker_overlays', 'MP_Biker_Hair_005_M'],
+  72: ['mpgunrunning_overlays', 'MP_Gunrunning_Hair_M_000_M'],
+  73: ['mpgunrunning_overlays', 'MP_Gunrunning_Hair_M_001_M'],
+  74: ['mpgunrunning_overlays', 'MP_Gunrunning_Hair_M_001_M'],
+};
+
+export const HAIR_OVERLAYS_FEMALE: Readonly<Record<number, HairOverlay>> = {
+  0: ['mpbeach_overlays', 'FM_Hair_Fuzz'],
+  1: ['multiplayer_overlays', 'NG_F_Hair_001'],
+  2: ['multiplayer_overlays', 'NG_F_Hair_002'],
+  3: ['multiplayer_overlays', 'NG_F_Hair_003'],
+  4: ['multiplayer_overlays', 'NG_F_Hair_004'],
+  5: ['multiplayer_overlays', 'NG_F_Hair_005'],
+  6: ['multiplayer_overlays', 'NG_F_Hair_006'],
+  7: ['multiplayer_overlays', 'NG_F_Hair_007'],
+  8: ['multiplayer_overlays', 'NG_F_Hair_008'],
+  9: ['multiplayer_overlays', 'NG_F_Hair_009'],
+  10: ['multiplayer_overlays', 'NG_F_Hair_010'],
+  11: ['multiplayer_overlays', 'NG_F_Hair_011'],
+  12: ['multiplayer_overlays', 'NG_F_Hair_012'],
+  13: ['multiplayer_overlays', 'NG_F_Hair_013'],
+  14: ['multiplayer_overlays', 'NG_M_Hair_014'],
+  15: ['multiplayer_overlays', 'NG_M_Hair_015'],
+  16: ['multiplayer_overlays', 'NGBea_F_Hair_000'],
+  17: ['multiplayer_overlays', 'NGBea_F_Hair_001'],
+  18: ['multiplayer_overlays', 'NG_F_Hair_007'],
+  19: ['multiplayer_overlays', 'NGBus_F_Hair_000'],
+  20: ['multiplayer_overlays', 'NGBus_F_Hair_001'],
+  21: ['multiplayer_overlays', 'NGBea_F_Hair_001'],
+  22: ['multiplayer_overlays', 'NGHip_F_Hair_000'],
+  23: ['multiplayer_overlays', 'NGInd_F_Hair_000'],
+  25: ['mplowrider_overlays', 'LR_F_Hair_000'],
+  26: ['mplowrider_overlays', 'LR_F_Hair_001'],
+  27: ['mplowrider_overlays', 'LR_F_Hair_002'],
+  28: ['mplowrider2_overlays', 'LR_F_Hair_003'],
+  29: ['mplowrider2_overlays', 'LR_F_Hair_003'],
+  30: ['mplowrider2_overlays', 'LR_F_Hair_004'],
+  31: ['mplowrider2_overlays', 'LR_F_Hair_006'],
+  32: ['mpbiker_overlays', 'MP_Biker_Hair_000_F'],
+  33: ['mpbiker_overlays', 'MP_Biker_Hair_001_F'],
+  34: ['mpbiker_overlays', 'MP_Biker_Hair_002_F'],
+  35: ['mpbiker_overlays', 'MP_Biker_Hair_003_F'],
+  36: ['multiplayer_overlays', 'NG_F_Hair_003'],
+  37: ['mpbiker_overlays', 'MP_Biker_Hair_006_F'],
+  38: ['mpbiker_overlays', 'MP_Biker_Hair_004_F'],
+  76: ['mpgunrunning_overlays', 'MP_Gunrunning_Hair_F_000_F'],
+  77: ['mpgunrunning_overlays', 'MP_Gunrunning_Hair_F_001_F'],
+};
+
+/** Haaransatz zur Frisur (null = keiner bekannt, z. B. Frisuren außerhalb der Creator-Liste) */
+export function hairOverlayFor(male: boolean, drawable: number): HairOverlay | null {
+  return (male ? HAIR_OVERLAYS_MALE : HAIR_OVERLAYS_FEMALE)[drawable] ?? null;
+}

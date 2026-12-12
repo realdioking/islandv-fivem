@@ -2,6 +2,7 @@ import { overlayColorType } from '../../shared/appearance';
 import { callRemote, onEvent } from '../core/events';
 import { callComponent, windows } from '../core/nui';
 import { flushCreatorOutbox } from './creator';
+import { refreshOwnHair } from './skin';
 
 /**
  * WRL-05 clientseitig (module/window/clothShop, clothChange, characterClothMenu, barber, tattoo): Fenster-Aktionen an
@@ -43,7 +44,10 @@ export function initAppearance(): void {
     const type = overlayColorType(Number(id) | 0);
     if (type !== 0) SetPedHeadOverlayColor(ped, Number(id) | 0, type, Number(first) | 0, Number(second) | 0);
   });
-  onEvent('barber_showHair', (component: number, drawable: number, texture: number) => SetPedComponentVariation(PlayerPedId(), Number(component) | 0, Number(drawable) | 0, Number(texture) | 0, 0));
+  onEvent('barber_showHair', (component: number, drawable: number, texture: number) => {
+    SetPedComponentVariation(PlayerPedId(), Number(component) | 0, Number(drawable) | 0, Number(texture) | 0, 0);
+    if ((Number(component) | 0) === 2) refreshOwnHair(Number(drawable) | 0);
+  });
   // Friseur nutzt die Creator-Events (gebündelt) – vor Farbe/Bezahlen alles Offene senden
   onEvent('barber_setHairColor', (...a: unknown[]) => {
     flushCreatorOutbox();

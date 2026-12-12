@@ -69,6 +69,7 @@ Abgehakte Punkte werden entfernt (und gelten dann als „ingame getestet“). Ne
 - [ ] /ev points Vorname Nachname 5, /eventtop zeigt Rangliste; /ev reward 1 1000 zahlt aufs Konto; /ev end meldet Rangliste
 
 ## Charakter-Creator: Kamera, Zufall, Rückgängig
+- [ ] Haaransatz: Frisur im Creator/Friseur wechseln → Übergang am Haaransatz sichtbar, Tattoos bleiben; andere Spieler sehen den Ansatz (auch nach Friseur)
 - [ ] Ziehen mit der Maus dreht den Charakter flüssig, Mausrad zoomt, Knöpfe Gesicht/Oberkörper/Ganzkörper/Schuhe mit weichem Übergang
 - [ ] „Zufall Bereich“ / „Zufall Alles“ / „Zurücksetzen“ / „Rückgängig“ in allen Bereichen; Ergebnis nach „Einreisen“ gespeichert
 - [ ] Schönheitsklinik und /recreatechar: Zurücksetzen bringt das Aussehen beim Öffnen zurück; Kleidung bleibt bei Neuerstellung

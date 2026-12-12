@@ -1,6 +1,7 @@
 import { overlayColorType } from '../../shared/appearance';
 import { callRemote, onEvent } from '../core/events';
 import { callComponent } from '../core/nui';
+import { refreshOwnHair } from './skin';
 
 /**
  * AUTH-03 – Port von IslandV-Client/module/window/createChar/index.js.
@@ -184,6 +185,7 @@ export function initCreator(): void {
 
   onEvent('createChar_setCloth', (id: number, cloth: number, texture: number) => {
     SetPedComponentVariation(PlayerPedId(), i(id), i(cloth), i(texture) || 0, 2);
+    if (i(id) === 2) refreshOwnHair(i(cloth));
     if (!operation) outbox.queue(`cloth:${i(id)}`, 'createChar_setCloth', i(id), i(cloth), i(texture) || 0);
   });
 
