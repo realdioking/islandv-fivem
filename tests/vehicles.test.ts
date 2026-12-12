@@ -689,7 +689,7 @@ describe('Autohaus (VEH-03)', () => {
     expect(notes(1).at(-1)!.text).toBe('Du kannst keine limitierten Fahrzeuge fürs Unternehmen kaufen!');
     a.fracRank = 12;
     await D.buyFraction(a.player, a, 3, 7);
-    expect(executed.find((e) => e.sql.includes('UPDATE `fraction`'))!.params).toEqual([-11000, 12]);
+    expect(executed.find((e) => e.sql.includes('UPDATE `fraction`'))!.params).toEqual([11000, 12, 11000]); // nur bei Deckung (Audit 12.12.2026)
     expect(executed.find((e) => e.sql.startsWith('INSERT INTO `character_vehicles`'))!.params).toEqual([7, 44, 12]);
   });
   it('Unternehmen: nur Inhaber/Mitinhaber, Besitzer 0 + businessID (BUG-55), Fenster schließt', async () => {
@@ -701,7 +701,7 @@ describe('Autohaus (VEH-03)', () => {
     expect(notes(1).at(-1)!.text).toBe('Du hast keine Berechtigung Fahrzeuge zu kaufen!');
     dq.member = [{ businessID: 9 }];
     await D.buyBusiness(a.player, a, 3, 7);
-    expect(executed.find((e) => e.sql.includes('UPDATE `business`'))!.params).toEqual([-10000, 9]);
+    expect(executed.find((e) => e.sql.includes('UPDATE `business`'))!.params).toEqual([10000, 9, 10000]); // nur bei Deckung
     const ins = executed.find((e) => e.sql.startsWith('INSERT INTO `character_vehicles`'))!;
     expect(ins.sql).toContain('VALUES (?, 0,');
     expect(ins.params).toEqual([7, 6, 9]);
@@ -839,7 +839,7 @@ describe('Tuning & Optik (VEH-04)', () => {
     b.fractionId = 3;
     dq.frac = [{ money: 1000 }];
     await T.acceptTuning(b.player, b, 7);
-    expect(executed.find((e) => e.sql.includes('UPDATE `fraction`'))!.params).toEqual([-100, 3]);
+    expect(executed.find((e) => e.sql.includes('UPDATE `fraction`'))!.params).toEqual([100, 3, 100]); // nur bei Deckung
     dq.frac = [];
   });
   it('Neon: Kit öffnet nur mit laufendem Motor an der Werkstatt; Ablehnen (ohne ID) räumt auf (BUG-57)', async () => {

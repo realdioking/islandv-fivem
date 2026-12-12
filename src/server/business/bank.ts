@@ -9,15 +9,18 @@ import { roundMoney } from '../../shared/math';
  */
 const log = createLogger('business:bank');
 
-export async function businessBankTransaction(businessId: number, title: string, amount: number, characterId = -99): Promise<void> {
+/** Gutschrift/Buchung; false = Business existiert nicht (mehr), nichts gebucht (Aufrufer muss ggf. erstatten) */
+export async function businessBankTransaction(businessId: number, title: string, amount: number, characterId = -99): Promise<boolean> {
   if (!Number.isFinite(amount)) throw new RangeError('Ungültiger Betrag');
   amount = roundMoney(amount);
+  let booked = false;
   await db().transaction(async (tx) => {
     const res = await tx.execute('UPDATE `business` SET `money` = ROUND(`money` + ?) WHERE `id` = ?', [amount, businessId]);
     if (res.affectedRows === 0) {
       log.warn(`Business ${businessId} nicht gefunden – Buchung ${amount} verworfen`);
       return;
     }
+    booked = true;
     const [row] = await tx.query<{ money: number }>('SELECT `money` FROM `business` WHERE `id` = ?', [businessId]);
     await tx.execute('INSERT INTO `log_business_money` (`characterID`, `total`, `amount`, `text`, `businessID`) VALUES (?, ?, ?, ?, ?)', [
       characterId,
@@ -27,6 +30,7 @@ export async function businessBankTransaction(businessId: number, title: string,
       businessId,
     ]);
   });
+  return booked;
 }
 
 /** Abbuchung nur bei Deckung (atomar). false = nicht genug Geld oder Business fehlt. */

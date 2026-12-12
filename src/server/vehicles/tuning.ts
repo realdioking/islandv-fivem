@@ -1,6 +1,6 @@
 import { arg } from '../../shared/validation';
 import { logAdmin } from '../admin/log';
-import { businessBankTransaction } from '../business/bank';
+import { businessBankDebit, businessBankTransaction } from '../business/bank';
 import { characterOf, characters, type Character } from '../character/character';
 import { command } from '../chat/registry';
 import type { Queryable } from '../core/db';
@@ -14,7 +14,7 @@ import type { IvPlayer, Vec3 } from '../core/player';
 import { every } from '../core/timers';
 import { addBlip } from '../core/world-entities';
 import { requestPayment } from '../economy/payment';
-import { fractionBankTransaction } from '../fraction/bank';
+import { debitFractionMoneyIfCovered, fractionBankTransaction } from '../fraction/bank';
 import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
 import { onPressF10, registerPressF10 } from '../keypress/press-f10';
@@ -407,8 +407,13 @@ export async function acceptTuning(p: IvPlayer, c: Character, vehId: number): Pr
       notify(p, 'red', 'Tuning', 'Das Business hat nicht genügend Geld für das Tuning!');
       return;
     }
+    // Audit 12.12.2026: Auftrag zuerst entnehmen (kein Doppelbezahlen), dann nur bei Deckung abbuchen
     orders.delete(orderKey('tuning', vehId));
-    await businessBankTransaction(v.businessId, 'Tuningkosten', -total, c.characterId);
+    if (!(await businessBankDebit(v.businessId, 'Tuningkosten', total, c.characterId))) {
+      orders.set(orderKey('tuning', vehId), o);
+      notify(p, 'red', 'Tuning', 'Das Business hat nicht genügend Geld für das Tuning!');
+      return;
+    }
     worker.bankTransaction('Tuningzuschlag', total * 0.1);
     if (worker.businessId > 0) await businessBankTransaction(worker.businessId, 'Tuningkosten', total * 0.45, worker.characterId);
     await fractionBankTransaction(6, total * 0.45);
@@ -440,7 +445,11 @@ export async function acceptTuning(p: IvPlayer, c: Character, vehId: number): Pr
     return;
   }
   orders.delete(orderKey('tuning', vehId));
-  await fractionBankTransaction(v.fractionId, -total);
+  if (!(await debitFractionMoneyIfCovered(v.fractionId, total))) {
+    orders.set(orderKey('tuning', vehId), o);
+    notify(p, 'red', 'Tuning', 'Die Fraktion hat nicht genügend Geld für das Tuning!');
+    return;
+  }
   await saveParts(v, o.parts);
   resetPreview(v);
   notify(p, 'green', 'Tuning', 'Das Tuning für das Fraktionsfahrzeug wurde erfolgreich abgeschlossen!');

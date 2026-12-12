@@ -241,8 +241,14 @@ export async function bankDeposit(p: IvPlayer, c: Character, amount: number): Pr
     notify(p, 'red', 'Bargeld', 'So viel geld hast du nicht bei dir!');
     return;
   }
-  c.handTransaction(`Geld auf das Businesskonto eingezahlt! Business: ${c.businessId}`, -amount);
-  await businessBankTransaction(c.businessId, `${fullName(c)} hat Geld eingezahlt`, amount, c.characterId);
+  const businessId = c.businessId;
+  c.handTransaction(`Geld auf das Businesskonto eingezahlt! Business: ${businessId}`, -amount);
+  // Audit 12.12.2026: Business inzwischen aufgelöst → Bargeld zurück statt verloren
+  if (!(await businessBankTransaction(businessId, `${fullName(c)} hat Geld eingezahlt`, amount, c.characterId))) {
+    c.handTransaction(`Einzahlung erstattet (Business ${businessId} existiert nicht mehr)`, amount);
+    notify(p, 'red', 'Businesskonto', 'Das Business existiert nicht mehr – Einzahlung erstattet.');
+    return;
+  }
   notify(p, 'green', 'Bargeld', 'Du hast Geld auf das Businesskonto eingezahlt!');
 }
 

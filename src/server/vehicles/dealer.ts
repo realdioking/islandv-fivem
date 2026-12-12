@@ -1,6 +1,6 @@
 import { arg } from '../../shared/validation';
 import { characterOf, type Character } from '../character/character';
-import { businessBankTransaction } from '../business/bank';
+import { businessBankDebit } from '../business/bank';
 import { loadConfig } from '../core/config';
 import type { Queryable, Row } from '../core/db';
 import { db } from '../core/db';
@@ -13,7 +13,7 @@ import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { addBlip, createWorldPed } from '../core/world-entities';
 import { world } from '../core/world';
 import { requestPayment } from '../economy/payment';
-import { fractionBankTransaction } from '../fraction/bank';
+import { debitFractionMoneyIfCovered } from '../fraction/bank';
 import { onPressE } from '../keypress/press-e';
 import { setBusinessKeyLookup } from './access';
 import { onVehicleExit, speedCapFor } from './loading';
@@ -353,7 +353,10 @@ export async function buyFraction(p: IvPlayer, c: Character, shopId: number, veh
     notify(p, 'red', 'Fahrzeughändler', 'Du hast nicht genug Geld!');
     return;
   }
-  await fractionBankTransaction(c.fractionId, -buyPrice);
+  if (!(await debitFractionMoneyIfCovered(c.fractionId, buyPrice))) {
+    notify(p, 'red', 'Fahrzeughändler', 'Du hast nicht genug Geld!');
+    return;
+  }
   notify(p, 'green', 'Autohaus', `Du hast das Auto für ${buyPrice}$ beantragt!`);
   await creditDealer(d, price);
   sendWebhook(loadConfig().webhooks.vehicleRequest, String(frac.name), {
@@ -368,7 +371,24 @@ export async function buyFraction(p: IvPlayer, c: Character, shopId: number, veh
 }
 
 /* ---------- Kauf fürs Unternehmen ---------- */
+/**
+ * Laufende Unternehmenskäufe je Business+Modell (Audit 12.12.2026): „besitzt bereits diesen Wagen“ wird vor mehreren awaits
+ * geprüft – zwei gleichzeitige Käufe (zwei Inhaber) ergaben sonst zwei Fahrzeuge.
+ */
+const businessBuying = new Set<string>();
+
 export async function buyBusiness(p: IvPlayer, c: Character, shopId: number, vehId: number): Promise<void> {
+  const lockKey = `${await managedBusiness(c)}:${vehId}`;
+  if (businessBuying.has(lockKey)) return;
+  businessBuying.add(lockKey);
+  try {
+    await buyBusinessLocked(p, c, shopId, vehId);
+  } finally {
+    businessBuying.delete(lockKey);
+  }
+}
+
+async function buyBusinessLocked(p: IvPlayer, c: Character, shopId: number, vehId: number): Promise<void> {
   const d = sessionDealer(p, c, shopId);
   if (!d) {
     notify(p, 'red', 'Fahrzeughandel', 'Dieser Fahrzeughändler existiert nicht!');
@@ -407,7 +427,11 @@ export async function buyBusiness(p: IvPlayer, c: Character, shopId: number, veh
     notify(p, 'red', 'Fahrzeughändler', 'Dein Unternehmen hat nicht genug Geld!');
     return;
   }
-  await businessBankTransaction(businessId, 'Fahrzeug Kauf', -buyPrice, c.characterId);
+  // Audit 12.12.2026: nur bei Deckung abbuchen (zwei gleichzeitige Käufe konnten das Konto ins Minus ziehen)
+  if (!(await businessBankDebit(businessId, 'Fahrzeug Kauf', buyPrice, c.characterId))) {
+    notify(p, 'red', 'Fahrzeughändler', 'Dein Unternehmen hat nicht genug Geld!');
+    return;
+  }
   notify(p, 'green', 'Autohaus', `Du hast das Auto für ${buyPrice}$ für dein Unternehmen gekauft!`);
   await creditDealer(d, buyPrice);
   await db().execute(

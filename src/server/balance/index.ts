@@ -135,7 +135,8 @@ export async function setHandling(p: IvPlayer, model: string, field: string, val
   if (!can(p, R.vehicles)) return 'Keine Berechtigung';
   const name = model.trim().toLowerCase();
   if (!/^[a-z0-9_]{1,32}$/.test(name)) return 'Ungültiger Modellname';
-  const def = HANDLING_FIELDS[field];
+  // Object.hasOwn: „constructor“, „__proto__“ u. ä. sind keine Felder (Audit 12.12.2026)
+  const def = Object.hasOwn(HANDLING_FIELDS, field) ? HANDLING_FIELDS[field] : undefined;
   if (!def) return 'Unbekanntes Feld';
   if (value !== null && (!Number.isFinite(value) || value < def.min || value > def.max)) return `${def.label}: ${def.min}–${def.max}`;
   const h = modelHash(name);
@@ -174,8 +175,12 @@ export function applyHandlingOnEnter(p: IvPlayer, vehicleEntity: number): void {
 
 /** Letzte Änderung zurücknehmen (aus balance_history) */
 export async function undoLast(p: IvPlayer): Promise<string> {
+  // Audit 12.12.2026: nur Änderungen der Art, für die das Recht besteht (sonst blockierte eine fremde Art das Zurücknehmen)
+  const kinds = [can(p, R.weapons) && 'weapon', can(p, R.vehicles) && 'vehicle'].filter((k): k is Kind => Boolean(k));
+  if (kinds.length === 0) return 'Keine Berechtigung';
   const rows = await db().query<{ id: number; kind: Kind; target: string; field: string; before_value: number | null }>(
-    'SELECT `id`, `kind`, `target`, `field`, `before_value` FROM `balance_history` WHERE `undone` = 0 ORDER BY `id` DESC LIMIT 1',
+    `SELECT \`id\`, \`kind\`, \`target\`, \`field\`, \`before_value\` FROM \`balance_history\` WHERE \`undone\` = 0 AND \`kind\` IN (${kinds.map(() => '?').join(', ')}) ORDER BY \`id\` DESC LIMIT 1`,
+    kinds,
   );
   const h = rows[0];
   if (!h) return 'Keine Änderung zum Zurücknehmen.';
@@ -198,7 +203,8 @@ export function panelData(): string {
   });
 }
 
-const refresh = (p: IvPlayer) => p.triggerEvent('balance_setData', panelData());
+// Audit 12.12.2026: Paneldaten nur an Berechtigte (Fehlversuche ohne Recht bekamen die Daten trotzdem)
+const refresh = (p: IvPlayer) => can(p, R.open) && p.triggerEvent('balance_setData', panelData());
 const answer = async (p: IvPlayer, error: string | null) => {
   if (error) notify(p, 'red', 'Balancing', error);
   else notify(p, 'green', 'Balancing', 'Gespeichert – wirkt sofort.');
