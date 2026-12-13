@@ -9,6 +9,7 @@ import { sendWebhook } from '../core/discord';
 import { emitAll } from '../core/events';
 import { hooks } from '../core/hooks';
 import { setAllLights } from '../core/lights';
+import { createLogger } from '../core/logger';
 import { announceAll, notify } from '../core/notify';
 import { isConnected, type Vec3 } from '../core/player';
 import { world } from '../core/world';
@@ -244,8 +245,25 @@ function pressEPurge(_p: unknown, c: Character): boolean {
   return true;
 }
 
+const log = createLogger('halloween');
+
+/**
+ * 13.12.2026 – Event-Objekt setzen und erst nach dem INSERT bestätigen. Vorher kam die Erfolgsmeldung sofort und ein
+ * DB-Fehler ging als unbehandelte Promise-Ablehnung verloren (Objekt fehlte, Admin glaubte es gesetzt).
+ */
+async function placeEventObject(c: Character, kind: 'pumpkin' | 'snow', ev: (color: 'yellow' | 'red', text: string) => void, okText: string): Promise<void> {
+  try {
+    await addEventObjectHere(c, kind);
+  } catch (e) {
+    log.error(`Event-Objekt (${kind}) nicht gespeichert`, e);
+    if (isConnected(c.player)) ev('red', 'Das Objekt konnte nicht gespeichert werden!');
+    return;
+  }
+  if (isConnected(c.player)) ev('yellow', okText);
+}
+
 export function registerHalloween(): void {
-  command('/event', ({ p, c, check }) => {
+  command('/event', async ({ p, c, check }) => {
     if (check.length < 3) return;
     if (!can(p, R.event)) return;
     const [, action, name] = check as [string, string, string];
@@ -268,11 +286,9 @@ export function registerHalloween(): void {
       }
     } else if (action === 'additem') {
       if (name === HALLOWEEN) {
-        ev('yellow', 'Du hast einen Halloween Kürbis gesetzt!');
-        void addEventObjectHere(c, 'pumpkin');
+        await placeEventObject(c, 'pumpkin', ev, 'Du hast einen Halloween Kürbis gesetzt!');
       } else if (name === 'xmas') {
-        ev('yellow', 'Du hast einen Schneehaufen gesetzt!');
-        void addEventObjectHere(c, 'snow');
+        await placeEventObject(c, 'snow', ev, 'Du hast einen Schneehaufen gesetzt!');
       }
     } else if (action === 'location' && name === HALLOWEEN) {
       toxic.loc = p.position;

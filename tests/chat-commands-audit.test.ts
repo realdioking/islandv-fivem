@@ -17,6 +17,8 @@ let nextVeh = 1000;
 let testServer = false;
 let businessRows: Row[] = [];
 let memberRows: Row[] = [];
+/** 13.12.2026: hält die Fahrzeugart-Abfrage an, um Races in /aveh und /veh nachzustellen */
+let vehTypeGate: Promise<void> | null = null;
 
 const hashOf = (s: string) => {
   let h = 0;
@@ -73,7 +75,10 @@ Object.assign(g, {
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 const fakeDb = {
   async query(sql: string): Promise<Row[]> {
-    if (sql.includes('FROM `vehicles` WHERE `vehicleName`')) return [{ vehicleType: 3 }];
+    if (sql.includes('FROM `vehicles` WHERE `vehicleName`')) {
+      if (vehTypeGate) await vehTypeGate;
+      return [{ vehicleType: 3 }];
+    }
     if (sql.includes('FROM `business` WHERE')) return businessRows;
     if (sql.includes('FROM `business_member`')) return memberRows;
     return [];
@@ -203,6 +208,60 @@ describe('Admin-Fahrzeuge /aveh und /veh', () => {
     expect([v.modelName, v.fuel, v.primaryColor]).toEqual(['buzzard', 100, 0]);
     expect(states.get(v.entity)!.neon).toEqual([255, 0, 0]);
     V.despawnAndForget(v);
+  });
+
+  // 13.12.2026 (F1): Race über die DB-Abfrage der Fahrzeugart
+  it('doppeltes /aveh während der Abfrage erzeugt genau ein Fahrzeug (kein verwaistes Entity)', async () => {
+    const mod = C.Mod!;
+    let release!: () => void;
+    vehTypeGate = new Promise((r) => (release = r));
+    const before = nextVeh;
+    const first = handleChat({ p: mod.player, c: mod, message: '/aveh' });
+    const second = handleChat({ p: mod.player, c: mod, message: '/aveh' });
+    await vi.advanceTimersByTimeAsync(0);
+    release();
+    vehTypeGate = null;
+    await Promise.all([first, second]);
+    expect(nextVeh - before).toBe(1);
+    const v = V.vehicleById(-10000 * mod.characterId)!;
+    expect(v.exists()).toBe(true);
+    // danach funktioniert das Umschalten wieder normal
+    await say(mod, '/aveh');
+    expect(V.vehicleById(-10000 * mod.characterId)).toBeUndefined();
+  });
+
+  it('/veh: wird das Fahrzeug während der Abfrage entfernt, entsteht kein neues', async () => {
+    const adm = C.Admin!;
+    await say(adm, '/veh sultan');
+    const v = V.vehicleById(-adm.characterId)!;
+    let release!: () => void;
+    vehTypeGate = new Promise((r) => (release = r));
+    const before = nextVeh;
+    const pending = handleChat({ p: adm.player, c: adm, message: '/veh buzzard' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(v.exists()).toBe(true); // erst nach der Abfrage despawnen
+    V.despawnAndForget(v); // z. B. /dv eines anderen Teammitglieds
+    release();
+    vehTypeGate = null;
+    await pending;
+    expect(nextVeh).toBe(before);
+    expect(V.vehicleById(-adm.characterId)).toBeUndefined();
+  });
+
+  it('/veh ohne Fahrzeug: erscheint während der Abfrage eines unter der ID, wird kein zweites registriert', async () => {
+    const sup = C.Super!;
+    let release!: () => void;
+    vehTypeGate = new Promise((r) => (release = r));
+    const pending = handleChat({ p: sup.player, c: sup, message: '/veh sultan' });
+    await vi.advanceTimersByTimeAsync(0);
+    const other = dbVehicle(-sup.characterId); // gleiche ID bereits belegt
+    const before = nextVeh;
+    release();
+    vehTypeGate = null;
+    await pending;
+    expect(nextVeh).toBe(before);
+    expect(V.vehicleById(-sup.characterId)).toBe(other);
+    V.despawnAndForget(other);
   });
 });
 

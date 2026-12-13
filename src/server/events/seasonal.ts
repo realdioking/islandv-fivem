@@ -68,8 +68,13 @@ function syncEasterObjects(): void {
   }
 }
 
+/** Charaktere, deren Osterfortschritt gerade geladen wird (kein zweites Laden parallel) */
+const easterLoading = new Set<number>();
+
 async function loadEaster(c: Character): Promise<void> {
   const rows = await db().query('SELECT `found` FROM `character_easter_progress` WHERE `character_id` = ? AND `year` = ?', [c.characterId, now().getFullYear()]);
+  // 13.12.2026: inzwischen ausgeloggt bzw. Charakter gewechselt → keinen verwaisten Eintrag anlegen
+  if (!isConnected(c.player) || characterOf(c.player) !== c) return;
   const found = Number(rows[0]?.found ?? 0);
   eggsFound.set(c.characterId, found);
   setTimeout(() => {
@@ -79,13 +84,33 @@ async function loadEaster(c: Character): Promise<void> {
   }, 1500);
 }
 
+/**
+ * Osterfortschritt laden, falls noch nicht geschehen; `true` = geladen. Auch für Spieler, die schon vor Ostern online waren
+ * (characterLoaded lädt nur während Ostern).
+ */
+function ensureEasterLoaded(c: Character): boolean {
+  if (eggsFound.has(c.characterId)) return true;
+  if (!easterLoading.has(c.characterId)) {
+    easterLoading.add(c.characterId);
+    void loadEaster(c)
+      .catch((e) => log.error('Ostern laden', e))
+      .finally(() => easterLoading.delete(c.characterId));
+  }
+  return false;
+}
+
 export function pressEEaster(c: Character): boolean {
   if (!isEaster(now())) return false;
   const p = c.player;
   for (let i = 0; i < GOLDEN_EGGS.length; i++) {
     const near = p.distanceTo(GOLDEN_EGGS[i]!) <= 3 || (i === 1 && p.distanceTo(EGG2_OLD) <= 3);
     if (!near) continue;
-    const found = eggsFound.get(c.characterId) ?? 0;
+    // 13.12.2026: Finden erst nach erfolgreichem Laden – vorher galt „0 gefunden“ und Ei 1 überschrieb den echten Fortschritt
+    if (!ensureEasterLoaded(c)) {
+      notify(p, 'red', 'Ostern', 'Dein Fortschritt wird noch geladen – versuche es gleich noch einmal.');
+      return true;
+    }
+    const found = eggsFound.get(c.characterId)!;
     if (found === i) {
       const next = i + 1;
       eggsFound.set(c.characterId, next);
@@ -93,7 +118,8 @@ export function pressEEaster(c: Character): boolean {
       else notify(p, 'yellow', 'Ostern', EASTER_NOTES[next]!, 60);
       void db()
         .execute(
-          'INSERT INTO `character_easter_progress` (`character_id`, `year`, `found`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `found` = VALUES(`found`)',
+          // 13.12.2026: GREATEST – ein Fortschritt in der DB wird nie durch einen kleineren Wert überschrieben
+          'INSERT INTO `character_easter_progress` (`character_id`, `year`, `found`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `found` = GREATEST(`found`, VALUES(`found`))',
           [c.characterId, now().getFullYear(), next],
         )
         .catch((e) => log.error('Osterfortschritt speichern', e));
@@ -108,9 +134,30 @@ const ADVENT_POS: Vec3 = { x: -2248.3875, y: 270.03024, z: 174.60744 };
 const ITEM_PRESENT = 191;
 const adventTaken = new Map<number, Set<number>>();
 
+/** Charaktere, deren Adventskalender gerade geladen wird (kein zweites Laden parallel) */
+const adventLoading = new Set<number>();
+
 async function loadAdvent(c: Character): Promise<void> {
   const rows = await db().query('SELECT `day` FROM `character_christmas` WHERE `character_id` = ? AND `year` = ?', [c.characterId, now().getFullYear()]);
+  // 13.12.2026: inzwischen ausgeloggt bzw. Charakter gewechselt → keinen verwaisten Eintrag anlegen
+  if (!isConnected(c.player) || characterOf(c.player) !== c) return;
   adventTaken.set(c.characterId, new Set(rows.map((r) => Number(r.day))));
+}
+
+/**
+ * 13.12.2026 – Adventskalender laden, falls noch nicht geschehen; `true` = geladen. Vorher galt ein ungeladener (oder
+ * fehlgeschlagen geladener) Kalender als leer: das Geschenk des Tages gab es erneut, und ein später fertig gewordenes Laden
+ * überschrieb den heute gesetzten Tag (zweites Geschenk möglich). INSERT IGNORE schützte nur die DB, nicht das Item.
+ */
+function ensureAdventLoaded(c: Character): boolean {
+  if (adventTaken.has(c.characterId)) return true;
+  if (!adventLoading.has(c.characterId)) {
+    adventLoading.add(c.characterId);
+    void loadAdvent(c)
+      .catch((e) => log.error('Adventskalender laden', e))
+      .finally(() => adventLoading.delete(c.characterId));
+  }
+  return false;
 }
 
 export function pressEAdvent(c: Character): boolean {
@@ -118,7 +165,11 @@ export function pressEAdvent(c: Character): boolean {
   const p = c.player;
   if (!isAdvent(d) || p.distanceTo(ADVENT_POS) > 3) return false;
   const day = d.getDate();
-  const taken = adventTaken.get(c.characterId) ?? new Set<number>();
+  if (!ensureAdventLoaded(c)) {
+    notify(p, 'red', 'Adventskalender', 'Dein Kalender wird noch geladen – versuche es gleich noch einmal.');
+    return true;
+  }
+  const taken = adventTaken.get(c.characterId)!;
   if (taken.has(day)) {
     notify(p, 'red', 'Adventskalender', 'Du hast bereits ein Geschenk bekommen!');
     return true;
@@ -127,8 +178,7 @@ export function pressEAdvent(c: Character): boolean {
     notify(p, 'red', 'Inventar', 'Du kannst so viel nicht tragen!');
     return true;
   }
-  taken.add(day);
-  adventTaken.set(c.characterId, taken);
+  taken.add(day); // synchron vor jedem await – ein zweites E am selben Tag sieht den Eintrag sofort
   notify(p, 'green', 'Adventskalender', 'Du hast ein Geschenk bekommen!');
   void db()
     .execute('INSERT IGNORE INTO `character_christmas` (`character_id`, `year`, `day`) VALUES (?, ?, ?)', [c.characterId, d.getFullYear(), day])
@@ -213,7 +263,7 @@ function timed(c: Character, itemId: number, ms: number, done: () => void): void
 function registerItems(): void {
   registerItemUse(102, (_p, c) =>
     timed(c, 102, 10_000, () => {
-      c.inv.consumeOne(102);
+      if (!c.inv.consumeOne(102)) return; // 13.12.2026: Item inzwischen weg (abgelegt/gehandelt) → keine Beute
       notify(c.player, 'green', 'Inventar', 'Du hast etwas im Kürbis gefunden!');
       pumpkinLoot(c, rng(1, 201));
     }),
@@ -221,7 +271,7 @@ function registerItems(): void {
   for (const [id, min, max] of [[119, 2500, 4000], [120, 1500, 2500]] as const) {
     registerItemUse(id, (_p, c) =>
       timed(c, id, 3000, () => {
-        c.inv.consumeOne(id);
+        if (!c.inv.consumeOne(id)) return;
         notify(c.player, 'green', 'Portemonnaie', 'Du hast Geld im Portemonnaie Gefunden!');
         c.handTransaction('Kleines Portemonnaie gefunden', rng(min, max));
       }),
@@ -230,7 +280,7 @@ function registerItems(): void {
   for (const id of [97, 98]) {
     registerItemUse(id, (_p, c) =>
       timed(c, id, 3000, () => {
-        c.inv.consumeOne(id);
+        if (!c.inv.consumeOne(id)) return;
         boxLoot(c, id === 97, rng(1, 90));
       }),
     );
@@ -239,7 +289,7 @@ function registerItems(): void {
     const d = now();
     if (!(d.getMonth() === 11 && d.getDate() >= 24)) return;
     timed(c, ITEM_PRESENT, 5000, () => {
-      c.inv.consumeOne(ITEM_PRESENT);
+      if (!c.inv.consumeOne(ITEM_PRESENT)) return;
       notify(c.player, 'green', 'Inventar', 'Du hast dein Geschenk geöffnet!');
       const special = rng(1, 40);
       const t = now();
@@ -252,7 +302,7 @@ function registerItems(): void {
   });
   registerItemUse(226, (_p, c) =>
     timed(c, 226, 5000, () => {
-      c.inv.consumeOne(226);
+      if (!c.inv.consumeOne(226)) return;
       notify(c.player, 'green', 'Inventar', 'Du hast dein Osterei aufgemacht!');
       presentLoot(c, true, rng(1, 80), rng(1, 20));
     }),
@@ -266,8 +316,8 @@ export function registerSeasonal(): void {
   hooks.characterLoaded.add('seasonal', (p) => {
     const c = characterOf(p);
     if (!c) return;
-    if (isEaster(now())) void loadEaster(c).catch((e) => log.error('Ostern laden', e));
-    void loadAdvent(c).catch((e) => log.error('Adventskalender laden', e));
+    if (isEaster(now())) ensureEasterLoaded(c);
+    ensureAdventLoaded(c);
   });
   hooks.playerLeaving.add('seasonal', (p) => {
     const c = characterOf(p);

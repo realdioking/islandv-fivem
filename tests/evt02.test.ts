@@ -237,13 +237,60 @@ describe('Ostern, Advent, Items', () => {
     expect(S.pressEEaster(a)).toBe(false);
   });
 
-  it('Adventskalender einmal pro Tag', () => {
+  // 13.12.2026 (F5): Fortschritt nie verkleinern, Finden erst nach dem Laden
+  it('Ostereier: vor dem Laden kein Fund, danach geladener Stand; Upsert mit GREATEST', async () => {
+    S.setSeasonalClock(() => new Date(2027, 2, 27));
+    const { hooks } = await import('../src/server/core/hooks');
+    await hooks.playerLeaving.run(b.player); // Fortschritt von b aus dem Speicher entfernen
+    rows = [{ found: 3 }];
+    const egg = S.GOLDEN_EGGS;
+    place(b, egg[0]!.x, egg[0]!.y, egg[0]!.z);
+    expect(S.pressEEaster(b)).toBe(true);
+    expect(notes(2).at(-1)).toBe('Dein Fortschritt wird noch geladen – versuche es gleich noch einmal.');
+    expect(sql.filter((s) => s.q.startsWith('INSERT INTO `character_easter_progress`'))).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(0); // Laden abgeschlossen
+    expect(S.eggsFoundOf(b)).toBe(3);
+    S.pressEEaster(b); // Ei 1 erneut: zählt nicht, überschreibt nichts
+    expect(S.eggsFoundOf(b)).toBe(3);
+    place(b, egg[3]!.x, egg[3]!.y, egg[3]!.z);
+    S.pressEEaster(b);
+    expect(S.eggsFoundOf(b)).toBe(4);
+    const up = sql.filter((s) => s.q.startsWith('INSERT INTO `character_easter_progress`'));
+    expect(up).toHaveLength(1);
+    expect(up[0]!.q).toContain('`found` = GREATEST(`found`, VALUES(`found`))');
+    expect(up[0]!.p).toEqual([200, 2027, 4]);
+  });
+
+  it('Adventskalender einmal pro Tag', async () => {
     S.setSeasonalClock(() => new Date(2027, 11, 5));
+    const { hooks } = await import('../src/server/core/hooks');
+    await hooks.characterLoaded.run(a.player); // 13.12.2026: Geschenk erst nach geladenem Kalender
+    await vi.advanceTimersByTimeAsync(0);
     place(a, -2248.3875, 270.03024, 174.60744);
     expect(S.pressEAdvent(a)).toBe(true);
     S.pressEAdvent(a);
     expect(notes(1)).toEqual(['Du hast ein Geschenk bekommen!', 'Du hast bereits ein Geschenk bekommen!']);
     expect(a.inv.getItemAmount(191)).toBe(1);
+  });
+
+  // 13.12.2026: kein Geschenk vor dem Laden; geladener Tag zählt (keine Doppelvergabe nach spätem Laden)
+  it('Adventskalender: vor dem Laden kein Geschenk, bereits geholter Tag aus der DB gilt', async () => {
+    S.setSeasonalClock(() => new Date(2027, 11, 6));
+    const { hooks } = await import('../src/server/core/hooks');
+    await hooks.playerLeaving.run(b.player); // Kalender von b aus dem Speicher entfernen
+    const before = b.inv.getItemAmount(191);
+    rows = [{ day: 6 }];
+    place(b, -2248.3875, 270.03024, 174.60744);
+    expect(S.pressEAdvent(b)).toBe(true);
+    S.pressEAdvent(b); // zweites E während des Ladens: kein zweiter Ladevorgang, kein Geschenk
+    expect(notes(2).at(-1)).toBe('Dein Kalender wird noch geladen – versuche es gleich noch einmal.');
+    expect(sql.filter((s) => s.q.includes('FROM `character_christmas`'))).toHaveLength(1);
+    expect(b.inv.getItemAmount(191)).toBe(before);
+    await vi.advanceTimersByTimeAsync(0);
+    S.pressEAdvent(b);
+    expect(notes(2).at(-1)).toBe('Du hast bereits ein Geschenk bekommen!');
+    expect(b.inv.getItemAmount(191)).toBe(before);
+    expect(sql.filter((s) => s.q.startsWith('INSERT IGNORE INTO `character_christmas`'))).toHaveLength(0);
   });
 
   it('Loot-Tabellen wie im Bestand', () => {

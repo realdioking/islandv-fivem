@@ -194,6 +194,33 @@ describe('Taxi', () => {
     T.exitTaxi(a.player, a);
     S.taxiDrivers.delete(d.characterId);
   });
+  // 13.12.2026 (F4): Kündigung im Rathaus während des Taxidienstes räumt wie exitTaxi auf
+  it('Job kündigen im Dienst: aus Fahrerliste ausgetragen, offene Anfragen verfallen', async () => {
+    const { quitJob } = await import('../src/server/world/cityhall');
+    at(1, T.TAXI_CENTER.x, T.TAXI_CENTER.y, T.TAXI_CENTER.z);
+    a.jobId = 5;
+    T.joinTaxi(a.player, a, 50, 10);
+    S.sendServiceRequest(b.player, b, a.characterId, 4, true, 'Bitte abholen');
+    const id = [...S.allTaxiCalls().keys()].pop()!;
+    expect(S.allTaxiCalls().get(id)!.driverCharacterId).toBe(a.characterId);
+    quitJob(a.player, a);
+    expect([a.inJob, a.jobId]).toEqual([false, 0]);
+    expect(S.taxiDrivers.has(a.characterId)).toBe(false);
+    expect(S.taxiDriverList()).toEqual([]);
+    expect(S.allTaxiCalls().has(id)).toBe(false);
+  });
+  // 13.12.2026: Verlassen des Servers räumt wie exitTaxi auch offene Anfragen an den Fahrer
+  it('Fahrer verlässt den Server: aus Fahrerliste ausgetragen, offene Anfragen verfallen', async () => {
+    const { hooks } = await import('../src/server/core/hooks');
+    at(1, T.TAXI_CENTER.x, T.TAXI_CENTER.y, T.TAXI_CENTER.z);
+    a.jobId = 5;
+    T.joinTaxi(a.player, a, 50, 10);
+    S.sendServiceRequest(b.player, b, a.characterId, 4, true, 'Bitte abholen');
+    const id = [...S.allTaxiCalls().keys()].pop()!;
+    await hooks.playerLeaving.run(a.player);
+    expect(S.taxiDrivers.has(a.characterId)).toBe(false);
+    expect(S.allTaxiCalls().has(id)).toBe(false);
+  });
 });
 
 describe('Hochzeit', () => {

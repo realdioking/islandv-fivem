@@ -10,6 +10,10 @@ const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
 const coords = new Map<string, number[]>();
 const objects: unknown[][] = [];
 let testServer = true;
+/** 13.12.2026: affectedRows der Fake-DB (0 = ID nicht gefunden) */
+let affected = 1;
+let nextPed = 900;
+const deletedPeds = new Set<number>();
 
 const g = globalThis as Record<string, unknown>;
 Object.assign(g, {
@@ -31,6 +35,11 @@ Object.assign(g, {
   GetPlayerRoutingBucket: () => 0,
   Player: () => ({ state: { set: () => undefined } }),
   DropPlayer: () => undefined,
+  CreatePed: () => ++nextPed,
+  DoesEntityExist: (e: number) => e > 0 && !deletedPeds.has(e),
+  DeleteEntity: (e: number) => deletedPeds.add(e),
+  Entity: () => ({ state: { set: () => undefined } }),
+  NetworkGetNetworkIdFromEntity: (e: number) => e + 10000,
   source: 0,
 });
 
@@ -42,7 +51,7 @@ const fakeDb = {
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
-    return { affectedRows: 1, insertId: 42 };
+    return { affectedRows: affected, insertId: 42 };
   },
 };
 
@@ -79,6 +88,7 @@ beforeEach(() => {
   emitted.length = 0;
   executed.length = 0;
   testServer = true;
+  affected = 1;
 });
 
 describe('Bau-Befehle (ADM-01)', () => {
@@ -144,6 +154,45 @@ describe('Bau-Befehle (ADM-01)', () => {
     await say(1, '/co 5');
     expect(executed[0]!.sql).toBe('UPDATE `prison_cell` SET `outX` = ?, `outY` = ?, `outZ` = ? WHERE `cell_ID` = ?');
     expect(executed[0]!.params.at(-1)).toBe(5);
+  });
+});
+
+describe('UPDATE per ID ohne Treffer (13.12.2026, F8)', () => {
+  it.each([
+    ['/co 999', 'Zelle'],
+    ['/cvsc 999', 'Vehicle Shop'],
+    ['/cvsv 999', 'Vehicle Shop'],
+    ['/cvsvs 999', 'Vehicle Shop'],
+    ['/sfs 3', 'Fraktion'],
+  ])('%s meldet „ID nicht gefunden“ statt Erfolg', async (cmd, header) => {
+    affected = 0;
+    await say(2, cmd);
+    expect(executed[0]!.sql.startsWith('UPDATE')).toBe(true);
+    expect(notes(2)).toEqual([{ header, text: 'ID nicht gefunden.' }].map((n) => expect.objectContaining(n)));
+  });
+
+  it('mit Treffer weiterhin Erfolgsmeldung', async () => {
+    await say(2, '/cvsc 4');
+    expect(notes(2).at(-1)!.text).toBe('Du hast die Kamera gesetzt!');
+  });
+});
+
+describe('/spawnped je Admin (13.12.2026, F9)', () => {
+  it('neuer Ped löscht den vorherigen desselben Admins, nicht den eines anderen; Verlassen räumt auf', async () => {
+    await say(1, '/spawnped a_m_m_bevhills_01');
+    const first = nextPed;
+    await say(2, '/spawnped a_m_m_bevhills_01');
+    const other = nextPed;
+    await say(1, '/spawnped a_f_y_beach_01');
+    expect(deletedPeds.has(first)).toBe(true);
+    expect(deletedPeds.has(other)).toBe(false);
+    await say(1, '/animped dict anim');
+    const anim = emitted.filter((e) => e.name === 'iv:world:pedAnim').at(-1)!;
+    expect(anim.args[0]).toBe(nextPed + 10000); // eigener (neuester) Ped
+    const { hooks } = await import('../src/server/core/hooks');
+    const { players } = await import('../src/server/core/player');
+    await hooks.playerLeaving.run(players.get(2));
+    expect(deletedPeds.has(other)).toBe(true);
   });
 });
 

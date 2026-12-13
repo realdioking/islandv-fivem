@@ -1,12 +1,12 @@
 import { stopAnimation } from '../character/animation';
-import { characters, type Character } from '../character/character';
+import { characterOf, characters, type Character } from '../character/character';
 import type { Queryable, Row } from '../core/db';
 import { db } from '../core/db';
 import { emitAll } from '../core/events';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
-import type { IvPlayer, Vec3 } from '../core/player';
+import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { houseById } from '../housing/houses';
 import { registerItemUse } from '../inventory/use/registry';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
@@ -199,6 +199,15 @@ function breakDoor(c: Character, itemId: number, door: Door, consumeChance: numb
   });
 }
 
+/**
+ * 13.12.2026 – Ist das Ziel am Ende der 30–59 s noch befreibar? Bisher wurde nur beim Start geprüft: wer inzwischen von der
+ * Polizei entfesselt, weggetragen, ausgeloggt oder auf einen anderen Charakter gewechselt war, wurde trotzdem „befreit“
+ * (Fesselzustand eines neuen Charakters zurückgesetzt, Dietrich verbraucht).
+ */
+export function cuffTargetStillValid(p: IvPlayer, t: Character): boolean {
+  return t.loaded && isConnected(t.player) && characterOf(t.player) === t && t.policeCuffed && p.distanceTo(t.player.position) < 2;
+}
+
 /** Item 65 ohne Tür: nächste von der Polizei gefesselte Person (< 2 m) befreien */
 function freeCuffed(p: IvPlayer, c: Character): void {
   let target: Character | undefined;
@@ -220,6 +229,13 @@ function freeCuffed(p: IvPlayer, c: Character): void {
     ms: secs * 1000,
     freeze: true,
     done: () => {
+      if (!cuffTargetStillValid(p, t)) {
+        // Abbruch ohne Verbrauch des Dietrichs: es wurde nichts aufgeschlossen
+        finishUse(c);
+        p.triggerEvent('player_freeze', false);
+        notify(p, 'red', 'Fesseln', 'Die Person ist nicht mehr in deiner Nähe oder nicht mehr gefesselt.');
+        return;
+      }
       c.inv.takeItem(ITEM_LOCKPICK, 1);
       finishUse(c);
       p.triggerEvent('player_freeze', false);

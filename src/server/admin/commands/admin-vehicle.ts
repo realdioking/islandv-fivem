@@ -1,9 +1,9 @@
-import type { Character } from '../../character/character';
+import { characterOf, type Character } from '../../character/character';
 import { db } from '../../core/db';
 import { createLogger } from '../../core/logger';
-import type { IvPlayer } from '../../core/player';
+import { isConnected, type IvPlayer } from '../../core/player';
 import { PersistentBag } from '../../inventory/bag';
-import { addVehicle, IvVehicle } from '../../vehicles/vehicle';
+import { addVehicle, IvVehicle, vehicleById } from '../../vehicles/vehicle';
 
 /**
  * Admin-Fahrzeuge ohne Datenbankeintrag – Port von `new VehicleHandler(string model, Player player, int primary, int secondary)`
@@ -98,11 +98,24 @@ export function seatDriverLater(p: IvPlayer, entity: number, ms = 200): void {
   }, ms);
 }
 
-/** VehicleHandler(model, player, primary, secondary): erzeugen, registrieren, Admin hineinsetzen */
+/**
+ * Admin ist nach einem await noch derselbe, geladene Charakter auf dem Server (13.12.2026): sonst würde ein Fahrzeug für
+ * einen bereits getrennten Spieler bzw. einen gewechselten Charakter erzeugt und bliebe ohne Besitzer in der Welt.
+ */
+export const adminStillPresent = (p: IvPlayer, c: Character): boolean => isConnected(p) && characterOf(p) === c;
+
+/**
+ * VehicleHandler(model, player, primary, secondary): erzeugen, registrieren, Admin hineinsetzen.
+ * 13.12.2026: Nach dem await (Fahrzeugart aus der DB) wird erneut geprüft, ob unter `id` inzwischen ein Fahrzeug registriert
+ * wurde (z. B. zweiter /aveh während der Abfrage) und ob der Admin noch da ist – sonst würde addVehicle den Registereintrag
+ * überschreiben und das ältere Fahrzeug-Entity bliebe verwaist in der Welt (kein /dv, kein /aveh-Entfernen mehr möglich).
+ */
 export async function spawnAdminVehicle(p: IvPlayer, c: Character, id: number, model: string, primary: number, secondary: number): Promise<AdminVehicle | null> {
+  const vehicleType = await vehicleTypeOf(model);
+  if (vehicleById(id) || !adminStillPresent(p, c)) return null;
   const pos = p.position;
   const heading = p.heading;
-  const v = new AdminVehicle(id, model, c, pos, heading, primary, secondary, await vehicleTypeOf(model));
+  const v = new AdminVehicle(id, model, c, pos, heading, primary, secondary, vehicleType);
   if (!v.spawn()) return null;
   addVehicle(v);
   seatDriverLater(p, v.entity);

@@ -351,6 +351,15 @@ async function start(): Promise<void> {
 // Verbindungsprüfung sofort registrieren; bis Datenbank und Migrationen bereit sind, wird abgewiesen.
 registerConnectionChecks();
 
+/**
+ * 13.12.2026 – Auffangnetz für Promise-Ablehnungen ohne catch (z. B. `void asyncFn()` mit DB-Fehler): bisher gingen sie still
+ * verloren bzw. landeten ohne Bereich in der Konsole. Jetzt mit Stacktrace im Log; der Server läuft weiter. Kein Ersatz für
+ * Fehlerbehandlung am Aufrufer – jeder Eintrag hier ist ein Fehler, der dort behoben werden sollte.
+ */
+process.on('unhandledRejection', (reason) => {
+  log.error('Unbehandelte Promise-Ablehnung', reason instanceof Error ? reason.stack ?? reason : reason);
+});
+
 on('onResourceStart', (name: string) => {
   if (name !== GetCurrentResourceName()) return;
   start().catch((e) => {

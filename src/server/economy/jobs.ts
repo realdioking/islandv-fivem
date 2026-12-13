@@ -11,6 +11,7 @@ import { onPressE } from '../keypress/press-e';
 import { specialVehicleOf } from '../vehicles/special';
 import { deleteJobVehicles, JOB_VEHICLE_ID, jobVehicleOf, resetJobVehicles, showJobMenu, spawnJobVehicles, type JobVehicleDef } from './job-common';
 import { isRouteJob, registerRouteJobs, resetRouteJobState, routeCheckPoint, routeJobStart, spawnRouteJobDepots, startRouteJob, stopRouteJob } from './route-jobs';
+import { clearTaxiDuty, TAXI_JOB } from '../world/taxi';
 import { distance3 as dist } from '../../shared/math';
 import { roundMoney } from '../../shared/math';
 
@@ -147,6 +148,8 @@ export function startJob(p: IvPlayer, c: Character, random: () => number = Math.
 
 export function stopJob(p: IvPlayer, c: Character): void {
   if (!c.inJob) return;
+  // 13.12.2026: Taxi (Job 5) hat keinen Jobfahrzeug-/Routenzustand, sondern den Taxidienst (world/taxi.ts) – dort austragen
+  if (c.jobId === TAXI_JOB) clearTaxiDuty(c);
   deleteJobVehicles(c.accountId);
   stopRouteJob(c.accountId);
   c.inJob = false;

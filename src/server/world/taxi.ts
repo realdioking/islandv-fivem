@@ -51,12 +51,21 @@ export function joinTaxi(p: IvPlayer, c: Character, driveTo: number, perKM: numb
   c.inJob = true;
 }
 
-export function exitTaxi(p: IvPlayer, c: Character): void {
-  if (c.jobId !== TAXI_JOB) return;
+/**
+ * Fahrer aus dem Taxidienst austragen: Fahrerliste und offene Anfragen an ihn. Genutzt von exitTaxi und – 13.12.2026 – von
+ * economy/jobs.ts stopJob (Kündigung im Rathaus während des Dienstes; vorher blieb der Fahrer in der Liste und bekam weiter
+ * Anfragen, obwohl er keinen Taxijob mehr hatte).
+ */
+export function clearTaxiDuty(c: Character): void {
   taxiDrivers.delete(c.characterId);
   // Audit 12.12.2026: offene Anfragen an diesen Fahrer verfallen (sonst Preis nach Neuanmeldung änderbar)
   const calls = allTaxiCalls();
   for (const [id, call] of calls) if (call.driverCharacterId === c.characterId) calls.delete(id);
+}
+
+export function exitTaxi(p: IvPlayer, c: Character): void {
+  if (c.jobId !== TAXI_JOB) return;
+  clearTaxiDuty(c);
   notify(p, 'yellow', 'Taxizentrale', 'Du hast den Taxidienst verlassen!');
   c.inJob = false;
 }
@@ -96,6 +105,7 @@ export function registerTaxi(): void {
   onClient('taxi_acceptRequest', [arg.int(0)] as const, withChar(acceptTaxiCall));
   hooks.playerLeaving.add('taxi', (p) => {
     const c = characterOf(p);
-    if (c) taxiDrivers.delete(c.characterId);
+    // 13.12.2026: wie exitTaxi auch offene Anfragen an diesen Fahrer verfallen lassen (sonst hingen sie ohne Fahrer)
+    if (c) clearTaxiDuty(c);
   });
 }

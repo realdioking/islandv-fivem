@@ -12,7 +12,7 @@ import { spawnType } from '../../vehicles/model-type';
 import { allVehicles, despawnAndForget, indexEntity, vehicleByEntity, vehicleById, type IvVehicle } from '../../vehicles/vehicle';
 import { logAdmin } from '../log';
 import { command, tryInt, tryNum } from '../../chat/registry';
-import { AdminVehicle, seatDriverLater, spawnAdminVehicle, vehicleTypeOf } from './admin-vehicle';
+import { AdminVehicle, adminStillPresent, seatDriverLater, spawnAdminVehicle, vehicleTypeOf } from './admin-vehicle';
 import { can, defineRights } from '../../core/rights';
 import { round2 as r2 } from '../../../shared/math';
 import { FV_MAX, insertFractionVehicles } from '../fraction-vehicles';
@@ -68,6 +68,22 @@ const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
 const pedVehicle = (p: IvPlayer) => GetVehiclePedIsIn(p.ped, false);
 
+/**
+ * 13.12.2026 – /aveh und /veh warten auf die DB (Fahrzeugart). Ein zweiter Aufruf während dieser Zeit (Doppelklick, Makro)
+ * erzeugte ein zweites Entity unter derselben ID; das erste blieb verwaist. Je Charakter läuft deshalb höchstens ein
+ * Admin-Fahrzeug-Vorgang gleichzeitig; weitere Aufrufe werden bis zum Ende still verworfen.
+ */
+const adminVehicleBusy = new Set<number>();
+async function exclusiveAdminVehicle(c: Character, fn: () => Promise<void>): Promise<void> {
+  if (adminVehicleBusy.has(c.characterId)) return;
+  adminVehicleBusy.add(c.characterId);
+  try {
+    await fn();
+  } finally {
+    adminVehicleBusy.delete(c.characterId);
+  }
+}
+
 /** Einparken wie /dv und /dvr: inGarage = 1, Motor aus, km/Tank sichern, Fahrzeug weg (Leitstelle über onVehicleRemoved) */
 async function parkVehicle(v: IvVehicle): Promise<void> {
   despawnAndForget(v);
@@ -80,14 +96,16 @@ export function registerVehicleCommands(): void {
   // /aveh – Oppressor Mk II an/aus (Level 1+)
   command('/aveh', async ({ p, c }) => {
     if (!can(p, R.aveh)) return;
-    const existing = vehicleById(avehId(c));
-    if (existing) {
-      despawnAndForget(existing);
-      logAdmin(p, 'Fahrzeug', `${rpLabel(c)} hat das AVEH entfernt!`, true);
-      return;
-    }
-    logAdmin(p, 'Fahrzeug', `${rpLabel(c)} hat das AVEH gespawnt!`, true);
-    await spawnAdminVehicle(p, c, avehId(c), AVEH_MODEL, 150, 150);
+    await exclusiveAdminVehicle(c, async () => {
+      const existing = vehicleById(avehId(c));
+      if (existing) {
+        despawnAndForget(existing);
+        logAdmin(p, 'Fahrzeug', `${rpLabel(c)} hat das AVEH entfernt!`, true);
+        return;
+      }
+      logAdmin(p, 'Fahrzeug', `${rpLabel(c)} hat das AVEH gespawnt!`, true);
+      await spawnAdminVehicle(p, c, avehId(c), AVEH_MODEL, 150, 150);
+    });
   });
 
   // /veh MODELL (Level 3+) – eigenes Admin-Fahrzeug erzeugen bzw. Modell tauschen
@@ -95,8 +113,16 @@ export function registerVehicleCommands(): void {
     if (check.length < 2) return;
     if (!can(p, R.veh)) return;
     const model = check[1]!;
+    await exclusiveAdminVehicle(c, () => spawnOrSwapVeh(p, c, model));
+  });
+
+  async function spawnOrSwapVeh(p: IvPlayer, c: Character, model: string): Promise<void> {
     const v = vehicleById(vehId(c));
     if (v instanceof AdminVehicle) {
+      // 13.12.2026: Fahrzeugart VOR dem Despawn lesen und danach erneut prüfen – sonst stand das Fahrzeug während der
+      // DB-Abfrage ohne Entity im Register bzw. wurde zwischenzeitlich (/dv, Verlassen) entfernt und hier neu erzeugt.
+      const vehicleType = await vehicleTypeOf(model);
+      if (vehicleById(vehId(c)) !== v || !adminStillPresent(p, c)) return;
       v.primaryColor = 0;
       v.secondaryColor = 0;
       v.despawn();
@@ -106,7 +132,7 @@ export function registerVehicleCommands(): void {
       v.z = pos.z;
       v.r = p.heading;
       v.modelName = model;
-      v.vehicleType = await vehicleTypeOf(model);
+      v.vehicleType = vehicleType;
       v.defect = false;
       v.fix(); // health 1000; neues Fahrzeug ohne Schäden
       v.engine = true;
@@ -124,7 +150,7 @@ export function registerVehicleCommands(): void {
     }
     logAdmin(p, 'Fahrzeug', `${rpLabel(c)} hat das Fahrzeug: ${model} gespawnt!`, true);
     await spawnAdminVehicle(p, c, vehId(c), model, 0, 0);
-  });
+  }
 
   // /fixveh (Level 3+) – im Fahrzeug: dieses inkl. Tank; zu Fuß: alle Fahrzeuge in 3 m
   command('/fixveh', ({ p, c }) => {

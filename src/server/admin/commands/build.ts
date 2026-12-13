@@ -16,6 +16,7 @@ import { allDealers, refreshDealerOffers } from '../../vehicles/dealer';
 import { logAdmin } from '../log';
 import { multiVehicleModel } from './vehicles';
 import { can, defineRights } from '../../core/rights';
+import { hooks } from '../../core/hooks';
 
 /** Rechte der Bau-Befehle (Rechte-Panel). Standard = bisheriges Level; Gamedesign-Rolle für alles, was ingame angelegt wird. */
 const R = defineRights('Bauen', {
@@ -141,13 +142,33 @@ const pos5 = (p: IvPlayer) => {
 const insert = (sql: string, params: (string | number)[]) => db().execute(sql, params);
 /** Rückmeldung für Befehle, die im Bestand still blieben – mit der neuen ID zur Weiterarbeit. */
 const saved = (p: IvPlayer, header: string, id: number) => notify(p, 'green', header, `Gespeichert (ID ${id}).`);
+/**
+ * UPDATE per ID (13.12.2026): Bestand und bisheriger Port meldeten Erfolg auch ohne Treffer (falsche ID). affectedRows zählt
+ * bei mysql2 die gefundenen Zeilen (Standard-Flag FOUND_ROWS) – 0 heißt: die ID existiert nicht. Dann Hinweis und `false`.
+ */
+const updateById = async (p: IvPlayer, header: string, sql: string, params: (string | number)[]): Promise<boolean> => {
+  if ((await insert(sql, params)).affectedRows > 0) return true;
+  notify(p, 'red', header, 'ID nicht gefunden.');
+  return false;
+};
 
 const log = createLogger('build');
 
-/** CreatePed.myPed – im Bestand ein gemeinsames Feld für alle Admins. */
-let myPed = 0;
+/**
+ * CreatePed.myPed – im Bestand ein gemeinsames Feld für alle Admins: jeder /spawnped überschrieb den Verweis, der alte Ped
+ * blieb verwaist in der Welt (SetEntityOrphanMode 2) und /animped bewegte den Ped eines anderen Admins.
+ * 13.12.2026: ein Test-Ped je Admin (Server-ID); ein neuer /spawnped löscht den vorherigen, beim Verlassen wird er entfernt.
+ */
+const testPeds = new Map<number, number>();
+function deleteTestPed(src: number): void {
+  const ped = testPeds.get(src);
+  testPeds.delete(src);
+  if (ped && DoesEntityExist(ped)) DeleteEntity(ped);
+}
 
 export function registerBuildCommands(): void {
+  hooks.playerLeaving.add('build-testPed', (p) => deleteTestPed(p.id));
+
   /* ---------- Teleport.cs ---------- */
   dev('/getteam', {
     right: { exactLevel: 7 },
@@ -183,7 +204,7 @@ export function registerBuildCommands(): void {
     args: ['int'],
     usage: '[Zellen-ID]',
     run: async (p, _c, [cellId]) => {
-      await insert('UPDATE `prison_cell` SET `outX` = ?, `outY` = ?, `outZ` = ? WHERE `cell_ID` = ?', [...pos4(p), cellId]);
+      if (!(await updateById(p, 'Zelle', 'UPDATE `prison_cell` SET `outX` = ?, `outY` = ?, `outZ` = ? WHERE `cell_ID` = ?', [...pos4(p), cellId]))) return;
       notify(p, 'green', 'Zelle', `Ausgang für Zelle ${cellId} gesetzt.`);
       await loadCells(db()); // Port: sofort nutzbar (Bestand erst nach Neustart)
     },
@@ -410,15 +431,17 @@ export function registerBuildCommands(): void {
     args: ['str'],
     usage: '[Ped-Name]',
     run: (p, _c, [pedName]) => {
-      myPed = createWorldPed(GetHashKey(pedName), p.position, 0);
+      deleteTestPed(p.id);
+      testPeds.set(p.id, createWorldPed(GetHashKey(pedName), p.position, 0));
     },
   });
   dev('/animped', {
     right: R.animped,
     args: ['str', 'str'],
     usage: '[Dict] [Anim]',
-    run: (_p, _c, [dict, anim]) => {
-      if (myPed && DoesEntityExist(myPed)) playWorldPedAnimation(myPed, true, dict, anim);
+    run: (p, _c, [dict, anim]) => {
+      const ped = testPeds.get(p.id);
+      if (ped && DoesEntityExist(ped)) playWorldPedAnimation(ped, true, dict, anim);
     },
   });
 
@@ -499,7 +522,7 @@ export function registerBuildCommands(): void {
     usage: '[Autohaus-ID]',
     run: async (p, _c, [shopId]) => {
       const v = p.position;
-      await insert('UPDATE `vehicleshop` SET `camX` = ?, `camY` = ?, `camZ` = ? WHERE `id` = ?', [r5(v.x), r5(v.y), r5(v.z + 0.9), shopId]);
+      if (!(await updateById(p, 'Vehicle Shop', 'UPDATE `vehicleshop` SET `camX` = ?, `camY` = ?, `camZ` = ? WHERE `id` = ?', [r5(v.x), r5(v.y), r5(v.z + 0.9), shopId]))) return;
       notify(p, 'green', 'Vehicle Shop', 'Du hast die Kamera gesetzt!');
     },
   });
@@ -508,7 +531,7 @@ export function registerBuildCommands(): void {
     args: ['int'],
     usage: '[Autohaus-ID]',
     run: async (p, _c, [shopId]) => {
-      await insert('UPDATE `vehicleshop` SET `vehX` = ?, `vehY` = ?, `vehZ` = ?, `vehR` = ? WHERE `id` = ?', [...pos5(p), r5(heading(p)), shopId]);
+      if (!(await updateById(p, 'Vehicle Shop', 'UPDATE `vehicleshop` SET `vehX` = ?, `vehY` = ?, `vehZ` = ?, `vehR` = ? WHERE `id` = ?', [...pos5(p), r5(heading(p)), shopId]))) return;
       notify(p, 'green', 'Vehicle Shop', 'Du hast die Vehiclezone gesetzt!');
     },
   });
@@ -517,7 +540,7 @@ export function registerBuildCommands(): void {
     args: ['int'],
     usage: '[Autohaus-ID]',
     run: async (p, _c, [shopId]) => {
-      await insert('UPDATE `vehicleshop` SET `vehBuyX` = ?, `vehBuyY` = ?, `vehBuyZ` = ?, `vehBuyR` = ? WHERE `id` = ?', [...pos5(p), r5(heading(p)), shopId]);
+      if (!(await updateById(p, 'Vehicle Shop', 'UPDATE `vehicleshop` SET `vehBuyX` = ?, `vehBuyY` = ?, `vehBuyZ` = ?, `vehBuyR` = ? WHERE `id` = ?', [...pos5(p), r5(heading(p)), shopId]))) return;
       notify(p, 'green', 'Vehicle Shop', 'Du hast die Kaufzone gesetzt!');
     },
   });
@@ -539,7 +562,7 @@ export function registerBuildCommands(): void {
     usage: '[Fraktions-ID]',
     run: async (p, _c, [fid]) => {
       if (!(await fractionExists(fid))) return;
-      await insert('UPDATE `fraction` SET `storageX` = ?, `storageY` = ?, `storageZ` = ? WHERE `id` = ?', [...pos4(p), fid]);
+      if (!(await updateById(p, 'Fraktion', 'UPDATE `fraction` SET `storageX` = ?, `storageY` = ?, `storageZ` = ? WHERE `id` = ?', [...pos4(p), fid]))) return;
       notify(p, 'green', 'Fraktion', `Lager für Fraktion ${fid} gesetzt.`);
     },
   });

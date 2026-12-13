@@ -202,6 +202,25 @@ describe('Aufbrechen', () => {
     expect(a.inv.getItemAmount(65)).toBe(0);
     expect(to(2, 'player_setCuffed').at(-1)!.args).toEqual([false]);
   });
+  // 13.12.2026 (F3): Ziel wird am Ende der Wartezeit erneut geprüft
+  it.each([
+    ['entfernt sich', () => coords.set(2, [20, 10, 10])],
+    ['wurde inzwischen entfesselt', () => (o.policeCuffed = false)],
+  ])('Dietrich: Ziel %s → Abbruch ohne Befreien und ohne Verbrauch', async (_name, change) => {
+    D.setDoors([]);
+    o.policeCuffed = true;
+    coords.set(2, [11, 10, 10]);
+    a.inv.addItem(65, 1);
+    const pending: (() => void)[] = [];
+    (globalThis as { setTimeout: unknown }).setTimeout = (fn: () => void) => (pending.push(fn), 0);
+    await dispatchItemUse(a.player, a, 65);
+    change();
+    for (const fn of pending.splice(0)) fn();
+    expect(to(2, 'player_setCuffed')).toHaveLength(0);
+    expect(a.inv.getItemAmount(65)).toBe(1);
+    expect(a.itemUse).toBe(false);
+    expect(notes(1).at(-1)).toBe('Die Person ist nicht mehr in deiner Nähe oder nicht mehr gefesselt.');
+  });
 });
 
 describe('Jumppoints', () => {
