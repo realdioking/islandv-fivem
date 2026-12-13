@@ -7,9 +7,9 @@ import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
-import { can, defineRights } from '../core/rights';
+import { can } from '../core/rights';
 import { arg, cleanText } from '../../shared/validation';
-import { SUPPORT_MIN_LEVEL, SUPPORT_RIGHTS, endChat, startSupportChat, teleportAdminTo } from './support';
+import { SUPPORT_RIGHTS, TICKET_RIGHTS, endChat, setStoredTicketAction, startSupportChat, teleportAdminTo } from './support';
 import {
   TICKET_FILTERS,
   TICKET_LIMITS,
@@ -44,14 +44,15 @@ import {
  * - Spieler: Benachrichtigung bei Antwort, Übernahme und Statuswechsel (wenn online); /ticket zeigt eigene Tickets,
  *   /ticket <id> den Verlauf (so sieht man auch Antworten, die offline kamen), /ticket <id> <text> antwortet.
  *
+ * - 12.12.2026 (Prüfung): Statuswechsel atomar mit Bearbeiter-Bedingung; „offen“ löst die Zuweisung; ohne Datenbank
+ *   bekommt das Team den Anfragetext (Live-Anfrage ohne Ticket); die Legacy-Events der Live-Liste nutzen runTicketAction.
+ *
  * Alle Rechte werden serverseitig geprüft; Texte werden bereinigt und gekürzt (cleanText), Abfragen sind parametrisiert.
  */
 const log = createLogger('laptop-tickets');
 
-export const TICKET_RIGHTS = defineRights('Support', {
-  ticketNotes: { label: 'Support-Tickets – interne Notizen sehen und schreiben', minRank: SUPPORT_MIN_LEVEL },
-  ticketOverride: { label: 'Support-Tickets – Tickets anderer Teammitglieder übernehmen, abgeben, beantworten und Status ändern', minRank: 5 },
-});
+/** Rechte support.ticketNotes / support.ticketOverride – seit 12.12.2026 in laptop/support.ts definiert (Live-Liste prüft sie mit) */
+export { TICKET_RIGHTS };
 
 /** Mindestabstand zwischen zwei /support bzw. /ticket-Nachrichten eines Accounts */
 export const SUPPORT_COOLDOWN_MS = 30_000;
@@ -135,7 +136,8 @@ export async function submitSupportRequest(p: IvPlayer, c: Character, req: Suppo
   } catch (e) {
     log.error('Ticket konnte nicht gespeichert werden – nur Live-Liste', e);
     addSupportCall(p.accountName ?? '', name, req.liveText, req.pos.x, req.pos.y, req.pos.z);
-    for (const r of teamRecipients(NOTIFY_LEVEL)) notify(r.player, 'pink', 'Support', 'Neue Supportanfrage', 5);
+    // 12.12.2026: Text mitschicken – die Anfrage gibt es nur in der Live-Liste (Support-App „Live-Anfragen“), kein Ticket
+    for (const r of teamRecipients(NOTIFY_LEVEL)) notify(r.player, 'pink', 'Support', `Neue Supportanfrage (ohne Ticket) von ${name}: ${short(req.text, 200)}`, 15);
     notify(p, 'green', 'Support', 'Nachricht gesendet!', 5);
     return null;
   }
@@ -282,11 +284,15 @@ export async function runTicketAction(p: IvPlayer, c: Character, id: number, act
       if (!isTicketStatus(value)) return fail('Unbekannter Status');
       if (value === t.status) return fail(`Das Ticket ist bereits „${TICKET_STATUS_LABEL[value]}“.`);
       if (!mayEdit) return fail(`Das Ticket bearbeitet ${t.assigneeName} – Status ändern darf nur der Bearbeiter.`);
+      // 12.12.2026: ohne Override mit Bearbeiter-Bedingung im UPDATE (frei oder eigenes) – sonst konnte ein inzwischen
+      // von jemand anderem übernommenes Ticket noch umgestellt werden (Race zwischen Lesen und Schreiben)
+      const guard = override ? null : me;
+      const changed = 'Status konnte nicht geändert werden – das Ticket wurde inzwischen geändert oder übernommen.';
       // „in Bearbeitung“ ohne Bearbeiter: wer den Status setzt, übernimmt das Ticket
       if (value === 'in_progress' && free) {
-        if (t.status === 'done' && !(await setTicketStatus(t.id, 'open'))) return fail('Status konnte nicht geändert werden.');
+        if (t.status === 'done' && !(await setTicketStatus(t.id, 'open', guard))) return fail(changed);
         if (!(await assignTicket(t.id, me, name, false))) return fail('Das Ticket wurde inzwischen von jemand anderem übernommen.');
-      } else if (!(await setTicketStatus(t.id, value))) return fail('Status konnte nicht geändert werden.');
+      } else if (!(await setTicketStatus(t.id, value, guard))) return fail(changed);
       auditForeign(`den Status auf „${TICKET_STATUS_LABEL[value]}“ gesetzt`);
       await addTicketMessage(t.id, 'system', me, name, `${name} hat den Status auf „${TICKET_STATUS_LABEL[value]}“ gesetzt.`);
       if (value === 'done') {
@@ -331,8 +337,7 @@ export async function runTicketAction(p: IvPlayer, c: Character, id: number, act
     case 'chat': {
       const author = authorOnline(t);
       if (!author) return fail('Der Spieler ist nicht online.');
-      startSupportChat(p, c, [author], t.accountName);
-      return ok();
+      return startSupportChat(p, c, [author], t.accountName) ? ok() : fail('');
     }
   }
 }
@@ -380,6 +385,8 @@ export function registerSupportTickets(): void {
       const c = characterOf(p);
       if (c && can(p, SUPPORT_RIGHTS.use)) await fn(p, c, ...a);
     };
+  // Legacy-Events der Live-Liste (laptop/support.ts) laufen bei gespeicherten Tickets über dieselbe Prüfung
+  setStoredTicketAction(runTicketAction);
   const filterArg = arg.optional(arg.str(16), 'active');
   const searchArg = arg.optional(arg.str(60), '');
 

@@ -9,7 +9,8 @@ import { formatGermanDateTime, parseDbDate } from '../../shared/datetime';
  * über diese Funktionen mit, und laptop/tickets.ts (App, Rechte, Benachrichtigungen) baut darauf auf.
  *
  * Statuswechsel und Zuweisung laufen atomar über die WHERE-Bedingung (kein Lesen-dann-Schreiben): zwei Teammitglieder,
- * die gleichzeitig „Übernehmen“ klicken, bekommen nicht beide das Ticket.
+ * die gleichzeitig „Übernehmen“ klicken, bekommen nicht beide das Ticket. Seit 12.12.2026 gilt das auch für
+ * Statuswechsel (Bearbeiter-Bedingung in setTicketStatus).
  */
 export const TICKET_STATUSES = ['open', 'in_progress', 'done'] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
@@ -223,11 +224,21 @@ export async function releaseTicket(id: number, expectedAssignee: number | null)
   return res.affectedRows > 0;
 }
 
-/** Status setzen (nur bei tatsächlicher Änderung); `closed_at` folgt dem Status „erledigt“ */
-export async function setTicketStatus(id: number, status: TicketStatus): Promise<boolean> {
+/**
+ * Status setzen (nur bei tatsächlicher Änderung); `closed_at` folgt dem Status „erledigt“.
+ * `actorAccountId`: Bearbeiter-Bedingung im UPDATE (Ticket frei oder diesem Account zugewiesen) – atomar gegen
+ * gleichzeitige Übernahme durch jemand anderen; null = ohne Bedingung (Recht support.ticketOverride).
+ * 12.12.2026: „offen“ löst die Zuweisung – sonst blieb ein offenes Ticket einem Bearbeiter zugeordnet und war für
+ * alle anderen ohne Override blockiert.
+ */
+export async function setTicketStatus(id: number, status: TicketStatus, actorAccountId: number | null): Promise<boolean> {
+  const unassign = status === 'open' ? ', `assignee_account_id` = NULL, `assignee_name` = NULL' : '';
+  const guard = actorAccountId === null ? '' : ' AND (`assignee_account_id` IS NULL OR `assignee_account_id` = ?)';
+  const params: SqlParam[] = [status, status, id, status];
+  if (actorAccountId !== null) params.push(actorAccountId);
   const res = await db().execute(
-    "UPDATE `support_tickets` SET `status` = ?, `closed_at` = IF(? = 'done', NOW(), NULL), `updated_at` = NOW() WHERE `id` = ? AND `status` <> ?",
-    [status, status, id, status],
+    `UPDATE \`support_tickets\` SET \`status\` = ?, \`closed_at\` = IF(? = 'done', NOW(), NULL)${unassign}, \`updated_at\` = NOW() WHERE \`id\` = ? AND \`status\` <> ?${guard}`,
+    params,
   );
   return res.affectedRows > 0;
 }

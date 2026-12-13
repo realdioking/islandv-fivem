@@ -12,6 +12,8 @@ export interface SupportCall {
   name: string;
   text: string;
   worker: string;
+  /** Account des Bearbeiters (12.12.2026: Prüfung eigenes/freies/fremdes Ticket nicht nur über den Namen) */
+  workerAccountId?: number;
   time: Date;
   x: number;
   y: number;
@@ -34,4 +36,14 @@ export function addSupportCall(accname: string, name: string, text: string, x: n
 /** Live-Einträge eines gespeicherten Tickets entfernen (Ticket erledigt) */
 export function removeSupportCallsOfTicket(ticketId: number): void {
   for (const [id, call] of supportCalls) if (call.ticketId === ticketId) supportCalls.delete(id);
+}
+
+/**
+ * 12.12.2026: Live-Einträge ohne gespeichertes Ticket (Datenbank war bei /support nicht erreichbar) eines Accounts
+ * entfernen – beim Verlassen des Spielers (laptop/support.ts, Hook playerLeaving). Ohne das blieben sie für immer im
+ * Speicher, weil kein Ticketstatus sie aufräumt.
+ */
+export function removeLiveSupportCallsOf(accname: string): void {
+  if (!accname) return;
+  for (const [id, call] of supportCalls) if (call.ticketId === undefined && call.accname === accname) supportCalls.delete(id);
 }

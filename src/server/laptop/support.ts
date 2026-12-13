@@ -3,9 +3,10 @@ import { characterOf, characters, type Character } from '../character/character'
 import { findCharacterByAccountName, rpLabel, rpName } from '../character/lookup';
 import { logAdmin } from '../admin/log';
 import { teamRecipients } from '../admin/commands/shared';
-import { supportCalls, type SupportCall } from '../admin/support';
+import { removeLiveSupportCallsOf, supportCalls, type SupportCall } from '../admin/support';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
+import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { announceAll, notify } from '../core/notify';
 import { adminLevel } from '../core/permissions';
@@ -14,7 +15,6 @@ import { removeMedicCallsOf } from '../death/medic-calls';
 import { forgetLastHit } from '../weapons/damage';
 import { arg } from '../../shared/validation';
 import { can, defineRights } from '../core/rights';
-import { addTicketMessage, assignTicket, setTicketStatus } from './ticket-store';
 
 /**
  * PLY-11 Laptop – Support-Computer (RemoteEvent/Laptop/Apps/LaptopSupportEvent.cs, Handler/Laptop/Service/SupportCallHandler.cs).
@@ -34,6 +34,11 @@ import { addTicketMessage, assignTicket, setTicketStatus } from './ticket-store'
  * 12.12.2026 (Ticketsystem, laptop/tickets.ts): Live-Einträge mit `ticketId` schreiben Annehmen (→ übernommen,
  * „in Bearbeitung“) und Beenden (→ „erledigt“) ins gespeicherte Ticket mit. Teleport und Chat sind als
  * teleportAdminTo/startSupportChat herausgelöst und werden von der Ticket-App mitbenutzt.
+ *
+ * 12.12.2026 (Prüfung): Die Legacy-Events acceptTicket/chat/teleport/removeTicket laufen bei gespeicherten Tickets über
+ * runTicketAction (eigenes/freies Ticket oder support.ticketOverride, Admin-Log) und bei reinen Live-Einträgen über
+ * dieselbe Regel (mayEditLive). Annehmen meldet erst nach erfolgreicher Übernahme; ein laufender Chat des
+ * Teammitglieds wird nicht mehr überschrieben; Live-Einträge ohne Ticket fallen beim Verlassen des Spielers weg.
  */
 const log = createLogger('laptop-support');
 /** Mindest-Teamlevel der Support-App (Objects/Laptop.getData: ab 3 mit Laptop, ab 4 ohne) */
@@ -46,6 +51,14 @@ export const SUPPORT_RIGHTS = defineRights('Support', {
   kick: { label: 'Support-App – Spieler kicken', minRank: 3 },
   ban: { label: 'Support-App – Spieler bannen', minRank: 4 },
   revive: { label: 'Support-App – Spieler wiederbeleben', minRank: 4 },
+});
+/**
+ * Rechte des Ticketsystems (laptop/tickets.ts, dort weiter exportiert). Seit 12.12.2026 hier definiert, weil auch die
+ * Live-Liste (acceptTicket/removeTicket ohne gespeichertes Ticket) support.ticketOverride prüft – Schlüssel unverändert.
+ */
+export const TICKET_RIGHTS = defineRights('Support', {
+  ticketNotes: { label: 'Support-Tickets – interne Notizen sehen und schreiben', minRank: SUPPORT_MIN_LEVEL },
+  ticketOverride: { label: 'Support-Tickets – Tickets anderer Teammitglieder übernehmen, abgeben, beantworten und Status ändern', minRank: 5 },
 });
 const CHAT_STARTED = 'Der Chat wurde gestartet! Anworten per normalem Chat! Mit /close kann der Chat beendet werden!';
 
@@ -67,13 +80,19 @@ export interface SupportTicketData {
   id: number;
   charName: string;
   reason: string;
+  /** gespeichertes Ticket (fehlt bei Live-Anfragen ohne Ticket – die zeigt die Support-App gesondert an) */
+  ticketId?: number;
 }
 export function ticketList(format: 'home' | 'afterRemove'): SupportTicketData[] {
-  return [...supportCalls.values()].map((s) => ({
-    id: s.id,
-    charName: s.name,
-    reason: format === 'home' ? `Zeitpunkt: ${hms(s.time)} - ${s.text}` : `${dmyDash(s.time)} - ${s.text}`,
-  }));
+  return [...supportCalls.values()].map((s) => {
+    const row: SupportTicketData = {
+      id: s.id,
+      charName: s.name,
+      reason: format === 'home' ? `Zeitpunkt: ${hms(s.time)} - ${s.text}` : `${dmyDash(s.time)} - ${s.text}`,
+    };
+    if (s.ticketId !== undefined) row.ticketId = s.ticketId;
+    return row;
+  });
 }
 export function playerList() {
   return [...characters.values()].map((c) => ({ id: c.characterId, charName: fullName(c), accName: acc(c.player), voiceHash: c.teamspeakId }));
@@ -92,32 +111,98 @@ export function teamList() {
 }
 
 /* ---------- Tickets ---------- */
+
+/**
+ * Aktion am gespeicherten Ticket (12.12.2026). laptop/tickets.ts setzt hier beim Registrieren runTicketAction ein –
+ * so laufen die Legacy-Events (acceptTicket, chat, teleport, removeTicket) über dieselbe Prüfung (eigenes/freies
+ * Ticket oder support.ticketOverride, Admin-Log bei Eingriffen), ohne Importzyklus support.ts ↔ tickets.ts.
+ */
+export type StoredTicketAction = (
+  p: IvPlayer,
+  c: Character,
+  ticketId: number,
+  action: 'claim' | 'status' | 'teleport' | 'chat',
+  value: string,
+) => Promise<{ error: string } | { ok: string | null }>;
+let storedTicketAction: StoredTicketAction | null = null;
+export function setStoredTicketAction(fn: StoredTicketAction | null): void {
+  storedTicketAction = fn;
+}
+
+/** Führt die Aktion am gespeicherten Ticket aus und meldet das Ergebnis; true bei Erfolg */
+async function runStored(p: IvPlayer, c: Character, ticketId: number, action: Parameters<StoredTicketAction>[3], value = ''): Promise<boolean> {
+  if (!storedTicketAction) {
+    notify(p, 'red', 'Support', 'Das Ticketsystem ist gerade nicht verfügbar.');
+    return false;
+  }
+  let result: Awaited<ReturnType<StoredTicketAction>>;
+  try {
+    result = await storedTicketAction(p, c, ticketId, action, value);
+  } catch (e) {
+    log.error(`Ticket-Aktion ${action} (#${ticketId}) über die Live-Liste fehlgeschlagen`, e);
+    result = { error: 'Aktion fehlgeschlagen' };
+  }
+  if ('error' in result) {
+    if (result.error) notify(p, 'red', 'Support', result.error);
+    return false;
+  }
+  if (result.ok) notify(p, 'green', 'Support', result.ok);
+  return true;
+}
+
+/**
+ * Live-Eintrag ohne gespeichertes Ticket: dieselbe Regel wie runTicketAction – frei, eigenes oder mit
+ * support.ticketOverride; Eingriffe in fremde Einträge landen im Admin-Log. Liefert false (mit Meldung) bei Verbot.
+ */
+function mayEditLive(p: IvPlayer, c: Character, t: SupportCall, what: string): boolean {
+  if (t.workerAccountId === undefined || t.workerAccountId === c.accountId) return true;
+  if (!can(p, TICKET_RIGHTS.ticketOverride)) {
+    notify(p, 'red', 'Support', `Das Ticket bearbeitet bereits ${t.worker}.`);
+    return false;
+  }
+  logAdmin(p, 'Ticket', `${fullName(c)}(${acc(p)}) hat bei der Live-Anfrage von ${t.name}(${t.accname}) (Bearbeiter ${t.worker}) ${what}.`, false);
+  return true;
+}
+
+/** Bearbeiter im Live-Eintrag setzen (Textpräfix wie im Bestand, bei Übernahme ersetzt statt doppelt) */
+function setLiveWorker(t: SupportCall, c: Character): void {
+  const name = fullName(c);
+  if (t.worker === '') t.text = `Bearbeiter: ${name} - ${t.text}`;
+  else if (t.worker !== name) t.text = t.text.replace(`Bearbeiter: ${t.worker} - `, `Bearbeiter: ${name} - `);
+  t.worker = name;
+  t.workerAccountId = c.accountId;
+}
+
 export async function acceptTicket(p: IvPlayer, c: Character, ticketId: number): Promise<void> {
   const t = supportCalls.get(ticketId);
   if (!t) return;
-  for (const author of ticketAuthors(t)) {
-    notify(author.player, 'green', 'Support', 'Deine Supportanfrage wird bearbeitet!');
-    if (t.worker === '') {
-      t.worker = fullName(c);
-      t.text = `Bearbeiter: ${t.worker} - ${t.text}`;
-    }
-    for (const r of teamRecipients(4)) {
-      notify(r.player, 'orange', 'Support', `${fullName(c)}(${acc(p)}) bearbeitet das Ticket von ${t.name}(${t.accname})`, 15);
-    }
+  // 12.12.2026: erst übernehmen, nur bei Erfolg benachrichtigen (vorher „wird bearbeitet“ auch bei gescheiterter Übernahme)
+  if (t.ticketId !== undefined) {
+    // Gespeichertes Ticket: Prüfung, Systemnachricht und Benachrichtigungen übernimmt runTicketAction
+    if (await runStored(p, c, t.ticketId, 'claim')) setLiveWorker(t, c);
+    return;
   }
-  // Gespeichertes Ticket: nur übernehmen, wenn es noch niemandem (oder schon diesem Teammitglied) gehört
-  if (t.ticketId !== undefined && (await assignTicket(t.ticketId, c.accountId, fullName(c), false))) {
-    await addTicketMessage(t.ticketId, 'system', c.accountId, fullName(c), `${fullName(c)} hat das Ticket übernommen.`);
+  if (!mayEditLive(p, c, t, 'die Bearbeitung übernommen')) return;
+  setLiveWorker(t, c);
+  for (const author of ticketAuthors(t)) notify(author.player, 'green', 'Support', 'Deine Supportanfrage wird bearbeitet!');
+  // BUG (Bestand): Team-Hinweis kam einmal je gefundenem Ersteller (und gar nicht, wenn er offline war) – jetzt genau einmal
+  for (const r of teamRecipients(4)) {
+    notify(r.player, 'orange', 'Support', `${fullName(c)}(${acc(p)}) bearbeitet das Ticket von ${t.name}(${t.accname})`, 15);
   }
 }
 
-/** Support-Chat zwischen Teammitglied und den (online) Erstellern starten; `accName` = Account des Erstellers */
-export function startSupportChat(p: IvPlayer, c: Character, authors: readonly Character[], accName: string): void {
+/**
+ * Support-Chat zwischen Teammitglied und den (online) Erstellern starten; `accName` = Account des Erstellers.
+ * 12.12.2026: bricht ab, wenn das Teammitglied oder ein Ersteller schon in einem Chat ist (vorher wurde der laufende
+ * Chat des Teammitglieds überschrieben – der alte Gesprächspartner blieb im Chatmodus hängen). Liefert true bei Start.
+ */
+export function startSupportChat(p: IvPlayer, c: Character, authors: readonly Character[], accName: string): boolean {
+  if (authors.length === 0) return false;
+  if (c.supportChat || authors.some((a) => a.supportChat)) {
+    notify(p, 'red', 'Support', 'Es wurde bereits ein Chat gestartet!');
+    return false;
+  }
   for (const author of authors) {
-    if (author.supportChat) {
-      notify(p, 'red', 'Support', 'Es wurde bereits ein Chat gestartet!');
-      return;
-    }
     notify(author.player, 'orange', 'Support', CHAT_STARTED, 20);
     notify(p, 'orange', 'Support', CHAT_STARTED, 20);
     author.supportChat = true;
@@ -125,11 +210,17 @@ export function startSupportChat(p: IvPlayer, c: Character, authors: readonly Ch
     c.supportAccountName = accName;
     author.supportAccountName = acc(p);
   }
+  return true;
 }
 
-export function startTicketChat(p: IvPlayer, c: Character, ticketId: number): void {
+export async function startTicketChat(p: IvPlayer, c: Character, ticketId: number): Promise<void> {
   const t = supportCalls.get(ticketId);
   if (!t) return;
+  // 12.12.2026: gespeichertes Ticket über runTicketAction (gleiche Prüfung wie in der Ticket-App)
+  if (t.ticketId !== undefined) {
+    await runStored(p, c, t.ticketId, 'chat');
+    return;
+  }
   startSupportChat(p, c, ticketAuthors(t), t.accname);
 }
 
@@ -146,10 +237,15 @@ export function teleportAdminTo(p: IvPlayer, c: Character, pos: { x: number; y: 
   return true;
 }
 
-export function teleportToTicket(p: IvPlayer, c: Character, ticketId: number): void {
+export async function teleportToTicket(p: IvPlayer, c: Character, ticketId: number): Promise<void> {
   if (!c.aduty) return notify(p, 'red', 'Support', 'Du bist nicht im Admindienst!');
   const t = supportCalls.get(ticketId);
   if (!t) return;
+  // 12.12.2026: gespeichertes Ticket über runTicketAction (gleiche Prüfung wie in der Ticket-App)
+  if (t.ticketId !== undefined) {
+    await runStored(p, c, t.ticketId, 'teleport');
+    return;
+  }
   teleportAdminTo(p, c, t, `${t.name}(${t.accname})`);
 }
 
@@ -164,20 +260,31 @@ export function endChat(p: IvPlayer, c: Character, other: Character): void {
 
 export async function removeTicket(p: IvPlayer, c: Character, ticketId: number): Promise<void> {
   const t = supportCalls.get(ticketId);
-  if (t) {
+  if (t) await closeLive(p, c, t);
+  p.triggerEvent('laptop_support_setData', 'ticket', JSON.stringify(ticketList('afterRemove')));
+}
+
+/**
+ * 12.12.2026 (SICHERHEIT): Schließen prüfte nur support.use – jedes Teammitglied konnte fremde Tickets ohne
+ * support.ticketOverride und ohne Admin-Log beenden. Gespeicherte Tickets laufen jetzt über runTicketAction (Status
+ * „erledigt“: Prüfung, Systemnachricht, Spieler-Hinweis, Live-Eintrag entfernen), reine Live-Einträge über mayEditLive.
+ */
+async function closeLive(p: IvPlayer, c: Character, t: SupportCall): Promise<void> {
+  if (t.ticketId !== undefined) {
+    if (!(await runStored(p, c, t.ticketId, 'status', 'done'))) return;
+    supportCalls.delete(t.id);
+  } else {
+    if (!mayEditLive(p, c, t, 'die Anfrage geschlossen')) return;
+    supportCalls.delete(t.id);
     for (const author of ticketAuthors(t)) {
       notify(author.player, 'orange', 'Support', 'Dein Ticket wurde geschlossen', 10);
-      for (const r of teamRecipients(4)) {
-        notify(r.player, 'orange', 'Support', `${fullName(c)}(${acc(p)}) hat das Ticket von ${t.name}(${t.accname}) geschlossen!`, 15);
-      }
       if (c.supportChat) endChat(p, c, author);
     }
-    supportCalls.delete(t.id);
-    if (t.ticketId !== undefined && (await setTicketStatus(t.ticketId, 'done'))) {
-      await addTicketMessage(t.ticketId, 'system', c.accountId, fullName(c), `${fullName(c)} hat das Ticket als erledigt geschlossen.`);
-    }
   }
-  p.triggerEvent('laptop_support_setData', 'ticket', JSON.stringify(ticketList('afterRemove')));
+  // BUG (Bestand): Team-Hinweis kam einmal je gefundenem Ersteller – jetzt genau einmal
+  for (const r of teamRecipients(4)) {
+    notify(r.player, 'orange', 'Support', `${fullName(c)}(${acc(p)}) hat das Ticket von ${t.name}(${t.accname}) geschlossen!`, 15);
+  }
 }
 
 /* ---------- Spieler ---------- */
@@ -338,4 +445,7 @@ export function registerLaptopSupport(): void {
   onClient('laptop_support_supporthomeActive', [], team((p) => p.triggerEvent('laptop_support_setData', 'ticket', JSON.stringify(ticketList('home')))));
   onClient('laptop_support_supportplayerlistActive', [], team((p) => p.triggerEvent('laptop_support_setData', 'player', JSON.stringify(playerList()))));
   onClient('laptop_support_supportteamActive', [], team((p) => p.triggerEvent('laptop_support_setData', 'team', JSON.stringify(teamList()))));
+
+  // 12.12.2026: Live-Anfragen ohne gespeichertes Ticket beim Verlassen entfernen (sonst nie aufgeräumt)
+  hooks.playerLeaving.add('laptop-support-live', (p) => removeLiveSupportCallsOf(p.accountName ?? ''));
 }

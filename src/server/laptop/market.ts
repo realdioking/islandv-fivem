@@ -7,6 +7,7 @@ import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { can, defineRights } from '../core/rights';
 import { defineSetting } from '../core/server-settings';
+import { hooks } from '../core/hooks';
 import { requestPayment } from '../economy/payment';
 import { roundMoney } from '../../shared/math';
 import { arg, cleanText, escapeLike } from '../../shared/validation';
@@ -24,6 +25,8 @@ import { LAPTOP_ITEM } from './core';
  * - Max. 5 aktive Anzeigen je Charakter, Ablauf nach 7 Tagen (über `expires_at`, kein Timer nötig), Abstand zwischen
  *   zwei Anzeigen (Spam-Schutz), Längen- und Wertgrenzen – alles serverseitig geprüft, auch nach der Zahlung erneut.
  * - Eigene Anzeigen löschen; Team mit Recht marktplatz.moderate löscht fremde Anzeigen (mit Grund, Admin-Log).
+ * - 12.12.2026 (Prüfung): In-Flight-Sperre je Charakter und synchron reservierter Abstand – parallele Anfragen
+ *   umgingen vorher Limit und Abstand; Abstands-Zeitstempel werden nach Ablauf bzw. beim Verlassen entfernt.
  * Gelöschte/abgelaufene Anzeigen bleiben als Datensatz (status/expires_at) erhalten – nichts wird hart gelöscht.
  */
 const log = createLogger('laptop-market');
@@ -175,20 +178,47 @@ export async function ownAds(characterId: number): Promise<MarketAd[]> {
 /* ---------- Aktionen ---------- */
 
 const lastCreate = new Map<number, number>();
+/**
+ * 12.12.2026: Charaktere, deren Anzeige gerade geprüft bzw. gespeichert wird (In-Flight-Sperre). Vorher liefen zwei
+ * gleichzeitige Anfragen beide durch die Prüfung (Zählung per await), bevor eine gespeichert war – Limit und Abstand
+ * ließen sich so umgehen. Gesetzt wird synchron vor dem ersten await, gelöst im finally.
+ */
+const creating = new Set<number>();
 export function clearMarketCooldowns(): void {
   lastCreate.clear();
+  creating.clear();
 }
 function cooldownLeft(characterId: number, now = Date.now()): number {
-  const t = lastCreate.get(characterId) ?? 0;
-  return t + MARKET_LIMITS.cooldownMs > now ? Math.ceil((t + MARKET_LIMITS.cooldownMs - now) / 1000) : 0;
+  const t = lastCreate.get(characterId);
+  if (t === undefined) return 0;
+  if (t + MARKET_LIMITS.cooldownMs <= now) {
+    lastCreate.delete(characterId); // abgelaufen → aufräumen
+    return 0;
+  }
+  return Math.ceil((t + MARKET_LIMITS.cooldownMs - now) / 1000);
 }
+/** abgelaufene Abstands-Zeitstempel entfernen (Charaktere, die nicht erneut inserieren) */
+function pruneCooldowns(now = Date.now()): void {
+  for (const [id, t] of lastCreate) if (t + MARKET_LIMITS.cooldownMs <= now) lastCreate.delete(id);
+}
+function tryLock(characterId: number): boolean {
+  if (creating.has(characterId)) return false;
+  creating.add(characterId);
+  return true;
+}
+const BUSY = 'Deine Anzeige wird gerade bearbeitet – bitte einen Moment warten.';
 
-/** Vorbedingungen für eine neue Anzeige (vor und nach der Zahlung geprüft); Fehlertext oder null */
-async function createBlocked(c: Character): Promise<string | null> {
+/** Synchrone Vorbedingungen (Tablet, Telefonnummer, Abstand); Fehlertext oder null */
+function quickBlocked(c: Character): string | null {
   if (!hasTablet(c)) return 'Dafür brauchst du ein Tablet.';
   if (!(c.phoneNumber > 0)) return 'Du brauchst eine Telefonnummer, damit man dich erreichen kann.';
   const wait = cooldownLeft(c.characterId);
   if (wait > 0) return `Bitte warte noch ${wait} Sekunden bis zur nächsten Anzeige.`;
+  return null;
+}
+
+/** Limit aktiver Anzeigen (Datenbank); Fehlertext oder null */
+async function limitBlocked(c: Character): Promise<string | null> {
   if ((await activeAdCount(c.characterId)) >= MARKET_LIMITS.maxActive) return `Du hast bereits ${MARKET_LIMITS.maxActive} aktive Anzeigen – lösche zuerst eine.`;
   return null;
 }
@@ -198,35 +228,77 @@ async function insertAd(c: Character, ad: AdInput, fee: number): Promise<number>
     "INSERT INTO `market_ads` (`character_id`, `account_id`, `author_name`, `category`, `title`, `text`, `price`, `phone_number`, `fee`, `status`, `created_at`, `expires_at`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NOW(), DATE_ADD(NOW(), INTERVAL ? DAY))",
     [c.characterId, c.accountId, `${c.firstname} ${c.lastname}`.slice(0, 128), ad.category, ad.title, ad.text, ad.price, c.phoneNumber, fee, MARKET_LIMITS.durationDays],
   );
-  lastCreate.set(c.characterId, Date.now());
   return res.insertId;
+}
+
+/**
+ * Prüfen und speichern – nur mit gehaltener Sperre aufrufen. Der Abstand wird synchron vor dem ersten await
+ * reserviert und bei Ablehnung/Fehler auf den alten Stand zurückgesetzt. Liefert Fehlertext oder die Anzeigen-ID.
+ */
+async function commitAd(c: Character, ad: AdInput, fee: number): Promise<{ error: string } | { id: number }> {
+  const cid = c.characterId;
+  const quick = quickBlocked(c);
+  if (quick) return { error: quick };
+  const prev = lastCreate.get(cid);
+  const restore = () => (prev === undefined ? lastCreate.delete(cid) : lastCreate.set(cid, prev));
+  if (lastCreate.size > 256) pruneCooldowns();
+  lastCreate.set(cid, Date.now());
+  try {
+    const limit = await limitBlocked(c);
+    if (limit) {
+      restore();
+      return { error: limit };
+    }
+    return { id: await insertAd(c, ad, fee) };
+  } catch (e) {
+    restore();
+    throw e;
+  }
 }
 
 /**
  * Anzeige aufgeben. Mit Gebühr öffnet sich die Zahlungsauswahl (schließt das Tablet); erst nach der Zahlung wird
  * erneut geprüft und gespeichert – schlägt das fehl, erstattet requestPayment den Betrag. Liefert Fehlertext oder null.
+ * 12.12.2026: Prüfung und Speichern laufen unter der In-Flight-Sperre; die Zahlungsfortsetzung holt sie erneut.
  */
 export async function createAd(p: IvPlayer, c: Character, input: AdInput): Promise<string | null> {
-  const blocked = await createBlocked(c);
-  if (blocked) return blocked;
-  const fee = roundMoney(MARKET_FEE.get());
-  const finish = async (buyer: Character, paid: number) => {
-    const again = await createBlocked(buyer);
-    if (again) {
-      notify(buyer.player, 'red', 'Marktplatz', again);
-      throw new Error(`Anzeige nach Zahlung abgelehnt: ${again}`);
+  const cid = c.characterId;
+  const quick = quickBlocked(c);
+  if (quick) return quick;
+  if (!tryLock(cid)) return BUSY;
+  try {
+    const fee = roundMoney(MARKET_FEE.get());
+    if (fee <= 0) {
+      const res = await commitAd(c, input, 0);
+      if ('error' in res) return res.error;
+      notify(p, 'green', 'Marktplatz', `Deine Anzeige „${input.title}“ ist online (#${res.id}) – sie läuft ${MARKET_LIMITS.durationDays} Tage.`, 10);
+      await sendMarket(p, c);
+      return null;
     }
-    const id = await insertAd(buyer, input, paid);
-    notify(buyer.player, 'green', 'Marktplatz', `Deine Anzeige „${input.title}“ ist online (#${id}) – sie läuft ${MARKET_LIMITS.durationDays} Tage.`, 10);
-  };
-  if (fee <= 0) {
-    await finish(c, 0);
-    await sendMarket(p, c);
+    const limit = await limitBlocked(c);
+    if (limit) return limit;
+    if (c.moneyHand < fee && c.moneyBank < fee) return `Die Gebühr beträgt ${fee} $ – du hast nicht genug Geld.`;
+    requestPayment(c, 'Marktplatz', `Anzeigengebühr: ${input.title}`, fee, async (buyer) => {
+      const bid = buyer.characterId;
+      if (!tryLock(bid)) {
+        notify(buyer.player, 'red', 'Marktplatz', BUSY);
+        throw new Error('Anzeige nach Zahlung abgelehnt: parallele Anfrage');
+      }
+      try {
+        const res = await commitAd(buyer, input, fee);
+        if ('error' in res) {
+          notify(buyer.player, 'red', 'Marktplatz', res.error);
+          throw new Error(`Anzeige nach Zahlung abgelehnt: ${res.error}`);
+        }
+        notify(buyer.player, 'green', 'Marktplatz', `Deine Anzeige „${input.title}“ ist online (#${res.id}) – sie läuft ${MARKET_LIMITS.durationDays} Tage.`, 10);
+      } finally {
+        creating.delete(bid);
+      }
+    });
     return null;
+  } finally {
+    creating.delete(cid);
   }
-  if (c.moneyHand < fee && c.moneyBank < fee) return `Die Gebühr beträgt ${fee} $ – du hast nicht genug Geld.`;
-  requestPayment(c, 'Marktplatz', `Anzeigengebühr: ${input.title}`, fee, (buyer) => finish(buyer, fee));
-  return null;
 }
 
 /** Eigene Anzeige löschen (keine Erstattung der Gebühr) */
@@ -327,6 +399,11 @@ export function registerLaptopMarket(): void {
     }),
     { cost: 3 },
   );
+  // 12.12.2026: Abstands-Zeitstempel beim Verlassen entfernen (die Map wuchs sonst mit jedem Charakter)
+  hooks.playerLeaving.add('laptop-market', (p) => {
+    const c = characterOf(p);
+    if (c) lastCreate.delete(c.characterId);
+  });
   onClient(
     'laptop_market_delete',
     [arg.int(1, 2_147_483_647)] as const,

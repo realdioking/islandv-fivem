@@ -72,6 +72,7 @@ let buyer: Ch; // src 2, Spieler mit Tablet
 let mod: Ch; // src 3, Teamlevel 3 ohne Tablet
 let noTab: Ch; // src 4, ohne Tablet
 let M: typeof import('../src/server/laptop/market');
+let E: typeof import('../src/server/core/events');
 
 const to = (src: number, name: string) => emitted.filter((e) => e.target === src && e.name === name);
 const texts = (src: number) => to(src, 'notification_send').map((e) => (JSON.parse(String(e.args[0])) as { text: string }).text);
@@ -102,6 +103,7 @@ beforeAll(async () => {
   const dbm = await import('../src/server/core/db');
   dbm.setDb(fakeDb as unknown as import('../src/server/core/db').Database);
   M = await import('../src/server/laptop/market');
+  E = await import('../src/server/core/events');
   (await import('../src/server/laptop/core')).registerLaptopCore(); // registriert den Marktplatz
   (await import('../src/server/economy/payment')).registerPayment();
   const chars = await import('../src/server/character/character');
@@ -134,6 +136,7 @@ beforeEach(() => {
   ads = [];
   M.clearMarketCooldowns();
   for (const c of [seller, buyer, mod, noTab]) {
+    E.clearPlayerEventState(c.player); // Event-Ratenbegrenzung je Test zurücksetzen (viele Anzeigen nacheinander)
     c.moneyBank = 1000;
     c.moneyHand = 0;
   }
@@ -204,6 +207,53 @@ describe('Anzeige aufgeben', () => {
     buyer.moneyBank = 10;
     await create(2);
     expect(texts(2)).toContain('Die Gebühr beträgt 50 $ – du hast nicht genug Geld.');
+  });
+  it('parallele Anfragen umgehen Limit und Abstand nicht (In-Flight-Sperre)', async () => {
+    const fee = M.MARKET_FEE as unknown as { get: () => number };
+    const orig = fee.get;
+    fee.get = () => 0; // kostenlos: Prüfen + Speichern direkt
+    try {
+      seed(100, 4);
+      await Promise.all([create(1, 'items', 'Erste parallel'), create(1, 'items', 'Zweite parallel'), create(1, 'items', 'Dritte parallel')]);
+      expect(ads.filter((x) => String(x.title).endsWith('parallel'))).toHaveLength(1);
+      expect(texts(1).some((t) => t.includes('wird gerade bearbeitet') || t.startsWith('Bitte warte noch'))).toBe(true);
+    } finally {
+      fee.get = orig;
+    }
+  });
+
+  it('zwei bezahlte Fenster: nur eine Anzeige, die zweite Zahlung wird erstattet', async () => {
+    await create(1, 'items', 'Fenster Eins');
+    const first = to(1, 'window_show').filter((e) => e.args[0] === 'PaymentSelection').at(-1)!;
+    await create(1, 'items', 'Fenster Zwei'); // ersetzt die offene Zahlung (requestPayment: eine je Account)
+    await payCard(1);
+    expect(ads.map((x) => x.title)).toEqual(['Fenster Zwei']);
+    // erneuter Versuch über die alte Transaktion ist ungültig; Abstand greift für weitere Anzeigen
+    const { transactionId } = JSON.parse(String(first.args[1])) as { transactionId: number };
+    await call('paymentSelection_trigger', 1, 'card', transactionId);
+    expect(ads).toHaveLength(1);
+    expect(seller.moneyBank).toBe(950);
+  });
+
+  it('abgelehnte Anzeige nach Zahlung reserviert keinen Abstand', async () => {
+    seed(100, 4);
+    await create(1);
+    seed(100, 1);
+    await payCard(1); // abgelehnt + erstattet
+    ads.splice(0, 2); // zwei alte gelöscht → wieder Platz
+    await create(1, 'items', 'Neuer Versuch');
+    expect(texts(1).some((t) => t.startsWith('Bitte warte noch'))).toBe(false);
+  });
+
+  it('Abstands-Zeitstempel fällt beim Verlassen weg', async () => {
+    await create(1);
+    await payCard(1);
+    const { hooks } = await import('../src/server/core/hooks');
+    await hooks.playerLeaving.run(seller.player);
+    emitted.length = 0;
+    await create(1, 'items', 'Nach Reconnect');
+    expect(texts(1).some((t) => t.startsWith('Bitte warte noch'))).toBe(false);
+    expect(to(1, 'window_show').some((e) => e.args[0] === 'PaymentSelection')).toBe(true);
   });
 });
 

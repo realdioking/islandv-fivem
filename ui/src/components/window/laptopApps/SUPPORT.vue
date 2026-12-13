@@ -48,7 +48,20 @@
                             <button class="support_emergency_btn_blue tk_btn" title="Aktualisieren" @click="loadTickets"><i class="fas fa-sync-alt"></i></button>
                         </div>
 
-                        <div class="tk_split">
+                        <!-- 12.12.2026: Live-Anfragen ohne gespeichertes Ticket (Datenbank bei /support nicht erreichbar) –
+                             Bedienung wie die frühere Live-Liste; der Server prüft jede Aktion (eigenes/freies/Override) -->
+                        <div v-if="liveCalls.length" class="tk_live">
+                            <div class="tk_live_title">Live-Anfragen (ohne Ticket)</div>
+                            <div v-for="l in liveCalls" :key="l.id" class="tk_live_row">
+                                <div class="tk_live_text"><b>{{ l.charName }}</b> · {{ l.reason }}</div>
+                                <button class="support_emergency_btn_green tk_btn" @click="liveAction('acceptTicket', l.id)">Übernehmen</button>
+                                <button class="support_emergency_btn_yellow tk_btn" @click="liveAction('chat', l.id)">Chat</button>
+                                <button class="support_emergency_btn_blue tk_btn" title="nur im Admindienst" @click="liveAction('teleport', l.id)">Teleport</button>
+                                <button class="support_emergency_btn_red tk_btn" @click="liveAction('removeTicket', l.id)">Entfernen</button>
+                            </div>
+                        </div>
+
+                        <div class="tk_split" :class="{ tk_split_short: liveCalls.length }">
                             <div class="tk_list">
                                 <div v-if="!visibleTickets.length" class="sp_empty tk_pad">Keine Tickets für diesen Filter.</div>
                                 <div v-for="t in visibleTickets" :key="t.id" class="tk_item"
@@ -477,6 +490,10 @@
             }
         },
         computed: {
+            /** Live-Einträge ohne gespeichertes Ticket (Einträge mit Ticket stehen in der Ticketliste) */
+            liveCalls() {
+                return this.tickets.filter(t => t.ticketId === undefined || t.ticketId === null);
+            },
             /** Liste nach „nur meine“/„nur frei“ (Status und Suche filtert der Server) */
             visibleTickets() {
                 const me = this.ticketData.me;
@@ -529,6 +546,12 @@
             },
             loadTickets: function () {
                 mp.trigger("laptop_support_supportticketsActive", this.ticketFilter, this.ticketSearch.trim());
+                mp.trigger("laptop_support_supporthomeActive");
+            },
+            /** Aktion an einer Live-Anfrage (Legacy-Events); Entfernen schickt die Liste selbst zurück */
+            liveAction: function (action, id) {
+                mp.trigger("laptop_support_" + action, id);
+                if (action !== 'removeTicket') mp.trigger("laptop_support_supporthomeActive");
             },
             openTicket: function (id) {
                 if (this.openTicketId !== id) this.replyText = '';
@@ -686,7 +709,8 @@
             },
         },
         mounted: function () {
-            mp.trigger("laptop_support_" + this.choice)
+            // Tickets-Reiter lädt Ticketliste und Live-Anfragen (makeActive → loadTickets)
+            this.makeActive(this.choice)
         }
     })
 </script>
@@ -761,6 +785,12 @@
     .tk_textarea { width: 100%; height: 6vh; resize: none; background: rgba(26, 27, 31, 1); color: rgba(255,255,255,0.9); border: 1px solid rgba(79, 108, 130, 0.7); border-radius: 0.3vh; padding: 0.5vh 0.8vh; font-size: 1.15vh; }
     .tk_reply_btns { display: flex; justify-content: flex-end; align-items: center; gap: 0.6vh; margin-top: 0.4vh; }
     .tk_count { margin-right: auto; opacity: 0.5; font-size: 1vh; }
+    /* Live-Anfragen ohne Ticket (12.12.2026): feste Höhe, Ticketbereich wird entsprechend kürzer */
+    .tk_live { max-height: 9vh; overflow-y: auto; margin: 0 1.5vh 0.6vh; padding: 0.4vh 0.8vh; border-radius: 0.4vh; background: rgba(111, 101, 64, 0.35); border-left: 0.3vh solid rgba(185, 156, 44, 1); color: rgba(255,255,255,0.85); font-size: 1.1vh; flex-shrink: 0; }
+    .tk_live_title { font-weight: bold; margin-bottom: 0.3vh; }
+    .tk_live_row { display: flex; align-items: center; gap: 0.5vh; padding: 0.2vh 0; }
+    .tk_live_text { flex: 1; min-width: 0; word-break: break-word; }
+    .tk_split.tk_split_short { height: 34vh; }
 </style>
 <style scoped src="../../../style/theme/gen/components/window/laptopApps/SUPPORT.css"></style>
 <style scoped src="../../../style/scrollbar_laptop.css"></style>

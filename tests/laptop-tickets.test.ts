@@ -97,10 +97,12 @@ const fakeDb: Queryable = {
       return { affectedRows: 1, insertId: 0 };
     }
     if (sql.startsWith('UPDATE `support_tickets` SET `status` = ?')) {
-      const [status, , id] = params as [string, string, number];
-      const t = tickets.find((x) => x.id === id && x.status !== status);
+      const [status, , id, , actor] = params as [string, string, number, string, number | undefined];
+      const guarded = sql.includes('(`assignee_account_id` IS NULL OR `assignee_account_id` = ?)');
+      const t = tickets.find((x) => x.id === id && x.status !== status && (!guarded || x.assignee_account_id === null || x.assignee_account_id === actor));
       if (!t) return { affectedRows: 0, insertId: 0 };
       Object.assign(t, { status, closed_at: status === 'done' ? now() : null });
+      if (sql.includes('`assignee_account_id` = NULL')) Object.assign(t, { assignee_account_id: null, assignee_name: null });
       return { affectedRows: 1, insertId: 0 };
     }
     return { affectedRows: 1, insertId: 0 };
@@ -224,6 +226,31 @@ describe('/support legt Tickets an', () => {
     await say(user, '/support Hilfe');
     expect([...S.supportCalls.values()][0]!.ticketId).toBeUndefined();
     expect(texts(2)).toContain('Nachricht gesendet!');
+    // Team bekommt den Text (es gibt kein Ticket, nur die Live-Anfrage)
+    expect(texts(1)).toContain('Neue Supportanfrage (ohne Ticket) von Udo Test: Hilfe');
+  });
+
+  it('Live-Anfragen ohne Ticket: in der Liste markiert, beim Verlassen entfernt', async () => {
+    failInsert = true;
+    await say(user, '/support Hilfe');
+    await call('laptop_support_supporthomeActive', 1);
+    const list = to(1, 'laptop_support_setData').filter((e) => e.args[0] === 'ticket').at(-1)!;
+    expect((JSON.parse(String(list.args[1])) as { ticketId?: number }[])[0]!.ticketId).toBeUndefined();
+    const { hooks } = await import('../src/server/core/hooks');
+    await hooks.playerLeaving.run(other.player); // fremder Spieler: bleibt
+    expect(S.supportCalls.size).toBe(1);
+    await hooks.playerLeaving.run(user.player);
+    expect(S.supportCalls.size).toBe(0);
+  });
+
+  it('Live-Einträge mit Ticket tragen die Ticket-ID in der Liste und bleiben beim Verlassen', async () => {
+    await say(user, '/support Hilfe');
+    await call('laptop_support_supporthomeActive', 1);
+    const list = to(1, 'laptop_support_setData').filter((e) => e.args[0] === 'ticket').at(-1)!;
+    expect(JSON.parse(String(list.args[1]))).toEqual([expect.objectContaining({ ticketId: 1 })]);
+    const { hooks } = await import('../src/server/core/hooks');
+    await hooks.playerLeaving.run(user.player);
+    expect(S.supportCalls.size).toBe(1);
   });
 });
 
@@ -324,7 +351,74 @@ describe('Team-App', () => {
     expect(tickets[0]).toMatchObject({ status: 'in_progress', assignee_account_id: 10 });
     await call('laptop_support_removeTicket', 1, live.id);
     expect(tickets[0]!.status).toBe('done');
-    expect(messages.filter((m) => m.kind === 'system').map((m) => m.text)).toEqual(['Ada Test hat das Ticket übernommen.', 'Ada Test hat das Ticket als erledigt geschlossen.']);
+    expect(messages.filter((m) => m.kind === 'system').map((m) => m.text)).toEqual(['Ada Test hat das Ticket übernommen.', 'Ada Test hat den Status auf „erledigt“ gesetzt.']);
+    expect(S.supportCalls.size).toBe(0);
+  });
+
+  it('Live-Liste: fremdes Ticket schließen/übernehmen nur mit Override (Admin-Log), keine Meldung bei gescheiterter Übernahme', async () => {
+    const live = [...S.supportCalls.values()][0]!;
+    await action(1, 1, 'claim'); // Ada bearbeitet
+    emitted.length = 0;
+    executed.length = 0;
+    await call('laptop_support_acceptTicket', 5, live.id); // Sam (Level 3) ohne Override
+    expect(tickets[0]!.assignee_account_id).toBe(10);
+    expect(texts(2)).not.toContain('Deine Supportanfrage wird bearbeitet!');
+    expect(texts(2).some((t) => t.includes('Sam Test'))).toBe(false);
+    expect(texts(5)).toContain('Das Ticket bearbeitet bereits Ada Test.');
+    await call('laptop_support_removeTicket', 5, live.id);
+    expect(tickets[0]!.status).toBe('in_progress');
+    expect(S.supportCalls.has(live.id)).toBe(true);
+    expect(executed.some((s) => s.includes('log_admin'))).toBe(false);
+
+    await call('laptop_support_removeTicket', 3, live.id); // Max (Level 5) mit Override
+    expect(tickets[0]!.status).toBe('done');
+    expect(S.supportCalls.has(live.id)).toBe(false);
+    expect(executed.some((s) => s.includes('log_admin'))).toBe(true);
+  });
+
+  it('Live-Liste ohne Ticket: gleiche Regel über den Bearbeiter des Live-Eintrags', async () => {
+    S.supportCalls.clear();
+    const live = S.addSupportCall('UdoAcc', 'Udo Test', 'ohne DB', 1, 2, 3);
+    await call('laptop_support_acceptTicket', 1, live.id);
+    expect(live).toMatchObject({ worker: 'Ada Test', workerAccountId: 10, text: 'Bearbeiter: Ada Test - ohne DB' });
+    emitted.length = 0;
+    executed.length = 0;
+    await call('laptop_support_acceptTicket', 5, live.id);
+    await call('laptop_support_removeTicket', 5, live.id);
+    expect(live.workerAccountId).toBe(10);
+    expect(S.supportCalls.has(live.id)).toBe(true);
+    expect(texts(2)).toEqual([]);
+    await call('laptop_support_acceptTicket', 3, live.id); // Override: übernimmt, Präfix ersetzt, Log
+    expect(live).toMatchObject({ worker: 'Max Test', workerAccountId: 30, text: 'Bearbeiter: Max Test - ohne DB' });
+    expect(executed.some((s) => s.includes('log_admin'))).toBe(true);
+    await call('laptop_support_removeTicket', 3, live.id);
+    expect(S.supportCalls.has(live.id)).toBe(false);
+    expect(texts(2)).toContain('Dein Ticket wurde geschlossen');
+  });
+
+  it('Chat überschreibt keinen laufenden Chat des Teammitglieds', async () => {
+    admin.supportChat = true;
+    admin.supportAccountName = 'OlgaAcc';
+    await action(1, 1, 'chat');
+    expect(user.supportChat).toBe(false);
+    expect(admin.supportAccountName).toBe('OlgaAcc');
+    expect(texts(1)).toContain('Es wurde bereits ein Chat gestartet!');
+  });
+
+  it('Status: Bearbeiter-Bedingung im UPDATE (Race) und „offen“ löst die Zuweisung', async () => {
+    const store = await import('../src/server/laptop/ticket-store');
+    tickets[0]!.assignee_account_id = 30; // inzwischen von Max übernommen
+    expect(await store.setTicketStatus(1, 'done', 10)).toBe(false);
+    expect(tickets[0]!.status).toBe('open');
+    expect(await store.setTicketStatus(1, 'in_progress', null)).toBe(true); // Override ohne Bedingung
+    expect(await store.setTicketStatus(1, 'open', 30)).toBe(true);
+    expect(tickets[0]).toMatchObject({ status: 'open', assignee_account_id: null, assignee_name: null });
+
+    await action(1, 1, 'claim');
+    await action(1, 1, 'status', 'open');
+    expect(tickets[0]).toMatchObject({ status: 'open', assignee_account_id: null });
+    await action(5, 1, 'claim'); // nicht mehr blockiert
+    expect(tickets[0]!.assignee_account_id).toBe(50);
   });
 
   it('unbekannte Aktion/Ticket', async () => {
