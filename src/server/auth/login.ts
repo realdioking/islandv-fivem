@@ -3,37 +3,80 @@ import { arg } from '../../shared/validation';
 import { characters } from '../character/character';
 import { MODEL_FEMALE, MODEL_MALE, selectCharacter } from '../character/lifecycle';
 import { loadAppearance, setPedModel } from '../character/skin';
-import { loadConfig } from '../core/config';
+import { notifyTeam } from '../anticheat/report';
+import { loadConfig, type ServerConfig } from '../core/config';
 import { db } from '../core/db';
+import { sendWebhook } from '../core/discord';
 import { onClient } from '../core/events';
-import { logLogin } from '../core/gamelog';
+import { logAnticheat, logLogin } from '../core/gamelog';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { checkPassword, hashPassword } from '../core/password';
 import { setFrakVer, setTeamVer } from '../core/permissions';
 import { loadRoles } from '../core/rights';
+import { defineSetting } from '../core/server-settings';
 import { MINUTES_MS, scaledSetting } from '../core/tuning';
 import { isConnected, players, type IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import {
+  accountDiscordId,
+  type AccountRow,
   bindDiscord,
   bindLicense,
   characterBelongsToAccount,
   evaluateBan,
-  findAccountByDiscord,
+  findAccountById,
   findAccountByLicense,
   findAccountByUsername,
+  findAccountsByDiscord,
+  isDiscordId,
   loadCharacterList,
   loadPreviewBase,
   recordIdentifiers,
   storeNewPasswordHash,
 } from './accounts';
+import { discordAccountCreatedAt, discordAuthConfig, discordCheckConfigured, guildChecker } from './discord-guild';
+import { AUTH_TEXT, notMemberText, testServerCreatedText, tooYoungText } from './messages';
+import { createAccount, findAccountsSharingTokens, sharedDeviceText } from './registration';
 
 /**
  * AUTH-01/AUTH-02 – Port von PlayerConnected (Login-Bildschirm), RemoteEvent/Login/LoginEvent.cs
  * und RemoteEvent/Character/CharacterSelectEvent.cs.
+ *
+ * 13.12.2026 – Betreiberentscheidung „First-Connect + Discord“ (docs/phase2/DECISIONS.md):
+ *   - Lizenz bekannt (account.fivem_license)  → automatischer Login ohne Passwort, wenn Discord passt (sonst Discord
+ *     binden, falls der Account noch keine Discord-ID hat)
+ *   - Lizenz unbekannt, Discord-ID gehört einem RageMP-Account → einmalige Verknüpfung mit Name + altem Passwort
+ *     (login_sendInformation, Name fest vorgegeben)
+ *   - sonst Auswahl im Login-Fenster: neuen Account anlegen (login_createAccount: Discord-Mitgliedschaft, Name aus
+ *     Discord) oder alten Account einmalig mit Name + Passwort verknüpfen. Eine automatische Neuanlage ohne Auswahl
+ *     würde RageMP-Spielern ohne gespeicherte Discord-ID die Verknüpfung ihres alten Accounts unmöglich machen
+ *     (die Lizenz wäre dann schon vergeben).
  */
 const log = createLogger('auth:login');
+
+/** 13.12.2026: optional – bestehende Accounts bei jedem Login erneut auf Discord-Mitgliedschaft prüfen (Standard aus) */
+const discordRecheck = defineSetting({
+  key: 'auth.discordRecheck',
+  label: 'Discord-Mitgliedschaft bei jedem Login prüfen (bestehende Accounts)',
+  category: 'Server',
+  type: 'bool',
+  default: false,
+  hint: 'Neue Accounts werden immer geprüft. Bei Discord-Störung kommen bestehende Accounts trotzdem rein.',
+});
+/** 13.12.2026: optional – Mindestalter des Discord-Kontos für neue Accounts (Tage, 0 = aus) */
+const discordMinAgeDays = defineSetting({
+  key: 'auth.discordMinAgeDays',
+  label: 'Mindestalter des Discord-Kontos für neue Accounts (Tage, 0 = aus)',
+  category: 'Server',
+  type: 'int',
+  default: 0,
+  min: 0,
+  max: 3650,
+});
+
+/** Convars bei Bedarf lesen (wenige GetConvar-Aufrufe, nur beim Anmelden) */
+const cfg = (): ServerConfig => loadConfig();
 
 export const LOGIN_CAM = { x: -1596.016, y: -1037.1941, z: 13.018749, tx: -1603.9207, ty: -1047.5209, tz: 12.994145 } as const;
 export const LOGIN_POS = { x: -1603.9207, y: -1047.5209, z: 12.994145, heading: -40.27279 } as const;
@@ -57,16 +100,14 @@ function clearLoginTimer(p: IvPlayer): void {
 /** PlayerConnected – alles, was nach den Prüfungen an den Client ging. */
 async function showLoginScreen(p: IvPlayer): Promise<void> {
   p.setShared('finger_id', p.id);
-  let prefill = '';
-  // Vorbelegung: zuerst über die Discord-ID (account.discordID), sonst über die Rockstar-Lizenz. Nur der Name –
-  // das Passwort bleibt Pflicht.
-  const ids = p.identifiers();
-  if (ids.discord) prefill = (await findAccountByDiscord(db(), ids.discord))?.username ?? '';
-  const license = primaryLicense(ids);
-  if (!prefill && license) prefill = (await findAccountByLicense(db(), license))?.username ?? '';
-  p.data.set('loginPrefill', prefill);
+  const entry = await resolveEntry(p);
+  if (!entry || !isConnected(p) || p.accountId !== null) return;
+  p.data.set('loginMode', entry.mode);
+  // Verknüpfung eines erkannten RageMP-Accounts: Name fest vorgegeben, der Server nimmt nur diesen (login_sendInformation)
+  p.data.set('loginPrefill', entry.mode === 'link' ? entry.name : '');
 
-  p.triggerEvent('window_show', 'Login', prefill);
+  // Automatischer Login: kein Login-Fenster, nach den Prüfungen direkt die Charakterauswahl (finishLogin)
+  if (entry.mode !== 'auto') p.triggerEvent('window_show', 'Login', JSON.stringify({ mode: entry.mode, name: entry.name }));
   p.triggerEvent('mouse_set', true);
   p.triggerEvent('player_weather', world.weather);
   p.triggerEvent('freeze_set', true);
@@ -81,6 +122,42 @@ async function showLoginScreen(p: IvPlayer): Promise<void> {
   p.triggerEvent('iv:login:pedVisible', false);
   p.dimension = loginBucket();
   armLoginTimer(p);
+  if (entry.mode === 'auto') await exclusive(p, () => enterAccount(p, entry.account, null));
+}
+
+type Entry = { mode: 'auto'; account: AccountRow; name: string } | { mode: 'link' | 'choose'; name: string };
+
+/**
+ * Welcher Weg? Lizenz bekannt → automatisch; Discord-ID gehört einem noch nicht gebundenen Account → einmalige
+ * Verknüpfung mit Passwort; sonst Auswahl (neu anlegen oder alten Account verknüpfen). null = getrennt.
+ */
+async function resolveEntry(p: IvPlayer): Promise<Entry | null> {
+  const ids = p.identifiers();
+  const license = primaryLicense(ids);
+  if (!license) return p.kick(AUTH_TEXT.noLicense), null;
+  if (!isDiscordId(ids.discord)) return p.kick(AUTH_TEXT.discordMissing), null;
+  const q = db();
+  const byLicense = await findAccountByLicense(q, license);
+  if (byLicense) return { mode: 'auto', account: byLicense, name: byLicense.username };
+  const byDiscord = await findAccountsByDiscord(q, ids.discord);
+  if (byDiscord.length > 1) return p.kick(AUTH_TEXT.discordAmbiguous), null;
+  const linked = byDiscord[0];
+  if (linked) {
+    if (linked.fivem_license !== null) return p.kick(AUTH_TEXT.discordOtherLicense), null;
+    return { mode: 'link', name: linked.username };
+  }
+  return { mode: 'choose', name: '' };
+}
+
+/** Ein Anmeldevorgang je Spieler gleichzeitig (Passwort, automatisch, Neuanlage) */
+async function exclusive(p: IvPlayer, fn: () => Promise<void>): Promise<void> {
+  if (p.accountId !== null || p.data.get('loginBusy')) return;
+  p.data.set('loginBusy', true);
+  try {
+    await fn();
+  } finally {
+    p.data.delete('loginBusy');
+  }
 }
 
 /** Eigener Bucket je Einloggenden (keine Sicht auf die Spielwelt/andere Spieler vor dem Login) */
@@ -97,8 +174,6 @@ function armLoginTimer(p: IvPlayer): void {
 }
 
 export function registerLogin(): void {
-  const config = loadConfig();
-
   on('playerDropped', () => {
     const p = players.find(source);
     if (p) clearLoginTimer(p);
@@ -132,16 +207,25 @@ export function registerLogin(): void {
     [arg.str(64), arg.optional(arg.str(64), '')] as const,
     async (p, passwordHash, usernameRaw) => {
       if (p.accountId !== null || p.data.get('loginBusy')) return;
+      // 13.12.2026: Bei erkannter Lizenz gibt es kein Passwort-Login mehr (automatisch) – nur Verknüpfung/Auswahl.
+      if (p.data.get('loginMode') === 'auto') return;
       // Erkannter Account (Discord/Lizenz) ist im Login-Fenster gesperrt – serverseitig gilt nur dieser Name.
       const prefill = String(p.data.get('loginPrefill') ?? '');
       const username = prefill || usernameRaw.trim();
       if (!PASSWORD_HASH.test(passwordHash) || !USERNAME.test(username)) return loginFailed(p);
-      p.data.set('loginBusy', true);
-      try {
-        await attemptLogin(p, username, passwordHash, config.testServer);
-      } finally {
-        p.data.delete('loginBusy');
-      }
+      await exclusive(p, () => attemptLogin(p, username, passwordHash));
+    },
+    { requireLogin: false, cost: 5 },
+  );
+
+  // 13.12.2026 („First-Connect + Discord“): neuen Account anlegen – nur angeboten, wenn weder Lizenz noch Discord-ID
+  // einem Account gehören (Auswahl im Login-Fenster). Alle Prüfungen laufen hier erneut serverseitig.
+  onClient(
+    'login_createAccount',
+    [],
+    async (p) => {
+      if (p.accountId !== null || p.data.get('loginMode') !== 'choose') return;
+      await exclusive(p, () => createAndEnter(p));
     },
     { requireLogin: false, cost: 5 },
   );
@@ -204,7 +288,7 @@ function loginFailed(p: IvPlayer): void {
   }
 }
 
-async function attemptLogin(p: IvPlayer, username: string, passwordHash: string, testServer: boolean): Promise<void> {
+async function attemptLogin(p: IvPlayer, username: string, passwordHash: string): Promise<void> {
   const q = db();
   const account = await findAccountByUsername(q, username);
   // Unbekannter Account zählt als Fehlversuch (verrät nicht, ob der Name existiert).
@@ -213,19 +297,57 @@ async function attemptLogin(p: IvPlayer, username: string, passwordHash: string,
   const pw = await checkPassword(passwordHash, account.password, account.password_v2);
   if (!pw.ok) return loginFailed(p);
 
+  // SEC-09: SHA1-Althash ablösen – vorhandenen scrypt-Hash behalten, sonst neu erzeugen
+  const upgradePassword = pw.needsUpgrade ? async () => storeNewPasswordHash(q, account.id, account.password_v2 ?? (await hashPassword(passwordHash))) : null;
+  await enterAccount(p, account, upgradePassword);
+}
+
+/**
+ * Gemeinsamer Abschluss aller Wege (Passwort-Verknüpfung, automatisch, Neuanlage): Bann, Lizenz- und Discord-Bindung,
+ * optional Mitgliedschaft, Doppel-Login-Schutz, dann finishLogin.
+ */
+async function enterAccount(p: IvPlayer, account: AccountRow, upgradePassword: (() => Promise<unknown>) | null): Promise<void> {
+  const q = db();
   const verdict = evaluateBan(account);
   if (verdict.banned) return p.kick(verdict.reason);
 
-  const license = primaryLicense(p.identifiers());
+  const ids = p.identifiers();
+  const license = primaryLicense(ids);
   if (!license) return p.kick('Keine Rockstar-Lizenz gefunden.');
+  if (account.fivem_license !== null && account.fivem_license !== license) return p.kick(AUTH_TEXT.licenseMismatch);
+
+  // 13.12.2026: Discord-Pflicht – der Account muss zur Discord-ID passen bzw. wird jetzt daran gebunden
+  const discord = ids.discord;
+  if (!isDiscordId(discord)) return p.kick(AUTH_TEXT.discordMissing);
+  for (const other of await findAccountsByDiscord(q, discord)) {
+    if (other.id === account.id) continue;
+    const v = evaluateBan(other);
+    if (v.banned) return p.kick(v.reason); // Bann über die Discord-ID gilt für alle Accounts dieser ID
+  }
+  const bound = accountDiscordId(account);
+  if (bound && bound !== discord) return p.kick(AUTH_TEXT.discordMismatch);
+  if (!bound) {
+    if (!(await bindDiscord(q, account.id, discord))) {
+      const fresh = await findAccountById(q, account.id);
+      if (!fresh || accountDiscordId(fresh) !== discord) return p.kick(AUTH_TEXT.discordTaken);
+    }
+    log.info(`Account ${account.id}: Discord-ID verknüpft`);
+  }
+
+  if (discordRecheck.get()) {
+    const r = await guildChecker().check(discord);
+    if (r.status === 'notMember') return p.kick(notMemberText(discordAuthConfig().invite, false));
+    // Störung/fehlende Konfiguration: bestehende Accounts nicht aussperren (nur neue Accounts werden dann abgewiesen)
+    if (r.status === 'error' || r.status === 'unconfigured') log.warn(`Mitgliedsprüfung für Account ${account.id} übersprungen (${r.status})`);
+  }
+  if (!isConnected(p)) return;
+
   if (account.fivem_license === null) {
     if (!(await bindLicense(q, account.id, license))) {
-      const fresh = await findAccountByUsername(q, username);
-      if (fresh?.fivem_license !== license) return p.kick('Dieser Account ist mit einer anderen Rockstar-Lizenz verknüpft. Bitte wende dich an den Support.');
+      const fresh = await findAccountById(q, account.id);
+      if (fresh?.fivem_license !== license) return p.kick(AUTH_TEXT.licenseMismatch);
     }
     log.info(`Account ${account.id} an ${license.split(':')[0]} gebunden`);
-  } else if (account.fivem_license !== license) {
-    return p.kick('Dieser Account ist mit einer anderen Rockstar-Lizenz verknüpft. Bitte wende dich an den Support.');
   }
 
   const other = players.byAccount(account.id);
@@ -236,25 +358,91 @@ async function attemptLogin(p: IvPlayer, username: string, passwordHash: string,
   if (claim !== undefined && claim !== p.id && players.find(claim)) return p.kick('Dieser Account ist bereits eingeloggt!');
   loginClaims.set(account.id, p.id);
   try {
-    // SEC-09: SHA1-Althash ablösen – vorhandenen scrypt-Hash behalten, sonst neu erzeugen
-    const upgradePassword = pw.needsUpgrade ? async () => storeNewPasswordHash(q, account.id, account.password_v2 ?? (await hashPassword(passwordHash))) : null;
-    await finishLogin(p, account, testServer, q, upgradePassword);
+    await finishLogin(p, account, cfg().testServer, q, upgradePassword);
   } finally {
     if (loginClaims.get(account.id) === p.id) loginClaims.delete(account.id);
   }
 }
 
+/**
+ * Neuanlage (login_createAccount): Lizenz + Discord-ID frei, Discord-Konto alt genug, Mitglied im IslandV-Discord
+ * (Testserver ohne Bot-Konfiguration: übersprungen), Name aus Discord. Danach Multiaccount-Hinweis und Login.
+ */
+async function createAndEnter(p: IvPlayer): Promise<void> {
+  const ids = p.identifiers();
+  const license = primaryLicense(ids);
+  if (!license) return p.kick(AUTH_TEXT.noLicense);
+  const discord = ids.discord;
+  if (!isDiscordId(discord)) return p.kick(AUTH_TEXT.discordMissing);
+  const q = db();
+  // Zwischen Fenster und Klick kann sich etwas geändert haben (zweiter Client, Website)
+  if (await findAccountByLicense(q, license)) return p.kick(AUTH_TEXT.licenseTaken);
+  const sameDiscord = await findAccountsByDiscord(q, discord);
+  for (const a of sameDiscord) {
+    const v = evaluateBan(a);
+    if (v.banned) return p.kick(v.reason);
+  }
+  if (sameDiscord.length) return p.kick(AUTH_TEXT.discordTaken);
+
+  const minDays = discordMinAgeDays.get();
+  if (minDays > 0) {
+    const created = discordAccountCreatedAt(discord);
+    if (!created || Date.now() - created.getTime() < minDays * 86_400_000) return p.kick(tooYoungText(minDays));
+  }
+
+  const auth = discordAuthConfig();
+  let name: string;
+  if (!discordCheckConfigured(auth)) {
+    if (!cfg().testServer) {
+      log.warn('Neuanlage abgewiesen: Discord-Prüfung nicht eingerichtet (islandv_discord_bot_token/islandv_discord_guild_id)');
+      return p.kick(AUTH_TEXT.creationDisabled);
+    }
+    log.warn(`Testserver ohne Discord-Bot: Mitgliedsprüfung für Spieler ${p.id} übersprungen, Name aus FiveM`);
+    name = p.displayName;
+  } else {
+    const r = await guildChecker().check(discord);
+    if (r.status === 'notMember') return p.kick(notMemberText(auth.invite, true));
+    if (r.status !== 'member') return p.kick(AUTH_TEXT.discordUnavailable);
+    name = r.name || p.displayName;
+  }
+  if (!isConnected(p) || p.accountId !== null) return;
+
+  const res = await createAccount(db(), { name, discordId: discord, license });
+  if (!res.ok) {
+    return p.kick(res.reason === 'license' ? AUTH_TEXT.licenseTaken : res.reason === 'discord' ? AUTH_TEXT.discordTaken : AUTH_TEXT.nameExhausted);
+  }
+  const account = res.account;
+  await reportSharedDevices(account, p.tokens()).catch((e) => log.error('Multiaccount-Prüfung fehlgeschlagen', e));
+  if (!isConnected(p)) return;
+  if (cfg().testServer && (Number(account.adminLevel) || 0) === 0) return p.kick(testServerCreatedText(account.username));
+  await enterAccount(p, account, null);
+}
+
+/**
+ * Multiaccount-Hinweis bei der Neuanlage (Betreiberentscheidung: KEIN automatischer Bann/keine Sperre): stimmen
+ * Geräte-Kennungen mit anderen Accounts überein → Team ab Level 3 ingame (wie Anti-Cheat-Hinweise), log_anticheat
+ * und Discord-Webhook „anticheat“ (islandv_webhook_anticheat, falls gesetzt).
+ */
+async function reportSharedDevices(account: AccountRow, tokens: readonly string[]): Promise<void> {
+  const others = await findAccountsSharingTokens(db(), account.id, tokens);
+  if (others.length === 0) return;
+  const text = sharedDeviceText(account, others);
+  log.warn(`Multiaccount-Hinweis: ${text}`);
+  notifyTeam('Multiaccount', text, { onlyToggleChat: false, color: 'yellow', seconds: 20 });
+  logAnticheat(account.id, 0, `Multiaccount-Hinweis: ${text}`);
+  sendWebhook(cfg().webhooks.anticheat, 'Multiaccount', { title: 'Multiaccount-Hinweis (neuer Account)', description: text.slice(0, 4000), color: '16753920' });
+}
+
 /** Reservierte Accounts während eines laufenden Logins (accountId → Spieler-ID) */
 const loginClaims = new Map<number, number>();
 
-async function finishLogin(p: IvPlayer, account: NonNullable<Awaited<ReturnType<typeof findAccountByUsername>>>, testServer: boolean, q: ReturnType<typeof db>, upgradePassword: (() => Promise<unknown>) | null): Promise<void> {
+async function finishLogin(p: IvPlayer, account: AccountRow, testServer: boolean, q: ReturnType<typeof db>, upgradePassword: (() => Promise<unknown>) | null): Promise<void> {
   const adminLevel = Number(account.adminLevel) || 0;
   if (testServer && adminLevel === 0) return p.kick('Der Testserver ist nur für Teammitglieder.');
 
   if (upgradePassword) await upgradePassword();
   await recordIdentifiers(q, account.id, p.identifiers().all, p.tokens()).catch((e) => log.error('Identifier konnten nicht gespeichert werden', e));
-  const discordId = p.identifiers().discord;
-  if (discordId) await bindDiscord(q, account.id, discordId).catch((e) => log.error('Discord-ID konnte nicht gespeichert werden', e));
+  // Discord-ID wird seit 13.12.2026 vorher in enterAccount gebunden (Pflicht, Konflikt → Abweisung)
 
   clearLoginTimer(p);
   p.accountId = account.id;
@@ -271,6 +459,7 @@ async function finishLogin(p: IvPlayer, account: NonNullable<Awaited<ReturnType<
   p.setShared('spy', false);
 
   p.triggerEvent('window_force', 'Login');
+  p.triggerEvent('iv:auth:loggedIn');
   const list = await loadCharacterList(q, account.id);
   p.triggerEvent('radar_disable');
   p.dimension = account.id;

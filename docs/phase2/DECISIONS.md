@@ -135,6 +135,23 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-036 · Account-Erstellung „First-Connect + Discord“ (Betreiber 13.12.2026)
+
+Betreiberentscheidung (verbindlich): Accounts entstehen beim ersten Verbinden, gebunden an Rockstar-Lizenz (`account.fivem_license`) und Discord-ID (`account.discordID`). Kein Passwort mehr; Login automatisch, wenn Lizenz und Discord passen. Ergänzt ADR-004 (Passwort-Login bleibt nur für die einmalige Verknüpfung von RageMP-Accounts).
+
+Umsetzung (`auth/connect.ts`, `auth/login.ts`, `auth/registration.ts`, `auth/discord-guild.ts`, Migration V064):
+- **Verbinden (Deferrals):** Lizenz und `discord:`-Identifier sind Pflicht (Hinweis auf Discord-Desktop-App/Verknüpfung in FiveM). Bann gilt über die Lizenz **und** über jede gebannte Account-Zeile mit derselben Discord-ID. Account der Lizenz mit anderer Discord-ID, Discord-ID schon an einem anderen Account oder an einem Account mit anderer Lizenz → Abweisung mit Support-Hinweis.
+- **Wege beim Login:** Lizenz bekannt → automatischer Login (Discord binden, falls `discordID = 0` und frei). Lizenz unbekannt, Discord-ID gehört einem RageMP-Account → Login-Fenster „Account verknüpfen“ (Name fest, einmalig altes Passwort). Sonst Auswahl „Neuen Account erstellen“ oder „Bestehenden Account verknüpfen“ (Name + Passwort).
+- **Festlegung (Abweichung von „vollautomatisch“):** Ohne erkannten Account wird nicht sofort angelegt, sondern gefragt. Grund: Viele RageMP-Accounts haben `discordID = 0`; eine sofortige Neuanlage würde deren Lizenz an einen neuen Account binden und die Verknüpfung des alten Accounts unmöglich machen.
+- **Neuanlage:** Mitgliedschaft im IslandV-Discord per Bot (`GET /guilds/{guild}/members/{user}`, Zeitlimit 5 s, Ergebnis 60 s zwischengespeichert, Fehler nicht). Name = `global_name`, sonst `username`, bereinigt (NFKC, nur Buchstaben/Ziffern/`_.-`, Leerzeichen → `_`, max. 32 Zeichen, leer → „Spieler“) und eindeutig (Zahl anhängen). Anlage in einer Transaktion, prozessweit nacheinander; UNIQUE-Konflikt beim Namen → neuer Versuch, bei der Discord-ID → Abweisung. `password` = '' (kein Passwort-Login möglich), `email` = ''.
+- **Discord-Störung** bei Neuanlage → Abweisung „Discord-Prüfung gerade nicht möglich“. Bestehende Accounts bei optionaler Nachprüfung (`auth.discordRecheck`, Standard aus) → kommen trotzdem rein (nur „kein Mitglied“ weist ab).
+- **Fehlende Bot-Konfiguration** (`islandv_discord_bot_token`/`islandv_discord_guild_id`): Warnung beim Start. Live → Neuanlage abgewiesen (Bestand loggt weiter ein). Testserver (`islandv_testserver`) → Mitgliedsprüfung übersprungen, Name aus dem FiveM-Namen; die bestehende Regel „Testserver nur für Teammitglieder“ bleibt, der neue Account wird angelegt und der Spieler mit Hinweis getrennt.
+- **Mindestalter Discord-Konto:** `auth.discordMinAgeDays` (Standard 0 = aus), berechnet aus der Snowflake-ID, nur für Neuanlagen.
+- **Multiaccount:** Geräte-Kennungen (`GetPlayerToken`) werden wie bisher bei jedem Login in `account_tokens` gespeichert (neu: `first_seen`). Bei Neuanlage mit Kennungen eines anderen Accounts: Account wird angelegt, Hinweis an Team ab Level 3 ingame, `log_anticheat`, Webhook `islandv_webhook_anticheat`. Kein Bann, keine Sperre.
+- **V064:** `account_tokens.first_seen`, Index `idx_account_discord`, eindeutig `uq_account_discord` (virtuelle Spalte `discord_unique` = NULLIF(discordID, 0)) und `uq_account_username` – bei vorhandenen Dubletten wird der jeweilige Index nicht angelegt (Warnung mit SQL), Daten bleiben unverändert.
+
+Folgen/offen: Der Gameserver legt weiterhin **keine Charaktere** an (Bestand: Website/UCP). Ein neuer Account sieht eine leere Charakterauswahl, bis eine Charakteranlage existiert – eigene Betreiberentscheidung nötig.
+
 ## ADR-035 · Neue Systeme und Wünsche 13.12.2026 (V047–V058)
 
 Vom Betreiber freigegeben; Festlegungen der Umsetzung (zur Bestätigung):

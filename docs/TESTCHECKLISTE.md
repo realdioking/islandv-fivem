@@ -476,6 +476,10 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] `/checkliste` auf dem Testserver öffnet das Fenster (Maus an, ESC/X schließt); ohne `islandv_testserver true` kommt „Nur auf dem Testserver verfügbar.“
 - [ ] Checkliste: ok/Fehler und Notiz setzen, nach Relog noch da mit Name und Uhrzeit; zweiter Tester sieht die Änderung sofort
 - [ ] Checkliste: Suche, Filter, Auf-/Zuklappen, Fortschritt stimmen; „Ergebnisse kopieren“ lässt sich einfügen; Fenster öffnet ohne Verzögerung
+- [ ] Account: Bestehender Account verbindet automatisch ohne Login-Fenster; Discord-App geschlossen → Abweisung beim Verbinden mit Hinweis
+- [ ] Account: RageMP-Account einmalig mit Name + altem Passwort verknüpfen → danach automatisch
+- [ ] Account: Neuer Spieler „Neuen Account erstellen“ → Name aus Discord; nicht im Discord → Abweisung mit Einladungslink (Bot eingerichtet, Log „Discord-Mitgliedsprüfung aktiv“)
+- [ ] Account: zweiter Account vom selben PC → Team bekommt Multiaccount-Hinweis, kein Kick; gebannte Discord-ID mit neuer Lizenz → gebannt
 
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

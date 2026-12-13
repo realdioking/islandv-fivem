@@ -36,7 +36,8 @@ Object.assign(g, {
     const m = state.get(src)!;
     return { state: { set: (k: string, v: unknown) => m.set(k, v) } };
   },
-  getPlayerIdentifiers: (src: string) => [`license2:lic${src}`, 'ip:1.2.3.4'],
+  // 13.12.2026: Discord-Pflicht beim Login (First-Connect + Discord) – je Spieler eigene Discord-ID
+  getPlayerIdentifiers: (src: string) => [`license2:lic${src}`, `discord:1000000000000000${String(src).padStart(3, '0')}`, 'ip:1.2.3.4'],
   getPlayerTokens: () => ['4:tok'],
   DropPlayer: () => undefined,
   SetPlayerModel: () => undefined,

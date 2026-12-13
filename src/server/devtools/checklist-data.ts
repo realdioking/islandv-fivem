@@ -2099,6 +2099,26 @@ export const CHECKLIST_DATA: ChecklistData = {
        "id": "1t5p4h7",
        "text": "Checkliste: Suche, Filter, Auf-/Zuklappen, Fortschritt stimmen; „Ergebnisse kopieren“ lässt sich einfügen; Fenster öffnet ohne Verzögerung",
        "done": false
+      },
+      {
+       "id": "10wadfd",
+       "text": "Account: Bestehender Account verbindet automatisch ohne Login-Fenster; Discord-App geschlossen → Abweisung beim Verbinden mit Hinweis",
+       "done": false
+      },
+      {
+       "id": "1aehqg",
+       "text": "Account: RageMP-Account einmalig mit Name + altem Passwort verknüpfen → danach automatisch",
+       "done": false
+      },
+      {
+       "id": "1hd3umk",
+       "text": "Account: Neuer Spieler „Neuen Account erstellen“ → Name aus Discord; nicht im Discord → Abweisung mit Einladungslink (Bot eingerichtet, Log „Discord-Mitgliedsprüfung aktiv“)",
+       "done": false
+      },
+      {
+       "id": "m5f5ex",
+       "text": "Account: zweiter Account vom selben PC → Team bekommt Multiaccount-Hinweis, kein Kick; gebannte Discord-ID mit neuer Lizenz → gebannt",
+       "done": false
       }
      ]
     }

@@ -41,6 +41,18 @@ export function initLogin(): void {
   // Aus Login.vue: Passwort (Klartext) + Benutzername (neu unter FiveM).
   onEvent('login_sendInformation', (pwd: unknown, username: unknown) => {
     callRemote('login_sendInformation', md5(String(pwd ?? '')), String(username ?? ''));
-    for (const ipl of REMOVED_IPLS) removeIpl(ipl, 'login');
+    removeLoginIpls();
   });
+
+  // 13.12.2026 (First-Connect + Discord): neuen Account anlegen – der Server prüft alles (Lizenz, Discord, Mitgliedschaft)
+  onEvent('login_createAccount', () => {
+    callRemote('login_createAccount');
+  });
+
+  // Server meldet erfolgreiche Anmeldung (auch automatisch ohne Login-Fenster bzw. nach Neuanlage)
+  onEvent('iv:auth:loggedIn', () => removeLoginIpls());
+}
+
+function removeLoginIpls(): void {
+  for (const ipl of REMOVED_IPLS) removeIpl(ipl, 'login');
 }

@@ -36,7 +36,8 @@ Object.assign(g, {
     const m = state.get(src)!;
     return { state: { set: (k: string, v: unknown) => m.set(k, v) } };
   },
-  getPlayerIdentifiers: () => ['license2:abc', 'license:old', 'ip:1.2.3.4'],
+  // 13.12.2026: Discord-Pflicht (First-Connect + Discord)
+  getPlayerIdentifiers: () => ['license2:abc', 'license:old', 'discord:123456789012345678', 'ip:1.2.3.4'],
   getPlayerTokens: () => ['4:tok'],
   DropPlayer: (src: string, reason: string) => dropped.push({ src, reason }),
   SetPlayerModel: (_s: string, m: unknown) => models.push(m),
@@ -131,6 +132,7 @@ describe('Login-Ablauf', () => {
     expect(executed.filter((e) => e.sql.includes('account_identifiers')).map((e) => e.params)).toEqual([
       [7, 'license2', 'abc'],
       [7, 'license', 'old'],
+      [7, 'discord', '123456789012345678'],
     ]);
     expect(state.get('2')!.get('adminRank')).toBe(2);
   });
@@ -179,14 +181,14 @@ describe('Login-Ablauf', () => {
     expect(executed.some((e) => e.sql.startsWith('INSERT INTO `log_login`') && e.params[1] === 0)).toBe(true);
   });
 
-  it('erkannter Account: Login-Fenster mit gesperrtem Namen, Server ignoriert einen anderen Namen', async () => {
+  it('erkannte Lizenz: automatischer Login ohne Login-Fenster (13.12.2026), Doppel-Login-Schutz greift', async () => {
     await fire('iv:auth:clientReady', 5);
-    const show = emitted.find((e) => e.target === 5 && e.name === 'window_show' && e.args[0] === 'Login');
-    expect(show!.args[1]).toBe('Tester');
-    await fire('login_sendInformation', 5, PW, 'Niemand');
-    // Name „Niemand“ wäre ein Fehlversuch; der Server nimmt „Tester“ (im Test noch von Spieler 2 belegt → Doppel-Login)
-    expect(namesTo(5)).not.toContain('login_failed');
+    // Lizenz ist seit dem Login von Spieler 2 an „Tester“ gebunden → kein Passwortfenster, direkt anmelden;
+    // „Tester“ ist im Test noch von Spieler 2 belegt → Doppel-Login
+    expect(emitted.some((e) => e.target === 5 && e.name === 'window_show' && e.args[0] === 'Login')).toBe(false);
     expect(dropped.at(-1)).toEqual({ src: '5', reason: 'Dieser Account ist bereits eingeloggt!' });
+    await fire('login_sendInformation', 5, PW, 'Niemand');
+    expect(namesTo(5)).not.toContain('login_failed');
   });
 });
 

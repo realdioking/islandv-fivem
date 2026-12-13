@@ -7,6 +7,26 @@
                 <div class="d-flex login_top login_top_text">Herzlich Willkommen</div>
                 <div class="login_reg">
 
+                    <!-- 13.12.2026 (First-Connect + Discord): kein Account erkannt → neu anlegen oder alten Account verknüpfen -->
+                    <template v-if="mode == 'choose'">
+                        <h2 class="login_reg_title">Neu bei IslandV?</h2>
+                        <div class="login_reg_kicked">
+                            Dein Account wird mit deiner Rockstar-Lizenz und deinem Discord-Konto verknüpft.
+                            Danach meldest du dich automatisch an – ohne Passwort.
+                        </div>
+                        <div class="login_reg_login">
+                            <button class="button btn-login" type="button" :disabled="creating" @click="createAccount()">
+                                {{ creating ? 'Account wird erstellt …' : 'Neuen Account erstellen' }}
+                            </button>
+                        </div>
+                        <h2 class="login_reg_title mt-3">Bereits einen IslandV-Account?</h2>
+                        <div class="login_reg_kicked">Einmalig mit Benutzername und bisherigem Passwort verknüpfen:</div>
+                    </template>
+                    <template v-else>
+                        <h2 class="login_reg_title">Account verknüpfen</h2>
+                        <div class="login_reg_kicked">Einmalig mit deinem bisherigen Passwort bestätigen – danach meldest du dich automatisch an.</div>
+                    </template>
+
                     <h2 class="login_reg_title">Benutzername</h2>
                     <!-- FiveM: per Discord/Lizenz erkannter Account ist fest (Server prüft das), sonst Eingabe -->
                     <input class="login_reg_input login_reg_name" id="username" v-on:keyup.enter="login()" v-model="name" type="text"
@@ -63,16 +83,34 @@
 <script>
     import Windows from "../windows.js"
 
+    /**
+     * Fensterdaten seit 13.12.2026: JSON {mode: 'link' | 'choose', name}. 'link' = erkannter RageMP-Account (Name fest,
+     * einmalig Passwort), 'choose' = neu anlegen oder verknüpfen. Älteres Format (nur Name als Text) bleibt lesbar.
+     */
+    function parseEntry(raw) {
+        if (raw) {
+            try {
+                const o = JSON.parse(raw)
+                if (o && typeof o === 'object') return { mode: o.mode == 'link' ? 'link' : 'choose', name: typeof o.name == 'string' ? o.name : '' }
+            } catch (e) { /* kein JSON: alter Vorbelegungstext */ }
+            return { mode: 'link', name: String(raw) }
+        }
+        return { mode: 'choose', name: '' }
+    }
+
     export default Windows.register({
                 name: "Login",
                 props: {
                     data: String
                 },
                 data() {
+                    const entry = parseEntry(this.data)
                     return {
                         pwd: null,
-                        name: this.data || "",
-                        locked: !!this.data,
+                        name: entry.name,
+                        locked: entry.mode == 'link' && !!entry.name,
+                        mode: entry.mode,
+                        creating: false,
                         loginTry: 0,
                         loginFailed: false,
                         window: "login",
@@ -83,8 +121,13 @@
                     }
                 },
                 methods: {
+                        createAccount: function () {
+                            if (this.creating || this.clickLogin) return;
+                            this.creating = true
+                            mp.trigger('login_createAccount')
+                        },
                         login: function () {
-                            if (!this.clickLogin) {
+                            if (!this.clickLogin && !this.creating) {
                                 if (!this.name || !this.pwd) return;
                                 mp.trigger('login_sendInformation', this.pwd, this.name.trim());
                                 this.clickLogin = true

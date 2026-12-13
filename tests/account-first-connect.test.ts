@@ -1,0 +1,513 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Queryable, Row, SqlParam } from '../src/server/core/db';
+import { legacySha1 } from '../src/server/core/password';
+import { md5 } from '../src/shared/md5';
+import { createAccount, findAccountsSharingTokens, sanitizeUsername, uniqueUsername, withSuffix } from '../src/server/auth/registration';
+import { createGuildChecker, discordAccountCreatedAt, discordCheckConfigured, loadDiscordAuthConfig, type DiscordAuthConfig } from '../src/server/auth/discord-guild';
+import { connectionVerdict } from '../src/server/auth/connect';
+import { AUTH_TEXT } from '../src/server/auth/messages';
+
+/**
+ * Account-Erstellung „First-Connect + Discord“ (Betreiberentscheidung 13.12.2026): Namensbereinigung, Neuanlage in
+ * der Transaktion, Discord-Mitgliedsprüfung, Verbindungsprüfung, Ablauf mit nachgebildeter FiveM-Laufzeit.
+ * Ersetzt keinen Test auf einem echten FXServer mit echter Discord-API.
+ */
+
+// ---------- FiveM-Globals ----------
+const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
+const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
+const dropped: { src: string; reason: string }[] = [];
+const idents = new Map<string, string[]>();
+const tokens = new Map<string, string[]>();
+const convars = new Map<string, string>();
+const webhooks: { url: string; body: string }[] = [];
+
+const g = globalThis as Record<string, unknown>;
+Object.assign(g, {
+  on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
+  GetConvar: (n: string, fb: string) => convars.get(n) ?? fb,
+  GetPlayerPed: () => 1,
+  GetPlayerName: () => 'Fivem Anzeige',
+  GetEntityCoords: () => [10, 20, 30],
+  SetEntityCoords: () => undefined,
+  SetEntityHeading: () => undefined,
+  GetEntityHeading: () => 0,
+  SetPlayerRoutingBucket: () => undefined,
+  GetPlayerRoutingBucket: () => 0,
+  Player: () => ({ state: { set: () => undefined } }),
+  getPlayerIdentifiers: (src: string) => idents.get(String(src)) ?? [],
+  getPlayerTokens: (src: string) => tokens.get(String(src)) ?? [],
+  DropPlayer: (src: string, reason: string) => dropped.push({ src: String(src), reason }),
+  SetPlayerModel: () => undefined,
+  source: 0,
+  fetch: async (url: string, init: { body?: string }) => {
+    webhooks.push({ url, body: String(init?.body ?? '') });
+    return { ok: true, status: 204 };
+  },
+});
+
+// ---------- In-Memory-Accounts ----------
+interface Acc {
+  id: number;
+  username: string;
+  password: string;
+  password_v2: string | null;
+  adminLevel: number;
+  banned: number;
+  timeban: string | null;
+  fivem_license: string | null;
+  discordID: string;
+  teamver: number;
+  frakver: number;
+}
+let accounts: Acc[] = [];
+let accountTokens: { account_id: number; token: string }[] = [];
+const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+let lastId = 100;
+let failNextInsertWith: { code: string; message: string } | null = null;
+
+const acc = (a: Partial<Acc> & { id: number; username: string }): Acc => ({
+  password: '',
+  password_v2: null,
+  adminLevel: 0,
+  banned: 0,
+  timeban: null,
+  fivem_license: null,
+  discordID: '0',
+  teamver: 0,
+  frakver: 0,
+  ...a,
+});
+const lc = (s: unknown) => String(s).toLowerCase();
+
+const fakeDb = {
+  async query<T extends Row = Row>(sql: string, p: readonly SqlParam[] = []): Promise<T[]> {
+    const out = (rows: object[]) => rows.map((r) => ({ ...r })) as unknown as T[];
+    if (sql.includes('FROM `account_tokens` t JOIN `account` a')) {
+      const own = Number(p[p.length - 1]);
+      const list = p.slice(0, -1).map(String);
+      const ids = [...new Set(accountTokens.filter((t) => list.includes(t.token) && t.account_id !== own).map((t) => t.account_id))];
+      return out(accounts.filter((a) => ids.includes(a.id)));
+    }
+    if (sql.includes('WHERE `fivem_license` = ?')) return out(accounts.filter((a) => a.fivem_license === p[0]));
+    if (sql.includes('WHERE `discordID` = ? AND `id` <> ?')) return out(accounts.filter((a) => a.discordID === String(p[0]) && a.id !== p[1]));
+    if (sql.includes('WHERE `discordID` = ?')) return out(accounts.filter((a) => a.discordID === String(p[0])));
+    if (sql.includes('WHERE `username` = ?')) return out(accounts.filter((a) => lc(a.username) === lc(p[0])));
+    if (sql.includes('FROM `account` WHERE `id` = ?')) return out(accounts.filter((a) => a.id === p[0]));
+    if (sql.includes('FROM `account` WHERE `id`')) return out([{ adminJail: 0 }]);
+    return [];
+  },
+  async execute(sql: string, params: readonly SqlParam[] = []) {
+    executed.push({ sql, params });
+    if (sql.startsWith('INSERT INTO `account` ')) {
+      if (failNextInsertWith) {
+        const e = Object.assign(new Error(failNextInsertWith.message), { code: failNextInsertWith.code });
+        failNextInsertWith = null;
+        throw e;
+      }
+      const id = ++lastId;
+      accounts.push(acc({ id, username: String(params[0]), discordID: String(params[1]), fivem_license: String(params[2]) }));
+      return { affectedRows: 1, insertId: id };
+    }
+    if (sql.startsWith('UPDATE `account` SET `discordID`')) {
+      const a = accounts.find((x) => x.id === params[1] && x.discordID === '0');
+      if (a) a.discordID = String(params[0]);
+      return { affectedRows: a ? 1 : 0, insertId: 0 };
+    }
+    if (sql.startsWith('UPDATE `account` SET `fivem_license`')) {
+      const a = accounts.find((x) => x.id === params[1] && x.fivem_license === null);
+      if (a) a.fivem_license = String(params[0]);
+      return { affectedRows: a ? 1 : 0, insertId: 0 };
+    }
+    if (sql.startsWith('INSERT INTO `account_tokens`')) accountTokens.push({ account_id: Number(params[0]), token: String(params[1]) });
+    return { affectedRows: 1, insertId: 0 };
+  },
+  async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
+    return fn(fakeDb as unknown as Queryable);
+  },
+};
+const q = fakeDb as unknown as Queryable;
+
+const D1 = '123456789012345678';
+const D2 = '223456789012345678';
+const D3 = '323456789012345678';
+const D4 = '423456789012345678';
+
+// ---------- reine Funktionen ----------
+describe('Accountname aus Discord', () => {
+  it('bereinigt auf erlaubte Zeichen und Länge', () => {
+    expect(sanitizeUsername('Max Mustermann')).toBe('Max_Mustermann');
+    expect(sanitizeUsername('  ✨ 𝓙𝓸𝓷𝓪𝓼 ✨ ')).toBe('Jonas');
+    expect(sanitizeUsername('Jürgen-Ölmann')).toBe('Jürgen-Ölmann');
+    expect(sanitizeUsername("x'; DROP TABLE account; --")).toBe('x_DROP_TABLE_account');
+    expect(sanitizeUsername('__..--')).toBe('Spieler');
+    expect(sanitizeUsername('\u0000​')).toBe('Spieler');
+    const long = sanitizeUsername('a'.repeat(50));
+    expect(Array.from(long)).toHaveLength(32);
+    expect(Array.from(withSuffix('ä'.repeat(32), 12))).toHaveLength(32);
+    expect(withSuffix('ä'.repeat(32), 12).endsWith('12')).toBe(true);
+  });
+
+  it('macht Namen eindeutig (ohne Rücksicht auf Groß-/Kleinschreibung)', async () => {
+    accounts = [acc({ id: 1, username: 'Max' }), acc({ id: 2, username: 'max2' })];
+    expect(await uniqueUsername(q, 'Neu')).toBe('Neu');
+    expect(await uniqueUsername(q, 'MAX')).toBe('MAX3');
+  });
+});
+
+describe('Neuanlage in der Transaktion', () => {
+  beforeEach(() => {
+    accounts = [acc({ id: 1, username: 'Max', discordID: D1, fivem_license: 'license2:a' })];
+    executed.length = 0;
+  });
+
+  it('legt den Account mit Lizenz, Discord-ID, leerem Passwort und eindeutigem Namen an', async () => {
+    const r = await createAccount(fakeDb, { name: 'max', discordId: D2, license: 'license2:b' });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.account).toMatchObject({ username: 'max2', fivem_license: 'license2:b', discordID: D2 });
+    const ins = executed.find((e) => e.sql.startsWith('INSERT INTO `account` '))!;
+    expect(ins.sql).toContain("VALUES (?, '', ?, '', ?, NOW())");
+    expect(ins.params).toEqual(['max2', D2, 'license2:b']);
+  });
+
+  it('bricht ohne Schreiben ab, wenn Lizenz oder Discord-ID vergeben sind', async () => {
+    expect(await createAccount(fakeDb, { name: 'x', discordId: D2, license: 'license2:a' })).toEqual({ ok: false, reason: 'license' });
+    expect(await createAccount(fakeDb, { name: 'x', discordId: D1, license: 'license2:z' })).toEqual({ ok: false, reason: 'discord' });
+    expect(executed.some((e) => e.sql.startsWith('INSERT'))).toBe(false);
+  });
+
+  it('UNIQUE-Konflikt: Name → neuer Versuch, Discord-ID → Abbruch', async () => {
+    failNextInsertWith = { code: 'ER_DUP_ENTRY', message: "Duplicate entry 'Neu' for key 'uq_account_username'" };
+    const r = await createAccount(fakeDb, { name: 'Neu', discordId: D2, license: 'license2:b' });
+    expect(r.ok).toBe(true);
+    failNextInsertWith = { code: 'ER_DUP_ENTRY', message: "Duplicate entry '4234' for key 'uq_account_discord'" };
+    expect(await createAccount(fakeDb, { name: 'Neu', discordId: D3, license: 'license2:c' })).toEqual({ ok: false, reason: 'discord' });
+  });
+
+  it('gleichzeitige Neuanlagen mit derselben Discord-ID: genau eine gelingt', async () => {
+    const [a, b] = await Promise.all([
+      createAccount(fakeDb, { name: 'A', discordId: D3, license: 'license2:x' }),
+      createAccount(fakeDb, { name: 'B', discordId: D3, license: 'license2:y' }),
+    ]);
+    expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
+  });
+
+  it('findet Accounts mit gleichen Geräte-Kennungen (ohne den eigenen)', async () => {
+    accounts.push(acc({ id: 2, username: 'Gebannt', banned: 1 }));
+    accountTokens = [
+      { account_id: 1, token: '3:aaa' },
+      { account_id: 2, token: '4:bbb' },
+      { account_id: 9, token: '5:own' },
+    ];
+    const found = await findAccountsSharingTokens(q, 9, ['3:aaa', '4:bbb', '5:own', '3:aaa']);
+    expect(found).toEqual([
+      { id: 1, username: 'Max', banned: false },
+      { id: 2, username: 'Gebannt', banned: true },
+    ]);
+    expect(await findAccountsSharingTokens(q, 9, [])).toEqual([]);
+  });
+});
+
+describe('Discord-Mitgliedsprüfung (Bot, REST)', () => {
+  const cfg: DiscordAuthConfig = { botToken: 'TESTTOKEN', guildId: '987654321098765432', invite: '' };
+  const res = (status: number, body: unknown) => ({ status, ok: status < 300, json: async () => body }) as unknown as Response;
+
+  it('Mitglied: Anzeigename aus global_name, sonst username; Ergebnis wird kurz gespeichert', async () => {
+    const calls: { url: string; auth: string }[] = [];
+    let t = 0;
+    const checker = createGuildChecker(cfg, {
+      now: () => t,
+      fetch: (async (url: string, init: { headers: Record<string, string> }) => {
+        calls.push({ url, auth: init.headers.Authorization! });
+        return res(200, { user: { username: 'maxi', global_name: 'Max M' } });
+      }) as unknown as typeof fetch,
+    });
+    expect(await checker.check(D1)).toEqual({ status: 'member', name: 'Max M' });
+    expect(await checker.check(D1)).toEqual({ status: 'member', name: 'Max M' });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe(`https://discord.com/api/v10/guilds/${cfg.guildId}/members/${D1}`);
+    expect(calls[0]!.auth).toBe('Bot TESTTOKEN');
+    t = 61_000;
+    await checker.check(D1);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('kein Mitglied (10007), unbekannter Server, Token ungültig, Ratenlimit, Zeitüberschreitung', async () => {
+    const seq = [res(404, { code: 10007 }), res(404, { code: 10004 }), res(401, {}), res(429, {})];
+    const checker = createGuildChecker(cfg, { fetch: (async () => seq.shift()!) as unknown as typeof fetch });
+    expect(await checker.check(D1)).toEqual({ status: 'notMember' });
+    expect((await checker.check(D2)).status).toBe('error');
+    expect((await checker.check(D3)).status).toBe('error');
+    expect((await checker.check(D4)).status).toBe('error');
+
+    const hanging = createGuildChecker(cfg, {
+      timeoutMs: 20,
+      fetch: ((_u: string, init: { signal: AbortSignal }) =>
+        new Promise((_r, reject) => init.signal.addEventListener('abort', () => reject(new Error('aborted'))))) as unknown as typeof fetch,
+    });
+    const r = await hanging.check(D1);
+    expect(r).toMatchObject({ status: 'error' });
+    expect((r as { detail: string }).detail).toContain('Zeitüberschreitung');
+  });
+
+  it('Fehler werden nicht gespeichert; ohne Konfiguration „unconfigured“; Token nicht in der Ausgabe', async () => {
+    let n = 0;
+    const checker = createGuildChecker(cfg, { fetch: (async () => (n++ === 0 ? res(500, {}) : res(200, { user: { username: 'u' } }))) as unknown as typeof fetch });
+    expect((await checker.check(D1)).status).toBe('error');
+    expect(await checker.check(D1)).toEqual({ status: 'member', name: 'u' });
+    expect(await createGuildChecker({ ...cfg, botToken: '' }).check(D1)).toEqual({ status: 'unconfigured' });
+    expect(discordCheckConfigured({ ...cfg, guildId: 'abc' })).toBe(false);
+    const loaded = loadDiscordAuthConfig((n2, fb) => ({ islandv_discord_bot_token: ' tok ', islandv_discord_guild_id: '987654321098765432' })[n2] ?? fb);
+    expect(loaded).toEqual({ botToken: 'tok', guildId: '987654321098765432', invite: '' });
+  });
+
+  it('Alter des Discord-Kontos aus der ID', () => {
+    // 175928847299117063 = 2016-04-30T11:18:25.796Z (Beispiel aus der Discord-Doku)
+    expect(discordAccountCreatedAt('175928847299117063')!.toISOString()).toBe('2016-04-30T11:18:25.796Z');
+    expect(discordAccountCreatedAt('0')).toBeNull();
+  });
+});
+
+describe('Verbindungsprüfung (Deferrals)', () => {
+  beforeEach(() => {
+    accounts = [
+      acc({ id: 1, username: 'Gebunden', fivem_license: 'license2:a', discordID: D1 }),
+      acc({ id: 2, username: 'OhneDiscord', fivem_license: 'license2:b' }),
+      acc({ id: 3, username: 'Gesperrt', discordID: D3, banned: 1 }),
+      acc({ id: 4, username: 'Alt', discordID: D4, fivem_license: 'license2:alt' }),
+    ];
+  });
+  it('Lizenz und Discord sind Pflicht', async () => {
+    expect(await connectionVerdict(q, ['discord:' + D2])).toBe(AUTH_TEXT.noLicense);
+    expect(await connectionVerdict(q, ['license2:neu'])).toBe(AUTH_TEXT.discordMissing);
+  });
+  it('passt / neu / Bann über Discord-ID / falsche Discord-ID / Discord vergeben / andere Lizenz', async () => {
+    expect(await connectionVerdict(q, ['license2:a', 'discord:' + D1])).toBeNull();
+    expect(await connectionVerdict(q, ['license2:neu', 'discord:' + D2])).toBeNull();
+    expect(await connectionVerdict(q, ['license2:neu', 'discord:' + D3])).toBe('Du bist gebannt!');
+    expect(await connectionVerdict(q, ['license2:a', 'discord:' + D2])).toBe(AUTH_TEXT.discordMismatch);
+    expect(await connectionVerdict(q, ['license2:b', 'discord:' + D1])).toBe(AUTH_TEXT.discordTaken);
+    expect(await connectionVerdict(q, ['license2:b', 'discord:' + D2])).toBeNull();
+    expect(await connectionVerdict(q, ['license2:neu', 'discord:' + D4])).toBe(AUTH_TEXT.discordOtherLicense);
+  });
+});
+
+// ---------- Ablauf mit nachgebildeter Laufzeit ----------
+let players: typeof import('../src/server/core/player').players;
+let setDiscordAuth: typeof import('../src/server/auth/discord-guild').setDiscordAuth;
+let settings: typeof import('../src/server/core/server-settings');
+let memberResult: import('../src/server/auth/discord-guild').MemberCheck = { status: 'member', name: 'Discord Name' };
+const BOT: DiscordAuthConfig = { botToken: 'TESTTOKEN', guildId: '987654321098765432', invite: 'https://discord.gg/islandv' };
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+let nextSrc = 200;
+async function connect(ids: string[], toks: string[] = []): Promise<number> {
+  const src = nextSrc++;
+  idents.set(String(src), ids);
+  tokens.set(String(src), toks);
+  players.get(src);
+  g.source = src;
+  for (const h of handlers.get('iv:auth:clientReady') ?? []) await h();
+  return src;
+}
+async function fire(name: string, src: number, ...args: unknown[]): Promise<void> {
+  g.source = src;
+  for (const h of handlers.get(name) ?? []) await h(...args);
+}
+const kickOf = (src: number) => dropped.find((d) => d.src === String(src))?.reason;
+const shown = (src: number, win: string) => emitted.filter((e) => e.target === src && e.name === 'window_show' && e.args[0] === win);
+
+beforeAll(async () => {
+  const dbMod = await import('../src/server/core/db');
+  dbMod.setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  ({ players } = await import('../src/server/core/player'));
+  ({ setDiscordAuth } = await import('../src/server/auth/discord-guild'));
+  settings = await import('../src/server/core/server-settings');
+  (await import('../src/server/auth/login')).registerLogin();
+});
+
+describe('Anmeldeablauf First-Connect + Discord', () => {
+  beforeEach(() => {
+    accountTokens = [];
+    executed.length = 0;
+    convars.clear();
+    memberResult = { status: 'member', name: 'Discord Name' };
+    setDiscordAuth(BOT, { check: async () => memberResult, clearCache: () => undefined });
+    settings.resetSettingValues();
+  });
+
+  it('bekannte Lizenz + passende Discord-ID: automatischer Login ohne Login-Fenster', async () => {
+    accounts = [acc({ id: 11, username: 'Auto', fivem_license: 'license2:auto', discordID: D1 })];
+    const src = await connect(['license2:auto', 'discord:' + D1], ['3:dev']);
+    await sleep(600);
+    expect(players.find(src)!.accountId).toBe(11);
+    expect(shown(src, 'Login')).toHaveLength(0);
+    expect(shown(src, 'CharSelect')).toHaveLength(1);
+    expect(emitted.some((e) => e.target === src && e.name === 'iv:auth:loggedIn')).toBe(true);
+    expect(accountTokens).toContainEqual({ account_id: 11, token: '3:dev' });
+    // Passwort-Login ist bei erkannter Lizenz gesperrt
+    await fire('login_sendInformation', src, md5('x'), 'Auto');
+    expect(emitted.some((e) => e.target === src && e.name === 'login_failed')).toBe(false);
+  });
+
+  it('Lizenz-Account ohne Discord-ID: Discord wird gebunden; fremde Discord-ID → Abweisung', async () => {
+    accounts = [acc({ id: 12, username: 'NochOhne', fivem_license: 'license2:ohne' }), acc({ id: 13, username: 'Andere', discordID: D3 })];
+    const ok = await connect(['license2:ohne', 'discord:' + D2]);
+    expect(players.find(ok)!.accountId).toBe(12);
+    expect(accounts[0]!.discordID).toBe(D2);
+
+    accounts.push(acc({ id: 14, username: 'Ohne2', fivem_license: 'license2:ohne2' }));
+    const bad = await connect(['license2:ohne2', 'discord:' + D3]);
+    expect(kickOf(bad)).toBe(AUTH_TEXT.discordTaken);
+    expect(accounts.find((a) => a.id === 14)!.discordID).toBe('0');
+
+    accounts.push(acc({ id: 15, username: 'Fremd', fivem_license: 'license2:fremd', discordID: D4 }));
+    const mismatch = await connect(['license2:fremd', 'discord:' + D1]);
+    expect(kickOf(mismatch)).toBe(AUTH_TEXT.discordMismatch);
+  });
+
+  it('ohne Discord-Identifier: Abweisung mit Hinweis auf die Desktop-App', async () => {
+    accounts = [];
+    const src = await connect(['license2:nodiscord']);
+    expect(kickOf(src)).toBe(AUTH_TEXT.discordMissing);
+  });
+
+  it('RageMP-Account (Discord-ID bekannt, keine Lizenz): einmalig Passwort, danach Lizenz gebunden', async () => {
+    const PW = md5('geheim');
+    accounts = [acc({ id: 16, username: 'Altspieler', password: legacySha1(PW), discordID: D1 })];
+    const src = await connect(['license2:altneu', 'discord:' + D1]);
+    const win = shown(src, 'Login');
+    expect(JSON.parse(String(win[0]!.args[1]))).toEqual({ mode: 'link', name: 'Altspieler' });
+    // Neuanlage ist in diesem Modus nicht möglich
+    await fire('login_createAccount', src);
+    expect(executed.some((e) => e.sql.startsWith('INSERT INTO `account` '))).toBe(false);
+    await fire('login_sendInformation', src, PW, 'Egal');
+    await sleep(600);
+    expect(players.find(src)!.accountId).toBe(16);
+    expect(accounts[0]!.fivem_license).toBe('license2:altneu');
+    expect(accounts[0]!.password_v2).toBeNull(); // Fake-DB speichert den Hash nicht; Aufruf geprüft:
+    expect(executed.some((e) => e.sql.startsWith('UPDATE `account` SET `password_v2`'))).toBe(true);
+  });
+
+  it('RageMP-Account ohne Discord-ID über die Auswahl verknüpfen: Lizenz und Discord werden gebunden', async () => {
+    const PW = md5('alt');
+    accounts = [acc({ id: 17, username: 'OhneAlles', password: legacySha1(PW) })];
+    const src = await connect(['license2:l17', 'discord:' + D2]);
+    expect(JSON.parse(String(shown(src, 'Login')[0]!.args[1]))).toEqual({ mode: 'choose', name: '' });
+    await fire('login_sendInformation', src, PW, 'OhneAlles');
+    expect(players.find(src)!.accountId).toBe(17);
+    expect(accounts[0]).toMatchObject({ fivem_license: 'license2:l17', discordID: D2 });
+  });
+
+  it('Neuanlage: Mitglied → Account mit Discord-Namen, automatischer Login', async () => {
+    accounts = [acc({ id: 18, username: 'Discord_Name' })];
+    const src = await connect(['license2:neu1', 'discord:' + D3], ['3:new']);
+    await fire('login_createAccount', src);
+    await sleep(600);
+    const created = accounts.find((a) => a.fivem_license === 'license2:neu1')!;
+    expect(created).toMatchObject({ username: 'Discord_Name2', discordID: D3 });
+    expect(players.find(src)!.accountId).toBe(created.id);
+    expect(shown(src, 'CharSelect')).toHaveLength(1);
+    // zweiter Klick legt nichts mehr an
+    await fire('login_createAccount', src);
+    expect(executed.filter((e) => e.sql.startsWith('INSERT INTO `account` '))).toHaveLength(1);
+  });
+
+  it('Neuanlage: kein Mitglied → Einladungslink; Discord-Störung → später erneut', async () => {
+    accounts = [];
+    memberResult = { status: 'notMember' };
+    const a = await connect(['license2:neu2', 'discord:' + D1]);
+    await fire('login_createAccount', a);
+    expect(kickOf(a)).toContain('https://discord.gg/islandv');
+    memberResult = { status: 'error', detail: 'HTTP 500' };
+    const b = await connect(['license2:neu3', 'discord:' + D2]);
+    await fire('login_createAccount', b);
+    expect(kickOf(b)).toBe(AUTH_TEXT.discordUnavailable);
+    expect(accounts).toHaveLength(0);
+  });
+
+  it('ohne Bot-Konfiguration: live abgewiesen, Testserver legt an (Name aus FiveM) und verweist aufs Team', async () => {
+    accounts = [];
+    setDiscordAuth({ botToken: '', guildId: '', invite: '' }, { check: async () => ({ status: 'unconfigured' }), clearCache: () => undefined });
+    const live = await connect(['license2:neu4', 'discord:' + D1]);
+    await fire('login_createAccount', live);
+    expect(kickOf(live)).toBe(AUTH_TEXT.creationDisabled);
+    expect(accounts).toHaveLength(0);
+
+    convars.set('islandv_testserver', 'true');
+    const test = await connect(['license2:neu5', 'discord:' + D2]);
+    await fire('login_createAccount', test);
+    expect(accounts[0]).toMatchObject({ username: 'Fivem_Anzeige', discordID: D2, fivem_license: 'license2:neu5' });
+    expect(kickOf(test)).toContain('Fivem_Anzeige');
+    expect(kickOf(test)).toContain('Testserver ist nur für Teammitglieder');
+  });
+
+  it('Mindestalter des Discord-Kontos (Einstellung, Standard aus)', async () => {
+    accounts = [];
+    await settings.setSetting(q, 'auth.discordMinAgeDays', 36500 / 10, 1);
+    const young = await connect(['license2:neu6', 'discord:' + '1182000000000000000']); // Dez. 2023
+    await fire('login_createAccount', young);
+    expect(kickOf(young)).toContain('3650 Tage');
+    await settings.setSetting(q, 'auth.discordMinAgeDays', 30, 1);
+    const old = await connect(['license2:neu7', 'discord:' + '175928847299117063']); // April 2016
+    await fire('login_createAccount', old);
+    expect(accounts).toHaveLength(1);
+  });
+
+  it('Multiaccount: gleiche Geräte-Kennung → Account trotzdem angelegt, Hinweis an Team, log_anticheat, Webhook', async () => {
+    accounts = [acc({ id: 30, username: 'Erstaccount', fivem_license: 'license2:erst', discordID: D1 })];
+    accountTokens = [{ account_id: 30, token: '3:same' }];
+    convars.set('islandv_webhook_anticheat', 'https://example.invalid/hook');
+    // Admin mit geladenem Charakter (Teamhinweise gehen an Level ≥ 3)
+    const { characters } = await import('../src/server/character/character');
+    const admin = players.get(399);
+    admin.data.set('adminlevel', 5);
+    characters.set(399, { player: admin, toggleChat: false } as unknown as import('../src/server/character/character').Character);
+    webhooks.length = 0;
+    try {
+      const src = await connect(['license2:zweit', 'discord:' + D2], ['3:same', '4:other']);
+      await fire('login_createAccount', src);
+      const created = accounts.find((a) => a.fivem_license === 'license2:zweit')!;
+      expect(created).toBeTruthy();
+      expect(players.find(src)!.accountId).toBe(created.id);
+      expect(kickOf(src)).toBeUndefined();
+      const note = emitted.find((e) => e.target === 399 && e.name === 'notification_send');
+      expect(String(note!.args[0])).toContain('Erstaccount (Acc 30)');
+      const ac = executed.find((e) => e.sql.startsWith('INSERT INTO `log_anticheat`'))!;
+      expect(ac.params[0]).toBe(created.id);
+      expect(String(ac.params[2])).toContain('Multiaccount-Hinweis');
+      expect(webhooks.some((w) => w.url === 'https://example.invalid/hook' && w.body.includes('Erstaccount'))).toBe(true);
+    } finally {
+      characters.delete(399);
+    }
+  });
+
+  it('Bann gilt weiter: gesperrter Account per Lizenz und per Discord-ID', async () => {
+    accounts = [acc({ id: 40, username: 'Bann', fivem_license: 'license2:bann', discordID: D1, banned: 1 }), acc({ id: 41, username: 'Gesperrt2', discordID: D2, banned: 1 })];
+    const a = await connect(['license2:bann', 'discord:' + D1]);
+    expect(kickOf(a)).toBe('Du bist gebannt!');
+    // Discord-ID eines gebannten (nicht gebundenen) Accounts: Verknüpfung angeboten, Neuanlage abgewiesen
+    accounts.push(acc({ id: 42, username: 'Neben', fivem_license: 'license2:neben' }));
+    const b = await connect(['license2:neben', 'discord:' + D2]);
+    expect(kickOf(b)).toBe('Du bist gebannt!');
+  });
+
+  it('Doppel-Login-Schutz bleibt: zweiter automatischer Login auf denselben Account wird getrennt', async () => {
+    accounts = [acc({ id: 50, username: 'Doppelt', fivem_license: 'license2:dop', discordID: D1 })];
+    const [a, b] = await Promise.all([connect(['license2:dop', 'discord:' + D1]), connect(['license2:dop', 'discord:' + D1])]);
+    const kicked = [a, b].filter((s) => kickOf(s) === 'Dieser Account ist bereits eingeloggt!');
+    expect(kicked).toHaveLength(1);
+  });
+
+  it('Neuanlage-Event ohne Auswahl-Modus (z. B. manipulierter Client vor dem Login-Fenster) wird ignoriert', async () => {
+    accounts = [];
+    const src = nextSrc++;
+    idents.set(String(src), ['license2:direct', 'discord:' + D1]);
+    players.get(src);
+    await fire('login_createAccount', src);
+    expect(accounts).toHaveLength(0);
+  });
+});

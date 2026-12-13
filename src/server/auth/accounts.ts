@@ -14,9 +14,11 @@ export interface AccountRow {
   fivem_license: string | null;
   teamver?: number | null;
   frakver?: number | null;
+  /** BIGINT NOT NULL, 0 = nicht verknüpft (mysql2 liefert große Werte als Text) */
+  discordID?: number | string | null;
 }
 
-const ACCOUNT_COLUMNS = '`id`, `username`, `password`, `password_v2`, `adminLevel`, `banned`, `timeban`, `fivem_license`, `teamver`, `frakver`';
+const ACCOUNT_COLUMNS = '`id`, `username`, `password`, `password_v2`, `adminLevel`, `banned`, `timeban`, `fivem_license`, `teamver`, `frakver`, `discordID`';
 
 /**
  * Bestand: `WHERE username LIKE @username` – LIKE wertet % und _ als Platzhalter aus.
@@ -44,6 +46,23 @@ export async function findAccountByDiscord(q: Queryable, discordId: string): Pro
   if (!isDiscordId(discordId)) return null;
   const rows = await q.query<AccountRow & Record<string, unknown>>(`SELECT ${ACCOUNT_COLUMNS} FROM \`account\` WHERE \`discordID\` = ? LIMIT 2`, [discordId]);
   return rows.length === 1 ? rows[0]! : null;
+}
+
+/** Discord-ID des Accounts als Text, null = nicht verknüpft (0/leer/ungültig) */
+export function accountDiscordId(row: Pick<AccountRow, 'discordID'>): string | null {
+  const v = row.discordID === undefined || row.discordID === null ? '' : String(row.discordID);
+  return isDiscordId(v) ? v : null;
+}
+
+export async function findAccountById(q: Queryable, id: number): Promise<AccountRow | null> {
+  const rows = await q.query<AccountRow & Record<string, unknown>>(`SELECT ${ACCOUNT_COLUMNS} FROM \`account\` WHERE \`id\` = ? LIMIT 1`, [id]);
+  return rows[0] ?? null;
+}
+
+/** Alle Accounts mit dieser Discord-ID (Bann-Prüfung über Discord, Bindungskonflikte) – höchstens 5 */
+export async function findAccountsByDiscord(q: Queryable, discordId: string): Promise<AccountRow[]> {
+  if (!isDiscordId(discordId)) return [];
+  return q.query<AccountRow & Record<string, unknown>>(`SELECT ${ACCOUNT_COLUMNS} FROM \`account\` WHERE \`discordID\` = ? LIMIT 5`, [discordId]);
 }
 
 /** Discord-ID nach erfolgreichem Login übernehmen, wenn das Konto noch keine hat und kein anderes Konto sie trägt. */

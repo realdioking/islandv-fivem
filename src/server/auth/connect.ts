@@ -1,8 +1,11 @@
 import { parseIdentifiers, primaryLicense } from '../../shared/identity';
-import { db } from '../core/db';
+import { loadConfig } from '../core/config';
+import { db, type Queryable } from '../core/db';
 import { createLogger } from '../core/logger';
 import { world } from '../core/world';
-import { evaluateBan, findAccountByLicense } from './accounts';
+import { accountDiscordId, evaluateBan, findAccountByLicense, findAccountsByDiscord, isDiscordId } from './accounts';
+import { announceDiscordAuth } from './discord-guild';
+import { AUTH_TEXT } from './messages';
 
 /**
  * AUTH-01 – Port von ServerEvent/PlayerConnected.cs (Verbindungsprüfungen).
@@ -13,6 +16,15 @@ import { evaluateBan, findAccountByLicense } from './accounts';
  *   - keine Rockstar-Lizenz          → Abweisung (ersetzt "Spieler nicht gefunden!")
  *   - an Lizenz gebundener Account gebannt / zeitgebannt → Meldungen unverändert
  * Accounts, die noch nicht an eine Lizenz gebunden sind, werden beim Login erneut geprüft (login.ts).
+ *
+ * 13.12.2026 (Betreiberentscheidung „First-Connect + Discord“):
+ *   - Discord-Pflicht: ohne discord:-Identifier keine Verbindung (Hinweis auf Desktop-App/Verknüpfung in FiveM)
+ *   - Bans gelten auch über die Discord-ID (jeder gebannte Account mit dieser Discord-ID weist ab)
+ *   - Account der Lizenz mit anderer Discord-ID → Abweisung; Account ohne Discord-ID, dessen Discord-ID schon ein
+ *     anderer Account trägt → Abweisung (Support). Das eigentliche Binden passiert beim Login (login.ts).
+ *   - Discord-ID gehört zu einem Account mit anderer Lizenz → Abweisung (Support)
+ * Die Mitgliedschaft im Discord-Server wird erst bei der Neuanlage geprüft (login.ts): beim Verbinden ist noch nicht
+ * entschieden, ob jemand einen neuen Account anlegt oder einen RageMP-Account verknüpft.
  */
 const log = createLogger('auth:connect');
 
@@ -33,6 +45,7 @@ function identifiersOf(src: string): string[] {
 }
 
 export function registerConnectionChecks(): void {
+  announceDiscordAuth(loadConfig().testServer);
   on('playerConnecting', (_name: string, _setKickReason: (reason: string) => void, deferrals: Deferrals) => {
     const src = String(source);
     deferrals.defer();
@@ -43,18 +56,43 @@ export function registerConnectionChecks(): void {
   });
 }
 
+/** Prüfungen nach Lizenz und Discord. Liefert den Abweisungstext oder null (darf verbinden). */
+export async function connectionVerdict(q: Queryable, identifiers: readonly string[]): Promise<string | null> {
+  const ids = parseIdentifiers(identifiers);
+  const license = primaryLicense(ids);
+  if (!license) return AUTH_TEXT.noLicense;
+  const discord = ids.discord;
+  if (!isDiscordId(discord)) return AUTH_TEXT.discordMissing;
+
+  const account = await findAccountByLicense(q, license);
+  if (account) {
+    const verdict = evaluateBan(account);
+    if (verdict.banned) return verdict.reason;
+  }
+  const sameDiscord = await findAccountsByDiscord(q, discord);
+  for (const a of sameDiscord) {
+    const verdict = evaluateBan(a);
+    if (verdict.banned) return verdict.reason;
+  }
+  if (account) {
+    const bound = accountDiscordId(account);
+    if (bound && bound !== discord) return AUTH_TEXT.discordMismatch;
+    if (!bound && sameDiscord.some((a) => a.id !== account.id)) return AUTH_TEXT.discordTaken;
+    return null;
+  }
+  if (sameDiscord.length > 1) return AUTH_TEXT.discordAmbiguous;
+  const linked = sameDiscord[0];
+  if (linked && linked.fivem_license !== null && linked.fivem_license !== license) return AUTH_TEXT.discordOtherLicense;
+  return null;
+}
+
 async function check(src: string, deferrals: Deferrals): Promise<void> {
   try {
     if (!world.ready) return deferrals.done('Der Server startet gerade. Bitte versuche es gleich erneut.');
     if (!world.allowConnect) return deferrals.done('Der Server wird neugestartet!');
     deferrals.update('Überprüfe Account …');
-    const license = primaryLicense(parseIdentifiers(identifiersOf(src)));
-    if (!license) return deferrals.done('Keine Rockstar-Lizenz gefunden. Bitte starte FiveM neu und melde dich bei Rockstar an.');
-    const account = await findAccountByLicense(db(), license);
-    if (account) {
-      const verdict = evaluateBan(account);
-      if (verdict.banned) return deferrals.done(verdict.reason);
-    }
+    const reason = await connectionVerdict(db(), identifiersOf(src));
+    if (reason) return deferrals.done(reason);
     deferrals.done();
   } catch (e) {
     log.error('Verbindungsprüfung fehlgeschlagen', e);

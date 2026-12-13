@@ -4,4 +4,7 @@ ensure islandv
 set islandv_testserver false
 set islandv_debug false
 set islandv_migrate_structural false
+# Discord-Pflicht für neue Accounts (13.12.2026): ID des IslandV-Discord-Servers, optional Einladungslink für die Abweisung
+set islandv_discord_guild_id ""
+set islandv_discord_invite ""
 exec secrets.cfg
