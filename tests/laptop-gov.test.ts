@@ -269,6 +269,7 @@ describe('Verwaltung', () => {
     expect(reset.params).toEqual([300]);
     expect(executed.some((e) => e.sql.includes('`frakSperre` = ?') && e.params[1] === 300)).toBe(true);
     expect(texts(3)).toContain('Du wurdest von Lead Test gekündigt!');
+    expect(to(2, 'laptop_GOVERMENT_setManageActive')).toHaveLength(1); // Gesamtprüfung 13.12.2026: Liste auch nach Online-Kick
   });
 
   it('kick: gleicher Rang verboten (wie UI), offline mit Fraktionsbedingung und Listen-Refresh', async () => {

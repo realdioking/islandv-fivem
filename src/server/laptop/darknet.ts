@@ -184,6 +184,8 @@ export async function kickMember(p: IvPlayer, c: Character, accountId: number): 
         t.characterId,
       ]);
     });
+    // Gesamtprüfung 13.12.2026: Liste auch nach dem Kick eines Online-Mitglieds neu senden (vorher nur offline)
+    p.triggerEvent('laptop_darknet_setManageActive', JSON.stringify(await darknetManage(c)));
     return;
   }
   const r = await offlineCharacter(accountId, '`id`, `firstname`, `lastname`, `fractionID`, `fracRank`, `frakInvite`', c.fractionId);
@@ -209,12 +211,16 @@ export async function kickMember(p: IvPlayer, c: Character, accountId: number): 
 export async function downrank(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (!isLead(c)) return notify(p, 'red', 'Berechtigung', DENIED);
   await changeMemberRank(p, c, c.fractionId, accountId, -1);
+  // Gesamtprüfung 13.12.2026: Liste neu senden – die App zählt den Rang nicht mehr lokal
+  p.triggerEvent('laptop_darknet_setManageActive', JSON.stringify(await darknetManage(c)));
 }
 
 /** laptop_darknet_uprank – 12.12.2026: gespeichert, auch offline */
 export async function uprank(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (!isLead(c)) return notify(p, 'red', 'Berechtigung', DENIED);
   await changeMemberRank(p, c, c.fractionId, accountId, 1);
+  // Gesamtprüfung 13.12.2026: Liste neu senden – die App zählt den Rang nicht mehr lokal
+  p.triggerEvent('laptop_darknet_setManageActive', JSON.stringify(await darknetManage(c)));
 }
 
 const fmedicText = (name: string, on: boolean) => `Du hast ${name}${on ? ' zu Feldmedic hinzugefügt!' : ' als Feldmedic entfernt!'}`;

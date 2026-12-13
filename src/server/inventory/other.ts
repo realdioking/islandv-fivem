@@ -29,7 +29,8 @@ import { isAllowedSelf } from '../core/self-target';
 export const SEARCH_RANGE = 3;
 
 const byAccount = (accId: number) => characters.get(accId);
-const near = (a: Character, b: Character) => b.player.distanceTo(a.player.position) <= SEARCH_RANGE;
+// Gesamtprüfung 13.12.2026: auch dieselbe Dimension – sonst Durchsuchen über Bucket-Grenzen (gleiche Interior-Koordinaten)
+const near = (a: Character, b: Character) => a.player.dimension === b.player.dimension && b.player.distanceTo(a.player.position) <= SEARCH_RANGE;
 
 /** Durchsuchen erlaubt: Person gefesselt oder tot und in Reichweite (menu_ped_searchPerson) */
 export function canSearch(c: Character, t: Character | undefined): t is Character {

@@ -32,10 +32,15 @@ Object.assign(g, {
   GetPlayerRoutingBucket: (src: string) => buckets.get(src) ?? 0,
   Player: () => ({ state: { set: () => undefined } }),
   DropPlayer: (src: string, reason: string) => dropped.push({ src, reason }),
+  RemoveAllPedWeapons: () => undefined,
+  GiveWeaponToPed: () => undefined,
+  SetCurrentPedWeapon: () => undefined,
+  GetHashKey: (s: string) => s.length,
   source: 0,
 });
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+let executeResult = 1;
 const fakeDb = {
   async query(sql: string, p: readonly SqlParam[] = []): Promise<Row[]> {
     if (sql.includes('FROM `characters` WHERE `firstname`') && p[0] === 'off') return [{ id: 99 }];
@@ -43,7 +48,7 @@ const fakeDb = {
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
-    return { affectedRows: 1, insertId: 0 };
+    return { affectedRows: executeResult, insertId: 0 };
   },
 };
 
@@ -149,6 +154,55 @@ describe('Chat-Kern (PLY-07)', () => {
     await say(1, '/sa max muster 7');
     expect(notes(1).at(-1)!.text).toBe('Nur die Projektleitung kann Level 7+ vergeben.');
     playerMod.players.find(3)!.data.set('adminlevel', 0);
+  });
+
+  it('Gesamtprüfung 13.12.2026: /sa begrenzt das Level nach oben und meldet Fehlschlag ohne Treffer', async () => {
+    const admin = playerMod.players.find(1)!;
+    admin.data.set('adminlevel', 8); // Projektleitung: bisher ohne Obergrenze
+    executeResult = 0;
+    try {
+      await say(1, '/sa max muster 99');
+      expect(notes(1).at(-1)!.text).toBe('Ungültiges Level (0–8).');
+      expect(executed.some((e) => e.sql.startsWith('UPDATE `account`'))).toBe(false);
+      await say(1, '/sa niemand 2');
+    } finally {
+      executeResult = 1;
+      admin.data.set('adminlevel', 7);
+    }
+    expect(notes(1).at(-1)!.text).toContain('nicht geändert');
+    expect(executed.some((e) => e.sql.includes('`log_admin`') && e.params[1] === 'SetAdmin')).toBe(false);
+  });
+
+  it('Gesamtprüfung 13.12.2026: /settv, /setfs, /remfs, /dienst, /specialdienst schreiben ins Admin-Log (SEC-19)', async () => {
+    const adminLog = (type: string) => executed.filter((e) => e.sql.includes('`log_admin`') && e.params[1] === type);
+    await say(1, '/settv max muster 1');
+    expect(adminLog('SetTeamVer')[0]!.params[4]).toBe(30);
+    await say(1, '/setfs max muster 3');
+    await say(1, '/remfs max muster');
+    expect(adminLog('FrakSperre')).toHaveLength(2);
+    expect(adminLog('FrakSperre')[1]!.params[10]).toBeNull();
+    const u = made.user!;
+    u.weapons.active = new Map([['weapon_pistol', { ammo: 5 } as never]]);
+    await say(1, '/dienst max muster');
+    expect(u.duty).toBe(true);
+    expect([...u.weapons.sets.normal.keys()]).toEqual(['weapon_pistol']); // Zivilsatz gesichert, nicht in den Dienstsatz kopiert
+    expect(u.weapons.active.size).toBe(0);
+    expect(adminLog('Dienst')[0]!.params[4]).toBe(30);
+    await say(1, '/specialdienst max muster');
+    expect(u.specialduty).toBe(true);
+    expect(adminLog('Spezialdienst')).toHaveLength(1);
+    expect(to(3, 'switch_weapon_specialduty').at(-1)!.args).toEqual([true]);
+    u.duty = false;
+    u.specialduty = false;
+    u.weapons.sets.normal.clear();
+    u.weapons.active = new Map();
+  });
+
+  it('Gesamtprüfung 13.12.2026: /unsuspend ohne aktive Suspendierung schreibt nichts', async () => {
+    made.user!.suspend = null;
+    await say(1, '/unsuspend max muster');
+    expect(notes(1).at(-1)!.text).toContain('ist nicht suspendiert');
+    expect(executed).toHaveLength(0);
   });
 
   it('/kick sagt einmal an und kickt den Spieler', async () => {

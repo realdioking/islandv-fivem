@@ -32,9 +32,13 @@ Object.assign(g, {
 });
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+/** Gesamtprüfung 13.12.2026: Fahrzeuge mit garageID der Hausgarage (houseId + 1000) */
+let houseGarageVehicles: Row[] = [];
 const load = { storages: [] as Row[], inv: [] as Row[], keys: [] as Row[], points: [] as Row[], due: [] as Row[], spind: [] as Row[], fspind: [] as Row[] };
 const fakeDb: Queryable = {
-  async query<T extends Row = Row>(sql: string): Promise<T[]> {
+  async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
+    if (sql.includes('SELECT `id`, `ownerCharacterID` FROM `character_vehicles` WHERE `garageID` = ?'))
+      return houseGarageVehicles.filter((r) => r.garageID === params[0] && r.ownerCharacterID !== params[1]) as T[];
     if (sql.includes('FROM `storage_upgrade`')) return load.due as T[];
     if (sql.includes('FROM `storage`')) return load.storages as T[];
     if (sql.includes('FROM `storage_inventory`')) return load.inv as T[];
@@ -108,6 +112,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   emitted.length = 0;
   executed.length = 0;
+  houseGarageVehicles = [];
   inVeh.clear();
   B.clearBroker();
   V.clearVehicles();
@@ -161,6 +166,14 @@ describe('Vertrag (Item 96)', () => {
 
 describe('Verkauf über drei Bestätigungen', () => {
   it('Haus: Mindestpreis, Eigentümer, Käufer; 100 / 80 / 5 %', async () => {
+    const pub = { id: 0, x: 0, y: 0, z: 30, r: 0, name: '', type: 0, fractionId: 0, fractionGarage: false, invisible: false, ped: 'x', spawns: [{ x: 0, y: 0, z: 30, r: 0 }] };
+    (await import('../src/server/vehicles/garage')).setGarages([
+      { ...pub, id: 3, name: 'Fern', x: 5000 },
+      { ...pub, id: 4, name: 'Nahe', x: 310, y: 300 },
+      { ...pub, id: 6, name: 'Fraktion', x: 300, y: 300, fractionId: 2, fractionGarage: true },
+      { ...pub, id: 8, name: 'Boote', x: 300, y: 300, type: 2 },
+    ]);
+    houseGarageVehicles = [{ id: 21, garageID: 1005, ownerCharacterID: 100 }, { id: 22, garageID: 1005, ownerCharacterID: 200 }];
     await contract();
     await call('broker_request', 3, false, true, 5, 'egal', 'Bea Test', 99_999);
     expect(notes(3).at(-1)).toBe('Der Betrag ist nicht gültig! Der Mindestbetrag muss eingehalten werden!');
@@ -179,6 +192,10 @@ describe('Verkauf über drei Bestätigungen', () => {
     expect(seller.moneyHand).toBe(1_120_000);
     expect(broker.moneyHand).toBe(1_007_500);
     expect(sqls('UPDATE `house` SET `ownerCharacterID`')[0]!.params).toEqual([200, 5]);
+    // Gesamtprüfung 13.12.2026: Auto des Verkäufers aus der Hausgarage in die nächste öffentliche Garage, Käuferauto bleibt
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sqls('UPDATE `character_vehicles` SET `garageID` = ?')[0]!.params).toEqual([4, 1005, 200]);
+    expect(notes(1).at(-1)).toBe('Deine Fahrzeuge aus der Hausgarage von Haus 5 stehen jetzt in der Garage „Nahe“.');
     // Angebot ist verbraucht
     await call('broker_accept_second', 2);
     expect(buyer.moneyHand).toBe(850_000);
@@ -222,6 +239,8 @@ describe('Verkauf über drei Bestätigungen', () => {
 
 describe('Staat und Export', () => {
   it('BUG-67: Staats-Angebot zeigt und zahlt 50 %, Haus wird frei', async () => {
+    (await import('../src/server/vehicles/garage')).setGarages([{ id: 4, x: 310, y: 300, z: 30, r: 0, name: 'Nahe', type: 5, fractionId: 0, fractionGarage: false, invisible: false, ped: 'x', spawns: [{ x: 0, y: 0, z: 30, r: 0 }] }]);
+    houseGarageVehicles = [{ id: 22, garageID: 1005, ownerCharacterID: 200 }];
     await contract();
     await call('broker_sellState', 3, 5);
     expect(win(1)).toMatchObject({ name: 'Staat', price: 100_000 });
@@ -230,6 +249,8 @@ describe('Staat und Export', () => {
     expect(seller.ownHouse).toBe(0);
     expect(H.houseById(5)!.sold).toBe(false);
     expect(sqls('`sold` = 0')).toHaveLength(1);
+    // Gesamtprüfung 13.12.2026: Staat als neuer Eigentümer → alle Fahrzeuge der Hausgarage umgesetzt
+    expect(sqls('UPDATE `character_vehicles` SET `garageID` = ?')[0]!.params).toEqual([4, 1005, 0]);
   });
   it('Export: nur Eigentümer am Händler, 50 %, Fahrzeug gelöscht', async () => {
     inVeh.set(1, 55);

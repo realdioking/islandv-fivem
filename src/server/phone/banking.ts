@@ -63,7 +63,8 @@ export function phoneTransfer(c: Character, recipientName: string, value: unknow
     notify(p, 'red', title, `Nicht genug Guthaben – benötigt werden ${(amount + fee).toLocaleString('de-DE')} $ inkl. ${fee.toLocaleString('de-DE')} $ Gebühr.`);
     return false;
   }
-  const matches = [...characters.values()].filter((o) => (o !== c || selfOk) && o.loaded && `${o.firstname} ${o.lastname}`.toLowerCase() === wanted);
+  // Gesamtprüfung 13.12.2026: zusätzlich online – im Ausloggfenster (Speichern läuft) ging die Gutschrift sonst verloren
+  const matches = [...characters.values()].filter((o) => (o !== c || selfOk) && o.loaded && o.online && `${o.firstname} ${o.lastname}`.toLowerCase() === wanted);
   if (matches.length === 0) {
     notify(p, 'red', title, 'Der Empfänger wurde nicht gefunden oder ist nicht erreichbar!');
     return false;

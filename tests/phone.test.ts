@@ -441,6 +441,17 @@ describe('Banking-Überweisung (Handy)', () => {
     await call('smartphone_bankTransfer', 1, 'Ben Test', 5_000);
     expect(b.moneyBank).toBe(5_000);
   });
+  it('Gesamtprüfung 13.12.2026: Empfänger im Ausloggfenster (online = false) → keine Überweisung', async () => {
+    setup();
+    b.online = false;
+    try {
+      await call('smartphone_bankTransfer', 1, 'Ben Test', 5_000);
+    } finally {
+      b.online = true;
+    }
+    expect(to(1, 'smartphone_bankTransferResult').at(-1)!.args).toEqual([false]);
+    expect([a.moneyBank, b.moneyBank]).toEqual([20_000, 0]);
+  });
   it('ohne Handy oder im Flugmodus keine Überweisung', async () => {
     setup();
     a.flightMode = true;

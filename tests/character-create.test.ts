@@ -59,6 +59,8 @@ const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 const lockLog: string[] = [];
 let inTx = false;
 let failInsert = false;
+/** Gesamtprüfung 13.12.2026: Laden des Charakters scheitern lassen (Zeile fehlt) */
+let hideCharacterRow = false;
 
 function seed(): void {
   chars.length = 0;
@@ -86,7 +88,7 @@ const fakeDb = {
       return chars.filter((c) => lc(c.firstname) === lc(p[0]) && lc(c.lastname) === lc(p[1])).map((c) => ({ id: c.id }));
     }
     if (sql.includes('FROM `characters` WHERE `account_id`')) return chars.filter((c) => c.account_id === p[0]).map((c) => ({ ...c }));
-    if (sql.startsWith('SELECT * FROM `characters`')) return chars.filter((c) => c.id === p[0]).map((c) => ({ ...c }));
+    if (sql.startsWith('SELECT * FROM `characters`')) return hideCharacterRow ? [] : chars.filter((c) => c.id === p[0]).map((c) => ({ ...c }));
     return [];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
@@ -129,6 +131,8 @@ async function fire(name: string, src: number, ...args: unknown[]): Promise<void
     joined.add(src);
     players.get(src);
   }
+  // Gesamtprüfung 13.12.2026: login_sendInformation gilt nur nach dem Login-Fenster (loginMode link/choose) – nachstellen
+  if (name === 'login_sendInformation' && !players.get(src).data.has('loginMode')) players.get(src).data.set('loginMode', 'choose');
   g.source = src;
   await Promise.all((handlers.get(name) ?? []).map((h) => h(...args)));
 }
@@ -321,5 +325,24 @@ describe('Charakteranlage – Ablauf in der Charakterauswahl', () => {
   it('nach der Auswahl keine weitere Anlage', async () => {
     await fire('charselect_create', 1, 'Zweiter', 'Versuch', '1995-05-05', 1);
     expect(executed.filter((e) => e.sql.startsWith('INSERT INTO `characters`'))).toHaveLength(1);
+  });
+
+  it('Gesamtprüfung 13.12.2026: Laden nach erfolgreicher Anlage scheitert → Auswahl wird neu angezeigt, erneut wählbar', async () => {
+    await fire('login_sendInformation', 2, PW, 'Zwei');
+    await sleep(600);
+    hideCharacterRow = true;
+    try {
+      await fire('charselect_create', 2, 'Lena', 'Lade', '1995-05-05', 0);
+      await sleep(20);
+    } finally {
+      hideCharacterRow = false;
+    }
+    expect(to(2, 'charselect_createResult').at(-1)!.args).toEqual([true, '']);
+    expect(players.find(2)!.data.get('characterSelected')).toBeUndefined();
+    const shows = to(2, 'window_show').filter((e) => e.args[0] === 'CharSelect');
+    expect(shows).toHaveLength(2);
+    const data = JSON.parse(String(shows[1]!.args[1]));
+    expect(data.characters.map((c: { name?: string; firstname?: string }) => c.name ?? c.firstname)).toEqual([expect.stringContaining('Lena')]);
+    expect(to(2, 'window_force').some((e) => e.args[0] === 'CharSelect')).toBe(true);
   });
 });

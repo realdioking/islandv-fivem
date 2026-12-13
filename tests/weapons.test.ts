@@ -438,6 +438,24 @@ describe('Waffen- und Munitions-Items', () => {
     expect([a.weapons.ammo('Pistol'), a.inv.hasItem(21), pw(1).get(H('PISTOL'))]).toEqual([29, false, 29]);
     expect(notes(1).at(-1)!.text).toBe('Munition benutzt!');
   });
+
+  it('Gesamtprüfung 13.12.2026: Einpacken/Fallenlassen während des Ladens gesperrt; Waffe weg → Packungen bleiben', async () => {
+    a.inv.addItem(21, 2);
+    a.weapons.giveGun('Pistol', 5, false);
+    hold(a, 'PISTOL');
+    await fire(1, 'inventory_useItem', 21);
+    expect(a.itemUse).toBe(true);
+    await fire(1, 'inventory_packgun');
+    await fire(1, 'inventory_dropgun');
+    expect(a.weapons.has('Pistol')).toBe(true);
+    expect(notes(1).at(-1)!.text).toBe('Du benutzt gerade einen Gegenstand!');
+    // Waffe auf anderem Weg weg (z. B. beschlagnahmt) → Abschluss nimmt keine Packungen
+    await a.weapons.remove((await import('../src/server/core/db')).db(), 'Pistol');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(a.inv.getItemAmount(21)).toBe(2);
+    expect(a.itemUse).toBe(false);
+    expect(notes(1).at(-1)!.text).toBe('Du hast die Waffe nicht mehr!');
+  });
 });
 
 describe('Schaden (weaponDamageEvent)', () => {

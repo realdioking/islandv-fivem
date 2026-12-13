@@ -82,6 +82,11 @@ export function onFractionJoined(fn: JoinListener): void {
   joinListeners.push(fn);
 }
 
+/** Gesamtprüfung 13.12.2026: Charaktere, deren Fraktionsbeitritt gerade läuft */
+const joining = new Set<number>();
+/** Gesamtprüfung 13.12.2026: Beitritt abgebrochen, weil der Charakter in der DB inzwischen einer Fraktion angehört */
+class AlreadyMemberError extends Error {}
+
 /**
  * yesNo_fractionInvite angenommen.
  * 12.12.2026: Fraktionssperre und Mindestlevel werden beim Annehmen erneut geprüft und beim Beitritt alle übrigen
@@ -92,6 +97,18 @@ export function onFractionJoined(fn: JoinListener): void {
  */
 export async function acceptFractionInvite(p: IvPlayer, c: Character, fractionId: number, inviterId?: number): Promise<void> {
   if (c.fractionId !== 0) return;
+  // Gesamtprüfung 13.12.2026: zwei gleichzeitig angenommene Einladungen (verschiedene Fraktionen) liefen beide durch,
+  // weil c.fractionId erst nach mehreren awaits gesetzt wird – Sperre je Charakter vor dem ersten await.
+  if (joining.has(c.characterId)) return;
+  joining.add(c.characterId);
+  try {
+    await joinFraction(p, c, fractionId, inviterId);
+  } finally {
+    joining.delete(c.characterId);
+  }
+}
+
+async function joinFraction(p: IvPlayer, c: Character, fractionId: number, inviterId?: number): Promise<void> {
   if (c.frakSperre && c.frakSperre.getTime() > Date.now()) {
     const days = Math.floor((c.frakSperre.getTime() - Date.now()) / 86_400_000);
     return notify(p, 'red', 'Information', `Du kannst erst in ${days} Tagen wieder einer Fraktion beitreten!`);
@@ -108,9 +125,22 @@ export async function acceptFractionInvite(p: IvPlayer, c: Character, fractionId
   // Verlassen) nicht in die neue Fraktion mitnehmen
   if (holdsServiceIdentity(c)) await releaseServiceIdentity({ characterId: c.characterId, fractionId: 0 }, SYSTEM_ACTOR, 'join');
   const joinedAt = new Date();
-  const result = await joinWithinCap(fractionId, async (q) => {
-    await q.execute('UPDATE `characters` SET `fractionID` = ?, `fracRank` = ?, `duty` = 0, `frakInvite` = ? WHERE `id` = ?', [fractionId, rank, toDbDateTime(joinedAt), c.characterId]);
-  });
+  // Gesamtprüfung 13.12.2026: nur schreiben, solange der Charakter auch in der DB fraktionslos ist (affectedRows 0 →
+  // Abbruch; mit Mitglieder-Cap rollt die Transaktion zurück)
+  let result: Awaited<ReturnType<typeof joinWithinCap>>;
+  try {
+    result = await joinWithinCap(fractionId, async (q) => {
+      const res = await q.execute(
+        'UPDATE `characters` SET `fractionID` = ?, `fracRank` = ?, `duty` = 0, `frakInvite` = ? WHERE `id` = ? AND (`fractionID` IS NULL OR `fractionID` = 0)',
+        [fractionId, rank, toDbDateTime(joinedAt), c.characterId],
+      );
+      if (res.affectedRows === 0) throw new AlreadyMemberError();
+    });
+  } catch (e) {
+    if (!(e instanceof AlreadyMemberError)) throw e;
+    log.warn(`Fraktionsbeitritt ${c.characterId} → ${fractionId} abgebrochen: gehört in der DB bereits einer Fraktion an`);
+    return notify(p, 'red', 'Information', 'Du gehörst bereits einer Fraktion an!');
+  }
   if (!result.ok) {
     const full = `Mitgliederobergrenze erreicht (${memberCapText(result)})`;
     notify(p, 'red', 'Information', `Du kannst der Organisation nicht beitreten: ${full}.`);

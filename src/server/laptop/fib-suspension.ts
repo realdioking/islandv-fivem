@@ -25,6 +25,7 @@ import {
 import { Fraction } from '../../shared/fractions';
 import { isSuspended } from '../../shared/suspension';
 import { sendFibManage } from './fib';
+import { denyManage } from './staff';
 import { sendLspdManage } from './lspd';
 import { lsmcManage } from './lsmc';
 import { drivingManage } from './driving';
@@ -118,8 +119,11 @@ export async function openSuspensions(p: IvPlayer, c: Character): Promise<void> 
 }
 
 export async function suspendOfficer(p: IvPlayer, c: Character, characterId: number, rawReason: string, hours: number, app = 0): Promise<void> {
-  const err = suspendRightError(c, isAllowedSelfSuspension(c, characterId));
+  const selfTest = isAllowedSelfSuspension(c, characterId);
+  const err = suspendRightError(c, selfTest);
   if (err) return notify(p, 'red', TITLE, err);
+  // Gesamtprüfung 13.12.2026: nur im Dienst (wie alle Verwaltungsaktionen, staff.ts manageBlockError)
+  if (denyManage(p, c, selfTest)) return;
   const reason = cleanReason(rawReason, true);
   if (reason === null) return notify(p, 'red', TITLE, MSG.reason);
   const until = untilFromHours(hours);
@@ -133,8 +137,11 @@ export async function suspendOfficer(p: IvPlayer, c: Character, characterId: num
 }
 
 export async function liftOfficer(p: IvPlayer, c: Character, characterId: number, rawReason: string, app = 0): Promise<void> {
-  const err = suspendRightError(c, isAllowedSelfSuspension(c, characterId));
+  const selfTest = isAllowedSelfSuspension(c, characterId);
+  const err = suspendRightError(c, selfTest);
   if (err) return notify(p, 'red', TITLE, err);
+  // Gesamtprüfung 13.12.2026: nur im Dienst (wie alle Verwaltungsaktionen, staff.ts manageBlockError)
+  if (denyManage(p, c, selfTest)) return;
   const reason = cleanReason(rawReason, false);
   if (reason === null) return notify(p, 'red', TITLE, MSG.reason);
   const t = await loadSuspensionTarget(characterId);

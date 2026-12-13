@@ -2,6 +2,7 @@ import { arg } from '../../shared/validation';
 import { endCall } from '../phone/calls';
 import { playAnimation, stopAnimation } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
+import { isAllowedSelf, selfBlocked } from '../core/self-target';
 import { rpName } from '../character/lookup';
 import { setPedModel } from '../character/skin';
 import { db, type Queryable } from '../core/db';
@@ -359,10 +360,25 @@ export async function respawnCharacter(c: Character): Promise<void> {
 }
 
 /* ---------- Medic-Aktionen (Interaktionsmenü) ---------- */
+/**
+ * Gesamtprüfung 13.12.2026: Gemeinsame Vorprüfung für Stabilisieren/Behandeln. Vorher fehlte sie – ein toter Medic
+ * konnte sich am OP-Platz selbst behandeln (und die Fraktionskasse bekam die Behandlungsgebühr), gefesselte Medics
+ * behandelten, und durch Wände anderer Dimensionen (gleiche Interior-Koordinaten in eigenem Bucket) ging es auch.
+ * Testserver-Selbstziel (core/self-target.ts) bleibt möglich: dann zählen „sich selbst“ und „selbst tot“ nicht.
+ */
+function medicActionBlocked(medic: Character, patient: Character): boolean {
+  if (selfBlocked(medic, patient)) return true;
+  const self = isAllowedSelf(medic, patient);
+  if (medic.dead && !self) return true;
+  if (medic.cuffed || medic.policeCuffed) return true;
+  return medic.player.dimension !== patient.player.dimension;
+}
+
 /** menu_ped_stabilisate */
 export function stabilize(medic: Character, patient: Character): void {
   const p = medic.player;
   if (medic.fractionId !== Fraction.SAMD && !medic.firstAid) return;
+  if (medicActionBlocked(medic, patient)) return; // Gesamtprüfung 13.12.2026
   if (!patient.dead) return;
   if (patient.respawn) {
     notify(p, 'red', 'Behandlung', 'Die Person ist verstorben!');
@@ -407,6 +423,7 @@ export function stabilize(medic: Character, patient: Character): void {
 export async function revive(medic: Character, patient: Character): Promise<void> {
   const p = medic.player;
   if (medic.fractionId !== Fraction.SAMD && !medic.fmedic) return;
+  if (medicActionBlocked(medic, patient)) return; // Gesamtprüfung 13.12.2026
   if (!patient.dead) return;
   const defi = itemByName('Defibrilator');
   if (!defi || medic.inv.getItemAmount(defi.itemID) < 1) {

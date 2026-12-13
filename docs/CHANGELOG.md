@@ -3,6 +3,28 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 13.12.2026 – Gesamtprüfung aller Systeme
+
+Sieben Bereiche wurden auf Fehler geprüft (Laptop, Fraktionen, Wirtschaft/Häuser, Fahrzeuge/Inventar, Admin/Login/Kern, Charakter/Welt/Tod, Client/Oberfläche). Kein Geld- oder Item-Dupe gefunden; folgende Fehler sind behoben:
+
+- **FIB Gesucht (Wunsch):** Kein „Orten“-Knopf und keine „HE“-Angabe mehr je Zeile. Klick auf die Zeile öffnet die Akte, das Ortungsfeld oben bleibt, ein aktiver Haftbefehl wird weiter genannt.
+- **Gefängnis:** Eingesperrte konnten in seltenen Fällen sofort wieder aus der Zelle kommen.
+- **Fraktionen:** Zwei gleichzeitig angenommene Einladungen trugen in zwei Fraktionen ein. Leitung außer Dienst oder suspendiert konnte über den Laptop weiter einladen, kündigen, befördern, Rechte, Dienstnummern, Zivildienst und Suspendierungen verwalten – das geht jetzt nur im Dienst und nicht suspendiert (Gangs/Darknet ohne Dienstpflicht). Mitgliederliste und Rang aktualisieren sich nach Kick/Rangänderung sofort mit dem Serverstand. „Einheiten anfordern“ erreicht Spezialkräfte mit Codename. FIB Rang 9 sieht in fremden Apps keinen leeren Übersicht-Reiter mehr (ab Rang 10 wie serverseitig). Gesucht-Liste und Streifen-Updates nur noch im Dienst. „Suspendierung aufheben“/`/unsuspend` bei nicht Suspendierten schreibt keine Einträge und Mails mehr. Leitstellen-Freigabe nennt die richtige Nummer. Gang-Lagerausbau nicht mehr doppelt auslösbar. Heat geht nach einem Datenbankfehler nicht mehr verloren.
+- **Admin:** `/dienst`, `/specialdienst` und `/sf` verdoppeln keine Waffensätze mehr. `/settv`, `/setfs`, `/remfs`, `/dienst`, `/specialdienst` und `/sf` stehen im Admin-Log. `/sa` nimmt nur Level 0–8 und meldet, wenn nichts geändert wurde.
+- **Anti-Cheat:** Gefälschte Client-Meldungen lösen keine Serie von Strafen, Team-Meldungen und Discord-Posts mehr aus (je Art höchstens eine Meldung in 30 s, keine zweite Strafe innerhalb 15 min bzw. während eines laufenden Prisons).
+- **Backup:** Auf dem Linux-Server klappen Komprimieren, Aufräumen alter Sicherungen und das Erkennen der letzten Sicherung trotz FXServer-Sandbox. Eine abgebrochene Sicherung bleibt nicht mehr als halbe Datei liegen.
+- **Login:** Bei einem Serverfehler beim Anmelden wird man mit Meldung getrennt statt 5 Minuten festzuhängen; Login-Knöpfe sind nach 30 s ohne Antwort wieder frei. Eine Rockstar-Lizenz kann nicht mehr an zwei Accounts hängen. Nach dem 3. falschen Passwort wird nichts mehr geprüft.
+- **Charakter:** Kann ein neuer Charakter nicht geladen werden, erscheint wieder die Auswahl. Beim Ausloggen wird das Speichern bei einer kurzen Datenbankstörung bis zu zweimal wiederholt.
+- **Halloween:** Bei aktivem Halloween-Event funktionierten viele E-Interaktionen nicht (Händler, Lotto-Stand, Casino, Rathaus).
+- **Hausgarage:** Nach Hausverkauf, Verkauf an den Staat oder Verstaatlichung stehen Autos Haushaltsfremder jetzt in der nächsten öffentlichen Garage. Aus der Hausgarage ausparken dürfen Haushaltsmitglieder (Eigentümer, Hausschlüssel) sowie wer Schlüssel/Fraktions- oder Firmenrecht am Auto hat – der neue Besitzer kann die Autos des Vorbesitzers nicht mehr mitnehmen. „Garage voll“ beim Zurückparken des eigenen Autos ist behoben, gleichzeitiges Einparken überschreitet das Limit nicht mehr.
+- **Läden:** Bei einem Datenbankfehler konnte man Ware behalten und Geld zurückbekommen. Wer vor dem Bezahlen weggeht oder zu Ladenschluss zahlt, bekommt das Geld zurück.
+- **Lotterie:** Ein schon belegter Ziehungstermin ließ die Lotterie hängen.
+- **Überweisungen:** An Spieler, die sich gerade ausloggen, werden Überweisungen abgelehnt statt verloren zu gehen.
+- **Fahrzeuge/Inventar:** Handschuhfach zeigt die eingestellte Tragkraft statt fest 3 kg. Ein abgebrochener Kurzschlussversuch ließ das Auto als gestohlen gelten. Waffe einpacken/fallen lassen während des Munitionsladens vernichtete die Packungen. Ein Rucksack ließ sich in sich selbst legen.
+- **Tod/Interaktion:** Ein toter oder gefesselter Medic konnte behandeln. Fesseln, Durchsuchen und Behandeln wirkten über Dimensionen hinweg (z. B. zwei Häuser mit gleichem Interior). Ausloggen in der Paintball-Arena setzte beim nächsten Login in die Arena.
+- **Maus/Fenster:** Nach dem Bezahlen von Tickets oder wenn der Server ein Fenster schloss, blieb die Maus aktiv und man konnte sich nicht bewegen. Der erste F6-Druck war wirkungslos.
+- **Testcheckliste:** Live-Änderungen gingen an Spieler ohne offenes Fenster; gleichzeitiges Neu laden und Speichern konnte eine Änderung verlieren.
+
 ## 13.12.2026 – Wünsche Runde 7
 
 - **Charakteranlage:** Neue Charaktere bekommen ein Smartphone als Startitem (änderbar in /settings).

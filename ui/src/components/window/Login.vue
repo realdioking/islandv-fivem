@@ -36,6 +36,8 @@
                         name="password123">
                     <div v-if="loginFailed" class="login_reg_label">Benutzername oder Passwort ist falsch!
                         {{ loginTry }} / 3</div>
+                    <!-- Gesamtprüfung 13.12.2026: keine Antwort vom Server → Knöpfe wieder freigeben statt dauerhaft gesperrt -->
+                    <div v-if="noAnswer" class="login_reg_label">Keine Antwort vom Server – bitte erneut versuchen.</div>
 
                     <div class="login_reg_login">
                         <p class="p-0 mb-1"><span class="login_countdown">Verbleibene Zeit für Login:
@@ -98,6 +100,9 @@
         return { mode: 'choose', name: '' }
     }
 
+    /** Gesamtprüfung 13.12.2026: Wartezeit auf eine Serverantwort (Neuanlage prüft Discord – großzügig bemessen) */
+    const PENDING_MS = 30000
+
     export default Windows.register({
                 name: "Login",
                 props: {
@@ -117,13 +122,18 @@
                         timer: null,
                         seconds: 59,
                         minutes: 4,
-                        clickLogin: false
+                        clickLogin: false,
+                        // Gesamtprüfung 13.12.2026: Wächter für ausbleibende Serverantwort (verworfene/fehlgeschlagene Anfrage)
+                        pending: null,
+                        noAnswer: false
                     }
                 },
                 methods: {
                         createAccount: function () {
                             if (this.creating || this.clickLogin) return;
                             this.creating = true
+                            this.noAnswer = false
+                            this.armPending()
                             mp.trigger('login_createAccount')
                         },
                         login: function () {
@@ -131,9 +141,28 @@
                                 if (!this.name || !this.pwd) return;
                                 mp.trigger('login_sendInformation', this.pwd, this.name.trim());
                                 this.clickLogin = true
+                                this.noAnswer = false
+                                this.armPending()
                             }
                         },
+                        // Gesamtprüfung 13.12.2026: Antwortet der Server nicht binnen PENDING_MS (Anfrage verworfen, Serverfehler),
+                        // werden die Knöpfe wieder freigegeben. Der Server lässt parallele Anmeldungen ohnehin nicht zu.
+                        armPending() {
+                            this.clearPending()
+                            this.pending = setTimeout(() => {
+                                this.pending = null
+                                if (!this.creating && !this.clickLogin) return
+                                this.creating = false
+                                this.clickLogin = false
+                                this.noAnswer = true
+                            }, PENDING_MS)
+                        },
+                        clearPending() {
+                            if (this.pending != null) clearTimeout(this.pending)
+                            this.pending = null
+                        },
                         loginFail() {
+                            this.clearPending()
                             this.loginFailed = true
                             this.loginTry++;
                             this.pwd = null
@@ -170,6 +199,7 @@
                 beforeDestroy: function () {
                     clearInterval(this.timer) // Audit 12.12.2026
                     this.timer = null
+                    this.clearPending() // Gesamtprüfung 13.12.2026
                 }
             })
 </script>

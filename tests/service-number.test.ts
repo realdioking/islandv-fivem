@@ -75,7 +75,7 @@ beforeAll(async () => {
     const p = players.get(src);
     p.accountId = src * 10;
     const c = new chars.Character(p, p.accountId, src * 100);
-    Object.assign(c, { loaded: true, online: true, firstname: first, lastname: 'Test' });
+    Object.assign(c, { loaded: true, online: true, firstname: first, lastname: 'Test', duty: true }); // Gesamtprüfung 13.12.2026: Verwaltung nur im Dienst
     chars.characters.set(p.accountId, c);
     return c;
   };
@@ -151,6 +151,15 @@ describe('Laptop-Verwaltung', () => {
     expect(await L.setServiceNumber(lead.player, lead, 20, '012')).toBe(SN.MSG_RANGE);
     expect(executed).toHaveLength(0);
     expect(member.dienstnummer).toBe('17');
+  });
+  it('Gesamtprüfung 13.12.2026: außer Dienst → keine Änderung', async () => {
+    lead.duty = false;
+    try {
+      expect(await L.setServiceNumber(lead.player, lead, 20, '42')).toBe('Du musst im Dienst sein, um die Fraktion zu verwalten!');
+    } finally {
+      lead.duty = true;
+    }
+    expect(executed).toHaveLength(0);
   });
   it('serverweit eindeutig: online in anderer Fraktion, offline in der DB, gleichzeitige Vergabe (UNIQUE-Index)', async () => {
     expect(await L.setServiceNumber(lead.player, lead, 20, '300')).toBe('Die Dienstnummer 300 ist bereits an Agent Test vergeben.');

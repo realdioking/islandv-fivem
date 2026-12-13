@@ -293,6 +293,16 @@ export function buy(c: Character, shopId: number, data: string): void {
 
 /** shop_buy_complete – nach erfolgreicher Zahlung (serverseitig, SEC-39) */
 export async function deliver(c: Character, s: Shop, cart: CartLine[], total: number): Promise<void> {
+  // Gesamtprüfung 13.12.2026: Die Zahlungsauswahl bleibt bis zu 10 min offen – Standort und Öffnungszeit wie in buy()
+  // erneut prüfen; sonst kaufte man nach dem Weggehen bzw. nach Ladenschluss ein. Wurf → Zahlung wird erstattet.
+  if (c.player.distanceTo(s) > SHOP_RANGE + 1) {
+    notify(c.player, 'red', 'Laden', 'Du bist nicht mehr am Laden!');
+    throw new Error('nicht mehr am Laden');
+  }
+  if (isClosed(s.id)) {
+    notify(c.player, 'red', 'Laden', 'Der Laden hat geschlosssen!');
+    throw new Error('Laden geschlossen');
+  }
   const err = checkCart(c, s, cart); // zwischen Auswahl und Zahlung kann sich Inventar/Lager geändert haben
   if (err) throw new Error(err); // → Zahlung wird erstattet
   for (const l of cart) {
@@ -318,7 +328,9 @@ export async function deliver(c: Character, s: Shop, cart: CartLine[], total: nu
     await businessBankTransaction(s.ownerBusinessId, 'Shopeinnahmen', businessShare, c.characterId).catch((e) => log.error('Business-Anteil nicht gebucht', e));
     for (const [itemId] of stock) {
       const si = s.items.get(itemId);
-      if (si) await db().execute('UPDATE `shop_item` SET `storage` = ? WHERE `shop_id` = ? AND `item_id` = ?', [si.storage, s.id, itemId]);
+      // Gesamtprüfung 13.12.2026: Ware ist übergeben und bezahlt – ein DB-Fehler hier darf keine Erstattung auslösen
+      // (payment.ts erstattet bei jedem Wurf, die Items blieben im Inventar). Bestand im Speicher stimmt, nur protokollieren.
+      if (si) await db().execute('UPDATE `shop_item` SET `storage` = ? WHERE `shop_id` = ? AND `item_id` = ?', [si.storage, s.id, itemId]).catch((e) => log.error(`Shop ${s.id}: Lagerbestand von Item ${itemId} nicht gespeichert (Speicher: ${si.storage})`, e));
     }
   }
 }

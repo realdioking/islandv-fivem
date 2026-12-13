@@ -18,6 +18,8 @@ let listRows: Row[] = [];
 let keyRows: Row[] = [];
 let towedRows: Row[] = [];
 let atomicOk = true;
+/** Gesamtprüfung 13.12.2026: Rechte-Abfrage beim Ausparken aus der Hausgarage */
+let houseAccessRows: Row[] = [];
 let bikeEnt = -1;
 const owned = { veh: [] as Row[], storage: [] as Row[] };
 const buckets = new Map<number, number>();
@@ -121,6 +123,10 @@ const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): P
     if (sql.includes('vehicleshop_vehicles_rotation') && sql.includes('ORDER BY RAND()')) return [{ vehicleID: 3, amount: -1 }, { vehicleID: 4, amount: 2 }] as unknown as T[];
     if (sql.includes('`towed` = 1') && sql.includes('numberPlate')) return towedRows as T[];
     if (sql.includes('cv.`numberPlate`')) return listRows as T[];
+    if (sql.includes('AS hasKey')) return houseAccessRows as T[];
+    // Gesamtprüfung 13.12.2026: Hausgaragen-Zählung aus den bisher ausgeführten Einpark-UPDATEs (ohne das Fahrzeug selbst)
+    if (sql.includes('WHERE `garageID` = ? AND `id` <> ?'))
+      return [{ n: executed.filter((e) => e.sql.includes('`inGarage` = 1, `garageID` = ?') && e.params[0] === params[0] && e.params[1] !== params[1]).length }] as unknown as T[];
     if (sql.includes('COUNT(*)')) return [{ n: 0 }] as unknown as T[];
     if (sql.includes('`speedcap`')) return [{ vehicleHash: '0xB779A091', speedcap: 120 }, { vehicleHash: 'kaputt', speedcap: 50 }] as unknown as T[];
     return [];
@@ -649,6 +655,82 @@ describe('Garagen (VEH-02)', () => {
     expect(notes(1).at(-1)!.text).toBe('Das Fahrzeug steht zu weit von der Garage entfernt!');
     await G.parkFromMenu(a.player, a, car, false);
     expect(VV.vehicleById(9)).toBeUndefined();
+  });
+  describe('Gesamtprüfung 13.12.2026: Hausgarage', () => {
+    const houseGarage = (vehLimit: number) => ({
+      houseId: 1,
+      position: { x: 3, y: 0, z: 30 },
+      spawns: [{ x: 80, y: 0, z: 30, r: 0 }],
+      vehLimit,
+      parkedVehicles: async () => [{ id: 7, displayName: 'Sultan', plate: 'IV 7', note: '' }],
+      canOpen: () => true,
+    });
+    afterEach(() => {
+      G.setHouseGarages(() => []);
+      houseAccessRows = [];
+    });
+    it('Ausparken nur mit Recht am Fahrzeug (Eigentümer, Schlüssel, Fraktion)', async () => {
+      G.setHouseGarages(() => [houseGarage(2)]);
+      await G.openGarageWindow(a.player, a, 1001);
+      detailRows = [row({ id: 7, ownerCharacterID: 999 })];
+      houseAccessRows = [{ owner: 999, fraction: 0, business: 0, hasKey: 0 }];
+      expect(await G.getVehicle(a.player, a, 1001, 7)).toBe(false);
+      expect(notes(1).at(-1)!.text).toBe('Du hast keinen Schlüssel für dieses Fahrzeug!');
+      expect(VV.vehicleById(7)).toBeUndefined();
+      houseAccessRows = [{ owner: 999, fraction: 2, business: 0, hasKey: 0 }];
+      a.fractionId = 2;
+      expect(await G.getVehicle(a.player, a, 1001, 7)).toBe(true);
+      const clearSpot = () => {
+        deleted.add(VV.vehicleById(7)!.entity); // Stellplatz wieder frei (wie nach dem Einparken)
+        VV.clearVehicles();
+      };
+      clearSpot();
+      a.fractionId = 0;
+      houseAccessRows = [{ owner: 999, fraction: 0, business: 0, hasKey: 1 }];
+      expect(await G.getVehicle(a.player, a, 1001, 7)).toBe(true);
+      clearSpot();
+      houseAccessRows = [{ owner: 100, fraction: 0, business: 0, hasKey: 0 }];
+      expect(await G.getVehicle(a.player, a, 1001, 7)).toBe(true);
+    });
+    it('Haushaltsmitglieder (Eigentümer/Hausschlüssel) dürfen Autos des Haushalts ausparken, Fremde nicht', async () => {
+      for (const e of coords.keys()) if (e >= 1000) deleted.add(e); // Stellplatz aus vorigen Tests freigeben
+      VV.clearVehicles();
+      const residents = new Set([555]);
+      G.setHouseGarages(() => [{ ...houseGarage(2), isResident: (id: number) => residents.has(id) }]);
+      await G.openGarageWindow(a.player, a, 1001);
+      detailRows = [row({ id: 7, ownerCharacterID: 555 })];
+      houseAccessRows = [{ owner: 555, fraction: 0, business: 0, hasKey: 0 }];
+      expect(await G.getVehicle(a.player, a, 1001, 7)).toBe(true);
+      deleted.add(VV.vehicleById(7)!.entity);
+      VV.clearVehicles();
+      residents.delete(555); // z. B. Vorbesitzer nach dem Verkauf
+      expect(await G.getVehicle(a.player, a, 1001, 7)).toBe(false);
+      expect(notes(1).at(-1)!.text).toBe('Du hast keinen Schlüssel für dieses Fahrzeug!');
+    });
+    it('eigenes ausgeparktes Fahrzeug zählt beim Zurückparken nicht mit; Limit gilt für andere', async () => {
+      G.setHouseGarages(() => [houseGarage(1)]);
+      await G.openGarageWindow(a.player, a, 1001);
+      await spawn({ id: 7, x: 10, y: 0, z: 30 });
+      await G.parkFromWindow(a.player, a, 1001, 7);
+      expect(VV.vehicleById(7)).toBeUndefined();
+      await spawn({ id: 7, x: 10, y: 0, z: 30 }); // wieder ausgeparkt – garageID bleibt 1001
+      await G.parkFromWindow(a.player, a, 1001, 7);
+      expect(VV.vehicleById(7)).toBeUndefined();
+      expect(notes(1).map((n) => n.text)).not.toContain('Die Garage ist voll!');
+      const other = await spawn({ id: 8, x: 12, y: 0, z: 30 });
+      await G.parkFromWindow(a.player, a, 1001, 8);
+      expect(VV.vehicleById(8)).toBe(other);
+      expect(notes(1).at(-1)!.text).toBe('Die Garage ist voll!');
+    });
+    it('zwei gleichzeitige Einparkvorgänge überschreiten das Limit nicht (Sperre je Hausgarage)', async () => {
+      G.setHouseGarages(() => [houseGarage(1)]);
+      await G.openGarageWindow(a.player, a, 1001);
+      await spawn({ id: 7, x: 10, y: 0, z: 30 });
+      await spawn({ id: 8, x: 12, y: 0, z: 30 });
+      await Promise.all([G.parkFromWindow(a.player, a, 1001, 7), G.parkFromWindow(a.player, a, 1001, 8)]);
+      expect(executed.filter((e) => e.sql.includes('`inGarage` = 1, `garageID` = ?'))).toHaveLength(1);
+      expect(notes(1).at(-1)!.text).toBe('Die Garage ist voll!');
+    });
   });
   describe('Abschleppen und Verwahrstelle', () => {
     beforeEach(() => vi.useFakeTimers());

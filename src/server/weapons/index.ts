@@ -132,7 +132,8 @@ async function punishForbiddenWeapon(p: IvPlayer, c: Character, reason: string):
 
 /** inventory_dropgun: Waffe in der Hand fallen lassen (geht verloren, wie im Bestand) */
 export async function dropGun(c: Character): Promise<void> {
-  if (c.dead || c.dropGun) return;
+  // Gesamtprüfung 13.12.2026: nicht während einer Item-Benutzung (z. B. Munition laden – die Packungen wären sonst weg)
+  if (c.dead || c.dropGun || c.itemUse) return;
   const name = currentWeapon(c);
   if (!name || name === 'Unarmed') return;
   await c.weapons.remove(db(), name);
@@ -153,6 +154,12 @@ export const gangwar = { isParticipant: (_c: Character): boolean => false };
 export async function packGun(c: Character): Promise<boolean> {
   const p = c.player;
   if (c.inPaintball) return false;
+  // Gesamtprüfung 13.12.2026: nicht während einer Item-Benutzung – Munition laden + Waffe einpacken vernichtete die
+  // Munitionspackungen (Abschluss buchte die Munition auf die nicht mehr vorhandene Waffe und nahm alle Packungen)
+  if (c.itemUse) {
+    notify(p, 'red', 'Inventar', 'Du benutzt gerade einen Gegenstand!');
+    return false;
+  }
   if (gangwar.isParticipant(c)) {
     anticheatLog(c, `${c.firstname} ${c.lastname}(${p.accountName ?? ''}) hat versucht eine Waffe im Gangwar zu packen!`);
     return false;

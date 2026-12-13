@@ -304,6 +304,42 @@ describe('Verwaltung', () => {
     expect(to(1, 'laptop_lspd_setManageActive')).toHaveLength(1);
   });
 
+  it('Gesamtprüfung 13.12.2026: Leitung außer Dienst oder suspendiert kann per Event nicht verwalten', async () => {
+    chief.duty = false;
+    await call('laptop_lspd_kick', 1, 30);
+    await call('laptop_lspd_uprank', 1, 30);
+    await call('laptop_lspd_downrank', 1, 30);
+    await call('laptop_lspd_fmedic', 1, 30);
+    await call('laptop_lspd_gtf', 1, 30);
+    await call('laptop_lspd_addMember', 1, 'Civ Test');
+    expect(cop.fractionId).toBe(2);
+    expect(cop.fracRank).toBe(3);
+    expect(cop.fmedic).toBe(false);
+    expect(cop.gtf).toBe(false);
+    expect(to(5, 'hud_show')).toHaveLength(0);
+    expect(executed).toHaveLength(0);
+    expect(texts(1)).toContain('Du musst im Dienst sein, um die Fraktion zu verwalten!');
+    // suspendiert (z. B. Dienst per Admin gesetzt): ebenfalls gesperrt
+    Object.assign(chief, { duty: true, suspend: new Date(2099, 0, 2, 3, 4) });
+    await call('laptop_lspd_kick', 1, 30);
+    await call('laptop_lspd_uprank', 1, 30);
+    expect(cop.fractionId).toBe(2);
+    expect(cop.fracRank).toBe(3);
+    expect(executed).toHaveLength(0);
+    expect(texts(1)).toContain('Du bist bis 02.01.2099 03:04 Uhr suspendiert und kannst die Fraktion nicht verwalten!');
+  });
+
+  it('Gesamtprüfung 13.12.2026: Liste nach Kick eines Online-Mitglieds und nach Rangänderung neu gesendet', async () => {
+    await call('laptop_lspd_uprank', 1, 30);
+    expect(cop.fracRank).toBe(4);
+    expect(to(1, 'laptop_lspd_setManageActive')).toHaveLength(1);
+    await call('laptop_lspd_downrank', 1, 30);
+    expect(to(1, 'laptop_lspd_setManageActive')).toHaveLength(2);
+    await call('laptop_lspd_kick', 1, 30);
+    expect(cop.fractionId).toBe(0);
+    expect(to(1, 'laptop_lspd_setManageActive')).toHaveLength(3);
+  });
+
   it('uprank/downrank: Grenzen, DB, Dienstblatt-Hook; offline Rang 1 bleibt (BUG)', async () => {
     const synced: [number, number][] = [];
     L.onLspdRankChanged((id, r) => {

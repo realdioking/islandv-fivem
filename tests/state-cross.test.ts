@@ -31,5 +31,10 @@ describe('Tabs in fremden Staats-Apps (UI)', () => {
     expect(hasTabPermission(LAPTOP_TYPES.LSPD, 1, 'streifenActive', 10)).toBe(true);
     expect(hasTabPermission(LAPTOP_TYPES.LSPD, 1, 'streifenActive', 9)).toBe(false);
     expect(hasTabPermission(LAPTOP_TYPES.LSPD, 1, 'prisonActive', 12)).toBe(false);
+    // Gesamtprüfung 13.12.2026: FIB-Übersicht fremder Apps ab Rang 10 wie der Server (vorher UI ab 9 → leere Übersicht)
+    for (const app of [LAPTOP_TYPES.LSMC, LAPTOP_TYPES.LSPD, LAPTOP_TYPES.DRIVING, LAPTOP_TYPES.GOVERMENT, LAPTOP_TYPES.ARMY]) {
+      expect(hasTabPermission(app, 3, 'homeActive', 9)).toBe(false);
+      expect(hasTabPermission(app, 3, 'homeActive', 10)).toBe(true);
+    }
   });
 });

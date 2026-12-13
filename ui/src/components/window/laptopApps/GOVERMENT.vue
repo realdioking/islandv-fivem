@@ -530,6 +530,13 @@
             },
             setMemberManageAction: function (data) {
                 this.GOVERMENTManage = JSON.parse(JSON.stringify(data))
+                // Gesamtprüfung 13.12.2026: offenen Verwalten-Dialog an die neue Liste binden (Rang/Status vom Server); ist das
+                // Mitglied nicht mehr in der Liste (z. B. gekündigt), Dialog schließen
+                if (this.selectedMemberForManage) {
+                    const fresh = (this.GOVERMENTManage.members || []).find((m) => m.accountID === this.selectedMemberForManage.accountID)
+                    if (fresh) this.selectedMemberForManage = fresh
+                    else this.closeManageModal()
+                }
             },
             kick(member) {
                 if (this.GOVERMENTManage.rank >= 10) {
@@ -547,7 +554,7 @@
             uprank(member) {
                 if (this.GOVERMENTManage.rank >= 10) {
                     if ((this.GOVERMENTManage.rank - member.rank) >= 2) {
-                        member.rank += 1
+                        // Gesamtprüfung 13.12.2026: Rang nicht mehr lokal ändern – der Server sendet die Liste nach der Rangänderung neu
                         mp.trigger('laptop_GOVERMENT_uprank', member.accountID)
                     }
                 }
@@ -556,7 +563,7 @@
                 if (this.GOVERMENTManage.rank >= 10) {
                     if (this.GOVERMENTManage.rank > member.rank) {
                         if (member.rank > 1) { // 13.12.2026: Server senkt nicht unter Rang 1
-                            member.rank -= 1
+                            // Gesamtprüfung 13.12.2026: Rang nicht mehr lokal ändern – der Server sendet die Liste nach der Rangänderung neu
                             mp.trigger('laptop_GOVERMENT_downrank', member.accountID)
                         }
                     }

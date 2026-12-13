@@ -33,7 +33,11 @@ const TATTOO_CLINIC: Vec3 = { x: -450.6693, y: -322.2885, z: 34.910816 };
 const S_TATTOO_PRICE = defineSetting({ key: 'tattooRemoval.price', label: 'Tattooentfernung: Preis ($)', category: 'Aussehen', type: 'int', default: 25_000, min: 0, max: 10_000_000 });
 const S_TATTOO_SHARE = defineSetting({ key: 'tattooRemoval.fractionShare', label: 'Tattooentfernung: Anteil an die SAMD-Fraktionskasse ($)', category: 'Aussehen', hint: 'fester Betrag je Behandlung; 0 = kein Anteil', type: 'int', default: 2500, min: 0, max: 10_000_000 });
 
-const near = (a: Character, b: Character, max: number) => b.player.distanceTo(a.player.position) <= max;
+/**
+ * Gesamtprüfung 13.12.2026: zusätzlich dieselbe Dimension (Routing-Bucket) – Häuser/Lager nutzen dieselben Interior-
+ * Koordinaten in eigenen Buckets; ohne die Prüfung ging Durchsuchen/Fesseln usw. über Dimensionsgrenzen hinweg.
+ */
+const near = (a: Character, b: Character, max: number) => a.player.dimension === b.player.dimension && b.player.distanceTo(a.player.position) <= max;
 
 /* ---------- Festnehmen ---------- */
 /**

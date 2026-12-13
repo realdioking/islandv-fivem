@@ -13,7 +13,7 @@ import {
   SERVICE_NUMBER_MAX_LENGTH,
   type ServiceNumberTarget,
 } from '../fraction/service-number';
-import { fullName, LEAD_RANK, num, offlineCharacter, onlineCharacterIn, shortTime } from './staff';
+import { fullName, LEAD_RANK, manageBlockError, num, offlineCharacter, onlineCharacterIn, shortTime } from './staff';
 
 /**
  * Dienstnummer im Verwaltungs-Tab der Fraktions-Laptops (Betreiberwunsch 13.12.2026): LSPD, FIB, SAMD, DMV, GOV und
@@ -70,6 +70,9 @@ export async function serviceNumberWindow(c: Character, accountId: number): Prom
 /** Dienstnummer setzen ('' = entfernen). Liefert Fehlertext oder null. */
 export async function setServiceNumber(p: IvPlayer, c: Character, accountId: number, raw: string): Promise<string | null> {
   if (!canManageServiceNumbers(c)) return 'Nur die Leitung (ab Rang 10) kann Dienstnummern ändern.';
+  // Gesamtprüfung 13.12.2026: Ändern nur im Dienst und nicht suspendiert (staff.ts manageBlockError) – Ansehen bleibt
+  const blocked = manageBlockError(c);
+  if (blocked) return blocked;
   const parsed = parseServiceNumber(raw);
   if ('error' in parsed) return parsed.error;
   const t = await memberTarget(c, accountId);

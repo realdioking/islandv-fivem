@@ -15,7 +15,7 @@ import { registerContainer } from '../inventory/containers';
 import { Inv, registerInventorySlot, type MoveContext } from '../inventory/slots';
 import { onPressE } from '../keypress/press-e';
 import { onPressL, PressLOrder } from '../keypress/press-l';
-import { openGarageWindow, setHouseGarages, type GarageVehicle, type SpawnPoint } from '../vehicles/garage';
+import { openGarageWindow, relocateForeignHouseGarageVehicles, setHouseGarages, type GarageVehicle, type SpawnPoint } from '../vehicles/garage';
 import { onKeyChanged, setHouseOwnerCheck } from '../vehicles/keys';
 import { can, defineRights } from '../core/rights';
 import { defineSetting } from '../core/server-settings';
@@ -478,8 +478,11 @@ export async function takeRent(p: IvPlayer, c: Character, id: number): Promise<v
  * angesparte Mieteinnahmen gehören dem bisherigen Eigentümer (`payIncomeTo`). Mit `evictRenters` (Verkauf an den
  * Staat) verlieren auch alle Mieter ihre Wohnung – vorher blieben sie im Haus ohne Eigentümer hängen und konnten
  * nach einem Neustart weder ausziehen noch neu mieten.
+ * Gesamtprüfung 13.12.2026: `newOwnerCharacterId` (0 = Staat) – Fahrzeuge aller anderen in der Hausgarage werden in die
+ * nächste öffentliche Autogarage umgesetzt (vehicles/garage.ts relocateForeignHouseGarageVehicles), Eigentümer online
+ * erhalten eine Meldung. Vorher konnte der neue Besitzer die Autos des Vorbesitzers ausparken.
  */
-export async function resetHouseOccupancy(h: House, payIncomeTo: Character | undefined, evictRenters: boolean): Promise<void> {
+export async function resetHouseOccupancy(h: House, payIncomeTo: Character | undefined, evictRenters: boolean, newOwnerCharacterId: number): Promise<void> {
   if (payIncomeTo && h.income > 0) payIncomeTo.handTransaction(`Mieteinnahmen Haus ${h.id}`, h.income);
   h.income = 0;
   h.keys.clear();
@@ -493,6 +496,14 @@ export async function resetHouseOccupancy(h: House, payIncomeTo: Character | und
   if (evictRenters) {
     await db().execute('DELETE FROM `house_renter` WHERE `houseID` = ?', [h.id]);
     for (const id of renters) await db().execute('UPDATE `characters` SET `ownHouse` = 0 WHERE `id` = ? AND `ownHouse` = ?', [id, h.id]);
+  }
+  // Gesamtprüfung 13.12.2026: fremde Fahrzeuge aus der Hausgarage in eine öffentliche Garage umsetzen
+  const moved = await relocateForeignHouseGarageVehicles(h.id, newOwnerCharacterId, { x: h.x, y: h.y, z: h.z });
+  if (moved) {
+    for (const other of characters.values()) {
+      if (!other.loaded || !moved.owners.includes(other.characterId)) continue;
+      notify(other.player, 'yellow', 'Garage', `Deine Fahrzeuge aus der Hausgarage von Haus ${h.id} stehen jetzt in der Garage „${moved.garage.name}“.`, 15);
+    }
   }
 }
 
@@ -812,6 +823,7 @@ export function registerHouses(): void {
         vehLimit: h.vehLimit,
         parkedVehicles: () => parkedInHouse(h),
         canOpen: (c: Character) => mayOpenGarage(c, h),
+        isResident: (characterId: number) => (h.ownerCharacterId > 0 && h.ownerCharacterId === characterId) || h.keys.has(characterId),
       };
     }
   });

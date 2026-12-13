@@ -159,6 +159,30 @@ describe('Öffnen und Aktualisieren', () => {
     b.cuffed = false;
     expect(lastData(1)).toMatchObject({ trunk: false, trunkItems: null, trunkMaxWeight: 0, ownInventory: false, accID: 20 });
   });
+  it('Gesamtprüfung 13.12.2026: Durchsuchen nur in derselben Dimension', async () => {
+    const other = await import('../src/server/inventory/other');
+    b.cuffed = true;
+    const orig = g.GetPlayerRoutingBucket;
+    g.GetPlayerRoutingBucket = (src: string) => (String(src) === '2' ? 1005 : 0);
+    try {
+      expect(other.canSearch(a, b)).toBe(false);
+    } finally {
+      g.GetPlayerRoutingBucket = orig;
+      b.cuffed = false;
+    }
+    b.cuffed = true;
+    expect(other.canSearch(a, b)).toBe(true);
+    b.cuffed = false;
+  });
+  it('Gesamtprüfung 13.12.2026: Handschuhfach meldet seine Tragkraft (gloveBoxMaxWeight) an die UI', async () => {
+    containers.registerContainer({ key: 'gloveBox', source: 'Test', find: () => ({ items: [[2, 1]], maxWeight: 7.5, type: 55 }) });
+    await fire(1, 'inventory_requestData');
+    expect(lastData(1)).toMatchObject({ gloveBoxInv: true, gloveBoxMaxWeight: 7.5 });
+    const vue = (await import('node:fs')).readFileSync('ui/src/components/window/Inventory.vue', 'utf8');
+    expect(vue).toContain('playerData.gloveBoxMaxWeight');
+    expect(vue).not.toContain('/3kg');
+    expect(vue).not.toContain('(3 - this.gloveBoxWeight)');
+  });
 });
 
 describe('Ablegen', () => {
@@ -259,6 +283,15 @@ describe('Verschieben', () => {
       [100, 0, 1, 0, 1, 3],
       [100, 1, 0, 0, 1, 3],
     ]);
+  });
+
+  it('Gesamtprüfung 13.12.2026: Rucksack lässt sich nicht in sich selbst (in den Rucksack) verschieben', async () => {
+    a.inv.addItem(238);
+    a.inv.addItem(25); // zweite Tasche, damit die Bestandssperre „letzte Tasche“ nicht greift
+    await fire(1, 'inventory_moveItem', 0, 1, 238, 1, 0);
+    expect([a.inv.getItemAmount(238), a.inv.getBackpackItemAmount(238)]).toEqual([1, 0]);
+    expect(notes(1).at(-1)!.text).toBe('Ein Rucksack passt nicht in einen Rucksack!');
+    expect(a.inv.getBackPackSize()).toBe(25);
   });
 
   it('ohne Rucksack, zu schwer oder zu viel: nichts verschoben', async () => {

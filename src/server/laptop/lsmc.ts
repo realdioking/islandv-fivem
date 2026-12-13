@@ -133,6 +133,8 @@ export async function downrank(p: IvPlayer, c: Character, accountId: number): Pr
   if (c.fractionId !== LSMC) return;
   if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
   await changeMemberRank(p, c, LSMC, accountId, -1, 1);
+  // Gesamtprüfung 13.12.2026: Liste neu senden – die App zählt den Rang nicht mehr lokal
+  await lsmcManage(p, c);
 }
 
 /** laptop_lsmc_uprank: Leitung; neuer Rang muss unter dem eigenen bleiben (12.12.2026: über changeMemberRank, auch von Rang 0) */
@@ -140,6 +142,8 @@ export async function uprank(p: IvPlayer, c: Character, accountId: number): Prom
   if (c.fractionId !== LSMC) return;
   if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
   await changeMemberRank(p, c, LSMC, accountId, 1, 1);
+  // Gesamtprüfung 13.12.2026: Liste neu senden – die App zählt den Rang nicht mehr lokal
+  await lsmcManage(p, c);
 }
 
 export function registerLaptopLsmc(): void {

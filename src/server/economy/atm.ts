@@ -89,7 +89,9 @@ export function transfer(c: Character, bankId: string, value: number): void {
   const target = bankId.trim();
   if (amount !== null && target !== '') {
     if (c.moneyBank - amount >= 0) {
-      const to = [...characters.values()].find((o) => o.bankId === target);
+      // Gesamtprüfung 13.12.2026: nur fertig geladene, nicht gerade ausloggende Empfänger – im Ausloggfenster (online =
+      // false, Speichern läuft) bzw. vor Ende des Ladens ging die Gutschrift im Speicher verloren (Speichern schreibt absolut)
+      const to = [...characters.values()].find((o) => o.bankId === target && o.loaded && o.online);
       if (to) {
         c.bankTransaction(`Geld überwiesen auf das Konto ${target}`, -amount);
         to.bankTransaction(`Überweisung von dem Konto ${c.bankId}`, amount);

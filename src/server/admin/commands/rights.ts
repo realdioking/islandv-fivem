@@ -11,8 +11,8 @@ import { liftSuspension, loadSuspensionTarget } from '../../fraction/suspension'
 import { toggleAduty } from '../aduty';
 import { logAdmin } from '../log';
 import { command, tryInt } from '../../chat/registry';
-import { can, defineRights } from '../../core/rights';
-import { releaseFractionRoles } from '../../fraction/core';
+import { can, defineRights, MAX_RANK } from '../../core/rights';
+import { applyDutyStatus, releaseFractionRoles } from '../../fraction/core';
 import { rankLevelError } from '../../fraction/recruit';
 import { memberCap, memberCapState, memberCapText } from '../../fraction/member-cap';
 import { actorOf, releaseServiceIdentity } from '../../fraction/service-identity';
@@ -45,7 +45,8 @@ export function registerRightsCommands(): void {
     if (newLevel === null) return;
     if (newLevel >= 7 && myLevel < 8) return notify(p, 'red', 'Fehler', 'Nur die Projektleitung kann Level 7+ vergeben.');
     // Audit 12.12.2026: nie negativ und (außer Projektleitung) nur unter den eigenen Rang
-    if (newLevel < 0) return notify(p, 'red', 'Fehler', 'Ungültiges Level.');
+    // Gesamtprüfung 13.12.2026: auch nach oben begrenzt (/sa Name 99 setzte einen Rang über der Projektleitung)
+    if (newLevel < 0 || newLevel > MAX_RANK) return notify(p, 'red', 'Fehler', `Ungültiges Level (0–${MAX_RANK}).`);
     if (myLevel < 8 && newLevel >= myLevel) return notify(p, 'red', 'Fehler', 'Du kannst nur Ränge unter deinem eigenen vergeben.');
 
     const isInTeam = newLevel >= 1 ? 1 : 0;
@@ -53,21 +54,30 @@ export function registerRightsCommands(): void {
     let foundOnline = false;
     const target = findPlayer(usernameMode, username, firstname, lastname);
     if (target) {
-      if (adminLevel(target) >= myLevel && myLevel < 8) return notify(p, 'red', 'Fehler', 'Du kannst den Rang dieses Admins nicht ändern.');
+      if (adminLevel(target) >= myLevel && myLevel < MAX_RANK) return notify(p, 'red', 'Fehler', 'Du kannst den Rang dieses Admins nicht ändern.');
       setAdminLevel(target, newLevel);
       notify(target, 'blue', 'Team', `Dein Rang wurde von ${p.accountName ?? ''} auf ${rankName} gesetzt.`);
       foundOnline = true;
     }
+    // Gesamtprüfung 13.12.2026: DB-Bedingung wie die Online-Prüfung (Projektleitung darf jeden Rang ändern) – sonst
+    // änderte /sa bei einem Rang-8-Ziel nur den Speicher und meldete Erfolg; ohne Treffer wird das gemeldet
+    const pl = myLevel >= MAX_RANK;
+    let affected: number;
     if (usernameMode) {
-      await db().execute('UPDATE `account` SET `adminLevel` = ?, `isInTeam` = ? WHERE `username` = ? AND `adminLevel` < ?', [newLevel, isInTeam, username, myLevel]);
+      affected = (
+        await db().execute('UPDATE `account` SET `adminLevel` = ?, `isInTeam` = ? WHERE `username` = ?' + (pl ? '' : ' AND `adminLevel` < ?'), pl ? [newLevel, isInTeam, username] : [newLevel, isInTeam, username, myLevel])
+      ).affectedRows;
     } else {
-      await db().execute(
-        'UPDATE `account` a INNER JOIN `characters` c ON a.`id` = c.`account_id` SET a.`adminLevel` = ?, a.`isInTeam` = ? WHERE c.`firstname` = ? AND c.`lastname` = ? AND a.`adminLevel` < ?',
-        [newLevel, isInTeam, firstname, lastname, myLevel],
-      );
+      affected = (
+        await db().execute(
+          'UPDATE `account` a INNER JOIN `characters` c ON a.`id` = c.`account_id` SET a.`adminLevel` = ?, a.`isInTeam` = ? WHERE c.`firstname` = ? AND c.`lastname` = ?' + (pl ? '' : ' AND a.`adminLevel` < ?'),
+          pl ? [newLevel, isInTeam, firstname, lastname] : [newLevel, isInTeam, firstname, lastname, myLevel],
+        )
+      ).affectedRows;
     }
     const label = usernameMode ? username : `${firstname} ${lastname}`;
-    notify(p, 'green', 'Team', `${label} auf ${rankName} gesetzt (${foundOnline ? 'Online' : 'Offline/Zu hoher Rang'}).`);
+    if (!foundOnline && affected === 0) return notify(p, 'red', 'Team', `${label}: nicht geändert (nicht gefunden, Rang bereits gesetzt oder zu hoher Rang).`);
+    notify(p, 'green', 'Team', `${label} auf ${rankName} gesetzt (${foundOnline ? 'Online' : 'Offline'}).`);
     logAdmin(p, 'SetAdmin', `${p.accountName ?? ''} hat ${label} auf ${newLevel} gesetzt.`, true);
   });
 
@@ -89,7 +99,10 @@ export function registerRightsCommands(): void {
     }
     if (usernameMode) await db().execute('UPDATE `account` SET `teamVer` = ? WHERE `username` = ?', [state, username]);
     else await db().execute('UPDATE `account` a INNER JOIN `characters` c ON a.`id` = c.`account_id` SET a.`teamVer` = ? WHERE c.`firstname` = ? AND c.`lastname` = ?', [state, firstname, lastname]);
-    notify(p, 'green', 'Erfolg', `TV für ${usernameMode ? username : `${firstname} ${lastname}`} auf ${state} gesetzt.`);
+    const tvLabel = usernameMode ? username : `${firstname} ${lastname}`;
+    notify(p, 'green', 'Erfolg', `TV für ${tvLabel} auf ${state} gesetzt.`);
+    // Gesamtprüfung 13.12.2026 (SEC-19): Rechtevergabe protokollieren wie /setfv
+    logAdmin(p, 'SetTeamVer', `${p.accountName ?? ''} hat Team-Verwaltung für ${tvLabel} auf ${state} gesetzt.`, true, { targetAccount: target?.accountId ?? null, after: state });
   });
 
   // /setfv – Fraktions-Verwaltung
@@ -125,6 +138,7 @@ export function registerRightsCommands(): void {
     if (days === null || days <= 0) return notify(p, 'red', 'Fehler', 'Die Tage müssen eine positive Zahl sein!');
     const sperre = new Date(Date.now() + days * 86_400_000);
     const t = findCharacterByName(firstname, lastname);
+    const before = t?.frakSperre ? toDbDateTime(t.frakSperre) : null;
     if (t) {
       t.frakSperre = sperre;
       await db().execute('UPDATE `characters` SET `frakSperre` = ? WHERE `id` = ?', [toDbDateTime(sperre), t.characterId]);
@@ -132,6 +146,8 @@ export function registerRightsCommands(): void {
     }
     await db().execute('UPDATE `characters` SET `frakSperre` = ? WHERE `firstname` = ? AND `lastname` = ?', [toDbDateTime(sperre), firstname, lastname]);
     notify(p, 'green', 'FrakSperre', `FrakSperre von ${firstname} ${lastname} für ${days} Tage gesetzt (${t ? 'Online' : 'Offline'}).`);
+    // Gesamtprüfung 13.12.2026 (SEC-19): Admin-Log
+    logAdmin(p, 'FrakSperre', `${p.accountName ?? ''} hat die Fraktionssperre von ${firstname} ${lastname} für ${days} Tage gesetzt.`, false, { targetAccount: t?.accountId ?? null, before, after: toDbDateTime(sperre) });
   });
 
   // /remfs – FrakSperre entfernen
@@ -141,6 +157,7 @@ export function registerRightsCommands(): void {
     const firstname = check[1]!;
     const lastname = check[2]!;
     const t = findCharacterByName(firstname, lastname);
+    const before = t?.frakSperre ? toDbDateTime(t.frakSperre) : null;
     if (t) {
       t.frakSperre = null;
       await db().execute('UPDATE `characters` SET `frakSperre` = NULL WHERE `id` = ?', [t.characterId]);
@@ -148,6 +165,8 @@ export function registerRightsCommands(): void {
     }
     await db().execute('UPDATE `characters` SET `frakSperre` = NULL WHERE `firstname` = ? AND `lastname` = ?', [firstname, lastname]);
     notify(p, 'green', 'FrakSperre', `FrakSperre von ${firstname} ${lastname} aufgehoben (${t ? 'Online' : 'Offline'}).`);
+    // Gesamtprüfung 13.12.2026 (SEC-19): Admin-Log
+    logAdmin(p, 'FrakSperre', `${p.accountName ?? ''} hat die Fraktionssperre von ${firstname} ${lastname} aufgehoben.`, false, { targetAccount: t?.accountId ?? null, before, after: null });
   });
 
   // /aduty – wie F12
@@ -169,6 +188,8 @@ export function registerRightsCommands(): void {
         const suspend = parseDbDate(rows[0]!.suspend);
         if (suspend && isSuspended({ suspend })) return notify(p, 'red', title, `${firstname} ${lastname} ist ${suspensionPhrase(suspend)} suspendiert – erst /unsuspend.`);
         await db().execute('UPDATE `characters` SET `duty` = 1, `specialduty` = ? WHERE `id` = ?', [special ? 1 : 0, rows[0]!.id]);
+        // Gesamtprüfung 13.12.2026 (SEC-19): Admin-Log
+        logAdmin(p, title, `${p.accountName ?? ''} hat ${title} für ${firstname} ${lastname} gesetzt (Offline).`, false, { after: special ? 'specialduty' : 'duty' });
         return notify(p, 'green', title, `${special ? 'Spezialdienst' : 'Duty'} für ${firstname} ${lastname} gesetzt (Offline).`);
       }
     }
@@ -176,11 +197,16 @@ export function registerRightsCommands(): void {
       const who = target === c ? 'Du bist' : `${target.firstname} ${target.lastname} ist`;
       return notify(p, 'red', title, `${who} ${suspensionPhrase(target.suspend!)} suspendiert – erst /unsuspend.`);
     }
-    target.duty = true;
-    target.specialduty = special;
-    await db().execute('UPDATE `characters` SET `duty` = 1, `specialduty` = ? WHERE `id` = ?', [special ? 1 : 0, target.characterId]);
-    if (target.player.exists) target.player.triggerEvent('switch_weapon_duty', true);
+    // Gesamtprüfung 13.12.2026: über den gemeinsamen Ablauf (Waffensatz sichern/wechseln, Leitstelle, Client-Events) –
+    // nur Flags setzen verdoppelte beim Speichern die Waffensätze
+    const dutyBefore = target.specialduty ? 'specialduty' : target.duty ? 'duty' : 'aus';
+    await applyDutyStatus(target, { duty: true, specialduty: special });
     const self = target === c;
+    logAdmin(p, title, `${p.accountName ?? ''} hat ${title} für ${target.firstname} ${target.lastname} gesetzt.`, false, {
+      targetAccount: target.accountId,
+      before: dutyBefore,
+      after: special ? 'specialduty' : 'duty',
+    });
     if (special) notify(p, 'green', title, self ? 'Du bist jetzt im Spezialdienst.' : `Spezialdienst für ${target.firstname} ${target.lastname} gesetzt.`);
     else notify(p, 'green', title, self ? 'Du bist jetzt im Dienst.' : `Duty für ${target.firstname} ${target.lastname} gesetzt.`);
   };
@@ -212,13 +238,20 @@ export function registerRightsCommands(): void {
       // mit Protokoll (Bestand SetFraction leerte sie ebenfalls)
       await releaseServiceIdentity({ characterId: t.characterId, fractionId: t.fractionId }, actorOf(c), 'sf');
     }
+    const sfBefore = `Fraktion ${t.fractionId}, Rang ${t.fracRank}`;
     t.fracRank = rank;
     t.fractionId = fid;
     // 13.12.2026: Suspendierte bleiben außer Dienst (Dienstsperre gilt auch für /sf)
-    t.duty = !isSuspended(t);
-    if (!t.duty) notify(p, 'yellow', 'Hinweis', `${t.firstname} ${t.lastname} ist suspendiert und wird nicht in den Dienst gesetzt.`);
-    t.specialduty = false;
+    const onDuty = !isSuspended(t);
+    if (!onDuty) notify(p, 'yellow', 'Hinweis', `${t.firstname} ${t.lastname} ist suspendiert und wird nicht in den Dienst gesetzt.`);
+    // Gesamtprüfung 13.12.2026: Dienst über den gemeinsamen Ablauf (Waffensätze), weiterhin nur im Speicher wie im Bestand
+    await applyDutyStatus(t, { duty: onDuty, specialduty: false }, { persist: false });
     t.player.triggerEvent('player_setFraction', fid, rank);
+    logAdmin(p, 'SetFraction', `${p.accountName ?? ''} hat ${t.firstname} ${t.lastname} auf Fraktion ${fid}, Rang ${rank} gesetzt.`, true, {
+      targetAccount: t.accountId,
+      before: sfBefore,
+      after: `Fraktion ${fid}, Rang ${rank}`,
+    });
   });
 
   // /unsuspend (AdminLevel 6+)
@@ -238,6 +271,8 @@ export function registerRightsCommands(): void {
     }
     const t = await loadSuspensionTarget(characterId);
     if (!t) return notify(p, 'red', 'Fehler', 'Charakter nicht gefunden.');
+    // Gesamtprüfung 13.12.2026: ohne aktive Suspendierung nichts protokollieren/mailen (wie liftOfficer)
+    if (!isSuspended({ suspend: t.suspend })) return notify(p, 'red', 'Suspendierung', `${firstname} ${lastname} ist nicht suspendiert.`);
     const admin = { characterId: c.characterId, accountId: p.accountId ?? -1, name: p.accountName ?? `${c.firstname} ${c.lastname}` };
     await liftSuspension(t, '', admin, 'admin');
     logAdmin(p, 'Suspendierung', `${admin.name} hat die Suspendierung von ${t.name} aufgehoben.`, false, { before: t.suspend ? toDbDateTime(t.suspend) : null, after: null });

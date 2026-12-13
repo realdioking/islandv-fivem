@@ -76,6 +76,11 @@ export async function bindDiscord(q: Queryable, accountId: number, discordId: st
 
 /** Ersatz für insertSocialClub/insertSocialClubID: Account beim ersten FiveM-Login an die Rockstar-Lizenz binden. */
 export async function bindLicense(q: Queryable, accountId: number, license: string): Promise<boolean> {
+  // Gesamtprüfung 13.12.2026: fivem_license ist in der DB nicht eindeutig – ein zweiter Account konnte dieselbe Lizenz
+  // binden (findAccountByLicense lieferte dann einen beliebigen, Account A war praktisch gesperrt). Wie bei bindDiscord
+  // vorher prüfen, ob ein anderer Account die Lizenz trägt.
+  const used = await q.query<{ id: number }>('SELECT `id` FROM `account` WHERE `fivem_license` = ? AND `id` <> ? LIMIT 1', [license, accountId]);
+  if (used.length) return false;
   const r = await q.execute('UPDATE `account` SET `fivem_license` = ?, `fivem_linked_at` = NOW() WHERE `id` = ? AND `fivem_license` IS NULL', [license, accountId]);
   return r.affectedRows === 1;
 }

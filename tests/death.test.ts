@@ -316,4 +316,48 @@ describe('Medics', () => {
     expect(to(1, 'player_setDeath').at(-1)!.args).toEqual([false]);
     expect(sql('UPDATE `fraction` SET `money`')[0]!.params).toEqual([300, 1]);
   });
+
+  it('Gesamtprüfung 13.12.2026: kein Selbst-Behandeln (Live), kein toter/gefesselter Medic, keine andere Dimension', async () => {
+    b.fractionId = 1;
+    b.inv.addItem(7, 1);
+    coords.set('1', [301, -580, 43]);
+    coords.set('2', [302, -580, 43]);
+    // toter Medic an sich selbst
+    await die(b);
+    await D.revive(b, b);
+    expect(b.dead).toBe(true);
+    // toter Medic an anderem Toten
+    await die(a);
+    await D.revive(b, a);
+    expect(a.dead).toBe(true);
+    b.dead = false;
+    b.cuffed = true;
+    await D.revive(b, a);
+    expect(a.dead).toBe(true);
+    b.cuffed = false;
+    bucket.set('2', 7); // Medic in einer anderen Dimension (z. B. Hausinterior)
+    await D.revive(b, a);
+    D.stabilize(b, a);
+    expect(b.itemUse).toBe(false);
+    expect(a.dead).toBe(true);
+    bucket.delete('2');
+    expect(sql('UPDATE `fraction` SET `money`')).toHaveLength(0);
+    await D.revive(b, a);
+    expect(a.dead).toBe(false);
+  });
+
+  it('Gesamtprüfung 13.12.2026: Testserver-Selbstziel bleibt möglich (auch als Toter)', async () => {
+    const orig = g.GetConvar;
+    g.GetConvar = (n: string, fb: string) => (n === 'islandv_testserver' ? 'true' : fb);
+    try {
+      b.fractionId = 1;
+      b.inv.addItem(7, 1);
+      coords.set('2', [302, -580, 43]);
+      await die(b);
+      await D.revive(b, b);
+      expect(b.dead).toBe(false);
+    } finally {
+      g.GetConvar = orig;
+    }
+  });
 });

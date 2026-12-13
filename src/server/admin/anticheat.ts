@@ -1,5 +1,5 @@
 import { arg } from '../../shared/validation';
-import { detect } from '../anticheat/strikes';
+import { admitClientReport, detect } from '../anticheat/strikes';
 import { anticheatLog } from '../anticheat/report';
 import { characterOf, type Character } from '../character/character';
 import { onClient } from '../core/events';
@@ -20,24 +20,34 @@ const R = defineRights('Anti-Cheat', {
 const FLYHACK = 'flyhack/teleport';
 const UNALLOWED_WEAPON = 'unallowed weapon';
 
-export async function anticheatReport(p: IvPlayer, c: Character, reason: string): Promise<void> {
+export async function anticheatReport(p: IvPlayer, c: Character, reason: string, now = Date.now()): Promise<void> {
   if (c.newLogin) return;
   const r = reason.toLowerCase();
+  // Gesamtprüfung 13.12.2026: Meldungen je Account und Art höchstens alle 30 s verarbeiten (fälschbarer Client konnte
+  // 20/s Erkennungen, Team-Meldungen und Sanktionen auslösen); verworfene werden beim nächsten Eintrag mitgezählt
+  const extra = (n: number) => (n > 0 ? ` (+${n} gedrosselte Meldungen)` : '');
   if (r === FLYHACK) {
     // Bestand: ausgenommen an Ausgängen, im Fahrzeug und im Gangwar
     if (c.exitPoint || GetVehiclePedIsIn(p.ped, false) !== 0 || c.fracFight) return;
-    await detect(c, 'client', 'soft', 'Client meldet Flyhack/Teleport');
+    const n = admitClientReport(c.accountId, 'flyhack', now);
+    if (n === null) return;
+    await detect(c, 'client', 'soft', `Client meldet Flyhack/Teleport${extra(n)}`, now);
     return;
   }
   if (r === UNALLOWED_WEAPON) {
     // Bestand: Team ab Level 5 ausgenommen; Paintball vergibt die Waffen selbst (EVT-01 P-02)
     if (can(p, R.weaponExempt) || c.inPaintball) return;
+    // Waffenentzug bleibt bei jeder Meldung (Schutzmaßnahme, kein DB-/Team-Aufwand)
     RemoveAllPedWeapons(p.ped, true);
     c.weapons.selectUnarmed();
-    await detect(c, 'weapon', 'hard', 'Client meldet Schuss mit verbotener Waffe');
+    const n = admitClientReport(c.accountId, 'weapon', now);
+    if (n === null) return;
+    await detect(c, 'weapon', 'hard', `Client meldet Schuss mit verbotener Waffe${extra(n)}`, now);
     return;
   }
-  await detect(c, 'client', 'soft', `Client-Meldung: ${reason}`);
+  const n = admitClientReport(c.accountId, 'other', now);
+  if (n === null) return;
+  await detect(c, 'client', 'soft', `Client-Meldung: ${reason}${extra(n)}`, now);
 }
 
 export function afkKick(p: IvPlayer, c: Character): void {

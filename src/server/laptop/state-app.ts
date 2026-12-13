@@ -20,7 +20,7 @@ import { registerLaptopInvites, sendFractionInvite } from './invites';
 import { searchVehicle } from './kennzeichen';
 import { offlineMember, onlineMember, prisonList, toggleUnitMember } from './lspd';
 import { canManageUnitMembers } from '../fraction/special-unit';
-import { changeMemberRank, notMember } from './staff';
+import { changeMemberRank, denyManage, notMember } from './staff';
 import * as rundmeldung from './rundmeldung';
 import { dbNum as n, dbBool as bool } from '../core/db-values';
 
@@ -205,6 +205,7 @@ export function createStateApp(cfg: StateAppConfig) {
 
   async function addMember(p: IvPlayer, c: Character, playerName: string): Promise<void> {
     if (c.fractionId !== F || c.fracRank < LEAD_RANK) return; // Nur Leitung
+    if (denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
     const wanted = playerName.toLowerCase();
     const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
     if (!t) return;
@@ -228,6 +229,7 @@ export function createStateApp(cfg: StateAppConfig) {
 
   async function kick(p: IvPlayer, c: Character, accountId: number): Promise<void> {
     if (c.fractionId !== F || c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
+    if (denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
     const t = onlineMember(accountId, F);
     if (t) {
       if (t.fractionId !== c.fractionId || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
@@ -260,6 +262,8 @@ export function createStateApp(cfg: StateAppConfig) {
         await releaseServiceIdentity({ characterId: t.characterId, fractionId: F }, actorOf(c), 'leave', tx);
         await tx.execute(`${RESET_SQL} WHERE \`id\` = ?`, [t.characterId]);
       });
+      // Gesamtprüfung 13.12.2026: Liste auch nach dem Kick eines Online-Mitglieds neu senden (vorher nur offline)
+      await manageActive(p, c);
       return;
     }
     const r = await offlineByAccount(accountId, '`id`, `firstname`, `lastname`, `fractionID`, `fracRank`, `frakInvite`');
@@ -283,6 +287,8 @@ export function createStateApp(cfg: StateAppConfig) {
     if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
     // Audit 12.12.2026: gemeinsame Rangänderung (staff.ts) – offline jetzt ebenfalls nicht unter Rang 1
     await changeMemberRank(p, c, F, accountId, up ? 1 : -1);
+    // Gesamtprüfung 13.12.2026: Liste neu senden – die App zählt den Rang nicht mehr lokal
+    await manageActive(p, c);
   }
 
   /** 13.12.2026: gemeinsamer Weg mit LSPD/FIB (laptop/lspd.ts toggleUnitMember, fraction/special-unit.ts) – Leitung,
@@ -302,6 +308,7 @@ export function createStateApp(cfg: StateAppConfig) {
   async function fmedic(p: IvPlayer, c: Character, accountId: number): Promise<void> {
     if (c.fractionId !== F) return;
     const allowed = c.fracRank >= FMEDIC_RANK;
+    if (allowed && denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
     // Cap gilt nur für Ausführende unter Rang 10 (capExemptRank) – bei Mindestrang 11 also faktisch nie, wie im LSPD
     const capReached = async () => !capExemptRank(c) && (await isFmedicCapReached(F, accountId));
     const t = onlineMember(accountId, F);

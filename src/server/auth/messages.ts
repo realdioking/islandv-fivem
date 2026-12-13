@@ -14,6 +14,8 @@ export const AUTH_TEXT = {
   discordUnavailable: 'Discord-Prüfung gerade nicht möglich, bitte später erneut versuchen.',
   creationDisabled: 'Die Account-Erstellung ist gerade nicht möglich (Discord-Prüfung nicht eingerichtet). Bitte wende dich an den Support.',
   licenseTaken: 'Für deine Rockstar-Lizenz gibt es bereits einen Account. Bitte verbinde dich erneut.',
+  /** Gesamtprüfung 13.12.2026: unerwarteter Serverfehler während der Anmeldung (statt Hängen bis zur Frist) */
+  loginError: 'Bei der Anmeldung ist ein Serverfehler aufgetreten. Bitte verbinde dich erneut – besteht das Problem weiter, wende dich an den Support.',
   nameExhausted: 'Für deinen Discord-Namen wurde kein freier Accountname gefunden. Bitte wende dich an den Support.',
 } as const;
 

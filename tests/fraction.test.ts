@@ -246,6 +246,69 @@ describe('Ausrüstung', () => {
   });
 });
 
+describe('Gesamtprüfung 13.12.2026', () => {
+  it('Leitstellen-Freigabe nennt die tatsächlich gehaltene Leitstelle (Fraktion bzw. 999)', async () => {
+    a.duty = true;
+    a.gtf = true;
+    a.isLeitstelle = true;
+    await pressE(1);
+    await call('nativeUI_changespecialDuty', 1);
+    expect(a.specialduty).toBe(true);
+    expect(notes(1)).toContain('Die Leitstelle (911) wurde freigegeben.');
+    expect(notes(1)).toContain('Du hast die Fraktions-Leitstelle automatisch abgelegt.');
+    emitted.length = 0;
+    a.isLeitstelle = true; // Spezial-Leitstelle übernommen
+    await pressE(1);
+    await call('nativeUI_changespecialDuty', 1);
+    expect(a.specialduty).toBe(false);
+    expect(notes(1)).toContain('Die Leitstelle (999) wurde freigegeben.');
+    expect(notes(1)).toContain('Du hast die Spezialdienst-Leitstelle automatisch abgelegt.');
+    emitted.length = 0;
+    a.specialduty = true;
+    a.isLeitstelle = true;
+    await F.endDutyStatus(a, { specialduty: true });
+    expect(notes(1)).toContain('Die Leitstelle (999) wurde freigegeben.');
+  });
+
+  it('applyDutyStatus (/dienst, /specialdienst, /sf): Waffensätze werden gesichert und gewechselt, nicht verdoppelt', async () => {
+    a.weapons.sets.normal.clear();
+    a.weapons.sets.duty.clear();
+    a.weapons.sets.specialDuty.clear();
+    a.weapons.active = new Map([['weapon_pistol', { ammo: 12 } as never]]);
+    await F.applyDutyStatus(a, { duty: true, specialduty: false });
+    expect(a.duty).toBe(true);
+    expect([...a.weapons.sets.normal.keys()]).toEqual(['weapon_pistol']);
+    expect(a.weapons.active.size).toBe(0);
+    expect(to(1, 'switch_weapon_duty').at(-1)!.args).toEqual([true]);
+    expect(executed.some((e) => e.sql.startsWith('UPDATE `characters` SET `duty` = ?, `specialduty` = ?') && e.params[0] === 1)).toBe(true);
+    a.isLeitstelle = true;
+    await F.applyDutyStatus(a, { duty: true, specialduty: true });
+    expect(a.specialduty).toBe(true);
+    expect(a.isLeitstelle).toBe(false); // Fraktions-Leitstelle abgegeben
+    expect(notes(1)).toContain('Die Leitstelle (911) wurde freigegeben.');
+    expect(to(1, 'switch_weapon_specialduty').at(-1)!.args).toEqual([true]);
+    executed.length = 0;
+    await F.applyDutyStatus(a, { duty: false, specialduty: false }, { persist: false });
+    expect([a.duty, a.specialduty]).toEqual([false, false]);
+    expect([...a.weapons.active.keys()]).toEqual(['weapon_pistol']);
+    expect(executed).toHaveLength(0);
+    a.weapons.sets.normal.clear();
+    a.weapons.active = new Map();
+  });
+
+  it('Lagerausbau kann nicht doppelt gleichzeitig ausgelöst werden', async () => {
+    const { fractionStorage } = await import('../src/server/fraction/storage');
+    const bag = await fractionStorage(12);
+    bag.load(29, 5000);
+    bag.load(222, 5000);
+    bag.load(224, 5000);
+    const before = F.fractionById(12)!.storageSize;
+    await Promise.all([F.upgradeStorage(g2.player, g2), F.upgradeStorage(g2.player, g2)]);
+    expect(F.fractionById(12)!.storageSize).toBe(before + 100);
+    expect(notes(2)).toContain('Der Lagerausbau wird bereits durchgeführt.');
+  });
+});
+
 describe('Fraktionsbank', () => {
   it('SEC-59: nur am Bankpunkt, keine negativen Beträge, Rang 10 zum Abheben', async () => {
     a.moneyHand = 500;

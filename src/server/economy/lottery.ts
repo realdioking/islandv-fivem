@@ -331,11 +331,31 @@ export async function loadLottery(q: Queryable = db()): Promise<void> {
   log.info(`Staatslotterie: Ziehung #${open.id} am ${when(open.scheduledAt)}, Jackpot ${dollars(open.jackpot)}, ${open.ticketsSold} Lose`);
 }
 
+/**
+ * Gesamtprüfung 13.12.2026: `draw_key` ist eindeutig (V048). Belegt schon eine andere Ziehung den Termin (z. B. Reste aus
+ * dem Schnellmodus, eine zweite offene Zeile oder die doppelte Stunde bei der Zeitumstellung), rollte die Ziehung samt
+ * Folgetermin zurück und der 30-s-Takt versuchte es endlos erneut. Jetzt: ab `start` den nächsten freien Termin im
+ * aktuellen Rhythmus nehmen (`ownId` = eigene Zeile zählt nicht als belegt).
+ */
+async function freeDrawTime(q: Queryable, start: Date, ownId: number): Promise<Date> {
+  let at = start;
+  for (let i = 0; i < 100; i++) {
+    const [row] = await q.query<{ id: unknown }>('SELECT `id` FROM `lottery_draws` WHERE `draw_key` = ? LIMIT 1', [drawKey(at)]);
+    if (!row || Number(row.id) === ownId) return at;
+    log.warn(`Staatslotterie: Termin ${drawKey(at)} ist bereits von Ziehung #${Number(row.id)} belegt – nächster Termin wird verwendet`);
+    at = nextDrawTime(at);
+  }
+  throw new Error(`Staatslotterie: kein freier Ziehungstermin ab ${drawKey(start)} gefunden`);
+}
+
 /** Termin der laufenden Ziehung verschieben (Einstellungsänderung, Schnellmodus) */
-export async function reschedule(target: Date, q: Queryable = db()): Promise<boolean> {
+export async function reschedule(wanted: Date, q: Queryable = db()): Promise<boolean> {
   const d = open;
-  if (!d || drawing || d.scheduledAt.getTime() === target.getTime()) return false;
+  if (!d || drawing || d.scheduledAt.getTime() === wanted.getTime()) return false;
+  let target = wanted;
   try {
+    target = await freeDrawTime(q, wanted, d.id); // Gesamtprüfung 13.12.2026: belegten Termin überspringen
+    if (d.scheduledAt.getTime() === target.getTime()) return false;
     const res = await q.execute("UPDATE `lottery_draws` SET `scheduled_at` = ?, `draw_key` = ? WHERE `id` = ? AND `status` = 'open'", [toDbDateTime(target), drawKey(target), d.id]);
     if (res.affectedRows === 0) return false;
   } catch (e) {
@@ -538,7 +558,7 @@ export async function runDueDraw(now = new Date()): Promise<DrawOutcome | null> 
   drawing = true;
   try {
     const chance = S_CHANCE.get();
-    const next = nextDrawTime(new Date(Math.max(now.getTime(), d.scheduledAt.getTime())));
+    let next = nextDrawTime(new Date(Math.max(now.getTime(), d.scheduledAt.getTime())));
     let onlineBefore: Character | undefined;
     let newTotal = 0;
     const outcome = await db().transaction(async (tx): Promise<DrawOutcome | null> => {
@@ -571,6 +591,8 @@ export async function runDueDraw(now = new Date()): Promise<DrawOutcome | null> 
         }
       }
       const carried = winner ? jackpot - payout : jackpot;
+      // Gesamtprüfung 13.12.2026: Folgetermin nicht auf einen schon belegten draw_key legen (Endlos-Rollback)
+      next = await freeDrawTime(tx, next, d.id);
       await tx.execute(
         // winner_notified (V061): 0 = Gewinner muss noch persönlich benachrichtigt werden (online sofort, sonst beim Einloggen)
         "UPDATE `lottery_draws` SET `status` = 'drawn', `drawn_at` = NOW(), `tickets_sold` = ?, `winner_character_id` = ?, `winner_ticket_id` = ?, `payout` = ?, `carried_over` = ?, `winner_notified` = ? WHERE `id` = ?",

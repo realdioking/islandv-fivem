@@ -102,8 +102,11 @@ export async function ticketPaid(c: Character, fines: readonly OpenFine[], pay: 
     await db().execute('DELETE FROM `character_crime` WHERE `id` = ? AND `character_id` = ?', [f.id, c.characterId]);
   }
   notify(c.player, 'green', 'Information', 'Du hast deine Tickets bezahlt!');
-  c.player.triggerEvent('mouse_enable');
+  // Gesamtprüfung 13.12.2026: kein mouse_enable mehr – das Zahlungsfenster ist hier schon zu (PaymentSelection gibt die
+  // Maus selbst frei); mouse_enable schaltete Maus/NUI-Fokus ohne offenes Fenster wieder an und blockierte den Spieler.
+  // Im Original hatte mouse_enable keinen Empfänger. Jetzt: evtl. offenes Fenster schließen und Maus sicher freigeben.
   c.player.triggerEvent('window_close');
+  c.player.triggerEvent('mouse_set', false);
 }
 
 /* ---------- Krankenkasse ---------- */

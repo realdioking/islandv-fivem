@@ -57,6 +57,8 @@ Object.assign(g, {
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let interactionRows: Row[] = [];
+/** Gesamtprüfung 13.12.2026: UPDATE shop_item scheitern lassen */
+let failShopItem = false;
 const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> } = {
   async query<T extends Row = Row>(sql: string): Promise<T[]> {
     if (sql.includes('FROM `business`')) return [{ id: 7, name: 'Musterfirma', money: 0, ownHouse: 0 }] as unknown as T[];
@@ -64,6 +66,7 @@ const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): P
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
+    if (failShopItem && sql.includes('UPDATE `shop_item`')) throw new Error('DB weg');
     return { affectedRows: 1, insertId: 1 };
   },
   async transaction(fn) {
@@ -189,6 +192,29 @@ describe('Läden', () => {
     // BUG-144: Fenster zeigt den Namen des besitzenden Unternehmens
     await S.openShop(a.player);
     expect(JSON.parse(String(to(1, 'window_show').filter((e) => e.args[0] === 'Shop').at(-1)!.args[1])).shopName).toContain(' - Musterfirma');
+  });
+  it('Gesamtprüfung 13.12.2026: Bezahlen erst nach dem Weggehen → Erstattung, keine Ware', async () => {
+    a.inv.items.clear();
+    S.buy(a, 5, JSON.stringify([{ id: 20, amount: 1 }]));
+    coords.set('1', [200, 0, 30]);
+    await call('paymentSelection_trigger', 1, 'cash', lastPayment().transactionId);
+    expect(a.moneyHand).toBe(2000);
+    expect(a.inv.getItemAmount(20)).toBe(0);
+    expect(notes(1).map((n) => n.text)).toContain('Du bist nicht mehr am Laden!');
+  });
+  it('Gesamtprüfung 13.12.2026: DB-Fehler beim Lagerbestand → Ware bleibt, keine Erstattung (kein Dupe)', async () => {
+    S.setShops([mkShop({ ownerBusinessId: 7, owningFrac: 0 })]);
+    a.inv.items.clear();
+    S.buy(a, 5, JSON.stringify([{ id: 20, amount: 2 }]));
+    failShopItem = true;
+    try {
+      await call('paymentSelection_trigger', 1, 'cash', lastPayment().transactionId);
+    } finally {
+      failShopItem = false;
+    }
+    expect(a.inv.getItemAmount(20)).toBe(2);
+    expect(a.moneyHand).toBe(2000 - 10);
+    expect(S.shopById(5)!.items.get(20)!.storage).toBe(1);
   });
   it('Taschen schließen sich aus; Laden 37 hat Öffnungszeiten (BUG-46)', () => {
     S.buy(a, 5, JSON.stringify([{ id: 23, amount: 1 }, { id: 24, amount: 1 }]));

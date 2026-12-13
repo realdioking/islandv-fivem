@@ -493,6 +493,32 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Lotto: Rathaus ohne „Staatslotterie“, Handy-App ohne Kauf-Button mit Verkaufshinweis; Erinnerungen nennen den Stand
 - [ ] /settings: Kategorienliste scrollt, nichts ragt aus dem Fenster
 
+## 23. Gesamtprüfung (13.12.2026)
+
+- [ ] FIB Gesucht: kein Orten-Knopf und keine HE-Angabe je Zeile; Zeilenklick öffnet die Akte; Ortungsfeld oben funktioniert
+- [ ] Gefängnis: Häftling einsperren → bleibt die volle Haftzeit in der Zelle
+- [ ] Zwei Fraktionseinladungen offen, beide schnell annehmen → nur in einer Fraktion
+- [ ] Leitung im Dienst kündigt/befördert per Laptop; außer Dienst bzw. suspendiert erneut → Meldung, keine Änderung; Liste und Verwalten-Dialog zeigen sofort den Serverstand
+- [ ] Einsatz: Streifenmitglied im Spezialdienst (Codename) bekommt bei „Anforderung“ Wegpunkt und Text
+- [ ] FIB Rang 9 sieht in LSPD/LSMC/DMV/GOV/ARMY keinen Übersicht-Reiter, Rang 10 schon; FIB außer Dienst bekommt keine Streifen-Updates
+- [ ] Suspendierung aufheben bzw. `/unsuspend` bei nicht Suspendierten → Meldung „nicht suspendiert“, keine Mail
+- [ ] `/dienst Vorname Nachname` auf Spieler mit Zivilwaffen, danach Dienst beenden → Zivilwaffen unverändert, nicht doppelt; log_admin-Eintrag vorhanden (ebenso `/settv`, `/setfs`, `/remfs`, `/sf`)
+- [ ] Leitstelle halten, Spezialdienst beenden → Meldung nennt „(999)“; mit Fraktions-Leitstelle in den Spezialdienst → Fraktionsnummer
+- [ ] Linux-Server: nach dem Start-Backup liegt eine `.sql.gz` (ohne `.sql`) in `~/fivem/backups`, keine „Access to this API has been restricted“-Fehler; ältere Sicherungen werden aufgeräumt
+- [ ] `/event halloween`: E am Export-Händler, Lotto-Stand, Rathaus funktioniert; an der Lagerhalle öffnet sich nichts
+- [ ] Haus mit Auto in der Hausgarage über den Makler verkaufen → Verkäufer bekommt Meldung und findet das Auto in der nächsten öffentlichen Garage; Käufer kann es nicht ausparken; Mitbewohner mit Hausschlüssel kann Autos des Haushalts weiter ausparken
+- [ ] Hausgarage mit Limit 1: eigenes Auto aus- und wieder einparken → kein „Garage voll“
+- [ ] Shop: Einkauf wählen, weggehen, dann bezahlen → „Du bist nicht mehr am Laden!“, Geld zurück
+- [ ] Staatslotterie im Schnellmodus über mehrere Ziehungen → keine Fehler im Log, Folgeziehung angelegt
+- [ ] Handschuhfach-Tragkraft in /settings auf 5 kg → Anzeige „/5kg“, Verschieben erlaubt 5 kg
+- [ ] NPC-Auto unverschlossen, Kurzschließen abbrechen, abschleppen lassen → normale Gebühr
+- [ ] Munition benutzen und währenddessen Waffe einpacken → Meldung, Packungen bleiben; Rucksack auf den Rucksack-Platz ziehen → abgelehnt
+- [ ] Paintball beenden bzw. in der Arena ausloggen, neu einloggen → Paintball-Eingang
+- [ ] Toter Medic am OP-Platz (Live-Server) → keine Behandlung; Fesseln/Durchsuchen zwischen zwei Häusern mit gleichem Interior → nicht möglich
+- [ ] Tickets am Polizeischalter bezahlen → Maus aus, Bewegung möglich; vom Server geschlossenes Fenster (Rauswurf aus Fahrzeug bei offener Tankstelle) → Maus frei; F6 einmal → Maus sofort weg
+- [ ] Login: bei DB-/Discord-Störung „Neuen Account erstellen“ → spätestens nach 30 s Knöpfe frei bzw. Trennung mit Meldung
+- [ ] Testcheckliste mit zwei Spielern: Änderungen kommen live; wer das Fenster geschlossen hat, bekommt keine mehr
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

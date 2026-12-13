@@ -135,6 +135,7 @@ describe('Beitritt mit Mitglieder-Cap', () => {
     a = await mk(2, 'Alpha');
     b = await mk(3, 'Beta');
     lead = await mk(4, 'Medic');
+    lead.duty = true; // Gesamtprüfung 13.12.2026: Einladen nur im Dienst
   });
   beforeEach(() => {
     emitted.length = 0;

@@ -159,6 +159,17 @@ describe('Geldautomat', () => {
     expect(a.moneyBank).toBe(700);
     expect(notes(1).at(-1)!.text).toContain('nicht gefunden');
   });
+  it('Gesamtprüfung 13.12.2026: Empfänger im Ausloggfenster (online = false) oder noch nicht geladen → keine Gutschrift', async () => {
+    const before = [a.moneyBank, b.moneyBank];
+    b.online = false;
+    await call('atm_transfer', 1, 'IV-2', 100);
+    b.online = true;
+    b.loaded = false;
+    await call('atm_transfer', 1, 'IV-2', 100);
+    b.loaded = true;
+    expect([a.moneyBank, b.moneyBank]).toEqual(before);
+    expect(notes(1).at(-1)!.text).toContain('nicht erreichbar');
+  });
   it('SEC-38: Eingaben nur am Automaten', async () => {
     await call('atm_withdraw', 2, 100);
     expect(b.moneyBank).toBe(1000);

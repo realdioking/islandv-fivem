@@ -606,7 +606,8 @@ export async function forfeitHouse(l: Loan, now = nowFn()): Promise<void> {
     notify(owner.player, 'red', 'Hypothek', msg, 45);
     phoneNotice(owner, msg);
   }
-  await resetHouseOccupancy(h, undefined, true).catch((e) => log.error(`Haus ${h.id}: Aufräumen bei Verstaatlichung fehlgeschlagen`, e));
+  // Gesamtprüfung 13.12.2026: neuer Eigentümer 0 (Staat) → alle Fahrzeuge der Hausgarage in eine öffentliche Garage
+  await resetHouseOccupancy(h, undefined, true, 0).catch((e) => log.error(`Haus ${h.id}: Aufräumen bei Verstaatlichung fehlgeschlagen`, e));
 }
 
 /** Minütlich: Pfändungen nachholen, Erinnerungen/Opt-in-Auslösen für Online-Besitzer, abgelaufene Hypotheken */

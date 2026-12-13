@@ -22,10 +22,12 @@ import {
   targetError,
 } from '../fraction/suspension';
 import { registerFibSuspension } from './fib-suspension';
+import { denyManage } from './staff';
 import { medicCalls } from '../death/medic-calls';
 import { onServiceCallsChanged, serviceCalls, serviceCallsChanged } from '../phone/service';
 import { arg } from '../../shared/validation';
 import { parseDbDate } from '../../shared/datetime';
+import { isSuspended } from '../../shared/suspension';
 import * as akte from './akte';
 import { registerLaptopInvites } from './invites';
 import { wantedList, type WantedData } from './wanted';
@@ -173,7 +175,8 @@ export type { WantedData } from './wanted';
  * Einstellungen (wanted.minOpenJailUnits / wanted.minOpenFine), aktive Haftbefehle immer – siehe laptop/wanted.ts.
  */
 export async function mostWanted(c: Character): Promise<WantedData[]> {
-  if (c.fractionId !== FIB) return [];
+  // Gesamtprüfung 13.12.2026: nur im Dienst – wie die Ortung (mayLocate) und die App selbst (laptop/core.ts)
+  if (c.fractionId !== FIB || !c.duty) return [];
   return wantedList();
 }
 
@@ -193,7 +196,10 @@ export function locatePlayer(p: IvPlayer, c: Character, playerName: string): voi
   locateTarget(p, [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted));
 }
 
-/** laptop_fib_locateCharacter (13.12.2026): Knopf „Orten“ je Zeile der Gesucht-Liste – Ziel per Charakter-ID, nur online */
+/**
+ * laptop_fib_locateCharacter (13.12.2026): Ortung per Charakter-ID, nur online. Betreiberwunsch 13.12.2026: der Knopf
+ * „Orten“ je Zeile der Gesucht-Liste ist entfernt – die UI ruft das Event nicht mehr auf; Schnittstelle bleibt bestehen.
+ */
 export function locateCharacter(p: IvPlayer, c: Character, characterId: number): void {
   if (!mayLocate(c)) return;
   locateTarget(p, onlineByCharacterId(characterId));
@@ -226,6 +232,7 @@ export async function sendFibManage(p: IvPlayer, c: Character): Promise<void> {
 /** laptop_fib_civilduty: Zivildienst umschalten (FIB-Leitung, Ziel im FIB) */
 export async function toggleCivilduty(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (c.fractionId !== FIB || c.fracRank < LEAD_RANK) return;
+  if (denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
   const t = characters.get(accountId);
   if (t && t.fractionId === FIB) {
     t.civilduty = !t.civilduty;
@@ -298,8 +305,11 @@ export function parseSuspendDate(s: string): Date | null {
  * Protokoll log_suspension, Hinweis an die Leitung der Zielfraktion, Zivildienst endet mit.
  */
 export async function setSuspend(p: IvPlayer, c: Character, characterId: number, value: string, refreshFractionId: number, rawReason = ''): Promise<void> {
-  const rightErr = suspendRightError(c, isAllowedSelfSuspension(c, characterId));
+  const selfTest = isAllowedSelfSuspension(c, characterId);
+  const rightErr = suspendRightError(c, selfTest);
   if (rightErr) return notify(p, 'red', 'Berechtigung', rightErr);
+  // Gesamtprüfung 13.12.2026: Suspendieren/Aufheben nur im Dienst (wie alle Verwaltungsaktionen, staff.ts manageBlockError)
+  if (denyManage(p, c, selfTest)) return;
   if (characterId === c.characterId && !allowSelfTarget()) return notify(p, 'red', 'Suspendierung', SUSPEND_MSG.self);
 
   const t = await loadSuspensionTarget(characterId);
@@ -311,6 +321,13 @@ export async function setSuspend(p: IvPlayer, c: Character, characterId: number,
   if (reason === null) return notify(p, 'red', 'Suspendierung', SUSPEND_MSG.reason);
 
   if (lifting) {
+    // Gesamtprüfung 13.12.2026: ohne aktive Suspendierung nichts aufheben – sonst entstanden ein log_suspension-Eintrag
+    // und Mails an die Leitung, obwohl sich nichts änderte (wie liftOfficer in laptop/fib-suspension.ts)
+    if (!isSuspended(t)) {
+      notify(p, 'red', 'Suspendierung', SUSPEND_MSG.notSuspended);
+      if (refreshFractionId === FIB) await sendFibManage(p, c);
+      return;
+    }
     await liftSuspension(t, reason, actorOf(c), 'app');
     notify(p, 'green', 'Suspendierung', 'Suspendierung wurde aufgehoben.');
     if (refreshFractionId === FIB) await sendFibManage(p, c);
@@ -369,8 +386,23 @@ export function registerLaptopFib(): void {
   onClient('laptop_fib_fibmanageActive', [], withChar(sendFibManage));
   onClient('laptop_fib_addMember', [name] as const, withChar((p, c, n) => addMember(p, c, n, FIB)));
   onClient('laptop_fib_kick', [ID] as const, withChar((p, c, a) => kick(p, c, a, FIB_CONFIG, refresh(p, c))));
-  onClient('laptop_fib_downrank', [ID] as const, withChar((p, c, a) => downrank(p, c, a, FIB_CONFIG)));
-  onClient('laptop_fib_uprank', [ID] as const, withChar((p, c, a) => uprank(p, c, a, FIB_CONFIG)));
+  // Gesamtprüfung 13.12.2026: nach Rangänderung die Liste neu senden – die App zählt den Rang nicht mehr lokal
+  onClient(
+    'laptop_fib_downrank',
+    [ID] as const,
+    withChar(async (p, c, a) => {
+      await downrank(p, c, a, FIB_CONFIG);
+      await sendFibManage(p, c);
+    }),
+  );
+  onClient(
+    'laptop_fib_uprank',
+    [ID] as const,
+    withChar(async (p, c, a) => {
+      await uprank(p, c, a, FIB_CONFIG);
+      await sendFibManage(p, c);
+    }),
+  );
   onClient('laptop_fib_gtf', [ID] as const, withChar((p, c, a) => toggleGtf(p, c, a, FIB_CONFIG)));
   onClient('laptop_fib_fmedic', [ID] as const, withChar((p, c, a) => toggleFmedic(p, c, a, FIB_CONFIG)));
   onClient('laptop_fib_civilduty', [ID] as const, withChar(toggleCivilduty));

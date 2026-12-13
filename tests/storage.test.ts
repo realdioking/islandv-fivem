@@ -164,6 +164,24 @@ describe('Fenster, Betreten, Tor', () => {
     await pressE(b.player, b);
     expect(JSON.parse(String(to(2, 'window_show').at(-1)!.args[1]))).toEqual({ storageID: 3, isOwner: false, storageLevel: 1, open: false, owner: 'Anna Test', price: 500000, tax: 350 });
   });
+  it('Gesamtprüfung 13.12.2026: Halloween sperrt nur am Lagertor, nicht alle späteren E-Handler', async () => {
+    const { world } = await import('../src/server/core/world');
+    const { onPressE } = await import('../src/server/keypress/press-e');
+    let later = 0;
+    onPressE('test_later_storage', () => { later++; return true; });
+    world.eventName = 'halloween';
+    try {
+      coords.set(2, [0, 0, 0]);
+      await pressE(b.player, b);
+      expect(later).toBe(1);
+      coords.set(2, [200, 201, 30]);
+      await pressE(b.player, b);
+      expect(later).toBe(1);
+      expect(to(2, 'window_show')).toHaveLength(0);
+    } finally {
+      world.eventName = '';
+    }
+  });
   it('SEC-51: Betreten nur am Tor und nur offen; Halle nach Stufe; E im Lager führt hinaus', async () => {
     const s = St.storageById(3)!;
     await call('storage_enter', 2, 3);

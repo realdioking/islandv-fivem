@@ -143,4 +143,22 @@ describe('Speichern (12.12.2026)', () => {
     await H.saveHeat(q as unknown as import('../src/server/core/db').Queryable);
     expect(calls.find((p) => p[0] === 'f:12')![1]).toBe(12.35);
   });
+  it('Gesamtprüfung 13.12.2026: Schreibfehler → Eintrag bleibt geändert und wird beim nächsten Speichern erneut geschrieben', async () => {
+    H.addHeat('f:12', 5, LAB, 0, () => 0.5);
+    let fail = true;
+    const calls: unknown[][] = [];
+    const q = {
+      query: async () => [],
+      execute: async (_sql: string, params: unknown[]) => {
+        if (fail) throw new Error('DB weg');
+        calls.push(params);
+        return { affectedRows: 1, insertId: 0 };
+      },
+    };
+    await H.saveHeat(q as unknown as import('../src/server/core/db').Queryable);
+    expect(calls).toHaveLength(0);
+    fail = false;
+    await H.saveHeat(q as unknown as import('../src/server/core/db').Queryable);
+    expect(calls.some((p) => p[0] === 'f:12')).toBe(true);
+  });
 });

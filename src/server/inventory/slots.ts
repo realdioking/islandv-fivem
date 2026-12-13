@@ -150,6 +150,12 @@ registerInventorySlot({
   name: 'Rucksack',
   accept({ p, c, itemId, weight }) {
     if (itemId === 67) return false;
+    // Gesamtprüfung 13.12.2026: kein Rucksack in den Rucksack – der Rucksack lag dann in sich selbst, das Rucksack-Inventar
+    // verschwand (Größe 0) und Rucksack samt Inhalt waren verloren
+    if (itemId in BACKPACKS) {
+      notify(p, 'red', 'Inventar', 'Ein Rucksack passt nicht in einen Rucksack!');
+      return false;
+    }
     if (c.inv.getBackPackSize() < 0.01) {
       notify(p, 'red', 'Inventar', 'Du hast kein Rucksack-Inventar!');
       return false;

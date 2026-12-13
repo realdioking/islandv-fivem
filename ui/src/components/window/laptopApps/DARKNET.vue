@@ -190,6 +190,13 @@
             },
             setMemberManageAction: function (data) {
                 this.darknetManage = JSON.parse(JSON.stringify(data))
+                // Gesamtprüfung 13.12.2026: offenen Verwalten-Dialog an die neue Liste binden (Rang/Status vom Server); ist das
+                // Mitglied nicht mehr in der Liste (z. B. gekündigt), Dialog schließen
+                if (this.selectedMemberForManage) {
+                    const fresh = (this.darknetManage.members || []).find((m) => m.accountID === this.selectedMemberForManage.accountID)
+                    if (fresh) this.selectedMemberForManage = fresh
+                    else this.closeManageModal()
+                }
             },
             kick(member) {
                 if (this.darknetManage.rank >= 10) {
@@ -201,7 +208,7 @@
             uprank(member) {
                 if (this.darknetManage.rank >= 10) {
                     if ((this.darknetManage.rank - member.rank) >= 2) {
-                        member.rank += 1
+                        // Gesamtprüfung 13.12.2026: Rang nicht mehr lokal ändern – der Server sendet die Liste nach der Rangänderung neu
                         mp.trigger('laptop_darknet_uprank', member.accountID)
                     }
                 }
@@ -211,7 +218,7 @@
                     if (this.darknetManage.rank > member.rank) {
                         // 12.12.2026: Server senkt nicht unter Rang 1 – lokal ebenso (vorher fälschlich Rang 0 angezeigt)
                         if (member.rank > 1) {
-                            member.rank -= 1
+                            // Gesamtprüfung 13.12.2026: Rang nicht mehr lokal ändern – der Server sendet die Liste nach der Rangänderung neu
                             mp.trigger('laptop_darknet_downrank', member.accountID)
                         }
                     }

@@ -34,6 +34,8 @@ Object.assign(g, {
 vi.mock('../src/server/core/timers', () => ({ every: () => undefined, after: () => undefined }));
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+/** Gesamtprüfung 13.12.2026: Eingriff während eines DB-Schreibzugriffs (simuliert den 1-s-prisonCheck in der await-Lücke) */
+let onExecute: ((sql: string) => void) | undefined;
 let crimes: Row[] = [];
 const fakeDb: Queryable = {
   async query<T extends Row = Row>(sql: string): Promise<T[]> {
@@ -53,6 +55,7 @@ const fakeDb: Queryable = {
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
+    onExecute?.(sql);
     return { affectedRows: 1, insertId: 1 };
   },
 };
@@ -167,6 +170,23 @@ describe('Einsperren (menu_ped_put_in_cell)', () => {
     ]);
     expect(to(3, 'iv:skin:component')).toHaveLength(6);
     expect(to(3, 'player_setCuffed')[0]!.args).toEqual([false]);
+  });
+  it('Gesamtprüfung 13.12.2026: prisonCheck während des Einsperrens lässt den Häftling nicht sofort frei', async () => {
+    let tickedInPrison = false;
+    onExecute = (sql) => {
+      if (!sql.startsWith('UPDATE `characters` SET `inPrison` = 1')) return;
+      tickedInPrison = crook.inPrison;
+      P.prisonTick(crook);
+    };
+    try {
+      await call('menu_ped_put_in_cell', 1, 30);
+    } finally {
+      onExecute = undefined;
+    }
+    expect(tickedInPrison).toBe(true);
+    expect(crook.inPrison).toBe(true);
+    expect(crook.prisonTime).toBe(20 * 60 - 1);
+    expect(notes(3)).not.toContain('Du bist aus dem Knast!');
   });
   it('ohne Haftzeit: Hinweis, keine Strafe (BUG-84)', async () => {
     crimes = [{ category: 2, paragraph: 2 }];

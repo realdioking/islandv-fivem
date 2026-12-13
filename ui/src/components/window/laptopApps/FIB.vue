@@ -273,7 +273,8 @@
 
                     <!-- Gesucht (13.12.2026, server/laptop/wanted.ts): nur Online-Spieler mit offenen HE, offenen Bußgeldern ab Grenze
                          oder aktivem Haftbefehl. Der frühere Reiter „Ortung“ ist hier aufgegangen: freie Namenseingabe oben (wie bisher),
-                         Knopf „Orten“ je Zeile. Flex-Spalte mit fester Höhe bis Oberkante Taskleiste (wie AKTE.vue/laptop_akte.css);
+                         Betreiberwunsch 13.12.2026: Knopf „Orten“ je Zeile und die Angabe „HE“/„Bußgeld“ daneben entfernt
+                         (Orten weiter über das Namensfeld oben; „Haftbefehl“ bleibt als einziger Hinweis). Flex-Spalte mit fester Höhe bis Oberkante Taskleiste (wie AKTE.vue/laptop_akte.css);
                          Titel, Ortungsfeld und Meldung fest, nur die Liste scrollt. Klick auf eine Zeile öffnet die Akte. -->
                     <div id="info" class="fib_wanted_view" v-if="hasTabPermission('fibMostWanted')" v-show="isActiveTab('fibMostWanted')">
                         <!-- Ortung genau wie im früheren Reiter „Ortung“ (Stand vor 1acda53): Titelleiste, Eingabefeld, Meldungen -->
@@ -302,9 +303,6 @@
                                 <div class="fib_wanted_cell">Hafteinheiten {{ member.time }}</div>
                                 <div class="fib_wanted_cell">Bußgelder {{ $money(member.money) }} $</div>
                                 <div class="fib_wanted_reason">{{ wantedReason(member) }}</div>
-                                <button class="fib_wanted_locate_btn" type="button" title="Diese Person orten" @click.stop="locateCharacter(member)">
-                                    <i class="fas fa-map-marker-alt"></i> Orten
-                                </button>
                             </div>
                         </div>
                     </div>
@@ -600,14 +598,10 @@
                 const list = typeof data === 'string' ? JSON.parse(data) : JSON.parse(JSON.stringify(data))
                 this.wanted = Array.isArray(list) ? list : []
             },
-            // Grund in der Gesucht-Liste: HE / Bußgeld / beides / Haftbefehl (13.12.2026)
+            // Hinweis in der Gesucht-Liste. Betreiberwunsch 13.12.2026: „HE“/„Bußgeld“ entfernt (stehen schon als Hafteinheiten/
+            // Bußgelder in der Zeile) – nur ein aktiver Haftbefehl wird noch genannt (sonst nirgends in der Zeile sichtbar)
             wantedReason: function(member) {
-                const parts = []
-                if (member.warrant) parts.push('Haftbefehl')
-                if (member.he && member.fine) parts.push('HE + Bußgeld')
-                else if (member.he) parts.push('HE')
-                else if (member.fine) parts.push('Bußgeld')
-                return parts.join(' · ')
+                return member.warrant ? 'Haftbefehl' : ''
             },
             openWantedAkte: function(member) {
                 if (!this.hasTabPermission('detailActive')) return
@@ -617,14 +611,15 @@
                 this.locateReason = 0
                 mp.trigger("laptop_fib_locatePlayer", this.locatePlayerName)
             },
-            // Knopf „Orten“ in der Gesucht-Liste (13.12.2026): Ziel per Charakter-ID, Prüfungen serverseitig wie bei locatePlayer
-            locateCharacter: function(member){
-                this.locateReason = 0
-                if (this.isBrowserMode()) return
-                mp.trigger("laptop_fib_locateCharacter", member.id)
-            },
             setManageActive: function(data){
                 this.fibManage = JSON.parse(JSON.stringify(data))
+                // Gesamtprüfung 13.12.2026: offenen Verwalten-Dialog an die neue Liste binden (Rang/Status vom Server); ist das
+                // Mitglied nicht mehr in der Liste (z. B. gekündigt), Dialog schließen
+                if (this.selectedMemberForManage) {
+                    const fresh = (this.fibManage.members || []).find((m) => m.accountID === this.selectedMemberForManage.accountID)
+                    if (fresh) this.selectedMemberForManage = fresh
+                    else this.closeManageModal()
+                }
             },
 			kick(member) {
 				if (this.fibManage.rank >= 10) {
@@ -636,7 +631,7 @@
 			uprank(member) {
 				if (this.fibManage.rank >= 10) {
 					if ((this.fibManage.rank - member.rank) >= 2) {
-						member.rank += 1
+						// Gesamtprüfung 13.12.2026: Rang nicht mehr lokal ändern – der Server sendet die Liste nach der Rangänderung neu
 						mp.trigger('laptop_fib_uprank', member.accountID)
 					}
 				}
@@ -645,7 +640,7 @@
 				if (this.fibManage.rank >= 10) {
 					if (this.fibManage.rank > member.rank) {
 						if (member.rank > 1){ // 13.12.2026: Server senkt nicht unter Rang 1
-							member.rank -= 1
+							// Gesamtprüfung 13.12.2026: Rang nicht mehr lokal ändern – der Server sendet die Liste nach der Rangänderung neu
 							mp.trigger('laptop_fib_downrank', member.accountID)
 						}
 					}

@@ -281,8 +281,11 @@ export function requestMarker(p: IvPlayer, einsatzId: number): void {
   const pos = p.position;
   const requesterName = fullName(c);
   for (const rs of e.registeredStreifen) {
-    if (!SH.streifenById(rs.streifenId)) continue;
-    for (const m of rs.members) {
+    // Gesamtprüfung 13.12.2026: Empfänger aus der Streife selbst (echte Namen) – rs.members enthält die Anzeigenamen
+    // der Eintragung (Codename im Spezialdienst), die onlineByName nicht findet: Spezialkräfte bekamen keinen Marker
+    const streife = SH.streifenById(rs.streifenId);
+    if (!streife) continue;
+    for (const m of streife.members) {
       const target = onlineByName(m);
       if (!target?.player || !target.player.exists) continue;
       notify(target.player, 'green', 'Einsatz', `${requesterName} hat euch angefordert!`);

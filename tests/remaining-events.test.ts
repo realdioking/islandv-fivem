@@ -18,6 +18,7 @@ Object.assign(g, {
   emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ name, target, args }),
   GetConvar: (_n: string, fb: string) => fb,
   GetPlayerPed: (src: string) => Number(src),
+  GetPlayerRoutingBucket: () => 0, // Gesamtprüfung 13.12.2026: Dimensionsprüfung beim Durchsuchen (inventory/other.ts)
   GetPlayerName: (src: string) => 'Spieler' + src,
   GetEntityCoords: (ped: number) => pos.get(ped) ?? [0, 0, 0],
   GetEntityHealth: () => 200,
@@ -228,6 +229,9 @@ describe('Ja/Nein-Schalter (SEC-95)', () => {
     await S.ticketPaid(me, fines, 2000);
     const deletes = sql.filter((s) => s.q.startsWith('DELETE FROM `character_crime`'));
     expect(deletes.map((d) => d.p[0])).toEqual([7, 8]);
+    // Gesamtprüfung 13.12.2026: kein mouse_enable ohne Fenster mehr – Fenster zu, Maus frei (in dieser Reihenfolge)
+    expect(to(1, 'mouse_enable')).toHaveLength(0);
+    expect(to(1, 'mouse_set').at(-1)!.args).toEqual([false]);
     crimeRows = [...crimeRows, { id: 9, category: 1, paragraph: 3 }];
     expect(await S.acceptTicket(me, 1)).toBe(false);
   });

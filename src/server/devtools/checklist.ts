@@ -16,6 +16,7 @@ import {
   cleanNote,
   parseStatus,
   type ChecklistData,
+  type ChecklistStatus,
   type ChecklistEntry,
 } from './checklist-model';
 
@@ -47,6 +48,23 @@ const entries = new Map<string, ChecklistEntry>();
 let loading: Promise<void> | null = null;
 /** Spieler (Server-ID) mit offenem Fenster */
 const viewers = new Set<number>();
+/**
+ * Gesamtprüfung 13.12.2026: Fenster angefordert, aber noch nicht bestätigt. Eingetragen wird erst, wenn das Fenster
+ * wirklich offen ist (checklist_opened aus mounted) – der Client verwirft window_show, solange ein anderes Fenster offen
+ * ist; vorher bekam so ein Spieler ohne Fenster alle Live-Änderungen.
+ */
+const pendingOpen = new Set<number>();
+/**
+ * Gesamtprüfung 13.12.2026: Neu laden (SELECT → Speicher ersetzen) und Speichern (INSERT → Speicher setzen) laufen
+ * nacheinander. Vorher leerte ein Neu laden, dessen SELECT vor einem parallelen Speichern lief, danach den Speicher und
+ * die gerade gespeicherte Änderung fehlte bis zum nächsten Neu laden.
+ */
+let queue: Promise<unknown> = Promise.resolve();
+function serial<T>(fn: () => Promise<T>): Promise<T> {
+  const run = queue.then(fn, fn);
+  queue = run.catch(() => undefined);
+  return run;
+}
 /** Änderungen: 10 am Stück, danach 2 je Sekunde */
 const setLimit = new RateLimiter(10, 2);
 /** „Neu laden“ (liest die Tabelle): 3 am Stück, danach eins je 5 Sekunden */
@@ -76,7 +94,7 @@ async function readTable(): Promise<void> {
 
 /** Tabelle einmalig laden (bei Fehler beim nächsten Aufruf erneut versuchen) */
 function ensureLoaded(): Promise<void> {
-  loading ??= readTable().catch((e: unknown) => {
+  loading ??= serial(readTable).catch((e: unknown) => {
     loading = null;
     throw e;
   });
@@ -103,9 +121,19 @@ export async function openChecklist(p: IvPlayer): Promise<string | null> {
     log.error('Testcheckliste konnte nicht geladen werden', e);
     return 'Die Checkliste konnte nicht geladen werden.';
   }
-  viewers.add(p.id);
+  pendingOpen.add(p.id); // Gesamtprüfung 13.12.2026: Viewer erst nach Bestätigung durch das Fenster (confirmOpened)
   p.triggerEvent('window_show', CHECKLIST_WINDOW, windowData());
   return null;
+}
+
+/**
+ * Gesamtprüfung 13.12.2026: Das Fenster meldet sich nach dem Öffnen (checklist_opened). Nur nach einem /checkliste dieses
+ * Spielers. Den Stand noch einmal schicken – Änderungen zwischen window_show und Bestätigung kamen nicht an.
+ */
+export function confirmOpened(p: IvPlayer): void {
+  if (!isTestServer() || !pendingOpen.delete(p.id)) return;
+  viewers.add(p.id);
+  p.triggerEvent('checklist_setData', statesJson());
 }
 
 /** Status/Notiz eines Punkts setzen. Liefert Fehlertext oder null. */
@@ -121,29 +149,35 @@ export async function setChecklistItem(p: IvPlayer, id: string, statusRaw: strin
   if (note === null) return `Die Notiz ist zu lang (höchstens ${CHECKLIST_NOTE_MAX} Zeichen).`;
   try {
     await ensureLoaded();
-    const before = entries.get(id);
-    if (before && before.status === status && before.note === note) {
-      // nichts zu speichern – nur dem Absender den Stand bestätigen (Entwurf im Fenster wird verworfen)
-      p.triggerEvent('checklist_update', JSON.stringify(before));
-      return null;
-    }
-    const by = c.fullName.slice(0, 64);
-    await db().execute(
-      'INSERT INTO `test_checklist` (`item_id`, `status`, `note`, `account_id`, `character_name`) VALUES (?, ?, ?, ?, ?) ' +
-        'ON DUPLICATE KEY UPDATE `status` = VALUES(`status`), `note` = VALUES(`note`), `account_id` = VALUES(`account_id`), ' +
-        '`character_name` = VALUES(`character_name`), `updated_at` = CURRENT_TIMESTAMP',
-      [id, status, note, p.accountId, by],
-    );
-    const entry: ChecklistEntry = { id, status, note, by, at: Date.now() };
-    entries.set(id, entry);
-    viewers.add(p.id);
-    const json = JSON.stringify(entry);
-    for (const v of viewersOnline()) v.triggerEvent('checklist_update', json);
-    return null;
+    return await serial(() => saveItem(p, id, status, note, c.fullName.slice(0, 64), p.accountId!));
   } catch (e) {
     log.error(`Testcheckliste: Speichern von ${id} fehlgeschlagen`, e);
     return 'Speichern fehlgeschlagen – bitte erneut versuchen.';
   }
+}
+
+/** Gesamtprüfung 13.12.2026: Speichern eines Punkts – läuft über serial() (nie parallel zu Neu laden) */
+async function saveItem(p: IvPlayer, id: string, status: ChecklistStatus, note: string, by: string, accountId: number): Promise<null> {
+  const before = entries.get(id);
+  if (before && before.status === status && before.note === note) {
+    // nichts zu speichern – nur dem Absender den Stand bestätigen (Entwurf im Fenster wird verworfen)
+    p.triggerEvent('checklist_update', JSON.stringify(before));
+    return null;
+  }
+  await db().execute(
+    'INSERT INTO `test_checklist` (`item_id`, `status`, `note`, `account_id`, `character_name`) VALUES (?, ?, ?, ?, ?) ' +
+      'ON DUPLICATE KEY UPDATE `status` = VALUES(`status`), `note` = VALUES(`note`), `account_id` = VALUES(`account_id`), ' +
+      '`character_name` = VALUES(`character_name`), `updated_at` = CURRENT_TIMESTAMP',
+    [id, status, note, accountId, by],
+  );
+  const entry: ChecklistEntry = { id, status, note, by, at: Date.now() };
+  entries.set(id, entry);
+  // Gesamtprüfung 13.12.2026: Absender nicht mehr als Viewer eintragen (nach dem await konnte sein Fenster schon zu
+  // sein); er bekommt die Bestätigung trotzdem – der Client reicht sie nur an ein offenes Fenster weiter
+  const json = JSON.stringify(entry);
+  for (const v of viewersOnline()) v.triggerEvent('checklist_update', json);
+  if (!viewers.has(p.id)) p.triggerEvent('checklist_update', json);
+  return null;
 }
 
 /** Stand neu aus der Tabelle lesen und an diesen Spieler schicken. Liefert Fehlertext oder null. */
@@ -151,14 +185,15 @@ export async function reloadChecklist(p: IvPlayer): Promise<string | null> {
   if (!isTestServer()) return TESTSERVER_ONLY;
   if (!reloadLimit.take(`${p.id}:`)) return 'Bitte kurz warten, bevor du erneut lädst.';
   try {
-    loading = readTable();
+    loading = serial(readTable); // Gesamtprüfung 13.12.2026: nicht parallel zu einem Speichern
     await loading;
   } catch (e) {
     loading = null;
     log.error('Testcheckliste konnte nicht neu geladen werden', e);
     return 'Die Checkliste konnte nicht geladen werden.';
   }
-  viewers.add(p.id);
+  // Gesamtprüfung 13.12.2026: kein viewers.add mehr nach dem await (Fenster evtl. schon zu); der Client zeigt den Stand
+  // nur in einem offenen Fenster an
   p.triggerEvent('checklist_setData', statesJson());
   return null;
 }
@@ -176,11 +211,14 @@ export function registerChecklist(): void {
     const error = await reloadChecklist(p);
     if (error) notify(p, 'red', TITLE, error);
   });
+  onClient('checklist_opened', [] as const, (p) => confirmOpened(p)); // Gesamtprüfung 13.12.2026
   onClient('checklist_close', [] as const, (p) => {
     viewers.delete(p.id);
+    pendingOpen.delete(p.id);
   });
   hooks.playerLeaving.add('checklist', (p) => {
     viewers.delete(p.id);
+    pendingOpen.delete(p.id);
     setLimit.clear(`${p.id}:`);
     reloadLimit.clear(`${p.id}:`);
   });
@@ -192,6 +230,8 @@ export function resetChecklistForTests(list: ChecklistData = CHECKLIST_DATA): vo
   known = checklistIds(list);
   entries.clear();
   viewers.clear();
+  pendingOpen.clear();
+  queue = Promise.resolve();
   loading = null;
   setLimit.clear('');
   reloadLimit.clear('');

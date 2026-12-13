@@ -9,6 +9,8 @@ import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import { rankName } from '../interaction/documents';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
+import { PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
+import { isSuspended, suspensionPhrase } from '../../shared/suspension';
 import { sendFractionInvite } from './invites';
 import { releaseFractionRoles } from '../fraction/core';
 import { actorOf, fractionCodename, releaseServiceIdentity, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
@@ -212,9 +214,36 @@ export async function fractionMemberList(c: Character, fractionId: number) {
 
 /* ---------- Mitgliederverwaltung ---------- */
 
+const DUTY_FRACTIONS = new Set(PUBLIC_SERVICE_FRACTIONS);
+export const MANAGE_TITLE = 'Verwaltung';
+export const MANAGE_NEEDS_DUTY = 'Du musst im Dienst sein, um die Fraktion zu verwalten!';
+
+/**
+ * Gesamtprüfung 13.12.2026: Verwaltungsaktionen der Dienst-Apps (Einladen, Kündigen, Rang, Unit/Feldmedic, Einzelrechte,
+ * Dienstnummer, Zivildienst, Suspendierung) nur im Dienst und nicht selbst suspendiert – Fehlertext oder null.
+ * Die Apps sind ohnehin nur im Dienst erreichbar (laptop/core.ts laptopApps); die Handler prüften aber nur Fraktion und
+ * Rang, sodass außer Dienst befindliche oder suspendierte Leitung per direktem Event weiter verwalten konnte.
+ * Dienstpflicht nur für den öffentlichen Dienst (SAMD, SAPD, FIB, DMV, DOJ, Army) – Gangs/Darknet kennen keinen Dienst.
+ * `selfOnTestServer`: Testserver-Selbstziel (core/self-target.ts) – die eigene Suspendierung bleibt bearbeitbar.
+ */
+export function manageBlockError(c: Pick<Character, 'fractionId' | 'duty' | 'suspend'>, selfOnTestServer = false): string | null {
+  if (selfOnTestServer) return null;
+  if (isSuspended(c)) return `Du bist ${suspensionPhrase(c.suspend!)} suspendiert und kannst die Fraktion nicht verwalten!`;
+  if (DUTY_FRACTIONS.has(c.fractionId) && !c.duty) return MANAGE_NEEDS_DUTY;
+  return null;
+}
+
+/** Wie manageBlockError, meldet den Grund dem Spieler; true = Aktion abbrechen */
+export function denyManage(p: IvPlayer, c: Pick<Character, 'fractionId' | 'duty' | 'suspend'>, selfOnTestServer = false): boolean {
+  const err = manageBlockError(c, selfOnTestServer);
+  if (err) notify(p, 'red', MANAGE_TITLE, err);
+  return err !== null;
+}
+
 /** addMember (Einladung durch Leitung ab Rang 10): Prüfungen Fraktion, Mindest-Visum (fraction/recruit.ts), Fraktionssperre */
 export async function inviteMember(p: IvPlayer, c: Character, fractionId: number, playerName: string): Promise<void> {
   if (c.fractionId !== fractionId || c.fracRank < LEAD_RANK) return; // Nur Leitung
+  if (denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert
   const wanted = playerName.toLowerCase();
   const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
   if (!t) return;
@@ -274,6 +303,7 @@ export interface KickOptions {
  */
 export async function kickMember(p: IvPlayer, c: Character, fractionId: number, accountId: number, opts: KickOptions): Promise<void> {
   if (c.fractionId !== fractionId) return;
+  if (c.fracRank >= LEAD_RANK && denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert
   const t = onlineCharacterIn(accountId, fractionId);
   if (t) {
     if (t.fractionId !== fractionId || c.fracRank < LEAD_RANK || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
@@ -304,6 +334,8 @@ export async function kickMember(p: IvPlayer, c: Character, fractionId: number, 
         sperre ? [toDbDateTime(sperre), t.characterId] : [t.characterId],
       );
     });
+    // Gesamtprüfung 13.12.2026: Liste auch nach dem Kick eines Online-Mitglieds neu senden (vorher nur offline)
+    await opts.refresh();
     return;
   }
   const r = await offlineCharacter(accountId, '`id`, `firstname`, `lastname`, `fractionID`, `fracRank`, `frakInvite`', fractionId);
@@ -332,6 +364,7 @@ export async function kickMember(p: IvPlayer, c: Character, fractionId: number, 
  * nach unten nicht unter `minRank` (Standard 1). Die Berechtigung des Ausführenden prüft der Aufrufer.
  */
 export async function changeMemberRank(p: IvPlayer, c: Character, fractionId: number, accountId: number, delta: 1 | -1, minRank = 1): Promise<void> {
+  if (denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst (öffentlicher Dienst), nicht suspendiert
   const t = onlineCharacterIn(accountId, fractionId);
   let rank: number;
   let characterId: number;

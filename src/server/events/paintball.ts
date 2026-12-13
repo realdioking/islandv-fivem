@@ -281,7 +281,13 @@ export function leaveLobby(c: Character, notifyPlayer: boolean, teleport = true)
   const s = saved.get(c.characterId);
   saved.delete(c.characterId);
   const wasDown = downed.delete(c.characterId);
-  if (!teleport || !isConnected(p)) return;
+  if (!teleport || !isConnected(p)) {
+    // Gesamtprüfung 13.12.2026: Verbindungsende in der Arena – inPaintball ist jetzt false, das Speichern nähme sonst die
+    // zuletzt erfasste Arena-Position (lastKnownPosition) und der Spieler stünde beim nächsten Login in Dimension 0 auf
+    // den Arena-Koordinaten. Gespeichert wird stattdessen der Eingang (wie beim normalen Verlassen).
+    c.lastKnownPosition = { ...ENTRANCE };
+    return;
+  }
   RemoveAllPedWeapons(p.ped, true);
   c.weapons.giveAll();
   p.triggerEvent('switch_weapon', false);

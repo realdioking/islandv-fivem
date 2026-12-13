@@ -141,8 +141,12 @@ async function loadCharacter(p: IvPlayer, charId: number): Promise<Character | n
   return c;
 }
 
-/** LoginEvent.login_select – Besitzprüfung erfolgt vorher in auth/login.ts. */
-export async function selectCharacter(p: IvPlayer, charId: number): Promise<void> {
+/**
+ * LoginEvent.login_select – Besitzprüfung erfolgt vorher in auth/login.ts.
+ * Gesamtprüfung 13.12.2026: liefert false, wenn der Charakter nicht geladen werden konnte (der Aufrufer zeigt dann
+ * die Charakterauswahl erneut – vorher blieb das Fenster geschlossen bzw. das Anlage-Formular gesperrt).
+ */
+export async function selectCharacter(p: IvPlayer, charId: number): Promise<boolean> {
   const accId = p.accountId!;
   // schneller Reconnect: erst den Speicherstand der alten Verbindung abwarten, dann laden
   await leaveSettled(accId);
@@ -153,7 +157,7 @@ export async function selectCharacter(p: IvPlayer, charId: number): Promise<void
   if (!c) {
     log.warn(`Charakter ${charId} konnte nicht geladen werden (Account ${accId})`);
     p.data.delete('characterSelected');
-    return;
+    return false;
   }
 
   p.triggerEvent('window_force', 'CharSelect');
@@ -171,7 +175,7 @@ export async function selectCharacter(p: IvPlayer, charId: number): Promise<void
     beginAppearanceEdit(p, 'create');
     p.triggerEvent('window_show', 'CreateChar');
     p.triggerEvent('radar_disable');
-    return;
+    return true;
   }
 
   p.triggerEvent('moveSkyCamera', null, 'up', 1);
@@ -205,6 +209,7 @@ export async function selectCharacter(p: IvPlayer, charId: number): Promise<void
     // Checkpoint-Prison (cpjail_start …) folgt mit dem CPJAIL-System über hooks.characterSpawned.
     void hooks.characterSpawned.run(p);
   }, 3000);
+  return true;
 }
 
 /** Jeder wievielte 10-s-Durchlauf alle Werte schreibt */
@@ -220,12 +225,36 @@ export async function logActivity(characterIds: number[], now: Date = new Date()
   );
 }
 
-async function saveCharacter(c: Character, opts?: { onlyChanged?: boolean; activity?: boolean }): Promise<void> {
+/** Gesamtprüfung 13.12.2026: liefert, ob gespeichert wurde (Verlassen wiederholt dann gezielt) */
+async function saveCharacter(c: Character, opts?: { onlyChanged?: boolean; activity?: boolean }): Promise<boolean> {
   try {
     await c.saveStats(db(), new Date(), opts);
+    return true;
   } catch (e) {
     log.error(`Speichern von Charakter ${c.characterId} fehlgeschlagen`, e);
+    return false;
   }
+}
+
+/**
+ * Gesamtprüfung 13.12.2026: Beim Verlassen ist das Speichern die letzte Gelegenheit – danach wird der Charakter
+ * ausgetragen und der 10-s-Speicherlauf erreicht ihn nicht mehr. Bei einer kurzen DB-Störung daher begrenzt
+ * wiederholen (LEAVE_SAVE_RETRIES weitere Versuche im Abstand von LEAVE_SAVE_RETRY_MS), danach laut loggen.
+ * Ein Reconnect desselben Accounts wartet währenddessen über leaveSettled().
+ */
+export const LEAVE_SAVE_RETRIES = 2;
+export const LEAVE_SAVE_RETRY_MS = 2000;
+async function saveOnLeave(c: Character): Promise<void> {
+  for (let attempt = 0; attempt <= LEAVE_SAVE_RETRIES; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, LEAVE_SAVE_RETRY_MS));
+    if (await saveCharacter(c)) {
+      if (attempt > 0) log.warn(`Charakter ${c.characterId} (Account ${c.accountId}) beim Verlassen erst im ${attempt + 1}. Versuch gespeichert`);
+      return;
+    }
+  }
+  log.error(
+    `DATENVERLUST MÖGLICH: Charakter ${c.characterId} (Account ${c.accountId}) konnte beim Verlassen nach ${LEAVE_SAVE_RETRIES + 1} Versuchen nicht gespeichert werden – Stand seit dem letzten erfolgreichen Speichern fehlt`,
+  );
 }
 
 export function registerCharacterLifecycle(): void {
@@ -286,7 +315,7 @@ export function leavePlayer(p: IvPlayer, accId: number): Promise<void> {
     if (!c || c.player !== p) return;
     c.online = false;
     try {
-      await saveCharacter(c);
+      await saveOnLeave(c); // Gesamtprüfung 13.12.2026: mit begrenzter Wiederholung
     } finally {
       // nur austragen, wenn inzwischen kein neuer Charakter dieses Accounts geladen wurde
       if (characters.get(accId) === c) characters.delete(accId);

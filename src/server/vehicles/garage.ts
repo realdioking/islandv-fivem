@@ -87,6 +87,8 @@ export interface HouseGarage {
   vehLimit: number;
   parkedVehicles(c: Character): Promise<GarageVehicle[]>;
   canOpen(c: Character): boolean;
+  /** Gesamtprüfung 13.12.2026: gehört der Charakter (Eigentümer/Schlüsselinhaber) aktuell zum Haushalt dieses Hauses? */
+  isResident?(characterId: number): boolean;
 }
 let houseGarages: () => Iterable<HouseGarage> = () => [];
 export function setHouseGarages(fn: () => Iterable<HouseGarage>): void {
@@ -347,7 +349,13 @@ export async function returnToGarage(v: IvVehicle): Promise<boolean> {
 export async function getVehicle(p: IvPlayer, c: Character, garageId: number, vehId: number): Promise<boolean> {
   if (!nearOpenGarage(p, c, garageId)) return false;
   if (!(await parkedList(c, garageId)).some((x) => x.id === vehId)) return false;
-  const spawns = garageId > HOUSE_OFFSET ? houseGarage(garageId)?.spawns : garages.get(garageId)?.spawns;
+  // Gesamtprüfung 13.12.2026: Die Hausgaragen-Liste zeigt alle dort geparkten Fahrzeuge (Bestand). Ausparken jetzt
+  // nur mit Recht am Fahrzeug – sonst konnte z. B. ein neuer Hausbesitzer die Autos des Vorbesitzers mitnehmen.
+  if (garageId > HOUSE_OFFSET && !(await mayTakeOutFromHouse(c, vehId, houseGarage(garageId)))) {
+    notify(p, 'red', 'Garage', 'Du hast keinen Schlüssel für dieses Fahrzeug!');
+    return false;
+  }
+  const spawns =garageId > HOUSE_OFFSET ? houseGarage(garageId)?.spawns : garages.get(garageId)?.spawns;
   return takeOut(p, vehId, spawns ?? []);
 }
 
@@ -374,12 +382,22 @@ async function parkChecked(p: IvPlayer, c: Character, garageId: number, v: IvVeh
   if (garageId > HOUSE_OFFSET) {
     const h = houseGarage(garageId);
     if (!h || !h.canOpen(c)) return;
-    const [{ n } = { n: 0 }] = await db().query('SELECT COUNT(*) AS n FROM `character_vehicles` WHERE `garageID` = ?', [garageId]);
-    if (Number(n) >= h.vehLimit) {
-      notify(p, 'red', 'Parken', 'Die Garage ist voll!');
-      return;
-    }
-    if (v.ownerCharacterId === 0) return;
+    // Gesamtprüfung 13.12.2026: Zählung und Einparken je Hausgarage unter einer gemeinsamen Sperre – zwei
+    // gleichzeitige Einparkvorgänge sahen sonst beide noch einen freien Platz und überschritten das Limit.
+    await withHouseGarageLock(garageId, async () => {
+      if (!h.canOpen(c)) return; // nach dem Warten erneut prüfen (Eigentümerwechsel)
+      // Gesamtprüfung 13.12.2026: das Fahrzeug selbst nicht mitzählen – ausgeparkt behält es seine garageID, und der
+      // Bestand nahm Fahrzeuge aus dieser Hausgarage (inHouseVehicles) von der Prüfung aus. Sonst „Garage voll“ beim
+      // Zurückparken des eigenen Autos.
+      const [{ n } = { n: 0 }] = await db().query('SELECT COUNT(*) AS n FROM `character_vehicles` WHERE `garageID` = ? AND `id` <> ?', [garageId, v.id]);
+      if (Number(n) >= h.vehLimit) {
+        notify(p, 'red', 'Parken', 'Die Garage ist voll!');
+        return;
+      }
+      if (v.ownerCharacterId === 0) return;
+      await parkAllowed(p, c, garageId, v);
+    });
+    return;
   } else {
     if (garageId === TUNING_GARAGE) {
       notify(p, 'red', 'Parken', 'Du kannst hier nichts einparken');
@@ -390,10 +408,93 @@ async function parkChecked(p: IvPlayer, c: Character, garageId: number, v: IvVeh
       return;
     }
   }
+  await parkAllowed(p, c, garageId, v);
+}
+
+/** Letzter Schritt von parkChecked (Recht am Fahrzeug, Mieter, Einparken) – für Haus- und öffentliche Garagen gleich */
+async function parkAllowed(p: IvPlayer, c: Character, garageId: number, v: IvVehicle): Promise<void> {
   if (v.ownerCharacterId !== 0 && v.ownerCharacterId !== c.characterId && !hasBusinessKey(c, v) && !v.keys.has(c.characterId)) return;
   // 12.12.2026: Mieter parkt selbst ein – Mietende gilt dann nicht als Entfernen durch Dritte
   if (rentalLookup().renterOf(v.id) === c.characterId) rentalLookup().parkedByRenter(v.id);
   await park(p, v, garageId);
+}
+
+/* ---------- Hausgaragen: Sperre, Ausparkrecht, Eigentümerwechsel (Gesamtprüfung 13.12.2026) ---------- */
+/** Warteschlange je Hausgarage: Einparken (Zählung + UPDATE) und Umsetzen beim Eigentümerwechsel laufen nacheinander */
+const houseGarageQueue = new Map<number, Promise<unknown>>();
+async function withHouseGarageLock<T>(garageId: number, fn: () => Promise<T>): Promise<T> {
+  const prev = houseGarageQueue.get(garageId) ?? Promise.resolve();
+  const run = prev.then(fn, fn);
+  const tail = run.catch(() => undefined);
+  houseGarageQueue.set(garageId, tail);
+  try {
+    return await run;
+  } finally {
+    if (houseGarageQueue.get(garageId) === tail) houseGarageQueue.delete(garageId);
+  }
+}
+
+/**
+ * Gesamtprüfung 13.12.2026: Darf c dieses Fahrzeug aus einer Hausgarage holen? Wie in öffentlichen Garagen: Eigentümer,
+ * Fahrzeugschlüssel, Firmenfahrzeug der eigenen Firma (im Firmendienst) oder Fahrzeug der eigenen Fraktion.
+ */
+async function mayTakeOutFromHouse(c: Character, vehId: number, hg?: HouseGarage): Promise<boolean> {
+  const [r] = await db().query(
+    'SELECT cv.`ownerCharacterID` AS owner, cv.`fractionID` AS fraction, cv.`businessID` AS business, EXISTS(SELECT 1 FROM `vehicle_key` k WHERE k.`vehicleID` = cv.`id` AND k.`characterID` = ?) AS hasKey FROM `character_vehicles` cv WHERE cv.`id` = ? LIMIT 1',
+    [c.characterId, vehId],
+  );
+  if (!r) return false;
+  const owner = Number(r.owner ?? 0);
+  const fraction = Number(r.fraction ?? 0);
+  const business = Number(r.business ?? 0);
+  if (owner > 0 && owner === c.characterId) return true;
+  // Gesamtprüfung 13.12.2026: wie im Bestand dürfen Haushaltsmitglieder (Eigentümer + Hausschlüssel) die Autos des
+  // Haushalts ausparken – gesperrt sind nur Fahrzeuge Haushaltsfremder (z. B. des Vorbesitzers).
+  if (owner > 0 && hg?.isResident?.(owner)) return true;
+  if (Number(r.hasKey ?? 0) > 0) return true;
+  if (c.inBusiness && business > 0 && business === c.businessId) return true;
+  return fraction > 0 && fraction === c.fractionId;
+}
+
+/** Nächste öffentliche Autogarage (keine Fraktions-/Tuning-/unsichtbare Garage, Typ Auto oder alles, mit Stellplätzen) */
+function nearestPublicCarGarage(near: Vec3): Garage | undefined {
+  let best: Garage | undefined;
+  let dist = Infinity;
+  for (const g of garages.values()) {
+    if (g.fractionGarage || g.invisible || g.id === TUNING_GARAGE || g.spawns.length === 0 || (g.type !== 0 && g.type !== 5)) continue;
+    const d = Math.hypot(g.x - near.x, g.y - near.y);
+    if (d < dist) {
+      best = g;
+      dist = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * Gesamtprüfung 13.12.2026: Beim Eigentümerwechsel eines Hauses blieben Fahrzeuge Dritter (Vorbesitzer, Mieter,
+ * Schlüsselinhaber) in der Hausgarage stehen; der neue Besitzer konnte sie ausparken und sie belegten seine Plätze.
+ * Sie werden in die nächste öffentliche Autogarage umgesetzt – nur `garageID` ändert sich (eingeparkt bleibt
+ * eingeparkt, ausgeparkt bzw. verwahrt bleibt es ebenso, nichts wird gelöscht). Fahrzeuge des neuen Besitzers
+ * (keepOwnerId; 0 = Staat → alle) bleiben. Liefert Zielgarage und betroffene Eigentümer; null, wenn nichts umzusetzen war
+ * oder keine öffentliche Autogarage geladen ist (dann bleibt alles unverändert, Fehlerlog).
+ */
+export async function relocateForeignHouseGarageVehicles(houseId: number, keepOwnerId: number, near: Vec3): Promise<{ garage: Garage; owners: number[] } | null> {
+  const garageId = houseId + HOUSE_OFFSET;
+  return withHouseGarageLock(garageId, async () => {
+    const where = '`garageID` = ? AND (`ownerCharacterID` IS NULL OR `ownerCharacterID` <> ?)';
+    const rows = await db().query(`SELECT \`id\`, \`ownerCharacterID\` FROM \`character_vehicles\` WHERE ${where}`, [garageId, keepOwnerId]);
+    if (rows.length === 0) return null;
+    const target = nearestPublicCarGarage(near);
+    if (!target) {
+      log.error(`Hausgarage ${garageId}: ${rows.length} fremde Fahrzeuge, aber keine öffentliche Autogarage zum Umsetzen geladen`);
+      return null;
+    }
+    await db().execute(`UPDATE \`character_vehicles\` SET \`garageID\` = ? WHERE ${where}`, [target.id, garageId, keepOwnerId]);
+    const owners = [...new Set(rows.map((r) => Number(r.ownerCharacterID ?? 0)).filter((id) => id > 0))];
+    log.info(`Hausgarage ${garageId}: ${rows.length} Fahrzeug(e) (${rows.map((r) => r.id).join(', ')}) nach Eigentümerwechsel in Garage ${target.id} „${target.name}“ umgesetzt`);
+    return { garage: target, owners };
+  });
 }
 
 export async function parkFromWindow(p: IvPlayer, c: Character, garageId: number, vehId: number): Promise<void> {
@@ -775,6 +876,7 @@ export function registerGarages(): void {
 export function clearOpenGarages(): void {
   openGarage.clear();
   vehicleBusy.clear();
+  houseGarageQueue.clear();
   stolenImpound.clear();
   stolenCheck = () => false;
 }

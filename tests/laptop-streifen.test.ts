@@ -251,6 +251,16 @@ describe('Streifen: Erstellen/Bearbeiten', () => {
     expect(notes(1)).toContain('Fahrzeug ist bereits in einer Streife!');
   });
 
+  it('Gesamtprüfung 13.12.2026: Broadcast nur an Empfänger im Dienst (auch Fremdzugriff FIB ab Rang 8)', async () => {
+    lspd2.duty = false;
+    fib.duty = false;
+    emitted.length = 0;
+    await createLspd();
+    expect(to(2, 'laptop_streifen_setData')).toHaveLength(0);
+    expect(to(3, 'laptop_streifen_setData')).toHaveLength(0);
+    expect(to(1, 'laptop_streifen_setData').length).toBeGreaterThan(0);
+  });
+
   it('Sicherheit: appPrefix "special" vom Client ohne Spezialdienst wird nicht übernommen; im Spezialdienst immer special', async () => {
     await call('laptop_streifen_create', 1, 'Fake', 11, 'special');
     expect(ST.createdInApp(1)).toBe('lspd');
@@ -536,5 +546,19 @@ describe('Einsätze', () => {
     expect(notes(2)).toEqual(['Fred Test hat euch angefordert!']);
     expect(to(2, 'player_setwaypoint')[0]!.args).toEqual([1, 2]);
     expect(notes(3)).toEqual(['Standort an alle registrierten Einheiten gesendet!']);
+  });
+
+  it('Gesamtprüfung 13.12.2026: requestMarker erreicht auch Einheiten im Spezialdienst (eingetragen mit Codename)', async () => {
+    await call('laptop_einsatz_create', 1, 'Bank', 5, false, false);
+    const s = await createLspd();
+    ST.addStreifenMember(s.id, 'Ben Test');
+    Object.assign(lspd2, { specialduty: true, swatcn: 'Hawk' });
+    await call('laptop_einsatz_register', 2, 1);
+    expect(ST.einsatzById(1)!.registeredStreifen[0]!.members).toContain('Hawk');
+    coords.set(3, [1, 2, 3]);
+    emitted.length = 0;
+    await call('laptop_einsatz_requestMarker', 3, 1);
+    expect(notes(2)).toEqual(['Fred Test hat euch angefordert!']);
+    expect(to(2, 'player_setwaypoint')[0]!.args).toEqual([1, 2]);
   });
 });

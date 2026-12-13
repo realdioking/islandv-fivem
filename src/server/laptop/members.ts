@@ -6,6 +6,7 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { arg } from '../../shared/validation';
+import { manageBlockError } from './staff';
 import { implicitRight, isLeader, isMemberRightKey, memberRightsOfFraction, rightsForFraction, setMemberRight } from '../fraction/member-rights';
 
 /**
@@ -86,6 +87,9 @@ export async function setRight(p: IvPlayer, c: Character, accountId: number, key
   const m = await editableMember(c, accountId);
   if (typeof m === 'string') return m;
   const self = m.characterId === c.characterId;
+  // Gesamtprüfung 13.12.2026: Rechte vergeben nur im Dienst (öffentlicher Dienst) und nicht suspendiert – Ansehen bleibt
+  const blocked = manageBlockError(c, self && allowSelfTarget());
+  if (blocked) return blocked;
   if (self && !allowSelfTarget()) return 'Du kannst dir selbst keine Rechte vergeben';
   if (!self && m.fracRank >= c.fracRank) return 'Nur für Mitglieder mit niedrigerem Rang';
   if (!isMemberRightKey(key) || !rightsForFraction(c.fractionId).some((r) => r.key === key)) return 'Dieses Recht gibt es in deiner Fraktion nicht';

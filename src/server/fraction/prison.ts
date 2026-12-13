@@ -150,8 +150,10 @@ export async function putInCell(c: Character, t: Character): Promise<void> {
     notify(tp, 'red', 'Gefängnis', `Zeit in der Zelle: ${minutes}`, 45);
     notify(tp, 'red', 'Gefängnis', `Kosten für den Einsatz: ${price}`, 45);
     tp.position = cell.inside;
-    await setInCell(t, cell, `Inhaftierung (${minutes} Min.)`, executorName(c));
+    // Gesamtprüfung 13.12.2026: Haftzeit VOR setInCell setzen – setInCell setzt inPrison sofort und wartet dann auf
+    // die DB; lief der 1-s-prisonCheck in dieser Lücke mit prisonTime 0, kam der Häftling sofort wieder frei.
     t.prisonTime += minutes * 60;
+    await setInCell(t, cell, `Inhaftierung (${minutes} Min.)`, executorName(c));
     t.bankTransaction('Kosten für den Polizeieinsatz', -price);
     stopAnimation(t);
     for (const [fid, setting] of COST_SHARES) {

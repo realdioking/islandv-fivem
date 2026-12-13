@@ -68,7 +68,7 @@ beforeAll(async () => {
     const p = players.get(src);
     p.accountId = src * 10;
     const c = new chars.Character(p, p.accountId, src * 100);
-    Object.assign(c, { loaded: true, online: true, firstname: 'T' + src, lastname: 'Test', fractionId, fracRank });
+    Object.assign(c, { loaded: true, online: true, firstname: 'T' + src, lastname: 'Test', fractionId, fracRank, duty: true }); // Gesamtprüfung 13.12.2026: Verwaltung nur im Dienst
     chars.characters.set(p.accountId, c);
     return c;
   };
@@ -83,6 +83,8 @@ beforeEach(() => {
   lead.fracRank = 10;
   member.fractionId = 4;
   member.fracRank = 1;
+  lead.duty = true;
+  lead.suspend = null;
 });
 
 describe('Einzelrechte (Fraktionsverwaltung)', () => {
@@ -101,6 +103,15 @@ describe('Einzelrechte (Fraktionsverwaltung)', () => {
     expect(notes(2).at(-1)).toContain('LKW-Führerschein');
     expect(await W.setRight(lead.player, lead, 20, 'dmvTruck', false)).toBeNull();
     expect(await MR.hasMemberRight(member, 'dmvTruck')).toBe(false);
+  });
+  it('Gesamtprüfung 13.12.2026: außer Dienst oder suspendiert → keine Rechtevergabe (Ansehen bleibt)', async () => {
+    lead.duty = false;
+    expect(await W.setRight(lead.player, lead, 20, 'dmvTruck', true)).toBe('Du musst im Dienst sein, um die Fraktion zu verwalten!');
+    expect(typeof (await W.memberWindow(lead, 20))).toBe('object');
+    lead.duty = true;
+    lead.suspend = new Date(2099, 0, 2, 3, 4);
+    expect(await W.setRight(lead.player, lead, 20, 'dmvTruck', true)).toBe('Du bist bis 02.01.2099 03:04 Uhr suspendiert und kannst die Fraktion nicht verwalten!');
+    expect(rights).toHaveLength(0);
   });
   it('abgelehnt: kein Leiter, sich selbst, gleicher Rang, fremde Fraktion, fremdes Recht', async () => {
     expect(await W.setRight(member.player, member, 10, 'dmvTruck', true)).toBe('Nur die Leitung (ab Rang 10) kann Rechte vergeben');

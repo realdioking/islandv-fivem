@@ -98,6 +98,8 @@ async function fire(name: string, src: number, ...args: unknown[]): Promise<void
     joined.add(src);
     players.get(src);
   }
+  // Gesamtprüfung 13.12.2026: login_sendInformation gilt nur nach dem Login-Fenster (loginMode link/choose) – nachstellen
+  if (name === 'login_sendInformation' && !players.get(src).data.has('loginMode')) players.get(src).data.set('loginMode', 'choose');
   g.source = src;
   for (const h of handlers.get(name) ?? []) await h(...args);
 }

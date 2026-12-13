@@ -230,6 +230,11 @@ export const isFmedicCapReached = (fractionId: number, excludeAccountId?: number
 /* ---------- Leitstelle (FRA-05 hängt sich ein) ---------- */
 const LEITSTELLE_NUMBER: Record<number, string> = { 6: '910', 2: '911', 3: '912', 7: '913', 1: '914', 4: '915', 5: '916', 8: '917', 9: '918', 10: '919', 99: '999' };
 export const leitstelleNumberText = (fractionId: number) => LEITSTELLE_NUMBER[fractionId] ?? '';
+/**
+ * Gesamtprüfung 13.12.2026: Nummer der tatsächlich gehaltenen Leitstelle – im Spezialdienst die Spezial-Leitstelle
+ * (999, fraction/leitstelle.ts), sonst die der Fraktion. Freigabemeldungen nannten teils die falsche (99/999 vertauscht).
+ */
+export const heldLeitstelleNumber = (c: { specialduty: boolean; fractionId: number }) => leitstelleNumberText(c.specialduty ? 99 : c.fractionId);
 type LeitstelleListener = (c: Character) => void;
 const leitstelleListeners: LeitstelleListener[] = [];
 /** Wird aufgerufen, wenn ein Charakter die Leitstelle abgibt (Blips der Leitstelle neu senden) */
@@ -345,11 +350,25 @@ const UPGRADE = {
   planks: defineSetting({ key: 'fraction.storageUpgradePlanks', label: 'Gang-Lagerausbau: Planken Grundbedarf', category: 'Fraktionen', type: 'int', default: 50, min: 0, max: 100_000 }),
   cement: defineSetting({ key: 'fraction.storageUpgradeCement', label: 'Gang-Lagerausbau: Zement Grundbedarf', category: 'Fraktionen', type: 'int', default: 30, min: 0, max: 100_000 }),
 };
+/**
+ * Gesamtprüfung 13.12.2026: laufende Lagerausbauten je Fraktion. Die Prüfung (Größe, Ressourcen) lag vor dem await
+ * auf fractionStorage – zwei schnelle Auslösungen (auch zwei Mitglieder) konnten doppelt ausbauen.
+ */
+const upgradingStorage = new Set<number>();
 /** nativeUI_upgradeStorage */
 export async function upgradeStorage(p: IvPlayer, c: Character): Promise<void> {
   p.triggerEvent('window_close', 'NativeUI');
   const f = c.fractionId >= 1 ? fractions.get(c.fractionId) : undefined;
   if (!f || c.fractionId < 11 || c.fracRank < 11) return;
+  if (upgradingStorage.has(f.id)) return notify(p, 'red', 'Lager', 'Der Lagerausbau wird bereits durchgeführt.');
+  upgradingStorage.add(f.id);
+  try {
+    await doUpgradeStorage(p, c, f);
+  } finally {
+    upgradingStorage.delete(f.id);
+  }
+}
+async function doUpgradeStorage(p: IvPlayer, c: Character, f: Fraction): Promise<void> {
   if (f.storageSize >= UPGRADE.maxSize.get()) return notify(p, 'red', 'Lager', 'Das Lager kann nicht weiter ausgebaut werden!');
   let iron = UPGRADE.iron.get();
   let planks = UPGRADE.planks.get();
@@ -395,7 +414,7 @@ function releaseLeitstelle(c: Character, number: string): void {
  * Muss aufgerufen werden, solange c.fractionId noch die alte Fraktion ist.
  */
 export function releaseFractionRoles(c: Character): void {
-  if (c.isLeitstelle) releaseLeitstelle(c, leitstelleNumberText(c.fractionId));
+  if (c.isLeitstelle) releaseLeitstelle(c, heldLeitstelleNumber(c)); // Gesamtprüfung 13.12.2026: gehaltene Leitstelle nennen
   removeMemberFromAll(`${c.firstname} ${c.lastname}`);
   // Audit 12.12.2026: laufender Fraktionskampf – releaseMembers erreicht Ehemalige nicht mehr (Kampfwaffen, Dimension)
   if (c.fracFight) {
@@ -447,10 +466,12 @@ export async function changeSpecialDuty(p: IvPlayer, c: Character): Promise<void
   const wasLeitstelle = c.isLeitstelle;
   let number = '';
   if (wasLeitstelle) {
-    number = leitstelleNumberText(entering ? 99 : c.fractionId);
+    // Gesamtprüfung 13.12.2026: vor dem Wechsel wird die bisherige Leitstelle gehalten (beim Eintritt die der Fraktion,
+    // beim Austritt die Spezial-Leitstelle 999) – Nummer und Text waren vertauscht
+    number = heldLeitstelleNumber(c);
     c.isLeitstelle = false;
     for (const fn of leitstelleListeners) fn(c);
-    notify(p, 'orange', 'Leitstelle', `Du hast die ${entering ? 'Spezialdienst-Leitstelle' : 'Fraktions-Leitstelle'} automatisch abgelegt.`);
+    notify(p, 'orange', 'Leitstelle', `Du hast die ${entering ? 'Fraktions-Leitstelle' : 'Spezialdienst-Leitstelle'} automatisch abgelegt.`);
   }
   c.weapons.commitActive();
   c.specialduty = entering;
@@ -480,12 +501,13 @@ export async function endDutyStatus(c: Character, which: { duty?: boolean; speci
   const p = c.player;
   const online = isConnected(p);
   if (c.specialduty && (which.specialduty || which.duty)) {
+    const number = heldLeitstelleNumber(c); // Gesamtprüfung 13.12.2026: im Spezialdienst gehalten = 999
     c.weapons.commitActive();
     c.specialduty = false;
     c.weapons.switchSet();
     c.weapons.markDirty();
     await db().execute('UPDATE `characters` SET `specialduty` = 0 WHERE `id` = ?', [c.characterId]);
-    if (c.isLeitstelle) releaseLeitstelle(c, leitstelleNumberText(c.fractionId));
+    if (c.isLeitstelle) releaseLeitstelle(c, number);
     if (online) p.triggerEvent('switch_weapon_specialduty', false);
   }
   if (which.duty && c.duty) {
@@ -499,6 +521,38 @@ export async function endDutyStatus(c: Character, which: { duty?: boolean; speci
       dropMegaphone(c);
       p.triggerEvent('switch_weapon_duty', false);
     }
+  }
+}
+
+/**
+ * Gesamtprüfung 13.12.2026: Dienststatus von außen setzen (/dienst, /specialdienst, /sf). Diese setzten bisher nur die
+ * Flags – der aktive Waffensatz wurde beim nächsten Speichern in den falschen Satz übernommen (Waffensätze verdoppelt).
+ * Ablauf wie changeDuty/endDutyStatus: aktiven Satz sichern → Flags → Satz wechseln → markDirty → (DB) → Leitstelle,
+ * Streifen und Megafon wie beim Spielerwechsel → Client-Events. Spezialdienst setzt Dienst voraus.
+ * `persist: false` (nur /sf, Bestand „nur im Speicher“): kein sofortiges DB-Update, das reguläre Speichern übernimmt.
+ */
+export async function applyDutyStatus(c: Character, next: { duty: boolean; specialduty: boolean }, opts: { persist?: boolean } = {}): Promise<void> {
+  const duty = next.duty;
+  const specialduty = duty && next.specialduty;
+  const prevDuty = c.duty;
+  const prevSpecial = c.specialduty;
+  if (prevDuty === duty && prevSpecial === specialduty) return;
+  const p = c.player;
+  const online = isConnected(p);
+  const held = c.isLeitstelle ? heldLeitstelleNumber(c) : '';
+  c.weapons.commitActive();
+  c.duty = duty;
+  c.specialduty = specialduty;
+  c.weapons.switchSet();
+  c.weapons.markDirty();
+  if (opts.persist !== false) await db().execute('UPDATE `characters` SET `duty` = ?, `specialduty` = ? WHERE `id` = ?', [duty ? 1 : 0, specialduty ? 1 : 0, c.characterId]);
+  // Leitstelle hängt an der Dienstart (Fraktion bzw. Spezial 999): bei Wechsel oder Dienstende abgeben
+  if (held && (prevSpecial !== specialduty || !duty)) releaseLeitstelle(c, held);
+  if (specialduty && !prevSpecial) removeMemberFromAll(`${c.firstname} ${c.lastname}`);
+  if (online) {
+    if (!duty) dropMegaphone(c);
+    if (prevDuty !== duty) p.triggerEvent('switch_weapon_duty', duty);
+    if (prevSpecial !== specialduty) p.triggerEvent('switch_weapon_specialduty', specialduty);
   }
 }
 

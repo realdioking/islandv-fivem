@@ -30,6 +30,8 @@ Object.assign(g, {
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let respond: (sql: string, params: readonly SqlParam[]) => Row[] = () => [];
+/** Gesamtprüfung 13.12.2026: betroffene Zeilen je Schreibzugriff (Standard 1) */
+let affectedRows: (sql: string) => number = () => 1;
 const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> } = {
   // 13.12.2026: Kündigung gibt Dienstnummer/Codenamen in einer Transaktion frei (fraction/service-identity.ts)
   async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
@@ -40,7 +42,7 @@ const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): P
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
-    return { affectedRows: 1, insertId: 1 };
+    return { affectedRows: affectedRows(sql), insertId: 1 };
   },
 };
 
@@ -220,6 +222,32 @@ describe('DARKNET', () => {
     expect(free.fractionId).toBe(0);
   });
 
+  it('Gesamtprüfung 13.12.2026: zwei Einladungen gleichzeitig annehmen → nur ein Beitritt', async () => {
+    Object.assign(free, { fractionId: 0, fracRank: 0, frakSperre: null, level: 10 });
+    INV.sendFractionInvite(free, 12);
+    INV.sendFractionInvite(free, 13);
+    executed.length = 0;
+    await Promise.all([call('yesNo_fractionInvite', 5, 12, 1), call('yesNo_fractionInvite', 5, 13, 1)]);
+    expect(free.fractionId).toBe(12);
+    expect(executed.filter((e) => e.sql.includes('`frakInvite`'))).toHaveLength(1);
+    Object.assign(free, { fractionId: 0, fracRank: 0 });
+  });
+
+  it('Gesamtprüfung 13.12.2026: in der DB schon Mitglied (affectedRows 0) → kein Beitritt im Speicher', async () => {
+    Object.assign(free, { fractionId: 0, fracRank: 0, frakSperre: null, level: 10 });
+    INV.sendFractionInvite(free, 12);
+    affectedRows = (sql) => (sql.includes('`frakInvite`') ? 0 : 1);
+    try {
+      await call('yesNo_fractionInvite', 5, 12, 1);
+    } finally {
+      affectedRows = () => 1;
+    }
+    expect(free.fractionId).toBe(0);
+    expect(executed.at(-1)!.sql).toContain('(`fractionID` IS NULL OR `fractionID` = 0)');
+    expect(texts(5)).toContain('Du gehörst bereits einer Fraktion an!');
+    expect(texts(5)).not.toContain('Du bist der Organisation beigetreten!');
+  });
+
   it('Kick: nur Leitung, gleiche Fraktion, niedrigerer Rang; setzt Sperre, fmedic/duty auch in der DB', async () => {
     await call('laptop_darknet_kick', 3, 20); // Rang 3 kickt Leitung
     expect(lead.fractionId).toBe(12);
@@ -238,6 +266,7 @@ describe('DARKNET', () => {
     expect(upd.sql).toContain('`fmedic` = 0');
     expect(upd.params[1]).toBe(300);
     expect(texts(3)).toContain('Du wurdest von Lead Test gekündigt!');
+    expect(to(2, 'laptop_darknet_setManageActive')).toHaveLength(1); // Gesamtprüfung 13.12.2026: Liste auch nach Online-Kick
   });
 
   it('Kick offline: Fraktion und Rang aus der DB geprüft (SEC: Bestand ohne Prüfung)', async () => {

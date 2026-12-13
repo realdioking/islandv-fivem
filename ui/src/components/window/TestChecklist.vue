@@ -239,6 +239,8 @@
         },
         mounted: function () {
             mp.trigger("mouse_set", true)
+            // Gesamtprüfung 13.12.2026: Fenster ist wirklich offen – erst jetzt trägt der Server es für Live-Änderungen ein
+            mp.trigger("checklist_opened")
         },
         beforeDestroy: function () {
             clearTimeout(this.toastTimer)

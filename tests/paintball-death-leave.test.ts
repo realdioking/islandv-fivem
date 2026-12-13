@@ -134,6 +134,19 @@ describe('Tod in der Arena und Verlassen', () => {
     expect(resurrects(2)).toHaveLength(0);
   });
 
+  it('Gesamtprüfung 13.12.2026: Verbindungsende in der Arena speichert den Eingang statt der Arena-Position', async () => {
+    await create(1, 0);
+    await fire('paintball_lobby_join', 2, 1);
+    b.spawned = true;
+    b.lastKnownPosition = { x: 3000, y: -4700, z: 10 }; // playerDropped erfasst die Arena-Position
+    b.online = false;
+    P.leaveLobby(b, false, false);
+    expect(b.inPaintball).toBe(false);
+    expect(b.positionToSave()).toMatchObject({ x: P.ENTRANCE.x, y: P.ENTRANCE.y, z: P.ENTRANCE.z });
+    b.online = true;
+    b.lastKnownPosition = null;
+  });
+
   it('normaler Respawn in der Arena bleibt unverändert und gilt danach nicht mehr als tot', async () => {
     await create(1, 0);
     await fire('paintball_lobby_join', 2, 1);

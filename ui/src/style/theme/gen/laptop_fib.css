@@ -172,16 +172,3 @@ body.theme-new .fib_modal_title {
 body.theme-new .fib_wanted_name {
   color: rgb(var(--iv-accent-rgb));
 }
-body.theme-new .fib_wanted_locate_btn {
-  background: rgba(var(--iv-accent-rgb), 0.7);
-  background-color: rgba(var(--iv-accent-rgb), 0.16);
-  background-image: none;
-  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
-}
-body.theme-new .fib_wanted_locate_btn:hover {
-  background: rgba(var(--iv-accent-rgb), 0.95);
-  background: rgba(var(--iv-accent-rgb), 0.3);
-  background-image: none;
-  border: 1px solid rgba(var(--iv-accent-rgb), 0.62);
-  color: var(--iv-accent-light);
-}

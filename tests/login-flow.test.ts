@@ -50,6 +50,8 @@ const account2 = { id: 8, username: 'Zweit', password: legacySha1(PW), password_
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 /** Speichern der Position künstlich verzögern (schneller Reconnect) */
 let saveDelayMs = 0;
+/** Gesamtprüfung 13.12.2026: so viele Charakter-Updates schlagen fehl (kurze DB-Störung) */
+let failCharUpdates = 0;
 
 const fakeDb = {
   async query(sql: string, p: readonly SqlParam[] = []): Promise<Row[]> {
@@ -63,6 +65,10 @@ const fakeDb = {
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     if (saveDelayMs > 0 && sql.startsWith('UPDATE `characters`')) await sleep(saveDelayMs);
+    if (failCharUpdates > 0 && sql.startsWith('UPDATE `characters`')) {
+      failCharUpdates--;
+      throw new Error('DB kurz weg');
+    }
     executed.push({ sql, params });
     if (sql.startsWith('UPDATE `account` SET `fivem_license`')) account.fivem_license = String(params[0]);
     if (sql.startsWith('UPDATE `account` SET `password_v2`')) account.password_v2 = String(params[0]);
@@ -77,6 +83,8 @@ async function fire(name: string, src: number, ...args: unknown[]): Promise<void
     joined.add(src);
     players.get(src);
   }
+  // Gesamtprüfung 13.12.2026: login_sendInformation gilt nur nach dem Login-Fenster (loginMode link/choose) – nachstellen
+  if (name === 'login_sendInformation' && !players.get(src).data.has('loginMode')) players.get(src).data.set('loginMode', 'choose');
   g.source = src;
   for (const h of handlers.get(name) ?? []) await h(...args);
 }
@@ -195,9 +203,69 @@ describe('Login-Ablauf', () => {
   });
 });
 
+describe('Gesamtprüfung 13.12.2026: Login-Sperren', () => {
+  it('login_sendInformation vor dem Login-Fenster (ohne loginMode) wird verworfen', async () => {
+    players.get(70);
+    g.source = 70;
+    for (const h of handlers.get('login_sendInformation') ?? []) await h(PW, 'Zweit');
+    await sleep(50);
+    expect(players.find(70)!.accountId).toBeNull();
+    expect(namesTo(70)).not.toContain('login_failed');
+  });
+
+  it('nach dem 3. Fehlversuch wird bis zum Kick kein weiteres Passwort geprüft', async () => {
+    const before = executed.length;
+    await fire('login_sendInformation', 1, PW, 'Tester'); // Spieler 1 hat bereits 3 Fehlversuche
+    expect(players.find(1)!.accountId).toBeNull();
+    expect(executed.length).toBe(before);
+  });
+
+  it('Lizenz eines anderen Accounts wird nicht ein zweites Mal gebunden', async () => {
+    const { bindLicense } = await import('../src/server/auth/accounts');
+    const q = {
+      query: async () => [{ id: 7 }],
+      execute: async () => {
+        throw new Error('darf nicht schreiben');
+      },
+    };
+    expect(await bindLicense(q as never, 8, 'license2:abc')).toBe(false);
+  });
+
+  it('Fehler beim Login-Bildschirm: Markierung zurück, Kick mit Meldung statt 5 min Hängen', async () => {
+    const orig = fakeDb.query;
+    fakeDb.query = async () => {
+      throw new Error('DB weg');
+    };
+    try {
+      await fire('iv:auth:clientReady', 71);
+    } finally {
+      fakeDb.query = orig;
+    }
+    expect(dropped.find((d) => d.src === '71')!.reason).toContain('Serverfehler');
+    expect(players.get(71).data.has('loginScreenShown')).toBe(false);
+  });
+
+  it('Fehler während der Anmeldung: Kick mit Meldung, loginBusy wird freigegeben', async () => {
+    const orig = fakeDb.query;
+    fakeDb.query = async () => {
+      throw new Error('DB weg');
+    };
+    try {
+      await fire('login_sendInformation', 72, PW, 'Tester');
+    } finally {
+      fakeDb.query = orig;
+    }
+    expect(dropped.find((d) => d.src === '72')!.reason).toContain('Serverfehler');
+    expect(players.get(72).data.has('loginBusy')).toBe(false);
+  });
+});
+
 describe('Verlassen, Reconnect, Doppel-Login, Restart (Audit 12.12.2026)', () => {
   it('zwei gleichzeitige Logins auf denselben Account: genau einer kommt durch', async () => {
     const before = dropped.length;
+    // Gesamtprüfung 13.12.2026: dieselbe Lizenz darf nicht an einen zweiten Account gebunden werden – alle Testspieler
+    // teilen sich eine Lizenz, daher ist Account 8 hier schon an sie gebunden
+    account2.fivem_license = 'license2:abc';
     await Promise.all([fire('login_sendInformation', 40, PW, 'Zweit'), fire('login_sendInformation', 41, PW, 'Zweit')]);
     await sleep(600);
     const kicked = dropped.slice(before).filter((d) => d.reason === 'Dieser Account ist bereits eingeloggt!').map((d) => d.src);
@@ -243,6 +311,51 @@ describe('Verlassen, Reconnect, Doppel-Login, Restart (Audit 12.12.2026)', () =>
     await job;
     expect(characters.get(51)).toBe(fresh);
     saveDelayMs = 0;
+  });
+
+  it('Gesamtprüfung 13.12.2026: Speicherfehler beim Verlassen → begrenzte Wiederholung, Reconnect wartet', async () => {
+    const { vi } = await import('vitest');
+    const L = await import('../src/server/character/lifecycle');
+    const { Character } = await import('../src/server/character/character');
+    const p = players.get(55);
+    p.accountId = 55;
+    const c = new Character(p, 55, 550);
+    c.loaded = true;
+    c.online = true;
+    characters.set(55, c);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      failCharUpdates = 2; // die ersten beiden Versuche scheitern
+      const before = executed.length;
+      const job = L.leavePlayer(p, 55);
+      let settled = false;
+      void L.leaveSettled(55).then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(characters.get(55)).toBe(c); // noch nicht ausgetragen
+      await vi.advanceTimersByTimeAsync(L.LEAVE_SAVE_RETRY_MS);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(L.LEAVE_SAVE_RETRY_MS);
+      await job;
+      expect(failCharUpdates).toBe(0);
+      expect(executed.slice(before).some((e) => e.sql.startsWith('UPDATE `characters`'))).toBe(true); // 3. Versuch gespeichert
+      expect(characters.has(55)).toBe(false);
+      // dauerhaft gestört: nach 3 Versuchen aufgeben (keine Endlosschleife), trotzdem austragen
+      const p2 = players.get(56);
+      p2.accountId = 56;
+      const c2 = new Character(p2, 56, 560);
+      c2.loaded = true;
+      c2.online = true;
+      characters.set(56, c2);
+      failCharUpdates = 99;
+      const job2 = L.leavePlayer(p2, 56);
+      await vi.advanceTimersByTimeAsync(L.LEAVE_SAVE_RETRY_MS * (L.LEAVE_SAVE_RETRIES + 1));
+      await job2;
+      expect(failCharUpdates).toBe(99 - (L.LEAVE_SAVE_RETRIES + 1));
+      expect(characters.has(56)).toBe(false);
+    } finally {
+      failCharUpdates = 0;
+      vi.useRealTimers();
+    }
   });
 
   it('Auto-Restart führt die Verlassen-Hooks vor dem Speichern aus', async () => {

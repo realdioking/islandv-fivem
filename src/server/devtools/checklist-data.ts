@@ -2185,6 +2185,131 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "23. Gesamtprüfung (13.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "16ycerk",
+       "text": "FIB Gesucht: kein Orten-Knopf und keine HE-Angabe je Zeile; Zeilenklick öffnet die Akte; Ortungsfeld oben funktioniert",
+       "done": false
+      },
+      {
+       "id": "1l37v52",
+       "text": "Gefängnis: Häftling einsperren → bleibt die volle Haftzeit in der Zelle",
+       "done": false
+      },
+      {
+       "id": "1bug904",
+       "text": "Zwei Fraktionseinladungen offen, beide schnell annehmen → nur in einer Fraktion",
+       "done": false
+      },
+      {
+       "id": "1qeq53r",
+       "text": "Leitung im Dienst kündigt/befördert per Laptop; außer Dienst bzw. suspendiert erneut → Meldung, keine Änderung; Liste und Verwalten-Dialog zeigen sofort den Serverstand",
+       "done": false
+      },
+      {
+       "id": "2znoc9",
+       "text": "Einsatz: Streifenmitglied im Spezialdienst (Codename) bekommt bei „Anforderung“ Wegpunkt und Text",
+       "done": false
+      },
+      {
+       "id": "h59hjk",
+       "text": "FIB Rang 9 sieht in LSPD/LSMC/DMV/GOV/ARMY keinen Übersicht-Reiter, Rang 10 schon; FIB außer Dienst bekommt keine Streifen-Updates",
+       "done": false
+      },
+      {
+       "id": "yh93n4",
+       "text": "Suspendierung aufheben bzw. `/unsuspend` bei nicht Suspendierten → Meldung „nicht suspendiert“, keine Mail",
+       "done": false
+      },
+      {
+       "id": "dp4obz",
+       "text": "`/dienst Vorname Nachname` auf Spieler mit Zivilwaffen, danach Dienst beenden → Zivilwaffen unverändert, nicht doppelt; log_admin-Eintrag vorhanden (ebenso `/settv`, `/setfs`, `/remfs`, `/sf`)",
+       "done": false
+      },
+      {
+       "id": "14b97p1",
+       "text": "Leitstelle halten, Spezialdienst beenden → Meldung nennt „(999)“; mit Fraktions-Leitstelle in den Spezialdienst → Fraktionsnummer",
+       "done": false
+      },
+      {
+       "id": "1ck274r",
+       "text": "Linux-Server: nach dem Start-Backup liegt eine `.sql.gz` (ohne `.sql`) in `~/fivem/backups`, keine „Access to this API has been restricted“-Fehler; ältere Sicherungen werden aufgeräumt",
+       "done": false
+      },
+      {
+       "id": "1i9k91c",
+       "text": "`/event halloween`: E am Export-Händler, Lotto-Stand, Rathaus funktioniert; an der Lagerhalle öffnet sich nichts",
+       "done": false
+      },
+      {
+       "id": "11g8rbf",
+       "text": "Haus mit Auto in der Hausgarage über den Makler verkaufen → Verkäufer bekommt Meldung und findet das Auto in der nächsten öffentlichen Garage; Käufer kann es nicht ausparken; Mitbewohner mit Hausschlüssel kann Autos des Haushalts weiter ausparken",
+       "done": false
+      },
+      {
+       "id": "rwkvxr",
+       "text": "Hausgarage mit Limit 1: eigenes Auto aus- und wieder einparken → kein „Garage voll“",
+       "done": false
+      },
+      {
+       "id": "45d0sp",
+       "text": "Shop: Einkauf wählen, weggehen, dann bezahlen → „Du bist nicht mehr am Laden!“, Geld zurück",
+       "done": false
+      },
+      {
+       "id": "1y6a4ty",
+       "text": "Staatslotterie im Schnellmodus über mehrere Ziehungen → keine Fehler im Log, Folgeziehung angelegt",
+       "done": false
+      },
+      {
+       "id": "v8e9if",
+       "text": "Handschuhfach-Tragkraft in /settings auf 5 kg → Anzeige „/5kg“, Verschieben erlaubt 5 kg",
+       "done": false
+      },
+      {
+       "id": "1d9b6kj",
+       "text": "NPC-Auto unverschlossen, Kurzschließen abbrechen, abschleppen lassen → normale Gebühr",
+       "done": false
+      },
+      {
+       "id": "nr5il3",
+       "text": "Munition benutzen und währenddessen Waffe einpacken → Meldung, Packungen bleiben; Rucksack auf den Rucksack-Platz ziehen → abgelehnt",
+       "done": false
+      },
+      {
+       "id": "1xalucx",
+       "text": "Paintball beenden bzw. in der Arena ausloggen, neu einloggen → Paintball-Eingang",
+       "done": false
+      },
+      {
+       "id": "92lf2e",
+       "text": "Toter Medic am OP-Platz (Live-Server) → keine Behandlung; Fesseln/Durchsuchen zwischen zwei Häusern mit gleichem Interior → nicht möglich",
+       "done": false
+      },
+      {
+       "id": "h2i76h",
+       "text": "Tickets am Polizeischalter bezahlen → Maus aus, Bewegung möglich; vom Server geschlossenes Fenster (Rauswurf aus Fahrzeug bei offener Tankstelle) → Maus frei; F6 einmal → Maus sofort weg",
+       "done": false
+      },
+      {
+       "id": "ff3cjp",
+       "text": "Login: bei DB-/Discord-Störung „Neuen Account erstellen“ → spätestens nach 30 s Knöpfe frei bzw. Trennung mit Meldung",
+       "done": false
+      },
+      {
+       "id": "1vc13mi",
+       "text": "Testcheckliste mit zwei Spielern: Änderungen kommen live; wer das Fenster geschlossen hat, bekommt keine mehr",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

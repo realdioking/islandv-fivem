@@ -394,6 +394,23 @@ describe('Verwaltung', () => {
     expect(newbie.fmedic).toBe(true);
   });
 
+  it('Gesamtprüfung 13.12.2026: Gesucht-Liste nur im Dienst; Zivildienst/Suspendierung durch Leitung außer Dienst gesperrt', async () => {
+    agent.duty = false;
+    respond = (sql) => (sql.includes('FROM `character_crime`') ? [{ character_id: 600, he: '30', money: '0' }] : []);
+    await call('laptop_fib_fibMostWanted', 3);
+    expect(lastData(3, 'laptop_fib_setfibMostWanted')).toEqual([]);
+    respond = () => [];
+    dir.duty = false;
+    await call('laptop_fib_civilduty', 1, 30);
+    expect(agent.civilduty).toBe(false);
+    await call('laptop_fib_setSuspend', 1, 300, '01.01.2099 10:00', 3);
+    expect(agent.suspend).toBeNull();
+    await call('laptop_fib_suspension_set', 1, 300, 'Amtsmissbrauch', 24, 0);
+    expect(agent.suspend).toBeNull();
+    expect(executed).toHaveLength(0);
+    expect(texts(1).filter((t) => t === 'Du musst im Dienst sein, um die Fraktion zu verwalten!')).toHaveLength(3);
+  });
+
   it('civilduty: Leitung, online toggelt und beendet Undercover, offline nur FIB', async () => {
     newbie.civilduty = true;
     newbie.civildutyActive = true;
@@ -477,6 +494,16 @@ describe('Suspendierung', () => {
     expect(cop.suspend).toBeNull();
     expect(texts(2)).toContain('Suspendierung wurde aufgehoben.');
     expect(to(2, 'laptop_fib_setManageActive')).toHaveLength(1);
+  });
+
+  it('Gesamtprüfung 13.12.2026: setSuspend-Aufheben ohne aktive Suspendierung → kein Protokoll, keine Mails', async () => {
+    cop.suspend = null;
+    await call('laptop_fib_setSuspend', 2, 400, '', 3);
+    expect(texts(2)).toContain('Diese Person ist nicht suspendiert.');
+    expect(texts(2)).not.toContain('Suspendierung wurde aufgehoben.');
+    expect(executed.filter((e) => e.sql.includes('log_suspension') || e.sql.includes('character_emails'))).toHaveLength(0);
+    expect(executed.filter((e) => e.sql.startsWith('UPDATE `characters` SET `suspend`'))).toHaveLength(0);
+    expect(to(2, 'laptop_fib_setManageActive')).toHaveLength(1); // veraltete Anzeige auffrischen
   });
 
   it('setSuspend: Dienstwaffen bleiben im Dienstsatz, Zivilsatz wird ausgerüstet, Leitstelle/Client-Events (12.12.2026, Dupe)', async () => {

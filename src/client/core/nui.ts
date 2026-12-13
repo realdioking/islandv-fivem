@@ -47,7 +47,18 @@ function applyFocus(): void {
   keepInput = walkInputAllowed(windows.window, cursorVisible, textFocus);
   SetNuiFocusKeepInput(keepInput);
 }
+/** Gesamtprüfung 13.12.2026: tatsächlicher Mauszustand (F6 las vorher windows.mouse, das nur F6 selbst pflegte) */
+export const cursorShown = (): boolean => cursorVisible;
+/** zählt jede Mausänderung – die verzögerte Freigabe nach dem Schließen greift nur, wenn seitdem niemand die Maus setzte */
+let cursorSeq = 0;
+/**
+ * Gesamtprüfung 13.12.2026: Wartezeit nach einem vom Server geschlossenen Fenster, bevor die Maus freigegeben wird.
+ * Der Server schickt oft window_close → window_show → mouse_set true hintereinander; öffnet in dieser Zeit ein Folgefenster
+ * oder setzt jemand die Maus, bleibt alles, wie es ist.
+ */
+export const CLOSE_CURSOR_GRACE_MS = 150;
 export function setCursor(visible: boolean): void {
+  cursorSeq++;
   cursorVisible = visible;
   if (!visible) textFocus = false;
   applyFocus();
@@ -79,14 +90,21 @@ class WindowManager {
   extra: unknown = -1;
   /** Schließt ein Tasten-Fenster samt Stopp-Event (Handy-/Laptop-Animation); setzt modules/keybinds.ts */
   closeToggle: ((name: string) => boolean) | null = null;
+  /** Gesamtprüfung 13.12.2026: zählt geöffnete Fenster (für die verzögerte Mausfreigabe) */
+  private showSeq = 0;
+  /** Gesamtprüfung 13.12.2026: das nächste window_close kommt von der Oberfläche selbst (dismiss), nicht vom Server */
+  private uiClosing = false;
 
   init(): void {
     RegisterNuiCallback(NUI_TRIGGER_CALLBACK, (data: NuiTriggerPayload, cb: (r: unknown) => void) => {
       cb({ ok: true });
+      // Gesamtprüfung 13.12.2026: Schließen durch die Oberfläche selbst – die Maus regelt dort die Komponente
+      if (data && data.name === 'window_close') this.uiClosing = true;
       if (data && typeof data.name === 'string') callLocal(data.name, ...(Array.isArray(data.args) ? data.args : []));
     });
 
     onEvent('window_show', (name: string, args?: string) => {
+      this.showSeq++;
       if (this.window !== '' && REPLACING_WINDOWS.has(name)) {
         if (!this.closeToggle?.(this.window)) this.closeWindow(this.window);
       }
@@ -107,22 +125,25 @@ class WindowManager {
       }
     });
     onEvent('window_showExtra', (name: string, args: unknown) => {
+      this.showSeq++;
       if (this.window !== '') return;
       this.extra = args;
       this.window = name;
       this.showWindow(name);
     });
     onEvent('window_close', (name?: string) => {
+      const fromUi = this.uiClosing;
+      this.uiClosing = false;
       if (!this.window) return;
-      this.closeWindow(name);
+      this.serverClose(() => this.closeWindow(name), fromUi);
     });
     onEvent('window_close_other', (name?: string) => {
       if (!this.window || this.window === 'Deathscreen') return;
-      this.closeWindow(name);
+      this.serverClose(() => this.closeWindow(name));
     });
     onEvent('window_force', (name?: string) => {
       if (!this.window) return;
-      this.forceCloseWindow(name);
+      this.serverClose(() => this.forceCloseWindow(name));
     });
     onEvent('hud_show', (name: string, args?: unknown) => {
       this.showHud(name, args);
@@ -179,6 +200,24 @@ class WindowManager {
     // BUG-09: radar_enable/disable (Login, Creator, Friseur) hatten im Bestand keinen Empfänger
     onEvent('radar_enable', () => DisplayRadar(true));
     onEvent('radar_disable', () => DisplayRadar(false));
+  }
+
+  /**
+   * Gesamtprüfung 13.12.2026: Vom Server geschlossene Fenster (z. B. Rauswurf aus dem Fahrzeugmenü) ließen Maus und
+   * NUI-Fokus an – der Spieler hing ohne Fenster fest. Hat das Ereignis wirklich ein Fenster geschlossen, wird die Maus
+   * nach CLOSE_CURSOR_GRACE_MS freigegeben, sofern bis dahin kein Folgefenster geöffnet und die Maus nicht neu gesetzt
+   * wurde (window_show/mouse_set nach window_close gewinnen). Schließt die Oberfläche selbst (fromUi), bleibt es beim
+   * bisherigen Verhalten – die Komponente gibt die Maus dort selbst frei.
+   */
+  private serverClose(close: () => void, fromUi = false): void {
+    const before = this.window;
+    close();
+    if (fromUi || before === '' || this.window !== '' || !cursorVisible) return;
+    const show = this.showSeq;
+    const seq = cursorSeq;
+    setTimeout(() => {
+      if (this.window === '' && this.showSeq === show && cursorSeq === seq && cursorVisible) setCursor(false);
+    }, CLOSE_CURSOR_GRACE_MS);
   }
 
   showWindow(name: string, args?: string): void {

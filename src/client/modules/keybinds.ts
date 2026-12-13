@@ -1,6 +1,6 @@
 import { callLocal, callRemote, onEvent } from '../core/events';
 import { bindKey } from '../core/keys';
-import { callComponent, gameReceivesKeys, setCursor, windows } from '../core/nui';
+import { callComponent, cursorShown, gameReceivesKeys, setCursor, windows } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
 import { loadAnimDict } from '../core/util';
 import { helicamActive, helicamToggleSpotlight } from './helicam';
@@ -374,14 +374,15 @@ export function initKeybinds(): void {
     if (player.chat) return;
     if (windows.window === 'Login') return;
     const bodyWindows = ['ClothShop', 'ClothChange', 'Tattoostudio'];
-    if (windows.mouse) {
-      setCursor(false);
-      if (bodyWindows.includes(windows.window)) callLocal('clothShop_unshowBody');
-    } else {
-      setCursor(true);
-      if (bodyWindows.includes(windows.window)) callLocal('clothShop_showBody');
+    // Gesamtprüfung 13.12.2026: echten Mauszustand verwenden – windows.mouse pflegte nur F6 selbst, nach einem Fenster mit
+    // mouse_set true war der erste F6-Druck daher wirkungslos (setzte die Maus erneut an)
+    const show = !cursorShown();
+    setCursor(show);
+    if (bodyWindows.includes(windows.window)) {
+      if (show) callLocal('clothShop_showBody');
+      else callLocal('clothShop_unshowBody');
     }
-    windows.mouse = !windows.mouse;
+    windows.mouse = show;
   }
 
   // F7 – Namen anzeigen (Admin)

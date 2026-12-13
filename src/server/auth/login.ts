@@ -9,6 +9,7 @@ import { loadConfig, type ServerConfig } from '../core/config';
 import { db, type Queryable } from '../core/db';
 import { sendWebhook } from '../core/discord';
 import { onClient } from '../core/events';
+import { notify } from '../core/notify';
 import { logAnticheat, logLogin } from '../core/gamelog';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
@@ -167,6 +168,11 @@ async function exclusive(p: IvPlayer, fn: () => Promise<void>): Promise<void> {
   p.data.set('loginBusy', true);
   try {
     await fn();
+  } catch (e) {
+    // Gesamtprüfung 13.12.2026: Serverfehler (z. B. DB) ließ das Login-Fenster mit gesperrten Knöpfen bzw. einen halb
+    // eingeloggten Spieler ohne Charakterauswahl bis zur Frist hängen – laut loggen und mit Meldung trennen
+    log.error(`Anmeldung von Spieler ${p.id} fehlgeschlagen`, e);
+    if (isConnected(p)) p.kick(AUTH_TEXT.loginError);
   } finally {
     p.data.delete('loginBusy');
   }
@@ -207,7 +213,15 @@ export function registerLogin(): void {
     async (p) => {
       if (p.accountId !== null || p.data.get('loginScreenShown')) return;
       p.data.set('loginScreenShown', true);
-      await showLoginScreen(p);
+      try {
+        await showLoginScreen(p);
+      } catch (e) {
+        // Gesamtprüfung 13.12.2026: Fehler (z. B. DB beim Ermitteln des Login-Wegs) ließ den Spieler bis zur Frist
+        // (5 min) ohne Fenster hängen – Markierung zurücknehmen, laut loggen und mit Meldung trennen
+        p.data.delete('loginScreenShown');
+        log.error(`Login-Bildschirm für Spieler ${p.id} fehlgeschlagen`, e);
+        if (isConnected(p) && p.accountId === null) p.kick(AUTH_TEXT.loginError);
+      }
     },
     { requireLogin: false },
   );
@@ -220,7 +234,12 @@ export function registerLogin(): void {
     async (p, passwordHash, usernameRaw) => {
       if (p.accountId !== null || p.data.get('loginBusy')) return;
       // 13.12.2026: Bei erkannter Lizenz gibt es kein Passwort-Login mehr (automatisch) – nur Verknüpfung/Auswahl.
-      if (p.data.get('loginMode') === 'auto') return;
+      // Gesamtprüfung 13.12.2026: nur nach dem Login-Fenster (link/choose) – vor iv:auth:clientReady war loginMode
+      // leer und umging diese Sperre (fremden Account mit eigener, schon gebundener Lizenz verknüpfen)
+      const mode = p.data.get('loginMode');
+      if (mode !== 'link' && mode !== 'choose') return;
+      // Gesamtprüfung 13.12.2026: nach dem letzten Fehlversuch bis zum Kick keine weiteren Passwörter prüfen
+      if (Number(p.data.get('loginAttempts') ?? 0) >= MAX_LOGIN_ATTEMPTS) return;
       // Erkannter Account (Discord/Lizenz) ist im Login-Fenster gesperrt – serverseitig gilt nur dieser Name.
       const prefill = String(p.data.get('loginPrefill') ?? '');
       const username = prefill || usernameRaw.trim();
@@ -267,9 +286,12 @@ export function registerLogin(): void {
     'charselect_create',
     [arg.str(64), arg.str(64), arg.str(10), arg.int(0, 1)] as const,
     async (p, firstname, lastname, birthDate, gender) => {
-      if (p.data.get('characterSelected')) return;
-      if (cfg().testServer && Number(p.data.get('adminlevel') ?? 0) === 0) return; // Testserver nur für Teammitglieder
       const fail = (text: string) => p.triggerEvent('charselect_createResult', false, text);
+      // Gesamtprüfung 13.12.2026: characterSelected bleibt still – ein Laden läuft bereits und meldet selbst (Erfolg →
+      // Creator/Spiel, Fehlschlag → Auswahl neu, siehe enterCharacter); die Antwort käme sonst nach dem Erfolg an.
+      if (p.data.get('characterSelected')) return;
+      // Gesamtprüfung 13.12.2026: dieser Abbruch wird gemeldet (Formular blieb sonst gesperrt „wird angelegt …“)
+      if (cfg().testServer && Number(p.data.get('adminlevel') ?? 0) === 0) return fail('Der Testserver ist nur für Teammitglieder.'); // Testserver nur für Teammitglieder
       const input = validateNewCharacter({ firstname, lastname, birthDate, gender });
       if (!input.ok) return fail(input.error);
       // Wie login_select vor dem await sperren: Doppelklick legt nicht zwei Charaktere an und lädt nicht parallel
@@ -324,7 +346,16 @@ async function enterCharacter(p: IvPlayer, charId: number): Promise<void> {
   // Audit 12.12.2026: Fehler beim Laden ließ den Spieler mit gesperrter Auswahl hängen. Ein teilweise geladener
   // Charakter darf nicht ein zweites Mal geladen werden – daher sauber trennen (Verlassen-Hooks räumen auf).
   try {
-    await selectCharacter(p, charId);
+    if (!(await selectCharacter(p, charId)) && isConnected(p) && p.accountId !== null) {
+      // Gesamtprüfung 13.12.2026: Laden fehlgeschlagen (Charakter fehlt) – Auswahl neu anzeigen statt Hängen
+      // (Auswahl war geschlossen bzw. das Anlage-Formular blieb nach dem Erfolg gesperrt)
+      const payload = await charSelectPayload(db(), p.accountId);
+      if (!isConnected(p) || p.data.get('characterSelected')) return;
+      p.triggerEvent('window_force', 'CharSelect');
+      p.triggerEvent('window_show', 'CharSelect', JSON.stringify(payload));
+      p.triggerEvent('mouse_set', true);
+      notify(p, 'red', 'Charakter', 'Der Charakter konnte nicht geladen werden. Bitte versuche es erneut.');
+    }
   } catch (e) {
     log.error(`login_select: Charakter ${charId} (Account ${p.accountId}) konnte nicht geladen werden`, e);
     if (isConnected(p)) p.kick('Dein Charakter konnte nicht geladen werden. Bitte verbinde dich neu.');
@@ -417,7 +448,11 @@ async function enterAccount(p: IvPlayer, account: AccountRow, upgradePassword: (
   if (account.fivem_license === null) {
     if (!(await bindLicense(q, account.id, license))) {
       const fresh = await findAccountById(q, account.id);
-      if (fresh?.fivem_license !== license) return p.kick(AUTH_TEXT.licenseMismatch);
+      if (fresh?.fivem_license !== license) {
+        // Gesamtprüfung 13.12.2026: Lizenz gehört schon einem anderen Account → nicht doppelt binden
+        const holder = await findAccountByLicense(q, license);
+        return p.kick(holder && holder.id !== account.id ? AUTH_TEXT.licenseTaken : AUTH_TEXT.licenseMismatch);
+      }
     }
     log.info(`Account ${account.id} an ${license.split(':')[0]} gebunden`);
   }

@@ -27,8 +27,16 @@ Object.assign(g, {
 const table = new Map<string, { status: string; note: string; account_id: number; character_name: string }>();
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let failWrites = false;
+/** Gesamtprüfung 13.12.2026: echte DB nachbilden – SELECT liest den Stand beim Aufruf und antwortet langsam, INSERT gilt erst beim Abschluss */
+let slowDb = false;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const fakeDb = {
   async query(sql: string): Promise<Row[]> {
+    if (sql.includes('FROM `test_checklist`') && slowDb) {
+      const snap = [...table];
+      await sleep(20);
+      return snap.map(([item_id, r]) => ({ item_id, status: r.status, note: r.note, character_name: r.character_name, ts: 1_797_170_700 }));
+    }
     if (sql.includes('FROM `test_checklist`'))
       return [...table].map(([item_id, r]) => ({ item_id, status: r.status, note: r.note, character_name: r.character_name, ts: 1_797_170_700 }));
     return [];
@@ -36,6 +44,7 @@ const fakeDb = {
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
     if (failWrites) throw new Error('DB weg');
+    if (slowDb) await sleep(2);
     if (sql.startsWith('INSERT INTO `test_checklist`')) {
       const [id, status, note, account_id, character_name] = params as [string, string, string, number, string];
       table.set(id, { status, note, account_id, character_name });
@@ -66,9 +75,14 @@ async function fire(name: string, src: number, ...args: unknown[]): Promise<void
   // onClient reiht je Spieler ein – kurz warten, bis die Schlange abgearbeitet ist
   await new Promise((r) => setTimeout(r, 0));
 }
-async function open(src: number): Promise<void> {
+async function request(src: number): Promise<void> {
   const p = playerMod.players.get(src);
   await reg.commandHandler('/checkliste')!({ p, c: undefined as never, message: '/checkliste', words: ['/checkliste'], check: ['/checkliste'] });
+}
+/** /checkliste und Bestätigung durch das Fenster (mounted → checklist_opened, Gesamtprüfung 13.12.2026) */
+async function open(src: number): Promise<void> {
+  await request(src);
+  await fire('checklist_opened', src);
 }
 
 beforeAll(async () => {
@@ -95,6 +109,7 @@ beforeAll(async () => {
 beforeEach(() => {
   testServer = true;
   failWrites = false;
+  slowDb = false;
   emitted.length = 0;
   executed.length = 0;
   table.clear();
@@ -128,6 +143,37 @@ describe('Ingame-Testcheckliste', () => {
     expect(data.states).toEqual([{ id: 'p1', status: 'fehler', note: 'kaputt', by: 'Anna Admin', at: 1_797_170_700_000 }]);
     expect(table.has('weg')).toBe(true);
     expect(M.checklistViewers()).toEqual([1]);
+  });
+
+  it('Gesamtprüfung 13.12.2026: Viewer erst nach Bestätigung durch das Fenster; Speichern/Neu laden tragen nicht ein', async () => {
+    await request(1);
+    expect(M.checklistViewers()).toEqual([]); // Fenster evtl. vom Client verworfen
+    await fire('checklist_opened', 2); // ohne /checkliste: nichts
+    expect(M.checklistViewers()).toEqual([]);
+    await fire('checklist_opened', 1);
+    expect(M.checklistViewers()).toEqual([1]);
+    expect(to(1, 'checklist_setData')).toHaveLength(1); // Stand nach der Bestätigung erneut
+    await fire('checklist_close', 1);
+    await fire('checklist_set', 1, 'p1', 'ok', '');
+    await fire('checklist_refresh', 1);
+    expect(M.checklistViewers()).toEqual([]);
+    // Absender bekommt seine Bestätigung trotzdem
+    expect(JSON.parse(String(to(1, 'checklist_update').at(-1)!.args[0]))).toMatchObject({ id: 'p1', status: 'ok' });
+  });
+
+  it('Gesamtprüfung 13.12.2026: Neu laden und Speichern laufen nacheinander – keine Änderung geht im Speicher verloren', async () => {
+    await open(1);
+    // Neu laden und Speichern gleichzeitig anstoßen
+    const reload = M.reloadChecklist(playerMod.players.get(1));
+    const save = M.setChecklistItem(playerMod.players.get(1), 'p3', 'fehler', 'neu');
+    await Promise.all([reload, save]);
+    expect(M.windowData()).toContain('"id":"p3"');
+    slowDb = true; // SELECT des Neu-Ladens läuft, während das Speichern abschließt
+    const save2 = M.setChecklistItem(playerMod.players.get(1), 'p1', 'ok', 'x');
+    const reload2 = M.reloadChecklist(playerMod.players.get(1));
+    await Promise.all([save2, reload2]);
+    const states = (JSON.parse(M.windowData()) as { states: { id: string }[] }).states.map((e) => e.id).sort();
+    expect(states).toEqual(['p1', 'p3']);
   });
 
   it('speichert parametrisiert mit Name und verteilt live an offene Fenster', async () => {

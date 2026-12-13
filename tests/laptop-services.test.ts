@@ -255,6 +255,7 @@ describe('LSMC', () => {
     expect(u.params).toEqual([expect.stringMatching(/^\d{4}-\d{2}-\d{2} /), 200]);
     expect(executed.some((e) => e.sql.includes('log_fractionactivity'))).toBe(true);
     expect(texts(2)).toContain('Du wurdest von Chief Test gekündigt!');
+    expect(to(1, 'laptop_lsmc_setManageActive')).toHaveLength(1); // Gesamtprüfung 13.12.2026: Liste auch nach Online-Kick
   });
 
   it('Kick offline: fremde Fraktion verboten (SEC), sonst Update mit Fraktionsbedingung', async () => {

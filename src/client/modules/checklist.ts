@@ -9,7 +9,8 @@ import { callComponent, windows } from '../core/nui';
 export const CHECKLIST_WINDOW = 'TestChecklist';
 
 export function initChecklist(): void {
-  for (const name of ['checklist_set', 'checklist_refresh', 'checklist_close']) onEvent(name, (...args: unknown[]) => callRemote(name, ...args));
+  // Gesamtprüfung 13.12.2026: checklist_opened – das Fenster bestätigt das Öffnen (erst dann Live-Änderungen vom Server)
+  for (const name of ['checklist_set', 'checklist_refresh', 'checklist_close', 'checklist_opened']) onEvent(name, (...args: unknown[]) => callRemote(name, ...args));
   onEvent('checklist_setData', (data: string) => windows.window === CHECKLIST_WINDOW && callComponent(CHECKLIST_WINDOW, 'setData', [String(data)]));
   onEvent('checklist_update', (entry: string) => windows.window === CHECKLIST_WINDOW && callComponent(CHECKLIST_WINDOW, 'applyUpdate', [String(entry)]));
 }

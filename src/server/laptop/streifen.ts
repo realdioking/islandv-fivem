@@ -332,6 +332,9 @@ export async function broadcastStreifen(targetFactionId: number): Promise<void> 
   for (const ch of [...characters.values()]) {
     try {
       if (!ch?.player || !ch.player.exists) continue;
+      // Gesamtprüfung 13.12.2026: nur im Dienst wie beim Laden (loadStreifen/loadStreifenFor) – vorher erhielten auch
+      // Mitglieder und Fremdzugriffe (z. B. FIB ab Rang 8) außer Dienst jede Änderung
+      if (!inStreifenService(ch)) continue;
       if (ch.fractionId !== targetFactionId) {
         // LSMC sieht nie FIB-Streifen (einseitig)
         if (targetFactionId === 3 && ch.fractionId === Fraction.SAMD) continue;
@@ -350,7 +353,8 @@ export async function broadcastStreifenSpecial(): Promise<void> {
   let json: string | undefined;
   for (const ch of [...characters.values()]) {
     try {
-      if (!ch?.player || !ch.player.exists || !ch.gtf) continue;
+      // Gesamtprüfung 13.12.2026: nur im Dienst wie beim Laden (loadStreifenSpecial)
+      if (!ch?.player || !ch.player.exists || !ch.gtf || !inStreifenService(ch)) continue;
       json ??= await streifenSpecialJson(new Map());
       if (ch.player.exists) ch.player.triggerEvent('laptop_special_setStreifen', 'streifen', json);
     } catch (e) {

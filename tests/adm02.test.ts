@@ -106,10 +106,13 @@ describe('anticheat_send (Phase 1b: Stufenmodell statt Kick/Bann)', () => {
     await fire('anticheat_send', 1, 'Flyhack/Teleport');
     expect(acDetections()).toEqual([]);
     a.newLogin = false;
+    // Gesamtprüfung 13.12.2026: Client-Meldungen werden je Art höchstens alle 30 s verarbeitet
+    const t0 = Date.now();
     await fire('anticheat_send', 1, 'Flyhack/Teleport');
-    await fire('anticheat_send', 1, 'Flyhack/Teleport');
+    await fire('anticheat_send', 1, 'Flyhack/Teleport'); // gedrosselt
+    await AC.anticheatReport(a.player, a, 'Flyhack/Teleport', t0 + 31_000);
     expect(a.cpjail).toBe(false);
-    await fire('anticheat_send', 1, 'Flyhack/Teleport');
+    await AC.anticheatReport(a.player, a, 'Flyhack/Teleport', t0 + 62_000);
     expect(acDetections()).toEqual(['client', 'client', 'client']);
     expect(a.cpjail).toBe(true);
     expect(a.cpjailCheckpointsTotal).toBe(30);
@@ -126,6 +129,29 @@ describe('anticheat_send (Phase 1b: Stufenmodell statt Kick/Bann)', () => {
     expect(executed.some((e) => e.sql.includes('`banned`') || e.sql.includes('log_acp'))).toBe(false);
     expect(a.cpjail).toBe(true);
     expect(kicked).toHaveLength(0);
+  });
+
+  it('Gesamtprüfung 13.12.2026: Meldungs-Spam wird gedrosselt, keine zweite Sanktion während laufender', async () => {
+    for (let i = 0; i < 20; i++) await fire('anticheat_send', 1, 'Unallowed Weapon');
+    expect(acDetections()).toEqual(['weapon']);
+    expect(executed.filter((e) => e.sql.startsWith('INSERT INTO `ac_case`'))).toHaveLength(1);
+    expect(notes(2).filter((t) => t.startsWith('Bestätigt:'))).toHaveLength(1);
+    expect(a.cpjailCheckpointsTotal).toBe(30);
+    // nach 30 s wieder protokolliert (mit Zähler), aber keine neue Sanktion, solange das Prison läuft
+    const now = Date.now() + 31_000;
+    await AC.anticheatReport(a.player, a, 'Unallowed Weapon', now);
+    expect(acDetections()).toEqual(['weapon', 'weapon']);
+    const last = executed.filter((e) => e.sql.startsWith('INSERT INTO `ac_detection`')).at(-1)!;
+    expect(String(last.params[4])).toContain('+19 gedrosselte Meldungen');
+    expect(executed.filter((e) => e.sql.startsWith('INSERT INTO `ac_case`'))).toHaveLength(1);
+    // auch ohne Prison innerhalb des Fensters nach der letzten Sanktion keine neue
+    a.cpjail = false;
+    await AC.anticheatReport(a.player, a, 'Unallowed Weapon', now + 31_000);
+    expect(executed.filter((e) => e.sql.startsWith('INSERT INTO `ac_case`'))).toHaveLength(1);
+    // andere Meldungsart hat eine eigene Drossel
+    await fire('anticheat_send', 1, 'irgendwas');
+    await fire('anticheat_send', 1, 'irgendwas');
+    expect(acDetections().filter((d) => d === 'client')).toHaveLength(1);
   });
 
   it('AFK-Kick nach 1,5 s mit Log', async () => {

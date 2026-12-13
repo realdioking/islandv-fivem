@@ -110,6 +110,8 @@ export async function downrank(p: IvPlayer, c: Character, accountId: number): Pr
   if (c.fractionId !== DRIVING) return;
   if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
   await changeMemberRank(p, c, DRIVING, accountId, -1);
+  // Gesamtprüfung 13.12.2026: Liste neu senden – die App zählt den Rang nicht mehr lokal
+  await drivingManage(p, c);
 }
 
 /** laptop_driving_uprank – 12.12.2026: sofort gespeichert, auch offline */
@@ -117,6 +119,8 @@ export async function uprank(p: IvPlayer, c: Character, accountId: number): Prom
   if (c.fractionId !== DRIVING) return;
   if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
   await changeMemberRank(p, c, DRIVING, accountId, 1);
+  // Gesamtprüfung 13.12.2026: Liste neu senden – die App zählt den Rang nicht mehr lokal
+  await drivingManage(p, c);
 }
 
 type LicenseCol = 'car' | 'truck' | 'bike' | 'boat' | 'planeA' | 'planeB' | 'transport' | 'hunting';

@@ -109,13 +109,15 @@ export function hasTabPermission(laptopType, userFractionID, tabName, userFracRa
     }
 
     // Wenn es eine FREMDE Fraction ist, nur erlaubte Tabs (mit Cross-Faction Regeln)
-    // FIB (3) fracRank 9+: Cross-Zugriff auf LSMC, LSPD, DRIVING, GOV, ARMY inkl. homeActive (Übersicht)
+    // FIB (3) Leitung (Rang 10+): Cross-Zugriff auf LSMC, LSPD, DRIVING, GOV, ARMY inkl. homeActive (Übersicht)
     const fibCrossLaptops = [LAPTOP_TYPES.LSMC, LAPTOP_TYPES.LSPD, LAPTOP_TYPES.DRIVING, LAPTOP_TYPES.GOVERMENT, LAPTOP_TYPES.ARMY];
     const isFIBCross = userFractionID === 3 && fibCrossLaptops.includes(laptopType);
 
-    // Übersicht (homeActive): FIB 9+ darf LSMC, LSPD, DRIVING, GOV, ARMY sehen
+    // Übersicht (homeActive): FIB-Leitung darf LSMC, LSPD, DRIVING, GOV, ARMY sehen.
+    // Gesamtprüfung 13.12.2026: ab Rang 10 statt 9 – der Server liefert die Daten erst ab Rang 10 (lsmc.ts, driving.ts, lspd.ts,
+    // state-app.ts; Bestand-Backend ebenso), Rang 9 sah nur eine leere Übersicht (Betreiberwunsch 12.12.: Leitung ab Rang 10)
     if (tabName === TABS.OVERVIEW || tabName.endsWith('homeActive') || tabName === 'homeActive' || tabName === 'fibhomeActive') {
-        if (isFIBCross && userFracRank >= 9) return true;
+        if (isFIBCross && userFracRank >= 10) return true;
         // LSPD, GOV, ARMY r10+ können gegenseitig auf homeActive zugreifen
         if (userFracRank >= 10 && (userFractionID === 2 || userFractionID === 6 || userFractionID === 7)) {
             if (laptopType === LAPTOP_TYPES.LSPD || laptopType === LAPTOP_TYPES.GOVERMENT || laptopType === LAPTOP_TYPES.ARMY ||

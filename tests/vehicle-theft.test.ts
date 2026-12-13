@@ -629,6 +629,27 @@ describe('13.12.2026: Betreiberwünsche', () => {
       vi.restoreAllMocks();
     }
   });
+  it('Gesamtprüfung 13.12.2026: Kurzschließen ohne Aufbrechen – Fehlschlag/Abbruch hinterlässt keinen Diebstahl', () => {
+    const c = makeChar(1);
+    const v = playerCar(510, 77, 9, [1, 0, 0]);
+    inVeh.set(1, 510);
+    seats.set(510, new Map([[-1, 1]]));
+    c.lockpicks = 5;
+    T.startHotwire(c.player as never, c as never, always);
+    expect(T.isStolenVehicle(v as never)).toBe(false); // läuft noch
+    uses[0]!.done(); // Fehlschlag
+    expect(T.theftOf(510)).toBeUndefined();
+    expect(T.isStolenVehicle(v as never)).toBe(false);
+    c.itemUse = false;
+    T.startHotwire(c.player as never, c as never, never);
+    uses[1]!.onCancel!(); // Abbruch
+    expect(T.theftOf(510)).toBeUndefined();
+    c.itemUse = false;
+    T.startHotwire(c.player as never, c as never, never);
+    uses[2]!.done(); // Erfolg
+    expect(T.theftOf(510)).toMatchObject({ opened: true, hotwired: true });
+    expect(T.isStolenVehicle(v as never)).toBe(true);
+  });
   it('Diebstahlszustand für die Verwahrstelle: erst ab geöffnetem Schloss', () => {
     const c = makeChar(1);
     const v = playerCar(510, 77, 9, [1, 0, 0]);

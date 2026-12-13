@@ -245,8 +245,10 @@ async function ownerName(id: number): Promise<string> {
 
 async function pressEStorage(p: IvPlayer, c: Character): Promise<boolean> {
   for (const s of storages.values()) {
-    if (world.eventName === 'halloween') return true;
     if (dist(p, s) > OPEN_RANGE) continue;
+    // Gesamtprüfung 13.12.2026: Halloween-Sperre erst NACH der Distanzprüfung (wie Original und pressEHouse) –
+    // vorher schluckte jede Lagerhalle während Halloween jeden E-Druck und alle späteren E-Handler waren tot.
+    if (world.eventName === 'halloween') return true;
     const data = { storageID: s.id, isOwner: isStorageOwner(c, s), storageLevel: s.level, open: s.open, owner: await ownerName(s.ownerCharacterId), price: s.price, tax: s.tax };
     p.triggerEvent('window_show', 'Storage', JSON.stringify(data));
     p.triggerEvent('mouse_set', true);

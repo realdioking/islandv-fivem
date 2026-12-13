@@ -183,6 +183,20 @@ describe('Festnehmen', () => {
     I.cuff(b, a);
     expect(a.policeCuffed).toBe(false);
   });
+  it('Gesamtprüfung 13.12.2026: gleiche Koordinaten, andere Dimension (Hausinterior) → nichts', () => {
+    b.fractionId = 2;
+    bucket.set('1', 1005);
+    try {
+      I.cuff(b, a);
+      expect(a.policeCuffed).toBe(false);
+      bucket.set('2', 1005);
+      I.cuff(b, a);
+      expect(a.policeCuffed).toBe(true);
+    } finally {
+      bucket.delete('1');
+      bucket.delete('2');
+    }
+  });
 });
 
 describe('Geld geben (SEC-36)', () => {

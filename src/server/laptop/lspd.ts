@@ -23,7 +23,7 @@ import { inviteLevelError, kickSperre, rankLevelError } from '../fraction/recrui
 import { inviteCapError } from '../fraction/member-cap';
 import { actorOf, fractionCodename, releaseServiceIdentity, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
 import { canManageUnitMembers, setUnitMembership } from '../fraction/special-unit';
-import { notMember } from './staff';
+import { denyManage, notMember } from './staff';
 
 /**
  * PLY-11 Laptop – LSPD/SAPD (RemoteEvent/Laptop/Apps/LaptopLSPDEvent.cs).
@@ -359,6 +359,7 @@ export async function manageData(c: Character, fractionId: number, withCivilduty
 /** Mitglied einladen (nur Leitung) */
 export async function addMember(p: IvPlayer, c: Character, playerName: string, fractionId: number): Promise<void> {
   if (c.fractionId !== fractionId || c.fracRank < LEAD_RANK) return;
+  if (denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
   const wanted = playerName.toLowerCase();
   const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
   if (!t) return;
@@ -391,6 +392,7 @@ async function wipeWeapons(t: Character): Promise<void> {
 
 export async function kick(p: IvPlayer, c: Character, accountId: number, cfg: StateFractionConfig, refresh: () => Promise<void>): Promise<void> {
   if (c.fractionId !== cfg.fractionId) return;
+  if (c.fracRank >= LEAD_RANK && denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
   const t = onlineMember(accountId, cfg.fractionId);
   if (t) {
     if (c.fracRank < LEAD_RANK || t.fracRank >= c.fracRank) return deny(p);
@@ -423,6 +425,8 @@ export async function kick(p: IvPlayer, c: Character, accountId: number, cfg: St
         t.characterId,
       ]);
     });
+    // Gesamtprüfung 13.12.2026: Liste auch nach dem Kick eines Online-Mitglieds neu senden (vorher nur offline)
+    await refresh();
     return;
   }
   const r = await offlineMember(accountId, cfg.fractionId, '`id`, `firstname`, `lastname`, `fracRank`, `frakInvite`');
@@ -446,6 +450,7 @@ export async function kick(p: IvPlayer, c: Character, accountId: number, cfg: St
 export async function downrank(p: IvPlayer, c: Character, accountId: number, cfg: StateFractionConfig): Promise<void> {
   if (c.fractionId !== cfg.fractionId) return;
   if (c.fracRank < LEAD_RANK) return deny(p);
+  if (denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
   const floor = () => {
     if (cfg.floorMessage) notify(p, 'red', 'Fehler', 'Der Spieler ist bereits im niedrigsten Rang!');
   };
@@ -474,6 +479,7 @@ export async function downrank(p: IvPlayer, c: Character, accountId: number, cfg
 export async function uprank(p: IvPlayer, c: Character, accountId: number, cfg: StateFractionConfig): Promise<void> {
   if (c.fractionId !== cfg.fractionId) return;
   if (c.fracRank < LEAD_RANK) return deny(p);
+  if (denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
   const t = onlineMember(accountId, cfg.fractionId);
   if (t) {
     if (t.fracRank + 1 >= c.fracRank) return deny(p);
@@ -518,6 +524,7 @@ export interface UnitToggleText {
  */
 export async function toggleUnitMember(p: IvPlayer, c: Character, fractionId: number, accountId: number, txt: UnitToggleText): Promise<void> {
   if (c.fractionId !== fractionId) return deny(p);
+  if (canManageUnitMembers(c) && denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
   const t = onlineMember(accountId, fractionId);
   let characterId: number;
   let current: boolean;
@@ -555,6 +562,7 @@ export function toggleGtf(p: IvPlayer, c: Character, accountId: number, cfg: Sta
 export async function toggleFmedic(p: IvPlayer, c: Character, accountId: number, cfg: StateFractionConfig): Promise<void> {
   if (c.fractionId !== cfg.fractionId) return;
   const allowed = c.fracRank >= 11;
+  if (allowed && denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
   const capReached = async () => !capExemptRank(c) && (await isFmedicCapReached(cfg.fractionId, accountId));
   const text = (name: string, on: boolean) => `Du hast ${name}${on ? ' zu Feldmedic hinzugefügt!' : ' als Feldmedic entfernt!'}`;
   const t = onlineMember(accountId, cfg.fractionId);
@@ -694,8 +702,23 @@ export function registerLaptopLspd(): void {
   onClient('laptop_lspd_addMember', [arg.optional(arg.str(128), '')] as const, withChar((p, c, name) => addMember(p, c, name, LSPD)));
   onClient('laptop_lspd_manageActive', [], withChar(sendLspdManage));
   onClient('laptop_lspd_kick', [ID] as const, withChar((p, c, a) => kick(p, c, a, LSPD_CONFIG, refresh(p, c))));
-  onClient('laptop_lspd_downrank', [ID] as const, withChar((p, c, a) => downrank(p, c, a, LSPD_CONFIG)));
-  onClient('laptop_lspd_uprank', [ID] as const, withChar((p, c, a) => uprank(p, c, a, LSPD_CONFIG)));
+  // Gesamtprüfung 13.12.2026: nach Rangänderung die Liste neu senden – die App zählt den Rang nicht mehr lokal
+  onClient(
+    'laptop_lspd_downrank',
+    [ID] as const,
+    withChar(async (p, c, a) => {
+      await downrank(p, c, a, LSPD_CONFIG);
+      await sendLspdManage(p, c);
+    }),
+  );
+  onClient(
+    'laptop_lspd_uprank',
+    [ID] as const,
+    withChar(async (p, c, a) => {
+      await uprank(p, c, a, LSPD_CONFIG);
+      await sendLspdManage(p, c);
+    }),
+  );
   onClient('laptop_lspd_gtf', [ID] as const, withChar((p, c, a) => toggleGtf(p, c, a, LSPD_CONFIG)));
   onClient('laptop_lspd_fmedic', [ID] as const, withChar((p, c, a) => toggleFmedic(p, c, a, LSPD_CONFIG)));
 

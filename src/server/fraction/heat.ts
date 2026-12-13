@@ -238,6 +238,9 @@ export async function saveHeat(q: Queryable = db()): Promise<void> {
           [subject, round2(e.heat), e.pos.x, e.pos.y, e.pos.z, e.level],
         );
     } catch (err) {
+      // Gesamtprüfung 13.12.2026: bei Fehler wieder als geändert markieren – dirty wurde oben schon entfernt, sonst
+      // ginge der Stand bis zur nächsten Heat-Änderung verloren; der nächste heatSave versucht es erneut.
+      dirty.add(subject);
       log.error(`Heat ${subject} speichern`, err);
     }
   }

@@ -70,6 +70,7 @@ const n = (v: SqlParam | undefined) => Number(v);
 const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> } = {
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     const rows = (r: unknown[]) => r as T[];
+    if (sql.includes('SELECT `id` FROM `lottery_draws` WHERE `draw_key` = ?')) return rows(t.draws.filter((d) => d.draw_key === params[0]).slice(0, 1));
     if (sql.includes("FROM `lottery_draws` WHERE `status` = 'open'")) return rows(t.draws.filter((d) => d.status === 'open').sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at) || a.id - b.id).slice(0, 1));
     if (sql.includes("FROM `lottery_draws` WHERE `status` = 'drawn'")) return rows(t.draws.filter((d) => d.status === 'drawn').sort((a, b) => b.id - a.id).slice(0, 1));
     if (sql.includes('FROM `lottery_draws` WHERE `id` = ? FOR UPDATE')) return rows(t.draws.filter((d) => d.id === n(params[0])).map((d) => ({ ...d })));
@@ -655,6 +656,25 @@ describe('Ziehung', () => {
     t.draws.push({ ...d, id: 9, draw_key: '2099-01-01 20:00', scheduled_at: '2099-01-01 20:00:00', status: 'open' });
     expect(await L.runDueDraw()).toBeNull();
     expect(L.lotteryState().open?.id).toBe(9);
+  });
+  it('Gesamtprüfung 13.12.2026: belegter Folgetermin (draw_key) → nächster freier Termin statt Endlos-Rollback', async () => {
+    await makeDue();
+    const d = openDraw();
+    const due = L.lotteryState().open!.scheduledAt;
+    const blocked = L.nextDrawTime(new Date(Math.max(Date.now(), due.getTime())));
+    t.draws.push({ ...d, id: 50, draw_key: L.drawKey(blocked), scheduled_at: `${L.drawKey(blocked)}:00`, status: 'drawn' });
+    const out = await L.runDueDraw();
+    expect(out).toMatchObject({ drawId: d.id });
+    expect(d.status).toBe('drawn');
+    expect(openDraw().draw_key).toBe(L.drawKey(L.nextDrawTime(blocked)));
+    expect(L.lotteryState().open?.scheduledAt.getTime()).toBe(L.nextDrawTime(blocked).getTime());
+  });
+  it('Gesamtprüfung 13.12.2026: Verschieben auf einen belegten Termin nimmt den nächsten freien', async () => {
+    const target = L.nextDrawTime(new Date(Date.now() + 3 * 86_400_000));
+    const d = openDraw();
+    t.draws.push({ ...d, id: 51, draw_key: L.drawKey(target), scheduled_at: `${L.drawKey(target)}:00`, status: 'drawn' });
+    expect(await L.reschedule(target)).toBe(true);
+    expect(d.draw_key).toBe(L.drawKey(L.nextDrawTime(target)));
   });
   it('Gewinnerlos eines gelöschten Charakters: Jackpot wird übertragen', async () => {
     const d = openDraw();

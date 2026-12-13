@@ -31,10 +31,15 @@ import { every } from './timers';
  *   keine Programme starten. Deshalb schreibt mysqldump die Datei selbst (--result-file), Dateiprüfungen, die die
  *   Sandbox verweigert, gelten als „nicht gefunden“ (eine gesetzte Convar wird dann ohne Prüfung genutzt), und
  *   server.cfg braucht `add_unsafe_child_process_permission islandv` sowie `islandv_mysqldump`/`islandv_backup_dir`.
+ * - Gesamtprüfung 13.12.2026: Dieselbe Sandbox gilt unter Linux. Erkannt wird sie am Fehler (ERR_ACCESS_DENIED /
+ *   „Access to this API has been restricted“); dann weichen Auflisten/Löschen/Kopieren/Komprimieren auf
+ *   ls/rm/cp/gzip aus (ohne Shell, Argument-Array, absolute Pfade mit Rückfall auf PATH). Windows unverändert (cmd/PowerShell).
  */
 const log = createLogger('backup');
 export const BACKUP_INTERVAL_MS = 4 * 60 * 60 * 1000;
 const TIMEOUT_MS = 10 * 60 * 1000;
+/** Gesamtprüfung 13.12.2026: Wartezeit auf das Ende von mysqldump nach dem Abbruch (Zeitlimit) */
+const KILL_GRACE_MS = 30_000;
 
 export interface DbTarget {
   host: string;
@@ -137,6 +142,7 @@ export async function runBackup(now = new Date(), label = ''): Promise<string | 
   const suffix = /^[a-z0-9-]{1,32}$/.test(label) ? `_${label}` : '';
   const file = join(dir, `backup_${target.database}_${backupStamp(now)}${suffix}.sql`);
   running = true;
+  let dumpComplete = false;
   try {
     const code = await new Promise<number>((resolve, reject) => {
       const args = [
@@ -155,21 +161,32 @@ export async function runBackup(now = new Date(), label = ''): Promise<string | 
         windowsHide: true,
       });
       let stderr = '';
-      child.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
+      child.stderr?.on('data', (d: Buffer) => (stderr += d.toString()));
+      // Gesamtprüfung 13.12.2026: beim Zeitlimit erst nach dem Ende des Kindprozesses abbrechen – sonst schreibt
+      // mysqldump noch in die Datei, während der catch-Zweig sie löschen will. Endet er nicht binnen KILL_GRACE_MS,
+      // wird trotzdem abgebrochen (das Löschen versucht es dann trotzdem und meldet einen Fehlschlag laut).
+      let timedOut = false;
+      let grace: ReturnType<typeof setTimeout> | null = null;
+      const timeoutError = () => new Error('mysqldump hat das Zeitlimit überschritten');
       const timer = setTimeout(() => {
+        timedOut = true;
         child.kill();
-        reject(new Error('mysqldump hat das Zeitlimit überschritten'));
+        grace = setTimeout(() => reject(timeoutError()), KILL_GRACE_MS);
       }, TIMEOUT_MS);
       child.on('error', (e) => {
         clearTimeout(timer);
+        if (grace) clearTimeout(grace);
         reject(e);
       });
       child.on('close', (c) => {
         clearTimeout(timer);
+        if (grace) clearTimeout(grace);
+        if (timedOut) return reject(timeoutError());
         if (c !== 0 && stderr.trim()) log.warn(`mysqldump Warnung/Fehler: ${stderr.trim()}`);
         resolve(c ?? -1);
       });
     });
+    dumpComplete = code === 0;
     if (code !== 0) {
       log.error(`Backup fehlgeschlagen (Exit-Code ${code}): ${file}`);
       await removeFile(file).catch((e) => log.error(`Unvollständige Sicherung nicht löschbar: ${file}`, e)); // 13.12.2026: halbe/leere Datei darf nicht als Sicherung gelten (Log-Aufbewahrung, Wochenbackup)
@@ -186,7 +203,16 @@ export async function runBackup(now = new Date(), label = ''): Promise<string | 
   } catch (e) {
     const denied = e instanceof Error && /permission|ERR_ACCESS_DENIED/i.test(`${e.message} ${(e as NodeJS.ErrnoException).code ?? ''}`);
     log.error(denied ? 'Backup fehlgeschlagen: FXServer erlaubt den Start von mysqldump nicht (server.cfg: add_unsafe_child_process_permission islandv)' : 'Backup fehlgeschlagen', e);
-    if (existsSync(file)) await removeFile(file).catch(() => undefined); // 13.12.2026: z. B. Zeitlimit – halbe Datei entfernen
+    // Gesamtprüfung 13.12.2026: z. B. Zeitlimit – halbe Datei entfernen, und zwar ohne existsSync (in der
+    // FXServer-Sandbox gesperrt: warf hier „Access to this API has been restricted“ als unbehandelte Ablehnung bzw.
+    // lieferte false, die halbe .sql galt dann als jüngste Sicherung). Dieselbe Löschfunktion wie im Exit-Code-Zweig
+    // (mit cmd-Ausweg); nur wenn der Dump selbst nicht fertig wurde – eine fertige Sicherung bleibt bei späteren Fehlern.
+    if (!dumpComplete) {
+      await removeFile(file).catch((err: unknown) => {
+        if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') return; // Dump nie gestartet – keine Datei
+        log.error(`Unvollständige Sicherung nicht löschbar – bitte manuell entfernen: ${file}`, err);
+      });
+    }
     return null;
   } finally {
     running = false;
@@ -269,15 +295,69 @@ function runCmd(args: string[]): Promise<{ code: number; out: string }> {
   });
 }
 
+/**
+ * Gesamtprüfung 13.12.2026 (Linux-VPS): Die FXServer-Sandbox verweigert auch unter Linux Dateizugriffe außerhalb der
+ * Resource („Access to this API has been restricted. Use --allow-fs-read“, Code ERR_ACCESS_DENIED). Erkannt wird das
+ * am Fehler, nicht an der Plattform.
+ */
+export function isSandboxDenied(e: unknown): boolean {
+  const err = e as NodeJS.ErrnoException | undefined;
+  if (err?.code === 'ERR_ACCESS_DENIED') return true;
+  return /Access to this API has been restricted|--allow-fs-(read|write)/i.test(err instanceof Error ? err.message : String(e));
+}
+
+/** Ausweg unter Windows (wie bisher bei jedem Fehler) bzw. – plattformunabhängig – bei verweigertem Zugriff */
+const useWindowsFallback = (_e: unknown) => process.platform === 'win32';
+const usePosixFallback = (e: unknown) => process.platform !== 'win32' && isSandboxDenied(e);
+
+/** Programmpfade unter Linux: zuerst die üblichen absoluten Pfade, zuletzt die PATH-Suche */
+const POSIX_TOOLS = {
+  ls: ['/bin/ls', '/usr/bin/ls', 'ls'],
+  rm: ['/bin/rm', '/usr/bin/rm', 'rm'],
+  cp: ['/bin/cp', '/usr/bin/cp', 'cp'],
+  gzip: ['/bin/gzip', '/usr/bin/gzip', 'gzip'],
+} as const;
+
+/**
+ * Gesamtprüfung 13.12.2026: Programm ohne Shell starten (Argument-Array, kein shell:true – keine Interpolation von
+ * Pfaden). Fehlt ein Kandidat (ENOENT), wird der nächste versucht.
+ */
+export async function runPosix(tool: keyof typeof POSIX_TOOLS, args: string[]): Promise<{ code: number; out: string; err: string }> {
+  let last: unknown = null;
+  for (const exe of POSIX_TOOLS[tool]) {
+    try {
+      return await new Promise((resolve, reject) => {
+        const child = spawn(exe, args, { windowsHide: true });
+        let out = '';
+        let err = '';
+        child.stdout?.on('data', (d: Buffer) => (out += d.toString()));
+        child.stderr?.on('data', (d: Buffer) => (err += d.toString()));
+        child.on('error', reject);
+        child.on('close', (code) => resolve({ code: code ?? -1, out, err }));
+      });
+    } catch (e) {
+      last = e;
+      if ((e as NodeJS.ErrnoException)?.code !== 'ENOENT') throw e;
+    }
+  }
+  throw last ?? new Error(`${tool} nicht gefunden`);
+}
+
 async function listDir(dir: string): Promise<string[]> {
   try {
     return readdirSync(dir);
   } catch (e) {
-    if (process.platform !== 'win32') throw e;
-    // FXServer-Sandbox: kein Lesezugriff außerhalb der Resource → über cmd (nur Dateinamen)
-    // cmd deutet „/“ als Schalter → Pfad mit „\“ übergeben
-    const r = await runCmd(['dir', '/b', '/a-d', normalize(dir)]);
-    return r.out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (useWindowsFallback(e)) {
+      // FXServer-Sandbox: kein Lesezugriff außerhalb der Resource → über cmd (nur Dateinamen)
+      // cmd deutet „/“ als Schalter → Pfad mit „\“ übergeben
+      const r = await runCmd(['dir', '/b', '/a-d', normalize(dir)]);
+      return r.out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    }
+    if (!usePosixFallback(e)) throw e;
+    // Gesamtprüfung 13.12.2026: Linux-Ausweg – nur Namen, eine Zeile je Eintrag
+    const r = await runPosix('ls', ['-1A', '--', dir]);
+    if (r.code !== 0) throw new Error(`ls fehlgeschlagen (${r.code}): ${r.err.trim().slice(0, 300)}`);
+    return r.out.split(/\r?\n/).filter((l) => l.length > 0);
   }
 }
 
@@ -285,9 +365,15 @@ async function removeFile(path: string): Promise<void> {
   try {
     unlinkSync(path);
   } catch (e) {
-    if (process.platform !== 'win32') throw e;
-    const r = await runCmd(['del', '/q', '/f', normalize(path)]);
-    if (r.code !== 0) throw new Error(`del fehlgeschlagen (${r.code})`);
+    if (useWindowsFallback(e)) {
+      const r = await runCmd(['del', '/q', '/f', normalize(path)]);
+      if (r.code !== 0) throw new Error(`del fehlgeschlagen (${r.code})`);
+      return;
+    }
+    if (!usePosixFallback(e)) throw e;
+    // Gesamtprüfung 13.12.2026: Linux-Ausweg (rm -f: fehlende Datei ist kein Fehler)
+    const r = await runPosix('rm', ['-f', '--', path]);
+    if (r.code !== 0) throw new Error(`rm fehlgeschlagen (${r.code}): ${r.err.trim().slice(0, 300)}`);
   }
 }
 
@@ -368,11 +454,32 @@ function gzipWithPowerShell(file: string, gz: string): Promise<void> {
   });
 }
 
+/**
+ * Gesamtprüfung 13.12.2026: Linux-Ausweg der Komprimierung, wenn Node nicht lesen/schreiben darf. gzip schreibt selbst
+ * (-k: Original behalten, -f: vorhandene halbe .gz überschreiben); danach prüft gzip -t das Archiv – nur ein geprüftes
+ * Archiv gilt (strenger als der Windows-Weg, der nur den Exit-Code von PowerShell prüft). Bei Fehlern wird die .gz
+ * entfernt, die .sql bleibt.
+ */
+async function gzipWithPosix(file: string, gz: string): Promise<void> {
+  if (gz !== `${file}.gz`) throw new Error('gzip-Ausweg erwartet <Datei>.gz');
+  const drop = () => runPosix('rm', ['-f', '--', gz]).catch(() => undefined);
+  const r = await runPosix('gzip', ['-k', '-f', '--', file]);
+  if (r.code !== 0) {
+    await drop();
+    throw new Error(`gzip fehlgeschlagen (${r.code}): ${r.err.trim().slice(0, 300)}`);
+  }
+  const t = await runPosix('gzip', ['-t', '--', gz]);
+  if (t.code !== 0) {
+    await drop();
+    throw new Error(`gzip-Prüfung fehlgeschlagen (${t.code}): ${t.err.trim().slice(0, 300)}`);
+  }
+}
+
 export interface CompressOptions {
   enabled?: boolean;
   /** für Tests austauschbar */
   gzip?: (file: string, gz: string) => Promise<void>;
-  /** Ausweg, wenn Node nicht lesen darf (Standard: PowerShell unter Windows, sonst keiner) */
+  /** Ausweg, wenn Node nicht lesen darf (Standard: PowerShell unter Windows, sonst gzip – Gesamtprüfung 13.12.2026) */
   fallback?: ((file: string, gz: string) => Promise<void>) | null;
 }
 
@@ -384,13 +491,15 @@ export async function compressBackup(file: string, opts: CompressOptions = {}): 
   const enabled = opts.enabled ?? GetConvar('islandv_backup_compress', 'true') !== 'false';
   if (!enabled || file.endsWith('.gz')) return file;
   const gz = `${file}.gz`;
-  const fallback = opts.fallback === undefined ? (process.platform === 'win32' ? gzipWithPowerShell : null) : opts.fallback;
+  const fallback = opts.fallback === undefined ? (process.platform === 'win32' ? gzipWithPowerShell : gzipWithPosix) : opts.fallback;
   try {
     try {
       await (opts.gzip ?? gzipWithNode)(file, gz);
     } catch (e) {
       // fehlende Datei → kein Ausweg nötig; verweigerter Zugriff (Sandbox) → über den Ausweg
       if (!fallback || (e as NodeJS.ErrnoException)?.code === 'ENOENT') throw e;
+      // Gesamtprüfung 13.12.2026: unter Linux nur bei verweigertem Zugriff (Sandbox) auf gzip ausweichen
+      if (process.platform !== 'win32' && opts.fallback === undefined && !isSandboxDenied(e)) throw e;
       await fallback(file, gz);
     }
     await removeFile(file);
@@ -413,10 +522,15 @@ export async function copyBackup(file: string, copyDir: string, database: string
     try {
       await copyFile(file, dest);
     } catch (e) {
-      if (process.platform !== 'win32') throw e;
-      // FXServer-Sandbox: kein Zugriff außerhalb der Resource → über cmd kopieren
-      const r = await runCmd(['copy', '/y', normalize(file), normalize(dest)]);
-      if (r.code !== 0) throw new Error(`copy fehlgeschlagen (${r.code})`);
+      if (useWindowsFallback(e)) {
+        // FXServer-Sandbox: kein Zugriff außerhalb der Resource → über cmd kopieren
+        const r = await runCmd(['copy', '/y', normalize(file), normalize(dest)]);
+        if (r.code !== 0) throw new Error(`copy fehlgeschlagen (${r.code})`);
+      } else if (usePosixFallback(e)) {
+        // Gesamtprüfung 13.12.2026: Linux-Ausweg
+        const r = await runPosix('cp', ['--', file, dest]);
+        if (r.code !== 0) throw new Error(`cp fehlgeschlagen (${r.code}): ${r.err.trim().slice(0, 300)}`);
+      } else throw e;
     }
     log.info(`Backup-Kopie abgelegt: ${dest}`);
   } catch (e) {

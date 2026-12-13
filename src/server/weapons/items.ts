@@ -97,6 +97,13 @@ export function useAmmoItem(c: Character, item: ItemDef): void {
     freeze: true,
     keepWeapon: true,
     done: () => {
+      // Gesamtprüfung 13.12.2026: Waffe inzwischen weg (abgenommen, beschlagnahmt …) → Packungen behalten
+      if (!c.weapons.has(weapon)) {
+        notify(p, 'red', 'Inventar', 'Du hast die Waffe nicht mehr!');
+        c.itemUse = false;
+        p.triggerEvent('progress_visible', false);
+        return;
+      }
       const n = c.inv.getItemAmount(item.itemID);
       c.weapons.giveAmmo(weapon, n * parseIntValue(item.value_two, 0));
       c.inv.removeItem(item.itemID);

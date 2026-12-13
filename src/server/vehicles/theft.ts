@@ -440,8 +440,15 @@ export function startHotwire(p: IvPlayer, c: Character, random: () => number = M
   if (!canStartUse(c)) return true;
   const v = t.vehicle;
   // auch ohne Aufbrechen möglich (unverschlossen abgestellt bzw. NPC-Wagen übernommen) – dann zählt es ab jetzt als Diebstahl
-  const record: TheftRecord = rec ?? { entity: ent, kind: t.kind, vehId: v?.id ?? 0, thiefCharacterId: c.characterId, opened: true, hotwired: false, alarmed: false, emptySince: null };
+  // Gesamtprüfung 13.12.2026: ein hier neu angelegter Eintrag gilt erst nach erfolgreichem Kurzschließen als geöffnet und
+  // wird bei Fehlschlag/Abbruch wieder entfernt (wie dropUnopened beim Aufbrechen). Vorher blieb opened = true stehen:
+  // isStolenVehicle meldete das Auto als gestohlen (Abschleppgebühr entfiel, Auto wurde nach abandonMin abgeschlossen).
+  const fresh = !rec;
+  const record: TheftRecord = rec ?? { entity: ent, kind: t.kind, vehId: v?.id ?? 0, thiefCharacterId: c.characterId, opened: false, hotwired: false, alarmed: false, emptySince: null };
   thefts.set(ent, record);
+  const dropFresh = () => {
+    if (fresh && !record.hotwired && thefts.get(ent) === record) thefts.delete(ent);
+  };
   if (v) raiseAlarm(record, v);
   working.add(ent);
   const secs = t.kind === 'player' ? S.playerHotwireSec.get() : S.npcHotwireSec.get();
@@ -453,15 +460,17 @@ export function startHotwire(p: IvPlayer, c: Character, random: () => number = M
     done: () => {
       working.delete(ent);
       finish(c);
-      if (!DoesEntityExist(ent) || GetPedInVehicleSeat(ent, -1) !== p.ped || !c.inv.hasItem(ITEM_LOCKPICK)) return;
-      if (v && !stillSpawned(v)) return;
+      if (!DoesEntityExist(ent) || GetPedInVehicleSeat(ent, -1) !== p.ped || !c.inv.hasItem(ITEM_LOCKPICK)) return dropFresh();
+      if (v && !stillSpawned(v)) return dropFresh();
       const r = roll(random);
       if (r.lost) c.inv.takeItem(ITEM_LOCKPICK, 1);
       if (r.failed) {
+        dropFresh();
         notify(p, 'red', 'Diebstahl', r.lost ? 'Ein Funke – der Dietrich ist hin!' : 'Die Kabel wollen nicht – versuch es nochmal.');
         return;
       }
       record.hotwired = true;
+      record.opened = true; // Gesamtprüfung 13.12.2026: erst jetzt (neu angelegter Eintrag)
       record.thiefCharacterId = c.characterId;
       record.emptySince = null;
       if (v) v.setEngine(true, false);
@@ -472,6 +481,7 @@ export function startHotwire(p: IvPlayer, c: Character, random: () => number = M
     onCancel: () => {
       working.delete(ent);
       finish(c);
+      dropFresh(); // Gesamtprüfung 13.12.2026
     },
   });
   notify(p, 'yellow', 'Diebstahl', 'Du fummelst an den Kabeln unter dem Lenkrad …');

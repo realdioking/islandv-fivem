@@ -76,6 +76,32 @@ export interface AcCase {
 const windows = new Map<number, Window>();
 const cases = new Map<number, AcCase>();
 const lastNotify = new Map<string, number>();
+/**
+ * Gesamtprüfung 13.12.2026: Zeitpunkt der letzten automatischen Sanktion je Account. Innerhalb von `windowMs` danach
+ * (und solange das Checkpoint-Prison läuft) wird nicht erneut sanktioniert – sonst löste jede gefälschte
+ * „eindeutige“ Client-Meldung eine weitere Strafe, Team-Meldung, Webhook und einen Prison-Neustart aus.
+ */
+const lastSanction = new Map<number, number>();
+/** Gesamtprüfung 13.12.2026: Drossel für Client-Meldungen (anticheat_send) je Account und Prüfung */
+const clientReports = new Map<string, { at: number; suppressed: number }>();
+export const CLIENT_REPORT_COOLDOWN_MS = 30_000;
+
+/**
+ * Gesamtprüfung 13.12.2026: Client-Meldungen sind fälschbar und kamen ungedrosselt (bis 20/s) – jede erzeugte DB-Zeile,
+ * Team-Meldung und ggf. Sanktion. Höchstens eine Meldung je Account und Prüfung alle 30 s wird verarbeitet; die
+ * dazwischen verworfenen werden gezählt. Liefert null (verwerfen) oder die Zahl der seither verworfenen Meldungen.
+ */
+export function admitClientReport(accountId: number, kind: string, now = Date.now()): number | null {
+  const key = `${accountId}:${kind}`;
+  const e = clientReports.get(key);
+  if (e && now - e.at < CLIENT_REPORT_COOLDOWN_MS) {
+    e.suppressed++;
+    return null;
+  }
+  const suppressed = e?.suppressed ?? 0;
+  clientReports.set(key, { at: now, suppressed: 0 });
+  return suppressed;
+}
 
 const money = (c: Character) => c.moneyHand + c.moneyBank;
 export const onProbation = (k: AcCase | undefined, now = Date.now()) => !!k?.probationUntil && k.probationUntil.getTime() > now;
@@ -170,6 +196,14 @@ export async function detect(c: Character, detector: string, severity: Severity,
   }
   if (!confirmed) return false;
   windows.delete(c.accountId);
+  // Gesamtprüfung 13.12.2026: keine neue Sanktion während einer laufenden (Checkpoint-Prison aktiv – außer der Prüfung
+  // des Prisons selbst) bzw. innerhalb des Fensters nach der letzten. Die Erkennungen stehen bereits in der DB.
+  const prev = lastSanction.get(c.accountId);
+  if ((prev !== undefined && now - prev < AC_RULES.windowMs) || (c.cpjail && detector !== 'cpp_speed')) {
+    anticheatLog(c, `Bestätigung ohne neue Sanktion (Sanktion läuft bereits): ${label(detector)}`);
+    return false;
+  }
+  lastSanction.set(c.accountId, now);
   // Audit 12.12.2026: Aufrufer rufen detect per void auf – Fehler der Sanktion hier abfangen statt unbehandelt
   try {
     await sanction(c, k, w, now);
@@ -233,6 +267,7 @@ export async function pardon(accountId: number): Promise<void> {
   await db().execute('UPDATE `ac_case` SET `offences` = 0, `probation_until` = NULL WHERE `account_id` = ?', [accountId]);
   cases.delete(accountId);
   windows.delete(accountId);
+  lastSanction.delete(accountId);
 }
 
 export interface ReleaseResult {
@@ -264,6 +299,7 @@ export async function releaseLastSanction(accountId: number, online: Character |
   if (refund > 0 && online && online.characterId === Number(r.last_character_id)) online.bankTransaction('Anti-Cheat Erstattung', refund);
   cases.delete(accountId);
   windows.delete(accountId);
+  lastSanction.delete(accountId);
   return { refunded: refund, offences };
 }
 
@@ -280,6 +316,9 @@ export function forgetAccount(accountId: number): void {
   cases.delete(accountId);
   windows.delete(accountId);
   for (const k of [...lastNotify.keys()]) if (k.startsWith(`${accountId}:`)) lastNotify.delete(k);
+  // Gesamtprüfung 13.12.2026: Sperren aufräumen (ein laufendes Prison sperrt nach Reconnect weiter über c.cpjail)
+  lastSanction.delete(accountId);
+  for (const k of [...clientReports.keys()]) if (k.startsWith(`${accountId}:`)) clientReports.delete(k);
 }
 
 /** Für Tests */
@@ -287,5 +326,7 @@ export function resetStrikes(): void {
   windows.clear();
   cases.clear();
   lastNotify.clear();
+  lastSanction.clear();
+  clientReports.clear();
 }
 export const windowOf = (accountId: number) => windows.get(accountId);

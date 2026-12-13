@@ -1475,15 +1475,16 @@
                     <div class="row m-0">
                         <div class="col-md-12 p-0">
                             <div class="d-flex inv_weight">
-                                <div v-if="gloveBoxWeight >= parseInt((3/4)*3)" class="inv_layer inv_weight_layer_red"
+                                <!-- Gesamtprüfung 13.12.2026: Tragkraft vom Server (Einstellung vehicles.gloveBoxMaxWeight) statt fest 3 kg -->
+                                <div v-if="gloveBoxWeight >= parseInt((gloveBoxMax()/4)*3)" class="inv_layer inv_weight_layer_red"
                                     v-bind:style="{width: gloveBoxBar+'%'}"></div>
-                                <div v-if="gloveBoxWeight >= (3/4) && gloveBoxWeight < parseInt((3/4)*3)"
+                                <div v-if="gloveBoxWeight >= (gloveBoxMax()/4) && gloveBoxWeight < parseInt((gloveBoxMax()/4)*3)"
                                     class="inv_layer inv_weight_layer_yellow" v-bind:style="{width: gloveBoxBar+'%'}">
                                 </div>
-                                <div v-if="gloveBoxWeight < (3/4)" class="inv_layer inv_weight_layer_green"
+                                <div v-if="gloveBoxWeight < (gloveBoxMax()/4)" class="inv_layer inv_weight_layer_green"
                                     v-bind:style="{width: gloveBoxBar+'%'}"></div>
                                 <div class="inv_label_weight">
-                                    {{ gloveBoxWeight.toFixed(2) }}/3kg</div>
+                                    {{ gloveBoxWeight.toFixed(2) }}/{{ gloveBoxMax() }}kg</div>
                             </div>
                         </div>
                     </div>
@@ -1758,6 +1759,11 @@
             }
         },
         methods: {
+            /** Gesamtprüfung 13.12.2026: Handschuhfach-Tragkraft aus dem Inventar-JSON (gloveBoxMaxWeight); 3 kg nur als Rückfall */
+            gloveBoxMax: function () {
+                const max = Number(this.playerData && this.playerData.gloveBoxMaxWeight);
+                return max > 0 ? max : 3;
+            },
             setData: function (data) {
                 this.playerData = JSON.parse(data)
                 this.setInventoryWeight()
@@ -1911,7 +1917,7 @@
                             .gloveBoxItems [i].weight)
                     }
                 this.gloveBoxBar = 0;
-                this.gloveBoxBar = ((this.gloveBoxWeight / 3) * 100)
+                this.gloveBoxBar = ((this.gloveBoxWeight / this.gloveBoxMax()) * 100) // Gesamtprüfung 13.12.2026: Tragkraft vom Server
             },
             useItem: function (item) {
                 if (item.usable) {
@@ -1994,7 +2000,7 @@
                         if(this.newInv == 11) maxWeight = ((400 - this.workingWeight) > 0 ? (400 - this.workingWeight) : 0); // Fraction Laboratory
                         if(this.newInv == 10) maxWeight = ((this.playerData.houseMax - this.houseWeight) > 0 ? (this.playerData.houseMax - this.houseWeight) : 0);
                         if(this.newInv == 17) maxWeight = ((this.playerData.houseExpansionMax - this.houseExpansionWeight) > 0 ? (this.playerData.houseExpansionMax - this.houseExpansionWeight) : 0); // Ausbau-Materiallager
-                        if(this.newInv == 12) maxWeight = ((3 - this.gloveBoxWeight) > 0 ? (3 - this.gloveBoxWeight) : 0);
+                        if(this.newInv == 12) maxWeight = ((this.gloveBoxMax() - this.gloveBoxWeight) > 0 ? (this.gloveBoxMax() - this.gloveBoxWeight) : 0); // Gesamtprüfung 13.12.2026
                         if(this.newInv == 14) maxWeight = ((this.playerData.storageMax - this.storageWeight) > 0 ? (this.playerData.storageMax - this.storageWeight) : 0); // Character Spind
                         if(this.newInv == 15) maxWeight = ((this.playerData.storageMax - this.storageWeight) > 0 ? (this.playerData.storageMax - this.storageWeight) : 0); // Fraction Spind
 
