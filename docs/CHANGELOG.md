@@ -8,6 +8,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - **Laptop:** GOV sieht die GOV-App und die Army die Army-App jetzt in jedem Rang (vorher erst ab Rang 12). Leitungsknöpfe (Rang, Kick, Rechte) bleiben der Leitung vorbehalten; Unit-Chiefs und -Commander können so Mitglieder in ihre Unit aufnehmen.
 - **Akten:** Die „Akte erlassen“-Mail kommt nur noch bei reinen Bußgeld-Paragraphen. Wird ein Eintrag mit Hafteinheiten gelöscht, gibt es keine Mail mehr (wie schon bei der Vergabe).
 - **Karte:** Hang und Anwesen am früheren Devin-Weston-Anwesen (Tongva Estate) werden jetzt für alle automatisch geladen – man fällt dort nicht mehr durch.
+- **Suspendierung:** Suspendiert und aufgehoben wird jetzt direkt beim Spieler: Fraktions-App → Verwaltung → „Verwalten“ → „Suspendieren“ (FIB-Leitung, in allen Staats-Apps). Das Fenster zeigt den aktuellen Stand (bis wann, von wem, Grund) und bietet Grund, Dauer in Stunden/Tagen, Schnellwahl und „unbefristet“ statt des Datumsfelds. Die Namenssuche in der FIB-Verwaltung ist entfernt; dort bleibt die Übersicht der Suspendierten mit „Aufheben“ und den letzten Vorgängen. Nach dem Speichern aktualisiert sich die Mitgliederliste der offenen App.
 
 ## 13.12.2026 – Wünsche Runde 6
 

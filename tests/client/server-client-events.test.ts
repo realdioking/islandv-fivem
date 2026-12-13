@@ -52,8 +52,12 @@ Object.setPrototypeOf(
  * noch vorkommen (sonst veraltet und zu löschen).
  */
 // 12.12.2026: SaltyChat_PlayerDied, yaca:setAlive, atm_responseData, clothShop_responseData, fuelstation_responseData,
-// login_getUsername und player_carry_start wurden als tote Events entfernt (Betreiberfreigabe) – die Liste ist leer.
-const NO_RECEIVER = new Map<string, string>([]);
+// login_getUsername und player_carry_start wurden als tote Events entfernt (Betreiberfreigabe) – die Liste war danach leer.
+const NO_RECEIVER = new Map<string, string>([
+  // Wünsche Runde 7 (13.12.2026): Antwort der alten Schnittstelle laptop_fib_getSuspend (Server-Handler bleibt bestehen);
+  // die Apps fragen sie nicht mehr an – der Verwalten-Dialog (SuspendDialog.vue) nutzt die Daten der Verwaltungsliste.
+  ['laptop_fib_setSuspendData', 'Antwort der alten Schnittstelle laptop_fib_getSuspend, ohne Aufrufer in der UI (Wünsche Runde 7)'],
+]);
 
 const walk = (d: string): string[] =>
   readdirSync(d).flatMap((f) => {

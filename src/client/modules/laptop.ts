@@ -11,7 +11,6 @@ import { readWaypoint } from './zones';
  */
 const STREIFEN_APPS = ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY', 'SPECIAL'];
 const EINSATZ_APPS = ['LSPD', 'FIB', 'GOVERMENT', 'ARMY', 'SPECIAL'];
-const SUSPEND_APPS = ['FIB', 'LSPD', 'LSMC', 'DRIVING', 'GOVERMENT'];
 const FRACTION_APPS = ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY', 'SPECIAL', 'DARKNET'];
 
 /** Rohe JSON-Einsetzung des Bestands: Objekt, wenn parsebar, sonst der Text */
@@ -87,7 +86,8 @@ export function initLaptop(): void {
     for (const app of ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY']) callSubComponent(app, ['serviceNumber'], 'setData', 'setServiceNumberData', [str(d)]);
   });
   // FIB-Verwaltung › Suspendierungen (13.12.2026, server/laptop/fib-suspension.ts)
-  for (const a of ['open', 'search', 'set', 'lift']) forward(`laptop_fib_suspension_${a}`);
+  // Wünsche Runde 7: Namenssuche (search) entfernt; set/lift kommen aus dem Verwalten-Dialog aller Staats-Apps (SuspendDialog.vue)
+  for (const a of ['open', 'set', 'lift']) forward(`laptop_fib_suspension_${a}`);
   manual.add('laptop_fib_suspension_setData');
   onEvent('laptop_fib_suspension_setData', (w: unknown, d: unknown) => callComponent('FIB', 'setSuspensionData', [str(w), str(d)], true));
   onEvent('laptop_support_setData', (w: unknown, d: unknown) => callComponent('SUPPORT', 'setData', [w, str(d)], true));
@@ -169,10 +169,6 @@ export function initLaptop(): void {
     onEvent(event, (w: unknown, d: unknown) => callComponent(target, 'setStreifen', [str(w), str(d)], true));
   }
   onEvent('laptop_special_setEinsätze', (w: unknown, d: unknown) => callComponent('SPECIAL', 'setEinsätze', [str(w), str(d)], true));
-  // in fünf Dateien registriert – im Bestand liefen alle
-  onEvent('laptop_fib_setSuspendData', (characterId: unknown, suspend: unknown) => {
-    for (const app of SUSPEND_APPS) callComponent(app, 'setSuspendData', [characterId, str(suspend)], true);
-  });
 
   // Gifts: Laptop.setGiftsData(JSON-Text) und CustomEvent im Fenster (über die Komponente)
   onEvent('laptop_gifts_setData', (d: unknown) => callComponent('Laptop', 'setGiftsData', [typeof d === 'string' ? d || '{}' : JSON.stringify(d ?? {})], true));

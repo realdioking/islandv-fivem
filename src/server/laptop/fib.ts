@@ -62,8 +62,11 @@ import {
 
 /**
  * PLY-11 Laptop – FIB (RemoteEvent/Laptop/Apps/LaptopFIBEvent.cs). `laptop_getUserFractionID` liegt in core.ts.
- * Die Suspendierung (laptop_fib_getSuspend/setSuspend) wird von allen Staatsfraktions-Apps benutzt (LSPD, LSMC, DMV,
+ * Die Suspendierung (laptop_fib_getSuspend/setSuspend) wurde von allen Staatsfraktions-Apps benutzt (LSPD, LSMC, DMV,
  * DOJ, Army senden refreshFractionId 2/1/4/6/7); berechtigt ist nur die FIB-Leitung (Rang ≥ fib.suspendMinRank, Standard 10).
+ * Wünsche Runde 7 (13.12.2026): Die Oberfläche nutzt laptop_fib_getSuspend/setSuspend NICHT mehr – der Verwalten-Dialog
+ * aller Apps (SuspendDialog.vue) sendet laptop_fib_suspension_set/_lift (laptop/fib-suspension.ts, mit Dauer in Stunden,
+ * unbefristet und Auffrischen der App-Liste). Die beiden Handler bleiben als Schnittstelle bestehen (gleiche Prüfungen).
  * Kern, Protokoll, FIB-Verwaltung „Suspendierungen“: fraction/suspension.ts, laptop/fib-suspension.ts (13.12.2026).
  *
  * Nicht hier registriert (Client biegt um): laptop_fib_streifenActive / laptop_fib_streifen_* (→ laptop_streifen_*),
@@ -371,8 +374,9 @@ export function registerLaptopFib(): void {
   onClient('laptop_fib_gtf', [ID] as const, withChar((p, c, a) => toggleGtf(p, c, a, FIB_CONFIG)));
   onClient('laptop_fib_fmedic', [ID] as const, withChar((p, c, a) => toggleFmedic(p, c, a, FIB_CONFIG)));
   onClient('laptop_fib_civilduty', [ID] as const, withChar(toggleCivilduty));
+  // getSuspend/setSuspend: alte Schnittstelle (Datum als Text), seit Wünsche Runde 7 ohne Aufrufer in der UI
   onClient('laptop_fib_getSuspend', [ID] as const, withChar(getSuspend));
-  // 4. Argument (13.12.2026): optionaler Grund – FIB.vue sendet ihn, die anderen Apps (noch) nicht
+  // Schnittstelle bleibt (Wünsche Runde 7: von der UI nicht mehr benutzt, siehe Kopfkommentar); 4. Argument optionaler Grund
   onClient('laptop_fib_setSuspend', [ID, arg.optional(arg.str(64), ''), arg.optional(arg.int(), FIB), arg.optional(arg.str(512), '')] as const, withChar(setSuspend));
 
   // Häftlinge (Bestand: kein Handler)

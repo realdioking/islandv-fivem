@@ -2,7 +2,7 @@ import { characterOf, type Character } from '../character/character';
 import { onClient } from '../core/events';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
-import { arg } from '../../shared/validation';
+import { arg, ValidationError, type ArgSpec } from '../../shared/validation';
 import {
   actorOf,
   applySuspension,
@@ -17,8 +17,6 @@ import {
   recentSuspensionLog,
   registerSuspensionLoginNotice,
   S_SUSPEND_MIN_RANK,
-  SEARCH_MIN,
-  searchOfficers,
   suspendedList,
   suspendRightError,
   targetError,
@@ -26,21 +24,61 @@ import {
 } from '../fraction/suspension';
 import { Fraction } from '../../shared/fractions';
 import { isSuspended } from '../../shared/suspension';
+import { sendFibManage } from './fib';
+import { sendLspdManage } from './lspd';
+import { lsmcManage } from './lsmc';
+import { drivingManage } from './driving';
+import { govApp } from './gov';
+import { armyApp } from './army';
 
 /**
- * FIB-Laptop › Verwaltung › Abschnitt „Suspendierungen“ (Betreiberwunsch 13.12.2026). Kern: fraction/suspension.ts.
+ * FIB-Laptop: Suspendierung von Beamten (Betreiberwunsch 13.12.2026). Kern: fraction/suspension.ts.
+ *
+ * Wünsche Runde 7 (13.12.2026): „Suspendierungen soll mit in den Verwalten button rein im Verwaltung tab so das man den
+ * spieler von dort aus suspendiert und nicht mit name eingeben in einem feld“. Suspendiert/aufgehoben wird seitdem im
+ * Verwalten-Dialog des Mitglieds aller Staats-Apps (ui SuspendDialog.vue); die Namenssuche
+ * (laptop_fib_suspension_search) ist entfernt. Im FIB-Verwaltungsreiter bleibt die Übersicht (aktuell Suspendierte mit
+ * Aufheben, letzte Vorgänge).
  *
  * Events (Client → Server, alle Rechte serverseitig: FIB, Rang ≥ fib.suspendMinRank, selbst nicht suspendiert):
- * - laptop_fib_suspension_open()                                  → Liste der Suspendierten + letzte Protokolleinträge
- * - laptop_fib_suspension_search(name)                            → Beamte des öffentlichen Dienstes (max. 25)
- * - laptop_fib_suspension_set(characterId, grund, stunden)        → stunden 0 = unbefristet, Grund Pflicht
- * - laptop_fib_suspension_lift(characterId, grund?)               → Aufheben, Grund optional
- * Antwort: laptop_fib_suspension_setData(fenster, JSON) mit fenster 'list' | 'search'.
- * Die Fraktion kommt immer aus dem Charakter des Aufrufers, nie vom Client.
+ * - laptop_fib_suspension_open()                                         → Übersicht: Suspendierte + letzte Protokolleinträge
+ * - laptop_fib_suspension_set(characterId, grund, stunden, app?)         → stunden 0 = unbefristet, Grund Pflicht
+ * - laptop_fib_suspension_lift(characterId, grund?, app?)                → Aufheben, Grund optional
+ * `app` (optional, Standard 0): Fraktions-ID der offenen Laptop-App, deren Verwaltungsliste nach Erfolg neu gesendet
+ * wird (REFRESH_APPS; 0 = nur die Übersicht). Nur diese Werte sind erlaubt, alles andere verwirft der Validator.
+ * Antwort: laptop_fib_suspension_setData('list', JSON) – nach jeder Änderung, dazu ggf. laptop_<app>_setManageActive.
+ * Die Fraktion des Handelnden kommt immer aus seinem Charakter, nie vom Client.
  */
 const ID = arg.int(0, 2_147_483_647);
 const LOG_ENTRIES = 15;
 const TITLE = 'Suspendierung';
+
+/**
+ * Verwaltungslisten, die nach einer Änderung neu gesendet werden können (je App die Funktion ihres manageActive-Events;
+ * jede prüft selbst, ob der Aufrufer die Liste sehen darf – FIB ab fib.suspendMinRank darf alle).
+ */
+const REFRESH_APPS: Readonly<Record<number, (p: IvPlayer, c: Character) => Promise<void>>> = {
+  [Fraction.SAMD]: (p, c) => lsmcManage(p, c),
+  [Fraction.SAPD]: (p, c) => sendLspdManage(p, c),
+  [Fraction.FIB]: (p, c) => sendFibManage(p, c),
+  [Fraction.DMV]: (p, c) => drivingManage(p, c),
+  [Fraction.DOJ]: (p, c) => govApp.manageActive(p, c),
+  [Fraction.ARMY]: (p, c) => armyApp.manageActive(p, c),
+};
+export const REFRESH_APP_IDS: readonly number[] = Object.keys(REFRESH_APPS).map(Number);
+
+/** Optionales letztes Argument: 0 (keine App) oder eine Fraktions-ID aus REFRESH_APPS */
+export const REFRESH_ARG: ArgSpec<number> = arg.optional(
+  {
+    name: 'refreshApp',
+    parse: (v) => {
+      const n = arg.int(0, 99).parse(v);
+      if (n !== 0 && !REFRESH_APP_IDS.includes(n)) throw new ValidationError('Unbekannte App');
+      return n;
+    },
+  },
+  0,
+);
 
 export interface SuspensionWindow {
   /** Abschnitt sichtbar (FIB ab Mindestrang) */
@@ -67,19 +105,19 @@ async function sendList(p: IvPlayer, c: Character): Promise<void> {
   p.triggerEvent('laptop_fib_suspension_setData', 'list', JSON.stringify(await suspensionWindow(c)));
 }
 
+/** Nach einer Änderung: Übersicht im FIB-Laptop immer, dazu die Verwaltungsliste der App, aus der gehandelt wurde */
+async function refreshAfter(p: IvPlayer, c: Character, app: number): Promise<void> {
+  await sendList(p, c);
+  const refresh = REFRESH_APPS[app];
+  if (refresh) await refresh(p, c);
+}
+
 export async function openSuspensions(p: IvPlayer, c: Character): Promise<void> {
   if (c.fractionId !== Fraction.FIB) return; // nur der FIB-Laptop fragt an
   await sendList(p, c);
 }
 
-export async function searchSuspendable(p: IvPlayer, c: Character, query: string): Promise<void> {
-  const err = suspendRightError(c);
-  if (err) return notify(p, 'red', TITLE, err);
-  if (query.trim().length < SEARCH_MIN) return notify(p, 'red', TITLE, `Bitte mindestens ${SEARCH_MIN} Zeichen eingeben.`);
-  p.triggerEvent('laptop_fib_suspension_setData', 'search', JSON.stringify(await searchOfficers(c, query)));
-}
-
-export async function suspendOfficer(p: IvPlayer, c: Character, characterId: number, rawReason: string, hours: number): Promise<void> {
+export async function suspendOfficer(p: IvPlayer, c: Character, characterId: number, rawReason: string, hours: number, app = 0): Promise<void> {
   const err = suspendRightError(c, isAllowedSelfSuspension(c, characterId));
   if (err) return notify(p, 'red', TITLE, err);
   const reason = cleanReason(rawReason, true);
@@ -91,10 +129,10 @@ export async function suspendOfficer(p: IvPlayer, c: Character, characterId: num
   const terr = targetError(c, t, false);
   if (terr) return notify(p, 'red', TITLE, terr);
   notify(p, 'green', TITLE, await applySuspension(t, until, reason, actorOf(c), 'fib'));
-  await sendList(p, c);
+  await refreshAfter(p, c, app);
 }
 
-export async function liftOfficer(p: IvPlayer, c: Character, characterId: number, rawReason: string): Promise<void> {
+export async function liftOfficer(p: IvPlayer, c: Character, characterId: number, rawReason: string, app = 0): Promise<void> {
   const err = suspendRightError(c, isAllowedSelfSuspension(c, characterId));
   if (err) return notify(p, 'red', TITLE, err);
   const reason = cleanReason(rawReason, false);
@@ -105,11 +143,11 @@ export async function liftOfficer(p: IvPlayer, c: Character, characterId: number
   if (terr) return notify(p, 'red', TITLE, terr);
   if (!isSuspended(t)) {
     notify(p, 'red', TITLE, MSG.notSuspended);
-    return sendList(p, c);
+    return refreshAfter(p, c, app); // Anzeige war veraltet
   }
   await liftSuspension(t, reason, actorOf(c), 'fib');
   notify(p, 'green', TITLE, `Suspendierung von ${t.name} wurde aufgehoben.`);
-  await sendList(p, c);
+  await refreshAfter(p, c, app);
 }
 
 export function registerFibSuspension(): void {
@@ -123,7 +161,6 @@ export function registerFibSuspension(): void {
   registerSuspensionLoginNotice();
   const reason = arg.optional(arg.str(512), '');
   onClient('laptop_fib_suspension_open', [], withChar(openSuspensions));
-  onClient('laptop_fib_suspension_search', [arg.optional(arg.str(64), '')] as const, withChar(searchSuspendable));
-  onClient('laptop_fib_suspension_set', [ID, reason, arg.int()] as const, withChar(suspendOfficer));
-  onClient('laptop_fib_suspension_lift', [ID, reason] as const, withChar(liftOfficer));
+  onClient('laptop_fib_suspension_set', [ID, reason, arg.int(), REFRESH_ARG] as const, withChar(suspendOfficer));
+  onClient('laptop_fib_suspension_lift', [ID, reason, REFRESH_ARG] as const, withChar(liftOfficer));
 }

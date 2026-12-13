@@ -361,24 +361,11 @@
                         </div>
                     </div>
 
-                    <!-- Modal Suspendierung (nur für FIB Rank 10+) -->
+                    <!-- Modal Suspendierung (FIB ab fib.suspendMinRank) – Formular SuspendDialog.vue, Wünsche Runde 7 (13.12.2026) -->
                     <div v-if="showSuspendModal" class="fib_modal_overlay" @click.self="closeSuspendModal">
                         <div class="fib_modal_suspend">
                             <div class="fib_modal_title">Suspendierung – {{ selectedMemberForSuspend ? selectedMemberForSuspend.name : '' }}</div>
-                            <div v-if="suspendCurrentValue" class="fib_modal_current">Aktuelle Suspendierung: {{ suspendLabel(suspendCurrentValue) }}</div>
-                            <div class="fib_modal_row">
-                                <label>Datum & Uhrzeit (bis wann suspendiert):</label>
-                                <input type="text" v-model="suspendDateTime" class="fib_modal_input" placeholder="TT.MM.JJJJ HH:mm" />
-                            </div>
-                            <div class="fib_modal_row">
-                                <label>Grund:</label>
-                                <input type="text" v-model="suspendReason" class="fib_modal_input" maxlength="255" placeholder="Pflicht beim Suspendieren, optional beim Aufheben" />
-                            </div>
-                            <div class="fib_modal_buttons">
-                                <button type="button" class="fib_emergency_btn_green" @click="submitSuspend()">Suspendieren</button>
-                                <button type="button" class="fib_emergency_btn_rangdown" @click="removeSuspend()">Aufheben</button>
-                                <button type="button" class="fib_modal_btn_cancel" @click="closeSuspendModal()">Abbrechen</button>
-                            </div>
+                            <SuspendDialog :member="selectedMemberForSuspend" :refresh-fraction-id="3" @close="closeSuspendModal" />
                         </div>
                     </div>
 
@@ -400,6 +387,7 @@
     import MemberServiceNumber from "./MemberServiceNumber.vue"
     import FibSuspensions from "./FibSuspensions.vue"
     import { suspendBadge, suspendTitle } from "./suspension-format.js"
+    import SuspendDialog from "./SuspendDialog.vue"
     import AKTE from "./AKTE.vue"
     import KENNZEICHEN from "./KENNZEICHEN.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
@@ -414,6 +402,7 @@
             data: String
         },
         components: {
+            SuspendDialog,
             MemberRights,
             MemberServiceNumber,
             FibSuspensions,
@@ -499,9 +488,6 @@
                 editVehicleId: 0,
                 showSuspendModal: false,
                 selectedMemberForSuspend: null,
-                suspendDateTime: "",
-                suspendReason: "",
-                suspendCurrentValue: "",
                 showManageModal: false,
                 selectedMemberForManage: null
             }
@@ -862,81 +848,23 @@
                 this.showManageModal = false;
                 this.selectedMemberForManage = null;
             },
+            // Wünsche Runde 7 (13.12.2026): Suspendieren/Aufheben im Verwalten-Dialog (SuspendDialog.vue); aktueller Stand
+            // (Ende, Aussteller, Grund) aus der zuletzt geladenen Verwaltungsliste – der Server sendet sie nach jeder Änderung neu.
             openSuspendModal: function(member) {
-                if (this.isBrowserMode()) return;
-                this.selectedMemberForSuspend = member;
-                this.suspendCurrentValue = member.suspend || "";
-                this.suspendDateTime = "";
-                this.suspendReason = "";
+                if (!member) return;
+                var list = (this.fibManage && this.fibManage.members) || [];
+                this.selectedMemberForSuspend = list.find(function(m) { return m.id === member.id; }) || member;
                 this.showSuspendModal = true;
-                mp.trigger('laptop_fib_getSuspend', member.id);
             },
             closeSuspendModal: function() {
                 this.showSuspendModal = false;
                 this.selectedMemberForSuspend = null;
-                this.suspendDateTime = "";
-                this.suspendReason = "";
-                this.suspendCurrentValue = "";
             },
             suspendBadge: suspendBadge,
             suspendTitle: suspendTitle,
-            suspendLabel: function(s) {
-                var f = this.formatSuspend(s);
-                return f === "unbefristet" ? f : "bis " + f;
-            },
-            formatSuspend: function(s) {
-                if (!s) return "";
-                // 13.12.2026: unbefristete Suspendierung steht als 9999-12-31 in der Datenbank (shared/suspension.ts)
-                if (String(s).indexOf("9999-") === 0) return "unbefristet";
-                var d = s.replace(" ", "T");
-                if (d.length >= 16) return d.slice(8, 10) + "." + d.slice(5, 7) + "." + d.slice(0, 4) + " " + d.slice(11, 16);
-                return s;
-            },
-            parseGermanDateTime: function(s) {
-                if (!s || typeof s !== 'string') return null;
-                s = s.trim();
-                var m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})$/);
-                if (m) {
-                    var d = parseInt(m[1], 10), mo = parseInt(m[2], 10), y = parseInt(m[3], 10);
-                    var h = parseInt(m[4], 10), min = parseInt(m[5], 10);
-                    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && h >= 0 && h <= 23 && min >= 0 && min <= 59)
-                        return y + "-" + (mo < 10 ? "0" : "") + mo + "-" + (d < 10 ? "0" : "") + d + " " + (h < 10 ? "0" : "") + h + ":" + (min < 10 ? "0" : "") + min;
-                }
-                return null;
-            },
-            submitSuspend: function() {
-                if (this.isBrowserMode() || !this.selectedMemberForSuspend) return;
-                var dt = this.suspendDateTime;
-                if (!dt) {
-                    if (typeof mp !== "undefined" && mp.trigger) mp.trigger("notification_send", JSON.stringify({ color: "red", header: "Fehler", text: "Bitte Datum und Uhrzeit eingeben (TT.MM.JJJJ HH:mm).", time: 5000 })); // Audit 12.12.2026: notification_show hatte keinen Empfänger
-                    return;
-                }
-                var str = this.parseGermanDateTime(dt);
-                if (!str) {
-                    if (typeof mp !== "undefined" && mp.trigger) mp.trigger("notification_send", JSON.stringify({ color: "red", header: "Fehler", text: "Ungültiges Format. Bitte TT.MM.JJJJ HH:mm eingeben.", time: 5000 })); // Audit 12.12.2026
-                    return;
-                }
-                var reason = String(this.suspendReason || "").trim();
-                if (reason.length < 3) {
-                    mp.trigger("notification_send", JSON.stringify({ color: "red", header: "Fehler", text: "Bitte einen Grund angeben (mindestens 3 Zeichen).", time: 5000 }));
-                    return;
-                }
-                mp.trigger('laptop_fib_setSuspend', this.selectedMemberForSuspend.id, str, 3, reason);
-                this.closeSuspendModal();
-            },
-            removeSuspend: function() {
-                if (this.isBrowserMode() || !this.selectedMemberForSuspend) return;
-                mp.trigger('laptop_fib_setSuspend', this.selectedMemberForSuspend.id, "", 3, String(this.suspendReason || "").trim());
-                this.closeSuspendModal();
-            },
             // laptop_fib_suspension_setData (Rückfall, falls der Abschnitt nicht über $refs erreichbar ist)
             setSuspensionData: function(win, json) {
                 if (this.$refs.suspensions) this.$refs.suspensions.setData(win, json);
-            },
-            setSuspendData: function(characterId, suspendStr) {
-                if (this.showSuspendModal && this.selectedMemberForSuspend && this.selectedMemberForSuspend.id === characterId) {
-                    this.suspendCurrentValue = suspendStr || "";
-                }
             }
         },
         mounted: function () {

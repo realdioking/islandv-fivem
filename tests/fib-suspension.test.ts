@@ -4,7 +4,7 @@ import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 /**
  * 13.12.2026 – Suspendierung von Beamten durch das FIB (fraction/suspension.ts, laptop/fib-suspension.ts):
  * Rechte (Mindestrang als Einstellung, selbst suspendiert), Ziele, Grund/Dauer, Wirkung (Dienst, Zivildienst, DB online/
- * offline), Protokoll, Benachrichtigungen, Liste/Suche, Login-Hinweis, Testserver-Selbstziel, Dienstsperre-Texte.
+ * offline), Protokoll, Benachrichtigungen, Liste, Refresh der App-Listen (Wünsche Runde 7), Login-Hinweis, Testserver-Selbstziel, Dienstsperre-Texte.
  */
 const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
 const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
@@ -170,7 +170,7 @@ describe('Rechte und Fenster', () => {
     await call('laptop_fib_suspension_set', 5, 400, 'Dienstvergehen', 24);
     expect(texts(5)).toContain(S.MSG.denied);
     expect(cop.suspend).toBeNull();
-    await call('laptop_fib_suspension_search', 5, 'Cop');
+    await call('laptop_fib_suspension_lift', 5, 400, '');
     expect(to(5, 'laptop_fib_suspension_setData')).toHaveLength(0);
   });
 });
@@ -248,7 +248,7 @@ describe('Suspendieren', () => {
   });
 });
 
-describe('Aufheben, Liste, Suche, Login', () => {
+describe('Aufheben, Liste, Refresh, Login', () => {
   it('aufheben: Grund optional, DB leert Zusatzspalten, Protokoll, Leitung; nicht suspendiert → Hinweis', async () => {
     await call('laptop_fib_suspension_lift', 2, 400, '');
     expect(texts(2)).toContain(S.MSG.notSuspended);
@@ -285,35 +285,57 @@ describe('Aufheben, Liste, Suche, Login', () => {
     expect(list[0]).toMatchObject({ fraction: 'SAPD', reason: 'Amtsmissbrauch', by: 'Lead Test', since: '13.12.2026 18:00' });
   });
 
-  it('Suche: mind. 2 Zeichen, LIKE maskiert, nur öffentlicher Dienst, online vor DB', async () => {
-    await call('laptop_fib_suspension_search', 2, 'a');
-    expect(texts(2)).toContain('Bitte mindestens 2 Zeichen eingeben.');
-    let likeParam: unknown;
-    respond = (sql, params) => {
-      if (!sql.includes('LIKE ?')) return [];
-      likeParam = params.at(-1);
-      return [
-        { id: 400, firstname: 'Cop', lastname: 'Test', fractionID: 2, fracRank: 5, suspend: null }, // online überschreibt
-        { id: 888, firstname: 'Ted', lastname: 'Test', fractionID: 7, fracRank: 3, suspend: '2099-01-01 00:00:00' },
-      ];
-    };
-    await call('laptop_fib_suspension_search', 2, 'Te%st');
-    expect(likeParam).toBe('%te\\%st%');
-    respond = (sql) =>
-      sql.includes('LIKE ?')
-        ? [
-            { id: 400, firstname: 'Cop', lastname: 'Test', fractionID: 2, fracRank: 5, suspend: null },
-            { id: 888, firstname: 'Ted', lastname: 'Test', fractionID: 7, fracRank: 3, suspend: '2099-01-01 00:00:00' },
-          ]
-        : [];
-    await call('laptop_fib_suspension_search', 2, 'test');
-    const res = lastData<{ id: number; fraction: string; online: boolean; suspended: boolean; canSuspend: boolean }[]>(2, 'search')!;
-    const byId = new Map(res.map((r) => [r.id, r]));
-    expect(byId.get(400)).toMatchObject({ fraction: 'SAPD', online: true, suspended: false, canSuspend: true });
-    expect(byId.get(888)).toMatchObject({ fraction: 'Army', online: false, suspended: true });
-    expect(byId.has(600)).toBe(false); // Gang nie
-    expect(byId.get(100)).toMatchObject({ canSuspend: false }); // Direktor: höherer Rang
-    expect(byId.get(200)).toMatchObject({ canSuspend: false }); // selbst
+  it('Wünsche Runde 7: Namenssuche entfernt (kein Handler, keine Suchfunktion im Kern)', async () => {
+    expect(handlers.has('laptop_fib_suspension_search')).toBe(false);
+    expect((S as Record<string, unknown>).searchOfficers).toBeUndefined();
+    expect((S as Record<string, unknown>).SEARCH_MIN).toBeUndefined();
+  });
+
+  it('Wünsche Runde 7: Refresh-Argument – Verwaltungsliste der offenen App kommt nach Erfolg neu', async () => {
+    const cases: [number, string][] = [
+      [1, 'laptop_lsmc_setManageActive'],
+      [2, 'laptop_lspd_setManageActive'],
+      [3, 'laptop_fib_setManageActive'],
+      [4, 'laptop_driving_setManageActive'],
+      [6, 'laptop_GOVERMENT_setManageActive'],
+      [7, 'laptop_army_setManageActive'],
+    ];
+    for (const [app, ev] of cases) {
+      emitted.length = 0;
+      cop.suspend = null;
+      await call('laptop_fib_suspension_set', 2, 400, 'Dienstvergehen', 24, app);
+      expect(cop.suspend).not.toBeNull();
+      expect(to(2, ev)).toHaveLength(1);
+      expect(lastData(2, 'list')).toBeDefined(); // Übersicht immer
+      emitted.length = 0;
+      await call('laptop_fib_suspension_lift', 2, 400, '', app);
+      expect(cop.suspend).toBeNull();
+      expect(to(2, ev)).toHaveLength(1);
+    }
+    // ohne Argument (Übersicht im FIB-Reiter): nur die Liste, keine App-Liste
+    emitted.length = 0;
+    await call('laptop_fib_suspension_set', 2, 400, 'Dienstvergehen', 24);
+    expect(lastData(2, 'list')).toBeDefined();
+    expect(emitted.some((e) => e.name.endsWith('_setManageActive'))).toBe(false);
+  });
+
+  it('Wünsche Runde 7: Refresh-Argument – nur erlaubte Werte; bei Fehlern keine Liste', async () => {
+    for (const bad of [5, 8, -1, 100, 'x', 2.5]) {
+      await call('laptop_fib_suspension_set', 2, 400, 'Dienstvergehen', 24, bad);
+      await call('laptop_fib_suspension_lift', 2, 400, '', bad);
+    }
+    expect(cop.suspend).toBeNull();
+    expect(executed).toHaveLength(0);
+    // Rechte bleiben im Kern: FIB Rang 9 bekommt mit gültiger App weder Wirkung noch Liste
+    emitted.length = 0;
+    await call('laptop_fib_suspension_set', 3, 400, 'Dienstvergehen', 24, 2);
+    expect(texts(3)).toContain(S.MSG.denied);
+    expect(to(3, 'laptop_lspd_setManageActive')).toHaveLength(0);
+    expect(cop.suspend).toBeNull();
+    // Ziel ohne Suspendierung: Hinweis und frische Liste (Anzeige war veraltet)
+    await call('laptop_fib_suspension_lift', 2, 400, '', 2);
+    expect(texts(2)).toContain(S.MSG.notSuspended);
+    expect(to(2, 'laptop_lspd_setManageActive')).toHaveLength(1);
   });
 
   it('Login-Hinweis mit Grund für offline Suspendierte', async () => {

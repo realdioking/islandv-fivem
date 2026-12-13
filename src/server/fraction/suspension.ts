@@ -20,8 +20,10 @@ import { formatSuspensionDate, isSuspended, isUnlimitedSuspension, suspensionPhr
  *
  * Bestand (LaptopFIBEvent.laptop_fib_setSuspend): FIB ab Rang 10 setzt `characters.suspend` (Enddatum) für Mitglieder
  * der Staatsfraktionen über den Verwalten-Tab der jeweiligen Fraktions-App; Dienst/Spezialdienst prüfen das Datum.
- * Dieses Modul ist der gemeinsame Kern für beide Wege (alter Verwalten-Tab und neuer Abschnitt „Suspendierungen“ in der
- * FIB-Verwaltung, laptop/fib-suspension.ts) und für /unsuspend:
+ * Dieses Modul ist der gemeinsame Kern für alle Wege (Verwalten-Dialog der Staats-Apps über laptop/fib-suspension.ts,
+ * Übersicht „Suspendierungen“ in der FIB-Verwaltung, die alte Schnittstelle laptop_fib_setSuspend und /unsuspend).
+ * Wünsche Runde 7 (13.12.2026): Die Namenssuche (searchOfficers) ist entfernt – suspendiert wird im Verwalten-Dialog
+ * des Mitglieds:
  *
  * - Berechtigt: FIB ab Mindestrang (Einstellung `fib.suspendMinRank`, Standard 10 wie im Bestand), selbst nicht
  *   suspendiert (ein suspendierter Leiter könnte sonst sich über einen Kollegen „freikaufen“ oder weiter sanktionieren).
@@ -35,7 +37,7 @@ import { formatSuspensionDate, isSuspended, isUnlimitedSuspension, suspensionPhr
  *   ebenfalls. Offline: Dienst-Flags in der DB auf 0. Dienstantritt ist gesperrt über alle Wege (Dienstpunkt,
  *   Spezialdienst, Zivildienst-Punkt, /dienst, /specialdienst, /sf), siehe shared/suspension.ts.
  * - Dauer: Enddatum oder unbefristet (bis zur Aufhebung, Sentinel 9999-12-31, shared/suspension.ts).
- * - Grund: Pflicht im neuen Abschnitt; der alte Verwalten-Tab der anderen Apps hat kein Grundfeld (dort optional).
+ * - Grund: Pflicht beim Suspendieren über laptop_fib_suspension_set; über die alte Schnittstelle laptop_fib_setSuspend optional.
  * - Protokoll: `log_suspension` (V060, Aufbewahrung wie Sanktionen 90 Tage), Grund/Aussteller zusätzlich am Charakter
  *   (`suspend_reason`, `suspend_by_id`, `suspend_by_name`, `suspend_at`) für die Liste der Suspendierten.
  * - Benachrichtigung: Betroffener (online sofort, offline beim nächsten Login), Leitung (ab Rang 10) seiner Fraktion.
@@ -354,18 +356,6 @@ export interface SuspendedEntry {
   canLift: boolean;
 }
 
-export interface OfficerEntry {
-  id: number;
-  name: string;
-  fraction: string;
-  rank: number;
-  online: boolean;
-  suspended: boolean;
-  until: string;
-  /** Darf der Betrachter suspendieren (Ziel-/Rangprüfung) */
-  canSuspend: boolean;
-}
-
 const untilText = (d: Date) => (isUnlimitedSuspension(d) ? 'unbefristet' : formatSuspensionDate(d));
 
 /** Alle aktiv Suspendierten (Fraktion/Rang online aus dem Speicher), sortiert nach Ende */
@@ -403,50 +393,6 @@ export async function suspendedList(viewer: Pick<Character, 'characterId' | 'fra
     });
   }
   return list;
-}
-
-/** LIKE-Muster mit maskierten Platzhaltern */
-const likePattern = (s: string) => `%${s.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
-export const SEARCH_MIN = 2;
-const SEARCH_LIMIT = 25;
-
-/** Beamte (öffentlicher Dienst) nach Namen – online aus dem Speicher (Fraktion/Rang aktuell), sonst DB */
-export async function searchOfficers(viewer: Pick<Character, 'characterId' | 'fracRank'>, query: string, now: number = Date.now()): Promise<OfficerEntry[]> {
-  const q = query.replace(/\s+/g, ' ').trim().toLowerCase();
-  if (q.length < SEARCH_MIN) return [];
-  const ids = [...SUSPENDABLE];
-  const rows = await db().query(
-    `SELECT \`id\`, \`firstname\`, \`lastname\`, \`fractionID\`, \`fracRank\`, \`suspend\` FROM \`characters\` WHERE \`fractionID\` IN (${ids.map(() => '?').join(', ')}) AND CONCAT(\`firstname\`, ' ', \`lastname\`) LIKE ? ORDER BY \`lastname\`, \`firstname\` LIMIT ${SEARCH_LIMIT}`,
-    [...ids, likePattern(q)],
-  );
-  const byId = new Map<number, SuspensionTarget>();
-  for (const r of rows) {
-    const id = num(r.id);
-    byId.set(id, { characterId: id, name: `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`.trim(), fractionId: num(r.fractionID), fracRank: num(r.fracRank), suspend: parseDbDate(r.suspend), online: null });
-  }
-  // Online-Charaktere: Speicher ist maßgeblich (/sf ändert die Fraktion nur im Speicher)
-  for (const o of characters.values()) {
-    if (!o.loaded) continue;
-    if (!byId.has(o.characterId) && !fullName(o).toLowerCase().includes(q)) continue;
-    byId.set(o.characterId, { characterId: o.characterId, name: fullName(o), fractionId: o.fractionId, fracRank: o.fracRank, suspend: o.suspend, online: o });
-  }
-  const list: OfficerEntry[] = [];
-  for (const t of byId.values()) {
-    if (!SUSPENDABLE.has(t.fractionId)) continue;
-    const suspended = t.suspend !== null && t.suspend.getTime() > now;
-    list.push({
-      id: t.characterId,
-      name: t.name,
-      fraction: fractionLabel(t.fractionId),
-      rank: t.fracRank,
-      online: !!t.online,
-      suspended,
-      until: suspended ? untilText(t.suspend!) : '',
-      canSuspend: targetError(viewer, t, false) === null,
-    });
-  }
-  list.sort((a, b) => a.name.localeCompare(b.name, 'de'));
-  return list.slice(0, SEARCH_LIMIT);
 }
 
 export interface SuspensionLogEntry {
