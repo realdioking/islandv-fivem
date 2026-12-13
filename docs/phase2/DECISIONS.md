@@ -135,6 +135,21 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-035 · Neue Systeme und Wünsche 13.12.2026 (V047–V058)
+
+Vom Betreiber freigegeben; Festlegungen der Umsetzung (zur Bestätigung):
+- **Kredite (V050):** Anzahlung ≥ 20 %, Zins 8 %, Laufzeit 10/20/40 Paydays, Höchstkredit 25.000 × Level, 3 verpasste Raten in Folge → Pfändung. Fahrzeug bleibt gesperrt in der Verwahrstelle (keine Rückgabe an den Händler), Haus versiegelt, nach 168 h Rückfall an den Staat mit 50 % Preis abzüglich Restschuld. DB erzwingt einen offenen Kredit je Art/Objekt.
+- **Weazel News (V051):** Firma über das Business-System, Zuordnung per Einstellung `weazel.businessId` (kein Migrations-INSERT, da Besitzer/Name/ID je DB verschieden). Werbung 1.000 $/Tag, 3 Plätze. NEWS-Fraktion unverändert (ungenutzt).
+- **Jagd (V052):** Items 377–383, Jagdgewehr = Musket, Gebiete Paleto Forest/Chiliad, Wildhändler Bayview Lodge, Ziel ≈ 6.750 $/h netto. Koordinaten plausibel gewählt, nicht aus Projektdaten.
+- **Erfolge (V053):** 28 Erfolge ohne Geld-/Item-Belohnung, Zustands-Erfolge (Stufe, Haus, Ehe, Lizenzen) rückwirkend.
+- **Lifeinvader (V047):** Anzeigen persistent mit Ablauf 24 h, Meldungen 5/10 min; Rechte `support.moneyflow`, `welt.lifeinvaderModerate` ab Rang 3.
+- **Türprotokoll (V054):** Aufbrechen wird bewusst nicht protokolliert (Metagaming); Aufbewahrung 30 Tage.
+- **Dienstnummern (V058):** serverweit eindeutig über virtuelle Spalte `NULLIF(dienstnummer,'')` + UNIQUE; Laptop ab Rang 10, `/dienstnummer` ab Rang 9 wie Bestand; Log 30 Tage.
+- **Marktplatz:** nur Initialen an den Client; die Suche findet keine Namen mehr (sonst wäre das Kürzel umgehbar) – Teilfunktion entfernt, Zustimmung offen.
+- **Sperrzonen:** Kartenmarker hat Vorrang, ungültiger Marker → Ablehnung; Farben 59/63 (Alternative 76/38).
+- **Unsichtbarer Berg:** Ursache unbelegt; Diagnose `/mapdiag` statt geratenem Fix. Vermutung Spielbuild 3751.
+- **Boombox (V056):** Sender pflegt Rang 6+, feste Bestandssender entfallen (Stream-URLs nötig). Schließt OPEN-W4.
+
 ## ADR-034 · Visum-Stufen für Fraktionen, Balancing V5–V8, Diebstahl-Notruf (13.12.2026)
 
 Betreiberentscheidungen vom 13.12.2026:

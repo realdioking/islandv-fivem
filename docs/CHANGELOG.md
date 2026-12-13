@@ -3,6 +3,19 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 13.12.2026 – Neue Systeme und Wünsche
+
+- **Neu:** Kredite beim Autohaus und für Häuser (`/kredit`; bei 3 verpassten Raten Pfändung), Jagd mit Jagdschein (DMV) und Wildhändler, Erfolge in der Profil-App (`/erfolge`), Staatslotterie (Handy-App, `/lotto`, Ziehung Sonntag 20:00), Haftbefehle mit Kopfgeld (DOJ), Scheidung beim DOJ (`/scheidung`), Weazel News als Firma (Artikel-App und Werbeplätze).
+- **Lifeinvader:** Kategorien, Ablaufzeit, Melden; Anzeigen überleben Neustarts.
+- **Boombox** spielt echten Ton (Sender trägt die Leitung ein), **Taxameter** (`/taxameter`), **Nagelband** zerstört Reifen.
+- **Marktplatz:** Klick auf die Nummer ruft an, Inserenten nur als Initialen, Gebühr immer vom Bankkonto. Telefonnummern in Laptop-Übersichten sind anklickbar.
+- **Sperrzonen** am gesetzten Kartenmarker, etwas dunklere Blink-Farben.
+- **Support:** Chat-Nachrichten landen im Ticket und erscheinen live im Laptop; Geldfluss-Auswertung; Moderation für Lifeinvader und Weazel.
+- **Fraktionen:** Dienstnummern im Verwaltungs-Tab (ab Rang 10, keine doppelten), Türprotokoll `/tuerlog`.
+- **Handy und Tablet** sind beim Öffnen in der Hand zu sehen.
+- **Admin:** Bau-Befehle wirken sofort, `/buildlist`, `/buildremove`, `/buildmove`, `/mapdiag`.
+- **Behoben:** Item-Händler (Fisch, Rohstoffe, Munition, Casino) führten keine Items; `/dienstnummer … none` löschte nicht; Support-Chat blieb hängen; HTML in Lifeinvader-Anzeigen.
+
 ## 13.12.2026 – Entscheidungen: Visum, Balancing, Diebstahl
 
 - **Fraktionen:** Einladung als Rekrut ab Visum 3; Rang 1 und höher erst ab Visum 4 (Staat) bzw. 5 (Gangs/Darknet). Rekruten verdienen 90 % des Rang-1-Lohns.

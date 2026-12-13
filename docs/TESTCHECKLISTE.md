@@ -399,6 +399,24 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Diebstahl Spielerfahrzeug: Eigentümer + Schlüsselinhaber bekommen Wegpunkt, LSPD-Laptop Notruf „Modell (Kennzeichen)“ mit Route; teures Auto dauert länger
 - [ ] Gestohlenes Auto in der Verwahrstelle: „kostenlos abholen“, auch nach Serverneustart
 
+## 16. Neue Systeme und Wünsche 13.12.2026
+
+- [ ] Serverstart: V047–V054, V056, V058 ohne FEHLER; Index `uq_characters_dienstnummer` vorhanden
+- [ ] Unsichtbarer Berg (Tongva Hills): GTA komplett neu starten, dann `/mapdiag` an der Stelle, Ausgabe weitergeben; `/mapdiag ipl hei_cs1_05 aus/an`
+- [ ] Marktplatz: Klick auf fremde Nummer → Handy-Anrufansicht; Inserent nur „V. N.“; Gebühr nur vom Konto, bei zu wenig Guthaben nichts gebucht
+- [ ] Laptop-Übersicht/Mitgliederliste, Taxi-App: Nummer anklicken ruft an; Leitstellen-Notruf-Button weiter ok
+- [ ] Sperrzone mit Kartenmarker → am Marker; ohne → an eigener Position; Farben nur minimal dunkler
+- [ ] Support-Chat zum Ticket: Zeilen beider Seiten sofort im Ticketverlauf; App-Antwort einmal; /close, „erledigt“, Logout beenden sauber
+- [ ] Dienstnummer als R10 setzen/entfernen (auch offline), doppelte Nummer abgelehnt, unter R10 keine Box
+- [ ] F2/F3: Handy rechts, Tablet links in der Hand, für andere sichtbar; weg bei Schließen, Tod, Fesseln, Einsteigen, Ragdoll, Disconnect
+- [ ] Kredit: Auto/Haus finanzieren, Rate im Payday, 3 Mahnungen → Pfändung, Tilgung, Verkaufssperre
+- [ ] Jagd: Jagdschein (DMV), Gewehr kaufen, Tiere im Gebiet, Ausnehmen mit Messer, Wilderei-Notruf, Wildhändler; Fisch-/Rohstoffhändler führen wieder Items
+- [ ] Erfolge: Profil → Erfolge, Freischaltmeldung, /erfolge
+- [ ] Weazel News: `weazel.businessId` setzen, Artikel schreiben/veröffentlichen, Werbung buchen, Moderation im Support
+- [ ] Lifeinvader: Kategorie, Melden, Moderation, Anzeige nach Neustart noch da; Geldfluss-Reiter
+- [ ] Lotterie, Scheidung, Haftbefehl (Ausstellen, Vollstrecken über Zelle), Taxameter, Nagelband, Boombox-Ton (Sender eintragen)
+- [ ] Bau: /creategarage wirkt sofort, /buildlist, /buildmove, /buildremove mit Abhängigkeitssperre; /tuerlog als Leitung
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt
