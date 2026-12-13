@@ -17,6 +17,7 @@ import { onPressE } from '../keypress/press-e';
 import { fractionStorage } from './storage';
 import { defineSetting } from '../core/server-settings';
 import { removeMemberFromAll } from './streifen';
+import { syncDutyTime } from './duty-time';
 import { dbNum as n, dbBool as b } from '../core/db-values';
 import { round2, roundMoney } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
@@ -456,6 +457,7 @@ export async function changeDuty(p: IvPlayer, c: Character): Promise<void> {
   const text = `${rankName(c.fractionId, c.fracRank)} ${c.firstname} ${c.lastname} meldet sich ${entering ? 'in den Dienst' : 'ab vom Dienst'}!`;
   for (const o of characters.values()) if (o.fractionId === c.fractionId) notify(o.player, 'blue', 'Dienst', text);
   p.triggerEvent('switch_weapon_duty', c.duty);
+  void syncDutyTime(c); // DUTY: Dienstzeit erfassen (fraction/duty-time.ts)
 }
 
 export async function changeSpecialDuty(p: IvPlayer, c: Character): Promise<void> {
@@ -488,6 +490,7 @@ export async function changeSpecialDuty(p: IvPlayer, c: Character): Promise<void
     if (number) notify(o.player, 'red', 'Leitstellen-System', `Die Leitstelle (${number}) wurde freigegeben.`);
   }
   p.triggerEvent('switch_weapon_specialduty', c.specialduty);
+  void syncDutyTime(c); // DUTY: Spezialdienst als eigener Abschnitt
 }
 
 /**
@@ -522,6 +525,7 @@ export async function endDutyStatus(c: Character, which: { duty?: boolean; speci
       p.triggerEvent('switch_weapon_duty', false);
     }
   }
+  void syncDutyTime(c); // DUTY: Dienstzeit-Abschnitt beenden
 }
 
 /**
@@ -554,6 +558,7 @@ export async function applyDutyStatus(c: Character, next: { duty: boolean; speci
     if (prevDuty !== duty) p.triggerEvent('switch_weapon_duty', duty);
     if (prevSpecial !== specialduty) p.triggerEvent('switch_weapon_specialduty', specialduty);
   }
+  void syncDutyTime(c); // DUTY: Dienstzeit-Abschnitt beginnen/beenden/wechseln
 }
 
 /** Zivildienst beim Dienstende beenden (Bestand: im changeDuty-Zweig, durch die Vorprüfung unerreichbar) – FRA-05 */

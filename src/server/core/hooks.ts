@@ -53,4 +53,6 @@ export const hooks = {
   leaveInteriors: new HookList<[IvPlayer]>('leaveInteriors'),
   /** Beamter hat einen Gefangenen über den Zellen-Ablauf eingesperrt (fraction/prison.ts putInCell, z. B. Haftbefehle). */
   prisonerJailed: new HookList<[officer: IvPlayer, prisoner: IvPlayer]>('prisonerJailed'),
+  /** Gegenstand verschoben (inventory_moveItem erfolgreich, z. B. Beschlagnahme-Protokoll der Durchsuchungsbeschlüsse, justice/search-warrants.ts). */
+  itemMoved: new HookList<[p: IvPlayer, oldInv: number, newInv: number, itemId: number, amount: number, typeId: number]>('itemMoved'),
 };

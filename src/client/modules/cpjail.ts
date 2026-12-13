@@ -1,4 +1,4 @@
-import { callRemote, onEvent } from '../core/events';
+import { callRemote, onEvent, reportClientError } from '../core/events';
 
 /**
  * ADM-01 – Port von module/cpjail/index.js (Checkpoint Prison).
@@ -73,6 +73,7 @@ export function initCpjail(): void {
       if (!tick) tick = setTick(frame);
     } catch (e) {
       console.error('CPJail start error: ' + String(e));
+      reportClientError('cpjail_start', e);
     }
   });
   onEvent('cpjail_nextCheckpoint', (done: number, total: number) => {

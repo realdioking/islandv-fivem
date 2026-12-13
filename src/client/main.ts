@@ -58,10 +58,12 @@ import { initVehicleOccupants } from './modules/vehicle-occupants';
 import { initVehicleLockFeedback } from './modules/vehicle-lock-feedback';
 import { initSpikeStrips } from './modules/spike-strips';
 import { localPlayer } from './core/player-state';
+import { initOps } from './modules/ops';
 
 /** Einstieg des Client-Skripts. Systemmodule werden in Phase 3 welleweise ergänzt. */
 windows.init();
 localPlayer.init();
+initOps(); // 13.12.2026 OPS: Fehlertelemetrie Client/Oberfläche, Support-Kontext (früh, damit Fehler der übrigen Module erfasst werden)
 initHud();
 initCam();
 initLogin();

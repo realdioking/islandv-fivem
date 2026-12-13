@@ -1,6 +1,6 @@
 import { CLOTH_SLOTS, FACE_FEATURE_COUNT, overlayColorType, PROP_SLOTS, type Appearance, type Decoration } from '../../shared/appearance';
 import { hairOverlayFor } from '../../shared/hair-overlays';
-import { callRemote, onEvent } from '../core/events';
+import { callRemote, onEvent, reportClientError } from '../core/events';
 import { loadModel } from '../core/util';
 
 /**
@@ -120,7 +120,12 @@ function applyRemote(serverId: number): void {
  */
 let queue: Promise<void> = Promise.resolve();
 const inOrder = <A extends unknown[]>(fn: (...a: A) => void | Promise<void>) => (...a: A) => {
-  queue = queue.then(() => fn(...a)).catch((e) => console.error('[skin]', e));
+  queue = queue
+    .then(() => fn(...a))
+    .catch((e) => {
+      console.error('[skin]', e);
+      reportClientError('skin', e);
+    });
 };
 
 export function initSkin(): void {

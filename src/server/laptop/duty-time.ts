@@ -1,0 +1,189 @@
+import { characterOf, characters, type Character } from '../character/character';
+import { db } from '../core/db';
+import { onClient } from '../core/events';
+import type { IvPlayer } from '../core/player';
+import { rankName } from '../interaction/documents';
+import { arg } from '../../shared/validation';
+import {
+  characterDutyTotals,
+  DUTY_FRACTION_LABEL,
+  fractionDutyTotals,
+  isDutyTracked,
+  minHoursOf,
+  recentDutySessions,
+  weekStart,
+  type DutySessionRow,
+  type DutyTotals,
+} from '../fraction/duty-time';
+import { fullName, LEAD_RANK, num, shortTime } from './staff';
+
+/**
+ * DUTY – Reiter „Dienstzeiten“ in den Laptop-Apps der Staatsfraktionen (LSMC, LSPD, FIB, DRIVING, GOVERMENT, ARMY;
+ * gemeinsame Vue-Komponente DUTYTIME.vue). Kern: fraction/duty-time.ts.
+ *
+ * Rechte (alles serverseitig, Fraktion immer aus dem Charakter, nie vom Client):
+ * - jedes Mitglied einer erfassten Fraktion sieht die eigenen Stunden und die eigenen letzten Abschnitte,
+ * - die Leitung (Rang ≥ 10 wie alle Leitungsaktionen, staff.ts LEAD_RANK) sieht alle Mitglieder der eigenen Fraktion
+ *   mit Stunden diese Woche / letzte Woche / dieser Monat und je Mitglied die letzten Abschnitte.
+ * Nur lesend – deshalb keine Dienst-/Suspendierungspflicht (wie das Ansehen der Dienstnummer).
+ *
+ * Events (Client → Server):
+ * - laptop_dutytime_open()              → laptop_dutytime_setData('overview', JSON)
+ * - laptop_dutytime_detail(characterId) → laptop_dutytime_setData('detail', JSON)
+ * Fehler: laptop_dutytime_setData('error', JSON { message }).
+ */
+export const SESSION_LIMIT = 25;
+const OWN_SESSION_LIMIT = 10;
+
+export const canViewAllDutyTimes = (c: Pick<Character, 'fractionId' | 'fracRank'>): boolean => isDutyTracked(c.fractionId) && c.fracRank >= LEAD_RANK;
+
+const minutes = (s: number) => Math.floor(s / 60);
+
+export interface TotalsView {
+  /** Minuten */
+  week: number;
+  lastWeek: number;
+  month: number;
+  lastSeen: string;
+}
+const totalsView = (t: DutyTotals): TotalsView => ({ week: minutes(t.week), lastWeek: minutes(t.lastWeek), month: minutes(t.month), lastSeen: t.lastSeen ? shortTime(t.lastSeen) : '' });
+
+export interface MemberView extends TotalsView {
+  id: number;
+  name: string;
+  rank: number;
+  rankName: string;
+  online: boolean;
+  onDuty: boolean;
+}
+
+export interface SessionView {
+  start: string;
+  end: string;
+  running: boolean;
+  special: boolean;
+  rank: number;
+  rankName: string;
+  /** Minuten */
+  active: number;
+  afk: number;
+  endReason: string;
+}
+
+export const sessionView = (fractionId: number, r: DutySessionRow): SessionView => ({
+  start: r.startedAt ? shortTime(r.startedAt) : '',
+  end: r.endedAt ? shortTime(r.endedAt) : '',
+  running: r.running,
+  special: r.special,
+  rank: r.rank,
+  rankName: rankName(fractionId, r.rank),
+  active: minutes(r.activeSeconds),
+  afk: minutes(r.afkSeconds),
+  endReason: r.endReason,
+});
+
+export interface DutyOverview {
+  fractionId: number;
+  fractionLabel: string;
+  isLeader: boolean;
+  /** Wochen-Mindeststunden (0 = aus) */
+  minHours: number;
+  weekStart: string;
+  own: TotalsView;
+  ownSessions: SessionView[];
+  members: MemberView[];
+}
+
+/** Mitglieder der Fraktion: online aus dem Speicher (aktueller Rang), sonst aus der DB */
+async function fractionMembers(fractionId: number): Promise<{ id: number; name: string; rank: number; online: boolean; onDuty: boolean }[]> {
+  const list = new Map<number, { id: number; name: string; rank: number; online: boolean; onDuty: boolean }>();
+  for (const o of characters.values()) {
+    if (o.fractionId !== fractionId || !o.loaded) continue;
+    list.set(o.characterId, { id: o.characterId, name: fullName(o), rank: o.fracRank, online: true, onDuty: o.duty });
+  }
+  const rows = await db().query('SELECT `id`, `firstname`, `lastname`, `fracRank` FROM `characters` WHERE `fractionID` = ?', [fractionId]);
+  for (const r of rows) {
+    const id = num(r.id);
+    if (list.has(id)) continue;
+    list.set(id, { id, name: `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`.trim(), rank: num(r.fracRank), online: false, onDuty: false });
+  }
+  return [...list.values()];
+}
+
+/** Daten für den Reiter oder Fehlertext */
+export async function dutyOverview(c: Character, now = Date.now()): Promise<DutyOverview | string> {
+  if (!isDutyTracked(c.fractionId)) return 'Deine Fraktion hat keine Dienstzeiterfassung.';
+  const fractionId = c.fractionId;
+  const isLeader = canViewAllDutyTimes(c);
+  const base = {
+    fractionId,
+    fractionLabel: DUTY_FRACTION_LABEL[fractionId] ?? '',
+    isLeader,
+    minHours: minHoursOf(fractionId),
+    weekStart: shortTime(new Date(weekStart(now))).slice(0, 10),
+  };
+  if (!isLeader) {
+    const own = await characterDutyTotals(c.characterId, fractionId, now);
+    const sessions = await recentDutySessions(c.characterId, fractionId, OWN_SESSION_LIMIT);
+    return { ...base, own: totalsView(own), ownSessions: sessions.map((s) => sessionView(fractionId, s)), members: [] };
+  }
+  const [totals, members] = await Promise.all([fractionDutyTotals(fractionId, now), fractionMembers(fractionId)]);
+  const empty: DutyTotals = { week: 0, lastWeek: 0, month: 0, lastSeen: null };
+  const view: MemberView[] = members.map((m) => ({ ...m, rankName: rankName(fractionId, m.rank), ...totalsView(totals.get(m.id) ?? empty) }));
+  view.sort((a, b) => b.week - a.week || b.rank - a.rank || a.name.localeCompare(b.name, 'de'));
+  const ownSessions = await recentDutySessions(c.characterId, fractionId, OWN_SESSION_LIMIT);
+  return { ...base, own: totalsView(totals.get(c.characterId) ?? empty), ownSessions: ownSessions.map((s) => sessionView(fractionId, s)), members: view };
+}
+
+export interface DutyDetail {
+  id: number;
+  name: string;
+  sessions: SessionView[];
+}
+
+/** Letzte Abschnitte eines Mitglieds: Leitung für alle der eigenen Fraktion, sonst nur sich selbst */
+export async function dutyDetail(c: Character, characterId: number): Promise<DutyDetail | string> {
+  if (!isDutyTracked(c.fractionId)) return 'Deine Fraktion hat keine Dienstzeiterfassung.';
+  const self = characterId === c.characterId;
+  if (!self && !canViewAllDutyTimes(c)) return 'Nur die Leitung (ab Rang 10) sieht die Dienstzeiten anderer Mitglieder.';
+  let name = self ? fullName(c) : '';
+  if (!self) {
+    const online = [...characters.values()].find((o) => o.characterId === characterId && o.loaded);
+    if (online) {
+      if (online.fractionId !== c.fractionId) return 'Diese Person gehört nicht zu deiner Fraktion.';
+      name = fullName(online);
+    } else {
+      const [r] = await db().query('SELECT `firstname`, `lastname` FROM `characters` WHERE `id` = ? AND `fractionID` = ? LIMIT 1', [characterId, c.fractionId]);
+      if (!r) return 'Diese Person gehört nicht zu deiner Fraktion.';
+      name = `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`.trim();
+    }
+  }
+  const sessions = await recentDutySessions(characterId, c.fractionId, SESSION_LIMIT);
+  return { id: characterId, name, sessions: sessions.map((s) => sessionView(c.fractionId, s)) };
+}
+
+const send = (p: IvPlayer, win: string, data: unknown) => p.triggerEvent('laptop_dutytime_setData', win, JSON.stringify(data));
+const sendResult = (p: IvPlayer, win: string, data: object | string) => (typeof data === 'string' ? send(p, 'error', { message: data }) : send(p, win, data));
+
+export function registerLaptopDutyTime(): void {
+  // Nur lesend, aber mit DB-Abfragen: Kosten 2 je Aufruf gegen Dauerklicken (Ratenlimit wie andere Laptop-Events)
+  onClient(
+    'laptop_dutytime_open',
+    [],
+    async (p) => {
+      const c = characterOf(p);
+      if (c) sendResult(p, 'overview', await dutyOverview(c));
+    },
+    { cost: 2 },
+  );
+  onClient(
+    'laptop_dutytime_detail',
+    [arg.int(1, 2_147_483_647)] as const,
+    async (p, characterId) => {
+      const c = characterOf(p);
+      if (c) sendResult(p, 'detail', await dutyDetail(c, characterId));
+    },
+    { cost: 2 },
+  );
+}
+

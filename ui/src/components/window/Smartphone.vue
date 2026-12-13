@@ -78,6 +78,7 @@ const APP_ICONS = {
     profil: ['fas fa-id-card', '#60a5fa', '#2563eb'],
     lottery: ['fas fa-ticket-alt', '#f5c542', '#b8860b'],
     weazelNews: ['fas fa-newspaper', '#e5323b', '#8f141b'],
+    calendar: ['fas fa-calendar-alt', '#5aa2f0', '#1f5fa8'],
 }
 
 // Apps
@@ -98,6 +99,7 @@ import profil from "./smartphoneApps/profil"
 import groups from "./smartphoneApps/groups"
 import lottery from "./smartphoneApps/lottery"
 import weazelNews from "./smartphoneApps/weazelNews"
+import calendar from "./smartphoneApps/calendar"
 
 export default Windows.register({
     name: "Smartphone",
@@ -154,7 +156,7 @@ export default Windows.register({
     },
     components: {
         phoneCall, messages, contact, settings, navigation, service,
-        vehNavigation, lifeinvader, taxi, history, banking, quiz, snake, profil, groups, lottery, weazelNews
+        vehNavigation, lifeinvader, taxi, history, banking, quiz, snake, profil, groups, lottery, weazelNews, calendar
     },
     mounted() {
         // Design Neu: ohne sichtbare Island (nichts los) fährt das Handy ganz von unten herein

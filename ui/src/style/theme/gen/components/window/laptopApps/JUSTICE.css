@@ -1,0 +1,92 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/laptopApps/JUSTICE.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .ju_box {
+  background: rgba(var(--iv-surface-rgb), 0.85);
+  border-top: 0.3vh solid rgba(var(--iv-accent-rgb), 0.7);
+}
+body.theme-new .ju_box_own {
+  border-top-color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .ju_select {
+  background: rgb(var(--iv-surface-rgb));
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.7);
+}
+body.theme-new .ju_textarea {
+  background: rgb(var(--iv-surface-rgb));
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.7);
+}
+body.theme-new .ju_row {
+  background: rgba(var(--iv-surface-rgb), 0.85);
+}
+body.theme-new .ju_warn {
+  color: rgb(var(--iv-warn-rgb));
+}
+body.theme-new .ju_error {
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .ju_price {
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .ju_badge {
+  background: rgba(var(--iv-accent-rgb), 0.6);
+  color: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-accent-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.5);
+  color: var(--iv-accent-light);
+  text-shadow: none;
+  border-radius: 1.2vh;
+}
+body.theme-new .ju_state_approved .ju_badge {
+  background: rgba(var(--iv-success-rgb), 0.5);
+  color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
+}
+body.theme-new .ju_state_rejected .ju_badge {
+  background: rgba(var(--iv-danger-rgb), 0.5);
+  color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
+}
+body.theme-new .ju_chip {
+  background: rgb(var(--iv-surface-rgb));
+}
+body.theme-new .ju_chip_ok {
+  background: rgba(var(--iv-success-rgb), 0.5);
+  color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
+}
+body.theme-new .ju_chip_ban {
+  background: rgba(var(--iv-danger-rgb), 0.5);
+  color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
+}
+body.theme-new .ju_dot_on {
+  background: rgb(var(--iv-success-rgb));
+}
+body.theme-new .ju_file {
+  border-top-color: rgb(var(--iv-warn-rgb));
+}
+body.theme-new .support_comp_nav_item.active {
+  background: rgba(var(--iv-success-rgb), 0.2) !important;
+  color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
+}

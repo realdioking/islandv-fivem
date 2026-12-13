@@ -6,6 +6,16 @@ import './style/theme/index.css'
 
 Vue.config.productionTip = false
 
+/*
+ * OPS 13.12.2026: Fehler in Vue-Komponenten (Render, Watcher, Lifecycle, Event-Handler) zusätzlich gebündelt an den
+ * Server melden (window.ivReportError aus der Brücke src/ui-bridge/error-report.ts). Die Konsolenausgabe bleibt.
+ */
+Vue.config.errorHandler = function (err, vm, info) {
+  console.error(err)
+  const name = vm && vm.$options ? (vm.$options.name || vm.$options._componentTag || '') : ''
+  if (typeof window.ivReportError === 'function') window.ivReportError(`vue ${info || ''}${name ? ' in ' + name : ''}`, err)
+}
+
 /**
  * Phase 3 – Geld ohne Nachkomma: einheitliche Anzeige in ganzen Dollar mit deutschem Tausenderpunkt (12.500).
  * Kaufmännisch gerundet wie auf dem Server (x,5 von null weg).

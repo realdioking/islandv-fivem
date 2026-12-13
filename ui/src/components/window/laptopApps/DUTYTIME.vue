@@ -1,0 +1,256 @@
+<template>
+    <div class="dt_root">
+        <div class="dt_titlebar">
+            <span>Dienstzeiten<span v-if="fractionLabel"> – {{ fractionLabel }}</span></span>
+            <span class="dt_actions">
+                <button v-if="detail" class="dt_btn" @click="detail = null">Zurück</button>
+                <button class="dt_btn" title="Aktualisieren" @click="reload()"><i class="fas fa-sync-alt"></i></button>
+            </span>
+        </div>
+
+        <div v-if="error" class="dt_hint dt_warn">{{ error }}</div>
+        <div v-else-if="!loaded" class="dt_hint">Lade …</div>
+
+        <!-- Detail eines Mitglieds (Leitung) -->
+        <div v-else-if="detail" class="dt_content">
+            <div class="dt_subtitle">Letzte Dienstabschnitte von {{ detail.name }}</div>
+            <div v-if="!detail.sessions.length" class="dt_hint">Keine erfassten Dienstabschnitte.</div>
+            <table v-else class="dt_table">
+                <thead>
+                    <tr><th>Beginn</th><th>Ende</th><th>Rang</th><th>Art</th><th class="dt_num">Gezählt</th><th class="dt_num">AFK</th></tr>
+                </thead>
+                <tbody>
+                    <tr v-for="(s, i) in detail.sessions" :key="'d' + i">
+                        <td>{{ s.start }}</td>
+                        <td><span v-if="s.running" class="dt_running">läuft</span><span v-else>{{ s.end }}</span></td>
+                        <td>{{ s.rankName || s.rank }}</td>
+                        <td>{{ s.special ? 'Spezialdienst' : 'Dienst' }}</td>
+                        <td class="dt_num">{{ duration(s.active) }}</td>
+                        <td class="dt_num dt_muted">{{ s.afk ? duration(s.afk) : '–' }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div v-else class="dt_content">
+            <!-- eigene Stunden (alle Mitglieder) -->
+            <div class="dt_own">
+                <div class="dt_tile" :class="{ dt_below: belowMin(own.week) }">
+                    <div class="dt_tile_label">Diese Woche (seit {{ weekStart }})</div>
+                    <div class="dt_tile_value">{{ duration(own.week) }}</div>
+                </div>
+                <div class="dt_tile" :class="{ dt_below: belowMin(own.lastWeek) }">
+                    <div class="dt_tile_label">Letzte Woche</div>
+                    <div class="dt_tile_value">{{ duration(own.lastWeek) }}</div>
+                </div>
+                <div class="dt_tile">
+                    <div class="dt_tile_label">Dieser Monat</div>
+                    <div class="dt_tile_value">{{ duration(own.month) }}</div>
+                </div>
+            </div>
+            <div v-if="minHours > 0" class="dt_hint">Wochen-Mindestzeit deiner Fraktion: {{ minHours }} Std. (nur Hinweis, keine Strafe)</div>
+            <div class="dt_hint">Gezählt wird nur Zeit im Dienst mit Bewegung – längeres Stillstehen gilt als AFK.</div>
+
+            <!-- Mitgliederliste (nur Leitung, Server liefert sie nur dann) -->
+            <template v-if="isLeader">
+                <div class="dt_subtitle">Mitglieder</div>
+                <input v-model="filter" class="dt_input" type="text" maxlength="40" placeholder="Name suchen …">
+                <table class="dt_table">
+                    <thead>
+                        <tr>
+                            <th class="dt_sortable" @click="sortBy('name')">Name{{ arrow('name') }}</th>
+                            <th class="dt_sortable" @click="sortBy('rank')">Rang{{ arrow('rank') }}</th>
+                            <th class="dt_sortable dt_num" @click="sortBy('week')">Diese Woche{{ arrow('week') }}</th>
+                            <th class="dt_sortable dt_num" @click="sortBy('lastWeek')">Letzte Woche{{ arrow('lastWeek') }}</th>
+                            <th class="dt_sortable dt_num" @click="sortBy('month')">Monat{{ arrow('month') }}</th>
+                            <th class="dt_sortable" @click="sortBy('lastSeen')">Zuletzt{{ arrow('lastSeen') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="m in sortedMembers" :key="m.id" class="dt_row" title="Letzte Abschnitte anzeigen" @click="openDetail(m)">
+                            <td>
+                                <span class="dt_dot" :class="m.onDuty ? 'dt_dot_duty' : (m.online ? 'dt_dot_online' : '')"></span>{{ m.name }}
+                            </td>
+                            <td>{{ m.rankName || m.rank }}</td>
+                            <td class="dt_num" :class="{ dt_red: belowMin(m.week) }">{{ duration(m.week) }}</td>
+                            <td class="dt_num" :class="{ dt_red: belowMin(m.lastWeek) }">{{ duration(m.lastWeek) }}</td>
+                            <td class="dt_num">{{ duration(m.month) }}</td>
+                            <td class="dt_muted">{{ m.lastSeen || '–' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="dt_hint"><span class="dt_dot dt_dot_duty"></span>im Dienst <span class="dt_dot dt_dot_online"></span>online<span v-if="minHours > 0"> · rot = unter {{ minHours }} Std. je Woche</span></div>
+            </template>
+
+            <!-- eigene letzte Abschnitte -->
+            <div class="dt_subtitle">Deine letzten Dienstabschnitte</div>
+            <div v-if="!ownSessions.length" class="dt_hint">Noch keine erfassten Dienstabschnitte.</div>
+            <table v-else class="dt_table">
+                <thead>
+                    <tr><th>Beginn</th><th>Ende</th><th>Art</th><th class="dt_num">Gezählt</th><th class="dt_num">AFK</th></tr>
+                </thead>
+                <tbody>
+                    <tr v-for="(s, i) in ownSessions" :key="'o' + i">
+                        <td>{{ s.start }}</td>
+                        <td><span v-if="s.running" class="dt_running">läuft</span><span v-else>{{ s.end }}</span></td>
+                        <td>{{ s.special ? 'Spezialdienst' : 'Dienst' }}</td>
+                        <td class="dt_num">{{ duration(s.active) }}</td>
+                        <td class="dt_num dt_muted">{{ s.afk ? duration(s.afk) : '–' }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</template>
+
+<script>
+    /**
+     * DUTY Dienstzeiten (13.12.2026) – gemeinsamer Reiter in LSMC, LSPD, FIB, DRIVING, GOVERMENT und ARMY.
+     * Laden: makeActive der App (laptop_<Präfix>_dutyTimeActive → laptop_dutytime_open), Aktualisieren und Detail direkt.
+     * Antworten über laptop_dutytime_setData(win, json) an $refs.dutyTimeComponent. Rechte (Leitung ab Rang 10 sieht alle
+     * Mitglieder, sonst nur sich selbst) prüft ausschließlich der Server (server/laptop/duty-time.ts); Zeiten in Minuten.
+     */
+    const DATE_KEY = /^(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2})$/
+
+    export default {
+        name: "DUTYTIME",
+        props: {
+            active: Boolean
+        },
+        data() {
+            return {
+                loaded: false,
+                error: "",
+                fractionLabel: "",
+                isLeader: false,
+                minHours: 0,
+                weekStart: "",
+                own: { week: 0, lastWeek: 0, month: 0 },
+                ownSessions: [],
+                members: [],
+                detail: null,
+                filter: "",
+                sortKey: "week",
+                sortDesc: true
+            }
+        },
+        computed: {
+            sortedMembers() {
+                const f = this.filter.trim().toLowerCase()
+                const list = f ? this.members.filter((m) => m.name.toLowerCase().includes(f)) : this.members.slice()
+                const key = this.sortKey
+                const dir = this.sortDesc ? -1 : 1
+                const value = (m) => (key === "lastSeen" ? this.dateValue(m.lastSeen) : m[key])
+                return list.sort((a, b) => {
+                    const va = value(a)
+                    const vb = value(b)
+                    if (typeof va === "string") return dir * va.localeCompare(vb, "de")
+                    return dir * (va - vb) || a.name.localeCompare(b.name, "de")
+                })
+            }
+        },
+        watch: {
+            active(v) {
+                if (v) this.detail = null
+            }
+        },
+        methods: {
+            hasMp() {
+                return typeof mp !== "undefined" && typeof mp.trigger === "function"
+            },
+            reload() {
+                this.error = ""
+                if (this.detail) {
+                    if (this.hasMp()) mp.trigger("laptop_dutytime_detail", this.detail.id)
+                } else if (this.hasMp()) mp.trigger("laptop_dutytime_open")
+            },
+            openDetail(m) {
+                if (this.hasMp()) mp.trigger("laptop_dutytime_detail", m.id)
+            },
+            /** Minuten → "12 Std. 05 Min." */
+            duration(min) {
+                const n = Math.max(0, Math.floor(Number(min) || 0))
+                const h = Math.floor(n / 60)
+                const m = String(n % 60).padStart(2, "0")
+                return h > 0 ? h + " Std. " + m + " Min." : n + " Min."
+            },
+            belowMin(min) {
+                return this.minHours > 0 && (Number(min) || 0) < this.minHours * 60
+            },
+            dateValue(text) {
+                const m = DATE_KEY.exec(text || "")
+                return m ? Number(m[3] + m[2] + m[1] + m[4] + m[5]) : 0
+            },
+            sortBy(key) {
+                if (this.sortKey === key) this.sortDesc = !this.sortDesc
+                else {
+                    this.sortKey = key
+                    this.sortDesc = key !== "name"
+                }
+            },
+            arrow(key) {
+                return this.sortKey === key ? (this.sortDesc ? " ▼" : " ▲") : ""
+            },
+            setData(win, json) {
+                let d
+                try {
+                    d = typeof json === "string" ? JSON.parse(json) : json
+                } catch (e) {
+                    return
+                }
+                if (!d) return
+                if (win === "error") {
+                    this.error = String(d.message || "Fehler")
+                    this.loaded = true
+                    return
+                }
+                this.error = ""
+                if (win === "overview") {
+                    this.loaded = true
+                    this.fractionLabel = d.fractionLabel || ""
+                    this.isLeader = !!d.isLeader
+                    this.minHours = Number(d.minHours) || 0
+                    this.weekStart = d.weekStart || ""
+                    this.own = d.own || { week: 0, lastWeek: 0, month: 0 }
+                    this.ownSessions = d.ownSessions || []
+                    this.members = d.members || []
+                    this.detail = null
+                } else if (win === "detail") {
+                    this.loaded = true
+                    this.detail = { id: d.id, name: d.name || "", sessions: d.sessions || [] }
+                }
+            }
+        }
+    }
+</script>
+
+<style scoped>
+    .dt_root { text-align: left; color: inherit; }
+    .dt_titlebar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; font-weight: 600; background: rgba(255, 255, 255, 0.06); border-radius: 6px; }
+    .dt_actions { display: flex; gap: 6px; }
+    .dt_content { max-height: 520px; overflow-y: auto; padding: 8px 4px; }
+    .dt_hint { font-size: 12px; opacity: 0.7; padding: 4px 0; }
+    .dt_warn { color: #e57373; opacity: 1; }
+    .dt_subtitle { margin-top: 14px; margin-bottom: 4px; font-weight: 600; opacity: 0.85; }
+    .dt_own { display: flex; gap: 8px; margin-bottom: 4px; }
+    .dt_tile { flex: 1; padding: 8px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.05); border-left: 3px solid rgb(79, 108, 130); }
+    .dt_tile.dt_below { border-left-color: rgb(189, 89, 89); }
+    .dt_tile_label { font-size: 12px; opacity: 0.75; }
+    .dt_tile_value { font-size: 18px; font-weight: 600; }
+    .dt_table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .dt_table th { text-align: left; font-weight: 600; opacity: 0.8; padding: 4px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.15); }
+    .dt_table td { padding: 4px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+    .dt_num { text-align: right !important; white-space: nowrap; }
+    .dt_sortable { cursor: pointer; user-select: none; }
+    .dt_row { cursor: pointer; }
+    .dt_row:hover { background: rgba(255, 255, 255, 0.06); }
+    .dt_red { color: rgb(189, 89, 89); font-weight: 600; }
+    .dt_muted { opacity: 0.6; }
+    .dt_running { color: rgb(113, 189, 122); font-weight: 600; }
+    .dt_dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 6px 0 2px; background: rgba(255, 255, 255, 0.2); }
+    .dt_dot_duty { background: rgb(113, 189, 122); }
+    .dt_dot_online { background: rgb(79, 108, 130); }
+    .dt_input { width: 100%; padding: 5px 8px; margin-bottom: 6px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(0, 0, 0, 0.25); color: inherit; }
+    .dt_btn { padding: 4px 10px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08); color: inherit; cursor: pointer; font-size: 13px; }
+</style>
+<style scoped src="../../../style/theme/gen/components/window/laptopApps/DUTYTIME.css"></style>

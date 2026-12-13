@@ -5,6 +5,7 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { defineSetting } from '../core/server-settings';
+import { calendarJobFactor } from '../events/calendar-effects';
 import { every } from '../core/timers';
 import { addBlip, createWorldPed } from '../core/world-entities';
 import { onPressE } from '../keypress/press-e';
@@ -351,7 +352,7 @@ export function routeCheckPoint(p: IvPlayer, c: Character, random: () => number 
 }
 
 function pay(p: IvPlayer, c: Character, header: string, text: string, amount: number): void {
-  const money = roundMoney(amount);
+  const money = roundMoney(amount * calendarJobFactor()); // 13.12.2026 Kalender „Bonus Jobs“ (1 = ohne)
   if (money > 0) c.workedMoney = roundMoney(c.workedMoney + money);
   trackAchievement(c, 'routeStops'); // Erfolge: gültig erledigter Routenjob-Auftrag (13.12.2026)
   notify(p, 'green', header, `${text} +${money} $ (Auszahlung zum Payday)`);

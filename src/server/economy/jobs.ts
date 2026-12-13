@@ -15,6 +15,7 @@ import { clearTaxiDuty, TAXI_JOB } from '../world/taxi';
 import { distance3 as dist } from '../../shared/math';
 import { roundMoney } from '../../shared/math';
 import { defineSetting } from '../core/server-settings';
+import { calendarJobFactor } from '../events/calendar-effects';
 
 /**
  * ECO-06 Nebenjobs (Load/LoadJobs.cs, Handler/Jobs/JobsHandler.cs, RemoteEvent/Jobs/JobEvent.cs,
@@ -243,7 +244,7 @@ export function checkPoint(p: IvPlayer, c: Character, random: () => number = Mat
         c.inv.addItem(119, 1);
       }
     }
-    c.workedMoney = roundMoney(c.workedMoney + job.money);
+    c.workedMoney = roundMoney(c.workedMoney + job.money * calendarJobFactor()); // 13.12.2026 Kalender „Bonus Jobs“ (1 = ohne)
     notify(p, 'green', 'Arbeit', 'Du hast die Stelle abgearbeitet!');
     nextPoint(p, c, job, 'job_next', random);
   }, job.time * 1000);

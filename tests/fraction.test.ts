@@ -291,7 +291,8 @@ describe('Gesamtprüfung 13.12.2026', () => {
     await F.applyDutyStatus(a, { duty: false, specialduty: false }, { persist: false });
     expect([a.duty, a.specialduty]).toEqual([false, false]);
     expect([...a.weapons.active.keys()]).toEqual(['weapon_pistol']);
-    expect(executed).toHaveLength(0);
+    // persist: false betrifft den Charakter; die Dienstzeiterfassung (DUTY, duty_session) schreibt ihren Abschnitt trotzdem
+    expect(executed.filter((e) => e.sql.includes('`characters`'))).toHaveLength(0);
     a.weapons.sets.normal.clear();
     a.weapons.active = new Map();
   });

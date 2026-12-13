@@ -91,6 +91,8 @@ import { registerLaptopLsmc } from './laptop/lsmc';
 import { registerLaptopDriving } from './laptop/driving';
 import { registerLaptopSpecial } from './laptop/special';
 import { registerLaptopWarrants } from './laptop/warrants';
+import { registerJustice } from './justice/app';
+import { loadSearchWarrants } from './justice/search-warrants';
 import { registerLeitstelle } from './fraction/leitstelle';
 import { registerCivilduty } from './fraction/civilduty';
 import { registerHelicam } from './fraction/helicam';
@@ -128,6 +130,7 @@ import { loadEventObjects, registerEventObjects } from './events/event-objects';
 import { registerSeasonal } from './events/seasonal';
 import { registerHolidays } from './events/holidays';
 import { registerEventFramework } from './events/event-framework';
+import { loadCalendar, registerCalendar } from './events/calendar';
 import { loadTraining, registerTraining } from './character/training';
 import { registerLights } from './core/lights';
 import { loadWeed, registerWeed } from './fraction/weed';
@@ -149,7 +152,10 @@ import { registerVehicleItems } from './vehicles/vehicle-items';
 import { registerFieldItems } from './death/field-items';
 import { registerFractionStorageSlot } from './fraction/storage-slot';
 import { registerMonitoring, startMonitoring } from './core/monitoring';
+import { registerOps, startOps } from './ops'; // 13.12.2026 OPS: Fehlertelemetrie, Wirtschaftsbericht, Support-Kontext
 import { registerChecklist } from './devtools/checklist';
+import { closeStaleDutySessions, registerDutyTime } from './fraction/duty-time';
+import { registerLaptopDutyTime } from './laptop/duty-time';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -235,6 +241,7 @@ export function registerSystems(): void {
   registerLaptopDriving();
   registerLaptopSpecial();
   registerLaptopWarrants();
+  registerJustice(); // 13.12.2026: DOJ-Paket – Kaution, Anwaltszulassung, Durchsuchungsbeschlüsse (Laptop „Justiz“)
   registerLeitstelle();
   registerCivilduty();
   registerHelicam();
@@ -274,6 +281,7 @@ export function registerSystems(): void {
   registerSeasonal();
   registerHolidays();
   registerEventFramework();
+  registerCalendar(); // 13.12.2026: Saison- und Event-Kalender (Handy-App „Kalender“, Effekte, /kalender)
   registerAutoRestart();
   registerWeed();
   registerCamper();
@@ -293,7 +301,10 @@ export function registerSystems(): void {
   registerFieldItems();
   registerFractionStorageSlot();
   registerMonitoring();
+  registerOps(); // 13.12.2026 OPS: /fehler, /wirtschaft, Support-Kontext an Tickets
   registerChecklist(); // 13.12.2026: Ingame-Testcheckliste (/checkliste, nur Testserver)
+  registerDutyTime(); // 13.12.2026 DUTY: Dienstzeiterfassung Staatsfraktionen (Minutentakt, Aufbewahrung)
+  registerLaptopDutyTime(); // 13.12.2026 DUTY: Laptop-Reiter „Dienstzeiten“
 }
 
 async function start(): Promise<void> {
@@ -309,6 +320,10 @@ async function start(): Promise<void> {
   // Lader (Load/*.cs) – vor den Verbindungen, Spieler brauchen die Daten
   await loadRankRights(db);
   log.info(`Fraktions-Einzelrechte: ${await loadMemberRights(db)} vergeben`);
+  // DUTY: offene Dienstabschnitte eines Absturzes mit dem letzten Herzschlag schließen (keine Phantomstunden)
+  await closeStaleDutySessions(db)
+    .then((n) => log.info(`Dienstzeiten: ${n} offene Abschnitte geschlossen`))
+    .catch((e: unknown) => log.error('Dienstzeiten: offene Abschnitte nicht geschlossen', e));
   // V058: eindeutiger Index der Dienstnummern vorhanden? (fehlt nur bei Dubletten in der DB – dann Warnung)
   await checkServiceNumberIndex().catch((e: unknown) => log.error('Prüfung des Dienstnummer-Index fehlgeschlagen', e));
   log.info(`Heat: ${await loadHeat(db)} Einträge geladen`);
@@ -325,6 +340,7 @@ async function start(): Promise<void> {
   const stolenImpounds = await loadStolenImpounds(db); // 13.12.2026: gestohlen verwahrte Fahrzeuge (Gebühr entfällt)
   if (stolenImpounds > 0) log.info(`Verwahrstelle: ${stolenImpounds} gestohlene Fahrzeuge ohne Gebühr`);
   log.info(`Kredite: ${await loadLoans(db)} offen`); // 13.12.2026: offene Kredite (Sperren, Payday-Raten)
+  log.info(`Durchsuchungsbeschlüsse: ${await loadSearchWarrants(db)} gültig`); // 13.12.2026: DOJ-Paket (justice/search-warrants.ts)
   await loadDealers(db);
   await loadTuning(db);
   await loadSpeedCameras(db);
@@ -360,6 +376,10 @@ async function start(): Promise<void> {
   // Staatslotterie: laufende Ziehung (13.12.2026); ein Fehler legt nur die Lotterie still, nicht den Server
   await loadLottery(db).catch((e) => log.error('Staatslotterie nicht geladen – Verkauf und Ziehung ruhen', e));
   log.info(`Lifeinvader: ${await loadLifeinvaderAds(db)} aktive Anzeigen geladen`);
+  // Kalender (13.12.2026): ein Fehler legt nur den Kalender still (keine Effekte), nicht den Server
+  await loadCalendar(db)
+    .then((n) => log.info(`Kalender: ${n} laufende/kommende Termine geladen`))
+    .catch((e) => log.error('Kalender nicht geladen – Termine und Effekte ruhen', e));
 
   registerSystems();
 
@@ -377,6 +397,7 @@ async function start(): Promise<void> {
   registerLogRetention(); // Log-Aufbewahrung (12.12.2026): täglich 05:00, nur mit Sicherung < 24 h
   // Server-Monitoring (12.12.2026): Kennzahlen alle 60 s, Konsole alle 5 min, Warnungen per Webhook
   startMonitoring();
+  startOps(); // 13.12.2026 OPS: Fehlerzähler alle 60 s in log_client_error, Tagesbericht Wirtschaft (Planer im Minutentakt)
   announceTuning();
   log.info(`IslandV gestartet (${config.testServer ? (quickTest() ? 'Testmodus, Schnellmodus' : 'Testmodus') : 'Livemodus'})`);
 }

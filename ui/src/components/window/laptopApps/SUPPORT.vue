@@ -119,6 +119,17 @@
                                             <span :class="ticketDetail.online ? 'sp_ok' : 'sp_bad'">{{ ticketDetail.online ? 'online' : 'offline' }}</span>
                                         </div>
                                         <div v-if="ticketDetail.ticket.nearby" class="tk_detail_meta">In der Nähe: {{ ticketDetail.ticket.nearby }}</div>
+                                        <!-- OPS 13.12.2026: Spielerzustand bei der letzten /support-Anfrage (Server ops/support-context.ts) -->
+                                        <details v-if="ticketDetail.context" class="tk_detail_meta">
+                                            <summary>Kontext bei der Anfrage ({{ ticketDetail.context.at }})</summary>
+                                            <div>Ort: {{ ticketDetail.context.position.x }} / {{ ticketDetail.context.position.y }} / {{ ticketDetail.context.position.z }} · Dim {{ ticketDetail.context.dimension }}<template v-if="ticketDetail.context.location"> · {{ [ticketDetail.context.location.zone, ticketDetail.context.location.street].filter(Boolean).join(', ') }} (laut Client)</template></div>
+                                            <div>Zustand: Gesundheit {{ ticketDetail.context.health }} · Weste {{ ticketDetail.context.armor }}<b v-if="ticketDetail.context.dead" class="sp_bad"> · tot</b> · Bar {{ $money(ticketDetail.context.moneyHand) }} $ · Bank {{ $money(ticketDetail.context.moneyBank) }} $</div>
+                                            <div>Fahrzeug: <template v-if="ticketDetail.context.vehicle">{{ ticketDetail.context.vehicle.name }} ({{ ticketDetail.context.vehicle.plate || 'ohne Kennzeichen' }}<template v-if="ticketDetail.context.vehicle.id">, #{{ ticketDetail.context.vehicle.id }}</template>) · {{ ticketDetail.context.vehicle.driver ? 'Fahrer' : 'Mitfahrer' }}</template><template v-else>keins</template></div>
+                                            <div>Letzter Tod: <template v-if="ticketDetail.context.lastDeath">{{ ticketDetail.context.lastDeath.at }} · {{ ticketDetail.context.lastDeath.cause }}{{ ticketDetail.context.lastDeath.killer ? ' durch ' + ticketDetail.context.lastDeath.killer : '' }}</template><template v-else>keiner seit Serverstart</template></div>
+                                            <div>Spieler in der Nähe: <template v-if="ticketDetail.context.nearby.length">{{ ticketDetail.context.nearby.map(n => n.name + ' (' + n.account + ', ' + n.distance + ' m)').join(', ') }}</template><template v-else>niemand</template></div>
+                                            <div>Letzte Fehler: <template v-if="!ticketDetail.context.errors.length">keine</template></div>
+                                            <div v-for="(e, k) in ticketDetail.context.errors" :key="'ctxerr' + k" class="sp_entry">{{ e.at }} · {{ e.source }}{{ e.window ? ' (' + e.window + ')' : '' }} · {{ e.count }}× · {{ e.message }}</div>
+                                        </details>
                                     </div>
 
                                     <div class="tk_actions">

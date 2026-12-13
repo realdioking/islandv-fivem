@@ -42,6 +42,9 @@
                         <button v-if="hasTabPermission('warrantsActive')" @click="makeActive('warrantsActive')" class="lap_laptop_btn_null_nav fib_comp_nav_item flex-fill">
                             <i class="fas fa-gavel fib_comp_nav_item_i"></i> Haftbefehle
                         </button>
+                        <button v-if="hasTabPermission('dutyTimeActive')" @click="makeActive('dutyTimeActive')" class="lap_laptop_btn_null_nav fib_comp_nav_item flex-fill">
+                            <i class="fas fa-user-clock fib_comp_nav_item_i"></i> Dienstzeiten
+                        </button>
                         <button v-if="hasTabPermission('fibmanageActive')" @click="makeActive('fibmanageActive')" class="lap_laptop_btn_null_nav fib_comp_nav_item flex-fill">
                             <i class="fas fa-cog fib_comp_nav_item_i"></i> Verwaltung
                         </button>
@@ -312,6 +315,10 @@
 
                     <!----------------------------------------- FIB Manage Anfang ------------------------------------->
 
+                    <!-- DUTY Dienstzeiten (13.12.2026, server/laptop/duty-time.ts) -->
+                    <div v-if="hasTabPermission('dutyTimeActive')" v-show="isActiveTab('dutyTimeActive')">
+                        <DUTYTIME :active="isActiveTab('dutyTimeActive')" ref="dutyTimeComponent" />
+                    </div>
                     <div id="info" v-if="hasTabPermission('fibmanageActive')" v-show="isActiveTab('fibmanageActive')">
                         <div class="fib_comp_db_tile_titlebar">Einladung</div>
                         <div class="fib_search">
@@ -389,6 +396,7 @@
     import AKTE from "./AKTE.vue"
     import KENNZEICHEN from "./KENNZEICHEN.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
+    import DUTYTIME from "./DUTYTIME.vue"
     import STREIFEN from "./STREIFEN.vue"
     import EINSATZ from "./EINSATZ.vue"
     import WARRANTS from "./WARRANTS.vue"
@@ -400,6 +408,7 @@
             data: String
         },
         components: {
+            DUTYTIME,
             SuspendDialog,
             MemberRights,
             MemberServiceNumber,

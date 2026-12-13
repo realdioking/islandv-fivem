@@ -13,7 +13,7 @@
                     </div>
 
                     <div class="ausweis_content ausweis_level_silber">
-                        <div class="ausweis_title_sub text-left">Dienstausweis</div>
+                        <div class="ausweis_title_sub text-left">{{ label("title", "Dienstausweis") }}</div>
 
                         <!-- Anfang -->
                         <div class="row">
@@ -35,10 +35,10 @@
                                 <div class="d-flex">
 
                                     <div class="col-md-7 ausweis_line_sub_left">
-                                        Behörde
+                                        {{ label("name", "Behörde") }}
                                     </div>
                                     <div class="col-md-4 ausweis_line_sub_right">
-                                        Dienstnummer
+                                        {{ label("id", "Dienstnummer") }}
                                     </div>
                                 </div>
                             </div>
@@ -68,14 +68,14 @@
                                 <div class="d-flex">
 
                                     <div class="col-md-4 ausweis_line_sub_left2">
-                                        Dienstgrad
+                                        {{ label("rank", "Dienstgrad") }}
                                     </div>
                                     <div class="col-md-3 ausweis_line_sub_center2">
                                         
                                     </div>
                                     
                                     <div class="col-md-4 ausweis_line_sub_right2" v-if="dutyData.clearance && dutyData.clearance.length > 0">
-                                        Freigabe
+                                        {{ label("clearance", "Freigabe") }}
                                     </div>
                                 </div>
                             </div>
@@ -85,7 +85,7 @@
                             <div class="col-md-12 d-flex flex-column">
                                 <div class="d-flex">
                                     <div class="col-md-6 p-0">
-                                        <div class="ausweis_unterschrift text-center">President</div>
+                                        <div class="ausweis_unterschrift text-center">{{ label("signature", "President") }}</div>
                                     </div>
                                     <div class="col-md-6 p-0 text-right">
                                         <img class="ausweis_stempel" :src="require('@/assets/window/PersonalID/stamp.png')">
@@ -133,6 +133,11 @@
             close: function () {
                 mp.trigger("mouse_set", true)
                 mp.trigger('hud_close', "DutyID")
+            },
+            // 13.12.2026: optionale Beschriftungen (z. B. Anwaltsausweis, server/justice/lawyers.ts) – ohne `labels` wie bisher
+            label: function (key, fallback) {
+                const l = this.dutyData && this.dutyData.labels
+                return l && typeof l[key] === 'string' && l[key] ? l[key] : fallback
             }
         },
     });

@@ -140,6 +140,29 @@ describe('Payday', () => {
     expect(a.exp).toBe(0);
   });
 
+  it('13.12.2026 Kalender „Doppel-Payday“: Faktor auf die Einnahmen, mit Gutschein kein Aufaddieren (größerer gilt)', async () => {
+    const FX = await import('../src/server/events/calendar-effects');
+    a.workedMoney = 1000;
+    FX.applyCalendarEffects({ payday: 1.5, job: 1 });
+    try {
+      await P.payday(a);
+      expect(titles()).toContain('Lohnauszahlung Nebenjob:1500');
+      sql.length = 0;
+      a.atmHistory.length = 0;
+      a.workedMoney = 1000;
+      a.doublePaydayUntil = new Date(2027, 0, 1); // Gutschein ×2 > Kalender ×1,5 → ×2, nicht ×3
+      await P.payday(a);
+      expect(titles()).toContain('Lohnauszahlung Nebenjob:2000');
+      a.atmHistory.length = 0;
+      a.workedMoney = 1000;
+      FX.applyCalendarEffects({ payday: 3, job: 1 }); // Kalender ×3 > Gutschein ×2
+      await P.payday(a);
+      expect(titles()).toContain('Lohnauszahlung Nebenjob:3000');
+    } finally {
+      FX.resetCalendarEffects();
+    }
+  });
+
   it('13.12.2026: Rekrut (Rang 0) erhält den Lohn von Rang 1 × 0,9, kaufmännisch gerundet', async () => {
     a.duty = true;
     a.fractionId = 1;

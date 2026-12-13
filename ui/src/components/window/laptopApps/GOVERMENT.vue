@@ -37,6 +37,9 @@
                         <button v-if="hasTabPermission('warrantsActive')" @click="makeActive('warrantsActive')" class="lap_laptop_btn_null_nav gov_comp_nav_item flex-fill">
                             <i class="fas fa-gavel gov_comp_nav_item_i"></i> Haftbefehle
                         </button>
+                        <button v-if="hasTabPermission('dutyTimeActive')" @click="makeActive('dutyTimeActive')" class="lap_laptop_btn_null_nav gov_comp_nav_item flex-fill">
+                            <i class="fas fa-user-clock gov_comp_nav_item_i"></i> Dienstzeiten
+                        </button>
                         <button v-if="hasTabPermission('manageActive')" @click="makeActive('manageActive')" class="lap_laptop_btn_null_nav gov_comp_nav_item flex-fill">
                             <i class="fas fa-cog gov_comp_nav_item_i"></i> Verwaltung
                         </button>
@@ -286,6 +289,10 @@
                             </div>
                         </div>
                     </div>
+                    <!-- DUTY Dienstzeiten (13.12.2026, server/laptop/duty-time.ts) -->
+                    <div v-if="hasTabPermission('dutyTimeActive')" v-show="isActiveTab('dutyTimeActive')">
+                        <DUTYTIME :active="isActiveTab('dutyTimeActive')" ref="dutyTimeComponent" />
+                    </div>
                     <div id="info" v-show="isActiveTab('manageActive')">
                         <div v-if="userFractionID === 6" class="gov_comp_db_tile_titlebar">Einladung</div>
                         <div v-if="userFractionID === 6" class="gov_search">
@@ -337,12 +344,14 @@
     import AKTE from "./AKTE.vue"
     import KENNZEICHEN from "./KENNZEICHEN.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
+    import DUTYTIME from "./DUTYTIME.vue"
     import WARRANTS from "./WARRANTS.vue"
     import { hasTabPermission, LAPTOP_TYPES, TABS } from "../../../../../src/shared/laptop-permissions.js"
 
     export default Windows.register({
         name: 'GOVERMENT',
         components: {
+            DUTYTIME,
             SuspendDialog,
             MemberRights,
             MemberServiceNumber,

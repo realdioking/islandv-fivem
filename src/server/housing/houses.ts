@@ -221,6 +221,19 @@ export function setHouseLoanHooks(impl: typeof loanHooks): void {
   loanHooks = impl;
 }
 
+/**
+ * 13.12.2026 DOJ-Paket (justice/search-warrants.ts): Polizei im Dienst mit gültigem Durchsuchungsbeschluss darf ein
+ * abgeschlossenes Haus betreten/verlassen und das Hauslager öffnen; das Betreten wird protokolliert. Per Setter
+ * angemeldet (Ringabhängigkeit wie loanHooks). Ohne Beschluss liefert `can` false – Verhalten unverändert.
+ */
+let warrantHooks: { can: (c: Character, houseId: number) => boolean; entered: (c: Character, houseId: number, basement: boolean) => void } = {
+  can: () => false,
+  entered: () => undefined,
+};
+export function setHouseWarrantHooks(impl: typeof warrantHooks): void {
+  warrantHooks = impl;
+}
+
 async function toggleLock(p: IvPlayer, h: House, text: (open: boolean) => string): Promise<void> {
   h.open = !h.open;
   notify(p, 'yellow', 'Haus', text(h.open));
@@ -308,21 +321,23 @@ export const businessInterior = (price: number) => (price > 1_500_000 ? 43 : pri
 export function enterHouse(p: IvPlayer, c: Character, id: number): void {
   const h = houseAtDoor(p, id);
   if (!h) return;
-  if (!h.open) return notify(p, 'red', 'Haus', 'Das Haus ist Abgeschlossen!');
+  if (!h.open && !warrantHooks.can(c, h.id)) return notify(p, 'red', 'Haus', 'Das Haus ist Abgeschlossen!');
   const business = h.ownerBusinessId > 0;
   const interior = interiors.get(business ? businessInterior(h.price) : h.interior);
   if (!interior) return;
   teleportInto(p, c, h, interior, false);
+  warrantHooks.entered(c, h.id, false);
   if (business) c.shortFreeze();
 }
 
 export function enterBasement(p: IvPlayer, c: Character, id: number): void {
   const h = houseAtDoor(p, id);
   if (!h) return;
-  if (!h.open) return notify(p, 'red', 'Haus', 'Das Haus ist Abgeschlossen!');
+  if (!h.open && !warrantHooks.can(c, h.id)) return notify(p, 'red', 'Haus', 'Das Haus ist Abgeschlossen!');
   const interior = interiors.get(BASEMENT_INTERIOR);
   if (!interior) return;
   teleportInto(p, c, h, interior, true);
+  warrantHooks.entered(c, h.id, true);
   c.shortFreeze();
 }
 
@@ -336,7 +351,7 @@ function pressEExit(p: IvPlayer, c: Character): boolean {
   if (!c.inInterior || c.inHouseId <= -1 || !nearInterior(p)) return false;
   const h = houses.get(c.inHouseId);
   if (!h) return false;
-  if (!h.open) {
+  if (!h.open && !warrantHooks.can(c, h.id)) {
     notify(p, 'red', 'Tür', 'Die Tür ist abgeschlossen!');
     return true;
   }
@@ -626,7 +641,8 @@ export function openHouseStorage(p: IvPlayer, c: Character): House | undefined {
   if (inVehicle(p) || c.inCamper) return undefined;
   if (p.distanceTo(BASEMENT_POS) > BASEMENT_RANGE) return undefined;
   const h = houses.get(c.inHouseId);
-  return h && (isOwner(c, h) || hasHouseKey(c, h)) ? h : undefined;
+  // 13.12.2026: auch Polizei mit gültigem Durchsuchungsbeschluss (justice/search-warrants.ts)
+  return h && (isOwner(c, h) || hasHouseKey(c, h) || warrantHooks.can(c, h.id)) ? h : undefined;
 }
 /** Ausbau-Materiallager an der Haustür: nur Besitzer eines verkauften Hauses */
 export function openExpansionStorage(p: IvPlayer, c: Character): House | undefined {

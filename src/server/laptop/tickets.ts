@@ -86,6 +86,28 @@ export function clearTicketCooldowns(): void {
   cooldowns.clear();
 }
 
+/**
+ * OPS 13.12.2026 (ops/support-context.ts): Zustand des Spielers beim Erstellen/Ergänzen eines Tickets festhalten und in
+ * der Ticketansicht zeigen. Als Setter, damit dieses Modul nicht von ops abhängt; ohne Anmeldung passiert nichts.
+ */
+let supportContextHook: ((p: IvPlayer, c: Character, ticketId: number) => void) | null = null;
+let supportContextLoader: ((ticketId: number) => Promise<unknown>) | null = null;
+export function setSupportContextHook(fn: ((p: IvPlayer, c: Character, ticketId: number) => void) | null): void {
+  supportContextHook = fn;
+}
+export function setSupportContextLoader(fn: ((ticketId: number) => Promise<unknown>) | null): void {
+  supportContextLoader = fn;
+}
+async function contextOf(ticketId: number): Promise<unknown> {
+  if (!supportContextLoader) return null;
+  try {
+    return await supportContextLoader(ticketId);
+  } catch (e) {
+    log.warn(`Support-Kontext für Ticket #${ticketId} nicht ladbar: ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  }
+}
+
 const nameOf = (c: Character) => `${c.firstname} ${c.lastname}`;
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 /** Online-Charakter des Ticket-Erstellers (Support ist Account-bezogen) */
@@ -127,6 +149,7 @@ export async function submitSupportRequest(p: IvPlayer, c: Character, req: Suppo
       pushMessage(existing.id, await addTicketMessage(existing.id, 'player', c.accountId, name, req.text), 'player', name, req.text);
       notifyTeamOf(existing, `Neue Nachricht zu Ticket #${existing.id} von ${name}`);
       notify(p, 'green', `Support #${existing.id}`, `Deine Nachricht wurde an dein offenes Ticket #${existing.id} angehängt.`, 10);
+      supportContextHook?.(p, c, existing.id);
       return existing.id;
     }
     const id = await insertTicket({
@@ -143,6 +166,7 @@ export async function submitSupportRequest(p: IvPlayer, c: Character, req: Suppo
     addSupportCall(p.accountName ?? '', name, req.liveText, req.pos.x, req.pos.y, req.pos.z, id);
     for (const r of teamRecipients(NOTIFY_LEVEL)) notify(r.player, 'pink', 'Support', `Neue Supportanfrage (#${id})`, 5);
     notify(p, 'green', `Support #${id}`, `Ticket #${id} erstellt. Antworten bekommst du hier – zurückschreiben mit /ticket ${id} [Text].`, 15);
+    supportContextHook?.(p, c, id);
     return id;
   } catch (e) {
     log.error('Ticket konnte nicht gespeichert werden – nur Live-Liste', e);
@@ -215,6 +239,8 @@ export interface TicketDetail {
   me: number;
   canNotes: boolean;
   canOverride: boolean;
+  /** OPS 13.12.2026: Spielerzustand bei der letzten /support-Anfrage (ops/support-context.ts), null = keiner */
+  context: unknown;
 }
 
 export async function ticketDetail(p: IvPlayer, t: Ticket): Promise<TicketDetail> {
@@ -226,6 +252,7 @@ export async function ticketDetail(p: IvPlayer, t: Ticket): Promise<TicketDetail
     me: p.accountId ?? 0,
     canNotes,
     canOverride: can(p, TICKET_RIGHTS.ticketOverride),
+    context: await contextOf(t.id),
   };
 }
 

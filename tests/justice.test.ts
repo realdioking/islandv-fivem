@@ -1,0 +1,433 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Queryable, Row, SqlParam } from '../src/server/core/db';
+
+/** DOJ-Paket (V068, 13.12.2026): Kaution, Anwaltszulassung/Mandate, Durchsuchungsbeschlüsse (src/server/justice/*) */
+const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
+const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
+
+const g = globalThis as Record<string, unknown>;
+Object.assign(g, {
+  on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
+  GetConvar: (_n: string, fb: string) => fb,
+  GetPlayerPed: (src: string) => Number(src),
+  GetPlayerName: (src: string) => 'Spieler' + src,
+  GetEntityCoords: () => [0, 0, 0],
+  SetEntityCoords: () => undefined,
+  GetEntityHeading: () => 0,
+  SetEntityHeading: () => undefined,
+  GetEntityHealth: () => 200,
+  GetPlayerRoutingBucket: () => 0,
+  SetPlayerRoutingBucket: () => undefined,
+  GetEntityRoutingBucket: () => 0,
+  GetVehiclePedIsIn: () => 0,
+  GetAllVehicles: () => [],
+  DoesEntityExist: (e: number) => e > 0,
+  FreezeEntityPosition: () => undefined,
+  CancelEvent: () => undefined,
+  Player: () => ({ state: { set: () => undefined } }),
+  source: 0,
+});
+
+const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+let respond: (sql: string, params: readonly SqlParam[]) => Row[] = () => [];
+let affected: (sql: string, params: readonly SqlParam[]) => number = () => 1;
+const fakeDb = {
+  async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
+    return respond(sql, params) as T[];
+  },
+  async execute(sql: string, params: readonly SqlParam[] = []) {
+    executed.push({ sql, params });
+    return { affectedRows: affected(sql, params), insertId: 42 };
+  },
+  async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
+    return fn(fakeDb as unknown as Queryable);
+  },
+};
+
+type Ch = import('../src/server/character/character').Character;
+let chars: typeof import('../src/server/character/character');
+let settings: typeof import('../src/server/core/server-settings');
+let rights: typeof import('../src/server/fraction/member-rights');
+let B: typeof import('../src/server/justice/bail');
+let L: typeof import('../src/server/justice/lawyers');
+let S: typeof import('../src/server/justice/search-warrants');
+let houses: typeof import('../src/server/housing/houses');
+let payment: typeof import('../src/server/economy/payment');
+
+const to = (src: number, name: string) => emitted.filter((e) => e.target === src && e.name === name);
+const texts = (src: number) => to(src, 'notification_send').map((e) => (JSON.parse(String(e.args[0])) as { text: string }).text);
+const sqlOf = (part: string) => executed.filter((e) => e.sql.includes(part));
+const call = async (name: string, src: number, ...args: unknown[]) => {
+  (g as { source: number }).source = src;
+  const hs = handlers.get(name);
+  if (!hs) throw new Error(`Kein Handler für ${name}`);
+  for (const f of hs) await f(...args);
+};
+const mk = async (src: number, first: string): Promise<Ch> => {
+  const { players } = await import('../src/server/core/player');
+  const p = players.get(src);
+  p.accountId = src * 10;
+  p.accountName = `${first}Acc`;
+  const c = new chars.Character(p, p.accountId, src * 100);
+  c.firstname = first;
+  c.lastname = 'Test';
+  c.loaded = true;
+  c.online = true;
+  chars.characters.set(p.accountId, c);
+  return c;
+};
+
+let judge: Ch; // 1: DOJ Rang 8 (alle Standard-Mindestränge außer Zulassung)
+let clerk: Ch; // 2: DOJ Rang 1
+let cop: Ch; // 3: SAPD im Dienst
+let agent: Ch; // 4: FIB im Dienst
+let civ: Ch; // 5: Zivilist
+let prisoner: Ch; // 6: Häftling
+let chief: Ch; // 7: DOJ-Leitung Rang 10
+
+const bailRow = (over: Row = {}): Row => ({
+  id: 9,
+  prisoner_character_id: 600,
+  prisoner_name: 'Häftling Test',
+  amount: 5000,
+  reason: 'Ersttäter',
+  status: 'open',
+  set_by_name: 'Richter',
+  created_at: '2026-12-13 10:00:00',
+  paid_by_name: null,
+  closed_at: null,
+  closed_by_name: null,
+  ...over,
+});
+
+beforeAll(async () => {
+  const dbm = await import('../src/server/core/db');
+  dbm.setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  chars = await import('../src/server/character/character');
+  settings = await import('../src/server/core/server-settings');
+  rights = await import('../src/server/fraction/member-rights');
+  houses = await import('../src/server/housing/houses');
+  payment = await import('../src/server/economy/payment');
+  B = await import('../src/server/justice/bail');
+  L = await import('../src/server/justice/lawyers');
+  S = await import('../src/server/justice/search-warrants');
+  const app = await import('../src/server/justice/app');
+  app.registerJustice();
+  payment.registerPayment();
+  judge = await mk(1, 'Judge');
+  clerk = await mk(2, 'Clerk');
+  cop = await mk(3, 'Cop');
+  agent = await mk(4, 'Agent');
+  civ = await mk(5, 'Civ');
+  prisoner = await mk(6, 'Häftling');
+  chief = await mk(7, 'Chief');
+});
+
+beforeEach(() => {
+  emitted.length = 0;
+  executed.length = 0;
+  respond = () => [];
+  affected = () => 1;
+  settings.resetSettingValues();
+  rights.resetMemberRightsCache();
+  B.resetBailState();
+  L.resetLawyerState();
+  S.resetSearchWarrants();
+  payment.clearPayments();
+  const base = { aduty: false, specialduty: false, duty: true, moneyBank: 0, moneyHand: 0, inPrison: false, prisonTime: 0, dead: false, inHouseId: -1, inStorageId: -1 };
+  Object.assign(judge, base, { fractionId: 6, fracRank: 8 });
+  Object.assign(clerk, base, { fractionId: 6, fracRank: 1 });
+  Object.assign(cop, base, { fractionId: 2, fracRank: 3 });
+  Object.assign(agent, base, { fractionId: 3, fracRank: 3 });
+  Object.assign(civ, base, { fractionId: 0, fracRank: 0, duty: false, moneyBank: 20_000 });
+  Object.assign(prisoner, base, { fractionId: 0, fracRank: 0, duty: false, inPrison: true, prisonTime: 30 * 60 });
+  Object.assign(chief, base, { fractionId: 6, fracRank: 10 });
+});
+
+describe('Rechte (Einzelrechte mit Mindestrang als Einstellung)', () => {
+  it('DOJ-Standard: Kaution ab 4, Beschluss ab 6, Zulassung ab 10 – andere Fraktionen nie', async () => {
+    expect(rights.implicitRight(judge, 'setBail')).toBe(true);
+    expect(rights.implicitRight(judge, 'approveSearch')).toBe(true);
+    expect(rights.implicitRight(judge, 'lawyerLicense')).toBe(false);
+    expect(rights.implicitRight(chief, 'lawyerLicense')).toBe(true);
+    expect(rights.implicitRight(clerk, 'setBail')).toBe(false);
+    expect(rights.implicitRight(cop, 'setBail')).toBe(false);
+    expect(rights.rightsForFraction(6).map((r) => r.key)).toEqual(expect.arrayContaining(['setBail', 'lawyerLicense', 'approveSearch']));
+    expect(rights.rightsForFraction(2).map((r) => r.key)).not.toContain('approveSearch');
+    await settings.setSetting(fakeDb as unknown as Queryable, 'doj.bailMinRank', 1, 1);
+    expect(rights.implicitRight(clerk, 'setBail')).toBe(true);
+  });
+});
+
+describe('Kaution festsetzen', () => {
+  it('ohne Recht/außer Dienst abgelehnt, nichts geschrieben', async () => {
+    expect(await B.setBail(clerk.player, 600, 1000, 'Grund')).toBe('Du bist dazu nicht berechtigt!');
+    expect(await B.setBail(cop.player, 600, 1000, 'Grund')).toBe('Du bist dazu nicht berechtigt!');
+    judge.duty = false;
+    expect(await B.setBail(judge.player, 600, 1000, 'Grund')).toBe('Du bist dazu nicht berechtigt!');
+    expect(executed).toHaveLength(0);
+  });
+  it('prüft Betrag, Grund, Haft und Mindest-Resthaft', async () => {
+    expect(await B.setBail(judge.player, 600, 0, 'Grund')).toMatch(/zwischen 1 \$ und 100\.000 \$/);
+    expect(await B.setBail(judge.player, 600, 100_001, 'Grund')).toMatch(/zwischen/);
+    expect(await B.setBail(judge.player, 600, 1000, ' x ')).toBe('Bitte einen Grund angeben!');
+    prisoner.inPrison = false;
+    expect(await B.setBail(judge.player, 600, 1000, 'Grund')).toBe('Häftling Test ist nicht in Haft!');
+    prisoner.inPrison = true;
+    prisoner.prisonTime = 4 * 60;
+    expect(await B.setBail(judge.player, 600, 1000, 'Grund')).toMatch(/kürzer als 5 Minuten/);
+    expect(executed).toHaveLength(0);
+  });
+  it('legt die Kaution an, schreibt Aktenvermerk und informiert den Häftling', async () => {
+    expect(await B.setBail(judge.player, 600, 5000.4, 'Ersttäter')).toBeNull();
+    const ins = sqlOf('INSERT INTO `justice_bails`')[0]!;
+    expect(ins.params).toEqual([600, 'Häftling Test', 5000, 'Ersttäter', judge.characterId, expect.stringContaining('Judge Test')]);
+    expect(sqlOf('`character_lspd_information`')[0]!.params[1]).toMatch(/Kaution #42 über 5\.000 \$ festgesetzt/);
+    expect(prisoner.pdInformation.note).toMatch(/Kaution #42/);
+    expect(texts(6).join(' ')).toMatch(/\/kaution/);
+  });
+  it('nur eine offene Kaution je Häftling', async () => {
+    respond = (sql) => (sql.includes("FROM `justice_bails` WHERE `prisoner_character_id`") ? [bailRow()] : []);
+    expect(await B.setBail(judge.player, 600, 1000, 'Grund')).toMatch(/bereits eine offene Kaution/);
+  });
+});
+
+describe('Kaution bezahlen', () => {
+  const openBail = (sql: string): Row[] => (sql.includes('FROM `justice_bails` WHERE `id` = ?') ? [bailRow()] : []);
+  const payWindow = (src: number) => JSON.parse(String(to(src, 'window_show').find((e) => e.args[0] === 'PaymentSelection')!.args[1])) as { transactionId: number; price: number };
+
+  it('Dritter zahlt per Karte: Kaution geschlossen, Häftling entlassen, Anteil an die DOJ-Kasse', async () => {
+    respond = openBail;
+    expect(await B.payBail(civ, 9)).toBeNull();
+    const win = payWindow(5);
+    expect(win.price).toBe(5000);
+    await call('paymentSelection_trigger', 5, 'card', win.transactionId);
+    expect(civ.moneyBank).toBe(15_000);
+    const upd = sqlOf("SET `status` = 'paid'")[0]!;
+    expect(upd.params).toEqual([civ.characterId, 'Civ Test', 'card', 5000, 'Civ Test', 9]);
+    expect(prisoner.inPrison).toBe(false);
+    expect(prisoner.prisonTime).toBe(0);
+    expect(sqlOf('UPDATE `fraction` SET `money` = ROUND(`money` + ?)')[0]!.params).toEqual([5000, 6]);
+    expect(texts(6).join(' ')).toMatch(/hat deine Kaution bezahlt/);
+  });
+  it('Anteil an die DOJ-Kasse einstellbar (Rest verfällt)', async () => {
+    await settings.setSetting(fakeDb as unknown as Queryable, 'doj.bailSharePercent', 40, 1);
+    executed.length = 0;
+    respond = openBail;
+    await B.payBail(civ, 9);
+    await call('paymentSelection_trigger', 5, 'card', payWindow(5).transactionId);
+    expect(sqlOf('UPDATE `fraction` SET `money` = ROUND(`money` + ?)')[0]!.params).toEqual([2000, 6]);
+  });
+  it('schon bezahlt (Wettlauf): Geld wird erstattet, niemand entlassen', async () => {
+    respond = openBail;
+    affected = (sql) => (sql.includes("SET `status` = 'paid'") ? 0 : 1);
+    await B.payBail(civ, 9);
+    await call('paymentSelection_trigger', 5, 'card', payWindow(5).transactionId);
+    expect(civ.moneyBank).toBe(20_000);
+    expect(prisoner.inPrison).toBe(true);
+    expect(sqlOf('UPDATE `fraction`')).toHaveLength(0);
+  });
+  it('Häftling inzwischen entlassen: Kaution verfällt, kein Zahlungsfenster', async () => {
+    respond = openBail;
+    prisoner.inPrison = false;
+    expect(await B.payBail(civ, 9)).toMatch(/nicht mehr in Haft/);
+    expect(sqlOf("SET `status` = 'void'")).toHaveLength(1);
+    expect(to(5, 'window_show')).toHaveLength(0);
+  });
+  it('/kaution: Häftling zahlt seine eigene Kaution bar', async () => {
+    prisoner.moneyHand = 6000;
+    respond = (sql) => (sql.includes('FROM `justice_bails`') ? [bailRow()] : []);
+    expect(await B.payOwnBail(prisoner)).toBeNull();
+    await call('paymentSelection_trigger', 6, 'cash', payWindow(6).transactionId);
+    expect(prisoner.moneyHand).toBe(1000);
+    expect(prisoner.inPrison).toBe(false);
+  });
+  it('offline-Häftling: Resthaft in der DB auf 0 (Entlassung beim Einloggen)', async () => {
+    respond = (sql) => {
+      if (sql.includes('FROM `justice_bails` WHERE `id` = ?')) return [bailRow({ prisoner_character_id: 999, prisoner_name: 'Weg Weg' })];
+      if (sql.includes('`inPrison`, `prisonTime` FROM `characters`')) return [{ firstname: 'Weg', lastname: 'Weg', inPrison: 1, prisonTime: 1200 }];
+      return [];
+    };
+    await B.payBail(civ, 9);
+    await call('paymentSelection_trigger', 5, 'card', payWindow(5).transactionId);
+    expect(sqlOf('UPDATE `characters` SET `prisonTime` = 0')[0]!.params).toEqual([999]);
+  });
+});
+
+describe('Anwaltszulassung und Mandate', () => {
+  it('nur DOJ-Leitung (Standard) erteilt; Befristung geprüft', async () => {
+    expect(await L.grantLicense(judge.player, 500, 0)).toBe('Du bist dazu nicht berechtigt!');
+    expect(await L.grantLicense(chief.player, 500, 91)).toMatch(/zwischen 0 \(unbefristet\) und 90/);
+    expect(executed).toHaveLength(0);
+  });
+  it('erteilt (auch an Zivilisten) mit Mail; doppelte Zulassung abgelehnt', async () => {
+    expect(await L.grantLicense(chief.player, civ.characterId, 30)).toBeNull();
+    const ins = sqlOf('INSERT INTO `justice_lawyer_licenses`')[0]!;
+    expect(ins.params[0]).toBe(civ.characterId);
+    expect(ins.params[1]).toBe('Civ Test');
+    expect(ins.params[5]).not.toBeNull();
+    expect(sqlOf('INSERT INTO `character_emails`')).toHaveLength(1);
+    respond = (sql) => (sql.includes('FROM `justice_lawyer_licenses` WHERE `character_id`') ? [{ id: 1, character_id: civ.characterId, character_name: 'Civ Test' }] : []);
+    expect(await L.grantLicense(chief.player, civ.characterId, 0)).toMatch(/bereits als Anwalt zugelassen/);
+  });
+  const licensed = (sql: string): Row[] =>
+    sql.includes('FROM `justice_lawyer_licenses` WHERE `character_id`') ? [{ id: 3, character_id: civ.characterId, character_name: 'Civ Test', issued_by_name: 'Chief', issued_at: '2026-12-13 10:00:00', expires_at: null, revoked_at: null }] : [];
+
+  it('Ausweis zeigen über das Dienstausweis-Fenster mit Anwalts-Beschriftung', async () => {
+    respond = licensed;
+    await L.showLawyerId(civ.player);
+    const shown = JSON.parse(String(to(5, 'hud_show').find((e) => e.args[0] === 'DutyID')!.args[1]));
+    expect(shown).toMatchObject({ id: 'SA-00003', rank: 'Civ Test', clearance: 'unbefristet', labels: { title: 'Anwaltsausweis' } });
+    // alle Test-Spieler stehen auf 0/0/0 in Dimension 0 → alle in 2 m
+    expect(to(6, 'hud_show').some((e) => e.args[0] === 'DutyID')).toBe(true);
+  });
+  it('Mandat: Anfrage per Ja/Nein, Zustimmung legt Mandat an, Akteneinsicht nur mit Mandat', async () => {
+    respond = licensed;
+    expect(await L.clientFile(civ.player, prisoner.characterId)).toBeNull();
+    expect(texts(5).join(' ')).toMatch(/Ohne laufendes Mandat/);
+    expect(await L.requestMandate(civ.player, prisoner.characterId)).toBeNull();
+    const yes = JSON.parse(String(to(6, 'hud_show').find((e) => e.args[0] === 'YesNo')!.args[1]));
+    expect(yes).toMatchObject({ function: 'yesNo_lawyerMandate', id: civ.characterId });
+    await call('yesNo_lawyerMandate', 6, civ.characterId, 1);
+    const ins = sqlOf('INSERT INTO `justice_mandates`')[0]!;
+    expect(ins.params.slice(0, 4)).toEqual([civ.characterId, 'Civ Test', prisoner.characterId, 'Häftling Test']);
+    // ohne Anfrage keine zweite Annahme (Erwartung verbraucht)
+    executed.length = 0;
+    await call('yesNo_lawyerMandate', 6, civ.characterId, 1);
+    expect(sqlOf('INSERT INTO `justice_mandates`')).toHaveLength(0);
+  });
+  it('ohne Zulassung keine Mandatsanfrage', async () => {
+    expect(await L.requestMandate(civ.player, prisoner.characterId)).toMatch(/keine gültige Anwaltszulassung/);
+    expect(to(6, 'hud_show')).toHaveLength(0);
+  });
+  it('Akteneinsicht blendet interne Polizeidaten aus', async () => {
+    respond = (sql) => {
+      const l = licensed(sql);
+      if (l.length) return l;
+      if (sql.includes('FROM `justice_mandates` WHERE `lawyer_character_id` = ? AND `client_character_id`')) return [{ id: 1 }];
+      return [];
+    };
+    prisoner.pdInformation.note = 'GEHEIM';
+    const file = await L.clientFile(civ.player, prisoner.characterId);
+    expect(file).toMatchObject({ name: 'Häftling Test' });
+    expect(JSON.stringify(file)).not.toContain('GEHEIM');
+  });
+  it('Entziehen beendet Mandate und schreibt Mail', async () => {
+    respond = (sql) => (sql.includes('FROM `justice_lawyer_licenses` WHERE `id`') ? [{ id: 3, character_id: civ.characterId, character_name: 'Civ Test' }] : []);
+    expect(await L.revokeLicense(chief.player, 3, 'Missbrauch')).toBeNull();
+    expect(sqlOf('UPDATE `justice_mandates` SET `ended_at`')).toHaveLength(1);
+    expect(sqlOf('INSERT INTO `character_emails`')).toHaveLength(1);
+  });
+});
+
+describe('Durchsuchungsbeschlüsse', () => {
+  const house = () =>
+    houses.newHouse({ id: 77, x: 0, y: 0, z: 0, price: 1000, rent: 0, renterLimit: 0, buildingLevel: 0, interior: 1, ownerCharacterID: prisoner.characterId, sold: 1, open: 0 });
+  beforeEach(() => {
+    houses.setHouses([house()], [{ id: 1, name: 'Haus', x: 10, y: 10, z: 10, r: 0, ipl: '' }]);
+  });
+  it('Antrag nur SAPD/FIB im Dienst; Ziel und Begründung geprüft', async () => {
+    expect(await S.requestWarrant(civ.player, 'house', '77', 'Drogenlager vermutet')).toBe('Du bist dazu nicht berechtigt!');
+    expect(await S.requestWarrant(judge.player, 'house', '77', 'Drogenlager vermutet')).toBe('Du bist dazu nicht berechtigt!');
+    expect(await S.requestWarrant(cop.player, 'boot', '77', 'Drogenlager vermutet')).toMatch(/Art des Ziels/);
+    expect(await S.requestWarrant(cop.player, 'house', '77', 'kurz')).toMatch(/mindestens 10 Zeichen/);
+    expect(await S.requestWarrant(cop.player, 'house', '78', 'Drogenlager vermutet')).toBe('Haus 78 gibt es nicht!');
+    expect(await S.requestWarrant(cop.player, 'vehicle', 'AB 123', 'Drogenlager vermutet')).toMatch(/Kein Fahrzeug/);
+    expect(sqlOf('INSERT INTO `justice_search_warrants`')).toHaveLength(0);
+  });
+  it('Antrag anlegen, DOJ informiert; doppelter Antrag abgelehnt', async () => {
+    expect(await S.requestWarrant(agent.player, 'house', '77', 'Drogenlager vermutet')).toBeNull();
+    const ins = sqlOf('INSERT INTO `justice_search_warrants`')[0]!;
+    expect(ins.params).toEqual(['house', 77, 'Haus 77', prisoner.characterId, 'Drogenlager vermutet', agent.characterId, expect.stringContaining('Agent Test'), 3]);
+    expect(texts(1).join(' ')).toMatch(/Neuer Antrag auf Durchsuchungsbeschluss #42/);
+    respond = (sql) => (sql.includes("`status` = 'pending' AND `requested_at`") ? [{ id: 42, status: 'pending' }] : []);
+    expect(await S.requestWarrant(cop.player, 'house', '77', 'Drogenlager vermutet')).toMatch(/bereits einen offenen Antrag/);
+  });
+  it('Fahrzeug per Kennzeichen', async () => {
+    respond = (sql) => (sql.includes('FROM `character_vehicles`') ? [{ id: 555, ownerCharacterID: 600, numberPlate: 'AB 123' }] : []);
+    expect(await S.requestWarrant(cop.player, 'vehicle', ' ab 123 ', 'Waffen im Kofferraum gesehen')).toBeNull();
+    expect(sqlOf('INSERT INTO `justice_search_warrants`')[0]!.params.slice(0, 4)).toEqual(['vehicle', 555, 'Fahrzeug AB 123', 600]);
+  });
+  const pendingRow = (over: Row = {}): Row => ({
+    id: 42,
+    target_kind: 'house',
+    target_id: 77,
+    target_label: 'Haus 77',
+    owner_character_id: prisoner.characterId,
+    reason: 'Drogen',
+    status: 'pending',
+    requested_by_character_id: cop.characterId,
+    requested_by_name: 'Cop',
+    requested_at: new Date(),
+    ...over,
+  });
+  it('Entscheidung nur DOJ mit Recht; Ablehnung braucht Begründung', async () => {
+    respond = (sql) => (sql.includes('FROM `justice_search_warrants` WHERE `id`') ? [pendingRow()] : []);
+    expect(await S.decideWarrant(clerk.player, 42, true, '')).toBe('Du bist dazu nicht berechtigt!');
+    expect(await S.decideWarrant(cop.player, 42, true, '')).toBe('Du bist dazu nicht berechtigt!');
+    expect(await S.decideWarrant(judge.player, 42, false, '')).toMatch(/begründen/);
+    expect(await S.decideWarrant(judge.player, 42, false, 'zu dünn')).toBeNull();
+    expect(S.activeWarrant('house', 77)).toBeUndefined();
+    expect(texts(3).join(' ')).toMatch(/abgelehnt: zu dünn/);
+  });
+  it('verfallener Antrag kann nicht mehr genehmigt werden', async () => {
+    respond = (sql) => (sql.includes('FROM `justice_search_warrants` WHERE `id`') ? [pendingRow({ requested_at: new Date(Date.now() - 25 * 3_600_000) })] : []);
+    expect(await S.decideWarrant(judge.player, 42, true, '')).toMatch(/nicht mehr offen/);
+  });
+  it('genehmigt: Polizei im Dienst betritt das abgeschlossene Haus und öffnet das Hauslager; Zivilist/außer Dienst nicht', async () => {
+    respond = (sql) => (sql.includes('FROM `justice_search_warrants` WHERE `id`') ? [pendingRow()] : []);
+    const now = new Date();
+    expect(await S.decideWarrant(judge.player, 42, true, '', now)).toBeNull();
+    const until = sqlOf("UPDATE `justice_search_warrants` SET `status` = ?")[0]!.params[5] as string;
+    expect(new Date(until.replace(' ', 'T')).getTime() - now.getTime()).toBeGreaterThanOrEqual(120 * 60_000 - 1000);
+    expect(S.warrantAccess(cop, 'house', 77)).toBeDefined();
+    expect(S.warrantAccess(civ, 'house', 77)).toBeUndefined();
+    expect(S.warrantAccess(judge, 'house', 77)).toBeUndefined();
+    cop.duty = false;
+    expect(S.warrantAccess(cop, 'house', 77)).toBeUndefined();
+    cop.duty = true;
+
+    executed.length = 0;
+    houses.enterHouse(civ.player, civ, 77);
+    expect(civ.inHouseId).toBe(-1);
+    expect(texts(5).join(' ')).toMatch(/Abgeschlossen/);
+    houses.enterHouse(cop.player, cop, 77);
+    expect(cop.inHouseId).toBe(77);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sqlOf('INSERT INTO `justice_search_log`')[0]!.params.slice(3)).toEqual(['enter', null, null, null, 'Haus']);
+    // Eigentümer-Mail beim ersten Zugriff
+    expect(sqlOf('`owner_notified` = 1')).toHaveLength(1);
+    expect(sqlOf('INSERT INTO `character_emails`')[0]!.params[0]).toBe(prisoner.characterId);
+  });
+  it('Entnahme aus durchsuchtem Lager wird protokolliert, fremde Lager nicht', async () => {
+    respond = (sql) => (sql.includes('FROM `justice_search_warrants` WHERE `id`') ? [pendingRow({ target_kind: 'vehicle', target_id: 555, target_label: 'Fahrzeug AB 123' })] : []);
+    await S.decideWarrant(judge.player, 42, true, '');
+    executed.length = 0;
+    S.onItemMoved(cop.player, 2, 0, 5, 3, 555);
+    S.onItemMoved(cop.player, 2, 0, 5, 3, 556);
+    S.onItemMoved(civ.player, 2, 0, 5, 3, 555);
+    await new Promise((r) => setTimeout(r, 0));
+    const logs = sqlOf('INSERT INTO `justice_search_log`');
+    expect(logs).toHaveLength(1);
+    expect(logs[0]!.params[3]).toBe('seize');
+    expect(logs[0]!.params[6]).toBe(3);
+    expect(logs[0]!.params[7]).toBe('Kofferraum');
+  });
+  it('nach Ablauf: Abschlussmail mit Aufstellung nur bei tatsächlicher Durchsuchung', async () => {
+    respond = (sql) => {
+      if (sql.includes('`summary_sent` = 0 AND `valid_until` <= NOW()'))
+        return [
+          { id: 1, target_label: 'Haus 77', owner_character_id: 600, owner_notified: 1 },
+          { id: 2, target_label: 'Haus 78', owner_character_id: 600, owner_notified: 0 },
+        ];
+      if (sql.includes('FROM `justice_search_log`')) return [{ item_name: 'Kokain', total: 4 }];
+      return [];
+    };
+    expect(await S.sendDueSummaries()).toBe(1);
+    const mails = sqlOf('INSERT INTO `character_emails`');
+    expect(mails).toHaveLength(1);
+    expect(String(mails[0]!.params[3])).toContain('4x Kokain');
+  });
+});

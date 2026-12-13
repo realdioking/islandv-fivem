@@ -257,10 +257,20 @@ async function pressEStorage(p: IvPlayer, c: Character): Promise<boolean> {
   return false;
 }
 
+/**
+ * 13.12.2026 DOJ-Paket (justice/search-warrants.ts): Polizei im Dienst mit gültigem Durchsuchungsbeschluss darf eine
+ * abgeschlossene Lagerhalle betreten/verlassen (das Lager drinnen ist für jeden in der Halle offen, Bestand); das
+ * Betreten wird protokolliert. Per Setter angemeldet; ohne Beschluss unverändert.
+ */
+let warrantHooks: { can: (c: Character, storageId: number) => boolean; entered: (c: Character, storageId: number) => void } = { can: () => false, entered: () => undefined };
+export function setStorageWarrantHooks(impl: typeof warrantHooks): void {
+  warrantHooks = impl;
+}
+
 export function enterStorage(p: IvPlayer, c: Character, id: number): void {
   const s = storageAtDoor(p, id);
   if (!s) return;
-  if (!s.open) return notify(p, 'red', 'Lagerhalle', 'Die Lagerhalle ist Abgeschlossen!');
+  if (!s.open && !warrantHooks.can(c, s.id)) return notify(p, 'red', 'Lagerhalle', 'Die Lagerhalle ist Abgeschlossen!');
   const level = STORAGE_LEVELS[s.level];
   if (!level) return;
   c.inInterior = true;
@@ -270,6 +280,7 @@ export function enterStorage(p: IvPlayer, c: Character, id: number): void {
   p.position = level.enter;
   p.heading = level.heading;
   c.exitHouseAndJumppoint();
+  warrantHooks.entered(c, s.id);
 }
 
 /** PressE „Interior Verlassen“ für Lager (Bestand: im Lager ohne Positionsprüfung, wenn sonst nichts griff) */
@@ -277,7 +288,7 @@ function pressEExit(p: IvPlayer, c: Character): boolean {
   if (c.inStorageId <= -1) return false;
   const s = storages.get(c.inStorageId);
   if (!s) return false;
-  if (!s.open) {
+  if (!s.open && !warrantHooks.can(c, s.id)) {
     notify(p, 'red', 'Tür', 'Die Tür ist abgeschlossen!');
     return true;
   }

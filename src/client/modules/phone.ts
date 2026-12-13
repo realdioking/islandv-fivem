@@ -286,6 +286,11 @@ export function initPhone(): void {
   toComponent('smartphone_setWeazelArticle', 'weazelNews', 'setArticle', true);
   toComponent('smartphone_setWeazelEditor', 'weazelNews', 'setEditor', true);
   onEvent('smartphone_weazelDone', (what: string, ok: boolean) => callComponent('weazelNews', 'done', [String(what), Boolean(ok)], true));
+  // Saison- und Event-Kalender (13.12.2026, server events/calendar.ts): Wochenvorschau, Erinnerung, Team-Verwaltung
+  forward('calendar_request', 'calendar_requestManage', 'calendar_setReminder', 'calendar_locate', 'calendar_saveEntry', 'calendar_deleteEntry', 'calendar_saveSeason', 'calendar_deleteSeason');
+  toComponent('smartphone_setCalendarData', 'calendar', 'setData', true);
+  toComponent('smartphone_setCalendarManage', 'calendar', 'setManage', true);
+  onEvent('smartphone_calendarDone', (what: string, ok: boolean) => callComponent('calendar', 'done', [String(what), Boolean(ok)], true));
   onEvent('taxi_acceptRequest', (callId: number, x: number, y: number) => {
     callRemote('taxi_acceptRequest', callId);
     SetNewWaypoint(Number(x), Number(y));

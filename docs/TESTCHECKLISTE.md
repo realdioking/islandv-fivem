@@ -530,6 +530,22 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Nächster Geldautomat: nach Login genau ein grüner $-Blip „Geldautomat“; zu einem anderen ATM fahren → springt nach höchstens 3 s um, kein zweiter Blip
 - [ ] /settings `atm.nearestBlip` aus → Blip weg, an → wieder da; Handy → Einstellungen → Blips → „Nächster Geldautomat“ aus/an wirkt sofort und bleibt nach Reconnect
 
+## 25. Neue Systeme Welle 1 (13.12.2026)
+
+- [ ] Server startet mit V066–V069 ohne Fehler (Indizes auf Log-Tabellen können beim ersten Start dauern)
+- [ ] Dienstzeit: SAPD in den Dienst, ein paar Minuten laufen, abmelden → Laptop „Dienstzeiten“ zeigt den Abschnitt mit passender Dauer
+- [ ] Dienstzeit: im Dienst länger als `dutyTime.afkMinutes` stillstehen (zum Test 1–2) → AFK wächst, gezählte Zeit nicht; im Dienst aus-/einloggen → alter Abschnitt „leave“, neuer läuft; Spezialdienst → eigener Abschnitt
+- [ ] Dienstzeit: Leitung (Rang ≥ 10) sortiert die Liste, öffnet Detail; `dutyTime.minHoursSapd` = 1 → Mitglieder darunter rot; Rang 3 sieht keine Mitgliederliste
+- [ ] Kaution: DOJ (Rang ≥ 4, im Dienst) setzt Kaution; Dritter zahlt im Laptop per Karte → Häftling sofort frei, DOJ-Kasse steigt, Aktenvermerk; `/kaution` in bar durch den Häftling; zwei gleichzeitige Zahlungen → nur einer belastet
+- [ ] Anwalt: DOJ-Leitung erteilt Zulassung an Zivilisten; Anwaltsausweis zeigen; Mandat anfragen, Mandant stimmt zu, Akte öffnen (ohne interne Notiz); Anwaltsliste für alle sichtbar
+- [ ] Beschluss Haus: SAPD beantragt, DOJ (Rang ≥ 6) genehmigt; abgeschlossenes Haus und Keller betreten, etwas aus dem Hauslager nehmen → Protokoll-Eintrag, Eigentümer-Mail; nach Ablauf (Schnellmodus 10 min) Abschlussmail
+- [ ] Beschluss Fahrzeug: `/beschluss` am Fahrzeug öffnet Schloss und Kofferraum, nach 10 min wieder verriegelt; ohne Beschluss unverändert, FIB-Brechstange funktioniert weiter; Lagerhalle mit Beschluss betretbar
+- [ ] Kalender: Team (Rang 6) legt in der Handy-App einen Termin in 5 min mit Position an → Ankündigung und Blip zum Start, nach Ende weg; Icon der App wird angezeigt (Alt/Neu)
+- [ ] Kalender: Rang 7 Doppel-Payday ×2 jetzt, `/givepayday` → verdoppelt, mit Gutschein bleibt ×2; „Bonus Jobs“ ×1,5 → Trucker-Lohn +50 %; Erinnerung 10 min → genau eine Benachrichtigung; Neustart während Effekt → wieder aktiv ohne zweite Ankündigung; `/kalender löschen <ID>` beendet sofort
+- [ ] Fehlermeldungen: im NUI einen Fehler auslösen → nach ca. 15 s `/fehler` zeigt ihn, Discord meldet einmal
+- [ ] Wirtschaftsbericht: `/wirtschaft neu` (Projektleitung) → plausible Summen; am Folgetag 06:00 Discord-Bericht mit Vortagsvergleich
+- [ ] Support: `/support Test` im Fahrzeug neben Mitspieler → Ticket zeigt Kontext (Fahrzeug, Geld, Gebiet/Straße, Mitspieler); Spieler in anderer Dimension erscheint nicht; nach einem Tod „Letzter Tod“ mit Waffe/Täter
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

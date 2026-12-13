@@ -71,6 +71,7 @@ export const LOG_TABLES: Readonly<Record<string, { category: LogCategory; reason
   log_activity: { category: 'feature', reason: 'Tagesaktivität; Waffenherstellung liest den heutigen Wert' },
   log_weaponcreated: { category: 'feature', reason: 'Tageszähler Waffenherstellung (liest heute)' },
   log_weaponammunationcreated: { category: 'feature', reason: 'Tageszähler Munitionsherstellung (liest heute)' },
+  log_client_error: { category: 'feature', reason: 'Client-/UI-Fehler je Fehlerart und Stunde (V066, OPS) – /fehler liest bis 72 h zurück' },
   // D – Rohdaten ohne Leser
   log_keypresss: { category: 'other', reason: 'Tastendrücke, sehr viele Zeilen, kein Leser' },
   log_vehicleenterexit: { category: 'other', reason: 'Fahrzeug ein/aus, kein Leser' },

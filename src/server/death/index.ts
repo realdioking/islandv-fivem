@@ -25,6 +25,7 @@ import { countHalloweenKill, rememberZombie, ZOMBIE_MODEL } from '../events/zomb
 import { addMedicCall, removeMedicCallsOf } from './medic-calls';
 import { Fraction } from '../../shared/fractions';
 import { MINUTES_S, quickOverride, tunedSetting } from '../core/tuning';
+import { rememberDeath } from '../ops/last-death';
 
 /**
  * PLY-02 Tod, Respawn & Krankenhaus.
@@ -212,6 +213,8 @@ async function standardDeath(c: Character, killer: Character | undefined, reason
     if (!c.dead || c.revived || !c.deathLocation) return;
     p.position = c.deathLocation;
   });
+  // OPS 13.12.2026: letzte Todesursache für den Support-Kontext (ops/last-death.ts, nur Speicher)
+  rememberDeath(c.characterId, reason, killer && killer !== c ? `${killer.firstname} ${killer.lastname}` : '');
   if (killer && killer !== c) {
     // Betreiberentscheidung 11.12.2026: Patrone bei jedem Kill in der normalen Welt (Bestand: nur Täter aus Fraktion 2/3/6/7).
     // Sonderfälle (Events, Fraktionskampf, SMG, Paintball/Probefahrt) erreichen diesen Zweig nicht.

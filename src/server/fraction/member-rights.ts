@@ -2,6 +2,7 @@ import type { Character } from '../character/character';
 import { db, type Queryable } from '../core/db';
 import { Fraction } from '../../shared/fractions';
 import { defineSetting, type ServerSetting } from '../core/server-settings';
+import { S_BAIL_MIN_RANK, S_LAWYER_MIN_RANK, S_SEARCH_APPROVE_MIN_RANK } from '../justice/settings';
 
 /**
  * Phase 3 – Einzelrechte für Fraktionsmitglieder (Betreiberwunsch 12.12.2026).
@@ -57,6 +58,10 @@ export const MEMBER_RIGHTS = {
   storageTake: { key: 'storageTake', label: 'Aus dem Lager entnehmen', fractions: GANGS, minRank: 10 },
   // 13.12.2026: Haftbefehle mit Kopfgeld (laptop/warrants.ts) – Mindestrang als Einstellung
   issueWarrant: { key: 'issueWarrant', label: 'Haftbefehle ausstellen/aufheben', fractions: [Fraction.DOJ], minRankSetting: S_WARRANT_MIN_RANK },
+  // 13.12.2026 DOJ-Paket (V068, justice/*): Kaution, Anwaltszulassung, Durchsuchungsbeschlüsse – Mindestränge als Einstellung
+  setBail: { key: 'setBail', label: 'Kaution festsetzen/aufheben', fractions: [Fraction.DOJ], minRankSetting: S_BAIL_MIN_RANK },
+  lawyerLicense: { key: 'lawyerLicense', label: 'Anwaltszulassung erteilen/entziehen', fractions: [Fraction.DOJ], minRankSetting: S_LAWYER_MIN_RANK },
+  approveSearch: { key: 'approveSearch', label: 'Durchsuchungsbeschlüsse genehmigen/ablehnen', fractions: [Fraction.DOJ], minRankSetting: S_SEARCH_APPROVE_MIN_RANK },
 } as const satisfies Record<string, MemberRight>;
 export type MemberRightKey = keyof typeof MEMBER_RIGHTS;
 

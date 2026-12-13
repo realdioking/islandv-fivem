@@ -86,6 +86,7 @@ export function moveItem(p: IvPlayer, c: Character, oldInv: number, newInv: numb
       setTimeout(() => p.triggerEvent('player_working', false), 1500);
     }
     logItemMove(c.characterId, oldInv, newInv, itemId, amount, typeId);
+    void hooks.itemMoved.run(p, oldInv, newInv, itemId, amount, typeId); // 13.12.2026: z. B. Beschlagnahme-Protokoll (justice)
   }
   void refreshInventory(p);
   return result === 'ok';

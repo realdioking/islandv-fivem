@@ -25,6 +25,9 @@
                         <button v-if="hasTabPermission('streifenActive')" @click="makeActive('streifenActive')" class="lap_laptop_btn_null_nav lsmd_comp_nav_item flex-fill">
                             <i class="fas fa-car-side lsmd_comp_nav_item_i"></i> Streifen
                         </button>
+                        <button v-if="hasTabPermission('dutyTimeActive')" @click="makeActive('dutyTimeActive')" class="lap_laptop_btn_null_nav lsmd_comp_nav_item flex-fill">
+                            <i class="fas fa-user-clock lsmd_comp_nav_item_i"></i> Dienstzeiten
+                        </button>
                         <button v-if="hasTabPermission('manageActive')" @click="makeActive('manageActive')" class="lap_laptop_btn_null_nav lsmd_comp_nav_item flex-fill">
                             <i class="fas fa-cog lsmd_comp_nav_item_i"></i> Verwaltung
                         </button>
@@ -168,6 +171,10 @@
 
                     <!----------------------------------------- LSMD Manage Anfang ------------------------------------->
 
+                    <!-- DUTY Dienstzeiten (13.12.2026, server/laptop/duty-time.ts) -->
+                    <div v-if="hasTabPermission('dutyTimeActive')" v-show="isActiveTab('dutyTimeActive')">
+                        <DUTYTIME :active="isActiveTab('dutyTimeActive')" ref="dutyTimeComponent" />
+                    </div>
                     <div id="info" v-show="isActiveTab('manageActive')">
                         <div v-if="userFractionID === 1" class="lsmd_comp_db_tile_titlebar">Einladung</div>
                         <div v-if="userFractionID === 1" class="lsmd_search">
@@ -281,12 +288,14 @@
     import MemberRights from "./MemberRights.vue"
     import MemberServiceNumber from "./MemberServiceNumber.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
+    import DUTYTIME from "./DUTYTIME.vue"
     import STREIFEN from "./STREIFEN.vue"
     import { hasTabPermission, LAPTOP_TYPES, TABS } from "../../../../../src/shared/laptop-permissions.js"
 
     export default Windows.register({
         name: 'LSMC',
         components: {
+            DUTYTIME,
             SuspendDialog,
             MemberRights,
             MemberServiceNumber,

@@ -19,6 +19,7 @@ import { MINUTES_S, quickTest, tunedSetting } from '../core/tuning';
 import { chargeLoanInstallments } from './loans';
 import { trackPayday } from '../character/achievements';
 import { defineSetting } from '../core/server-settings';
+import { calendarPaydayFactor } from '../events/calendar-effects';
 
 const R = defineRights('Wirtschaft', {
   givepayday: { label: '/givepayday – sich sofort einen Payday auszahlen', minRank: 6 },
@@ -117,7 +118,8 @@ function gainExp(c: Character, amount: number): void {
 export async function payday(c: Character): Promise<void> {
   const t = now();
   const married = c.marriedCharacterId !== 0;
-  const mult = c.doublePaydayUntil && c.doublePaydayUntil > t ? 2 : 1;
+  // 13.12.2026 Kalender-Effekt „Doppel-Payday“ (events/calendar-effects.ts): größerer Faktor gilt, kein Aufaddieren mit dem Gutschein
+  const mult = Math.max(c.doublePaydayUntil && c.doublePaydayUntil > t ? 2 : 1, calendarPaydayFactor());
   const expGain = c.doubleXpUntil && c.doubleXpUntil > t ? 2 : 1;
   const bank = (title: string, amount: number, history = true) => c.bankTransaction(title, r2(amount), history);
 

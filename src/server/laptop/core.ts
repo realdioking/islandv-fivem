@@ -88,6 +88,8 @@ export function laptopApps(c: Character, admin: number, businessName?: string): 
     apps.push(['E-Mail', 'EMAIL', 'email.svg'], ['Fahrzeuge', 'VEHICLES', 'vehicles.png']);
     // 12.12.2026: Marktplatz/Kleinanzeigen für alle mit Tablet (laptop/market.ts)
     apps.push(['Marktplatz', 'MARKET', 'vbay.png']);
+    // 13.12.2026: Justiz (Anwälte, Kautionen, Durchsuchungsbeschlüsse) für alle mit Tablet (justice/app.ts)
+    apps.push(['Justiz', 'JUSTICE', 'justice.svg']);
     if (rankAllowed(GIFTS_RIGHTS.gifts, admin)) apps.push(['GIFTS', 'GIFTS', 'support.png']);
   } else if (rankAllowed(R.supportAppWithoutItem, admin)) {
     apps.push(['Support Computer', 'SUPPORT', 'support.png']);

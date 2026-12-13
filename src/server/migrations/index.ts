@@ -22,6 +22,10 @@ import { SPECIAL_UNIT_MIGRATIONS } from './v062-special-unit-roles';
 import { TEST_CHECKLIST_MIGRATIONS } from './v063-test-checklist';
 import { ACCOUNT_FIRST_CONNECT_MIGRATIONS } from './v064-account-first-connect';
 import { SZENARIO_RESULT_MIGRATIONS } from './v065-szenario-results';
+import { JUSTICE_MIGRATIONS } from './v068-justice';
+import { DUTY_TIME_MIGRATIONS } from './v067-duty-time';
+import { CALENDAR_MIGRATIONS } from './v069-calendar';
+import { OPS_MIGRATIONS } from './v066-ops';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -924,4 +928,12 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...ACCOUNT_FIRST_CONNECT_MIGRATIONS,
   // V065: Szenario-Ergebnisse für das dynamische Cap (fraction/szenario-cap.ts)
   ...SZENARIO_RESULT_MIGRATIONS,
+  // V068: DOJ-Paket – Kaution, Anwaltszulassung/Mandate, Durchsuchungsbeschlüsse + Protokoll (justice/*)
+  ...JUSTICE_MIGRATIONS,
+  // V067: Dienstzeiterfassung der Staatsfraktionen – Tabelle duty_session (fraction/duty-time.ts)
+  ...DUTY_TIME_MIGRATIONS,
+  // V069: Saison- und Event-Kalender – calendar_entries, calendar_seasons, character_calendar_settings (events/calendar.ts)
+  ...CALENDAR_MIGRATIONS,
+  // V066: Betriebs-Paket – log_client_error, economy_snapshot, support_ticket_context, Datumsindizes Logs (ops/)
+  ...OPS_MIGRATIONS,
 ];

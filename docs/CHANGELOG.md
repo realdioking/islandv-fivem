@@ -3,6 +3,17 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 13.12.2026 – Neue Systeme Welle 1
+
+- **Dienstzeiten:** SAMD, SAPD, FIB, DMV, DOJ/GOV und Army erfassen ihre Dienstzeit automatisch. Im Laptop zeigt der Reiter „Dienstzeiten“ die eigenen Stunden (diese Woche, letzte Woche, Monat). Die Leitung (ab Rang 10) sieht alle Mitglieder sortierbar mit den letzten Dienstabschnitten. Längeres Stillstehen (Standard 15 min) zählt nicht. Wochen-Mindeststunden je Fraktion einstellbar – darunter wird rot angezeigt, keine Strafe.
+- **Justiz (neue Laptop-App „Justiz“):** Liste aller zugelassenen Anwälte mit Telefonnummer, offene Kautionen, Durchsuchungsbeschlüsse.
+  - **Kaution:** Das DOJ setzt für Häftlinge eine Kaution fest; jeder kann sie im Laptop bezahlen, Häftlinge selbst mit `/kaution`. Danach sofort frei.
+  - **Anwälte:** Das DOJ erteilt Anwaltszulassungen (auch an Zivilisten). Anwälte zeigen ihren Anwaltsausweis und sehen nach Zustimmung die Akte ihrer Mandanten.
+  - **Durchsuchungsbeschluss:** SAPD/FIB beantragen ihn für Häuser, Fahrzeuge oder Lagerhallen, das DOJ genehmigt. Mit Beschluss dürfen Beamte im Dienst abgeschlossene Häuser und Hallen betreten, das Hauslager öffnen und mit `/beschluss` Fahrzeuge öffnen. Alles wird protokolliert, der Eigentümer bekommt eine Mail. Ohne Beschluss bleibt alles wie bisher.
+- **Kalender (neue Handy-App):** Saison und alle Termine der Woche – Team-Events, Lotto-Ziehungen, Feiertagsaktionen – mit eigener Erinnerung. Events werden beim Start angekündigt, am Ort erscheint ein Kartensymbol, „Route setzen“ führt hin. Das Team kann zu Terminen Doppel-Payday, Bonus auf Nebenjob-Lohn oder den Halloween-Modus schalten (größter Bonus gilt, nie addiert). `/kalender` zeigt die nächsten Termine.
+- **Support:** Tickets zeigen dem Team automatisch Ort, Fahrzeug, Zustand, letzte Todesursache und Spieler in der Nähe – weniger Rückfragen.
+- **Betrieb:** Fehler in Oberfläche und Spiel-Skripten werden automatisch und anonymisiert an das Team gemeldet (`/fehler`). Täglicher Wirtschaftsbericht für die Projektleitung (Discord 06:00, ingame `/wirtschaft`).
+
 ## 13.12.2026 – Wünsche Runde 8
 
 - **Szenarien – dynamisches Cap:** Die Personenzahl je Seite ist jetzt begrenzt (Standard Staat 10 / Angreifer 10, in /settings → Szenarien). Verliert der Staat öfter gegen eine Fraktion, darf er bei deren nächsten Überfällen mit mehr Leuten kommen; gewinnt der Staat öfter, darf die Fraktion mehr mitbringen (Bilanz der letzten 5 Überfälle dieser Fraktion, +1 je Überhang, höchstens +5). Tresor aufgebrochen = Sieg Angreifer, Abbruch (Tod, Fesseln, E, Disconnect des Starters) = Sieg Staat.

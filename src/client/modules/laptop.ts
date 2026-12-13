@@ -12,6 +12,28 @@ import { readWaypoint } from './zones';
 const STREIFEN_APPS = ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY', 'SPECIAL'];
 const EINSATZ_APPS = ['LSPD', 'FIB', 'GOVERMENT', 'ARMY', 'SPECIAL'];
 const FRACTION_APPS = ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY', 'SPECIAL', 'DARKNET'];
+/** App „Justiz“ (13.12.2026): Weiterleitungen laptop_justice_<Aktion> an den Server */
+export const JUSTICE_ACTIONS = [
+  'open',
+  'bails',
+  'prisoners',
+  'setBail',
+  'cancelBail',
+  'payBail',
+  'searchPerson',
+  'searchOnline',
+  'licenses',
+  'grantLicense',
+  'revokeLicense',
+  'showLicense',
+  'requestMandate',
+  'endMandate',
+  'clientFile',
+  'warrants',
+  'requestWarrant',
+  'decideWarrant',
+  'warrantLog',
+] as const;
 
 /** Rohe JSON-Einsetzung des Bestands: Objekt, wenn parsebar, sonst der Text */
 const parsed = (data: unknown): unknown => {
@@ -73,6 +95,10 @@ export function initLaptop(): void {
   // Marktplatz/Kleinanzeigen (12.12.2026, server/laptop/market.ts)
   for (const a of ['list', 'create', 'delete', 'moderate']) forward(`laptop_market_${a}`);
   onEvent('laptop_market_setData', (w: unknown, d: unknown) => callComponent('MARKET', 'setData', [str(w), str(d)], true));
+  // Justiz (13.12.2026, server/justice/app.ts): Anwälte, Kautionen, Durchsuchungsbeschlüsse – JUSTICE.vue
+  for (const a of JUSTICE_ACTIONS) forward(`laptop_justice_${a}`);
+  manual.add('laptop_justice_setData');
+  onEvent('laptop_justice_setData', (w: unknown, d: unknown) => callComponent('JUSTICE', 'setData', [str(w), str(d)], true));
   // Phase 3: Einzelrechte im Verwalten-Fenster (MemberRights.vue in den Fraktions-Apps)
   for (const ev of ['laptop_members_open', 'laptop_members_setRight']) forward(ev);
   manual.add('laptop_members_setData');
@@ -90,6 +116,13 @@ export function initLaptop(): void {
   for (const a of ['open', 'set', 'lift']) forward(`laptop_fib_suspension_${a}`);
   manual.add('laptop_fib_suspension_setData');
   onEvent('laptop_fib_suspension_setData', (w: unknown, d: unknown) => callComponent('FIB', 'setSuspensionData', [str(w), str(d)], true));
+  // DUTY Dienstzeiten (13.12.2026, server/laptop/duty-time.ts): Reiter „Dienstzeiten“ (DUTYTIME.vue) in allen Staats-Apps
+  for (const pr of ['lsmc', 'lspd', 'fib', 'driving', 'GOVERMENT', 'army']) forward(`laptop_${pr}_dutyTimeActive`, 'laptop_dutytime_open', () => []);
+  for (const ev of ['laptop_dutytime_open', 'laptop_dutytime_detail']) forward(ev);
+  manual.add('laptop_dutytime_setData');
+  onEvent('laptop_dutytime_setData', (w: unknown, d: unknown) => {
+    for (const app of ['LSMC', 'LSPD', 'FIB', 'DRIVING', 'GOVERMENT', 'ARMY']) callSubComponent(app, ['dutyTimeComponent'], 'setData', 'setDutyTimeData', [str(w), str(d)]);
+  });
   onEvent('laptop_support_setData', (w: unknown, d: unknown) => callComponent('SUPPORT', 'setData', [w, str(d)], true));
   // Haftbefehle (13.12.2026, server/laptop/warrants.ts): Reiter in LSPD/FIB/GOVERMENT (WARRANTS.vue), Hinweis in AKTE.vue
   for (const pr of ['lspd', 'fib', 'GOVERMENT']) forward(`laptop_${pr}_warrantsActive`, 'laptop_warrants_open', () => []);
