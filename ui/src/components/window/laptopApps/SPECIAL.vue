@@ -453,7 +453,7 @@
 			downrank: function (member) {
 				if (this.specialMemberSettings.rank >= 10) {
 					if (this.specialMemberSettings.rank > member.rank) {
-						if (member.rank > 0){
+						if (member.rank > 1){ // 13.12.2026: Server senkt nicht unter Rang 1
 							member.rank -= 1
 							mp.trigger('laptop_special_downrank', member.accountID)
 						}

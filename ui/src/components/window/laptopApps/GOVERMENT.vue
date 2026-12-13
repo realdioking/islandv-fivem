@@ -549,7 +549,7 @@
             downrank: function (member) {
                 if (this.GOVERMENTManage.rank >= 10) {
                     if (this.GOVERMENTManage.rank > member.rank) {
-                        if (member.rank > 0) {
+                        if (member.rank > 1) { // 13.12.2026: Server senkt nicht unter Rang 1
                             member.rank -= 1
                             mp.trigger('laptop_GOVERMENT_downrank', member.accountID)
                         }

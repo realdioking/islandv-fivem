@@ -144,7 +144,7 @@ export function addMember(p: IvPlayer, c: Character, playerName: string): void {
     const days = Math.floor((t.frakSperre.getTime() - Date.now()) / 86_400_000);
     return notify(p, 'red', 'Einladung', `Der Spieler kann erst in ${days} Tagen wieder eingeladen werden!`);
   }
-  sendFractionInvite(t, c.fractionId);
+  sendFractionInvite(t, c.fractionId, 7); // 13.12.2026: Mindestlevel auch beim Annehmen prüfen
   notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
 }
 

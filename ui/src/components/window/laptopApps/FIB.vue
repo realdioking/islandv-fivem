@@ -616,7 +616,7 @@
 			downrank: function (member) {
 				if (this.fibManage.rank >= 10) {
 					if (this.fibManage.rank > member.rank) {
-						if (member.rank > 0){
+						if (member.rank > 1){ // 13.12.2026: Server senkt nicht unter Rang 1
 							member.rank -= 1
 							mp.trigger('laptop_fib_downrank', member.accountID)
 						}
