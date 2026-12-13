@@ -44,6 +44,8 @@ vi.mock('../src/server/core/timers', () => ({ every: () => undefined, after: () 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let territoryRows: Row[] | Error = [];
 let logSum = 0;
+/** SQL-Ausschnitt, bei dem execute fehlschlägt (Buchungsfehler simulieren) */
+let failOn: string | null = null;
 const fakeDb: Queryable = {
   async query<T extends Row = Row>(sql: string): Promise<T[]> {
     if (sql.includes('FROM `gang_territory`')) {
@@ -54,6 +56,7 @@ const fakeDb: Queryable = {
     return [];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
+    if (failOn && sql.includes(failOn)) throw new Error('DB weg');
     executed.push({ sql, params });
     return { affectedRows: 1, insertId: 0 };
   },
@@ -132,6 +135,7 @@ beforeEach(async () => {
   executed.length = 0;
   territoryRows = [];
   logSum = 0;
+  failOn = null;
   G.resetGangwar();
   G.setGangwarLocations([LOC, LOC2]);
   Shop.setShops([mkShop(1, 520, 520), mkShop(2, 700, 500), mkShop(3, 540, 500, { isGunstore: true }), mkShop(4, 560, 500, { shoprobAllowed: false }), mkShop(5, 2000, 2000)]);
@@ -281,5 +285,76 @@ describe('/schutzgeld am Laden', () => {
     G.shopFights.set(1, { id: 1, ownerId: 12, attackerId: 13, ownerPoints: 0, attackerPoints: 0, shopId: 1, loc: LOC, restTime: 100, vehicles: [], attackers: new Set(), defenders: new Set() });
     at(1, 700, 501, 10);
     expect(T.collectProtection(o1, 5_000_000, () => 0.99)).toBe('Um dieses Gebiet wird gerade gekämpft!');
+  });
+});
+
+describe('Prüfung 12.12.2026: Gebietswechsel nur durch Beteiligte, Buchung', () => {
+  const result = (ownerId: number, attackerId: number, ownerPoints: number, attackerPoints: number) => ({ ownerId, attackerId, ownerPoints, attackerPoints });
+  it('(a) Sieger ohne Punkte übernimmt nichts', async () => {
+    await T.handleShopFightEnd(3, 12, result(12, 13, 0, 0));
+    expect(T.territoryOwner(3)).toBe(0);
+    await T.handleShopFightEnd(3, 12, result(12, 13, 3, 0));
+    expect(T.territoryOwner(3)).toBe(12);
+  });
+  it('(b) Gebiet einer unbeteiligten Gang bleibt; neutral oder Kampfpartei → Wechsel', async () => {
+    await T.setTerritoryOwner(3, 14);
+    await T.handleShopFightEnd(3, 13, result(12, 13, 1, 5));
+    expect(T.territoryOwner(3)).toBe(14);
+    await T.setTerritoryOwner(3, 12);
+    await T.handleShopFightEnd(3, 13, result(12, 13, 1, 5));
+    expect(T.territoryOwner(3)).toBe(13);
+  });
+  it('(c) Ortswahl bevorzugt neutrale Orte oder Orte der Kampfparteien, sonst beliebig', async () => {
+    await T.setTerritoryOwner(3, 14);
+    expect(G.pickFightLocation([LOC, LOC2], [12, 13], () => 0).id).toBe(4);
+    await T.setTerritoryOwner(4, 15);
+    expect(G.pickFightLocation([LOC, LOC2], [12, 13], () => 0).id).toBe(3); // Fallback: alle
+    await T.setTerritoryOwner(4, 12);
+    expect(G.pickFightLocation([LOC, LOC2], [12, 13], () => 0.99).id).toBe(4);
+    expect(G.pickFightLocation([LOC, LOC2], [12, 13], () => 0).id).toBe(4);
+  });
+  it('(d) Kampf Unbeteiligter am Ort pausiert weder Einkommen noch /schutzgeld des Besitzers', async () => {
+    await T.setTerritoryOwner(3, 12);
+    G.shopFights.set(1, { id: 1, ownerId: 14, attackerId: 13, ownerPoints: 0, attackerPoints: 0, shopId: 1, loc: LOC, restTime: 100, vehicles: [], attackers: new Set(), defenders: new Set() });
+    expect(T.fightRunning(T.territoryById(3)!)).toBe(false);
+    expect((await minutes(60)).map((p) => p.amount)).toEqual([1750]);
+    at(1, 520, 521, 10);
+    expect(T.collectProtection(o1, 9_000_000, () => 0.99)).toBeNull();
+  });
+  it('Kampfende: Gebiet nach Freigabe der Teilnehmer, Kampf am Ort einer dritten Gang ändert nichts', async () => {
+    await T.setTerritoryOwner(3, 14);
+    await T.setTerritoryOwner(4, 15);
+    Shop.setShops([mkShop(9, 200, 0, { owningFrac: 12 })]);
+    at(4, 200, 1, 10);
+    const started = G.pressF10Shop(a1.player, a1, new Date(2026, 11, 12, 15, 0), () => 0, 0);
+    await vi.advanceTimersByTimeAsync(1);
+    await started;
+    const fight = [...G.shopFights.values()][0]!;
+    expect(fight.loc.id).toBe(3); // beide Orte fremd → Fallback
+    fight.attackerPoints = 10;
+    fight.restTime = 0;
+    emitted.length = 0;
+    await G.tickShopFight(fight);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(T.territoryOwner(3)).toBe(14);
+    expect(to(4, 'gangwar_zoneRemove')).toHaveLength(1);
+  });
+  it('Buchung fehlgeschlagen: gesammelte Zeit bleibt, nächster Takt bucht; Log-Fehler nach Buchung → keine Doppelzahlung', async () => {
+    await T.setTerritoryOwner(3, 12);
+    failOn = 'UPDATE `fraction`';
+    expect(await minutes(60)).toEqual([]);
+    expect(T.accruedMs(3)).toBe(60 * 60_000);
+    expect(fr[12]!.money).toBe(0);
+    failOn = null;
+    expect((await minutes(1)).map((p) => p.amount)).toEqual([1750]);
+    expect(T.accruedMs(3)).toBe(0);
+    expect(fr[12]!.money).toBe(1750);
+    // Buchung klappt, Log-Eintrag nicht: als gebucht werten
+    failOn = 'INSERT INTO `log_fraction_money`';
+    expect((await minutes(60)).map((p) => p.amount)).toEqual([1750]);
+    expect(T.accruedMs(3)).toBe(0);
+    expect(fr[12]!.money).toBe(3500);
+    expect(await minutes(1)).toEqual([]);
+    expect(fr[12]!.money).toBe(3500);
   });
 });

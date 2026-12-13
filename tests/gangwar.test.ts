@@ -410,3 +410,30 @@ describe('Schutzgeld', () => {
     expect(G.shopFights.has(2)).toBe(true);
   });
 });
+
+describe('Prüfung 12.12.2026: Folgeaktionen am Kampfende', () => {
+  it('Listener (Gebiet/DB) laufen nach der Freigabe und blockieren sie nicht; Fehler werden abgefangen', async () => {
+    const order: string[] = [];
+    let release: () => void = () => undefined;
+    G.onShopFightEnd(() => {
+      order.push(`listener:${a1.fracFight}`);
+      return new Promise<void>((r) => (release = r)); // hängende Datenbank
+    });
+    G.onShopFightEnd(() => {
+      throw new Error('kaputt');
+    });
+    at(4, 200, 1, 0);
+    const p = G.pressF10Shop(a1.player, a1, AFTERNOON, () => 0, 1000);
+    await vi.advanceTimersByTimeAsync(1000);
+    await p;
+    const fight = G.shopFights.get(1)!;
+    G.enterGangwar(a1.player, a1);
+    expect(a1.fracFight).toBe(true);
+    fight.restTime = 0;
+    await G.tickShopFight(fight); // kehrt zurück, obwohl der erste Listener nie fertig wird
+    expect(a1.fracFight).toBe(false);
+    expect(a1.player.dimension).toBe(0);
+    expect(order).toEqual(['listener:false']);
+    release();
+  });
+});

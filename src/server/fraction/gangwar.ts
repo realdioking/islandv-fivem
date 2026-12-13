@@ -27,7 +27,8 @@ import { MINUTES_MS, tunedSetting, tuneMin } from '../core/tuning';
  *
  * - F10 als Gangmitglied (Fraktion 11–40) ab Rang 10 an einem fremden Dealer bzw. Laden mit Schutzgeld-Fraktion.
  * - Dealer: 26 min, davon 6 min Vorbereitung; ab 2 Anwesenden in 50 m +1 Punkt/s. Kein Beitritt, keine Dimension.
- * - Schutzgeld: Kampf an einem zufälligen Gangwar-Ort in eigener Dimension, 25 min, davon 5 min Vorbereitung.
+ * - Schutzgeld: Kampf an einem zufälligen Gangwar-Ort in eigener Dimension, 25 min, davon 5 min Vorbereitung
+ *   (12.12.2026: bevorzugt Orte, deren Gebiet neutral ist oder einer Kampfpartei gehört – pickFightLocation).
  *   Beitritt über das Fraktionsmenü (nur wer beim Start online war): Teleport, 100 HP, Gusenberg/Advanced Rifle/
  *   Combat Pistol mit je 9000 Schuss, Schafter6 in Fraktionsfarbe. Ab 3 Teilnehmern in der Zone +1 Punkt/s.
  * - Phase 3 (ADR-026): Razzia – SAPD/FIB im Dienst ab RAID_MIN_RANK starten mit F10 an einem Händler mit Besitzer
@@ -331,6 +332,28 @@ function freeFightId(): number {
   return id;
 }
 
+/**
+ * Gebietsbesitz je Gangwar-Ort (0 = neutral). Wird von fraction/territories.ts gesetzt (Setter statt Import, damit
+ * gangwar.ts nicht von territories.ts abhängt – kein Zyklus). Ohne Gebietsmodul sind alle Orte neutral.
+ */
+let locationOwner: (locationId: number) => number = () => 0;
+export function setLocationOwnerLookup(fn: (locationId: number) => number): void {
+  locationOwner = fn;
+}
+
+/**
+ * Kampfort zufällig wählen (Prüfung 12.12.2026): bevorzugt Orte, die neutral sind oder einer der beiden Kampfparteien
+ * gehören – sonst würde ein Kampf Unbeteiligter das Gebiet einer dritten Gang berühren. Fallback: alle Orte.
+ */
+export function pickFightLocation(locs: FightLocation[], parties: readonly number[], random: () => number): FightLocation {
+  const preferred = locs.filter((l) => {
+    const owner = locationOwner(l.id);
+    return owner <= 0 || parties.includes(owner);
+  });
+  const pool = preferred.length ? preferred : locs;
+  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))]!;
+}
+
 function startShopFight(c: Character, s: Shop, now: Date, random: () => number): void {
   const locs = usableLocations();
   if (locs.length === 0) {
@@ -338,9 +361,9 @@ function startShopFight(c: Character, s: Shop, now: Date, random: () => number):
     notify(c.player, 'red', 'Schutzgeld', 'Du kannst derzeit kein Schutzgeld einfordern!');
     return;
   }
-  const loc = locs[Math.floor(random() * locs.length)]!;
   const ownerId = s.owningFrac;
   const attackerId = c.fractionId;
+  const loc = pickFightLocation(locs, [ownerId, attackerId], random);
   startFlags(ownerId, attackerId);
   const id = freeFightId();
   const fight: ShopFight = {
@@ -493,7 +516,9 @@ function releaseMembers(ownerId: number, attackerId: number): void {
 
 /**
  * Gang-Gebiete (fraction/territories.ts, 12.12.2026): Wer einen Schutzgeld-Kampf gewinnt, kontrolliert danach das
- * Gebiet um den Kampfort. Listener statt Import, damit gangwar.ts nicht von territories.ts abhängt (kein Zyklus).
+ * Gebiet um den Kampfort – nur mit Punkten und nur, wenn das Gebiet neutral ist oder einer Kampfpartei gehört (Regeln
+ * in territories.handleShopFightEnd). Listener statt Import, damit gangwar.ts nicht von territories.ts abhängt (kein
+ * Zyklus). Aufruf nach releaseMembers, nicht abgewartet (Fehler werden geloggt).
  */
 type ShopFightEndListener = (fight: ShopFight, winnerId: number) => void | Promise<void>;
 const shopFightEndListeners: ShopFightEndListener[] = [];
@@ -507,13 +532,6 @@ async function endShopFight(fight: ShopFight): Promise<void> {
   endFlags(fight.ownerId, fight.attackerId);
   const defended = fight.ownerPoints >= fight.attackerPoints;
   const winner = defended ? fight.ownerId : fight.attackerId;
-  for (const fn of shopFightEndListeners) {
-    try {
-      await fn(fight, winner);
-    } catch (e) {
-      log.error(`Schutzgeld-Kampf ${fight.id}: Folgeaktion fehlgeschlagen`, e);
-    }
-  }
   for (const m of members(fight.ownerId))
     notify(m.player, defended ? 'green' : 'red', 'Schutzgeld', defended ? 'Ihr habt den Laden verteidigt!' : 'Ihr habt den Laden nicht verteidigen können!', 15);
   for (const m of members(fight.attackerId))
@@ -521,6 +539,13 @@ async function endShopFight(fight: ShopFight): Promise<void> {
   releaseMembers(fight.ownerId, fight.attackerId);
   for (const v of fight.vehicles) if (DoesEntityExist(v)) DeleteEntity(v);
   fight.vehicles = [];
+  // Prüfung 12.12.2026: Folgeaktionen (Gebiet, DB) erst nach Freigabe der Teilnehmer und ohne Warten – eine langsame
+  // oder fehlerhafte Datenbank hält die Spieler nicht mehr in der Kampf-Dimension fest
+  for (const fn of shopFightEndListeners) {
+    void Promise.resolve()
+      .then(() => fn(fight, winner))
+      .catch((e) => log.error(`Schutzgeld-Kampf ${fight.id}: Folgeaktion fehlgeschlagen`, e));
+  }
   if (!s) return;
   const wf = fractionById(winner);
   try {

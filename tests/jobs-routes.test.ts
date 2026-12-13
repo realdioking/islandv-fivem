@@ -152,8 +152,8 @@ describe('Trucker', () => {
     expect(notes(1).at(-1)).toBe('Das ging zu schnell – dieser Stopp zählt noch nicht!');
     expect(to(1, 'job_retry')).toHaveLength(1);
     expect(a.workedMoney).toBe(0);
-    // Fahrzeit vergeht (Luftlinie ÷ 160 km/h)
-    vi.advanceTimersByTime(R.minLegMs(D.TRUCKER_DEPOT_DROP, target) + 1000);
+    // Fahrzeit vergeht (Luftlinie ÷ 70 km/h, Trucker-Einstellung)
+    vi.advanceTimersByTime(R.minLegMs(D.TRUCKER_DEPOT_DROP, target, R.maxSpeedKmhFor(D.TRUCKER_JOB)) + 1000);
     // ohne Fahrzeug
     inVeh.delete(1);
     J.checkPoint(a.player, a);
@@ -193,7 +193,7 @@ describe('Trucker', () => {
     const truck = JC.jobVehicleOf(a.accountId)!;
     const trailer = JC.jobTrailerOf(a.accountId)!;
     const target = D.TRUCKER_TARGETS.at(-1)!;
-    vi.advanceTimersByTime(R.minLegMs(D.TRUCKER_DEPOT_DROP, target) + 1000);
+    vi.advanceTimersByTime(R.minLegMs(D.TRUCKER_DEPOT_DROP, target, R.maxSpeedKmhFor(D.TRUCKER_JOB)) + 1000);
     at(1, target);
     inVeh.set(1, truck);
     putVeh(trailer, target);
@@ -303,5 +303,81 @@ describe('Busfahrer', () => {
     a.jobId = 2; // Job gewechselt, Zustand bleibt – darf nicht über den Müllmann-Pfad zahlen
     J.checkPoint(a.player, a);
     expect(a.workedMoney).toBe(0);
+  });
+});
+
+describe('Prüfung 12.12.2026: Teleport-Schutz und Anhänger', () => {
+  it('Höchstgeschwindigkeit: Standard 80 km/h, Trucker eigene Einstellung 70 km/h', async () => {
+    expect(R.maxSpeedKmhFor(D.BUS_JOB)).toBe(80);
+    expect(R.maxSpeedKmhFor(D.DELIVERY_JOB)).toBe(80);
+    expect(R.maxSpeedKmhFor(D.TRUCKER_JOB)).toBe(70);
+    expect(R.minLegMs({ x: 0, y: 0, z: 0 }, { x: 1000, y: 0, z: 0 })).toBeCloseTo(45_000, 5);
+    await SS.setSetting(fakeDb, 'jobs.trucker.maxSpeedKmh', 60, 1);
+    expect(R.maxSpeedKmhFor(D.TRUCKER_JOB)).toBe(60);
+  });
+
+  it('implausibleJump: ab dem Dreifachen der Höchstgeschwindigkeit zwischen zwei Abtastungen', () => {
+    const o = { x: 0, y: 0, z: 0 };
+    // 80 km/h × 3 = 66,67 m/s → in 10 s höchstens 666,7 m
+    expect(R.implausibleJump(o, { x: 660, y: 0, z: 0 }, 10_000, 80)).toBe(false);
+    expect(R.implausibleJump(o, { x: 700, y: 0, z: 0 }, 10_000, 80)).toBe(true);
+    expect(R.implausibleJump(o, { x: 700, y: 0, z: 0 }, 0, 80)).toBe(false);
+  });
+
+  it('Teleport mit Zugmaschine: Abschnitt ungültig (kein Lohn, Warnung), nächster ehrlicher Abschnitt zahlt wieder', () => {
+    a.jobId = D.TRUCKER_JOB;
+    at(1, D.TRUCKER.depot);
+    J.startJob(a.player, a, () => 0);
+    const truck = JC.jobVehicleOf(a.accountId)!;
+    const trailer = JC.jobTrailerOf(a.accountId)!;
+    const target = D.TRUCKER_TARGETS[0]!;
+    // Sprung zum Ziel innerhalb einer Abtastung
+    vi.advanceTimersByTime(R.SAMPLE_MS);
+    putVeh(truck, target);
+    putVeh(trailer, target);
+    R.sampleRouteVehicles();
+    expect(R.routeStateOf(a.accountId)!.invalid).toBe(true);
+    // Mindestzeit absitzen und melden → Stopp zählt, aber ohne Lohn
+    vi.advanceTimersByTime(R.minLegMs(D.TRUCKER_DEPOT_DROP, target, R.maxSpeedKmhFor(D.TRUCKER_JOB)) + 1000);
+    at(1, target);
+    inVeh.set(1, truck);
+    J.checkPoint(a.player, a);
+    finishWork(D.TRUCKER.workTime);
+    expect(a.workedMoney).toBe(0);
+    expect(notes(1)).toContain('Diese Fahrt war nicht plausibel – für diesen Stopp gibt es keinen Lohn.');
+    const st = R.routeStateOf(a.accountId)!;
+    expect(st.leg).toBe('depot');
+    expect(st.invalid).toBe(false);
+    // Rückfahrt ehrlich: je Abtastung 150 m (54 km/h) bis zum Hafen
+    const steps = Math.ceil(Math.hypot(target.x - D.TRUCKER_DEPOT_DROP.x, target.y - D.TRUCKER_DEPOT_DROP.y) / 150);
+    for (let i = 1; i <= steps; i++) {
+      const f = i / steps;
+      const pos = { x: target.x + (D.TRUCKER_DEPOT_DROP.x - target.x) * f, y: target.y + (D.TRUCKER_DEPOT_DROP.y - target.y) * f, z: D.TRUCKER_DEPOT_DROP.z };
+      vi.advanceTimersByTime(R.SAMPLE_MS);
+      putVeh(truck, pos);
+      putVeh(trailer, pos);
+      R.sampleRouteVehicles();
+    }
+    expect(R.routeStateOf(a.accountId)!.invalid).toBe(false);
+    at(1, D.TRUCKER_DEPOT_DROP);
+    J.checkPoint(a.player, a);
+    finishWork(D.TRUCKER.workTime);
+    expect(a.workedMoney).toBe(R.truckerPay(target, D.TRUCKER_DEPOT_DROP));
+  });
+
+  it('Anhänger ist abgeschlossenes Sonderfahrzeug des Accounts und wird mit der gelöschten Zugmaschine aufgeräumt', () => {
+    a.jobId = D.TRUCKER_JOB;
+    at(1, D.TRUCKER.depot);
+    J.startJob(a.player, a, () => 0);
+    const truck = JC.jobVehicleOf(a.accountId)!;
+    const trailer = JC.jobTrailerOf(a.accountId)!;
+    expect(SV.specialVehicleOf(trailer)).toEqual(expect.objectContaining({ id: JC.JOB_VEHICLE_ID, accountId: a.accountId, locked: true }));
+    // Menü/Tankstelle finden weiterhin die Zugmaschine
+    expect(SV.ownSpecialVehicle(a.accountId, JC.JOB_VEHICLE_ID)?.entity).toBe(truck);
+    deleted.push(truck); // z. B. vom Admin gelöscht
+    R.sampleRouteVehicles();
+    expect(deleted).toContain(trailer);
+    expect(JC.jobTrailerOf(a.accountId)).toBeUndefined();
+    expect(SV.specialVehicleOf(trailer)).toBeUndefined();
   });
 });

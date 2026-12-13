@@ -13,7 +13,7 @@ import { every } from '../core/timers';
 import { MINUTES_MS, quickTest, tune, tunedSetting } from '../core/tuning';
 import { allShops, type Shop } from '../economy/shop';
 import { fractionById, fractionTransaction, memberAmount } from './core';
-import { onShopFightEnd, shopFights, usableLocations, type FightLocation } from './gangwar';
+import { onShopFightEnd, setLocationOwnerLookup, shopFights, usableLocations, type FightLocation } from './gangwar';
 import { addHeat, heatOf, subjectOf } from './heat';
 import { Fraction, isGang } from '../../shared/fractions';
 import { roundMoney } from '../../shared/math';
@@ -28,8 +28,12 @@ import { roundMoney } from '../../shared/math';
  * - Besitzer = Gang, die zuletzt einen Schutzgeld-Kampf an diesem Ort gewonnen hat (auch der Verteidiger, der hält).
  *   Gangwar kannte bisher keinen Gebietsbesitz; der Kampfort wird bei jedem Kampf zufällig gewählt – „wer dort
  *   gewinnt, beherrscht das Viertel“. Gespeichert in `gang_territory` (Tabelle fehlt noch → nur im Speicher, Warnung).
+ *   Prüfung 12.12.2026 (Gebiete wechselten durch Kämpfe Unbeteiligter): übertragen wird nur, wenn der Sieger mehr als
+ *   0 Punkte hat und das Gebiet neutral ist oder einer der beiden Kampfparteien gehört – sonst bleibt der Besitz. Die
+ *   Ortswahl bevorzugt solche Orte (gangwar.pickFightLocation über setLocationOwnerLookup).
  * - Passives Einkommen: je Gebiet Schutzgeld in die Fraktionsbank, sobald die Besitzer-Gang insgesamt ein Intervall
- *   (Standard 60 min) lang mit mindestens N Mitgliedern online war und kein Kampf an diesem Ort lief (Minuten werden
+ *   (Standard 60 min) lang mit mindestens N Mitgliedern online war und kein Kampf an diesem Ort mit Beteiligung der
+ *   Besitzer-Gang lief (Minuten werden
  *   gesammelt – kurz vor der Auszahlung einloggen reicht nicht). Wert = Grundbetrag + Zuschlag je Laden im Gebiet;
  *   Abschlag nach Gang-Heat (heat.ts, 100 Heat → −50 %). Buchung über fractionTransaction (atomar, log_fraction_money,
  *   Text „Gebietsschutzgeld: <Name>“).
@@ -102,8 +106,14 @@ export const territoryAt = (pos: Vec3): Territory | undefined => allTerritories(
 /** Läden, die als „Geschäft im Gebiet“ zählen: keine Waffenläden, nur normale (raubbare) Geschäfte */
 const isProtectable = (s: Shop) => !s.isGunstore && s.shoprobAllowed;
 export const shopsIn = (t: Territory): Shop[] => [...allShops()].filter((s) => isProtectable(s) && dist2(t.pos, s) <= t.radius);
-/** Läuft an diesem Gangwar-Ort gerade ein Schutzgeld-Kampf? */
-export const fightRunning = (t: Territory): boolean => [...shopFights.values()].some((f) => f.loc.id === t.id);
+/**
+ * Läuft an diesem Gangwar-Ort gerade ein Schutzgeld-Kampf, an dem der Besitzer des Gebiets beteiligt ist? (Prüfung
+ * 12.12.2026: Kämpfe Unbeteiligter pausieren weder Einkommen noch /schutzgeld des Besitzers.)
+ */
+export const fightRunning = (t: Territory): boolean => {
+  const owner = territoryOwner(t.id);
+  return [...shopFights.values()].some((f) => f.loc.id === t.id && (f.ownerId === owner || f.attackerId === owner));
+};
 
 /** Wert je Intervall vor Heat-Abschlag */
 export const territoryValue = (t: Territory): number => roundMoney(INCOME_BASE.get() + INCOME_PER_SHOP.get() * shopsIn(t).length);
@@ -179,11 +189,29 @@ export async function setTerritoryOwner(id: number, fractionId: number, now = ne
   return true;
 }
 
-/** Schutzgeld-Kampf beendet: Gewinner kontrolliert das Gebiet um den Kampfort */
-export async function handleShopFightEnd(locationId: number, winnerId: number): Promise<void> {
+/** Für handleShopFightEnd benötigte Kampfdaten (Teil von gangwar.ShopFight) */
+export interface FightResult {
+  ownerId: number;
+  attackerId: number;
+  ownerPoints: number;
+  attackerPoints: number;
+}
+
+/**
+ * Schutzgeld-Kampf beendet: Gewinner kontrolliert das Gebiet um den Kampfort. Prüfung 12.12.2026: nur wenn der Sieger
+ * mehr als 0 Punkte hat (ein Kampf ohne Anwesende überträgt nichts) und das Gebiet neutral ist oder einer der beiden
+ * Kampfparteien gehört – das Gebiet einer unbeteiligten Gang bleibt unverändert.
+ */
+export async function handleShopFightEnd(locationId: number, winnerId: number, fight: FightResult): Promise<void> {
   const t = territoryById(locationId);
   if (!t || !isGang(winnerId)) return;
   const before = territoryOwner(t.id);
+  const winnerPoints = winnerId === fight.ownerId ? fight.ownerPoints : winnerId === fight.attackerId ? fight.attackerPoints : 0;
+  if (winnerPoints <= 0) return;
+  if (before > 0 && before !== fight.ownerId && before !== fight.attackerId) {
+    log.info(`Gebiet ${t.id} (${t.name}) gehört ${before} – Kampf ${fight.attackerId} gegen ${fight.ownerId} ändert den Besitz nicht`);
+    return;
+  }
   if (!(await setTerritoryOwner(t.id, winnerId))) return;
   for (const m of onlineMembers(winnerId)) notify(m.player, 'green', 'Gebiet', `Ihr kontrolliert jetzt das Gebiet ${t.name}!`, 15);
   if (before > 0) for (const m of onlineMembers(before)) notify(m.player, 'red', 'Gebiet', `Ihr habt das Gebiet ${t.name} verloren!`, 15);
@@ -212,16 +240,34 @@ export async function incomeTick(stepMs = TICK_MS): Promise<PayoutResult[]> {
       accrued.set(t.id, total);
       continue;
     }
-    accrued.set(t.id, 0);
     const f = fractionById(owner);
-    if (!f) continue;
+    if (!f) {
+      log.warn(`Gebiet ${t.id}: Besitzer-Fraktion ${owner} unbekannt – Schutzgeld nicht gebucht`);
+      accrued.set(t.id, 0);
+      continue;
+    }
     const amount = payoutFor(t, owner);
-    if (amount <= 0) continue;
+    if (amount <= 0) {
+      // nichts zu buchen (Wert 0 oder voller Heat-Abschlag): Intervall ist trotzdem verbraucht
+      accrued.set(t.id, 0);
+      continue;
+    }
+    // Prüfung 12.12.2026: die gesammelte Zeit erst nach erfolgreicher Buchung zurücksetzen – schlägt die Buchung fehl,
+    // bleibt das Intervall voll und der nächste Takt versucht es erneut (kein verlorenes Schutzgeld)
+    accrued.set(t.id, total);
+    const moneyBefore = f.money;
     try {
       await fractionTransaction(f, `${TERRITORY_LOG_PREFIX}${t.name}`, amount);
+      accrued.set(t.id, 0);
       paid.push({ territoryId: t.id, fractionId: owner, amount });
     } catch (e) {
-      log.error(`Gebiet ${t.id}: Schutzgeld ${amount} an ${owner} nicht gebucht`, e);
+      // fractionTransaction bucht zuerst und schreibt danach den Log-Eintrag. Hat sich der Kontostand bewegt, ist das
+      // Geld gebucht und nur der Log-Eintrag fehlgeschlagen → nicht erneut buchen (keine Doppelzahlung)
+      if (f.money !== moneyBefore) {
+        accrued.set(t.id, 0);
+        paid.push({ territoryId: t.id, fractionId: owner, amount });
+        log.error(`Gebiet ${t.id} (${t.name}): Schutzgeld $ ${amount} an Fraktion ${owner} gebucht, Log-Eintrag fehlgeschlagen`, e);
+      } else log.error(`Gebiet ${t.id} (${t.name}): Schutzgeld $ ${amount} an Fraktion ${owner} nicht gebucht – neuer Versuch im nächsten Takt`, e);
     }
   }
   // eine Meldung je Gang statt je Gebiet
@@ -316,7 +362,9 @@ async function showOverview(p: IvPlayer, c: Character): Promise<void> {
 }
 
 export function registerTerritories(): void {
-  onShopFightEnd((fight, winner) => handleShopFightEnd(fight.loc.id, winner));
+  onShopFightEnd((fight, winner) => handleShopFightEnd(fight.loc.id, winner, fight));
+  // Ortswahl der Schutzgeld-Kämpfe bevorzugt Gebiete, die neutral sind oder einer Kampfpartei gehören
+  setLocationOwnerLookup(territoryOwner);
   every('territoryIncome', TICK_MS, async () => {
     await incomeTick();
   });

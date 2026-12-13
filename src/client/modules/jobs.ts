@@ -16,8 +16,13 @@ let radius = 4;
 let marker = 0;
 let tick = 0;
 let waiting = false;
-/** Audit 12.12.2026: Zeitpunkt der letzten Meldung – ohne Serverantwort nach 3 s Punkt wiederherstellen (wie cpjail.ts) */
-let waitingSince = 0;
+/**
+ * Audit 12.12.2026: ohne Serverantwort Punkt wiederherstellen (wie cpjail.ts). Prüfung 12.12.2026: Die Arbeitszeit am
+ * Punkt (Server: progress_value mit Sekunden, z. B. 10 s Abladen) ist länger als 3 s – bisher erschien der Marker
+ * mitten im Abladen wieder und der Punkt wurde mehrfach gemeldet. Jetzt verlängert progress_value die Frist auf
+ * Arbeitszeit + Puffer; Ende kommt mit job_next/job_retry.
+ */
+let waitUntil = 0;
 const SERVER_TIMEOUT_MS = 3000;
 /** Nach Ablehnung erst wieder auslösen, wenn der Punkt verlassen wurde */
 let mustLeave = false;
@@ -54,7 +59,7 @@ function stop(): void {
 
 function frame(): void {
   if (!point) return;
-  if (waiting && GetGameTimer() - waitingSince > SERVER_TIMEOUT_MS) {
+  if (waiting && GetGameTimer() > waitUntil) {
     // Audit 12.12.2026: Server antwortete nicht – Checkpoint wieder anzeigen und erneut auslösen lassen
     waiting = false;
     if (!marker) marker = createMarker(point);
@@ -71,7 +76,7 @@ function frame(): void {
   const veh = GetVehiclePedIsIn(ped, false);
   if (veh && GetEntitySpeed(veh) * 4.8 > 10) return;
   waiting = true;
-  waitingSince = GetGameTimer();
+  waitUntil = GetGameTimer() + SERVER_TIMEOUT_MS;
   clearMarker();
   callRemote('job_checkPoint');
 }
@@ -112,6 +117,11 @@ export function initJobs(): void {
     trailerTimer = null;
   });
   onEvent('job_trailer', (vehNet: unknown, trailerNet: unknown) => attachTrailer(vehNet, trailerNet));
+  // Server hat den Punkt angenommen und startet die Arbeitszeit (Sekunden): Frist bis dahin + Puffer verlängern
+  onEvent('progress_value', (seconds: unknown) => {
+    const s = Number(seconds);
+    if (waiting && Number.isFinite(s) && s > 0) waitUntil = Math.max(waitUntil, GetGameTimer() + s * 1000 + SERVER_TIMEOUT_MS);
+  });
   // Server lehnte ab (z. B. falsches Fahrzeug): Punkt bleibt, erneut versuchen nach Verlassen
   onEvent('job_retry', (p: unknown) => show(p, true));
 }

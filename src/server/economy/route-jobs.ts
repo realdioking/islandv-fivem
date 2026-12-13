@@ -4,10 +4,11 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { defineSetting } from '../core/server-settings';
+import { every } from '../core/timers';
 import { addBlip, createWorldPed } from '../core/world-entities';
 import { onPressE } from '../keypress/press-e';
 import { distance3 as dist, roundMoney } from '../../shared/math';
-import { jobTrailerOf, jobVehicleOf, showJobMenu, spawnJobVehicles } from './job-common';
+import { cleanupOrphanTrailers, jobTrailerOf, jobVehicleOf, showJobMenu, spawnJobVehicles } from './job-common';
 import {
   BUS,
   BUS_LINE,
@@ -41,8 +42,14 @@ import {
  * - Der Server wählt jeden Stopp selbst und prüft die Entfernung (Radius je Job).
  * - Fahrzeug: im eigenen Jobfahrzeug auf dem Fahrersitz (Trucker, Bus, Rückfahrt Lieferfahrer) bzw. zu Fuß mit dem
  *   eigenen Lieferwagen in der Nähe.
- * - Mindestzeit je Abschnitt = Luftlinie ÷ Höchstgeschwindigkeit (Einstellung): Teleport/Noclip bringt keinen schnelleren
- *   Lohn; zu frühe Meldungen werden abgelehnt und protokolliert.
+ * - Mindestzeit je Abschnitt = Luftlinie ÷ Höchstgeschwindigkeit (Einstellung, Standard 80 km/h, Trucker 70 km/h):
+ *   zu frühe Meldungen werden abgelehnt und protokolliert. Die Mindestzeit allein deckelt den Verdienst nur – wer
+ *   teleportiert und die Wartezeit absitzt, verdient so viel wie ein Fahrer mit dieser Luftlinien-Geschwindigkeit
+ *   (Prüfung 12.12.2026: mit den früheren 160 km/h bis ~12.800 $/h). Deshalb zusätzlich (12.12.2026):
+ * - Positionsabtastung alle 10 s (Jobfahrzeug und Anhänger). Ein Sprung schneller als das Dreifache der
+ *   Höchstgeschwindigkeit zwischen zwei Abtastungen (Teleport/Noclip) macht den laufenden Abschnitt ungültig: Der Stopp
+ *   wird abgeschlossen, aber nicht bezahlt (Warnung im Log). Ehrliche Fahrten bremst das nicht – der Straßenweg ist
+ *   länger als die Luftlinie (≈ 1,3 ×), Luftlinie ÷ 80 km/h bleibt damit unter der realen Fahrzeit.
  * - Geldbeträge mit roundMoney (ADR-023).
  */
 const log = createLogger('route-jobs');
@@ -101,12 +108,27 @@ const S_MAX_SPEED = defineSetting({
   key: 'jobs.route.maxSpeedKmh',
   label: 'Routenjobs: höchste angenommene Geschwindigkeit (km/h)',
   category: CATEGORY,
-  hint: 'Mindestzeit je Abschnitt = Luftlinie ÷ diese Geschwindigkeit (Schutz gegen Teleport)',
+  hint: 'Mindestzeit je Abschnitt = Luftlinie ÷ diese Geschwindigkeit (Schutz gegen Teleport). Lieferfahrer/Bus; Trucker: eigene Einstellung',
   type: 'int',
-  default: 160,
-  min: 60,
+  // 12.12.2026: 160 → 80 (Prüfung: 160 km/h ließ mit Teleport bis ~12.800 $/h zu)
+  default: 80,
+  min: 40,
   max: 400,
 });
+const S_TRUCK_MAX_SPEED = defineSetting({
+  key: 'jobs.trucker.maxSpeedKmh',
+  label: 'Trucker: höchste angenommene Geschwindigkeit (km/h)',
+  category: CATEGORY,
+  hint: 'Mindestzeit je Fahrt = Luftlinie ÷ diese Geschwindigkeit (Zugmaschine mit Anhänger ist langsamer)',
+  type: 'int',
+  default: 70,
+  min: 40,
+  max: 400,
+});
+/** Abstand der serverseitigen Positionsabtastung (ms) */
+export const SAMPLE_MS = 10_000;
+/** Ein Sprung zwischen zwei Abtastungen ist unplausibel ab diesem Vielfachen der Höchstgeschwindigkeit */
+const JUMP_FACTOR = 3;
 
 const MENU_RANGE = 2.4;
 const START_RANGE = 6;
@@ -133,6 +155,10 @@ interface RouteState {
   tourIndex: number;
   /** Busfahrer: Haltestelle in BUS_LINE */
   lineIndex: number;
+  /** Positionsabtastung: letzte Position von Jobfahrzeug/Anhänger und Zeitpunkt (ms) */
+  sample?: { at: number; vehicle?: Vec3; trailer?: Vec3 };
+  /** Abschnitt ungültig (unplausibler Sprung) – der Stopp wird nicht bezahlt */
+  invalid: boolean;
 }
 
 const states = new Map<number, RouteState>();
@@ -144,6 +170,9 @@ const entityPos = (e: number): Vec3 => {
   return { x, y, z };
 };
 const km = (m: number) => Math.round(m / 100) / 10;
+
+/** Höchste angenommene Geschwindigkeit des Jobs (km/h): Trucker eigene Einstellung */
+export const maxSpeedKmhFor = (jobId: number): number => (jobId === TRUCKER.id ? S_TRUCK_MAX_SPEED.get() : S_MAX_SPEED.get());
 
 /** Mindestdauer eines Abschnitts (ms) */
 export function minLegMs(from: Vec3, to: Vec3, maxSpeedKmh = S_MAX_SPEED.get()): number {
@@ -183,6 +212,9 @@ function setLeg(st: RouteState, point: RouteStop, leg: Leg, from: Vec3): void {
   st.leg = leg;
   st.from = from;
   st.since = Date.now();
+  // neuer Abschnitt: Abtastung beginnt neu (die erste Abtastung setzt nur den Bezugspunkt)
+  st.invalid = false;
+  st.sample = undefined;
 }
 
 function announce(p: IvPlayer, st: RouteState): void {
@@ -213,12 +245,13 @@ export function startRouteJob(p: IvPlayer, c: Character, random: () => number = 
     return;
   }
   if (!spawnJobVehicles(p, c.accountId, def.vehicle)) return;
-  const st: RouteState = { jobId: def.id, point: TRUCKER_DEPOT_DROP, leg: 'target', from: def.depot, since: Date.now(), tour: [], tourIndex: 0, lineIndex: 0 };
+  const st: RouteState = { jobId: def.id, point: TRUCKER_DEPOT_DROP, leg: 'target', from: def.depot, since: Date.now(), tour: [], tourIndex: 0, lineIndex: 0, invalid: false };
   if (def.id === TRUCKER.id) setLeg(st, randomTarget(random), 'target', TRUCKER_DEPOT_DROP);
   else if (def.id === DELIVERY.id) {
     st.tour = planTour(S_DELIVERY_STOPS.get(), random);
     setLeg(st, st.tour[0]!, 'stop', DELIVERY_DEPOT_DROP);
   } else setLeg(st, BUS_LINE[0]!, 'stop', def.depot);
+  st.sample = takeSample(c.accountId, st, Date.now());
   states.set(c.accountId, st);
   c.inJob = true;
   p.triggerEvent('job_start', asArr(st));
@@ -285,7 +318,7 @@ export function routeCheckPoint(p: IvPlayer, c: Character, random: () => number 
   if (dist(p.position, st.point) > def.radius) return retry();
   if (!vehicleOk(p, c, st)) return retry();
   const elapsed = Date.now() - st.since;
-  const needed = minLegMs(st.from, st.point);
+  const needed = minLegMs(st.from, st.point, maxSpeedKmhFor(st.jobId));
   if (elapsed < needed) {
     log.warn(`Account ${c.accountId} (${def.name}) meldet ${st.point.name} nach ${Math.round(elapsed / 1000)} s, Mindestzeit ${Math.round(needed / 1000)} s – abgelehnt`);
     notify(p, 'red', 'Arbeit', 'Das ging zu schnell – dieser Stopp zählt noch nicht!');
@@ -322,29 +355,79 @@ function pay(p: IvPlayer, c: Character, header: string, text: string, amount: nu
 
 function complete(p: IvPlayer, c: Character, st: RouteState, random: () => number): void {
   const here = st.point;
+  // 12.12.2026: Abschnitt durch unplausiblen Sprung ungültig (Positionsabtastung) → Stopp zählt für den Ablauf, aber
+  // ohne Lohn/Tourbonus. Vor setLeg auswerten (setLeg setzt invalid zurück).
+  const valid = !st.invalid;
+  if (!valid) notify(p, 'red', 'Arbeit', 'Diese Fahrt war nicht plausibel – für diesen Stopp gibt es keinen Lohn.');
+  const earn = (header: string, text: string, amount: number) => {
+    if (valid) pay(p, c, header, text, amount);
+  };
   if (st.jobId === TRUCKER.id) {
-    pay(p, c, 'Trucker', st.leg === 'target' ? `Fracht in ${here.name} abgeliefert.` : 'Rückfracht im Hafen abgeliefert.', truckerPay(st.from, here));
+    earn('Trucker', st.leg === 'target' ? `Fracht in ${here.name} abgeliefert.` : 'Rückfracht im Hafen abgeliefert.', truckerPay(st.from, here));
     if (st.leg === 'target') setLeg(st, TRUCKER_DEPOT_DROP, 'depot', here);
     else setLeg(st, randomTarget(random), 'target', here);
   } else if (st.jobId === DELIVERY.id) {
     if (st.leg === 'stop') {
-      pay(p, c, 'Lieferdienst', `Paket bei ${here.name} abgegeben.`, S_DELIVERY_PER_STOP.get());
+      earn('Lieferdienst', `Paket bei ${here.name} abgegeben.`, S_DELIVERY_PER_STOP.get());
       st.tourIndex += 1;
       if (st.tourIndex < st.tour.length) setLeg(st, st.tour[st.tourIndex]!, 'stop', here);
       else setLeg(st, DELIVERY_DEPOT_DROP, 'depot', here);
     } else {
-      pay(p, c, 'Lieferdienst', 'Tour abgeschlossen.', S_DELIVERY_BONUS.get());
+      earn('Lieferdienst', 'Tour abgeschlossen.', S_DELIVERY_BONUS.get());
       st.tour = planTour(S_DELIVERY_STOPS.get(), random);
       st.tourIndex = 0;
       setLeg(st, st.tour[0]!, 'stop', here);
     }
   } else {
-    pay(p, c, 'Linie 1', `Haltestelle ${here.name} bedient.`, S_BUS_PER_STOP.get());
+    earn('Linie 1', `Haltestelle ${here.name} bedient.`, S_BUS_PER_STOP.get());
     st.lineIndex = (st.lineIndex + 1) % BUS_LINE.length;
     setLeg(st, BUS_LINE[st.lineIndex]!, 'stop', here);
   }
+  // Bezugspunkt der Abtastung sofort setzen – sonst bliebe ein Sprung direkt nach dem Stopp bis zur ersten Abtastung unerkannt
+  st.sample = takeSample(c.accountId, st, Date.now());
   p.triggerEvent('job_next', asArr(st));
   announce(p, st);
+}
+
+/* ---------- Positionsabtastung (12.12.2026) ---------- */
+
+/** true = Strecke a → b in dtMs ist schneller als JUMP_FACTOR × Höchstgeschwindigkeit (Teleport/Noclip) */
+export function implausibleJump(a: Vec3, b: Vec3, dtMs: number, maxSpeedKmh: number): boolean {
+  if (dtMs <= 0) return false;
+  return dist(a, b) > (maxSpeedKmh / 3.6) * JUMP_FACTOR * (dtMs / 1000);
+}
+
+function takeSample(accountId: number, st: RouteState, now: number): NonNullable<RouteState['sample']> {
+  const veh = jobVehicleOf(accountId);
+  const trailer = st.jobId === TRUCKER.id ? jobTrailerOf(accountId) : undefined;
+  return {
+    at: now,
+    vehicle: veh !== undefined && DoesEntityExist(veh) ? entityPos(veh) : undefined,
+    trailer: trailer !== undefined && DoesEntityExist(trailer) ? entityPos(trailer) : undefined,
+  };
+}
+
+/**
+ * Alle SAMPLE_MS (every in registerRouteJobs): Position der Jobfahrzeuge abtasten. Ein unplausibler Sprung seit der
+ * letzten Abtastung macht den laufenden Abschnitt ungültig (kein Lohn für diesen Stopp). Räumt außerdem Anhänger ab,
+ * deren Zugmaschine gelöscht wurde (job-common.cleanupOrphanTrailers).
+ */
+export function sampleRouteVehicles(now = Date.now()): void {
+  cleanupOrphanTrailers();
+  for (const [accountId, st] of states) {
+    if (st.invalid) continue;
+    const prev = st.sample;
+    const cur = takeSample(accountId, st, now);
+    st.sample = cur;
+    if (!prev) continue;
+    const dt = now - prev.at;
+    const max = maxSpeedKmhFor(st.jobId);
+    const jumped = (a?: Vec3, b?: Vec3) => a !== undefined && b !== undefined && implausibleJump(a, b, dt, max);
+    if (!jumped(prev.vehicle, cur.vehicle) && !jumped(prev.trailer, cur.trailer)) continue;
+    st.invalid = true;
+    const moved = Math.max(prev.vehicle && cur.vehicle ? dist(prev.vehicle, cur.vehicle) : 0, prev.trailer && cur.trailer ? dist(prev.trailer, cur.trailer) : 0);
+    log.warn(`Account ${accountId} (${ROUTE_JOBS[st.jobId]!.name}): Jobfahrzeug ${Math.round(moved)} m in ${Math.round(dt / 1000)} s (max. ${max} km/h × ${JUMP_FACTOR}) – Abschnitt nach ${st.point.name} ungültig`);
+  }
 }
 
 /* ---------- Welt / Anmeldung ---------- */
@@ -359,6 +442,7 @@ export function spawnRouteJobDepots(): void {
 
 export function registerRouteJobs(): void {
   onPressE('routeJob', pressERouteJob);
+  every('routeJobSample', SAMPLE_MS, () => sampleRouteVehicles());
 }
 
 /** Für Tests */

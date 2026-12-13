@@ -13,6 +13,9 @@ import { distance3 as dist } from '../../shared/math';
  * dasselbe Job-Menü nutzen, ohne sich gegenseitig zu importieren. Verhalten der Bestandsjobs unverändert:
  * Platz frei = kein Fahrzeug in 2 m, Fahrzeug abgeschlossen und Motor aus, Kennzeichen „JOB“, Sonderfahrzeug −1002.
  * Neu: optionaler Anhänger (Trucker), der direkt hinter dem Zugfahrzeug erzeugt und mit ihm zusammen gelöscht wird.
+ * 12.12.2026 (Prüfung): Der Anhänger ist ebenfalls abgeschlossen und als Sonderfahrzeug −1002 desselben Accounts
+ * registriert (andere können ihn nicht nutzen). Wird die Zugmaschine anderweitig gelöscht (Admin, Aufräumen), räumt
+ * cleanupOrphanTrailers (Abtastung der Routenjobs alle 10 s) den Anhänger mit ab.
  */
 export const JOB_VEHICLE_ID = -1002;
 export const JOB_MENU_TTL = 10 * 60_000;
@@ -55,7 +58,18 @@ export function deleteJobVehicles(accountId: number): void {
   if (!entry) return;
   jobVehicles.delete(accountId);
   removeSpecialVehicle(entry.vehicle);
-  if (entry.trailer !== undefined && DoesEntityExist(entry.trailer)) DeleteEntity(entry.trailer);
+  if (entry.trailer !== undefined) removeSpecialVehicle(entry.trailer);
+}
+
+/** Jobfahrzeuge, deren Zugmaschine nicht mehr existiert: Anhänger (und Eintrag) aufräumen. Liefert die Anzahl. */
+export function cleanupOrphanTrailers(): number {
+  let removed = 0;
+  for (const [accountId, entry] of [...jobVehicles]) {
+    if (entry.trailer === undefined || DoesEntityExist(entry.vehicle)) continue;
+    deleteJobVehicles(accountId);
+    removed++;
+  }
+  return removed;
 }
 
 const occupied = (pos: Vec3) =>
@@ -99,6 +113,8 @@ export function spawnJobVehicles(p: IvPlayer, accountId: number, def: JobVehicle
       return false;
     }
     SetVehicleNumberPlateText(trailer, 'JOB');
+    // abgeschlossen (SetVehicleDoorsLocked 2 in addSpecialVehicle) und dem Account zugeordnet wie die Zugmaschine
+    addSpecialVehicle({ entity: trailer, id: JOB_VEHICLE_ID, accountId, locked: true, engine: false, info: `ID: ${p.id} Name: Biff`, lockLabel: 'Job-Anhänger' });
     entry.trailer = trailer;
   }
   jobVehicles.set(accountId, entry);
