@@ -3,6 +3,12 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 13.12.2026 – Wünsche Runde 5
+
+- **FIB Gesucht:** nur Online-Spieler; Knopf „Orten“ je Zeile und Namensfeld oben ersetzen den Reiter „Ortung“; Liste scrollt im Tablet.
+- **Special Units:** Rang 10+ oder Unit-Chief vergibt Codenamen der eigenen Fraktion im Laptop; Präfix fest (SWAT_, HRT_, SECRSERV_, SF_); `/codename` nutzt denselben Weg.
+- **Suspendierung:** E-Mail an Betroffenen und Fraktionsleitung (Grund, Dauer, Aussteller, Zeit), auch beim Aufheben; Mitgliederlisten zeigen „von X“ und Grund (nur Leitung); Grund überall Pflicht; „unbefristet“ statt 31.12.9999.
+
 ## 13.12.2026 – Wünsche Runde 4
 
 - **FIB:** Reiter „Gesucht“ zeigt alle mit offener Haftzeit, ab 30.000 $ offenen Bußgeldern oder mit Haftbefehl – auch offline. FIB-Leitung (ab Rang 10) kann Beamte mit Grund und Dauer suspendieren; Suspendierte können nicht in den Dienst.

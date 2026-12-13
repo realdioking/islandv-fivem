@@ -1,3 +1,4 @@
+import { isSuspendRank } from '../fraction/suspension';
 import { allowSelfTarget } from '../core/self-target';
 import { stateCrossView } from './state-cross';
 import { hasMemberRight, type MemberRightKey } from '../fraction/member-rights';
@@ -95,7 +96,7 @@ export function removeRequest(p: IvPlayer, c: Character, requestId: number): voi
 /** laptop_driving_manageActive: DMV, oder FIB ab Rang 10 */
 export async function drivingManage(p: IvPlayer, c: Character): Promise<void> {
   const own = c.fractionId === DRIVING;
-  const fib = c.fractionId === Fraction.FIB && c.fracRank >= LEAD_RANK;
+  const fib = isSuspendRank(c); // FIB ab fib.suspendMinRank (13.12.2026)
   if (!own && !fib) return;
   p.triggerEvent('laptop_driving_setManageActive', JSON.stringify(await fractionMemberList(c, DRIVING)));
 }

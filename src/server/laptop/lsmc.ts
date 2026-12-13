@@ -1,3 +1,4 @@
+import { isSuspendRank } from '../fraction/suspension';
 import { allowSelfTarget } from '../core/self-target';
 import { stateCrossView } from './state-cross';
 import { hasMemberRight } from '../fraction/member-rights';
@@ -115,7 +116,7 @@ export async function addEhk(p: IvPlayer, c: Character, playerName: string): Pro
 /** laptop_lsmc_manageActive: SAMD, oder FIB ab Rang 10 */
 export async function lsmcManage(p: IvPlayer, c: Character): Promise<void> {
   const own = c.fractionId === LSMC;
-  const fib = c.fractionId === Fraction.FIB && c.fracRank >= LEAD_RANK;
+  const fib = isSuspendRank(c); // FIB ab fib.suspendMinRank (13.12.2026)
   if (!own && !fib) return;
   p.triggerEvent('laptop_lsmc_setManageActive', JSON.stringify(await fractionMemberList(c, LSMC)));
 }

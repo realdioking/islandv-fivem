@@ -62,6 +62,7 @@ export const LAPTOP_FORWARDS: readonly string[] = [
  'laptop_fib_getZones',
  'laptop_fib_gtf',
  'laptop_fib_kick',
+ 'laptop_fib_locateCharacter',
  'laptop_fib_locatePlayer',
  'laptop_fib_prisonActive',
  'laptop_fib_removeRequest',

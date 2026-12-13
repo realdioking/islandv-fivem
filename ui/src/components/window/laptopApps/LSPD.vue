@@ -276,10 +276,10 @@
 
 							<div class="lspd_emergency_sub" v-for="member in lspdMemberSettings.members"
 								v-bind:key="member.id">
-								<div class="lspd_emergency_sub_1 text-left col-4">{{ member.name }} <span v-if="member.suspend" class="lspd_suspend_badge">Suspendiert bis {{ formatSuspend(member.suspend) }}</span></div>
+								<div class="lspd_emergency_sub_1 text-left col-4">{{ member.name }} <span v-if="member.suspend" class="lspd_suspend_badge" :title="suspendTitle(member)">{{ suspendBadge(member) }}</span></div>
 								<div class="lspd_emergency_sub_2 text-left col-2">Rang {{ member.rank }}</div>
 								<div class="lspd_emergency_sub_3 text-left col-3"><phone-link :number="member.number" /></div>
-								<div v-if="(userFractionID === 2 && lspdMemberSettings.rank >= 10) || (userFractionID === 3 && userFracRank >= 10)" class="lspd_emergency_sub_4 col-auto">
+								<div v-if="(userFractionID === 2 && lspdMemberSettings.rank >= 10) || (userFractionID === 3 && userFracRank >= userSuspendMinRank)" class="lspd_emergency_sub_4 col-auto">
 									<button @click="openManageModal(member)" type="submit" class="lspd_emergency_btn_manage">Verwalten</button>
 								</div>
 							</div>
@@ -297,7 +297,7 @@
 									:class="{ 'lspd_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.gtf, 'lspd_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.gtf }">SWAT</button>
 								<button v-if="userFractionID === 2 && lspdMemberSettings.rank >= 11" @click="fmedic(selectedMemberForManage)" type="button"
 									:class="{ 'lspd_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.fmedic, 'lspd_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.fmedic }">FMEDIC</button>
-								<button v-if="(userFractionID === 3 && userFracRank >= 10) && selectedMemberForManage && selectedMemberForManage.id !== lspdMemberSettings.currentCharacterId" @click="openSuspendModal(selectedMemberForManage)" type="button" class="lspd_emergency_btn_suspend">Suspendieren</button>
+								<button v-if="(userFractionID === 3 && userFracRank >= userSuspendMinRank) && selectedMemberForManage && selectedMemberForManage.id !== lspdMemberSettings.currentCharacterId" @click="openSuspendModal(selectedMemberForManage)" type="button" class="lspd_emergency_btn_suspend">Suspendieren</button>
 								<button v-if="userFractionID === 2 && lspdMemberSettings.rank >= 10" @click="uprank(selectedMemberForManage)" type="button" class="lspd_emergency_btn_rangup">Rank +</button>
 								<button v-if="userFractionID === 2 && lspdMemberSettings.rank >= 10" @click="downrank(selectedMemberForManage)" type="button" class="lspd_emergency_btn_rangdown">Rank -</button>
 								<button v-if="userFractionID === 2 && lspdMemberSettings.rank >= 10" @click="kick(selectedMemberForManage)" type="button" class="lspd_emergency_btn_rangdown">Kick</button>
@@ -310,10 +310,14 @@
 					<div v-if="showSuspendModal" class="lspd_modal_overlay" @click.self="closeSuspendModal">
 						<div class="lspd_modal_suspend">
 							<div class="lspd_modal_title">Suspendierung – {{ selectedMemberForSuspend ? selectedMemberForSuspend.name : '' }}</div>
-							<div v-if="suspendCurrentValue" class="lspd_modal_current">Aktuelle Suspendierung bis: {{ formatSuspend(suspendCurrentValue) }}</div>
+							<div v-if="suspendCurrentValue" class="lspd_modal_current">Aktuelle Suspendierung: {{ suspendLabel(suspendCurrentValue) }}</div>
 							<div class="lspd_modal_row">
 								<label>Datum & Uhrzeit (bis wann suspendiert):</label>
 								<input type="text" v-model="suspendDateTime" class="lspd_modal_input" placeholder="TT.MM.JJJJ HH:mm" />
+							</div>
+							<div class="lspd_modal_row">
+								<label>Grund (Pflicht beim Suspendieren):</label>
+								<input type="text" v-model="suspendReason" class="lspd_modal_input" maxlength="255" placeholder="Grund der Suspendierung bzw. Aufhebung" />
 							</div>
 							<div class="lspd_modal_buttons">
 								<button type="button" class="lspd_emergency_btn_green" @click="submitSuspend()">Suspendieren</button>
@@ -347,6 +351,7 @@
 </template>
 
 <script>
+    import { suspendBadge, suspendLabel, suspendTitle } from "./suspension-format.js"
     import Windows from "../../windows.js"
     import MemberRights from "./MemberRights.vue"
     import MemberServiceNumber from "./MemberServiceNumber.vue"
@@ -380,6 +385,7 @@
 				userFractionID: null, // Wird vom Backend gesetzt
 				userFracRank: 0, // Wird vom Backend gesetzt
 				userFmedic: false, // Wird vom Backend gesetzt
+                userSuspendMinRank: 10, // fib.suspendMinRank vom Server (13.12.2026)
 				lspdOverview: { /*
 					duty: 1,
 					offduty: 2,
@@ -465,7 +471,7 @@
 				crimePlayerPay: 0.00,
 				showSuspendModal: false,
 				selectedMemberForSuspend: null,
-				suspendDateTime: "",
+				suspendDateTime: "", suspendReason: "",
 				showManageModal: false,
 				selectedMemberForManage: null,
 				suspendCurrentValue: "",
@@ -523,7 +529,7 @@
 					if (this.userFractionID === 2) {
 						return true;
 					}
-					return hasTabPermission(LAPTOP_TYPES.LSPD, this.userFractionID, tabName, this.userFracRank, this.userFmedic);
+					return hasTabPermission(LAPTOP_TYPES.LSPD, this.userFractionID, tabName, this.userFracRank, this.userFmedic, this.userSuspendMinRank);
 				};
 			}
 		},
@@ -559,10 +565,10 @@
 					mp.trigger('laptop_lspd_getZones');
 				}
 			},
-			setUserFractionID: function(fractionID, fracRank = 0, fmedic = false) {
+			setUserFractionID: function(fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10) {
 				this.userFractionID = fractionID;
 				this.userFracRank = fracRank || 0;
-				this.userFmedic = fmedic || false;
+				this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10;
 			},
 			makeActiveExtraChar: function (val, id) {
 				this.choice = val;
@@ -735,18 +741,22 @@
 				if (this.isBrowserMode()) return;
 				this.selectedMemberForSuspend = member;
 				this.suspendCurrentValue = member.suspend || "";
-				this.suspendDateTime = "";
+				this.suspendDateTime = ""; this.suspendReason = "";
 				this.showSuspendModal = true;
 				mp.trigger('laptop_fib_getSuspend', member.id);
 			},
 			closeSuspendModal: function() {
 				this.showSuspendModal = false;
 				this.selectedMemberForSuspend = null;
-				this.suspendDateTime = "";
+				this.suspendDateTime = ""; this.suspendReason = "";
 				this.suspendCurrentValue = "";
 			},
+			suspendLabel: suspendLabel,
+			suspendBadge: suspendBadge,
+			suspendTitle: suspendTitle,
 			formatSuspend: function(s) {
 				if (!s) return "";
+				if (String(s).indexOf("9999-") === 0) return "unbefristet"; // 13.12.2026: unbefristet (shared/suspension.ts)
 				var d = s.replace(" ", "T");
 				if (d.length >= 16) return d.slice(8, 10) + "." + d.slice(5, 7) + "." + d.slice(0, 4) + " " + d.slice(11, 16);
 				return s;
@@ -769,13 +779,15 @@
 				if (!dt) return;
 				var str = this.parseGermanDateTime(dt);
 				if (!str) return;
-				mp.trigger('laptop_fib_setSuspend', this.selectedMemberForSuspend.id, str, 2);
+				var reason = String(this.suspendReason || "").trim();
+				if (reason.length < 3) { mp.trigger("notification_send", JSON.stringify({ color: "red", header: "Fehler", text: "Bitte einen Grund angeben (mindestens 3 Zeichen).", time: 5000 })); return; }
+				mp.trigger('laptop_fib_setSuspend', this.selectedMemberForSuspend.id, str, 2, reason);
 				this.closeSuspendModal();
 				mp.trigger('laptop_lspd_manageActive');
 			},
 			removeSuspend: function() {
 				if (this.isBrowserMode() || !this.selectedMemberForSuspend) return;
-				mp.trigger('laptop_fib_setSuspend', this.selectedMemberForSuspend.id, "", 2);
+				mp.trigger('laptop_fib_setSuspend', this.selectedMemberForSuspend.id, "", 2, String(this.suspendReason || "").trim());
 				this.closeSuspendModal();
 				mp.trigger('laptop_lspd_manageActive');
 			},
@@ -890,9 +902,9 @@
 			this.lspdMemberSettings = []
 			// Event-Listener für Fraction-ID, Rank und fmedic (RageMP)
 			if (typeof mp !== 'undefined' && mp.events) {
-				mp.events.add('laptop_setUserFractionID', (fractionID, fracRank = 0, fmedic = false) => {
+				mp.events.add('laptop_setUserFractionID', (fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10) => {
 					const fid = fractionID === -1 ? null : fractionID;
-					this.setUserFractionID(fid, fracRank, fmedic);
+					this.setUserFractionID(fid, fracRank, fmedic, suspendMinRank);
 				});
 			}
 

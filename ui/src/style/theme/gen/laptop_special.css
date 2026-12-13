@@ -176,3 +176,6 @@ body.theme-new .special_emergency_btn_gtf:hover {
   border: 1px solid rgba(var(--iv-success-rgb), 0.62);
   color: var(--iv-success-light);
 }
+body.theme-new .special_codename_edit_btn {
+  border-radius: 0.72vh;
+}

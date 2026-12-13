@@ -595,14 +595,23 @@ describe('/dienstnummer, /chief, /codename', () => {
     expect(lastNote(boss)).toBe('Der Codename darf nur Buchstaben enthalten (A-Z).');
     await say(boss, '/codename VorCop NachCop Adler');
     expect(C.Cop!.swatcn).toBe('SWAT_ADLER');
-    expect(executed.at(-1)!.params).toEqual(['SWAT_ADLER', C.Cop!.characterId]);
+    // 13.12.2026: gemeinsamer Weg mit dem Laptop (fraction/codename.ts) – speichert nur in eigener Fraktion + Unit
+    expect(executed.at(-1)).toEqual({ sql: 'UPDATE `characters` SET `swatcn` = ? WHERE `id` = ? AND `fractionID` = ? AND `gtf` = 1', params: ['SWAT_ADLER', C.Cop!.characterId, 2] });
     expect(lastNote(C.Cop!)).toBe('Dir wurde der SWAT-Codename SWAT_ADLER zugewiesen.');
+    // gleicher Codename wie bisher: Hinweis statt „bereits vergeben“ (Bestand zählte das Ziel selbst mit), nichts gespeichert
+    const n = executed.length;
     await say(boss, '/codename VorCop NachCop adler');
-    expect(lastNote(boss)).toBe('Der Codename SWAT_ADLER ist bereits vergeben.');
+    expect(lastNote(boss)).toBe('VorCop NachCop hat bereits den Codename SWAT_ADLER.');
+    expect(executed.length).toBe(n);
+    // Präfix mitgetippt wird entfernt, zu lang wird abgelehnt (Spalte varchar(50) − Präfix)
+    await say(boss, '/codename VorCop NachCop swat_adler');
+    expect(lastNote(boss)).toBe('VorCop NachCop hat bereits den Codename SWAT_ADLER.');
+    await say(boss, '/codename VorCop NachCop ' + 'a'.repeat(46));
+    expect(lastNote(boss)).toBe('Der Codename darf höchstens 45 Buchstaben lang sein (ohne Präfix).');
     await say(boss, '/codename VorCop NachCop none');
     expect(C.Cop!.swatcn).toBe('');
     // 13.12.2026: '' statt NULL – die Codename-Spalten sind NOT NULL (NULL scheiterte unter STRICT_TRANS_TABLES)
-    expect(executed.at(-1)!.params).toEqual(['', C.Cop!.characterId]);
+    expect(executed.at(-1)!.params).toEqual(['', C.Cop!.characterId, 2]);
   });
 });
 

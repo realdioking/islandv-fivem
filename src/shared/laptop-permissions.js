@@ -37,8 +37,7 @@ export const TABS = {
     NOTIFICATION: 'notification', // Rundmeldungen
     PRISON: 'prisonActive', // Häftlinge
     STREIFEN: 'streifenActive', // Streifen
-    WANTED: 'fibMostWanted', // Gesucht (nur FIB)
-    LOCATE: 'fiblocateActive', // Ortung (nur FIB)
+    WANTED: 'fibMostWanted', // Gesucht (nur FIB; enthält seit 13.12.2026 auch die Ortung – Reiter „Ortung“ entfallen)
     MANAGE: 'manageActive', // Verwaltung (kann auch 'fibmanageActive' etc. sein)
     DETAIL: 'detailActive', // Person Detail (AKTE)
     CREATE_CASE: 'createcaseActive', // Akte anlegen
@@ -53,9 +52,10 @@ export const TABS = {
  * @param {string} tabName - Der Name des Tabs
  * @param {number} userFracRank - Der Fraction-Rank des Spielers (Standard: 0)
  * @param {boolean} userFmedic - Der fmedic Status des Spielers (Standard: false)
+ * @param {number} suspendMinRank - FIB-Mindestrang zum Suspendieren (Server-Einstellung fib.suspendMinRank, Standard 10)
  * @returns {boolean} - true wenn der Tab sichtbar sein soll
  */
-export function hasTabPermission(laptopType, userFractionID, tabName, userFracRank = 0, userFmedic = false) {
+export function hasTabPermission(laptopType, userFractionID, tabName, userFracRank = 0, userFmedic = false, suspendMinRank = 10) {
     // Mappings: Fraction-ID zu Laptop-Typ
     const fractionToLaptop = {
         1: LAPTOP_TYPES.LSMC,
@@ -126,9 +126,10 @@ export function hasTabPermission(laptopType, userFractionID, tabName, userFracRa
         return false;
     }
 
-    // Manage (manageActive): FIB 10+ darf in LSMC, LSPD, DRIVING, GOV, ARMY den Manage-Tab sehen (nur Suspendieren-Button)
+    // Manage (manageActive): FIB ab fib.suspendMinRank (Standard 10, vom Server mitgeliefert) darf in LSMC, LSPD, DRIVING,
+    // GOV, ARMY den Manage-Tab sehen (nur Suspendieren-Button); der Server prüft denselben Wert (fraction/suspension.ts)
     if (tabName === TABS.MANAGE || tabName === 'manageActive') {
-        if (isFIBCross && userFracRank >= 10) return true;
+        if (isFIBCross && userFracRank >= suspendMinRank) return true;
         return false;
     }
 
@@ -206,8 +207,6 @@ function hasFIBTabPermission(tabName) {
         'streifenActive',
         TABS.WANTED,
         'fibMostWanted',
-        TABS.LOCATE,
-        'fiblocateActive',
         TABS.MANAGE,
         'fibmanageActive',
         TABS.DETAIL,

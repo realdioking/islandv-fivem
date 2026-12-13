@@ -8,6 +8,7 @@ import { defineSetting } from '../core/server-settings';
 import { endCivilduty, endDutyStatus } from './core';
 import { LEADER_RANK } from './member-rights';
 import { rankName } from '../interaction/documents';
+import { insertMail } from '../records/index';
 import { Fraction, PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { formatSuspensionDate, isSuspended, isUnlimitedSuspension, suspensionPhrase, unlimitedSuspensionDate } from '../../shared/suspension';
@@ -191,6 +192,77 @@ function notifyLeadership(t: SuspensionTarget, actor: SuspensionActor, text: str
 
 const targetLabel = (t: SuspensionTarget) => (t.fractionId > 0 && FRACTION_LABEL[t.fractionId] ? `${rankName(t.fractionId, t.fracRank)} ${t.name} (${fractionLabel(t.fractionId)})` : t.name);
 
+/* ------------------------------------------------------------------ */
+/*  E-Mails (Betreiberwunsch 13.12.2026)                                */
+/* ------------------------------------------------------------------ */
+
+/** Die Laptop-/Handy-E-Mail-App zeigt den Text als HTML (v-html) – Eingaben (Grund, Namen) deshalb maskieren */
+export const escapeHtml = (s: string): string =>
+  s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+
+const MAIL_SENDER_FIB = 'Federal Investigation Bureau';
+const MAIL_SENDER_TEAM = 'IslandV-Verwaltung';
+
+/**
+ * Empfänger der Leitungs-Mail: Mitglieder der Zielfraktion ab Rang 10, online (Speicher maßgeblich) und offline (DB).
+ * Ohne Betroffenen (bekommt eine eigene Mail) und ohne Handelnden (hat die Bestätigung im Laptop).
+ */
+export async function leadershipRecipients(t: SuspensionTarget, actor: SuspensionActor): Promise<{ characterId: number; name: string }[]> {
+  if (t.fractionId <= 0) return [];
+  const out = new Map<number, string>();
+  const rows = await db().query('SELECT `id`, `firstname`, `lastname` FROM `characters` WHERE `fractionID` = ? AND `fracRank` >= ?', [t.fractionId, LEADER_RANK]);
+  for (const r of rows) {
+    const id = num(r.id);
+    const o = onlineByCharacterId(id);
+    if (o && (o.fractionId !== t.fractionId || o.fracRank < LEADER_RANK)) continue; // online gilt der Speicher
+    out.set(id, `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`.trim());
+  }
+  for (const o of characters.values()) if (o.fractionId === t.fractionId && o.fracRank >= LEADER_RANK) out.set(o.characterId, fullName(o));
+  out.delete(t.characterId);
+  out.delete(actor.characterId);
+  return [...out].map(([characterId, name]) => ({ characterId, name }));
+}
+
+/**
+ * Mail an den Betroffenen und an die Leitung seiner Fraktion: Grund, Dauer/Ende, Aussteller, Zeitpunkt.
+ * Gespeichert in character_emails (records/index.ts insertMail) – offline Empfänger lesen sie beim nächsten Öffnen.
+ * Fehler werden nur geloggt: Die Suspendierung selbst ist bereits wirksam.
+ */
+export async function sendSuspensionMails(kind: 'suspend' | 'lift', t: SuspensionTarget, until: Date | null, reason: string, actor: SuspensionActor, source: SuspensionSource, now: Date = new Date()): Promise<void> {
+  try {
+    const sender = source === 'admin' ? MAIL_SENDER_TEAM : MAIL_SENDER_FIB;
+    const by = escapeHtml(source === 'admin' ? `Team (${actor.name})` : actor.name);
+    const name = escapeHtml(t.name);
+    const fraction = escapeHtml(fractionLabel(t.fractionId));
+    const when = formatSuspensionDate(now);
+    const duration = until ? (isUnlimitedSuspension(until) ? 'unbefristet (bis zur Aufhebung)' : `bis ${formatSuspensionDate(until)} Uhr`) : '';
+    const reasonLine = `<p><strong>Grund:</strong> ${reason ? escapeHtml(reason) : 'ohne Angabe'}</p>`;
+    const facts =
+      kind === 'suspend'
+        ? `<p><strong>Dauer:</strong> ${duration}</p>${reasonLine}<p><strong>Suspendiert durch:</strong> ${by}</p><p><strong>Zeitpunkt:</strong> ${when} Uhr</p>`
+        : `${t.suspend ? `<p><strong>Bisher suspendiert:</strong> ${isUnlimitedSuspension(t.suspend) ? 'unbefristet' : `bis ${formatSuspensionDate(t.suspend)} Uhr`}</p>` : ''}${reasonLine}<p><strong>Aufgehoben durch:</strong> ${by}</p><p><strong>Zeitpunkt:</strong> ${when} Uhr</p>`;
+    const closing = `<p>Mit freundlichen Grüßen<br>${sender}</p>`;
+
+    const ownSubject = kind === 'suspend' ? 'Suspendierung vom Dienst' : 'Aufhebung Ihrer Suspendierung';
+    const ownIntro =
+      kind === 'suspend'
+        ? `<p>Sie wurden als Beamter (${fraction}) vom Dienst suspendiert. Bis zum Ende der Suspendierung können Sie keinen Dienst, Spezialdienst oder Zivildienst antreten.</p>`
+        : '<p>Ihre Suspendierung wurde aufgehoben. Sie können wieder in den Dienst gehen.</p>';
+    await insertMail(t.characterId, sender, ownSubject, `<p>Hallo ${name},</p>${ownIntro}${facts}${closing}`, 0, 0, 0);
+
+    const leadSubject = kind === 'suspend' ? `Suspendierung: ${t.name}` : `Suspendierung aufgehoben: ${t.name}`;
+    const leadIntro =
+      kind === 'suspend'
+        ? `<p>${escapeHtml(targetLabel(t))} wurde vom Dienst suspendiert und außer Dienst gesetzt.</p>`
+        : `<p>Die Suspendierung von ${escapeHtml(targetLabel(t))} wurde aufgehoben.</p>`;
+    for (const r of await leadershipRecipients(t, actor)) {
+      await insertMail(r.characterId, sender, leadSubject.slice(0, 120), `<p>Hallo ${escapeHtml(r.name)},</p>${leadIntro}${facts}${closing}`, 0, 0, 0);
+    }
+  } catch (e) {
+    log.error('Suspendierungs-E-Mails konnten nicht gesendet werden', e);
+  }
+}
+
 /**
  * Suspendierung setzen (Prüfungen macht der Aufrufer). Reihenfolge: Speicher → Dienst beenden (Waffensatz) → DB →
  * Protokoll → Meldungen. Gibt die Meldung an den Handelnden zurück.
@@ -218,6 +290,7 @@ export async function applySuspension(t: SuspensionTarget, until: Date, reason: 
   if (!o) await db().execute('UPDATE `characters` SET `duty` = 0, `specialduty` = 0, `civilduty_active` = 0 WHERE `id` = ?', [t.characterId]);
   writeLog('suspend', t, until, reason, actor, source);
   notifyLeadership(t, actor, `${actor.name} (FIB) hat ${targetLabel(t)} ${suspensionPhrase(until)} suspendiert.${reason ? ` Grund: ${reason}` : ''}`);
+  await sendSuspensionMails('suspend', t, until, reason, actor, source);
   return isUnlimitedSuspension(until) ? 'Suspendierung wurde unbefristet gesetzt.' : `Suspendierung wurde bis ${formatSuspensionDate(until)} gesetzt.`;
 }
 
@@ -234,6 +307,32 @@ export async function liftSuspension(t: SuspensionTarget, reason: string, actor:
   writeLog('lift', t, null, reason, actor, source);
   const by = source === 'admin' ? 'Das Team' : `${actor.name} (FIB)`;
   notifyLeadership(t, actor, `${by} hat die Suspendierung von ${targetLabel(t)} aufgehoben.${reason ? ` Grund: ${reason}` : ''}`);
+  await sendSuspensionMails('lift', t, null, reason, actor, source);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Mitgliederlisten der Staats-Laptops (Betreiberwunsch 13.12.2026)    */
+/* ------------------------------------------------------------------ */
+
+/** Wer in den Mitgliederlisten Aussteller und Grund sieht: Leitung der Fraktion (ab Rang 10) und FIB ab Mindestrang */
+export const canSeeSuspensionDetails = (viewer: Pick<Character, 'fractionId' | 'fracRank'>, fractionId: number): boolean =>
+  isSuspendRank(viewer) || (viewer.fractionId === fractionId && viewer.fracRank >= LEADER_RANK);
+
+/** Zusatzspalten für die SELECTs der Mitgliederlisten (vor `suspend` einsetzen) */
+export const SUSPEND_DETAIL_COLUMNS = '`suspend_reason`, `suspend_by_name`, ';
+
+/**
+ * Ergänzt aktiv Suspendierte um `suspendBy` und `suspendReason` (aus der DB-Zeile; die DB wird bei jeder Änderung
+ * sofort geschrieben, gilt also auch für Online-Mitglieder). Nur für Berechtigte; sonst bleiben die Felder weg.
+ */
+export function addSuspensionDetails(viewer: Pick<Character, 'fractionId' | 'fracRank'>, fractionId: number, members: { id: unknown; suspend: unknown }[], rows: readonly Record<string, unknown>[]): void {
+  if (!canSeeSuspensionDetails(viewer, fractionId)) return;
+  const byId = new Map(rows.map((r) => [num(r.id), r]));
+  for (const m of members) {
+    if (!m.suspend) continue;
+    const r = byId.get(num(m.id));
+    Object.assign(m, { suspendBy: r?.suspend_by_name ? String(r.suspend_by_name) : null, suspendReason: r?.suspend_reason ? String(r.suspend_reason) : null });
+  }
 }
 
 /* ------------------------------------------------------------------ */

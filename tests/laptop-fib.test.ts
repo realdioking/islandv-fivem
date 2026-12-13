@@ -159,49 +159,71 @@ describe('Übersicht / Most Wanted', () => {
     expect(to(4, 'laptop_fib_setHomeActiveData')).toHaveLength(0);
   });
 
-  it('fibMostWanted (13.12.2026): ab 1 HE oder ≥ $30.000 offen, auch offline, plus aktive Haftbefehle; nur FIB', async () => {
+  it('fibMostWanted (13.12.2026): nur Online-Spieler ab 1 HE oder ≥ $30.000 offen, plus aktive Haftbefehle; nur FIB', async () => {
     const seen: { sql: string; params: readonly SqlParam[] }[] = [];
     respond = (sql, params) => {
       seen.push({ sql, params });
-      if (sql.includes('HAVING'))
+      if (sql.includes('FROM `character_crime`'))
         return [
           // SUM() kommt von MariaDB als Zeichenkette
-          { character_id: 600, he: '30', money: '1000', firstname: 'Gang', lastname: 'Test' },
-          { character_id: 500, he: '0', money: '30000.004', firstname: 'Civ', lastname: 'Test' },
-          { character_id: 900, he: '8', money: '30000', firstname: 'Offline', lastname: 'Person' },
+          { character_id: 600, he: '30', money: '1000' },
+          { character_id: 500, he: '0', money: '30000.004' },
+          { character_id: 700, he: '0', money: '29999' }, // unter beiden Grenzen
+          { character_id: 900, he: '50', money: '90000' }, // nicht online → darf nicht erscheinen
         ];
-      if (sql.includes('FROM `warrants`'))
-        return [
-          { id: 1, target_character_id: 777, target_name: 'Warrant Only', crimes: '[]', status: 'active' },
-          { id: 2, target_character_id: 900, target_name: 'Offline Person', crimes: '[]', status: 'active' },
-        ];
-      if (sql.includes('IN (')) return [{ character_id: 777, he: '0', money: '500' }];
+      if (sql.includes('FROM `warrants`')) return [{ target_character_id: 200 }, { target_character_id: 500 }];
       return [];
     };
     await call('laptop_fib_fibMostWanted', 3);
     expect(lastData(3, 'laptop_fib_setfibMostWanted')).toEqual([
-      { id: 900, name: 'Offline Person', time: 8, money: 30000, he: true, fine: true, warrant: true, online: false },
-      { id: 777, name: 'Warrant Only', time: 0, money: 500, he: false, fine: false, warrant: true, online: false },
+      { id: 500, name: 'Civ Test', time: 0, money: 30000, he: false, fine: true, warrant: true, online: true },
+      { id: 200, name: 'Lead Test', time: 0, money: 0, he: false, fine: false, warrant: true, online: true },
       { id: 600, name: 'Gang Test', time: 30, money: 1000, he: true, fine: false, warrant: false, online: true },
-      { id: 500, name: 'Civ Test', time: 0, money: 30000, he: false, fine: true, warrant: false, online: true },
     ]);
-    const main = seen.find((s) => s.sql.includes('HAVING'))!;
-    expect(main.params).toEqual([1, 30000]); // Standardgrenzen, parametrisiert
-    expect(main.sql).toContain('LIMIT 200');
-    expect(seen.find((s) => s.sql.includes('IN ('))!.params).toEqual([777]); // nur Haftbefehl-Ziele ohne Eintrag
+    const online = [100, 200, 300, 400, 500, 600, 700];
+    const crime = seen.find((s) => s.sql.includes('FROM `character_crime`'))!;
+    expect(crime.params).toEqual(online); // nur Charakter-IDs der Online-Spieler, parametrisiert
+    expect(crime.sql).toContain(`IN (${online.map(() => '?').join(', ')})`);
+    const warrant = seen.find((s) => s.sql.includes('FROM `warrants`'))!;
+    expect(warrant.params).toEqual(online);
+    expect(warrant.sql).toContain("`status` = 'active'");
     seen.length = 0;
     await call('laptop_fib_fibMostWanted', 4);
     expect(lastData(4, 'laptop_fib_setfibMostWanted')).toEqual([]);
     expect(seen).toHaveLength(0); // keine Abfrage ohne Recht
   });
 
+  it('wantedList: ohne Online-Spieler keine Abfrage', async () => {
+    const W = await import('../src/server/laptop/wanted');
+    const saved = [...chars.characters.entries()];
+    chars.characters.clear();
+    let queries = 0;
+    try {
+      expect(
+        await W.wantedList({
+          query: async () => {
+            queries++;
+            return [];
+          },
+          execute: async () => ({ affectedRows: 0, insertId: 0 }),
+        } as unknown as Queryable),
+      ).toEqual([]);
+      expect(queries).toBe(0);
+    } finally {
+      for (const [k, v] of saved) chars.characters.set(k, v);
+    }
+  });
+
   it('fibMostWanted: Grenzen aus den Einstellungen wanted.minOpenJailUnits / wanted.minOpenFine', async () => {
     const settings = await import('../src/server/core/server-settings');
-    let params: readonly SqlParam[] = [];
-    respond = (sql, p) => {
-      if (sql.includes('HAVING')) params = p;
-      return [];
-    };
+    respond = (sql) =>
+      sql.includes('FROM `character_crime`')
+        ? [
+            { character_id: 500, he: '4', money: '44999' }, // unter 5 HE und 45.000 $
+            { character_id: 600, he: '5', money: '0' },
+            { character_id: 700, he: '0', money: '45000' },
+          ]
+        : [];
     await settings.loadSettings({
       query: async () => [
         { key: 'wanted.minOpenJailUnits', value: '5' },
@@ -211,8 +233,7 @@ describe('Übersicht / Most Wanted', () => {
     } as unknown as Queryable);
     try {
       await call('laptop_fib_fibMostWanted', 1);
-      expect(params).toEqual([5, 45000]);
-      expect(lastData(1, 'laptop_fib_setfibMostWanted')).toEqual([]);
+      expect(lastData<{ id: number }[]>(1, 'laptop_fib_setfibMostWanted')!.map((w) => w.id)).toEqual([600, 700]);
     } finally {
       await settings.loadSettings({ query: async () => [], execute: async () => ({ affectedRows: 0, insertId: 0 }) } as unknown as Queryable);
     }
@@ -290,6 +311,26 @@ describe('Ortung', () => {
     F.resetFibState();
     await call('laptop_fib_locatePlayer', 4, 'Civ Test');
     expect(to(4, 'laptop_fib_setLocateReason').at(-1)!.args).toEqual([1]);
+  });
+
+  it('locateCharacter (13.12.2026, Knopf „Orten“ im Reiter Gesucht): gleiche Prüfungen und Sperre wie locatePlayer, Ziel online per ID', async () => {
+    const inv = civ.inv as unknown as { hasItem: (i: number) => boolean };
+    inv.hasItem = (i) => i === 4;
+    coords.set(5, [7, 8, 9]);
+    await call('laptop_fib_locateCharacter', 4, 500); // LSPD Rang 10: kein Recht
+    expect(to(4, 'laptop_fib_setLocateReason')).toHaveLength(0);
+    newbie.duty = false;
+    await call('laptop_fib_locateCharacter', 7, 500); // FIB außer Dienst: kein Recht
+    expect(to(7, 'laptop_fib_setLocateReason')).toHaveLength(0);
+    await call('laptop_fib_locateCharacter', 3, 900); // nicht online
+    expect(to(3, 'laptop_fib_setLocateReason').at(-1)!.args).toEqual([2]);
+    await call('laptop_fib_locateCharacter', 3, 500);
+    expect(to(3, 'laptop_fib_setLocateReason').at(-1)!.args).toEqual([1]);
+    expect(to(3, 'laptop_fib_navigate').at(-1)!.args).toEqual([7, 8]);
+    await call('laptop_fib_locatePlayer', 3, 'Civ Test'); // gemeinsame Sperre je Ziel
+    expect(to(3, 'laptop_fib_setLocateReason').at(-1)!.args).toEqual([4]);
+    await call('laptop_fib_locateCharacter', 1, 500);
+    expect(to(1, 'laptop_fib_setLocateReason').at(-1)!.args).toEqual([4]);
   });
 });
 

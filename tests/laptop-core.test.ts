@@ -142,6 +142,6 @@ describe('F3 und Fraktions-Info', () => {
     await call('press_f3');
     expect(JSON.parse(String(to('window_show')[0]!.args[1])).map((a: { appName: string }) => a.appName)).toEqual(['Bennys', 'E-Mail', 'Fahrzeuge', 'Marktplatz']);
     await call('laptop_getUserFractionID');
-    expect(to('laptop_setUserFractionID')[0]!.args).toEqual([-1, 0, false]);
+    expect(to('laptop_setUserFractionID')[0]!.args).toEqual([-1, 0, false, 10]); // 4. Wert: fib.suspendMinRank (13.12.2026)
   });
 });

@@ -1,3 +1,4 @@
+import { addSuspensionDetails, SUSPEND_DETAIL_COLUMNS } from '../fraction/suspension';
 import { inviteLevelError, kickSperre, rankLevelError } from '../fraction/recruit';
 import { characters, type Character } from '../character/character';
 import { db, type Row } from '../core/db';
@@ -194,7 +195,7 @@ export async function fractionMemberList(c: Character, fractionId: number) {
     if (o.fractionId !== fractionId) continue;
     members.push(memberListData({ id: o.characterId, name: fullName(o), accountID: o.accountId, number: o.phoneNumber, rank: o.fracRank, online: true, suspend: activeSuspend(o.suspend) }));
   }
-  const rows = await db().query('SELECT `id`, `account_id`, `firstname`, `lastname`, `fracRank`, `phoneNumber`, `suspend` FROM `characters` WHERE `fractionID` = ?', [fractionId]);
+  const rows = await db().query(`SELECT \`id\`, \`account_id\`, \`firstname\`, \`lastname\`, \`fracRank\`, \`phoneNumber\`, ${SUSPEND_DETAIL_COLUMNS}\`suspend\` FROM \`characters\` WHERE \`fractionID\` = ?`, [fractionId]);
   for (const r of rows) {
     const id = num(r.id);
     if (members.some((m) => m.id === id)) continue;
@@ -203,6 +204,7 @@ export async function fractionMemberList(c: Character, fractionId: number) {
       memberListData({ id, name: `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`, accountID: num(r.account_id), number: num(r.phoneNumber), rank: num(r.fracRank), online: false, suspend: activeSuspend(sd) }),
     );
   }
+  addSuspensionDetails(c, fractionId, members, rows); // 13.12.2026: „suspendiert von X“ und Grund – nur für Leitung/FIB
   members.sort(byRankThenName);
   return memberSettings(c.fracRank, c.characterId, members);
 }

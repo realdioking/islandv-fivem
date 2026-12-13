@@ -450,6 +450,12 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Testserver: X ins Leere → eigenes Menü (fesseln/lösen, Geld geben, durchsuchen), Lizenz/Haftbefehl an sich selbst, `/ban` auf sich abgelehnt
 - [ ] Funk-Farben: FIB dunkler, GOV hellgrau, Army sandfarben
 
+## 20. Wünsche Runde 5 (13.12.2026)
+
+- [ ] FIB Gesucht: nur Online-Spieler, Reiter „Ortung“ weg, „Orten“ je Zeile setzt Wegpunkt, Namensfeld oben ortet beliebige Online-Spieler, Liste scrollt (Alt/Neu)
+- [ ] Special Units › Verwaltung: Rang 10 / Chief setzt Codename (nur Namensteil, Präfix fest), doppelt abgelehnt (auch offline), Entfernen, Liste scrollt
+- [ ] Suspendieren/Aufheben: E-Mail bei Betroffenem und Leitung (auch offline), Abzeichen „von X“ in Mitgliederlisten, Grund Pflicht in allen Apps
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

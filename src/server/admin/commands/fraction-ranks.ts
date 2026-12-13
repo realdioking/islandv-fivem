@@ -4,7 +4,7 @@ import { db } from '../../core/db';
 import { notify } from '../../core/notify';
 import { command } from '../../chat/registry';
 import { changeServiceNumber, MSG_NOT_MEMBER, onlineTarget, parseServiceNumber } from '../../fraction/service-number';
-import { CODENAME_FIELD_BY_FRACTION, type CodenameField } from '../../fraction/service-identity';
+import { canManageCodenames, changeCodename, codenameUnitOf, onlineCodenameTarget, parseCodename } from '../../fraction/codename';
 
 /**
  * FRA – Leitungsbefehle der Staatsfraktionen aus ChatEvent.chat_send: /dienstnummer, /chief, /codename.
@@ -21,7 +21,10 @@ import { CODENAME_FIELD_BY_FRACTION, type CodenameField } from '../../fraction/s
  * - Leerer Codename: '' in Speicher und DB (13.12.2026: die Spalten sind NOT NULL – das NULL des Bestands ließ
  *   „/codename … none“ unter STRICT_TRANS_TABLES scheitern; im Speicher war er dann leer, in der DB nicht).
  * - /codename (13.12.2026): Vergeben prüft Online-Charaktere UND die Datenbank (vorher nur online – ein Offline-Inhaber
- *   behielt denselben Codename). Freigabe beim Verlassen der Fraktion: fraction/service-identity.ts.
+ *   behielt denselben Codename). Freigabe beim Verlassen der Fraktion: fraction/service-identity.ts. Prüfung, Präfix,
+ *   Länge, Speichern und Protokoll gemeinsam mit dem Laptop „Special Units“: fraction/codename.ts; Mindestrang über
+ *   die Einstellung specialUnit.codenameMinRank (Standard 10). Gleicher Codename wie bisher → Hinweis „hat bereits“
+ *   statt „bereits vergeben“ (der Bestand zählte das Ziel selbst mit).
  * - /dienstnummer (13.12.2026): eindeutig serverweit (Online + DB + UNIQUE-Index V058) statt nur unter Online-Charakteren
  *   derselben Fraktion; „none“ speichert '' (Spalte NOT NULL – das NULL des Bestands scheiterte unter
  *   STRICT_TRANS_TABLES); jede Änderung in log_service_number. Gemeinsamer Weg mit dem Laptop: fraction/service-number.ts.
@@ -52,34 +55,7 @@ async function removeChiefs(field: ChiefField): Promise<void> {
   for (const t of [...characters.values()]) if (t[field]) await setChief(t, field, false);
 }
 
-/* ---------- /codename ---------- */
-interface CodenameDef {
-  prefix: string;
-  field: CodenameField;
-  title: string;
-  name: string;
-  chief: ChiefField;
-}
-const CODENAMES: Record<number, CodenameDef> = {
-  2: { prefix: 'SWAT_', field: CODENAME_FIELD_BY_FRACTION[2]!, title: 'LSPD', name: 'SWAT-Codename', chief: 'swatchief' },
-  3: { prefix: 'HRT_', field: CODENAME_FIELD_BY_FRACTION[3]!, title: 'FIB', name: 'HRT-Codename', chief: 'hrtchief' },
-  7: { prefix: 'SF_', field: CODENAME_FIELD_BY_FRACTION[7]!, title: 'ARMY', name: 'SF-Codename', chief: 'sfchief' },
-  6: { prefix: 'SECRSERV_', field: CODENAME_FIELD_BY_FRACTION[6]!, title: 'GOV', name: 'Secret Service Codename', chief: 'secrservchief' },
-};
-const CODENAME_RANK = 10;
-
-/** Codename setzen ('' = entfernen); erst speichern, dann Speicher (scheitert die DB, bleibt beides beim alten Wert) */
-async function setCodename(t: Character, field: CodenameField, value: string): Promise<void> {
-  await db().execute(`UPDATE \`characters\` SET \`${field}\` = ? WHERE \`id\` = ?`, [value, t.characterId]);
-  t[field] = value;
-}
-/** Ist der Codename schon vergeben (online oder in der DB; wie im Bestand auch beim Ziel selbst)? */
-async function codenameTaken(field: CodenameField, full: string): Promise<boolean> {
-  const lower = full.toLowerCase();
-  if ([...characters.values()].some((x) => x[field] !== '' && x[field].toLowerCase() === lower)) return true;
-  const rows = await db().query(`SELECT 1 FROM \`characters\` WHERE LOWER(\`${field}\`) = ? LIMIT 1`, [lower]);
-  return rows.length > 0;
-}
+/* /codename: Einheiten, Präfixe, Prüfung und Speichern in fraction/codename.ts (gemeinsam mit dem Laptop) */
 
 const NO_PERMISSION = 'Du hast keine Berechtigung diesen Befehl zu benutzen.';
 
@@ -163,14 +139,16 @@ export function registerFractionRankCommands(): void {
     notify(t.player, 'green', def.title, `Du wurdest zum ${def.name} ernannt!`);
   });
 
-  // /codename Vorname Nachname Codename|none – SWAT/HRT/SF/Secret Service ab Rang 10 oder als Chief, nur GTF-Mitglieder
+  // /codename Vorname Nachname Codename|none – SWAT/HRT/SF/Secret Service ab Rang 10 (Einstellung
+  // specialUnit.codenameMinRank) oder als Chief, nur GTF-Mitglieder. 13.12.2026: gemeinsamer Weg mit dem Laptop
+  // „Special Units“ (fraction/codename.ts) – Präfix fest, Länge, Eindeutigkeit online + DB, Protokoll.
   command('/codename', async ({ p, c, check }) => {
-    const def = CODENAMES[c.fractionId];
-    if (!def) {
+    const unit = codenameUnitOf(c.fractionId);
+    if (!unit) {
       notify(p, 'red', 'Fehler', 'Dieser Befehl ist nur für LSPD (SWAT), FIB (HRT), Army (SF) oder Secret Service verfügbar.');
       return;
     }
-    if (c.fracRank < CODENAME_RANK && !c[def.chief]) {
+    if (!canManageCodenames(c)) {
       notify(p, 'red', 'Fehler', NO_PERMISSION);
       return;
     }
@@ -191,29 +169,30 @@ export function registerFractionRankCommands(): void {
       notify(p, 'red', 'Fehler', `${t.firstname} ${t.lastname} ist kein GTF-Mitglied.`);
       return;
     }
-    if (check.length === 4 && check[3]!.toLowerCase() === 'none') {
-      await setCodename(t, def.field, '');
-      notify(p, 'green', def.title, `Der ${def.name} von ${t.firstname} ${t.lastname} wurde entfernt.`);
-      notify(t.player, 'red', def.title, `Dein ${def.name} wurde entfernt.`);
-      return;
-    }
     if (check.length < 4) {
       notify(p, 'red', 'Fehler', 'Verwendung: /codename [Vorname Nachname Codename]');
       return;
     }
-    const codename = check[3]!;
-    // char.IsLetter: Unicode-Buchstaben (Bestand ließ auch leere Eingabe durch – unverändert)
-    if (!/^\p{L}*$/u.test(codename)) {
-      notify(p, 'red', 'Fehler', 'Der Codename darf nur Buchstaben enthalten (A-Z).');
+    const parsed = parseCodename(unit, check[3]!);
+    if ('error' in parsed) {
+      notify(p, 'red', 'Fehler', parsed.error);
       return;
     }
-    const full = def.prefix + codename.toUpperCase();
-    if (await codenameTaken(def.field, full)) {
-      notify(p, 'red', 'Fehler', `Der Codename ${full} ist bereits vergeben.`);
+    const result = await changeCodename({ characterId: c.characterId, name: `${c.firstname} ${c.lastname}` }, onlineCodenameTarget(t, unit), parsed.value, 'command');
+    if (!result.ok) {
+      notify(p, 'red', 'Fehler', result.error);
       return;
     }
-    await setCodename(t, def.field, full);
-    notify(p, 'green', def.title, `${t.firstname} ${t.lastname} wurde der Codename ${full} zugewiesen.`);
-    notify(t.player, 'green', def.title, `Dir wurde der ${def.name} ${full} zugewiesen.`);
+    if (!result.changed) {
+      notify(p, 'yellow', unit.title, `${t.firstname} ${t.lastname} hat bereits ${parsed.value ? `den Codename ${parsed.value}` : 'keinen Codename'}.`);
+      return;
+    }
+    if (parsed.value === '') {
+      notify(p, 'green', unit.title, `Der ${unit.name} von ${t.firstname} ${t.lastname} wurde entfernt.`);
+      notify(t.player, 'red', unit.title, `Dein ${unit.name} wurde entfernt.`);
+      return;
+    }
+    notify(p, 'green', unit.title, `${t.firstname} ${t.lastname} wurde der Codename ${parsed.value} zugewiesen.`);
+    notify(t.player, 'green', unit.title, `Dir wurde der ${unit.name} ${parsed.value} zugewiesen.`);
   });
 }

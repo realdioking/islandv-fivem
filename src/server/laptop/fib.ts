@@ -166,7 +166,7 @@ export type { WantedData } from './wanted';
 
 /**
  * laptop_fib_fibMostWanted (Reiter „Gesucht“), Rechte wie im Bestand: nur FIB.
- * Bestand: nur Online-Spieler mit > 10 HE oder ≥ $50.000. Betreiberwunsch 13.12.2026: auch offline, Grenzen als
+ * Bestand: nur Online-Spieler mit > 10 HE oder ≥ $50.000. Betreiberwunsch 13.12.2026: weiter nur online, Grenzen als
  * Einstellungen (wanted.minOpenJailUnits / wanted.minOpenFine), aktive Haftbefehle immer – siehe laptop/wanted.ts.
  */
 export async function mostWanted(c: Character): Promise<WantedData[]> {
@@ -180,12 +180,24 @@ export function resetFibState(): void {
   locateCooldown.clear();
 }
 
-/** laptop_fib_locatePlayer: FIB oder LSPD ab Rang 12. Gründe: 1 ok, 2 keine Verbindung, 4 Cooldown, 5 Funkloch */
+/** Orten erlaubt: FIB oder LSPD ab Rang 12, jeweils im Dienst (Audit 12.12.2026) */
+const mayLocate = (c: Character) => (c.fractionId === FIB || (c.fractionId === LSPD && c.fracRank >= 12)) && c.duty;
+
+/** laptop_fib_locatePlayer: Ortung per vollem Namen (Eingabe oben im Reiter „Gesucht“, bis 13.12.2026 eigener Reiter „Ortung“) */
 export function locatePlayer(p: IvPlayer, c: Character, playerName: string): void {
-  if (!(c.fractionId === FIB || (c.fractionId === LSPD && c.fracRank >= 12))) return;
-  if (!c.duty) return; // Audit 12.12.2026: Orten nur im Dienst
+  if (!mayLocate(c)) return;
   const wanted = playerName.toLowerCase();
-  const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
+  locateTarget(p, [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted));
+}
+
+/** laptop_fib_locateCharacter (13.12.2026): Knopf „Orten“ je Zeile der Gesucht-Liste – Ziel per Charakter-ID, nur online */
+export function locateCharacter(p: IvPlayer, c: Character, characterId: number): void {
+  if (!mayLocate(c)) return;
+  locateTarget(p, onlineByCharacterId(characterId));
+}
+
+/** Gemeinsame Prüfungen und Ausführung. Gründe: 1 ok, 2 keine Verbindung, 4 Sperre, 5 Funkloch */
+function locateTarget(p: IvPlayer, t: Character | undefined): void {
   if (!t || t.aduty || !t.inv.hasItem(PHONE_ITEM) || t.flightMode) return p.triggerEvent('laptop_fib_setLocateReason', 2);
   const until = locateCooldown.get(t.characterId) ?? 0;
   if (until > Date.now()) return p.triggerEvent('laptop_fib_setLocateReason', 4);
@@ -346,6 +358,7 @@ export function registerLaptopFib(): void {
   );
   onClient('laptop_fib_fibMostWanted', [], withChar(async (p, c) => p.triggerEvent('laptop_fib_setfibMostWanted', JSON.stringify(await mostWanted(c)))));
   onClient('laptop_fib_locatePlayer', [name] as const, withChar(locatePlayer));
+  onClient('laptop_fib_locateCharacter', [ID] as const, withChar(locateCharacter));
 
   // Verwaltung
   const refresh = (p: IvPlayer, c: Character) => () => sendFibManage(p, c);

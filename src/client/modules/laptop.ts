@@ -137,10 +137,12 @@ export function initLaptop(): void {
   // SPECIAL.vue Notruf-Tab – im Bestand ohne Client-Empfänger
   onEvent('laptop_special_navigate', (x: number, y: number) => SetNewWaypoint(Number(x), Number(y)));
   forward('laptop_getUserFractionID');
-  onEvent('laptop_setUserFractionID', (fractionID: unknown, fracRank: unknown = 0, fmedic: unknown = false) => {
+  onEvent('laptop_setUserFractionID', (fractionID: unknown, fracRank: unknown = 0, fmedic: unknown = false, suspendMinRank: unknown = 10) => {
     const fid = typeof fractionID === 'number' && fractionID !== -1 ? fractionID : null;
     const rank = typeof fracRank === 'number' ? fracRank : 0;
-    for (const app of FRACTION_APPS) callComponent(app, 'setUserFractionID', [fid, rank, Boolean(fmedic)], true);
+    // 4. Wert (13.12.2026): FIB-Mindestrang zum Suspendieren (fib.suspendMinRank) für die Anzeige in den Apps
+    const minRank = typeof suspendMinRank === 'number' && suspendMinRank > 0 ? suspendMinRank : 10;
+    for (const app of FRACTION_APPS) callComponent(app, 'setUserFractionID', [fid, rank, Boolean(fmedic), minRank], true);
   });
 
   // Weiterleitungen mit anderem Servernamen
@@ -149,6 +151,8 @@ export function initLaptop(): void {
   forward('laptop_gifts_createActive', 'laptop_gifts_load');
   forward('laptop_gifts_codeCreated', 'laptop_gifts_load');
   forward('laptop_special_einsatzActive', 'laptop_einsatz_loadFor', () => ['special']);
+  // Special Units › Verwaltung: Codename eines Unit-Mitglieds (13.12.2026, server/laptop/special.ts); Antwort über setManageActive
+  forward('laptop_special_setCodename');
 
   // Texte in Hochkommas (components.X.m('…'))
   onEvent('laptop_company_setOverview', (d: unknown) => callComponent('COMPANY', 'setHomeActiveData', [str(d)], true));

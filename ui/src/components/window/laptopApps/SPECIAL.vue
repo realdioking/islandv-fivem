@@ -112,19 +112,39 @@
 
 					<!----------------------------------------- SPECIAL Manage Anfang ------------------------------------->
 
-					<div id="info" v-show="isActiveTab('manageActive')">
+					<div id="info" class="special_manage_view" v-show="isActiveTab('manageActive')">
 						<div class="special_comp_db_tile_titlebar">Mitglieder</div>
+						<!-- 13.12.2026: Codenamen der eigenen Unit (Rang ≥ Mindestrang oder Chief); Präfix fest, Server prüft alles erneut -->
+						<div class="special_codename_hint" v-if="specialMemberSettings.codenameUnit">
+							Codenamen deiner Einheit vergeben: Präfix <b>{{ specialMemberSettings.codenameUnit.prefix }}</b> ist fest, du gibst nur den Namen ein (nur Buchstaben).
+						</div>
 
 						<div class="special_comp_content_max_manage">
-							<div class="special_emergency_sub" v-for="member in specialMemberSettings.members"
-								v-bind:key="member.id">
-								<div class="special_emergency_sub_1 text-left col-2">{{ member.dutyrank }}</div>
-								<div class="special_emergency_sub_2 text-left col-2">{{ member.name }}</div>
-								<div class="special_emergency_sub_4 text-left col-3">Rang {{ member.rank }}</div>
-								<div class="special_emergency_sub_4 text-left col-3">{{ member.rankname }}</div>
-								<div class="special_emergency_sub_3 text-left col-2">{{ member.codename }}</div>
-								<div class="special_emergency_sub_5 text-left col-4"><phone-link :number="member.number" /></div>
-							</div>
+							<template v-for="member in specialMemberSettings.members">
+								<div class="special_emergency_sub" v-bind:key="member.id">
+									<div class="special_emergency_sub_1 text-left col-2">{{ member.dutyrank }}</div>
+									<div class="special_emergency_sub_2 text-left col-2">{{ member.name }}</div>
+									<div class="special_emergency_sub_4 text-left col-3">Rang {{ member.rank }}</div>
+									<div class="special_emergency_sub_4 text-left col-3">{{ member.rankname }}</div>
+									<div class="special_emergency_sub_3 text-left col-2">{{ member.codename }}</div>
+									<div class="special_emergency_sub_5 text-left col-4"><phone-link :number="member.number" /></div>
+									<button v-if="member.codenameEditable" class="special_codename_edit_btn" title="Codename bearbeiten"
+										@click="openCodename(member)">
+										<i class="fas fa-user-secret"></i> Codename
+									</button>
+								</div>
+								<div class="special_codename_editor" v-if="codenameEditId === member.id" v-bind:key="'cn' + member.id">
+									<span class="special_codename_label">{{ specialMemberSettings.codenameUnit.name }} für {{ member.name }}:</span>
+									<span class="special_codename_prefix">{{ specialMemberSettings.codenameUnit.prefix }}</span>
+									<input class="special_search_input special_codename_input" type="text" v-model="codenameInput"
+										:maxlength="specialMemberSettings.codenameUnit.maxLength" placeholder="NAME"
+										@input="sanitizeCodename"
+										@keyup.enter="saveCodename(member)">
+									<button class="special_emergency_btn_green special_codename_btn" :disabled="codenameInput === ''" @click="saveCodename(member)">Speichern</button>
+									<button v-if="member.codename" class="special_emergency_btn_red special_codename_btn" @click="removeCodename(member)">Entfernen</button>
+									<button class="special_emergency_btn_red special_codename_btn" @click="codenameEditId = null">Abbrechen</button>
+								</div>
+							</template>
 						</div>
 					</div>
 
@@ -288,6 +308,8 @@
 				editStreifenName: "",
 				editVehicleId: "",
 				einsätze: [],
+				codenameEditId: null,
+				codenameInput: "",
 				showEinsatzCreateModal: false,
 				showEinsatzEditModal: false,
 			}
@@ -434,6 +456,28 @@
 			},
 			setManageActive: function (data) {
 				this.specialMemberSettings = JSON.parse(JSON.stringify(data))
+				// Editor schließen, wenn das Mitglied nicht mehr bearbeitbar ist (z. B. nach dem Speichern neu geladen)
+				const members = (this.specialMemberSettings && this.specialMemberSettings.members) || []
+				if (!members.some((m) => m.id === this.codenameEditId && m.codenameEditable)) this.codenameEditId = null
+			},
+			// 13.12.2026: Codename eines Unit-Mitglieds der eigenen Fraktion (Server prüft Rang/Chief, Fraktion, Unit, Eindeutigkeit)
+			openCodename: function (member) {
+				if (!member.codenameEditable || !this.specialMemberSettings.codenameUnit) return
+				this.codenameEditId = member.id
+				this.codenameInput = member.codenamePart || ""
+			},
+			// nur Buchstaben, groß (wie der Server speichert); Länge begrenzt maxlength
+			sanitizeCodename: function () {
+				this.codenameInput = this.codenameInput.replace(/[^\p{L}]/gu, '').toUpperCase()
+			},
+			saveCodename: function (member) {
+				if (this.codenameInput === "") return
+				mp.trigger('laptop_special_setCodename', member.id, this.codenameInput)
+				this.codenameEditId = null
+			},
+			removeCodename: function (member) {
+				mp.trigger('laptop_special_setCodename', member.id, "")
+				this.codenameEditId = null
 			},
 			kick(member) {
 				if (this.specialMemberSettings.rank >= 10) {

@@ -278,7 +278,7 @@
                             <div class="gov_modal_buttons">
                                 <button v-if="userFractionID === 6 && (GOVERMENTManage.rank >= 12 || GOVERMENTManage.secrservchief)" @click="gtf(selectedMemberForManage)" type="button"
                                     :class="{ 'gov_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.gtf, 'gov_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.gtf }">SecSer</button>
-                                <button v-if="(userFractionID === 3 && userFracRank >= 10) && selectedMemberForManage && selectedMemberForManage.id !== GOVERMENTManage.currentCharacterId" @click="openSuspendModal(selectedMemberForManage)" type="button" class="gov_emergency_btn_suspend">Suspendieren</button>
+                                <button v-if="(userFractionID === 3 && userFracRank >= userSuspendMinRank) && selectedMemberForManage && selectedMemberForManage.id !== GOVERMENTManage.currentCharacterId" @click="openSuspendModal(selectedMemberForManage)" type="button" class="gov_emergency_btn_suspend">Suspendieren</button>
                                 <button v-if="userFractionID === 6 && GOVERMENTManage.rank >= 10" @click="uprank(selectedMemberForManage)" type="button" class="gov_emergency_btn_rangup">Rank +</button>
                                 <button v-if="userFractionID === 6 && GOVERMENTManage.rank >= 10" @click="downrank(selectedMemberForManage)" type="button" class="gov_emergency_btn_rangdown">Rank -</button>
                                 <button v-if="userFractionID === 6 && GOVERMENTManage.rank >= 10" @click="kick(selectedMemberForManage)" type="button" class="gov_emergency_btn_rangdown">Kick</button>
@@ -299,7 +299,7 @@
 
                             <div class="gov_emergency_sub" v-for="member in GOVERMENTManage.members"
                                 v-bind:key="member.id">
-                                <div class="gov_emergency_sub_1 col-4">{{ member.name }} <span v-if="member.suspend" class="gov_suspend_badge">Suspendiert bis {{ formatSuspend(member.suspend) }}</span></div>
+                                <div class="gov_emergency_sub_1 col-4">{{ member.name }} <span v-if="member.suspend" class="gov_suspend_badge" :title="suspendTitle(member)">{{ suspendBadge(member) }}</span></div>
                                 <div class="gov_emergency_sub_2 col-2">Rang {{ member.rank }}</div>
                                 <div class="gov_emergency_sub_3 col-3"><phone-link :number="member.number" /></div>
                                 <div v-if="canManage" class="gov_emergency_sub_4 col-auto">
@@ -314,10 +314,14 @@
                     <div v-if="showSuspendModal" class="gov_modal_overlay" @click.self="closeSuspendModal">
                         <div class="gov_modal_suspend">
                             <div class="gov_modal_title">Suspendierung – {{ selectedMemberForSuspend ? selectedMemberForSuspend.name : '' }}</div>
-                            <div v-if="suspendCurrentValue" class="gov_modal_current">Aktuelle Suspendierung bis: {{ formatSuspend(suspendCurrentValue) }}</div>
+                            <div v-if="suspendCurrentValue" class="gov_modal_current">Aktuelle Suspendierung: {{ suspendLabel(suspendCurrentValue) }}</div>
                             <div class="gov_modal_row">
                                 <label>Datum & Uhrzeit (bis wann suspendiert):</label>
                                 <input type="text" v-model="suspendDateTime" class="gov_modal_input" placeholder="TT.MM.JJJJ HH:mm" />
+                            </div>
+                            <div class="gov_modal_row">
+                                <label>Grund (Pflicht beim Suspendieren):</label>
+                                <input type="text" v-model="suspendReason" class="gov_modal_input" maxlength="255" placeholder="Grund der Suspendierung bzw. Aufhebung" />
                             </div>
                             <div class="gov_modal_buttons">
                                 <button type="button" class="gov_emergency_btn_green" @click="submitSuspend()">Suspendieren</button>
@@ -336,6 +340,7 @@
 </template>
 
 <script>
+    import { suspendBadge, suspendLabel, suspendTitle } from "./suspension-format.js"
     import Windows from "../../windows.js"
     import MemberRights from "./MemberRights.vue"
     import MemberServiceNumber from "./MemberServiceNumber.vue"
@@ -370,6 +375,7 @@
                 userFractionID: null, // Wird vom Backend gesetzt
                 userFracRank: 0, // Wird vom Backend gesetzt
                 userFmedic: false, // Wird vom Backend gesetzt
+                userSuspendMinRank: 10, // fib.suspendMinRank vom Server (13.12.2026)
                 GOVERMENTOverview: { duty: 0, offduty: 0, leitstelle: "", officers: [] },
                 GOVERMENTManage: { rank: 0, members: [] },
                 invitePlayerName: "",
@@ -427,7 +433,7 @@
                 editVehicleId: "",
                 showSuspendModal: false,
                 selectedMemberForSuspend: null,
-                suspendDateTime: "",
+                suspendDateTime: "", suspendReason: "",
                 suspendCurrentValue: "",
             }
         },
@@ -435,7 +441,7 @@
             /** „Verwalten“ sichtbar, wenn mindestens eine Aktion im Fenster erlaubt ist (wie bisher je Knopf) */
             canManage() {
                 const m = this.GOVERMENTManage;
-                return m.rank >= 10 || (this.userFractionID === 6 && !!m.secrservchief) || (this.userFractionID === 3 && this.userFracRank >= 10);
+                return m.rank >= 10 || (this.userFractionID === 6 && !!m.secrservchief) || (this.userFractionID === 3 && this.userFracRank >= this.userSuspendMinRank);
             },
             hasTabPermission() {
                 return (tabName) => {
@@ -455,7 +461,7 @@
                     if (this.userFractionID === 6) {
                         return true;
                     }
-                    return hasTabPermission(LAPTOP_TYPES.GOVERMENT, this.userFractionID, tabName, this.userFracRank, this.userFmedic);
+                    return hasTabPermission(LAPTOP_TYPES.GOVERMENT, this.userFractionID, tabName, this.userFracRank, this.userFmedic, this.userSuspendMinRank);
                 };
             }
         },
@@ -487,10 +493,10 @@
                     mp.trigger('laptop_GOVERMENT_streifenActive');
                 }
             },
-            setUserFractionID: function(fractionID, fracRank = 0, fmedic = false) {
+            setUserFractionID: function(fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10) {
                 this.userFractionID = fractionID;
                 this.userFracRank = fracRank || 0;
-                this.userFmedic = fmedic || false;
+                this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10;
             },
             makeActiveExtra: function (val, extra) {
                 this.choice = val
@@ -791,18 +797,22 @@
                 if (this.isBrowserMode()) return;
                 this.selectedMemberForSuspend = member;
                 this.suspendCurrentValue = member.suspend || "";
-                this.suspendDateTime = "";
+                this.suspendDateTime = ""; this.suspendReason = "";
                 this.showSuspendModal = true;
                 mp.trigger('laptop_fib_getSuspend', member.id);
             },
             closeSuspendModal: function() {
                 this.showSuspendModal = false;
                 this.selectedMemberForSuspend = null;
-                this.suspendDateTime = "";
+                this.suspendDateTime = ""; this.suspendReason = "";
                 this.suspendCurrentValue = "";
             },
+            suspendLabel: suspendLabel,
+            suspendBadge: suspendBadge,
+            suspendTitle: suspendTitle,
             formatSuspend: function(s) {
                 if (!s) return "";
+                if (String(s).indexOf("9999-") === 0) return "unbefristet"; // 13.12.2026: unbefristet (shared/suspension.ts)
                 var d = s.replace(" ", "T");
                 if (d.length >= 16) return d.slice(8, 10) + "." + d.slice(5, 7) + "." + d.slice(0, 4) + " " + d.slice(11, 16);
                 return s;
@@ -825,13 +835,15 @@
                 if (!dt) return;
                 var str = this.parseGermanDateTime(dt);
                 if (!str) return;
-                mp.trigger('laptop_fib_setSuspend', this.selectedMemberForSuspend.id, str, 6);
+                var reason = String(this.suspendReason || "").trim();
+                if (reason.length < 3) { mp.trigger("notification_send", JSON.stringify({ color: "red", header: "Fehler", text: "Bitte einen Grund angeben (mindestens 3 Zeichen).", time: 5000 })); return; }
+                mp.trigger('laptop_fib_setSuspend', this.selectedMemberForSuspend.id, str, 6, reason);
                 this.closeSuspendModal();
                 mp.trigger('laptop_GOVERMENT_manageActive');
             },
             removeSuspend: function() {
                 if (this.isBrowserMode() || !this.selectedMemberForSuspend) return;
-                mp.trigger('laptop_fib_setSuspend', this.selectedMemberForSuspend.id, "", 6);
+                mp.trigger('laptop_fib_setSuspend', this.selectedMemberForSuspend.id, "", 6, String(this.suspendReason || "").trim());
                 this.closeSuspendModal();
                 mp.trigger('laptop_GOVERMENT_manageActive');
             },
@@ -872,9 +884,9 @@
             this.govEmergency = [];
             // Event-Listener für Fraction-ID, Rank und fmedic (RageMP)
             if (typeof mp !== 'undefined' && mp.events) {
-                mp.events.add('laptop_setUserFractionID', (fractionID, fracRank = 0, fmedic = false) => {
+                mp.events.add('laptop_setUserFractionID', (fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10) => {
                     const fid = fractionID === -1 ? null : fractionID;
-                    this.setUserFractionID(fid, fracRank, fmedic);
+                    this.setUserFractionID(fid, fracRank, fmedic, suspendMinRank);
                 });
                 mp.events.add('laptop_GOVERMENT_setServiceActive', (data) => {
                     this.setServiceActive(data);

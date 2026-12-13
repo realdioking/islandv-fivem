@@ -615,15 +615,20 @@
 .fib_modal_btn_cancel:hover {
     background: rgba(120, 120, 120, 0.7);
 }
-/* Gesucht (13.12.2026): feste Spaltenhöhe bis Oberkante Taskleiste wie .akte_search_view
-   (66vh Laptop − 4vh Kopfleiste − 3vh Reiter − 4vh Taskleiste); nur die Liste scrollt */
+/* Gesucht (13.12.2026, Betreiber: Liste darf nicht aus dem Tablet ragen): Flex-Spalte mit fester Höhe bis Oberkante
+   Taskleiste wie .akte_search_view (66vh Tablet − 4vh Kopfleiste − 3vh Reiter − 4vh Taskleiste). Titel und
+   Ortungszeile sind fest (flex: none), nur .fib_wanted_list scrollt (flex: 1 + min-height: 0 – ohne min-height
+   wächst ein Flex-Kind mit seinem Inhalt und ragt heraus). overflow: hidden auf der Spalte als Sicherung. */
 .fib_wanted_view {
     display: flex;
     flex-direction: column;
+    box-sizing: border-box;
     height: calc(66vh - 4vh - 3vh - 4vh);
+    overflow: hidden;
 }
 
-.fib_wanted_view > .fib_comp_db_tile_titlebar {
+.fib_wanted_view > .fib_comp_db_tile_titlebar,
+.fib_wanted_view > .fib_wanted_locate {
     flex: none;
 }
 
@@ -632,8 +637,30 @@ body.theme-new #laptop .fib_wanted_view {
     height: calc(66vh - 5vh - 3.8vh - 4vh);
 }
 
+/* Ortung (früher eigener Reiter): freie Namenseingabe + Meldung in einer Zeile */
+.fib_wanted_locate {
+    display: flex;
+    align-items: center;
+    gap: 1vh;
+    padding: 0.8vh 1vh 0.8vh 2vh;
+}
+
+.fib_wanted_locate_input {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 1vh;
+}
+
+.fib_wanted_locate_msg {
+    flex: none;
+    margin: 0;
+    padding: 0.5vh 1vh;
+    font-size: 1.15vh;
+    white-space: nowrap;
+}
+
 .fib_wanted_list {
-    flex: 1;
+    flex: 1 1 0;
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
@@ -653,8 +680,8 @@ body.theme-new #laptop .fib_wanted_view {
     background: rgba(0, 0, 0, 0.2);
     font-size: 1.2vh;
     font-weight: bold;
-    padding: 1vh;
-    margin: 1vh 1vh 1vh 2vh;
+    padding: 0.6vh 1vh;
+    margin: 0.8vh 1vh 0.8vh 2vh;
     border-radius: 0.2vh;
     border: 0.1vh solid rgba(0, 0, 0, 0.1);
 }
@@ -693,19 +720,18 @@ body.theme-new #laptop .fib_wanted_view {
     text-overflow: ellipsis;
 }
 
-.fib_wanted_dot {
-    display: inline-block;
-    width: 0.9vh;
-    height: 0.9vh;
-    border-radius: 50%;
-    margin-right: 0.6vh;
-    vertical-align: middle;
+.fib_wanted_locate_btn {
+    flex: none;
+    border: 0;
+    border-radius: 0.3vh;
+    background: rgba(79, 109, 195, 0.7);
+    color: #fff;
+    font-size: 1.1vh;
+    font-weight: bold;
+    padding: 0.5vh 1.2vh;
+    cursor: pointer;
 }
 
-.fib_wanted_dot_on {
-    background: rgb(79, 130, 96);
-}
-
-.fib_wanted_dot_off {
-    background: rgba(255, 255, 255, 0.25);
+.fib_wanted_locate_btn:hover {
+    background: rgba(79, 109, 195, 0.95);
 }

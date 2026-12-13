@@ -340,3 +340,97 @@ describe('Aufheben, Liste, Suche, Login', () => {
     expect(texts(2)).toContain(S.MSG.reason);
   });
 });
+
+describe('E-Mails und Mitgliederlisten (Betreiberwunsch 13.12.2026)', () => {
+  const mails = () => executed.filter((e) => e.sql.startsWith('INSERT INTO `character_emails`'));
+
+  it('Suspendieren: Mail an Betroffenen und an die Leitung (online + offline), ohne Handelnden; HTML maskiert', async () => {
+    respond = (sql) =>
+      sql.startsWith('SELECT `id`, `firstname`, `lastname` FROM `characters` WHERE `fractionID` = ? AND `fracRank` >= ?')
+        ? [
+            { id: 500, firstname: 'Chief', lastname: 'Test' }, // online (copLead)
+            { id: 901, firstname: 'Off', lastname: 'Chief' }, // offline Leitung
+            { id: 400, firstname: 'Cop', lastname: 'Test' }, // Ziel selbst – keine Leitungs-Mail
+          ]
+        : [];
+    await call('laptop_fib_suspension_set', 2, 400, 'Amtsmissbrauch <b>x</b>', 0);
+    const m = mails();
+    expect(m.map((e) => e.params[0]).sort()).toEqual([400, 500, 901]);
+    const own = m.find((e) => e.params[0] === 400)!;
+    expect(own.params[1]).toBe('Federal Investigation Bureau');
+    expect(own.params[2]).toBe('Suspendierung vom Dienst');
+    const body = String(own.params[3]);
+    expect(body).toContain('unbefristet (bis zur Aufhebung)');
+    expect(body).toContain('Amtsmissbrauch &lt;b&gt;x&lt;/b&gt;');
+    expect(body).toContain('<strong>Suspendiert durch:</strong> Lead Test');
+    expect(body).toMatch(/<strong>Zeitpunkt:<\/strong> \d{2}\.\d{2}\.\d{4} \d{2}:\d{2} Uhr/);
+    const lead500 = m.find((e) => e.params[0] === 500)!;
+    expect(lead500.params[2]).toBe('Suspendierung: Cop Test');
+    expect(String(lead500.params[3])).toContain('Cop Test (SAPD)');
+    expect(texts(4)).toContain('Du hast eine neue Mail erhalten!');
+  });
+
+  it('Aufheben: Mail mit bisherigem Ende und Aussteller; /unsuspend-Weg als Team', async () => {
+    cop.suspend = new Date(2099, 0, 2, 3, 4);
+    await call('laptop_fib_suspension_lift', 2, 400, 'Ermittlung eingestellt');
+    const own = mails().find((e) => e.params[0] === 400)!;
+    expect(own.params[2]).toBe('Aufhebung Ihrer Suspendierung');
+    expect(String(own.params[3])).toContain('bis 02.01.2099 03:04 Uhr');
+    expect(String(own.params[3])).toContain('<strong>Aufgehoben durch:</strong> Lead Test');
+    executed.length = 0;
+    const t = (await S.loadSuspensionTarget(400))!;
+    await S.liftSuspension(t, '', { characterId: 1, accountId: 1, name: 'AdminAcc' }, 'admin');
+    expect(mails()[0]!.params[1]).toBe('IslandV-Verwaltung');
+    expect(String(mails()[0]!.params[3])).toContain('Team (AdminAcc)');
+  });
+
+  it('Mitgliederliste: „suspendiert von“ und Grund nur für Leitung bzw. FIB ab Mindestrang', async () => {
+    const rows = [{ id: 400, suspend_by_name: 'Lead Test', suspend_reason: 'Amtsmissbrauch' }];
+    const list = () => [{ id: 400, suspend: '9999-12-31 23:59' }, { id: 401, suspend: null }] as Record<string, unknown>[] as { id: unknown; suspend: unknown }[];
+    const a = list();
+    S.addSuspensionDetails(cop, 2, a, rows); // SAPD Rang 5: nichts
+    expect(a[0]).toEqual({ id: 400, suspend: '9999-12-31 23:59' });
+    const b = list();
+    S.addSuspensionDetails(copLead, 2, b, rows); // SAPD-Leitung
+    expect(b[0]).toMatchObject({ suspendBy: 'Lead Test', suspendReason: 'Amtsmissbrauch' });
+    expect(b[1]).toEqual({ id: 401, suspend: null });
+    const c = list();
+    S.addSuspensionDetails(lead, 2, c, rows); // FIB Rang 10
+    expect(c[0]).toMatchObject({ suspendBy: 'Lead Test' });
+    expect(S.canSeeSuspensionDetails(agent, 2)).toBe(false);
+    expect(S.canSeeSuspensionDetails(copLead, 1)).toBe(false); // andere Fraktion
+  });
+
+  it('LSPD-Verwaltung liefert die Felder an die Leitung (Ende-zu-Ende)', async () => {
+    cop.suspend = SH.unlimitedSuspensionDate();
+    respond = (sql) =>
+      sql.includes('`suspend_reason`, `suspend_by_name`, `suspend`') && sql.includes('WHERE `fractionID` = ?')
+        ? [{ id: 400, account_id: 40, firstname: 'Cop', lastname: 'Test', fracRank: 5, phoneNumber: 1, gtf: 0, fmedic: 0, suspend: '9999-12-31 23:59:59', suspend_reason: 'Amtsmissbrauch', suspend_by_name: 'Lead Test' }]
+        : [];
+    await call('laptop_lspd_manageActive', 5);
+    const e = to(5, 'laptop_lspd_setManageActive').at(-1)!;
+    const d = JSON.parse(String(e.args[0])) as { members: Record<string, unknown>[] };
+    expect(d.members.find((m) => m.id === 400)).toMatchObject({ suspend: '9999-12-31 23:59', suspendBy: 'Lead Test', suspendReason: 'Amtsmissbrauch' });
+  });
+});
+
+describe('UI-Hilfen (13.12.2026)', () => {
+  it('suspension-format.js: unbefristet, Abzeichen mit Aussteller, Tooltip', async () => {
+    // @ts-expect-error – reine JS-Datei der Oberfläche ohne Typdeklaration
+    const F = await import('../ui/src/components/window/laptopApps/suspension-format.js');
+    expect(F.formatSuspendDate('9999-12-31 23:59')).toBe('unbefristet');
+    expect(F.suspendLabel('2099-01-02 03:04')).toBe('bis 02.01.2099 03:04');
+    expect(F.suspendBadge({ suspend: '9999-12-31 23:59', suspendBy: 'Lead Test' })).toBe('Suspendiert unbefristet · von Lead Test');
+    expect(F.suspendBadge({ suspend: '2099-01-02 03:04' })).toBe('Suspendiert bis 02.01.2099 03:04');
+    expect(F.suspendTitle({ suspend: '2099-01-02 03:04', suspendBy: 'A B', suspendReason: 'Grund' })).toBe('Suspendiert bis 02.01.2099 03:04\nvon: A B\nGrund: Grund');
+  });
+
+  it('laptop-permissions.js: fremder Verwalten-Tab für das FIB nach fib.suspendMinRank', async () => {
+    // @ts-expect-error – reine JS-Datei der Oberfläche ohne Typdeklaration
+    const P = await import('../src/shared/laptop-permissions.js');
+    expect(P.hasTabPermission('lspd', 3, 'manageActive', 10)).toBe(true);
+    expect(P.hasTabPermission('lspd', 3, 'manageActive', 9)).toBe(false);
+    expect(P.hasTabPermission('lspd', 3, 'manageActive', 9, false, 9)).toBe(true);
+    expect(P.hasTabPermission('lspd', 3, 'manageActive', 10, false, 11)).toBe(false);
+  });
+});

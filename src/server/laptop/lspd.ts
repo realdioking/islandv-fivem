@@ -1,3 +1,4 @@
+import { addSuspensionDetails, isSuspendRank, SUSPEND_DETAIL_COLUMNS } from '../fraction/suspension';
 import { stateCrossView } from './state-cross';
 import { characterOf, characters, type Character } from '../character/character';
 import { db, type Row } from '../core/db';
@@ -314,7 +315,7 @@ export async function manageData(c: Character, fractionId: number, withCivilduty
     );
   }
   const rows = await db().query(
-    `SELECT \`id\`, \`account_id\`, \`firstname\`, \`lastname\`, \`fracRank\`, \`phoneNumber\`, \`gtf\`, \`fmedic\`, \`suspend\`${withCivilduty ? ', `civilduty`' : ''} FROM \`characters\` WHERE \`fractionID\` = ?`,
+    `SELECT \`id\`, \`account_id\`, \`firstname\`, \`lastname\`, \`fracRank\`, \`phoneNumber\`, \`gtf\`, \`fmedic\`, ${SUSPEND_DETAIL_COLUMNS}\`suspend\`${withCivilduty ? ', `civilduty`' : ''} FROM \`characters\` WHERE \`fractionID\` = ?`,
     [fractionId],
   );
   for (const r of rows) {
@@ -336,6 +337,8 @@ export async function manageData(c: Character, fractionId: number, withCivilduty
       }),
     );
   }
+  // 13.12.2026: „suspendiert von X“ und Grund – nur für Leitung/FIB (fraction/suspension.ts)
+  addSuspensionDetails(c, fractionId, members, rows);
   members = members.sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name, 'de'));
   return {
     rank: c.fracRank,
@@ -581,7 +584,7 @@ export const LSPD_CONFIG: StateFractionConfig = {
 
 /** laptop_lspd_manageActive: LSPD oder FIB-Leitung (Suspendierung durch das FIB) */
 export async function sendLspdManage(p: IvPlayer, c: Character): Promise<void> {
-  const isFibManage = c.fractionId === FIB && c.fracRank >= LEAD_RANK;
+  const isFibManage = isSuspendRank(c); // 13.12.2026: Mindestrang fib.suspendMinRank
   if (c.fractionId !== LSPD && !isFibManage) return;
   const data = await manageData(c, LSPD, false);
   // Bestand: swatchief des Betrachters, hrtchief immer false

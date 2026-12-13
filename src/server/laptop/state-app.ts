@@ -1,3 +1,4 @@
+import { addSuspensionDetails, isSuspendRank, SUSPEND_DETAIL_COLUMNS } from '../fraction/suspension';
 import { inviteLevelError, kickSperre } from '../fraction/recruit';
 import { stateCrossView } from './state-cross';
 import { characterOf, characters, type Character } from '../character/character';
@@ -20,7 +21,6 @@ import { offlineMember, onlineMember, prisonList } from './lspd';
 import { changeMemberRank, notMember } from './staff';
 import * as rundmeldung from './rundmeldung';
 import { dbNum as n, dbBool as bool } from '../core/db-values';
-import { Fraction } from '../../shared/fractions';
 
 /**
  * PLY-11 Laptop – gemeinsame Logik der Staatsfraktions-Apps GOV/DOJ (LaptopDojEvent.cs, Präfix "GOVERMENT",
@@ -174,7 +174,7 @@ export function createStateApp(cfg: StateAppConfig) {
       const suspend = o.suspend && o.suspend.getTime() > now ? formatSuspend(o.suspend) : null;
       list.push(entry({ id: o.characterId, name: fullName(o), accountID: o.accountId, number: o.phoneNumber, rank: o.fracRank, gtf: o.gtf, fmedic: o.fmedic, online: true, suspend }));
     }
-    const rows = await db().query('SELECT `id`, `account_id`, `firstname`, `lastname`, `fracRank`, `phoneNumber`, `gtf`, `fmedic`, `suspend` FROM `characters` WHERE `fractionID` = ?', [F]);
+    const rows = await db().query(`SELECT \`id\`, \`account_id\`, \`firstname\`, \`lastname\`, \`fracRank\`, \`phoneNumber\`, \`gtf\`, \`fmedic\`, ${SUSPEND_DETAIL_COLUMNS}\`suspend\` FROM \`characters\` WHERE \`fractionID\` = ?`, [F]);
     for (const r of rows) {
       const id = n(r.id);
       if (list.some((m) => m.id === id)) continue;
@@ -182,6 +182,7 @@ export function createStateApp(cfg: StateAppConfig) {
       const suspend = sd && sd.getTime() > now ? formatSuspend(sd) : null;
       list.push(entry({ id, name: `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`, accountID: n(r.account_id), number: n(r.phoneNumber), rank: n(r.fracRank), gtf: bool(r.gtf), fmedic: bool(r.fmedic), online: false, suspend }));
     }
+    addSuspensionDetails(c, F, list as { id: unknown; suspend: unknown }[], rows); // 13.12.2026: „suspendiert von X“ und Grund – nur für Leitung/FIB
     list = list.sort((a, b) => Number(b.rank) - Number(a.rank) || String(a.name).localeCompare(String(b.name), 'de'));
     return {
       rank: c.fracRank,
@@ -194,7 +195,7 @@ export function createStateApp(cfg: StateAppConfig) {
     };
   }
   async function manageActive(p: IvPlayer, c: Character): Promise<void> {
-    const allowed = c.fractionId === F || (c.fractionId === Fraction.FIB && c.fracRank >= LEAD_RANK);
+    const allowed = c.fractionId === F || isSuspendRank(c); // FIB ab fib.suspendMinRank (13.12.2026)
     if (!allowed) return;
     p.triggerEvent(ev('setManageActive'), JSON.stringify(await manageData(c)));
   }

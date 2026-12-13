@@ -38,9 +38,7 @@
                         <button v-if="hasTabPermission('fibMostWanted')" @click="makeActive('fibMostWanted')" class="lap_laptop_btn_null_nav fib_comp_nav_item flex-fill">
                             <i class="fas fa-map-marker-alt fib_comp_nav_item_i"></i> Gesucht
                         </button>
-                        <button v-if="hasTabPermission('fiblocateActive')" @click="makeActive('fiblocateActive')" class="lap_laptop_btn_null_nav fib_comp_nav_item flex-fill">
-                            <i class="fas fa-map-marker-alt fib_comp_nav_item_i"></i> Ortung
-                        </button>
+                        <!-- Reiter „Ortung“ entfernt (Betreiberwunsch 13.12.2026): Orten jetzt im Reiter „Gesucht“ -->
                         <button v-if="hasTabPermission('warrantsActive')" @click="makeActive('warrantsActive')" class="lap_laptop_btn_null_nav fib_comp_nav_item flex-fill">
                             <i class="fas fa-gavel fib_comp_nav_item_i"></i> Haftbefehle
                         </button>
@@ -273,32 +271,22 @@
 
                     <!------------------------------------ FIB Notrufe Anfang ------------------------------------>
 
-                    <div id="info" v-if="hasTabPermission('fiblocateActive')" v-show="isActiveTab('fiblocateActive')">
-                        <div class="fib_comp_db_tile_titlebar">Person orten</div>
-                        <div class="fib_search">
-                            <input class="fib_search_input" type="chat" name="lspdsearch" v-on:keyup.enter="locatePlayer()"  v-model="locatePlayerName">
-                        </div>
-
-                        <div class="fib_comp_content_max_manage">
-
-                            <div v-if="locateReason == 1" class="fib_search_success">Person erfolgreich geortet!</div>
-                            <div v-if="locateReason == 2" class="fib_search_warning">Verbindung konnte nicht hergestellt werden!</div>
-                            <div v-if="locateReason == 3" class="fib_search_warning">Ortung derzeit nicht möglich!</div>
-                            <div v-if="locateReason == 4" class="fib_search_warning">Weitere Ortung noch nicht möglich!</div>
-                            <div v-if="locateReason == 5" class="fib_search_warning">Person im Funkloch!</div>
-
-                        </div>
-                    </div>
-
-                    <!------------------------------------ FIB Notrufe Ende -------------------------------------->
-
-
-                    <!----------------------------------------- FIB Manage Anfang ------------------------------------->
-
-                    <!-- Gesucht (13.12.2026, server/laptop/wanted.ts): offene HE, offene Bußgelder ab Grenze, aktive Haftbefehle;
-                         auch offline. Liste scrollt bis Oberkante Taskleiste (wie AKTE.vue/laptop_akte.css), Klick öffnet die Akte -->
+                    <!-- Gesucht (13.12.2026, server/laptop/wanted.ts): nur Online-Spieler mit offenen HE, offenen Bußgeldern ab Grenze
+                         oder aktivem Haftbefehl. Der frühere Reiter „Ortung“ ist hier aufgegangen: freie Namenseingabe oben (wie bisher),
+                         Knopf „Orten“ je Zeile. Flex-Spalte mit fester Höhe bis Oberkante Taskleiste (wie AKTE.vue/laptop_akte.css);
+                         Titel und Ortungszeile fest, nur die Liste scrollt. Klick auf eine Zeile öffnet die Akte. -->
                     <div id="info" class="fib_wanted_view" v-if="hasTabPermission('fibMostWanted')" v-show="isActiveTab('fibMostWanted')">
                         <div class="fib_comp_db_tile_titlebar">Gesuchte Personen ({{ wanted.length }})</div>
+
+                        <div class="fib_wanted_locate">
+                            <input class="fib_search_input fib_wanted_locate_input" type="chat" name="fiblocate" placeholder="Person orten: Vor- und Nachname, Enter"
+                                v-on:keyup.enter="locatePlayer()" v-model="locatePlayerName">
+                            <div v-if="locateReason == 1" class="fib_wanted_locate_msg fib_search_success">Person erfolgreich geortet!</div>
+                            <div v-if="locateReason == 2" class="fib_wanted_locate_msg fib_search_warning">Verbindung konnte nicht hergestellt werden!</div>
+                            <div v-if="locateReason == 3" class="fib_wanted_locate_msg fib_search_warning">Ortung derzeit nicht möglich!</div>
+                            <div v-if="locateReason == 4" class="fib_wanted_locate_msg fib_search_warning">Weitere Ortung noch nicht möglich!</div>
+                            <div v-if="locateReason == 5" class="fib_wanted_locate_msg fib_search_warning">Person im Funkloch!</div>
+                        </div>
 
                         <div class="fib_wanted_list">
                             <div class="fib_wanted_empty" v-if="wanted.length === 0">Derzeit wird niemand gesucht.</div>
@@ -306,14 +294,13 @@
                                 :class="{ fib_wanted_row_link: hasTabPermission('detailActive') }"
                                 :title="hasTabPermission('detailActive') ? 'Akte öffnen' : ''"
                                 @click="openWantedAkte(member)">
-                                <div class="fib_wanted_name">
-                                    <span class="fib_wanted_dot" :class="member.online ? 'fib_wanted_dot_on' : 'fib_wanted_dot_off'"
-                                        :title="member.online ? 'Online' : 'Offline'"></span>
-                                    {{ member.name }}
-                                </div>
+                                <div class="fib_wanted_name">{{ member.name }}</div>
                                 <div class="fib_wanted_cell">Hafteinheiten {{ member.time }}</div>
                                 <div class="fib_wanted_cell">Bußgelder {{ $money(member.money) }} $</div>
                                 <div class="fib_wanted_reason">{{ wantedReason(member) }}</div>
+                                <button class="fib_wanted_locate_btn" type="button" title="Diese Person orten" @click.stop="locateCharacter(member)">
+                                    <i class="fas fa-map-marker-alt"></i> Orten
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -335,7 +322,7 @@
 
                             <div class="fib_emergency_sub" v-for="member in fibManage.members"
 								v-bind:key="member.id">
-								<div class="fib_emergency_sub_1 text-left col-5">{{ member.name }} <span v-if="member.suspend" class="fib_suspend_badge">Suspendiert {{ suspendLabel(member.suspend) }}</span></div>
+								<div class="fib_emergency_sub_1 text-left col-5">{{ member.name }} <span v-if="member.suspend" class="fib_suspend_badge" :title="suspendTitle(member)">{{ suspendBadge(member) }}</span></div>
 								<div class="fib_emergency_sub_2 text-left col-2">Rang {{ member.rank }}</div>
 								<div class="fib_emergency_sub_3 text-left col-3"><phone-link :number="member.number" /></div>
 								<div v-if="fibManage.rank >= 10" class="fib_emergency_sub_4 col-auto">
@@ -361,7 +348,7 @@
                                     :class="{ 'fib_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.civilduty, 'fib_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.civilduty }">Zivildienst</button>
                                 <button v-if="fibManage.rank >= 11" @click="fmedic(selectedMemberForManage)" type="button"
                                     :class="{ 'fib_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.fmedic, 'fib_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.fmedic }">FMEDIC</button>
-                                <button v-if="fibManage.rank >= 10 && selectedMemberForManage && selectedMemberForManage.id !== fibManage.currentCharacterId && selectedMemberForManage.rank < fibManage.rank" @click="openSuspendModal(selectedMemberForManage)" type="button" class="fib_emergency_btn_suspend">Suspendieren</button>
+                                <button v-if="fibManage.rank >= userSuspendMinRank && selectedMemberForManage && selectedMemberForManage.id !== fibManage.currentCharacterId && selectedMemberForManage.rank < fibManage.rank" @click="openSuspendModal(selectedMemberForManage)" type="button" class="fib_emergency_btn_suspend">Suspendieren</button>
                                 <button v-if="fibManage.rank >= 10" @click="uprank(selectedMemberForManage)" type="button" class="fib_emergency_btn_rangup">Rank +</button>
                                 <button v-if="fibManage.rank >= 10" @click="downrank(selectedMemberForManage)" type="button" class="fib_emergency_btn_rangdown">Rank -</button>
                                 <button v-if="fibManage.rank >= 10" @click="kick(selectedMemberForManage)" type="button" class="fib_emergency_btn_rangdown">Kick</button>
@@ -408,6 +395,7 @@
     import MemberRights from "./MemberRights.vue"
     import MemberServiceNumber from "./MemberServiceNumber.vue"
     import FibSuspensions from "./FibSuspensions.vue"
+    import { suspendBadge, suspendTitle } from "./suspension-format.js"
     import AKTE from "./AKTE.vue"
     import KENNZEICHEN from "./KENNZEICHEN.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
@@ -439,6 +427,7 @@
                 userFractionID: null, // Wird vom Backend gesetzt
                 userFracRank: 0, // Wird vom Backend gesetzt
                 userFmedic: false, // Wird vom Backend gesetzt
+                userSuspendMinRank: 10, // fib.suspendMinRank vom Server (13.12.2026)
 				fibOverview: {
                     duty: 0,
                     offduty: 0,
@@ -533,7 +522,7 @@
                     if (this.userFractionID === 3) {
                         return true;
                     }
-                    return hasTabPermission(LAPTOP_TYPES.FIB, this.userFractionID, tabName, this.userFracRank, this.userFmedic);
+                    return hasTabPermission(LAPTOP_TYPES.FIB, this.userFractionID, tabName, this.userFracRank, this.userFmedic, this.userSuspendMinRank);
                 };
             }
         },
@@ -551,6 +540,7 @@
             makeActive: function(val) {
                 if (!this.hasTabPermission(val)) return;
                 this.choice = val;
+                if (val === 'fibMostWanted') this.locateReason = 0; // alte Ortungsmeldung nicht stehen lassen
                 if (this.isBrowserMode()) {
                     if (val === 'searchActive' && this.$refs.akteComponent) {
                         this.$refs.akteComponent.setSearchActive([this.testCharacterSearch]);
@@ -567,10 +557,10 @@
                 }
             },
             // Client ruft setUserFractionID(fid, rank, fmedic) – Rang wird für die Fremd-Einsicht gebraucht (laptop-permissions.js)
-            setUserFractionID: function(fractionID, fracRank = 0, fmedic = false) {
+            setUserFractionID: function(fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10) {
                 this.userFractionID = fractionID;
                 this.userFracRank = fracRank || 0;
-                this.userFmedic = fmedic || false;
+                this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10;
             },  
             makeActiveExtra: function(val, extra) {
                 this.choice = val;
@@ -634,7 +624,14 @@
                 this.makeActiveExtraChar('detailActive', member.id)
             },
             locatePlayer: function(){
+                this.locateReason = 0
                 mp.trigger("laptop_fib_locatePlayer", this.locatePlayerName)
+            },
+            // Knopf „Orten“ in der Gesucht-Liste (13.12.2026): Ziel per Charakter-ID, Prüfungen serverseitig wie bei locatePlayer
+            locateCharacter: function(member){
+                this.locateReason = 0
+                if (this.isBrowserMode()) return
+                mp.trigger("laptop_fib_locateCharacter", member.id)
             },
             setManageActive: function(data){
                 this.fibManage = JSON.parse(JSON.stringify(data))
@@ -877,6 +874,8 @@
                 this.suspendReason = "";
                 this.suspendCurrentValue = "";
             },
+            suspendBadge: suspendBadge,
+            suspendTitle: suspendTitle,
             suspendLabel: function(s) {
                 var f = this.formatSuspend(s);
                 return f === "unbefristet" ? f : "bis " + f;
@@ -964,11 +963,11 @@
             this.fibEmergency = [];
             // Event-Listener für Fraction-ID, Rank und fmedic (RageMP)
             if (typeof mp !== 'undefined' && mp.events) {
-                mp.events.add('laptop_setUserFractionID', (fractionID, fracRank = 0, fmedic = false) => {
+                mp.events.add('laptop_setUserFractionID', (fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10) => {
                     const fid = fractionID === -1 ? null : fractionID;
                     this.userFractionID = fid;
                     this.userFracRank = fracRank || 0;
-                    this.userFmedic = fmedic || false;
+                    this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10;
                     if (!this.hasTabPermission(this.choice)) {
                         this.choice = 'fibhomeActive';
                     }

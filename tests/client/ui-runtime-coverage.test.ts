@@ -63,7 +63,7 @@ const DEAD_IN_ORIGINAL = new Map<string, string>([
   // Zusammengesetzte Reiter-Auslöser ("laptop_fib_" + val) werden jetzt einzeln geprüft statt pauschal
   ...[
     'laptop_army_searchActive', 'laptop_army_vehicleActive', 'laptop_army_notification',
-    'laptop_fib_searchActive', 'laptop_fib_vehicleActive', 'laptop_fib_notification', 'laptop_fib_fiblocateActive',
+    'laptop_fib_searchActive', 'laptop_fib_vehicleActive', 'laptop_fib_notification', // 13.12.2026: laptop_fib_fiblocateActive entfällt (Reiter „Ortung“ → „Gesucht“)
     'laptop_GOVERMENT_searchActive', 'laptop_GOVERMENT_vehicleActive', 'laptop_GOVERMENT_notification',
     'laptop_lspd_vehicleActive', 'laptop_lspd_notification',
     'laptop_lsmc_ehkActive', 'laptop_lsmc_notification',
