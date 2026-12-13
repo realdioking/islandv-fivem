@@ -135,6 +135,15 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-034 · Visum-Stufen für Fraktionen, Balancing V5–V8, Diebstahl-Notruf (13.12.2026)
+
+Betreiberentscheidungen vom 13.12.2026:
+- **Visum (Charakter-Level):** Einladung in jede Fraktion als Rekrut (Rang 0) ab Visum 3. Rang ≥ 1 in Staatsfraktionen (IDs 1–10, inkl. NEWS) ab Visum 4, in Bad-Fraktionen (ID ≥ 11, `isBadFraction`) ab Visum 5. Geprüft beim Annehmen der Einladung und bei jeder Beförderung (online und offline); Herabstufen ungeprüft, Admins (/sf) dürfen mit Hinweis übersteuern. Werte als Einstellungen `fraction.recruitMinLevel/stateMinLevel/badMinLevel`.
+- **Rang 0:** Ausrüstung wie Rang 1, Akte löschen erst ab Rang 1, Lohn = Rang-1-Lohn × `fraction.recruitPayFactor` (0,9).
+- **Balancing V5–V8** (BALANCING.md): max. 2 Verarbeiter je Charakter, Gold 3/99 × 1 (Rucksack 1/249), Camper kocht nur mit Mitglied/Besitzer online und max. 1 je Gang/Zivilist (Heat 1,5; mit Luftfilter 0,6), Heat-Aufschlag nur Kokain/Joint/Goldbarren.
+- **Busfahrer:** Personenbeförderungsschein (Spalte `transport`) statt LKW-Lizenz. **Jumppoint 22** „Rettungsbunker Fort“ → Army (V045).
+- **Diebstahl:** Aufbrechdauer linear nach Fahrzeugpreis (Ober-/Untergrenzen einstellbar). Ab Beginn: Wegpunkt an Eigentümer und Schlüsselinhaber; Notruf über die vorhandene LSPD-Leitstelle (`addLspdCall`, Route-Button im Laptop), Titel „Modell (Kennzeichen)“, ein Notruf je Fahrzeug. Gestohlen verwahrte Fahrzeuge holt der Eigentümer gebührenfrei ab; die Abschleppfirma erhält dann keinen Anteil (kein Geld aus dem Nichts). Markierung dauerhaft in `character_vehicles.stolenImpoundOwner` (V046).
+
 ## ADR-033 · Gang-Gebiete, Mietwagen, Fahrzeugdiebstahl, Rekrut-Sperre (12.12.2026)
 - Gebiete = vorhandene Gangwar-Orte (7), Besitz = letzter Sieger eines Schutzgeld-Kampfs dort; Startverteilung per `/gebiet setzen`. Für alle sichtbar (Laden-Blips sind es bereits). Einkommen in die Fraktionskasse nur mit ≥ 2 Mitgliedern online, Heat-Abschlag bis −50 %.
 - Mietwagen (Betreiber: NPC + Business): zwei Schalter am LSIA (Ankunftsort neuer Charaktere), Mieten nicht persistent, Firmenflotte in `business_rental_fleet`.

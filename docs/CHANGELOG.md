@@ -3,6 +3,14 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 13.12.2026 – Entscheidungen: Visum, Balancing, Diebstahl
+
+- **Fraktionen:** Einladung als Rekrut ab Visum 3; Rang 1 und höher erst ab Visum 4 (Staat) bzw. 5 (Gangs/Darknet). Rekruten verdienen 90 % des Rang-1-Lohns.
+- **Wirtschaft:** höchstens 2 Verarbeiter gleichzeitig; weniger Gold aus der Mine; Camper kocht nur, wenn jemand aus der Gang (bzw. der Besitzer) online ist, und nur einer je Gang; Heat-Aufschlag beim Händler nur noch für Drogen und Gold.
+- **Jobs:** Busfahrer brauchen den Personenbeförderungsschein.
+- **Army:** Rettungsbunker-Zugang am Fort gehört jetzt der Army.
+- **Diebstahl:** Teure Autos brauchen länger zum Aufbrechen. Eigentümer und Schlüsselbesitzer bekommen sofort eine Meldung mit Wegpunkt, die Polizei einen Notruf (Modell + Kennzeichen) mit Route. Gestohlene Autos holt der Eigentümer kostenlos aus der Verwahrstelle.
+
 ## 13.12.2026 – Fehlerrunde über alle Systeme
 
 - **Sicherheit/Dupes:** Dienstwaffen bleiben bei Suspendierung, GTF-Entzug und Kündigung nicht mehr im Zivilsatz; Munition vermehrt sich nicht mehr beim Waffen-Neuladen; Rucksack mit Inhalt lässt sich nicht mehr übergeben; Tattoo nicht mehr doppelt kaufbar; Marktplatz-Limit nicht mehr durch schnelles Klicken umgehbar.

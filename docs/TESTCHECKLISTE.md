@@ -388,6 +388,17 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Routenjob: normale Tour bezahlt; Teleport zum Ziel → ohne Lohn
 - [ ] Gangwar an Ort einer dritten Gang → Gebiet bleibt beim Besitzer
 
+## 15. Entscheidungen 13.12.2026
+
+- [ ] Serverstart: V045 (Jumppoint 22 → Army) und V046 ohne FEHLER
+- [ ] Visum 3: Einladung annehmen → Rang 0; Beförderung auf Rang 1 mit Visum 3 abgelehnt (Staat ab 4, Gang ab 5)
+- [ ] Payday als Rekrut: 90 % des Rang-1-Lohns
+- [ ] Dritten Verarbeiter befüllen → Meldung „höchstens 2“; Gold seltener
+- [ ] Camper: Besitzer/Gang offline → kocht nicht; zwei Camper einer Gang → nur einer kocht
+- [ ] Busfahrer ohne Personenbeförderungsschein → abgelehnt
+- [ ] Diebstahl Spielerfahrzeug: Eigentümer + Schlüsselinhaber bekommen Wegpunkt, LSPD-Laptop Notruf „Modell (Kennzeichen)“ mit Route; teures Auto dauert länger
+- [ ] Gestohlenes Auto in der Verwahrstelle: „kostenlos abholen“, auch nach Serverneustart
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt
