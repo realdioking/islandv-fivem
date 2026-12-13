@@ -871,6 +871,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...DATA_FIX_MIGRATIONS,
   // V044: Gang-Gebiete, Tutorial, Support-Tickets, Marktplatz
   ...FEATURE_MIGRATIONS,
-  // V045: Jumppoint 22 Rettungsbunker Fort → Army
+  // V045: Jumppoint 22 Rettungsbunker Fort → Army; V046: Diebstahl-Markierung Verwahrstelle
   ...JUMPPOINT_MIGRATIONS,
 ];

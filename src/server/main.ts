@@ -33,7 +33,7 @@ import { loadVehicles, registerVehicles } from './vehicles';
 import { loadDealers } from './vehicles/dealer';
 import { loadTuning } from './vehicles/tuning';
 import { loadSpeedCameras } from './vehicles/speedcam';
-import { loadGarages } from './vehicles/garage';
+import { loadGarages, loadStolenImpounds } from './vehicles/garage';
 import { loadHouses, registerHouses } from './housing/houses';
 import { loadStorages, registerStorages } from './housing/storage';
 import { registerBroker } from './housing/broker';
@@ -294,6 +294,8 @@ async function start(): Promise<void> {
   await loadShops(db);
   await loadVehicles(db);
   await loadGarages(db);
+  const stolenImpounds = await loadStolenImpounds(db); // 13.12.2026: gestohlen verwahrte Fahrzeuge (Gebühr entfällt)
+  if (stolenImpounds > 0) log.info(`Verwahrstelle: ${stolenImpounds} gestohlene Fahrzeuge ohne Gebühr`);
   await loadDealers(db);
   await loadTuning(db);
   await loadSpeedCameras(db);

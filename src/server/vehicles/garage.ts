@@ -490,8 +490,14 @@ async function impoundLocked(v: IvVehicle, stolen = false): Promise<boolean> {
     v.sender = false;
     await db().execute('UPDATE `character_vehicles` SET `sender` = 0 WHERE `id` = ?', [v.id]);
   }
+  const stolenOwner = wasStolen && v.ownerCharacterId !== 0 ? v.ownerCharacterId : null;
   await db().execute('UPDATE `character_vehicles` SET `inGarage` = 1, `towed` = 1 WHERE `id` = ?', [v.id]);
-  if (wasStolen && v.ownerCharacterId !== 0) stolenImpound.set(v.id, v.ownerCharacterId);
+  // 13.12.2026: Markierung dauerhaft (V046), damit sie einen Neustart übersteht; Fehler (Spalte fehlt) nur protokollieren
+  await db()
+    .execute('UPDATE `character_vehicles` SET `stolenImpoundOwner` = ? WHERE `id` = ?', [stolenOwner, v.id])
+    .catch((e) => log.error(`Verwahrstelle ${v.id}: Diebstahl-Markierung nicht gespeichert`, e));
+  if (stolenOwner !== null) stolenImpound.set(v.id, stolenOwner);
+  else stolenImpound.delete(v.id);
   return true;
 }
 
@@ -512,9 +518,9 @@ export async function impoundVehicle(v: IvVehicle, stolen = false): Promise<bool
 /* ---------- Verwahrstelle ---------- */
 /**
  * 13.12.2026 (Betreiberwunsch): Fahrzeuge, die wegen/nach einem Diebstahl in die Verwahrstelle kamen – der Eigentümer
- * holt sie ohne die übliche Gebühr ab. Fahrzeug-ID → Eigentümer zum Zeitpunkt der Verwahrung. Nur im Speicher, weil
- * `character_vehicles` dafür keine Spalte hat (keine DB-Schemaänderung): nach einem Serverneustart gilt wieder die
- * normale Gebühr. Die Markierung endet mit der Abholung.
+ * holt sie ohne die übliche Gebühr ab. Fahrzeug-ID → Eigentümer zum Zeitpunkt der Verwahrung. Gespeichert in
+ * `character_vehicles.stolenImpoundOwner` (V046) und beim Start geladen (loadStolenImpounds). Die Markierung endet mit
+ * der Abholung.
  */
 const stolenImpound = new Map<number, number>();
 /** Diebstahlszustand – vehicles/theft.ts meldet sich an (kein Import von dort, sonst Ringabhängigkeit theft ↔ garage) */
@@ -523,6 +529,17 @@ export function setStolenCheck(fn: (v: IvVehicle) => boolean): void {
   stolenCheck = fn;
 }
 /** Holt dieser Charakter dieses Fahrzeug gebührenfrei ab? (Eigentümer eines gestohlen verwahrten Fahrzeugs) */
+/** Start: gestohlen verwahrte Fahrzeuge aus der DB (V046); fehlt die Spalte noch, bleibt die Liste leer */
+export async function loadStolenImpounds(q: Queryable): Promise<number> {
+  stolenImpound.clear();
+  try {
+    const rows = await q.query('SELECT `id`, `stolenImpoundOwner` FROM `character_vehicles` WHERE `towed` = 1 AND `stolenImpoundOwner` IS NOT NULL');
+    for (const row of rows) stolenImpound.set(Number(row.id), Number(row.stolenImpoundOwner));
+  } catch (e) {
+    log.error('Diebstahl-Markierungen der Verwahrstelle nicht geladen (Spalte stolenImpoundOwner vorhanden?)', e);
+  }
+  return stolenImpound.size;
+}
 export const towFeeWaived = (c: Character, vehId: number): boolean => stolenImpound.get(vehId) === c.characterId;
 const towFeeFor = (c: Character, vehId: number): number => (towFeeWaived(c, vehId) ? 0 : TOW_PRICE);
 
@@ -585,6 +602,9 @@ async function freeTowedLocked(p: IvPlayer, c: Character, vehId: number): Promis
     return;
   }
   stolenImpound.delete(vehId); // 13.12.2026: abgeholt – Markierung endet
+  await db()
+    .execute('UPDATE `character_vehicles` SET `stolenImpoundOwner` = NULL WHERE `id` = ?', [vehId])
+    .catch((e) => log.error(`Verwahrstelle ${vehId}: Diebstahl-Markierung nicht gelöscht`, e));
   // 13.12.2026: Anteil der Abschleppfirma nur aus einer gezahlten Gebühr (gebührenfrei kein Geld aus dem Nichts)
   if (fee > 0) await fractionBankTransaction(TOW_FRACTION, TOW_FRACTION_SHARE).catch((e) => log.error('Verwahrstelle: Fraktionsanteil', e));
   notify(p, 'green', 'Verwahrstelle', fee > 0 ? 'Du hast dein Auto abgeholt!' : 'Du hast dein gestohlenes Auto kostenlos abgeholt!');

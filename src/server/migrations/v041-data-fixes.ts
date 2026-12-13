@@ -257,4 +257,14 @@ const v045: Migration = {
 };
 
 export const DATA_FIX_MIGRATIONS: readonly Migration[] = [v041, v042, v043];
-export const JUMPPOINT_MIGRATIONS: readonly Migration[] = [v045];
+/* V046 – character_vehicles.stolenImpoundOwner: Eigentümer eines gestohlen verwahrten Fahrzeugs (Gebühr entfällt,
+ * Betreiber 13.12.2026). Rein additiv, NULL = normale Verwahrung. */
+const v046: Migration = {
+  version: 46,
+  name: 'vehicle_stolen_impound',
+  async up(ctx) {
+    if (!(await ctx.tableExists('character_vehicles'))) return;
+    await ctx.addColumnIfMissing('character_vehicles', 'stolenImpoundOwner', "INT NULL DEFAULT NULL COMMENT 'Diebstahl: Eigentümer holt ohne Gebühr ab (NULL = normal)'");
+  },
+};
+export const JUMPPOINT_MIGRATIONS: readonly Migration[] = [v045, v046];
