@@ -66,8 +66,9 @@ describe('Migrationen', () => {
 
   it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
     const db = dumpLike();
-    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 58, 59, 60, 61, 62]);
+    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 58, 59, 60, 61, 62, 63]);
     expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `character_easter_progress`"))).toBe(true);
+    expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `test_checklist`") && s.includes("PRIMARY KEY (`item_id`)"))).toBe(true); // V063 Ingame-Testcheckliste
     expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `character_christmas`"))).toBe(true);
     expect(db.tables.get('account')!.cols.has('password_v2')).toBe(true);
     expect(db.tables.get('character_weapons')!.cols.has('isDuty')).toBe(true);
@@ -355,7 +356,7 @@ describe('V010 Schlüssel für Labor-Lager (BUG-95)', () => {
     expect(calls).toBe(1);
     expect(db.applied.has(19)).toBe(false);
     expect(db.executed.some((s) => s.includes('BIGINT'))).toBe(false);
-    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 58, 59, 60, 61, 62]);
+    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 58, 59, 60, 61, 62, 63]);
     const money = db.executed.filter((s) => s.includes('moneyHand'));
     expect(money[0]).toBe('UPDATE `characters` SET `moneyHand` = ROUND(CAST(`moneyHand` AS DECIMAL(20,2))) WHERE `moneyHand` <> ROUND(`moneyHand`)');
     expect(money[1]).toBe('ALTER TABLE `characters` MODIFY COLUMN `moneyHand` BIGINT NOT NULL DEFAULT 2500');

@@ -59,6 +59,7 @@
     import BalancePanel from "./BalancePanel"
     import SettingsPanel from "./SettingsPanel"
     import FractionVehicles from "./FractionVehicles"
+    import TestChecklist from "./TestChecklist"
     import { WALK_WINDOW_NAMES } from "../../../../src/shared/walk-windows.js"
 
     /*
@@ -215,7 +216,8 @@
             RightsPanel,
             BalancePanel,
             SettingsPanel,
-            FractionVehicles
+            FractionVehicles,
+            TestChecklist
         }
     })
 </script>

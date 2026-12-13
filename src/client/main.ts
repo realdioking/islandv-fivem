@@ -18,6 +18,7 @@ import { initAnticheat } from './modules/anticheat';
 import { initRights } from './modules/rights';
 import { initBalance } from './modules/balance';
 import { initSettingsPanel } from './modules/settings-panel';
+import { initChecklist } from './modules/checklist';
 import { initFractionVehicles } from './modules/fraction-vehicles';
 import { initCasino } from './modules/casino';
 import { initBusiness } from './modules/business';
@@ -112,6 +113,7 @@ initAnticheat();
 initRights();
 initBalance();
 initSettingsPanel();
+initChecklist(); // 13.12.2026: Ingame-Testcheckliste (/checkliste)
 initFractionVehicles();
 initCasino();
 initBusiness();

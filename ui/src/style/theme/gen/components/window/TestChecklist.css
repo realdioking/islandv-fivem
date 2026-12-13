@@ -1,0 +1,4 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/TestChecklist.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .tc-btn {
+  border-radius: var(--iv-radius-s);
+}

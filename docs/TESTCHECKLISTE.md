@@ -473,6 +473,9 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] FIB R10: in LSPD/LSMC/DMV/GOV-App und FIB-App → Verwaltung → Mitglied „Verwalten“ → „Suspendieren“: Grund + Dauer (Std./Tage, Schnellwahl) bzw. unbefristet, Liste zeigt danach sofort das Abzeichen; ohne Grund abgelehnt
 - [ ] Suspendierten erneut öffnen: Stand „bis …/unbefristet“, „von X“, Grund sichtbar; „Aufheben“ mit/ohne Grund, Liste aktualisiert; „Neu festlegen“ ersetzt die Dauer
 - [ ] FIB-Verwaltungsreiter: kein Suchfeld/Formular mehr; Übersicht „Aktuell suspendiert“ mit Aufheben und „Letzte Vorgänge“ funktioniert; Suspendieren-Knopf weiterhin nur ab fib.suspendMinRank sichtbar (Alt/Neu-Design)
+- [ ] `/checkliste` auf dem Testserver öffnet das Fenster (Maus an, ESC/X schließt); ohne `islandv_testserver true` kommt „Nur auf dem Testserver verfügbar.“
+- [ ] Checkliste: ok/Fehler und Notiz setzen, nach Relog noch da mit Name und Uhrzeit; zweiter Tester sieht die Änderung sofort
+- [ ] Checkliste: Suche, Filter, Auf-/Zuklappen, Fortschritt stimmen; „Ergebnisse kopieren“ lässt sich einfügen; Fenster öffnet ohne Verzögerung
 
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

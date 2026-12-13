@@ -1,0 +1,2148 @@
+/* Erzeugt von scripts/gen-testcheckliste.mjs aus docs/TESTCHECKLISTE.md – nicht von Hand ändern. */
+import type { ChecklistData } from './checklist-model';
+
+export const CHECKLIST_DATA: ChecklistData = {
+ "title": "IslandV – Testcheckliste (ingame)",
+ "sections": [
+  {
+   "title": "0. Teststufe 1 – zuerst prüfen (Geld, Inventar, Dupes, Voice)",
+   "groups": [
+    {
+     "title": "0.1 Geld (Erwartung: Summe A+B bleibt gleich, ganze Dollar)",
+     "items": [
+      {
+       "id": "11uwfdj",
+       "text": "A gibt B 1.234 $ bar → A −1.234, B +1.234, kein Cent-Rest",
+       "done": false
+      },
+      {
+       "id": "1p5or44",
+       "text": "Überweisung Bank → Bank (Handy/ATM), dann Relog beider → Stände unverändert",
+       "done": false
+      },
+      {
+       "id": "18lysdz",
+       "text": "ATM ein-/auszahlen mit krummen Beträgen (z. B. 99,6 → 100) → kaufmännisch gerundet",
+       "done": false
+      },
+      {
+       "id": "1omghsi",
+       "text": "Shop-Kauf mit vollem Inventar → kein Abzug ohne Ware",
+       "done": false
+      },
+      {
+       "id": "bwx0ew",
+       "text": "Fraktionsbank: Einzahlen/Abheben, Tageslimit Rang 10 (> 50.000 $) wird abgelehnt",
+       "done": false
+      },
+      {
+       "id": "11xrd5w",
+       "text": "Payday abwarten → Lohn/Steuer/Miete im Bank-Verlauf",
+       "done": false
+      },
+      {
+       "id": "1o6r3b7",
+       "text": "Tod mit Versicherung und 10.000 $ bar → 5.000 $ + Handy bleiben; ohne Versicherung → alles weg",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "0.2 Inventar",
+     "items": [
+      {
+       "id": "1ybu6zb",
+       "text": "Item an B geben, während B volles Inventar hat → Item bleibt bei A",
+       "done": false
+      },
+      {
+       "id": "1rutaap",
+       "text": "Item in Kofferraum/Lager legen und herausnehmen, Relog, Server-Neustart → Mengen gleich",
+       "done": false
+      },
+      {
+       "id": "1bfiddd",
+       "text": "Stack teilen/zusammenführen, Gewichtsgrenze überschreiten → abgelehnt",
+       "done": false
+      },
+      {
+       "id": "s3p78z",
+       "text": "Rucksack an-/ablegen mit Inhalt → Inhalt bleibt",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "0.3 Dupe-Versuche (Erwartung: keiner gelingt)",
+     "items": [
+      {
+       "id": "1vo2y92",
+       "text": "Gleiches Item zweimal schnell geben (Doppelklick/Lag) → nur einmal",
+       "done": false
+      },
+      {
+       "id": "vegiew",
+       "text": "Item geben und sofort disconnecten (A) → Item genau einmal vorhanden",
+       "done": false
+      },
+      {
+       "id": "nvs4yd",
+       "text": "Kofferraum: A und B gleichzeitig herausnehmen → Menge nicht verdoppelt",
+       "done": false
+      },
+      {
+       "id": "x2ydcn",
+       "text": "Munition: Waffe A und B desselben Typs schießen, Relog → Munition je Typ korrekt (Revolver, Machinepistol, Mk2 gegenprüfen)",
+       "done": false
+      },
+      {
+       "id": "50xqjr",
+       "text": "Fahrzeug gleichzeitig einparken und abschleppen → Meldung „passiert gerade schon etwas“, Fahrzeug nur einmal",
+       "done": false
+      },
+      {
+       "id": "u97qs6",
+       "text": "Händler-Ankauf schnell mehrfach klicken → nur vorhandene Menge verkauft",
+       "done": false
+      },
+      {
+       "id": "9t2f3h",
+       "text": "Kisten/Business-Ware mit vollem Inventar aufnehmen → Bestand zurückgebucht",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "0.4 Voice",
+     "items": [
+      {
+       "id": "1elauut",
+       "text": "Reichweiten 3/9/27/63 m mit B auf Abstand prüfen (HUD-Anzeige passt)",
+       "done": false
+      },
+      {
+       "id": "ngquw5",
+       "text": "Funk: Frequenz beitreten, senden, verlassen; Funk-Anzeige verschwindet nach Ablegen des Funkgeräts",
+       "done": false
+      },
+      {
+       "id": "4xjc0s",
+       "text": "Anruf A→B, Auflegen; Tod während Anruf → Anruf beendet",
+       "done": false
+      },
+      {
+       "id": "ulj0ky",
+       "text": "Tot/gefesselt: Sprechen gedämpft bzw. nach Regel; nach Wiederbelebung wieder normal",
+       "done": false
+      },
+      {
+       "id": "lryixc",
+       "text": "Megafon (Dienstfahrzeug) nach Dienstende aus",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "1. Start, Konto, Betrieb",
+   "groups": [
+    {
+     "title": "Verbinden und Login",
+     "items": [
+      {
+       "id": "1toiks7",
+       "text": "Ladebildschirm beim Verbinden (Insel bei Nacht), Prozent und Sonne steigen, Tipps wechseln; danach erscheint der Login",
+       "done": false
+      },
+      {
+       "id": "ihhne",
+       "text": "Erster Login eines Altkontos: Passwort funktioniert, danach weiter mit demselben Passwort",
+       "done": false
+      },
+      {
+       "id": "9b1n9v",
+       "text": "Mit Discord offen verbinden: Login-Feld zeigt automatisch den Kontonamen, der zur Discord-ID gehört (z. B. realdioji); ohne Discord wie bisher über die Lizenz",
+       "done": false
+      },
+      {
+       "id": "1rcpff9",
+       "text": "Erkannter Benutzername ist gesperrt (nicht bearbeitbar) und sieht aus wie das Passwortfeld; ohne Erkennung bleibt das Feld eingebbar",
+       "done": false
+      },
+      {
+       "id": "163qpzm",
+       "text": "Login mit realdioji und dem neu gesetzten Passwort klappt; danach Passwort ändern",
+       "done": false
+      },
+      {
+       "id": "zt61w9",
+       "text": "Hoher Ping: Meldung „Deine Verbindung ist gerade zu langsam“ statt stillem Abbruch",
+       "done": false
+      },
+      {
+       "id": "1wennjn",
+       "text": "Login-Bildschirm: kein Charakter hinter dem Fenster sichtbar",
+       "done": false
+      },
+      {
+       "id": "nehldp",
+       "text": "Charakterauswahl: Charakter steht auf dem Boden (nicht schwebend) mit Kleidung, Gesicht, Gesichtszügen, Bart/Make-up, Tattoos und Accessoires wie im Spiel; Wechsel zwischen Charakteren zeigt jeweils den richtigen; nach „Einreisen“ sichtbar",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Betrieb und Datenbank",
+     "items": [
+      {
+       "id": "1i4xg5z",
+       "text": "Backup alle 4 Stunden im Ordner `Backups`; nach 14 Tagen werden alte Backups ausgedünnt",
+       "done": false
+      },
+      {
+       "id": "1s6dtdf",
+       "text": "Startlog: „Backup vor Datenänderung: …_vor-migration.sql“ und Migration V019 angewendet; Datei liegt im Backup-Ordner",
+       "done": false
+      },
+      {
+       "id": "1fjj306",
+       "text": "Nach dem nächsten Start: Migration V027 (`log_license_ban`) angewendet",
+       "done": false
+      },
+      {
+       "id": "joa3ue",
+       "text": "Startlog V028: „13316 Kleidungsstücke angelegt“, „27480 Kategoriezuordnungen“, „165 Fahrzeugmodelle angelegt“, danach „Kategorieware (27480)“ beim Laden der Kleidungsläden",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Testserver-Schnellmodus",
+     "items": [
+      {
+       "id": "7gdsbj",
+       "text": "Mit `islandv_testserver true` + `islandv_quicktest true`: Startlog zeigt „TESTSERVER-SCHNELLMODUS AKTIV“ und die Liste",
+       "done": false
+      },
+      {
+       "id": "1orscqx",
+       "text": "Ladenraub allein möglich, Gangwar ohne Gegner, Weed nach ~4 min fertig, Payday nach 2 min, Tod → Krankenhaus nach 90 s",
+       "done": false
+      },
+      {
+       "id": "1xk0fau",
+       "text": "Ohne `islandv_quicktest`: alles wie vorher (Stichprobe Gangwar-Cooldown 180 min)",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "2. Oberfläche und Steuerung",
+   "groups": [
+    {
+     "title": "Design Neu/Alt",
+     "items": [
+      {
+       "id": "1xp2v21",
+       "text": "Handy → Einstellungen → Design: Neu/Alt/Standard schaltet sofort um; nach Relog bleibt die Wahl",
+       "done": false
+      },
+      {
+       "id": "1l4u0ta",
+       "text": "`/design neu|alt|standard` mit Rückmeldung",
+       "done": false
+      },
+      {
+       "id": "1r0vy32",
+       "text": "Server-Standard im Einstellungs-Panel ändern: Spieler mit „Standard“ wechseln sofort",
+       "done": false
+      },
+      {
+       "id": "1iu9f4n",
+       "text": "Neu: Inventar, Shop, Garage, Geldautomat modern; alle übrigen Fenster lesbar",
+       "done": false
+      },
+      {
+       "id": "dfaji1",
+       "text": "Ja/Nein-Abfrage: beide Knöpfe gleich breit, Schrift gut lesbar, Nein mit X-Symbol (auch im Design „Alt“)",
+       "done": false
+      },
+      {
+       "id": "1cm4z1y",
+       "text": "Schließen-X (Garage, Haus, Lager, Tankstelle): rechts bündig, Symbol mittig, Hover rötlich",
+       "done": false
+      },
+      {
+       "id": "1pzjsxg",
+       "text": "Kleidungsmenü, Geldautomat, Firmenverwaltung: keine grellen Vollflächen mehr",
+       "done": false
+      },
+      {
+       "id": "1qh9ojv",
+       "text": "Roulette: Filz mit Goldlinien, Zahlen als Chips, Einsatz-Knöpfe; Setzen funktioniert wie bisher",
+       "done": false
+      },
+      {
+       "id": "57bxhw",
+       "text": "Unternehmen gründen, Lifeinvader-Werbung, Taxi-Dienst: Karte mit Markenfarbe, Eingaben und Knöpfe funktionieren",
+       "done": false
+      },
+      {
+       "id": "mna6ag",
+       "text": "Geldautomat: Kontobewegung neueste oben; Überweisung/Auszahlung/Einzahlung mit weißer Schrift und weißem Symbol",
+       "done": false
+      },
+      {
+       "id": "xp68zi",
+       "text": "Design „Alt“: alle Fenster exakt wie bisher",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "HUD und Meldungen",
+     "items": [
+      {
+       "id": "edzddy",
+       "text": "Außer Dienst: Rundmeldung, Sperrzone, Orten, Zelle, Führerschein/EH-Schein gehen nicht; im Dienst wie bisher; zweite Rundmeldung innerhalb 30 s → Hinweis",
+       "done": false
+      },
+      {
+       "id": "d3gm4j",
+       "text": "Akte: eigene Einträge lassen sich nicht löschen",
+       "done": false
+      },
+      {
+       "id": "177oflb",
+       "text": "SMS mit Standort: kommt genau einmal an; normale SMS und Roulette-Einsatz ebenfalls nur einmal",
+       "done": false
+      },
+      {
+       "id": "16lxqjj",
+       "text": "Handy-Überweisung: Empfänger per „Vorname Nachname“ (Groß-/Kleinschreibung egal); falscher/mehrdeutiger Name oder an sich selbst → Hinweis",
+       "done": false
+      },
+      {
+       "id": "14lmrcu",
+       "text": "Berg am Anwesen von Devin Weston (Tongva Hills): Gelände sichtbar, kein Durchfallen; auch Vinewood-Hills-Abschnitte ohne Lücken",
+       "done": false
+      },
+      {
+       "id": "dcq4dg",
+       "text": "Schnell trennen und sofort wieder einloggen: Geld, Inventar und Position wie beim Verlassen",
+       "done": false
+      },
+      {
+       "id": "oeroye",
+       "text": "Zweimal gleichzeitig mit demselben Account einloggen: einer wird getrennt",
+       "done": false
+      },
+      {
+       "id": "sikx2d",
+       "text": "Verbindung genau beim Payday trennen: Abrechnung vollständig (KFZ-Steuer, Miete, Lohn im Kontoauszug)",
+       "done": false
+      },
+      {
+       "id": "1l97697",
+       "text": "Auto-Restart (12:00/02:00, nur mit txAdmin): Leitstelle/Anrufe werden wie beim normalen Verlassen beendet",
+       "done": false
+      },
+      {
+       "id": "ip1efw",
+       "text": "Autohaus mit Gutschein bei ausverkauftem Modell: Gutschein bleibt, Geld zurück",
+       "done": false
+      },
+      {
+       "id": "1kd59o8",
+       "text": "Verwahrstelle: Abholen zieht 5000 $ ab, ohne Geld kein Abholen",
+       "done": false
+      },
+      {
+       "id": "n7kbyj",
+       "text": "Handy ohne Handy-Item oder im Flugmodus: SMS/Notruf gehen nicht raus",
+       "done": false
+      },
+      {
+       "id": "ek1ydt",
+       "text": "Gefesselt: Inventar/Handy/Einsteigen gesperrt; nach dem Lösen sofort wieder möglich (ohne Reconnect)",
+       "done": false
+      },
+      {
+       "id": "dds0oz",
+       "text": "Slots: gewählter Einsatz bleibt nach einer Runde; zu weit weg → Meldung, Walzen stoppen",
+       "done": false
+      },
+      {
+       "id": "18q6qb",
+       "text": "Tanken: nach vollem Tank/ESC keine Fehler, erneutes Tanken geht",
+       "done": false
+      },
+      {
+       "id": "1q8r522",
+       "text": "Zeigen (B) im Sprung loslassen → danach wieder nutzbar",
+       "done": false
+      },
+      {
+       "id": "1x7z1ar",
+       "text": "Tod (z. B. /kill oder Sturz): Charakter liegt am Boden und krümmt sich (keine Animation aus der Animationsliste); im Koma andere Liegepose (regungslos); nach Wiederbelebung/Respawn steht er normal; im RTW keine Liegeanimation",
+       "done": false
+      },
+      {
+       "id": "19xyzm",
+       "text": "Admin öffnet Tablet ohne Tablet-Item: keine Tablet-Animation; mit Item wie bisher",
+       "done": false
+      },
+      {
+       "id": "5t1t8u",
+       "text": "HUD oben rechts (Design Neu): Geld, Funk, Sprachreichweite, Datum/Uhrzeit, Essen/Trinken/Training mit Balken; Design Alt unverändert",
+       "done": false
+      },
+      {
+       "id": "pyzhb3",
+       "text": "HUD liegt hinter offenen Fenstern (z. B. Animationen)",
+       "done": false
+      },
+      {
+       "id": "3x8mu1",
+       "text": "Sprachreichweite wechseln (Flüstern/Normal/Schreien/Megafon): Kreis am Boden um den Charakter zeigt ca. 3 s die Reichweite (3/9/27/63 m), folgt beim Laufen, blendet weich aus; nach dem Einloggen kein Kreis",
+       "done": false
+      },
+      {
+       "id": "j10o6u",
+       "text": "Benachrichtigungen: Erfolg grün, Fehler rot, Info gelb; Ankündigungen im neuen Design; Staats-Rundmeldung blau",
+       "done": false
+      },
+      {
+       "id": "jp6wr2",
+       "text": "`/announce Test` rot, `/announce Test blue` blau (Text ohne „blue“)",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Laufen mit offenen Fenstern",
+     "items": [
+      {
+       "id": "ilmfzx",
+       "text": "Kleidung an-/ausziehen (Inventar): man kann dabei laufen; Schuhe ausziehen färbt nur „Schuhe“, „Weste“ ändert sich erst beim eigenen Klick",
+       "done": false
+      },
+      {
+       "id": "1ygfbg7",
+       "text": "F6 blendet den Mauszeiger ein und mit F6 wieder aus (auch ohne offenes Fenster und mit Handy/Tablet)",
+       "done": false
+      },
+      {
+       "id": "mrgvjg",
+       "text": "Animationsmenü (N gehalten): laufen geht weiter",
+       "done": false
+      },
+      {
+       "id": "1vpaxu6",
+       "text": "Handy (F2), Tablet (F3), Funk (F4), Animationen (F5) offen: laufen und sprinten geht; Maus bewegt nur den Zeiger, kein Schießen/Zielen/Springen",
+       "done": false
+      },
+      {
+       "id": "71l8aj",
+       "text": "In ein Textfeld klicken: Figur bleibt stehen, Buchstaben landen nur im Feld; nach Klick daneben wieder laufen",
+       "done": false
+      },
+      {
+       "id": "xr7o7u",
+       "text": "F2/F3/F4/F5 schließt das jeweilige Fenster einmal, ohne es sofort wieder zu öffnen",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "GTA-Pausenmenü (ESC)",
+     "items": [
+      {
+       "id": "1daoras",
+       "text": "ESC-Menü öffnen: HUD, Island, Benachrichtigungen und offene Fenster unsichtbar; nach dem Schließen wieder da",
+       "done": false
+      },
+      {
+       "id": "1y2nrri",
+       "text": "Im ESC-Menü mit Pfeiltasten blättern: Funk ändert sich nicht, keine IslandV-Taste (F2, J, N …) wirkt",
+       "done": false
+      },
+      {
+       "id": "7jmdbe",
+       "text": "Funk-PTT halten, ESC öffnen, loslassen: Funk endet",
+       "done": false
+      },
+      {
+       "id": "3ljklp",
+       "text": "Funken im Fraktionskanal und im Staatsfunk (100–110, 911) bzw. Spezialkanal: Name erscheint rechts im HUD; öffentlicher Kanal: kein Name",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "3. Handy",
+   "groups": [
+    {
+     "title": "Öffnen und Dynamic Island",
+     "items": [
+      {
+       "id": "ytbu5v",
+       "text": "F2 ohne Anruf: Handy fährt ganz von unten herein, wegstecken fährt es ganz hinaus",
+       "done": false
+      },
+      {
+       "id": "bnan0o",
+       "text": "F2 schnell zweimal hintereinander: Handy funktioniert danach normal (Apps laden)",
+       "done": false
+      },
+      {
+       "id": "1iw7660",
+       "text": "Ohne Ereignis keine Island; ohne Handy im Inventar nie eine Island",
+       "done": false
+      },
+      {
+       "id": "pnm97c",
+       "text": "SMS und Gruppennachricht: Island fährt für einige Sekunden hoch („Name: Text“, lange Texte laufen durch), dann wieder weg",
+       "done": false
+      },
+      {
+       "id": "1690g66",
+       "text": "F4 bei eingestecktem Handy: Funkgerät liegt frei",
+       "done": false
+      },
+      {
+       "id": "1pj2evp",
+       "text": "Darstellung bei verschiedenen Auflösungen",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Anrufe",
+     "items": [
+      {
+       "id": "18mri3b",
+       "text": "Eingehender Anruf: Island fährt hoch („Anruf: …“, „J / N“); J nimmt an, N lehnt ab",
+       "done": false
+      },
+      {
+       "id": "1e20n08",
+       "text": "Ohne Anruf: J = Sirene/Helm, N = Animationsmenü wie gewohnt",
+       "done": false
+      },
+      {
+       "id": "y6yvq2",
+       "text": "Laufendes Gespräch, Handy eingesteckt: Island zeigt Name/Nummer und Dauer; Gespräch läuft weiter",
+       "done": false
+      },
+      {
+       "id": "5gloto",
+       "text": "Gespräch endet bei beiden: Flugmodus an, Handy wegwerfen/weitergeben, Tod",
+       "done": false
+      },
+      {
+       "id": "1qrio0m",
+       "text": "Lautsprecher-Knopf: wird grün; Spieler ≤ 4 m hören den Partner und er hört sie; weiter weg hört nichts; erneuter Knopfdruck/Auflegen schaltet ab",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Gruppen",
+     "items": [
+      {
+       "id": "si8vap",
+       "text": "App „Gruppen“: Gruppe mit Name und Nummern anlegen → alle sehen sie, Ersteller ist Main-Admin",
+       "done": false
+      },
+      {
+       "id": "1eykmsc",
+       "text": "Nachricht senden: andere Mitglieder bekommen Ton und sehen sie live; Flugmodus: „Kein Netz“",
+       "done": false
+      },
+      {
+       "id": "1cifmts",
+       "text": "Mitglieder: Admin ernennen/entziehen, Main-Admin übertragen, entfernen (Admin nur Mitglieder), hinzufügen, umbenennen",
+       "done": false
+      },
+      {
+       "id": "1hxunbd",
+       "text": "Main-Admin verlässt → dienstältester Admin wird Main-Admin; letzter verlässt → Gruppe weg",
+       "done": false
+      },
+      {
+       "id": "1qjurd3",
+       "text": "Neustart: Gruppen, Rollen und Verlauf bleiben",
+       "done": false
+      },
+      {
+       "id": "ysd914",
+       "text": "Gruppenanruf: andere klingeln (J tritt bei, N lehnt ab); Annehmen → alle hören sich; nach 30 s Klingeln vorbei",
+       "done": false
+      },
+      {
+       "id": "e5aidx",
+       "text": "Laufendem Gruppenanruf beitreten; Auflegen bis einer übrig → Anruf endet; währenddessen 1:1 anrufen → besetzt",
+       "done": false
+      },
+      {
+       "id": "1rjfq4c",
+       "text": "Lautsprecher im Gruppenanruf: Umstehende hören alle Teilnehmer und werden gehört",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Apps und Einstellungen",
+     "items": [
+      {
+       "id": "314phc",
+       "text": "Anrufen (Wähltasten rund), Nachrichten (eigene Blasen blau), Kontakte, Verlauf, Notruf, Profil, Banking im Design Neu; App-Symbole als farbige Kacheln",
+       "done": false
+      },
+      {
+       "id": "1cirngx",
+       "text": "Startbildschirm mit vielen Apps: lässt sich scrollen, keine Beschriftung (z. B. „Profil“) mehr über dem Rand/Home-Balken",
+       "done": false
+      },
+      {
+       "id": "12fzq3z",
+       "text": "Profil-App: Geburtstag nur als Datum (TT.MM.JJJJ), ohne Uhrzeit",
+       "done": false
+      },
+      {
+       "id": "1w9p6df",
+       "text": "Nachrichten: Kontakt → SMS (noch kein Chat) → Standort-Knopf: Empfänger bekommt den Standort, Chat erscheint bei beiden; danach normale SMS im selben Chat; kein Standort landet im vorher geöffneten Chat",
+       "done": false
+      },
+      {
+       "id": "1l1lrgp",
+       "text": "Hintergrundbild wählen → Startbildschirm und Apps zeigen es; nach Relog noch gewählt; „Standard“ = Verlauf (Neu) bzw. bg1 (Alt)",
+       "done": false
+      },
+      {
+       "id": "1o097in",
+       "text": "Einstellungen → Blips: Kategorie aus/an wirkt sofort auf Karte und Minimap und bleibt nach Neuverbinden",
+       "done": false
+      },
+      {
+       "id": "1vkxbbg",
+       "text": "Banking: 10.000 $ an andere Kontonummer → eigenes Konto −10.100 $, Empfänger +10.000 $, beide bekommen eine Meldung; Umsätze neueste oben",
+       "done": false
+      },
+      {
+       "id": "1scglko",
+       "text": "Überweisung 999 $, 1.000.001 $, an eigenes Konto, ohne Deckung → abgelehnt mit Hinweis, kein Geld bewegt",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "4. Tablet und Fraktionen",
+   "groups": [
+    {
+     "title": "Tablet allgemein",
+     "items": [
+      {
+       "id": "10xbd9",
+       "text": "F3: Tablet blendet ein, Uhr, Dock unten, Apps öffnen; Schließen blendet aus",
+       "done": false
+      },
+      {
+       "id": "zgp3ai",
+       "text": "Tablet (Neu) ist breiter; Support-App und Fraktions-Apps füllen die Breite",
+       "done": false
+      },
+      {
+       "id": "1mn2srw",
+       "text": "LSPD/FIB/LSMD/GOV/Army/Fahrschule/Special/Darknet/Unternehmen/Support/Fahrzeuge: Kopfzeile in Fraktionsfarbe, Kacheln, Reiter, Knöpfe lesbar, Dienststatus gut erkennbar",
+       "done": false
+      },
+      {
+       "id": "1h3tseo",
+       "text": "Streifen-Reiter: Inhalt überlappt die Reiterleiste nicht",
+       "done": false
+      },
+      {
+       "id": "m5binb",
+       "text": "„Neue Streife erstellen“/„Bearbeiten“: Fahrzeug per Auswahlliste (Modell – Kennzeichen, nur ausgeparkte Fraktionsfahrzeuge); belegte Fahrzeuge ausgegraut; frisch ausgeparktes Fahrzeug erscheint beim erneuten Öffnen",
+       "done": false
+      },
+      {
+       "id": "1iw3fq3",
+       "text": "Mitfahrt: z. B. PD wählt „Mitfahrt bei FIB/GOV/ARMY/LSMC“ – Streife zeigt „Mitfahrt bei …“, kein Orten-Knopf, kein Leitstellen-Blip; eigene Fraktion nicht wählbar",
+       "done": false
+      },
+      {
+       "id": "zdxmny",
+       "text": "Streifen-Mitglieder: Rang vor dem Namen (nur bei Online-Mitgliedern)",
+       "done": false
+      },
+      {
+       "id": "zxkyiw",
+       "text": "Special Units: keine Reiter „Rundmeldungen“ und „Notrufe“ mehr; Übersicht, Streifen, Einsatz, Verwaltung wie bisher",
+       "done": false
+      },
+      {
+       "id": "6yx543",
+       "text": "Keine LSC-App im Tablet",
+       "done": false
+      },
+      {
+       "id": "12axb59",
+       "text": "Darknet und Fahrschule: Rang hoch/runter bleibt nach Reconnect bzw. Neustart erhalten; auch bei Offline-Mitgliedern; Fahrschule nicht unter Rang 1",
+       "done": false
+      },
+      {
+       "id": "13t887x",
+       "text": "Rauswurf aus der Fraktion (Tablet-Kick oder /sf): war die Person Leitstelle, wird die Leitstelle freigegeben; sie verschwindet aus allen Streifen",
+       "done": false
+      },
+      {
+       "id": "yi365y",
+       "text": "Verwalten: keine schwarzen Ecken; SWAT/FMEDIC grün wenn aktiv, rot wenn nicht; Rang+ grün, Rang−/Kick rot; Einzelrechte per Häkchen",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Staatsfraktionen",
+     "items": [
+      {
+       "id": "1mktkam",
+       "text": "Rang 10+ im Dienst: Apps der anderen Staatsfraktionen sichtbar, nur Übersicht und Streifen; Orten/Anfordern geht, Erstellen/Bearbeiten/Löschen nicht",
+       "done": false
+      },
+      {
+       "id": "5u41cb",
+       "text": "Notrufe: bei mitgesendeter Nummer Telefon-Knopf (LSPD/FIB/LSMC/Army/Gov) ruft den Anrufer an; ohne Nummer kein Knopf",
+       "done": false
+      },
+      {
+       "id": "glkfw8",
+       "text": "GOV/Army-Laptop: Häftlingsliste",
+       "done": false
+      },
+      {
+       "id": "v95f2v",
+       "text": "Army: „Verwalten“ hat FMEDIC (ab Rang 11) wie SAPD/FIB; Feldmedic kann Defibrillator im Army-Lager nehmen und am OP-Platz wiederbeleben; GOV ohne FMEDIC",
+       "done": false
+      },
+      {
+       "id": "1nk2imx",
+       "text": "Army (Sand) und GOV (Grau): gleicher Aufbau wie SAPD – Reiterfolge, fünf Kacheln, Mitgliederkarten, „Verwalten“-Fenster mit Rechten/SF bzw. SecSer/Rang/Kick",
+       "done": false
+      },
+      {
+       "id": "hftjf4",
+       "text": "Sperrzone: Radius 10–500 m, Kartenkreis so groß wie der Radius; ungültiger Radius → Hinweis im Formular",
+       "done": false
+      },
+      {
+       "id": "11qxreg",
+       "text": "Munition auswerten: 10 s Balken mit Animation, E bricht ab (Meldung, Beweis bleibt); danach Minigame; Reihenfolge-Spiel zeigt gleiche Tasten getrennt, „Schritt x von 3“",
+       "done": false
+      },
+      {
+       "id": "7d6ri1",
+       "text": "Auswertung mit ESC/„Abbrechen“ schließen: Meldung, Beweis bleibt, nicht eingefroren, Mauszeiger weg; erneut starten klappt",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Akte und Lizenzen",
+     "items": [
+      {
+       "id": "psme3g",
+       "text": "Einsperren: Akte ist danach leer; in der Akte unter „Archiv (letzte 30 Tage)“ stehen die Einträge mit „Inhaftierung (x Min.)“, wer eingesperrt hat und wann",
+       "done": false
+      },
+      {
+       "id": "1d42n25",
+       "text": "Akteneintrag löschen bzw. Bußgeld per E-Mail bezahlen: Eintrag erscheint im Archiv mit „Aus der Akte gelöscht“ bzw. „Bußgeld bezahlt“",
+       "done": false
+      },
+      {
+       "id": "8pwedd",
+       "text": "Archiv-Einträge älter als ein Monat verschwinden (spätestens eine Stunde nach Ablauf bzw. zwei Minuten nach Serverstart)",
+       "done": false
+      },
+      {
+       "id": "1wc7uae",
+       "text": "Lizenz vorhanden → „Entziehen“; danach „Nicht vorhanden“ + „Sperre verhängen“",
+       "done": false
+      },
+      {
+       "id": "muckjl",
+       "text": "Gesperrt → „Gesperrt bis …“, „Verlängern“, „Sperre aufheben“ nur ab Rang 10; gesperrte Lizenz kann nicht ausgestellt werden (Fahrschule, Waffenschein)",
+       "done": false
+      },
+      {
+       "id": "1gwh4gq",
+       "text": "Waffenschein: Knopf „Ausstellen“ in der Akte; Leitung (Rang 10+) kann, Mitglied ohne Recht nicht; nicht an sich selbst",
+       "done": false
+      },
+      {
+       "id": "lu2gxq",
+       "text": "Waffenschein-Schalter am PD: kein Kauf mehr, Hinweis",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Rechte, Lager, Funk",
+     "items": [
+      {
+       "id": "14a4ef5",
+       "text": "DMV-Leitung gibt Rang 1 „LKW-Führerschein“ → Rang 1 kann LKW ausstellen; Entzug → wieder abgelehnt",
+       "done": false
+      },
+      {
+       "id": "c8xmtz",
+       "text": "Gang-Leitung gibt Rang 3 „Aus dem Lager entnehmen“ → Entnahme klappt; ohne Recht nicht",
+       "done": false
+      },
+      {
+       "id": "1yj91r7",
+       "text": "SAMD Rang 5 mit Erste-Hilfe-Recht kann den Schein ausstellen; Nicht-Leiter sehen den Block nicht",
+       "done": false
+      },
+      {
+       "id": "17ixshp",
+       "text": "GOV/Army: Rechte im „Verwalten“-Fenster nur ab Rang 10; eigener Eintrag/gleicher Rang nicht änderbar",
+       "done": false
+      },
+      {
+       "id": "1whzaxz",
+       "text": "Fraktionslager: in der Basis mit I öffnen, einlagern, ab Rang 10 entnehmen; LSPD-Lager nur mit genug Beamten",
+       "done": false
+      },
+      {
+       "id": "1d5u2hm",
+       "text": "Funk-HUD im Fraktionskanal (z. B. 1001): PTT → grüner Eintrag beim anderen, loslassen → grau, nach 3 s weg; Dauerfunk blau; Rang 10+ mit ★",
+       "done": false
+      },
+      {
+       "id": "110r1yz",
+       "text": "Freier Kanal (z. B. 4242) und Staatskanal 100 → kein Funk-HUD; 6 Sprecher → nur 5 angezeigt",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Radar und Abfangen (Coast Guard / Air Force)",
+     "items": [
+      {
+       "id": "1llrs0j",
+       "text": "Admin im Kontrollturm: `/radarstation add 15 Tower Zancudo`, `/radarstation list`",
+       "done": false
+      },
+      {
+       "id": "8qva2w",
+       "text": "Spieler im Turm: Blips aller ausgeparkten Boote/Helis/Flugzeuge mit Modell und ID; außerhalb des Radius weg (≤ 5 s)",
+       "done": false
+      },
+      {
+       "id": "o4j25j",
+       "text": "Spieler in Army-Heli/-Boot: gleiche Blips, alle 30 s aktualisiert; im Army-LKW oder privaten Heli keine",
+       "done": false
+      },
+      {
+       "id": "1c94fw5",
+       "text": "`/abfangen` ohne Radar-Blips → Hinweis; mit Blips: alle Mitglieder sehen roten Blinker, 4× aktualisiert, nach 2 min weg",
+       "done": false
+      },
+      {
+       "id": "k2eehj",
+       "text": "Erneut `/abfangen` innerhalb von 3 min: Abklingzeit; Zivilist: „nur für Fraktionen“",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Heat, Razzia, neutrale Händler",
+     "items": [
+      {
+       "id": "mrfaom",
+       "text": "Gang produziert/bestellt/kocht/verkauft → `/heat` zeigt steigenden Wert für f:<Gang>",
+       "done": false
+      },
+      {
+       "id": "1s9ak9d",
+       "text": "Dealer-Menütitel „Dealer · Heat X (+Y %)“, Preise steigen mit der Gang-Heat",
+       "done": false
+      },
+      {
+       "id": "1a5fnt3",
+       "text": "Ab 40: SAPD/FIB im Dienst bekommen „Anonymer Tipp“ mit rotem Gebiet; ab 80 „Razzia-Hinweis“",
+       "done": false
+      },
+      {
+       "id": "4tdkfg",
+       "text": "„Informant bestechen“: 10.000 $, −25, zweites Mal erst nach 1 h",
+       "done": false
+      },
+      {
+       "id": "113iwqq",
+       "text": "Polizist (Rang ≥ 5, mind. 4 im Dienst) drückt F10 am Gang-Händler → Razzia-Kampf",
+       "done": false
+      },
+      {
+       "id": "a49dig",
+       "text": "Staat gewinnt: Händler neutral, Gang-Heat 0, „dicht gemacht … in X min“; F10 einer Gang abgelehnt",
+       "done": false
+      },
+      {
+       "id": "1shtcac",
+       "text": "Nach 3 h: Gang (Rang 10) drückt F10 am neutralen Händler → gehört sofort der Gang",
+       "done": false
+      },
+      {
+       "id": "1ds3amt",
+       "text": "Neustart: Heat und Schließung bleiben erhalten",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "5. Wirtschaft",
+   "groups": [
+    {
+     "title": "Geld",
+     "items": [
+      {
+       "id": "fddbuw",
+       "text": "HUD, Inventar, Geldautomat, Handy-Banking, Fraktionsbank zeigen ganze Dollar mit Tausenderpunkt",
+       "done": false
+      },
+      {
+       "id": "1rghs1t",
+       "text": "Geldautomat: 250,5 abheben → 251 $; 0,3 → abgelehnt; Shop/Kleidung/Friseur/Tankstelle rechnen ganze Dollar",
+       "done": false
+      },
+      {
+       "id": "hsv9xv",
+       "text": "Payday ohne Cent; verheiratet zur Miete: Vermieter bekommt 80 %",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Farming",
+     "items": [
+      {
+       "id": "35h31c",
+       "text": "Legales Feld betreten: Hinweis „Du siehst …, die man sammeln kann“, persönlicher Sammelpunkt erscheint",
+       "done": false
+      },
+      {
+       "id": "1ws7owf",
+       "text": "In den Punkt laufen startet das Sammeln automatisch (Animation blendet weich ein, Balken läuft genau so lange wie der Takt); danach nächster Punkt; Feld verlassen → Punkt weg",
+       "done": false
+      },
+      {
+       "id": "1heqxsd",
+       "text": "E während des Sammelns bricht ab (weich, kein Ertrag); am selben Punkt kein zweiter Autostart, erneut E startet wieder",
+       "done": false
+      },
+      {
+       "id": "1h7hp4l",
+       "text": "Punkte liegen als Runde im Feld: man läuft im Kreis, nicht hin und her",
+       "done": false
+      },
+      {
+       "id": "1333s2g",
+       "text": "Sammelpunkt nur am Boden (Scheibe + Ring, kein schwebender Pfeil) und als kleiner grüner Punkt „Sammelpunkt“ auf Karte/Minimap; verschwindet beim Verlassen des Feldes",
+       "done": false
+      },
+      {
+       "id": "8qfxl9",
+       "text": "Zu schnell zum Punkt (Teleport): „Nicht so schnell!“; volles Inventar oder ohne Werkzeug: keine Ernte; im Fahrzeug nicht",
+       "done": false
+      },
+      {
+       "id": "1uly3ef",
+       "text": "Kokafeld betreten → „Du merkst hier etwas komisches.“ einmal; als Beamter im Dienst nicht; kein Blip",
+       "done": false
+      },
+      {
+       "id": "9pdvak",
+       "text": "Karte: Feld 801, Verarbeiter 365, Verkäufer 478 in Produktfarbe (Orange orange, Wein dunkelrot, Dreck braun …); nah beieinander nur ein Blip („A / B“)",
+       "done": false
+      },
+      {
+       "id": "b08ofg",
+       "text": "Keine Blips für illegale Felder, Verarbeiter und Händler (auch auf dem Testserver)",
+       "done": false
+      },
+      {
+       "id": "atc6kl",
+       "text": "Wein-Verarbeiter braucht 120 s je Durchlauf, nur solange man online ist; Dreck-Käufer zahlt 3,60 $ je Stück",
+       "done": false
+      },
+      {
+       "id": "j7uwkr",
+       "text": "Profil-App zeigt „Farming-Skill“ (z. B. „Orange – Stufe 1 (25 / 1.000 Ernten)“); nach 1.000 Ernten Stufe 2, nach 2.000 Stufe 3; bleibt nach Relog",
+       "done": false
+      },
+      {
+       "id": "2qtvy9",
+       "text": "Mit Skill Orange woanders farmen → Profil zeigt neue Farm, Orange auf Stufenanfang zurück",
+       "done": false
+      },
+      {
+       "id": "1ca5jvi",
+       "text": "Dreck sammeln: kein Skill-Fortschritt, kein Skill-Bonus",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Kleidungsläden (Kategorien)",
+     "items": [
+      {
+       "id": "15270ap",
+       "text": "Karte: Blips heißen „Ponsonbys“, „Binco“, „Suburban“, „Discount Store“, „Maskenladen“, „Hutladen“, „Juwelier“; Binco in Textile City und Vespucci",
+       "done": false
+      },
+      {
+       "id": "1ay0fau",
+       "text": "Zwei Läden derselben Kategorie (z. B. Suburban Hawick und Del Perro): gleiches Angebot, gleiche Preise; Binco teurer als Discount Store",
+       "done": false
+      },
+      {
+       "id": "1tt9z72",
+       "text": "Maskenladen nur Masken, Hutladen nur Hüte, Juwelier Brillen/Ohrringe/Uhren/Armbänder/Ketten; in jedem Laden die Kategorie „Körper“",
+       "done": false
+      },
+      {
+       "id": "g0jpje",
+       "text": "Als Mann und als Frau je ein neues Teil kaufen (Vorschau passt, Kauf über Zahlungsfenster, danach in der Umkleide anziehbar)",
+       "done": false
+      },
+      {
+       "id": "1lisb03",
+       "text": "Stichprobe neue Teile: Name verständlich, Teil sieht wie Alltagskleidung aus (keine Uniform/kein Kostüm); Auffälliges notieren",
+       "done": false
+      },
+      {
+       "id": "qm7fq2",
+       "text": "Bademoden-, Casino- und Event-Läden verkaufen weiter ihr eigenes Angebot",
+       "done": false
+      },
+      {
+       "id": "8spxma",
+       "text": "Neues Fahrzeug spawnen (z. B. `/veh omnisegt`, `/veh manchez3`, `/veh trailers5`): richtige Art (Auto, Motorrad, Anhänger), Elektro tankt an der Ladesäule",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Jobs und Dienste",
+     "items": [
+      {
+       "id": "12mgnrm",
+       "text": "Rathaus: Job annehmen, Job kündigen während der Arbeit (Fahrzeug weg, Checkpoint weg)",
+       "done": false
+      },
+      {
+       "id": "rqlf43",
+       "text": "Garage: X-Menü Einparken während der Fahrt → „muss stehen“; aus anderem Auto → „Steig zuerst aus“; Fahrzeug weit weg → abgelehnt",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "6. Welt und Events",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1me5yef",
+       "text": "Kartenlücken: Canyon-Fluss und Vinewood-Haus sichtbar",
+       "done": false
+      },
+      {
+       "id": "14iasoo",
+       "text": "Auf NPC schießen / Auto klauen → keine Sterne, keine KI-Polizei",
+       "done": false
+      },
+      {
+       "id": "1ybedod",
+       "text": "Lange sprinten/schwimmen → Ausdauer nie leer",
+       "done": false
+      },
+      {
+       "id": "1h4y2kr",
+       "text": "Laden-, Job- und Händler-NPC anrempeln und schlagen: bleibt stehen, reagiert nicht, wehrt sich nicht – auch nach erneutem Einstreamen; Ladenraub und Shop weiter nutzbar",
+       "done": false
+      },
+      {
+       "id": "1fg0xa9",
+       "text": "/anim-Animationen: weicher Übergang; Item benutzen und mit E abbrechen: Animation läuft weich aus",
+       "done": false
+      },
+      {
+       "id": "1dygbuq",
+       "text": "Sperrzone per Rundmeldung: Kreis blinkt rot/blau, nach Aufheben weg",
+       "done": false
+      },
+      {
+       "id": "17br5dl",
+       "text": "Wegpunkt setzen (Karte, Orten): Wegpunkt und Route in Blau #4f8cff",
+       "done": false
+      },
+      {
+       "id": "14klcpm",
+       "text": "24.12.: Schnee (XMAS) und Fußspuren; 27.12. zurück zum vorherigen Wetter; Ostereier nur Karfreitag–Ostermontag",
+       "done": false
+      },
+      {
+       "id": "h5d32p",
+       "text": "`/ev create Rennen` → alle bekommen Hinweis; `/eventjoin`; `/ev tp`; `/ev back`",
+       "done": false
+      },
+      {
+       "id": "1m4kay1",
+       "text": "`/ev points Vorname Nachname 5`, `/eventtop`; `/ev reward 1 1000` zahlt aufs Konto; `/ev end` meldet Rangliste",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "7. Charakter",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "11etghm",
+       "text": "Elternporträts im Creator sichtbar; Farbpaletten zeigen echte Haar-/Makeup-Farben, Auswahl wirkt sofort",
+       "done": false
+      },
+      {
+       "id": "10y65i0",
+       "text": "Maus dreht den Charakter flüssig, Mausrad zoomt, Kamera-Knöpfe mit weichem Übergang",
+       "done": false
+      },
+      {
+       "id": "1rmhu6j",
+       "text": "Regler ziehen: live; Rückgängig nimmt den ganzen Zug zurück; „Zufall Bereich/Alles“, „Zurücksetzen“",
+       "done": false
+      },
+      {
+       "id": "gquqst",
+       "text": "„Einreisen“ mit nicht angesehenen Bereichen: Hinweis, zweiter Klick reist ein; nach Relog alles gespeichert, Server-Log ohne „Creator-Paket … verworfen“",
+       "done": false
+      },
+      {
+       "id": "ljh7w9",
+       "text": "Haaransatz: Übergang sichtbar, Tattoos bleiben; andere Spieler sehen ihn (auch nach Friseur)",
+       "done": false
+      },
+      {
+       "id": "dptdwe",
+       "text": "Friseur: Frisur aus Liste, Farben, Preis stimmt; gekauft wird die zuletzt gewählte Auswahl; zu wenig Bargeld → Hinweis",
+       "done": false
+      },
+      {
+       "id": "16lx65v",
+       "text": "Schönheitsklinik: nur erlaubte Bereiche; Regler schnell ziehen, danach stimmt das Aussehen",
+       "done": false
+      },
+      {
+       "id": "g8qntw",
+       "text": "`/recreatechar`: Creator mit eigenem Aussehen, ohne Kleidung-Reiter; „Fertig“ → neues Gesicht, alte Kleidung, alter Ort/Dimension",
+       "done": false
+      },
+      {
+       "id": "nyekj1",
+       "text": "Während der Neuerstellung ausloggen → beim Login am alten Ort, Creator öffnet sich wieder; `/restorechar` holt das alte Aussehen zurück",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "8. Kampf und Anti-Cheat",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "7ymszb",
+       "text": "Kopfschuss mit Pistole, Gewehr und Sniper macht nicht mehr Schaden als ein Körpertreffer",
+       "done": false
+      },
+      {
+       "id": "lhogzt",
+       "text": "Normal spielen (laufen, fahren, fliegen, Fallschirm, Boot, Zug, getragen werden, Garage, Häuser, Jumppoints, Respawn): keine „Verdacht“-Meldungen",
+       "done": false
+      },
+      {
+       "id": "1k92h0e",
+       "text": "30 s geradeaus sprinten → keine Meldung, kein Checkpoint-Prison",
+       "done": false
+      },
+      {
+       "id": "eztr1f",
+       "text": "Admin: /tp, /goto, /gethere, /getveh mit Insassen, Noclip im Admindienst – keine Meldungen",
+       "done": false
+      },
+      {
+       "id": "o13t6o",
+       "text": "Halloween-Event: Fahrzeug-Explosionen lösen nichts aus",
+       "done": false
+      },
+      {
+       "id": "1ilkcrf",
+       "text": "Kopfschuss-Quote: mit /acinfo prüfen, ob Kopftreffer erkannt werden (`hitComponent` 20)",
+       "done": false
+      },
+      {
+       "id": "1ffpcyd",
+       "text": "Godmode-Prüfung: Schusswechsel, Medikit/Weste im Kampf, Paintball – keine Erkennung",
+       "done": false
+      },
+      {
+       "id": "nvy3iy",
+       "text": "Großer Geldzugang (z. B. Hausverkauf) → nur Hinweis „Geldsprung“ im Team, keine Strafe",
+       "done": false
+      },
+      {
+       "id": "1ceoqz2",
+       "text": "Prison: Waffe ziehen und Inventar öffnen geht nicht; nach Entlassung Waffen wieder da",
+       "done": false
+      },
+      {
+       "id": "46cz3r",
+       "text": "Checkpoint-Prison: Bereich verlassen, ins Fahrzeug steigen, Relog – jeweils zurück am Start",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "9. Admin und Support",
+   "groups": [
+    {
+     "title": "Befehle",
+     "items": [
+      {
+       "id": "vppp5d",
+       "text": "`/veh`, `/dv`, `/fixveh`, `/getveh`, `/gotoveh`, `/revive`, `/reviveall`, `/uncuff`, `/rocket`, `/giveitem`",
+       "done": false
+      },
+      {
+       "id": "ddd52n",
+       "text": "`/createdv` und `/refreshvehicles` (Testserver, Level 7)",
+       "done": false
+      },
+      {
+       "id": "7mbc1t",
+       "text": "`/warn`, `/warns`, `/unwarn`: Verwarnung beim Spieler, Liste, Zurücknehmen zählt neu",
+       "done": false
+      },
+      {
+       "id": "19s0o79",
+       "text": "`/tban Vorname Nachname 1 Test`: Spieler nach 10 s getrennt, Login nennt Ablaufdatum, danach wieder möglich; `/unban` hebt auch den Zeitbann auf",
+       "done": false
+      },
+      {
+       "id": "rbetek",
+       "text": "`/acinfo`, `/acpardon`, `/acrelease` (Prison beendet, Geld erstattet, Akte −1), `/acnote`, `/acset`; `/cpjail` mit 1–8 Checkpoints",
+       "done": false
+      },
+      {
+       "id": "1hcz0jv",
+       "text": "`/fraktionsfahrzeuge`: Setzen (Fraktion, Garage, Modell, Menge) → Fahrzeuge in der Fraktionsgarage; Übersicht; Löschen mit Bestätigung (auch ausgeparkt verschwindet)",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Rechte und Protokoll",
+     "items": [
+      {
+       "id": "v78mu9",
+       "text": "`/rechte` (nur Projektleiter): Suche/Kategorie, Häkchen wirken sofort, Rang zurücksetzen",
+       "done": false
+      },
+      {
+       "id": "1qako57",
+       "text": "Ohne gesetzte Häkchen darf jeder Rang genau das, was er vorher durfte (Supporter /kick ja, /ban nein)",
+       "done": false
+      },
+      {
+       "id": "10qcrq7",
+       "text": "Zusatzrolle vergeben (Eventverwaltung, Gamedesign) → Meldung, Befehle erlaubt; Entziehen wirkt sofort",
+       "done": false
+      },
+      {
+       "id": "1j9s9l4",
+       "text": "Admin-Log: jede Admin-Handlung erscheint, mit Rang, Ort, Dimension und Ziel-Account; Discord-Kanal `admin` bekommt sie gesammelt",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Support-Laptop (Adminpanel)",
+     "items": [
+      {
+       "id": "zb573l",
+       "text": "Spielerliste → Adminpanel: breit, Daten, Verwarnungen, letzte Admin-Aktionen, Kopfzeile sichtbar",
+       "done": false
+      },
+      {
+       "id": "1v0qssa",
+       "text": "Rang 3: nur Teleport/Kick/Verwarnen/Chat; Rang 7: alles",
+       "done": false
+      },
+      {
+       "id": "hinktf",
+       "text": "Geld geben/nehmen (Bar/Bank) mit Grund, Spieler bekommt Hinweis, Admin-Log mit Vorher/Nachher",
+       "done": false
+      },
+      {
+       "id": "10q4squ",
+       "text": "Teleport an Koordinaten, Admin-Knast, CP-Prison, Charakter neu erstellen aus dem Fenster",
+       "done": false
+      },
+      {
+       "id": "j2fsdc",
+       "text": "Zeitbann mit Dauer und Grund (ab Rang 4): Spieler wird gekickt, Login danach gesperrt",
+       "done": false
+      },
+      {
+       "id": "ebmwb3",
+       "text": "Charaktere: „x von y erlaubt“ sichtbar; Anzahl setzen (ab Rang 6, in /rechte änderbar), weniger als vorhandene nicht wählbar; Admin-Log",
+       "done": false
+      },
+      {
+       "id": "1ihp65y",
+       "text": "Anti-Cheat-Akte ab Rang 3; Vermerk setzen/löschen; Rang 6 „Strafe aufheben“/„Akte zurücksetzen“ erst nach zweitem Klick",
+       "done": false
+      },
+      {
+       "id": "r0dy9t",
+       "text": "Reiter „Anti-Cheat“: Schwellen sichtbar; ab Rang 8 speichern, ungültige Werte abgelehnt; Admin-Log",
+       "done": false
+      }
+     ]
+    },
+    {
+     "title": "Einstellungen und Balancing",
+     "items": [
+      {
+       "id": "rrfbhn",
+       "text": "`/settings`: ohne Rang 8 abgelehnt; Payday-Intervall 30 min, Gangwar-Cooldown wirken; ungültige Zahl abgelehnt; „Standard“ setzt zurück; nach Neustart erhalten; Admin-Log vorher/nachher",
+       "done": false
+      },
+      {
+       "id": "6vyzxw",
+       "text": "`/balance`: Rang 7 ansehen, Rang 8 ändern; Faktor Pistol 0,5 spürbar; Rückgängig; Admin-Log/Webhook mit Vorher/Nachher",
+       "done": false
+      },
+      {
+       "id": "1awkchi",
+       "text": "Handling sultan `fBrakeForce`/`fInitialDriveForce` → als Fahrer sofort spürbar; leer → Standard; Neu-Einsteigen übernimmt Werte",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "10. Gesamt-Fehleranalyse (12.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1svuqxe",
+       "text": "Pistole + Heavy Pistol: mit einer schießen, beide einpacken – Magazine entsprechen der tatsächlich übrigen Munition",
+       "done": false
+      },
+      {
+       "id": "17ouy1d",
+       "text": "Revolver/Machinepistol/Mk2-Waffen: Munition wird beim Schießen korrekt abgezogen (Munitionstyp-Zuordnung)",
+       "done": false
+      },
+      {
+       "id": "5fj8wy",
+       "text": "Fahrzeugschlüssel weitergeben, Server neu starten: Schlüsselinhaber kann auf-/abschließen und starten",
+       "done": false
+      },
+      {
+       "id": "d5gegv",
+       "text": "Lagerhalle/Fahrzeug per Makler verkaufen: alte Schlüssel funktionieren nicht mehr",
+       "done": false
+      },
+      {
+       "id": "1x7yikv",
+       "text": "Fraktionskasse abheben bei knappem Stand: kein Minus",
+       "done": false
+      },
+      {
+       "id": "1gen1qn",
+       "text": "Im X-Menü sterben: danach Kamera frei, X/N funktionieren wieder",
+       "done": false
+      },
+      {
+       "id": "1cq4orl",
+       "text": "Handy offen, aus dem Fahrzeug geworfen: Mauszeiger weg, Handy-Animation endet",
+       "done": false
+      },
+      {
+       "id": "10afcrn",
+       "text": "Gefesselt mit offenem Handy: Fesselanimation bleibt",
+       "done": false
+      },
+      {
+       "id": "1ipvgys",
+       "text": "Admindienst verlassen mit Noclip: Noclip und Unsichtbarkeit aus",
+       "done": false
+      },
+      {
+       "id": "nipbwe",
+       "text": "Notruf annehmen/Rundmeldung außer Dienst: abgelehnt",
+       "done": false
+      },
+      {
+       "id": "2mfqtu",
+       "text": "Inhaftieren, danach Bußgeld-Mail bezahlen: kein Geld abgebucht",
+       "done": false
+      },
+      {
+       "id": "6ipnui",
+       "text": "Gruppenanruf, Teilnehmer stirbt: aus dem Anruf entfernt",
+       "done": false
+      },
+      {
+       "id": "1fmqynd",
+       "text": "SMS an neue Nummer, sofort zweite SMS: beide kommen an",
+       "done": false
+      },
+      {
+       "id": "bk60x9",
+       "text": "ATM: Betrag mit Komma („50,5“) einzahlen/überweisen funktioniert",
+       "done": false
+      },
+      {
+       "id": "1pqiqg2",
+       "text": "Megafon im Dienst, Dienst beenden: Reichweite zurück auf Normal",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "11. Rekrutenrang und Fraktionssperre (12.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1blt7f0",
+       "text": "SAPD/SAMD/Army einladen: neues Mitglied hat Rang 0, Laptop/Ausweis zeigen „Rekrut“; Befördern auf Rang 1 möglich, Herabstufen unter 1 nicht",
+       "done": false
+      },
+      {
+       "id": "2dmt70",
+       "text": "Rekrut (Rang 0) kündigen: keine Fraktionssperre, sofort neu einladbar",
+       "done": false
+      },
+      {
+       "id": "2pgd2g",
+       "text": "Rang 1 am selben Tag kündigen: 7 Tage Sperre; nach 3–7 Tagen: 3 Tage; nach mehr als 7 Tagen: keine",
+       "done": false
+      },
+      {
+       "id": "icyx6z",
+       "text": "FIB/DOJ/DMV/Gang einladen: weiterhin Rang 1, alte Sperrregel",
+       "done": false
+      },
+      {
+       "id": "haz9yw",
+       "text": "Support-Laptop → Spieler: „Fraktionssperre bis …“ sichtbar, „Fraktionssperre aufheben“ hebt sie auf (nur mit Recht remfs, in /rechte einstellbar)",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "12. Offene Punkte und Migrationen V032–V040 (12.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "qv0a2q",
+       "text": "Serverstart: Konsole zeigt V032–V040 ohne FEHLER-Zeilen (Backup vorher angelegt)",
+       "done": false
+      },
+      {
+       "id": "155wrz7",
+       "text": "FIB-Einladung: neues Mitglied ist „Rekrut“; Kündigung als Rekrut ohne Sperre, ab Rang 1 gestaffelt",
+       "done": false
+      },
+      {
+       "id": "1a3mlks",
+       "text": "Gang-Einladung: „Rekrut“; Kündigung als Rekrut nach 1 Tag → 7 Tage Sperre",
+       "done": false
+      },
+      {
+       "id": "1smli71",
+       "text": "Darknet-Kick nach 5 Tagen → 3 Tage Sperre; Darknet-Logos sichtbar",
+       "done": false
+      },
+      {
+       "id": "12ajmfq",
+       "text": "Charaktererstellung bis „Fertig“ normal durchlaufen",
+       "done": false
+      },
+      {
+       "id": "1gaq1mh",
+       "text": "Fahrzeug parallel einparken und abschleppen lassen → Meldung „passiert gerade schon etwas“",
+       "done": false
+      },
+      {
+       "id": "a8c3e2",
+       "text": "Labor aufbrechen: Beute 5–15 %, auch aus Lagern von Offline-Mitgliedern; nach 30 min kein Zugriff mehr",
+       "done": false
+      },
+      {
+       "id": "1s27wq4",
+       "text": "Zwei Läden kurz hintereinander überfallen → zweiter Raub mit Restzeit abgelehnt",
+       "done": false
+      },
+      {
+       "id": "1m6w2qq",
+       "text": "Fraktion: Chat-Sperre während Eingabefenster (chat_disable) und Freigabe danach",
+       "done": false
+      },
+      {
+       "id": "1am61ff",
+       "text": "`/monitor` als Admin; Discord-Warnung bei hohem Lag (optional)",
+       "done": false
+      },
+      {
+       "id": "bmdzhb",
+       "text": "Fraktionsbank: Rang 10 hebt über 50.000 $/Tag ab → abgelehnt mit Restlimit; Leitung bekommt Meldung ab 25.000 $",
+       "done": false
+      },
+      {
+       "id": "187k0ir",
+       "text": "Items 322–376 im Inventar sichtbar (Beamtenwaffen beim Einpacken)",
+       "done": false
+      },
+      {
+       "id": "1lw9a7y",
+       "text": "Szenarien Humane Labs, Staatsbank, Fleeca: Startpunkte und Lager erreichbar, Meldung an Staat",
+       "done": false
+      },
+      {
+       "id": "1x4elpz",
+       "text": "Weed: Erntemenge nach Neustart unverändert",
+       "done": false
+      },
+      {
+       "id": "f39mq5",
+       "text": "Fort Zancudo: Army-Fahrzeuge landen nach Kauf in „Fort Zancudo Garage Fraktion“",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "13. Neue Systeme (12.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "r9ob3c",
+       "text": "Serverstart: V041–V044 ohne FEHLER; Stichprobe Umlaute (jobs: „Gärtner“), Zancudo-Tore für Army",
+       "done": false
+      },
+      {
+       "id": "lhw9jk",
+       "text": "Log-Aufbewahrung: am Folgetag Konsole 05:00 „Log-Aufbewahrung“ prüfen; Backup-Datei .sql.gz vorhanden",
+       "done": false
+      },
+      {
+       "id": "1ba2jse",
+       "text": "`/acstats 7` liefert Auswertung",
+       "done": false
+      },
+      {
+       "id": "otrug6",
+       "text": "Trucker/Lieferfahrer/Bus: Job im Rathaus annehmen, Depot, eine Tour fahren, Lohn im Payday; Koordinaten (Depots, Haltestellen) prüfen",
+       "done": false
+      },
+      {
+       "id": "1y5xsfb",
+       "text": "`/support Text` → Ticket im Support-Laptop, übernehmen, antworten, Spieler sieht Antwort, `/ticket 1 Text`",
+       "done": false
+      },
+      {
+       "id": "1mrdawc",
+       "text": "Tablet → Marktplatz: Anzeige aufgeben (Gebühr), suchen, löschen; Moderation mit Grund",
+       "done": false
+      },
+      {
+       "id": "1bg1n9t",
+       "text": "Neuer Charakter: Tutorial nach Intro, alle 7 Wegpunkte, Belohnung einmal; `/tutorial skip`",
+       "done": false
+      },
+      {
+       "id": "t36u3y",
+       "text": "`/gebiet setzen 3 13` → Kreis in Gangfarbe; Einkommen (Schnellmodus 2 min); `/gebiete`, `/schutzgeld` an Shop 13",
+       "done": false
+      },
+      {
+       "id": "5tghpw",
+       "text": "Mietwagen am LSIA mieten, abschließen (L), Motor (O), Rückgabe mit Kaution; `/firmenverleih`",
+       "done": false
+      },
+      {
+       "id": "cxrexb",
+       "text": "Dietrich an NPC-Wagen: aufbrechen, im Wagen kurzschließen, beim Hehler (Gang) verkaufen; Spielerfahrzeug → Alarm + Leitstelle",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "14. Fehlerrunde (13.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "k10ep2",
+       "text": "FIB-Mitglied im Dienst suspendieren → Dienstwaffen weg, Zivilwaffen bleiben; dasselbe bei GTF-Entzug und Army/DOJ-Kündigung",
+       "done": false
+      },
+      {
+       "id": "xeuhnu",
+       "text": "Neuer Charakter: Creator abschließen, herumlaufen, reconnecten → Position gespeichert",
+       "done": false
+      },
+      {
+       "id": "m88i8n",
+       "text": "Waffe nachladen/Resync (F8 `iv:weapon:resync` bzw. Waffenwechsel) → Munition bleibt gleich; Munitionsanzeige nach Schüssen korrekt (Cap je Typ)",
+       "done": false
+      },
+      {
+       "id": "1hnigp9",
+       "text": "Friseur: Zahlung abbrechen → altes Aussehen, Fenster zu, beweglich",
+       "done": false
+      },
+      {
+       "id": "obvdjo",
+       "text": "Rang 0: Payday-Lohn, Ausrüstung am Spind, Einzahlen in Fraktionsbank; Akteneintrag löschen verweigert",
+       "done": false
+      },
+      {
+       "id": "59wv2l",
+       "text": "Paintball: kurz vor Rundenende sterben → am Eingang lebendig",
+       "done": false
+      },
+      {
+       "id": "dxwzpd",
+       "text": "Kleidungsmenü (Kleidung an/aus) offen → laufen möglich",
+       "done": false
+      },
+      {
+       "id": "1knqnbs",
+       "text": "Funk: Taste drücken → sofort hörbar, loslassen → sofort stumm",
+       "done": false
+      },
+      {
+       "id": "aisio",
+       "text": "Firmen-Mietwagen: anderes Firmenmitglied kann nicht einsteigen/einparken; Kaution bei Rückgabe",
+       "done": false
+      },
+      {
+       "id": "143tesw",
+       "text": "Routenjob: normale Tour bezahlt; Teleport zum Ziel → ohne Lohn",
+       "done": false
+      },
+      {
+       "id": "t95c9d",
+       "text": "Gangwar an Ort einer dritten Gang → Gebiet bleibt beim Besitzer",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "15. Entscheidungen 13.12.2026",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "gptsc8",
+       "text": "Serverstart: V045 (Jumppoint 22 → Army) und V046 ohne FEHLER",
+       "done": false
+      },
+      {
+       "id": "1gmjd20",
+       "text": "Visum 3: Einladung annehmen → Rang 0; Beförderung auf Rang 1 mit Visum 3 abgelehnt (Staat ab 4, Gang ab 5)",
+       "done": false
+      },
+      {
+       "id": "1tzzxg9",
+       "text": "Payday als Rekrut: 90 % des Rang-1-Lohns",
+       "done": false
+      },
+      {
+       "id": "a9wi9",
+       "text": "Dritten Verarbeiter befüllen → Meldung „höchstens 2“; Gold seltener",
+       "done": false
+      },
+      {
+       "id": "c04g4k",
+       "text": "Camper: Besitzer/Gang offline → kocht nicht; zwei Camper einer Gang → nur einer kocht",
+       "done": false
+      },
+      {
+       "id": "1b52f6y",
+       "text": "Busfahrer ohne Personenbeförderungsschein → abgelehnt",
+       "done": false
+      },
+      {
+       "id": "y2wqzt",
+       "text": "Diebstahl Spielerfahrzeug: Eigentümer + Schlüsselinhaber bekommen Wegpunkt, LSPD-Laptop Notruf „Modell (Kennzeichen)“ mit Route; teures Auto dauert länger",
+       "done": false
+      },
+      {
+       "id": "sjvy7m",
+       "text": "Gestohlenes Auto in der Verwahrstelle: „kostenlos abholen“, auch nach Serverneustart",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "16. Neue Systeme und Wünsche 13.12.2026",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1veb8yq",
+       "text": "Serverstart: V047–V054, V056, V058 ohne FEHLER; Index `uq_characters_dienstnummer` vorhanden",
+       "done": false
+      },
+      {
+       "id": "pkrb4s",
+       "text": "Unsichtbarer Berg (Tongva Hills): GTA komplett neu starten, dann `/mapdiag` an der Stelle, Ausgabe weitergeben; `/mapdiag ipl hei_cs1_05 aus/an`; zusätzlich `/mapdiag weston an` am Anwesen (ca. -2600/1875/166): Hang und Anwesen sichtbar/begehbar? Ergebnis (Weston-Kandidaten aktiv x/15) weitergeben, danach `/mapdiag weston aus`",
+       "done": false
+      },
+      {
+       "id": "16jt6o4",
+       "text": "Marktplatz: Klick auf fremde Nummer → Handy-Anrufansicht; Inserent nur „V. N.“; Gebühr nur vom Konto, bei zu wenig Guthaben nichts gebucht",
+       "done": false
+      },
+      {
+       "id": "18s06r6",
+       "text": "Laptop-Übersicht/Mitgliederliste, Taxi-App: Nummer anklicken ruft an; Leitstellen-Notruf-Button weiter ok",
+       "done": false
+      },
+      {
+       "id": "11kbyoa",
+       "text": "Sperrzone mit Kartenmarker → am Marker; ohne → an eigener Position; Farben nur minimal dunkler",
+       "done": false
+      },
+      {
+       "id": "yvdr6a",
+       "text": "Support-Chat zum Ticket: Zeilen beider Seiten sofort im Ticketverlauf; App-Antwort einmal; /close, „erledigt“, Logout beenden sauber",
+       "done": false
+      },
+      {
+       "id": "twh0oa",
+       "text": "Dienstnummer als R10 setzen/entfernen (auch offline), doppelte Nummer abgelehnt, unter R10 keine Box",
+       "done": false
+      },
+      {
+       "id": "1jl45n2",
+       "text": "F2/F3: Handy rechts, Tablet links in der Hand, für andere sichtbar; weg bei Schließen, Tod, Fesseln, Einsteigen, Ragdoll, Disconnect",
+       "done": false
+      },
+      {
+       "id": "1wrs57m",
+       "text": "Kredit: Auto/Haus finanzieren, Rate im Payday, 3 Mahnungen → Pfändung, Tilgung, Verkaufssperre",
+       "done": false
+      },
+      {
+       "id": "1csbw2s",
+       "text": "Hypothek (Schnellmodus): Haus mit 3 Mahnungen → Hypothek-Meldung + Handy, roter Hinweis an der Haustür, Erinnerungen, `/kredit` auslösen bzw. `/kredit automatisch an`, ohne Auslösen nach 20 min verstaatlicht (Auszahlung, Meldung beim nächsten Login), `/hypothekverlaengern`",
+       "done": false
+      },
+      {
+       "id": "1qyw0vf",
+       "text": "Jagd: Jagdschein (DMV), Gewehr kaufen, Tiere im Gebiet, Ausnehmen mit Messer, Wilderei-Notruf, Wildhändler; Fisch-/Rohstoffhändler führen wieder Items",
+       "done": false
+      },
+      {
+       "id": "1xoa4iv",
+       "text": "Erfolge: Profil → Erfolge, Freischaltmeldung, /erfolge",
+       "done": false
+      },
+      {
+       "id": "1wf8e4v",
+       "text": "Weazel News: `weazel.businessId` setzen, Artikel schreiben/veröffentlichen, Werbung buchen, Moderation im Support",
+       "done": false
+      },
+      {
+       "id": "1e5bl96",
+       "text": "Lifeinvader: Kategorie, Melden, Moderation, Anzeige nach Neustart noch da; Geldfluss-Reiter",
+       "done": false
+      },
+      {
+       "id": "967c1i",
+       "text": "Lotterie, Scheidung, Haftbefehl (Ausstellen, Vollstrecken über Zelle), Taxameter, Nagelband, Boombox-Ton (Sender eintragen)",
+       "done": false
+      },
+      {
+       "id": "1aazppw",
+       "text": "Bau: /creategarage wirkt sofort, /buildlist, /buildmove, /buildremove mit Abhängigkeitssperre; /tuerlog als Leitung",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "17. Wünsche Runde 2 (13.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1rav9o",
+       "text": "Megafon: B hört A bei ca. 60 m, bei ca. 70 m nicht",
+       "done": false
+      },
+      {
+       "id": "9bo2zd",
+       "text": "Funk Kanal 200, kurzer PTT: Name erscheint sofort im HUD",
+       "done": false
+      },
+      {
+       "id": "1auxx8r",
+       "text": "NativeUI ohne Mauszeiger: Pfeile (auch halten), Enter, ESC/Backspace; Funk und GTA-Handy reagieren nicht",
+       "done": false
+      },
+      {
+       "id": "op1bt1",
+       "text": "FIB-Lobby (ca. 105/-745/45): Erdgeschoss sichtbar, Jumppoints 2 und 12; `/mapdiag` zeigt FIBlobby aktiv",
+       "done": false
+      },
+      {
+       "id": "61vw5g",
+       "text": "L außen: Auf = 1× Hupe + alle Lichter, Zu = 2× Hupe + kurzes Licht; innen nur Lichter; zweiter Spieler sieht/hört es",
+       "done": false
+      },
+      {
+       "id": "1d93203",
+       "text": "Akte anlegen (FIB/SAPD/DOJ/Army, Alt und Neu): Kategorien scrollen, „Vergeben“ sichtbar und wirksam",
+       "done": false
+      },
+      {
+       "id": "6hb0sz",
+       "text": "Hypothek (Schnellmodus 20 min): Beginn nach 3 verpassten Raten, Erinnerungen, Login-Meldung, Auslösen, Opt-in, Verstaatlichung offline, `/hypotheken`, `/hypothekverlaengern`",
+       "done": false
+      },
+      {
+       "id": "1421p41",
+       "text": "Flugzeugträger (Jumppoint 99) und Mount-Zonah-Untergeschoss (Jumppoint 18) prüfen",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "18. Wünsche Runde 3 (13.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "88v5sk",
+       "text": "Funk mit Spielern verschiedener Fraktionen: Fraktionsfarben, ohne Fraktion weiß",
+       "done": false
+      },
+      {
+       "id": "1g2vq8y",
+       "text": "Special-Duty funkt: Codename schwarz auf hellem Feld, Klarname nirgends",
+       "done": false
+      },
+      {
+       "id": "1nmbw21",
+       "text": "PTT loslassen / Dauerfunk aus: grau, nach ca. 1,5 s ausgeblendet; Werte in /settings → Funk wirken sofort",
+       "done": false
+      },
+      {
+       "id": "220amf",
+       "text": "Mehr als 5 Funker: höchstens 5 Namen, Vielredner oben",
+       "done": false
+      },
+      {
+       "id": "1nluavr",
+       "text": "Zweiter Kredit wird abgelehnt (Hinweis im Finanzierungsfenster); mit loans.maxActivePerCharacter = 2 möglich",
+       "done": false
+      },
+      {
+       "id": "hno9p2",
+       "text": "/settings: einige neue Werte ändern (garage.impoundFee, inventory.eatDrinkCooldownMinutes, heat.bribeCost) und Wirkung ohne Neustart prüfen; „Standard“ setzt zurück",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "19. Wünsche Runde 4 (13.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "z62dqu",
+       "text": "Serverstart: V059–V061 ohne FEHLER",
+       "done": false
+      },
+      {
+       "id": "1nd4vn",
+       "text": "Weston-Anwesen: `/mapdiag weston an` lädt Hang/Anwesen (ingame bestätigt 13.12.2026)",
+       "done": true
+      },
+      {
+       "id": "176fa3c",
+       "text": "FIB „Gesucht“: Personen ab 1 HE, ab 30.000 $ und mit Haftbefehl, auch offline; Klick öffnet Akte; Liste scrollt",
+       "done": false
+      },
+      {
+       "id": "uekiqd",
+       "text": "FIB R10 Verwaltung → Suspendierungen: suspendieren (Grund, Dauer/unbefristet), Ziel sofort außer Dienst, Dienst/Spezialdienst/Zivildienst gesperrt, aufheben",
+       "done": false
+      },
+      {
+       "id": "1ysmmpk",
+       "text": "Lotto: Los 50.000 $, zweites abgelehnt; 19:00–19:45 gelbe Erinnerungen; 20:00 Ankündigung ohne Namen; Gewinner-Meldung",
+       "done": false
+      },
+      {
+       "id": "eq7mrb",
+       "text": "Kick/Kündigung/`/sf`-Wechsel: Dienstnummer und Codename leer, Verlauf „Austritt“/„Admin /sf“",
+       "done": false
+      },
+      {
+       "id": "6k5w76",
+       "text": "Special-Duty mit Codename funkt: Codename im HUD",
+       "done": false
+      },
+      {
+       "id": "1rq9ksk",
+       "text": "Testserver: X ins Leere → eigenes Menü (fesseln/lösen, Geld geben, durchsuchen), Lizenz/Haftbefehl an sich selbst, `/ban` auf sich abgelehnt",
+       "done": false
+      },
+      {
+       "id": "1wkxgdr",
+       "text": "Funk-Farben: FIB dunkler, GOV hellgrau, Army sandfarben",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "20. Wünsche Runde 5 (13.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1svfa0w",
+       "text": "FIB Gesucht: nur Online-Spieler, Reiter „Ortung“ weg, „Orten“ je Zeile setzt Wegpunkt, Namensfeld oben ortet beliebige Online-Spieler, Liste scrollt (Alt/Neu)",
+       "done": false
+      },
+      {
+       "id": "t906g",
+       "text": "Special Units › Verwaltung: Rang 10 / Chief setzt Codename (nur Namensteil, Präfix fest), doppelt abgelehnt (auch offline), Entfernen, Liste scrollt",
+       "done": false
+      },
+      {
+       "id": "1mxc9js",
+       "text": "Suspendieren/Aufheben: E-Mail bei Betroffenem und Leitung (auch offline), Abzeichen „von X“ in Mitgliederlisten, Grund Pflicht in allen Apps",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "21. Wünsche Runde 6 (13.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1a7saza",
+       "text": "Serverstart: V062 ohne FEHLER",
+       "done": false
+      },
+      {
+       "id": "1ncvqki",
+       "text": "FIB Gesucht: „Person orten“-Feld oben wie früher, Liste darunter HE ↓ dann Bußgeld ↓",
+       "done": false
+      },
+      {
+       "id": "wo70b6",
+       "text": "Special-App Verwaltung: Chief ankreuzen (ersetzt alten), Commander max. 3, Leitung-Häkchen gesperrt, Zähler stimmen",
+       "done": false
+      },
+      {
+       "id": "1ehb8k1",
+       "text": "Commander/Chief: Codename ändern, in Fraktions-App Spieler in Unit aufnehmen/entfernen (Entfernen gibt Codename/Rollen frei)",
+       "done": false
+      },
+      {
+       "id": "kmhhne",
+       "text": "/settings: specialUnit.maxMembers/maxChiefs; fraction.memberCap.* und memberCapBad (Einladung abgelehnt bei voll, /sf nur Hinweis)",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "22. Wünsche Runde 7 (13.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1pgk511",
+       "text": "Weston-Anwesen ohne `/mapdiag`: nach Serverneustart und GTA-Neustart Hang/Anwesen sofort da, kein Durchfallen; aus der Ferne (> 200 m) keine falschen LODs/Flackern",
+       "done": false
+      },
+      {
+       "id": "czpfut",
+       "text": "GOV Rang 1–11 im Dienst: GOV-App sichtbar, keine Rang-/Kick-Knöpfe; Army Rang 1–11 entsprechend Army-App",
+       "done": false
+      },
+      {
+       "id": "zi3al5",
+       "text": "Akte: Eintrag mit Hafteinheiten löschen → keine Mail; reines Bußgeld vergeben/löschen → Bußgeld- bzw. Erlass-Mail",
+       "done": false
+      },
+      {
+       "id": "1wwknvs",
+       "text": "Secret-Service-/SF-Chief oder -Commander unter Rang 12: in der eigenen App Spieler in die Unit aufnehmen/entfernen",
+       "done": false
+      },
+      {
+       "id": "h6wru0",
+       "text": "FIB R10: in LSPD/LSMC/DMV/GOV-App und FIB-App → Verwaltung → Mitglied „Verwalten“ → „Suspendieren“: Grund + Dauer (Std./Tage, Schnellwahl) bzw. unbefristet, Liste zeigt danach sofort das Abzeichen; ohne Grund abgelehnt",
+       "done": false
+      },
+      {
+       "id": "242iyc",
+       "text": "Suspendierten erneut öffnen: Stand „bis …/unbefristet“, „von X“, Grund sichtbar; „Aufheben“ mit/ohne Grund, Liste aktualisiert; „Neu festlegen“ ersetzt die Dauer",
+       "done": false
+      },
+      {
+       "id": "19krcab",
+       "text": "FIB-Verwaltungsreiter: kein Suchfeld/Formular mehr; Übersicht „Aktuell suspendiert“ mit Aufheben und „Letzte Vorgänge“ funktioniert; Suspendieren-Knopf weiterhin nur ab fib.suspendMinRank sichtbar (Alt/Neu-Design)",
+       "done": false
+      },
+      {
+       "id": "j6j16",
+       "text": "`/checkliste` auf dem Testserver öffnet das Fenster (Maus an, ESC/X schließt); ohne `islandv_testserver true` kommt „Nur auf dem Testserver verfügbar.“",
+       "done": false
+      },
+      {
+       "id": "inawnv",
+       "text": "Checkliste: ok/Fehler und Notiz setzen, nach Relog noch da mit Name und Uhrzeit; zweiter Tester sieht die Änderung sofort",
+       "done": false
+      },
+      {
+       "id": "1t5p4h7",
+       "text": "Checkliste: Suche, Filter, Auf-/Zuklappen, Fortschritt stimmen; „Ergebnisse kopieren“ lässt sich einfügen; Fenster öffnet ohne Verzögerung",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Bereits ingame getestet",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "t2acbu",
+       "text": "Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)",
+       "done": true
+      },
+      {
+       "id": "1tnuh5d",
+       "text": "Laufstil wählen, ausloggen, einloggen – Laufstil bleibt",
+       "done": true
+      },
+      {
+       "id": "12wiqf1",
+       "text": "Hände hoch (H): geht lebend; geht nicht tot oder gefesselt",
+       "done": true
+      },
+      {
+       "id": "1ey08ig",
+       "text": "Geldautomat ein-/auszahlen, Überweisung",
+       "done": true
+      },
+      {
+       "id": "1ezlbcg",
+       "text": "Shop eines Unternehmens zeigt den Unternehmensnamen",
+       "done": true
+      },
+      {
+       "id": "81s3os",
+       "text": "Tankstelle: Jobfahrzeug lässt sich nicht tanken (Meldung)",
+       "done": true
+      }
+     ]
+    }
+   ]
+  }
+ ]
+};

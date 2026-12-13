@@ -5,16 +5,23 @@
  * ein umformulierter Punkt gilt daher als neu. „Erledigte kopieren“ liefert die getesteten Punkte als Text,
  * damit sie in die Markdown-Datei übernommen werden können.
  *
- * Aufruf: node scripts/gen-testcheckliste.mjs          (schreibt die HTML-Datei)
- *         node scripts/gen-testcheckliste.mjs --check  (Fehlercode 1, wenn die HTML-Datei veraltet ist)
+ * 13.12.2026 (Betreiberwunsch „/checkliste ingame“): Zusätzlich entsteht src/server/devtools/checklist-data.ts – dieselbe
+ * Struktur als Modul für den Server (esbuild bündelt es mit; es liegt im Repository, damit `npm run build:ui` auf dem
+ * VPS ohne diesen Generator auskommt). Die Kennung je Punkt ist dieselbe wie in der HTML-Seite (Hash aus dem
+ * Punkttext): Wandert ein Punkt unverändert in einen anderen Bereich (z. B. „Bereits ingame getestet“), bleibt sein
+ * ingame gespeicherter Stand erhalten. Gleiche Texte an mehreren Stellen erhalten -2, -3 … in Dokumentreihenfolge.
+ *
+ * Aufruf: node scripts/gen-testcheckliste.mjs          (schreibt HTML-Datei und Server-Modul)
+ *         node scripts/gen-testcheckliste.mjs --check  (Fehlercode 1, wenn eine der beiden Dateien veraltet ist)
  */
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'docs', 'TESTCHECKLISTE.md');
 const OUT = join(ROOT, 'docs', 'TESTCHECKLISTE.html');
+const DATA_OUT = join(ROOT, 'src', 'server', 'devtools', 'checklist-data.ts');
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** Kleine Inline-Formatierung: `code` und **fett** */
@@ -60,6 +67,35 @@ export function parseChecklist(md) {
     } else if (!section && line.trim()) doc.intro.push(line.replace(/^- /, ''));
   }
   return doc;
+}
+
+/**
+ * Struktur für die Ingame-Checkliste (/checkliste): { title, sections[{ title, groups[{ title, items[{ id, text, done }] }] }] }.
+ * Kennungen sind innerhalb der Liste eindeutig (Dubletten: Suffix -2, -3 …).
+ */
+export function checklistData(doc) {
+  const seen = new Map();
+  const uniq = (id) => {
+    const n = (seen.get(id) ?? 0) + 1;
+    seen.set(id, n);
+    return n === 1 ? id : `${id}-${n}`;
+  };
+  return {
+    title: doc.title,
+    sections: doc.sections.map((s) => ({
+      title: s.title,
+      groups: s.groups.map((g) => ({ title: g.title, items: g.items.map((it) => ({ id: uniq(it.id), text: it.text, done: it.done })) })),
+    })),
+  };
+}
+
+/** Inhalt von src/server/devtools/checklist-data.ts */
+export function renderDataModule(doc) {
+  return `/* Erzeugt von scripts/gen-testcheckliste.mjs aus docs/TESTCHECKLISTE.md – nicht von Hand ändern. */
+import type { ChecklistData } from './checklist-model';
+
+export const CHECKLIST_DATA: ChecklistData = ${JSON.stringify(checklistData(doc), null, 1)};
+`;
 }
 
 export function renderHtml(doc) {
@@ -222,18 +258,21 @@ ${sec}
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
-  const html = renderHtml(parseChecklist(readFileSync(SRC, 'utf8')));
+  const d = parseChecklist(readFileSync(SRC, 'utf8'));
+  const html = renderHtml(d);
+  const data = renderDataModule(d);
   if (process.argv.includes('--check')) {
-    const cur = existsSync(OUT) ? readFileSync(OUT, 'utf8') : '';
-    if (cur.replace(/\r\n/g, '\n') !== html) {
-      console.error('docs/TESTCHECKLISTE.html ist veraltet – node scripts/gen-testcheckliste.mjs ausführen');
+    const current = (file, text) => (existsSync(file) ? readFileSync(file, 'utf8') : '').replace(/\r\n/g, '\n') === text;
+    if (!current(OUT, html) || !current(DATA_OUT, data)) {
+      console.error('docs/TESTCHECKLISTE.html oder src/server/devtools/checklist-data.ts ist veraltet – node scripts/gen-testcheckliste.mjs ausführen');
       process.exit(1);
     }
-    console.log('Testcheckliste: HTML aktuell');
+    console.log('Testcheckliste: HTML und Server-Daten aktuell');
   } else {
     writeFileSync(OUT, html);
-    const d = parseChecklist(readFileSync(SRC, 'utf8'));
+    mkdirSync(dirname(DATA_OUT), { recursive: true });
+    writeFileSync(DATA_OUT, data);
     const n = d.sections.reduce((a, s) => a + s.groups.reduce((b, g) => b + g.items.filter((i) => !i.done).length, 0), 0);
-    console.log(`Testcheckliste: ${d.sections.length} Bereiche, ${n} offene Punkte → docs/TESTCHECKLISTE.html`);
+    console.log(`Testcheckliste: ${d.sections.length} Bereiche, ${n} offene Punkte → docs/TESTCHECKLISTE.html, src/server/devtools/checklist-data.ts`);
   }
 }

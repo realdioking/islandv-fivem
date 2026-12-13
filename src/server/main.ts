@@ -149,6 +149,7 @@ import { registerVehicleItems } from './vehicles/vehicle-items';
 import { registerFieldItems } from './death/field-items';
 import { registerFractionStorageSlot } from './fraction/storage-slot';
 import { registerMonitoring, startMonitoring } from './core/monitoring';
+import { registerChecklist } from './devtools/checklist';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -292,6 +293,7 @@ export function registerSystems(): void {
   registerFieldItems();
   registerFractionStorageSlot();
   registerMonitoring();
+  registerChecklist(); // 13.12.2026: Ingame-Testcheckliste (/checkliste, nur Testserver)
 }
 
 async function start(): Promise<void> {
