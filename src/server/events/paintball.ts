@@ -73,6 +73,8 @@ const lobbyOf = new Map<number, number>();
 const pending = new Map<number, number>();
 const saved = new Map<number, Saved>();
 const menuOpen = new Set<IvPlayer>();
+/** 13.12.2026: in der Arena getötet und noch nicht wiederbelebt (characterId) – leaveLobby belebt sie am Eingang */
+const downed = new Set<number>();
 
 export async function loadPaintball(q: Queryable = db()): Promise<void> {
   arenas.clear();
@@ -277,6 +279,7 @@ export function leaveLobby(c: Character, notifyPlayer: boolean, teleport = true)
   c.inPaintball = false;
   const s = saved.get(c.characterId);
   saved.delete(c.characterId);
+  const wasDown = downed.delete(c.characterId);
   if (!teleport || !isConnected(p)) return;
   RemoveAllPedWeapons(p.ped, true);
   c.weapons.giveAll();
@@ -285,6 +288,14 @@ export function leaveLobby(c: Character, notifyPlayer: boolean, teleport = true)
   p.position = ENTRANCE;
   p.dimension = 0;
   p.triggerEvent('hud_close', 'Paintball');
+  // 13.12.2026: Tod kurz vor Rundenende/Verlassen – der Respawn-Timer greift nach dem Verlassen nicht mehr,
+  // daher hier am Eingang wiederbeleben (wie im Timer) mit vollem Leben; die Weste von vor dem Eintritt bleibt (P-07).
+  if (wasDown) {
+    resurrect(p, ENTRANCE);
+    p.setHealth(100);
+    if (s) p.armor = s.armor;
+    return;
+  }
   if (s) {
     p.setHealth(s.health);
     p.armor = s.armor;
@@ -341,13 +352,16 @@ export function paintballDeath(c: Character, killer: Character | undefined): boo
     killer.player.triggerEvent('player_syncHealth', 100, 100);
     updateHud(l);
   }
+  downed.add(c.characterId);
   setTimeout(() => {
-    if (!isConnected(c.player) || !c.inPaintball) return;
+    // 13.12.2026: nicht mehr in der Arena → leaveLobby hat bereits am Eingang wiederbelebt, hier nichts doppelt tun
+    if (!isConnected(c.player) || !c.inPaintball || !downed.has(c.characterId)) return;
     const lb = lobbies.get(lobbyOf.get(c.characterId) ?? -1);
     if (!lb) {
       leaveLobby(c, false);
       return;
     }
+    downed.delete(c.characterId);
     const arena = arenas.get(lb.arenaId);
     resurrect(c.player, arena?.spawns[Math.floor(Math.random() * arena.spawns.length)] ?? FALLBACK);
     equip(c, lb);
@@ -405,6 +419,7 @@ export function resetPaintball(): void {
   pending.clear();
   saved.clear();
   menuOpen.clear();
+  downed.clear();
   nextLobbyId = 1;
 }
 export function setArenas(list: Arena[]): void {

@@ -59,6 +59,7 @@
     import BalancePanel from "./BalancePanel"
     import SettingsPanel from "./SettingsPanel"
     import FractionVehicles from "./FractionVehicles"
+    import { WALK_WINDOW_NAMES } from "../../../../src/shared/walk-windows.js"
 
     /*
      * Schließen per Tastatur (Port-Ergänzung): ESC, Backspace (nicht beim Tippen) und die Taste, mit der das Fenster
@@ -69,8 +70,8 @@
     const TOGGLE_KEYS = { Inventory: "i", Smartphone: "F2", Laptop: "F3", Funk: "F4", Animation: "F5" }
     // Diese Fenster schließt der Client (Server bekommt dabei sein Stop-Signal, z. B. press_f2_stop)
     const CLIENT_CLOSE = ["Inventory", "Smartphone", "Laptop", "Funk", "Animation"]
-    // Fenster, mit denen man weiterlaufen kann (Client core/nui.ts WALK_WINDOWS)
-    const WALK_WINDOWS = ["Smartphone", "Laptop", "Funk", "Animation"]
+    // Fenster, mit denen man weiterlaufen kann – gemeinsame Liste mit Client core/nui.ts (13.12.2026: vorher ohne CharacterClothMenu)
+    const WALK_WINDOWS = WALK_WINDOW_NAMES
     // Nicht per Taste schließbar (Pflichtfenster oder eigene Tastenlogik)
     const NO_KEY_CLOSE = ["Login", "CharSelect", "CreateChar", "Deathscreen", "AmmoMinigame", "XMenu"]
     // Tasten, die das Fenster schon selbst behandelt (sonst doppelt)
@@ -121,7 +122,7 @@
             show: function (window, data = null) {
                 this.data = data
                 this.window = window
-                // Handy, Tablet und Funk: Spieler darf damit laufen (Client modules/controls.ts) – nicht festsetzen
+                // Handy, Tablet, Funk, Animationen, Kleidung: Spieler darf damit laufen (Client modules/controls.ts) – nicht festsetzen
                 if (!WALK_WINDOWS.includes(window)) mp.trigger("player_freeze", true)
             },
             /** Fenster schließen wie über seinen Schließen-Knopf; true, wenn etwas geschlossen wurde */

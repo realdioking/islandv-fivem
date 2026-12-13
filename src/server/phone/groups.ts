@@ -68,6 +68,22 @@ const cleanName = (s: string) => s.replace(/[<>]/g, '').trim().slice(0, NAME_MAX
 const onlineById = (characterId: number) => [...characters.values()].find((c) => c.characterId === characterId && c.loaded && isConnected(c.player));
 const ownerOf = (g: PhoneGroup) => [...g.members.values()].find((m) => m.role === ROLE.owner);
 
+/**
+ * 13.12.2026: Änderungen an Mitgliedern/Rollen je Gruppe nacheinander (wie withChatLock in phone/apps.ts). Vorher konnten
+ * zwei gleichzeitige Übertragungen bzw. Übertragen + Verlassen über die awaits hinweg zwei Main-Admins erzeugen.
+ */
+const groupLocks = new Map<number, Promise<unknown>>();
+async function withGroupLock<T>(groupId: number, fn: () => Promise<T>): Promise<T> {
+  const run = (groupLocks.get(groupId) ?? Promise.resolve()).then(fn);
+  const tail = run.catch(() => undefined);
+  groupLocks.set(groupId, tail);
+  try {
+    return await run;
+  } finally {
+    if (groupLocks.get(groupId) === tail) groupLocks.delete(groupId);
+  }
+}
+
 /* ---------- Laden ---------- */
 
 export async function loadGroups(q: Queryable = db()): Promise<number> {
@@ -214,7 +230,10 @@ export async function createGroup(c: Character, name: string, numbers: number[])
   return { group: g };
 }
 
-export async function addMember(c: Character, groupId: number, number: number): Promise<string | null> {
+export function addMember(c: Character, groupId: number, number: number): Promise<string | null> {
+  return withGroupLock(groupId, () => addMemberLocked(c, groupId, number));
+}
+async function addMemberLocked(c: Character, groupId: number, number: number): Promise<string | null> {
   const g = groups.get(groupId);
   const me = g?.members.get(c.characterId);
   if (!g || !me) return 'Du bist nicht in dieser Gruppe.';
@@ -246,7 +265,10 @@ async function setRoleDb(g: PhoneGroup, m: GroupMember, role: number): Promise<v
   await db().execute('UPDATE `phone_group_member` SET `role` = ? WHERE `group_id` = ? AND `character_id` = ?', [role, g.id, m.characterId]);
 }
 
-export async function removeMember(c: Character, groupId: number, characterId: number): Promise<string | null> {
+export function removeMember(c: Character, groupId: number, characterId: number): Promise<string | null> {
+  return withGroupLock(groupId, () => removeMemberLocked(c, groupId, characterId));
+}
+async function removeMemberLocked(c: Character, groupId: number, characterId: number): Promise<string | null> {
   const g = groups.get(groupId);
   const me = g?.members.get(c.characterId);
   const t = g?.members.get(characterId);
@@ -262,7 +284,10 @@ export async function removeMember(c: Character, groupId: number, characterId: n
   return me.role === ROLE.admin ? 'Admins können nur Mitglieder entfernen.' : 'Nur Admins können Mitglieder entfernen.';
 }
 
-export async function setAdmin(c: Character, groupId: number, characterId: number, admin: boolean): Promise<string | null> {
+export function setAdmin(c: Character, groupId: number, characterId: number, admin: boolean): Promise<string | null> {
+  return withGroupLock(groupId, () => setAdminLocked(c, groupId, characterId, admin));
+}
+async function setAdminLocked(c: Character, groupId: number, characterId: number, admin: boolean): Promise<string | null> {
   const g = groups.get(groupId);
   const me = g?.members.get(c.characterId);
   const t = g?.members.get(characterId);
@@ -277,13 +302,19 @@ export async function setAdmin(c: Character, groupId: number, characterId: numbe
   return null;
 }
 
-export async function transferOwner(c: Character, groupId: number, characterId: number): Promise<string | null> {
+export function transferOwner(c: Character, groupId: number, characterId: number): Promise<string | null> {
+  return withGroupLock(groupId, () => transferOwnerLocked(c, groupId, characterId));
+}
+async function transferOwnerLocked(c: Character, groupId: number, characterId: number): Promise<string | null> {
   const g = groups.get(groupId);
   const me = g?.members.get(c.characterId);
   const t = g?.members.get(characterId);
   if (!g || !me) return 'Du bist nicht in dieser Gruppe.';
   if (me.role !== ROLE.owner) return 'Nur der Main-Admin kann die Gruppe übertragen.';
   if (!t || t === me) return 'Die Person ist nicht in der Gruppe.';
+  // 13.12.2026: beide Rollen synchron vor dem ersten await setzen – nie zwei Main-Admins im Speicher
+  t.role = ROLE.owner;
+  me.role = ROLE.admin;
   await setRoleDb(g, t, ROLE.owner);
   await setRoleDb(g, me, ROLE.admin);
   await post(g, null, `${t.number} ist jetzt Main-Admin.`);
@@ -296,11 +327,19 @@ export function successorOf(g: PhoneGroup, leaving: number): GroupMember | undef
   return [...g.members.values()].filter((m) => m.characterId !== leaving).sort((a, b) => b.role - a.role || a.joined - b.joined)[0];
 }
 
-export async function leaveGroup(c: Character, groupId: number): Promise<string | null> {
+export function leaveGroup(c: Character, groupId: number): Promise<string | null> {
+  return withGroupLock(groupId, () => leaveGroupLocked(c, groupId));
+}
+async function leaveGroupLocked(c: Character, groupId: number): Promise<string | null> {
   const g = groups.get(groupId);
   const me = g?.members.get(c.characterId);
   if (!g || !me) return 'Du bist nicht in dieser Gruppe.';
   const next = me.role === ROLE.owner ? successorOf(g, c.characterId) : undefined;
+  // 13.12.2026: Nachfolger synchron vor dem ersten await festlegen (DB folgt unten) – die Gruppe ist nie ohne Main-Admin
+  if (next) {
+    me.role = ROLE.member;
+    next.role = ROLE.owner;
+  }
   await deleteMember(g, c.characterId);
   if (g.members.size === 0) {
     await db().execute('DELETE FROM `phone_group_msg` WHERE `group_id` = ?', [g.id]);
@@ -319,7 +358,10 @@ export async function leaveGroup(c: Character, groupId: number): Promise<string 
   return null;
 }
 
-export async function renameGroup(c: Character, groupId: number, name: string): Promise<string | null> {
+export function renameGroup(c: Character, groupId: number, name: string): Promise<string | null> {
+  return withGroupLock(groupId, () => renameGroupLocked(c, groupId, name));
+}
+async function renameGroupLocked(c: Character, groupId: number, name: string): Promise<string | null> {
   const g = groups.get(groupId);
   const me = g?.members.get(c.characterId);
   if (!g || !me) return 'Du bist nicht in dieser Gruppe.';
@@ -377,6 +419,7 @@ export function registerPhoneGroups(): void {
 /** Für Tests */
 export function resetGroups(): void {
   groups.clear();
+  groupLocks.clear();
   history.clear();
 }
 export const groupOwner = ownerOf;

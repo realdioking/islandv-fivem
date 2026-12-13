@@ -1,4 +1,5 @@
 import { NUI_TRIGGER_CALLBACK, type NuiMessage, type NuiTriggerPayload } from '../../shared/nui-protocol';
+import { WALK_WINDOW_NAMES } from '../../shared/walk-windows.js';
 import { callLocal, onEvent } from './events';
 
 /**
@@ -23,8 +24,9 @@ export function callSubComponent(target: string, refs: string[], method: string,
  * Fenster, mit denen man weiterlaufen kann (Betreiberwunsch 12.12.2026): Handy, Tablet, Funk, Animationen. Solange dort kein
  * Textfeld aktiv ist, kommen Tastatureingaben weiter im Spiel an (SetNuiFocusKeepInput); Kamera, Angriff, Waffenrad
  * und Pausenmenü bleiben gesperrt, damit Maus und ESC nur das Fenster bedienen.
+ * Liste seit 13.12.2026 gemeinsam mit der UI (shared/walk-windows.js), damit Window.vue nicht abweichend festsetzt.
  */
-export const WALK_WINDOWS: ReadonlySet<string> = new Set(['Smartphone', 'Laptop', 'Funk', 'Animation', 'CharacterClothMenu']); // Kleidung an/aus: 12.12.2026
+export const WALK_WINDOWS: ReadonlySet<string> = new Set(WALK_WINDOW_NAMES);
 let cursorVisible = false;
 /** Abfrage des GTA-Pausenmenüs (ESC) für das Ausblenden der Oberfläche */
 export const PAUSE_CHECK_MS = 150;

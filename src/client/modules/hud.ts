@@ -29,8 +29,8 @@ export function initHud(): void {
 
   // hud/licenses: Bestand schickte hudExtras an ein Server-Event, das es nie gab (kein Empfänger) – nicht weitergeleitet
   onEvent('license_getInformation', () => undefined);
-  // Bestand: huds.hud["licenses"] war nirgends definiert – der Aufruf lief ins Leere. Ziel bleibt optional.
-  onEvent('license_sendInformation', (value: string) => callComponent('license', 'returnData', [value], true));
+  // license_sendInformation entfernt 13.12.2026 (tot): weder Bestand-Backend noch Port-Server senden es, und
+  // huds.hud["licenses"] bzw. eine UI-Komponente „license“ gab es nie – der Aufruf lief ins Leere.
 
   onEvent('paintball_update', (value: string) => callComponent('Paintball', 'setData', [value]));
   onEvent('progress_visible', () => callComponent('Progressbar', 'setInvisible'));

@@ -40,7 +40,8 @@
     import Windows from "../windows.js"
 
     export default Windows.register({
-        name: "Lifeinvader",
+        // 13.12.2026: hieß fälschlich „Lifeinvader“ (Kopie) – überschrieb global.components.Lifeinvader und schloss per dismiss das falsche Fenster
+        name: "Shoprob",
         props: {
             data: String
         },

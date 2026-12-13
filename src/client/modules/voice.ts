@@ -78,6 +78,19 @@ export function onRangeChanged(range: number, now: number): boolean {
   return true;
 }
 
+/**
+ * Sende ich gerade im Funk? (13.12.2026) Vorher wartete der Client auf die Sprecherliste des Servers (voice_radio, Takt
+ * RADIO_SYNC_MS = 1 s) – PTT kam dadurch bis zu ~1,3 s verspätet an. Jetzt zählt der eigene Zustand direkt (gleiche Regel
+ * wie talking() in server/voice/index.ts: Kanal, nicht tot, Dauerbetrieb oder PTT gedrückt). Die Zustände setzt weiterhin
+ * nur der Server (funk_activateFunk prüft Funkgerät und Kanal); wer mithört (radio.members), bestimmt allein der Server.
+ */
+export function sendingOnRadio(state: Readonly<Record<string, unknown>>): boolean {
+  if (state.dead) return false;
+  const channel = state.funkKanal === undefined ? -1 : Number(state.funkKanal);
+  // bewusst ohne Rückfall auf radio.talking: die Serverliste hinkt bis 1 s nach und hielte das Senden nach dem Loslassen offen
+  return channel !== -1 && (state.funkStayOnline === true || state.funkPressPushToTalk === true);
+}
+
 function tick(): void {
   const me = PlayerId();
   const myId = GetPlayerServerId(me);
@@ -98,7 +111,7 @@ function tick(): void {
       const d = Math.hypot(pos[0] - pp[0], pos[1] - pp[1], pos[2] - pp[2]);
       if (d < range) targets.add(GetPlayerServerId(pl));
     }
-    if (radio.talking.includes(myId)) for (const id of radio.members) if (id !== myId) targets.add(id);
+    if (sendingOnRadio(state)) for (const id of radio.members) if (id !== myId) targets.add(id);
     if (callPartner >= 0) targets.add(callPartner);
     for (const id of speakerListeners) targets.add(id);
     for (const id of groupPartners) targets.add(id);
@@ -229,4 +242,7 @@ export function initVoice(): void {
     }
   });
   setInterval(tick, 300);
+  // 13.12.2026: PTT-Wechsel sofort ins Sprachziel übernehmen, nicht erst im nächsten 300-ms-Takt
+  const ownBag = `player:${GetPlayerServerId(PlayerId())}`;
+  for (const key of ['funkPressPushToTalk', 'funkStayOnline']) AddStateBagChangeHandler(key, ownBag, () => setTimeout(tick, 0));
 }
