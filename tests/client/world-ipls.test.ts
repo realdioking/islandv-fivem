@@ -59,10 +59,12 @@ describe('initPlaces', () => {
 });
 
 describe('Kandidaten Weston-Anwesen (/mapdiag weston)', () => {
-  it('sind nicht in den Standard-Fixes und haben gültige, eindeutige Namen', () => {
-    const fixed = WORLD_IPL_FIXES.flatMap((f) => [...f.request, ...f.remove].map((n) => n.toLowerCase()));
+  it('sind seit der Ingame-Bestätigung (13.12.2026) Standard-Fix, nie entfernt, mit gültigen, eindeutigen Namen', () => {
+    const requested = WORLD_IPL_FIXES.flatMap((f) => f.request.map((n) => n.toLowerCase()));
+    const removed = WORLD_IPL_FIXES.flatMap((f) => f.remove.map((n) => n.toLowerCase()));
     const names = WESTON_ESTATE_CANDIDATES.map((n) => n.toLowerCase());
-    expect(names.filter((n) => fixed.includes(n))).toEqual([]);
+    expect(names.filter((n) => !requested.includes(n))).toEqual([]);
+    expect(names.filter((n) => removed.includes(n))).toEqual([]);
     expect(new Set(names).size).toBe(names.length);
     for (const n of [...WESTON_ESTATE_CANDIDATES, WESTON_ESTATE_GENERIC]) expect(IPL_NAME.test(n)).toBe(true);
     expect(names).not.toContain(WESTON_ESTATE_GENERIC);

@@ -441,7 +441,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 ## 19. Wünsche Runde 4 (13.12.2026)
 
 - [ ] Serverstart: V059–V061 ohne FEHLER
-- [ ] Weston-Anwesen: GTA neu starten, dort `/mapdiag`, dann `/mapdiag weston an` – Hang/Anwesen sichtbar?
+- [x] Weston-Anwesen: `/mapdiag weston an` lädt Hang/Anwesen (ingame bestätigt 13.12.2026)
 - [ ] FIB „Gesucht“: Personen ab 1 HE, ab 30.000 $ und mit Haftbefehl, auch offline; Klick öffnet Akte; Liste scrollt
 - [ ] FIB R10 Verwaltung → Suspendierungen: suspendieren (Grund, Dauer/unbefristet), Ziel sofort außer Dienst, Dienst/Spezialdienst/Zivildienst gesperrt, aufheben
 - [ ] Lotto: Los 50.000 $, zweites abgelehnt; 19:00–19:45 gelbe Erinnerungen; 20:00 Ankündigung ohne Namen; Gewinner-Meldung
@@ -463,6 +463,12 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Special-App Verwaltung: Chief ankreuzen (ersetzt alten), Commander max. 3, Leitung-Häkchen gesperrt, Zähler stimmen
 - [ ] Commander/Chief: Codename ändern, in Fraktions-App Spieler in Unit aufnehmen/entfernen (Entfernen gibt Codename/Rollen frei)
 - [ ] /settings: specialUnit.maxMembers/maxChiefs; fraction.memberCap.* und memberCapBad (Einladung abgelehnt bei voll, /sf nur Hinweis)
+
+## 22. Wünsche Runde 7 (13.12.2026)
+
+- [ ] Weston-Anwesen ohne `/mapdiag`: nach Serverneustart und GTA-Neustart Hang/Anwesen sofort da, kein Durchfallen; aus der Ferne (> 200 m) keine falschen LODs/Flackern
+- [ ] GOV Rang 1–11 im Dienst: GOV-App sichtbar, keine Rang-/Kick-Knöpfe; Army Rang 1–11 entsprechend Army-App
+- [ ] Secret-Service-/SF-Chief oder -Commander unter Rang 12: in der eigenen App Spieler in die Unit aufnehmen/entfernen
 
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

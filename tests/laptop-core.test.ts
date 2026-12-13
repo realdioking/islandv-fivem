@@ -98,9 +98,11 @@ describe('App-Liste (Laptop.getData)', () => {
     c.duty = true;
     for (const f of [6, 7]) {
       c.fractionId = f;
+      c.fracRank = 1; // 13.12.2026: eigene App in jedem Rang, fremde erst ab Rang 12
+      expect(pages()).toContain(f === 6 ? 'GOV' : 'U.S.ARMY');
+      expect(pages()).not.toContain(f === 6 ? 'U.S.ARMY' : 'GOV');
       c.fracRank = 9;
-      expect(pages()).not.toContain('GOV');
-      expect(pages()).not.toContain('U.S.ARMY');
+      expect(pages()).not.toContain(f === 6 ? 'U.S.ARMY' : 'GOV');
       c.fracRank = 12;
       const apps = L.laptopApps(c, 0);
       expect(apps.find((a) => a.appName === 'GOV')).toMatchObject({ page: 'GOVERMENT' });

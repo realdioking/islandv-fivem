@@ -64,8 +64,10 @@ export function laptopApps(c: Character, admin: number, businessName?: string): 
       // BUG-79: Im Bestand waren die Bezeichnungen vertauscht und ARMY.vue nie eingebunden – GOV (6) verwaltete sich über
       // „U.S.ARMY“, die Army (7) landete auf der GOV-Seite ohne eigene Verwaltung. Jetzt: „GOV“ = GOV-Seite (eigene Leitung
       // + Übersicht für 2/3/7), „U.S.ARMY“ = ARMY-Seite (eigene Leitung + Übersicht für 2/3/6). Rangschwellen unverändert.
-      if (((f === 2 || f === 3 || f === 6 || f === 7) && c.fracRank >= 12) || f === 3) apps.push(['GOV', 'GOVERMENT', 'usms.png']);
-      if (((f === 2 || f === 3 || f === 6 || f === 7) && c.fracRank >= 12) || f === 3) apps.push(['U.S.ARMY', 'ARMY', 'usms.png']);
+      // 13.12.2026 (Betreiberwunsch): GOV sieht die GOV-App und die Army die ARMY-App in jedem Rang (wie SAPD die LSPD-App);
+      // Leitungsaktionen prüfen den Rang weiterhin serverseitig (state-app.ts). Fremdeinsicht unverändert ab Rang 12.
+      if (f === 6 || f === 3 || ((f === 2 || f === 7) && c.fracRank >= 12)) apps.push(['GOV', 'GOVERMENT', 'usms.png']);
+      if (f === 7 || f === 3 || ((f === 2 || f === 6) && c.fracRank >= 12)) apps.push(['U.S.ARMY', 'ARMY', 'usms.png']);
       if (((f === 2 || f === 3 || f === 6 || f === 7) && c.fracRank >= 10) || c.specialduty || c.swatchief || c.hrtchief || c.sfchief || c.secrservchief || isUnitCommander(c)) {
         // 13.12.2026: auch Commander der Unit (fraction/special-unit.ts, wie laptop/special.ts specialAccess)
         apps.push(['Special Units', 'SPECIAL', 'hacker.png']);

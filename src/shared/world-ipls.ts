@@ -19,17 +19,14 @@ export interface WorldIplFix {
   label: string;
 }
 
-export const WORLD_IPL_FIXES: readonly WorldIplFix[] = [
-  { label: 'FIB HQ Lobby (Erdgeschoss)', remove: ['FIBlobbyfake'], request: ['FIBlobby'] },
-];
-
 /** Herkunftskennung in core/ipls.ts (→ /mapdiag-Spalte „source“) */
 export const WORLD_IPL_SOURCE = 'world';
 
 /**
  * Kandidaten Weston-Anwesen / Tongva Hills (13.12.2026, Betreibermeldung „berg am Devin Weston anwesen inklusive
- * anwesen immernoch unsichtbar“ – man fällt durch). NICHT standardmäßig geladen, nur per `/mapdiag weston an|aus`
- * beim eigenen Client testbar.
+ * anwesen immernoch unsichtbar“ – man fällt durch). 13.12.2026: ingame bestätigt („Wenn ich /mapdiag weston an mache
+ * dann wird der berg geladen und funktioniert wieder!“) → jetzt Standard in WORLD_IPL_FIXES (jeder Client beim Start).
+ * `/mapdiag weston an|aus` bleibt als Diagnose; `aus` entfernt nur, was es selbst geladen hat (Standard bleibt).
  *
  * Belegt:
  *  - Seit GTA-Online-DLC „A Safehouse in the Hills“ (mp2025_02, Build ≥ 3717; der Server erzwingt 3751) ersetzt das
@@ -41,8 +38,8 @@ export const WORLD_IPL_SOURCE = 'world';
  *  - hei_ch1_09_mansion_generic ist die verschlossene Standardversion; bob74 schaltet sie nur in > 200 m Entfernung
  *    ein, weil die begehbare Version falsche LODs hat (lib/observers/mansionCullHandler.lua, Commit 421fe33, Issue #189).
  * Vermutet (nicht belegt): dass der fehlende Hang/Boden in einer dieser IPLs (am ehesten …_mansion_shared) liegt und
- * FiveM sie – anders als das GTA-Online-Skript – nicht von sich aus aktiviert. Erst nach ingame-Bestätigung in
- * WORLD_IPL_FIXES übernehmen (dann inkl. LOD-Frage: generische vs. begehbare Version).
+ * FiveM sie – anders als das GTA-Online-Skript – nicht von sich aus aktiviert. Offen (nicht geprüft): LOD aus großer
+ * Entfernung – bob74 nutzt dort die generische Version; hier bleibt die begehbare Version immer geladen.
  */
 export const WESTON_ESTATE_CANDIDATES: readonly string[] = [
   'hei_ch1_09_mansion_shared',
@@ -63,3 +60,10 @@ export const WESTON_ESTATE_CANDIDATES: readonly string[] = [
 
 /** Verschlossene Standardversion des Tongva-Anwesens (bob74 mansionCullHandler.lua) – nur beobachten/einzeln testen. */
 export const WESTON_ESTATE_GENERIC = 'hei_ch1_09_mansion_generic';
+
+/** Standard-Fixes, die jeder Client beim Start anwendet (client/modules/places.ts applyWorldIplFixes). */
+export const WORLD_IPL_FIXES: readonly WorldIplFix[] = [
+  { label: 'FIB HQ Lobby (Erdgeschoss)', remove: ['FIBlobbyfake'], request: ['FIBlobby'] },
+  // 13.12.2026: Hang und Anwesen Tongva Estate (ehem. Devin Weston) – ingame bestätigt
+  { label: 'Tongva Estate / Weston-Anwesen (Hang + Anwesen)', remove: [], request: WESTON_ESTATE_CANDIDATES },
+];
