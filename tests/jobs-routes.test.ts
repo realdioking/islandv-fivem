@@ -105,7 +105,7 @@ beforeEach(() => {
   J.resetJobState();
   SV.clearSpecialVehicles();
   SS.resetSettingValues();
-  Object.assign(a, { inJob: false, jobId: 0, task: 0, dead: false, itemUse: false, workedMoney: 0, truck: true, car: true });
+  Object.assign(a, { inJob: false, jobId: 0, task: 0, dead: false, itemUse: false, workedMoney: 0, truck: true, car: true, transport: true });
 });
 
 /** Nach Ablauf der Arbeitszeit */
@@ -272,6 +272,15 @@ describe('Lieferfahrer', () => {
 });
 
 describe('Busfahrer', () => {
+  it('Start nur mit Personenbeförderungsschein (Betreiber 13.12.2026), LKW-Lizenz reicht nicht', () => {
+    a.jobId = D.BUS_JOB;
+    at(1, D.BUS.depot);
+    a.transport = false;
+    J.startJob(a.player, a);
+    expect(a.inJob).toBe(false);
+    expect(notes(1).at(-1)).toBe('Du brauchst einen Personenbeförderungsschein!');
+    a.transport = true;
+  });
   it('Linie in fester Reihenfolge, Lohn je Haltestelle, nach der letzten wieder die erste', () => {
     a.jobId = D.BUS_JOB;
     at(1, D.BUS.depot);

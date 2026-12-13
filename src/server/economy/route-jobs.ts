@@ -38,7 +38,7 @@ import {
  * - Busfahrer: Linie mit fester Haltestellenreihenfolge (BUS_LINE), je Haltestelle Lohn, die Linie läuft im Kreis.
  *
  * Sicherheit (alles serverseitig, der Client meldet nur „Punkt erreicht“):
- * - Start nur mit dem passenden Job, am Depot (6 m), mit Führerschein (Trucker/Bus: LKW-Lizenz, Lieferfahrer: PKW).
+ * - Start nur mit dem passenden Job, am Depot (6 m), mit Führerschein (Trucker: LKW-Lizenz, Bus: Personenbeförderungsschein, Lieferfahrer: PKW).
  * - Der Server wählt jeden Stopp selbst und prüft die Entfernung (Radius je Job).
  * - Fahrzeug: im eigenen Jobfahrzeug auf dem Fahrersitz (Trucker, Bus, Rückfahrt Lieferfahrer) bzw. zu Fuß mit dem
  *   eigenen Lieferwagen in der Nähe.
@@ -240,8 +240,10 @@ export function startRouteJob(p: IvPlayer, c: Character, random: () => number = 
   if (!def || c.inJob) return;
   if (dist(p.position, def.depot) > START_RANGE) return;
   // Führerschein kann seit der Annahme im Rathaus entzogen worden sein
-  if (def.id === DELIVERY.id ? !c.car : !c.truck) {
-    notify(p, 'red', 'Arbeit', def.id === DELIVERY.id ? 'Du brauchst einen Führerschein!' : 'Du brauchst eine LKW Lizenz!');
+  // Betreiber 13.12.2026: Busfahrer brauchen den Personenbeförderungsschein (transport) statt der LKW-Lizenz
+  const missing = def.id === DELIVERY.id ? (!c.car ? 'einen Führerschein' : null) : def.id === TRUCKER.id ? (!c.truck ? 'eine LKW Lizenz' : null) : !c.transport ? 'einen Personenbeförderungsschein' : null;
+  if (missing) {
+    notify(p, 'red', 'Arbeit', `Du brauchst ${missing}!`);
     return;
   }
   if (!spawnJobVehicles(p, c.accountId, def.vehicle)) return;

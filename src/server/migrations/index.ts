@@ -3,7 +3,7 @@ import { ident } from '../core/migrations';
 import { v028 } from './v028-catalog';
 import { GAMEPLAY_DATA_MIGRATIONS } from './v032-gameplay-data';
 import { DB05_MIGRATIONS } from './v036-db05';
-import { DATA_FIX_MIGRATIONS } from './v041-data-fixes';
+import { DATA_FIX_MIGRATIONS, JUMPPOINT_MIGRATIONS } from './v041-data-fixes';
 import { FEATURE_MIGRATIONS } from './v044-features';
 
 /**
@@ -871,4 +871,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...DATA_FIX_MIGRATIONS,
   // V044: Gang-Gebiete, Tutorial, Support-Tickets, Marktplatz
   ...FEATURE_MIGRATIONS,
+  // V045: Jumppoint 22 Rettungsbunker Fort → Army
+  ...JUMPPOINT_MIGRATIONS,
 ];

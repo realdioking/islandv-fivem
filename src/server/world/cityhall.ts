@@ -31,6 +31,8 @@ interface Job {
   needsTruck?: boolean;
   /** 12.12.2026: Führerschein (PKW) nötig – Lieferfahrer */
   needsCar?: boolean;
+  /** Personenbeförderungsschein (Spalte transport) – Betreiber 13.12.2026: Busfahrer */
+  needsTransport?: boolean;
 }
 export const JOBS: Job[] = [
   { id: 1, title: 'Gärtner', event: 'nativeUI_takeJob_gardener', name: 'Gärtner' },
@@ -42,7 +44,7 @@ export const JOBS: Job[] = [
   // 12.12.2026 (Betreiber „Ja gerne“): Routenjobs, Ablauf in economy/route-jobs.ts
   { id: 7, title: 'Trucker', event: 'nativeUI_takeJob_trucker', name: 'Trucker', needsTruck: true },
   { id: 8, title: 'Lieferfahrer', event: 'nativeUI_takeJob_deliverydriver', name: 'Lieferfahrer', needsCar: true },
-  { id: 9, title: 'Busfahrer', event: 'nativeUI_takeJob_busdriver', name: 'Busfahrer', needsTruck: true },
+  { id: 9, title: 'Busfahrer', event: 'nativeUI_takeJob_busdriver', name: 'Busfahrer', needsTransport: true },
 ];
 
 const near = (p: IvPlayer, range: number) => p.distanceTo(CITYHALL) <= range;
@@ -102,6 +104,10 @@ export function takeJob(p: IvPlayer, c: Character, job: Job): void {
     notify(p, 'red', 'Job', 'Du hast bereits einen Job!');
   } else if (job.needsTruck && !c.truck) {
     notify(p, 'red', 'Job', 'Du brauchst eine LKW Lizenz!');
+    rearm(p);
+    return;
+  } else if (job.needsTransport && !c.transport) {
+    notify(p, 'red', 'Job', 'Du brauchst einen Personenbeförderungsschein!');
     rearm(p);
     return;
   } else if (job.needsCar && !c.car) {

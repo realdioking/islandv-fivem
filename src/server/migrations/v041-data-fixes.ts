@@ -239,4 +239,22 @@ const v043: Migration = {
   },
 };
 
+/* V045 – Jumppoint 22 „DOJ Rettungsbunker Fort“ zur Army (Betreiber 13.12.2026; V041 hatte ihn bewusst ausgelassen).
+ * Einzelne Fraktions-ID (world/places.ts), kein Gegenstück-Eintrag (live geprüft). Nur solange noch DOJ (6) und die
+ * Army (7) existiert; Beschreibung (im Spiel nicht angezeigt) wird mit angepasst. */
+const v045: Migration = {
+  version: 45,
+  name: 'jumppoint22_army',
+  backupFirst: true,
+  async up(ctx) {
+    if (!(await ctx.tableExists('jumppoint')) || !(await ctx.tableExists('fraction'))) return;
+    if ((await ctx.db.query('SELECT 1 FROM `fraction` WHERE `id` = 7 LIMIT 1')).length === 0) return;
+    const r = await ctx.db.execute(
+      "UPDATE `jumppoint` SET `fractionID` = 7, `description` = 'Army Rettungsbunker Fort' WHERE `id` = 22 AND `fractionID` = 6 AND `description` LIKE '%Rettungsbunker%'",
+    );
+    ctx.log(`jumppoint 22 (Rettungsbunker Fort): ${r.affectedRows === 1 ? 'DOJ → Army' : 'unverändert (bereits umgestellt oder nicht vorhanden)'}`);
+  },
+};
+
 export const DATA_FIX_MIGRATIONS: readonly Migration[] = [v041, v042, v043];
+export const JUMPPOINT_MIGRATIONS: readonly Migration[] = [v045];
