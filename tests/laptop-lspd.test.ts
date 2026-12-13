@@ -325,6 +325,22 @@ describe('Verwaltung', () => {
       [300, 5],
       [300, 8],
     ]);
+    // 13.12.2026: Rekrut → Rang 1 erst ab Visum 4 (Staatsfraktion), online wie offline
+    Object.assign(cop, { fracRank: 0, level: 3 });
+    await call('laptop_lspd_uprank', 1, 30);
+    expect(cop.fracRank).toBe(0);
+    expect(texts(1).at(-1)).toBe('Cop Test braucht für Rang 1 in Staatsfraktionen mindestens Visum 4 (aktuell Visum 3).');
+    cop.level = 4;
+    await call('laptop_lspd_uprank', 1, 30);
+    expect(cop.fracRank).toBe(1);
+    respond = (sql) => (sql.includes('`account_id` = ? AND `fractionID` = ?') ? [{ id: 9990, fracRank: 0, firstname: 'Off', lastname: 'Line', level: 3 }] : []);
+    executed.length = 0;
+    await call('laptop_lspd_uprank', 1, 999);
+    expect(executed).toHaveLength(0);
+    expect(texts(1).at(-1)).toBe('Off Line braucht für Rang 1 in Staatsfraktionen mindestens Visum 4 (aktuell Visum 3).');
+    respond = (sql) => (sql.includes('`account_id` = ? AND `fractionID` = ?') ? [{ id: 9990, fracRank: 0, firstname: 'Off', lastname: 'Line', level: 4 }] : []);
+    await call('laptop_lspd_uprank', 1, 999);
+    expect(executed.at(-1)!.params).toEqual([1, 9990, 2]);
   });
 
   it('gtf: Cap greift für Rang 9 (SWAT-Chief), nicht für Rang 10+; specialduty fällt beim Entfernen', async () => {
@@ -371,9 +387,9 @@ describe('Verwaltung', () => {
     expect(to(5, 'hud_show')).toHaveLength(0);
     await call('laptop_lspd_addMember', 1, 'gang test');
     expect(texts(1)).toContain('Die Person ist bereits in einer Fraktion!');
-    civ.level = 3;
+    civ.level = 2; // 13.12.2026: Rekrut ab Visum 3
     await call('laptop_lspd_addMember', 1, 'Civ Test');
-    expect(texts(1)).toContain('Die Person kann derzeit nicht eingestellt werden!');
+    expect(texts(1)).toContain('Civ Test braucht für eine Einladung mindestens Visum 3 (aktuell Visum 2).');
     civ.level = 10;
     civ.frakSperre = new Date(Date.now() + 2.5 * 86_400_000);
     await call('laptop_lspd_addMember', 1, 'Civ Test');

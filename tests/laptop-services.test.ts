@@ -214,10 +214,10 @@ describe('LSMC', () => {
     expect(to(4, 'hud_show')).toHaveLength(0);
     await call('laptop_lsmc_addMember', 1, 'Cop Test');
     expect(texts(1)).toContain('Die Person ist bereits in einer Fraktion!');
-    civ.level = 3;
+    civ.level = 2;
     await call('laptop_lsmc_addMember', 1, 'Civ Test');
-    expect(texts(1)).toContain('Die Person kann derzeit nicht eingestellt werden!');
-    civ.level = 4;
+    expect(texts(1)).toContain('Civ Test braucht für eine Einladung mindestens Visum 3 (aktuell Visum 2).');
+    civ.level = 3; // 13.12.2026: Rekrut in jede Fraktion ab Visum 3 (vorher Level 4)
     await call('laptop_lsmc_addMember', 1, 'Civ Test');
     expect(JSON.parse(String(to(4, 'hud_show')[0]!.args[1]))).toMatchObject({ id: 1, function: 'yesNo_fractionInvite' });
   });
@@ -275,8 +275,14 @@ describe('LSMC', () => {
     expect(texts(1).at(-1)).toBe('Du hast den Rang von Medic Test geändert!');
     await call('laptop_lsmc_downrank', 1, 20);
     expect(medic.fracRank).toBe(5);
+    // 13.12.2026: Rekrut → Rang 1 im Staat erst ab Visum 4 (offline: Level aus der DB)
+    respond = () => [{ id: 900, firstname: 'Off', lastname: 'Line', fractionID: 1, fracRank: 0, level: 3 }];
+    executed.length = 0;
+    await call('laptop_lsmc_uprank', 1, 90);
+    expect(executed).toHaveLength(0);
+    expect(texts(1).at(-1)).toBe('Off Line braucht für Rang 1 in Staatsfraktionen mindestens Visum 4 (aktuell Visum 3).');
     // 12.12.2026: Uprank von Rang 0 möglich (offline)
-    respond = () => [{ id: 900, firstname: 'Off', lastname: 'Line', fractionID: 1, fracRank: 0 }];
+    respond = () => [{ id: 900, firstname: 'Off', lastname: 'Line', fractionID: 1, fracRank: 0, level: 4 }];
     await call('laptop_lsmc_uprank', 1, 90);
     expect(executed.at(-1)!.params).toEqual([1, 900, 1]);
     expect(texts(1).at(-1)).toBe('Du hast den Rang von Off Line geändert!');

@@ -1,4 +1,4 @@
-import { kickSperre } from '../fraction/recruit';
+import { inviteLevelError, kickSperre, rankLevelError } from '../fraction/recruit';
 import { characters, type Character } from '../character/character';
 import { db, type Row } from '../core/db';
 import { logFractionActivity } from '../core/gamelog';
@@ -209,14 +209,16 @@ export async function fractionMemberList(c: Character, fractionId: number) {
 
 /* ---------- Mitgliederverwaltung ---------- */
 
-/** addMember (Einladung durch Leitung ab Rang 10): Prüfungen Fraktion, Level 4, Fraktionssperre */
+/** addMember (Einladung durch Leitung ab Rang 10): Prüfungen Fraktion, Mindest-Visum (fraction/recruit.ts), Fraktionssperre */
 export function inviteMember(p: IvPlayer, c: Character, fractionId: number, playerName: string): void {
   if (c.fractionId !== fractionId || c.fracRank < LEAD_RANK) return; // Nur Leitung
   const wanted = playerName.toLowerCase();
   const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
   if (!t) return;
   if (t.fractionId !== 0) return notify(p, 'red', 'Einladung', 'Die Person ist bereits in einer Fraktion!');
-  if (t.level < 4) return notify(p, 'red', 'Einladung', 'Die Person kann derzeit nicht eingestellt werden!');
+  // 13.12.2026: Mindest-Visum zentral (Rekrut ab Visum 3, vorher fest Level 4)
+  const levelError = inviteLevelError(c.fractionId, t.level, fullName(t));
+  if (levelError) return notify(p, 'red', 'Einladung', levelError);
   if (t.frakSperre && t.frakSperre.getTime() > Date.now()) {
     const days = Math.floor((t.frakSperre.getTime() - Date.now()) / DAY);
     return notify(p, 'red', 'Einladung', `Der Spieler kann erst in ${days} Tagen wieder eingeladen werden!`);
@@ -325,20 +327,27 @@ export async function changeMemberRank(p: IvPlayer, c: Character, fractionId: nu
   let rank: number;
   let characterId: number;
   let name: string;
+  let level: number;
   if (t) {
     if (t.fractionId !== fractionId) return notify(p, 'red', 'Berechtigung', DENIED);
     ({ fracRank: rank, characterId } = t);
     name = fullName(t);
+    level = t.level;
   } else {
-    const r = await offlineCharacter(accountId, '`id`, `fracRank`, `firstname`, `lastname`, `fractionID`', fractionId);
+    const r = await offlineCharacter(accountId, '`id`, `fracRank`, `firstname`, `lastname`, `fractionID`, `level`', fractionId);
     if (!r) return notMember(p, accountId);
     if (num(r.fractionID) !== fractionId) return notify(p, 'red', 'Berechtigung', DENIED);
     rank = num(r.fracRank);
     characterId = num(r.id);
     name = `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`;
+    level = num(r.level);
   }
   const next = rank + delta;
   if (rank >= c.fracRank || next >= c.fracRank || next < minRank) return notify(p, 'red', 'Berechtigung', DENIED);
+  // 13.12.2026: Beförderung (z. B. Rekrut → Rang 1) nur mit Mindest-Visum (Staat 4, Bad 5), online wie offline (Level aus der DB).
+  // Herabstufen bleibt ohne Prüfung – es senkt den Rang nur.
+  const levelError = delta > 0 ? rankLevelError(fractionId, next, level, name) : null;
+  if (levelError) return notify(p, 'red', 'Rangänderung', levelError);
   await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ? AND `fractionID` = ?', [next, characterId, fractionId]);
   // Online-Wert erst nach dem Speichern setzen (und nur, wenn das Ziel noch in der Fraktion ist)
   const live = characters.get(accountId);

@@ -102,7 +102,7 @@ describe('DARKNET', () => {
     INV.clearInvites();
     Object.assign(boss, { fractionId: 12, fracRank: 11, fmedic: false, aduty: false });
     Object.assign(lead, { fractionId: 12, fracRank: 10, fmedic: false, aduty: false });
-    Object.assign(member, { fractionId: 12, fracRank: 3, fmedic: false, duty: false, frakSperre: null, aduty: false });
+    Object.assign(member, { fractionId: 12, fracRank: 3, fmedic: false, duty: false, frakSperre: null, aduty: false, level: 10 });
     Object.assign(cop, { fractionId: 2, fracRank: 12, fmedic: false, aduty: false, level: 10 });
     Object.assign(free, { fractionId: 0, fracRank: 0, level: 10, frakSperre: null, aduty: false });
   });
@@ -155,9 +155,14 @@ describe('DARKNET', () => {
   it('Einladen nur durch Leitung; Prüfungen Level, Fraktion, Sperre', async () => {
     await call('laptop_darknet_addMember', 3, 'Free Test');
     expect(to(5, 'hud_show')).toHaveLength(0);
+    free.level = 2; // 13.12.2026: Rekrut in jede Fraktion ab Visum 3 (Darknet vorher Level 7)
+    await call('laptop_darknet_addMember', 2, 'free test');
+    expect(texts(2)).toContain('Free Test braucht für eine Einladung mindestens Visum 3 (aktuell Visum 2).');
     free.level = 3;
     await call('laptop_darknet_addMember', 2, 'free test');
-    expect(texts(2)).toContain('Die Person kann derzeit nicht eingestellt werden!');
+    expect(to(5, 'hud_show')).toHaveLength(1);
+    INV.clearInvites();
+    emitted.length = 0;
     free.level = 10;
     free.frakSperre = new Date(Date.now() + 3.5 * 86_400_000);
     await call('laptop_darknet_addMember', 2, 'free test');
@@ -196,11 +201,11 @@ describe('DARKNET', () => {
     expect(free.fractionId).toBe(0);
     expect(texts(5)).toContain('Du kannst erst in 3 Tagen wieder einer Fraktion beitreten!');
     free.frakSperre = null;
-    INV.sendFractionInvite(free, 12, 7);
-    free.level = 5;
+    INV.sendFractionInvite(free, 12);
+    free.level = 2; // 13.12.2026: Mindest-Visum zentral (Rekrut ab 3), beim Annehmen erneut geprüft
     await call('yesNo_fractionInvite', 5, 12, 1);
     expect(free.fractionId).toBe(0);
-    expect(texts(5)).toContain('Du kannst derzeit keiner Fraktion beitreten!');
+    expect(texts(5)).toContain('Du kannst dieser Fraktion erst ab Visum 3 beitreten!');
     free.level = 10;
     INV.sendFractionInvite(free, 12);
     await call('yesNo_fractionInvite', 5, 12, 1);
@@ -276,10 +281,24 @@ describe('DARKNET', () => {
     expect(texts(4)).toContain('Du bist dazu nicht berechtigt!');
     // offline: aus der DB, gespeichert mit Fraktionsbedingung
     executed.length = 0;
-    respond = (sql) => (sql.includes('`account_id` = ?') ? [{ id: 777, fracRank: 3, firstname: 'Off', lastname: 'Line', fractionID: member.fractionId }] : []);
+    respond = (sql) => (sql.includes('`account_id` = ?') ? [{ id: 777, fracRank: 3, firstname: 'Off', lastname: 'Line', fractionID: member.fractionId, level: 10 }] : []);
     await call('laptop_darknet_uprank', 1, 99_999);
     expect(executed.find((e) => e.sql.includes('SET `fracRank` = ?'))!.params).toEqual([4, 777, member.fractionId]);
+    // 13.12.2026: Rekrut → Rang 1 in Bad-Fraktionen erst ab Visum 5 (online und offline)
+    respond = (sql) => (sql.includes('`account_id` = ?') ? [{ id: 777, fracRank: 0, firstname: 'Off', lastname: 'Line', fractionID: member.fractionId, level: 4 }] : []);
+    executed.length = 0;
+    await call('laptop_darknet_uprank', 1, 99_999);
+    expect(executed.filter((e) => e.sql.includes('SET `fracRank` = ?'))).toHaveLength(0);
+    expect(texts(1).at(-1)).toBe('Off Line braucht für Rang 1 in Bad-Fraktionen mindestens Visum 5 (aktuell Visum 4).');
     respond = () => [];
+    Object.assign(member, { fracRank: 0, level: 4 });
+    await call('laptop_darknet_uprank', 1, 30);
+    expect(member.fracRank).toBe(0);
+    member.level = 5;
+    await call('laptop_darknet_uprank', 1, 30);
+    expect(member.fracRank).toBe(1);
+    await call('laptop_darknet_downrank', 1, 30); // Herabstufen ohne Visum-Prüfung; nicht unter Rang 1
+    expect(member.fracRank).toBe(1);
   });
 
   it('fmedic: Rang 11 eigene Gang; Leitung (Rang 10+) ist vom Cap ausgenommen (OPEN-L1)', async () => {

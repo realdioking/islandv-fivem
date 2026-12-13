@@ -18,7 +18,7 @@ import { registerLaptopInvites, sendFractionInvite } from './invites';
 import { searchVehicle } from './kennzeichen';
 import * as rund from './rundmeldung';
 import { Fraction } from '../../shared/fractions';
-import { kickSperre } from '../fraction/recruit';
+import { inviteLevelError, kickSperre, rankLevelError } from '../fraction/recruit';
 
 /**
  * PLY-11 Laptop – LSPD/SAPD (RemoteEvent/Laptop/Apps/LaptopLSPDEvent.cs).
@@ -355,7 +355,9 @@ export function addMember(p: IvPlayer, c: Character, playerName: string, fractio
   const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
   if (!t) return;
   if (t.fractionId !== 0) return notify(p, 'red', 'Einladung', 'Die Person ist bereits in einer Fraktion!');
-  if (t.level < 4) return notify(p, 'red', 'Einladung', 'Die Person kann derzeit nicht eingestellt werden!');
+  // 13.12.2026: Mindest-Visum zentral (Rekrut ab Visum 3, vorher fest Level 4)
+  const levelError = inviteLevelError(c.fractionId, t.level, fullName(t));
+  if (levelError) return notify(p, 'red', 'Einladung', levelError);
   if (t.frakSperre && t.frakSperre.getTime() > Date.now()) {
     const days = Math.floor((t.frakSperre.getTime() - Date.now()) / 86_400_000);
     return notify(p, 'red', 'Einladung', `Der Spieler kann erst in ${days} Tagen wieder eingeladen werden!`);
@@ -462,6 +464,9 @@ export async function uprank(p: IvPlayer, c: Character, accountId: number, cfg: 
   const t = onlineMember(accountId, cfg.fractionId);
   if (t) {
     if (t.fracRank + 1 >= c.fracRank) return deny(p);
+    // 13.12.2026: Beförderung (z. B. Rekrut → Rang 1) nur mit Mindest-Visum (fraction/recruit.ts), auch offline unten
+    const levelError = rankLevelError(cfg.fractionId, t.fracRank + 1, t.level, fullName(t));
+    if (levelError) return notify(p, 'red', 'Rangänderung', levelError);
     t.fracRank++;
     notify(p, 'green', 'Rangänderung', `Du hast den Rang von ${fullName(t)} geändert!`);
     notify(t.player, 'green', 'Rangänderung', `Dein Rang wurde von ${fullName(c)} geändert!`);
@@ -469,10 +474,12 @@ export async function uprank(p: IvPlayer, c: Character, accountId: number, cfg: 
     cfg.onRank?.(t.characterId, t.fracRank);
     return;
   }
-  const r = await offlineMember(accountId, cfg.fractionId, '`id`, `fracRank`, `firstname`, `lastname`');
+  const r = await offlineMember(accountId, cfg.fractionId, '`id`, `fracRank`, `firstname`, `lastname`, `level`');
   if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
   const rank = num(r.fracRank);
   if (rank + 1 >= c.fracRank) return deny(p);
+  const offlineLevelError = rankLevelError(cfg.fractionId, rank + 1, num(r.level), rowName(r));
+  if (offlineLevelError) return notify(p, 'red', 'Rangänderung', offlineLevelError);
   const charId = num(r.id);
   await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ? AND `fractionID` = ?', [rank + 1, charId, cfg.fractionId]);
   cfg.onRank?.(charId, rank + 1);

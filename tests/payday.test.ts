@@ -140,18 +140,27 @@ describe('Payday', () => {
     expect(a.exp).toBe(0);
   });
 
-  it('12.12.2026: Rekrut (Rang 0) erhält den Lohn von Rang 1', async () => {
+  it('13.12.2026: Rekrut (Rang 0) erhält den Lohn von Rang 1 × 0,9, kaufmännisch gerundet', async () => {
     a.duty = true;
     a.fractionId = 1;
     a.fracRank = 0;
-    payRows = [{ amount: 500 }];
+    payRows = [{ amount: 555 }];
     sql.length = 0;
     await P.payday(a);
     expect(sql.find((s) => s.q.includes('fraction_payday'))!.p).toEqual([1, 1]);
+    expect(titles()).toContain('Lohnauszahlung Job:500'); // 555 × 0,9 = 499,5 → 500
     a.fracRank = 3;
+    a.atmHistory.length = 0;
     sql.length = 0;
     await P.payday(a);
     expect(sql.find((s) => s.q.includes('fraction_payday'))!.p).toEqual([1, 3]);
+    expect(titles()).toContain('Lohnauszahlung Job:555');
+    // Gang (außer Dienst, Gehalt): ebenfalls Faktor
+    Object.assign(a, { duty: false, fractionId: 12, fracRank: 0 });
+    payRows = [{ amount: 1000 }];
+    a.atmHistory.length = 0;
+    await P.payday(a);
+    expect(titles()).toContain('Gehalt:900');
   });
 });
 

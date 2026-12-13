@@ -10,6 +10,7 @@ import { adminLevel } from '../core/permissions';
 import { isConnected } from '../core/player';
 import { every } from '../core/timers';
 import { fractionById, fractionTransaction } from '../fraction/core';
+import { RECRUIT_PAY_FACTOR, RECRUIT_RANK } from '../fraction/recruit';
 import { addRentIncome, houseById, rentedHouses } from '../housing/houses';
 import { can, defineRights } from '../core/rights';
 import { roundMoney as r2 } from '../../shared/math';
@@ -63,11 +64,13 @@ async function vehicleTax(characterId: number): Promise<number> {
 
 async function fractionPay(c: Character): Promise<number> {
   if (c.fractionId < 1) return 0;
-  // 12.12.2026: fraction_payday kennt nur Ränge 1–12 – Rekruten (Rang 0) erhalten den Lohn von Rang 1
-  // (Entscheidung umgesetzt, Betreiberbestätigung ausstehend)
-  const rank = Math.max(1, c.fracRank);
+  // fraction_payday kennt nur Ränge 1–12. Rekruten (Rang 0) erhalten „minimal weniger als Rang 1“: Lohn von Rang 1 ×
+  // Einstellung fraction.recruitPayFactor (Standard 0,9), kaufmännisch gerundet (Betreiber bestätigt 13.12.2026)
+  const recruit = c.fracRank <= RECRUIT_RANK;
+  const rank = recruit ? 1 : c.fracRank;
   const rows = await db().query('SELECT `amount` FROM `fraction_payday` WHERE `fractionID` = ? AND `fractionRank` = ?', [c.fractionId, rank]);
-  return Number(rows.at(-1)?.amount ?? 0);
+  const amount = Number(rows.at(-1)?.amount ?? 0);
+  return recruit ? r2(amount * RECRUIT_PAY_FACTOR.get()) : amount;
 }
 
 function gainExp(c: Character, amount: number): void {

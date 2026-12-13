@@ -1,4 +1,4 @@
-import { kickSperre } from '../fraction/recruit';
+import { inviteLevelError, kickSperre } from '../fraction/recruit';
 import { stateCrossView } from './state-cross';
 import { characterOf, characters, type Character } from '../character/character';
 import { db, type Row } from '../core/db';
@@ -202,13 +202,15 @@ export function createStateApp(cfg: StateAppConfig) {
     const wanted = playerName.toLowerCase();
     const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
     if (!t) return;
-    if (t.level < 7) return notify(p, 'red', 'Einladung', 'Die Person kann derzeit nicht eingestellt werden!');
+    // 13.12.2026: Mindest-Visum zentral (Rekrut ab Visum 3, vorher fest Level 7)
+    const levelError = inviteLevelError(c.fractionId, t.level, fullName(t));
+    if (levelError) return notify(p, 'red', 'Einladung', levelError);
     if (t.fractionId !== 0) return notify(p, 'red', 'Einladung', 'Die Person ist bereits wo eingestellt!');
     if (t.frakSperre && t.frakSperre.getTime() > Date.now()) {
       const days = Math.floor((t.frakSperre.getTime() - Date.now()) / 86_400_000);
       return notify(p, 'red', 'Einladung', `Der Spieler kann erst in ${days} Tagen wieder eingeladen werden!`);
     }
-    sendFractionInvite(t, c.fractionId, 7);
+    sendFractionInvite(t, c.fractionId);
     notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
   }
 

@@ -259,7 +259,7 @@ export function fractionMenu(c: Character, fractionId: number) {
   return { windowTitle: f.name, options };
 }
 
-/** 12.12.2026: Rang 0 (Rekrut) erhält die Ausrüstung von Rang 1 – die Einträge beginnen ab Rang 1, Rekruten bekamen nichts */
+/** 12.12.2026: Rang 0 (Rekrut) erhält die Ausrüstung von Rang 1 – die Einträge beginnen ab Rang 1, Rekruten bekamen nichts (Betreiber bestätigt 13.12.2026) */
 export const equipmentRank = (fracRank: number) => Math.max(1, fracRank);
 const allowed = (c: Character, w: FractionWeapon) => w.rank <= equipmentRank(c.fracRank) && ((!w.isgtf && !w.isfmedic) || (w.isgtf && c.gtf && c.specialduty) || (w.isfmedic && c.fmedic));
 

@@ -20,5 +20,10 @@ export const STATE_AND_MEDIC_FRACTIONS: readonly number[] = [Fraction.SAMD, ...S
 /** Öffentlicher Dienst: SAMD, SAPD, FIB, DMV, DOJ, Army (Nachtzuschlag, Westen, Suspendierung) */
 export const PUBLIC_SERVICE_FRACTIONS: readonly number[] = [Fraction.SAMD, Fraction.SAPD, Fraction.FIB, Fraction.DMV, Fraction.DOJ, Fraction.ARMY];
 
-export const isGang = (fractionId: number): boolean => fractionId >= 11 && fractionId <= 40;
+/** Erste ID der Bad-Fraktionen (Gangs/Darknet, wie Darknet-App und Cap-Prüfung: `fractionID >= 11`) */
+export const BAD_FRACTION_MIN = 11;
+/** Bad-Fraktion (Gang/Darknet): alles ab ID 11; IDs 1–10 sind Staats-/Dienstfraktionen */
+export const isBadFraction = (fractionId: number): boolean => fractionId >= BAD_FRACTION_MIN;
+
+export const isGang =(fractionId: number): boolean => fractionId >= 11 && fractionId <= 40;
 export const isWeaponGang = (fractionId: number): boolean => fractionId >= 31 && fractionId <= 40;

@@ -7,7 +7,8 @@ import type { IvPlayer } from '../core/player';
 import { capExemptRank, isFmedicCapReached, releaseFractionRoles } from '../fraction/core';
 import { arg } from '../../shared/validation';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
-import { kickSperre } from '../fraction/recruit';
+import { inviteLevelError, kickSperre } from '../fraction/recruit';
+import { BAD_FRACTION_MIN } from '../../shared/fractions';
 import { registerLaptopInvites, sendFractionInvite } from './invites';
 import { changeMemberRank, notMember, offlineCharacter, onlineCharacterIn } from './staff';
 import { dbNum as n, dbBool as bool } from '../core/db-values';
@@ -32,7 +33,7 @@ import { dbNum as n, dbBool as bool } from '../core/db-values';
  * - BUG manageActive: `fmedic` fehlte in der Liste (immer false) – der FMEDIC-Knopf zeigte nie den echten Zustand.
  * - SQL parametrisiert (Bestand: Stringverkettung).
  */
-export const BAD_FRACTION_MIN = 11;
+export { BAD_FRACTION_MIN }; // 13.12.2026: zentral in shared/fractions.ts (isBadFraction)
 const LEAD_RANK = 10;
 const DENIED = 'Du bist dazu nicht berechtigt!';
 
@@ -138,13 +139,15 @@ export function addMember(p: IvPlayer, c: Character, playerName: string): void {
   const wanted = playerName.toLowerCase();
   const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
   if (!t) return;
-  if (t.level < 7) return notify(p, 'red', 'Einladung', 'Die Person kann derzeit nicht eingestellt werden!');
+  // 13.12.2026: Mindest-Visum zentral (Rekrut ab Visum 3, vorher fest Level 7)
+  const levelError = inviteLevelError(c.fractionId, t.level, fullName(t));
+  if (levelError) return notify(p, 'red', 'Einladung', levelError);
   if (t.fractionId !== 0) return notify(p, 'red', 'Einladung', 'Die Person ist bereits wo eingestellt!');
   if (t.frakSperre && t.frakSperre.getTime() > Date.now()) {
     const days = Math.floor((t.frakSperre.getTime() - Date.now()) / 86_400_000);
     return notify(p, 'red', 'Einladung', `Der Spieler kann erst in ${days} Tagen wieder eingeladen werden!`);
   }
-  sendFractionInvite(t, c.fractionId, 7); // 13.12.2026: Mindestlevel auch beim Annehmen prüfen
+  sendFractionInvite(t, c.fractionId); // Mindest-Visum wird beim Annehmen erneut geprüft
   notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
 }
 
