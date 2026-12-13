@@ -480,6 +480,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Account: RageMP-Account einmalig mit Name + altem Passwort verknüpfen → danach automatisch
 - [ ] Account: Neuer Spieler „Neuen Account erstellen“ → Name aus Discord; nicht im Discord → Abweisung mit Einladungslink (Bot eingerichtet, Log „Discord-Mitgliedsprüfung aktiv“)
 - [ ] Account: zweiter Account vom selben PC → Team bekommt Multiaccount-Hinweis, kein Kick; gebannte Discord-ID mit neuer Lizenz → gebannt
+- [ ] Charakter: neuer Account ohne Charakter → Charakterauswahl zeigt direkt das Formular „Neuer Charakter“ (Alt- und Neu-Design); Anlegen → Creator öffnet sich, nach „Fertig“ Spawn am Flughafen mit Intro, 2.500 $ bar / 6.500 $ Bank, Telefonnummer und Konto vorhanden
+- [ ] Charakter: ungültige Eingaben (Leerzeichen, Ziffern, nur Großbuchstaben, unter 18, Name schon vergeben) → rote Meldung im Formular, nichts angelegt; schneller Doppelklick legt nur einen Charakter an
+- [ ] Charakter: Account mit 1 Charakter und maxCharacters 1 → kein Knopf „Neuer Charakter“; im Support-Laptop auf 2 setzen, neu verbinden → Knopf da, zweiter Charakter anlegbar, danach wieder weg
+- [ ] Charakter: Disconnect im Creator nach der Anlage → beim nächsten Login steht der Charakter in der Auswahl und führt wieder in den Creator
+- [ ] Lotto: `/gotopos 186.81 -893.83 30.71` – NPC steht sauber an der Gebäudefront, Blip „Lotto-Annahme Würfelpark“, E öffnet das Menü
+- [ ] Lotto: vor 19:00 Hinweis auf Verkaufszeit; ab 19:00 Bar/Karte-Auswahl, 50.000 $ abgebucht, zweites Los abgelehnt; weggehen während der Zahlung → Geld zurück
+- [ ] Lotto: Rathaus ohne „Staatslotterie“, Handy-App ohne Kauf-Button mit Verkaufshinweis; Erinnerungen nennen den Stand
+- [ ] /settings: Kategorienliste scrollt, nichts ragt aus dem Fenster
 
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

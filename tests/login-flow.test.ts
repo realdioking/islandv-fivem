@@ -127,7 +127,10 @@ describe('Login-Ablauf', () => {
     expect(account.password_v2).toMatch(/^scrypt\$/);
     expect(buckets.get('2')).toBe(7);
     const charSelect = emitted.find((e) => e.target === 2 && e.name === 'window_show' && e.args[0] === 'CharSelect');
-    expect(JSON.parse(String(charSelect!.args[1]))[0]).toMatchObject({ id: 3, name: 'Max Muster', gender: true, cloth: [], skin: null });
+    // 13.12.2026: Auswahl-Daten als Objekt (Charakteranlage) – Liste unter characters
+    const selectData = JSON.parse(String(charSelect!.args[1]));
+    expect(selectData.characters[0]).toMatchObject({ id: 3, name: 'Max Muster', gender: true, cloth: [], skin: null });
+    expect(typeof selectData.canCreate).toBe('boolean');
     expect(executed.some((e) => e.sql.startsWith('INSERT INTO `log_login`') && e.params[0] === 'Tester' && e.params[1] === 1)).toBe(true);
     expect(executed.filter((e) => e.sql.includes('account_identifiers')).map((e) => e.params)).toEqual([
       [7, 'license2', 'abc'],

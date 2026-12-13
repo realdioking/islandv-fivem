@@ -1,11 +1,12 @@
 import { primaryLicense } from '../../shared/identity';
 import { arg } from '../../shared/validation';
 import { characters } from '../character/character';
+import { canCreate, createCharacter, CREATE_ERROR_TEXT, loadCharacterSlots, validateNewCharacter } from '../character/create';
 import { MODEL_FEMALE, MODEL_MALE, selectCharacter } from '../character/lifecycle';
 import { loadAppearance, setPedModel } from '../character/skin';
 import { notifyTeam } from '../anticheat/report';
 import { loadConfig, type ServerConfig } from '../core/config';
-import { db } from '../core/db';
+import { db, type Queryable } from '../core/db';
 import { sendWebhook } from '../core/discord';
 import { onClient } from '../core/events';
 import { logAnticheat, logLogin } from '../core/gamelog';
@@ -21,6 +22,7 @@ import { world } from '../core/world';
 import {
   accountDiscordId,
   type AccountRow,
+  type CharacterListEntry,
   bindDiscord,
   bindLicense,
   characterBelongsToAccount,
@@ -242,15 +244,44 @@ export function registerLogin(): void {
       p.data.delete('characterSelected');
       return;
     }
-    // Audit 12.12.2026: Fehler beim Laden ließ den Spieler mit gesperrter Auswahl hängen. Ein teilweise geladener
-    // Charakter darf nicht ein zweites Mal geladen werden – daher sauber trennen (Verlassen-Hooks räumen auf).
-    try {
-      await selectCharacter(p, charId);
-    } catch (e) {
-      log.error(`login_select: Charakter ${charId} (Account ${p.accountId}) konnte nicht geladen werden`, e);
-      if (isConnected(p)) p.kick('Dein Charakter konnte nicht geladen werden. Bitte verbinde dich neu.');
-    }
+    await enterCharacter(p, charId);
   });
+
+  /**
+   * 13.12.2026 (Betreiberauftrag, Folge ADR-036): neuen Charakter in der Charakterauswahl anlegen – nur solange die
+   * Anzahl unter account.maxCharacters liegt. Alles wird hier geprüft (Name, Geburtsdatum, Geschlecht, Obergrenze,
+   * Name frei); angelegt in einer Transaktion (character/create.ts). Danach wie login_select: der Charakter hat noch
+   * kein Aussehen (created = 0) → Creator. Testserver: Nicht-Teammitglieder erreichen die Auswahl nie (finishLogin).
+   */
+  onClient(
+    'charselect_create',
+    [arg.str(64), arg.str(64), arg.str(10), arg.int(0, 1)] as const,
+    async (p, firstname, lastname, birthDate, gender) => {
+      if (p.data.get('characterSelected')) return;
+      if (cfg().testServer && Number(p.data.get('adminlevel') ?? 0) === 0) return; // Testserver nur für Teammitglieder
+      const fail = (text: string) => p.triggerEvent('charselect_createResult', false, text);
+      const input = validateNewCharacter({ firstname, lastname, birthDate, gender });
+      if (!input.ok) return fail(input.error);
+      // Wie login_select vor dem await sperren: Doppelklick legt nicht zwei Charaktere an und lädt nicht parallel
+      p.data.set('characterSelected', true);
+      let res: Awaited<ReturnType<typeof createCharacter>>;
+      try {
+        res = await createCharacter(db(), p.accountId!, p.accountName ?? String(p.accountId), input.data);
+      } catch (e) {
+        log.error(`charselect_create: Anlage für Account ${p.accountId} fehlgeschlagen`, e);
+        res = { ok: false, reason: 'busy' };
+      }
+      if (!res.ok) {
+        p.data.delete('characterSelected');
+        if (isConnected(p)) fail(CREATE_ERROR_TEXT[res.reason]);
+        return;
+      }
+      if (!isConnected(p)) return; // bleibt angelegt; beim nächsten Login in der Auswahl, Creator folgt dann
+      p.triggerEvent('charselect_createResult', true, '');
+      await enterCharacter(p, res.characterId);
+    },
+    { cost: 5 },
+  );
 
   /**
    * Charakterauswahl-Vorschau (12.12.2026): vollständiges Aussehen wie im Spiel (Kleidung, Gesicht, Gesichtszüge,
@@ -276,6 +307,31 @@ export function registerLogin(): void {
     if (p.data.get('characterSelected')) return;
     setPedModel(p, gender ? MODEL_MALE : MODEL_FEMALE);
   });
+}
+
+/** Ausgewählten (oder gerade angelegten) Charakter laden – die Sperre `characterSelected` ist bereits gesetzt */
+async function enterCharacter(p: IvPlayer, charId: number): Promise<void> {
+  // Audit 12.12.2026: Fehler beim Laden ließ den Spieler mit gesperrter Auswahl hängen. Ein teilweise geladener
+  // Charakter darf nicht ein zweites Mal geladen werden – daher sauber trennen (Verlassen-Hooks räumen auf).
+  try {
+    await selectCharacter(p, charId);
+  } catch (e) {
+    log.error(`login_select: Charakter ${charId} (Account ${p.accountId}) konnte nicht geladen werden`, e);
+    if (isConnected(p)) p.kick('Dein Charakter konnte nicht geladen werden. Bitte verbinde dich neu.');
+  }
+}
+
+/**
+ * Daten der Charakterauswahl. Seit 13.12.2026 ein Objekt (vorher nur die Liste; CharSelect.vue versteht beides):
+ * `canCreate` blendet „Neuer Charakter“ ein – maßgeblich bleibt die Prüfung in charselect_create.
+ */
+export async function charSelectPayload(
+  q: Queryable,
+  accountId: number,
+): Promise<{ characters: CharacterListEntry[]; maxCharacters: number; canCreate: boolean }> {
+  const list = await loadCharacterList(q, accountId);
+  const slots = (await loadCharacterSlots(q, accountId)) ?? { maxCharacters: 1, characterCount: list.length };
+  return { characters: list, maxCharacters: slots.maxCharacters, canCreate: canCreate(slots) };
 }
 
 function loginFailed(p: IvPlayer): void {
@@ -460,7 +516,7 @@ async function finishLogin(p: IvPlayer, account: AccountRow, testServer: boolean
 
   p.triggerEvent('window_force', 'Login');
   p.triggerEvent('iv:auth:loggedIn');
-  const list = await loadCharacterList(q, account.id);
+  const list = await charSelectPayload(q, account.id);
   p.triggerEvent('radar_disable');
   p.dimension = account.id;
   p.setShared('invisible', false);

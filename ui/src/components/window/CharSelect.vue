@@ -4,13 +4,61 @@
             <div class="charselect_head_div">
                 <div class="charselect_head_title">Charaktere</div>
             </div>
-            <div class="col-md-12 d-flex charselect_top">
+            <!-- 13.12.2026: Charakteranlage im Spiel (Formular statt Auswahl, solange offen) -->
+            <div v-if="creating">
+                <div class="col-md-12 d-flex charselect_top">
+                    <div class="col-md-12 d-flex">
+                        <div class="col-md-12 d-flex charselect_title"><span class="charselect_title_line">Neuer
+                                Charakter</span></div>
+                    </div>
+                </div>
+                <div class="charselect_content">
+                    <div class="charselect_content_spacer">
+                        <div class="d-flex col-md-12 charselect_info">
+                            <div class="col-md-4 charselect_label_l">Vorname</div>
+                            <div class="col-md-8"><input v-model="form.firstname" class="charselect_input" maxlength="24"
+                                    placeholder="z. B. Max" :disabled="sending"></div>
+                        </div>
+                        <div class="d-flex col-md-12 charselect_info">
+                            <div class="col-md-4 charselect_label_l">Nachname</div>
+                            <div class="col-md-8"><input v-model="form.lastname" class="charselect_input" maxlength="24"
+                                    placeholder="z. B. Mustermann" :disabled="sending"></div>
+                        </div>
+                        <div class="d-flex col-md-12 charselect_info">
+                            <div class="col-md-4 charselect_label_l">Geburtsdatum</div>
+                            <div class="col-md-8"><input v-model="form.birthDate" type="date" class="charselect_input"
+                                    :disabled="sending"></div>
+                        </div>
+                        <div class="d-flex col-md-12 charselect_info">
+                            <div class="col-md-4 charselect_label_l">Geschlecht</div>
+                            <div class="col-md-8 d-flex">
+                                <button class="charselect_btn_choice" :class="{ charselect_btn_choice_active: form.gender === 1 }"
+                                    :disabled="sending" v-on:click="form.gender = 1">Männlich</button>
+                                <button class="charselect_btn_choice" :class="{ charselect_btn_choice_active: form.gender === 0 }"
+                                    :disabled="sending" v-on:click="form.gender = 0">Weiblich</button>
+                            </div>
+                        </div>
+                        <div v-if="createError" class="charselect_error">{{ createError }}</div>
+                        <div class="charselect_hint">Nur Buchstaben, ohne Leerzeichen. Der Name kann später nicht selbst
+                            geändert werden. Danach gestaltest du das Aussehen.</div>
+                    </div>
+                    <div class="charselect_footer"> </div>
+                </div>
+                <button class="charselect_btn_green" :disabled="sending" v-on:click="submitCreate()">Charakter anlegen</button>
+                <button v-if="characterData.length > 0" class="charselect_btn_blue charselect_btn_spaced" :disabled="sending"
+                    v-on:click="cancelCreate()">Zurück</button>
+            </div>
+            <div v-else>
+            <div v-if="characterData.length === 0" class="charselect_content charselect_empty">
+                <div class="charselect_content_spacer charselect_label_r">Du hast noch keinen Charakter.</div>
+            </div>
+            <div v-if="characterData.length > 0" class="col-md-12 d-flex charselect_top">
                 <div class="col-md-12 d-flex">
                     <div class="col-md-12 d-flex charselect_title"><span class="charselect_title_line">Ausgewählter
                             Charakter</span></div>
                 </div>
             </div>
-            <div class="charselect_content">
+            <div v-if="characterData.length > 0" class="charselect_content">
                 <div v-for="character in characterData" :key="character.id">
                     <div class="charselect_sub" v-if="selected == character.id">
                         <div class="charselect_content_spacer">
@@ -41,13 +89,13 @@
                 <div class="charselect_footer"> </div>
             </div>
 
-            <div class="col-md-12 d-flex charselect_top charselect_top_spacer">
+            <div v-if="characterData.length > 0" class="col-md-12 d-flex charselect_top charselect_top_spacer">
                 <div class="col-md-12 d-flex">
                     <div class="col-md-12 d-flex charselect_title"><span class="charselect_title_line">Weitere
                             Charaktere</span></div>
                 </div>
             </div>
-            <div class="charselect_content">
+            <div v-if="characterData.length > 0" class="charselect_content">
                 <div v-for="character in characterData" :key="character.id">
                     <div class="charselect_sub" v-if="selected != character.id">
                         <div class="d-flex flex-column charselect_content_spacer">
@@ -76,7 +124,10 @@
                 </div>
                 <div class="charselect_footer"> </div>
             </div>
-            <button class="charselect_btn_green" v-on:click="login()">Einreisen</button>
+            <button v-if="characterData.length > 0" class="charselect_btn_green" v-on:click="login()">Einreisen</button>
+            <button v-if="canCreate" class="charselect_btn_blue charselect_btn_spaced" v-on:click="openCreate()">Neuer
+                Charakter</button>
+            </div>
 
         </div>
     </div>
@@ -85,6 +136,12 @@
 <script>
     import Windows from "../windows.js"
 
+    function parseData(raw) {
+        const d = JSON.parse(raw || '[]');
+        if (Array.isArray(d)) return { characters: d, canCreate: false };
+        return { characters: Array.isArray(d.characters) ? d.characters : [], canCreate: d.canCreate === true };
+    }
+
     export default Windows.register({
         name: "CharSelect",
         props: {
@@ -92,7 +149,13 @@
         },
         data() {
             return {
-                characterData: JSON.parse(this.data),
+                // 13.12.2026: Server sendet { characters, maxCharacters, canCreate }; ältere Daten (nur Liste) bleiben gültig
+                characterData: parseData(this.data).characters,
+                canCreate: parseData(this.data).canCreate,
+                creating: false,
+                sending: false,
+                createError: '',
+                form: { firstname: '', lastname: '', birthDate: '', gender: -1 },
                 /*characterData: [
                     {id: 1, name: "Zachary Clark", money: 255.69, moneyBank: 1190268.98, level: 26, exp: 23},
                     {id: 1275, name: "John Hunter", money: 2149.90, moneyBank: 157143.93, level: 4, exp: 6 }
@@ -135,6 +198,34 @@
                     }
                 }
             },
+            openCreate: function () {
+                if (!this.canCreate) return;
+                this.creating = true;
+                this.createError = '';
+            },
+            cancelCreate: function () {
+                if (this.sending) return;
+                this.creating = false;
+                this.createError = '';
+            },
+            submitCreate: function () {
+                if (this.sending) return;
+                const f = this.form;
+                if (!f.firstname.trim() || !f.lastname.trim() || !f.birthDate || (f.gender !== 0 && f.gender !== 1)) {
+                    this.createError = 'Bitte alle Felder ausfüllen.';
+                    return;
+                }
+                this.createError = '';
+                this.sending = true;
+                // Prüfung und Anlage nur serverseitig (Antwort über createResult)
+                mp.trigger("charselect_create", f.firstname.trim(), f.lastname.trim(), f.birthDate, f.gender);
+            },
+            /** Antwort des Servers: Erfolg → Creator öffnet sich (Fenster wird ersetzt), sonst Fehlermeldung */
+            createResult: function (ok, text) {
+                if (ok) return;
+                this.sending = false;
+                this.createError = text || 'Anlegen fehlgeschlagen.';
+            },
             setCloth: function () {
                 if (this.selected == 0) {
 
@@ -164,9 +255,13 @@
             }
         },
         mounted: function () {
-            this.selected = this.characterData[0].id;
-            this.selectedChar = 0;
-            this.setCloth();
+            if (this.characterData.length > 0) {
+                this.selected = this.characterData[0].id;
+                this.selectedChar = 0;
+                this.setCloth();
+            } else if (this.canCreate) {
+                this.creating = true; // ohne Charakter direkt das Formular
+            }
             mp.trigger("mouse_set", true)
         }
     });

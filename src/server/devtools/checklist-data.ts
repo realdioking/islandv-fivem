@@ -2119,6 +2119,46 @@ export const CHECKLIST_DATA: ChecklistData = {
        "id": "m5f5ex",
        "text": "Account: zweiter Account vom selben PC → Team bekommt Multiaccount-Hinweis, kein Kick; gebannte Discord-ID mit neuer Lizenz → gebannt",
        "done": false
+      },
+      {
+       "id": "dh72ap",
+       "text": "Charakter: neuer Account ohne Charakter → Charakterauswahl zeigt direkt das Formular „Neuer Charakter“ (Alt- und Neu-Design); Anlegen → Creator öffnet sich, nach „Fertig“ Spawn am Flughafen mit Intro, 2.500 $ bar / 6.500 $ Bank, Telefonnummer und Konto vorhanden",
+       "done": false
+      },
+      {
+       "id": "p5flzm",
+       "text": "Charakter: ungültige Eingaben (Leerzeichen, Ziffern, nur Großbuchstaben, unter 18, Name schon vergeben) → rote Meldung im Formular, nichts angelegt; schneller Doppelklick legt nur einen Charakter an",
+       "done": false
+      },
+      {
+       "id": "1yxf6q5",
+       "text": "Charakter: Account mit 1 Charakter und maxCharacters 1 → kein Knopf „Neuer Charakter“; im Support-Laptop auf 2 setzen, neu verbinden → Knopf da, zweiter Charakter anlegbar, danach wieder weg",
+       "done": false
+      },
+      {
+       "id": "undsko",
+       "text": "Charakter: Disconnect im Creator nach der Anlage → beim nächsten Login steht der Charakter in der Auswahl und führt wieder in den Creator",
+       "done": false
+      },
+      {
+       "id": "kw6kpd",
+       "text": "Lotto: `/gotopos 186.81 -893.83 30.71` – NPC steht sauber an der Gebäudefront, Blip „Lotto-Annahme Würfelpark“, E öffnet das Menü",
+       "done": false
+      },
+      {
+       "id": "itbzx6",
+       "text": "Lotto: vor 19:00 Hinweis auf Verkaufszeit; ab 19:00 Bar/Karte-Auswahl, 50.000 $ abgebucht, zweites Los abgelehnt; weggehen während der Zahlung → Geld zurück",
+       "done": false
+      },
+      {
+       "id": "4syjlt",
+       "text": "Lotto: Rathaus ohne „Staatslotterie“, Handy-App ohne Kauf-Button mit Verkaufshinweis; Erinnerungen nennen den Stand",
+       "done": false
+      },
+      {
+       "id": "1qu72zl",
+       "text": "/settings: Kategorienliste scrollt, nichts ragt aus dem Fenster",
+       "done": false
       }
      ]
     }

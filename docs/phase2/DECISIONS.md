@@ -152,6 +152,8 @@ Umsetzung (`auth/connect.ts`, `auth/login.ts`, `auth/registration.ts`, `auth/dis
 
 Folgen/offen: Der Gameserver legt weiterhin **keine Charaktere** an (Bestand: Website/UCP). Ein neuer Account sieht eine leere Charakterauswahl, bis eine Charakteranlage existiert – eigene Betreiberentscheidung nötig.
 
+**Nachtrag 13.12.2026 – Charakteranlage im Spiel (Betreiber hat zugestimmt):** Charakterauswahl → „Neuer Charakter“, solange Anzahl < `account.maxCharacters` (V029). Serverseitig (`character/create.ts`): Name nur lateinische Buchstaben mit innenliegendem `-`/`'`, ohne Leerzeichen (Befehle trennen Vor-/Nachname am Leerzeichen), 2–24 Zeichen, erster Buchstabe groß, nicht nur Großbuchstaben, Vor- + Nachname eindeutig (Kollation, ohne Groß-/Kleinschreibung); Geburtsdatum als echtes Datum, gespeichert `TT.MM.JJJJ` wie Spaltenstandard/Personalausweis; Alter `charCreate.minAge` 18 / `charCreate.maxAge` 100 (im Bestand nicht belegt – Festlegung). Anlage in einer Transaktion (Account `FOR UPDATE`, Zählung, Name, INSERT mit `created = 0`, Startitems, `log_admin` Typ „Charakteranlage“), prozessweit nacheinander (kein UNIQUE-Index auf dem Namen). Startwerte aus den Spaltenstandards; Bank-ID, Telefonnummer, Spawn, Intro und Tutorial wie bisher beim Creator-Abschluss. Startitems `charCreate.startItem1–3` (Standard keine). Die Website/UCP kann weiterhin parallel anlegen; sie sollte dieselben Regeln prüfen.
+
 ## ADR-035 · Neue Systeme und Wünsche 13.12.2026 (V047–V058)
 
 Vom Betreiber freigegeben; Festlegungen der Umsetzung (zur Bestätigung):
