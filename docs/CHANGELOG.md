@@ -20,6 +20,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - **Jobs:** Teleport-Schutz für Trucker/Lieferfahrer/Bus; Anhänger abgeschlossen; Abladen-Marker verschwindet erst nach der Arbeitszeit.
 - **Fahrzeuge:** Firmen-Mietwagen nur für den Mieter; Kaution korrekt auch bei Fehlern; gestohlene NPC-Wagen werden aufgeräumt; Eigentümer beendet Diebstahl per L.
 - **Support:** Ticket-Rechte auch über alte Wege; Anfragen ohne Ticket sichtbar; kein überschriebener Chat.
+- **Restprüfung:** Admin-Fahrzeuge nicht mehr doppelt bei schnellem /aveh bzw. /veh; Befreien mit Dietrich bricht ab, wenn das Ziel weggebracht wurde; Taxi-Rufe verfallen bei Kündigung/Logout; Oster- und Adventsfortschritt geht bei Ladefehlern nicht verloren bzw. doppelt; Bau-Befehle melden unbekannte IDs.
 - **Sonstiges:** Paintball-Tod kurz vor Rundenende; Laufen im Kleidungsmenü; Handy-Gruppen ohne doppelten Main-Admin; Funk reagiert schneller; Tutorial überspringt keinen Schritt; fehlgeschlagene Backups werden gelöscht.
 
 ## 12.12.2026 – Neue Systeme: Jobs, Tickets, Marktplatz, Tutorial, Gebiete, Mietwagen, Diebstahl
