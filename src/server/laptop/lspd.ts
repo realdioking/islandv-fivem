@@ -7,7 +7,7 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
-import { capExemptRank, endCivilduty, isFmedicCapReached, isGtfCapReached, releaseFractionRoles } from '../fraction/core';
+import { capExemptRank, endCivilduty, endDutyStatus, isFmedicCapReached, isGtfCapReached, releaseFractionRoles } from '../fraction/core';
 import { rankName } from '../interaction/documents';
 import { serviceCalls, serviceCallsChanged, type ServiceCall } from '../phone/service';
 import { arg } from '../../shared/validation';
@@ -492,7 +492,8 @@ export async function toggleGtf(p: IvPlayer, c: Character, accountId: number, cf
     if (!allowed) return deny(p);
     if (!t.gtf && (await capReached())) return notify(p, 'red', 'Cap erreicht', GTF_CAP);
     t.gtf = !t.gtf;
-    if (!t.gtf) t.specialduty = false;
+    // 12.12.2026: Spezialdienst mit Waffensatz-Wechsel beenden (vorher nur Flag → Dienstwaffen im falschen Satz)
+    if (!t.gtf) await endDutyStatus(t, { specialduty: true });
     notify(p, 'red', 'Rangänderung', text(fullName(t), t.gtf));
     notify(t.player, 'red', 'Rangänderung', t.gtf ? `Du bist nun im ${cfg.unit}!` : `Du bist aus dem ${cfg.unit} entfernt worden!`);
     await db().execute(`UPDATE \`characters\` SET \`gtf\` = ?${t.gtf ? '' : ', `specialduty` = 0'} WHERE \`id\` = ?`, [t.gtf ? 1 : 0, t.characterId]);

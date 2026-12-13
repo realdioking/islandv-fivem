@@ -145,7 +145,12 @@ export async function loadFractions(q: Queryable): Promise<void> {
 export async function fractionTransaction(f: Fraction, title: string, amount: number, characterId = -99): Promise<void> {
   // Phase 1c: über die eine Buchungsstelle (fraction/bank.ts); sie zieht f.money nach
   if (!(await bookFractionMoney(f.id, amount))) f.money = roundMoney(f.money + amount);
-  await db().execute('INSERT INTO `log_fraction_money` (`characterID`, `total`, `amount`, `text`, `fractionID`) VALUES (?, ?, ?, ?, ?)', [characterId, f.money, amount, title, f.id]);
+  // 12.12.2026: Die Buchung ist hier bereits erfolgt. Ein Fehler beim Log-Eintrag wird nur protokolliert und nicht
+  // geworfen – sonst hielten Aufrufer das Geld für nicht gebucht (Doppelbuchung/falsche Meldungen). Wirft nur noch,
+  // wenn die Buchung selbst scheitert.
+  await db()
+    .execute('INSERT INTO `log_fraction_money` (`characterID`, `total`, `amount`, `text`, `fractionID`) VALUES (?, ?, ?, ?, ?)', [characterId, f.money, amount, title, f.id])
+    .catch((e) => log.error(`Fraktion ${f.id}: Log-Eintrag zu gebuchten ${amount}$ („${title}“) nicht geschrieben`, e));
 }
 /** Nachziehen des geladenen Fraktionsobjekts nach einer Buchung (angemeldet bei fraction/bank.ts) */
 export function mirrorFractionMoney(fractionId: number, amount: number): void {
@@ -254,7 +259,9 @@ export function fractionMenu(c: Character, fractionId: number) {
   return { windowTitle: f.name, options };
 }
 
-const allowed = (c: Character, w: FractionWeapon) => w.rank <= c.fracRank && ((!w.isgtf && !w.isfmedic) || (w.isgtf && c.gtf && c.specialduty) || (w.isfmedic && c.fmedic));
+/** 12.12.2026: Rang 0 (Rekrut) erhält die Ausrüstung von Rang 1 – die Einträge beginnen ab Rang 1, Rekruten bekamen nichts */
+export const equipmentRank = (fracRank: number) => Math.max(1, fracRank);
+const allowed = (c: Character, w: FractionWeapon) => w.rank <= equipmentRank(c.fracRank) && ((!w.isgtf && !w.isfmedic) || (w.isgtf && c.gtf && c.specialduty) || (w.isfmedic && c.fmedic));
 
 /** nativeUI_equipment / _weapons / _ammo */
 export function equipmentMenu(p: IvPlayer, c: Character, type: 0 | 1 | 2) {
@@ -425,6 +432,39 @@ export async function changeSpecialDuty(p: IvPlayer, c: Character): Promise<void
   p.triggerEvent('switch_weapon_specialduty', c.specialduty);
 }
 
+/**
+ * Dienststatus von außen beenden (Suspendierung, GTF-Entzug) – 12.12.2026.
+ * Bisher wurden nur die Flags zurückgesetzt: Der aktive Dienstwaffen-Satz wurde beim nächsten Speichern in den
+ * Zivilsatz übernommen (Dupe von Dienstwaffen). Ablauf daher wie changeDuty/changeSpecialDuty:
+ * aktiven Satz sichern → Flag → Satz wechseln → markDirty → DB → Leitstelle/Megafon freigeben → Client-Event.
+ * `duty` beendet immer auch einen laufenden Spezialdienst (Spezialdienst setzt normalen Dienst voraus).
+ */
+export async function endDutyStatus(c: Character, which: { duty?: boolean; specialduty?: boolean }): Promise<void> {
+  const p = c.player;
+  const online = isConnected(p);
+  if (c.specialduty && (which.specialduty || which.duty)) {
+    c.weapons.commitActive();
+    c.specialduty = false;
+    c.weapons.switchSet();
+    c.weapons.markDirty();
+    await db().execute('UPDATE `characters` SET `specialduty` = 0 WHERE `id` = ?', [c.characterId]);
+    if (c.isLeitstelle) releaseLeitstelle(c, leitstelleNumberText(c.fractionId));
+    if (online) p.triggerEvent('switch_weapon_specialduty', false);
+  }
+  if (which.duty && c.duty) {
+    c.weapons.commitActive();
+    c.duty = false;
+    c.weapons.switchSet();
+    c.weapons.markDirty();
+    await db().execute('UPDATE `characters` SET `duty` = 0 WHERE `id` = ?', [c.characterId]);
+    if (c.isLeitstelle) releaseLeitstelle(c, leitstelleNumberText(c.fractionId));
+    if (online) {
+      dropMegaphone(c);
+      p.triggerEvent('switch_weapon_duty', false);
+    }
+  }
+}
+
 /** Zivildienst beim Dienstende beenden (Bestand: im changeDuty-Zweig, durch die Vorprüfung unerreichbar) – FRA-05 */
 export function endCivilduty(c: Character): void {
   c.civildutyActive = false;
@@ -441,6 +481,40 @@ function nearOwnBank(p: IvPlayer, c: Character): boolean {
 const pendingWithdraw = new Map<number, number>();
 /** 12.12.2026: laufende Abhebungen je Charakter – zählen beim Tageslimit mit, bis der Log-Eintrag geschrieben ist */
 const pendingDaily = new Map<number, number>();
+/**
+ * 12.12.2026: Abhebungen, deren Log-Eintrag nicht geschrieben werden konnte – zählen bis Tagesende zur Tagessumme
+ * (withdrawnToday liest nur log_fraction_money). Schlüssel „Charakter:Fraktion“, Stand nur für den aktuellen Tag.
+ */
+export const unloggedDaily = (() => {
+  let day = '';
+  const sums = new Map<string, number>();
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  };
+  const roll = () => {
+    const t = today();
+    if (t !== day) {
+      day = t;
+      sums.clear();
+    }
+  };
+  return {
+    add(characterId: number, fractionId: number, amount: number): void {
+      roll();
+      const k = `${characterId}:${fractionId}`;
+      sums.set(k, roundMoney((sums.get(k) ?? 0) + amount));
+    },
+    get(characterId: number, fractionId: number): number {
+      roll();
+      return sums.get(`${characterId}:${fractionId}`) ?? 0;
+    },
+    /** Für Tests */
+    clear(): void {
+      sums.clear();
+    },
+  };
+})();
 const fmtMoney = (v: number) => roundMoney(v).toLocaleString('de-DE');
 function release(map: Map<number, number>, key: number, amount: number): void {
   const left = (map.get(key) ?? amount) - amount;
@@ -470,7 +544,7 @@ export async function bankWithdraw(p: IvPlayer, c: Character, amount: number): P
         log.error('Tageslimit der Fraktionsbank nicht prüfbar', e);
         return notify(p, 'red', 'Fraktionsbank', 'Dein Tageslimit kann gerade nicht geprüft werden. Bitte versuche es später erneut.');
       }
-      const left = roundMoney(limit - today - ownPending);
+      const left = roundMoney(limit - today - unloggedDaily.get(c.characterId, f.id) - ownPending);
       if (amount > left) {
         return notify(
           p,
@@ -488,7 +562,11 @@ export async function bankWithdraw(p: IvPlayer, c: Character, amount: number): P
     c.handTransaction(`Geld von der Fraktionskasse abgehoben! Fraktion: ${f.id}`, amount);
     await db()
       .execute('INSERT INTO `log_fraction_money` (`characterID`, `total`, `amount`, `text`, `fractionID`) VALUES (?, ?, ?, ?, ?)', [c.characterId, f.money, -amount, `${rpName(c)}${WITHDRAW_LOG_SUFFIX}`, f.id])
-      .catch((e) => log.error('Fraktionsgeld-Log nicht geschrieben', e));
+      .catch((e) => {
+        // 12.12.2026: ohne Log-Eintrag fehlte die Abhebung in der Tagessumme (Limit umgehbar) → im Speicher vormerken
+        unloggedDaily.add(c.characterId, f.id, amount);
+        log.error('Fraktionsgeld-Log nicht geschrieben', e);
+      });
   } finally {
     release(pendingWithdraw, f.id, amount);
     release(pendingDaily, c.characterId, amount);
@@ -510,7 +588,8 @@ function reportWithdrawToLeadership(c: Character, f: Fraction, amount: number): 
   log.info(`Fraktion ${f.id}: ${rpName(c)} hat ${amount}$ abgehoben (Meldeschwelle ${from}$)`);
 }
 export async function bankDeposit(p: IvPlayer, c: Character, amount: number): Promise<void> {
-  if (c.fractionId < 1 || c.fracRank < 1 || !nearOwnBank(p, c)) return;
+  // 12.12.2026: Einzahlen auch für Rekruten (Rang 0) – Rang ist für Einzahlungen unerheblich
+  if (c.fractionId < 1 || !nearOwnBank(p, c)) return;
   const f = fractions.get(c.fractionId);
   if (!f) return;
   if (c.moneyHand - amount < 0) return notify(p, 'red', 'Fraktionsbank', 'So viel geld hast du nicht bei dir!');

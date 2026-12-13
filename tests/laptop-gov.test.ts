@@ -244,8 +244,17 @@ describe('Verwaltung', () => {
   });
 
   it('kick online: Reset im Speicher und in der DB, Frak-Sperre 7 Tage bei < 7 Tagen Mitgliedschaft', async () => {
-    Object.assign(mem, { gtf: true, secrservchief: true, secrservcn: 'Eagle', frakInvite: new Date(Date.now() - 2 * 86_400_000) });
+    Object.assign(mem, { gtf: true, secrservchief: true, secrservcn: 'Eagle', frakInvite: new Date(Date.now() - 2 * 86_400_000), duty: true });
+    // 12.12.2026: removeWeapons vor dem Dienst-Reset → trifft den Dienstsatz, Zivilsatz bleibt
+    for (const s of Object.values(mem.weapons.sets)) s.clear();
+    mem.weapons.sets.normal.set('WEAPON_BAT', { ammo: 1 });
+    mem.weapons.active = new Map([['WEAPON_PISTOL', { ammo: 50 }]]);
     await call('laptop_GOVERMENT_kick', 2, mem.accountId);
+    expect(executed.some((e) => e.sql.includes('DELETE FROM `character_weapons`') && e.params.join() === '300,1,0')).toBe(true);
+    expect(mem.weapons.sets.duty.size).toBe(0);
+    expect([...mem.weapons.sets.normal.keys()]).toEqual(['WEAPON_BAT']);
+    for (const s of Object.values(mem.weapons.sets)) s.clear();
+    mem.weapons.active = new Map();
     expect(mem).toMatchObject({ fractionId: 0, fracRank: 0, gtf: false, secrservchief: false, secrservcn: '', dienstnummer: '' });
     expect(mem.frakSperre!.getTime()).toBeGreaterThan(Date.now() + 6.9 * 86_400_000);
     const reset = executed.find((e) => e.sql.includes('`fractionID` = NULL'))!;
@@ -303,8 +312,17 @@ describe('Verwaltung', () => {
     expect(texts(1)).toContain('Du hast Mem Test zum Secret Service hinzugefügt!');
     expect(texts(3)).toContain('Du bist nun beim Secret Service!');
     mem.specialduty = true;
+    mem.duty = true;
+    // 12.12.2026: Spezialdienst-Waffen bleiben im Spezialdienst-Satz (vorher nur Flag → falscher Satz)
+    for (const s of Object.values(mem.weapons.sets)) s.clear();
+    mem.weapons.active = new Map([['WEAPON_CARBINERIFLE', { ammo: 90 }]]);
     await call('laptop_GOVERMENT_gtf', 1, mem.accountId);
     expect(mem).toMatchObject({ gtf: false, specialduty: false });
+    expect([...mem.weapons.sets.specialDuty.keys()]).toEqual(['WEAPON_CARBINERIFLE']);
+    expect(mem.weapons.active.size).toBe(0);
+    expect(to(3, 'switch_weapon_specialduty').at(-1)!.args).toEqual([false]);
+    for (const s of Object.values(mem.weapons.sets)) s.clear();
+    mem.weapons.active = new Map();
     expect(executed.at(-1)).toEqual({ sql: 'UPDATE `characters` SET `gtf` = 0, `specialduty` = 0 WHERE `id` = ?', params: [300] });
   });
 

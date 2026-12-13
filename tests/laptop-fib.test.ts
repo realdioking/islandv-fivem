@@ -369,6 +369,23 @@ describe('Suspendierung', () => {
     expect(to(2, 'laptop_fib_setManageActive')).toHaveLength(1);
   });
 
+  it('setSuspend: Dienstwaffen bleiben im Dienstsatz, Zivilsatz wird ausgerüstet, Leitstelle/Client-Events (12.12.2026, Dupe)', async () => {
+    const W = cop.weapons;
+    for (const s of Object.values(W.sets)) s.clear();
+    W.sets.normal.set('WEAPON_BAT', { ammo: 1 });
+    W.active = new Map([['WEAPON_PISTOL', { ammo: 50 }]]); // Dienstsatz aktiv (cop.duty = true)
+    cop.isLeitstelle = true;
+    await call('laptop_fib_setSuspend', 2, 400, future().iso, 2);
+    expect(cop.duty).toBe(false);
+    expect([...W.sets.duty.keys()]).toEqual(['WEAPON_PISTOL']);
+    expect([...W.sets.normal.keys()]).toEqual(['WEAPON_BAT']);
+    expect([...W.active.keys()]).toEqual(['WEAPON_BAT']);
+    expect(cop.isLeitstelle).toBe(false);
+    expect(to(4, 'switch_weapon_duty').at(-1)!.args).toEqual([false]);
+    for (const s of Object.values(W.sets)) s.clear();
+    W.active = new Map();
+  });
+
   it('setSuspend: Rechte, selbst, Rang, Gang/Zivilist (SICHERHEIT), Format, Vergangenheit', async () => {
     const f = future();
     await call('laptop_fib_setSuspend', 3, 400, f.iso, 2);

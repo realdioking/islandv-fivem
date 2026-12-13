@@ -6,7 +6,7 @@ import { hooks } from '../core/hooks';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
-import { endCivilduty } from '../fraction/core';
+import { endCivilduty, endDutyStatus } from '../fraction/core';
 import { medicCalls } from '../death/medic-calls';
 import { onServiceCallsChanged, serviceCalls, serviceCallsChanged } from '../phone/service';
 import { arg } from '../../shared/validation';
@@ -317,14 +317,8 @@ export async function setSuspend(p: IvPlayer, c: Character, characterId: number,
 
   if (t) {
     t.suspend = until;
-    if (t.duty) {
-      t.duty = false;
-      await db().execute('UPDATE `characters` SET `duty` = 0 WHERE `id` = ?', [characterId]);
-    }
-    if (t.specialduty) {
-      t.specialduty = false;
-      await db().execute('UPDATE `characters` SET `specialduty` = 0 WHERE `id` = ?', [characterId]);
-    }
+    // 12.12.2026: Dienst wie beim Abmelden beenden (Waffensatz-Wechsel, Leitstelle/Megafon) – vorher Dienstwaffen-Dupe
+    await endDutyStatus(t, { duty: true, specialduty: true });
     if (t.player.exists) notify(t.player, 'red', 'Suspendierung', `Du bist bis ${fmtGermanShort(until)} Uhr suspendiert und darfst keinen Dienst/Spezialdienst gehen.`);
   }
   await db().execute('UPDATE `characters` SET `suspend` = ? WHERE `id` = ?', [toDbDateTime(until), characterId]);

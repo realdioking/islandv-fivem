@@ -690,7 +690,8 @@
 			downrank: function (member) {
 				if (this.lspdMemberSettings.rank >= 10) {
 					if (this.lspdMemberSettings.rank > member.rank) {
-						if (member.rank > 0){
+						// 12.12.2026: Server senkt nicht unter Rang 1 – lokal ebenso (vorher fälschlich Rang 0 angezeigt)
+						if (member.rank > 1){
 							member.rank -= 1
 							mp.trigger('laptop_lspd_downrank', member.accountID)
 						}

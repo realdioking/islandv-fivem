@@ -86,8 +86,11 @@ const lootExpires = new Map<number, number>();
 const lootTimers = new Map<number, ReturnType<typeof setTimeout>>();
 /** 12.12.2026: Charaktere, deren Labor-Lager gerade aus der DB geladen wird (Offline-Beute überspringt sie) */
 const bagsLoading = new Set<number>();
-/** 12.12.2026: laufende Offline-Entnahme – Laden eines Lagers wartet darauf (sonst alter Stand im Speicher) */
-let offlineRaid: Promise<void> | null = null;
+/**
+ * 12.12.2026: laufende Offline-Entnahmen – Laden eines Lagers wartet darauf (sonst alter Stand im Speicher).
+ * Als Set: bei zwei gleichzeitigen Aufbrüchen überschrieb die zweite die erste (Laden wartete nur auf eine).
+ */
+const offlineRaids = new Set<Promise<void>>();
 
 export const allLabs = () => labs.values();
 export const labById = (id: number) => labs.get(id);
@@ -287,10 +290,14 @@ export async function breakOpen(lab: Lab, attackerFraction: number, rng: () => n
   const share = lootFraction(rng);
   const pool = new Map<number, number>();
   const addLoot = (itemId: number, amount: number) => pool.set(itemId, (pool.get(itemId) ?? 0) + amount);
+  // 12.12.2026: online bereits geplünderte Lager – loggt das Mitglied während der Offline-Entnahme aus, wurde sein
+  // (geflushtes) Lager sonst ein zweites Mal aus der DB abgezogen
+  const raidedOnline = new Set<number>();
   for (const o of characters.values()) {
     if (!o.loaded || o.fractionId !== lab.fractionId) continue;
     const bag = labBags.get(o.characterId);
     if (!bag) continue;
+    raidedOnline.add(o.characterId);
     for (const [itemId, amount] of bag.list()) {
       const take = Math.floor(amount * share);
       if (take <= 0) continue;
@@ -305,23 +312,23 @@ export async function breakOpen(lab: Lab, attackerFraction: number, rng: () => n
     if (lootExpires.get(lab.id) === until) clearLoot(lab.id);
   }, LOOT_ACCESS_MS));
   // Offline-Mitglieder: Lager ohne geladene Bag (geladene/ladende Lager sind oben bzw. werden übersprungen)
-  const run = takeFromOfflineBags(lab, share, addLoot);
-  offlineRaid = run;
+  const run = takeFromOfflineBags(lab, share, addLoot, raidedOnline);
+  offlineRaids.add(run);
   try {
     await run;
   } finally {
-    if (offlineRaid === run) offlineRaid = null;
+    offlineRaids.delete(run);
   }
 }
 
-async function takeFromOfflineBags(lab: Lab, share: number, addLoot: (itemId: number, amount: number) => void): Promise<void> {
+async function takeFromOfflineBags(lab: Lab, share: number, addLoot: (itemId: number, amount: number) => void, raidedOnline: ReadonlySet<number>): Promise<void> {
   const rows = await db().query(
     'SELECT i.`characterid` AS cid, i.`itemid` AS item, i.`amount` AS n FROM `fraction_laboratory_inventory` i INNER JOIN `characters` ch ON ch.`id` = i.`characterid` WHERE ch.`fractionID` = ? AND i.`amount` > 0',
     [lab.fractionId],
   );
   for (const r of rows) {
     const characterId = n(r.cid);
-    if (labBags.has(characterId) || bagsLoading.has(characterId)) continue; // online: Bag ist maßgeblich
+    if (raidedOnline.has(characterId) || labBags.has(characterId) || bagsLoading.has(characterId)) continue; // online: Bag ist maßgeblich
     const take = Math.floor(n(r.n) * share);
     if (take <= 0) continue;
     const res = await db().execute(
@@ -336,7 +343,7 @@ async function loadBag(c: Character): Promise<void> {
   // 12.12.2026: während einer Offline-Entnahme erst danach laden (sonst überschriebe die Bag die Entnahme)
   bagsLoading.add(c.characterId);
   try {
-    if (offlineRaid) await offlineRaid.catch(() => undefined);
+    if (offlineRaids.size > 0) await Promise.allSettled([...offlineRaids]);
     const bag = new PersistentBag('laboratory', c.characterId);
     await bag.loadFrom(db());
     labBags.set(c.characterId, bag);

@@ -139,6 +139,20 @@ describe('Payday', () => {
     expect(a.level).toBe(3);
     expect(a.exp).toBe(0);
   });
+
+  it('12.12.2026: Rekrut (Rang 0) erhält den Lohn von Rang 1', async () => {
+    a.duty = true;
+    a.fractionId = 1;
+    a.fracRank = 0;
+    payRows = [{ amount: 500 }];
+    sql.length = 0;
+    await P.payday(a);
+    expect(sql.find((s) => s.q.includes('fraction_payday'))!.p).toEqual([1, 1]);
+    a.fracRank = 3;
+    sql.length = 0;
+    await P.payday(a);
+    expect(sql.find((s) => s.q.includes('fraction_payday'))!.p).toEqual([1, 3]);
+  });
 });
 
 describe('Payday und Verlassen (Audit 12.12.2026)', () => {

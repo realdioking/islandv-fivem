@@ -411,6 +411,18 @@ describe('Akte bearbeiten / löschen', () => {
     expect(executed.at(-1)!.sql).toContain('ORDER BY `id` LIMIT 1');
     expect(executed.at(-1)!.params).toEqual([400, 1, 100]);
   });
+  it('12.12.2026: removeCrime – Rekrut (Rang 0) darf nicht löschen, ab Rang 1 wie bisher', async () => {
+    const rank = lspd.fracRank;
+    lspd.fracRank = 0;
+    routes = [['SELECT `id` FROM `character_crime`', () => [{ id: 77 }]]];
+    await A.removeCrime(lspd.player, 400, 1, 100, 'lspd');
+    expect(executed).toEqual([]);
+    expect(texts(1).at(-1)).toBe('Dein Rang reicht nicht aus, um Akten zu löschen!');
+    lspd.fracRank = 1;
+    await A.removeCrime(lspd.player, 400, 1, 100, 'lspd');
+    expect(executed.some((e) => e.sql === 'DELETE FROM `character_crime` WHERE `id` IN (?)')).toBe(true);
+    lspd.fracRank = rank;
+  });
   it('removeCrime: Eintrag schon weg → Abbruch ohne Mail', async () => {
     await A.removeCrime(lspd.player, 400, 1, 100, 'lspd');
     expect(executed).toEqual([]);

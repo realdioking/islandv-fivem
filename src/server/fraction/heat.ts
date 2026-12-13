@@ -7,7 +7,7 @@ import { isConnected, type Vec3 } from '../core/player';
 import { defineRights, can } from '../core/rights';
 import { every } from '../core/timers';
 import { Fraction, isGang } from '../../shared/fractions';
-import { distance3 as dist, roundMoney } from '../../shared/math';
+import { distance3 as dist, round2 } from '../../shared/math';
 
 /**
  * Phase 3 – Heat für Drogen-/Waffenproduktion und Händlerverkauf (Betreiber 12.12.2026: dieses System, nicht nur für
@@ -180,6 +180,7 @@ export async function loadHeat(q: Queryable = db()): Promise<number> {
   return rows.length;
 }
 
+/** 12.12.2026: Heat auf 2 Nachkommastellen speichern (roundMoney rundete auf ganze Zahlen – Abbau ging verloren) */
 export async function saveHeat(q: Queryable = db()): Promise<void> {
   for (const subject of [...dirty]) {
     dirty.delete(subject);
@@ -189,7 +190,7 @@ export async function saveHeat(q: Queryable = db()): Promise<void> {
       else
         await q.execute(
           'INSERT INTO `crime_heat` (`subject`, `heat`, `x`, `y`, `z`, `level`) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE `heat` = VALUES(`heat`), `x` = VALUES(`x`), `y` = VALUES(`y`), `z` = VALUES(`z`), `level` = VALUES(`level`)',
-          [subject, roundMoney(e.heat), e.pos.x, e.pos.y, e.pos.z, e.level],
+          [subject, round2(e.heat), e.pos.x, e.pos.y, e.pos.z, e.level],
         );
     } catch (err) {
       log.error(`Heat ${subject} speichern`, err);

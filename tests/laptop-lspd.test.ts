@@ -338,9 +338,18 @@ describe('Verwaltung', () => {
     await call('laptop_lspd_gtf', 2, 30);
     expect(cop.gtf).toBe(true);
     expect(texts(3)).toContain('Du bist nun im SWAT!');
-    cop.specialduty = true;
+    Object.assign(cop, { specialduty: true, duty: true });
+    // 12.12.2026: Spezialdienst-Waffen bleiben im Spezialdienst-Satz, Dienstsatz wird ausgerüstet
+    for (const s of Object.values(cop.weapons.sets)) s.clear();
+    cop.weapons.sets.duty.set('WEAPON_PISTOL', { ammo: 10 });
+    cop.weapons.active = new Map([['WEAPON_CARBINERIFLE', { ammo: 90 }]]);
     await call('laptop_lspd_gtf', 1, 30);
     expect(cop).toMatchObject({ gtf: false, specialduty: false });
+    expect([...cop.weapons.sets.specialDuty.keys()]).toEqual(['WEAPON_CARBINERIFLE']);
+    expect([...cop.weapons.active.keys()]).toEqual(['WEAPON_PISTOL']);
+    expect(to(3, 'switch_weapon_specialduty').at(-1)!.args).toEqual([false]);
+    for (const s of Object.values(cop.weapons.sets)) s.clear();
+    cop.weapons.active = new Map();
     expect(executed.at(-1)!.sql).toBe('UPDATE `characters` SET `gtf` = ?, `specialduty` = 0 WHERE `id` = ?');
     Object.assign(lead, { fracRank: 10, swatchief: false });
     await call('laptop_lspd_gtf', 2, 30);

@@ -24,37 +24,43 @@ import { startRank } from '../fraction/recruit';
 const log = createLogger('laptop-invites');
 const TTL = 5 * 60_000;
 
-type Pending = Map<number, Map<number, number>>; // characterId → (id → gültig bis)
+type Pending = Map<number, Map<number, { until: number; minLevel: number }>>; // characterId → (id → gültig bis, Mindestlevel)
 const pendingFraction: Pending = new Map();
 const pendingCompany: Pending = new Map();
 
 /** Audit 12.12.2026: abgelaufene Einladungen entfernen (die Maps wuchsen mit jeder unbeantworteten Einladung) */
 function prune(store: Pending, now = Date.now()): void {
   for (const [characterId, m] of store) {
-    for (const [id, until] of m) if (until < now) m.delete(id);
+    for (const [id, e] of m) if (e.until < now) m.delete(id);
     if (m.size === 0) store.delete(characterId);
   }
 }
 
-function remember(store: Pending, c: Character, id: number): void {
+function remember(store: Pending, c: Character, id: number, minLevel = 0): void {
   prune(store);
-  const m = store.get(c.characterId) ?? new Map<number, number>();
-  m.set(id, Date.now() + TTL);
+  const m = store.get(c.characterId) ?? new Map<number, { until: number; minLevel: number }>();
+  m.set(id, { until: Date.now() + TTL, minLevel });
   store.set(c.characterId, m);
 }
-/** Einladung einlösen (einmalig) */
-function take(store: Pending, c: Character, id: number): boolean {
+/** Einladung einlösen (einmalig); Rückgabe: Eintrag oder undefined (keine/abgelaufene Einladung) */
+function take(store: Pending, c: Character, id: number): { until: number; minLevel: number } | undefined {
   const m = store.get(c.characterId);
-  const until = m?.get(id);
-  if (!m || until === undefined) return false;
+  const e = m?.get(id);
+  if (!m || e === undefined) return undefined;
   m.delete(id);
   if (m.size === 0) store.delete(c.characterId);
-  return until >= Date.now();
+  return e.until >= Date.now() ? e : undefined;
 }
 
-/** YesNo.getData("fractionInvite", fractionId) an den Eingeladenen */
-export function sendFractionInvite(target: Character, fractionId: number): void {
-  remember(pendingFraction, target, fractionId);
+/** Mindestlevel der Einladung, wenn der Aufrufer keins angibt (staff.ts/lspd.ts: Level 4 – niedrigste Einladestufe) */
+const DEFAULT_INVITE_LEVEL = 4;
+
+/**
+ * YesNo.getData("fractionInvite", fractionId) an den Eingeladenen.
+ * 12.12.2026: `minLevel` = Level-Prüfung des Einladenden; wird beim Annehmen erneut geprüft (wie die Fraktionssperre).
+ */
+export function sendFractionInvite(target: Character, fractionId: number, minLevel = DEFAULT_INVITE_LEVEL): void {
+  remember(pendingFraction, target, fractionId, minLevel);
   target.player.triggerEvent('hud_show', 'YesNo', JSON.stringify({ title: 'Bestätigung', text: 'Du wurdest in eine Fraktion eingeladen.', id: fractionId, function: 'yesNo_fractionInvite' }));
 }
 /** YesNo.getData("businessInvite", businessId) an den Eingeladenen */
@@ -70,11 +76,22 @@ export function onFractionJoined(fn: JoinListener): void {
   joinListeners.push(fn);
 }
 
-/** yesNo_fractionInvite angenommen */
-export async function acceptFractionInvite(p: IvPlayer, c: Character, fractionId: number): Promise<void> {
+/**
+ * yesNo_fractionInvite angenommen.
+ * 12.12.2026: Fraktionssperre und Mindestlevel werden beim Annehmen erneut geprüft und beim Beitritt alle übrigen
+ * offenen Einladungen verworfen – vorher ließ sich die Sperre (z. B. nach Rauswurf mit noch offener Einladung einer
+ * anderen Fraktion) umgehen.
+ */
+export async function acceptFractionInvite(p: IvPlayer, c: Character, fractionId: number, minLevel = DEFAULT_INVITE_LEVEL): Promise<void> {
   if (c.fractionId !== 0) return;
+  if (c.frakSperre && c.frakSperre.getTime() > Date.now()) {
+    const days = Math.floor((c.frakSperre.getTime() - Date.now()) / 86_400_000);
+    return notify(p, 'red', 'Information', `Du kannst erst in ${days} Tagen wieder einer Fraktion beitreten!`);
+  }
+  if (c.level < minLevel) return notify(p, 'red', 'Information', 'Du kannst derzeit keiner Fraktion beitreten!');
   await clearMemberRights(c.characterId);
   if (c.fractionId !== 0) return;
+  pendingFraction.delete(c.characterId);
   // Betreiberwunsch 12.12.2026: alle Fraktionen stellen als Rekrut (Rang 0) ein
   const rank = startRank(fractionId);
   c.fracRank = rank;
@@ -116,8 +133,9 @@ export function registerLaptopInvites(): void {
   const state = arg.int();
   onClient('yesNo_fractionInvite', [id, state] as const, async (p, fractionId, st) => {
     const c = characterOf(p);
-    if (!c || !take(pendingFraction, c, fractionId)) return;
-    if (st === 1) await acceptFractionInvite(p, c, fractionId);
+    const invite = c ? take(pendingFraction, c, fractionId) : undefined;
+    if (!c || !invite) return;
+    if (st === 1) await acceptFractionInvite(p, c, fractionId, invite.minLevel);
     else notify(p, 'red', 'Information', 'Du hast die Anfrage abgelehnt!');
   });
   onClient('yesNo_companyInvite', [id, state] as const, async (p, businessId, st) => {

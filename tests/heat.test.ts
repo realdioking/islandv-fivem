@@ -125,3 +125,13 @@ describe('Heat', () => {
     expect(H.heatOf('f:12')).toBe(0);
   });
 });
+
+describe('Speichern (12.12.2026)', () => {
+  it('Heat wird mit 2 Nachkommastellen gespeichert (vorher auf ganze Zahlen gerundet)', async () => {
+    H.addHeat('f:12', 12.346, LAB, 0, () => 0.5);
+    const calls: unknown[][] = [];
+    const q = { query: async () => [], execute: async (_sql: string, params: unknown[]) => (calls.push(params), { affectedRows: 1, insertId: 0 }) };
+    await H.saveHeat(q as unknown as import('../src/server/core/db').Queryable);
+    expect(calls.find((p) => p[0] === 'f:12')![1]).toBe(12.35);
+  });
+});

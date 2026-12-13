@@ -515,8 +515,9 @@ export async function removeCrime(p: IvPlayer, characterId: number, reasonId: nu
   const exName = executorName(executor);
   const target = onlineByCharacterId(characterId);
 
-  // Bestand: Rangprüfung "< 0" – greift praktisch nie (jeder Rang darf löschen), unverändert übernommen
-  if (isAuthority(executor.fractionId) && executor.fracRank < 0) {
+  // Bestand: Rangprüfung "< 0" griff nie. 12.12.2026: Rekruten (Rang 0, seit Einstellung als Rekrut) dürfen nicht
+  // löschen; ab Rang 1 unverändert wie im Bestand
+  if (isAuthority(executor.fractionId) && executor.fracRank < 1) {
     notify(p, 'red', 'Fehler', 'Dein Rang reicht nicht aus, um Akten zu löschen!');
     return;
   }

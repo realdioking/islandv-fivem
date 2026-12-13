@@ -204,6 +204,20 @@ describe('Ausrüstung', () => {
     await call('fraction_buy_item', 1, '13|-500|Weste|Schutz');
     expect(notes(1).at(-1)).toBe('Item nicht gefunden oder nicht berechtigt!');
   });
+  it('12.12.2026: Rekrut (Rang 0) erhält die Ausrüstung von Rang 1', async () => {
+    expect([F.equipmentRank(0), F.equipmentRank(1), F.equipmentRank(7)]).toEqual([1, 1, 7]);
+    const rank = a.fracRank;
+    a.fracRank = 0;
+    await pressE(1);
+    const ws = F.fractionById(2)!.weapons;
+    ws.push({ title: 'Funk', function: 'nativeUI_funk', description: 'Funkgerät', rank: 1, isgtf: false, isfmedic: false, type: 0, itemID: -1, price: 0 });
+    try {
+      expect(F.equipmentMenu(a.player, a, 0)!.options.map((o) => o.title)).toEqual(['Exit', 'R0 Weste', 'R1 Funk']);
+    } finally {
+      ws.pop();
+      a.fracRank = rank;
+    }
+  });
   it('BUG-74: Gangs nehmen ohne Dienst, kaufen von der Bank', async () => {
     g2.moneyBank = 1000;
     await pressE(2);
@@ -249,6 +263,10 @@ describe('Fraktionsbank', () => {
     a.fracRank = 10;
     await call('fractionbank_withdraw', 1, 50);
     expect(F.fractionById(2)!.money).toBe(1050);
+    // 12.12.2026: Rekruten (Rang 0) dürfen einzahlen
+    a.fracRank = 0;
+    await call('fractionbank_deposit', 1, 50);
+    expect(F.fractionById(2)!.money).toBe(1100);
     a.fracRank = 5;
   });
 });
@@ -355,6 +373,40 @@ describe('Fraktionsbank – Tageslimit und Meldung an die Leitung (12.12.2026)',
     await setSetting(fakeDb, 'fractionBank.reportToRank', 10, 1);
     await call('fractionbank_withdraw', 3, 30_000);
     expect(notes(1).at(-1)).toContain('Lea Chef (Rang 12) hat 30.000$');
+  });
+
+  it('12.12.2026: fractionTransaction wirft nicht, wenn nur der Log-Eintrag nach der Buchung scheitert', async () => {
+    const origExec = fakeDb.execute;
+    fakeDb.execute = (async (sql: string, params: readonly SqlParam[] = []) => {
+      if (sql.startsWith('INSERT INTO `log_fraction_money`')) throw new Error('Log weg');
+      return origExec.call(fakeDb, sql, params);
+    }) as Queryable['execute'];
+    try {
+      await expect(F.fractionTransaction(F.fractionById(2)!, 'Test', 500)).resolves.toBeUndefined();
+      expect(F.fractionById(2)!.money).toBe(1_000_500);
+    } finally {
+      fakeDb.execute = origExec;
+    }
+  });
+
+  it('12.12.2026: Abhebung ohne Log-Eintrag zählt trotzdem zum Tageslimit', async () => {
+    F.unloggedDaily.clear();
+    const origExec = fakeDb.execute;
+    fakeDb.execute = (async (sql: string, params: readonly SqlParam[] = []) => {
+      if (sql.startsWith('INSERT INTO `log_fraction_money`')) throw new Error('Log weg');
+      return origExec.call(fakeDb, sql, params);
+    }) as Queryable['execute'];
+    try {
+      await call('fractionbank_withdraw', 1, 40_000);
+      expect(F.fractionById(2)!.money).toBe(960_000);
+    } finally {
+      fakeDb.execute = origExec;
+    }
+    // Tagessumme aus dem Log ist weiterhin 0 – der vorgemerkte Betrag begrenzt
+    await call('fractionbank_withdraw', 1, 20_000);
+    expect(F.fractionById(2)!.money).toBe(960_000);
+    expect(notes(1).at(-1)).toBe('Tageslimit: Du kannst heute nur noch 10.000$ abheben (Limit für deinen Rang: 50.000$).');
+    F.unloggedDaily.clear();
   });
 });
 

@@ -63,7 +63,10 @@ async function vehicleTax(characterId: number): Promise<number> {
 
 async function fractionPay(c: Character): Promise<number> {
   if (c.fractionId < 1) return 0;
-  const rows = await db().query('SELECT `amount` FROM `fraction_payday` WHERE `fractionID` = ? AND `fractionRank` = ?', [c.fractionId, c.fracRank]);
+  // 12.12.2026: fraction_payday kennt nur Ränge 1–12 – Rekruten (Rang 0) erhalten den Lohn von Rang 1
+  // (Entscheidung umgesetzt, Betreiberbestätigung ausstehend)
+  const rank = Math.max(1, c.fracRank);
+  const rows = await db().query('SELECT `amount` FROM `fraction_payday` WHERE `fractionID` = ? AND `fractionRank` = ?', [c.fractionId, rank]);
   return Number(rows.at(-1)?.amount ?? 0);
 }
 

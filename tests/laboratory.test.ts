@@ -262,6 +262,31 @@ describe('Labor', () => {
     L.pressELab(cop.player, cop);
     expect(notes(3)).toContain('Du hast keinen Zugang zu diesem Labor!');
   });
+  it('12.12.2026: Mitglied loggt während der Offline-Entnahme aus → sein Lager wird nicht doppelt abgezogen', async () => {
+    L.resetLabStateForTests();
+    for (const c of [member, rival, cop]) await L.loadLabBagForTests(c);
+    const bag = L.labBagOf(member)!;
+    bag.clear();
+    bag.add(27, 100);
+    offlineInv.length = 0;
+    // Stand nach dem Flush beim Ausloggen: 90 (online bereits 10 % entnommen)
+    offlineInv.push({ characterid: member.characterId, itemid: 27, amount: 90, fractionID: 13 });
+    const { hooks } = await import('../src/server/core/hooks');
+    const orig = fakeDb.query.bind(fakeDb);
+    fakeDb.query = (async (sql: string, params?: readonly SqlParam[]) => {
+      if (sql.includes('INNER JOIN')) await hooks.playerLeaving.run(member.player); // Bag wird entladen
+      return orig(sql, params);
+    }) as typeof fakeDb.query;
+    try {
+      await L.breakOpen(L.labById(3)!, 2, () => 0.5);
+    } finally {
+      fakeDb.query = orig;
+    }
+    expect(L.labBagOf(member)).toBeUndefined();
+    expect(offlineInv[0]!.amount).toBe(90);
+    expect(L.lootOf(3)!.get(27)).toBe(10);
+    expect(executed.filter((e) => e.sql.startsWith('UPDATE `fraction_laboratory_inventory`'))).toEqual([]);
+  });
   it('12.12.2026: gescheiterte Offline-Entnahme (Bestand inzwischen kleiner) kommt nicht ins Loot', async () => {
     L.resetLabStateForTests();
     for (const c of [member, rival, cop]) await L.loadLabBagForTests(c);

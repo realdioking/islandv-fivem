@@ -7,7 +7,7 @@ import { logFractionActivity } from '../core/gamelog';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
-import { capExemptRank, isFmedicCapReached, isGtfCapReached, releaseFractionRoles } from '../fraction/core';
+import { capExemptRank, endDutyStatus, isFmedicCapReached, isGtfCapReached, releaseFractionRoles } from '../fraction/core';
 import { rankName } from '../interaction/documents';
 import { serviceCalls } from '../phone/service';
 import { arg } from '../../shared/validation';
@@ -208,7 +208,7 @@ export function createStateApp(cfg: StateAppConfig) {
       const days = Math.floor((t.frakSperre.getTime() - Date.now()) / 86_400_000);
       return notify(p, 'red', 'Einladung', `Der Spieler kann erst in ${days} Tagen wieder eingeladen werden!`);
     }
-    sendFractionInvite(t, c.fractionId);
+    sendFractionInvite(t, c.fractionId, 7);
     notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
   }
 
@@ -226,6 +226,9 @@ export function createStateApp(cfg: StateAppConfig) {
         t.frakSperre = sperre;
         await db().execute('UPDATE `characters` SET `frakSperre` = ? WHERE `id` = ?', [toDbDateTime(sperre), t.characterId]);
       }
+      // 12.12.2026: removeWeapons vor dem Zurücksetzen der Dienstflags (wie staff.ts kickMember) – vorher traf es
+      // den Zivilsatz, der aktive Dienstsatz blieb erhalten
+      await t.weapons.removeAll(db());
       // Audit 12.12.2026: Leitstelle/Streifen/Fraktionskampf freigeben, solange fractionId noch die alte ist
       releaseFractionRoles(t);
       Object.assign(t, {
@@ -245,7 +248,6 @@ export function createStateApp(cfg: StateAppConfig) {
         secrservcn: '',
         dienstnummer: '',
       });
-      await t.weapons.removeAll(db());
       notify(p, 'red', 'Kündigung', `Du hast ${fullName(t)} gekündigt!`);
       notify(t.player, 'red', 'Kündigung', `Du wurdest von ${fullName(c)} gekündigt!`);
       await db().execute(`${RESET_SQL} WHERE \`id\` = ?`, [t.characterId]);
@@ -280,7 +282,8 @@ export function createStateApp(cfg: StateAppConfig) {
       if (!allowed || t.fractionId !== F) return notify(p, 'red', 'Berechtigung', DENIED);
       if (!t.gtf && (await capReached())) return notify(p, 'red', 'Cap erreicht', capText);
       t.gtf = !t.gtf;
-      if (!t.gtf) t.specialduty = false;
+      // 12.12.2026: Spezialdienst mit Waffensatz-Wechsel beenden (vorher nur Flag → Dienstwaffen im falschen Satz)
+      if (!t.gtf) await endDutyStatus(t, { specialduty: true });
       notify(p, 'red', 'Rangänderung', `Du hast ${fullName(t)}${t.gtf ? cfg.gtfText.added : cfg.gtfText.removed}`);
       notify(t.player, 'red', 'Rangänderung', t.gtf ? cfg.gtfText.targetOn : cfg.gtfText.targetOff);
       if (t.gtf) await db().execute('UPDATE `characters` SET `gtf` = 1 WHERE `id` = ?', [t.characterId]);

@@ -188,6 +188,29 @@ describe('DARKNET', () => {
     expect(executed.filter((e) => e.sql.includes('`frakInvite`'))).toHaveLength(1);
   });
 
+  it('12.12.2026: Annehmen prüft Fraktionssperre und Level; Beitritt verwirft übrige Einladungen', async () => {
+    INV.sendFractionInvite(free, 12);
+    INV.sendFractionInvite(free, 13);
+    free.frakSperre = new Date(Date.now() + 3.5 * 86_400_000); // z. B. nach Rauswurf mit noch offener Einladung
+    await call('yesNo_fractionInvite', 5, 12, 1);
+    expect(free.fractionId).toBe(0);
+    expect(texts(5)).toContain('Du kannst erst in 3 Tagen wieder einer Fraktion beitreten!');
+    free.frakSperre = null;
+    INV.sendFractionInvite(free, 12, 7);
+    free.level = 5;
+    await call('yesNo_fractionInvite', 5, 12, 1);
+    expect(free.fractionId).toBe(0);
+    expect(texts(5)).toContain('Du kannst derzeit keiner Fraktion beitreten!');
+    free.level = 10;
+    INV.sendFractionInvite(free, 12);
+    await call('yesNo_fractionInvite', 5, 12, 1);
+    expect(free.fractionId).toBe(12);
+    // Einladung von Fraktion 13 ist verworfen: nach dem Verlassen kein Beitritt mehr damit
+    Object.assign(free, { fractionId: 0, fracRank: 0 });
+    await call('yesNo_fractionInvite', 5, 13, 1);
+    expect(free.fractionId).toBe(0);
+  });
+
   it('Kick: nur Leitung, gleiche Fraktion, niedrigerer Rang; setzt Sperre, fmedic/duty auch in der DB', async () => {
     await call('laptop_darknet_kick', 3, 20); // Rang 3 kickt Leitung
     expect(lead.fractionId).toBe(12);
