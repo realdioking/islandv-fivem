@@ -456,6 +456,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Special Units › Verwaltung: Rang 10 / Chief setzt Codename (nur Namensteil, Präfix fest), doppelt abgelehnt (auch offline), Entfernen, Liste scrollt
 - [ ] Suspendieren/Aufheben: E-Mail bei Betroffenem und Leitung (auch offline), Abzeichen „von X“ in Mitgliederlisten, Grund Pflicht in allen Apps
 
+## 21. Wünsche Runde 6 (13.12.2026)
+
+- [ ] Serverstart: V062 ohne FEHLER
+- [ ] FIB Gesucht: „Person orten“-Feld oben wie früher, Liste darunter HE ↓ dann Bußgeld ↓
+- [ ] Special-App Verwaltung: Chief ankreuzen (ersetzt alten), Commander max. 3, Leitung-Häkchen gesperrt, Zähler stimmen
+- [ ] Commander/Chief: Codename ändern, in Fraktions-App Spieler in Unit aufnehmen/entfernen (Entfernen gibt Codename/Rollen frei)
+- [ ] /settings: specialUnit.maxMembers/maxChiefs; fraction.memberCap.* und memberCapBad (Einladung abgelehnt bei voll, /sf nur Hinweis)
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

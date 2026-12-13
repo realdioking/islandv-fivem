@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { specialUnitRows } from './support/special-unit-rows';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 
 /** PLY-11 Laptop – LSPD (LaptopLSPDEvent.cs) inkl. der gemeinsamen Staatsfraktions-Verwaltung. */
@@ -35,13 +36,16 @@ Object.assign(g, {
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let respond: (sql: string, params: readonly SqlParam[]) => Row[] = () => [];
+/** Offline-Charaktere für die Sperrabfrage des Special-Unit-Kerns */
+let unitOffline: Row[] = [];
 const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> } = {
   // 13.12.2026: Kündigung gibt Dienstnummer/Codenamen in einer Transaktion frei (fraction/service-identity.ts)
   async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
     return fn(fakeDb);
   },
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
-    return respond(sql, params) as T[];
+    // 13.12.2026: Sperrabfragen des Special-Unit-Kerns aus den Testcharakteren (tests/support/special-unit-rows.ts)
+    return (specialUnitRows(sql, params, chars.characters.values(), unitOffline) ?? respond(sql, params)) as T[];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
@@ -250,7 +254,7 @@ describe('Verwaltung', () => {
         : [];
     await call('laptop_lspd_manageActive', 1);
     const d = lastData<{ rank: number; currentCharacterId: number; swatchief: boolean; hrtchief: boolean; members: Record<string, unknown>[] }>(1, 'laptop_lspd_setManageActive')!;
-    expect(Object.keys(d)).toEqual(['rank', 'currentCharacterId', 'swatchief', 'hrtchief', 'sfchief', 'secrservchief', 'members']);
+    expect(Object.keys(d)).toEqual(['rank', 'currentCharacterId', 'swatchief', 'hrtchief', 'sfchief', 'secrservchief', 'unitManage', 'members']);
     expect(d).toMatchObject({ rank: 12, currentCharacterId: 100, swatchief: true, hrtchief: false });
     expect(d.members.map((m) => m.name)).toEqual(['Chief Test', 'Lead Test', 'Aaron Off', 'Cop Test']);
     expect(d.members[2]).toEqual({
@@ -370,10 +374,18 @@ describe('Verwaltung', () => {
     expect(to(3, 'switch_weapon_specialduty').at(-1)!.args).toEqual([false]);
     for (const s of Object.values(cop.weapons.sets)) s.clear();
     cop.weapons.active = new Map();
-    expect(executed.at(-1)!.sql).toBe('UPDATE `characters` SET `gtf` = ?, `specialduty` = 0 WHERE `id` = ?');
-    Object.assign(lead, { fracRank: 10, swatchief: false });
+    // 13.12.2026: Entfernen gibt Codename/Chief/Commander mit frei (fraction/special-unit.ts)
+    expect(executed.find((e) => e.sql.startsWith('UPDATE `characters` SET `gtf` = 0'))!.sql).toBe("UPDATE `characters` SET `gtf` = 0, `specialduty` = 0, `swatcn` = '', `swatchief` = 0, `unit_commander` = 0 WHERE `id` = ?");
+    // 13.12.2026: Leitung ab specialUnit.chiefAssignMinRank (10, vorher 11), Chief oder Commander – Rang 9 ohne Rolle nicht
+    Object.assign(lead, { fracRank: 9, swatchief: false, unitCommander: false });
     await call('laptop_lspd_gtf', 2, 30);
     expect(texts(2)).toContain('Du bist dazu nicht berechtigt!');
+    expect(cop.gtf).toBe(false);
+    respond = () => []; // kein Bestands-Cap
+    Object.assign(lead, { fracRank: 9, swatchief: false, unitCommander: true }); // Commander darf
+    await call('laptop_lspd_gtf', 2, 30);
+    expect(cop.gtf).toBe(true);
+    Object.assign(lead, { unitCommander: false });
   });
 
   it('fmedic: ab Rang 11, nur eigene Fraktion (SICHERHEIT)', async () => {

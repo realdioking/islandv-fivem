@@ -114,24 +114,42 @@
 
 					<div id="info" class="special_manage_view" v-show="isActiveTab('manageActive')">
 						<div class="special_comp_db_tile_titlebar">Mitglieder</div>
-						<!-- 13.12.2026: Codenamen der eigenen Unit (Rang ≥ Mindestrang oder Chief); Präfix fest, Server prüft alles erneut -->
+						<!-- 13.12.2026: Kennzahlen der eigenen Unit (Leitung zählt nicht ins Mitglieder-Cap) -->
+						<div class="special_unit_stats" v-if="specialMemberSettings.unitRoles">
+							<span><b>{{ specialMemberSettings.unitRoles.unit }}</b></span>
+							<span>Mitglieder {{ specialMemberSettings.unitRoles.members.count }} / {{ specialMemberSettings.unitRoles.members.max > 0 ? specialMemberSettings.unitRoles.members.max : '∞' }}</span>
+							<span>Chiefs {{ specialMemberSettings.unitRoles.chiefs.count }} / {{ specialMemberSettings.unitRoles.chiefs.max }}</span>
+							<span>Commander {{ specialMemberSettings.unitRoles.commanders.count }} / {{ specialMemberSettings.unitRoles.commanders.max }}</span>
+							<span class="special_unit_stats_note">ab Rang {{ specialMemberSettings.unitRoles.leadRank }}: Leitung (zählt nicht, nicht Chief/Commander)</span>
+						</div>
+						<!-- 13.12.2026: Codenamen der eigenen Unit (Rang ≥ Mindestrang, Chief oder Commander); Präfix fest, Server prüft alles erneut -->
 						<div class="special_codename_hint" v-if="specialMemberSettings.codenameUnit">
 							Codenamen deiner Einheit vergeben: Präfix <b>{{ specialMemberSettings.codenameUnit.prefix }}</b> ist fest, du gibst nur den Namen ein (nur Buchstaben).
 						</div>
 
 						<div class="special_comp_content_max_manage">
 							<template v-for="member in specialMemberSettings.members">
-								<div class="special_emergency_sub" v-bind:key="member.id">
+								<div class="special_emergency_sub special_member_row" v-bind:key="member.id">
 									<div class="special_emergency_sub_1 text-left col-2">{{ member.dutyrank }}</div>
 									<div class="special_emergency_sub_2 text-left col-2">{{ member.name }}</div>
 									<div class="special_emergency_sub_4 text-left col-3">Rang {{ member.rank }}</div>
 									<div class="special_emergency_sub_4 text-left col-3">{{ member.rankname }}</div>
 									<div class="special_emergency_sub_3 text-left col-2">{{ member.codename }}</div>
 									<div class="special_emergency_sub_5 text-left col-4"><phone-link :number="member.number" /></div>
-									<button v-if="member.codenameEditable" class="special_codename_edit_btn" title="Codename bearbeiten"
-										@click="openCodename(member)">
-										<i class="fas fa-user-secret"></i> Codename
-									</button>
+									<div class="special_member_actions">
+										<label v-if="member.ownUnit" class="special_role_check" :class="{ 'special_role_check_off': !canToggleChief(member) }"
+											:title="member.lead ? 'Leitung steht über Chief/Commander' : 'Chief der Einheit'">
+											<input type="checkbox" :checked="member.chief" :disabled="!canToggleChief(member)" @change="toggleRole('Chief', member, $event)"> Chief
+										</label>
+										<label v-if="member.ownUnit" class="special_role_check" :class="{ 'special_role_check_off': !canToggleCommander(member) }"
+											:title="member.lead ? 'Leitung steht über Chief/Commander' : (member.chief ? 'Ein Chief ist nicht zugleich Commander' : 'Commander der Einheit')">
+											<input type="checkbox" :checked="member.commander" :disabled="!canToggleCommander(member)" @change="toggleRole('Commander', member, $event)"> Commander
+										</label>
+										<button v-if="member.codenameEditable" class="special_codename_edit_btn" title="Codename bearbeiten"
+											@click="openCodename(member)">
+											<i class="fas fa-user-secret"></i> Codename
+										</button>
+									</div>
 								</div>
 								<div class="special_codename_editor" v-if="codenameEditId === member.id" v-bind:key="'cn' + member.id">
 									<span class="special_codename_label">{{ specialMemberSettings.codenameUnit.name }} für {{ member.name }}:</span>
@@ -469,6 +487,18 @@
 			// nur Buchstaben, groß (wie der Server speichert); Länge begrenzt maxlength
 			sanitizeCodename: function () {
 				this.codenameInput = this.codenameInput.replace(/[^\p{L}]/gu, '').toUpperCase()
+			},
+			// 13.12.2026: Chief/Commander an-/abhaken – Server prüft Rechte, Leitungsrang, Kontingente und antwortet mit neuer Liste
+			canToggleChief: function (member) {
+				return !!member.chiefEditable && (!member.lead || member.chief)
+			},
+			canToggleCommander: function (member) {
+				return !!member.commanderEditable && ((!member.lead && !member.chief) || member.commander)
+			},
+			toggleRole: function (role, member, event) {
+				const on = !!event.target.checked
+				event.target.checked = role === 'Chief' ? member.chief : member.commander // Anzeige folgt der Serverantwort
+				mp.trigger('laptop_special_set' + role, member.id, on)
 			},
 			saveCodename: function (member) {
 				if (this.codenameInput === "") return

@@ -268,7 +268,7 @@
                             <MemberRights v-if="selectedMemberForManage && armyManage.rank >= 10" ref="memberRights" :accountId="selectedMemberForManage.accountID" />
                             <MemberServiceNumber v-if="selectedMemberForManage && armyManage.rank >= 10" ref="serviceNumber" :accountId="selectedMemberForManage.accountID" />
                             <div class="army_modal_buttons">
-                                <button v-if="userFractionID === 7 && (armyManage.rank >= 12 || armyManage.sfchief)" @click="gtf(selectedMemberForManage)" type="button"
+                                <button v-if="userFractionID === 7 && armyManage.unitManage" @click="gtf(selectedMemberForManage)" type="button"
                                     :class="{ 'army_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.gtf, 'army_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.gtf }">SF</button>
                                 <!-- Feldmedic wie SAPD/FIB (Betreiberwunsch 12.12.2026): ab Rang 11, Server laptop_army_fmedic -->
                                 <button v-if="userFractionID === 7 && armyManage.rank >= 11" @click="fmedic(selectedMemberForManage)" type="button"
@@ -544,7 +544,7 @@
                 }
             },
             gtf: function (member) {
-                if (this.armyManage.rank >= 11 || this.armyManage.sfchief) {
+                if (this.armyManage.unitManage) { // 13.12.2026: Leitung/Chief/Commander (Server entscheidet)
                     mp.trigger('laptop_army_gtf', member.accountID)
                     member.gtf = !member.gtf
                 }

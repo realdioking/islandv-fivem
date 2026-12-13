@@ -117,6 +117,8 @@ export class Character {
   hrtchief = false;
   sfchief = false;
   secrservchief = false;
+  /** Commander der Sondereinheit der eigenen Fraktion (V062, fraction/special-unit.ts) */
+  unitCommander = false;
   swatcn = '';
   hrtcn = '';
   sfcn = '';
@@ -354,6 +356,7 @@ export class Character {
     this.hrtchief = bool(r.hrtchief);
     this.sfchief = bool(r.sfchief);
     this.secrservchief = bool(r.secrservchief);
+    this.unitCommander = bool(r.unit_commander);
     this.swatcn = str(r.swatcn, '');
     this.hrtcn = str(r.hrtcn, '');
     this.sfcn = str(r.sfcn, '');

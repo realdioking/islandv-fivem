@@ -31,7 +31,8 @@
 
                                 <!-- Bereich Anfang -->
                                 <div class="dnet_comp_db_tile">
-                                    <div class="dnet_comp_db_value_a">{{ darknetOverview.total }}</div>
+                                    <!-- 13.12.2026: Mitglieder-Cap (fraction.memberCapBad), 0 = unbegrenzt → nur die Anzahl -->
+                                    <div class="dnet_comp_db_value_a">{{ darknetOverview.total }}<template v-if="darknetOverview.memberCap > 0"> / {{ darknetOverview.memberCap }}</template></div>
                                     <div class="dnet_comp_db_info">Mitglieder Insgesamt</div>
                                 </div>
                                 <!-- Bereich Ende -->
@@ -147,6 +148,7 @@
                 darknetOverview: {
                     total: 30,
                     online: 1,
+                    memberCap: 0,
                     members: [{
                         name: "Thomas Mayer",
         components: { MemberRights },

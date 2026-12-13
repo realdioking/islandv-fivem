@@ -1,5 +1,6 @@
 import { addSuspensionDetails, SUSPEND_DETAIL_COLUMNS } from '../fraction/suspension';
 import { inviteLevelError, kickSperre, rankLevelError } from '../fraction/recruit';
+import { inviteCapError } from '../fraction/member-cap';
 import { characters, type Character } from '../character/character';
 import { db, type Row } from '../core/db';
 import { logFractionActivity } from '../core/gamelog';
@@ -212,7 +213,7 @@ export async function fractionMemberList(c: Character, fractionId: number) {
 /* ---------- Mitgliederverwaltung ---------- */
 
 /** addMember (Einladung durch Leitung ab Rang 10): Prüfungen Fraktion, Mindest-Visum (fraction/recruit.ts), Fraktionssperre */
-export function inviteMember(p: IvPlayer, c: Character, fractionId: number, playerName: string): void {
+export async function inviteMember(p: IvPlayer, c: Character, fractionId: number, playerName: string): Promise<void> {
   if (c.fractionId !== fractionId || c.fracRank < LEAD_RANK) return; // Nur Leitung
   const wanted = playerName.toLowerCase();
   const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
@@ -225,7 +226,10 @@ export function inviteMember(p: IvPlayer, c: Character, fractionId: number, play
     const days = Math.floor((t.frakSperre.getTime() - Date.now()) / DAY);
     return notify(p, 'red', 'Einladung', `Der Spieler kann erst in ${days} Tagen wieder eingeladen werden!`);
   }
-  sendFractionInvite(t, c.fractionId);
+  // 13.12.2026: Mitglieder-Cap (fraction/member-cap.ts) – Vorprüfung; verbindlich geprüft wird beim Annehmen
+  const capError = await inviteCapError(c.fractionId);
+  if (capError) return notify(p, 'red', 'Einladung', capError);
+  sendFractionInvite(t, c.fractionId, c);
   notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
 }
 

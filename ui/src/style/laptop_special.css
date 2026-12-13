@@ -767,6 +767,7 @@
 }
 
 .special_manage_view > .special_comp_db_tile_titlebar,
+.special_manage_view > .special_unit_stats,
 .special_manage_view > .special_codename_hint {
     flex: none;
 }
@@ -782,15 +783,50 @@ body.theme-new #laptop .special_manage_view {
     padding: 0.8vh 1vh 0 2vh;
 }
 
-.special_emergency_sub {
-    position: relative;
+/* Zeile mit Aktionen rechts (Chief/Commander-Häkchen, Codename) statt des festen Innenabstands rechts */
+.special_member_row {
+    align-items: center;
+    padding-right: 1vh;
+}
+
+.special_member_actions {
+    display: flex;
+    align-items: center;
+    gap: 0.8vh;
+    margin-left: auto;
+    flex: none;
+}
+
+.special_role_check {
+    display: flex;
+    align-items: center;
+    gap: 0.4vh;
+    margin: 0;
+    font-size: 1.1vh;
+    color: rgba(255, 255, 255, 0.6);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.special_role_check_off {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.special_unit_stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6vh 1.6vh;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 1.15vh;
+    padding: 0.8vh 1vh 0 2vh;
+}
+
+.special_unit_stats_note {
+    opacity: 0.7;
 }
 
 .special_codename_edit_btn {
-    position: absolute;
-    right: 1vh;
-    top: 50%;
-    transform: translateY(-50%);
     border: 0;
     border-radius: 0.3vh;
     background: rgba(0, 0, 0, 0.3);

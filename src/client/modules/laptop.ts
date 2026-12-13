@@ -151,8 +151,8 @@ export function initLaptop(): void {
   forward('laptop_gifts_createActive', 'laptop_gifts_load');
   forward('laptop_gifts_codeCreated', 'laptop_gifts_load');
   forward('laptop_special_einsatzActive', 'laptop_einsatz_loadFor', () => ['special']);
-  // Special Units › Verwaltung: Codename eines Unit-Mitglieds (13.12.2026, server/laptop/special.ts); Antwort über setManageActive
-  forward('laptop_special_setCodename');
+  // Special Units › Verwaltung: Codename, Chief, Commander eines Unit-Mitglieds (13.12.2026, server/laptop/special.ts); Antwort über setManageActive
+  for (const ev of ['laptop_special_setCodename', 'laptop_special_setChief', 'laptop_special_setCommander']) forward(ev);
 
   // Texte in Hochkommas (components.X.m('…'))
   onEvent('laptop_company_setOverview', (d: unknown) => callComponent('COMPANY', 'setHomeActiveData', [str(d)], true));

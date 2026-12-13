@@ -627,36 +627,22 @@
     overflow: hidden;
 }
 
+/* Ortung oben (Titel „Person orten“, .fib_search mit Eingabefeld, Meldung – Optik wie der frühere Reiter „Ortung“)
+   und Titel „Gesuchte Personen“ bleiben fest; nur die Liste darunter scrollt */
 .fib_wanted_view > .fib_comp_db_tile_titlebar,
-.fib_wanted_view > .fib_wanted_locate {
+.fib_wanted_view > .fib_search,
+.fib_wanted_view > .fib_wanted_locate_msgs {
     flex: none;
+}
+
+/* Meldung wie im früheren Reiter (fib_search_warning/-success mit eigenem Rand), Abstand zum Listentitel */
+.fib_wanted_locate_msgs {
+    padding-bottom: 1vh;
 }
 
 /* Neues Design: höhere Kopfleiste (5vh) und Reiter (3,8vh), siehe AKTE.vue */
 body.theme-new #laptop .fib_wanted_view {
     height: calc(66vh - 5vh - 3.8vh - 4vh);
-}
-
-/* Ortung (früher eigener Reiter): freie Namenseingabe + Meldung in einer Zeile */
-.fib_wanted_locate {
-    display: flex;
-    align-items: center;
-    gap: 1vh;
-    padding: 0.8vh 1vh 0.8vh 2vh;
-}
-
-.fib_wanted_locate_input {
-    flex: 1 1 0;
-    min-width: 0;
-    padding: 0 1vh;
-}
-
-.fib_wanted_locate_msg {
-    flex: none;
-    margin: 0;
-    padding: 0.5vh 1vh;
-    font-size: 1.15vh;
-    white-space: nowrap;
 }
 
 .fib_wanted_list {

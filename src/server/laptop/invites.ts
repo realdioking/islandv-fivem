@@ -1,4 +1,4 @@
-import { characterOf, type Character } from '../character/character';
+import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
 import { logFractionActivity } from '../core/gamelog';
@@ -7,6 +7,7 @@ import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { arg } from '../../shared/validation';
 import { toDbDateTime } from '../../shared/datetime';
+import { joinWithinCap, memberCapText } from '../fraction/member-cap';
 import { clearMemberRights } from '../fraction/member-rights';
 import { minLevelForRank, startRank } from '../fraction/recruit';
 import { holdsServiceIdentity, releaseServiceIdentity, SYSTEM_ACTOR } from '../fraction/service-identity';
@@ -25,32 +26,37 @@ import { holdsServiceIdentity, releaseServiceIdentity, SYSTEM_ACTOR } from '../f
 const log = createLogger('laptop-invites');
 const TTL = 5 * 60_000;
 
-type Pending = Map<number, Map<number, number>>; // characterId → (id → gültig bis)
+/** 13.12.2026: zusätzlich der Einladende (Meldung, wenn der Beitritt am Mitglieder-Cap scheitert) */
+interface Invite {
+  until: number;
+  inviterId?: number;
+}
+type Pending = Map<number, Map<number, Invite>>; // characterId → (id → Einladung)
 const pendingFraction: Pending = new Map();
 const pendingCompany: Pending = new Map();
 
 /** Audit 12.12.2026: abgelaufene Einladungen entfernen (die Maps wuchsen mit jeder unbeantworteten Einladung) */
 function prune(store: Pending, now = Date.now()): void {
   for (const [characterId, m] of store) {
-    for (const [id, until] of m) if (until < now) m.delete(id);
+    for (const [id, inv] of m) if (inv.until < now) m.delete(id);
     if (m.size === 0) store.delete(characterId);
   }
 }
 
-function remember(store: Pending, c: Character, id: number): void {
+function remember(store: Pending, c: Character, id: number, inviter?: Character): void {
   prune(store);
-  const m = store.get(c.characterId) ?? new Map<number, number>();
-  m.set(id, Date.now() + TTL);
+  const m = store.get(c.characterId) ?? new Map<number, Invite>();
+  m.set(id, { until: Date.now() + TTL, inviterId: inviter?.characterId });
   store.set(c.characterId, m);
 }
-/** Einladung einlösen (einmalig); false = keine oder abgelaufene Einladung */
-function take(store: Pending, c: Character, id: number): boolean {
+/** Einladung einlösen (einmalig); null = keine oder abgelaufene Einladung */
+function take(store: Pending, c: Character, id: number): Invite | null {
   const m = store.get(c.characterId);
-  const until = m?.get(id);
-  if (!m || until === undefined) return false;
+  const inv = m?.get(id);
+  if (!m || inv === undefined) return null;
   m.delete(id);
   if (m.size === 0) store.delete(c.characterId);
-  return until >= Date.now();
+  return inv.until >= Date.now() ? inv : null;
 }
 
 /**
@@ -59,8 +65,8 @@ function take(store: Pending, c: Character, id: number): boolean {
  * Rekrut ab Visum 3) – der Einladende prüft es vorher, beim Annehmen wird es erneut geprüft (wie die Fraktionssperre).
  * Vorher reichte jeder Aufrufer eine eigene Zahl durch (4 bzw. 7).
  */
-export function sendFractionInvite(target: Character, fractionId: number): void {
-  remember(pendingFraction, target, fractionId);
+export function sendFractionInvite(target: Character, fractionId: number, inviter?: Character): void {
+  remember(pendingFraction, target, fractionId, inviter);
   target.player.triggerEvent('hud_show', 'YesNo', JSON.stringify({ title: 'Bestätigung', text: 'Du wurdest in eine Fraktion eingeladen.', id: fractionId, function: 'yesNo_fractionInvite' }));
 }
 /** YesNo.getData("businessInvite", businessId) an den Eingeladenen */
@@ -81,8 +87,10 @@ export function onFractionJoined(fn: JoinListener): void {
  * 12.12.2026: Fraktionssperre und Mindestlevel werden beim Annehmen erneut geprüft und beim Beitritt alle übrigen
  * offenen Einladungen verworfen – vorher ließ sich die Sperre (z. B. nach Rauswurf mit noch offener Einladung einer
  * anderen Fraktion) umgehen.
+ * 13.12.2026: Mitglieder-Cap (fraction/member-cap.ts) – Prüfen und Schreiben atomar in einer Transaktion; ist die
+ * Fraktion voll, erfahren es Eingeladener und (falls online) Einladender, die Einladung ist verbraucht.
  */
-export async function acceptFractionInvite(p: IvPlayer, c: Character, fractionId: number): Promise<void> {
+export async function acceptFractionInvite(p: IvPlayer, c: Character, fractionId: number, inviterId?: number): Promise<void> {
   if (c.fractionId !== 0) return;
   if (c.frakSperre && c.frakSperre.getTime() > Date.now()) {
     const days = Math.floor((c.frakSperre.getTime() - Date.now()) / 86_400_000);
@@ -99,11 +107,21 @@ export async function acceptFractionInvite(p: IvPlayer, c: Character, fractionId
   // 13.12.2026: Altlasten (Dienstnummer/Codename aus einer früheren Mitgliedschaft, vor der zentralen Freigabe beim
   // Verlassen) nicht in die neue Fraktion mitnehmen
   if (holdsServiceIdentity(c)) await releaseServiceIdentity({ characterId: c.characterId, fractionId: 0 }, SYSTEM_ACTOR, 'join');
+  const joinedAt = new Date();
+  const result = await joinWithinCap(fractionId, async (q) => {
+    await q.execute('UPDATE `characters` SET `fractionID` = ?, `fracRank` = ?, `duty` = 0, `frakInvite` = ? WHERE `id` = ?', [fractionId, rank, toDbDateTime(joinedAt), c.characterId]);
+  });
+  if (!result.ok) {
+    const full = `Mitgliederobergrenze erreicht (${memberCapText(result)})`;
+    notify(p, 'red', 'Information', `Du kannst der Organisation nicht beitreten: ${full}.`);
+    const inviter = inviterId === undefined ? undefined : [...characters.values()].find((o) => o.characterId === inviterId);
+    if (inviter?.player.exists) notify(inviter.player, 'red', 'Einladung', `${c.firstname} ${c.lastname} konnte nicht beitreten: ${full}.`);
+    return;
+  }
   c.fracRank = rank;
   c.fractionId = fractionId;
   c.duty = false;
-  c.frakInvite = new Date();
-  await db().execute('UPDATE `characters` SET `fractionID` = ?, `fracRank` = ?, `duty` = 0, `frakInvite` = ? WHERE `id` = ?', [fractionId, rank, toDbDateTime(c.frakInvite), c.characterId]);
+  c.frakInvite = joinedAt;
   for (const fn of joinListeners) {
     try {
       await fn(c, fractionId);
@@ -138,9 +156,9 @@ export function registerLaptopInvites(): void {
   const state = arg.int();
   onClient('yesNo_fractionInvite', [id, state] as const, async (p, fractionId, st) => {
     const c = characterOf(p);
-    const invite = c ? take(pendingFraction, c, fractionId) : false;
+    const invite = c ? take(pendingFraction, c, fractionId) : null;
     if (!c || !invite) return;
-    if (st === 1) await acceptFractionInvite(p, c, fractionId);
+    if (st === 1) await acceptFractionInvite(p, c, fractionId, invite.inviterId);
     else notify(p, 'red', 'Information', 'Du hast die Anfrage abgelehnt!');
   });
   onClient('yesNo_companyInvite', [id, state] as const, async (p, businessId, st) => {

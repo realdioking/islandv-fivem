@@ -79,8 +79,16 @@ Object.assign(g, {
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 const fakeDb = {
-  async query(sql: string): Promise<Row[]> {
+  async query(sql: string, params: readonly SqlParam[] = []): Promise<Row[]> {
     queriedSql.push(sql);
+    // 13.12.2026: Special-Unit-Kern (fraction/special-unit.ts) sperrt Ziel/Chiefs mit FOR UPDATE – aus den Testcharakteren
+    if (sql.includes('AS `chief`')) {
+      const t = Object.values(C).find((x) => x.characterId === params[0]);
+      return t ? [{ id: t.characterId, account_id: t.accountId, firstname: t.firstname, lastname: t.lastname, fractionID: t.fractionId, fracRank: t.fracRank, gtf: t.gtf ? 1 : 0, chief: t.swatchief ? 1 : 0, unit_commander: t.unitCommander ? 1 : 0, codename: t.swatcn }] : [];
+    }
+    if (sql.includes('AND `swatchief` = 1 FOR UPDATE')) {
+      return Object.values(C).filter((x) => x.fractionId === params[0] && x.swatchief).map((x) => ({ id: x.characterId, account_id: x.accountId, firstname: x.firstname, lastname: x.lastname }));
+    }
     if (sql.includes('FOR UPDATE')) return identityRow ? [identityRow] : [];
     if (sql.includes('WHERE LOWER(`swatcn`) = ?')) return codenameInDb ? [{ 1: 1 }] : [];
     if (sql.includes('FROM `vehicles` WHERE `vehicleName`')) {
@@ -579,7 +587,9 @@ describe('/dienstnummer, /chief, /codename', () => {
     expect(C.Cop!.swatchief).toBe(true);
     await say(boss, '/chief none');
     expect(C.Cop!.swatchief).toBe(false);
-    expect(executed.at(-1)).toEqual({ sql: 'UPDATE `characters` SET `swatchief` = ? WHERE `id` = ?', params: [0, C.Cop!.characterId] });
+    // 13.12.2026: gemeinsamer Kern (fraction/special-unit.ts) – Transaktion + Protokoll log_special_unit
+    expect(sqls('UPDATE `characters` SET `swatchief` = 0 WHERE `id` = ?').at(-1)!.params).toEqual([C.Cop!.characterId]);
+    expect(sqls('INSERT INTO `log_special_unit`').at(-1)!.params.slice(0, 2)).toEqual([2, 'chief']);
     expect(lastNote(boss)).toBe('Der aktuelle SWAT Chief wurde entfernt.');
   });
 
@@ -596,7 +606,9 @@ describe('/dienstnummer, /chief, /codename', () => {
     await say(boss, '/codename VorCop NachCop Adler');
     expect(C.Cop!.swatcn).toBe('SWAT_ADLER');
     // 13.12.2026: gemeinsamer Weg mit dem Laptop (fraction/codename.ts) – speichert nur in eigener Fraktion + Unit
-    expect(executed.at(-1)).toEqual({ sql: 'UPDATE `characters` SET `swatcn` = ? WHERE `id` = ? AND `fractionID` = ? AND `gtf` = 1', params: ['SWAT_ADLER', C.Cop!.characterId, 2] });
+    expect(executed.at(-2)).toEqual({ sql: 'UPDATE `characters` SET `swatcn` = ? WHERE `id` = ? AND `fractionID` = ? AND `gtf` = 1', params: ['SWAT_ADLER', C.Cop!.characterId, 2] });
+    // Protokoll in derselben Transaktion (V062 log_special_unit)
+    expect(executed.at(-1)!.params).toEqual([2, 'codename', C.Cop!.characterId, 'VorCop NachCop', '', 'SWAT_ADLER', C.Lspd!.characterId, 'VorLspd NachLspd', 'command']);
     expect(lastNote(C.Cop!)).toBe('Dir wurde der SWAT-Codename SWAT_ADLER zugewiesen.');
     // gleicher Codename wie bisher: Hinweis statt „bereits vergeben“ (Bestand zählte das Ziel selbst mit), nichts gespeichert
     const n = executed.length;
@@ -611,7 +623,7 @@ describe('/dienstnummer, /chief, /codename', () => {
     await say(boss, '/codename VorCop NachCop none');
     expect(C.Cop!.swatcn).toBe('');
     // 13.12.2026: '' statt NULL – die Codename-Spalten sind NOT NULL (NULL scheiterte unter STRICT_TRANS_TABLES)
-    expect(executed.at(-1)!.params).toEqual(['', C.Cop!.characterId, 2]);
+    expect(executed.at(-2)!.params).toEqual(['', C.Cop!.characterId, 2]);
   });
 });
 
@@ -698,5 +710,22 @@ describe('Dienstidentität: Freigabe beim Fraktionswechsel und Codename-Prüfung
     const log = sqls('INSERT INTO `log_service_number`')[0]!;
     expect(log.params).toEqual([2, cop.characterId, 'VorCop NachCop', '17', '', C.Mgr!.characterId, 'VorMgr NachMgr', 'sf']);
     Object.assign(cop, { fractionId: 2, fracRank: 3 });
+  });
+
+  it('13.12.2026 /sf: Mitglieder-Cap erreicht → nur Hinweis, Admin setzt trotzdem (Übersteuerung)', async () => {
+    const S = await import('../src/server/core/server-settings');
+    const cop = C.Cop!;
+    try {
+      await S.setSetting(fakeDb as unknown as Parameters<typeof S.setSetting>[0], 'fraction.memberCap.fib', 1, 1); // FIB hat schon C.Fib → voll
+      await say(C.Mgr!, '/sf 9 3 4');
+      expect(cop.fractionId).toBe(3);
+      expect(notes(C.Mgr!).map((n) => n.text)).toContain('Die Fraktion hat ihre Mitgliederobergrenze bereits erreicht (1/1). Wird trotzdem gesetzt (Admin-Übersteuerung).');
+      emitted.length = 0;
+      await say(C.Mgr!, '/sf 9 3 5'); // nur Rangänderung in derselben Fraktion → kein Hinweis
+      expect(notes(C.Mgr!).some((n) => n.text.includes('Mitgliederobergrenze'))).toBe(false);
+    } finally {
+      S.resetSettingValues();
+      Object.assign(cop, { fractionId: 2, fracRank: 3 });
+    }
   });
 });

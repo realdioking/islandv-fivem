@@ -17,6 +17,20 @@ import {
   type CodenameTarget,
 } from '../fraction/codename';
 import { notify } from '../core/notify';
+import { allowSelfTarget } from '../core/self-target';
+import {
+  canAssignChief,
+  canAssignCommander,
+  isUnitCommander,
+  maxChiefs,
+  maxCommanders,
+  maxUnitMembers,
+  setUnitChief,
+  setUnitCommander,
+  unitCounts,
+  unitLeadRank,
+  unitOf,
+} from '../fraction/special-unit';
 import * as ST from './streifen';
 import {
   byRankThenName,
@@ -49,12 +63,21 @@ import {
  * Unit-Mitglieder (gtf) der EIGENEN Fraktion – online wie offline. Eingabe nur Namensteil, Präfix fest je Fraktion.
  * Prüfung/Speichern/Protokoll gemeinsam mit /codename (fraction/codename.ts). Die Liste zeigt weiterhin alle
  * Unit-Mitglieder aller Fraktionen; bearbeitbar sind nur die eigenen (codenameEditable, serverseitig erneut geprüft).
+ * Seit dem Nachtrag 13.12.2026 dürfen auch Commander Codenamen ändern.
+ *
+ * Chief/Commander (Betreiberwunsch 13.12.2026, Logik fraction/special-unit.ts): In der Verwaltung kreuzt die Leitung
+ * (Rang ≥ specialUnit.chiefAssignMinRank) Chiefs an (specialUnit.maxChiefs, Standard 1 = ersetzt den alten), Leitung
+ * oder Chief kreuzen Commander an (specialUnit.maxCommanders, Standard 3). Nur Unit-Mitglieder der eigenen Fraktion
+ * unterhalb des Leitungsrangs. Anzeige „Mitglieder x / Cap“, „Chiefs x / y“, „Commander x / y“ (unitRoles).
+ * Commander haben wie Chiefs im Dienst Zugriff auf die App.
  */
 const SPECIAL_FRACTIONS = [2, 3, 6, 7];
 const isChief = (c: Character) => c.swatchief || c.hrtchief || c.sfchief || c.secrservchief;
+/** Chief oder (13.12.2026) Commander der Unit der eigenen Fraktion */
+const isUnitLeader = (c: Character) => isChief(c) || isUnitCommander(c);
 
 /** Zugriff auf die App „Special Units“ (laptopApps) */
-export const specialAccess = (c: Character) => c.duty && ((SPECIAL_FRACTIONS.includes(c.fractionId) && c.fracRank >= 10) || c.specialduty || isChief(c));
+export const specialAccess = (c: Character) => c.duty && ((SPECIAL_FRACTIONS.includes(c.fractionId) && c.fracRank >= 10) || c.specialduty || isUnitLeader(c));
 
 function dutyRank(f: { swatchief: boolean; hrtchief: boolean; secrservchief: boolean; sfchief: boolean; fracRank: number }): string {
   if (f.swatchief) return 'Chief of SWAT';
@@ -98,7 +121,7 @@ export function specialOverview(): OverviewData {
 }
 
 /** Verwaltungsliste: Mitglied + Fraktion (für die Codename-Bearbeitung) */
-type SpecialMember = MemberListData & { fractionId: number };
+type SpecialMember = MemberListData & { fractionId: number; chief: boolean; commander: boolean };
 
 /** laptop_special_manageActive: GTF-Mitglieder online + offline; bearbeitbare Codenamen der eigenen Unit */
 export async function specialMemberList(c: Character) {
@@ -118,10 +141,12 @@ export async function specialMemberList(c: Character) {
         accountID: o.accountId,
       }),
       fractionId: o.fractionId,
+      chief: !!unitOf(o.fractionId) && o[unitOf(o.fractionId)!.chief],
+      commander: !!unitOf(o.fractionId) && o.unitCommander,
     });
   }
   const rows = await db().query(
-    'SELECT `id`, `account_id`, `firstname`, `lastname`, `fracRank`, `phoneNumber`, `swatcn`, `hrtcn`, `sfcn`, `secrservcn`, `fractionID`, `swatchief`, `hrtchief`, `secrservchief`, `sfchief` FROM `characters` WHERE `gtf` = 1',
+    'SELECT `id`, `account_id`, `firstname`, `lastname`, `fracRank`, `phoneNumber`, `swatcn`, `hrtcn`, `sfcn`, `secrservcn`, `fractionID`, `swatchief`, `hrtchief`, `secrservchief`, `sfchief`, `unit_commander` FROM `characters` WHERE `gtf` = 1',
   );
   for (const r of rows) {
     const id = num(r.id);
@@ -140,10 +165,17 @@ export async function specialMemberList(c: Character) {
         accountID: num(r.account_id),
       }),
       fractionId: num(r.fractionID),
+      chief: !!unitOf(num(r.fractionID)) && truthy(r[unitOf(num(r.fractionID))!.chief]),
+      commander: !!unitOf(num(r.fractionID)) && truthy(r.unit_commander),
     });
   }
   members.sort(byRankThenName);
   const unit = canManageCodenames(c) ? codenameUnitOf(c.fractionId) : undefined;
+  const own = unitOf(c.fractionId);
+  const lead = unitLeadRank();
+  const canChief = canAssignChief(c);
+  const canCommander = canAssignCommander(c);
+  const counts = own ? await unitCounts(c.fractionId) : null;
   return {
     ...memberSettings(
       c.fracRank,
@@ -152,10 +184,29 @@ export async function specialMemberList(c: Character) {
         ...m,
         codenameEditable: !!unit && fractionId === c.fractionId,
         codenamePart: unit && fractionId === c.fractionId && m.codename ? codenameNamePart(unit, m.codename) : '',
+        /** Mitglied der Unit der eigenen Fraktion (Chief-/Commander-Spalten) */
+        ownUnit: !!own && fractionId === c.fractionId,
+        /** Leitungsrang: steht über Chief/Commander (Häkchen gesperrt) */
+        lead: m.rank >= lead,
+        chiefEditable: canChief && fractionId === c.fractionId,
+        commanderEditable: canCommander && fractionId === c.fractionId,
       })),
     ),
     /** null = keine Codename-Verwaltung für diesen Spieler */
     codenameUnit: unit ? { prefix: unit.prefix, name: unit.name, maxLength: codenameMaxLength(unit) } : null,
+    /** Kennzahlen und Rechte der eigenen Unit (null = keine Unit-Fraktion) */
+    unitRoles:
+      own && counts
+        ? {
+            unit: own.unit,
+            leadRank: lead,
+            canChief,
+            canCommander,
+            members: { count: counts.members, max: maxUnitMembers() },
+            chiefs: { count: counts.chiefs, max: maxChiefs() },
+            commanders: { count: counts.commanders, max: maxCommanders() },
+          }
+        : null,
   };
 }
 
@@ -217,6 +268,50 @@ export async function setSpecialCodename(p: IvPlayer, c: Character, characterId:
   }
 }
 
+/** laptop_special_setChief / laptop_special_setCommander: Chief bzw. Commander der eigenen Unit an-/abhaken */
+export async function setSpecialRole(p: IvPlayer, c: Character, kind: 'chief' | 'commander', characterId: number, on: boolean): Promise<void> {
+  const unit = unitOf(c.fractionId);
+  const allowed = !!unit && specialAccess(c) && (kind === 'chief' ? canAssignChief(c) : canAssignCommander(c));
+  if (!unit || !allowed) {
+    notify(p, 'red', 'Berechtigung', 'Du bist dazu nicht berechtigt!');
+    return;
+  }
+  // Selbst ernennen nur auf dem Testserver (core/self-target.ts); die Rangregeln lehnen es ohnehin fast immer ab
+  if (on && characterId === c.characterId && !allowSelfTarget()) {
+    notify(p, 'red', 'Special Units', 'Du kannst dich nicht selbst ernennen.');
+    return;
+  }
+  const actor = { characterId: c.characterId, name: fullName(c) };
+  const result =
+    kind === 'chief'
+      ? await setUnitChief(actor, c.fractionId, characterId, on, 'laptop', { requireUnit: true })
+      : await setUnitCommander(actor, c.fractionId, characterId, on, 'laptop');
+  if (!result.ok) {
+    notify(p, 'red', 'Special Units', result.error);
+    return;
+  }
+  const role = kind === 'chief' ? 'Chief' : 'Commander';
+  if (!result.changed) {
+    notify(p, 'yellow', 'Special Units', `${result.name} ist ${on ? 'bereits' : 'kein'} ${role}.`);
+    return;
+  }
+  const tell = (accountId: number, id: number, color: 'green' | 'red', text: string) => {
+    const o = characters.get(accountId);
+    if (o && o.characterId === id && o !== c) notify(o.player, color, unit.title, text);
+  };
+  for (const old of result.replaced) {
+    notify(p, 'yellow', 'Special Units', `${old.name} ist nicht mehr ${role} (ersetzt).`);
+    tell(old.accountId, old.characterId, 'red', `Du bist nicht mehr ${role} der Einheit ${unit.unit}.`);
+  }
+  if (on) {
+    notify(p, 'green', unit.title, `${result.name} ist jetzt ${role} der Einheit ${unit.unit}.`);
+    tell(result.accountId, characterId, 'green', `Du bist jetzt ${role} der Einheit ${unit.unit} (von ${fullName(c)}).`);
+  } else {
+    notify(p, 'green', unit.title, `${result.name} ist nicht mehr ${role} der Einheit ${unit.unit}.`);
+    tell(result.accountId, characterId, 'red', `Du bist nicht mehr ${role} der Einheit ${unit.unit} (von ${fullName(c)}).`);
+  }
+}
+
 /*
  * 12.12.2026 (Betreiberentscheidung): Notrufe und Rundmeldungen gehören nicht zu den Special Units.
  * specialServices/acceptRequest/removeRequest (LSPD-Notrufe für GTF) und die Rundmeldungs-Ansicht sind entfernt;
@@ -241,6 +336,14 @@ export function registerLaptopSpecial(): void {
     if (specialAccess(c)) p.triggerEvent('laptop_special_setManageActive', JSON.stringify(await specialMemberList(c)));
   }));
   // 13.12.2026: Codename eines Unit-Mitglieds (Charakter-ID, Namensteil ohne Präfix; '' = entfernen), danach neue Liste
+  // 13.12.2026: Chief/Commander an-/abhaken (Charakter-ID, an/aus), danach neue Liste
+  const roleHandler = (kind: 'chief' | 'commander') =>
+    withChar(async (p: IvPlayer, c: Character, target: number, on: boolean) => {
+      await setSpecialRole(p, c, kind, target, on);
+      if (specialAccess(c)) p.triggerEvent('laptop_special_setManageActive', JSON.stringify(await specialMemberList(c)));
+    });
+  onClient('laptop_special_setChief', [id, arg.bool()] as const, roleHandler('chief'));
+  onClient('laptop_special_setCommander', [id, arg.bool()] as const, roleHandler('commander'));
   onClient('laptop_special_setCodename', [id, arg.optional(arg.str(64), '')] as const, withChar(async (p, c, target, value) => {
     await setSpecialCodename(p, c, target, value);
     if (specialAccess(c)) p.triggerEvent('laptop_special_setManageActive', JSON.stringify(await specialMemberList(c)));

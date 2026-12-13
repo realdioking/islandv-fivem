@@ -7,6 +7,7 @@ import type { IvPlayer } from '../core/player';
 import { capExemptRank, isFmedicCapReached, releaseFractionRoles } from '../fraction/core';
 import { arg } from '../../shared/validation';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
+import { inviteCapError, memberCap } from '../fraction/member-cap';
 import { inviteLevelError, kickSperre } from '../fraction/recruit';
 import { actorOf, releaseServiceIdentity } from '../fraction/service-identity';
 import { BAD_FRACTION_MIN } from '../../shared/fractions';
@@ -56,7 +57,8 @@ export interface BadfracMemberData {
   phone: number;
   funkChannel: string;
 }
-export async function darknetOverview(c: Character): Promise<{ total: number; online: number; members: BadfracMemberData[] }> {
+/** memberCap (13.12.2026): Mitgliederobergrenze der Bad-Fraktionen (fraction.memberCapBad), 0 = unbegrenzt – Anzeige „x / Cap“ */
+export async function darknetOverview(c: Character): Promise<{ total: number; online: number; memberCap: number; members: BadfracMemberData[] }> {
   const members: BadfracMemberData[] = [];
   let total = 0;
   if (c.fractionId >= BAD_FRACTION_MIN) {
@@ -72,7 +74,7 @@ export async function darknetOverview(c: Character): Promise<{ total: number; on
     const [r] = await db().query('SELECT COUNT(*) AS n FROM `characters` WHERE `fractionID` = ?', [c.fractionId]);
     total = n(r?.n);
   }
-  return { total, online: members.length, members };
+  return { total, online: members.length, memberCap: memberCap(c.fractionId), members };
 }
 
 /** memberListData (LaptopLSPDEvent.cs) – alle Felder wie von Newtonsoft serialisiert */
@@ -135,7 +137,7 @@ export async function darknetManage(c: Character) {
 
 const isLead = (c: Character) => c.fractionId >= BAD_FRACTION_MIN && c.fracRank >= LEAD_RANK;
 
-export function addMember(p: IvPlayer, c: Character, playerName: string): void {
+export async function addMember(p: IvPlayer, c: Character, playerName: string): Promise<void> {
   if (!isLead(c)) return; // Nur Leitung
   const wanted = playerName.toLowerCase();
   const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
@@ -148,7 +150,10 @@ export function addMember(p: IvPlayer, c: Character, playerName: string): void {
     const days = Math.floor((t.frakSperre.getTime() - Date.now()) / 86_400_000);
     return notify(p, 'red', 'Einladung', `Der Spieler kann erst in ${days} Tagen wieder eingeladen werden!`);
   }
-  sendFractionInvite(t, c.fractionId); // Mindest-Visum wird beim Annehmen erneut geprüft
+  // 13.12.2026: Mitglieder-Cap (fraction/member-cap.ts) – Vorprüfung; verbindlich geprüft wird beim Annehmen
+  const capError = await inviteCapError(c.fractionId);
+  if (capError) return notify(p, 'red', 'Einladung', capError);
+  sendFractionInvite(t, c.fractionId, c); // Mindest-Visum und Cap werden beim Annehmen erneut geprüft
   notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
 }
 

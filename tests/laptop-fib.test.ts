@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { specialUnitRows } from './support/special-unit-rows';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 
 /** PLY-11 Laptop – FIB (LaptopFIBEvent.cs): Übersicht, Dispatch, Ortung, Most Wanted, Verwaltung, Suspendierung. */
@@ -37,13 +38,16 @@ Object.assign(g, {
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let respond: (sql: string, params: readonly SqlParam[]) => Row[] = () => [];
+/** Offline-Charaktere für die Sperrabfrage des Special-Unit-Kerns */
+let unitOffline: Row[] = [];
 const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> } = {
   // 13.12.2026: Kündigung gibt Dienstnummer/Codenamen in einer Transaktion frei (fraction/service-identity.ts)
   async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
     return fn(fakeDb);
   },
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
-    return respond(sql, params) as T[];
+    // 13.12.2026: Sperrabfragen des Special-Unit-Kerns aus den Testcharakteren (tests/support/special-unit-rows.ts)
+    return (specialUnitRows(sql, params, chars.characters.values(), unitOffline) ?? respond(sql, params)) as T[];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
@@ -159,7 +163,7 @@ describe('Übersicht / Most Wanted', () => {
     expect(to(4, 'laptop_fib_setHomeActiveData')).toHaveLength(0);
   });
 
-  it('fibMostWanted (13.12.2026): nur Online-Spieler ab 1 HE oder ≥ $30.000 offen, plus aktive Haftbefehle; nur FIB', async () => {
+  it('fibMostWanted (13.12.2026): nur Online-Spieler ab 1 HE oder ≥ $30.000 offen, plus aktive Haftbefehle; Sortierung HE, Bußgeld; nur FIB', async () => {
     const seen: { sql: string; params: readonly SqlParam[] }[] = [];
     respond = (sql, params) => {
       seen.push({ sql, params });
@@ -176,9 +180,10 @@ describe('Übersicht / Most Wanted', () => {
     };
     await call('laptop_fib_fibMostWanted', 3);
     expect(lastData(3, 'laptop_fib_setfibMostWanted')).toEqual([
+      // Betreiberwunsch 13.12.2026: höchste HE zuerst, dann höheres Bußgeld (Haftbefehl erst danach)
+      { id: 600, name: 'Gang Test', time: 30, money: 1000, he: true, fine: false, warrant: false, online: true },
       { id: 500, name: 'Civ Test', time: 0, money: 30000, he: false, fine: true, warrant: true, online: true },
       { id: 200, name: 'Lead Test', time: 0, money: 0, he: false, fine: false, warrant: true, online: true },
-      { id: 600, name: 'Gang Test', time: 30, money: 1000, he: true, fine: false, warrant: false, online: true },
     ]);
     const online = [100, 200, 300, 400, 500, 600, 700];
     const crime = seen.find((s) => s.sql.includes('FROM `character_crime`'))!;
@@ -212,6 +217,25 @@ describe('Übersicht / Most Wanted', () => {
     } finally {
       for (const [k, v] of saved) chars.characters.set(k, v);
     }
+  });
+
+  it('fibMostWanted: Sortierung höchste HE zuerst, bei gleicher HE höheres Bußgeld, dann Haftbefehl, dann Name', async () => {
+    respond = (sql) => {
+      if (sql.includes('FROM `character_crime`'))
+        return [
+          { character_id: 100, he: '5', money: '100' },
+          { character_id: 200, he: '20', money: '0' },
+          { character_id: 300, he: '5', money: '90000' },
+          { character_id: 500, he: '0', money: '50000' },
+          { character_id: 600, he: '5', money: '100' },
+          { character_id: 700, he: '5', money: '100' },
+        ];
+      if (sql.includes('FROM `warrants`')) return [{ target_character_id: 700 }];
+      return [];
+    };
+    await call('laptop_fib_fibMostWanted', 3);
+    // 200 (20 HE) · 300 (5 HE, 90.000 $) · 700 (5 HE, 100 $, Haftbefehl) · 100 „Dir“ vor 600 „Gang“ (Name) · 500 (0 HE)
+    expect(lastData<{ id: number }[]>(3, 'laptop_fib_setfibMostWanted')!.map((w) => w.id)).toEqual([200, 300, 700, 100, 600, 500]);
   });
 
   it('fibMostWanted: Grenzen aus den Einstellungen wanted.minOpenJailUnits / wanted.minOpenFine', async () => {

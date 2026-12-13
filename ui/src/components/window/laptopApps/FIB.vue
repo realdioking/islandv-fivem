@@ -274,19 +274,23 @@
                     <!-- Gesucht (13.12.2026, server/laptop/wanted.ts): nur Online-Spieler mit offenen HE, offenen Bußgeldern ab Grenze
                          oder aktivem Haftbefehl. Der frühere Reiter „Ortung“ ist hier aufgegangen: freie Namenseingabe oben (wie bisher),
                          Knopf „Orten“ je Zeile. Flex-Spalte mit fester Höhe bis Oberkante Taskleiste (wie AKTE.vue/laptop_akte.css);
-                         Titel und Ortungszeile fest, nur die Liste scrollt. Klick auf eine Zeile öffnet die Akte. -->
+                         Titel, Ortungsfeld und Meldung fest, nur die Liste scrollt. Klick auf eine Zeile öffnet die Akte. -->
                     <div id="info" class="fib_wanted_view" v-if="hasTabPermission('fibMostWanted')" v-show="isActiveTab('fibMostWanted')">
-                        <div class="fib_comp_db_tile_titlebar">Gesuchte Personen ({{ wanted.length }})</div>
-
-                        <div class="fib_wanted_locate">
-                            <input class="fib_search_input fib_wanted_locate_input" type="chat" name="fiblocate" placeholder="Person orten: Vor- und Nachname, Enter"
-                                v-on:keyup.enter="locatePlayer()" v-model="locatePlayerName">
-                            <div v-if="locateReason == 1" class="fib_wanted_locate_msg fib_search_success">Person erfolgreich geortet!</div>
-                            <div v-if="locateReason == 2" class="fib_wanted_locate_msg fib_search_warning">Verbindung konnte nicht hergestellt werden!</div>
-                            <div v-if="locateReason == 3" class="fib_wanted_locate_msg fib_search_warning">Ortung derzeit nicht möglich!</div>
-                            <div v-if="locateReason == 4" class="fib_wanted_locate_msg fib_search_warning">Weitere Ortung noch nicht möglich!</div>
-                            <div v-if="locateReason == 5" class="fib_wanted_locate_msg fib_search_warning">Person im Funkloch!</div>
+                        <!-- Ortung genau wie im früheren Reiter „Ortung“ (Stand vor 1acda53): Titelleiste, Eingabefeld, Meldungen -->
+                        <div class="fib_comp_db_tile_titlebar">Person orten</div>
+                        <div class="fib_search">
+                            <input class="fib_search_input" type="chat" name="lspdsearch" v-on:keyup.enter="locatePlayer()"  v-model="locatePlayerName">
                         </div>
+                        <div class="fib_wanted_locate_msgs" v-if="locateReason >= 1 && locateReason <= 5">
+                            <div v-if="locateReason == 1" class="fib_search_success">Person erfolgreich geortet!</div>
+                            <div v-if="locateReason == 2" class="fib_search_warning">Verbindung konnte nicht hergestellt werden!</div>
+                            <div v-if="locateReason == 3" class="fib_search_warning">Ortung derzeit nicht möglich!</div>
+                            <div v-if="locateReason == 4" class="fib_search_warning">Weitere Ortung noch nicht möglich!</div>
+                            <div v-if="locateReason == 5" class="fib_search_warning">Person im Funkloch!</div>
+                        </div>
+
+                        <!-- darunter die Liste: höchste HE zuerst, bei gleicher HE höheres Bußgeld (Server sortiert) -->
+                        <div class="fib_comp_db_tile_titlebar">Gesuchte Personen ({{ wanted.length }})</div>
 
                         <div class="fib_wanted_list">
                             <div class="fib_wanted_empty" v-if="wanted.length === 0">Derzeit wird niemand gesucht.</div>
@@ -342,7 +346,7 @@
                             <MemberRights v-if="selectedMemberForManage" ref="memberRights" :accountId="selectedMemberForManage.accountID" />
                             <MemberServiceNumber v-if="selectedMemberForManage" ref="serviceNumber" :accountId="selectedMemberForManage.accountID" />
                             <div class="fib_modal_buttons">
-                                <button v-if="fibManage.rank >= 11 || fibManage.hrtchief" @click="gtf(selectedMemberForManage)" type="button"
+                                <button v-if="fibManage.unitManage" @click="gtf(selectedMemberForManage)" type="button"
                                     :class="{ 'fib_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.gtf, 'fib_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.gtf }">HRT</button>
                                 <button v-if="fibManage.rank >= 10" @click="civilduty(selectedMemberForManage)" type="button"
                                     :class="{ 'fib_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.civilduty, 'fib_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.civilduty }">Zivildienst</button>
@@ -662,7 +666,7 @@
 				}
 			},
 			gtf: function (member) {
-                if (this.fibManage.rank >= 11 || this.fibManage.hrtchief) {
+                if (this.fibManage.unitManage) { // 13.12.2026: Leitung/Chief/Commander (Server entscheidet)
                     mp.trigger('laptop_fib_gtf', member.accountID)
                     member.gtf = !member.gtf
                 }

@@ -18,6 +18,7 @@ import { SERVICE_NUMBER_MIGRATIONS } from './v058-service-numbers';
 import { WANTED_INDEX_MIGRATIONS } from './v059-wanted-index';
 import { LOTTERY_DAILY_MIGRATIONS } from './v061-lottery-daily';
 import { SUSPENSION_MIGRATIONS } from './v060-suspensions';
+import { SPECIAL_UNIT_MIGRATIONS } from './v062-special-unit-roles';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -912,4 +913,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...LOTTERY_DAILY_MIGRATIONS,
   // V060: Suspendierung von Beamten durch das FIB – Grund/Aussteller am Charakter, Protokoll (fraction/suspension.ts)
   ...SUSPENSION_MIGRATIONS,
+  // V062: Commander der Sondereinheiten (characters.unit_commander) + Protokoll log_special_unit (fraction/special-unit.ts)
+  ...SPECIAL_UNIT_MIGRATIONS,
 ];

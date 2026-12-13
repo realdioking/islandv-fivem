@@ -276,7 +276,7 @@
                             <MemberRights v-if="selectedMemberForManage && GOVERMENTManage.rank >= 10" ref="memberRights" :accountId="selectedMemberForManage.accountID" />
                             <MemberServiceNumber v-if="selectedMemberForManage && GOVERMENTManage.rank >= 10" ref="serviceNumber" :accountId="selectedMemberForManage.accountID" />
                             <div class="gov_modal_buttons">
-                                <button v-if="userFractionID === 6 && (GOVERMENTManage.rank >= 12 || GOVERMENTManage.secrservchief)" @click="gtf(selectedMemberForManage)" type="button"
+                                <button v-if="userFractionID === 6 && GOVERMENTManage.unitManage" @click="gtf(selectedMemberForManage)" type="button"
                                     :class="{ 'gov_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.gtf, 'gov_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.gtf }">SecSer</button>
                                 <button v-if="(userFractionID === 3 && userFracRank >= userSuspendMinRank) && selectedMemberForManage && selectedMemberForManage.id !== GOVERMENTManage.currentCharacterId" @click="openSuspendModal(selectedMemberForManage)" type="button" class="gov_emergency_btn_suspend">Suspendieren</button>
                                 <button v-if="userFractionID === 6 && GOVERMENTManage.rank >= 10" @click="uprank(selectedMemberForManage)" type="button" class="gov_emergency_btn_rangup">Rank +</button>
@@ -552,7 +552,7 @@
                 }
             },
             gtf: function (member) {
-                if (this.GOVERMENTManage.rank >= 11 || this.GOVERMENTManage.secrservchief) {
+                if (this.GOVERMENTManage.unitManage) { // 13.12.2026: Leitung/Chief/Commander (Server entscheidet)
                     mp.trigger('laptop_GOVERMENT_gtf', member.accountID)
                     member.gtf = !member.gtf
                 }

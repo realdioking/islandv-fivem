@@ -293,7 +293,7 @@
 							<MemberRights v-if="selectedMemberForManage" ref="memberRights" :accountId="selectedMemberForManage.accountID" />
 							<MemberServiceNumber v-if="selectedMemberForManage" ref="serviceNumber" :accountId="selectedMemberForManage.accountID" />
 							<div class="lspd_modal_buttons">
-								<button v-if="userFractionID === 2 && (lspdMemberSettings.rank >= 11 || lspdMemberSettings.swatchief)" @click="gtf(selectedMemberForManage)" type="button"
+								<button v-if="userFractionID === 2 && lspdMemberSettings.unitManage" @click="gtf(selectedMemberForManage)" type="button"
 									:class="{ 'lspd_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.gtf, 'lspd_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.gtf }">SWAT</button>
 								<button v-if="userFractionID === 2 && lspdMemberSettings.rank >= 11" @click="fmedic(selectedMemberForManage)" type="button"
 									:class="{ 'lspd_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.fmedic, 'lspd_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.fmedic }">FMEDIC</button>
@@ -718,7 +718,7 @@
 				}
 			},
 			gtf: function (member) {
-				if (this.lspdMemberSettings.rank >= 11 || this.lspdMemberSettings.swatchief) {
+				if (this.lspdMemberSettings.unitManage) { // 13.12.2026: Leitung/Chief/Commander (Server entscheidet)
 					mp.trigger('laptop_lspd_gtf', member.accountID)
 					member.gtf = !member.gtf
 				}

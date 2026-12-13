@@ -102,6 +102,6 @@ export async function wantedList(q: Queryable = db()): Promise<WantedData[]> {
     const e: WantedData = { id, name, time: he, money: roundMoney(money), he: he >= minHe, fine: money >= minFine, warrant: warrants.has(id), online: true };
     if (e.he || e.fine || e.warrant) list.push(e);
   }
-  // Haftbefehle zuerst, dann HE, Geldstrafe, Name
-  return list.sort((a, b) => Number(b.warrant) - Number(a.warrant) || b.time - a.time || b.money - a.money || a.name.localeCompare(b.name, 'de'));
+  // Betreiberwunsch 13.12.2026: höchste offene HE zuerst, bei gleicher HE höheres Bußgeld; danach Haftbefehl, Name, ID (stabil)
+  return list.sort((a, b) => b.time - a.time || b.money - a.money || Number(b.warrant) - Number(a.warrant) || a.name.localeCompare(b.name, 'de') || a.id - b.id);
 }

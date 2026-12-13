@@ -14,6 +14,7 @@ import { command, tryInt } from '../../chat/registry';
 import { can, defineRights } from '../../core/rights';
 import { releaseFractionRoles } from '../../fraction/core';
 import { rankLevelError } from '../../fraction/recruit';
+import { memberCap, memberCapState, memberCapText } from '../../fraction/member-cap';
 import { actorOf, releaseServiceIdentity } from '../../fraction/service-identity';
 
 const R = defineRights('Team', {
@@ -200,6 +201,11 @@ export function registerRightsCommands(): void {
     // 13.12.2026: Admins dürfen das Mindest-Visum (Rekrut 3, Staat ab Rang 1: 4, Bad ab Rang 1: 5) übersteuern – nur Hinweis
     const levelHint = rankLevelError(fid, rank, t.level, `${t.firstname} ${t.lastname}`);
     if (levelHint) notify(p, 'yellow', 'Hinweis', `${levelHint} Rang wird trotzdem gesetzt (Admin-Übersteuerung).`);
+    // 13.12.2026: Mitglieder-Cap (fraction/member-cap.ts) – Admins dürfen es überschreiten, nur Hinweis
+    if (t.fractionId !== fid && memberCap(fid) > 0) {
+      const capState = await memberCapState(fid);
+      if (capState.full) notify(p, 'yellow', 'Hinweis', `Die Fraktion hat ihre Mitgliederobergrenze bereits erreicht (${memberCapText(capState)}). Wird trotzdem gesetzt (Admin-Übersteuerung).`);
+    }
     if (t.fractionId !== fid) {
       releaseFractionRoles(t); // 12.12.2026: Leitstelle/Streifen der alten Fraktion freigeben
       // 13.12.2026 (Betreiber): Fraktionswechsel gibt Dienstnummer und Codenamen frei – sofort in DB und Speicher,

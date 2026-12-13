@@ -8,7 +8,7 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
-import { capExemptRank, endCivilduty, endDutyStatus, isFmedicCapReached, isGtfCapReached, releaseFractionRoles } from '../fraction/core';
+import { capExemptRank, endCivilduty, isFmedicCapReached, isGtfCapReached, releaseFractionRoles } from '../fraction/core';
 import { rankName } from '../interaction/documents';
 import { serviceCalls, serviceCallsChanged, type ServiceCall } from '../phone/service';
 import { arg } from '../../shared/validation';
@@ -20,7 +20,10 @@ import { searchVehicle } from './kennzeichen';
 import * as rund from './rundmeldung';
 import { Fraction } from '../../shared/fractions';
 import { inviteLevelError, kickSperre, rankLevelError } from '../fraction/recruit';
+import { inviteCapError } from '../fraction/member-cap';
 import { actorOf, fractionCodename, releaseServiceIdentity, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
+import { canManageUnitMembers, setUnitMembership } from '../fraction/special-unit';
+import { notMember } from './staff';
 
 /**
  * PLY-11 Laptop – LSPD/SAPD (RemoteEvent/Laptop/Apps/LaptopLSPDEvent.cs).
@@ -347,12 +350,14 @@ export async function manageData(c: Character, fractionId: number, withCivilduty
     hrtchief: fractionId === FIB ? c.hrtchief : false,
     sfchief: false,
     secrservchief: false,
+    /** 13.12.2026: darf Unit-Mitglieder aufnehmen/entfernen (Leitung, Chief, Commander – fraction/special-unit.ts) */
+    unitManage: c.fractionId === fractionId && canManageUnitMembers(c),
     members,
   };
 }
 
 /** Mitglied einladen (nur Leitung) */
-export function addMember(p: IvPlayer, c: Character, playerName: string, fractionId: number): void {
+export async function addMember(p: IvPlayer, c: Character, playerName: string, fractionId: number): Promise<void> {
   if (c.fractionId !== fractionId || c.fracRank < LEAD_RANK) return;
   const wanted = playerName.toLowerCase();
   const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
@@ -365,7 +370,10 @@ export function addMember(p: IvPlayer, c: Character, playerName: string, fractio
     const days = Math.floor((t.frakSperre.getTime() - Date.now()) / 86_400_000);
     return notify(p, 'red', 'Einladung', `Der Spieler kann erst in ${days} Tagen wieder eingeladen werden!`);
   }
-  sendFractionInvite(t, c.fractionId);
+  // 13.12.2026: Mitglieder-Cap (fraction/member-cap.ts) – Vorprüfung; verbindlich geprüft wird beim Annehmen
+  const capError = await inviteCapError(c.fractionId);
+  if (capError) return notify(p, 'red', 'Einladung', capError);
+  sendFractionInvite(t, c.fractionId, c);
   notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
 }
 
@@ -493,32 +501,54 @@ export async function uprank(p: IvPlayer, c: Character, accountId: number, cfg: 
 
 const GTF_CAP = 'Das GTF-Cap für diese Fraction ist bereits erreicht!';
 
-/** SWAT/HRT (gtf) umschalten: ab Rang 11 oder Chief; Cap nur für Ausführende unter Rang 10 */
-export async function toggleGtf(p: IvPlayer, c: Character, accountId: number, cfg: StateFractionConfig): Promise<void> {
-  if (c.fractionId !== cfg.fractionId) return;
-  const allowed = c.fracRank >= 11 || cfg.chief(c);
-  const capReached = async () => !capExemptRank(c) && (await isGtfCapReached(cfg.fractionId, accountId));
-  const text = (name: string, on: boolean) => `Du hast ${name}${on ? ` zum ${cfg.unit} hinzugefügt!` : ` aus dem ${cfg.unit} entfernt!`}`;
-  const t = onlineMember(accountId, cfg.fractionId);
+export interface UnitToggleText {
+  added: (name: string) => string;
+  removed: (name: string) => string;
+  targetOn: string;
+  targetOff: string;
+}
+
+/**
+ * Unit-Mitgliedschaft (gtf) umschalten – gemeinsam für LSPD/FIB (toggleGtf) und GOV/Army (state-app.ts).
+ * 13.12.2026 (Betreiber Special Units): berechtigt sind Leitung (Rang ≥ specialUnit.chiefAssignMinRank, Standard 10;
+ * vorher fest 11), Chief und Commander der Unit der eigenen Fraktion. Aufnehmen prüft das Unit-Cap
+ * (specialUnit.maxMembers, Leitung zählt nicht) in der Transaktion und zusätzlich wie bisher das Bestands-Cap
+ * fraction_special_cap.gtfCap (nur für Ausführende unter Rang 10). Entfernen gibt Codename, Chief und Commander frei und
+ * beendet den Spezialdienst (fraction/special-unit.ts setUnitMembership, Protokoll log_special_unit).
+ */
+export async function toggleUnitMember(p: IvPlayer, c: Character, fractionId: number, accountId: number, txt: UnitToggleText): Promise<void> {
+  if (c.fractionId !== fractionId) return deny(p);
+  const t = onlineMember(accountId, fractionId);
+  let characterId: number;
+  let current: boolean;
   if (t) {
-    if (!allowed) return deny(p);
-    if (!t.gtf && (await capReached())) return notify(p, 'red', 'Cap erreicht', GTF_CAP);
-    t.gtf = !t.gtf;
-    // 12.12.2026: Spezialdienst mit Waffensatz-Wechsel beenden (vorher nur Flag → Dienstwaffen im falschen Satz)
-    if (!t.gtf) await endDutyStatus(t, { specialduty: true });
-    notify(p, 'red', 'Rangänderung', text(fullName(t), t.gtf));
-    notify(t.player, 'red', 'Rangänderung', t.gtf ? `Du bist nun im ${cfg.unit}!` : `Du bist aus dem ${cfg.unit} entfernt worden!`);
-    await db().execute(`UPDATE \`characters\` SET \`gtf\` = ?${t.gtf ? '' : ', `specialduty` = 0'} WHERE \`id\` = ?`, [t.gtf ? 1 : 0, t.characterId]);
-    return;
+    characterId = t.characterId;
+    current = t.gtf;
+  } else {
+    const r = await offlineMember(accountId, fractionId, '`id`, `gtf`');
+    if (!r) return notMember(p, accountId);
+    characterId = num(r.id);
+    current = bool(r.gtf);
   }
-  const r = await offlineMember(accountId, cfg.fractionId, '`id`, `gtf`, `firstname`, `lastname`');
-  if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
-  if (!allowed) return deny(p);
-  const current = bool(r.gtf);
-  if (!current && (await capReached())) return notify(p, 'red', 'Cap erreicht', GTF_CAP);
-  const next = !current;
-  await db().execute(`UPDATE \`characters\` SET \`gtf\` = ?${next ? '' : ', `specialduty` = 0'} WHERE \`id\` = ? AND \`fractionID\` = ?`, [next ? 1 : 0, num(r.id), cfg.fractionId]);
-  notify(p, 'red', 'Rangänderung', text(rowName(r), next));
+  if (!canManageUnitMembers(c)) return deny(p);
+  const on = !current;
+  if (on && !capExemptRank(c) && (await isGtfCapReached(fractionId, accountId))) return notify(p, 'red', 'Cap erreicht', GTF_CAP);
+  const result = await setUnitMembership(actorOf(c), fractionId, characterId, on, 'laptop', { by: c });
+  if (!result.ok) return notify(p, 'red', 'Fehler', result.error);
+  if (!result.changed) return;
+  notify(p, 'red', 'Rangänderung', on ? txt.added(result.name) : txt.removed(result.name));
+  const live = characters.get(accountId);
+  if (live && live.characterId === characterId) notify(live.player, 'red', 'Rangänderung', on ? txt.targetOn : txt.targetOff);
+}
+
+/** SWAT/HRT (gtf) umschalten (LSPD/FIB) – Texte wie im Bestand */
+export function toggleGtf(p: IvPlayer, c: Character, accountId: number, cfg: StateFractionConfig): Promise<void> {
+  return toggleUnitMember(p, c, cfg.fractionId, accountId, {
+    added: (name) => `Du hast ${name} zum ${cfg.unit} hinzugefügt!`,
+    removed: (name) => `Du hast ${name} aus dem ${cfg.unit} entfernt!`,
+    targetOn: `Du bist nun im ${cfg.unit}!`,
+    targetOff: `Du bist aus dem ${cfg.unit} entfernt worden!`,
+  });
 }
 
 /** Feldmedic umschalten: ab Rang 11; Cap nur für Ausführende unter Rang 10 (bei Rang 11 also nie – wie im Bestand) */

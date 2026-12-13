@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { specialUnitRows } from './support/special-unit-rows';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 
 /** PLY-11 Laptop – GOV/DOJ (Präfix GOVERMENT, Fraktion 6) und U.S. Army (Präfix army, Fraktion 7). */
@@ -37,6 +38,8 @@ Object.assign(g, {
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 const queried: { sql: string; params: readonly SqlParam[] }[] = [];
 let respond: (sql: string, params: readonly SqlParam[]) => Row[] = () => [];
+/** Offline-Charaktere für die Sperrabfrage des Special-Unit-Kerns */
+let unitOffline: Row[] = [];
 const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> } = {
   // 13.12.2026: Kündigung gibt Dienstnummer/Codenamen in einer Transaktion frei (fraction/service-identity.ts)
   async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
@@ -44,7 +47,8 @@ const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): P
   },
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     queried.push({ sql, params });
-    return respond(sql, params) as T[];
+    // 13.12.2026: Sperrabfragen des Special-Unit-Kerns aus den Testcharakteren (tests/support/special-unit-rows.ts)
+    return (specialUnitRows(sql, params, chars.characters.values(), unitOffline) ?? respond(sql, params)) as T[];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
@@ -196,7 +200,7 @@ describe('Verwaltung', () => {
         : [];
     await call('laptop_GOVERMENT_manageActive', 8);
     const d = lastData(8, 'laptop_GOVERMENT_setManageActive') as Record<string, unknown> & { members: Record<string, unknown>[] };
-    expect(Object.keys(d)).toEqual(['rank', 'currentCharacterId', 'swatchief', 'hrtchief', 'sfchief', 'secrservchief', 'members']);
+    expect(Object.keys(d)).toEqual(['rank', 'currentCharacterId', 'swatchief', 'hrtchief', 'sfchief', 'secrservchief', 'unitManage', 'members']);
     expect(d.secrservchief).toBe(true);
     expect(d.currentCharacterId).toBe(800);
     expect(d.members.map((m) => m.id)).toEqual([100, 999, 200, 800, 300]);
@@ -327,7 +331,9 @@ describe('Verwaltung', () => {
     expect(to(3, 'switch_weapon_specialduty').at(-1)!.args).toEqual([false]);
     for (const s of Object.values(mem.weapons.sets)) s.clear();
     mem.weapons.active = new Map();
-    expect(executed.at(-1)).toEqual({ sql: 'UPDATE `characters` SET `gtf` = 0, `specialduty` = 0 WHERE `id` = ?', params: [300] });
+    // 13.12.2026: Entfernen gibt Codename/Chief/Commander mit frei (fraction/special-unit.ts), Protokoll log_special_unit
+    expect(executed.find((e) => e.sql.startsWith('UPDATE `characters` SET `gtf` = 0'))).toEqual({ sql: "UPDATE `characters` SET `gtf` = 0, `specialduty` = 0, `secrservcn` = '', `secrservchief` = 0, `unit_commander` = 0 WHERE `id` = ?", params: [300] });
+    expect(executed.some((e) => e.sql.startsWith('INSERT INTO `log_special_unit`'))).toBe(true);
   });
 
   it('gtf-Cap: Rang 9 (Chief) → Cap greift, Rang 10 → Cap greift nicht', async () => {
@@ -343,8 +349,16 @@ describe('Verwaltung', () => {
 
   it('gtf offline: Fraktionsbedingung im UPDATE', async () => {
     respond = (sql) => (sql.includes('`account_id` = ?') ? [{ id: 321, gtf: 0, firstname: 'O', lastname: 'F', fractionID: 6 }] : sql.includes('fraction_special_cap') ? [] : []);
+    // 13.12.2026: Fraktion wird in der Transaktion an der gesperrten Zeile geprüft (fraction/special-unit.ts)
+    unitOffline = [{ id: 321, account_id: 3210, firstname: 'O', lastname: 'F', fractionID: 6, fracRank: 2, gtf: 0, chief: 0, unit_commander: 0, codename: '' }];
     await call('laptop_GOVERMENT_gtf', 1, 3210);
-    expect(executed.at(-1)).toEqual({ sql: 'UPDATE `characters` SET `gtf` = 1 WHERE `id` = ? AND `fractionID` = ?', params: [321, 6] });
+    unitOffline = [];
+    expect(executed.find((e) => e.sql.startsWith('UPDATE'))).toEqual({ sql: 'UPDATE `characters` SET `gtf` = 1 WHERE `id` = ?', params: [321] });
+    unitOffline = [{ id: 321, account_id: 3210, firstname: 'O', lastname: 'F', fractionID: 3, fracRank: 2, gtf: 0, chief: 0, unit_commander: 0, codename: '' }];
+    executed.length = 0;
+    await call('laptop_GOVERMENT_gtf', 1, 3210); // inzwischen in anderer Fraktion → nichts gespeichert
+    unitOffline = [];
+    expect(executed.filter((e) => e.sql.startsWith('UPDATE'))).toEqual([]);
     expect(texts(1)).toContain('Du hast O F zum Secret Service hinzugefügt!');
   });
 

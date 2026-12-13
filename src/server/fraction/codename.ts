@@ -1,8 +1,8 @@
 import { characters, type Character } from '../character/character';
 import { db } from '../core/db';
-import { createLogger } from '../core/logger';
 import { defineSetting } from '../core/server-settings';
-import { CODENAME_FIELD_BY_FRACTION, type CodenameField } from './service-identity';
+import type { CodenameField } from './service-identity';
+import { isUnitCommander, logUnitChange, serialized, SPECIAL_UNITS, unitOf, type SpecialUnit } from './special-unit';
 
 /**
  * Codenamen der Sondereinheiten (SWAT/HRT/Secret Service/Special Forces) – EIN gemeinsamer Weg für /codename
@@ -14,7 +14,8 @@ import { CODENAME_FIELD_BY_FRACTION, type CodenameField } from './service-identi
  * Festlegungen:
  * - Unit-Mitglied = Charakter der Fraktion mit `gtf` = 1 (Bestand /codename: „ist kein GTF-Mitglied“; der Spezialdienst
  *   setzt ebenfalls gtf voraus). Chief der Unit = swatchief/hrtchief/secrservchief/sfchief der eigenen Fraktion.
- * - Berechtigt: Fraktionsrang ≥ `specialUnit.codenameMinRank` (Standard 10 wie im Bestand) ODER Chief der eigenen Unit.
+ * - Berechtigt: Fraktionsrang ≥ `specialUnit.codenameMinRank` (Standard 10 wie im Bestand) ODER Chief ODER (Betreiber
+ *   13.12.2026: „codename sollen auch commander ändern können“) Commander der eigenen Unit (fraction/special-unit.ts).
  *   Ziel nur in der EIGENEN Fraktion und in der Unit – geprüft beim Speichern in der WHERE-Bedingung (DB-Stand).
  * - Präfix fest je Fraktion (SWAT_, HRT_, SECRSERV_, SF_ wie im Bestand). Eingegeben wird nur der Namensteil; tippt
  *   jemand den Präfix mit, wird er entfernt. Namensteil: nur Buchstaben (Bestand: char.IsLetter), gespeichert in
@@ -26,35 +27,19 @@ import { CODENAME_FIELD_BY_FRACTION, type CodenameField } from './service-identi
  * - Unverändert (gleicher Wert wie bisher) wird nicht gespeichert und als Hinweis gemeldet (Bestand meldete hier
  *   „bereits vergeben“, weil auch das Ziel selbst mitgezählt wurde).
  * - Speichern: erst DB, dann Speicher (scheitert die DB, bleibt beides beim alten Wert). '' = kein Codename (Spalten
- *   NOT NULL). Protokoll im Serverlog (log_service_number hat für Codenamen zu kurze Spalten, siehe service-identity.ts).
+ *   NOT NULL). Protokoll in log_special_unit (V062) in derselben Transaktion + Serverlog.
  */
-const log = createLogger('codename');
 
-type ChiefField = 'swatchief' | 'hrtchief' | 'secrservchief' | 'sfchief';
-export interface CodenameUnit {
-  fractionId: number;
-  prefix: string;
-  field: CodenameField;
-  /** Kopfzeile der Meldungen (Fraktion) */
-  title: string;
-  /** Bezeichnung des Codenamens in Meldungen */
-  name: string;
-  chief: ChiefField;
-}
-/** Fraktion → Sondereinheit (Präfixe und Texte wie im Bestand ChatEvent /codename) */
-export const CODENAME_UNITS: Readonly<Record<number, CodenameUnit>> = {
-  2: { fractionId: 2, prefix: 'SWAT_', field: CODENAME_FIELD_BY_FRACTION[2]!, title: 'LSPD', name: 'SWAT-Codename', chief: 'swatchief' },
-  3: { fractionId: 3, prefix: 'HRT_', field: CODENAME_FIELD_BY_FRACTION[3]!, title: 'FIB', name: 'HRT-Codename', chief: 'hrtchief' },
-  6: { fractionId: 6, prefix: 'SECRSERV_', field: CODENAME_FIELD_BY_FRACTION[6]!, title: 'GOV', name: 'Secret Service Codename', chief: 'secrservchief' },
-  7: { fractionId: 7, prefix: 'SF_', field: CODENAME_FIELD_BY_FRACTION[7]!, title: 'ARMY', name: 'SF-Codename', chief: 'sfchief' },
-};
-export const codenameUnitOf = (fractionId: number): CodenameUnit | undefined => CODENAME_UNITS[fractionId];
+/** Sondereinheiten (gemeinsame Tabelle in fraction/special-unit.ts) */
+export type CodenameUnit = SpecialUnit;
+export const CODENAME_UNITS: Readonly<Record<number, CodenameUnit>> = SPECIAL_UNITS;
+export const codenameUnitOf = (fractionId: number): CodenameUnit | undefined => unitOf(fractionId);
 
 const S_MIN_RANK = defineSetting({
   key: 'specialUnit.codenameMinRank',
   label: 'Special Units: Mindestrang für Codenamen',
   category: 'Fraktionen',
-  hint: 'Ab diesem Fraktionsrang Codenamen der eigenen Unit vergeben (/codename und Laptop „Special Units“); der Chief der Unit darf immer. Bestand: 10',
+  hint: 'Ab diesem Fraktionsrang Codenamen der eigenen Unit vergeben (/codename und Laptop „Special Units“); Chief und Commander der Unit dürfen immer. Bestand: 10',
   type: 'int',
   default: 10,
   min: 1,
@@ -72,11 +57,11 @@ export const MSG_NOT_UNIT = 'Du kannst Codenamen nur für Mitglieder der Sondere
 export const msgTooLong = (max: number) => `Der Codename darf höchstens ${max} Buchstaben lang sein (ohne Präfix).`;
 export const msgCodenameTaken = (full: string) => `Der Codename ${full} ist bereits vergeben.`;
 
-type ManagerLike = Pick<Character, 'fractionId' | 'fracRank' | ChiefField>;
-/** Darf `c` Codenamen der Unit seiner Fraktion vergeben? (Rang ≥ Einstellung oder Chief der eigenen Unit) */
+type ManagerLike = Pick<Character, 'fractionId' | 'fracRank' | 'unitCommander' | 'swatchief' | 'hrtchief' | 'secrservchief' | 'sfchief'>;
+/** Darf `c` Codenamen der Unit seiner Fraktion vergeben? (Rang ≥ Einstellung, Chief oder Commander der eigenen Unit) */
 export function canManageCodenames(c: ManagerLike): boolean {
   const unit = codenameUnitOf(c.fractionId);
-  return !!unit && (c.fracRank >= codenameMinRank() || c[unit.chief] === true);
+  return !!unit && (c.fracRank >= codenameMinRank() || c[unit.chief] === true || isUnitCommander(c));
 }
 
 /** Namensteil prüfen → { value } (vollständiger Codename mit Präfix, '' = entfernen) oder { error } */
@@ -125,19 +110,6 @@ export const onlineCodenameTarget = (t: Character, unit: CodenameUnit): Codename
   current: t[unit.field],
 });
 
-/* Prüfen + Speichern je Spalte nacheinander (Eindeutigkeit ohne UNIQUE-Index) */
-const locks = new Map<CodenameField, Promise<unknown>>();
-function serialized<T>(field: CodenameField, fn: () => Promise<T>): Promise<T> {
-  const prev = locks.get(field) ?? Promise.resolve();
-  const next = prev.then(fn, fn);
-  const tail = next.catch(() => undefined);
-  locks.set(field, tail);
-  void tail.then(() => {
-    if (locks.get(field) === tail) locks.delete(field);
-  });
-  return next;
-}
-
 /**
  * Codename setzen (`value` vollständig mit Präfix aus parseCodename, '' = entfernen). Speichert nur, wenn das Ziel in
  * der DB noch in `target.fractionId` und in der Unit (gtf) ist. Online-Charakter danach aktuell. Berechtigung des
@@ -149,18 +121,22 @@ export async function changeCodename(actor: CodenameActor, target: CodenameTarge
   if (value !== '' && !value.startsWith(unit.prefix)) return { ok: false, error: MSG_LETTERS };
   const old = target.current;
   if (value === old) return { ok: true, changed: false, old, value };
-  return serialized(unit.field, async (): Promise<CodenameResult> => {
+  return serialized(`codename:${unit.field}`, async (): Promise<CodenameResult> => {
     if (value !== '' && (await codenameTaken(unit.field, value, target.characterId))) return { ok: false, error: msgCodenameTaken(value) };
-    const r = await db().execute(`UPDATE \`characters\` SET \`${unit.field}\` = ? WHERE \`id\` = ? AND \`fractionID\` = ? AND \`gtf\` = 1`, [
-      value,
-      target.characterId,
-      target.fractionId,
-    ]);
-    if (r.affectedRows === 0) return { ok: false, error: MSG_NOT_UNIT };
+    const saved = await db().transaction(async (tx) => {
+      const r = await tx.execute(`UPDATE \`characters\` SET \`${unit.field}\` = ? WHERE \`id\` = ? AND \`fractionID\` = ? AND \`gtf\` = 1`, [
+        value,
+        target.characterId,
+        target.fractionId,
+      ]);
+      if (r.affectedRows === 0) return false;
+      await logUnitChange(tx, { fractionId: target.fractionId, action: 'codename', targetCharacterId: target.characterId, targetName: target.name, old, value, actor, source });
+      return true;
+    });
+    if (!saved) return { ok: false, error: MSG_NOT_UNIT };
     // Speicher erst nach dem Speichern – auch wenn das Ziel sich inzwischen eingeloggt hat
     const live = characters.get(target.accountId);
     if (live && live.characterId === target.characterId) live[unit.field] = value;
-    log.info(`Fraktion ${target.fractionId}: ${actor.name} (${actor.characterId}) ändert ${unit.name} von ${target.name} (${target.characterId}) „${old || '–'}“ → „${value || '–'}“ (${source})`);
     return { ok: true, changed: true, old, value };
   });
 }

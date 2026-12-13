@@ -33,8 +33,25 @@ const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): P
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     const taken = /WHERE LOWER\(`(\w+)`\) = \? AND `id` <> \?/.exec(sql);
     if (taken) return dbRows.filter((r) => String(r[taken[1]!] ?? '').toLowerCase() === params[0] && r.id !== params[1]).slice(0, 1) as T[];
-    if (sql.includes('FROM `characters` WHERE `id` = ? LIMIT 1')) return dbRows.filter((r) => r.id === params[0]) as T[];
+    if (sql.includes('FROM `characters` WHERE `id` = ? LIMIT 1') && !sql.includes('AS `chief`')) return dbRows.filter((r) => r.id === params[0]) as T[];
     if (sql.includes('FROM `characters` WHERE `gtf` = 1')) return dbRows.filter((r) => r.gtf === 1) as T[];
+    // 13.12.2026: Sperr- und Zählabfragen des Special-Unit-Kerns (fraction/special-unit.ts)
+    const CHIEF: Record<number, string> = { 2: 'swatchief', 3: 'hrtchief', 6: 'secrservchief', 7: 'sfchief' };
+    const CN: Record<number, string> = { 2: 'swatcn', 3: 'hrtcn', 6: 'secrservcn', 7: 'sfcn' };
+    if (sql.includes('AS `chief`')) {
+      return dbRows
+        .filter((r) => r.id === params[0])
+        .map((r) => ({ ...r, chief: r[CHIEF[Number(r.fractionID)] ?? ''] ?? 0, codename: r[CN[Number(r.fractionID)] ?? ''] ?? '', unit_commander: r.unit_commander ?? 0 })) as unknown as T[];
+    }
+    const chiefs = /WHERE `fractionID` = \? AND `(\w+chief)` = 1 FOR UPDATE/.exec(sql);
+    if (chiefs) return dbRows.filter((r) => r.fractionID === params[0] && Number(r[chiefs[1]!]) === 1) as T[];
+    if (sql.includes('AND `unit_commander` = 1 FOR UPDATE')) return dbRows.filter((r) => r.fractionID === params[0] && Number(r.unit_commander ?? 0) === 1) as T[];
+    if (sql.includes('AND `gtf` = 1 AND `fracRank` < ? FOR UPDATE')) return dbRows.filter((r) => r.fractionID === params[0] && r.gtf === 1 && Number(r.fracRank) < Number(params[1])) as T[];
+    if (sql.includes('COALESCE(SUM(')) {
+      const chief = /SUM\(`(\w+chief)` = 1\)/.exec(sql)![1]!;
+      const own = dbRows.filter((r) => r.fractionID === params[1]);
+      return [{ chiefs: own.filter((r) => Number(r[chief]) === 1).length, commanders: own.filter((r) => Number(r.unit_commander ?? 0) === 1).length, members: own.filter((r) => r.gtf === 1 && Number(r.fracRank) < Number(params[0])).length }] as unknown as T[];
+    }
     return [];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
@@ -44,6 +61,18 @@ const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): P
       if (updateDelay) await updateDelay;
       const row = dbRows.find((r) => r.id === params[1] && r.fractionID === params[2] && r.gtf === 1);
       if (row) row[m[1]!] = params[0] as string;
+      return { affectedRows: row ? 1 : 0, insertId: 0 };
+    }
+    // 13.12.2026: allgemeine UPDATEs des Special-Unit-Kerns: SET `a` = ?|Wert, … WHERE `id` = ?
+    const gen = /^UPDATE `characters` SET (.+) WHERE `id` = \?$/.exec(sql);
+    if (gen) {
+      let i = 0;
+      const sets = gen[1]!.split(', ').map((a) => {
+        const [col, val] = a.split(' = ') as [string, string];
+        return [col.replace(/`/g, ''), val === '?' ? params[i++] : val === "''" ? '' : Number(val)] as const;
+      });
+      const row = dbRows.find((r) => r.id === params[i]);
+      if (row) for (const [col, v] of sets) row[col] = v as never;
       return { affectedRows: row ? 1 : 0, insertId: 0 };
     }
     return { affectedRows: 1, insertId: 0 };
@@ -101,7 +130,7 @@ beforeEach(() => {
   executed.length = 0;
   updateDelay = null;
   settings.resetSettingValues();
-  const base = { duty: true, specialduty: false, swatchief: false, hrtchief: false, sfchief: false, secrservchief: false, swatcn: '', hrtcn: '', sfcn: '', secrservcn: '' };
+  const base = { duty: true, specialduty: false, unitCommander: false, swatchief: false, hrtchief: false, sfchief: false, secrservchief: false, swatcn: '', hrtcn: '', sfcn: '', secrservcn: '' };
   Object.assign(lead, base, { fractionId: 2, fracRank: 10, gtf: false });
   Object.assign(chief, base, { fractionId: 2, fracRank: 4, gtf: true, swatchief: true });
   Object.assign(member, base, { fractionId: 2, fracRank: 3, gtf: true, swatcn: 'SWAT_VIPER' });
@@ -152,9 +181,9 @@ describe('Präfix und Eingabe', () => {
 
   it('Berechtigung: Rang ≥ Einstellung (Standard 10) oder Chief der eigenen Unit; Mindestrang einstellbar', async () => {
     expect([lead, chief, member, plain].map(CN.canManageCodenames)).toEqual([true, true, false, false]);
-    expect(CN.canManageCodenames({ fractionId: 1, fracRank: 12, swatchief: false, hrtchief: false, secrservchief: false, sfchief: false })).toBe(false);
+    expect(CN.canManageCodenames({ fractionId: 1, fracRank: 12, swatchief: false, hrtchief: false, secrservchief: false, sfchief: false, unitCommander: false })).toBe(false);
     // Chief einer fremden Unit zählt nicht
-    expect(CN.canManageCodenames({ fractionId: 3, fracRank: 3, swatchief: true, hrtchief: false, secrservchief: false, sfchief: false })).toBe(false);
+    expect(CN.canManageCodenames({ fractionId: 3, fracRank: 3, swatchief: true, hrtchief: false, secrservchief: false, sfchief: false, unitCommander: false })).toBe(false);
     await settings.setSetting(fakeDb, 'specialUnit.codenameMinRank', 9, 1);
     expect(CN.canManageCodenames(plain)).toBe(true);
     await settings.setSetting(fakeDb, 'specialUnit.codenameMinRank', 11, 1);
@@ -258,5 +287,134 @@ describe('Laptop „Special Units“ › Verwaltung', () => {
     await call('laptop_special_setCodename', 2, 200, 'Eule');
     expect(chief.swatcn).toBe('SWAT_EULE');
     expect(notes(2)).toEqual(['Chief Test wurde der Codename SWAT_EULE zugewiesen.']);
+  });
+});
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * 13.12.2026: Chief/Commander, Leitungsrang, Kontingente und Unit-Mitgliedschaft (fraction/special-unit.ts)
+ * --------------------------------------------------------------------------------------------------------------- */
+describe('Special Units › Chief und Commander', () => {
+  let SU: typeof import('../src/server/fraction/special-unit');
+  beforeAll(async () => {
+    SU = await import('../src/server/fraction/special-unit');
+  });
+  const row = (id: number) => dbRows.find((r) => r.id === id)!;
+  const logs = () => executed.filter((e) => e.sql.startsWith('INSERT INTO `log_special_unit`')).map((e) => e.params);
+
+  it('Commander dürfen Codenamen ändern (Nachtrag Betreiber), ohne Rolle nicht', async () => {
+    await call('laptop_special_setCodename', 4, 300, 'Adler'); // Rang 9 ohne Rolle
+    expect(notes(4).at(-1)).toBe('Du bist dazu nicht berechtigt!');
+    plain.unitCommander = true;
+    expect(CN.canManageCodenames(plain)).toBe(true);
+    await call('laptop_special_setCodename', 4, 300, 'Adler');
+    expect(member.swatcn).toBe('SWAT_ADLER');
+    expect(logs().at(-1)).toEqual([2, 'codename', 300, 'Swat Test', 'SWAT_VIPER', 'SWAT_ADLER', 400, 'Streife Test', 'laptop']);
+  });
+
+  it('Leitung kreuzt Chief an: genau einer (Standard) – der alte wird in derselben Transaktion ersetzt, Meldungen, Liste', async () => {
+    await call('laptop_special_setChief', 1, 300, true);
+    expect(member.swatchief).toBe(true);
+    expect(chief.swatchief).toBe(false);
+    expect([row(300).swatchief, row(200).swatchief]).toEqual([1, 0]);
+    expect(notes(1)).toContain('Swat Test ist jetzt Chief der Einheit SWAT.');
+    expect(notes(1)).toContain('Chief Test ist nicht mehr Chief (ersetzt).');
+    expect(notes(3).at(-1)).toBe('Du bist jetzt Chief der Einheit SWAT (von Leitung Test).');
+    expect(notes(2).at(-1)).toBe('Du bist nicht mehr Chief der Einheit SWAT.');
+    expect(logs().map((l) => [l[1], l[2], l[4], l[5]])).toEqual([
+      ['chief', 200, 'Chief', ''],
+      ['chief', 300, '', 'Chief'],
+    ]);
+    const d = lastList(1)! as unknown as { unitRoles: Record<string, unknown>; members: Record<string, unknown>[] };
+    expect(d.unitRoles).toMatchObject({ unit: 'SWAT', canChief: true, canCommander: true, chiefs: { count: 1, max: 1 }, commanders: { count: 0, max: 3 }, members: { count: 4, max: 0 } });
+    expect(d.members.find((m) => m.name === 'Swat Test')).toMatchObject({ chief: true, commander: false, ownUnit: true, chiefEditable: true, lead: false });
+    expect(d.members.find((m) => m.name === 'Hrt Test')).toMatchObject({ ownUnit: false, chiefEditable: false });
+    // Häkchen weg = kein Chief
+    await call('laptop_special_setChief', 1, 300, false);
+    expect(member.swatchief).toBe(false);
+    expect(row(300).swatchief).toBe(0);
+  });
+
+  it('maxChiefs > 1: kein Ersetzen, Ablehnung bei vollem Kontingent', async () => {
+    await settings.setSetting(fakeDb, 'specialUnit.maxChiefs', 2, 1);
+    await call('laptop_special_setChief', 1, 300, true);
+    expect([chief.swatchief, member.swatchief]).toEqual([true, true]);
+    await call('laptop_special_setChief', 1, 9900, true);
+    expect(notes(1).at(-1)).toBe(SU.msgChiefsFull(2, 2));
+    expect(row(9900).swatchief).toBe(0);
+  });
+
+  it('Leitungsrang kann weder Chief noch Commander werden; Chief kann nicht Commander sein; Ernennung zum Chief nimmt Commander', async () => {
+    plain.fracRank = 10;
+    row(400).fracRank = 10;
+    await call('laptop_special_setChief', 1, 400, true);
+    expect(notes(1).at(-1)).toBe(SU.msgLeadNoRole(10));
+    await call('laptop_special_setCommander', 1, 400, true);
+    expect(notes(1).at(-1)).toBe(SU.msgLeadNoRole(10));
+    await call('laptop_special_setCommander', 1, 200, true); // Chief
+    expect(notes(1).at(-1)).toBe(SU.MSG_CHIEF_NOT_COMMANDER);
+    await call('laptop_special_setCommander', 1, 300, true);
+    expect(member.unitCommander).toBe(true);
+    await call('laptop_special_setChief', 1, 300, true);
+    expect(member).toMatchObject({ swatchief: true, unitCommander: false });
+    expect(row(300)).toMatchObject({ swatchief: 1, unit_commander: 0 });
+    // Leitungsrang per Einstellung
+    await settings.setSetting(fakeDb, 'specialUnit.chiefAssignMinRank', 11, 1);
+    expect(SU.canAssignChief(lead)).toBe(false);
+  });
+
+  it('Rechte: Chief kreuzt Commander an (nicht Chief), Commander kreuzt nichts an; nicht im eigenen Namen; nur eigene Unit', async () => {
+    await call('laptop_special_setChief', 2, 300, true);
+    expect(notes(2).at(-1)).toBe('Du bist dazu nicht berechtigt!');
+    await call('laptop_special_setCommander', 2, 300, true);
+    expect(member.unitCommander).toBe(true);
+    expect(notes(3).at(-1)).toBe('Du bist jetzt Commander der Einheit SWAT (von Chief Test).');
+    await call('laptop_special_setCommander', 3, 9900, true); // Commander
+    expect(notes(3).at(-1)).toBe('Du bist dazu nicht berechtigt!');
+    await call('laptop_special_setChief', 1, 100, true); // sich selbst (Live-Server)
+    expect(notes(1).at(-1)).toBe('Du kannst dich nicht selbst ernennen.');
+    await call('laptop_special_setCommander', 1, 500, true); // HRT
+    expect(notes(1).at(-1)).toBe(SU.MSG_NOT_MEMBER);
+    await call('laptop_special_setCommander', 1, 9901, true); // eigene Fraktion, nicht in der Unit
+    expect(notes(1).at(-1)).toBe(SU.MSG_NOT_UNIT_MEMBER);
+  });
+
+  it('Commander-Obergrenze (specialUnit.maxCommanders) wird in der Transaktion geprüft', async () => {
+    await settings.setSetting(fakeDb, 'specialUnit.maxCommanders', 1, 1);
+    await call('laptop_special_setCommander', 1, 300, true);
+    await call('laptop_special_setCommander', 1, 9900, true);
+    expect(notes(1).at(-1)).toBe(SU.msgCommandersFull(1, 1));
+    expect(row(9900).unit_commander).toBeUndefined();
+    await call('laptop_special_setCommander', 1, 300, false);
+    await call('laptop_special_setCommander', 1, 9900, true);
+    expect(row(9900).unit_commander).toBe(1);
+  });
+
+  it('Mitglieder-Cap: Leitung zählt nicht und darf immer; sonst Ablehnung bei voll', async () => {
+    const actor = { characterId: 100, name: 'Leitung Test' };
+    await settings.setSetting(fakeDb, 'specialUnit.maxMembers', 4, 1); // zählend: 200, 300, 400, 9900
+    const r1 = await SU.setUnitMembership(actor, 2, 9901, true, 'laptop', { by: lead });
+    expect(r1).toEqual({ ok: false, error: SU.msgMembersFull(4, 4) });
+    const r2 = await SU.setUnitMembership(actor, 2, 100, true, 'laptop', { by: lead }); // Rang 10
+    expect(r2).toMatchObject({ ok: true, changed: true });
+    expect(lead.gtf).toBe(true);
+    await settings.setSetting(fakeDb, 'specialUnit.maxMembers', 5, 1);
+    expect(await SU.setUnitMembership(actor, 2, 9901, true, 'laptop', { by: lead })).toMatchObject({ ok: true, changed: true });
+    expect(row(9901).gtf).toBe(1);
+  });
+
+  it('Entfernen aus der Unit gibt Codename, Chief und Commander frei; Commander darf keinen Chief/keine Leitung entfernen', async () => {
+    const asCommander = { ...plain, unitCommander: true } as typeof plain;
+    const actor = { characterId: 400, name: 'Streife Test' };
+    expect(await SU.setUnitMembership(actor, 2, 200, false, 'laptop', { by: asCommander })).toEqual({ ok: false, error: SU.MSG_TARGET_ABOVE });
+    Object.assign(member, { unitCommander: true });
+    row(300).unit_commander = 1;
+    const r = await SU.setUnitMembership(actor, 2, 300, false, 'laptop', { by: asCommander });
+    expect(r).toMatchObject({ ok: true, changed: true });
+    expect(member).toMatchObject({ gtf: false, swatcn: '', swatchief: false, unitCommander: false });
+    expect(row(300)).toMatchObject({ gtf: 0, specialduty: 0, swatcn: '', swatchief: 0, unit_commander: 0 });
+    expect(logs().at(-1)!.slice(1, 6)).toEqual(['member', 300, 'Swat Test', 'SWAT (Codename SWAT_VIPER, Commander)', '']);
+    lead.gtf = true;
+    row(100).gtf = 1;
+    expect(await SU.setUnitMembership(actor, 2, 100, false, 'laptop', { by: asCommander })).toEqual({ ok: false, error: SU.MSG_TARGET_ABOVE });
   });
 });

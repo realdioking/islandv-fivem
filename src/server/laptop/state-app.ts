@@ -1,5 +1,6 @@
 import { addSuspensionDetails, isSuspendRank, SUSPEND_DETAIL_COLUMNS } from '../fraction/suspension';
 import { inviteLevelError, kickSperre } from '../fraction/recruit';
+import { inviteCapError } from '../fraction/member-cap';
 import { stateCrossView } from './state-cross';
 import { characterOf, characters, type Character } from '../character/character';
 import { db, type Row } from '../core/db';
@@ -8,7 +9,7 @@ import { logFractionActivity } from '../core/gamelog';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
-import { capExemptRank, endDutyStatus, isFmedicCapReached, isGtfCapReached, releaseFractionRoles } from '../fraction/core';
+import { capExemptRank, isFmedicCapReached, releaseFractionRoles } from '../fraction/core';
 import { rankName } from '../interaction/documents';
 import { actorOf, fractionCodename, releaseServiceIdentity, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
 import { serviceCalls } from '../phone/service';
@@ -17,7 +18,8 @@ import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import * as akte from './akte';
 import { registerLaptopInvites, sendFractionInvite } from './invites';
 import { searchVehicle } from './kennzeichen';
-import { offlineMember, onlineMember, prisonList } from './lspd';
+import { offlineMember, onlineMember, prisonList, toggleUnitMember } from './lspd';
+import { canManageUnitMembers } from '../fraction/special-unit';
 import { changeMemberRank, notMember } from './staff';
 import * as rundmeldung from './rundmeldung';
 import { dbNum as n, dbBool as bool } from '../core/db-values';
@@ -59,7 +61,6 @@ import { dbNum as n, dbBool as bool } from '../core/db-values';
 
 const DENIED = 'Du bist dazu nicht berechtigt!';
 const LEAD_RANK = 10;
-const GTF_RANK = 11;
 /** laptop_lspd_fmedic: Feldmedic vergeben/entziehen ab Rang 11 */
 const FMEDIC_RANK = 11;
 const ACCOUNT_ID = arg.int(0, 2_147_483_647);
@@ -191,6 +192,8 @@ export function createStateApp(cfg: StateAppConfig) {
       hrtchief: false,
       sfchief: cfg.chief === 'sfchief' ? c.sfchief : false,
       secrservchief: cfg.chief === 'secrservchief' ? c.secrservchief : false,
+      /** 13.12.2026: darf Unit-Mitglieder aufnehmen/entfernen (Leitung, Chief, Commander – fraction/special-unit.ts) */
+      unitManage: c.fractionId === F && canManageUnitMembers(c),
       members: list,
     };
   }
@@ -200,7 +203,7 @@ export function createStateApp(cfg: StateAppConfig) {
     p.triggerEvent(ev('setManageActive'), JSON.stringify(await manageData(c)));
   }
 
-  function addMember(p: IvPlayer, c: Character, playerName: string): void {
+  async function addMember(p: IvPlayer, c: Character, playerName: string): Promise<void> {
     if (c.fractionId !== F || c.fracRank < LEAD_RANK) return; // Nur Leitung
     const wanted = playerName.toLowerCase();
     const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
@@ -213,7 +216,10 @@ export function createStateApp(cfg: StateAppConfig) {
       const days = Math.floor((t.frakSperre.getTime() - Date.now()) / 86_400_000);
       return notify(p, 'red', 'Einladung', `Der Spieler kann erst in ${days} Tagen wieder eingeladen werden!`);
     }
-    sendFractionInvite(t, c.fractionId);
+    // 13.12.2026: Mitglieder-Cap (fraction/member-cap.ts) – Vorprüfung; verbindlich geprüft wird beim Annehmen
+    const capError = await inviteCapError(c.fractionId);
+    if (capError) return notify(p, 'red', 'Einladung', capError);
+    sendFractionInvite(t, c.fractionId, c);
     notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
   }
 
@@ -279,31 +285,15 @@ export function createStateApp(cfg: StateAppConfig) {
     await changeMemberRank(p, c, F, accountId, up ? 1 : -1);
   }
 
-  const capText = 'Das GTF-Cap für diese Fraction ist bereits erreicht!';
-  async function gtf(p: IvPlayer, c: Character, accountId: number): Promise<void> {
-    const allowed = c.fractionId === F && (c.fracRank >= GTF_RANK || c[cfg.chief]);
-    const capReached = async () => !capExemptRank(c) && (await isGtfCapReached(F, accountId));
-    const t = onlineMember(accountId, F);
-    if (t) {
-      if (!allowed || t.fractionId !== F) return notify(p, 'red', 'Berechtigung', DENIED);
-      if (!t.gtf && (await capReached())) return notify(p, 'red', 'Cap erreicht', capText);
-      t.gtf = !t.gtf;
-      // 12.12.2026: Spezialdienst mit Waffensatz-Wechsel beenden (vorher nur Flag → Dienstwaffen im falschen Satz)
-      if (!t.gtf) await endDutyStatus(t, { specialduty: true });
-      notify(p, 'red', 'Rangänderung', `Du hast ${fullName(t)}${t.gtf ? cfg.gtfText.added : cfg.gtfText.removed}`);
-      notify(t.player, 'red', 'Rangänderung', t.gtf ? cfg.gtfText.targetOn : cfg.gtfText.targetOff);
-      if (t.gtf) await db().execute('UPDATE `characters` SET `gtf` = 1 WHERE `id` = ?', [t.characterId]);
-      else await db().execute('UPDATE `characters` SET `gtf` = 0, `specialduty` = 0 WHERE `id` = ?', [t.characterId]);
-      return;
-    }
-    const r = await offlineByAccount(accountId, '`id`, `gtf`, `firstname`, `lastname`, `fractionID`');
-    if (!r) return notMember(p, accountId);
-    if (!allowed || n(r.fractionID) !== F) return notify(p, 'red', 'Berechtigung', DENIED);
-    const next = !bool(r.gtf);
-    if (next && (await capReached())) return notify(p, 'red', 'Cap erreicht', capText);
-    if (next) await db().execute('UPDATE `characters` SET `gtf` = 1 WHERE `id` = ? AND `fractionID` = ?', [n(r.id), F]);
-    else await db().execute('UPDATE `characters` SET `gtf` = 0, `specialduty` = 0 WHERE `id` = ? AND `fractionID` = ?', [n(r.id), F]);
-    notify(p, 'red', 'Rangänderung', `Du hast ${String(r.firstname ?? '')} ${String(r.lastname ?? '')}${next ? cfg.gtfText.added : cfg.gtfText.removed}`);
+  /** 13.12.2026: gemeinsamer Weg mit LSPD/FIB (laptop/lspd.ts toggleUnitMember, fraction/special-unit.ts) – Leitung,
+   *  Chief und Commander; Unit-Cap; Entfernen gibt Codename/Chief/Commander frei. Texte wie im Bestand. */
+  function gtf(p: IvPlayer, c: Character, accountId: number): Promise<void> {
+    return toggleUnitMember(p, c, F, accountId, {
+      added: (name) => `Du hast ${name}${cfg.gtfText.added}`,
+      removed: (name) => `Du hast ${name}${cfg.gtfText.removed}`,
+      targetOn: cfg.gtfText.targetOn,
+      targetOff: cfg.gtfText.targetOff,
+    });
   }
 
   const fmedicCapText = 'Das FMEDIC-Cap für diese Fraction ist bereits erreicht!';

@@ -13,7 +13,9 @@ import { createLogger } from '../core/logger';
  *   offline), Fraktionswechsel per /sf (admin/commands/rights.ts) und – nur falls Altlasten vorhanden sind – beim
  *   Beitritt (laptop/invites.ts). Suspendierung gibt nichts frei (Betreiber).
  * - Geleert werden `dienstnummer` und alle vier Codename-Spalten (Spalten NOT NULL → ''), in der DB und – falls der
- *   Charakter online ist – im Speicher. Eine freigegebene Dienstnummer wird in log_service_number protokolliert
+ *   Charakter online ist – im Speicher. Seit V062 (13.12.2026, Betreiberwunsch Special Units) zusätzlich die Unit-Rollen:
+ *   Commander (`unit_commander`) und die vier Chief-Felder (vorher setzte nur die Laptop-Kündigung sie zurück – nach
+ *   /sf blieb z. B. ein swatchief in der neuen Fraktion stehen und öffnete die Special-Units-App). Eine freigegebene Dienstnummer wird in log_service_number protokolliert
  *   (Weg = source, z. B. 'leave'); Codenamen passen nicht in die VARCHAR(4)-Spalten des Protokolls und gehen ins
  *   Serverlog.
  * - Mit `q` läuft die Freigabe in der Transaktion des Aufrufers (Kündigung: Freigabe + Zurücksetzen atomar), sonst in
@@ -67,9 +69,12 @@ export interface ReleasedIdentity {
   dienstnummer: string;
   /** freigegebene Codenamen */
   codenames: string[];
+  /** freigegebene Unit-Rollen (z. B. 'swatchief', 'commander') */
+  roles: string[];
 }
 
-const EMPTY: ReleasedIdentity = { dienstnummer: '', codenames: [] };
+const EMPTY: ReleasedIdentity = { dienstnummer: '', codenames: [], roles: [] };
+const CHIEF_FIELDS = ['swatchief', 'hrtchief', 'sfchief', 'secrservchief'] as const;
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 
 /** Online-Charakter zur Charakter-ID (characters ist nach Account geschlüsselt) */
@@ -79,21 +84,27 @@ const onlineByCharacterId = (characterId: number): Character | undefined => {
 };
 
 /** Hat der Online-Charakter noch Dienstnummer oder Codename? (spart die Abfrage, wo nichts freizugeben ist) */
-export const holdsServiceIdentity = (c: Pick<Character, 'dienstnummer' | CodenameField>): boolean => c.dienstnummer !== '' || CODENAME_FIELDS.some((f) => c[f] !== '');
+export const holdsServiceIdentity = (c: Pick<Character, 'dienstnummer' | CodenameField | 'unitCommander' | (typeof CHIEF_FIELDS)[number]>): boolean =>
+  c.dienstnummer !== '' || CODENAME_FIELDS.some((f) => c[f] !== '') || c.unitCommander || CHIEF_FIELDS.some((f) => c[f]);
 
 /** null: Charakter nicht vorhanden bzw. (mit `expectFraction`) nicht mehr in der Fraktion */
 async function releaseIn(q: Queryable, target: ReleaseTarget, actor: ServiceIdentityActor, source: string): Promise<ReleasedIdentity | null> {
   const cond = target.expectFraction !== undefined ? ' AND `fractionID` = ?' : '';
   const params = target.expectFraction !== undefined ? [target.characterId, target.expectFraction] : [target.characterId];
   const [r] = await q.query(
-    `SELECT \`firstname\`, \`lastname\`, \`dienstnummer\`, \`swatcn\`, \`hrtcn\`, \`sfcn\`, \`secrservcn\` FROM \`characters\` WHERE \`id\` = ?${cond} LIMIT 1 FOR UPDATE`,
+    `SELECT \`firstname\`, \`lastname\`, \`dienstnummer\`, \`swatcn\`, \`hrtcn\`, \`sfcn\`, \`secrservcn\`, \`swatchief\`, \`hrtchief\`, \`sfchief\`, \`secrservchief\`, \`unit_commander\` FROM \`characters\` WHERE \`id\` = ?${cond} LIMIT 1 FOR UPDATE`,
     params,
   );
   if (!r) return null;
   const dienstnummer = str(r.dienstnummer);
   const codenames = CODENAME_FIELDS.map((f) => str(r[f])).filter((v) => v !== '');
-  if (dienstnummer === '' && codenames.length === 0) return EMPTY;
-  await q.execute("UPDATE `characters` SET `dienstnummer` = '', `swatcn` = '', `hrtcn` = '', `sfcn` = '', `secrservcn` = '' WHERE `id` = ?", [target.characterId]);
+  const on = (v: unknown) => v === true || Number(v) === 1;
+  const roles = [...CHIEF_FIELDS.filter((f) => on(r[f])), ...(on(r.unit_commander) ? ['commander'] : [])];
+  if (dienstnummer === '' && codenames.length === 0 && roles.length === 0) return EMPTY;
+  await q.execute(
+    "UPDATE `characters` SET `dienstnummer` = '', `swatcn` = '', `hrtcn` = '', `sfcn` = '', `secrservcn` = '', `swatchief` = 0, `hrtchief` = 0, `sfchief` = 0, `secrservchief` = 0, `unit_commander` = 0 WHERE `id` = ?",
+    [target.characterId],
+  );
   const name = `${str(r.firstname)} ${str(r.lastname)}`.trim();
   if (dienstnummer !== '') {
     await q.execute(
@@ -102,9 +113,9 @@ async function releaseIn(q: Queryable, target: ReleaseTarget, actor: ServiceIden
     );
   }
   log.info(
-    `Fraktion ${target.fractionId}: ${actor.name} (${actor.characterId}) gibt Dienstidentität von ${name} (${target.characterId}) frei – Dienstnummer „${dienstnummer || '–'}“, Codename „${codenames.join(', ') || '–'}“ (${source})`,
+    `Fraktion ${target.fractionId}: ${actor.name} (${actor.characterId}) gibt Dienstidentität von ${name} (${target.characterId}) frei – Dienstnummer „${dienstnummer || '–'}“, Codename „${codenames.join(', ') || '–'}“, Unit-Rollen „${roles.join(', ') || '–'}“ (${source})`,
   );
-  return { dienstnummer, codenames };
+  return { dienstnummer, codenames, roles };
 }
 
 /**
@@ -122,6 +133,8 @@ export async function releaseServiceIdentity(target: ReleaseTarget, actor: Servi
   if (live) {
     live.dienstnummer = '';
     for (const f of CODENAME_FIELDS) live[f] = '';
+    for (const f of CHIEF_FIELDS) live[f] = false;
+    live.unitCommander = false;
   }
   return result ?? EMPTY;
 }

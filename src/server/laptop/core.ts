@@ -1,4 +1,5 @@
 import { S_SUSPEND_MIN_RANK } from '../fraction/suspension';
+import { isUnitCommander } from '../fraction/special-unit';
 import { playAnimation, stopAnimation } from '../character/animation';
 import { hideHandProp, showHandProp } from '../character/hand-props';
 import { characterOf, type Character } from '../character/character';
@@ -65,7 +66,8 @@ export function laptopApps(c: Character, admin: number, businessName?: string): 
       // + Übersicht für 2/3/7), „U.S.ARMY“ = ARMY-Seite (eigene Leitung + Übersicht für 2/3/6). Rangschwellen unverändert.
       if (((f === 2 || f === 3 || f === 6 || f === 7) && c.fracRank >= 12) || f === 3) apps.push(['GOV', 'GOVERMENT', 'usms.png']);
       if (((f === 2 || f === 3 || f === 6 || f === 7) && c.fracRank >= 12) || f === 3) apps.push(['U.S.ARMY', 'ARMY', 'usms.png']);
-      if (((f === 2 || f === 3 || f === 6 || f === 7) && c.fracRank >= 10) || c.specialduty || c.swatchief || c.hrtchief || c.sfchief || c.secrservchief) {
+      if (((f === 2 || f === 3 || f === 6 || f === 7) && c.fracRank >= 10) || c.specialduty || c.swatchief || c.hrtchief || c.sfchief || c.secrservchief || isUnitCommander(c)) {
+        // 13.12.2026: auch Commander der Unit (fraction/special-unit.ts, wie laptop/special.ts specialAccess)
         apps.push(['Special Units', 'SPECIAL', 'hacker.png']);
       }
       // Leitung ab Rang 10 einer Staatsfraktion: Apps der anderen Staatsfraktionen (nur Übersicht + Streifen)

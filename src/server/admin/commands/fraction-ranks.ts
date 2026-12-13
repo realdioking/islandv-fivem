@@ -1,10 +1,10 @@
-import { characters, type Character } from '../../character/character';
+import { characters } from '../../character/character';
 import { findCharacterByName } from '../../character/lookup';
-import { db } from '../../core/db';
 import { notify } from '../../core/notify';
 import { command } from '../../chat/registry';
 import { changeServiceNumber, MSG_NOT_MEMBER, onlineTarget, parseServiceNumber } from '../../fraction/service-number';
 import { canManageCodenames, changeCodename, codenameUnitOf, onlineCodenameTarget, parseCodename } from '../../fraction/codename';
+import { clearUnitChiefs, setUnitChief } from '../../fraction/special-unit';
 
 /**
  * FRA – Leitungsbefehle der Staatsfraktionen aus ChatEvent.chat_send: /dienstnummer, /chief, /codename.
@@ -17,7 +17,11 @@ import { canManageCodenames, changeCodename, codenameUnitOf, onlineCodenameTarge
  * - SQL parametrisiert (Bestand: String-Verkettung). Spaltennamen kommen nur aus festen Tabellen unten.
  * - /chief Vorname Nachname: Der Bestand entfernte zuerst alle amtierenden Chiefs und suchte erst danach das Ziel – ein
  *   Tippfehler im Namen oder ein fraktionsfremdes Ziel setzte den Chief ab, ohne einen neuen zu ernennen. Hier wird das
- *   Ziel zuerst geprüft; Meldungen unverändert.
+ *   Ziel zuerst geprüft; Meldungen unverändert. 13.12.2026: gemeinsamer Kern mit dem Laptop „Special Units“
+ *   (fraction/special-unit.ts setUnitChief/clearUnitChiefs) – Transaktion, Protokoll log_special_unit; der Bestand
+ *   setzte nur ONLINE-Chiefs ab (ein Offline-Chief blieb, es gab dann mehrere). Jetzt höchstens specialUnit.maxChiefs
+ *   (Standard 1 = neuer ersetzt alten), Ziele ab Leitungsrang (specialUnit.chiefAssignMinRank) werden abgelehnt
+ *   (Betreiber: R10+ stehen über Chief/Commander). Rang 12 für den Befehl wie im Bestand.
  * - Leerer Codename: '' in Speicher und DB (13.12.2026: die Spalten sind NOT NULL – das NULL des Bestands ließ
  *   „/codename … none“ unter STRICT_TRANS_TABLES scheitern; im Speicher war er dann leer, in der DB nicht).
  * - /codename (13.12.2026): Vergeben prüft Online-Charaktere UND die Datenbank (vorher nur online – ein Offline-Inhaber
@@ -32,28 +36,18 @@ import { canManageCodenames, changeCodename, codenameUnitOf, onlineCodenameTarge
  */
 
 /* ---------- /chief ---------- */
-type ChiefField = 'swatchief' | 'hrtchief' | 'secrservchief' | 'sfchief';
 interface ChiefDef {
-  field: ChiefField;
   name: string;
   title: string;
 }
 /** Fraktion → Chief-Art (Rang 12+) */
 const CHIEFS: Record<number, ChiefDef> = {
-  2: { field: 'swatchief', name: 'SWAT Chief', title: 'LSPD' },
-  3: { field: 'hrtchief', name: 'HRT Chief', title: 'FIB' },
-  6: { field: 'secrservchief', name: 'SecrServ Chief', title: 'GOV' },
-  7: { field: 'sfchief', name: 'SF Chief', title: 'ARMY' },
+  2: { name: 'SWAT Chief', title: 'LSPD' },
+  3: { name: 'HRT Chief', title: 'FIB' },
+  6: { name: 'SecrServ Chief', title: 'GOV' },
+  7: { name: 'SF Chief', title: 'ARMY' },
 };
 const CHIEF_RANK = 12;
-
-async function setChief(t: Character, field: ChiefField, state: boolean): Promise<void> {
-  t[field] = state;
-  await db().execute(`UPDATE \`characters\` SET \`${field}\` = ? WHERE \`id\` = ?`, [state ? 1 : 0, t.characterId]);
-}
-async function removeChiefs(field: ChiefField): Promise<void> {
-  for (const t of [...characters.values()]) if (t[field]) await setChief(t, field, false);
-}
 
 /* /codename: Einheiten, Präfixe, Prüfung und Speichern in fraction/codename.ts (gemeinsam mit dem Laptop) */
 
@@ -115,8 +109,9 @@ export function registerFractionRankCommands(): void {
       notify(p, 'red', 'Fehler', 'Verwendung: /chief [Vorname Nachname | none]');
       return;
     }
+    const actor = { characterId: c.characterId, name: `${c.firstname} ${c.lastname}` };
     if (check[1]!.toLowerCase() === 'none') {
-      await removeChiefs(def.field);
+      await clearUnitChiefs(actor, c.fractionId, 'command');
       notify(p, 'green', def.title, `Der aktuelle ${def.name} wurde entfernt.`);
       return;
     }
@@ -133,8 +128,15 @@ export function registerFractionRankCommands(): void {
       notify(p, 'red', 'Fehler', 'Der Spieler gehört nicht zur richtigen Fraktion.');
       return;
     }
-    await removeChiefs(def.field);
-    await setChief(t, def.field, true);
+    const result = await setUnitChief(actor, c.fractionId, t.characterId, true, 'command', { requireUnit: false });
+    if (!result.ok) {
+      notify(p, 'red', 'Fehler', result.error);
+      return;
+    }
+    for (const old of result.replaced) {
+      const o = characters.get(old.accountId);
+      if (o && o.characterId === old.characterId && o !== t) notify(o.player, 'red', def.title, `Du bist nicht mehr ${def.name}.`);
+    }
     notify(p, 'green', def.title, `${t.firstname} ${t.lastname} wurde zum ${def.name} ernannt.`);
     notify(t.player, 'green', def.title, `Du wurdest zum ${def.name} ernannt!`);
   });

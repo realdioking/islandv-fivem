@@ -3,6 +3,12 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 13.12.2026 – Wünsche Runde 6
+
+- **FIB Gesucht:** Ortungsfeld wie im früheren Reiter oben, Liste darunter nach offener HE, dann Bußgeld sortiert.
+- **Special Units:** Leitung (Rang 10+) kreuzt Chief(s) und Commander an; Chief kreuzt Commander an; Leitung selbst kann nicht Chief/Commander sein; Codename ändern auch Commander; Unit-Aufnahme/-Entfernung durch Leitung, Chief, Commander; Obergrenzen in /settings (Chiefs, Commander, Mitglieder – Leitung zählt nicht).
+- **Fraktionen:** Mitgliederobergrenze je Staatsfraktion und gemeinsam für Gangs/Mafien in /settings (0 = unbegrenzt); Admin-/sf darf überschreiten.
+
 ## 13.12.2026 – Wünsche Runde 5
 
 - **FIB Gesucht:** nur Online-Spieler; Knopf „Orten“ je Zeile und Namensfeld oben ersetzen den Reiter „Ortung“; Liste scrollt im Tablet.

@@ -65,6 +65,7 @@ export const LOG_TABLES: Readonly<Record<string, { category: LogCategory; reason
   log_login: { category: 'support', reason: 'Logins – Account-Übernahme, Zugriffsnachweis' },
   log_fractionactivity: { category: 'support', reason: 'Fraktionsbeitritte/-austritte – Mitgliedschaftsstreit' },
   log_door_access: { category: 'support', reason: 'Fraktionstüren/-Jumppoints auf-/abgeschlossen (V054) – /tuerlog der Fraktionsleitung' },
+  log_special_unit: { category: 'support', reason: 'Special Units: Codename/Chief/Commander/Mitgliedschaft (V062) – Nachweis bei Streit' },
   log_service_number: { category: 'support', reason: 'Dienstnummer-Änderungen (V058) – Verwaltungs-Tab der Leitung, Nachweis bei Streit (Betreiber: 1 Monat)' },
   // C – von Spielfunktionen gelesen
   log_activity: { category: 'feature', reason: 'Tagesaktivität; Waffenherstellung liest den heutigen Wert' },

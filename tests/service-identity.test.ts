@@ -108,7 +108,7 @@ describe('releaseServiceIdentity', () => {
     Object.assign(agent, { dienstnummer: '42', hrtcn: 'HRT_FALKE', swatcn: 'SWAT_ALT' });
     rows.set(500, { firstname: 'Max', lastname: 'Agent', fractionID: 3, dienstnummer: '42', swatcn: 'SWAT_ALT', hrtcn: 'HRT_FALKE', sfcn: '', secrservcn: null });
     const res = await SI.releaseServiceIdentity({ characterId: 500, fractionId: 3 }, actor, 'leave');
-    expect(res).toEqual({ dienstnummer: '42', codenames: ['SWAT_ALT', 'HRT_FALKE'] });
+    expect(res).toEqual({ dienstnummer: '42', codenames: ['SWAT_ALT', 'HRT_FALKE'], roles: [] });
     expect(transactions).toBe(1);
     expect(sqls("SET `dienstnummer` = '', `swatcn` = '', `hrtcn` = '', `sfcn` = '', `secrservcn` = ''")[0]!.params).toEqual([500]);
     expect(sqls('INSERT INTO `log_service_number`')[0]!.params).toEqual([3, 500, 'Max Agent', '42', '', 1, 'Chef Test', 'leave']);
@@ -124,8 +124,21 @@ describe('releaseServiceIdentity', () => {
 
   it('nichts vergeben: kein Schreibzugriff', async () => {
     rows.set(500, { firstname: 'Max', lastname: 'Agent', fractionID: 3, dienstnummer: '', swatcn: null, hrtcn: '', sfcn: '', secrservcn: '' });
-    expect(await SI.releaseServiceIdentity({ characterId: 500, fractionId: 3 }, actor, 'leave')).toEqual({ dienstnummer: '', codenames: [] });
+    expect(await SI.releaseServiceIdentity({ characterId: 500, fractionId: 3 }, actor, 'leave')).toEqual({ dienstnummer: '', codenames: [], roles: [] });
     expect(executed).toHaveLength(0);
+  });
+
+  it('V062: gibt auch Chief- und Commander-Status frei (DB + Speicher), auch ohne Dienstnummer/Codename', async () => {
+    Object.assign(agent, { hrtchief: true, unitCommander: false });
+    rows.set(500, { firstname: 'Max', lastname: 'Agent', fractionID: 3, dienstnummer: '', swatcn: '', hrtcn: '', sfcn: '', secrservcn: '', hrtchief: 1, unit_commander: 0 });
+    expect(await SI.releaseServiceIdentity({ characterId: 500, fractionId: 3 }, actor, 'leave')).toEqual({ dienstnummer: '', codenames: [], roles: ['hrtchief'] });
+    expect(sqls('`hrtchief` = 0, `sfchief` = 0, `secrservchief` = 0, `unit_commander` = 0')[0]!.params).toEqual([500]);
+    expect(agent).toMatchObject({ hrtchief: false, unitCommander: false });
+    rows.set(500, { firstname: 'Max', lastname: 'Agent', fractionID: 3, dienstnummer: '', swatcn: '', hrtcn: '', sfcn: '', secrservcn: '', unit_commander: 1 });
+    agent.unitCommander = true;
+    expect((await SI.releaseServiceIdentity({ characterId: 500, fractionId: 3 }, actor, 'leave')).roles).toEqual(['commander']);
+    expect(agent.unitCommander).toBe(false);
+    expect(SI.holdsServiceIdentity({ ...agent, unitCommander: true })).toBe(true);
   });
 
   it('läuft in der Transaktion des Aufrufers, wenn übergeben', async () => {
@@ -139,7 +152,7 @@ describe('releaseServiceIdentity', () => {
     Object.assign(agent, { dienstnummer: '9', hrtcn: 'HRT_NEU' });
     rows.set(500, { firstname: 'Max', lastname: 'Agent', fractionID: 3, dienstnummer: '9', swatcn: '', hrtcn: 'HRT_NEU', sfcn: '', secrservcn: '' });
     const res = await SI.releaseServiceIdentity({ characterId: 500, fractionId: 2, expectFraction: 2 }, actor, 'leave');
-    expect(res).toEqual({ dienstnummer: '', codenames: [] });
+    expect(res).toEqual({ dienstnummer: '', codenames: [], roles: [] });
     expect(executed).toHaveLength(0);
     expect(queried[0]!.sql).toContain('AND `fractionID` = ?');
     expect(queried[0]!.params).toEqual([500, 2]);
