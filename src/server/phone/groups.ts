@@ -4,6 +4,7 @@ import { characterOf, characters, type Character } from '../character/character'
 import { db, type Queryable } from '../core/db';
 import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
+import { defineSetting } from '../core/server-settings';
 import { isConnected, type IvPlayer } from '../core/player';
 import { characterByNumber, contactName, hasPhone } from './data';
 
@@ -21,8 +22,11 @@ import { characterByNumber, contactName, hasPhone } from './data';
  *   als Systemzeile im Verlauf (Absendernummer 0).
  */
 const log = createLogger('phone-groups');
+/** Standardwerte; live über die Einstellungen (13.12.2026, Kategorie „Handy“) – bestehende größere Gruppen bleiben, es kommt nur niemand mehr dazu */
 export const MAX_MEMBERS = 20;
 export const MAX_GROUPS = 10;
+const S_MAX_MEMBERS = defineSetting({ key: 'phoneGroups.maxMembers', label: 'Handy-Gruppen: Mitglieder je Gruppe (max.)', category: 'Handy', type: 'int', default: MAX_MEMBERS, min: 2, max: 200 });
+const S_MAX_GROUPS = defineSetting({ key: 'phoneGroups.maxPerCharacter', label: 'Handy-Gruppen: Gruppen je Charakter (max.)', category: 'Handy', type: 'int', default: MAX_GROUPS, min: 1, max: 100 });
 const NAME_MAX = 32;
 const MAX_TEXT = 1000;
 const HISTORY = 50;
@@ -211,18 +215,19 @@ export async function createGroup(c: Character, name: string, numbers: number[])
   if (!hasPhone(c) || c.phoneNumber <= 0) return { error: 'Du brauchst ein Handy mit Nummer.' };
   const clean = cleanName(name);
   if (!clean) return { error: 'Bitte einen Gruppennamen angeben.' };
-  if (groupsOf(c.characterId).length >= MAX_GROUPS) return { error: `Du bist schon in ${MAX_GROUPS} Gruppen.` };
+  const maxGroups = S_MAX_GROUPS.get();
+  if (groupsOf(c.characterId).length >= maxGroups) return { error: `Du bist schon in ${maxGroups} Gruppen.` };
   const res = await db().execute('INSERT INTO `phone_group` (`name`) VALUES (?)', [clean]);
   // Audit 12.12.2026: nach dem await erneut prüfen (gleichzeitiges Erstellen)
-  if (groupsOf(c.characterId).length >= MAX_GROUPS) {
+  if (groupsOf(c.characterId).length >= maxGroups) {
     await db().execute('DELETE FROM `phone_group` WHERE `id` = ?', [res.insertId]);
-    return { error: `Du bist schon in ${MAX_GROUPS} Gruppen.` };
+    return { error: `Du bist schon in ${maxGroups} Gruppen.` };
   }
   const g: PhoneGroup = { id: res.insertId, name: clean, members: new Map(), lastMessage: Date.now() };
   groups.set(g.id, g);
   await insertMember(g, { characterId: c.characterId, number: c.phoneNumber, role: ROLE.owner, joined: Date.now() });
   await post(g, null, `${c.phoneNumber} hat die Gruppe „${clean}“ erstellt.`);
-  for (const nr of [...new Set(numbers)].slice(0, MAX_MEMBERS - 1)) {
+  for (const nr of [...new Set(numbers)].slice(0, S_MAX_MEMBERS.get() - 1)) {
     if (nr === c.phoneNumber) continue;
     const error = await addMember(c, g.id, nr);
     if (error) log.info(`Gruppe ${g.id}: ${nr} nicht hinzugefügt (${error})`);
@@ -238,16 +243,16 @@ async function addMemberLocked(c: Character, groupId: number, number: number): P
   const me = g?.members.get(c.characterId);
   if (!g || !me) return 'Du bist nicht in dieser Gruppe.';
   if (me.role < ROLE.admin) return 'Nur Admins können Mitglieder hinzufügen.';
-  if (g.members.size >= MAX_MEMBERS) return `Die Gruppe ist voll (${MAX_MEMBERS}).`;
+  if (g.members.size >= S_MAX_MEMBERS.get()) return `Die Gruppe ist voll (${S_MAX_MEMBERS.get()}).`;
   const t = await resolveNumber(number);
   if (!t) return `Die Nummer ${number} ist nicht vergeben.`;
   // Audit 12.12.2026: nach dem await erneut prüfen (Gruppe/Recht/Größe können sich geändert haben)
   const meNow = groups.get(groupId) === g ? g.members.get(c.characterId) : undefined;
   if (!meNow) return 'Du bist nicht in dieser Gruppe.';
   if (meNow.role < ROLE.admin) return 'Nur Admins können Mitglieder hinzufügen.';
-  if (g.members.size >= MAX_MEMBERS) return `Die Gruppe ist voll (${MAX_MEMBERS}).`;
+  if (g.members.size >= S_MAX_MEMBERS.get()) return `Die Gruppe ist voll (${S_MAX_MEMBERS.get()}).`;
   if (g.members.has(t.characterId)) return 'Die Person ist schon in der Gruppe.';
-  if (groupsOf(t.characterId).length >= MAX_GROUPS) return `Die Person ist schon in ${MAX_GROUPS} Gruppen.`;
+  if (groupsOf(t.characterId).length >= S_MAX_GROUPS.get()) return `Die Person ist schon in ${S_MAX_GROUPS.get()} Gruppen.`;
   await insertMember(g, { characterId: t.characterId, number: t.number, role: ROLE.member, joined: Date.now() });
   await post(g, null, `${t.number} wurde von ${c.phoneNumber} hinzugefügt.`);
   changed(g);

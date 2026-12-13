@@ -34,6 +34,11 @@ import { requestPayment, type PaymentType } from './payment';
  *   Rate = (Kreditbetrag + Zinsen) / Laufzeit (kaufmännisch gerundet; die letzte Rate ist der Rest).
  * - Höchstkredit = Visum (Charakter-Level) × Einstellung „Höchstkredit je Visumstufe“. Je Charakter höchstens ein
  *   offener Kredit je Art (Fahrzeug/Haus) – zusätzlich per UNIQUE-Schlüssel in der DB erzwungen.
+ * - 13.12.2026 (Betreiberwunsch „nicht unendlich viele Kredite, nur ein aktiver“): je Charakter höchstens
+ *   `loans.maxActivePerCharacter` laufende Kredite INSGESAMT (Standard 1; offen oder in Pfändung/Hypothek). Geprüft
+ *   beim Angebot (checkFinance) und race-sicher in der Kauf-Transaktion (createLoan: Charakterzeile FOR UPDATE, dann
+ *   Zählung in der DB) – so können parallele Käufe (Autohaus + Haus) die Grenze nicht unterlaufen. Kein zusätzlicher
+ *   DB-Schlüssel: Die Grenze ist eine Einstellung; die bestehenden UNIQUE-Schlüssel je Art bleiben (daher höchstens 2).
  * - Payday (economy/payday.ts): Rate wird vom Bankkonto abgebucht, wenn gedeckt (Abrechnungszeile „Kreditrate …“);
  *   sonst Mahnung (Abrechnungszeile mit 0 $). Nach N ausgefallenen Raten IN FOLGE (Einstellung, Standard 3) folgt der
  *   Zahlungsausfall. Eine bezahlte Rate setzt den Zähler zurück. Ausgefallene Raten verlängern die Laufzeit.
@@ -64,7 +69,7 @@ import { requestPayment, type PaymentType } from './payment';
  *   Das verhindert den Verlust bei Spielern, die das Geld haben, aber die Frist vergessen.
  * - Verstaatlichung frühestens nach Fristende: Haus an den Staat wie beim bestehenden „Verkauf an den Staat“ (Mieter
  *   und Schlüssel entfernt, Hauslager bleibt am Haus). Auszahlung an den Besitzer: Staatswert (Einstellung, Standard
- *   50 % des Hauspreises wie broker.STATE_SHARE) abzüglich Restschuld (Fehlbetrag wird erlassen) plus angesparte
+ *   50 % des Hauspreises wie broker.stateSharePercent) abzüglich Restschuld (Fehlbetrag wird erlassen) plus angesparte
  *   Mieteinnahmen. Protokoll (loan_log), Admin-Log (log_admin, System), Benachrichtigung – offline beim nächsten Login.
  * - Admins: /hypotheken (Einsicht) und /hypothekverlaengern <Kredit-ID> <Tage> <Grund> (Recht, Grund, Admin-Log).
  */
@@ -95,6 +100,9 @@ export const S = {
   maxPerLevel: defineSetting({ key: 'loans.maxPerLevel', label: 'Höchstkredit je Visumstufe ($)', category: CATEGORY, type: 'int', default: 25_000, min: 0, max: 100_000_000, hint: 'Höchstkredit = Visum × Wert' }),
   maxMissed: defineSetting({ key: 'loans.maxMissed', label: 'Pfändung/Hypothek nach ausgefallenen Raten in Folge', category: CATEGORY, type: 'int', default: 3, min: 1, max: 50 }),
   forfeitPayoutPercent: defineSetting({ key: 'loans.forfeitPayoutPercent', label: 'Verstaatlichung: Staatswert in % des Hauspreises', category: CATEGORY, type: 'int', default: 50, min: 0, max: 100, hint: 'abzüglich Restschuld an den Besitzer' }),
+  // 13.12.2026: höchstens 2, weil die DB je Art (Fahrzeug/Haus) ohnehin nur einen offenen Kredit zulässt (V050)
+  maxActivePerCharacter: defineSetting({ key: 'loans.maxActivePerCharacter', label: 'Laufende Kredite je Charakter insgesamt (max.)', category: CATEGORY, type: 'int', default: 1, min: 1, max: 2, hint: 'offen oder in Pfändung/Hypothek; je Art (Fahrzeug/Haus) immer höchstens einer' }),
+  maxExtendDays: defineSetting({ key: 'loans.maxExtendDays', label: 'Admin-Verlängerung einer Hypothek je Vorgang (max. Tage)', category: CATEGORY, type: 'int', default: MAX_EXTEND_DAYS, min: 1, max: 365 }),
 };
 /** Hypothek: Frist bis zur Verstaatlichung (Einstellung in Tagen; Schnellmodus 20 Minuten) */
 const DAYS_S = { name: 'Tage', scale: 86_400 };
@@ -138,6 +146,8 @@ export function checkFinance(c: Character, kind: LoanKind, price: number, downPe
   if (!LOAN_TERMS.includes(term)) return { error: 'Ungültige Laufzeit.' };
   const min = S.minDownPercent.get();
   if (!Number.isInteger(downPercent) || downPercent < min || downPercent > MAX_DOWN_PERCENT) return { error: `Die Anzahlung muss zwischen ${min} % und ${MAX_DOWN_PERCENT} % liegen.` };
+  const limit = activeLimitError(c.characterId);
+  if (limit) return { error: limit };
   if (openLoanOf(c.characterId, kind)) return { error: `Du hast bereits einen offenen ${KIND_LABEL[kind]}.` };
   const q = quote(price, downPercent, term, S.interestPercent.get());
   if (q.principal <= 0) return { error: 'Für diesen Kauf ist kein Kredit nötig.' };
@@ -156,8 +166,26 @@ export function financeInfo(c: Character, kind: LoanKind): Record<string, unknow
     terms: [...LOAN_TERMS],
     maxLoan: maxLoanFor(c.level),
     hasOpenLoan: !!openLoanOf(c.characterId, kind),
+    // 13.12.2026: Grenze „laufende Kredite insgesamt“ – das Fenster zeigt den Hinweis und sperrt die Finanzierung
+    activeLoans: openLoansOf(c.characterId).map((l) => ({ kind: l.kind, label: l.label, remaining: l.remaining, status: l.status })),
+    maxActiveLoans: S.maxActivePerCharacter.get(),
+    limitReached: activeLimitError(c.characterId) !== null,
   };
 }
+
+/** Meldung, wenn der Charakter die Grenze laufender Kredite erreicht hat (Speicherstand), sonst null */
+export function activeLimitError(characterId: number): string | null {
+  const list = openLoansOf(characterId);
+  const max = S.maxActivePerCharacter.get();
+  if (list.length < max) return null;
+  const which = list.map((l) => `${KIND_LABEL[l.kind]} für ${l.label}`).join(', ');
+  return max === 1
+    ? `Du hast bereits einen laufenden Kredit (${which}). Es ist nur ein aktiver Kredit je Person erlaubt – tilge ihn zuerst (/kredit).`
+    : `Du hast bereits ${list.length} laufende Kredite (${which}). Erlaubt sind höchstens ${max} – tilge zuerst einen (/kredit).`;
+}
+
+/** Fehler „Kreditgrenze erreicht“ aus der Kauf-Transaktion (createLoan); die Meldung ist für den Spieler bestimmt */
+export class LoanLimitError extends Error {}
 
 /* ---------- Offene Kredite (Speicher, beim Start aus der DB) ---------- */
 export interface Loan {
@@ -278,6 +306,19 @@ const onlineChar = (characterId: number): Character | undefined =>
  * `characters`. Wirft bei Verstoß gegen die UNIQUE-Schlüssel (bereits offener Kredit) → Rollback, Erstattung.
  */
 export async function createLoan(tx: Queryable, c: Character, kind: LoanKind, assetId: number, label: string, q: LoanQuote, paidWith: PaymentType): Promise<Loan> {
+  // 13.12.2026: Grenze laufender Kredite race-sicher in derselben Transaktion prüfen. Die Charakterzeile wird
+  // gesperrt, damit parallele Finanzierungen desselben Charakters (Autohaus + Haus) nacheinander zählen.
+  await tx.query('SELECT `id` FROM `characters` WHERE `id` = ? FOR UPDATE', [c.characterId]);
+  const [cnt] = await tx.query("SELECT COUNT(*) AS `n` FROM `loans` WHERE `character_id` = ? AND `status` IN ('active', 'defaulted')", [c.characterId]);
+  const active = n(cnt?.n);
+  const max = S.maxActivePerCharacter.get();
+  if (active >= max) {
+    throw new LoanLimitError(
+      max === 1
+        ? 'Du hast bereits einen laufenden Kredit. Es ist nur ein aktiver Kredit je Person erlaubt – tilge ihn zuerst (/kredit).'
+        : `Du hast bereits ${active} laufende Kredite (erlaubt: ${max}) – tilge zuerst einen (/kredit).`,
+    );
+  }
   const res = await tx.execute(
     'INSERT INTO `loans` (`character_id`, `kind`, `asset_id`, `label`, `price`, `down_payment`, `principal`, `interest_percent`, `total_due`, `installment`, `remaining`, `term_paydays`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [c.characterId, kind, assetId, label.slice(0, 128), q.price, q.downPayment, q.principal, q.interestPercent, q.totalDue, q.installment, q.totalDue, q.term],
@@ -766,7 +807,8 @@ function showMortgagesAdmin(p: IvPlayer, characterId: number | null): void {
 export async function extendMortgage(p: IvPlayer, loanId: number, days: number, reason: string): Promise<void> {
   const l = open.get(loanId);
   if (!l || !inMortgage(l) || !l.forfeitAt) return notify(p, 'red', 'Hypothek', `Keine laufende Hypothek mit der Kredit-ID ${loanId}.`);
-  if (!Number.isInteger(days) || days < 1 || days > MAX_EXTEND_DAYS) return notify(p, 'red', 'Hypothek', `Verlängerung: 1–${MAX_EXTEND_DAYS} Tage.`);
+  const maxDays = S.maxExtendDays.get();
+  if (!Number.isInteger(days) || days < 1 || days > maxDays) return notify(p, 'red', 'Hypothek', `Verlängerung: 1–${maxDays} Tage.`);
   if (reason.trim().length < 3) return notify(p, 'red', 'Hypothek', 'Bitte einen Grund angeben.');
   const res = await withLoanLock(l.id, async () => {
     const before = l.forfeitAt!;
@@ -818,7 +860,11 @@ async function completeHousePurchase(c: Character, h: House, q: LoanQuote, type:
   if (h.sold) throw new Error('Haus bereits verkauft');
   if (c.ownHouse > 0) throw new Error('bereits ein Haus');
   const again = checkFinance(c, 'house', h.price, q.downPercent, q.term);
-  if ('error' in again || again.quote.downPayment !== q.downPayment || again.quote.totalDue !== q.totalDue) throw new Error('Konditionen haben sich geändert');
+  if ('error' in again) {
+    notify(c.player, 'red', 'Finanzierung', again.error);
+    throw new Error(`Finanzierung nicht mehr möglich: ${again.error}`);
+  }
+  if (again.quote.downPayment !== q.downPayment || again.quote.totalDue !== q.totalDue) throw new Error('Konditionen haben sich geändert');
   houseBuying.add(h.id);
   // im Speicher sofort belegen (gleichzeitiger Barkauf prüft h.sold), bei Fehler zurück
   h.sold = true;
@@ -833,6 +879,7 @@ async function completeHousePurchase(c: Character, h: House, q: LoanQuote, type:
     });
     open.set(loan.id, loan);
   } catch (e) {
+    if (e instanceof LoanLimitError) notify(c.player, 'red', 'Finanzierung', e.message);
     h.sold = false;
     h.ownerCharacterId = 0;
     if (c.ownHouse === h.id) c.ownHouse = 0;

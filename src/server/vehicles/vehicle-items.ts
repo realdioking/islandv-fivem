@@ -7,6 +7,8 @@ import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { registerItemUse } from '../inventory/use/registry';
 import { allVehicles, vehicleByEntity, type IvVehicle } from './vehicle';
 import { Fraction } from '../../shared/fractions';
+import { defineSetting } from '../core/server-settings';
+import { scaledSetting, SECONDS_MS } from '../core/tuning';
 
 /**
  * Fahrzeug-Items: Reparaturkasten 2 / Beamten-Reparaturkasten 366, Kanister 62 (ItemConsumable.cs:93/162/420),
@@ -27,8 +29,20 @@ import { Fraction } from '../../shared/fractions';
 const REPAIR_RANGE = 3;
 const FUEL_RANGE = 3;
 const SENDER_RANGE = 5;
-const JERRYCAN_LITERS = 4;
 const MECHANIC_JOB = 3;
+/* 13.12.2026 (Betreiberwunsch): Dauer und Menge der Fahrzeug-Items live über /settings (Kategorie „Fahrzeug-Items“) */
+const ITEM_CATEGORY = 'Fahrzeug-Items';
+const sec = (key: string, label: string, ms: number) => scaledSetting(`vehicleItems.${key}`, label, ITEM_CATEGORY, SECONDS_MS, ms, { min: 1, max: 600 });
+const T = {
+  repair: sec('repairSeconds', 'Reparaturkasten: Dauer Fahrzeug', 10_000),
+  repairHeli: sec('repairHeliSeconds', 'Reparaturkasten: Dauer Helikopter', 30_000),
+  jerrycan: sec('jerrycanSeconds', 'Kanister: Dauer', 10_000),
+  gps: sec('gpsSeconds', 'GPS-Modul einbauen: Dauer', 8_000),
+  alarm: sec('alarmSeconds', 'Alarmanlage einbauen: Dauer', 30_000),
+  tracker: sec('trackerSeconds', 'Peilsender anbringen: Dauer', 6_000),
+  detector: sec('detectorSeconds', 'Detektor: Suchdauer', 30_000),
+};
+const S_JERRYCAN_LITERS = defineSetting({ key: 'vehicleItems.jerrycanLiters', label: 'Kanister: Liter je Kanister', category: ITEM_CATEGORY, type: 'int', default: 4, min: 1, max: 200 });
 
 function nearest(p: IvPlayer, range: number): IvVehicle | undefined {
   let best: IvVehicle | undefined;
@@ -63,7 +77,7 @@ export function useRepairKit(p: IvPlayer, c: Character, itemId: 2 | 366): boolea
     return false;
   }
   if (!canStartUse(c)) return false;
-  const ms = v.vehicleType === 3 ? 30000 : 10000;
+  const ms = v.vehicleType === 3 ? T.repairHeli() : T.repair();
   startTimedUse(c, itemId, {
     dict: 'amb@code_human_train_driver@base',
     anim: 'base',
@@ -82,11 +96,12 @@ export function useRepairKit(p: IvPlayer, c: Character, itemId: 2 | 366): boolea
   return true;
 }
 
-/** Item 62: +4 Liter */
+/** Item 62: +4 Liter (Einstellung vehicleItems.jerrycanLiters) */
 export function useJerrycan(p: IvPlayer, c: Character): boolean {
   const v = nearest(p, FUEL_RANGE);
   if (!v) return false;
-  if (v.fuel + JERRYCAN_LITERS > v.maxFuel) {
+  const liters = S_JERRYCAN_LITERS.get();
+  if (v.fuel + liters > v.maxFuel) {
     notify(p, 'red', 'Inventar', 'Es passt nicht so viel ins Fahrzeug!');
     return false;
   }
@@ -95,16 +110,16 @@ export function useJerrycan(p: IvPlayer, c: Character): boolean {
     dict: 'amb@code_human_train_driver@base',
     anim: 'base',
     flag: 49,
-    ms: 10000,
+    ms: T.jerrycan(),
     freeze: true,
     done: () => {
       finish(p, c);
-      if (v.fuel + JERRYCAN_LITERS > v.maxFuel) {
+      if (v.fuel + liters > v.maxFuel) {
         notify(p, 'red', 'Inventar', 'Es passt nicht so viel ins Fahrzeug!');
         return;
       }
       if (!c.inv.consumeOne(62)) return;
-      v.fuel += JERRYCAN_LITERS;
+      v.fuel += liters;
       v.statsDirty = true;
     },
   });
@@ -144,7 +159,7 @@ export function useMechanicPart(p: IvPlayer, c: Character, itemId: 205 | 206): b
     dict: 'amb@code_human_train_driver@base',
     anim: 'base',
     flag: 49,
-    ms: gps ? 8000 : 30000,
+    ms: gps ? T.gps() : T.alarm(),
     freeze: true,
     done: async () => {
       finish(p, c, true);
@@ -174,7 +189,7 @@ export function useTracker(p: IvPlayer, c: Character): boolean {
     dict: 'amb@medic@standing@kneel@idle_a',
     anim: 'idle_a',
     flag: 49,
-    ms: 6000,
+    ms: T.tracker(),
     freeze: true,
     done: async () => {
       finish(p, c, true);
@@ -196,7 +211,7 @@ export function useDetector(p: IvPlayer, c: Character): boolean {
     dict: 'amb@medic@standing@kneel@base',
     anim: 'base',
     flag: 49,
-    ms: 30000,
+    ms: T.detector(),
     freeze: true,
     done: async () => {
       finish(p, c, true);

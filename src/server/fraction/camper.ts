@@ -11,6 +11,7 @@ import { onPressE } from '../keypress/press-e';
 import { CAMPER_TYPES, allVehicles, vehicleById, type IvVehicle } from '../vehicles/vehicle';
 import { distance3 as dist } from '../../shared/math';
 import { Fraction, isGang } from '../../shared/fractions';
+import { defineSetting } from '../core/server-settings';
 import { tune } from '../core/tuning';
 
 /**
@@ -39,12 +40,19 @@ const log = createLogger('camper');
 export const CAMPER_BUCKET_BASE = 500_000;
 export const CAMPER_IPL = 'TrevorsTrailerTidy';
 export const CAMPER_INSIDE: Vec3 = { x: 1972.9081, y: 3816.4622, z: 33.42874 };
+/** Standard; live über die Einstellung camper.maxWeight (13.12.2026) */
 export const CAMPER_MAX_WEIGHT = 80;
 export const CAMPER_ITEMS = new Set([60, 61, 128, 129, 228]);
 export const COOK_MS = tune('Camper: Kochtakt (ms)', 2 * 60 * 1150, 10_000);
 const ENTER_RANGE = 4;
 const EXIT_RANGE = 2;
-const SMELL_RANGE = 10;
+/* 13.12.2026: Spielmechanik live änderbar (/settings, Kategorie „Fraktionen“; Standard = bisher) */
+const S = {
+  maxWeight: defineSetting({ key: 'camper.maxWeight', label: 'Camper-Lager: Höchstgewicht (kg)', category: 'Fraktionen', type: 'int', default: CAMPER_MAX_WEIGHT, min: 10, max: 2000 }),
+  smellRange: defineSetting({ key: 'camper.smellRange', label: 'Camper: FIB/GTF riechen das Kochen im Umkreis (m)', category: 'Fraktionen', type: 'int', default: 10, min: 1, max: 500 }),
+  filterProtect: defineSetting({ key: 'camper.filterProtectPercent', label: 'Camper: Luftfilter verhindert den Geruch (%)', category: 'Fraktionen', type: 'int', default: 61, min: 0, max: 100 }),
+  filterUses: defineSetting({ key: 'camper.filterUses', label: 'Camper: Kochvorgänge je Luftfilter', category: 'Fraktionen', type: 'int', default: 60, min: 1, max: 10_000 }),
+};
 const PASTE = 60;
 const BAGGY = 61;
 const EQUIPMENT = 128;
@@ -125,8 +133,8 @@ export function cookOnce(v: IvVehicle, random: () => number = Math.random): bool
   if (filterBag) {
     const chance = Math.floor(random() * 100); // Next(0, 100)
     v.airCleanerAmount++;
-    if (chance <= 60) sendMsg = false;
-    if (v.airCleanerAmount === 60) {
+    if (chance < S.filterProtect.get()) sendMsg = false;
+    if (v.airCleanerAmount >= S.filterUses.get()) {
       v.airCleanerAmount = 0;
       filterBag.take(AIR_FILTER, 1);
     }
@@ -136,7 +144,7 @@ export function cookOnce(v: IvVehicle, random: () => number = Math.random): bool
     for (const o of characters.values()) {
       if (!o.loaded || !isConnected(o.player)) continue;
       if (!(o.fractionId === Fraction.FIB || (o.fractionId === Fraction.SAPD && o.gtf))) continue;
-      if (o.player.distanceTo(pos) <= SMELL_RANGE) notify(o.player, 'yellow', 'Vorsicht', 'Es riecht hier komisch!', 15);
+      if (o.player.distanceTo(pos) <= S.smellRange.get()) notify(o.player, 'yellow', 'Vorsicht', 'Es riecht hier komisch!', 15);
     }
   }
   if (Math.floor(random() * 1000) === 4) bag.take(GAS, 1);
@@ -157,7 +165,7 @@ export function registerCamper(): void {
     find(_p, c, found) {
       if (found.has('frac')) return null;
       const v = camperOf(c);
-      return v ? { items: v.camper!.list(), maxWeight: CAMPER_MAX_WEIGHT, type: v.id, bag: v.camper! } : null;
+      return v ? { items: v.camper!.list(), maxWeight: S.maxWeight.get(), type: v.id, bag: v.camper! } : null;
     },
   });
 
@@ -168,7 +176,7 @@ export function registerCamper(): void {
       if (!CAMPER_ITEMS.has(itemId)) return false;
       const v = camperOf(c);
       if (!v) return false;
-      if (v.camper!.weight() + weight > CAMPER_MAX_WEIGHT) {
+      if (v.camper!.weight() + weight > S.maxWeight.get()) {
         notify(p, 'red', 'Inventar', 'So viel platz hast du nicht mehr!');
         return false;
       }

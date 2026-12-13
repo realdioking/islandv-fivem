@@ -42,3 +42,18 @@ describe('Megafon (Betreiberwunsch 13.12.2026)', () => {
     for (const r of Object.values(V.RANGE)) expect(V.OUTPUT_DISTANCE).toBeGreaterThanOrEqual(r);
   });
 });
+
+describe('voice_radio → Funk-HUD (13.12.2026)', () => {
+  it('Mitglieder/Sendende fürs Sprachziel, Sprecher und Halte-/Ausblendzeit unverändert an die UI', () => {
+    const sp = [{ id: 4, name: 'SWAT_FALKE', talking: false, color: '#000000', special: true, leader: false, stay: false }];
+    const r = V.parseRadio(JSON.stringify({ members: [4, '7'], talking: [4], channel: 200, speakers: sp, hud: { hold: 800, fade: 300 } }));
+    expect(r.radio).toEqual({ members: [4, 7], talking: [4] });
+    expect(JSON.parse(r.hud)).toEqual({ speakers: sp, hud: { hold: 800, fade: 300 } });
+  });
+  it('kaputtes Paket: leerer Stand statt Fehler', () => {
+    const r = V.parseRadio('{kaputt');
+    expect(r.radio).toEqual({ members: [], talking: [] });
+    expect(JSON.parse(r.hud)).toEqual({ speakers: [], hud: {} });
+    expect(JSON.parse(V.parseRadio(JSON.stringify({ members: [1], hud: 5 })).hud)).toEqual({ speakers: [], hud: {} });
+  });
+});

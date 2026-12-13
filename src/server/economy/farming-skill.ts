@@ -5,6 +5,7 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import { every } from '../core/timers';
 import { itemDef } from '../inventory/catalog';
+import { defineSetting } from '../core/server-settings';
 
 /**
  * Phase 3 – Farming-Skill (Betreiberwunsch 12.12.2026).
@@ -25,6 +26,18 @@ export const SKILL_THRESHOLDS = [0, 1000, 2000] as const;
 /** Ertragsbonus je Stufe */
 export const SKILL_BONUS = [0, 0.1, 0.2] as const;
 const SAVE_MS = 30_000;
+/* 13.12.2026 Einstellungen (/settings, Kategorie „Farming“) – Standard = SKILL_THRESHOLDS / SKILL_BONUS */
+const S_LEVEL2 = defineSetting({ key: 'farming.skillLevel2Harvests', label: 'Farming-Skill: Stufe 2 ab Ernten', category: 'Farming', type: 'int', default: SKILL_THRESHOLDS[1], min: 1, max: 1_000_000 });
+const S_LEVEL3 = defineSetting({ key: 'farming.skillLevel3Harvests', label: 'Farming-Skill: Stufe 3 ab Ernten', category: 'Farming', type: 'int', default: SKILL_THRESHOLDS[2], min: 1, max: 1_000_000, hint: 'kleiner als Stufe 2 → wie Stufe 2' });
+const S_BONUS2 = defineSetting({ key: 'farming.skillLevel2BonusPercent', label: 'Farming-Skill: Ertragsbonus Stufe 2 (%)', category: 'Farming', type: 'int', default: Math.round(SKILL_BONUS[1] * 100), min: 0, max: 500 });
+const S_BONUS3 = defineSetting({ key: 'farming.skillLevel3BonusPercent', label: 'Farming-Skill: Ertragsbonus Stufe 3 (%)', category: 'Farming', type: 'int', default: Math.round(SKILL_BONUS[2] * 100), min: 0, max: 500 });
+/** aktuelle Stufengrenzen (live) */
+const thresholds = (): readonly number[] => {
+  const l2 = S_LEVEL2.get();
+  return [0, l2, Math.max(l2, S_LEVEL3.get())];
+};
+/** aktueller Ertragsbonus je Stufe (live) */
+const bonus = (): readonly number[] => [0, S_BONUS2.get() / 100, S_BONUS3.get() / 100];
 /** Farmen ohne Skill-System (Dreck) */
 export const SKILL_EXCLUDED_ITEMS: ReadonlySet<number> = new Set([104]);
 export const skillApplies = (job: number): boolean => !SKILL_EXCLUDED_ITEMS.has(job);
@@ -41,10 +54,11 @@ export const emptySkill = (): FarmSkill => ({ job: 0, count: 0, pendingJob: 0, p
 
 export function skillLevel(count: number): number {
   let level = 1;
-  for (let i = 0; i < SKILL_THRESHOLDS.length; i++) if (count >= SKILL_THRESHOLDS[i]!) level = i + 1;
+  const t = thresholds();
+  for (let i = 0; i < t.length; i++) if (count >= t[i]!) level = i + 1;
   return level;
 }
-const levelBase = (level: number) => SKILL_THRESHOLDS[level - 1]!;
+const levelBase = (level: number) => thresholds()[level - 1]!;
 
 /** Eine Ernte auf Feld `job` verbuchen (reine Regel, verändert `s`) */
 export function recordHarvest(s: FarmSkill, job: number): void {
@@ -67,13 +81,13 @@ export function recordHarvest(s: FarmSkill, job: number): void {
     s.pendingCount = 0;
   }
   s.pendingCount++;
-  if (s.pendingCount >= SKILL_THRESHOLDS[1]) Object.assign(s, { job, count: s.pendingCount, pendingJob: 0, pendingCount: 0 });
+  if (s.pendingCount >= thresholds()[1]!) Object.assign(s, { job, count: s.pendingCount, pendingJob: 0, pendingCount: 0 });
 }
 
 /** Ertrag mit Skill-Bonus (nur auf der eigenen Farm); Bruchteile per Zufall, damit der Bonus im Mittel genau stimmt */
 export function withSkillBonus(s: FarmSkill, job: number, amount: number, random: () => number = Math.random): number {
   if (s.job !== job || !skillApplies(job)) return amount;
-  const extra = amount * SKILL_BONUS[skillLevel(s.count) - 1]!;
+  const extra = amount * bonus()[skillLevel(s.count) - 1]!;
   if (extra === 0) return amount;
   return amount + Math.floor(extra) + (random() < extra - Math.floor(extra) ? 1 : 0);
 }
@@ -96,7 +110,7 @@ export function countHarvest(c: Character, job: number): void {
   dirty.add(c.characterId);
   const level = skillLevel(s.count);
   if (s.job !== before.job && before.job !== 0) notify(c.player, 'yellow', 'Farming-Skill', `Dein neuer Skill: ${jobName(s.job)} (Stufe ${level}). Der alte Skill ist weg.`);
-  else if (level > before.level) notify(c.player, 'green', 'Farming-Skill', `${jobName(s.job)}: Stufe ${level} erreicht (+${Math.round(SKILL_BONUS[level - 1]! * 100)} % Ertrag)!`);
+  else if (level > before.level) notify(c.player, 'green', 'Farming-Skill', `${jobName(s.job)}: Stufe ${level} erreicht (+${Math.round(bonus()[level - 1]! * 100)} % Ertrag)!`);
 }
 
 export const jobName = (job: number): string => itemDef(job)?.name ?? `Farm ${job}`;
@@ -106,9 +120,9 @@ const fmt = (n: number) => n.toLocaleString('de-DE');
 export function skillText(s: FarmSkill): string {
   if (s.job === 0) return 'Kein Skill';
   const level = skillLevel(s.count);
-  const nextAt = SKILL_THRESHOLDS[level];
+  const nextAt = thresholds()[level];
   let t = `${jobName(s.job)} – Stufe ${level} (${fmt(s.count)}${nextAt !== undefined ? ` / ${fmt(nextAt)}` : ''} Ernten)`;
-  if (s.pendingJob) t += ` · ${jobName(s.pendingJob)}: ${fmt(s.pendingCount)} / ${fmt(SKILL_THRESHOLDS[1])}`;
+  if (s.pendingJob) t += ` · ${jobName(s.pendingJob)}: ${fmt(s.pendingCount)} / ${fmt(thresholds()[1]!)}`;
   return t;
 }
 

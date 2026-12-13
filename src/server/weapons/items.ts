@@ -8,9 +8,11 @@ import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { parseIntValue } from '../inventory/use/food';
 import { registerItemType } from '../inventory/use/registry';
 import { WEAPON_NAMES } from './hashes';
+import { defineSetting } from '../core/server-settings';
 
 /** Waffen (Typ 3, ItemWeapon.cs) und Munition (Typ 4, ItemAmmunation.cs). */
-const MIN_LEVEL = 3;
+/** 13.12.2026 (Betreiberwunsch): Mindest-Visum zum Ausrüsten von Waffen live über /settings */
+const MIN_LEVEL = defineSetting({ key: 'weapons.minLevel', label: 'Waffen ausrüsten ab Visum', category: 'Waffen & Beweise', type: 'int', default: 3, min: 0, max: 100 });
 const KNOWN = new Set<string>(WEAPON_NAMES);
 
 /** Enum.Parse(WeaponHash, value_one); ungültig → null (Bestand: Ausnahme in der Konsole) */
@@ -38,7 +40,7 @@ export function useWeaponItem(c: Character, item: ItemDef): void {
   const has = c.weapons.has(weapon);
   if (item.value_two === '1') {
     // Wurfwaffen (Molotov, Schneeball): Menge = value_three, bei vorhandener Waffe dazu
-    if (c.level < MIN_LEVEL) return;
+    if (c.level < MIN_LEVEL.get()) return;
     logItemUse(c.characterId, item.itemID);
     c.itemUse = true;
     const ms = has ? 6 : 10_000; // Bestand: Animation 6 ms bzw. 10 s, Abschluss immer nach 5 s
@@ -64,7 +66,7 @@ export function useWeaponItem(c: Character, item: ItemDef): void {
     notify(p, 'red', 'Inventar', 'Du hast die Waffe bereits ausgerüstet!');
     return;
   }
-  if (c.level < MIN_LEVEL) return;
+  if (c.level < MIN_LEVEL.get()) return;
   logItemUse(c.characterId, item.itemID);
   if (!alive(c)) return;
   if (!c.inv.consumeOne(item.itemID)) return;

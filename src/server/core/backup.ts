@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
 import { loadConfig } from './config';
 import { createLogger } from './logger';
+import { defineSetting } from './server-settings';
 import { every } from './timers';
 
 /**
@@ -197,6 +198,9 @@ export async function runBackup(now = new Date(), label = ''): Promise<string | 
  * Manuelle Backups (Name endet auf „_manuell.sql“) und fremde Dateien werden nie angefasst. */
 export const KEEP_ALL_DAYS = 14;
 export const KEEP_WEEKLY_DAYS = 90;
+/** 13.12.2026: Aufbewahrung live über /settings (Standard = Betreiberfestlegung 12.12.2026) */
+const S_KEEP_ALL = defineSetting({ key: 'backup.keepAllDays', label: 'Sicherungen: alle behalten (Tage)', category: 'Server', type: 'int', default: KEEP_ALL_DAYS, min: 3, max: 365 });
+const S_KEEP_WEEKLY = defineSetting({ key: 'backup.keepWeeklyDays', label: 'Sicherungen: je Woche eine behalten bis (Tage)', category: 'Server', type: 'int', default: KEEP_WEEKLY_DAYS, min: 7, max: 3650, hint: 'mindestens so lang wie „alle behalten“; ältere werden gelöscht' });
 const BACKUP_FILE = /^backup_(.+)_(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})\.sql(?:\.gz)?$/;
 /** wie BACKUP_FILE, aber auch mit Zusatz (vor-migration, manuell …) – für „wann war die letzte Sicherung“ */
 const ANY_BACKUP_FILE = /^backup_(.+)_(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})(?:_[a-z0-9-]{1,32})?\.sql(?:\.gz)?$/;
@@ -234,10 +238,12 @@ export function backupsToDelete(names: readonly string[], database: string, now:
   }
   const del: string[] = [];
   const weekly = new Map<string, { name: string; at: Date }>();
+  const keepAll = S_KEEP_ALL.get();
+  const keepWeekly = Math.max(keepAll, S_KEEP_WEEKLY.get());
   for (const b of parsed) {
     const age = (now.getTime() - b.at.getTime()) / DAY_MS;
-    if (age <= KEEP_ALL_DAYS) continue;
-    if (age > KEEP_WEEKLY_DAYS) {
+    if (age <= keepAll) continue;
+    if (age > keepWeekly) {
       del.push(b.name);
       continue;
     }

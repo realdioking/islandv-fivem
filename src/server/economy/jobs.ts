@@ -14,6 +14,7 @@ import { isRouteJob, registerRouteJobs, resetRouteJobState, routeCheckPoint, rou
 import { clearTaxiDuty, TAXI_JOB } from '../world/taxi';
 import { distance3 as dist } from '../../shared/math';
 import { roundMoney } from '../../shared/math';
+import { defineSetting } from '../core/server-settings';
 
 /**
  * ECO-06 Nebenjobs (Load/LoadJobs.cs, Handler/Jobs/JobsHandler.cs, RemoteEvent/Jobs/JobEvent.cs,
@@ -59,6 +60,9 @@ export { JOB_VEHICLE_ID, jobVehicleOf };
 const MENU_RANGE = 2.4;
 const START_RANGE = 6;
 const POINT_RANGE = 4;
+/* 13.12.2026 Einstellungen (/settings, Kategorie „Nebenjobs“): Müllfund je abgearbeiteter Stelle, Treffer je 99 Würfe */
+const S_TRASH_SMALL = defineSetting({ key: 'jobs.garbage.findChance120', label: 'Müllmann: Fund Item 120 (Treffer je 99 Stellen)', category: 'Nebenjobs', type: 'int', default: 5, min: 0, max: 99 });
+const S_TRASH_BIG = defineSetting({ key: 'jobs.garbage.findChance119', label: 'Müllmann: Fund Item 119 (Treffer je 99 Stellen)', category: 'Nebenjobs', type: 'int', default: 2, min: 0, max: 99, hint: 'hat Vorrang vor Item 120; beide zusammen höchstens 99' });
 const VEHICLES: Record<number, JobVehicleDef> = {
   1: {
     model: 'caddy',
@@ -228,11 +232,13 @@ export function checkPoint(p: IvPlayer, c: Character, random: () => number = Mat
     // Audit 12.12.2026: Müllfund erst bei abgeschlossener Stelle würfeln (Abbrechen + Neustarten würfelte sonst beliebig oft)
     if (c.jobId === 2 && job.needVeh) {
       const num = 1 + Math.floor(random() * 99); // Next(1, 100)
-      if (num >= 93 && num <= 97) {
+      const big = Math.min(99, S_TRASH_BIG.get());
+      const small = Math.min(99 - big, S_TRASH_SMALL.get());
+      if (num > 99 - big - small && num <= 99 - big) {
         notify(p, 'green', 'Arbeit', 'Du hast etwas Geld im Müll gefunden!');
         c.inv.addItem(120, 1);
       }
-      if (num >= 98) {
+      if (num > 99 - big) {
         notify(p, 'green', 'Arbeit', 'Du hast etwas Geld im Müll gefunden!');
         c.inv.addItem(119, 1);
       }

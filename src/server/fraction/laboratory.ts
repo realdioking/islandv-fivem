@@ -17,6 +17,7 @@ import { onPressE } from '../keypress/press-e';
 import { onPressL, PressLOrder } from '../keypress/press-l';
 import { distance3 as dist } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
+import { defineSetting } from '../core/server-settings';
 import { HOURS_MS, MINUTES_MS, tune, tunedSetting } from '../core/tuning';
 
 /**
@@ -48,6 +49,7 @@ import { HOURS_MS, MINUTES_MS, tune, tunedSetting } from '../core/tuning';
 const log = createLogger('laboratory');
 
 export const LAB_BUCKET_BASE = 700_000;
+/** Standard; live über labMaxWeight() (13.12.2026, Einstellung laboratory.maxWeight) */
 export const LAB_MAX_WEIGHT = 400;
 export const LAB_TICK_MS = tune('Labor: Verarbeitungstakt (ms)', 2 * 60 * 1150, 10_000);
 export const BREAK_MS = tunedSetting('laboratory.breakTime', 'Labor: Aufbrechen (ms)', 'Fraktionen', MINUTES_MS, 10 * 60 * 1000, 30_000, { min: 1, max: 60 });
@@ -60,8 +62,15 @@ const TORCH_RANGE = 2;
 /** 12.12.2026 (OPEN-D4): Anteil je Aufbruch – ein zufälliger ganzer Prozentsatz in diesem Bereich (einschließlich) */
 export const LOOT_MIN_PERCENT = 5;
 export const LOOT_MAX_PERCENT = 15;
+/** 13.12.2026: Beuteanteil und Lagergröße live änderbar (Standard wie oben) */
+const S = {
+  lootMin: defineSetting({ key: 'laboratory.lootMinPercent', label: 'Labor-Aufbruch: Beute je Bestand mindestens (%)', category: 'Fraktionen', type: 'int', default: LOOT_MIN_PERCENT, min: 0, max: 100 }),
+  lootMax: defineSetting({ key: 'laboratory.lootMaxPercent', label: 'Labor-Aufbruch: Beute je Bestand höchstens (%)', category: 'Fraktionen', hint: 'unter dem Mindestwert gilt der Mindestwert', type: 'int', default: LOOT_MAX_PERCENT, min: 0, max: 100 }),
+  maxWeight: defineSetting({ key: 'laboratory.maxWeight', label: 'Labor-Lager je Charakter: Höchstgewicht (kg)', category: 'Fraktionen', type: 'int', default: LAB_MAX_WEIGHT, min: 10, max: 10_000 }),
+};
+export const labMaxWeight = (): number => S.maxWeight.get();
 /** 12.12.2026 (OPEN-D4): so lange hat die Angreifer-Fraktion Zugriff auf das Loot, danach wird es entfernt */
-export const LOOT_ACCESS_MS = tune('Labor: Loot-Zugriff nach Aufbruch (ms)', 30 * 60_000, 3 * 60_000);
+export const LOOT_ACCESS_MS = tunedSetting('laboratory.lootAccess', 'Labor: Loot-Zugriff nach Aufbruch (ms)', 'Fraktionen', MINUTES_MS, 30 * 60_000, 3 * 60_000, { min: 1, max: 1440 });
 
 export interface Lab {
   id: number;
@@ -133,7 +142,7 @@ function setLocked(lab: Lab, locked: boolean): void {
 
 /** Ein Produktionsschritt für einen Charakter (startLaboratoryProcess) */
 export function produce(lab: Lab, bag: PersistentBag): boolean {
-  if (bag.weight() > LAB_MAX_WEIGHT) return false;
+  if (bag.weight() > labMaxWeight()) return false;
   if (!lab.inputs.every((i) => bag.amount(i.itemId) >= i.amount)) return false;
   for (const i of lab.inputs) bag.take(i.itemId, i.amount);
   bag.add(lab.outputItem, lab.outputAmount);
@@ -271,8 +280,10 @@ export function torchAtLab(p: IvPlayer, c: Character, now = new Date()): boolean
 
 /** 12.12.2026: Beuteanteil je Aufbruch (ganzzahlig LOOT_MIN_PERCENT–LOOT_MAX_PERCENT %, als Bruch) */
 export function lootFraction(rng: () => number = Math.random): number {
-  const span = LOOT_MAX_PERCENT - LOOT_MIN_PERCENT + 1;
-  const pct = LOOT_MIN_PERCENT + Math.min(span - 1, Math.floor(rng() * span));
+  const min = S.lootMin.get();
+  const max = Math.max(min, S.lootMax.get());
+  const span = max - min + 1;
+  const pct = min + Math.min(span - 1, Math.floor(rng() * span));
   return pct / 100;
 }
 
@@ -306,11 +317,12 @@ export async function breakOpen(lab: Lab, attackerFraction: number, rng: () => n
     }
   }
   lootPool.set(lab.id, pool);
-  const until = Date.now() + LOOT_ACCESS_MS;
+  const access = LOOT_ACCESS_MS();
+  const until = Date.now() + access;
   lootExpires.set(lab.id, until);
   lootTimers.set(lab.id, setTimeout(() => {
     if (lootExpires.get(lab.id) === until) clearLoot(lab.id);
-  }, LOOT_ACCESS_MS));
+  }, access));
   // Offline-Mitglieder: Lager ohne geladene Bag (geladene/ladende Lager sind oben bzw. werden übersprungen)
   const run = takeFromOfflineBags(lab, share, addLoot, raidedOnline);
   offlineRaids.add(run);
@@ -392,7 +404,7 @@ export function registerLaboratories(): void {
       const lab = ownLabAtInventory(p, c);
       const bag = labBags.get(c.characterId);
       if (!lab || !bag) return null;
-      return { items: bag.list(), maxWeight: LAB_MAX_WEIGHT, type: lab.id, workingName: 'Labor', bag };
+      return { items: bag.list(), maxWeight: labMaxWeight(), type: lab.id, workingName: 'Labor', bag };
     },
   });
 
@@ -408,7 +420,7 @@ export function registerLaboratories(): void {
         return false;
       }
       const w = (itemDef(itemId)?.weight ?? 0) * amount;
-      if (bag.weight() + w > LAB_MAX_WEIGHT) {
+      if (bag.weight() + w > labMaxWeight()) {
         notify(p, 'red', 'Labor', 'Das Labor ist voll!');
         return false;
       }

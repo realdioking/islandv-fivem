@@ -1,3 +1,4 @@
+import { defineSetting } from '../core/server-settings';
 import { every } from '../core/timers';
 import { playAnimation } from './animation';
 import { savedWalkingStyle } from './animation-menu';
@@ -10,6 +11,8 @@ import { characters, type Character } from './character';
  * Abweichung: danach gilt wieder der gespeicherte Laufstil statt „none“ (Betreiberwunsch, V013).
  */
 export const SOBER_INTERVAL_MS = 4 * 60 * 1000;
+/** 13.12.2026: Abbau je Durchlauf live über /settings (Standard 0,1 wie Bestand) */
+const S_SOBER_STEP = defineSetting({ key: 'drunk.soberStep', label: 'Ausnüchtern: Pegelabbau alle 4 Minuten (Promille)', category: 'Charakter', type: 'number', default: 0.1, min: 0.01, max: 5 });
 
 export function soberUp(c: Character): void {
   if (!(c.drunkLevel > 0)) return;
@@ -20,11 +23,12 @@ export function soberUp(c: Character): void {
     p.triggerEvent('progress_visible', true);
     p.triggerEvent('progress_value', 30);
   }
-  if (c.drunkLevel - 0.1 > 0.6) {
-    c.drunkLevel -= 0.1;
+  const step = S_SOBER_STEP.get();
+  if (c.drunkLevel - step > 0.6) {
+    c.drunkLevel -= step;
     return;
   }
-  c.drunkLevel = c.drunkLevel - 0.1 > 0 ? c.drunkLevel - 0.1 : 0;
+  c.drunkLevel = c.drunkLevel - step > 0 ? c.drunkLevel - step : 0;
   if (p.serverShared('drunk') === true) endDrunk(c);
 }
 

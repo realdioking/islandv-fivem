@@ -1,4 +1,4 @@
-import { addHeatFor, bribe, BRIBE_COST, BRIBE_HEAT, HEAT, HEAT_BONUS_ITEMS, heatOf, heatPriceFactor, heatPriceFactorFor, resetHeat, subjectOf } from './heat';
+import { addHeatFor, bribe, bribeCost, bribeHeat, HEAT, HEAT_BONUS_ITEMS, heatOf, heatPriceFactor, heatPriceFactorFor, resetHeat, subjectOf } from './heat';
 import { closeDealer, closedUntil, isClosed } from './dealer-closure';
 import { arg } from '../../shared/validation';
 import { toDbDateTime, parseDbDate } from '../../shared/datetime';
@@ -7,6 +7,8 @@ import { command } from '../chat/registry';
 import { db, type Queryable } from '../core/db';
 import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
+import { defineSetting } from '../core/server-settings';
+import { scaledSetting, SECONDS_MS } from '../core/tuning';
 import { notify } from '../core/notify';
 import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { createWorldPed } from '../core/world-entities';
@@ -40,8 +42,21 @@ import { Fraction } from '../../shared/fractions';
  */
 const log = createLogger('drug-dealer');
 const RANGE = 1.5;
-const SELL_MS_PER_ITEM = 2000;
-const HINT_MS = 30_000;
+
+/* ---------- Einstellungen (/settings, Kategorie „Dealer“; 13.12.2026 live änderbar, Standard = bisher) ---------- */
+const CATEGORY = 'Dealer';
+const pct = (key: string, label: string, def: number, hint?: string) => defineSetting({ key: `drugDealer.${key}`, label, category: CATEGORY, type: 'int', default: def, min: 0, max: 100, ...(hint ? { hint } : {}) });
+const S = {
+  payoutPercent: pct('payoutPercent', 'Drogen-/Waffenverkauf: Anteil an den Verkäufer (%)', 94),
+  ownerPercent: pct('ownerPercent', 'Drogen-/Waffenverkauf: Schutzgeld an die Besitzer-Gang (%)', 5),
+  ownFractionPercent: pct('ownFractionPercent', 'Drogen-/Waffenverkauf: Anteil an die eigene Fraktion (%)', 1),
+  directOwnerPercent: pct('directOwnerPercent', 'Sonstige Händlerwaren: Anteil an die Besitzer-Gang (%)', 10, 'Verkäufer erhält 100 %'),
+  offPrimePercent: pct('offPrimePercent', 'Händlerpreis außerhalb der Primetime (%)', 80),
+  primeFromHour: defineSetting({ key: 'drugDealer.primeFromHour', label: 'Primetime ab Stunde (voller Preis)', category: CATEGORY, hint: 'Serverzeit; davor gilt der Preis außerhalb der Primetime', type: 'int', default: 16, min: 0, max: 23 }),
+  hintChance: pct('hintChancePercent', 'FIB-Hinweis je Verkauf: Wahrscheinlichkeit (%)', 5, '0 = aus'),
+};
+const sellMsPerItem = scaledSetting('drugDealer.sellSecondsPerItem', 'Verkaufsdauer je Stück', CATEGORY, SECONDS_MS, 2000, { min: 0, max: 60 });
+const hintMs = scaledSetting('drugDealer.hintSeconds', 'FIB-Hinweis (/findhint) gültig', CATEGORY, SECONDS_MS, 30_000, { min: 5, max: 3600 });
 const PAPER_PLACE: Vec3 = { x: -2166.575, y: 5198.212, z: 16.88039 };
 
 export interface DealerItem {
@@ -66,9 +81,9 @@ export const allDealers = (): IterableIterator<Dealer> => dealers.values();
 export const dealerById = (id: number) => dealers.get(id);
 export const dealerCountOf = (fractionId: number) => [...dealers.values()].filter((d) => d.owningFractionId === fractionId).length;
 
-/** DealerItemHandler.GetCurrentDealerItemPrice: 00:00–15:59 nur 80 % */
+/** DealerItemHandler.GetCurrentDealerItemPrice: 00:00–15:59 nur 80 % (13.12.2026: Stunde und Prozent als Einstellung) */
 export function currentPrice(item: DealerItem, now = new Date()): number {
-  const factor = now.getHours() < 16 ? 0.8 : 1.0;
+  const factor = now.getHours() < S.primeFromHour.get() ? S.offPrimePercent.get() / 100 : 1.0;
   return round2(item.basePrice * factor);
 }
 
@@ -178,7 +193,7 @@ function pressEDealer(p: IvPlayer, c: Character): boolean {
     else if (canUseDealer(c, d)) {
       const menu = dealerMenu(d, c);
       // Phase 3: Informant bestechen (Heat senken)
-      menu.options.push({ id: 99, title: 'Informant bestechen', description: `$ ${BRIBE_COST}: Die Polizei verliert die Spur (Heat −${BRIBE_HEAT})`, function: 'nativeUI_bribeInformant' });
+      menu.options.push({ id: 99, title: 'Informant bestechen', description: `$ ${bribeCost()}: Die Polizei verliert die Spur (Heat −${bribeHeat()})`, function: 'nativeUI_bribeInformant' });
       p.triggerEvent('window_show', 'NativeUI', JSON.stringify(menu));
       p.triggerEvent('chat_disable');
     }
@@ -230,8 +245,9 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
   p.triggerEvent('player_freeze', true);
   p.triggerEvent('player_itemUse', true);
   p.triggerEvent('progress_visible', true);
-  p.triggerEvent('progress_value', amount * 2);
-  const end = Date.now() + amount * SELL_MS_PER_ITEM;
+  const perItem = sellMsPerItem();
+  p.triggerEvent('progress_value', (amount * perItem) / 1000);
+  const end = Date.now() + amount * perItem;
   await new Promise<void>((resolve) => {
     const iv = setInterval(() => {
       if (c.task !== task || !isConnected(p) || Date.now() >= end) {
@@ -269,11 +285,12 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
     if (o.ownFractionShare && o.hint) notify(p, 'green', 'Verkäufer', `Du hast $ ${String(roundMoney(share))} Schutzgeld abdrücken müssen!`); // Waffenankauf ohne Hinweis
   }
   const own = o.ownFractionShare && c.fractionId !== 0 ? fractionById(c.fractionId) : undefined;
-  if (own) await fractionTransaction(own, 'Dealereinnahmen', price * 0.01).catch((e) => log.error('Fraktionsanteil nicht gebucht', e));
-  if (o.hint && Math.random() < 0.05) {
-    hints.set(d.id, Date.now() + HINT_MS);
+  if (own) await fractionTransaction(own, 'Dealereinnahmen', (price * S.ownFractionPercent.get()) / 100).catch((e) => log.error('Fraktionsanteil nicht gebucht', e));
+  if (o.hint && Math.random() < S.hintChance.get() / 100) {
+    const hintFor = hintMs();
+    hints.set(d.id, Date.now() + hintFor);
     for (const t of characters.values()) {
-      if (t.fractionId === Fraction.FIB && t.duty && isConnected(t.player)) notify(t.player, 'red', 'FIB', `Ein anonymer Tipp deutet auf ${o.hint} hin. Nutze /findhint (30s)!`);
+      if (t.fractionId === Fraction.FIB && t.duty && isConnected(t.player)) notify(t.player, 'red', 'FIB', `Ein anonymer Tipp deutet auf ${o.hint} hin. Nutze /findhint (${Math.round(hintFor / 1000)}s)!`);
     }
   }
 }
@@ -285,8 +302,8 @@ export async function processItemSale(c: Character, itemId: number, hint: string
   if (!d) return;
   await runSale(c, d, itemId, {
     title: 'Händler',
-    payoutShare: 0.94,
-    ownerShare: 0.05,
+    payoutShare: S.payoutPercent.get() / 100,
+    ownerShare: S.ownerPercent.get() / 100,
     ownFractionShare: true,
     hint,
     doneText: (n, money) => `Du hast ${n}x${itemName(itemId)} für $ ${String(roundMoney(money))} verkauft!`,
@@ -368,8 +385,8 @@ export async function processWeaponSale(c: Character, itemId: number): Promise<v
   }
   await runSale(c, d, itemId, {
     title: 'Händler',
-    payoutShare: 0.94,
-    ownerShare: 0.05,
+    payoutShare: S.payoutPercent.get() / 100,
+    ownerShare: S.ownerPercent.get() / 100,
     ownFractionShare: true,
     doneText: (_n, money) => `Du hast ${String(money)} bekommen!`,
   });
@@ -411,7 +428,7 @@ export function registerDrugDealers(): void {
     await runSale(c, d, itemId, {
       title: 'Dealer',
       payoutShare: 1,
-      ownerShare: 0.1,
+      ownerShare: S.directOwnerPercent.get() / 100,
       ownFractionShare: false,
       doneText: (_n, money) => `Du hast $${money.toFixed(2)} bekommen!`,
     });

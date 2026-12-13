@@ -48,14 +48,21 @@ const FRAC_ACRONYM: Record<number, string> = { 1: 'SAMD', 2: 'SAPD', 3: 'FIB', 4
 const SPECIAL_FALLBACK: Record<number, string> = { 2: 'SWAT Officer', 3: 'HRT Agent', 6: 'Secret Service Beamter', 7: 'Special Forces Soldat' };
 const DUTY_FALLBACK: Record<number, string> = { 1: 'SAMD Beamter', 2: 'SAPD Officer', 3: 'FIB Agent', 4: 'DMV Beamter', 6: 'GOV Beamter', 7: 'Army Soldat' };
 
+/**
+ * Anzeigename im Special-Duty (Teil von GetCharacterDisplayName): Codename der Einheit (SWAT/HRT/Secret Service/SF),
+ * ohne vergebenen Codename die Einheitsbezeichnung; undefined nur bei Fraktionen ohne Sondereinheit.
+ * Auch vom Funk-HUD genutzt (voice/index.ts, 13.12.2026), damit der Klarname dort nie an Clients geht.
+ */
+export function specialDutyName(c: Pick<Character, 'fractionId' | 'swatcn' | 'hrtcn' | 'secrservcn' | 'sfcn'>): string | undefined {
+  const codename = ({ 2: c.swatcn, 3: c.hrtcn, 6: c.secrservcn, 7: c.sfcn } as Record<number, string>)[c.fractionId];
+  return codename ? codename : SPECIAL_FALLBACK[c.fractionId];
+}
+
 /** GetCharacterDisplayName: im Dienst Dienstnummer bzw. Codename statt Klarname */
 export function displayName(c: Character): string {
   const fallback = `${c.firstname} ${c.lastname}`;
   if (!c.duty) return fallback;
-  if (c.specialduty) {
-    const codename = ({ 2: c.swatcn, 3: c.hrtcn, 6: c.secrservcn, 7: c.sfcn } as Record<number, string>)[c.fractionId];
-    return (codename ? codename : SPECIAL_FALLBACK[c.fractionId]) ?? fallback;
-  }
+  if (c.specialduty) return specialDutyName(c) ?? fallback;
   const acr = FRAC_ACRONYM[c.fractionId];
   if (acr && c.dienstnummer) return `${acr} DN ${c.dienstnummer}`;
   return DUTY_FALLBACK[c.fractionId] ?? fallback;

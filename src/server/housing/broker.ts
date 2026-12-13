@@ -10,8 +10,9 @@ import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
 import { despawnAndForget, vehicleByEntity, vehicleById } from '../vehicles/vehicle';
 import { allHouses, houseById, resetHouseOccupancy, type House } from './houses';
-import { allStorages, countStorages, removeKeys, STORAGE_LIMIT, storageById } from './storage';
+import { allStorages, countStorages, removeKeys, storageById, storageLimit } from './storage';
 import { roundMoney } from '../../shared/math';
+import { defineSetting } from '../core/server-settings';
 import { hasOpenLoan, LOAN_LOCK_TEXT } from '../economy/loans';
 
 /**
@@ -41,10 +42,21 @@ const OWNER_RANGE = 3;
 const HOUSE_RANGE = 3;
 const STORAGE_RANGE = 2;
 const OFFER_TTL = 10 * 60_000;
-export const SELLER_SHARE = 0.8;
-export const BROKER_SHARE = 0.05;
-export const STATE_SHARE = 0.5;
-export const EXPORT_SHARE = 0.5;
+/**
+ * 13.12.2026 (Betreiberwunsch „alles Sinnvolle live in /settings“): Anteile und Mindestpreis als Einstellungen,
+ * Standard = bisherige feste Werte (Verkäufer 80 %, Makler 5 %, Staat 50 %, Export 50 %, Mindestpreis 50 %).
+ */
+const CATEGORY = 'Immobilien';
+const pct = (key: string, label: string, def: number, hint?: string) =>
+  defineSetting({ key: `broker.${key}`, label, category: CATEGORY, type: 'int', default: def, min: 0, max: 100, ...(hint ? { hint } : {}) });
+export const BROKER_SETTINGS = {
+  sellerShare: pct('sellerSharePercent', 'Makler: Anteil des Verkäufers am Kaufpreis (%)', 80, 'Rest des Kaufpreises verbleibt beim Staat'),
+  brokerShare: pct('brokerSharePercent', 'Makler: Provision des Maklers vom Kaufpreis (%)', 5),
+  stateShare: pct('stateSharePercent', 'Makler: Hausverkauf an den Staat (% des Hauspreises)', 50),
+  exportShare: pct('exportSharePercent', 'Export-Händler: Ankauf eigener Fahrzeuge (% des Neupreises)', 50),
+  minPrice: pct('minPricePercent', 'Makler: Mindestpreis (% des Neupreises)', 50),
+};
+const share = (s: { get(): number }) => s.get() / 100;
 export const EXPORT_NAME = 'Export Händler';
 export const EXPORT_POINTS: readonly { pos: Vec3; range: number }[] = [
   { pos: { x: -132.74773, y: -2384.0002, z: 6.0000024 }, range: 5 },
@@ -144,7 +156,7 @@ export function brokerRequest(p: IvPlayer, c: Character, isStorage: boolean, isH
   const base = basePrice(kind, id);
   if (base === undefined || ownerOf(kind, id) !== d.sellerId) return;
   if (loanLocked(kind, id)) return notify(p, 'red', 'Verkauf', LOAN_LOCK_TEXT);
-  if (base / 2 > price) return notify(p, 'red', 'Verkauf', 'Der Betrag ist nicht gültig! Der Mindestbetrag muss eingehalten werden!');
+  if ((base * BROKER_SETTINGS.minPrice.get()) / 100 > price) return notify(p, 'red', 'Verkauf', 'Der Betrag ist nicht gültig! Der Mindestbetrag muss eingehalten werden!');
   const buyer = byName(name);
   const seller = byCharId(d.sellerId);
   if (!buyer || !seller) return notify(p, 'red', 'Verkauf', 'Die Person ist nicht in der Stadt!');
@@ -193,7 +205,7 @@ export async function acceptSecond(p: IvPlayer, c: Character): Promise<void> {
     notify(seller.player, 'green', 'Makler', `Du hast dein Haus für $${d.price} verkauft!`);
     notify(p, 'green', 'Makler', `Du hast dein Haus für $${d.price} gekauft!`);
   } else if (d.kind === 'storage') {
-    if (countStorages(c) >= STORAGE_LIMIT) return notify(p, 'red', 'Makler', 'Du hast bereits 3 Lagerhallen!');
+    if (countStorages(c) >= storageLimit()) return notify(p, 'red', 'Makler', `Du hast bereits ${storageLimit()} Lagerhallen!`);
     const st = storageById(d.id)!;
     st.ownerCharacterId = c.characterId;
     // Audit 12.12.2026: Schlüssel des Verkäufers (und weitergegebene) gelten nicht weiter – wie beim Haus
@@ -216,8 +228,8 @@ export async function acceptSecond(p: IvPlayer, c: Character): Promise<void> {
   }
   deals.delete(d.brokerId);
   c.handTransaction(`${what} von ${sellerName} gekauft`, -d.price);
-  seller.handTransaction(`${what} an ${buyerName} verkauft`, roundMoney(d.price * SELLER_SHARE));
-  broker.handTransaction(`${what} an ${buyerName} verkauft`, roundMoney(d.price * BROKER_SHARE));
+  seller.handTransaction(`${what} an ${buyerName} verkauft`, roundMoney(d.price * share(BROKER_SETTINGS.sellerShare)));
+  broker.handTransaction(`${what} an ${buyerName} verkauft`, roundMoney(d.price * share(BROKER_SETTINGS.brokerShare)));
   log.info(`${what}: ${sellerName} → ${buyerName} für ${d.price} (Makler ${fullName(broker)})`);
   if (d.kind === 'house') {
     await db().execute('UPDATE `house` SET `ownerCharacterID` = ? WHERE `id` = ?', [c.characterId, d.id]);
@@ -241,7 +253,7 @@ export function sellState(_p: IvPlayer, c: Character, id: number): void {
   if (!owner) return;
   deals.delete(c.characterId);
   stateOffers.set(owner.characterId, { houseId: id, at: Date.now() });
-  showBroker(owner.player, { id, isHouse: true, isStorage: false, name: 'Staat', owner: fullName(owner), price: roundMoney(h.price * STATE_SHARE), sendRequest: true, firstRequest: false, ownRequest: false });
+  showBroker(owner.player, { id, isHouse: true, isStorage: false, name: 'Staat', owner: fullName(owner), price: roundMoney(h.price * share(BROKER_SETTINGS.stateShare)), sendRequest: true, firstRequest: false, ownRequest: false });
 }
 
 export async function acceptHouseState(p: IvPlayer, c: Character): Promise<void> {
@@ -251,7 +263,7 @@ export async function acceptHouseState(p: IvPlayer, c: Character): Promise<void>
   if (!h || c.ownHouse !== h.id || !h.sold || h.ownerCharacterId !== c.characterId) return;
   if (loanLocked('house', h.id)) return notify(p, 'red', 'Makler', LOAN_LOCK_TEXT);
   stateOffers.delete(c.characterId);
-  c.handTransaction('Hausverkauf', roundMoney(h.price * STATE_SHARE));
+  c.handTransaction('Hausverkauf', roundMoney(h.price * share(BROKER_SETTINGS.stateShare)));
   c.ownHouse = 0;
   h.sold = false;
   h.ownerCharacterId = 0;
@@ -282,7 +294,7 @@ function pressEExport(p: IvPlayer, c: Character): boolean {
     notify(p, 'red', 'Export', LOAN_LOCK_TEXT);
     return true;
   }
-  const price = roundMoney(v.price * EXPORT_SHARE);
+  const price = roundMoney(v.price * share(BROKER_SETTINGS.exportShare));
   exportOffers.set(c.characterId, { vehicleId: v.id, price, at: Date.now() });
   showBroker(p, { id: v.id, isHouse: false, name: EXPORT_NAME, owner: fullName(c), price, sendRequest: true, ownRequest: true, firstRequest: false });
   return true;

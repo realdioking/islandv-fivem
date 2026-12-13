@@ -17,6 +17,7 @@ import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import { players, type IvPlayer } from '../core/player';
+import { defineSetting } from '../core/server-settings';
 import { fractionBankTransaction } from '../fraction/bank';
 import { hooks } from '../core/hooks';
 import { characterOf, type Character } from './character';
@@ -44,6 +45,8 @@ export const CLINIC_EXIT = { x: -463.47964, y: -294.8194, z: 34.91078 } as const
 export const NEW_PLAYER_SPAWN = { x: -1083.931, y: -2720.181, z: 0.2918, heading: 220.0903 } as const;
 /** FractionHandler-ID, die 10 % der Operationskosten erhält (Bestand: Var.fraction[1]). */
 export const SURGERY_FRACTION_ID = 1;
+/** 13.12.2026: Anteil der Schönheitsoperation für die LSMC-Fraktionskasse live über /settings (Bestand 10 %) */
+const S_SURGERY_SHARE = defineSetting({ key: 'surgery.fractionSharePercent', label: 'Schönheitsklinik: Anteil für die LSMC-Kasse (%)', category: 'Charakter', type: 'int', default: 10, min: 0, max: 100, hint: 'Preis selbst nach Visum (shared/appearance.ts surgeryPrice)' });
 
 export function beginAppearanceEdit(p: IvPlayer, mode: AppearanceEditMode): void {
   p.data.set(EDIT_KEY, mode);
@@ -372,7 +375,7 @@ export function registerCharacterCreator(): void {
       }
       endAppearanceEdit(p);
       c.bankTransaction('Schönheitsoperation', -price);
-      await fractionBankTransaction(SURGERY_FRACTION_ID, price * 0.1).catch((e) => log.error('Fraktionsanteil der Operation nicht gebucht', e));
+      await fractionBankTransaction(SURGERY_FRACTION_ID, (price * S_SURGERY_SHARE.get()) / 100).catch((e) => log.error('Fraktionsanteil der Operation nicht gebucht', e));
       c.skin = applyCreatorPayload(c.skin, { appearance, face, parents, marks, makeup, age } as CreatorPayload);
       await saveAppearance(db(), c.characterId, c.skin).catch((e) => log.error(`Aussehen von Charakter ${c.characterId} nicht gespeichert`, e));
       c.editReturn = null; // Audit 12.12.2026: sonst speicherte jede Sicherung den Klinikausgang ohne Leben/Weste

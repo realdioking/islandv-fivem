@@ -65,6 +65,27 @@ export function tunedSetting(
   const setting = defineSetting({ key, label: `${label.replace(/ \((s|ms)\)$/, '')} (${unit.name})`, category, type: 'int', default: def, ...range });
   return () => (quickTest() ? test : setting.get() * unit.scale);
 }
+/**
+ * 13.12.2026 (Betreiberwunsch „alle Caps/Cooldowns live änderbar“): Zeit-/Mengenwert ohne Schnellmodus als Einstellung.
+ * Einstellung in lesbarer Einheit (z. B. Minuten), Getter liefert bei jedem Aufruf den aktuellen Wert × scale in der
+ * Code-Einheit. Standard = bisheriger fester Wert (muss ein ganzzahliges Vielfaches der Einheit sein).
+ */
+export function scaledSetting(
+  key: string,
+  label: string,
+  category: string,
+  unit: { name: string; scale: number },
+  live: number,
+  range: { min: number; max: number },
+  hint?: string,
+): () => number {
+  const def = live / unit.scale;
+  if (!Number.isInteger(def)) throw new Error(`${key}: Wert ${live} ist kein ganzzahliges Vielfaches der Einheit`);
+  const setting = defineSetting({ key, label: `${label} (${unit.name})`, category, type: 'int', default: def, ...range, ...(hint ? { hint } : {}) });
+  return () => setting.get() * unit.scale;
+}
+export const SECONDS_MS = { name: 'Sekunden', scale: 1000 };
+export const DAYS_MS = { name: 'Tage', scale: 86_400_000 };
 export const MINUTES_S = { name: 'Minuten', scale: 60 };
 export const MINUTES_MS = { name: 'Minuten', scale: 60_000 };
 export const HOURS_S = { name: 'Stunden', scale: 3600 };

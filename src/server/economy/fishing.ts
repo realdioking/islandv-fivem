@@ -11,6 +11,8 @@ import { every } from '../core/timers';
 import { itemDef } from '../inventory/catalog';
 import { onPressE } from '../keypress/press-e';
 import { distance3 as dist } from '../../shared/math';
+import { defineSetting } from '../core/server-settings';
+import { scaledSetting, SECONDS_MS } from '../core/tuning';
 
 /**
  * ECO-06 Angeln (FishingEvent.cs, PressEEvent „Fischen“, SaveThreads.startFisingTimer, LoadFishingPositions.cs).
@@ -39,6 +41,20 @@ const START_SPACE = 1.2;
 const REACT_MS = 8000;
 const TUG = 'tug';
 const ROD_PROP = 1338703913;
+
+/* 13.12.2026 Einstellungen (/settings, Kategorie „Angeln“) – Standard = bisherige Werte (Sekunden) */
+const CATEGORY = 'Angeln';
+const reactMs = scaledSetting('fishing.reactSeconds', 'Angeln: Zeit zum Einholen nach dem Biss', CATEGORY, SECONDS_MS, REACT_MS, { min: 2, max: 60 });
+const sec = (key: string, label: string, def: number) => defineSetting({ key: `fishing.${key}`, label: `Angeln: ${label} (Sekunden)`, category: CATEGORY, type: 'int', default: def, min: 1, max: 600 });
+const S_BITE_MIN = sec('biteMinSeconds', 'Wartezeit bis zum Biss mindestens', 21);
+const S_BITE_MAX = sec('biteMaxSeconds', 'Wartezeit bis zum Biss höchstens', 40);
+const S_BOAT_BITE_MIN = sec('boatFirstBiteMinSeconds', 'Boot: erster Biss frühestens', 15);
+const S_BOAT_BITE_MAX = sec('boatFirstBiteMaxSeconds', 'Boot: erster Biss spätestens', 44);
+/** zufällige Wartezeit von–bis (Sekunden, beide inklusive; bis < von → von) */
+const waitSeconds = (min: { get(): number }, max: { get(): number }, random: () => number) => {
+  const a = min.get();
+  return next(a, Math.max(a, max.get()) + 1, random);
+};
 
 interface FishState {
   boat: boolean;
@@ -151,7 +167,7 @@ function startFishing(c: Character, boat: boolean, random: () => number): void {
     notify(p, 'red', 'Inventar', 'Du hast nicht genug Platz!');
     return;
   }
-  if (!fishing.has(c.accountId)) fishing.set(c.accountId, { boat, rest: boat ? next(15, 45, random) : next(21, 41, random), found: false, bite: 0 });
+  if (!fishing.has(c.accountId)) fishing.set(c.accountId, { boat, rest: boat ? waitSeconds(S_BOAT_BITE_MIN, S_BOAT_BITE_MAX, random) : waitSeconds(S_BITE_MIN, S_BITE_MAX, random), found: false, bite: 0 });
   c.isFishing = true;
   playAnimation(c, 'amb@world_human_stand_fishing@idle_a', 'idle_a', { flag: 31, duration: -1 });
   p.triggerEvent('player_freeze', true);
@@ -208,7 +224,7 @@ export function tickFishing(random: () => number = Math.random): void {
       continue;
     }
     if (st.rest - 1 <= 0) {
-      st.rest = next(21, 41, random);
+      st.rest = waitSeconds(S_BITE_MIN, S_BITE_MAX, random);
       notify(c.player, 'yellow', 'Angeln', 'Du hast etwas am Haken!', 7);
       st.found = true;
       const bite = ++biteSeq;
@@ -217,7 +233,7 @@ export function tickFishing(random: () => number = Math.random): void {
         if (fishing.get(accountId) !== st || st.bite !== bite || !st.found) return;
         notify(c.player, 'red', 'Angeln', 'Du warst zu langsam!', 5);
         st.found = false;
-      }, REACT_MS);
+      }, reactMs());
     } else {
       st.rest -= 1;
     }

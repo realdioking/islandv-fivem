@@ -9,6 +9,7 @@ import { notify } from '../core/notify';
 import { isConnected, type Vec3 } from '../core/player';
 import { can, defineRights } from '../core/rights';
 import { every } from '../core/timers';
+import { MINUTES_MS, scaledSetting, SECONDS_MS } from '../core/tuning';
 import { distance3 } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
 import { allVehicles, vehicleByEntity } from '../vehicles/vehicle';
@@ -37,6 +38,9 @@ const RADIUS_MIN = 3;
 const RADIUS_MAX = 150;
 export const MARK_MS = 2 * 60_000;
 export const MARK_COOLDOWN_MS = 3 * 60_000;
+/** 13.12.2026: Markierungsdauer und Abklingzeit live änderbar (/settings, Kategorie „Radar“; Standard wie oben) */
+const markMs = scaledSetting('radar.markMinutes', 'Abfangen: Markierung sichtbar', 'Radar', MINUTES_MS, MARK_MS, { min: 1, max: 60 });
+const markCooldownMs = scaledSetting('radar.markCooldownSeconds', 'Abfangen: Abklingzeit je Spieler', 'Radar', SECONDS_MS, MARK_COOLDOWN_MS, { min: 0, max: 3600 });
 
 const R = defineRights('Radar', {
   manage: { label: '/radarstation – Kontrollturm/Radarstationen für das Army-Radar setzen', minRank: 6 },
@@ -145,7 +149,7 @@ export function intercept(c: Character, vehicleId: number, now = Date.now()): st
   if (c.fractionId <= 0) return 'Abfangen ist nur für Fraktionen möglich.';
   // Betreiber: erst wenn die Radar-Blips auf der Karte sind (Sicht geprüft und Kontakte gesendet)
   if (!viewers.has(c.player.id) || !canSeeRadar(c)) return 'Abfangen geht erst, wenn du die Radar-Blips auf der Karte hast.';
-  const wait = (markCooldown.get(c.characterId) ?? -Infinity) + MARK_COOLDOWN_MS - now;
+  const wait = (markCooldown.get(c.characterId) ?? -Infinity) + markCooldownMs() - now;
   if (wait > 0) return `Du kannst erst in ${Math.ceil(wait / 1000)} s wieder abfangen.`;
   const shown = (JSON.parse(snapshot) as [number][]).some((x) => x[0] === vehicleId);
   if (!shown || !contact(vehicleId)) return `Kein Radarkontakt mit der ID ${vehicleId} auf deiner Karte.`;
@@ -153,9 +157,10 @@ export function intercept(c: Character, vehicleId: number, now = Date.now()): st
   const m: Mark = { id: ++markSeq, fractionId: c.fractionId, vehicleId, timers: [] };
   marks.set(m.id, m);
   sendMark(m);
-  for (let i = 1; i < MARK_MS / RADAR_MS; i++) m.timers.push(setTimeout(() => sendMark(m), i * RADAR_MS));
-  m.timers.push(setTimeout(() => endMark(m), MARK_MS));
-  for (const o of fractionMembers(c.fractionId)) notify(o.player, 'yellow', 'Abfangen', `${c.firstname} ${c.lastname} hat Kontakt ${vehicleId} markiert (2 min).`, 8);
+  const duration = markMs();
+  for (let i = 1; i < duration / RADAR_MS; i++) m.timers.push(setTimeout(() => sendMark(m), i * RADAR_MS));
+  m.timers.push(setTimeout(() => endMark(m), duration));
+  for (const o of fractionMembers(c.fractionId)) notify(o.player, 'yellow', 'Abfangen', `${c.firstname} ${c.lastname} hat Kontakt ${vehicleId} markiert (${Math.round(duration / 60_000)} min).`, 8);
   return null;
 }
 

@@ -18,6 +18,7 @@ import { PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
 import { MINUTES_S, quickTest, tunedSetting } from '../core/tuning';
 import { chargeLoanInstallments } from './loans';
 import { trackPayday } from '../character/achievements';
+import { defineSetting } from '../core/server-settings';
 
 const R = defineRights('Wirtschaft', {
   givepayday: { label: '/givepayday – sich sofort einen Payday auszahlen', minRank: 6 },
@@ -46,6 +47,34 @@ const R = defineRights('Wirtschaft', {
 const log = createLogger('payday');
 export const PAYDAY_SECONDS = tunedSetting('payday.interval', 'Payday: Intervall (s)', 'Wirtschaft', MINUTES_S, 3600, 120, { min: 10, max: 240 });
 const ADMIN_SUBSIDY: Record<number, number> = { 1: 1900, 2: 2100, 3: 1500, 4: 1900, 5: 2100, 6: 2300, 7: 2500, 8: 0 };
+
+/* ---------- 13.12.2026 Einstellungen (/settings, Kategorie „Wirtschaft“) – Standard = bisherige Beträge/Anteile ---------- */
+const CATEGORY = 'Wirtschaft';
+const money = (key: string, label: string, def: number, hint?: string) =>
+  defineSetting({ key: `payday.${key}`, label: `Payday: ${label} ($)`, category: CATEGORY, type: 'int', default: def, min: 0, max: 1_000_000, ...(hint ? { hint } : {}) });
+const percent = (key: string, label: string, def: number, hint?: string) =>
+  defineSetting({ key: `payday.${key}`, label: `Payday: ${label} (%)`, category: CATEGORY, type: 'int', default: def, min: 0, max: 100, ...(hint ? { hint } : {}) });
+export const PAYDAY_SETTINGS = {
+  socialBase: money('socialBase', 'Sozialer Zuschuss Grundbetrag', 250, 'nur mit Haus; + Visum × Betrag je Stufe'),
+  socialPerLevel: money('socialPerLevel', 'Sozialer Zuschuss je Visumstufe', 40),
+  socialPerLevelMarried: money('socialPerLevelMarried', 'Sozialer Zuschuss je Visumstufe (verheiratet)', 60),
+  healthInsurance: money('healthInsurance', 'Krankenversicherung', 250),
+  storageRent: money('storageRent', 'Miete je Lagerhalle', 175),
+  storageRentMarried: money('storageRentMarried', 'Miete je Lagerhalle (verheiratet)', 150),
+  marriedHouseTaxPercent: percent('marriedHouseTaxPercent', 'Haussteuer verheiratet', 75, 'Anteil der normalen Haussteuer'),
+  marriedVehicleTaxPercent: percent('marriedVehicleTaxPercent', 'KFZ-Steuer verheiratet', 80, 'Anteil der normalen KFZ-Steuer'),
+  marriedRentPercent: percent('marriedRentPercent', 'Miete verheiratet', 80, 'Anteil der Miete; das Haus erhält denselben Betrag'),
+  vehicleTaxShareSapd: percent('vehicleTaxShareSapd', 'KFZ-Steuer-Anteil an die Fraktionskasse SAPD', 15),
+  vehicleTaxShareFib: percent('vehicleTaxShareFib', 'KFZ-Steuer-Anteil an die Fraktionskasse FIB', 15),
+  vehicleTaxShareDmv: percent('vehicleTaxShareDmv', 'KFZ-Steuer-Anteil an die Fraktionskasse DMV', 25),
+  nightBonusPercent: percent('nightBonusPercent', 'Nachtzuschlag öffentlicher Dienst', 10, '23–16 Uhr, auf den Dienstlohn'),
+  expPerLevel: defineSetting({ key: 'payday.expPerLevel', label: 'Payday: Erfahrung für die nächste Visumstufe (× Visum)', category: CATEGORY, type: 'int', default: 3, min: 1, max: 100, hint: 'Aufstieg bei Erfahrung ≥ Wert × aktuelle Stufe' }),
+};
+/** Zuschuss vom Staat je Admin-Rang (Teamgehalt) */
+const ADMIN_SUBSIDY_SETTING: Record<number, { get(): number }> = Object.fromEntries(
+  Object.entries(ADMIN_SUBSIDY).map(([rank, def]) => [Number(rank), money(`adminSubsidyRank${rank}`, `Zuschuss vom Staat für Admin-Rang ${rank}`, def)]),
+);
+const pct = (s: { get(): number }) => s.get() / 100;
 const HOLIDAYS = new Set(['12-24', '12-25', '12-26', '12-31', '1-1']);
 
 let now: () => Date = () => new Date();
@@ -77,7 +106,7 @@ async function fractionPay(c: Character): Promise<number> {
 
 function gainExp(c: Character, amount: number): void {
   c.exp += amount;
-  if (3 * c.level <= c.exp) {
+  if (PAYDAY_SETTINGS.expPerLevel.get() * c.level <= c.exp) {
     c.exp = 0;
     c.level += 1;
     notify(c.player, 'green', 'Payday', 'Du hast eine Erhöhung der Sozialstufe bekommen!');
@@ -97,24 +126,24 @@ export async function payday(c: Character): Promise<void> {
   const worked = c.workedMoney;
   c.workedMoney = 0;
 
-  if (c.ownHouse > 0) bank('Sozialer Zuschuss', (c.level * (married ? 60 : 40) + 250) * mult);
+  if (c.ownHouse > 0) bank('Sozialer Zuschuss', (c.level * (married ? PAYDAY_SETTINGS.socialPerLevelMarried : PAYDAY_SETTINGS.socialPerLevel).get() + PAYDAY_SETTINGS.socialBase.get()) * mult);
   const lvl = adminLevel(c.player);
-  if (lvl >= 1) bank('Zuschuss vom Staat', (ADMIN_SUBSIDY[lvl] ?? 0) * mult, false);
+  if (lvl >= 1) bank('Zuschuss vom Staat', (ADMIN_SUBSIDY_SETTING[lvl]?.get() ?? 0) * mult, false);
   if (c.partnerPayday > 0) bank('Twitch Partner', c.partnerPayday * mult, false);
   bank('Lohnauszahlung Nebenjob', worked * mult);
-  if (c.healthInsurance) bank('Krankenversicherung', -250);
+  if (c.healthInsurance) bank('Krankenversicherung', -PAYDAY_SETTINGS.healthInsurance.get());
 
   if (c.ownHouse > 0) {
     const h = houseById(c.ownHouse);
-    if (h && h.ownerCharacterId === c.characterId) bank('Steuern fürs Haus', -(married ? h.housePay * 0.75 : h.housePay));
+    if (h && h.ownerCharacterId === c.characterId) bank('Steuern fürs Haus', -(married ? h.housePay * pct(PAYDAY_SETTINGS.marriedHouseTaxPercent) : h.housePay));
   }
-  if (c.storageAmount > 0) bank('Miete für die Lagerhalle', c.storageAmount * (married ? -150 : -175));
+  if (c.storageAmount > 0) bank('Miete für die Lagerhalle', -c.storageAmount * (married ? PAYDAY_SETTINGS.storageRentMarried : PAYDAY_SETTINGS.storageRent).get());
 
   let kfz = await vehicleTax(c.characterId);
-  if (married) kfz = r2(kfz * 0.8);
+  if (married) kfz = r2(kfz * pct(PAYDAY_SETTINGS.marriedVehicleTaxPercent));
   if (kfz !== 0) {
     bank('KFZ Steuer', -kfz);
-    for (const [id, share] of [[2, 0.15], [3, 0.15], [4, 0.25]] as const) {
+    for (const [id, share] of [[2, pct(PAYDAY_SETTINGS.vehicleTaxShareSapd)], [3, pct(PAYDAY_SETTINGS.vehicleTaxShareFib)], [4, pct(PAYDAY_SETTINGS.vehicleTaxShareDmv)]] as const) {
       const f = fractionById(id);
       if (f) await fractionTransaction(f, 'KFZ Steuern', r2(kfz * share), c.characterId);
     }
@@ -122,16 +151,17 @@ export async function payday(c: Character): Promise<void> {
 
   const rented = rentedHouses(c.characterId);
   let rent = rented.reduce((s, x) => s + x.rent, 0);
-  if (married) rent = r2(rent * 0.8);
+  const rentFactor = pct(PAYDAY_SETTINGS.marriedRentPercent);
+  if (married) rent = r2(rent * rentFactor);
   // OPEN-W2 (Betreiber 12.12.2026): das Haus erhält genau, was der Mieter zahlt (verheiratet 80 %)
-  for (const x of rented) await addRentIncome(x.house, married ? r2(x.rent * 0.8) : x.rent);
+  for (const x of rented) await addRentIncome(x.house, married ? r2(x.rent * rentFactor) : x.rent);
   if (rent !== 0) bank('Miete', -rent);
 
   if (c.duty) {
     const pay = await fractionPay(c);
     if (pay !== 0) bank('Lohnauszahlung Job', pay * mult);
     const hour = t.getHours();
-    if ((hour >= 23 || hour <= 16) && PUBLIC_SERVICE_FRACTIONS.includes(c.fractionId) && pay * 0.1 > 0) bank('Nachtzuschlag', pay * 0.1 * mult);
+    if ((hour >= 23 || hour <= 16) && PUBLIC_SERVICE_FRACTIONS.includes(c.fractionId) && pay * pct(PAYDAY_SETTINGS.nightBonusPercent) > 0) bank('Nachtzuschlag', pay * pct(PAYDAY_SETTINGS.nightBonusPercent) * mult);
   } else if (c.fractionId > 10) {
     const pay = await fractionPay(c);
     if (pay > 0) bank('Gehalt', pay * mult);
@@ -143,7 +173,7 @@ export async function payday(c: Character): Promise<void> {
   c.exp += expGain;
   notify(c.player, 'yellow', 'Payday', 'Du hast eine Abrechnung bekommen!');
   trackPayday(c); // Erfolge: Payday zählen (13.12.2026)
-  if (3 * c.level <= c.exp) {
+  if (PAYDAY_SETTINGS.expPerLevel.get() * c.level <= c.exp) {
     c.exp = 0;
     c.level += 1;
     notify(c.player, 'green', 'Payday', 'Du hast eine Erhöhung der Sozialstufe bekommen!');

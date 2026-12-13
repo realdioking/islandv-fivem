@@ -1,6 +1,7 @@
 import type { Character } from '../character/character';
 import type { Queryable } from '../core/db';
 import { createLogger } from '../core/logger';
+import { defineSetting } from '../core/server-settings';
 import { addVehicle, IvVehicle, VEHICLE_SELECT } from './vehicle';
 
 /**
@@ -11,6 +12,9 @@ import { addVehicle, IvVehicle, VEHICLE_SELECT } from './vehicle';
 const log = createLogger('vehicles');
 /** Fahrzeuge mit dieser ID-Spanne bleiben 86 h ausgeparkt, alle anderen 20 h (LoadVehicles) */
 const LONG_PARK_IDS = { from: 100, to: 3200 };
+/** 13.12.2026 (Betreiberwunsch): Ausparkdauer über Neustarts live über /settings (wirkt beim nächsten Laden) */
+const S_PARK = defineSetting({ key: 'vehicles.parkOutHours', label: 'Ausgeparkte Fahrzeuge bleiben nach Neustart stehen (Stunden)', category: 'Fahrzeuge', type: 'int', default: 20, min: 1, max: 720, hint: 'seit dem letzten Fahren; danach zurück in die Garage' });
+const S_PARK_LONG = defineSetting({ key: 'vehicles.parkOutHoursLong', label: 'Wie oben, Fahrzeug-IDs 100–3200 (Stunden)', category: 'Fahrzeuge', type: 'int', default: 86, min: 1, max: 720 });
 
 /* ---------- Tempolimit je Modell (SpeedCapManager / SpeedCapScript) ---------- */
 const speedCaps = new Map<number, number>();
@@ -26,7 +30,7 @@ export const speedCapFor = (modelHash: number) => speedCaps.get(modelHash >>> 0)
 
 /* ---------- Laden ---------- */
 export function parkHours(vehicleId: number): number {
-  return vehicleId >= LONG_PARK_IDS.from && vehicleId <= LONG_PARK_IDS.to ? 86 : 20;
+  return vehicleId >= LONG_PARK_IDS.from && vehicleId <= LONG_PARK_IDS.to ? S_PARK_LONG.get() : S_PARK.get();
 }
 
 export async function loadVehicles(q: Queryable): Promise<void> {

@@ -14,7 +14,8 @@ import { onPressE } from '../keypress/press-e';
 import { can, defineRights } from '../core/rights';
 import { distance3 as d3 } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
-import { HOURS_S, tune, tunedSetting } from '../core/tuning';
+import { defineSetting } from '../core/server-settings';
+import { HOURS_S, scaledSetting, SECONDS_MS, tune, tunedSetting } from '../core/tuning';
 
 const R = defineRights('Drogen', {
   checkweed: { label: '/checkweed – Hanfpflanzen in der Nähe prüfen', minRank: 4 },
@@ -45,11 +46,19 @@ export const SEED_ITEM = 6;
 export const WET_BUD_ITEM = 8;
 export const HEDGE_SHEARS_ITEM = 58;
 export const GROW_SECONDS = tunedSetting('weed.growTime', 'Weed: Wachstum (s)', 'Fraktionen', HOURS_S, 8 * 60 * 60, 4 * 60, { min: 1, max: 48 });
+/** Standard; live über rotSeconds() (13.12.2026, Einstellung weed.rotHours) */
 export const ROT_SECONDS = 24 * 60 * 60;
+const rotSeconds = scaledSetting('weed.rotHours', 'Weed: reife Pflanze verrottet nach', 'Fraktionen', HOURS_S, ROT_SECONDS, { min: 1, max: 168 }, 'gilt für neu gesetzte Pflanzen');
+const plantMs = scaledSetting('weed.plantSeconds', 'Weed: Dauer Pflanzen', 'Fraktionen', SECONDS_MS, 15_000, { min: 1, max: 120 });
+const WS = {
+  minDistance: defineSetting({ key: 'weed.minDistance', label: 'Weed: Mindestabstand zwischen Pflanzen (m)', category: 'Fraktionen', type: 'number', default: 1.8, min: 0.5, max: 50 }),
+  smellRange: defineSetting({ key: 'weed.smellRange', label: 'Weed: SAPD/FIB riechen Pflanzen im Umkreis (m)', category: 'Fraktionen', type: 'int', default: 20, min: 1, max: 500 }),
+  limitGang: defineSetting({ key: 'weed.maxPlantsGang', label: 'Weed: Pflanzen je Charakter in einer Gang (max.)', category: 'Fraktionen', type: 'int', default: 50, min: 0, max: 1000 }),
+  limitCivil: defineSetting({ key: 'weed.maxPlantsCivilian', label: 'Weed: Pflanzen je Zivilist (max.)', category: 'Fraktionen', type: 'int', default: 40, min: 0, max: 1000 }),
+  limitSamd: defineSetting({ key: 'weed.maxPlantsSamdField', label: 'Weed: Pflanzen je SAMD-Mitglied im Feld Grapeseed (max.)', category: 'Fraktionen', type: 'int', default: 10, min: 0, max: 1000 }),
+};
 const TICK_SECONDS = tune('Weed: Wachstumstakt (s)', 10 * 60, 20);
-const MIN_DISTANCE = 1.8;
 const HARVEST_RANGE = 1;
-const SMELL_RANGE = 20;
 const SHEARS_RANGE = 5;
 const ADMIN_RANGE = 2;
 /** Fraktion 1 darf nur hier pflanzen (ItemConsumable: X 826–841, Y 5354,2–5362) */
@@ -161,7 +170,7 @@ function smell(pl: Plant): void {
   for (const o of characters.values()) {
     if (!o.loaded || !isConnected(o.player)) continue;
     if (o.fractionId !== Fraction.SAPD && o.fractionId !== Fraction.FIB) continue;
-    if (o.player.distanceTo(pl) < SMELL_RANGE) notify(o.player, 'yellow', 'Information', 'Du nimmst einen komischen Geruch wahr!', 15);
+    if (o.player.distanceTo(pl) < WS.smellRange.get()) notify(o.player, 'yellow', 'Information', 'Du nimmst einen komischen Geruch wahr!', 15);
   }
 }
 
@@ -189,11 +198,11 @@ export async function growPlant(pl: Plant, time: number): Promise<void> {
 
 /** Wer wo pflanzen darf und wie viele Pflanzen (null = nicht erlaubt, ohne Meldung wie im Bestand) */
 export function plantLimit(c: Character, pos: Vec3): number | null {
-  if (c.fractionId >= 11) return 50;
-  if (c.fractionId === 0) return 40;
+  if (c.fractionId >= 11) return WS.limitGang.get();
+  if (c.fractionId === 0) return WS.limitCivil.get();
   if (c.fractionId === Fraction.SAMD && c.fracRank >= 4) {
     const f = FRACTION1_FIELD;
-    if (pos.x >= f.minX && pos.x <= f.maxX && pos.y >= f.minY && pos.y <= f.maxY) return 10;
+    if (pos.x >= f.minX && pos.x <= f.maxX && pos.y >= f.minY && pos.y <= f.maxY) return WS.limitSamd.get();
   }
   return null;
 }
@@ -201,9 +210,10 @@ export function plantLimit(c: Character, pos: Vec3): number | null {
 async function createPlant(c: Character, pos: Vec3): Promise<Plant> {
   const grow = GROW_SECONDS();
   const giveAmountMax = rollYield(true);
+  const rot = rotSeconds();
   const res = await db().execute(
     'INSERT INTO `weed_plant` (`accID`, `characterID`, `x`, `y`, `z`, `restTime`, `maxTime`, `destroyTime`, `giveAmountMax`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [c.accountId, c.characterId, round5(pos.x), round5(pos.y), round5(pos.z), grow, grow, ROT_SECONDS, giveAmountMax],
+    [c.accountId, c.characterId, round5(pos.x), round5(pos.y), round5(pos.z), grow, grow, rot, giveAmountMax],
   );
   const pl: Plant = {
     id: res.insertId,
@@ -214,7 +224,7 @@ async function createPlant(c: Character, pos: Vec3): Promise<Plant> {
     z: round5(pos.z),
     restTime: grow,
     maxTime: grow,
-    destroyTime: ROT_SECONDS,
+    destroyTime: rot,
     giveAmountMax,
     evolution: 1,
     collected: false,
@@ -231,7 +241,7 @@ export function useSeed(p: IvPlayer, c: Character): void {
   if (c.dead || c.cuffed || c.policeCuffed) return;
   const limit = plantLimit(c, p.position);
   if (limit === null) return;
-  if (plantNear(p.position, MIN_DISTANCE)) {
+  if (plantNear(p.position, WS.minDistance.get())) {
     notify(p, 'red', 'Pflanzen', 'Du kannst hier keine Samen pflanzen!');
     return;
   }
@@ -245,14 +255,14 @@ export function useSeed(p: IvPlayer, c: Character): void {
     dict: 'amb@world_human_gardener_plant@male@idle_a',
     anim: 'idle_a',
     flag: 9,
-    ms: 15000,
+    ms: plantMs(),
     freeze: true,
     done: async () => {
       c.itemUse = false;
       p.triggerEvent('progress_visible', false);
       const pos = p.position;
-      // erneut prüfen: in den 15 s kann eine andere Pflanze entstanden sein
-      if (plantNear(pos, MIN_DISTANCE) || plantCountOf(c.characterId) >= limit) return;
+      // erneut prüfen: in der Pflanzzeit kann eine andere Pflanze entstanden sein
+      if (plantNear(pos, WS.minDistance.get()) || plantCountOf(c.characterId) >= limit) return;
       if (!c.inv.hasItem(SEED_ITEM)) return;
       c.inv.consumeOne(SEED_ITEM);
       await createPlant(c, pos);

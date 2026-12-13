@@ -22,6 +22,8 @@ import { vehicleByEntity } from '../vehicles/vehicle';
 import { allHouses } from './houses';
 import { can, defineRights } from '../core/rights';
 import { dbNum as n } from '../core/db-values';
+import { defineSetting } from '../core/server-settings';
+import { scaledSetting, SECONDS_MS } from '../core/tuning';
 
 const R = defineRights('Immobilien', {
   gotostorage: { label: '/gotostorage – zu einer Lagerhalle teleportieren', minRank: 1 },
@@ -53,11 +55,17 @@ const LOCK_RANGE = 2;
 const ACTION_RANGE = 3;
 const STORAGE_RANGE = 30;
 const SPIND_RANGE = 3;
+/** Standardwerte; live über die Einstellungen unten (13.12.2026, Kategorie „Immobilien“) */
 export const SPIND_MAX_WEIGHT = 200;
 export const STORAGE_LIMIT = 3;
 const ITEM_KEY_CHANGE = 64;
-const KEY_CHANGE_AMOUNT = 4;
-const KEY_CHANGE_MS = 10_000;
+const CATEGORY = 'Immobilien';
+const S_SPIND_WEIGHT = defineSetting({ key: 'storage.spindMaxWeight', label: 'Spind (privat/Fraktion): Kapazität (kg)', category: CATEGORY, type: 'int', default: SPIND_MAX_WEIGHT, min: 10, max: 5000 });
+const S_STORAGE_LIMIT = defineSetting({ key: 'storage.maxPerCharacter', label: 'Lagerhallen je Charakter (max.)', category: CATEGORY, type: 'int', default: STORAGE_LIMIT, min: 1, max: 20 });
+const S_KEY_CHANGE_AMOUNT = defineSetting({ key: 'storage.keyChangeLocks', label: 'Mechaniker: Schlösser je Schlosswechsel (Stück)', category: CATEGORY, type: 'int', default: 4, min: 1, max: 50 });
+const keyChangeMs = scaledSetting('storage.keyChangeSeconds', 'Mechaniker: Dauer Schlosswechsel', CATEGORY, SECONDS_MS, 10_000, { min: 1, max: 120 });
+/** aktuelle Höchstzahl Lagerhallen je Charakter (Einstellung) */
+export const storageLimit = (): number => S_STORAGE_LIMIT.get();
 const MECHANIC_JOB = 3;
 
 /** Halle je Ausbaustufe: Einstieg, Blickrichtung, IPL, Lagerplatz, Höchstgewicht */
@@ -309,7 +317,7 @@ export async function buyStorage(p: IvPlayer, c: Character, id: number): Promise
   const s = storageAtDoor(p, id);
   if (!s) return;
   if (s.ownerCharacterId !== 0) return notify(p, 'red', 'Lagerhalle', 'Die Lagerhalle ist schon Verkauft!');
-  if (countStorages(c) >= STORAGE_LIMIT) return notify(p, 'red', 'Lagerhalle', 'Du hast bereits eine Lagerhalle!');
+  if (countStorages(c) >= storageLimit()) return notify(p, 'red', 'Lagerhalle', storageLimit() === 1 ? 'Du hast bereits eine Lagerhalle!' : `Du hast bereits ${storageLimit()} Lagerhallen!`);
   if (c.moneyHand - s.price < 0) return notify(p, 'red', 'Lagerhalle', 'Du hast nicht genügend Geld für die Lagerhalle!');
   s.ownerCharacterId = c.characterId;
   countStorages(c);
@@ -352,11 +360,11 @@ function registerStorageInventory(): void {
     find(p, c, found) {
       if (nearCharacterSpind(p)) {
         const bag = characterSpindOf(c);
-        if (bag) return { items: bag.list(), maxWeight: SPIND_MAX_WEIGHT, type: -1, bag, spind: Inv.CharacterLocker };
+        if (bag) return { items: bag.list(), maxWeight: S_SPIND_WEIGHT.get(), type: -1, bag, spind: Inv.CharacterLocker };
       } else {
         const fid = fractionSpindPoint(p, c);
         const bag = fractionSpindOf(c);
-        if (fid !== undefined && bag) return { items: bag.list(), maxWeight: SPIND_MAX_WEIGHT, type: fid, bag, spind: Inv.FractionLocker };
+        if (fid !== undefined && bag) return { items: bag.list(), maxWeight: S_SPIND_WEIGHT.get(), type: fid, bag, spind: Inv.FractionLocker };
       }
       if (found.has('frac')) return null;
       const s = openStorage(p, c);
@@ -397,7 +405,7 @@ function registerStorageInventory(): void {
       accept(ctx) {
         const bag = bagOf(ctx);
         if (!bag) return false;
-        if (bag.weight() + ctx.weight > SPIND_MAX_WEIGHT) {
+        if (bag.weight() + ctx.weight > S_SPIND_WEIGHT.get()) {
           notify(ctx.p, 'red', 'Inventar', 'So viel platz hast du nicht mehr!');
           return false;
         }
@@ -440,7 +448,10 @@ export async function removeKeys(table: 'vehicle_key' | 'house_key' | 'storage_k
 
 function useKeyChange(p: IvPlayer, c: Character): void {
   if (c.jobId !== MECHANIC_JOB) return;
-  if (c.inv.getItemAmount(ITEM_KEY_CHANGE) < KEY_CHANGE_AMOUNT) return notify(p, 'red', 'Mechaniker', 'Du hast nicht genug Schlösser!');
+  // Einstellungen zu Beginn lesen – Änderung während des Wechsels wirkt erst beim nächsten
+  const lockAmount = S_KEY_CHANGE_AMOUNT.get();
+  const durationMs = keyChangeMs();
+  if (c.inv.getItemAmount(ITEM_KEY_CHANGE) < lockAmount) return notify(p, 'red', 'Mechaniker', 'Du hast nicht genug Schlösser!');
   let target: { done: () => Promise<void>; text: string; freeze: boolean } | undefined;
   const ent = GetVehiclePedIsIn(p.ped, false);
   if (ent) {
@@ -484,26 +495,26 @@ function useKeyChange(p: IvPlayer, c: Character): void {
   c.task += 1;
   const task = c.task;
   p.triggerEvent('progress_visible', true);
-  p.triggerEvent('progress_value', KEY_CHANGE_MS / 1000);
+  p.triggerEvent('progress_value', durationMs / 1000);
   if (t.freeze) p.triggerEvent('player_freeze', true);
   setTimeout(() => {
     if (!isConnected(p) || c.task !== task || c.dead || p.health <= 0) return;
     // Audit 12.12.2026: Schlösser erneut prüfen – in den 10 s weggelegt, wurde sonst gratis gewechselt
-    if (c.inv.getItemAmount(ITEM_KEY_CHANGE) < KEY_CHANGE_AMOUNT) {
+    if (c.inv.getItemAmount(ITEM_KEY_CHANGE) < lockAmount) {
       c.itemUse = false;
       p.triggerEvent('player_itemUse', false);
       if (t.freeze) p.triggerEvent('player_freeze', false);
       p.triggerEvent('progress_visible', false);
       return notify(p, 'red', 'Mechaniker', 'Du hast nicht genug Schlösser!');
     }
-    c.inv.takeItem(ITEM_KEY_CHANGE, KEY_CHANGE_AMOUNT);
+    c.inv.takeItem(ITEM_KEY_CHANGE, lockAmount);
     p.triggerEvent('player_itemUse', false);
     if (t.freeze) p.triggerEvent('player_freeze', false);
     c.itemUse = false;
     notify(p, 'green', 'Mechaniker', t.text);
     p.triggerEvent('progress_visible', false);
     void t.done().catch((e) => log.error('Schlösser wechseln', e));
-  }, KEY_CHANGE_MS);
+  }, durationMs);
 }
 
 /* ---------- Registrierung ---------- */

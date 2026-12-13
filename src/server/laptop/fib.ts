@@ -4,6 +4,7 @@ import { db } from '../core/db';
 import { onClient } from '../core/events';
 import { hooks } from '../core/hooks';
 import { notify } from '../core/notify';
+import { scaledSetting, SECONDS_MS } from '../core/tuning';
 import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import { endCivilduty, endDutyStatus } from '../fraction/core';
@@ -74,7 +75,8 @@ const ID = arg.int(0, 2_147_483_647);
 const DENIED = 'Du bist dazu nicht berechtigt!';
 /** Staatsfraktionen mit Suspendierungs-Funktion in der App */
 const SUSPENDABLE = new Set(PUBLIC_SERVICE_FRACTIONS);
-const LOCATE_COOLDOWN_MS = 60_000;
+/** 13.12.2026: Sperre je georteter Person als Einstellung (Standard 60 s) */
+const locateCooldownMs = scaledSetting('fib.locateCooldownSeconds', 'FIB-Laptop: Orten derselben Person erst wieder nach', 'Laptop', SECONDS_MS, 60_000, { min: 0, max: 3600 }, '0 = ohne Sperre');
 const PHONE_ITEM = 4;
 
 export const FIB_CONFIG: StateFractionConfig = {
@@ -196,7 +198,7 @@ export function locatePlayer(p: IvPlayer, c: Character, playerName: string): voi
   // Audit 12.12.2026: abgelaufene Sperren entfernen (Map wuchs mit jedem georteten Charakter)
   const now = Date.now();
   for (const [id, u] of locateCooldown) if (u <= now) locateCooldown.delete(id);
-  locateCooldown.set(t.characterId, Date.now() + LOCATE_COOLDOWN_MS);
+  locateCooldown.set(t.characterId, Date.now() + locateCooldownMs());
   const pos = t.player.position;
   p.triggerEvent('laptop_fib_setLocateReason', 1);
   p.triggerEvent('laptop_fib_navigate', pos.x, pos.y);

@@ -1,11 +1,13 @@
 import type { Queryable } from '../core/db';
+import { defineSetting } from '../core/server-settings';
 
 /**
  * Polizeiliche Zusatzdaten eines Charakters (Handler/Characters/CharacterPoliceInformation.cs,
  * Tabelle character_lspd_information). Haus/Zugehörigkeit/Notiz pflegt später der LSPD-Laptop (PLY-11).
  */
 const FP_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const FP_DAYS = 7;
+/** 13.12.2026: Gültigkeit des Fingerabdruck-Codes als Einstellung (Standard 7 Tage, gilt für neu erzeugte Codes) */
+const S_FP_DAYS = defineSetting({ key: 'police.fingerprintDays', label: 'Fingerabdruck-Code: Gültigkeit (Tage)', category: 'Polizei', hint: 'gilt für neu erzeugte Codes', type: 'int', default: 7, min: 1, max: 365 });
 
 export class PoliceInformation {
   house = '';
@@ -48,7 +50,7 @@ export class PoliceInformation {
     let fp = '';
     for (let i = 0; i < 8; i++) fp += FP_CHARS[Math.floor(random() * FP_CHARS.length)];
     this.fingerprint = fp;
-    this.fingerprintExpiresAt = new Date(now.getTime() + FP_DAYS * 24 * 60 * 60 * 1000);
+    this.fingerprintExpiresAt = new Date(now.getTime() + S_FP_DAYS.get() * 24 * 60 * 60 * 1000);
     await this.save(q, characterId, now);
     return fp;
   }

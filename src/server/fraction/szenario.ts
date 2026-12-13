@@ -17,7 +17,8 @@ import { onlineOnDuty } from './core';
 import { setLaboratorySlotFallback } from './laboratory';
 import { distance3 as d3 } from '../../shared/math';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
-import { quickOverride, tuneMin } from '../core/tuning';
+import { defineSetting } from '../core/server-settings';
+import { MINUTES_MS, quickOverride, quickTest, scaledSetting, SECONDS_MS, tune } from '../core/tuning';
 
 /**
  * FRA-03 Szenarien (Handler/Szenario/SzenarioHandler.cs, SzenarioCapUpdate.cs, Load/LoadSzenario.cs, ItemTools
@@ -48,7 +49,20 @@ export const HACK_ITEM = 232;
 export const SZ_HUMANLABS = 1;
 export const SZ_STATEBANK = 2;
 export const SZ_FLECCA = 3;
-const CAP_RADIUS = 100;
+/* 13.12.2026: fest codierte Werte live änderbar (/settings, Kategorie „Szenarien“; Standard = bisher). Die Werte je
+   Szenario (Dauer, Cooldown, Lagerzeit) stehen weiterhin in der Tabelle szenario. */
+const CATEGORY = 'Szenarien';
+const SZ = {
+  capRadius: defineSetting({ key: 'szenario.capRadius', label: 'Cap-Anzeige: Umkreis um den Startpunkt (m)', category: CATEGORY, type: 'int', default: 100, min: 10, max: 1000 }),
+  torchConsume: defineSetting({ key: 'szenario.torchConsumePercent', label: 'Schweißbrenner wird beim Szenario verbraucht (%)', category: CATEGORY, type: 'int', default: 80, min: 0, max: 100 }),
+  hackConsume: defineSetting({ key: 'szenario.hackConsumePercent', label: 'Hack-Item wird beim Tresor-Hack verbraucht (%)', category: CATEGORY, type: 'int', default: 70, min: 0, max: 100 }),
+  evidenceMinState: defineSetting({ key: 'szenario.evidenceMinState', label: 'Asservatenkammer: SAPD+FIB+DOJ im Dienst (min.)', category: CATEGORY, type: 'int', default: 16, min: 0, max: 200 }),
+};
+const crowbarVehicleMs = scaledSetting('szenario.crowbarVehicleSeconds', 'Brechstange (FIB): Fahrzeug aufbrechen', CATEGORY, SECONDS_MS, 45_000, { min: 1, max: 600 });
+const crowbarRelockMs = scaledSetting('szenario.crowbarRelockMinutes', 'Brechstange (FIB): Fahrzeug schließt wieder nach', CATEGORY, MINUTES_MS, 10 * 60_000, { min: 1, max: 240 });
+const evidenceBreakMs = scaledSetting('szenario.evidenceBreakSeconds', 'Asservatenkammer: Schloss knacken', CATEGORY, SECONDS_MS, 60_000, { min: 1, max: 600 });
+const evidenceWaitMs = scaledSetting('szenario.evidenceWaitMinutes', 'Asservatenkammer: Wartezeit bis offen', CATEGORY, MINUTES_MS, 3 * 60_000, { min: 0, max: 60 });
+const evidenceOpenMs = scaledSetting('szenario.evidenceOpenMinutes', 'Asservatenkammer: bleibt offen', CATEGORY, MINUTES_MS, 10 * 60_000, { min: 1, max: 240 });
 const KNEEL = { dict: 'amb@medic@standing@kneel@base', anim: 'base' } as const;
 export const EVIDENCE_POS: Vec3 = { x: 473.83472, y: -992.61743, z: 26.27342 };
 
@@ -213,7 +227,9 @@ export function fractionAllowed(sz: Szenario, fid: number): boolean {
   return false;
 }
 const SZ_COOLDOWN_MS = quickOverride('Szenario: Cooldown (ms)', 'cooldownHours je Szenario (DB, z. B. 8 h)', 2 * 60_000);
-const EVIDENCE_MIN_STATE = tuneMin('Asservatenkammer: SAPD+FIB+DOJ im Dienst (min.)', 16);
+// im Schnellmodus entfällt die Mindestzahl – in der Startliste aufführen
+tune('Asservatenkammer: SAPD+FIB+DOJ im Dienst (min.)', 16, 0);
+const evidenceMinState = (): number => (quickTest() ? 0 : SZ.evidenceMinState.get());
 const SZ_MIN_ONLINE_OFF = quickOverride('Szenario: Mindestanzahl im Dienst', 'je Szenario (DB)', 0) !== null;
 export function meetsMinOnline(sz: Szenario): boolean {
   if (!sz.minOnline || SZ_MIN_ONLINE_OFF) return true;
@@ -288,7 +304,7 @@ function startSzenario(c: Character, sz: Szenario, idx: number, random: () => nu
     done: async () => {
       c.itemUse = false;
       p.triggerEvent('progress_visible', false);
-      if (random() < 0.8) c.inv.consumeOne(TORCH_ITEM);
+      if (random() < SZ.torchConsume.get() / 100) c.inv.consumeOne(TORCH_ITEM);
       rollStorages(sz, random);
       const multi = sz.storages.size > 1;
       const openIdx = multi ? idx : 0;
@@ -324,7 +340,7 @@ export function capTick(): void {
     if (capShown.size) hideCapAll();
     return;
   }
-  const inRange = [...characters.values()].filter((c) => !c.dead && isConnected(c.player) && d3(c.player.position, run.center!) <= CAP_RADIUS);
+  const inRange = [...characters.values()].filter((c) => !c.dead && isConnected(c.player) && d3(c.player.position, run.center!) <= SZ.capRadius.get());
   const stateCap = inRange.filter((c) => [2, 3, 7].includes(c.fractionId) || c.specialduty).length;
   const badCap = inRange.filter((c) => c.fractionId === run.starterFractionId).length;
   const payload = JSON.stringify({ stateCap, badCap });
@@ -428,7 +444,7 @@ export function useHackTool(p: IvPlayer, c: Character, random: () => number = Ma
       },
       done: () => {
         c.itemUse = false;
-        if (random() < 0.7) c.inv.consumeOne(HACK_ITEM);
+        if (random() < SZ.hackConsume.get() / 100) c.inv.consumeOne(HACK_ITEM);
         notify(p, 'green', 'Inventar', 'Schloss gehackt!');
         p.triggerEvent('progress_visible', false);
         sz.openSafe = true;
@@ -481,7 +497,7 @@ function breakVehicle(p: IvPlayer, c: Character): void {
   startTimedUse(c, CROWBAR_ITEM, {
     ...KNEEL,
     flag: 49,
-    ms: 45_000,
+    ms: crowbarVehicleMs(),
     freeze: true,
     done: () => {
       c.itemUse = false;
@@ -496,7 +512,7 @@ function breakVehicle(p: IvPlayer, c: Character): void {
         const at = veh.position();
         for (const o of characters.values()) if (d3(o.player.position, at) <= 30) o.player.triggerEvent('veh_stopAlarm', NetworkGetNetworkIdFromEntity(veh.entity));
       }, 30_000);
-      setTimeout(() => veh.setLocked(true, false), 10 * 60_000);
+      setTimeout(() => veh.setLocked(true, false), crowbarRelockMs());
     },
   });
 }
@@ -508,7 +524,7 @@ export function useCrowbar(p: IvPlayer, c: Character): void {
     notify(p, 'red', 'Lager', 'Das Lager lässt sich derzeit nicht aufbrechen!');
     return;
   }
-  if (onlineOnDuty(2) + onlineOnDuty(3) + onlineOnDuty(6) < EVIDENCE_MIN_STATE) {
+  if (onlineOnDuty(2) + onlineOnDuty(3) + onlineOnDuty(6) < evidenceMinState()) {
     notify(p, 'red', 'Lager', 'Die Kammer kann nicht aufgebrochen werden!');
     return;
   }
@@ -523,7 +539,7 @@ export function useCrowbar(p: IvPlayer, c: Character): void {
   startTimedUse(c, CROWBAR_ITEM, {
     ...KNEEL,
     flag: 49,
-    ms: 60_000,
+    ms: evidenceBreakMs(),
     freeze: true,
     onCancel: () => {
       c.itemUse = false;
@@ -531,7 +547,8 @@ export function useCrowbar(p: IvPlayer, c: Character): void {
     },
     done: () => {
       c.itemUse = false;
-      notify(p, 'green', 'Lager', 'Ihr braucht noch ca 3 Minuten bis das Schloss offen ist!');
+      const waitMs = evidenceWaitMs();
+      notify(p, 'green', 'Lager', `Ihr braucht noch ca ${Math.round(waitMs / 60_000)} Minuten bis das Schloss offen ist!`);
       p.triggerEvent('progress_visible', false);
       c.inv.consumeOne(CROWBAR_ITEM);
       const task = c.task;
@@ -543,8 +560,8 @@ export function useCrowbar(p: IvPlayer, c: Character): void {
         setTimeout(() => {
           lspdStorageOpen = false;
           end();
-        }, 10 * 60_000);
-      }, 3 * 60_000);
+        }, evidenceOpenMs());
+      }, waitMs);
     },
   });
 }

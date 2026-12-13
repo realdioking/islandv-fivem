@@ -7,6 +7,7 @@ import { sendWebhook } from '../core/discord';
 import { notify } from '../core/notify';
 import { isConnected, type Vec3 } from '../core/player';
 import { can, defineRights } from '../core/rights';
+import { defineSetting } from '../core/server-settings';
 
 /**
  * Phase 3 – allgemeines Admin-Event-Framework (ROADMAP „Feiertage & Events“): für Events ohne eigenes Skript
@@ -30,6 +31,8 @@ const R = defineRights('Events', {
 });
 
 export const MAX_REWARD = 50_000;
+/** 13.12.2026: Höchstbetrag einer Eventbelohnung live über /settings (Standard MAX_REWARD) */
+const S_MAX_REWARD = defineSetting({ key: 'events.maxReward', label: 'Eventbelohnung: Höchstbetrag je Auszahlung ($)', category: 'Events', type: 'int', default: MAX_REWARD, min: 1, max: 10_000_000 });
 const NAME_MAX = 40;
 
 interface Participant {
@@ -130,7 +133,8 @@ export function addPoints(target: Character, delta: number): string | null {
 
 export function reward(place: number, amount: number): { error: string } | { winner: Participant } {
   if (!current) return { error: 'Gerade läuft kein Event.' };
-  if (!Number.isInteger(amount) || amount <= 0 || amount > MAX_REWARD) return { error: `Betrag 1 bis ${MAX_REWARD} $.` };
+  const maxReward = S_MAX_REWARD.get();
+  if (!Number.isInteger(amount) || amount <= 0 || amount > maxReward) return { error: `Betrag 1 bis ${maxReward} $.` };
   if (current.rewarded.has(place)) return { error: `Platz ${place} wurde schon belohnt.` };
   const winner = ranking(current)[place - 1];
   if (!winner) return { error: `Es gibt keinen Platz ${place}.` };

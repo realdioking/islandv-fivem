@@ -123,3 +123,31 @@ describe('changePlayerTraining (BUG-85)', () => {
     expect(to('updatePlayerTraining').at(-1)!.args).toEqual([100]);
   });
 });
+
+describe('13.12.2026: Einstellungen (/settings) wirken live', () => {
+  it('Hungerschaden, Intervall und Trainingsabbau aus den Einstellungen', async () => {
+    const T0 = Date.now() + 10 * 86_400_000;
+    const SS = await import('../src/server/core/server-settings');
+    try {
+      await SS.setSetting(fakeDb, 'character.hungerDamage', 8, 1);
+      await SS.setSetting(fakeDb, 'character.trainingDecayPerHour', 3, 1);
+      Object.assign(c, { foodLevel: 0, thirstLevel: 50 });
+      S.stateTick(c, T0);
+      expect(c.health).toBe(92);
+      // Intervall 3 Minuten (Standard): 2 Minuten später kein weiterer Schaden, mit 1 Minute schon
+      S.stateTick(c, T0 + 120_000);
+      expect(c.health).toBe(92);
+      await SS.setSetting(fakeDb, 'character.hungerDamageInterval', 1, 1);
+      S.stateTick(c, T0 + 120_000);
+      expect(c.health).toBe(84);
+      c.trainingLevel = 110;
+      await S.trainingTick(c);
+      expect(c.trainingLevel).toBe(107);
+      await SS.setSetting(fakeDb, 'character.trainingDecayPerHour', 0, 1);
+      await S.trainingTick(c);
+      expect(c.trainingLevel).toBe(107);
+    } finally {
+      SS.resetSettingValues();
+    }
+  });
+});

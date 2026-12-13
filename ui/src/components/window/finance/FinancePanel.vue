@@ -71,7 +71,17 @@
                 const installment = this.term > 0 ? Math.max(1, roundMoney(totalDue / this.term)) : totalDue
                 return { downPayment, principal, interest, totalDue, installment }
             },
+            // 13.12.2026: laufende Kredite des Charakters (Grenze „aktive Kredite je Person“, Server liefert die Liste)
+            activeLoanText: function () {
+                const kinds = { vehicle: 'Fahrzeugkredit', house: 'Hauskredit' }
+                return (this.info.activeLoans || []).map((l) => (kinds[l.kind] || 'Kredit') + ' für ' + l.label + ' (Restschuld $ ' + this.fmt(l.remaining) + (l.status === 'defaulted' ? ', gepfändet/Hypothek' : '') + ')').join(', ')
+            },
             error: function () {
+                if (this.info.limitReached) {
+                    const max = this.info.maxActiveLoans || 1
+                    const head = max === 1 ? 'Es ist nur ein aktiver Kredit je Person erlaubt.' : 'Es sind höchstens ' + max + ' laufende Kredite je Person erlaubt.'
+                    return head + ' Laufend: ' + this.activeLoanText + ' – tilge zuerst (/kredit).'
+                }
                 if (this.info.hasOpenLoan) return "Du hast bereits einen offenen Kredit dieser Art – tilge ihn zuerst (/kredit)."
                 if (this.q.principal <= 0) return "Für diesen Kauf ist kein Kredit nötig."
                 if (this.q.principal > this.info.maxLoan) return "Der Kredit übersteigt deinen Höchstkredit – erhöhe die Anzahlung."

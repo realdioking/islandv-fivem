@@ -10,7 +10,7 @@ import { players } from '../core/player';
 import { world } from '../core/world';
 import { md5 } from '../../shared/md5';
 import { logSupport } from '../admin/log';
-import { SUPPORT_COOLDOWN_MS, submitSupportRequest, takeCooldown } from '../laptop/tickets';
+import { submitSupportRequest, supportRequestCooldownMs, takeCooldown } from '../laptop/tickets';
 import { TICKET_LIMITS } from '../laptop/ticket-store';
 import { command, joinFrom } from './registry';
 import { rpLabel } from '../character/lookup';
@@ -79,7 +79,7 @@ export function registerPlayerCommands(): void {
     const chat = joinFrom(words, 1);
     const text = cleanText(chat, TICKET_LIMITS.text);
     if (!text) return notify(p, 'red', 'Support', 'Verwendung: /support [Text] – beschreibe kurz dein Anliegen.', 8);
-    const wait = takeCooldown('support', c.accountId, SUPPORT_COOLDOWN_MS);
+    const wait = takeCooldown('support', c.accountId, supportRequestCooldownMs());
     if (wait > 0) return notify(p, 'red', 'Support', `Bitte warte noch ${wait} Sekunden vor der nächsten Anfrage.`, 5);
     const here = p.position;
     const near = players

@@ -215,22 +215,32 @@ function initFunkWindow(): void {
   });
 }
 
+/**
+ * voice_radio des Servers lesen: Mitglieder/Sendende für das Sprachziel, Funk-HUD-Teil (Sprecher + Halte-/Ausblendzeit
+ * aus funk.hudReleaseHoldMs/-FadeMs, 13.12.2026) als JSON an die UI – geprüft wird dort (hud/funk-hud-logic.js).
+ */
+export function parseRadio(json: unknown): { radio: { members: number[]; talking: number[] }; hud: string } {
+  try {
+    const d = JSON.parse(String(json)) as { members?: unknown; talking?: unknown; speakers?: unknown; hud?: unknown };
+    return {
+      radio: {
+        members: Array.isArray(d.members) ? d.members.map(Number) : [],
+        talking: Array.isArray(d.talking) ? d.talking.map(Number) : [],
+      },
+      hud: JSON.stringify({ speakers: Array.isArray(d.speakers) ? d.speakers : [], hud: d.hud && typeof d.hud === 'object' ? d.hud : {} }),
+    };
+  } catch {
+    return { radio: { members: [], talking: [] }, hud: JSON.stringify({ speakers: [], hud: {} }) };
+  }
+}
+
 export function initVoice(): void {
   initFunkWindow();
   onEvent('voice_radio', (json: string) => {
-    let speakers: unknown[] = [];
-    try {
-      const d = JSON.parse(String(json)) as { members?: unknown; talking?: unknown; speakers?: unknown };
-      radio = {
-        members: Array.isArray(d.members) ? d.members.map(Number) : [],
-        talking: Array.isArray(d.talking) ? d.talking.map(Number) : [],
-      };
-      if (Array.isArray(d.speakers)) speakers = d.speakers;
-    } catch {
-      radio = { members: [], talking: [] };
-    }
-    // Phase 3 Funk-HUD (hud/FunkHud.vue): nur Fraktionskanäle liefern Sprecher; Ausblenden/Farbwechsel macht die UI
-    callComponent('FunkHud', 'setSpeakers', [JSON.stringify(speakers)], true);
+    const r = parseRadio(json);
+    radio = r.radio;
+    // Phase 3 Funk-HUD (hud/FunkHud.vue): Auswahl, Reihenfolge, Farben, Codenamen vom Server; Grau/Ausblenden macht die UI
+    callComponent('FunkHud', 'setSpeakers', [r.hud], true);
   });
   onEvent('voice_call', (id: number) => {
     callPartner = Number(id);

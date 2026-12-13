@@ -12,6 +12,7 @@ import { createLogger } from '../core/logger';
 import { checkPassword, hashPassword } from '../core/password';
 import { setFrakVer, setTeamVer } from '../core/permissions';
 import { loadRoles } from '../core/rights';
+import { MINUTES_MS, scaledSetting } from '../core/tuning';
 import { isConnected, players, type IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import {
@@ -38,6 +39,8 @@ export const LOGIN_CAM = { x: -1596.016, y: -1037.1941, z: 13.018749, tx: -1603.
 export const LOGIN_POS = { x: -1603.9207, y: -1047.5209, z: 12.994145, heading: -40.27279 } as const;
 /** Login.vue zählt 4:59 Minuten herunter; danach wird jetzt serverseitig getrennt (Bestand: kein Handler). */
 export const LOGIN_TIMEOUT_MS = 5 * 60_000;
+/** 13.12.2026: Zeit bis zum Kick ohne Login – live über /settings (Standard LOGIN_TIMEOUT_MS) */
+const loginTimeoutMs = scaledSetting('auth.loginTimeout', 'Anmeldung: Kick ohne Login nach', 'Server', MINUTES_MS, LOGIN_TIMEOUT_MS, { min: 1, max: 60 });
 export const MAX_LOGIN_ATTEMPTS = 3;
 
 const PASSWORD_HASH = /^[0-9a-f]{32}$/;
@@ -89,7 +92,7 @@ function armLoginTimer(p: IvPlayer): void {
     p.id,
     setTimeout(() => {
       if (p.accountId === null) p.kick('Du hast dich nicht in der vorgegebenen Zeit eingeloggt.');
-    }, LOGIN_TIMEOUT_MS),
+    }, loginTimeoutMs()),
   );
 }
 

@@ -1,6 +1,7 @@
 import { characterOf, characters, type Character } from '../character/character';
 import { db, type Queryable, type Row } from '../core/db';
 import { createLogger } from '../core/logger';
+import { defineSetting } from '../core/server-settings';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { rankName } from '../interaction/documents';
@@ -585,6 +586,10 @@ export const LICENSE_RANK_REMOVE = 3;
 export const LICENSE_RANK_LIFT = 10;
 /** Dauer einer neu verhängten Sperre – wie die bisher beim Entziehen automatisch gesetzte Sperre */
 export const LICENSE_BAN_HOURS = 4;
+/** 13.12.2026: Dauer neuer Sperren und Verlängerung je Klick als Einstellungen (Standard 4 h bzw. 1 h wie bisher) */
+const S_LICENSE_BAN_HOURS = defineSetting({ key: 'licenses.banHours', label: 'Lizenzsperre: Dauer einer neuen Sperre (Stunden)', category: 'Lizenzen', type: 'int', default: LICENSE_BAN_HOURS, min: 1, max: 8760 });
+const S_LICENSE_EXTEND_HOURS = defineSetting({ key: 'licenses.extendHours', label: 'Lizenzsperre: Verlängerung je Vorgang (Stunden)', category: 'Lizenzen', type: 'int', default: 1, min: 1, max: 8760 });
+const hoursText = (h: number) => (h === 1 ? '1 Stunde' : `${h} Stunden`);
 
 type LicenseAction = 'remove' | 'ban' | 'extend' | 'lift';
 
@@ -682,7 +687,7 @@ export async function banLicense(p: IvPlayer, characterId: number, id: number, e
   if (!s) return 'Spieler nicht gefunden!';
   if (s.has) return `${s.first} ${s.last} besitzt den ${l.name}-Schein – zuerst entziehen`;
   if (s.ban && s.ban > now) return `Es besteht bereits eine ${l.name}-Sperre bis ${fmtShort(s.ban)}`;
-  const until = addHours(now, LICENSE_BAN_HOURS);
+  const until = addHours(now, S_LICENSE_BAN_HOURS.get());
   await writeLicenseBan(characterId, s.target, l, until);
   logLicenseAction('ban', l, characterId, c, until);
   const exName = executorName(c);
@@ -791,10 +796,11 @@ export async function extendLicenseBan(p: IvPlayer, characterId: number, id: num
     notify(p, 'red', 'Fehler', 'Keine aktive Sperre vorhanden!');
     return;
   }
-  const finalBan = addHours(current, 1);
+  const extendHours = S_LICENSE_EXTEND_HOURS.get();
+  const finalBan = addHours(current, extendHours);
   await writeLicenseBan(characterId, target, l, finalBan);
   logLicenseAction('extend', l, characterId, c, finalBan);
-  notify(p, 'green', 'Sperre verlängert', `Du hast die ${l.name}-Sperre um 1 Stunde verlängert!`);
+  notify(p, 'green', 'Sperre verlängert', `Du hast die ${l.name}-Sperre um ${hoursText(extendHours)} verlängert!`);
   await detailActive(p, characterId, eventPrefix);
 }
 

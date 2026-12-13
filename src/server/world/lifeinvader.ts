@@ -10,6 +10,7 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { HOURS_S, tunedSetting } from '../core/tuning';
+import { defineSetting } from '../core/server-settings';
 import { onPressE } from '../keypress/press-e';
 import { news, newsList, type NewsEntry } from '../phone/service';
 import { can, defineRights } from '../core/rights';
@@ -59,7 +60,9 @@ export const LIFEINVADER_RIGHTS = R;
 const log = createLogger('lifeinvader');
 
 export const LIFEINVADER_POS: Vec3 = { x: -1083.1791, y: -245.891, z: 37.763317 };
+/** Standardpreis einer Anzeige; live über die Einstellung lifeinvader.adPrice (13.12.2026) */
 export const NEWS_PRICE = 250;
+const S_PRICE = defineSetting({ key: 'lifeinvader.adPrice', label: 'Lifeinvader: Preis je Anzeige ($)', category: 'Lifeinvader', type: 'int', default: NEWS_PRICE, min: 0, max: 1_000_000 });
 const PHONE_ITEM = 4;
 let nextNewsId = 0;
 /** Im Speicher gehaltene Anzeigen (älteste fallen heraus; Log bleibt in log_lifeinvader) */
@@ -184,7 +187,8 @@ const sending = new Set<number>();
  * gespeicherte Zeile als „deleted“ markiert und nichts veröffentlicht.
  */
 export async function sendNews(p: IvPlayer, c: Character, text: string, category: string = DEFAULT_CATEGORY, now = new Date()): Promise<number | null> {
-  if (c.moneyHand - NEWS_PRICE < 0) {
+  const price = S_PRICE.get();
+  if (c.moneyHand - price < 0) {
     notify(p, 'red', 'Lifeinvader', 'Du hast nicht genug Geld!');
     return null;
   }
@@ -212,7 +216,7 @@ export async function sendNews(p: IvPlayer, c: Character, text: string, category
       notify(p, 'red', 'Lifeinvader', 'Lifeinvader ist gerade nicht erreichbar. Es wurde nichts berechnet.');
       return null;
     }
-    if (characterOf(p) !== c || c.moneyHand - NEWS_PRICE < 0) {
+    if (characterOf(p) !== c || c.moneyHand - price < 0) {
       db()
         .execute("UPDATE `log_lifeinvader` SET `status` = 'deleted', `moderation_reason` = 'nicht bezahlt' WHERE `id` = ?", [id])
         .catch((e) => log.error(`Lifeinvader-Anzeige #${id} konnte nicht zurückgezogen werden`, e));
@@ -230,7 +234,7 @@ export async function sendNews(p: IvPlayer, c: Character, text: string, category
       characterId: c.characterId,
     });
     notify(p, 'green', 'Lifeinvader', 'Du hast die Nachricht versendet!');
-    c.handTransaction('Versenden von News', -NEWS_PRICE);
+    if (price > 0) c.handTransaction('Versenden von News', -price);
     for (const o of characters.values()) {
       if (!o.inv.hasItem(PHONE_ITEM) || o.flightMode) continue;
       notify(o.player, 'yellow', 'Lifeinvader', 'Es gibt neue News!');
@@ -252,7 +256,7 @@ export function removeNews(id: number): boolean {
 
 export function pressELifeinvader(p: IvPlayer): boolean {
   if (d3(p.position, LIFEINVADER_POS) > 3) return false;
-  p.triggerEvent('window_show', 'Lifeinvader', JSON.stringify({ categories: categoryList(), price: NEWS_PRICE, expiryHours: Math.round((AD_EXPIRY_S() / 3600) * 100) / 100 }));
+  p.triggerEvent('window_show', 'Lifeinvader', JSON.stringify({ categories: categoryList(), price: S_PRICE.get(), expiryHours: Math.round((AD_EXPIRY_S() / 3600) * 100) / 100 }));
   p.triggerEvent('mouse_set', true);
   return true;
 }

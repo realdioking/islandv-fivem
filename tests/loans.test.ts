@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
+import { resetSettingValues, setSetting } from '../src/server/core/server-settings';
 
 /** Finanzierung/Kredite (economy/loans.ts, V050): Konditionen, Hauskauf, Payday-Raten, Mahnung, Pfändung, Tilgung, Sperren. */
 const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
@@ -40,8 +41,11 @@ let nextLoanId = 900;
 const affected = new Map<string, number>();
 /** Antwortzeilen für Abfragen, die diesen Text enthalten */
 const queryRows = new Map<string, Row[]>();
+/** alle Abfragen (Sperre/Zählung in der Kauf-Transaktion) */
+const lockQueries: string[] = [];
 const fakeDb = {
   async query<T extends Row = Row>(sql: string): Promise<T[]> {
+    lockQueries.push(sql);
     for (const [k, v] of queryRows) if (sql.includes(k)) return v as T[];
     return [];
   },
@@ -138,6 +142,8 @@ beforeAll(async () => {
 beforeEach(() => {
   emitted.length = 0;
   executed.length = 0;
+  lockQueries.length = 0;
+  resetSettingValues();
   affected.clear();
   queryRows.clear();
   inVeh.clear();
@@ -164,16 +170,51 @@ describe('Konditionen', () => {
     });
     expect(L.quote(33_333, 25, 40, 8).installment).toBe(675); // 25000 + 2000 = 27000 / 40 = 675
   });
-  it('Mindestanzahlung, Laufzeiten, Höchstkredit nach Visum, ein offener Kredit je Art', () => {
+  it('Mindestanzahlung, Laufzeiten, Höchstkredit nach Visum, ein offener Kredit je Art', async () => {
     expect(L.checkFinance(anna, 'house', 100_000, 10, 20)).toEqual({ error: 'Die Anzahlung muss zwischen 20 % und 90 % liegen.' });
     expect(L.checkFinance(anna, 'house', 100_000, 20, 15)).toEqual({ error: 'Ungültige Laufzeit.' });
     anna.level = 2; // Höchstkredit 50.000
     expect(L.checkFinance(anna, 'house', 100_000, 20, 20)).toMatchObject({ error: expect.stringContaining('50000$') });
     expect(L.checkFinance(anna, 'house', 100_000, 50, 20)).toMatchObject({ quote: { principal: 50_000 } });
     L.rememberLoan(loan({ kind: 'house', assetId: 7 }));
+    // 13.12.2026: mit 2 erlaubten Krediten gilt weiter „ein offener Kredit je Art“
+    await setSetting(fakeDb as unknown as Queryable, 'loans.maxActivePerCharacter', 2, 1);
     expect(L.checkFinance(anna, 'house', 100_000, 50, 20)).toEqual({ error: 'Du hast bereits einen offenen Hauskredit.' });
     expect('quote' in L.checkFinance(anna, 'vehicle', 100_000, 50, 20)).toBe(true);
-    expect(L.financeInfo(anna, 'house')).toMatchObject({ enabled: true, minDownPercent: 20, terms: [10, 20, 40], maxLoan: 50_000, hasOpenLoan: true });
+    expect(L.financeInfo(anna, 'house')).toMatchObject({ enabled: true, minDownPercent: 20, terms: [10, 20, 40], maxLoan: 50_000, hasOpenLoan: true, maxActiveLoans: 2, limitReached: false });
+  });
+  it('Standard: höchstens EIN laufender Kredit je Charakter insgesamt (auch in Pfändung/Hypothek)', () => {
+    L.rememberLoan(loan({ kind: 'house', assetId: 7, label: 'Haus 7', status: 'defaulted' }));
+    const res = L.checkFinance(anna, 'vehicle', 100_000, 50, 20);
+    expect(res).toEqual({ error: expect.stringContaining('nur ein aktiver Kredit je Person') });
+    expect((res as { error: string }).error).toContain('Hauskredit für Haus 7');
+    expect(L.financeInfo(anna, 'vehicle')).toMatchObject({
+      hasOpenLoan: false,
+      limitReached: true,
+      maxActiveLoans: 1,
+      activeLoans: [{ kind: 'house', label: 'Haus 7', remaining: 1500, status: 'defaulted' }],
+    });
+    // anderer Charakter nicht betroffen
+    expect(L.activeLimitError(300)).toBeNull();
+  });
+  it('race-sicher: Kauf-Transaktion sperrt die Charakterzeile und zählt laufende Kredite in der DB', async () => {
+    // Speicher sagt „frei“, die DB kennt aber bereits einen offenen Kredit (paralleler Kauf) → Abbruch, Erstattung
+    anna.moneyBank = 30_000;
+    await L.buyHouseFinanced(anna.player, anna, 5, 20, 20);
+    const pay = JSON.parse(String(lastWindow(1)!.args[1])) as { transactionId: number };
+    queryRows.set('COUNT(*) AS `n` FROM `loans`', [{ n: 1 }]);
+    await PAY.settlePayment(anna, 'card', pay.transactionId);
+    expect(anna.moneyBank).toBe(30_000);
+    expect(H.houseById(5)!.sold).toBe(false);
+    expect(anna.ownHouse).toBe(0);
+    expect(L.hasOpenLoan('house', 5)).toBe(false);
+    expect(sqls('INSERT INTO `loans`')).toHaveLength(0);
+    expect(notes(1)).toContain('Du hast bereits einen laufenden Kredit. Es ist nur ein aktiver Kredit je Person erlaubt – tilge ihn zuerst (/kredit).');
+    expect(lockQueries.some((q) => q.includes('FOR UPDATE') && q.includes('`characters`'))).toBe(true);
+  });
+  it('Admin-Verlängerung: Höchstdauer je Vorgang als Einstellung', async () => {
+    await setSetting(fakeDb as unknown as Queryable, 'loans.maxExtendDays', 5, 1);
+    expect(L.S.maxExtendDays.get()).toBe(5);
   });
 });
 
@@ -256,7 +297,7 @@ describe('Autohaus mit Finanzierung', () => {
     await D.openDealer(anna.player, anna, dealer);
     emitted.length = 0;
     await D.buyPrivate(anna.player, anna, 3, 42, { downPercent: 30, term: 10 });
-    expect(notes(1).at(-1)).toBe('Du hast bereits einen offenen Fahrzeugkredit.');
+    expect(notes(1).at(-1)).toContain('nur ein aktiver Kredit je Person'); // 13.12.2026: Grenze insgesamt greift zuerst
     expect(to(1, 'window_show')).toEqual([]);
     D.clearDealerSessions();
   });

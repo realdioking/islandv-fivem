@@ -255,7 +255,7 @@ describe('Labor', () => {
     const loot = slots.inventorySlot(16)!;
     const ctx = { p: cop.player, c: cop, oldInv: 16, newInv: 1, itemId: 60, amount: 1, typeId: 3, weight: 0 };
     expect(loot.release!(ctx)).toBe('ok');
-    vi.setSystemTime(Date.now() + L.LOOT_ACCESS_MS + 1);
+    vi.setSystemTime(Date.now() + L.LOOT_ACCESS_MS() + 1);
     expect(loot.release!(ctx)).toBe('abort');
     expect(L.lootOf(3)).toBeUndefined();
     emitted.length = 0;

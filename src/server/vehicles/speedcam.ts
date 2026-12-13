@@ -9,6 +9,8 @@ import type { IvPlayer, Vec3 } from '../core/player';
 import { world } from '../core/world';
 import { addCrime, speedTicketMail } from '../records';
 import { Fraction } from '../../shared/fractions';
+import { scaledSetting, SECONDS_MS } from '../core/tuning';
+import { defineSetting } from '../core/server-settings';
 
 /**
  * VEH-06 Blitzer (Load/LoadSpeedCamera.cs, Objects/SpeedCamera.cs, RemoteEvent/SpeedCamera/SpeedCameraEvent.cs,
@@ -29,7 +31,9 @@ let cameras: SpeedCamera[] = [];
 export const setCameras = (list: SpeedCamera[]) => {
   cameras = list;
 };
-const COOLDOWN_MS = 6000;
+/** 13.12.2026: Sperre je Account live über /settings; mindestens 3 s (SEC-47-Spamschutz bleibt) */
+const COOLDOWN_MS = scaledSetting('speedcam.cooldownSeconds', 'Blitzer: Sperre nach einer Auslösung je Spieler', 'Fahrzeuge', SECONDS_MS, 6000, { min: 3, max: 600 });
+const TOLERANCE_KMH = defineSetting({ key: 'speedcam.toleranceKmh', label: 'Blitzer: Toleranz über dem Limit (km/h)', category: 'Fahrzeuge', type: 'int', default: 15, min: 0, max: 100, hint: 'erst ab Limit + Toleranz wird geblitzt' });
 /** Toleranz für den Abstand (Client misst pro Frame, Server-Position kann leicht nachhängen) */
 const RANGE_SLACK = 15;
 
@@ -67,10 +71,10 @@ export async function speedShot(p: IvPlayer, c: Character, reported: number): Pr
   if (c.fracFight || c.aduty || GetVehicleType(veh) === 'bike' || cooldown.has(c.accountId)) return;
   const pos = p.position;
   const cam = cameras.find((k) => Math.hypot(pos.x - k.x, pos.y - k.y, pos.z - k.z) <= k.distance + RANGE_SLACK);
-  if (!cam || speed < cam.kmh + 15) return;
+  if (!cam || speed < cam.kmh + TOLERANCE_KMH.get()) return;
   const allowed = cam.kmh;
   cooldown.add(c.accountId);
-  setTimeout(() => cooldown.delete(c.accountId), COOLDOWN_MS);
+  setTimeout(() => cooldown.delete(c.accountId), COOLDOWN_MS());
   if (c.duty) {
     for (const o of characters.values()) {
       if ((o.fractionId !== Fraction.SAPD && o.fractionId !== Fraction.FIB) || o === c) continue;

@@ -100,6 +100,10 @@ const S_NOTIFY = defineSetting({
 });
 
 /** Ein Werbetag in Sekunden (Schnellmodus: 5 Minuten) */
+/** 13.12.2026: Werbebuchungen je Account im Zeitfenster live über /settings (Standard = WEAZEL_LIMITS) */
+const S_ADS_PER_WINDOW = defineSetting({ key: 'weazel.adsPerWindow', label: 'Werbebuchungen je Account im Zeitfenster (max.)', category: CATEGORY, type: 'int', default: 3, min: 1, max: 100 });
+const S_AD_WINDOW_MIN = defineSetting({ key: 'weazel.adWindowMinutes', label: 'Zeitfenster für Werbebuchungen (Minuten)', category: CATEGORY, type: 'int', default: 60, min: 1, max: 1440 });
+const adWindowMs = () => S_AD_WINDOW_MIN.get() * 60_000;
 const AD_DAY_S = tune('Weazel News: Werbetag (s)', 86_400, 300);
 export const AD_DURATIONS = [1, 3, 7] as const;
 
@@ -131,7 +135,7 @@ export const WEAZEL_LIMITS = {
   /** Speichern/Statuswechsel je Charakter im Zeitfenster */
   writesPerWindow: 10,
   writeWindowMs: 10 * 60_000,
-  /** Werbebuchungen je Account im Zeitfenster */
+  /** Werbebuchungen je Account im Zeitfenster – Bestandswerte; live gelten weazel.adsPerWindow/adWindowMinutes */
   adsPerWindow: 3,
   adWindowMs: 60 * 60_000,
   moderationListLimit: LIFEINVADER_LIMITS.moderationListLimit,
@@ -497,7 +501,7 @@ async function bookAdLocked(c: Character, textIn: string, categoryIn: string, da
   if (!isLifeinvaderCategory(categoryIn)) return { error: 'Unbekannte Kategorie.' };
   if (!(AD_DURATIONS as readonly number[]).includes(days)) return { error: 'Ungültige Laufzeit.' };
   if ((await usedSlots()) >= adSlots()) return { error: 'Alle Werbeplätze sind belegt. Bitte versuche es später erneut.' };
-  if (recent(adTimes, c.accountId, WEAZEL_LIMITS.adWindowMs, now).length >= WEAZEL_LIMITS.adsPerWindow) return { error: 'Du hast in kurzer Zeit zu viele Anzeigen gebucht. Bitte warte etwas.' };
+  if (recent(adTimes, c.accountId, adWindowMs(), now).length >= S_ADS_PER_WINDOW.get()) return { error: 'Du hast in kurzer Zeit zu viele Anzeigen gebucht. Bitte warte etwas.' };
 
   const price = roundMoney(adPricePerDay() * days);
   const label = `Weazel News Werbung (${days} ${days === 1 ? 'Tag' : 'Tage'})`;
@@ -549,7 +553,7 @@ async function bookAdLocked(c: Character, textIn: string, categoryIn: string, da
     await refund(c, source, payerBusinessId, price, label);
     return { error: 'Die Buchung ist fehlgeschlagen – das Geld wurde zurückgebucht.' };
   }
-  adTimes.set(c.accountId, [...recent(adTimes, c.accountId, WEAZEL_LIMITS.adWindowMs, now), now]);
+  adTimes.set(c.accountId, [...recent(adTimes, c.accountId, adWindowMs(), now), now]);
   log.info(`Werbung #${id} gebucht: ${advertiser}, ${days} Tage, ${price} $ (${source === 'bank' ? 'Bank' : `Business ${payerBusinessId}`})`);
   return { ok: `Deine Werbung läuft jetzt ${days} ${days === 1 ? 'Tag' : 'Tage'} (${dollars(price)}).`, id };
 }
@@ -771,6 +775,6 @@ export function registerWeazelNews(): void {
     const c = characterOf(p);
     const now = Date.now();
     if (c) recent(writeTimes, c.characterId, WEAZEL_LIMITS.writeWindowMs, now);
-    if (p.accountId !== null) recent(adTimes, p.accountId, WEAZEL_LIMITS.adWindowMs, now);
+    if (p.accountId !== null) recent(adTimes, p.accountId, adWindowMs(), now);
   });
 }

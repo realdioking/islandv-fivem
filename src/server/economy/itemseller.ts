@@ -9,6 +9,7 @@ import { createWorldPed } from '../core/world-entities';
 import { itemDef } from '../inventory/catalog';
 import { onPressE } from '../keypress/press-e';
 import { distance3 as dist, round2, roundMoney } from '../../shared/math';
+import { defineSetting } from '../core/server-settings';
 
 /**
  * ECO-04/ECO-06 Item-Händler (Load/LoadItemseller.cs, Handler/ItemSeller/*, PressE „Item Seller“,
@@ -48,6 +49,10 @@ export interface ItemSeller {
 const RANGE = 3;
 const MENU_TTL = 10 * 60_000;
 const SELL_MS_PER_ITEM = 2000;
+/* 13.12.2026 Einstellungen (/settings, Kategorie „Händler“) – Standard = bisherige Werte */
+const S_SELL_SECONDS = defineSetting({ key: 'itemseller.sellSecondsPerItem', label: 'Händler: Verkaufsdauer je Stück (Sekunden)', category: 'Händler', type: 'int', default: SELL_MS_PER_ITEM / 1000, min: 0, max: 60, hint: 'Fortschrittsbalken beim Verkauf von Rohstoffen; 0 = sofort' });
+const S_FISH_SMALL = defineSetting({ key: 'itemseller.smallFishPercent', label: 'Fischhändler: Preis kleiner Fische (% des Normalpreises)', category: 'Händler', type: 'int', default: 80, min: 0, max: 1000 });
+const S_FISH_LARGE = defineSetting({ key: 'itemseller.largeFishPercent', label: 'Fischhändler: Preis großer Fische (% des Normalpreises)', category: 'Händler', type: 'int', default: 120, min: 0, max: 1000 });
 const sellers = new Map<number, ItemSeller>();
 
 /** Fischarten: Schlüssel-Item (Preis am Händler), normal / klein / groß */
@@ -147,7 +152,7 @@ export function sellFish(c: Character, key: number, normal: number, small: numbe
   }
   const price = found.it.price;
   let total = 0;
-  for (const [id, factor] of [[normal, 1], [small, 0.8], [large, 1.2]] as [number | null, number][]) {
+  for (const [id, factor] of [[normal, 1], [small, S_FISH_SMALL.get() / 100], [large, S_FISH_LARGE.get() / 100]] as [number | null, number][]) {
     if (id === null) continue;
     const amount = c.inv.getItemAmount(id) + c.inv.getBackpackItemAmount(id);
     if (amount <= 0) continue;
@@ -187,7 +192,8 @@ export function sellWithProgress(c: Character, itemId: number, found: { s?: Item
   p.triggerEvent('player_freeze', true);
   p.triggerEvent('player_itemUse', true);
   p.triggerEvent('progress_visible', true);
-  p.triggerEvent('progress_value', amount * 2);
+  const perItem = S_SELL_SECONDS.get();
+  p.triggerEvent('progress_value', amount * perItem);
   setTimeout(() => {
     if (!isConnected(p)) return;
     p.triggerEvent('progress_visible', false);
@@ -214,7 +220,7 @@ export function sellWithProgress(c: Character, itemId: number, found: { s?: Item
     const total = roundMoney(found.it.price * sold);
     c.handTransaction(found.it.text, total);
     notify(p, 'green', 'Händler', `Du hast $${total.toFixed(2)} bekommen!`);
-  }, amount * SELL_MS_PER_ITEM);
+  }, amount * perItem * 1000);
 }
 
 /** item_seller_sell_item("Händler|Item|Preis") – Preis muss zum Händler passen */

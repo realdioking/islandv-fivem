@@ -8,6 +8,7 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { onPressE } from '../keypress/press-e';
+import { defineSetting } from '../core/server-settings';
 import { quickOverride } from '../core/tuning';
 
 /**
@@ -146,7 +147,30 @@ export const MAG_PICKUP: Record<string, { item: number; text: string }> = {
   Compactrifle: { item: 266, text: 'Du hast ein Compact Rifle Magazin abgeholt!' },
   Assaultrifle_mk2: { item: 263, text: 'Du hast ein Assault Rifle MK2 Magazin abgeholt!' },
 };
-const MAG_AMOUNT = 3;
+
+/* ---------- Einstellungen (/settings, Kategorie „Waffenherstellung“; 13.12.2026 live änderbar, Standard = bisher) ---------- */
+const CATEGORY = 'Waffenherstellung';
+const S = {
+  magAmount: defineSetting({ key: 'weaponCrafting.magAmount', label: 'Magazine je abgeholtem Auftrag', category: CATEGORY, type: 'int', default: 3, min: 1, max: 50 }),
+  maxGunOrders: defineSetting({ key: 'weaponCrafting.maxGunOrders', label: 'Offene Waffenaufträge je Charakter (max.)', category: CATEGORY, type: 'int', default: 5, min: 1, max: 50 }),
+  maxMagOrders: defineSetting({ key: 'weaponCrafting.maxMagOrders', label: 'Offene Magazinaufträge je Charakter (max.)', category: CATEGORY, hint: 'Bestand: Maschine erst ab 6 Aufträgen voll', type: 'int', default: 6, min: 1, max: 50 }),
+};
+/** Preis ($) und Dauer (Stunden) je Rezept als Einstellung; Schlüssel z. B. weaponCrafting.gun.assaultriflemk2.price */
+const recipeSettings = new Map<GunRecipe, { price: { get(): number }; hours: { get(): number } }>();
+for (const [kind, list] of [['gun', GUNS], ['mag', MAGS]] as const) {
+  for (const rec of list) {
+    const id = rec.gunname.toLowerCase().replace(/[^a-z0-9]/g, '');
+    recipeSettings.set(rec, {
+      price: defineSetting({ key: `weaponCrafting.${kind}.${id}.price`, label: `${rec.title}${kind === 'mag' && !rec.title.includes('Magazin') ? ' Magazin' : ''}: Preis ($)`, category: CATEGORY, type: 'int', default: rec.price, min: 0, max: 10_000_000 }),
+      hours: defineSetting({ key: `weaponCrafting.${kind}.${id}.hours`, label: `${rec.title}${kind === 'mag' && !rec.title.includes('Magazin') ? ' Magazin' : ''}: Herstellungsdauer (Stunden)`, category: CATEGORY, type: 'int', default: rec.hours, min: 1, max: 168 }),
+    });
+  }
+}
+/** aktueller Preis eines Rezepts (Einstellung, Standard = Rezept) */
+export const recipePrice = (rec: GunRecipe): number => recipeSettings.get(rec)?.price.get() ?? rec.price;
+const recipeHours = (rec: GunRecipe): number => recipeSettings.get(rec)?.hours.get() ?? rec.hours;
+/** Transaktionstitel: der Bestandstitel nennt bei Waffen den Preis – bei geändertem Preis den aktuellen einsetzen */
+const txTitleOf = (rec: GunRecipe, price: number): string => (price === rec.price ? rec.txTitle : rec.txTitle.replace(`${rec.price}$`, `${price}$`));
 
 /** CharacterHandler.isWeaponBuildAllowed (Schwellen 1:1, die Lücke „>= 4“ ist wirkungslos) */
 export function weaponBuildAllowed(activity: number, created: number): boolean {
@@ -236,7 +260,7 @@ function mayBuild(p: IvPlayer, c: Character, kind: 'gun' | 'mag'): boolean {
     return false;
   }
   // Bestand: Waffen voll ab 5, Magazine erst ab 6 (Count > 5) – unverändert übernommen
-  const full = kind === 'gun' ? s.guns.length >= 5 : s.mags.length > 5;
+  const full = kind === 'gun' ? s.guns.length >= S.maxGunOrders.get() : s.mags.length >= S.maxMagOrders.get();
   if (full) {
     notify(p, 'red', 'Herstellung', 'Die Maschine ist voll!');
     close(p);
@@ -248,7 +272,9 @@ function mayBuild(p: IvPlayer, c: Character, kind: 'gun' | 'mag'): boolean {
 export async function startOrder(p: IvPlayer, c: Character, recipe: GunRecipe, kind: 'gun' | 'mag', now: Date = new Date()): Promise<boolean> {
   if (!isGang(c) || c.fracRank < recipe.rank || !nearBench(p, ACTION_RANGE)) return false;
   if (!mayBuild(p, c, kind)) return false;
-  if (c.moneyHand - recipe.price < 0) {
+  const price = recipePrice(recipe);
+  const txTitle = txTitleOf(recipe, price);
+  if (c.moneyHand - price < 0) {
     notify(p, 'red', 'Waffenherstellung', 'Du hast nicht genug Geld dabei!');
     return false;
   }
@@ -257,8 +283,8 @@ export async function startOrder(p: IvPlayer, c: Character, recipe: GunRecipe, k
     return false;
   }
   for (const [item, amount] of recipe.needs) c.inv.takeItem(item, amount);
-  c.handTransaction(recipe.txTitle, -recipe.price);
-  const ready = new Date(now.getTime() + (CRAFT_MS ?? recipe.hours * 3_600_000));
+  c.handTransaction(txTitle, -price);
+  const ready = new Date(now.getTime() + (CRAFT_MS ?? recipeHours(recipe) * 3_600_000));
   const table = kind === 'gun' ? 'creategun' : 'createammu';
   const s = stateOf(c);
   // Audit 12.12.2026: Platz und Tageszähler vor dem ersten await belegen – parallele Aufträge bestanden sonst alle mayBuild
@@ -278,7 +304,7 @@ export async function startOrder(p: IvPlayer, c: Character, recipe: GunRecipe, k
     if (kind === 'gun') s.createdWeapon -= 1;
     else s.createdAmmo -= 1;
     for (const [item, amount] of recipe.needs) c.inv.addItem(item, amount);
-    c.handTransaction(`${recipe.txTitle} (Erstattung)`, recipe.price);
+    c.handTransaction(`${txTitle} (Erstattung)`, price);
     close(p);
     notify(p, 'red', 'Waffenherstellung', 'Der Auftrag konnte nicht gestartet werden, alles wurde erstattet.');
     return false;
@@ -310,7 +336,7 @@ export async function pickup(p: IvPlayer, c: Character, gunname: string, kind: '
     notify(p, 'red', header, `${gunname}${kind === 'mag' ? ' Magazin' : ''} in der Fabrikation!`);
     return false;
   }
-  const amount = kind === 'gun' ? 1 : MAG_AMOUNT;
+  const amount = kind === 'gun' ? 1 : S.magAmount.get();
   if (!c.inv.canAddItem(def.item, amount)) {
     notify(p, 'red', header, 'Du hast nicht genug Platz!');
     return false;

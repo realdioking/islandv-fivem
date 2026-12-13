@@ -76,10 +76,13 @@ beforeAll(async () => {
   b = mk(2, 1);
   c3 = mk(3, 20);
 });
+let now = 1_000_000;
 beforeEach(() => {
   emitted.length = 0;
   executed.length = 0;
   Vo.resetVoiceSync();
+  now = 1_000_000;
+  Vo.setVoiceClock(() => now);
   for (const c of [a, b, c3]) {
     c.inv.removeItems();
     c.inv.addItem(22);
@@ -157,8 +160,17 @@ describe('Funk', () => {
     Vo.syncVoice();
     expect(to(2, 'voice_radio').length).toBe(before + 1);
     await fire('funk_deactivateFunk', 1); // losgelassen
-    expect(last(2).speakers).toEqual([]);
+    // 13.12.2026: bleibt als „aufgehört“ (grau) in der Liste, bis Halte- + Ausblendzeit vorbei sind
+    expect(last(2).speakers.map((x) => [x.id, (x as { talking?: boolean }).talking])).toEqual([[1, false]]);
     expect(last(2).talking).toEqual([]);
+    const n = to(2, 'voice_radio').length;
+    now += 1500 + 600 - 1;
+    Vo.syncVoice();
+    expect(to(2, 'voice_radio').length).toBe(n);
+    now += 1;
+    Vo.syncVoice();
+    expect(to(2, 'voice_radio').length).toBe(n + 1);
+    expect(last(2).speakers).toEqual([]);
     // Verlassen: Verlassender bekommt leeren Stand, der Kanal sofort die neue Mitgliederliste
     await fire('funk_setFunkOffline', 1);
     expect(last(1).members).toEqual([]);
@@ -291,5 +303,109 @@ describe('Sprachchat', () => {
     expect(a.player.serverShared('speakerPartner')).toBe(-1);
     expect(to(2, 'voice_speakerListeners').at(-1)!.args).toEqual(['[]']);
     expect(to(1, 'smartphone_speaker').at(-1)!.args).toEqual([false]);
+  });
+});
+
+describe('Funk-HUD Betreiberwunsch 13.12.2026 (Farbe, Codename, Ausgrauen, höchstens N nach Sprechzeit)', () => {
+  type Sp = { id: number; name: string; talking: boolean; color: string; special: boolean; stay: boolean };
+  const radio = (src: number) => JSON.parse(String(to(src, 'voice_radio').at(-1)!.args[0])) as { speakers: Sp[]; hud: { hold: number; fade: number } };
+  const offAll = async () => {
+    for (const s of [1, 2, 3]) await fire('funk_setFunkOffline', s);
+  };
+
+  it('Namensfarbe = Fraktionsfarbe; ohne Fraktion weiß, unbekannte Fraktion feste helle Farbe', async () => {
+    expect(Vo.fractionHudColor(0)).toBe('#ffffff');
+    expect(Vo.fractionHudColor(2)).toBe(Vo.FRACTION_HUD_COLORS[2]);
+    expect(Vo.fractionHudColor(20)).toMatch(/^#[0-9a-f]{6}$/);
+    expect(Vo.fractionHudColor(20)).toBe(Vo.fractionHudColor(20));
+    expect(Vo.fractionHudColor(20)).not.toBe('#ffffff');
+    await fire('funk_setFunkKanal', 1, 4242, false); // Dauerfunk
+    await fire('funk_setFunkKanal', 3, 4242, false);
+    const sp = radio(1).speakers;
+    expect(sp.find((x) => x.id === 1)).toMatchObject({ color: Vo.FRACTION_HUD_COLORS[1], special: false, talking: true, stay: true });
+    expect(sp.find((x) => x.id === 3)!.color).toBe(Vo.fractionHudColor(20));
+    await offAll();
+  });
+
+  it('Special-Duty: Codename statt Name, schwarz – der Klarname geht an keinen Client', async () => {
+    const keep = { f: a.fractionId, fn: a.firstname, ln: a.lastname };
+    a.firstname = 'Geheim';
+    a.lastname = 'Agentin';
+    a.fractionId = 2;
+    a.swatcn = 'SWAT_FALKE';
+    a.specialduty = true;
+    await fire('funk_setFunkKanal', 1, 4242, true);
+    await fire('funk_setFunkKanal', 2, 4242, true);
+    await fire('funk_activateFunk', 1);
+    expect(radio(2).speakers[0]).toMatchObject({ id: 1, name: 'SWAT_FALKE', color: '#000000', special: true });
+    a.swatcn = '';
+    await fire('funk_deactivateFunk', 1);
+    expect(radio(2).speakers[0]).toMatchObject({ id: 1, name: 'SWAT Officer', special: true, talking: false });
+    a.fractionId = 1; // Fraktion ohne Sondereinheit
+    await fire('funk_activateFunk', 1);
+    expect(radio(2).speakers[0]!.name).toBe('Sondereinheit');
+    expect(emitted.filter((e) => e.name === 'voice_radio').some((e) => String(e.args[0]).includes('Geheim'))).toBe(false);
+    await offAll();
+    Object.assign(a, { fractionId: keep.f, firstname: keep.fn, lastname: keep.ln, swatcn: '' });
+  });
+
+  it('höchstens funk.hudMaxNames; Sendende vor Ausblendenden, dann nach Sprechzeit', async () => {
+    const st = await import('../src/server/core/server-settings');
+    await st.setSetting(fakeDb, 'funk.hudMaxNames', 2, 1);
+    for (const s of [1, 2, 3]) await fire('funk_setFunkKanal', s, 4242, true);
+    // c3 spricht 10 s, b 3 s
+    await fire('funk_activateFunk', 3);
+    now += 10_000;
+    await fire('funk_deactivateFunk', 3);
+    now += 5_000;
+    await fire('funk_activateFunk', 2);
+    now += 3_000;
+    await fire('funk_deactivateFunk', 2);
+    now += 5_000;
+    expect([Vo.talkTimeMs(3, now), Vo.talkTimeMs(2, now), Vo.talkTimeMs(1, now)]).toEqual([10_000, 3_000, 0]);
+    // alle drei senden: die zwei mit der meisten Sprechzeit
+    await fire('funk_activateFunk', 1);
+    await fire('funk_activateFunk', 2);
+    await fire('funk_activateFunk', 3);
+    expect(radio(1).speakers.map((x) => x.id)).toEqual([3, 2]);
+    // c3 hört auf: Sendende (b, a) haben Vorrang vor dem ausblendenden c3
+    await fire('funk_deactivateFunk', 3);
+    expect(radio(1).speakers.map((x) => [x.id, x.talking])).toEqual([[2, true], [1, true]]);
+    await st.setSetting(fakeDb, 'funk.hudMaxNames', 5, 1);
+    Vo.syncVoice();
+    expect(radio(1).speakers.map((x) => [x.id, x.talking])).toEqual([[2, true], [1, true], [3, false]]);
+    await offAll();
+    st.resetSettingValues();
+  });
+
+  it('Sprechzeit gleitend (funk.hudTalkWindowSec), Kanal verlassen setzt sie zurück', async () => {
+    await fire('funk_setFunkKanal', 1, 4242, true);
+    await fire('funk_activateFunk', 1);
+    now += 30_000;
+    await fire('funk_deactivateFunk', 1);
+    expect(Vo.talkTimeMs(1, now)).toBe(30_000);
+    expect(Vo.talkTimeMs(1, now + 50_000)).toBe(10_000); // Fenster 60 s
+    expect(Vo.talkTimeMs(1, now + 60_000)).toBe(0);
+    await fire('funk_setFunkOffline', 1);
+    expect(Vo.talkTimeMs(1, now)).toBe(0);
+  });
+
+  it('Halte-/Ausblendzeit als Einstellung live im Paket; Dauerfunk-Ende graut aus', async () => {
+    const st = await import('../src/server/core/server-settings');
+    await fire('funk_setFunkKanal', 1, 4242, false);
+    await fire('funk_setFunkKanal', 2, 4242, true);
+    expect(radio(2).hud).toEqual({ hold: 1500, fade: 600 });
+    expect(radio(2).speakers[0]).toMatchObject({ id: 1, stay: true, talking: true });
+    await fire('funk_changePushToTalk', 1); // Dauerfunk → PTT
+    expect(radio(2).speakers[0]).toMatchObject({ id: 1, stay: false, talking: false });
+    await st.setSetting(fakeDb, 'funk.hudReleaseHoldMs', 800, 1);
+    await st.setSetting(fakeDb, 'funk.hudReleaseFadeMs', 300, 1);
+    Vo.syncVoice();
+    expect(radio(2).hud).toEqual({ hold: 800, fade: 300 });
+    now += 1100;
+    Vo.syncVoice();
+    expect(radio(2).speakers).toEqual([]);
+    await offAll();
+    st.resetSettingValues();
   });
 });

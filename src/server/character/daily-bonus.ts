@@ -2,6 +2,7 @@ import { db } from '../core/db';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import { isConnected } from '../core/player';
+import { MINUTES_S, scaledSetting } from '../core/tuning';
 import { every } from '../core/timers';
 import { characters, type Character } from './character';
 
@@ -16,6 +17,8 @@ import { characters, type Character } from './character';
  */
 const log = createLogger('dailyBonus');
 const STEP = 60;
+/** 13.12.2026: benötigte Spielzeit bis zum Tagesbonus (Bestand 10800 s = 180 min; Zurücksetzen beim Neustart, admin/restart.ts) */
+export const DAILY_BONUS_SECONDS = scaledSetting('dailyBonus.requiredPlaytime', 'Tagesbonus: benötigte Spielzeit', 'Charakter', MINUTES_S, 10_800, { min: 1, max: 1440 }, 'gilt ab dem nächsten täglichen Zurücksetzen (Neustart)');
 
 export async function dailyBonusTick(c: Character): Promise<void> {
   if (!c.loaded || !isConnected(c.player) || c.dailyBonusTime <= 0) return;

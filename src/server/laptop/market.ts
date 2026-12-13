@@ -7,6 +7,7 @@ import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { can, defineRights } from '../core/rights';
 import { defineSetting } from '../core/server-settings';
+import { scaledSetting, SECONDS_MS } from '../core/tuning';
 import { hooks } from '../core/hooks';
 import { roundMoney } from '../../shared/math';
 import { arg, cleanText, escapeLike } from '../../shared/validation';
@@ -72,6 +73,13 @@ export const MARKET_LIMITS = {
   reasonMax: 255,
   listLimit: 100,
 } as const;
+/**
+ * 13.12.2026 (Betreiberwunsch „Caps/Cooldowns live änderbar“): aktive Anzeigen, Laufzeit und Abstand als Einstellungen,
+ * Standard = MARKET_LIMITS. Text-/Preisgrenzen bleiben feste Schnittstellengrenzen.
+ */
+const S_MAX_ACTIVE = defineSetting({ key: 'market.maxActive', label: 'Aktive Anzeigen je Charakter (max.)', category: 'Marktplatz', type: 'int', default: MARKET_LIMITS.maxActive, min: 1, max: 100 });
+const S_DURATION_DAYS = defineSetting({ key: 'market.durationDays', label: 'Laufzeit einer Anzeige (Tage)', category: 'Marktplatz', hint: 'gilt für neu aufgegebene Anzeigen', type: 'int', default: MARKET_LIMITS.durationDays, min: 1, max: 90 });
+const marketCooldownMs = scaledSetting('market.cooldownSeconds', 'Abstand zwischen zwei neuen Anzeigen je Charakter', 'Marktplatz', SECONDS_MS, MARKET_LIMITS.cooldownMs, { min: 0, max: 86_400 }, '0 = ohne Abstand');
 
 export interface MarketAd {
   id: number;
@@ -213,15 +221,15 @@ export function clearMarketCooldowns(): void {
 function cooldownLeft(characterId: number, now = Date.now()): number {
   const t = lastCreate.get(characterId);
   if (t === undefined) return 0;
-  if (t + MARKET_LIMITS.cooldownMs <= now) {
+  if (t + marketCooldownMs() <= now) {
     lastCreate.delete(characterId); // abgelaufen → aufräumen
     return 0;
   }
-  return Math.ceil((t + MARKET_LIMITS.cooldownMs - now) / 1000);
+  return Math.ceil((t + marketCooldownMs() - now) / 1000);
 }
 /** abgelaufene Abstands-Zeitstempel entfernen (Charaktere, die nicht erneut inserieren) */
 function pruneCooldowns(now = Date.now()): void {
-  for (const [id, t] of lastCreate) if (t + MARKET_LIMITS.cooldownMs <= now) lastCreate.delete(id);
+  for (const [id, t] of lastCreate) if (t + marketCooldownMs() <= now) lastCreate.delete(id);
 }
 function tryLock(characterId: number): boolean {
   if (creating.has(characterId)) return false;
@@ -241,14 +249,14 @@ function quickBlocked(c: Character): string | null {
 
 /** Limit aktiver Anzeigen (Datenbank); Fehlertext oder null */
 async function limitBlocked(c: Character): Promise<string | null> {
-  if ((await activeAdCount(c.characterId)) >= MARKET_LIMITS.maxActive) return `Du hast bereits ${MARKET_LIMITS.maxActive} aktive Anzeigen – lösche zuerst eine.`;
+  if ((await activeAdCount(c.characterId)) >= S_MAX_ACTIVE.get()) return `Du hast bereits ${S_MAX_ACTIVE.get()} aktive Anzeigen – lösche zuerst eine.`;
   return null;
 }
 
 async function insertAd(c: Character, ad: AdInput, fee: number): Promise<number> {
   const res = await db().execute(
     "INSERT INTO `market_ads` (`character_id`, `account_id`, `author_name`, `category`, `title`, `text`, `price`, `phone_number`, `fee`, `status`, `created_at`, `expires_at`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NOW(), DATE_ADD(NOW(), INTERVAL ? DAY))",
-    [c.characterId, c.accountId, `${c.firstname} ${c.lastname}`.slice(0, 128), ad.category, ad.title, ad.text, ad.price, c.phoneNumber, fee, MARKET_LIMITS.durationDays],
+    [c.characterId, c.accountId, `${c.firstname} ${c.lastname}`.slice(0, 128), ad.category, ad.title, ad.text, ad.price, c.phoneNumber, fee, S_DURATION_DAYS.get()],
   );
   return res.insertId;
 }
@@ -319,7 +327,7 @@ export async function createAd(p: IvPlayer, c: Character, input: AdInput): Promi
     const res = await commitAd(c, input, Math.max(0, fee));
     if ('error' in res) return res.error;
     const paid = fee > 0 ? ` Gebühr: ${fee} $ vom Bankkonto.` : '';
-    notify(p, 'green', 'Marktplatz', `Deine Anzeige „${input.title}“ ist online (#${res.id}) – sie läuft ${MARKET_LIMITS.durationDays} Tage.${paid}`, 10);
+    notify(p, 'green', 'Marktplatz', `Deine Anzeige „${input.title}“ ist online (#${res.id}) – sie läuft ${S_DURATION_DAYS.get()} Tage.${paid}`, 10);
     await sendMarket(p, c);
     return null;
   } finally {
@@ -369,8 +377,8 @@ const LIST_STATE = 'marketList';
 export function marketInfo(p: IvPlayer, c: Character) {
   return {
     fee: roundMoney(MARKET_FEE.get()),
-    maxActive: MARKET_LIMITS.maxActive,
-    durationDays: MARKET_LIMITS.durationDays,
+    maxActive: S_MAX_ACTIVE.get(),
+    durationDays: S_DURATION_DAYS.get(),
     limits: { titleMin: MARKET_LIMITS.titleMin, titleMax: MARKET_LIMITS.titleMax, textMin: MARKET_LIMITS.textMin, textMax: MARKET_LIMITS.textMax, priceMax: MARKET_LIMITS.priceMax },
     categories: Object.entries(MARKET_CATEGORIES).map(([key, label]) => ({ key, label })),
     phone: c.phoneNumber,

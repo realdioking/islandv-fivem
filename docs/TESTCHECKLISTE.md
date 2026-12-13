@@ -429,6 +429,15 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Hypothek (Schnellmodus 20 min): Beginn nach 3 verpassten Raten, Erinnerungen, Login-Meldung, Auslösen, Opt-in, Verstaatlichung offline, `/hypotheken`, `/hypothekverlaengern`
 - [ ] Flugzeugträger (Jumppoint 99) und Mount-Zonah-Untergeschoss (Jumppoint 18) prüfen
 
+## 18. Wünsche Runde 3 (13.12.2026)
+
+- [ ] Funk mit Spielern verschiedener Fraktionen: Fraktionsfarben, ohne Fraktion weiß
+- [ ] Special-Duty funkt: Codename schwarz auf hellem Feld, Klarname nirgends
+- [ ] PTT loslassen / Dauerfunk aus: grau, nach ca. 1,5 s ausgeblendet; Werte in /settings → Funk wirken sofort
+- [ ] Mehr als 5 Funker: höchstens 5 Namen, Vielredner oben
+- [ ] Zweiter Kredit wird abgelehnt (Hinweis im Finanzierungsfenster); mit loans.maxActivePerCharacter = 2 möglich
+- [ ] /settings: einige neue Werte ändern (garage.impoundFee, inventory.eatDrinkCooldownMinutes, heat.bribeCost) und Wirkung ohne Neustart prüfen; „Standard“ setzt zurück
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

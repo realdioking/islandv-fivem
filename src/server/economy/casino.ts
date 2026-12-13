@@ -7,6 +7,8 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import { isConnected, type IvPlayer } from '../core/player';
 import { onPressE } from '../keypress/press-e';
+import { defineSetting } from '../core/server-settings';
+import { scaledSetting, SECONDS_MS } from '../core/tuning';
 
 /**
  * ECO-08 Casino: Roulette und Slots mit Item 121 „Casino Token“ (Spezifikation docs/specs/ECO-08-casino.md).
@@ -33,6 +35,14 @@ const SLOTS_RANGE = 2;
 export const BET_MS = 35_000;
 export const SPIN_MS = 15_000;
 export const PAUSE_MS = 15_000;
+
+/* 13.12.2026 Einstellungen (/settings, Kategorie „Casino“) – Standard = bisherige Werte. Slots-Einsatz 5000–15000
+   bleibt fest, weil Slots.vue die Grenzen hart codiert; die Kugellaufzeit (SPIN_MS) gehört zur Roulette-Animation. */
+const CATEGORY = 'Casino';
+const S_ROULETTE_MAX = defineSetting({ key: 'casino.rouletteMaxBet', label: 'Roulette: höchster Einsatz je Wette (Token)', category: CATEGORY, type: 'int', default: ROULETTE_MAX, min: 1, max: 10_000_000 });
+const S_ROULETTE_BETS = defineSetting({ key: 'casino.rouletteBetsPerRound', label: 'Roulette: Wetten je Charakter und Runde (max.)', category: CATEGORY, type: 'int', default: 2, min: 1, max: 20 });
+const betMs = scaledSetting('casino.rouletteBetSeconds', 'Roulette: Setzphase', CATEGORY, SECONDS_MS, BET_MS, { min: 10, max: 300 }, 'wirkt ab der nächsten Runde');
+const pauseMs = scaledSetting('casino.roulettePauseSeconds', 'Roulette: Pause nach dem Ergebnis', CATEGORY, SECONDS_MS, PAUSE_MS, { min: 5, max: 300 }, 'wirkt ab der nächsten Runde');
 
 type V3 = { x: number; y: number; z: number };
 let tables: V3[] = [];
@@ -93,7 +103,7 @@ function eventToTable(name: string): void {
 export function pressERoulette(p: IvPlayer, c: Character): boolean {
   if (!nearAny(p, tables, ROULETTE_RANGE)) return false;
   roulette.players.add(p);
-  p.triggerEvent('window_show', 'Roulette', JSON.stringify({ token: c.inv.getItemAmount(TOKEN), maximalToken: ROULETTE_MAX, placeBetAllowed: roulette.allowBet }));
+  p.triggerEvent('window_show', 'Roulette', JSON.stringify({ token: c.inv.getItemAmount(TOKEN), maximalToken: S_ROULETTE_MAX.get(), placeBetAllowed: roulette.allowBet }));
   p.triggerEvent('mouse_set', true);
   return true;
 }
@@ -101,8 +111,8 @@ export function pressERoulette(p: IvPlayer, c: Character): boolean {
 export function setBet(p: IvPlayer, c: Character, field: number, amount: number): void {
   if (!roulette.players.has(p) || !nearAny(p, tables, ROULETTE_RANGE)) return;
   if (!roulette.allowBet) return;
-  if (amount <= 0 || amount > ROULETTE_MAX || amount > c.inv.getItemAmount(TOKEN)) return;
-  if (roulette.bets.filter((b) => b.characterId === c.characterId).length >= 2) {
+  if (amount <= 0 || amount > S_ROULETTE_MAX.get() || amount > c.inv.getItemAmount(TOKEN)) return;
+  if (roulette.bets.filter((b) => b.characterId === c.characterId).length >= S_ROULETTE_BETS.get()) {
     notify(p, 'red', 'Roulette', 'Du kannst keine Wette mehr platzieren!');
     return;
   }
@@ -159,9 +169,9 @@ function startRouletteLoop(random: () => number = Math.random): void {
         setTimeout(() => {
           safe(openBet)();
           cycle();
-        }, PAUSE_MS);
+        }, pauseMs());
       }, SPIN_MS);
-    }, BET_MS);
+    }, betMs());
   };
   cycle();
 }

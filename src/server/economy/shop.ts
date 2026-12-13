@@ -15,6 +15,7 @@ import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { requestPayment } from './payment';
 import { roundMoney } from '../../shared/math';
 import { HUNTING_ITEMS } from '../../shared/hunting';
+import { defineSetting } from '../core/server-settings';
 
 /**
  * ECO-04 Läden (Load/LoadShop.cs, Handler/Shop/ShopHandler.cs, RemoteEvent/Shop/ShopEvent.cs shop_buy/_complete,
@@ -27,14 +28,23 @@ import { HUNTING_ITEMS } from '../../shared/hunting';
  */
 const log = createLogger('shop');
 const SHOP_RANGE = 2;
-const FRACTION_SHARE = 0.15;
-const BUSINESS_SHARE = 0.85;
+/** Standardanteile in Prozent (live: shop.fractionSharePercent / shop.businessSharePercent) */
+const FRACTION_SHARE_PERCENT = 15;
+const BUSINESS_SHARE_PERCENT = 85;
 const MAX_AMOUNT = 1000;
 const BAG_ITEMS = new Set([23, 24, 25, 26, 238, 202]);
 /** Items, die nur mit Jagdschein verkauft werden (V052) */
 const HUNTING_LICENSE_ITEMS: ReadonlySet<number> = new Set([HUNTING_ITEMS.rifle, HUNTING_ITEMS.ammo]);
 /** Laden 37 hat Öffnungszeiten 8–21 Uhr (BUG-46: im Bestand nie geschlossen, Bedingung mit && statt ||) */
 const TIMED_SHOP = 37;
+
+/* 13.12.2026 Einstellungen (/settings, Kategorie „Läden“) – Standard = bisherige Werte */
+const CATEGORY = 'Läden';
+const S_FRACTION_SHARE = defineSetting({ key: 'shop.fractionSharePercent', label: 'Laden-Einnahmen: Anteil an die Schutzgeld-Fraktion (%)', category: CATEGORY, type: 'int', default: FRACTION_SHARE_PERCENT, min: 0, max: 100 });
+const S_BUSINESS_SHARE = defineSetting({ key: 'shop.businessSharePercent', label: 'Laden-Einnahmen: Anteil an das besitzende Unternehmen (%)', category: CATEGORY, type: 'int', default: BUSINESS_SHARE_PERCENT, min: 0, max: 100, hint: 'mit Schutzgeld-Fraktion nie mehr als der Rest nach deren Anteil' });
+const S_FIGHT_PROTECTION = defineSetting({ key: 'shop.fightProtectionDays', label: 'Laden: Schutz vor erneutem Gebietskampf nach einem Kampf (Tage)', category: CATEGORY, type: 'int', default: 3, min: 0, max: 60, hint: '0 = sofort wieder angreifbar' });
+const S_OPEN_FROM = defineSetting({ key: 'shop.timedShopOpenHour', label: 'Laden 37: öffnet um (Uhr)', category: CATEGORY, type: 'int', default: 8, min: 0, max: 23 });
+const S_CLOSE_AT = defineSetting({ key: 'shop.timedShopCloseHour', label: 'Laden 37: schließt um (Uhr)', category: CATEGORY, type: 'int', default: 21, min: 1, max: 24, hint: 'Serverzeit; geöffnet von „öffnet“ bis vor dieser Stunde' });
 
 export interface ShopItem {
   itemId: number;
@@ -67,7 +77,7 @@ export interface Shop extends Vec3 {
 /** ShopHandler.fracFightAllowed: 3 Tage nach dem letzten Kampf, nie bei Waffenläden (Bestand: nur beim Laden berechnet) */
 export function fracFightAllowed(s: Shop, now = new Date()): boolean {
   if (s.isGunstore) return false;
-  return !s.lastFight || now.getTime() >= s.lastFight.getTime() + 3 * 86_400_000;
+  return !s.lastFight || now.getTime() >= s.lastFight.getTime() + S_FIGHT_PROTECTION.get() * 86_400_000;
 }
 
 /** ShopHandler.setBlip / setBlipColor: Blip mit neuer Farbe neu erstellen */
@@ -258,7 +268,7 @@ function checkCart(c: Character, s: Shop, cart: CartLine[]): string | null {
 }
 
 export function isClosed(shopId: number, hour = new Date().getHours()): boolean {
-  return shopId === TIMED_SHOP && (hour < 8 || hour >= 21);
+  return shopId === TIMED_SHOP && (hour < S_OPEN_FROM.get() || hour >= S_CLOSE_AT.get());
 }
 
 /** shop_buy */
@@ -300,8 +310,9 @@ export async function deliver(c: Character, s: Shop, cart: CartLine[], total: nu
     }
   }
   // Audit 12.12.2026: Anteile so runden, dass zusammen nie mehr als der Kaufpreis verbucht wird
-  const fracShare = roundMoney(total * FRACTION_SHARE);
-  const businessShare = s.owningFrac > 0 ? Math.min(roundMoney(total * BUSINESS_SHARE), total - fracShare) : roundMoney(total * BUSINESS_SHARE);
+  const businessRaw = roundMoney((total * S_BUSINESS_SHARE.get()) / 100);
+  const fracShare = roundMoney((total * S_FRACTION_SHARE.get()) / 100);
+  const businessShare = s.owningFrac > 0 ? Math.min(businessRaw, total - fracShare) : businessRaw;
   if (s.owningFrac > 0) await fractionBankTransaction(s.owningFrac, fracShare).catch((e) => log.error('Schutzgeld-Anteil nicht gebucht', e));
   if (s.ownerBusinessId > 0) {
     await businessBankTransaction(s.ownerBusinessId, 'Shopeinnahmen', businessShare, c.characterId).catch((e) => log.error('Business-Anteil nicht gebucht', e));

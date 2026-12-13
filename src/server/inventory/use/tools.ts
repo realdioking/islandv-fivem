@@ -4,6 +4,7 @@ import { toDbDateTime } from '../../../shared/datetime';
 import { db } from '../../core/db';
 import { logItemUse } from '../../core/gamelog';
 import { notify } from '../../core/notify';
+import { defineSetting } from '../../core/server-settings';
 import { players, type IvPlayer } from '../../core/player';
 import { fractionBases } from '../../fraction/core';
 import { setClothes } from '../../character/skin';
@@ -28,19 +29,21 @@ import { Fraction } from '../../../shared/fractions';
  */
 const KNEEL = { dict: 'amb@medic@standing@kneel@base', anim: 'base' };
 const TEND = { dict: 'amb@medic@standing@tendtodead@idle_a', anim: 'idle_a' };
-const BONUS_DAYS = 7;
+/** 13.12.2026: Laufzeit der Bonus-Items (doppelte EXP/Farming/Payday) als Einstellung, Standard 7 Tage */
+const S_BONUS_DAYS = defineSetting({ key: 'inventory.bonusItemDays', label: 'Bonus-Items (doppelte EXP/Farming/Payday): Laufzeit (Tage)', category: 'Inventar', type: 'int', default: 7, min: 1, max: 365 });
 export const BONUS_ITEMS = { 371: 'doubleXpUntil', 372: 'doubleFarmingUntil', 376: 'doublePaydayUntil' } as const;
-const BONUS_TEXT: Record<number, string> = {
-  371: 'Du erhältst 7 Tage lang doppelte EXP bei jedem Payday!',
-  372: 'Du erhältst 7 Tage lang doppelte Farming-Ausbeute!',
-  376: 'Du erhältst 7 Tage lang doppelte Payday-Einnahmen!',
+const BONUS_TEXT: Record<number, (days: string) => string> = {
+  371: (d) => `Du erhältst ${d} lang doppelte EXP bei jedem Payday!`,
+  372: (d) => `Du erhältst ${d} lang doppelte Farming-Ausbeute!`,
+  376: (d) => `Du erhältst ${d} lang doppelte Payday-Einnahmen!`,
 };
 
 /** CharacterHandler.setDoubleBonusAndSave */
 export async function useBonus(c: Character, itemId: 371 | 372 | 376, now = new Date()): Promise<void> {
   if (!c.inv.consumeOne(itemId)) return;
   logItemUse(c.characterId, itemId);
-  c[BONUS_ITEMS[itemId]] = new Date(now.getTime() + BONUS_DAYS * 86_400_000);
+  const days = S_BONUS_DAYS.get();
+  c[BONUS_ITEMS[itemId]] = new Date(now.getTime() + days * 86_400_000);
   const d = (x: Date | null) => (x ? toDbDateTime(x) : null);
   await db().execute('UPDATE `characters` SET `double_xp_until` = ?, `double_farming_until` = ?, `double_payday_until` = ? WHERE `id` = ?', [
     d(c.doubleXpUntil),
@@ -48,7 +51,7 @@ export async function useBonus(c: Character, itemId: 371 | 372 | 376, now = new 
     d(c.doublePaydayUntil),
     c.characterId,
   ]);
-  notify(c.player, 'green', 'Bonus', BONUS_TEXT[itemId]!);
+  notify(c.player, 'green', 'Bonus', BONUS_TEXT[itemId]!(days === 1 ? '1 Tag' : `${days} Tage`));
 }
 
 /** Item 48 Grinder: Gras (9) → gegrindetes Gras (56), im LSMC medizinisches Gras (315) */

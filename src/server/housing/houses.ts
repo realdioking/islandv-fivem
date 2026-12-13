@@ -18,6 +18,7 @@ import { onPressL, PressLOrder } from '../keypress/press-l';
 import { openGarageWindow, setHouseGarages, type GarageVehicle, type SpawnPoint } from '../vehicles/garage';
 import { onKeyChanged, setHouseOwnerCheck } from '../vehicles/keys';
 import { can, defineRights } from '../core/rights';
+import { defineSetting } from '../core/server-settings';
 import { round2, roundMoney } from '../../shared/math';
 import { dbNum as n } from '../core/db-values';
 
@@ -66,9 +67,12 @@ const EXPANSION_RANGE = 3;
 const BASEMENT_POS: Vec3 = { x: 1094.988, y: -3101.776, z: -39.00363 };
 const BASEMENT_RANGE = 10;
 const BASEMENT_INTERIOR = 41;
-const RENT_MAX = 5000;
-const UPGRADE_PRICE = 250_000;
+/** Standardwerte; live über die Einstellungen (13.12.2026, Kategorie „Immobilien“) */
 export const EXPANSION_MAX_WEIGHT = 100;
+const S_RENT_MAX = defineSetting({ key: 'houses.rentMax', label: 'Haus: Miete höchstens ($, ausschließlich)', category: 'Immobilien', hint: 'Miete muss kleiner als dieser Wert sein', type: 'int', default: 5000, min: 1, max: 1_000_000 });
+const S_BASEMENT_PRICE = defineSetting({ key: 'houses.basementUpgradePrice', label: 'Haus: Kellerausbau je Stufe ($)', category: 'Immobilien', type: 'int', default: 250_000, min: 0, max: 100_000_000, hint: 'Anzeige im Hausfenster ist fest (250.000)' });
+const S_GARAGE_PRICE = defineSetting({ key: 'houses.garageUpgradePrice', label: 'Haus: Garagenausbau ($)', category: 'Immobilien', type: 'int', default: 250_000, min: 0, max: 100_000_000, hint: 'Anzeige im Hausfenster ist fest (250.000)' });
+const S_EXPANSION_WEIGHT = defineSetting({ key: 'houses.expansionMaxWeight', label: 'Haus: Lager für Ausbaumaterial, Kapazität (kg)', category: 'Immobilien', type: 'int', default: EXPANSION_MAX_WEIGHT, min: 10, max: 5000 });
 export const EXPANSION_ITEMS: readonly number[] = [29, 222, 224];
 /** Materialbedarf je Ausbaustufe [Item 29, 222, 224] */
 const MATERIALS_LEVEL2: readonly [number, number, number] = [100, 40, 30];
@@ -451,7 +455,7 @@ export async function setRent(p: IvPlayer, c: Character, id: number, rent: numbe
   const h = houseAtDoor(p, id);
   if (!h) return;
   if (!isOwner(c, h)) return notify(p, 'red', 'Haus', 'Du bist nicht der Besitzer des Hauses!');
-  if (rent >= RENT_MAX) return notify(p, 'red', 'Haus', 'Die Miete ist zu hoch!');
+  if (rent >= S_RENT_MAX.get()) return notify(p, 'red', 'Haus', 'Die Miete ist zu hoch!');
   if (rent < 0) return notify(p, 'red', 'Haus', 'Die Miete darf nicht negativ sein!'); // SEC-50
   h.rent = roundMoney(rent);
   notify(p, 'green', 'Haus', 'Die Miete wurde angepasst!');
@@ -546,9 +550,10 @@ export async function upgradeBasement(p: IvPlayer, c: Character, id: number): Pr
 async function upgradeBasementLocked(p: IvPlayer, c: Character, h: House): Promise<void> {
   if (!(await mayUpgrade(c, h))) return notify(p, 'red', 'Haus', 'Du bist nicht der Besitzer des Hauses!');
   if (h.buildingLevel === 3) return notify(p, 'red', 'Haus', 'Dein Keller ist komplett ausgebaut!');
-  if (c.moneyHand < UPGRADE_PRICE) return notify(p, 'red', 'Haus', 'Du hast nicht genug Geld mit!');
+  const upgradePrice = S_BASEMENT_PRICE.get();
+  if (c.moneyHand < upgradePrice) return notify(p, 'red', 'Haus', 'Du hast nicht genug Geld mit!');
   if (h.buildingLevel === 0) {
-    c.handTransaction(`Haus Ausbau. Haus ID: ${h.id}`, -UPGRADE_PRICE);
+    c.handTransaction(`Haus Ausbau. Haus ID: ${h.id}`, -upgradePrice);
     h.buildingLevel = 1;
     h.hasBasement = true;
     notify(p, 'green', 'Haus', 'Der Keller wird ausgebaut!');
@@ -561,7 +566,7 @@ async function upgradeBasementLocked(p: IvPlayer, c: Character, h: House): Promi
   h.basementWeight = round2(h.basementWeight + 100);
   h.buildingLevel += 1;
   h.hasBasement = true;
-  c.handTransaction(`Haus Ausbau. Haus ID: ${h.id}`, -UPGRADE_PRICE);
+  c.handTransaction(`Haus Ausbau. Haus ID: ${h.id}`, -upgradePrice);
   notify(p, 'green', 'Haus', 'Der Keller wird ausgebaut!');
   await db().execute('UPDATE `house` SET `hasBasement` = 1, `buildingLevel` = ?, `basementWeight` = ? WHERE `id` = ?', [h.buildingLevel, h.basementWeight, h.id]);
 }
@@ -573,12 +578,13 @@ export async function upgradeGarage(p: IvPlayer, c: Character, id: number): Prom
 }
 async function upgradeGarageLocked(p: IvPlayer, c: Character, h: House): Promise<void> {
   if (!(await mayUpgrade(c, h))) return notify(p, 'red', 'Haus', 'Du bist nicht der Besitzer des Hauses!');
-  if (c.moneyHand < UPGRADE_PRICE) return notify(p, 'red', 'Haus', 'Du hast nicht genug Geld mit!');
+  const upgradePrice = S_GARAGE_PRICE.get();
+  if (c.moneyHand < upgradePrice) return notify(p, 'red', 'Haus', 'Du hast nicht genug Geld mit!');
   if (!h.allowGarage) return notify(p, 'red', 'Haus', 'Du kannst keine Garage ausbauen!');
   // Audit 12.12.2026: zweiter Klick kostete erneut 250.000 $ ohne Gegenleistung (auch im Bestand)
   if (h.hasGarage) return notify(p, 'red', 'Haus', 'Das Haus hat bereits eine Garage!');
   if (!takeExpansionMaterials(h, c, MATERIALS_GARAGE)) return notify(p, 'red', 'Haus', materialsText(MATERIALS_GARAGE));
-  c.handTransaction(`Garage Ausbau. Haus ID: ${h.id}`, -UPGRADE_PRICE);
+  c.handTransaction(`Garage Ausbau. Haus ID: ${h.id}`, -upgradePrice);
   h.hasGarage = true;
   notify(p, 'green', 'Haus', 'Die Garage wird ausgebaut!');
   await db().execute('UPDATE `house` SET `hasGarage` = 1 WHERE `id` = ?', [h.id]);
@@ -636,7 +642,7 @@ function registerHouseStorage(): void {
     find(p, c, found) {
       if (BLOCKING.some((k) => found.has(k)) || found.has('house')) return null;
       const h = openExpansionStorage(p, c);
-      return h ? { items: h.expansion.list(), maxWeight: EXPANSION_MAX_WEIGHT, type: h.id, bag: h.expansion } : null;
+      return h ? { items: h.expansion.list(), maxWeight: S_EXPANSION_WEIGHT.get(), type: h.id, bag: h.expansion } : null;
     },
   });
 
@@ -684,7 +690,7 @@ function registerHouseStorage(): void {
         notify(ctx.p, 'red', 'Inventar', 'Nur Ausbau-Materialien (Item 29, 222, 224) dürfen ins Materiallager!');
         return false;
       }
-      if (h.expansion.weight() + ctx.weight > EXPANSION_MAX_WEIGHT) {
+      if (h.expansion.weight() + ctx.weight > S_EXPANSION_WEIGHT.get()) {
         notify(ctx.p, 'red', 'Inventar', 'So viel platz hast du nicht mehr! (Max. 100 kg)');
         return false;
       }

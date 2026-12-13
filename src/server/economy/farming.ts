@@ -20,7 +20,7 @@ import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
 import { roundMoney, distance3 as dist } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
-import { quickOverride } from '../core/tuning';
+import { MINUTES_MS, quickOverride, scaledSetting } from '../core/tuning';
 import { defineSetting } from '../core/server-settings';
 import { clearFarmingBlips, onFieldPresence, registerFarmingWorld, setFieldAreas, setupFarmingWorld, type FieldCluster } from './farming-routes';
 import { anticheatLog } from '../anticheat/report';
@@ -99,9 +99,9 @@ interface Spot {
 export const FARM_SPEED_FACTOR = 1.5;
 export const PROCESS_TIME_FACTOR = 1.5;
 /** Sekunden-Countdown je Ernte (Takt = Wert + 1 s) */
-export const farmCountdown = (f: Pick<Field, 'farmingTime'>): number => Math.max(1, Math.round((f.farmingTime + 1) / FARM_SPEED_FACTOR) - 1);
+export const farmCountdown = (f: Pick<Field, 'farmingTime'>): number => Math.max(1, Math.round((f.farmingTime + 1) / S_FARM_SPEED.get()) - 1);
 /** Verarbeitungsdauer je Durchlauf in Sekunden */
-export const processDuration = (pr: Pick<Processor, 'time'>): number => Math.round(pr.time * PROCESS_TIME_FACTOR);
+export const processDuration = (pr: Pick<Processor, 'time'>): number => Math.round(pr.time * S_PROCESS_FACTOR.get());
 
 export const PROCESS_MAX_WEIGHT = 400;
 export const PROCESS_TICK_S = 5;
@@ -164,8 +164,15 @@ export const S_GOLD_BACKPACK_CHANCE = defineSetting({
   min: 0,
   max: 249,
 });
+/* 13.12.2026 (Betreiberwunsch „alle Caps/Cooldowns live änderbar“) – Standard = bisherige Werte */
+const S_FARM_SPEED = defineSetting({ key: 'farming.harvestSpeedFactor', label: 'Ernte-Takt: Beschleunigung (Faktor)', category: SETTINGS_CATEGORY, hint: 'Takt = (farmingTime + 1 s) / Faktor; 1 = wie in der DB', type: 'number', default: FARM_SPEED_FACTOR, min: 0.1, max: 10 });
+const S_PROCESS_FACTOR = defineSetting({ key: 'farming.processTimeFactor', label: 'Verarbeitungsdauer: Faktor auf die DB-Zeit', category: SETTINGS_CATEGORY, hint: '1 = wie in der DB; wirkt ab dem nächsten Durchlauf', type: 'number', default: PROCESS_TIME_FACTOR, min: 0.1, max: 10 });
+const S_PROCESS_MAX_WEIGHT = defineSetting({ key: 'farming.processMaxWeight', label: 'Verarbeiter: Höchstgewicht je Charakter (kg)', category: SETTINGS_CATEGORY, type: 'int', default: PROCESS_MAX_WEIGHT, min: 10, max: 100_000 });
+const S_AIR_FILTER_PRICE = defineSetting({ key: 'farming.airFilterPrice', label: 'Luftfilter herstellen: Kosten ($)', category: SETTINGS_CATEGORY, type: 'int', default: 1500, min: 0, max: 1_000_000 });
+const weaponPartsSeconds = scaledSetting('farming.weaponPartsCraftSeconds', 'Waffenteile herstellen: Dauer', SETTINGS_CATEGORY, { name: 'Sekunden', scale: 1 }, 20, { min: 1, max: 3600 });
+const airFilterSeconds = scaledSetting('farming.airFilterCraftSeconds', 'Luftfilter herstellen: Dauer', SETTINGS_CATEGORY, { name: 'Sekunden', scale: 1 }, 120, { min: 1, max: 3600 });
 export const SPEED_ITEM = 210;
-const SPEED_MS = 18 * 60 * 1000;
+const speedMs = scaledSetting('farming.speedItemMinutes', 'Speed (Item 210): Wirkungsdauer', SETTINGS_CATEGORY, MINUTES_MS, 18 * 60 * 1000, { min: 1, max: 240 });
 /** Punkt-zu-Punkt: E wirkt bis zu diesem waagerechten Abstand vom Punkt (m) … */
 export const POINT_RANGE = 2.5;
 /** … und diesem Höhenunterschied (Punkt-z = Feldpunkt-z, der Boden kann im Feld abweichen) */
@@ -487,7 +494,7 @@ export async function pressEProcessor(p: IvPlayer, c: Character): Promise<boolea
 
 /** Läuft dieser Verarbeiter für den Charakter (genug Rohstoff, Fraktionsrecht, Gewicht)? Bedingungen wie im Bestand */
 function processorReady(c: Character, pr: Processor | undefined, bag: PersistentBag): pr is Processor {
-  return !!pr && fractionMayProcess(pr, c.fractionId) && processWeight(c, pr) <= PROCESS_MAX_WEIGHT && bag.amount(pr.itemId) >= pr.amount;
+  return !!pr && fractionMayProcess(pr, c.fractionId) && processWeight(c, pr) <= S_PROCESS_MAX_WEIGHT.get() && bag.amount(pr.itemId) >= pr.amount;
 }
 
 /**
@@ -605,7 +612,7 @@ export function pressECraft(p: IvPlayer, c: Character): boolean {
       const has = () => c.inv.getItemAmount(28) >= 2 && c.inv.getItemAmount(29) >= 4 && c.inv.getItemAmount(30) >= 2;
       if (!has()) notify(p, 'red', 'Waffenherstellung', 'Benötigt: 2x Plastik 2x Stahl 4x Eisen!');
       else
-        craft(c, 20, has, () => {
+        craft(c, weaponPartsSeconds(), has, () => {
           c.inv.takeItem(28, 2);
           c.inv.takeItem(29, 4);
           c.inv.takeItem(30, 2);
@@ -618,13 +625,14 @@ export function pressECraft(p: IvPlayer, c: Character): boolean {
     if (restartMode()) notify(p, 'red', 'Arbeit', 'Das ist mir zu Spät. Komm später wieder!');
     else if (crafting.has(c.characterId)) return true;
     else {
-      const has = () => c.inv.getItemAmount(30) >= 4 && c.inv.getItemAmount(51) >= 48 && c.moneyHand >= 1500;
-      if (!has()) notify(p, 'red', 'Herstellung', 'Benötigt: 4x Plastik, 48x Holzkohlepulver und 1500$');
+      const price = S_AIR_FILTER_PRICE.get();
+      const has = () => c.inv.getItemAmount(30) >= 4 && c.inv.getItemAmount(51) >= 48 && c.moneyHand >= price;
+      if (!has()) notify(p, 'red', 'Herstellung', `Benötigt: 4x Plastik, 48x Holzkohlepulver und ${price}$`);
       else
-        craft(c, 120, has, () => {
+        craft(c, airFilterSeconds(), has, () => {
           c.inv.takeItem(30, 4);
           c.inv.takeItem(51, 48);
-          c.handTransaction('Luftfilter herstellen', -1500);
+          c.handTransaction('Luftfilter herstellen', -price);
           c.inv.addItem(228, 1);
         }, { pos: AIR_FILTER_POS, range: 6 });
     }
@@ -655,7 +663,7 @@ function useSpeed(c: Character): void {
       setTimeout(() => {
         tookSpeed.delete(id);
         if (isConnected(c.player)) c.player.triggerEvent('player_stopEffect', 'DrugsDrivingIn');
-      }, SPEED_MS);
+      }, speedMs());
     },
   });
 }
@@ -703,7 +711,7 @@ export function registerFarming(): void {
       if (!pr) return null;
       const bag = bagFor(c, pr.id);
       const items = bag.list().filter(([id]) => id === pr.itemId || id === pr.outItem);
-      return { items, maxWeight: PROCESS_MAX_WEIGHT, type: pr.id, workingName: pr.name, bag };
+      return { items, maxWeight: S_PROCESS_MAX_WEIGHT.get(), type: pr.id, workingName: pr.name, bag };
     },
   });
 
@@ -717,7 +725,7 @@ export function registerFarming(): void {
         notify(p, 'red', 'Inventar', 'Das kannst du hier nicht verarbeiten!');
         return false;
       }
-      if (processWeight(c, pr) + weight >= PROCESS_MAX_WEIGHT) {
+      if (processWeight(c, pr) + weight >= S_PROCESS_MAX_WEIGHT.get()) {
         notify(p, 'red', 'Inventar', 'So viel platz hast du nicht mehr!');
         return false;
       }

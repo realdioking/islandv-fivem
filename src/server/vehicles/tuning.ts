@@ -22,6 +22,7 @@ import { despawnAndForget, vehicleByEntity, vehicleById, type IvVehicle } from '
 import { can, defineRights } from '../core/rights';
 import { round2 as money } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
+import { defineSetting } from '../core/server-settings';
 
 const R = defineRights('Tuning', {
   tune: { label: '/tune – Tuning-Menü am eigenen Fahrzeug öffnen', minRank: 7 },
@@ -45,6 +46,17 @@ const R = defineRights('Tuning', {
  *   dem zahlenden Unternehmen gut. character_vehicles_tuning hat keinen Schlüssel – ON DUPLICATE KEY legte Dubletten an.
  */
 const log = createLogger('tuning');
+
+/* ---------- Einstellungen (13.12.2026, Betreiberwunsch: live über /settings, Kategorie „Tuning & KFZ“) ---------- */
+const TUNING_CATEGORY = 'Tuning & KFZ';
+const S_MAX_WORK = defineSetting({ key: 'tuning.maxWorkPrice', label: 'Tuning: höchste Arbeitskosten je Auftrag ($)', category: TUNING_CATEGORY, type: 'int', default: 50_000, min: 0, max: 10_000_000 });
+const S_WORK_TIME = defineSetting({ key: 'tuning.workTimePercent', label: 'Tuning: Werkstattzeit in % der Bestandszeiten', category: TUNING_CATEGORY, type: 'int', default: 100, min: 0, max: 1000, hint: '0 = sofort fertig; Bestand je Teil 5–50 Minuten' });
+const S_PART_PERCENT = defineSetting({ key: 'tuning.partPricePercent', label: 'Tuning: Preis je Teil in % des Fahrzeugpreises', category: TUNING_CATEGORY, type: 'number', default: 1, min: 0, max: 100 });
+/** feste Rechnungsposten der Anmeldung (Anmeldegebühr, Arbeitskosten); der Rest ist der Kennzeichen-Anteil */
+const PLATE_REGISTRATION = 1500;
+const PLATE_WORK = 750;
+const S_PLATE = defineSetting({ key: 'tuning.platePrice', label: 'Anmeldung mit generiertem Kennzeichen: Gesamtpreis ($)', category: TUNING_CATEGORY, type: 'int', default: 3000, min: PLATE_REGISTRATION + PLATE_WORK, max: 1_000_000, hint: '20 % an den Mitarbeiter, 60 % an Fraktion 4' });
+const S_WISH_PLATE = defineSetting({ key: 'tuning.wishPlatePrice', label: 'Anmeldung mit Wunschkennzeichen: Gesamtpreis ($)', category: TUNING_CATEGORY, type: 'int', default: 10_000, min: PLATE_REGISTRATION + PLATE_WORK, max: 10_000_000, hint: '20 % an den Mitarbeiter, 60 % an Fraktion 4' });
 
 /* ---------- Kategorien und Werkstätten ---------- */
 export interface TuningCategory {
@@ -130,8 +142,9 @@ const PART_MINUTES: Record<number, number> = {
   25: 5, 26: 20, 27: 20, 28: 20, 29: 30, 30: 15, 31: 10, 32: 20, 33: 15, 34: 20, 35: 10, 36: 10, 37: 15, 38: 30, 39: 40,
   40: 10, 41: 30, 42: 30, 43: 25, 44: 20, 45: 30, 46: 20, 48: 15, 53: 5, 54: 30, 55: 15,
 };
+/** 13.12.2026: Faktor auf die Werkstattzeit (Einstellung tuning.workTimePercent, 100 = Bestand) */
 export const tuningMinutes = (parts: { categoryID: number; tuningID: number }[]) =>
-  parts.reduce((m, p) => (p.tuningID >= 0 ? m + (PART_MINUTES[p.categoryID] ?? 25) : m), 0);
+  Math.round((parts.reduce((m, p) => (p.tuningID >= 0 ? m + (PART_MINUTES[p.categoryID] ?? 25) : m), 0) * S_WORK_TIME.get()) / 100);
 /** BUG-56: „HH:MM“ korrekt mit führender Null */
 export const formatDuration = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
@@ -359,7 +372,7 @@ export async function addParts(p: IvPlayer, c: Character, data: string, payPerso
     return;
   }
   const payer = findPayer(payPerson);
-  if (!Number.isFinite(addPrice) || addPrice > 50000 || addPrice < 0) {
+  if (!Number.isFinite(addPrice) || addPrice > S_MAX_WORK.get() || addPrice < 0) {
     notify(p, 'red', 'Bezahlung', 'Der Preis kann nicht bezahlt werden!');
     return;
   }
@@ -371,7 +384,7 @@ export async function addParts(p: IvPlayer, c: Character, data: string, payPerso
     notify(p, 'red', 'Tuning', 'Die Person ist nicht in der Nähe!');
     return;
   }
-  const unit = v.price * 0.01;
+  const unit = v.price * (S_PART_PERCENT.get() / 100);
   let price = 0;
   let lines = '';
   for (const part of parts) {
@@ -599,10 +612,10 @@ export async function changePlate(p: IvPlayer, c: Character, raw: string): Promi
   }
   // SEC-45: „generiert“ nur, wenn das System genau dieses Kennzeichen ausgegeben hat
   const generated = s.generated === plate;
-  const price = generated ? 3000 : 10000;
+  const price = generated ? S_PLATE.get() : S_WISH_PLATE.get();
   const text =
     `<h3>Fahrzeuganmeldung</h3><p>Die Kosten für die Anmeldung vom Fahrzeug sind hier hinterlegt:</p><p>Neues Kennzeichen: ${plate}</p><div>` +
-    `Anmeldegebühren: <b>1500$</b><br>${generated ? 'Kennzeichen: <b>750$</b><br>' : 'Wunschkennzeichen: <b>7750$</b><br>'}Arbeitskosten: <b>750$</b><br>` +
+    `Anmeldegebühren: <b>${PLATE_REGISTRATION}$</b><br>${generated ? 'Kennzeichen' : 'Wunschkennzeichen'}: <b>${price - PLATE_REGISTRATION - PLATE_WORK}$</b><br>Arbeitskosten: <b>${PLATE_WORK}$</b><br>` +
     `Gesamtpreis: <b>${price} $</b><br></div>`;
   showBill(payer, 'Rechnung', 'carplate_accept', 'carplate_deny', text, v.id, 650);
   putOrder({ kind: 'plate', vehId: v.id, payer: payer.accountId, worker: c.accountId, price, workPrice: 0, parts: [], plate: plate.toLowerCase() });
@@ -631,7 +644,8 @@ async function acceptPlate(_p: IvPlayer, c: Character, vehId: number): Promise<v
 }
 
 /* ---------- Abmelden (X-Menü, Fraktion 4) ---------- */
-const UNPLATE_PRICE = 1000;
+/** 13.12.2026: Gesamtpreis live über /settings; Rechnungsposten außer den Arbeitskosten bleiben fest (350 + 200 $) */
+const S_UNPLATE = defineSetting({ key: 'tuning.unplatePrice', label: 'Fahrzeug abmelden: Gesamtpreis ($)', category: TUNING_CATEGORY, type: 'int', default: 1000, min: 550, max: 1_000_000, hint: '60 % an Fraktion 4; Rechnung: Arbeitskosten = Preis − 550 $' });
 export async function requestUnplate(p: IvPlayer, c: Character, vehId: number): Promise<void> {
   if (c.fractionId !== Fraction.DMV || vehId < 1) return;
   const v = vehicleById(vehId);
@@ -642,23 +656,24 @@ export async function requestUnplate(p: IvPlayer, c: Character, vehId: number): 
     return;
   }
   notify(p, 'green', 'KFZ System', 'Die Papiere wurden übergeben für die Abmeldung!');
+  const unplatePrice = S_UNPLATE.get();
   const text =
     '<h3>Fahrzeug Abmeldung</h3></p><br>Für die Abmeldung vom Fahrzeug kommen folgende Kosten auf sie zu:</p><div>' +
-    'Arbeitskosten: <b> 450$ </b></br>Änderungen im KFZ System: <b> 350$ </b></br>Synchonisierung mit dem Police Department: <b> 200$ </b></br>' +
-    'Gesamtpreis: <b> 1000.00$ </b></br></p></div>';
+    `Arbeitskosten: <b> ${unplatePrice - 550}$ </b></br>Änderungen im KFZ System: <b> 350$ </b></br>Synchonisierung mit dem Police Department: <b> 200$ </b></br>` +
+    `Gesamtpreis: <b> ${unplatePrice.toFixed(2)}$ </b></br></p></div>`;
   showBill(payer, 'Fahrzeug Abmeldung', 'vehUnplate_accept', 'vehUnplate_deny', text, v.id, 450);
-  putOrder({ kind: 'unplate', vehId: v.id, payer: payer.accountId, worker: c.accountId, price: UNPLATE_PRICE, workPrice: 0, parts: [] });
+  putOrder({ kind: 'unplate', vehId: v.id, payer: payer.accountId, worker: c.accountId, price: unplatePrice, workPrice: 0, parts: [] });
 }
 async function acceptUnplate(_p: IvPlayer, c: Character, vehId: number): Promise<void> {
   const o = orderFor(c, 'unplate', vehId);
   const v = vehicleById(vehId);
   if (!o || !v) return;
-  requestPayment(c, 'KFZ Anmeldung', 'Fahrzeugabmeldung', UNPLATE_PRICE, async (cc) => {
+  requestPayment(c, 'KFZ Anmeldung', 'Fahrzeugabmeldung', o.price, async (cc) => {
     if (orders.get(orderKey('unplate', vehId)) !== o) throw new Error('Auftrag nicht mehr offen');
     orders.delete(orderKey('unplate', vehId));
     notify(cc.player, 'green', 'KFZ Anmeldung', 'Der Wagen wurde abgemeldet!');
     await updatePlate(v, '');
-    await fractionBankTransaction(4, UNPLATE_PRICE * 0.6);
+    await fractionBankTransaction(4, o.price * 0.6);
   });
 }
 
@@ -668,7 +683,7 @@ async function acceptUnplate(_p: IvPlayer, c: Character, vehId: number): Promise
  * portiert; Standorte trägt der Betreiber hier ein (oder liefert eine Tabelle), dann ist sie aktiv.
  */
 export const CAR_WASH_POSITIONS: Vec3[] = [];
-const WASH_PRICE = 500;
+const S_WASH = defineSetting({ key: 'tuning.washPrice', label: 'Waschstraße: Preis ($)', category: TUNING_CATEGORY, type: 'int', default: 500, min: 0, max: 100_000 });
 export function openCarWash(p: IvPlayer): boolean {
   const ent = GetVehiclePedIsIn(p.ped, false);
   if (!ent || GetPedInVehicleSeat(ent, -1) !== p.ped) return false;
@@ -678,7 +693,7 @@ export function openCarWash(p: IvPlayer): boolean {
     windowTitle: 'Waschstraße',
     options: [
       { id: 0, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' },
-      { id: 1, title: 'Fahrzeug waschen', description: 'Säubere dein Fahrzeug für $500!', function: 'nativeUI_washVehicle' },
+      { id: 1, title: 'Fahrzeug waschen', description: `Säubere dein Fahrzeug für $${S_WASH.get()}!`, function: 'nativeUI_washVehicle' },
     ],
   }));
   return true;
@@ -686,13 +701,14 @@ export function openCarWash(p: IvPlayer): boolean {
 export function washVehicle(p: IvPlayer, c: Character): void {
   const v = driverVehicle(p);
   if (!v || !CAR_WASH_POSITIONS.some((pos) => p.distanceTo(pos) <= 5)) return;
-  if (c.moneyHand - WASH_PRICE < 0) {
+  const washPrice = S_WASH.get();
+  if (c.moneyHand - washPrice < 0) {
     notify(p, 'red', 'Rechnung', 'Du hast nicht genug Geld mit!');
     p.triggerEvent('window_force', 'NativeUI');
     return;
   }
   notify(p, 'green', 'Rechnung', 'Du lässt dein Fahrzeug waschen!');
-  c.handTransaction('Waschstraße', -WASH_PRICE);
+  c.handTransaction('Waschstraße', -washPrice);
   p.triggerEvent('progress_visible', true);
   p.triggerEvent('progress_value', 30);
   p.triggerEvent('player_jobfreeze', true);

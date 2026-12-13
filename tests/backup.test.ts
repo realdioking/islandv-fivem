@@ -63,6 +63,21 @@ describe('CORE-04 Backup', () => {
     const del = backupsToDelete([recent, w1, w2, w3, old, manual, foreign, 'notizen.txt'], 'islandv_fivem', now);
     expect(del).toEqual([old, w1, w2].sort());
   });
+  it('13.12.2026: Aufbewahrung live über /settings (backup.keepAllDays/keepWeeklyDays)', async () => {
+    const { backupsToDelete } = await import('../src/server/core/backup');
+    const SS = await import('../src/server/core/server-settings');
+    const q = { query: async () => [], execute: async () => ({ affectedRows: 1, insertId: 0 }) } as unknown as import('../src/server/core/db').Queryable;
+    const now = new Date(2026, 11, 12, 12, 0, 0);
+    const n = (k: number) => `backup_islandv_fivem_2026-12-${String(12 - k).padStart(2, '0')}_04-00-00.sql`;
+    try {
+      expect(backupsToDelete([n(5)], 'islandv_fivem', now)).toEqual([]);
+      await SS.setSetting(q, 'backup.keepAllDays', 3, 1);
+      await SS.setSetting(q, 'backup.keepWeeklyDays', 7, 1);
+      expect(backupsToDelete([n(2), n(10)], 'islandv_fivem', now)).toEqual([n(10)]);
+    } finally {
+      SS.resetSettingValues();
+    }
+  });
   it('12.12.2026: .sql.gz zählt für Aufbewahrung; jüngste Sicherung auch mit Zusatz', async () => {
     const { backupsToDelete, newestBackupAt } = await import('../src/server/core/backup');
     const now = new Date(2026, 11, 12, 12, 0, 0);

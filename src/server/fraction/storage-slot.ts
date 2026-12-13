@@ -8,7 +8,8 @@ import { Inv, registerInventorySlot, type MoveContext } from '../inventory/slots
 import { allFractions, onlineOnDuty, type Fraction } from './core';
 import { loadedFractionStorage } from './storage';
 import { lspdStorageOpen } from './szenario';
-import { tuneMin } from '../core/tuning';
+import { defineSetting } from '../core/server-settings';
+import { quickTest, tune } from '../core/tuning';
 
 /**
  * Fraktionslager im Inventar (Platz 3) – Objects/Inventory.cs:120-185 (Anzeige), InventoryEvent.cs:1591 (Ziel),
@@ -25,7 +26,10 @@ const LSPD = 2;
 const LSPD_RANGE = 3;
 const BASE_RANGE = 20;
 const MIN_RANK_TAKE = 10;
-const MIN_STATE_ONLINE = tuneMin('LSPD-Lager: SAPD+FIB im Dienst (min.)', 10);
+// 13.12.2026: Mindestzahl live änderbar (/settings); im Schnellmodus 0 – in der Startliste aufführen
+const S_MIN_STATE_ONLINE = defineSetting({ key: 'fractionStorage.lspdMinStateOnDuty', label: 'LSPD-Lager: SAPD+FIB im Dienst für Entnahmen (min.)', category: 'Fraktionen', type: 'int', default: 10, min: 0, max: 200 });
+tune('LSPD-Lager: SAPD+FIB im Dienst (min.)', 10, 0);
+const minStateOnline = (): number => (quickTest() ? 0 : S_MIN_STATE_ONLINE.get());
 const LSPD_MEMBERS = new Set([2, 3, 7]);
 
 /** Welches Fraktionslager der Spieler gerade sieht (Bestand: erste passende Fraktion) */
@@ -75,7 +79,7 @@ export function registerFractionStorageSlot(): void {
       if (!(isGang(ctx.c.fractionId) ? memberRight(ctx.c, 'storageTake') : ctx.c.fracRank >= MIN_RANK_TAKE)) return 'fail';
       const s = storageFor(ctx);
       if (!s) return 'abort';
-      if (s.f.id === LSPD && onlineOnDuty(2) + onlineOnDuty(3) < MIN_STATE_ONLINE) return 'fail';
+      if (s.f.id === LSPD && onlineOnDuty(2) + onlineOnDuty(3) < minStateOnline()) return 'fail';
       const have = s.bag.amount(ctx.itemId);
       if (have <= 0 || have - ctx.amount < 0) return 'fail';
       s.bag.take(ctx.itemId, ctx.amount);

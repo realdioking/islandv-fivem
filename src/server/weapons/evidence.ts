@@ -14,6 +14,7 @@ import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { onPressE } from '../keypress/press-e';
 import { distance3 as dist } from '../../shared/math';
 import { STATE_FRACTIONS } from '../../shared/fractions';
+import { MINUTES_MS, scaledSetting, SECONDS_MS } from '../core/tuning';
 
 /**
  * Beweismittel-Kette Munition (Handler/Elements/AmmunitionDropHandler.cs, RemoteEvent/AmmunitionEvaluationEvent.cs,
@@ -58,10 +59,13 @@ export function ammunitionDrops(): readonly AmmunitionDrop[] {
 
 /** Audit 12.12.2026: Patronen-Props verfallen nach 60 min (Bestand: nie – Props und Einträge wuchsen unbegrenzt) */
 export const AMMUNITION_DROP_TTL_MS = 60 * 60_000;
+/** 13.12.2026 (Betreiberwunsch): Verfallszeit live über /settings (Standard AMMUNITION_DROP_TTL_MS) */
+const DROP_TTL = scaledSetting('evidence.ammoDropMinutes', 'Patronenhülsen am Tatort verfallen nach', 'Waffen & Beweise', MINUTES_MS, AMMUNITION_DROP_TTL_MS, { min: 5, max: 1440 });
 const DROP_CLEANUP_MS = 5 * 60_000;
 export function cleanupAmmunitionDrops(now = Date.now()): void {
+  const ttl = DROP_TTL();
   for (let i = drops.length - 1; i >= 0; i--) {
-    if (now - drops[i]!.droppedAt.getTime() >= AMMUNITION_DROP_TTL_MS) removeDrop(i);
+    if (now - drops[i]!.droppedAt.getTime() >= ttl) removeDrop(i);
   }
 }
 
@@ -98,6 +102,7 @@ async function usePlasticBag(c: Character): Promise<void> {
 
 /** Vorbereitung der Auswertung (Probe untersuchen) vor dem Minigame */
 export const EVALUATION_PREP_MS = 10_000;
+const EVALUATION_PREP = scaledSetting('evidence.evaluationSeconds', 'Beweis-Auswertung: Vorbereitung', 'Waffen & Beweise', SECONDS_MS, EVALUATION_PREP_MS, { min: 1, max: 300 });
 const EVALUATION_ANIM = { dict: 'amb@prop_human_parking_meter@male@base', name: 'base' };
 
 /** 375 Beweis: an einer Auswertungsstelle erst vorbereiten (10 s, abbrechbar), dann das Minigame starten */
@@ -111,7 +116,7 @@ function useEvidence(c: Character, random: () => number = Math.random): void {
     startTimedUse(c, ITEM_AMMO_EVIDENCE, {
       dict: EVALUATION_ANIM.dict,
       anim: EVALUATION_ANIM.name,
-      ms: EVALUATION_PREP_MS,
+      ms: EVALUATION_PREP(),
       freeze: true,
       done: () => {
         c.itemUse = false;

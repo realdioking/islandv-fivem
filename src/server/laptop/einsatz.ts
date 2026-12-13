@@ -2,6 +2,7 @@ import { arg } from '../../shared/validation';
 import { characterOf, characters, type Character } from '../character/character';
 import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
+import { scaledSetting, SECONDS_MS } from '../core/tuning';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import * as SH from '../fraction/streifen';
@@ -162,11 +163,13 @@ export async function loadEinsaetzeFor(p: IvPlayer, prefix: string): Promise<voi
 
 /** Audit 12.12.2026: Abstand zwischen zwei Einsätzen mit Benachrichtigung aller Einsatzkräfte (gegen Spam) */
 export const EINSATZ_NOTIFY_COOLDOWN_MS = 30_000;
+/** 13.12.2026: als Einstellung, Standard wie oben */
+const einsatzNotifyCooldownMs = scaledSetting('einsatz.notifyCooldownSeconds', 'Einsatz-App: Abstand zwischen zwei Alarmierungen aller Einsatzkräfte je Person', 'Laptop', SECONDS_MS, EINSATZ_NOTIFY_COOLDOWN_MS, { min: 0, max: 3600 }, '0 = ohne Abstand');
 const lastEinsatzNotify = new Map<number, number>();
 /** true = Benachrichtigung erlaubt (und vorgemerkt); sonst Meldung an den Spieler */
 function takeNotifySlot(p: IvPlayer, characterId: number): boolean {
   const now = Date.now();
-  for (const [id, t] of lastEinsatzNotify) if (now - t >= EINSATZ_NOTIFY_COOLDOWN_MS) lastEinsatzNotify.delete(id);
+  for (const [id, t] of lastEinsatzNotify) if (now - t >= einsatzNotifyCooldownMs()) lastEinsatzNotify.delete(id);
   if (lastEinsatzNotify.has(characterId)) {
     notify(p, 'red', 'Einsatz', 'Bitte warte kurz, bevor du erneut alle Einsatzkräfte alarmierst.');
     return false;

@@ -7,13 +7,15 @@ import { Inv, registerInventorySlot, type MoveContext } from '../inventory/slots
 import { itemDef } from '../inventory/catalog';
 import { rentalLookup } from './access';
 import { allVehicles, vehicleByEntity, type IvVehicle } from './vehicle';
+import { defineSetting } from '../core/server-settings';
 
 /**
  * Kofferraum (Platz 2) und Handschuhfach (Platz 12) – Objects/Inventory.cs (Anzeige) und InventoryEvent.moveItem.
  * Der Camper (Platz 7) liegt in fraction/camper.ts (FRA-02).
  */
 const TRUNK_RANGE = 5;
-const GLOVEBOX_MAX = 3;
+/** 13.12.2026 (Betreiberwunsch): Handschuhfach-Kapazität live über /settings */
+const GLOVEBOX_MAX = defineSetting({ key: 'vehicles.gloveBoxMaxWeight', label: 'Handschuhfach: Tragkraft (kg)', category: 'Fahrzeuge', type: 'number', default: 3, min: 0.5, max: 100 });
 /** Kein Kofferraum (vehicleTypeID 795); Fischerboot nur für Fische (vehicleTypeID 20) */
 const NO_TRUNK_TYPE = 795;
 const FISH_BOAT_TYPE = 20;
@@ -62,7 +64,7 @@ export function registerVehicleStorage(): void {
       for (const k of ['frac', 'humanLab', 'stateBank', 'flecca', 'storage', 'trunk', 'working', 'house', 'houseExpansion'] as const) if (found.has(k)) return null;
       if (c.inCamper) return null;
       const v = gloveBoxOf(p, c);
-      return v ? { items: v.gloveBox.list(), maxWeight: GLOVEBOX_MAX, type: v.id, bag: v.gloveBox } : null;
+      return v ? { items: v.gloveBox.list(), maxWeight: GLOVEBOX_MAX.get(), type: v.id, bag: v.gloveBox } : null;
     },
   });
 
@@ -110,7 +112,7 @@ export function registerVehicleStorage(): void {
     accept({ p, c, weight }) {
       const v = gloveBoxOf(p, c);
       if (!v) return false;
-      if (v.gloveBox.weight() + weight > GLOVEBOX_MAX) {
+      if (v.gloveBox.weight() + weight > GLOVEBOX_MAX.get()) {
         notify(p, 'red', 'Inventar', 'So viel platz hast du nicht mehr!');
         return false;
       }

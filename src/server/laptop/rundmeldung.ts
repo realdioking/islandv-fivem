@@ -5,6 +5,8 @@ import { players, type IvPlayer, type Vec3 } from '../core/player';
 import { announceColor } from '../admin/commands/shared';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 import { arg } from '../../shared/validation';
+import { defineSetting } from '../core/server-settings';
+import { MINUTES_MS, scaledSetting, SECONDS_MS } from '../core/tuning';
 
 /**
  * PLY-11 Laptop – Rundmeldungen und Sperrzonen (RemoteEvent/Laptop/Apps/LaptopRundmeldungEvent.cs).
@@ -24,6 +26,11 @@ import { arg } from '../../shared/validation';
 
 /** Zeitabstand der wiederholten Sperrzonen-Ansage (Bestand: 10 * 60 * 1000, Kommentar sagte fälschlich 5 Minuten). */
 export const ZONE_ANNOUNCE_INTERVAL_MS = 10 * 60 * 1000;
+/** 13.12.2026: Einstellungen (Kategorie „Rundmeldung“), Standard = bisherige Werte; Intervall gilt für neu angelegte Sperrzonen */
+const CATEGORY = 'Rundmeldung';
+const zoneAnnounceMs = scaledSetting('rundmeldung.zoneAnnounceMinutes', 'Sperrzone: Ansage wiederholen alle', CATEGORY, MINUTES_MS, ZONE_ANNOUNCE_INTERVAL_MS, { min: 1, max: 120 }, 'gilt für danach angelegte Sperrzonen');
+const rundmeldungCooldownMs = scaledSetting('rundmeldung.cooldownSeconds', 'Rundmeldung/Szenario-Ansage: Abstand je Person', CATEGORY, SECONDS_MS, 30_000, { min: 0, max: 3600 }, '0 = ohne Abstand');
+const S_ZONES_PER_FRACTION = defineSetting({ key: 'rundmeldung.zonesPerFraction', label: 'Sperrzonen gleichzeitig je Fraktion (max.)', category: CATEGORY, type: 'int', default: 5, min: 1, max: 50 });
 /** Sicherheitsgrenzen für Texte, die an alle Spieler gehen (Bestand: keine). */
 export const RUNDMELDUNG_MAX_TEXT = 1000;
 export const ZONE_NAME_MAX = 100;
@@ -77,9 +84,10 @@ export function isAllowedFractionForEvent(fractionID: number | null | undefined,
 }
 
 
+/** Standard; live über rundmeldung.cooldownSeconds */
 export const RUNDMELDUNG_COOLDOWN_MS = 30_000;
 const lastRundmeldung = new Map<number, number>();
-/** Höchstzahl gleichzeitiger Sperrzonen je Fraktion */
+/** Höchstzahl gleichzeitiger Sperrzonen je Fraktion – Standard; live über rundmeldung.zonesPerFraction */
 export const ZONES_PER_FRACTION = 5;
 
 /** SendNotification: Rundmeldung an alle (eigene Fraktion des Präfixes, ab Rang 7) */
@@ -91,7 +99,7 @@ export function sendNotification(p: IvPlayer, text: string, eventPrefix: string)
   if (!c.duty) return notify(p, 'red', 'Rundmeldung', 'Du bist nicht im Dienst!');
   if (typeof text !== 'string' || text.trim() === '' || text.length > RUNDMELDUNG_MAX_TEXT) return;
   const last = lastRundmeldung.get(c.characterId) ?? 0;
-  if (Date.now() - last < RUNDMELDUNG_COOLDOWN_MS) return notify(p, 'red', 'Rundmeldung', 'Bitte warte kurz vor der nächsten Rundmeldung.');
+  if (Date.now() - last < rundmeldungCooldownMs()) return notify(p, 'red', 'Rundmeldung', 'Bitte warte kurz vor der nächsten Rundmeldung.');
   lastRundmeldung.set(c.characterId, Date.now());
   // Staats-Rundmeldungen blau (Betreiberwunsch 12.12.2026; Bestand rot)
   announceAll(rundmeldungFractionName(c.fractionId), text, announceColor('blue'), 20);
@@ -105,7 +113,7 @@ function startZoneAnnounceTimer(zoneId: number, fractionName: string, announceTe
       return;
     }
     announceAll(fractionName, announceText, color, 20);
-  }, ZONE_ANNOUNCE_INTERVAL_MS);
+  }, zoneAnnounceMs());
   zoneAnnounceTimers.set(zoneId, timer);
 }
 
@@ -159,8 +167,9 @@ export function announceZone(p: IvPlayer, zoneName: string, radius: number, even
   if (!isAllowedFractionForEvent(c.fractionId, eventPrefix)) return;
   if (c.fracRank < 8) return notify(p, 'red', 'Sperrzone', 'Sperrzonen gibt es ab Rang 8.');
   if (!c.duty) return notify(p, 'red', 'Sperrzone', 'Du bist nicht im Dienst!');
-  if (activeZones.filter((z) => z.creatorFractionID === c.fractionId).length >= ZONES_PER_FRACTION) {
-    return notify(p, 'red', 'Sperrzone', `Deine Fraktion hat bereits ${ZONES_PER_FRACTION} aktive Sperrzonen.`);
+  const maxZones = S_ZONES_PER_FRACTION.get();
+  if (activeZones.filter((z) => z.creatorFractionID === c.fractionId).length >= maxZones) {
+    return notify(p, 'red', 'Sperrzone', `Deine Fraktion hat bereits ${maxZones} aktive Sperrzonen.`);
   }
   if (typeof radius !== 'number' || !Number.isFinite(radius) || radius < ZONE_RADIUS_MIN || radius > ZONE_RADIUS_MAX) {
     return notify(p, 'red', 'Sperrzone', `Radius ${ZONE_RADIUS_MIN}–${ZONE_RADIUS_MAX} m`);
@@ -277,7 +286,7 @@ export function sendMessage(p: IvPlayer, messageType: string, eventPrefix: strin
   const known = ['warentransportstart', 'warentransport', 'warentransportend'].includes(messageType) || Object.prototype.hasOwnProperty.call(SCENARIOS, messageType);
   if (!known) return;
   const last = lastRundmeldung.get(c.characterId) ?? 0;
-  if (Date.now() - last < RUNDMELDUNG_COOLDOWN_MS) return notify(p, 'red', 'Rundmeldung', 'Bitte warte kurz vor der nächsten Rundmeldung.');
+  if (Date.now() - last < rundmeldungCooldownMs()) return notify(p, 'red', 'Rundmeldung', 'Bitte warte kurz vor der nächsten Rundmeldung.');
   lastRundmeldung.set(c.characterId, Date.now());
   const fractionName = rundmeldungFractionName(c.fractionId);
   switch (messageType) {

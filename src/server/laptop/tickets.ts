@@ -5,6 +5,7 @@ import { teamRecipients } from '../admin/commands/shared';
 import { addSupportCall, removeSupportCallsOfTicket } from '../admin/support';
 import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
+import { scaledSetting, SECONDS_MS } from '../core/tuning';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { can } from '../core/rights';
@@ -63,6 +64,10 @@ export { TICKET_RIGHTS };
 /** Mindestabstand zwischen zwei /support bzw. /ticket-Nachrichten eines Accounts */
 export const SUPPORT_COOLDOWN_MS = 30_000;
 export const TICKET_REPLY_COOLDOWN_MS = 10_000;
+/** 13.12.2026: Abstand zwischen zwei /ticket-Nachrichten als Einstellung (Standard wie bisher) */
+const ticketReplyCooldownMs = scaledSetting('support.ticketReplyCooldownSeconds', 'Support: Abstand zwischen zwei /ticket-Nachrichten je Account', 'Support', SECONDS_MS, TICKET_REPLY_COOLDOWN_MS, { min: 0, max: 600 }, '0 = ohne Abstand');
+/** 13.12.2026: Abstand zwischen zwei /support-Anfragen als Einstellung (Standard wie bisher; genutzt in chat/commands-player.ts) */
+export const supportRequestCooldownMs = scaledSetting('support.requestCooldownSeconds', 'Support: Abstand zwischen zwei /support-Anfragen je Account', 'Support', SECONDS_MS, SUPPORT_COOLDOWN_MS, { min: 0, max: 3600 }, '0 = ohne Abstand');
 /** Ab diesem Teamlevel kommt der Hinweis „Neue Supportanfrage“ (Bestand: adminLevel >= 4 && toggleChat) */
 const NOTIFY_LEVEL = 4;
 
@@ -393,7 +398,7 @@ export async function playerTicketCommand(p: IvPlayer, c: Character, words: read
     return;
   }
   if (t.status === 'done') return notify(p, 'red', `Support #${t.id}`, 'Das Ticket ist erledigt. Für ein neues Anliegen: /support [Text]', 10);
-  const wait = takeCooldown('ticket', c.accountId, TICKET_REPLY_COOLDOWN_MS);
+  const wait = takeCooldown('ticket', c.accountId, ticketReplyCooldownMs());
   if (wait > 0) return notify(p, 'red', 'Support', `Bitte warte noch ${wait} Sekunden.`, 5);
   pushMessage(t.id, await addTicketMessage(t.id, 'player', c.accountId, nameOf(c), text), 'player', nameOf(c), text);
   notifyTeamOf(t, `Neue Nachricht zu Ticket #${t.id} von ${nameOf(c)}`);

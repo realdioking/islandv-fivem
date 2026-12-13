@@ -9,6 +9,7 @@ import { world } from '../core/world';
 import { canLockOutside, canStartEngine, canUseInside } from './access';
 import { vehicleByEntity, vehicleById, type IvVehicle } from './vehicle';
 import { lockFeedback } from './lock-feedback';
+import { MINUTES_MS, scaledSetting } from '../core/tuning';
 
 /**
  * VEH-01 Fahrzeug-X-Menü: RemoteEvent/Menu/MenuVehicleEvent.cs (außen) und MenuInVehicleEvent.cs (innen),
@@ -26,7 +27,8 @@ const BURN_SPOTS = [
   { x: 3595.4275, y: 3661.9956, z: 33.87175 },
   { x: 3595.922, y: 3669.8435, z: 33.8718 },
 ];
-const BURN_MS = 10 * 60_000;
+/** 13.12.2026: Verbrennungsdauer live über /settings */
+const BURN_MS = scaledSetting('vehicles.evidenceBurnMinutes', 'Asservaten verbrennen: Dauer', 'Fahrzeuge', MINUTES_MS, 10 * 60_000, { min: 1, max: 120 });
 
 /**
  * Audit 12.12.2026: laufende Verbrennungen je Fahrzeug. Mehrfachauslösung ist gesperrt; verbrannt wird nur, was beim
@@ -34,7 +36,7 @@ const BURN_MS = 10 * 60_000;
  * eingeparkt/neu geladen – sonst löschte der Timer den Kofferraum einer neuen Instanz bzw. eines alten Objekts).
  */
 const burning = new Map<number, ReturnType<typeof setTimeout>>();
-export function startBurn(v: IvVehicle, ms = BURN_MS): boolean {
+export function startBurn(v: IvVehicle, ms = BURN_MS()): boolean {
   if (burning.has(v.id)) return false;
   const snapshot = v.trunk.list();
   burning.set(
@@ -206,11 +208,12 @@ export function registerVehicleMenu(): void {
     if (!cur?.v || !BURN_VEHICLES.has(cur.v.id)) return;
     if (![2, 3, 6].includes(c.fractionId) || !BURN_SPOTS.some((s) => p.distanceTo(s) <= 5)) return;
     const v = cur.v;
-    if (!startBurn(v)) {
+    const ms = BURN_MS();
+    if (!startBurn(v, ms)) {
       notify(p, 'red', 'Fahrzeuginformation', 'Der Inhalt wird bereits verbrannt!');
       return;
     }
     notify(p, 'green', 'Fahrzeuginformation', 'Der Inhalt wird nun verbrannt!');
-    notify(p, 'green', 'Fahrzeuginformation', 'Dauer: 10 Minuten');
+    notify(p, 'green', 'Fahrzeuginformation', `Dauer: ${Math.round(ms / 60_000)} Minuten`);
   }));
 }

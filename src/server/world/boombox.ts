@@ -44,7 +44,8 @@ const log = createLogger('boombox');
 export const BOOMBOX_ITEM = 127;
 const BOOMBOX_MODEL = 1729911864;
 const USE_RANGE = 1.5;
-const MIN_DISTANCE = 20;
+/** 13.12.2026 (Betreiberwunsch): Mindestabstand zwischen zwei Boomboxen live über /settings */
+const MIN_DISTANCE = defineSetting({ key: 'boombox.minDistance', label: 'Boombox: Mindestabstand zu einer anderen (m)', category: 'Welt', type: 'int', default: 20, min: 0, max: 500, hint: '0 = kein Mindestabstand' });
 /** Zuhörer verlassen die Reichweite erst 5 m außerhalb (kein Flackern an der Grenze) */
 const LEAVE_MARGIN = 5;
 const SYNC_MS = 1000;
@@ -285,7 +286,7 @@ export function useBoombox(p: IvPlayer, c: Character): void {
   }
   const dimension = p.dimension;
   for (const b of boomboxes.values()) {
-    if (b.dimension === dimension && d3(b.pos, p.position) < MIN_DISTANCE) {
+    if (b.dimension === dimension && d3(b.pos, p.position) < MIN_DISTANCE.get()) {
       notify(p, 'red', 'Boombox', 'Du kannst hier keine platzieren!');
       return;
     }

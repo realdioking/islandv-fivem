@@ -4,6 +4,7 @@ import { db } from '../../core/db';
 import { announceAll, notify } from '../../core/notify';
 import type { IvPlayer } from '../../core/player';
 import { can, defineRight } from '../../core/rights';
+import { defineSetting } from '../../core/server-settings';
 import { formatGermanDateTime, toDbDateTime } from '../../../shared/datetime';
 import { fullName, resolveJailTarget, type JailTarget } from '../jail';
 import { logAdmin } from '../log';
@@ -29,6 +30,8 @@ const R = {
 };
 export const WARN_RIGHTS = R;
 export const WARN_TEAM_NOTICE = 3;
+/** 13.12.2026: ab wie vielen aktiven Verwarnungen das Team informiert wird – live über /settings */
+const S_WARN_TEAM_NOTICE = defineSetting({ key: 'moderation.warnTeamNotice', label: 'Team informieren ab aktiven Verwarnungen', category: 'Moderation', type: 'int', default: WARN_TEAM_NOTICE, min: 1, max: 100, hint: 'keine automatische Strafe' });
 export const MAX_TBAN_HOURS = 8760;
 const NO_RIGHTS = 'Du hast keine Berechtigung für diesen Befehl!';
 
@@ -53,7 +56,7 @@ export async function warnAction(p: IvPlayer, t: JailTarget, reason: string): Pr
   if (t.online) notify(t.online.player, 'red', 'Verwarnung', `Du wurdest verwarnt (${count}. aktive Verwarnung). Grund: ${reason}`, 20);
   notify(p, 'green', 'Verwarnung', `${t.displayName} wurde verwarnt (${count} aktiv).`);
   logAdmin(p, 'Verwarnung', `${adminName(p)} hat ${t.displayName} (Acc ${t.accountId}) verwarnt: ${reason}`, true, { targetAccount: t.accountId, before: count - 1, after: count });
-  if (count >= WARN_TEAM_NOTICE) {
+  if (count >= S_WARN_TEAM_NOTICE.get()) {
     for (const r of teamRecipients(3)) if (r.player !== p) notify(r.player, 'yellow', 'Verwarnung', `${t.displayName} hat jetzt ${count} aktive Verwarnungen.`, 15);
   }
 }

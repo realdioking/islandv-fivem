@@ -15,6 +15,7 @@ import { ownSpecialVehicle } from './special';
 import { allVehicles, vehicleByEntity, vehicleById, type IvVehicle } from './vehicle';
 import { round2, roundMoney, distance3 as dist } from '../../shared/math';
 import { dbNum as n } from '../core/db-values';
+import { defineSetting } from '../core/server-settings';
 
 /**
  * ECO-07 Tankstellen und Ölpumpen (Handler/FuelStation, Handler/OilPump, Load/LoadFuelstations.cs, LoadOilPump.cs,
@@ -40,7 +41,12 @@ export const TANKER_TYPE = 795;
 export const OIL_ITEM = 212;
 const OIL_ITEM_WEIGHT = 0.5;
 const LITERS_PER_BARREL = 1.6912;
-const OIL_MAX = 4800;
+/* 13.12.2026 (Betreiberwunsch): Förderung, Pumpenkapazität und Elektro-Anteil live über /settings (Kategorie „Tankstellen“) */
+const FUEL_CATEGORY = 'Tankstellen';
+const S_OIL_MAX = defineSetting({ key: 'fuel.oilPumpCapacity', label: 'Ölpumpe: Kapazität (Liter)', category: FUEL_CATEGORY, type: 'int', default: 4800, min: 100, max: 1_000_000 });
+const S_OIL_MIN = defineSetting({ key: 'fuel.oilPerTickMin', label: 'Ölpumpe: Förderung je Takt mindestens (Liter)', category: FUEL_CATEGORY, type: 'int', default: 35, min: 0, max: 10_000, hint: 'Takt alle 45 min' });
+const S_OIL_RANDOM = defineSetting({ key: 'fuel.oilPerTickRandom', label: 'Ölpumpe: Zufallszuschlag je Takt (Liter, 0 … Wert−1)', category: FUEL_CATEGORY, type: 'int', default: 49, min: 1, max: 10_000, hint: 'Standard 35 + 0…48 = 35–83 Liter' });
+const S_ELECTRIC_SHARE = defineSetting({ key: 'fuel.electricBusinessPercent', label: 'Elektro-Laden: Anteil des Tankstellen-Business am Preis (%)', category: FUEL_CATEGORY, type: 'int', default: 25, min: 0, max: 100, hint: 'Benzin/Diesel: 100 % (Vorrat der Tankstelle)' });
 const PUMP_RANGE = 4;
 const PUMP_VEHICLE_RANGE = 15;
 const PUMP_FILL_RANGE = 10;
@@ -295,7 +301,7 @@ export async function payFuel(p: IvPlayer, c: Character, fuel: number, vehId: nu
   if (!owned) return;
   // Bestand: Strom kommt nicht aus dem Vorrat, das Business erhält dafür 25 %
   if (type !== 'Elektro') await setLiters(s, s.liters - fuel);
-  await businessBankTransaction(s.ownerBusinessId, 'Tankeinnahmen', type !== 'Elektro' ? price : price * 0.25, c.characterId).catch((e) =>
+  await businessBankTransaction(s.ownerBusinessId, 'Tankeinnahmen', type !== 'Elektro' ? price : (price * S_ELECTRIC_SHARE.get()) / 100, c.characterId).catch((e) =>
     log.error(`Tankeinnahmen für Business ${s.ownerBusinessId} nicht gebucht`, e),
   );
 }
@@ -362,9 +368,10 @@ function pressEUnload(p: IvPlayer): boolean {
 export async function pumpOil(rand: () => number = Math.random): Promise<void> {
   for (const o of oilPumps.values()) {
     if (o.ownerBusinessId < 1) continue;
-    const add = 35 + Math.floor(rand() * 49);
-    if (o.amount + add <= OIL_MAX) o.amount += add;
-    else if (o.amount > OIL_MAX) o.amount = OIL_MAX;
+    const max = S_OIL_MAX.get();
+    const add = S_OIL_MIN.get() + Math.floor(rand() * S_OIL_RANDOM.get());
+    if (o.amount + add <= max) o.amount += add;
+    else if (o.amount > max) o.amount = max;
     else continue;
     await db().execute('UPDATE `oilstation` SET `amount` = ? WHERE `id` = ?', [o.amount, o.id]);
   }

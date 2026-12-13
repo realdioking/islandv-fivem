@@ -54,7 +54,10 @@ export const NEUTRAL_BLIP_COLOR = 39;
 const SHOP_RANGE = 3;
 const POLICE: readonly number[] = [Fraction.SAPD, Fraction.FIB];
 /** Meldungsgebiet an die Polizei: Verschiebung/Radius (m), Anzeigedauer (s); ID-Bereich getrennt von heat.ts */
-const REPORT_AREA = { shift: 120, radius: 200, seconds: 10 * 60 } as const;
+/** Meldung an SAPD/FIB nach /schutzgeld: Verschiebung, Radius (m) und Anzeigedauer – 13.12.2026 live änderbar (Standard 120 m / 200 m / 10 min) */
+const REPORT_SHIFT = defineSetting({ key: 'territories.reportShiftMeters', label: '/schutzgeld-Meldung: Verschiebung des Hinweis-Gebiets (m, max.)', category: CATEGORY, type: 'int', default: 120, min: 0, max: 5000 });
+const REPORT_RADIUS = defineSetting({ key: 'territories.reportRadiusMeters', label: '/schutzgeld-Meldung: Radius des Hinweis-Gebiets (m)', category: CATEGORY, type: 'int', default: 200, min: 10, max: 5000 });
+const REPORT_MINUTES = defineSetting({ key: 'territories.reportMinutes', label: '/schutzgeld-Meldung: Hinweis-Gebiet sichtbar (Minuten)', category: CATEGORY, type: 'int', default: 10, min: 1, max: 240 });
 const REPORT_ID_BASE = 500_000;
 
 /* ---------- Einstellungen (/settings, Kategorie „Gebiete“) ---------- */
@@ -296,7 +299,7 @@ export async function incomeLast24h(fractionId: number, q: Queryable = db()): Pr
 
 function reportToPolice(pos: Vec3, shop: Shop, random: () => number): void {
   const angle = random() * Math.PI * 2;
-  const d = random() * REPORT_AREA.shift;
+  const d = random() * REPORT_SHIFT.get();
   const x = Math.round(pos.x + Math.cos(angle) * d);
   const y = Math.round(pos.y + Math.sin(angle) * d);
   const id = REPORT_ID_BASE + ++reportId;
@@ -304,7 +307,7 @@ function reportToPolice(pos: Vec3, shop: Shop, random: () => number): void {
     if (!o.loaded || !o.duty || !POLICE.includes(o.fractionId) || !isConnected(o.player)) continue;
     notify(o.player, 'yellow', 'Hinweis', `Ein Ladenbesitzer (${shop.name}) meldet Schutzgelderpressung im markierten Gebiet.`, 15);
     // gleicher Client-Empfänger wie die Heat-Hinweise (Kreis, verschwindet nach Ablauf)
-    o.player.triggerEvent('heat_hint', id, x, y, pos.z, REPORT_AREA.radius, REPORT_AREA.seconds);
+    o.player.triggerEvent('heat_hint', id, x, y, pos.z, REPORT_RADIUS.get(), REPORT_MINUTES.get() * 60);
   }
 }
 

@@ -8,7 +8,8 @@ import { addLspdCall } from '../phone/service';
 import { currentWeapon } from '../weapons/index';
 import { allShops, type Shop } from './shop';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
-import { MINUTES_MS, tunedSetting, tuneMin } from '../core/tuning';
+import { MINUTES_MS, quickTest, tune, tunedSetting } from '../core/tuning';
+import { defineSetting } from '../core/server-settings';
 
 /**
  * FRA-03 C: Ladenraub /rob (ChatEvent.cs /rob, CharacterHandler.shopRob).
@@ -30,8 +31,15 @@ import { MINUTES_MS, tunedSetting, tuneMin } from '../core/tuning';
  */
 export const ROB_RANGE = 5;
 const TICK_MS = 20_000;
-const MAX_TICKS = 41;
-const MIN_SAPD = tuneMin('Ladenraub: SAPD online (min.)', 6);
+/* 13.12.2026 Einstellungen (/settings, Kategorie „Kriminalität“) – Standard = bisherige Werte */
+const S_MAX_TICKS = defineSetting({ key: 'shoprob.maxPayouts', label: 'Ladenraub: Auszahlungen je Raub (max., alle 20 s)', category: 'Kriminalität', type: 'int', default: 41, min: 1, max: 500 });
+const S_LOOT_MIN = defineSetting({ key: 'shoprob.lootMin', label: 'Ladenraub: Beute je Auszahlung mindestens ($)', category: 'Kriminalität', type: 'int', default: 200, min: 0, max: 1_000_000 });
+const S_LOOT_MAX = defineSetting({ key: 'shoprob.lootMax', label: 'Ladenraub: Beute je Auszahlung höchstens ($)', category: 'Kriminalität', type: 'int', default: 399, min: 0, max: 1_000_000, hint: 'kleiner als Mindestwert → Mindestwert' });
+const S_MIN_SAPD = defineSetting({ key: 'shoprob.minSapdOnline', label: 'Ladenraub: SAPD online (min.)', category: 'Kriminalität', type: 'int', default: 6, min: 0, max: 100 });
+// im Schnellmodus (islandv_quicktest) entfällt die Mindestzahl – in der Startliste aufführen
+tune('Ladenraub: SAPD online (min.)', 6, 0);
+const minSapd = (): number => (quickTest() ? 0 : S_MIN_SAPD.get());
+const S_FIB_MIN_SAPD = defineSetting({ key: 'shoprob.fibExerciseMinSapd', label: 'Ladenraub-Übung FIB: SAPD online (min.)', category: 'Kriminalität', type: 'int', default: 4, min: 0, max: 100 });
 const ROBBED_MS = tunedSetting('shoprob.lockTime', 'Ladenraub: Sperre danach (ms)', 'Kriminalität', MINUTES_MS, 2 * 60 * 60_000, 2 * 60_000, { min: 10, max: 720 });
 /** 12.12.2026 (OPEN-D6): serverweiter Mindestabstand zwischen zwei Raubstarts (Schnellmodus: 30 s) */
 export const ROB_GAP_MS = tunedSetting('shoprob.globalGap', 'Ladenraub: Abstand zwischen zwei Raubstarts, serverweit (ms)', 'Kriminalität', MINUTES_MS, 20 * 60_000, 30_000, { min: 0, max: 240 });
@@ -85,7 +93,7 @@ export function rob(p: IvPlayer, c: Character, random: () => number = Math.rando
   const shop = [...allShops()].find((s) => p.distanceTo(s) <= ROB_RANGE);
   if (!shop) return;
   if (c.fractionId === Fraction.FIB && c.fracRank >= 10) {
-    if (memberAmount(2) >= 4) {
+    if (memberAmount(2) >= S_FIB_MIN_SAPD.get()) {
       for (const o of characters.values()) {
         if (o.fractionId === Fraction.FIB) notify(o.player, 'red', 'Diebstahl', `Es wird ein Laden Szenario gestartet. Laden: ${shop.description}`, 20);
         if (o.fractionId === Fraction.SAPD) notify(o.player, 'red', 'Diebstahl', `Es wird ein Laden ausgeraubt. Laden: ${shop.description}`, 20);
@@ -103,7 +111,7 @@ export function rob(p: IvPlayer, c: Character, random: () => number = Math.rando
     notify(p, 'red', 'Diebstahl', `Dieser Laden wurde vor Kurzem überfallen. Er kann erst in ${remainingText(lockLeft)} wieder ausgeraubt werden.`, 20);
     return;
   }
-  if (memberAmount(2) < MIN_SAPD) return deny(p);
+  if (memberAmount(2) < minSapd()) return deny(p);
   for (const o of characters.values()) {
     if (STATE_FRACTIONS.includes(o.fractionId)) notify(o.player, 'red', 'Diebstahl', `Es wird ein Laden ausgeraubt. Laden: ${shop.description}`, 20);
   }
@@ -125,7 +133,7 @@ function robTick(c: Character, shop: Shop, task: number, count: number, random: 
       p.triggerEvent('player_itemUse', false);
       return;
     }
-    if (count >= MAX_TICKS) {
+    if (count >= S_MAX_TICKS.get()) {
       p.triggerEvent('progress_visible', false);
       notify(p, 'red', 'Diebstahl', 'Der Laden hat kein Geld mehr!');
       return;
@@ -136,7 +144,8 @@ function robTick(c: Character, shop: Shop, task: number, count: number, random: 
       notify(p, 'red', 'Diebstahl', 'Du hast aufgehört den Laden auszurauben!');
       return;
     }
-    const money = 200 + Math.floor(random() * 200);
+    const lootMin = S_LOOT_MIN.get();
+    const money = lootMin + Math.floor(random() * (Math.max(lootMin, S_LOOT_MAX.get()) - lootMin + 1));
     c.handTransaction('Laden ausgeraubt', money);
     notify(p, 'green', 'Diebstahl', `Du hast den Laden um $ ${money} erleichtert!`);
     robTick(c, shop, task, count + 1, random);

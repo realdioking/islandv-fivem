@@ -1,6 +1,8 @@
 import { db, type Queryable } from '../core/db';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
+import { defineSetting } from '../core/server-settings';
+import { SECONDS_MS, scaledSetting } from '../core/tuning';
 import { isConnected, type Vec3 } from '../core/player';
 import { onPressE } from '../keypress/press-e';
 import { playAnimation, stopAnimation } from './animation';
@@ -18,6 +20,10 @@ const log = createLogger('training');
 export const TRAINING_MS = 180_000;
 export const TRAINING_MAX = 125;
 const RANGE = 1.5;
+/** 13.12.2026: Trainingsdauer, Zuwachs und Höchststand live über /settings (Standard = Bestand) */
+const trainingMs = scaledSetting('training.duration', 'Training: Dauer je Übung', 'Charakter', SECONDS_MS, TRAINING_MS, { min: 10, max: 1800 });
+const S_GAIN = defineSetting({ key: 'training.gainPerSession', label: 'Training: Zuwachs je Übung (Punkte)', category: 'Charakter', type: 'int', default: 5, min: 1, max: 50 });
+const S_MAX = defineSetting({ key: 'training.maxLevel', label: 'Training: Höchststand (%)', category: 'Charakter', type: 'int', default: TRAINING_MAX, min: 100, max: 200, hint: 'über 100 % sinkt der Stand stündlich' });
 
 interface TrainingPoint { id: number; pos: Vec3; r: number; anim: string; dict: string }
 const points = new Map<number, TrainingPoint>();
@@ -57,7 +63,7 @@ function finish(c: Character): void {
   p.setShared('player_freeze', false);
   p.triggerEvent('player_itemUse', false);
   p.triggerEvent('progress_visible', false);
-  c.trainingLevel = Math.min(TRAINING_MAX, c.trainingLevel + 5);
+  c.trainingLevel = Math.min(S_MAX.get(), c.trainingLevel + S_GAIN.get());
   p.triggerEvent('updatePlayerTraining', c.trainingLevel);
   p.triggerEvent('stats_setTrainingLevel', c.trainingLevel);
   void db()
@@ -71,7 +77,7 @@ export function pressETraining(c: Character): boolean {
   const pt = [...points.values()].find((x) => p.distanceTo(x.pos) <= RANGE);
   if (!pt) return false;
   if (c.dead || c.animation || c.cuffed) return true;
-  if (c.trainingLevel >= TRAINING_MAX) {
+  if (c.trainingLevel >= S_MAX.get()) {
     notify(p, 'red', 'Training', 'Du bist bereits voll Trainiert!');
     return true;
   }
@@ -79,9 +85,10 @@ export function pressETraining(c: Character): boolean {
   const task = c.task;
   p.position = pt.pos;
   SetEntityHeading(p.ped, pt.r);
-  playAnimation(c, pt.dict, pt.anim, { flag: 1, duration: TRAINING_MS, freeze: true });
+  const duration = trainingMs();
+  playAnimation(c, pt.dict, pt.anim, { flag: 1, duration, freeze: true });
   p.triggerEvent('progress_visible', true);
-  p.triggerEvent('progress_value', TRAINING_MS / 1000);
+  p.triggerEvent('progress_value', duration / 1000);
   p.triggerEvent('player_training', true);
   const broken = () => !isConnected(p) || c.dead || c.cuffed || c.task !== task;
   const watch = setInterval(() => {
@@ -90,7 +97,7 @@ export function pressETraining(c: Character): boolean {
   const timer = setTimeout(() => {
     if (broken()) return clear(c);
     finish(c);
-  }, TRAINING_MS);
+  }, duration);
   training.set(c.characterId, { task, watch, timer });
   return true;
 }

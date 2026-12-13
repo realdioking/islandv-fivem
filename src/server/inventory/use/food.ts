@@ -1,5 +1,6 @@
 import type { Character } from '../../character/character';
 import { notify } from '../../core/notify';
+import { MINUTES_MS, scaledSetting } from '../../core/tuning';
 import { ItemType, type ItemDef } from '../catalog';
 import { canStartUse, startTimedUse } from './common';
 import { registerItemType } from './registry';
@@ -8,7 +9,8 @@ import { registerItemType } from './registry';
  * Essen (Typ 1, Objects/Items/ItemEat.cs) und Trinken (Typ 2, ItemDrink.cs).
  * value_one = Sättigung/Durst (+), value_two = Alkohol (nur Trinken), jeweils mit den Rückfallwerten des Bestands.
  */
-const EAT_COOLDOWN_MS = 15 * 60 * 1000;
+/** 13.12.2026: Abklingzeit nach Essen bzw. Trinken (je getrennt, gleicher Wert) als Einstellung, Standard 15 Minuten */
+const eatCooldownMs = scaledSetting('inventory.eatDrinkCooldownMinutes', 'Essen/Trinken: Abklingzeit danach', 'Inventar', MINUTES_MS, 15 * 60_000, { min: 0, max: 240 }, '0 = keine Abklingzeit');
 const MAX_DRUNK = 5;
 const DRUNK_EFFECT_FROM = 1.3;
 
@@ -37,7 +39,7 @@ export function eat(c: Character, item: ItemDef): void {
       c.inv.consumeOne(item.itemID);
       c.foodLevel = Math.min(100, c.foodLevel + parseIntValue(item.value_one, 25));
       c.cooldownEat = true;
-      setTimeout(() => (c.cooldownEat = false), EAT_COOLDOWN_MS);
+      setTimeout(() => (c.cooldownEat = false), eatCooldownMs());
       sendLevels(c);
       notify(c.player, 'green', 'Inventar', 'Du hast was gegessen!');
     },
@@ -67,7 +69,7 @@ export function drink(c: Character, item: ItemDef, random: () => number = Math.r
       p.triggerEvent('progress_visible', false);
       c.inv.consumeOne(item.itemID);
       c.cooldownDrink = true;
-      setTimeout(() => (c.cooldownDrink = false), EAT_COOLDOWN_MS);
+      setTimeout(() => (c.cooldownDrink = false), eatCooldownMs());
       sendLevels(c);
       notify(p, 'green', 'Inventar', 'Du hast was getrunken!');
     },

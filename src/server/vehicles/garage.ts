@@ -17,6 +17,8 @@ import { canLockOutside, hasBusinessKey, rentalLookup, rentedToOther } from './a
 import { spawnVehicleFromDb } from './loading';
 import { allVehicles, despawnAndForget, vehicleByEntity, vehicleById, type IvVehicle } from './vehicle';
 import { STATE_FRACTIONS } from '../../shared/fractions';
+import { defineSetting } from '../core/server-settings';
+import { scaledSetting, SECONDS_MS } from '../core/tuning';
 
 /**
  * VEH-02 Garagen & Abschleppen: Load/LoadGarages.cs, Handler/Garages/GarageHandler.cs, Objects/Garage.cs,
@@ -40,10 +42,12 @@ export const PARK_MAX_SPEED = 1;
 const SPAWN_BUSY = 1.5;
 const TUNING_GARAGE = 66;
 const HOUSE_OFFSET = 1000;
-const TOW_MS = 25_000;
-const TOW_PRICE = 5000;
 const TOW_FRACTION = 4;
-const TOW_FRACTION_SHARE = 500;
+/* 13.12.2026 (Betreiberwunsch): Abschleppdauer, Abholgebühr und Fraktionsanteil live über /settings (Kategorie „Garagen“) */
+const GARAGE_CATEGORY = 'Garagen';
+const TOW_MS = scaledSetting('garage.towSeconds', 'Abschleppen: Dauer', GARAGE_CATEGORY, SECONDS_MS, 25_000, { min: 3, max: 300 });
+const TOW_PRICE = defineSetting({ key: 'garage.impoundFee', label: 'Verwahrstelle: Abholgebühr ($)', category: GARAGE_CATEGORY, type: 'int', default: 5000, min: 1, max: 1_000_000, hint: 'gestohlen verwahrte Fahrzeuge holt der Eigentümer weiter kostenlos ab' });
+const TOW_FRACTION_SHARE = defineSetting({ key: 'garage.impoundFractionShare', label: 'Verwahrstelle: Anteil an Fraktion 4 je Abholung ($)', category: GARAGE_CATEGORY, type: 'int', default: 500, min: 0, max: 1_000_000, hint: '0 = kein Anteil' });
 /** Verwahrstelle (PressEEvent, 2,5 m). Der zweite „Verwahrstelle“-Punkt in Paleto ist die Business-Warenabholung (business/index.ts). */
 export const IMPOUNDS: Vec3[] = [{ x: -351.81357, y: -56.9197, z: 54.42265 }];
 
@@ -479,7 +483,8 @@ export function tow(p: IvPlayer, c: Character, v: IvVehicle): void {
   }
   if (c.itemUse) return;
   c.itemUse = true;
-  playAnimation(c, 'amb@medic@standing@timeofdeath@base', 'base', { flag: 49, duration: TOW_MS, progressbar: true, freeze: true });
+  const towMs = TOW_MS();
+  playAnimation(c, 'amb@medic@standing@timeofdeath@base', 'base', { flag: 49, duration: towMs, progressbar: true, freeze: true });
   setTimeout(() => {
     void (async () => {
       try {
@@ -499,7 +504,7 @@ export function tow(p: IvPlayer, c: Character, v: IvVehicle): void {
         p.triggerEvent('progress_visible', false);
       }
     })();
-  }, TOW_MS);
+  }, towMs);
 }
 
 /**
@@ -569,7 +574,7 @@ export async function loadStolenImpounds(q: Queryable): Promise<number> {
   return stolenImpound.size;
 }
 export const towFeeWaived = (c: Character, vehId: number): boolean => stolenImpound.get(vehId) === c.characterId;
-const towFeeFor = (c: Character, vehId: number): number => (towFeeWaived(c, vehId) ? 0 : TOW_PRICE);
+const towFeeFor = (c: Character, vehId: number): number => (towFeeWaived(c, vehId) ? 0 : TOW_PRICE.get());
 /**
  * 13.12.2026 Kredite (economy/loans.ts): gepfändete Fahrzeuge bleiben bis zur Begleichung der Restschuld in der
  * Verwahrstelle. Per Setter angemeldet (kein Import von loans.ts – Ringabhängigkeit loans → garage).
@@ -648,7 +653,8 @@ async function freeTowedLocked(p: IvPlayer, c: Character, vehId: number): Promis
     .execute('UPDATE `character_vehicles` SET `stolenImpoundOwner` = NULL WHERE `id` = ?', [vehId])
     .catch((e) => log.error(`Verwahrstelle ${vehId}: Diebstahl-Markierung nicht gelöscht`, e));
   // 13.12.2026: Anteil der Abschleppfirma nur aus einer gezahlten Gebühr (gebührenfrei kein Geld aus dem Nichts)
-  if (fee > 0) await fractionBankTransaction(TOW_FRACTION, TOW_FRACTION_SHARE).catch((e) => log.error('Verwahrstelle: Fraktionsanteil', e));
+  const share = TOW_FRACTION_SHARE.get();
+  if (fee > 0 && share > 0) await fractionBankTransaction(TOW_FRACTION, share).catch((e) => log.error('Verwahrstelle: Fraktionsanteil', e));
   notify(p, 'green', 'Verwahrstelle', fee > 0 ? 'Du hast dein Auto abgeholt!' : 'Du hast dein gestohlenes Auto kostenlos abgeholt!');
   p.triggerEvent('player_freeze', false);
   p.triggerEvent('window_close', 'NativeUI');
@@ -694,7 +700,7 @@ export function registerGarages(): void {
         windowTitle: 'Verwahrstelle',
         options: [
           { id: 0, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' },
-          { id: 1, title: 'Auto abholen', description: 'Auto für $5.000 freikaufen!', function: 'nativeUI_getTowedVehicle' },
+          { id: 1, title: 'Auto abholen', description: `Auto für $${TOW_PRICE.get().toLocaleString('de-DE')} freikaufen!`, function: 'nativeUI_getTowedVehicle' },
         ],
       }),
     );
@@ -754,7 +760,7 @@ export function registerGarages(): void {
           title: `${v.displayName} ${v.plate}`,
           // 13.12.2026: gestohlen verwahrt → für den Eigentümer kostenlos
           // 13.12.2026 Kredite: gepfändete Fahrzeuge als gesperrt kennzeichnen
-          description: impoundHold(v.id) ? 'Gepfändet – erst nach Tilgung des Kredits abholbar (/kredit)' : towFeeWaived(c, v.id) ? 'Gestohlenes Fahrzeug – kostenlos abholen' : 'Freikaufen für $5.000',
+          description: impoundHold(v.id) ? 'Gepfändet – erst nach Tilgung des Kredits abholbar (/kredit)' : towFeeWaived(c, v.id) ? 'Gestohlenes Fahrzeug – kostenlos abholen' : `Freikaufen für $${TOW_PRICE.get().toLocaleString('de-DE')}`,
           function: 'nativeUI_freeTowedVehicle',
         })),
       ];

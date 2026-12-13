@@ -16,6 +16,7 @@ import { onPressE } from '../keypress/press-e';
 import { carriedBy, startCarry, stopCarryKey, stopCarryOnDeath, stopCarryOnLeave, stopCarryTarget } from './carry';
 import { dutyIdJson, licensesJson, personalIdJson } from './documents';
 import { pingTooHigh } from '../core/ping';
+import { defineSetting } from '../core/server-settings';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 
 /**
@@ -27,8 +28,9 @@ import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 const log = createLogger('interaction');
 const ITEM_SACK = 203;
 const TATTOO_CLINIC: Vec3 = { x: -450.6693, y: -322.2885, z: 34.910816 };
-const TATTOO_PRICE = 25000;
-const TATTOO_FRACTION_SHARE = 2500;
+/** 13.12.2026: Preis und SAMD-Anteil der Tattooentfernung als Einstellungen (Standard wie bisher) */
+const S_TATTOO_PRICE = defineSetting({ key: 'tattooRemoval.price', label: 'Tattooentfernung: Preis ($)', category: 'Aussehen', type: 'int', default: 25_000, min: 0, max: 10_000_000 });
+const S_TATTOO_SHARE = defineSetting({ key: 'tattooRemoval.fractionShare', label: 'Tattooentfernung: Anteil an die SAMD-Fraktionskasse ($)', category: 'Aussehen', hint: 'fester Betrag je Behandlung; 0 = kein Anteil', type: 'int', default: 2500, min: 0, max: 10_000_000 });
 
 const near = (a: Character, b: Character, max: number) => b.player.distanceTo(a.player.position) <= max;
 
@@ -175,18 +177,20 @@ export function offerTattooRemoval(c: Character, t: Character): void {
   if (c.fractionId !== Fraction.SAMD || c.fracRank < 3 || !near(c, t, 2)) return;
   if (c.player.distanceTo(TATTOO_CLINIC) > 3.5) return; // Bestand prüfte die Klinik nur im Client-Menü
   expectCallback(t.player, 'yesNo_removeTattoo', 5 * 60_000);
-  t.player.triggerEvent('hud_show', 'YesNo', JSON.stringify({ title: 'Tattooentfernung', text: `Sollen alle Tattoos entfernt werden? Kosten: 25.000$`, function: 'yesNo_removeTattoo', id: -1 }));
+  t.player.triggerEvent('hud_show', 'YesNo', JSON.stringify({ title: 'Tattooentfernung', text: `Sollen alle Tattoos entfernt werden? Kosten: ${S_TATTOO_PRICE.get().toLocaleString('de-DE')}$`, function: 'yesNo_removeTattoo', id: -1 }));
 }
 
 export async function removeTattoos(c: Character): Promise<void> {
   const p = c.player;
-  if (c.moneyHand - TATTOO_PRICE < 0) {
+  const price = S_TATTOO_PRICE.get();
+  const share = S_TATTOO_SHARE.get();
+  if (c.moneyHand - price < 0) {
     notify(p, 'red', 'Tattooentfernung', 'Du hast nicht genug Geld für die Behandlung!');
     return;
   }
-  c.handTransaction('Tattooentfernung', -TATTOO_PRICE);
+  c.handTransaction('Tattooentfernung', -price);
   notify(p, 'green', 'Tattooentfernung', 'Deine Tattoos wurden entfernt!');
-  await fractionBankTransaction(1, TATTOO_FRACTION_SHARE).catch((e) => log.error('Anteil Tattooentfernung nicht gebucht', e));
+  if (share > 0) await fractionBankTransaction(1, share).catch((e) => log.error('Anteil Tattooentfernung nicht gebucht', e));
   await db().execute('DELETE FROM `character_decorations` WHERE `character_id` = ?', [c.characterId]);
   c.skin.deco.length = 0;
   applySkin(p, c);

@@ -61,7 +61,7 @@ const PAY_RANGE = 15;
 export const RETURN_RANGE = 30;
 const MENU_TTL = 5 * 60_000;
 const TICK_MS = 15_000;
-/** Zustand ab dem „unbeschädigt“ gilt (Motor/Karosserie, 1000 = neu) */
+/** Zustand ab dem „unbeschädigt“ gilt (Motor/Karosserie, 1000 = neu) – Standard der Einstellung rental.undamagedHealth */
 const UNDAMAGED = 980;
 const MAX_BUSINESS_OFFERS = 15;
 
@@ -90,6 +90,9 @@ export const S = {
     max: 100,
   }),
   businessMaxPrice: defineSetting({ key: 'rental.businessMaxPricePerHour', label: 'Firmenverleih: Höchstpreis je Stunde ($)', category: CATEGORY, type: 'int', default: 5000, min: 1, max: 1_000_000 }),
+  // 13.12.2026 (Betreiberwunsch): Warnzeit und Schadens-Toleranz live
+  warnBeforeMin: defineSetting({ key: 'rental.warnBeforeMinutes', label: 'Warnung vor Mietende (Minuten)', category: CATEGORY, type: 'int', default: WARN_BEFORE_MS / 60_000, min: 1, max: 120 }),
+  undamagedHealth: defineSetting({ key: 'rental.undamagedHealth', label: 'Ab diesem Zustand gilt der Wagen als unbeschädigt (von 1000)', category: CATEGORY, type: 'int', default: UNDAMAGED, min: 500, max: 1000, hint: 'darunter wird die Kaution linear nach Schaden gekürzt' }),
 };
 
 /* ---------- Verleihstellen und Stadtflotte ---------- */
@@ -184,7 +187,7 @@ export const totalPrice = (pricePerHour: number, hours: number, deposit: number)
 export function damageOf(entity: number): number {
   const clamp = (v: number) => (Number.isFinite(v) ? Math.min(1000, Math.max(0, v)) : 0);
   const health = Math.min(clamp(GetVehicleEngineHealth(entity)), clamp(GetVehicleBodyHealth(entity)));
-  return health >= UNDAMAGED ? 0 : (1000 - health) / 1000;
+  return health >= S.undamagedHealth.get() ? 0 : (1000 - health) / 1000;
 }
 
 /** Kaution zurück: Rückgabe voll, sonst laut Einbehalt; Schaden linear abgezogen */
@@ -398,10 +401,11 @@ export async function rentalTick(now = Date.now()): Promise<void> {
         await endRental(r, vehicleAtStation(r.entity) && vehicleEmpty(r.entity) ? 'return' : 'expired');
         continue;
       }
-      if (!r.warned && r.endsAt - now <= WARN_BEFORE_MS) {
+      const warnMin = S.warnBeforeMin.get();
+      if (!r.warned && r.endsAt - now <= warnMin * 60_000) {
         r.warned = true;
         const c = characterById(r.characterId);
-        if (c) notify(c.player, 'yellow', 'Mietwagen', `Deine Miete (${r.plate}) endet in 5 Minuten. Gib das Fahrzeug an einer Verleihstelle zurück, sonst verfällt die Kaution.`, 30);
+        if (c) notify(c.player, 'yellow', 'Mietwagen', `Deine Miete (${r.plate}) endet in ${warnMin} Minuten. Gib das Fahrzeug an einer Verleihstelle zurück, sonst verfällt die Kaution.`, 30);
       }
     } catch (e) {
       log.error(`Miete ${r.plate} (Charakter ${r.characterId})`, e);

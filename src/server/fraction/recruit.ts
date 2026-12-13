@@ -72,13 +72,23 @@ export function rankLevelError(fractionId: number, rank: number, level: number, 
 /** Prüfung beim Einladen (Einstellungsrang `startRank`, derzeit Rekrut): Meldung an den Einladenden oder null */
 export const inviteLevelError = (fractionId: number, level: number, name: string): string | null => rankLevelError(fractionId, startRank(fractionId), level, name);
 
+/**
+ * Fraktionssperre nach einer Kündigung (13.12.2026 live änderbar, Standard wie bisher): Mitgliedschaft unter 3 Tagen →
+ * 7 Tage Sperre, bis 7 Tage → 3 Tage Sperre, danach keine.
+ */
+const KICK_LOCK = {
+  newUntil: defineSetting({ key: 'fraction.kickLockNewUntilDays', label: 'Kündigungssperre: „neues Mitglied“ bis Mitgliedschaft (Tage)', category: CATEGORY, type: 'int', default: 3, min: 0, max: 365 }),
+  newDays: defineSetting({ key: 'fraction.kickLockNewDays', label: 'Kündigungssperre für neue Mitglieder (Tage)', category: CATEGORY, type: 'int', default: 7, min: 0, max: 365 }),
+  until: defineSetting({ key: 'fraction.kickLockUntilDays', label: 'Kündigungssperre: gilt bis Mitgliedschaft (Tage)', category: CATEGORY, type: 'int', default: 7, min: 0, max: 365 }),
+  days: defineSetting({ key: 'fraction.kickLockDays', label: 'Kündigungssperre danach (Tage)', category: CATEGORY, type: 'int', default: 3, min: 0, max: 365 }),
+};
 /** Ende der Fraktionssperre nach einer Kündigung oder null (keine Sperre) */
 export function kickSperre(fractionId: number, rank: number, frakInvite: Date | null, now: Date | number = Date.now()): Date | null {
   const t = typeof now === 'number' ? now : now.getTime();
   if (!frakInvite) return null;
   if (rank <= RECRUIT_RANK && PUBLIC_SERVICE_FRACTIONS.includes(fractionId)) return null; // Rekrut im Staatsdienst
   const days = (t - frakInvite.getTime()) / DAY;
-  if (days < 3) return new Date(t + 7 * DAY);
-  if (days <= 7) return new Date(t + 3 * DAY);
+  if (days < KICK_LOCK.newUntil.get()) return new Date(t + KICK_LOCK.newDays.get() * DAY);
+  if (days <= KICK_LOCK.until.get()) return new Date(t + KICK_LOCK.days.get() * DAY);
   return null;
 }

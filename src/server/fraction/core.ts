@@ -15,6 +15,7 @@ import { rankName, resetCivildutyFake } from '../interaction/documents';
 import { itemDef } from '../inventory/catalog';
 import { onPressE } from '../keypress/press-e';
 import { fractionStorage } from './storage';
+import { defineSetting } from '../core/server-settings';
 import { removeMemberFromAll } from './streifen';
 import { dbNum as n, dbBool as b } from '../core/db-values';
 import { round2, roundMoney } from '../../shared/math';
@@ -335,15 +336,23 @@ export function buyItem(p: IvPlayer, c: Character, data: string): void {
   notify(p, 'green', 'Ausrüstung', w.price > 0 ? `Du hast dir ${w.title} gekauft!` : `Du hast dir ${w.title} genommen!`);
 }
 
+/* 13.12.2026: Lagerausbau live änderbar (/settings, Kategorie „Fraktionen“; Standard wie bisher). Die Steigerung je Stufe
+   (×1,5, dann ×1,32 je weitere 100 kg) und die Stufengröße 100 kg bleiben fest (Bestandsformel). */
+const UPGRADE = {
+  maxSize: defineSetting({ key: 'fraction.storageMaxSize', label: 'Gang-Lagerausbau: Höchstgröße (kg)', category: 'Fraktionen', type: 'int', default: 1000, min: 100, max: 100_000 }),
+  iron: defineSetting({ key: 'fraction.storageUpgradeIron', label: 'Gang-Lagerausbau: Eisen Grundbedarf', category: 'Fraktionen', type: 'int', default: 120, min: 0, max: 100_000 }),
+  planks: defineSetting({ key: 'fraction.storageUpgradePlanks', label: 'Gang-Lagerausbau: Planken Grundbedarf', category: 'Fraktionen', type: 'int', default: 50, min: 0, max: 100_000 }),
+  cement: defineSetting({ key: 'fraction.storageUpgradeCement', label: 'Gang-Lagerausbau: Zement Grundbedarf', category: 'Fraktionen', type: 'int', default: 30, min: 0, max: 100_000 }),
+};
 /** nativeUI_upgradeStorage */
 export async function upgradeStorage(p: IvPlayer, c: Character): Promise<void> {
   p.triggerEvent('window_close', 'NativeUI');
   const f = c.fractionId >= 1 ? fractions.get(c.fractionId) : undefined;
   if (!f || c.fractionId < 11 || c.fracRank < 11) return;
-  if (f.storageSize >= 1000) return notify(p, 'red', 'Lager', 'Das Lager kann nicht weiter ausgebaut werden!');
-  let iron = 120;
-  let planks = 50;
-  let cement = 30;
+  if (f.storageSize >= UPGRADE.maxSize.get()) return notify(p, 'red', 'Lager', 'Das Lager kann nicht weiter ausgebaut werden!');
+  let iron = UPGRADE.iron.get();
+  let planks = UPGRADE.planks.get();
+  let cement = UPGRADE.cement.get();
   const steps = Math.trunc(f.storageSize / 100) - 5;
   if (steps > 0) {
     let factor = 1.5;

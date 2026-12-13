@@ -10,6 +10,7 @@ import { requestPayment } from '../economy/payment';
 import { fractionById, fractionTransaction } from '../fraction/core';
 import { onPressE } from '../keypress/press-e';
 import { findParagraph } from '../laptop/akte';
+import { defineSetting } from '../core/server-settings';
 
 /**
  * Ja/Nein-Schalter an festen Orten – PressEEvent.cs (Schönheitsklinik 650, Strafzettel 2146, Krankenkasse 2173,
@@ -33,6 +34,9 @@ export const INSURANCE_DESK: Vec3 = { x: -435.76624, y: -325.96915, z: 34.91075 
 export const WEAPON_PASS_DESK: Vec3 = { x: 442.02994, y: -979.42584, z: 30.689585 };
 export const WEAPON_PASS_PRICE = 15000;
 const TTL = 5 * 60_000;
+/** 13.12.2026 (Betreiberwunsch): Verteilung bezahlter Strafzettel live über /settings (Rest geht an den Staat) */
+const S_TICKET_SAPD = defineSetting({ key: 'tickets.sapdSharePercent', label: 'Strafzettel: Anteil SAPD (%)', category: 'Strafzettel', type: 'int', default: 50, min: 0, max: 100 });
+const S_TICKET_FIB = defineSetting({ key: 'tickets.fibSharePercent', label: 'Strafzettel: Anteil FIB (%)', category: 'Strafzettel', type: 'int', default: 25, min: 0, max: 100 });
 
 const near = (p: IvPlayer, pos: Vec3, r: number) => p.distanceTo(pos) <= r;
 
@@ -85,8 +89,10 @@ export async function acceptTicket(c: Character, state: number): Promise<boolean
 export async function ticketPaid(c: Character, fines: readonly OpenFine[], pay: number): Promise<void> {
   const lspd = fractionById(2);
   const fib = fractionById(3);
-  if (lspd) await fractionTransaction(lspd, 'Ticket bezahlt!', pay * 0.5, c.characterId);
-  if (fib) await fractionTransaction(fib, 'Ticket bezahlt!', pay * 0.25, c.characterId);
+  const sapdShare = (pay * S_TICKET_SAPD.get()) / 100;
+  const fibShare = (pay * S_TICKET_FIB.get()) / 100;
+  if (lspd && sapdShare > 0) await fractionTransaction(lspd, 'Ticket bezahlt!', sapdShare, c.characterId);
+  if (fib && fibShare > 0) await fractionTransaction(fib, 'Ticket bezahlt!', fibShare, c.characterId);
   for (const f of fines) {
     if (f.time !== 0) continue;
     await db().execute(

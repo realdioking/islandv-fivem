@@ -10,6 +10,7 @@ import { logDeath } from '../core/gamelog';
 import { hooks, type DeathKind } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
+import { defineSetting } from '../core/server-settings';
 import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { every } from '../core/timers';
 import { world } from '../core/world';
@@ -43,6 +44,14 @@ const TOTAL_TIME = tunedSetting('death.totalTime', 'Tod: bis Krankenhaus gesamt 
 const DEATH_REASON_TEST_S = quickOverride('Tod: verletzt je Todesursache (s)', 'deathreason.deathTime (DB)', 30);
 const RESPAWN_FOOD_INSURED = 50;
 const RESPAWN_FOOD_UNINSURED = 10;
+/** 13.12.2026: Kosten/Verluste beim Respawn und Behandlungsgeld live über /settings (Standard = Bestand) */
+const S_DEATH = {
+  insuredLoss: defineSetting({ key: 'death.insuredCashLossPercent', label: 'Respawn mit Krankenversicherung: Bargeld-Abzug (%)', category: 'Tod', type: 'int', default: 50, min: 0, max: 100 }),
+  uninsuredLoss: defineSetting({ key: 'death.uninsuredCashLossPercent', label: 'Respawn ohne Krankenversicherung: Bargeld-Verlust (%)', category: 'Tod', type: 'int', default: 100, min: 0, max: 100 }),
+  foodInsured: defineSetting({ key: 'death.respawnFoodInsured', label: 'Respawn mit Versicherung: Essen/Trinken (%)', category: 'Tod', type: 'int', default: RESPAWN_FOOD_INSURED, min: 0, max: 100 }),
+  foodUninsured: defineSetting({ key: 'death.respawnFoodUninsured', label: 'Respawn ohne Versicherung: Essen/Trinken (%)', category: 'Tod', type: 'int', default: RESPAWN_FOOD_UNINSURED, min: 0, max: 100 }),
+  treatmentIncome: defineSetting({ key: 'death.treatmentFractionIncome', label: 'Behandlung durch LSMC: Gutschrift Fraktionskasse ($)', category: 'Tod', type: 'int', default: 300, min: 0, max: 100_000, hint: '0 = keine Gutschrift' }),
+};
 /** Standard-Spawn (Observatorium) */
 const OBSERVATORY: Vec3 = { x: -427.52, y: 1116.45, z: 326.78 };
 const ADMIN_JAIL_POS: Vec3 = { x: 4840.571, y: -5174.425, z: 2.0 };
@@ -311,8 +320,13 @@ export async function respawnCharacter(c: Character): Promise<void> {
     p.position = ADMIN_JAIL_POS;
   } else {
     if (c.healthInsurance) {
-      if (c.moneyHand > 0) c.handTransaction('Krankenversicherung', -((c.moneyHand / 100) * 50));
-    } else if (c.moneyHand > 0) c.handTransaction('Verlust durch Tod', -c.moneyHand);
+      const pct = S_DEATH.insuredLoss.get();
+      if (c.moneyHand > 0 && pct > 0) c.handTransaction('Krankenversicherung', -((c.moneyHand / 100) * pct));
+    } else if (c.moneyHand > 0) {
+      const pct = S_DEATH.uninsuredLoss.get();
+      if (pct >= 100) c.handTransaction('Verlust durch Tod', -c.moneyHand);
+      else if (pct > 0) c.handTransaction('Verlust durch Tod', -((c.moneyHand / 100) * pct));
+    }
     const h = respawnHospital(p.position.y);
     resurrect(p, h);
     p.position = h;
@@ -323,7 +337,7 @@ export async function respawnCharacter(c: Character): Promise<void> {
   // Betreiberentscheidung 11.12.2026 (BUG-39): Leben voll, Weste leer; Essen/Trinken mit Versicherung 50 %, ohne 10 %.
   p.setHealth(100);
   p.armor = 0;
-  c.foodLevel = c.healthInsurance ? RESPAWN_FOOD_INSURED : RESPAWN_FOOD_UNINSURED;
+  c.foodLevel = c.healthInsurance ? S_DEATH.foodInsured.get() : S_DEATH.foodUninsured.get();
   c.thirstLevel = c.foodLevel;
   p.triggerEvent('stats_setHealthLevel', c.foodLevel, c.thirstLevel);
   c.inv.removeBackpackItems();
@@ -422,7 +436,8 @@ export async function revive(medic: Character, patient: Character): Promise<void
   t.triggerEvent('mouse_set', false);
   removeMedicCallsOf(patient);
   forgetLastHit(patient);
-  await fractionBankTransaction(1, 300).catch((e) => log.error('Behandlungsgeld nicht gebucht', e));
+  const income = S_DEATH.treatmentIncome.get();
+  if (income > 0) await fractionBankTransaction(1, income).catch((e) => log.error('Behandlungsgeld nicht gebucht', e));
 }
 
 /* ---------- Registrierung ---------- */

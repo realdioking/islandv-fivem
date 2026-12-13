@@ -3,6 +3,12 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 13.12.2026 – Wünsche Runde 3
+
+- **Funk-HUD:** Namen in Fraktionsfarbe; Special-Duty zeigt den Codename in Schwarz; nach dem Funken wird der Name grau und blendet aus; höchstens 5 Namen, Vielredner zuerst.
+- **Kredite:** nur noch ein laufender Kredit je Person (einstellbar).
+- **Einstellungen:** Viele Preise, Limits, Abklingzeiten und Anteile (Wirtschaft, Fraktionen, Fahrzeuge, Häuser, Handy, Support u. a.) sind jetzt unter `/settings` live änderbar.
+
 ## 13.12.2026 – Wünsche Runde 2
 
 - **Voice:** Megafon reicht 63 m (war real nur 40 m). Funk-HUD zeigt Sprechernamen sofort, auch in offenen Kanälen (abschaltbar: `funk.hudNamesOpenChannels`).

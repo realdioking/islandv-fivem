@@ -13,6 +13,7 @@ import { can, defineRights } from '../core/rights';
 import { Fraction, STATE_AND_MEDIC_FRACTIONS, STATE_FRACTIONS } from '../../shared/fractions';
 import { hooks } from '../core/hooks';
 import { defineSetting } from '../core/server-settings';
+import { specialDutyName } from '../death/medic-calls';
 
 const R = defineRights('Funk', {
   adminChannel: { label: 'Admin-Funkkanal betreten', minRank: 3 },
@@ -43,7 +44,7 @@ const log = createLogger('voice');
 export const ITEM_RADIO = 22;
 export const ADMIN_CHANNEL = 1337;
 const RADIO_SYNC_MS = 1000;
-/** Phase 3 Funk-HUD: höchstens so viele Sprecher werden angezeigt */
+/** Phase 3 Funk-HUD: Standard für funk.hudMaxNames (Betreiberwunsch 13.12.2026: „nur 5 Namen gleichzeitig“) */
 export const HUD_MAX_SPEAKERS = 5;
 /** Ab diesem Fraktionsrang erscheint das Leitungssymbol (wie fraction/member-rights LEADER_RANK) */
 const HUD_LEADER_RANK = 10;
@@ -74,12 +75,108 @@ const S_HUD_NAMES_OPEN = defineSetting({
 });
 export const hudShowsNames = (ch: number): boolean => ch !== -1 && (isClosedChannel(ch) || S_HUD_NAMES_OPEN.get());
 
+/*
+ * Betreiberwunsch 13.12.2026 „Namen in Fraktionsfarbe, Special-Duty mit Codename in Schwarz, nach dem Funken grau und
+ * zügig ausblenden, höchstens 5 Namen, wer am meisten redet zuerst“.
+ *
+ * Priorität serverseitig (Begründung): Nur der Server kennt alle Sende-Wechsel aller Kanalmitglieder (activate/deactivate/
+ * Dauerfunk, auch weit entfernte Spieler) zuverlässig; ein Client sähe nur, was ihm gemeldet wird. Außerdem verlassen so
+ * nur die höchstens funk.hudMaxNames angezeigten Namen den Server – Namen weiterer Sprecher gehen nicht an Clients.
+ * Netzlast: Die Sprechzeiten selbst werden nicht übertragen, nur die daraus folgende Reihenfolge; gesendet wird wie
+ * bisher nur bei Änderung (Start/Stopp/Wechsel, Ablauf des Ausblendens, Reihenfolgewechsel – höchstens im Sekundentakt).
+ */
+const S_HUD_MAX = defineSetting({
+  key: 'funk.hudMaxNames',
+  label: 'Funk-HUD: höchstens angezeigte Namen',
+  category: 'Funk',
+  hint: 'So viele Sprecher zeigt das Funk-HUD gleichzeitig; Sendende vor Ausblendenden, sonst wer zuletzt am meisten gesprochen hat',
+  type: 'int',
+  default: HUD_MAX_SPEAKERS,
+  min: 1,
+  max: 10,
+});
+const S_HUD_HOLD = defineSetting({
+  key: 'funk.hudReleaseHoldMs',
+  label: 'Funk-HUD: Name nach dem Funken grau stehen lassen (ms)',
+  category: 'Funk',
+  hint: 'Nach PTT-Loslassen bzw. Ende des Dauerfunks bleibt der Name so lange grau stehen, danach blendet er aus',
+  type: 'int',
+  default: 1500,
+  min: 0,
+  max: 10_000,
+});
+const S_HUD_FADE = defineSetting({
+  key: 'funk.hudReleaseFadeMs',
+  label: 'Funk-HUD: Dauer des Ausblendens (ms)',
+  category: 'Funk',
+  hint: 'So lange dauert das Ausblenden eines grauen Namens',
+  type: 'int',
+  default: 600,
+  min: 100,
+  max: 5000,
+});
+const S_HUD_WINDOW = defineSetting({
+  key: 'funk.hudTalkWindowSec',
+  label: 'Funk-HUD: Zeitraum für „redet am meisten“ (s)',
+  category: 'Funk',
+  hint: 'Reihenfolge bei mehr Sprechern als Plätzen: Summe der Sendezeit je Spieler im Kanal innerhalb dieses Zeitraums',
+  type: 'int',
+  default: 60,
+  min: 10,
+  max: 600,
+});
+
+/**
+ * Namensfarben im Funk-HUD (13.12.2026). Die Datenbank hat keine nutzbare Fraktionsfarbe (`fraction.blipColor` ist für
+ * fast alle Fraktionen 0, vehColor ist ein GTA-Lackindex). Festlegung angelehnt an den Bestand (Akte-Benachrichtigung:
+ * SAPD hellblau, DOJ dunkelrot, Army grün; Blipfarben: Vagos gold, Gentlemans rot, LCN grau) und gängige Fraktionsfarben;
+ * auf dem dunklen HUD lesbar gewählt (FIB statt Schwarz stahlblau – Schwarz kennzeichnet Special-Duty).
+ */
+export const FRACTION_HUD_COLORS: Readonly<Record<number, string>> = {
+  1: '#ff5c5c', // SAMD
+  2: '#5aa9ff', // SAPD
+  3: '#7f9cc9', // FIB
+  4: '#f2a03d', // DMV
+  5: '#e0c050', // Weazel News
+  6: '#d9534f', // DOJ / GOV
+  7: '#6abf4b', // Army
+  11: '#e2574c', // The Gentlemans (Blip 59)
+  12: '#b0b0b0', // La Cosa Nostra (Blip 40)
+  13: '#f2c94c', // Los Santos Vagos (Blip 46)
+  14: '#b36bd6', // Ballas
+  31: '#3fc1c9', // High Rollin Hustlers
+  32: '#4cbf7a', // IRA
+};
+const NEUTRAL_HUD_COLOR = '#ffffff';
+
+/** Fraktionsfarbe für das Funk-HUD; ohne Fraktion weiß, unbekannte Fraktion: feste, aus der ID abgeleitete helle Farbe */
+export function fractionHudColor(fractionId: number): string {
+  if (!(fractionId > 0)) return NEUTRAL_HUD_COLOR;
+  const known = FRACTION_HUD_COLORS[fractionId];
+  if (known) return known;
+  // goldener Winkel → gut unterscheidbare Farbtöne, hohe Helligkeit für den dunklen HUD-Hintergrund
+  const hue = (fractionId * 137.508) % 360;
+  const f = (n: number) => {
+    const k = (n + hue / 30) % 12;
+    const v = 0.68 - 0.32 * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(v * 255).toString(16).padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+
 export interface HudSpeaker {
   id: number;
+  /** Vorname Nachname bzw. im Special-Duty der Codename (Klarname geht dann nie an Clients) */
   name: string;
   leader: boolean;
   /** Dauerfunk (bleibt dauerhaft im HUD) */
   stay: boolean;
+  /** sendet gerade; false = hat aufgehört (grau, blendet nach funk.hudReleaseHoldMs aus) */
+  talking: boolean;
+  /** Namensfarbe (#rrggbb, Fraktionsfarbe) */
+  color: string;
+  /** Special-Duty: Codename, schwarze Schrift */
+  special: boolean;
 }
 
 /** FunkEvent.checkFractionCanal mit geschlossenem Ende (SEC-79) */
@@ -140,7 +237,9 @@ export function leaveChannel(p: IvPlayer): void {
   p.triggerEvent('funk_setdata', -1);
   notify(p, 'green', 'Funk', 'Du hast das Funkgerät ausgeschaltet!');
   p.triggerEvent('stats_setFunk', 0);
-  sendRadio(p, -1, []);
+  // Sprechzeit gilt je Kanal: wer den Funk verlässt (auch zum Kanalwechsel), beginnt wieder bei 0
+  talkLog.delete(p.id);
+  sendRadio(p, -1, [], []);
   pushChannel(before);
 }
 
@@ -187,10 +286,80 @@ export function togglePushToTalk(p: IvPlayer, c: Character): void {
 const lastRadio = new Map<number, string>();
 const lastMuted = new Map<number, boolean>();
 
-function hudSpeaker(p: IvPlayer): HudSpeaker | null {
+/* ---------- Funk-HUD: Sprechzeit und Auswahl (13.12.2026) ---------- */
+
+interface TalkLog {
+  /** Beginn des laufenden Sendens (null = sendet nicht) */
+  since: number | null;
+  /** abgeschlossene Sendephasen [Beginn, Ende] innerhalb des Zeitfensters */
+  segments: [number, number][];
+  /** Ende des letzten Sendens (0 = noch nie) */
+  releasedAt: number;
+}
+const talkLog = new Map<number, TalkLog>();
+let clock = (): number => Date.now();
+
+/** Sendezustand eines Mitglieds fortschreiben (idempotent; bei jedem Push und im Sekundentakt) */
+function trackTalk(p: IvPlayer, now: number): void {
+  const isTalking = talking(p);
+  let t = talkLog.get(p.id);
+  if (!t) {
+    if (!isTalking) return;
+    t = { since: null, segments: [], releasedAt: 0 };
+    talkLog.set(p.id, t);
+  }
+  if (isTalking && t.since === null) t.since = now;
+  else if (!isTalking && t.since !== null) {
+    t.segments.push([t.since, now]);
+    t.since = null;
+    t.releasedAt = now;
+  }
+  const from = now - S_HUD_WINDOW.get() * 1000;
+  while (t.segments.length && t.segments[0]![1] <= from) t.segments.shift();
+}
+
+/** Gleitende Sendezeit (ms) innerhalb von funk.hudTalkWindowSec */
+export function talkTimeMs(id: number, now = clock()): number {
+  const t = talkLog.get(id);
+  if (!t) return 0;
+  const from = now - S_HUD_WINDOW.get() * 1000;
+  let sum = 0;
+  for (const [s, e] of t.segments) if (e > from) sum += e - Math.max(s, from);
+  if (t.since !== null) sum += now - Math.max(t.since, from);
+  return sum;
+}
+
+function hudSpeaker(p: IvPlayer, isTalking: boolean): HudSpeaker | null {
   const c = characterOf(p);
   if (!c) return null;
-  return { id: p.id, name: `${c.firstname} ${c.lastname}`, leader: c.fracRank >= HUD_LEADER_RANK, stay: (p.serverShared('funkStayOnline') as boolean | undefined) === true };
+  const base = { id: p.id, leader: c.fracRank >= HUD_LEADER_RANK, stay: (p.serverShared('funkStayOnline') as boolean | undefined) === true, talking: isTalking };
+  // Special-Duty: Codename statt Klarname – der echte Name verlässt den Server in dem Fall nicht
+  if (c.specialduty) return { ...base, name: specialDutyName(c) ?? 'Sondereinheit', color: '#000000', special: true };
+  return { ...base, name: `${c.firstname} ${c.lastname}`, color: fractionHudColor(c.fractionId), special: false };
+}
+
+/**
+ * Anzuzeigende Sprecher eines Kanals: Sendende vor Ausblendenden (aufgehört innerhalb von Halte- + Ausblendzeit),
+ * jeweils absteigend nach gleitender Sendezeit; bei Gleichstand wer früher begonnen hat, dann Server-ID. Höchstens
+ * funk.hudMaxNames.
+ */
+export function hudSpeakers(members: readonly IvPlayer[], now = clock()): HudSpeaker[] {
+  const visibleMs = S_HUD_HOLD.get() + S_HUD_FADE.get();
+  const rows: { p: IvPlayer; talking: boolean; score: number; since: number }[] = [];
+  for (const m of members) {
+    const t = talkLog.get(m.id);
+    const isTalking = talking(m);
+    if (!isTalking && !(t && t.releasedAt > 0 && now - t.releasedAt < visibleMs)) continue;
+    rows.push({ p: m, talking: isTalking, score: talkTimeMs(m.id, now), since: t?.since ?? t?.releasedAt ?? now });
+  }
+  rows.sort((x, y) => Number(y.talking) - Number(x.talking) || y.score - x.score || x.since - y.since || x.p.id - y.p.id);
+  const out: HudSpeaker[] = [];
+  for (const r of rows) {
+    if (out.length >= S_HUD_MAX.get()) break;
+    const s = hudSpeaker(r.p, r.talking);
+    if (s) out.push(s);
+  }
+  return out;
 }
 
 /** Jede Sekunde: Mitglieder/Sendende je Kanal an die Mitglieder; Tote stumm */
@@ -216,18 +385,29 @@ export function syncVoice(): void {
     }
     byChannel.set(ch, [...(byChannel.get(ch) ?? []), p]);
   }
+  const now = clock();
+  for (const members of byChannel.values()) for (const m of members) trackTalk(m, now);
+  const hud = new Map<number, HudSpeaker[]>();
   for (const p of players.all()) {
     const ch = channelOf(p);
-    sendRadio(p, ch, ch === -1 ? [] : byChannel.get(ch) ?? []);
+    const members = ch === -1 ? [] : byChannel.get(ch) ?? [];
+    if (ch !== -1 && !hud.has(ch)) hud.set(ch, hudShowsNames(ch) ? hudSpeakers(members, now) : []);
+    sendRadio(p, ch, members, hud.get(ch) ?? []);
   }
 }
 
 /** Zustand eines Kanals für ein Mitglied; nur bei Änderung senden (Netzlast: nur Start/Stopp/Wechsel) */
-function sendRadio(p: IvPlayer, ch: number, members: IvPlayer[]): void {
+function sendRadio(p: IvPlayer, ch: number, members: IvPlayer[], speakers: HudSpeaker[]): void {
   const sending = members.filter(talking);
-  // Phase 3 Funk-HUD: Namen in geschlossenen Kanälen immer, in öffentlichen laut Einstellung (13.12.2026)
-  const speakers = hudShowsNames(ch) ? sending.slice(0, HUD_MAX_SPEAKERS).map(hudSpeaker).filter((s): s is HudSpeaker => s !== null) : [];
-  const data = JSON.stringify({ members: members.map((m) => m.id), talking: sending.map((m) => m.id), channel: ch, speakers });
+  // Phase 3 Funk-HUD: Namen in geschlossenen Kanälen immer, in öffentlichen laut Einstellung (13.12.2026);
+  // Halte-/Ausblendzeit mitgeben, damit Änderungen im Panel sofort im HUD wirken
+  const data = JSON.stringify({
+    members: members.map((m) => m.id),
+    talking: sending.map((m) => m.id),
+    channel: ch,
+    speakers,
+    hud: { hold: S_HUD_HOLD.get(), fade: S_HUD_FADE.get() },
+  });
   if (lastRadio.get(p.id) === data) return;
   lastRadio.set(p.id, data);
   p.triggerEvent('voice_radio', data);
@@ -241,7 +421,10 @@ function sendRadio(p: IvPlayer, ch: number, members: IvPlayer[]): void {
 export function pushChannel(ch: number): void {
   if (ch === -1) return;
   const members = players.all().filter((m) => channelOf(m) === ch);
-  for (const m of members) sendRadio(m, ch, members);
+  const now = clock();
+  for (const m of members) trackTalk(m, now);
+  const speakers = hudShowsNames(ch) ? hudSpeakers(members, now) : [];
+  for (const m of members) sendRadio(m, ch, members, speakers);
 }
 
 export function registerVoice(): void {
@@ -249,6 +432,7 @@ export function registerVoice(): void {
   hooks.playerLeaving.add('voice-caches', (p) => {
     lastRadio.delete(p.id);
     lastMuted.delete(p.id);
+    talkLog.delete(p.id);
   });
   const withChar = <A extends unknown[]>(fn: (p: IvPlayer, c: Character, ...a: A) => void) => (p: IvPlayer, ...a: A) => {
     const c = characterOf(p);
@@ -295,4 +479,10 @@ export function registerVoice(): void {
 export function resetVoiceSync(): void {
   lastRadio.clear();
   lastMuted.clear();
+  talkLog.clear();
+}
+
+/** Für Tests: Uhr für Sprechzeit und Ausblenden ersetzen (ohne Argument: Date.now) */
+export function setVoiceClock(fn?: () => number): void {
+  clock = fn ?? (() => Date.now());
 }

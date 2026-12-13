@@ -1,5 +1,6 @@
 import type { Character } from '../../character/character';
 import { notify } from '../../core/notify';
+import { MINUTES_MS, scaledSetting } from '../../core/tuning';
 import { canStartUse, startTimedUse } from './common';
 import { registerItemUse } from './registry';
 import { PUBLIC_SERVICE_FRACTIONS } from '../../../shared/fractions';
@@ -17,7 +18,8 @@ import { PUBLIC_SERVICE_FRACTIONS } from '../../../shared/fractions';
 const mayUse = (c: Character) => !c.dead && !c.cuffed && !c.policeCuffed;
 
 const STATE_FRACTIONS_VEST = new Set(PUBLIC_SERVICE_FRACTIONS);
-const SMOKE_COOLDOWN_MS = 5 * 60 * 1000;
+/** 13.12.2026: Abklingzeit nach dem Rauchen (sperrt wie im Bestand das Essen) als Einstellung, Standard 5 Minuten */
+const smokeCooldownMs = scaledSetting('inventory.smokeCooldownMinutes', 'Zigarette: Abklingzeit danach (sperrt Essen)', 'Inventar', MINUTES_MS, 5 * 60_000, { min: 0, max: 240 }, '0 = keine Abklingzeit');
 
 function bandage(c: Character, itemId: number): void {
   if (!mayUse(c)) return;
@@ -91,7 +93,7 @@ function cigarette(c: Character, itemId: number): void {
     done: () => {
       c.inv.consumeOne(itemId);
       c.cooldownEat = true;
-      setTimeout(() => (c.cooldownEat = false), SMOKE_COOLDOWN_MS);
+      setTimeout(() => (c.cooldownEat = false), smokeCooldownMs());
     },
   });
 }

@@ -60,8 +60,6 @@ export const BREAK_RANGE = 3.5;
 const FENCE_RANGE = 2.5;
 const FENCE_VEHICLE_RANGE = 20;
 /** Spieler in diesem Umkreis bekommen den Alarm (Hupe/Licht) zu sehen/hören */
-const ALARM_RANGE = 150;
-const ALARM_MS = 30_000;
 const TICK_MS = 30_000;
 const FENCE_MENU_TTL = 2 * 60_000;
 
@@ -93,6 +91,9 @@ export const S = {
   payout2: int('payoutMid', 'Hehler-Preis Klasse 2 (Katalog < 75.000 $)', 1500, 0, 1_000_000),
   payout3: int('payoutUpper', 'Hehler-Preis Klasse 3 (Katalog < 250.000 $)', 3000, 0, 1_000_000),
   payout4: int('payoutLuxury', 'Hehler-Preis Klasse 4 (Katalog ab 250.000 $)', 5000, 0, 1_000_000),
+  // 13.12.2026 (Betreiberwunsch): Alarm live einstellbar (vorher ALARM_RANGE 150 m / ALARM_MS 30 s)
+  alarmRange: int('alarmRange', 'Alarmanlage: hörbar im Umkreis (m)', 150, 10, 1000),
+  alarmSec: int('alarmSeconds', 'Alarmanlage: Dauer (Sekunden)', 30, 5, 600),
 };
 
 /* ---------- Fahrzeugklassen ---------- */
@@ -284,7 +285,9 @@ function raiseAlarm(rec: TheftRecord, v: IvVehicle, now = Date.now()): void {
   rec.alarmed = true;
   // 12.12.2026: erneuter Versuch nach Fehlschlag (neuer Eintrag) löst während eines laufenden Alarms keinen zweiten aus
   if ((alarmUntil.get(v.entity) ?? 0) > now) return;
-  alarmUntil.set(v.entity, now + ALARM_MS);
+  const alarmMs = S.alarmSec.get() * 1000;
+  const alarmRange = S.alarmRange.get(); // beim Stoppen derselbe Umkreis wie beim Start
+  alarmUntil.set(v.entity, now + alarmMs);
   const at = v.position();
   const title = theftCallTitle(v);
   const netId = NetworkGetNetworkIdFromEntity(v.entity);
@@ -292,7 +295,7 @@ function raiseAlarm(rec: TheftRecord, v: IvVehicle, now = Date.now()): void {
   const newCall = !callStillOpen(v);
   for (const o of characters.values()) {
     if (!o.loaded) continue;
-    if (o.player.distanceTo(at) <= ALARM_RANGE) o.player.triggerEvent('veh_startAlarm', netId);
+    if (o.player.distanceTo(at) <= alarmRange) o.player.triggerEvent('veh_startAlarm', netId);
     if (newCall && isDispatch(o)) {
       notify(o.player, 'yellow', 'Leitstelle', `Neuer Notruf: ${title} wird aufgebrochen!`, 10);
       o.player.triggerEvent('sound_play', 'notification', 30, false);
@@ -310,8 +313,8 @@ function raiseAlarm(rec: TheftRecord, v: IvVehicle, now = Date.now()): void {
     if (!v.exists()) return;
     SetVehicleAlarm(v.entity, false);
     const now = v.position();
-    for (const o of characters.values()) if (o.loaded && o.player.distanceTo(now) <= ALARM_RANGE) o.player.triggerEvent('veh_stopAlarm', NetworkGetNetworkIdFromEntity(v.entity));
-  }, ALARM_MS);
+    for (const o of characters.values()) if (o.loaded && o.player.distanceTo(now) <= alarmRange) o.player.triggerEvent('veh_stopAlarm', NetworkGetNetworkIdFromEntity(v.entity));
+  }, alarmMs);
 }
 
 /* ---------- Ablauf ---------- */

@@ -16,6 +16,8 @@ import { distance3 as dist3 } from '../../shared/math';
 import { dbNum as n } from '../core/db-values';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 import { logDoorAccess, registerDoorAccessLog, type DoorAccessAction } from './door-access-log';
+import { defineSetting } from '../core/server-settings';
+import { MINUTES_MS, scaledSetting } from '../core/tuning';
 
 const R = defineRights('Türen', {
   fractionDoors: { key: 'tueren.fraktion', label: 'Fraktionstüren auf-/abschließen (LSPD/FIB immer, übrige im Admindienst)', minRank: 5 },
@@ -39,7 +41,12 @@ const LOCKPICK_RANGE = 1.5;
 const TORCH_RANGE = 2.5;
 const SECURITY_FRACTIONS = new Set(STATE_FRACTIONS);
 const RELOCK_DOOR: Vec3 = { x: -2956.8687, y: 484.45926, z: 15.6753 };
-const RELOCK_MS = 60 * 60_000;
+/* 13.12.2026 (Betreiberwunsch): Türsystem-Zeiten live über /settings (Kategorie „Türen“) */
+const RELOCK_MS = scaledSetting('doors.relockMinutes', 'Geknackte Tür (Wiederverschluss-Tür) schließt wieder nach', 'Türen', MINUTES_MS, 60 * 60_000, { min: 1, max: 1440 });
+const S_LOCKPICK_BREAK = defineSetting({ key: 'doors.lockpickBreakPercent', label: 'Tür knacken: Dietrich geht kaputt (%)', category: 'Türen', type: 'int', default: 70, min: 0, max: 100 });
+const S_TORCH_BREAK = defineSetting({ key: 'doors.torchBreakPercent', label: 'Tür aufschweißen: Schweißgerät wird verbraucht (%)', category: 'Türen', type: 'int', default: 80, min: 0, max: 100 });
+const S_FREE_MIN = defineSetting({ key: 'doors.cuffFreeMinSeconds', label: 'Gefesselte befreien (Dietrich): Dauer mindestens (Sekunden)', category: 'Türen', type: 'int', default: 31, min: 1, max: 600 });
+const S_FREE_RANDOM = defineSetting({ key: 'doors.cuffFreeRandomSeconds', label: 'Gefesselte befreien: Zufallszuschlag (Sekunden, 0 … Wert−1)', category: 'Türen', type: 'int', default: 29, min: 1, max: 600, hint: 'Standard 31–59 s' });
 
 export interface Door {
   id: number;
@@ -197,7 +204,7 @@ function breakDoor(c: Character, itemId: number, door: Door, consumeChance: numb
         setTimeout(() => {
           door.locked = true;
           broadcastDoors([door]);
-        }, RELOCK_MS);
+        }, RELOCK_MS());
       }
       if (itemId === ITEM_LOCKPICK && SECURITY_FRACTIONS.has(door.fractionId)) {
         for (const o of characters.values()) {
@@ -233,7 +240,7 @@ function freeCuffed(p: IvPlayer, c: Character): void {
   }
   if (!target) return;
   const t = target;
-  const secs = 30 + 1 + Math.floor(Math.random() * 29);
+  const secs = S_FREE_MIN.get() + Math.floor(Math.random() * S_FREE_RANDOM.get());
   startTimedUse(c, ITEM_LOCKPICK, {
     dict: 'amb@medic@standing@kneel@base',
     anim: 'base',
@@ -270,14 +277,14 @@ export function registerDoors(): void {
   registerItemUse(ITEM_LOCKPICK, (p, c) => {
     if (!canStartUse(c)) return;
     const door = doorFor(p, ITEM_LOCKPICK, LOCKPICK_RANGE);
-    if (door) return breakDoor(c, ITEM_LOCKPICK, door, 0.7);
+    if (door) return breakDoor(c, ITEM_LOCKPICK, door, S_LOCKPICK_BREAK.get() / 100);
     freeCuffed(p, c);
   });
   // Schweißbrenner: Labor und Szenarien hängen sich als Abfangen davor (inventory/use/registry.ts)
   registerItemUse(ITEM_TORCH, (p, c) => {
     if (!canStartUse(c)) return;
     const door = doorFor(p, ITEM_TORCH, TORCH_RANGE);
-    if (door) breakDoor(c, ITEM_TORCH, door, 0.8);
+    if (door) breakDoor(c, ITEM_TORCH, door, S_TORCH_BREAK.get() / 100);
     else return torchFallback?.(p, c);
   });
 }

@@ -18,7 +18,8 @@ import { allDealers, dealerById, dealerCountOf, neutralizeDealer, setLastAttack,
 import { isClosed } from './dealer-closure';
 import { Fraction } from '../../shared/fractions';
 import { distance3 as d3 } from '../../shared/math';
-import { MINUTES_MS, tunedSetting, tuneMin } from '../core/tuning';
+import { defineSetting } from '../core/server-settings';
+import { MINUTES_MS, MINUTES_S, quickTest, scaledSetting, tune, tunedSetting } from '../core/tuning';
 
 /**
  * FRA-02 Paket d: Gangwar – Dealer-Erpressung und Laden-Schutzgeld (RemoteEvent/Keypress/PressF10Event.cs,
@@ -51,20 +52,37 @@ import { MINUTES_MS, tunedSetting, tuneMin } from '../core/tuning';
  */
 const log = createLogger('gangwar');
 
+/** Standardwerte – live über die Einstellungen unten (13.12.2026, Kategorie „Fraktionen“) */
 export const SHOP_FIGHT_SECONDS = 25 * 60;
 export const DEALER_FIGHT_SECONDS = 26 * 60;
 export const SCORING_FROM = 1200;
 export const DEALER_DISTANCE = 50;
+const CATEGORY = 'Fraktionen';
+const shopFightSeconds = scaledSetting('gangwar.shopFightMinutes', 'Gangwar Schutzgeld: Kampfdauer gesamt', CATEGORY, MINUTES_S, SHOP_FIGHT_SECONDS, { min: 5, max: 120 }, 'inkl. Vorbereitung (Gesamt − Wertungszeit)');
+const dealerFightSeconds = scaledSetting('gangwar.dealerFightMinutes', 'Gangwar Dealer/Razzia: Kampfdauer gesamt', CATEGORY, MINUTES_S, DEALER_FIGHT_SECONDS, { min: 5, max: 120 }, 'inkl. Vorbereitung (Gesamt − Wertungszeit)');
+const scoringFrom = scaledSetting('gangwar.scoringMinutes', 'Gangwar: Wertungszeit (Punkte) am Kampfende', CATEGORY, MINUTES_S, SCORING_FROM, { min: 1, max: 120 }, 'Punkte erst, wenn die Restzeit darunter liegt');
+const S = {
+  dealerDistance: defineSetting({ key: 'gangwar.dealerDistance', label: 'Gangwar Dealer/Razzia: Wertungsradius um den Händler (m)', category: CATEGORY, type: 'int', default: DEALER_DISTANCE, min: 10, max: 500 }),
+  shopPresence: defineSetting({ key: 'gangwar.shopPresence', label: 'Gangwar Schutzgeld: Anwesende je Seite für einen Punkt (min.)', category: CATEGORY, type: 'int', default: 3, min: 1, max: 30 }),
+  dealerPresence: defineSetting({ key: 'gangwar.dealerPresence', label: 'Gangwar Dealer/Razzia: Anwesende je Seite für einen Punkt (min.)', category: CATEGORY, type: 'int', default: 2, min: 1, max: 30 }),
+  maxDealers: defineSetting({ key: 'gangwar.maxDealersPerFraction', label: 'Händler im Besitz je Gang (max.)', category: CATEGORY, type: 'int', default: 3, min: 0, max: 50 }),
+  dealerProtectionDays: defineSetting({ key: 'gangwar.dealerProtectionDays', label: 'Dealer nach einem Kampf geschützt (Tage)', category: CATEGORY, hint: 'gilt für Kämpfe seit dem Serverstart; ältere aus der DB werden beim Start bewertet', type: 'int', default: 5, min: 0, max: 60 }),
+  fightAmmo: defineSetting({ key: 'gangwar.fightAmmo', label: 'Gangwar Schutzgeld: Munition je Kampfwaffe', category: CATEGORY, type: 'int', default: 9000, min: 1, max: 9999 }),
+  minDefenders: defineSetting({ key: 'gangwar.minMembersOnline', label: 'Gangwar: Mitglieder beider Seiten online (min.)', category: CATEGORY, type: 'int', default: 1, min: 0, max: 50 }),
+  minRaidOfficers: defineSetting({ key: 'gangwar.raidMinOfficers', label: 'Razzia: Beamte (SAPD+FIB) im Dienst (min.)', category: CATEGORY, type: 'int', default: 4, min: 0, max: 50 }),
+};
 export const COOLDOWN_MS = tunedSetting('gangwar.cooldown', 'Gangwar: Cooldown (ms)', 'Fraktionen', MINUTES_MS, 180 * 60_000, 2 * 60_000, { min: 15, max: 1440 });
-const MIN_DEFENDERS = tuneMin('Gangwar: Mitglieder beider Seiten online (min.)', 1);
+// im Schnellmodus (islandv_quicktest) entfallen die Mindestzahlen – in der Startliste aufführen
+tune('Gangwar: Mitglieder beider Seiten online (min.)', 1, 0);
+tune('Razzia: Beamte im Dienst online (min.)', 4, 0);
+const minDefenders = (): number => (quickTest() ? 0 : S.minDefenders.get());
+const minRaidOfficers = (): number => (quickTest() ? 0 : S.minRaidOfficers.get());
 export const GANGWAR_BUCKET_BASE = 800_000;
 const START_RANGE = 2.5;
 const FIGHT_WEAPONS = ['Gusenberg', 'AdvancedRifle', 'CombatPistol'] as const;
-const FIGHT_AMMO = 9000;
 const VEHICLE_MODEL = 'schafter6';
 const DAY = 86_400_000;
 export const RAID_MIN_RANK = 5;
-const MIN_RAID_OFFICERS = tuneMin('Razzia: Beamte im Dienst online (min.)', 4);
 const POLICE: readonly number[] = [Fraction.SAPD, Fraction.FIB];
 const policeOnDuty = () => [...characters.values()].filter((c) => POLICE.includes(c.fractionId) && c.duty && !c.aduty && isConnected(c.player));
 
@@ -197,7 +215,7 @@ const lunchLock = (now: Date) => now.getHours() === 12 && now.getMinutes() >= 30
 
 export function dealerAllowFight(d: Dealer, now = Date.now()): boolean {
   const at = dealerFoughtAt.get(d.id);
-  if (at !== undefined) return now >= at + 5 * DAY;
+  if (at !== undefined) return now >= at + S.dealerProtectionDays.get() * DAY;
   return d.allowFight;
 }
 
@@ -214,13 +232,13 @@ export function pressF10Dealer(p: IvPlayer, c: Character, now = new Date()): boo
       return true;
     }
     if (c.fractionId >= 31 && d.id !== 6) return true;
-    if (dealerCountOf(c.fractionId) >= 3) red('Du kannst nicht mehr besitzen!');
+    if (dealerCountOf(c.fractionId) >= S.maxDealers.get()) red('Du kannst nicht mehr besitzen!');
     else if (lunchLock(now)) red('Der Dealer kann derzeit nicht erpresst werden!');
     else if (d.owningFractionId === c.fractionId) red('Der Dealer gehört euch bereits!');
     else if (!dealerAllowFight(d, now.getTime())) red('Der Dealer kann noch nicht erpresst werden!');
     else if (fractionById(d.owningFractionId)?.gangwarDefendCooldown) red('Die Gegenpartei kann derzeit nicht angegriffen werden!');
     else if (fractionById(c.fractionId)?.gangwarAttackCooldown) red('Ihr könnt gerade nicht angreifen!');
-    else if (memberAmount(d.owningFractionId) < MIN_DEFENDERS || memberAmount(c.fractionId) < MIN_DEFENDERS) red('Nicht genügend Verteidiger vor Ort!');
+    else if (memberAmount(d.owningFractionId) < minDefenders() || memberAmount(c.fractionId) < minDefenders()) red('Nicht genügend Verteidiger vor Ort!');
     else if (isInGangwar(d.owningFractionId) || isInGangwar(c.fractionId)) red('Es wird bereits um den Dealer gekämpft!');
     else startDealerFight(c, d, now);
     return true;
@@ -238,7 +256,7 @@ export function extortNeutral(c: Character, d: Dealer, now = new Date()): boolea
   // gleiche Gruppen wie beim Zugang: Waffenhändler nur Fraktionen ab 31, alle anderen nur 11–30
   if ((d.id === 6) !== (c.fractionId >= 31)) return red('Mit euch macht dieser Dealer keine Geschäfte!');
   if (isClosed(d.id, now.getTime())) return red('Der Dealer hat nach einer Razzia dicht gemacht!');
-  if (dealerCountOf(c.fractionId) >= 3) return red('Du kannst nicht mehr besitzen!');
+  if (dealerCountOf(c.fractionId) >= S.maxDealers.get()) return red('Du kannst nicht mehr besitzen!');
   if (lunchLock(now)) return red('Der Dealer kann derzeit nicht erpresst werden!');
   if (isInGangwar(c.fractionId)) return red('Ihr seid gerade in einem Kampf!');
   void takeOverDealer(d, c.fractionId, now).catch((e) => log.error(`Dealer ${d.id} übernehmen`, e));
@@ -260,8 +278,8 @@ export function pressF10Raid(p: IvPlayer, c: Character, now = new Date()): boole
     else if (d.owningFractionId <= 0) red('Dieser Dealer arbeitet für niemanden – hier gibt es nichts zu zerschlagen.');
     else if ([...dealerFights.values()].some((f) => f.dealerId === d.id)) red('Um diesen Dealer wird bereits gekämpft!');
     else if (isInGangwar(d.owningFractionId)) red('Die Besitzer sind gerade in einem anderen Kampf!');
-    else if (policeOnDuty().length < MIN_RAID_OFFICERS) red(`Für eine Razzia müssen mindestens ${MIN_RAID_OFFICERS} Beamte im Dienst sein!`);
-    else if (memberAmount(d.owningFractionId) < MIN_DEFENDERS) red('Von den Besitzern ist niemand da!');
+    else if (policeOnDuty().length < minRaidOfficers()) red(`Für eine Razzia müssen mindestens ${minRaidOfficers()} Beamte im Dienst sein!`);
+    else if (memberAmount(d.owningFractionId) < minDefenders()) red('Von den Besitzern ist niemand da!');
     else startRaid(c, d, now);
     return true;
   }
@@ -273,7 +291,7 @@ function startRaid(c: Character, d: Dealer, now: Date): void {
   const owner = fractionById(ownerId);
   if (owner) owner.inGangwar = true;
   const key = `${ownerId}-raid-${d.id}`;
-  dealerFights.set(key, { ownerId, attackerId: c.fractionId, ownerPoints: 0, attackerPoints: 0, dealerId: d.id, pos: d.pos, restTime: DEALER_FIGHT_SECONDS, raid: true });
+  dealerFights.set(key, { ownerId, attackerId: c.fractionId, ownerPoints: 0, attackerPoints: 0, dealerId: d.id, pos: d.pos, restTime: dealerFightSeconds(), raid: true });
   for (const m of [...members(ownerId), ...policeOnDuty()]) {
     m.player.triggerEvent('player_blips', d.pos.x, d.pos.y, 'Razzia', 0);
     notify(m.player, 'red', 'Razzia', POLICE.includes(m.fractionId) ? 'Eine Razzia am Dealer wurde angeordnet!' : 'Der Staat führt eine Razzia an eurem Dealer durch – verteidigt ihn!', 15);
@@ -288,7 +306,7 @@ function startDealerFight(c: Character, d: Dealer, now: Date): void {
   startFlags(ownerId, attackerId);
   // Bestand: Schlüssel int("{owner}{attacker}") – hier als Text (kein Überlauf)
   const key = `${ownerId}-${attackerId}-${d.id}`;
-  dealerFights.set(key, { ownerId, attackerId, ownerPoints: 0, attackerPoints: 0, dealerId: d.id, pos: d.pos, restTime: DEALER_FIGHT_SECONDS });
+  dealerFights.set(key, { ownerId, attackerId, ownerPoints: 0, attackerPoints: 0, dealerId: d.id, pos: d.pos, restTime: dealerFightSeconds() });
   notify(c.player, 'yellow', 'Erpressung', 'Du hast den Dealer gestartet!');
   for (const m of [...members(ownerId), ...members(attackerId)]) {
     m.player.triggerEvent('player_blips', d.pos.x, d.pos.y, 'Dealer Erpressung', 0);
@@ -318,7 +336,7 @@ export async function pressF10Shop(p: IvPlayer, c: Character, now = new Date(), 
     else {
       await new Promise((r) => setTimeout(r, delayMs));
       if (!isConnected(p)) return true;
-      if (memberAmount(s.owningFrac) < MIN_DEFENDERS || memberAmount(c.fractionId) < MIN_DEFENDERS) red('Nicht genügend Verteidiger vor Ort!');
+      if (memberAmount(s.owningFrac) < minDefenders() || memberAmount(c.fractionId) < minDefenders()) red('Nicht genügend Verteidiger vor Ort!');
       else if (isInGangwar(s.owningFrac) || isInGangwar(c.fractionId)) red('Es wird derzeit schon Schutzgeld erpresst!');
       else startShopFight(c, s, now, random);
     }
@@ -375,7 +393,7 @@ function startShopFight(c: Character, s: Shop, now: Date, random: () => number):
     attackerPoints: 0,
     shopId: s.id,
     loc,
-    restTime: SHOP_FIGHT_SECONDS,
+    restTime: shopFightSeconds(),
     vehicles: [],
     attackers: new Set(members(attackerId).map((m) => m.characterId)),
     defenders: new Set(members(ownerId).map((m) => m.characterId)),
@@ -420,7 +438,7 @@ export function enterGangwar(p: IvPlayer, c: Character): void {
   c.fracFight = true;
   notify(p, 'green', 'Schutzgeld!', 'Du verteidigst nun den Laden!');
   RemoveAllPedWeapons(p.ped, true);
-  for (const w of FIGHT_WEAPONS) GiveWeaponToPed(p.ped, weaponHash(w), FIGHT_AMMO, false, false);
+  for (const w of FIGHT_WEAPONS) GiveWeaponToPed(p.ped, weaponHash(w), S.fightAmmo.get(), false, false);
   p.triggerEvent('gangwar_zone', fight.loc.pos.x, fight.loc.pos.y, fight.loc.pos.z, fight.loc.distance);
   spawnFightVehicles(fight, attacker);
 }
@@ -463,7 +481,7 @@ function sweepVehicles(fight: ShopFight): void {
 
 /** Anwesende einer Seite: Abstand, lebend, nicht im Admindienst; Schutzgeld zusätzlich im Kampf und in der Dimension */
 /** Phase 3 Razzia: Beamte (SAPD + FIB) im Dienst in Dimension 0 am Händler */
-const presentPolice = (center: Vec3) => policeOnDuty().filter((m) => !m.dead && m.player.dimension === 0 && d3(m.player.position, center) <= DEALER_DISTANCE).length;
+const presentPolice = (center: Vec3) => policeOnDuty().filter((m) => !m.dead && m.player.dimension === 0 && d3(m.player.position, center) <= S.dealerDistance.get()).length;
 
 function present(fractionId: number, center: Vec3, distance: number, bucket: number, needFight: boolean): number {
   return members(fractionId).filter(
@@ -473,10 +491,10 @@ function present(fractionId: number, center: Vec3, distance: number, bucket: num
 
 export async function tickShopFight(fight: ShopFight): Promise<void> {
   sweepVehicles(fight);
-  if (fight.restTime > 0 && fight.restTime < SCORING_FROM) {
+  if (fight.restTime > 0 && fight.restTime < scoringFrom()) {
     const bucket = fightBucket(fight.id);
-    if (present(fight.ownerId, fight.loc.pos, fight.loc.distance, bucket, true) >= 3) fight.ownerPoints++;
-    if (present(fight.attackerId, fight.loc.pos, fight.loc.distance, bucket, true) >= 3) fight.attackerPoints++;
+    if (present(fight.ownerId, fight.loc.pos, fight.loc.distance, bucket, true) >= S.shopPresence.get()) fight.ownerPoints++;
+    if (present(fight.attackerId, fight.loc.pos, fight.loc.distance, bucket, true) >= S.shopPresence.get()) fight.attackerPoints++;
   }
   if (fight.restTime <= 0) return endShopFight(fight);
   fight.restTime--;
@@ -485,10 +503,10 @@ export async function tickShopFight(fight: ShopFight): Promise<void> {
 }
 
 export async function tickDealerFight(key: string, fight: DealerFight): Promise<void> {
-  if (fight.restTime > 0 && fight.restTime < SCORING_FROM) {
-    if (present(fight.ownerId, fight.pos, DEALER_DISTANCE, 0, false) >= 2) fight.ownerPoints++;
-    const attackers = fight.raid ? presentPolice(fight.pos) : present(fight.attackerId, fight.pos, DEALER_DISTANCE, 0, false);
-    if (attackers >= 2) fight.attackerPoints++;
+  if (fight.restTime > 0 && fight.restTime < scoringFrom()) {
+    if (present(fight.ownerId, fight.pos, S.dealerDistance.get(), 0, false) >= S.dealerPresence.get()) fight.ownerPoints++;
+    const attackers = fight.raid ? presentPolice(fight.pos) : present(fight.attackerId, fight.pos, S.dealerDistance.get(), 0, false);
+    if (attackers >= S.dealerPresence.get()) fight.attackerPoints++;
   }
   if (fight.restTime <= 0) return endDealerFight(key, fight);
   fight.restTime--;

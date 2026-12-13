@@ -5,6 +5,8 @@ import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import { players } from '../core/player';
+import { defineSetting } from '../core/server-settings';
+import { DAILY_BONUS_SECONDS } from '../character/daily-bonus';
 import { setAllLightsDelayed } from '../core/lights';
 import { world } from '../core/world';
 
@@ -15,6 +17,14 @@ import { world } from '../core/world';
  */
 const log = createLogger('restart');
 let timer = 5;
+
+/* 13.12.2026: automatischer Neustart live über /settings (Standard wie bisher 12:00 und 02:00, 5 Minuten Countdown) */
+const CATEGORY = 'Server';
+export const RESTART_SETTINGS = {
+  firstHour: defineSetting({ key: 'restart.firstHour', label: 'Automatischer Neustart 1: Stunde', category: CATEGORY, type: 'int', default: 12, min: 0, max: 23, hint: 'Serverzeit, jeweils zur vollen Stunde' }),
+  secondHour: defineSetting({ key: 'restart.secondHour', label: 'Automatischer Neustart 2: Stunde', category: CATEGORY, type: 'int', default: 2, min: 0, max: 23, hint: 'Serverzeit; ein Neustart in dieser Stunde setzt den Tagesbonus zurück' }),
+  countdownMinutes: defineSetting({ key: 'restart.autoCountdownMinutes', label: 'Automatischer Neustart: Vorwarnzeit (Minuten)', category: CATEGORY, type: 'int', default: 5, min: 1, max: 30 }),
+};
 let handle: ReturnType<typeof setTimeout> | null = null;
 /** Var.restartMode: nur der automatische Restart setzt es (Verarbeiter/Herstellung gesperrt). */
 let restartModeFlag = false;
@@ -46,9 +56,9 @@ export function scheduleRestart(minutes: number, quit: () => void = () => Execut
         characters.delete(accId);
       }
       const now = new Date();
-      if (now.getHours() >= 2 && now.getHours() < 3) {
+      if (now.getHours() === RESTART_SETTINGS.secondHour.get()) {
         // Bestand: täglicher Bonus wird beim Restart um 2 Uhr zurückgesetzt
-        await db().execute('UPDATE characters SET dailyBonus = 10800, usedDailyBonus = 0', []).catch((e: unknown) => log.error('dailyBonus zurücksetzen fehlgeschlagen', e));
+        await db().execute('UPDATE characters SET dailyBonus = ?, usedDailyBonus = 0', [DAILY_BONUS_SECONDS()]).catch((e: unknown) => log.error('dailyBonus zurücksetzen fehlgeschlagen', e));
       }
       await hooks.serverShutdown.run();
       for (const p of players.all()) notify(p, 'DeepPink', 'Restart', 'Der Server wird neugestartet!', 15);
@@ -74,10 +84,11 @@ export function registerAutoRestart(now: () => Date = () => new Date()): void {
   if (GetConvar('islandv_autorestart', 'true') !== 'true') return;
   setInterval(() => {
     const d = now();
-    if (((d.getHours() === 12 && d.getMinutes() === 0) || (d.getHours() === 2 && d.getMinutes() === 0)) && !restartModeFlag) {
+    const h = d.getHours();
+    if ((h === RESTART_SETTINGS.firstHour.get() || h === RESTART_SETTINGS.secondHour.get()) && d.getMinutes() === 0 && !restartModeFlag) {
       restartModeFlag = true;
       setAllLightsDelayed(true, 15250);
-      scheduleRestart(5);
+      scheduleRestart(RESTART_SETTINGS.countdownMinutes.get());
     }
   }, 55_000);
 }

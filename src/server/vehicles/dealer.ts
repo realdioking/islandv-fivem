@@ -15,13 +15,15 @@ import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { addBlip, createWorldPed, removeWorldItem } from '../core/world-entities';
 import { world } from '../core/world';
 import { requestPayment } from '../economy/payment';
-import { checkFinance, createLoan, financeDescription, financeInfo, rememberLoan, type LoanQuote } from '../economy/loans';
+import { checkFinance, createLoan, financeDescription, financeInfo, LoanLimitError, rememberLoan, type LoanQuote } from '../economy/loans';
 import { debitFractionMoneyIfCovered } from '../fraction/bank';
 import { onPressE } from '../keypress/press-e';
 import { setBusinessKeyLookup } from './access';
 import { onVehicleExit, speedCapFor } from './loading';
 import { spawnType } from './model-type';
 import { roundMoney } from '../../shared/math';
+import { defineSetting } from '../core/server-settings';
+import { MINUTES_MS, scaledSetting } from '../core/tuning';
 
 /**
  * VEH-03 Autohaus: Load/LoadVehicleshop.cs, Handler/VehicleShop/*, RemoteEvent/VehicleShops/VehicleShopEvent.cs,
@@ -46,12 +48,25 @@ const CAMPERS = new Set([668, 671]);
 /** Garagen für Neuwagen nach Fahrzeugtyp; Sonderfahrzeuge 167–169, 395, 403 nach 57 */
 const NEW_CAR_GARAGE: Record<number, number> = { 0: 6, 1: 7, 2: 35, 3: 30, 4: 29 };
 const SPECIAL_GARAGE_VEHICLES = new Set([167, 168, 169, 395, 403]);
+/* 13.12.2026 (Betreiberwunsch): Probefahrt und Angebotswechsel live über /settings (Kategorie „Autohaus“) */
+const DEALER_CATEGORY = 'Autohaus';
+const S_TEST_PRICE = defineSetting({ key: 'dealer.testDrivePrice', label: 'Probefahrt: Preis ($)', category: DEALER_CATEGORY, type: 'int', default: 5000, min: 0, max: 1_000_000 });
+const TEST_DRIVE_MS = scaledSetting('dealer.testDriveMinutes', 'Probefahrt: Dauer', DEALER_CATEGORY, MINUTES_MS, 5 * 60_000, { min: 1, max: 60 });
+const S_ROTATE_MIN = defineSetting({ key: 'dealer.rotateMinDays', label: 'Angebotswechsel: frühestens nach (Tage)', category: DEALER_CATEGORY, type: 'int', default: 10, min: 1, max: 365 });
+const S_ROTATE_SPREAD = defineSetting({ key: 'dealer.rotateRandomDays', label: 'Angebotswechsel: Zufallsspanne (Tage)', category: DEALER_CATEGORY, type: 'int', default: 8, min: 1, max: 365, hint: 'Wechsel nach frühestens + 0 … Spanne−1 Tagen (Standard 10–17)' });
+const S_DEALER_SHARE = defineSetting({ key: 'dealer.dealerSharePercent', label: 'Privatkauf: Anteil für die Autohaus-Kasse (% des Listenpreises)', category: DEALER_CATEGORY, type: 'number', default: 3, min: 0, max: 100 });
 export const TEST_DRIVE = {
-  price: 5000,
+  /** live: Einstellung dealer.testDrivePrice */
+  get price(): number {
+    return S_TEST_PRICE.get();
+  },
   bucketBase: 50000,
   spawn: { x: -980.0716, y: -3348.6865, z: 14.793616 },
   heading: 60.81616,
-  durationMs: 5 * 60_000,
+  /** live: Einstellung dealer.testDriveMinutes */
+  get durationMs(): number {
+    return TEST_DRIVE_MS();
+  },
   vehicleId: -1003,
 };
 const SHOWROOM_BUCKET_BASE = 60000;
@@ -142,13 +157,13 @@ export async function loadOffers(q: Queryable, d: Dealer): Promise<void> {
   d.offers = rows.map(toOffer);
 }
 
-/** changeVehicles: neues Angebot aus der Rotation, nächster Wechsel in 10–17 Tagen */
+/** changeVehicles: neues Angebot aus der Rotation, nächster Wechsel in 10–17 Tagen (Einstellungen dealer.rotate*) */
 export async function rotate(q: Queryable, d: Dealer, now = new Date(), rand = Math.random): Promise<void> {
   await q.execute('DELETE FROM `vehicleshop_vehicles` WHERE `vehicleshopID` = ?', [d.id]);
   const picks = await q.query('SELECT `vehicleID`, `amount` FROM `vehicleshop_vehicles_rotation` WHERE `vehicleshopID` = ? ORDER BY RAND() LIMIT ?', [d.id, d.maxVehicles]);
   for (const r of picks) await q.execute('INSERT INTO `vehicleshop_vehicles` (`vehicleshopID`, `vehicleID`, `amount`) VALUES (?, ?, ?)', [d.id, Number(r.vehicleID), Number(r.amount)]);
   if (picks.length === 0) log.warn(`Autohaus ${d.id}: Rotation ohne Fahrzeuge`);
-  const next = new Date(now.getTime() + (10 + Math.floor(rand() * 8)) * 86_400_000);
+  const next = new Date(now.getTime() + (S_ROTATE_MIN.get() + Math.floor(rand() * S_ROTATE_SPREAD.get())) * 86_400_000);
   d.nextRotate = next;
   await q.execute('UPDATE `vehicleshop` SET `nextRotate` = ? WHERE `id` = ?', [next, d.id]);
 }
@@ -318,7 +333,7 @@ async function canManage(c: Character, businessId: number): Promise<boolean> {
 const newCarGarage = (o: Offer) => (SPECIAL_GARAGE_VEHICLES.has(o.vehId) ? 57 : NEW_CAR_GARAGE[o.vehType] ?? 6);
 
 async function creditDealer(d: Dealer, price: number): Promise<void> {
-  d.money = roundMoney(d.money + price * 0.03);
+  d.money = roundMoney(d.money + price * (S_DEALER_SHARE.get() / 100));
   await db().execute('UPDATE `vehicleshop` SET `money` = ? WHERE `id` = ?', [d.money, d.id]);
 }
 
@@ -407,7 +422,11 @@ export async function buyPrivate(p: IvPlayer, c: Character, shopId: number, vehI
       if (loanQuote) {
         // 13.12.2026: Kreditbedingungen erneut prüfen (inzwischen anderer Kredit, Einstellung geändert)
         const again = checkFinance(cc, 'vehicle', buyPrice, loanQuote.downPercent, loanQuote.term);
-        if ('error' in again || again.quote.downPayment !== loanQuote.downPayment || again.quote.totalDue !== loanQuote.totalDue) throw new Error('Finanzierung nicht mehr möglich');
+        if ('error' in again) {
+          notify(cc.player, 'red', 'Finanzierung', again.error); // 13.12.2026: konkreter Grund (z. B. inzwischen ein anderer Kredit)
+          throw new Error(`Finanzierung nicht mehr möglich: ${again.error}`);
+        }
+        if (again.quote.downPayment !== loanQuote.downPayment || again.quote.totalDue !== loanQuote.totalDue) throw new Error('Finanzierung nicht mehr möglich');
       }
       // BUG-54: Gutschein erst nach der Zahlung abgezogen – wer ihn vorher ablegte, behielt Rabatt und Gutschein.
       // Audit 12.12.2026: und erst nach den Prüfungen oben (vorher war er bei „ausverkauft“ weg)
@@ -428,6 +447,7 @@ export async function buyPrivate(p: IvPlayer, c: Character, shopId: number, vehI
           rememberLoan(loan);
         } else await insertPrivateVehicle(db(), vehId, cc.characterId, o);
       } catch (e) {
+        if (e instanceof LoanLimitError) notify(cc.player, 'red', 'Finanzierung', e.message); // 13.12.2026: Kreditgrenze (DB-Prüfung)
         if (voucher) cc.inv.addItem(voucher[0], 1); // 12.12.2026: Gutschein zurück, Geld erstattet requestPayment
         throw e;
       }
@@ -598,8 +618,10 @@ export async function startTestDrive(p: IvPlayer, c: Character, vehId: number): 
     notify(p, 'red', 'Probefahrt', 'Du bist bereits in einer Probefahrt!');
     return;
   }
-  if (c.moneyBank < TEST_DRIVE.price) {
-    notify(p, 'red', 'Probefahrt', 'Du hast nicht genug Geld auf der Bank! Kosten: 5.000$');
+  const price = TEST_DRIVE.price;
+  const priceText = `${price.toLocaleString('de-DE')}$`;
+  if (c.moneyBank < price) {
+    notify(p, 'red', 'Probefahrt', `Du hast nicht genug Geld auf der Bank! Kosten: ${priceText}`);
     return;
   }
   // Audit 12.12.2026: vor dem await sperren – ein Doppelklick buchte 2× ab und spawnte zwei Fahrzeuge
@@ -612,12 +634,13 @@ export async function startTestDrive(p: IvPlayer, c: Character, vehId: number): 
     c.inVehicleTest = false;
     throw e;
   }
-  if (!model || model === 'oracle' || !isConnected(p) || c.moneyBank < TEST_DRIVE.price) {
+  if (!model || model === 'oracle' || !isConnected(p) || c.moneyBank < price) {
     c.inVehicleTest = false;
-    if (isConnected(p)) notify(p, 'red', 'Probefahrt', model && model !== 'oracle' ? 'Du hast nicht genug Geld auf der Bank! Kosten: 5.000$' : 'Dieses Fahrzeug konnte nicht gefunden werden.');
+    if (isConnected(p)) notify(p, 'red', 'Probefahrt', model && model !== 'oracle' ? `Du hast nicht genug Geld auf der Bank! Kosten: ${priceText}` : 'Dieses Fahrzeug konnte nicht gefunden werden.');
     return;
   }
   const returnPos = p.position;
+  const durationMs = TEST_DRIVE.durationMs;
   const bucket = TEST_DRIVE.bucketBase + c.accountId;
   // Audit 12.12.2026: erst spawnen und prüfen, dann abbuchen (vorher: Geld weg, auch wenn kein Fahrzeug entstand)
   const { x, y, z } = TEST_DRIVE.spawn;
@@ -627,7 +650,7 @@ export async function startTestDrive(p: IvPlayer, c: Character, vehId: number): 
     notify(p, 'red', 'Probefahrt', 'Das Fahrzeug für die Probefahrt konnte nicht erzeugt werden.');
     return;
   }
-  c.bankTransaction('Probefahrt', -TEST_DRIVE.price);
+  if (price > 0) c.bankTransaction('Probefahrt', -price);
   deletePreview(c);
   showrooms.delete(c.accountId);
   c.inVehicleTest = true;
@@ -647,7 +670,7 @@ export async function startTestDrive(p: IvPlayer, c: Character, vehId: number): 
     if (!testDrives.has(c.accountId)) return;
     endTestDrive(c);
     notify(p, 'yellow', 'Probefahrt', 'Die Probefahrt ist beendet (Zeit abgelaufen).');
-  }, TEST_DRIVE.durationMs);
+  }, durationMs);
   testDrives.set(c.accountId, { vehicle: veh, returnPos, timer });
   setTimeout(() => {
     if (!testDrives.has(c.accountId) || !DoesEntityExist(veh)) return;
@@ -656,7 +679,7 @@ export async function startTestDrive(p: IvPlayer, c: Character, vehId: number): 
     SetPedIntoVehicle(p.ped, veh, -1);
     p.triggerEvent('vehicleGui_changeMotor', true);
   }, 1000);
-  notify(p, 'green', 'Probefahrt', 'Probefahrt gestartet! 5 Minuten am Flughafen. Aussteigen oder Tod beendet die Fahrt. 5.000$ wurden von deinem Bankkonto abgezogen.');
+  notify(p, 'green', 'Probefahrt', `Probefahrt gestartet! ${Math.round(durationMs / 60_000)} Minuten am Flughafen. Aussteigen oder Tod beendet die Fahrt.${price > 0 ? ` ${priceText} wurden von deinem Bankkonto abgezogen.` : ''}`);
 }
 
 /** EndProbefahrt: Fahrzeug weg, zurück zum Händler, volle Gesundheit, keine Weste */

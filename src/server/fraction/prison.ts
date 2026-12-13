@@ -8,6 +8,7 @@ import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
+import { defineSetting } from '../core/server-settings';
 import { every } from '../core/timers';
 import { setVoiceRange } from '../keypress/voice';
 import { executorName, findParagraph } from '../laptop/akte';
@@ -35,6 +36,13 @@ const log = createLogger('prison');
 const CELL_DOOR_RANGE = 1.5;
 const PRISONER_RANGE = 5;
 const ITEM_PRISON_PHONE = 234;
+/** 13.12.2026: Verteilung der Einsatzkosten an die Fraktionskassen live änderbar (/settings, Kategorie „Gefängnis“) */
+const share = (key: string, label: string, def: number) => defineSetting({ key: `prison.${key}`, label, category: 'Gefängnis', type: 'int', default: def, min: 0, max: 100 });
+const COST_SHARES: readonly (readonly [fractionId: number, setting: { get(): number }])[] = [
+  [1, share('costShareSamdPercent', 'Einsatzkosten: Anteil an SAMD (Fraktion 1) (%)', 5)],
+  [2, share('costShareSapdPercent', 'Einsatzkosten: Anteil an SAPD (Fraktion 2) (%)', 25)],
+  [3, share('costShareFibPercent', 'Einsatzkosten: Anteil an FIB (Fraktion 3) (%)', 20)],
+];
 
 export interface Cell {
   id: number;
@@ -143,12 +151,10 @@ export async function putInCell(c: Character, t: Character): Promise<void> {
     t.prisonTime += minutes * 60;
     t.bankTransaction('Kosten für den Polizeieinsatz', -price);
     stopAnimation(t);
-    for (const [fid, share] of [
-      [1, 0.05],
-      [2, 0.25],
-      [3, 0.2],
-    ] as const) {
-      await fractionBankTransaction(fid, price * share).catch((e) => log.error(`Anteil Einsatzkosten an Fraktion ${fid} nicht gebucht`, e));
+    for (const [fid, setting] of COST_SHARES) {
+      const pct = setting.get();
+      if (pct <= 0) continue;
+      await fractionBankTransaction(fid, (price * pct) / 100).catch((e) => log.error(`Anteil Einsatzkosten an Fraktion ${fid} nicht gebucht`, e));
     }
     setVoiceRange(tp, 'Normal');
     tp.triggerEvent('stats_voiceRange', 2);

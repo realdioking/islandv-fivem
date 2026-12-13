@@ -2,6 +2,8 @@ import { loadConfig } from '../core/config';
 import { db } from '../core/db';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
+import { defineSetting } from '../core/server-settings';
+import { MINUTES_MS, scaledSetting } from '../core/tuning';
 import { every } from '../core/timers';
 import { characters, type Character } from './character';
 
@@ -22,6 +24,11 @@ import { characters, type Character } from './character';
  */
 const log = createLogger('states');
 const DAMAGE_INTERVAL_MS = 3 * 60_000;
+/** 13.12.2026: Hunger-/Durstschaden und Trainingsabbau live über /settings (Standard = Bestand) */
+const CATEGORY = 'Charakter';
+const damageIntervalMs = scaledSetting('character.hungerDamageInterval', 'Hunger/Durst: Schaden höchstens alle', CATEGORY, MINUTES_MS, DAMAGE_INTERVAL_MS, { min: 1, max: 60 });
+const S_HUNGER_DAMAGE = defineSetting({ key: 'character.hungerDamage', label: 'Hunger/Durst: Schaden je leerem Bedürfnis (HP)', category: CATEGORY, type: 'int', default: 5, min: 0, max: 50, hint: '0 = aus; nie unter 20 HP' });
+const S_TRAINING_DECAY = defineSetting({ key: 'character.trainingDecayPerHour', label: 'Training: Abbau über 100 % je Stunde (Punkte)', category: CATEGORY, type: 'int', default: 10, min: 0, max: 100, hint: '0 = kein Abbau' });
 const lastDamage = new WeakMap<Character, number>();
 
 const skip = (c: Character) => !c.online || !c.loaded || c.inPrison || c.pedId !== 0;
@@ -35,11 +42,13 @@ export function stateTick(c: Character, now = Date.now()): void {
   }
   if (!c.dead && !c.aduty) {
     // Bestand: Zeitstempel beim ersten Mal auf „vor 3 Minuten“ → erster Schaden sofort möglich
-    const last = lastDamage.get(c) ?? now - DAMAGE_INTERVAL_MS;
-    if (now - last >= DAMAGE_INTERVAL_MS) {
+    const interval = damageIntervalMs();
+    const last = lastDamage.get(c) ?? now - interval;
+    if (now - last >= interval) {
+      const dmg = S_HUNGER_DAMAGE.get();
       let missing = 0;
-      if (c.foodLevel <= 0) missing += 5;
-      if (c.thirstLevel <= 0) missing += 5;
+      if (c.foodLevel <= 0) missing += dmg;
+      if (c.thirstLevel <= 0) missing += dmg;
       if (missing > 0 && c.health > 20) {
         const health = Math.max(20, c.health - missing);
         c.health = health;
@@ -63,7 +72,9 @@ export async function emailTick(c: Character): Promise<void> {
 /** changePlayerTraining für einen Charakter */
 export async function trainingTick(c: Character): Promise<void> {
   if (skip(c) || c.aduty || c.trainingLevel <= 100) return;
-  c.trainingLevel = Math.max(100, c.trainingLevel - 10);
+  const decay = S_TRAINING_DECAY.get();
+  if (decay <= 0) return;
+  c.trainingLevel = Math.max(100, c.trainingLevel - decay);
   c.player.triggerEvent('updatePlayerTraining', c.trainingLevel);
   await db().execute('UPDATE `characters` SET `trainingLevel` = ? WHERE `id` = ?', [c.trainingLevel, c.characterId]);
 }
