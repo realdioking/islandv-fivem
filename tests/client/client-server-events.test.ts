@@ -70,11 +70,6 @@ const NO_SERVER_HANDLER = new Map<string, string>([
 ]);
 /** Lokal ausgelöste Events ohne Client-Empfänger – mit Begründung */
 const NO_LOCAL_HANDLER = new Map<string, string>([
-  [
-    'player_characterReady',
-    'player-state.ts löst es nach dem Charakterladen aus; im Bestand (module/player/index.js) gab forceEnableAttackControlsAndCursor ' +
-      'darauf Angriffstasten frei und blendete den Mauszeiger aus – im Port ohne Empfänger, Übernahme offen',
-  ],
   ['clothShop_showBody', 'keybinds.ts (Bestand keybind/index.js) ruft es lokal auf, auch im Original ohne Empfänger (ui-runtime-coverage DEAD_IN_ORIGINAL)'],
   ['clothShop_unshowBody', 'dito'],
 ]);

@@ -62,6 +62,7 @@ Object.assign(g, {
   GetAllVehicles: () => [...coords.keys()].filter((e) => e >= 1000 && !deleted.has(e)),
   NetworkGetNetworkIdFromEntity: (e: number) => e + 50000,
   GiveWeaponToPed: (ped: number, hash: number, ammo: number) => weaponsGiven.push([ped, hash, ammo]),
+  RemoveAllPedWeapons: () => undefined, // 13.12.2026: giveAll leert den Ped vorher (gegen Munitionsvermehrung)
   SetCurrentPedWeapon: () => undefined,
   GetPedArmour: () => 0,
   SetPedArmour: () => undefined,

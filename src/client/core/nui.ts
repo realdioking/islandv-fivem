@@ -135,6 +135,11 @@ class WindowManager {
       if (name === 'CivildutyName' || name === 'CivildutyLeave') this.window = '';
       if (name === 'Chat') callLocal('chat_value', false);
     });
+    // Bestand module/player/index.js:174 (player_characterReady): nach dem Spawn hängenden Mauszeiger ausblenden, wenn
+    // kein Fenster offen ist. Die EnableControlAction-Aufrufe des Bestands entfallen (FiveM sperrt nur je Frame, controls.ts).
+    onEvent('player_characterReady', () => {
+      if (!this.window) setCursor(false);
+    });
     onEvent('hud_allow_windows', () => {
       this.progressbar = false;
     });
