@@ -10,7 +10,7 @@ import { Inv, registerInventorySlot } from '../inventory/slots';
 import { onPressE } from '../keypress/press-e';
 import { CAMPER_TYPES, allVehicles, vehicleById, type IvVehicle } from '../vehicles/vehicle';
 import { distance3 as dist } from '../../shared/math';
-import { Fraction } from '../../shared/fractions';
+import { Fraction, isGang } from '../../shared/fractions';
 import { tune } from '../core/tuning';
 
 /**
@@ -24,6 +24,8 @@ import { tune } from '../core/tuning';
  * - Alle 138 s kocht jeder Camper mit Paste, Baggys, Equipment und Gaskartusche: 1 Paste + 1 (selten 2) Baggys →
  *   1 (2) Kokain; 1:1000 geht eine Gaskartusche kaputt. FIB und GTF in 10 m riechen es, ein Luftfilter verhindert
  *   das zu 61 % und ist nach 60 Kochvorgängen verbraucht.
+ * - 13.12.2026 (BALANCING.md V7): Gekocht wird nur, wenn Besitzer bzw. ein Gangmitglied online ist, und höchstens ein
+ *   Camper je Gang bzw. Zivilist (cookTick); Heat je Kochen 0,5 → 1,5 (heat.ts HEAT.camperCook).
  *
  * Abweichungen:
  * - BUG-92: Der Luftfilter wurde nur im Kofferraum gesucht, ins Camper-Lager ließ er sich aber legen (und wirkte
@@ -142,7 +144,7 @@ export function cookOnce(v: IvVehicle, random: () => number = Math.random): bool
   bag.take(PASTE, 1);
   bag.add(COCAINE, amount);
   // Phase 3 Heat: Gang-Fahrzeug → Gang, sonst Besitzer-Charakter; Luftfilter senkt sie
-  if (v.exists()) addHeat(v.fractionId >= 11 && v.fractionId <= 40 ? `f:${v.fractionId}` : `c:${v.ownerCharacterId}`, filterBag ? HEAT.camperCookFiltered : HEAT.camperCook, v.position());
+  if (v.exists()) addHeat(camperSubject(v), filterBag ? HEAT.camperCookFiltered : HEAT.camperCook, v.position());
   return true;
 }
 
@@ -188,13 +190,41 @@ export function registerCamper(): void {
   });
 
   every('camperCook', COOK_MS, () => {
-    for (const v of allVehicles()) {
-      if (!CAMPER_TYPES.has(v.typeId)) continue;
-      try {
-        cookOnce(v);
-      } catch (e) {
-        log.error(`Camper ${v.id}`, e);
-      }
-    }
+    cookTick();
   });
+}
+
+/** Heat-/Limit-Subjekt eines Campers: Gang-Fahrzeug (11–40) → `f:<Gang>`, sonst Besitzer-Charakter `c:<ID>` */
+export const camperSubject = (v: Pick<IvVehicle, 'fractionId' | 'ownerCharacterId'>): string => (isGang(v.fractionId) ? `f:${v.fractionId}` : `c:${v.ownerCharacterId}`);
+
+/** 13.12.2026 (BALANCING.md V7): Gang-Camper → ein Mitglied der Gang online, sonst der Besitzer-Charakter online */
+export function camperOwnerOnline(v: Pick<IvVehicle, 'fractionId' | 'ownerCharacterId'>): boolean {
+  const gang = isGang(v.fractionId);
+  for (const o of characters.values()) {
+    if (!o.loaded || !isConnected(o.player)) continue;
+    if (gang ? o.fractionId === v.fractionId : o.characterId === v.ownerCharacterId) return true;
+  }
+  return false;
+}
+
+/**
+ * Ein Kochtakt über alle Camper (alle COOK_MS). 13.12.2026 (BALANCING.md V7, Exploit „Camper ohne Spieler“):
+ * - Ein Camper kocht nur, wenn sein Besitzer bzw. bei Gang-Campern ein Mitglied der Gang online ist.
+ * - Je Gang bzw. Zivilist kocht höchstens ein Camper je Takt (der erste, der tatsächlich kocht); weitere befüllte
+ *   Camper warten mit ihrem Inhalt, nichts geht verloren.
+ * Liefert die Anzahl der Camper, die gekocht haben.
+ */
+export function cookTick(random: () => number = Math.random): number {
+  const cooked = new Set<string>();
+  for (const v of allVehicles()) {
+    if (!CAMPER_TYPES.has(v.typeId)) continue;
+    const subject = camperSubject(v);
+    if (cooked.has(subject) || !camperOwnerOnline(v)) continue;
+    try {
+      if (cookOnce(v, random)) cooked.add(subject);
+    } catch (e) {
+      log.error(`Camper ${v.id}`, e);
+    }
+  }
+  return cooked.size;
 }

@@ -13,7 +13,7 @@ import { distance3 as dist, round2 } from '../../shared/math';
  * Phase 3 – Heat für Drogen-/Waffenproduktion und Händlerverkauf (Betreiber 12.12.2026: dieses System, nicht nur für
  * Händler; „je höher die Heat, desto mehr zahlt der Händler“; ADR-026).
  * - Preis: Der Händler zahlt dem Verkäufer +PRICE_BONUS_PER_HEAT je Heat-Punkt seiner Gang bzw. seiner eigenen Heat
- *   (bei 100 Heat +40 %).
+ *   (bei 100 Heat +40 %) – seit 13.12.2026 (BALANCING.md V8) nur für Drogen/Gold (HEAT_BONUS_ITEMS), Waffen fest.
  * - Razzia des Staats am Händler gewonnen → Heat der Besitzer-Gang auf 0 (resetHeat).
  *
  * - Heat gehört einer Gang (Fraktion 11–40) bzw. bei Zivilisten dem Charakter. Steigt mit Labor-Produktion,
@@ -31,10 +31,13 @@ const log = createLogger('heat');
 export const HEAT = {
   /** je Labor-Produktionsschritt eines Mitglieds (alle 138 s) */
   labStep: 0.25,
-  /** je Kochvorgang im Camper (alle 138 s) */
-  camperCook: 0.5,
-  /** je Kochvorgang mit Luftfilter */
-  camperCookFiltered: 0.2,
+  /**
+   * je Kochvorgang im Camper (alle 138 s). 13.12.2026 (BALANCING.md V7): 0,5 → 1,5 – vorher ≈ 13 Heat/h unter dem
+   * Abbau von 18/h (nie ein Tipp); jetzt ≈ 39/h, Tipp nach ≈ 2 h Dauerkochen.
+   */
+  camperCook: 1.5,
+  /** je Kochvorgang mit Luftfilter. 13.12.2026 (V7): im selben Verhältnis 0,2 → 0,6 (Filter senkt weiter um 60 %) */
+  camperCookFiltered: 0.6,
   /** je geernteter Weed-Pflanze */
   weedHarvest: 1,
   /** je Waffenauftrag / Munitionsauftrag */
@@ -83,8 +86,16 @@ export const heatOf = (subject: string): number => heat.get(subject)?.heat ?? 0;
 
 /** Preisaufschlag je Heat-Punkt beim Händler (100 Heat → +40 %) */
 export const PRICE_BONUS_PER_HEAT = 0.004;
-/** Preisfaktor für einen Verkäufer nach seiner (Gang-)Heat */
+/**
+ * 13.12.2026 (BALANCING.md V8): Der Heat-Aufschlag gilt nur noch für Drogen und Gold – Kokain 27, Joints 57,
+ * Goldbarren 71 (Verkaufswege nativeUI_sellDrugs/-Joints/-Gold in drug-dealer.ts). Waffen und alle übrigen Waren
+ * haben einen festen Preis: +40 % auf 50.000–90.000 $ machte aus ≈ 4.000 $ Marge bis zu 34.500 $.
+ */
+export const HEAT_BONUS_ITEMS: ReadonlySet<number> = new Set([27, 57, 71]);
+/** Preisfaktor nach der (Gang-)Heat des Verkäufers – gilt für HEAT_BONUS_ITEMS (Anzeige im Dealer-Menü) */
 export const heatPriceFactor = (c: Pick<Character, 'fractionId' | 'characterId'>): number => 1 + heatOf(subjectOf(c)) * PRICE_BONUS_PER_HEAT;
+/** 13.12.2026 (V8): Preisfaktor für ein bestimmtes Item – Heat-Aufschlag nur für HEAT_BONUS_ITEMS, sonst fest 1 */
+export const heatPriceFactorFor = (c: Pick<Character, 'fractionId' | 'characterId'>, itemId: number): number => (HEAT_BONUS_ITEMS.has(itemId) ? heatPriceFactor(c) : 1);
 
 /** Razzia gewonnen: Heat des Subjekts auf 0 */
 export function resetHeat(subject: string): void {

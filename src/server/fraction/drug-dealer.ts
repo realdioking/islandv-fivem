@@ -1,4 +1,4 @@
-import { addHeatFor, bribe, BRIBE_COST, BRIBE_HEAT, HEAT, heatOf, heatPriceFactor, resetHeat, subjectOf } from './heat';
+import { addHeatFor, bribe, BRIBE_COST, BRIBE_HEAT, HEAT, HEAT_BONUS_ITEMS, heatOf, heatPriceFactor, heatPriceFactorFor, resetHeat, subjectOf } from './heat';
 import { closeDealer, closedUntil, isClosed } from './dealer-closure';
 import { arg } from '../../shared/validation';
 import { toDbDateTime, parseDbDate } from '../../shared/datetime';
@@ -72,9 +72,12 @@ export function currentPrice(item: DealerItem, now = new Date()): number {
   return round2(item.basePrice * factor);
 }
 
-/** Phase 3: Preis für diesen Verkäufer inklusive Heat-Aufschlag seiner Gang bzw. seiner eigenen Heat (bis +40 %) */
+/**
+ * Phase 3: Preis für diesen Verkäufer inklusive Heat-Aufschlag seiner Gang bzw. seiner eigenen Heat (bis +40 %).
+ * 13.12.2026 (BALANCING.md V8): Aufschlag nur für Drogen/Gold (HEAT_BONUS_ITEMS), Waffen und übrige Waren fest.
+ */
 export function dealerPrice(c: Pick<Character, 'fractionId' | 'characterId'>, item: DealerItem, now = new Date()): number {
-  return round2(currentPrice(item, now) * heatPriceFactor(c));
+  return round2(currentPrice(item, now) * heatPriceFactorFor(c, item.itemId));
 }
 
 /** Phase 3: Razzia des Staats gewonnen – Händler neutral, Heat 0, für einige Stunden geschlossen */
@@ -163,7 +166,9 @@ export function dealerMenu(d: Dealer, seller: Pick<Character, 'fractionId' | 'ch
     options.push({ id: i++, title: `${itemName(it.itemId)} Verkaufen`, description: `${itemName(it.itemId)} - ${fmt(price)}$`, function: fn });
   }
   const h = Math.round(heatOf(subjectOf(seller)));
-  return { windowTitle: h > 0 ? `Dealer · Heat ${h} (+${Math.round((heatPriceFactor(seller) - 1) * 100)} %)` : 'Dealer', options };
+  // 13.12.2026 (V8): Aufschlag nur nennen, wenn dieser Händler Drogen/Gold kauft (Waffenhändler zahlt fest)
+  const bonus = h > 0 && [...d.items.keys()].some((id) => HEAT_BONUS_ITEMS.has(id));
+  return { windowTitle: h > 0 ? `Dealer · Heat ${h}${bonus ? ` (+${Math.round((heatPriceFactor(seller) - 1) * 100)} % auf Drogen/Gold)` : ''}` : 'Dealer', options };
 }
 
 function pressEDealer(p: IvPlayer, c: Character): boolean {

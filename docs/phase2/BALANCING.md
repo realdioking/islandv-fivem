@@ -161,10 +161,10 @@ Marge 35 % vom Umsatz; Live-DB: 0 Businesses → nicht stündlich bewertbar.
 | V2 | jobs.money Müllmann; Fund jobs.ts:191/195 | 136 $; 5/99 + 2/99 | **110 $**; Fund nur bei 97 (klein) bzw. 99 (groß) | ≈ 2.750 + 1.330 = 4.080 $/h. Portemonnaie-Beträge bleiben (auch Fleeca-Beute) |
 | V3 | fishing.ts:153/:209 Bissintervall | Ufer 21–40 s, Boot 15–44 s | Ufer **35–60 s**, Boot **30–55 s** | Ufer ≈ 3.500, Boot ≈ 4.900 $/h |
 | V4 | farming_sell Dreck (Migration + Backup) | 3,60 $ | **2,00 $** | ≈ 3.550 / 4.300 $/h |
-| V5 | tickProcessing (farming.ts:412) | alle Verarbeiter parallel | **höchstens 2 gleichzeitig** je Charakter | Stapel ≤ ≈ 8.500 $/h passiv |
-| V6 | Gold-Drop farming.ts:341/:337 | 13/99 × 2, Rucksack 5/249 | **3/99 × 1**, Rucksack 1/249 | Gold ≈ +3.300 $/h für Gangs statt 28.500 |
-| V7 | camper.ts:190 | kocht immer | nur wenn ein Mitglied/Besitzer online ist; **1 kochender Camper je Gang bzw. Zivilist**; Heat je Kochen 0,5 → **1,5** | ≈ 10.000 $/h bleibt, Tipp nach ≈ 2 h |
-| V8 | heatPriceFactor für Waffen | +0,4 %/Heat | Heat-Bonus **nur Drogen/Gold**; Waffen fest | Waffenmarge 4.000–5.000 $ |
+| V5 | tickProcessing (farming.ts:412) | alle Verarbeiter parallel | **höchstens 2 gleichzeitig** je Charakter | Stapel ≤ ≈ 8.500 $/h passiv. **Umgesetzt 13.12.2026**: Einstellung `farming.maxParallelProcessors` (Standard 2); ein dritter Verarbeiter lässt sich nicht befüllen (Meldung), Altbestände warten ohne Verlust (laufende zuerst) |
+| V6 | Gold-Drop farming.ts:341/:337 | 13/99 × 2, Rucksack 5/249 | **3/99 × 1**, Rucksack 1/249 | Gold ≈ +3.300 $/h für Gangs statt 28.500. **Umgesetzt 13.12.2026**: Einstellungen `farming.goldPocketChance` (3), `farming.goldPocketAmount` (1), `farming.goldBackpackChance` (1) |
+| V7 | camper.ts:190 | kocht immer | nur wenn ein Mitglied/Besitzer online ist; **1 kochender Camper je Gang bzw. Zivilist**; Heat je Kochen 0,5 → **1,5** | ≈ 10.000 $/h bleibt, Tipp nach ≈ 2 h. **Umgesetzt 13.12.2026** (camper.ts `cookTick`); Heat mit Luftfilter im selben Verhältnis 0,2 → 0,6 |
+| V8 | heatPriceFactor für Waffen | +0,4 %/Heat | Heat-Bonus **nur Drogen/Gold**; Waffen fest | Waffenmarge 4.000–5.000 $. **Umgesetzt 13.12.2026**: Aufschlag nur für Kokain 27, Joints 57, Gold 71 (heat.ts `HEAT_BONUS_ITEMS`); Waffen und Papiere 72 fest |
 | V9 | fraction_payday (Migration + Backup) | Staat 11.500–19.500 | Staat **5.000–8.500**, SAMD **4.500–7.500**, DMV **3.500–5.500** (Abstufung beibehalten) | Dienst knapp über Jobs, inkl. Wartezeit |
 | V10 | payday.ts:126 Nachtzuschlag | 23–16 Uhr | **23–6 Uhr** | 7 statt 18 h/Tag |
 | V11 | casino.ts:182 + Roulette :47 | Slots 18,5 %, Zahl 5×/0 7× | Slots alle Faktoren **×5** (TRIPLE 15/250/200/150/100/75/50, Paar-Diamant 10, End-Diamant 5 → 92,7 %); Zahl und 0 **36×** (97,3 %) | Casino bleibt Senke (3–7 %), aber fair |

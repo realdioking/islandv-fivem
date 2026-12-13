@@ -124,6 +124,15 @@ describe('Heat', () => {
     H.resetHeat('f:12');
     expect(H.heatOf('f:12')).toBe(0);
   });
+  it('13.12.2026 V8: Heat-Aufschlag nur für Drogen/Gold, Waffen fest; Camper-Heat 1,5 je Kochen', () => {
+    H.addHeat('f:12', 100, LAB, 0, () => 0.5);
+    for (const drugOrGold of [27, 57, 71]) expect(H.heatPriceFactorFor(gang, drugOrGold)).toBeCloseTo(1.4);
+    for (const weapon of [11, 33, 255, 337]) expect(H.heatPriceFactorFor(gang, weapon)).toBe(1);
+    expect(H.heatPriceFactorFor(gang, 72)).toBe(1); // Papiere: weder Droge noch Gold
+    expect(H.HEAT.camperCook).toBe(1.5);
+    expect(H.HEAT.camperCookFiltered).toBe(0.6);
+    H.resetHeat('f:12');
+  });
 });
 
 describe('Speichern (12.12.2026)', () => {

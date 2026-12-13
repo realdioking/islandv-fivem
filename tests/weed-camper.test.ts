@@ -315,4 +315,49 @@ describe('Camper', () => {
     expect(camper.airCleanerAmount).toBe(1);
     expect(bag.amount(27)).toBe(2);
   });
+  it('13.12.2026 V7: kocht nur mit Besitzer/Gangmitglied online, höchstens 1 Camper je Gang bzw. Zivilist, Heat 1,5', async () => {
+    const H = await import('../src/server/fraction/heat');
+    H.resetHeatForTests();
+    const second = new V.IvVehicle({ id: 901, typeId: 668, maxWeight: 50, displayName: 'Journey' });
+    second.entity = 78;
+    coords.set(78, [3000, 0, 0]);
+    V.addVehicle(second);
+    const fill = (v: typeof camper) => {
+      v.camper!.clear();
+      v.trunk.clear();
+      v.camper!.add(60, 5);
+      v.camper!.add(61, 5);
+      v.camper!.add(128, 1);
+      v.camper!.add(129, 1);
+    };
+    fill(camper);
+    fill(second);
+    camper.fractionId = 0;
+    camper.ownerCharacterId = civ.characterId;
+    second.fractionId = 0;
+    second.ownerCharacterId = civ.characterId;
+    // Besitzer offline: kein Kochen
+    civ.loaded = false;
+    expect(K.cookTick(() => 0.5)).toBe(0);
+    expect(camper.camper!.amount(27)).toBe(0);
+    civ.loaded = true;
+    // zwei Camper desselben Zivilisten: nur einer kocht, der zweite behält seinen Inhalt
+    expect(K.cookTick(() => 0.5)).toBe(1);
+    expect(camper.camper!.amount(27)).toBe(1);
+    expect(second.camper!.amount(27)).toBe(0);
+    expect(second.camper!.amount(60)).toBe(5);
+    expect(H.heatOf(`c:${civ.characterId}`)).toBeCloseTo(1.5);
+    // Gang-Camper: ein Mitglied der Gang online genügt; eigenes Limit je Gang
+    second.fractionId = 13;
+    second.ownerCharacterId = 0;
+    expect(K.camperOwnerOnline(second)).toBe(true);
+    expect(K.cookTick(() => 0.5)).toBe(2);
+    expect(second.camper!.amount(27)).toBe(1);
+    expect(H.heatOf('f:13')).toBeCloseTo(1.5);
+    second.fractionId = 14; // keine Mitglieder online
+    expect(K.camperOwnerOnline(second)).toBe(false);
+    expect(K.cookTick(() => 0.5)).toBe(1);
+    expect(second.camper!.amount(27)).toBe(1);
+    second.entity = 0;
+  });
 });

@@ -225,7 +225,7 @@ describe('Farmfeld (Punkt-zu-Punkt)', () => {
     // Phase 3: Takt 1,5× schneller – farmingTime 3 (Takt 4 s) → 3 s
     expect(to(1, 'progress_value').at(-1)!.args).toEqual([3]);
     expect(F.farmCountdown({ farmingTime: 5 })).toBe(3); // Takt 6 s → 4 s
-    const r = seq(0.5, pick(1, 100, 3)); // Menge, dann Gold-Wurf trifft 3
+    const r = seq(0.5, pick(1, 100, 3)); // Menge, dann Gold-Wurf 3 (13.12.2026 V6: Treffer bei ≤ 3 von 99)
     F.pressEField(a.player, a); // Spam während des Takts: kein zweiter Takt
     // Ertrag genau nach der angezeigten Dauer (3 s), nicht früher
     vi.advanceTimersByTime(2999);
@@ -234,7 +234,7 @@ describe('Farmfeld (Punkt-zu-Punkt)', () => {
     vi.advanceTimersByTime(1);
     F.tickFarming(r);
     expect(a.inv.getItemAmount(45)).toBe(2);
-    expect(a.inv.getItemAmount(204)).toBe(2);
+    expect(a.inv.getItemAmount(204)).toBe(1); // 13.12.2026 V6: 1 statt 2 Gold je Treffer
     expect(notes(1)).toContain('Du hast 2xEisenerz bekommen!');
     expect(F.isFarming(a)).toBe(false);
     // nächster Punkt
@@ -398,6 +398,55 @@ describe('Verarbeiter', () => {
     expect(slot.release!({ ...ctx(a, 29, 6), oldInv: 9, newInv: 0 })).toBe('ok');
     await F.processBag(a, 5)!.flush();
     expect(executed.some((e) => e.sql.includes('farming_process_inventory') && e.sql.includes('farmingProcessID'))).toBe(true);
+  });
+
+  it('13.12.2026 V5: höchstens 2 Verarbeiter gleichzeitig; dritter wird abgelehnt, Altbestand wartet ohne Verlust', async () => {
+    expect(F.S_MAX_PROCESSORS.get()).toBe(2);
+    const p6 = { ...proc, id: 6, name: 'Stahl Verarbeiter', pos: { x: 400, y: 0, z: 0 }, itemId: 28, outItem: 30 };
+    const p7 = { ...proc, id: 7, name: 'Wein Verarbeiter', pos: { x: 600, y: 0, z: 0 }, itemId: 42, outItem: 192 };
+    F.setFarmingData([field], [proc, p6, p7], [seller]);
+    const slot = slots.inventorySlot(9)!;
+    const fill = (x: number, itemId: number) => {
+      at(1, x + 1, 0, 0);
+      const ok = slot.accept!({ ...ctx(a, itemId, 50), weight: 5 });
+      if (ok) slot.put!(ctx(a, itemId, 50));
+      return ok;
+    };
+    expect(fill(200, 45)).toBe(true);
+    expect(fill(400, 28)).toBe(true);
+    expect(fill(600, 42)).toBe(false);
+    expect(notes(1).at(-1)).toBe('Du kannst höchstens 2 Verarbeiter gleichzeitig nutzen (Eisen Verarbeiter, Stahl Verarbeiter). Warte, bis einer fertig ist.');
+    expect(F.processBag(a, 7)).toBeUndefined();
+    // Nachfüllen eines laufenden Verarbeiters bleibt erlaubt
+    expect(fill(400, 28)).toBe(true);
+
+    // Altbestand: drei befüllte Verarbeiter aus der Zeit vor der Begrenzung
+    F.resetFarmingState();
+    const rows = [
+      { pr: 5, id: 45, a: 50 },
+      { pr: 6, id: 28, a: 50 },
+      { pr: 7, id: 42, a: 50 },
+    ];
+    await F.loadProcessBagsForTests(a, { query: async () => rows, execute: async () => ({ affectedRows: 0, insertId: 0 }) } as unknown as Queryable);
+    expect(F.activeProcessors(a)).toEqual([5, 6]);
+    for (let i = 0; i < 3; i++) F.tickProcessing();
+    expect(F.processBag(a, 5)!.amount(29)).toBe(2);
+    expect(F.processBag(a, 6)!.amount(30)).toBe(2);
+    expect(F.processBag(a, 7)!.amount(42)).toBe(50); // wartet, nichts verloren
+    expect(F.processBag(a, 7)!.amount(192)).toBe(0);
+    // Plätze frei → der dritte läuft an
+    expect(F.activeProcessors(a)).toEqual([7]);
+    for (let i = 0; i < 3; i++) F.tickProcessing();
+    expect(F.processBag(a, 7)!.amount(42)).toBe(0);
+    expect(F.processBag(a, 7)!.amount(192)).toBe(2);
+  });
+});
+
+describe('13.12.2026 V6: Gold beim Eisenabbau', () => {
+  it('Standardwerte: Tasche 3/99 × 1, Rucksack 1/249', () => {
+    expect(F.S_GOLD_POCKET_CHANCE.get()).toBe(3);
+    expect(F.S_GOLD_POCKET_AMOUNT.get()).toBe(1);
+    expect(F.S_GOLD_BACKPACK_CHANCE.get()).toBe(1);
   });
 });
 

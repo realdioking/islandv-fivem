@@ -20,6 +20,7 @@ import { onPressE } from '../keypress/press-e';
 import { roundMoney, distance3 as dist } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
 import { quickOverride } from '../core/tuning';
+import { defineSetting } from '../core/server-settings';
 import { onFieldPresence, registerFarmingWorld, setFieldAreas, setupFarmingWorld, type FieldCluster } from './farming-routes';
 import { anticheatLog } from '../anticheat/report';
 import type { Field, Processor, Seller } from './farming-types';
@@ -45,6 +46,9 @@ import { countHarvest, registerFarmingSkill, skillAmount } from './farming-skill
  * - Verarbeiter (farming_processor): E in 5 m öffnet das Inventar; Platz 9 nimmt nur den Rohstoff des Verarbeiters,
  *   höchstens 400 kg. Alle 5 s wird je Charakter (online) `Amount` Rohstoff nach `time` s in `outgoingAmount` Produkt
  *   umgewandelt (doppelt mit Item 372). fractionID 1 = Staat (1–10), 2 = Gangs (Zugang 11–30, Verarbeitung 11–40).
+ *   13.12.2026 (BALANCING.md V5): je Charakter laufen höchstens `farming.maxParallelProcessors` (Standard 2)
+ *   Verarbeiter gleichzeitig; ein weiterer lässt sich nicht befüllen (Meldung), Altbestände warten ohne Verlust.
+ *   V6: Gold beim Eisenabbau über Einstellungen (Tasche 3/99 × 1, Rucksack 1/249).
  * - Verkäufer (farming_sell): E in 3 m verkauft alles aus Tasche und Rucksack in Paketen zu `amount` Stück.
  * - Herstellung: Waffenteile (Fraktion ≥ 31) und Luftfilter an festen Punkten.
  *
@@ -106,6 +110,59 @@ const PROCESS_INV_RANGE = 3;
 const SELL_RANGE = 3;
 const IRON = 45;
 const GOLD = 204;
+
+/** 13.12.2026: Balancing-Werte als Ingame-Einstellungen (/settings, ADR-029), Standard = freigegebener Vorschlag */
+const SETTINGS_CATEGORY = 'Farming';
+/**
+ * 13.12.2026 (BALANCING.md V5, Exploit „Parallele Verarbeiter“): je Charakter laufen höchstens so viele Verarbeiter
+ * gleichzeitig (vorher alle sechs → ≈ 18.000 $/h passiv; mit 2 ≤ ≈ 8.500 $/h).
+ */
+export const S_MAX_PROCESSORS = defineSetting({
+  key: 'farming.maxParallelProcessors',
+  label: 'Verarbeiter gleichzeitig je Charakter',
+  category: SETTINGS_CATEGORY,
+  hint: 'BALANCING V5: weitere befüllte Verarbeiter warten, Inhalt bleibt erhalten',
+  type: 'int',
+  default: 2,
+  min: 1,
+  max: 20,
+});
+/**
+ * 13.12.2026 (BALANCING.md V6, Exploit „Gold-Schleife“): Gold beim Eisenabbau. Bestand: Tasche 13 von 99 Würfen
+ * (Next(1, 100)) × 2 Gold, Rucksack 5 von 249 Würfen (Next(1, 250)) × 1 → ≈ 28.500 $/h für Gangs.
+ * Neu: Tasche 3/99 × 1, Rucksack 1/249 × 1 (≈ 3.300 $/h). Treffer = Wurf ≤ Einstellung (gleiche Wahrscheinlichkeit
+ * wie die frühere Trefferliste).
+ */
+export const S_GOLD_POCKET_CHANCE = defineSetting({
+  key: 'farming.goldPocketChance',
+  label: 'Gold bei Eisenernte (Tasche): Treffer je 99 Ernten',
+  category: SETTINGS_CATEGORY,
+  hint: 'BALANCING V6, vorher 13',
+  type: 'int',
+  default: 3,
+  min: 0,
+  max: 99,
+});
+export const S_GOLD_POCKET_AMOUNT = defineSetting({
+  key: 'farming.goldPocketAmount',
+  label: 'Gold bei Eisenernte (Tasche): Menge je Treffer',
+  category: SETTINGS_CATEGORY,
+  hint: 'BALANCING V6, vorher 2',
+  type: 'int',
+  default: 1,
+  min: 0,
+  max: 10,
+});
+export const S_GOLD_BACKPACK_CHANCE = defineSetting({
+  key: 'farming.goldBackpackChance',
+  label: 'Gold bei Eisenernte (Rucksack): Treffer je 249 Ernten',
+  category: SETTINGS_CATEGORY,
+  hint: 'BALANCING V6, vorher 5; Menge je Treffer 1',
+  type: 'int',
+  default: 1,
+  min: 0,
+  max: 249,
+});
 export const SPEED_ITEM = 210;
 const SPEED_MS = 18 * 60 * 1000;
 /** Punkt-zu-Punkt: E wirkt bis zu diesem waagerechten Abstand vom Punkt (m) … */
@@ -334,11 +391,13 @@ function harvest(c: Character, f: Field, random: () => number): boolean {
       notify(p, 'red', 'Inventar', 'Dein Inventar ist voll!');
       return false;
     }
-    if (f.itemId === IRON && [3, 62, 91, 150, 190].includes(next(1, 250, random))) c.inv.addBackpackItem(GOLD, 1);
+    // 13.12.2026 (V6): 5/249 → Einstellung (Standard 1/249)
+    if (f.itemId === IRON && next(1, 250, random) <= S_GOLD_BACKPACK_CHANCE.get()) c.inv.addBackpackItem(GOLD, 1);
     c.inv.addBackpackItem(f.itemId, amount);
     countHarvest(c, f.itemId);
   } else {
-    if (f.itemId === IRON && [3, 6, 7, 13, 15, 31, 33, 56, 45, 76, 62, 80, 91].includes(next(1, 100, random))) c.inv.addItem(GOLD, 2);
+    // 13.12.2026 (V6): 13/99 × 2 → Einstellung (Standard 3/99 × 1)
+    if (f.itemId === IRON && next(1, 100, random) <= S_GOLD_POCKET_CHANCE.get() && S_GOLD_POCKET_AMOUNT.get() > 0) c.inv.addItem(GOLD, S_GOLD_POCKET_AMOUNT.get());
     c.inv.addItem(f.itemId, amount);
     countHarvest(c, f.itemId);
   }
@@ -408,16 +467,34 @@ export async function pressEProcessor(p: IvPlayer, c: Character): Promise<boolea
   return true;
 }
 
-/** startFarmingProcess – alle 5 s, je Charakter höchstens ein Durchlauf je Verarbeiter */
+/** Läuft dieser Verarbeiter für den Charakter (genug Rohstoff, Fraktionsrecht, Gewicht)? Bedingungen wie im Bestand */
+function processorReady(c: Character, pr: Processor | undefined, bag: PersistentBag): pr is Processor {
+  return !!pr && fractionMayProcess(pr, c.fractionId) && processWeight(c, pr) <= PROCESS_MAX_WEIGHT && bag.amount(pr.itemId) >= pr.amount;
+}
+
+/**
+ * 13.12.2026 (BALANCING.md V5): Verarbeiter, die in diesem Takt laufen dürfen – höchstens S_MAX_PROCESSORS.
+ * Bereits angefangene Durchläufe (Fortschritt > 0) haben Vorrang, sonst Reihenfolge der Befüllung. Weitere befüllte
+ * Verarbeiter (z. B. Bestand von vor der Begrenzung) warten nur – Inhalt und Fortschritt bleiben erhalten.
+ */
+export function activeProcessors(c: Character): number[] {
+  const bags = processBags.get(c.characterId);
+  if (!bags) return [];
+  const times = processTime.get(c.characterId);
+  const ready = [...bags].filter(([prId, bag]) => processorReady(c, processors.get(prId), bag)).map(([prId]) => prId);
+  const running = ready.filter((id) => (times?.get(id) ?? 0) > 0);
+  return [...running, ...ready.filter((id) => !running.includes(id))].slice(0, Math.max(1, S_MAX_PROCESSORS.get()));
+}
+
+/** startFarmingProcess – alle 5 s, je Charakter höchstens ein Durchlauf je Verarbeiter, höchstens S_MAX_PROCESSORS (V5) */
 export function tickProcessing(now = new Date(), random: () => number = Math.random): void {
   for (const c of characters.values()) {
     if (!c.loaded) continue;
     const bags = processBags.get(c.characterId);
     if (!bags) continue;
-    for (const [prId, bag] of bags) {
-      const pr = processors.get(prId);
-      if (!pr || !fractionMayProcess(pr, c.fractionId) || processWeight(c, pr) > PROCESS_MAX_WEIGHT) continue;
-      if (bag.amount(pr.itemId) < pr.amount) continue;
+    for (const prId of activeProcessors(c)) {
+      const pr = processors.get(prId)!;
+      const bag = bags.get(prId)!;
       let times = processTime.get(c.characterId);
       if (!times) processTime.set(c.characterId, (times = new Map()));
       const t = times.get(prId) ?? 0;
@@ -624,6 +701,14 @@ export function registerFarming(): void {
       }
       if (processWeight(c, pr) + weight >= PROCESS_MAX_WEIGHT) {
         notify(p, 'red', 'Inventar', 'So viel platz hast du nicht mehr!');
+        return false;
+      }
+      // 13.12.2026 (BALANCING.md V5): keinen weiteren Verarbeiter starten, wenn schon die erlaubte Zahl läuft
+      const max = Math.max(1, S_MAX_PROCESSORS.get());
+      const busy = activeProcessors(c).filter((id) => id !== pr.id);
+      if (busy.length >= max) {
+        const names = busy.map((id) => processors.get(id)?.name ?? `#${id}`).join(', ');
+        notify(p, 'red', 'Verarbeiter', `Du kannst höchstens ${max} Verarbeiter gleichzeitig nutzen (${names}). Warte, bis einer fertig ist.`, 8);
         return false;
       }
       return true;
