@@ -2310,6 +2310,56 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "24. Wünsche Runde 8 (13.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "626yb2",
+       "text": "Server startet mit V065 ohne Fehler (Log: keine Meldung „Szenario-Ergebnisse laden fehlgeschlagen“)",
+       "done": false
+      },
+      {
+       "id": "1r0fizh",
+       "text": "Staatsbank mit einer Badfraktion starten: Meldung „Cap: Staat 10 / Angreifer 10“; HUD „Staat x/10 · Angreifer y/10“ (Staat) bzw. eigener Fraktionsname (Angreifer), Alt- und Neu-Design",
+       "done": false
+      },
+      {
+       "id": "1smsno0",
+       "text": "Mehr Beamte als erlaubt im Umkreis: Zahl sofort rot; nach 30 s einmal „Cap überschritten (x/y)“ und Team-Meldung, keine Wiederholung",
+       "done": false
+      },
+      {
+       "id": "1ngjgaf",
+       "text": "Tresor aufbrechen, dann `/szenariocap` (Rang 3): 1 Sieg Angreifer; nächster Start dieser Fraktion: Staat 11",
+       "done": false
+      },
+      {
+       "id": "1ewhmop",
+       "text": "Starter bricht ab (E, Tod, Fesseln): Staatssieg gespeichert, nächster Start: Angreifer 11",
+       "done": false
+      },
+      {
+       "id": "108q75f",
+       "text": "`/szenariocap reset <ID>`: Rang 8 → Admin-Log-Eintrag, Bilanz 0; Rang 3 → keine Berechtigung",
+       "done": false
+      },
+      {
+       "id": "1ti42m3",
+       "text": "Nächster Geldautomat: nach Login genau ein grüner $-Blip „Geldautomat“; zu einem anderen ATM fahren → springt nach höchstens 3 s um, kein zweiter Blip",
+       "done": false
+      },
+      {
+       "id": "xxhhu8",
+       "text": "/settings `atm.nearestBlip` aus → Blip weg, an → wieder da; Handy → Einstellungen → Blips → „Nächster Geldautomat“ aus/an wirkt sofort und bleibt nach Reconnect",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

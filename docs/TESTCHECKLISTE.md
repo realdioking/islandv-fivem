@@ -519,6 +519,17 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Login: bei DB-/Discord-Störung „Neuen Account erstellen“ → spätestens nach 30 s Knöpfe frei bzw. Trennung mit Meldung
 - [ ] Testcheckliste mit zwei Spielern: Änderungen kommen live; wer das Fenster geschlossen hat, bekommt keine mehr
 
+## 24. Wünsche Runde 8 (13.12.2026)
+
+- [ ] Server startet mit V065 ohne Fehler (Log: keine Meldung „Szenario-Ergebnisse laden fehlgeschlagen“)
+- [ ] Staatsbank mit einer Badfraktion starten: Meldung „Cap: Staat 10 / Angreifer 10“; HUD „Staat x/10 · Angreifer y/10“ (Staat) bzw. eigener Fraktionsname (Angreifer), Alt- und Neu-Design
+- [ ] Mehr Beamte als erlaubt im Umkreis: Zahl sofort rot; nach 30 s einmal „Cap überschritten (x/y)“ und Team-Meldung, keine Wiederholung
+- [ ] Tresor aufbrechen, dann `/szenariocap` (Rang 3): 1 Sieg Angreifer; nächster Start dieser Fraktion: Staat 11
+- [ ] Starter bricht ab (E, Tod, Fesseln): Staatssieg gespeichert, nächster Start: Angreifer 11
+- [ ] `/szenariocap reset <ID>`: Rang 8 → Admin-Log-Eintrag, Bilanz 0; Rang 3 → keine Berechtigung
+- [ ] Nächster Geldautomat: nach Login genau ein grüner $-Blip „Geldautomat“; zu einem anderen ATM fahren → springt nach höchstens 3 s um, kein zweiter Blip
+- [ ] /settings `atm.nearestBlip` aus → Blip weg, an → wieder da; Handy → Einstellungen → Blips → „Nächster Geldautomat“ aus/an wirkt sofort und bleibt nach Reconnect
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

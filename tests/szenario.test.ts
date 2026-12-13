@@ -192,7 +192,7 @@ describe('Schweißbrenner-Start', () => {
     at(1, 10, 0, 0);
     Z.torchSzenario(gang.player, gang, NOW, () => 0.5);
     expect(Z.szenarioActive()).toBe(true);
-    expect(notes(10)).toContain('Es wurde ein Überfall auf das Staatsbank Tresor gemeldet!');
+    expect(notes(10)).toContain('Es wurde ein Überfall auf das Staatsbank Tresor gemeldet! Cap: Staat 10 / Angreifer 10');
     expect(notes(24)).toHaveLength(0); // GOV nicht in notify_fraction_ids
     await vi.advanceTimersByTimeAsync(90_000);
     expect(Z.szenarioActive()).toBe(false);
@@ -326,5 +326,188 @@ describe('Ladenraub /rob', () => {
     expect(civ.moneyHand).toBe(400);
     expect(R.shopRobCooldown(Date.now() + 16 * 60_000)).toBe(true);
     expect(R.shopRobCooldown(Date.now() + 121 * 60_000)).toBe(false);
+  });
+});
+
+/* Betreiberwunsch 13.12.2026 (dynamisches Szenario-Cap) */
+describe('Dynamisches Szenario-Cap', () => {
+  type Cap = typeof import('../src/server/fraction/szenario-cap');
+  let C: Cap;
+  let perm: typeof import('../src/server/core/permissions');
+  let settings: typeof import('../src/server/core/server-settings');
+  let registry: typeof import('../src/server/chat/registry');
+  beforeAll(async () => {
+    C = await import('../src/server/fraction/szenario-cap');
+    perm = await import('../src/server/core/permissions');
+    settings = await import('../src/server/core/server-settings');
+    registry = await import('../src/server/chat/registry');
+  });
+  beforeEach(() => settings.resetSettingValues());
+  const base = { dynamic: true, baseState: 10, baseBad: 10, history: 5, step: 1, maxBonus: 5 };
+  const payloads = (src: number) => to(src, 'szenario_cap_update').map((e) => JSON.parse(String(e.args[0])) as Record<string, unknown>);
+  const results = () => executed.filter((e) => e.sql.startsWith('INSERT INTO `szenario_result`'));
+  const startGang = () => {
+    gang.inv.addItem(66);
+    at(1, 10, 0, 0);
+    Z.torchSzenario(gang.player, gang, new Date(), () => 0.9);
+    expect(Z.szenarioActive()).toBe(true);
+  };
+
+  it('computeCaps: Saldo aus den letzten N, Bonus je Überhang mit Obergrenze, aus = Grundwert', () => {
+    expect(C.computeCaps([], base)).toMatchObject({ stateMax: 10, badMax: 10, saldo: 0 });
+    expect(C.computeCaps(['bad', 'bad', 'bad', 'state'], base)).toMatchObject({ stateMax: 12, badMax: 10, badWins: 3, stateWins: 1, saldo: 2 });
+    expect(C.computeCaps(['state', 'state', 'state', 'state'], base)).toMatchObject({ stateMax: 10, badMax: 14, saldo: -4 });
+    expect(C.computeCaps(['bad', 'bad', 'bad', 'bad', 'bad', 'bad', 'bad'], base)).toMatchObject({ stateMax: 15, badWins: 5 }); // nur letzte 5
+    expect(C.computeCaps(['bad', 'bad', 'bad', 'bad'], { ...base, step: 2 })).toMatchObject({ stateMax: 15 }); // min(8, 5)
+    expect(C.computeCaps(['state', 'state', 'bad', 'bad', 'bad'], { ...base, history: 2 })).toMatchObject({ stateMax: 10, badMax: 12 });
+    expect(C.computeCaps(['bad', 'bad', 'bad'], { ...base, dynamic: false })).toMatchObject({ stateMax: 10, badMax: 10, saldo: 3 });
+    expect(C.computeCaps(['bad', 'state'], base)).toMatchObject({ stateMax: 10, badMax: 10 });
+  });
+
+  it('trackCount: Spitzenwerte, Meldung erst nach der Kulanzzeit und nur einmal, Unterschreiten setzt die Zeit zurück', () => {
+    const cap = C.newCapRun({ stateMax: 2, badMax: 3 });
+    expect(C.trackCount(cap, 'state', 3, 0, 30_000)).toBe(false);
+    expect(C.trackCount(cap, 'state', 2, 20_000, 30_000)).toBe(false); // wieder unter der Grenze
+    expect(C.trackCount(cap, 'state', 4, 25_000, 30_000)).toBe(false);
+    expect(C.trackCount(cap, 'state', 4, 50_000, 30_000)).toBe(false); // erst 25 s am Stück
+    expect(C.trackCount(cap, 'state', 4, 55_000, 30_000)).toBe(true);
+    expect(C.trackCount(cap, 'state', 5, 90_000, 30_000)).toBe(false); // nur einmal je Lauf
+    expect(C.trackCount(cap, 'bad', 3, 90_000, 30_000)).toBe(false); // gleich Grenze = erlaubt
+    expect(cap).toMatchObject({ statePeak: 5, badPeak: 3, overReported: { state: true, bad: false } });
+  });
+
+  it('Tresor aufgebrochen → Angreifer-Sieg gespeichert; nächster Start: Staat +1', async () => {
+    startGang();
+    expect(notes(1).at(-1)).toBe('Überfall gestartet. Cap: Staat 10 / Angreifer 10');
+    for (const c of cops) at(c.player.id, 900, 0, 0); // Staat außerhalb
+    at(10, 12, 0, 0);
+    Z.capTick();
+    expect(payloads(1).at(-1)).toEqual({ stateCap: 1, badCap: 1, stateMax: 10, badMax: 10, badName: 'Fraktion 13' });
+    expect(payloads(10).at(-1)).toEqual({ stateCap: 1, badCap: 1, stateMax: 10, badMax: 10, badName: null }); // Staat sieht „Angreifer“
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(Z.szenarioActive()).toBe(false);
+    expect(results()).toHaveLength(1);
+    expect(results()[0]!.params).toEqual([2, 13, 'bad', 1, 1, 10, 10, 0, 0]);
+    expect(C.capHistoryOf(13)).toEqual(['bad']);
+    Z.szenarioById(2)!.cooldownUntil = null;
+    Z.resetSzenarioState(); // globale Sperre – Bilanz danach wieder setzen
+    for (let i = 0; i < 3; i++) await C.recordSzenarioResult(2, 13, 'bad', C.newCapRun({ stateMax: 10, badMax: 10 }));
+    emitted.length = 0;
+    startGang();
+    expect(notes(10)).toContain('Es wurde ein Überfall auf das Staatsbank Tresor gemeldet! Cap: Staat 13 / Angreifer 10');
+    expect(Z.runningSzenario()!.cap).toMatchObject({ stateMax: 13, badMax: 10 });
+    for (const c of cops) at(c.player.id, 0, 0, 0);
+    gang.task += 1; // Lauf beenden, damit nichts in den nächsten Test läuft
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+
+  it('Abbruch → Staatssieg gespeichert; danach Angreifer +1, mit Fraktionsnamen für alle (Einstellung)', async () => {
+    startGang();
+    gang.task += 1;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(Z.szenarioActive()).toBe(false);
+    expect(results()).toHaveLength(1);
+    expect(results()[0]!.params.slice(0, 3)).toEqual([2, 13, 'state']);
+    expect(C.capHistoryOf(13)).toEqual(['state']);
+    Z.resetSzenarioState();
+    await C.recordSzenarioResult(2, 13, 'state', C.newCapRun({ stateMax: 10, badMax: 10 }));
+    await settings.setSetting(fakeDb, 'szenario.capShowFractionName', true, 0);
+    emitted.length = 0;
+    startGang();
+    Z.capTick();
+    expect(payloads(10).at(-1)).toMatchObject({ badMax: 11, stateMax: 10, badName: 'Fraktion 13' });
+    gang.task += 1;
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+
+  it('Überschreitung: nach 30 s einmal Team + Spieler der Seite informiert, im Ergebnis vermerkt, keine Strafe', async () => {
+    const admin = cops[12]!; // GOV, zählt nicht zum Staat-Cap
+    perm.setAdminLevel(admin.player, 3);
+    try {
+      startGang();
+      Z.capTick(); // 12 Beamte (SAPD/FIB) im Umkreis, Grenze 10
+      expect(payloads(10).at(-1)).toMatchObject({ stateCap: 12, stateMax: 10 });
+      expect(notes(10).filter((t) => t.startsWith('Cap überschritten'))).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(31_000);
+      Z.capTick();
+      const team = notes(admin.player.id).filter((t) => t.includes('über dem Cap'));
+      expect(team).toEqual(['Staatsbank gegen Fraktion 13 (13): Staat seit über 30 s über dem Cap (12/10).']);
+      expect(notes(10)).toContain('Cap überschritten (12/10)');
+      expect(notes(1).filter((t) => t.startsWith('Cap überschritten'))).toHaveLength(0); // Angreifer nicht betroffen
+      await vi.advanceTimersByTimeAsync(2000);
+      Z.capTick();
+      expect(notes(admin.player.id).filter((t) => t.includes('über dem Cap'))).toHaveLength(1);
+      expect(notes(10).filter((t) => t.startsWith('Cap überschritten'))).toHaveLength(1);
+      expect(Z.szenarioActive()).toBe(true); // Lauf geht weiter
+      await vi.advanceTimersByTimeAsync(90_000);
+      expect(results()[0]!.params).toEqual([2, 13, 'bad', 12, 1, 10, 10, 1, 0]);
+    } finally {
+      perm.setAdminLevel(admin.player, 0);
+    }
+  });
+
+  it('Zivilisten-Start (Flecca) hat kein Cap und speichert kein Ergebnis', async () => {
+    const fl = Z.parseSzenario(row({ id: 3, isBadfrak: 0, isZivi: 1 }), NOW);
+    Z.setSzenarios([fl]);
+    civ.inv.addItem(66);
+    at(3, 10, 0, 0);
+    Z.torchSzenario(civ.player, civ, new Date(), () => 0.9);
+    expect(Z.runningSzenario()!.cap).toBeUndefined();
+    expect(notes(10)).toContain('Es wurde ein Überfall auf das Staatsbank Tresor gemeldet!');
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(results()).toHaveLength(0);
+  });
+
+  it('Laden beim Serverstart: letzte Ergebnisse je Fraktion, Fehler → Grundwerte', async () => {
+    const rows = [
+      { fraction_id: 13, winner: 'bad' },
+      { fraction_id: 13, winner: 'bad' },
+      { fraction_id: 31, winner: 'state' },
+      { fraction_id: 31, winner: 'kaputt' },
+    ];
+    let sql = '';
+    await C.loadSzenarioResults({
+      async query<T extends Row = Row>(s: string, p: readonly SqlParam[] = []): Promise<T[]> {
+        sql = s;
+        expect(p).toEqual([C.HISTORY_KEEP]);
+        return rows as unknown as T[];
+      },
+      execute: fakeDb.execute,
+    });
+    expect(sql).toContain('`ignored` = 0');
+    expect(C.capHistoryOf(13)).toEqual(['bad', 'bad']);
+    expect(C.capHistoryOf(31)).toEqual(['state']);
+    expect(C.capsForFraction(13)).toMatchObject({ stateMax: 12, badMax: 10 });
+    await C.loadSzenarioResults({ query: () => Promise.reject(new Error('Tabelle fehlt')), execute: fakeDb.execute });
+    expect(C.capsForFraction(13)).toMatchObject({ stateMax: 10, badMax: 10 });
+  });
+
+  it('/szenariocap: Rechte, Bilanz-Anzeige, Reset nur Projektleitung (markiert statt löscht, Admin-Log)', async () => {
+    const run = (c: Ch, msg: string) => registry.commandHandler('/szenariocap')!({ p: c.player, c, message: msg, words: msg.split(' '), check: msg.toLowerCase().split(' ') });
+    const admin = cops[13]!;
+    for (const w of ['bad', 'bad', 'state'] as const) await C.recordSzenarioResult(2, 13, w, C.newCapRun({ stateMax: 10, badMax: 10 }));
+    executed.length = 0;
+    try {
+      await run(admin, '/szenariocap');
+      expect(notes(admin.player.id).at(-1)).toBe('Du hast keine Berechtigung für diesen Befehl!');
+      perm.setAdminLevel(admin.player, 3);
+      await run(admin, '/szenariocap');
+      expect(notes(admin.player.id)).toContain('Fraktion 13 (13): 2 Siege Angreifer / 1 Siege Staat → Cap Staat 11 / Fraktion 13 10');
+      await run(admin, '/szenariocap reset 13');
+      expect(notes(admin.player.id).at(-1)).toBe('Du hast keine Berechtigung für diesen Befehl!');
+      expect(executed).toHaveLength(0);
+      perm.setAdminLevel(admin.player, 8);
+      await run(admin, '/szenariocap reset abc');
+      expect(notes(admin.player.id).at(-1)).toBe('Benutzung: /szenariocap reset [Fraktions-ID]');
+      await run(admin, '/szenariocap reset 13');
+      expect(executed[0]).toMatchObject({ sql: 'UPDATE `szenario_result` SET `ignored` = 1 WHERE `fraction_id` = ? AND `ignored` = 0', params: [13] });
+      expect(executed.some((e) => e.sql.startsWith('INSERT INTO `log_admin`') && String(e.params[2]).includes('Szenario-Bilanz von Fraktion 13 (13) zurückgesetzt'))).toBe(true);
+      expect(executed.some((e) => /DELETE/i.test(e.sql))).toBe(false);
+      expect(C.capHistoryOf(13)).toEqual([]);
+      await run(admin, '/szenariocap');
+      expect(notes(admin.player.id).at(-1)).toBe('Noch keine Szenario-Ergebnisse gespeichert.');
+    } finally {
+      perm.setAdminLevel(admin.player, 0);
+    }
   });
 });

@@ -7,6 +7,8 @@ import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { onPressE } from '../keypress/press-e';
 import { pingTooHigh } from '../core/ping';
+import { hooks } from '../core/hooks';
+import { defineSetting, onSettingChange } from '../core/server-settings';
 
 /**
  * ECO-01 Geldautomaten (Handler/Atm, Load/LoadAtm.cs, RemoteEvent/Atm/AtmEvent.cs, PressEEvent ATM-Zweig).
@@ -22,6 +24,39 @@ export interface Atm extends Vec3 {
   name: string;
 }
 let atms: Atm[] = [];
+
+/**
+ * Betreiberwunsch 13.12.2026 (nächster Geldautomat): der Client zeigt genau einen grünen Dollar-Blip am jeweils
+ * nächstgelegenen Automaten. Die Positionen gehen einmal nach dem Laden des Charakters als kompakte Liste
+ * [[x, y, z], …] an den Client (Event `atm_blipList`, zusammen mit dem Schalter), bei Änderung des Schalters
+ * erneut an alle geladenen Charaktere. Reine Anzeige – die Bedienung prüft der Server weiterhin selbst (atAtm).
+ */
+const S_NEAREST_BLIP = defineSetting({
+  key: 'atm.nearestBlip',
+  label: 'Nächsten Geldautomaten auf der Karte zeigen',
+  category: 'Wirtschaft',
+  hint: 'Ein grüner Dollar-Blip am jeweils nächstgelegenen Geldautomaten (Spieler können ihn zusätzlich im Handy unter Einstellungen → Blips ausblenden)',
+  type: 'bool',
+  default: true,
+});
+export const nearestBlipEnabled = (): boolean => S_NEAREST_BLIP.get();
+
+/** Kompakte Positionsliste für den Client (auf 0,1 m gerundet) */
+export function atmBlipPayload(): string {
+  const r = (v: number) => Math.round(v * 10) / 10;
+  return JSON.stringify(atms.map((a) => [r(a.x), r(a.y), r(a.z)]));
+}
+
+/** Liste und Schalter an einen Spieler (abgeschaltet: leere Liste – der Client räumt dann auf) */
+export function sendAtmBlips(p: IvPlayer): void {
+  const on = nearestBlipEnabled();
+  p.triggerEvent('atm_blipList', on, on ? atmBlipPayload() : '[]');
+}
+
+/** Alle geladenen Charaktere neu versorgen (Schalter geändert oder Automatenliste zur Laufzeit geändert) */
+export function broadcastAtmBlips(): void {
+  for (const c of characters.values()) if (c.loaded && c.online) sendAtmBlips(c.player);
+}
 export function setAtms(list: Atm[]): void {
   atms = list;
 }
@@ -129,4 +164,7 @@ export function registerAtm(): void {
     if (c) transfer(c, bankId, amount);
   }, { cost: 2 });
   onPressE('atm', openAtm);
+  // Betreiberwunsch 13.12.2026 (nächster Geldautomat): Liste einmal je Charakter, bei Schalteränderung an alle
+  hooks.characterLoaded.add('atm-blip', (p) => sendAtmBlips(p));
+  onSettingChange(S_NEAREST_BLIP.spec.key, () => broadcastAtmBlips());
 }

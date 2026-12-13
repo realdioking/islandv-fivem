@@ -21,6 +21,7 @@ import { SUSPENSION_MIGRATIONS } from './v060-suspensions';
 import { SPECIAL_UNIT_MIGRATIONS } from './v062-special-unit-roles';
 import { TEST_CHECKLIST_MIGRATIONS } from './v063-test-checklist';
 import { ACCOUNT_FIRST_CONNECT_MIGRATIONS } from './v064-account-first-connect';
+import { SZENARIO_RESULT_MIGRATIONS } from './v065-szenario-results';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -921,4 +922,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...TEST_CHECKLIST_MIGRATIONS,
   // V064: Account-Erstellung beim ersten Verbinden – Discord-ID/Accountname eindeutig, account_tokens.first_seen (auth/registration.ts)
   ...ACCOUNT_FIRST_CONNECT_MIGRATIONS,
+  // V065: Szenario-Ergebnisse für das dynamische Cap (fraction/szenario-cap.ts)
+  ...SZENARIO_RESULT_MIGRATIONS,
 ];

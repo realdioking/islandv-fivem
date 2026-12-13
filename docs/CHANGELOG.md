@@ -3,6 +3,14 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 13.12.2026 – Wünsche Runde 8
+
+- **Szenarien – dynamisches Cap:** Die Personenzahl je Seite ist jetzt begrenzt (Standard Staat 10 / Angreifer 10, in /settings → Szenarien). Verliert der Staat öfter gegen eine Fraktion, darf er bei deren nächsten Überfällen mit mehr Leuten kommen; gewinnt der Staat öfter, darf die Fraktion mehr mitbringen (Bilanz der letzten 5 Überfälle dieser Fraktion, +1 je Überhang, höchstens +5). Tresor aufgebrochen = Sieg Angreifer, Abbruch (Tod, Fesseln, E, Disconnect des Starters) = Sieg Staat.
+- **Szenarien – Anzeige:** Die Cap-Anzeige zeigt „anwesend/erlaubt“, über der Grenze rot. Beim Start erfahren Angreifer und Staat die geltenden Grenzen. Der Staat sieht „Angreifer“, die Angreifer ihren Fraktionsnamen (umstellbar). Wer länger als 30 s über der Grenze liegt, bekommt einen Hinweis, das Team wird informiert – keine automatische Strafe.
+- **Team:** `/szenariocap` (ab Rang 3) zeigt Bilanz und aktuelle Caps je Fraktion; `/szenariocap reset <Fraktions-ID>` (Projektleitung) setzt die Bilanz zurück (wird protokolliert).
+- **Geldautomat:** Der nächstgelegene Geldautomat erscheint als grüner $-Blip auf der Karte; fährt man woanders hin, springt er zum dann nächsten (ein Blip). Ausblendbar im Handy unter Einstellungen → Blips → „Nächster Geldautomat“, serverweit in /settings → Wirtschaft.
+- **Betrieb:** Notfallplan für den Ausfall des Betreiber-PCs (`deploy/server/NOTFALLPLAN.md`).
+
 ## 13.12.2026 – Gesamtprüfung aller Systeme
 
 Sieben Bereiche wurden auf Fehler geprüft (Laptop, Fraktionen, Wirtschaft/Häuser, Fahrzeuge/Inventar, Admin/Login/Kern, Charakter/Welt/Tod, Client/Oberfläche). Kein Geld- oder Item-Dupe gefunden; folgende Fehler sind behoben:

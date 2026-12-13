@@ -134,6 +134,9 @@ describe('Rechtekatalog', () => {
       'waffen.firework': 1,
       'admindienst.aduty': 1,
       'admindienst.showName': 4,
+      // Betreiberwunsch 13.12.2026 (dynamisches Szenario-Cap): Info wie /acinfo, Reset nur Projektleitung
+      'szenarien.capInfo': 3,
+      'szenarien.capReset': 8,
     };
     for (const [key, min] of Object.entries(expected)) {
       expect(R.rightDef(key), key).toBeDefined();

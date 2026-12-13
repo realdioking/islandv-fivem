@@ -11,6 +11,8 @@ export const BLIP_CATEGORIES = {
   dealers: 'Autohäuser',
   tuning: 'Tuning',
   style: 'Kleidung, Friseur & Tattoo',
+  // Betreiberwunsch 13.12.2026 (nächster Geldautomat): clientseitiger Einzel-Blip (client/modules/economy.ts)
+  atm: 'Nächster Geldautomat',
   other: 'Sonstiges',
 } as const;
 export type BlipCategory = keyof typeof BLIP_CATEGORIES;

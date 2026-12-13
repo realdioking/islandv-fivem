@@ -19,6 +19,21 @@ import { distance3 as d3 } from '../../shared/math';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 import { defineSetting } from '../core/server-settings';
 import { MINUTES_MS, quickOverride, quickTest, scaledSetting, SECONDS_MS, tune } from '../core/tuning';
+import { notifyTeam } from '../anticheat/report';
+import {
+  CAP_SETTINGS,
+  capsForFraction,
+  fractionLabel,
+  loadSzenarioResults,
+  newCapRun,
+  recordSzenarioResult,
+  registerSzenarioCapCommand,
+  resetSzenarioCapState,
+  trackCount,
+  type CapRun,
+  type CapSide,
+  type CapWinner,
+} from './szenario-cap';
 
 /**
  * FRA-03 Szenarien (Handler/Szenario/SzenarioHandler.cs, SzenarioCapUpdate.cs, Load/LoadSzenario.cs, ItemTools
@@ -105,6 +120,8 @@ export interface Running {
   starterFractionId: number;
   center: Vec3 | null;
   characterId: number;
+  /** Betreiberwunsch 13.12.2026 (dynamisches Szenario-Cap): Obergrenzen/Spitzenwerte, nur bei Start durch eine Badfraktion */
+  cap?: CapRun;
 }
 const szenarios = new Map<number, Szenario>();
 let running: Running | null = null;
@@ -216,6 +233,8 @@ export async function loadSzenarios(q: Queryable, now = new Date(), random: () =
     }
   }
   log.info(`Szenarien wurden geladen: ${szenarios.size}`);
+  // Betreiberwunsch 13.12.2026 (dynamisches Szenario-Cap): Bilanz je Fraktion
+  await loadSzenarioResults(q);
 }
 
 /* ---------- Regeln (SzenarioHandler) ---------- */
@@ -283,12 +302,18 @@ export function torchSzenario(p: IvPlayer, c: Character, now = new Date(), rando
 function startSzenario(c: Character, sz: Szenario, idx: number, random: () => number): void {
   const p = c.player;
   const run: Running = { id: sz.id, starterFractionId: c.fractionId, center: firstTrigger(sz), characterId: c.characterId };
+  // Betreiberwunsch 13.12.2026 (dynamisches Szenario-Cap): Grenze beim Start aus der Bilanz gegen diese Fraktion festlegen
+  if (hasCap(run)) run.cap = newCapRun(capsForFraction(run.starterFractionId));
   running = run;
-  const raid = `Es wurde ein Überfall auf das ${sz.notifyMessage} Tresor gemeldet!`;
+  const capText = run.cap ? ` Cap: Staat ${run.cap.stateMax} / Angreifer ${run.cap.badMax}` : '';
+  const raid = `Es wurde ein Überfall auf das ${sz.notifyMessage} Tresor gemeldet!${capText}`;
   const success = `Das ${sz.notifyMessage} Tresor wurde aufgebrochen!`;
   notifyFractions(sz, raid);
+  if (run.cap) notify(p, 'yellow', sz.notifyMessage, `Überfall gestartet.${capText}`, 15);
   for (const ms of [30_000, 60_000]) setTimeout(() => running === run && notifyFractions(sz, raid), ms);
-  const finish = () => {
+  /** winner: Tresor aufgebrochen = Angreifer, abgebrochen (tot/gefesselt/abgebrochen/offline) = Staat */
+  const finish = (winner: CapWinner) => {
+    if (run.cap) void recordSzenarioResult(sz.id, run.starterFractionId, winner, run.cap);
     if (running === run) running = null;
     hideCapAll();
   };
@@ -299,7 +324,7 @@ function startSzenario(c: Character, sz: Szenario, idx: number, random: () => nu
     freeze: true,
     onCancel: () => {
       c.itemUse = false;
-      finish();
+      finish('state');
     },
     done: async () => {
       c.itemUse = false;
@@ -312,7 +337,7 @@ function startSzenario(c: Character, sz: Szenario, idx: number, random: () => nu
       setTimeout(() => (multi ? sz.open.clear() : sz.open.delete(0)), sz.storageOpenMinutes * 60_000);
       await setLastDone(sz);
       if (sz.resetMinutes > 0) resetLockedUntil = Date.now() + sz.resetMinutes * 60_000;
-      finish();
+      finish('bad');
       notify(p, 'green', sz.notifyMessage, success, 30);
       notifyFractions(sz, success);
     },
@@ -334,19 +359,56 @@ async function setLastDone(sz: Szenario): Promise<void> {
 
 const capShown = new Set<number>();
 
+/** Cap-Anzeige und -Grenze nur mit Startpunkt und bei Start durch eine Fraktion (nicht Zivilisten/Flecca) */
+const hasCap = (run: Running): boolean => run.center !== null && run.starterFractionId !== 0;
+const isStateSide = (c: Character): boolean => [2, 3, 7].includes(c.fractionId) || c.specialduty;
+
+/**
+ * Payload von szenario_cap_update. Abwärtskompatibel: stateCap/badCap wie bisher; neu (Betreiberwunsch 13.12.2026,
+ * dynamisches Szenario-Cap) stateMax/badMax und badName (null = „Angreifer“ anzeigen).
+ */
+export function capPayload(stateCap: number, badCap: number, cap: CapRun | undefined, badName: string | null): string {
+  return JSON.stringify(cap ? { stateCap, badCap, stateMax: cap.stateMax, badMax: cap.badMax, badName } : { stateCap, badCap });
+}
+
+/** Seite liegt länger als die Kulanzzeit über ihrer Grenze: Team + Spieler der Seite einmal informieren, keine Strafe */
+function reportOver(run: Running, side: CapSide, count: number, inRange: readonly Character[]): void {
+  const cap = run.cap!;
+  const max = side === 'state' ? cap.stateMax : cap.badMax;
+  const name = szenarios.get(run.id)?.name || `Szenario ${run.id}`;
+  const text =
+    `${name} gegen ${fractionLabel(run.starterFractionId)} (${run.starterFractionId}): ${side === 'state' ? 'Staat' : 'Angreifer'} seit über ` +
+    `${CAP_SETTINGS.overGraceSeconds.get()} s über dem Cap (${count}/${max}).`;
+  log.warn(`Cap überschritten: ${text}`);
+  notifyTeam('Szenario-Cap', text, { onlyToggleChat: false, color: 'yellow', seconds: 20 });
+  for (const c of inRange) {
+    const own = side === 'state' ? isStateSide(c) : c.fractionId === run.starterFractionId;
+    if (own) notify(c.player, 'red', 'Szenario', `Cap überschritten (${count}/${max})`, 15);
+  }
+}
+
 export function capTick(): void {
   const run = running;
-  if (!run || !run.center || run.starterFractionId === 0) {
+  if (!run || !hasCap(run)) {
     if (capShown.size) hideCapAll();
     return;
   }
   const inRange = [...characters.values()].filter((c) => !c.dead && isConnected(c.player) && d3(c.player.position, run.center!) <= SZ.capRadius.get());
-  const stateCap = inRange.filter((c) => [2, 3, 7].includes(c.fractionId) || c.specialduty).length;
+  const stateCap = inRange.filter(isStateSide).length;
   const badCap = inRange.filter((c) => c.fractionId === run.starterFractionId).length;
-  const payload = JSON.stringify({ stateCap, badCap });
+  const cap = run.cap;
+  if (cap) {
+    const graceMs = CAP_SETTINGS.overGraceSeconds.get() * 1000;
+    const nowMs = Date.now();
+    if (trackCount(cap, 'state', stateCap, nowMs, graceMs)) reportOver(run, 'state', stateCap, inRange);
+    if (trackCount(cap, 'bad', badCap, nowMs, graceMs)) reportOver(run, 'bad', badCap, inRange);
+  }
+  // Fraktionsname: die Angreifer sehen ihn immer, der Staat nur mit szenario.capShowFractionName (sonst „Angreifer“)
+  const own = capPayload(stateCap, badCap, cap, fractionLabel(run.starterFractionId));
+  const other = CAP_SETTINGS.showFractionName.get() ? own : capPayload(stateCap, badCap, cap, null);
   const now = new Set(inRange.map((c) => c.player.id));
   for (const c of inRange) {
-    c.player.triggerEvent('szenario_cap_update', payload);
+    c.player.triggerEvent('szenario_cap_update', c.fractionId === run.starterFractionId ? own : other);
     capShown.add(c.player.id);
   }
   for (const c of characters.values()) {
@@ -575,6 +637,7 @@ export function registerSzenarios(): void {
   onPressE('szenarioSafeTeleport', (p) => pressESafeTeleport(p));
   registerStorages();
   every('szenarioCap', 2000, capTick);
+  registerSzenarioCapCommand();
 }
 
 /** Für Tests */
@@ -587,4 +650,5 @@ export function resetSzenarioState(): void {
   resetLockedUntil = 0;
   lspdStorageOpen = false;
   capShown.clear();
+  resetSzenarioCapState();
 }

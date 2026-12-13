@@ -32,12 +32,21 @@ function applyVisibility(id: number): void {
   SetBlipDisplay(b, hidden.has(cat) ? 0 : 2);
 }
 
+export const isCategoryHidden = (cat: BlipCategory): boolean => hidden.has(cat);
+
+/** Betreiberwunsch 13.12.2026 (nächster Geldautomat): clientseitige Blips außerhalb der Serverliste nachziehen */
+const visibilityListeners: (() => void)[] = [];
+export function onBlipVisibilityChange(fn: () => void): void {
+  visibilityListeners.push(fn);
+}
+
 export function setCategoryHidden(cat: string, hide: boolean): void {
   if (!(cat in BLIP_CATEGORIES)) return;
   if (hide) hidden.add(cat as BlipCategory);
   else hidden.delete(cat as BlipCategory);
   SetResourceKvp(KVP_HIDDEN, [...hidden].join(','));
   for (const id of blips.keys()) applyVisibility(id);
+  for (const fn of visibilityListeners) fn();
 }
 
 function sendBlipSettings(): void {

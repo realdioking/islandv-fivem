@@ -175,3 +175,38 @@ describe('Geldautomat', () => {
     expect(b.moneyBank).toBe(1000);
   });
 });
+
+describe('Betreiberwunsch 13.12.2026 (nächster Geldautomat): Positionsliste an den Client', () => {
+  it('nach dem Laden des Charakters genau ein atm_blipList mit Schalter und kompakter Liste [[x,y,z]]', async () => {
+    const { hooks } = await import('../src/server/core/hooks');
+    expect(hooks.characterLoaded.names()).toContain('atm-blip');
+    A.setAtms([
+      { id: 1, x: 100, y: 0, z: 30, name: 'Test' },
+      { id: 2, x: -12.345, y: 678.91, z: 2.04, name: 'Zwei' },
+    ]);
+    await hooks.characterLoaded.run(a.player);
+    const sent = to(1, 'atm_blipList');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.args[0]).toBe(true);
+    expect(JSON.parse(String(sent[0]!.args[1]))).toEqual([
+      [100, 0, 30],
+      [-12.3, 678.9, 2],
+    ]);
+    expect(to(2, 'atm_blipList')).toHaveLength(0);
+    A.setAtms([{ id: 1, x: 100, y: 0, z: 30, name: 'Test' }]);
+  });
+
+  it('Einstellung atm.nearestBlip (Wirtschaft, Standard an): Abschalten schickt allen geladenen Charakteren eine leere Liste', async () => {
+    const S = await import('../src/server/core/server-settings');
+    const spec = S.settingSpec('atm.nearestBlip')!;
+    expect(spec).toMatchObject({ type: 'bool', default: true, category: 'Wirtschaft' });
+    await S.setSetting(fakeDb, 'atm.nearestBlip', false, 1);
+    expect(A.nearestBlipEnabled()).toBe(false);
+    for (const src of [1, 2]) {
+      const last = to(src, 'atm_blipList').at(-1)!;
+      expect(last.args).toEqual([false, '[]']);
+    }
+    await S.setSetting(fakeDb, 'atm.nearestBlip', null, 1);
+    expect(to(1, 'atm_blipList').at(-1)!.args[0]).toBe(true);
+  });
+});
