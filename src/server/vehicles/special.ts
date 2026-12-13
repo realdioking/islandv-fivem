@@ -1,5 +1,6 @@
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
+import { lockFeedback } from './lock-feedback';
 
 /**
  * Sonderfahrzeuge ohne Datenbankeintrag (Bestand: Var.jobVeh mit SharedData id −1002). Sie gehören genau einem Spieler;
@@ -42,6 +43,7 @@ export function toggleSpecialLock(p: IvPlayer, v: SpecialVehicle, header = 'Fahr
   v.locked = !v.locked;
   SetVehicleDoorsLocked(v.entity, v.locked ? 2 : 1);
   if (v.locked) Entity(v.entity).state.set('trunkOpen', false, true);
+  lockFeedback(v.entity, v.locked, p); // 13.12.2026: Hupe (nur von außen) + Lichtsignal
   notify(p, 'yellow', header, `Das ${v.lockLabel} wurde ${v.locked ? 'Abgeschlossen' : 'Aufgeschlossen'}!`);
   if (GetVehiclePedIsIn(p.ped, false) === v.entity) p.triggerEvent('vehicleGui_changeDoor', v.locked);
 }

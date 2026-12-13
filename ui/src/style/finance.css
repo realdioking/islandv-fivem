@@ -106,3 +106,22 @@
     opacity: .45;
     cursor: default;
 }
+
+/* 13.12.2026 Hypothek: roter Hinweis im Hausfenster (House.vue) */
+.finance_mortgage {
+    margin: 1vh 2vh 0 2vh;
+    padding: 1vh 1.4vh;
+    border: .15vh solid rgba(199, 50, 50, 1);
+    border-radius: .4vh;
+    background: rgba(130, 79, 79, .85);
+    color: rgba(255, 255, 255, .95);
+    font-family: 'HelveticaNeue';
+    font-size: 1.5vh;
+    text-align: center;
+}
+
+.finance_mortgage_title {
+    font-weight: 700;
+    font-size: 1.7vh;
+    margin-bottom: .4vh;
+}

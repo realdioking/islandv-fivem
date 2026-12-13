@@ -14,6 +14,16 @@
                     </div>
                 </div>
             </div>
+            <!-- 13.12.2026 Kredite: laufende Hypothek gut sichtbar (Frist, Restschuld für den Besitzer) -->
+            <div v-if="houseData.mortgage" class="finance_mortgage">
+                <div class="finance_mortgage_title">HYPOTHEK – Verstaatlichung am {{ houseData.mortgage.until }} (noch {{ houseData.mortgage.left }})</div>
+                <div v-if="houseData.mortgage.remaining !== null">
+                    Restschuld $ {{ Number(houseData.mortgage.remaining).toLocaleString('de-DE') }} · Auslösen mit /kredit
+                    <span v-if="houseData.mortgage.canRedeem"> – dein Bankguthaben reicht, du kannst jetzt auslösen!</span>
+                    <span v-if="houseData.mortgage.autoRedeem"> · Automatisches Auslösen aktiv</span>
+                </div>
+                <div v-else>Auf diesem Haus liegt eine Hypothek – es kann derzeit nicht verkauft werden.</div>
+            </div>
 
             <!-- ANFANG HOUSE -->
             <div class="house_content" v-if="window == 'house'">
@@ -419,3 +429,5 @@
 
 <style scoped src="../../style/house.css"></style>
 <style scoped src="../../style/theme/gen/house.css"></style>
+<style scoped src="../../style/finance.css"></style>
+<style scoped src="../../style/theme/gen/finance.css"></style>

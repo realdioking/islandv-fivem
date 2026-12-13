@@ -1,6 +1,7 @@
 import { onEvent } from '../core/events';
-import { requestIpl } from '../core/ipls';
+import { removeIpl, requestIpl } from '../core/ipls';
 import { loadModel } from '../core/util';
+import { WORLD_IPL_FIXES, WORLD_IPL_SOURCE } from '../../shared/world-ipls';
 
 /**
  * WRL-03 clientseitig: Türzustände über das Türsystem (Bestand module/doors: doorControl), Welt-Peds (module/ped:
@@ -99,4 +100,16 @@ export function initPlaces(): void {
   requestIpl('ch_DLC_Arcade', 'places');
   for (const set of ARCADE_SETS) ActivateInteriorEntitySet(ARCADE_INTERIOR, set);
   RefreshInterior(ARCADE_INTERIOR);
+  applyWorldIplFixes();
+}
+
+/**
+ * 13.12.2026 (Betreibermeldung „Erdgeschoss des FIB HQ hat auch kein interior“): Interiors, die unter RageMP von der
+ * Umgebung geladen waren und unter FiveM fehlen (Beleg in shared/world-ipls.ts). Über core/ipls → in /mapdiag sichtbar.
+ */
+export function applyWorldIplFixes(): void {
+  for (const fix of WORLD_IPL_FIXES) {
+    for (const ipl of fix.remove) removeIpl(ipl, WORLD_IPL_SOURCE);
+    for (const ipl of fix.request) requestIpl(ipl, WORLD_IPL_SOURCE);
+  }
 }

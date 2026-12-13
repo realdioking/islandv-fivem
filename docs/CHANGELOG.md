@@ -3,6 +3,15 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 13.12.2026 – Wünsche Runde 2
+
+- **Voice:** Megafon reicht 63 m (war real nur 40 m). Funk-HUD zeigt Sprechernamen sofort, auch in offenen Kanälen (abschaltbar: `funk.hudNamesOpenChannels`).
+- **Menüs:** NativeUI mit Pfeiltasten, Enter und ESC/Backspace bedienbar.
+- **FIB HQ:** Erdgeschoss-Lobby ist wieder da.
+- **Fahrzeuge:** Aufschließen hupt einmal und alle Lichter leuchten auf, Abschließen hupt zweimal mit kurzem Aufleuchten (im Auto nur Lichter).
+- **Akte:** Kategorien scrollen, Knopf „Vergeben“ immer sichtbar (alle Behörden-Laptops).
+- **Hauskredit:** Bei Zahlungsausfall kommt das Haus 30 Tage in die Hypothek (bewohnbar, nicht verkaufbar), Erinnerungen 14/7/3/1 Tag vorher, beim Login und Payday, rote Anzeige an der Tür, Handy-Nachricht; `/kredit auslösen`, optional automatisch. Erst danach Verstaatlichung.
+
 ## 13.12.2026 – Neue Systeme und Wünsche
 
 - **Neu:** Kredite beim Autohaus und für Häuser (`/kredit`; bei 3 verpassten Raten Pfändung), Jagd mit Jagdschein (DMV) und Wildhändler, Erfolge in der Profil-App (`/erfolge`), Staatslotterie (Handy-App, `/lotto`, Ziehung Sonntag 20:00), Haftbefehle mit Kopfgeld (DOJ), Scheidung beim DOJ (`/scheidung`), Weazel News als Firma (Artikel-App und Werbeplätze).

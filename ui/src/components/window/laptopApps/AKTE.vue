@@ -1,7 +1,7 @@
 <template>
     <div class="fluid-container">
         <!----------------------------------------- Personensuche --------------------------------------->
-        <div id="info" v-show="isActiveTab('searchActive')">
+        <div id="info" class="akte_search_view" v-show="isActiveTab('searchActive')">
             <div class="akte_comp_db_tile_titlebar">Akten</div>
             <div class="akte_search">
                 <input class="akte_search_input" type="chat" name="lspdsearch"
@@ -133,8 +133,10 @@
         </div>
 
         <!----------------------------------------- Akte anlegen --------------------------------------->
-        <div id="info" v-show="isActiveTab('createcaseActive')">
-            <div class="akte_comp_db_tile_titlebar">Akte anlegen</div>
+        <!-- 13.12.2026: feste Höhe bis Oberkante Taskleiste; Kategorien- und Auswahlliste scrollen je für sich,
+             die Fußleiste mit „Vergeben“ bleibt immer sichtbar (Betreibermeldung: Liste nicht scrollbar, Knopf verdeckt) -->
+        <div id="info" class="akte_case_view" v-show="isActiveTab('createcaseActive')">
+            <div class="akte_comp_db_tile_titlebar">Akte anlegen<span v-if="detailPlayer.firstname">&nbsp;– {{ detailPlayer.firstname + " " + detailPlayer.lastname }}</span></div>
 
             <div class="akte_comp_content_max_case">
 
@@ -150,15 +152,21 @@
                             </div>
                         </div>
                         <div v-if="category.paragraph != null">
-                            <div v-if="crimeSubmenu" v-for="visibleMenuPoint in category.paragraph" v-bind:key="visibleMenuPoint.category">
+                            <div v-if="crimeSubmenu" v-for="visibleMenuPoint in category.paragraph" v-bind:key="'p' + visibleMenuPoint.paragraph">
                                 <div class="akte_case_sub" @click="selectCrime(visibleMenuPoint)">{{ visibleMenuPoint.text }}</div>
                             </div>
                         </div>
                     </div>
                     <div class="akte_case_right col-8" v-if="playerCrimes != null">
 
-                        <div class="akte_case_list" v-for="crime in playerCrimes" v-bind:key="crime.paragraph">
-                            <div class="akte_case_list_l col-11">§{{ crime.category}} Abs. {{crime.paragraph}} {{category.category[crime.category-1].text}} - {{crime.text}}</div>
+                        <div class="akte_case_cat">Ausgewählte Tatbestände ({{ playerCrimes.length }})</div>
+                        <div v-if="playerCrimes.length === 0" class="akte_case_empty">
+                            Links eine Kategorie und dann einen Tatbestand anklicken. Die gewählten Tatbestände erscheinen hier
+                            und werden unten mit „Vergeben“ in die Akte eingetragen.
+                        </div>
+                        <!-- Index als Schlüssel: derselbe Tatbestand darf mehrfach gewählt werden (wie im Bestand) -->
+                        <div class="akte_case_list" v-for="(crime, idx) in playerCrimes" v-bind:key="'pc' + idx">
+                            <div class="akte_case_list_l col-11">§{{ crime.category}} Abs. {{crime.paragraph}} {{ categoryText(crime.category) }} - {{crime.text}}</div>
                             <div class="akte_case_list_r col-1"><button type="submit" @click="deleteCrime(crime)"
                                     class="akte_emergency_btn_red akte_case_btn_spacer">-</button></div>
                         </div>
@@ -167,12 +175,13 @@
                 </div>
             </div>
             <div class="akte_case_footer">
-                <div class="col-5">Insgesamt</div>
+                <div class="col-4">Insgesamt</div>
                 <div class="col-2">{{ crimePlayerHe }} Hafteinheiten</div>
                 <div class="col-2">$ {{ $money(crimePlayerPay) }} </div>
-                <div class="col-1"><button type="submit" @click="givePlayerCrimes()"
+                <div class="col-2 akte_case_footer_btn"><button type="submit" @click="givePlayerCrimes()" :disabled="playerCrimes.length === 0"
+                        :title="playerCrimes.length === 0 ? 'Zuerst links einen Tatbestand auswählen' : 'Gewählte Tatbestände in die Akte eintragen'"
                         class="akte_emergency_btn_green akte_case_btn_spacer">Vergeben</button></div>
-                <div class="col-2"><button type="submit" @click="deleteAllCrime()"
+                <div class="col-2 akte_case_footer_btn"><button type="submit" @click="deleteAllCrime()" :disabled="playerCrimes.length === 0"
                         class="akte_emergency_btn_red akte_case_btn_spacer">Alle löschen</button></div>
             </div>
         </div>
@@ -359,7 +368,14 @@ export default {
             this.crimePlayerHe = 0;
             this.crimePlayerPay = 0;
         },
+        // Kategorietext per ID statt Listenindex (robust, falls Kategorie-IDs Lücken haben oder anders sortiert sind)
+        categoryText(id) {
+            const list = this.category && Array.isArray(this.category.category) ? this.category.category : [];
+            const entry = list.find(c => Number(c.category) === Number(id));
+            return entry ? entry.text : '';
+        },
         givePlayerCrimes() {
+            if (!this.playerCrimes.length) return;
             this.$emit('give-crimes', this.detailPlayer.id, JSON.stringify(this.playerCrimes));
             this.playerCrimes = [];
             this.crimePlayerHe = 0;
@@ -443,6 +459,15 @@ export default {
 }
 body.theme-new .akte_license_banned {
     color: var(--iv-danger-light);
+}
+/* Suche, Detail und „Akte anlegen“ im neuen Design: Kopfleiste 5vh, Reiter 3,8vh und Abschnittsleiste 3,6vh
+   (theme/laptop-apps.css) statt 4 + 3 + 3,5vh – sonst rutscht das untere Ende unter die Taskleiste */
+body.theme-new #laptop .akte_case_view,
+body.theme-new #laptop .akte_search_view {
+    height: calc(66vh - 5vh - 3.8vh - 4vh);
+}
+body.theme-new #laptop .akte_comp_content_max_detail {
+    height: calc(66vh - 5vh - 3.8vh - 3.6vh - 4vh);
 }
 /* Haftbefehl-Hinweis (13.12.2026) */
 .akte_warrant_banner {

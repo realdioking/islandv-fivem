@@ -1,5 +1,17 @@
 /* Zentrale CSS-Datei für die Akte-Komponente (Personensuche) */
 
+/* Personensuche (13.12.2026): wie „Akte anlegen“ feste Spaltenhöhe bis Oberkante Taskleiste, Trefferliste scrollt */
+.akte_search_view {
+    display: flex;
+    flex-direction: column;
+    height: calc(66vh - 4vh - 3vh - 4vh);
+}
+
+.akte_search_view > .akte_comp_db_tile_titlebar,
+.akte_search_view > .akte_search {
+    flex: none;
+}
+
 .akte_comp_content_max_search {
     flex: 1;
     min-height: 0;
@@ -15,11 +27,26 @@
     overflow-x: hidden;
 }
 
+/* Akte anlegen (13.12.2026): Spalte mit fester Höhe bis Oberkante lap_laptop_bottom_bar
+   (66vh Laptop − 4vh Kopfleiste − 3vh Reiter − 4vh Taskleiste). Titel und Fußleiste fest, Mitte füllt den Rest;
+   Kategorien (links) und Auswahl (rechts) scrollen getrennt – so bleibt „Vergeben“ immer sichtbar.
+   Neues Design (höhere Leisten) setzt die Höhe in AKTE.vue. */
+.akte_case_view {
+    display: flex;
+    flex-direction: column;
+    height: calc(66vh - 4vh - 3vh - 4vh);
+}
+
+.akte_case_view > .akte_comp_db_tile_titlebar,
+.akte_case_view > .akte_case_footer {
+    flex: none;
+}
+
 .akte_comp_content_max_case {
     flex: 1;
     min-height: 0;
-    overflow: scroll;
-    overflow-x: hidden;
+    overflow: hidden;
+    display: flex; /* Zeile füllt die volle Höhe (stretch), Spalten scrollen selbst */
 }
 
 .akte_comp_db_tile_titlebar {
@@ -276,15 +303,30 @@
     padding: 0;
     margin: 0;
     height: 100%;
+    flex-wrap: nowrap;
+    flex: 1;
+    min-width: 0;
 }
 
 .akte_case_left {
     background: rgba(0, 0, 0, 0.3);
     padding: 1vh 2vh;
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
 }
 
 .akte_case_right {
     background: rgba(0, 0, 0, 0.2);
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.akte_case_empty {
+    font-size: 1.2vh;
+    color: rgba(255, 255, 255, 0.55);
+    padding: 1.5vh 2vh;
 }
 
 .akte_case_cat_back:before {
@@ -316,6 +358,23 @@
     font-weight: bold;
     text-transform: uppercase;
     padding: 1vh 1vh 1vh 2vh;
+    cursor: pointer;
+}
+
+.akte_case_sub:hover,
+.akte_case_cat_back:hover {
+    background: rgba(255, 255, 255, 0.06);
+    cursor: pointer;
+}
+
+.akte_case_footer_btn {
+    display: flex;
+    justify-content: center;
+}
+
+.akte_case_footer button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 .akte_case_btn_spacer {

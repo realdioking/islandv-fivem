@@ -39,3 +39,7 @@ body.theme-new .finance_btn_ok {
   color: var(--iv-success-light);
   text-shadow: none;
 }
+body.theme-new .finance_mortgage {
+  border: .15vh solid rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.85);
+}

@@ -95,6 +95,9 @@ Object.assign(g, {
   FreezeEntityPosition: () => undefined,
   SetEntityInvincible: () => undefined,
   SetBlockingOfNonTemporaryEvents: () => undefined,
+  // 13.12.2026 Schließ-Rückmeldung (vehicles/lock-feedback.ts)
+  NetworkGetNetworkIdFromEntity: (e: number) => e + 5000,
+  GetEntityRoutingBucket: () => 0,
   source: 0,
 });
 
@@ -306,6 +309,23 @@ describe('L und O', () => {
     expect(v.locked).toBe(false);
     expect(to(2, 'vehicleGui_changeDoor').at(-1)!.args[0]).toBe(false);
   });
+  it('13.12.2026 Schließ-Rückmeldung: außen mit Hupe an alle in der Nähe, innen ohne Hupe, ohne Schlüssel keine', async () => {
+    const v = await spawn();
+    V.lockKey(a.player, a); // außen aufschließen
+    for (const src of [1, 2]) expect(to(src, 'veh_lockFeedback').map((e) => e.args)).toEqual([[v.entity + 5000, false, true]]);
+    const w = await spawn({ id: 8 });
+    coords.set(2, [500, 0, 30]);
+    seat(1, w.entity, -1);
+    emitted.length = 0;
+    V.lockKey(a.player, a); // innen als Fahrer aufschließen
+    expect(to(1, 'veh_lockFeedback').map((e) => e.args)).toEqual([[w.entity + 5000, false, false]]);
+    expect(to(2, 'veh_lockFeedback')).toEqual([]); // 490 m entfernt
+    emitted.length = 0;
+    seat(2, w.entity, -1);
+    inVeh.set(1, 0);
+    V.lockKey(b.player, b); // kein Schlüssel → Schloss bleibt, keine Rückmeldung
+    expect(emitted.some((e) => e.name === 'veh_lockFeedback')).toBe(false);
+  });
   it('Motor: ohne Sprit kein Start, Business-Schlüssel ohne Tankprüfung', async () => {
     const v = await spawn({ fuel: 0 });
     seat(1, v.entity, -1);
@@ -428,6 +448,7 @@ describe('Fahrzeug-X-Menü (SEC-42)', () => {
     coords.set(1, [12, 0, 30]);
     await call('menu_veh_openCar', 1, 7);
     expect(v.locked).toBe(false);
+    expect(to(1, 'veh_lockFeedback').map((e) => e.args)).toEqual([[v.entity + 5000, false, true]]); // 13.12.2026
     await call('menu_veh_information', 1, 7);
     expect(notes(1).at(-1)!.text).toBe('ID: 7 Name: Sultan');
     await call('menu_veh_openCar', 2, 7);

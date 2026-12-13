@@ -63,6 +63,7 @@ Object.assign(g, {
   SetVehicleDoorsLocked: (e: number, s: number) => locks.set(e, s),
   GetPedInVehicleSeat: (veh: number) => seats.get(veh) ?? 0,
   NetworkGetNetworkIdFromEntity: (e: number) => e,
+  GetEntityRoutingBucket: () => 0, // 13.12.2026 Schließ-Rückmeldung (vehicles/lock-feedback.ts)
 });
 vi.mock('../src/server/core/timers', () => ({ every: () => undefined, after: () => undefined }));
 

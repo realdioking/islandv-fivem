@@ -12,6 +12,7 @@ import { onCallVoice } from '../phone/calls';
 import { can, defineRights } from '../core/rights';
 import { Fraction, STATE_AND_MEDIC_FRACTIONS, STATE_FRACTIONS } from '../../shared/fractions';
 import { hooks } from '../core/hooks';
+import { defineSetting } from '../core/server-settings';
 
 const R = defineRights('Funk', {
   adminChannel: { label: 'Admin-Funkkanal betreten', minRank: 3 },
@@ -22,7 +23,7 @@ const R = defineRights('Funk', {
  * (Betreiberentscheidung). Quellen: RemoteEvent/Funk/FunkEvent.cs, Keypress/PressF4Event.cs, Bridge/YacaVoiceServer.cs,
  * module/teamspeak/index.js, module/window/funk/index.js.
  *
- * - Reichweite (Taste Y, SharedData voiceRange): Flüstern 3 m, Normal 9 m, Schreien 27 m, Megafon 54 m (Client, seit 12.12.2026; Bestand 2/8/22/40).
+ * - Reichweite (Taste Y, SharedData voiceRange): Flüstern 3 m, Normal 9 m, Schreien 27 m, Megafon 63 m (Client; 12.12.2026, Megafon 13.12.2026; Bestand 2/8/22/40).
  * - Tote und /spy-Admins sind stumm (Bestand: Client hörte sie nicht; jetzt serverseitig MumbleSetPlayerMuted bzw.
  *   Client-Lautstärke 0).
  * - Funk (Item 22, F4): Kanal betreten (Push-to-Talk oder Dauerbetrieb), Pfeil runter spricht, Piepton an den Kanal.
@@ -51,11 +52,27 @@ const HUD_LEADER_RANK = 10;
 export const isFractionChannel = (ch: number): boolean => ch >= 1000 && ch % 1000 <= 10;
 /**
  * Geschlossene Kanäle (nur mit Berechtigung betretbar): Fraktionskanäle, Staatskanäle 100–110 und 911, Spezialkanäle
- * 990–999, Admin-Kanal. Dort zeigt das Funk-HUD Namen (12.12.2026: vorher nur Fraktionskanäle – im gemeinsamen
- * Staatsfunk blieb das HUD leer). Öffentliche Kanäle bleiben anonym.
+ * 990–999, Admin-Kanal. Dort zeigt das Funk-HUD immer Namen (12.12.2026: vorher nur Fraktionskanäle – im gemeinsamen
+ * Staatsfunk blieb das HUD leer). Öffentliche Kanäle: siehe S_HUD_NAMES_OPEN.
  */
 export const isClosedChannel = (ch: number): boolean =>
   isFractionChannel(ch) || (ch >= 100 && ch <= 110) || ch === 911 || (ch >= 990 && ch <= 999) || ch === ADMIN_CHANNEL;
+
+/**
+ * Betreiberwunsch 13.12.2026 „Beim Funken wird der Name nicht im HUD angezeigt“: getestet wurde in Kanal 200 (log_funk),
+ * einem öffentlichen Kanal – dort lieferte der Server bewusst keine Namen (Festlegung 12.12.2026 „öffentliche Kanäle
+ * anonym“). Der Bestand hatte kein eigenes Funk-HUD (YaCA/TeamSpeak, kein Sprechername in IslandV-Client/-Frontend);
+ * angezeigt wird wie im Port-HUD „Vorname Nachname“. Standard jetzt: Namen in allen Kanälen, im Panel abschaltbar.
+ */
+const S_HUD_NAMES_OPEN = defineSetting({
+  key: 'funk.hudNamesOpenChannels',
+  label: 'Funk-HUD: Sprechernamen auch in öffentlichen Kanälen',
+  category: 'Funk',
+  hint: 'An: jeder Kanal zeigt „Vorname Nachname“ der Sprechenden. Aus: nur geschlossene Kanäle (Fraktion, Staat 100–110/911, 990–999, Admin)',
+  type: 'bool',
+  default: true,
+});
+export const hudShowsNames = (ch: number): boolean => ch !== -1 && (isClosedChannel(ch) || S_HUD_NAMES_OPEN.get());
 
 export interface HudSpeaker {
   id: number;
@@ -97,6 +114,7 @@ export function joinChannel(p: IvPlayer, c: Character, ch: number, ptt: boolean)
     p.setShared('funkKanal', ch);
     setMode(p, ptt);
     p.triggerEvent('funk_setdata', ch);
+    pushChannel(ch);
     return;
   }
   if (!channelAllowed(c, ch)) {
@@ -106,6 +124,7 @@ export function joinChannel(p: IvPlayer, c: Character, ch: number, ptt: boolean)
   p.setShared('funkKanal', ch);
   setMode(p, ptt);
   p.triggerEvent('funk_setdata', ch);
+  pushChannel(ch);
   notify(p, 'green', 'Funk', 'Du hast den Funk betreten!');
   void db()
     .execute('INSERT INTO `log_funk` (`characterID`, `funk`, `dateTime`) VALUES (?, ?, NOW())', [c.characterId, ch])
@@ -113,6 +132,7 @@ export function joinChannel(p: IvPlayer, c: Character, ch: number, ptt: boolean)
 }
 
 export function leaveChannel(p: IvPlayer): void {
+  const before = channelOf(p);
   p.setShared('funkKanal', -1);
   p.setShared('funkStayOnline', false);
   p.setShared('funkPushToTalk', false);
@@ -120,6 +140,8 @@ export function leaveChannel(p: IvPlayer): void {
   p.triggerEvent('funk_setdata', -1);
   notify(p, 'green', 'Funk', 'Du hast das Funkgerät ausgeschaltet!');
   p.triggerEvent('stats_setFunk', 0);
+  sendRadio(p, -1, []);
+  pushChannel(before);
 }
 
 const channelOf = (p: IvPlayer) => (p.serverShared('funkKanal') as number | undefined) ?? -1;
@@ -132,6 +154,7 @@ function radioAnim(p: IvPlayer, c: Character): void {
 export function activate(p: IvPlayer, c: Character): void {
   if (!c.inv.hasItem(ITEM_RADIO) || channelOf(p) === -1) return;
   p.setShared('funkPressPushToTalk', true);
+  pushChannel(channelOf(p));
   if ((p.serverShared('funkPushToTalk') as boolean | undefined) !== true) return;
   radioAnim(p, c);
   p.triggerEvent('funk_setdata', channelOf(p));
@@ -143,6 +166,7 @@ export function activate(p: IvPlayer, c: Character): void {
 export function deactivate(p: IvPlayer, c: Character): void {
   if (!c.inv.hasItem(ITEM_RADIO)) return;
   p.setShared('funkPressPushToTalk', false);
+  pushChannel(channelOf(p));
   if ((p.serverShared('funkPushToTalk') as boolean | undefined) !== true) return;
   p.triggerEvent('stats_setFunk', 3);
   if (GetVehiclePedIsIn(p.ped, false) === 0) stopAnimation(c);
@@ -153,6 +177,7 @@ export function togglePushToTalk(p: IvPlayer, c: Character): void {
   const ptt = (p.serverShared('funkPushToTalk') as boolean | undefined) === true;
   p.setShared('funkPushToTalk', !ptt);
   p.setShared('funkStayOnline', ptt);
+  pushChannel(channelOf(p));
   p.triggerEvent('sound_play', 'police-beep', 5, false);
   p.triggerEvent('stats_setFunk', ptt ? 1 : 3);
 }
@@ -193,15 +218,30 @@ export function syncVoice(): void {
   }
   for (const p of players.all()) {
     const ch = channelOf(p);
-    const members = ch === -1 ? [] : byChannel.get(ch) ?? [];
-    const sending = members.filter(talking);
-    // Phase 3 Funk-HUD: Namen nur in geschlossenen Kanälen (dort kennen sich alle); sonst nur IDs wie bisher
-    const speakers = isClosedChannel(ch) ? sending.slice(0, HUD_MAX_SPEAKERS).map(hudSpeaker).filter((s): s is HudSpeaker => s !== null) : [];
-    const data = JSON.stringify({ members: members.map((m) => m.id), talking: sending.map((m) => m.id), channel: ch, speakers });
-    if (lastRadio.get(p.id) === data) continue;
-    lastRadio.set(p.id, data);
-    p.triggerEvent('voice_radio', data);
+    sendRadio(p, ch, ch === -1 ? [] : byChannel.get(ch) ?? []);
   }
+}
+
+/** Zustand eines Kanals für ein Mitglied; nur bei Änderung senden (Netzlast: nur Start/Stopp/Wechsel) */
+function sendRadio(p: IvPlayer, ch: number, members: IvPlayer[]): void {
+  const sending = members.filter(talking);
+  // Phase 3 Funk-HUD: Namen in geschlossenen Kanälen immer, in öffentlichen laut Einstellung (13.12.2026)
+  const speakers = hudShowsNames(ch) ? sending.slice(0, HUD_MAX_SPEAKERS).map(hudSpeaker).filter((s): s is HudSpeaker => s !== null) : [];
+  const data = JSON.stringify({ members: members.map((m) => m.id), talking: sending.map((m) => m.id), channel: ch, speakers });
+  if (lastRadio.get(p.id) === data) return;
+  lastRadio.set(p.id, data);
+  p.triggerEvent('voice_radio', data);
+}
+
+/**
+ * Sofortmeldung an einen Kanal (13.12.2026): Senden beginnt/endet, jemand betritt/verlässt den Kanal. Vorher kam das
+ * erst mit dem Sekundentakt (syncVoice) – kurze Funksprüche unter 1 s erschienen nie im HUD, längere bis zu 1 s zu spät.
+ * Gesendet wird je Mitglied nur, wenn sich sein Stand geändert hat; Rechteprüfung/Stummschalten bleibt im Takt.
+ */
+export function pushChannel(ch: number): void {
+  if (ch === -1) return;
+  const members = players.all().filter((m) => channelOf(m) === ch);
+  for (const m of members) sendRadio(m, ch, members);
 }
 
 export function registerVoice(): void {

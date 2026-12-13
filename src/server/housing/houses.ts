@@ -208,17 +208,16 @@ async function saveOpen(h: House): Promise<void> {
   await db().execute('UPDATE `house` SET `open` = ? WHERE `id` = ?', [h.open ? 1 : 0, h.id]);
 }
 /**
- * 13.12.2026 Kredite (economy/loans.ts): gepfändete Häuser sind versiegelt; Angaben zur Finanzierung fürs Hausfenster.
+ * 13.12.2026 Kredite (economy/loans.ts): Angaben zur Finanzierung und zur laufenden Hypothek fürs Hausfenster.
+ * Ein Haus in der Hypothek bleibt nutzbar (nur Verkauf/Übertragung gesperrt, housing/broker.ts).
  * Per Setter angemeldet – ein Import von loans.ts wäre eine Ringabhängigkeit (loans → houses).
  */
-let loanHooks: { sealed: (houseId: number) => boolean; windowInfo: (c: Character) => unknown } = { sealed: () => false, windowInfo: () => null };
+let loanHooks: { mortgage: (houseId: number, viewer: Character) => unknown; windowInfo: (c: Character) => unknown } = { mortgage: () => null, windowInfo: () => null };
 export function setHouseLoanHooks(impl: typeof loanHooks): void {
   loanHooks = impl;
 }
-export const isHouseSealed = (h: House): boolean => loanHooks.sealed(h.id);
 
 async function toggleLock(p: IvPlayer, h: House, text: (open: boolean) => string): Promise<void> {
-  if (isHouseSealed(h)) return notify(p, 'red', 'Haus', 'Das Haus ist gepfändet und versiegelt – begleiche zuerst die Restschuld (/kredit).');
   h.open = !h.open;
   notify(p, 'yellow', 'Haus', text(h.open));
   await saveOpen(h);
@@ -270,9 +269,9 @@ export async function houseWindowData(c: Character, h: House): Promise<Record<st
     storageAmount: h.basementWeight,
     buildingLevel: h.buildingLevel,
     isBusiness: h.ownerBusinessId > 0,
-    // 13.12.2026 Kredite: Finanzierungsangebot (nur unverkaufte Häuser) und Versiegelung
+    // 13.12.2026 Kredite: Finanzierungsangebot (nur unverkaufte Häuser) und laufende Hypothek (roter Hinweis)
     finance: h.sold ? null : loanHooks.windowInfo(c),
-    sealed: isHouseSealed(h),
+    mortgage: loanHooks.mortgage(h.id, c),
   };
 }
 
@@ -333,8 +332,7 @@ function pressEExit(p: IvPlayer, c: Character): boolean {
   if (!c.inInterior || c.inHouseId <= -1 || !nearInterior(p)) return false;
   const h = houses.get(c.inHouseId);
   if (!h) return false;
-  // 13.12.2026: aus einem versiegelten (gepfändeten) Haus kommt man immer heraus
-  if (!h.open && !isHouseSealed(h)) {
+  if (!h.open) {
     notify(p, 'red', 'Tür', 'Die Tür ist abgeschlossen!');
     return true;
   }

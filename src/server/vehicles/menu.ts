@@ -8,6 +8,7 @@ import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import { canLockOutside, canStartEngine, canUseInside } from './access';
 import { vehicleByEntity, vehicleById, type IvVehicle } from './vehicle';
+import { lockFeedback } from './lock-feedback';
 
 /**
  * VEH-01 Fahrzeug-X-Menü: RemoteEvent/Menu/MenuVehicleEvent.cs (außen) und MenuInVehicleEvent.cs (innen),
@@ -64,6 +65,7 @@ function toggleLock(p: IvPlayer, v: IvVehicle, header: string): void {
   // Bestand: vehicleHandler.door wird umgestellt, aber nicht gespeichert
   v.setLocked(!v.locked, false);
   if (v.locked) setTrunk(v, false);
+  lockFeedback(v.entity, v.locked, p); // 13.12.2026: Hupe (nur von außen) + Lichtsignal
   notify(p, 'yellow', header, `Das Fahrzeug wurde ${v.locked ? 'Abgeschlossen' : 'Aufgeschlossen'}!`);
   if (GetVehiclePedIsIn(p.ped, false) === v.entity) p.triggerEvent('vehicleGui_changeDoor', v.locked);
 }

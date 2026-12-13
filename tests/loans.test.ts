@@ -38,8 +38,11 @@ let inTx = false;
 let nextLoanId = 900;
 /** affectedRows für Anweisungen, die diesen Text enthalten (Standard 1) */
 const affected = new Map<string, number>();
+/** Antwortzeilen für Abfragen, die diesen Text enthalten */
+const queryRows = new Map<string, Row[]>();
 const fakeDb = {
-  async query<T extends Row = Row>(): Promise<T[]> {
+  async query<T extends Row = Row>(sql: string): Promise<T[]> {
+    for (const [k, v] of queryRows) if (sql.includes(k)) return v as T[];
     return [];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
@@ -72,6 +75,9 @@ const to = (src: number, name: string) => emitted.filter((e) => e.target === src
 const notes = (src: number) => to(src, 'notification_send').map((e) => (JSON.parse(String(e.args[0])) as { text: string }).text);
 const lastWindow = (src: number) => to(src, 'window_show').at(-1);
 const sqls = (part: string) => executed.filter((e) => e.sql.includes(part));
+/** feste Uhr der Kreditlogik in den Tests */
+const NOW = new Date(2026, 11, 13, 12, 0).getTime();
+const DAY = 86_400_000;
 const titles = () => anna.atmHistory.map((x) => `${x.title}:${x.amount}`);
 
 function loan(over: Partial<import('../src/server/economy/loans').Loan> = {}): import('../src/server/economy/loans').Loan {
@@ -91,13 +97,18 @@ function loan(over: Partial<import('../src/server/economy/loans').Loan> = {}): i
     status: 'active',
     seized: false,
     forfeitAt: null,
+    autoRedeem: false,
+    reminderLevel: 0,
     ...over,
   };
 }
 
 beforeAll(async () => {
   (await import('../src/server/core/db')).setDb(fakeDb as unknown as import('../src/server/core/db').Database);
-  (await import('../src/server/inventory/catalog')).setItemCatalog([{ itemID: 96, name: 'Vertrag', type_id: 6, weight: 0.1, usable: true }]);
+  (await import('../src/server/inventory/catalog')).setItemCatalog([
+    { itemID: 96, name: 'Vertrag', type_id: 6, weight: 0.1, usable: true },
+    { itemID: 4, name: 'Handy', type_id: 6, weight: 0.1, usable: true },
+  ]);
   L = await import('../src/server/economy/loans');
   H = await import('../src/server/housing/houses');
   PAY = await import('../src/server/economy/payment');
@@ -128,7 +139,9 @@ beforeEach(() => {
   emitted.length = 0;
   executed.length = 0;
   affected.clear();
+  queryRows.clear();
   inVeh.clear();
+  L.setLoanClock(() => new Date(NOW));
   L.clearLoans();
   PAY.clearPayments();
   V.clearVehicles();
@@ -325,26 +338,176 @@ describe('Payday-Rate, Mahnung, Pfändung, Tilgung', () => {
   });
 });
 
-describe('Haus: Versiegelung und Rückfall an den Staat', () => {
-  it('gepfändet: Tür lässt sich nicht aufschließen; nach Ablauf der Frist an den Staat, Überschuss an den Eigentümer', async () => {
+describe('Haus: Hypothek statt Versiegelung', () => {
+  const houseLoan = (over: Partial<import('../src/server/economy/loans').Loan> = {}) =>
+    loan({ id: 7, kind: 'house', assetId: 5, label: 'Haus 5', installment: 4000, remaining: 20_000, ...over });
+  const ownHouse = () => {
     const h = H.houseById(5)!;
     Object.assign(h, { sold: true, ownerCharacterId: 100, income: 300 });
     anna.ownHouse = 5;
-    L.rememberLoan(loan({ kind: 'house', assetId: 5, label: 'Haus 5', remaining: 20_000, status: 'defaulted', forfeitAt: new Date(Date.now() + 60_000) }));
+    return h;
+  };
+  const mortgage = (daysLeft: number, over: Partial<import('../src/server/economy/loans').Loan> = {}) =>
+    houseLoan({ status: 'defaulted', forfeitAt: new Date(NOW + daysLeft * DAY), ...over });
+  const phoneTexts = () => to(1, 'smartphone_insertNewText').map((e) => String(e.args[1]));
+
+  it('3 ausgefallene Raten → Hypothek 30 Tage (Frist in der DB); Haus bleibt nutzbar, Verkauf gesperrt; Handy-Nachricht', async () => {
+    const h = ownHouse();
+    anna.inv.addItem(4, 1); // Handy
+    L.rememberLoan(houseLoan({ missedInRow: 2 }));
+    await L.chargeLoanInstallments(anna);
+    const l = L.openLoanOf(100, 'house')!;
+    expect(l.status).toBe('defaulted');
+    expect(l.forfeitAt!.getTime()).toBe(NOW + 30 * DAY);
+    expect(sqls("SET `status` = 'defaulted'")[0]!.params).toEqual([new Date(NOW + 30 * DAY), 0, 7]);
+    expect(sqls('INSERT INTO `loan_log`').at(-1)!.params[2]).toBe('mortgage');
+    expect(notes(1).at(-1)).toContain('in die Hypothek gefallen');
+    expect(notes(1).at(-1)).toContain('noch 30 Tage');
+    expect(phoneTexts().at(-1)).toContain('Hypothek');
+    // Nutzung erlaubt: Tür lässt sich bedienen
     await H.changeLock(anna.player, anna, 5);
-    expect(h.open).toBe(true);
-    expect(notes(1).at(-1)).toContain('versiegelt');
+    expect(h.open).toBe(false);
+    expect(L.hasOpenLoan('house', 5)).toBe(true);
+    expect(L.mortgageWindowInfo(5, anna)).toMatchObject({ left: '30 Tage', remaining: 20_000, canRedeem: false, autoRedeem: false });
+    expect(L.mortgageWindowInfo(5, max)).toMatchObject({ remaining: null }); // Fremde sehen keinen Betrag
+    anna.inv.items.clear();
+  });
+
+  it('jeder Payday: Abrechnungszeile und Meldung; ohne Zustimmung keine Abbuchung, aber Hinweis „jetzt auslösen“', async () => {
+    ownHouse();
+    L.rememberLoan(mortgage(10));
+    anna.moneyBank = 50_000;
+    await L.chargeLoanInstallments(anna);
+    expect(anna.moneyBank).toBe(50_000);
+    expect(titles()).toEqual(['Hypothek Haus 5: Restschuld 20000$, noch 10 Tage – /kredit:0']);
+    expect(notes(1).at(-1)).toContain('du kannst jetzt auslösen');
+    expect(notes(1).at(-1)).toContain('Auslösen: /kredit');
+  });
+
+  it('Erinnerungen 14/7/3/1 Tage und 3 Stunden vorher – jede genau einmal, Stand in der DB', async () => {
+    ownHouse();
+    L.rememberLoan(mortgage(20));
     await L.loanMaintenance();
-    expect(h.sold).toBe(true); // Frist noch nicht abgelaufen
-    await L.loanMaintenance(new Date(Date.now() + 120_000));
+    expect(sqls('`reminder_level`')).toEqual([]);
+    L.setLoanClock(() => new Date(NOW + 6 * DAY)); // noch 14 Tage
+    await L.loanMaintenance();
+    await L.loanMaintenance();
+    expect(sqls('SET `reminder_level`').map((e) => e.params)).toEqual([[1, 7]]);
+    expect(notes(1).filter((t) => t.startsWith('ERINNERUNG'))).toHaveLength(1);
+    L.setLoanClock(() => new Date(NOW + 18 * DAY)); // noch 2 Tage: 7 und 3 erreicht → eine Erinnerung
+    await L.loanMaintenance();
+    expect(sqls('SET `reminder_level`').map((e) => e.params)).toEqual([[1, 7], [3, 7]]);
+    L.setLoanClock(() => new Date(NOW + 20 * DAY - 2 * 3_600_000)); // letzte 2 Stunden
+    await L.loanMaintenance();
+    expect(sqls('SET `reminder_level`').at(-1)!.params).toEqual([5, 7]);
+    expect(notes(1).at(-1)).toContain('noch 2 Stunden');
+  });
+
+  it('Login: Status immer, verpasste Erinnerung nachgeholt; Verstaatlichung im Offline wird gemeldet', async () => {
+    ownHouse();
+    L.rememberLoan(mortgage(2, { reminderLevel: 1 }));
+    queryRows.set('`owner_notified` = 0', [{ id: 3, label: 'Haus 9', status: 'forfeited', forfeit_payout: 1234 }]);
+    await L.loginNotices(anna);
+    const t = notes(1);
+    expect(t.some((x) => x.startsWith('Hypothek auf Haus 5') && x.includes('noch 2 Tage'))).toBe(true);
+    expect(t.some((x) => x.startsWith('ERINNERUNG'))).toBe(true);
+    expect(sqls('SET `reminder_level`')[0]!.params).toEqual([3, 7]);
+    expect(t.at(-1)).toBe('Während du weg warst, ist die Hypothek auf Haus 9 abgelaufen – das Haus wurde verstaatlicht. Dir wurden 1234$ gutgeschrieben.');
+    expect(sqls('SET `owner_notified` = 1')[0]!.params).toEqual([3]);
+  });
+
+  it('Auslösen per /kredit: Restschuld vollständig → Hypothek aufgehoben; Teilzahlung erlaubt', async () => {
+    ownHouse();
+    L.rememberLoan(mortgage(10));
+    anna.moneyBank = 25_000;
+    await L.repayLoan(anna, 'house', 5000);
+    expect(L.openLoanOf(100, 'house')!.remaining).toBe(15_000);
+    expect(L.isSeized('house', 5)).toBe(true);
+    await commandHandler('/kredit')!({ p: anna.player, c: anna, message: '/kredit auslösen', words: ['/kredit', 'auslösen'], check: [] });
+    expect(anna.moneyBank).toBe(5000);
+    expect(L.hasOpenLoan('house', 5)).toBe(false);
+    expect(titles().at(-1)).toBe('Hypothek ausgelöst: Haus 5:-15000');
+    expect(notes(1).at(-1)).toContain('Hypothek auf Haus 5 ist ausgelöst');
+    expect(H.houseById(5)!.ownerCharacterId).toBe(100);
+  });
+
+  it('Opt-in: /kredit automatisch an speichert die Zustimmung und löst aus, sobald das Guthaben reicht', async () => {
+    ownHouse();
+    L.rememberLoan(mortgage(10));
+    anna.moneyBank = 1000;
+    await commandHandler('/kredit')!({ p: anna.player, c: anna, message: '/kredit automatisch an', words: ['/kredit', 'automatisch', 'an'], check: [] });
+    expect(sqls('SET `auto_redeem`')[0]!.params).toEqual([1, 7]);
+    expect(L.hasOpenLoan('house', 5)).toBe(true); // Guthaben reicht noch nicht
+    anna.moneyBank = 21_000;
+    await L.loanMaintenance();
+    expect(L.hasOpenLoan('house', 5)).toBe(false);
+    expect(anna.moneyBank).toBe(1000);
+    expect(sqls('INSERT INTO `loan_log`').at(-1)!.params[5]).toBe('Hypothek ausgelöst automatisch (Opt-in)');
+  });
+
+  it('Verstaatlichung frühestens nach Fristende: Auszahlung 50 % − Restschuld + Miete, Protokoll, Admin-Log, Handy', async () => {
+    const h = ownHouse();
+    anna.inv.addItem(4, 1);
+    L.rememberLoan(mortgage(1));
+    await L.loanMaintenance(new Date(NOW + DAY - 1000));
+    expect(h.sold).toBe(true);
+    await L.loanMaintenance(new Date(NOW + DAY));
     expect(h.sold).toBe(false);
     expect(h.ownerCharacterId).toBe(0);
     expect(anna.ownHouse).toBe(0);
     // 50 % von 100.000 = 50.000 − 20.000 Restschuld + 300 Mieteinnahmen
     expect(anna.moneyBank).toBe(30_300);
-    expect(sqls("SET `status` = 'forfeited'")).toHaveLength(1);
+    expect(sqls("SET `status` = 'forfeited'")[0]!.params).toEqual([30_300, 1, 7]);
     expect(sqls('`moneyBank` = `moneyBank` +')[0]!.params).toEqual([30_300, 100]);
+    expect(sqls('INSERT INTO `log_admin`')[0]!.params.slice(0, 2)).toEqual([-1, 'Hypothek verstaatlicht']);
+    expect(phoneTexts().at(-1)).toContain('verstaatlicht');
     expect(L.hasOpenLoan('house', 5)).toBe(false);
+    anna.inv.items.clear();
+  });
+
+  it('Besitzer offline mit Opt-in: bei Fristende aus dem DB-Kontostand ausgelöst, sonst verstaatlicht und beim Login gemeldet', async () => {
+    const h = ownHouse();
+    L.rememberLoan(mortgage(0, { characterId: 555, autoRedeem: true }));
+    h.ownerCharacterId = 555;
+    await L.loanMaintenance();
+    expect(sqls('`moneyBank` = `moneyBank` - ? WHERE `id` = ? AND `moneyBank` >= ?')[0]!.params).toEqual([20_000, 555, 20_000]);
+    expect(sqls("`status` = 'paid'")).toHaveLength(1);
+    expect(h.sold).toBe(true);
+    // Guthaben reicht nicht → Verstaatlichung, Meldung beim nächsten Login (owner_notified = 0)
+    executed.length = 0;
+    affected.set('AND `moneyBank` >= ?', 0);
+    L.rememberLoan(mortgage(0, { characterId: 555, autoRedeem: true }));
+    await L.loanMaintenance();
+    expect(h.sold).toBe(false);
+    expect(sqls("SET `status` = 'forfeited'")[0]!.params).toEqual([30_300, 0, 7]);
+  });
+
+  it('Admin: /hypotheken zeigt, /hypothekverlaengern verlängert mit Recht, Grund und Admin-Log', async () => {
+    const { setAdminLevel } = await import('../src/server/core/permissions');
+    ownHouse();
+    L.rememberLoan(mortgage(3, { reminderLevel: 3 }));
+    const cmd = (msg: string) => commandHandler(msg.split(' ')[0]!)!({ p: max.player, c: max, message: msg, words: msg.split(' '), check: [] });
+    setAdminLevel(max.player, 0);
+    await cmd('/hypothekverlaengern 7 10 Supportfall');
+    expect(L.openLoanOf(100, 'house')!.forfeitAt!.getTime()).toBe(NOW + 3 * DAY);
+    setAdminLevel(max.player, 4);
+    await cmd('/hypotheken');
+    const menu = JSON.parse(String(lastWindow(3)!.args[1])) as { windowTitle: string; options: { title: string; description: string }[] };
+    expect(menu.windowTitle).toBe('Hypotheken');
+    expect(menu.options[1]!.title).toBe('#7 Haus 5 – noch 3 Tage');
+    await cmd('/hypothekverlaengern 7 10');
+    expect(notes(3).at(-1)).toBe('Bitte einen Grund angeben.');
+    await cmd('/hypothekverlaengern 7 31 zu lang');
+    expect(notes(3).at(-1)).toBe('Verlängerung: 1–30 Tage.');
+    await cmd('/hypothekverlaengern 7 10 Spieler war im Urlaub');
+    const l = L.openLoanOf(100, 'house')!;
+    expect(l.forfeitAt!.getTime()).toBe(NOW + 13 * DAY);
+    expect(l.reminderLevel).toBe(1); // 13 Tage: nur der 14-Tage-Punkt gilt als gesendet → 7/3/1 folgen erneut
+    expect(sqls('`extended_days` = `extended_days` + ?')[0]!.params).toEqual([new Date(NOW + 13 * DAY), 1, 10, 7]);
+    expect(sqls('INSERT INTO `loan_log`').at(-1)!.params.slice(2, 3)).toEqual(['extend']);
+    expect(sqls('INSERT INTO `log_admin`').at(-1)!.params[1]).toBe('Hypothek verlängert');
+    expect(notes(1).at(-1)).toContain('um 10 Tage verlängert');
+    setAdminLevel(max.player, 0);
   });
 });
 

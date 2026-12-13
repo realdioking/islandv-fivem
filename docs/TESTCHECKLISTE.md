@@ -35,7 +35,7 @@ Reihenfolge für den ersten strukturierten Ingame-Test (Betreiber 12.12.2026). B
 - [ ] Kisten/Business-Ware mit vollem Inventar aufnehmen → Bestand zurückgebucht
 
 ### 0.4 Voice
-- [ ] Reichweiten 3/9/27/54 m mit B auf Abstand prüfen (HUD-Anzeige passt)
+- [ ] Reichweiten 3/9/27/63 m mit B auf Abstand prüfen (HUD-Anzeige passt)
 - [ ] Funk: Frequenz beitreten, senden, verlassen; Funk-Anzeige verschwindet nach Ablegen des Funkgeräts
 - [ ] Anruf A→B, Auflegen; Tod während Anruf → Anruf beendet
 - [ ] Tot/gefesselt: Sprechen gedämpft bzw. nach Regel; nach Wiederbelebung wieder normal
@@ -102,7 +102,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Admin öffnet Tablet ohne Tablet-Item: keine Tablet-Animation; mit Item wie bisher
 - [ ] HUD oben rechts (Design Neu): Geld, Funk, Sprachreichweite, Datum/Uhrzeit, Essen/Trinken/Training mit Balken; Design Alt unverändert
 - [ ] HUD liegt hinter offenen Fenstern (z. B. Animationen)
-- [ ] Sprachreichweite wechseln (Flüstern/Normal/Schreien/Megafon): Kreis am Boden um den Charakter zeigt ca. 3 s die Reichweite (3/9/27/54 m), folgt beim Laufen, blendet weich aus; nach dem Einloggen kein Kreis
+- [ ] Sprachreichweite wechseln (Flüstern/Normal/Schreien/Megafon): Kreis am Boden um den Charakter zeigt ca. 3 s die Reichweite (3/9/27/63 m), folgt beim Laufen, blendet weich aus; nach dem Einloggen kein Kreis
 - [ ] Benachrichtigungen: Erfolg grün, Fehler rot, Info gelb; Ankündigungen im neuen Design; Staats-Rundmeldung blau
 - [ ] `/announce Test` rot, `/announce Test blue` blau (Text ohne „blue“)
 
@@ -410,12 +410,24 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Dienstnummer als R10 setzen/entfernen (auch offline), doppelte Nummer abgelehnt, unter R10 keine Box
 - [ ] F2/F3: Handy rechts, Tablet links in der Hand, für andere sichtbar; weg bei Schließen, Tod, Fesseln, Einsteigen, Ragdoll, Disconnect
 - [ ] Kredit: Auto/Haus finanzieren, Rate im Payday, 3 Mahnungen → Pfändung, Tilgung, Verkaufssperre
+- [ ] Hypothek (Schnellmodus): Haus mit 3 Mahnungen → Hypothek-Meldung + Handy, roter Hinweis an der Haustür, Erinnerungen, `/kredit` auslösen bzw. `/kredit automatisch an`, ohne Auslösen nach 20 min verstaatlicht (Auszahlung, Meldung beim nächsten Login), `/hypothekverlaengern`
 - [ ] Jagd: Jagdschein (DMV), Gewehr kaufen, Tiere im Gebiet, Ausnehmen mit Messer, Wilderei-Notruf, Wildhändler; Fisch-/Rohstoffhändler führen wieder Items
 - [ ] Erfolge: Profil → Erfolge, Freischaltmeldung, /erfolge
 - [ ] Weazel News: `weazel.businessId` setzen, Artikel schreiben/veröffentlichen, Werbung buchen, Moderation im Support
 - [ ] Lifeinvader: Kategorie, Melden, Moderation, Anzeige nach Neustart noch da; Geldfluss-Reiter
 - [ ] Lotterie, Scheidung, Haftbefehl (Ausstellen, Vollstrecken über Zelle), Taxameter, Nagelband, Boombox-Ton (Sender eintragen)
 - [ ] Bau: /creategarage wirkt sofort, /buildlist, /buildmove, /buildremove mit Abhängigkeitssperre; /tuerlog als Leitung
+
+## 17. Wünsche Runde 2 (13.12.2026)
+
+- [ ] Megafon: B hört A bei ca. 60 m, bei ca. 70 m nicht
+- [ ] Funk Kanal 200, kurzer PTT: Name erscheint sofort im HUD
+- [ ] NativeUI ohne Mauszeiger: Pfeile (auch halten), Enter, ESC/Backspace; Funk und GTA-Handy reagieren nicht
+- [ ] FIB-Lobby (ca. 105/-745/45): Erdgeschoss sichtbar, Jumppoints 2 und 12; `/mapdiag` zeigt FIBlobby aktiv
+- [ ] L außen: Auf = 1× Hupe + alle Lichter, Zu = 2× Hupe + kurzes Licht; innen nur Lichter; zweiter Spieler sieht/hört es
+- [ ] Akte anlegen (FIB/SAPD/DOJ/Army, Alt und Neu): Kategorien scrollen, „Vergeben“ sichtbar und wirksam
+- [ ] Hypothek (Schnellmodus 20 min): Beginn nach 3 verpassten Raten, Erinnerungen, Login-Meldung, Auslösen, Opt-in, Verstaatlichung offline, `/hypotheken`, `/hypothekverlaengern`
+- [ ] Flugzeugträger (Jumppoint 99) und Mount-Zonah-Untergeschoss (Jumppoint 18) prüfen
 
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

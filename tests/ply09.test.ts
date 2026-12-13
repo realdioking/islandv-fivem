@@ -115,8 +115,10 @@ describe('Kanalrechte (SEC-79)', () => {
 });
 
 describe('Funk', () => {
-  it('Funk-HUD: höchstens 5 Sprecher, Leitungssymbol ab Rang 10, freie Kanäle ohne Namen', async () => {
+  it('Funk-HUD: höchstens 5 Sprecher, Leitungssymbol ab Rang 10, freie Kanäle ohne Namen (Einstellung aus)', async () => {
     expect(Vo.HUD_MAX_SPEAKERS).toBe(5);
+    const st = await import('../src/server/core/server-settings');
+    await st.setSetting(fakeDb, 'funk.hudNamesOpenChannels', false, 1);
     a.fracRank = 10;
     await fire('funk_setFunkKanal', 1, 4242, false);
     await fire('funk_setFunkKanal', 2, 4242, false);
@@ -132,6 +134,36 @@ describe('Funk', () => {
     expect(own.speakers[0]!.leader).toBe(true);
     await fire('funk_setFunkOffline', 1);
     a.fracRank = 0;
+    Vo.syncVoice();
+    st.resetSettingValues();
+  });
+  it('Funk-HUD (13.12.2026): Name auch im öffentlichen Kanal (Standard), sofort bei Start/Stopp ohne Sekundentakt', async () => {
+    expect(Vo.hudShowsNames(200)).toBe(true);
+    expect(Vo.hudShowsNames(-1)).toBe(false);
+    await fire('funk_setFunkKanal', 1, 200, true);
+    await fire('funk_setFunkKanal', 2, 200, true);
+    const last = (src: number) => JSON.parse(String(to(src, 'voice_radio').at(-1)!.args[0])) as { members: number[]; talking: number[]; speakers: { id: number; name: string }[] };
+    // Betreten meldet die Mitglieder sofort
+    expect(last(1).members.sort()).toEqual([1, 2]);
+    expect(last(1).speakers).toEqual([]);
+    const before = to(2, 'voice_radio').length;
+    await fire('funk_activateFunk', 1); // PTT gedrückt – kein syncVoice()
+    expect(to(2, 'voice_radio').length).toBe(before + 1);
+    expect(last(2).talking).toEqual([1]);
+    expect(last(2).speakers.map((x) => [x.id, x.name])).toEqual([[1, `${a.firstname} ${a.lastname}`]]);
+    expect(last(1).speakers.map((x) => x.id)).toEqual([1]);
+    // erneutes Drücken / Sekundentakt ohne Änderung: kein weiteres Paket
+    await fire('funk_activateFunk', 1);
+    Vo.syncVoice();
+    expect(to(2, 'voice_radio').length).toBe(before + 1);
+    await fire('funk_deactivateFunk', 1); // losgelassen
+    expect(last(2).speakers).toEqual([]);
+    expect(last(2).talking).toEqual([]);
+    // Verlassen: Verlassender bekommt leeren Stand, der Kanal sofort die neue Mitgliederliste
+    await fire('funk_setFunkOffline', 1);
+    expect(last(1).members).toEqual([]);
+    expect(last(2).members).toEqual([2]);
+    await fire('funk_setFunkOffline', 2);
     Vo.syncVoice();
   });
   it('betreten mit Log, PTT senden mit Piepton, Wechsel Dauerbetrieb, ausschalten', async () => {

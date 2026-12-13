@@ -72,6 +72,7 @@
                 this.native = JSON.parse(JSON.stringify(data))
             },
             up: function () {
+                if (!this.hasOptions()) return
                 if (this.selected == 0){
                     this.selected = this.native.options.length - 1
                     this.selectedID = this.native.options[this.selected].id
@@ -80,8 +81,10 @@
                     this.selected--
                     this.selectedID = this.native.options[this.selected].id
                 }
+                this.scrollToSelected()
             },
             down: function () {
+                if (!this.hasOptions()) return
                 if (this.selected == this.native.options.length - 1){
                     this.selected = 0
                     this.selectedID = this.native.options[this.selected].id
@@ -90,6 +93,17 @@
                     this.selected++
                     this.selectedID = this.native.options[this.selected].id
                 }
+                this.scrollToSelected()
+            },
+            hasOptions: function () {
+                return !!(this.native && Array.isArray(this.native.options) && this.native.options.length > 0)
+            },
+            /** Port-Ergänzung 13.12.2026: lange Listen scrollen mit der Auswahl mit (Tastatur und Client-Steuerung) */
+            scrollToSelected: function () {
+                this.$nextTick(() => {
+                    const el = this.$el && this.$el.querySelector && this.$el.querySelector(".native_selected")
+                    if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" })
+                })
             },
             clickCommand: function (name) {
                 if (typeof mp !== 'undefined' && mp.trigger) mp.trigger('nativeUI_debug_click', 'click', name || '');
@@ -100,6 +114,7 @@
                 }
             },
             sendCommand: function () {
+                if (!this.hasOptions()) return
                 var fn = this.native.options[this.selected].function;
                 if (typeof mp !== 'undefined' && mp.trigger) mp.trigger('nativeUI_debug_click', 'enter', fn || '');
                 if (fn != "nativeUI_close") {
@@ -128,23 +143,40 @@
                     case 8:
                         this.close()
                         break
-                    case 38:
-                        this.up()
-                        break
-                    case 40:
-                        this.down()
-                        break
+                }
+            },
+            /**
+             * Port-Ergänzung 13.12.2026: Pfeiltasten bei NUI-Fokus (Fenster mit Mauszeiger) auf keydown statt keyup, damit
+             * Halten wiederholt. Ohne Mauszeiger kommt die Tastatur im Spiel an – dann steuert der Client (modules/nativeui.ts).
+             */
+            onKeyDown: function (event) {
+                if (event.keyCode == 38) {
+                    event.preventDefault()
+                    this.up()
+                } else if (event.keyCode == 40) {
+                    event.preventDefault()
+                    this.down()
                 }
             }
         },
         mounted: function () {
             window.addEventListener("keyup", this.onKeyPress)
+            window.addEventListener("keydown", this.onKeyDown)
         },
         destroyed: function () {
             window.removeEventListener("keyup", this.onKeyPress)
+            window.removeEventListener("keydown", this.onKeyDown)
         }
     })
 </script>
 
 <style scoped src="../../style/nativeUI.css"></style>
 <style scoped src="../../style/theme/gen/nativeUI.css"></style>
+<style scoped>
+    /* Port-Ergänzung 13.12.2026: lange Menüs (z. B. /buildlist, Türprotokoll) bleiben auf dem Bildschirm und scrollen */
+    .native_content {
+        max-height: 70vh;
+        overflow-y: auto;
+        overflow-x: hidden;
+    }
+</style>

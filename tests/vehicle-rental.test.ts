@@ -28,6 +28,8 @@ Object.assign(g, {
     return e;
   },
   SetEntityRoutingBucket: () => undefined,
+  GetEntityRoutingBucket: () => 0, // 13.12.2026 Schließ-Rückmeldung (vehicles/lock-feedback.ts)
+  NetworkGetNetworkIdFromEntity: (e: number) => e + 5000,
   SetVehicleNumberPlateText: () => undefined,
   SetVehicleColours: () => undefined,
   SetVehicleDoorsLocked: (e: number, l: number) => locks.set(e, l),

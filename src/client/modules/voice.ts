@@ -2,10 +2,11 @@ import { callLocal, callRemote, onEvent } from '../core/events';
 import { bindKey } from '../core/keys';
 import { callComponent } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
+import { nativeMenuOpen } from './nativeui';
 
 /**
  * PLY-09 Client: Sprachchat über FiveM-Mumble (Ersatz für module/teamspeak/index.js und YaCA).
- * - Nähe: Reichweite nach eigenem voiceRange (Flüstern 3, Normal 9, Schreien 27, Megafon 54 m; Bestand syncVoice: 2/8/22/40).
+ * - Nähe: Reichweite nach eigenem voiceRange (Flüstern 3, Normal 9, Schreien 27, Megafon 63 m; Bestand syncVoice: 2/8/22/40).
  *   Gesendet wird per Sprachziel an alle Spieler innerhalb der eigenen Reichweite (Mumble positioniert den Ton 3D).
  * - Funk: Während man sendet (Dauerbetrieb oder Push-to-Talk gedrückt), gehen die Kanalmitglieder mit ins Ziel;
  *   Sendende im eigenen Kanal werden unabhängig von der Entfernung in voller Lautstärke gehört (voice_radio vom Server).
@@ -14,8 +15,16 @@ import { localPlayer as player } from '../core/player-state';
  * Nicht übernommen: TeamSpeak-Radiosender (radio_setRadioName/Musikbots) und der feste Raum „IV111L111S111“
  * (laut Bestand „NUR BIS 2021“) – beides hing am TeamSpeak-Server.
  */
-// Betreiberwunsch 12.12.2026 (Bestand: 2 / 8 / 22 / 40 m)
-export const RANGE: Record<string, number> = { Flüstern: 3, Normal: 9, Schreien: 27, Megafon: 54 };
+// Betreiberwunsch 12.12.2026 (Bestand: 2 / 8 / 22 / 40 m); Megafon 63 m seit Betreiberwunsch 13.12.2026 (vorher 54 m)
+export const RANGE: Record<string, number> = { Flüstern: 3, Normal: 9, Schreien: 27, Megafon: 63 };
+/**
+ * Hördistanz beim Zuhörer (MumbleSetAudioOutputDistance) = größte Sprechreichweite (13.12.2026). Vorher fest 40 m:
+ * Mumble spielt Stimmen jenseits dieser Distanz nicht mehr ab – das Megafon (damals 54 m) war deshalb nur bis 40 m
+ * hörbar. Wie weit jemand gehört wird, bestimmt weiterhin der Sprecher: Sprachziel = nur Spieler innerhalb seiner
+ * Reichweite (tick) und server.cfg „voice_useSendingRangeOnly true“ (nur innerhalb der Sendereichweite hörbar).
+ * Flüstern/Normal/Schreien reichen dadurch nicht weiter als bisher.
+ */
+export const OUTPUT_DISTANCE = Math.max(...Object.values(RANGE));
 const TARGET = 1;
 
 let radio: { members: number[]; talking: number[] } = { members: [], talking: [] };
@@ -100,7 +109,7 @@ function tick(): void {
   const range = rangeOf(state.voiceRange as string | undefined);
   onRangeChanged(range, GetGameTimer());
   MumbleSetAudioInputDistance(range);
-  MumbleSetAudioOutputDistance(40);
+  MumbleSetAudioOutputDistance(OUTPUT_DISTANCE);
 
   MumbleClearVoiceTargetPlayers(TARGET);
   const targets = new Set<number>();
@@ -177,6 +186,8 @@ function initFunkWindow(): void {
   onEvent('funk_setdata', (data: unknown) => callComponent('Funk', 'setData', [Number(data), player.hasPushToTalk]));
   let lastFunkChannel = 0;
   bindKey('funk_left', 'Funk: Dauer → PTT → aus', 'LEFT', () => {
+    // 13.12.2026: Pfeiltasten gehören dem offenen NativeUI-Menü (modules/nativeui.ts) – Funk nicht nebenbei umschalten
+    if (nativeMenuOpen()) return;
     const k = kanal();
     if (k === -1) return;
     if (LocalPlayer.state.funkStayOnline) {
@@ -189,6 +200,7 @@ function initFunkWindow(): void {
     }
   });
   bindKey('funk_right', 'Funk: aus → PTT → Dauer', 'RIGHT', () => {
+    if (nativeMenuOpen()) return;
     if (kanal() === -1) {
       if (lastFunkChannel > 0) {
         callLocal('funk_setFunkKanal', lastFunkChannel, true);
