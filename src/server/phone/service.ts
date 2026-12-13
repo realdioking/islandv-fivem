@@ -144,10 +144,11 @@ const unavailable = (p: IvPlayer) => notify(p, 'red', 'Service', 'Der Service is
 const anyOnline = (f: (m: Character) => boolean) => [...characters.values()].some(f);
 
 /** new LspdCallHandler(Var.lastLspdCall++, name, text, phone, x, y, z) – z. B. „Ladenbesitzer“ beim Ladenraub (FRA-03) */
-export function addLspdCall(name: string, text: string, phone: string, at: { x: number; y: number; z: number }): void {
+export function addLspdCall(name: string, text: string, phone: string, at: { x: number; y: number; z: number }): number {
   const id = lastId.lspd++;
   calls.lspd.set(id, { id, name, text, phone, x: at.x, y: at.y, z: at.z, time: new Date(), acceptedByCharacterID: null, acceptedByFirstName: null, acceptedByLastName: null });
   serviceCallsChanged('lspd');
+  return id; // 13.12.2026: Notruf-ID (Fahrzeugdiebstahl erkennt so einen noch offenen Notruf zum selben Fahrzeug)
 }
 
 /** smartphone_sendHelpRequest: 1 LSPD, 2 LSMD, 3 DMV, 5 GOV, 6 ARMY */

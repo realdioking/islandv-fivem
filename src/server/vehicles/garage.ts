@@ -478,8 +478,10 @@ export function tow(p: IvPlayer, c: Character, v: IvVehicle): void {
  * Abschleppen in die Verwahrstelle (Kern von menu_veh_tow, 12.12.2026 herausgelöst). Läuft unter der Fahrzeugsperre
  * des Aufrufers; false = inzwischen eingeparkt/abgeschleppt (nichts geändert).
  */
-async function impoundLocked(v: IvVehicle): Promise<boolean> {
+async function impoundLocked(v: IvVehicle, stolen = false): Promise<boolean> {
   if (!stillSpawned(v)) return false; // 12.12.2026: unter der Sperre erneut prüfen
+  // 13.12.2026: gestohlen? (verlassen nach dem Diebstahl oder vom Abschleppdienst während des Diebstahls abgeschleppt)
+  const wasStolen = stolen || stolenCheck(v);
   await Promise.all([v.saveSync(), v.savePosition(false), v.saveStats()]);
   if (!stillSpawned(v)) return false; // 12.12.2026: nach dem await erneut prüfen (parallel eingeparkt o. Ä.)
   despawnAndForget(v);
@@ -489,16 +491,18 @@ async function impoundLocked(v: IvVehicle): Promise<boolean> {
     await db().execute('UPDATE `character_vehicles` SET `sender` = 0 WHERE `id` = ?', [v.id]);
   }
   await db().execute('UPDATE `character_vehicles` SET `inGarage` = 1, `towed` = 1 WHERE `id` = ?', [v.id]);
+  if (wasStolen && v.ownerCharacterId !== 0) stolenImpound.set(v.id, v.ownerCharacterId);
   return true;
 }
 
 /**
  * 12.12.2026 (Fahrzeugdiebstahl): verlassenes gestohlenes Spielerfahrzeug ohne Abschleppdienst in die Verwahrstelle –
  * der Eigentümer holt es dort wie jedes abgeschleppte Fahrzeug ab. true = abgeschleppt.
+ * 13.12.2026: `stolen` = Diebstahl (Gebühr entfällt für den Eigentümer, siehe stolenImpound).
  */
-export async function impoundVehicle(v: IvVehicle): Promise<boolean> {
+export async function impoundVehicle(v: IvVehicle, stolen = false): Promise<boolean> {
   try {
-    return (await withVehicleLock(null, v.id, 'Garage', () => impoundLocked(v))) === true;
+    return (await withVehicleLock(null, v.id, 'Garage', () => impoundLocked(v, stolen))) === true;
   } catch (e) {
     log.error(`Verwahrstelle ${v.id}`, e);
     return false;
@@ -506,6 +510,22 @@ export async function impoundVehicle(v: IvVehicle): Promise<boolean> {
 }
 
 /* ---------- Verwahrstelle ---------- */
+/**
+ * 13.12.2026 (Betreiberwunsch): Fahrzeuge, die wegen/nach einem Diebstahl in die Verwahrstelle kamen – der Eigentümer
+ * holt sie ohne die übliche Gebühr ab. Fahrzeug-ID → Eigentümer zum Zeitpunkt der Verwahrung. Nur im Speicher, weil
+ * `character_vehicles` dafür keine Spalte hat (keine DB-Schemaänderung): nach einem Serverneustart gilt wieder die
+ * normale Gebühr. Die Markierung endet mit der Abholung.
+ */
+const stolenImpound = new Map<number, number>();
+/** Diebstahlszustand – vehicles/theft.ts meldet sich an (kein Import von dort, sonst Ringabhängigkeit theft ↔ garage) */
+let stolenCheck: (v: IvVehicle) => boolean = () => false;
+export function setStolenCheck(fn: (v: IvVehicle) => boolean): void {
+  stolenCheck = fn;
+}
+/** Holt dieser Charakter dieses Fahrzeug gebührenfrei ab? (Eigentümer eines gestohlen verwahrten Fahrzeugs) */
+export const towFeeWaived = (c: Character, vehId: number): boolean => stolenImpound.get(vehId) === c.characterId;
+const towFeeFor = (c: Character, vehId: number): number => (towFeeWaived(c, vehId) ? 0 : TOW_PRICE);
+
 export async function towedList(c: Character): Promise<GarageVehicle[]> {
   const q = db();
   const out: GarageVehicle[] = [];
@@ -533,7 +553,8 @@ async function freeTowedLocked(p: IvPlayer, c: Character, vehId: number): Promis
   const impound = nearImpound(p);
   if (!impound) return;
   if (!(await towedList(c)).some((x) => x.id === vehId)) return;
-  if (c.moneyHand - TOW_PRICE < 0) {
+  const fee = towFeeFor(c, vehId); // 13.12.2026: Eigentümer eines gestohlen verwahrten Fahrzeugs zahlt nichts
+  if (c.moneyHand - fee < 0) {
     notify(p, 'red', 'Verwahrstelle', 'Du hast nicht genug Geld dabei!');
     p.triggerEvent('window_close', 'NativeUI');
     return;
@@ -545,11 +566,11 @@ async function freeTowedLocked(p: IvPlayer, c: Character, vehId: number): Promis
     return;
   }
   // Audit 12.12.2026: Geld vor dem await abziehen (zwei Abholungen gleichzeitig ließen das Bargeld negativ werden)
-  if (c.moneyHand - TOW_PRICE < 0) return;
-  c.handTransaction('Auto aus der Verwahrstelle geholt!', -TOW_PRICE);
+  if (c.moneyHand - fee < 0) return;
+  if (fee > 0) c.handTransaction('Auto aus der Verwahrstelle geholt!', -fee);
   const res = await db().execute('UPDATE `character_vehicles` SET `inGarage` = 0, `towed` = 0, `x` = ?, `y` = ?, `z` = ?, `r` = ? WHERE `id` = ? AND `towed` = 1', [spot.x, spot.y, spot.z, spot.r, vehId]);
   if (res.affectedRows !== 1) {
-    c.handTransaction('Verwahrstelle: Erstattung', TOW_PRICE);
+    if (fee > 0) c.handTransaction('Verwahrstelle: Erstattung', fee);
     return;
   }
   // Audit 12.12.2026: Spawn-Fehler absichern – Fahrzeug zurück in die Verwahrstelle, Geld erstatten
@@ -558,13 +579,15 @@ async function freeTowedLocked(p: IvPlayer, c: Character, vehId: number): Promis
     await db()
       .execute('UPDATE `character_vehicles` SET `inGarage` = 1, `towed` = 1 WHERE `id` = ?', [vehId])
       .catch((e) => log.error(`Verwahrstelle ${vehId}: Zurücksetzen`, e));
-    c.handTransaction('Verwahrstelle: Erstattung', TOW_PRICE);
+    if (fee > 0) c.handTransaction('Verwahrstelle: Erstattung', fee);
     notify(p, 'red', 'Verwahrstelle', 'Das Auto konnte nicht abgeholt werden!');
     p.triggerEvent('window_close', 'NativeUI');
     return;
   }
-  await fractionBankTransaction(TOW_FRACTION, TOW_FRACTION_SHARE).catch((e) => log.error('Verwahrstelle: Fraktionsanteil', e));
-  notify(p, 'green', 'Verwahrstelle', 'Du hast dein Auto abgeholt!');
+  stolenImpound.delete(vehId); // 13.12.2026: abgeholt – Markierung endet
+  // 13.12.2026: Anteil der Abschleppfirma nur aus einer gezahlten Gebühr (gebührenfrei kein Geld aus dem Nichts)
+  if (fee > 0) await fractionBankTransaction(TOW_FRACTION, TOW_FRACTION_SHARE).catch((e) => log.error('Verwahrstelle: Fraktionsanteil', e));
+  notify(p, 'green', 'Verwahrstelle', fee > 0 ? 'Du hast dein Auto abgeholt!' : 'Du hast dein gestohlenes Auto kostenlos abgeholt!');
   p.triggerEvent('player_freeze', false);
   p.triggerEvent('window_close', 'NativeUI');
 }
@@ -664,7 +687,13 @@ export function registerGarages(): void {
       expectCallback(p, 'nativeUI_freeTowedVehicle', 10 * 60_000);
       const options = [
         { id: 0, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' },
-        ...(await towedList(c)).map((v) => ({ id: v.id, title: `${v.displayName} ${v.plate}`, description: 'Freikaufen für $5.000', function: 'nativeUI_freeTowedVehicle' })),
+        ...(await towedList(c)).map((v) => ({
+          id: v.id,
+          title: `${v.displayName} ${v.plate}`,
+          // 13.12.2026: gestohlen verwahrt → für den Eigentümer kostenlos
+          description: towFeeWaived(c, v.id) ? 'Gestohlenes Fahrzeug – kostenlos abholen' : 'Freikaufen für $5.000',
+          function: 'nativeUI_freeTowedVehicle',
+        })),
       ];
       p.triggerEvent('nativeUI_sendData', JSON.stringify({ windowTitle: 'Verwahrstelle', options }));
     }),
@@ -677,4 +706,6 @@ export function registerGarages(): void {
 export function clearOpenGarages(): void {
   openGarage.clear();
   vehicleBusy.clear();
+  stolenImpound.clear();
+  stolenCheck = () => false;
 }

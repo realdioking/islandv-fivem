@@ -53,7 +53,7 @@ Object.assign(g, {
 });
 
 const notes: { text: string }[] = [];
-const calls: { name: string; text: string }[] = [];
+const calls: { name: string; text: string; x: number; y: number }[] = [];
 const uses: { ms: number; done: () => void; onCancel?: () => void }[] = [];
 let police = 5;
 const impounded: number[] = [];
@@ -97,13 +97,25 @@ vi.mock('../src/server/inventory/use/common', () => ({
 }));
 vi.mock('../src/server/inventory/use/registry', () => ({ interceptItemUse: () => undefined }));
 vi.mock('../src/server/keypress/press-e', () => ({ onPressE: (_n: string, fn: (p: unknown, c: unknown) => unknown) => pressE.push(fn) }));
-vi.mock('../src/server/phone/service', () => ({ addLspdCall: (name: string, text: string) => calls.push({ name, text }) }));
+const openServiceCalls = new Map<number, { name: string }>();
+vi.mock('../src/server/phone/service', () => ({
+  addLspdCall: (name: string, text: string, _phone: string, at: { x: number; y: number }) => {
+    calls.push({ name, text, x: at.x, y: at.y });
+    const id = calls.length;
+    openServiceCalls.set(id, { name });
+    return id;
+  },
+  serviceCalls: () => openServiceCalls,
+}));
 vi.mock('../src/server/world/doors', () => ({ lockpickHasDoorOrCuffTarget: () => doorTarget }));
+const impoundedStolen: boolean[] = [];
 vi.mock('../src/server/vehicles/garage', () => ({
-  impoundVehicle: async (v: FakeVeh) => {
+  impoundVehicle: async (v: FakeVeh, stolen = false) => {
     impounded.push(v.id);
+    impoundedStolen.push(stolen);
     return true;
   },
+  setStolenCheck: () => undefined,
   stillSpawned: (v: FakeVeh) => ivVehicles.get(v.entity) === v,
 }));
 vi.mock('../src/server/vehicles/rental', () => ({ isRentalEntity: (e: number) => rentalEntities.has(e) }));
@@ -126,6 +138,7 @@ interface FakeVeh {
   locked: boolean;
   engine: boolean;
   alarm: boolean;
+  price: number;
   displayName: string;
   plate: string;
   exists(): boolean;
@@ -155,6 +168,7 @@ interface FakePlayer {
   events: string[];
   distanceTo(o: { x: number; y: number; z: number }): number;
   triggerEvent(name: string, ...a: unknown[]): void;
+  args: unknown[][];
 }
 
 const T = await import('../src/server/vehicles/theft');
@@ -165,11 +179,13 @@ function makeChar(id: number, fractionId = 0): FakeChar {
     pos: { x: 0, y: 0, z: 0 },
     dimension: 0,
     events: [],
+    args: [],
     distanceTo(o) {
       return Math.hypot(o.x - this.pos.x, o.y - this.pos.y, o.z - this.pos.z);
     },
-    triggerEvent(name) {
+    triggerEvent(name, ...a) {
       this.events.push(name);
+      this.args.push([name, ...a]);
     },
   };
   const c: FakeChar = {
@@ -213,6 +229,7 @@ function playerCar(ent: number, id: number, owner: number, at: number[], extra: 
     locked: true,
     engine: false,
     alarm: false,
+    price: 0,
     displayName: 'Bravado Buffalo',
     plate: 'ABC123',
     exists: () => coords.has(ent),
@@ -242,6 +259,8 @@ beforeEach(() => {
   calls.length = 0;
   uses.length = 0;
   impounded.length = 0;
+  impoundedStolen.length = 0;
+  openServiceCalls.clear();
   deleted.length = 0;
   expected.length = 0;
   police = 5;
@@ -346,7 +365,7 @@ describe('Aufbrechen und Kurzschließen', () => {
     police = 2;
     T.startBreakIn(c.player as never, c as never, never);
     expect(uses[0]!.ms).toBe(60_000);
-    expect(calls).toEqual([{ name: 'Fahrzeugalarm', text: 'Fahrzeugaufbruch: Bravado Buffalo, Kennzeichen ABC123' }]);
+    expect(calls).toEqual([{ name: 'Bravado Buffalo (ABC123)', text: 'Fahrzeugaufbruch – Alarm ausgelöst', x: 1, y: 0 }]);
     expect(cop.player.events).toContain('veh_startAlarm');
     uses[0]!.done();
     expect(v.locked).toBe(false);
@@ -453,7 +472,8 @@ describe('Verlassene Spielerfahrzeuge', () => {
     expect(impounded).toEqual([]);
     await T.theftTick(t0 + 60_000 + 10 * 60_000);
     expect(impounded).toEqual([77]);
-    expect(notes.at(-1)!.text).toContain('Verwahrstelle');
+    expect(impoundedStolen).toEqual([true]); // 13.12.2026: als gestohlen verwahrt (Gebühr entfällt)
+    expect(notes.at(-1)!.text).toContain('kostenlos');
   });
   it('Eigentümer sitzt wieder drin → zurückgeholt, kein Abschleppen', async () => {
     steal();
@@ -524,5 +544,99 @@ describe('12.12.2026: Aufräumen', () => {
     expect(T.nearestVehicle(c.player as never)).toBe(0);
     c.player.dimension = 7;
     expect(T.nearestVehicle(c.player as never)).toBe(501);
+  });
+});
+
+describe('13.12.2026: Betreiberwünsche', () => {
+  it('Aufbrechdauer nach Fahrzeugpreis: Unter-/Obergrenze, linear dazwischen, unbekannt = Untergrenze', () => {
+    expect(T.breakSeconds('player', 0)).toBe(60);
+    expect(T.breakSeconds('player', 10_000)).toBe(60);
+    expect(T.breakSeconds('player', 20_000)).toBe(60);
+    expect(T.breakSeconds('player', 260_000)).toBe(120);
+    expect(T.breakSeconds('player', 500_000)).toBe(180);
+    expect(T.breakSeconds('player', 5_000_000)).toBe(180);
+    expect(T.breakSeconds('npc', Number.NaN)).toBe(20);
+    expect(T.breakSeconds('npc', 725_000)).toBe(60);
+  });
+  it('Spielerfahrzeug: teures Fahrzeug braucht länger; NPC nach Katalogpreis (vorgeladen)', async () => {
+    const c = makeChar(1);
+    playerCar(510, 77, 9, [1, 0, 0], { price: 500_000 });
+    T.startBreakIn(c.player as never, c as never, never);
+    expect(uses[0]!.ms).toBe(180_000);
+    const d = makeChar(2);
+    d.player.pos = { x: 100, y: 0, z: 0 };
+    npcCar(520, [101, 0, 0], 'zentorno');
+    T.startBreakIn(d.player as never, d as never, never); // Katalog noch nicht geladen → Untergrenze, Laden angestoßen
+    expect(uses[1]!.ms).toBe(20_000);
+    await new Promise((r) => setTimeout(r, 0));
+    uses[1]!.onCancel!();
+    T.startBreakIn(d.player as never, d as never, never);
+    expect(uses[2]!.ms).toBe(60_000);
+  });
+  it('Schnellmodus: immer Untergrenze', async () => {
+    const tuning = await import('../src/server/core/tuning');
+    tuning.setQuickTest(true);
+    try {
+      expect(T.breakSeconds('player', 500_000)).toBe(60);
+    } finally {
+      tuning.setQuickTest(null);
+    }
+  });
+  it('Beginn des Aufbrechens: Eigentümer + Schlüsselinhaber mit Wegpunkt, ein Notruf „Modell (Kennzeichen)“ an der Startposition', () => {
+    const thief = makeChar(1);
+    const owner = makeChar(9);
+    owner.player.pos = { x: 900, y: 0, z: 0 };
+    const keyHolder = makeChar(10);
+    keyHolder.player.pos = { x: -900, y: 0, z: 0 };
+    const stranger = makeChar(11);
+    stranger.player.pos = { x: 900, y: 900, z: 0 };
+    const cop = makeChar(5, 2);
+    cop.duty = true;
+    cop.player.pos = { x: 2000, y: 0, z: 0 };
+    const v = playerCar(510, 77, 9, [3, 4, 0]);
+    v.keys.add(10);
+    thief.player.pos = { x: 3, y: 5, z: 0 };
+    T.startBreakIn(thief.player as never, thief as never, never);
+    expect(owner.player.args).toContainEqual(['player_setwaypoint', 3, 4]);
+    expect(keyHolder.player.args).toContainEqual(['player_setwaypoint', 3, 4]);
+    expect(stranger.player.events).not.toContain('player_setwaypoint');
+    expect(thief.player.events).not.toContain('player_setwaypoint');
+    expect(notes.some((n) => n.text.startsWith('Dein Fahrzeug Bravado Buffalo (ABC123) wird aufgebrochen'))).toBe(true);
+    expect(calls).toEqual([{ name: 'Bravado Buffalo (ABC123)', text: 'Fahrzeugaufbruch – Alarm ausgelöst', x: 3, y: 4 }]);
+    // Exekutive: genau eine Leitstellen-Meldung (keine zweite „Fahrzeugalarm“-Meldung)
+    expect(notes.filter((n) => n.text.includes('Neuer Notruf'))).toHaveLength(1);
+    expect(cop.player.events).not.toContain('player_setwaypoint');
+  });
+  it('kein zweiter Notruf, solange der erste offen ist; nach Abschluss wieder', () => {
+    const c = makeChar(1);
+    playerCar(510, 77, 9, [1, 0, 0]);
+    const t0 = Date.now();
+    T.startBreakIn(c.player as never, c as never, always);
+    uses[0]!.done(); // Fehlschlag
+    c.itemUse = false;
+    c.lockpicks = 3;
+    vi.spyOn(Date, 'now').mockReturnValue(t0 + 60_000); // Alarmsperre (30 s) abgelaufen
+    try {
+      T.startBreakIn(c.player as never, c as never, always);
+      expect(calls).toHaveLength(1); // Notruf 1 noch offen
+      uses[1]!.done();
+      c.itemUse = false;
+      openServiceCalls.clear(); // Notruf in der Leitstelle abgeschlossen
+      (Date.now as unknown as { mockReturnValue: (n: number) => void }).mockReturnValue(t0 + 120_000);
+      T.startBreakIn(c.player as never, c as never, never);
+      expect(calls).toHaveLength(2);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+  it('Diebstahlszustand für die Verwahrstelle: erst ab geöffnetem Schloss', () => {
+    const c = makeChar(1);
+    const v = playerCar(510, 77, 9, [1, 0, 0]);
+    T.startBreakIn(c.player as never, c as never, never);
+    expect(T.isStolenVehicle(v as never)).toBe(false);
+    uses[0]!.done();
+    expect(T.isStolenVehicle(v as never)).toBe(true);
+    T.theftRecoveredBy(makeChar(9) as never, v as never);
+    expect(T.isStolenVehicle(v as never)).toBe(false);
   });
 });

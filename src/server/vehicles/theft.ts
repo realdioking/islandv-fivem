@@ -14,12 +14,12 @@ import { onlineOnDuty } from '../fraction/core';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { interceptItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
-import { addLspdCall } from '../phone/service';
+import { addLspdCall, serviceCalls } from '../phone/service';
 import { lockpickHasDoorOrCuffTarget } from '../world/doors';
 import { Fraction, isGang } from '../../shared/fractions';
 import { roundMoney } from '../../shared/math';
 import { canUseInside } from './access';
-import { impoundVehicle, stillSpawned } from './garage';
+import { impoundVehicle, setStolenCheck, stillSpawned } from './garage';
 import { isRentalEntity } from './rental';
 import { specialVehicleOf } from './special';
 import { vehicleByEntity, vehicleById, type IvVehicle } from './vehicle';
@@ -41,6 +41,11 @@ import { vehicleByEntity, vehicleById, type IvVehicle } from './vehicle';
  * der Hehler kauft sie nicht. Steht ein kurzgeschlossenes Spielerfahrzeug verlassen herum, kommt es über die
  * vorhandene Abschlepplogik in die Verwahrstelle (garage.ts impoundVehicle) und ist dort für den Eigentümer abholbar.
  * Fraktions-/Staatsfahrzeuge (fractionId ≠ 0) und NPC-Einsatzfahrzeuge sind nicht stehlbar.
+ *
+ * 13.12.2026 (Betreiberwünsche): Aufbrechdauer steigt mit dem Fahrzeugpreis (breakSeconds, Unter-/Obergrenze als
+ * Einstellungen); ab Beginn des Aufbrechens Meldung + Wegpunkt an Eigentümer und Schlüsselinhaber sowie ein Notruf
+ * „Modell (Kennzeichen)“ in der LSPD-Leitstelle (raiseAlarm); gestohlen verwahrte Fahrzeuge holt der Eigentümer
+ * gebührenfrei ab (garage.ts stolenImpound, nur im Speicher).
  *
  * Sicherheit: Der Client liefert nur „Item benutzt“ bzw. „verkaufen“ – Ziel, Entfernung, Item, Dauer, Polizei, Preis,
  * Cooldown und Limit ermittelt und prüft ausschließlich der Server (beim Start und erneut beim Abschluss).
@@ -67,9 +72,14 @@ export const FENCE = { x: -469.6, y: -1718.6, z: 18.69, heading: 270, ped: 's_m_
 const int = (key: string, label: string, def: number, min: number, max: number, hint?: string) =>
   defineSetting({ key: `theft.${key}`, label, category: CATEGORY, type: 'int', default: def, min, max, ...(hint ? { hint } : {}) });
 export const S = {
-  npcBreakSec: int('npcBreakSeconds', 'NPC-Fahrzeug aufbrechen: Dauer (Sekunden)', 20, 3, 600),
+  // 13.12.2026: Aufbrechdauer nach Fahrzeugpreis – bisherige Dauer = Untergrenze (günstige/unbekannte Fahrzeuge)
+  npcBreakSec: int('npcBreakSeconds', 'NPC-Fahrzeug aufbrechen: Dauer günstige Fahrzeuge / Untergrenze (Sekunden)', 20, 3, 600),
+  npcBreakMaxSec: int('npcBreakMaxSeconds', 'NPC-Fahrzeug aufbrechen: Dauer teure Fahrzeuge / Obergrenze (Sekunden)', 60, 3, 1200),
   npcHotwireSec: int('npcHotwireSeconds', 'NPC-Fahrzeug kurzschließen: Dauer (Sekunden)', 25, 3, 600),
-  playerBreakSec: int('playerBreakSeconds', 'Spielerfahrzeug aufbrechen: Dauer (Sekunden)', 60, 3, 1200),
+  playerBreakSec: int('playerBreakSeconds', 'Spielerfahrzeug aufbrechen: Dauer günstige Fahrzeuge / Untergrenze (Sekunden)', 60, 3, 1200),
+  playerBreakMaxSec: int('playerBreakMaxSeconds', 'Spielerfahrzeug aufbrechen: Dauer teure Fahrzeuge / Obergrenze (Sekunden)', 180, 3, 3600),
+  breakPriceLow: int('breakPriceLow', 'Aufbrechen: bis zu diesem Fahrzeugpreis gilt die Untergrenze ($)', 20_000, 0, 100_000_000),
+  breakPriceHigh: int('breakPriceHigh', 'Aufbrechen: ab diesem Fahrzeugpreis gilt die Obergrenze ($)', 500_000, 1, 100_000_000, 'Dazwischen steigt die Dauer linear mit dem Preis.'),
   playerHotwireSec: int('playerHotwireSeconds', 'Spielerfahrzeug kurzschließen: Dauer (Sekunden)', 60, 3, 1200),
   failPercent: int('failPercent', 'Chance auf Abbruch je Versuch (%)', 25, 0, 100),
   lossOnFailPercent: int('lossOnFailPercent', 'Dietrich geht bei Abbruch kaputt (%)', 50, 0, 100),
@@ -120,6 +130,33 @@ async function loadCatalog(): Promise<Map<number, { price: number; name: string 
     return m;
   })().finally(() => (catalogLoading = null));
   return catalogLoading;
+}
+
+/**
+ * 13.12.2026: Katalogpreis eines NPC-Modells ohne Warten (Katalog wird beim Start vorgeladen). Noch nicht geladen
+ * oder nicht im Katalog → 0 (= Untergrenze der Aufbrechdauer); der Ladevorgang wird dann angestoßen.
+ */
+function catalogPriceNow(model: number): number {
+  if (!catalog) {
+    void loadCatalog().catch((e) => log.error('Fahrzeugkatalog laden', e));
+    return 0;
+  }
+  return catalog.get(model >>> 0)?.price ?? 0;
+}
+
+/**
+ * 13.12.2026 (Betreiberwunsch): Aufbrechdauer nach Fahrzeugpreis – bis „breakPriceLow“ die Untergrenze, ab
+ * „breakPriceHigh“ die Obergrenze, dazwischen linear; unbekannter Preis = Untergrenze. Schnellmodus (Testserver):
+ * immer die Untergrenze, damit Tests nicht durch teure Fahrzeuge ausgebremst werden.
+ */
+export function breakSeconds(kind: 'npc' | 'player', price: number): number {
+  const min = (kind === 'player' ? S.playerBreakSec : S.npcBreakSec).get();
+  const max = Math.max(min, (kind === 'player' ? S.playerBreakMaxSec : S.npcBreakMaxSec).get());
+  if (quickTest() || !Number.isFinite(price) || price <= 0) return min;
+  const low = S.breakPriceLow.get();
+  const high = Math.max(low + 1, S.breakPriceHigh.get());
+  const f = Math.min(1, Math.max(0, (price - low) / (high - low)));
+  return Math.round(min + (max - min) * f);
 }
 
 /** NPC-Einsatz-/Staatsmodelle: nie stehlbar */
@@ -217,6 +254,31 @@ export const policeOnDuty = () => onlineOnDuty(Fraction.SAPD) + onlineOnDuty(Fra
 export const requiredPolice = () => (quickTest() ? 0 : S.minPolice.get());
 
 /* ---------- Alarm + Leitstelle ---------- */
+/** Titel des Notrufs (Betreiberwunsch 13.12.2026): Modellname + Kennzeichen */
+export const theftCallTitle = (v: IvVehicle) => `${v.displayName} (${v.plate})`;
+/** 13.12.2026: Fahrzeug-ID → ID des Diebstahl-Notrufs in der LSPD-Leitstelle (solange offen kein zweiter) */
+const openCalls = new Map<number, { id: number; title: string }>();
+// Titel mit vergleichen: Notruf-IDs beginnen nach clearServiceCalls wieder bei 0
+const isOpen = (x: { id: number; title: string }) => serviceCalls('lspd').get(x.id)?.name === x.title;
+function callStillOpen(v: IvVehicle): boolean {
+  const x = openCalls.get(v.id);
+  if (!x) return false;
+  if (isOpen(x)) return true;
+  openCalls.delete(v.id);
+  return false;
+}
+const isDispatch = (o: Character) => ((o.fractionId === Fraction.SAPD || o.fractionId === Fraction.FIB || o.fractionId === Fraction.DOJ) && o.duty) || o.specialduty;
+
+/**
+ * Beginn des Aufbrechens/Kurzschließens eines Spielerfahrzeugs. 13.12.2026 (Betreiberwunsch) zusammengeführt:
+ * - Alarm (Hupe/Licht) für Spieler in der Nähe wie bisher,
+ * - Eigentümer und alle Schlüsselinhaber (online): Meldung + Wegpunkt zur Fahrzeugposition beim Start
+ *   (bisher nur der Eigentümer und nur mit Alarmanlage; die Alarmanlage gibt jetzt zusätzlich einen Warnton),
+ * - Exekutive: EIN Notruf in der vorhandenen LSPD-Leitstelle (addLspdCall, Laptop LSPD/FIB mit „Route“-Button),
+ *   Titel Modellname + Kennzeichen, Position beim Start; Hinweis an SAPD/FIB/DOJ im Dienst wie beim Handy-Notruf
+ *   (die frühere separate „Fahrzeugalarm“-Meldung entfällt dafür – keine Doppelmeldung). Solange der Notruf zum
+ *   Fahrzeug noch offen ist, kommt kein zweiter.
+ */
 function raiseAlarm(rec: TheftRecord, v: IvVehicle, now = Date.now()): void {
   if (rec.alarmed) return;
   rec.alarmed = true;
@@ -224,20 +286,26 @@ function raiseAlarm(rec: TheftRecord, v: IvVehicle, now = Date.now()): void {
   if ((alarmUntil.get(v.entity) ?? 0) > now) return;
   alarmUntil.set(v.entity, now + ALARM_MS);
   const at = v.position();
+  const title = theftCallTitle(v);
   const netId = NetworkGetNetworkIdFromEntity(v.entity);
   if (v.exists()) SetVehicleAlarm(v.entity, true);
+  const newCall = !callStillOpen(v);
   for (const o of characters.values()) {
     if (!o.loaded) continue;
     if (o.player.distanceTo(at) <= ALARM_RANGE) o.player.triggerEvent('veh_startAlarm', netId);
-    // Leitstelle: wie ein Notruf an SAPD/FIB/DOJ im Dienst (phone/service.ts sendHelpRequest)
-    if (((o.fractionId === Fraction.SAPD || o.fractionId === Fraction.FIB || o.fractionId === Fraction.DOJ) && o.duty) || o.specialduty) {
-      notify(o.player, 'yellow', 'Leitstelle', `Fahrzeugalarm: ${v.displayName} (${v.plate}) wird aufgebrochen!`, 10);
+    if (newCall && isDispatch(o)) {
+      notify(o.player, 'yellow', 'Leitstelle', `Neuer Notruf: ${title} wird aufgebrochen!`, 10);
       o.player.triggerEvent('sound_play', 'notification', 30, false);
     }
-    // Eigentümer: nur mit verbauter Alarmanlage (Item, vehicle-items.ts)
-    if (v.alarm && o.characterId === v.ownerCharacterId) notify(o.player, 'red', 'Alarm', `Dein Fahrzeug ${v.displayName} (${v.plate}) wird aufgebrochen!`, 60);
+    // Eigentümer + Schlüsselinhaber: Meldung und Wegpunkt
+    if (holdsKey(o, v)) {
+      const own = o.characterId === v.ownerCharacterId;
+      notify(o.player, 'red', 'Alarm', `${own ? 'Dein' : 'Das'} Fahrzeug ${title} wird aufgebrochen! Wegpunkt gesetzt.`, 60);
+      o.player.triggerEvent('player_setwaypoint', at.x, at.y);
+      if (v.alarm) o.player.triggerEvent('sound_play', 'notification', 30, false);
+    }
   }
-  addLspdCall('Fahrzeugalarm', `Fahrzeugaufbruch: ${v.displayName}, Kennzeichen ${v.plate}`, '', at);
+  if (newCall) openCalls.set(v.id, { id: addLspdCall(title, 'Fahrzeugaufbruch – Alarm ausgelöst', '', at), title });
   setTimeout(() => {
     if (!v.exists()) return;
     SetVehicleAlarm(v.entity, false);
@@ -301,7 +369,8 @@ export function startBreakIn(p: IvPlayer, c: Character, random: () => number = M
   const dropUnopened = () => {
     if (!record.opened && thefts.get(ent) === record) thefts.delete(ent);
   };
-  const secs = t.kind === 'player' ? S.playerBreakSec.get() : S.npcBreakSec.get();
+  // 13.12.2026: Dauer nach Fahrzeugpreis (Spielerfahrzeug: Katalogpreis aus dem Fahrzeug, NPC: Katalog nach Modell)
+  const secs = breakSeconds(t.kind, v ? v.price : catalogPriceNow(GetEntityModel(ent)));
   startTimedUse(c, ITEM_LOCKPICK, {
     dict: 'amb@medic@standing@kneel@base',
     anim: 'base',
@@ -528,6 +597,12 @@ export function theftRecoveredBy(c: Character, v: IvVehicle): void {
   if (rec && rec.kind === 'player' && rec.vehId === v.id && holdsKey(c, v)) thefts.delete(v.entity);
 }
 
+/** 13.12.2026: Spielerfahrzeug gilt als gestohlen, sobald das Schloss offen bzw. der Motor kurzgeschlossen ist */
+export function isStolenVehicle(v: IvVehicle): boolean {
+  const rec = thefts.get(v.entity);
+  return !!rec && rec.kind === 'player' && rec.vehId === v.id && (rec.opened || rec.hotwired);
+}
+
 const seatsEmpty = (ent: number) => [-1, 0, 1, 2].every((seat) => !GetPedInVehicleSeat(ent, seat));
 
 /** 12.12.2026: Hehler-Cooldowns, Tageszähler, Alarm-Sperren und Angebote ohne Wirkung mehr entfernen */
@@ -538,6 +613,7 @@ function cleanupMaps(now: number): void {
   for (const [id, x] of dailySales) if (x.day !== today) dailySales.delete(id);
   for (const [ent, until] of alarmUntil) if (until <= now) alarmUntil.delete(ent);
   for (const [id, o] of fenceOffers) if (o.expires < now) fenceOffers.delete(id);
+  for (const [id, x] of openCalls) if (!isOpen(x)) openCalls.delete(id); // 13.12.2026: abgeschlossene Notrufe
 }
 
 /* ---------- Verlassene Spieler- und NPC-Fahrzeuge ---------- */
@@ -592,10 +668,10 @@ export async function theftTick(now = Date.now()): Promise<void> {
       v.setLocked(true, false);
       continue;
     }
-    if (await impoundVehicle(v)) {
+    if (await impoundVehicle(v, true)) {
       log.info(`Gestohlenes Fahrzeug ${v.id} verlassen – in die Verwahrstelle`);
       for (const o of characters.values()) {
-        if (o.loaded && o.characterId === v.ownerCharacterId) notify(o.player, 'yellow', 'Verwahrstelle', `Dein gestohlenes Fahrzeug ${v.displayName} (${v.plate}) wurde sichergestellt und steht in der Verwahrstelle.`, 30);
+        if (o.loaded && o.characterId === v.ownerCharacterId) notify(o.player, 'yellow', 'Verwahrstelle', `Dein gestohlenes Fahrzeug ${v.displayName} (${v.plate}) wurde sichergestellt und steht in der Verwahrstelle – die Abholung ist für dich kostenlos.`, 30);
       }
     }
   }
@@ -603,6 +679,10 @@ export async function theftTick(now = Date.now()): Promise<void> {
 
 export function registerVehicleTheft(): void {
   interceptItemUse(ITEM_LOCKPICK, (p, c) => interceptLockpick(p, c));
+  // 13.12.2026: Verwahrstelle erkennt gestohlene Spielerfahrzeuge (Abschleppdienst während des Diebstahls → gebührenfrei)
+  setStolenCheck(isStolenVehicle);
+  // 13.12.2026: Katalog vorladen – die Aufbrechdauer von NPC-Fahrzeugen hängt am Katalogpreis
+  void loadCatalog().catch((e) => log.error('Fahrzeugkatalog laden', e));
   createWorldPed(GetHashKey(FENCE.ped), FENCE, FENCE.heading);
   onPressE('theftFence', async (p, c) => {
     if (p.distanceTo(FENCE) > FENCE_RANGE) return false;
@@ -634,6 +714,7 @@ export function resetTheft(): void {
   selling.clear();
   fenceOffers.clear();
   alarmUntil.clear();
+  openCalls.clear();
   catalog = null;
   catalogLoading = null;
   stateHashes = null;

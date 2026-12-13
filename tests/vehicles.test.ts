@@ -685,6 +685,31 @@ describe('Garagen (VEH-02)', () => {
       expect(VV.vehicleById(7)).toBeDefined();
       expect(executed.find((e) => e.sql.includes('UPDATE \`fraction\`'))!.params).toEqual([500, 4]);
     });
+    it('13.12.2026: gestohlen abgeschleppt → Eigentümer holt gebührenfrei ab (ohne Fraktionsanteil), danach wieder Gebühr', async () => {
+      const v = await spawn({});
+      a.fractionId = 4;
+      a.fracRank = 3;
+      G.setStolenCheck((x) => x.id === 7);
+      G.tow(a.player, a, v);
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(VV.vehicleById(7)).toBeUndefined();
+      expect(G.towFeeWaived(a, 7)).toBe(true); // a = Eigentümer (characterId 100)
+      expect(G.towFeeWaived(b, 7)).toBe(false); // nur der Eigentümer
+      a.fractionId = 0;
+      a.fracRank = 0;
+      coords.set(1, [-351.81357, -56.9197, 54.42265]);
+      G.setGarages([{ ...pub, x: -340, y: -50, spawns: [{ x: -310, y: -90, z: 54, r: 0 }] }]);
+      towedRows = [{ id: 7, numberPlate: 'IV 7', displayName: 'Sultan' }];
+      detailRows = [row({ id: 7 })];
+      a.moneyHand = 0;
+      const before = executed.length;
+      await G.freeTowed(a.player, a, 7);
+      expect(a.moneyHand).toBe(0);
+      expect(VV.vehicleById(7)).toBeDefined();
+      expect(executed.slice(before).some((e) => e.sql.includes('UPDATE \`fraction\`'))).toBe(false);
+      expect(notes(1).at(-1)!.text).toContain('kostenlos');
+      expect(G.towFeeWaived(a, 7)).toBe(false); // Markierung endet mit der Abholung
+    });
     it('Audit 12.12.2026: Freikaufen mit Spawn-Fehler → Geld zurück, wieder abgeschleppt', async () => {
       coords.set(1, [-351.81357, -56.9197, 54.42265]);
       G.setGarages([{ ...pub, x: -340, y: -50, spawns: [{ x: -330, y: -70, z: 54, r: 0 }] }]);
