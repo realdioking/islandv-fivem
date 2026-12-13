@@ -11,7 +11,7 @@ import { isConnected, type IvPlayer } from '../core/player';
 import { evidenceOf, forgetAmmoEvidence, loadAmmoEvidence, transferAmmoEvidence } from './ammo-evidence';
 import { itemDef } from './catalog';
 import { ITEM_RADIO, itemLeftPocket, radioOffAfterMove, radioOffIfLast } from './item-effects';
-import { Inv, inventorySlot, type MoveContext } from './slots';
+import { bagLeaveBlocked, Inv, inventorySlot, type MoveContext } from './slots';
 import { buildInventory, ITEM_AMMO_EVIDENCE } from './view';
 import { registerItemUseSystem } from './use';
 import { pingTooHigh } from '../core/ping';
@@ -112,6 +112,12 @@ export async function giveItem(p: IvPlayer, c: Character, itemId: number, amount
   }
   const have = c.inv.getItemAmount(itemId);
   if (have <= 0 || have - amount < 0) return; // Bestand: nur wenn genug da ist (sonst still)
+  // 13.12.2026: dieselben Taschen-Sperren wie beim Ablegen/Verschieben (sonst Tasche mit Inhalt bzw. Übergewicht weitergeben)
+  const blocked = bagLeaveBlocked(c, itemId, amount, 'weglegen');
+  if (blocked) {
+    notify(p, 'red', 'Inventar', blocked);
+    return;
+  }
   const weight = (itemDef(itemId)?.weight ?? 0) * amount;
   let accepted = false;
   if (target.inv.canPossessItemInMain(itemId, amount) && target.inv.getInventoryWeight() + weight <= target.inv.getMaxInventoryWeight()) {

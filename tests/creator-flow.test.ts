@@ -215,6 +215,8 @@ describe('Charaktererstellung (AUTH-03)', () => {
     await fire('createChar_complete', 1);
     expect(c.created).toBe(false);
     expect(p.data.get('appearanceEdit')).toBe('create');
+    expect(c.spawned).toBe(false); // 13.12.2026: noch im Creator-Raum → keine Position speichern
+    expect(c.positionToSave()).toBeNull();
     expect(buckets.get('1')).toBe(107); // kein Wechsel in die Welt
     expect(coords.get('1')).toEqual([402, -996, -99]); // kein Teleport
     expect(to(1, 'window_close').length).toBe(closes);
@@ -236,6 +238,9 @@ describe('Charaktererstellung (AUTH-03)', () => {
     expect(executed.some((e) => e.sql.startsWith('INSERT INTO `character_skin`') && e.params[1] === 21)).toBe(true);
     expect(buckets.get('1')).toBe(1);
     expect(players.find(1)!.data.get('appearanceEdit')).toBeUndefined();
+    // 13.12.2026: nach dem Teleport gilt der neue Charakter als gespawnt – Position/Leben/Weste der ersten Sitzung werden gespeichert
+    expect(c.spawned).toBe(true);
+    expect(c.positionToSave()).toMatchObject({ withVitals: true });
 
     // zweiter Aufruf wird ignoriert
     await fire('createChar_complete', 1);

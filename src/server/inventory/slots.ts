@@ -74,8 +74,8 @@ export function inventorySlot(code: number): InventorySlot | undefined {
 
 const isBag = (id: number) => id in WEIGHT_BAGS || id in BACKPACKS;
 
-/** Sperren beim Weglegen von Taschen aus der Tasche (Ablegen und Verschieben). */
-function bagLeaveBlocked(c: Character, itemId: number, amount: number, verb: 'ablegen' | 'weglegen'): string | null {
+/** Sperren beim Weglegen von Taschen aus der Tasche (Ablegen, Verschieben; 13.12.2026: auch Übergeben in index.ts). */
+export function bagLeaveBlocked(c: Character, itemId: number, amount: number, verb: 'ablegen' | 'weglegen'): string | null {
   if ((itemId === 238 || itemId === 202) && c.inv.isContainerBlockedForDrop(itemId)) {
     return `Du kannst die Tasche nicht ${verb}, solange sich noch Gegenstände darin befinden!`;
   }

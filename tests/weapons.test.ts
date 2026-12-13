@@ -166,6 +166,17 @@ describe('Laden, Ausrüsten, Speichern', () => {
     expect(a.weapons.sets.normal.get('Pistol')!.ammo).toBe(24);
   });
 
+  it('13.12.2026: erneutes Ausgeben (iv:weapon:resync) addiert keine Munition zum Ped-Vorrat', async () => {
+    weaponRows = [{ weaponHash: 'Pistol', amount: 24, isDuty: 0, isSpecialDuty: 0 }];
+    a.duty = false;
+    await a.weapons.load(recording(fakeDb));
+    a.weapons.giveAll();
+    expect(pw(1).get(H('PISTOL'))).toBe(24);
+    await fire(1, 'iv:weapon:resync');
+    await fire(1, 'iv:weapon:resync');
+    expect(pw(1).get(H('PISTOL'))).toBe(24);
+  });
+
   it('speichert nur nach Änderungen, alle Sätze in einer Transaktion (DB-10: gleiche Waffe in zwei Sätzen)', async () => {
     weaponRows = [{ weaponHash: 'Pistol', amount: 24, isDuty: 0, isSpecialDuty: 0 }];
     await a.weapons.load(recording(fakeDb));

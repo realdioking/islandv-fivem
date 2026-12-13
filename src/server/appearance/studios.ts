@@ -235,24 +235,42 @@ export function completeBarber(p: IvPlayer, c: Character): void {
     return;
   }
   p.data.delete(BARBER_KEY);
-  requestPayment(c, 'Friseur', 'Haarschnitt', price, async (pc) => {
-    const pp = pc.player;
-    endAppearanceEdit(pp);
-    if (sel.hair !== null) pc.skin.cloth[2] = { drawable: sel.hair, texture: 0 };
-    if (sel.eyebrow) pc.skin.headOverlay[2] = sel.eyebrow;
-    if (sel.beard) pc.skin.headOverlay[1] = sel.beard;
-    if (sel.color) [pc.skin.hairPrimary, pc.skin.hairSecondary] = sel.color;
-    if (b.ownerBusinessId > 0 && price > 0) {
-      await businessBankTransaction(b.ownerBusinessId, 'Haarschnitt', price, pc.characterId).catch((e) => log.error('Friseur-Anteil nicht gebucht', e));
-    }
-    pp.triggerEvent('window_close');
-    pp.triggerEvent('chat_enable');
-    pp.triggerEvent('freeze_set', false);
-    pp.triggerEvent('mouse_disable');
-    pp.triggerEvent('radar_enable');
-    applySkin(pp, pc);
-    await saveAppearance(db(), pc.characterId, pc.skin).catch((e) => log.error(`Aussehen von Charakter ${pc.characterId} nicht gespeichert`, e));
-  });
+  requestPayment(
+    c,
+    'Friseur',
+    'Haarschnitt',
+    price,
+    async (pc) => {
+      const pp = pc.player;
+      endAppearanceEdit(pp);
+      if (sel.hair !== null) pc.skin.cloth[2] = { drawable: sel.hair, texture: 0 };
+      if (sel.eyebrow) pc.skin.headOverlay[2] = sel.eyebrow;
+      if (sel.beard) pc.skin.headOverlay[1] = sel.beard;
+      if (sel.color) [pc.skin.hairPrimary, pc.skin.hairSecondary] = sel.color;
+      if (b.ownerBusinessId > 0 && price > 0) {
+        await businessBankTransaction(b.ownerBusinessId, 'Haarschnitt', price, pc.characterId).catch((e) => log.error('Friseur-Anteil nicht gebucht', e));
+      }
+      leaveBarber(pc);
+      await saveAppearance(db(), pc.characterId, pc.skin).catch((e) => log.error(`Aussehen von Charakter ${pc.characterId} nicht gespeichert`, e));
+    },
+    // 13.12.2026: Abbruch/zu wenig Geld/Fehlschlag – sonst blieb der Bearbeitungsmodus „barber“ gesetzt und die
+    // nicht bezahlte Vorschau sichtbar. Gespeichertes Aussehen (c.skin) ist unverändert → wird wieder angelegt.
+    (pc) => {
+      endAppearanceEdit(pc.player);
+      leaveBarber(pc);
+    },
+  );
+}
+
+/** Friseur verlassen: Fenster/HUD wie nach dem Bezahlen zurücksetzen und das gespeicherte Aussehen anlegen */
+function leaveBarber(c: Character): void {
+  const p = c.player;
+  p.triggerEvent('window_close');
+  p.triggerEvent('chat_enable');
+  p.triggerEvent('freeze_set', false);
+  p.triggerEvent('mouse_disable');
+  p.triggerEvent('radar_enable');
+  applySkin(p, c);
 }
 
 /* ---------- Tattoostudio ---------- */
@@ -279,7 +297,23 @@ export function previewTattoo(target: IvPlayer, collection: number, overlay: num
   return true;
 }
 
+/**
+ * 13.12.2026: Kaufsperre je Charakter. Die Prüfung auf ein vorhandenes Tattoo liest c.skin.deco, addTattoo ergänzt es
+ * aber erst nach dem awaiteten INSERT – zwei schnelle tattoo_buy hätten sonst beide bezahlt.
+ */
+const buyingTattoo = new Set<number>();
+
 export async function buyTattoo(p: IvPlayer, c: Character, tattooId: number): Promise<void> {
+  if (buyingTattoo.has(c.characterId)) return;
+  buyingTattoo.add(c.characterId);
+  try {
+    await buyTattooLocked(p, c, tattooId);
+  } finally {
+    buyingTattoo.delete(c.characterId);
+  }
+}
+
+async function buyTattooLocked(p: IvPlayer, c: Character, tattooId: number): Promise<void> {
   for (const s of tattooShops.values()) {
     if (p.distanceTo(pos(s)) > TATTOO_RANGE) continue;
     const t = tattoosFor(s, c).get(tattooId);

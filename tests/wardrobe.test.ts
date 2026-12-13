@@ -222,6 +222,24 @@ describe('Friseur', () => {
     expect(to(1, 'window_show').filter((e) => e.args[0] === 'PaymentSelection')).toHaveLength(0);
     expect(a.skin.cloth[2]).toEqual({ drawable: 1, texture: 0 });
   });
+  it('13.12.2026: Zahlungsabbruch bzw. zu wenig Geld beendet den Friseurbesuch und legt das alte Aussehen wieder an', async () => {
+    for (const [type, hand] of [['cancel', 1000], ['cash', 10]] as const) {
+      a.moneyHand = hand;
+      await pressE(a.player, a);
+      await call('createChar_setCloth', 1, 2, 12, 0);
+      await call('barber_complete', 1, 0);
+      expect(a.player.data.get('appearanceEdit')).toBe('barber');
+      const w = to(1, 'window_show').filter((e) => e.args[0] === 'PaymentSelection').at(-1)!;
+      const { transactionId } = JSON.parse(String(w.args[1])) as { transactionId: number };
+      const closes = to(1, 'window_close').length;
+      await call('paymentSelection_trigger', 1, type, transactionId);
+      expect(a.player.data.get('appearanceEdit')).toBeUndefined();
+      expect(a.skin.cloth[2]).toEqual({ drawable: 1, texture: 0 });
+      expect(a.moneyHand).toBe(hand);
+      expect(to(1, 'window_close').length).toBe(closes + 1);
+      expect(to(1, 'freeze_set').at(-1)!.args).toEqual([false]);
+    }
+  });
   it('SEC-54: nicht angebotene Frisur wird abgelehnt', async () => {
     await pressE(a.player, a);
     await call('createChar_setCloth', 1, 2, 13, 0); // nur für Frauen
@@ -245,6 +263,17 @@ describe('Tattoostudio', () => {
     expect(a.moneyHand).toBe(800);
     expect(a.skin.deco).toEqual([{ collection: 3_000_000_000 | 0, overlay: 12 }]);
     expect(sqls('`character_decorations`')[0]!.params).toEqual([100, 3_000_000_000, 12]);
+  });
+  it('13.12.2026: zwei schnelle Käufe desselben Tattoos zahlen nur einmal', async () => {
+    await pressE(a.player, a);
+    await Promise.all([call('tattoo_buy', 1, 7), call('tattoo_buy', 1, 7)]);
+    expect(a.moneyHand).toBe(800);
+    expect(a.skin.deco).toHaveLength(1);
+    expect(sqls('`character_decorations`')).toHaveLength(1);
+    // Sperre wird danach wieder frei: erneuter Kauf scheitert nur am vorhandenen Tattoo
+    await call('tattoo_buy', 1, 7);
+    expect(notes(1).at(-1)).toBe('Dieses Tattoo hast du bereits!');
+    expect(a.moneyHand).toBe(800);
   });
   it('Vorschau nur für angebotene Tattoos', () => {
     expect(S.previewTattoo(a.player, 1, 1)).toBe(false);

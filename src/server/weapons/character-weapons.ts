@@ -81,8 +81,13 @@ export class CharacterWeapons {
     if (holder) SetPedAmmo(this.ped, weaponHash(holder), this.typeAmmo(holder));
   }
 
-  /** giveWeapons: alle aktiven Waffen an den Ped, dann unbewaffnet in der Hand */
+  /**
+   * giveWeapons: alle aktiven Waffen an den Ped, dann unbewaffnet in der Hand.
+   * 13.12.2026: vorher alles entfernen – GiveWeaponToPed addiert Munition zum vorhandenen Typ-Vorrat; ein erneutes
+   * Ausgeben (z. B. iv:weapon:resync) hätte den Ped-Vorrat sonst über den Serverstand hinaus erhöht.
+   */
   giveAll(): void {
+    RemoveAllPedWeapons(this.ped, true);
     for (const [name, w] of this.active) GiveWeaponToPed(this.ped, weaponHash(name), w.ammo, false, false);
     this.selectUnarmed();
   }
@@ -169,9 +174,8 @@ export class CharacterWeapons {
     return shot;
   }
 
-  /** Dienstwechsel (NativeUIGeneralEvent): aktiven Satz sichern, Satz des neuen Status ausrüsten */
+  /** Dienstwechsel (NativeUIGeneralEvent): aktiven Satz sichern, Satz des neuen Status ausrüsten (giveAll leert den Ped) */
   switchSet(): void {
-    RemoveAllPedWeapons(this.ped, true);
     this.active = cloneSet(this.sets[this.currentKind()]);
     this.giveAll();
   }

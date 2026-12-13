@@ -226,6 +226,15 @@ describe('Geben', () => {
     expect(b.inv.getBackpackItemAmount(2)).toBe(1);
   });
 
+  it('13.12.2026: Rucksack mit Inhalt lässt sich nicht übergeben (gleiche Sperre wie Ablegen)', async () => {
+    a.inv.addItem(238);
+    a.inv.addBackpackItem(1, 1);
+    await fire(1, 'inventory_giveItem', 238, 1, 20);
+    expect(a.inv.hasItem(238)).toBe(true);
+    expect(b.inv.hasItem(238)).toBe(false);
+    expect(notes(1).at(-1)!.text).toContain('solange sich noch Gegenstände darin befinden');
+  });
+
   it('während einer Item-Benutzung: Dupe-Meldung ans Team statt Übergabe', async () => {
     a.inv.addItem(1, 1);
     a.itemUse = true;

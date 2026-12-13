@@ -337,6 +337,9 @@ export function registerCharacterCreator(): void {
     p.position = NEW_PLAYER_SPAWN;
     p.heading = NEW_PLAYER_SPAWN.heading;
     p.dimension = 1;
+    // 13.12.2026: lifecycle setzt spawned=false bis setStats – das läuft nur für bestehende Charaktere. Ohne dieses
+    // Flag lieferte positionToSave die ganze erste Sitzung null (Position/Leben/Weste wurden nie gespeichert).
+    c.spawned = true;
     applySkin(p, c);
     setTimeout(() => showIntro(p), 500);
   });

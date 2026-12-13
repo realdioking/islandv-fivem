@@ -16,6 +16,9 @@ import { roundMoney } from '../../shared/math';
 const log = createLogger('payment');
 export type PaymentType = 'cash' | 'card';
 export type PaidHandler = (c: Character, type: PaymentType) => void | Promise<void>;
+/** 13.12.2026: Grund, aus dem eine Zahlung nicht zustande kam (für optionale Aufräum-Rückrufe des Aufrufers) */
+export type PaymentFailReason = 'cancel' | 'expired' | 'insufficient' | 'failed';
+export type CancelHandler = (c: Character, reason: PaymentFailReason) => void;
 
 interface Pending {
   accountId: number;
@@ -23,6 +26,7 @@ interface Pending {
   description: string;
   price: number;
   onPaid: PaidHandler;
+  onCancel?: CancelHandler;
   expires: number;
 }
 const pending = new Map<number, Pending>();
@@ -33,12 +37,17 @@ export function clearPayments(): void {
   pending.clear();
 }
 
-/** PaymentSelection.ShowPaymentSelection – öffnet die Auswahl; jede ältere offene Zahlung des Spielers verfällt */
-export function requestPayment(c: Character, title: string, description: string, price: number, onPaid: PaidHandler): number {
+/**
+ * PaymentSelection.ShowPaymentSelection – öffnet die Auswahl; jede ältere offene Zahlung des Spielers verfällt.
+ * 13.12.2026: optionaler onCancel-Rückruf bei Abbruch, Ablauf, zu wenig Geld oder fehlgeschlagener Fortsetzung
+ * (z. B. Friseur: Vorschau zurücksetzen). Beim Verdrängen durch eine neuere Zahlung wird er bewusst nicht gerufen –
+ * dessen Aufräumen (window_close) würde sonst das gerade geöffnete neue Zahlungsfenster schließen.
+ */
+export function requestPayment(c: Character, title: string, description: string, price: number, onPaid: PaidHandler, onCancel?: CancelHandler): number {
   if (!Number.isFinite(price) || price < 0) throw new Error(`Ungültiger Preis ${price} für ${title}`);
   for (const [id, x] of pending) if (x.accountId === c.accountId || x.expires < Date.now()) pending.delete(id);
   const transactionId = ++counter;
-  pending.set(transactionId, { accountId: c.accountId, title, description, price, onPaid, expires: Date.now() + TTL_MS });
+  pending.set(transactionId, { accountId: c.accountId, title, description, price, onPaid, onCancel, expires: Date.now() + TTL_MS });
   const p = c.player;
   p.triggerEvent('window_close', '');
   p.triggerEvent(
@@ -60,23 +69,24 @@ export async function settlePayment(c: Character, type: string, transactionId: n
     return;
   }
   pending.delete(transactionId);
-  if (type === 'cancel' || x.expires < Date.now()) return;
+  if (type === 'cancel') return cancelled(c, x, 'cancel');
+  if (x.expires < Date.now()) return cancelled(c, x, 'expired');
   let method: string;
   if (type === 'cash') {
     if (c.moneyHand < x.price) {
       notify(p, 'red', 'Zahlung', 'Du hast nicht genug Bargeld!');
-      return;
+      return cancelled(c, x, 'insufficient');
     }
     c.handTransaction(x.description, -x.price);
     method = 'Bargeld';
   } else if (type === 'card') {
     if (c.moneyBank < x.price) {
       notify(p, 'red', 'Zahlung', 'Du hast nicht genug Geld auf der Bank!');
-      return;
+      return cancelled(c, x, 'insufficient');
     }
     c.bankTransaction(x.description, -x.price);
     method = 'Karte';
-  } else return;
+  } else return cancelled(c, x, 'cancel');
   try {
     await x.onPaid(c, type);
   } catch (e) {
@@ -85,9 +95,19 @@ export async function settlePayment(c: Character, type: string, transactionId: n
     if (type === 'cash') c.handTransaction(`Erstattung: ${x.description}`, x.price);
     else c.bankTransaction(`Erstattung: ${x.description}`, x.price);
     notify(p, 'red', 'Zahlung', 'Der Kauf konnte nicht abgeschlossen werden – du hast dein Geld zurückbekommen.');
-    return;
+    return cancelled(c, x, 'failed');
   }
   notify(p, 'green', 'Zahlung', `Die Zahlung von $${roundMoney(x.price)} per ${method} war erfolgreich!`);
+}
+
+/** 13.12.2026: optionalen Abbruch-Rückruf ausführen; ein Fehler darin darf die Zahlungslogik nicht abbrechen */
+function cancelled(c: Character, x: Pending, reason: PaymentFailReason): void {
+  if (!x.onCancel) return;
+  try {
+    x.onCancel(c, reason);
+  } catch (e) {
+    log.error(`Abbruch-Rückruf von "${x.title}" fehlgeschlagen`, e);
+  }
 }
 
 export function registerPayment(): void {

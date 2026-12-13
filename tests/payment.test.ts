@@ -163,4 +163,30 @@ describe('Zahlungsauswahl', () => {
     expect(a.moneyBank).toBe(1000);
     expect(notes(1).at(-1)!.text).toContain('Geld zurück');
   });
+  it('onCancel (13.12.2026): bei Abbruch, zu wenig Geld und Fehlschlag – nicht bei Erfolg oder Verdrängung', async () => {
+    const reasons: string[] = [];
+    const onCancel = (_c: Ch, r: string) => void reasons.push(r);
+    let id = P.requestPayment(a, 'A', 'A', 10, () => undefined, onCancel);
+    await call('paymentSelection_trigger', 1, 'cancel', id);
+    id = P.requestPayment(a, 'B', 'B', 5000, () => undefined, onCancel);
+    await call('paymentSelection_trigger', 1, 'cash', id);
+    id = P.requestPayment(a, 'C', 'C', 5000, () => undefined, onCancel);
+    await call('paymentSelection_trigger', 1, 'card', id);
+    id = P.requestPayment(a, 'D', 'D', 10, () => {
+      throw new Error('kaputt');
+    }, onCancel);
+    await call('paymentSelection_trigger', 1, 'card', id);
+    expect(a.moneyBank).toBe(1000);
+    expect(reasons).toEqual(['cancel', 'insufficient', 'insufficient', 'failed']);
+    // Verdrängt durch neue Anfrage: kein Rückruf; Erfolg: kein Rückruf; Fehler im Rückruf bricht nichts ab
+    P.requestPayment(a, 'E', 'E', 10, () => undefined, onCancel);
+    id = P.requestPayment(a, 'F', 'F', 10, () => undefined, onCancel);
+    await call('paymentSelection_trigger', 1, 'card', id);
+    expect(reasons).toHaveLength(4);
+    expect(a.moneyBank).toBe(990);
+    id = P.requestPayment(a, 'G', 'G', 10, () => undefined, () => {
+      throw new Error('Rückruf kaputt');
+    });
+    await expect(call('paymentSelection_trigger', 1, 'cancel', id)).resolves.toBeUndefined();
+  });
 });
