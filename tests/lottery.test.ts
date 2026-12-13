@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 
-/** Staatslotterie (economy/lottery.ts, Rathaus-Menü world/cityhall.ts, Handy-App) – 13.12.2026. */
+/** Staatslotterie (economy/lottery.ts): Lotto-Stand am Würfelpark (einziger Kaufweg), Verkaufsfenster, Handy-App nur Anzeige – 13.12.2026. */
 const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
 const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
 const coords = new Map<number, number[]>();
@@ -172,7 +172,19 @@ const call = async (name: string, src: number, ...args: unknown[]) => {
   (g as { source: number }).source = src;
   for (const f of handlers.get(name) ?? []) await f(...args);
 };
-const lastPayment = (src: number) => JSON.parse(String(to(src, 'window_show').filter((e) => e.args[0] === 'PaymentSelection').at(-1)!.args[1])) as { transactionId: number; price: number };
+const lastPayment = (src: number) =>
+  JSON.parse(String(to(src, 'window_show').filter((e) => e.args[0] === 'PaymentSelection').at(-1)!.args[1])) as { transactionId: number; price: number; canPayCash: boolean; canPayCard: boolean };
+/** zuletzt geöffnetes NativeUI-Menü (Stand oder Rathaus) */
+const lastMenu = (src: number) =>
+  JSON.parse(String(to(src, 'window_show').filter((e) => e.args[0] === 'NativeUI').at(-1)!.args[1])) as { windowTitle: string; options: { function: string; description: string }[] };
+let STAND: { x: number; y: number; z: number };
+/** Laufende Ziehung in 30 Minuten → Verkaufsfenster offen (unabhängig von der Uhrzeit des Testlaufs) */
+const openSales = () => L.reschedule(new Date(Date.now() + 30 * 60_000));
+/** Kauf am Stand inkl. Bezahlung (Standard Karte) */
+const buy = async (c: Ch, count: number, type: 'cash' | 'card' = 'card') => {
+  expect(await L.buyAtStand(c, count)).toBe(true);
+  await PAY.settlePayment(c, type, lastPayment(c.player.id as number).transactionId);
+};
 const openDraw = () => t.draws.find((d) => d.status === 'open')!;
 
 beforeAll(async () => {
@@ -186,6 +198,7 @@ beforeAll(async () => {
   L = await import('../src/server/economy/lottery');
   PAY = await import('../src/server/economy/payment');
   ({ pressE } = await import('../src/server/keypress/press-e'));
+  STAND = L.LOTTERY_STAND;
   (await import('../src/server/world/cityhall')).registerCityhall();
   L.registerLottery();
   PAY.registerPayment();
@@ -225,8 +238,8 @@ beforeEach(async () => {
     c.flightMode = false;
     c.inv.removeItem(4);
   }
-  coords.set(1, [...HALL]);
-  coords.set(2, [...HALL]);
+  coords.set(1, [STAND.x, STAND.y, STAND.z]);
+  coords.set(2, [STAND.x, STAND.y, STAND.z]);
   await L.loadLottery();
 });
 
@@ -272,8 +285,8 @@ describe('Ziehungstermin', () => {
     expect(L.lotteryState().open).toMatchObject({ id: d.id, jackpot: 750, ticketsSold: 3 });
     expect(t.tickets.filter((x) => x.draw_id === d.id)).toHaveLength(3);
     // Altkäufer mit 3 Losen kann nicht mehr dazukaufen (Höchstzahl 1)
-    a.inv.addItem(4, 1);
-    expect(await L.buyByPhone(a, 1)).toBe(false);
+    await openSales();
+    expect(await L.buyAtStand(a, 1)).toBe(false);
     expect(notes(1).at(-1)).toBe('Du hast bereits 3 Lose für diese Ziehung (höchstens 1 Los je Person).');
   });
   it('überfälliger Termin (Server war um 20:00 aus) bleibt stehen und wird nachgeholt', async () => {
@@ -290,67 +303,91 @@ describe('Ziehungstermin', () => {
   });
 });
 
-describe('Kauf im Rathaus', () => {
-  it('Standard: 1 Los für 50.000 $ per Karte; kein „5 Lose“-Eintrag; zweites Los abgelehnt', async () => {
-    await call('nativeUI_lottery', 1);
-    expect(to(1, 'nativeUI_sendData')).toHaveLength(0); // ohne Rathausmenü verworfen
+describe('Kauf am Lotto-Stand (Würfelpark)', () => {
+  beforeEach(() => openSales());
+
+  it('Standard: E am Stand öffnet das Menü; 1 Los für 50.000 $ per Karte; kein „5 Lose“-Eintrag; zweites Los abgelehnt', async () => {
+    await call('nativeUI_lotteryBuy1', 1);
+    expect(to(1, 'window_show')).toHaveLength(0); // ohne Menü am Stand verworfen
     await pressE(a.player, a);
-    const menu = JSON.parse(String(to(1, 'window_show').at(-1)!.args[1])) as { options: { function: string }[] };
-    expect(menu.options.map((o) => o.function)).toContain('nativeUI_lottery');
-    await call('nativeUI_lottery', 1);
-    const sub = JSON.parse(String(to(1, 'nativeUI_sendData').at(-1)!.args[0])) as { windowTitle: string; options: { function: string; description: string }[] };
-    expect(sub.windowTitle).toBe('Staatslotterie');
-    expect(sub.options.map((o) => o.function)).not.toContain('nativeUI_lotteryBuy5');
-    expect(sub.options.find((o) => o.function === 'nativeUI_lotteryBuy1')!.description).toBe('Preis: 50.000 $ · höchstens 1 Los je Ziehung');
-    expect(sub.options.find((o) => o.function === 'nativeUI_lotteryInfo')!.description).toContain('Ziehung täglich um 20:00 Uhr');
+    const menu = lastMenu(1);
+    expect(menu.windowTitle).toBe('Staatslotterie');
+    expect(menu.options.map((o) => o.function)).not.toContain('nativeUI_lotteryBuy5');
+    expect(menu.options.find((o) => o.function === 'nativeUI_lotteryBuy1')!.description).toBe('Preis: 50.000 $ · bar oder mit Karte · höchstens 1 Los je Ziehung');
+    expect(menu.options.find((o) => o.function === 'nativeUI_lotteryInfo')!.description).toContain('Ziehung täglich um 20:00 Uhr');
     await call('nativeUI_lotteryBuy1', 1);
     const pay = lastPayment(1);
-    expect(pay.price).toBe(50_000);
+    expect(pay).toMatchObject({ price: 50_000, canPayCash: false, canPayCard: true });
     await PAY.settlePayment(a, 'card', pay.transactionId);
     expect(a.moneyBank).toBe(0);
-    expect(t.tickets.filter((x) => x.character_id === 100 && x.channel === 'cityhall' && x.price === 50_000)).toHaveLength(1);
+    expect(t.tickets.filter((x) => x.character_id === 100 && x.channel === 'stand' && x.price === 50_000)).toHaveLength(1);
     expect(openDraw()).toMatchObject({ tickets_sold: 1, revenue: 50_000, jackpot: 25_000 });
     expect(notes(1).some((x) => x.startsWith('Du hast 1 Los gekauft (jetzt 1/1)'))).toBe(true);
     emitted.length = 0;
-    await L.buyAtCityhall(a, 1);
+    expect(await L.buyAtStand(a, 1)).toBe(false);
     expect(to(1, 'window_show')).toHaveLength(0);
     expect(notes(1).at(-1)).toBe('Du hast bereits 1 Los für diese Ziehung (höchstens 1 Los je Person).');
+  });
+  it('Barzahlung: Abbuchung vom Bargeld', async () => {
+    a.moneyHand = 60_000;
+    expect(await L.buyAtStand(a, 1)).toBe(true);
+    const pay = lastPayment(1);
+    expect(pay).toMatchObject({ canPayCash: true, canPayCard: true });
+    await PAY.settlePayment(a, 'cash', pay.transactionId);
+    expect(a.moneyHand).toBe(10_000);
+    expect(a.moneyBank).toBe(50_000);
+    expect(t.tickets.filter((x) => x.character_id === 100 && x.channel === 'stand')).toHaveLength(1);
+  });
+  it('zu wenig Geld (bar und Karte): nichts abgebucht, kein Los', async () => {
+    a.moneyBank = 49_999;
+    expect(await L.buyAtStand(a, 1)).toBe(true);
+    await PAY.settlePayment(a, 'cash', lastPayment(1).transactionId);
+    expect(notes(1).at(-1)).toBe('Du hast nicht genug Bargeld!');
+    expect(await L.buyAtStand(a, 1)).toBe(true);
+    await PAY.settlePayment(a, 'card', lastPayment(1).transactionId);
+    expect(notes(1).at(-1)).toBe('Du hast nicht genug Geld auf der Bank!');
+    expect(a.moneyBank).toBe(49_999);
+    expect(a.moneyHand).toBe(5_000);
+    expect(t.tickets).toHaveLength(0);
+    expect(openDraw()).toMatchObject({ tickets_sold: 0, jackpot: 0 });
+  });
+  it('DB-Fehler beim Speichern: Erstattung auf demselben Weg', async () => {
+    failTicketInsert = true;
+    await L.buyAtStand(a, 1);
+    await PAY.settlePayment(a, 'card', lastPayment(1).transactionId);
+    expect(a.moneyBank).toBe(50_000);
+    expect(t.tickets).toHaveLength(0);
+    expect(openDraw()).toMatchObject({ tickets_sold: 0, jackpot: 0 });
+    expect(notes(1).at(-1)).toBe('Der Kauf konnte nicht abgeschlossen werden – du hast dein Geld zurückbekommen.');
   });
   it('Einstellung bis 10 Lose: 5 Lose per Karte, 50 % in den Jackpot', async () => {
     await legacy();
     await pressE(a.player, a);
-    await call('nativeUI_lottery', 1);
-    const sub = JSON.parse(String(to(1, 'nativeUI_sendData').at(-1)!.args[0])) as { options: { function: string }[] };
-    expect(sub.options.map((o) => o.function)).toContain('nativeUI_lotteryBuy5');
+    expect(lastMenu(1).options.map((o) => o.function)).toContain('nativeUI_lotteryBuy5');
     await call('nativeUI_lotteryBuy5', 1);
     const pay = lastPayment(1);
     expect(pay.price).toBe(2500);
     await PAY.settlePayment(a, 'card', pay.transactionId);
     expect(a.moneyBank).toBe(47_500);
-    expect(t.tickets.filter((x) => x.character_id === 100 && x.channel === 'cityhall')).toHaveLength(5);
+    expect(t.tickets.filter((x) => x.character_id === 100 && x.channel === 'stand')).toHaveLength(5);
     expect(openDraw()).toMatchObject({ tickets_sold: 5, revenue: 2500, jackpot: 1250 });
     expect(L.lotteryState().open?.jackpot).toBe(1250);
     expect(notes(1).some((x) => x.startsWith('Du hast 5 Lose gekauft (jetzt 5/10)'))).toBe(true);
   });
   it('Höchstzahl: Vorprüfung ohne Zahlung, Prüfung in der Transaktion mit Erstattung', async () => {
     await legacy();
-    await L.buyAtCityhall(a, 5);
-    await PAY.settlePayment(a, 'cash', lastPayment(1).transactionId);
-    await L.buyAtCityhall(a, 5);
-    const second = lastPayment(1);
-    await PAY.settlePayment(a, 'cash', second.transactionId);
+    await buy(a, 5, 'cash');
+    await buy(a, 5, 'cash');
     expect(a.moneyHand).toBe(0);
     emitted.length = 0;
-    await L.buyAtCityhall(a, 1);
+    expect(await L.buyAtStand(a, 1)).toBe(false);
     expect(to(1, 'window_show')).toHaveLength(0);
     expect(notes(1).at(-1)).toBe('Du hast bereits 10 Lose für diese Ziehung (höchstens 10 Lose je Person).');
     // Wettlauf: zwei Zahlungsfenster nacheinander geöffnet, das zweite wird nach dem Limit bezahlt
-    await L.buyAtCityhall(b, 5);
-    const p1 = lastPayment(2);
-    await PAY.settlePayment(b, 'card', p1.transactionId);
-    await L.buyAtCityhall(b, 5);
+    await buy(b, 5);
+    await L.buyAtStand(b, 5);
     const p2 = lastPayment(2);
-    t.tickets.push(...Array.from({ length: 5 }, () => ({ id: seq.ticket++, draw_id: openDraw().id, character_id: 200, price: 500, channel: 'phone' })));
+    t.tickets.push(...Array.from({ length: 5 }, () => ({ id: seq.ticket++, draw_id: openDraw().id, character_id: 200, price: 500, channel: 'stand' })));
     await PAY.settlePayment(b, 'card', p2.transactionId);
     expect(b.moneyBank).toBe(47_500); // zweite Zahlung erstattet
     expect(t.tickets.filter((x) => x.character_id === 200)).toHaveLength(10);
@@ -358,42 +395,123 @@ describe('Kauf im Rathaus', () => {
   });
   it('fällige Ziehung: kein Verkauf', async () => {
     await L.reschedule(new Date(Date.now() - 1000));
-    await L.buyAtCityhall(a, 1);
+    expect(await L.buyAtStand(a, 1)).toBe(false);
     expect(notes(1).at(-1)).toBe('Die Ziehung läuft gerade – bitte versuche es gleich noch einmal.');
   });
 });
 
-describe('Handy-App', () => {
-  it('nur mit Handy ohne Flugmodus; Kauf vom Bankkonto, App-Daten zurück', async () => {
-    await call('lottery_buy', 1, 1);
-    expect(t.tickets).toHaveLength(0);
-    a.inv.addItem(4, 1);
-    a.flightMode = true;
-    await call('lottery_buy', 1, 1);
-    expect(t.tickets).toHaveLength(0);
-    a.flightMode = false;
-    await call('lottery_buy', 1, 2); // mehr als die Höchstzahl 1
-    expect(t.tickets).toHaveLength(0);
-    await call('lottery_buy', 1, 1);
-    expect(a.moneyBank).toBe(0);
-    expect(t.tickets.filter((x) => x.channel === 'phone')).toHaveLength(1);
-    const data = JSON.parse(String(to(1, 'smartphone_setLotteryData').at(-1)!.args[0])) as Record<string, unknown>;
-    expect(data).toMatchObject({ own: 1, jackpot: 25_000, price: 50_000, maxTickets: 1, schedule: 'täglich um 20:00 Uhr' });
-    await call('lottery_buy', 1, 0); // ungültige Anzahl
-    expect(t.tickets).toHaveLength(1);
+describe('Nur am NPC (Ortsprüfung serverseitig)', () => {
+  beforeEach(() => openSales());
+
+  it('im Rathaus: kein Lotterie-Menüpunkt mehr, kein Kauf', async () => {
+    coords.set(1, [...HALL]);
+    await pressE(a.player, a);
+    const hall = lastMenu(1);
+    expect(hall.windowTitle).toBe('Stadthalle');
+    expect(hall.options.map((o) => o.function)).toEqual(['nativeUI_close', 'nativeUI_getSocialpay', 'nativeUI_getJoblist']);
+    expect(handlers.get('nativeUI_lottery')).toBeUndefined();
+    expect(await L.buyAtStand(a, 1)).toBe(false);
+    expect(to(1, 'window_show').filter((e) => e.args[0] === 'PaymentSelection')).toHaveLength(0);
   });
-  it('zu wenig Geld: nichts gebucht; DB-Fehler beim Speichern: Rückbuchung', async () => {
-    a.inv.addItem(4, 1);
-    a.moneyBank = 49_999;
-    expect(await L.buyByPhone(a, 1)).toBe(false);
-    expect(notes(1).at(-1)).toBe('Du hast nicht genug Geld auf der Bank!');
-    a.moneyBank = 60_000;
-    failTicketInsert = true;
-    expect(await L.buyByPhone(a, 1)).toBe(false);
-    expect(a.moneyBank).toBe(60_000);
+  it('E nur in 2,5 m; Menüpunkte nur in 6 m', async () => {
+    coords.set(1, [STAND.x + 3, STAND.y, STAND.z]);
+    await pressE(a.player, a);
+    expect(to(1, 'window_show')).toHaveLength(0);
+    coords.set(1, [STAND.x + 2, STAND.y, STAND.z]);
+    await pressE(a.player, a);
+    expect(lastMenu(1).windowTitle).toBe('Staatslotterie');
+    coords.set(1, [STAND.x + 10, STAND.y, STAND.z]); // Menü offen, aber weggegangen
+    await call('nativeUI_lotteryBuy1', 1);
+    expect(to(1, 'window_show').filter((e) => e.args[0] === 'PaymentSelection')).toHaveLength(0);
     expect(t.tickets).toHaveLength(0);
-    expect(openDraw()).toMatchObject({ tickets_sold: 0, jackpot: 0 });
-    expect(notes(1).at(-1)).toBe('Der Kauf konnte nicht abgeschlossen werden – das Geld wurde zurückgebucht.');
+  });
+  it('Zahlungsfenster offen, Stand verlassen: Bezahlung wird erstattet', async () => {
+    await L.buyAtStand(a, 1);
+    const pay = lastPayment(1);
+    coords.set(1, [STAND.x + 20, STAND.y, STAND.z]);
+    await PAY.settlePayment(a, 'card', pay.transactionId);
+    expect(a.moneyBank).toBe(50_000);
+    expect(t.tickets).toHaveLength(0);
+    expect(notes(1)).toContain('Du bist nicht mehr am Lotto-Stand.');
+  });
+});
+
+describe('Verkaufsfenster (ab der ersten Erinnerung bis zur Ziehung)', () => {
+  const WINDOW = 'Lose gibt es täglich von 19:00 bis 20:00 Uhr am Lotto-Stand am Würfelpark.';
+  const inMin = (m: number) => L.reschedule(new Date(Date.now() + m * 60_000));
+
+  it('außerhalb: Hinweis statt Zahlung; Menü zeigt das Zeitfenster', async () => {
+    await inMin(180);
+    expect(L.salesOpen()).toBe(false);
+    await pressE(a.player, a);
+    expect(lastMenu(1).options.find((o) => o.function === 'nativeUI_lotteryBuy1')!.description).toBe(WINDOW);
+    await call('nativeUI_lotteryBuy1', 1);
+    expect(notes(1).at(-1)).toBe(WINDOW);
+    expect(to(1, 'window_show').filter((e) => e.args[0] === 'PaymentSelection')).toHaveLength(0);
+    expect(t.tickets).toHaveLength(0);
+  });
+  it('Grenzen: 61 min vor der Ziehung zu, 59 min vorher offen; Vorlauf-Einstellung gilt auch für den Verkauf', async () => {
+    await inMin(61);
+    expect(L.salesOpen()).toBe(false);
+    await inMin(59);
+    expect(L.salesOpen()).toBe(true);
+    await SS.setSetting(fakeDb, 'lottery.reminderLeadMinutes', 30, 1);
+    expect(L.salesOpen()).toBe(false);
+    expect(L.salesWindowText()).toBe('Lose gibt es täglich von 19:30 bis 20:00 Uhr am Lotto-Stand am Würfelpark.');
+    // Erinnerungen aus: Verkaufsfenster bleibt
+    await SS.setSetting(fakeDb, 'lottery.reminderEnabled', false, 1);
+    await inMin(20);
+    expect(L.salesOpen()).toBe(true);
+  });
+  it('Texte für Wochentag und Schnellmodus', async () => {
+    expect(L.salesWindowText()).toBe(WINDOW);
+    await SS.setSetting(fakeDb, 'lottery.drawWeekday', '0', 1);
+    expect(L.salesWindowText()).toBe('Lose gibt es sonntags von 19:00 bis 20:00 Uhr am Lotto-Stand am Würfelpark.');
+    tuning.setQuickTest(true);
+    expect(L.salesWindowText()).toBe('Lose gibt es in den letzten 6 Minuten vor jeder Ziehung am Lotto-Stand am Würfelpark (Testmodus).');
+  });
+  it('vor der Ziehung geöffnetes Zahlungsfenster, nach der Ziehung bezahlt: Erstattung, kein Los in der Folgeziehung', async () => {
+    await openSales();
+    await L.buyAtStand(a, 1);
+    const pay = lastPayment(1);
+    await L.reschedule(new Date(Date.now() - 1000));
+    await L.runDueDraw();
+    await inMin(180); // Folgeziehung sicher außerhalb ihres Verkaufsfensters (unabhängig von der Uhrzeit des Testlaufs)
+    await PAY.settlePayment(a, 'card', pay.transactionId);
+    expect(a.moneyBank).toBe(50_000);
+    expect(t.tickets).toHaveLength(0);
+    expect(notes(1)).toContain(WINDOW);
+  });
+});
+
+describe('Entfernte Kaufwege (Handy-App, Rathaus)', () => {
+  it('kein Handy-Kauf mehr; App zeigt nur Daten mit Verkaufshinweis', async () => {
+    await openSales();
+    expect(handlers.get('lottery_buy')).toBeUndefined();
+    expect((L as unknown as Record<string, unknown>).buyByPhone).toBeUndefined();
+    expect((L as unknown as Record<string, unknown>).buyAtCityhall).toBeUndefined();
+    a.inv.addItem(4, 1);
+    await call('lottery_requestData', 1);
+    const data = JSON.parse(String(to(1, 'smartphone_setLotteryData').at(-1)!.args[0])) as Record<string, unknown>;
+    expect(data).toMatchObject({
+      own: 0,
+      price: 50_000,
+      maxTickets: 1,
+      schedule: 'täglich um 20:00 Uhr',
+      salesOpen: true,
+      sales: 'Lose gibt es täglich von 19:00 bis 20:00 Uhr am Lotto-Stand am Würfelpark. Bezahlt wird bar oder mit Karte.',
+    });
+  });
+  it('Altbestand: vor der Umstellung gekaufte Lose (Rathaus/Handy) zählen weiter für Höchstzahl und Ziehung', async () => {
+    const d = openDraw();
+    t.tickets.push({ id: seq.ticket++, draw_id: d.id, character_id: 100, price: 50_000, channel: 'phone' });
+    t.tickets.push({ id: seq.ticket++, draw_id: d.id, character_id: 200, price: 50_000, channel: 'cityhall' });
+    await openSales();
+    expect(await L.buyAtStand(a, 1)).toBe(false);
+    expect(notes(1).at(-1)).toBe('Du hast bereits 1 Los für diese Ziehung (höchstens 1 Los je Person).');
+    await L.reschedule(new Date(Date.now() - 1000));
+    rolls.push(25); // kein Gewinner, aber beide Altlose gezählt
+    expect(await L.runDueDraw()).toMatchObject({ ticketsSold: 2 });
   });
 });
 
@@ -411,7 +529,7 @@ describe('Erinnerungen ab 19:00 alle 15 Minuten (gelb)', () => {
     expect(L.runDueReminder(at(18, 59, 59))).toBeNull();
     const first = L.runDueReminder(at(19, 0, 10));
     expect(first).toBe(
-      'In 60 Minuten (20:00 Uhr) wird die Staatslotterie ausgelost! Jackpot: 25.000 $. Lose für 50.000 $ (höchstens 1 Los je Person) gibt es im Rathaus und in der Handy-App „Lotto“.',
+      'In 60 Minuten (20:00 Uhr) wird die Staatslotterie ausgelost! Jackpot: 25.000 $. Lose für 50.000 $ (höchstens 1 Los je Person) gibt es bis 20:00 Uhr nur am Lotto-Stand am Würfelpark – bar oder mit Karte.',
     );
     expect(L.runDueReminder(at(19, 0, 40))).toBeNull(); // derselbe Takt nur einmal
     expect(L.runDueReminder(at(19, 15, 0))).toContain('In 45 Minuten');
@@ -446,8 +564,8 @@ describe('Ziehung', () => {
 
   it('nicht fällig → nichts; kein Gewinner → gelbe Ankündigung, Jackpot übertragen, Folgeziehung angelegt', async () => {
     await legacy();
-    a.inv.addItem(4, 1);
-    await L.buyByPhone(a, 4); // Jackpot 1.000
+    await openSales();
+    await buy(a, 4); // Jackpot 1.000
     expect(await L.runDueDraw()).toBeNull();
     await makeDue();
     rolls.push(25); // ≥ 25 % → kein Gewinner
@@ -470,10 +588,10 @@ describe('Ziehung', () => {
   });
   it('Gewinner online: Gutschrift, persönliche Meldung + Handy-Nachricht; öffentlich OHNE Namen', async () => {
     await legacy();
-    a.inv.addItem(4, 1);
-    b.inv.addItem(4, 1);
-    await L.buyByPhone(a, 2);
-    await L.buyByPhone(b, 2);
+    await openSales();
+    await buy(a, 2);
+    await buy(b, 2);
+    b.inv.addItem(4, 1); // Handy für die Gewinn-Nachricht
     await makeDue();
     rolls.push(0, 3); // gewinnt; 4. Los (Ben)
     const out = await L.runDueDraw();
@@ -550,10 +668,10 @@ describe('Ziehung', () => {
   });
 });
 
-describe('/lotto und Rathaus-Info', () => {
+describe('/lotto', () => {
   it('zeigt Jackpot, Termin, Rhythmus und eigene Lose', async () => {
     const reg = await import('../src/server/chat/registry');
     await reg.commandHandler('/lotto')!({ p: a.player, c: a, message: '/lotto', words: ['/lotto'], check: ['/lotto'] });
-    expect(notes(1).at(-1)).toMatch(/^Jackpot: 0 \$ · Nächste Ziehung: \d{2}\.\d{2}\.\d{4} 20:00 \(täglich um 20:00 Uhr\) · Deine Lose: 0\/1 · Lospreis: 50\.000 \$$/);
+    expect(notes(1).at(-1)).toMatch(/^Jackpot: 0 \$ · Nächste Ziehung: \d{2}\.\d{2}\.\d{4} 20:00 \(täglich um 20:00 Uhr\) · Deine Lose: 0\/1 · Lospreis: 50\.000 \$ · Lose gibt es täglich von 19:00 bis 20:00 Uhr am Lotto-Stand am Würfelpark\.$/);
   });
 });

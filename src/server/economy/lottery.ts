@@ -1,5 +1,4 @@
 import { randomInt } from 'node:crypto';
-import { arg } from '../../shared/validation';
 import { formatGermanDateTime, parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { roundMoney } from '../../shared/math';
 import { characterOf, characters, type Character } from '../character/character';
@@ -10,10 +9,12 @@ import { hooks } from '../core/hooks';
 import { logMoney } from '../core/gamelog';
 import { createLogger } from '../core/logger';
 import { announceAll, notify } from '../core/notify';
-import type { IvPlayer } from '../core/player';
+import type { IvPlayer, Vec3 } from '../core/player';
 import { defineSetting, onSettingChange } from '../core/server-settings';
 import { every } from '../core/timers';
 import { quickTest, tune } from '../core/tuning';
+import { addBlip, createWorldPed } from '../core/world-entities';
+import { onPressE } from '../keypress/press-e';
 import { reachable } from '../phone/data';
 import { announceColor } from '../admin/commands/shared';
 import { requestPayment } from './payment';
@@ -22,8 +23,18 @@ import { trackAchievement } from '../character/achievements';
 /**
  * Staatslotterie als Geldsenke (neu 13.12.2026, Betreiberfreigabe).
  *
- * - Lose kaufen: im Rathaus (Menü „Staatslotterie“, world/cityhall.ts; Bar oder Karte über die Zahlungsauswahl) und in
- *   der Handy-App „Lotto“ (nur vom Bankkonto, Handy nötig, kein Flugmodus). Stand per /lotto.
+ * - Lose kaufen (Betreiberwunsch 13.12.2026: „am würfelpark an einem gebäude ein npc wo man lotto ticket kaufen muss,
+ *   kaufen kann man erst ab 19 uhr sobald die erste meldung kommt, man soll nur da ticket kaufen können und da
+ *   zahlungsmethode abfrage“): NUR noch am Lotto-Stand (NPC) am Würfelpark (Legion Square), E öffnet das Menü, bezahlt
+ *   wird über die Zahlungsauswahl (Bar oder Karte, economy/payment.ts). Der Kauf im Rathaus-Menü und in der Handy-App
+ *   „Lotto“ wurde entfernt; die App zeigt nur noch Jackpot, Termin, eigene Lose und den Verkaufshinweis. Vorher
+ *   gekaufte Lose (Kanal „cityhall“/„phone“) bleiben gültig und werden mitgezogen.
+ * - Verkaufsfenster: von der ersten Erinnerung bis zur Ziehung (Standard 19:00–20:00). Beginn = Einstellung
+ *   „Erinnerungen/Losverkauf: Beginn vor der Ziehung“ (dieselbe Zeitquelle wie die Erinnerungen, Schnellmodus: die
+ *   letzten 6 Minuten vor der Ziehung). Geprüft vor der Zahlung UND beim Speichern (ein vor 20:00 geöffnetes, erst
+ *   nach der Ziehung bezahltes Zahlungsfenster wird erstattet, sonst landete das Los in der Folgeziehung).
+ * - Ortsprüfung serverseitig: E nur in 2,5 m um den NPC, Menüpunkte und die Zahlung nur in 6 m (Spielraum, solange das
+ *   Fenster offen ist). Stand per /lotto.
  * - Lospreis, Höchstzahl je Charakter und Ziehung, Jackpot-Anteil, Gewinnchance und Ziehungstermin sind Einstellungen
  *   (/settings, Kategorie „Staatslotterie“). Schnellmodus (islandv_quicktest): Ziehung alle 10 Minuten.
  *
@@ -42,14 +53,15 @@ import { trackAchievement } from '../character/achievements';
  * - Umstellung: Eine beim Start noch offene Ziehung mit späterem Termin (bisher Sonntag) wird auf den nächsten
  *   Tagestermin vorgezogen; ihre Lose bleiben gültig und werden dort mitgezogen (bezahlt, Jackpot-Anteil bereits im
  *   Topf – Erstatten hieße, den Jackpot wieder zu kürzen). Ein überfälliger Termin wird wie bisher nachgeholt.
+ * - Erinnerungen weisen auf den Lotto-Stand am Würfelpark und die Zahlungsart (Bar oder Karte) hin.
  * - Geldsenke: Vom Lospreis geht der Jackpot-Anteil (Standard 50 %) in den Jackpot, der Rest verschwindet.
  * - Ziehung: Mit der Gewinnchance (Standard 25 %) wird unter allen Losen der Ziehung eines gleichverteilt gezogen
  *   (node:crypto randomInt); sein Besitzer gewinnt den ganzen Jackpot. Sonst wird der Jackpot übertragen.
  *
  * Konsistenz:
- * - Kauf: Das Geld wird zuerst abgebucht, dann werden die Lose in einer Transaktion gespeichert (Ziehungszeile mit
- *   FOR UPDATE gesperrt, Höchstzahl in der Transaktion geprüft). Scheitert das Speichern, wird das Geld zurückgebucht
- *   (Rathaus: payment.ts erstattet bei Fehler der Fortsetzung; Handy: hier).
+ * - Kauf: Das Geld wird zuerst abgebucht (payment.ts, Bar oder Karte mit Geldverlauf), dann werden die Lose in einer
+ *   Transaktion gespeichert (Ziehungszeile mit FOR UPDATE gesperrt, Höchstzahl in der Transaktion geprüft). Scheitert
+ *   das Speichern (auch: Verkaufsfenster zu, Stand verlassen), erstattet payment.ts den Betrag auf demselben Weg.
  * - Ziehung: Status open → drawn, Gutschrift auf das Bankkonto (`characters.moneyBank`, auch offline) und Anlegen der
  *   Folgeziehung mit Übertrag laufen in EINER Transaktion. Jeder Termin hat einen eindeutigen `draw_key`; eine gezogene
  *   Ziehung wird nach einem Neustart nicht erneut gezogen. Ein beim Start überfälliger Termin wird nachgeholt.
@@ -101,11 +113,12 @@ const S_HOUR = defineSetting({ key: 'lottery.drawHour', label: 'Ziehung: Stunde'
 const S_MINUTE = defineSetting({ key: 'lottery.drawMinute', label: 'Ziehung: Minute', category: CATEGORY, type: 'int', default: 0, min: 0, max: 59 });
 // Erinnerungen vor der Ziehung (Betreiberwunsch 13.12.2026: ab 19 Uhr alle 15 Minuten, gelb)
 const S_REMIND = defineSetting({ key: 'lottery.reminderEnabled', label: 'Erinnerungen vor der Ziehung', category: CATEGORY, hint: 'gelbe Ankündigung an alle Spieler', type: 'bool', default: true });
+// 13.12.2026: zugleich Beginn des Losverkaufs („kaufen kann man erst ab 19 uhr sobald die erste meldung kommt“)
 const S_REMIND_LEAD = defineSetting({
   key: 'lottery.reminderLeadMinutes',
-  label: 'Erinnerungen: Beginn vor der Ziehung (Minuten)',
+  label: 'Erinnerungen und Losverkauf: Beginn vor der Ziehung (Minuten)',
   category: CATEGORY,
-  hint: '60 = ab 19:00 bei Ziehung um 20:00',
+  hint: '60 = Erinnerungen und Verkauf ab 19:00 bei Ziehung um 20:00 (Verkauf auch bei ausgeschalteten Erinnerungen)',
   type: 'int',
   default: 60,
   min: 1,
@@ -129,6 +142,50 @@ const REMIND_GRACE_MS = 90_000;
 
 export const ticketPrice = (): number => S_PRICE.get();
 export const maxTickets = (): number => S_MAX.get();
+
+/* ---------- Lotto-Stand am Würfelpark ---------- */
+
+/**
+ * Lotto-Stand (NPC) am Würfelpark = Legion Square (Projektdaten: gangwar_location 5 und paintball 2 „Würfelpark“,
+ * shop 78 „24/7 Würfelpark“). Betreiber kann verschieben: Koordinaten/Blickrichtung hier ändern (Neustart nötig).
+ *
+ * Wahl der Position (13.12.2026, NICHT ingame geprüft): Einziger aktiver, vom Betreiber gesetzter Interaktionspunkt
+ * am Platz mit Gebäudebezug ist der 24/7-Verkäufer (shop 78: 188.69 / -889.19 / 30.71, Blick -112,4° ≈ 247,6°). Der
+ * Stand steht an derselben Front 5 m weiter Richtung Platzmitte (entlang der Front, gleiche Höhe und Blickrichtung) –
+ * damit begehbarer Platz/Gehweg statt Fahrbahn und kein Überlappen der E-Bereiche (24/7: 2 m, Stand: 2,5 m).
+ * Modell s_m_m_strvend_01 (Straßenverkäufer; im Bestand schon für shop 63 verwendet).
+ */
+export const LOTTERY_STAND: Vec3 & { name: string; heading: number; model: string } = {
+  name: 'Lotto-Annahme Würfelpark',
+  x: 186.81,
+  y: -893.83,
+  z: 30.71,
+  heading: 247.6,
+  model: 's_m_m_strvend_01',
+};
+/** E am Stand */
+const STAND_RANGE = 2.5;
+/** Menüpunkte und Bezahlen: etwas Spielraum für Bewegung, solange das Fenster offen ist (wie Rathaus/Mietwagen) */
+const STAND_ACTION_RANGE = 6;
+const STAND_CHANNEL = 'stand';
+export const nearLotteryStand = (p: IvPlayer, range = STAND_ACTION_RANGE): boolean => p.distanceTo(LOTTERY_STAND) <= range;
+
+/* ---------- Verkaufsfenster ---------- */
+
+/** Vorlauf der Erinnerungen = Beginn des Losverkaufs vor der Ziehung (ms) */
+const leadMs = (): number => (quickTest() ? QUICK_REMIND_LEAD_MIN : S_REMIND_LEAD.get()) * 60_000;
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** Text des Verkaufsfensters, z. B. „Lose gibt es täglich von 19:00 bis 20:00 Uhr am Lotto-Stand am Würfelpark.“ */
+export function salesWindowText(): string {
+  if (quickTest()) return `Lose gibt es in den letzten ${QUICK_REMIND_LEAD_MIN} Minuten vor jeder Ziehung am Lotto-Stand am Würfelpark (Testmodus).`;
+  const end = S_HOUR.get() * 60 + S_MINUTE.get();
+  const start = (((end - S_REMIND_LEAD.get()) % 1440) + 1440) % 1440;
+  const hm = (m: number) => `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
+  const day = S_WEEKDAY.get();
+  const days = day === DAILY ? 'täglich' : `${(WEEKDAYS[Number(day)] ?? 'Sonntag').toLowerCase()}s`;
+  return `Lose gibt es ${days} von ${hm(start)} bis ${hm(end)} Uhr am Lotto-Stand am Würfelpark.`;
+}
 
 /* ---------- Termin ---------- */
 
@@ -179,7 +236,14 @@ let drawing = false;
 let lastResult = '';
 /** zuletzt gesendete Erinnerung („Ziehungs-ID:Taktzeitpunkt“), damit jede höchstens einmal kommt */
 let lastReminder = '';
-const buying = new Set<number>();
+
+/** Losverkauf offen? Von der ersten Erinnerung (Ziehung − Vorlauf) bis zur Ziehung, nicht während der Ziehung */
+export function salesOpen(now = Date.now()): boolean {
+  const d = open;
+  if (!d || drawing) return false;
+  const at = d.scheduledAt.getTime();
+  return now >= at - leadMs() && now < at;
+}
 
 const characterById = (id: number) => [...characters.values()].find((c) => c.characterId === id);
 
@@ -198,7 +262,6 @@ export function resetLottery(): void {
   drawing = false;
   lastResult = '';
   lastReminder = '';
-  buying.clear();
 }
 
 /** Öffentliches Ergebnis – ohne Gewinnernamen (Betreiberwunsch 13.12.2026) */
@@ -296,6 +359,7 @@ export async function purchaseProblem(c: Character, count: number): Promise<stri
   const d = open;
   if (!d) return 'Die Staatslotterie ist gerade nicht verfügbar.';
   if (drawing || Date.now() >= d.scheduledAt.getTime()) return 'Die Ziehung läuft gerade – bitte versuche es gleich noch einmal.';
+  if (!salesOpen()) return salesWindowText();
   const max = maxTickets();
   const owned = await ownTickets(c.characterId, d.id);
   if (owned + count > max)
@@ -306,13 +370,17 @@ export async function purchaseProblem(c: Character, count: number): Promise<stri
 }
 
 /**
- * Lose speichern (nach der Abbuchung). Wirft LotteryError (Ziehung geschlossen, Höchstzahl) oder DB-Fehler – der
- * Aufrufer bucht dann zurück. Liefert die Zahl eigener Lose dieser Ziehung.
+ * Lose speichern (nach der Abbuchung). Wirft LotteryError (Ziehung geschlossen, Verkaufsfenster zu, Höchstzahl) oder
+ * DB-Fehler – payment.ts erstattet dann. Liefert die Zahl eigener Lose dieser Ziehung. Kanal immer „stand“ (seit
+ * 13.12.2026 einziger Verkaufsweg; Altbestand „cityhall“/„phone“ bleibt in der Tabelle).
  */
-export async function storeTickets(c: Character, count: number, unitPrice: number, channel: 'cityhall' | 'phone'): Promise<number> {
+export async function storeTickets(c: Character, count: number, unitPrice: number): Promise<number> {
   const d = open;
+  const channel = STAND_CHANNEL;
   if (!d) throw new LotteryError('unavailable', 'Die Staatslotterie ist gerade nicht verfügbar.');
   if (drawing || Date.now() >= d.scheduledAt.getTime()) throw new LotteryError('closed', 'Die Ziehung läuft gerade – bitte versuche es gleich noch einmal.');
+  // Zahlungsfenster vor 20:00 geöffnet, aber erst nach der Ziehung bezahlt: offen ist dann schon die Folgeziehung
+  if (!salesOpen()) throw new LotteryError('closed', salesWindowText());
   const max = maxTickets();
   const total = roundMoney(unitPrice * count);
   const toJackpot = roundMoney((total * S_SHARE.get()) / 100);
@@ -339,61 +407,32 @@ export async function storeTickets(c: Character, count: number, unitPrice: numbe
 const validCount = (count: number) => Number.isInteger(count) && count >= 1 && count <= maxTickets();
 const ticketsText = (n: number) => (n === 1 ? '1 Los' : `${n} Lose`);
 
-/** Rathaus: Zahlungsauswahl (Bar/Karte), danach Lose speichern; Fehler → payment.ts erstattet */
-export async function buyAtCityhall(c: Character, count: number): Promise<void> {
+/**
+ * Lotto-Stand: Ortsprüfung, Vorprüfung (Verkaufsfenster, Höchstzahl), dann Zahlungsauswahl Bar/Karte (payment.ts,
+ * bucht mit Geldverlauf ab). Danach Lose speichern; jeder Fehler der Fortsetzung → payment.ts erstattet auf demselben Weg.
+ * Liefert true, wenn die Zahlungsauswahl geöffnet wurde.
+ */
+export async function buyAtStand(c: Character, count: number): Promise<boolean> {
   const p = c.player;
-  if (!validCount(count)) return;
+  if (!validCount(count) || !nearLotteryStand(p)) return false;
   const problem = await purchaseProblem(c, count);
   if (problem) {
     notify(p, 'red', HEADER, problem);
-    return;
+    return false;
   }
   const unit = ticketPrice();
   requestPayment(c, HEADER, `${ticketsText(count)} der Staatslotterie`, roundMoney(unit * count), async (payer) => {
     try {
-      const owned = await storeTickets(payer, count, unit, 'cityhall');
+      // Zahlungsfenster bleibt bis zu 10 min offen: Ort beim Bezahlen erneut prüfen
+      if (!nearLotteryStand(payer.player)) throw new LotteryError('closed', 'Du bist nicht mehr am Lotto-Stand.');
+      const owned = await storeTickets(payer, count, unit);
       notify(payer.player, 'green', HEADER, `Du hast ${ticketsText(count)} gekauft (jetzt ${owned}/${maxTickets()}). Ziehung: ${when(open!.scheduledAt)}. Viel Glück!`);
     } catch (e) {
       if (e instanceof LotteryError) notify(payer.player, 'red', HEADER, e.message);
       throw e;
     }
   });
-}
-
-/** Handy-App: Abbuchung vom Bankkonto, bei Fehler Rückbuchung */
-export async function buyByPhone(c: Character, count: number): Promise<boolean> {
-  const p = c.player;
-  if (!reachable(c) || !validCount(count) || buying.has(c.characterId)) return false;
-  buying.add(c.characterId);
-  try {
-    const problem = await purchaseProblem(c, count);
-    if (problem) {
-      notify(p, 'red', HEADER, problem);
-      return false;
-    }
-    const unit = ticketPrice();
-    const total = roundMoney(unit * count);
-    if (c.moneyBank < total) {
-      notify(p, 'red', HEADER, 'Du hast nicht genug Geld auf der Bank!');
-      return false;
-    }
-    c.bankTransaction(`Staatslotterie: ${ticketsText(count)}`, -total);
-    try {
-      const owned = await storeTickets(c, count, unit, 'phone');
-      notify(p, 'green', HEADER, `Du hast ${ticketsText(count)} für ${dollars(total)} gekauft (jetzt ${owned}/${maxTickets()}). Viel Glück!`);
-      return true;
-    } catch (e) {
-      c.bankTransaction(`Erstattung: Staatslotterie ${ticketsText(count)}`, total);
-      if (e instanceof LotteryError) notify(p, 'red', HEADER, `${e.message} Das Geld wurde zurückgebucht.`);
-      else {
-        log.error(`Loskauf per Handy von #${c.characterId} fehlgeschlagen – erstattet`, e);
-        notify(p, 'red', HEADER, 'Der Kauf konnte nicht abgeschlossen werden – das Geld wurde zurückgebucht.');
-      }
-      return false;
-    }
-  } finally {
-    buying.delete(c.characterId);
-  }
+  return true;
 }
 
 /* ---------- Anzeige ---------- */
@@ -409,6 +448,10 @@ export interface LotteryInfo {
   winChance: number;
   lastResult: string;
   available: boolean;
+  /** Verkaufshinweis (Ort und Zeitfenster), seit 13.12.2026 */
+  sales: string;
+  /** Verkaufsfenster gerade offen */
+  salesOpen: boolean;
 }
 export async function lotteryInfo(c: Character): Promise<LotteryInfo> {
   const d = open;
@@ -422,6 +465,8 @@ export async function lotteryInfo(c: Character): Promise<LotteryInfo> {
     winChance: S_CHANCE.get(),
     lastResult,
     available: d !== null,
+    sales: `${salesWindowText()} Bezahlt wird bar oder mit Karte.`,
+    salesOpen: salesOpen(),
   };
 }
 
@@ -431,15 +476,15 @@ export async function showLotteryInfo(c: Character): Promise<void> {
     notify(c.player, 'red', HEADER, 'Die Staatslotterie ist gerade nicht verfügbar.');
     return;
   }
-  const text = `Jackpot: ${dollars(i.jackpot)} · Nächste Ziehung: ${i.nextDraw} (${i.schedule}) · Deine Lose: ${i.own}/${i.maxTickets} · Lospreis: ${dollars(i.price)}`;
+  const text = `Jackpot: ${dollars(i.jackpot)} · Nächste Ziehung: ${i.nextDraw} (${i.schedule}) · Deine Lose: ${i.own}/${i.maxTickets} · Lospreis: ${dollars(i.price)} · ${salesWindowText()}`;
   notify(c.player, 'yellow', HEADER, i.lastResult ? `${text} · Zuletzt: ${i.lastResult}` : text, 20);
 }
 
-/* ---------- Rathaus-Menü (Ereignisse registriert world/cityhall.ts mit Ortsprüfung) ---------- */
+/* ---------- Menü am Lotto-Stand (bis 13.12.2026 Untermenü im Rathaus, world/cityhall.ts) ---------- */
 
 const MENU_TTL = 10 * 60_000;
+/** Menü-Ereignisse; Namen wie bisher im Rathaus, jetzt nur nach E am Stand freigegeben und mit Ortsprüfung */
 export const LOTTERY_MENU = {
-  open: 'nativeUI_lottery',
   info: 'nativeUI_lotteryInfo',
   buy1: 'nativeUI_lotteryBuy1',
   buy5: 'nativeUI_lotteryBuy5',
@@ -450,19 +495,29 @@ export function rearmLotteryMenu(p: IvPlayer): void {
   for (const e of MENU_ACTIONS) expectCallback(p, e, MENU_TTL);
 }
 
-export function sendLotteryMenu(p: IvPlayer): void {
-  rearmLotteryMenu(p);
+/** Menüdaten (NativeUI) des Lotto-Stands */
+export function lotteryMenu(): { windowTitle: string; options: { id: number; title: string; description: string; function: string }[] } {
   const price = ticketPrice();
   const max = maxTickets();
   const jackpot = open ? dollars(open.jackpot) : '-';
+  const sale = salesOpen() ? `Preis: ${dollars(price)} · bar oder mit Karte · höchstens ${ticketsText(max)} je Ziehung` : salesWindowText();
   const options = [
     { id: 0, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' },
     { id: 1, title: 'Jackpot & Ziehung', description: `Aktueller Jackpot: ${jackpot} · Ziehung ${scheduleText()}`, function: LOTTERY_MENU.info },
-    { id: 2, title: '1 Los kaufen', description: `Preis: ${dollars(price)} · höchstens ${ticketsText(max)} je Ziehung`, function: LOTTERY_MENU.buy1 },
+    { id: 2, title: '1 Los kaufen', description: sale, function: LOTTERY_MENU.buy1 },
   ];
   // „5 Lose“ nur, wenn die Höchstzahl es zulässt (Standard seit 13.12.2026: 1 Los); das Ereignis bleibt registriert
-  if (max >= 5) options.push({ id: 3, title: '5 Lose kaufen', description: `Preis: ${dollars(price * 5)}`, function: LOTTERY_MENU.buy5 });
-  p.triggerEvent('nativeUI_sendData', JSON.stringify({ windowTitle: 'Staatslotterie', options }));
+  if (max >= 5) options.push({ id: 3, title: '5 Lose kaufen', description: `Preis: ${dollars(price * 5)} · bar oder mit Karte`, function: LOTTERY_MENU.buy5 });
+  return { windowTitle: 'Staatslotterie', options };
+}
+
+/** E am Lotto-Stand: Menü öffnen (nur zu Fuß, in 2,5 m) */
+export function pressELotteryStand(p: IvPlayer): boolean {
+  if (!nearLotteryStand(p, STAND_RANGE)) return false;
+  if (GetVehiclePedIsIn(p.ped, false) !== 0) return false;
+  rearmLotteryMenu(p);
+  p.triggerEvent('window_show', 'NativeUI', JSON.stringify(lotteryMenu()));
+  return true;
 }
 
 /* ---------- Ziehung ---------- */
@@ -605,7 +660,7 @@ export async function notifyPendingWins(c: Character, q: Queryable = db()): Prom
 export function runDueReminder(now = new Date()): string | null {
   const d = open;
   if (!d || drawing || !S_REMIND.get()) return null;
-  const lead = (quickTest() ? QUICK_REMIND_LEAD_MIN : S_REMIND_LEAD.get()) * 60_000;
+  const lead = leadMs(); // zugleich Beginn des Losverkaufs (salesOpen)
   const step = (quickTest() ? QUICK_REMIND_STEP_MIN : S_REMIND_STEP.get()) * 60_000;
   const at = d.scheduledAt.getTime();
   const start = at - lead;
@@ -621,7 +676,8 @@ export function runDueReminder(now = new Date()): string | null {
   const minutes = Math.max(1, Math.round((at - slotAt) / 60_000));
   const text =
     `In ${minutes} Minuten (${hhmm(d.scheduledAt)} Uhr) wird die Staatslotterie ausgelost! Jackpot: ${dollars(d.jackpot)}. ` +
-    `Lose für ${dollars(ticketPrice())} (höchstens ${ticketsText(maxTickets())} je Person) gibt es im Rathaus und in der Handy-App „Lotto“.`;
+    `Lose für ${dollars(ticketPrice())} (höchstens ${ticketsText(maxTickets())} je Person) gibt es bis ${hhmm(d.scheduledAt)} Uhr ` +
+    'nur am Lotto-Stand am Würfelpark – bar oder mit Karte.';
   announceYellow(text);
   return text;
 }
@@ -647,20 +703,39 @@ export function registerLottery(): void {
   command('/lotto', async ({ c }) => {
     await showLotteryInfo(c);
   });
-  // Handy-App „Lotto“
+  // Handy-App „Lotto“: nur noch Anzeige (Kauf per Handy entfernt 13.12.2026, Betreiberwunsch „nur da ticket kaufen“)
   onClient('lottery_requestData', [], async (p) => {
     const c = characterOf(p);
     if (c && reachable(c)) p.triggerEvent('smartphone_setLotteryData', JSON.stringify(await lotteryInfo(c)));
   });
+
+  // Lotto-Stand am Würfelpark: NPC, Blip, E-Menü; Menüpunkte nur nach E am Stand (Freigabe) und in 6 m
+  if (typeof CreatePed === 'function') createWorldPed(GetHashKey(LOTTERY_STAND.model), LOTTERY_STAND, LOTTERY_STAND.heading, 'Staatslotterie');
+  addBlip(52, LOTTERY_STAND, 0.8, 5, LOTTERY_STAND.name, 255, true, 'shops');
+  onPressE('lotteryStand', (p) => pressELotteryStand(p));
+  const atStand = (fn: (p: IvPlayer, c: Character) => unknown) => async (p: IvPlayer) => {
+    const c = characterOf(p);
+    if (c && nearLotteryStand(p)) await fn(p, c);
+  };
   onClient(
-    'lottery_buy',
-    [arg.int(1, 100)] as const,
-    async (p, count) => {
-      const c = characterOf(p);
-      if (!c) return;
-      await buyByPhone(c, count);
-      if (reachable(c)) p.triggerEvent('smartphone_setLotteryData', JSON.stringify(await lotteryInfo(c)));
-    },
-    { cost: 3 },
+    LOTTERY_MENU.info,
+    [],
+    atStand((p, c) => {
+      rearmLotteryMenu(p); // Menü bleibt offen
+      return showLotteryInfo(c);
+    }),
+    { requireExpectation: true },
   );
+  // Kauf: Ratenlimit-Gewicht 3 wie zuvor der Handy-Kauf; bei Ablehnung (Zeitfenster, Höchstzahl) bleibt das Menü bedienbar
+  for (const [event, count] of [[LOTTERY_MENU.buy1, 1], [LOTTERY_MENU.buy5, 5]] as const) {
+    onClient(
+      event,
+      [],
+      atStand((p, c) => {
+        rearmLotteryMenu(p);
+        return buyAtStand(c, count);
+      }),
+      { requireExpectation: true, cost: 3 },
+    );
+  }
 }

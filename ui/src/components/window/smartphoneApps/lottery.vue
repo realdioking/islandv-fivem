@@ -4,7 +4,7 @@
             <div class="sp_phone_content_head_taxi">
                 <div class="sp_phone_sub_cat_li flex-fill">Staatslotterie</div>
             </div>
-            <!-- 13.12.2026: Lose der Staatslotterie (Server: economy/lottery.ts). Kauf nur vom Bankkonto; alle Prüfungen serverseitig -->
+            <!-- 13.12.2026: Staatslotterie (Server: economy/lottery.ts). Nur Anzeige – Lose gibt es auf Betreiberwunsch nur am Lotto-Stand am Würfelpark (Bar oder Karte) -->
             <div v-dragscroll="true" class="sp_phone_content_lifeinvader lot">
                 <div v-if="info && info.available">
                     <div class="lot_card">
@@ -16,11 +16,11 @@
                     <div class="lot_row"><span>Deine Lose</span><span>{{ info.own }} / {{ info.maxTickets }}</span></div>
                     <div class="lot_row"><span>Lospreis</span><span>$ {{ $money(info.price) }}</span></div>
                     <div class="lot_row"><span>Gewinnchance je Ziehung</span><span>{{ info.winChance }} %</span></div>
-                    <div class="lot_buttons">
-                        <button class="lot_btn" :disabled="busy || remaining < 1" @click="buy(1)">1 Los kaufen</button>
-                        <button v-if="info.maxTickets >= 5" class="lot_btn" :disabled="busy || remaining < 5" @click="buy(5)">5 Lose kaufen</button>
+                    <div class="lot_sale" :class="{ lot_sale_open: info.salesOpen }">
+                        <div class="lot_sale_title">{{ info.salesOpen ? "Verkauf läuft" : "Verkauf geschlossen" }}</div>
+                        <div>{{ info.sales }}</div>
                     </div>
-                    <div class="lot_hint">Bezahlt wird vom Bankkonto. Höchstens {{ info.maxTickets }} {{ info.maxTickets === 1 ? "Los" : "Lose" }} je Person und Ziehung.</div>
+                    <div class="lot_hint">Höchstens {{ info.maxTickets }} {{ info.maxTickets === 1 ? "Los" : "Lose" }} je Person und Ziehung.</div>
                     <div v-if="info.lastResult" class="lot_last">{{ info.lastResult }}</div>
                 </div>
                 <div v-else-if="info" class="lot_hint">Die Staatslotterie ist gerade nicht verfügbar.</div>
@@ -48,23 +48,11 @@
         data() {
             return {
                 info: null,
-                busy: false,
-            }
-        },
-        computed: {
-            remaining() {
-                return this.info ? this.info.maxTickets - this.info.own : 0
             }
         },
         methods: {
             setData(info) {
                 this.info = info
-                this.busy = false
-            },
-            buy(count) {
-                if (this.busy) return
-                this.busy = true
-                mp.trigger('lottery_buy', count)
             }
         },
         mounted: function () {
@@ -96,19 +84,17 @@
     border-bottom: 0.1vh solid rgba(255, 255, 255, 0.08);
     color: rgba(255, 255, 255, 0.85);
 }
-.lot_buttons { display: flex; gap: 0.6vh; margin-top: 1.2vh; }
-.lot_btn {
-    flex: 1;
-    border: 0;
+.lot_sale {
+    margin-top: 1.2vh;
+    padding: 0.8vh 1vh;
     border-radius: 0.8vh;
-    padding: 0.8vh 0;
-    font-size: 1vh;
-    color: #fff;
-    background: #2f8f52;
-    cursor: pointer;
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 0.95vh;
+    line-height: 1.35;
 }
-.lot_btn:disabled { background: rgba(255, 255, 255, 0.15); color: rgba(255, 255, 255, 0.5); cursor: default; }
+.lot_sale_open { background: rgba(47, 143, 82, 0.35); }
+.lot_sale_title { font-weight: 600; margin-bottom: 0.3vh; }
 .lot_hint { margin-top: 0.8vh; font-size: 0.9vh; color: rgba(255, 255, 255, 0.6); text-align: center; }
 .lot_last { margin-top: 1vh; font-size: 0.9vh; color: rgba(255, 255, 255, 0.7); }
 </style>
-<style scoped src="../../../style/theme/gen/components/window/smartphoneApps/lottery.css"></style>

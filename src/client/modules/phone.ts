@@ -276,8 +276,8 @@ export function initPhone(): void {
   toComponent('smartphone_setTaxiDriverData', 'service', 'setTaxiDrivers', false);
   toComponent('smartphone_setTaxiData', 'taxi', 'setData', false);
 
-  // Staatslotterie (13.12.2026, server economy/lottery.ts)
-  forward('lottery_requestData', 'lottery_buy');
+  // Staatslotterie (13.12.2026, server economy/lottery.ts) – nur Anzeige; Lose gibt es nur am Lotto-Stand am Würfelpark
+  forward('lottery_requestData');
   toComponent('smartphone_setLotteryData', 'lottery', 'setData', true);
 
   // Weazel News (13.12.2026, server business/weazel-news.ts): Artikel lesen, Redaktion, Werbeplätze
