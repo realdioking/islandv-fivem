@@ -1,0 +1,16 @@
+# Kopie des Dienstes, der FXServer mit txAdmin startet (/etc/systemd/system/fivem.service).
+[Unit]
+Description=FiveM IslandV (txAdmin)
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/fivem/data
+Environment=TXHOST_DATA_PATH=/home/ubuntu/fivem/txData
+ExecStart=/home/ubuntu/fivem/server/run.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

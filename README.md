@@ -29,3 +29,6 @@ npm run build      # Bundles nach resources/[islandv]/islandv/dist
 ## Laufzeit-Assets der Oberfläche
 Die Ordner `icons/` und `sounds/` aus `RAGEMP\server-files\client_packages\browser` nach `ui/public/` kopieren
 (ergibt `ui/public/icons/…` und `ui/public/sounds/…`). Der UI-Build übernimmt sie nach `html/`.
+
+## Linux-Server
+Betrieb und automatische Updates auf dem VPS: siehe `deploy/server/README.md`.
