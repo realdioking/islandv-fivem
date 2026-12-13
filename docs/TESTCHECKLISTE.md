@@ -374,6 +374,20 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Mietwagen am LSIA mieten, abschließen (L), Motor (O), Rückgabe mit Kaution; `/firmenverleih`
 - [ ] Dietrich an NPC-Wagen: aufbrechen, im Wagen kurzschließen, beim Hehler (Gang) verkaufen; Spielerfahrzeug → Alarm + Leitstelle
 
+## 14. Fehlerrunde (13.12.2026)
+
+- [ ] FIB-Mitglied im Dienst suspendieren → Dienstwaffen weg, Zivilwaffen bleiben; dasselbe bei GTF-Entzug und Army/DOJ-Kündigung
+- [ ] Neuer Charakter: Creator abschließen, herumlaufen, reconnecten → Position gespeichert
+- [ ] Waffe nachladen/Resync (F8 `iv:weapon:resync` bzw. Waffenwechsel) → Munition bleibt gleich; Munitionsanzeige nach Schüssen korrekt (Cap je Typ)
+- [ ] Friseur: Zahlung abbrechen → altes Aussehen, Fenster zu, beweglich
+- [ ] Rang 0: Payday-Lohn, Ausrüstung am Spind, Einzahlen in Fraktionsbank; Akteneintrag löschen verweigert
+- [ ] Paintball: kurz vor Rundenende sterben → am Eingang lebendig
+- [ ] Kleidungsmenü (Kleidung an/aus) offen → laufen möglich
+- [ ] Funk: Taste drücken → sofort hörbar, loslassen → sofort stumm
+- [ ] Firmen-Mietwagen: anderes Firmenmitglied kann nicht einsteigen/einparken; Kaution bei Rückgabe
+- [ ] Routenjob: normale Tour bezahlt; Teleport zum Ziel → ohne Lohn
+- [ ] Gangwar an Ort einer dritten Gang → Gebiet bleibt beim Besitzer
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

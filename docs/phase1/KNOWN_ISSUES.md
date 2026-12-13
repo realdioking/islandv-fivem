@@ -355,6 +355,20 @@ Diese Punkte werden bei der Migration **nicht stillschweigend geändert**. Siche
 | BUG-26 | Niedrig | bestätigt | /ajail und /cpjail übernahmen den Grund kleingeschrieben (`ToLower` auf die ganze Nachricht). | ChatEvent.cs:712 | **verbessert**: Der Grund behält die Originalschreibweise. |
 | BUG-16 | Mittel | bestätigt | `CharacterSkin.load` startet fünf `async void`-Abfragen und wendet den Skin sofort an (Wettlauf). Der Skin wird dadurch teils mit Standardwerten angezeigt. | Handler/Characters/CharacterSkin.cs | **behoben**: Der Skin wird erst nach allen Abfragen angewendet. |
 
+### Gesamt-Fehleranalyse 13.12.2026 (Port)
+
+Rund 50 Funde in 7 Prüfbereichen, behoben (Details im Git-Verlauf vom 13.12.2026 und in docs/CHANGELOG.md). Noch offen:
+
+| ID | Schwere | Beschreibung | Stand |
+|---|---|---|---|
+| AUD-01 | Mittel | Munitionstyp-Abzug: Liegt der Vorrat aller Waffen eines Typs über dem GTA-Höchstwert, zieht der Server die Differenz als Schüsse ab. Höchstwerte je Typ müssen ingame (GetMaxAmmo) gemessen werden. | offen, ingame messen |
+| AUD-02 | Niedrig | `laptop_lsc_servicesActive` (client laptop.ts) ist toter Code (keine LSC-App, kein Server-Handler). | Entfernung braucht Zustimmung |
+| AUD-03 | Niedrig | `hud/LaptopApps/VehicleLocation.vue` heißt intern „Lifeinvader“ (Namensdopplung, derzeit ohne Folgen). | offen |
+| AUD-04 | Niedrig | Diebstahl: Firmenwagen (Besitzer 0) gelten über canUseInside für jeden als „mit Schlüssel“ und sind nicht stehlbar; offener Kofferraum eines Mietwagens ist für Umstehende nutzbar (Bestand). | offen |
+| AUD-05 | Niedrig | Marktplatz: 60-s-Abstand per Reconnect umgehbar (Limit 5 Anzeigen bleibt). | offen |
+| AUD-06 | Niedrig | Darknet-Kündigung und /sf setzen Dienst-Flags ohne Waffensatz-Wechsel (Gangs ohne Dienstwaffen, ungeprüft). | offen |
+| AUD-07 | Niedrig | Routenjobs: 80/70 km/h Mindestzeit und Teleport-Faktor 3 sind geschätzt. | ingame prüfen |
+
 ## 7. Sofortmaßnahmen unabhängig von der Migration (Empfehlung)
 
 1. Discord-Webhooks, RapidAPI-Schlüssel, DB-Passwort und TeamSpeak-Passwort **erneuern**, da sie in den Repositories stehen.

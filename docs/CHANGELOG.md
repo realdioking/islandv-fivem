@@ -3,6 +3,17 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 13.12.2026 – Fehlerrunde über alle Systeme
+
+- **Sicherheit/Dupes:** Dienstwaffen bleiben bei Suspendierung, GTF-Entzug und Kündigung nicht mehr im Zivilsatz; Munition vermehrt sich nicht mehr beim Waffen-Neuladen; Rucksack mit Inhalt lässt sich nicht mehr übergeben; Tattoo nicht mehr doppelt kaufbar; Marktplatz-Limit nicht mehr durch schnelles Klicken umgehbar.
+- **Charakter:** Neue Charaktere speichern Position und Werte schon in der ersten Sitzung; Friseur schließt bei Zahlungsabbruch sauber (ohne Gratis-Frisur); Mauszeiger nach dem Spawn ausgeblendet.
+- **Fraktionen:** Rekruten (Rang 0) erhalten Lohn und Ausrüstung wie Rang 1, dürfen einzahlen, aber keine Akteneinträge löschen; Einladung prüft Sperre und Level beim Annehmen; Labor-Plünderung zieht offline nicht doppelt ab; Tageslimit der Fraktionsbank auch bei Log-Fehlern.
+- **Gangs:** Gebiete wechseln nur durch Kämpfe der beteiligten Gangs und nur mit Punkten; Schutzgeld geht bei Buchungsfehlern nicht verloren.
+- **Jobs:** Teleport-Schutz für Trucker/Lieferfahrer/Bus; Anhänger abgeschlossen; Abladen-Marker verschwindet erst nach der Arbeitszeit.
+- **Fahrzeuge:** Firmen-Mietwagen nur für den Mieter; Kaution korrekt auch bei Fehlern; gestohlene NPC-Wagen werden aufgeräumt; Eigentümer beendet Diebstahl per L.
+- **Support:** Ticket-Rechte auch über alte Wege; Anfragen ohne Ticket sichtbar; kein überschriebener Chat.
+- **Sonstiges:** Paintball-Tod kurz vor Rundenende; Laufen im Kleidungsmenü; Handy-Gruppen ohne doppelten Main-Admin; Funk reagiert schneller; Tutorial überspringt keinen Schritt; fehlgeschlagene Backups werden gelöscht.
+
 ## 12.12.2026 – Neue Systeme: Jobs, Tickets, Marktplatz, Tutorial, Gebiete, Mietwagen, Diebstahl
 
 - **Datenbank:** V041 Fort Zancudo (Türen, Umkleide, Equip, Jumppoint) → Army; V042 Primärschlüssel acp_questions/server_informations; V043 kaputte Umlaute repariert; V044 Tabellen gang_territory, support_tickets(+_messages), market_ads, business_rental_fleet, Spalte characters.tutorialStep.
