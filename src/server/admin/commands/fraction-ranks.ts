@@ -4,6 +4,7 @@ import { db } from '../../core/db';
 import { notify } from '../../core/notify';
 import { command } from '../../chat/registry';
 import { changeServiceNumber, MSG_NOT_MEMBER, onlineTarget, parseServiceNumber } from '../../fraction/service-number';
+import { CODENAME_FIELD_BY_FRACTION, type CodenameField } from '../../fraction/service-identity';
 
 /**
  * FRA – Leitungsbefehle der Staatsfraktionen aus ChatEvent.chat_send: /dienstnummer, /chief, /codename.
@@ -17,7 +18,10 @@ import { changeServiceNumber, MSG_NOT_MEMBER, onlineTarget, parseServiceNumber }
  * - /chief Vorname Nachname: Der Bestand entfernte zuerst alle amtierenden Chiefs und suchte erst danach das Ziel – ein
  *   Tippfehler im Namen oder ein fraktionsfremdes Ziel setzte den Chief ab, ohne einen neuen zu ernennen. Hier wird das
  *   Ziel zuerst geprüft; Meldungen unverändert.
- * - Leere Dienstnummer/Codename: im Speicher '' (Port-Konvention, character.ts), in der DB wie im Bestand NULL.
+ * - Leerer Codename: '' in Speicher und DB (13.12.2026: die Spalten sind NOT NULL – das NULL des Bestands ließ
+ *   „/codename … none“ unter STRICT_TRANS_TABLES scheitern; im Speicher war er dann leer, in der DB nicht).
+ * - /codename (13.12.2026): Vergeben prüft Online-Charaktere UND die Datenbank (vorher nur online – ein Offline-Inhaber
+ *   behielt denselben Codename). Freigabe beim Verlassen der Fraktion: fraction/service-identity.ts.
  * - /dienstnummer (13.12.2026): eindeutig serverweit (Online + DB + UNIQUE-Index V058) statt nur unter Online-Charakteren
  *   derselben Fraktion; „none“ speichert '' (Spalte NOT NULL – das NULL des Bestands scheiterte unter
  *   STRICT_TRANS_TABLES); jede Änderung in log_service_number. Gemeinsamer Weg mit dem Laptop: fraction/service-number.ts.
@@ -49,7 +53,6 @@ async function removeChiefs(field: ChiefField): Promise<void> {
 }
 
 /* ---------- /codename ---------- */
-type CodenameField = 'swatcn' | 'hrtcn' | 'sfcn' | 'secrservcn';
 interface CodenameDef {
   prefix: string;
   field: CodenameField;
@@ -58,16 +61,24 @@ interface CodenameDef {
   chief: ChiefField;
 }
 const CODENAMES: Record<number, CodenameDef> = {
-  2: { prefix: 'SWAT_', field: 'swatcn', title: 'LSPD', name: 'SWAT-Codename', chief: 'swatchief' },
-  3: { prefix: 'HRT_', field: 'hrtcn', title: 'FIB', name: 'HRT-Codename', chief: 'hrtchief' },
-  7: { prefix: 'SF_', field: 'sfcn', title: 'ARMY', name: 'SF-Codename', chief: 'sfchief' },
-  6: { prefix: 'SECRSERV_', field: 'secrservcn', title: 'GOV', name: 'Secret Service Codename', chief: 'secrservchief' },
+  2: { prefix: 'SWAT_', field: CODENAME_FIELD_BY_FRACTION[2]!, title: 'LSPD', name: 'SWAT-Codename', chief: 'swatchief' },
+  3: { prefix: 'HRT_', field: CODENAME_FIELD_BY_FRACTION[3]!, title: 'FIB', name: 'HRT-Codename', chief: 'hrtchief' },
+  7: { prefix: 'SF_', field: CODENAME_FIELD_BY_FRACTION[7]!, title: 'ARMY', name: 'SF-Codename', chief: 'sfchief' },
+  6: { prefix: 'SECRSERV_', field: CODENAME_FIELD_BY_FRACTION[6]!, title: 'GOV', name: 'Secret Service Codename', chief: 'secrservchief' },
 };
 const CODENAME_RANK = 10;
 
-async function setCodename(t: Character, field: CodenameField, value: string | null): Promise<void> {
-  t[field] = value ?? '';
+/** Codename setzen ('' = entfernen); erst speichern, dann Speicher (scheitert die DB, bleibt beides beim alten Wert) */
+async function setCodename(t: Character, field: CodenameField, value: string): Promise<void> {
   await db().execute(`UPDATE \`characters\` SET \`${field}\` = ? WHERE \`id\` = ?`, [value, t.characterId]);
+  t[field] = value;
+}
+/** Ist der Codename schon vergeben (online oder in der DB; wie im Bestand auch beim Ziel selbst)? */
+async function codenameTaken(field: CodenameField, full: string): Promise<boolean> {
+  const lower = full.toLowerCase();
+  if ([...characters.values()].some((x) => x[field] !== '' && x[field].toLowerCase() === lower)) return true;
+  const rows = await db().query(`SELECT 1 FROM \`characters\` WHERE LOWER(\`${field}\`) = ? LIMIT 1`, [lower]);
+  return rows.length > 0;
 }
 
 const NO_PERMISSION = 'Du hast keine Berechtigung diesen Befehl zu benutzen.';
@@ -181,7 +192,7 @@ export function registerFractionRankCommands(): void {
       return;
     }
     if (check.length === 4 && check[3]!.toLowerCase() === 'none') {
-      await setCodename(t, def.field, null);
+      await setCodename(t, def.field, '');
       notify(p, 'green', def.title, `Der ${def.name} von ${t.firstname} ${t.lastname} wurde entfernt.`);
       notify(t.player, 'red', def.title, `Dein ${def.name} wurde entfernt.`);
       return;
@@ -197,8 +208,7 @@ export function registerFractionRankCommands(): void {
       return;
     }
     const full = def.prefix + codename.toUpperCase();
-    const taken = [...characters.values()].some((x) => x[def.field] !== '' && x[def.field].toLowerCase() === full.toLowerCase());
-    if (taken) {
+    if (await codenameTaken(def.field, full)) {
       notify(p, 'red', 'Fehler', `Der Codename ${full} ist bereits vergeben.`);
       return;
     }

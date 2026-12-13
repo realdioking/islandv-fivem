@@ -19,6 +19,7 @@ import { searchVehicle } from './kennzeichen';
 import * as rund from './rundmeldung';
 import { Fraction } from '../../shared/fractions';
 import { inviteLevelError, kickSperre, rankLevelError } from '../fraction/recruit';
+import { actorOf, fractionCodename, releaseServiceIdentity, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
 
 /**
  * PLY-11 Laptop – LSPD/SAPD (RemoteEvent/Laptop/Apps/LaptopLSPDEvent.cs).
@@ -182,15 +183,14 @@ export function callEntry(
 }
 export const lspdCallList = (): ServiceCallData[] => [...serviceCalls('lspd').values()].map((c) => callEntry(c, c.text, '(SAPD)'));
 
-const SPECIAL_CODENAME = (c: Character): string | undefined => (({ 2: c.swatcn, 3: c.hrtcn, 6: c.secrservcn, 7: c.sfcn }) as Record<number, string | undefined>)[c.fractionId];
-const SPECIAL_TITLE: Record<number, string> = { 2: 'SWAT Officer', 3: 'HRT Agent', 6: 'Secret Service Beamter', 7: 'Special Forces Soldat' };
 /** Name/Codename des Ausführenden (Annahme/Abschluss eines Notrufs). `plainFallback`: FIB-Abschluss nutzt Rang+Name statt "Special Unit". */
 export function dispatchExecutorName(c: Character, plainFallback = false): string {
   const plain = `${rankName(c.fractionId, c.fracRank)} ${c.firstname} ${c.lastname}`;
   if (!c.specialduty) return plain;
-  const codename = SPECIAL_CODENAME(c);
+  // 13.12.2026: gemeinsame Quelle (fraction/service-identity.ts)
+  const codename = fractionCodename(c);
   if (codename) return codename;
-  return SPECIAL_TITLE[c.fractionId] ?? (plainFallback ? plain : 'Special Unit');
+  return SPECIAL_UNIT_TITLE[c.fractionId] ?? (plainFallback ? plain : 'Special Unit');
 }
 
 /** Notruf annehmen (LSPD- und FIB-Laptop identisch) */
@@ -368,7 +368,7 @@ export function addMember(p: IvPlayer, c: Character, playerName: string, fractio
 
 
 const KICK_RESET =
-  "`fractionID` = NULL, `fracRank` = 0, `duty` = 0, `gtf` = 0, `fmedic` = 0, `specialduty` = 0, `swatchief` = 0, `swatcn` = '', `hrtchief` = 0, `hrtcn` = '', `sfchief` = 0, `sfcn` = '', `secrservchief` = 0, `secrservcn` = '', `dienstnummer` = ''";
+  "`fractionID` = NULL, `fracRank` = 0, `duty` = 0, `gtf` = 0, `fmedic` = 0, `specialduty` = 0, `swatchief` = 0, `hrtchief` = 0, `sfchief` = 0, `secrservchief` = 0";
 const KICK_RESET_CIVIL = ', `civilduty` = 0, `civilduty_active` = 0, `civilduty_firstname` = NULL, `civilduty_lastname` = NULL';
 
 /** removeWeapons des Bestands: alle Waffen (alle Sätze) weg, auch in der Datenbank */
@@ -397,11 +397,6 @@ export async function kick(p: IvPlayer, c: Character, accountId: number, cfg: St
     t.hrtchief = false;
     t.secrservchief = false;
     t.sfchief = false;
-    t.swatcn = '';
-    t.hrtcn = '';
-    t.sfcn = '';
-    t.secrservcn = '';
-    t.dienstnummer = '';
     if (cfg.civilduty) {
       t.civilduty = false;
       endCivilduty(t);
@@ -409,10 +404,14 @@ export async function kick(p: IvPlayer, c: Character, accountId: number, cfg: St
     await wipeWeapons(t);
     notify(p, 'red', 'Kündigung', `Du hast ${fullName(t)} gekündigt!`);
     notify(t.player, 'red', 'Kündigung', `Du wurdest von ${fullName(c)} gekündigt!`);
-    await db().execute(`UPDATE \`characters\` SET ${KICK_RESET}${cfg.civilduty ? KICK_RESET_CIVIL : ''}${sperre ? ', `frakSperre` = ?' : ''} WHERE \`id\` = ?`, [
-      ...(sperre ? [toDbDateTime(sperre)] : []),
-      t.characterId,
-    ]);
+    // 13.12.2026: Dienstnummer/Codename über den zentralen Weg freigeben (Speicher + DB + log_service_number)
+    await db().transaction(async (tx) => {
+      await releaseServiceIdentity({ characterId: t.characterId, fractionId: cfg.fractionId }, actorOf(c), 'leave', tx);
+      await tx.execute(`UPDATE \`characters\` SET ${KICK_RESET}${cfg.civilduty ? KICK_RESET_CIVIL : ''}${sperre ? ', `frakSperre` = ?' : ''} WHERE \`id\` = ?`, [
+        ...(sperre ? [toDbDateTime(sperre)] : []),
+        t.characterId,
+      ]);
+    });
     return;
   }
   const r = await offlineMember(accountId, cfg.fractionId, '`id`, `firstname`, `lastname`, `fracRank`, `frakInvite`');
@@ -422,10 +421,13 @@ export async function kick(p: IvPlayer, c: Character, accountId: number, cfg: St
   const charId = num(r.id);
   logFractionActivity(charId, false, cfg.fractionId);
   const sperre = kickSperre(cfg.fractionId, rank, parseDbDate(r.frakInvite));
-  await db().execute(
-    `UPDATE \`characters\` SET ${KICK_RESET}${cfg.civilduty ? KICK_RESET_CIVIL : ''}${sperre ? ', `frakSperre` = ?' : ''} WHERE \`id\` = ? AND \`fractionID\` = ?`,
-    [...(sperre ? [toDbDateTime(sperre)] : []), charId, cfg.fractionId],
-  );
+  await db().transaction(async (tx) => {
+    await releaseServiceIdentity({ characterId: charId, fractionId: cfg.fractionId, expectFraction: cfg.fractionId }, actorOf(c), 'leave', tx);
+    await tx.execute(
+      `UPDATE \`characters\` SET ${KICK_RESET}${cfg.civilduty ? KICK_RESET_CIVIL : ''}${sperre ? ', `frakSperre` = ?' : ''} WHERE \`id\` = ? AND \`fractionID\` = ?`,
+      [...(sperre ? [toDbDateTime(sperre)] : []), charId, cfg.fractionId],
+    );
+  });
   notify(p, 'red', 'Kündigung', `Du hast ${rowName(r)} gekündigt!`);
   await refresh();
 }

@@ -1,3 +1,4 @@
+import { allowSelfTarget } from '../core/self-target';
 import { characterOf, characters, type Character } from '../character/character';
 import { db, type Queryable, type Row } from '../core/db';
 import { createLogger } from '../core/logger';
@@ -11,6 +12,7 @@ import { archiveCrimes, loadArchive, type ArchivedCrime } from './akte-archive';
 import { createCrimeRemovedEmail, createFineEmail as fineEmail } from './email';
 import { Fraction } from '../../shared/fractions';
 import { hasMemberRight } from '../fraction/member-rights';
+import { fractionCodename } from '../fraction/service-identity';
 
 /** LaptopEmailEvent.createFineEmail mit der Argumentreihenfolge des Bestands */
 const createFineEmail = (
@@ -127,7 +129,7 @@ const isAuthority = (f: number) => f === 2 || f === 3 || f === 6 || f === 7;
 export function executorName(c: Character): string {
   const plain = `${rankName(c.fractionId, c.fracRank)} ${c.firstname} ${c.lastname}`;
   if (!c.specialduty) return plain;
-  const codename = ({ 2: c.swatcn, 3: c.hrtcn, 6: c.secrservcn, 7: c.sfcn } as Record<number, string | undefined>)[c.fractionId];
+  const codename = fractionCodename(c); // 13.12.2026: gemeinsame Quelle (fraction/service-identity.ts)
   return codename ? codename : plain;
 }
 
@@ -518,7 +520,7 @@ export async function removeCrime(p: IvPlayer, characterId: number, reasonId: nu
   const executor = allowedCharacter(p, eventPrefix);
   if (!executor) return;
   // Audit 12.12.2026: eigene Akte nicht selbst bereinigen
-  if (characterId === executor.characterId) {
+  if (characterId === executor.characterId && !allowSelfTarget()) {
     notify(p, 'red', 'Fehler', 'Du kannst deine eigene Akte nicht bearbeiten!');
     return;
   }
@@ -707,7 +709,7 @@ export async function liftLicenseBan(p: IvPlayer, characterId: number, id: numbe
   if (c.fracRank < LICENSE_RANK_LIFT) return `Sperren aufheben erst ab Rang ${LICENSE_RANK_LIFT}!`;
   const l = licenseById(id);
   if (!l) return 'Ungültige Lizenz-ID!';
-  if (characterId === c.characterId) return 'Du kannst deine eigene Sperre nicht aufheben';
+  if (characterId === c.characterId && !allowSelfTarget()) return 'Du kannst deine eigene Sperre nicht aufheben';
   const s = await licenseState(characterId, l);
   if (!s) return 'Spieler nicht gefunden!';
   if (!s.ban || s.ban <= now) return 'Keine aktive Sperre vorhanden!';
@@ -735,7 +737,7 @@ export async function issueLicense(p: IvPlayer, characterId: number, id: number,
   const l = Number.isInteger(id) ? LICENSES[id] : undefined;
   if (!right || !l) return 'Diese Lizenz kann hier nicht ausgestellt werden';
   if (!(await hasMemberRight(c, right))) return 'Dir fehlt das Recht, diese Lizenz auszustellen';
-  if (characterId === c.characterId) return 'Du kannst dir selbst keine Lizenz ausstellen';
+  if (characterId === c.characterId && !allowSelfTarget()) return 'Du kannst dir selbst keine Lizenz ausstellen'; // Testserver: erlaubt
   const target = onlineByCharacterId(characterId);
   let first: string;
   let last: string;

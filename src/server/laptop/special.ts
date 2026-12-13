@@ -5,6 +5,7 @@ import { onClient } from '../core/events';
 import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import { rankName } from '../interaction/documents';
+import { fractionCodename, fractionCodenameFromRow } from '../fraction/service-identity';
 import * as ST from './streifen';
 import {
   byRankThenName,
@@ -46,10 +47,6 @@ function dutyRank(f: { swatchief: boolean; hrtchief: boolean; secrservchief: boo
   if (f.fracRank >= 10) return 'Directorate';
   return '';
 }
-const firstCodename = (f: { swatcn?: unknown; hrtcn?: unknown; sfcn?: unknown; secrservcn?: unknown }) => {
-  for (const v of [f.swatcn, f.hrtcn, f.sfcn, f.secrservcn]) if (v !== null && v !== undefined && String(v) !== '') return String(v);
-  return '';
-};
 
 /** laptop_special_homeActive */
 export function specialOverview(): OverviewData {
@@ -65,7 +62,7 @@ export function specialOverview(): OverviewData {
           id: c.dienstnummer,
           dutyrank: dutyRank(c),
           name: fullName(c),
-          codename: firstCodename(c),
+          codename: fractionCodename(c),
           phone: c.phoneNumber,
           rank: c.fracRank,
           rankname: rankName(c.fractionId, c.fracRank),
@@ -92,7 +89,7 @@ export async function specialMemberList(c: Character) {
       memberListData({
         id: o.characterId,
         name: fullName(o),
-        codename: firstCodename(o),
+        codename: fractionCodename(o),
         number: o.phoneNumber,
         rank: o.fracRank,
         rankname: rankName(o.fractionId, o.fracRank),
@@ -114,7 +111,7 @@ export async function specialMemberList(c: Character) {
         id,
         dutyrank: dutyRank({ swatchief: truthy(r.swatchief), hrtchief: truthy(r.hrtchief), secrservchief: truthy(r.secrservchief), sfchief: truthy(r.sfchief), fracRank }),
         name: `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`,
-        codename: firstCodename(r),
+        codename: fractionCodenameFromRow(r),
         number: num(r.phoneNumber),
         rank: fracRank,
         rankname: rankName(num(r.fractionID), fracRank),

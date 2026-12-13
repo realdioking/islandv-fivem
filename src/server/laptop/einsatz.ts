@@ -7,6 +7,7 @@ import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import * as SH from '../fraction/streifen';
 import type { Einsatz } from '../fraction/streifen';
+import { fractionCodename, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
 import { codenameFromDb, fullName, netDate, onlineByName, type CodenameCache } from './streifen';
 
 /**
@@ -35,9 +36,9 @@ export const canSeeEinsatz = (c: Character, e: Einsatz) =>
 export function creatorDisplayName(c: Character | undefined): string {
   if (!c) return '';
   if (!c.specialduty) return fullName(c);
-  const codename = ({ 2: c.swatcn, 3: c.hrtcn, 6: c.secrservcn, 7: c.sfcn } as Record<number, string | undefined>)[c.fractionId];
+  const codename = fractionCodename(c); // 13.12.2026: gemeinsame Quelle (fraction/service-identity.ts)
   if (codename) return codename;
-  return ({ 2: 'SWAT Officer', 3: 'HRT Agent', 6: 'Secret Service Beamter', 7: 'Special Forces Soldat' } as Record<number, string>)[c.fractionId] ?? 'Special Unit';
+  return SPECIAL_UNIT_TITLE[c.fractionId] ?? 'Special Unit';
 }
 
 /* ---------- J-Taste (pendingQuickRegister) ---------- */

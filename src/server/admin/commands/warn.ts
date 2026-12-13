@@ -1,3 +1,4 @@
+import { allowSelfTarget } from '../../core/self-target';
 import { characterOf } from '../../character/character';
 import { command, joinFrom, tryInt } from '../../chat/registry';
 import { db } from '../../core/db';
@@ -49,7 +50,7 @@ async function syncWarnCount(accountId: number): Promise<number> {
 
 /** Verwarnen (Rechte prüft der Aufrufer) – /warn und Support-Laptop */
 export async function warnAction(p: IvPlayer, t: JailTarget, reason: string): Promise<void> {
-  if (t.accountId === p.accountId) return notify(p, 'red', 'Fehler', 'Du kannst dich nicht selbst verwarnen!');
+  if (t.accountId === p.accountId && !allowSelfTarget()) return notify(p, 'red', 'Fehler', 'Du kannst dich nicht selbst verwarnen!');
   if (!(await canTarget(p, t.accountId))) return notify(p, 'red', 'Fehler', TARGET_DENIED);
   await db().execute('INSERT INTO `account_warn` (`account_id`, `admin_account`, `reason`) VALUES (?, ?, ?)', [t.accountId, p.accountId, reason.slice(0, 512)]);
   const count = await syncWarnCount(t.accountId);

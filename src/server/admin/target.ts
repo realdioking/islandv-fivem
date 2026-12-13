@@ -1,3 +1,4 @@
+import { allowSelfTarget } from '../core/self-target';
 import { db } from '../core/db';
 import { adminLevel } from '../core/permissions';
 import { players, type IvPlayer } from '../core/player';
@@ -10,6 +11,9 @@ import { players, type IvPlayer } from '../core/player';
 export async function canTarget(p: IvPlayer, accountId: number): Promise<boolean> {
   const mine = adminLevel(p);
   if (mine >= 8) return true;
+  // 13.12.2026: Testserver – gegen sich selbst (Kick, Admin-Knast, Checkpoint-Prison, Verwarnung); Bann/Zeitbann
+  // schließen sich selbst weiterhin eigens aus (sonst sperrt man sich aus)
+  if (p.accountId === accountId && allowSelfTarget()) return true;
   const online = players.byAccount(accountId);
   let theirs = online ? adminLevel(online) : 0;
   if (!online) {

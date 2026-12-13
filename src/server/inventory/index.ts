@@ -16,6 +16,7 @@ import { buildInventory, ITEM_AMMO_EVIDENCE } from './view';
 import { registerItemUseSystem } from './use';
 import { pingTooHigh } from '../core/ping';
 import { Fraction } from '../../shared/fractions';
+import { isAllowedSelf } from '../core/self-target';
 
 /**
  * ECO-03 Inventar – Events aus RemoteEvent/Inventory/InventoryEvent.cs und RemoteEvent/Keypress/PressIEvent.cs.
@@ -93,8 +94,10 @@ export function moveItem(p: IvPlayer, c: Character, oldInv: number, newInv: numb
 /** inventory_giveItem: aus der eigenen Tasche an einen Spieler in der Nähe */
 export async function giveItem(p: IvPlayer, c: Character, itemId: number, amount: number, accID: number): Promise<void> {
   if (amount <= 0 || GetVehiclePedIsIn(p.ped, false) !== 0) return;
-  if (itemId === ITEM_RADIO) radioOffIfLast(c);
   const target = characters.get(accID);
+  // 13.12.2026: Testserver – an sich selbst geben (Quelle = Ziel): nur prüfen und melden, nichts buchen
+  const selfGive = !!target && isAllowedSelf(c, target);
+  if (itemId === ITEM_RADIO && !selfGive) radioOffIfLast(c);
   if (!target || target.pedId !== 0) return;
   const name = itemDef(itemId)?.name ?? '';
   if (c.itemUse) {
@@ -106,7 +109,7 @@ export async function giveItem(p: IvPlayer, c: Character, itemId: number, amount
   }
   if (c.cuffed || c.policeCuffed) return;
   // SEC-28: der Bestand prüfte keine Entfernung – Geben ging an jeden Account-ID auf der Karte
-  if (target.player === p || p.distanceTo(target.player.position) > 3 || p.dimension !== target.player.dimension) {
+  if ((target.player === p && !selfGive) || p.distanceTo(target.player.position) > 3 || p.dimension !== target.player.dimension) {
     notify(p, 'red', 'Distanz', 'Du bist zu weit entfernt!');
     return;
   }
@@ -116,6 +119,13 @@ export async function giveItem(p: IvPlayer, c: Character, itemId: number, amount
   const blocked = bagLeaveBlocked(c, itemId, amount, 'weglegen');
   if (blocked) {
     notify(p, 'red', 'Inventar', blocked);
+    return;
+  }
+  if (selfGive) {
+    // Kein Hinzufügen/Abziehen: Bestand und Gewicht bleiben gleich, keine Item-Effekte (Funk bleibt an)
+    logItemsGiven(c.fullName, itemId, amount, `${target.fullName} (selbst, Testserver)`);
+    void refreshInventory(p, true, accID, true);
+    notify(p, 'green', 'Inventar', `Testserver: Du hast dir selbst ${amount}x ${name} übergeben (Bestand unverändert).`);
     return;
   }
   const weight = (itemDef(itemId)?.weight ?? 0) * amount;

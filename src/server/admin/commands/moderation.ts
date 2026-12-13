@@ -45,6 +45,8 @@ export function registerModerationCommands(): void {
     if (!can(p, R.ban)) return;
     let forum = '';
     const t = findCharacterByName(firstname, lastname);
+    // 13.12.2026: nie sich selbst dauerhaft bannen (wie /tban) – auch nicht Rang 8 oder auf dem Testserver
+    if (t && t.accountId === p.accountId) return notify(p, 'red', 'Bann', 'Du kannst dich nicht selbst bannen!');
     if (t && !(await canTarget(p, t.accountId))) return notify(p, 'red', 'Bann', TARGET_DENIED);
     if (t) {
       await db().execute('UPDATE `account` SET `banned` = 1 WHERE `id` = ?', [t.accountId]);

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { IPL_NAME } from '../../src/shared/map-diag';
-import { WORLD_IPL_FIXES, WORLD_IPL_SOURCE } from '../../src/shared/world-ipls';
+import { WESTON_ESTATE_CANDIDATES, WESTON_ESTATE_GENERIC, WORLD_IPL_FIXES, WORLD_IPL_SOURCE } from '../../src/shared/world-ipls';
 
 /**
  * Welt-IPLs (13.12.2026, Betreibermeldung „Erdgeschoss des FIB HQ hat auch kein interior“): FIB-Lobby wird beim
@@ -55,5 +55,36 @@ describe('initPlaces', () => {
     // bestehende Anforderungen unverändert
     expect(calls).toContain('request:ch_DLC_Arcade');
     expect(calls).toContain('request:canyonrvrdeep');
+  });
+});
+
+describe('Kandidaten Weston-Anwesen (/mapdiag weston)', () => {
+  it('sind nicht in den Standard-Fixes und haben gültige, eindeutige Namen', () => {
+    const fixed = WORLD_IPL_FIXES.flatMap((f) => [...f.request, ...f.remove].map((n) => n.toLowerCase()));
+    const names = WESTON_ESTATE_CANDIDATES.map((n) => n.toLowerCase());
+    expect(names.filter((n) => fixed.includes(n))).toEqual([]);
+    expect(new Set(names).size).toBe(names.length);
+    for (const n of [...WESTON_ESTATE_CANDIDATES, WESTON_ESTATE_GENERIC]) expect(IPL_NAME.test(n)).toBe(true);
+    expect(names).not.toContain(WESTON_ESTATE_GENERIC);
+  });
+
+  it('an lädt nur inaktive Kandidaten, aus entfernt nur die selbst geladenen', async () => {
+    const active = new Set(['hei_ch1_roads_mansion']);
+    Object.assign(globalThis, { IsIplActive: (n: string) => active.has(n) });
+    const diag = await import('../../src/client/modules/map-diag');
+    calls.length = 0;
+    diag.toggleWestonCandidates(true);
+    expect(calls).toHaveLength(WESTON_ESTATE_CANDIDATES.length - 1);
+    expect(calls).not.toContain('request:hei_ch1_roads_mansion');
+    expect(calls[0]).toBe('request:hei_ch1_09_mansion_shared');
+    expect(ipls.iplChanges()).toContainEqual({ name: 'hei_ch1_09_mansion_shared', action: 'request', source: 'mapdiag' });
+    calls.length = 0;
+    diag.toggleWestonCandidates(false);
+    expect(calls).toHaveLength(WESTON_ESTATE_CANDIDATES.length - 1);
+    expect(calls.every((c) => c.startsWith('remove:'))).toBe(true);
+    expect(calls).not.toContain('remove:hei_ch1_roads_mansion');
+    calls.length = 0;
+    diag.toggleWestonCandidates(false);
+    expect(calls).toEqual([]);
   });
 });

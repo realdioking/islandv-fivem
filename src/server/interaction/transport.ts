@@ -1,3 +1,4 @@
+import { isAllowedSelf, selfBlocked } from '../core/self-target';
 import { arg } from '../../shared/validation';
 import { playAnimation, stopAnimation } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
@@ -30,6 +31,7 @@ const seatFree = (veh: number, seat: number) => GetPedInVehicleSeat(veh, seat) =
 /** menu_ped_putInRTW */
 export function putInRTW(c: Character, t: Character): boolean {
   const p = c.player;
+  // Selbst-Ziel auch auf dem Testserver nicht: Patient muss tot sein, Tote können nicht handeln
   if (!(c.fractionId === Fraction.SAMD || c.fmedic) || t === c) return false;
   let veh = 0;
   for (const v of allVehicles()) {
@@ -79,7 +81,7 @@ export function putInRTW(c: Character, t: Character): boolean {
 /** menu_ped_put_in_vehicle (Staatsfraktionen, nur in Handschellen) */
 export function putInPoliceVehicle(c: Character, t: Character): boolean {
   const p = c.player;
-  if (!STATE_FRACTIONS.includes(c.fractionId) || t === c) return false;
+  if (!STATE_FRACTIONS.includes(c.fractionId) || selfBlocked(c, t)) return false;
   let veh = 0;
   for (const v of allVehicles()) {
     if (!v.exists()) continue;
@@ -93,7 +95,8 @@ export function putInPoliceVehicle(c: Character, t: Character): boolean {
     notify(p, 'red', 'Festnehmen', 'Bring die Person ans Auto!');
     return false;
   }
-  if (!t.policeCuffed) {
+  // Testserver: sich selbst einladen ohne Handschellen (gefesselt öffnet man das X-Menü nur zum Lösen)
+  if (!t.policeCuffed && !isAllowedSelf(c, t)) {
     notify(p, 'red', 'Festnehmen', 'Die Person ist nicht in Handschellen!');
     return false;
   }
@@ -151,7 +154,7 @@ export function registerTransport(): void {
     onClient(name, [arg.int()] as const, (p: IvPlayer, accId: number) => {
       const c = characterOf(p);
       const t = characters.get(accId);
-      if (c && t && t !== c && t.loaded) fn(c, t);
+      if (c && t && !selfBlocked(c, t) && t.loaded) fn(c, t);
     });
   onTarget('menu_ped_putInRTW', putInRTW);
   onTarget('menu_ped_put_in_vehicle', putInPoliceVehicle);

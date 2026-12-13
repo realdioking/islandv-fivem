@@ -46,6 +46,7 @@ export const LOG_TABLES: Readonly<Record<string, { category: LogCategory; reason
   log_lspd_akten: { category: 'admin', reason: 'Akten-Einträge durch Beamte (Beschwerden/Nachweis)' },
   log_license_ban: { category: 'admin', reason: 'Lizenzsperren durch Behörden (Sanktion)' },
   log_license_issue: { category: 'admin', reason: 'Lizenzausgaben durch Behörden (Nachweis)' },
+  log_suspension: { category: 'admin', reason: 'Suspendierungen von Beamten durch das FIB/Team (V060, Sanktion – Beschwerden)' },
   // B – Geld / Handel / Item-Weitergabe (Support: Rückerstattung, Betrug, Dupes)
   log_money: { category: 'support', reason: 'Bargeld-/Bankbuchungen – Rückerstattung, Betrug' },
   log_fraction_money: { category: 'support', reason: 'Fraktionskasse; liest außerdem das Tageslimit für Abhebungen (heute)' },

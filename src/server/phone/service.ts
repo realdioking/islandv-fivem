@@ -7,6 +7,7 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { addCustomMedicCall } from '../death/medic-calls';
+import { fractionCodename, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
 import { reachable } from './data';
 import { Fraction } from '../../shared/fractions';
 
@@ -120,7 +121,6 @@ export function taxiCallsFor(characterId: number) {
 }
 
 const ACRONYM: Record<number, string> = { 1: 'SAMD', 2: 'SAPD', 3: 'FIB', 4: 'DMV', 6: 'GOV', 7: 'ARMY' };
-const SPECIAL_TITLE: Record<number, string> = { 2: 'SWAT Officer', 3: 'HRT Agent', 6: 'Secret Service Beamter', 7: 'Special Forces Soldat' };
 
 /**
  * Anzeigename des Anrufers. `help`: smartphone_sendHelpRequest (Spezialeinheit ohne bekannten Titel → „Special Unit“),
@@ -131,9 +131,9 @@ export function serviceName(c: Character, help: boolean): string {
   if (!c.duty) return fallback;
   const acr = ACRONYM[c.fractionId];
   if (c.specialduty) {
-    const codename = ({ 2: c.swatcn, 3: c.hrtcn, 6: c.secrservcn, 7: c.sfcn } as Record<number, string | null | undefined>)[c.fractionId];
+    const codename = fractionCodename(c); // 13.12.2026: gemeinsame Quelle (fraction/service-identity.ts)
     if (acr && codename) return `${acr} ${codename}`;
-    if (acr) return SPECIAL_TITLE[c.fractionId] ?? (help ? 'Special Unit' : `${acr} Beamter`);
+    if (acr) return SPECIAL_UNIT_TITLE[c.fractionId] ?? (help ? 'Special Unit' : `${acr} Beamter`);
     return fallback;
   }
   if (c.fractionId >= 1 && c.fractionId <= 10) {

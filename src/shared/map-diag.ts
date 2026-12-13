@@ -3,6 +3,8 @@
  * Datenformat des Diagnoseberichts, den der Client des Admins erhebt, plus Prüfung und Auswertung auf dem Server.
  * Der Bericht stammt vom Client → der Server übernimmt nur begrenzte, typgeprüfte Felder (niemals ungeprüft).
  */
+import { WESTON_ESTATE_CANDIDATES, WESTON_ESTATE_GENERIC } from './world-ipls';
+
 export interface MapDiagIpl {
   name: string;
   /** IsIplActive laut Spiel */
@@ -51,6 +53,10 @@ export interface MapDiagReport {
 
 /** IPLs, die im Bestand (RageMP login/index.js) entfernt wurden und seit 12.12.2026 geladen bleiben – immer mitprüfen. */
 export const MAPDIAG_WATCH_IPLS: readonly string[] = ['hei_bh1_22', 'hei_bh1_lod', 'hei_cs1_05', 'hei_cs1_lod2'];
+
+/** Kandidaten Weston-Anwesen (shared/world-ipls.ts) samt generischer Version – immer mitprüfen, eigener Hinweis. */
+export const MAPDIAG_WESTON_IPLS: readonly string[] = [...WESTON_ESTATE_CANDIDATES, WESTON_ESTATE_GENERIC];
+const WESTON_SET = new Set(MAPDIAG_WESTON_IPLS.map((n) => n.toLowerCase()));
 
 /** Gültiger IPL-Name für /mapdiag ipl (GTA-IPL-Namen: Buchstaben, Ziffern, Unterstrich). */
 export const IPL_NAME = /^[A-Za-z0-9_]{1,64}$/;
@@ -152,8 +158,14 @@ export function assessMapDiag(r: MapDiagReport): string[] {
   if (removed.length) out.push(`Vom Port entfernte IPLs: ${removed.join(', ')}.`);
   const notLoaded = r.ipls.filter((i) => i.action === 'request' && !i.active).map((i) => i.name);
   if (notLoaded.length) out.push(`Angefordert, aber nicht aktiv: ${notLoaded.join(', ')}.`);
-  const watchOff = r.ipls.filter((i) => i.action === '' && !i.active).map((i) => i.name);
+  const watchOff = r.ipls.filter((i) => i.action === '' && !i.active && !WESTON_SET.has(i.name.toLowerCase())).map((i) => i.name);
   if (watchOff.length) out.push(`Beobachtete Bestands-IPLs nicht aktiv: ${watchOff.join(', ')}.`);
+  const weston = r.ipls.filter((i) => WESTON_SET.has(i.name.toLowerCase()));
+  if (weston.length) {
+    const on = weston.filter((i) => i.active).map((i) => i.name);
+    const off = weston.filter((i) => !i.active).map((i) => i.name);
+    out.push(`Weston-Kandidaten aktiv ${on.length}/${weston.length}${on.length ? `: ${on.join(', ')}` : ''}${off.length ? ` · nicht aktiv: ${off.join(', ')}` : ''}.`);
+  }
   if (r.interior !== 0 || r.interiorAtCoords !== 0) out.push(`Spieler steht in/an Interior ${r.interior || r.interiorAtCoords}.`);
   if (out.length === 0) out.push('Keine Auffälligkeit an dieser Stelle (Kollision geladen, Boden unter dem Spieler).');
   return out;

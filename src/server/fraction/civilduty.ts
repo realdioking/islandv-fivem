@@ -7,6 +7,7 @@ import type { IvPlayer } from '../core/player';
 import { resetCivildutyFake } from '../interaction/documents';
 import { onPressE } from '../keypress/press-e';
 import { arg } from '../../shared/validation';
+import { isSuspended, suspendedDutyText } from '../../shared/suspension';
 import { endCivilduty } from './core';
 
 /**
@@ -32,6 +33,11 @@ export function pressECivilduty(p: IvPlayer, c: Character): boolean {
     expectCallback(p, 'yesNo_civildutyLeave', 5 * 60_000);
     p.triggerEvent('hud_show', 'CivildutyLeave', JSON.stringify({ title: 'Zivildienst', text: 'Möchtest du den Zivildienst verlassen?', function: 'yesNo_civildutyLeave', id: 0 }));
   } else {
+    // 13.12.2026: Suspendierte können nicht in den Undercover-Einsatz (Dienstsperre gilt für alle Dienstarten)
+    if (isSuspended(c)) {
+      notify(p, 'red', 'Zivildienst', suspendedDutyText(c.suspend!, 'Zivildienst'));
+      return true;
+    }
     expectCallback(p, 'civilduty_enter', 5 * 60_000);
     p.triggerEvent('hud_show', 'CivildutyName', '');
   }
@@ -42,6 +48,7 @@ export function pressECivilduty(p: IvPlayer, c: Character): boolean {
 export async function enterCivilduty(p: IvPlayer, c: Character, firstname: string, lastname: string): Promise<void> {
   if (!c.civilduty) return;
   if (!atPoint(p)) return;
+  if (isSuspended(c)) return notify(p, 'red', 'Zivildienst', suspendedDutyText(c.suspend!, 'Zivildienst'));
   if (firstname.trim() === '' || lastname.trim() === '') {
     expectCallback(p, 'civilduty_enter', 5 * 60_000); // Fenster bleibt offen, erneuter Versuch
     return notify(p, 'red', 'Zivildienst', 'Bitte Vorname und Nachname angeben.');

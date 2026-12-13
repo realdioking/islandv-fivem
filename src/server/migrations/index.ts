@@ -15,6 +15,9 @@ import { ACHIEVEMENT_MIGRATIONS } from './v053-achievements';
 import { HUNTING_MIGRATIONS } from './v052-hunting';
 import { WEAZEL_NEWS_MIGRATIONS } from './v051-weazel-news';
 import { SERVICE_NUMBER_MIGRATIONS } from './v058-service-numbers';
+import { WANTED_INDEX_MIGRATIONS } from './v059-wanted-index';
+import { LOTTERY_DAILY_MIGRATIONS } from './v061-lottery-daily';
+import { SUSPENSION_MIGRATIONS } from './v060-suspensions';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -903,4 +906,10 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...WEAZEL_NEWS_MIGRATIONS,
   // V058: Dienstnummern serverweit eindeutig (virtuelle Spalte + UNIQUE), Änderungsprotokoll (fraction/service-number.ts)
   ...SERVICE_NUMBER_MIGRATIONS,
+  // V059: Index (character_id, category, paragraph) für die Gesucht-Liste (laptop/wanted.ts)
+  ...WANTED_INDEX_MIGRATIONS,
+  // V061: Staatslotterie täglich – Spalte winner_notified (Gewinnmeldung beim Einloggen; economy/lottery.ts)
+  ...LOTTERY_DAILY_MIGRATIONS,
+  // V060: Suspendierung von Beamten durch das FIB – Grund/Aussteller am Charakter, Protokoll (fraction/suspension.ts)
+  ...SUSPENSION_MIGRATIONS,
 ];

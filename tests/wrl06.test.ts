@@ -137,7 +137,7 @@ describe('Lifeinvader', () => {
     expect(notes(1)).toContain('Du hast die Nachricht versendet!');
     expect(notes(2)).toContain('Es gibt neue News!');
     expect(notes(3)).not.toContain('Es gibt neue News!');
-    const last = S.newsList()[0]!;
+    const last = S.newsList('', new Date(2026, 11, 12, 9, 6).getTime())[0]!;
     expect(last.text).toBe('12-12-2026 09:05:07 - Verkaufe  Auto ');
     expect(executed.some((e) => e.sql.includes('log_lifeinvader') && e.params[3] === 'Verkaufe  Auto ')).toBe(true);
     a.moneyHand = 100;

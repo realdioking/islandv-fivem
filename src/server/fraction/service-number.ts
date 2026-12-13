@@ -16,7 +16,8 @@ import { SERVICE_NUMBER_INDEX, SERVICE_NUMBER_INDEX_SQL } from '../migrations/v0
  *   prüfte nur Online-Charaktere derselben Fraktion; jetzt Online-Speicher + Datenbank, zusätzlich erzwingt der
  *   UNIQUE-Index aus V058 die Regel (auch bei gleichzeitigen Änderungen).
  * - „Keine Dienstnummer“ wird als '' gespeichert: Die Spalte ist NOT NULL – das NULL des Bestands (und des bisherigen
- *   Ports) scheitert unter STRICT_TRANS_TABLES. Kündigung, /sf und Laptop-Kick schreiben ebenfalls ''.
+ *   Ports) scheitert unter STRICT_TRANS_TABLES. Jedes Verlassen der Fraktion (Kündigung/Kick, /sf-Wechsel) gibt die Nummer über
+ *   fraction/service-identity.ts frei (ebenfalls '', protokolliert mit Weg 'leave'/'sf').
  * - Jede tatsächliche Änderung wird in derselben Transaktion in log_service_number protokolliert (alt → neu, wer,
  *   wem, wann, Weg); ohne Protokoll keine Änderung.
  * - Der Online-Charakter wird erst nach dem Speichern aktualisiert; alle Anzeigen (Dienstausweis, Notruf-/Leitstellen-

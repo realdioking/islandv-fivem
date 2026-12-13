@@ -1,3 +1,4 @@
+import { allowSelfTarget } from '../core/self-target';
 import { stateCrossView } from './state-cross';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
@@ -7,17 +8,30 @@ import { notify } from '../core/notify';
 import { scaledSetting, SECONDS_MS } from '../core/tuning';
 import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
-import { endCivilduty, endDutyStatus } from '../fraction/core';
+import { endCivilduty } from '../fraction/core';
+import {
+  actorOf,
+  applySuspension,
+  cleanReason,
+  isAllowedSelfSuspension,
+  isSuspendRank,
+  liftSuspension,
+  loadSuspensionTarget,
+  MSG as SUSPEND_MSG,
+  suspendRightError,
+  targetError,
+} from '../fraction/suspension';
+import { registerFibSuspension } from './fib-suspension';
 import { medicCalls } from '../death/medic-calls';
 import { onServiceCallsChanged, serviceCalls, serviceCallsChanged } from '../phone/service';
 import { arg } from '../../shared/validation';
-import { parseDbDate, toDbDateTime } from '../../shared/datetime';
+import { parseDbDate } from '../../shared/datetime';
 import * as akte from './akte';
-import { findParagraph } from './akte';
 import { registerLaptopInvites } from './invites';
+import { wantedList, type WantedData } from './wanted';
 import { searchVehicle } from './kennzeichen';
 import * as rund from './rundmeldung';
-import { Fraction, PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
+import { Fraction } from '../../shared/fractions';
 import {
   FIB,
   LEAD_RANK,
@@ -49,7 +63,8 @@ import {
 /**
  * PLY-11 Laptop – FIB (RemoteEvent/Laptop/Apps/LaptopFIBEvent.cs). `laptop_getUserFractionID` liegt in core.ts.
  * Die Suspendierung (laptop_fib_getSuspend/setSuspend) wird von allen Staatsfraktions-Apps benutzt (LSPD, LSMC, DMV,
- * DOJ, Army senden refreshFractionId 2/1/4/6/7); berechtigt ist nur die FIB-Leitung (Rang 10+).
+ * DOJ, Army senden refreshFractionId 2/1/4/6/7); berechtigt ist nur die FIB-Leitung (Rang ≥ fib.suspendMinRank, Standard 10).
+ * Kern, Protokoll, FIB-Verwaltung „Suspendierungen“: fraction/suspension.ts, laptop/fib-suspension.ts (13.12.2026).
  *
  * Nicht hier registriert (Client biegt um): laptop_fib_streifenActive / laptop_fib_streifen_* (→ laptop_streifen_*),
  * laptop_fib_einsatzActive (→ laptop_einsatz_loadFor).
@@ -73,8 +88,6 @@ import {
  */
 const ID = arg.int(0, 2_147_483_647);
 const DENIED = 'Du bist dazu nicht berechtigt!';
-/** Staatsfraktionen mit Suspendierungs-Funktion in der App */
-const SUSPENDABLE = new Set(PUBLIC_SERVICE_FRACTIONS);
 /** 13.12.2026: Sperre je georteter Person als Einstellung (Standard 60 s) */
 const locateCooldownMs = scaledSetting('fib.locateCooldownSeconds', 'FIB-Laptop: Orten derselben Person erst wieder nach', 'Laptop', SECONDS_MS, 60_000, { min: 0, max: 3600 }, '0 = ohne Sperre');
 const PHONE_ITEM = 4;
@@ -149,34 +162,16 @@ export function updateAllFibMembers(): void {
 /*  Most Wanted / Ortung                                                */
 /* ------------------------------------------------------------------ */
 
-export interface WantedData {
-  id: number;
-  name: string;
-  time: number;
-  money: number;
-}
+export type { WantedData } from './wanted';
 
-/** laptop_fib_fibMostWanted: Online-Spieler mit > 10 HE oder ≥ $50.000 offener Akten (Akten aus character_crime) */
+/**
+ * laptop_fib_fibMostWanted (Reiter „Gesucht“), Rechte wie im Bestand: nur FIB.
+ * Bestand: nur Online-Spieler mit > 10 HE oder ≥ $50.000. Betreiberwunsch 13.12.2026: auch offline, Grenzen als
+ * Einstellungen (wanted.minOpenJailUnits / wanted.minOpenFine), aktive Haftbefehle immer – siehe laptop/wanted.ts.
+ */
 export async function mostWanted(c: Character): Promise<WantedData[]> {
-  const wanteds: WantedData[] = [];
-  if (c.fractionId !== FIB) return wanteds;
-  const online = [...characters.values()];
-  if (online.length === 0) return wanteds;
-  const ids = online.map((o) => o.characterId);
-  const rows = await db().query(`SELECT \`character_id\`, \`category\`, \`paragraph\` FROM \`character_crime\` WHERE \`character_id\` IN (${ids.map(() => '?').join(', ')})`, ids);
-  for (const o of online) {
-    let he = 0;
-    let pay = 0;
-    for (const r of rows) {
-      if (num(r.character_id) !== o.characterId) continue;
-      const para = findParagraph(num(r.category), num(r.paragraph));
-      if (!para || !akte.crimeCategories().some((k) => k.category === para.category)) continue;
-      pay += para.price;
-      he += para.time;
-    }
-    if (he > 10 || pay >= 50000) wanteds.push({ id: o.characterId, name: fullName(o), time: he, money: pay });
-  }
-  return wanteds;
+  if (c.fractionId !== FIB) return [];
+  return wantedList();
 }
 
 const locateCooldown = new Map<number, number>();
@@ -246,10 +241,9 @@ export async function toggleCivilduty(p: IvPlayer, c: Character, accountId: numb
 /*  Suspendierung                                                       */
 /* ------------------------------------------------------------------ */
 
-const isFibLead = (c: Character) => c.fractionId === FIB && c.fracRank >= LEAD_RANK;
-
+/** 13.12.2026: Mindestrang als Einstellung fib.suspendMinRank (Standard 10 = Bestand), fraction/suspension.ts */
 export async function getSuspend(p: IvPlayer, c: Character, characterId: number): Promise<void> {
-  if (!isFibLead(c)) return notify(p, 'red', 'Berechtigung', DENIED);
+  if (!isSuspendRank(c)) return notify(p, 'red', 'Berechtigung', DENIED);
   let suspend: Date | null;
   const t = onlineByCharacterId(characterId);
   if (t) suspend = t.suspend;
@@ -282,32 +276,27 @@ export function parseSuspendDate(s: string): Date | null {
   if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d) return null;
   return date;
 }
-const two = (n: number) => String(n).padStart(2, '0');
-/** DateTime.ToString("dd.MM.yyyy HH:mm") */
-const fmtGermanShort = (d: Date) => `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}`;
+/**
+ * Verwalten-Tab der Staats-Apps (Bestand: Enddatum, leer = aufheben). 13.12.2026: über den gemeinsamen Kern
+ * fraction/suspension.ts – dieselben Prüfungen wie die FIB-Verwaltung (Mindestrang als Einstellung, selbst suspendierte
+ * Leitung gesperrt, Testserver-Selbstziel), Grund optional (4. Argument; die Apps außer FIB haben kein Grundfeld),
+ * Protokoll log_suspension, Hinweis an die Leitung der Zielfraktion, Zivildienst endet mit.
+ */
+export async function setSuspend(p: IvPlayer, c: Character, characterId: number, value: string, refreshFractionId: number, rawReason = ''): Promise<void> {
+  const rightErr = suspendRightError(c, isAllowedSelfSuspension(c, characterId));
+  if (rightErr) return notify(p, 'red', 'Berechtigung', rightErr);
+  if (characterId === c.characterId && !allowSelfTarget()) return notify(p, 'red', 'Suspendierung', SUSPEND_MSG.self);
 
-export async function setSuspend(p: IvPlayer, c: Character, characterId: number, value: string, refreshFractionId: number): Promise<void> {
-  if (!isFibLead(c)) return notify(p, 'red', 'Berechtigung', DENIED);
-  if (characterId === c.characterId) return notify(p, 'red', 'Suspendierung', 'Du kannst dich nicht selbst suspendieren!');
+  const t = await loadSuspensionTarget(characterId);
+  if (!t) return notify(p, 'red', 'Fehler', SUSPEND_MSG.notFound);
+  const lifting = value.trim() === '';
+  const targetErr = targetError(c, t, lifting);
+  if (targetErr) return notify(p, 'red', 'Suspendierung', targetErr);
+  const reason = cleanReason(rawReason, false);
+  if (reason === null) return notify(p, 'red', 'Suspendierung', SUSPEND_MSG.reason);
 
-  const t = onlineByCharacterId(characterId);
-  let targetFraction: number;
-  let targetRank: number;
-  if (t) {
-    targetFraction = t.fractionId;
-    targetRank = t.fracRank;
-  } else {
-    const [r] = await db().query('SELECT `fractionID`, `fracRank` FROM `characters` WHERE `id` = ? LIMIT 1', [characterId]);
-    if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
-    targetFraction = num(r.fractionID);
-    targetRank = num(r.fracRank);
-  }
-  if (!SUSPENDABLE.has(targetFraction)) return notify(p, 'red', 'Berechtigung', DENIED);
-  if (targetFraction === FIB && targetRank >= c.fracRank) return notify(p, 'red', 'Suspendierung', 'Du kannst keine Person mit gleichem oder höherem Rang suspendieren!');
-
-  if (value.trim() === '') {
-    if (t) t.suspend = null;
-    await db().execute('UPDATE `characters` SET `suspend` = NULL WHERE `id` = ?', [characterId]);
+  if (lifting) {
+    await liftSuspension(t, reason, actorOf(c), 'app');
     notify(p, 'green', 'Suspendierung', 'Suspendierung wurde aufgehoben.');
     if (refreshFractionId === FIB) await sendFibManage(p, c);
     return;
@@ -317,14 +306,7 @@ export async function setSuspend(p: IvPlayer, c: Character, characterId: number,
   if (!until) return notify(p, 'red', 'Fehler', 'Ungültiges Datum/Zeit-Format!');
   if (until.getTime() <= Date.now()) return notify(p, 'red', 'Fehler', 'Das Datum muss in der Zukunft liegen!');
 
-  if (t) {
-    t.suspend = until;
-    // 12.12.2026: Dienst wie beim Abmelden beenden (Waffensatz-Wechsel, Leitstelle/Megafon) – vorher Dienstwaffen-Dupe
-    await endDutyStatus(t, { duty: true, specialduty: true });
-    if (t.player.exists) notify(t.player, 'red', 'Suspendierung', `Du bist bis ${fmtGermanShort(until)} Uhr suspendiert und darfst keinen Dienst/Spezialdienst gehen.`);
-  }
-  await db().execute('UPDATE `characters` SET `suspend` = ? WHERE `id` = ?', [toDbDateTime(until), characterId]);
-  notify(p, 'green', 'Suspendierung', `Suspendierung wurde bis ${fmtGermanShort(until)} gesetzt.`);
+  notify(p, 'green', 'Suspendierung', await applySuspension(t, until, reason, actorOf(c), 'app'));
   if (refreshFractionId === FIB) await sendFibManage(p, c);
 }
 
@@ -334,6 +316,8 @@ export async function setSuspend(p: IvPlayer, c: Character, characterId: number,
 
 export function registerLaptopFib(): void {
   registerLaptopInvites();
+  // 13.12.2026: Abschnitt „Suspendierungen“ in der Verwaltung (laptop/fib-suspension.ts)
+  registerFibSuspension();
   // Audit 12.12.2026: Orten-Sperre beim Verlassen des Servers verwerfen
   hooks.playerLeaving.add('laptop-fib-locate', (p) => {
     const c = characterOf(p);
@@ -375,7 +359,8 @@ export function registerLaptopFib(): void {
   onClient('laptop_fib_fmedic', [ID] as const, withChar((p, c, a) => toggleFmedic(p, c, a, FIB_CONFIG)));
   onClient('laptop_fib_civilduty', [ID] as const, withChar(toggleCivilduty));
   onClient('laptop_fib_getSuspend', [ID] as const, withChar(getSuspend));
-  onClient('laptop_fib_setSuspend', [ID, arg.optional(arg.str(64), ''), arg.optional(arg.int(), FIB)] as const, withChar(setSuspend));
+  // 4. Argument (13.12.2026): optionaler Grund – FIB.vue sendet ihn, die anderen Apps (noch) nicht
+  onClient('laptop_fib_setSuspend', [ID, arg.optional(arg.str(64), ''), arg.optional(arg.int(), FIB), arg.optional(arg.str(512), '')] as const, withChar(setSuspend));
 
   // Häftlinge (Bestand: kein Handler)
   onClient(

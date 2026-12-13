@@ -9,6 +9,7 @@ import { arg } from '../../shared/validation';
 import { toDbDateTime } from '../../shared/datetime';
 import { clearMemberRights } from '../fraction/member-rights';
 import { minLevelForRank, startRank } from '../fraction/recruit';
+import { holdsServiceIdentity, releaseServiceIdentity, SYSTEM_ACTOR } from '../fraction/service-identity';
 
 /**
  * Einladungen per YesNo-Fenster (Objects/YesNo.getData "fractionInvite"/"businessInvite",
@@ -95,6 +96,9 @@ export async function acceptFractionInvite(p: IvPlayer, c: Character, fractionId
   await clearMemberRights(c.characterId);
   if (c.fractionId !== 0) return;
   pendingFraction.delete(c.characterId);
+  // 13.12.2026: Altlasten (Dienstnummer/Codename aus einer früheren Mitgliedschaft, vor der zentralen Freigabe beim
+  // Verlassen) nicht in die neue Fraktion mitnehmen
+  if (holdsServiceIdentity(c)) await releaseServiceIdentity({ characterId: c.characterId, fractionId: 0 }, SYSTEM_ACTOR, 'join');
   c.fracRank = rank;
   c.fractionId = fractionId;
   c.duty = false;

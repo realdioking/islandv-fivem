@@ -135,11 +135,11 @@ const S_HUD_WINDOW = defineSetting({
 export const FRACTION_HUD_COLORS: Readonly<Record<number, string>> = {
   1: '#ff5c5c', // SAMD
   2: '#5aa9ff', // SAPD
-  3: '#7f9cc9', // FIB
+  3: '#5b7398', // FIB (Betreiber 13.12.: etwas dunkler)
   4: '#f2a03d', // DMV
   5: '#e0c050', // Weazel News
-  6: '#d9534f', // DOJ / GOV
-  7: '#6abf4b', // Army
+  6: '#d4d4d4', // DOJ / GOV (Betreiber 13.12.: hellgrau)
+  7: '#d2b48c', // Army (Betreiber 13.12.: Sandfarbe)
   11: '#e2574c', // The Gentlemans (Blip 59)
   12: '#b0b0b0', // La Cosa Nostra (Blip 40)
   13: '#f2c94c', // Los Santos Vagos (Blip 46)

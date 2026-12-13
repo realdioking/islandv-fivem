@@ -615,3 +615,97 @@
 .fib_modal_btn_cancel:hover {
     background: rgba(120, 120, 120, 0.7);
 }
+/* Gesucht (13.12.2026): feste Spaltenhöhe bis Oberkante Taskleiste wie .akte_search_view
+   (66vh Laptop − 4vh Kopfleiste − 3vh Reiter − 4vh Taskleiste); nur die Liste scrollt */
+.fib_wanted_view {
+    display: flex;
+    flex-direction: column;
+    height: calc(66vh - 4vh - 3vh - 4vh);
+}
+
+.fib_wanted_view > .fib_comp_db_tile_titlebar {
+    flex: none;
+}
+
+/* Neues Design: höhere Kopfleiste (5vh) und Reiter (3,8vh), siehe AKTE.vue */
+body.theme-new #laptop .fib_wanted_view {
+    height: calc(66vh - 5vh - 3.8vh - 4vh);
+}
+
+.fib_wanted_list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: 1vh;
+}
+
+.fib_wanted_empty {
+    font-size: 1.2vh;
+    color: rgba(255, 255, 255, 0.55);
+    padding: 1.5vh 2vh;
+}
+
+.fib_wanted_row {
+    display: flex;
+    align-items: center;
+    gap: 1vh;
+    background: rgba(0, 0, 0, 0.2);
+    font-size: 1.2vh;
+    font-weight: bold;
+    padding: 1vh;
+    margin: 1vh 1vh 1vh 2vh;
+    border-radius: 0.2vh;
+    border: 0.1vh solid rgba(0, 0, 0, 0.1);
+}
+
+.fib_wanted_row_link {
+    cursor: pointer;
+}
+
+.fib_wanted_row_link:hover {
+    background: rgba(0, 0, 0, 0.35);
+}
+
+.fib_wanted_name {
+    flex: 4 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #4f6dc3;
+}
+
+.fib_wanted_cell {
+    flex: 2 1 0;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fib_wanted_reason {
+    flex: 2 1 0;
+    min-width: 0;
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fib_wanted_dot {
+    display: inline-block;
+    width: 0.9vh;
+    height: 0.9vh;
+    border-radius: 50%;
+    margin-right: 0.6vh;
+    vertical-align: middle;
+}
+
+.fib_wanted_dot_on {
+    background: rgb(79, 130, 96);
+}
+
+.fib_wanted_dot_off {
+    background: rgba(255, 255, 255, 0.25);
+}

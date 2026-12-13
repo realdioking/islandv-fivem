@@ -1,3 +1,4 @@
+import { allowSelfTarget } from '../core/self-target';
 import { stateCrossView } from './state-cross';
 import { hasMemberRight, type MemberRightKey } from '../fraction/member-rights';
 import { arg } from '../../shared/validation';
@@ -150,7 +151,7 @@ export async function giveLicense(p: IvPlayer, c: Character, playerName: string,
   for (const t of [...characters.values()]) {
     if (fullName(t).toLowerCase() !== wanted) continue;
     // Betreiberentscheidung (OPEN-L3): keine Selbstausstellung
-    if (t.characterId === c.characterId) {
+    if (t.characterId === c.characterId && !allowSelfTarget()) { // Testserver: Selbstausstellung erlaubt
       notify(p, 'red', 'Führerschein', 'Du kannst dir selbst keinen Führerschein ausstellen!');
       continue;
     }

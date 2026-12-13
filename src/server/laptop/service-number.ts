@@ -23,7 +23,8 @@ import { fullName, LEAD_RANK, num, offlineCharacter, onlineCharacterIn, shortTim
  * Eindeutigkeit, Format, Protokoll und Online-Aktualisierung: fraction/service-number.ts (gemeinsam mit /dienstnummer).
  */
 const HISTORY = 10;
-const SOURCE_LABEL: Record<string, string> = { laptop: 'Laptop', command: 'Befehl' };
+// 13.12.2026: Freigaben beim Verlassen/Wechseln der Fraktion (fraction/service-identity.ts)
+const SOURCE_LABEL: Record<string, string> = { laptop: 'Laptop', command: 'Befehl', leave: 'Austritt', sf: 'Admin /sf', join: 'Beitritt' };
 
 export const canManageServiceNumbers = (c: Pick<Character, 'fractionId' | 'fracRank'>): boolean => hasServiceNumbers(c.fractionId) && c.fracRank >= LEAD_RANK;
 

@@ -1,3 +1,4 @@
+import { isAllowedSelf, selfBlocked } from '../core/self-target';
 import { arg } from '../../shared/validation';
 import { stopAnimation } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
@@ -124,7 +125,9 @@ export async function putInCell(c: Character, t: Character): Promise<void> {
     notify(p, 'red', 'Gefängnis', 'Bring die Person bitte zur Zelle!');
     return;
   }
-  if (!t.policeCuffed) {
+  // 13.12.2026: Testserver – sich selbst einsperren ohne Handschellen (core/self-target.ts)
+  const self = isAllowedSelf(c, t);
+  if (!t.policeCuffed && !self) {
     notify(p, 'red', 'Gefängnis', 'Die Person wurde nicht festgenommen!');
     return;
   }
@@ -136,7 +139,7 @@ export async function putInCell(c: Character, t: Character): Promise<void> {
   jailing.add(t.characterId);
   try {
     const { minutes, price } = await sentenceOf(t.characterId);
-    if (!t.online || !t.policeCuffed) return;
+    if (!t.online || (!t.policeCuffed && !self)) return;
     if (minutes === 0) {
       notify(p, 'red', 'Gefängnis', 'Die Person hat keine Straftaten mit Haftzeit in der Akte!');
       return;
@@ -226,7 +229,7 @@ export function registerPrison(): void {
   onClient('menu_ped_put_in_cell', [arg.int()] as const, async (p, accId) => {
     const c = characterOf(p);
     const t = characters.get(accId);
-    if (!c || !t || t === c) return;
+    if (!c || !t || selfBlocked(c, t)) return;
     await putInCell(c, t);
   });
   // CharacterHandler.load: Gefängniskleidung 5 s nach dem Einloggen

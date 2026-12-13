@@ -9,6 +9,7 @@ import { rankName } from '../interaction/documents';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { sendFractionInvite } from './invites';
 import { releaseFractionRoles } from '../fraction/core';
+import { actorOf, fractionCodename, releaseServiceIdentity, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
 
 /**
  * PLY-11 Laptop – gemeinsame Bausteine der Dienst-Apps SAMD (lsmc.ts), DMV (driving.ts) und Special Units (special.ts):
@@ -155,13 +156,12 @@ export function markAccepted(call: CallLike, c: Character, executorName: string)
   call.acceptedByLastName = '';
 }
 
-const SPECIAL_TITLE: Record<number, string> = { 2: 'SWAT Officer', 3: 'HRT Agent', 6: 'Secret Service Beamter', 7: 'Special Forces Soldat' };
 /** Name/Codename des Ausführenden bei Notruf-Annahme/-Abschluss */
 export function executorName(c: Character): string {
   if (c.specialduty) {
-    const codename = ({ 2: c.swatcn, 3: c.hrtcn, 6: c.secrservcn, 7: c.sfcn } as Record<number, string | undefined>)[c.fractionId];
+    const codename = fractionCodename(c); // 13.12.2026: gemeinsame Quelle (fraction/service-identity.ts)
     if (codename) return codename;
-    return SPECIAL_TITLE[c.fractionId] ?? 'Special Unit';
+    return SPECIAL_UNIT_TITLE[c.fractionId] ?? 'Special Unit';
   }
   return `${rankName(c.fractionId, c.fracRank)} ${c.firstname} ${c.lastname}`;
 }
@@ -254,7 +254,8 @@ export function onlineCharacterIn(accountId: number, fractionId: number): Charac
 }
 
 export interface KickOptions {
-  /** SAMD: zusätzlich gtf/fmedic/specialduty, Chief-Flags und Codenamen im Speicher zurücksetzen (wie /sf) */
+  /** SAMD: zusätzlich gtf/fmedic/specialduty und Chief-Flags im Speicher zurücksetzen (wie /sf); Dienstnummer und
+   *  Codenamen gibt seit 13.12.2026 immer releaseServiceIdentity frei */
   fullReset: boolean;
   /** Liste nach einem Offline-Kick neu senden */
   refresh: () => Promise<void>;
@@ -262,7 +263,8 @@ export interface KickOptions {
 
 /**
  * kick: Leitung (Rang ≥ 10) der eigenen Fraktion, Ziel in derselben Fraktion mit niedrigerem Rang.
- * DB: fractionID NULL, fracRank/duty/gtf/fmedic/specialduty 0, dienstnummer '' (+ frakSperre, falls fällig).
+ * DB: fractionID NULL, fracRank/duty/gtf/fmedic/specialduty 0 (+ frakSperre, falls fällig); Dienstnummer und Codenamen
+ * gibt releaseServiceIdentity in derselben Transaktion frei (13.12.2026, mit Protokoll).
  */
 export async function kickMember(p: IvPlayer, c: Character, fractionId: number, accountId: number, opts: KickOptions): Promise<void> {
   if (c.fractionId !== fractionId) return;
@@ -278,7 +280,6 @@ export async function kickMember(p: IvPlayer, c: Character, fractionId: number, 
     t.fractionId = 0;
     t.fracRank = 0;
     t.duty = false;
-    t.dienstnummer = '';
     if (opts.fullReset) {
       t.gtf = false;
       t.fmedic = false;
@@ -287,17 +288,16 @@ export async function kickMember(p: IvPlayer, c: Character, fractionId: number, 
       t.hrtchief = false;
       t.secrservchief = false;
       t.sfchief = false;
-      t.swatcn = '';
-      t.hrtcn = '';
-      t.sfcn = '';
-      t.secrservcn = '';
     }
     notify(p, 'red', 'Kündigung', `Du hast ${fullName(t)} gekündigt!`);
     notify(t.player, 'red', 'Kündigung', `Du wurdest von ${fullName(c)} gekündigt!`);
-    await db().execute(
-      `UPDATE \`characters\` SET \`fractionID\` = NULL, \`fracRank\` = 0, \`duty\` = 0, ${opts.fullReset ? '`gtf` = 0, `fmedic` = 0, `specialduty` = 0, ' : ''}\`dienstnummer\` = ''${sperre ? ', `frakSperre` = ?' : ''} WHERE \`id\` = ?`,
-      sperre ? [toDbDateTime(sperre), t.characterId] : [t.characterId],
-    );
+    await db().transaction(async (tx) => {
+      await releaseServiceIdentity({ characterId: t.characterId, fractionId }, actorOf(c), 'leave', tx);
+      await tx.execute(
+        `UPDATE \`characters\` SET \`fractionID\` = NULL, \`fracRank\` = 0, \`duty\` = 0${opts.fullReset ? ', `gtf` = 0, `fmedic` = 0, `specialduty` = 0' : ''}${sperre ? ', `frakSperre` = ?' : ''} WHERE \`id\` = ?`,
+        sperre ? [toDbDateTime(sperre), t.characterId] : [t.characterId],
+      );
+    });
     return;
   }
   const r = await offlineCharacter(accountId, '`id`, `firstname`, `lastname`, `fractionID`, `fracRank`, `frakInvite`', fractionId);
@@ -307,10 +307,13 @@ export async function kickMember(p: IvPlayer, c: Character, fractionId: number, 
   const charId = num(r.id);
   logFractionActivity(charId, false, fractionId);
   const sperre = kickSperre(fractionId, memberRank, parseDbDate(r.frakInvite));
-  await db().execute(
-    `UPDATE \`characters\` SET \`fractionID\` = NULL, \`fracRank\` = 0, \`duty\` = 0, ${opts.fullReset ? '`gtf` = 0, `fmedic` = 0, `specialduty` = 0, ' : ''}\`dienstnummer\` = ''${sperre ? ', `frakSperre` = ?' : ''} WHERE \`id\` = ? AND \`fractionID\` = ?`,
-    sperre ? [toDbDateTime(sperre), charId, fractionId] : [charId, fractionId],
-  );
+  await db().transaction(async (tx) => {
+    await releaseServiceIdentity({ characterId: charId, fractionId, expectFraction: fractionId }, actorOf(c), 'leave', tx);
+    await tx.execute(
+      `UPDATE \`characters\` SET \`fractionID\` = NULL, \`fracRank\` = 0, \`duty\` = 0${opts.fullReset ? ', `gtf` = 0, `fmedic` = 0, `specialduty` = 0' : ''}${sperre ? ', `frakSperre` = ?' : ''} WHERE \`id\` = ? AND \`fractionID\` = ?`,
+      sperre ? [toDbDateTime(sperre), charId, fractionId] : [charId, fractionId],
+    );
+  });
   notify(p, 'red', 'Kündigung', `Du hast ${String(r.firstname ?? '')} ${String(r.lastname ?? '')} gekündigt!`);
   await opts.refresh();
 }

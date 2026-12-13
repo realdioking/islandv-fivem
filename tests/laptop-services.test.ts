@@ -35,7 +35,11 @@ Object.assign(g, {
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 const queried: { sql: string; params: readonly SqlParam[] }[] = [];
 let respond: (sql: string, params: readonly SqlParam[]) => Row[] = () => [];
-const fakeDb: Queryable = {
+const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> } = {
+  // 13.12.2026: Kündigung gibt Dienstnummer/Codenamen in einer Transaktion frei (fraction/service-identity.ts)
+  async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
+    return fn(fakeDb);
+  },
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     queried.push({ sql, params });
     return respond(sql, params) as T[];
@@ -366,7 +370,9 @@ describe('DRIVING', () => {
     expect(ST.streifenById(st.id)!.members).toEqual([]);
     ST.deleteStreife(st.id);
     const u = executed.find((e) => e.sql.includes('`fractionID` = NULL'))!;
-    expect(u.sql).toContain("`duty` = 0, `dienstnummer` = ''");
+    expect(u.sql).toContain('`duty` = 0');
+    // 13.12.2026: Dienstnummer/Codenamen gibt der zentrale Weg in derselben Transaktion frei (fraction/service-identity.ts)
+    expect(queried.some((q) => q.sql.includes('FOR UPDATE') && q.params[0] === dmv.characterId)).toBe(true);
     expect(u.sql).not.toContain('`gtf`');
     respond = () => [{ id: 900, firstname: 'Off', lastname: 'Line', fractionID: 7, fracRank: 1, frakInvite: null }];
     executed.length = 0;

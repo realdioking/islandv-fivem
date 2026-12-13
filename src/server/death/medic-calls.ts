@@ -2,6 +2,7 @@ import type { Character } from '../character/character';
 import { characters } from '../character/character';
 import { notify } from '../core/notify';
 import { Fraction } from '../../shared/fractions';
+import { fractionCodename, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
 
 /**
  * Var.medicCalls / LsmcCallHandler – Notrufe an das LSMC. Werden beim Tod mit Handy angelegt und bei Behandlung
@@ -45,17 +46,18 @@ export function clearMedicCalls(): void {
 }
 
 const FRAC_ACRONYM: Record<number, string> = { 1: 'SAMD', 2: 'SAPD', 3: 'FIB', 4: 'DMV', 6: 'GOV', 7: 'ARMY' };
-const SPECIAL_FALLBACK: Record<number, string> = { 2: 'SWAT Officer', 3: 'HRT Agent', 6: 'Secret Service Beamter', 7: 'Special Forces Soldat' };
 const DUTY_FALLBACK: Record<number, string> = { 1: 'SAMD Beamter', 2: 'SAPD Officer', 3: 'FIB Agent', 4: 'DMV Beamter', 6: 'GOV Beamter', 7: 'Army Soldat' };
 
 /**
  * Anzeigename im Special-Duty (Teil von GetCharacterDisplayName): Codename der Einheit (SWAT/HRT/Secret Service/SF),
  * ohne vergebenen Codename die Einheitsbezeichnung; undefined nur bei Fraktionen ohne Sondereinheit.
  * Auch vom Funk-HUD genutzt (voice/index.ts, 13.12.2026), damit der Klarname dort nie an Clients geht.
+ * Codename aus der gemeinsamen Quelle fractionCodename (fraction/service-identity.ts): gültig ist der Codename der
+ * eigenen Fraktion; Codenamen einer früheren Fraktion gibt das Verlassen seit 13.12.2026 frei.
  */
 export function specialDutyName(c: Pick<Character, 'fractionId' | 'swatcn' | 'hrtcn' | 'secrservcn' | 'sfcn'>): string | undefined {
-  const codename = ({ 2: c.swatcn, 3: c.hrtcn, 6: c.secrservcn, 7: c.sfcn } as Record<number, string>)[c.fractionId];
-  return codename ? codename : SPECIAL_FALLBACK[c.fractionId];
+  const codename = fractionCodename(c);
+  return codename ? codename : SPECIAL_UNIT_TITLE[c.fractionId];
 }
 
 /** GetCharacterDisplayName: im Dienst Dienstnummer bzw. Codename statt Klarname */

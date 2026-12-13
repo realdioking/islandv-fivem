@@ -11,6 +11,7 @@ import type { Streife } from '../fraction/streifen';
 import { vehicleById } from '../vehicles/vehicle';
 import { Fraction } from '../../shared/fractions';
 import { rankName } from '../interaction/documents';
+import { fractionCodename, fractionCodenameFromRow } from '../fraction/service-identity';
 
 /**
  * PLY-11 Laptop – Streifen-App (RemoteEvent/Laptop/Apps/LaptopStreifenEvent.cs). Datenhaltung: fraction/streifen.ts
@@ -96,13 +97,15 @@ export function onlineByName(name: string): Character | undefined {
   for (const c of characters.values()) if (upper(fullName(c)) === n) return c;
   return undefined;
 }
-/** GetCodename: erster gesetzter Codename */
+/**
+ * GetCodename. Bestand: erster gesetzter Codename über alle vier Spalten. 13.12.2026: Codename der eigenen Fraktion wie
+ * alle anderen Anzeigen (Funk-HUD, Notrufe) – ein Codename aus einer früheren Fraktion erschien sonst nur hier.
+ */
 export function codenameOf(c: Character | undefined): string {
-  if (!c) return '';
-  return c.swatcn || c.hrtcn || c.sfcn || c.secrservcn || '';
+  return c ? fractionCodename(c) : '';
 }
 export type CodenameCache = Map<string, Promise<string>>;
-/** GetCodenameFromDB: nur wenn specialduty in der DB gesetzt ist, erster nicht leerer Codename */
+/** GetCodenameFromDB: nur wenn specialduty in der DB gesetzt ist; Codename der eigenen Fraktion (13.12.2026, s. codenameOf) */
 export function codenameFromDb(name: string, cache?: CodenameCache): Promise<string> {
   const key = upper(name.trim());
   const hit = cache?.get(key);
@@ -117,15 +120,12 @@ export function codenameFromDb(name: string, cache?: CodenameCache): Promise<str
     if (!first || !last) return '';
     try {
       const [r] = await db().query(
-        'SELECT `swatcn`, `hrtcn`, `sfcn`, `secrservcn`, `specialduty` FROM `characters` WHERE `firstname` = ? AND `lastname` = ? LIMIT 1',
+        'SELECT `fractionID`, `swatcn`, `hrtcn`, `sfcn`, `secrservcn`, `specialduty` FROM `characters` WHERE `firstname` = ? AND `lastname` = ? LIMIT 1',
         [first, last],
       );
       if (!r) return '';
       if (!(r.specialduty === true || Number(r.specialduty) === 1)) return '';
-      for (const col of ['swatcn', 'hrtcn', 'sfcn', 'secrservcn']) {
-        const v = r[col];
-        if (v !== null && v !== undefined && String(v).trim() !== '') return String(v);
-      }
+      return fractionCodenameFromRow(r);
     } catch (e) {
       log.error(`[Streifen] Fehler beim Abrufen des Codename aus DB für '${name}'`, e);
     }

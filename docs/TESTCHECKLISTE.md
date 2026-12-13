@@ -402,7 +402,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 ## 16. Neue Systeme und Wünsche 13.12.2026
 
 - [ ] Serverstart: V047–V054, V056, V058 ohne FEHLER; Index `uq_characters_dienstnummer` vorhanden
-- [ ] Unsichtbarer Berg (Tongva Hills): GTA komplett neu starten, dann `/mapdiag` an der Stelle, Ausgabe weitergeben; `/mapdiag ipl hei_cs1_05 aus/an`
+- [ ] Unsichtbarer Berg (Tongva Hills): GTA komplett neu starten, dann `/mapdiag` an der Stelle, Ausgabe weitergeben; `/mapdiag ipl hei_cs1_05 aus/an`; zusätzlich `/mapdiag weston an` am Anwesen (ca. -2600/1875/166): Hang und Anwesen sichtbar/begehbar? Ergebnis (Weston-Kandidaten aktiv x/15) weitergeben, danach `/mapdiag weston aus`
 - [ ] Marktplatz: Klick auf fremde Nummer → Handy-Anrufansicht; Inserent nur „V. N.“; Gebühr nur vom Konto, bei zu wenig Guthaben nichts gebucht
 - [ ] Laptop-Übersicht/Mitgliederliste, Taxi-App: Nummer anklicken ruft an; Leitstellen-Notruf-Button weiter ok
 - [ ] Sperrzone mit Kartenmarker → am Marker; ohne → an eigener Position; Farben nur minimal dunkler
@@ -437,6 +437,18 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Mehr als 5 Funker: höchstens 5 Namen, Vielredner oben
 - [ ] Zweiter Kredit wird abgelehnt (Hinweis im Finanzierungsfenster); mit loans.maxActivePerCharacter = 2 möglich
 - [ ] /settings: einige neue Werte ändern (garage.impoundFee, inventory.eatDrinkCooldownMinutes, heat.bribeCost) und Wirkung ohne Neustart prüfen; „Standard“ setzt zurück
+
+## 19. Wünsche Runde 4 (13.12.2026)
+
+- [ ] Serverstart: V059–V061 ohne FEHLER
+- [ ] Weston-Anwesen: GTA neu starten, dort `/mapdiag`, dann `/mapdiag weston an` – Hang/Anwesen sichtbar?
+- [ ] FIB „Gesucht“: Personen ab 1 HE, ab 30.000 $ und mit Haftbefehl, auch offline; Klick öffnet Akte; Liste scrollt
+- [ ] FIB R10 Verwaltung → Suspendierungen: suspendieren (Grund, Dauer/unbefristet), Ziel sofort außer Dienst, Dienst/Spezialdienst/Zivildienst gesperrt, aufheben
+- [ ] Lotto: Los 50.000 $, zweites abgelehnt; 19:00–19:45 gelbe Erinnerungen; 20:00 Ankündigung ohne Namen; Gewinner-Meldung
+- [ ] Kick/Kündigung/`/sf`-Wechsel: Dienstnummer und Codename leer, Verlauf „Austritt“/„Admin /sf“
+- [ ] Special-Duty mit Codename funkt: Codename im HUD
+- [ ] Testserver: X ins Leere → eigenes Menü (fesseln/lösen, Geld geben, durchsuchen), Lizenz/Haftbefehl an sich selbst, `/ban` auf sich abgelehnt
+- [ ] Funk-Farben: FIB dunkler, GOV hellgrau, Army sandfarben
 
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

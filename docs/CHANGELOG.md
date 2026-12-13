@@ -3,6 +3,15 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 13.12.2026 – Wünsche Runde 4
+
+- **FIB:** Reiter „Gesucht“ zeigt alle mit offener Haftzeit, ab 30.000 $ offenen Bußgeldern oder mit Haftbefehl – auch offline. FIB-Leitung (ab Rang 10) kann Beamte mit Grund und Dauer suspendieren; Suspendierte können nicht in den Dienst.
+- **Lotto:** Ziehung täglich um 20:00, ein Los für 50.000 $; ab 19:00 alle 15 Minuten eine gelbe Erinnerung, die Auslosung wird ohne Namen angekündigt.
+- **Fraktionen:** Dienstnummer und Codename werden beim Verlassen der Fraktion freigegeben; der Codename erscheint überall einheitlich.
+- **Funk:** FIB etwas dunkler, GOV hellgrau, Army sandfarben.
+- **Testserver:** Fast alle Aktionen gehen auch an einem selbst.
+- **Behoben:** `/codename … none` löschte nicht in der Datenbank; Codename konnte doppelt vergeben werden; Abmelden vom Dienst war bei Suspendierung gesperrt; Selbst-Bann möglich.
+
 ## 13.12.2026 – Wünsche Runde 3
 
 - **Funk-HUD:** Namen in Fraktionsfarbe; Special-Duty zeigt den Codename in Schwarz; nach dem Funken wird der Name grau und blendet aus; höchstens 5 Namen, Vielredner zuerst.

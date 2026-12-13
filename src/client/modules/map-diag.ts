@@ -1,4 +1,5 @@
-import { MAPDIAG_WATCH_IPLS, IPL_NAME, type MapDiagIpl, type MapDiagProbe, type MapDiagReport } from '../../shared/map-diag';
+import { MAPDIAG_WATCH_IPLS, MAPDIAG_WESTON_IPLS, IPL_NAME, type MapDiagIpl, type MapDiagProbe, type MapDiagReport } from '../../shared/map-diag';
+import { WESTON_ESTATE_CANDIDATES } from '../../shared/world-ipls';
 import { callRemote, onEvent } from '../core/events';
 import { iplChanges, removeIpl, requestIpl } from '../core/ipls';
 import { localPlayer as player } from '../core/player-state';
@@ -31,7 +32,7 @@ function rayDown(x: number, y: number, z: number, ped: number): { hit: boolean; 
 function iplStates(): MapDiagIpl[] {
   const out = new Map<string, MapDiagIpl>();
   for (const c of iplChanges()) out.set(c.name.toLowerCase(), { name: c.name, active: IsIplActive(c.name), action: c.action, source: c.source });
-  for (const name of MAPDIAG_WATCH_IPLS) {
+  for (const name of [...MAPDIAG_WATCH_IPLS, ...MAPDIAG_WESTON_IPLS]) {
     if (!out.has(name.toLowerCase())) out.set(name.toLowerCase(), { name, active: IsIplActive(name), action: '', source: '' });
   }
   return [...out.values()].filter((i) => IPL_NAME.test(i.name)).slice(0, 64);
@@ -79,14 +80,38 @@ async function runDiag(): Promise<void> {
   callRemote('mapdiag_result', JSON.stringify(report));
 }
 
+/**
+ * Von `/mapdiag weston an` selbst eingeschaltete Kandidaten. `aus` entfernt nur diese – IPLs, die schon vorher aktiv
+ * waren (vom Spiel oder einem anderen Modul geladen), bleiben unangetastet.
+ */
+const westonEnabled = new Set<string>();
+
+/** Weston-Kandidaten (shared/world-ipls.ts) nur für diesen Client an-/abschalten. */
+export function toggleWestonCandidates(on: boolean): void {
+  if (on) {
+    for (const name of WESTON_ESTATE_CANDIDATES) {
+      if (IsIplActive(name)) continue;
+      requestIpl(name, 'mapdiag');
+      westonEnabled.add(name);
+    }
+    return;
+  }
+  for (const name of westonEnabled) removeIpl(name, 'mapdiag');
+  westonEnabled.clear();
+}
+
 export function initMapDiag(): void {
-  // mode: 'run' = Diagnose; 'ipl' = IPL nur für diesen Client an-/abschalten (Prüfschritt), danach Diagnose
+  // mode: 'run' = Diagnose; 'ipl' = IPL nur für diesen Client an-/abschalten (Prüfschritt), danach Diagnose;
+  // 'weston' = Kandidatenliste Weston-Anwesen an/aus, danach Diagnose
   onEvent('iv:mapdiag', async (mode: unknown, name: unknown, on: unknown) => {
     if (mode === 'ipl') {
       if (typeof name !== 'string' || !IPL_NAME.test(name)) return;
       if (on === true) requestIpl(name, 'mapdiag');
       else removeIpl(name, 'mapdiag');
       await delay(500);
+    } else if (mode === 'weston') {
+      toggleWestonCandidates(on === true);
+      await delay(1000);
     } else if (mode !== 'run') return;
     await runDiag();
   });

@@ -337,6 +337,8 @@ export async function banPlayer(p: IvPlayer, c: Character, accName: string, reas
   const reason = reasonOrDefault(reasonIn);
   const t = byAccount(accName);
   if (!t) return;
+  // 13.12.2026: nie sich selbst dauerhaft bannen (wie /ban und Zeitbann) – auch nicht auf dem Testserver
+  if (t.accountId === p.accountId) return notify(p, 'red', 'Bann', 'Du kannst dich nicht selbst bannen!');
   const { firstname, lastname } = t;
   const forum = acc(t.player);
   await db().execute('UPDATE `account` SET `banned` = 1 WHERE `id` = ?', [t.accountId]);

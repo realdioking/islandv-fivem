@@ -370,7 +370,7 @@ Rund 50 Funde in 7 Prüfbereichen, behoben (Details im Git-Verlauf vom 13.12.202
 | AUD-07 | Niedrig | Routenjobs: 80/70 km/h Mindestzeit und Teleport-Faktor 3 sind geschätzt. | ingame prüfen |
 
 - **AUD-08 (behoben 13.12.2026):** Item-Händler lasen `itemSellerID`, die Spalte heißt `item_seller_id` → kein Händler führte Items. Fix in economy/itemseller.ts.
-- **AUD-09 (offen):** Unsichtbarer Berg Tongva Hills: Begründung des Fixes vom 12.12. („Ersatzmap unter RageMP“) ist unbelegt; Messung mit `/mapdiag` steht aus.
+- **AUD-09 (offen):** Unsichtbarer Berg Tongva Hills: Begründung des Fixes vom 12.12. („Ersatzmap unter RageMP“) ist unbelegt; Messung mit `/mapdiag` steht aus. 13.12.2026: Recherche – seit DLC mp2025_02 (Build ≥ 3717) ersetzt „The Tongva Estate“ das Weston-Anwesen; Kandidaten-IPLs (bob74_ipl dlc_mansions/mansion3.lua) per `/mapdiag weston an|aus` testbar (shared/world-ipls.ts `WESTON_ESTATE_CANDIDATES`), noch nicht standardmäßig geladen.
 - **AUD-10 (behoben 13.12.2026):** `/dienstnummer … none` schrieb NULL in eine NOT-NULL-Spalte; Support-Chat blieb bei Offline-Partner hängen; Lifeinvader-Text per v-html (HTML-Einschleusung).
 
 ## 7. Sofortmaßnahmen unabhängig von der Migration (Empfehlung)

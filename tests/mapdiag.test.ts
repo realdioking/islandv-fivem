@@ -1,6 +1,15 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
-import { assessMapDiag, sanitizeMapDiag, summarizeMapDiag, type MapDiagReport } from '../src/shared/map-diag';
+import {
+  assessMapDiag,
+  IPL_NAME,
+  MAPDIAG_MAX_IPLS,
+  MAPDIAG_WATCH_IPLS,
+  MAPDIAG_WESTON_IPLS,
+  sanitizeMapDiag,
+  summarizeMapDiag,
+  type MapDiagReport,
+} from '../src/shared/map-diag';
 
 /**
  * /mapdiag (13.12.2026, Betreibermeldung „unsichtbarer Berg, man fällt durch“): Prüfung/Auswertung des Client-Berichts
@@ -106,6 +115,25 @@ describe('shared/map-diag', () => {
     expect(hints).toContain('Beobachtete Bestands-IPLs nicht aktiv: hei_cs1_05.');
     expect(summarizeMapDiag(r)).toContain('Build 3751');
   });
+
+  it('wertet die Weston-Kandidaten getrennt von den Bestands-IPLs aus', () => {
+    const r = report({
+      ipls: [
+        { name: 'hei_ch1_09_mansion_shared', active: false, action: '', source: '' },
+        { name: 'hei_ch1_09_mansion_generic', active: true, action: '', source: '' },
+        { name: 'hei_cs1_05', active: false, action: '', source: '' },
+      ],
+    });
+    const hints = assessMapDiag(r);
+    expect(hints).toContain('Beobachtete Bestands-IPLs nicht aktiv: hei_cs1_05.');
+    expect(hints).toContain('Weston-Kandidaten aktiv 1/2: hei_ch1_09_mansion_generic · nicht aktiv: hei_ch1_09_mansion_shared.');
+  });
+
+  it('beobachtet Bestands- und Weston-IPLs innerhalb der Berichtsgrenze', () => {
+    expect(MAPDIAG_WESTON_IPLS).toContain('hei_ch1_09_mansion_generic');
+    expect(MAPDIAG_WATCH_IPLS.length + MAPDIAG_WESTON_IPLS.length).toBeLessThanOrEqual(MAPDIAG_MAX_IPLS - 16);
+    for (const n of MAPDIAG_WESTON_IPLS) expect(IPL_NAME.test(n)).toBe(true);
+  });
 });
 
 describe('/mapdiag Ablauf', () => {
@@ -201,5 +229,24 @@ describe('/mapdiag Ablauf', () => {
     await say(admin, '/mapdiag ipl hei_cs1_05 vielleicht');
     expect(to(1, 'iv:mapdiag')).toHaveLength(0);
     expect(notes(1).every((t) => t.startsWith('Benutzung'))).toBe(true);
+  });
+
+  it('/mapdiag weston an|aus schaltet die Kandidaten nur beim eigenen Client und protokolliert', async () => {
+    await say(admin, '/mapdiag weston an');
+    expect(to(1, 'iv:mapdiag').map((e) => e.args)).toEqual([['weston', '', true]]);
+    expect(adminLogs()).toHaveLength(1);
+    expect(String(adminLogs()[0]!.params[2])).toContain('Weston-Kandidaten');
+    await say(admin, '/mapdiag weston aus');
+    expect(to(1, 'iv:mapdiag').at(-1)!.args).toEqual(['weston', '', false]);
+    expect(emitted.filter((e) => e.name === 'iv:mapdiag' && e.target !== 1)).toHaveLength(0);
+    await result(1, JSON.stringify(report()));
+    expect(notes(1).some((t) => t.includes('Pos '))).toBe(true);
+  });
+
+  it('/mapdiag weston prüft den Modus und das Recht', async () => {
+    await say(admin, '/mapdiag weston vielleicht');
+    await say(player, '/mapdiag weston an');
+    expect(emitted.filter((e) => e.name === 'iv:mapdiag')).toHaveLength(0);
+    expect(notes(1)).toEqual(['Benutzung: /mapdiag weston an|aus']);
   });
 });

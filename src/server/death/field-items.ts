@@ -1,3 +1,4 @@
+import { allowSelfTarget } from '../core/self-target';
 import { playAnimation, stopAnimation } from '../character/animation';
 import { characters, type Character } from '../character/character';
 import { endDrunk } from '../character/drunk';
@@ -28,11 +29,17 @@ const CLOSE_RANGE = 0.8;
 const STATE_AND_MEDIC = new Set(STATE_AND_MEDIC_FRACTIONS);
 
 function closest(p: IvPlayer, range: number, filter: (t: Character) => boolean = () => true): Character | undefined {
+  let self: Character | undefined;
   for (const t of characters.values()) {
-    if (t.player === p || !t.loaded || !isConnected(t.player)) continue;
+    if (t.player === p) {
+      self = t;
+      continue;
+    }
+    if (!t.loaded || !isConnected(t.player)) continue;
     if (t.player.distanceTo(p.position) <= range && filter(t)) return t;
   }
-  return undefined;
+  // 13.12.2026: Testserver – ist niemand anderes in Reichweite, wirkt das Item auf einen selbst (core/self-target.ts)
+  return self && self.loaded && allowSelfTarget() && filter(self) ? self : undefined;
 }
 
 /** Item 7: LSMC ab Rang 11 im Dienst belebt eine tote (nicht verstorbene) Person in 2 m */

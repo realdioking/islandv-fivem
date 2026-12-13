@@ -20,6 +20,7 @@ import { removeMemberFromAll } from './streifen';
 import { dbNum as n, dbBool as b } from '../core/db-values';
 import { round2, roundMoney } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
+import { isSuspended, suspendedDutyText } from '../../shared/suspension';
 import { bookFractionMoney, dailyWithdrawLimit, debitFractionMoneyIfCovered, setFractionMoneyMirror, WITHDRAW_LOG_SUFFIX, withdrawnToday, withdrawReportRank, withdrawReportThreshold } from './bank';
 
 /**
@@ -418,7 +419,8 @@ export async function changeDuty(p: IvPlayer, c: Character): Promise<void> {
   if (c.specialduty) return notify(p, 'red', 'Dienst', 'Beende zuerst den Spezialdienst!');
   if (c.civildutyActive) return notify(p, 'red', 'Dienst', 'Beende zuerst den Zivildienst!');
   if (c.fractionId === 0) return notify(p, 'red', 'Dienst', 'Du gehörst keiner Fraktion an!');
-  if (c.suspend && c.suspend.getTime() > Date.now()) return notify(p, 'red', 'Dienst', 'Du bist suspendiert und kannst dich nicht in den Dienst melden!');
+  // 13.12.2026: nur der Dienstantritt ist gesperrt (Bestand sperrte auch das Abmelden), Meldung mit Dauer
+  if (!c.duty && isSuspended(c)) return notify(p, 'red', 'Dienst', suspendedDutyText(c.suspend!, 'Dienst'));
   const entering = !c.duty;
   c.weapons.commitActive();
   c.duty = entering;
@@ -439,7 +441,7 @@ export async function changeDuty(p: IvPlayer, c: Character): Promise<void> {
 
 export async function changeSpecialDuty(p: IvPlayer, c: Character): Promise<void> {
   if (c.fractionId < 1 || !c.duty) return notify(p, 'red', 'Spezialdienst', 'Nicht berechtigt oder nicht im normalen Dienst!');
-  if (c.suspend && c.suspend.getTime() > Date.now()) return notify(p, 'red', 'Spezialdienst', 'Du bist suspendiert und kannst keinen Spezialdienst gehen!');
+  if (!c.specialduty && isSuspended(c)) return notify(p, 'red', 'Spezialdienst', suspendedDutyText(c.suspend!, 'Spezialdienst'));
   if (!c.gtf) return;
   const entering = !c.specialduty;
   const wasLeitstelle = c.isLeitstelle;

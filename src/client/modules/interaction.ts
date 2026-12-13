@@ -4,6 +4,7 @@ import { callComponent, reapplyFocus, windows } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
 import { EMPTY_SLOT_TEXT, slotTitles } from './animation';
 import { phoneRinging } from './phone-island';
+import { SELF_TARGET_STATE_KEY } from '../../shared/self-target';
 
 /**
  * PLY-05 Client – X-Menü (module/keybind X, module/player/player.js getPlayerItems, module/window/x-menu)
@@ -149,28 +150,11 @@ function showMenu(items: MenuItem[], inVehicle: boolean): void {
   SetNuiFocusKeepInput(true);
 }
 
-function openPersonMenu(): void {
-  player.clearAFK();
-  if (player.dead || player.cuffed || player.working || player.chat) return;
-  player.menuCommand = '';
-  if (windows.window !== '' || menuOpen) return;
-  const pos = GetEntityCoords(PlayerPedId(), false);
-  if (IsPedInAnyVehicle(PlayerPedId(), false)) {
-    showMenu(vehicleInItems({ fractionID: player.fractionID, fmedic: Boolean(player.fmedic), atBurnSpot: BURN_SPOTS.some((b) => dist(pos, b) <= 5) }), true);
-    return;
-  }
-  const ent = lookAtEntity();
-  if (!ent) return;
-  if (IsEntityAVehicle(ent)) {
-    const vehId = Number(Entity(ent).state.id);
-    if (!(vehId > 0)) return;
-    player.interactionID = vehId;
-    showMenu(vehicleOutItems({ fractionID: player.fractionID, fractionRank: player.fractionRank }), false);
-    return;
-  }
-  if (!IsEntityAPed(ent) || !IsPedAPlayer(ent)) return;
-  const serverId = GetPlayerServerId(NetworkGetPlayerIndexFromPed(ent));
-  const accId = Number(Player(serverId).state.id);
+/** Testserver-Schalter „Aktionen an sich selbst“ (Server setzt GlobalState; geprüft wird nur serverseitig) */
+const selfTargetOn = (): boolean => GlobalState[SELF_TARGET_STATE_KEY] === true;
+
+/** Personenmenü für die Person mit dieser Account-ID (anderer Spieler oder – Testserver – man selbst) */
+function showPersonMenu(accId: number, pos: readonly number[]): void {
   if (!(accId > 0)) return;
   player.interactionID = accId;
   showMenu(
@@ -183,6 +167,37 @@ function openPersonMenu(): void {
     }),
     false,
   );
+}
+
+function openPersonMenu(): void {
+  player.clearAFK();
+  // Testserver: gefesselt öffnet X nur das eigene Menü (zum Lösen über „Festnehmen“)
+  const cuffedSelf = player.cuffed && selfTargetOn();
+  if (player.dead || (player.cuffed && !cuffedSelf) || player.working || player.chat) return;
+  player.menuCommand = '';
+  if (windows.window !== '' || menuOpen) return;
+  const pos = GetEntityCoords(PlayerPedId(), false);
+  if (IsPedInAnyVehicle(PlayerPedId(), false)) {
+    if (cuffedSelf) return;
+    showMenu(vehicleInItems({ fractionID: player.fractionID, fmedic: Boolean(player.fmedic), atBurnSpot: BURN_SPOTS.some((b) => dist(pos, b) <= 5) }), true);
+    return;
+  }
+  const ent = cuffedSelf ? 0 : lookAtEntity();
+  if (!ent) {
+    // Testserver: ohne Blickziel (Blick ins Leere) das Personenmenü für sich selbst
+    if (selfTargetOn()) showPersonMenu(Number(LocalPlayer.state.id), pos);
+    return;
+  }
+  if (IsEntityAVehicle(ent)) {
+    const vehId = Number(Entity(ent).state.id);
+    if (!(vehId > 0)) return;
+    player.interactionID = vehId;
+    showMenu(vehicleOutItems({ fractionID: player.fractionID, fractionRank: player.fractionRank }), false);
+    return;
+  }
+  if (!IsEntityAPed(ent) || !IsPedAPlayer(ent)) return;
+  const serverId = GetPlayerServerId(NetworkGetPlayerIndexFromPed(ent));
+  showPersonMenu(Number(Player(serverId).state.id), pos);
 }
 
 /** N gedrückt: Animationsmenü – Befehl ohne Ziel (Bestand brauchte eine vorherige X-Interaktion, A-02) */

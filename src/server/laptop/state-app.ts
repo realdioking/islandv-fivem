@@ -9,6 +9,7 @@ import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import { capExemptRank, endDutyStatus, isFmedicCapReached, isGtfCapReached, releaseFractionRoles } from '../fraction/core';
 import { rankName } from '../interaction/documents';
+import { actorOf, fractionCodename, releaseServiceIdentity, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
 import { serviceCalls } from '../phone/service';
 import { arg } from '../../shared/validation';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
@@ -98,16 +99,17 @@ export function funkStatus(c: Character): string {
 /** Name/Codename des Ausführenden (acceptRequest/removeRequest – mit eigenen Ersatznamen im Spezialdienst) */
 export function dispatchName(c: Character): string {
   if (c.specialduty) {
-    const codename = ({ 2: c.swatcn, 3: c.hrtcn, 6: c.secrservcn, 7: c.sfcn } as Record<number, string | undefined>)[c.fractionId];
+    const codename = fractionCodename(c); // 13.12.2026: gemeinsame Quelle (fraction/service-identity.ts)
     if (codename) return codename;
-    return ({ 2: 'SWAT Officer', 3: 'HRT Agent', 6: 'Secret Service Beamter', 7: 'Special Forces Soldat' } as Record<number, string>)[c.fractionId] ?? 'Special Unit';
+    return SPECIAL_UNIT_TITLE[c.fractionId] ?? 'Special Unit';
   }
   return `${rankName(c.fractionId, c.fracRank)} ${c.firstname} ${c.lastname}`;
 }
 
 
 const RESET_SQL =
-  "UPDATE `characters` SET `fractionID` = NULL, `fracRank` = 0, `duty` = 0, `gtf` = 0, `fmedic` = 0, `specialduty` = 0, `swatchief` = 0, `swatcn` = '', `hrtchief` = 0, `hrtcn` = '', `sfchief` = 0, `sfcn` = '', `secrservchief` = 0, `secrservcn` = '', `dienstnummer` = ''";
+  "UPDATE `characters` SET `fractionID` = NULL, `fracRank` = 0, `duty` = 0, `gtf` = 0, `fmedic` = 0, `specialduty` = 0, `swatchief` = 0, `hrtchief` = 0, `sfchief` = 0, `secrservchief` = 0";
+/** Dienstnummer/Codenamen gibt releaseServiceIdentity in derselben Transaktion frei (13.12.2026, mit Protokoll) */
 
 export function createStateApp(cfg: StateAppConfig) {
   const F = cfg.fractionId;
@@ -244,15 +246,13 @@ export function createStateApp(cfg: StateAppConfig) {
         hrtchief: false,
         secrservchief: false,
         sfchief: false,
-        swatcn: '',
-        hrtcn: '',
-        sfcn: '',
-        secrservcn: '',
-        dienstnummer: '',
       });
       notify(p, 'red', 'Kündigung', `Du hast ${fullName(t)} gekündigt!`);
       notify(t.player, 'red', 'Kündigung', `Du wurdest von ${fullName(c)} gekündigt!`);
-      await db().execute(`${RESET_SQL} WHERE \`id\` = ?`, [t.characterId]);
+      await db().transaction(async (tx) => {
+        await releaseServiceIdentity({ characterId: t.characterId, fractionId: F }, actorOf(c), 'leave', tx);
+        await tx.execute(`${RESET_SQL} WHERE \`id\` = ?`, [t.characterId]);
+      });
       return;
     }
     const r = await offlineByAccount(accountId, '`id`, `firstname`, `lastname`, `fractionID`, `fracRank`, `frakInvite`');
@@ -262,8 +262,11 @@ export function createStateApp(cfg: StateAppConfig) {
     const charId = n(r.id);
     logFractionActivity(charId, false, F);
     const sperre = kickSperre(F, rank, parseDbDate(r.frakInvite));
-    if (sperre) await db().execute(`${RESET_SQL}, \`frakSperre\` = ? WHERE \`id\` = ? AND \`fractionID\` = ?`, [toDbDateTime(sperre), charId, F]);
-    else await db().execute(`${RESET_SQL} WHERE \`id\` = ? AND \`fractionID\` = ?`, [charId, F]);
+    await db().transaction(async (tx) => {
+      await releaseServiceIdentity({ characterId: charId, fractionId: F, expectFraction: F }, actorOf(c), 'leave', tx);
+      if (sperre) await tx.execute(`${RESET_SQL}, \`frakSperre\` = ? WHERE \`id\` = ? AND \`fractionID\` = ?`, [toDbDateTime(sperre), charId, F]);
+      else await tx.execute(`${RESET_SQL} WHERE \`id\` = ? AND \`fractionID\` = ?`, [charId, F]);
+    });
     notify(p, 'red', 'Kündigung', `Du hast ${String(r.firstname ?? '')} ${String(r.lastname ?? '')} gekündigt!`);
     await manageActive(p, c);
   }

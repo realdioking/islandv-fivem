@@ -11,15 +11,16 @@
                         <div class="lot_label">Jackpot</div>
                         <div class="lot_jackpot">$ {{ $money(info.jackpot) }}</div>
                         <div class="lot_sub">Nächste Ziehung: {{ info.nextDraw }}</div>
+                        <div v-if="info.schedule" class="lot_sub">Ziehung {{ info.schedule }}</div>
                     </div>
                     <div class="lot_row"><span>Deine Lose</span><span>{{ info.own }} / {{ info.maxTickets }}</span></div>
                     <div class="lot_row"><span>Lospreis</span><span>$ {{ $money(info.price) }}</span></div>
                     <div class="lot_row"><span>Gewinnchance je Ziehung</span><span>{{ info.winChance }} %</span></div>
                     <div class="lot_buttons">
                         <button class="lot_btn" :disabled="busy || remaining < 1" @click="buy(1)">1 Los kaufen</button>
-                        <button class="lot_btn" :disabled="busy || remaining < 5" @click="buy(5)">5 Lose kaufen</button>
+                        <button v-if="info.maxTickets >= 5" class="lot_btn" :disabled="busy || remaining < 5" @click="buy(5)">5 Lose kaufen</button>
                     </div>
-                    <div class="lot_hint">Bezahlt wird vom Bankkonto.</div>
+                    <div class="lot_hint">Bezahlt wird vom Bankkonto. Höchstens {{ info.maxTickets }} {{ info.maxTickets === 1 ? "Los" : "Lose" }} je Person und Ziehung.</div>
                     <div v-if="info.lastResult" class="lot_last">{{ info.lastResult }}</div>
                 </div>
                 <div v-else-if="info" class="lot_hint">Die Staatslotterie ist gerade nicht verfügbar.</div>

@@ -6,6 +6,7 @@ import { notify } from '../../core/notify';
 import { can, defineRights } from '../../core/rights';
 import { arg } from '../../../shared/validation';
 import { assessMapDiag, IPL_NAME, MAPDIAG_MAX_JSON, sanitizeMapDiag, summarizeMapDiag } from '../../../shared/map-diag';
+import { WESTON_ESTATE_CANDIDATES } from '../../../shared/world-ipls';
 import { logAdmin } from '../log';
 
 /**
@@ -15,6 +16,8 @@ import { logAdmin } from '../log';
  * geladen hat (Client: modules/map-diag.ts), und wertet es aus.
  *   /mapdiag                       – Diagnose an der aktuellen Position
  *   /mapdiag ipl <Name> an|aus     – IPL nur beim eigenen Client laden/entfernen (Prüfschritt), danach Diagnose
+ *   /mapdiag weston an|aus         – Kandidaten Weston-Anwesen/Tongva Estate (shared/world-ipls.ts) nur beim eigenen
+ *                                    Client laden/entfernen, danach Diagnose
  * Ergebnis: Benachrichtigung an den Admin, vollständiger Bericht im Serverlog und im Admin-Log (Wert „nachher“) sowie in
  * der F8-Konsole des Admins.
  */
@@ -42,6 +45,17 @@ export function registerMapDiagCommands(): void {
       expectCallback(p, RESULT_EVENT, RESULT_TTL_MS);
       emitTo([p], 'iv:mapdiag', 'ipl', name, mode === 'an');
       logAdmin(p, 'Mapdiag', `${rpLabel(c)} hat die IPL ${name} für sich ${mode === 'an' ? 'geladen' : 'entfernt'} (nur eigener Client).`);
+      return;
+    }
+    if (check[1] === 'weston') {
+      const mode = check[2];
+      if (mode !== 'an' && mode !== 'aus') {
+        notify(p, COLOR, 'Mapdiag', 'Benutzung: /mapdiag weston an|aus', 10);
+        return;
+      }
+      expectCallback(p, RESULT_EVENT, RESULT_TTL_MS);
+      emitTo([p], 'iv:mapdiag', 'weston', '', mode === 'an');
+      logAdmin(p, 'Mapdiag', `${rpLabel(c)} hat die Weston-Kandidaten (${WESTON_ESTATE_CANDIDATES.length} IPLs) für sich ${mode === 'an' ? 'geladen' : 'entfernt'} (nur eigener Client).`);
       return;
     }
     expectCallback(p, RESULT_EVENT, RESULT_TTL_MS);

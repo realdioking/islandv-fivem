@@ -164,7 +164,7 @@ describe('Fraktionsmenü und Dienst', () => {
     await pressE(1);
     a.suspend = new Date(Date.now() + 60_000);
     await call('nativeUI_changeDuty', 1);
-    expect(notes(1).at(-1)).toBe('Du bist suspendiert und kannst dich nicht in den Dienst melden!');
+    expect(notes(1).at(-1)).toMatch(/^Du bist bis \d{2}\.\d{2}\.\d{4} \d{2}:\d{2} Uhr suspendiert und kannst dich nicht in den Dienst melden!$/); // 13.12.2026: mit Dauer
     a.suspend = null;
     a.duty = true;
     a.isLeitstelle = true;

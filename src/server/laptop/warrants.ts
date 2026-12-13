@@ -1,3 +1,4 @@
+import { allowSelfTarget } from '../core/self-target';
 import { characterOf, characters, type Character } from '../character/character';
 import { db, type Queryable, type Row } from '../core/db';
 import { onClient } from '../core/events';
@@ -270,7 +271,8 @@ export async function issueWarrant(p: IvPlayer, targetId: number, crimesJson: st
   if (!Number.isFinite(bounty) || bounty < 0 || bounty > maxBounty) return fail(p, `Das Kopfgeld muss zwischen 0 und ${formatMoney(maxBounty)} liegen!`);
   const maxDays = S_MAX_DAYS.get();
   if (!Number.isInteger(daysRaw) || daysRaw < 1 || daysRaw > maxDays) return fail(p, `Die Gültigkeit muss zwischen 1 und ${maxDays} Tagen liegen!`);
-  if (targetId === c.characterId) return fail(p, 'Du kannst keinen Haftbefehl gegen dich selbst ausstellen!');
+  // Testserver: gegen sich selbst erlaubt; Kopfgeld an sich selbst schließt bountyEligible weiterhin aus
+  if (targetId === c.characterId && !allowSelfTarget()) return fail(p, 'Du kannst keinen Haftbefehl gegen dich selbst ausstellen!');
   if (issuing.has(targetId)) return fail(p, 'Für diese Person wird gerade ein Haftbefehl ausgestellt!');
   issuing.add(targetId);
   try {

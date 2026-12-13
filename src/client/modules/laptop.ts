@@ -86,6 +86,10 @@ export function initLaptop(): void {
   onEvent('laptop_serviceNumber_setData', (d: unknown) => {
     for (const app of ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY']) callSubComponent(app, ['serviceNumber'], 'setData', 'setServiceNumberData', [str(d)]);
   });
+  // FIB-Verwaltung › Suspendierungen (13.12.2026, server/laptop/fib-suspension.ts)
+  for (const a of ['open', 'search', 'set', 'lift']) forward(`laptop_fib_suspension_${a}`);
+  manual.add('laptop_fib_suspension_setData');
+  onEvent('laptop_fib_suspension_setData', (w: unknown, d: unknown) => callComponent('FIB', 'setSuspensionData', [str(w), str(d)], true));
   onEvent('laptop_support_setData', (w: unknown, d: unknown) => callComponent('SUPPORT', 'setData', [w, str(d)], true));
   // Haftbefehle (13.12.2026, server/laptop/warrants.ts): Reiter in LSPD/FIB/GOVERMENT (WARRANTS.vue), Hinweis in AKTE.vue
   for (const pr of ['lspd', 'fib', 'GOVERMENT']) forward(`laptop_${pr}_warrantsActive`, 'laptop_warrants_open', () => []);

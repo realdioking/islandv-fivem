@@ -25,3 +25,41 @@ export const WORLD_IPL_FIXES: readonly WorldIplFix[] = [
 
 /** Herkunftskennung in core/ipls.ts (→ /mapdiag-Spalte „source“) */
 export const WORLD_IPL_SOURCE = 'world';
+
+/**
+ * Kandidaten Weston-Anwesen / Tongva Hills (13.12.2026, Betreibermeldung „berg am Devin Weston anwesen inklusive
+ * anwesen immernoch unsichtbar“ – man fällt durch). NICHT standardmäßig geladen, nur per `/mapdiag weston an|aus`
+ * beim eigenen Client testbar.
+ *
+ * Belegt:
+ *  - Seit GTA-Online-DLC „A Safehouse in the Hills“ (mp2025_02, Build ≥ 3717; der Server erzwingt 3751) ersetzt das
+ *    Anwesen „The Tongva Estate“ das frühere Devin-Weston-Anwesen (gta.wiki/w/The_Tongva_Estate). Rockstar lädt die
+ *    Gebäude dort per IPL (u. a. damit alte Story-Missionen die Baustelle zeigen können – forum.cfx.re/t/5371288).
+ *  - Die IPL-Namen stammen aus bob74_ipl (PR #182 „DLC A Safehouse in the Hills“, gemergt 20.12.2025), Datei
+ *    dlc_mansions/mansion3.lua (Kommentar „-2601.712, 1874.826, 166.0“), Liste Ipl.Exterior in Originalreihenfolge;
+ *    bob74 lädt sie nur bei IsDlcPresent('mp2025_02') (client.lua).
+ *  - hei_ch1_09_mansion_generic ist die verschlossene Standardversion; bob74 schaltet sie nur in > 200 m Entfernung
+ *    ein, weil die begehbare Version falsche LODs hat (lib/observers/mansionCullHandler.lua, Commit 421fe33, Issue #189).
+ * Vermutet (nicht belegt): dass der fehlende Hang/Boden in einer dieser IPLs (am ehesten …_mansion_shared) liegt und
+ * FiveM sie – anders als das GTA-Online-Skript – nicht von sich aus aktiviert. Erst nach ingame-Bestätigung in
+ * WORLD_IPL_FIXES übernehmen (dann inkl. LOD-Frage: generische vs. begehbare Version).
+ */
+export const WESTON_ESTATE_CANDIDATES: readonly string[] = [
+  'hei_ch1_09_mansion_shared',
+  'm25_2_ch1_09_mansion_interior_a',
+  'm25_2_ch1_09_mansion_interior_b',
+  'm25_2_ch1_09_mansion_interior_c',
+  'hei_ch1_09_mansion_private',
+  'hei_ch1_09_mansion_furniture',
+  'hei_ch1_09_mansion_firepit',
+  'hei_ch1_09_mansion_railings_p',
+  'm25_2_tongva_mansion_gym',
+  'm25_2_tongva_dog_house',
+  'm25_2_mansion_props',
+  'hei_ch1_roads_mansion',
+  'hei_ch1_09_mansion_shared_distantlights',
+  'hei_ch1_09_mansion_shared_lodlights',
+];
+
+/** Verschlossene Standardversion des Tongva-Anwesens (bob74 mansionCullHandler.lua) – nur beobachten/einzeln testen. */
+export const WESTON_ESTATE_GENERIC = 'hei_ch1_09_mansion_generic';

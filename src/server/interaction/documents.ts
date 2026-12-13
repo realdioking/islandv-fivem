@@ -1,5 +1,6 @@
 import type { Character } from '../character/character';
 import { RECRUIT_RANK, RECRUIT_RANK_NAME } from '../fraction/recruit';
+import { CODENAME_FIELD_BY_FRACTION } from '../fraction/service-identity';
 
 /**
  * Ausweise (Objects/PersonalID.cs, Objects/License.cs): JSON für die HUD-Fenster PersonalID, DutyID und Licenses.
@@ -112,7 +113,8 @@ export function dutyIdJson(c: Character): string {
   let rank: string;
   if (c.specialduty) {
     name = SPECIAL_NAMES[c.fractionId] ?? 'Special Unit';
-    id = ({ 2: c.swatcn, 3: c.hrtcn, 6: c.secrservcn, 7: c.sfcn } as Record<number, string>)[c.fractionId] ?? String(c.characterId);
+    const field = CODENAME_FIELD_BY_FRACTION[c.fractionId]; // 13.12.2026: gemeinsame Zuordnung (fraction/service-identity.ts)
+    id = field ? c[field] : String(c.characterId);
     if (c.swatchief) rank = 'Chief of SWAT';
     else if (c.hrtchief) rank = 'HRT Unit Chief';
     else if (c.secrservchief) rank = 'Secret Service Director';

@@ -1,3 +1,4 @@
+import { selfBlocked } from '../core/self-target';
 import { arg } from '../../shared/validation';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
@@ -89,7 +90,8 @@ async function owns(c: Character, window: Window, id: number): Promise<boolean> 
 
 export async function giveKey(p: IvPlayer, c: Character, accId: number, window: Window, id: number): Promise<void> {
   const target = characters.get(accId);
-  if (!target || target === c || targets.get(c.accountId) !== accId) return;
+  // 13.12.2026: Testserver – Schlüssel an sich selbst (core/self-target.ts); INSERT IGNORE verhindert Doppelte
+  if (!target || selfBlocked(target, c) || targets.get(c.accountId) !== accId) return;
   if (p.distanceTo(target.player.position) > GIVE_RANGE) return;
   if (!(await owns(c, window, id))) return;
   const t = TABLES[window];

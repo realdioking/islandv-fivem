@@ -1,3 +1,4 @@
+import { allowSelfTarget } from '../core/self-target';
 import { stateCrossView } from './state-cross';
 import { hasMemberRight } from '../fraction/member-rights';
 import { arg } from '../../shared/validation';
@@ -104,7 +105,7 @@ export async function addEhk(p: IvPlayer, c: Character, playerName: string): Pro
   const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
   if (!t) return;
   // Betreiberentscheidung (OPEN-L3): keine Selbstausstellung
-  if (t.characterId === c.characterId) return notify(p, 'red', 'Information', 'Du kannst dir den Erste-Hilfe-Schein nicht selbst ausstellen!');
+  if (t.characterId === c.characterId && !allowSelfTarget()) return notify(p, 'red', 'Information', 'Du kannst dir den Erste-Hilfe-Schein nicht selbst ausstellen!');
   t.firstAid = true;
   await db().execute('UPDATE `characters` SET `firstAid` = 1 WHERE `id` = ?', [t.characterId]);
   notify(p, 'green', 'Information', `Du hast ${fullName(t)} den Erste-Hilfe-Schein ausgestellt!`);

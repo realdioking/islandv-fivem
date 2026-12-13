@@ -17,6 +17,11 @@ let nextVeh = 1000;
 let testServer = false;
 let businessRows: Row[] = [];
 let memberRows: Row[] = [];
+/** 13.12.2026: DB-Zeile für die Freigabe von Dienstnummer/Codename (fraction/service-identity.ts) */
+let identityRow: Row | null = null;
+/** 13.12.2026: Codename in der DB schon vergeben (Offline-Inhaber) */
+let codenameInDb = false;
+const queriedSql: string[] = [];
 /** 13.12.2026: hält die Fahrzeugart-Abfrage an, um Races in /aveh und /veh nachzustellen */
 let vehTypeGate: Promise<void> | null = null;
 
@@ -75,6 +80,9 @@ Object.assign(g, {
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 const fakeDb = {
   async query(sql: string): Promise<Row[]> {
+    queriedSql.push(sql);
+    if (sql.includes('FOR UPDATE')) return identityRow ? [identityRow] : [];
+    if (sql.includes('WHERE LOWER(`swatcn`) = ?')) return codenameInDb ? [{ 1: 1 }] : [];
     if (sql.includes('FROM `vehicles` WHERE `vehicleName`')) {
       if (vehTypeGate) await vehTypeGate;
       return [{ vehicleType: 3 }];
@@ -593,7 +601,8 @@ describe('/dienstnummer, /chief, /codename', () => {
     expect(lastNote(boss)).toBe('Der Codename SWAT_ADLER ist bereits vergeben.');
     await say(boss, '/codename VorCop NachCop none');
     expect(C.Cop!.swatcn).toBe('');
-    expect(executed.at(-1)!.params).toEqual([null, C.Cop!.characterId]);
+    // 13.12.2026: '' statt NULL – die Codename-Spalten sind NOT NULL (NULL scheiterte unter STRICT_TRANS_TABLES)
+    expect(executed.at(-1)!.params).toEqual(['', C.Cop!.characterId]);
   });
 });
 
@@ -653,5 +662,32 @@ describe('/close', () => {
   it('ist im Support-Chat-Zweig von chat.ts portiert, nicht als eigener Befehl', async () => {
     const { commandHandler } = await import('../src/server/chat/registry');
     expect(commandHandler('/close')).toBeUndefined();
+  });
+});
+
+describe('Dienstidentität: Freigabe beim Fraktionswechsel und Codename-Prüfung (13.12.2026)', () => {
+  it('/codename: Offline-Inhaber in der DB blockiert die Vergabe', async () => {
+    codenameInDb = true;
+    await say(C.Lspd!, '/codename VorCop NachCop falke');
+    codenameInDb = false;
+    expect(lastNote(C.Lspd!)).toBe('Der Codename SWAT_FALKE ist bereits vergeben.');
+    expect(C.Cop!.swatcn).toBe('');
+  });
+
+  it('/sf: Wechsel der Fraktion gibt Dienstnummer und Codename frei (DB, Speicher, log_service_number), Rangänderung nicht', async () => {
+    const cop = C.Cop!;
+    Object.assign(cop, { fractionId: 2, fracRank: 3, dienstnummer: '17', swatcn: 'SWAT_ADLER' });
+    identityRow = { firstname: 'VorCop', lastname: 'NachCop', dienstnummer: '17', swatcn: 'SWAT_ADLER', hrtcn: '', sfcn: '', secrservcn: '' };
+    queriedSql.length = 0;
+    await say(C.Mgr!, '/sf 9 2 4');
+    expect(queriedSql.some((q) => q.includes('FOR UPDATE'))).toBe(false);
+    expect(cop.dienstnummer).toBe('17');
+    await say(C.Mgr!, '/sf 9 3 4');
+    identityRow = null;
+    expect(cop).toMatchObject({ fractionId: 3, fracRank: 4, dienstnummer: '', swatcn: '', hrtcn: '', sfcn: '', secrservcn: '' });
+    expect(sqls("SET `dienstnummer` = '', `swatcn` = ''")[0]!.params).toEqual([cop.characterId]);
+    const log = sqls('INSERT INTO `log_service_number`')[0]!;
+    expect(log.params).toEqual([2, cop.characterId, 'VorCop NachCop', '17', '', C.Mgr!.characterId, 'VorMgr NachMgr', 'sf']);
+    Object.assign(cop, { fractionId: 2, fracRank: 3 });
   });
 });

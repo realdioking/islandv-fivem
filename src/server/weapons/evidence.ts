@@ -1,3 +1,4 @@
+import { allowSelfTarget } from '../core/self-target';
 import { arg } from '../../shared/validation';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
@@ -181,7 +182,8 @@ async function takeFingerprint(c: Character, target: Character): Promise<string>
 function useFingerprintKit(c: Character): void {
   const p = c.player;
   if (!isState(c)) return;
-  const target = [...characters.values()].find((t) => t.player !== p && t.player.distanceTo(p.position) <= FINGERPRINT_RADIUS);
+  // Testserver: ohne andere Person in Reichweite die eigenen Fingerabdrücke (core/self-target.ts)
+  const target = [...characters.values()].find((t) => t.player !== p && t.player.distanceTo(p.position) <= FINGERPRINT_RADIUS) ?? (allowSelfTarget() ? c : undefined);
   if (!target) {
     notify(p, 'red', 'Fingerabdruck', 'Es ist niemand in der Nähe!');
     return;

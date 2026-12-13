@@ -21,6 +21,7 @@ import { registerChatSystem } from './chat';
 import { registerKeypress } from './keypress';
 import { registerAdminSystem } from './admin';
 import { registerStateBagGuard } from './core/statebag-guard';
+import { registerSelfTarget } from './core/self-target';
 import { registerWorldEntities } from './core/world-entities';
 import { loadItemCatalog, registerInventory } from './inventory';
 import { registerWeapons } from './weapons';
@@ -162,6 +163,7 @@ const log = createLogger('main');
 export function registerSystems(): void {
   // Systeme zuerst registrieren: ihre playerDropped-Handler laufen vor dem Entfernen aus dem Register.
   registerStateBagGuard();
+  registerSelfTarget();
   registerWorldEntities();
   registerLogin();
   registerCharacterLifecycle();

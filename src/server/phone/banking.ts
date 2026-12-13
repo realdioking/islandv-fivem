@@ -1,3 +1,4 @@
+import { allowSelfTarget } from '../core/self-target';
 import { roundMoney } from '../../shared/math';
 import { tryParseAmount } from '../../shared/validation';
 import { characters, type Character } from '../character/character';
@@ -51,7 +52,9 @@ export function phoneTransfer(c: Character, recipientName: string, value: unknow
     notify(p, 'red', title, 'Bitte Vor- und Nachname des Empfängers angeben.');
     return false;
   }
-  if (wanted === `${c.firstname} ${c.lastname}`.toLowerCase()) {
+  // Testserver: an sich selbst überweisen (Abbuchung und Gutschrift am selben Konto, nur die Gebühr geht ab)
+  const selfOk = allowSelfTarget();
+  if (!selfOk && wanted === `${c.firstname} ${c.lastname}`.toLowerCase()) {
     notify(p, 'red', title, 'Du kannst nicht an dich selbst überweisen.');
     return false;
   }
@@ -60,7 +63,7 @@ export function phoneTransfer(c: Character, recipientName: string, value: unknow
     notify(p, 'red', title, `Nicht genug Guthaben – benötigt werden ${(amount + fee).toLocaleString('de-DE')} $ inkl. ${fee.toLocaleString('de-DE')} $ Gebühr.`);
     return false;
   }
-  const matches = [...characters.values()].filter((o) => o !== c && o.loaded && `${o.firstname} ${o.lastname}`.toLowerCase() === wanted);
+  const matches = [...characters.values()].filter((o) => (o !== c || selfOk) && o.loaded && `${o.firstname} ${o.lastname}`.toLowerCase() === wanted);
   if (matches.length === 0) {
     notify(p, 'red', title, 'Der Empfänger wurde nicht gefunden oder ist nicht erreichbar!');
     return false;

@@ -5,13 +5,16 @@ import { notify } from '../../core/notify';
 import { adminLevel, adminLevelName, setAdminLevel, setFrakVer, setTeamVer } from '../../core/permissions';
 import { players, type IvPlayer } from '../../core/player';
 import { characterOf } from '../../character/character';
-import { toDbDateTime } from '../../../shared/datetime';
+import { parseDbDate, toDbDateTime } from '../../../shared/datetime';
+import { isSuspended, suspensionPhrase } from '../../../shared/suspension';
+import { liftSuspension, loadSuspensionTarget } from '../../fraction/suspension';
 import { toggleAduty } from '../aduty';
 import { logAdmin } from '../log';
 import { command, tryInt } from '../../chat/registry';
 import { can, defineRights } from '../../core/rights';
 import { releaseFractionRoles } from '../../fraction/core';
 import { rankLevelError } from '../../fraction/recruit';
+import { actorOf, releaseServiceIdentity } from '../../fraction/service-identity';
 
 const R = defineRights('Team', {
   setRank: { label: '/sa – Adminrang setzen (Rang 7+ vergibt nur die Projektleitung)', minRank: 7, roles: ['teamver'] },
@@ -159,11 +162,18 @@ export function registerRightsCommands(): void {
       const lastname = check[2]!;
       target = findCharacterByName(firstname, lastname);
       if (!target) {
-        const rows = await db().query<{ id: number }>('SELECT `id` FROM `characters` WHERE `firstname` = ? AND `lastname` = ? LIMIT 1', [firstname, lastname]);
+        const rows = await db().query<{ id: number; suspend: unknown }>('SELECT `id`, `suspend` FROM `characters` WHERE `firstname` = ? AND `lastname` = ? LIMIT 1', [firstname, lastname]);
         if (rows.length === 0) return notify(p, 'red', 'Fehler', 'Charakter nicht gefunden.');
+        // 13.12.2026: Dienstsperre bei Suspendierung gilt auch hier – erst /unsuspend
+        const suspend = parseDbDate(rows[0]!.suspend);
+        if (suspend && isSuspended({ suspend })) return notify(p, 'red', title, `${firstname} ${lastname} ist ${suspensionPhrase(suspend)} suspendiert – erst /unsuspend.`);
         await db().execute('UPDATE `characters` SET `duty` = 1, `specialduty` = ? WHERE `id` = ?', [special ? 1 : 0, rows[0]!.id]);
         return notify(p, 'green', title, `${special ? 'Spezialdienst' : 'Duty'} für ${firstname} ${lastname} gesetzt (Offline).`);
       }
+    }
+    if (isSuspended(target)) {
+      const who = target === c ? 'Du bist' : `${target.firstname} ${target.lastname} ist`;
+      return notify(p, 'red', title, `${who} ${suspensionPhrase(target.suspend!)} suspendiert – erst /unsuspend.`);
     }
     target.duty = true;
     target.specialduty = special;
@@ -177,7 +187,7 @@ export function registerRightsCommands(): void {
   command('/specialdienst', ({ p, c, check }) => setDuty(p, c, check, true));
 
   // /sf [Spieler] [Fraktion] [Rang] (SetFraction.cs, AdminLevel 7+): nur im Speicher und Dienst an, wie im Bestand
-  command('/sf', ({ p, check }) => {
+  command('/sf', async ({ p, c, check }) => {
     if (!can(p, FRACTION_ADMIN_RIGHTS.setFraction)) return;
     const fid = tryInt(check[2]);
     const rank = tryInt(check[3]);
@@ -190,30 +200,41 @@ export function registerRightsCommands(): void {
     // 13.12.2026: Admins dürfen das Mindest-Visum (Rekrut 3, Staat ab Rang 1: 4, Bad ab Rang 1: 5) übersteuern – nur Hinweis
     const levelHint = rankLevelError(fid, rank, t.level, `${t.firstname} ${t.lastname}`);
     if (levelHint) notify(p, 'yellow', 'Hinweis', `${levelHint} Rang wird trotzdem gesetzt (Admin-Übersteuerung).`);
-    if (t.fractionId !== fid) releaseFractionRoles(t); // 12.12.2026: Leitstelle/Streifen der alten Fraktion freigeben
+    if (t.fractionId !== fid) {
+      releaseFractionRoles(t); // 12.12.2026: Leitstelle/Streifen der alten Fraktion freigeben
+      // 13.12.2026 (Betreiber): Fraktionswechsel gibt Dienstnummer und Codenamen frei – sofort in DB und Speicher,
+      // mit Protokoll (Bestand SetFraction leerte sie ebenfalls)
+      await releaseServiceIdentity({ characterId: t.characterId, fractionId: t.fractionId }, actorOf(c), 'sf');
+    }
     t.fracRank = rank;
     t.fractionId = fid;
-    t.duty = true;
+    // 13.12.2026: Suspendierte bleiben außer Dienst (Dienstsperre gilt auch für /sf)
+    t.duty = !isSuspended(t);
+    if (!t.duty) notify(p, 'yellow', 'Hinweis', `${t.firstname} ${t.lastname} ist suspendiert und wird nicht in den Dienst gesetzt.`);
     t.specialduty = false;
     t.player.triggerEvent('player_setFraction', fid, rank);
   });
 
   // /unsuspend (AdminLevel 6+)
-  command('/unsuspend', async ({ p, check }) => {
+  // 13.12.2026: über den gemeinsamen Kern (fraction/suspension.ts) – leert auch Grund/Aussteller, Protokoll
+  // log_suspension, Hinweis an die Leitung der Fraktion, Admin-Log
+  command('/unsuspend', async ({ p, c, check }) => {
     if (!can(p, FRACTION_ADMIN_RIGHTS.unsuspend)) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
     if (check.length < 3) return notify(p, 'red', 'Syntax', 'Benutzung: /unsuspend [Vorname] [Nachname]');
     const firstname = check[1]!;
     const lastname = check[2]!;
-    const t = findCharacterByName(firstname, lastname);
-    if (t) {
-      t.suspend = null;
-      if (t.player.exists) notify(t.player, 'green', 'Suspendierung', 'Deine Suspendierung wurde aufgehoben.');
-      await db().execute('UPDATE `characters` SET `suspend` = NULL WHERE `id` = ?', [t.characterId]);
-      return notify(p, 'green', 'Suspendierung', `Suspendierung für ${firstname} ${lastname} aufgehoben.`);
+    const online = findCharacterByName(firstname, lastname);
+    let characterId = online?.characterId;
+    if (characterId === undefined) {
+      const rows = await db().query<{ id: number }>('SELECT `id` FROM `characters` WHERE `firstname` = ? AND `lastname` = ? LIMIT 1', [firstname, lastname]);
+      if (rows.length === 0) return notify(p, 'red', 'Fehler', 'Charakter nicht gefunden.');
+      characterId = Number(rows[0]!.id);
     }
-    const rows = await db().query<{ id: number }>('SELECT `id` FROM `characters` WHERE `firstname` = ? AND `lastname` = ? LIMIT 1', [firstname, lastname]);
-    if (rows.length === 0) return notify(p, 'red', 'Fehler', 'Charakter nicht gefunden.');
-    await db().execute('UPDATE `characters` SET `suspend` = NULL WHERE `id` = ?', [rows[0]!.id]);
-    notify(p, 'green', 'Suspendierung', `Suspendierung für ${firstname} ${lastname} aufgehoben (Offline).`);
+    const t = await loadSuspensionTarget(characterId);
+    if (!t) return notify(p, 'red', 'Fehler', 'Charakter nicht gefunden.');
+    const admin = { characterId: c.characterId, accountId: p.accountId ?? -1, name: p.accountName ?? `${c.firstname} ${c.lastname}` };
+    await liftSuspension(t, '', admin, 'admin');
+    logAdmin(p, 'Suspendierung', `${admin.name} hat die Suspendierung von ${t.name} aufgehoben.`, false, { before: t.suspend ? toDbDateTime(t.suspend) : null, after: null });
+    notify(p, 'green', 'Suspendierung', `Suspendierung für ${firstname} ${lastname} aufgehoben${t.online ? '' : ' (Offline)'}.`);
   });
 }

@@ -1,3 +1,4 @@
+import { allowSelfTarget } from '../core/self-target';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
@@ -64,7 +65,8 @@ export async function memberWindow(c: Character, accountId: number): Promise<Mem
   const m = await editableMember(c, accountId);
   if (typeof m === 'string') return m;
   const granted = (await memberRightsOfFraction(c.fractionId)).get(m.characterId) ?? new Set<string>();
-  const editable = m.characterId !== c.characterId && m.fracRank < c.fracRank;
+  // Testserver: eigene Rechte bearbeitbar (eigener Rang ist nie niedriger – Rangprüfung entfällt nur für sich selbst)
+  const editable = m.characterId === c.characterId ? allowSelfTarget() : m.fracRank < c.fracRank;
   return {
     accountId,
     name: m.name,
@@ -83,8 +85,9 @@ export async function memberWindow(c: Character, accountId: number): Promise<Mem
 export async function setRight(p: IvPlayer, c: Character, accountId: number, key: string, value: boolean): Promise<string | null> {
   const m = await editableMember(c, accountId);
   if (typeof m === 'string') return m;
-  if (m.characterId === c.characterId) return 'Du kannst dir selbst keine Rechte vergeben';
-  if (m.fracRank >= c.fracRank) return 'Nur für Mitglieder mit niedrigerem Rang';
+  const self = m.characterId === c.characterId;
+  if (self && !allowSelfTarget()) return 'Du kannst dir selbst keine Rechte vergeben';
+  if (!self && m.fracRank >= c.fracRank) return 'Nur für Mitglieder mit niedrigerem Rang';
   if (!isMemberRightKey(key) || !rightsForFraction(c.fractionId).some((r) => r.key === key)) return 'Dieses Recht gibt es in deiner Fraktion nicht';
   await setMemberRight(c.fractionId, m.characterId, key, value, c.characterId);
   const label = rightsForFraction(c.fractionId).find((r) => r.key === key)!.label;

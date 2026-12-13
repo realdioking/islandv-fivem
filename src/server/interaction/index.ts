@@ -18,6 +18,7 @@ import { dutyIdJson, licensesJson, personalIdJson } from './documents';
 import { pingTooHigh } from '../core/ping';
 import { defineSetting } from '../core/server-settings';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
+import { isAllowedSelf, selfBlocked } from '../core/self-target';
 
 /**
  * PLY-05 Teil 1 – Aktionen des X-Menüs an Personen (RemoteEvent/Menu/MenuPlayerEvent.cs, GiveMoneyEvent.cs,
@@ -51,6 +52,7 @@ export function isBehind(attacker: Vec3, target: Vec3, targetHeading: number): b
 
 export function cuff(c: Character, t: Character): void {
   const p = c.player;
+  if (isAllowedSelf(c, t)) return cuffSelf(c);
   if (!near(c, t, 1.5) || t.dead) return;
   const behind = isBehind(p.position, t.player.position, t.player.heading);
   if (behind === null) return;
@@ -108,6 +110,44 @@ export function cuff(c: Character, t: Character): void {
   notify(t.player, 'red', 'Festnehmen', 'Du wurdest festgenommen!');
 }
 
+/**
+ * 13.12.2026 – nur Testserver (core/self-target.ts): sich selbst fesseln/entfesseln. Ohne „von hinten“ (gleiche
+ * Position) und ohne Paar-Animation (beide Rollen am selben Ped). Sonst gleiche Regeln: Zivil braucht und verbraucht
+ * Kabelbinder, Staat legt Handschellen an. Lösen über dasselbe X-Menü (auch gefesselt, Testserver) oder /uncuff.
+ */
+function cuffSelf(c: Character): void {
+  const p = c.player;
+  if (c.dead) return;
+  if (c.policeCuffed || c.cuffed) {
+    c.policeCuffed = false;
+    c.cuffed = false;
+    stopAnimation(c);
+    p.triggerEvent('player_setCuffed', false);
+    p.triggerEvent('player_freeze', false);
+    notify(p, 'green', 'Festnehmen', 'Testserver: Du hast dich selbst freigelassen!');
+    return;
+  }
+  const state = STATE_FRACTIONS.includes(c.fractionId);
+  if (!state) {
+    const tie = itemByName('Kabelbinder');
+    if (!tie || c.inv.getItemAmount(tie.itemID) < 1) {
+      notify(p, 'red', 'Festnehmen', 'Du benötigst Kabelbinder!');
+      return;
+    }
+    c.inv.takeItem(tie.itemID, 1);
+  }
+  playAnimation(c, 'mp_arresting', 'idle', { flag: 1, duration: -1, freeze: true });
+  if (state) c.policeCuffed = true;
+  else c.cuffed = true;
+  if (c.smgKnockdown) {
+    c.smgKnockdown = false;
+    p.triggerEvent('player_setSmgKnockdown', false, 0);
+  }
+  p.triggerEvent('player_setCuffed', true);
+  p.triggerEvent('player_freeze', true);
+  notify(p, 'yellow', 'Festnehmen', 'Testserver: Du hast dich selbst gefesselt (lösen: X-Menü → Festnehmen oder /uncuff).');
+}
+
 /* ---------- Ausweise ---------- */
 export function showPersonalId(c: Character, t: Character): void {
   if (!near(c, t, 2)) return;
@@ -147,7 +187,8 @@ export function giveMoney(c: Character, t: Character | undefined, money: number)
 
 /* ---------- Durchsuchen / Gegenstand geben ---------- */
 export async function searchPerson(c: Character, t: Character): Promise<void> {
-  if (!(t.cuffed || t.policeCuffed || t.dead) || !near(c, t, 2)) return;
+  // Testserver: sich selbst durchsuchen ohne Fesseln (gefesselt kann man niemanden durchsuchen)
+  if (!(t.cuffed || t.policeCuffed || t.dead || isAllowedSelf(c, t)) || !near(c, t, 2)) return;
   for (const name of t.weapons.active.keys()) notify(c.player, 'brown', 'Waffe', `${name} gefunden!`, 15);
   await openOtherInventory(c, t);
 }
@@ -204,8 +245,10 @@ function onTarget(name: string, fn: (c: Character, t: Character) => void | Promi
   onClient(name, [arg.int()] as const, (p: IvPlayer, accId) => {
     const c = characterOf(p);
     const t = characters.get(accId);
-    if (!c || !t || t === c) return;
-    if (actorBlocked(c) && name !== 'menu_ped_stop_carry') return;
+    if (!c || !t || selfBlocked(c, t)) return;
+    // Testserver: wer sich selbst gefesselt hat, darf sich über „Festnehmen“ wieder lösen
+    const selfRelease = name === 'menu_ped_cuff' && isAllowedSelf(c, t) && !c.dead;
+    if (actorBlocked(c) && name !== 'menu_ped_stop_carry' && !selfRelease) return;
     return fn(c, t);
   });
 }
@@ -228,6 +271,7 @@ export function registerInteraction(): void {
       return;
     }
     const t = characters.get(accId);
+    // Tragen bleibt auch auf dem Testserver nur an anderen (ein Ped kann nicht an sich selbst hängen)
     if (t === c || actorBlocked(c)) return;
     startCarry(c, t);
   });

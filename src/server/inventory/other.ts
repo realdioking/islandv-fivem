@@ -10,6 +10,7 @@ import { itemDef } from './catalog';
 import { ITEM_RADIO, itemLeftPocket } from './item-effects';
 import { buildInventory } from './view';
 import { STATE_FRACTIONS } from '../../shared/fractions';
+import { isAllowedSelf } from '../core/self-target';
 
 /**
  * Fremdes Inventar (Durchsuchen) und Ausweise aus dem Inventar – InventoryEvent.cs inventory_showPerso (741),
@@ -32,10 +33,13 @@ const near = (a: Character, b: Character) => b.player.distanceTo(a.player.positi
 
 /** Durchsuchen erlaubt: Person gefesselt oder tot und in Reichweite (menu_ped_searchPerson) */
 export function canSearch(c: Character, t: Character | undefined): t is Character {
+  // 13.12.2026: Testserver – sich selbst durchsuchen (ohne Fesseln, core/self-target.ts)
+  if (t && isAllowedSelf(c, t)) return t.loaded;
   return !!t && t !== c && t.loaded && (t.cuffed || t.policeCuffed || t.dead) && near(c, t);
 }
 /** Wegwerfen aus fremdem Inventar: gefesselt (lebend), oder tot nur durch Staatsfraktionen (2, 3, 6, 7) */
 export function canDropOther(c: Character, t: Character | undefined): t is Character {
+  if (t && isAllowedSelf(c, t)) return t.loaded; // Testserver: aus dem „durchsuchten“ eigenen Inventar wegwerfen
   if (!t || t === c || !t.loaded || !near(c, t)) return false;
   return ((t.cuffed || t.policeCuffed) && !t.dead) || (t.dead && STATE_FRACTIONS.includes(c.fractionId));
 }

@@ -8,6 +8,7 @@ import { capExemptRank, isFmedicCapReached, releaseFractionRoles } from '../frac
 import { arg } from '../../shared/validation';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { inviteLevelError, kickSperre } from '../fraction/recruit';
+import { actorOf, releaseServiceIdentity } from '../fraction/service-identity';
 import { BAD_FRACTION_MIN } from '../../shared/fractions';
 import { registerLaptopInvites, sendFractionInvite } from './invites';
 import { changeMemberRank, notMember, offlineCharacter, onlineCharacterIn } from './staff';
@@ -162,16 +163,22 @@ export async function kickMember(p: IvPlayer, c: Character, accountId: number): 
     const sperre = kickSperre(t.fractionId, t.fracRank, t.frakInvite);
     releaseFractionRoles(t);
     if (sperre) t.frakSperre = sperre;
+    const left = t.fractionId;
     t.fractionId = 0;
     t.duty = false;
     t.fmedic = false;
     t.fracRank = 0;
     notify(p, 'red', 'Kündigung', `Du hast ${fullName(t)} gekündigt!`);
     notify(t.player, 'red', 'Kündigung', `Du wurdest von ${fullName(c)} gekündigt!`);
-    await db().execute(`UPDATE \`characters\` SET \`fractionID\` = NULL, \`fracRank\` = 0, \`duty\` = 0, \`fmedic\` = 0${sperre ? ', \`frakSperre\` = ?' : ''} WHERE \`id\` = ?`, [
-      ...(sperre ? [toDbDateTime(sperre)] : []),
-      t.characterId,
-    ]);
+    // 13.12.2026: jedes Verlassen gibt Dienstnummer/Codenamen frei (Betreiber „egal wie“) – zentraler Weg, in Bad-
+    // Fraktionen normalerweise leer (dann nur eine Abfrage)
+    await db().transaction(async (tx) => {
+      await releaseServiceIdentity({ characterId: t.characterId, fractionId: left }, actorOf(c), 'leave', tx);
+      await tx.execute(`UPDATE \`characters\` SET \`fractionID\` = NULL, \`fracRank\` = 0, \`duty\` = 0, \`fmedic\` = 0${sperre ? ', \`frakSperre\` = ?' : ''} WHERE \`id\` = ?`, [
+        ...(sperre ? [toDbDateTime(sperre)] : []),
+        t.characterId,
+      ]);
+    });
     return;
   }
   const r = await offlineCharacter(accountId, '`id`, `firstname`, `lastname`, `fractionID`, `fracRank`, `frakInvite`', c.fractionId);
@@ -181,11 +188,14 @@ export async function kickMember(p: IvPlayer, c: Character, accountId: number): 
   logFractionActivity(charId, false, c.fractionId);
   const sperre = kickSperre(c.fractionId, n(r.fracRank), parseDbDate(r.frakInvite));
   // Bedingung auf die Fraktion: zwischen Abfrage und Update nicht anderswo eingetreten
-  await db().execute(`UPDATE \`characters\` SET \`fractionID\` = NULL, \`fracRank\` = 0, \`duty\` = 0, \`fmedic\` = 0${sperre ? ', \`frakSperre\` = ?' : ''} WHERE \`id\` = ? AND \`fractionID\` = ?`, [
-    ...(sperre ? [toDbDateTime(sperre)] : []),
-    charId,
-    c.fractionId,
-  ]);
+  await db().transaction(async (tx) => {
+    await releaseServiceIdentity({ characterId: charId, fractionId: c.fractionId, expectFraction: c.fractionId }, actorOf(c), 'leave', tx);
+    await tx.execute(`UPDATE \`characters\` SET \`fractionID\` = NULL, \`fracRank\` = 0, \`duty\` = 0, \`fmedic\` = 0${sperre ? ', \`frakSperre\` = ?' : ''} WHERE \`id\` = ? AND \`fractionID\` = ?`, [
+      ...(sperre ? [toDbDateTime(sperre)] : []),
+      charId,
+      c.fractionId,
+    ]);
+  });
   notify(p, 'red', 'Kündigung', `Du hast ${String(r.firstname ?? '')} ${String(r.lastname ?? '')} gekündigt!`);
   p.triggerEvent('laptop_darknet_setManageActive', JSON.stringify(await darknetManage(c)));
 }

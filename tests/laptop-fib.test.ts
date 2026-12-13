@@ -37,7 +37,11 @@ Object.assign(g, {
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let respond: (sql: string, params: readonly SqlParam[]) => Row[] = () => [];
-const fakeDb: Queryable = {
+const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> } = {
+  // 13.12.2026: Kündigung gibt Dienstnummer/Codenamen in einer Transaktion frei (fraction/service-identity.ts)
+  async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
+    return fn(fakeDb);
+  },
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     return respond(sql, params) as T[];
   },
@@ -155,23 +159,63 @@ describe('Übersicht / Most Wanted', () => {
     expect(to(4, 'laptop_fib_setHomeActiveData')).toHaveLength(0);
   });
 
-  it('fibMostWanted: > 10 HE oder ≥ $50.000 aus character_crime (parametrisiert), nur FIB', async () => {
-    respond = (sql) =>
-      sql.includes('FROM `character_crime`')
-        ? [
-            { character_id: 500, category: 2, paragraph: 1 },
-            { character_id: 500, category: 2, paragraph: 1 },
-            { character_id: 600, category: 2, paragraph: 2 },
-            { character_id: 400, category: 2, paragraph: 1 },
-          ]
-        : [];
+  it('fibMostWanted (13.12.2026): ab 1 HE oder ≥ $30.000 offen, auch offline, plus aktive Haftbefehle; nur FIB', async () => {
+    const seen: { sql: string; params: readonly SqlParam[] }[] = [];
+    respond = (sql, params) => {
+      seen.push({ sql, params });
+      if (sql.includes('HAVING'))
+        return [
+          // SUM() kommt von MariaDB als Zeichenkette
+          { character_id: 600, he: '30', money: '1000', firstname: 'Gang', lastname: 'Test' },
+          { character_id: 500, he: '0', money: '30000.004', firstname: 'Civ', lastname: 'Test' },
+          { character_id: 900, he: '8', money: '30000', firstname: 'Offline', lastname: 'Person' },
+        ];
+      if (sql.includes('FROM `warrants`'))
+        return [
+          { id: 1, target_character_id: 777, target_name: 'Warrant Only', crimes: '[]', status: 'active' },
+          { id: 2, target_character_id: 900, target_name: 'Offline Person', crimes: '[]', status: 'active' },
+        ];
+      if (sql.includes('IN (')) return [{ character_id: 777, he: '0', money: '500' }];
+      return [];
+    };
     await call('laptop_fib_fibMostWanted', 3);
     expect(lastData(3, 'laptop_fib_setfibMostWanted')).toEqual([
-      { id: 500, name: 'Civ Test', time: 16, money: 60000 },
-      { id: 600, name: 'Gang Test', time: 30, money: 1000 },
+      { id: 900, name: 'Offline Person', time: 8, money: 30000, he: true, fine: true, warrant: true, online: false },
+      { id: 777, name: 'Warrant Only', time: 0, money: 500, he: false, fine: false, warrant: true, online: false },
+      { id: 600, name: 'Gang Test', time: 30, money: 1000, he: true, fine: false, warrant: false, online: true },
+      { id: 500, name: 'Civ Test', time: 0, money: 30000, he: false, fine: true, warrant: false, online: true },
     ]);
+    const main = seen.find((s) => s.sql.includes('HAVING'))!;
+    expect(main.params).toEqual([1, 30000]); // Standardgrenzen, parametrisiert
+    expect(main.sql).toContain('LIMIT 200');
+    expect(seen.find((s) => s.sql.includes('IN ('))!.params).toEqual([777]); // nur Haftbefehl-Ziele ohne Eintrag
+    seen.length = 0;
     await call('laptop_fib_fibMostWanted', 4);
     expect(lastData(4, 'laptop_fib_setfibMostWanted')).toEqual([]);
+    expect(seen).toHaveLength(0); // keine Abfrage ohne Recht
+  });
+
+  it('fibMostWanted: Grenzen aus den Einstellungen wanted.minOpenJailUnits / wanted.minOpenFine', async () => {
+    const settings = await import('../src/server/core/server-settings');
+    let params: readonly SqlParam[] = [];
+    respond = (sql, p) => {
+      if (sql.includes('HAVING')) params = p;
+      return [];
+    };
+    await settings.loadSettings({
+      query: async () => [
+        { key: 'wanted.minOpenJailUnits', value: '5' },
+        { key: 'wanted.minOpenFine', value: '45000' },
+      ],
+      execute: async () => ({ affectedRows: 0, insertId: 0 }),
+    } as unknown as Queryable);
+    try {
+      await call('laptop_fib_fibMostWanted', 1);
+      expect(params).toEqual([5, 45000]);
+      expect(lastData(1, 'laptop_fib_setfibMostWanted')).toEqual([]);
+    } finally {
+      await settings.loadSettings({ query: async () => [], execute: async () => ({ affectedRows: 0, insertId: 0 }) } as unknown as Queryable);
+    }
   });
 });
 
@@ -358,8 +402,9 @@ describe('Suspendierung', () => {
     expect(cop.suspend).not.toBeNull();
     expect(cop.duty).toBe(false);
     expect(executed.map((e) => e.sql)).toContain('UPDATE `characters` SET `duty` = 0 WHERE `id` = ?');
-    const upd = executed.find((e) => e.sql === 'UPDATE `characters` SET `suspend` = ? WHERE `id` = ?')!;
-    expect(upd.params).toEqual([`${f.iso}:00`, 400]);
+    // 13.12.2026: zentraler Kern (fraction/suspension.ts) schreibt Grund/Aussteller mit
+    const upd = executed.find((e) => e.sql.startsWith('UPDATE `characters` SET `suspend` = ?, `suspend_reason` = ?'))!;
+    expect([upd.params[0], upd.params[1], upd.params[2], upd.params.at(-1)]).toEqual([`${f.iso}:00`, null, 200, 400]);
     expect(texts(4)).toContain(`Du bist bis ${f.de} Uhr suspendiert und darfst keinen Dienst/Spezialdienst gehen.`);
     expect(texts(2)).toContain(`Suspendierung wurde bis ${f.de} gesetzt.`);
     expect(to(2, 'laptop_fib_setManageActive')).toHaveLength(0);

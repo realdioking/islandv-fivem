@@ -295,21 +295,25 @@
 
                     <!----------------------------------------- FIB Manage Anfang ------------------------------------->
 
-                    <div id="info" v-if="hasTabPermission('fibMostWanted')" v-show="isActiveTab('fibMostWanted')">
-                        <div class="fib_comp_db_tile_titlebar">Gesuchte Personen</div>
+                    <!-- Gesucht (13.12.2026, server/laptop/wanted.ts): offene HE, offene Bußgelder ab Grenze, aktive Haftbefehle;
+                         auch offline. Liste scrollt bis Oberkante Taskleiste (wie AKTE.vue/laptop_akte.css), Klick öffnet die Akte -->
+                    <div id="info" class="fib_wanted_view" v-if="hasTabPermission('fibMostWanted')" v-show="isActiveTab('fibMostWanted')">
+                        <div class="fib_comp_db_tile_titlebar">Gesuchte Personen ({{ wanted.length }})</div>
 
-                        <div class="fib_comp_content_max_manage">
-
-                            <!-- <div class="fib_search_warning">Sie haben nicht die Berechtigung, um diese Seite aufzurufen!
-                            </div>
-                            <div class="fib_search_warning">Der Rang kann nur verändert werden, wenn sich die Person auf
-                                der Insel befindet!</div> -->
-
-                            <div class="fib_emergency_sub" v-for="member in wanted"
-								v-bind:key="member.id">
-								<div class="fib_emergency_sub_1 col-5">{{ member.name }}</div>
-								<div class="fib_emergency_sub_2 col-2">Hafteinheiten {{ member.time }}</div>
-								<div class="fib_emergency_sub_3 col-3">Geldstrafe {{ $money(member.money) }} $</div>
+                        <div class="fib_wanted_list">
+                            <div class="fib_wanted_empty" v-if="wanted.length === 0">Derzeit wird niemand gesucht.</div>
+                            <div class="fib_wanted_row" v-for="member in wanted" v-bind:key="member.id"
+                                :class="{ fib_wanted_row_link: hasTabPermission('detailActive') }"
+                                :title="hasTabPermission('detailActive') ? 'Akte öffnen' : ''"
+                                @click="openWantedAkte(member)">
+                                <div class="fib_wanted_name">
+                                    <span class="fib_wanted_dot" :class="member.online ? 'fib_wanted_dot_on' : 'fib_wanted_dot_off'"
+                                        :title="member.online ? 'Online' : 'Offline'"></span>
+                                    {{ member.name }}
+                                </div>
+                                <div class="fib_wanted_cell">Hafteinheiten {{ member.time }}</div>
+                                <div class="fib_wanted_cell">Bußgelder {{ $money(member.money) }} $</div>
+                                <div class="fib_wanted_reason">{{ wantedReason(member) }}</div>
                             </div>
                         </div>
                     </div>
@@ -331,7 +335,7 @@
 
                             <div class="fib_emergency_sub" v-for="member in fibManage.members"
 								v-bind:key="member.id">
-								<div class="fib_emergency_sub_1 text-left col-5">{{ member.name }} <span v-if="member.suspend" class="fib_suspend_badge">Suspendiert bis {{ formatSuspend(member.suspend) }}</span></div>
+								<div class="fib_emergency_sub_1 text-left col-5">{{ member.name }} <span v-if="member.suspend" class="fib_suspend_badge">Suspendiert {{ suspendLabel(member.suspend) }}</span></div>
 								<div class="fib_emergency_sub_2 text-left col-2">Rang {{ member.rank }}</div>
 								<div class="fib_emergency_sub_3 text-left col-3"><phone-link :number="member.number" /></div>
 								<div v-if="fibManage.rank >= 10" class="fib_emergency_sub_4 col-auto">
@@ -339,6 +343,9 @@
                                 </div>
                             </div>
                         </div>
+
+                        <!-- 13.12.2026: Suspendierung von Beamten aller Staatsfraktionen (FIB ab Rang fib.suspendMinRank) -->
+                        <FibSuspensions ref="suspensions" :active="isActiveTab('fibmanageActive')" />
                     </div>
 
                     <!-- Modal Verwalten – alle Verwaltungsfunktionen pro Mitglied -->
@@ -367,10 +374,14 @@
                     <div v-if="showSuspendModal" class="fib_modal_overlay" @click.self="closeSuspendModal">
                         <div class="fib_modal_suspend">
                             <div class="fib_modal_title">Suspendierung – {{ selectedMemberForSuspend ? selectedMemberForSuspend.name : '' }}</div>
-                            <div v-if="suspendCurrentValue" class="fib_modal_current">Aktuelle Suspendierung bis: {{ formatSuspend(suspendCurrentValue) }}</div>
+                            <div v-if="suspendCurrentValue" class="fib_modal_current">Aktuelle Suspendierung: {{ suspendLabel(suspendCurrentValue) }}</div>
                             <div class="fib_modal_row">
                                 <label>Datum & Uhrzeit (bis wann suspendiert):</label>
                                 <input type="text" v-model="suspendDateTime" class="fib_modal_input" placeholder="TT.MM.JJJJ HH:mm" />
+                            </div>
+                            <div class="fib_modal_row">
+                                <label>Grund:</label>
+                                <input type="text" v-model="suspendReason" class="fib_modal_input" maxlength="255" placeholder="Pflicht beim Suspendieren, optional beim Aufheben" />
                             </div>
                             <div class="fib_modal_buttons">
                                 <button type="button" class="fib_emergency_btn_green" @click="submitSuspend()">Suspendieren</button>
@@ -396,6 +407,7 @@
     import Windows from "../../windows.js"
     import MemberRights from "./MemberRights.vue"
     import MemberServiceNumber from "./MemberServiceNumber.vue"
+    import FibSuspensions from "./FibSuspensions.vue"
     import AKTE from "./AKTE.vue"
     import KENNZEICHEN from "./KENNZEICHEN.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
@@ -412,6 +424,7 @@
         components: {
             MemberRights,
             MemberServiceNumber,
+            FibSuspensions,
             AKTE,
             KENNZEICHEN,
             RUNDMELDUNG,
@@ -494,6 +507,7 @@
                 showSuspendModal: false,
                 selectedMemberForSuspend: null,
                 suspendDateTime: "",
+                suspendReason: "",
                 suspendCurrentValue: "",
                 showManageModal: false,
                 selectedMemberForManage: null
@@ -603,7 +617,21 @@
 				mp.trigger('laptop_fib_removeRequest', pos.id, pos.name, pos.fractionTag || '')
 			},
             setWantedData: function(data){
-                this.wanted = JSON.parse(JSON.stringify(data))
+                const list = typeof data === 'string' ? JSON.parse(data) : JSON.parse(JSON.stringify(data))
+                this.wanted = Array.isArray(list) ? list : []
+            },
+            // Grund in der Gesucht-Liste: HE / Bußgeld / beides / Haftbefehl (13.12.2026)
+            wantedReason: function(member) {
+                const parts = []
+                if (member.warrant) parts.push('Haftbefehl')
+                if (member.he && member.fine) parts.push('HE + Bußgeld')
+                else if (member.he) parts.push('HE')
+                else if (member.fine) parts.push('Bußgeld')
+                return parts.join(' · ')
+            },
+            openWantedAkte: function(member) {
+                if (!this.hasTabPermission('detailActive')) return
+                this.makeActiveExtraChar('detailActive', member.id)
             },
             locatePlayer: function(){
                 mp.trigger("laptop_fib_locatePlayer", this.locatePlayerName)
@@ -838,6 +866,7 @@
                 this.selectedMemberForSuspend = member;
                 this.suspendCurrentValue = member.suspend || "";
                 this.suspendDateTime = "";
+                this.suspendReason = "";
                 this.showSuspendModal = true;
                 mp.trigger('laptop_fib_getSuspend', member.id);
             },
@@ -845,10 +874,17 @@
                 this.showSuspendModal = false;
                 this.selectedMemberForSuspend = null;
                 this.suspendDateTime = "";
+                this.suspendReason = "";
                 this.suspendCurrentValue = "";
+            },
+            suspendLabel: function(s) {
+                var f = this.formatSuspend(s);
+                return f === "unbefristet" ? f : "bis " + f;
             },
             formatSuspend: function(s) {
                 if (!s) return "";
+                // 13.12.2026: unbefristete Suspendierung steht als 9999-12-31 in der Datenbank (shared/suspension.ts)
+                if (String(s).indexOf("9999-") === 0) return "unbefristet";
                 var d = s.replace(" ", "T");
                 if (d.length >= 16) return d.slice(8, 10) + "." + d.slice(5, 7) + "." + d.slice(0, 4) + " " + d.slice(11, 16);
                 return s;
@@ -877,13 +913,22 @@
                     if (typeof mp !== "undefined" && mp.trigger) mp.trigger("notification_send", JSON.stringify({ color: "red", header: "Fehler", text: "Ungültiges Format. Bitte TT.MM.JJJJ HH:mm eingeben.", time: 5000 })); // Audit 12.12.2026
                     return;
                 }
-                mp.trigger('laptop_fib_setSuspend', this.selectedMemberForSuspend.id, str, 3);
+                var reason = String(this.suspendReason || "").trim();
+                if (reason.length < 3) {
+                    mp.trigger("notification_send", JSON.stringify({ color: "red", header: "Fehler", text: "Bitte einen Grund angeben (mindestens 3 Zeichen).", time: 5000 }));
+                    return;
+                }
+                mp.trigger('laptop_fib_setSuspend', this.selectedMemberForSuspend.id, str, 3, reason);
                 this.closeSuspendModal();
             },
             removeSuspend: function() {
                 if (this.isBrowserMode() || !this.selectedMemberForSuspend) return;
-                mp.trigger('laptop_fib_setSuspend', this.selectedMemberForSuspend.id, "", 3);
+                mp.trigger('laptop_fib_setSuspend', this.selectedMemberForSuspend.id, "", 3, String(this.suspendReason || "").trim());
                 this.closeSuspendModal();
+            },
+            // laptop_fib_suspension_setData (Rückfall, falls der Abschnitt nicht über $refs erreichbar ist)
+            setSuspensionData: function(win, json) {
+                if (this.$refs.suspensions) this.$refs.suspensions.setData(win, json);
             },
             setSuspendData: function(characterId, suspendStr) {
                 if (this.showSuspendModal && this.selectedMemberForSuspend && this.selectedMemberForSuspend.id === characterId) {

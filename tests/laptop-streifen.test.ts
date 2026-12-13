@@ -315,7 +315,7 @@ describe('Streifen: Mitglieder', () => {
     lspd2.specialduty = true;
     lspd2.swatcn = 'Hawk';
     ST.addStreifenMember(s.id, 'Otto Offline');
-    dbChars['Otto Offline'] = { swatcn: null, hrtcn: 'Ghost', sfcn: '', secrservcn: '', specialduty: 1 };
+    dbChars['Otto Offline'] = { fractionID: 3, swatcn: null, hrtcn: 'Ghost', sfcn: '', secrservcn: '', specialduty: 1 };
     emitted.length = 0;
     await call('laptop_streifen_load', 1);
     expect(data(1, 'laptop_streifen_setData', 'streifen')[0].members).toEqual(['Hawk', 'Ghost']);
@@ -327,7 +327,7 @@ describe('Streifen: Mitglieder', () => {
     const s = await createLspd();
     ST.addStreifenMember(s.id, 'Ben Test');
     ST.addStreifenMember(s.id, 'Otto Offline');
-    dbChars['Otto Offline'] = { swatcn: 'Ghost', hrtcn: null, sfcn: null, secrservcn: null, specialduty: 1 };
+    dbChars['Otto Offline'] = { fractionID: 2, swatcn: 'Ghost', hrtcn: null, sfcn: null, secrservcn: null, specialduty: 1 };
     await call('laptop_streifen_removeMember', 1, s.id, 'Ghost');
     expect(s.members).toEqual(['Ben Test']);
     await call('laptop_streifen_removeMember', 1, s.id, 'BEN TEST');

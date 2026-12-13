@@ -169,3 +169,9 @@ body.theme-new .fib_emergency_btn_suspend {
 body.theme-new .fib_modal_title {
   color: rgb(var(--iv-accent-rgb));
 }
+body.theme-new .fib_wanted_name {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .fib_wanted_dot_on {
+  background: rgb(var(--iv-success-rgb));
+}
