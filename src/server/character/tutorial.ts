@@ -298,6 +298,7 @@ export async function advance(r: Running, reason: 'place' | 'next'): Promise<voi
   if (reason === 'place' && r.target) notify(p, 'green', 'Tutorial', `${r.target.label} erreicht!`, 5);
   if (r.step >= TUTORIAL_STEP_COUNT) return finishTutorial(r);
   r.step++;
+  r.target = null; // 13.12.2026: altes Ziel sofort entfernen, sonst löst der Orts-Timer während des Speicherns erneut aus
   if (!r.replay) await persistStep(r.c, r.step);
   if (running.get(r.c.accountId) !== r) return; // inzwischen beendet/übersprungen
   show(r);

@@ -171,6 +171,7 @@ export async function runBackup(now = new Date(), label = ''): Promise<string | 
     });
     if (code !== 0) {
       log.error(`Backup fehlgeschlagen (Exit-Code ${code}): ${file}`);
+      await removeFile(file).catch((e) => log.error(`Unvollständige Sicherung nicht löschbar: ${file}`, e)); // 13.12.2026: halbe/leere Datei darf nicht als Sicherung gelten (Log-Aufbewahrung, Wochenbackup)
       return null;
     }
     const finalFile = await compressBackup(file);
@@ -184,6 +185,7 @@ export async function runBackup(now = new Date(), label = ''): Promise<string | 
   } catch (e) {
     const denied = e instanceof Error && /permission|ERR_ACCESS_DENIED/i.test(`${e.message} ${(e as NodeJS.ErrnoException).code ?? ''}`);
     log.error(denied ? 'Backup fehlgeschlagen: FXServer erlaubt den Start von mysqldump nicht (server.cfg: add_unsafe_child_process_permission islandv)' : 'Backup fehlgeschlagen', e);
+    if (existsSync(file)) await removeFile(file).catch(() => undefined); // 13.12.2026: z. B. Zeitlimit – halbe Datei entfernen
     return null;
   } finally {
     running = false;
