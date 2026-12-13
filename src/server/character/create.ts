@@ -1,4 +1,5 @@
 import type { Queryable } from '../core/db';
+import { ITEM_PHONE } from '../inventory/item-effects';
 import { createLogger } from '../core/logger';
 import { defineSetting } from '../core/server-settings';
 import { itemDef } from '../inventory/catalog';
@@ -52,7 +53,7 @@ export const CHAR_MAX_AGE = defineSetting({
   max: 150,
 });
 
-/** Startitems: im Bestand nicht belegt → drei Plätze, Standard 0 = kein Item */
+/** Startitems: im Bestand nicht belegt → drei Plätze, Standard 0 = kein Item. 13.12.2026 (Betreiber): Platz 1 = Smartphone (ITEM_PHONE) */
 export const START_ITEM_SLOTS = 3;
 export const START_ITEMS = Array.from({ length: START_ITEM_SLOTS }, (_, i) => ({
   id: defineSetting({
@@ -60,7 +61,7 @@ export const START_ITEMS = Array.from({ length: START_ITEM_SLOTS }, (_, i) => ({
     label: `Charakteranlage: Startitem ${i + 1} (Item-ID, 0 = keins)`,
     category: 'Charakter',
     type: 'int',
-    default: 0,
+    default: i === 0 ? ITEM_PHONE : 0,
     min: 0,
     max: 100_000,
     hint: 'Nur für im Spiel angelegte Charaktere. Unbekannte IDs werden übersprungen (Log).',

@@ -148,6 +148,7 @@ beforeAll(async () => {
   ({ players } = await import('../src/server/core/player'));
   ({ characters } = await import('../src/server/character/character'));
   (await import('../src/server/inventory/catalog')).setItemCatalog([
+    { itemID: 4, name: 'Smartphone', weight: 0.5 },
     { itemID: 5, name: 'Handy', weight: 0.5 },
     { itemID: 9, name: 'Stein', weight: 20 },
   ]);
@@ -254,8 +255,8 @@ describe('Charakteranlage – Transaktion (create.ts)', () => {
     expect(executed.some((e) => e.sql.startsWith('INSERT INTO `log_admin`'))).toBe(false);
   });
 
-  it('Startitems: Standard keine; eingestellte gültige Items in derselben Transaktion, ungültige/zu schwere übersprungen', async () => {
-    expect(create.configuredStartItems()).toEqual([]);
+  it('Startitems: Standard ein Smartphone (13.12.2026); eingestellte gültige Items in derselben Transaktion, ungültige/zu schwere übersprungen', async () => {
+    expect(create.configuredStartItems()).toEqual([{ itemId: 4, amount: 1 }]);
     const q = { query: async () => [], execute: async () => ({ affectedRows: 1, insertId: 0 }) };
     await settings.setSetting(q, 'charCreate.startItem1', 5, 1);
     await settings.setSetting(q, 'charCreate.startItem1Amount', 2, 1);
