@@ -558,6 +558,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] IslaPic: Profil anlegen; gleicher @Name in anderer Schreibweise → „schon vergeben“; Beitrag mit Bild und Ort; zweiter Beitrag sofort → Wartemeldung; folgen/liken/kommentieren → Benachrichtigung (gesammelt innerhalb 1 min); `<script>` erscheint als Text; melden → Team löscht/sperrt, Admin-Log
 - [ ] Wartung: X am eigenen Auto → „Wartung“ zeigt km und nächste Wartung, Bestandsauto nicht überfällig; `maintenance.oilIntervalKm` 50 und fahren → Meldung, rotes Öl-Feld im HUD; Mechaniker-Auftrag → Halter zahlt, Anteile kommen an, Hinweis weg; Selbstbedienung an Tankstelle; wegfahren während der Arbeit → Abbruch ohne Zahlung
 
+## 27. Neue Systeme Welle 3 – Erfolge (13.12.2026)
+
+- [ ] Server startet mit V076 ohne Fehler
+- [ ] Zeitfahren beenden → „Ziellinie“; Lauf abbrechen → nichts; Gruppenrennen gewinnen → „Erster im Ziel“ nur für den Sieger; Wochenbestzeit holen → „Wochenbestzeit“
+- [ ] Wochenwertung (Schnellmodus): Plätze 1–3 „Auf dem Treppchen“, Platz 1 „Wochensieger“ (Offline-Spieler sieht es nach Login in der Profil-App); Turniersieg → „Turniersieger“, abgebrochenes Turnier → nichts
+- [ ] Tier mit Jagdschein ausnehmen → „Waidmannsheil“, ohne Jagdschein nichts; bezahlte Mechaniker-Wartung an fremdem Auto → „Ölfinger“, abgelehnt/Selbstbedienung nichts
+- [ ] Im Staatsdienst bewegen → Fortschritt „Im Dienst“ in Stunden, AFK kein Fortschritt
+- [ ] IslaPic-Beitrag → „Hallo IslaPic“; 10 Likes/Follower → Erfolg (auch offline erhalten, nach Login); Auftrag als Auftragnehmer ausgezahlt → „Auftrag erledigt“
+- [ ] Profil-App bei laufender Saison: Bereich „Saison …“ mit Zielen; fremdes IslaPic-Profil zeigt Abzeichen, Einstellung aus → andere sehen nichts, man selbst Hinweis „nur für dich sichtbar“
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

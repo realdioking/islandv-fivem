@@ -1,3 +1,4 @@
+import { achievementBadge, addAchievementStateLoader, setAchievementState, trackAchievement, type AchievementBadge, type AchievementStat } from '../character/achievements';
 import { characterOf, characters, type Character } from '../character/character';
 import { logAdmin } from '../admin/log';
 import { db, type Row, type SqlParam } from '../core/db';
@@ -79,6 +80,10 @@ export interface SocialProfileView {
   isMe: boolean;
   isFollowing: boolean;
   banned: boolean;
+  /** Erfolge (ACH): Abzeichen-Feld; null = vom Profilinhaber verborgen (für ihn selbst immer sichtbar) */
+  achievements: AchievementBadge | null;
+  /** nur für das eigene Profil: Abzeichen ist für andere verborgen */
+  achievementsHidden: boolean;
 }
 export interface SocialPostView {
   id: number;
@@ -123,6 +128,8 @@ interface OwnProfile {
   bio: string;
   avatar: number;
   notify: boolean;
+  /** Erfolge (ACH, V076): Abzeichen-Feld im Profil für andere sichtbar */
+  showAchievements: boolean;
   handleChangedAt: Date | null;
   bannedUntil: Date | null;
   banReason: string;
@@ -130,7 +137,7 @@ interface OwnProfile {
 
 async function ownProfile(characterId: number): Promise<OwnProfile | null> {
   const [r] = await db().query(
-    'SELECT `character_id`, `handle`, `display_name`, `bio`, `avatar`, `notify`, `handle_changed_at`, `banned_until`, `ban_reason` FROM `social_profiles` WHERE `character_id` = ? LIMIT 1',
+    'SELECT `character_id`, `handle`, `display_name`, `bio`, `avatar`, `notify`, `show_achievements`, `handle_changed_at`, `banned_until`, `ban_reason` FROM `social_profiles` WHERE `character_id` = ? LIMIT 1',
     [characterId],
   );
   if (!r) return null;
@@ -141,6 +148,7 @@ async function ownProfile(characterId: number): Promise<OwnProfile | null> {
     bio: String(r.bio ?? ''),
     avatar: num(r.avatar),
     notify: num(r.notify) === 1,
+    showAchievements: num(r.show_achievements) === 1,
     handleChangedAt: parseDbDate(r.handle_changed_at),
     bannedUntil: parseDbDate(r.banned_until),
     banReason: String(r.ban_reason ?? ''),
@@ -175,6 +183,34 @@ async function notifyActivity(recipientId: number, actorId: number, text: string
   const extra = throttle.take(recipientId, notifyCooldownMs());
   if (extra === null) return;
   notify(target.player, 'blue', HEADER, extra > 0 ? `${text} (+${extra} weitere Aktivität${extra === 1 ? '' : 'en'})` : text, 8);
+}
+
+/* ---------- Erfolge (ACH, docs/specs/ACH-erfolge-erweiterung.md) ---------- */
+
+/**
+ * Zustandswerte für die Erfolge: erhaltene Likes anderer auf nicht gelöschte eigene Beiträge und aktuelle Follower.
+ * Als Zustand (nicht als Zähler), damit Entliken/erneut Liken bzw. Ent-/Neufolgen nichts hochtreibt.
+ */
+export async function socialAchievementStats(characterId: number): Promise<[AchievementStat, number][]> {
+  const [r] = await db().query(
+    'SELECT (SELECT COUNT(*) FROM `social_likes` l JOIN `social_posts` p ON p.`id` = l.`post_id` WHERE p.`character_id` = ? AND p.`deleted_at` IS NULL AND l.`character_id` <> ?) AS `likes`, (SELECT COUNT(*) FROM `social_follows` f WHERE f.`followee_id` = ?) AS `followers`',
+    [characterId, characterId, characterId],
+  );
+  return [
+    ['socialLikes', num(r?.likes)],
+    ['socialFollowers', num(r?.followers)],
+  ];
+}
+
+/** Nach neuem Like/Follow: Zustand des (online) Empfängers nachziehen; offline zieht der Lader beim nächsten Einloggen nach */
+async function refreshSocialAchievements(characterId: number): Promise<void> {
+  const target = onlineCharacter(characterId);
+  if (!target) return;
+  try {
+    for (const [stat, value] of await socialAchievementStats(characterId)) setAchievementState(target, stat, value);
+  } catch (e) {
+    log.error(`IslaPic-Erfolge für Charakter ${characterId}`, e);
+  }
 }
 
 /* ---------- Lesen ---------- */
@@ -232,7 +268,7 @@ async function visiblePost(postId: number): Promise<{ id: number; authorId: numb
 
 export async function profileView(viewerId: number, handle: string): Promise<SocialProfileView | null> {
   const [r] = await db().query(
-    `SELECT pr.\`character_id\`, pr.\`handle\`, pr.\`display_name\`, pr.\`bio\`, pr.\`avatar\`, (pr.\`banned_until\` IS NOT NULL AND pr.\`banned_until\` > NOW()) AS \`banned\`,
+    `SELECT pr.\`character_id\`, pr.\`handle\`, pr.\`display_name\`, pr.\`bio\`, pr.\`avatar\`, pr.\`show_achievements\`, (pr.\`banned_until\` IS NOT NULL AND pr.\`banned_until\` > NOW()) AS \`banned\`,
       (SELECT COUNT(*) FROM \`social_follows\` f WHERE f.\`followee_id\` = pr.\`character_id\`) AS \`followers\`,
       (SELECT COUNT(*) FROM \`social_follows\` f WHERE f.\`follower_id\` = pr.\`character_id\`) AS \`following\`,
       (SELECT COUNT(*) FROM \`social_posts\` p WHERE p.\`character_id\` = pr.\`character_id\` AND p.\`deleted_at\` IS NULL) AS \`posts\`,
@@ -242,6 +278,10 @@ export async function profileView(viewerId: number, handle: string): Promise<Soc
   );
   if (!r) return null;
   const banned = num(r.banned) === 1;
+  const isMe = num(r.character_id) === viewerId;
+  const shown = num(r.show_achievements) === 1;
+  // Erfolge (ACH): Abzeichen nur, wenn freigegeben (eigenes Profil immer); gesperrte Profile ohne Abzeichen
+  const achievements = !banned && (shown || isMe) ? await achievementBadge(num(r.character_id)) : null;
   return {
     handle: String(r.handle ?? ''),
     displayName: String(r.display_name ?? ''),
@@ -251,9 +291,11 @@ export async function profileView(viewerId: number, handle: string): Promise<Soc
     followers: num(r.followers),
     following: num(r.following),
     posts: num(r.posts),
-    isMe: num(r.character_id) === viewerId,
+    isMe,
     isFollowing: num(r.is_following) === 1,
     banned,
+    achievements,
+    achievementsHidden: isMe && !shown,
   };
 }
 
@@ -337,14 +379,16 @@ export function clearSocialState(): void {
 type Result = string | null;
 
 /** Profil anlegen oder ändern */
-export async function saveProfile(c: Character, handleRaw: string, nameRaw: string, bioRaw: string, avatar: number, notifyOn: boolean): Promise<Result> {
+/** `showAchievements` (ACH, V076): Abzeichen-Feld der Erfolge für andere sichtbar (Standard an) */
+export async function saveProfile(c: Character, handleRaw: string, nameRaw: string, bioRaw: string, avatar: number, notifyOn: boolean, showAchievements = true): Promise<Result> {
+  const showAch = showAchievements ? 1 : 0;
   const input = validateProfile(handleRaw, nameRaw, bioRaw, avatar, notifyOn);
   if (typeof input === 'string') return input;
   const existing = await ownProfile(c.characterId);
   if (!existing) {
     const res = await db().execute(
-      'INSERT IGNORE INTO `social_profiles` (`character_id`, `account_id`, `handle`, `display_name`, `bio`, `avatar`, `notify`, `created_at`, `handle_changed_at`) VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())',
-      [c.characterId, c.accountId, input.handle, input.displayName, input.bio, input.avatar, input.notify ? 1 : 0],
+      'INSERT IGNORE INTO `social_profiles` (`character_id`, `account_id`, `handle`, `display_name`, `bio`, `avatar`, `notify`, `show_achievements`, `created_at`, `handle_changed_at`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())',
+      [c.characterId, c.accountId, input.handle, input.displayName, input.bio, input.avatar, input.notify ? 1 : 0, showAch],
     );
     // Profil existiert nicht (oben geprüft, Events je Spieler nacheinander) → 0 Zeilen = Handle vergeben
     return res.affectedRows > 0 ? null : `Der Name @${input.handle} ist schon vergeben.`;
@@ -358,16 +402,17 @@ export async function saveProfile(c: Character, handleRaw: string, nameRaw: stri
     }
     // UPDATE IGNORE: bei vergebenem Handle (UNIQUE) wird die Zeile übersprungen → 0 Zeilen
     const res = await db().execute(
-      'UPDATE IGNORE `social_profiles` SET `handle` = ?, `display_name` = ?, `bio` = ?, `avatar` = ?, `notify` = ?, `updated_at` = NOW(), `handle_changed_at` = NOW() WHERE `character_id` = ?',
-      [input.handle, input.displayName, input.bio, input.avatar, input.notify ? 1 : 0, c.characterId],
+      'UPDATE IGNORE `social_profiles` SET `handle` = ?, `display_name` = ?, `bio` = ?, `avatar` = ?, `notify` = ?, `show_achievements` = ?, `updated_at` = NOW(), `handle_changed_at` = NOW() WHERE `character_id` = ?',
+      [input.handle, input.displayName, input.bio, input.avatar, input.notify ? 1 : 0, showAch, c.characterId],
     );
     return res.affectedRows > 0 ? null : `Der Name @${input.handle} ist schon vergeben.`;
   }
-  await db().execute('UPDATE `social_profiles` SET `display_name` = ?, `bio` = ?, `avatar` = ?, `notify` = ?, `updated_at` = NOW() WHERE `character_id` = ?', [
+  await db().execute('UPDATE `social_profiles` SET `display_name` = ?, `bio` = ?, `avatar` = ?, `notify` = ?, `show_achievements` = ?, `updated_at` = NOW() WHERE `character_id` = ?', [
     input.displayName,
     input.bio,
     input.avatar,
     input.notify ? 1 : 0,
+    showAch,
     c.characterId,
   ]);
   return null;
@@ -403,6 +448,7 @@ export async function createPost(c: Character, textRaw: string, image: number, z
     }
     const location = withLocation ? locationTag(zone, street) : '';
     const res = await db().execute('INSERT INTO `social_posts` (`character_id`, `text`, `image`, `location`, `created_at`) VALUES (?, ?, ?, ?, NOW())', [cid, input.text, input.image, location]);
+    trackAchievement(c, 'socialPosts'); // Erfolge (ACH): nur gespeicherte Beiträge
     return { id: res.insertId };
   } catch (e) {
     restore();
@@ -425,7 +471,10 @@ export async function setLike(c: Character, postId: number, liked: boolean): Pro
   const post = await visiblePost(postId);
   if (!post) return 'Beitrag nicht gefunden.';
   const res = await db().execute('INSERT IGNORE INTO `social_likes` (`post_id`, `character_id`, `created_at`) VALUES (?, ?, NOW())', [postId, c.characterId]);
-  if (res.affectedRows > 0) await notifyActivity(post.authorId, c.characterId, `@${me.handle} gefällt dein Beitrag.`);
+  if (res.affectedRows > 0) {
+    await notifyActivity(post.authorId, c.characterId, `@${me.handle} gefällt dein Beitrag.`);
+    if (post.authorId !== c.characterId) void refreshSocialAchievements(post.authorId); // Erfolge (ACH)
+  }
   return null;
 }
 
@@ -481,7 +530,10 @@ export async function setFollow(c: Character, handleRaw: string, follow: boolean
   if (typeof me === 'string') return me;
   if (target.banned) return 'Diesem Profil kann gerade nicht gefolgt werden.';
   const res = await db().execute('INSERT IGNORE INTO `social_follows` (`follower_id`, `followee_id`, `created_at`) VALUES (?, ?, NOW())', [c.characterId, target.id]);
-  if (res.affectedRows > 0) await notifyActivity(target.id, c.characterId, `@${me.handle} folgt dir jetzt.`);
+  if (res.affectedRows > 0) {
+    await notifyActivity(target.id, c.characterId, `@${me.handle} folgt dir jetzt.`);
+    void refreshSocialAchievements(target.id); // Erfolge (ACH)
+  }
   return null;
 }
 
@@ -650,7 +702,7 @@ export async function dismissReports(p: IvPlayer, c: Character, kindRaw: string,
 export async function meInfo(p: IvPlayer, c: Character) {
   const me = await ownProfile(c.characterId);
   return {
-    profile: me ? { handle: me.handle, displayName: me.displayName, bio: me.bio, avatar: me.avatar, notify: me.notify } : null,
+    profile: me ? { handle: me.handle, displayName: me.displayName, bio: me.bio, avatar: me.avatar, notify: me.notify, showAchievements: me.showAchievements } : null,
     banned: me && isBanned(me) ? banText(me) : '',
     limits: {
       postMax: S_POST_MAX.get(),
@@ -698,6 +750,7 @@ async function sendComments(p: IvPlayer, c: Character, postId: number): Promise<
 const ID = arg.int(1, 4_294_967_295);
 
 export function registerLaptopSocial(): void {
+  addAchievementStateLoader('islapic', socialAchievementStats); // Erfolge (ACH): Likes/Follower beim Einloggen nachziehen
   /** Charakter geladen und Tablet vorhanden (Team-Aktionen auch ohne Tablet) */
   const withTablet =
     <A extends unknown[]>(fn: (p: IvPlayer, c: Character, ...a: A) => Promise<void>, team = false) =>
@@ -737,9 +790,9 @@ export function registerLaptopSocial(): void {
   );
   onClient(
     'laptop_social_saveProfile',
-    [arg.str(SOCIAL_LIMITS.handleMax + 2), arg.str(SOCIAL_LIMITS.nameMax * 2), arg.str(SOCIAL_LIMITS.bioMax * 2), arg.int(0, 255), arg.bool()] as const,
-    withTablet(async (p, c, handle, name, bio, avatar, notifyOn) => {
-      if (fail(p, await saveProfile(c, handle, name, bio, avatar, notifyOn))) return;
+    [arg.str(SOCIAL_LIMITS.handleMax + 2), arg.str(SOCIAL_LIMITS.nameMax * 2), arg.str(SOCIAL_LIMITS.bioMax * 2), arg.int(0, 255), arg.bool(), arg.optional(arg.bool(), true)] as const,
+    withTablet(async (p, c, handle, name, bio, avatar, notifyOn, showAchievements) => {
+      if (fail(p, await saveProfile(c, handle, name, bio, avatar, notifyOn, showAchievements))) return;
       notify(p, 'green', HEADER, 'Profil gespeichert.');
       await sendMe(p, c);
     }),

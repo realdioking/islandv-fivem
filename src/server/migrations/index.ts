@@ -32,6 +32,7 @@ import { VEHICLE_MAINTENANCE_MIGRATIONS } from './v075-vehicle-maintenance';
 import { COMPETITION_MIGRATIONS } from './v073-competitions';
 import { CRIME2_MIGRATIONS } from './v071-crime2';
 import { RACE_MIGRATIONS } from './v072-races';
+import { ACHIEVEMENT_EXT_MIGRATIONS } from './v076-achievements-ext';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -954,4 +955,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...CRIME2_MIGRATIONS,
   // V072: Rennstrecken mit Bestzeiten – race_tracks, race_checkpoints, race_times, race_weekly_prizes (races/races.ts)
   ...RACE_MIGRATIONS,
+  // V076: Erfolge-Erweiterung – social_profiles.show_achievements (IslaPic-Abzeichen, character/achievements.ts)
+  ...ACHIEVEMENT_EXT_MIGRATIONS,
 ];

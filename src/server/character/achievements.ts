@@ -5,7 +5,7 @@ import { onClient } from '../core/events';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
-import { isConnected, type IvPlayer } from '../core/player';
+import { isConnected } from '../core/player';
 import { every } from '../core/timers';
 import type { ShopFight } from '../fraction/gangwar';
 import { characterOf, characters, type Character } from './character';
@@ -28,12 +28,15 @@ import { characterOf, characters, type Character } from './character';
  *   Verlassen in EINER Anweisung je Charakter gespeichert – nie bei jedem Zähler-Inkrement.
  * - Der Zählerstand nach dem Laden ist das Maximum der gespeicherten Fortschritte seiner Erfolge (bei ausstehenden
  *   Stufen exakt; sind alle Stufen erreicht, wird nicht weiter geschrieben).
+ * - ACH-Erweiterung (docs/specs/ACH-erfolge-erweiterung.md): Rennen, Wettbewerbe, Jagd, Wartung, Dienstzeit, IslaPic,
+ *   Auftragsbrett; trackAchievementById für Abrechnungen mit Offline-Empfängern, Zustands-Lader anderer Systeme beim
+ *   Laden (IslaPic-Likes/-Follower), Saison-Ziele (live, nur Anzeige), Abzeichen-Feld für IslaPic-Profile.
  * - Anzeige: Profil-App des Handys (Bereich „Erfolge“, Event achievements_request → smartphone_setAchievements) und
  *   Chatbefehl /erfolge (Kurzübersicht).
  */
 const log = createLogger('achievements');
 
-export type AchievementCategory = 'Einstieg' | 'Leben' | 'Besitz' | 'Arbeit' | 'Freizeit' | 'Fraktion';
+export type AchievementCategory = 'Einstieg' | 'Leben' | 'Besitz' | 'Arbeit' | 'Freizeit' | 'Sport' | 'Gemeinschaft' | 'Fraktion' | 'Untergrund';
 
 export type AchievementStat =
   | 'tutorial'
@@ -49,7 +52,21 @@ export type AchievementStat =
   | 'fishCaught'
   | 'lotteryTickets'
   | 'paintballKills'
-  | 'gangwarWins';
+  | 'gangwarWins'
+  // ACH-Erweiterung 13.12.2026 (docs/specs/ACH-erfolge-erweiterung.md)
+  | 'racesFinished'
+  | 'raceGroupWins'
+  | 'raceWeeklyBests'
+  | 'compPodiums'
+  | 'compWeeklyWins'
+  | 'compTournamentWins'
+  | 'huntKills'
+  | 'maintenanceJobs'
+  | 'dutyMinutes'
+  | 'socialPosts'
+  | 'socialLikes'
+  | 'socialFollowers'
+  | 'contractsDone';
 
 export interface AchievementDef {
   /** dauerhafte ID (Spalte achievement_id) – nie umbenennen */
@@ -104,7 +121,70 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = Object.freeze([
   A('paintball_100', 'Paintball-Profi', 'Erziele 100 Treffer-Kills beim Paintball.', 'Freizeit', 'paintballKills', 100, 'fas fa-crosshairs'),
   A('gangwar_1', 'Revier verteidigt', 'Gewinne einen Schutzgeld-Kampf mit deiner Fraktion.', 'Fraktion', 'gangwarWins', 1, 'fas fa-flag'),
   A('gangwar_10', 'Herrscher der Straße', 'Gewinne 10 Schutzgeld-Kämpfe mit deiner Fraktion.', 'Fraktion', 'gangwarWins', 10, 'fas fa-flag'),
+  // ---- ACH-Erweiterung 13.12.2026: Rennen, Wettbewerbe, Jagd, Wartung, Dienstzeit, IslaPic, Auftragsbrett ----
+  A('hunt_1', 'Waidmannsheil', 'Erlege ein Tier mit Jagdschein und nimm es aus.', 'Freizeit', 'huntKills', 1, 'fas fa-paw'),
+  A('hunt_50', 'Jägerin, Jäger', 'Erlege 50 Tiere mit Jagdschein und nimm sie aus.', 'Freizeit', 'huntKills', 50, 'fas fa-paw'),
+  A('hunt_250', 'Meister der Wildnis', 'Erlege 250 Tiere mit Jagdschein und nimm sie aus.', 'Freizeit', 'huntKills', 250, 'fas fa-paw'),
+  A('race_1', 'Ziellinie', 'Beende dein erstes Rennen auf einer Rennstrecke.', 'Sport', 'racesFinished', 1, 'fas fa-flag-checkered'),
+  A('race_25', 'Rennfahrerin, Rennfahrer', 'Beende 25 Rennen auf den Rennstrecken.', 'Sport', 'racesFinished', 25, 'fas fa-flag-checkered'),
+  A('race_100', 'Streckenkenner', 'Beende 100 Rennen auf den Rennstrecken.', 'Sport', 'racesFinished', 100, 'fas fa-flag-checkered'),
+  A('race_win_1', 'Erster im Ziel', 'Gewinne ein Gruppenrennen.', 'Sport', 'raceGroupWins', 1, 'fas fa-trophy'),
+  A('race_win_10', 'Rennsieger', 'Gewinne 10 Gruppenrennen.', 'Sport', 'raceGroupWins', 10, 'fas fa-trophy'),
+  A('race_win_50', 'Champion der Insel', 'Gewinne 50 Gruppenrennen.', 'Sport', 'raceGroupWins', 50, 'fas fa-trophy'),
+  A('race_week_1', 'Wochenbestzeit', 'Hole dir die schnellste Zeit der Woche auf einer Strecke.', 'Sport', 'raceWeeklyBests', 1, 'fas fa-stopwatch'),
+  A('race_week_10', 'Rekordjäger', 'Hole dir 10-mal die schnellste Zeit der Woche auf einer Strecke.', 'Sport', 'raceWeeklyBests', 10, 'fas fa-stopwatch'),
+  A('comp_podium_1', 'Auf dem Treppchen', 'Belege in einer Wochenwertung (Angeln/Jagd) einen der ersten drei Plätze.', 'Sport', 'compPodiums', 1, 'fas fa-medal'),
+  A('comp_podium_10', 'Stammgast auf dem Podest', 'Belege 10-mal einen der ersten drei Plätze einer Wochenwertung.', 'Sport', 'compPodiums', 10, 'fas fa-medal'),
+  A('comp_win_1', 'Wochensieger', 'Gewinne eine Wochenwertung beim Angeln oder Jagen.', 'Sport', 'compWeeklyWins', 1, 'fas fa-award'),
+  A('comp_win_10', 'Seriensieger', 'Gewinne 10 Wochenwertungen beim Angeln oder Jagen.', 'Sport', 'compWeeklyWins', 10, 'fas fa-award'),
+  A('tournament_1', 'Turniersieger', 'Gewinne ein Angel- oder Jagdturnier.', 'Sport', 'compTournamentWins', 1, 'fas fa-crown'),
+  A('tournament_5', 'Turnier-Champion', 'Gewinne 5 Angel- oder Jagdturniere.', 'Sport', 'compTournamentWins', 5, 'fas fa-crown'),
+  A('mechanic_1', 'Ölfinger', 'Führe als Mechaniker eine bezahlte Wartung an einem fremden Fahrzeug durch.', 'Arbeit', 'maintenanceJobs', 1, 'fas fa-wrench'),
+  A('mechanic_50', 'Schrauber', 'Führe als Mechaniker 50 bezahlte Wartungen an fremden Fahrzeugen durch.', 'Arbeit', 'maintenanceJobs', 50, 'fas fa-wrench'),
+  A('mechanic_250', 'Meister der Werkstatt', 'Führe als Mechaniker 250 bezahlte Wartungen an fremden Fahrzeugen durch.', 'Arbeit', 'maintenanceJobs', 250, 'fas fa-wrench'),
+  A('duty_10h', 'Im Dienst', 'Leiste 10 Stunden aktiven Dienst in einer Staatsfraktion.', 'Fraktion', 'dutyMinutes', 600, 'fas fa-user-shield'),
+  A('duty_100h', 'Pflichtbewusst', 'Leiste 100 Stunden aktiven Dienst in einer Staatsfraktion.', 'Fraktion', 'dutyMinutes', 6000, 'fas fa-user-shield'),
+  A('duty_500h', 'Säule des Staates', 'Leiste 500 Stunden aktiven Dienst in einer Staatsfraktion.', 'Fraktion', 'dutyMinutes', 30000, 'fas fa-user-shield'),
+  A('social_post_1', 'Hallo IslaPic', 'Veröffentliche deinen ersten Beitrag auf IslaPic.', 'Gemeinschaft', 'socialPosts', 1, 'fas fa-camera'),
+  A('social_post_50', 'Fleißig am Posten', 'Veröffentliche 50 Beiträge auf IslaPic.', 'Gemeinschaft', 'socialPosts', 50, 'fas fa-camera'),
+  A('social_likes_10', 'Gefällt mir', 'Erhalte insgesamt 10 Likes anderer auf deine IslaPic-Beiträge.', 'Gemeinschaft', 'socialLikes', 10, 'fas fa-heart'),
+  A('social_likes_100', 'Beliebt', 'Erhalte insgesamt 100 Likes anderer auf deine IslaPic-Beiträge.', 'Gemeinschaft', 'socialLikes', 100, 'fas fa-heart'),
+  A('social_likes_500', 'Publikumsliebling', 'Erhalte insgesamt 500 Likes anderer auf deine IslaPic-Beiträge.', 'Gemeinschaft', 'socialLikes', 500, 'fas fa-heart'),
+  A('social_followers_10', 'Bekanntes Profil', 'Habe 10 Follower auf IslaPic.', 'Gemeinschaft', 'socialFollowers', 10, 'fas fa-users'),
+  A('social_followers_50', 'Influencer', 'Habe 50 Follower auf IslaPic.', 'Gemeinschaft', 'socialFollowers', 50, 'fas fa-users'),
+  A('contract_1', 'Auftrag erledigt', 'Schließe einen Auftrag vom Auftragsbrett als Auftragnehmer ab.', 'Untergrund', 'contractsDone', 1, 'fas fa-handshake'),
+  A('contract_10', 'Verlässlicher Partner', 'Schließe 10 Aufträge vom Auftragsbrett als Auftragnehmer ab.', 'Untergrund', 'contractsDone', 10, 'fas fa-handshake'),
+  A('contract_50', 'Diskreter Profi', 'Schließe 50 Aufträge vom Auftragsbrett als Auftragnehmer ab.', 'Untergrund', 'contractsDone', 50, 'fas fa-handshake'),
 ]);
+
+/** Anzeige-Einheit für Zähler, die intern feiner zählen (Dienstzeit in Minuten → Anzeige in Stunden) */
+const STAT_UNIT: Partial<Record<AchievementStat, { divisor: number; label: string }>> = {
+  dutyMinutes: { divisor: 60, label: 'Std.' },
+};
+
+/**
+ * Saison-Ziele (nur Anzeige): Fortschritt wird beim Öffnen der Profil-App live aus der laufenden Kalender-Saison
+ * berechnet (Anbieter aus economy/competitions.ts) – nicht gespeichert, nicht in der Gesamtzahl, keine Meldung.
+ * Grund: Saisons wechseln; eine Speicherung je Saison würde dynamische Erfolgs-IDs im festen Schema V053 erfordern.
+ */
+export const SEASON_GOALS: readonly { id: string; title: string; description: string; target: number; icon: string }[] = Object.freeze([
+  { id: 'season_10', title: 'Saisonstarter', description: 'Lass in dieser Saison 10 Fänge oder Jagden für die Wettbewerbe werten.', target: 10, icon: 'fas fa-calendar-check' },
+  { id: 'season_50', title: 'Saisonstammgast', description: 'Lass in dieser Saison 50 Fänge oder Jagden für die Wettbewerbe werten.', target: 50, icon: 'fas fa-calendar-check' },
+  { id: 'season_150', title: 'Saisonlegende', description: 'Lass in dieser Saison 150 Fänge oder Jagden für die Wettbewerbe werten.', target: 150, icon: 'fas fa-calendar-check' },
+]);
+export interface SeasonProgress {
+  name: string;
+  /** Zeitraum "dd.MM.yyyy – dd.MM.yyyy" */
+  label: string;
+  daysLeft: number;
+  /** gewertete Wettbewerbs-Einträge des Charakters in der Saison */
+  entries: number;
+}
+let seasonProvider: ((characterId: number) => Promise<SeasonProgress | null>) | null = null;
+/** Anbieter der Saison-Ziele (economy/competitions.ts registerCompetitions) */
+export function setAchievementSeasonProvider(fn: ((characterId: number) => Promise<SeasonProgress | null>) | null): void {
+  seasonProvider = fn;
+}
 
 const BY_ID = new Map(ACHIEVEMENTS.map((a) => [a.id, a]));
 const BY_STAT = new Map<AchievementStat, AchievementDef[]>();
@@ -186,6 +266,87 @@ export function trackAchievement(c: Character | undefined, stat: AchievementStat
   }
 }
 
+/**
+ * Zustandswert aus einem anderen System setzen (z. B. IslaPic-Follower): zählt nur nach oben, wie die übrigen
+ * Zustands-Erfolge. Ohne geladenen Stand ohne Wirkung (der Stand wird dann beim nächsten Laden über den
+ * Zustands-Lader des Systems nachgezogen, siehe addAchievementStateLoader).
+ */
+export function setAchievementState(c: Character | undefined, stat: AchievementStat, value: number): void {
+  try {
+    if (!c || !c.loaded || !Number.isFinite(value)) return;
+    const e = entries.get(c.characterId);
+    if (!e) return;
+    announce(c, applyStat(e, stat, Math.max(0, Math.trunc(value)), new Date()));
+  } catch (err) {
+    log.error(`Erfolgszustand ${stat} für ${c?.characterId}`, err);
+  }
+}
+
+const onlineByCharacterId = (characterId: number): Character | undefined => {
+  for (const c of characters.values()) if (c.characterId === characterId && c.loaded) return c;
+  return undefined;
+};
+
+/** Offline-Schreibvorgänge je Charakter nacheinander (Lesen → Erhöhen → Schreiben darf sich nicht überholen) */
+const offlineChains = new Map<number, Promise<void>>();
+
+/**
+ * Zähler-Ereignis für einen Charakter, der gerade offline sein kann (Wettbewerbs-Abrechnung, Auftragsbrett-Auszahlung,
+ * Mechaniker nach dem Ausloggen). Online mit geladenem Stand → wie trackAchievement (mit Meldung). Sonst wird der Stand
+ * aus der DB gelesen, erhöht und sofort geschrieben (GREATEST/COALESCE im Upsert – nie ein Rückschritt); die
+ * Freischaltung sieht der Spieler dann in der Profil-App. Fehler werden geloggt und stören den Aufrufer nie.
+ */
+export function trackAchievementById(characterId: number, stat: AchievementStat, amount = 1, q: Queryable = db()): Promise<void> {
+  if (!Number.isInteger(characterId) || characterId <= 0 || !Number.isInteger(amount) || amount < 1) return Promise.resolve();
+  const prev = offlineChains.get(characterId) ?? Promise.resolve();
+  const next = prev
+    .then(async () => {
+      const c = onlineByCharacterId(characterId);
+      const loaded = entries.get(characterId);
+      if (loaded) {
+        // geladen (online oder noch nicht gespeicherter Stand nach dem Verlassen): im Speicher, der Speicherlauf schreibt
+        const unlocked = applyStat(loaded, stat, (loaded.stats.get(stat) ?? 0) + amount, new Date());
+        if (c) announce(c, unlocked);
+        return;
+      }
+      const e = await readEntry(characterId, q);
+      applyStat(e, stat, (e.stats.get(stat) ?? 0) + amount, new Date());
+      await writeEntry(e, q);
+    })
+    .catch((err: unknown) => log.error(`Erfolgszähler ${stat} für Charakter ${characterId} (offline)`, err));
+  offlineChains.set(characterId, next);
+  void next.then(() => {
+    if (offlineChains.get(characterId) === next) offlineChains.delete(characterId);
+  });
+  return next;
+}
+
+/**
+ * Zustands-Lader anderer Systeme: liefern beim Laden des Charakters Zustandswerte aus ihrer eigenen Datenbasis
+ * (z. B. IslaPic: erhaltene Likes und Follower). So zählt auch, was passiert ist, während der Spieler offline war.
+ */
+type StateLoader = (characterId: number) => Promise<[AchievementStat, number][]>;
+const stateLoaders = new Map<string, StateLoader>();
+export function addAchievementStateLoader(name: string, fn: StateLoader): void {
+  stateLoaders.set(name, fn);
+}
+
+async function runStateLoaders(c: Character): Promise<AchievementDef[]> {
+  const e = entries.get(c.characterId);
+  if (!e) return [];
+  const unlocked: AchievementDef[] = [];
+  for (const [name, fn] of stateLoaders) {
+    try {
+      for (const [stat, value] of await fn(c.characterId)) {
+        if (Number.isFinite(value)) unlocked.push(...applyStat(e, stat, Math.max(0, Math.trunc(value)), new Date()));
+      }
+    } catch (err) {
+      log.error(`Erfolgs-Zustände „${name}“ für Charakter ${c.characterId} nicht geladen`, err);
+    }
+  }
+  return unlocked;
+}
+
 /** Zustandswerte des Charakters (Sozialstufe, Lizenzen, Haus, Ehe) */
 export function stateStats(c: Character): [AchievementStat, number][] {
   const licenses = LICENSE_FIELDS.reduce((n, f) => n + (c[f] ? 1 : 0), 0);
@@ -216,6 +377,13 @@ export function trackPayday(c: Character): void {
 /* ---------- Laden / Speichern ---------- */
 
 export async function loadAchievements(characterId: number, q: Queryable = db()): Promise<Entry> {
+  const e = await readEntry(characterId, q);
+  entries.set(characterId, e);
+  return e;
+}
+
+/** Stand aus der DB lesen, ohne ihn als geladen einzutragen */
+async function readEntry(characterId: number, q: Queryable): Promise<Entry> {
   const rows = await q.query<{ achievement_id: string; progress: number; unlocked_at: unknown }>(
     'SELECT `achievement_id`, `progress`, `unlocked_at` FROM `character_achievements` WHERE `character_id` = ?',
     [characterId],
@@ -230,7 +398,6 @@ export async function loadAchievements(characterId: number, q: Queryable = db())
     const v = unlockedAt ? def.target : progress;
     if (v > (e.stats.get(def.stat) ?? 0)) e.stats.set(def.stat, v);
   }
-  entries.set(characterId, e);
   return e;
 }
 
@@ -238,6 +405,11 @@ export async function loadAchievements(characterId: number, q: Queryable = db())
 export async function saveAchievements(characterId: number, q: Queryable = db()): Promise<number> {
   const e = entries.get(characterId);
   if (!e) return 0;
+  return writeEntry(e, q);
+}
+
+async function writeEntry(e: Entry, q: Queryable): Promise<number> {
+  const characterId = e.characterId;
   const changed = [...e.rows.entries()].filter(([, r]) => r.dirty);
   if (!changed.length) return 0;
   for (const [, r] of changed) r.dirty = false;
@@ -280,6 +452,8 @@ export interface AchievementView {
   unlocked: boolean;
   /** Freischaltdatum dd.MM.yyyy oder '' */
   unlockedAt: string;
+  /** Anzeige-Einheit (z. B. 'Std.'), sonst '' – progress/target sind dann bereits umgerechnet */
+  unit: string;
 }
 
 export function achievementList(c: Character): { unlocked: number; total: number; list: AchievementView[] } {
@@ -288,19 +462,86 @@ export function achievementList(c: Character): { unlocked: number; total: number
     const r = e?.rows.get(a.id);
     const stat = e?.stats.get(a.stat) ?? 0;
     const unlocked = !!r?.unlockedAt;
+    const unit = STAT_UNIT[a.stat];
+    const raw = unlocked ? a.target : Math.min(a.target, Math.max(r?.progress ?? 0, stat));
     return {
       id: a.id,
       title: a.title,
       description: a.description,
       category: a.category,
       icon: a.icon,
-      progress: unlocked ? a.target : Math.min(a.target, Math.max(r?.progress ?? 0, stat)),
-      target: a.target,
+      progress: unit ? Math.floor(raw / unit.divisor) : raw,
+      target: unit ? a.target / unit.divisor : a.target,
       unlocked,
       unlockedAt: r?.unlockedAt ? formatGermanDate(r.unlockedAt) : '',
+      unit: unit?.label ?? '',
     };
   });
   return { unlocked: list.filter((x) => x.unlocked).length, total: list.length, list };
+}
+
+export interface SeasonView {
+  name: string;
+  label: string;
+  daysLeft: number;
+  goals: { id: string; title: string; description: string; icon: string; progress: number; target: number; unlocked: boolean }[];
+}
+
+/** Saison-Ziele des Charakters (live, nur Anzeige) oder null ohne laufende Saison/Anbieter */
+export async function seasonView(characterId: number): Promise<SeasonView | null> {
+  if (!seasonProvider) return null;
+  const s = await seasonProvider(characterId);
+  if (!s) return null;
+  const n = Math.max(0, Math.trunc(s.entries) || 0);
+  return {
+    name: s.name,
+    label: s.label,
+    daysLeft: s.daysLeft,
+    goals: SEASON_GOALS.map((g) => ({ ...g, progress: Math.min(n, g.target), unlocked: n >= g.target })),
+  };
+}
+
+/** Daten der Profil-App (Erfolge + Saison-Ziele); Saisonfehler blenden nur den Saisonbereich aus */
+export async function achievementData(c: Character): Promise<ReturnType<typeof achievementList> & { season: SeasonView | null }> {
+  const season = await seasonView(c.characterId).catch((err: unknown) => {
+    log.error(`Saison-Ziele für Charakter ${c.characterId}`, err);
+    return null;
+  });
+  return { ...achievementList(c), season };
+}
+
+export interface AchievementBadge {
+  unlocked: number;
+  total: number;
+  /** bis zu 3 zuletzt freigeschaltete Titel, neueste zuerst */
+  recent: string[];
+}
+
+/**
+ * Abzeichen-Feld für fremde Profile (IslaPic): Anzahl freigeschalteter Erfolge und die letzten drei Titel.
+ * Geladener Stand (auch noch nicht gespeicherte Freischaltungen) hat Vorrang, sonst ein Lesezugriff auf die DB.
+ */
+export async function achievementBadge(characterId: number, q: Queryable = db()): Promise<AchievementBadge> {
+  const unlocked: { title: string; at: number }[] = [];
+  const e = entries.get(characterId);
+  if (e) {
+    for (const a of ACHIEVEMENTS) {
+      const at = e.rows.get(a.id)?.unlockedAt;
+      if (at) unlocked.push({ title: a.title, at: at.getTime() });
+    }
+  } else {
+    const rows = await q.query<{ achievement_id: unknown; unlocked_at: unknown }>(
+      'SELECT `achievement_id`, `unlocked_at` FROM `character_achievements` WHERE `character_id` = ? AND `unlocked_at` IS NOT NULL',
+      [characterId],
+    );
+    for (const r of rows) {
+      const def = BY_ID.get(String(r.achievement_id));
+      const at = parseDbDate(r.unlocked_at);
+      if (def && at) unlocked.push({ title: def.title, at: at.getTime() });
+    }
+  }
+  unlocked.sort((a, b) => b.at - a.at);
+  return { unlocked: unlocked.length, total: ACHIEVEMENTS.length, recent: unlocked.slice(0, 3).map((x) => x.title) };
 }
 
 const fmt = (n: number) => n.toLocaleString('de-DE');
@@ -317,7 +558,7 @@ export function achievementSummary(c: Character): string {
     .filter((x) => !x.unlocked && x.progress > 0)
     .sort((a, b) => b.progress / b.target - a.progress / a.target)
     .slice(0, 3)
-    .map((x) => `${x.title} ${fmt(x.progress)}/${fmt(x.target)}`);
+    .map((x) => `${x.title} ${fmt(x.progress)}/${fmt(x.target)}${x.unit ? ` ${x.unit}` : ''}`);
   let text = `${unlocked} von ${total} Erfolgen freigeschaltet.`;
   if (recent.length) text += ` Zuletzt: ${recent.join(', ')}.`;
   if (next.length) text += ` Als Nächstes: ${next.join(' · ')}.`;
@@ -346,6 +587,7 @@ export function registerAchievements(subscribeShopFightEnd?: (fn: (fight: ShopFi
     if (entries.has(c.characterId)) await saveAchievements(c.characterId).catch((err) => log.error('Erfolge vor dem Neuladen speichern', err));
     await loadAchievements(c.characterId);
     checkStateAchievements(c);
+    announce(c, await runStateLoaders(c));
   });
   hooks.playerLeaving.add('achievements', async (p) => {
     const c = characterOf(p);
@@ -365,10 +607,9 @@ export function registerAchievements(subscribeShopFightEnd?: (fn: (fight: ShopFi
   every('achievementsSave', SAVE_MS, () => saveAllAchievements());
   subscribeShopFightEnd?.(handleShopFightEnd);
 
-  const send = (p: IvPlayer, c: Character) => p.triggerEvent('smartphone_setAchievements', JSON.stringify(achievementList(c)));
-  onClient('achievements_request', [], (p) => {
+  onClient('achievements_request', [], async (p) => {
     const c = characterOf(p);
-    if (c) send(p, c);
+    if (c) p.triggerEvent('smartphone_setAchievements', JSON.stringify(await achievementData(c)));
   });
   command('/erfolge', ({ p, c }) => notify(p, 'yellow', 'Erfolge', achievementSummary(c), 20));
 }
@@ -376,6 +617,9 @@ export function registerAchievements(subscribeShopFightEnd?: (fn: (fight: ShopFi
 /** Für Tests */
 export function resetAchievementsForTests(): void {
   entries.clear();
+  offlineChains.clear();
+  stateLoaders.clear();
+  seasonProvider = null;
 }
 export function achievementEntryForTests(characterId: number): Entry | undefined {
   return entries.get(characterId);

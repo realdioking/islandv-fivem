@@ -55,6 +55,14 @@ vi.mock('../src/server/core/timers', () => ({
   stop: () => undefined,
 }));
 
+
+/* Erfolge (ACH): Aufrufe mitschreiben, echtes Modul sonst unverändert */
+const ach = vi.hoisted(() => ({ calls: [] as [number | undefined, string, number][] }));
+vi.mock('../src/server/character/achievements', async (orig) => ({
+  ...(await orig<typeof import('../src/server/character/achievements')>()),
+  trackAchievement: (c: { characterId: number } | undefined, stat: string, amount = 1) => void ach.calls.push([c?.characterId, stat, amount]),
+}));
+const achOf = (stat: string) => ach.calls.filter((x) => x[1] === stat).map((x) => x[0]);
 /* ---------- Mini-Datenbank ---------- */
 const t = {
   tracks: [] as Row[],
@@ -337,6 +345,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  ach.calls.length = 0;
   emitted.length = 0;
   t.tracks = [];
   t.cps = [];
@@ -450,6 +459,8 @@ describe('Zeitfahren: serverseitige Prüfung', () => {
     expect(t.times).toHaveLength(1);
     expect(t.times[0]).toMatchObject({ track_id: id, character_id: 200, time_ms: 5433, mode: 'solo', vehicle_model: 'sultan' });
     expect(lastNote(2)).toMatch(/Ziel! 0:05\.433 .*erste Zeit.*Platz 1 der Bestenliste/);
+    expect(achOf('racesFinished')).toEqual([200]); // Erfolge (ACH): erst nach gespeicherter Zeit
+    expect(achOf('raceWeeklyBests')).toEqual([200]);
   });
   it('Abbruch bei Aussteigen und Fahrzeugwechsel; Wartezeit bis zum nächsten Start', async () => {
     const id = await makeTrack();
@@ -470,6 +481,7 @@ describe('Zeitfahren: serverseitige Prüfung', () => {
     clock += 1000;
     K.raceTick();
     expect(to(2, 'race_stop').at(-1)?.args[0]).toMatch(/Fahrzeugwechsel/);
+    expect(ach.calls).toEqual([]); // abgebrochene Läufe zählen nicht
     expect(t.times).toHaveLength(0);
   });
   it('Teleport: Lauf ungültig, Anti-Cheat-Log, keine Zeit (kein Strike)', async () => {
@@ -480,6 +492,7 @@ describe('Zeitfahren: serverseitige Prüfung', () => {
     K.raceTick();
     expect(to(2, 'race_stop').at(-1)?.args[0]).toMatch(/ungültig/);
     expect(t.logs.some((l) => l.sql.includes('log_anticheat') && String(l.params[2]).includes('Hafenrunde'))).toBe(true);
+    expect(ach.calls).toEqual([]); // ungültiger Lauf zählt nicht
     expect(t.times).toHaveLength(0);
   });
   it('Fehlstart: beim Startsignal nicht am Start', async () => {
@@ -545,6 +558,8 @@ describe('Gruppenrennen', () => {
     await flush();
     await flush();
     expect(t.times.map((r) => [r.character_id, r.mode, r.place])).toEqual(expect.arrayContaining([[300, 'group', 1], [200, 'group', 2]]));
+    expect(achOf('raceGroupWins')).toEqual([300]); // Erfolge (ACH): nur der Sieger
+    expect(achOf('racesFinished').sort()).toEqual([200, 300]);
   });
   it('Autostart nach Ablauf mit nur einem Fahrer: Lobby löst sich auf; Einstellung aus = kein Menüpunkt', async () => {
     const id = await makeTrack();
@@ -619,5 +634,25 @@ describe('Bestzeiten, App, Zeiten ungültig, Wochenpreise', () => {
     expect(await K.settleWeeklyPrizes(new Date(clock), fakeDb)).toBe(0);
     expect(t.prizes).toHaveLength(2);
     expect(paul.moneyBank).toBe(500);
+  });
+});
+
+describe('Erfolge (ACH): Rennen', () => {
+  const runOf = (c: Ch, trackId: number) => ({ c, track: K.raceState().tracks.get(trackId)!, mode: 'solo', model: 'sultan' }) as unknown as Parameters<typeof K.saveTime>[0];
+  it('Wochenbestzeit zählt nur, wenn die Wochenführung neu (zurück)erobert wird', async () => {
+    const id = await makeTrack();
+    await K.saveTime(runOf(paul, id), 5000, null, fakeDb);
+    await K.saveTime(runOf(paul, id), 4900, null, fakeDb); // bleibt vorn – kein zweiter Zähler
+    await K.saveTime(runOf(olga, id), 4800, null, fakeDb);
+    await K.saveTime(runOf(paul, id), 5100, null, fakeDb); // langsamer – nichts
+    await K.saveTime(runOf(paul, id), 4700, null, fakeDb); // zurückerobert
+    expect(achOf('raceWeeklyBests')).toEqual([200, 300, 200]);
+    expect(achOf('racesFinished')).toEqual([200, 200, 300, 200, 200]);
+  });
+  it('Speicherfehler: kein Zähler', async () => {
+    const id = await makeTrack();
+    const failing = { ...fakeDb, execute: async () => Promise.reject(new Error('DB weg')) } as unknown as Queryable;
+    await expect(K.saveTime(runOf(paul, id), 5000, null, failing)).rejects.toThrow('DB weg');
+    expect(ach.calls).toEqual([]);
   });
 });

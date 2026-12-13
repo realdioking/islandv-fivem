@@ -5,6 +5,7 @@ import { CATEGORY_KEYS, COMPETITION_CATEGORIES, formatKg, isCompetitionCategory,
 import type { AnimalKind } from '../../shared/hunting';
 import { logAdmin } from '../admin/log';
 import { announceColor } from '../admin/commands/shared';
+import { setAchievementSeasonProvider, trackAchievementById, type SeasonProgress } from '../character/achievements';
 import { characterOf, characters, type Character } from '../character/character';
 import { command, tryInt } from '../chat/registry';
 import { db, type Queryable, type SqlParam } from '../core/db';
@@ -242,6 +243,22 @@ function seasonScope(): { name: string; label: string; scope: Scope } | null {
   return { name: s.name, label: `${d(from)} – ${d(last)}`, scope: { type: 'range', from, to } };
 }
 
+/**
+ * Erfolge (ACH): gewertete Einträge (Fänge/Jagden) eines Charakters in der laufenden Kalender-Saison – für die
+ * Saison-Ziele der Profil-App (character/achievements.ts, nur Anzeige). Ohne laufende Saison null.
+ */
+export async function seasonEntries(characterId: number, q: Queryable = db()): Promise<SeasonProgress | null> {
+  const s = currentSeason();
+  const season = seasonScope();
+  if (!s || !season || season.scope.type !== 'range') return null;
+  const [r] = await q.query<{ n: unknown }>('SELECT COUNT(*) AS `n` FROM `competition_catches` WHERE `character_id` = ? AND `caught_at` >= ? AND `caught_at` < ?', [
+    characterId,
+    toDbDateTime(season.scope.from),
+    toDbDateTime(season.scope.to),
+  ]);
+  return { name: season.name, label: season.label, daysLeft: s.daysLeft, entries: Number(r?.n ?? 0) || 0 };
+}
+
 const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 /** Wertungsschluss: "So 23:59 Uhr", am letzten Tag "heute 23:59 Uhr" */
 function endText(period: Period, t: Date): string {
@@ -290,6 +307,8 @@ export interface Settlement {
   key: string;
   label: string;
   leaders: { category: CompetitionCategory; name: string; value: number }[];
+  /** Plätze 1–3 je Kategorie (nur bei genügend Teilnehmern, unabhängig von Preisen) – für die Erfolge (ACH) */
+  placed: { characterId: number; category: CompetitionCategory; place: number }[];
   paid: PaidPrize[];
 }
 
@@ -306,10 +325,11 @@ async function settle(key: string, label: string, scope: Scope, cats: readonly C
     }
     const ins = await tx.execute('INSERT IGNORE INTO `competition_settlements` (`period_key`, `label`) VALUES (?, ?)', [key, label.slice(0, 64)]);
     if (ins.affectedRows === 0) return null;
-    const out: Settlement = { key, label, leaders: [], paid: [] };
+    const out: Settlement = { key, label, leaders: [], paid: [], placed: [] };
     for (const cat of cats) {
       const rows = await ranking(cat, scope, Math.max(prizes.length, minP), tx);
       if (rows[0]) out.leaders.push({ category: cat, name: rows[0].name, value: rows[0].value });
+      if (rows.length >= Math.max(1, minP)) rows.slice(0, 3).forEach((r, i) => out.placed.push({ characterId: r.characterId, category: cat, place: i + 1 }));
       for (const [place, rawAmount] of prizePlan(prizes, rows.length, minP)) {
         const row = rows[place - 1]!;
         const amount = roundMoney(rawAmount);
@@ -351,6 +371,15 @@ async function settle(key: string, label: string, scope: Scope, cats: readonly C
     }
   }
   await markNotified(notifiedIds);
+  // Erfolge (ACH): Platzierungen nach dem Commit (Abrechnung genau einmal je Zeitraum; Empfänger auch offline)
+  for (const x of result.placed) {
+    if (tournamentId !== null) {
+      if (x.place === 1) void trackAchievementById(x.characterId, 'compTournamentWins');
+      continue;
+    }
+    void trackAchievementById(x.characterId, 'compPodiums');
+    if (x.place === 1) void trackAchievementById(x.characterId, 'compWeeklyWins');
+  }
   log.info(`${label} abgerechnet: ${result.paid.length} Preise, ${result.paid.reduce((s, p) => s + p.amount, 0)} $`);
   return result;
 }
@@ -580,6 +609,7 @@ const withPhone =
 
 export function registerCompetitions(seasonProvider: () => SeasonInfo | null = () => null): void {
   currentSeason = seasonProvider;
+  setAchievementSeasonProvider(seasonEntries); // Erfolge (ACH): Saison-Ziele in der Profil-App
   hooks.characterLoaded.add('competitions', async (p) => {
     const c = characterOf(p);
     if (c) await notifyPendingPrizes(c).catch((e) => log.error('Wettbewerbspreise melden', e));

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 
 /**
@@ -27,6 +27,20 @@ Object.assign(g, {
   source: 0,
 });
 
+
+/* Erfolge (ACH): Aufrufe mitschreiben, Abzeichen fest */
+const ach = vi.hoisted(() => ({
+  track: [] as [number, string][],
+  state: [] as [number, string, number][],
+  loaders: new Map<string, (id: number) => Promise<[string, number][]>>(),
+}));
+vi.mock('../src/server/character/achievements', async (orig) => ({
+  ...(await orig<typeof import('../src/server/character/achievements')>()),
+  trackAchievement: (c: { characterId: number }, stat: string) => void ach.track.push([c.characterId, stat]),
+  setAchievementState: (c: { characterId: number }, stat: string, value: number) => void ach.state.push([c.characterId, stat, value]),
+  addAchievementStateLoader: (name: string, fn: (id: number) => Promise<[string, number][]>) => void ach.loaders.set(name, fn),
+  achievementBadge: async (id: number) => ({ unlocked: id / 100, total: 61, recent: ['Ziellinie', 'Petri Heil'] }),
+}));
 /* ---------- Tabellen im Speicher ---------- */
 interface Profile {
   character_id: number;
@@ -36,6 +50,7 @@ interface Profile {
   bio: string;
   avatar: number;
   notify: number;
+  show_achievements: number;
   handle_changed_at: Date | null;
   banned_until: Date | null;
   ban_reason: string | null;
@@ -177,6 +192,11 @@ const fakeDb: Queryable = {
       const t = list.find((x) => x.id === params[0] && x.deleted_at === null);
       return r(t ? [{ ...t, account_id: prof(t.character_id)!.account_id }] : []);
     }
+    if (sql.startsWith('SELECT (SELECT COUNT(*) FROM `social_likes` l JOIN `social_posts` p')) {
+      const me = Number(params[0]);
+      const n = likes.filter((l) => l.character_id !== me && posts.some((p) => p.id === l.post_id && p.character_id === me && p.deleted_at === null)).length;
+      return r([{ likes: n, followers: follows.filter((f) => f.followee_id === me).length }]);
+    }
     if (sql.startsWith('SELECT (SELECT COUNT(*) FROM `social_likes`')) {
       return r([{ n: likeCount(Number(params[0])), liked: likes.some((l) => l.post_id === params[1] && l.character_id === params[2]) ? 1 : 0 }]);
     }
@@ -198,21 +218,21 @@ const fakeDb: Queryable = {
     executed.push({ sql, params });
     const ok = (n: number, insertId = 0) => ({ affectedRows: n, insertId });
     if (sql.startsWith('INSERT IGNORE INTO `social_profiles`')) {
-      const [character_id, account_id, handle, display_name, bio, avatar, notify] = params as [number, number, string, string, string, number, number];
+      const [character_id, account_id, handle, display_name, bio, avatar, notify, show_achievements] = params as [number, number, string, string, string, number, number, number];
       if (prof(character_id) || byHandle(handle)) return ok(0);
-      profiles.push({ character_id, account_id, handle, display_name, bio, avatar, notify, handle_changed_at: now(), banned_until: null, ban_reason: null });
+      profiles.push({ character_id, account_id, handle, display_name, bio, avatar, notify, show_achievements, handle_changed_at: now(), banned_until: null, ban_reason: null });
       return ok(1);
     }
     if (sql.startsWith('UPDATE IGNORE `social_profiles`')) {
-      const [handle, display_name, bio, avatar, notify, id] = params as [string, string, string, number, number, number];
+      const [handle, display_name, bio, avatar, notify, show_achievements, id] = params as [string, string, string, number, number, number, number];
       const other = byHandle(handle);
       if (other && other.character_id !== id) return ok(0);
-      Object.assign(prof(id)!, { handle, display_name, bio, avatar, notify, handle_changed_at: now() });
+      Object.assign(prof(id)!, { handle, display_name, bio, avatar, notify, show_achievements, handle_changed_at: now() });
       return ok(1);
     }
     if (sql.startsWith('UPDATE `social_profiles` SET `display_name`')) {
-      const [display_name, bio, avatar, notify, id] = params as [string, string, number, number, number];
-      Object.assign(prof(id)!, { display_name, bio, avatar, notify });
+      const [display_name, bio, avatar, notify, show_achievements, id] = params as [string, string, number, number, number, number];
+      Object.assign(prof(id)!, { display_name, bio, avatar, notify, show_achievements });
       return ok(1);
     }
     if (sql.startsWith('UPDATE `social_profiles` SET `banned_until` = NULL')) {
@@ -358,6 +378,8 @@ beforeEach(() => {
   follows = [];
   reports = [];
   S.clearSocialState();
+  ach.track.length = 0;
+  ach.state.length = 0;
   for (const c of [anna, ben, mod, noTab]) E.clearPlayerEventState(c.player);
 });
 
@@ -671,5 +693,73 @@ describe('Einstellungen', () => {
     expect(settings.settingSpec('social.postMaxLength')).toMatchObject({ default: 280, max: 500 });
     expect(settings.settingSpec('social.postCooldownSeconds')).toMatchObject({ default: 60 });
     expect(settings.settingSpec('social.notifyCooldownSeconds')).toMatchObject({ default: 60 });
+  });
+});
+
+describe('Erfolge (ACH): IslaPic', () => {
+  beforeEach(async () => {
+    await mkProfile(1, 'anna');
+    await mkProfile(2, 'ben');
+    emitted.length = 0;
+  });
+  const annaPost = () => posts.find((p) => p.character_id === 100)!;
+
+  it('Beitrag zählt nur bei Erfolg (nicht bei Abstand/Ablehnung)', async () => {
+    await postAs(1, 'Erster Beitrag');
+    await postAs(1, 'Zu schnell'); // Abstand
+    await postAs(1, '   '); // ungültig
+    await postAs(3, 'ohne Profil');
+    expect(ach.track).toEqual([[100, 'socialPosts']]);
+  });
+  it('Likes und Follower als Zustand: Entliken/erneut Liken treibt nichts hoch, eigene Likes zählen nicht', async () => {
+    await postAs(1, 'Hallo');
+    const id = annaPost().id;
+    await call('laptop_social_like', 1, id, true); // eigenes Like
+    expect(ach.state).toEqual([]);
+    await call('laptop_social_like', 2, id, true);
+    expect(ach.state).toEqual([
+      [100, 'socialLikes', 1],
+      [100, 'socialFollowers', 0],
+    ]);
+    await call('laptop_social_like', 2, id, false);
+    await call('laptop_social_like', 2, id, true);
+    expect(ach.state.filter((x) => x[1] === 'socialLikes').map((x) => x[2])).toEqual([1, 1]);
+    await call('laptop_social_follow', 2, 'anna', true);
+    expect(ach.state.at(-1)).toEqual([100, 'socialFollowers', 1]);
+    await call('laptop_social_follow', 2, 'anna', true); // schon gefolgt → keine neue Abfrage
+    expect(ach.state).toHaveLength(6);
+  });
+  it('Zustands-Lader beim Einloggen (auch für Offline-Zeit)', async () => {
+    await postAs(1, 'Hallo');
+    likes.push({ post_id: annaPost().id, character_id: 300, created_at: new Date() });
+    follows.push({ follower_id: 200, followee_id: 100, created_at: new Date() });
+    expect(await ach.loaders.get('islapic')!(100)).toEqual([
+      ['socialLikes', 1],
+      ['socialFollowers', 1],
+    ]);
+  });
+  it('Profil-Abzeichen: Standard sichtbar, abschaltbar („Erfolge öffentlich zeigen“), für sich selbst immer', async () => {
+    expect(profiles.find((p) => p.character_id === 100)!.show_achievements).toBe(1);
+    await call('laptop_social_profile', 2, 'anna');
+    expect((data(2, 'profile') as { profile: Record<string, unknown> }).profile).toMatchObject({
+      achievements: { unlocked: 1, total: 61, recent: ['Ziellinie', 'Petri Heil'] },
+      achievementsHidden: false,
+    });
+    await call('laptop_social_saveProfile', 1, 'anna', 'Anna', 'Bio', 1, true, false);
+    expect(profiles.find((p) => p.character_id === 100)!.show_achievements).toBe(0);
+    await call('laptop_social_open', 1);
+    expect((data(1, 'me') as { profile: { showAchievements: boolean } }).profile.showAchievements).toBe(false);
+    await call('laptop_social_profile', 2, 'anna');
+    expect((data(2, 'profile') as { profile: Record<string, unknown> }).profile.achievements).toBeNull();
+    await call('laptop_social_profile', 1, 'anna');
+    expect((data(1, 'profile') as { profile: Record<string, unknown> }).profile).toMatchObject({ achievements: { unlocked: 1 }, achievementsHidden: true });
+    // alter Client ohne 7. Argument → wieder sichtbar (Standard an)
+    await call('laptop_social_saveProfile', 1, 'anna', 'Anna', 'Bio', 1, true);
+    expect(profiles.find((p) => p.character_id === 100)!.show_achievements).toBe(1);
+  });
+  it('gesperrtes Profil zeigt kein Abzeichen', async () => {
+    profiles.find((p) => p.character_id === 100)!.banned_until = new Date(Date.now() + 86_400_000);
+    await call('laptop_social_profile', 2, 'anna');
+    expect((data(2, 'profile') as { profile: Record<string, unknown> }).profile.achievements).toBeNull();
   });
 });

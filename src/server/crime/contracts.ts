@@ -1,3 +1,4 @@
+import { trackAchievementById } from '../character/achievements';
 import { characterOf, characters, type Character } from '../character/character';
 import { command, joinFrom, tryInt } from '../chat/registry';
 import { logAdmin } from '../admin/log';
@@ -548,6 +549,7 @@ export async function settleContract(id: number, o: SettleOptions): Promise<Sett
   for (const x of r.paid) {
     const t = onlineById(x.characterId);
     if (t) notify(t.player, 'green', HEADER, `Auftrag #${id} „${k.title}“: ${money(x.amount)} Belohnung wurden deinem Konto gutgeschrieben.`, 12);
+    void trackAchievementById(x.characterId, 'contractsDone'); // Erfolge (ACH): nur nach erfolgreicher Auszahlung
   }
   if (r.refunded && o.mode === 'refund' && o.closedBy !== null) {
     for (const t of (await takersOf(id)).filter((x) => x.status === 'active')) {

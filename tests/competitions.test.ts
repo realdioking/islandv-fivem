@@ -38,6 +38,14 @@ vi.mock('../src/server/core/timers', () => ({ every: () => undefined, after: () 
 const season = vi.hoisted(() => ({ value: null as null | { id: number; name: string; start: string; end: string; daysLeft: number } }));
 // (Saison wird registerCompetitions übergeben – kein Import von events/calendar)
 
+/* Erfolge (ACH): Aufrufe mitschreiben, echtes Modul sonst unverändert */
+const ach = vi.hoisted(() => ({ calls: [] as [number, string][] }));
+vi.mock('../src/server/character/achievements', async (orig) => ({
+  ...(await orig<typeof import('../src/server/character/achievements')>()),
+  trackAchievementById: async (id: number, stat: string) => void ach.calls.push([id, stat]),
+}));
+const achOf = (stat: string) => ach.calls.filter((x) => x[1] === stat).map((x) => x[0]);
+
 /* ---------- Mini-Datenbank ---------- */
 interface CatchRow {
   id: number;
@@ -280,6 +288,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  ach.calls.length = 0;
   emitted.length = 0;
   failCatchInsert = false;
   t.catches = [];
@@ -513,10 +522,15 @@ describe('Wochenwertung und Auszahlung', () => {
     expect(notes(1).some((x) => x.includes('Platz 1 in „Größter Fisch“'))).toBe(true);
     expect(announcements().at(-1)).toContain('Größter Fisch: Anna Muster');
     expect(announcements().at(-1)).toContain('Beste Jagd: Otto Muster (20 Punkte)');
+    // Erfolge (ACH): Plätze 1–3 je Kategorie, auch für den Offline-Gewinner (trackAchievementById)
+    expect(achOf('compWeeklyWins').sort()).toEqual([100, 200, 300]);
+    expect(achOf('compPodiums').sort()).toEqual([100, 100, 200, 200, 200, 300, 300, 300]);
+    expect(achOf('compTournamentWins')).toEqual([]);
     // keine Doppelauszahlung (auch nach „Neustart“)
     C.resetCompetitions();
     expect(await C.checkWeekly(new Date(2026, 11, 14, 0, 10))).toEqual([]);
     expect(t.bank.get(100)).toBe(8500);
+    expect(ach.calls).toHaveLength(11); // keine zweite Zählung
     // Otto loggt sich ein → Meldung, danach vermerkt
     chars.characters.set(o.accountId, o);
     emitted.length = 0;
@@ -539,6 +553,9 @@ describe('Wochenwertung und Auszahlung', () => {
       ['fishCount', 1, 100],
     ]);
     expect(s!.leaders.find((l) => l.category === 'huntPoints')?.name).toBe('Anna Muster'); // Sieger wird trotzdem genannt
+    // Erfolge (ACH): Jagd mit nur 1 Teilnehmer (< 3) zählt nicht; Preis 0 ändert an der Platzierung nichts
+    expect(achOf('compWeeklyWins')).toEqual([100, 100]);
+    expect(achOf('compPodiums')).toHaveLength(6);
   });
   it('Fehler in der Abrechnung: nichts gebucht, neuer Versuch im nächsten Takt', async () => {
     await fish(a, 139, 0.5);
@@ -555,6 +572,7 @@ describe('Wochenwertung und Auszahlung', () => {
     }
     expect(t.bank.get(100)).toBe(1000);
     expect(t.settlements.size).toBe(0);
+    expect(ach.calls).toEqual([]); // Erfolge (ACH): erst nach dem Commit
     expect(a.moneyBank).toBe(1000);
     const [s] = await C.checkWeekly(new Date(2026, 11, 14, 0, 6));
     expect(s!.paid.length).toBeGreaterThan(0);
@@ -595,6 +613,7 @@ describe('Turnier', () => {
     ]);
     expect(b.moneyBank).toBe(4000);
     expect(announcements().at(-1)).toContain('Sieger: Ben Muster (10,80 kg)');
+    expect(ach.calls).toEqual([[200, 'compTournamentWins']]); // Erfolge (ACH): nur der Turniersieger
   });
   it('vorzeitig werten (/turnier ende) und abbrechen ohne Preise', async () => {
     await C.startTournament(a.player, a, 'fishCount', 60, '');
@@ -609,6 +628,7 @@ describe('Turnier', () => {
     expect(await C.cancelTournament(b.player, b)).toEqual({ error: 'Dazu fehlt dir das Recht.' });
     expect(await C.cancelTournament(a.player, a)).toEqual({ ok: 'Turnier #2 abgebrochen.' });
     expect(t.tours[1]!.status).toBe('cancelled');
+    expect(ach.calls).toEqual([[200, 'compTournamentWins']]); // Erfolge (ACH): abgebrochenes Turnier zählt nicht
     expect(t.prizes.filter((p) => p.period_key === 't:2')).toHaveLength(0);
     await C.competitionTick(new Date(clock.getTime() + 2 * 3_600_000));
     expect(t.prizes.filter((p) => p.period_key === 't:2')).toHaveLength(0);
@@ -623,5 +643,26 @@ describe('Turnier', () => {
     await C.competitionTick(new Date(clock.getTime() + 40 * 60_000));
     expect(t.tours[0]!.status).toBe('finished');
     expect(t.prizes).toHaveLength(2);
+  });
+});
+
+describe('Erfolge (ACH): Saison-Ziele', () => {
+  it('zählt gewertete Einträge des Charakters in der laufenden Saison; ohne Saison null', async () => {
+    const q = {
+      query: async (sql: string, p: readonly SqlParam[]) => {
+        expect(sql).toContain('FROM `competition_catches` WHERE `character_id` = ? AND `caught_at` >= ? AND `caught_at` < ?');
+        return [{ n: t.catches.filter((c) => c.character_id === p[0] && c.caught_at >= String(p[1]) && c.caught_at < String(p[2])).length }];
+      },
+    } as unknown as Queryable;
+    expect(await C.seasonEntries(100, q)).toBeNull();
+    clock = new Date(2026, 10, 20, 12, 0);
+    await fish(a, 133, 0); // vor der Saison
+    clock = new Date(2026, 11, 5, 12, 0);
+    await fish(a, 133, 0);
+    await hunt(a, 'deer', 0);
+    await fish(b, 133, 0);
+    season.value = { id: 1, name: 'Winter', start: '2026-12-01', end: '2026-12-31', daysLeft: 20 };
+    expect(await C.seasonEntries(100, q)).toEqual({ name: 'Winter', label: '01.12.2026 – 31.12.2026', daysLeft: 20, entries: 2 });
+    expect((await C.seasonEntries(300, q))!.entries).toBe(0);
   });
 });

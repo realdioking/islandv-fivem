@@ -17,6 +17,23 @@
                 <div class="ach_bar"><div class="ach_bar_fill" :style="{ width: percent(achievements.unlocked, achievements.total) + '%' }"></div></div>
             </div>
             <div v-if="!achievements" class="ach_hint">Lade …</div>
+            <!-- ACH-Erweiterung: Saison-Ziele (live, nur Anzeige, nicht in der Gesamtzahl) -->
+            <div v-if="achievements && achievements.season">
+                <div class="ach_category">Saison „{{ achievements.season.name }}“</div>
+                <div class="ach_season_meta">{{ achievements.season.label }} · noch {{ achievements.season.daysLeft }} {{ achievements.season.daysLeft === 1 ? 'Tag' : 'Tage' }}</div>
+                <div v-for="g in achievements.season.goals" :key="g.id" class="ach_item" :class="{ ach_locked: !g.unlocked }">
+                    <div class="ach_icon ach_icon_season"><i :class="g.unlocked ? g.icon : 'fas fa-lock'"></i></div>
+                    <div class="ach_body">
+                        <div class="ach_title">{{ g.title }}</div>
+                        <div class="ach_desc">{{ g.description }}</div>
+                        <div class="ach_bar"><div class="ach_bar_fill ach_bar_season" :style="{ width: percent(g.progress, g.target) + '%' }"></div></div>
+                        <div class="ach_meta">
+                            <span>{{ number(g.progress) }} / {{ number(g.target) }}</span>
+                            <span>{{ g.unlocked ? 'Erreicht' : 'Diese Saison' }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div v-for="group in groups" :key="group.name">
                 <div class="ach_category">{{ group.name }}</div>
                 <div v-for="a in group.list" :key="a.id" class="ach_item" :class="{ ach_locked: !a.unlocked }">
@@ -26,7 +43,7 @@
                         <div class="ach_desc">{{ a.description }}</div>
                         <div class="ach_bar"><div class="ach_bar_fill" :style="{ width: percent(a.progress, a.target) + '%' }"></div></div>
                         <div class="ach_meta">
-                            <span>{{ number(a.progress) }} / {{ number(a.target) }}</span>
+                            <span>{{ number(a.progress) }} / {{ number(a.target) }}{{ a.unit ? " " + a.unit : "" }}</span>
                             <span v-if="a.unlocked">Freigeschaltet am {{ a.unlockedAt }}</span>
                             <span v-else>Gesperrt</span>
                         </div>
@@ -244,5 +261,8 @@
 .ach_bar_fill { height: 100%; background: #2f8f52; }
 .ach_summary .ach_bar_fill { background: #fff; }
 .ach_meta { display: flex; justify-content: space-between; font-size: 0.85vh; color: rgba(255, 255, 255, 0.55); margin-top: 0.3vh; font-variant-numeric: tabular-nums; }
+.ach_season_meta { font-size: 0.85vh; color: rgba(255, 255, 255, 0.55); margin-bottom: 0.2vh; }
+.ach_icon_season { background: #2b6cb0; }
+.ach_bar_season { background: #2b6cb0; }
 .ach_hint { margin-top: 0.8vh; font-size: 0.9vh; color: rgba(255, 255, 255, 0.6); text-align: center; }
 </style>

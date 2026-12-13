@@ -1,3 +1,4 @@
+import { trackAchievement } from '../character/achievements';
 import { characterOf, characters, type Character } from '../character/character';
 import { lastBackupTime } from '../core/backup';
 import { db, type Queryable, type Row } from '../core/db';
@@ -168,6 +169,8 @@ export interface DutySession {
   afk: number;
   /** zuletzt gespeicherte gezählte Sekunden (für die Live-Anzeige) */
   persistedActive: number;
+  /** für Erfolge (ACH) bereits gezählte volle Dienstminuten dieses Abschnitts */
+  trackedMinutes: number;
 }
 
 const open = new Map<number, DutySession>();
@@ -254,6 +257,7 @@ async function start(c: Pick<Character, 'characterId' | 'fractionId' | 'fracRank
     active: 0,
     afk: 0,
     persistedActive: 0,
+    trackedMinutes: 0,
   };
   open.set(c.characterId, s);
   return s;
@@ -330,6 +334,12 @@ export async function dutyTimeTick(now = Date.now()): Promise<void> {
         if (s) {
           account(s, now);
           await persist(s, now);
+          // Erfolge (ACH): neu gezählte volle Minuten aktiven Dienstes (erst nach erfolgreichem Speichern, AFK zählt nicht)
+          const minutes = Math.floor(s.active / 60) - s.trackedMinutes; // s.active in Sekunden
+          if (minutes > 0) {
+            s.trackedMinutes += minutes;
+            trackAchievement(c, 'dutyMinutes', minutes);
+          }
         }
       }),
     );

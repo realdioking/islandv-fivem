@@ -1,4 +1,5 @@
 import { playAnimation } from '../character/animation';
+import { trackAchievement } from '../character/achievements';
 import { characters, type Character } from '../character/character';
 import { trackEntity, untrackEntity } from '../core/entity-registry';
 import { hooks } from '../core/hooks';
@@ -335,6 +336,7 @@ function startGutting(c: Character, a: Animal, random: () => number): void {
     }
     notify(p, 'green', 'Jagd', `Tier ausgenommen (${a.def.name}): ${got.join(", ")}.`);
     log.info(`${c.characterId} hat ${a.def.name} ausgenommen${hasHuntingLicense(c) ? '' : ' (ohne Jagdschein)'}`);
+    if (hasHuntingLicense(c)) trackAchievement(c, 'huntKills'); // Erfolge (ACH): nur mit Jagdschein – Wilderei wird nicht belohnt
     recordHuntKill(c, a.def.kind, a.def.name); // Wettbewerbe: Jagdpunkte nur für die Wertung (13.12.2026, economy/competitions.ts)
     if (!hasHuntingLicense(c)) reportPoaching(c, at, a.def.name, random);
   }, ms);

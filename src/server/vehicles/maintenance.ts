@@ -1,4 +1,5 @@
 import { businessBankTransaction } from '../business/bank';
+import { trackAchievementById } from '../character/achievements';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
 import { expectCallback, onClient } from '../core/events';
@@ -425,6 +426,8 @@ export function startMechanicOrder(p: IvPlayer, c: Character, kind: MaintenanceK
         } else log.warn(`Wartung Fahrzeug ${v.id}: Mechaniker ${c.characterId} offline – Anteil ${split.mechanic} $ nicht ausgezahlt`);
         if (bizId && split.business > 0) await businessBankTransaction(bizId, `Wartung: ${KIND_LABEL[kind]}`, split.business, c.characterId).catch((e) => log.error(`Firmenanteil Wartung ${v.id}`, e));
         notify(pc.player, 'green', HEADER, `${KIND_LABEL[kind]} erledigt – ${nextText(v, kind)}.`);
+        // Erfolge (ACH): bezahlte Wartung an einem fremden Fahrzeug (Mechaniker darf inzwischen offline sein)
+        if (pc.characterId !== c.characterId) void trackAchievementById(c.characterId, 'maintenanceJobs');
       },
       (_pc, reason) => {
         const mech = characters.get(mechanicAccount);

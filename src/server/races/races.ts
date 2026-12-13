@@ -2,6 +2,7 @@ import { roundMoney } from '../../shared/math';
 import { arg, cleanText } from '../../shared/validation';
 import { logAdmin } from '../admin/log';
 import { anticheatLog } from '../anticheat/report';
+import { trackAchievement } from '../character/achievements';
 import { characterOf, characters, type Character } from '../character/character';
 import { rpLabel, rpName } from '../character/lookup';
 import { command, joinFrom, tryInt, tryNum } from '../chat/registry';
@@ -383,6 +384,8 @@ export async function saveTime(run: Run, ms: number, place: number | null, q: Qu
   const c = run.c;
   const before = await personalBest(run.track.id, c.characterId, q);
   const week = weekKey(new Date(now()));
+  // Erfolge (ACH): Wochenführung vor dem Speichern – zählt nur, wenn die Führung neu (zurück)erobert wird
+  const weekLeaderBefore = (await topLists(run.track.id, q)).week[0]?.characterId ?? null;
   await q.execute('INSERT INTO `race_times` (`track_id`, `character_id`, `time_ms`, `mode`, `place`, `vehicle_model`, `week_key`) VALUES (?, ?, ?, ?, ?, ?, ?)', [
     run.track.id,
     c.characterId,
@@ -403,6 +406,8 @@ export async function saveTime(run: Run, ms: number, place: number | null, q: Qu
   const wk = lists.week.findIndex((e) => e.characterId === c.characterId && e.ms === Math.round(ms));
   if (wk >= 0) parts.push(`Platz ${wk + 1} dieser Woche.`);
   if (active(c)) notify(c.player, 'green', HEADER, parts.join(' '), 20);
+  trackAchievement(c, 'racesFinished'); // Erfolge (ACH): nur gespeicherte, gültige Zielzeiten
+  if (wk === 0 && weekLeaderBefore !== c.characterId) trackAchievement(c, 'raceWeeklyBests');
 }
 
 /* ---------- Bestzeiten ---------- */
@@ -583,6 +588,8 @@ function lobbyRunEnded(lobby: Lobby, c: Character, ms: number | null): void {
     const m = charById(r.characterId);
     if (m && active(m)) notify(m.player, 'yellow', HEADER, `Ergebnis „${lobby.track.name}“: ${text}`, 25);
   }
+  // Erfolge (ACH): Sieg nur mit gültiger Zielzeit gegen mindestens einen weiteren Starter
+  if (ranked[0] && lobby.results.length >= 2) trackAchievement(charById(ranked[0].characterId), 'raceGroupWins');
   dissolve(lobby, null);
 }
 

@@ -3,6 +3,12 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 13.12.2026 – Neue Systeme Welle 3: Erfolge
+
+- **Erfolge erweitert:** 33 neue Erfolge für Rennen, Angel- und Jagd-Wettbewerbe, die Jagd, Mechaniker-Wartungen, Dienststunden, IslaPic und das Auftragsbrett, mit den neuen Kategorien Sport, Gemeinschaft und Untergrund. Weiterhin ohne Geld- oder Item-Belohnung.
+- **Saison:** Die Profil-App zeigt während einer Saison eigene Saison-Ziele.
+- **IslaPic:** Im Profil siehst du, wie viele Erfolge jemand hat und welche zuletzt dazukamen – abschaltbar unter „Erfolge öffentlich zeigen“.
+
 ## 13.12.2026 – Neue Systeme Welle 2
 
 - **Auftragsbrett (neue Tablet-App):** Aufträge anonym unter einem Decknamen einstellen und annehmen (Gangs/Mafia, Zivilisten per Einstellung). Die Belohnung wird beim Einstellen sicher hinterlegt und erst ausgezahlt, wenn der Auftraggeber die Erledigung bestätigt (5 % Gebühr). Zurückziehen ohne Auftragnehmer erstattet voll; bei Streit entscheidet das Team; unpassende Aufträge lassen sich melden.

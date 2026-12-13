@@ -119,9 +119,9 @@ beforeEach(() => {
 });
 
 describe('Definitionen', () => {
-  it('20–30 Erfolge, eindeutige IDs (≤ 48 Zeichen, passt zu V053), Zielwert ≥ 1, Symbol und Texte vorhanden', () => {
-    expect(A.ACHIEVEMENTS.length).toBeGreaterThanOrEqual(20);
-    expect(A.ACHIEVEMENTS.length).toBeLessThanOrEqual(30);
+  it('50–80 Erfolge (inkl. ACH-Erweiterung), eindeutige IDs (≤ 48 Zeichen, passt zu V053), Zielwert ≥ 1, Symbol und Texte vorhanden', () => {
+    expect(A.ACHIEVEMENTS.length).toBeGreaterThanOrEqual(50);
+    expect(A.ACHIEVEMENTS.length).toBeLessThanOrEqual(80);
     const ids = A.ACHIEVEMENTS.map((a) => a.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const a of A.ACHIEVEMENTS) {
@@ -292,12 +292,13 @@ describe('Anmeldung, Handy und /erfolge', () => {
     await hookFns.characterLoaded[0]!(c.player);
     expect(notes.map((n) => n.text.split(' – ')[0])).toEqual(['Angekommen']); // level_5 beim Laden geprüft
 
-    onClientHandlers.get('achievements_request')!(c.player);
+    await onClientHandlers.get('achievements_request')!(c.player);
     const sent = events.find((e) => e.name === 'smartphone_setAchievements')!;
     const data = JSON.parse(String(sent.args[0]));
     expect(data.total).toBe(A.ACHIEVEMENTS.length);
     expect(data.unlocked).toBe(2);
     expect(data.list[0]).toMatchObject({ id: 'tutorial_done', unlocked: true, unlockedAt: '13.12.2026' });
+    expect(data.season).toBeNull(); // ohne Saison-Anbieter
 
     await commands.get('/erfolge')!({ p: c.player, c });
     expect(notes.at(-1)!.text).toMatch(/^2 von \d+ Erfolgen freigeschaltet\. Zuletzt: /);
@@ -322,7 +323,144 @@ describe('Ereignisquellen (je eine additive Zeile)', () => {
     ['character/tutorial.ts', "trackAchievement(c, 'tutorial')"],
     ['events/paintball.ts', "trackAchievement(killer, 'paintballKills')"],
     ['main.ts', 'registerAchievements(onShopFightEnd)'],
+    // ACH-Erweiterung (13.12.2026)
+    ['races/races.ts', "trackAchievement(c, 'racesFinished')"],
+    ['races/races.ts', "trackAchievement(c, 'raceWeeklyBests')"],
+    ['races/races.ts', "trackAchievement(charById(ranked[0].characterId), 'raceGroupWins')"],
+    ['economy/hunting.ts', "if (hasHuntingLicense(c)) trackAchievement(c, 'huntKills')"],
+    ['economy/competitions.ts', "trackAchievementById(x.characterId, 'compTournamentWins')"],
+    ['economy/competitions.ts', "trackAchievementById(x.characterId, 'compWeeklyWins')"],
+    ['economy/competitions.ts', 'setAchievementSeasonProvider(seasonEntries)'],
+    ['vehicles/maintenance.ts', "trackAchievementById(c.characterId, 'maintenanceJobs')"],
+    ['fraction/duty-time.ts', "trackAchievement(c, 'dutyMinutes', minutes)"],
+    ['laptop/social.ts', "trackAchievement(c, 'socialPosts')"],
+    ['laptop/social.ts', "addAchievementStateLoader('islapic', socialAchievementStats)"],
+    ['crime/contracts.ts', "trackAchievementById(x.characterId, 'contractsDone')"],
   ])('%s enthält %s', (file, call) => {
     expect(src(file)).toContain(call);
+  });
+});
+
+describe('ACH-Erweiterung: Kategorien, Einheiten, Zustände', () => {
+  it('neue Kategorien Sport/Gemeinschaft/Untergrund; keine Erfolge für Einbruch, Schmuggel, Geldwäsche', () => {
+    const cats = new Set(A.ACHIEVEMENTS.map((a) => a.category));
+    for (const c of ['Sport', 'Gemeinschaft', 'Untergrund']) expect(cats.has(c as never)).toBe(true);
+    const stats = new Set<string>(A.ACHIEVEMENTS.map((a) => a.stat));
+    for (const s of ['racesFinished', 'raceGroupWins', 'raceWeeklyBests', 'compPodiums', 'compWeeklyWins', 'compTournamentWins', 'huntKills', 'maintenanceJobs', 'dutyMinutes', 'socialPosts', 'socialLikes', 'socialFollowers', 'contractsDone']) {
+      expect(stats.has(s)).toBe(true);
+    }
+    expect(A.ACHIEVEMENTS.some((a) => /einbruch|schmuggel|wäsche|burglary|smuggl|launder/i.test(`${a.id} ${a.title} ${a.description}`))).toBe(false);
+    // jede Kategorie mehrstufig: jeder neue Zähler hat mindestens zwei Stufen
+    for (const s of ['racesFinished', 'raceGroupWins', 'raceWeeklyBests', 'compPodiums', 'compWeeklyWins', 'compTournamentWins', 'huntKills', 'maintenanceJobs', 'dutyMinutes', 'socialPosts', 'socialLikes', 'socialFollowers', 'contractsDone']) {
+      expect(A.ACHIEVEMENTS.filter((a) => a.stat === s).length).toBeGreaterThanOrEqual(2);
+    }
+  });
+  it('Dienstzeit zählt intern in Minuten, Anzeige in Stunden (Einheit „Std.“)', async () => {
+    const c = makeChar(20);
+    await A.loadAchievements(20, fakeDb);
+    A.trackAchievement(asChar(c), 'dutyMinutes', 599);
+    let v = A.achievementList(asChar(c)).list.find((x) => x.id === 'duty_10h')!;
+    expect(v).toMatchObject({ progress: 9, target: 10, unit: 'Std.', unlocked: false });
+    A.trackAchievement(asChar(c), 'dutyMinutes', 1);
+    v = A.achievementList(asChar(c)).list.find((x) => x.id === 'duty_10h')!;
+    expect(v).toMatchObject({ progress: 10, target: 10, unlocked: true });
+    expect(notes.at(-1)!.text).toContain('Im Dienst');
+    expect(A.achievementList(asChar(c)).list.find((x) => x.id === 'race_1')!.unit).toBe('');
+  });
+  it('setAchievementState: nur nach oben, Meldung bei Freischaltung, ohne geladenen Stand ohne Wirkung', async () => {
+    const c = makeChar(21);
+    A.setAchievementState(asChar(c), 'socialFollowers', 50);
+    expect(notes).toHaveLength(0);
+    await A.loadAchievements(21, fakeDb);
+    A.setAchievementState(asChar(c), 'socialFollowers', 12);
+    expect(notes.map((n) => n.text.split(' – ')[0])).toEqual(['Bekanntes Profil']);
+    A.setAchievementState(asChar(c), 'socialFollowers', 3); // Entfolgen nimmt nichts weg
+    expect(A.achievementList(asChar(c)).list.find((x) => x.id === 'social_followers_50')!.progress).toBe(12);
+  });
+});
+
+describe('ACH-Erweiterung: trackAchievementById (Empfänger evtl. offline)', () => {
+  it('online mit geladenem Stand: im Speicher mit Meldung, kein DB-Zugriff', async () => {
+    const c = makeChar(22);
+    onlineChars.set(c.accountId, c);
+    await A.loadAchievements(22, fakeDb);
+    statements.length = 0;
+    await A.trackAchievementById(22, 'contractsDone', 1, fakeDb);
+    expect(notes.map((n) => n.text.split(' – ')[0])).toEqual(['Auftrag erledigt']);
+    expect(statements).toHaveLength(0);
+  });
+  it('offline: lesen, erhöhen, sofort schreiben – nacheinander, ohne Rückschritt; ungültige Aufrufe ignoriert', async () => {
+    table.set('23:comp_win_1', { progress: 0, unlocked_at: null });
+    await Promise.all([A.trackAchievementById(23, 'compWeeklyWins', 1, fakeDb), A.trackAchievementById(23, 'compWeeklyWins', 1, fakeDb)]);
+    expect(table.get('23:comp_win_1')!.unlocked_at).not.toBeNull();
+    expect(table.get('23:comp_win_10')!.progress).toBe(2);
+    expect(A.achievementEntryForTests(23)).toBeUndefined(); // nicht als geladen eingetragen
+    expect(notes).toHaveLength(0); // offline: keine Meldung
+    await A.trackAchievementById(0, 'compWeeklyWins', 1, fakeDb);
+    await A.trackAchievementById(23, 'compWeeklyWins', 0, fakeDb);
+    expect(table.get('23:comp_win_10')!.progress).toBe(2);
+  });
+  it('DB-Fehler offline: wird geloggt, wirft nicht', async () => {
+    failWrites = true;
+    await expect(A.trackAchievementById(24, 'compPodiums', 1, fakeDb)).resolves.toBeUndefined();
+    expect(table.has('24:comp_podium_1')).toBe(false);
+  });
+});
+
+describe('ACH-Erweiterung: Zustands-Lader beim Laden, Saison, Abzeichen', () => {
+  it('Lader anderer Systeme (IslaPic) laufen beim Laden; ein Fehler stört das Laden nicht', async () => {
+    A.registerAchievements();
+    A.addAchievementStateLoader('kaputt', async () => {
+      throw new Error('DB weg');
+    });
+    A.addAchievementStateLoader('islapic', async () => [
+      ['socialLikes', 120],
+      ['socialFollowers', 4],
+    ]);
+    const c = makeChar(30);
+    onlineChars.set(c.accountId, c);
+    await hookFns.characterLoaded.at(-1)!(c.player);
+    const list = A.achievementList(asChar(c)).list;
+    expect(list.find((x) => x.id === 'social_likes_100')!.unlocked).toBe(true);
+    expect(list.find((x) => x.id === 'social_followers_10')).toMatchObject({ progress: 4, unlocked: false });
+    expect(notes.some((n) => n.text.includes('Beliebt'))).toBe(true);
+  });
+  it('Saison-Ziele: live vom Anbieter, nur Anzeige; Fehler blendet nur die Saison aus', async () => {
+    const c = makeChar(31);
+    await A.loadAchievements(31, fakeDb);
+    expect((await A.achievementData(asChar(c))).season).toBeNull();
+    A.setAchievementSeasonProvider(async (id) => ({ name: 'Winter 2026', label: '01.12.2026 – 31.12.2026', daysLeft: 19, entries: id === 31 ? 57 : 0 }));
+    const d = await A.achievementData(asChar(c));
+    expect(d.season).toMatchObject({ name: 'Winter 2026', daysLeft: 19 });
+    expect(d.season!.goals.map((g) => [g.id, g.progress, g.unlocked])).toEqual([
+      ['season_10', 10, true],
+      ['season_50', 50, true],
+      ['season_150', 57, false],
+    ]);
+    expect(d.total).toBe(A.ACHIEVEMENTS.length); // Saison zählt nicht in die Gesamtzahl
+    A.setAchievementSeasonProvider(async () => {
+      throw new Error('DB weg');
+    });
+    const e = await A.achievementData(asChar(c));
+    expect(e.season).toBeNull();
+    expect(e.list.length).toBe(A.ACHIEVEMENTS.length);
+  });
+  it('Abzeichen: geladener Stand (auch ungespeichert) oder DB; bis zu 3 neueste Titel', async () => {
+    table.set('40:tutorial_done', { progress: 1, unlocked_at: '2026-12-01 10:00:00' });
+    table.set('40:fish_1', { progress: 1, unlocked_at: '2026-12-10 10:00:00' });
+    table.set('40:race_1', { progress: 1, unlocked_at: '2026-12-12 10:00:00' });
+    table.set('40:level_5', { progress: 5, unlocked_at: '2026-12-11 10:00:00' });
+    table.set('40:harvest_100', { progress: 20, unlocked_at: null });
+    table.set('40:entfernt', { progress: 1, unlocked_at: '2026-12-13 10:00:00' });
+    expect(await A.achievementBadge(40, fakeDb)).toEqual({ unlocked: 4, total: A.ACHIEVEMENTS.length, recent: ['Ziellinie', 'Angekommen', 'Petri Heil'] });
+    const c = makeChar(40);
+    await A.loadAchievements(40, fakeDb);
+    A.trackAchievement(asChar(c), 'raceGroupWins');
+    statements.length = 0;
+    const b = await A.achievementBadge(40, fakeDb);
+    expect(b.unlocked).toBe(5);
+    expect(b.recent[0]).toBe('Erster im Ziel');
+    expect(statements).toHaveLength(0);
+    expect(await A.achievementBadge(41, fakeDb)).toEqual({ unlocked: 0, total: A.ACHIEVEMENTS.length, recent: [] });
   });
 });

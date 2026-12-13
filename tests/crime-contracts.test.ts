@@ -1,5 +1,12 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
+
+/* Erfolge (ACH): Aufrufe mitschreiben */
+const ach = vi.hoisted(() => ({ calls: [] as [number, string][] }));
+vi.mock('../src/server/character/achievements', async (orig) => ({
+  ...(await orig<typeof import('../src/server/character/achievements')>()),
+  trackAchievementById: async (id: number, stat: string) => void ach.calls.push([id, stat]),
+}));
 
 /**
  * CRIME1 Auftragsbrett (13.12.2026, src/server/crime/contracts*.ts): Treuhand beim Einstellen, Annehmen, Bestätigen mit
@@ -219,6 +226,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  ach.calls.length = 0;
   emitted.length = 0;
   aliases = [];
   contracts = [];
@@ -343,6 +351,7 @@ describe('Annehmen, Bestätigen, Zurückziehen', () => {
     await call('laptop_contracts_confirm', 1, 1);
     expect(civ.moneyBank).toBe(5950);
     expect(texts(1).at(-1)).toContain('bereits abgeschlossen');
+    expect(ach.calls).toEqual([[200, 'contractsDone']]); // Erfolge (ACH): nur der Auftragnehmer, genau einmal
   });
   it('eigenen Auftrag nicht annehmen; mehrere Auftragnehmer teilen sich die Belohnung', async () => {
     await create(1, 1000, 'bank', 2);
@@ -353,6 +362,7 @@ describe('Annehmen, Bestätigen, Zurückziehen', () => {
     await call('laptop_contracts_confirm', 1, 1);
     expect(civ.moneyBank).toBe(5475);
     expect(civ2.moneyBank).toBe(5475);
+    expect(ach.calls).toEqual([[200, 'contractsDone'], [300, 'contractsDone']]);
   });
   it('Zurückziehen nur ohne Auftragnehmer → volle Erstattung; zurückgegebener Auftrag wieder frei', async () => {
     await create(1, 1000);
@@ -365,6 +375,7 @@ describe('Annehmen, Bestätigen, Zurückziehen', () => {
     await call('laptop_contracts_cancel', 1, 1);
     expect(gang.moneyBank).toBe(5000);
     expect(contracts[0]).toMatchObject({ status: 'cancelled', escrow: 0 });
+    expect(ach.calls).toEqual([]); // Erfolge (ACH): Zurückziehen/Erstattung zählt nicht
   });
   it('Auszahlung an einen Offline-Auftragnehmer nur in der Datenbank', async () => {
     await create(1, 1000);
@@ -373,6 +384,7 @@ describe('Annehmen, Bestätigen, Zurückziehen', () => {
     await call('laptop_contracts_confirm', 1, 1);
     expect(bank.get(200)).toBe(950);
     expect(civ.moneyBank).toBe(5000);
+    expect(ach.calls).toEqual([[200, 'contractsDone']]); // Erfolge (ACH): auch offline (trackAchievementById)
   });
 });
 
@@ -407,6 +419,7 @@ describe('Ablauf, Streitfall, Team', () => {
     expect(gang.moneyBank).toBe(5000);
     expect(contracts[0]).toMatchObject({ status: 'refunded', escrow: 0, closed_by: 50, close_reason: 'Auftrag nicht erfüllbar' });
     expect(texts(2).some((t) => t.includes('vom Team beendet'))).toBe(true);
+    expect(ach.calls).toEqual([]); // Erfolge (ACH): Team-Erstattung zählt nicht
     await team(admin, '/auftrag 1 auszahlen doch nicht');
     expect(civ.moneyBank).toBe(5000);
   });

@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 
 /** DUTY – Dienstzeiterfassung (13.12.2026, src/server/fraction/duty-time.ts, src/server/laptop/duty-time.ts) */
@@ -30,6 +30,13 @@ Object.assign(g, {
   source: 0,
 });
 
+
+/* Erfolge (ACH): Aufrufe mitschreiben */
+const ach = vi.hoisted(() => ({ calls: [] as [number, string, number][] }));
+vi.mock('../src/server/character/achievements', async (orig) => ({
+  ...(await orig<typeof import('../src/server/character/achievements')>()),
+  trackAchievement: (c: { characterId: number }, stat: string, amount = 1) => void ach.calls.push([c.characterId, stat, amount]),
+}));
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let respond: (sql: string, params: readonly SqlParam[]) => Row[] = () => [];
 let affected: (sql: string, params: readonly SqlParam[]) => number = () => 1;
@@ -103,6 +110,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   executed.length = 0;
+  ach.calls.length = 0;
   emitted.length = 0;
   respond = () => [];
   affected = () => 1;
@@ -189,6 +197,7 @@ describe('Erfassung', () => {
     const s = D.openDutySession(cop.characterId)!;
     expect(Math.round(s.active)).toBe(120);
     expect(Math.round(s.afk)).toBe(180);
+    expect(ach.calls).toEqual([[cop.characterId, 'dutyMinutes', 1], [cop.characterId, 'dutyMinutes', 1]]); // Erfolge (ACH): nur aktive Minuten
     move(cop, 100); // wieder bewegt → zählt wieder
     await D.dutyTimeTick(t0 + 6 * 60_000);
     expect(Math.round(s.active)).toBe(180);
@@ -362,5 +371,36 @@ describe('Laptop-Reiter „Dienstzeiten“', () => {
     const t = await D.characterDutyTotals(cop.characterId, 2, t0);
     // Abschnitt kann je nach Uhrzeit des Testlaufs in Woche/Monat fallen – gezählt mindestens im Monat oder der Woche
     expect(t.week + t.lastWeek + t.month).toBeGreaterThanOrEqual(300);
+  });
+});
+
+describe('Erfolge (ACH): Dienstminuten', () => {
+  it('zählt volle aktive Minuten nach erfolgreichem Speichern, Rest bleibt für den nächsten Takt; Speicherfehler zählt nicht', async () => {
+    const t0 = at(2026, 12, 13, 10);
+    cop.duty = true;
+    await D.syncDutyTime(cop, t0);
+    move(cop, 10);
+    await D.dutyTimeTick(t0 + 90_000); // 1,5 min → 1 Minute
+    expect(ach.calls).toEqual([[cop.characterId, 'dutyMinutes', 1]]);
+    move(cop, 20);
+    await D.dutyTimeTick(t0 + 150_000); // 2,5 min → +1
+    expect(ach.calls.map((x) => x[2])).toEqual([1, 1]);
+    affected = () => {
+      throw new Error('DB weg');
+    };
+    move(cop, 30);
+    await D.dutyTimeTick(t0 + 300_000);
+    expect(ach.calls).toHaveLength(2); // Speichern fehlgeschlagen → kein Zähler
+    affected = () => 1;
+    move(cop, 40);
+    await D.dutyTimeTick(t0 + 330_000); // 5,5 min → +3 nachgeholt
+    expect(ach.calls.map((x) => x[2])).toEqual([1, 1, 3]);
+    expect(D.openDutySession(cop.characterId)!.trackedMinutes).toBe(5);
+  });
+  it('kein Dienst (Gang) → keine Dienstminuten', async () => {
+    gang.duty = true;
+    await D.syncDutyTime(gang, at(2026, 12, 13, 10));
+    await D.dutyTimeTick(at(2026, 12, 13, 10, 5));
+    expect(ach.calls).toEqual([]);
   });
 });

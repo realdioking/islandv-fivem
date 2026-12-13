@@ -2490,6 +2490,51 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "27. Neue Systeme Welle 3 – Erfolge (13.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1z06plo",
+       "text": "Server startet mit V076 ohne Fehler",
+       "done": false
+      },
+      {
+       "id": "1o4gq6x",
+       "text": "Zeitfahren beenden → „Ziellinie“; Lauf abbrechen → nichts; Gruppenrennen gewinnen → „Erster im Ziel“ nur für den Sieger; Wochenbestzeit holen → „Wochenbestzeit“",
+       "done": false
+      },
+      {
+       "id": "10qyf9u",
+       "text": "Wochenwertung (Schnellmodus): Plätze 1–3 „Auf dem Treppchen“, Platz 1 „Wochensieger“ (Offline-Spieler sieht es nach Login in der Profil-App); Turniersieg → „Turniersieger“, abgebrochenes Turnier → nichts",
+       "done": false
+      },
+      {
+       "id": "zymfsd",
+       "text": "Tier mit Jagdschein ausnehmen → „Waidmannsheil“, ohne Jagdschein nichts; bezahlte Mechaniker-Wartung an fremdem Auto → „Ölfinger“, abgelehnt/Selbstbedienung nichts",
+       "done": false
+      },
+      {
+       "id": "17snetn",
+       "text": "Im Staatsdienst bewegen → Fortschritt „Im Dienst“ in Stunden, AFK kein Fortschritt",
+       "done": false
+      },
+      {
+       "id": "1gdxjbv",
+       "text": "IslaPic-Beitrag → „Hallo IslaPic“; 10 Likes/Follower → Erfolg (auch offline erhalten, nach Login); Auftrag als Auftragnehmer ausgezahlt → „Auftrag erledigt“",
+       "done": false
+      },
+      {
+       "id": "1fmwo7y",
+       "text": "Profil-App bei laufender Saison: Bereich „Saison …“ mit Zielen; fremdes IslaPic-Profil zeigt Abzeichen, Einstellung aus → andere sehen nichts, man selbst Hinweis „nur für dich sichtbar“",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

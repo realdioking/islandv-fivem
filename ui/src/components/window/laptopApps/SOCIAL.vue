@@ -39,6 +39,7 @@
                         <button v-for="a in avatars" :key="a.av" :class="['sg_avatar', { sg_picked: form.avatar === a.av }]" :style="{ background: a.bg }" @click="form.avatar = a.av">{{ a.emoji }}</button>
                     </div>
                     <label class="sg_check"><input type="checkbox" v-model="form.notify"> Benachrichtigungen bei Likes, Kommentaren und neuen Followern</label>
+                    <label class="sg_check"><input type="checkbox" v-model="form.showAchievements"> Erfolge öffentlich zeigen (Anzahl und letzte Erfolge im Profil)</label>
                     <div v-if="formError" class="sg_error">{{ formError }}</div>
                     <div class="sg_row">
                         <button class="sg_btn sg_btn_primary" @click="saveProfile">{{ me.profile ? 'Speichern' : 'Profil anlegen' }}</button>
@@ -95,6 +96,12 @@
                         <div class="sg_profile_name"><b>{{ profile.displayName }}</b> <small>@{{ profile.handle }}</small> <span v-if="profile.banned" class="sg_badge">gesperrt</span></div>
                         <div class="sg_counts"><span><b>{{ profile.posts }}</b> Beiträge</span><span><b>{{ profile.followers }}</b> Follower</span><span><b>{{ profile.following }}</b> folgt</span></div>
                         <div v-if="profile.bio" class="sg_text">{{ profile.bio }}</div>
+                        <!-- ACH-Erweiterung: Erfolge-Abzeichen (Server: character/achievements.ts achievementBadge) -->
+                        <div v-if="profile.achievements" class="sg_ach" :title="profile.achievements.recent.length ? 'Zuletzt: ' + profile.achievements.recent.join(', ') : ''">
+                            <span class="sg_ach_count"><i class="fas fa-trophy"></i> <b>{{ profile.achievements.unlocked }}</b> / {{ profile.achievements.total }} Erfolge</span>
+                            <span v-for="t in profile.achievements.recent" :key="t" class="sg_ach_tag">{{ t }}</span>
+                            <small v-if="profile.achievementsHidden" class="sg_muted"> · nur für dich sichtbar</small>
+                        </div>
                         <div class="sg_row">
                             <button v-if="profile.isMe" class="sg_btn" @click="editProfile"><i class="fas fa-pen"></i> Profil bearbeiten</button>
                             <template v-else>
@@ -286,7 +293,7 @@
                 commentPost: null,
                 comments: [],
                 commentText: '',
-                form: { handle: '', displayName: '', bio: '', avatar: 0, notify: true },
+                form: { handle: '', displayName: '', bio: '', avatar: 0, notify: true, showAchievements: true },
                 draft: { text: '', image: 0, location: false },
                 formError: '',
                 confirmId: '',
@@ -330,7 +337,7 @@
                     this.me = d
                     this.loaded = true
                     if (d.profile) {
-                        this.form = { handle: d.profile.handle, displayName: d.profile.displayName, bio: d.profile.bio, avatar: d.profile.avatar, notify: d.profile.notify }
+                        this.form = { handle: d.profile.handle, displayName: d.profile.displayName, bio: d.profile.bio, avatar: d.profile.avatar, notify: d.profile.notify, showAchievements: d.profile.showAchievements !== false }
                         // Profil gerade angelegt → „Entdecken“ (noch niemandem gefolgt); nach dem Bearbeiten zurück zum Feed.
                         // Beim Öffnen schickt der Server den Feed „Gefolgt“ selbst hinterher.
                         if (wasLoaded && !hadProfile) this.openFeed('discover')
@@ -405,7 +412,7 @@
             },
             editProfile: function () {
                 const p = this.me.profile
-                this.form = { handle: p.handle, displayName: p.displayName, bio: p.bio, avatar: p.avatar, notify: p.notify }
+                this.form = { handle: p.handle, displayName: p.displayName, bio: p.bio, avatar: p.avatar, notify: p.notify, showAchievements: p.showAchievements !== false }
                 this.formError = ''
                 this.view = 'edit'
             },
@@ -417,7 +424,7 @@
                 if (handle.length < l.handleMin || handle.length > l.handleMax || !/^[a-z0-9_.]+$/.test(handle)) this.formError = 'Name (@): ' + l.handleMin + '–' + l.handleMax + ' Zeichen, nur a–z, 0–9, Punkt und Unterstrich.'
                 else if (name.length < l.nameMin) this.formError = 'Der Anzeigename ist zu kurz.'
                 if (this.formError) return
-                mp.trigger('laptop_social_saveProfile', handle, name, this.form.bio.trim(), this.form.avatar, this.form.notify === true)
+                mp.trigger('laptop_social_saveProfile', handle, name, this.form.bio.trim(), this.form.avatar, this.form.notify === true, this.form.showAchievements !== false)
             },
             publish: function () {
                 const text = this.draft.text.trim()
@@ -591,6 +598,10 @@
 .sg_profile_main { flex: 1; min-width: 0; }
 .sg_profile_name { font-size: 1.8vh; }
 .sg_profile_name small { font-size: 1.2vh; opacity: 0.6; }
+.sg_ach { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6vh; margin-top: 0.8vh; font-size: 1.2vh; }
+.sg_ach_count { margin-right: 0.4vh; }
+.sg_ach_count i { color: #d4af37; }
+.sg_ach_tag { padding: 0.2vh 0.8vh; border-radius: 1vh; background: rgba(212, 175, 55, 0.18); font-size: 1.1vh; }
 .sg_counts { display: flex; gap: 2vh; margin: 0.8vh 0; opacity: 0.85; }
 .sg_badge { font-size: 1vh; padding: 0.2vh 0.8vh; border-radius: 1vh; background: rgba(255, 94, 156, 0.18); color: #ff8fb8; white-space: nowrap; }
 .sg_grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6vh; max-width: 62vh; margin: 0 auto 1.2vh; }

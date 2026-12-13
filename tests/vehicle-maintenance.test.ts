@@ -36,6 +36,13 @@ Object.assign(g, {
   source: 0,
 });
 
+
+/* Erfolge (ACH): Aufrufe mitschreiben */
+const ach = vi.hoisted(() => ({ calls: [] as [number, string][] }));
+vi.mock('../src/server/character/achievements', async (orig) => ({
+  ...(await orig<typeof import('../src/server/character/achievements')>()),
+  trackAchievementById: async (id: number, stat: string) => void ach.calls.push([id, stat]),
+}));
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let maintRows: Row[] = [];
 const fakeDb: Queryable = {
@@ -114,6 +121,7 @@ afterAll(() => {
 beforeEach(() => {
   emitted.length = 0;
   executed.length = 0;
+  ach.calls.length = 0;
   maintRows = [{ oil_km: 0, tyres_km: 1000 }];
   M.clearMaintenance();
   Pay.clearPayments();
@@ -227,6 +235,7 @@ describe('Mechaniker-Auftrag', () => {
     expect(sqls('UPDATE `business` SET `money`')[0]!.params).toEqual([90, 7]);
     expect(M.maintenanceHud(car)).toBe('');
     expect(notes(2).some((t) => t.includes('nächster Ölwechsel bei 4.500 km'))).toBe(true);
+    expect(ach.calls).toEqual([[100, 'maintenanceJobs']]); // Erfolge (ACH): erst nach bezahlter, gespeicherter Wartung
   });
   it('ohne Menüfreigabe wird das Aktions-Event verworfen', async () => {
     await call('maintenance_order_oil', 1);
@@ -273,6 +282,7 @@ describe('Mechaniker-Auftrag', () => {
     expect(sqls('vehicle_maintenance` (`vehicle_id`, `oil_km`')).toHaveLength(0);
     expect(notes(1)).toContain('Der Fahrzeughalter hat den Ölwechsel nicht bezahlt.');
     expect(owner.moneyHand).toBe(5000);
+    expect(ach.calls).toEqual([]); // Erfolge (ACH): abgelehnt → kein Zähler
   });
   it('andere Dimension: kein Menü', async () => {
     vehBuckets.set(55, 5);
@@ -296,6 +306,7 @@ describe('Selbstbedienung', () => {
     expect(owner.moneyHand).toBe(3500);
     expect(M.maintenanceStateOf(11)).toEqual({ oilKm: 0, tyresKm: 2500 });
     expect(sqls('INSERT INTO `log_vehicle_maintenance`')[0]!.params).toEqual([11, 'tyres', 'self', 2500, 1500, 200, null, null]);
+    expect(ach.calls).toEqual([]); // Erfolge (ACH): Selbstbedienung zählt nicht als Mechaniker-Wartung
   });
   it('ohne Tankstelle/Werkstatt oder ohne Schlüssel: keine Selbstbedienung', async () => {
     coords.set(2, [2, 0, 0]);
@@ -344,6 +355,7 @@ describe('Mechaniker geht vor der Zahlung', () => {
     expect(owner.moneyBank).toBe(700);
     expect(mech.moneyBank).toBe(0);
     expect(sqls('UPDATE `business` SET `money`').at(-1)!.params).toEqual([90, 7]);
+    expect(ach.calls).toEqual([[100, 'maintenanceJobs']]); // Erfolge (ACH): Mechaniker offline → trotzdem gezählt (nur die bezahlte)
   });
 });
 
@@ -369,5 +381,20 @@ describe('Migration V075', () => {
     }
     const { MIGRATIONS } = await import('../src/server/migrations');
     expect(MIGRATIONS.filter((x) => x.version === 75)).toHaveLength(1);
+  });
+});
+
+describe('Erfolge (ACH): Mechaniker-Wartung am eigenen Fahrzeug', () => {
+  it('Mechaniker zahlt selbst (eigenes Fahrzeug) → kein Zähler', async () => {
+    car.ownerCharacterId = 100;
+    mech.moneyHand = 5000;
+    coords.set(2, [100, 0, 0]); // Halter weit weg → der Mechaniker selbst ist Zahler
+    await call('menu_veh_maintenance', 1, 11);
+    await call('maintenance_order_oil', 1);
+    await vi.advanceTimersByTimeAsync(20_000);
+    const pay = paymentId(1)!;
+    await Pay.settlePayment(mech, 'cash', pay.transactionId);
+    expect(sqls('INSERT INTO `log_vehicle_maintenance`')).toHaveLength(1);
+    expect(ach.calls).toEqual([]);
   });
 });
