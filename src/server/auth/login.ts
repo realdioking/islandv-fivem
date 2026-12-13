@@ -35,11 +35,12 @@ import {
   loadCharacterList,
   loadPreviewBase,
   recordIdentifiers,
+  steamBanVerdict,
   storeNewPasswordHash,
 } from './accounts';
-import { discordAccountCreatedAt, discordAuthConfig, discordCheckConfigured, guildChecker } from './discord-guild';
+import { discordAccountCreatedAt, discordAuthConfig, discordCheckConfigured, guildChecker, type MemberCheck } from './discord-guild';
 import { AUTH_TEXT, notMemberText, testServerCreatedText, tooYoungText } from './messages';
-import { createAccount, findAccountsSharingTokens, sharedDeviceText } from './registration';
+import { createAccount, findAccountsSharingSteam, findAccountsSharingTokens, sharedDeviceText, sharedSteamText, syncAccountName } from './registration';
 
 /**
  * AUTH-01/AUTH-02 – Port von PlayerConnected (Login-Bildschirm), RemoteEvent/Login/LoginEvent.cs
@@ -75,6 +76,15 @@ const discordMinAgeDays = defineSetting({
   default: 0,
   min: 0,
   max: 3650,
+});
+/** 13.12.2026 (Betreiber): Accountname bei jedem Login an den Discord-Namen angleichen (Standard an) */
+const discordNameSync = defineSetting({
+  key: 'auth.discordNameSync',
+  label: 'Accountname beim Login an den Discord-Namen angleichen',
+  category: 'Server',
+  type: 'bool',
+  default: true,
+  hint: 'Gilt für alle Accounts mit Discord-ID. Ohne Bot-Konfiguration oder bei Discord-Störung bleibt der Name; der Login wird nie blockiert.',
 });
 
 /** Convars bei Bedarf lesen (wenige GetConvar-Aufrufe, nur beim Anmelden) */
@@ -390,8 +400,14 @@ async function enterAccount(p: IvPlayer, account: AccountRow, upgradePassword: (
     log.info(`Account ${account.id}: Discord-ID verknüpft`);
   }
 
+  // 13.12.2026 („Steam-ID binden“, Steam freiwillig): Bann über die Steam-ID wie beim Verbinden (connect.ts)
+  const steamBan = await steamBanVerdict(q, ids.steam);
+  if (steamBan.banned) return p.kick(steamBan.reason);
+
+  let member: MemberCheck | null = null;
   if (discordRecheck.get()) {
     const r = await guildChecker().check(discord);
+    member = r;
     if (r.status === 'notMember') return p.kick(notMemberText(discordAuthConfig().invite, false));
     // Störung/fehlende Konfiguration: bestehende Accounts nicht aussperren (nur neue Accounts werden dann abgewiesen)
     if (r.status === 'error' || r.status === 'unconfigured') log.warn(`Mitgliedsprüfung für Account ${account.id} übersprungen (${r.status})`);
@@ -414,9 +430,51 @@ async function enterAccount(p: IvPlayer, account: AccountRow, upgradePassword: (
   if (claim !== undefined && claim !== p.id && players.find(claim)) return p.kick('Dieser Account ist bereits eingeloggt!');
   loginClaims.set(account.id, p.id);
   try {
-    await finishLogin(p, account, cfg().testServer, q, upgradePassword);
+    // Erst nach der Reservierung: keine zweite Sitzung dieses Accounts hält dann noch den alten Namen (p.accountName)
+    const current = await syncNameOnLogin(account, discord, member);
+    if (!isConnected(p)) return;
+    await finishLogin(p, current, cfg().testServer, q, upgradePassword);
   } finally {
     if (loginClaims.get(account.id) === p.id) loginClaims.delete(account.id);
+  }
+}
+
+/**
+ * 13.12.2026 (Betreiber): Accountname = Discord-Name. Discord-Name über dieselbe Bot-Abfrage wie bei der Neuanlage
+ * (global_name, sonst username; 60 s Zwischenspeicher, gleichzeitige Anfragen geteilt). Für den Abgleich wird höchstens
+ * NAME_SYNC_WAIT_MS gewartet – läuft die Abfrage länger, geht der Login ohne Abgleich weiter (die Anfrage läuft im
+ * Hintergrund zu Ende und füllt den Zwischenspeicher für den nächsten Login). Bot nicht eingerichtet, Störung, kein
+ * Mitglied, leerer Name, Einstellung aus oder Datenbankfehler: Name bleibt, Login wird nie abgebrochen.
+ */
+const NAME_SYNC_WAIT_MS = 2000;
+
+function within<T>(job: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  return Promise.race([job, timeout]).finally(() => clearTimeout(timer));
+}
+
+async function syncNameOnLogin(account: AccountRow, discord: string, known: MemberCheck | null): Promise<AccountRow> {
+  if (!discordNameSync.get()) return account;
+  try {
+    if (!known && !discordCheckConfigured(discordAuthConfig())) return account;
+    const r = known ?? (await within(guildChecker().check(discord), NAME_SYNC_WAIT_MS));
+    if (!r) {
+      log.warn(`Namensabgleich für Account ${account.id} übersprungen (Discord antwortet nicht innerhalb von ${NAME_SYNC_WAIT_MS} ms)`);
+      return account;
+    }
+    if (r.status !== 'member' || !r.name) return account;
+    const res = await syncAccountName(db(), account.id, r.name);
+    if (res.status === 'failed') {
+      log.warn(`Namensabgleich für Account ${account.id} nicht möglich: ${res.detail} – Name bleibt`);
+      return account;
+    }
+    return res.username === account.username ? account : { ...account, username: res.username };
+  } catch (e) {
+    log.error(`Namensabgleich für Account ${account.id} fehlgeschlagen – Name bleibt`, e);
+    return account;
   }
 }
 
@@ -482,11 +540,15 @@ async function createAndEnter(p: IvPlayer): Promise<void> {
 async function reportSharedDevices(account: AccountRow, tokens: readonly string[]): Promise<void> {
   const others = await findAccountsSharingTokens(db(), account.id, tokens);
   if (others.length === 0) return;
-  const text = sharedDeviceText(account, others);
+  reportMultiaccount(account, sharedDeviceText(account, others), 'Multiaccount-Hinweis (neuer Account)');
+}
+
+/** Gemeinsamer Meldeweg der Multiaccount-Hinweise (Geräte-Kennung, Steam-ID): Team ab Level 3, log_anticheat, Webhook */
+function reportMultiaccount(account: AccountRow, text: string, title: string): void {
   log.warn(`Multiaccount-Hinweis: ${text}`);
   notifyTeam('Multiaccount', text, { onlyToggleChat: false, color: 'yellow', seconds: 20 });
   logAnticheat(account.id, 0, `Multiaccount-Hinweis: ${text}`);
-  sendWebhook(cfg().webhooks.anticheat, 'Multiaccount', { title: 'Multiaccount-Hinweis (neuer Account)', description: text.slice(0, 4000), color: '16753920' });
+  sendWebhook(cfg().webhooks.anticheat, 'Multiaccount', { title, description: text.slice(0, 4000), color: '16753920' });
 }
 
 /** Reservierte Accounts während eines laufenden Logins (accountId → Spieler-ID) */
@@ -497,7 +559,14 @@ async function finishLogin(p: IvPlayer, account: AccountRow, testServer: boolean
   if (testServer && adminLevel === 0) return p.kick('Der Testserver ist nur für Teammitglieder.');
 
   if (upgradePassword) await upgradePassword();
+  // 13.12.2026 („Steam-ID binden“): Steam-ID an einem anderen Account → Hinweis (keine Sperre). Vor recordIdentifiers
+  // prüfen: nur beim ersten Auftreten des Paares Account ↔ Steam-ID melden (findAccountsSharingSteam).
+  const steamShared = await findAccountsSharingSteam(q, account.id, p.identifiers().steam).catch((e) => {
+    log.error('Steam-Multiaccount-Prüfung fehlgeschlagen', e);
+    return [];
+  });
   await recordIdentifiers(q, account.id, p.identifiers().all, p.tokens()).catch((e) => log.error('Identifier konnten nicht gespeichert werden', e));
+  if (steamShared.length) reportMultiaccount(account, sharedSteamText(account, steamShared), 'Multiaccount-Hinweis (Steam-ID)');
   // Discord-ID wird seit 13.12.2026 vorher in enterAccount gebunden (Pflicht, Konflikt → Abweisung)
 
   clearLoginTimer(p);

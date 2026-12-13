@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 import { legacySha1 } from '../src/server/core/password';
 import { md5 } from '../src/shared/md5';
-import { createAccount, findAccountsSharingTokens, sanitizeUsername, uniqueUsername, withSuffix } from '../src/server/auth/registration';
+import { createAccount, findAccountsSharingSteam, findAccountsSharingTokens, isSuffixVariant, sanitizeUsername, syncAccountName, uniqueUsername, withSuffix } from '../src/server/auth/registration';
 import { createGuildChecker, discordAccountCreatedAt, discordCheckConfigured, loadDiscordAuthConfig, type DiscordAuthConfig } from '../src/server/auth/discord-guild';
 import { connectionVerdict } from '../src/server/auth/connect';
 import { AUTH_TEXT } from '../src/server/auth/messages';
@@ -67,6 +67,9 @@ let accountTokens: { account_id: number; token: string }[] = [];
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let lastId = 100;
 let failNextInsertWith: { code: string; message: string } | null = null;
+/** Namensabgleich: die nächsten n UPDATE username schlagen mit ER_DUP_ENTRY fehl */
+let failNameUpdates = 0;
+let identifierRows: { account_id: number; type: string; value: string }[] = [];
 
 const acc = (a: Partial<Acc> & { id: number; username: string }): Acc => ({
   password: '',
@@ -91,6 +94,11 @@ const fakeDb = {
       const ids = [...new Set(accountTokens.filter((t) => list.includes(t.token) && t.account_id !== own).map((t) => t.account_id))];
       return out(accounts.filter((a) => ids.includes(a.id)));
     }
+    if (sql.includes('FROM `account_identifiers` i JOIN `account` a')) {
+      const ids = identifierRows.filter((r) => r.type === p[0] && r.value === p[1]).map((r) => r.account_id);
+      return out(accounts.filter((a) => ids.includes(a.id)).sort((x, y) => x.id - y.id));
+    }
+    if (sql.includes('WHERE `username` = ? AND `id` <> ?')) return out(accounts.filter((a) => lc(a.username) === lc(p[0]) && a.id !== p[1]));
     if (sql.includes('WHERE `fivem_license` = ?')) return out(accounts.filter((a) => a.fivem_license === p[0]));
     if (sql.includes('WHERE `discordID` = ? AND `id` <> ?')) return out(accounts.filter((a) => a.discordID === String(p[0]) && a.id !== p[1]));
     if (sql.includes('WHERE `discordID` = ?')) return out(accounts.filter((a) => a.discordID === String(p[0])));
@@ -120,6 +128,19 @@ const fakeDb = {
       const a = accounts.find((x) => x.id === params[1] && x.fivem_license === null);
       if (a) a.fivem_license = String(params[0]);
       return { affectedRows: a ? 1 : 0, insertId: 0 };
+    }
+    if (sql.startsWith('UPDATE `account` SET `username`')) {
+      if (failNameUpdates > 0) {
+        failNameUpdates--;
+        throw Object.assign(new Error("Duplicate entry 'x' for key 'uq_account_username'"), { code: 'ER_DUP_ENTRY' });
+      }
+      const a = accounts.find((x) => x.id === params[1]);
+      if (a) a.username = String(params[0]);
+      return { affectedRows: a ? 1 : 0, insertId: 0 };
+    }
+    if (sql.startsWith('INSERT INTO `account_identifiers`')) {
+      const [account_id, type, value] = [Number(params[0]), String(params[1]), String(params[2])];
+      if (!identifierRows.some((r) => r.account_id === account_id && r.type === type && r.value === value)) identifierRows.push({ account_id, type, value });
     }
     if (sql.startsWith('INSERT INTO `account_tokens`')) accountTokens.push({ account_id: Number(params[0]), token: String(params[1]) });
     return { affectedRows: 1, insertId: 0 };
@@ -509,5 +530,184 @@ describe('Anmeldeablauf First-Connect + Discord', () => {
     players.get(src);
     await fire('login_createAccount', src);
     expect(accounts).toHaveLength(0);
+  });
+});
+
+// ---------- Nachtrag 13.12.2026: Accountname folgt Discord, Steam-ID ----------
+const S1 = '110000100000001';
+const S2 = '110000100000002';
+
+describe('Namensabgleich Accountname ↔ Discord (syncAccountName)', () => {
+  beforeEach(() => {
+    executed.length = 0;
+    failNameUpdates = 0;
+  });
+
+  it('geänderter Discord-Name → Account umbenannt, log_admin mit vorher/nachher', async () => {
+    accounts = [acc({ id: 60, username: 'AlterName', discordID: D1 })];
+    expect(await syncAccountName(fakeDb, 60, 'Neuer Name')).toEqual({ status: 'renamed', username: 'Neuer_Name', before: 'AlterName' });
+    expect(accounts[0]!.username).toBe('Neuer_Name');
+    const logRow = executed.find((e) => e.sql.startsWith('INSERT INTO `log_admin`'))!;
+    expect(logRow.params).toEqual([60, 'Accountname', expect.stringContaining('AlterName → Neuer_Name'), 60, 'AlterName', 'Neuer_Name']);
+  });
+
+  it('gleicher Name → nichts geschrieben; Groß-/Kleinschreibung wird übernommen', async () => {
+    accounts = [acc({ id: 61, username: 'Max', discordID: D1 })];
+    expect(await syncAccountName(fakeDb, 61, 'Max')).toEqual({ status: 'unchanged', username: 'Max' });
+    expect(executed.some((e) => e.sql.startsWith('UPDATE') || e.sql.startsWith('INSERT'))).toBe(false);
+    expect(await syncAccountName(fakeDb, 61, 'MAX')).toMatchObject({ status: 'renamed', username: 'MAX' });
+  });
+
+  it('Name belegt → Zahl angehängt; Variante bleibt beim nächsten Abgleich stabil', async () => {
+    accounts = [acc({ id: 62, username: 'Max' }), acc({ id: 63, username: 'Andere', discordID: D2 })];
+    expect(await syncAccountName(fakeDb, 63, 'max')).toMatchObject({ status: 'renamed', username: 'max2' });
+    executed.length = 0;
+    expect(await syncAccountName(fakeDb, 63, 'max')).toEqual({ status: 'unchanged', username: 'max2' });
+    expect(executed).toHaveLength(0);
+    // Wird „Max“ frei, darf die Variante bleiben? Nein – Ziel ist der Discord-Name selbst
+    accounts[0]!.username = 'Weg';
+    expect(await syncAccountName(fakeDb, 63, 'max')).toMatchObject({ status: 'renamed', username: 'max' });
+  });
+
+  it('UNIQUE-Konflikt: neuer Versuch, nach drei Konflikten bleibt der Name', async () => {
+    accounts = [acc({ id: 64, username: 'Vorher', discordID: D1 })];
+    failNameUpdates = 1;
+    expect(await syncAccountName(fakeDb, 64, 'Nachher')).toMatchObject({ status: 'renamed', username: 'Nachher' });
+    accounts[0]!.username = 'Vorher';
+    failNameUpdates = 3;
+    expect(await syncAccountName(fakeDb, 64, 'Nachher')).toMatchObject({ status: 'failed', username: 'Vorher' });
+    expect(accounts[0]!.username).toBe('Vorher');
+    expect(await syncAccountName(fakeDb, 64, '   ')).toMatchObject({ status: 'failed' });
+  });
+
+  it('Zahl-Varianten erkennen', () => {
+    expect(isSuffixVariant('Max2', 'Max')).toBe(true);
+    expect(isSuffixVariant('Max12345', 'Max')).toBe(true);
+    expect(isSuffixVariant('Max', 'Max')).toBe(false);
+    expect(isSuffixVariant('Max1', 'Max')).toBe(false);
+    expect(isSuffixVariant('Maxi2', 'Max')).toBe(false);
+    expect(isSuffixVariant('Agent0072', 'Agent007')).toBe(true);
+    expect(isSuffixVariant(withSuffix('a'.repeat(32), 7), 'a'.repeat(32))).toBe(true);
+  });
+});
+
+describe('Namensabgleich beim Login', () => {
+  beforeEach(() => {
+    executed.length = 0;
+    failNameUpdates = 0;
+    identifierRows = [];
+    convars.clear();
+    memberResult = { status: 'member', name: 'Discord Neu' };
+    setDiscordAuth(BOT, { check: async () => memberResult, clearCache: () => undefined });
+    settings.resetSettingValues();
+  });
+
+  it('automatischer Login übernimmt den neuen Discord-Namen (Spieler-Objekt, Login-Log)', async () => {
+    accounts = [acc({ id: 70, username: 'AltName', fivem_license: 'license2:n70', discordID: D1 })];
+    const src = await connect(['license2:n70', 'discord:' + D1]);
+    expect(players.find(src)!.accountId).toBe(70);
+    expect(players.find(src)!.accountName).toBe('Discord_Neu');
+    expect(accounts[0]!.username).toBe('Discord_Neu');
+    const login = executed.find((e) => e.sql.startsWith('INSERT INTO `log_login`'))!;
+    expect(login.params[0]).toBe('Discord_Neu');
+  });
+
+  it('Bot nicht eingerichtet, Discord-Störung oder kein Mitglied → Name bleibt, Login klappt', async () => {
+    accounts = [acc({ id: 71, username: 'Bleibt', fivem_license: 'license2:n71', discordID: D1 })];
+    setDiscordAuth({ botToken: '', guildId: '', invite: '' }, { check: async () => ({ status: 'unconfigured' }), clearCache: () => undefined });
+    const a = await connect(['license2:n71', 'discord:' + D1]);
+    expect(players.find(a)!.accountName).toBe('Bleibt');
+    players.find(a)!.accountId = null; // Sitzung beenden (Doppel-Login-Schutz)
+
+    setDiscordAuth(BOT, { check: async () => memberResult, clearCache: () => undefined });
+    for (const r of [{ status: 'error', detail: 'HTTP 500' }, { status: 'notMember' }] as const) {
+      memberResult = r;
+      const s = await connect(['license2:n71', 'discord:' + D1]);
+      expect(players.find(s)!.accountId).toBe(71);
+      expect(players.find(s)!.accountName).toBe('Bleibt');
+      players.find(s)!.accountId = null;
+    }
+    expect(accounts[0]!.username).toBe('Bleibt');
+    expect(executed.some((e) => e.sql.startsWith('UPDATE `account` SET `username`'))).toBe(false);
+  });
+
+  it('Discord antwortet nicht → Login nach kurzer Wartezeit ohne Abgleich', async () => {
+    accounts = [acc({ id: 72, username: 'Langsam', fivem_license: 'license2:n72', discordID: D1 })];
+    setDiscordAuth(BOT, { check: () => new Promise(() => undefined), clearCache: () => undefined });
+    const t0 = Date.now();
+    const src = await connect(['license2:n72', 'discord:' + D1]);
+    expect(Date.now() - t0).toBeLessThan(4000);
+    expect(players.find(src)!.accountId).toBe(72);
+    expect(players.find(src)!.accountName).toBe('Langsam');
+  });
+
+  it('Einstellung auth.discordNameSync aus → kein Abgleich', async () => {
+    accounts = [acc({ id: 73, username: 'Fest', fivem_license: 'license2:n73', discordID: D1 })];
+    await settings.setSetting(q, 'auth.discordNameSync', false, 1);
+    const src = await connect(['license2:n73', 'discord:' + D1]);
+    expect(players.find(src)!.accountName).toBe('Fest');
+    expect(accounts[0]!.username).toBe('Fest');
+  });
+});
+
+describe('Steam-ID (freiwillig): Bann und Multiaccount-Hinweis', () => {
+  beforeEach(() => {
+    executed.length = 0;
+    identifierRows = [];
+    convars.clear();
+    setDiscordAuth(BOT, { check: async () => ({ status: 'member', name: '' }), clearCache: () => undefined });
+    settings.resetSettingValues();
+  });
+
+  it('Bann über die Steam-ID beim Verbinden (Perma- und Zeitbann); ohne Steam keine Prüfung', async () => {
+    accounts = [acc({ id: 80, username: 'Gebannt', banned: 1, discordID: D3 }), acc({ id: 81, username: 'Zeit', timeban: '2099-01-01 00:00:00', discordID: D4 })];
+    identifierRows = [
+      { account_id: 80, type: 'steam', value: S1 },
+      { account_id: 81, type: 'steam', value: S2 },
+    ];
+    expect(await connectionVerdict(q, ['license2:s1', 'discord:' + D1, 'steam:' + S1])).toBe('Du bist gebannt!');
+    expect(await connectionVerdict(q, ['license2:s2', 'discord:' + D2, 'steam:' + S2])).toContain('Du hast noch einen Bann!');
+    expect(await connectionVerdict(q, ['license2:s1', 'discord:' + D1])).toBeNull();
+    expect(await connectionVerdict(q, ['license2:s1', 'discord:' + D1, 'steam:110000100000099'])).toBeNull();
+    // Ungültiger Steam-Wert wird nicht abgefragt
+    expect(await connectionVerdict(q, ['license2:s1', 'discord:' + D1, 'steam:xyz'])).toBeNull();
+  });
+
+  it('Steam-ID schon an anderem Account → Hinweis (log_anticheat, Webhook), Login klappt; nur beim ersten Mal', async () => {
+    accounts = [acc({ id: 82, username: 'Erster' }), acc({ id: 83, username: 'Zweiter', fivem_license: 'license2:s83', discordID: D2 })];
+    identifierRows = [{ account_id: 82, type: 'steam', value: S1 }];
+    convars.set('islandv_webhook_anticheat', 'https://example.invalid/hook');
+    webhooks.length = 0;
+    const src = await connect(['license2:s83', 'discord:' + D2, 'steam:' + S1]);
+    expect(players.find(src)!.accountId).toBe(83);
+    expect(kickOf(src)).toBeUndefined();
+    const ac = executed.filter((e) => e.sql.startsWith('INSERT INTO `log_anticheat`'));
+    expect(ac).toHaveLength(1);
+    expect(ac[0]!.params[0]).toBe(83);
+    expect(String(ac[0]!.params[2])).toContain('Steam-ID');
+    expect(String(ac[0]!.params[2])).toContain('Erster (Acc 82)');
+    expect(String(ac[0]!.params[2])).not.toContain(S1);
+    expect(webhooks.some((w) => w.url === 'https://example.invalid/hook' && w.body.includes('Steam-ID'))).toBe(true);
+    // Paar jetzt gespeichert → beim nächsten Login kein neuer Hinweis
+    expect(identifierRows).toContainEqual({ account_id: 83, type: 'steam', value: S1 });
+    expect(await findAccountsSharingSteam(q, 83, S1)).toEqual([]);
+    // Ein dritter Account mit derselben Steam-ID meldet wieder (beide bisherigen)
+    expect((await findAccountsSharingSteam(q, 84, S1)).map((a) => a.id)).toEqual([82, 83]);
+  });
+
+  it('ohne Steam: kein Hinweis, kein Bann, Login normal', async () => {
+    accounts = [acc({ id: 85, username: 'OhneSteam', fivem_license: 'license2:s85', discordID: D1 })];
+    const src = await connect(['license2:s85', 'discord:' + D1]);
+    expect(players.find(src)!.accountId).toBe(85);
+    expect(executed.some((e) => e.sql.startsWith('INSERT INTO `log_anticheat`'))).toBe(false);
+    expect(await findAccountsSharingSteam(q, 85, undefined)).toEqual([]);
+  });
+
+  it('Bann über Steam-ID greift auch beim Login (gebannter Zweitaccount)', async () => {
+    accounts = [acc({ id: 86, username: 'Gesperrt', banned: 1 }), acc({ id: 87, username: 'Neben', fivem_license: 'license2:s87', discordID: D1 })];
+    identifierRows = [{ account_id: 86, type: 'steam', value: S2 }];
+    const src = await connect(['license2:s87', 'discord:' + D1, 'steam:' + S2]);
+    expect(kickOf(src)).toBe('Du bist gebannt!');
+    expect(players.find(src)?.accountId ?? null).toBeNull();
   });
 });

@@ -3,7 +3,7 @@ import { loadConfig } from '../core/config';
 import { db, type Queryable } from '../core/db';
 import { createLogger } from '../core/logger';
 import { world } from '../core/world';
-import { accountDiscordId, evaluateBan, findAccountByLicense, findAccountsByDiscord, isDiscordId } from './accounts';
+import { accountDiscordId, evaluateBan, findAccountByLicense, findAccountsByDiscord, isDiscordId, steamBanVerdict } from './accounts';
 import { announceDiscordAuth } from './discord-guild';
 import { AUTH_TEXT } from './messages';
 
@@ -23,6 +23,8 @@ import { AUTH_TEXT } from './messages';
  *   - Account der Lizenz mit anderer Discord-ID → Abweisung; Account ohne Discord-ID, dessen Discord-ID schon ein
  *     anderer Account trägt → Abweisung (Support). Das eigentliche Binden passiert beim Login (login.ts).
  *   - Discord-ID gehört zu einem Account mit anderer Lizenz → Abweisung (Support)
+ *   - Nachtrag „Steam-ID binden“: Bann gilt auch über die Steam-ID (account_identifiers type='steam'); Steam ist
+ *     freiwillig – ohne steam:-Identifier entfällt nur diese Prüfung
  * Die Mitgliedschaft im Discord-Server wird erst bei der Neuanlage geprüft (login.ts): beim Verbinden ist noch nicht
  * entschieden, ob jemand einen neuen Account anlegt oder einen RageMP-Account verknüpft.
  */
@@ -74,6 +76,9 @@ export async function connectionVerdict(q: Queryable, identifiers: readonly stri
     const verdict = evaluateBan(a);
     if (verdict.banned) return verdict.reason;
   }
+  // 13.12.2026 („Steam-ID binden“, Steam freiwillig): Bann gilt auch über die Steam-ID; ohne Steam keine Prüfung
+  const steamBan = await steamBanVerdict(q, ids.steam);
+  if (steamBan.banned) return steamBan.reason;
   if (account) {
     const bound = accountDiscordId(account);
     if (bound && bound !== discord) return AUTH_TEXT.discordMismatch;

@@ -480,6 +480,10 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Account: RageMP-Account einmalig mit Name + altem Passwort verknüpfen → danach automatisch
 - [ ] Account: Neuer Spieler „Neuen Account erstellen“ → Name aus Discord; nicht im Discord → Abweisung mit Einladungslink (Bot eingerichtet, Log „Discord-Mitgliedsprüfung aktiv“)
 - [ ] Account: zweiter Account vom selben PC → Team bekommt Multiaccount-Hinweis, kein Kick; gebannte Discord-ID mit neuer Lizenz → gebannt
+- [ ] Account-Name: Discord-Anzeigenamen ändern, neu verbinden → Accountname (Teamchat/Admin-Meldungen, Support-Laptop) zeigt den neuen Namen; log_admin-Eintrag „Accountname“ alt → neu; Charaktername unverändert
+- [ ] Account-Name: Discord-Name eines anderen Accounts annehmen → Name mit Zahl (z. B. „Max2“), beim nächsten Login bleibt er gleich; `auth.discordNameSync` aus → keine Änderung
+- [ ] Account-Name: Bot-Token entfernt bzw. Discord nicht erreichbar → Login klappt sofort bzw. nach höchstens ca. 2 s, Name unverändert
+- [ ] Steam: mit laufendem Steam einloggen, danach zweiten Account mit derselben Steam-ID → Team-Hinweis „Steam-ID“ (einmal, nicht bei jedem Login), kein Kick; Account mit dieser Steam-ID bannen → neuer Account mit derselben Steam-ID wird beim Verbinden abgewiesen; ohne Steam verbinden → keine Änderung
 - [ ] Charakter: neuer Account ohne Charakter → Charakterauswahl zeigt direkt das Formular „Neuer Charakter“ (Alt- und Neu-Design); Anlegen → Creator öffnet sich, nach „Fertig“ Spawn am Flughafen mit Intro, 2.500 $ bar / 6.500 $ Bank, Telefonnummer und Konto vorhanden
 - [ ] Charakter: ungültige Eingaben (Leerzeichen, Ziffern, nur Großbuchstaben, unter 18, Name schon vergeben) → rote Meldung im Formular, nichts angelegt; schneller Doppelklick legt nur einen Charakter an
 - [ ] Charakter: Account mit 1 Charakter und maxCharacters 1 → kein Knopf „Neuer Charakter“; im Support-Laptop auf 2 setzen, neu verbinden → Knopf da, zweiter Charakter anlegbar, danach wieder weg

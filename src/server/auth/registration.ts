@@ -1,6 +1,6 @@
 import type { Queryable } from '../core/db';
 import { createLogger } from '../core/logger';
-import { type AccountRow, evaluateBan, findAccountById } from './accounts';
+import { type AccountRow, evaluateBan, findAccountById, findAccountsByIdentifier, isSteamId } from './accounts';
 
 /**
  * Account-Erstellung beim ersten Verbinden (Betreiberentscheidung 13.12.2026, „First-Connect + Discord“).
@@ -37,12 +37,22 @@ export function withSuffix(base: string, n: number): string {
   return Array.from(base).slice(0, USERNAME_MAX - suffix.length).join('') + suffix;
 }
 
+/** Name schon vergeben? `exceptAccountId`: dieser Account zählt nicht (Namensabgleich – der eigene Name bleibt frei) */
+async function usernameTaken(q: Queryable, name: string, exceptAccountId?: number): Promise<boolean> {
+  const rows =
+    exceptAccountId === undefined
+      ? await q.query('SELECT 1 FROM `account` WHERE `username` = ? LIMIT 1', [name])
+      : await q.query('SELECT 1 FROM `account` WHERE `username` = ? AND `id` <> ? LIMIT 1', [name, exceptAccountId]);
+  return rows.length > 0;
+}
+
 /**
  * Freien Namen finden: base, base2 … base99, danach zufällige Zahl. Der Vergleich läuft in der Datenbank (Kollation
  * utf8mb4_general_ci: Groß-/Kleinschreibung und Akzente zählen als gleich – genau wie beim Login und beim Index).
+ * `exceptAccountId` (Namensabgleich): der eigene Account blockiert keinen Namen.
  */
-export async function uniqueUsername(q: Queryable, base: string, random: () => number = Math.random): Promise<string | null> {
-  const taken = async (name: string) => (await q.query('SELECT 1 FROM `account` WHERE `username` = ? LIMIT 1', [name])).length > 0;
+export async function uniqueUsername(q: Queryable, base: string, random: () => number = Math.random, exceptAccountId?: number): Promise<string | null> {
+  const taken = (name: string) => usernameTaken(q, name, exceptAccountId);
   if (!(await taken(base))) return base;
   for (let n = 2; n <= 99; n++) {
     const c = withSuffix(base, n);
@@ -68,7 +78,10 @@ const isDuplicate = (e: unknown): boolean => {
   return err?.code === 'ER_DUP_ENTRY' || Number(err?.errno) === 1062;
 };
 
-/** Neuanlagen laufen nacheinander (Prüfen + Einfügen ohne Wettlauf, auch falls die UNIQUE-Indizes aus V064 fehlen) */
+/**
+ * Neuanlagen und Namensabgleiche laufen nacheinander (Prüfen + Schreiben ohne Wettlauf um denselben Namen, auch falls
+ * die UNIQUE-Indizes aus V064 fehlen)
+ */
 let queue: Promise<unknown> = Promise.resolve();
 function serialize<T>(fn: () => Promise<T>): Promise<T> {
   const run = queue.then(fn, fn);
@@ -147,4 +160,90 @@ export async function findAccountsSharingTokens(q: Queryable, accountId: number,
 export function sharedDeviceText(account: Pick<AccountRow, 'id' | 'username'>, others: readonly SharedDeviceAccount[]): string {
   const list = others.map((o) => `${o.username} (Acc ${o.id}${o.banned ? ', gebannt' : ''})`).join(', ');
   return `Neuer Account ${account.username} (Acc ${account.id}) nutzt dasselbe Gerät wie: ${list}`;
+}
+
+/**
+ * Accountname folgt dem Discord-Namen (Betreiber 13.12.2026: „wenn von einem discord user sein name sich ändert soll
+ * sich sein account name auch verändern“; gilt für alle Accounts mit Discord-ID, auch RageMP-Bestand).
+ *
+ * Zielname = sanitizeUsername(Discord-Name) – dieselbe Quelle und Bereinigung wie bei der Neuanlage. Unverändert bleibt
+ * der Name, wenn er dem Zielnamen entspricht oder eine Zahl-Variante davon ist (`Max2`), solange `Max` einem anderen
+ * Account gehört – sonst würde ein Account mit Suffix bei jedem Login umbenannt. Neuer Name eindeutig (Zahl anhängen,
+ * der eigene Account zählt nicht). Umbenennung + log_admin (Typ „Accountname“, vorher/nachher) in einer Transaktion,
+ * prozessweit nacheinander mit der Neuanlage. UNIQUE-Konflikt (uq_account_username, fremder Schreiber) → bis zu drei
+ * Versuche, danach bleibt der Name (Ergebnis „failed“, Aufrufer warnt).
+ */
+export type NameSyncResult =
+  | { status: 'unchanged'; username: string }
+  | { status: 'renamed'; username: string; before: string }
+  | { status: 'failed'; username: string; detail: string };
+
+/** `name` = `base` mit angehängter Zahl ≥ 2 (Ergebnis von withSuffix/uniqueUsername) */
+export function isSuffixVariant(name: string, base: string): boolean {
+  const m = /\d+$/.exec(name);
+  if (!m) return false;
+  const digits = m[0];
+  for (let i = 0; i < digits.length; i++) {
+    if (digits[i] === '0') continue;
+    const n = Number(digits.slice(i));
+    if (n >= 2 && withSuffix(base, n) === name) return true;
+  }
+  return false;
+}
+
+const DUPLICATE_DETAIL = 'Name dreimal parallel vergeben (UNIQUE-Konflikt)';
+
+export function syncAccountName(database: Transactional, accountId: number, discordName: string): Promise<NameSyncResult> {
+  return serialize(async (): Promise<NameSyncResult> => {
+    const raw = String(discordName ?? '').trim();
+    if (!raw) return { status: 'failed', username: '', detail: 'Discord-Name leer' };
+    const base = sanitizeUsername(raw);
+    let last = '';
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await database.transaction(async (tx): Promise<NameSyncResult> => {
+          const [row] = await tx.query<{ username: string }>('SELECT `username` FROM `account` WHERE `id` = ? LIMIT 1 FOR UPDATE', [accountId]);
+          if (!row) return { status: 'failed', username: '', detail: 'Account nicht gefunden' };
+          const current = String(row.username);
+          last = current;
+          if (current === base) return { status: 'unchanged', username: current };
+          if (isSuffixVariant(current, base) && (await usernameTaken(tx, base, accountId))) return { status: 'unchanged', username: current };
+          const next = await uniqueUsername(tx, base, Math.random, accountId);
+          if (!next) return { status: 'failed', username: current, detail: `kein freier Name für „${base}“` };
+          if (next === current) return { status: 'unchanged', username: current };
+          await tx.execute('UPDATE `account` SET `username` = ? WHERE `id` = ?', [next, accountId]);
+          await tx.execute(
+            'INSERT INTO `log_admin` (`accID`, `type`, `text`, `target_account`, `before_value`, `after_value`) VALUES (?, ?, ?, ?, ?, ?)',
+            [accountId, 'Accountname', `Accountname von Acc ${accountId} an den Discord-Namen angepasst: ${current} → ${next}`.slice(0, 1000), accountId, current, next],
+          );
+          return { status: 'renamed', username: next, before: current };
+        });
+        if (res.status === 'renamed') log.info(`Accountname angepasst (Discord): ${res.before} → ${res.username} (Account ${accountId})`);
+        return res;
+      } catch (e) {
+        if (!isDuplicate(e)) throw e;
+        // Name zwischen Prüfung und UPDATE vergeben (Website/ACP) → neuer Versuch, nach dem dritten Name lassen
+      }
+    }
+    return { status: 'failed', username: last, detail: DUPLICATE_DETAIL };
+  });
+}
+
+/**
+ * Multiaccount-Hinweis über die Steam-ID (Betreiberentscheidung „Steam-ID binden“: nur Hinweis, keine Sperre).
+ * Gemeldet wird nur beim ERSTEN Auftreten des Paares Account ↔ Steam-ID: Aufruf VOR recordIdentifiers; steht die
+ * Steam-ID schon an diesem Account, ist das Paar bekannt (bereits gemeldet oder Altbestand) → leere Liste. So meldet
+ * jeder weitere Account mit dieser Steam-ID genau einmal – ohne eigene Drosseltabelle, kein Spam bei jedem Login.
+ */
+export async function findAccountsSharingSteam(q: Queryable, accountId: number, steam: string | undefined | null): Promise<SharedDeviceAccount[]> {
+  if (!isSteamId(steam)) return [];
+  const rows = await findAccountsByIdentifier(q, 'steam', steam);
+  if (rows.some((r) => r.id === accountId)) return [];
+  return rows.slice(0, 10).map((r) => ({ id: r.id, username: r.username, banned: evaluateBan(r).banned }));
+}
+
+/** Text für Team-Hinweis, log_anticheat und Webhook (ohne die Steam-ID selbst – sie steht in account_identifiers) */
+export function sharedSteamText(account: Pick<AccountRow, 'id' | 'username'>, others: readonly SharedDeviceAccount[]): string {
+  const list = others.map((o) => `${o.username} (Acc ${o.id}${o.banned ? ', gebannt' : ''})`).join(', ');
+  return `Account ${account.username} (Acc ${account.id}) nutzt erstmals eine Steam-ID, die auch an diesen Accounts gesehen wurde: ${list}`;
 }

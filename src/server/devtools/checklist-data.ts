@@ -2121,6 +2121,26 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
+       "id": "17cm5f4",
+       "text": "Account-Name: Discord-Anzeigenamen ändern, neu verbinden → Accountname (Teamchat/Admin-Meldungen, Support-Laptop) zeigt den neuen Namen; log_admin-Eintrag „Accountname“ alt → neu; Charaktername unverändert",
+       "done": false
+      },
+      {
+       "id": "usonv3",
+       "text": "Account-Name: Discord-Name eines anderen Accounts annehmen → Name mit Zahl (z. B. „Max2“), beim nächsten Login bleibt er gleich; `auth.discordNameSync` aus → keine Änderung",
+       "done": false
+      },
+      {
+       "id": "1izl1sz",
+       "text": "Account-Name: Bot-Token entfernt bzw. Discord nicht erreichbar → Login klappt sofort bzw. nach höchstens ca. 2 s, Name unverändert",
+       "done": false
+      },
+      {
+       "id": "8vr9i0",
+       "text": "Steam: mit laufendem Steam einloggen, danach zweiten Account mit derselben Steam-ID → Team-Hinweis „Steam-ID“ (einmal, nicht bei jedem Login), kein Kick; Account mit dieser Steam-ID bannen → neuer Account mit derselben Steam-ID wird beim Verbinden abgewiesen; ohne Steam verbinden → keine Änderung",
+       "done": false
+      },
+      {
        "id": "dh72ap",
        "text": "Charakter: neuer Account ohne Charakter → Charakterauswahl zeigt direkt das Formular „Neuer Charakter“ (Alt- und Neu-Design); Anlegen → Creator öffnet sich, nach „Fertig“ Spawn am Flughafen mit Intro, 2.500 $ bar / 6.500 $ Bank, Telefonnummer und Konto vorhanden",
        "done": false

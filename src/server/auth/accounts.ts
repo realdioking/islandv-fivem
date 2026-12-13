@@ -103,6 +103,41 @@ export async function recordIdentifiers(q: Queryable, accountId: number, identif
   }
 }
 
+/**
+ * Steam-ID (Betreiberentscheidung 13.12.2026 „Steam-ID binden“, freiwillig): FiveM liefert `steam:<hex>` nur, wenn
+ * Steam läuft. Gespeichert wird sie wie alle Identifier in account_identifiers (recordIdentifiers, type = 'steam').
+ */
+const STEAM_ID = /^[0-9a-f]{1,32}$/i;
+export const isSteamId = (v: string | undefined | null): v is string => !!v && STEAM_ID.test(v);
+
+export type IdentifierAccount = Pick<AccountRow, 'id' | 'username' | 'banned' | 'timeban'>;
+
+/**
+ * Accounts, an denen dieser Identifier schon gesehen wurde (höchstens 20). Nutzt den Primärschlüssel
+ * (`type`, `value`, `account_id`) von account_identifiers (V001) – kein zusätzlicher Index nötig.
+ */
+export async function findAccountsByIdentifier(q: Queryable, type: 'steam', value: string): Promise<IdentifierAccount[]> {
+  if (type === 'steam' && !isSteamId(value)) return [];
+  const rows = await q.query<{ id: number; username: string; banned: number | null; timeban: string | null }>(
+    'SELECT a.`id`, a.`username`, a.`banned`, a.`timeban` FROM `account_identifiers` i JOIN `account` a ON a.`id` = i.`account_id` WHERE i.`type` = ? AND i.`value` = ? ORDER BY a.`id` LIMIT 20',
+    [type, value.slice(0, 128)],
+  );
+  return rows.map((r) => ({ id: Number(r.id), username: String(r.username), banned: r.banned, timeban: r.timeban }));
+}
+
+/**
+ * Bann über die Steam-ID: ist irgendein Account, an dem diese Steam-ID gesehen wurde, gebannt/zeitgebannt, gilt der
+ * Bann (Text wie bei Lizenz/Discord). Ohne Steam-ID: kein Bann.
+ */
+export async function steamBanVerdict(q: Queryable, steam: string | undefined | null): Promise<BanVerdict> {
+  if (!isSteamId(steam)) return { banned: false };
+  for (const a of await findAccountsByIdentifier(q, 'steam', steam)) {
+    const v = evaluateBan(a);
+    if (v.banned) return v;
+  }
+  return { banned: false };
+}
+
 export type BanVerdict = { banned: false } | { banned: true; reason: string };
 
 /**

@@ -5,9 +5,12 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 13.12.2026 – Wünsche Runde 7
 
+- **Charakteranlage:** Neue Charaktere bekommen ein Smartphone als Startitem (änderbar in /settings).
 - **Lotto:** Lose gibt es nur noch am Lotto-Stand am Würfelpark (NPC mit Blip „Lotto-Annahme Würfelpark“), von der ersten Erinnerung bis zur Ziehung (Standard 19:00–20:00), bezahlt wird bar oder mit Karte. Rathaus und Handy-App verkaufen keine Lose mehr; die App zeigt Jackpot, Termin, eigene Lose und den Verkaufshinweis. Bestehende Lose bleiben gültig.
 - **/settings:** Die Kategorienliste scrollt im Fenster und ragt nicht mehr heraus.
 - **Account:** Anmeldung ohne Passwort über Rockstar-Lizenz und Discord. Discord muss in FiveM verknüpft sein. Neue Spieler legen beim ersten Verbinden einen Account mit ihrem Discord-Namen an, dafür ist die Mitgliedschaft im IslandV-Discord Pflicht. Alte Accounts werden einmalig mit Name und altem Passwort verknüpft. Gleiche Geräte-Kennungen melden einen Hinweis ans Team, es gibt keine Sperre. Bans gelten auch über die Discord-ID.
+- **Account-Name:** Der Accountname folgt jetzt dem Discord-Namen. Ändert jemand seinen Namen in Discord, wird der Accountname beim nächsten Login angepasst (ist der Name vergeben, mit angehängter Zahl). Das gilt auch für alte RageMP-Accounts mit verknüpftem Discord. Ist Discord gerade nicht erreichbar, bleibt der alte Name und der Login läuft normal. Abschaltbar in /settings (Server → „Accountname beim Login an den Discord-Namen angleichen“).
+- **Steam:** Steam bleibt freiwillig. Wer mit Steam verbindet, bekommt die Steam-ID mit dem Account gespeichert: Bans gelten dann auch über die Steam-ID, und taucht dieselbe Steam-ID bei einem anderen Account auf, bekommt das Team einmalig einen Multiaccount-Hinweis (keine Sperre).
 - **Testserver:** `/checkliste` öffnet die Testcheckliste im Spiel. Bereiche lassen sich einklappen, es gibt Suche und Filter, und je Punkt „ok“ oder „Fehler“ mit Notiz. Alle Tester sehen denselben Stand mit Name und Uhrzeit. „Ergebnisse kopieren“ legt alles in die Zwischenablage. Nur auf dem Testserver verfügbar.
 - **Laptop:** GOV sieht die GOV-App und die Army die Army-App jetzt in jedem Rang (vorher erst ab Rang 12). Leitungsknöpfe (Rang, Kick, Rechte) bleiben der Leitung vorbehalten; Unit-Chiefs und -Commander können so Mitglieder in ihre Unit aufnehmen.
 - **Akten:** Die „Akte erlassen“-Mail kommt nur noch bei reinen Bußgeld-Paragraphen. Wird ein Eintrag mit Hafteinheiten gelöscht, gibt es keine Mail mehr (wie schon bei der Vergabe).
