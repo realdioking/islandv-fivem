@@ -76,6 +76,7 @@ export const S = {
   lossOnSuccessPercent: int('lossOnSuccessPercent', 'Dietrich geht bei Erfolg kaputt (%)', 10, 0, 100),
   minPolice: int('minPolice', 'Spielerfahrzeuge: Mindestanzahl Polizei im Dienst (SAPD/FIB)', 2, 0, 50),
   abandonMin: int('abandonMinutes', 'Verlassenes gestohlenes Spielerfahrzeug → Verwahrstelle nach (Minuten)', 10, 1, 240),
+  npcCleanupMin: int('npcCleanupMinutes', 'Verlassenes gestohlenes NPC-Fahrzeug entfernen nach (Minuten)', 15, 1, 240),
   fenceCooldownMin: int('fenceCooldownMinutes', 'Hehler: Abstand zwischen zwei Verkäufen je Charakter (Minuten)', 30, 0, 1440),
   fenceDailyLimit: int('fenceDailyLimit', 'Hehler: Verkäufe je Charakter und Tag', 3, 1, 100),
   payout1: int('payoutCompact', 'Hehler-Preis Klasse 1 (Katalog < 20.000 $)', 800, 0, 1_000_000),
@@ -152,6 +153,10 @@ const lastSale = new Map<number, number>();
 const dailySales = new Map<number, { day: string; count: number }>();
 const selling = new Set<number>();
 const fenceOffers = new Map<number, { entity: number; price: number; expires: number }>();
+/** 12.12.2026: Alarm je Fahrzeug getrennt vom Diebstahlseintrag (Eintrag wird bei Fehlschlag entfernt, Alarm nicht erneut) */
+const alarmUntil = new Map<number, number>();
+/** Eigentümer/Schlüsselinhaber in diesem Umkreis beendet einen Diebstahl (zurückgeholt) */
+const RECOVER_RANGE = 4;
 
 export const theftOf = (entity: number) => thefts.get(entity);
 
@@ -194,7 +199,10 @@ export function checkTarget(c: Character, ent: number): TargetCheck {
 export function nearestVehicle(p: IvPlayer, range = BREAK_RANGE): number {
   let best = 0;
   let dist = range;
+  const bucket = p.dimension;
   for (const ent of (GetAllVehicles() as number[]) ?? []) {
+    // 12.12.2026: nur Fahrzeuge im eigenen Routing-Bucket (Probefahrt/Instanzen liegen an derselben Position)
+    if (GetEntityRoutingBucket(ent) !== bucket) continue;
     const d = p.distanceTo(coordsOf(ent));
     if (d <= dist) {
       best = ent;
@@ -209,9 +217,12 @@ export const policeOnDuty = () => onlineOnDuty(Fraction.SAPD) + onlineOnDuty(Fra
 export const requiredPolice = () => (quickTest() ? 0 : S.minPolice.get());
 
 /* ---------- Alarm + Leitstelle ---------- */
-function raiseAlarm(rec: TheftRecord, v: IvVehicle): void {
+function raiseAlarm(rec: TheftRecord, v: IvVehicle, now = Date.now()): void {
   if (rec.alarmed) return;
   rec.alarmed = true;
+  // 12.12.2026: erneuter Versuch nach Fehlschlag (neuer Eintrag) löst während eines laufenden Alarms keinen zweiten aus
+  if ((alarmUntil.get(v.entity) ?? 0) > now) return;
+  alarmUntil.set(v.entity, now + ALARM_MS);
   const at = v.position();
   const netId = NetworkGetNetworkIdFromEntity(v.entity);
   if (v.exists()) SetVehicleAlarm(v.entity, true);
@@ -286,6 +297,10 @@ export function startBreakIn(p: IvPlayer, c: Character, random: () => number = M
     raiseAlarm(record, v); // Spielerfahrzeug: Alarm und Leitstelle sofort beim Ansetzen
   }
   working.add(ent);
+  // 12.12.2026: Abbruch/Fehlschlag ohne geöffnetes Schloss → Eintrag entfernen (Alarm bleibt über alarmUntil erhalten)
+  const dropUnopened = () => {
+    if (!record.opened && thefts.get(ent) === record) thefts.delete(ent);
+  };
   const secs = t.kind === 'player' ? S.playerBreakSec.get() : S.npcBreakSec.get();
   startTimedUse(c, ITEM_LOCKPICK, {
     dict: 'amb@medic@standing@kneel@base',
@@ -296,11 +311,12 @@ export function startBreakIn(p: IvPlayer, c: Character, random: () => number = M
       working.delete(ent);
       finish(c);
       // erneut prüfen: Fahrzeug noch da, Spieler noch dran, Dietrich noch im Inventar, Ziel unverändert
-      if (!DoesEntityExist(ent) || p.distanceTo(coordsOf(ent)) > BREAK_RANGE + 1.5 || !c.inv.hasItem(ITEM_LOCKPICK)) return;
-      if (v && !stillSpawned(v)) return;
+      if (!DoesEntityExist(ent) || p.distanceTo(coordsOf(ent)) > BREAK_RANGE + 1.5 || !c.inv.hasItem(ITEM_LOCKPICK)) return dropUnopened();
+      if (v && !stillSpawned(v)) return dropUnopened();
       const r = roll(random);
       if (r.lost) c.inv.takeItem(ITEM_LOCKPICK, 1);
       if (r.failed) {
+        dropUnopened();
         notify(p, 'red', 'Diebstahl', r.lost ? 'Du bist abgerutscht – der Dietrich ist abgebrochen!' : 'Du bist abgerutscht – versuch es nochmal.');
         return;
       }
@@ -319,6 +335,7 @@ export function startBreakIn(p: IvPlayer, c: Character, random: () => number = M
     onCancel: () => {
       working.delete(ent);
       finish(c);
+      dropUnopened();
     },
   });
   notify(p, 'yellow', 'Diebstahl', 'Du machst dich am Schloss zu schaffen … (E bricht ab)');
@@ -496,14 +513,54 @@ export async function sellToFence(p: IvPlayer, c: Character, now = Date.now()): 
   }
 }
 
-/* ---------- Verlassene Spielerfahrzeuge ---------- */
+/**
+ * 12.12.2026: echter Zugang (Eigentümer, Schlüssel, Business-Schlüssel) – ohne die Fraktionsregel, die bei Firmenwagen
+ * (Besitzer 0, Fraktion 0) jedem Zivilisten Zugriff gäbe.
+ */
+function holdsKey(o: Character, v: IvVehicle): boolean {
+  const a = canUseInside(o, v);
+  return a === 'owner' || a === 'key' || a === 'business';
+}
+
+/** 12.12.2026: Eigentümer/Schlüsselinhaber schließt per L ab/auf → Diebstahl beendet (vehicles/index.ts lockKey) */
+export function theftRecoveredBy(c: Character, v: IvVehicle): void {
+  const rec = thefts.get(v.entity);
+  if (rec && rec.kind === 'player' && rec.vehId === v.id && holdsKey(c, v)) thefts.delete(v.entity);
+}
+
+const seatsEmpty = (ent: number) => [-1, 0, 1, 2].every((seat) => !GetPedInVehicleSeat(ent, seat));
+
+/** 12.12.2026: Hehler-Cooldowns, Tageszähler, Alarm-Sperren und Angebote ohne Wirkung mehr entfernen */
+function cleanupMaps(now: number): void {
+  const cooldown = S.fenceCooldownMin.get() * 60_000;
+  for (const [id, last] of lastSale) if (now - last >= cooldown) lastSale.delete(id);
+  const today = dayKey(now);
+  for (const [id, x] of dailySales) if (x.day !== today) dailySales.delete(id);
+  for (const [ent, until] of alarmUntil) if (until <= now) alarmUntil.delete(ent);
+  for (const [id, o] of fenceOffers) if (o.expires < now) fenceOffers.delete(id);
+}
+
+/* ---------- Verlassene Spieler- und NPC-Fahrzeuge ---------- */
 export async function theftTick(now = Date.now()): Promise<void> {
+  cleanupMaps(now);
   for (const [ent, rec] of thefts) {
     if (!DoesEntityExist(ent)) {
       thefts.delete(ent);
       continue;
     }
-    if (rec.kind !== 'player') continue;
+    if (working.has(ent)) continue; // gerade jemand am Aufbrechen/Kurzschließen
+    if (rec.kind === 'npc') {
+      // 12.12.2026: OrphanMode 2 hält den Wagen fest – verlassen nach Einstellung löschen, Eintrag entfernen
+      if (!seatsEmpty(ent)) {
+        rec.emptySince = null;
+        continue;
+      }
+      rec.emptySince ??= now;
+      if (now - rec.emptySince < S.npcCleanupMin.get() * 60_000) continue;
+      thefts.delete(ent);
+      if (DoesEntityExist(ent) && seatsEmpty(ent)) DeleteEntity(ent);
+      continue;
+    }
     const v = vehicleById(rec.vehId);
     if (!v || v.entity !== ent || !stillSpawned(v)) {
       thefts.delete(ent);
@@ -513,16 +570,23 @@ export async function theftTick(now = Date.now()): Promise<void> {
     if (driverPed) {
       const driver = [...characters.values()].find((o) => o.loaded && o.player.ped === driverPed);
       // Eigentümer/Schlüsselinhaber sitzt wieder drin: zurückgeholt
-      if (driver && canUseInside(driver, v)) {
+      if (driver && holdsKey(driver, v)) {
         thefts.delete(ent);
         continue;
       }
       rec.emptySince = null;
       continue;
     }
+    // 12.12.2026: Eigentümer/Schlüsselinhaber steht am (leeren) Fahrzeug → zurückgeholt
+    const at = coordsOf(ent);
+    if ([...characters.values()].some((o) => o.loaded && holdsKey(o, v) && o.player.distanceTo(at) <= RECOVER_RANGE)) {
+      thefts.delete(ent);
+      continue;
+    }
     rec.emptySince ??= now;
     if (now - rec.emptySince < S.abandonMin.get() * 60_000) continue;
     thefts.delete(ent);
+    if (!rec.opened) continue; // 12.12.2026: nie geöffnet – nichts zurückzusetzen
     if (!rec.hotwired) {
       // nur aufgebrochen, nicht weggefahren: wieder abschließen statt abschleppen
       v.setLocked(true, false);
@@ -569,6 +633,7 @@ export function resetTheft(): void {
   dailySales.clear();
   selling.clear();
   fenceOffers.clear();
+  alarmUntil.clear();
   catalog = null;
   catalogLoading = null;
   stateHashes = null;

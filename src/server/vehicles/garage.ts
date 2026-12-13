@@ -13,7 +13,7 @@ import { addBlip, createWorldPed } from '../core/world-entities';
 import { world } from '../core/world';
 import { fractionBankTransaction } from '../fraction/bank';
 import { onPressE } from '../keypress/press-e';
-import { canLockOutside, hasBusinessKey } from './access';
+import { canLockOutside, hasBusinessKey, rentalLookup, rentedToOther } from './access';
 import { spawnVehicleFromDb } from './loading';
 import { allVehicles, despawnAndForget, vehicleByEntity, vehicleById, type IvVehicle } from './vehicle';
 import { STATE_FRACTIONS } from '../../shared/fractions';
@@ -334,6 +334,11 @@ export async function park(p: IvPlayer, v: IvVehicle, garageId: number): Promise
 }
 
 async function parkChecked(p: IvPlayer, c: Character, garageId: number, v: IvVehicle): Promise<void> {
+  if (rentedToOther(c, v)) {
+    // 12.12.2026: vermieteter Firmenwagen – nur der Mieter darf ihn einparken (sonst Kaution an die Firma)
+    notify(p, 'red', 'Garage', 'Fahrzeug ist vermietet');
+    return;
+  }
   if (garageId > HOUSE_OFFSET) {
     const h = houseGarage(garageId);
     if (!h || !h.canOpen(c)) return;
@@ -354,6 +359,8 @@ async function parkChecked(p: IvPlayer, c: Character, garageId: number, v: IvVeh
     }
   }
   if (v.ownerCharacterId !== 0 && v.ownerCharacterId !== c.characterId && !hasBusinessKey(c, v) && !v.keys.has(c.characterId)) return;
+  // 12.12.2026: Mieter parkt selbst ein – Mietende gilt dann nicht als Entfernen durch Dritte
+  if (rentalLookup().renterOf(v.id) === c.characterId) rentalLookup().parkedByRenter(v.id);
   await park(p, v, garageId);
 }
 
@@ -397,6 +404,10 @@ export async function parkFromMenu(p: IvPlayer, c: Character, v: IvVehicle, insi
     notify(p, 'red', 'Garage', 'Das Fahrzeug steht zu weit von der Garage entfernt!');
     return;
   }
+  if (rentedToOther(c, v)) {
+    notify(p, 'red', 'Garage', 'Fahrzeug ist vermietet'); // 12.12.2026
+    return;
+  }
   if (!canLockOutside(c, v)) {
     notify(p, 'red', 'Garage', 'Du hast keinen Schlüssel für dieses Fahrzeug!');
     return;
@@ -434,6 +445,10 @@ export async function openGarageWindow(p: IvPlayer, c: Character, garageId: numb
 /* ---------- Abschleppen (menu_veh_tow) ---------- */
 export function tow(p: IvPlayer, c: Character, v: IvVehicle): void {
   if (c.fractionId !== TOW_FRACTION || c.fracRank < 3) return; // SEC-43: Bestand prüfte das nur im Client-Menü
+  if (rentedToOther(c, v)) {
+    notify(p, 'red', 'Garage', 'Fahrzeug ist vermietet'); // 12.12.2026: vermieteter Firmenwagen nicht abschleppbar
+    return;
+  }
   if (c.itemUse) return;
   c.itemUse = true;
   playAnimation(c, 'amb@medic@standing@timeofdeath@base', 'base', { flag: 49, duration: TOW_MS, progressbar: true, freeze: true });
@@ -442,6 +457,8 @@ export function tow(p: IvPlayer, c: Character, v: IvVehicle): void {
       try {
         if (c.dead || !stillSpawned(v) || !v.exists()) return;
         await withVehicleLock(p, v.id, 'Garage', async () => {
+          if (rentedToOther(c, v)) return; // 12.12.2026: nach der Wartezeit erneut prüfen
+          if (rentalLookup().renterOf(v.id) === c.characterId) rentalLookup().parkedByRenter(v.id); // Mieter schleppt selbst ab
           if (!(await impoundLocked(v))) return;
           notify(p, 'red', 'Garage', 'Das Fahrzeug wurde abgeschleppt!');
           logTow(c.characterId, v.id);

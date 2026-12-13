@@ -15,6 +15,7 @@ const inVeh = new Map<number, number>();
 const states = new Map<number, Record<string, unknown>>();
 const locks = new Map<number, number>();
 const deleted: number[] = [];
+const buckets = new Map<number, number>();
 const hashOf = (s: string) => {
   let h = 0;
   for (const ch of s.toLowerCase()) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0;
@@ -26,6 +27,7 @@ Object.assign(g, {
   DoesEntityExist: (e: number) => coords.has(e),
   GetEntityCoords: (e: number) => coords.get(e) ?? [0, 0, 0],
   GetAllVehicles: () => [...coords.keys()].filter((e) => e >= 500),
+  GetEntityRoutingBucket: (e: number) => buckets.get(e) ?? 0,
   GetEntityPopulationType: (e: number) => pop.get(e) ?? 7,
   GetEntityModel: (e: number) => models.get(e) ?? 0,
   GetVehicleType: (e: number) => types.get(e) ?? 'automobile',
@@ -149,6 +151,7 @@ interface FakePlayer {
   ped: number;
   c?: FakeChar;
   pos: { x: number; y: number; z: number };
+  dimension: number;
   events: string[];
   distanceTo(o: { x: number; y: number; z: number }): number;
   triggerEvent(name: string, ...a: unknown[]): void;
@@ -160,6 +163,7 @@ function makeChar(id: number, fractionId = 0): FakeChar {
   const p: FakePlayer = {
     ped: id,
     pos: { x: 0, y: 0, z: 0 },
+    dimension: 0,
     events: [],
     distanceTo(o) {
       return Math.hypot(o.x - this.pos.x, o.y - this.pos.y, o.z - this.pos.z);
@@ -232,7 +236,7 @@ const always = () => 0; // Abbruch und Verlust
 
 beforeEach(() => {
   T.resetTheft();
-  for (const m of [coords, pop, models, types, seats, inVeh, states, locks, ivVehicles, characters]) m.clear();
+  for (const m of [coords, pop, models, types, seats, inVeh, states, locks, ivVehicles, characters, buckets]) m.clear();
   rentalEntities.clear();
   notes.length = 0;
   calls.length = 0;
@@ -428,7 +432,7 @@ describe('Verlassene Spielerfahrzeuge', () => {
   function steal(): { c: FakeChar; v: FakeVeh } {
     const c = makeChar(1);
     const owner = makeChar(9);
-    void owner;
+    owner.player.pos = { x: 500, y: 0, z: 0 }; // weit weg (Eigentümer in der Nähe beendet den Diebstahl)
     const v = playerCar(510, 77, 9, [1, 0, 0]);
     T.startBreakIn(c.player as never, c as never, never);
     uses.at(-1)!.done();
@@ -459,5 +463,66 @@ describe('Verlassene Spielerfahrzeuge', () => {
     seats.delete(510);
     await T.theftTick(1_000_000 + 60 * 60_000);
     expect(impounded).toEqual([]);
+  });
+  it('12.12.2026: Eigentümer steht am leeren Fahrzeug → Diebstahl beendet', async () => {
+    steal();
+    seats.delete(510);
+    characters.get(9)!.player.pos = { x: 2, y: 0, z: 0 };
+    await T.theftTick(1_000_000);
+    expect(T.theftOf(510)).toBeUndefined();
+    await T.theftTick(1_000_000 + 60 * 60_000);
+    expect(impounded).toEqual([]);
+  });
+  it('12.12.2026: Eigentümer schließt per L ab/auf → Diebstahl beendet; Fremder nicht', () => {
+    const { c, v } = steal();
+    T.theftRecoveredBy(c as never, v as never); // Dieb hat keinen Schlüssel
+    expect(T.theftOf(510)).toBeDefined();
+    T.theftRecoveredBy(characters.get(9) as never, v as never);
+    expect(T.theftOf(510)).toBeUndefined();
+  });
+});
+
+describe('12.12.2026: Aufräumen', () => {
+  it('Fehlschlag/Abbruch am Spielerfahrzeug ohne geöffnetes Schloss → Eintrag weg, Alarm nicht doppelt', () => {
+    const c = makeChar(1);
+    playerCar(510, 77, 9, [1, 0, 0]);
+    T.startBreakIn(c.player as never, c as never, always);
+    expect(T.theftOf(510)).toBeDefined();
+    uses[0]!.done();
+    expect(T.theftOf(510)).toBeUndefined();
+    expect(calls).toHaveLength(1);
+    c.itemUse = false;
+    c.lockpicks = 3;
+    T.startBreakIn(c.player as never, c as never, never);
+    expect(calls).toHaveLength(1); // Alarm läuft noch – keine zweite Leitstellenmeldung
+    uses[1]!.onCancel!();
+    expect(T.theftOf(510)).toBeUndefined();
+  });
+  it('NPC-Fahrzeug: nach 15 min leer gelöscht, Eintrag entfernt; besetzt bleibt es', async () => {
+    const c = makeChar(1);
+    npcCar(501, [1, 0, 0]);
+    T.startBreakIn(c.player as never, c as never, never);
+    uses[0]!.done();
+    expect(T.theftOf(501)).toBeDefined();
+    const t0 = 2_000_000;
+    seats.set(501, new Map([[-1, 1]]));
+    await T.theftTick(t0);
+    await T.theftTick(t0 + 30 * 60_000);
+    expect(deleted).not.toContain(501);
+    seats.delete(501);
+    await T.theftTick(t0 + 31 * 60_000);
+    await T.theftTick(t0 + 31 * 60_000 + 14 * 60_000);
+    expect(T.theftOf(501)).toBeDefined();
+    await T.theftTick(t0 + 31 * 60_000 + 15 * 60_000);
+    expect(deleted).toContain(501);
+    expect(T.theftOf(501)).toBeUndefined();
+  });
+  it('nächstes Fahrzeug nur im eigenen Routing-Bucket', () => {
+    const c = makeChar(1);
+    npcCar(501, [1, 0, 0]);
+    buckets.set(501, 7);
+    expect(T.nearestVehicle(c.player as never)).toBe(0);
+    c.player.dimension = 7;
+    expect(T.nearestVehicle(c.player as never)).toBe(501);
   });
 });

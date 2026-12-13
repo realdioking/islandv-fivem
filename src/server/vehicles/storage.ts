@@ -5,6 +5,7 @@ import type { IvPlayer } from '../core/player';
 import { registerContainer } from '../inventory/containers';
 import { Inv, registerInventorySlot, type MoveContext } from '../inventory/slots';
 import { itemDef } from '../inventory/catalog';
+import { rentalLookup } from './access';
 import { allVehicles, vehicleByEntity, type IvVehicle } from './vehicle';
 
 /**
@@ -24,16 +25,18 @@ export function openTrunkNear(p: IvPlayer, c: Character): IvVehicle | undefined 
   if (GetVehiclePedIsIn(p.ped, false) !== 0 || c.inCamper) return undefined;
   for (const v of allVehicles()) {
     if (!v.trunkOpen || v.id < 0 || !v.exists()) continue;
+    if (rentalLookup().rentalKeyOnly(c, v)) continue; // 12.12.2026: Firmenmieter ohne echten Schlüssel – kein Kofferraum
     if (p.distanceTo(v.position()) <= TRUNK_RANGE) return v;
   }
   return undefined;
 }
 
 /** Handschuhfach: im Fahrzeug, das nicht abgeschlossen ist */
-export function gloveBoxOf(p: IvPlayer): IvVehicle | undefined {
+export function gloveBoxOf(p: IvPlayer, c: Character): IvVehicle | undefined {
   const ent = GetVehiclePedIsIn(p.ped, false);
   const v = ent ? vehicleByEntity(ent) : undefined;
-  return v && !v.locked ? v : undefined;
+  // 12.12.2026: Firmenmieter ohne echten Schlüssel – kein Handschuhfach
+  return v && !v.locked && !rentalLookup().rentalKeyOnly(c, v) ? v : undefined;
 }
 
 function trunkFor(ctx: MoveContext): IvVehicle | undefined {
@@ -58,7 +61,7 @@ export function registerVehicleStorage(): void {
     find(p, c, found) {
       for (const k of ['frac', 'humanLab', 'stateBank', 'flecca', 'storage', 'trunk', 'working', 'house', 'houseExpansion'] as const) if (found.has(k)) return null;
       if (c.inCamper) return null;
-      const v = gloveBoxOf(p);
+      const v = gloveBoxOf(p, c);
       return v ? { items: v.gloveBox.list(), maxWeight: GLOVEBOX_MAX, type: v.id, bag: v.gloveBox } : null;
     },
   });
@@ -104,8 +107,8 @@ export function registerVehicleStorage(): void {
   registerInventorySlot({
     code: Inv.GloveBox,
     name: 'Handschuhfach',
-    accept({ p, weight }) {
-      const v = gloveBoxOf(p);
+    accept({ p, c, weight }) {
+      const v = gloveBoxOf(p, c);
       if (!v) return false;
       if (v.gloveBox.weight() + weight > GLOVEBOX_MAX) {
         notify(p, 'red', 'Inventar', 'So viel platz hast du nicht mehr!');
@@ -113,16 +116,16 @@ export function registerVehicleStorage(): void {
       }
       return true;
     },
-    release({ p, itemId, amount }) {
-      const v = gloveBoxOf(p);
+    release({ p, c, itemId, amount }) {
+      const v = gloveBoxOf(p, c);
       if (!v) return 'abort';
       const have = v.gloveBox.amount(itemId);
       if (have <= 0 || have - amount < 0) return 'fail';
       v.gloveBox.take(itemId, amount);
       return 'ok';
     },
-    put({ p, itemId, amount }) {
-      const v = gloveBoxOf(p);
+    put({ p, c, itemId, amount }) {
+      const v = gloveBoxOf(p, c);
       if (!v || !itemDef(itemId)) return;
       v.gloveBox.add(itemId, amount);
     },

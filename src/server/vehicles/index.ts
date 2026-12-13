@@ -21,7 +21,7 @@ import { registerGarages } from './garage';
 import { registerVehicleMenu, setTrunk } from './menu';
 import { registerVehicleStorage } from './storage';
 import { registerVehicleRental } from './rental';
-import { registerVehicleTheft } from './theft';
+import { registerVehicleTheft, theftRecoveredBy } from './theft';
 import { allVehicles, type IvVehicle, vehicleByEntity } from './vehicle';
 
 /**
@@ -177,6 +177,7 @@ export function lockKey(p: IvPlayer, c: Character): boolean {
     // Bestand: außen ohne Speichern in der DB
     best.setLocked(!best.locked, false);
     setTrunk(best, false); // Audit 12.12.2026: auch den State Bag schließen (sonst bleibt die Klappe sichtbar offen)
+    theftRecoveredBy(c, best); // 12.12.2026: Eigentümer/Schlüsselinhaber schließt ab/auf → Diebstahl beendet
     notify(p, 'yellow', 'Fahrzeug', `Das Fahrzeug wurde ${best.locked ? 'abgeschlossen' : 'aufgeschlossen'}!`);
     return true;
   }
@@ -187,6 +188,7 @@ export function lockKey(p: IvPlayer, c: Character): boolean {
   if (access) {
     v.setLocked(!v.locked, true);
     if (v.locked) setTrunk(v, false); // Audit 12.12.2026: State Bag mitsetzen
+    theftRecoveredBy(c, v); // 12.12.2026: Diebstahl beendet
     notify(p, 'yellow', 'Fahrzeuginformation', `Das Fahrzeug wurde ${v.locked ? 'Abgeschlossen' : 'Aufgeschlossen'}!`);
   }
   p.triggerEvent('vehicleGui_changeDoor', v.locked);

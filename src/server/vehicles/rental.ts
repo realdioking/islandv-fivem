@@ -16,6 +16,7 @@ import { onPressE } from '../keypress/press-e';
 import { onPressL, PressLOrder } from '../keypress/press-l';
 import { member } from '../laptop/company';
 import { roundMoney } from '../../shared/math';
+import { hasBusinessKey, setRentalLookup } from './access';
 import { TEST_DRIVE } from './dealer';
 import { freeSpawn, garageById, returnToGarage, takeOutSilently, type SpawnPoint } from './garage';
 import { spawnType } from './model-type';
@@ -149,6 +150,8 @@ export interface Rental {
   warned: boolean;
   /** hatte der Mieter schon vorher einen echten Schlüssel (dann nicht entfernen) */
   hadKey: boolean;
+  /** 12.12.2026: Mieter hat den Firmenwagen selbst eingeparkt (sonst gilt „weg“ als Entfernen durch Dritte) */
+  parkedByRenter?: boolean;
 }
 const rentals = new Map<number, Rental>();
 /** Charaktere, deren Miete gerade angelegt wird (Doppelklick/parallele Zahlung) */
@@ -157,6 +160,23 @@ let plateCounter = 0;
 
 export const rentalOf = (characterId: number) => rentals.get(characterId);
 export const isRentalEntity = (entity: number) => !!entity && [...rentals.values()].some((r) => r.entity === entity);
+/** 12.12.2026: aktive Firmenmiete für character_vehicles.id */
+const businessRentalOf = (vehId: number) => (vehId > 0 ? [...rentals.values()].find((r) => r.kind === 'business' && r.vehId === vehId) : undefined);
+/** 12.12.2026: Firmenwagen ist gerade vermietet (Einparken/Aufschließen/Abschleppen durch Dritte gesperrt) */
+export const isRentedVehicle = (vehId: number) => !!businessRentalOf(vehId);
+
+// 12.12.2026: Zugriffssperre für Dritte während der Miete (access.ts, genutzt von garage.ts, index.ts, menu.ts, storage.ts)
+setRentalLookup({
+  renterOf: (vehId) => businessRentalOf(vehId)?.characterId,
+  rentalKeyOnly: (c, v) => {
+    const r = businessRentalOf(v.id);
+    return !!r && r.characterId === c.characterId && !r.hadKey && v.ownerCharacterId !== c.characterId && !hasBusinessKey(c, v);
+  },
+  parkedByRenter: (vehId) => {
+    const r = businessRentalOf(vehId);
+    if (r) r.parkedByRenter = true;
+  },
+});
 export const totalPrice = (pricePerHour: number, hours: number, deposit: number) => roundMoney(pricePerHour * hours + deposit);
 
 /** Schaden 0–1 aus Motor- und Karosseriezustand (Server-Natives, kein Client-Wert) */
@@ -174,6 +194,8 @@ export function depositRefund(deposit: number, damage: number, returned: boolean
 }
 
 const characterById = (characterId: number) => [...characters.values()].find((c) => c.characterId === characterId);
+/** 12.12.2026: Spieler ist noch mit genau diesem Charakter online (Disconnect/Charakterwechsel während eines awaits) */
+const stillOnline = (c: Character) => characters.get(c.accountId) === c;
 
 async function spawnCity(c: Character, station: RentalStation, offer: Extract<Offer, { kind: 'city' }>): Promise<{ entity: number; plate: string }> {
   const spot = freeSpawn(station.spawns());
@@ -214,11 +236,31 @@ async function spawnBusiness(c: Character, station: RentalStation, offer: Extrac
     notify(c.player, 'red', 'Mietwagen', 'Dieses Fahrzeug ist gerade nicht verfügbar.');
     throw new Error(`Firmenwagen ${offer.vehId} gehört nicht mehr der Firma`);
   }
+  // 12.12.2026: Verbindung während des Ausparkens getrennt → Fahrzeug zurück, Zahlung wird erstattet (Wurf)
+  if (!stillOnline(c)) {
+    await returnToGarage(v);
+    throw new Error(`Mieter ${c.characterId} nicht mehr online`);
+  }
   const income = roundMoney(offer.pricePerHour * hours);
-  if (income > 0 && !(await businessBankTransaction(offer.businessId, `Vermietung ${v.displayName} ${v.plate} (${hours} h)`, income, c.characterId))) {
+  let booked: boolean;
+  try {
+    booked = income <= 0 || (await businessBankTransaction(offer.businessId, `Vermietung ${v.displayName} ${v.plate} (${hours} h)`, income, c.characterId));
+  } catch (e) {
+    // 12.12.2026: Buchungsfehler (DB) – Fahrzeug nicht draußen stehen lassen, Zahlung wird über den Wurf erstattet
+    await returnToGarage(v).catch((x) => log.error(`Firmen-Mietwagen ${v.id} zurückstellen`, x));
+    notify(c.player, 'red', 'Mietwagen', 'Die Vermietung konnte nicht gebucht werden.');
+    throw e;
+  }
+  if (!booked) {
     await returnToGarage(v);
     notify(c.player, 'red', 'Mietwagen', 'Diese Firma vermietet nicht mehr.');
     throw new Error(`Firma ${offer.businessId} nicht gefunden`);
+  }
+  // 12.12.2026: nach der Buchung erneut prüfen – sonst Mieteinnahme zurückbuchen und Fahrzeug zurückstellen
+  if (!stillOnline(c)) {
+    if (income > 0) await businessBankTransaction(offer.businessId, `Vermietung ${v.plate} storniert (Mieter offline)`, -income, c.characterId).catch((e) => log.error(`Storno Firma ${offer.businessId}`, e));
+    await returnToGarage(v);
+    throw new Error(`Mieter ${c.characterId} nicht mehr online`);
   }
   const hadKey = v.keys.has(c.characterId);
   v.keys.add(c.characterId); // nur im Speicher – kein Eintrag in vehicle_key
@@ -241,6 +283,11 @@ export async function startRental(c: Character, stationId: string, offer: Offer,
   starting.add(c.characterId);
   try {
     const spawned = offer.kind === 'city' ? { ...(await spawnCity(c, station, offer)), hadKey: false } : await spawnBusiness(c, station, offer, hours);
+    // 12.12.2026: Verbindung während des Bereitstellens getrennt (Firmenwagen prüft spawnBusiness nach jedem await selbst)
+    if (offer.kind === 'city' && !stillOnline(c)) {
+      removeSpecialVehicle(spawned.entity);
+      throw new Error(`Mieter ${c.characterId} nicht mehr online`);
+    }
     const r: Rental = {
       characterId: c.characterId,
       accountId: c.accountId,
@@ -269,42 +316,62 @@ async function retryReturnToGarage(vehId: number, entity: number): Promise<void>
   for (let i = 0; i < 5; i++) {
     const v = vehicleById(vehId);
     if (!v || v.entity !== entity) return; // schon eingeparkt/abgeschleppt
-    if (await returnToGarage(v)) return;
+    try {
+      if (await returnToGarage(v)) return;
+    } catch (e) {
+      // 12.12.2026: flushStorage/UPDATE kann werfen – nächster Versuch statt Abbruch
+      log.error(`Firmen-Mietwagen ${vehId} zurückstellen (Versuch ${i + 1})`, e);
+    }
     await new Promise((res) => setTimeout(res, 2000));
   }
   log.warn(`Firmen-Mietwagen ${vehId} konnte nicht zurück in die Garage`);
 }
 
-/** Miete beenden: Fahrzeug entfernen, Kaution abrechnen. Idempotent. */
+/** Miete beenden: Kaution abrechnen, dann Fahrzeug entfernen. Idempotent. */
 export async function endRental(r: Rental, reason: EndReason): Promise<number> {
   if (rentals.get(r.characterId) !== r) return 0;
   rentals.delete(r.characterId);
   const exists = r.entity !== 0 && DoesEntityExist(r.entity);
   const v = r.kind === 'business' ? vehicleById(r.vehId) : undefined;
+  // 12.12.2026: Firmenwagen-Instanz weg, ohne dass der Mieter ihn eingeparkt hat (Dritte/System) → kein Verschulden
+  const removedByOthers = r.kind === 'business' && reason === 'destroyed' && (!v || v.entity !== r.entity) && !r.parkedByRenter;
   // Firmenwagen vom Mieter eingeparkt (Instanz weg): Schaden unbekannt → nur „nicht zurückgegeben“
-  const damage = exists ? damageOf(r.entity) : r.kind === 'business' ? 0 : 1;
+  const damage = removedByOthers ? 0 : exists ? damageOf(r.entity) : r.kind === 'business' ? 0 : 1;
   const returned = reason === 'return' && exists;
-  const refund = depositRefund(r.deposit, damage, returned);
+  const refund = removedByOthers ? roundMoney(r.deposit) : depositRefund(r.deposit, damage, returned);
   const kept = roundMoney(r.deposit - refund);
-  if (r.kind === 'city') removeSpecialVehicle(r.entity);
-  else {
-    if (v && !r.hadKey) v.keys.delete(r.characterId);
-    if (v && v.entity === r.entity) await retryReturnToGarage(r.vehId, r.entity);
-  }
+  // 12.12.2026: erst abrechnen, dann zurückstellen – ein Fehler beim Zurückstellen darf die Erstattung nicht verhindern
   const c = characterById(r.characterId);
-  if (refund > 0) {
-    if (c) c.bankTransaction('Mietwagen: Kaution zurück', refund);
-    else await db().execute('UPDATE `characters` SET `moneyBank` = `moneyBank` + ? WHERE `id` = ?', [refund, r.characterId]).catch((e) => log.error(`Kaution ${r.characterId}`, e));
-  }
-  if (r.kind === 'business' && kept > 0) {
-    await businessBankTransaction(r.businessId, `Mietwagen ${r.plate}: einbehaltene Kaution`, kept).catch((e) => log.error(`Kaution an Firma ${r.businessId}`, e));
+  try {
+    if (refund > 0) {
+      if (c) c.bankTransaction('Mietwagen: Kaution zurück', refund);
+      else await db().execute('UPDATE `characters` SET `moneyBank` = `moneyBank` + ? WHERE `id` = ?', [refund, r.characterId]).catch((e) => log.error(`Kaution ${r.characterId}`, e));
+    }
+    if (r.kind === 'business' && kept > 0) {
+      await businessBankTransaction(r.businessId, `Mietwagen ${r.plate}: einbehaltene Kaution`, kept).catch((e) => log.error(`Kaution an Firma ${r.businessId}`, e));
+    }
+  } finally {
+    try {
+      if (r.kind === 'city') removeSpecialVehicle(r.entity);
+      else {
+        if (v && !r.hadKey) v.keys.delete(r.characterId);
+        if (v && v.entity === r.entity) await retryReturnToGarage(r.vehId, r.entity);
+      }
+    } catch (e) {
+      log.error(`Mietwagen ${r.plate} entfernen`, e);
+    }
   }
   if (c && reason !== 'left') {
-    const why = { return: 'Danke für die Rückgabe!', expired: 'Die Mietzeit ist abgelaufen – das Fahrzeug wurde abgeholt.', destroyed: 'Der Mietwagen ist nicht mehr verfügbar.', left: '' }[reason];
+    const why = {
+      return: 'Danke für die Rückgabe!',
+      expired: 'Die Mietzeit ist abgelaufen – das Fahrzeug wurde abgeholt.',
+      destroyed: removedByOthers ? 'Der Mietwagen wurde vom Vermieter eingezogen.' : 'Der Mietwagen ist nicht mehr verfügbar.',
+      left: '',
+    }[reason];
     const money = r.deposit > 0 ? ` Kaution: $${refund} von $${r.deposit} zurück${damage > 0 ? ` (Schaden ${Math.round(damage * 100)} %)` : ''}.` : '';
     notify(c.player, reason === 'return' ? 'green' : 'yellow', 'Mietwagen', `${why}${money}`, 20);
   }
-  log.info(`Miete ${r.plate} (Charakter ${r.characterId}) beendet: ${reason}, Kaution ${refund}/${r.deposit}`);
+  log.info(`Miete ${r.plate} (Charakter ${r.characterId}) beendet: ${reason}${removedByOthers ? ' (durch Dritte)' : ''}, Kaution ${refund}/${r.deposit}`);
   return refund;
 }
 
@@ -318,20 +385,25 @@ const vehicleEmpty = (entity: number) => [-1, 0, 1, 2].every((seat) => !GetPedIn
 /** Alle 15 s: Warnung 5 min vorher, Ende (an einer Verleihstelle abgestellt zählt als Rückgabe), Fahrzeug weg */
 export async function rentalTick(now = Date.now()): Promise<void> {
   for (const r of [...rentals.values()]) {
-    const v = r.kind === 'business' ? vehicleById(r.vehId) : undefined;
-    const gone = !DoesEntityExist(r.entity) || (r.kind === 'business' && (!v || v.entity !== r.entity));
-    if (gone) {
-      await endRental(r, 'destroyed');
-      continue;
-    }
-    if (now >= r.endsAt) {
-      await endRental(r, vehicleAtStation(r.entity) && vehicleEmpty(r.entity) ? 'return' : 'expired');
-      continue;
-    }
-    if (!r.warned && r.endsAt - now <= WARN_BEFORE_MS) {
-      r.warned = true;
-      const c = characterById(r.characterId);
-      if (c) notify(c.player, 'yellow', 'Mietwagen', `Deine Miete (${r.plate}) endet in 5 Minuten. Gib das Fahrzeug an einer Verleihstelle zurück, sonst verfällt die Kaution.`, 30);
+    // 12.12.2026: ein Fehler bei einer Miete bricht die Schleife für die übrigen nicht ab
+    try {
+      const v = r.kind === 'business' ? vehicleById(r.vehId) : undefined;
+      const gone = !DoesEntityExist(r.entity) || (r.kind === 'business' && (!v || v.entity !== r.entity));
+      if (gone) {
+        await endRental(r, 'destroyed');
+        continue;
+      }
+      if (now >= r.endsAt) {
+        await endRental(r, vehicleAtStation(r.entity) && vehicleEmpty(r.entity) ? 'return' : 'expired');
+        continue;
+      }
+      if (!r.warned && r.endsAt - now <= WARN_BEFORE_MS) {
+        r.warned = true;
+        const c = characterById(r.characterId);
+        if (c) notify(c.player, 'yellow', 'Mietwagen', `Deine Miete (${r.plate}) endet in 5 Minuten. Gib das Fahrzeug an einer Verleihstelle zurück, sonst verfällt die Kaution.`, 30);
+      }
+    } catch (e) {
+      log.error(`Miete ${r.plate} (Charakter ${r.characterId})`, e);
     }
   }
 }

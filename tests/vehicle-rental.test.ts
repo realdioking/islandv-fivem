@@ -48,11 +48,16 @@ const sql: { sql: string; params: unknown[] }[] = [];
 const bizVehicles = new Map<number, { id: number; businessID: number; inGarage: number; numberPlate: string; displayName: string }>();
 const spawnedBiz = new Map<number, FakeVeh>();
 const garageReturns: number[] = [];
+/** 12.12.2026: Fehlerfälle (Buchung wirft, Zurückstellen wirft, Verbindung während des Ausparkens getrennt) */
+let bankThrows = false;
+let returnThrows = 0;
+let onTakeOut: (() => void) | null = null;
 
 vi.mock('../src/server/core/notify', () => ({ notify: (_p: unknown, _c: string, _h: string, text: string) => notes.push({ text }) }));
 vi.mock('../src/server/character/character', () => ({ characters, characterOf: (p: { c: FakeChar }) => p.c }));
 vi.mock('../src/server/business/bank', () => ({
   businessBankTransaction: async (id: number, _t: string, amount: number) => {
+    if (bankThrows) throw new Error('DB weg');
     bizBank.push({ id, amount });
     return id !== 404;
   },
@@ -73,6 +78,7 @@ vi.mock('../src/server/vehicles/garage', () => ({
   freeSpawn: (s: { x: number; y: number; z: number; r: number }[]) =>
     s.find((p) => [...coords.values()].every(([x, y]) => Math.hypot(x! - p.x, y! - p.y) > 1.5)),
   takeOutSilently: async (vehId: number) => {
+    onTakeOut?.();
     const row = bizVehicles.get(vehId);
     if (!row || row.inGarage !== 1) return null;
     row.inGarage = 0;
@@ -83,6 +89,10 @@ vi.mock('../src/server/vehicles/garage', () => ({
     return v;
   },
   returnToGarage: async (v: FakeVeh) => {
+    if (returnThrows > 0) {
+      returnThrows--;
+      throw new Error('flushStorage');
+    }
     garageReturns.push(v.id);
     spawnedBiz.delete(v.id);
     coords.delete(v.entity);
@@ -144,6 +154,7 @@ interface FakePlayer {
 }
 
 const R = await import('../src/server/vehicles/rental');
+const A = await import('../src/server/vehicles/access');
 const special = await import('../src/server/vehicles/special');
 const LSIA = R.STATIONS[0]!;
 
@@ -188,6 +199,9 @@ beforeEach(() => {
   for (const m of [coords, health, seats, locks, characters, members, bizVehicles, spawnedBiz]) m.clear();
   for (const a of [notes, payments, bizBank, sql, deleted, garageReturns]) a.length = 0;
   fleetTable = 'missing';
+  bankThrows = false;
+  returnThrows = 0;
+  onTakeOut = null;
 });
 
 describe('Preise und Kaution', () => {
@@ -353,5 +367,102 @@ describe('Firmenverleih', () => {
     await expect(R.startRental(c as never, 'lsia', { ...offer!, pricePerHour: 100 }, 1, 1000)).rejects.toThrow();
     expect(bizBank).toEqual([]);
     expect(bizVehicles.get(55)!.inGarage).toBe(1);
+  });
+});
+
+describe('12.12.2026: Firmenmiete – Sperren und Fehlerfälle', () => {
+  beforeEach(() => {
+    bizVehicles.set(55, { id: 55, businessID: 7, inGarage: 1, numberPlate: 'BIZ55', displayName: 'Karin Futo' });
+    fleetTable = [{ vehicleID: 55, businessID: 7, pricePerHour: 200 }];
+  });
+  async function rent(c: FakeChar) {
+    const [offer] = await R.businessOffers();
+    return R.startRental(c as never, 'lsia', offer!, 1, 1000);
+  }
+  it('vermietet: nur der Mieter hat Zugriff (Firmenmitglied gesperrt), Behälter nur mit echtem Schlüssel', async () => {
+    const c = makeChar(1);
+    const member = makeChar(2);
+    expect(R.isRentedVehicle(55)).toBe(false);
+    await rent(c);
+    const v = spawnedBiz.get(55)!;
+    expect(R.isRentedVehicle(55)).toBe(true);
+    expect(A.rentedToOther(member as never, v as never)).toBe(true);
+    expect(A.rentedToOther(c as never, v as never)).toBe(false);
+    expect(A.canLockOutside(member as never, v as never)).toBe(false);
+    expect(A.canUseInside(member as never, v as never)).toBeNull();
+    // Mieter: Schlüssel zählt vor der Fraktionsregel (auch mit Fraktion ≠ 0)
+    expect(A.canUseInside({ ...c, fractionId: 5 } as never, v as never)).toBe('key');
+    // nur Speicher-Mietschlüssel → kein Kofferraum/Handschuhfach
+    expect(A.rentalLookup().rentalKeyOnly(c as never, v as never)).toBe(true);
+    expect(A.rentalLookup().rentalKeyOnly(member as never, v as never)).toBe(false);
+  });
+  it('Fahrzeug von Dritten entfernt → volle Kaution an den Mieter, nichts an die Firma', async () => {
+    const c = makeChar(1);
+    await rent(c);
+    const v = spawnedBiz.get(55)!;
+    spawnedBiz.delete(55); // z. B. Admin/Verwaltung hat den Wagen eingezogen
+    coords.delete(v.entity);
+    await R.rentalTick();
+    expect(R.rentalOf(1)).toBeUndefined();
+    expect(c.bank).toBe(1000);
+    expect(bizBank).toEqual([{ id: 7, amount: 200 }]); // nur die Miete
+  });
+  it('Mieter parkt selbst ein → Kaution laut Einbehalt (an die Firma)', async () => {
+    const c = makeChar(1);
+    await rent(c);
+    const v = spawnedBiz.get(55)!;
+    A.rentalLookup().parkedByRenter(55);
+    spawnedBiz.delete(55);
+    coords.delete(v.entity);
+    await R.rentalTick();
+    expect(c.bank).toBe(0);
+    expect(bizBank.at(-1)).toEqual({ id: 7, amount: 1000 });
+  });
+  it('Zurückstellen wirft → Kaution trotzdem erstattet, nächster Versuch stellt zurück', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const c = makeChar(1);
+      const r = await rent(c);
+      returnThrows = 1;
+      const p = R.endRental(r, 'return');
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(await p).toBe(1000);
+      expect(c.bank).toBe(1000);
+      expect(garageReturns).toEqual([55]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('Tick: Fehler bei einer Miete bricht die übrigen nicht ab', async () => {
+    const a = makeChar(1);
+    const b = makeChar(2);
+    const ra = await R.startRental(a as never, 'lsia', city, 1, 1000);
+    const ein = R.STATIONS[1]!;
+    b.player.pos = { x: ein.ped.x + 1, y: ein.ped.y, z: ein.ped.z };
+    const rb = await R.startRental(b as never, 'einreise', city, 1, 1000);
+    a.bankTransaction = () => {
+      throw new Error('kaputt');
+    };
+    await R.rentalTick(ra.endsAt + 1);
+    expect(R.rentalOf(1)).toBeUndefined();
+    expect(R.rentalOf(2)).toBeUndefined();
+    expect(b.bank).toBe(1000); // zweite Miete trotz Fehler der ersten abgerechnet (an der Verleihstelle = Rückgabe)
+    expect(deleted).toContain(rb.entity);
+  });
+  it('Buchung wirft → Fahrzeug zurück in die Garage, Fehler weitergereicht (Zahlung wird erstattet)', async () => {
+    const c = makeChar(1);
+    bankThrows = true;
+    await expect(rent(c)).rejects.toThrow('DB weg');
+    expect(garageReturns).toEqual([55]);
+    expect(bizVehicles.get(55)!.inGarage).toBe(1);
+    expect(R.rentalOf(1)).toBeUndefined();
+  });
+  it('Verbindung während des Ausparkens getrennt → Fahrzeug zurück, keine Miete, keine Buchung', async () => {
+    const c = makeChar(1);
+    onTakeOut = () => characters.delete(1);
+    await expect(rent(c)).rejects.toThrow('nicht mehr online');
+    expect(garageReturns).toEqual([55]);
+    expect(bizBank).toEqual([]);
+    expect(R.rentalOf(1)).toBeUndefined();
   });
 });
