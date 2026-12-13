@@ -413,6 +413,16 @@ describe('Akte bearbeiten / löschen', () => {
     expect(executed.at(-1)!.sql).toContain('ORDER BY `id` LIMIT 1');
     expect(executed.at(-1)!.params).toEqual([400, 1, 100]);
   });
+  it('13.12.2026: removeCrime – Paragraph mit Hafteinheiten löscht ohne Erlass-Mail, Bußgeld-Paragraph mit Mail', async () => {
+    routes = [['SELECT `id` FROM `character_crime`', () => [{ id: 78 }]]];
+    await A.removeCrime(lspd.player, 400, 1, 101, 'lspd');
+    expect(executed.some((e) => e.sql === 'DELETE FROM `character_crime` WHERE `id` IN (?)')).toBe(true);
+    expect(executed.some((e) => e.sql.includes('INSERT INTO `character_emails`'))).toBe(false);
+    expect(notes(3).at(-1)!.text).toContain('§2 Viel zu schnell');
+    executed.length = 0;
+    await A.removeCrime(lspd.player, 400, 1, 100, 'lspd');
+    expect(executed.some((e) => e.sql.includes('INSERT INTO `character_emails`'))).toBe(true);
+  });
   it('12.12.2026: removeCrime – Rekrut (Rang 0) darf nicht löschen, ab Rang 1 wie bisher', async () => {
     const rank = lspd.fracRank;
     lspd.fracRank = 0;

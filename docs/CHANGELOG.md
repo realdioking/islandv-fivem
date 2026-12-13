@@ -6,6 +6,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 ## 13.12.2026 – Wünsche Runde 7
 
 - **Laptop:** GOV sieht die GOV-App und die Army die Army-App jetzt in jedem Rang (vorher erst ab Rang 12). Leitungsknöpfe (Rang, Kick, Rechte) bleiben der Leitung vorbehalten; Unit-Chiefs und -Commander können so Mitglieder in ihre Unit aufnehmen.
+- **Akten:** Die „Akte erlassen“-Mail kommt nur noch bei reinen Bußgeld-Paragraphen. Wird ein Eintrag mit Hafteinheiten gelöscht, gibt es keine Mail mehr (wie schon bei der Vergabe).
 - **Karte:** Hang und Anwesen am früheren Devin-Weston-Anwesen (Tongva Estate) werden jetzt für alle automatisch geladen – man fällt dort nicht mehr durch.
 
 ## 13.12.2026 – Wünsche Runde 6

@@ -468,6 +468,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 - [ ] Weston-Anwesen ohne `/mapdiag`: nach Serverneustart und GTA-Neustart Hang/Anwesen sofort da, kein Durchfallen; aus der Ferne (> 200 m) keine falschen LODs/Flackern
 - [ ] GOV Rang 1–11 im Dienst: GOV-App sichtbar, keine Rang-/Kick-Knöpfe; Army Rang 1–11 entsprechend Army-App
+- [ ] Akte: Eintrag mit Hafteinheiten löschen → keine Mail; reines Bußgeld vergeben/löschen → Bußgeld- bzw. Erlass-Mail
 - [ ] Secret-Service-/SF-Chief oder -Commander unter Rang 12: in der eigenen App Spieler in die Unit aufnehmen/entfernen
 
 ## Bereits ingame getestet

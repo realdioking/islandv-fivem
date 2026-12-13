@@ -565,9 +565,13 @@ export async function removeCrime(p: IvPlayer, characterId: number, reasonId: nu
   }
 
   if (paragraphText) {
-    // Audit 12.12.2026: passende „Akte erlassen“-Mail statt Bußgeldmail über 0 $
-    if (target) await createCrimeRemovedEmail(target, paragraphText, reasonId, paragraphId);
-    else await createCrimeRemovedEmail({ characterId, firstname: first, lastname: last, gender: false }, paragraphText, reasonId, paragraphId);
+    // Audit 12.12.2026: passende „Akte erlassen“-Mail statt Bußgeldmail über 0 $.
+    // 13.12.2026 (Betreiberwunsch): nur bei reinem Bußgeld (Preis > 0, keine Hafteinheiten) – wie die Bußgeldmail bei der Vergabe
+    const para = paragraphs.find((x) => x.paragraph === paragraphId);
+    if (para && para.price > 0 && para.time === 0) {
+      if (target) await createCrimeRemovedEmail(target, paragraphText, reasonId, paragraphId);
+      else await createCrimeRemovedEmail({ characterId, firstname: first, lastname: last, gender: false }, paragraphText, reasonId, paragraphId);
+    }
     // Audit 12.12.2026: nur so viele offene Bußgeldmails erledigen, wie Einträge archiviert wurden (älteste zuerst)
     await db().execute(
       `UPDATE \`character_emails\` SET \`paid\` = 1 WHERE \`character_id\` = ? AND \`crime_category\` = ? AND \`crime_paragraph\` = ? AND \`paid\` = 0 AND \`fine\` > 0 ORDER BY \`id\` LIMIT ${Math.trunc(removed)}`,
