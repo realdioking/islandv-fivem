@@ -76,6 +76,7 @@ export function vehicleInItems(ctx: { fractionID: number; fmedic: boolean; atBur
   ];
   if (ctx.fractionID === 1 || ctx.fmedic) m.push({ id: 7, title: 'Ausladen', image: 'ambulance.png', command: 'menu_ped_putInHospital' });
   if ([2, 3, 6].includes(ctx.fractionID) && ctx.atBurnSpot) m.push({ id: 7, title: 'Gegenstände zerstören', image: 'deleteItems.png', command: 'menu_veh_deleteInventory' });
+  m.push({ id: 8, title: 'Wartung', image: 'car.png', command: 'menu_in_veh_maintenance' }); // 13.12.2026 MAINT
   return m;
 }
 
@@ -91,6 +92,7 @@ export function vehicleOutItems(ctx: { fractionID: number; fractionRank: number 
   ];
   if (ctx.fractionID === 4 && ctx.fractionRank >= 3) m.push({ id: 7, title: 'Abschleppen', image: 'tow.png', command: 'menu_veh_tow' });
   if (ctx.fractionID === 4) m.push({ id: 8, title: 'Abmelden', image: 'plate.png', command: 'menu_veh_unplate' });
+  m.push({ id: 9, title: 'Wartung', image: 'car.png', command: 'menu_veh_maintenance' }); // 13.12.2026 MAINT: Kilometer, Ölwechsel/Reifen
   return m;
 }
 

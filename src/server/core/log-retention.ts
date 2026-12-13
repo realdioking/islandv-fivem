@@ -66,6 +66,9 @@ export const LOG_TABLES: Readonly<Record<string, { category: LogCategory; reason
   log_fractionactivity: { category: 'support', reason: 'Fraktionsbeitritte/-austritte – Mitgliedschaftsstreit' },
   log_door_access: { category: 'support', reason: 'Fraktionstüren/-Jumppoints auf-/abgeschlossen (V054) – /tuerlog der Fraktionsleitung' },
   log_special_unit: { category: 'support', reason: 'Special Units: Codename/Chief/Commander/Mitgliedschaft (V062) – Nachweis bei Streit' },
+  log_dirty_money: { category: 'support', reason: 'Schwarzgeld ausgegeben/gewaschen (V071, CRIME2) – Betrug, Dupes' },
+  log_smuggling: { category: 'support', reason: 'Schmuggelaufträge (V071, CRIME2) – Nachweis Auszahlung/Abfangen' },
+  log_vehicle_maintenance: { category: 'support', reason: 'Fahrzeugwartung mit Zahlung (V075, MAINT) – Rückerstattung bei Streit' },
   log_service_number: { category: 'support', reason: 'Dienstnummer-Änderungen (V058) – Verwaltungs-Tab der Leitung, Nachweis bei Streit (Betreiber: 1 Monat)' },
   // C – von Spielfunktionen gelesen
   log_activity: { category: 'feature', reason: 'Tagesaktivität; Waffenherstellung liest den heutigen Wert' },

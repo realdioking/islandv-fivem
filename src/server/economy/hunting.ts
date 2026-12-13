@@ -14,6 +14,7 @@ import { onPressE } from '../keypress/press-e';
 import { addLspdCall } from '../phone/service';
 import { weaponHash } from '../weapons/hashes';
 import { distance3 } from '../../shared/math';
+import { recordHuntKill } from './competitions';
 import { ANIMALS, GUT_RANGE, HUNT_STATE_KEY, HUNTING_AREAS, HUNTING_DEALER, HUNTING_WEAPON, type AnimalDef, type HuntingArea } from '../../shared/hunting';
 
 /**
@@ -334,6 +335,7 @@ function startGutting(c: Character, a: Animal, random: () => number): void {
     }
     notify(p, 'green', 'Jagd', `Tier ausgenommen (${a.def.name}): ${got.join(", ")}.`);
     log.info(`${c.characterId} hat ${a.def.name} ausgenommen${hasHuntingLicense(c) ? '' : ' (ohne Jagdschein)'}`);
+    recordHuntKill(c, a.def.kind, a.def.name); // Wettbewerbe: Jagdpunkte nur für die Wertung (13.12.2026, economy/competitions.ts)
     if (!hasHuntingLicense(c)) reportPoaching(c, at, a.def.name, random);
   }, ms);
 }

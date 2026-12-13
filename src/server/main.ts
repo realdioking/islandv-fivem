@@ -106,6 +106,8 @@ import { loadRadarStations, registerRadar } from './fraction/air-sea-radar';
 import { loadDealerClosures } from './fraction/dealer-closure';
 import { loadSzenarios, registerSzenarios } from './fraction/szenario';
 import { registerShopRob } from './economy/shoprob';
+import { registerCrimeContracts } from './crime/contracts';
+import { registerBurglary } from './crime/burglary';
 import { loadFarming, registerFarming } from './economy/farming';
 import { loadJobs, registerJobs } from './economy/jobs';
 import { registerAutoRestart } from './admin/restart';
@@ -130,7 +132,9 @@ import { loadEventObjects, registerEventObjects } from './events/event-objects';
 import { registerSeasonal } from './events/seasonal';
 import { registerHolidays } from './events/holidays';
 import { registerEventFramework } from './events/event-framework';
-import { loadCalendar, registerCalendar } from './events/calendar';
+import { currentSeason, loadCalendar, registerCalendar } from './events/calendar';
+import { loadRaces, registerRaces } from './races/races';
+import { loadCompetitions, registerCompetitions } from './economy/competitions';
 import { loadTraining, registerTraining } from './character/training';
 import { registerLights } from './core/lights';
 import { loadWeed, registerWeed } from './fraction/weed';
@@ -149,6 +153,7 @@ import { registerVehicleOccupants } from './vehicles/occupants';
 import { registerToolItems } from './inventory/use/tools';
 import { registerPlacedObjects } from './world/placed-objects';
 import { registerVehicleItems } from './vehicles/vehicle-items';
+import { registerVehicleMaintenance } from './vehicles/maintenance';
 import { registerFieldItems } from './death/field-items';
 import { registerFractionStorageSlot } from './fraction/storage-slot';
 import { registerMonitoring, startMonitoring } from './core/monitoring';
@@ -156,6 +161,8 @@ import { registerOps, startOps } from './ops'; // 13.12.2026 OPS: Fehlertelemetr
 import { registerChecklist } from './devtools/checklist';
 import { closeStaleDutySessions, registerDutyTime } from './fraction/duty-time';
 import { registerLaptopDutyTime } from './laptop/duty-time';
+import { loadLaunderingPoints, registerLaundering } from './economy/laundering'; // 13.12.2026 CRIME2
+import { loadSmuggling, registerSmuggling } from './economy/smuggling'; // 13.12.2026 CRIME2
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -255,6 +262,8 @@ export function registerSystems(): void {
   registerRadar();
   registerSzenarios();
   registerShopRob();
+  registerCrimeContracts(); // 13.12.2026 CRIME1: anonymes Auftragsbrett (Laptop „Auftragsbrett“, /auftrag)
+  registerBurglary(); // 13.12.2026 CRIME1: Hauseinbruch mit Dietrich (NPC-Beute, stiller Alarm)
   registerFarming();
   registerJobs();
   registerFishing();
@@ -282,6 +291,8 @@ export function registerSystems(): void {
   registerHolidays();
   registerEventFramework();
   registerCalendar(); // 13.12.2026: Saison- und Event-Kalender (Handy-App „Kalender“, Effekte, /kalender)
+  registerRaces(); // 13.12.2026 RACE: Rennstrecken mit Bestzeiten (/strecke, E am Start, Handy-App „Rennen“)
+  registerCompetitions(currentSeason); // 13.12.2026: Wettbewerbe Angeln/Jagd (Handy-App „Wettbewerbe“, /wettbewerb, /turnier; Saison nur lesend)
   registerAutoRestart();
   registerWeed();
   registerCamper();
@@ -298,6 +309,7 @@ export function registerSystems(): void {
   registerToolItems();
   registerPlacedObjects();
   registerVehicleItems();
+  registerVehicleMaintenance(); // 13.12.2026 MAINT: Fahrzeugwartung (Ölwechsel/Reifen, X-Menü „Wartung“)
   registerFieldItems();
   registerFractionStorageSlot();
   registerMonitoring();
@@ -305,6 +317,8 @@ export function registerSystems(): void {
   registerChecklist(); // 13.12.2026: Ingame-Testcheckliste (/checkliste, nur Testserver)
   registerDutyTime(); // 13.12.2026 DUTY: Dienstzeiterfassung Staatsfraktionen (Minutentakt, Aufbewahrung)
   registerLaptopDutyTime(); // 13.12.2026 DUTY: Laptop-Reiter „Dienstzeiten“
+  registerLaundering(); // 13.12.2026 CRIME2: Schwarzgeld, /waschen, /waschadmin
+  registerSmuggling(); // 13.12.2026 CRIME2: Schmuggel See/Luft, Army-Radar, /schmuggel, /schmuggeladmin
 }
 
 async function start(): Promise<void> {
@@ -329,6 +343,13 @@ async function start(): Promise<void> {
   log.info(`Heat: ${await loadHeat(db)} Einträge geladen`);
   log.info(`Händler-Schließungen: ${await loadDealerClosures(db)} geladen`);
   log.info(`Radarstationen: ${await loadRadarStations(db)} geladen`);
+  // CRIME2 (13.12.2026): ein Fehler legt nur Wäscher/Schmuggel still, nicht den Server
+  await loadLaunderingPoints(db)
+    .then((n) => log.info(`Geldwäscher: ${n} Punkte geladen`))
+    .catch((e: unknown) => log.error('Geldwäscher nicht geladen', e));
+  await loadSmuggling(db)
+    .then((s) => log.info(`Schmuggel: ${s.routes} Routen, ${s.zones} Radarzonen geladen`))
+    .catch((e: unknown) => log.error('Schmuggelrouten nicht geladen', e));
   await loadAcSettings(db);
   await loadBalance(db);
   await loadItemCatalog(db);
@@ -380,6 +401,12 @@ async function start(): Promise<void> {
   await loadCalendar(db)
     .then((n) => log.info(`Kalender: ${n} laufende/kommende Termine geladen`))
     .catch((e) => log.error('Kalender nicht geladen – Termine und Effekte ruhen', e));
+  // Rennstrecken (13.12.2026): ein Fehler legt nur die Rennen still
+  await loadRaces(db)
+    .then((n) => log.info(`Rennstrecken: ${n} geladen`))
+    .catch((e) => log.error('Rennstrecken nicht geladen – Rennen ruhen', e));
+  // Wettbewerbe (13.12.2026): laufendes Turnier; ein Fehler legt nur das Turnier still (Wochenwertung läuft im Takt)
+  await loadCompetitions(db).catch((e) => log.error('Wettbewerbe: laufendes Turnier nicht geladen', e));
 
   registerSystems();
 

@@ -33,6 +33,7 @@ import FunkHud from "./FunkHud"
 import PhoneIsland from "./PhoneIsland"
 import Tutorial from "./Tutorial"
 import Taximeter from "./Taximeter"
+import RaceHud from "./RaceHud"
     
 export default Components.register({
     name: "Hud",
@@ -61,7 +62,8 @@ export default Components.register({
         FunkHud,
         PhoneIsland,
         Tutorial,
-        Taximeter
+        Taximeter,
+        RaceHud
     },
     data() {
         return {
@@ -77,6 +79,7 @@ export default Components.register({
                 PhoneIsland,
                 Tutorial,
                 Taximeter,
+                RaceHud,
                 Announce,
             ]
         }

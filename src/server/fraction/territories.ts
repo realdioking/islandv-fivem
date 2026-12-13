@@ -17,6 +17,7 @@ import { onShopFightEnd, setLocationOwnerLookup, shopFights, usableLocations, ty
 import { addHeat, heatOf, subjectOf } from './heat';
 import { Fraction, isGang } from '../../shared/fractions';
 import { roundMoney } from '../../shared/math';
+import { payCrimeMoney } from '../economy/laundering';
 
 /**
  * Gang-Gebiete mit Schutzgeld (Betreiber 12.12.2026: „fangen wir an“).
@@ -328,7 +329,8 @@ export function collectProtection(c: Character, now = Date.now(), random: () => 
   const amount = roundMoney(COLLECT_AMOUNT.get());
   if (amount <= 0) return 'Hier gibt es gerade nichts zu holen.';
   collectedAt.set(shop.id, now);
-  c.handTransaction(`Schutzgeld ${shop.name} (${t.name})`, amount);
+  // CRIME2 (13.12.2026): per Einstellung laundering.dirtyProtection als Schwarzgeld (Standard: Bargeld wie bisher)
+  payCrimeMoney(c, 'protection', amount, `Schutzgeld ${shop.name} (${t.name})`);
   addHeat(subjectOf(c), COLLECT_HEAT.get(), { x: shop.x, y: shop.y, z: shop.z }, now, random);
   if (random() * 100 < COLLECT_REPORT.get()) reportToPolice(shop, shop, random);
   log.info(`Schutzgeld: ${c.characterId} (${c.fractionId}) kassiert $ ${amount} an Laden ${shop.id} im Gebiet ${t.id}`);

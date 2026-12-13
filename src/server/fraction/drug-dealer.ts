@@ -17,6 +17,7 @@ import { onPressE } from '../keypress/press-e';
 import { fractionById, fractionTransaction } from './core';
 import { round2, roundMoney } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
+import { payCrimeMoney } from '../economy/laundering';
 
 /**
  * FRA-02 Paket a – Drogen-/Schwarzmarkthändler:
@@ -276,8 +277,9 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
   const price = roundMoney(dealerPrice(c, dealerItem) * sold);
   addHeatFor(c, HEAT.dealerSalePerItem * sold, d.pos); // Phase 3
   const money = roundMoney(price * o.payoutShare);
-  c.handTransaction(`Verkauf von Item ${itemName(itemId)}(${itemId}) bei Dealer ${d.id} für $${money}`, money);
-  notify(p, 'green', o.hint ? 'Verkäufer' : header, o.doneText(sold, money));
+  // CRIME2 (13.12.2026): per Einstellung laundering.dirtyDealer als Schwarzgeld (Standard: Bargeld wie bisher)
+  const paid = payCrimeMoney(c, 'dealer', money, `Verkauf von Item ${itemName(itemId)}(${itemId}) bei Dealer ${d.id} für $${money}`);
+  notify(p, 'green', o.hint ? 'Verkäufer' : header, o.doneText(sold, money) + (paid === 'dirty' ? ' (Schwarzgeld)' : ''));
   const owner = d.owningFractionId > 0 ? fractionById(d.owningFractionId) : undefined;
   if (owner) {
     const share = price * o.ownerShare;

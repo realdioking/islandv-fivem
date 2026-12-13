@@ -233,6 +233,15 @@ let warrantHooks: { can: (c: Character, houseId: number) => boolean; entered: (c
 export function setHouseWarrantHooks(impl: typeof warrantHooks): void {
   warrantHooks = impl;
 }
+/**
+ * 13.12.2026 CRIME1 Hauseinbruch (crime/burglary.ts): Einbrecher nach erfolgreichem Aufbrechen sowie SAPD/FIB im Dienst
+ * während eines laufenden Einbruchs dürfen das abgeschlossene Haus betreten/verlassen – NUR das Haus, nie Keller oder
+ * Hauslager (openHouseStorage bleibt unverändert). Ohne laufenden Einbruch liefert `can` false – Verhalten unverändert.
+ */
+let burglaryHooks: { can: (c: Character, houseId: number) => boolean } = { can: () => false };
+export function setHouseBurglaryHooks(impl: typeof burglaryHooks): void {
+  burglaryHooks = impl;
+}
 
 async function toggleLock(p: IvPlayer, h: House, text: (open: boolean) => string): Promise<void> {
   h.open = !h.open;
@@ -321,7 +330,7 @@ export const businessInterior = (price: number) => (price > 1_500_000 ? 43 : pri
 export function enterHouse(p: IvPlayer, c: Character, id: number): void {
   const h = houseAtDoor(p, id);
   if (!h) return;
-  if (!h.open && !warrantHooks.can(c, h.id)) return notify(p, 'red', 'Haus', 'Das Haus ist Abgeschlossen!');
+  if (!h.open && !warrantHooks.can(c, h.id) && !burglaryHooks.can(c, h.id)) return notify(p, 'red', 'Haus', 'Das Haus ist Abgeschlossen!');
   const business = h.ownerBusinessId > 0;
   const interior = interiors.get(business ? businessInterior(h.price) : h.interior);
   if (!interior) return;
@@ -351,7 +360,7 @@ function pressEExit(p: IvPlayer, c: Character): boolean {
   if (!c.inInterior || c.inHouseId <= -1 || !nearInterior(p)) return false;
   const h = houses.get(c.inHouseId);
   if (!h) return false;
-  if (!h.open && !warrantHooks.can(c, h.id)) {
+  if (!h.open && !warrantHooks.can(c, h.id) && !burglaryHooks.can(c, h.id)) {
     notify(p, 'red', 'Tür', 'Die Tür ist abgeschlossen!');
     return true;
   }

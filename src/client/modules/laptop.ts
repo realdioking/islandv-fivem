@@ -2,6 +2,7 @@ import { callRemote, onEvent } from '../core/events';
 import { callComponent, callSubComponent } from '../core/nui';
 import { LAPTOP_FORWARDS, LAPTOP_RESPONSES } from './laptop-table';
 import { readWaypoint } from './zones';
+import { locationNames } from './ops';
 
 /**
  * PLY-11 Laptop clientseitig (module/window/laptop/**): Weiterleitungen an den Server, Antworten an die
@@ -34,6 +35,29 @@ export const JUSTICE_ACTIONS = [
   'decideWarrant',
   'warrantLog',
 ] as const;
+
+/** App „IslaPic“ (13.12.2026): Weiterleitungen laptop_social_<Aktion> an den Server (post separat mit Ort-Tag) */
+export const SOCIAL_ACTIONS = [
+  'open',
+  'feed',
+  'profile',
+  'saveProfile',
+  'deletePost',
+  'like',
+  'comments',
+  'comment',
+  'deleteComment',
+  'follow',
+  'activity',
+  'report',
+  'modReports',
+  'modDelete',
+  'modBan',
+  'modDismiss',
+] as const;
+
+/** App „Auftragsbrett“ (13.12.2026 CRIME1): Weiterleitungen laptop_contracts_<Aktion> an den Server */
+export const CONTRACT_ACTIONS = ['open', 'detail', 'create', 'accept', 'withdraw', 'cancel', 'confirm', 'dispute', 'message', 'report'] as const;
 
 /** Rohe JSON-Einsetzung des Bestands: Objekt, wenn parsebar, sonst der Text */
 const parsed = (data: unknown): unknown => {
@@ -99,6 +123,15 @@ export function initLaptop(): void {
   for (const a of JUSTICE_ACTIONS) forward(`laptop_justice_${a}`);
   manual.add('laptop_justice_setData');
   onEvent('laptop_justice_setData', (w: unknown, d: unknown) => callComponent('JUSTICE', 'setData', [str(w), str(d)], true));
+  // Auftragsbrett (13.12.2026 CRIME1, server/crime/contracts.ts) – CONTRACTS.vue
+  for (const a of CONTRACT_ACTIONS) forward(`laptop_contracts_${a}`);
+  manual.add('laptop_contracts_setData');
+  onEvent('laptop_contracts_setData', (w: unknown, d: unknown) => callComponent('CONTRACTS', 'setData', [str(w), str(d)], true));
+  // IslaPic (13.12.2026, server/laptop/social.ts) – SOCIAL.vue; beim Beitrag mit Ort-Tag hängt der Client Gebiet/Straße an
+  for (const a of SOCIAL_ACTIONS) forward(`laptop_social_${a}`);
+  forward('laptop_social_post', 'laptop_social_post', (text, image, withLocation) => (withLocation === true ? [text, image, true, ...locationNames()] : [text, image, false]));
+  manual.add('laptop_social_setData');
+  onEvent('laptop_social_setData', (w: unknown, d: unknown) => callComponent('SOCIAL', 'setData', [str(w), str(d)], true));
   // Phase 3: Einzelrechte im Verwalten-Fenster (MemberRights.vue in den Fraktions-Apps)
   for (const ev of ['laptop_members_open', 'laptop_members_setRight']) forward(ev);
   manual.add('laptop_members_setData');

@@ -3,6 +3,17 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 13.12.2026 – Neue Systeme Welle 2
+
+- **Auftragsbrett (neue Tablet-App):** Aufträge anonym unter einem Decknamen einstellen und annehmen (Gangs/Mafia, Zivilisten per Einstellung). Die Belohnung wird beim Einstellen sicher hinterlegt und erst ausgezahlt, wenn der Auftraggeber die Erledigung bestätigt (5 % Gebühr). Zurückziehen ohne Auftragnehmer erstattet voll; bei Streit entscheidet das Team; unpassende Aufträge lassen sich melden.
+- **Hauseinbruch:** Mit dem Dietrich in Häuser, deren Bewohner offline sind, oder in leere Häuser einbrechen. Stiller Alarm an die Polizei, im Haus an mehreren Stellen nach Beute suchen (Rohstoffe, selten Wertsachen, mit Chance Schwarzgeld). Das Hauslager der Bewohner bleibt tabu, der Eigentümer bekommt nur eine Mail.
+- **Schwarzgeld und Geldwäsche:** Schwarzgeld als Item (Bündel à 100 $). Waschen über eine dafür freigeschaltete Firma (Geld aufs Firmenkonto) oder bei einem Geldwäscher (Abholung nach Wartezeit), mit Gebühr, Tageslimit und kleinem Risiko einer FIB-Meldung (`/waschen`). Bestehende Auszahlungen (Drogen, Ladenraub, Schutzgeld) bleiben normales Geld, umschaltbar in /settings.
+- **Schmuggel:** Mit `/schmuggel` eine Kiste holen und per Boot oder Heli/Flugzeug zum Ziel bringen. Das Army-Radar ortet Schmuggler in Küsten- und Luftraumzonen – tief fliegen macht unsichtbar. Belohnung als Schwarzgeld.
+- **Rennstrecken:** Am Startpunkt (Blip) mit dem eigenen Fahrzeug E → Zeitfahren, kein Startgeld; Gruppenrennen mit Lobby (bis 8 Fahrer). Handy-App „Rennen“ mit Top 10 gesamt/Woche und eigener Bestzeit, kleines Renn-HUD. Das Team legt Strecken mit `/strecke` im Spiel an.
+- **Angel- und Jagdwettbewerbe:** Jeder Fisch hat ein Gewicht, jedes Tier gibt Jagdpunkte. Handy-App „Wettbewerbe“ mit Wochen-, Saison- und Allzeit-Ranglisten; Wochensieger bekommen automatisch Geld (auch offline). Das Team kann Turniere starten (`/turnier`).
+- **IslaPic (neue Tablet-App):** Profil mit @Namen, Beiträge mit Text, Bild aus einer Auswahl und Ort, Likes, Kommentare, Folgen, Benachrichtigungen; Melden an das Team, Team kann löschen und sperren.
+- **Fahrzeugwartung:** Ölwechsel alle 2.000 km und Reifen alle 5.000 km. Überfällig: Hinweis im Fahrzeug-HUD und etwas mehr Spritverbrauch – kaputt geht nichts. Mechaniker machen es als Auftrag (Halter zahlt, Mechaniker und Werkstattfirma bekommen Anteile), sonst Selbstbedienung an Tankstellen/Werkstätten. X-Menü „Wartung“ und „Info“ zeigen Kilometer- und Wartungsstand.
+
 ## 13.12.2026 – Neue Systeme Welle 1
 
 - **Dienstzeiten:** SAMD, SAPD, FIB, DMV, DOJ/GOV und Army erfassen ihre Dienstzeit automatisch. Im Laptop zeigt der Reiter „Dienstzeiten“ die eigenen Stunden (diese Woche, letzte Woche, Monat). Die Leitung (ab Rang 10) sieht alle Mitglieder sortierbar mit den letzten Dienstabschnitten. Längeres Stillstehen (Standard 15 min) zählt nicht. Wochen-Mindeststunden je Fraktion einstellbar – darunter wird rot angezeigt, keine Strafe.

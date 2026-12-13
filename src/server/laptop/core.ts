@@ -15,6 +15,8 @@ import { SUPPORT_RIGHTS } from './support';
 import { stateCrossView } from './state-cross';
 import { registerLaptopMarket } from './market';
 import { registerSupportTickets } from './tickets';
+import { contractsAppVisible } from '../crime/contracts';
+import { registerLaptopSocial } from './social';
 
 const R = defineRights('Laptop', {
   openWithoutItem: { label: 'Laptop (F3) ohne Laptop-Item öffnen', minRank: 3 },
@@ -90,6 +92,10 @@ export function laptopApps(c: Character, admin: number, businessName?: string): 
     apps.push(['Marktplatz', 'MARKET', 'vbay.png']);
     // 13.12.2026: Justiz (Anwälte, Kautionen, Durchsuchungsbeschlüsse) für alle mit Tablet (justice/app.ts)
     apps.push(['Justiz', 'JUSTICE', 'justice.svg']);
+    // 13.12.2026 CRIME1: anonymes Auftragsbrett für Gangs/Mafia und (Einstellung) Zivilisten (crime/contracts.ts)
+    if (contractsAppVisible(c)) apps.push(['Auftragsbrett', 'CONTRACTS', 'contracts.svg']);
+    // 13.12.2026: IslaPic – Foto-/Social-App für alle mit Tablet (laptop/social.ts)
+    apps.push(['IslaPic', 'SOCIAL', 'islapic.svg']);
     if (rankAllowed(GIFTS_RIGHTS.gifts, admin)) apps.push(['GIFTS', 'GIFTS', 'support.png']);
   } else if (rankAllowed(R.supportAppWithoutItem, admin)) {
     apps.push(['Support Computer', 'SUPPORT', 'support.png']);
@@ -137,4 +143,5 @@ export function registerLaptopCore(): void {
   // 12.12.2026: neue App-Module hängen am Laptop-Kern (main.ts ruft registerLaptopCore auf; main.ts bleibt unverändert)
   registerLaptopMarket();
   registerSupportTickets();
+  registerLaptopSocial(); // 13.12.2026: IslaPic (Tablet-App)
 }

@@ -10,6 +10,7 @@ import { allShops, type Shop } from './shop';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 import { MINUTES_MS, quickTest, tune, tunedSetting } from '../core/tuning';
 import { defineSetting } from '../core/server-settings';
+import { payCrimeMoney } from './laundering';
 
 /**
  * FRA-03 C: Ladenraub /rob (ChatEvent.cs /rob, CharacterHandler.shopRob).
@@ -146,8 +147,9 @@ function robTick(c: Character, shop: Shop, task: number, count: number, random: 
     }
     const lootMin = S_LOOT_MIN.get();
     const money = lootMin + Math.floor(random() * (Math.max(lootMin, S_LOOT_MAX.get()) - lootMin + 1));
-    c.handTransaction('Laden ausgeraubt', money);
-    notify(p, 'green', 'Diebstahl', `Du hast den Laden um $ ${money} erleichtert!`);
+    // CRIME2 (13.12.2026): per Einstellung laundering.dirtyShopRob als Schwarzgeld (Standard: Bargeld wie bisher)
+    const paid = payCrimeMoney(c, 'shopRob', money, 'Laden ausgeraubt');
+    notify(p, 'green', 'Diebstahl', `Du hast den Laden um $ ${money} erleichtert!${paid === 'dirty' ? ' (Schwarzgeld)' : ''}`);
     robTick(c, shop, task, count + 1, random);
   }, TICK_MS);
 }

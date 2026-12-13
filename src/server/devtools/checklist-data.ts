@@ -2435,6 +2435,61 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "26. Neue Systeme Welle 2 (13.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "sbh0zm",
+       "text": "Server startet mit V070–V075 ohne Fehler; neue Icons (Auftragsbrett, IslaPic, Rennen, Wettbewerbe, Schwarzgeld) werden angezeigt",
+       "done": false
+      },
+      {
+       "id": "1vr91sz",
+       "text": "Auftragsbrett: Gang stellt Auftrag über 1.000 $ ein → Geld sofort weg; Zivilist sieht nur Decknamen, nimmt an, schreibt Nachricht; Auftraggeber bestätigt → 950 $ beim Auftragnehmer; Zurückziehen ohne Auftragnehmer → volle Erstattung; abgelaufener Auftrag mit Auftragnehmer in `/auftragsmeldungen`, `/auftrag <ID> erstatten Test` im Admin-Log",
+       "done": false
+      },
+      {
+       "id": "1liyq2u",
+       "text": "Einbruch: Dietrich an Tür eines Hauses mit Eigentümer offline (Schnellmodus) → Balken, nach ca. 5 s „Stiller Alarm“ in der Leitstelle, danach im Haus; mehrere Stellen mit E durchsuchen → Beute; Hauslager nicht öffnenbar; Eigentümer hat Mail",
+       "done": false
+      },
+      {
+       "id": "1095jkz",
+       "text": "Geldwäsche: `/waschadmin punkt add Test`, Schwarzgeld geben, `/waschen 2000` → nach Dauer (Schnellmodus 30 s) `/waschen abholen` 1.400 $; Firma mit `/waschadmin firma <ID> an` → `/waschen 4000` am Businesskonto → 3.000 $ auf dem Firmenkonto; ohne Freischaltung abgelehnt",
+       "done": false
+      },
+      {
+       "id": "16wn5jo",
+       "text": "Schmuggel: Vespucci-Bootsgarage `/schmuggel start`, Boot, nach Paleto → Army im Dienst sieht kurz Blip; Ankunft → 100 Bündel Schwarzgeld; Luftroute unter 80 m → kein Blip, darüber Blip; Schmuggler fesseln und Kiste nehmen → Auftrag scheitert",
+       "done": false
+      },
+      {
+       "id": "1x42ut7",
+       "text": "Rennen: `/strecke neu Test`, zwei `/strecke cp`, `/strecke fertig` → Blip am Start; eigenes Auto E → Countdown hält fest, Checkpoints, HUD, Zielmeldung, Zeit in der App; Aussteigen/Fahrzeugwechsel → Abbruch; Fraktionsfahrzeug abgelehnt; Lobby mit zwei Spielern → Platzierung; `/tp` während Lauf → Abbruch ohne Anti-Cheat-Eintrag",
+       "done": false
+      },
+      {
+       "id": "q5q7mx",
+       "text": "Wettbewerbe: Fisch fangen → Meldung „Art: x,xx kg“, App zeigt Eintrag und Platz; Tier erlegen und ausnehmen → Jagdpunkte; Schnellmodus nach 10 min → Ankündigung und Bankgutschrift (auch für ausgeloggte Gewinner beim Login); `/turnier start fisch 10` → Turnier-Reiter, Sieger nach 10 min; `/turnier abbrechen` zahlt nichts",
+       "done": false
+      },
+      {
+       "id": "1505l52",
+       "text": "IslaPic: Profil anlegen; gleicher @Name in anderer Schreibweise → „schon vergeben“; Beitrag mit Bild und Ort; zweiter Beitrag sofort → Wartemeldung; folgen/liken/kommentieren → Benachrichtigung (gesammelt innerhalb 1 min); `<script>` erscheint als Text; melden → Team löscht/sperrt, Admin-Log",
+       "done": false
+      },
+      {
+       "id": "ei71qk",
+       "text": "Wartung: X am eigenen Auto → „Wartung“ zeigt km und nächste Wartung, Bestandsauto nicht überfällig; `maintenance.oilIntervalKm` 50 und fahren → Meldung, rotes Öl-Feld im HUD; Mechaniker-Auftrag → Halter zahlt, Anteile kommen an, Hinweis weg; Selbstbedienung an Tankstelle; wegfahren während der Arbeit → Abbruch ohne Zahlung",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

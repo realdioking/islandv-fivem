@@ -119,6 +119,8 @@ export function appList(c: Character): { id: number; name: string; window: strin
       apps.push(['Lotto', 'lottery', 'lottery.svg']); // Staatslotterie (13.12.2026, economy/lottery.ts) – nur Anzeige, Kauf am Lotto-Stand
       apps.push(['Weazel News', 'weazelNews', 'weazelnews.svg']); // Weazel News (13.12.2026, business/weazel-news.ts)
       apps.push(['Kalender', 'calendar', 'calendar.svg']); // Saison- und Event-Kalender (13.12.2026, events/calendar.ts)
+      apps.push(['Rennen', 'races', 'races.svg']); // Rennstrecken mit Bestzeiten (13.12.2026, races/races.ts)
+      apps.push(['Wettbewerbe', 'competitions', 'competitions.svg']); // Angel-/Jagd-Ranglisten (13.12.2026, economy/competitions.ts)
     }
     apps.push(['Ringle', 'snake', 'ringle.png']);
     if (c.jobId === 5 && c.inJob) apps.push(['Taxi', 'taxi', 'taxi.png']);

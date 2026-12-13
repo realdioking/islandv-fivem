@@ -61,6 +61,15 @@
 			</div>
 			<!-- Ende - Distance -->
 
+			<!-- Anfang - Wartung (13.12.2026 MAINT: nur wenn Ölwechsel/Reifen überfällig, Text vom Server) -->
+			<div v-if="vehicleData.service" class="d-flex hud_car_block">
+				<div class="hud_car_pre hud_car_pre_off">
+					<div class="hud_car_icon"><i class="fas fa-wrench hud_car_icon"></i></div>
+				</div>
+				<div class="hud_car_text">{{ vehicleData.service }}</div>
+			</div>
+			<!-- Ende - Wartung -->
+
 		</div>
     </div>
 </template>

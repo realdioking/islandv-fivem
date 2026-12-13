@@ -456,7 +456,7 @@ describe('Fahrzeug-X-Menü (SEC-42)', () => {
     expect(v.locked).toBe(false);
     expect(to(1, 'veh_lockFeedback').map((e) => e.args)).toEqual([[v.entity + 5000, false, true]]); // 13.12.2026
     await call('menu_veh_information', 1, 7);
-    expect(notes(1).at(-1)!.text).toBe('ID: 7 Name: Sultan');
+    expect(notes(1).at(-1)!.text).toMatch(/^ID: 7 Name: Sultan · Kilometerstand: \d/); // 13.12.2026 MAINT: Kilometer-/Wartungsstand angehängt
     await call('menu_veh_openCar', 2, 7);
     expect(notes(2).at(-1)!.text).toBe('Du hast keinen Schlüssel für dieses Fahrzeug!');
   });

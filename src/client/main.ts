@@ -23,6 +23,7 @@ import { initFractionVehicles } from './modules/fraction-vehicles';
 import { initCasino } from './modules/casino';
 import { initBusiness } from './modules/business';
 import { initPaintball } from './modules/paintball';
+import { initRaces } from './modules/races';
 import { initLights } from './modules/lights';
 import { initJobs } from './modules/jobs';
 import { initFarming } from './modules/farming';
@@ -120,6 +121,7 @@ initFractionVehicles();
 initCasino();
 initBusiness();
 initPaintball();
+initRaces(); // 13.12.2026 RACE: Rennstrecken (Checkpoints/HUD nur Anzeige, Handy-App „Rennen“)
 initLights();
 
 // RAGE-Skala 0–100 → GTA 100–200 (RAGE rechnete intern ebenso um); 0 = tot.

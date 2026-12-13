@@ -25,8 +25,13 @@ export function registerItemUse(itemId: number, handler: UseHandler): void {
   if (byItem.has(itemId)) throw new Error(`Item ${itemId} ist bereits registriert`);
   byItem.set(itemId, handler);
 }
-export function interceptItemUse(itemId: number, fn: UseInterceptor): void {
-  interceptors.set(itemId, [...(interceptors.get(itemId) ?? []), fn]);
+/**
+ * first (13.12.2026 CRIME1): vor allen bisher angemeldeten Abfängern prüfen – z. B. Hauseinbruch an der Haustür vor dem
+ * Fahrzeugdiebstahl (der sonst jedes Fahrzeug in 3,5 m nimmt). Der Abfänger muss für alles andere false liefern.
+ */
+export function interceptItemUse(itemId: number, fn: UseInterceptor, first = false): void {
+  const list = interceptors.get(itemId) ?? [];
+  interceptors.set(itemId, first ? [fn, ...list] : [...list, fn]);
 }
 
 /** Ob für ein Item schon Verhalten portiert ist (Doku/Tests). */

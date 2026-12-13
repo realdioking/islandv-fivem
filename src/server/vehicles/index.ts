@@ -24,6 +24,7 @@ import { registerVehicleRental } from './rental';
 import { registerVehicleTheft, theftRecoveredBy } from './theft';
 import { allVehicles, type IvVehicle, vehicleByEntity } from './vehicle';
 import { lockFeedback } from './lock-feedback';
+import { maintenanceFuelFactor, maintenanceHud } from './maintenance';
 
 /**
  * VEH-01 Fahrzeugkern, Teil 1: Laden/Ausparken beim Start (Load/LoadVehicles.cs), Ein-/Aussteigen
@@ -141,7 +142,8 @@ export function driveStep(v: IvVehicle, driver: Character): void {
   if (meters < MIN_STEP_M || meters > MAX_STEP_M) return;
   const km = (meters / 1000) * KM_FACTOR;
   v.km += km;
-  const minus = km * v.fuelKm;
+  // 13.12.2026 (MAINT): leichter Mehrverbrauch bei überfälliger Wartung (Faktor 1 = normal, vehicles/maintenance.ts)
+  const minus = km * v.fuelKm * maintenanceFuelFactor(v);
   v.statsDirty = true;
   if (v.fuel - minus <= 0) {
     v.setEngine(false, false);
@@ -251,7 +253,7 @@ export function registerVehicles(): void {
     const ent = GetVehiclePedIsIn(p.ped, false);
     const v = ent ? vehicleByEntity(ent) : undefined;
     if (!v) return;
-    p.triggerEvent('vehicleGui_setVehicleData', JSON.stringify({ fuel: v.fuel, km: v.km, locked: v.locked, engine: v.engine }));
+    p.triggerEvent('vehicleGui_setVehicleData', JSON.stringify({ fuel: v.fuel, km: v.km, locked: v.locked, engine: v.engine, service: maintenanceHud(v) })); // service: MAINT-Hinweis im HUD
     if (!v.engine) v.setEngine(false, false);
     // Nicht eingereiht (13.12.2026): Abfrage alle 2,5 s, rein synchron (Anzeige) – darf nicht hinter langsamen Handlern stauen.
   }, { serial: false });

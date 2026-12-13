@@ -1,6 +1,7 @@
 import { playAnimation, stopAnimation } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
 import { trackAchievement } from '../character/achievements';
+import { recordFishCatch } from './competitions';
 import { onClient } from '../core/events';
 import { db, type Queryable } from '../core/db';
 import { hooks } from '../core/hooks';
@@ -92,7 +93,8 @@ export const isFishingNow = (c: Character) => fishing.has(c.accountId);
 /* ---------- Fangtabellen ---------- */
 
 /** [bis einschließlich Wurf, klein, normal, groß] */
-const LEGAL: [number, number, number, number][] = [
+/** exportiert für die Wettbewerbe (Test: shared/competitions.ts deckt jede Fangart ab) */
+export const LEGAL: [number, number, number, number][] = [
   [12, 130, 108, 136], // Aal
   [16, 131, 111, 137], // Lachs
   [24, 132, 112, 138], // Kugelfisch
@@ -100,7 +102,7 @@ const LEGAL: [number, number, number, number][] = [
   [64, 134, 114, 140], // Brassen
   [80, 135, 115, 141], // Hecht
 ];
-const ILLEGAL_EXTRA: [number, number, number, number][] = [
+export const ILLEGAL_EXTRA: [number, number, number, number][] = [
   [87, 278, 279, 280], // Blobfisch (B6/B7)
   [89, 281, 282, 283], // Delfin (B6)
   [101, 284, 285, 286], // Forellenbarsch
@@ -191,6 +193,7 @@ function reelIn(c: Character, st: FishState, random: () => number): void {
           if (c.inv.getInventoryWeight() + w <= c.inv.getMaxInventoryWeight()) c.inv.addItem(item, 1);
           else c.inv.addBackpackItem(item, 1);
           trackAchievement(c, 'fishCaught'); // Erfolge: Fang (13.12.2026)
+          recordFishCatch(c, item); // Wettbewerbe: Messwert nur für die Wertung (13.12.2026, economy/competitions.ts)
         }
         notify(p, 'green', 'Angeln', 'Du hast etwas gefangen!', 5);
         c.inv.takeItem(BAIT, 1);

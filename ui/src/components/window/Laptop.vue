@@ -67,6 +67,8 @@
     import STREIFEN from "./laptopApps/STREIFEN.vue"
     import MARKET from "./laptopApps/MARKET.vue"
     import JUSTICE from "./laptopApps/JUSTICE.vue"
+    import CONTRACTS from "./laptopApps/CONTRACTS.vue"
+    import SOCIAL from "./laptopApps/SOCIAL.vue"
 
     export default Windows.register({
         name: "Laptop",
@@ -147,6 +149,8 @@
             STREIFEN,
             MARKET,
             JUSTICE,
+            CONTRACTS,
+            SOCIAL,
         },
         mounted: function () {
             this.getTime()

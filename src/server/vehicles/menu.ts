@@ -9,6 +9,7 @@ import { world } from '../core/world';
 import { canLockOutside, canStartEngine, canUseInside } from './access';
 import { vehicleByEntity, vehicleById, type IvVehicle } from './vehicle';
 import { lockFeedback } from './lock-feedback';
+import { maintenanceInfo } from './maintenance';
 import { MINUTES_MS, scaledSetting } from '../core/tuning';
 
 /**
@@ -145,7 +146,8 @@ export function registerVehicleMenu(): void {
     const sp = c && vehId < 0 ? ownSpecialVehicle(c.accountId, vehId) : undefined;
     if (sp) return notify(p, 'yellow', 'Fahrzeuginformation', sp.info);
     const v = nearVehicle(p, vehId);
-    if (v) notify(p, 'yellow', 'Fahrzeuginformation', `ID: ${v.id} Name: ${v.displayName}`);
+    // 13.12.2026 (MAINT): Kilometerstand und Wartungsstand mit anzeigen (vehicles/maintenance.ts)
+    if (v) notify(p, 'yellow', 'Fahrzeuginformation', `ID: ${v.id} Name: ${v.displayName} · ${maintenanceInfo(v)}`);
   });
   onClient('menu_veh_openTrunk', [arg.int()] as const, (p, vehId: number) => {
     const v = nearVehicle(p, vehId);

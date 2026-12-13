@@ -1,0 +1,87 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/laptopApps/CONTRACTS.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .ct_card {
+  background: rgba(var(--iv-surface-rgb), 0.85);
+  border-top: 0.3vh solid rgba(var(--iv-accent-rgb), 0.7);
+}
+body.theme-new .ct_slots {
+  background: rgba(var(--iv-accent-rgb), 0.6);
+  color: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-accent-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.5);
+  color: var(--iv-accent-light);
+  text-shadow: none;
+  border-radius: 1.2vh;
+}
+body.theme-new .ct_reward {
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .ct_status {
+  background: rgba(var(--iv-accent-rgb), 0.6);
+  color: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-accent-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.5);
+  color: var(--iv-accent-light);
+  text-shadow: none;
+  border-radius: 1.2vh;
+}
+body.theme-new .ct_status_open {
+  background: rgba(var(--iv-success-rgb), 0.5);
+  color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
+}
+body.theme-new .ct_status_disputed {
+  background: rgba(var(--iv-warn-rgb), 0.5);
+  color: rgb(var(--iv-warn-rgb));
+  background: rgba(var(--iv-warn-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-warn-rgb), 0.5);
+  color: var(--iv-warn-light);
+  text-shadow: none;
+}
+body.theme-new .ct_status_removed {
+  background: rgba(var(--iv-danger-rgb), 0.5);
+  color: rgb(var(--iv-danger-rgb));
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
+}
+body.theme-new .ct_taker_paid {
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .ct_msg {
+  background: rgba(var(--iv-surface-rgb), 0.85);
+}
+body.theme-new .ct_msg_own {
+  border-left: 0.3vh solid rgb(var(--iv-success-rgb));
+}
+body.theme-new .ct_row {
+  background: rgba(var(--iv-surface-rgb), 0.85);
+}
+body.theme-new .ct_select {
+  background: rgb(var(--iv-surface-rgb));
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.7);
+}
+body.theme-new .ct_textarea {
+  background: rgb(var(--iv-surface-rgb));
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.7);
+}
+body.theme-new .ct_error {
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .support_comp_nav_item.active {
+  background: rgba(var(--iv-success-rgb), 0.2) !important;
+  color: rgb(var(--iv-success-rgb));
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
+}

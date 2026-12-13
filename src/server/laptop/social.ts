@@ -1,0 +1,857 @@
+import { characterOf, characters, type Character } from '../character/character';
+import { logAdmin } from '../admin/log';
+import { db, type Row, type SqlParam } from '../core/db';
+import { onClient } from '../core/events';
+import { hooks } from '../core/hooks';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import type { IvPlayer } from '../core/player';
+import { can, defineRights } from '../core/rights';
+import { defineSetting } from '../core/server-settings';
+import { scaledSetting, SECONDS_MS } from '../core/tuning';
+import { arg } from '../../shared/validation';
+import { formatGermanDateTime, parseDbDate } from '../../shared/datetime';
+import { hasTablet } from './market';
+import {
+  Cooldown,
+  locationTag,
+  NotifyThrottle,
+  SOCIAL_AVATAR_COUNT,
+  SOCIAL_IMAGE_COUNT,
+  SOCIAL_LIMITS,
+  validateComment,
+  validateHandle,
+  validatePost,
+  validateProfile,
+  validateReason,
+} from './social-core';
+
+/**
+ * IslaPic – Foto-/Social-App im Tablet (Betreiberwunsch 13.12.2026, docs/specs/SOCIAL-app.md, Migration V074).
+ *
+ * - Profil je Charakter: eindeutiger Handle (@name), Anzeigename, Bio, Profilbild aus fester Auswahl.
+ * - Beiträge: Text (Höchstlänge einstellbar), optional Bild aus fester Auswahl (keine Uploads, keine URLs) und Ort-Tag
+ *   (Gebiet/Straße vom Client wie beim Support-Kontext). Feed „Gefolgt“ (gefolgte + eigene) und „Entdecken“ (alle).
+ * - Likes, Kommentare, Folgen; Benachrichtigung an den Empfänger (falls online mit Tablet und nicht abgeschaltet),
+ *   gedrosselt je Empfänger (social.notifyCooldownSeconds), unterdrückte Ereignisse werden mitgezählt.
+ * - Eigene Beiträge/Kommentare löschen (Soft Delete), Kommentare unter eigenen Beiträgen ebenfalls.
+ * - Melden (Beitrag/Kommentar/Profil) an das Team; Team (Rechte) löscht mit Grund bzw. sperrt Profile – Admin-Log.
+ *   Gesperrte Profile können nichts mehr veröffentlichen/liken/kommentieren/folgen; ihre Beiträge und Kommentare sind
+ *   während der Sperre ausgeblendet.
+ * Missbrauchsschutz: Abstand zwischen Beiträgen/Kommentaren, Tageslimit Beiträge, Längenlimits, Meldelimit,
+ * Event-Ratenlimit; Ausgabe in der UI nur per Vue-Interpolation (kein v-html). Ein Wortfilter existiert im Projekt
+ * nicht und wurde nicht erfunden. Lifeinvader bleibt unverändert.
+ */
+const log = createLogger('laptop-social');
+const HEADER = 'IslaPic';
+
+export const SOCIAL_RIGHTS = defineRights('IslaPic', {
+  moderate: { label: 'IslaPic (Tablet) – Meldungen bearbeiten, Beiträge/Kommentare löschen (mit Grund)', minRank: 3 },
+  ban: { label: 'IslaPic (Tablet) – Profile sperren/entsperren', minRank: 4 },
+});
+
+const CAT = 'IslaPic';
+const S_POST_MAX = defineSetting({ key: 'social.postMaxLength', label: 'Höchstlänge eines Beitrags (Zeichen)', category: CAT, type: 'int', default: 280, min: 20, max: SOCIAL_LIMITS.postColumnMax });
+const S_COMMENT_MAX = defineSetting({ key: 'social.commentMaxLength', label: 'Höchstlänge eines Kommentars (Zeichen)', category: CAT, type: 'int', default: 200, min: 10, max: SOCIAL_LIMITS.commentColumnMax });
+const S_POSTS_PER_DAY = defineSetting({ key: 'social.postsPerDay', label: 'Beiträge je Charakter in 24 Stunden (max.)', category: CAT, hint: 'gelöschte Beiträge zählen mit', type: 'int', default: 20, min: 1, max: 500 });
+const S_PAGE_SIZE = defineSetting({ key: 'social.pageSize', label: 'Beiträge je Seite im Feed', category: CAT, type: 'int', default: 20, min: 5, max: 50 });
+const S_HANDLE_DAYS = defineSetting({ key: 'social.handleChangeDays', label: 'Abstand zwischen zwei Änderungen des @Namens (Tage)', category: CAT, hint: '0 = jederzeit', type: 'int', default: 7, min: 0, max: 365 });
+const S_REPORTS = defineSetting({ key: 'social.reportsPer10Min', label: 'Meldungen je Charakter in 10 Minuten (max.)', category: CAT, type: 'int', default: 5, min: 1, max: 50 });
+const S_BAN_MAX_DAYS = defineSetting({ key: 'social.banMaxDays', label: 'Längste befristete Sperre (Tage)', category: CAT, hint: '0 Tage bei der Sperre = dauerhaft', type: 'int', default: 365, min: 1, max: 3650 });
+const postCooldownMs = scaledSetting('social.postCooldownSeconds', 'Abstand zwischen zwei Beiträgen je Charakter', CAT, SECONDS_MS, 60_000, { min: 0, max: 86_400 }, '0 = ohne Abstand');
+const commentCooldownMs = scaledSetting('social.commentCooldownSeconds', 'Abstand zwischen zwei Kommentaren je Charakter', CAT, SECONDS_MS, 10_000, { min: 0, max: 3_600 }, '0 = ohne Abstand');
+const notifyCooldownMs = scaledSetting('social.notifyCooldownSeconds', 'Benachrichtigungen (Like/Kommentar/Follow) höchstens alle', CAT, SECONDS_MS, 60_000, { min: 0, max: 3_600 }, 'je Empfänger; dazwischen wird mitgezählt');
+
+const REPORT_WINDOW_MS = 10 * 60_000;
+/** dauerhafte Sperre */
+const PERMANENT = '2099-12-31 23:59:59';
+
+/* ---------- Typen an die App ---------- */
+
+export interface SocialProfileView {
+  handle: string;
+  displayName: string;
+  bio: string;
+  avatar: number;
+  followers: number;
+  following: number;
+  posts: number;
+  isMe: boolean;
+  isFollowing: boolean;
+  banned: boolean;
+}
+export interface SocialPostView {
+  id: number;
+  handle: string;
+  displayName: string;
+  avatar: number;
+  text: string;
+  image: number;
+  location: string;
+  createdAt: string;
+  likes: number;
+  comments: number;
+  liked: boolean;
+  own: boolean;
+}
+export interface SocialCommentView {
+  id: number;
+  handle: string;
+  displayName: string;
+  avatar: number;
+  text: string;
+  createdAt: string;
+  own: boolean;
+  canDelete: boolean;
+}
+
+const num = (v: unknown) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+const when = (v: unknown) => {
+  const d = parseDbDate(v);
+  return d ? formatGermanDateTime(d) : '';
+};
+/** Profil nicht (mehr) gesperrt – SQL-Bedingung für den Alias `pr` */
+const NOT_BANNED = '(pr.`banned_until` IS NULL OR pr.`banned_until` <= NOW())';
+
+interface OwnProfile {
+  characterId: number;
+  handle: string;
+  displayName: string;
+  bio: string;
+  avatar: number;
+  notify: boolean;
+  handleChangedAt: Date | null;
+  bannedUntil: Date | null;
+  banReason: string;
+}
+
+async function ownProfile(characterId: number): Promise<OwnProfile | null> {
+  const [r] = await db().query(
+    'SELECT `character_id`, `handle`, `display_name`, `bio`, `avatar`, `notify`, `handle_changed_at`, `banned_until`, `ban_reason` FROM `social_profiles` WHERE `character_id` = ? LIMIT 1',
+    [characterId],
+  );
+  if (!r) return null;
+  return {
+    characterId: num(r.character_id),
+    handle: String(r.handle ?? ''),
+    displayName: String(r.display_name ?? ''),
+    bio: String(r.bio ?? ''),
+    avatar: num(r.avatar),
+    notify: num(r.notify) === 1,
+    handleChangedAt: parseDbDate(r.handle_changed_at),
+    bannedUntil: parseDbDate(r.banned_until),
+    banReason: String(r.ban_reason ?? ''),
+  };
+}
+
+const isBanned = (p: OwnProfile, now = Date.now()) => p.bannedUntil !== null && p.bannedUntil.getTime() > now;
+const banText = (p: OwnProfile) =>
+  `Dein IslaPic-Profil ist ${!p.bannedUntil || p.bannedUntil.getFullYear() >= 2099 ? 'dauerhaft' : `bis ${formatGermanDateTime(p.bannedUntil)}`} gesperrt${p.banReason ? ` (Grund: ${p.banReason})` : ''}.`;
+
+async function profileIdByHandle(handle: string): Promise<{ id: number; accountId: number; banned: boolean } | null> {
+  const [r] = await db().query('SELECT `character_id`, `account_id`, (`banned_until` IS NOT NULL AND `banned_until` > NOW()) AS `banned` FROM `social_profiles` WHERE `handle` = ? LIMIT 1', [handle]);
+  return r ? { id: num(r.character_id), accountId: num(r.account_id), banned: num(r.banned) === 1 } : null;
+}
+
+/** Online-Charakter zu einer Charakter-ID (für Benachrichtigungen) */
+function onlineCharacter(characterId: number): Character | undefined {
+  for (const c of characters.values()) if (c.characterId === characterId && c.loaded) return c;
+  return undefined;
+}
+
+/* ---------- Benachrichtigungen (gedrosselt) ---------- */
+
+const throttle = new NotifyThrottle();
+
+async function notifyActivity(recipientId: number, actorId: number, text: string): Promise<void> {
+  if (recipientId === actorId) return;
+  const target = onlineCharacter(recipientId);
+  if (!target || !hasTablet(target)) return;
+  const [r] = await db().query('SELECT `notify` FROM `social_profiles` WHERE `character_id` = ? LIMIT 1', [recipientId]);
+  if (!r || num(r.notify) !== 1) return;
+  const extra = throttle.take(recipientId, notifyCooldownMs());
+  if (extra === null) return;
+  notify(target.player, 'blue', HEADER, extra > 0 ? `${text} (+${extra} weitere Aktivität${extra === 1 ? '' : 'en'})` : text, 8);
+}
+
+/* ---------- Lesen ---------- */
+
+const POST_SELECT = `SELECT p.\`id\`, p.\`character_id\`, p.\`text\`, p.\`image\`, p.\`location\`, p.\`created_at\`, pr.\`handle\`, pr.\`display_name\`, pr.\`avatar\`,
+  (SELECT COUNT(*) FROM \`social_likes\` l WHERE l.\`post_id\` = p.\`id\`) AS \`likes\`,
+  (SELECT COUNT(*) FROM \`social_comments\` cm WHERE cm.\`post_id\` = p.\`id\` AND cm.\`deleted_at\` IS NULL) AS \`comments\`,
+  EXISTS(SELECT 1 FROM \`social_likes\` l2 WHERE l2.\`post_id\` = p.\`id\` AND l2.\`character_id\` = ?) AS \`liked\`
+  FROM \`social_posts\` p JOIN \`social_profiles\` pr ON pr.\`character_id\` = p.\`character_id\``;
+
+function toPost(r: Row, viewerId: number): SocialPostView {
+  return {
+    id: num(r.id),
+    handle: String(r.handle ?? ''),
+    displayName: String(r.display_name ?? ''),
+    avatar: num(r.avatar),
+    text: String(r.text ?? ''),
+    image: num(r.image),
+    location: String(r.location ?? ''),
+    createdAt: when(r.created_at),
+    likes: num(r.likes),
+    comments: num(r.comments),
+    liked: num(r.liked) === 1,
+    own: num(r.character_id) === viewerId,
+  };
+}
+
+export type FeedMode = 'following' | 'discover';
+const isFeedMode = (v: string): v is FeedMode => v === 'following' || v === 'discover';
+
+/** Feed bzw. Beiträge eines Profils (authorId), neueste zuerst; `beforeId` > 0 = ältere Seite */
+export async function listPosts(viewerId: number, mode: FeedMode | 'profile', beforeId: number, authorId = 0): Promise<SocialPostView[]> {
+  const where = ['p.`deleted_at` IS NULL', NOT_BANNED];
+  const params: SqlParam[] = [viewerId];
+  if (beforeId > 0) {
+    where.push('p.`id` < ?');
+    params.push(beforeId);
+  }
+  if (mode === 'following') {
+    where.push('(p.`character_id` = ? OR p.`character_id` IN (SELECT f.`followee_id` FROM `social_follows` f WHERE f.`follower_id` = ?))');
+    params.push(viewerId, viewerId);
+  } else if (mode === 'profile') {
+    where.push('p.`character_id` = ?');
+    params.push(authorId);
+  }
+  params.push(S_PAGE_SIZE.get());
+  const rows = await db().query(`${POST_SELECT} WHERE ${where.join(' AND ')} ORDER BY p.\`id\` DESC LIMIT ?`, params);
+  return rows.map((r) => toPost(r, viewerId));
+}
+
+async function visiblePost(postId: number): Promise<{ id: number; authorId: number } | null> {
+  const [r] = await db().query(`SELECT p.\`id\`, p.\`character_id\` FROM \`social_posts\` p JOIN \`social_profiles\` pr ON pr.\`character_id\` = p.\`character_id\` WHERE p.\`id\` = ? AND p.\`deleted_at\` IS NULL AND ${NOT_BANNED} LIMIT 1`, [postId]);
+  return r ? { id: num(r.id), authorId: num(r.character_id) } : null;
+}
+
+export async function profileView(viewerId: number, handle: string): Promise<SocialProfileView | null> {
+  const [r] = await db().query(
+    `SELECT pr.\`character_id\`, pr.\`handle\`, pr.\`display_name\`, pr.\`bio\`, pr.\`avatar\`, (pr.\`banned_until\` IS NOT NULL AND pr.\`banned_until\` > NOW()) AS \`banned\`,
+      (SELECT COUNT(*) FROM \`social_follows\` f WHERE f.\`followee_id\` = pr.\`character_id\`) AS \`followers\`,
+      (SELECT COUNT(*) FROM \`social_follows\` f WHERE f.\`follower_id\` = pr.\`character_id\`) AS \`following\`,
+      (SELECT COUNT(*) FROM \`social_posts\` p WHERE p.\`character_id\` = pr.\`character_id\` AND p.\`deleted_at\` IS NULL) AS \`posts\`,
+      EXISTS(SELECT 1 FROM \`social_follows\` f WHERE f.\`follower_id\` = ? AND f.\`followee_id\` = pr.\`character_id\`) AS \`is_following\`
+     FROM \`social_profiles\` pr WHERE pr.\`handle\` = ? LIMIT 1`,
+    [viewerId, handle],
+  );
+  if (!r) return null;
+  const banned = num(r.banned) === 1;
+  return {
+    handle: String(r.handle ?? ''),
+    displayName: String(r.display_name ?? ''),
+    // gesperrte Profile: Bio ausgeblendet (kann der Grund der Sperre sein)
+    bio: banned ? '' : String(r.bio ?? ''),
+    avatar: num(r.avatar),
+    followers: num(r.followers),
+    following: num(r.following),
+    posts: num(r.posts),
+    isMe: num(r.character_id) === viewerId,
+    isFollowing: num(r.is_following) === 1,
+    banned,
+  };
+}
+
+export async function listComments(viewerId: number, postId: number): Promise<SocialCommentView[]> {
+  const post = await visiblePost(postId);
+  if (!post) return [];
+  const rows = await db().query(
+    `SELECT cm.\`id\`, cm.\`character_id\`, cm.\`text\`, cm.\`created_at\`, pr.\`handle\`, pr.\`display_name\`, pr.\`avatar\` FROM \`social_comments\` cm JOIN \`social_profiles\` pr ON pr.\`character_id\` = cm.\`character_id\`
+     WHERE cm.\`post_id\` = ? AND cm.\`deleted_at\` IS NULL AND ${NOT_BANNED} ORDER BY cm.\`id\` DESC LIMIT ?`,
+    [postId, SOCIAL_LIMITS.commentsShown],
+  );
+  return rows
+    .map((r) => {
+      const own = num(r.character_id) === viewerId;
+      return {
+        id: num(r.id),
+        handle: String(r.handle ?? ''),
+        displayName: String(r.display_name ?? ''),
+        avatar: num(r.avatar),
+        text: String(r.text ?? ''),
+        createdAt: when(r.created_at),
+        own,
+        canDelete: own || post.authorId === viewerId,
+      };
+    })
+    .reverse();
+}
+
+export interface SocialActivity {
+  kind: 'like' | 'comment' | 'follow';
+  handle: string;
+  displayName: string;
+  avatar: number;
+  postId: number;
+  text: string;
+  createdAt: string;
+}
+
+/** Aktivität auf eigene Beiträge/das eigene Profil (letzte 14 Tage, höchstens 30) */
+export async function listActivity(characterId: number): Promise<SocialActivity[]> {
+  const days = SOCIAL_LIMITS.activityDays;
+  const rows = await db().query(
+    `SELECT a.\`kind\`, a.\`actor\`, a.\`post_id\`, a.\`text\`, a.\`created_at\`, pr.\`handle\`, pr.\`display_name\`, pr.\`avatar\` FROM (
+       SELECT 'like' AS \`kind\`, l.\`character_id\` AS \`actor\`, l.\`post_id\`, '' AS \`text\`, l.\`created_at\` FROM \`social_likes\` l JOIN \`social_posts\` p ON p.\`id\` = l.\`post_id\`
+         WHERE p.\`character_id\` = ? AND p.\`deleted_at\` IS NULL AND l.\`character_id\` <> ? AND l.\`created_at\` > DATE_SUB(NOW(), INTERVAL ? DAY)
+       UNION ALL
+       SELECT 'comment', cm.\`character_id\`, cm.\`post_id\`, cm.\`text\`, cm.\`created_at\` FROM \`social_comments\` cm JOIN \`social_posts\` p ON p.\`id\` = cm.\`post_id\`
+         WHERE p.\`character_id\` = ? AND p.\`deleted_at\` IS NULL AND cm.\`deleted_at\` IS NULL AND cm.\`character_id\` <> ? AND cm.\`created_at\` > DATE_SUB(NOW(), INTERVAL ? DAY)
+       UNION ALL
+       SELECT 'follow', f.\`follower_id\`, 0, '', f.\`created_at\` FROM \`social_follows\` f WHERE f.\`followee_id\` = ? AND f.\`created_at\` > DATE_SUB(NOW(), INTERVAL ? DAY)
+     ) a JOIN \`social_profiles\` pr ON pr.\`character_id\` = a.\`actor\` WHERE ${NOT_BANNED} ORDER BY a.\`created_at\` DESC LIMIT ?`,
+    [characterId, characterId, days, characterId, characterId, days, characterId, days, SOCIAL_LIMITS.activityShown],
+  );
+  return rows.map((r) => {
+    const kind = String(r.kind);
+    return {
+      kind: kind === 'comment' || kind === 'follow' ? kind : 'like',
+      handle: String(r.handle ?? ''),
+      displayName: String(r.display_name ?? ''),
+      avatar: num(r.avatar),
+      postId: num(r.post_id),
+      text: String(r.text ?? ''),
+      createdAt: when(r.created_at),
+    };
+  });
+}
+
+/* ---------- Schreiben ---------- */
+
+const postCooldown = new Cooldown();
+const commentCooldown = new Cooldown();
+const reportTimes = new Map<number, number[]>();
+
+export function clearSocialState(): void {
+  postCooldown.clear();
+  commentCooldown.clear();
+  reportTimes.clear();
+  throttle.clear();
+}
+
+type Result = string | null;
+
+/** Profil anlegen oder ändern */
+export async function saveProfile(c: Character, handleRaw: string, nameRaw: string, bioRaw: string, avatar: number, notifyOn: boolean): Promise<Result> {
+  const input = validateProfile(handleRaw, nameRaw, bioRaw, avatar, notifyOn);
+  if (typeof input === 'string') return input;
+  const existing = await ownProfile(c.characterId);
+  if (!existing) {
+    const res = await db().execute(
+      'INSERT IGNORE INTO `social_profiles` (`character_id`, `account_id`, `handle`, `display_name`, `bio`, `avatar`, `notify`, `created_at`, `handle_changed_at`) VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())',
+      [c.characterId, c.accountId, input.handle, input.displayName, input.bio, input.avatar, input.notify ? 1 : 0],
+    );
+    // Profil existiert nicht (oben geprüft, Events je Spieler nacheinander) → 0 Zeilen = Handle vergeben
+    return res.affectedRows > 0 ? null : `Der Name @${input.handle} ist schon vergeben.`;
+  }
+  if (isBanned(existing)) return banText(existing);
+  const handleChanged = input.handle !== existing.handle.toLowerCase();
+  if (handleChanged) {
+    const days = S_HANDLE_DAYS.get();
+    if (days > 0 && existing.handleChangedAt && existing.handleChangedAt.getTime() + days * 86_400_000 > Date.now()) {
+      return `Den Namen (@) kannst du nur alle ${days} Tage ändern – wieder ab ${formatGermanDateTime(new Date(existing.handleChangedAt.getTime() + days * 86_400_000))}.`;
+    }
+    // UPDATE IGNORE: bei vergebenem Handle (UNIQUE) wird die Zeile übersprungen → 0 Zeilen
+    const res = await db().execute(
+      'UPDATE IGNORE `social_profiles` SET `handle` = ?, `display_name` = ?, `bio` = ?, `avatar` = ?, `notify` = ?, `updated_at` = NOW(), `handle_changed_at` = NOW() WHERE `character_id` = ?',
+      [input.handle, input.displayName, input.bio, input.avatar, input.notify ? 1 : 0, c.characterId],
+    );
+    return res.affectedRows > 0 ? null : `Der Name @${input.handle} ist schon vergeben.`;
+  }
+  await db().execute('UPDATE `social_profiles` SET `display_name` = ?, `bio` = ?, `avatar` = ?, `notify` = ?, `updated_at` = NOW() WHERE `character_id` = ?', [
+    input.displayName,
+    input.bio,
+    input.avatar,
+    input.notify ? 1 : 0,
+    c.characterId,
+  ]);
+  return null;
+}
+
+/** Eigenes, nicht gesperrtes Profil oder Fehlertext */
+async function activeProfile(c: Character): Promise<OwnProfile | string> {
+  const me = await ownProfile(c.characterId);
+  if (!me) return 'Lege zuerst dein IslaPic-Profil an.';
+  if (isBanned(me)) return banText(me);
+  return me;
+}
+
+/** Beitrag veröffentlichen. Abstand wird vor dem ersten await reserviert und bei Ablehnung/Fehler zurückgesetzt. */
+export async function createPost(c: Character, textRaw: string, image: number, zone: string, street: string, withLocation: boolean): Promise<{ error: string } | { id: number }> {
+  const input = validatePost(textRaw, image, S_POST_MAX.get());
+  if (typeof input === 'string') return { error: input };
+  const cid = c.characterId;
+  const wait = postCooldown.left(cid, postCooldownMs());
+  if (wait > 0) return { error: `Bitte warte noch ${wait} Sekunden bis zum nächsten Beitrag.` };
+  const restore = postCooldown.reserve(cid, postCooldownMs());
+  try {
+    const me = await activeProfile(c);
+    if (typeof me === 'string') {
+      restore();
+      return { error: me };
+    }
+    const [cnt] = await db().query('SELECT COUNT(*) AS `n` FROM `social_posts` WHERE `character_id` = ? AND `created_at` > DATE_SUB(NOW(), INTERVAL 1 DAY)', [cid]);
+    const perDay = S_POSTS_PER_DAY.get();
+    if (num(cnt?.n) >= perDay) {
+      restore();
+      return { error: `Du hast in den letzten 24 Stunden schon ${perDay} Beiträge veröffentlicht.` };
+    }
+    const location = withLocation ? locationTag(zone, street) : '';
+    const res = await db().execute('INSERT INTO `social_posts` (`character_id`, `text`, `image`, `location`, `created_at`) VALUES (?, ?, ?, ?, NOW())', [cid, input.text, input.image, location]);
+    return { id: res.insertId };
+  } catch (e) {
+    restore();
+    throw e;
+  }
+}
+
+export async function deleteOwnPost(c: Character, postId: number): Promise<Result> {
+  const res = await db().execute('UPDATE `social_posts` SET `deleted_at` = NOW(), `deleted_by` = ? WHERE `id` = ? AND `character_id` = ? AND `deleted_at` IS NULL', [c.characterId, postId, c.characterId]);
+  return res.affectedRows > 0 ? null : 'Beitrag nicht gefunden oder bereits gelöscht.';
+}
+
+export async function setLike(c: Character, postId: number, liked: boolean): Promise<Result> {
+  if (!liked) {
+    await db().execute('DELETE FROM `social_likes` WHERE `post_id` = ? AND `character_id` = ?', [postId, c.characterId]);
+    return null;
+  }
+  const me = await activeProfile(c);
+  if (typeof me === 'string') return me;
+  const post = await visiblePost(postId);
+  if (!post) return 'Beitrag nicht gefunden.';
+  const res = await db().execute('INSERT IGNORE INTO `social_likes` (`post_id`, `character_id`, `created_at`) VALUES (?, ?, NOW())', [postId, c.characterId]);
+  if (res.affectedRows > 0) await notifyActivity(post.authorId, c.characterId, `@${me.handle} gefällt dein Beitrag.`);
+  return null;
+}
+
+export async function addComment(c: Character, postId: number, textRaw: string): Promise<Result> {
+  const input = validateComment(textRaw, S_COMMENT_MAX.get());
+  if (typeof input === 'string') return input;
+  const cid = c.characterId;
+  const wait = commentCooldown.left(cid, commentCooldownMs());
+  if (wait > 0) return `Bitte warte noch ${wait} Sekunden bis zum nächsten Kommentar.`;
+  const restore = commentCooldown.reserve(cid, commentCooldownMs());
+  try {
+    const me = await activeProfile(c);
+    if (typeof me === 'string') {
+      restore();
+      return me;
+    }
+    const post = await visiblePost(postId);
+    if (!post) {
+      restore();
+      return 'Beitrag nicht gefunden.';
+    }
+    await db().execute('INSERT INTO `social_comments` (`post_id`, `character_id`, `text`, `created_at`) VALUES (?, ?, ?, NOW())', [postId, cid, input.text]);
+    await notifyActivity(post.authorId, cid, `@${me.handle} hat deinen Beitrag kommentiert.`);
+    return null;
+  } catch (e) {
+    restore();
+    throw e;
+  }
+}
+
+/** Eigenen Kommentar oder Kommentar unter eigenem Beitrag löschen; liefert die Beitrags-ID oder einen Fehlertext */
+export async function deleteComment(c: Character, commentId: number): Promise<{ error: string } | { postId: number }> {
+  const [r] = await db().query(
+    'SELECT cm.`post_id`, cm.`character_id`, p.`character_id` AS `post_author` FROM `social_comments` cm JOIN `social_posts` p ON p.`id` = cm.`post_id` WHERE cm.`id` = ? AND cm.`deleted_at` IS NULL LIMIT 1',
+    [commentId],
+  );
+  if (!r || (num(r.character_id) !== c.characterId && num(r.post_author) !== c.characterId)) return { error: 'Kommentar nicht gefunden oder bereits gelöscht.' };
+  const res = await db().execute('UPDATE `social_comments` SET `deleted_at` = NOW(), `deleted_by` = ? WHERE `id` = ? AND `deleted_at` IS NULL', [c.characterId, commentId]);
+  return res.affectedRows > 0 ? { postId: num(r.post_id) } : { error: 'Kommentar nicht gefunden oder bereits gelöscht.' };
+}
+
+export async function setFollow(c: Character, handleRaw: string, follow: boolean): Promise<Result> {
+  const h = validateHandle(handleRaw);
+  if ('error' in h) return 'Profil nicht gefunden.';
+  const target = await profileIdByHandle(h.handle);
+  if (!target) return 'Profil nicht gefunden.';
+  if (target.id === c.characterId) return 'Du kannst dir nicht selbst folgen.';
+  if (!follow) {
+    await db().execute('DELETE FROM `social_follows` WHERE `follower_id` = ? AND `followee_id` = ?', [c.characterId, target.id]);
+    return null;
+  }
+  const me = await activeProfile(c);
+  if (typeof me === 'string') return me;
+  if (target.banned) return 'Diesem Profil kann gerade nicht gefolgt werden.';
+  const res = await db().execute('INSERT IGNORE INTO `social_follows` (`follower_id`, `followee_id`, `created_at`) VALUES (?, ?, NOW())', [c.characterId, target.id]);
+  if (res.affectedRows > 0) await notifyActivity(target.id, c.characterId, `@${me.handle} folgt dir jetzt.`);
+  return null;
+}
+
+export type ReportKind = 'post' | 'comment' | 'profile';
+const isReportKind = (v: string): v is ReportKind => v === 'post' || v === 'comment' || v === 'profile';
+
+/** Ziel einer Meldung auflösen: Ziel-ID (Profil: Charakter-ID) und Autor; null = nicht gefunden */
+async function resolveTarget(kind: ReportKind, idOrHandle: string): Promise<{ targetId: number; authorId: number; accountId: number; preview: string } | null> {
+  if (kind === 'profile') {
+    const h = validateHandle(idOrHandle);
+    if ('error' in h) return null;
+    const [r] = await db().query('SELECT `character_id`, `account_id`, `handle` FROM `social_profiles` WHERE `handle` = ? LIMIT 1', [h.handle]);
+    return r ? { targetId: num(r.character_id), authorId: num(r.character_id), accountId: num(r.account_id), preview: `@${String(r.handle)}` } : null;
+  }
+  const id = Number(idOrHandle);
+  if (!Number.isInteger(id) || id < 1) return null;
+  const table = kind === 'post' ? '`social_posts`' : '`social_comments`';
+  const [r] = await db().query(`SELECT t.\`id\`, t.\`character_id\`, t.\`text\`, pr.\`account_id\` FROM ${table} t JOIN \`social_profiles\` pr ON pr.\`character_id\` = t.\`character_id\` WHERE t.\`id\` = ? AND t.\`deleted_at\` IS NULL LIMIT 1`, [id]);
+  return r ? { targetId: num(r.id), authorId: num(r.character_id), accountId: num(r.account_id), preview: String(r.text ?? '').slice(0, 80) } : null;
+}
+
+export async function report(c: Character, kindRaw: string, idOrHandle: string, reasonRaw: string, now = Date.now()): Promise<Result> {
+  if (!isReportKind(kindRaw)) return 'Unbekannte Meldung.';
+  const reason = validateReason(reasonRaw);
+  if (typeof reason === 'string') return reason;
+  const recent = (reportTimes.get(c.characterId) ?? []).filter((t) => t + REPORT_WINDOW_MS > now);
+  if (recent.length >= S_REPORTS.get()) return 'Du hast in kurzer Zeit zu viele Meldungen abgegeben. Bitte warte etwas.';
+  const target = await resolveTarget(kindRaw, idOrHandle);
+  if (!target) return 'Nicht gefunden oder bereits gelöscht.';
+  if (target.authorId === c.characterId) return 'Eigene Inhalte kannst du nicht melden.';
+  const res = await db().execute(
+    'INSERT IGNORE INTO `social_reports` (`kind`, `target_id`, `reporter_character_id`, `reporter_account_id`, `reason`, `status`, `created_at`) VALUES (?, ?, ?, ?, ?, \'open\', NOW())',
+    [kindRaw, target.targetId, c.characterId, c.accountId, reason.reason],
+  );
+  if (res.affectedRows === 0) return 'Das hast du bereits gemeldet.';
+  reportTimes.set(c.characterId, [...recent, now]);
+  const label = kindRaw === 'post' ? 'Beitrag' : kindRaw === 'comment' ? 'Kommentar' : 'Profil';
+  for (const t of characters.values()) {
+    if (t.loaded && t.toggleChat && can(t.player, SOCIAL_RIGHTS.moderate)) notify(t.player, 'orange', HEADER, `Neue Meldung (${label}): ${reason.reason} – Tablet › IslaPic › Team`, 10);
+  }
+  return null;
+}
+
+/* ---------- Team ---------- */
+
+export interface SocialReportGroup {
+  kind: ReportKind;
+  targetId: number;
+  count: number;
+  reasons: string[];
+  lastAt: string;
+  /** Inhalt (Beitrags-/Kommentartext bzw. Bio) und Autor; leer, wenn inzwischen gelöscht */
+  handle: string;
+  text: string;
+  image: number;
+  gone: boolean;
+}
+
+export async function listReports(): Promise<SocialReportGroup[]> {
+  const groups = await db().query(
+    "SELECT `kind`, `target_id`, COUNT(*) AS `n`, MAX(`created_at`) AS `last` FROM `social_reports` WHERE `status` = 'open' GROUP BY `kind`, `target_id` ORDER BY `n` DESC, `last` DESC LIMIT ?",
+    [SOCIAL_LIMITS.reportsShown],
+  );
+  const out: SocialReportGroup[] = [];
+  for (const g of groups) {
+    const kind = String(g.kind) as ReportKind;
+    const targetId = num(g.target_id);
+    const reasons = await db().query("SELECT `reason` FROM `social_reports` WHERE `kind` = ? AND `target_id` = ? AND `status` = 'open' ORDER BY `id` DESC LIMIT 5", [kind, targetId]);
+    let content: Row | undefined;
+    if (kind === 'profile') [content] = await db().query('SELECT `handle`, `bio` AS `text`, 0 AS `image` FROM `social_profiles` WHERE `character_id` = ? LIMIT 1', [targetId]);
+    else {
+      const table = kind === 'post' ? '`social_posts`' : '`social_comments`';
+      const image = kind === 'post' ? 't.`image`' : '0';
+      [content] = await db().query(`SELECT pr.\`handle\`, t.\`text\`, ${image} AS \`image\` FROM ${table} t JOIN \`social_profiles\` pr ON pr.\`character_id\` = t.\`character_id\` WHERE t.\`id\` = ? AND t.\`deleted_at\` IS NULL LIMIT 1`, [targetId]);
+    }
+    out.push({
+      kind,
+      targetId,
+      count: num(g.n),
+      reasons: reasons.map((r) => String(r.reason ?? '')),
+      lastAt: when(g.last),
+      handle: String(content?.handle ?? ''),
+      text: String(content?.text ?? ''),
+      image: num(content?.image),
+      gone: !content,
+    });
+  }
+  return out;
+}
+
+async function closeReports(p: IvPlayer, kind: ReportKind, targetId: number, status: 'done' | 'dismissed'): Promise<number> {
+  const res = await db().execute("UPDATE `social_reports` SET `status` = ?, `handled_by` = ?, `handled_at` = NOW() WHERE `kind` = ? AND `target_id` = ? AND `status` = 'open'", [
+    status,
+    p.accountId ?? 0,
+    kind,
+    targetId,
+  ]);
+  return res.affectedRows;
+}
+
+const modName = (p: IvPlayer, c: Character) => `${c.firstname} ${c.lastname}(${p.accountName ?? ''})`;
+
+/** Beitrag/Kommentar durch das Team löschen (Recht social.moderate) */
+export async function moderateDelete(p: IvPlayer, c: Character, kindRaw: string, id: number, reasonRaw: string): Promise<Result> {
+  if (!can(p, SOCIAL_RIGHTS.moderate)) return 'Keine Berechtigung';
+  if (kindRaw !== 'post' && kindRaw !== 'comment') return 'Unbekannte Aktion.';
+  const reason = validateReason(reasonRaw);
+  if (typeof reason === 'string') return reason;
+  const target = await resolveTarget(kindRaw, String(id));
+  if (!target) return 'Nicht gefunden oder bereits gelöscht.';
+  const table = kindRaw === 'post' ? '`social_posts`' : '`social_comments`';
+  const res = await db().execute(`UPDATE ${table} SET \`deleted_at\` = NOW(), \`deleted_by\` = ?, \`delete_reason\` = ? WHERE \`id\` = ? AND \`deleted_at\` IS NULL`, [p.accountId ?? 0, reason.reason, id]);
+  if (res.affectedRows === 0) return 'Wurde inzwischen gelöscht.';
+  await closeReports(p, kindRaw, id, 'done');
+  const label = kindRaw === 'post' ? 'Beitrag' : 'Kommentar';
+  logAdmin(p, 'IslaPic', `${modName(p, c)} hat den ${label} #${id} gelöscht. Grund: ${reason.reason}`, false, { targetAccount: target.accountId, before: target.preview });
+  const owner = onlineCharacter(target.authorId);
+  if (owner) notify(owner.player, 'orange', HEADER, `Dein ${label} wurde vom Team entfernt. Grund: ${reason.reason}`, 20);
+  return null;
+}
+
+/** Profil sperren (days 0 = dauerhaft) bzw. entsperren (Recht social.ban) */
+export async function moderateBan(p: IvPlayer, c: Character, handleRaw: string, ban: boolean, days: number, reasonRaw: string): Promise<Result> {
+  if (!can(p, SOCIAL_RIGHTS.ban)) return 'Keine Berechtigung';
+  const reason = validateReason(reasonRaw);
+  if (typeof reason === 'string') return reason;
+  const h = validateHandle(handleRaw);
+  if ('error' in h) return 'Profil nicht gefunden.';
+  const target = await profileIdByHandle(h.handle);
+  if (!target) return 'Profil nicht gefunden.';
+  if (!ban) {
+    if (!target.banned) return 'Das Profil ist nicht gesperrt.';
+    await db().execute('UPDATE `social_profiles` SET `banned_until` = NULL, `ban_reason` = NULL, `banned_by` = ? WHERE `character_id` = ?', [p.accountId ?? 0, target.id]);
+    logAdmin(p, 'IslaPic', `${modName(p, c)} hat das Profil @${h.handle} entsperrt. Grund: ${reason.reason}`, false, { targetAccount: target.accountId, before: 'gesperrt', after: 'frei' });
+    const owner = onlineCharacter(target.id);
+    if (owner) notify(owner.player, 'green', HEADER, 'Dein IslaPic-Profil wurde vom Team entsperrt.', 15);
+    return null;
+  }
+  const maxDays = S_BAN_MAX_DAYS.get();
+  if (!Number.isInteger(days) || days < 0 || days > maxDays) return `Dauer: 1–${maxDays} Tage oder 0 für dauerhaft.`;
+  if (days === 0) {
+    await db().execute('UPDATE `social_profiles` SET `banned_until` = ?, `ban_reason` = ?, `banned_by` = ? WHERE `character_id` = ?', [PERMANENT, reason.reason, p.accountId ?? 0, target.id]);
+  } else {
+    await db().execute('UPDATE `social_profiles` SET `banned_until` = DATE_ADD(NOW(), INTERVAL ? DAY), `ban_reason` = ?, `banned_by` = ? WHERE `character_id` = ?', [days, reason.reason, p.accountId ?? 0, target.id]);
+  }
+  await closeReports(p, 'profile', target.id, 'done');
+  const span = days === 0 ? 'dauerhaft' : `für ${days} Tag${days === 1 ? '' : 'e'}`;
+  logAdmin(p, 'IslaPic', `${modName(p, c)} hat das Profil @${h.handle} ${span} gesperrt. Grund: ${reason.reason}`, false, { targetAccount: target.accountId, after: { days, reason: reason.reason } });
+  const owner = onlineCharacter(target.id);
+  if (owner) notify(owner.player, 'red', HEADER, `Dein IslaPic-Profil wurde vom Team ${span} gesperrt. Grund: ${reason.reason}`, 20);
+  return null;
+}
+
+/** Offene Meldungen zu einem Ziel verwerfen (Recht social.moderate) */
+export async function dismissReports(p: IvPlayer, c: Character, kindRaw: string, targetId: number): Promise<Result> {
+  if (!can(p, SOCIAL_RIGHTS.moderate)) return 'Keine Berechtigung';
+  if (!isReportKind(kindRaw)) return 'Unbekannte Meldung.';
+  const n = await closeReports(p, kindRaw, targetId, 'dismissed');
+  if (n === 0) return 'Keine offenen Meldungen mehr.';
+  logAdmin(p, 'IslaPic', `${modName(p, c)} hat ${n} Meldung(en) zu ${kindRaw} #${targetId} verworfen.`);
+  return null;
+}
+
+/* ---------- Senden ---------- */
+
+export async function meInfo(p: IvPlayer, c: Character) {
+  const me = await ownProfile(c.characterId);
+  return {
+    profile: me ? { handle: me.handle, displayName: me.displayName, bio: me.bio, avatar: me.avatar, notify: me.notify } : null,
+    banned: me && isBanned(me) ? banText(me) : '',
+    limits: {
+      postMax: S_POST_MAX.get(),
+      commentMax: S_COMMENT_MAX.get(),
+      bioMax: SOCIAL_LIMITS.bioMax,
+      nameMin: SOCIAL_LIMITS.nameMin,
+      nameMax: SOCIAL_LIMITS.nameMax,
+      handleMin: SOCIAL_LIMITS.handleMin,
+      handleMax: SOCIAL_LIMITS.handleMax,
+      reasonMax: SOCIAL_LIMITS.reasonMax,
+      banMaxDays: S_BAN_MAX_DAYS.get(),
+    },
+    imageCount: SOCIAL_IMAGE_COUNT,
+    avatarCount: SOCIAL_AVATAR_COUNT,
+    canModerate: can(p, SOCIAL_RIGHTS.moderate),
+    canBan: can(p, SOCIAL_RIGHTS.ban),
+  };
+}
+
+const send = (p: IvPlayer, window: string, data: unknown) => p.triggerEvent('laptop_social_setData', window, JSON.stringify(data));
+
+async function sendMe(p: IvPlayer, c: Character): Promise<void> {
+  send(p, 'me', await meInfo(p, c));
+}
+async function sendFeed(p: IvPlayer, c: Character, mode: FeedMode, beforeId = 0): Promise<void> {
+  send(p, 'feed', { mode, append: beforeId > 0, posts: await listPosts(c.characterId, mode, beforeId), pageSize: S_PAGE_SIZE.get() });
+}
+async function sendProfile(p: IvPlayer, c: Character, handle: string, beforeId = 0): Promise<void> {
+  const h = validateHandle(handle);
+  const view = 'error' in h ? null : await profileView(c.characterId, h.handle);
+  if (!view) {
+    notify(p, 'red', HEADER, 'Profil nicht gefunden.');
+    return;
+  }
+  const target = await profileIdByHandle(view.handle);
+  const posts = target && !view.banned ? await listPosts(c.characterId, 'profile', beforeId, target.id) : [];
+  send(p, 'profile', { profile: view, posts, append: beforeId > 0, pageSize: S_PAGE_SIZE.get() });
+}
+async function sendComments(p: IvPlayer, c: Character, postId: number): Promise<void> {
+  send(p, 'comments', { postId, comments: await listComments(c.characterId, postId) });
+}
+
+/* ---------- Registrierung ---------- */
+
+const ID = arg.int(1, 4_294_967_295);
+
+export function registerLaptopSocial(): void {
+  /** Charakter geladen und Tablet vorhanden (Team-Aktionen auch ohne Tablet) */
+  const withTablet =
+    <A extends unknown[]>(fn: (p: IvPlayer, c: Character, ...a: A) => Promise<void>, team = false) =>
+    async (p: IvPlayer, ...a: A) => {
+      const c = characterOf(p);
+      if (!c) return;
+      if (!hasTablet(c) && !(team && can(p, SOCIAL_RIGHTS.moderate))) return notify(p, 'red', HEADER, 'Dafür brauchst du ein Tablet.');
+      try {
+        await fn(p, c, ...a);
+      } catch (e) {
+        log.error('IslaPic-Aktion fehlgeschlagen', e);
+        notify(p, 'red', HEADER, 'IslaPic ist gerade nicht erreichbar.');
+      }
+    };
+  const fail = (p: IvPlayer, error: string | null) => {
+    if (error) notify(p, 'red', HEADER, error);
+    return error !== null;
+  };
+
+  onClient(
+    'laptop_social_open',
+    [] as const,
+    withTablet(async (p, c) => {
+      await sendMe(p, c);
+      await sendFeed(p, c, 'following');
+    }),
+  );
+  onClient(
+    'laptop_social_feed',
+    [arg.str(16, 1), arg.optional(arg.int(0, 4_294_967_295), 0)] as const,
+    withTablet(async (p, c, mode, beforeId) => sendFeed(p, c, isFeedMode(mode) ? mode : 'discover', beforeId)),
+  );
+  onClient(
+    'laptop_social_profile',
+    [arg.str(SOCIAL_LIMITS.handleMax + 2, 1), arg.optional(arg.int(0, 4_294_967_295), 0)] as const,
+    withTablet(async (p, c, handle, beforeId) => sendProfile(p, c, handle, beforeId)),
+  );
+  onClient(
+    'laptop_social_saveProfile',
+    [arg.str(SOCIAL_LIMITS.handleMax + 2), arg.str(SOCIAL_LIMITS.nameMax * 2), arg.str(SOCIAL_LIMITS.bioMax * 2), arg.int(0, 255), arg.bool()] as const,
+    withTablet(async (p, c, handle, name, bio, avatar, notifyOn) => {
+      if (fail(p, await saveProfile(c, handle, name, bio, avatar, notifyOn))) return;
+      notify(p, 'green', HEADER, 'Profil gespeichert.');
+      await sendMe(p, c);
+    }),
+    { cost: 3 },
+  );
+  onClient(
+    'laptop_social_post',
+    [arg.str(SOCIAL_LIMITS.postColumnMax * 2), arg.int(0, 255), arg.bool(), arg.optional(arg.str(200), ''), arg.optional(arg.str(200), '')] as const,
+    withTablet(async (p, c, text, image, withLocation, zone, street) => {
+      const res = await createPost(c, text, image, zone, street, withLocation);
+      if ('error' in res) return void fail(p, res.error);
+      notify(p, 'green', HEADER, 'Beitrag veröffentlicht.');
+      await sendFeed(p, c, 'following');
+    }),
+    { cost: 3 },
+  );
+  onClient(
+    'laptop_social_deletePost',
+    [ID] as const,
+    withTablet(async (p, c, id) => {
+      if (fail(p, await deleteOwnPost(c, id))) return;
+      notify(p, 'green', HEADER, 'Beitrag gelöscht.');
+      send(p, 'removed', { postId: id });
+    }),
+  );
+  onClient(
+    'laptop_social_like',
+    [ID, arg.bool()] as const,
+    withTablet(async (p, c, id, liked) => {
+      if (fail(p, await setLike(c, id, liked))) return;
+      const [post] = await db().query('SELECT (SELECT COUNT(*) FROM `social_likes` WHERE `post_id` = ?) AS `n`, EXISTS(SELECT 1 FROM `social_likes` WHERE `post_id` = ? AND `character_id` = ?) AS `liked`', [id, id, c.characterId]);
+      send(p, 'like', { postId: id, likes: num(post?.n), liked: num(post?.liked) === 1 });
+    }),
+  );
+  onClient('laptop_social_comments', [ID] as const, withTablet(async (p, c, id) => sendComments(p, c, id)));
+  onClient(
+    'laptop_social_comment',
+    [ID, arg.str(SOCIAL_LIMITS.commentColumnMax * 2)] as const,
+    withTablet(async (p, c, id, text) => {
+      if (fail(p, await addComment(c, id, text))) return;
+      await sendComments(p, c, id);
+    }),
+    { cost: 2 },
+  );
+  onClient(
+    'laptop_social_deleteComment',
+    [ID] as const,
+    withTablet(async (p, c, id) => {
+      const res = await deleteComment(c, id);
+      if ('error' in res) return void fail(p, res.error);
+      await sendComments(p, c, res.postId);
+    }),
+  );
+  onClient(
+    'laptop_social_follow',
+    [arg.str(SOCIAL_LIMITS.handleMax + 2, 1), arg.bool()] as const,
+    withTablet(async (p, c, handle, follow) => {
+      if (fail(p, await setFollow(c, handle, follow))) return;
+      await sendProfile(p, c, handle);
+    }),
+  );
+  onClient('laptop_social_activity', [] as const, withTablet(async (p, c) => send(p, 'activity', { items: await listActivity(c.characterId) })));
+  onClient(
+    'laptop_social_report',
+    [arg.str(8, 1), arg.str(SOCIAL_LIMITS.handleMax + 12, 1), arg.str(SOCIAL_LIMITS.reasonMax * 2)] as const,
+    withTablet(async (p, c, kind, target, reason) => {
+      if (fail(p, await report(c, kind, target, reason))) return;
+      notify(p, 'green', HEADER, 'Danke – deine Meldung ist beim Team.');
+    }),
+    { cost: 3 },
+  );
+
+  // Team
+  const sendReports = async (p: IvPlayer) => send(p, 'reports', { groups: await listReports() });
+  onClient(
+    'laptop_social_modReports',
+    [] as const,
+    withTablet(async (p) => {
+      if (!can(p, SOCIAL_RIGHTS.moderate)) return void fail(p, 'Keine Berechtigung');
+      await sendReports(p);
+    }, true),
+  );
+  onClient(
+    'laptop_social_modDelete',
+    [arg.str(8, 1), ID, arg.str(SOCIAL_LIMITS.reasonMax * 2)] as const,
+    withTablet(async (p, c, kind, id, reason) => {
+      if (fail(p, await moderateDelete(p, c, kind, id, reason))) return;
+      notify(p, 'green', HEADER, 'Gelöscht.');
+      send(p, 'removed', kind === 'post' ? { postId: id } : { commentId: id });
+      await sendReports(p);
+    }, true),
+  );
+  onClient(
+    'laptop_social_modBan',
+    [arg.str(SOCIAL_LIMITS.handleMax + 2, 1), arg.bool(), arg.int(0, 3650), arg.str(SOCIAL_LIMITS.reasonMax * 2)] as const,
+    withTablet(async (p, c, handle, ban, days, reason) => {
+      if (fail(p, await moderateBan(p, c, handle, ban, days, reason))) return;
+      notify(p, 'green', HEADER, ban ? 'Profil gesperrt.' : 'Profil entsperrt.');
+      if (can(p, SOCIAL_RIGHTS.moderate)) await sendReports(p);
+    }, true),
+  );
+  onClient(
+    'laptop_social_modDismiss',
+    [arg.str(8, 1), ID] as const,
+    withTablet(async (p, c, kind, id) => {
+      if (fail(p, await dismissReports(p, c, kind, id))) return;
+      await sendReports(p);
+    }, true),
+  );
+
+  hooks.playerLeaving.add('laptop-social', (p) => {
+    const c = characterOf(p);
+    if (c) throttle.forget(c.characterId);
+  });
+}

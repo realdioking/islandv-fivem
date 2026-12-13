@@ -38,7 +38,8 @@ export function canStartUse(c: Character): boolean {
 
 export function startTimedUse(c: Character, itemId: number, use: TimedUse): void {
   const p = c.player;
-  logItemUse(c.characterId, itemId);
+  // 13.12.2026 (MAINT): itemId 0 = Tätigkeit ohne Gegenstand (Fahrzeugwartung) – kein Eintrag in log_itemuse
+  if (itemId > 0) logItemUse(c.characterId, itemId);
   c.itemUse = true;
   c.task += 1;
   const task = c.task;

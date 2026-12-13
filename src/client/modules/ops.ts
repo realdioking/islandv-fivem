@@ -64,8 +64,8 @@ function resourceVersion(): string {
   }
 }
 
-/** Gebiet (GTA-Zonenname, lokalisiert) und Straße an der eigenen Position */
-function locationNames(): [string, string] {
+/** Gebiet (GTA-Zonenname, lokalisiert) und Straße an der eigenen Position (auch für den Ort-Tag in IslaPic, laptop.ts) */
+export function locationNames(): [string, string] {
   const [x, y, z] = GetEntityCoords(PlayerPedId(), false) as [number, number, number];
   const zoneCode = GetNameOfZone(x, y, z);
   const zone = zoneCode ? GetLabelText(zoneCode) : '';

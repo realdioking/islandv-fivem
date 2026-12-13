@@ -291,6 +291,9 @@ export function initPhone(): void {
   toComponent('smartphone_setCalendarData', 'calendar', 'setData', true);
   toComponent('smartphone_setCalendarManage', 'calendar', 'setManage', true);
   onEvent('smartphone_calendarDone', (what: string, ok: boolean) => callComponent('calendar', 'done', [String(what), Boolean(ok)], true));
+  // Wettbewerbe Angeln/Jagd (13.12.2026, server economy/competitions.ts): Ranglisten Woche/Saison/aller Zeiten, Turnier
+  forward('competition_request');
+  toComponent('smartphone_setCompetitionData', 'competitions', 'setData', true);
   onEvent('taxi_acceptRequest', (callId: number, x: number, y: number) => {
     callRemote('taxi_acceptRequest', callId);
     SetNewWaypoint(Number(x), Number(y));

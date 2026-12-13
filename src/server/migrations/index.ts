@@ -26,6 +26,12 @@ import { JUSTICE_MIGRATIONS } from './v068-justice';
 import { DUTY_TIME_MIGRATIONS } from './v067-duty-time';
 import { CALENDAR_MIGRATIONS } from './v069-calendar';
 import { OPS_MIGRATIONS } from './v066-ops';
+import { SOCIAL_MIGRATIONS } from './v074-social';
+import { CRIME_CONTRACT_MIGRATIONS } from './v070-crime-contracts';
+import { VEHICLE_MAINTENANCE_MIGRATIONS } from './v075-vehicle-maintenance';
+import { COMPETITION_MIGRATIONS } from './v073-competitions';
+import { CRIME2_MIGRATIONS } from './v071-crime2';
+import { RACE_MIGRATIONS } from './v072-races';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -936,4 +942,16 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...CALENDAR_MIGRATIONS,
   // V066: Betriebs-Paket – log_client_error, economy_snapshot, support_ticket_context, Datumsindizes Logs (ops/)
   ...OPS_MIGRATIONS,
+  // V074: Tablet-App „IslaPic“ – Profile, Beiträge, Kommentare, Likes, Follows, Meldungen (laptop/social.ts)
+  ...SOCIAL_MIGRATIONS,
+  // V070: Auftragsbrett (Treuhand, Pseudonyme, Nachrichten, Meldungen) + Hauseinbruch-Protokoll (crime/contracts.ts, crime/burglary.ts)
+  ...CRIME_CONTRACT_MIGRATIONS,
+  // V075: Fahrzeugwartung – vehicle_maintenance (Startwerte = aktueller km), log_vehicle_maintenance (vehicles/maintenance.ts)
+  ...VEHICLE_MAINTENANCE_MIGRATIONS,
+  // V073: Wettbewerbe Angeln und Jagd – competition_catches/_tournaments/_settlements/_prizes (economy/competitions.ts)
+  ...COMPETITION_MIGRATIONS,
+  // V071: CRIME2 – Schwarzgeld/Schmuggelkiste (Items 710–711), business.launders, Geldwäsche, Schmuggelrouten, Radarzonen (economy/laundering.ts, economy/smuggling.ts)
+  ...CRIME2_MIGRATIONS,
+  // V072: Rennstrecken mit Bestzeiten – race_tracks, race_checkpoints, race_times, race_weekly_prizes (races/races.ts)
+  ...RACE_MIGRATIONS,
 ];
