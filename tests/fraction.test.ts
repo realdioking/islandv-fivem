@@ -347,6 +347,16 @@ describe('Fraktionsbank – Tageslimit und Meldung an die Leitung (12.12.2026)',
   });
 
   it('gleichzeitige Abhebungen zählen gegenseitig mit', async () => {
+    // 13.12.2026: Events eines Spielers laufen jetzt nacheinander (core/events). Die zweite Abhebung startet erst nach
+    // der ersten und sieht sie – wie in der echten DB – über log_fraction_money. Die Tagessumme zählt deshalb hier die
+    // in diesem Test geschriebenen Abhebungs-Logs (vorher statisch, was nur bei echter Parallelität funktionierte).
+    const from = executed.length;
+    const base = fakeDb.query;
+    fakeDb.query = (async (sql: string, params: readonly SqlParam[] = []) => {
+      if (!sql.includes('SUM(-`amount`)')) return base(sql, params);
+      const logs = executed.slice(from).filter((e) => e.sql.includes('INSERT INTO `log_fraction_money`') && Number(e.params[2]) < 0);
+      return [{ total: logs.reduce((s, e) => s - Number(e.params[2]), 0) }];
+    }) as typeof fakeDb.query;
     await Promise.all([call('fractionbank_withdraw', 1, 30_000), call('fractionbank_withdraw', 1, 30_000)]);
     expect(F.fractionById(2)!.money).toBe(970_000);
     expect(notes(1)).toContain('Tageslimit: Du kannst heute nur noch 20.000$ abheben (Limit für deinen Rang: 50.000$).');

@@ -1,10 +1,46 @@
 <template>
     <div class="sp_phone_bg_sub">
-        <div class="sp_phone_content_head">
+        <div class="sp_phone_content_head" v-if="view !== 'achievements'">
             <div class="sp_phone_sub_cat2 flex-fill">Profil</div>
         </div>
+        <div class="d-flex flex-row sp_phone_content_head" v-else>
+            <button @click="view = 'profil'" class="d-flex sp_phone_btn_null_bar sp_phone_sub_cat_nav_l flex-fill">
+                <i class="fas fa-chevron-left sp_phone_sub_cat_nav_icon"></i> Profil
+            </button>
+        </div>
 
-        <div v-dragscroll="true" class="sp_phone_content_sub">
+        <!-- 13.12.2026: Erfolge (Server: character/achievements.ts) – nur Anzeige, keine Belohnung -->
+        <div v-if="view === 'achievements'" v-dragscroll="true" class="sp_phone_content_sub ach">
+            <div class="ach_summary" v-if="achievements">
+                <div class="ach_summary_count">{{ achievements.unlocked }} / {{ achievements.total }}</div>
+                <div class="ach_summary_label">Erfolge freigeschaltet</div>
+                <div class="ach_bar"><div class="ach_bar_fill" :style="{ width: percent(achievements.unlocked, achievements.total) + '%' }"></div></div>
+            </div>
+            <div v-if="!achievements" class="ach_hint">Lade …</div>
+            <div v-for="group in groups" :key="group.name">
+                <div class="ach_category">{{ group.name }}</div>
+                <div v-for="a in group.list" :key="a.id" class="ach_item" :class="{ ach_locked: !a.unlocked }">
+                    <div class="ach_icon"><i :class="a.unlocked ? a.icon : 'fas fa-lock'"></i></div>
+                    <div class="ach_body">
+                        <div class="ach_title">{{ a.title }}</div>
+                        <div class="ach_desc">{{ a.description }}</div>
+                        <div class="ach_bar"><div class="ach_bar_fill" :style="{ width: percent(a.progress, a.target) + '%' }"></div></div>
+                        <div class="ach_meta">
+                            <span>{{ number(a.progress) }} / {{ number(a.target) }}</span>
+                            <span v-if="a.unlocked">Freigeschaltet am {{ a.unlockedAt }}</span>
+                            <span v-else>Gesperrt</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div v-else v-dragscroll="true" class="sp_phone_content_sub">
+
+            <div class="d-flex flex-row sp_phone_sub_line_b ach_link" @click="openAchievements()">
+                <div class="sp_phone_sub_line flex-fill"><i class="fas fa-trophy"></i> Erfolge</div>
+                <div class="sp_phone_sub_line">{{ achievements ? achievements.unlocked + ' / ' + achievements.total : '' }} <i class="fas fa-chevron-right"></i></div>
+            </div>
 
             <div class="d-flex flex-row sp_phone_sub_line_b">
                 <div class="sp_phone_sub_line flex-fill">Name</div>
@@ -117,10 +153,40 @@
                 trainingLevel: 0,
                 createdDate: "",
                 level: 0,
-                farmSkill: ""
+                farmSkill: "",
+                // 13.12.2026: Erfolge
+                view: "profil",
+                achievements: null
+            }
+        },
+        computed: {
+            /** Erfolge nach Kategorie in Server-Reihenfolge */
+            groups() {
+                if (!this.achievements) return []
+                const out = []
+                for (const a of this.achievements.list) {
+                    let g = out.find((x) => x.name === a.category)
+                    if (!g) out.push(g = { name: a.category, list: [] })
+                    g.list.push(a)
+                }
+                return out
             }
         },
         methods: {
+            setAchievements(data) {
+                if (data && Array.isArray(data.list)) this.achievements = data
+            },
+            openAchievements() {
+                this.view = "achievements"
+                mp.trigger('achievements_request')
+            },
+            percent(value, total) {
+                if (!total) return 0
+                return Math.max(0, Math.min(100, Math.round((value / total) * 100)))
+            },
+            number(n) {
+                return Number(n || 0).toLocaleString('de-DE')
+            },
             setProfil(
                 firstname, lastname, birthDate, phoneNumber, fractionName, fracRank,
                 dienstnummer, frakSperre, bankID, businessName, marriedName,
@@ -146,6 +212,7 @@
         },
         mounted: function () {
             mp.trigger('smartphone_requestProfil');
+            mp.trigger('achievements_request');
         },
     })
 </script>
@@ -153,3 +220,29 @@
 <style scoped src="../../../style/smartphone.css"></style>
 <style scoped src="../../../style/theme/gen/smartphone.css"></style>
 <style scoped src="../../../style/theme/windows/smartphone.css"></style>
+
+<style scoped>
+.ach_link { cursor: pointer; }
+.ach { color: #fff; font-size: 1.05vh; }
+.ach_summary {
+    background: linear-gradient(135deg, #c6ab01 0%, #9c8401 100%);
+    border-radius: 1vh;
+    padding: 1vh 1.2vh 1.1vh;
+    margin-bottom: 1vh;
+}
+.ach_summary_count { font-size: 2vh; font-weight: 300; font-variant-numeric: tabular-nums; }
+.ach_summary_label { font-size: 0.9vh; opacity: 0.85; margin-bottom: 0.6vh; }
+.ach_category { margin: 1vh 0 0.4vh; font-size: 0.9vh; text-transform: uppercase; letter-spacing: 0.15vh; color: rgba(255, 255, 255, 0.6); }
+.ach_item { display: flex; gap: 0.8vh; padding: 0.7vh 0.4vh; border-bottom: 0.1vh solid rgba(255, 255, 255, 0.08); }
+.ach_icon { width: 2.8vh; height: 2.8vh; flex: 0 0 2.8vh; border-radius: 0.7vh; display: flex; align-items: center; justify-content: center; background: #2f8f52; font-size: 1.3vh; }
+.ach_locked .ach_icon { background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.55); }
+.ach_body { flex: 1; min-width: 0; }
+.ach_title { font-size: 1.1vh; }
+.ach_locked .ach_title { color: rgba(255, 255, 255, 0.75); }
+.ach_desc { font-size: 0.9vh; color: rgba(255, 255, 255, 0.6); margin-top: 0.1vh; }
+.ach_bar { height: 0.5vh; border-radius: 0.3vh; background: rgba(255, 255, 255, 0.12); margin-top: 0.5vh; overflow: hidden; }
+.ach_bar_fill { height: 100%; background: #2f8f52; }
+.ach_summary .ach_bar_fill { background: #fff; }
+.ach_meta { display: flex; justify-content: space-between; font-size: 0.85vh; color: rgba(255, 255, 255, 0.55); margin-top: 0.3vh; font-variant-numeric: tabular-nums; }
+.ach_hint { margin-top: 0.8vh; font-size: 0.9vh; color: rgba(255, 255, 255, 0.6); text-align: center; }
+</style>

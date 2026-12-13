@@ -1,5 +1,6 @@
 import { playAnimation, stopAnimationSmooth } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
+import { trackAchievement } from '../character/achievements';
 import { restartMode } from '../admin/restart';
 import { loadConfig } from '../core/config';
 import { db, type Queryable } from '../core/db';
@@ -21,7 +22,7 @@ import { roundMoney, distance3 as dist } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
 import { quickOverride } from '../core/tuning';
 import { defineSetting } from '../core/server-settings';
-import { onFieldPresence, registerFarmingWorld, setFieldAreas, setupFarmingWorld, type FieldCluster } from './farming-routes';
+import { clearFarmingBlips, onFieldPresence, registerFarmingWorld, setFieldAreas, setupFarmingWorld, type FieldCluster } from './farming-routes';
 import { anticheatLog } from '../anticheat/report';
 import type { Field, Processor, Seller } from './farming-types';
 import { countHarvest, registerFarmingSkill, skillAmount } from './farming-skill';
@@ -204,23 +205,39 @@ const itemName = (id: number) => itemDef(id)?.name ?? '';
 const next = (a: number, b: number, random: () => number) => a + Math.floor(random() * (b - a));
 const flat = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y);
 
-export async function loadFarming(q: Queryable = db()): Promise<void> {
+/**
+ * 13.12.2026 (Bau-Befehle ohne Neustart): Felder, Verarbeiter und Händler neu laden und Routen/Blips neu aufbauen.
+ * Die Abfragen laufen vor dem Austausch – laufende Ernten finden ihr Feld durchgehend; Verarbeiter-Inventare hängen an
+ * der ID und bleiben erhalten.
+ */
+export async function reloadFarming(q: Queryable = db()): Promise<void> {
+  await loadFarming(q, true);
+}
+
+export async function loadFarming(q: Queryable = db(), reload = false): Promise<void> {
   const test = loadConfig().testServer;
-  for (const r of await q.query('SELECT * FROM `farming_field`')) {
+  const [fieldRows, processorRows, sellerRows] = [await q.query('SELECT * FROM `farming_field`'), await q.query('SELECT * FROM `farming_processor`'), await q.query('SELECT * FROM `farming_sell`')];
+  if (reload) {
+    fields.clear();
+    processors.clear();
+    sellers.clear();
+    clearFarmingBlips();
+  }
+  for (const r of fieldRows) {
     const f: Field = {
       id: n(r.id), name: s(r.name), pos: { x: n(r.x), y: n(r.y), z: n(r.z) }, itemId: n(r.itemID), min: n(r.minAmount), max: n(r.maxAmount),
       distance: n(r.distance), farmingTime: n(r.farmingTime), needItem: n(r.needItem), animDict: s(r.animDict), animName: s(r.animName), animFlag: n(r.animFlag),
     };
     fields.set(f.id, f);
   }
-  for (const r of await q.query('SELECT * FROM `farming_processor`')) {
+  for (const r of processorRows) {
     const pr: Processor = {
       id: n(r.id), name: s(r.name), pos: { x: n(r.x), y: n(r.y), z: n(r.z) }, itemId: n(r.itemID), amount: n(r.Amount), outItem: n(r.outgoingItemID),
       outAmount: n(r.outgoingAmount), time: n(r.time), fractionId: n(r.fractionID),
     };
     processors.set(pr.id, pr);
   }
-  for (const r of await q.query('SELECT * FROM `farming_sell`')) {
+  for (const r of sellerRows) {
     const se: Seller = { id: n(r.id), name: s(r.name), pos: { x: n(r.x), y: n(r.y), z: n(r.z) }, itemId: n(r.itemID), amount: n(r.amount), price: n(r.price), fractionId: n(r.fractionID) };
     sellers.set(se.id, se);
   }
@@ -401,6 +418,7 @@ function harvest(c: Character, f: Field, random: () => number): boolean {
     c.inv.addItem(f.itemId, amount);
     countHarvest(c, f.itemId);
   }
+  trackAchievement(c, 'harvests'); // Erfolge: erfolgreiche Ernte (13.12.2026)
   notify(p, 'red', 'Inventar', `Du hast ${amount}x${def.name} bekommen!`, 2);
   return true;
 }

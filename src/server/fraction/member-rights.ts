@@ -1,6 +1,7 @@
 import type { Character } from '../character/character';
 import { db, type Queryable } from '../core/db';
 import { Fraction } from '../../shared/fractions';
+import { defineSetting, type ServerSetting } from '../core/server-settings';
 
 /**
  * Phase 3 – Einzelrechte für Fraktionsmitglieder (Betreiberwunsch 12.12.2026).
@@ -16,7 +17,24 @@ export interface MemberRight {
   fractions: readonly number[];
   /** Ab diesem Rang automatisch (bisherige feste Rangschwelle); darunter nur, wenn die Leitung es vergibt */
   minRank?: number;
+  /** Wie minRank, aber ingame änderbar (/settings); hat Vorrang vor minRank (13.12.2026) */
+  minRankSetting?: ServerSetting<number>;
 }
+
+/**
+ * Haftbefehle (laptop/warrants.ts, 13.12.2026): DOJ-Mindestrang für Ausstellen/Aufheben als Einstellung. Liegt hier und
+ * nicht in warrants.ts, damit MEMBER_RIGHTS ohne Import-Zyklus darauf verweisen kann.
+ */
+export const S_WARRANT_MIN_RANK = defineSetting({
+  key: 'warrants.minRank',
+  label: 'Haftbefehle: DOJ-Mindestrang zum Ausstellen/Aufheben',
+  category: 'Haftbefehle',
+  hint: 'Darunter nur mit Einzelrecht der DOJ-Leitung (Rang 7 = Assistant Chief Prosecutor)',
+  type: 'int',
+  default: 7,
+  min: 1,
+  max: 12,
+});
 
 const DMV = [Fraction.DMV];
 /** Gangs 11–40 (shared/fractions isGang) */
@@ -33,8 +51,12 @@ export const MEMBER_RIGHTS = {
   dmvPlaneA: { key: 'dmvPlaneA', label: 'Flugschein A ausstellen', fractions: DMV, minRank: 6 },
   dmvPlaneB: { key: 'dmvPlaneB', label: 'Flugschein B ausstellen', fractions: DMV, minRank: 7 },
   dmvTransport: { key: 'dmvTransport', label: 'Personenbeförderungsschein ausstellen', fractions: DMV, minRank: 5 },
+  // 13.12.2026 Jagdschein (V052, economy/hunting.ts) – Mindestrang 2 wie Motorrad (Betreiber bestätigen)
+  dmvHunting: { key: 'dmvHunting', label: 'Jagdschein ausstellen', fractions: DMV, minRank: 2 },
   // Bestand: Entnahme aus dem Fraktionslager ab Rang 10 (fraction/storage-slot.ts MIN_RANK_TAKE)
   storageTake: { key: 'storageTake', label: 'Aus dem Lager entnehmen', fractions: GANGS, minRank: 10 },
+  // 13.12.2026: Haftbefehle mit Kopfgeld (laptop/warrants.ts) – Mindestrang als Einstellung
+  issueWarrant: { key: 'issueWarrant', label: 'Haftbefehle ausstellen/aufheben', fractions: [Fraction.DOJ], minRankSetting: S_WARRANT_MIN_RANK },
 } as const satisfies Record<string, MemberRight>;
 export type MemberRightKey = keyof typeof MEMBER_RIGHTS;
 
@@ -45,7 +67,8 @@ export const isMemberRightKey = (key: string): key is MemberRightKey => Object.p
 export function implicitRight(c: { fracRank: number; fractionId: number }, key: MemberRightKey): boolean {
   const r: MemberRight = MEMBER_RIGHTS[key];
   if (!r.fractions.includes(c.fractionId)) return false;
-  return isLeader(c) || (r.minRank !== undefined && c.fracRank >= r.minRank);
+  const minRank = r.minRankSetting ? r.minRankSetting.get() : r.minRank;
+  return isLeader(c) || (minRank !== undefined && c.fracRank >= minRank);
 }
 
 export const isLeader = (c: { fracRank: number; fractionId: number }): boolean => c.fractionId > 0 && c.fracRank >= LEADER_RANK;

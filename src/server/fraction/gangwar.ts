@@ -1,3 +1,4 @@
+import { trackEntity } from '../core/entity-registry';
 import { characters, type Character } from '../character/character';
 import { loadConfig } from '../core/config';
 import type { Queryable } from '../core/db';
@@ -433,7 +434,7 @@ function spawnFightVehicles(fight: ShopFight, attacker: boolean): void {
       return d3({ x: x!, y: y!, z: z! }, sp) <= 3;
     });
     if (blocked) continue;
-    const veh = CreateVehicleServerSetter(GetHashKey(VEHICLE_MODEL), spawnType(VEHICLE_MODEL, 0), sp.x, sp.y, sp.z, sp.r);
+    const veh = trackEntity(CreateVehicleServerSetter(GetHashKey(VEHICLE_MODEL), spawnType(VEHICLE_MODEL, 0), sp.x, sp.y, sp.z, sp.r), 'vehicle', 'Gangwar');
     if (!veh) continue;
     SetEntityRoutingBucket(veh, fightBucket(fight.id));
     SetVehicleColours(veh, color, color);

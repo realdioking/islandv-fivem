@@ -4,6 +4,7 @@ import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { onPressE } from '../keypress/press-e';
 import { stopJob } from '../economy/jobs';
+import { buyAtCityhall, LOTTERY_MENU, rearmLotteryMenu, sendLotteryMenu, showLotteryInfo } from '../economy/lottery';
 
 /**
  * WRL-07 Rathaus / Stadthalle (PressEEvent „Stadthalle“, Objects/NativeUI.getData "S",
@@ -16,6 +17,9 @@ import { stopJob } from '../economy/jobs';
  * Abweichung mit Grund (SEC-55): Im Original waren alle Menü-Events jederzeit und von überall aufrufbar – ein Job
  * ließ sich ohne Rathausbesuch annehmen. Jetzt gibt der Server die Einträge nur frei, wenn er das Menü am Rathaus
  * geöffnet hat, und prüft beim Auslösen die Entfernung.
+ *
+ * Neu 13.12.2026: Menüpunkt „Staatslotterie“ (Lose kaufen, Jackpot/Ziehung ansehen) – Ablauf in economy/lottery.ts;
+ * die Untermenü-Ereignisse werden hier mit derselben Rathaus-Freigabe und Entfernungsprüfung registriert.
  */
 export const CITYHALL: Vec3 = { x: -698.7243, y: 271.2017, z: 83.10873 };
 const RANGE = 4;
@@ -53,6 +57,7 @@ function openCityhall(p: IvPlayer): boolean {
   if (!near(p, RANGE)) return false;
   expectCallback(p, 'nativeUI_getSocialpay', TTL);
   expectCallback(p, 'nativeUI_getJoblist', TTL);
+  expectCallback(p, LOTTERY_MENU.open, TTL);
   p.triggerEvent(
     'window_show',
     'NativeUI',
@@ -62,6 +67,7 @@ function openCityhall(p: IvPlayer): boolean {
         { id: 0, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' },
         { id: 1, title: 'Job Kündigen', description: 'Du kannst dein Arbeitslosengeld beantragen', function: 'nativeUI_getSocialpay' },
         { id: 2, title: 'Job suchen', description: 'Hier kannst du dir einen Job suchen', function: 'nativeUI_getJoblist' },
+        { id: 3, title: 'Staatslotterie', description: 'Lose kaufen, Jackpot und Ziehung ansehen', function: LOTTERY_MENU.open },
       ],
     }),
   );
@@ -125,12 +131,31 @@ export function takeJob(p: IvPlayer, c: Character, job: Job): void {
 }
 
 export function registerCityhall(): void {
-  const guarded = (fn: (p: IvPlayer, c: Character) => void) => (p: IvPlayer) => {
+  const guarded = (fn: (p: IvPlayer, c: Character) => void | Promise<void>) => async (p: IvPlayer) => {
     const c = characterOf(p);
-    if (c && near(p, ACTION_RANGE)) fn(p, c);
+    if (c && near(p, ACTION_RANGE)) await fn(p, c);
   };
   onPressE('cityhall', openCityhall);
   onClient('nativeUI_getSocialpay', [], guarded(quitJob), { requireExpectation: true });
   onClient('nativeUI_getJoblist', [], guarded((p) => sendJoblist(p)), { requireExpectation: true });
   for (const j of JOBS) onClient(j.event, [], guarded((p, c) => takeJob(p, c, j)), { requireExpectation: true });
+  // 13.12.2026: Staatslotterie (economy/lottery.ts)
+  onClient(LOTTERY_MENU.open, [], guarded((p) => sendLotteryMenu(p)), { requireExpectation: true });
+  onClient(
+    LOTTERY_MENU.info,
+    [],
+    guarded((p, c) => {
+      rearmLotteryMenu(p); // Menü bleibt offen
+      return showLotteryInfo(c);
+    }),
+    { requireExpectation: true },
+  );
+  onClient(LOTTERY_MENU.buy1, [], guarded((p, c) => {
+    rearmLotteryMenu(p); // bei Ablehnung (Höchstzahl) bleibt das Menü bedienbar
+    return buyAtCityhall(c, 1);
+  }), { requireExpectation: true });
+  onClient(LOTTERY_MENU.buy5, [], guarded((p, c) => {
+    rearmLotteryMenu(p); // bei Ablehnung (Höchstzahl) bleibt das Menü bedienbar
+    return buyAtCityhall(c, 5);
+  }), { requireExpectation: true });
 }

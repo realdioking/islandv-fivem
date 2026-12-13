@@ -198,8 +198,8 @@ async function canManageBusiness(c: Character, businessId: number): Promise<bool
   return rows.length > 0;
 }
 
-/** Haus an der Tür in Reichweite (SEC-48) */
-function houseAtDoor(p: IvPlayer, id: number, range = ACTION_RANGE): House | undefined {
+/** Haus an der Tür in Reichweite (SEC-48); 13.12.2026 exportiert für den finanzierten Hauskauf (economy/loans.ts) */
+export function houseAtDoor(p: IvPlayer, id: number, range = ACTION_RANGE): House | undefined {
   const h = houses.get(id);
   return h && dist(p, h) <= range ? h : undefined;
 }
@@ -207,7 +207,18 @@ function houseAtDoor(p: IvPlayer, id: number, range = ACTION_RANGE): House | und
 async function saveOpen(h: House): Promise<void> {
   await db().execute('UPDATE `house` SET `open` = ? WHERE `id` = ?', [h.open ? 1 : 0, h.id]);
 }
+/**
+ * 13.12.2026 Kredite (economy/loans.ts): gepfändete Häuser sind versiegelt; Angaben zur Finanzierung fürs Hausfenster.
+ * Per Setter angemeldet – ein Import von loans.ts wäre eine Ringabhängigkeit (loans → houses).
+ */
+let loanHooks: { sealed: (houseId: number) => boolean; windowInfo: (c: Character) => unknown } = { sealed: () => false, windowInfo: () => null };
+export function setHouseLoanHooks(impl: typeof loanHooks): void {
+  loanHooks = impl;
+}
+export const isHouseSealed = (h: House): boolean => loanHooks.sealed(h.id);
+
 async function toggleLock(p: IvPlayer, h: House, text: (open: boolean) => string): Promise<void> {
+  if (isHouseSealed(h)) return notify(p, 'red', 'Haus', 'Das Haus ist gepfändet und versiegelt – begleiche zuerst die Restschuld (/kredit).');
   h.open = !h.open;
   notify(p, 'yellow', 'Haus', text(h.open));
   await saveOpen(h);
@@ -259,6 +270,9 @@ export async function houseWindowData(c: Character, h: House): Promise<Record<st
     storageAmount: h.basementWeight,
     buildingLevel: h.buildingLevel,
     isBusiness: h.ownerBusinessId > 0,
+    // 13.12.2026 Kredite: Finanzierungsangebot (nur unverkaufte Häuser) und Versiegelung
+    finance: h.sold ? null : loanHooks.windowInfo(c),
+    sealed: isHouseSealed(h),
   };
 }
 
@@ -319,7 +333,8 @@ function pressEExit(p: IvPlayer, c: Character): boolean {
   if (!c.inInterior || c.inHouseId <= -1 || !nearInterior(p)) return false;
   const h = houses.get(c.inHouseId);
   if (!h) return false;
-  if (!h.open) {
+  // 13.12.2026: aus einem versiegelten (gepfändeten) Haus kommt man immer heraus
+  if (!h.open && !isHouseSealed(h)) {
     notify(p, 'red', 'Tür', 'Die Tür ist abgeschlossen!');
     return true;
   }

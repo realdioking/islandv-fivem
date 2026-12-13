@@ -157,6 +157,8 @@ export async function putInCell(c: Character, t: Character): Promise<void> {
     const fp = await t.pdInformation.generateFingerprint(db(), t.characterId).catch((e) => (log.error('Fingerabdruck nicht gespeichert', e), ''));
     if (fp) notify(p, 'blue', 'Aktensystem', `Fingerabdrücke aufgenommen: ${fp}`);
     applyPrisonClothes(tp, t.gender);
+    // 13.12.2026: z. B. Haftbefehle vollstrecken (laptop/warrants.ts) – Fehler eines Hooks stoppen das Einsperren nicht
+    await hooks.prisonerJailed.run(p, tp);
   } finally {
     jailing.delete(t.characterId);
   }

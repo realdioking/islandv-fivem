@@ -41,6 +41,11 @@
                     <button class="cartrader_btn_green" v-on:click="buycar()">
                         <div class="cartrader_lr">Fahrzeug kaufen</div>
                     </button>
+                    <!-- 13.12.2026 Kredite: Finanzierung (Anzahlung + Raten im Payday) -->
+                    <button v-if="vehicleData.finance && vehicleData.finance.enabled" class="cartrader_btn_green"
+                        v-on:click="openFinance()">
+                        <div class="cartrader_lr">Finanzieren</div>
+                    </button>
                     <div class="cartrader_sub flex-column">
                         <div class="d-flex flex-column cartrader_icon"><i class="fas fa-box-open"></i>
                             <div class="d-flex flex-column cartrader_icon_info">Auf Lager</div>
@@ -105,14 +110,20 @@
 
             </div>
         </div>
+        <FinancePanel v-if="financeOpen" :info="vehicleData.finance"
+            :price="vehicleData.vehicles[selectedVehicleID].price"
+            :title="vehicleData.vehicles[selectedVehicleID].displayName"
+            @cancel="financeOpen = false" @confirm="buycarFinanced"></FinancePanel>
     </div>
 </template>
 
 <script>
     import Windows from "../windows.js"
+    import FinancePanel from "./finance/FinancePanel.vue"
 
     export default Windows.register({
         name: "Vehicleshop",
+        components: { FinancePanel },
         props: {
             data: String
         },
@@ -128,9 +139,19 @@
                     fractionleader: true,
                 },*/
                 selectedVehicleID: 0,
+                financeOpen: false,
             }
         },
         methods: {
+            // 13.12.2026 Kredite: Finanzierungsauswahl öffnen / abschließen (Server prüft und öffnet die Zahlung der Anzahlung)
+            openFinance: function () {
+                this.financeOpen = true
+            },
+            buycarFinanced: function (downPercent, term) {
+                mp.trigger('carshop_buycarFinanced', this.vehicleData.id,
+                    this.vehicleData.vehicles[this.selectedVehicleID].id, downPercent, term);
+                this.close()
+            },
             close: function () {
                 mp.trigger("carshop_close", this.vehicleData.id);
                 mp.trigger("mouse_set", false)
@@ -182,6 +203,11 @@
                     .selectedVehicleID].vehicleHash);
             },
             onKeyPress: function (event) {
+                // 13.12.2026: bei offener Finanzierungsauswahl schließt ESC nur die Auswahl, Pfeile blättern nicht weiter
+                if (this.financeOpen) {
+                    if (event.keyCode === 27) this.financeOpen = false
+                    return
+                }
                 switch (event.keyCode) {
                     case 13: // Enter
                         this.sendCommand()

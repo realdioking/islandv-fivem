@@ -4,7 +4,7 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { Vec3 } from '../core/player';
 import { every } from '../core/timers';
-import { addBlip } from '../core/world-entities';
+import { addBlip, removeWorldItem } from '../core/world-entities';
 import { distance3 as dist } from '../../shared/math';
 import { STATE_FRACTIONS } from '../../shared/fractions';
 import type { Field, Processor, Seller } from './farming-types';
@@ -228,6 +228,16 @@ export function setFieldAreas(fields: Field[]): void {
 const within = (pos: Vec3, a: FieldCluster, margin: number) => dist(pos, a.center) <= a.radius + margin && a.fields.some((f) => dist(pos, f.pos) <= f.distance + margin);
 
 /** Blips der legalen Routen. testServer: zusätzlich legale Punkte ohne Route (Bestand zeigte dort alle Punkte) – nie Illegales */
+/** Von setupFarmingWorld gesetzte Blips (13.12.2026: zum Neuaufbau nach Bau-Befehlen ohne Neustart) */
+const farmingBlips: number[] = [];
+const farmingBlip = (...a: Parameters<typeof addBlip>): void => {
+  farmingBlips.push(addBlip(...a));
+};
+/** Alle Farming-Blips entfernen (vor einem erneuten setupFarmingWorld) */
+export function clearFarmingBlips(): void {
+  for (const id of farmingBlips.splice(0)) removeWorldItem(id);
+}
+
 export function setupFarmingWorld(fields: Field[], processors: Processor[], sellers: Seller[], testServer = false): void {
   const routes = legalRoutes(fields, processors, sellers);
   const shown = new Set<unknown>();
@@ -241,19 +251,19 @@ export function setupFarmingWorld(fields: Field[], processors: Processor[], sell
     for (const p of r.processors) {
       if (shown.has(p)) continue;
       shown.add(p);
-      addBlip(BLIP_PROCESSOR, p.pos, 0.8, r.color, p.name, 255, true, 'farming');
+      farmingBlip(BLIP_PROCESSOR, p.pos, 0.8, r.color, p.name, 255, true, 'farming');
     }
     shown.add(r.seller);
-    addBlip(BLIP_SELLER, r.seller.pos, 0.8, r.color, r.seller.name, 255, true, 'farming');
+    farmingBlip(BLIP_SELLER, r.seller.pos, 0.8, r.color, r.seller.name, 255, true, 'farming');
   }
   if (testServer) {
     const covered = new Set(routes.flatMap((r) => r.clusters.flatMap((c) => c.fields)));
     const rest = fields.filter((f) => !covered.has(f) && !ILLEGAL_FIELD_ITEMS.has(f.itemId));
     for (const c of clusterFields(rest)) fieldBlips.push({ pos: c.center, name: c.name, color: productColor([c.itemId]) });
-    for (const p of processors) if (!shown.has(p) && !isIllegalProcessor(p)) addBlip(BLIP_PROCESSOR, p.pos, 0.8, productColor([p.itemId, p.outItem]), p.name, 255, true, 'farming');
-    for (const se of sellers) if (!shown.has(se) && !isIllegalSeller(se)) addBlip(BLIP_SELLER, se.pos, 0.8, productColor([se.itemId]), se.name, 255, true, 'farming');
+    for (const p of processors) if (!shown.has(p) && !isIllegalProcessor(p)) farmingBlip(BLIP_PROCESSOR, p.pos, 0.8, productColor([p.itemId, p.outItem]), p.name, 255, true, 'farming');
+    for (const se of sellers) if (!shown.has(se) && !isIllegalSeller(se)) farmingBlip(BLIP_SELLER, se.pos, 0.8, productColor([se.itemId]), se.name, 255, true, 'farming');
   }
-  for (const b of mergeFieldBlips(fieldBlips)) addBlip(BLIP_FIELD, b.pos, 0.8, b.color, b.name, 255, true, 'farming');
+  for (const b of mergeFieldBlips(fieldBlips)) farmingBlip(BLIP_FIELD, b.pos, 0.8, b.color, b.name, 255, true, 'farming');
   setFieldAreas(fields);
   log.info(`${routes.length} legale Farming-Routen, ${areas.filter((a) => !a.illegal).length} legale / ${areas.filter((a) => a.illegal).length} illegale Felder`);
 }

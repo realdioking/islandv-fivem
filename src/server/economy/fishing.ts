@@ -1,5 +1,6 @@
 import { playAnimation, stopAnimation } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
+import { trackAchievement } from '../character/achievements';
 import { onClient } from '../core/events';
 import { db, type Queryable } from '../core/db';
 import { hooks } from '../core/hooks';
@@ -173,6 +174,7 @@ function reelIn(c: Character, st: FishState, random: () => number): void {
         if (item) {
           if (c.inv.getInventoryWeight() + w <= c.inv.getMaxInventoryWeight()) c.inv.addItem(item, 1);
           else c.inv.addBackpackItem(item, 1);
+          trackAchievement(c, 'fishCaught'); // Erfolge: Fang (13.12.2026)
         }
         notify(p, 'green', 'Angeln', 'Du hast etwas gefangen!', 5);
         c.inv.takeItem(BAIT, 1);

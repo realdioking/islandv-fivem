@@ -9,7 +9,7 @@ import { logTow } from '../core/gamelog';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
-import { addBlip, createWorldPed } from '../core/world-entities';
+import { addBlip, createWorldPed, removeWorldItem } from '../core/world-entities';
 import { world } from '../core/world';
 import { fractionBankTransaction } from '../fraction/bank';
 import { onPressE } from '../keypress/press-e';
@@ -101,31 +101,59 @@ export function setGarages(list: Garage[]): void {
 }
 export const garageById = (id: number) => garages.get(id);
 
+function garageFromRow(r: Row, spawnRows: readonly Row[]): Garage {
+  const fractionId = Number(r.fractionID ?? 0) || 0;
+  return {
+    id: Number(r.id),
+    x: Number(r.x),
+    y: Number(r.y),
+    z: Number(r.z),
+    r: Number(r.r),
+    name: String(r.garageName ?? ''),
+    type: Number(r.garageType ?? 0),
+    fractionId,
+    fractionGarage: fractionId !== 0,
+    invisible: Number(r.invisible) === 1,
+    ped: String(r.ped ?? 's_m_y_airworker'),
+    spawns: spawnRows.filter((s) => Number(s.garageID) === Number(r.id)).map((s) => ({ x: Number(s.x), y: Number(s.y), z: Number(s.z), r: Number(s.r) })),
+  };
+}
+
+/** Garage-ID → Ped und Blip (13.12.2026: zum Verschieben/Entfernen per Bau-Befehl ohne Neustart) */
+const garageWorld = new Map<number, { ped: number; blip: number | null }>();
+function spawnGarageWorld(g: Garage): void {
+  const ped = createWorldPed(GetHashKey(g.ped), g, g.r, 'Garagen');
+  const blip = !g.fractionGarage && !g.invisible ? addBlip(524, g, 1.0, 37, 'Öffentliche Garage', 255, true, 'garages') : null;
+  garageWorld.set(g.id, { ped, blip });
+}
+
 export async function loadGarages(q: Queryable): Promise<void> {
   const [rows, spawnRows] = await Promise.all([q.query('SELECT * FROM `garages`'), q.query('SELECT * FROM `garages_spawnpoint`')]);
-  const list: Garage[] = rows.map((r) => {
-    const fractionId = Number(r.fractionID ?? 0) || 0;
-    return {
-      id: Number(r.id),
-      x: Number(r.x),
-      y: Number(r.y),
-      z: Number(r.z),
-      r: Number(r.r),
-      name: String(r.garageName ?? ''),
-      type: Number(r.garageType ?? 0),
-      fractionId,
-      fractionGarage: fractionId !== 0,
-      invisible: Number(r.invisible) === 1,
-      ped: String(r.ped ?? 's_m_y_airworker'),
-      spawns: spawnRows.filter((s) => Number(s.garageID) === Number(r.id)).map((s) => ({ x: Number(s.x), y: Number(s.y), z: Number(s.z), r: Number(s.r) })),
-    };
-  });
+  const list: Garage[] = rows.map((r) => garageFromRow(r, spawnRows));
   setGarages(list);
-  for (const g of list) {
-    createWorldPed(GetHashKey(g.ped), g, g.r);
-    if (!g.fractionGarage && !g.invisible) addBlip(524, g, 1.0, 37, 'Öffentliche Garage', 255, true, 'garages');
-  }
+  for (const g of list) spawnGarageWorld(g);
   log.info(`Garagen geladen (${list.length}), Stellplätze (${spawnRows.length})`);
+}
+
+/**
+ * 13.12.2026 (Bau-Befehle ohne Neustart): eine Garage samt Stellplätzen neu aus der Datenbank laden – nach Anlegen,
+ * Verschieben, neuem Stellplatz oder Löschen. Ped und Blip werden ersetzt; fehlt die Zeile, ist die Garage entfernt.
+ */
+export async function reloadGarage(q: Queryable, id: number): Promise<void> {
+  const old = garageWorld.get(id);
+  garageWorld.delete(id);
+  if (old) {
+    if (DoesEntityExist(old.ped)) DeleteEntity(old.ped);
+    if (old.blip !== null) removeWorldItem(old.blip);
+  }
+  const [r] = await q.query('SELECT * FROM `garages` WHERE `id` = ?', [id]);
+  if (!r) {
+    garages.delete(id);
+    return;
+  }
+  const g = garageFromRow(r, await q.query('SELECT * FROM `garages_spawnpoint` WHERE `garageID` = ?', [id]));
+  garages.set(id, g);
+  spawnGarageWorld(g);
 }
 
 /* ---------- Zugang (PressEEvent: GARAGE) ---------- */
@@ -542,6 +570,14 @@ export async function loadStolenImpounds(q: Queryable): Promise<number> {
 }
 export const towFeeWaived = (c: Character, vehId: number): boolean => stolenImpound.get(vehId) === c.characterId;
 const towFeeFor = (c: Character, vehId: number): number => (towFeeWaived(c, vehId) ? 0 : TOW_PRICE);
+/**
+ * 13.12.2026 Kredite (economy/loans.ts): gepfändete Fahrzeuge bleiben bis zur Begleichung der Restschuld in der
+ * Verwahrstelle. Per Setter angemeldet (kein Import von loans.ts – Ringabhängigkeit loans → garage).
+ */
+let impoundHold: (vehId: number) => boolean = () => false;
+export function setImpoundHold(fn: (vehId: number) => boolean): void {
+  impoundHold = fn;
+}
 
 export async function towedList(c: Character): Promise<GarageVehicle[]> {
   const q = db();
@@ -570,6 +606,12 @@ async function freeTowedLocked(p: IvPlayer, c: Character, vehId: number): Promis
   const impound = nearImpound(p);
   if (!impound) return;
   if (!(await towedList(c)).some((x) => x.id === vehId)) return;
+  if (impoundHold(vehId)) {
+    // 13.12.2026 Kredite: gepfändet – erst nach Begleichung der Restschuld abholbar
+    notify(p, 'red', 'Verwahrstelle', 'Dieses Fahrzeug ist gepfändet. Begleiche zuerst die Restschuld deines Kredits (/kredit).');
+    p.triggerEvent('window_close', 'NativeUI');
+    return;
+  }
   const fee = towFeeFor(c, vehId); // 13.12.2026: Eigentümer eines gestohlen verwahrten Fahrzeugs zahlt nichts
   if (c.moneyHand - fee < 0) {
     notify(p, 'red', 'Verwahrstelle', 'Du hast nicht genug Geld dabei!');
@@ -711,7 +753,8 @@ export function registerGarages(): void {
           id: v.id,
           title: `${v.displayName} ${v.plate}`,
           // 13.12.2026: gestohlen verwahrt → für den Eigentümer kostenlos
-          description: towFeeWaived(c, v.id) ? 'Gestohlenes Fahrzeug – kostenlos abholen' : 'Freikaufen für $5.000',
+          // 13.12.2026 Kredite: gepfändete Fahrzeuge als gesperrt kennzeichnen
+          description: impoundHold(v.id) ? 'Gepfändet – erst nach Tilgung des Kredits abholbar (/kredit)' : towFeeWaived(c, v.id) ? 'Gestohlenes Fahrzeug – kostenlos abholen' : 'Freikaufen für $5.000',
           function: 'nativeUI_freeTowedVehicle',
         })),
       ];

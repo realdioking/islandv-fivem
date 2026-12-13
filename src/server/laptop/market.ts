@@ -8,7 +8,6 @@ import type { IvPlayer } from '../core/player';
 import { can, defineRights } from '../core/rights';
 import { defineSetting } from '../core/server-settings';
 import { hooks } from '../core/hooks';
-import { requestPayment } from '../economy/payment';
 import { roundMoney } from '../../shared/math';
 import { arg, cleanText, escapeLike } from '../../shared/validation';
 import { formatGermanDateTime, parseDbDate } from '../../shared/datetime';
@@ -20,8 +19,13 @@ import { LAPTOP_ITEM } from './core';
  * - Jeder Charakter mit Laptop/Tablet kann Anzeigen aufgeben: Kategorie, Titel, Text, Preis; Kontakt ist immer die
  *   Telefonnummer des Charakters (vom Server gesetzt, nicht vom Client).
  * - Kein Handel über die App: nur Inserat + Kontakt (RP-sauber, keine Geld-/Item-Übergabe über das Netz).
- * - Gebühr je Anzeige über die vorhandene Zahlungsauswahl (Bar/Karte, economy/payment.ts); Höhe ist die Einstellung
- *   „market.adFee“ (Standard 50 $, /settings). Geht die Fortsetzung schief, erstattet requestPayment automatisch.
+ * - Gebühr je Anzeige; Höhe ist die Einstellung „market.adFee“ (Standard 50 $, /settings).
+ *   13.12.2026 (Betreiberwunsch): immer vom Bankkonto (keine Zahlungsauswahl/kein Bargeld mehr). Abgebucht wird erst
+ *   nach allen Prüfungen direkt vor dem Speichern; schlägt das Speichern fehl, wird sofort erstattet. Zu wenig
+ *   Guthaben → klare Meldung, nichts gebucht.
+ * - 13.12.2026: Als Inserent sehen andere nur die Initialen („V. N.“, authorInitials) – der volle Name verlässt den
+ *   Server nicht mehr; die Suche umfasst deshalb nur noch Titel und Text (sonst ließe sich der Name ausforschen).
+ *   Die Telefonnummer ist in der App klickbar (Anruf über das Handy, Client phone_dial).
  * - Max. 5 aktive Anzeigen je Charakter, Ablauf nach 7 Tagen (über `expires_at`, kein Timer nötig), Abstand zwischen
  *   zwei Anzeigen (Spam-Schutz), Längen- und Wertgrenzen – alles serverseitig geprüft, auch nach der Zahlung erneut.
  * - Eigene Anzeigen löschen; Team mit Recht marktplatz.moderate löscht fremde Anzeigen (mit Grund, Admin-Log).
@@ -39,7 +43,7 @@ export const MARKET_FEE = defineSetting({
   key: 'market.adFee',
   label: 'Gebühr je Anzeige ($)',
   category: 'Marktplatz',
-  hint: 'Wird beim Aufgeben einer Anzeige per Bar/Karte bezahlt; 0 = kostenlos',
+  hint: 'Wird beim Aufgeben einer Anzeige vom Bankkonto abgebucht; 0 = kostenlos',
   type: 'int',
   default: 50,
   min: 0,
@@ -78,6 +82,7 @@ export interface MarketAd {
   /** ganze Dollar; 0 = Preis auf Anfrage */
   price: number;
   phone: number;
+  /** nur Initialen des Inserenten („V. N.“), nie der volle Name */
   author: string;
   createdAt: string;
   expiresAt: string;
@@ -95,6 +100,22 @@ const when = (v: unknown) => {
   return d ? formatGermanDateTime(d) : '';
 };
 
+/**
+ * Kürzel des Inserenten (13.12.2026): Initial des Vornamens + Initial des Nachnamens, z. B. „Max Mustermann“ →
+ * „M. M.“. Gespeichert ist „Vorname Nachname“ (insertAd); maßgeblich sind das erste und das letzte Wort, damit
+ * Doppelnamen mit Leerzeichen („Anna Maria von Berg“ → „A. B.“) dasselbe Schema ergeben. Ein Wort → „M.“.
+ */
+export function authorInitials(name: string): string {
+  const words = String(name ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length > 0);
+  const initial = (w: string) => `${(Array.from(w)[0] ?? '').toLocaleUpperCase('de-DE')}.`;
+  if (words.length === 0) return 'Unbekannt';
+  if (words.length === 1) return initial(words[0]!);
+  return `${initial(words[0]!)} ${initial(words[words.length - 1]!)}`;
+}
+
 function toAd(r: Row, characterId: number, withStatus = false): MarketAd {
   const category = String(r.category ?? '');
   const cat: MarketCategory = isCategory(category) ? category : 'items';
@@ -106,7 +127,7 @@ function toAd(r: Row, characterId: number, withStatus = false): MarketAd {
     text: String(r.text ?? ''),
     price: num(r.price),
     phone: num(r.phone_number),
-    author: String(r.author_name ?? ''),
+    author: authorInitials(String(r.author_name ?? '')),
     createdAt: when(r.created_at),
     expiresAt: when(r.expires_at),
     own: num(r.character_id) === characterId,
@@ -158,8 +179,9 @@ export async function listAds(characterId: number, category: string, search: str
   }
   if (search) {
     const like = `%${escapeLike(search)}%`;
-    where.push('(`title` LIKE ? OR `text` LIKE ? OR `author_name` LIKE ?)');
-    params.push(like, like, like);
+    // 13.12.2026: ohne `author_name` – der volle Name wird nicht mehr angezeigt und soll nicht ausforschbar sein
+    where.push('(`title` LIKE ? OR `text` LIKE ?)');
+    params.push(like, like);
   }
   params.push(MARKET_LIMITS.listLimit);
   const rows = await db().query(`SELECT ${AD_COLUMNS} FROM \`market_ads\` WHERE ${where.join(' AND ')} ORDER BY \`created_at\` DESC, \`id\` DESC LIMIT ?`, params);
@@ -231,9 +253,15 @@ async function insertAd(c: Character, ad: AdInput, fee: number): Promise<number>
   return res.insertId;
 }
 
+/** Meldung bei zu wenig Guthaben (13.12.2026: Gebühr nur noch vom Bankkonto) */
+export const feeText = (fee: number) => `Die Gebühr von ${fee} $ wird vom Bankkonto abgebucht – dein Kontoguthaben reicht nicht aus. Es wurde nichts gebucht.`;
+const feeTitle = (ad: AdInput) => `Marktplatz: Anzeigengebühr „${ad.title}“`;
+
 /**
- * Prüfen und speichern – nur mit gehaltener Sperre aufrufen. Der Abstand wird synchron vor dem ersten await
- * reserviert und bei Ablehnung/Fehler auf den alten Stand zurückgesetzt. Liefert Fehlertext oder die Anzeigen-ID.
+ * Prüfen, Gebühr abbuchen und speichern – nur mit gehaltener Sperre aufrufen. Der Abstand wird synchron vor dem
+ * ersten await reserviert und bei Ablehnung/Fehler auf den alten Stand zurückgesetzt. Liefert Fehlertext oder die ID.
+ * 13.12.2026: Die Gebühr wird nach dem letzten await (Limit) synchron geprüft und vom Bankkonto abgebucht – so kann
+ * zwischen Prüfung und Buchung nichts dazwischenkommen; scheitert das Speichern, wird sofort erstattet.
  */
 async function commitAd(c: Character, ad: AdInput, fee: number): Promise<{ error: string } | { id: number }> {
   const cid = c.characterId;
@@ -243,58 +271,56 @@ async function commitAd(c: Character, ad: AdInput, fee: number): Promise<{ error
   const restore = () => (prev === undefined ? lastCreate.delete(cid) : lastCreate.set(cid, prev));
   if (lastCreate.size > 256) pruneCooldowns();
   lastCreate.set(cid, Date.now());
+  let charged = false;
   try {
     const limit = await limitBlocked(c);
     if (limit) {
       restore();
       return { error: limit };
     }
+    if (fee > 0) {
+      // während des awaits ausgeloggt → nicht mehr am gespeicherten Charakter buchen
+      if (characters.get(c.accountId) !== c) {
+        restore();
+        return { error: 'Anzeige abgebrochen.' };
+      }
+      if (c.moneyBank < fee) {
+        restore();
+        return { error: feeText(fee) };
+      }
+      c.bankTransaction(feeTitle(ad), -fee);
+      charged = true;
+    }
     return { id: await insertAd(c, ad, fee) };
   } catch (e) {
     restore();
+    if (charged) {
+      c.bankTransaction(`Erstattung – ${feeTitle(ad)}`, fee);
+      notify(c.player, 'orange', 'Marktplatz', `Die Anzeige konnte nicht gespeichert werden – die Gebühr von ${fee} $ wurde erstattet.`);
+    }
     throw e;
   }
 }
 
 /**
- * Anzeige aufgeben. Mit Gebühr öffnet sich die Zahlungsauswahl (schließt das Tablet); erst nach der Zahlung wird
- * erneut geprüft und gespeichert – schlägt das fehl, erstattet requestPayment den Betrag. Liefert Fehlertext oder null.
- * 12.12.2026: Prüfung und Speichern laufen unter der In-Flight-Sperre; die Zahlungsfortsetzung holt sie erneut.
+ * Anzeige aufgeben. Liefert Fehlertext oder null.
+ * 12.12.2026: Prüfung und Speichern laufen unter der In-Flight-Sperre.
+ * 13.12.2026 (Betreiberwunsch): Die Gebühr wird immer vom Bankkonto abgebucht (keine Zahlungsauswahl mehr, das
+ * Tablet bleibt offen); zu wenig Guthaben → Meldung, nichts gebucht.
  */
 export async function createAd(p: IvPlayer, c: Character, input: AdInput): Promise<string | null> {
   const cid = c.characterId;
   const quick = quickBlocked(c);
   if (quick) return quick;
+  const fee = roundMoney(MARKET_FEE.get());
+  if (fee > 0 && c.moneyBank < fee) return feeText(fee);
   if (!tryLock(cid)) return BUSY;
   try {
-    const fee = roundMoney(MARKET_FEE.get());
-    if (fee <= 0) {
-      const res = await commitAd(c, input, 0);
-      if ('error' in res) return res.error;
-      notify(p, 'green', 'Marktplatz', `Deine Anzeige „${input.title}“ ist online (#${res.id}) – sie läuft ${MARKET_LIMITS.durationDays} Tage.`, 10);
-      await sendMarket(p, c);
-      return null;
-    }
-    const limit = await limitBlocked(c);
-    if (limit) return limit;
-    if (c.moneyHand < fee && c.moneyBank < fee) return `Die Gebühr beträgt ${fee} $ – du hast nicht genug Geld.`;
-    requestPayment(c, 'Marktplatz', `Anzeigengebühr: ${input.title}`, fee, async (buyer) => {
-      const bid = buyer.characterId;
-      if (!tryLock(bid)) {
-        notify(buyer.player, 'red', 'Marktplatz', BUSY);
-        throw new Error('Anzeige nach Zahlung abgelehnt: parallele Anfrage');
-      }
-      try {
-        const res = await commitAd(buyer, input, fee);
-        if ('error' in res) {
-          notify(buyer.player, 'red', 'Marktplatz', res.error);
-          throw new Error(`Anzeige nach Zahlung abgelehnt: ${res.error}`);
-        }
-        notify(buyer.player, 'green', 'Marktplatz', `Deine Anzeige „${input.title}“ ist online (#${res.id}) – sie läuft ${MARKET_LIMITS.durationDays} Tage.`, 10);
-      } finally {
-        creating.delete(bid);
-      }
-    });
+    const res = await commitAd(c, input, Math.max(0, fee));
+    if ('error' in res) return res.error;
+    const paid = fee > 0 ? ` Gebühr: ${fee} $ vom Bankkonto.` : '';
+    notify(p, 'green', 'Marktplatz', `Deine Anzeige „${input.title}“ ist online (#${res.id}) – sie läuft ${MARKET_LIMITS.durationDays} Tage.${paid}`, 10);
+    await sendMarket(p, c);
     return null;
   } finally {
     creating.delete(cid);

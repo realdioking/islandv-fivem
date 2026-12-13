@@ -1,6 +1,7 @@
 import { callRemote, onEvent } from '../core/events';
 import { callComponent, callSubComponent } from '../core/nui';
 import { LAPTOP_FORWARDS, LAPTOP_RESPONSES } from './laptop-table';
+import { readWaypoint } from './zones';
 
 /**
  * PLY-11 Laptop clientseitig (module/window/laptop/**): Weiterleitungen an den Server, Antworten an die
@@ -38,7 +39,11 @@ export function initLaptop(): void {
   const manual = new Set(ZONE_PREFIXES.map(([pr]) => `laptop_${pr}_setZones`));
   for (const pr of ['lsmc', 'lspd', 'fib', 'driving', 'GOVERMENT', 'army']) forward(`laptop_${pr}_sendNotification`);
   for (const [pr, comp] of ZONE_PREFIXES) {
-    forward(`laptop_${pr}_announceZone`);
+    // Sperrzone am Kartenmarker, falls gesetzt (13.12.2026) – sonst ohne Marker: Server nimmt die Spielerposition
+    forward(`laptop_${pr}_announceZone`, `laptop_${pr}_announceZone`, (name, radius) => {
+      const wp = readWaypoint();
+      return wp ? [name, radius, wp[0], wp[1]] : [name, radius];
+    });
     onEvent(`laptop_${pr}_cancelZone`, (zoneId: unknown) => {
       const id = zoneId ? Number(zoneId) : 0;
       if (!Number.isNaN(id)) callRemote(`laptop_${pr}_cancelZone`, id);
@@ -62,6 +67,10 @@ export function initLaptop(): void {
   manual.add('laptop_support_setData');
   // Support-Ticketsystem (12.12.2026, server/laptop/tickets.ts) – Antworten kommen über laptop_support_setData
   for (const a of ['supportticketsActive', 'ticket_open', 'ticket_action']) forward(`laptop_support_${a}`);
+  // Support-Chat in der App (13.12.2026, server/laptop/support-chat.ts): Zeile senden (Chat ohne Ticket), Chat beenden
+  for (const a of ['chat_send', 'chat_end']) forward(`laptop_support_${a}`);
+  // Geldfluss-Auswertung und Lifeinvader-Moderation (13.12.2026, server/laptop/support-moneyflow.ts, support-lifeinvader.ts)
+  for (const a of ['moneyflow_search', 'moneyflow_load', 'moneyflow_top', 'li_list', 'li_action']) forward(`laptop_support_${a}`);
   // Marktplatz/Kleinanzeigen (12.12.2026, server/laptop/market.ts)
   for (const a of ['list', 'create', 'delete', 'moderate']) forward(`laptop_market_${a}`);
   onEvent('laptop_market_setData', (w: unknown, d: unknown) => callComponent('MARKET', 'setData', [str(w), str(d)], true));
@@ -71,7 +80,25 @@ export function initLaptop(): void {
   onEvent('laptop_members_setData', (d: unknown) => {
     for (const app of ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY', 'DARKNET']) callSubComponent(app, ['memberRights'], 'setData', 'setMemberRightsData', [str(d)]);
   });
+  // Dienstnummer im Verwalten-Fenster (13.12.2026, MemberServiceNumber.vue, server/laptop/service-number.ts)
+  for (const ev of ['laptop_serviceNumber_open', 'laptop_serviceNumber_set']) forward(ev);
+  manual.add('laptop_serviceNumber_setData');
+  onEvent('laptop_serviceNumber_setData', (d: unknown) => {
+    for (const app of ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY']) callSubComponent(app, ['serviceNumber'], 'setData', 'setServiceNumberData', [str(d)]);
+  });
   onEvent('laptop_support_setData', (w: unknown, d: unknown) => callComponent('SUPPORT', 'setData', [w, str(d)], true));
+  // Haftbefehle (13.12.2026, server/laptop/warrants.ts): Reiter in LSPD/FIB/GOVERMENT (WARRANTS.vue), Hinweis in AKTE.vue
+  for (const pr of ['lspd', 'fib', 'GOVERMENT']) forward(`laptop_${pr}_warrantsActive`, 'laptop_warrants_open', () => []);
+  for (const ev of ['laptop_warrants_open', 'laptop_warrants_catalog', 'laptop_warrants_search', 'laptop_warrants_issue', 'laptop_warrants_revoke', 'laptop_warrants_status']) forward(ev);
+  manual.add('laptop_warrants_setData');
+  onEvent('laptop_warrants_setData', (w: unknown, d: unknown) => {
+    const win = str(w);
+    if (win === 'status') {
+      for (const app of ['LSPD', 'FIB', 'GOVERMENT']) callSubComponent(app, ['akteComponent'], 'setWarrantStatus', 'setWarrantStatus', [str(d)]);
+      return;
+    }
+    for (const app of ['LSPD', 'FIB', 'GOVERMENT']) callSubComponent(app, ['warrantsComponent'], 'setData', 'setWarrantsData', [win, str(d)]);
+  });
   // Akte und Kennzeichen (akte.js, kennzeichen.js): an $refs.akteComponent, sonst an die App selbst
   const AKTE_ANSWERS: [string, string, string][] = [
     ['setSearchActive', 'setSearchActive', 'setSearchActive'],

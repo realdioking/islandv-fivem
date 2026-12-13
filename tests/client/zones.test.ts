@@ -14,7 +14,11 @@ Object.assign(globalThis, {
   SetBlipAsShortRange: () => undefined,
   DoesBlipExist: (b: number) => alive.has(b),
   RemoveBlip: (b: number) => alive.delete(b),
+  IsWaypointActive: () => waypoint !== null,
+  GetFirstBlipInfoId: (sprite: number) => (sprite === 8 ? 77 : 0),
+  GetBlipInfoIdCoord: (b: number) => (b === 77 && waypoint ? [...waypoint, 0] : [0, 0, 0]),
 });
+let waypoint: [number, number] | null = null;
 const fire = async (n: string, ...a: unknown[]) => {
   handlers.get(n)!(...a);
   await Promise.resolve();
@@ -39,7 +43,7 @@ describe('Sperrzonen-Blinken', () => {
       seen.add(colour.get(zone)!);
       expect(colour.get(heat)).toBe(1);
     }
-    expect([...seen].sort()).toEqual([1, 3]);
+    expect([...seen].sort()).toEqual([59, 63]); // 13.12.2026: minimal dunkleres Rot/Blau
     await fire('client:removeZoneBlip', 1);
     const before = colour.size;
     colour.clear();
@@ -53,5 +57,15 @@ describe('Sperrzonen-Blinken', () => {
     await fire('client:createZoneBlip', 9, 0, 0, 0, 120);
     expect(radii).toEqual([120]);
     await fire('client:removeZoneBlip', 9);
+  });
+
+  it('readWaypoint (13.12.2026): Markerposition x/y, ohne Marker null', () => {
+    waypoint = null;
+    expect(Z.readWaypoint()).toBeNull();
+    waypoint = [-1234.5, 2500.25];
+    expect(Z.readWaypoint()).toEqual([-1234.5, 2500.25]);
+    waypoint = [Number.NaN, 5];
+    expect(Z.readWaypoint()).toBeNull();
+    waypoint = null;
   });
 });

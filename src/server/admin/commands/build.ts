@@ -7,18 +7,42 @@ import { createLogger } from '../../core/logger';
 import { notify } from '../../core/notify';
 import { adminLevel } from '../../core/permissions';
 import type { IvPlayer } from '../../core/player';
-import { addBlip, addMarker, createWorldObject, createWorldPed, playWorldPedAnimation } from '../../core/world-entities';
+import { createWorldPed, playWorldPedAnimation } from '../../core/world-entities';
 import { ADMIN_JAIL_POS } from '../../character/lifecycle';
 import { loadCells } from '../../fraction/prison';
+import { loadFractionPoints, setFractionStoragePosition } from '../../fraction/core';
+import { reloadGarage } from '../../vehicles/garage';
 import { command, tryInt, tryNum } from '../../chat/registry';
 import { rpLabel } from '../../character/lookup';
-import { allDealers, refreshDealerOffers } from '../../vehicles/dealer';
+import { allDealers, refreshDealerOffers, reloadDealer } from '../../vehicles/dealer';
 import { logAdmin } from '../log';
-import { multiVehicleModel } from './vehicles';
+import { multiVehicleModel, removeMultiVehicle } from './vehicles';
+import {
+  BUILD_TYPES,
+  buildListMenu,
+  buildType,
+  clearExtras,
+  CONFIRM_MS,
+  confirmRemoval,
+  dropPendingRemoval,
+  fetchBuildRow,
+  hasExtras,
+  LIST_RADIUS,
+  listNear,
+  MAX_LIST_ENTRIES,
+  MAX_LIST_RADIUS,
+  placeExtras,
+  type BuildEntry,
+  type BuildType,
+} from './build-registry';
+import type { Row } from '../../core/db';
 import { can, defineRights } from '../../core/rights';
 import { hooks } from '../../core/hooks';
 
-/** Rechte der Bau-Befehle (Rechte-Panel). Standard = bisheriges Level; Gamedesign-Rolle für alles, was ingame angelegt wird. */
+/**
+ * Rechte der Bau-Befehle (Rechte-Panel). Standard = bisheriges Level; Gamedesign-Rolle für alles, was ingame angelegt wird.
+ * /buildlist, /buildremove und /buildmove prüfen je Typ das Recht des zugehörigen /create…-Befehls (build-registry.ts).
+ */
 const R = defineRights('Bauen', {
   island: { label: '/island – zur Admin-Insel teleportieren (Testserver)', minRank: 7 },
   tattoo: { label: '/tattoo – Tattoo-Vorschau (Testserver)', minRank: 7 },
@@ -155,6 +179,36 @@ const updateById = async (p: IvPlayer, header: string, sql: string, params: (str
 const log = createLogger('build');
 
 /**
+ * 13.12.2026 (Betreiberwunsch): Änderung sofort wirksam machen (gezieltes Nachladen im zuständigen Modul). Scheitert
+ * das Nachladen, ist der Datenbankeintrag trotzdem gespeichert – der Admin erfährt, dass es erst nach Neustart wirkt.
+ */
+async function applyLive(p: IvPlayer, what: string, fn: () => Promise<void>): Promise<boolean> {
+  try {
+    await fn();
+    return true;
+  } catch (e) {
+    log.warn(`Nachladen nach ${what} fehlgeschlagen: ${(e as Error).message}`);
+    if (isConnected(p)) notify(p, 'yellow', 'Bauen', `Gespeichert, wirkt aber erst nach einem Neustart (${(e as Error).message}).`);
+    return false;
+  }
+}
+
+/** Angelegtes Ding (Register-Typ) sofort wirksam machen und im Admin-Log festhalten */
+async function built(p: IvPlayer, c: Character, key: string, id: number, extraRow: Row = {}, log = true): Promise<void> {
+  const t = buildType(key);
+  if (!t) throw new Error(`Unbekannter Bau-Typ ${key}`);
+  const q = db();
+  const row = await fetchBuildRow(q, t, id);
+  const pos = p.position;
+  await applyLive(p, `Anlegen ${t.label} ${id}`, async () => {
+    await t.apply(q, id, row);
+    if (t.extraWorld) placeExtras(t, id, pos, { ...extraRow, ...(row ?? {}) });
+  });
+  // /createdv protokolliert schon selbst (Bestand)
+  if (log) logAdmin(p, 'Bauen', `${rpLabel(c)} hat ${t.label} ${id} angelegt (/buildremove ${t.key} ${id}).`, false, { after: row ?? null });
+}
+
+/**
  * CreatePed.myPed – im Bestand ein gemeinsames Feld für alle Admins: jeder /spawnped überschrieb den Verweis, der alte Ped
  * blieb verwaist in der Welt (SetEntityOrphanMode 2) und /animped bewegte den Ped eines anderen Admins.
  * 13.12.2026: ein Test-Ped je Admin (Server-ID); ein neuer /spawnped löscht den vorherigen, beim Verlassen wird er entfernt.
@@ -168,6 +222,9 @@ function deleteTestPed(src: number): void {
 
 export function registerBuildCommands(): void {
   hooks.playerLeaving.add('build-testPed', (p) => deleteTestPed(p.id));
+  hooks.playerLeaving.add('build-pendingRemoval', (p) => {
+    if (p.accountId !== null) dropPendingRemoval(p.accountId);
+  });
 
   /* ---------- Teleport.cs ---------- */
   dev('/getteam', {
@@ -197,25 +254,31 @@ export function registerBuildCommands(): void {
     right: R.ci,
     args: [],
     usage: '',
-    run: async (p) => saved(p, 'Zelle', (await insert('INSERT INTO `prison_cell` (`inX`, `inY`, `inZ`) VALUES (?, ?, ?)', [...pos4(p)])).insertId),
+    run: async (p, c) => {
+      const id = (await insert('INSERT INTO `prison_cell` (`inX`, `inY`, `inZ`) VALUES (?, ?, ?)', [...pos4(p)])).insertId;
+      saved(p, 'Zelle', id);
+      await built(p, c, 'zelle', id);
+    },
   });
   dev('/co', {
     right: R.co,
     args: ['int'],
     usage: '[Zellen-ID]',
-    run: async (p, _c, [cellId]) => {
+    run: async (p, c, [cellId]) => {
       if (!(await updateById(p, 'Zelle', 'UPDATE `prison_cell` SET `outX` = ?, `outY` = ?, `outZ` = ? WHERE `cell_ID` = ?', [...pos4(p), cellId]))) return;
       notify(p, 'green', 'Zelle', `Ausgang für Zelle ${cellId} gesetzt.`);
-      await loadCells(db()); // Port: sofort nutzbar (Bestand erst nach Neustart)
+      await applyLive(p, '/co', () => loadCells(db())); // Port: sofort nutzbar (Bestand erst nach Neustart)
+      logAdmin(p, 'Bauen', `${rpLabel(c)} hat den Ausgang der Gefängniszelle ${cellId} gesetzt.`, false, { after: pos4(p) });
     },
   });
   dev('/cl', {
     right: R.cl,
     args: [],
     usage: '',
-    run: async (p) => {
-      saved(p, 'Gefängnis', (await insert('INSERT INTO `prison_leave` (`x`, `y`, `z`) VALUES (?, ?, ?)', [...pos4(p)])).insertId);
-      await loadCells(db());
+    run: async (p, c) => {
+      const id = (await insert('INSERT INTO `prison_leave` (`x`, `y`, `z`) VALUES (?, ?, ?)', [...pos4(p)])).insertId;
+      saved(p, 'Gefängnis', id);
+      await built(p, c, 'entlassung', id);
     },
   });
 
@@ -224,7 +287,11 @@ export function registerBuildCommands(): void {
     right: R.createcc,
     args: ['str'],
     usage: '[Name]',
-    run: async (p, _c, [name]) => saved(p, 'Umkleide', (await insert('INSERT INTO `cloth_change` (`x`, `y`, `z`, `name`) VALUES (?, ?, ?, ?)', [...pos4(p), name])).insertId),
+    run: async (p, c, [name]) => {
+      const id = (await insert('INSERT INTO `cloth_change` (`x`, `y`, `z`, `name`) VALUES (?, ?, ?, ?)', [...pos4(p), name])).insertId;
+      saved(p, 'Umkleide', id);
+      await built(p, c, 'umkleide', id);
+    },
   });
 
   /* ---------- CreateGarage.cs ---------- */
@@ -233,18 +300,21 @@ export function registerBuildCommands(): void {
     args: ['str', 'int'],
     required: 1,
     usage: '[Name] [Typ=0]',
-    run: async (p, _c, [name, type]) => {
-      await insert('INSERT INTO `garages` (`x`, `y`, `z`, `r`, `garageName`, `garageType`) VALUES (?, ?, ?, ?, ?, ?)', [...pos4(p), r4(heading(p)), name, type ?? 0]);
+    run: async (p, c, [name, type]) => {
+      const res = await insert('INSERT INTO `garages` (`x`, `y`, `z`, `r`, `garageName`, `garageType`) VALUES (?, ?, ?, ?, ?, ?)', [...pos4(p), r4(heading(p)), name, type ?? 0]);
       notify(p, 'green', 'Garage', 'Das hast eine Garage angelegt!');
+      await built(p, c, 'garage', res.insertId);
     },
   });
   dev('/creategsp', {
     right: R.creategsp,
     args: ['int'],
     usage: '[Garagen-ID]',
-    run: async (p, _c, [garageId]) => {
+    run: async (p, c, [garageId]) => {
       await insert('INSERT INTO `garages_spawnpoint` (`garageID`, `x`, `y`, `z`, `r`) VALUES (?, ?, ?, ?, ?)', [garageId, ...pos4(p), r4(heading(p))]);
       notify(p, 'green', 'Garage', 'Das hast einen Garage Ausparkpunkt angelegt!');
+      await applyLive(p, '/creategsp', () => reloadGarage(db(), garageId));
+      logAdmin(p, 'Bauen', `${rpLabel(c)} hat einen Ausparkpunkt für Garage ${garageId} angelegt.`, false, { after: [...pos4(p), r4(heading(p))] });
     },
   });
 
@@ -253,13 +323,21 @@ export function registerBuildCommands(): void {
     right: R.hi,
     args: ['str'],
     usage: '[OP-Raum-Name]',
-    run: async (p, _c, [name]) => saved(p, 'Krankenhaus', (await insert('INSERT INTO `hospital_operating_room` (`x`, `y`, `z`, `name`) VALUES (?, ?, ?, ?)', [...pos4(p), name])).insertId),
+    run: async (p, c, [name]) => {
+      const id = (await insert('INSERT INTO `hospital_operating_room` (`x`, `y`, `z`, `name`) VALUES (?, ?, ?, ?)', [...pos4(p), name])).insertId;
+      saved(p, 'Krankenhaus', id);
+      await built(p, c, 'opraum', id);
+    },
   });
   dev('/hs', {
     right: R.hs,
     args: [],
     usage: '',
-    run: async (p) => saved(p, 'Respawn', (await insert('INSERT INTO `respawn_point` (`x`, `y`, `z`, `r`) VALUES (?, ?, ?, ?)', [...pos4(p), r4(heading(p))])).insertId),
+    run: async (p, c) => {
+      const id = (await insert('INSERT INTO `respawn_point` (`x`, `y`, `z`, `r`) VALUES (?, ?, ?, ?)', [...pos4(p), r4(heading(p))])).insertId;
+      saved(p, 'Respawn', id);
+      await built(p, c, 'respawn', id);
+    },
   });
 
   /* ---------- CreateFarm.cs ---------- */
@@ -267,31 +345,33 @@ export function registerBuildCommands(): void {
     right: R.createfarming,
     args: ['str', 'int', 'int', 'int'],
     usage: '[Name] [Item-ID] [Min] [Max]',
-    run: async (p, _c, [name, itemId, min, max]) => {
-      await insert('INSERT INTO `farming_field` (`x`, `y`, `z`, `name`, `itemID`, `minAmount`, `maxAmount`) VALUES (?, ?, ?, ?, ?, ?, ?)', [...pos4(p), name, itemId, min, max]);
+    run: async (p, c, [name, itemId, min, max]) => {
+      const res = await insert('INSERT INTO `farming_field` (`x`, `y`, `z`, `name`, `itemID`, `minAmount`, `maxAmount`) VALUES (?, ?, ?, ?, ?, ?, ?)', [...pos4(p), name, itemId, min, max]);
       notify(p, 'green', 'Farmen', 'Das hast einen Farmspot angelegt!');
+      await built(p, c, 'farmfeld', res.insertId);
     },
   });
   dev('/createspeedcam', {
     right: R.createspeedcam,
     args: ['int'],
     usage: '[km/h]',
-    run: async (p, _c, [speed]) => {
-      await insert('INSERT INTO `speed_camera` (`x`, `y`, `z`, `kmh`) VALUES (?, ?, ?, ?)', [...pos4(p), speed]);
+    run: async (p, c, [speed]) => {
+      const res = await insert('INSERT INTO `speed_camera` (`x`, `y`, `z`, `kmh`) VALUES (?, ?, ?, ?)', [...pos4(p), speed]);
       notify(p, 'green', 'Blitzer', 'Das hast einen Blitzer angelegt!');
-      addMarker(1, p.position, 40, { r: 206, g: 73, b: 45, a: 255 });
-      addBlip(3, p.position, 1, 3, `Blitzer ${speed}KM/h`);
+      // Marker und Blip wie im Bestand (build-registry extraWorld), dazu sofort aktiv (loadSpeedCameras)
+      await built(p, c, 'blitzer', res.insertId, { kmh: speed });
     },
   });
   dev('/createcam', {
     right: R.createcam,
     args: [],
     usage: '',
-    run: async (p) => {
+    run: async (p, c) => {
       const v = p.position;
       const h = heading(p);
-      await insert('INSERT INTO `map_objects` (`x`, `y`, `z`, `r`, `object`) VALUES (?, ?, ?, ?, ?)', [r4(v.x), r4(v.y), r4(v.z - 1.2), r4(h), 299608302]);
-      createWorldObject(299608302, { x: v.x, y: v.y, z: v.z - 1.2 }, h);
+      const res = await insert('INSERT INTO `map_objects` (`x`, `y`, `z`, `r`, `object`) VALUES (?, ?, ?, ?, ?)', [r4(v.x), r4(v.y), r4(v.z - 1.2), r4(h), 299608302]);
+      // 13.12.2026: über places.refreshMapObject – das Objekt ist damit auch per /buildmove, /buildremove erreichbar
+      await built(p, c, 'objekt', res.insertId);
       notify(p, 'green', 'Blitzer', 'Object erstellt!');
     },
   });
@@ -299,20 +379,21 @@ export function registerBuildCommands(): void {
     right: R.createfarmingprocess,
     args: ['str', 'int', 'int', 'int', 'int', 'int'],
     usage: '[Name] [Item-ID] [Menge] [Neue Item-ID] [Neue Menge] [Zeit]',
-    run: async (p, _c, [name, itemId, amount, newItemId, newAmount, time]) => {
-      await insert(
+    run: async (p, c, [name, itemId, amount, newItemId, newAmount, time]) => {
+      const res = await insert(
         'INSERT INTO `farming_processor` (`x`, `y`, `z`, `name`, `itemID`, `Amount`, `outgoingItemID`, `outgoingAmount`, `time`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [...pos4(p), name, itemId, amount, newItemId, newAmount, time],
       );
       notify(p, 'green', 'Farmen', 'Das hast einen Verarbeiter angelegt!');
+      await built(p, c, 'verarbeiter', res.insertId);
     },
   });
   dev('/createfarmingsell', {
     right: R.createfarmingsell,
     args: ['str', 'int', 'int', 'num'],
     usage: '[Name] [Item-ID] [Menge] [Preis]',
-    run: async (p, _c, [name, itemId, amount, price]) => {
-      await insert('INSERT INTO `farming_sell` (`x`, `y`, `z`, `r`, `name`, `itemID`, `amount`, `price`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
+    run: async (p, c, [name, itemId, amount, price]) => {
+      const res = await insert('INSERT INTO `farming_sell` (`x`, `y`, `z`, `r`, `name`, `itemID`, `amount`, `price`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
         ...pos4(p),
         r4(heading(p)),
         name.replace(/_/g, ' '),
@@ -321,6 +402,7 @@ export function registerBuildCommands(): void {
         price,
       ]);
       notify(p, 'green', 'Farmen', 'Das hast einen Händler angelegt!');
+      await built(p, c, 'farmhaendler', res.insertId);
     },
   });
 
@@ -329,28 +411,31 @@ export function registerBuildCommands(): void {
     right: R.createfuel,
     args: ['str'],
     usage: '[Name]',
-    run: async (p, _c, [name]) => {
-      await insert('INSERT INTO `fuelstation` (`x`, `y`, `z`, `fuelname`) VALUES (?, ?, ?, ?)', [...pos4(p), name]);
+    run: async (p, c, [name]) => {
+      const res = await insert('INSERT INTO `fuelstation` (`x`, `y`, `z`, `fuelname`) VALUES (?, ?, ?, ?)', [...pos4(p), name]);
       notify(p, 'green', 'Tankstelle', 'Das hast eine Tankstelle angelegt!');
+      await built(p, c, 'tankstelle', res.insertId);
     },
   });
   dev('/createpump', {
     right: R.createpump,
     args: ['int'],
     usage: '[Tankstellen-ID]',
-    run: async (p, _c, [stationId]) => {
-      await insert('INSERT INTO `fuelstation_fuelpumps` (`x`, `y`, `z`, `fuelstationID`) VALUES (?, ?, ?, ?)', [...pos4(p), stationId]);
+    run: async (p, c, [stationId]) => {
+      const res = await insert('INSERT INTO `fuelstation_fuelpumps` (`x`, `y`, `z`, `fuelstationID`) VALUES (?, ?, ?, ?)', [...pos4(p), stationId]);
       notify(p, 'green', 'Tankstelle', 'Das hast eine Tankstellen Säule angelegt!');
+      await built(p, c, 'zapfsaeule', res.insertId);
     },
   });
   dev('/createoil', {
     right: R.createoil,
     args: [],
     usage: '',
-    run: async (p) => {
-      await insert('INSERT INTO `oilstation` (`x`, `y`, `z`) VALUES (?, ?, ?)', [...pos4(p)]);
+    run: async (p, c) => {
+      const res = await insert('INSERT INTO `oilstation` (`x`, `y`, `z`) VALUES (?, ?, ?)', [...pos4(p)]);
       notify(p, 'green', 'Pumpe', 'Du hast eine Ölpumpe hergestellt!');
-      addBlip(415, p.position, 1.0, 3, 'Ölpumpe', 255, true, 'farming');
+      // Blip „Ölpumpe“ setzt jetzt fuel.reloadOilPump (wie beim Start auf dem Testserver); die Pumpe ist sofort nutzbar
+      await built(p, c, 'oelpumpe', res.insertId);
     },
   });
 
@@ -359,10 +444,11 @@ export function registerBuildCommands(): void {
     right: R.createstorage,
     args: [],
     usage: '',
-    run: async (p) => {
-      await insert('INSERT INTO `storage` (`x`, `y`, `z`) VALUES (?, ?, ?)', [...pos5(p)]);
+    run: async (p, c) => {
+      const res = await insert('INSERT INTO `storage` (`x`, `y`, `z`) VALUES (?, ?, ?)', [...pos5(p)]);
       notify(p, 'green', 'Lagerhalle', 'Lagerhalle angelegt!');
-      addBlip(50, p.position, 1.0, 10, 'Lager NEU', 255, true);
+      // Blip „Lager NEU“ wie im Bestand (build-registry extraWorld), Lagerhalle sofort nutzbar (storage.reloadStorage)
+      await built(p, c, 'lager', res.insertId);
     },
   });
   // /tphouse folgt mit dem HOUSE-System (braucht Var.house).
@@ -372,18 +458,20 @@ export function registerBuildCommands(): void {
     right: R.createjob,
     args: ['str'],
     usage: '[Name]',
-    run: async (p, _c, [name]) => {
-      await insert('INSERT INTO `jobs` (`x`, `y`, `z`, `r`, `name`) VALUES (?, ?, ?, ?, ?)', [...pos4(p), r4(heading(p)), name]);
+    run: async (p, c, [name]) => {
+      const res = await insert('INSERT INTO `jobs` (`x`, `y`, `z`, `r`, `name`) VALUES (?, ?, ?, ?, ?)', [...pos4(p), r4(heading(p)), name]);
       notify(p, 'green', 'Jobs', 'Du hast den Job angelegt!');
+      await built(p, c, 'job', res.insertId);
     },
   });
   dev('/addjobpoint', {
     right: R.addjobpoint,
     args: ['int'],
     usage: '[Job-ID]',
-    run: async (p, _c, [jobId]) => {
-      await insert('INSERT INTO `job_position` (`x`, `y`, `z`, `jobID`) VALUES (?, ?, ?, ?)', [...pos4(p), jobId]);
+    run: async (p, c, [jobId]) => {
+      const res = await insert('INSERT INTO `job_position` (`x`, `y`, `z`, `jobID`) VALUES (?, ?, ?, ?)', [...pos4(p), jobId]);
       notify(p, 'green', 'JobPoint', 'Du hast den JobPoint angelegt!');
+      await built(p, c, 'jobpunkt', res.insertId);
     },
   });
 
@@ -392,18 +480,20 @@ export function registerBuildCommands(): void {
     right: R.addfishingspot,
     args: [],
     usage: '',
-    run: async (p) => {
-      await insert('INSERT INTO `fishing_position` (`x`, `y`, `z`) VALUES (?, ?, ?)', [...pos5(p)]);
+    run: async (p, c) => {
+      const res = await insert('INSERT INTO `fishing_position` (`x`, `y`, `z`) VALUES (?, ?, ?)', [...pos5(p)]);
       notify(p, 'green', 'Admin', 'Du hast einen Spot zum Fischen hinzugefügt!');
+      await built(p, c, 'angelspot', res.insertId);
     },
   });
   dev('/addjobspot', {
     right: { exactLevel: 7 },
     args: [],
     usage: '',
-    run: async (p) => {
-      await insert('INSERT INTO `job_position` (`x`, `y`, `z`, `jobID`) VALUES (?, ?, ?, 2)', [...pos5(p)]);
+    run: async (p, c) => {
+      const res = await insert('INSERT INTO `job_position` (`x`, `y`, `z`, `jobID`) VALUES (?, ?, ?, 2)', [...pos5(p)]);
       notify(p, 'green', 'Admin', 'Du hast einen Spot für den Müllmann hinzugefügt!');
+      await built(p, c, 'jobpunkt', res.insertId);
     },
   });
 
@@ -412,10 +502,11 @@ export function registerBuildCommands(): void {
     right: R.createnavi,
     args: ['str', 'int'],
     usage: '[Name] [Typ]',
-    run: async (p, _c, [name, type]) => {
+    run: async (p, c, [name, type]) => {
       const [x, y] = pos5(p);
-      await insert('INSERT INTO `navigation` (`name`, `x`, `y`, `type`) VALUES (?, ?, ?, ?)', [name.replace(/_/g, ' '), x, y, type]);
+      const res = await insert('INSERT INTO `navigation` (`name`, `x`, `y`, `type`) VALUES (?, ?, ?, ?)', [name.replace(/_/g, ' '), x, y, type]);
       notify(p, 'green', 'Navi', 'Angelegt!');
+      await built(p, c, 'navi', res.insertId);
     },
   });
 
@@ -424,7 +515,11 @@ export function registerBuildCommands(): void {
     right: R.createped,
     args: ['str'],
     usage: '[Ped-Name]',
-    run: async (p, _c, [pedName]) => saved(p, 'Ped', (await insert('INSERT INTO `ped` (`x`, `y`, `z`, `r`, `pedName`) VALUES (?, ?, ?, ?, ?)', [...pos4(p), r4(heading(p)), pedName])).insertId),
+    run: async (p, c, [pedName]) => {
+      const id = (await insert('INSERT INTO `ped` (`x`, `y`, `z`, `r`, `pedName`) VALUES (?, ?, ?, ?, ?)', [...pos4(p), r4(heading(p)), pedName])).insertId;
+      saved(p, 'Ped', id);
+      await built(p, c, 'ped', id);
+    },
   });
   dev('/spawnped', {
     right: R.spawnped,
@@ -432,7 +527,7 @@ export function registerBuildCommands(): void {
     usage: '[Ped-Name]',
     run: (p, _c, [pedName]) => {
       deleteTestPed(p.id);
-      testPeds.set(p.id, createWorldPed(GetHashKey(pedName), p.position, 0));
+      testPeds.set(p.id, createWorldPed(GetHashKey(pedName), p.position, 0, 'Admin-Testped'));
     },
   });
   dev('/animped', {
@@ -453,18 +548,19 @@ export function registerBuildCommands(): void {
     args: ['str', 'str'],
     required: 1,
     usage: '[Name] [Ort_mit_Unterstrichen]',
-    run: async (p, _c, [name, place]) => {
+    run: async (p, c, [name, place]) => {
       const description = (place ?? name).replace(/_/g, ' ');
       const res = await insert('INSERT INTO `shop` (`x`, `y`, `z`, `r`, `name`, `description`) VALUES (?, ?, ?, ?, ?, ?)', [...pos4(p), r4(heading(p)), name, description]);
       saved(p, 'Shop', res.insertId);
+      await built(p, c, 'shop', res.insertId);
     },
   });
 
   /* ---------- CreateVehicleShop.cs ---------- */
   // /createdv – Ausstellungsfahrzeug aus dem Multi-Fahrzeug (/mveh) anlegen, in dem der Admin sitzt.
   // Bestand: player.Vehicle mit Data "mVeh", Modell aus "vehName", Position/Rotation.Z/Farben des Fahrzeugs.
-  // Wie im Bestand nur in der Datenbank – das Fahrzeug erscheint nach dem nächsten Laden der Autohäuser (Neustart);
-  // das Multi-Fahrzeug selbst steht bis dahin an derselben Stelle.
+  // Bestand: nur in der Datenbank, sichtbar erst nach Neustart. 13.12.2026: sofort – das Multi-Fahrzeug wird entfernt,
+  // an seiner Stelle steht das Ausstellungsfahrzeug; der Admin wird 2,5 m zur linken Seite gestellt.
   dev('/createdv', {
     right: R.createdv,
     args: [],
@@ -482,6 +578,10 @@ export function registerBuildCommands(): void {
       );
       notify(p, 'green', 'Vehicle Shop', 'Du hast ein Fahrzeug angelegt!');
       logAdmin(p, 'Vehicle Shop', `${rpLabel(c)} hat ein Ausstellungsfahrzeug (${model}) angelegt! (ID ${res.insertId})`, true);
+      const h = (GetEntityHeading(ent) * Math.PI) / 180;
+      removeMultiVehicle(ent);
+      p.position = { x: x - Math.cos(h) * 2.5, y: y - Math.sin(h) * 2.5, z };
+      await built(p, c, 'ausstellung', res.insertId, {}, false);
     },
   });
   // /refreshvehicles – Rotation aller Autohäuser (Bestand: foreach Var.vehicleShop → changeVehicles()).
@@ -511,37 +611,44 @@ export function registerBuildCommands(): void {
     right: R.cvs,
     args: ['str'],
     usage: '[Name]',
-    run: async (p, _c, [name]) => {
-      await insert('INSERT INTO `vehicleshop` (`name`, `x`, `y`, `z`, `r`) VALUES (?, ?, ?, ?, ?)', [name.replace(/_/g, ' '), ...pos5(p), r5(heading(p))]);
+    run: async (p, c, [name]) => {
+      const res = await insert('INSERT INTO `vehicleshop` (`name`, `x`, `y`, `z`, `r`) VALUES (?, ?, ?, ?, ?)', [name.replace(/_/g, ' '), ...pos5(p), r5(heading(p))]);
       notify(p, 'green', 'Vehicle Shop', 'Du hast den Fahrzeughändler gesetzt!');
+      await built(p, c, 'autohaus', res.insertId);
     },
   });
   dev('/cvsc', {
     right: R.cvsc,
     args: ['int'],
     usage: '[Autohaus-ID]',
-    run: async (p, _c, [shopId]) => {
+    run: async (p, c, [shopId]) => {
       const v = p.position;
       if (!(await updateById(p, 'Vehicle Shop', 'UPDATE `vehicleshop` SET `camX` = ?, `camY` = ?, `camZ` = ? WHERE `id` = ?', [r5(v.x), r5(v.y), r5(v.z + 0.9), shopId]))) return;
       notify(p, 'green', 'Vehicle Shop', 'Du hast die Kamera gesetzt!');
+      await applyLive(p, 'Autohaus camX', () => reloadDealer(db(), shopId));
+      logAdmin(p, 'Bauen', `${rpLabel(c)} hat beim Fahrzeughändler ${shopId} die Kamera gesetzt.`, false, { after: pos5(p) });
     },
   });
   dev('/cvsv', {
     right: R.cvsv,
     args: ['int'],
     usage: '[Autohaus-ID]',
-    run: async (p, _c, [shopId]) => {
+    run: async (p, c, [shopId]) => {
       if (!(await updateById(p, 'Vehicle Shop', 'UPDATE `vehicleshop` SET `vehX` = ?, `vehY` = ?, `vehZ` = ?, `vehR` = ? WHERE `id` = ?', [...pos5(p), r5(heading(p)), shopId]))) return;
       notify(p, 'green', 'Vehicle Shop', 'Du hast die Vehiclezone gesetzt!');
+      await applyLive(p, 'Autohaus vehX', () => reloadDealer(db(), shopId));
+      logAdmin(p, 'Bauen', `${rpLabel(c)} hat beim Fahrzeughändler ${shopId} die Fahrzeugzone gesetzt.`, false, { after: pos5(p) });
     },
   });
   dev('/cvsvs', {
     right: R.cvsvs,
     args: ['int'],
     usage: '[Autohaus-ID]',
-    run: async (p, _c, [shopId]) => {
+    run: async (p, c, [shopId]) => {
       if (!(await updateById(p, 'Vehicle Shop', 'UPDATE `vehicleshop` SET `vehBuyX` = ?, `vehBuyY` = ?, `vehBuyZ` = ?, `vehBuyR` = ? WHERE `id` = ?', [...pos5(p), r5(heading(p)), shopId]))) return;
       notify(p, 'green', 'Vehicle Shop', 'Du hast die Kaufzone gesetzt!');
+      await applyLive(p, 'Autohaus vehBuyX', () => reloadDealer(db(), shopId));
+      logAdmin(p, 'Bauen', `${rpLabel(c)} hat beim Fahrzeughändler ${shopId} die Kaufzone gesetzt.`, false, { after: pos5(p) });
     },
   });
 
@@ -560,45 +667,152 @@ export function registerBuildCommands(): void {
     right: R.sfs,
     args: ['int'],
     usage: '[Fraktions-ID]',
-    run: async (p, _c, [fid]) => {
+    run: async (p, c, [fid]) => {
       if (!(await fractionExists(fid))) return;
       if (!(await updateById(p, 'Fraktion', 'UPDATE `fraction` SET `storageX` = ?, `storageY` = ?, `storageZ` = ? WHERE `id` = ?', [...pos4(p), fid]))) return;
       notify(p, 'green', 'Fraktion', `Lager für Fraktion ${fid} gesetzt.`);
+      const [x, y, z] = pos4(p);
+      setFractionStoragePosition(fid, { x, y, z });
+      logAdmin(p, 'Bauen', `${rpLabel(c)} hat das Lager der Fraktion ${fid} gesetzt.`, false, { after: [x, y, z] });
     },
   });
   dev('/sfi', {
     right: R.sfi,
     args: ['str', 'int'],
     usage: '[Name] [Fraktions-ID]',
-    run: async (p, _c, [name, fid]) => {
+    run: async (p, c, [name, fid]) => {
       if (!(await fractionExists(fid))) return;
-      saved(p, 'Fraktion', (await insert('INSERT INTO `fraction_interaction` (`name`, `x`, `y`, `z`, `fractionID`) VALUES (?, ?, ?, ?, ?)', [name, ...pos4(p), fid])).insertId);
+      const id = (await insert('INSERT INTO `fraction_interaction` (`name`, `x`, `y`, `z`, `fractionID`) VALUES (?, ?, ?, ?, ?)', [name, ...pos4(p), fid])).insertId;
+      saved(p, 'Fraktion', id);
+      await built(p, c, 'fraktionspunkt', id);
     },
   });
   dev('/spawnhos', {
     right: R.spawnhos,
     args: ['bool'],
     usage: '[Versicherung true/false]',
-    run: async (p, _c, [insurance]) =>
-      saved(p, 'Respawn', (await insert('INSERT INTO `respawn_point` (`x`, `y`, `z`, `r`, `insurance`) VALUES (?, ?, ?, ?, ?)', [...pos4(p), r4(heading(p)), insurance ? 1 : 0])).insertId),
+    run: async (p, c, [insurance]) => {
+      const id = (await insert('INSERT INTO `respawn_point` (`x`, `y`, `z`, `r`, `insurance`) VALUES (?, ?, ?, ?, ?)', [...pos4(p), r4(heading(p)), insurance ? 1 : 0])).insertId;
+      saved(p, 'Respawn', id);
+      await built(p, c, 'respawn', id);
+    },
   });
   dev('/sfm', {
     right: R.sfm,
     args: ['int'],
     usage: '[Fraktions-ID]',
-    run: async (p, _c, [fid]) => {
+    run: async (p, c, [fid]) => {
       if (!(await fractionExists(fid))) return;
       saved(p, 'Fraktion', (await insert('INSERT INTO `fraction_bank` (`x`, `y`, `z`, `fractionID`) VALUES (?, ?, ?, ?)', [...pos4(p), fid])).insertId);
+      // fraction_bank hat keine eigene ID (Schlüssel x/y/z/Fraktion) – nicht im Bau-Register, aber sofort wirksam
+      await applyLive(p, '/sfm', () => loadFractionPoints(db()));
+      logAdmin(p, 'Bauen', `${rpLabel(c)} hat eine Fraktionsbank für Fraktion ${fid} angelegt.`, false, { after: pos4(p) });
     },
   });
   dev('/sfe', {
     right: R.sfe,
     args: ['str', 'int', 'int'],
     usage: '[Name] [Fraktions-ID] [Interior-ID]',
-    run: async (p, _c, [name, fid, interiorId]) => {
+    run: async (p, c, [name, fid, interiorId]) => {
       if (!(await fractionExists(fid))) return;
-      saved(p, 'Fraktion', (await insert('INSERT INTO `fraction_enter` (`name`, `x`, `y`, `z`, `fractionID`, `interiorID`) VALUES (?, ?, ?, ?, ?, ?)', [name, ...pos4(p), fid, interiorId])).insertId);
+      const id = (await insert('INSERT INTO `fraction_enter` (`name`, `x`, `y`, `z`, `fractionID`, `interiorID`) VALUES (?, ?, ?, ?, ?, ?)', [name, ...pos4(p), fid, interiorId])).insertId;
+      saved(p, 'Fraktion', id);
+      await built(p, c, 'fraktionseingang', id);
     },
+  });
+
+  /* ---------- 13.12.2026 (Betreiberwunsch): /buildlist, /buildremove, /buildmove ---------- */
+  // Gleiche Hürden wie die /create…-Befehle: Testserver und je Typ das Recht des zugehörigen Anlege-Befehls.
+  const rights = R as Record<string, string>;
+  const allowed = (p: IvPlayer, t: BuildType) => rights[t.right] !== undefined && can(p, rights[t.right]!);
+  const allowedTypes = (p: IvPlayer) => BUILD_TYPES.filter((t) => allowed(p, t));
+  const typeList = (p: IvPlayer) => allowedTypes(p).map((t) => t.key).join(', ');
+  const nameOf = (t: BuildType, row: Row) => (t.nameCol && row[t.nameCol] != null && String(row[t.nameCol]) !== '' ? ` „${String(row[t.nameCol])}“` : '');
+
+  // /buildlist [Typ] [Radius] – Bauten in der Nähe mit IDs (NativeUI-Liste)
+  command('/buildlist', async ({ p, c, words }) => {
+    if (!loadConfig().testServer || allowedTypes(p).length === 0) return;
+    const syntax = () => notify(p, 'red', 'Syntax', `Benutzung: /buildlist [Typ] [Radius 1–${MAX_LIST_RADIUS}, Standard ${LIST_RADIUS}]. Typen: ${typeList(p)}`);
+    let types = allowedTypes(p);
+    let radiusArg = words[1];
+    if (words[1] !== undefined && tryInt(words[1]) === null) {
+      const t = buildType(words[1]);
+      if (!t || !allowed(p, t)) return syntax();
+      types = [t];
+      radiusArg = words[2];
+    }
+    const radius = radiusArg === undefined ? LIST_RADIUS : tryInt(radiusArg);
+    if (radius === null || radius < 1 || radius > MAX_LIST_RADIUS) return syntax();
+    const q = db();
+    const center = p.position;
+    const found: BuildEntry[] = [];
+    for (const t of types) found.push(...(await listNear(q, t, center, radius)));
+    found.sort((a, b) => a.distance - b.distance);
+    p.triggerEvent('window_show', 'NativeUI', JSON.stringify(buildListMenu(found.slice(0, MAX_LIST_ENTRIES), found.length, radius)));
+    logAdmin(p, 'Bauen', `${rpLabel(c)} hat /buildlist ${types.length === 1 ? types[0]!.key : 'alle'} (${radius} m) aufgerufen: ${found.length} Treffer.`);
+  });
+
+  // /buildremove [Typ] [ID] – Prüfung auf Abhängigkeiten, Löschen erst beim zweiten gleichen Aufruf binnen 30 s
+  command('/buildremove', async ({ p, c, words }) => {
+    if (!loadConfig().testServer || allowedTypes(p).length === 0) return;
+    const t = buildType(words[1]);
+    const id = tryInt(words[2]);
+    if (!t || !allowed(p, t) || id === null) return notify(p, 'red', 'Syntax', `Benutzung: /buildremove [Typ] [ID]. Typen: ${typeList(p)}`);
+    const q = db();
+    const row = await fetchBuildRow(q, t, id);
+    if (!row) {
+      dropPendingRemoval(c.accountId);
+      return notify(p, 'red', 'Bauen', `${t.label} ${id} nicht gefunden.`);
+    }
+    const blockers = (await t.blockers?.(q, id, row)) ?? [];
+    if (blockers.length > 0) {
+      dropPendingRemoval(c.accountId);
+      logAdmin(p, 'Bauen', `${rpLabel(c)} wollte ${t.label} ${id} löschen – verweigert: ${blockers.join('; ')}.`);
+      return notify(p, 'red', 'Bauen', `${t.label} ${id} wird nicht gelöscht: ${blockers.join('; ')}.`, 15);
+    }
+    if (!confirmRemoval(c.accountId, t.key, id)) {
+      return notify(p, 'yellow', 'Bauen', `${t.label} ${id}${nameOf(t, row)} wirklich löschen? Zum Bestätigen innerhalb von ${CONFIRM_MS / 1000} s erneut /buildremove ${t.key} ${id} eingeben.`, 15);
+    }
+    // Tabellen-/Spaltenname nur aus dem Register; die vollständige Zeile steht als Sicherung im Admin-Log (before)
+    const res = await q.execute(`DELETE FROM \`${t.table}\` WHERE \`${t.idCol}\` = ? LIMIT 1`, [id]);
+    if (res.affectedRows === 0) return notify(p, 'red', 'Bauen', `${t.label} ${id} nicht gefunden.`);
+    clearExtras(t, id);
+    await applyLive(p, `Löschen ${t.label} ${id}`, () => t.apply(q, id, row));
+    notify(p, 'green', 'Bauen', `${t.label} ${id} gelöscht.`);
+    logAdmin(p, 'Bauen', `${rpLabel(c)} hat ${t.label} ${id}${nameOf(t, row)} gelöscht.`, true, { before: row });
+  });
+
+  // /buildmove [Typ] [ID] – an die eigene Position (und Blickrichtung, falls der Typ eine hat) setzen
+  command('/buildmove', async ({ p, c, words }) => {
+    if (!loadConfig().testServer || allowedTypes(p).length === 0) return;
+    const t = buildType(words[1]);
+    const id = tryInt(words[2]);
+    if (!t || !allowed(p, t) || id === null) return notify(p, 'red', 'Syntax', `Benutzung: /buildmove [Typ] [ID]. Typen: ${typeList(p)}`);
+    const q = db();
+    const before = await fetchBuildRow(q, t, id);
+    if (!before) return notify(p, 'red', 'Bauen', `${t.label} ${id} nicht gefunden.`);
+    const round = t.digits === 5 ? r5 : r4;
+    const v = p.position;
+    const sets = [`\`${t.x}\` = ?`, `\`${t.y}\` = ?`];
+    const params: number[] = [round(v.x), round(v.y)];
+    if (t.z) {
+      sets.push(`\`${t.z}\` = ?`);
+      params.push(round(v.z + (t.zOffset ?? 0)));
+    }
+    if (t.r) {
+      sets.push(`\`${t.r}\` = ?`);
+      params.push(round(heading(p)));
+    }
+    const res = await q.execute(`UPDATE \`${t.table}\` SET ${sets.join(', ')} WHERE \`${t.idCol}\` = ? LIMIT 1`, [...params, id]);
+    if (res.affectedRows === 0) return notify(p, 'red', 'Bauen', `${t.label} ${id} nicht gefunden.`);
+    const after = await fetchBuildRow(q, t, id);
+    const hadExtras = hasExtras(t, id);
+    await applyLive(p, `Verschieben ${t.label} ${id}`, async () => {
+      await t.apply(q, id, after ?? before);
+      if (hadExtras) placeExtras(t, id, v, after ?? before);
+    });
+    notify(p, 'green', 'Bauen', `${t.label} ${id} an deine Position gesetzt.`);
+    logAdmin(p, 'Bauen', `${rpLabel(c)} hat ${t.label} ${id}${nameOf(t, before)} verschoben.`, true, { before, after: after ?? null });
   });
 }
 

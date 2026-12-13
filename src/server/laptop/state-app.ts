@@ -426,7 +426,7 @@ export function createStateApp(cfg: StateAppConfig) {
     onClient(ev('requestVehicleData'), [arg.optional(arg.str(64), '')] as const, (p, value) => searchVehicle(p, value, cfg.prefix));
     onClient(ev('sendMessage'), [arg.str(64)] as const, (p, type) => rundmeldung.sendMessage(p, type, cfg.prefix));
     onClient(ev('sendNotification'), [arg.str(rundmeldung.RUNDMELDUNG_MAX_TEXT)] as const, (p, text) => rundmeldung.sendNotification(p, text, cfg.prefix));
-    onClient(ev('announceZone'), [arg.str(rundmeldung.ZONE_NAME_MAX), arg.int(0, 100_000)] as const, (p, name, radius) => rundmeldung.announceZone(p, name, radius, cfg.prefix));
+    onClient(ev('announceZone'), rundmeldung.ZONE_ANNOUNCE_ARGS, (p, name, radius, mx, my) => rundmeldung.announceZone(p, name, radius, cfg.prefix, mx, my));
     onClient(ev('cancelZone'), [arg.optional(arg.int(0, 2_147_483_647), 0)] as const, (p, zoneId) => rundmeldung.cancelZone(p, zoneId, cfg.prefix));
     onClient(ev('getZones'), [], (p) => rundmeldung.getZones(p, cfg.prefix));
 

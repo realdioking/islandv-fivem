@@ -1,6 +1,7 @@
 import './externalJS/mp-shim.js' // FiveM-NUI-Brücke: stellt mp.trigger bereit und empfängt Nachrichten des Client-Skripts
 import Vue from 'vue'
 import App from './App.vue'
+import PhoneLink from './components/PhoneLink.vue'
 import './style/theme/index.css'
 
 Vue.config.productionTip = false
@@ -14,6 +15,20 @@ Vue.prototype.$money = function (value) {
   const r = Math.sign(n) * Math.round(Math.round(Math.abs(n) * 100) / 100)
   return (r === 0 ? 0 : r).toLocaleString('de-DE', { maximumFractionDigits: 0 })
 }
+
+/**
+ * 13.12.2026 (Betreiberwunsch): Telefonnummer eines Spielers in einer Übersicht anrufen – eine Stelle für alle
+ * Oberflächen. Der Client (modules/phone.ts phone_dial) wählt wie die Telefon-App und zeigt die Anrufansicht;
+ * Handy, Flugmodus usw. prüft der Server. <phone-link :number="…"> (components/PhoneLink.vue) nutzt beides.
+ */
+Vue.prototype.$phoneCallable = function (value) {
+  const text = String(value == null ? '' : value).trim()
+  return /^\d{1,10}$/.test(text) && Number(text) > 0 && Number(text) <= 2147483647
+}
+Vue.prototype.$callPhone = function (value) {
+  if (this.$phoneCallable(value)) mp.trigger('phone_dial', Number(String(value).trim()))
+}
+Vue.component('phone-link', PhoneLink)
 
 /**
  * Phase 4 – Design Neu/Alt (ADR-029): Der Client ruft uiTheme.set(theme, preference) auf (Server ui/theme.ts).

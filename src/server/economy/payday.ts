@@ -16,6 +16,8 @@ import { can, defineRights } from '../core/rights';
 import { roundMoney as r2 } from '../../shared/math';
 import { PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
 import { MINUTES_S, quickTest, tunedSetting } from '../core/tuning';
+import { chargeLoanInstallments } from './loans';
+import { trackPayday } from '../character/achievements';
 
 const R = defineRights('Wirtschaft', {
   givepayday: { label: '/givepayday – sich sofort einen Payday auszahlen', minRank: 6 },
@@ -134,10 +136,13 @@ export async function payday(c: Character): Promise<void> {
     const pay = await fractionPay(c);
     if (pay > 0) bank('Gehalt', pay * mult);
   }
+  // 13.12.2026 Kredite: Raten nach allen Einnahmen vom Bankkonto (Abrechnungszeile „Kreditrate …“, sonst Mahnung)
+  await chargeLoanInstallments(c);
 
   if (HOLIDAYS.has(`${t.getMonth() + 1}-${t.getDate()}`)) gainExp(c, expGain);
   c.exp += expGain;
   notify(c.player, 'yellow', 'Payday', 'Du hast eine Abrechnung bekommen!');
+  trackPayday(c); // Erfolge: Payday zählen (13.12.2026)
   if (3 * c.level <= c.exp) {
     c.exp = 0;
     c.level += 1;

@@ -1,5 +1,6 @@
 import { playAnimation } from '../character/animation';
 import type { Character } from '../character/character';
+import { trackAchievement } from '../character/achievements';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
@@ -352,6 +353,7 @@ export function routeCheckPoint(p: IvPlayer, c: Character, random: () => number 
 function pay(p: IvPlayer, c: Character, header: string, text: string, amount: number): void {
   const money = roundMoney(amount);
   if (money > 0) c.workedMoney = roundMoney(c.workedMoney + money);
+  trackAchievement(c, 'routeStops'); // Erfolge: gültig erledigter Routenjob-Auftrag (13.12.2026)
   notify(p, 'green', header, `${text} +${money} $ (Auszahlung zum Payday)`);
 }
 
@@ -437,7 +439,7 @@ export function sampleRouteVehicles(now = Date.now()): void {
 /** Depot-Peds und Kartensymbole (beim Laden der Jobs) */
 export function spawnRouteJobDepots(): void {
   for (const def of Object.values(ROUTE_JOBS)) {
-    if (typeof CreatePed === 'function') createWorldPed(GetHashKey(def.ped), def.depot, def.depotHeading);
+    if (typeof CreatePed === 'function') createWorldPed(GetHashKey(def.ped), def.depot, def.depotHeading, 'Routen-Jobs');
     addBlip(def.blip, def.depot, 0.8, 5, def.name, 255, true, 'farming');
   }
 }

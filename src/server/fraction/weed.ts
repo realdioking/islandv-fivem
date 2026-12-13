@@ -1,3 +1,4 @@
+import { trackEntity } from '../core/entity-registry';
 import { addHeatFor, HEAT } from './heat';
 import { characters, type Character } from '../character/character';
 import { command } from '../chat/registry';
@@ -90,7 +91,7 @@ function spawnModel(pl: Plant): void {
   if (pl.obj && DoesEntityExist(pl.obj)) DeleteEntity(pl.obj);
   const small = pl.evolution === 1;
   const model = small ? MODEL_SMALL : pl.evolution === 2 ? MODEL_MEDIUM : MODEL_RIPE;
-  const obj = CreateObjectNoOffset(model, pl.x, pl.y, pl.z - (small ? 1.4 : 1.0), true, true, false);
+  const obj = trackEntity(CreateObjectNoOffset(model, pl.x, pl.y, pl.z - (small ? 1.4 : 1.0), true, true, false), 'object', 'Weed-Plantagen');
   if (!small) SetEntityRotation(obj, 180, 0, 0, 2, false);
   FreezeEntityPosition(obj, true);
   SetEntityOrphanMode(obj, 2);

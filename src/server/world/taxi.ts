@@ -7,6 +7,7 @@ import type { IvPlayer, Vec3 } from '../core/player';
 import { onPressE } from '../keypress/press-e';
 import { allTaxiCalls, taxiDrivers } from '../phone/service';
 import { distance3 as d3 } from '../../shared/math';
+import { cancelTaxiMeter, registerTaxiMeter } from './taxi-meter';
 
 /**
  * WRL-06 Taxi (RemoteEvent/Taxi/TaxiEvent.cs, Handler/Service/TaxiDriverHandler.cs, PressEEvent „taxizentrale“).
@@ -16,6 +17,7 @@ import { distance3 as d3 } from '../../shared/math';
  *   in den Dienst bzw. verlassen ihn.
  * - Annahme einer Anfrage: der Anfragende zahlt die Anfahrt vom Konto an den Fahrer („Taxicall“), beide bekommen eine
  *   Meldung; die Anfrage wird entfernt.
+ * - 13.12.2026: Taxameter – der Kilometerpreis wird jetzt abgerechnet (world/taxi-meter.ts, Befehl /taxameter).
  *
  * Abweichungen:
  * - SEC-71: taxi_joinJob/taxi_exitJob prüften weder Job noch Ort (jeder konnte inJob setzen – auch für andere Jobs);
@@ -58,6 +60,8 @@ export function joinTaxi(p: IvPlayer, c: Character, driveTo: number, perKM: numb
  */
 export function clearTaxiDuty(c: Character): void {
   taxiDrivers.delete(c.characterId);
+  // 13.12.2026: ein laufendes Taxameter endet ohne Buchung (Taxameter nur im Dienst, world/taxi-meter.ts)
+  cancelTaxiMeter(c.characterId, 'Taxidienst beendet');
   // Audit 12.12.2026: offene Anfragen an diesen Fahrer verfallen (sonst Preis nach Neuanmeldung änderbar)
   const calls = allTaxiCalls();
   for (const [id, call] of calls) if (call.driverCharacterId === c.characterId) calls.delete(id);
@@ -94,6 +98,7 @@ export function acceptTaxiCall(p: IvPlayer, c: Character, callId: number): void 
 
 export function registerTaxi(): void {
   onPressE('taxiCenter', pressETaxi);
+  registerTaxiMeter();
   const withChar =
     <A extends unknown[]>(fn: (p: IvPlayer, c: Character, ...a: A) => void) =>
     (p: IvPlayer, ...a: A) => {

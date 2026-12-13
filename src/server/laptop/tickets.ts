@@ -9,7 +9,9 @@ import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { can } from '../core/rights';
 import { arg, cleanText } from '../../shared/validation';
-import { SUPPORT_RIGHTS, TICKET_RIGHTS, endChat, setStoredTicketAction, startSupportChat, teleportAdminTo } from './support';
+import { formatGermanDateTime } from '../../shared/datetime';
+import { SUPPORT_RIGHTS, TICKET_RIGHTS, setStoredTicketAction, startSupportChat, teleportAdminTo } from './support';
+import { closeSupportChatsOfTicket, deliverTicketReplyToChat, markOpenTicket, pushTicketMessage } from './support-chat';
 import {
   TICKET_FILTERS,
   TICKET_LIMITS,
@@ -46,6 +48,10 @@ import {
  *
  * - 12.12.2026 (Prüfung): Statuswechsel atomar mit Bearbeiter-Bedingung; „offen“ löst die Zuweisung; ohne Datenbank
  *   bekommt das Team den Anfragetext (Live-Anfrage ohne Ticket); die Legacy-Events der Live-Liste nutzen runTicketAction.
+ *
+ * - 13.12.2026 (Support-Chat, laptop/support-chat.ts): Ein Chat aus der Ticketansicht ist mit dem Ticket verknüpft –
+ *   Chatzeilen beider Seiten landen im Verlauf und erscheinen live in offenen Ticketansichten; App-Antworten erscheinen
+ *   beim Spieler im Chat. Chat starten zählt wie Antworten (eigenes/freies Ticket oder Override, freies wird übernommen).
  *
  * Alle Rechte werden serverseitig geprüft; Texte werden bereinigt und gekürzt (cleanText), Abfragen sind parametrisiert.
  */
@@ -113,7 +119,7 @@ export async function submitSupportRequest(p: IvPlayer, c: Character, req: Suppo
   try {
     const existing = await openTicketOf(c.accountId);
     if (existing) {
-      await addTicketMessage(existing.id, 'player', c.accountId, name, req.text);
+      pushMessage(existing.id, await addTicketMessage(existing.id, 'player', c.accountId, name, req.text), 'player', name, req.text);
       notifyTeamOf(existing, `Neue Nachricht zu Ticket #${existing.id} von ${name}`);
       notify(p, 'green', `Support #${existing.id}`, `Deine Nachricht wurde an dein offenes Ticket #${existing.id} angehängt.`, 10);
       return existing.id;
@@ -218,9 +224,16 @@ export async function ticketDetail(p: IvPlayer, t: Ticket): Promise<TicketDetail
   };
 }
 
+/** Neue Spieler-/Antwortnachricht an offene Ticketansichten schicken (13.12.2026, laptop/support-chat.ts) */
+function pushMessage(ticketId: number, id: number, kind: 'player' | 'support', authorName: string, text: string): void {
+  pushTicketMessage(ticketId, { id, kind, authorName, text, createdAt: formatGermanDateTime(new Date()) });
+}
+
 async function sendDetail(p: IvPlayer, id: number): Promise<void> {
   const t = await getTicket(id);
   if (!t) return notify(p, 'red', 'Support', `Ticket #${id} nicht gefunden`);
+  // 13.12.2026: Ziel für Live-Nachrichten (Support-Chat, /ticket) – die App zeigt jetzt dieses Ticket
+  markOpenTicket(p, t.id);
   p.triggerEvent('laptop_support_setData', 'ticketDetail', JSON.stringify(await ticketDetail(p, t)));
 }
 
@@ -297,8 +310,8 @@ export async function runTicketAction(p: IvPlayer, c: Character, id: number, act
       await addTicketMessage(t.id, 'system', me, name, `${name} hat den Status auf „${TICKET_STATUS_LABEL[value]}“ gesetzt.`);
       if (value === 'done') {
         removeSupportCallsOfTicket(t.id);
-        const author = authorOnline(t);
-        if (author && c.supportChat && c.supportAccountName === t.accountName) endChat(p, c, author);
+        // 13.12.2026: jeden Chat zu diesem Ticket beenden (vorher nur den des Handelnden – bei Override lief er weiter)
+        for (const o of closeSupportChatsOfTicket(t.id)) notify(o.player, 'orange', 'Support', 'Der Chat wurde beendet!');
         notifyAuthor(t, 'orange', 'Dein Ticket wurde als erledigt geschlossen. Bei neuen Fragen hilft dir /support weiter.');
       } else {
         notifyAuthor(t, 'yellow', `Dein Ticket ist jetzt „${TICKET_STATUS_LABEL[value]}“.`);
@@ -317,6 +330,8 @@ export async function runTicketAction(p: IvPlayer, c: Character, id: number, act
       await addTicketMessage(t.id, 'support', me, name, text);
       const author = authorOnline(t);
       if (!author) return ok('Antwort gespeichert – der Spieler ist offline und sieht sie mit /ticket.');
+      // 13.12.2026: läuft ein Chat zu diesem Ticket, erscheint die Antwort dort (einmal gespeichert, s. o.)
+      if (deliverTicketReplyToChat(author, t.id, c, text)) return ok(null);
       notify(author.player, 'orange', `Support #${t.id}`, `${name}: ${text}`, 30);
       notify(author.player, 'grey', `Support #${t.id}`, `Antworten mit /ticket ${t.id} [Text]`, 15);
       return ok('Antwort gesendet.');
@@ -337,7 +352,16 @@ export async function runTicketAction(p: IvPlayer, c: Character, id: number, act
     case 'chat': {
       const author = authorOnline(t);
       if (!author) return fail('Der Spieler ist nicht online.');
-      return startSupportChat(p, c, [author], t.accountName) ? ok() : fail('');
+      // 13.12.2026: Chatzeilen werden als Antworten gespeichert – daher dieselbe Regel wie bei „reply“
+      if (t.status === 'done') return fail('Das Ticket ist erledigt – zuerst wieder öffnen.');
+      if (!mayEdit) return fail(`Das Ticket bearbeitet ${t.assigneeName} – chatten darf nur der Bearbeiter.`);
+      if (c.supportChat || author.supportChat) return fail('Es wurde bereits ein Chat gestartet!');
+      if (free) {
+        if (!(await assignTicket(t.id, me, name, false))) return fail('Das Ticket wurde inzwischen von jemand anderem übernommen.');
+        await addTicketMessage(t.id, 'system', me, name, `${name} hat das Ticket übernommen.`);
+      }
+      auditForeign('einen Support-Chat gestartet');
+      return startSupportChat(p, c, [author], t.accountName, t.id) ? ok() : fail('');
     }
   }
 }
@@ -371,7 +395,7 @@ export async function playerTicketCommand(p: IvPlayer, c: Character, words: read
   if (t.status === 'done') return notify(p, 'red', `Support #${t.id}`, 'Das Ticket ist erledigt. Für ein neues Anliegen: /support [Text]', 10);
   const wait = takeCooldown('ticket', c.accountId, TICKET_REPLY_COOLDOWN_MS);
   if (wait > 0) return notify(p, 'red', 'Support', `Bitte warte noch ${wait} Sekunden.`, 5);
-  await addTicketMessage(t.id, 'player', c.accountId, nameOf(c), text);
+  pushMessage(t.id, await addTicketMessage(t.id, 'player', c.accountId, nameOf(c), text), 'player', nameOf(c), text);
   notifyTeamOf(t, `Neue Nachricht zu Ticket #${t.id} von ${nameOf(c)}`);
   notify(p, 'green', `Support #${t.id}`, 'Nachricht gesendet.', 5);
 }

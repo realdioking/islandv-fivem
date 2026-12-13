@@ -8,7 +8,7 @@ import { expectCallback, onClient } from '../core/events';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
-import { addMarker } from '../core/world-entities';
+import { addMarker, removeWorldItem } from '../core/world-entities';
 import { interiorById } from '../housing/houses';
 import { rpName } from '../character/lookup';
 import { rankName, resetCivildutyFake } from '../interaction/documents';
@@ -85,6 +85,47 @@ export const fractionBases = (): IterableIterator<BaseEntrance> => bases.values(
 export const baseById = (id: number): BaseEntrance | undefined => bases.get(id);
 
 
+/** Marker der Basiseingänge, Interaktionspunkte und Fraktionsbanken (13.12.2026: zum Neuaufbau ohne Neustart) */
+const pointMarkers: number[] = [];
+
+/**
+ * Basiseingänge (fraction_enter), Interaktionspunkte (fraction_interaction) und Fraktionsbanken (fraction_bank) mit
+ * Markern laden. 13.12.2026: auch nach /sfi, /sfm, /sfe, /buildmove, /buildremove – die Abfragen laufen vor dem
+ * Austausch; der Schlosszustand geladener Eingänge (z. B. Bolzenschneider, „bis zum Neustart“) bleibt erhalten.
+ */
+export async function loadFractionPoints(q: Queryable): Promise<void> {
+  const [enterRows, interactionRows, bankRows] = [await q.query('SELECT * FROM `fraction_enter`'), await q.query('SELECT * FROM `fraction_interaction`'), await q.query('SELECT * FROM `fraction_bank`')];
+  // Laufzeit-Schlosszustand der Eingänge (z. B. Bolzenschneider) bleibt beim Neuaufbau erhalten
+  const lockState = new Map([...bases.values()].map((e) => [e.id, e.locked]));
+  for (const id of pointMarkers.splice(0)) removeWorldItem(id);
+  bases.clear();
+  interactions.length = 0;
+  banks.length = 0;
+  const marker = (p: Vec3) => pointMarkers.push(addMarker(1, { x: p.x, y: p.y, z: p.z - 1 }, 0.9, { r: 79, g: 108, b: 130, a: 255 }));
+  for (const r of enterRows) {
+    const e: BaseEntrance = { id: n(r.id), x: n(r.x), y: n(r.y), z: n(r.z), fractionID: n(r.fractionID), interiorID: n(r.interiorID), locked: b(r.locked), breakable: b(r.breakable) };
+    e.locked = lockState.get(e.id) ?? e.locked;
+    bases.set(e.id, e);
+    marker(e);
+  }
+  for (const r of interactionRows) {
+    const p = { x: n(r.x), y: n(r.y), z: n(r.z), fractionID: n(r.fractionID) };
+    interactions.push(p);
+    marker(p);
+  }
+  for (const r of bankRows) {
+    const p = { x: n(r.x), y: n(r.y), z: n(r.z), fractionID: n(r.fractionID) };
+    banks.push(p);
+    marker(p);
+  }
+}
+
+/** 13.12.2026 (/sfs ohne Neustart): Lagerposition einer geladenen Fraktion übernehmen */
+export function setFractionStoragePosition(fractionId: number, pos: Vec3): void {
+  const f = fractions.get(fractionId);
+  if (f) f.storage = { x: pos.x, y: pos.y, z: pos.z };
+}
+
 export async function loadFractions(q: Queryable): Promise<void> {
   fractions.clear();
   bases.clear();
@@ -119,22 +160,7 @@ export async function loadFractions(q: Queryable): Promise<void> {
       price: n(r.price),
     });
   }
-  const marker = (p: Vec3) => addMarker(1, { x: p.x, y: p.y, z: p.z - 1 }, 0.9, { r: 79, g: 108, b: 130, a: 255 });
-  for (const r of await q.query('SELECT * FROM `fraction_enter`')) {
-    const e: BaseEntrance = { id: n(r.id), x: n(r.x), y: n(r.y), z: n(r.z), fractionID: n(r.fractionID), interiorID: n(r.interiorID), locked: b(r.locked), breakable: b(r.breakable) };
-    bases.set(e.id, e);
-    marker(e);
-  }
-  for (const r of await q.query('SELECT * FROM `fraction_interaction`')) {
-    const p = { x: n(r.x), y: n(r.y), z: n(r.z), fractionID: n(r.fractionID) };
-    interactions.push(p);
-    marker(p);
-  }
-  for (const r of await q.query('SELECT * FROM `fraction_bank`')) {
-    const p = { x: n(r.x), y: n(r.y), z: n(r.z), fractionID: n(r.fractionID) };
-    banks.push(p);
-    marker(p);
-  }
+  await loadFractionPoints(q);
   // Fraktionslager vorladen: die Inventaranzeige greift synchron darauf zu (fraction/storage-slot.ts)
   for (const f of fractions.values()) void fractionStorage(f.id).catch((e) => log.error(`Fraktionslager ${f.id}`, e));
   log.info(`Fraktionen (${fractions.size}), Ausrüstung (${[...fractions.values()].reduce((s, f) => s + f.weapons.length, 0)}), Basen (${bases.size}), Interaktionen (${interactions.length}), Fraktionsbanken (${banks.length}) geladen`);

@@ -108,7 +108,7 @@
                                             <div class="army_comp_db_value_mem_number text-left flex-fill">
                                                 DN: {{ member.id }}</div>
                                             <div class="army_comp_db_value_mem_phonenumber text-center flex-fill">
-                                                Tel. {{ member.phone }}
+                                                Tel. <phone-link :number="member.phone" />
                                             </div>
                                             <div class="army_comp_db_value_mem_duty text-right flex-fill"
                                                 :style="{ color: member.duty ? '#006617' : '#66000a' }">
@@ -266,6 +266,7 @@
                         <div class="army_modal_suspend">
                             <div class="army_modal_title">Verwalten – {{ selectedMemberForManage ? selectedMemberForManage.name : '' }}</div>
                             <MemberRights v-if="selectedMemberForManage && armyManage.rank >= 10" ref="memberRights" :accountId="selectedMemberForManage.accountID" />
+                            <MemberServiceNumber v-if="selectedMemberForManage && armyManage.rank >= 10" ref="serviceNumber" :accountId="selectedMemberForManage.accountID" />
                             <div class="army_modal_buttons">
                                 <button v-if="userFractionID === 7 && (armyManage.rank >= 12 || armyManage.sfchief)" @click="gtf(selectedMemberForManage)" type="button"
                                     :class="{ 'army_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.gtf, 'army_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.gtf }">SF</button>
@@ -295,7 +296,7 @@
                                 v-bind:key="member.id">
                                 <div class="army_emergency_sub_1 col-4">{{ member.name }} <span v-if="member.suspend" class="army_suspend_badge">Suspendiert bis {{ formatSuspend(member.suspend) }}</span></div>
                                 <div class="army_emergency_sub_2 col-2">Rang {{ member.rank }}</div>
-                                <div class="army_emergency_sub_3 col-3">{{ member.number }}</div>
+                                <div class="army_emergency_sub_3 col-3"><phone-link :number="member.number" /></div>
                                 <div v-if="canManage" class="army_emergency_sub_4 col-auto">
                                     <button @click="openManageModal(member)" type="submit" class="army_emergency_btn_manage">Verwalten</button>
                                 </div>
@@ -331,6 +332,7 @@
 <script>
     import Windows from "../../windows.js"
     import MemberRights from "./MemberRights.vue"
+    import MemberServiceNumber from "./MemberServiceNumber.vue"
     import STREIFEN from "./STREIFEN.vue"
     import EINSATZ from "./EINSATZ.vue"
     import AKTE from "./AKTE.vue"
@@ -342,6 +344,7 @@
         name: 'ARMY',
         components: {
             MemberRights,
+            MemberServiceNumber,
             STREIFEN,
             EINSATZ,
             AKTE,
@@ -451,7 +454,7 @@
         methods: {
         	// Notruf mit mitgesendeter Nummer: Anrufer direkt über das eigene Handy anrufen (12.12.2026)
         	callable(call) { return /^\d+$/.test(String(call.phone || '')) },
-        	callEmergency(call) { if (this.callable(call)) mp.trigger('smartphone_call', Number(call.phone)) },
+        	callEmergency(call) { if (this.callable(call)) this.$callPhone(call.phone) },
             isBrowserMode: function() {
                 return typeof mp === "undefined" || (typeof window !== "undefined" && !window.mp);
             },

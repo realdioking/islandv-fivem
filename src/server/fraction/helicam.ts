@@ -55,7 +55,8 @@ export function registerHelicam(): void {
       if (o.player.distanceTo({ x, y, z }) > SPOTLIGHT_RANGE) continue;
       o.player.triggerEvent('helicamSpotlightAt', x, y, z, dx, dy, dz, len);
     }
-  });
+    // Nicht eingereiht (13.12.2026): 10 Hz Scheinwerfer-Sync, rein synchron – darf nicht hinter langsamen Handlern stauen.
+  }, { serial: false });
 
   onClient('helicamRequestCharacterData', [arg.int(0, 65_535)] as const, (p, targetId) => {
     if (!inHelicamVehicle(p)) return;

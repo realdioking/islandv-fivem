@@ -14,6 +14,7 @@ import { registerItemCommands } from './items';
 import { registerRecoveryCommands } from './recovery';
 import { registerFractionRankCommands } from './fraction-ranks';
 import { registerPlayerMiscCommands } from './player-misc';
+import { registerMapDiagCommands } from './mapdiag';
 
 /** Alle Teambefehle (vormals chat/commands-team.ts), nach Themen aufgeteilt – dazu die übrigen Chat-Befehle ohne eigenes System. */
 export function registerAdminCommands(): void {
@@ -33,4 +34,5 @@ export function registerAdminCommands(): void {
   registerRecoveryCommands();
   registerFractionRankCommands();
   registerPlayerMiscCommands();
+  registerMapDiagCommands();
 }

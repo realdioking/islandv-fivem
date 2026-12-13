@@ -41,10 +41,12 @@ import { loadDoors, registerDoors } from './world/doors';
 import { loadPlaces, registerPlaces } from './world/places';
 import { registerClock } from './world/clock';
 import { registerCityhall } from './world/cityhall';
+import { loadLottery, registerLottery } from './economy/lottery';
 import { loadClothes, registerClothes } from './appearance/clothes';
 import { loadFuel, registerFuel } from './vehicles/fuel';
 import { registerPhoneData } from './phone/data';
 import { loadNavigation, registerPhoneApps } from './phone/apps';
+import { registerHandProps } from './character/hand-props';
 import { loadGroups, registerPhoneGroups } from './phone/groups';
 import { registerGroupCalls } from './phone/group-calls';
 import { registerPhoneIsland } from './phone/island';
@@ -65,12 +67,16 @@ import { registerLaptopRundmeldung } from './laptop/rundmeldung';
 import { registerLaptopEmail } from './laptop/email';
 import { registerLaptopSupport } from './laptop/support';
 import { registerSupportPlayerWindow } from './laptop/support-player';
+import { registerSupportMoneyflow } from './laptop/support-moneyflow';
+import { registerSupportLifeinvader } from './laptop/support-lifeinvader';
 import { registerMemberWindow } from './laptop/members';
+import { registerLaptopServiceNumber } from './laptop/service-number';
+import { checkServiceNumberIndex } from './fraction/service-number';
 import { loadMemberRights } from './fraction/member-rights';
 import { registerLaptopGifts } from './laptop/gifts';
 import { registerRedeem } from './economy/redeem';
-import { registerBoombox } from './world/boombox';
-import { registerLifeinvader } from './world/lifeinvader';
+import { loadBoomboxStations, registerBoombox } from './world/boombox';
+import { loadLifeinvaderAds, registerLifeinvader } from './world/lifeinvader';
 import { registerTaxi } from './world/taxi';
 import { registerWedding } from './world/wedding';
 import { registerLaptopVehicles } from './laptop/vehicles';
@@ -83,13 +89,14 @@ import { registerLaptopArmy } from './laptop/army';
 import { registerLaptopLsmc } from './laptop/lsmc';
 import { registerLaptopDriving } from './laptop/driving';
 import { registerLaptopSpecial } from './laptop/special';
+import { registerLaptopWarrants } from './laptop/warrants';
 import { registerLeitstelle } from './fraction/leitstelle';
 import { registerCivilduty } from './fraction/civilduty';
 import { registerHelicam } from './fraction/helicam';
 import { loadCells, registerPrison } from './fraction/prison';
 import { registerPlayerStates } from './character/states';
 import { loadDrugDealers, registerDrugDealers } from './fraction/drug-dealer';
-import { loadGangwarLocations, registerGangwar } from './fraction/gangwar';
+import { loadGangwarLocations, onShopFightEnd, registerGangwar } from './fraction/gangwar';
 import { loadTerritories, registerTerritories } from './fraction/territories';
 import { registerTutorial } from './character/tutorial';
 import { loadRadarStations, registerRadar } from './fraction/air-sea-radar';
@@ -101,17 +108,21 @@ import { loadJobs, registerJobs } from './economy/jobs';
 import { registerAutoRestart } from './admin/restart';
 import { loadFishingSpots, registerFishing } from './economy/fishing';
 import { loadItemSellers, registerItemSellers } from './economy/itemseller';
+import { registerHunting } from './economy/hunting';
 import { registerVoice } from './voice';
 import { registerAnticheat } from './admin/anticheat';
 import { registerAnticheatSystem } from './anticheat';
 import { registerRightsPanel } from './admin/rights-panel';
 import { loadCasino, registerCasino } from './economy/casino';
 import { registerBusiness } from './business';
+import { registerWeazelNews } from './business/weazel-news';
 import { loadPaintball, registerPaintball } from './events/paintball';
 import { registerHalloween } from './events/halloween';
 import { registerQuickKeys } from './keypress/special';
 import { registerPayday } from './economy/payday';
+import { loadLoans, registerLoans } from './economy/loans';
 import { registerDailyBonus } from './character/daily-bonus';
+import { registerAchievements } from './character/achievements';
 import { loadEventObjects, registerEventObjects } from './events/event-objects';
 import { registerSeasonal } from './events/seasonal';
 import { registerHolidays } from './events/holidays';
@@ -173,10 +184,12 @@ export function registerSystems(): void {
   registerPlaces();
   registerClock();
   registerCityhall();
+  registerLottery(); // Staatslotterie (13.12.2026)
   registerClothes();
   registerFuel();
   registerPhoneData();
   registerPhoneApps();
+  registerHandProps();
   registerPhoneGroups();
   registerGroupCalls();
   registerPhoneIsland();
@@ -196,7 +209,11 @@ export function registerSystems(): void {
   registerLaptopEmail();
   registerLaptopSupport();
   registerSupportPlayerWindow();
+  registerSupportMoneyflow(); // 13.12.2026: Geldfluss-Auswertung im Support-Laptop
+  registerSupportLifeinvader(); // 13.12.2026: Lifeinvader-Moderation im Support-Laptop
   registerMemberWindow();
+  // Dienstnummer im Verwaltungs-Tab der Fraktions-Laptops (13.12.2026, laptop/service-number.ts)
+  registerLaptopServiceNumber();
   registerLaptopGifts();
   registerRedeem();
   // WRL-06
@@ -214,6 +231,7 @@ export function registerSystems(): void {
   registerLaptopLsmc();
   registerLaptopDriving();
   registerLaptopSpecial();
+  registerLaptopWarrants();
   registerLeitstelle();
   registerCivilduty();
   registerHelicam();
@@ -231,6 +249,7 @@ export function registerSystems(): void {
   registerJobs();
   registerFishing();
   registerItemSellers();
+  registerHunting();
   registerVoice();
   registerAnticheat();
   registerAnticheatSystem();
@@ -238,13 +257,16 @@ export function registerSystems(): void {
   registerBalance();
   registerCasino();
   registerBusiness();
+  registerWeazelNews(); // 13.12.2026: Weazel News als Firma (Handy-App, Werbeplätze)
   registerPaintball();
   registerLights();
   registerTraining();
   registerHalloween();
   registerQuickKeys();
   registerPayday();
+  registerLoans(); // 13.12.2026: Finanzierung/Kredite (Autohaus, Immobilien)
   registerDailyBonus();
+  registerAchievements(onShopFightEnd); // 13.12.2026: Erfolge (Profil-App, /erfolge; ohne Geld-/Itembelohnung)
   registerEventObjects();
   registerSeasonal();
   registerHolidays();
@@ -283,6 +305,8 @@ async function start(): Promise<void> {
   // Lader (Load/*.cs) – vor den Verbindungen, Spieler brauchen die Daten
   await loadRankRights(db);
   log.info(`Fraktions-Einzelrechte: ${await loadMemberRights(db)} vergeben`);
+  // V058: eindeutiger Index der Dienstnummern vorhanden? (fehlt nur bei Dubletten in der DB – dann Warnung)
+  await checkServiceNumberIndex().catch((e: unknown) => log.error('Prüfung des Dienstnummer-Index fehlgeschlagen', e));
   log.info(`Heat: ${await loadHeat(db)} Einträge geladen`);
   log.info(`Händler-Schließungen: ${await loadDealerClosures(db)} geladen`);
   log.info(`Radarstationen: ${await loadRadarStations(db)} geladen`);
@@ -296,6 +320,7 @@ async function start(): Promise<void> {
   await loadGarages(db);
   const stolenImpounds = await loadStolenImpounds(db); // 13.12.2026: gestohlen verwahrte Fahrzeuge (Gebühr entfällt)
   if (stolenImpounds > 0) log.info(`Verwahrstelle: ${stolenImpounds} gestohlene Fahrzeuge ohne Gebühr`);
+  log.info(`Kredite: ${await loadLoans(db)} offen`); // 13.12.2026: offene Kredite (Sperren, Payday-Raten)
   await loadDealers(db);
   await loadTuning(db);
   await loadSpeedCameras(db);
@@ -320,6 +345,7 @@ async function start(): Promise<void> {
   await loadPaintball(db);
   await loadEventObjects(db);
   await loadTraining(db);
+  log.info(`Boombox-Sender: ${await loadBoomboxStations(db)} geladen`);
   await loadWeed(db);
   await loadLaboratories(db);
   await loadNavigation();
@@ -327,6 +353,9 @@ async function start(): Promise<void> {
   log.info(`Server-Einstellungen: ${await loadSettings(db)} abweichend vom Standard`);
   await loadStudios(db);
   await loadAnimations(db);
+  // Staatslotterie: laufende Ziehung (13.12.2026); ein Fehler legt nur die Lotterie still, nicht den Server
+  await loadLottery(db).catch((e) => log.error('Staatslotterie nicht geladen – Verkauf und Ziehung ruhen', e));
+  log.info(`Lifeinvader: ${await loadLifeinvaderAds(db)} aktive Anzeigen geladen`);
 
   registerSystems();
 

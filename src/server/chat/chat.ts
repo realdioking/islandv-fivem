@@ -1,4 +1,5 @@
-import { characterOf, characters } from '../character/character';
+import { characterOf } from '../character/character';
+import { closeSupportChat, supportChatLine } from '../laptop/support-chat';
 import { arg } from '../../shared/validation';
 import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
@@ -20,25 +21,13 @@ export async function handleChat(ctx: Omit<CommandContext, 'words' | 'check'>): 
   const check = message.toLowerCase().split(' ');
 
   // SUPPORT CHAT – solange aktiv, sind alle anderen Befehle gesperrt (Bestand: if/else-Kette).
+  // 13.12.2026: Ablauf in laptop/support-chat.ts – Zeilen zu einem Ticket werden dort gespeichert und live in die
+  // Support-App gepusht; /close setzt beide Seiten auch dann zurück, wenn der Partner offline ist.
   if (c.supportChat) {
     if (check[0] === '/close') {
-      for (const other of [...characters.values()]) {
-        if (other.player.accountName === c.supportAccountName) {
-          other.supportChat = false;
-          c.supportChat = false;
-          c.supportAccountName = '';
-          other.supportAccountName = '';
-          notify(other.player, 'purple', 'Support Chat', 'Die Unterhaltung wurde geschlossen!', 10);
-          notify(p, 'purple', 'Support Chat', 'Die Unterhaltung wurde geschlossen!', 10);
-        }
-      }
+      for (const o of closeSupportChat(c)) notify(o.player, 'purple', 'Support Chat', 'Die Unterhaltung wurde geschlossen!', 10);
     } else if (!(check[0] ?? '').includes('/')) {
-      for (const other of characters.values()) {
-        if (other.player.accountName === c.supportAccountName) {
-          notify(other.player, 'purple', 'Support Chat', `${p.accountName ?? ''}: ${message}`, 60);
-          notify(p, 'purple', 'Support Chat', `${p.accountName ?? ''}: ${message}`, 60);
-        }
-      }
+      await supportChatLine(c, message);
     }
     return;
   }
@@ -48,6 +37,9 @@ export async function handleChat(ctx: Omit<CommandContext, 'words' | 'check'>): 
 }
 
 export function registerChat(): void {
+  // 13.12.2026: Chat-Befehle eines Spielers laufen nacheinander – chat_send nutzt die Spieler-Warteschlange von
+  // onClient (core/events, Standard serial). Ein Befehl mit await wird so nicht von einem zweiten überholt
+  // (z. B. doppelt abgeschickte Geld- oder Item-Befehle); hängt ein Befehl, gibt das Zeitlimit die Schlange frei.
   onClient('chat_send', [arg.str(MAX_MESSAGE)], async (p, message) => {
     const c = characterOf(p);
     if (!c) return;

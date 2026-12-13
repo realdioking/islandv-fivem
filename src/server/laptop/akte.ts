@@ -163,8 +163,15 @@ const LICENSES = [
   { column: 'weapon', ban: 'licenseSperreWeapon', name: 'Waffenschein' },
   { column: 'transport', ban: 'licenseSperreTransport', name: 'Personenbeförderung' },
 ] as const;
-type LicenseColumn = (typeof LICENSES)[number]['column'];
-type BanColumn = (typeof LICENSES)[number]['ban'];
+/**
+ * 13.12.2026 Jagdschein (V052, economy/hunting.ts): ID 9 – nach dem Erste-Hilfe-Kurs (8), damit alle bisherigen IDs
+ * gleich bleiben. Entziehen/Sperren/Aufheben wie die Lizenzen 0–7; ausgestellt wird er von der DMV (laptop/driving.ts).
+ */
+export const HUNTING_LICENSE_ID = 9;
+const HUNTING_LICENSE = { column: 'hunting', ban: 'licenseSperreHunting', name: 'Jagd' } as const;
+type LicenseDef = (typeof LICENSES)[number] | typeof HUNTING_LICENSE;
+type LicenseColumn = LicenseDef['column'];
+type BanColumn = LicenseDef['ban'];
 
 const LICENSE_TITLES = ['PKW Führerschein', 'LKW Führerschein', 'Motorrad Führerschein', 'Boots Führerschein', 'Flugschein A', 'Flugschein B', 'Waffenschein', 'Personenbeförderung'];
 
@@ -348,6 +355,7 @@ export async function buildDetail(characterId: number, now = new Date()): Promis
     }));
     for (const x of license) if (ISSUABLE_LICENSES[x.id]) x.issuable = true;
     license.push({ id: 8, name: 'Erste-Hilfe-Kurs', hasLicense: target.firstAid, licenseSperre: null });
+    license.push({ id: HUNTING_LICENSE_ID, name: 'Jagdschein', hasLicense: target.hunting, licenseSperre: activeBan(target.licenseSperreHunting, now) });
     return {
       id: target.characterId,
       crimeTime: time,
@@ -364,7 +372,7 @@ export async function buildDetail(characterId: number, now = new Date()): Promis
   }
 
   const [row] = await db().query(
-    'SELECT c.`firstname`, c.`lastname`, c.`car`, c.`truck`, c.`bike`, c.`boat`, c.`planeA`, c.`planeB`, c.`weapon`, c.`transport`, c.`firstAid`, c.`licenseSperreCar`, c.`licenseSperreTruck`, c.`licenseSperreBike`, c.`licenseSperreBoat`, c.`licenseSperrePlaneA`, c.`licenseSperrePlaneB`, c.`licenseSperreWeapon`, c.`licenseSperreTransport`, info.`house`, info.`belong`, info.`note`, info.`fingerprint`, info.`fingerprint_expires_at` FROM `characters` c LEFT JOIN `character_lspd_information` info ON info.`character_id` = c.`id` WHERE c.`id` = ? LIMIT 1',
+    'SELECT c.`firstname`, c.`lastname`, c.`car`, c.`truck`, c.`bike`, c.`boat`, c.`planeA`, c.`planeB`, c.`weapon`, c.`transport`, c.`firstAid`, c.`hunting`, c.`licenseSperreCar`, c.`licenseSperreTruck`, c.`licenseSperreBike`, c.`licenseSperreBoat`, c.`licenseSperrePlaneA`, c.`licenseSperrePlaneB`, c.`licenseSperreWeapon`, c.`licenseSperreTransport`, c.`licenseSperreHunting`, info.`house`, info.`belong`, info.`note`, info.`fingerprint`, info.`fingerprint_expires_at` FROM `characters` c LEFT JOIN `character_lspd_information` info ON info.`character_id` = c.`id` WHERE c.`id` = ? LIMIT 1',
     [characterId],
   );
   if (!row) return null;
@@ -376,6 +384,7 @@ export async function buildDetail(characterId: number, now = new Date()): Promis
   }));
   for (const x of license) if (ISSUABLE_LICENSES[x.id]) x.issuable = true;
   license.push({ id: 8, name: 'Erste-Hilfe-Kurs', hasLicense: truthy(row.firstAid), licenseSperre: null });
+  license.push({ id: HUNTING_LICENSE_ID, name: 'Jagdschein', hasLicense: truthy(row.hunting), licenseSperre: activeBan(parseDbDate(row.licenseSperreHunting), now) });
   const { crimes, time, pay } = buildCrimes(await crimeRows(), false);
   let fingerprint: string | null = null;
   if (row.fingerprint != null && String(row.fingerprint) !== '') {
@@ -577,7 +586,6 @@ export const LICENSE_RANK_LIFT = 10;
 /** Dauer einer neu verhängten Sperre – wie die bisher beim Entziehen automatisch gesetzte Sperre */
 export const LICENSE_BAN_HOURS = 4;
 
-type LicenseDef = (typeof LICENSES)[number];
 type LicenseAction = 'remove' | 'ban' | 'extend' | 'lift';
 
 /** Lizenzstand einer Person (online aus dem Speicher, sonst aus der DB); null = Person unbekannt */
@@ -619,7 +627,7 @@ function notifyAuthorities(text: string): void {
   }
 }
 
-const licenseById = (id: number): LicenseDef | undefined => (Number.isInteger(id) ? LICENSES[id] : undefined);
+const licenseById = (id: number): LicenseDef | undefined => (id === HUNTING_LICENSE_ID ? HUNTING_LICENSE : Number.isInteger(id) ? LICENSES[id] : undefined);
 
 /**
  * LaptopAkteEvent.RemoveLicense – Lizenz entziehen. Betreiberwunsch 12.12.2026: das Entziehen setzt KEINE Sperre

@@ -2,8 +2,9 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 
 /**
- * Marktplatz / Kleinanzeigen im Tablet (12.12.2026): Anzeige aufgeben mit Gebühr über die Zahlungsauswahl, Liste mit
- * Filter/Suche, eigene Anzeigen, Ablauf, Limit, Spam-Schutz, Moderation. Datenbank im Speicher nachgebildet.
+ * Marktplatz / Kleinanzeigen im Tablet (12.12.2026): Anzeige aufgeben mit Gebühr, Liste mit Filter/Suche, eigene
+ * Anzeigen, Ablauf, Limit, Spam-Schutz, Moderation. Datenbank im Speicher nachgebildet.
+ * 13.12.2026: Gebühr immer vom Bankkonto (keine Zahlungsauswahl), Inserent nur als Initialen, Suche ohne Namen.
  */
 const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
 const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
@@ -28,9 +29,12 @@ Object.assign(g, {
 /* ---------- market_ads im Speicher ---------- */
 let ads: (Row & { expired?: boolean })[] = [];
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+let failInsert = false;
+const queried: string[] = [];
 const active = (a: Row & { expired?: boolean }) => a.status === 'active' && !a.expired;
 const fakeDb: Queryable = {
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
+    queried.push(sql);
     if (!sql.includes('`market_ads`')) return [];
     if (sql.includes('COUNT(*)')) return [{ n: ads.filter((a) => a.character_id === params[0] && active(a)).length }] as unknown as T[];
     if (sql.includes('`id` = ? AND `status` = \'active\' LIMIT 1')) return ads.filter((a) => a.id === params[0] && a.status === 'active') as T[];
@@ -46,6 +50,7 @@ const fakeDb: Queryable = {
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
+    if (sql.startsWith('INSERT INTO `market_ads`') && failInsert) throw new Error('DB weg');
     if (sql.startsWith('INSERT INTO `market_ads`')) {
       const [character_id, account_id, author_name, category, title, text, price, phone_number, fee] = params;
       const id = ads.length + 1;
@@ -88,13 +93,7 @@ const lastData = (src: number) => {
 };
 const create = (src: number, category = 'vehicles', title = 'Sultan RS', text = 'Top Zustand, voll getunt', price: unknown = 25000) =>
   call('laptop_market_create', src, category, title, text, price);
-/** Zahlungsauswahl der letzten Anfrage per Karte bestätigen */
-const payCard = async (src: number) => {
-  const w = to(src, 'window_show').filter((e) => e.args[0] === 'PaymentSelection').at(-1)!;
-  const { transactionId, price } = JSON.parse(String(w.args[1])) as { transactionId: number; price: number };
-  await call('paymentSelection_trigger', src, 'card', transactionId);
-  return price;
-};
+const paymentWindows = (src: number) => to(src, 'window_show').filter((e) => e.args[0] === 'PaymentSelection');
 const seed = (characterId: number, n: number, extra: Partial<Row> = {}) => {
   for (let k = 0; k < n; k++) ads.push({ id: ads.length + 1, character_id: characterId, account_id: characterId / 10, author_name: 'X', category: 'items', title: `Alt ${k}`, text: 'Alte Anzeige Text', price: 1, phone_number: 1, status: 'active', created_at: '2026-12-01 10:00:00', expires_at: '2026-12-08 10:00:00', ...extra });
 };
@@ -144,20 +143,51 @@ beforeEach(() => {
 });
 
 describe('Anzeige aufgeben', () => {
-  it('Gebühr 50 $ über die Zahlungsauswahl, danach online mit Telefonnummer des Charakters', async () => {
+  it('Gebühr 50 $ direkt vom Bankkonto (keine Zahlungsauswahl), sofort online mit Telefonnummer des Charakters', async () => {
+    seller.moneyHand = 1000;
     await create(1);
-    expect(ads).toHaveLength(0); // erst nach der Zahlung
-    const price = await payCard(1);
-    expect(price).toBe(50);
+    expect(paymentWindows(1)).toHaveLength(0);
     expect(seller.moneyBank).toBe(950);
+    expect(seller.moneyHand).toBe(1000); // Bargeld bleibt unberührt
     expect(ads[0]).toMatchObject({ character_id: 100, account_id: 10, author_name: 'Sina Test', category: 'vehicles', title: 'Sultan RS', price: 25000, phone_number: 5550001, fee: 50, status: 'active' });
     expect(executed.find((e) => e.sql.startsWith('INSERT INTO `market_ads`'))!.params.at(-1)).toBe(7); // Laufzeit 7 Tage
-    expect(texts(1).some((t) => t.includes('ist online (#1)'))).toBe(true);
+    expect(texts(1).some((t) => t.includes('ist online (#1)') && t.includes('Gebühr: 50 $ vom Bankkonto'))).toBe(true);
+    expect(seller.atmHistory.at(-1)).toMatchObject({ title: 'Marktplatz: Anzeigengebühr „Sultan RS“', amount: -50 });
+    expect(lastData(1)!.own.map((a) => a.title)).toEqual(['Sultan RS']); // App aktualisiert
+  });
+
+  it('zu wenig Bankguthaben: klare Meldung, nichts gebucht – Bargeld zählt nicht', async () => {
+    seller.moneyBank = 49;
+    seller.moneyHand = 10_000;
+    await create(1);
+    expect(texts(1)).toContain('Die Gebühr von 50 $ wird vom Bankkonto abgebucht – dein Kontoguthaben reicht nicht aus. Es wurde nichts gebucht.');
+    expect(ads).toHaveLength(0);
+    expect(seller.moneyBank).toBe(49);
+    expect(seller.moneyHand).toBe(10_000);
+    expect(paymentWindows(1)).toHaveLength(0);
+    // kein Abstand reserviert
+    seller.moneyBank = 1000;
+    await create(1);
+    expect(ads).toHaveLength(1);
+  });
+
+  it('Speicherfehler nach der Abbuchung: sofortige Erstattung, kein Abstand', async () => {
+    failInsert = true;
+    try {
+      await create(1);
+    } finally {
+      failInsert = false;
+    }
+    expect(ads).toHaveLength(0);
+    expect(seller.moneyBank).toBe(1000);
+    expect(texts(1)).toEqual(expect.arrayContaining(['Die Anzeige konnte nicht gespeichert werden – die Gebühr von 50 $ wurde erstattet.', 'Der Marktplatz ist gerade nicht erreichbar.']));
+    expect(seller.atmHistory.slice(-2).map((h) => h.amount)).toEqual([-50, 50]);
+    await create(1);
+    expect(ads).toHaveLength(1);
   });
 
   it('Preis wird kaufmännisch auf ganze Dollar gerundet, Texte bereinigt', async () => {
     await create(1, 'services', '  Taxi\u0000 Fahrt  ', 'Fahre dich   überall hin', 99.5);
-    await payCard(1);
     expect(ads[0]).toMatchObject({ title: 'Taxi Fahrt', text: 'Fahre dich überall hin', price: 100 });
   });
 
@@ -184,29 +214,21 @@ describe('Anzeige aufgeben', () => {
     seed(100, 5);
     await create(1);
     expect(texts(1)).toContain('Du hast bereits 5 aktive Anzeigen – lösche zuerst eine.');
+    expect(seller.moneyBank).toBe(1000); // abgelehnt → nichts gebucht
     ads[0]!.expired = true;
     await create(1);
-    expect(to(1, 'window_show').some((e) => e.args[0] === 'PaymentSelection')).toBe(true);
+    expect(ads.filter((a) => a.title === 'Sultan RS')).toHaveLength(1);
+    expect(seller.moneyBank).toBe(950);
   });
 
-  it('Limit wird nach der Zahlung erneut geprüft – sonst Erstattung', async () => {
-    seed(100, 4);
+  it('Spam-Schutz: Abstand zwischen zwei Anzeigen; ohne Guthaben keine Anzeige', async () => {
     await create(1);
-    seed(100, 1); // inzwischen 5 (z. B. zweites Fenster)
-    await payCard(1);
-    expect(ads.filter((a) => a.title === 'Sultan RS')).toHaveLength(0);
-    expect(seller.moneyBank).toBe(1000);
-    expect(texts(1)).toContain('Der Kauf konnte nicht abgeschlossen werden – du hast dein Geld zurückbekommen.');
-  });
-
-  it('Spam-Schutz: Abstand zwischen zwei Anzeigen; ohne Geld keine Anzeige', async () => {
-    await create(1);
-    await payCard(1);
     await create(1, 'items', 'Zweite Anzeige', 'Noch ein Angebot hier');
     expect(texts(1).some((t) => t.startsWith('Bitte warte noch'))).toBe(true);
+    expect(seller.moneyBank).toBe(950); // nur einmal gebucht
     buyer.moneyBank = 10;
     await create(2);
-    expect(texts(2)).toContain('Die Gebühr beträgt 50 $ – du hast nicht genug Geld.');
+    expect(texts(2)).toContain('Die Gebühr von 50 $ wird vom Bankkonto abgebucht – dein Kontoguthaben reicht nicht aus. Es wurde nichts gebucht.');
   });
   it('parallele Anfragen umgehen Limit und Abstand nicht (In-Flight-Sperre)', async () => {
     const fee = M.MARKET_FEE as unknown as { get: () => number };
@@ -222,38 +244,30 @@ describe('Anzeige aufgeben', () => {
     }
   });
 
-  it('zwei bezahlte Fenster: nur eine Anzeige, die zweite Zahlung wird erstattet', async () => {
-    await create(1, 'items', 'Fenster Eins');
-    const first = to(1, 'window_show').filter((e) => e.args[0] === 'PaymentSelection').at(-1)!;
-    await create(1, 'items', 'Fenster Zwei'); // ersetzt die offene Zahlung (requestPayment: eine je Account)
-    await payCard(1);
-    expect(ads.map((x) => x.title)).toEqual(['Fenster Zwei']);
-    // erneuter Versuch über die alte Transaktion ist ungültig; Abstand greift für weitere Anzeigen
-    const { transactionId } = JSON.parse(String(first.args[1])) as { transactionId: number };
-    await call('paymentSelection_trigger', 1, 'card', transactionId);
-    expect(ads).toHaveLength(1);
+  it('parallele Anfragen mit Gebühr: nur eine Anzeige, nur einmal abgebucht', async () => {
+    await Promise.all([create(1, 'items', 'Eins parallel'), create(1, 'items', 'Zwei parallel'), create(1, 'items', 'Drei parallel')]);
+    expect(ads.filter((x) => String(x.title).endsWith('parallel'))).toHaveLength(1);
     expect(seller.moneyBank).toBe(950);
   });
 
-  it('abgelehnte Anzeige nach Zahlung reserviert keinen Abstand', async () => {
-    seed(100, 4);
+  it('abgelehnte Anzeige (Limit) reserviert keinen Abstand und bucht nichts', async () => {
+    seed(100, 5);
     await create(1);
-    seed(100, 1);
-    await payCard(1); // abgelehnt + erstattet
+    expect(seller.moneyBank).toBe(1000);
     ads.splice(0, 2); // zwei alte gelöscht → wieder Platz
     await create(1, 'items', 'Neuer Versuch');
     expect(texts(1).some((t) => t.startsWith('Bitte warte noch'))).toBe(false);
+    expect(ads.some((a) => a.title === 'Neuer Versuch')).toBe(true);
   });
 
   it('Abstands-Zeitstempel fällt beim Verlassen weg', async () => {
     await create(1);
-    await payCard(1);
     const { hooks } = await import('../src/server/core/hooks');
     await hooks.playerLeaving.run(seller.player);
     emitted.length = 0;
     await create(1, 'items', 'Nach Reconnect');
     expect(texts(1).some((t) => t.startsWith('Bitte warte noch'))).toBe(false);
-    expect(to(1, 'window_show').some((e) => e.args[0] === 'PaymentSelection')).toBe(true);
+    expect(ads.some((a) => a.title === 'Nach Reconnect')).toBe(true);
   });
 });
 
@@ -278,6 +292,12 @@ describe('Liste, eigene Anzeigen, Löschen', () => {
     expect(lastData(2)!.ads.map((a) => a.title)).toEqual(['Elegy']);
     await call('laptop_market_list', 2, '', 'strand');
     expect(lastData(2)!.ads.map((a) => a.title)).toEqual(['Haus']);
+    // 13.12.2026: Suche nur in Titel und Text (nicht im Namen)
+    await call('laptop_market_list', 2, '', 'Sina');
+    expect(lastData(2)!.ads).toEqual([]);
+    const search = queried.filter((q) => q.includes('LIKE')).at(-1)!;
+    expect(search).toContain('(`title` LIKE ? OR `text` LIKE ?)');
+    expect(search).not.toContain('`author_name` LIKE');
     await call('laptop_market_list', 4, '', '');
     expect(lastData(4)).toBeUndefined(); // ohne Tablet
   });
@@ -301,5 +321,25 @@ describe('Liste, eigene Anzeigen, Löschen', () => {
     expect(texts(1)).toContain('Deine Anzeige „Elegy“ wurde vom Team entfernt. Grund: Verstoß gegen Regeln');
     expect(executed.some((e) => e.sql.includes('log_admin'))).toBe(true);
     expect(lastData(3)!.info.canModerate).toBe(true); // Moderation auch ohne Tablet
+  });
+});
+
+describe('Inserent nur als Initialen (13.12.2026)', () => {
+  it('authorInitials: Vorname-Initial + Nachname-Initial', () => {
+    expect(M.authorInitials('Max Mustermann')).toBe('M. M.');
+    expect(M.authorInitials('  anna   maria von berg ')).toBe('A. B.');
+    expect(M.authorInitials('Ölaf Übel')).toBe('Ö. Ü.');
+    expect(M.authorInitials('Cher')).toBe('C.');
+    expect(M.authorInitials('')).toBe('Unbekannt');
+  });
+
+  it('Liste und eigene Anzeigen enthalten den vollen Namen nicht', async () => {
+    await create(1);
+    await call('laptop_market_list', 2, '', '');
+    const d = lastData(2)!;
+    expect(d.ads[0]).toMatchObject({ title: 'Sultan RS', author: 'S. T.', phone: 5550001, own: false });
+    const raw = String(to(2, 'laptop_market_setData').at(-1)!.args[1]);
+    expect(raw).not.toContain('Sina Test');
+    expect(String(to(1, 'laptop_market_setData').at(-1)!.args[1])).not.toContain('Sina Test');
   });
 });

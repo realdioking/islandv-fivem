@@ -171,8 +171,13 @@ export async function loadClothes(q: Queryable, spawn = true): Promise<void> {
     }
     shops.set(id, shop);
   }
-  changes = (await q.query('SELECT * FROM `cloth_change`')).map((r) => ({ id: n(r.id), x: n(r.x), y: n(r.y), z: n(r.z), name: String(r.Name ?? r.name ?? ''), distance: n(r.distance), fracId: n(r.fracID) }));
+  await reloadClothChanges(q);
   log.info(`Kleidungsläden (${shops.size}), Kleidungsstücke (${goods.length}), Kategorieware (${categoryGoods}), Umkleiden (${changes.length}) geladen`);
+}
+
+/** Umkleiden (cloth_change) laden – beim Start und nach /createcc, /buildmove, /buildremove (13.12.2026, ohne Neustart) */
+export async function reloadClothChanges(q: Queryable): Promise<void> {
+  changes = (await q.query('SELECT * FROM `cloth_change`')).map((r) => ({ id: n(r.id), x: n(r.x), y: n(r.y), z: n(r.z), name: String(r.Name ?? r.name ?? ''), distance: n(r.distance), fracId: n(r.fracID) }));
 }
 
 const listFor = (s: ClothShop, c: Character) => (c.gender ? s.male : s.female);

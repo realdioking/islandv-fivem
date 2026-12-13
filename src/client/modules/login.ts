@@ -1,5 +1,6 @@
 import { md5 } from '../../shared/md5';
 import { callRemote, onEvent } from '../core/events';
+import { removeIpl } from '../core/ipls';
 import { callComponent, windows } from '../core/nui';
 
 /** Port von IslandV-Client/module/window/login/index.js. */
@@ -9,7 +10,7 @@ import { callComponent, windows } from '../core/nui';
  * diese Kartenabschnitte; unter FiveM gibt es sie nicht (kein stream-Ordner, keine Map-Ressource) – übrig blieb ein
  * Loch im Gelände (cs1_05 = Hügel am Weston-Anwesen). Die vier Einträge bleiben deshalb geladen.
  */
-const REMOVED_IPLS = [
+const REMOVED_IPLS: readonly string[] = [
   'rc12b_destroyed', // altes Pillbox-Krankenhaus
   'rc12b_default',
   'rc12b_hospitalinterior_lod',
@@ -40,6 +41,6 @@ export function initLogin(): void {
   // Aus Login.vue: Passwort (Klartext) + Benutzername (neu unter FiveM).
   onEvent('login_sendInformation', (pwd: unknown, username: unknown) => {
     callRemote('login_sendInformation', md5(String(pwd ?? '')), String(username ?? ''));
-    for (const ipl of REMOVED_IPLS) RemoveIpl(ipl);
+    for (const ipl of REMOVED_IPLS) removeIpl(ipl, 'login');
   });
 }

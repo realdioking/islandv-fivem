@@ -30,6 +30,12 @@
             </div>
             <div class="akte_comp_content_max_detail">
 
+                <!-- Haftbefehle (13.12.2026, server/laptop/warrants.ts): Hinweis nur, Daten im Reiter „Haftbefehle“ -->
+                <div v-if="activeWarrants.length" class="akte_warrant_banner">
+                    <i class="fas fa-gavel"></i> Haftbefehl aktiv:
+                    <span v-for="w in activeWarrants" :key="w.id">#{{ w.id }} (gültig bis {{ w.expiresAt }}<span v-if="w.bounty > 0">, Kopfgeld {{ warrantMoney(w.bounty) }}</span>) </span>
+                </div>
+
                 <div class="d-flex flex-row akte_details_sub_first">
                     <div class="akte_detail_left flex-fill">Vorname</div>
                     <div class="akte_detail_right">{{ detailPlayer.firstname }}</div>
@@ -184,6 +190,7 @@ export default {
     data() {
         return {
             showArchive: false,
+            activeWarrants: [],
             searchString: "",
             searchPlayer: [],
             resultSearchPlayer: [],
@@ -213,7 +220,8 @@ export default {
                     { id: 5, name: "Flugschein B", hasLicense: false, licenseSperre: null },
                     { id: 6, name: "Waffenschein", hasLicense: true, licenseSperre: "15.03.2026 12:00" },
                     { id: 7, name: "Personenbeförderung", hasLicense: false, licenseSperre: null },
-                    { id: 8, name: "Erste-Hilfe-Kurs", hasLicense: true, licenseSperre: null }
+                    { id: 8, name: "Erste-Hilfe-Kurs", hasLicense: true, licenseSperre: null },
+                    { id: 9, name: "Jagdschein", hasLicense: false, licenseSperre: null }
                 ],
                 crime: [
                     { id: 1, reason_id: 1, paragraph_id: 1, reason: "STVO", givenBy: "Beamter Schmidt", date: "01.01.2025", name: "Geschwindigkeitsüberschreitung", price: 200, he: 5 },
@@ -292,9 +300,10 @@ export default {
                 }
             }
         },
-        // Lizenz-IDs 0–7 (Führerscheine, Waffenschein, Beförderung) sind entzieh-/sperrbar; 8 = Erste-Hilfe-Kurs nicht
+        // Lizenz-IDs 0–7 (Führerscheine, Waffenschein, Beförderung) und 9 (Jagdschein, 13.12.2026) sind entzieh-/sperrbar;
+        // 8 = Erste-Hilfe-Kurs nicht
         isManageableLicense(license) {
-            return Number.isInteger(license.id) && license.id >= 0 && license.id <= 7;
+            return Number.isInteger(license.id) && ((license.id >= 0 && license.id <= 7) || license.id === 9);
         },
         // Nur Browser-Vorschau (kein Server): Lizenzzeile lokal ändern
         previewLicense(license, changes) {
@@ -367,6 +376,17 @@ export default {
             const parsed = (typeof data === "string") ? JSON.parse(data) : data;
             this.detailPlayer = JSON.parse(JSON.stringify(parsed));
             this.setCrimeData();
+            // Haftbefehl-Hinweis nachladen (Server antwortet nur SAPD/FIB/DOJ im Dienst)
+            this.activeWarrants = [];
+            if (!this.isBrowserMode() && this.detailPlayer.id) mp.trigger("laptop_warrants_status", this.detailPlayer.id);
+        },
+        setWarrantStatus(json) {
+            const d = typeof json === "string" ? JSON.parse(json) : json;
+            if (!d || d.characterId !== this.detailPlayer.id) return;
+            this.activeWarrants = d.warrants || [];
+        },
+        warrantMoney(n) {
+            return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " $";
         },
         setCategory(data) {
             const parsed = (typeof data === "string") ? JSON.parse(data) : data;
@@ -423,5 +443,17 @@ export default {
 }
 body.theme-new .akte_license_banned {
     color: var(--iv-danger-light);
+}
+/* Haftbefehl-Hinweis (13.12.2026) */
+.akte_warrant_banner {
+    margin: 0.6vh 0;
+    padding: 0.8vh 1.2vh;
+    border-radius: 0.5vh;
+    background: rgba(178, 58, 58, 0.35);
+    border-left: 0.4vh solid #b23a3a;
+    font-weight: 600;
+}
+body.theme-new .akte_warrant_banner {
+    border-left-color: var(--iv-danger-light);
 }
 </style>

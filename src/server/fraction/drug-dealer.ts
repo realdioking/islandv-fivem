@@ -139,7 +139,7 @@ export async function loadDrugDealers(q: Queryable, now = new Date(), random: ()
 }
 
 function spawnPeds(): void {
-  for (const d of dealers.values()) if (d.ped) createWorldPed(GetHashKey(d.ped), d.pos, d.heading);
+  for (const d of dealers.values()) if (d.ped) createWorldPed(GetHashKey(d.ped), d.pos, d.heading, 'Dealer');
 }
 
 /** DealerHandler.setLastAttack */
@@ -378,17 +378,21 @@ export async function processWeaponSale(c: Character, itemId: number): Promise<v
 export function registerDrugDealers(): void {
   spawnPeds();
   onPressE('drugDealer', pressEDealer);
+  // Verkäufe nicht in die Spieler-Warteschlange (13.12.2026): runSale wartet bewusst 2 s je Stück (oft Minuten) und
+  // würde alle übrigen Events des Spielers so lange blockieren. Doppelte Verkäufe verhindert c.itemUse, das vor dem
+  // ersten await synchron gesetzt wird; Abbruch über press_eWeste (ebenfalls nicht eingereiht).
+  const longRunning = { serial: false } as const;
   for (const [event, itemId, hint] of SALES) {
     onClient(event, [], async (p) => {
       const c = characterOf(p);
       if (c) await processItemSale(c, itemId, hint);
-    });
+    }, longRunning);
   }
   for (const [event, itemId] of WEAPON_SALES) {
     onClient(event, [], async (p) => {
       const c = characterOf(p);
       if (c) await processWeaponSale(c, itemId);
-    });
+    }, longRunning);
   }
   // NativeUIGeneralEvent.dealer_sell_item("dealerID|itemID|price") – Preis nur noch vom Server (SEC-68)
   onClient('dealer_sell_item', [arg.str(64)] as const, async (p, data) => {
@@ -411,7 +415,7 @@ export function registerDrugDealers(): void {
       ownFractionShare: false,
       doneText: (_n, money) => `Du hast $${money.toFixed(2)} bekommen!`,
     });
-  });
+  }, longRunning);
   onClient('nativeUI_bribeInformant', [], (p) => {
     const c = characterOf(p);
     if (!c) return;

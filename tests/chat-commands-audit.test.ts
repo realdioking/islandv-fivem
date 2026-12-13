@@ -525,7 +525,7 @@ describe('/revive, /reviveall, /uncuff, /remped', () => {
 });
 
 describe('/dienstnummer, /chief, /codename', () => {
-  it('/dienstnummer: Rang 9+, eigene Fraktion, 1–9999 ohne führende Null, eindeutig, none = NULL', async () => {
+  it("/dienstnummer: Rang 9+, eigene Fraktion, 1–9999 ohne führende Null, serverweit eindeutig, none = '', Protokoll", async () => {
     await say(C.Cop!, '/dienstnummer VorCop NachCop 12');
     expect(lastNote(C.Cop!)).toBe('Du hast keine Berechtigung diesen Befehl zu benutzen.');
     const boss = C.Lspd!;
@@ -539,12 +539,21 @@ describe('/dienstnummer, /chief, /codename', () => {
     expect(dataSql()).toHaveLength(0);
     await say(boss, '/dienstnummer VorCop NachCop 42');
     expect(C.Cop!.dienstnummer).toBe('42');
-    expect(executed[0]).toEqual({ sql: 'UPDATE `characters` SET `dienstnummer` = ? WHERE `id` = ?', params: ['42', C.Cop!.characterId] });
+    expect(executed[0]).toEqual({ sql: 'UPDATE `characters` SET `dienstnummer` = ? WHERE `id` = ? AND `fractionID` = ?', params: ['42', C.Cop!.characterId, 2] });
+    expect(executed[1]!.sql).toContain('INSERT INTO `log_service_number`');
+    expect(executed[1]!.params).toEqual([2, C.Cop!.characterId, 'VorCop NachCop', '', '42', boss.characterId, 'VorLspd NachLspd', 'command']);
     await say(boss, '/dienstnummer VorLspd NachLspd 42');
     expect(lastNote(boss)).toBe('Die Dienstnummer 42 ist bereits an VorCop NachCop vergeben.');
+    // 13.12.2026: serverweit eindeutig – auch eine Nummer aus einer anderen Fraktion ist belegt
+    C.Fib!.dienstnummer = '77';
+    await say(boss, '/dienstnummer VorCop NachCop 77');
+    expect(lastNote(boss)).toBe('Die Dienstnummer 77 ist bereits an VorFib NachFib vergeben.');
+    C.Fib!.dienstnummer = '';
     await say(boss, '/dienstnummer VorCop NachCop none');
     expect(C.Cop!.dienstnummer).toBe('');
-    expect(executed.at(-1)!.sql).toBe('UPDATE `characters` SET `dienstnummer` = NULL WHERE `id` = ?');
+    // Spalte NOT NULL: '' statt NULL (NULL scheiterte unter STRICT_TRANS_TABLES)
+    expect(executed.at(-2)).toEqual({ sql: 'UPDATE `characters` SET `dienstnummer` = ? WHERE `id` = ? AND `fractionID` = ?', params: ['', C.Cop!.characterId, 2] });
+    expect(executed.at(-1)!.params.slice(3, 5)).toEqual(['42', '']);
   });
 
   it('/chief: Rang 12, ungültiges Ziel setzt den amtierenden Chief nicht mehr ab', async () => {

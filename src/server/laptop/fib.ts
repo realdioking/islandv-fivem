@@ -406,7 +406,7 @@ export function registerLaptopFib(): void {
   // Rundmeldungen (zentral)
   onClient('laptop_fib_sendMessage', [arg.optional(arg.str(64), '')] as const, (p, t) => rund.sendMessage(p, t, 'fib'));
   onClient('laptop_fib_sendNotification', [arg.optional(arg.str(1000), '')] as const, (p, t) => rund.sendNotification(p, t, 'fib'));
-  onClient('laptop_fib_announceZone', [arg.str(rund.ZONE_NAME_MAX), arg.int(0, 100_000)] as const, (p, z, r) => rund.announceZone(p, z, r, 'fib'));
+  onClient('laptop_fib_announceZone', rund.ZONE_ANNOUNCE_ARGS, (p, z, r, mx, my) => rund.announceZone(p, z, r, 'fib', mx, my));
   onClient('laptop_fib_cancelZone', [arg.optional(arg.int(), 0)] as const, (p, z) => rund.cancelZone(p, z, 'fib'));
   onClient('laptop_fib_getZones', [], (p) => rund.getZones(p, 'fib'));
 

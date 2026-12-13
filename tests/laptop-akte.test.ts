@@ -222,10 +222,12 @@ describe('Detailansicht', () => {
     expect(d).toMatchObject({ id: 400, crimeTime: 10, crimePay: 1263.5, firstname: 'Carl', house: 'Haus 5', fingerprint: 'ABCDEFGH' });
     expect(d.crime[0]).toEqual({ id: 0, paragraph_id: 100, reason_id: 1, name: '§1 Zu schnell', reason: 'StVO §1', price: 263.5, he: 0, date: '01.12.2026 13:05:09', givenBy: 'Officer X' });
     expect(d.crime[1].id).toBe(2); // online: Index zählt jede Akte (Bestand)
-    expect(d.license).toHaveLength(9);
+    expect(d.license).toHaveLength(10);
     expect(d.license[0]).toMatchObject({ id: 0, name: 'PKW Führerschein', hasLicense: false });
     expect(d.license[0].licenseSperre).toMatch(/^\d\d\.\d\d\.\d{4} \d\d:\d\d$/);
     expect(d.license[8]).toEqual({ id: 8, name: 'Erste-Hilfe-Kurs', hasLicense: false, licenseSperre: null });
+    // 13.12.2026 Jagdschein (V052): ID 9 hinter dem Erste-Hilfe-Kurs
+    expect(d.license[9]).toEqual({ id: 9, name: 'Jagdschein', hasLicense: false, licenseSperre: null });
     civ.pdInformation.fingerprint = null;
   });
   it('Aktenarchiv (12.12.2026): letzter Monat, mit Katalogtext, Grund und Ausführendem', async () => {
@@ -523,6 +525,22 @@ describe('Lizenzen', () => {
     expect(await A.banLicense(fib.player, 901, 6, 'fib', now)).toBeNull();
     expect(executed[0]).toEqual({ sql: 'UPDATE `characters` SET `licenseSperreWeapon` = ? WHERE `id` = ?', params: ['2026-12-12 14:00:00', 901] });
     expect(executed[1]!.params).toEqual(['ban', 'weapon', 901, fib.characterId, 3, '2026-12-12 14:00:00']);
+  });
+  it('Jagdschein (ID 9, V052): entziehen, sperren und in der Akte anzeigen wie die übrigen Lizenzen', async () => {
+    civ.hunting = true;
+    civ.licenseSperreHunting = null;
+    await A.removeLicense(lspd.player, 400, 9, 'lspd');
+    expect(civ.hunting).toBe(false);
+    expect(executed[0]).toEqual({ sql: 'UPDATE `characters` SET `hunting` = 0 WHERE `id` = ?', params: [400] });
+    expect(executed[1]!.params.slice(0, 2)).toEqual(['remove', 'hunting']);
+    expect(texts(1)).toContain('Du hast Carl Test den Jagd-Schein entzogen!');
+    expect(detail(1, 'lspd').license[9]).toMatchObject({ id: 9, name: 'Jagdschein', hasLicense: false, licenseSperre: null });
+    executed.length = 0;
+    const now = new Date(2026, 11, 12, 10, 0, 0);
+    expect(await A.banLicense(lspd.player, 400, 9, 'lspd', now)).toBeNull();
+    expect(civ.licenseSperreHunting).toEqual(new Date(2026, 11, 12, 14, 0, 0));
+    expect(executed[0]).toEqual({ sql: 'UPDATE `characters` SET `licenseSperreHunting` = ? WHERE `id` = ?', params: ['2026-12-12 14:00:00', 400] });
+    civ.licenseSperreHunting = null;
   });
 
   it('liftLicenseBan: nur Rang 10+, nur aktive Sperre, nicht die eigene', async () => {

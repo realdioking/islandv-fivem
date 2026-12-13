@@ -3,6 +3,7 @@ import { characterOf, characters, type Character } from '../character/character'
 import { businessBankTransaction } from '../business/bank';
 import { command } from '../chat/registry';
 import { db } from '../core/db';
+import { trackEntity } from '../core/entity-registry';
 import { onClient } from '../core/events';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
@@ -203,7 +204,7 @@ async function spawnCity(c: Character, station: RentalStation, offer: Extract<Of
     notify(c.player, 'red', 'Mietwagen', 'Gerade ist kein Stellplatz frei – versuche es gleich noch einmal.');
     throw new Error('kein Stellplatz');
   }
-  const ent = CreateVehicleServerSetter(GetHashKey(offer.model), spawnType(offer.model, 0), spot.x, spot.y, spot.z, spot.r);
+  const ent = trackEntity(CreateVehicleServerSetter(GetHashKey(offer.model), spawnType(offer.model, 0), spot.x, spot.y, spot.z, spot.r), 'vehicle', 'Mietwagen');
   if (!ent || !DoesEntityExist(ent)) {
     notify(c.player, 'red', 'Mietwagen', 'Das Fahrzeug konnte nicht bereitgestellt werden.');
     throw new Error(`Mietwagen ${offer.model} nicht erzeugt`);
@@ -690,7 +691,7 @@ export function pressLRental(p: IvPlayer, c: Character): boolean {
 
 export function registerVehicleRental(): void {
   for (const s of STATIONS) {
-    createWorldPed(GetHashKey(s.ped.model), s.ped, s.ped.heading);
+    createWorldPed(GetHashKey(s.ped.model), s.ped, s.ped.heading, 'Mietwagen');
     addBlip(225, s.ped, 0.8, 3, s.name, 255, true, 'dealers');
   }
   onPressE('vehicleRental', async (p, c) => {

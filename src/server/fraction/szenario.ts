@@ -193,7 +193,7 @@ export async function loadSzenarios(q: Queryable, now = new Date(), random: () =
       const sz = parseSzenario(r, now);
       rollStorages(sz, random);
       for (const g of json<Record<string, unknown>[]>(r.grid_config_json) ?? []) {
-        const obj = createWorldObject(num(g.hash, 0), { x: num(g.x, 0), y: num(g.y, 0), z: num(g.z, 0) }, num(g.rz, 0));
+        const obj = createWorldObject(num(g.hash, 0), { x: num(g.x, 0), y: num(g.y, 0), z: num(g.z, 0) }, num(g.rz, 0), 'Szenarien');
         if (obj) SetEntityRotation(obj, num(g.rx, 0), num(g.ry, 0), num(g.rz, 0), 2, true);
       }
       szenarios.set(sz.id, sz);

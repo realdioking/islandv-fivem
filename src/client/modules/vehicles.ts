@@ -311,6 +311,9 @@ export function initVehicles(): void {
   });
   for (const name of ['carshop_buycar', 'carshop_buycarFraction', 'carshop_buycarBusiness'] as const)
     onEvent(name, (shopID: number, vehicleID: number) => callRemote(name, Number(shopID), Number(vehicleID)));
+  // 13.12.2026 Kredite: finanzierter Kauf (Anzahlung %, Laufzeit Paydays) – Server prüft und rechnet
+  onEvent('carshop_buycarFinanced', (shopID: number, vehicleID: number, downPercent: number, term: number) =>
+    callRemote('carshop_buycarFinanced', Number(shopID), Number(vehicleID), Number(downPercent), Number(term)));
   for (const name of ['carshop_right', 'carshop_left'] as const) onEvent(name, (shopID: number, model: string) => callRemote(name, Number(shopID), String(model)));
   onEvent('carshop_tryVeh', (vehicleID: number) => {
     const id = Number.parseInt(String(vehicleID), 10);

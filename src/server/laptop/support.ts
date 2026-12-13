@@ -15,6 +15,7 @@ import { removeMedicCallsOf } from '../death/medic-calls';
 import { forgetLastHit } from '../weapons/damage';
 import { arg } from '../../shared/validation';
 import { can, defineRights } from '../core/rights';
+import { closeSupportChat, openSupportChat, sendSupportChatState, supportChatAppLine } from './support-chat';
 
 /**
  * PLY-11 Laptop – Support-Computer (RemoteEvent/Laptop/Apps/LaptopSupportEvent.cs, Handler/Laptop/Service/SupportCallHandler.cs).
@@ -51,6 +52,8 @@ export const SUPPORT_RIGHTS = defineRights('Support', {
   kick: { label: 'Support-App – Spieler kicken', minRank: 3 },
   ban: { label: 'Support-App – Spieler bannen', minRank: 4 },
   revive: { label: 'Support-App – Spieler wiederbeleben', minRank: 4 },
+  /** 13.12.2026 (laptop/support-moneyflow.ts): Standard ab dem Level, das Tickets bearbeitet (support.use) */
+  moneyflow: { label: 'Support-App – Geldfluss-Auswertung (Zu-/Abgänge je Spieler, Top-10 Zuwächse)', minRank: SUPPORT_MIN_LEVEL },
 });
 /**
  * Rechte des Ticketsystems (laptop/tickets.ts, dort weiter exportiert). Seit 12.12.2026 hier definiert, weil auch die
@@ -60,7 +63,6 @@ export const TICKET_RIGHTS = defineRights('Support', {
   ticketNotes: { label: 'Support-Tickets – interne Notizen sehen und schreiben', minRank: SUPPORT_MIN_LEVEL },
   ticketOverride: { label: 'Support-Tickets – Tickets anderer Teammitglieder übernehmen, abgeben, beantworten und Status ändern', minRank: 5 },
 });
-const CHAT_STARTED = 'Der Chat wurde gestartet! Anworten per normalem Chat! Mit /close kann der Chat beendet werden!';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const hms = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
@@ -195,22 +197,11 @@ export async function acceptTicket(p: IvPlayer, c: Character, ticketId: number):
  * Support-Chat zwischen Teammitglied und den (online) Erstellern starten; `accName` = Account des Erstellers.
  * 12.12.2026: bricht ab, wenn das Teammitglied oder ein Ersteller schon in einem Chat ist (vorher wurde der laufende
  * Chat des Teammitglieds überschrieben – der alte Gesprächspartner blieb im Chatmodus hängen). Liefert true bei Start.
+ * 13.12.2026: `ticketId` verknüpft den Chat mit dem gespeicherten Ticket – Chatzeilen landen dann im Ticketverlauf und
+ * live in der Support-App (laptop/support-chat.ts); null = Chat ohne Ticket (Verlauf nur in der App).
  */
-export function startSupportChat(p: IvPlayer, c: Character, authors: readonly Character[], accName: string): boolean {
-  if (authors.length === 0) return false;
-  if (c.supportChat || authors.some((a) => a.supportChat)) {
-    notify(p, 'red', 'Support', 'Es wurde bereits ein Chat gestartet!');
-    return false;
-  }
-  for (const author of authors) {
-    notify(author.player, 'orange', 'Support', CHAT_STARTED, 20);
-    notify(p, 'orange', 'Support', CHAT_STARTED, 20);
-    author.supportChat = true;
-    c.supportChat = true;
-    c.supportAccountName = accName;
-    author.supportAccountName = acc(p);
-  }
-  return true;
+export function startSupportChat(_p: IvPlayer, c: Character, authors: readonly Character[], accName: string, ticketId: number | null = null): boolean {
+  return openSupportChat(c, authors, accName, ticketId);
 }
 
 export async function startTicketChat(p: IvPlayer, c: Character, ticketId: number): Promise<void> {
@@ -249,13 +240,13 @@ export async function teleportToTicket(p: IvPlayer, c: Character, ticketId: numb
   teleportAdminTo(p, c, t, `${t.name}(${t.accname})`);
 }
 
-export function endChat(p: IvPlayer, c: Character, other: Character): void {
-  notify(other.player, 'orange', 'Support', 'Der Chat wurde beendet!');
-  notify(p, 'orange', 'Support', 'Der Chat wurde beendet!');
-  other.supportChat = false;
-  c.supportChat = false;
-  c.supportAccountName = '';
-  other.supportAccountName = '';
+/**
+ * Chat beenden (Bestandstexte). 13.12.2026: über closeSupportChat – setzt auch einen anderen Gesprächspartner von
+ * `other` zurück (vorher blieb er im Chatmodus hängen) und schreibt bei Ticket-Chats das Ende in den Verlauf.
+ */
+export function endChat(_p: IvPlayer, c: Character, other: Character): void {
+  const affected = new Set<Character>([...closeSupportChat(c), ...(other.supportChat ? closeSupportChat(other) : [other])]);
+  for (const o of affected) notify(o.player, 'orange', 'Support', 'Der Chat wurde beendet!');
 }
 
 export async function removeTicket(p: IvPlayer, c: Character, ticketId: number): Promise<void> {
@@ -320,16 +311,8 @@ export function toggleChat(p: IvPlayer, c: Character, accName: string): void {
     endChat(p, c, t);
     return;
   }
-  if (c.supportChat) {
-    notify(p, 'red', 'Support', 'Es wurde bereits ein Chat gestartet!');
-    return;
-  }
-  notify(t.player, 'orange', 'Support', CHAT_STARTED, 20);
-  notify(p, 'orange', 'Support', CHAT_STARTED, 20);
-  t.supportChat = true;
-  c.supportChat = true;
-  c.supportAccountName = accName;
-  t.supportAccountName = acc(p);
+  // 13.12.2026: Chat aus der Spielerliste ist kein Ticket-Chat (Verlauf nur in der Support-App, keine Speicherung)
+  openSupportChat(c, [t], accName, null);
 }
 
 const reasonOrDefault = (r: string) => (r.trim().length === 0 ? 'Kein Grund angegeben' : r);
@@ -442,10 +425,36 @@ export function registerLaptopSupport(): void {
   );
   onClient('laptop_support_revive', [account] as const, withChar(withAccount(revivePlayer)));
 
-  onClient('laptop_support_supporthomeActive', [], team((p) => p.triggerEvent('laptop_support_setData', 'ticket', JSON.stringify(ticketList('home')))));
+  onClient(
+    'laptop_support_supporthomeActive',
+    [],
+    team((p, c) => {
+      // 13.12.2026: laufenden Support-Chat in der App anzeigen (laptop/support-chat.ts)
+      sendSupportChatState(c);
+      p.triggerEvent('laptop_support_setData', 'ticket', JSON.stringify(ticketList('home')));
+    }),
+  );
+  // 13.12.2026 (Support-Chat in der App): Zeile bei Chats ohne Ticket senden, Chat aus der App beenden
+  onClient('laptop_support_chat_send', [arg.str(1000)] as const, team((_p, c, text: string) => supportChatAppLine(c, text)));
+  onClient(
+    'laptop_support_chat_end',
+    [],
+    team((_p, c) => {
+      if (!c.supportChat) return sendSupportChatState(c);
+      for (const o of closeSupportChat(c)) notify(o.player, 'orange', 'Support', 'Der Chat wurde beendet!');
+    }),
+  );
   onClient('laptop_support_supportplayerlistActive', [], team((p) => p.triggerEvent('laptop_support_setData', 'player', JSON.stringify(playerList()))));
   onClient('laptop_support_supportteamActive', [], team((p) => p.triggerEvent('laptop_support_setData', 'team', JSON.stringify(teamList()))));
 
   // 12.12.2026: Live-Anfragen ohne gespeichertes Ticket beim Verlassen entfernen (sonst nie aufgeräumt)
   hooks.playerLeaving.add('laptop-support-live', (p) => removeLiveSupportCallsOf(p.accountName ?? ''));
+  // 13.12.2026: Support-Chat beim Verlassen beenden – vorher blieb der Gesprächspartner im Chatmodus (alle Befehle gesperrt)
+  hooks.playerLeaving.add('laptop-support-chat', (p) => {
+    const c = characterOf(p);
+    if (!c?.supportChat) return;
+    for (const o of closeSupportChat(c)) {
+      if (o !== c) notify(o.player, 'orange', 'Support', 'Der Chat wurde beendet – dein Gesprächspartner hat den Server verlassen.');
+    }
+  });
 }

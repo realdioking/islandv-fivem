@@ -46,6 +46,8 @@ export const PACK_CIVIL: Readonly<Record<string, PackEntry>> = {
   Carbinerifle_mk2: m(261, 269, 30),
   Smg: m(271, 273, 30),
   Assaultsmg: m(272, 274, 30),
+  // 13.12.2026 Jagdgewehr/Jagdmunition (V052, shared/hunting.ts HUNTING_ITEMS)
+  Musket: m(377, 378, 10),
 };
 
 /** Bestand „//staat“ */

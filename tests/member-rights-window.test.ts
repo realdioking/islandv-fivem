@@ -90,7 +90,7 @@ describe('Einzelrechte (Fraktionsverwaltung)', () => {
     const d = await W.memberWindow(lead, 20);
     if (typeof d === 'string') throw new Error(d);
     expect(d.editable).toBe(true);
-    expect(d.rights.map((r) => r.key)).toEqual(['dmvCar', 'dmvTruck', 'dmvBike', 'dmvBoat', 'dmvPlaneA', 'dmvPlaneB', 'dmvTransport']);
+    expect(d.rights.map((r) => r.key)).toEqual(['dmvCar', 'dmvTruck', 'dmvBike', 'dmvBoat', 'dmvPlaneA', 'dmvPlaneB', 'dmvTransport', 'dmvHunting']);
     expect(d.rights.find((r) => r.key === 'dmvCar')!.byRank).toBe(true);
     expect(d.rights.find((r) => r.key === 'dmvTruck')!.byRank).toBe(false);
   });

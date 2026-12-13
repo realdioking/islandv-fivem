@@ -61,7 +61,7 @@ let eggEntities: number[] = [];
 
 function syncEasterObjects(): void {
   const active = isEaster(now());
-  if (active && eggEntities.length === 0) eggEntities = GOLDEN_EGGS.map((pos) => createWorldObject(EGG_MODEL, pos, 0));
+  if (active && eggEntities.length === 0) eggEntities = GOLDEN_EGGS.map((pos) => createWorldObject(EGG_MODEL, pos, 0, 'Ostereier'));
   else if (!active && eggEntities.length > 0) {
     for (const e of eggEntities) if (DoesEntityExist(e)) DeleteEntity(e);
     eggEntities = [];

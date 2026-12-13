@@ -1,0 +1,77 @@
+import { rpLabel } from '../../character/lookup';
+import { command } from '../../chat/registry';
+import { emitTo, expectCallback, onClient } from '../../core/events';
+import { createLogger } from '../../core/logger';
+import { notify } from '../../core/notify';
+import { can, defineRights } from '../../core/rights';
+import { arg } from '../../../shared/validation';
+import { assessMapDiag, IPL_NAME, MAPDIAG_MAX_JSON, sanitizeMapDiag, summarizeMapDiag } from '../../../shared/map-diag';
+import { logAdmin } from '../log';
+
+/**
+ * /mapdiag (13.12.2026, Betreibermeldung „Der unsichtbare Berg ist immer noch da, man fällt immer noch durch“).
+ * Die Ursache ist ohne Messung im Spiel nicht belegbar (der Fix vom 12.12.2026 – vier Heist-IPLs nicht mehr entfernen –
+ * ist ausgeliefert und hat das Problem nicht behoben). Der Befehl misst an der Position des Admins, was das Spiel dort
+ * geladen hat (Client: modules/map-diag.ts), und wertet es aus.
+ *   /mapdiag                       – Diagnose an der aktuellen Position
+ *   /mapdiag ipl <Name> an|aus     – IPL nur beim eigenen Client laden/entfernen (Prüfschritt), danach Diagnose
+ * Ergebnis: Benachrichtigung an den Admin, vollständiger Bericht im Serverlog und im Admin-Log (Wert „nachher“) sowie in
+ * der F8-Konsole des Admins.
+ */
+const log = createLogger('mapdiag');
+
+const R = defineRights('Welt', {
+  mapdiag: { label: '/mapdiag – Kartendiagnose (Kollision, Boden, IPLs) an der eigenen Position', minRank: 4 },
+});
+
+const RESULT_EVENT = 'mapdiag_result';
+/** Antwortfenster des Clients (Kollision laden bis 2 s + Puffer) */
+const RESULT_TTL_MS = 30_000;
+const COLOR = 'orange';
+
+export function registerMapDiagCommands(): void {
+  command('/mapdiag', ({ p, c, words, check }) => {
+    if (!can(p, R.mapdiag)) return;
+    if (check[1] === 'ipl') {
+      const name = words[2] ?? '';
+      const mode = check[3];
+      if (!IPL_NAME.test(name) || (mode !== 'an' && mode !== 'aus')) {
+        notify(p, COLOR, 'Mapdiag', 'Benutzung: /mapdiag ipl [Name] an|aus', 10);
+        return;
+      }
+      expectCallback(p, RESULT_EVENT, RESULT_TTL_MS);
+      emitTo([p], 'iv:mapdiag', 'ipl', name, mode === 'an');
+      logAdmin(p, 'Mapdiag', `${rpLabel(c)} hat die IPL ${name} für sich ${mode === 'an' ? 'geladen' : 'entfernt'} (nur eigener Client).`);
+      return;
+    }
+    expectCallback(p, RESULT_EVENT, RESULT_TTL_MS);
+    emitTo([p], 'iv:mapdiag', 'run');
+  });
+
+  onClient(
+    RESULT_EVENT,
+    [arg.str(MAPDIAG_MAX_JSON, 2)] as const,
+    (p, json) => {
+      if (!can(p, R.mapdiag)) return;
+      let raw: unknown;
+      try {
+        raw = JSON.parse(json);
+      } catch {
+        log.warn(`Ungültiger Mapdiag-Bericht von Spieler ${p.id} (kein JSON)`);
+        return;
+      }
+      const report = sanitizeMapDiag(raw);
+      if (!report) {
+        log.warn(`Ungültiger Mapdiag-Bericht von Spieler ${p.id} (Felder)`);
+        return;
+      }
+      const summary = summarizeMapDiag(report);
+      const hints = assessMapDiag(report);
+      notify(p, COLOR, 'Mapdiag', summary, 60);
+      for (const h of hints) notify(p, COLOR, 'Mapdiag', h, 60);
+      log.info(`${p.accountName ?? p.id}: ${summary} | ${hints.join(' | ')} | ${JSON.stringify(report)}`);
+      logAdmin(p, 'Mapdiag', `${summary} | ${hints.join(' | ')}`, false, { after: report });
+    },
+    { requireExpectation: true },
+  );
+}

@@ -21,6 +21,12 @@
                         <button v-on:click="makeActive('supportacActive')" class="support_comp_nav_item flex-fill">
                             <i class="fas fa-shield-alt support_comp_nav_item_i"></i> Anti-Cheat
                         </button>
+                        <button v-on:click="openLocalTab('supportmoneyflowActive')" class="support_comp_nav_item flex-fill">
+                            <i class="fas fa-coins support_comp_nav_item_i"></i> Geldfluss
+                        </button>
+                        <button v-on:click="openLocalTab('supportlifeinvaderActive')" class="support_comp_nav_item flex-fill">
+                            <i class="fas fa-bullhorn support_comp_nav_item_i"></i> Lifeinvader
+                        </button>
                     </div>
 
                     <!----------------------------------- Support Navigation Ende ------------------------------------>
@@ -61,7 +67,30 @@
                             </div>
                         </div>
 
-                        <div class="tk_split" :class="{ tk_split_short: liveCalls.length }">
+                        <!-- 13.12.2026: laufender Support-Chat (server/laptop/support-chat.ts). Ticket-Chats laufen im
+                             Ticketverlauf (Push bei jeder Chatzeile); Chats ohne Ticket zeigen hier ihren Verlauf. -->
+                        <div v-if="liveChat" class="tk_chat">
+                            <div class="tk_live_row">
+                                <div class="tk_live_text tk_live_title">
+                                    Support-Chat mit {{ liveChat.partnerName }} ({{ liveChat.partnerAccount }})<template v-if="liveChat.ticketId"> · Ticket #{{ liveChat.ticketId }}</template>
+                                </div>
+                                <button v-if="liveChat.ticketId && openTicketId !== liveChat.ticketId" class="support_emergency_btn_blue tk_btn" @click="openTicket(liveChat.ticketId)">Ticket öffnen</button>
+                                <button class="support_emergency_btn_red tk_btn" @click="endLiveChat">Chat beenden</button>
+                            </div>
+                            <div v-if="liveChat.ticketId" class="tk_chat_hint">Chatzeilen beider Seiten stehen im Ticketverlauf – antworten per normalem Chat oder „An Spieler senden“.</div>
+                            <template v-else>
+                                <div ref="liveChatLines" class="tk_chat_lines">
+                                    <div v-if="!liveChat.lines.length" class="tk_chat_hint">Noch keine Nachrichten (ohne Ticket – wird nicht gespeichert).</div>
+                                    <div v-for="(l, k) in liveChat.lines" :key="k" :class="{ tk_chat_team: l.team }">{{ l.time }} · <b>{{ l.from }}</b>: {{ l.text }}</div>
+                                </div>
+                                <div class="tk_live_row">
+                                    <input v-model="liveChatText" class="support_search_input tk_chat_input" maxlength="500" placeholder="Antwort im Support-Chat …" @keyup.enter="sendLiveChat">
+                                    <button class="support_emergency_btn_green tk_btn" @click="sendLiveChat">Senden</button>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="tk_split" :class="{ tk_split_short: liveCalls.length }" :style="{ height: ticketSplitHeight + 'vh' }">
                             <div class="tk_list">
                                 <div v-if="!visibleTickets.length" class="sp_empty tk_pad">Keine Tickets für diesen Filter.</div>
                                 <div v-for="t in visibleTickets" :key="t.id" class="tk_item"
@@ -210,6 +239,102 @@
                         </div>
                     </div>
 
+                    <!-- 13.12.2026 Geldfluss: Zu-/Abgänge je Spieler (1/24/72 h) und serverweite Top 10 (Recht support.moneyflow, Admin-Log beim Abruf) -->
+                    <div id="moneyflow" class="tk_tab" v-show="isActiveTab('supportmoneyflowActive')">
+                        <div class="support_comp_db_tile_titlebar">Geldfluss</div>
+                        <div class="tk_toolbar">
+                            <input v-model="mf.query" class="support_search_input tk_search" maxlength="64" placeholder="Name, Accountname oder Charakter-ID" @keyup.enter="mfSearch()">
+                            <button class="support_emergency_btn_green tk_btn" @click="mfSearch()">Suchen</button>
+                            <select v-model.number="mf.hours" class="tk_select" @change="mfReload()">
+                                <option v-for="h in mfHours" :key="h" :value="h">letzte {{ h }} h</option>
+                            </select>
+                            <button class="support_emergency_btn_blue tk_btn" @click="mfLoadTop()">Top 10 Zuwächse</button>
+                        </div>
+                        <div class="tk_split">
+                            <div class="tk_list">
+                                <div v-if="!mf.hits.length" class="sp_empty tk_pad">Spieler suchen (auch offline).</div>
+                                <div v-for="h in mf.hits" :key="h.id" class="tk_item" :class="{ tk_sel: mf.view === 'player' && mf.result && mf.result.character.id === h.id }" @click="mfLoad(h.id)">
+                                    <div class="tk_item_head"><b>{{ h.name }}</b></div>
+                                    <div class="tk_item_meta">{{ h.account }} · Charakter #{{ h.id }}</div>
+                                </div>
+                            </div>
+                            <div class="tk_detail">
+                                <div v-if="mf.loading" class="sp_empty tk_pad">Lade …</div>
+                                <div v-else-if="mf.view === 'top' && mf.top" class="tk_messages">
+                                    <div class="tk_detail_title">Top {{ mf.top.top.length }} Netto-Zuwächse · letzte {{ mf.top.hours }} h</div>
+                                    <div v-if="!mf.top.top.length" class="sp_empty">Keine Buchungen im Zeitraum.</div>
+                                    <table v-else class="mf_table">
+                                        <tr><th>#</th><th>Spieler</th><th>Account</th><th class="mf_num">Netto</th><th class="mf_num">Eingänge</th><th class="mf_num">Buchungen</th></tr>
+                                        <tr v-for="(t, i) in mf.top.top" :key="t.characterId" class="mf_click" @click="mfLoad(t.characterId)">
+                                            <td>{{ i + 1 }}</td><td>{{ t.name }} (#{{ t.characterId }})</td><td>{{ t.account }}</td>
+                                            <td class="mf_num" :class="t.net >= 0 ? 'mf_in' : 'mf_out'">{{ $money(t.net) }} $</td><td class="mf_num">{{ $money(t.gross) }} $</td><td class="mf_num">{{ t.count }}</td>
+                                        </tr>
+                                    </table>
+                                </div>
+                                <div v-else-if="mf.view === 'player' && mf.result" class="tk_messages">
+                                    <div class="tk_detail_title">{{ mf.result.character.name }} ({{ mf.result.character.account }}, #{{ mf.result.character.id }}) · letzte {{ mf.result.hours }} h</div>
+                                    <div class="tk_detail_meta">
+                                        Eingänge <b class="mf_in">{{ $money(mf.result.totals.in) }} $</b> ·
+                                        Ausgänge <b class="mf_out">{{ $money(mf.result.totals.out) }} $</b> ·
+                                        Netto <b :class="mf.result.totals.net >= 0 ? 'mf_in' : 'mf_out'">{{ $money(mf.result.totals.net) }} $</b> ·
+                                        {{ mf.result.totals.count }} Buchungen (Bar/Bank)
+                                    </div>
+                                    <div v-for="sec in mfSections" :key="sec.key" class="mf_section">
+                                        <div class="mf_section_title">{{ sec.title }}</div>
+                                        <div v-if="!mf.result[sec.key].length" class="sp_empty">Keine Buchungen.</div>
+                                        <table v-else class="mf_table">
+                                            <tr><th>Grund / Quelle</th><th>{{ sec.source }}</th><th class="mf_num">Anzahl</th><th class="mf_num">Summe</th><th>Zuletzt</th></tr>
+                                            <tr v-for="(g, i) in mf.result[sec.key]" :key="i">
+                                                <td class="mf_reason">{{ g.reason }}</td><td>{{ g.source }}</td><td class="mf_num">{{ g.count }}</td>
+                                                <td class="mf_num" :class="g.total >= 0 ? 'mf_in' : 'mf_out'">{{ $money(g.total) }} $</td><td>{{ g.last }}</td>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                </div>
+                                <div v-else class="sp_empty tk_pad">Spieler wählen oder „Top 10 Zuwächse“ laden. Jeder Abruf wird im Admin-Log vermerkt.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 13.12.2026 Lifeinvader-Moderation: gemeldete/ausgeblendete Anzeigen, Aktionen mit Grund (Recht welt.lifeinvaderModerate, Admin-Log) -->
+                    <div id="lifeinvader" class="tk_tab" v-show="isActiveTab('supportlifeinvaderActive')">
+                        <div class="support_comp_db_tile_titlebar">Lifeinvader- und Weazel-News-Moderation</div>
+                        <div class="tk_toolbar">
+                            <select v-model="li.filter" class="tk_select" @change="liLoad()">
+                                <option value="reported">Gemeldete Anzeigen</option>
+                                <option value="hidden">Ausgeblendete Anzeigen</option>
+                                <!-- 13.12.2026 Weazel News (Recht welt.weazelModerate): veröffentlichte Artikel/laufende Werbung, ausgeblendete -->
+                                <option value="weazel">Weazel News: veröffentlicht</option>
+                                <option value="weazelHidden">Weazel News: ausgeblendet</option>
+                            </select>
+                            <button class="support_emergency_btn_blue tk_btn" @click="liLoad()">Aktualisieren</button>
+                            <span class="tk_count">{{ li.ads.length }} Anzeigen</span>
+                        </div>
+                        <div class="support_comp_content_max_support li_list">
+                            <div v-if="li.loaded && !li.ads.length" class="sp_empty tk_pad">{{ liEmptyText() }}</div>
+                            <div v-for="ad in li.ads" :key="liKey(ad)" class="tk_item li_ad">
+                                <div class="tk_item_head">
+                                    <b>#{{ ad.id }} · {{ ad.categoryLabel }}</b>
+                                    <span class="tk_item_meta">{{ ad.author }} ({{ ad.account }}) · Tel {{ ad.phone }} · {{ ad.createdAt }}</span>
+                                    <span class="tk_badge" :class="ad.status === 'active' && !ad.expired ? 'tk_badge_in_progress' : 'tk_badge_open'">{{ liStatus(ad) }}</span>
+                                </div>
+                                <div v-if="ad.title" class="tk_item_text"><b>{{ ad.title }}</b></div>
+                                <div class="tk_item_text li_text">{{ ad.text }}</div>
+                                <div v-if="ad.moderationReason" class="tk_item_meta">Moderation: {{ ad.moderationReason }}</div>
+                                <div v-for="r in ad.reports" :key="r.id" class="tk_item_meta li_report" :class="{ li_report_done: r.status !== 'open' }">
+                                    {{ r.createdAt }} · {{ r.reporter }}: {{ r.reason }}<template v-if="r.status !== 'open'"> ({{ r.status === 'resolved' ? 'erledigt' : 'verworfen' }})</template>
+                                </div>
+                                <div class="sp_form li_form">
+                                    <input v-model="li.reasons[liKey(ad)]" class="sp_wide" maxlength="255" placeholder="Grund (Pflicht)">
+                                    <button v-if="ad.status === 'active'" class="support_emergency_btn_yellow tk_btn" @click="liAction(ad, 'hide')">Ausblenden</button>
+                                    <button v-if="ad.status !== 'deleted'" class="support_emergency_btn_red tk_btn" @click="liAction(ad, 'delete')">Löschen</button>
+                                    <button v-if="ad.openReports > 0" class="support_emergency_btn_blue tk_btn" @click="liAction(ad, 'dismiss')">Meldungen verwerfen</button>
+                                    <button v-if="ad.status === 'hidden' && !ad.expired" class="support_emergency_btn_green tk_btn" @click="liAction(ad, 'restore')">Einblenden</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                 </div>
 
                 <!-- Adminpanel Modal -->
@@ -267,6 +392,10 @@
                                 <button v-if="can('revive')" type="submit" v-on:click="handleRevive"
                                     class="support_emergency_btn_green support_modal_btn">
                                     Revive
+                                </button>
+                                <button type="submit" v-on:click="openMoneyflow"
+                                    class="support_emergency_btn_blue support_modal_btn">
+                                    Geldfluss
                                 </button>
                                 <button v-if="can('recreate')" type="submit" v-on:click="confirmRecreate"
                                     class="support_emergency_btn_yellow support_modal_btn">
@@ -473,6 +602,9 @@
                 openTicketId: 0,
                 ticketDetail: null,
                 replyText: '',
+                // Support-Chat (13.12.2026): { ticketId, partnerName, partnerAccount, lines } oder null
+                liveChat: null,
+                liveChatText: '',
                 playerSearchQuery: '',
                 showAdminPanelModal: false,
                 selectedPlayer: null,
@@ -487,10 +619,28 @@
                 acSettings: { canEdit: false, settings: [] },
                 acEdit: {},
                 acConfirm: '',
+                // Geldfluss (13.12.2026); view: 'player' | 'top'
+                mfHours: [1, 24, 72],
+                mfSections: [
+                    { key: 'incoming', title: 'Größte Zugänge (Bar/Bank)', source: 'Konto' },
+                    { key: 'outgoing', title: 'Größte Abgänge (Bar/Bank)', source: 'Konto' },
+                    { key: 'fraction', title: 'Buchungen in Fraktionskassen (+ = in die Kasse)', source: 'Fraktion' },
+                    { key: 'business', title: 'Buchungen in Business-Kassen (+ = in die Kasse)', source: 'Business' },
+                ],
+                mf: { query: '', hours: 24, hits: [], result: null, top: null, view: '', loading: false },
+                // Lifeinvader-Moderation (13.12.2026)
+                li: { filter: 'reported', ads: [], reasons: {}, loaded: false },
             }
         },
         computed: {
             /** Live-Einträge ohne gespeichertes Ticket (Einträge mit Ticket stehen in der Ticketliste) */
+            /** Höhe der Ticketliste je nach Live-Anfragen und Support-Chat-Bereich (13.12.2026) */
+            ticketSplitHeight() {
+                let h = 44;
+                if (this.liveCalls.length) h -= 10;
+                if (this.liveChat) h -= this.liveChat.ticketId ? 5 : 16;
+                return h;
+            },
             liveCalls() {
                 return this.tickets.filter(t => t.ticketId === undefined || t.ticketId === null);
             },
@@ -544,6 +694,11 @@
                 if (val === 'supportticketsActive') return this.loadTickets();
                 mp.trigger("laptop_support_" + val)
             },
+            /** Reiter ohne Legacy-Ladeevent (Geldfluss, Lifeinvader – 13.12.2026) */
+            openLocalTab: function (val) {
+                this.choice = val;
+                if (val === 'supportlifeinvaderActive') this.liLoad();
+            },
             loadTickets: function () {
                 mp.trigger("laptop_support_supportticketsActive", this.ticketFilter, this.ticketSearch.trim());
                 mp.trigger("laptop_support_supporthomeActive");
@@ -568,6 +723,16 @@
                 this.ticketAction(kind, text);
                 this.replyText = '';
             },
+            /** Chatzeile bei Support-Chats ohne Ticket (Server prüft Recht, Chat und Spam-Schutz) */
+            sendLiveChat: function () {
+                const text = this.liveChatText.trim();
+                if (!text || !this.liveChat) return;
+                mp.trigger("laptop_support_chat_send", text);
+                this.liveChatText = '';
+            },
+            endLiveChat: function () {
+                mp.trigger("laptop_support_chat_end");
+            },
             kindLabel: function (kind) {
                 return { player: 'Spieler', support: 'Antwort', internal: 'Interne Notiz', system: 'System' }[kind] || kind;
             },
@@ -580,6 +745,19 @@
                     this.ticketData = d;
                     this.ticketFilter = d.filter || 'active';
                     this.ticketSearch = d.search || '';
+                }
+                // 13.12.2026: neue Nachricht im offenen Ticket (Support-Chat, /ticket) – ohne Doppelung per ID
+                if(window == "ticketMessage"){
+                    const d = JSON.parse(val);
+                    if (this.ticketDetail && d.ticketId === this.ticketDetail.ticket.id && !this.ticketDetail.messages.some(m => m.id === d.message.id)) {
+                        this.ticketDetail.messages.push(d.message);
+                        this.$nextTick(() => { const el = this.$refs.ticketMessages; if (el) el.scrollTop = el.scrollHeight });
+                    }
+                }
+                if(window == "liveChat"){
+                    this.liveChat = JSON.parse(val);
+                    if (!this.liveChat) this.liveChatText = '';
+                    this.$nextTick(() => { const el = this.$refs.liveChatLines; if (el) el.scrollTop = el.scrollHeight });
                 }
                 if(window == "ticketDetail"){
                     const d = JSON.parse(val);
@@ -597,6 +775,26 @@
                 if(window == "acSettings"){
                     this.acSettings = JSON.parse(val);
                     this.acEdit = {};
+                }
+                if(window == "moneyflowSearch"){
+                    this.mf.hits = JSON.parse(val);
+                }
+                if(window == "moneyflow"){
+                    this.mf.result = JSON.parse(val);
+                    this.mf.view = 'player';
+                    this.mf.loading = false;
+                }
+                if(window == "moneyflowTop"){
+                    this.mf.top = JSON.parse(val);
+                    this.mf.view = 'top';
+                    this.mf.loading = false;
+                }
+                if(window == "lifeinvader"){
+                    const d = JSON.parse(val);
+                    if (d.filter === this.li.filter) {
+                        this.li.ads = d.ads;
+                        this.li.loaded = true;
+                    }
                 }
                 if(window == "playerDetail"){
                     const d = JSON.parse(val);
@@ -646,6 +844,64 @@
             act: function (action, params) {
                 if (!this.selectedPlayer) return;
                 mp.trigger("laptop_support_player_action", this.selectedPlayer.accName, action, JSON.stringify(params || {}));
+            },
+            mfSearch: function () {
+                const q = this.mf.query.trim();
+                if (q.length < 2) return;
+                mp.trigger("laptop_support_moneyflow_search", q);
+            },
+            mfLoad: function (characterId) {
+                this.mf.loading = true;
+                this.mf.view = 'player';
+                mp.trigger("laptop_support_moneyflow_load", characterId, this.mf.hours);
+                // Antwort bleibt bei Fehlern (Meldung) aus – Ladeanzeige nicht hängen lassen
+                setTimeout(() => { this.mf.loading = false }, 5000);
+            },
+            mfLoadTop: function () {
+                this.mf.loading = true;
+                this.mf.view = 'top';
+                mp.trigger("laptop_support_moneyflow_top", this.mf.hours);
+                setTimeout(() => { this.mf.loading = false }, 5000);
+            },
+            /** Zeitraum geändert: aktuelle Ansicht neu laden */
+            mfReload: function () {
+                if (this.mf.view === 'top') return this.mfLoadTop();
+                if (this.mf.view === 'player' && this.mf.result) return this.mfLoad(this.mf.result.character.id);
+            },
+            /** aus dem Adminpanel: Geldfluss des Charakters öffnen */
+            openMoneyflow: function () {
+                if (!this.detail) return;
+                const id = this.detail.characterId;
+                this.closeAdminPanel();
+                this.choice = 'supportmoneyflowActive';
+                this.mfLoad(id);
+            },
+            liLoad: function () {
+                this.li.loaded = false;
+                mp.trigger("laptop_support_li_list", this.li.filter);
+            },
+            liAction: function (ad, action) {
+                const key = this.liKey(ad);
+                const reason = String(this.li.reasons[key] || '').trim();
+                if (reason.length < 3) return;
+                // Weazel News (13.12.2026): Art ('article'/'ad') als fünfter Parameter; Lifeinvader wie bisher
+                mp.trigger("laptop_support_li_action", ad.id, action, reason, this.li.filter, ad.kind || 'lifeinvader');
+                this.$set(this.li.reasons, key, '');
+            },
+            /** Artikel und Werbung können dieselbe ID haben – Schlüssel mit Art */
+            liKey: function (ad) {
+                return (ad.kind || 'lifeinvader') + '-' + ad.id;
+            },
+            liEmptyText: function () {
+                if (this.li.filter === 'reported') return 'Keine offenen Meldungen.';
+                if (this.li.filter === 'weazel') return 'Keine veröffentlichten Artikel oder laufende Werbung.';
+                if (this.li.filter === 'weazelHidden') return 'Nichts ausgeblendet.';
+                return 'Keine ausgeblendeten Anzeigen.';
+            },
+            liStatus: function (ad) {
+                if (ad.status === 'hidden') return 'ausgeblendet';
+                if (ad.status === 'deleted') return 'gelöscht';
+                return ad.expired ? 'abgelaufen' : 'aktiv';
             },
             confirmRecreate: function () {
                 if (!this.selectedPlayer) return;
@@ -710,7 +966,7 @@
         },
         mounted: function () {
             // Tickets-Reiter lädt Ticketliste und Live-Anfragen (makeActive → loadTickets)
-            this.makeActive(this.choice)
+            this.makeActive('supportticketsActive')
         }
     })
 </script>
@@ -791,6 +1047,31 @@
     .tk_live_row { display: flex; align-items: center; gap: 0.5vh; padding: 0.2vh 0; }
     .tk_live_text { flex: 1; min-width: 0; word-break: break-word; }
     .tk_split.tk_split_short { height: 34vh; }
+    /* Support-Chat (13.12.2026) */
+    .tk_chat { margin: 0 1.5vh 0.6vh; padding: 0.4vh 0.8vh; border-radius: 0.4vh; background: rgba(64, 80, 111, 0.35); border-left: 0.3vh solid rgba(90, 140, 220, 1); color: rgba(255,255,255,0.85); font-size: 1.1vh; flex-shrink: 0; }
+    .tk_chat_lines { height: 8vh; overflow-y: auto; padding: 0.2vh 0; word-break: break-word; }
+    .tk_chat_team { color: rgba(170, 200, 255, 1); }
+    .tk_chat_hint { opacity: 0.7; padding: 0.2vh 0; }
+    .tk_chat_input { flex: 1; min-width: 0; }
+    /* Geldfluss und Lifeinvader-Moderation (13.12.2026) */
+    .mf_table { width: 100%; border-collapse: collapse; font-size: 1.05vh; margin-top: 0.4vh; }
+    .mf_table th { text-align: left; opacity: 0.6; font-weight: normal; padding: 0.2vh 0.4vh; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .mf_table td { padding: 0.25vh 0.4vh; border-bottom: 1px solid rgba(255,255,255,0.04); vertical-align: top; }
+    .mf_num { text-align: right; white-space: nowrap; }
+    .mf_reason { word-break: break-word; }
+    .mf_in { color: rgba(113, 189, 122, 1); }
+    .mf_out { color: #ff8a80; }
+    .mf_click { cursor: pointer; }
+    .mf_click:hover { background: rgba(79, 108, 130, 0.35); }
+    .mf_section { margin-top: 1vh; }
+    .mf_section_title { font-weight: bold; font-size: 1.15vh; }
+    .li_list { height: 44vh; padding: 0 1.5vh 1vh; }
+    .li_ad { cursor: default; }
+    .li_ad .tk_item_meta { margin-left: 0.6vh; }
+    .li_report { margin: 0.2vh 0 0 0 !important; }
+    .li_report_done { text-decoration: line-through; }
+    .li_form { margin-top: 0.5vh; }
+    .li_text { white-space: pre-line; max-height: 14vh; overflow-y: auto; }
 </style>
 <style scoped src="../../../style/theme/gen/components/window/laptopApps/SUPPORT.css"></style>
 <style scoped src="../../../style/scrollbar_laptop.css"></style>

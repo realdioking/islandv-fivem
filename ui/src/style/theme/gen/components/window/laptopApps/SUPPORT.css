@@ -67,3 +67,9 @@ body.theme-new .tk_live {
   background: rgba(var(--iv-warn-rgb), 0.35);
   border-left: 0.3vh solid rgb(var(--iv-warn-rgb));
 }
+body.theme-new .mf_in {
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .mf_click:hover {
+  background: rgba(var(--iv-accent-rgb), 0.35);
+}

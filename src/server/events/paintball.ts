@@ -1,5 +1,6 @@
 import { arg } from '../../shared/validation';
 import { characterOf, characters, type Character } from '../character/character';
+import { trackAchievement } from '../character/achievements';
 import { command } from '../chat/registry';
 import { db, type Queryable } from '../core/db';
 import { onClient } from '../core/events';
@@ -347,6 +348,7 @@ export function paintballDeath(c: Character, killer: Character | undefined): boo
   const l = id !== undefined ? lobbies.get(id) : undefined;
   if (killer && killer !== c && killer.inPaintball && lobbyOf.get(killer.characterId) === id && l) {
     kills.set(killer.characterId, (kills.get(killer.characterId) ?? 0) + 1);
+    trackAchievement(killer, 'paintballKills'); // Erfolge (13.12.2026)
     killer.player.setHealth(100);
     killer.player.armor = 100;
     killer.player.triggerEvent('player_syncHealth', 100, 100);

@@ -1,7 +1,7 @@
 import { playAnimation } from '../character/animation';
 import { characterOf, type Character } from '../character/character';
 import { onClient } from '../core/events';
-import { db, type Queryable } from '../core/db';
+import { db, type Queryable, type Row } from '../core/db';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
@@ -87,20 +87,47 @@ const inProgress = new Set<number>();
 const n = (v: unknown) => Number(v ?? 0);
 const asArr = (v: Vec3) => [v.x, v.y, v.z];
 
+const jobFromRow = (r: Row, points: readonly Row[]): Job => {
+  const id = n(r.jobID);
+  return {
+    id, name: String(r.name ?? ''), pos: { x: n(r.x), y: n(r.y), z: n(r.z) }, r: n(r.r), ped: String(r.ped ?? ''), animDict: String(r.animDict ?? ''),
+    animName: String(r.animName ?? ''), money: n(r.money), needVeh: Boolean(n(r.needVeh)), time: n(r.workTime),
+    points: points.filter((p) => n(p.jobID) === id).map((p) => ({ x: n(p.x), y: n(p.y), z: n(p.z) })),
+  };
+};
+/** Job-ID → Ped (13.12.2026: Bau-Befehle ohne Neustart) */
+const jobPeds = new Map<number, number>();
+function spawnJobPed(job: Job): void {
+  if (job.ped && typeof CreatePed === 'function') jobPeds.set(job.id, createWorldPed(GetHashKey(job.ped), job.pos, job.r, 'Jobs'));
+}
+
 export async function loadJobs(q: Queryable = db()): Promise<void> {
   const points = await q.query('SELECT `jobID`, `x`, `y`, `z` FROM `job_position`');
   for (const r of await q.query('SELECT * FROM `jobs`')) {
-    const id = n(r.jobID);
-    const job: Job = {
-      id, name: String(r.name ?? ''), pos: { x: n(r.x), y: n(r.y), z: n(r.z) }, r: n(r.r), ped: String(r.ped ?? ''), animDict: String(r.animDict ?? ''),
-      animName: String(r.animName ?? ''), money: n(r.money), needVeh: Boolean(n(r.needVeh)), time: n(r.workTime),
-      points: points.filter((p) => n(p.jobID) === id).map((p) => ({ x: n(p.x), y: n(p.y), z: n(p.z) })),
-    };
-    jobs.set(id, job);
-    if (job.ped && typeof CreatePed === 'function') createWorldPed(GetHashKey(job.ped), job.pos, job.r);
+    const job = jobFromRow(r, points);
+    jobs.set(job.id, job);
+    spawnJobPed(job);
   }
   spawnRouteJobDepots();
   log.info(`${jobs.size} Jobs geladen (+ Routenjobs Trucker, Lieferfahrer, Busfahrer)`);
+}
+
+/**
+ * 13.12.2026 (Bau-Befehle ohne Neustart): einen Job samt Arbeitspunkten neu aus der Datenbank laden – nach /createjob,
+ * /addjobpoint, /addjobspot, /buildmove oder /buildremove. Der Ped wird ersetzt; fehlt die Zeile, ist der Job entfernt.
+ */
+export async function reloadJob(q: Queryable, id: number): Promise<void> {
+  const ped = jobPeds.get(id);
+  jobPeds.delete(id);
+  if (ped && DoesEntityExist(ped)) DeleteEntity(ped);
+  const [r] = await q.query('SELECT * FROM `jobs` WHERE `jobID` = ?', [id]);
+  if (!r) {
+    jobs.delete(id);
+    return;
+  }
+  const job = jobFromRow(r, await q.query('SELECT `jobID`, `x`, `y`, `z` FROM `job_position` WHERE `jobID` = ?', [id]));
+  jobs.set(id, job);
+  spawnJobPed(job);
 }
 
 export const jobById = (id: number) => jobs.get(id);

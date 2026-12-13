@@ -2,7 +2,7 @@ import { arg } from '../../shared/validation';
 import { playAnimation, stopAnimation, stopAnimationSmooth } from '../character/animation';
 import { characterOf, type Character } from '../character/character';
 import { setAccessory, setClothes } from '../character/skin';
-import { onClient } from '../core/events';
+import { onClient, type ClientEventOptions } from '../core/events';
 import { logKeypress } from '../core/gamelog';
 import { players, type IvPlayer } from '../core/player';
 import { logAdmin } from '../admin/log';
@@ -28,11 +28,11 @@ function inVehicle(p: IvPlayer): boolean {
 }
 
 /** onClient mit Charakterprüfung (Bestand: Var.character.TryGetValue …). */
-function onKey(name: string, handler: (p: IvPlayer, c: Character) => void | Promise<void>): void {
+function onKey(name: string, handler: (p: IvPlayer, c: Character) => void | Promise<void>, opts: ClientEventOptions = {}): void {
   onClient(name, [], (p) => {
     const c = characterOf(p);
     if (c) return handler(p, c);
-  });
+  }, opts);
 }
 
 /** Sichtweite für die Zeige-Richtung anderer Spieler (m) */
@@ -161,7 +161,8 @@ export function registerKeypress(): void {
     c.task += 1;
     stopAnimationSmooth(c);
     p.triggerEvent('progress_visible', false);
-  });
+    // Nicht eingereiht: Abbruch muss einen laufenden, wartenden Handler (Dealer-Verkauf) sofort erreichen; rein synchron.
+  }, { serial: false });
 
   // B – Zeigen (AnimationList/FingerPointEvent.cs); Bestand: an alle Spieler
   onClient('fpsync.update', [arg.num(-1000, 1000), arg.num(-1000, 1000)] as const, (p, camPitch, camHeading) => {
@@ -173,7 +174,8 @@ export function registerKeypress(): void {
       if (other.id === p.id || other.dimension !== p.dimension || other.distanceTo(pos) > FINGERPOINT_RANGE) continue;
       other.triggerEvent('fpsync.update', p.id, camPitch, camHeading);
     }
-  });
+    // Nicht eingereiht: 10 Hz Richtungs-Sync, rein synchron – darf nicht hinter langsamen Handlern stauen.
+  }, { serial: false });
   onKey('pointingStop', (p, c) => {
     if (inVehicle(p)) return;
     p.setShared('fingerpoint', false);

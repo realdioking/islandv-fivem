@@ -624,7 +624,7 @@ export function registerLaptopLspd(): void {
 
   // Rundmeldungen (zentral)
   onClient('laptop_lspd_sendNotification', [text] as const, (p, t) => rund.sendNotification(p, t, 'lspd'));
-  onClient('laptop_lspd_announceZone', [arg.str(rund.ZONE_NAME_MAX), arg.int(0, 100_000)] as const, (p, z, r) => rund.announceZone(p, z, r, 'lspd'));
+  onClient('laptop_lspd_announceZone', rund.ZONE_ANNOUNCE_ARGS, (p, z, r, mx, my) => rund.announceZone(p, z, r, 'lspd', mx, my));
   onClient('laptop_lspd_cancelZone', [arg.optional(arg.int(), 0)] as const, (p, z) => rund.cancelZone(p, z, 'lspd'));
   onClient('laptop_lspd_getZones', [], (p) => rund.getZones(p, 'lspd'));
   onClient('laptop_lspd_sendMessage', [arg.optional(arg.str(64), '')] as const, (p, t) => rund.sendMessage(p, t, 'lspd'));

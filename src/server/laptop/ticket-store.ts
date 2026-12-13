@@ -189,8 +189,9 @@ export async function ticketMessages(ticketId: number, withInternal: boolean, li
   return rows.map(toMessage).reverse();
 }
 
-export async function addTicketMessage(ticketId: number, kind: TicketMessageKind, authorAccountId: number, authorName: string, text: string): Promise<void> {
-  await db().execute('INSERT INTO `support_ticket_messages` (`ticket_id`, `kind`, `author_account_id`, `author_name`, `text`, `created_at`) VALUES (?, ?, ?, ?, ?, NOW())', [
+/** Liefert die ID der neuen Nachricht (13.12.2026: für den Push in offene Ticket-Ansichten, laptop/support-chat.ts) */
+export async function addTicketMessage(ticketId: number, kind: TicketMessageKind, authorAccountId: number, authorName: string, text: string): Promise<number> {
+  const res = await db().execute('INSERT INTO `support_ticket_messages` (`ticket_id`, `kind`, `author_account_id`, `author_name`, `text`, `created_at`) VALUES (?, ?, ?, ?, ?, NOW())', [
     ticketId,
     kind,
     authorAccountId,
@@ -199,6 +200,7 @@ export async function addTicketMessage(ticketId: number, kind: TicketMessageKind
   ]);
   // interne Notizen ändern die Reihenfolge der Liste nicht für den Spieler, aber für das Team (zuletzt bearbeitet)
   await db().execute('UPDATE `support_tickets` SET `updated_at` = NOW() WHERE `id` = ?', [ticketId]);
+  return res.insertId;
 }
 
 /**

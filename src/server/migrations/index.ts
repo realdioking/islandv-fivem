@@ -5,6 +5,16 @@ import { GAMEPLAY_DATA_MIGRATIONS } from './v032-gameplay-data';
 import { DB05_MIGRATIONS } from './v036-db05';
 import { DATA_FIX_MIGRATIONS, JUMPPOINT_MIGRATIONS } from './v041-data-fixes';
 import { FEATURE_MIGRATIONS } from './v044-features';
+import { BOOMBOX_MIGRATIONS } from './v056-boombox-stations';
+import { WARRANT_MIGRATIONS } from './v049-warrants';
+import { LIFEINVADER_MODERATION_MIGRATIONS } from './v047-lifeinvader-moderation';
+import { DIVORCE_LOTTERY_MIGRATIONS } from './v048-divorce-lottery';
+import { DOOR_ACCESS_MIGRATIONS } from './v054-door-access-log';
+import { LOAN_MIGRATIONS } from './v050-loans';
+import { ACHIEVEMENT_MIGRATIONS } from './v053-achievements';
+import { HUNTING_MIGRATIONS } from './v052-hunting';
+import { WEAZEL_NEWS_MIGRATIONS } from './v051-weazel-news';
+import { SERVICE_NUMBER_MIGRATIONS } from './v058-service-numbers';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -873,4 +883,24 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...FEATURE_MIGRATIONS,
   // V045: Jumppoint 22 Rettungsbunker Fort → Army; V046: Diebstahl-Markierung Verwahrstelle
   ...JUMPPOINT_MIGRATIONS,
+  // V056: Boombox-Senderliste (OPEN-W4)
+  ...BOOMBOX_MIGRATIONS,
+  // V049: Haftbefehle mit Kopfgeld (DOJ, laptop/warrants.ts)
+  ...WARRANT_MIGRATIONS,
+  // V047: Lifeinvader Kategorien/Ablauf/Meldungen, Indizes Geld-Logs (Geldfluss im Support-Laptop)
+  ...LIFEINVADER_MODERATION_MIGRATIONS,
+  // V048: Staatslotterie (Ziehungen, Lose; economy/lottery.ts)
+  ...DIVORCE_LOTTERY_MIGRATIONS,
+  // V054: Zugangsprotokoll Fraktionstüren/Jumppoints (world/door-access-log.ts)
+  ...DOOR_ACCESS_MIGRATIONS,
+  // V050: Finanzierung/Kredite Autohaus und Immobilien (economy/loans.ts)
+  ...LOAN_MIGRATIONS,
+  // V053: Erfolge/Achievements je Charakter (character/achievements.ts)
+  ...ACHIEVEMENT_MIGRATIONS,
+  // V052: Jagd mit Jagdschein (economy/hunting.ts): Lizenzspalten, Items 377–383, Waffenladen, Wildhändler
+  ...HUNTING_MIGRATIONS,
+  // V051: Weazel News als Firma (Artikel, Werbeplätze; business/weazel-news.ts)
+  ...WEAZEL_NEWS_MIGRATIONS,
+  // V058: Dienstnummern serverweit eindeutig (virtuelle Spalte + UNIQUE), Änderungsprotokoll (fraction/service-number.ts)
+  ...SERVICE_NUMBER_MIGRATIONS,
 ];

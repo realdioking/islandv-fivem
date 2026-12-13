@@ -250,7 +250,8 @@ export function registerVehicles(): void {
     if (!v) return;
     p.triggerEvent('vehicleGui_setVehicleData', JSON.stringify({ fuel: v.fuel, km: v.km, locked: v.locked, engine: v.engine }));
     if (!v.engine) v.setEngine(false, false);
-  });
+    // Nicht eingereiht (13.12.2026): Abfrage alle 2,5 s, rein synchron (Anzeige) – darf nicht hinter langsamen Handlern stauen.
+  }, { serial: false });
   // vehicle_enterCheck: 5 s „steigt gerade ein“ (für andere Systeme)
   onClient('vehicle_enterCheck', [], (p) => {
     const c = characterOf(p);
@@ -267,7 +268,8 @@ export function registerVehicles(): void {
     const d = rest.slice(3) as number[];
     v.doors = d.slice(0, 4).map((x) => (x === 2 ? 2 : 0));
     v.windows = d.slice(4, 8).map((x) => (x === 1 || x === 2 || x === 3 ? x : 3));
-  });
+    // Nicht eingereiht (13.12.2026): Meldung alle 2,5 s während der Fahrt, rein synchron (kosmetische Schäden).
+  }, { serial: false });
 
   hooks.serverShutdown.add('vehicles', async () => {
     // Neu: Position und Zustand aller ausgeparkten Fahrzeuge sichern (Bestand nur beim Aussteigen des Fahrers)

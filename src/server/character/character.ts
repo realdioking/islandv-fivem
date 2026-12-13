@@ -86,6 +86,8 @@ export class Character {
   licenseSperrePlaneB: Date | null = null;
   licenseSperreWeapon: Date | null = null;
   licenseSperreTransport: Date | null = null;
+  /** Jagdschein-Sperre (V052, 13.12.2026) */
+  licenseSperreHunting: Date | null = null;
   car = false;
   truck = false;
   bike = false;
@@ -95,6 +97,8 @@ export class Character {
   weapon = false;
   firstAid = false;
   transport = false;
+  /** Jagdschein (V052, 13.12.2026) */
+  hunting = false;
 
   // --- Fraktion / Job ---
   fractionId = 0;
@@ -301,6 +305,7 @@ export class Character {
     this.licenseSperrePlaneB = date(r.licenseSperrePlaneB);
     this.licenseSperreWeapon = date(r.licenseSperreWeapon);
     this.licenseSperreTransport = date(r.licenseSperreTransport);
+    this.licenseSperreHunting = date(r.licenseSperreHunting);
     this.doubleXpUntil = date(r.double_xp_until);
     this.doubleFarmingUntil = date(r.double_farming_until);
     this.doublePaydayUntil = date(r.double_payday_until);
@@ -327,6 +332,7 @@ export class Character {
     this.weapon = bool(r.weapon);
     this.firstAid = bool(r.firstAid);
     this.transport = bool(r.transport);
+    this.hunting = bool(r.hunting);
     this.phoneNumber = num(r.phoneNumber, 0);
     this.masked = bool(r.masked);
     this.revived = bool(r.revived);

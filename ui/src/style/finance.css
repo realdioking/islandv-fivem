@@ -1,0 +1,108 @@
+/* 13.12.2026 Kredite: Finanzierungsauswahl (Autohaus, Hauskauf) – components/window/finance/FinancePanel.vue */
+.finance_overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, .45);
+    z-index: 50;
+}
+
+.finance_box {
+    width: 52vh;
+    padding: 2.2vh 2.6vh;
+    background: rgba(38, 40, 47, .97);
+    border: .15vh solid rgba(79, 108, 130, .8);
+    border-radius: .6vh;
+    color: rgba(175, 194, 208, 1);
+    font-family: 'HelveticaNeue';
+    font-size: 1.6vh;
+}
+
+.finance_title {
+    font-size: 2.2vh;
+    font-weight: 600;
+    margin-bottom: 1.4vh;
+    text-align: center;
+}
+
+.finance_row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: .55vh 0;
+    border-bottom: .1vh solid rgba(79, 108, 130, .25);
+}
+
+.finance_row_strong {
+    font-weight: 600;
+}
+
+.finance_range {
+    width: 100%;
+    margin: .8vh 0 .4vh 0;
+    accent-color: rgb(79, 108, 130);
+}
+
+.finance_terms {
+    display: flex;
+    gap: .6vh;
+}
+
+.finance_term {
+    padding: .4vh .9vh;
+    border: .1vh solid rgba(79, 108, 130, .8);
+    border-radius: .3vh;
+    background: transparent;
+    color: rgba(175, 194, 208, 1);
+    font-size: 1.4vh;
+    cursor: pointer;
+}
+
+.finance_term_active {
+    background: rgba(79, 108, 130, .8);
+}
+
+.finance_hint {
+    margin-top: 1vh;
+    font-size: 1.3vh;
+    opacity: .8;
+}
+
+.finance_error {
+    margin-top: 1vh;
+    padding: .6vh .8vh;
+    border-radius: .3vh;
+    background: rgba(130, 79, 79, .6);
+    font-size: 1.4vh;
+}
+
+.finance_buttons {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 1.8vh;
+}
+
+.finance_btn {
+    width: 48%;
+    padding: .9vh 0;
+    border: none;
+    border-radius: .3vh;
+    color: rgba(255, 255, 255, .9);
+    font-size: 1.6vh;
+    cursor: pointer;
+}
+
+.finance_btn_cancel {
+    background: rgba(130, 79, 79, .8);
+}
+
+.finance_btn_ok {
+    background: rgba(79, 130, 111, .9);
+}
+
+.finance_btn:disabled {
+    opacity: .45;
+    cursor: default;
+}

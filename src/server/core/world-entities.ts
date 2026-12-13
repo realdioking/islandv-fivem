@@ -1,4 +1,5 @@
 import type { BlipCategory, WorldBlip, WorldItem, WorldMarker } from '../../shared/world';
+import { trackEntity } from './entity-registry';
 import { emitAll } from './events';
 import { hooks } from './hooks';
 import type { IvPlayer, Vec3 } from './player';
@@ -39,18 +40,21 @@ export function worldItems(): WorldItem[] {
   return [...items.values()];
 }
 
-/** NAPI.Object.CreateObject(model, pos, rot) – bleibt bestehen, auch ohne Spieler in der Nähe. */
-export function createWorldObject(model: number, pos: Vec3, heading: number): number {
-  const obj = CreateObjectNoOffset(model, pos.x, pos.y, pos.z, true, true, false);
+/** Systemname für die Entity-Zählung (/monitor), wenn die Erzeugungsstelle keinen angibt */
+const UNASSIGNED = 'ohne Zuordnung';
+
+/** NAPI.Object.CreateObject(model, pos, rot) – bleibt bestehen, auch ohne Spieler in der Nähe. system: Name für /monitor */
+export function createWorldObject(model: number, pos: Vec3, heading: number, system = UNASSIGNED): number {
+  const obj = trackEntity(CreateObjectNoOffset(model, pos.x, pos.y, pos.z, true, true, false), 'object', system);
   SetEntityHeading(obj, heading);
   FreezeEntityPosition(obj, true);
   SetEntityOrphanMode(obj, 2);
   return obj;
 }
 
-/** NAPI.Ped.CreatePed(model, pos, heading) */
-export function createWorldPed(model: number, pos: Vec3, heading: number): number {
-  const ped = CreatePed(4, model, pos.x, pos.y, pos.z, heading, true, true);
+/** NAPI.Ped.CreatePed(model, pos, heading) – system: Name für /monitor */
+export function createWorldPed(model: number, pos: Vec3, heading: number, system = UNASSIGNED): number {
+  const ped = trackEntity(CreatePed(4, model, pos.x, pos.y, pos.z, heading, true, true), 'ped', system);
   SetEntityOrphanMode(ped, 2);
   // feste NPCs: eingefroren; Unverwundbarkeit/keine Reaktion setzt jeder Client (modules/world.ts, ivStatic)
   FreezeEntityPosition(ped, true);

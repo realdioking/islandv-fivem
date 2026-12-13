@@ -2,6 +2,7 @@ import { skillOf, skillText } from '../economy/farming-skill';
 import { formatGermanDate } from '../../shared/datetime';
 import { arg } from '../../shared/validation';
 import { playAnimation, stopAnimation } from '../character/animation';
+import { hideHandProp, showHandProp } from '../character/hand-props';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
@@ -81,7 +82,11 @@ export function openPhone(p: IvPlayer, c: Character): void {
   logKeypress(c.characterId, 'F2');
   if (c.isFishing) return;
   if (!hasPhone(c) && c.inv.getItemAmount(RINGLE_ITEM) < 1) return;
-  if (!inVehicle(p)) playAnimation(c, PHONE_ANIM[0], PHONE_ANIM[1], { flag: 49, duration: -1 });
+  if (!inVehicle(p)) {
+    playAnimation(c, PHONE_ANIM[0], PHONE_ANIM[1], { flag: 49, duration: -1 });
+    // 13.12.2026: Handy passend zur Animation in der Hand (character/hand-props.ts)
+    showHandProp(p, 'phone');
+  }
   p.triggerEvent('window_show', 'Smartphone');
   p.triggerEvent('mouse_set', true);
 }
@@ -111,6 +116,8 @@ export function appList(c: Character): { id: number; name: string; window: strin
       apps.push(['Kontakte', 'contact', 'contact.png'], ['Anruf', 'phoneCall', 'call.png'], ['Nachrichten', 'messages', 'messages.png'], ['Gruppen', 'groups', 'groups.svg'], ['Anrufverlauf', 'history', 'history.png']);
       apps.push(['Service', 'service', 'service.png'], ['Banking', 'banking', 'banking.png'], ['Lifeinvader', 'lifeinvader', 'lifeinvader.png'], ['Navigation', 'navigation', 'navigation.png']);
       apps.push(['Fahrzeug Orten', 'vehNavigation', 'vehicle.png']);
+      apps.push(['Lotto', 'lottery', 'lottery.svg']); // Staatslotterie (13.12.2026, economy/lottery.ts)
+      apps.push(['Weazel News', 'weazelNews', 'weazelnews.svg']); // Weazel News (13.12.2026, business/weazel-news.ts)
     }
     apps.push(['Ringle', 'snake', 'ringle.png']);
     if (c.jobId === 5 && c.inJob) apps.push(['Taxi', 'taxi', 'taxi.png']);
@@ -408,6 +415,7 @@ export function registerPhoneApps(): void {
 
   onClient('press_f2', [], withChar(openPhone));
   onClient('press_f2_stop', [], withChar((p, c) => {
+    hideHandProp(p); // 13.12.2026: Handy aus der Hand – auch wenn die Animation hier nicht gestoppt wird (Tod/Fesseln)
     // Audit 12.12.2026: kommt auch, wenn der Server das Handy schließt – Fessel-/Todesanimation nicht abbrechen
     if ((hasPhone(c) || c.inv.getItemAmount(RINGLE_ITEM) > 0) && !inVehicle(p) && !c.dead && !c.cuffed && !c.policeCuffed) stopAnimation(c);
   }));

@@ -119,6 +119,8 @@ let sup3: Ch; // src 5, Teamlevel 3
 let S: typeof import('../src/server/admin/support');
 let T: typeof import('../src/server/laptop/tickets');
 let reg: typeof import('../src/server/chat/registry');
+let SC: typeof import('../src/server/laptop/support-chat');
+let chatMod: typeof import('../src/server/chat/chat');
 
 const to = (src: number, name: string) => emitted.filter((e) => e.target === src && e.name === name);
 const texts = (src: number) => to(src, 'notification_send').map((e) => (JSON.parse(String(e.args[0])) as { text: string }).text);
@@ -144,6 +146,8 @@ beforeAll(async () => {
   S = await import('../src/server/admin/support');
   T = await import('../src/server/laptop/tickets');
   reg = await import('../src/server/chat/registry');
+  SC = await import('../src/server/laptop/support-chat');
+  chatMod = await import('../src/server/chat/chat');
   (await import('../src/server/laptop/core')).registerLaptopCore(); // registriert Tickets + Marktplatz
   (await import('../src/server/laptop/support')).registerLaptopSupport();
   (await import('../src/server/chat/commands-player')).registerPlayerCommands();
@@ -179,7 +183,9 @@ beforeEach(() => {
   failInsert = false;
   S.supportCalls.clear();
   T.clearTicketCooldowns();
+  SC.clearSupportChatState();
   for (const c of [admin, user, mod, other, sup3]) {
+    c.player.data.delete(SC.OPEN_TICKET_KEY);
     c.supportChat = false;
     c.supportAccountName = '';
     c.aduty = false;
@@ -425,6 +431,163 @@ describe('Team-App', () => {
     await action(1, 1, 'hack');
     await action(1, 99, 'claim');
     expect(texts(1)).toEqual(expect.arrayContaining(['Unbekannte Aktion', 'Ticket #99 nicht gefunden']));
+  });
+});
+
+describe('Support-Chat zum Ticket (13.12.2026)', () => {
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const pushes = (src: number) =>
+    to(src, 'laptop_support_setData')
+      .filter((e) => e.args[0] === 'ticketMessage')
+      .map((e) => JSON.parse(String(e.args[1])) as { ticketId: number; message: { kind: string; text: string; authorName: string } });
+  const live = (src: number) => {
+    const e = to(src, 'laptop_support_setData').filter((x) => x.args[0] === 'liveChat').at(-1);
+    return e ? (JSON.parse(String(e.args[1])) as { ticketId: number | null; lines: { from: string; text: string; team: boolean }[] } | null) : undefined;
+  };
+  const chatLine = (c: Ch, message: string) => chatMod.handleChat({ p: c.player, c, message });
+
+  beforeEach(async () => {
+    await say(user, '/support Auto weg');
+    emitted.length = 0;
+  });
+
+  it('Recht der Push-Empfänger entspricht support.use', async () => {
+    const { SUPPORT_RIGHTS } = await import('../src/server/laptop/support');
+    expect(SC.SUPPORT_USE_RIGHT).toBe(SUPPORT_RIGHTS.use);
+  });
+
+  it('Chatzeilen ohne Befehl landen im Ticket und erscheinen live in der offenen Ticketansicht', async () => {
+    await call('laptop_support_ticket_open', 1, 1);
+    await action(1, 1, 'chat');
+    await tick();
+    expect(admin.supportChat && user.supportChat).toBe(true);
+    // freies Ticket: Chat übernimmt es (Chatzeilen sind Antworten)
+    expect(tickets[0]).toMatchObject({ assignee_account_id: 10, status: 'in_progress' });
+    expect(messages.some((m) => m.kind === 'system' && String(m.text).includes('Support-Chat mit Udo Test gestartet'))).toBe(true);
+    emitted.length = 0;
+
+    await chatLine(user, 'Mein   Auto\u0000 ist weg');
+    expect(texts(1)).toContain('UdoAcc: Mein Auto ist weg');
+    expect(texts(2)).toContain('UdoAcc: Mein Auto ist weg');
+    expect(messages.at(-1)).toMatchObject({ kind: 'player', text: 'Mein Auto ist weg', author_name: 'Udo Test' });
+    expect(pushes(1)).toEqual([expect.objectContaining({ ticketId: 1, message: expect.objectContaining({ kind: 'player', text: 'Mein Auto ist weg' }) })]);
+    // keine Push an Teammitglieder ohne geöffnetes Ticket und nie an den Spieler
+    expect(pushes(5)).toHaveLength(0);
+    expect(pushes(2)).toHaveLength(0);
+
+    await chatLine(admin, 'Ich schaue nach');
+    expect(messages.at(-1)).toMatchObject({ kind: 'support', text: 'Ich schaue nach', author_name: 'Ada Test' });
+    expect(pushes(1).at(-1)!.message).toMatchObject({ kind: 'support', text: 'Ich schaue nach' });
+    expect(texts(2)).toContain('AdaAcc: Ich schaue nach');
+
+    // Befehle bleiben gesperrt und werden nicht gespeichert
+    const before = messages.length;
+    await chatLine(user, '/ooc hallo');
+    expect(messages).toHaveLength(before);
+  });
+
+  it('Spam-Schutz und Längenlimit', async () => {
+    await action(1, 1, 'chat');
+    await chatLine(user, 'eins');
+    await chatLine(user, 'zwei');
+    expect(texts(2)).toContain('Bitte nicht so schnell schreiben.');
+    expect(messages.filter((m) => m.kind === 'player').map((m) => m.text)).toEqual(['Auto weg', 'eins']);
+    await SC.supportChatLine(user, 'x'.repeat(900), Date.now() + SC.SUPPORT_CHAT_COOLDOWN_MS + 10);
+    expect(String(messages.at(-1)!.text)).toHaveLength(500);
+  });
+
+  it('Antwort aus der App erscheint beim Spieler im Chat und wird genau einmal gespeichert', async () => {
+    await action(1, 1, 'chat');
+    emitted.length = 0;
+    await action(1, 1, 'reply', 'Bin gleich da');
+    expect(messages.filter((m) => m.kind === 'support').map((m) => m.text)).toEqual(['Bin gleich da']);
+    expect(texts(2)).toContain('AdaAcc: Bin gleich da');
+    expect(texts(2).some((t) => t.includes('/ticket'))).toBe(false); // im Chat sind Befehle gesperrt
+    expect(texts(1)).toContain('AdaAcc: Bin gleich da');
+    // App zeigt die Antwort über das neu geladene Ticket (kein zusätzlicher Push als Duplikat)
+    const detail = lastData(1, 'ticketDetail')!;
+    expect((detail.messages as { kind: string; text: string }[]).filter((m) => m.text === 'Bin gleich da')).toHaveLength(1);
+  });
+
+  it('/close beendet beide Seiten, schreibt das Ende ins Ticket; danach normaler Chat', async () => {
+    await action(1, 1, 'chat');
+    await chatLine(user, '/close');
+    await tick();
+    expect(admin.supportChat || user.supportChat).toBe(false);
+    expect(admin.supportAccountName + user.supportAccountName).toBe('');
+    expect(texts(1)).toContain('Die Unterhaltung wurde geschlossen!');
+    expect(messages.at(-1)).toMatchObject({ kind: 'system', text: 'Support-Chat beendet (Udo Test).' });
+    const before = messages.length;
+    await chatLine(user, 'normaler Text');
+    expect(messages).toHaveLength(before);
+    expect(live(1)).toBeNull();
+  });
+
+  it('/close ohne Partner online setzt das Teammitglied trotzdem zurück', async () => {
+    admin.supportChat = true;
+    admin.supportAccountName = 'NiemandAcc';
+    await chatLine(admin, '/close');
+    expect(admin.supportChat).toBe(false);
+  });
+
+  it('Ticket erledigt (auch durch Override) beendet den Chat', async () => {
+    await action(1, 1, 'chat');
+    await action(3, 1, 'status', 'done');
+    expect(admin.supportChat || user.supportChat).toBe(false);
+    expect(texts(2)).toContain('Der Chat wurde beendet!');
+  });
+
+  it('Chat nur für eigenes/freies Ticket (oder Override), nicht bei erledigtem', async () => {
+    await action(1, 1, 'claim');
+    await action(5, 1, 'chat');
+    expect(sup3.supportChat || user.supportChat).toBe(false);
+    expect(texts(5)).toContain('Das Ticket bearbeitet Ada Test – chatten darf nur der Bearbeiter.');
+    await action(1, 1, 'status', 'done');
+    await action(1, 1, 'chat');
+    expect(admin.supportChat).toBe(false);
+  });
+
+  it('Verlassen des Servers beendet den Chat für den Partner', async () => {
+    await action(1, 1, 'chat');
+    const { hooks: h } = await import('../src/server/core/hooks');
+    await h.playerLeaving.run(user.player);
+    expect(admin.supportChat || user.supportChat).toBe(false);
+    expect(texts(1)).toContain('Der Chat wurde beendet – dein Gesprächspartner hat den Server verlassen.');
+  });
+
+  it('Chat ohne Ticket: keine Speicherung, Verlauf und Antworten in der App, Beenden aus der App', async () => {
+    admin.aduty = true;
+    await call('laptop_support_toggle_chat', 1, 'OlgaAcc');
+    expect(live(1)).toMatchObject({ ticketId: null, lines: [] });
+    const before = messages.length;
+    await chatLine(other, 'Hilfe ohne Ticket');
+    expect(messages).toHaveLength(before);
+    expect(live(1)!.lines).toEqual([expect.objectContaining({ from: 'OlgaAcc', team: false, text: 'Hilfe ohne Ticket' })]);
+    await call('laptop_support_chat_send', 1, 'Antwort aus der App');
+    expect(texts(4)).toContain('AdaAcc: Antwort aus der App');
+    expect(live(1)!.lines.map((l) => l.team)).toEqual([false, true]);
+    // Spieler ohne Recht kann nicht über die App senden
+    await call('laptop_support_chat_send', 4, 'gefälscht');
+    expect(texts(1)).not.toContain('OlgaAcc: gefälscht');
+    await call('laptop_support_chat_end', 1);
+    expect(admin.supportChat || other.supportChat).toBe(false);
+    expect(texts(4)).toContain('Der Chat wurde beendet!');
+    expect(live(1)).toBeNull();
+  });
+
+  it('App-Eingabe bei Ticket-Chats verweist auf die Ticketansicht', async () => {
+    await action(1, 1, 'chat');
+    await call('laptop_support_chat_send', 1, 'hallo');
+    expect(texts(1)).toContain('Antworten zu Ticket #1 bitte über die Ticketansicht senden.');
+    expect(messages.some((m) => m.text === 'hallo')).toBe(false);
+    await call('laptop_support_supporthomeActive', 1);
+    expect(live(1)).toMatchObject({ ticketId: 1, lines: [] });
+  });
+
+  it('/ticket-Antwort wird live in die offene Ansicht gepusht', async () => {
+    await call('laptop_support_ticket_open', 1, 1);
+    await say(user, '/ticket 1 Noch da?');
+    expect(pushes(1).at(-1)!.message).toMatchObject({ kind: 'player', text: 'Noch da?' });
   });
 });
 

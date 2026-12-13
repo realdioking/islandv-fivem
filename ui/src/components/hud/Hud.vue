@@ -19,6 +19,7 @@ import Licenses from "./Licenses"
 import Notification from "./Notification"
 import PersonalID from "./PersonalID"
 import Sound from "./Sound"
+import BoomboxAudio from "./BoomboxAudio"
 import YesNo from "./YesNo"
 import CivildutyName from "./CivildutyName"
 import CivildutyLeave from "./CivildutyLeave"
@@ -31,6 +32,7 @@ import SzenarioCap from "./SzenarioCap"
 import FunkHud from "./FunkHud"
 import PhoneIsland from "./PhoneIsland"
 import Tutorial from "./Tutorial"
+import Taximeter from "./Taximeter"
     
 export default Components.register({
     name: "Hud",
@@ -48,6 +50,7 @@ export default Components.register({
         PersonalID,
         Notification,
         Sound,
+        BoomboxAudio,
         YesNo,
         CivildutyName,
         CivildutyLeave,
@@ -57,7 +60,8 @@ export default Components.register({
         SzenarioCap,
         FunkHud,
         PhoneIsland,
-        Tutorial
+        Tutorial,
+        Taximeter
     },
     data() {
         return {
@@ -66,11 +70,13 @@ export default Components.register({
                 Progressbar,
                 Notification,
                 Sound,
+                BoomboxAudio,
                 Gangwar,
                 SzenarioCap,
                 FunkHud,
                 PhoneIsland,
                 Tutorial,
+                Taximeter,
                 Announce,
             ]
         }

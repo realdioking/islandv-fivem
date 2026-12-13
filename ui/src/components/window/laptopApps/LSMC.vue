@@ -98,7 +98,7 @@
 											<div class="lsmd_comp_db_value_mem_number text-left flex-fill">
 												DN: {{ officer.id }}</div>
 											<div class="lsmd_comp_db_value_mem_phonenumber text-right flex-fill">
-												Tel. {{ officer.phone }}
+												Tel. <phone-link :number="officer.phone" />
 											</div><div 
                                                 class="lsmd_comp_db_value_mem_duty text-right flex-fill"
                                                 :style="{ color: officer.duty == 1 ? '#006617' : '#66000a' }"
@@ -182,7 +182,7 @@
 								v-bind:key="member.id">
 								<div class="lsmd_emergency_sub_1 col-5">{{ member.name }} <span v-if="member.suspend" class="lspd_suspend_badge">Suspendiert bis {{ formatSuspend(member.suspend) }}</span></div>
 								<div class="lsmd_emergency_sub_2 col-2">Rang {{ member.rank }}</div>
-								<div class="lsmd_emergency_sub_3 col-3">{{ member.number }}</div>
+								<div class="lsmd_emergency_sub_3 col-3"><phone-link :number="member.number" /></div>
 								<div v-if="(userFractionID === 1 && lsmcManage.rank >= 10) || (userFractionID === 3 && userFracRank >= 10)" class="lsmd_emergency_sub_4 col-auto">
 									<button @click="openManageModal(member)" type="submit" class="lsmd_emergency_btn_manage">Verwalten</button>
 								</div>
@@ -195,6 +195,7 @@
                         <div class="lspd_modal_suspend">
                             <div class="lspd_modal_title">Verwalten – {{ selectedMemberForManage ? selectedMemberForManage.name : '' }}</div>
                             <MemberRights v-if="selectedMemberForManage" ref="memberRights" :accountId="selectedMemberForManage.accountID" />
+                            <MemberServiceNumber v-if="selectedMemberForManage" ref="serviceNumber" :accountId="selectedMemberForManage.accountID" />
                             <div class="lspd_modal_buttons">
                                 <button v-if="(userFractionID === 3 && userFracRank >= 10) && selectedMemberForManage && selectedMemberForManage.id !== lsmcManage.currentCharacterId" @click="openSuspendModal(selectedMemberForManage)" type="button" class="lspd_emergency_btn_suspend">Suspendieren</button>
                                 <button v-if="userFractionID === 1 && lsmcManage.rank >= 10" @click="uprank(selectedMemberForManage)" type="button" class="lsmd_emergency_btn_rangup">Rank +</button>
@@ -285,6 +286,7 @@
 <script>
     import Windows from "../../windows.js"
     import MemberRights from "./MemberRights.vue"
+    import MemberServiceNumber from "./MemberServiceNumber.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
     import STREIFEN from "./STREIFEN.vue"
     import { hasTabPermission, LAPTOP_TYPES, TABS } from "../../../../../src/shared/laptop-permissions.js"
@@ -293,6 +295,7 @@
         name: 'LSMC',
         components: {
             MemberRights,
+            MemberServiceNumber,
             RUNDMELDUNG,
             STREIFEN
         },
@@ -371,7 +374,7 @@
         methods: {		
         	// Notruf mit mitgesendeter Nummer: Anrufer direkt über das eigene Handy anrufen (12.12.2026)
         	callable(call) { return /^\d+$/.test(String(call.phone || '')) },
-        	callEmergency(call) { if (this.callable(call)) mp.trigger('smartphone_call', Number(call.phone)) },
+        	callEmergency(call) { if (this.callable(call)) this.$callPhone(call.phone) },
             refreshStreifen: function() {
                 mp.trigger('laptop_lsmc_streifenActive');
             },

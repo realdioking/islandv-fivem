@@ -51,4 +51,6 @@ export const hooks = {
   characterRespawned: new HookList<[IvPlayer]>('characterRespawned'),
   /** Haus/Sprungpunkt verlassen (exitHouseAndJumppoint) beim Tod und beim Fraktionskampf-Respawn. */
   leaveInteriors: new HookList<[IvPlayer]>('leaveInteriors'),
+  /** Beamter hat einen Gefangenen über den Zellen-Ablauf eingesperrt (fraction/prison.ts putInCell, z. B. Haftbefehle). */
+  prisonerJailed: new HookList<[officer: IvPlayer, prisoner: IvPlayer]>('prisonerJailed'),
 };

@@ -44,12 +44,22 @@ Object.assign(g, {
 });
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+/** 13.12.2026: Admin-Log-Einträge getrennt (jede Bau-Aktion wird protokolliert) */
+const adminLogs: { sql: string; params: readonly SqlParam[] }[] = [];
+/** Zeilen, die die Fake-DB auf SELECT … WHERE id = ? liefert (Tabelle → Zeile) – fürs Nachladen nach dem Anlegen */
+const rowsByTable = new Map<string, Row>();
 const fakeDb = {
   async query(sql: string, p: readonly SqlParam[] = []): Promise<Row[]> {
     if (sql.startsWith('SELECT 1 FROM `fraction`')) return p[0] === 3 ? [{}] : [];
-    return [];
+    const m = /^SELECT \* FROM `(\w+)` WHERE `\w+` = \?/.exec(sql);
+    const row = m ? rowsByTable.get(m[1]!) : undefined;
+    return row ? [row] : [];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
+    if (sql.includes('`log_admin`')) {
+      adminLogs.push({ sql, params });
+      return { affectedRows: 1, insertId: 0 };
+    }
     executed.push({ sql, params });
     return { affectedRows: affected, insertId: 42 };
   },
@@ -87,6 +97,8 @@ beforeAll(async () => {
 beforeEach(() => {
   emitted.length = 0;
   executed.length = 0;
+  adminLogs.length = 0;
+  rowsByTable.clear();
   testServer = true;
   affected = 1;
 });
@@ -136,6 +148,7 @@ describe('Bau-Befehle (ADM-01)', () => {
   });
 
   it('/createCam setzt das Objekt 1,2 m tiefer und speichert es', async () => {
+    rowsByTable.set('map_objects', { id: 42, x: 1.2346, y: 2.3457, z: 2.2568, r: 90.1235, object: 299608302 });
     await say(1, '/createCam');
     expect(executed[0]!.params[2]).toBe(2.2568);
     expect(objects.at(-1)![0]).toBe(299608302);

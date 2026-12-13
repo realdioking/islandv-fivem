@@ -38,7 +38,7 @@ const collecting = new Set<number>();
 
 function spawn(o: EventObject): void {
   const model = OBJECT_MODELS[o.object];
-  if (model !== undefined) o.entity = createWorldObject(model, o.pos, o.r);
+  if (model !== undefined) o.entity = createWorldObject(model, o.pos, o.r, 'Event-Objekte');
 }
 
 export async function loadEventObjects(q: Queryable = db()): Promise<number> {

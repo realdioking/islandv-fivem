@@ -1,18 +1,21 @@
 import { arg } from '../../shared/validation';
 import { characterOf, type Character } from '../character/character';
+import { trackAchievement } from '../character/achievements';
 import { businessBankDebit } from '../business/bank';
 import { loadConfig } from '../core/config';
 import type { Queryable, Row } from '../core/db';
 import { db } from '../core/db';
 import { sendWebhook } from '../core/discord';
+import { trackEntity } from '../core/entity-registry';
 import { onClient } from '../core/events';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
-import { addBlip, createWorldPed } from '../core/world-entities';
+import { addBlip, createWorldPed, removeWorldItem } from '../core/world-entities';
 import { world } from '../core/world';
 import { requestPayment } from '../economy/payment';
+import { checkFinance, createLoan, financeDescription, financeInfo, rememberLoan, type LoanQuote } from '../economy/loans';
 import { debitFractionMoneyIfCovered } from '../fraction/bank';
 import { onPressE } from '../keypress/press-e';
 import { setBusinessKeyLookup } from './access';
@@ -160,51 +163,104 @@ export async function refreshDealerOffers(q: Queryable, d: Dealer): Promise<void
   await loadOffers(q, d);
 }
 
+const dealerFromRow = (r: Row): Dealer => ({
+  id: Number(r.id),
+  name: String(r.name ?? ''),
+  ped: String(r.ped ?? ''),
+  x: Number(r.x),
+  y: Number(r.y),
+  z: Number(r.z),
+  r: Number(r.r),
+  money: Number(r.money ?? 0),
+  cam: { x: Number(r.camX), y: Number(r.camY), z: Number(r.camZ) },
+  veh: { x: Number(r.vehX), y: Number(r.vehY), z: Number(r.vehZ ?? r.vehz), r: Number(r.vehR) },
+  maxVehicles: Number(r.maxVehicles ?? 0),
+  ignoreReroll: Number(r.ignoreReroll) === 1,
+  nextRotate: r.nextRotate ? new Date(String(r.nextRotate).replace(' ', 'T')) : new Date(0),
+  offers: [],
+});
+
+/** Autohaus-ID → Ped/Blip, Ausstellungsfahrzeug-ID → Fahrzeug (13.12.2026: Bau-Befehle ohne Neustart) */
+const dealerWorld = new Map<number, { ped: number; blip: number | null }>();
+const displayVehicles = new Map<number, number>();
+function spawnDealerWorld(d: Dealer): void {
+  const ped = createWorldPed(GetHashKey(d.ped), d, d.r, 'Autohaus');
+  const blip = loadConfig().testServer ? addBlip(524, d, 1.0, 33, d.name, 255, true, 'dealers') : null;
+  dealerWorld.set(d.id, { ped, blip });
+}
+/** Angebot laden; fällige Rotation vorher (wie beim Start) */
+async function initOffers(q: Queryable, d: Dealer): Promise<void> {
+  try {
+    if (!d.ignoreReroll && !(Date.now() < d.nextRotate.getTime())) await rotate(q, d);
+    await loadOffers(q, d);
+  } catch (e) {
+    log.error(`Autohaus ${d.id} konnte nicht geladen werden`, e);
+  }
+}
+function spawnDisplayVehicle(s: Row): void {
+  const model = String(s.model ?? '');
+  const ent = trackEntity(CreateVehicleServerSetter(GetHashKey(model), spawnType(model, 0), Number(s.x), Number(s.y), Number(s.z), Number(s.r)), 'vehicle', 'Autohaus-Ausstellung');
+  if (!ent) return;
+  SetVehicleColours(ent, Number(s.primaryColor), Number(s.secondaryColor));
+  SetVehicleNumberPlateText(ent, 'NEUWAGEN');
+  SetVehicleDoorsLocked(ent, 2);
+  FreezeEntityPosition(ent, true);
+  Entity(ent).state.set('shopVeh', true, true);
+  Entity(ent).state.set('engine', false, true);
+  displayVehicles.set(Number(s.id), ent);
+}
+
 export async function loadDealers(q: Queryable): Promise<void> {
   const rows = await q.query('SELECT * FROM `vehicleshop` WHERE `disabled` = 0');
-  const list: Dealer[] = rows.map((r) => ({
-    id: Number(r.id),
-    name: String(r.name ?? ''),
-    ped: String(r.ped ?? ''),
-    x: Number(r.x),
-    y: Number(r.y),
-    z: Number(r.z),
-    r: Number(r.r),
-    money: Number(r.money ?? 0),
-    cam: { x: Number(r.camX), y: Number(r.camY), z: Number(r.camZ) },
-    veh: { x: Number(r.vehX), y: Number(r.vehY), z: Number(r.vehZ ?? r.vehz), r: Number(r.vehR) },
-    maxVehicles: Number(r.maxVehicles ?? 0),
-    ignoreReroll: Number(r.ignoreReroll) === 1,
-    nextRotate: r.nextRotate ? new Date(String(r.nextRotate).replace(' ', 'T')) : new Date(0),
-    offers: [],
-  }));
+  const list: Dealer[] = rows.map(dealerFromRow);
   setDealers(list);
-  const test = loadConfig().testServer;
   for (const d of list) {
-    createWorldPed(GetHashKey(d.ped), d, d.r);
-    if (test) addBlip(524, d, 1.0, 33, d.name, 255, true, 'dealers');
-    try {
-      if (!d.ignoreReroll && !(Date.now() < d.nextRotate.getTime())) await rotate(q, d);
-      await loadOffers(q, d);
-    } catch (e) {
-      log.error(`Autohaus ${d.id} konnte nicht geladen werden`, e);
-    }
+    spawnDealerWorld(d);
+    await initOffers(q, d);
   }
   await loadBusinessVehicleKeys(q);
   // Ausstellungsfahrzeuge (vehicleshop_displayvehicle)
   const shows = await q.query('SELECT * FROM `vehicleshop_displayvehicle` WHERE `disabled` = 0');
-  for (const s of shows) {
-    const model = String(s.model ?? '');
-    const ent = CreateVehicleServerSetter(GetHashKey(model), spawnType(model, 0), Number(s.x), Number(s.y), Number(s.z), Number(s.r));
-    if (!ent) continue;
-    SetVehicleColours(ent, Number(s.primaryColor), Number(s.secondaryColor));
-    SetVehicleNumberPlateText(ent, 'NEUWAGEN');
-    SetVehicleDoorsLocked(ent, 2);
-    FreezeEntityPosition(ent, true);
-    Entity(ent).state.set('shopVeh', true, true);
-    Entity(ent).state.set('engine', false, true);
-  }
+  for (const s of shows) spawnDisplayVehicle(s);
   log.info(`Autohäuser geladen (${list.length}), Ausstellungsfahrzeuge (${shows.length})`);
+}
+
+/**
+ * 13.12.2026 (Bau-Befehle ohne Neustart): ein Autohaus nach /cvs, /cvsc, /cvsv, /cvsvs, /buildmove oder /buildremove
+ * neu aus der Datenbank laden. Ein geladenes Autohaus behält Angebot, Kasse und Rotation; übernommen werden Name,
+ * Position, Kamera und Fahrzeugzone. Ein neues Autohaus lädt sein Angebot wie beim Start. Fehlt die Zeile, ist es entfernt.
+ */
+export async function reloadDealer(q: Queryable, id: number): Promise<void> {
+  const old = dealerWorld.get(id);
+  dealerWorld.delete(id);
+  if (old) {
+    if (DoesEntityExist(old.ped)) DeleteEntity(old.ped);
+    if (old.blip !== null) removeWorldItem(old.blip);
+  }
+  const [r] = await q.query('SELECT * FROM `vehicleshop` WHERE `id` = ? AND `disabled` = 0', [id]);
+  if (!r) {
+    dealers.delete(id);
+    return;
+  }
+  const fresh = dealerFromRow(r);
+  const d = dealers.get(id);
+  if (d) {
+    Object.assign(d, { name: fresh.name, ped: fresh.ped, x: fresh.x, y: fresh.y, z: fresh.z, r: fresh.r, cam: fresh.cam, veh: fresh.veh });
+    spawnDealerWorld(d);
+    return;
+  }
+  dealers.set(id, fresh);
+  spawnDealerWorld(fresh);
+  await initOffers(q, fresh);
+}
+
+/** 13.12.2026: Ausstellungsfahrzeug nach /createdv, /buildmove oder /buildremove neu setzen (altes Fahrzeug wird gelöscht). */
+export async function reloadDisplayVehicle(q: Queryable, id: number): Promise<void> {
+  const ent = displayVehicles.get(id);
+  displayVehicles.delete(id);
+  if (ent && DoesEntityExist(ent)) DeleteEntity(ent);
+  const [r] = await q.query('SELECT * FROM `vehicleshop_displayvehicle` WHERE `id` = ? AND `disabled` = 0', [id]);
+  if (r) spawnDisplayVehicle(r);
 }
 
 /* ---------- Vorschau-Sitzung ---------- */
@@ -221,7 +277,7 @@ function deletePreview(c: Character): void {
 }
 function spawnPreview(c: Character, d: Dealer, model: string): void {
   deletePreview(c);
-  const ent = CreateVehicleServerSetter(GetHashKey(model), spawnType(model, 0), d.veh.x, d.veh.y, d.veh.z, d.veh.r);
+  const ent = trackEntity(CreateVehicleServerSetter(GetHashKey(model), spawnType(model, 0), d.veh.x, d.veh.y, d.veh.z, d.veh.r), 'vehicle', 'Autohaus-Vorschau');
   if (!ent) return;
   SetEntityRoutingBucket(ent, SHOWROOM_BUCKET_BASE + c.accountId);
   SetVehicleColours(ent, 111, 111);
@@ -293,12 +349,29 @@ export async function openDealer(p: IvPlayer, c: Character, d: Dealer): Promise<
   p.dimension = SHOWROOM_BUCKET_BASE + c.accountId;
   spawnPreview(c, d, d.offers[0]!.model);
   p.triggerEvent('carshop_setCam', d.cam.x, d.cam.y, d.cam.z, d.veh.x, d.veh.y, d.veh.z);
-  p.triggerEvent('window_show', 'Vehicleshop', JSON.stringify({ id: d.id, vehicles, businessCarBuy, fractionLeader }));
+  // 13.12.2026 Kredite: Finanzierungsangebot (Vorschau im Fenster; der Server rechnet beim Abschluss neu)
+  const finance = financeInfo(c, 'vehicle');
+  p.triggerEvent('window_show', 'Vehicleshop', JSON.stringify({ id: d.id, vehicles, businessCarBuy, fractionLeader, finance }));
   p.triggerEvent('mouse_set', true);
 }
 
 /* ---------- Kauf privat ---------- */
-export async function buyPrivate(p: IvPlayer, c: Character, shopId: number, vehId: number): Promise<void> {
+/** 13.12.2026 Kredite: Finanzierungswunsch beim Privatkauf (Anzahlung in %, Laufzeit in Paydays) */
+export interface FinanceRequest {
+  downPercent: number;
+  term: number;
+}
+const insertPrivateVehicle = (q: Queryable, vehId: number, characterId: number, o: Offer) =>
+  q.execute(
+    "INSERT INTO `character_vehicles` (`vehicleID`, `ownerCharacterID`, `numberPlate`, `x`, `y`, `z`, `r`, `inGarage`, `garageID`, `towed`, `tuning`) VALUES (?, ?, '', 0, 0, 0, 0, 1, ?, 0, 0)",
+    [vehId, characterId, newCarGarage(o)],
+  );
+
+/**
+ * Privatkauf bar/Karte oder – mit `finance` – finanziert (13.12.2026, economy/loans.ts): dann zahlt der Spieler nur
+ * die Anzahlung; Fahrzeug, Kredit und Anzahlung werden in einer DB-Transaktion geschrieben.
+ */
+export async function buyPrivate(p: IvPlayer, c: Character, shopId: number, vehId: number, finance?: FinanceRequest): Promise<void> {
   const d = sessionDealer(p, c, shopId);
   const o = d && offerOf(d, vehId);
   if (!d || !o) return;
@@ -314,12 +387,28 @@ export async function buyPrivate(p: IvPlayer, c: Character, shopId: number, vehI
   const price = Number(row?.price ?? o.price);
   const voucher = VOUCHERS.find(([item]) => c.inv.hasItem(item));
   const buyPrice = voucher ? price - price * voucher[1] : price;
-  requestPayment(c, 'Fahrzeughändler', `Fahrzeugkauf (VehicleID: ${vehId})`, buyPrice, (cc) =>
+  let loanQuote: LoanQuote | undefined;
+  if (finance) {
+    const check = checkFinance(c, 'vehicle', buyPrice, finance.downPercent, finance.term);
+    if ('error' in check) {
+      notify(p, 'red', 'Finanzierung', check.error);
+      return;
+    }
+    loanQuote = check.quote;
+  }
+  const title = loanQuote ? 'Fahrzeugfinanzierung' : 'Fahrzeughändler';
+  const description = loanQuote ? financeDescription(`Fahrzeug (VehicleID: ${vehId})`, loanQuote) : `Fahrzeugkauf (VehicleID: ${vehId})`;
+  requestPayment(c, title, description, loanQuote ? loanQuote.downPayment : buyPrice, (cc, paidWith) =>
     // Audit 12.12.2026: Sperre je Charakter+Modell und je limitiertem Modell – zwischen Prüfung und INSERT liegen awaits
     withPurchaseLocks([`char:${cc.characterId}:${vehId}`, ...(o.limit !== -1 ? [`limited:${vehId}`] : [])], async () => {
       // Erneut prüfen: Zahlungsfenster kann lange offen sein (Limit, Doppelkauf)
       if (o.limit !== -1 && o.limit <= (await soldCount(vehId))) throw new Error('ausverkauft');
       if (await exists('SELECT `id` FROM `character_vehicles` WHERE `vehicleID` = ? AND `ownerCharacterID` = ?', [vehId, cc.characterId])) throw new Error('bereits im Besitz');
+      if (loanQuote) {
+        // 13.12.2026: Kreditbedingungen erneut prüfen (inzwischen anderer Kredit, Einstellung geändert)
+        const again = checkFinance(cc, 'vehicle', buyPrice, loanQuote.downPercent, loanQuote.term);
+        if ('error' in again || again.quote.downPayment !== loanQuote.downPayment || again.quote.totalDue !== loanQuote.totalDue) throw new Error('Finanzierung nicht mehr möglich');
+      }
       // BUG-54: Gutschein erst nach der Zahlung abgezogen – wer ihn vorher ablegte, behielt Rabatt und Gutschein.
       // Audit 12.12.2026: und erst nach den Prüfungen oben (vorher war er bei „ausverkauft“ weg)
       if (voucher) {
@@ -329,16 +418,25 @@ export async function buyPrivate(p: IvPlayer, c: Character, shopId: number, vehI
       // 12.12.2026: erst das Fahrzeug anlegen, dann Händler gutschreiben und melden. Vorher lief die Gutschrift
       // davor – scheiterte das INSERT, erstattete requestPayment dem Käufer, der Händler behielt seine 3 %.
       try {
-        await db().execute(
-          "INSERT INTO `character_vehicles` (`vehicleID`, `ownerCharacterID`, `numberPlate`, `x`, `y`, `z`, `r`, `inGarage`, `garageID`, `towed`, `tuning`) VALUES (?, ?, '', 0, 0, 0, 0, 1, ?, 0, 0)",
-          [vehId, cc.characterId, newCarGarage(o)],
-        );
+        if (loanQuote) {
+          // 13.12.2026: Fahrzeug, Kredit, Protokoll und Anzahlung atomar
+          const q = loanQuote;
+          const loan = await db().transaction(async (tx) => {
+            const ins = await insertPrivateVehicle(tx, vehId, cc.characterId, o);
+            return createLoan(tx, cc, 'vehicle', ins.insertId, o.displayName || `Fahrzeug ${vehId}`, q, paidWith);
+          });
+          rememberLoan(loan);
+        } else await insertPrivateVehicle(db(), vehId, cc.characterId, o);
       } catch (e) {
         if (voucher) cc.inv.addItem(voucher[0], 1); // 12.12.2026: Gutschein zurück, Geld erstattet requestPayment
         throw e;
       }
       await creditDealer(d, price).catch((e) => log.error(`Händlergutschrift (Händler ${d.id}) nicht gespeichert`, e));
-      notify(cc.player, 'green', 'Autohaus', `Du hast das Auto für ${buyPrice}$ gekauft!`);
+      trackAchievement(cc, 'vehiclesBought'); // Erfolge: Privatkauf beim Autohaus (13.12.2026)
+      if (loanQuote) {
+        log.info(`Fahrzeug ${vehId} finanziert gekauft von Charakter ${cc.characterId}: Anzahlung ${loanQuote.downPayment}, Kredit ${loanQuote.principal}, ${loanQuote.term} Raten à ${loanQuote.installment}`);
+        notify(cc.player, 'green', 'Autohaus', `Du hast das Auto finanziert gekauft! Anzahlung ${loanQuote.downPayment}$, ${loanQuote.term} Raten à ${loanQuote.installment}$ werden im Payday abgebucht.`);
+      } else notify(cc.player, 'green', 'Autohaus', `Du hast das Auto für ${buyPrice}$ gekauft!`);
   }));
 }
 
@@ -523,7 +621,7 @@ export async function startTestDrive(p: IvPlayer, c: Character, vehId: number): 
   const bucket = TEST_DRIVE.bucketBase + c.accountId;
   // Audit 12.12.2026: erst spawnen und prüfen, dann abbuchen (vorher: Geld weg, auch wenn kein Fahrzeug entstand)
   const { x, y, z } = TEST_DRIVE.spawn;
-  const veh = CreateVehicleServerSetter(GetHashKey(model), spawnType(model, 0), x, y, z, TEST_DRIVE.heading);
+  const veh = trackEntity(CreateVehicleServerSetter(GetHashKey(model), spawnType(model, 0), x, y, z, TEST_DRIVE.heading), 'vehicle', 'Probefahrt');
   if (!veh || !DoesEntityExist(veh)) {
     c.inVehicleTest = false;
     notify(p, 'red', 'Probefahrt', 'Das Fahrzeug für die Probefahrt konnte nicht erzeugt werden.');
@@ -602,6 +700,12 @@ export function registerDealers(): void {
   onClient('carshop_left', [arg.int(), arg.str(64)] as const, browse);
   // Fahrzeugtyp (3. Argument) ignoriert: die Garage folgt aus dem Angebot (SEC-44)
   onClient('carshop_buycar', [arg.int(), arg.int()] as const, withChar((p, c, shopId: number, vehId: number) => buyPrivate(p, c, shopId, vehId)));
+  // 13.12.2026 Kredite: (Händler, Fahrzeug, Anzahlung %, Laufzeit Paydays) – Grenzen prüft checkFinance
+  onClient(
+    'carshop_buycarFinanced',
+    [arg.int(), arg.int(), arg.int(1, 100), arg.int(1, 1000)] as const,
+    withChar((p, c, shopId: number, vehId: number, downPercent: number, term: number) => buyPrivate(p, c, shopId, vehId, { downPercent, term })),
+  );
   onClient('carshop_buycarFraction', [arg.int(), arg.int()] as const, withChar((p, c, shopId: number, vehId: number) => buyFraction(p, c, shopId, vehId)));
   onClient('carshop_buycarBusiness', [arg.int(), arg.int()] as const, withChar((p, c, shopId: number, vehId: number) => buyBusiness(p, c, shopId, vehId)));
   onClient('carshop_tryVeh', [arg.int()] as const, withChar((p, c, vehId: number) => startTestDrive(p, c, vehId)));

@@ -92,7 +92,7 @@
 										<div class="special_comp_db_value_mem_codename">{{ officer.codename }}</div>
 										<div class="d-flex flex-row">
 											<div class="special_comp_db_value_mem_number text-left flex-fill">
-												Tel. {{ officer.phone }}
+												Tel. <phone-link :number="officer.phone" />
 											</div><div 
 											class="special_comp_db_value_mem_duty text-right flex-fill"
 											:style="{ color: officer.duty == 1 ? '#006617' : '#66000a' }"
@@ -123,7 +123,7 @@
 								<div class="special_emergency_sub_4 text-left col-3">Rang {{ member.rank }}</div>
 								<div class="special_emergency_sub_4 text-left col-3">{{ member.rankname }}</div>
 								<div class="special_emergency_sub_3 text-left col-2">{{ member.codename }}</div>
-								<div class="special_emergency_sub_5 text-left col-4">{{ member.number }}</div>
+								<div class="special_emergency_sub_5 text-left col-4"><phone-link :number="member.number" /></div>
 							</div>
 						</div>
 					</div>

@@ -1,4 +1,5 @@
 import { playAnimation, stopAnimation } from '../character/animation';
+import { hideHandProp, showHandProp } from '../character/hand-props';
 import { characterOf, type Character } from '../character/character';
 import { onClient } from '../core/events';
 import { logKeypress } from '../core/gamelog';
@@ -98,6 +99,8 @@ export async function openLaptop(p: IvPlayer, c: Character): Promise<void> {
   if (!inVehicle(p) && c.inv.getItemAmount(LAPTOP_ITEM) > 0) {
     playAnimation(c, ANIM[0], ANIM[1], { flag: 49, duration: -1 });
     p.data.set('tabletAnim', true);
+    // 13.12.2026: Tablet passend zur Animation in der Hand (character/hand-props.ts)
+    showHandProp(p, 'tablet');
   }
   let business: string | undefined;
   if (c.inBusiness && c.businessId > 0) {
@@ -114,6 +117,7 @@ export function registerLaptopCore(): void {
     if (c) await openLaptop(p, c);
   });
   onClient('press_f3_stop', [], (p) => {
+    hideHandProp(p); // 13.12.2026: Tablet aus der Hand – auch ohne Animationsstopp (Tod/Fesseln/Fahrzeug)
     const c = characterOf(p);
     if (c && p.data.get('tabletAnim') && !inVehicle(p) && !c.dead && !c.cuffed && !c.policeCuffed) stopAnimation(c); // Audit 12.12.2026
     p.data.delete('tabletAnim');

@@ -63,6 +63,8 @@ export const LOG_TABLES: Readonly<Record<string, { category: LogCategory; reason
   log_death: { category: 'support', reason: 'Tode – Rückerstattung nach Tod, Beschwerden' },
   log_login: { category: 'support', reason: 'Logins – Account-Übernahme, Zugriffsnachweis' },
   log_fractionactivity: { category: 'support', reason: 'Fraktionsbeitritte/-austritte – Mitgliedschaftsstreit' },
+  log_door_access: { category: 'support', reason: 'Fraktionstüren/-Jumppoints auf-/abgeschlossen (V054) – /tuerlog der Fraktionsleitung' },
+  log_service_number: { category: 'support', reason: 'Dienstnummer-Änderungen (V058) – Verwaltungs-Tab der Leitung, Nachweis bei Streit (Betreiber: 1 Monat)' },
   // C – von Spielfunktionen gelesen
   log_activity: { category: 'feature', reason: 'Tagesaktivität; Waffenherstellung liest den heutigen Wert' },
   log_weaponcreated: { category: 'feature', reason: 'Tageszähler Waffenherstellung (liest heute)' },

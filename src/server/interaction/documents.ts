@@ -20,6 +20,8 @@ export interface CivildutyFake {
   firstAid: boolean;
   transport: boolean;
   weapon: boolean;
+  /** Jagdschein (V052, 13.12.2026) */
+  hunting: boolean;
 }
 
 const fakes = new WeakMap<Character, CivildutyFake>();
@@ -58,6 +60,7 @@ export function civildutyFake(c: Character, rand: () => number = Math.random): C
     firstAid: next(rand, 0, 2) === 0,
     transport: next(rand, 0, 2) === 0,
     weapon: next(rand, 0, 2) === 0,
+    hunting: next(rand, 0, 2) === 0,
   };
   fakes.set(c, f);
   return f;
@@ -130,10 +133,10 @@ export function licensesJson(c: Character): string {
   else if (c.civildutyActive) name = 'Unbekannt';
   else if (c.fractionId >= 1 && c.fractionId <= 10 && c.duty) name = 'Unbekannt';
   else name = `${c.firstname} ${c.lastname}`;
-  let l = { car: c.car, truck: c.truck, bike: c.bike, boat: c.boat, planeA: c.planeA, planeB: c.planeB, weapon: c.weapon, firstAid: c.firstAid, transport: c.transport };
+  let l = { car: c.car, truck: c.truck, bike: c.bike, boat: c.boat, planeA: c.planeA, planeB: c.planeB, weapon: c.weapon, firstAid: c.firstAid, transport: c.transport, hunting: c.hunting };
   if (c.civildutyActive) {
     const f = civildutyFake(c);
-    l = { car: f.car, truck: f.truck, bike: f.bike, boat: f.boat, planeA: f.planeA, planeB: f.planeB, weapon: f.weapon, firstAid: f.firstAid, transport: f.transport };
+    l = { car: f.car, truck: f.truck, bike: f.bike, boat: f.boat, planeA: f.planeA, planeB: f.planeB, weapon: f.weapon, firstAid: f.firstAid, transport: f.transport, hunting: f.hunting };
   }
   return JSON.stringify({ name, ...l });
 }

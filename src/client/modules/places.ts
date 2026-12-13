@@ -1,4 +1,5 @@
 import { onEvent } from '../core/events';
+import { requestIpl } from '../core/ipls';
 import { loadModel } from '../core/util';
 
 /**
@@ -91,11 +92,11 @@ export function initPlaces(): void {
   onEvent('ped_set', (json: string) => void spawnPeds(parse<PedData>(json)));
 
   // BUG-145: Load/MissingTextures.cs war im Bestand nie gestartet – auf Empfehlung aktiviert (Kartenlücken schließen)
-  for (const ipl of ['canyonrvrdeep', 'bh1_47_joshhse_unburnt_lod', 'bh1_47_joshhse_unburnt']) RequestIpl(ipl);
+  for (const ipl of ['canyonrvrdeep', 'bh1_47_joshhse_unburnt_lod', 'bh1_47_joshhse_unburnt']) requestIpl(ipl, 'places');
   // DeleteWorldProp(hash, pos, 3) → clientseitig ausblenden; Hash als vorzeichenbehaftete 32-Bit-Zahl
   CreateModelHide(981.793, -117.7915, 79.14375, 3, 2666341602 | 0, true);
   CreateModelHide(-875.4845, 18.12612, 44.4434, 3, 3450140131 | 0, true);
-  RequestIpl('ch_DLC_Arcade');
+  requestIpl('ch_DLC_Arcade', 'places');
   for (const set of ARCADE_SETS) ActivateInteriorEntitySet(ARCADE_INTERIOR, set);
   RefreshInterior(ARCADE_INTERIOR);
 }

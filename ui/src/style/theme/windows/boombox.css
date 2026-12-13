@@ -7,3 +7,5 @@ body.theme-new .player .timeline .controllers .back,
 body.theme-new .player .timeline .controllers .play,
 body.theme-new .player .timeline .controllers .forward { background: var(--iv-surface-2); color: var(--iv-text); border: 1px solid var(--iv-border); }
 body.theme-new .player .timeline .controllers .play:hover { background: var(--iv-accent-soft); }
+body.theme-new .player .timeline .volume { color: var(--iv-text); }
+body.theme-new .player .timeline .volume .volume_slider { accent-color: var(--iv-accent); }

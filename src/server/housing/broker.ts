@@ -12,6 +12,7 @@ import { despawnAndForget, vehicleByEntity, vehicleById } from '../vehicles/vehi
 import { allHouses, houseById, resetHouseOccupancy, type House } from './houses';
 import { allStorages, countStorages, removeKeys, STORAGE_LIMIT, storageById } from './storage';
 import { roundMoney } from '../../shared/math';
+import { hasOpenLoan, LOAN_LOCK_TEXT } from '../economy/loans';
 
 /**
  * Makler und Export-Händler (RemoteEvent/Broker/BrokerEvent.cs, ItemRessource Item 96 „Vertrag“, PressE „Export Händler“).
@@ -96,6 +97,8 @@ function ownerOf(kind: Kind, id: number): number {
   }
   return storageById(id)?.ownerCharacterId ?? 0;
 }
+/** 13.12.2026 Kredite: auf Fahrzeug/Haus läuft ein Kredit → weder verkauf- noch übertragbar (economy/loans.ts) */
+const loanLocked = (kind: Kind, id: number) => kind !== 'storage' && hasOpenLoan(kind, id);
 function basePrice(kind: Kind, id: number): number | undefined {
   if (kind === 'vehicle') return vehicleById(id)?.price;
   if (kind === 'house') return houseById(id)?.price;
@@ -119,6 +122,7 @@ function useContract(p: IvPlayer, c: Character): void {
     const v = vehicleByEntity(ent);
     if (!v || v.id <= 0) return;
     if (v.nontradeable) return notify(p, 'red', 'Broker', 'Das Fahrzeug kann nicht weitergegeben werden!');
+    if (loanLocked('vehicle', v.id)) return notify(p, 'red', 'Broker', LOAN_LOCK_TEXT);
     const owner = near(v.ownerCharacterId);
     if (owner) open('vehicle', v.id, owner);
     return;
@@ -126,6 +130,7 @@ function useContract(p: IvPlayer, c: Character): void {
   for (const h of allHouses()) {
     if (!h.sold || p.distanceTo({ x: h.x, y: h.y, z: h.z }) > HOUSE_RANGE) continue;
     const owner = near(h.ownerCharacterId);
+    if (owner && loanLocked('house', h.id)) return notify(p, 'red', 'Broker', LOAN_LOCK_TEXT);
     if (owner) return open('house', h.id, owner);
   }
   const storage = [...allStorages()].find((s) => s.ownerCharacterId >= 1 && p.distanceTo({ x: s.x, y: s.y, z: s.z }) <= STORAGE_RANGE && near(s.ownerCharacterId));
@@ -138,6 +143,7 @@ export function brokerRequest(p: IvPlayer, c: Character, isStorage: boolean, isH
   if (!d || d.stage !== 'draft' || !fresh(d.at) || d.kind !== kind || d.id !== id) return;
   const base = basePrice(kind, id);
   if (base === undefined || ownerOf(kind, id) !== d.sellerId) return;
+  if (loanLocked(kind, id)) return notify(p, 'red', 'Verkauf', LOAN_LOCK_TEXT);
   if (base / 2 > price) return notify(p, 'red', 'Verkauf', 'Der Betrag ist nicht gültig! Der Mindestbetrag muss eingehalten werden!');
   const buyer = byName(name);
   const seller = byCharId(d.sellerId);
@@ -153,6 +159,7 @@ const dealFor = (c: Character, role: 'sellerId' | 'buyerId', stage: Deal['stage'
 export function acceptFirst(_p: IvPlayer, c: Character): void {
   const d = dealFor(c, 'sellerId', 'seller');
   if (!d || ownerOf(d.kind, d.id) !== c.characterId) return;
+  if (loanLocked(d.kind, d.id)) return notify(c.player, 'red', 'Verkauf', LOAN_LOCK_TEXT);
   const buyer = byCharId(d.buyerId);
   const broker = byCharId(d.brokerId);
   if (!buyer) return;
@@ -168,6 +175,7 @@ export async function acceptSecond(p: IvPlayer, c: Character): Promise<void> {
   if (c.moneyHand - d.price < 0) return notify(p, 'red', 'Makler', 'Du hast nicht genug Geld mit!');
   const seller = byCharId(d.sellerId);
   if (!seller || ownerOf(d.kind, d.id) !== seller.characterId) return;
+  if (loanLocked(d.kind, d.id)) return notify(p, 'red', 'Makler', LOAN_LOCK_TEXT);
   const broker = byCharId(d.brokerId);
   if (!broker) return notify(p, 'red', 'Makler', 'Der Makler ist nicht vor Ort!');
   const sellerName = fullName(seller);
@@ -228,6 +236,7 @@ export function sellState(_p: IvPlayer, c: Character, id: number): void {
   if (!d || d.stage !== 'draft' || !fresh(d.at) || d.kind !== 'house' || d.id !== id) return;
   const h = houseById(id);
   if (!h || ownerOf('house', id) !== d.sellerId) return;
+  if (loanLocked('house', id)) return notify(c.player, 'red', 'Verkauf', LOAN_LOCK_TEXT);
   const owner = byCharId(d.sellerId);
   if (!owner) return;
   deals.delete(c.characterId);
@@ -240,6 +249,7 @@ export async function acceptHouseState(p: IvPlayer, c: Character): Promise<void>
   if (!offer || !fresh(offer.at)) return;
   const h: House | undefined = houseById(offer.houseId);
   if (!h || c.ownHouse !== h.id || !h.sold || h.ownerCharacterId !== c.characterId) return;
+  if (loanLocked('house', h.id)) return notify(p, 'red', 'Makler', LOAN_LOCK_TEXT);
   stateOffers.delete(c.characterId);
   c.handTransaction('Hausverkauf', roundMoney(h.price * STATE_SHARE));
   c.ownHouse = 0;
@@ -268,6 +278,10 @@ function pressEExport(p: IvPlayer, c: Character): boolean {
     notify(p, 'red', 'Export', 'Du bist nicht der Besitzer!');
     return true;
   }
+  if (loanLocked('vehicle', v.id)) {
+    notify(p, 'red', 'Export', LOAN_LOCK_TEXT);
+    return true;
+  }
   const price = roundMoney(v.price * EXPORT_SHARE);
   exportOffers.set(c.characterId, { vehicleId: v.id, price, at: Date.now() });
   showBroker(p, { id: v.id, isHouse: false, name: EXPORT_NAME, owner: fullName(c), price, sendRequest: true, ownRequest: true, firstRequest: false });
@@ -281,6 +295,7 @@ export async function acceptExport(p: IvPlayer, c: Character, name: string): Pro
   exportOffers.delete(c.characterId);
   const v = vehicleById(offer.vehicleId);
   if (!v || v.ownerCharacterId !== c.characterId || v.nontradeable || !atExport(p)) return;
+  if (loanLocked('vehicle', v.id)) return notify(p, 'red', 'Export', LOAN_LOCK_TEXT);
   despawnAndForget(v);
   notify(p, 'green', EXPORT_NAME, `Du hast dein Fahrzeug für $${offer.price} verkauft!`);
   c.handTransaction('Fahrzeug verkauft am Export Händler', offer.price);

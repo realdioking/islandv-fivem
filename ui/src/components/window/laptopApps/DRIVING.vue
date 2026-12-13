@@ -95,7 +95,7 @@
 											<div class="fs_comp_db_value_mem_number text-left flex-fill">
 												DN: {{ officer.id }}</div>
 											<div class="fs_comp_db_value_mem_phonenumber text-right flex-fill">
-												Tel. {{ officer.phone }}
+												Tel. <phone-link :number="officer.phone" />
 											</div>
 											<div 
                                                 class="fs_comp_db_value_mem_duty text-right flex-fill"
@@ -124,7 +124,7 @@
                             <div class="lspd_emergency_sub" v-for="service in drivingServices" v-bind:key="service.id">
                                 <div class="lspd_emergency_sub_1 col-2">{{service.name}}</div>
                                 <div class="lspd_emergency_sub_2 col-6">{{service.text}}</div>
-                                <div class="lspd_emergency_sub_3 col-2">{{service.phone}}</div>
+                                <div class="lspd_emergency_sub_3 col-2"><phone-link :number="service.phone" /></div>
 								<div class="lspd_emergency_sub_4 col-1"><button @click="setWayPoint(service)"
 										type="submit" class="lspd_emergency_btn_green">Route</button></div>
                                 <div class="lspd_emergency_sub_5 col-1" v-if="service.acceptedBy">{{service.acceptedBy}}</div>
@@ -197,6 +197,13 @@
                                         class="fs_emergency_btn_green">Ausstellen</button></div>
                             </div>
 
+                            <!-- 13.12.2026 Jagdschein (V052, Lizenz-ID 8 in laptop/driving.ts) -->
+                            <div class="fs_emergency_sub">
+                                <div class="fs_emergency_sub_1 col-10">Jagdschein</div>
+                                <div class="fs_emergency_sub_4 col-auto"><button type="submit" @click="giveLicense(8)"
+                                        class="fs_emergency_btn_green">Ausstellen</button></div>
+                            </div>
+
                         </div>
                     </div>
 
@@ -218,7 +225,7 @@
                                 v-bind:key="member.id">
                                 <div class="fs_emergency_sub_1 col-5">{{ member.name }} <span v-if="member.suspend" class="lspd_suspend_badge">Suspendiert bis {{ formatSuspend(member.suspend) }}</span></div>
                                 <div class="fs_emergency_sub_2 col-2">Rang {{ member.rank }}</div>
-                                <div class="fs_emergency_sub_3 col-3">{{ member.number }}</div>
+                                <div class="fs_emergency_sub_3 col-3"><phone-link :number="member.number" /></div>
                                 <div v-if="(userFractionID === 4 && drivingManage.rank >= 10) || (userFractionID === 3 && userFracRank >= 10)" class="fs_emergency_sub_4 col-auto">
                                     <button @click="openManageModal(member)" type="submit" class="fs_emergency_btn_manage">Verwalten</button>
                                 </div>
@@ -232,6 +239,7 @@
                         <div class="lspd_modal_suspend">
                             <div class="lspd_modal_title">Verwalten – {{ selectedMemberForManage ? selectedMemberForManage.name : '' }}</div>
                             <MemberRights v-if="selectedMemberForManage" ref="memberRights" :accountId="selectedMemberForManage.accountID" />
+                            <MemberServiceNumber v-if="selectedMemberForManage" ref="serviceNumber" :accountId="selectedMemberForManage.accountID" />
                             <div class="lspd_modal_buttons">
                                 <button v-if="(userFractionID === 3 && userFracRank >= 10) && selectedMemberForManage && selectedMemberForManage.id !== drivingManage.currentCharacterId" @click="openSuspendModal(selectedMemberForManage)" type="button" class="lspd_emergency_btn_suspend">Suspendieren</button>
                                 <button v-if="userFractionID === 4 && drivingManage.rank >= 10" @click="uprank(selectedMemberForManage)" type="button" class="fs_emergency_btn_rangup">Rank +</button>
@@ -321,6 +329,7 @@
 <script>
     import Windows from "../../windows.js"
     import MemberRights from "./MemberRights.vue"
+    import MemberServiceNumber from "./MemberServiceNumber.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
     import STREIFEN from "./STREIFEN.vue"
     import { hasTabPermission, LAPTOP_TYPES, TABS } from "../../../../../src/shared/laptop-permissions.js"
@@ -329,6 +338,7 @@
         name: 'DRIVING',
         components: {
             MemberRights,
+            MemberServiceNumber,
             RUNDMELDUNG,
             STREIFEN
         },

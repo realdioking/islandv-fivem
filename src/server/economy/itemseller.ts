@@ -89,11 +89,13 @@ export async function loadItemSellers(q: Queryable = db()): Promise<void> {
   for (const r of await q.query('SELECT * FROM `item_seller`')) {
     const id = n(r.id);
     const s: ItemSeller = { id, name: String(r.name ?? ''), pos: { x: n(r.x), y: n(r.y), z: n(r.z) }, r: n(r.r), ped: String(r.ped ?? ''), fractionId: n(r.fractionID), items: new Map() };
-    for (const it of items.filter((i) => n(i.itemSellerID) === id)) {
+    // 13.12.2026: Spalte heißt `item_seller_id` (Dump/Live-DB, Bestand ItemSellerHandler.cs) – vorher wurde
+    // `itemSellerID` gelesen (immer undefined → 0), sodass kein Händler Items führte
+    for (const it of items.filter((i) => n(i.item_seller_id ?? i.itemSellerID) === id)) {
       s.items.set(n(it.itemID), { itemId: n(it.itemID), price: n(it.price), text: String(it.text ?? ''), description: String(it.description ?? ''), fn: String(it.function ?? '') });
     }
     sellers.set(id, s);
-    if (s.ped && typeof CreatePed === 'function') createWorldPed(GetHashKey(s.ped), s.pos, s.r);
+    if (s.ped && typeof CreatePed === 'function') createWorldPed(GetHashKey(s.ped), s.pos, s.r, 'Ankäufer');
   }
   log.info(`${sellers.size} Item-Händler geladen`);
 }

@@ -19,6 +19,12 @@ export interface ClientEventOptions {
   requireExpectation?: boolean;
   /** Eigenes Ratenlimit-Gewicht (Standard 1). */
   cost?: number;
+  /**
+   * Nacheinander mit den übrigen Events desselben Spielers ausführen (Standard: true, siehe „Serialisierung je Spieler“).
+   * false nur mit Begründung am Aufruf: sehr häufige, rein synchrone Sync-/Positionsmeldungen oder Abbruch-Events,
+   * die einen laufenden (wartenden) Handler desselben Spielers unterbrechen müssen.
+   */
+  serial?: boolean;
 }
 
 export function onClient<S extends readonly ArgSpec<unknown>[]>(
@@ -29,8 +35,8 @@ export function onClient<S extends readonly ArgSpec<unknown>[]>(
 ): void {
   if (registered.has(name)) throw new Error(`Event "${name}" ist bereits registriert`);
   registered.add(name);
-  const { requireLogin = true, requireExpectation = false, cost = 1 } = opts;
-  onNet(name, async (...raw: unknown[]) => {
+  const { requireLogin = true, requireExpectation = false, cost = 1, serial = true } = opts;
+  onNet(name, (...raw: unknown[]): Promise<void> | undefined => {
     const src = source;
     // Kein Anlegen hier: Events nach playerDropped dürfen keinen neuen Registereintrag erzeugen.
     const player = players.find(src);
@@ -47,14 +53,137 @@ export function onClient<S extends readonly ArgSpec<unknown>[]>(
       log.warn(`Unerwarteter Callback ${name} von Spieler ${src} verworfen`);
       return;
     }
-    try {
-      const args = parseArgs(specs, raw);
-      await handler(player, ...args);
-    } catch (e) {
-      if (e instanceof ValidationError) log.warn(`Ungültige Daten für ${name} von Spieler ${src}: ${e.message}`);
-      else log.error(`Fehler in ${name} (Spieler ${src})`, e);
-    }
+    // Prüfungen (Ratenlimit, Login, Erwartung) beim Eingang wie bisher; nur die Ausführung wird eingereiht.
+    const run = async (): Promise<void> => {
+      try {
+        const args = parseArgs(specs, raw);
+        await handler(player, ...args);
+      } catch (e) {
+        if (e instanceof ValidationError) log.warn(`Ungültige Daten für ${name} von Spieler ${src}: ${e.message}`);
+        else log.error(`Fehler in ${name} (Spieler ${src})`, e);
+      }
+    };
+    return serial ? enqueueSerial(player.id, name, run) : run();
   });
+}
+
+/* ---------- Serialisierung je Spieler (13.12.2026, Betreiberfreigabe) ----------
+ * Asynchrone Handler eines Spielers liefen bisher parallel: Ein Doppelklick oder zwei Events kurz nacheinander
+ * konnten sich über ein await hinweg überholen (doppelte Buchung, doppelte Entnahme). Jetzt läuft je Spieler immer nur
+ * ein Handler; weitere Events warten in Eingangsreihenfolge. Chat-Befehle (chat_send) laufen über dieselbe Schlange.
+ *
+ * Kein Deadlock:
+ * - Ein Handler kann kein weiteres Client-Event desselben Spielers direkt auslösen (lokale Server-Events tragen keine
+ *   Spieler-Quelle und werden oben verworfen); Wiedereintritt in die eigene Schlange ist damit ausgeschlossen.
+ * - Wartet ein Handler auf etwas, das erst ein späteres Event desselben Spielers liefert, oder hängt er (DB, Timer),
+ *   gibt ein Zeitlimit die Schlange nach SERIAL_TIMEOUT_MS mit Log-Warnung frei; der Handler läuft weiter.
+ *   Der Zeitgeber existiert nur, solange tatsächlich Events hinter einem laufenden Handler warten.
+ * - Fehler im Handler werden in run() gefangen; die Schlange geht danach immer weiter.
+ * Ein Spieler mit leerer Schlange hat keinen Eintrag (kein Speicherwachstum); beim Verlassen werden wartende Events
+ * verworfen (clearPlayerEventState). Pro-System-Sperren (withVehicleLock, withChatLock …) bleiben zusätzlich bestehen –
+ * sie schützen spielerübergreifend.
+ */
+
+/** Höchstdauer, die ein Handler die Schlange seines Spielers blockieren darf (ms). */
+export const SERIAL_TIMEOUT_MS = 10_000;
+/** Höchstzahl wartender Events je Spieler; darüber wird verworfen (Schutz bei hängendem Handler). */
+export const MAX_PENDING_PER_PLAYER = 50;
+
+interface SerialJob {
+  name: string;
+  run: () => Promise<void>;
+  /** Löst das Promise des Aufrufers auf (nach dem Handler oder beim Verwerfen). */
+  settle: () => void;
+}
+interface SerialLane {
+  /** Kennung des laufenden Jobs; null = frei */
+  current: symbol | null;
+  currentName: string;
+  since: number;
+  waiting: SerialJob[];
+  timer: ReturnType<typeof setTimeout> | null;
+}
+const lanes = new Map<number, SerialLane>();
+
+function enqueueSerial(playerId: number, name: string, run: () => Promise<void>): Promise<void> {
+  let lane = lanes.get(playerId);
+  if (!lane) {
+    lane = { current: null, currentName: '', since: 0, waiting: [], timer: null };
+    lanes.set(playerId, lane);
+  }
+  const l = lane;
+  return new Promise<void>((settle) => {
+    const job: SerialJob = { name, run, settle };
+    if (l.current === null) {
+      startJob(playerId, l, job);
+      return;
+    }
+    if (l.waiting.length >= MAX_PENDING_PER_PLAYER) {
+      log.warn(`Warteschlange voll: ${name} von Spieler ${playerId} verworfen (${l.currentName} läuft noch)`);
+      settle();
+      return;
+    }
+    l.waiting.push(job);
+    armTimeout(playerId, l);
+  });
+}
+
+function startJob(playerId: number, lane: SerialLane, job: SerialJob): void {
+  const token = Symbol(job.name);
+  lane.current = token;
+  lane.currentName = job.name;
+  lane.since = Date.now();
+  // Der Handler startet synchron (wie ohne Schlange); run() fängt alle Fehler selbst.
+  const finish = (): void => {
+    job.settle();
+    if (lane.current === token) releaseLane(playerId, lane);
+  };
+  job.run().then(finish, finish);
+}
+
+function releaseLane(playerId: number, lane: SerialLane): void {
+  if (lane.timer) clearTimeout(lane.timer);
+  lane.timer = null;
+  lane.current = null;
+  if (lanes.get(playerId) !== lane) return; // Spieler hat den Server verlassen
+  const next = lane.waiting.shift();
+  if (!next) {
+    lanes.delete(playerId);
+    return;
+  }
+  startJob(playerId, lane, next);
+  if (lane.waiting.length) armTimeout(playerId, lane);
+}
+
+function armTimeout(playerId: number, lane: SerialLane): void {
+  if (lane.timer || lane.current === null) return;
+  const token = lane.current;
+  lane.timer = setTimeout(() => {
+    lane.timer = null;
+    if (lane.current !== token) return;
+    log.warn(
+      `${lane.currentName} von Spieler ${playerId} läuft seit über ${SERIAL_TIMEOUT_MS / 1000} s – ` +
+        `Warteschlange freigegeben (${lane.waiting.length} wartend, der Handler läuft weiter)`,
+    );
+    releaseLane(playerId, lane);
+  }, Math.max(0, lane.since + SERIAL_TIMEOUT_MS - Date.now()));
+}
+
+/** Für Tests/Diagnose: laufendes Event und Anzahl wartender Events eines Spielers */
+export function serialQueueState(playerId: number): { running: string | null; waiting: number } {
+  const lane = lanes.get(playerId);
+  return { running: lane?.current ? lane.currentName : null, waiting: lane?.waiting.length ?? 0 };
+}
+
+function dropSerialLane(playerId: number): void {
+  const lane = lanes.get(playerId);
+  if (!lane) return;
+  lanes.delete(playerId);
+  if (lane.timer) clearTimeout(lane.timer);
+  lane.timer = null;
+  const dropped = lane.waiting.splice(0);
+  for (const job of dropped) job.settle();
+  if (dropped.length) log.debug(`${dropped.length} wartende Events von Spieler ${playerId} nach dem Verlassen verworfen`);
 }
 
 /* ---------- Dynamische Callbacks (NativeUI, YesNo, Amount, Payment, X-Menü) ---------- */
@@ -80,6 +209,7 @@ export function cancelCallback(player: IvPlayer, name: string): boolean {
 
 export function clearPlayerEventState(player: IvPlayer): void {
   limiter.clear(`${player.id}:`);
+  dropSerialLane(player.id);
   for (const k of expectations.keys()) if (k.startsWith(`${player.id}|`)) expectations.delete(k);
 }
 

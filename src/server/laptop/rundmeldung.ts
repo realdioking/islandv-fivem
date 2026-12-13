@@ -4,6 +4,7 @@ import { announceAll, notify } from '../core/notify';
 import { players, type IvPlayer, type Vec3 } from '../core/player';
 import { announceColor } from '../admin/commands/shared';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
+import { arg } from '../../shared/validation';
 
 /**
  * PLY-11 Laptop – Rundmeldungen und Sperrzonen (RemoteEvent/Laptop/Apps/LaptopRundmeldungEvent.cs).
@@ -118,8 +119,41 @@ function stopZoneAnnounceTimer(zoneId: number): void {
 export const ZONE_RADIUS_MIN = 10;
 export const ZONE_RADIUS_MAX = 500;
 
-/** AnnounceZone: Sperrzone an der eigenen Position (ab Rang 8) */
-export function announceZone(p: IvPlayer, zoneName: string, radius: number, eventPrefix: string): void {
+/**
+ * Kartengrenzen für Sperrzonen am Kartenmarker (Betreiberwunsch 13.12.2026). Großzügig um Los Santos/Blaine County
+ * (ca. x −4000…4500, y −4000…8000) inklusive Küstengewässer und Cayo Perico (ca. x 3500…5800, y −6000…−4200).
+ * Ein Marker außerhalb wird abgelehnt (manipulierter Client oder Marker weit draußen auf dem Meer).
+ */
+export const ZONE_MAP_BOUNDS = { minX: -5000, maxX: 6000, minY: -7000, maxY: 9000 } as const;
+
+/**
+ * Argumente von laptop_<präfix>_announceZone (lspd.ts, fib.ts, state-app.ts): Name, Radius, optional Marker-x/-y.
+ * Die Marker-Werte prüft parseZoneMarker selbst, damit der Spieler bei ungültigem Marker eine Meldung bekommt.
+ */
+export const ZONE_ANNOUNCE_ARGS = [arg.str(ZONE_NAME_MAX), arg.int(0, 100_000), arg.optional(arg.any(), null), arg.optional(arg.any(), null)] as const;
+
+/** Ergebnis der Marker-Prüfung: kein Marker, ungültiger Marker oder gültige x/y-Position */
+export type ZoneMarker = { kind: 'none' } | { kind: 'invalid' } | { kind: 'ok'; x: number; y: number };
+
+/**
+ * Prüft die vom Client gelesene Kartenmarker-Position (IsWaypointActive/GetBlipInfoIdCoord). Beide Werte fehlen → kein
+ * Marker (Fallback Spielerposition). Sonst müssen beide endliche Zahlen innerhalb von ZONE_MAP_BOUNDS sein.
+ */
+export function parseZoneMarker(x: unknown, y: unknown): ZoneMarker {
+  const missing = (v: unknown) => v === undefined || v === null;
+  if (missing(x) && missing(y)) return { kind: 'none' };
+  if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) return { kind: 'invalid' };
+  const b = ZONE_MAP_BOUNDS;
+  if (x < b.minX || x > b.maxX || y < b.minY || y > b.maxY) return { kind: 'invalid' };
+  return { kind: 'ok', x, y };
+}
+
+/**
+ * AnnounceZone: Sperrzone (ab Rang 8). Mittelpunkt ist der Kartenmarker des Erstellers, falls gesetzt (13.12.2026),
+ * sonst wie im Bestand die eigene Position. Die Höhe am Marker kennt der Server nicht – z = 0 (der Radius-Blip nutzt
+ * nur x/y).
+ */
+export function announceZone(p: IvPlayer, zoneName: string, radius: number, eventPrefix: string, markerX?: unknown, markerY?: unknown): void {
   const c = characterOf(p);
   if (!c) return;
   if (!isAllowedFractionForEvent(c.fractionId, eventPrefix)) return;
@@ -132,18 +166,21 @@ export function announceZone(p: IvPlayer, zoneName: string, radius: number, even
     return notify(p, 'red', 'Sperrzone', `Radius ${ZONE_RADIUS_MIN}–${ZONE_RADIUS_MAX} m`);
   }
   if (typeof zoneName !== 'string' || zoneName.trim() === '' || zoneName.length > ZONE_NAME_MAX) return;
+  const marker = parseZoneMarker(markerX, markerY);
+  if (marker.kind === 'invalid') return notify(p, 'red', 'Sperrzone', 'Der Kartenmarker liegt außerhalb der Karte.');
   // C#: int-Parameter
   const r = Math.trunc(radius);
 
   const zone: ZoneData = {
     id: nextZoneId++,
     name: zoneName.trim(),
-    position: p.position,
+    position: marker.kind === 'ok' ? { x: marker.x, y: marker.y, z: 0 } : { ...p.position },
     radius: r,
     creatorName: `${c.firstname} ${c.lastname}`,
     creatorFractionID: c.fractionId,
   };
   activeZones.push(zone);
+  notify(p, 'green', 'Sperrzone', marker.kind === 'ok' ? 'Sperrzone am Kartenmarker erstellt.' : 'Kein Kartenmarker gesetzt – Sperrzone an deiner Position erstellt.');
 
   const fractionName = rundmeldungFractionName(c.fractionId);
   const color = announceColor('blue');

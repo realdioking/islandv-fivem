@@ -1,0 +1,41 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/finance.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .finance_box {
+  background: rgba(var(--iv-surface-rgb), 0.97);
+  border: .15vh solid rgba(var(--iv-accent-rgb), 0.8);
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .finance_row {
+  border-bottom: .1vh solid rgba(var(--iv-accent-rgb), 0.25);
+}
+body.theme-new .finance_range {
+  accent-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .finance_term {
+  border: .1vh solid rgba(var(--iv-accent-rgb), 0.8);
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .finance_term_active {
+  background: rgba(var(--iv-accent-rgb), 0.8);
+}
+body.theme-new .finance_error {
+  background: rgba(var(--iv-danger-rgb), 0.6);
+}
+body.theme-new .finance_btn {
+  border-radius: 0.72vh;
+}
+body.theme-new .finance_btn_cancel {
+  background: rgba(var(--iv-danger-rgb), 0.8);
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
+}
+body.theme-new .finance_btn_ok {
+  background: rgba(var(--iv-success-rgb), 0.9);
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
+}

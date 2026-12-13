@@ -2,14 +2,14 @@ import { arg } from '../../shared/validation';
 import { businessBankTransaction } from '../business/bank';
 import { characterOf, type Character } from '../character/character';
 import { loadConfig } from '../core/config';
-import type { Queryable } from '../core/db';
+import type { Queryable, Row } from '../core/db';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { every } from '../core/timers';
-import { addBlip } from '../core/world-entities';
+import { addBlip, removeWorldItem } from '../core/world-entities';
 import { onPressE } from '../keypress/press-e';
 import { ownSpecialVehicle } from './special';
 import { allVehicles, vehicleByEntity, vehicleById, type IvVehicle } from './vehicle';
@@ -108,41 +108,93 @@ export function setFuel(s: FuelStation[], o: OilPump[] = []): void {
   for (const x of o) oilPumps.set(x.id, x);
 }
 
+const pumpsOf = (pumps: readonly Row[], id: number) => pumps.filter((p) => n(p.fuelstationID) === id).map((p) => ({ x: n(p.x), y: n(p.y), z: n(p.z), type: n(p.type) }));
+function stationFromRow(r: Row, pumps: readonly Row[]): FuelStation {
+  const id = n(r.id);
+  return {
+    id,
+    x: n(r.x),
+    y: n(r.y),
+    z: n(r.z),
+    name: String(r.fuelname ?? ''),
+    price: n(r.price),
+    liters: n(r.liters),
+    benzin: n(r.benzin),
+    diesel: n(r.diesel),
+    electro: n(r.electro),
+    kerosin: n(r.kersoin),
+    ownerBusinessId: n(r.owningBusinessID),
+    sellable: Boolean(n(r.sellable)),
+    pumps: pumpsOf(pumps, id),
+  };
+}
+const oilFromRow = (r: Row): OilPump => ({
+  id: n(r.id),
+  x: n(r.x),
+  y: n(r.y),
+  z: n(r.z),
+  amount: n(r.amount),
+  price: n(r.price),
+  ownerBusinessId: n(r.ownerBusinessID),
+});
+/** Tankstellen-/Ölpumpen-ID → Blip (13.12.2026: Bau-Befehle ohne Neustart) */
+const stationBlips = new Map<number, number>();
+const oilBlips = new Map<number, number>();
+const stationBlip = (s: FuelStation) => stationBlips.set(s.id, addBlip(361, pos(s), 1.0, 44, 'Tankstelle', 255, true, 'fuel'));
+const oilBlip = (o: OilPump) => {
+  if (loadConfig().testServer) oilBlips.set(o.id, addBlip(415, pos(o), 1.0, 3, 'Ölpumpe', 255, true, 'farming'));
+};
+
 export async function loadFuel(q: Queryable, spawn = true): Promise<void> {
   const pumps = await q.query('SELECT * FROM `fuelstation_fuelpumps`');
   const list: FuelStation[] = [];
   for (const r of await q.query('SELECT * FROM `fuelstation`')) {
-    const id = n(r.id);
-    list.push({
-      id,
-      x: n(r.x),
-      y: n(r.y),
-      z: n(r.z),
-      name: String(r.fuelname ?? ''),
-      price: n(r.price),
-      liters: n(r.liters),
-      benzin: n(r.benzin),
-      diesel: n(r.diesel),
-      electro: n(r.electro),
-      kerosin: n(r.kersoin),
-      ownerBusinessId: n(r.owningBusinessID),
-      sellable: Boolean(n(r.sellable)),
-      pumps: pumps.filter((p) => n(p.fuelstationID) === id).map((p) => ({ x: n(p.x), y: n(p.y), z: n(p.z), type: n(p.type) })),
-    });
-    if (spawn) addBlip(361, { x: n(r.x), y: n(r.y), z: n(r.z) }, 1.0, 44, 'Tankstelle', 255, true, 'fuel');
+    const s = stationFromRow(r, pumps);
+    list.push(s);
+    if (spawn) stationBlip(s);
   }
-  const oil: OilPump[] = (await q.query('SELECT * FROM `oilstation`')).map((r) => ({
-    id: n(r.id),
-    x: n(r.x),
-    y: n(r.y),
-    z: n(r.z),
-    amount: n(r.amount),
-    price: n(r.price),
-    ownerBusinessId: n(r.ownerBusinessID),
-  }));
-  if (spawn && loadConfig().testServer) for (const o of oil) addBlip(415, pos(o), 1.0, 3, 'Ölpumpe', 255, true, 'farming');
+  const oil: OilPump[] = (await q.query('SELECT * FROM `oilstation`')).map(oilFromRow);
+  if (spawn) for (const o of oil) oilBlip(o);
   setFuel(list, oil);
   log.info(`Tankstellen (${stations.size}), Zapfsäulen (${pumps.length}), Ölpumpen (${oilPumps.size}) geladen`);
+}
+
+/**
+ * 13.12.2026 (Bau-Befehle ohne Neustart): Tankstelle nach Anlegen, Verschieben, neuer Zapfsäule oder Löschen aus der
+ * Datenbank nachziehen. Eine geladene Tankstelle behält ihren Laufzeitzustand (Literstand, Preise, laufende Lieferungen);
+ * nur Position, Name und Zapfsäulen werden übernommen. Fehlt die Zeile, ist sie entfernt.
+ */
+export async function reloadFuelStation(q: Queryable, id: number): Promise<void> {
+  const blip = stationBlips.get(id);
+  stationBlips.delete(id);
+  if (blip !== undefined) removeWorldItem(blip);
+  const [r] = await q.query('SELECT * FROM `fuelstation` WHERE `id` = ?', [id]);
+  if (!r) {
+    stations.delete(id);
+    return;
+  }
+  const fresh = stationFromRow(r, await q.query('SELECT * FROM `fuelstation_fuelpumps` WHERE `fuelstationID` = ?', [id]));
+  const s = stations.get(id);
+  if (s) Object.assign(s, { x: fresh.x, y: fresh.y, z: fresh.z, name: fresh.name, pumps: fresh.pumps });
+  else stations.set(id, fresh);
+  stationBlip(stations.get(id)!);
+}
+
+/** 13.12.2026: Ölpumpe nachziehen (wie reloadFuelStation – Füllstand und Besitz bleiben, nur die Position wird übernommen). */
+export async function reloadOilPump(q: Queryable, id: number): Promise<void> {
+  const blip = oilBlips.get(id);
+  oilBlips.delete(id);
+  if (blip !== undefined) removeWorldItem(blip);
+  const [r] = await q.query('SELECT * FROM `oilstation` WHERE `id` = ?', [id]);
+  if (!r) {
+    oilPumps.delete(id);
+    return;
+  }
+  const fresh = oilFromRow(r);
+  const o = oilPumps.get(id);
+  if (o) Object.assign(o, { x: fresh.x, y: fresh.y, z: fresh.z });
+  else oilPumps.set(id, fresh);
+  oilBlip(oilPumps.get(id)!);
 }
 
 /* ---------- Tanken ---------- */

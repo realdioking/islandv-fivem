@@ -1,3 +1,4 @@
+import { trackEntity } from '../core/entity-registry';
 import type { Queryable, Row } from '../core/db';
 import { db } from '../core/db';
 import { createLogger } from '../core/logger';
@@ -152,7 +153,7 @@ export class IvVehicle {
   /** NAPI.Vehicle.CreateVehicle + SharedData/Data; Lackierung 66/67 aus dem Tuning, übrige Teile per State Bag */
   spawn(): number {
     const hash = GetHashKey(this.modelName);
-    const ent = CreateVehicleServerSetter(hash, spawnType(this.modelName, this.vehicleType), this.x, this.y, this.z, this.r);
+    const ent = trackEntity(CreateVehicleServerSetter(hash, spawnType(this.modelName, this.vehicleType), this.x, this.y, this.z, this.r), 'vehicle', 'Fahrzeuge (ausgeparkt)');
     if (!ent || !DoesEntityExist(ent)) {
       log.warn(`Fahrzeug ${this.id} (${this.modelName}) konnte nicht erzeugt werden`);
       return 0;

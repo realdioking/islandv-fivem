@@ -334,6 +334,51 @@ describe('Rundmeldung', () => {
     expect(R.activeZoneList()).toEqual([]);
   });
 
+  it('parseZoneMarker (13.12.2026): kein Marker, gültig, nicht endlich/kein Zahlwert, außerhalb der Karte', () => {
+    expect(R.parseZoneMarker(undefined, undefined)).toEqual({ kind: 'none' });
+    expect(R.parseZoneMarker(null, null)).toEqual({ kind: 'none' });
+    expect(R.parseZoneMarker(-1200.5, 3400.25)).toEqual({ kind: 'ok', x: -1200.5, y: 3400.25 });
+    expect(R.parseZoneMarker(4900, -5200)).toEqual({ kind: 'ok', x: 4900, y: -5200 }); // Cayo Perico
+    const b = R.ZONE_MAP_BOUNDS;
+    expect(R.parseZoneMarker(b.minX, b.maxY).kind).toBe('ok');
+    for (const [x, y] of [
+      [100, undefined], [undefined, 100], [Number.NaN, 0], [0, Number.POSITIVE_INFINITY], ['100', '200'], [{}, 1],
+      [b.minX - 1, 0], [b.maxX + 1, 0], [0, b.minY - 1], [0, b.maxY + 1], [1e9, 1e9],
+    ] as [unknown, unknown][]) {
+      expect(R.parseZoneMarker(x, y)).toEqual({ kind: 'invalid' });
+    }
+  });
+
+  it('announceZone (13.12.2026): Mittelpunkt am Kartenmarker, sonst Spielerposition; ungültiger Marker abgelehnt', () => {
+    vi.useFakeTimers();
+    R.announceZone(lspd8.player, 'Markt', 50, 'lspd', -500.5, 1200);
+    expect(R.activeZoneList()[0]!.position).toEqual({ x: -500.5, y: 1200, z: 0 });
+    expect(to(4, 'client:createZoneBlip')[0].args).toEqual([1, -500.5, 1200, 0, 50]);
+    expect(notes(1)).toContain('Sperrzone am Kartenmarker erstellt.');
+
+    emitted.length = 0;
+    R.announceZone(lspd8.player, 'Pier', 60, 'lspd');
+    expect(R.activeZoneList()[1]!.position).toEqual({ x: 100, y: 200, z: 30 });
+    expect(to(4, 'client:createZoneBlip')[0].args).toEqual([2, 100, 200, 30, 60]);
+    expect(notes(1)).toContain('Kein Kartenmarker gesetzt – Sperrzone an deiner Position erstellt.');
+
+    emitted.length = 0;
+    R.announceZone(lspd8.player, 'Meer', 60, 'lspd', 99_999, 0);
+    R.announceZone(lspd8.player, 'Kaputt', 60, 'lspd', Number.NaN, 5);
+    R.announceZone(lspd8.player, 'Halb', 60, 'lspd', 10, undefined);
+    expect(R.activeZoneList()).toHaveLength(2);
+    expect(notes(1)).toContain('Der Kartenmarker liegt außerhalb der Karte.');
+    expect(to(4, 'client:createZoneBlip')).toHaveLength(0);
+    expect(announces(4)).toEqual([]);
+  });
+
+  it('ZONE_ANNOUNCE_ARGS: Marker-Argumente optional, Name/Radius weiter geprüft', () => {
+    const parse = (...a: unknown[]) => R.ZONE_ANNOUNCE_ARGS.map((s, i) => s.parse(a[i]));
+    expect(parse('Pier', 100)).toEqual(['Pier', 100, null, null]);
+    expect(parse('Pier', 100, 1.5, -2.5)).toEqual(['Pier', 100, 1.5, -2.5]);
+    expect(() => parse('Pier', 'x')).toThrow();
+  });
+
   it('sendMessage: Szenarien mit Texten des Bestands', () => {
     R.sendMessage(lspd8.player, 'juwelier', 'lspd');
     // Audit 12.12.2026: Abstand wie bei Rundmeldungen

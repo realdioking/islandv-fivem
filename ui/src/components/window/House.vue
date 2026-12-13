@@ -89,6 +89,10 @@
                             <div v-if="!houseData.sold" class="col-md-3 text-center">
                                 <button type="button" v-on:click="buyHouse()" class="btn btn-house">Kaufen</button>
                             </div>
+                            <!-- 13.12.2026 Kredite: Finanzierung (Anzahlung + Raten im Payday) -->
+                            <div v-if="canFinance" class="col-md-3 text-center">
+                                <button type="button" v-on:click="openFinance()" class="btn btn-house">Finanzieren</button>
+                            </div>
                             <!--<div v-if="!houseData.sold" class="col-md-3 text-left">
                                 <button type="button" v-on:click="buyBase()" class="btn btn-house">Als Geschäftssitz kaufen</button>
                             </div>-->
@@ -111,6 +115,9 @@
                         <div class="row">
                             <div v-if="!houseData.sold" class="col-md-4 text-center">
                                 <button type="button" @click="buyHouse()" class="btn btn-house">Kaufen</button>
+                            </div>
+                            <div v-if="canFinance" class="col-md-4 text-center">
+                                <button type="button" @click="openFinance()" class="btn btn-house">Finanzieren</button>
                             </div>
                             <div v-if="houseData.hasBasement" class="col-md-4 text-left">
                                 <button type="button" @click="basement()" class="btn btn-house">Keller</button>
@@ -262,15 +269,19 @@
 
         </div>
 
+        <FinancePanel v-if="financeOpen" :info="houseData.finance" :price="houseData.price"
+            :title="'Haus #' + houseData.houseID" @cancel="financeOpen = false" @confirm="buyHouseFinanced"></FinancePanel>
 
     </div>
 </template>
 
 <script>
     import Windows from "../windows.js"
+    import FinancePanel from "./finance/FinancePanel.vue"
 
     export default Windows.register({
         name: "House",
+        components: { FinancePanel },
         props: {
             data: String
         },
@@ -293,9 +304,23 @@
                     ]
                 },*/
                 window: "house",
+                financeOpen: false,
             }
         },
+        computed: {
+            // 13.12.2026 Kredite: Finanzierung nur für unverkaufte Häuser, wenn der Server sie anbietet
+            canFinance: function () {
+                return !this.houseData.sold && !!this.houseData.finance && !!this.houseData.finance.enabled
+            },
+        },
         methods: {
+            openFinance: function () {
+                this.financeOpen = true
+            },
+            buyHouseFinanced: function (downPercent, term) {
+                mp.trigger('house_buyHouseFinanced', this.houseData.houseID, downPercent, term)
+                this.ExitHouseMenu()
+            },
             ExitHouseMenu: function () {
                 mp.trigger("mouse_set", false)
                 this.dismiss()
@@ -373,6 +398,11 @@
             onKeyPress: function (event) {
                 switch (event.keyCode) {
                     case 27:
+                        // 13.12.2026: ESC schließt zuerst die Finanzierungsauswahl
+                        if (this.financeOpen) {
+                            this.financeOpen = false
+                            break
+                        }
                         this.ExitHouseMenu()
                         break
                 }

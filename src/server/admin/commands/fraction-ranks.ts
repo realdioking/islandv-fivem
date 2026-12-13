@@ -3,6 +3,7 @@ import { findCharacterByName } from '../../character/lookup';
 import { db } from '../../core/db';
 import { notify } from '../../core/notify';
 import { command } from '../../chat/registry';
+import { changeServiceNumber, MSG_NOT_MEMBER, onlineTarget, parseServiceNumber } from '../../fraction/service-number';
 
 /**
  * FRA – Leitungsbefehle der Staatsfraktionen aus ChatEvent.chat_send: /dienstnummer, /chief, /codename.
@@ -17,8 +18,10 @@ import { command } from '../../chat/registry';
  *   Tippfehler im Namen oder ein fraktionsfremdes Ziel setzte den Chief ab, ohne einen neuen zu ernennen. Hier wird das
  *   Ziel zuerst geprüft; Meldungen unverändert.
  * - Leere Dienstnummer/Codename: im Speicher '' (Port-Konvention, character.ts), in der DB wie im Bestand NULL.
- * Unverändert übernommen: „none“ und das Absetzen betreffen nur Online-Charaktere; Eindeutigkeit wird nur unter
- * Online-Charakteren geprüft (Bestand).
+ * - /dienstnummer (13.12.2026): eindeutig serverweit (Online + DB + UNIQUE-Index V058) statt nur unter Online-Charakteren
+ *   derselben Fraktion; „none“ speichert '' (Spalte NOT NULL – das NULL des Bestands scheiterte unter
+ *   STRICT_TRANS_TABLES); jede Änderung in log_service_number. Gemeinsamer Weg mit dem Laptop: fraction/service-number.ts.
+ * Unverändert übernommen: /dienstnummer und das Absetzen betreffen nur Online-Charaktere; /dienstnummer ab Rang 9.
  */
 
 /* ---------- /chief ---------- */
@@ -87,37 +90,31 @@ export function registerFractionRankCommands(): void {
       return;
     }
     if (t.fractionId !== c.fractionId) {
-      notify(p, 'red', 'Fehler', 'Du kannst die Dienstnummer nur für Mitglieder deiner eigenen Fraktion ändern.');
-      return;
-    }
-    if (check.length === 4 && check[3]!.toLowerCase() === 'none') {
-      t.dienstnummer = '';
-      await db().execute('UPDATE `characters` SET `dienstnummer` = NULL WHERE `id` = ?', [t.characterId]);
-      notify(p, 'green', 'System', `Die Dienstnummer von ${t.firstname} ${t.lastname} wurde gelöscht.`);
+      notify(p, 'red', 'Fehler', MSG_NOT_MEMBER);
       return;
     }
     if (check.length < 4) {
       notify(p, 'red', 'Fehler', usage);
       return;
     }
-    const nummer = check[3]!;
-    if (!/^\d*$/.test(nummer)) {
-      notify(p, 'red', 'Fehler', 'Die Dienstnummer darf nur aus Ziffern bestehen.');
+    // 13.12.2026: gemeinsamer Weg mit dem Laptop (fraction/service-number.ts) – Format wie im Bestand, serverweit
+    // eindeutig (Online + DB + UNIQUE-Index V058), Protokoll in log_service_number; „none“ speichert '' statt NULL
+    const parsed = parseServiceNumber(check[3]!);
+    if ('error' in parsed) {
+      notify(p, 'red', 'Fehler', parsed.error);
       return;
     }
-    if (nummer.length > 4 || nummer.startsWith('0') || nummer.length === 0 || Number(nummer) < 1) {
-      notify(p, 'red', 'Fehler', 'Die Dienstnummer muss eine Zahl zwischen 1 und 9999 sein (keine führenden Nullen).');
+    const result = await changeServiceNumber({ characterId: c.characterId, name: `${c.firstname} ${c.lastname}` }, onlineTarget(t), parsed.value, 'command');
+    if (!result.ok) {
+      notify(p, 'red', 'Fehler', result.error);
       return;
     }
-    const existing = [...characters.values()].find((x) => x.dienstnummer !== '' && x.dienstnummer === nummer && x.fractionId === c.fractionId);
-    if (existing) {
-      notify(p, 'red', 'Fehler', `Die Dienstnummer ${nummer} ist bereits an ${existing.firstname} ${existing.lastname} vergeben.`);
+    if (parsed.value === '') {
+      notify(p, 'green', 'System', `Die Dienstnummer von ${t.firstname} ${t.lastname} wurde gelöscht.`);
       return;
     }
-    t.dienstnummer = nummer;
-    await db().execute('UPDATE `characters` SET `dienstnummer` = ? WHERE `id` = ?', [nummer, t.characterId]);
-    notify(p, 'green', 'System', `Die Dienstnummer ${nummer} wurde ${t.firstname} ${t.lastname} zugewiesen.`);
-    notify(t.player, 'green', 'System', `Dir wurde die Dienstnummer ${nummer} zugewiesen.`);
+    notify(p, 'green', 'System', `Die Dienstnummer ${parsed.value} wurde ${t.firstname} ${t.lastname} zugewiesen.`);
+    notify(t.player, 'green', 'System', `Dir wurde die Dienstnummer ${parsed.value} zugewiesen.`);
   });
 
   // /chief Vorname Nachname | none – LSPD/FIB/GOV/Army ab Rang 12

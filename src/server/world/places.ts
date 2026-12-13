@@ -1,6 +1,7 @@
 import type { Character } from '../character/character';
 import type { Queryable, Row } from '../core/db';
 import { db } from '../core/db';
+import { emitAll } from '../core/events';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
@@ -9,6 +10,7 @@ import { addBlip, createWorldObject } from '../core/world-entities';
 import { onPressE } from '../keypress/press-e';
 import { onPressL, PressLOrder } from '../keypress/press-l';
 import { dbNum as n } from '../core/db-values';
+import { logDoorAccess } from './door-access-log';
 
 /**
  * WRL-03 Jumppoints, Jumppoints mit IPL, Blips, Map-Objekte und Peds
@@ -53,6 +55,8 @@ export interface WorldPed {
 let jumpPoints: JumpPoint[] = [];
 let iplPoints: IplJumpPoint[] = [];
 let peds: WorldPed[] = [];
+/** map_objects.id → Objekt-Entity (13.12.2026: für /buildmove und /buildremove ohne Neustart) */
+const mapObjects = new Map<number, number>();
 const v3 = (x: unknown, y: unknown, z: unknown): Vec3 => ({ x: n(x), y: n(y), z: n(z) });
 
 export const jumpPointList = () => jumpPoints;
@@ -78,9 +82,27 @@ export async function loadPlaces(q: Queryable, spawn = true): Promise<void> {
   const objects = await q.query('SELECT * FROM `map_objects`');
   if (spawn) {
     for (const r of blips) addBlip(n(r.blipID), v3(r.x, r.y, r.z), 1.0, n(r.colorID), String(r.name ?? ''), 255, true);
-    for (const r of objects) createWorldObject(toHash(n(r.object)), v3(r.x, r.y, r.z), n(r.r));
+    for (const r of objects) mapObjects.set(n(r.id), createWorldObject(toHash(n(r.object)), v3(r.x, r.y, r.z), n(r.r), 'Map-Objekte'));
   }
   log.info(`Jumppoints (${jumpPoints.length}), mit IPL (${iplPoints.length}), Blips (${blips.length}), Map-Objekte (${objects.length}), Peds (${peds.length}) geladen`);
+}
+
+/**
+ * 13.12.2026 (Bau-Befehle ohne Neustart): ein Map-Objekt nach Anlegen/Verschieben/Löschen neu aus der Datenbank setzen.
+ * Ein vorhandenes Objekt mit dieser ID wird entfernt; fehlt die Zeile (gelöscht), bleibt es entfernt.
+ */
+export async function refreshMapObject(q: Queryable, id: number): Promise<void> {
+  const old = mapObjects.get(id);
+  mapObjects.delete(id);
+  if (old && DoesEntityExist(old)) DeleteEntity(old);
+  const [r] = await q.query('SELECT * FROM `map_objects` WHERE `id` = ?', [id]);
+  if (r) mapObjects.set(id, createWorldObject(toHash(n(r.object)), v3(r.x, r.y, r.z), n(r.r), 'Map-Objekte'));
+}
+
+/** 13.12.2026: Peds neu laden und allen Clients schicken (der Client ersetzt seine Liste bei ped_set vollständig). */
+export async function reloadPeds(q: Queryable): Promise<void> {
+  peds = (await q.query('SELECT * FROM `ped` WHERE `disabled` = 0')).map((r) => ({ model: String(r.pedName ?? ''), x: n(r.x), y: n(r.y), z: n(r.z), r: n(r.r) }));
+  emitAll('ped_set', JSON.stringify(peds));
 }
 
 /* ---------- E ---------- */
@@ -130,6 +152,8 @@ export async function pressLJump(p: IvPlayer, c: Character): Promise<boolean> {
     j.locked = !j.locked;
     notify(p, 'yellow', 'Tür', j.locked ? 'Die Tür wurde abgeschlossen!' : 'Die Tür wurde aufgeschlossen!');
     await db().execute('UPDATE `jumppoint` SET `locked` = ? WHERE `id` = ?', [j.locked ? 1 : 0, j.id]);
+    // 13.12.2026: Zugangsprotokoll für die Fraktionsleitung (/tuerlog)
+    logDoorAccess(c, [{ kind: 'jumppoint', targetId: j.id, name: `Jumppoint ${j.id}`, fractionId: j.fractionId }], j.locked ? 'lock' : 'unlock');
     return true;
   }
   return false;

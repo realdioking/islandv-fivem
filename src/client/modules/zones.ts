@@ -6,9 +6,23 @@ import { onEvent } from '../core/events';
  * Radius: AddBlipForRadius rechnet in Metern – der Blip zeigt genau den eingegebenen Radius (Bestand RAGE ×6 für
  * mp.blips-Radius; in FiveM war der Kreis dadurch sechsmal zu groß, Betreiberprüfung 12.12.2026).
  * Farbe: Bestand weiß (0); Betreiberwunsch 12.12.2026 – klassisches Polizei-Blinken Rot/Blau.
+ * Betreiberwunsch 13.12.2026: beide Töne minimal dunkler. Statt Rot 1 / Hellblau 3 jetzt Blipfarbe 59 (Rot, etwas
+ * dunkler als 1; 76 wäre schon Dunkelrot/Weinrot) und 63 („Jelly Bean Blue“, etwas dunkler als 3; 38 wäre das deutlich
+ * kräftigere Polizeiblau). Radius-Blips kennen keine RGB-Farbe (SetBlipSecondaryColour gilt nur für Sprites mit
+ * Zweitfarbe), daher nur Paletten-IDs. Heat-Hinweise bleiben unverändert ruhig rot (1).
  */
-/** GTA-Blipfarben Rot und Blau, Wechsel alle ZONE_FLASH_MS */
-export const ZONE_FLASH_COLORS = [1, 3] as const;
+/** GTA-Blipfarben dunkleres Rot und dunkleres Blau, Wechsel alle ZONE_FLASH_MS */
+export const ZONE_FLASH_COLORS = [59, 63] as const;
+
+/**
+ * Kartenmarker (Wegpunkt) des Spielers für Sperrzonen am Marker (13.12.2026): [x, y] oder null ohne Marker.
+ * Der Server prüft die Werte erneut (rundmeldung.parseZoneMarker).
+ */
+export function readWaypoint(): [number, number] | null {
+  if (!IsWaypointActive()) return null;
+  const [x, y] = GetBlipInfoIdCoord(GetFirstBlipInfoId(8));
+  return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
+}
 export const ZONE_FLASH_MS = 500;
 let flashTimer: ReturnType<typeof setInterval> | null = null;
 let flashPhase = 0;

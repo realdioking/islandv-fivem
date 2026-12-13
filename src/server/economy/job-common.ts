@@ -1,3 +1,4 @@
+import { trackEntity } from '../core/entity-registry';
 import { expectCallback } from '../core/events';
 import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
@@ -99,7 +100,7 @@ export function spawnJobVehicles(p: IvPlayer, accountId: number, def: JobVehicle
   }
   deleteJobVehicles(accountId);
   const heading = spawn.h ?? def.heading;
-  const veh = CreateVehicleServerSetter(GetHashKey(def.model), spawnType(def.model, 0), spawn.x, spawn.y, spawn.z, heading);
+  const veh = trackEntity(CreateVehicleServerSetter(GetHashKey(def.model), spawnType(def.model, 0), spawn.x, spawn.y, spawn.z, heading), 'vehicle', 'Job-Fahrzeuge');
   if (!veh) return false;
   SetVehicleColours(veh, 0, 0);
   SetVehicleNumberPlateText(veh, 'JOB');
@@ -107,7 +108,7 @@ export function spawnJobVehicles(p: IvPlayer, accountId: number, def: JobVehicle
   const entry: { vehicle: number; trailer?: number } = { vehicle: veh };
   if (def.trailer) {
     const t = behind(spawn, heading, def.trailer.offset);
-    const trailer = CreateVehicleServerSetter(GetHashKey(def.trailer.model), spawnType(def.trailer.model, 0), t.x, t.y, t.z, heading);
+    const trailer = trackEntity(CreateVehicleServerSetter(GetHashKey(def.trailer.model), spawnType(def.trailer.model, 0), t.x, t.y, t.z, heading), 'vehicle', 'Job-Fahrzeuge (Anhänger)');
     if (!trailer) {
       removeSpecialVehicle(veh);
       return false;

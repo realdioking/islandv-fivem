@@ -51,6 +51,14 @@ export interface NewsEntry {
   id: number;
   text: string;
   number: number;
+  /** 13.12.2026 (world/lifeinvader.ts): Kategorie-Schlüssel und Anzeigename (beim Veröffentlichen festgehalten) */
+  category?: string;
+  categoryLabel?: string;
+  /** Ablaufzeitpunkt (ms seit Epoche); danach nicht mehr angezeigt. Fehlt = läuft nicht ab */
+  expiresAt?: number;
+  /** Verfasser – nur serverseitig (eigene Anzeige nicht melden, Moderation), nie an Clients */
+  accountId?: number;
+  characterId?: number;
 }
 
 type Kind = 'lspd' | 'gov' | 'army' | 'driving';
@@ -93,9 +101,18 @@ export function clearServiceCalls(): void {
   taxiCallAmount = 0;
 }
 
-/** smartphone_requestNews: die neuesten 8, neueste zuerst */
-export function newsList(): NewsEntry[] {
-  return news.slice(-8).reverse().map(({ id, text, number }) => ({ id, text, number }));
+/** Ins Handy gesendete Anzeige (ohne Verfasser-IDs) */
+export type PublicNewsEntry = Pick<NewsEntry, 'id' | 'text' | 'number' | 'category' | 'categoryLabel'>;
+/**
+ * smartphone_requestNews: die neuesten 8, neueste zuerst. 13.12.2026: abgelaufene Anzeigen fallen heraus; optional nur
+ * eine Kategorie (Lifeinvader-Filter im Handy).
+ */
+export function newsList(category = '', now = Date.now()): PublicNewsEntry[] {
+  return news
+    .filter((n) => (n.expiresAt === undefined || n.expiresAt > now) && (category === '' || n.category === category))
+    .slice(-8)
+    .reverse()
+    .map(({ id, text, number, category: cat, categoryLabel }) => ({ id, text, number, category: cat ?? 'other', categoryLabel: categoryLabel ?? 'Sonstiges' }));
 }
 /** smartphone_requestTaxi: Anfragen an diesen Fahrer */
 export function taxiCallsFor(characterId: number) {

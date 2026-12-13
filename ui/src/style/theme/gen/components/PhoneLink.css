@@ -1,0 +1,4 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/PhoneLink.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .iv_phone_link:hover {
+  color: rgb(var(--iv-success-rgb));
+}

@@ -1,6 +1,7 @@
 import { command } from '../chat/registry';
 import { loadConfig } from './config';
 import { db } from './db';
+import { entityCounts, entityTopSystemsText, entityTotalsText, pruneEntities, registerEntityRegistry, type EntityCounts } from './entity-registry';
 import { sendWebhook } from './discord';
 import { createLogger } from './logger';
 import { notify } from './notify';
@@ -17,7 +18,9 @@ import { defineSetting } from './server-settings';
  * - Event-Loop: größte Verzögerung, Durchschnitt und Anzahl Hänger (≥ Schwelle) im Intervall,
  * - Datenbank-Latenz per `SELECT 1` (mit Zeitlimit; nicht erreichbar = eigene Warnung),
  * - Speicher (process.memoryUsage: RSS und Heap),
- * - Fehler-Logs seit dem letzten Intervall (gezählt über console.error – darüber schreibt core/logger alle Fehler).
+ * - Fehler-Logs seit dem letzten Intervall (gezählt über console.error – darüber schreibt core/logger alle Fehler),
+ * - vom Server erzeugte Entities (Fahrzeuge, Objekte, Peds) je System aus core/entity-registry (13.12.2026);
+ *   nicht mehr existierende Einträge werden dabei im selben Intervall abgeräumt (kein eigener Tick).
  *
  * Konsole: alle 5 min eine kompakte Zeile. Schwellen (ingame änderbar unter /settings, Kategorie „Monitoring“)
  * lösen eine Warnung in der Konsole und – mit Cooldown je Art gegen Spam – im Discord-Webhook aus
@@ -42,16 +45,19 @@ const S_DB_WARN = defineSetting({ key: 'monitoring.dbWarnMs', label: 'Warnung ab
 const S_LAG_WARN = defineSetting({ key: 'monitoring.lagWarnMs', label: 'Warnung ab Event-Loop-Verzögerung (ms)', category: MONITOR_CATEGORY, hint: 'Hänger des Server-Threads', type: 'int', default: 200, min: 50, max: 10_000 });
 const S_ERROR_SPIKE = defineSetting({ key: 'monitoring.errorSpike', label: 'Warnung ab Fehler-Logs je Minute', category: MONITOR_CATEGORY, type: 'int', default: 20, min: 1, max: 100_000 });
 const S_COOLDOWN = defineSetting({ key: 'monitoring.alertCooldownMin', label: 'Discord-Warnung je Art höchstens alle (Minuten)', category: MONITOR_CATEGORY, type: 'int', default: 15, min: 1, max: 1_440 });
+const S_ENTITY_WARN = defineSetting({ key: 'monitoring.entityWarn', label: 'Warnung ab Server-Entities (Fahrzeuge+Objekte+Peds)', category: MONITOR_CATEGORY, hint: 'vom Server erzeugt, Zählung alle 60 s; /monitor zeigt die größten Systeme', type: 'int', default: 1_500, min: 50, max: 100_000 });
 const S_ALERTS = defineSetting({ key: 'monitoring.discordAlerts', label: 'Warnungen an Discord senden', category: MONITOR_CATEGORY, type: 'bool', default: true });
 
 const R = defineRights('Server', {
-  monitor: { label: '/monitor – Server-Kennzahlen (Spieler, Hänger, DB, Speicher, Fehler)', minRank: 6 },
+  monitor: { label: '/monitor – Server-Kennzahlen (Spieler, Hänger, DB, Speicher, Fehler, Entities)', minRank: 6 },
 });
 
 export interface MonitorThresholds {
   dbWarnMs: number;
   lagWarnMs: number;
   errorSpike: number;
+  /** Warnschwelle für die Gesamtzahl der Server-Entities (fehlt = keine Prüfung) */
+  entityWarn?: number;
   cooldownMs: number;
   alerts: boolean;
 }
@@ -62,6 +68,8 @@ export interface MonitorDeps {
   /** SELECT 1 – wirft bei Fehler */
   dbPing(): Promise<void>;
   memory(): { rss: number; heapUsed: number };
+  /** Server-Entities je System (fehlt = nicht erfasst) */
+  entities?(): EntityCounts;
   thresholds(): MonitorThresholds;
   /** Discord-Warnung; color als Discord-Farbzahl */
   alert(title: string, text: string, color: number): void;
@@ -83,9 +91,11 @@ export interface Snapshot {
   rssMb: number;
   heapMb: number;
   errors: number;
+  /** Server-Entities zum Messzeitpunkt (fehlt, wenn nicht erfasst) */
+  entities?: { total: number; vehicles: number; objects: number; peds: number };
 }
 
-export type AlertKind = 'db' | 'dbDown' | 'lag' | 'errors';
+export type AlertKind = 'db' | 'dbDown' | 'lag' | 'errors' | 'entities';
 
 const RED = 15158332;
 const GREEN = 3066993;
@@ -97,6 +107,8 @@ export class ServerMonitor {
   private errors = 0;
   private collections = 0;
   private readonly history: Snapshot[] = [];
+  /** letzte vollständige Entity-Zählung (mit Aufschlüsselung je System) für /monitor und Warnungen */
+  private lastEntities: EntityCounts | null = null;
   private readonly lastAlert = new Map<AlertKind, number>();
   /** Arten, für die zuletzt gewarnt wurde (für die einmalige Entwarnung) */
   private readonly active = new Set<AlertKind>();
@@ -147,6 +159,8 @@ export class ServerMonitor {
   async collect(): Promise<Snapshot> {
     const db = await this.measureDb();
     const mem = this.deps.memory();
+    const ents = this.deps.entities?.() ?? null;
+    this.lastEntities = ents;
     const s: Snapshot = {
       at: this.deps.now(),
       players: this.deps.playerCount(),
@@ -158,6 +172,7 @@ export class ServerMonitor {
       rssMb: mb(mem.rss),
       heapMb: mb(mem.heapUsed),
       errors: this.errors,
+      ...(ents ? { entities: { total: ents.total, vehicles: ents.byKind.vehicle, objects: ents.byKind.object, peds: ents.byKind.ped } } : {}),
     };
     this.lag = { max: 0, sum: 0, samples: 0, hitches: 0 };
     this.errors = 0;
@@ -175,6 +190,12 @@ export class ServerMonitor {
       ['db', s.dbMs !== null && s.dbMs > t.dbWarnMs, 'Datenbank langsam', `SELECT 1 dauerte ${s.dbMs} ms (Schwelle ${t.dbWarnMs} ms)`],
       ['lag', s.lagMaxMs > t.lagWarnMs, 'Server-Hänger', `Event-Loop bis ${s.lagMaxMs} ms verzögert, ${s.hitches} Hänger in der letzten Minute (Schwelle ${t.lagWarnMs} ms)`],
       ['errors', s.errors >= t.errorSpike, 'Fehler-Spitze', `${s.errors} Fehler-Logs in der letzten Minute (Schwelle ${t.errorSpike})`],
+      [
+        'entities',
+        s.entities !== undefined && t.entityWarn !== undefined && s.entities.total > t.entityWarn,
+        'Viele Server-Entities',
+        `${s.entities?.total ?? 0} Entities (Schwelle ${t.entityWarn ?? '–'}): ${this.lastEntities ? `${entityTotalsText(this.lastEntities)} · größte Systeme: ${entityTopSystemsText(this.lastEntities, 5)}` : ''}`,
+      ],
     ];
     for (const [kind, bad, title, text] of checks) {
       if (bad) {
@@ -193,7 +214,8 @@ export class ServerMonitor {
 
   private shortLine(s: Snapshot): string {
     const dbText = s.dbMs === null ? 'nicht erreichbar' : `${s.dbMs} ms`;
-    return `Spieler ${s.players} | Loop max ${s.lagMaxMs} ms, Ø ${s.lagAvgMs} ms, ${s.hitches} Hänger | DB ${dbText} | RAM ${s.rssMb} MB (Heap ${s.heapMb} MB) | Fehler ${s.errors}`;
+    const ent = s.entities ? ` | Entities ${s.entities.total} (Fz ${s.entities.vehicles}, Obj ${s.entities.objects}, Peds ${s.entities.peds})` : '';
+    return `Spieler ${s.players} | Loop max ${s.lagMaxMs} ms, Ø ${s.lagAvgMs} ms, ${s.hitches} Hänger | DB ${dbText} | RAM ${s.rssMb} MB (Heap ${s.heapMb} MB) | Fehler ${s.errors}${ent}`;
   }
 
   /** Letzter Messwert plus Maxima/Summen der letzten 5 min */
@@ -206,7 +228,8 @@ export class ServerMonitor {
     const errors = win.reduce((a, x) => a + x.errors, 0);
     const dbs = win.map((x) => x.dbMs).filter((x): x is number => x !== null);
     const dbText = last.dbMs === null ? 'nicht erreichbar' : `${last.dbMs} ms (max ${Math.max(...dbs)} ms)`;
-    return `Spieler ${last.players} | Loop max ${lagMax} ms, ${hitches} Hänger | DB ${dbText} | RAM ${last.rssMb} MB (Heap ${last.heapMb} MB) | Fehler ${errors} (${win.length} min)`;
+    const ent = last.entities ? ` | Entities ${last.entities.total}` : '';
+    return `Spieler ${last.players} | Loop max ${lagMax} ms, ${hitches} Hänger | DB ${dbText} | RAM ${last.rssMb} MB (Heap ${last.heapMb} MB) | Fehler ${errors}${ent} (${win.length} min)`;
   }
 
   /** Text für /monitor: aktueller Wert und Maxima der letzten Stunde */
@@ -222,6 +245,11 @@ export class ServerMonitor {
       `Letzte ${h.length} min: Spieler max ${Math.max(...h.map((x) => x.players))}, Loop max ${Math.max(...h.map((x) => x.lagMaxMs))} ms, ` +
         `${h.reduce((a, x) => a + x.hitches, 0)} Hänger, DB max ${dbs.length ? Math.max(...dbs) : '–'} ms` +
         `${dbDown ? ` (${dbDown}× nicht erreichbar)` : ''}, Fehler ${h.reduce((a, x) => a + x.errors, 0)}`,
+      ...(this.lastEntities
+        ? [
+            `Entities max ${Math.max(...h.map((x) => x.entities?.total ?? 0))} in ${h.length} min; je System: ${entityTopSystemsText(this.lastEntities)}`,
+          ]
+        : []),
     ].join(' · ');
   }
 
@@ -247,10 +275,16 @@ function realDeps(): MonitorDeps {
       await db().query('SELECT 1');
     },
     memory: () => process.memoryUsage(),
+    entities: () => {
+      // Sicherheitsnetz zu entityRemoved: verschwundene Entities hier (im 60-s-Intervall) abräumen
+      pruneEntities((h) => DoesEntityExist(h));
+      return entityCounts();
+    },
     thresholds: () => ({
       dbWarnMs: S_DB_WARN.get(),
       lagWarnMs: S_LAG_WARN.get(),
       errorSpike: S_ERROR_SPIKE.get(),
+      entityWarn: S_ENTITY_WARN.get(),
       cooldownMs: S_COOLDOWN.get() * 60_000,
       alerts: S_ALERTS.get(),
     }),
@@ -262,6 +296,7 @@ function realDeps(): MonitorDeps {
 
 /** Admin-Befehl /monitor (Recht server.monitor, erscheint damit automatisch in /rechte) */
 export function registerMonitoring(): void {
+  registerEntityRegistry();
   command('/monitor', ({ p }) => {
     if (!can(p, R.monitor)) return;
     notify(p, 'yellow', 'Monitoring', monitor ? monitor.statusText() : 'Monitoring ist nicht gestartet.', 30);

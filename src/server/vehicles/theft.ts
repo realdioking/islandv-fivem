@@ -683,7 +683,7 @@ export function registerVehicleTheft(): void {
   setStolenCheck(isStolenVehicle);
   // 13.12.2026: Katalog vorladen – die Aufbrechdauer von NPC-Fahrzeugen hängt am Katalogpreis
   void loadCatalog().catch((e) => log.error('Fahrzeugkatalog laden', e));
-  createWorldPed(GetHashKey(FENCE.ped), FENCE, FENCE.heading);
+  createWorldPed(GetHashKey(FENCE.ped), FENCE, FENCE.heading, 'Fahrzeugdiebstahl');
   onPressE('theftFence', async (p, c) => {
     if (p.distanceTo(FENCE) > FENCE_RANGE) return false;
     await openFence(p, c);

@@ -1,5 +1,5 @@
-import { callRemote, onEvent } from '../core/events';
-import { callComponent } from '../core/nui';
+import { callLocal, callRemote, onEvent } from '../core/events';
+import { callComponent, windows } from '../core/nui';
 
 /**
  * PLY-10 Smartphone clientseitig (module/window/smartphone/*.js, module/player/phone.js): Weiterleitungen an den
@@ -16,6 +16,8 @@ const phone = {
   calledPerson: '' as unknown,
   calledPhonePerson: '',
   startedCall: false,
+  /** 13.12.2026: eigener (ausgehender) Anruf – die Anrufansicht zeigt dann „Anrufen“ statt „Annehmen“ */
+  outgoing: false,
 };
 export const phoneState = phone;
 
@@ -42,9 +44,59 @@ function stopCall(): void {
   phone.calledNumber = 0;
   phone.callTime = 0;
   phone.callRequest = false;
+  phone.outgoing = false;
   if (phone.callTimer !== null) clearInterval(phone.callTimer);
   phone.callTimer = null;
   callComponent('phoneCall', 'showNumberField', [], true);
+}
+
+/**
+ * 13.12.2026 (Betreiberwunsch): Anruf per Klick auf eine Telefonnummer in einer Übersicht (Marktplatz, Mitglieder-
+ * übersichten der Fraktions-/Firmen-Laptops, Leitstelle, Taxi) – zentrale Stelle für alle Oberflächen
+ * (ui main.js $callPhone / PhoneLink.vue → phone_dial). Gewählt wird über dieselbe Kette wie in der Telefon-App
+ * (smartphone_call: Zustand, Dynamic Island, Server startCall). Handy, Flugmodus, besetzt, tot usw. prüft der Server
+ * dort wie bei jedem Anruf. Danach die Anrufansicht: bei offenem Handy direkt; ist das Tablet (oder ein anderes
+ * Tasten-Fenster) offen, wird es geschlossen und das Handy über den normalen Weg geöffnet (press_f2, Server prüft das
+ * Handy und spielt die Animation) – Smartphone.vue meldet sich beim Einhängen mit smartphone_requestApps, dann wird auf
+ * die Anrufansicht gewechselt. Andere Fenster (z. B. Shops) bleiben offen; der Anruf erscheint dann in der Island.
+ * Meldet der Server „kein Handy dabei“ (smartphone_island), bleibt das Tablet offen (der Server lehnt ohnehin ab).
+ */
+export const MAX_PHONE_NUMBER = 2_147_483_647;
+/** Zeitfenster, in dem das gerade angeforderte Handy auf die Anrufansicht springt (verfällt, falls der Server ablehnt) */
+const CALL_VIEW_WINDOW_MS = 3000;
+/** wie beim Zahlungsfenster (core/nui.ts): kurz warten, bis das geschlossene Fenster ausgeblendet ist */
+const REOPEN_DELAY_MS = 100;
+let callViewUntil = 0;
+/** letzter Stand von smartphone_island (null = noch unbekannt → wie „Handy dabei“ behandeln) */
+let phoneCarried: boolean | null = null;
+
+/** Telefonnummer aus der Oberfläche (Zahl oder Ziffernfolge) → ganze Zahl 1 … 2147483647, sonst null */
+export function parseDialNumber(raw: unknown): number | null {
+  const text = typeof raw === 'number' ? String(raw) : typeof raw === 'string' ? raw.trim() : '';
+  if (!/^\d{1,10}$/.test(text)) return null;
+  const n = Number(text);
+  return n > 0 && n <= MAX_PHONE_NUMBER ? n : null;
+}
+
+function showCallView(): void {
+  if (windows.window === 'Smartphone') {
+    callComponent('Smartphone', 'show', ['phoneCall'], true);
+    return;
+  }
+  if (phoneCarried === false) return;
+  if (windows.window !== '' && !windows.closeToggle?.(windows.window)) return;
+  callViewUntil = GetGameTimer() + CALL_VIEW_WINDOW_MS;
+  setTimeout(() => {
+    if (windows.window === '') callRemote('press_f2');
+  }, REOPEN_DELAY_MS);
+}
+
+export function dialNumber(raw: unknown): void {
+  const number = parseDialNumber(raw);
+  if (number === null) return;
+  // läuft schon ein Anruf: nicht neu wählen, nur die Anrufansicht zeigen
+  if (!phone.callRequest && !phone.inCall) callLocal('smartphone_call', number);
+  showCallView();
 }
 
 const forward = (...names: string[]) => {
@@ -125,11 +177,24 @@ export function initPhone(): void {
     if (phone.callRequest) return;
     callRemote('smartphone_call', Number(number));
     phone.callRequest = true;
+    phone.outgoing = true;
     phone.calledNumber = number;
+  });
+  // 13.12.2026: Anruf aus einer Übersicht (siehe dialNumber)
+  onEvent('phone_dial', (number: unknown) => dialNumber(number));
+  onEvent('smartphone_island', (has: boolean) => {
+    phoneCarried = Boolean(has);
+  });
+  onEvent('smartphone_requestApps', () => {
+    if (callViewUntil === 0) return;
+    const pending = GetGameTimer() <= callViewUntil;
+    callViewUntil = 0;
+    if (pending) callComponent('Smartphone', 'show', ['phoneCall'], true);
   });
   onEvent('smartphone_hangup', () => {
     callRemote('smartphone_hangup', phone.calledNumber);
     phone.callRequest = false;
+    phone.outgoing = false;
     phone.calledNumber = '';
     phone.calledPerson = '';
     phone.calledPhonePerson = '';
@@ -138,8 +203,12 @@ export function initPhone(): void {
   onEvent('smartphone_startCallMenu', () => startCallTime());
   onEvent('smartphone_noCall', () => {
     phone.callRequest = false;
+    phone.outgoing = false;
     phone.calledNumber = '';
     phone.calledPhonePerson = '';
+    callViewUntil = 0;
+    // 13.12.2026: lief die Anzeige schon (Anrufansicht vor der Server-Antwort geöffnet) → zurück zur Wähltastatur
+    if (phone.callTimer !== null) stopCall();
   });
   onEvent('smartphone_destroycall', () => {
     phone.inCall = false;
@@ -167,11 +236,16 @@ export function initPhone(): void {
   onEvent('smartphone_callData', (number: number) => {
     phone.calledNumber = number;
     phone.callRequest = true;
+    phone.outgoing = false;
     requestCall();
   });
   onEvent('smartphone_requestCalls', () => {
     if (phone.startedCall || phone.inCall) startCallTime();
-    else if (phone.callRequest) requestCall();
+    // 13.12.2026: eigener Anruf vor der Server-Antwort → Anrufansicht, nicht die Annehmen-Ansicht eines eingehenden
+    else if (phone.callRequest) {
+      if (phone.outgoing) startCallTime();
+      else requestCall();
+    }
   });
   onEvent('smartphone_setCalledPhonePerson', (name: string) => {
     phone.calledPhonePerson = String(name ?? '');
@@ -184,7 +258,12 @@ export function initPhone(): void {
   forward('smartphone_bankTransfer');
   onEvent('smartphone_bankTransferResult', (ok: boolean) => callComponent('banking', 'transferDone', [Boolean(ok)], true));
   toComponent('smartphone_setNewsData', 'lifeinvader', 'setNewsData', false);
+  // Lifeinvader-Kategorien und Meldungen (13.12.2026, server/world/lifeinvader.ts)
+  forward('lifeinvader_requestNews', 'lifeinvader_report');
   onEvent('smartphone_setProfil', (...args: unknown[]) => callComponent('profil', 'setProfil', args, true));
+  // Erfolge im Profil (13.12.2026, server character/achievements.ts)
+  forward('achievements_request');
+  toComponent('smartphone_setAchievements', 'profil', 'setAchievements', true);
 
   // Navigation
   forward('smartphone_requestNavigation', 'smartphone_requestVehicleNavigation');
@@ -196,6 +275,17 @@ export function initPhone(): void {
   forward('smartphone_sendHelpRequest', 'smartphone_sendServiceRequest', 'smartphone_requestTaxiDrivers', 'smartphone_requestTaxi');
   toComponent('smartphone_setTaxiDriverData', 'service', 'setTaxiDrivers', false);
   toComponent('smartphone_setTaxiData', 'taxi', 'setData', false);
+
+  // Staatslotterie (13.12.2026, server economy/lottery.ts)
+  forward('lottery_requestData', 'lottery_buy');
+  toComponent('smartphone_setLotteryData', 'lottery', 'setData', true);
+
+  // Weazel News (13.12.2026, server business/weazel-news.ts): Artikel lesen, Redaktion, Werbeplätze
+  forward('weazel_requestList', 'weazel_requestArticle', 'weazel_requestEditor', 'weazel_saveArticle', 'weazel_articleAction', 'weazel_bookAd');
+  toComponent('smartphone_setWeazelData', 'weazelNews', 'setData', true);
+  toComponent('smartphone_setWeazelArticle', 'weazelNews', 'setArticle', true);
+  toComponent('smartphone_setWeazelEditor', 'weazelNews', 'setEditor', true);
+  onEvent('smartphone_weazelDone', (what: string, ok: boolean) => callComponent('weazelNews', 'done', [String(what), Boolean(ok)], true));
   onEvent('taxi_acceptRequest', (callId: number, x: number, y: number) => {
     callRemote('taxi_acceptRequest', callId);
     SetNewWaypoint(Number(x), Number(y));

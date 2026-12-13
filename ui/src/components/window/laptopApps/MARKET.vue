@@ -25,7 +25,7 @@
                                 <option value="">Alle Kategorien</option>
                                 <option v-for="c in info.categories" :key="c.key" :value="c.key">{{ c.label }}</option>
                             </select>
-                            <input v-model="search" class="support_search_input mk_search" maxlength="60" placeholder="Suche in Titel, Text, Name …" @keyup.enter="load">
+                            <input v-model="search" class="support_search_input mk_search" maxlength="60" placeholder="Suche in Titel und Text …" @keyup.enter="load">
                             <button class="support_emergency_btn_blue mk_btn" title="Suchen/Aktualisieren" @click="load"><i class="fas fa-search"></i></button>
                         </div>
                         <div class="mk_scroll">
@@ -39,8 +39,9 @@
                                     <div class="mk_title">{{ ad.title }}</div>
                                     <div class="mk_text">{{ ad.text }}</div>
                                     <div class="mk_meta">
-                                        <span><i class="fas fa-phone"></i> {{ ad.phone }}</span>
-                                        <span>{{ ad.author }}</span>
+                                        <span v-if="ad.own"><i class="fas fa-phone"></i> {{ ad.phone }}</span>
+                                        <span v-else><phone-link :number="ad.phone" /></span>
+                                        <span title="Inserent (Initialen)">{{ ad.author }}</span>
                                         <span>{{ ad.createdAt }}</span>
                                     </div>
                                     <div v-if="info.canModerate && !ad.own" class="mk_mod">
@@ -99,7 +100,7 @@
                             <div class="mk_info">
                                 <div><i class="fas fa-phone"></i> Kontakt: {{ info.phone > 0 ? info.phone : 'keine Telefonnummer' }} (wird automatisch angezeigt)</div>
                                 <div><i class="fas fa-clock"></i> Laufzeit {{ info.durationDays }} Tage · max. {{ info.maxActive }} aktive Anzeigen (du hast {{ ownActive }})</div>
-                                <div><i class="fas fa-receipt"></i> Gebühr: {{ info.fee > 0 ? $money(info.fee) + ' $ (Bar oder Karte, Auswahl folgt)' : 'kostenlos' }}</div>
+                                <div><i class="fas fa-receipt"></i> Gebühr: {{ info.fee > 0 ? $money(info.fee) + ' $ (wird vom Bankkonto abgebucht)' : 'kostenlos' }}</div>
                                 <div><i class="fas fa-info-circle"></i> Nur Inserat und Kontakt – Handel und Übergabe erfolgen persönlich.</div>
                             </div>
                             <div v-if="formError" class="mk_error">{{ formError }}</div>
@@ -120,6 +121,8 @@
     /**
      * Marktplatz / Kleinanzeigen (12.12.2026, server/laptop/market.ts). Die Oberfläche prüft Eingaben nur zur Anzeige;
      * Kategorie, Längen, Preis, Limit, Abstand und Gebühr prüft der Server.
+     * 13.12.2026: Telefonnummer fremder Anzeigen klickbar (PhoneLink → Anruf übers Handy), Inserent nur als Initialen
+     * (vom Server), Gebühr immer vom Bankkonto.
      */
     export default Windows.register({
         name: 'MARKET',

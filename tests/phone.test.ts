@@ -121,7 +121,7 @@ describe('Apps und Einstellungen', () => {
   it('Flugmodus blendet Kommunikations-Apps aus', async () => {
     await call('smartphone_requestApps', 1);
     expect(JSON.parse(String(to(1, 'smartphone_setApps').at(-1)!.args[0])).map((x: { window: string }) => x.window)).toEqual([
-      'contact', 'phoneCall', 'messages', 'groups', 'history', 'service', 'banking', 'lifeinvader', 'navigation', 'vehNavigation', 'snake', 'settings', 'profil',
+      'contact', 'phoneCall', 'messages', 'groups', 'history', 'service', 'banking', 'lifeinvader', 'navigation', 'vehNavigation', 'lottery', 'weazelNews', 'snake', 'settings', 'profil',
     ]);
     await call('smartphone_changeFlightMode', 1, true);
     expect(to(1, 'smartphone_setSettings').at(-1)!.args).toEqual([true, 0]);

@@ -13,6 +13,7 @@ import { jobStartPoint } from '../economy/jobs';
 import { CITYHALL, JOBS } from '../world/cityhall';
 import { INSURANCE_DESK } from '../world/service-points';
 import { characterOf, characters, type Character } from './character';
+import { trackAchievement } from './achievements';
 
 /**
  * Einsteiger-Tutorial für neue Charaktere (Betreiberwunsch 12.12.2026, neu – im RageMP-Bestand gab es nur das
@@ -310,6 +311,7 @@ export async function finishTutorial(r: Running): Promise<void> {
   const p = c.player;
   if (running.get(c.accountId) === r) running.delete(c.accountId);
   hide(p);
+  trackAchievement(c, 'tutorial'); // Erfolge: Tutorial abgeschlossen (13.12.2026)
   if (r.replay) {
     notify(p, 'green', 'Tutorial', 'Tutorial abgeschlossen. Viel Spaß auf IslandV!');
     return;

@@ -15,6 +15,7 @@ import { can, defineRights } from '../core/rights';
 import { distance3 as dist3 } from '../../shared/math';
 import { dbNum as n } from '../core/db-values';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
+import { logDoorAccess, registerDoorAccessLog, type DoorAccessAction } from './door-access-log';
 
 const R = defineRights('Türen', {
   fractionDoors: { key: 'tueren.fraktion', label: 'Fraktionstüren auf-/abschließen (LSPD/FIB immer, übrige im Admindienst)', minRank: 5 },
@@ -135,6 +136,15 @@ export function canInteract(c: Character, p: IvPlayer, d: Door): boolean {
   return false;
 }
 
+/**
+ * Fraktion, der eine Tür fürs Zugangsprotokoll gehört (13.12.2026): Türen mit Fraktion 99 öffnet nur Fraktion 12
+ * (canInteract) – ihre Leitung sieht sie. Haustüren (-2) und freie Türen (0) werden nicht protokolliert.
+ */
+export const doorLogFraction = (d: Door): number => (d.fractionId === 99 ? 12 : d.isHouseDoor ? 0 : d.fractionId);
+function logDoors(c: Character, list: readonly Door[], action: DoorAccessAction): void {
+  logDoorAccess(c, list.map((d) => ({ kind: 'door' as const, targetId: d.id, name: d.name, fractionId: doorLogFraction(d) })), action);
+}
+
 /** PressL: alle Türen im 5-m-Umkreis mit gleicher Berechtigung zusammen schalten, eine Meldung */
 export async function pressLDoors(p: IvPlayer, c: Character): Promise<boolean> {
   for (const d of doors.values()) {
@@ -144,6 +154,7 @@ export async function pressLDoors(p: IvPlayer, c: Character): Promise<boolean> {
     for (const o of group) o.locked = state;
     notify(p, 'yellow', 'Information', `Du hast die Tür ${state ? 'abgeschlossen!' : 'aufgeschlossen!'}`);
     broadcastDoors(group);
+    logDoors(c, group, state ? 'lock' : 'unlock');
     await Promise.all(group.map(saveState));
     return true;
   }
@@ -252,6 +263,7 @@ function freeCuffed(p: IvPlayer, c: Character): void {
 
 export function registerDoors(): void {
   onPressL('doors', pressLDoors, PressLOrder.Doors);
+  registerDoorAccessLog();
   hooks.loginScreen.add('doors', (p) => {
     p.triggerEvent('door_setdata', JSON.stringify([...doors.values()].map(doorData)));
   });

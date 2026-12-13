@@ -1,6 +1,6 @@
 import { businessBankTransaction, businessInfo } from '../business/bank';
 import { characterOf, type Character } from '../character/character';
-import type { Queryable } from '../core/db';
+import type { Queryable, Row } from '../core/db';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
@@ -14,6 +14,7 @@ import { arg } from '../../shared/validation';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { requestPayment } from './payment';
 import { roundMoney } from '../../shared/math';
+import { HUNTING_ITEMS } from '../../shared/hunting';
 
 /**
  * ECO-04 Läden (Load/LoadShop.cs, Handler/Shop/ShopHandler.cs, RemoteEvent/Shop/ShopEvent.cs shop_buy/_complete,
@@ -30,6 +31,8 @@ const FRACTION_SHARE = 0.15;
 const BUSINESS_SHARE = 0.85;
 const MAX_AMOUNT = 1000;
 const BAG_ITEMS = new Set([23, 24, 25, 26, 238, 202]);
+/** Items, die nur mit Jagdschein verkauft werden (V052) */
+const HUNTING_LICENSE_ITEMS: ReadonlySet<number> = new Set([HUNTING_ITEMS.rifle, HUNTING_ITEMS.ammo]);
 /** Laden 37 hat Öffnungszeiten 8–21 Uhr (BUG-46: im Bestand nie geschlossen, Bedingung mit && statt ||) */
 const TIMED_SHOP = 37;
 
@@ -92,57 +95,90 @@ export function setShops(list: Shop[]): void {
   for (const s of list) shops.set(s.id, s);
 }
 
+function shopFromRow(r: Row, items: readonly Row[]): Shop {
+  const id = Number(r.id);
+  const isGunstore = Boolean(Number(r.isGunstore));
+  const shopItems = new Map<number, ShopItem>();
+  for (const i of items) {
+    const sid = Number(i.shop_id);
+    if (sid === id || (isGunstore && sid === -1)) {
+      const itemId = Number(i.item_id);
+      if (!shopItems.has(itemId)) shopItems.set(itemId, { itemId, amount: Number(i.amount), storage: Number(i.storage), customPrice: Number(i.customPrice) });
+    }
+  }
+  return {
+    id,
+    name: String(r.name ?? ''),
+    description: String(r.description ?? ''),
+    x: Number(r.x),
+    y: Number(r.y),
+    z: Number(r.z),
+    r: Number(r.r),
+    fill: { x: Number(r.fillX), y: Number(r.fillY), z: Number(r.fillZ) },
+    owningFrac: Number(r.owningFrac ?? 0) || 0,
+    ownerBusinessId: Number(r.ownerBusinessID ?? 0) || 0,
+    isGunstore,
+    shoprobAllowed: Boolean(Number(r.shoprobAllowed)),
+    sellable: Boolean(Number(r.sellable)),
+    price: Number(r.price),
+    items: shopItems,
+    lastFight: parseDbDate(r.lastFight),
+    blipId: -1,
+    blipSprite: Number(r.blip),
+    blipColor: Number(r.blipColor),
+  };
+}
+
+/** Shop-ID → Ped (13.12.2026: Bau-Befehle ohne Neustart) */
+const shopPeds = new Map<number, number>();
+function spawnShopWorld(s: Shop, r: Row, fracColor: ReadonlyMap<number, number>): void {
+  if (!Number(r.invisible)) {
+    const color = !s.isGunstore && fracColor.has(s.owningFrac) ? fracColor.get(s.owningFrac)! : Number(r.blipColor);
+    s.blipId = addBlip(Number(r.blip), s, 1.0, color, s.name, 255, true, 'shops');
+  }
+  const ped = String(r.ped ?? '').trim();
+  if (ped !== '') shopPeds.set(s.id, createWorldPed(GetHashKey(ped), s, s.r, 'Shops'));
+}
+const fractionColors = async (q: Queryable) => new Map((await q.query('SELECT `id`, `blipColor` FROM `fraction`')).map((f) => [Number(f.id), Number(f.blipColor)]));
+
 /** LoadShop: aktive Läden, Waffenläden zusätzlich mit den Items von shop_id = -1; Blip (Fraktionsfarbe) und Ped */
 export async function loadShops(q: Queryable): Promise<void> {
-  const [rows, items, fractions] = await Promise.all([
+  const [rows, items, fracColor] = await Promise.all([
     q.query('SELECT * FROM `shop` WHERE `disabled` = 0'),
     q.query('SELECT `shop_id`, `item_id`, `amount`, `storage`, `customPrice` FROM `shop_item`'),
-    q.query('SELECT `id`, `blipColor` FROM `fraction`'),
+    fractionColors(q),
   ]);
-  const fracColor = new Map(fractions.map((f) => [Number(f.id), Number(f.blipColor)]));
   const list: Shop[] = [];
   for (const r of rows) {
-    const id = Number(r.id);
-    const isGunstore = Boolean(Number(r.isGunstore));
-    const shopItems = new Map<number, ShopItem>();
-    for (const i of items) {
-      const sid = Number(i.shop_id);
-      if (sid === id || (isGunstore && sid === -1)) {
-        const itemId = Number(i.item_id);
-        if (!shopItems.has(itemId)) shopItems.set(itemId, { itemId, amount: Number(i.amount), storage: Number(i.storage), customPrice: Number(i.customPrice) });
-      }
-    }
-    const s: Shop = {
-      id,
-      name: String(r.name ?? ''),
-      description: String(r.description ?? ''),
-      x: Number(r.x),
-      y: Number(r.y),
-      z: Number(r.z),
-      r: Number(r.r),
-      fill: { x: Number(r.fillX), y: Number(r.fillY), z: Number(r.fillZ) },
-      owningFrac: Number(r.owningFrac ?? 0) || 0,
-      ownerBusinessId: Number(r.ownerBusinessID ?? 0) || 0,
-      isGunstore,
-      shoprobAllowed: Boolean(Number(r.shoprobAllowed)),
-      sellable: Boolean(Number(r.sellable)),
-      price: Number(r.price),
-      items: shopItems,
-      lastFight: parseDbDate(r.lastFight),
-      blipId: -1,
-      blipSprite: Number(r.blip),
-      blipColor: Number(r.blipColor),
-    };
+    const s = shopFromRow(r, items);
     list.push(s);
-    if (!Number(r.invisible)) {
-      const color = !isGunstore && fracColor.has(s.owningFrac) ? fracColor.get(s.owningFrac)! : Number(r.blipColor);
-      s.blipId = addBlip(Number(r.blip), s, 1.0, color, s.name, 255, true, 'shops');
-    }
-    const ped = String(r.ped ?? '').trim();
-    if (ped !== '') createWorldPed(GetHashKey(ped), s, s.r);
+    spawnShopWorld(s, r, fracColor);
   }
   setShops(list);
   log.info(`Läden geladen (${list.length})`);
+}
+
+/**
+ * 13.12.2026 (Bau-Befehle ohne Neustart): einen Laden nach /createshop, /buildmove oder /buildremove neu aus der
+ * Datenbank laden. Ein geladener Laden behält seinen Laufzeitzustand (Lager, Schutzgeld, letzter Kampf); übernommen
+ * werden Position und Blickrichtung, Blip und Ped werden ersetzt. Fehlt die Zeile (oder ist sie deaktiviert), ist er entfernt.
+ */
+export async function reloadShop(q: Queryable, id: number): Promise<void> {
+  const old = shops.get(id);
+  if (old && old.blipId !== undefined && old.blipId >= 0) removeWorldItem(old.blipId);
+  const ped = shopPeds.get(id);
+  shopPeds.delete(id);
+  if (ped && DoesEntityExist(ped)) DeleteEntity(ped);
+  const [r] = await q.query('SELECT * FROM `shop` WHERE `id` = ? AND `disabled` = 0', [id]);
+  if (!r) {
+    shops.delete(id);
+    return;
+  }
+  const items = await q.query('SELECT `shop_id`, `item_id`, `amount`, `storage`, `customPrice` FROM `shop_item` WHERE `shop_id` = ? OR `shop_id` = -1', [id]);
+  const fresh = shopFromRow(r, items);
+  const s = old ? Object.assign(old, { x: fresh.x, y: fresh.y, z: fresh.z, r: fresh.r, blipId: -1 }) : fresh;
+  shops.set(id, s);
+  spawnShopWorld(s, r, await fractionColors(q));
 }
 
 const unitPrice = (si: ShopItem) => (si.customPrice !== -1 ? si.customPrice : (itemDef(si.itemId)?.price ?? 0));
@@ -208,6 +244,8 @@ function checkCart(c: Character, s: Shop, cart: CartLine[]): string | null {
   for (const l of cart) {
     if (s.ownerBusinessId > 0 && (s.items.get(l.itemId)?.storage ?? 0) - l.amount < 0) return `Nicht genug auf Lager. Fehlender Bestand: ${itemDef(l.itemId)?.name ?? l.itemId}`;
   }
+  // 13.12.2026 Jagd (economy/hunting.ts): Jagdgewehr und Jagdmunition nur mit Jagdschein
+  if (!c.hunting && cart.some((l) => HUNTING_LICENSE_ITEMS.has(l.itemId))) return 'Jagdgewehr und Jagdmunition gibt es nur mit gültigem Jagdschein!';
   const bagMsg = 'Du kannst diese Tasche/Rucksack nicht besitzen – du hast bereits eine andere davon oder 238/202 schließen sich gegenseitig aus!';
   for (const l of cart) {
     if (BAG_ITEMS.has(l.itemId) && !c.inv.canPossessItemInMain(l.itemId, l.amount)) return bagMsg;

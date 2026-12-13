@@ -6,7 +6,7 @@
             </div>
             <div v-dragscroll="true" class="sp_phone_content_lifeinvader" v-if="taxiCalls.length > 0">
                 <div class="sp_phone_lifeinvader_all" v-for="taxiCall in taxiCalls" :key="taxiCall.id">
-                    <div class="d-flex flex-column sp_phone_lifeinvader_dialog">{{ taxiCall.text + " Tel: " + taxiCall.number + " [" + taxiCall.id + "]" }}</div>
+                    <div class="d-flex flex-column sp_phone_lifeinvader_dialog"><span>{{ taxiCall.text }} Tel: <phone-link :number="taxiCall.number" /> [{{ taxiCall.id }}]</span></div>
                     <div class="d-flex flex-column sp_phone_lifeinvader_dialog" v-on:click="acceptTaxiCall(taxiCall)"><a v-on:click="acceptTaxiCall(taxiCall.id)">Annehmen</a></div>
                 </div>
             </div>

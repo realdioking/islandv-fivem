@@ -60,7 +60,7 @@
                                             <div class="dnet_comp_db_value_mem_number text-left flex-fill">
                                                 {{ member.id }}</div>
                                             <div class="dnet_comp_db_value_mem_number text-right flex-fill">
-                                                Tel. {{ member.phone }}
+                                                Tel. <phone-link :number="member.phone" />
                                             </div>
                                             <div class="dnet_comp_db_value_mem_duty text-right flex-fill">
                                                 <!-- {{ member.online == 1 ? "Online" : "Offline" }} -->
@@ -99,7 +99,7 @@
                                 v-bind:key="member.id">
                                 <div class="dnet_emergency_sub_1 col-5">{{ member.name }}</div>
                                 <div class="dnet_emergency_sub_2 col-2">Rang {{ member.rank }}</div>
-                                <div class="dnet_emergency_sub_3 col-3">{{ member.number }}</div>
+                                <div class="dnet_emergency_sub_3 col-3"><phone-link :number="member.number" /></div>
                                 <div v-if="darknetManage.rank >= 10" class="dnet_emergency_sub_4 col-auto">
                                     <button @click="openManageModal(member)" type="submit" class="dnet_emergency_btn_manage">Verwalten</button>
                                 </div>

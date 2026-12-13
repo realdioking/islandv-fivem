@@ -158,10 +158,30 @@ export async function loadStorages(q: Queryable): Promise<void> {
   for (const r of await q.query('SELECT * FROM `storage`')) storages.set(n(r.id), newStorage(r));
   for (const r of await q.query('SELECT `storageID`, `itemID`, `amount` FROM `storage_inventory`')) storages.get(n(r.storageID))?.items.load(n(r.itemID), n(r.amount));
   for (const r of await q.query('SELECT `storageID`, `characterID` FROM `storage_key`')) storages.get(n(r.storageID))?.keys.add(n(r.characterID));
+  await reloadFractionSpindPoints(q);
+  log.info(`Lagerhallen geladen (${storages.size}), Ausbauten abgeschlossen (${done}), Fraktionsspind-Punkte (${fractionPoints.length})`);
+}
+
+/** Spindpunkte der Fraktionen 1–10 (fraction_interaction) – beim Start und nach Bau-Befehlen (13.12.2026, ohne Neustart) */
+export async function reloadFractionSpindPoints(q: Queryable): Promise<void> {
   fractionPoints = (await q.query('SELECT `x`, `y`, `z`, `fractionID` FROM `fraction_interaction`'))
     .map((r) => ({ x: n(r.x), y: n(r.y), z: n(r.z), fractionId: n(r.fractionID) }))
     .filter((f) => f.fractionId >= 1 && f.fractionId <= 10);
-  log.info(`Lagerhallen geladen (${storages.size}), Ausbauten abgeschlossen (${done}), Fraktionsspind-Punkte (${fractionPoints.length})`);
+}
+
+/**
+ * 13.12.2026 (Bau-Befehle ohne Neustart): Lagerhalle nachziehen. Eine geladene Halle behält Inventar, Schlüssel und
+ * Besitz; übernommen wird nur die Position. Neue Hallen kommen leer dazu; fehlt die Zeile, ist sie entfernt.
+ */
+export async function reloadStorage(q: Queryable, id: number): Promise<void> {
+  const [r] = await q.query('SELECT * FROM `storage` WHERE `id` = ?', [id]);
+  if (!r) {
+    storages.delete(id);
+    return;
+  }
+  const s = storages.get(id);
+  if (s) Object.assign(s, { x: n(r.x), y: n(r.y), z: n(r.z) });
+  else storages.set(id, newStorage(r));
 }
 
 /* ---------- Spinde ---------- */

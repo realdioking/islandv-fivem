@@ -12,7 +12,7 @@
                     </div>
                 </div>
 
-                <div class="ausweis_content ausweis_level_silber">
+                <div class="ausweis_content ausweis_level_silber lic_content">
                     <div class="ausweis_title_sub text-left">Lizenzen</div>
 
                     <!-- Anfang -->
@@ -130,6 +130,27 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- 13.12.2026 Jagdschein (V052) -->
+                    <div class="row">
+                        <div class="col-md-12 d-flex flex-column">
+                            <div class="d-flex">
+                                <div class="col-md-4 ausweis_line_left2">
+                                    <span v-if="!licenses.hunting">-</span>
+                                    <span v-if="licenses.hunting">Gültig</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-12 d-flex flex-column">
+                            <div class="d-flex">
+                                <div class="col-md-4 ausweis_line_sub_left2">
+                                    Jagdschein
+                                </div>
+                            </div>
+                    </div>
                     <!-- Ende -->
 
                     <div class="row">
@@ -175,3 +196,10 @@
 </script>
 
 <style scoped src="../../style/personalID.css"></style>
+<style scoped>
+/* 13.12.2026 Jagdschein: vierte Zeile – Karte wächst mit statt fester Höhe (personalID.css 23vh) */
+.lic_content {
+    height: auto;
+    min-height: 23vh;
+}
+</style>

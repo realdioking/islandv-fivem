@@ -47,7 +47,7 @@ const drops: AmmunitionDrop[] = [];
 
 /** new AmmunitionDropHandler(...) – Prop prop_cigar_04 knapp über dem Boden */
 export function dropAmmunition(killerCharacterId: number, weaponHash: number, position: Vec3): AmmunitionDrop {
-  const object = createWorldObject(GetHashKey('prop_cigar_04'), { x: position.x, y: position.y, z: position.z - 0.95 }, 0);
+  const object = createWorldObject(GetHashKey('prop_cigar_04'), { x: position.x, y: position.y, z: position.z - 0.95 }, 0, 'Spuren');
   const d: AmmunitionDrop = { killerCharacterId, weaponHash: weaponHash >>> 0, droppedAt: new Date(), position, object };
   drops.push(d);
   return d;

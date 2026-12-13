@@ -22,6 +22,12 @@
                     <button class="play" v-if="!active" v-on:click="play"><i class="fas fa-play"></i></button>
                     <button class="forward" v-on:click="next"><i class="fas fa-step-forward"></i></button>
                 </div>
+                <!-- 13.12.2026 (OPEN-W4): Lautstärke der Boombox 0–100, gesendet beim Loslassen -->
+                <div class="volume">
+                    <i class="fas fa-volume-down"></i>
+                    <input class="volume_slider" type="range" min="0" max="100" step="5" v-model.number="volume" v-on:change="sendVolume">
+                    <span class="volume_value">{{ volume }}</span>
+                </div>
             </div>
         </div>
         <div class="rotation"></div>
@@ -42,6 +48,7 @@
                 name: "",
                 tag: "",
                 imageName: "none.png",
+                volume: 50,
                 clicked: false,
             }
         },
@@ -77,14 +84,20 @@
                     this.clicked = true
                 }
             },
+            sendVolume: function () {
+                const v = Math.min(100, Math.max(0, Math.round(Number(this.volume) || 0)))
+                this.volume = v
+                mp.trigger("boombox_setVolume", v)
+            },
             allowClick: function () {
                 this.clicked = false
             },
-            setData: function (name, tag, imageName, active) {
+            setData: function (name, tag, imageName, active, volume) {
                 this.name = name
                 this.tag = tag
                 this.imageName = imageName
                 this.active = active
+                if (typeof volume === "number") this.volume = volume
                 this.clicked = false
             },
             onKeyPress: function (event) {

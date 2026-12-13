@@ -2,6 +2,7 @@ import type { Character } from '../../character/character';
 import { rpLabel, rpName } from '../../character/lookup';
 import { loadConfig } from '../../core/config';
 import { db } from '../../core/db';
+import { trackEntity } from '../../core/entity-registry';
 import { emitAll } from '../../core/events';
 import { createLogger } from '../../core/logger';
 import { notify } from '../../core/notify';
@@ -219,7 +220,7 @@ export function registerVehicleCommands(): void {
     if (!can(p, R.mveh)) return;
     const model = check[1]!;
     const pos = p.position;
-    const ent = CreateVehicleServerSetter(GetHashKey(model), spawnType(model, await vehicleTypeOf(model)), pos.x, pos.y, pos.z, p.heading);
+    const ent = trackEntity(CreateVehicleServerSetter(GetHashKey(model), spawnType(model, await vehicleTypeOf(model)), pos.x, pos.y, pos.z, p.heading), 'vehicle', 'Admin-Fahrzeuge');
     if (!ent || !DoesEntityExist(ent)) return;
     SetVehicleColours(ent, 0, 0);
     SetVehicleDoorsLocked(ent, 1); // Locked = false
@@ -342,6 +343,12 @@ export function registerVehicleCommands(): void {
     mods.set(type, value);
     st.set('mods', [...mods], true);
   });
+}
+
+/** 13.12.2026 (/createdv ohne Neustart): Multi-Fahrzeug entfernen, nachdem es als Ausstellungsfahrzeug gespeichert wurde */
+export function removeMultiVehicle(entity: number): void {
+  multiVehicles.delete(entity);
+  if (DoesEntityExist(entity)) DeleteEntity(entity);
 }
 
 /** Für Tests */
