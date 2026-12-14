@@ -2695,6 +2695,81 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "30. Prüfrunde 2 (14.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "r4x8li",
+       "text": "Erstes Update nach diesem Stand: `ls -l ~/fivem/live/` zeigt `[islandv] -> releases/…`; nach Neustart in txAdmin neuer Stand aktiv",
+       "done": false
+      },
+      {
+       "id": "1teai0b",
+       "text": "/restart 1 mit mehreren Spielern: alle gespeichert, Konsole ohne „DATENVERLUST“",
+       "done": false
+      },
+      {
+       "id": "iwxbjz",
+       "text": "Schießen, Munition verbrauchen, Dienst an/ab, Waffe ablegen, reconnecten: Waffen und Munition korrekt",
+       "done": false
+      },
+      {
+       "id": "182sem2",
+       "text": "Serverstart mit ausgeparkten Fahrzeugen: Kofferraum, Handschuhfach, Tuning, Schlüssel, Schäden korrekt",
+       "done": false
+      },
+      {
+       "id": "18rejx4",
+       "text": "Dauerfunk: andere hören dauerhaft, auch nach Kanalwechsel und Mumble-Reconnect",
+       "done": false
+      },
+      {
+       "id": "xnwqzk",
+       "text": "Türen/Haube/Fenster/Neon am Fahrzeug eines anderen sofort sichtbar; Motor an/aus greift sofort",
+       "done": false
+      },
+      {
+       "id": "ymnl7g",
+       "text": "Blitzer mit 60, 150 und 300 km/h: jeweils geblitzt",
+       "done": false
+      },
+      {
+       "id": "698w9l",
+       "text": "IslaPic „Folge ich“ vollständig; Like-Erfolg spätestens 30 s nach dem Like",
+       "done": false
+      },
+      {
+       "id": "11180qk",
+       "text": "Normales Spielen ohne „Gesamt-Ratenlimit“ in der Konsole",
+       "done": false
+      },
+      {
+       "id": "16x3gp4",
+       "text": "Export-Händler mit vollem Kofferraum/Handschuhfach: Hinweis „Räume zuerst …“; leer: Verkauf, Geld, Fahrzeug weg",
+       "done": false
+      },
+      {
+       "id": "97e19g",
+       "text": "Rucksack 238 an Spieler mit Rucksack 202 geben: „Die Person hat bereits einen anderen Rucksack!“",
+       "done": false
+      },
+      {
+       "id": "i4zcgv",
+       "text": "Essen, dann Zigarette: Hunger sinkt erst nach ~15 min",
+       "done": false
+      },
+      {
+       "id": "1so9uoj",
+       "text": "Hehler: direkt nach Fortschrittsbalken Spiel trennen → nach Login Ware weg, Geld da",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

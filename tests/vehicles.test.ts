@@ -106,11 +106,18 @@ Object.assign(g, {
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let vehicleRows: Row[] = [];
 let detailRows: Row[] = [];
+/** Gesamtprüfung 13.12.2026: Detailzeilen je Fahrzeug-ID (Laden mehrerer Fahrzeuge) */
+let perVehicle: { tuning: Record<number, Row[]>; trunk: Record<number, Row[]>; glove: Record<number, Row[]>; sync: Record<number, Row[]>; keys: Record<number, Row[]> } | null = null;
 const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> } = {
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     if (sql.includes('`inGarage` = 0')) return vehicleRows as T[];
-    if (sql.includes('FROM `vehicle_key` WHERE')) return keyRows as T[];
-    if (sql.includes('AS typeId')) return detailRows.filter((r) => r.id === params[0]) as T[];
+    if (sql.includes('FROM `vehicle_key` WHERE')) return (perVehicle ? perVehicle.keys[Number(params[0])] ?? [] : keyRows) as T[];
+    // Gesamtprüfung 13.12.2026 (Perf.): loadVehicles fragt Stammzeilen blockweise per IN ab
+    if (sql.includes('AS typeId')) return detailRows.filter((r) => params.includes(r.id as SqlParam)) as T[];
+    if (perVehicle && sql.includes('FROM `character_vehicles_tuning` WHERE')) return (perVehicle.tuning[Number(params[0])] ?? []) as T[];
+    if (perVehicle && sql.includes('FROM `vehicle_inventory` WHERE')) return (perVehicle.trunk[Number(params[0])] ?? []) as T[];
+    if (perVehicle && sql.includes('FROM `vehicle_gloveboxinventory` WHERE')) return (perVehicle.glove[Number(params[0])] ?? []) as T[];
+    if (perVehicle && sql.includes('FROM `character_vehicles_sync` WHERE')) return (perVehicle.sync[Number(params[0])] ?? []) as T[];
     if (sql.includes('AS n FROM `character_vehicles` WHERE `vehicleID`')) return [{ n: dq.sold }] as unknown as T[];
     if (sql.includes('SELECT `price` FROM `vehicles`')) return [{ price: 10000 }] as unknown as T[];
     if (sql.includes('SELECT `vehicleName` FROM `vehicles`')) return [{ vehicleName: 'sultan' }] as unknown as T[];
@@ -263,6 +270,88 @@ describe('Laden und Ausparken', () => {
     expect(V.speedCapFor(0xb779a091)).toBe(120);
     expect(V.speedCapFor(-1216765807)).toBe(120); // vorzeichenbehaftet aus GetEntityModel
     expect(V.speedCapFor(1)).toBe(0);
+  });
+});
+
+describe('Gesamtprüfung 13.12.2026 (Perf.): Laden mehrerer Fahrzeuge gebündelt', () => {
+  it('Stammzeilen per IN in Blöcken, Details je Fahrzeug korrekt zugeordnet (Kofferraum, Handschuhfach, Tuning, Schlüssel, Zustand)', async () => {
+    const iso = new Date(Date.now() - 3_600_000).toISOString().slice(0, 19).replace('T', ' ');
+    const ids = Array.from({ length: 205 }, (_, i) => i + 1000);
+    vehicleRows = ids.map((id) => ({ id, lastUsed: iso }));
+    detailRows = ids.filter((id) => id !== 1003).map((id) => row({ id, numberPlate: `IV ${id}`, ownerCharacterID: id * 2 })); // 1003 fehlt in der DB
+    perVehicle = { tuning: {}, trunk: {}, glove: {}, sync: {}, keys: {} };
+    for (const id of ids) {
+      perVehicle.tuning[id] = [{ type: 0, value: id % 7 }];
+      perVehicle.trunk[id] = [{ id: 20, n: id % 5 + 1 }];
+      perVehicle.glove[id] = [{ id: 106, n: id % 3 + 1 }];
+      perVehicle.keys[id] = [{ characterID: id + 1 }];
+      perVehicle.sync[id] = [{ health: 900 - (id % 10), wheel0: 0, wheel1: 0, wheel2: 0, wheel3: 0, door0: 0, door1: 0, door2: 0, door3: 0, window0: 3, window1: 3, window2: 3, window3: 3 }];
+    }
+    const blocks: number[] = [];
+    const origQuery = fakeDb.query;
+    fakeDb.query = (async (sql: string, params: readonly SqlParam[] = []) => {
+      if (sql.includes('AS typeId')) blocks.push(params.length);
+      return origQuery.call(fakeDb, sql, params);
+    }) as typeof fakeDb.query;
+    try {
+      await V.loadVehicles(rdb());
+    } finally {
+      fakeDb.query = origQuery;
+      perVehicle = null;
+    }
+    expect(blocks).toEqual([200, 5]);
+    expect(VV.vehicleById(1003)).toBeUndefined();
+    for (const id of ids.filter((x) => x !== 1003)) {
+      const v = VV.vehicleById(id)!;
+      expect(v.plate).toBe(`IV ${id}`);
+      expect(v.ownerCharacterId).toBe(id * 2);
+      expect(v.tuning.get(0)).toBe(id % 7);
+      expect(v.trunk.amount(20)).toBe(id % 5 + 1);
+      expect(v.gloveBox.amount(106)).toBe(id % 3 + 1);
+      expect([...v.keys]).toEqual([id + 1]);
+      expect(v.health).toBe(900 - (id % 10));
+      expect(v.exists()).toBe(true);
+    }
+  });
+});
+
+describe('Gesamtprüfung 13.12.2026 (Perf.): Fahrzeug-Shutdown', () => {
+  it('speichert alle Fahrzeuge begrenzt parallel; DB-Ausfall bricht nach einer globalen Prüfung ab', async () => {
+    const { hooks } = await import('../src/server/core/hooks');
+    for (let id = 2000; id < 2012; id++) await spawn({ id });
+    let inflight = 0;
+    let max = 0;
+    let down = false;
+    let attempts = 0;
+    const orig = { execute: fakeDb.execute, query: fakeDb.query };
+    fakeDb.execute = async (sql: string, params: readonly SqlParam[] = []) => {
+      if (!sql.startsWith('UPDATE `character_vehicles')) return orig.execute.call(fakeDb, sql, params);
+      attempts++;
+      if (down) throw new Error('DB weg');
+      inflight++;
+      max = Math.max(max, inflight);
+      await new Promise((r) => setTimeout(r, 5));
+      inflight--;
+      return orig.execute.call(fakeDb, sql, params);
+    };
+    fakeDb.query = (async (sql: string, params: readonly SqlParam[] = []) => {
+      if (sql === 'SELECT 1' && down) throw new Error('DB weg');
+      return orig.query.call(fakeDb, sql, params);
+    }) as typeof fakeDb.query;
+    try {
+      await hooks.serverShutdown.run();
+      const saved = new Set(executed.filter((e) => e.sql.startsWith('UPDATE `character_vehicles` SET `engine`')).map((e) => e.params.at(-1)));
+      for (let id = 2000; id < 2012; id++) expect(saved.has(id)).toBe(true);
+      expect(max).toBeGreaterThan(3); // mehrere Fahrzeuge gleichzeitig (je Fahrzeug 3 Anweisungen)
+      expect(max).toBeLessThanOrEqual(3 * V.VEHICLE_SHUTDOWN_CONCURRENCY);
+      down = true;
+      attempts = 0;
+      await hooks.serverShutdown.run();
+      expect(attempts).toBeLessThanOrEqual(3 * V.VEHICLE_SHUTDOWN_CONCURRENCY); // nicht 12 × 3 Fehlversuche
+    } finally {
+      fakeDb.execute = orig.execute;
+      fakeDb.query = orig.query;
+    }
   });
 });
 

@@ -8,7 +8,9 @@ import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
-import { despawnAndForget, vehicleByEntity, vehicleById } from '../vehicles/vehicle';
+import { despawnAndForget, vehicleByEntity, vehicleById, type IvVehicle } from '../vehicles/vehicle';
+import { deleteVehicleRecords, vehicleHasStoredItems } from '../vehicles/delete-records';
+import { stillSpawned, withVehicleLock } from '../vehicles/garage';
 import { allHouses, houseById, resetHouseOccupancy, type House } from './houses';
 import { allStorages, countStorages, removeKeys, storageById, storageLimit } from './storage';
 import { roundMoney } from '../../shared/math';
@@ -294,6 +296,11 @@ function pressEExport(p: IvPlayer, c: Character): boolean {
     notify(p, 'red', 'Export', LOAN_LOCK_TEXT);
     return true;
   }
+  if (vehicleHasStoredItems(v)) {
+    // Gesamtprüfung 13.12.2026: Inhalt ging beim Export bisher ohne Hinweis verloren – erst ausräumen lassen
+    notify(p, 'red', 'Export', storageNotEmptyText(v));
+    return true;
+  }
   const price = roundMoney(v.price * share(BROKER_SETTINGS.exportShare));
   exportOffers.set(c.characterId, { vehicleId: v.id, price, at: Date.now() });
   showBroker(p, { id: v.id, isHouse: false, name: EXPORT_NAME, owner: fullName(c), price, sendRequest: true, ownRequest: true, firstRequest: false });
@@ -308,14 +315,38 @@ export async function acceptExport(p: IvPlayer, c: Character, name: string): Pro
   const v = vehicleById(offer.vehicleId);
   if (!v || v.ownerCharacterId !== c.characterId || v.nontradeable || !atExport(p)) return;
   if (loanLocked('vehicle', v.id)) return notify(p, 'red', 'Export', LOAN_LOCK_TEXT);
+  // Gesamtprüfung 13.12.2026: unter der Fahrzeugsperre (wie Einparken/Abschleppen), damit nichts parallel läuft
+  await withVehicleLock(p, v.id, 'Export', () => exportLocked(p, c, v, offer.price));
+}
+
+/** Gesamtprüfung 13.12.2026: Hinweis, wenn Kofferraum/Handschuhfach (Camper-Lager) beim Export nicht leer sind */
+const storageNotEmptyText = (v: IvVehicle) =>
+  v.camper ? 'Räume zuerst Kofferraum, Handschuhfach und Camper-Lager aus!' : 'Räume zuerst Kofferraum und Handschuhfach aus!';
+
+/**
+ * Gesamtprüfung 13.12.2026: Export unter der Fahrzeugsperre. Vorher Inhalt prüfen (Spielergut nicht stillschweigend
+ * löschen). Dann despawnen, offene Behälter-Schreibvorgänge abwarten (flushStorage, wie garage.ts) und das Fahrzeug
+ * samt ALLER abhängigen Tabellen in einer Transaktion löschen (vehicles/delete-records.ts). Geld erst nach
+ * erfolgreichem Löschen – bisher wurde zuerst gezahlt und dann einzeln ohne Transaktion gelöscht.
+ */
+async function exportLocked(p: IvPlayer, c: Character, v: IvVehicle, price: number): Promise<void> {
+  if (!stillSpawned(v) || v.ownerCharacterId !== c.characterId) return;
+  if (vehicleHasStoredItems(v)) return notify(p, 'red', 'Export', storageNotEmptyText(v));
   despawnAndForget(v);
-  notify(p, 'green', EXPORT_NAME, `Du hast dein Fahrzeug für $${offer.price} verkauft!`);
-  c.handTransaction('Fahrzeug verkauft am Export Händler', offer.price);
-  log.info(`Export: Fahrzeug ${v.id} von ${fullName(c)} für ${offer.price}`);
-  await db().execute('DELETE FROM `vehicle_inventory` WHERE `vehicle_ID` = ?', [v.id]);
-  await db().execute('DELETE FROM `camper_inv` WHERE `vehID` = ?', [v.id]);
-  await db().execute('DELETE FROM `vehicle_key` WHERE `vehicleID` = ?', [v.id]);
-  await db().execute('DELETE FROM `character_vehicles` WHERE `id` = ?', [v.id]);
+  await v.flushStorage();
+  let deleted = false;
+  try {
+    deleted = await db().transaction((tx) => deleteVehicleRecords(tx, v.id, { ownerCharacterId: c.characterId }));
+  } catch (e) {
+    log.error(`Export: Fahrzeug ${v.id} löschen`, e);
+  }
+  if (!deleted) {
+    log.warn(`Export: Fahrzeug ${v.id} von ${fullName(c)} konnte nicht gelöscht werden – keine Auszahlung`);
+    return notify(p, 'red', 'Export', 'Der Verkauf ist fehlgeschlagen. Melde dich beim Support.');
+  }
+  notify(p, 'green', EXPORT_NAME, `Du hast dein Fahrzeug für $${price} verkauft!`);
+  c.handTransaction('Fahrzeug verkauft am Export Händler', price);
+  log.info(`Export: Fahrzeug ${v.id} von ${fullName(c)} für ${price}`);
 }
 
 /* ---------- Registrierung ---------- */

@@ -85,6 +85,18 @@ describe('changePlayerStates', () => {
     S.stateTick(c);
     expect(c.thirstLevel).toBe(49);
   });
+  it('Gesamtprüfung 13.12.2026: Abklingzeit als Zeitstempel – überlappende Pausen verlängern nur', () => {
+    const t = 1_000_000_000;
+    c.startEatCooldown(15 * 60_000, t);
+    c.startEatCooldown(5 * 60_000, t + 60_000); // kürzere, spätere Pause
+    c.startDrinkCooldown(2 * 60_000, t);
+    S.stateTick(c, t + 6 * 60_000);
+    expect([c.foodLevel, c.thirstLevel]).toEqual([50, 49]);
+    S.stateTick(c, t + 15 * 60_000);
+    expect([c.foodLevel, c.thirstLevel]).toEqual([49, 48]);
+    c.startEatCooldown(20 * 60_000, t + 16 * 60_000); // längere Pause ersetzt die abgelaufene
+    expect(c.cooldownEatUntil).toBe(t + 36 * 60_000);
+  });
   it('Schaden alle 3 Minuten, je 5 für Hunger und Durst, nicht unter 20', () => {
     c.foodLevel = 0;
     c.thirstLevel = 0;

@@ -1,5 +1,6 @@
 import type { Character } from '../character/character';
-import type { Queryable } from '../core/db';
+import type { Queryable, Row } from '../core/db';
+import { runLimited } from '../core/concurrency';
 import { createLogger } from '../core/logger';
 import { defineSetting } from '../core/server-settings';
 import { addVehicle, IvVehicle, VEHICLE_SELECT } from './vehicle';
@@ -47,15 +48,47 @@ export async function loadVehicles(q: Queryable): Promise<void> {
   }
   if (expired.length > 0) await q.execute(`UPDATE \`character_vehicles\` SET \`inGarage\` = 1 WHERE \`id\` IN (${expired.map(() => '?').join(',')})`, expired);
   let ok = 0;
-  for (const id of spawn) {
+  // Gesamtprüfung 13.12.2026 (Perf., Fund 3): vorher je Fahrzeug eine Stammzeilen-Abfrage + 6 Detailabfragen, alle
+  // Fahrzeuge streng nacheinander (600 Fahrzeuge ≈ 1 200 Rundreisen in Folge). Jetzt Stammzeilen blockweise per IN,
+  // Details begrenzt parallel; gespawnt wird danach in der bisherigen Reihenfolge. Ergebnis je Fahrzeug unverändert
+  // (gleiche Abfrage VEHICLE_SELECT, gleiches loadDetails, Fehler eines Fahrzeugs betreffen nur dieses).
+  for (let i = 0; i < spawn.length; i += LOAD_BLOCK) {
+    const block = spawn.slice(i, i + LOAD_BLOCK);
+    let rows: Row[];
     try {
-      if (await spawnVehicleFromDb(q, id)) ok++;
+      rows = await q.query(`${VEHICLE_SELECT} WHERE cv.\`id\` IN (${block.map(() => '?').join(',')})`, block);
     } catch (e) {
-      log.error(`Fahrzeug kann nicht gespawnt werden: ${id}`, e);
+      for (const id of block) log.error(`Fahrzeug kann nicht gespawnt werden: ${id}`, e);
+      continue;
+    }
+    const byId = new Map(rows.map((r) => [Number(r.id), r]));
+    const ready = new Map<number, IvVehicle>();
+    await runLimited(block.filter((id) => byId.has(id)), LOAD_DETAILS_CONCURRENCY, async (id) => {
+      const v = new IvVehicle(byId.get(id)!);
+      try {
+        await v.loadDetails(q);
+        ready.set(id, v);
+      } catch (e) {
+        log.error(`Fahrzeug kann nicht gespawnt werden: ${id}`, e);
+      }
+    });
+    for (const id of block) {
+      const v = ready.get(id);
+      if (!v) continue;
+      try {
+        if (!v.spawn()) continue;
+        addVehicle(v);
+        ok++;
+      } catch (e) {
+        log.error(`Fahrzeug kann nicht gespawnt werden: ${id}`, e);
+      }
     }
   }
   log.info(`Fahrzeuge ausgeparkt (${ok}), in die Garage zurück (${expired.length})`);
 }
+/** Gesamtprüfung 13.12.2026 (Perf., Fund 3): Fahrzeuge je IN-Abfrage und gleichzeitig geladene Fahrzeugdetails */
+export const LOAD_BLOCK = 200;
+export const LOAD_DETAILS_CONCURRENCY = 8;
 
 /** new VehicleHandler(vehicleID[, x, y, z, r]) */
 export async function spawnVehicleFromDb(q: Queryable, id: number, at?: { x: number; y: number; z: number; r: number }): Promise<IvVehicle | null> {

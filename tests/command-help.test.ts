@@ -431,3 +431,66 @@ describe('CMDSUI – /befehle öffnet das Fenster mit der erlaubten Liste', () =
     expect(H.helpPayload([], 'x')).toMatchObject({ total: 0, sections: [], truncated: false, filter: 'x' });
   });
 });
+
+describe('Gesamtprüfung 13.12.2026 (Perf.): /befehle mit zwischengespeichertem Katalog', () => {
+  let adminLevelName: (r: number) => string;
+  beforeAll(async () => {
+    ({ adminLevelName } = await import('../src/server/core/permissions'));
+  });
+  const descOf = (right: string | readonly string[] | undefined): string => {
+    const first = right === undefined ? '' : typeof right === 'string' ? right : right[0] ?? '';
+    const label = RT.rightDef(first)?.label ?? '';
+    const i = label.indexOf(' – ');
+    return label.startsWith('/') && i >= 0 ? label.slice(i + 3) : label;
+  };
+  /** bisherige Berechnung ohne Zwischenspeicher (Referenz) */
+  function reference(p: IvPlayer, c: Character): { name: string; section: string; usage: string; desc: string }[] {
+    const lowest = (right: string | readonly string[] | undefined): number | null => {
+      const keys = right === undefined ? [] : typeof right === 'string' ? [right] : right;
+      if (keys.length === 0) return null;
+      for (let r = 1; r <= RT.MAX_RANK; r++) if (keys.some((k) => RT.rankAllowed(k, r))) return r;
+      return null;
+    };
+    const out: { name: string; order: number; section: string; usage: string; desc: string }[] = [];
+    const push = (name: string, meta: ReturnType<typeof R.commandMeta>, usage: string, desc: string, right: string | readonly string[] | undefined) => {
+      const group = meta?.group ?? 'Allgemein';
+      const base = R.COMMAND_GROUPS.indexOf(group) * 100;
+      const rank = group === 'Team' ? lowest(right) : null;
+      const sec = group !== 'Team' ? { section: group, order: base } : rank === null ? { section: 'Team', order: base + 99 } : { section: `Team · ab Rang ${rank} (${adminLevelName(rank)})`, order: base + rank };
+      out.push({ name, ...sec, usage, desc });
+    };
+    for (const name of R.registeredCommands()) {
+      const meta = R.commandMeta(name);
+      if (meta?.hidden || !R.canUse(p, c, name)) continue;
+      push(name, meta, meta?.usage ?? name, meta?.desc ?? descOf(meta?.right), meta?.right);
+      for (const v of meta?.variants ?? []) if (R.canSeeVariant(p, c, v)) push(name, meta, v.usage, v.desc, v.right ?? meta?.right);
+    }
+    return out.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name) || a.usage.localeCompare(b.usage)).map(({ name, section, usage, desc }) => ({ name, section, usage, desc }));
+  }
+  it('gleiche Liste wie die bisherige Berechnung (Rang 0, 1, 3, 8, Rolle Eventverwaltung, Fraktion im Dienst)', () => {
+    const cases: [IvPlayer, Partial<Character>][] = [
+      [player(0), {}],
+      [player(1), {}],
+      [player(3), {}],
+      [player(8), { aduty: true }],
+      [player(0, ['eventver']), {}],
+      [player(0), { fractionId: 1, fracRank: 12 } as Partial<Character>],
+    ];
+    for (const [p, extra] of cases) {
+      const c = char(p, extra);
+      const got = H.helpEntries(p, c).map(({ name, section, usage, desc }) => ({ name, section, usage, desc }));
+      expect(got).toEqual(reference(p, c));
+      expect(got.length).toBeGreaterThan(0);
+    }
+  });
+  it('Katalog wird nur bei neuen Befehlen neu aufgebaut; Rechte-Häkchen wirken weiter sofort', async () => {
+    H.resetHelpCatalog();
+    const p = player(1);
+    const first = H.helpEntries(p, char(p)).length;
+    expect(H.helpEntries(p, char(p)).length).toBe(first);
+    R.command('/perftestbefehl', () => undefined, { group: 'Allgemein', usage: '/perftestbefehl', desc: 'Test' });
+    expect(H.helpEntries(p, char(p)).some((e) => e.name === '/perftestbefehl')).toBe(true);
+    await RT.loadRankRights({ query: async () => [{ rank: 1, right_key: 'moderation.kick', allowed: 1 }] } as never);
+    expect(H.helpEntries(p, char(p)).find((e) => e.name === '/kick')!.section).toBe('Team · ab Rang 1 (Gamedesign)');
+  });
+});

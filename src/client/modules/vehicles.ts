@@ -2,6 +2,7 @@ import { callRemote, onEvent } from '../core/events';
 import { bindKey } from '../core/keys';
 import { callComponent, windows } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
+import { inCameraRange, nextCheckDelay, type V3 } from './speedcam-check';
 
 /**
  * VEH-01 Client: module/hud/vehicleGui (Tacho, Tempomat, Datenabfrage), module/vehicle/sync.js (Schäden,
@@ -207,13 +208,45 @@ function streamWatch(): void {
   }
 }
 
+/**
+ * Gesamtprüfung 13.12.2026 (Perf., Fund 5): State Bags, nach deren Änderung Türen/Fenster/Teile neu gesetzt werden.
+ * Vorher ein Handler auf ALLE Schlüssel aller Bags (leerer Schlüssel- und Bag-Filter) – lief auch für jede Funk-,
+ * Voice- und Spieler-Änderung im Umkreis. Jetzt je Schlüssel ein Handler, Verhalten gleich.
+ */
+export const DOOR_MOD_KEYS = ['trunkOpen', 'hoodOpen', 'mods', 'colorHeadlights', 'bulletproofTyres', 'neon', 'windowDown0', 'windowDown1', 'windowDown2', 'windowDown3'] as const;
+
+/**
+ * Gesamtprüfung 13.12.2026 (Perf., Fund 6): Motor-State-Bag des aktuellen Fahrzeugs zwischengespeichert. Vorher las
+ * der Frame-Tick Entity(veh).state.engine in jedem Frame (Proxy + GetStateBagValue + msgpack). Gelesen wird jetzt beim
+ * Einsteigen bzw. Fahrzeugwechsel; danach hält der Change-Handler auf „engine“ den Wert aktuell.
+ */
+let engineVeh = 0;
+let engineBag = '';
+let engineState: unknown;
+function currentEngine(veh: number): unknown {
+  if (veh !== engineVeh) {
+    engineVeh = veh;
+    engineBag = NetworkGetEntityIsNetworked(veh) ? `entity:${NetworkGetNetworkIdFromEntity(veh)}` : '';
+    engineState = Entity(veh).state.engine;
+  }
+  // nicht vernetztes Fahrzeug (kein Server-Fahrzeug): wie bisher direkt lesen
+  return engineBag ? engineState : Entity(veh).state.engine;
+}
+
 export function initVehicles(): void {
+  AddStateBagChangeHandler('engine', '', (bagName: string, _key: string, value: unknown) => {
+    if (bagName === engineBag) engineState = value;
+  });
   // Motor durchsetzen: der Server führt den Zustand im State Bag „engine“
   setTick(() => {
     const ped = PlayerPedId();
     const veh = GetVehiclePedIsIn(ped, false);
-    if (!veh) return;
-    const engine = Entity(veh).state.engine;
+    if (!veh) {
+      engineVeh = 0;
+      engineBag = '';
+      return;
+    }
+    const engine = currentEngine(veh);
     if (GetPedInVehicleSeat(veh, -1) === ped) {
       if (engine === false) {
         SetVehicleEngineOn(veh, false, true, true);
@@ -241,16 +274,16 @@ export function initVehicles(): void {
   setInterval(vehicleWatch, 250);
   setInterval(streamWatch, 1000);
 
-  AddStateBagChangeHandler('', '', (bagName: string, key: string) => {
+  const onDoorOrMod = (bagName: string): void => {
     if (!bagName.startsWith('entity:')) return;
-    if (!['trunkOpen', 'hoodOpen', 'mods', 'colorHeadlights', 'bulletproofTyres', 'neon'].includes(key) && !key.startsWith('windowDown')) return;
     const netId = Number(bagName.slice(7));
     setTimeout(() => {
       if (!NetworkDoesNetworkIdExist(netId)) return;
       const veh = NetToVeh(netId);
       if (veh && DoesEntityExist(veh)) applyDoorsAndMods(veh);
     }, 0);
-  });
+  };
+  for (const key of DOOR_MOD_KEYS) AddStateBagChangeHandler(key, '', (bagName: string) => onDoorOrMod(bagName));
 
   onEvent('vehicleGui_requestVehicleData', () => callRemote('vehicleGui_requestVehicleData'));
   onEvent('vehicleGui_setVehicleData', (data: string) => callComponent('VehicleGui', 'responseVehicleData', [String(data)], true));
@@ -363,22 +396,48 @@ export function initVehicles(): void {
       StopScreenEffect('DefaultFlash');
     }, 1000);
   });
-  setInterval(() => {
-    if (camCooldown || speedCams.length === 0) return;
+  // Gesamtprüfung 13.12.2026 (Perf., Fund 7): Abstand in JS statt Native je Blitzer; Takt 250 ms, bei schneller Fahrt
+  // weiter 100 ms; gewertet wird die seit dem letzten Takt gefahrene Strecke (speedcam-check.ts) – kein Überspringen
+  let lastCamPos: V3 | null = null;
+  const camCheck = (): number => {
+    if (camCooldown || speedCams.length === 0) {
+      lastCamPos = null;
+      return nextCheckDelay(0);
+    }
     const ped = PlayerPedId();
     const veh = GetVehiclePedIsIn(ped, false);
-    if (!veh) return;
+    if (!veh) {
+      lastCamPos = null;
+      return nextCheckDelay(0);
+    }
     const [x, y, z] = GetEntityCoords(ped, true);
+    const cur: V3 = [x!, y!, z!];
+    const prev = lastCamPos;
+    lastCamPos = cur;
+    const ms = GetEntitySpeed(veh);
     for (const cam of speedCams) {
-      if (GetDistanceBetweenCoords(x, y, z, cam.x, cam.y, cam.z, true) > cam.distance) continue;
-      const speed = GetEntitySpeed(veh) * 4.8;
+      if (!inCameraRange(prev, cur, cam)) continue;
+      const speed = ms * 4.8;
       if (cam.kmh + 15 > speed) continue;
       camCooldown = true;
+      lastCamPos = null;
       callRemote('speedCamera_sendShot', cam.kmh, speed, IsPedOnAnyBike(ped));
       setTimeout(() => (camCooldown = false), 6000);
-      return;
+      break;
     }
-  }, 100);
+    return nextCheckDelay(ms);
+  };
+  const scheduleCamCheck = (delay: number): void => {
+    setTimeout(() => {
+      let next = nextCheckDelay(0);
+      try {
+        next = camCheck();
+      } finally {
+        scheduleCamCheck(next);
+      }
+    }, delay);
+  };
+  scheduleCamCheck(nextCheckDelay(0));
 
   // VEH-05 Schlüssel (window/keySystem): Empfänger ist die Person aus dem Interaktionsmenü
   onEvent('keySystem_giveKey', (windowID: number, keyID: number) => callRemote('keySystem_giveKey', player.interactionID, Number(windowID), Number(keyID)));

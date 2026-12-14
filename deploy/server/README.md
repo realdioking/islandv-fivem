@@ -5,7 +5,8 @@
 |---|---|
 | `~/fivem/server` | FXServer-Artefakte (Linux) |
 | `~/fivem/repo` | Git-Arbeitskopie dieses Repos (Deploy-Key, nur lesend) + Build |
-| `~/fivem/live/[islandv]` | gebaute Ressourcen, die der Server verwendet |
+| `~/fivem/live/[islandv]` | Symlink auf das aktive Release – gebaute Ressourcen, die der Server verwendet |
+| `~/fivem/live/releases/` | Releases `<Datum>-<Commit>`: aktiver und direkt vorheriger Stand (Rückfall); `.staging` nur während eines Updates |
 | `~/fivem/data` | Server-Daten: `server.cfg`, `secrets.cfg` (nicht im Repo), `resources/` |
 | `~/fivem/data/resources/[islandv]` | Symlink auf `~/fivem/live/[islandv]` |
 | `~/fivem/txData` | txAdmin-Daten |
@@ -21,8 +22,47 @@ Dienste: `fivem.service` (FXServer + txAdmin), `fivem-update.timer` → `fivem-u
    3. `npm run build:ui` (Server-/Client-Bundle und UI), danach Prüfung der erwarteten Dateien
    4. `node scripts/smoke-server.cjs` (Server-Bundle startet ohne Datenbank, ohne Absturz)
 
-   Nur wenn **alles** grün ist, wird nach `~/fivem/live` kopiert und `~/fivem/live/.deployed-commit` gesetzt.
+   Nur wenn **alles** grün ist, wird der Live-Stand ersetzt und `~/fivem/live/.deployed-commit` gesetzt.
 3. Der laufende Server wird nicht angefasst. Aktiv wird der neue Stand nach **Neustart in txAdmin**.
+
+### Live-Übernahme (atomar, Gesamtprüfung 13.12.2026)
+Bisher kopierte `rsync --delete` direkt in den Live-Ordner; ein Abbruch (Platte voll, Zeitlimit, VPS-Neustart) konnte
+einen Mischstand aus alt und neu hinterlassen, den der nächste Neustart geladen hätte. Jetzt:
+1. vollständige Kopie nach `~/fivem/live/releases/.staging` (unveränderte Dateien als Hardlink auf den aktuellen Stand –
+   kaum zusätzlicher Platz),
+2. Umbenennen in `releases/<Datum>-<Commit>`,
+3. Umschalten des Symlinks `~/fivem/live/[islandv]` per `mv -T` (ein einziger `rename`-Systemaufruf, atomar): der Pfad
+   zeigt zu jedem Zeitpunkt vollständig auf den alten **oder** den neuen Stand.
+
+Der direkt vorherige Stand bleibt bis zum nächsten erfolgreichen Update erhalten, ältere werden gelöscht.
+`~/fivem/data/resources/[islandv]` bleibt unverändert der Symlink auf `~/fivem/live/[islandv]` – FXServer folgt der
+Symlink-Kette beim Start wie bisher.
+
+Laufender Server: Unter Linux hängen geöffnete Dateien am Inode, nicht am Pfad. Umschalten des Links und Löschen alter
+Releases ändern nichts an Dateien, die FXServer bereits geladen hat (Server-Skripte im Speicher, Client-Dateien im
+Cache `~/fivem/data/cache`); neu gelesen wird erst beim Neustart. Wie bisher gilt: ein `ensure`/`restart islandv` in
+der Konsole ohne Server-Neustart lädt bereits den neuen Stand. (Annahme, auf dem VPS noch nicht beobachtet: FXServer
+merkt sich den Ressourcenpfad, nicht das Symlink-Ziel.)
+
+Beim **ersten** Lauf nach dieser Änderung wird der bisherige echte Ordner `~/fivem/live/[islandv]` einmalig zu
+`releases/vorher-<Zeit>` umbenannt und durch den Symlink ersetzt. Zwischen diesen zwei Umbenennungen fehlt der Pfad für
+Mikrosekunden; bricht das Skript genau dort ab, setzt der nächste Lauf den Link auf das neueste Release zurück.
+
+Auf einen vorherigen Stand zurück (danach in txAdmin neu starten; `.deployed-commit` zeigt dann nicht mehr den aktiven
+Stand – der nächste Push baut normal):
+```
+ls -l ~/fivem/live/releases/
+cd ~/fivem/live && ln -s "releases/<Name>" .tmp-link && mv -T .tmp-link "[islandv]"
+```
+
+### Vorübergehende Fehler (Netz, git) – Wartezeit statt Dauerschleife
+`git fetch`, `git reset`, `npm ci` (Server und `ui/`, lädt auch die sharp-Binärpakete) und das Kopieren laufen mit
+Protokollauszug (Kurzliste der `npm error code …`-Zeilen und letzte 40 Zeilen). Scheitern sie aus Gründen, für die der
+Commit nichts kann (Netz, Registry, Platte voll), wird **kein** `.failed-commit` vermerkt, sondern eine Wartezeit in
+`~/fivem/.retry-after` gesetzt (Standard 15 min, `ISLANDV_BACKOFF_S` in Sekunden): bis dahin überspringt der Timer still,
+statt alle 2 Minuten erneut alles herunterzuladen. Ein erfolgreicher Lauf löscht die Datei; `--force` übergeht sie.
+npm-Fehler, die am Commit liegen (`EUSAGE` – `package.json`/`package-lock.json` passen nicht zusammen, `ERESOLVE`,
+`ETARGET`, `E404`, `EJSONPARSE`), werden wie Testfehler als `.failed-commit` vermerkt.
 
 Zeitbedarf (Gesamtprüfung 13.12.2026, lokal gemessen auf dem Entwickler-PC): Vitest ~14 s (178 Dateien, 2225 Tests),
 Typprüfung einige 10 s; auf dem VPS grob 1–3 Minuten zusätzlich zum Build. Das Zeitlimit des Dienstes (15 min) reicht.
@@ -66,6 +106,8 @@ sudo systemctl start fivem-update                    # sofort prüfen statt auf 
 bash ~/fivem/repo/deploy/server/update.sh --force    # aktuellen Stand neu bauen (auch einen fehlgeschlagenen)
 cat ~/fivem/live/.deployed-commit                    # welcher Commit ist live
 cat ~/fivem/.failed-commit                           # zuletzt an Build/Tests gescheiterter Commit (falls vorhanden)
+cat ~/fivem/.retry-after                             # Wartezeit nach Netz-/git-Fehler: "<Unix-Zeit> <Schritt>" (falls vorhanden)
+ls -l ~/fivem/live/[islandv] ~/fivem/live/releases/  # aktives Release und Rückfall
 ```
 
 ## Einrichtung (einmalig)

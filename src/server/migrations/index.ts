@@ -40,6 +40,7 @@ import { CRIMEX_MIGRATIONS } from './v080-crimex-fence';
 import { SEASON_SCORING_MIGRATIONS } from './v081-season-scoring';
 import { SZENARIO_ENCOUNTER_MIGRATIONS } from './v082-szenario-encounter';
 import { SZENARIO_INVOLVED_MIGRATIONS } from './v083-szenario-involved';
+import { SOCIAL_FEED_INDEX_MIGRATIONS } from './v084-social-feed-index';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -978,4 +979,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...SZENARIO_ENCOUNTER_MIGRATIONS,
   // V083 SZCAP: szenario_result.state_involved/bad_involved – nur Gefechtsbeteiligte zählen (fraction/szenario-cap.ts)
   ...SZENARIO_INVOLVED_MIGRATIONS,
+  // V084 (Gesamtprüfung 13.12.2026, Performance): Index social_posts (character_id, deleted_at, id) – IslaPic-Feed „Folge ich“ (laptop/social.ts)
+  ...SOCIAL_FEED_INDEX_MIGRATIONS,
 ];

@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Row, SqlParam } from '../src/server/core/db';
+import { VEHICLE_RECORD_TABLES } from '../src/server/vehicles/delete-records';
 
 /**
  * Fraktionsfahrzeug-Panel (/fraktionsfahrzeuge, admin/fraction-vehicles.ts): Rechte bei jeder Aktion, Prüfung von
@@ -82,6 +83,11 @@ const fakeDb = {
     };
     if (sql.includes('FROM `character_vehicles` cv') && sql.includes('WHERE cv.`id` = ?')) return cvTbl.filter((r) => r.id === p[0] && r.fractionID).map(join);
     if (sql.includes('FROM `character_vehicles` cv')) return cvTbl.filter((r) => r.fractionID).map(join);
+    // Gesamtprüfung 13.12.2026: deleteVehicleRecords sperrt die Zeile zuerst (FOR UPDATE, nur Fraktionsfahrzeuge)
+    if (sql.startsWith('SELECT `id` FROM `character_vehicles` WHERE `id` = ?') && sql.endsWith('FOR UPDATE')) {
+      executed.push({ sql, params: p, tx: inTx });
+      return cvTbl.filter((r) => r.id === p[0] && r.fractionID).map((r) => ({ id: r.id }));
+    }
     return [];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
@@ -261,8 +267,11 @@ describe('Übersicht und Löschen', () => {
     emitted.length = 0;
     await fire('fv_delete', admin, 50);
     const dels = executed.filter((e) => e.sql.startsWith('DELETE'));
-    expect(dels.map((e) => e.sql.split('`')[1])).toEqual(['vehicle_inventory', 'camper_inv', 'vehicle_key', 'character_vehicles']);
+    // Gesamtprüfung 13.12.2026: alle abhängigen Tabellen (vehicles/delete-records.ts), Fahrzeugzeile zuletzt
+    expect(dels.map((e) => e.sql.split('`')[1])).toEqual([...VEHICLE_RECORD_TABLES.map((t) => t.table), 'character_vehicles']);
     expect(dels.every((e) => e.tx && e.params[0] === 50)).toBe(true);
+    expect(executed.find((e) => e.sql.endsWith('FOR UPDATE'))?.tx).toBe(true);
+    expect(dels.at(-1)!.sql.includes('`fractionID` IS NOT NULL')).toBe(true);
     expect(V.vehicleById(50)).toBeUndefined();
     expect(deletedEntities.has(ent)).toBe(true);
     expect(cvTbl.map((r) => r.id)).toEqual([51]);

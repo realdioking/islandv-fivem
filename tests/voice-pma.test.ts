@@ -196,6 +196,27 @@ describe('Funk über pma-voice (setPlayerRadio, addChannelCheck)', () => {
     expect(a.player.serverShared('funkPressPushToTalk')).toBe(false);
   });
 
+  it('Gesamtprüfung 13.12.2026 (Perf.): syncVoice holt die pma-Exporte einmal je Takt, Mitgliederliste vollständig', async () => {
+    await fire('funk_setFunkKanal', 1, 300, true);
+    await fire('funk_setFunkKanal', 2, 300, true);
+    let stateCalls = 0;
+    Object.assign(g, {
+      GetResourceState: (r: string) => (stateCalls++, r === 'pma-voice' ? 'started' : 'missing'),
+      exports: { 'pma-voice': pmaMock },
+    });
+    try {
+      Pma.setPmaApi(undefined); // echter Weg über GetResourceState/exports
+      Vo.syncVoice();
+      expect(stateCalls).toBe(1); // vorher einmal je Spieler (3)
+      const radio = to(1, 'voice_radio').at(-1)!;
+      expect((JSON.parse(String(radio.args[0])) as { members: number[] }).members).toEqual([1, 2]);
+    } finally {
+      delete g.GetResourceState;
+      delete g.exports;
+      Pma.setPmaApi(pmaMock);
+    }
+  });
+
   it('ohne pma-voice (nicht gestartet) passiert nichts', async () => {
     Pma.setPmaApi(null);
     await fire('funk_setFunkKanal', 1, 77, true);

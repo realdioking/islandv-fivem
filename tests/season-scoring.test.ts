@@ -316,6 +316,21 @@ describe('Rennen-App: Reiter „Saison“', () => {
     expect(tr).toMatchObject({ name: 'Winter', mine: '0:45.000', myPlace: 2 });
     expect(tr!.top.map((r) => r.name)).toEqual(['Anna Muster', 'Ben Muster']);
   });
+  it('Gesamtprüfung 13.12.2026 (Perf.): gleichzeitige Aufrufe teilen eine laufende Berechnung (Single-Flight)', async () => {
+    season = WINTER;
+    t.times.push(time(1, 1, 100, 40_000, '2026-12-10 12:00:00'));
+    const views = await Promise.all([Z.raceSeasonView(100), Z.raceSeasonView(200), Z.seasonTrackView(1, 100), Z.raceSeasonView(100)]);
+    expect(t.queries).toBe(1); // vorher je Aufruf eine Aggregation
+    expect(views[0]!.active!.standings[0]!.name).toBe('Anna Muster');
+    expect(views[1]!.active!.standings[0]!.name).toBe('Anna Muster');
+    // Invalidierung während einer laufenden Berechnung: der veraltete Stand wird nicht gespeichert
+    Z.invalidateRaceSeasonCache();
+    const pending = Z.raceSeasonView(100);
+    Z.invalidateRaceSeasonCache();
+    t.times.push(time(2, 1, 200, 30_000, '2026-12-10 13:00:00'));
+    await pending;
+    expect((await Z.raceSeasonView(100)).active!.standings[0]!.name).toBe('Ben Muster');
+  });
   it('Zwischenspeicher 30 s; neue/ungültige Zeiten leeren ihn (races.ts ruft invalidateRaceSeasonCache)', async () => {
     season = WINTER;
     t.times.push(time(1, 1, 100, 40_000, '2026-12-10 12:00:00'));

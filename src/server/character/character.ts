@@ -55,8 +55,33 @@ export class Character {
   thirstLevel = 100;
   foodLevel = 100;
   trainingLevel = 100;
-  cooldownDrink = true;
-  cooldownEat = true;
+  /**
+   * Gesamtprüfung 13.12.2026: Abklingzeit Essen/Trinken als Zeitstempel (ms) statt Bool + setTimeout. Vorher hob der
+   * Timer einer früheren, kürzeren Pause eine spätere, längere auf (z. B. Zigarette 5 min nach Essen 15 min → Hunger
+   * sank wieder nach 5 min). Infinity = gesperrt, bis der Charakter geladen ist (wie das bisherige `true`).
+   */
+  cooldownDrinkUntil = Infinity;
+  cooldownEatUntil = Infinity;
+  /** Kompatibel zum bisherigen Bool-Feld: lesen = Pause läuft; setzen true = unbefristet, false = aufheben */
+  get cooldownDrink(): boolean {
+    return Date.now() < this.cooldownDrinkUntil;
+  }
+  set cooldownDrink(on: boolean) {
+    this.cooldownDrinkUntil = on ? Infinity : 0;
+  }
+  get cooldownEat(): boolean {
+    return Date.now() < this.cooldownEatUntil;
+  }
+  set cooldownEat(on: boolean) {
+    this.cooldownEatUntil = on ? Infinity : 0;
+  }
+  /** Gesamtprüfung 13.12.2026: Pause verlängern, nie verkürzen (max aus alter und neuer Endzeit) */
+  startEatCooldown(ms: number, now = Date.now()): void {
+    this.cooldownEatUntil = Math.max(this.cooldownEatUntil, now + ms);
+  }
+  startDrinkCooldown(ms: number, now = Date.now()): void {
+    this.cooldownDrinkUntil = Math.max(this.cooldownDrinkUntil, now + ms);
+  }
   partnerPayday = 0;
   /** characters.dailyBonus – Restsekunden bis zum Tagesbonus (SaveThreads.checkDailyBonus) */
   dailyBonusTime = 0;

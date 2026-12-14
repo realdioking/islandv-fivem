@@ -38,8 +38,7 @@ export function eat(c: Character, item: ItemDef): void {
       c.player.triggerEvent('progress_visible', false);
       c.inv.consumeOne(item.itemID);
       c.foodLevel = Math.min(100, c.foodLevel + parseIntValue(item.value_one, 25));
-      c.cooldownEat = true;
-      setTimeout(() => (c.cooldownEat = false), eatCooldownMs());
+      c.startEatCooldown(eatCooldownMs()); // Gesamtprüfung 13.12.2026: Zeitstempel statt Timer – längere Pause bleibt
       sendLevels(c);
       notify(c.player, 'green', 'Inventar', 'Du hast was gegessen!');
     },
@@ -68,8 +67,7 @@ export function drink(c: Character, item: ItemDef, random: () => number = Math.r
       c.thirstLevel = Math.min(100, c.thirstLevel + parseIntValue(item.value_one, 25));
       p.triggerEvent('progress_visible', false);
       c.inv.consumeOne(item.itemID);
-      c.cooldownDrink = true;
-      setTimeout(() => (c.cooldownDrink = false), eatCooldownMs());
+      c.startDrinkCooldown(eatCooldownMs()); // Gesamtprüfung 13.12.2026: Zeitstempel statt Timer – längere Pause bleibt
       sendLevels(c);
       notify(p, 'green', 'Inventar', 'Du hast was getrunken!');
     },

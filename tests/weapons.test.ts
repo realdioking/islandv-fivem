@@ -186,9 +186,67 @@ describe('Laden, Ausrüsten, Speichern', () => {
     a.weapons.giveGun('Pistol', 12, true);
     await a.saveStats(recording(fakeDb));
     const w = executed.filter((e) => e.sql.includes('character_weapons') || e.sql === 'BEGIN' || e.sql === 'COMMIT');
-    expect(w.map((e) => e.sql.split(' ')[0])).toEqual(['BEGIN', 'DELETE', 'INSERT', 'INSERT', 'COMMIT']);
-    expect(w[2]!.params).toEqual([100, 'Pistol', 36, 0, 0]);
-    expect(w[3]!.params).toEqual([100, 'Pistol', 60, 1, 0]);
+    // Gesamtprüfung 13.12.2026 (Perf.): ein Mehrzeilen-Upsert statt DELETE + INSERT je Waffe
+    expect(w.map((e) => e.sql.split(' ')[0])).toEqual(['INSERT']);
+    expect(w[0]!.sql).toContain('ON DUPLICATE KEY UPDATE `amount` = VALUES(`amount`)');
+    expect(w[0]!.params).toEqual([100, 'Pistol', 36, 0, 0, 100, 'Pistol', 60, 1, 0]);
+  });
+
+  it('Gesamtprüfung 13.12.2026 (Perf.): nur geänderte Einträge, entfernte gezielt gelöscht, Fehler → erneut', async () => {
+    weaponRows = [
+      { weaponHash: 'Pistol', amount: 24, isDuty: 0, isSpecialDuty: 0 },
+      { weaponHash: 'SMG', amount: 100, isDuty: 0, isSpecialDuty: 0 },
+      { weaponHash: 'Pistol', amount: 60, isDuty: 1, isSpecialDuty: 0 },
+    ];
+    a.duty = false;
+    await a.weapons.load(recording(fakeDb));
+    const w = () => executed.filter((e) => e.sql.includes('character_weapons') || e.sql === 'BEGIN' || e.sql === 'COMMIT');
+    // reine Munitionsänderung → genau eine Anweisung mit genau dieser Zeile
+    executed.length = 0;
+    expect(a.weapons.reportAmmo('Pistol', 20)).toBe(4);
+    await a.saveStats(recording(fakeDb));
+    expect(w().map((e) => e.sql.split(' ')[0])).toEqual(['INSERT']);
+    expect(w()[0]!.params).toEqual([100, 'Pistol', 20, 0, 0]);
+    // unverändert → nichts
+    executed.length = 0;
+    a.weapons.markDirty();
+    await a.saveStats(recording(fakeDb));
+    expect(w()).toEqual([]);
+    // Waffe fällt im Satz weg (z. B. Einpacken über den Satz) + andere ändert sich → Löschen + Upsert in einer Transaktion
+    executed.length = 0;
+    a.weapons.active.delete('SMG');
+    a.weapons.giveGun('Pistol', 5, true);
+    await a.saveStats(recording(fakeDb));
+    expect(w().map((e) => e.sql.split(' ')[0])).toEqual(['BEGIN', 'DELETE', 'INSERT', 'COMMIT']);
+    expect(w()[1]!.params).toEqual([100, 'SMG', 0, 0]);
+    expect(w()[2]!.params).toEqual([100, 'Pistol', 25, 0, 0]);
+    // Dienstsatz unberührt
+    expect(w().some((e) => e.params.includes(60))).toBe(false);
+    // Fehler beim Schreiben: nächster Lauf schreibt dieselbe Änderung erneut
+    const orig = fakeDb.execute;
+    fakeDb.execute = async () => {
+      throw new Error('DB weg');
+    };
+    a.weapons.giveGun('Pistol', 1, true);
+    a.weapons.commitActive();
+    await a.weapons.save(recording(fakeDb)); // fängt den Fehler selbst und merkt sich die Änderung
+    fakeDb.execute = orig;
+    executed.length = 0;
+    await a.saveStats(recording(fakeDb));
+    expect(w().map((e) => e.sql.split(' ')[0])).toEqual(['INSERT']);
+    expect(w()[0]!.params).toEqual([100, 'Pistol', 26, 0, 0]);
+  });
+
+  it('Gesamtprüfung 13.12.2026: Altzeilen mit unüblichen Flags → einmal vollständig neu geschrieben (wie bisher)', async () => {
+    weaponRows = [{ weaponHash: 'Pistol', amount: 24, isDuty: 0, isSpecialDuty: 1 }];
+    await a.weapons.load(recording(fakeDb));
+    executed.length = 0;
+    a.weapons.markDirty();
+    await a.saveStats(recording(fakeDb));
+    const w = executed.filter((e) => e.sql.includes('character_weapons') || e.sql === 'BEGIN' || e.sql === 'COMMIT');
+    expect(w.map((e) => e.sql.split(' ')[0])).toEqual(['BEGIN', 'DELETE', 'INSERT', 'COMMIT']);
+    expect(w[1]!.params).toEqual([100]);
+    expect(w[2]!.params).toEqual([100, 'Pistol', 24, 1, 1]);
   });
 
   it('Munition vom Client sinkt nur; über Server-Stand + 50 ist Manipulation; Schüsse werden gezählt', async () => {

@@ -1,6 +1,6 @@
 import { logAdmin } from '../admin/log';
 import { stopAnimation } from '../character/animation';
-import { characterOf, type Character } from '../character/character';
+import { characterOf, characters, type Character } from '../character/character';
 import { rpLabel } from '../character/lookup';
 import { command, joinFrom, tryInt } from '../chat/registry';
 import { db, type Queryable } from '../core/db';
@@ -13,6 +13,7 @@ import { can, defineRights } from '../core/rights';
 import { defineSetting, onSettingChange } from '../core/server-settings';
 import { SECONDS_MS, tunedSetting } from '../core/tuning';
 import { addBlip, removeWorldItem } from '../core/world-entities';
+import { applyBankCredits, creditBankInTx } from '../economy/bank-credit';
 import { dayStart, payDirtyExact } from '../economy/laundering';
 import { itemDef } from '../inventory/catalog';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
@@ -182,13 +183,61 @@ function takeItems(c: Character, itemId: number, pieces: number): { main: number
   return { main: fromMain, back: pieces - fromMain };
 }
 
+/* Gesamtprüfung 13.12.2026: Abschlüsse über den Disconnect hinweg absichern.
+ * Vorher: Items synchron entnommen, dann await INSERT, dann payDirtyExact – der playerLeaving-Hook wartete nicht.
+ * Trennte der Spieler während des INSERT, konnte der Charakter schon gespeichert/ausgetragen sein: Ware weg, Geld an
+ * einen entladenen Charakter (verloren). Jetzt (Muster economy/payday.ts):
+ * - laufende Abschlüsse je Charakter werden gemerkt; der playerLeaving-Hook wartet darauf (die Verlassen-Abwicklung
+ *   speichert erst nach den Hooks, character/lifecycle.ts) – Ware weg und Geld da landen im selben Speicherstand.
+ * - ab dem Hook (`leavingChars`) bzw. bei nicht mehr aktivem Charakter beginnt kein neuer Abschluss mehr (Prüfung
+ *   synchron unmittelbar vor der Entnahme, also nach dem letzten await).
+ * - Rückfallebene, falls der Charakter nach dem INSERT trotzdem nicht mehr der aktive ist (z. B. Speicherschleife beim
+ *   Restart ohne Hook): Gutschrift per DB in einer Transaktion zusammen mit der Aufteilung in `fence_sale`
+ *   (economy/bank-credit.ts, online wie offline korrekt). Ware „zurück“ ginge nicht sicher – für entladene Charaktere
+ *   gibt es keine Item-Buchung in der DB, eine Rückgabe im Speicher wäre ebenso verloren. */
+const settling = new Map<number, Set<Promise<FenceResult>>>();
+const leavingChars = new WeakSet<Character>();
+/** Charakter ist (noch) der geladene des Accounts und online */
+const stillActive = (c: Character): boolean => c.online && characters.get(c.accountId) === c;
+
+/** Laufende Abschlüsse eines Charakters abwarten (playerLeaving) */
+export async function fenceSettled(characterId: number): Promise<void> {
+  const jobs = settling.get(characterId);
+  if (jobs) await Promise.allSettled([...jobs]);
+}
+
+/** playerLeaving (Gesamtprüfung 13.12.2026): keine neuen Abschlüsse, laufende abwarten, Sperre lösen */
+export async function fenceLeaving(c: Character): Promise<void> {
+  leavingChars.add(c);
+  await fenceSettled(c.characterId);
+  busy.delete(c.characterId);
+}
+
 /**
  * Abschluss eines Verkaufs (nach dem Fortschrittsbalken): erneut prüfen, Items entnehmen, Verkauf buchen, auszahlen.
  * Die Items werden nach dem letzten await synchron entnommen; scheitert die Buchung, kommen sie zurück (kein Geld).
  */
-export async function settleFenceSale(c: Character, itemId: number, maxPieces: number, now = Date.now(), q: Queryable = db()): Promise<FenceResult> {
+export function settleFenceSale(c: Character, itemId: number, maxPieces: number, now = Date.now(), q: Queryable = db()): Promise<FenceResult> {
+  const id = c.characterId;
+  const job = settleFenceSaleNow(c, itemId, maxPieces, now, q);
+  let set = settling.get(id);
+  if (!set) settling.set(id, (set = new Set()));
+  set.add(job);
+  const done = () => {
+    const s = settling.get(id);
+    if (!s) return;
+    s.delete(job);
+    if (s.size === 0) settling.delete(id);
+  };
+  job.then(done, done);
+  return job;
+}
+
+async function settleFenceSaleNow(c: Character, itemId: number, maxPieces: number, now: number, q: Queryable): Promise<FenceResult> {
   const check = await checkSale(c, itemId, now, q);
   if (typeof check === 'string') return fail(check);
+  // Gesamtprüfung 13.12.2026: kein Abschluss mehr, sobald der Spieler den Server verlässt (synchron vor der Entnahme)
+  if (leavingChars.has(c) || !stillActive(c)) return fail('Das geht gerade nicht.');
   const pieces = Math.min(check.pieces, Math.max(0, Math.trunc(maxPieces)));
   if (pieces <= 0) return fail('Du hast nichts für mich.');
   const taken = takeItems(c, itemId, pieces);
@@ -211,6 +260,7 @@ export async function settleFenceSale(c: Character, itemId: number, maxPieces: n
     if (taken.back > 0) c.inv.addBackpackItem(itemId, taken.back);
     return fail('Das hat nicht geklappt. Deine Ware hast du zurück.');
   }
+  if (!stillActive(c)) return creditUnloaded(c, itemId, pieces, payout, saleId);
   const paid = payDirtyExact(c, payout, `Hehler: ${pieces}x ${itemName(itemId)}`);
   if (saleId > 0) {
     q.execute('UPDATE `fence_sale` SET `dirty` = ?, `cash` = ? WHERE `id` = ?', [paid.dirty, paid.cash, saleId]).catch((e: unknown) => log.error(`Hehler-Verkauf ${saleId}: Aufteilung nicht gespeichert`, e));
@@ -219,6 +269,27 @@ export async function settleFenceSale(c: Character, itemId: number, maxPieces: n
   const parts = [paid.dirty > 0 ? `${money(paid.dirty)} Schwarzgeld` : '', paid.cash > 0 ? `${money(paid.cash)} bar` : ''].filter((x) => x !== '');
   const rest = owned(c, itemId);
   return { ok: true, text: `${pieces}× ${itemName(itemId)} verkauft – du bekommst ${parts.join(' und ') || '0 $'}.${rest > 0 ? ` (${rest} Stück behältst du – Tageslimit)` : ''}` };
+}
+
+/**
+ * Gesamtprüfung 13.12.2026: Rückfallebene – Charakter nach dem INSERT nicht mehr geladen. Auszahlung als Bankgutschrift
+ * per DB (eine Transaktion mit der Aufteilung in fence_sale: dirty 0, cash = Betrag), damit weder Ware noch Geld
+ * verloren gehen. Schlägt auch das fehl, steht der Verkauf mit Betrag im Log (Erstattung durch das Team).
+ */
+async function creditUnloaded(c: Character, itemId: number, pieces: number, payout: number, saleId: number): Promise<FenceResult> {
+  const text = `Hehler: ${pieces}x ${itemName(itemId)}`;
+  try {
+    const credit = await db().transaction(async (tx) => {
+      const cr = await creditBankInTx(tx, c.characterId, payout, text);
+      if (cr && saleId > 0) await tx.execute('UPDATE `fence_sale` SET `dirty` = 0, `cash` = ? WHERE `id` = ?', [payout, saleId]);
+      return cr;
+    });
+    applyBankCredits([credit]);
+    log.warn(`Hehler-Verkauf ${saleId}: Charakter ${c.characterId} während des Abschlusses entladen – ${payout} $ per DB aufs Bankkonto gebucht`, { characterId: c.characterId });
+  } catch (e) {
+    log.error(`Hehler-Verkauf ${saleId}: Charakter ${c.characterId} entladen und Gutschrift ${payout} $ fehlgeschlagen – bitte erstatten`, e, { characterId: c.characterId });
+  }
+  return { ok: true, text: `${pieces}× ${itemName(itemId)} verkauft – ${money(payout)} gehen auf dein Bankkonto.` };
 }
 
 function finish(c: Character): void {
@@ -343,9 +414,10 @@ export function registerFence(): void {
       { serial: false, cost: 3 },
     );
   }
-  hooks.playerLeaving.add('fence', (p) => {
+  // Gesamtprüfung 13.12.2026: auf laufende Abschlüsse warten (Speichern erst nach den Hooks), danach keine neuen
+  hooks.playerLeaving.add('fence', async (p) => {
     const c = characterOf(p);
-    if (c) busy.delete(c.characterId);
+    if (c) await fenceLeaving(c);
   });
 
   command('/hehleradmin', async ({ p, c, check, words }) => {
@@ -383,6 +455,7 @@ export function registerFence(): void {
 export function resetFence(): void {
   points.clear();
   busy.clear();
+  settling.clear();
   for (const b of blips.values()) removeWorldItem(b);
   blips.clear();
 }

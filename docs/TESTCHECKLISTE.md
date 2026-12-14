@@ -602,6 +602,22 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] UI: Hintergründe (Blackout, Boombox, Laptop, Handy-Wallpaper, Login-Logo, Roulette, Slots, Hochzeit, Stempel) sehen aus wie vorher; Funk-Symbol im HUD; alle Symbole ohne Internet sichtbar
 - [ ] Payday/Knast mit Uhr vergleichen: 5 echte Minuten = 5 Minuten abgezogen
 
+## 30. Prüfrunde 2 (14.12.2026)
+
+- [ ] Erstes Update nach diesem Stand: `ls -l ~/fivem/live/` zeigt `[islandv] -> releases/…`; nach Neustart in txAdmin neuer Stand aktiv
+- [ ] /restart 1 mit mehreren Spielern: alle gespeichert, Konsole ohne „DATENVERLUST“
+- [ ] Schießen, Munition verbrauchen, Dienst an/ab, Waffe ablegen, reconnecten: Waffen und Munition korrekt
+- [ ] Serverstart mit ausgeparkten Fahrzeugen: Kofferraum, Handschuhfach, Tuning, Schlüssel, Schäden korrekt
+- [ ] Dauerfunk: andere hören dauerhaft, auch nach Kanalwechsel und Mumble-Reconnect
+- [ ] Türen/Haube/Fenster/Neon am Fahrzeug eines anderen sofort sichtbar; Motor an/aus greift sofort
+- [ ] Blitzer mit 60, 150 und 300 km/h: jeweils geblitzt
+- [ ] IslaPic „Folge ich“ vollständig; Like-Erfolg spätestens 30 s nach dem Like
+- [ ] Normales Spielen ohne „Gesamt-Ratenlimit“ in der Konsole
+- [ ] Export-Händler mit vollem Kofferraum/Handschuhfach: Hinweis „Räume zuerst …“; leer: Verkauf, Geld, Fahrzeug weg
+- [ ] Rucksack 238 an Spieler mit Rucksack 202 geben: „Die Person hat bereits einen anderen Rucksack!“
+- [ ] Essen, dann Zigarette: Hunger sinkt erst nach ~15 min
+- [ ] Hehler: direkt nach Fortschrittsbalken Spiel trennen → nach Login Ware weg, Geld da
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

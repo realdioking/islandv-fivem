@@ -94,30 +94,68 @@ function lowestRank(right: string | readonly string[] | undefined): number | nul
   return null;
 }
 
-function sectionOf(group: CommandGroup, right: string | readonly string[] | undefined): { section: string; order: number } {
+function sectionOf(group: CommandGroup, right: string | readonly string[] | undefined, rankOf: (r: string | readonly string[] | undefined) => number | null = lowestRank): { section: string; order: number } {
   const base = COMMAND_GROUPS.indexOf(group) * 100;
   if (group !== 'Team') return { section: group, order: base };
-  const rank = lowestRank(right);
+  const rank = rankOf(right);
   return rank === null ? { section: 'Team', order: base + 99 } : { section: `Team · ab Rang ${rank} (${adminLevelName(rank)})`, order: base + rank };
 }
 
-function entry(name: string, meta: CommandMeta | undefined, usage: string, desc: string, right: string | readonly string[] | undefined): HelpEntry {
-  const group = meta?.group ?? 'Allgemein';
-  return { name, group, ...sectionOf(group, right), usage, desc };
+/**
+ * Gesamtprüfung 13.12.2026 (Perf., Fund 11): rechteunabhängiger Teil des Katalogs (Name, Gruppe, Syntax, Beschreibung,
+ * Varianten, Reihenfolge nach Name/Syntax) wird einmal aufgebaut und erst neu erstellt, wenn sich die Zahl der
+ * registrierten Befehle ändert (Registrierung beim Start). Je Aufruf bleiben nur die rechteabhängigen Schritte:
+ * canUse/canSeeVariant, Team-Überschrift nach niedrigstem Rang (Rechte-Panel wirkt weiterhin sofort, je Recht nur
+ * einmal je Aufruf ermittelt) und eine stabile Sortierung nach Überschrift. Ergebnis identisch zu vorher.
+ */
+interface CatalogItem {
+  name: string;
+  meta: CommandMeta | undefined;
+  usage: string;
+  desc: string;
+  right: string | readonly string[] | undefined;
+  /** null = Hauptbefehl, sonst die Variante (Sichtbarkeit je Aufruf über canSeeVariant) */
+  variant: NonNullable<CommandMeta['variants']>[number] | null;
+}
+let catalog: { key: number; items: CatalogItem[] } | null = null;
+function helpCatalog(): CatalogItem[] {
+  const names = registeredCommands();
+  if (catalog && catalog.key === names.length) return catalog.items;
+  const items: CatalogItem[] = [];
+  for (const name of names) {
+    const meta = commandMeta(name);
+    if (meta?.hidden) continue;
+    items.push({ name, meta, usage: meta?.usage ?? name, desc: meta?.desc ?? descFromRight(meta?.right), right: meta?.right, variant: null });
+    for (const v of meta?.variants ?? []) items.push({ name, meta, usage: v.usage, desc: v.desc, right: v.right ?? meta?.right, variant: v });
+  }
+  // Reihenfolge innerhalb gleicher Überschrift wie bisher (Name, dann Syntax); je Aufruf nur noch stabil nach order
+  items.sort((a, b) => a.name.localeCompare(b.name) || a.usage.localeCompare(b.usage));
+  catalog = { key: names.length, items };
+  return items;
+}
+/** Für Tests: Katalog neu aufbauen lassen */
+export function resetHelpCatalog(): void {
+  catalog = null;
 }
 
 /** Alle Einträge, die der Spieler sehen darf (versteckte Befehle nie) */
 export function helpEntries(p: IvPlayer, c: Character): HelpEntry[] {
   const out: HelpEntry[] = [];
-  for (const name of registeredCommands()) {
-    const meta = commandMeta(name);
-    if (meta?.hidden || !canUse(p, c, name)) continue;
-    out.push(entry(name, meta, meta?.usage ?? name, meta?.desc ?? descFromRight(meta?.right), meta?.right));
-    for (const v of meta?.variants ?? []) {
-      if (canSeeVariant(p, c, v)) out.push(entry(name, meta, v.usage, v.desc, v.right ?? meta?.right));
-    }
+  const allowed = new Map<string, boolean>();
+  const ranks = new Map<string, number | null>();
+  const rankOf = (right: string | readonly string[] | undefined): number | null => {
+    const k = asList(right).join('|');
+    if (!ranks.has(k)) ranks.set(k, lowestRank(right));
+    return ranks.get(k)!;
+  };
+  for (const it of helpCatalog()) {
+    let ok = allowed.get(it.name);
+    if (ok === undefined) allowed.set(it.name, (ok = canUse(p, c, it.name)));
+    if (!ok || (it.variant && !canSeeVariant(p, c, it.variant))) continue;
+    const group = it.meta?.group ?? 'Allgemein';
+    out.push({ name: it.name, group, ...sectionOf(group, it.right, rankOf), usage: it.usage, desc: it.desc });
   }
-  return out.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name) || a.usage.localeCompare(b.usage));
+  return out.sort((a, b) => a.order - b.order);
 }
 
 export interface HelpPage {
@@ -159,6 +197,15 @@ export function dutyOf(desc: string): CommandHelpDuty | undefined {
   return undefined;
 }
 
+const dutyCache = new Map<string, CommandHelpDuty | undefined>();
+function cachedDuty(desc: string): CommandHelpDuty | undefined {
+  if (!dutyCache.has(desc)) {
+    if (dutyCache.size > 2000) dutyCache.clear(); // Beschreibungen sind fest; Schutz gegen unbegrenztes Wachsen
+    dutyCache.set(desc, dutyOf(desc));
+  }
+  return dutyCache.get(desc);
+}
+
 const cut = (s: string, max: number): string => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
 /**
@@ -172,7 +219,7 @@ export function helpPayload(entries: readonly HelpEntry[], filter: string): Comm
   let size = JSON.stringify(payload).length + 16;
   for (const e of entries) {
     const item: CommandHelpEntry = { u: cut(e.usage, COMMAND_HELP_USAGE_MAX), d: cut(e.desc, COMMAND_HELP_DESC_MAX) };
-    const duty = dutyOf(e.desc);
+    const duty = cachedDuty(e.desc); // Gesamtprüfung 13.12.2026 (Perf.): Dienst-Hinweis je Beschreibung nur einmal ermitteln
     if (duty) item.duty = duty;
     const title = cut(e.section, COMMAND_HELP_SECTION_MAX);
     const last = payload.sections[payload.sections.length - 1];

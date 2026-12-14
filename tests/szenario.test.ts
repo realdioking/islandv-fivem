@@ -412,6 +412,32 @@ describe('Dynamisches Szenario-Cap', () => {
     await vi.advanceTimersByTimeAsync(1000);
   });
 
+  it('Gesamtprüfung 13.12.2026 (Perf.): Cap-Anzeige nur bei Änderung senden, unverändert höchstens alle 30 s', async () => {
+    Z.resetSzenarioState();
+    startGang();
+    for (const c of cops) at(c.player.id, 900, 0, 0);
+    at(10, 12, 0, 0);
+    const count = (src: number) => to(src, 'szenario_cap_update').length;
+    Z.capTick();
+    const first = [count(1), count(10)];
+    expect(first[0]).toBeGreaterThan(0);
+    Z.capTick();
+    Z.capTick();
+    expect([count(1), count(10)]).toEqual(first); // unverändert → nichts gesendet
+    at(cops[1]!.player.id, 12, 0, 0); // zweiter Beamter kommt dazu → neuer Stand
+    Z.capTick();
+    expect(count(1)).toBe(first[0]! + 1);
+    expect(payloads(1).at(-1)).toMatchObject({ stateCap: 2, badCap: 1 });
+    await vi.advanceTimersByTimeAsync(Z.CAP_RESEND_MS);
+    const before = count(1);
+    expect(Z.szenarioActive()).toBe(true);
+    Z.capTick();
+    expect(count(1)).toBe(before + 1); // Sicherheitsnetz
+    for (const c of cops) at(c.player.id, 900, 0, 0);
+    gang.task += 1;
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+
   it('Gesamtprüfung 13.12.2026: Abbruch ohne Staat im Umkreis zählt nicht; kurze Sperre nach jedem Abbruch', async () => {
     for (const c of cops) at(c.player.id, 900, 0, 0); // Staat nie in der Nähe
     for (let i = 0; i < 5; i++) {

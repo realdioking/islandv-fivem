@@ -94,8 +94,8 @@ function ensureChannelCheck(api: PmaVoiceApi, ch: number): void {
 }
 
 /** Funkkanal des Spielers an pma übergeben (nach jeder Änderung von funkKanal) */
-export function applyRadio(p: IvPlayer): void {
-  const api = pmaApi();
+export function applyRadio(p: IvPlayer, api: PmaVoiceApi | null = pmaApi()): void {
+  // Gesamtprüfung 13.12.2026 (Perf.): der Abgleich reicht die einmal je Takt geholte API durch
   if (!api) return;
   const ch = expectedRadio(p);
   ensureChannelCheck(api, ch);
@@ -173,14 +173,15 @@ export const pairKey = (a: number, b: number): string => `c:${Math.min(a, b)}-${
  * Abgleich eines Spielers mit pma (State-Bags `radioChannel`/`callChannel` setzt pma serverseitig). Abweichung =
  * Client hat selbst einen Kanal gewählt (pma-Net-Event) oder pma wurde neu gestartet → Serverzustand erneut setzen.
  */
-export function reconcilePlayer(p: IvPlayer): void {
-  const api = pmaApi();
+export function reconcilePlayer(p: IvPlayer, api: PmaVoiceApi | null = pmaApi()): void {
+  // Gesamtprüfung 13.12.2026 (Perf.): syncVoice holt die API einmal je Takt und reicht sie durch – vorher je Spieler
+  // GetResourceState + Exportzugriff + neues Objekt mit Closures (200 Spieler → 200× pro Sekunde)
   if (!api) return;
   const radio = expectedRadio(p);
   const radioNow = num(p.getShared('radioChannel') ?? appliedRadio.get(p.id));
   if (radioNow !== radio || appliedRadio.get(p.id) !== radio) {
     if (radioNow !== radio && radioNow !== 0) log.warn(`Funkkanal von Spieler ${p.id} weicht ab (pma ${radioNow}, Server ${radio}) – zurückgesetzt`);
-    applyRadio(p);
+    applyRadio(p, api);
   }
   const call = expectedCallOf(p.id);
   const callNow = num(p.getShared('callChannel'));

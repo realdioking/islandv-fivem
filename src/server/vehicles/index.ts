@@ -9,6 +9,7 @@ import { notify } from '../core/notify';
 import { adminLevel } from '../core/permissions';
 import type { IvPlayer } from '../core/player';
 import { every } from '../core/timers';
+import { runLimited, ShutdownGuard } from '../core/concurrency';
 import { world } from '../core/world';
 import { onPressL, pressL } from '../keypress/press-l';
 import { canLockOutside, canStartEngine, canUseInside } from './access';
@@ -38,6 +39,9 @@ import { maintenanceFuelFactor, maintenanceHud } from './maintenance';
  */
 const log = createLogger('vehicles');
 const DRIVE_TICK_MS = 2500;
+/** Gesamtprüfung 13.12.2026 (Perf., Fund 1): Fahrzeug-Shutdown – gleichzeitig gespeicherte Fahrzeuge (Pool 10, je Fahrzeug bis 3 Anweisungen parallel) und Frist */
+export const VEHICLE_SHUTDOWN_CONCURRENCY = 4;
+export const VEHICLE_SHUTDOWN_DEADLINE_MS = 30_000;
 /**
  * Bestand: km += 2 · (Geschwindigkeit·4,8 / 3600) je 2,5 s. Das ist das 1,0667-Fache der echten Strecke;
  * der Faktor bleibt, damit Kilometerstand und Verbrauch gleich hoch ausfallen wie bisher.
@@ -278,10 +282,25 @@ export function registerVehicles(): void {
 
   hooks.serverShutdown.add('vehicles', async () => {
     // Neu: Position und Zustand aller ausgeparkten Fahrzeuge sichern (Bestand nur beim Aussteigen des Fahrers)
-    for (const v of allVehicles()) {
-      if (!v.exists()) continue;
-      await Promise.all([v.savePosition(false), v.saveSync(), v.saveStats()]).catch((e) => log.error(`Fahrzeug ${v.id} speichern`, e));
-    }
+    // Gesamtprüfung 13.12.2026 (Perf., Fund 1): begrenzt parallel mit Frist statt streng nacheinander; fällt die DB aus,
+    // bricht ein einmaliger globaler Test (ShutdownGuard) ab, statt hunderte Fahrzeuge einzeln scheitern zu lassen
+    const guard = new ShutdownGuard('Neustart (Fahrzeuge)');
+    const list = [...allVehicles()].filter((v) => v.exists());
+    const r = await runLimited(
+      list,
+      VEHICLE_SHUTDOWN_CONCURRENCY,
+      async (v) => {
+        try {
+          await Promise.all([v.savePosition(false), v.saveSync(), v.saveStats()]);
+        } catch (e) {
+          log.error(`Fahrzeug ${v.id} speichern`, e);
+          await guard.dbReachable();
+        }
+      },
+      { deadlineMs: VEHICLE_SHUTDOWN_DEADLINE_MS, shouldStop: () => guard.aborted },
+    );
+    const missing = [...r.notStarted, ...r.running].map((v) => v.id);
+    if (missing.length > 0) log.error(`Neustart: ${missing.length} Fahrzeug(e) nicht gespeichert (${guard.aborted ? 'Datenbank nicht erreichbar' : 'Frist überschritten'}): ${missing.join(', ')}`);
   });
   hooks.playerLeaving.add('vehicles', async (p) => {
     const c = characterOf(p);

@@ -3,6 +3,25 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 14.12.2026 – Prüfrunde 2: Performance und Fehler
+
+**Performance**
+- Neustart speichert Spieler parallel (max. 8, Frist 60 s), Fahrzeuge parallel (max. 4, Frist 30 s); bei DB-Ausfall kein minutenlanges Hängen, nicht gespeicherte Charaktere werden geloggt.
+- Waffen/Munition: nur geänderte Einträge als ein Upsert; 10-s-Speicherlauf mit 6 Charakteren parallel.
+- Fahrzeuge beim Start in Blöcken à 200 geladen, Details 8 parallel.
+- Dauerfunk meldet nur noch bei Zustandswechsel (vorher alle 5 s an den ganzen Kanal).
+- Client: Fahrzeug-State-Bags je Schlüssel, Motorzustand gecacht, Blitzer in JS (250 ms, ab 90 km/h 100 ms).
+- Szenario-Cap-Anzeige nur bei Änderung; IslaPic-Feed mit Index (V084), Like-Erfolge gebündelt (≤ 30 s); /befehle-Katalog gecacht; Ranglisten Single-Flight.
+- Gesamt-Ratenlimit je Spieler (60/s, Spitze 120; verwerfen + Log, kein Kick); minütliche Serveraufgaben zeitlich versetzt.
+
+**Fehler behoben**
+- Export-Händler: Verkauf erst bei leerem Kofferraum/Handschuhfach/Camper-Lager, Auszahlung erst nach vollständiger Löschung; Fraktionsfahrzeuge werden vollständig gelöscht (gemeinsame Routine `vehicles/delete-records.ts`).
+- Rucksack-Übergabe an jemanden mit anderem Rucksack wird abgelehnt (vorher steckte er im Rucksack fest).
+- Zigarette nach dem Essen verkürzt die Hungerpause nicht mehr (Fehler aus dem Original).
+- Hehler: Ausloggen während eines Verkaufs verliert weder Ware noch Erlös.
+- Fehlermeldungen werden auch im Textlog geschwärzt (kein Webhook-Token mehr im txAdmin-Log).
+- Server-Update: neuer Stand wird vorbereitet und in einem Schritt umgeschaltet (`live/[islandv]` → `releases/…`, vorheriger Stand bleibt als Rückfall); Netzstörungen erst nach 15 min erneut.
+
 ## 14.12.2026 – Voice, Befehle, Saison, Wertsachen, Performance
 
 **Voice (pma-voice, ADR-005 umgesetzt)**

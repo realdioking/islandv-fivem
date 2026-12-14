@@ -35,8 +35,24 @@ const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 /** Gesamtprüfung 13.12.2026: Fahrzeuge mit garageID der Hausgarage (houseId + 1000) */
 let houseGarageVehicles: Row[] = [];
 const load = { storages: [] as Row[], inv: [] as Row[], keys: [] as Row[], points: [] as Row[], due: [] as Row[], spind: [] as Row[], fspind: [] as Row[] };
-const fakeDb: Queryable = {
+/** Gesamtprüfung 13.12.2026: Export löscht in einer Transaktion (deleteVehicleRecords) – Fahrzeugzeile vorhanden? */
+let cvRowExists = true;
+let inTx = false;
+const txSqls: string[] = [];
+const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> } = {
+  async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
+    inTx = true;
+    try {
+      return await fn(fakeDb);
+    } finally {
+      inTx = false;
+    }
+  },
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
+    if (sql.startsWith('SELECT `id` FROM `character_vehicles` WHERE `id` = ?') && sql.endsWith('FOR UPDATE')) {
+      if (inTx) txSqls.push(sql);
+      return (cvRowExists ? [{ id: params[0] }] : []) as unknown as T[];
+    }
     if (sql.includes('SELECT `id`, `ownerCharacterID` FROM `character_vehicles` WHERE `garageID` = ?'))
       return houseGarageVehicles.filter((r) => r.garageID === params[0] && r.ownerCharacterID !== params[1]) as T[];
     if (sql.includes('FROM `storage_upgrade`')) return load.due as T[];
@@ -51,6 +67,7 @@ const fakeDb: Queryable = {
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
+    if (inTx) txSqls.push(sql);
     return { affectedRows: 1, insertId: 1 };
   },
 };
@@ -77,6 +94,9 @@ const call = async (name: string, src: number, ...args: unknown[]) => {
 };
 const sqls = (part: string) => executed.filter((e) => e.sql.includes(part));
 let car: Veh;
+let flushed = 0;
+let Bag: typeof import('../src/server/inventory/bag');
+let DR: typeof import('../src/server/vehicles/delete-records');
 
 beforeAll(async () => {
   const dbm = await import('../src/server/core/db');
@@ -87,6 +107,8 @@ beforeAll(async () => {
   St = await import('../src/server/housing/storage');
   B = await import('../src/server/housing/broker');
   V = await import('../src/server/vehicles/vehicle');
+  Bag = await import('../src/server/inventory/bag');
+  DR = await import('../src/server/vehicles/delete-records');
   ({ pressE } = await import('../src/server/keypress/press-e'));
   ({ dispatchItemUse } = await import('../src/server/inventory/use/registry'));
   (await import('../src/server/inventory')).registerInventory();
@@ -113,6 +135,9 @@ beforeEach(async () => {
   emitted.length = 0;
   executed.length = 0;
   houseGarageVehicles = [];
+  cvRowExists = true;
+  flushed = 0;
+  txSqls.length = 0;
   inVeh.clear();
   B.clearBroker();
   V.clearVehicles();
@@ -130,7 +155,7 @@ beforeEach(async () => {
   H.setHouses([H.newHouse({ id: 5, x: 300, y: 300, z: 30, price: 200_000, sold: 1, ownerCharacterID: 100 })]);
   load.storages = [{ id: 7, x: 300, y: 300, z: 30, price: 100_000, tax: 0, storageLevel: 1, open: 0, inUpgrade: 0, ownerCharacterID: 100 }];
   await St.loadStorages(rdb());
-  car = { id: 11, entity: 55, ownerCharacterId: 100, price: 40_000, nontradeable: false, keys: new Set<number>(), despawn: () => undefined } as unknown as Veh;
+  car = { id: 11, entity: 55, ownerCharacterId: 100, price: 40_000, nontradeable: false, keys: new Set<number>(), despawn: () => undefined, trunk: new Bag.PersistentBag('trunk', 11), gloveBox: new Bag.PersistentBag('gloveBox', 11), camper: null, flushStorage: async () => { flushed++; } } as unknown as Veh;
   V.addVehicle(car);
 });
 
@@ -260,11 +285,42 @@ describe('Staat und Export', () => {
     await call('broker_accept', 1, false, false, 11, 'Export Händler', 999_999, '');
     expect(seller.moneyHand).toBe(1_020_000);
     expect(V.vehicleById(11)).toBeUndefined();
-    expect(sqls('DELETE FROM `character_vehicles`')[0]!.params).toEqual([11]);
+    // Gesamtprüfung 13.12.2026: Besitzer-Bedingung, alle abhängigen Tabellen in einer Transaktion, vorher flushStorage
+    expect(sqls('DELETE FROM `character_vehicles`')[0]!.params).toEqual([11, 100]);
+    expect(flushed).toBe(1);
+    expect(txSqls.filter((q) => q.startsWith('DELETE')).map((q) => q.split('`')[1])).toEqual([...DR.VEHICLE_RECORD_TABLES.map((t) => t.table), 'character_vehicles']);
     inVeh.set(2, 55);
     V.addVehicle(car);
     coords.set(2, [-132.74773, -2384.0002, 6]);
     await pressE(buyer.player, buyer);
     expect(notes(2).at(-1)).toBe('Du bist nicht der Besitzer!');
+  });
+  it('Gesamtprüfung 13.12.2026: Export nur mit leerem Kofferraum/Handschuhfach – kein stilles Löschen von Spielergut', async () => {
+    inVeh.set(1, 55);
+    coords.set(1, [-132.74773, -2384.0002, 6]);
+    car.trunk.load(5, 2);
+    await pressE(seller.player, seller);
+    expect(win(1)).toBeNull();
+    expect(notes(1).at(-1)).toBe('Räume zuerst Kofferraum und Handschuhfach aus!');
+    car.trunk.clear();
+    await pressE(seller.player, seller);
+    expect(win(1)).toMatchObject({ name: 'Export Händler' });
+    car.gloveBox.load(7, 1); // nach dem Angebot noch etwas ins Handschuhfach gelegt
+    await call('broker_accept', 1, false, false, 11, 'Export Händler', 999_999, '');
+    expect(notes(1).at(-1)).toBe('Räume zuerst Kofferraum und Handschuhfach aus!');
+    expect(seller.moneyHand).toBe(1_000_000);
+    expect(V.vehicleById(11)).toBe(car);
+    expect(txSqls).toEqual([]); // keine Löschtransaktion (die DELETE-Zeile oben stammt vom Ausräumen per clear())
+    expect(flushed).toBe(0);
+  });
+  it('Gesamtprüfung 13.12.2026: Export zahlt erst nach erfolgreichem Löschen', async () => {
+    inVeh.set(1, 55);
+    coords.set(1, [-132.74773, -2384.0002, 6]);
+    await pressE(seller.player, seller);
+    cvRowExists = false; // Fahrzeugzeile inzwischen weg/anderer Besitzer
+    await call('broker_accept', 1, false, false, 11, 'Export Händler', 999_999, '');
+    expect(seller.moneyHand).toBe(1_000_000);
+    expect(notes(1).at(-1)).toBe('Der Verkauf ist fehlgeschlagen. Melde dich beim Support.');
+    expect(sqls('DELETE').filter((e) => !e.sql.includes('character_inventory'))).toEqual([]);
   });
 });

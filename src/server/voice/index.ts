@@ -14,7 +14,7 @@ import { Fraction, STATE_AND_MEDIC_FRACTIONS, STATE_FRACTIONS } from '../../shar
 import { hooks } from '../core/hooks';
 import { defineSetting } from '../core/server-settings';
 import { specialDutyName } from '../death/medic-calls';
-import { applyRadio, forgetPlayer, pairKey, reconcilePlayer, resetPmaState, scheduleReconcile, setCallGroup } from './pma';
+import { applyRadio, forgetPlayer, pairKey, pmaApi, reconcilePlayer, resetPmaState, scheduleReconcile, setCallGroup } from './pma';
 import { applyMute, desiredMute, registerVoiceMute, resetVoiceMute } from './mute';
 import { registerVoiceFx, resetVoiceFx } from './fx';
 
@@ -381,9 +381,11 @@ export function hudSpeakers(members: readonly IvPlayer[], now = clock()): HudSpe
  */
 export function syncVoice(): void {
   const byChannel = new Map<number, IvPlayer[]>();
+  // Gesamtprüfung 13.12.2026 (Perf.): pma-API einmal je Takt statt je Spieler holen
+  const api = pmaApi();
   for (const p of players.all()) {
     applyMute(p);
-    reconcilePlayer(p);
+    reconcilePlayer(p, api);
     let ch = channelOf(p);
     if (ch === -1) continue;
     // Audit 12.12.2026: Berechtigung laufend prüfen – wer aus dem Dienst/der Fraktion geht oder das Funkgerät
@@ -396,7 +398,10 @@ export function syncVoice(): void {
       ch = -1;
       continue;
     }
-    byChannel.set(ch, [...(byChannel.get(ch) ?? []), p]);
+    // Gesamtprüfung 13.12.2026 (Perf.): anhängen statt die Liste je Mitglied neu zu kopieren (O(n²) bei großen Kanälen)
+    const list = byChannel.get(ch);
+    if (list) list.push(p);
+    else byChannel.set(ch, [p]);
   }
   const now = clock();
   for (const members of byChannel.values()) for (const m of members) trackTalk(m, now);

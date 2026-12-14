@@ -52,9 +52,14 @@ const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let saveDelayMs = 0;
 /** Gesamtprüfung 13.12.2026: so viele Charakter-Updates schlagen fehl (kurze DB-Störung) */
 let failCharUpdates = 0;
+/** Gesamtprüfung 13.12.2026 (Perf.): gleichzeitige Charakter-Updates messen; DB komplett weg (auch SELECT 1) */
+let inflight = 0;
+let maxInflight = 0;
+let dbDown = false;
 
 const fakeDb = {
   async query(sql: string, p: readonly SqlParam[] = []): Promise<Row[]> {
+    if (dbDown && sql === 'SELECT 1') throw new Error('DB weg');
     if (sql.includes('FROM `account` WHERE `username`')) return p[0] === 'Tester' ? [{ ...account }] : p[0] === 'Zweit' ? [{ ...account2 }] : [];
     if (sql.includes('FROM `account` WHERE `fivem_license`')) return account.fivem_license === p[0] ? [{ ...account }] : [];
     if (sql.includes('FROM `characters` WHERE `account_id`')) return [{ id: 3, firstname: 'Max', lastname: 'Muster', moneyHand: 5, moneyBank: 6, level: 1, exp: 0, gender: 1 }];
@@ -64,7 +69,12 @@ const fakeDb = {
     return [];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
-    if (saveDelayMs > 0 && sql.startsWith('UPDATE `characters`')) await sleep(saveDelayMs);
+    if (saveDelayMs > 0 && sql.startsWith('UPDATE `characters`')) {
+      inflight++;
+      maxInflight = Math.max(maxInflight, inflight);
+      await sleep(saveDelayMs);
+      inflight--;
+    }
     if (failCharUpdates > 0 && sql.startsWith('UPDATE `characters`')) {
       failCharUpdates--;
       throw new Error('DB kurz weg');
@@ -382,6 +392,72 @@ describe('Verlassen, Reconnect, Doppel-Login, Restart (Audit 12.12.2026)', () =>
       expect(quit).toBe(true);
     } finally {
       vi.useRealTimers();
+    }
+  });
+  it('Gesamtprüfung 13.12.2026 (Perf.): Neustart speichert begrenzt parallel, Hooks je Spieler vor dem Speichern', async () => {
+    const { hooks } = await import('../src/server/core/hooks');
+    const { Character } = await import('../src/server/character/character');
+    const R = await import('../src/server/admin/restart');
+    const order: string[] = [];
+    hooks.playerLeaving.add('test-order', (p) => void order.push('hook:' + p.id));
+    const mine: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      const p = players.get(700 + i);
+      p.accountId = 700 + i;
+      const c = new Character(p, 700 + i, 7000 + i);
+      c.loaded = true;
+      c.online = true;
+      characters.set(700 + i, c);
+      mine.push(700 + i);
+    }
+    saveDelayMs = 20;
+    inflight = maxInflight = 0;
+    const before = executed.length;
+    const t0 = Date.now();
+    try {
+      const r = await R.saveAllForRestart();
+      expect(r.aborted).toBe(false);
+      expect(r.unsaved).toEqual([]);
+    } finally {
+      saveDelayMs = 0;
+    }
+    expect(maxInflight).toBeGreaterThan(1);
+    expect(maxInflight).toBeLessThanOrEqual(R.RESTART_SAVE_CONCURRENCY);
+    expect(Date.now() - t0).toBeLessThan(20 * 20 * 3); // seriell wären es mehrere Anweisungen × 20 ms × 20 Spieler
+    for (const acc of mine) expect(characters.has(acc)).toBe(false);
+    // je Spieler: Hook vor dem eigenen Charakter-Update
+    const saved = executed.slice(before).filter((e) => e.sql.startsWith('UPDATE `characters`'));
+    for (const acc of mine) expect(saved.some((e) => e.params.includes(acc - 700 + 7000))).toBe(true);
+    expect(order.filter((x) => x.startsWith('hook:7')).length).toBe(20);
+  });
+
+  it('Gesamtprüfung 13.12.2026 (Perf.): Neustart bei DB-Ausfall bricht global ab statt je Spieler zu wiederholen', async () => {
+    const { Character } = await import('../src/server/character/character');
+    const R = await import('../src/server/admin/restart');
+    for (let i = 0; i < 30; i++) {
+      const p = players.get(800 + i);
+      p.accountId = 800 + i;
+      const c = new Character(p, 800 + i, 8000 + i);
+      c.loaded = true;
+      c.online = true;
+      characters.set(800 + i, c);
+    }
+    failCharUpdates = 100_000;
+    dbDown = true;
+    const t0 = Date.now();
+    try {
+      const r = await R.saveAllForRestart();
+      expect(r.aborted).toBe(true);
+      // keine 2-s-Wartezeiten je Spieler (vorher 30 × 2 × 2 s)
+      expect(Date.now() - t0).toBeLessThan(1500);
+      // höchstens die bereits gestarteten Spieler haben einen Versuch gemacht, niemand wurde wiederholt
+      expect(100_000 - failCharUpdates).toBeLessThanOrEqual(R.RESTART_SAVE_CONCURRENCY);
+      // nicht gestartete Charaktere bleiben eingetragen und werden gemeldet
+      expect(r.unsaved.length).toBeGreaterThanOrEqual(30 - R.RESTART_SAVE_CONCURRENCY);
+    } finally {
+      failCharUpdates = 0;
+      dbDown = false;
+      for (let i = 0; i < 30; i++) characters.delete(800 + i);
     }
   });
 });

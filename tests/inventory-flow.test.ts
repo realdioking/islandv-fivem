@@ -259,6 +259,25 @@ describe('Geben', () => {
     expect(notes(1).at(-1)!.text).toContain('solange sich noch Gegenstände darin befinden');
   });
 
+  it('Gesamtprüfung 13.12.2026: Rucksack landet nie im Rucksack des Empfängers', async () => {
+    // Empfänger trägt schon den anderen Rucksack (202): 238 darf nicht ins Hauptinventar und nicht in den Rucksack
+    a.inv.addItem(238);
+    a.inv.addItem(25); // zweite Tasche, damit die Sperre „letzte Tasche“ nicht greift
+    b.inv.addItem(202);
+    await fire(1, 'inventory_giveItem', 238, 1, 20);
+    expect([a.inv.getItemAmount(238), b.inv.getItemAmount(238), b.inv.getBackpackItemAmount(238)]).toEqual([1, 0, 0]);
+    expect(notes(1).at(-1)!.text).toBe('Die Person hat bereits einen anderen Rucksack!');
+    // Empfänger mit vollem Hauptinventar, aber Platz im Rucksack: auch dann nicht in den Rucksack
+    b.inv.takeItem(202, 1);
+    b.inv.addItem(238);
+    b.inv.addItem(2, 2); // 8 kg
+    b.inv.addItem(1, 8);
+    const before = b.inv.getItemAmount(238);
+    await fire(1, 'inventory_giveItem', 238, 1, 20);
+    expect([a.inv.getItemAmount(238), b.inv.getItemAmount(238), b.inv.getBackpackItemAmount(238)]).toEqual([1, before, 0]);
+    expect(notes(1).at(-1)!.text).toBe('Die Person kann nicht so viel tragen!');
+  });
+
   it('während einer Item-Benutzung: Dupe-Meldung ans Team statt Übergabe', async () => {
     a.inv.addItem(1, 1);
     a.itemUse = true;
@@ -352,6 +371,31 @@ describe('Benutzen: Essen und Trinken', () => {
     expect(notes(1).at(-1)!.text).toBe('Du hast was gegessen!');
     expect(executed.find((e) => e.sql.includes('log_itemuse'))!.params).toEqual([100, 30]);
     expect(a.itemUse).toBe(false);
+  });
+
+  it('Gesamtprüfung 13.12.2026: kürzere Zigaretten-Pause hebt die längere Ess-Pause nicht auf (Zeitstempel, Fake-Timer)', async () => {
+    a.cooldownEat = false;
+    a.cooldownDrink = false;
+    a.inv.addItem(30, 1);
+    a.inv.addItem(275, 1);
+    a.inv.addItem(276, 1);
+    await now(1, 'inventory_useItem', 30);
+    await vi.advanceTimersByTimeAsync(4000); // gegessen → 15 min Pause
+    const eatEnd = a.cooldownEatUntil;
+    expect(eatEnd).toBe(Date.now() + 15 * 60_000);
+    await now(1, 'inventory_useItem', 275);
+    await vi.advanceTimersByTimeAsync(6000); // geraucht → 5 min Pause, darf die 15 min nicht verkürzen
+    expect(a.cooldownEatUntil).toBe(eatEnd);
+    await vi.advanceTimersByTimeAsync(6 * 60_000); // nach 6 min hob der alte Zigaretten-Timer die Pause auf
+    expect([a.cooldownEat, a.cooldownDrink]).toEqual([true, false]);
+    await vi.advanceTimersByTimeAsync(eatEnd - Date.now());
+    expect(a.cooldownEat).toBe(false);
+    // Umgekehrt: Rauchen nach Ablauf → neue 5-min-Pause
+    a.inv.addItem(275, 1);
+    await now(1, 'inventory_useItem', 275);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(a.cooldownEatUntil).toBe(Date.now() + 5 * 60_000);
+    clock = Date.now(); // Uhr der folgenden Tests nicht zurückdrehen (Zeitsperren der Events)
   });
 
   it('Essen: höchstens 100; während einer Benutzung gesperrt', async () => {

@@ -127,3 +127,57 @@ describe('Tacho an die NUI (vehicles.ts)', () => {
     expect(sent).toBeGreaterThanOrEqual(9);
   });
 });
+
+describe('Gesamtprüfung 13.12.2026 (Perf. Runde 2): Fahrzeug-State-Bags und Blitzer (vehicles.ts)', () => {
+  it('Türen/Teile: je Schlüssel ein Handler statt eines Handlers auf alle Bags', async () => {
+    const src = readFileSync('src/client/modules/vehicles.ts', 'utf8');
+    expect(src).not.toMatch(/AddStateBagChangeHandler\('', ''/);
+    expect(src).toMatch(/for \(const key of DOOR_MOD_KEYS\) AddStateBagChangeHandler\(key, ''/);
+    const V = await import('../../src/client/modules/vehicles');
+    // dieselben Schlüssel wie applyDoorsAndMods (windowDown0–3 = Sitz -1…2, vehicles/menu.ts)
+    expect([...V.DOOR_MOD_KEYS].sort()).toEqual(['bulletproofTyres', 'colorHeadlights', 'hoodOpen', 'mods', 'neon', 'trunkOpen', 'windowDown0', 'windowDown1', 'windowDown2', 'windowDown3']);
+  });
+  it('Motor: Frame-Tick liest den Zwischenspeicher, Change-Handler auf „engine“', () => {
+    const src = readFileSync('src/client/modules/vehicles.ts', 'utf8');
+    expect(src).toMatch(/AddStateBagChangeHandler\('engine', ''/);
+    const tick = src.slice(src.indexOf('setTick(() => {'), src.indexOf('setInterval(vehicleWatch'));
+    expect(tick).toContain('currentEngine(veh)');
+    expect(tick).not.toMatch(/\.state\.engine/);
+  });
+  it('Blitzer: kein Native-Abstand mehr, Strecke seit dem letzten Takt zählt', async () => {
+    const src = readFileSync('src/client/modules/vehicles.ts', 'utf8');
+    expect(src).not.toContain('GetDistanceBetweenCoords');
+    const S = await import('../../src/client/modules/speedcam-check');
+    expect(S.nextCheckDelay(0)).toBe(250);
+    expect(S.nextCheckDelay(20)).toBe(250);
+    expect(S.nextCheckDelay(40)).toBe(100);
+    const cam = { x: 0, y: 0, z: 0, distance: 20 };
+    // Punktprüfung wie bisher
+    expect(S.inCameraRange(null, [19, 0, 0], cam)).toBe(true);
+    expect(S.inCameraRange(null, [21, 0, 0], cam)).toBe(false);
+    // 400 km/h im 250-ms-Takt: ≈ 28 m je Takt – Punkte vor und hinter dem Blitzer liegen beide außerhalb, die Strecke nicht
+    expect(S.inCameraRange([-22, 5, 0], [6 + 22.1, 5, 0], cam)).toBe(true);
+    expect(S.inCameraRange(null, [28.1, 5, 0], cam)).toBe(false);
+    // knapp vorbei bleibt vorbei
+    expect(S.inCameraRange([-30, 21, 0], [30, 21, 0], cam)).toBe(false);
+    // Sprung (Teleport) über 100 m: nur der aktuelle Punkt zählt
+    expect(S.inCameraRange([-500, 0, 0], [500, 0, 0], cam)).toBe(false);
+    // Simulation: jede Geschwindigkeit bis 500 km/h, jeder Versatz < Radius, Takt laut nextCheckDelay → nie übersprungen
+    for (let kmh = 20; kmh <= 500; kmh += 15) {
+      const ms = kmh / 3.6;
+      for (let off = 0; off < 20; off += 3) {
+        let hit = false;
+        let prev: [number, number, number] | null = null;
+        for (let t = 0, x = -300; x < 300; ) {
+          const cur: [number, number, number] = [x, off, 0];
+          if (S.inCameraRange(prev, cur, cam)) hit = true;
+          prev = cur;
+          const dt = S.nextCheckDelay(ms);
+          x += (ms * dt) / 1000;
+          t += dt;
+        }
+        expect(hit, `${kmh} km/h, Versatz ${off} m`).toBe(true);
+      }
+    }
+  });
+});

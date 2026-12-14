@@ -122,6 +122,14 @@ export interface RankRow {
   value: number;
 }
 const cache = new Map<string, { at: number; rows: RankRow[] }>();
+/** Gesamtprüfung 13.12.2026 (Perf., Fund 12): laufende Ranglisten-Abfragen je Schlüssel; rankingGen erkennt Invalidierung */
+const inflight = new Map<string, { gen: number; promise: Promise<RankRow[]> }>();
+let rankingGen = 0;
+function clearRankingCache(): void {
+  cache.clear();
+  inflight.clear();
+  rankingGen++;
+}
 
 const characterById = (id: number) => [...characters.values()].find((c) => c.characterId === id);
 const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -219,10 +227,22 @@ async function cachedRanking(category: CompetitionCategory, scope: Scope): Promi
   const hit = cache.get(key);
   const t = Date.now();
   if (hit && t - hit.at < S.cacheSeconds.get() * 1000) return hit.rows;
-  const rows = await ranking(category, scope, RANK_LIMIT);
-  cache.set(key, { at: t, rows });
-  if (cache.size > 200) for (const [k, v] of cache) if (t - v.at >= S.cacheSeconds.get() * 1000) cache.delete(k);
-  return rows;
+  // Gesamtprüfung 13.12.2026 (Perf., Fund 12): läuft die Aggregation für diesen Schlüssel schon, darauf warten
+  // (Single-Flight) statt sie je gleichzeitigem App-Aufruf erneut zu starten
+  const running = inflight.get(key);
+  if (running && running.gen === rankingGen) return running.promise;
+  const gen = rankingGen;
+  const flight = { gen, promise: ranking(category, scope, RANK_LIMIT) };
+  inflight.set(key, flight);
+  try {
+    const rows = await flight.promise;
+    // nach clearRankingCache (Turnier gewertet/abgebrochen) keinen veralteten Stand speichern
+    if (rankingGen === gen) cache.set(key, { at: t, rows });
+    if (cache.size > 200) for (const [k, v] of cache) if (t - v.at >= S.cacheSeconds.get() * 1000) cache.delete(k);
+    return rows;
+  } finally {
+    if (inflight.get(key) === flight) inflight.delete(key);
+  }
 }
 
 export interface BoardView {
@@ -369,7 +389,7 @@ async function settle(key: string, label: string, scope: Scope, cats: readonly C
     return out;
   });
   if (!result) return null;
-  cache.clear();
+  clearRankingCache();
   // Nach dem Commit: geladene Konten nachziehen (wie Staatslotterie), Gewinner benachrichtigen
   const notifiedIds: number[] = [];
   for (const p of result.paid) {
@@ -564,7 +584,7 @@ export async function cancelTournament(p: IvPlayer, c: Character): Promise<Resul
     tournament = tour;
     throw e;
   }
-  cache.clear();
+  clearRankingCache();
   logAdmin(p, 'Turnier', `Turnier #${tour.id} „${tour.title}“ abgebrochen (ohne Wertung)`, true);
   announce(`${kindTitle(tour.category)} „${tour.title}“ wurde abgebrochen.`);
   return { ok: `Turnier #${tour.id} abgebrochen.` };
@@ -692,6 +712,6 @@ export function resetCompetitions(): void {
   endSettling();
   starting = false;
   lastChecked = '';
-  cache.clear();
+  clearRankingCache();
 }
 export const competitionState = () => ({ tournament: tournament && { ...tournament }, settling, lastChecked });

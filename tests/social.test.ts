@@ -89,6 +89,8 @@ let posts: Post[] = [];
 let comments: Comment[] = [];
 let likes: { post_id: number; character_id: number; created_at: Date }[] = [];
 let follows: { follower_id: number; followee_id: number; created_at: Date }[] = [];
+/** Gesamtprüfung 13.12.2026 (Perf.): Autorenlisten der „Folge ich“-Abfragen */
+const feedAuthorLists: number[][] = [];
 let reports: Report[] = [];
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 
@@ -121,6 +123,7 @@ const fakeDb: Queryable = {
     }
     if (sql.startsWith('SELECT `character_id`, `account_id`, `handle` FROM `social_profiles`')) return r(byHandle(params[0]) ? [byHandle(params[0])] : []);
     if (sql.startsWith('SELECT `notify`')) return r(profiles.filter((p) => p.character_id === params[0]));
+    if (sql.startsWith('SELECT `followee_id` FROM `social_follows` WHERE `follower_id` = ?')) return r(follows.filter((f) => f.follower_id === params[0]).map((f) => ({ followee_id: f.followee_id })));
     if (sql.includes('UNION ALL')) {
       const me = Number(params[0]);
       const items: Row[] = [];
@@ -148,9 +151,14 @@ const fakeDb: Queryable = {
         const before = Number(params[i++]);
         rows = rows.filter((p) => p.id < before);
       }
-      if (sql.includes('IN (SELECT f.`followee_id`')) {
-        i += 2;
-        rows = rows.filter((p) => p.character_id === viewer || follows.some((f) => f.follower_id === viewer && f.followee_id === p.character_id));
+      const authorList = /p\.`character_id` IN \(([^)]*)\)/.exec(sql);
+      if (authorList) {
+        // Gesamtprüfung 13.12.2026 (Perf.): feste Autorenliste statt Unterabfrage
+        const n = authorList[1]!.split(',').length;
+        const ids = params.slice(i, i + n).map(Number);
+        i += n;
+        feedAuthorLists.push(ids);
+        rows = rows.filter((p) => ids.includes(p.character_id));
       } else if (sql.includes('p.`character_id` = ? ORDER BY')) {
         const author = Number(params[i++]);
         rows = rows.filter((p) => p.character_id === author);
@@ -524,8 +532,10 @@ describe('Beiträge, Feed, Likes, Kommentare, Folgen', () => {
     expect(follows).toEqual([expect.objectContaining({ follower_id: 100, followee_id: 200 })]);
     expect(texts(2)).toContain('@anna folgt dir jetzt.');
     expect((data(1, 'profile') as { profile: { isFollowing: boolean; followers: number } }).profile).toMatchObject({ isFollowing: true, followers: 1 });
+    feedAuthorLists.length = 0;
     await call('laptop_social_feed', 1, 'following', 0);
     expect((data(1, 'feed') as { posts: { text: string }[] }).posts.map((p) => p.text)).toEqual(['Bens Beitrag']);
+    expect(feedAuthorLists).toEqual([[100, 200]]); // Gesamtprüfung 13.12.2026: feste Autorenliste (eigene + Gefolgte)
     await call('laptop_social_follow', 1, 'anna', true);
     expect(texts(1)).toContain('Du kannst dir nicht selbst folgen.');
     await call('laptop_social_follow', 1, 'ben', false);
@@ -722,12 +732,33 @@ describe('Erfolge (ACH): IslaPic', () => {
       [100, 'socialFollowers', 0],
     ]);
     await call('laptop_social_like', 2, id, false);
+    S.clearSocialState(); // Gesamtprüfung 13.12.2026: Drosselung (SOCIAL_REFRESH_MS) hier aufheben – eigener Test unten
     await call('laptop_social_like', 2, id, true);
     expect(ach.state.filter((x) => x[1] === 'socialLikes').map((x) => x[2])).toEqual([1, 1]);
+    S.clearSocialState();
     await call('laptop_social_follow', 2, 'anna', true);
     expect(ach.state.at(-1)).toEqual([100, 'socialFollowers', 1]);
     await call('laptop_social_follow', 2, 'anna', true); // schon gefolgt → keine neue Abfrage
     expect(ach.state).toHaveLength(6);
+  });
+  it('Gesamtprüfung 13.12.2026 (Perf.): Nachziehen nach Likes/Follows gedrosselt – sofort, dann gebündelt am Fensterende', async () => {
+    await postAs(1, 'Hallo');
+    const id = annaPost().id;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await call('laptop_social_like', 2, id, true); // sofort
+      expect(ach.state.filter((x) => x[1] === 'socialLikes').map((x) => x[2])).toEqual([1]);
+      likes.push({ post_id: id, character_id: 300, created_at: new Date() });
+      likes.push({ post_id: id, character_id: 400, created_at: new Date() });
+      await call('laptop_social_follow', 2, 'anna', true); // innerhalb des Fensters → eingeplant, keine Zählung jetzt
+      expect(ach.state.filter((x) => x[1] === 'socialLikes')).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(S.SOCIAL_REFRESH_MS);
+      // genau ein Nachziehen mit dem exakten Endstand
+      expect(ach.state.filter((x) => x[1] === 'socialLikes').map((x) => x[2])).toEqual([1, 3]);
+      expect(ach.state.at(-1)).toEqual([100, 'socialFollowers', 1]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('Zustands-Lader beim Einloggen (auch für Offline-Zeit)', async () => {
     await postAs(1, 'Hallo');

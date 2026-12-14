@@ -65,8 +65,45 @@ describe('Logger: Textformat (Standard)', () => {
     log.error('Fehler', e);
     expect(out[0]).toBe('^7[IslandV:test] Hallo^7');
     expect(out[1]).toBe('^3[IslandV:test] Achtung^7');
-    expect(err[0]).toEqual(['^1[IslandV:test] Fehler^7', e]);
+    // Gesamtprüfung 13.12.2026: Fehler als (geschwärzter) Stack-Text statt rohes Objekt
+    expect(err[0]).toEqual(['^1[IslandV:test] Fehler^7', e.stack]);
     expect(L.logFormat()).toBe('text');
+  });
+  it('Gesamtprüfung 13.12.2026: Fehler im Textformat geschwärzt (Meldung, Stack, Ursache) – kein Webhook-Token im Log', () => {
+    const { err } = capture();
+    const log = L.createLogger('discord');
+    const inner = Object.assign(new TypeError('Invalid URL'), { code: 'ERR_INVALID_URL', input: 'https://discord.com/api/webhooks/123/geheimtoken' });
+    const e = new TypeError('Failed to parse URL from https://discord.com/api/webhooks/123/geheimtoken', { cause: inner });
+    log.error('Webhook fehlgeschlagen', e);
+    log.error('Rohtext', 'mysql://root:pw123@host/db');
+    log.error('Objekt', { url: 'https://discord.com/api/webhooks/9/tok9', token: 'tok9b' });
+    log.error('ohne Fehler');
+    const all = err.map((a) => a.map(String).join(' ')).join('\n');
+    for (const secret of ['geheimtoken', 'pw123', 'tok9']) expect(all).not.toContain(secret);
+    const text = String(err[0]![1]);
+    expect(text).toContain('TypeError: Failed to parse URL from [webhook entfernt]');
+    expect(text).toContain('structured-logging.test'); // Stack bleibt lesbar
+    expect(text).toContain('Ursache: TypeError: Invalid URL');
+    expect(err[1]![1]).toBe('mysql://***@host/db');
+    expect(err[2]![1]).toBe('{"url":"[webhook entfernt]","token":"[geschwärzt]"}');
+    expect(err[3]).toEqual(['^1[IslandV:discord] ohne Fehler^7', '']);
+  });
+  it('Gesamtprüfung 13.12.2026: Error-Objekte in Feldern von info/warn geschwärzt (Text und JSON)', () => {
+    const { out } = capture();
+    const e = new Error('GET https://discord.com/api/webhooks/5/feldtoken scheiterte');
+    L.createLogger('m').warn('w', { err2: e });
+    L.setLogFormat('json');
+    L.createLogger('m').info('i', { e });
+    expect(out.join('\n')).not.toContain('feldtoken');
+    expect(out[0]).toContain('[webhook entfernt]');
+  });
+  it('Gesamtprüfung 13.12.2026: JSON-Zweig enthält die geschwärzte Ursache', () => {
+    L.setLogFormat('json');
+    const { err } = capture();
+    const e = new Error('außen', { cause: new Error('innen https://discord.com/api/webhooks/1/cz') });
+    L.createLogger('m').error('x', e);
+    const j = JSON.parse(String(err[0]![0])) as { err: { cause: { message: string } } };
+    expect(j.err.cause.message).toBe('innen [webhook entfernt]');
   });
   it('Felder werden lesbar angehängt, undefined weggelassen, Text mit Leerzeichen in Anführungszeichen', () => {
     const { out } = capture();

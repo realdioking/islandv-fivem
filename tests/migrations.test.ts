@@ -754,6 +754,31 @@ describe('V077 Index character_emails (Gesamtprüfung 13.12.2026, Performance)',
   });
 });
 
+describe('V084 Index social_posts (Gesamtprüfung 13.12.2026, Performance Runde 2)', () => {
+  const v084 = MIGRATIONS.find((m) => m.version === 84)!;
+  const run = async (exists: boolean) => {
+    const executed: string[] = [];
+    const db: Queryable = {
+      async query<T extends Row = Row>(): Promise<T[]> {
+        return [] as T[];
+      },
+      async execute(sql: string) {
+        executed.push(sql);
+        return { affectedRows: 0, insertId: 0 };
+      },
+    };
+    await v084.up({ db, allowStructural: false, log: () => undefined, tableExists: async (t) => exists && t === 'social_posts', columnExists: async () => true, rowCount: async () => 0, addColumnIfMissing: async () => false });
+    return executed;
+  };
+  it('legt (character_id, deleted_at, id) rein additiv und wiederholbar an', async () => {
+    expect(v084.name).toBe('social_feed_index');
+    expect(await run(true)).toEqual(['CREATE INDEX IF NOT EXISTS `idx_social_posts_author_feed` ON `social_posts` (`character_id`, `deleted_at`, `id`)']);
+  });
+  it('überspringt ohne Tabelle', async () => {
+    expect(await run(false)).toEqual([]);
+  });
+});
+
 describe('V079 log_smuggling.result „invalid“ (Gesamtprüfung 13.12.2026, Schmuggel)', () => {
   const v079 = MIGRATIONS.find((m) => m.version === 79)!;
   const run = async (exists: boolean, columnType: string) => {

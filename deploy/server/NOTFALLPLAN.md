@@ -85,6 +85,9 @@ Einmal je Monat prüfen: neueste Sicherung herunterladen und in eine lokale Test
 3. Lokale Testumgebung ist optional; gearbeitet werden kann direkt gegen den Testserver (Push → Build → Neustart in txAdmin).
    Der VPS übernimmt einen Push nur, wenn Typprüfung, Tests, Build und Rauchtest grün sind (Gesamtprüfung 13.12.2026);
    bei Fehlern bleibt der alte Stand live. Notschalter und Neuversuch: `deploy/server/README.md`, Abschnitt Update-Ablauf.
+   Netz-/GitHub-Störungen versucht der VPS nach 15 min selbst erneut (`~/fivem/.retry-after`). Der Live-Stand wird
+   atomar per Symlink umgeschaltet; der vorherige Stand liegt unter `~/fivem/live/releases/` und ist per Symlink-Tausch
+   wiederherstellbar (README, Abschnitt „Live-Übernahme“) – auch vom Zweitgerät per SSH.
 4. RageMP-Original (Referenz): ☐ einmal als ZIP in den Cloud-Speicher oder ein privates Repo legen – es liegt sonst nur auf diesem PC.
 5. ☐ `ui/public/icons` und `ui/public/sounds` liegen nicht im Repo: einmalig mitsichern (ZIP im Cloud-Speicher), sie stecken auch im OVH-Snapshot.
 

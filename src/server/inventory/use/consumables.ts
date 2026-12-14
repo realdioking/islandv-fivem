@@ -92,8 +92,7 @@ function cigarette(c: Character, itemId: number): void {
     progress: false,
     done: () => {
       c.inv.consumeOne(itemId);
-      c.cooldownEat = true;
-      setTimeout(() => (c.cooldownEat = false), smokeCooldownMs());
+      c.startEatCooldown(smokeCooldownMs()); // Gesamtprüfung 13.12.2026: verlängert nur, hebt keine längere Ess-Pause auf
     },
   });
 }

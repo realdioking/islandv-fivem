@@ -213,6 +213,34 @@ async function refreshSocialAchievements(characterId: number): Promise<void> {
   }
 }
 
+/**
+ * Gesamtprüfung 13.12.2026 (Perf., Fund 10): socialAchievementStats zählt alle Likes aller Beiträge des Autors. Vorher
+ * nach JEDEM neuen Like/Follow; ein beliebter Beitrag (viele Likes kurz hintereinander) löste je Like eine volle
+ * Zählung aus. Jetzt gedrosselt je Empfänger: die erste Änderung sofort, weitere innerhalb von SOCIAL_REFRESH_MS
+ * gebündelt zu EINEM Nachziehen am Ende des Fensters. Der Wert bleibt ein Zustand (exakt gezählt), nur höchstens
+ * einmal je Fenster – ein Erfolg kann dadurch bis zu SOCIAL_REFRESH_MS später freigeschaltet werden.
+ */
+export const SOCIAL_REFRESH_MS = 30_000;
+const socialRefresh = new Map<number, { last: number; timer: ReturnType<typeof setTimeout> | null }>();
+function scheduleSocialRefresh(characterId: number, now = Date.now()): void {
+  // alte, abgelaufene Einträge ohne Zeitgeber entfernen (Speicher bleibt klein)
+  if (socialRefresh.size > 500) for (const [id, s] of socialRefresh) if (!s.timer && now - s.last >= SOCIAL_REFRESH_MS) socialRefresh.delete(id);
+  const s = socialRefresh.get(characterId) ?? { last: 0, timer: null };
+  socialRefresh.set(characterId, s);
+  if (s.timer) return; // Nachziehen ist schon eingeplant
+  const wait = s.last + SOCIAL_REFRESH_MS - now;
+  if (wait <= 0) {
+    s.last = now;
+    void refreshSocialAchievements(characterId);
+    return;
+  }
+  s.timer = setTimeout(() => {
+    s.timer = null;
+    s.last = Date.now();
+    void refreshSocialAchievements(characterId);
+  }, wait);
+}
+
 /* ---------- Lesen ---------- */
 
 const POST_SELECT = `SELECT p.\`id\`, p.\`character_id\`, p.\`text\`, p.\`image\`, p.\`location\`, p.\`created_at\`, pr.\`handle\`, pr.\`display_name\`, pr.\`avatar\`,
@@ -250,8 +278,14 @@ export async function listPosts(viewerId: number, mode: FeedMode | 'profile', be
     params.push(beforeId);
   }
   if (mode === 'following') {
-    where.push('(p.`character_id` = ? OR p.`character_id` IN (SELECT f.`followee_id` FROM `social_follows` f WHERE f.`follower_id` = ?))');
-    params.push(viewerId, viewerId);
+    // Gesamtprüfung 13.12.2026 (Perf., Fund 10): vorher Semi-Join je Beitrag über idx_social_posts_feed rückwärts – wer
+    // nur inaktiven Konten folgt, scannte bis zum Tabellenanfang. Jetzt erst die Gefolgten (PK von social_follows), dann
+    // feste Autorenliste: Bereich je Autor über idx_social_posts_author_feed (character_id, deleted_at, id, V084).
+    // Ergebnis gleich: eigene Beiträge und die der Gefolgten.
+    const followees = await db().query('SELECT `followee_id` FROM `social_follows` WHERE `follower_id` = ?', [viewerId]);
+    const authors = [viewerId, ...new Set(followees.map((f) => num(f.followee_id)).filter((id) => id !== viewerId))];
+    where.push(`p.\`character_id\` IN (${authors.map(() => '?').join(', ')})`);
+    params.push(...authors);
   } else if (mode === 'profile') {
     where.push('p.`character_id` = ?');
     params.push(authorId);
@@ -374,6 +408,8 @@ export function clearSocialState(): void {
   commentCooldown.clear();
   reportTimes.clear();
   throttle.clear();
+  for (const s of socialRefresh.values()) if (s.timer) clearTimeout(s.timer);
+  socialRefresh.clear();
 }
 
 type Result = string | null;
@@ -473,7 +509,7 @@ export async function setLike(c: Character, postId: number, liked: boolean): Pro
   const res = await db().execute('INSERT IGNORE INTO `social_likes` (`post_id`, `character_id`, `created_at`) VALUES (?, ?, NOW())', [postId, c.characterId]);
   if (res.affectedRows > 0) {
     await notifyActivity(post.authorId, c.characterId, `@${me.handle} gefällt dein Beitrag.`);
-    if (post.authorId !== c.characterId) void refreshSocialAchievements(post.authorId); // Erfolge (ACH)
+    if (post.authorId !== c.characterId) scheduleSocialRefresh(post.authorId); // Erfolge (ACH), gedrosselt (Gesamtprüfung 13.12.2026)
   }
   return null;
 }
@@ -532,7 +568,7 @@ export async function setFollow(c: Character, handleRaw: string, follow: boolean
   const res = await db().execute('INSERT IGNORE INTO `social_follows` (`follower_id`, `followee_id`, `created_at`) VALUES (?, ?, NOW())', [c.characterId, target.id]);
   if (res.affectedRows > 0) {
     await notifyActivity(target.id, c.characterId, `@${me.handle} folgt dir jetzt.`);
-    void refreshSocialAchievements(target.id); // Erfolge (ACH)
+    scheduleSocialRefresh(target.id); // Erfolge (ACH), gedrosselt (Gesamtprüfung 13.12.2026)
   }
   return null;
 }

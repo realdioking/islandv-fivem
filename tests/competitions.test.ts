@@ -455,6 +455,32 @@ describe('Ranglisten', () => {
     expect(data.tournament).toBeNull();
     expect(data.prizes).toEqual([5000, 2500, 1000]);
   });
+  it('Gesamtprüfung 13.12.2026 (Perf.): gleichzeitige App-Aufrufe teilen laufende Ranglisten-Abfragen (Single-Flight)', async () => {
+    await fish(a, 133, 0);
+    const orig = fakeDb.query;
+    let rankQueries = 0;
+    fakeDb.query = (async (sql: string, params: readonly SqlParam[] = []) => {
+      if (sql.includes('FROM `competition_catches` c LEFT JOIN')) {
+        rankQueries++;
+        await new Promise((r) => setTimeout(r, 5));
+      }
+      return orig.call(fakeDb, sql, params);
+    }) as typeof fakeDb.query;
+    try {
+      C.resetCompetitions();
+      await C.competitionData(a);
+      const single = rankQueries;
+      expect(single).toBeGreaterThan(0);
+      C.resetCompetitions(); // Zwischenspeicher leer – wie nach Ablauf
+      rankQueries = 0;
+      const [x, y, z] = await Promise.all([C.competitionData(a), C.competitionData(b), C.competitionData(a)]);
+      expect(rankQueries).toBe(single); // vorher dreimal so viele
+      expect(JSON.stringify(x)).toBe(JSON.stringify(z));
+      expect(y).toBeTruthy();
+    } finally {
+      fakeDb.query = orig;
+    }
+  });
   it('App nur mit Handy (ohne Handy keine Antwort)', async () => {
     await call('competition_request', 2);
     expect(to(2, 'smartphone_setCompetitionData')).toHaveLength(0);

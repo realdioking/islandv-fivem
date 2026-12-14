@@ -10,6 +10,7 @@ import { notify } from '../core/notify';
 import { isConnected, type IvPlayer } from '../core/player';
 import { evidenceOf, forgetAmmoEvidence, loadAmmoEvidence, transferAmmoEvidence } from './ammo-evidence';
 import { itemDef } from './catalog';
+import { BACKPACKS } from './character-inventory';
 import { ITEM_RADIO, itemLeftPocket, radioOffAfterMove, radioOffIfLast } from './item-effects';
 import { bagLeaveBlocked, Inv, inventorySlot, type MoveContext } from './slots';
 import { buildInventory, ITEM_AMMO_EVIDENCE } from './view';
@@ -134,9 +135,15 @@ export async function giveItem(p: IvPlayer, c: Character, itemId: number, amount
   if (target.inv.canPossessItemInMain(itemId, amount) && target.inv.getInventoryWeight() + weight <= target.inv.getMaxInventoryWeight()) {
     target.inv.items.add(itemId, amount);
     accepted = true;
-  } else if (target.inv.hasBackpack() && target.inv.getBackpackWeight() + weight <= target.inv.getBackPackSize()) {
+  } else if (!(itemId in BACKPACKS) && target.inv.hasBackpack() && target.inv.getBackpackWeight() + weight <= target.inv.getBackPackSize()) {
+    // Gesamtprüfung 13.12.2026: kein Rucksack in den Rucksack des Empfängers (wie slots.ts beim Verschieben) – sonst
+    // landete z. B. ein zweiter Rucksack (canPossessItemInMain false) im Rucksack-Inventar
     target.inv.backpackItems.add(itemId, amount);
     accepted = true;
+  }
+  if (!accepted && itemId in BACKPACKS && !target.inv.canPossessItemInMain(itemId, amount)) {
+    notify(p, 'red', 'Inventar', 'Die Person hat bereits einen anderen Rucksack!');
+    return;
   }
   if (!accepted) {
     notify(p, 'red', 'Inventar', 'Die Person kann nicht so viel tragen!');

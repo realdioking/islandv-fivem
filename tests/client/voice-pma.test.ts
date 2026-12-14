@@ -60,6 +60,22 @@ describe('Funk-Absicht für pma-voice', () => {
       expect(V.radioIntent({ ...on, ...extra })).toEqual({ ptt: false, stay: false });
     }
   });
+  it('Gesamtprüfung 13.12.2026 (Perf.): Dauerfunk nur bei Wechsel, nach pma-Rücksetzung oder als 60-s-Sicherheitsnetz melden', () => {
+    expect(V.STAY_REFRESH_MS).toBe(60_000);
+    expect(V.shouldSendStay(true, false, 0, 1000, false)).toBe(true); // Einschalten
+    expect(V.shouldSendStay(false, true, 0, 1000, false)).toBe(true); // Ausschalten
+    expect(V.shouldSendStay(true, true, 1000, 6000, false)).toBe(false); // früher alle 5 s erneut
+    expect(V.shouldSendStay(true, true, 1000, 59_000, false)).toBe(false);
+    expect(V.shouldSendStay(true, true, 1000, 61_000, false)).toBe(true); // Sicherheitsnetz
+    expect(V.shouldSendStay(true, true, 1000, 2000, true)).toBe(true); // eigener Kanalbeitritt / mumbleConnected
+    expect(V.shouldSendStay(false, false, 0, 99_999, true)).toBe(false); // ohne Dauerfunk nichts zu melden
+  });
+  it('Gesamtprüfung 13.12.2026: hört auf pma-voice:syncRadioData (eigener Kanalbeitritt) und mumbleConnected', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('src/client/modules/voice.ts', 'utf8');
+    expect(src).toMatch(/onEvent\('pma-voice:syncRadioData', \(\) => \{\s*stayResend = true;/);
+    expect(src).toMatch(/on\('mumbleConnected', \(\) => \{\s*stayResend = true;/);
+  });
   it('HUD-Stufen der Reichweiten wie stats_voiceRange', () => {
     expect(V.RANGE_LEVEL).toEqual({ Flüstern: 1, Normal: 2, Schreien: 3, Megafon: 4 });
   });

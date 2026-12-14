@@ -41,8 +41,13 @@ const TARGET = 1;
 const PMA = 'pma-voice';
 /** Takt für Abgleich (Reichweite, Lautsprecher-Umkreis, Dauerfunk) – keine Frame-Ticks */
 export const VOICE_SYNC_MS = 1000;
-/** Dauerfunk-Meldung an pma regelmäßig erneuern (pma setzt sie z. B. beim erneuten Kanalbeitritt zurück) */
-const STAY_REFRESH_MS = 5000;
+/**
+ * Dauerfunk-Meldung an pma: Gesamtprüfung 13.12.2026 (Perf., Fund 4) – vorher alle 5 s erneuert; pma verteilt jede
+ * Meldung an ALLE Kanalmitglieder (15 Dauerfunker × 40 Mitglieder = 120 Net-Events/s). Jetzt nur bei Zustandswechsel
+ * und wenn pma den Zustand verloren haben kann (eigener Kanalbeitritt: pma-voice:syncRadioData, mumbleConnected,
+ * pma-Neustart); dazu ein Sicherheitsnetz alle STAY_REFRESH_MS.
+ */
+export const STAY_REFRESH_MS = 60_000;
 
 let radio: { members: number[]; talking: number[] } = { members: [], talking: [] };
 let callPartner = -1;
@@ -165,6 +170,17 @@ function applyRange(force = false): void {
 let pttOn = false;
 let stayOn = false;
 let staySentAt = 0;
+/** Gesamtprüfung 13.12.2026: pma kann den Dauerfunk-Zustand verloren haben → beim nächsten Abgleich erneut melden */
+let stayResend = false;
+
+/**
+ * Gesamtprüfung 13.12.2026 (Perf., Fund 4): Muss pma-voice:setTalkingOnRadio gesendet werden? Bei Wechsel immer;
+ * im Dauerfunk nur nach einem Ereignis, das pmas Zustand zurücksetzt (resend), oder als Sicherheitsnetz.
+ */
+export function shouldSendStay(want: boolean, on: boolean, sentAt: number, now: number, resend: boolean): boolean {
+  if (want !== on) return true;
+  return on && (resend || now - sentAt >= STAY_REFRESH_MS);
+}
 /** Funkzustand an pma geben (nach jeder Änderung der eigenen Funk-State-Bags und im Takt) */
 function updateRadio(): void {
   if (!pmaReady()) {
@@ -179,7 +195,9 @@ function updateRadio(): void {
     if (!pttOn) setTimeout(() => applyExtras(true), 50);
   }
   const now = GetGameTimer();
-  if (want.stay !== stayOn || (stayOn && now - staySentAt >= STAY_REFRESH_MS)) {
+  const resend = stayResend;
+  stayResend = false;
+  if (shouldSendStay(want.stay, stayOn, staySentAt, now, resend)) {
     const changed = want.stay !== stayOn;
     stayOn = want.stay;
     staySentAt = now;
@@ -382,12 +400,24 @@ export function initVoice(): void {
     speakerListeners = idList(json);
     applyExtras();
   });
+  // Gesamtprüfung 13.12.2026 (Perf., Fund 4): eigener (Neu-)Beitritt in einen pma-Funkkanal setzt dort „sendet“ auf
+  // false (server/module/radio.lua addPlayerToRadio) → Dauerfunk danach einmal erneut melden statt alle 5 s
+  onEvent('pma-voice:syncRadioData', () => {
+    stayResend = true;
+    setTimeout(updateRadio, 0);
+  });
   // pma leert nach einem verlassenen Gespräch alle Spieler-Sprachziele – danach unsere wieder eintragen
   onEvent('pma-voice:removePlayerFromCall', () => setTimeout(() => applyExtras(true), 100));
   on('onClientResourceStart', (res: string) => {
     if (res === PMA) setTimeout(configurePma, 2000);
   });
-  on('mumbleConnected', () => setTimeout(() => applyRange(true), 1500));
+  on('mumbleConnected', () => {
+    stayResend = true; // Gesamtprüfung 13.12.2026: nach Mumble-Neuverbindung Dauerfunk erneut melden
+    setTimeout(() => {
+      applyRange(true);
+      updateRadio();
+    }, 1500);
+  });
 
   // Eigene State-Bags (setzt nur der Server): sofort an pma weitergeben, nicht erst im Takt
   const ownBag = `player:${GetPlayerServerId(PlayerId())}`;

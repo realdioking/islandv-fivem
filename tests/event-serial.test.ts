@@ -205,6 +205,30 @@ describe('Serialisierung je Spieler', () => {
     expect(log.filter((l) => l.endsWith(':q'))).toHaveLength(E.MAX_PENDING_PER_PLAYER);
   });
 
+  it('Gesamtprüfung 13.12.2026 (Perf.): Gesamt-Bucket je Spieler über alle Eventnamen – verwerfen und gedrosselt loggen, kein Kick', () => {
+    const out: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((m: unknown) => void out.push(String(m)));
+    let ran = 0;
+    for (let i = 0; i < 10; i++) E.onClient(`t_many${i}`, [], () => void ran++, { serial: false });
+    players.get(9).accountId = 90;
+    // 10 Eventnamen × 30 = 300 Events am Stück: je Event unter dem 40er-Limit, insgesamt weit über der Spitze
+    for (let n = 0; n < 30; n++) for (let i = 0; i < 10; i++) fire(9, `t_many${i}`);
+    expect(ran).toBeGreaterThanOrEqual(E.PLAYER_EVENT_BURST);
+    expect(ran).toBeLessThanOrEqual(E.PLAYER_EVENT_BURST + 1);
+    const warns = out.filter((m) => m.includes('Gesamt-Ratenlimit'));
+    expect(warns).toHaveLength(1); // gedrosselt: eine Meldung, Rest gezählt
+    expect(players.find(9)).toBeDefined(); // nicht gekickt
+    // anderer Spieler unberührt
+    ran = 0;
+    fire(2, 't_many0');
+    expect(ran).toBe(1);
+    // Verlassen setzt den Bucket zurück
+    E.clearPlayerEventState(players.get(9));
+    ran = 0;
+    fire(9, 't_many1');
+    expect(ran).toBe(1);
+  });
+
   it('Ratenlimit greift weiterhin vor der Warteschlange', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     expect(fire(1, 't_heavy')).toBeUndefined();

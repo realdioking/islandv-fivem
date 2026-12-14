@@ -1,6 +1,7 @@
 import { characters } from '../character/character';
 import { leavePlayer } from '../character/lifecycle';
 import { db } from '../core/db';
+import { runLimited, ShutdownGuard } from '../core/concurrency';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
@@ -34,6 +35,57 @@ export function restartMinutesLeft(): number {
   return timer;
 }
 
+/**
+ * Gesamtprüfung 13.12.2026 (Perf., Fund 1 HOCH): Neustart speicherte alle Spieler streng nacheinander ohne Zeitgrenze;
+ * bei einer DB-Störung wartete jeder Spieler einzeln seine Wiederholungen ab (200 Spieler ≈ 13 min, txAdmin bricht ab).
+ * Jetzt: höchstens RESTART_SAVE_CONCURRENCY Spieler gleichzeitig (Pool 10, core/db.ts), Gesamtfrist
+ * RESTART_SAVE_DEADLINE_MS, DB-Ausfall wird einmal global geprüft (ShutdownGuard) und bricht dann ab. Je Spieler bleibt
+ * die Reihenfolge Verlassen-Hooks → Speichern → Austragen (leavePlayer). Nicht gespeicherte Charaktere stehen im Log.
+ */
+export const RESTART_SAVE_CONCURRENCY = 8;
+export const RESTART_SAVE_DEADLINE_MS = 60_000;
+
+export async function saveAllForRestart(): Promise<{ aborted: boolean; timedOut: boolean; unsaved: number[] }> {
+  const guard = new ShutdownGuard('Neustart');
+  const started = Date.now();
+  // 12.12.2026: wie beim normalen Verlassen zuerst die Verlassen-Hooks (Leitstelle, Anrufe, Fahrzeuge …), dann speichern
+  const leaving = players.all().filter((p) => p.accountId !== null);
+  const r1 = await runLimited(leaving, RESTART_SAVE_CONCURRENCY, (p) => leavePlayer(p, p.accountId!, guard), {
+    deadlineMs: RESTART_SAVE_DEADLINE_MS,
+    shouldStop: () => guard.aborted,
+  });
+  let timedOut = r1.timedOut;
+  // übrige Charaktere ohne passende Verbindung wie bisher speichern (nur, solange DB und Frist es zulassen)
+  if (!guard.aborted && !timedOut) {
+    const rest = [...characters.entries()];
+    const left = Math.max(0, RESTART_SAVE_DEADLINE_MS - (Date.now() - started));
+    const r2 = await runLimited(
+      rest,
+      RESTART_SAVE_CONCURRENCY,
+      async ([accId, c]) => {
+        c.online = false;
+        try {
+          await c.saveStats(db());
+        } catch (e) {
+          log.error(`Speichern von Charakter ${c.characterId} fehlgeschlagen`, e);
+          await guard.dbReachable();
+        }
+        characters.delete(accId);
+      },
+      { deadlineMs: left, shouldStop: () => guard.aborted },
+    );
+    timedOut = r2.timedOut;
+  }
+  // Was jetzt noch eingetragen ist, wurde nicht (fertig) gespeichert
+  const unsaved = [...characters.values()].map((c) => c.characterId);
+  if (guard.aborted || timedOut || unsaved.length > 0) {
+    log.error(
+      `DATENVERLUST MÖGLICH beim Neustart: ${unsaved.length} Charakter(e) nicht gespeichert (${guard.aborted ? 'Datenbank nicht erreichbar' : timedOut ? `Frist ${RESTART_SAVE_DEADLINE_MS / 1000} s überschritten` : 'Speichern unvollständig'}): ${unsaved.join(', ')}`,
+    );
+  }
+  return { aborted: guard.aborted, timedOut, unsaved };
+}
+
 /** Bestand: jeder /restart startete eine weitere Kette; hier ersetzt ein neuer Aufruf den laufenden Countdown (BUG-18). */
 export function scheduleRestart(minutes: number, quit: () => void = () => ExecuteCommand('quit "Serverrestart"')): void {
   timer = minutes;
@@ -43,18 +95,7 @@ export function scheduleRestart(minutes: number, quit: () => void = () => Execut
     if (timer <= 0) {
       handle = null;
       world.allowConnect = false;
-      // 12.12.2026: wie beim normalen Verlassen zuerst die Verlassen-Hooks (Leitstelle, Anrufe, Fahrzeuge …), dann speichern
-      for (const p of players.all()) if (p.accountId !== null) await leavePlayer(p, p.accountId);
-      // übrige Charaktere ohne passende Verbindung wie bisher speichern
-      for (const [accId, c] of [...characters.entries()]) {
-        c.online = false;
-        try {
-          await c.saveStats(db());
-        } catch (e) {
-          log.error(`Speichern von Charakter ${c.characterId} fehlgeschlagen`, e);
-        }
-        characters.delete(accId);
-      }
+      await saveAllForRestart();
       const now = new Date();
       if (now.getHours() === RESTART_SETTINGS.secondHour.get()) {
         // Bestand: täglicher Bonus wird beim Restart um 2 Uhr zurückgesetzt

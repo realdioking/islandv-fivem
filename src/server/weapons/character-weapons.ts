@@ -32,6 +32,10 @@ export class CharacterWeapons {
   readonly sets: Record<WeaponSetKind, WeaponSet> = { normal: new Map(), duty: new Map(), specialDuty: new Map() };
   /** Speichern nur nach Änderungen (Bestand: alle 10 s DELETE + INSERT aller Waffen) */
   private dirty = false;
+  /** Gesamtprüfung 13.12.2026 (Perf.): zuletzt in der DB stehender Stand je Satz und Waffe (rowKey → Munition) */
+  private persisted = new Map<string, number>();
+  /** Gesamtprüfung 13.12.2026: DB enthält Zeilen, die der Abgleich nicht abbilden kann → einmal komplett neu schreiben */
+  private fullRewrite = false;
 
   constructor(private readonly c: Character) {}
 
@@ -47,9 +51,19 @@ export class CharacterWeapons {
   async load(q: Queryable): Promise<void> {
     for (const s of Object.values(this.sets)) s.clear();
     const rows = await q.query('SELECT `weaponHash`, `amount`, `isDuty`, `isSpecialDuty` FROM `character_weapons` WHERE `character_id` = ?', [this.c.characterId]);
+    this.persisted = new Map();
+    this.fullRewrite = false;
     for (const r of rows) {
       const kind: WeaponSetKind = Number(r.isSpecialDuty) ? 'specialDuty' : Number(r.isDuty) ? 'duty' : 'normal';
-      this.sets[kind].set(String(r.weaponHash), { ammo: Number(r.amount) || 0 });
+      const name = String(r.weaponHash);
+      const ammo = Number(r.amount) || 0;
+      this.sets[kind].set(name, { ammo });
+      // Gesamtprüfung 13.12.2026: Abgleich nur für Zeilen mit den üblichen Flags; sonst (z. B. isDuty 0 + isSpecialDuty 1,
+      // oder doppelte Zeile ohne V005) beim ersten Speichern wie bisher alles neu schreiben
+      const key = rowKey(kind, name);
+      const [d, sd] = KIND_FLAGS[kind];
+      if (Number(r.isDuty) !== d || Number(r.isSpecialDuty) !== sd || this.persisted.has(key) || ammo !== Number(r.amount)) this.fullRewrite = true;
+      this.persisted.set(key, ammo);
     }
     this.active = cloneSet(this.sets[this.currentKind()]);
     this.dirty = false;
@@ -130,8 +144,10 @@ export class CharacterWeapons {
     if (instantRemove) RemoveWeaponFromPed(this.ped, weaponHash(name));
     // Audit 12.12.2026: der Typ-Vorrat am Ped enthielte sonst noch die Munition der entfernten Waffe
     this.syncTypeAmmo(name);
-    const [d, sd] = KIND_FLAGS[this.currentKind()];
+    const kind = this.currentKind();
+    const [d, sd] = KIND_FLAGS[kind];
     await q.execute('DELETE FROM `character_weapons` WHERE `character_id` = ? AND `weaponHash` = ? AND `isDuty` = ? AND `isSpecialDuty` = ?', [this.c.characterId, name, d, sd]);
+    this.persisted.delete(rowKey(kind, name)); // Gesamtprüfung 13.12.2026: Abgleich kennt die Zeile nicht mehr
   }
 
   /** removeWeapons: aktiver Satz leer (wie remove: die anderen Sätze blieben im Bestand über saveStats erhalten) */
@@ -140,8 +156,11 @@ export class CharacterWeapons {
     this.sets[this.currentKind()] = new Map();
     RemoveAllPedWeapons(this.ped, true);
     this.selectUnarmed();
-    const [d, sd] = KIND_FLAGS[this.currentKind()];
+    const kind = this.currentKind();
+    const [d, sd] = KIND_FLAGS[kind];
     await q.execute('DELETE FROM `character_weapons` WHERE `character_id` = ? AND `isDuty` = ? AND `isSpecialDuty` = ?', [this.c.characterId, d, sd]);
+    // Gesamtprüfung 13.12.2026: Abgleich kennt die Zeilen dieses Satzes nicht mehr
+    for (const key of [...this.persisted.keys()]) if (splitKey(key)[0] === kind) this.persisted.delete(key);
   }
 
   /**
@@ -189,27 +208,58 @@ export class CharacterWeapons {
     this.dirty = true;
   }
 
-  /** SaveWeaponsToDatabase – in einer Transaktion; nur nach Änderungen */
+  /**
+   * SaveWeaponsToDatabase – nur nach Änderungen.
+   * Gesamtprüfung 13.12.2026 (Perf., Fund 2): vorher je Speichern DELETE aller Zeilen + ein einzeln abgewartetes INSERT
+   * je Waffe und Satz (bis 30 Anweisungen nach jeder Munitionsmeldung, ständiges Löschen/Neuanlegen der Zeilen).
+   * Jetzt Abgleich mit dem zuletzt geschriebenen Stand (`persisted`): geänderte/neue Einträge als EIN Mehrzeilen-
+   * Upsert (UNIQUE (character_id, weaponHash, isDuty, isSpecialDuty) seit V005), weggefallene gezielt in EINEM DELETE.
+   * Reine Munitionsänderung = 1 Anweisung. Ergebnis in der DB identisch zum bisherigen Vollabgleich.
+   */
   async save(q: TxQueryable): Promise<void> {
     if (!this.dirty) return;
     this.dirty = false;
     const id = this.c.characterId;
+    const current = new Map<string, number>();
+    for (const kind of Object.keys(KIND_FLAGS) as WeaponSetKind[]) for (const [name, w] of this.sets[kind]) current.set(rowKey(kind, name), w.ammo);
+    const full = this.fullRewrite;
+    const upserts: [WeaponSetKind, string, number][] = [];
+    for (const [key, ammo] of current) if (full || this.persisted.get(key) !== ammo) upserts.push([...splitKey(key), ammo]);
+    const removed = full ? [] : [...this.persisted.keys()].filter((key) => !current.has(key)).map(splitKey);
+    if (!full && upserts.length === 0 && removed.length === 0) return;
     const write = async (tx: Queryable) => {
-      await tx.execute('DELETE FROM `character_weapons` WHERE `character_id` = ?', [id]);
-      for (const kind of Object.keys(KIND_FLAGS) as WeaponSetKind[]) {
-        for (const [name, w] of this.sets[kind]) {
-          await tx.execute('INSERT INTO `character_weapons` (`character_id`, `weaponHash`, `amount`, `isDuty`, `isSpecialDuty`) VALUES (?, ?, ?, ?, ?)', [id, name, w.ammo, ...KIND_FLAGS[kind]]);
-        }
+      // Altbestand mit unüblichen Flags (z. B. isDuty 0 + isSpecialDuty 1): einmal wie bisher vollständig neu schreiben
+      if (full) await tx.execute('DELETE FROM `character_weapons` WHERE `character_id` = ?', [id]);
+      if (removed.length > 0) {
+        await tx.execute(
+          `DELETE FROM \`character_weapons\` WHERE \`character_id\` = ? AND (${removed.map(() => '(`weaponHash` = ? AND `isDuty` = ? AND `isSpecialDuty` = ?)').join(' OR ')})`,
+          [id, ...removed.flatMap(([kind, name]) => [name, ...KIND_FLAGS[kind]])],
+        );
+      }
+      if (upserts.length > 0) {
+        await tx.execute(
+          `INSERT INTO \`character_weapons\` (\`character_id\`, \`weaponHash\`, \`amount\`, \`isDuty\`, \`isSpecialDuty\`) VALUES ${upserts.map(() => '(?, ?, ?, ?, ?)').join(', ')} ON DUPLICATE KEY UPDATE \`amount\` = VALUES(\`amount\`)`,
+          upserts.flatMap(([kind, name, ammo]) => [id, name, ammo, ...KIND_FLAGS[kind]]),
+        );
       }
     };
     try {
-      if (q.transaction) await q.transaction(write);
+      if (q.transaction && (full || (removed.length > 0 && upserts.length > 0))) await q.transaction(write);
       else await write(q);
+      this.persisted = current;
+      this.fullRewrite = false;
     } catch (e) {
-      this.dirty = true; // beim nächsten Speichern erneut versuchen
+      this.dirty = true; // beim nächsten Speichern erneut versuchen (Abgleich gegen den unveränderten letzten Stand)
       log.error(`Waffen speichern fehlgeschlagen (charID=${id})`, e);
     }
   }
+}
+
+/** Gesamtprüfung 13.12.2026: Schlüssel einer DB-Zeile (Satz + Waffenname) für den Speicherabgleich */
+const rowKey = (kind: WeaponSetKind, name: string): string => `${kind}:${name}`;
+function splitKey(key: string): [WeaponSetKind, string] {
+  const i = key.indexOf(':');
+  return [key.slice(0, i) as WeaponSetKind, key.slice(i + 1)];
 }
 
 function cloneSet(s: WeaponSet): WeaponSet {

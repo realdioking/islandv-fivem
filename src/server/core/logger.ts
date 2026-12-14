@@ -77,14 +77,41 @@ interface SerializedError {
   message: string;
   stack?: string;
   code?: unknown;
+  cause?: unknown;
 }
 
-function serializeError(e: Error): SerializedError {
+/* Gesamtprüfung 13.12.2026: auch `cause` (z. B. bei fetch: TypeError „Failed to parse URL from …“ mit innerem
+ * „Invalid URL“ samt `input`) wird geschwärzt mitgegeben – sonst ginge die Ursache verloren, roh darf sie nicht
+ * ausgegeben werden. Kette auf 3 Ebenen begrenzt (zirkuläre `cause`). */
+function serializeError(e: Error, depth = 0): SerializedError {
   const out: SerializedError = { name: e.name, message: redactText(e.message) };
   if (e.stack) out.stack = redactText(e.stack);
   const code = (e as { code?: unknown }).code;
   if (code !== undefined) out.code = code;
+  const cause = (e as { cause?: unknown }).cause;
+  if (cause !== undefined && cause !== null) {
+    out.cause = depth >= 2 ? '[…]' : cause instanceof Error ? serializeError(cause, depth + 1) : sanitize(cause, 2);
+  }
   return out;
+}
+
+/** Gesamtprüfung 13.12.2026: Fehler für das Textformat lesbar wie bisher (Stack bzw. „Name: Meldung“), aber
+ * geschwärzt. Vorher ging `err` roh an console.error – ein fetch-Fehler mit kaputter Webhook-Convar
+ * („Failed to parse URL from https://discord.com/api/webhooks/<id>/<token>“) landete so samt Token im txAdmin-Log. */
+function errorText(err: unknown): string {
+  if (err === undefined || err === null || err === '') return '';
+  if (err instanceof Error) {
+    const s = serializeError(err);
+    let text = s.stack ?? `${s.name}: ${s.message}`;
+    if (s.code !== undefined) text += ` [code=${textValue(s.code)}]`;
+    if (s.cause !== undefined) {
+      const c = s.cause as Partial<SerializedError> | string;
+      text += `\n  Ursache: ${typeof c === 'object' && c !== null && typeof c.message === 'string' ? `${c.name ?? 'Error'}: ${c.message}` : textValue(c)}`;
+    }
+    return text;
+  }
+  if (typeof err === 'string') return redactText(err);
+  return textValue(sanitize(err, 1));
 }
 
 function sanitize(v: unknown, depth: number): unknown {
@@ -153,7 +180,8 @@ function write(level: Level, scope: string, msg: string, err?: unknown, fields?:
   }
   const suffix = f ? ` (${Object.entries(f).map(([k, v]) => `${k}=${textValue(v)}`).join(' ')})` : '';
   const line = `${colors[level]}[IslandV:${scope}] ${redactText(msg)}${suffix}^7`;
-  if (level === 'error') console.error(line, err ?? '');
+  // Gesamtprüfung 13.12.2026: Fehler geschwärzt als Text statt roh (siehe errorText).
+  if (level === 'error') console.error(line, errorText(err));
   else console.log(line);
 }
 

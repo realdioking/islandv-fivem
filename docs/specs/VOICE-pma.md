@@ -60,7 +60,12 @@ Mumble-Steuerung. Eigene Zusätze nur dort, wo pma nichts anbietet (Dauerfunk, L
 - Mute ist rein serverseitig; `voiceMuted` ist ein geschützter State-Bag-Schlüssel (`core/statebag-guard.ts`).
 - Effekt-Werte: Argument-Schema (bool, Stärke 1–3, Lautstärke 5–100), zusätzlich `normalizeFx`; parametrisiertes SQL.
 - Grenze (wie bisher, FiveM-bedingt): Sprachziele setzt der Client; ein manipulierter Client kann sich selbst weitere
-  Zuhörer ins Ziel setzen. Mithören fremder Gespräche/Kanäle verhindern Kanalprüfung und Abgleich.
+  Zuhörer ins Ziel setzen. **Korrektur 14.12.2026 (Prüfrunde 2):** Kanalprüfung und Abgleich verhindern nur den
+  *Beitritt* per pma-Event. pma-voice spricht in den eigenen Mumble-Kanal (`assignedChannel`) und in die Kanäle der
+  Telefonpartner; ein manipulierter Client kann per `MumbleAddVoiceChannelListen` den Kanal eines beliebigen Spielers
+  mithören (Nähe, Funk-PTT, Telefon), ohne dass ein Server-Event fällt. Das alte Ziel-System (Spieler-Sprachziele)
+  hatte diese Lücke nicht. Entscheidung des Betreibers offen (Funk/Telefon wieder auf Spieler-Sprachziele oder als
+  bekannte pma-Grenze akzeptieren).
 
 ## 4. Events
 

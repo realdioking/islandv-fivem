@@ -37,8 +37,9 @@ const skip = (c: Character) => !c.online || !c.loaded || c.inPrison || c.pedId !
 export function stateTick(c: Character, now = Date.now()): void {
   if (skip(c)) return;
   if (!c.aduty) {
-    if (!c.cooldownDrink && c.thirstLevel > 0) c.thirstLevel--;
-    if (!c.cooldownEat && c.foodLevel > 0) c.foodLevel--;
+    // Gesamtprüfung 13.12.2026: Abklingzeit per Zeitstempel (character.ts cooldownEatUntil/cooldownDrinkUntil)
+    if (now >= c.cooldownDrinkUntil && c.thirstLevel > 0) c.thirstLevel--;
+    if (now >= c.cooldownEatUntil && c.foodLevel > 0) c.foodLevel--;
   }
   if (!c.dead && !c.aduty) {
     // Bestand: Zeitstempel beim ersten Mal auf „vor 3 Minuten“ → erster Schaden sofort möglich

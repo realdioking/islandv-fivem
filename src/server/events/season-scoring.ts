@@ -152,7 +152,16 @@ let raceCache: { key: string; at: number; data: LiveRaceSeason } | null = null;
 /** Neue/ungültige Zeit, Strecke gelöscht (races.ts): Saison-Ranglisten neu berechnen */
 export function invalidateRaceSeasonCache(): void {
   raceCache = null;
+  raceFlight = null;
+  raceGen++;
 }
+/**
+ * Gesamtprüfung 13.12.2026 (Perf., Fund 12): laufende Berechnung im Zwischenspeicher (Single-Flight). Bei abgelaufenem
+ * Speicher lösten gleichzeitige App-Aufrufe sonst je eine eigene Aggregation aus. Eine Invalidierung während der
+ * Berechnung (raceGen) verhindert, dass ein veralteter Stand gespeichert oder weitergereicht wird.
+ */
+let raceFlight: { key: string; gen: number; promise: Promise<LiveRaceSeason> } | null = null;
+let raceGen = 0;
 
 /** Laufende Saison der Rennen (30 s zwischengespeichert); ohne Saison null */
 export async function liveRaceSeason(q: Queryable = db()): Promise<LiveRaceSeason | null> {
@@ -163,10 +172,21 @@ export async function liveRaceSeason(q: Queryable = db()): Promise<LiveRaceSeaso
   const key = `${w.id}|${w.from.getTime()}|${w.to.getTime()}|${points.join(',')}`;
   const t = clock().getTime();
   if (raceCache && raceCache.key === key && t - raceCache.at < CACHE_MS) return { ...raceCache.data, info };
-  const boards = trackBoards(await raceSeasonRows(w, q));
-  const data: LiveRaceSeason = { info, window: w, boards, standings: raceStandings(boards, points) };
-  raceCache = { key, at: t, data };
-  return data;
+  if (raceFlight && raceFlight.key === key && raceFlight.gen === raceGen) return { ...(await raceFlight.promise), info };
+  const gen = raceGen;
+  const promise = (async (): Promise<LiveRaceSeason> => {
+    const boards = trackBoards(await raceSeasonRows(w, q));
+    return { info, window: w, boards, standings: raceStandings(boards, points) };
+  })();
+  const flight = { key, gen, promise };
+  raceFlight = flight;
+  try {
+    const data = await promise;
+    if (raceGen === gen) raceCache = { key, at: t, data };
+    return data;
+  } finally {
+    if (raceFlight === flight) raceFlight = null;
+  }
 }
 
 /** Saison-Rangliste einer Strecke für die App (Reiter „Saison“ in der Streckenansicht) */
@@ -238,10 +258,32 @@ interface LastSeason {
   boards: StoredBoard[];
 }
 let lastCache: { at: number; data: LastSeason | null } | null = null;
+/** Gesamtprüfung 13.12.2026 (Perf., Fund 12): laufendes Laden teilen (Single-Flight), Invalidierung über lastGen */
+let lastFlight: { gen: number; promise: Promise<LastSeason | null> } | null = null;
+let lastGen = 0;
+function invalidateLastSeasonCache(): void {
+  lastCache = null;
+  lastFlight = null;
+  lastGen++;
+}
 
 async function loadLastSeason(q: Queryable): Promise<LastSeason | null> {
   const t = clock().getTime();
   if (lastCache && t - lastCache.at < CACHE_MS) return lastCache.data;
+  if (lastFlight && lastFlight.gen === lastGen) return lastFlight.promise;
+  const gen = lastGen;
+  const flight = { gen, promise: readLastSeason(q) };
+  lastFlight = flight;
+  try {
+    const data = await flight.promise;
+    if (lastGen === gen) lastCache = { at: t, data };
+    return data;
+  } finally {
+    if (lastFlight === flight) lastFlight = null;
+  }
+}
+
+async function readLastSeason(q: Queryable): Promise<LastSeason | null> {
   const [s] = await q.query('SELECT `season_id`, `name`, `starts_at`, `ends_at` FROM `season_settlements` ORDER BY `ends_at` DESC, `season_id` DESC LIMIT 1');
   let data: LastSeason | null = null;
   if (s) {
@@ -261,7 +303,6 @@ async function loadLastSeason(q: Queryable): Promise<LastSeason | null> {
     }
     data = { id: Number(s.season_id), name: String(s.name ?? ''), label: w?.label ?? '', boards: [...boards.values()].sort(boardOrder) };
   }
-  lastCache = { at: t, data };
   return data;
 }
 
@@ -403,8 +444,8 @@ export async function settleSeason(season: EndedSeason, q: TxDb = db()): Promise
   });
   if (!res) return null;
   applyBankCredits(res.credits);
-  lastCache = null;
-  raceCache = null;
+  invalidateLastSeasonCache();
+  invalidateRaceSeasonCache();
   const out: SeasonSettlement = {
     seasonId: season.id,
     name: season.name,
@@ -552,6 +593,6 @@ export function resetSeasonScoring(): void {
   settling = false;
   lastCheckedDay = '';
   lastQueryAt = 0;
-  raceCache = null;
-  lastCache = null;
+  invalidateRaceSeasonCache();
+  invalidateLastSeasonCache();
 }

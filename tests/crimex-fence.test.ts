@@ -35,6 +35,7 @@ Object.assign(g, {
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let usedToday = 0;
 let failSaleInsert = false;
+let insertGate: Promise<void> | null = null;
 const fakeDb = {
   async query<T extends Row = Row>(sql: string): Promise<T[]> {
     if (sql.includes('FROM `fence_sale`')) return [{ s: usedToday }] as unknown as T[];
@@ -42,6 +43,7 @@ const fakeDb = {
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
+    if (insertGate && sql.includes('INSERT INTO `fence_sale`')) await insertGate; // Gesamtprüfung 13.12.2026: Disconnect während des INSERT
     if (failSaleInsert && sql.includes('INSERT INTO `fence_sale`')) throw new Error('DB weg');
     return { affectedRows: 1, insertId: 42 };
   },
@@ -58,6 +60,8 @@ let settings: typeof import('../src/server/core/server-settings');
 let civ: Ch;
 let gang: Ch;
 let cop: Ch;
+let charsMod: typeof import('../src/server/character/character');
+let mk: (src: number, fractionId: number, duty: boolean) => Ch;
 
 const notes = (src: number) => emitted.filter((e) => e.target === src && e.name === 'notification_send').map((e) => JSON.parse(String(e.args[0])).text as string);
 const ran = (part: string) => executed.filter((e) => e.sql.includes(part));
@@ -79,8 +83,9 @@ beforeAll(async () => {
     { itemID: 723, name: 'Luxusuhr', weight: 0.15 },
   ]);
   const chars = await import('../src/server/character/character');
+  charsMod = chars;
   const { players } = await import('../src/server/core/player');
-  const mk = (src: number, fractionId: number, duty: boolean): Ch => {
+  mk = (src: number, fractionId: number, duty: boolean): Ch => {
     const p = players.get(src);
     p.accountId = src * 10;
     const c = new chars.Character(p, p.accountId, src * 100);
@@ -99,6 +104,7 @@ beforeEach(() => {
   executed.length = 0;
   usedToday = 0;
   failSaleInsert = false;
+  insertGate = null;
   settings.resetSettingValues();
   F.resetFence();
   F.setFencePoints([{ ...POINT }]);
@@ -249,6 +255,69 @@ describe('Verkauf', () => {
     expect(F.piecesWithinLimit(5, 2500, 100_000)).toBe(5);
     expect(F.piecesWithinLimit(5, 2500, -10)).toBe(0);
     expect(F.piecesWithinLimit(5, 0, 1000)).toBe(0);
+  });
+});
+
+describe('Gesamtprüfung 13.12.2026: Disconnect während des Abschlusses', () => {
+  const fresh = (src: number): Ch => {
+    coords.set(src, [100, 101, 30]);
+    return mk(src, 0, false);
+  };
+  const gate = () => {
+    let open!: () => void;
+    insertGate = new Promise<void>((r) => (open = r));
+    return () => open();
+  };
+
+  it('playerLeaving wartet auf den laufenden Abschluss: Ware weg und Geld da im selben Stand', async () => {
+    const c = fresh(11);
+    c.inv.addItem(721, 2); // 1.100 $
+    const release = gate();
+    const sale = F.settleFenceSale(c, 721, 2, Date.now(), q);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(c.inv.getItemAmount(721)).toBe(0); // entnommen, INSERT hängt
+    let left = false;
+    let paidAtLeave = -1;
+    const leaving = F.fenceLeaving(c).then(() => {
+      left = true;
+      paidAtLeave = c.inv.getItemAmount(710) * 100 + c.moneyHand;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(left).toBe(false); // Speichern (nach den Hooks) muss warten
+    release();
+    expect((await sale).ok).toBe(true);
+    await leaving;
+    expect(paidAtLeave).toBe(1100);
+  });
+
+  it('nach Beginn des Verlassens kein neuer Abschluss: nichts entnommen, nichts gebucht', async () => {
+    const c = fresh(12);
+    c.inv.addItem(720, 1);
+    await F.fenceLeaving(c);
+    const r = await F.settleFenceSale(c, 720, 1, Date.now(), q);
+    expect(r.ok).toBe(false);
+    expect(c.inv.getItemAmount(720)).toBe(1);
+    expect(ran('INSERT INTO `fence_sale`')).toHaveLength(0);
+  });
+
+  it('Rückfall: Charakter nach dem INSERT entladen → Gutschrift per DB aufs Bankkonto, Aufteilung gespeichert', async () => {
+    const c = fresh(13);
+    c.inv.addItem(722, 1); // 650 $
+    const release = gate();
+    const sale = F.settleFenceSale(c, 722, 1, Date.now(), q);
+    await vi.advanceTimersByTimeAsync(0);
+    // Speicherschleife ohne Hook (z. B. Restart): Charakter ausgetragen
+    c.online = false;
+    charsMod.characters.delete(c.accountId);
+    release();
+    const r = await sale;
+    expect(r.ok).toBe(true);
+    expect(r.text).toContain('Bankkonto');
+    const credit = ran('UPDATE `characters` SET `moneyBank` = `moneyBank` + ?')[0]!;
+    expect(credit.params).toEqual([650, c.characterId]);
+    expect(ran('UPDATE `fence_sale` SET `dirty` = 0')[0]!.params).toEqual([650, 42]);
+    expect(c.inv.getItemAmount(710)).toBe(0); // nichts an den entladenen Charakter im Speicher
+    expect(c.moneyHand).toBe(0);
   });
 });
 

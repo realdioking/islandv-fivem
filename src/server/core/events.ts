@@ -10,6 +10,31 @@ import { players, type IvPlayer } from './player';
  */
 const log = createLogger('events');
 const limiter = new RateLimiter(40, 20);
+/**
+ * Gesamtprüfung 13.12.2026 (Perf., Fund 13): zusätzlicher Gesamt-Bucket je Spieler über ALLE Events. Das Limit oben
+ * gilt je (Spieler, Event) – über viele verschiedene Eventnamen konnte ein Client je 40er-Burst und 20/s senden.
+ * Großzügig bemessen, damit normales Spiel es nie erreicht: Die häufigsten regulären Meldungen sind Munitionsstand
+ * (iv:weapon:ammo, Abfrage alle 500 ms, nur bei Änderung), Fahrzeugdaten/-kilometer (je 2,5 s), Funk-/Interaktions-
+ * Aktionen auf Tastendruck – zusammen wenige Events/s; Fensteröffnungen erzeugen kurze Spitzen von etwa 5–15 Events.
+ * Hier 60 Events/s dauerhaft und 120 als Spitze (2 s Vorrat). Überschreitung: Event verwerfen und gedrosselt loggen
+ * (höchstens alle PLAYER_LIMIT_LOG_MS je Spieler, mit Anzahl verworfener Events) – kein Kick.
+ */
+export const PLAYER_EVENT_BURST = 120;
+export const PLAYER_EVENT_RATE = 60;
+export const PLAYER_LIMIT_LOG_MS = 10_000;
+const playerLimiter = new RateLimiter(PLAYER_EVENT_BURST, PLAYER_EVENT_RATE);
+const playerLimitLog = new Map<number, { at: number; dropped: number }>();
+function playerLimitExceeded(name: string, player: IvPlayer): void {
+  const now = Date.now();
+  const s = playerLimitLog.get(player.id);
+  if (s && now - s.at < PLAYER_LIMIT_LOG_MS) {
+    s.dropped++;
+    return;
+  }
+  const dropped = (s?.dropped ?? 0) + 1;
+  playerLimitLog.set(player.id, { at: now, dropped: 0 });
+  log.warn(`Gesamt-Ratenlimit: Spieler ${player.id} sendet zu viele Events (verworfen: ${dropped}, zuletzt ${name})`, { ...eventLogFields(name, player), dropped });
+}
 const registered = new Set<string>();
 
 export interface ClientEventOptions {
@@ -45,6 +70,11 @@ export function onClient<S extends readonly ArgSpec<unknown>[]>(
     // für strukturiertes Logging (islandv_log_format=json). Nur Kennungen – nie Argumente oder Rohdaten des Clients.
     if (!limiter.take(`${src}:${name}`, cost)) {
       log.warn(`Ratenlimit: ${name} von Spieler ${src}`, eventLogFields(name, player));
+      return;
+    }
+    // Gesamtprüfung 13.12.2026 (Perf., Fund 13): Gesamt-Bucket je Spieler über alle Events
+    if (!playerLimiter.take(`${src}:`, cost)) {
+      playerLimitExceeded(name, player);
       return;
     }
     if (requireLogin && player.accountId === null) {
@@ -250,6 +280,8 @@ export function cancelCallback(player: IvPlayer, name: string): boolean {
 
 export function clearPlayerEventState(player: IvPlayer): void {
   limiter.clear(`${player.id}:`);
+  playerLimiter.clear(`${player.id}:`); // Gesamtprüfung 13.12.2026: Gesamt-Bucket (Schlüssel „ID:“)
+  playerLimitLog.delete(player.id);
   dropSerialLane(player.id);
   for (const k of expectations.keys()) if (k.startsWith(`${player.id}|`)) expectations.delete(k);
 }

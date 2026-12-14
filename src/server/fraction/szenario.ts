@@ -402,7 +402,14 @@ async function setLastDone(sz: Szenario): Promise<void> {
 
 /* ---------- Cap-Anzeige ---------- */
 
-const capShown = new Set<number>();
+/**
+ * Gesamtprüfung 13.12.2026 (Perf., Fund 9): je Empfänger der zuletzt gesendete Stand – capTick (alle 2 s) sendet nur
+ * bei Änderung (vorher an alle im Umkreis bei jedem Takt). Eintrag hängt am Spielerobjekt: eine neue Verbindung mit
+ * derselben ID bekommt den Stand sofort. Sicherheitsnetz: unveränderter Stand spätestens nach CAP_RESEND_MS erneut
+ * (z. B. nach Neuladen der Oberfläche).
+ */
+const capShown = new Map<number, { p: IvPlayer; payload: string; at: number }>();
+export const CAP_RESEND_MS = 30_000;
 
 /** Cap-Anzeige und -Grenze nur mit Startpunkt und bei Start durch eine Fraktion (nicht Zivilisten/Flecca) */
 const hasCap = (run: Running): boolean => run.center !== null && run.starterFractionId !== 0;
@@ -539,9 +546,13 @@ export function capTick(): void {
   const own = capPayload(stateCap, badCap, cap, fractionLabel(run.starterFractionId));
   const other = CAP_SETTINGS.showFractionName.get() ? own : capPayload(stateCap, badCap, cap, null);
   const now = new Set(inRange.map((c) => c.player.id));
+  const nowMs = Date.now();
   for (const c of inRange) {
-    c.player.triggerEvent('szenario_cap_update', c.fractionId === run.starterFractionId ? own : other);
-    capShown.add(c.player.id);
+    const payload = c.fractionId === run.starterFractionId ? own : other;
+    const last = capShown.get(c.player.id);
+    if (last && last.p === c.player && last.payload === payload && nowMs - last.at < CAP_RESEND_MS) continue;
+    c.player.triggerEvent('szenario_cap_update', payload);
+    capShown.set(c.player.id, { p: c.player, payload, at: nowMs });
   }
   for (const c of characters.values()) {
     if (capShown.has(c.player.id) && !now.has(c.player.id)) {

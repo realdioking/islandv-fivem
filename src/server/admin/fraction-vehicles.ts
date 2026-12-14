@@ -9,6 +9,8 @@ import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { can, defineRights } from '../core/rights';
 import { despawnAndForget, vehicleById } from '../vehicles/vehicle';
+import { deleteVehicleRecords } from '../vehicles/delete-records';
+import { withVehicleLock } from '../vehicles/garage';
 import { arg } from '../../shared/validation';
 import { logAdmin } from './log';
 
@@ -23,9 +25,11 @@ import { logAdmin } from './log';
  * Ausparken – `garages.fractionID`) und dass der Fahrzeugtyp in die Garage passt (Garagentyp 5 = alles, sonst gleicher
  * Typ wie beim Einparken, garage.ts typeFits). Jede Aktion prüft die Rechte erneut und steht im Admin-Log.
  *
- * Löschen: nur Fahrzeuge mit Fraktion. Kofferraum, Camper-Inventar und Schlüssel werden wie beim Export-Händler
- * (housing/broker.ts) mitgelöscht, alles in einer Transaktion; übrige Untertabellen hängen per ON DELETE CASCADE an
- * `character_vehicles`. Ein ausgeparktes Fahrzeug verschwindet aus der Welt (Leitstelle/Streifen über onVehicleRemoved).
+ * Löschen: nur Fahrzeuge mit Fraktion. Gesamtprüfung 13.12.2026: Fahrzeug samt ALLER abhängigen Tabellen
+ * (vehicles/delete-records.ts – Kofferraum, Handschuhfach, Camper, Schlüssel, Schaden, Tuning, Tuning-Termin, Wartung)
+ * in einer Transaktion, unter der Fahrzeugsperre und nach flushStorage (bisher nur Kofferraum/Camper/Schlüssel; der
+ * Rest hing teils per ON DELETE CASCADE, Tuning-Termin und Wartung blieben verwaist). Ein ausgeparktes Fahrzeug
+ * verschwindet aus der Welt (Leitstelle/Streifen über onVehicleRemoved).
  */
 export const FRACTION_VEHICLES_WINDOW = 'FractionVehicles';
 /** Höchstmenge je Aufruf – gleiche Grenze wie /sfv */
@@ -214,17 +218,23 @@ export async function deleteVehicle(p: IvPlayer, id: number): Promise<string | n
       [id],
     );
     if (!row) return 'Dieses Fraktionsfahrzeug existiert nicht (mehr).';
-    const deleted = await db().transaction(async (tx) => {
-      await tx.execute('DELETE FROM `vehicle_inventory` WHERE `vehicle_ID` = ?', [id]);
-      await tx.execute('DELETE FROM `camper_inv` WHERE `vehID` = ?', [id]);
-      await tx.execute('DELETE FROM `vehicle_key` WHERE `vehicleID` = ?', [id]);
-      const res = await tx.execute('DELETE FROM `character_vehicles` WHERE `id` = ? AND `fractionID` IS NOT NULL AND `fractionID` <> 0', [id]);
-      return res.affectedRows === 1;
+    // Gesamtprüfung 13.12.2026: unter der Fahrzeugsperre (garage.ts) erst despawnen und offene Behälter-Schreibvorgänge
+    // abwarten (flushStorage) – sonst konnte ein später Kofferraum-Schreibvorgang nach dem Löschen eintreffen. Gelöscht
+    // werden jetzt alle abhängigen Tabellen (vehicles/delete-records.ts), bisher fehlten u. a. Handschuhfach,
+    // Tuning-Termin und Wartung.
+    const res = await withVehicleLock(null, id, 'Fraktionsfahrzeuge', async () => {
+      const live = vehicleById(id);
+      const spawned = !!live && live.exists();
+      if (live) {
+        despawnAndForget(live);
+        await live.flushStorage();
+      }
+      const ok = await db().transaction((tx) => deleteVehicleRecords(tx, id, { fractionOnly: true }));
+      return { ok, spawned };
     });
-    if (!deleted) return 'Dieses Fraktionsfahrzeug existiert nicht (mehr).';
-    const live = vehicleById(id);
-    const wasSpawned = !!live && live.exists();
-    if (live) despawnAndForget(live);
+    if (!res) return 'Mit diesem Fahrzeug passiert gerade schon etwas – versuche es gleich erneut.';
+    if (!res.ok) return 'Dieses Fraktionsfahrzeug existiert nicht (mehr).';
+    const wasSpawned = res.spawned;
     logAdmin(
       p,
       'Fahrzeuge',

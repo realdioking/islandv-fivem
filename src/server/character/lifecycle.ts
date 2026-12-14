@@ -5,6 +5,7 @@ import { hooks } from '../core/hooks';
 import { notify } from '../core/notify';
 import { isConnected, players, type IvPlayer } from '../core/player';
 import { every } from '../core/timers';
+import { runLimited, type ShutdownGuard } from '../core/concurrency';
 import { logLogin } from '../core/gamelog';
 import { world } from '../core/world';
 import { Character, characters } from './character';
@@ -214,6 +215,11 @@ export async function selectCharacter(p: IvPlayer, charId: number): Promise<bool
 
 /** Jeder wievielte 10-s-Durchlauf alle Werte schreibt */
 export const FULL_SAVE_EVERY = 6;
+/**
+ * Gesamtprüfung 13.12.2026 (Perf., Fund 2): gleichzeitig gespeicherte Charaktere im 10-s-Lauf. Pool = 10 Verbindungen
+ * (core/db.ts); 6 lässt Luft für Spielaktionen, die währenddessen Geld/Items buchen.
+ */
+export const SAVE_PLAYERS_CONCURRENCY = 6;
 
 /** log_activity: je Charakter +8 s für heute, eine Anweisung für alle (Inhalt wie bisher je Spieler) */
 export async function logActivity(characterIds: number[], now: Date = new Date()): Promise<void> {
@@ -244,16 +250,24 @@ async function saveCharacter(c: Character, opts?: { onlyChanged?: boolean; activ
  */
 export const LEAVE_SAVE_RETRIES = 2;
 export const LEAVE_SAVE_RETRY_MS = 2000;
-async function saveOnLeave(c: Character): Promise<void> {
+async function saveOnLeave(c: Character, guard?: ShutdownGuard): Promise<void> {
+  let attempts = 0;
   for (let attempt = 0; attempt <= LEAVE_SAVE_RETRIES; attempt++) {
-    if (attempt > 0) await new Promise((r) => setTimeout(r, LEAVE_SAVE_RETRY_MS));
+    if (attempt > 0) {
+      // Gesamtprüfung 13.12.2026 (Perf., Neustart): im Neustart vor dem Warten global prüfen, ob die DB überhaupt
+      // erreichbar ist – sonst wartete jeder Spieler einzeln 2 × 2 s (200 Spieler ≈ 13 min „hängender“ Server)
+      if (guard && !(await guard.dbReachable())) break;
+      await new Promise((r) => setTimeout(r, LEAVE_SAVE_RETRY_MS));
+    }
+    if (guard?.aborted) break;
+    attempts++;
     if (await saveCharacter(c)) {
       if (attempt > 0) log.warn(`Charakter ${c.characterId} (Account ${c.accountId}) beim Verlassen erst im ${attempt + 1}. Versuch gespeichert`);
       return;
     }
   }
   log.error(
-    `DATENVERLUST MÖGLICH: Charakter ${c.characterId} (Account ${c.accountId}) konnte beim Verlassen nach ${LEAVE_SAVE_RETRIES + 1} Versuchen nicht gespeichert werden – Stand seit dem letzten erfolgreichen Speichern fehlt`,
+    `DATENVERLUST MÖGLICH: Charakter ${c.characterId} (Account ${c.accountId}) konnte beim Verlassen nach ${attempts} Versuch(en) nicht gespeichert werden${guard?.aborted ? ' (Neustart: Datenbank nicht erreichbar, Speichern abgebrochen)' : ''} – Stand seit dem letzten erfolgreichen Speichern fehlt`,
   );
 }
 
@@ -266,10 +280,10 @@ export function registerCharacterLifecycle(): void {
   every('savePlayers', 10_000, async () => {
     cycle = (cycle + 1) % FULL_SAVE_EVERY;
     const list = [...characters.values()];
-    for (const c of list) {
-      c.activity += 8;
-      await saveCharacter(c, { onlyChanged: cycle !== 0, activity: false });
-    }
+    for (const c of list) c.activity += 8;
+    // Gesamtprüfung 13.12.2026 (Perf., Fund 2): Charaktere begrenzt parallel (SAVE_PLAYERS_CONCURRENCY) statt streng
+    // nacheinander – je Charakter bleiben die Anweisungen in saveStats seriell; der Lauf dauerte bei Last sonst >10 s
+    await runLimited(list, SAVE_PLAYERS_CONCURRENCY, (c) => saveCharacter(c, { onlyChanged: cycle !== 0, activity: false }).then(() => undefined));
     await logActivity(list.map((c) => c.characterId)).catch((e) => log.error('log_activity nicht geschrieben', e));
   });
 
@@ -306,7 +320,7 @@ export function registerCharacterLifecycle(): void {
 const leaveJobs = new Map<number, Promise<void>>();
 const leftPlayers = new WeakSet<IvPlayer>();
 
-export function leavePlayer(p: IvPlayer, accId: number): Promise<void> {
+export function leavePlayer(p: IvPlayer, accId: number, guard?: ShutdownGuard): Promise<void> {
   if (leftPlayers.has(p)) return leaveJobs.get(accId) ?? Promise.resolve();
   leftPlayers.add(p);
   const job = (async () => {
@@ -315,7 +329,8 @@ export function leavePlayer(p: IvPlayer, accId: number): Promise<void> {
     if (!c || c.player !== p) return;
     c.online = false;
     try {
-      await saveOnLeave(c); // Gesamtprüfung 13.12.2026: mit begrenzter Wiederholung
+      // Gesamtprüfung 13.12.2026: mit begrenzter Wiederholung; im Neustart (guard) bricht ein DB-Ausfall global ab
+      await saveOnLeave(c, guard);
     } finally {
       // nur austragen, wenn inzwischen kein neuer Charakter dieses Accounts geladen wurde
       if (characters.get(accId) === c) characters.delete(accId);
