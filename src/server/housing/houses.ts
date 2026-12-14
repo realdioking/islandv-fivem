@@ -1,4 +1,5 @@
 import { arg } from '../../shared/validation';
+import { openClothChange } from '../appearance/clothes';
 import { characterOf, characters, type Character } from '../character/character';
 import { command } from '../chat/registry';
 import { loadConfig } from '../core/config';
@@ -252,6 +253,28 @@ let burglaryHooks: { can: (c: Character, houseId: number) => boolean } = { can: 
 export function setHouseBurglaryHooks(impl: typeof burglaryHooks): void {
   burglaryHooks = impl;
 }
+/**
+ * HOME2 14.12.2026 Hausbesichtigung (housing/house-viewing.ts): Wer gerade ein unverkauftes Haus besichtigt, darf es
+ * aus dem Besichtigungs-Interior kaufen (Bar- und finanzierter Kauf, sonst nur an der Tür). Nach dem Kauf wird die
+ * Besichtigung in einen normalen Aufenthalt im eigenen Haus umgewandelt. Per Setter angemeldet (Ringabhängigkeit wie
+ * loanHooks). Ohne Besichtigungsmodul: keine Besichtigung, Verhalten unverändert.
+ */
+let viewingHooks: {
+  houseOf: (c: Character) => number;
+  purchased: (c: Character, h: House) => void;
+  windowInfo: (c: Character, h: House) => { canView: boolean; viewing: boolean };
+} = { houseOf: () => -1, purchased: () => undefined, windowInfo: () => ({ canView: false, viewing: false }) };
+export function setHouseViewingHooks(impl: typeof viewingHooks): void {
+  viewingHooks = impl;
+}
+/** Haus für einen Kauf: an der Tür (SEC-48) oder – HOME2 – das gerade besichtigte Haus */
+export function houseForPurchase(p: IvPlayer, c: Character, id: number): House | undefined {
+  return houseAtDoor(p, id) ?? (viewingHooks.houseOf(c) === id ? houses.get(id) : undefined);
+}
+/** Nach einem erfolgreichen Hauskauf (bar: buyHouse, finanziert: economy/loans.ts) – beendet ggf. die Besichtigung */
+export function housePurchased(c: Character, h: House): void {
+  viewingHooks.purchased(c, h);
+}
 
 async function toggleLock(p: IvPlayer, h: House, text: (open: boolean) => string): Promise<void> {
   h.open = !h.open;
@@ -308,6 +331,8 @@ export async function houseWindowData(c: Character, h: House): Promise<Record<st
     // 13.12.2026 Kredite: Finanzierungsangebot (nur unverkaufte Häuser) und laufende Hypothek (roter Hinweis)
     finance: h.sold ? null : loanHooks.windowInfo(c),
     mortgage: loanHooks.mortgage(h.id, c),
+    // HOME2 14.12.2026: Knopf „Besichtigen“ (canView) bzw. Besichtigungsfenster (viewing: nur Kaufen/Verlassen)
+    ...viewingHooks.windowInfo(c, h),
   };
 }
 
@@ -423,7 +448,7 @@ export async function changeLock(p: IvPlayer, c: Character, id: number): Promise
 }
 
 export async function buyHouse(p: IvPlayer, c: Character, id: number): Promise<void> {
-  const h = houseAtDoor(p, id);
+  const h = houseForPurchase(p, c, id); // HOME2 14.12.2026: auch aus der Besichtigung
   if (!h) return;
   if (h.sold) return notify(p, 'red', 'Haus', 'Das Haus ist schon Verkauft!');
   if (c.ownHouse > 0) return notify(p, 'red', 'Haus', 'Du hast bereits ein Haus!');
@@ -433,6 +458,7 @@ export async function buyHouse(p: IvPlayer, c: Character, id: number): Promise<v
   c.ownHouse = h.id;
   c.handTransaction(`Haus + ${h.id} gekauft`, -h.price);
   notify(p, 'green', 'Haus', 'Du hast das Haus gekauft!');
+  housePurchased(c, h); // HOME2 14.12.2026: Besichtigung → Aufenthalt im eigenen Haus
   await saveOwner(h);
   await db().execute('UPDATE `characters` SET `ownHouse` = ? WHERE `id` = ?', [h.id, c.characterId]);
 }
@@ -760,6 +786,29 @@ function registerHouseStorage(): void {
   });
 }
 
+/* ---------- Umkleide im eigenen Haus (HOME2 14.12.2026) ---------- */
+/**
+ * Kleiderschrank (Outfits 1–8, eigene Kleidung) im eigenen Haus oder Keller. Serverseitig geprüft:
+ * - Ort: der Charakter ist im Haus (inInterior, inHouseId) UND sein Routing-Bucket ist der Bucket genau dieses Hauses
+ *   (Haus und Keller nutzen denselben). Besichtigende sind nie „im Haus“ (inHouseId bleibt -1, eigener Bucket).
+ * - Berechtigung wie Bestandsregeln eines Privathauses: Besitzer, Mieter oder Schlüsselinhaber. Firmensitze haben weder
+ *   Mieter noch Schlüssel (loadHouses) – dort keine Umkleide (Betreiberentscheidung offen, siehe Spec).
+ * - Nicht im Fahrzeug, gefesselt, tot oder in Haft.
+ */
+export function wardrobeHouse(p: IvPlayer, c: Character): House | undefined {
+  if (!c.inInterior || c.inHouseId <= -1) return undefined;
+  const h = houses.get(c.inHouseId);
+  if (!h || h.ownerBusinessId > 0) return undefined;
+  if (p.dimension !== HOUSE_BUCKET_BASE + h.id) return undefined;
+  return isOwner(c, h) || isRenter(c, h) || hasHouseKey(c, h) ? h : undefined;
+}
+
+export async function openHouseWardrobe(p: IvPlayer, c: Character): Promise<void> {
+  if (c.dead || c.cuffed || c.policeCuffed || c.inPrison || inVehicle(p)) return notify(p, 'red', 'Umkleide', 'Das geht gerade nicht!');
+  if (!wardrobeHouse(p, c)) return notify(p, 'red', 'Umkleide', 'Deinen Kleiderschrank gibt es nur in deinem Haus (Besitzer, Mieter oder mit Schlüssel)!');
+  await openClothChange(p, c);
+}
+
 /* ---------- Payday (folgt mit ECO): Miete und Haussteuer ---------- */
 /** Häuser, in denen der Charakter Mieter ist, mit seiner Miete (Objects/House.getRentPayment/addHouseRent) */
 export function rentedHouses(characterId: number): { house: House; rent: number }[] {
@@ -820,6 +869,11 @@ function registerCommands(): void {
   command('/tphouse', ({ p, words }) => {
     if (!loadConfig().testServer || !can(p, R.tphouse)) return;
     tp(p, words[1]);
+  });
+  // HOME2 14.12.2026: Kleiderschrank im eigenen Haus (Ort und Berechtigung prüft openHouseWardrobe)
+  command('/umkleide', ({ p, c }) => openHouseWardrobe(p, c), {
+    group: 'Allgemein',
+    desc: 'Kleiderschrank im eigenen Haus oder Keller öffnen (Kleidung, Outfits 1–8)',
   });
 }
 

@@ -12,6 +12,7 @@ import { tunedSetting } from '../core/tuning';
 import { addBlip } from '../core/world-entities';
 import { itemDef } from '../inventory/catalog';
 import { onPressE } from '../keypress/press-e';
+import { addHeatFor, HEAT } from '../fraction/heat';
 import { addLspdCall } from '../phone/service';
 import { weaponHash } from '../weapons/hashes';
 import { distance3 } from '../../shared/math';
@@ -340,7 +341,11 @@ function startGutting(c: Character, a: Animal, random: () => number): void {
     // Wettbewerbe: Jagdpunkte nur für die Wertung (13.12.2026, economy/competitions.ts). Gesamtprüfung 13.12.2026: nur mit
     // Jagdschein wie der Erfolg darüber – vorher zählte auch Wilderei und konnte den Wochenpreis gewinnen.
     if (hasHuntingLicense(c)) recordHuntKill(c, a.def.kind, a.def.name);
-    else reportPoaching(c, at, a.def.name, random);
+    else {
+      reportPoaching(c, at, a.def.name, random);
+      // HEAT2 (14.12.2026): Wilderei (nur ohne Jagdschein) legt zusätzlich eine Spur, Ort = Kadaver
+      addHeatFor(c, HEAT.poaching, at, 'poaching');
+    }
   }, ms);
 }
 

@@ -144,8 +144,14 @@
                         </div>
                         <div class="col-md-9 p-0 d-flex" v-if="window == 'movement'">
                             <div class="atm_sub atm_sub1">
+                                <!-- ECO2 14.12.2026: Sitzung (bisher) oder Kontoauszug der letzten 30 Tage -->
+                                <div class="atm_tabs">
+                                    <button class="atm_tab" :class="{ active: movementView === 'session' }" @click="movementView = 'session'">Diese Sitzung</button>
+                                    <button class="atm_tab" :class="{ active: movementView === 'statement' }" @click="movementView = 'statement'">Kontoauszug</button>
+                                </div>
+                                <bank-statement v-if="movementView === 'statement'" ref="statement" variant="atm"></bank-statement>
                                 <!-- Anfang -->
-                                <div v-if="atmData.history != null">
+                                <div v-else-if="atmData.history != null">
                                     <div v-for="item in historyNewestFirst" :key="item.id" class="atm_sub_line d-flex">
                                         <div class="col-md-10 p-0">
                                             <b>{{ item.time.split('T')[0].split('-')[2] }}.{{ item.time.split('T')[0].split('-')[1] }}.{{ item.time.split('T')[0].split('-')[0] }}
@@ -177,9 +183,11 @@
 
 <script>
     import Windows from "../windows.js"
+    import BankStatement from "./smartphoneApps/bankStatement.vue"
 
     export default Windows.register({
         name: "Atm",
+        components: { BankStatement },
         props: {
             data: String
         },
@@ -198,6 +206,8 @@
                 transferAmount: null,
                 transferPerson: null,
                 window: 'movement',
+                // ECO2 14.12.2026: 'session' = Buchungen dieser Sitzung (Bestand), 'statement' = Kontoauszug (Server)
+                movementView: 'session',
             }
         },
         computed: {
@@ -222,6 +232,10 @@
                 this.withdrawAmount = this.normalizeAmount(this.withdrawAmount)
                 this.depositAmount = this.normalizeAmount(this.depositAmount)
                 this.transferAmount = this.normalizeAmount(this.transferAmount)
+            },
+            /** ECO2 14.12.2026: Seite des Kontoauszugs (Client economy.ts, Event bank_statementResult) */
+            setStatement: function (json) {
+                if (this.$refs.statement) this.$refs.statement.receive(json)
             },
             setWindow: function (name) {
                 this.window = name
@@ -256,3 +270,11 @@
 <style scoped src="../../style/theme/gen/atm.css"></style>
 <style scoped src="../../style/theme/windows/atm.css"></style>
 <style scoped src="../../style/scrollbar_atm.css"></style>
+<style scoped>
+    /* ECO2 14.12.2026: Umschalter Sitzung/Kontoauszug in „Kontobewegung“ */
+    .atm_tabs { display: flex; gap: 0.5vh; padding: 0.3vh 1vh 0.6vh; }
+    .atm_tab { flex: 1; border: 0.1vh solid rgba(0, 0, 0, 0.2); background: rgba(0, 0, 0, 0.06); color: rgba(0, 0, 0, 0.85); border-radius: 0.5vh; padding: 0.4vh; font-size: 1.1vh; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+    .atm_tab.active { background: #65e68c; border-color: #65e68c; }
+    body.theme-new .atm_tab { background: var(--iv-surface-2); border: 1px solid var(--iv-border); color: #fff; border-radius: var(--iv-radius-s); }
+    body.theme-new .atm_tab.active { background: var(--iv-accent-soft); border-color: rgba(var(--iv-accent-rgb), 0.6); color: var(--iv-accent-light); }
+</style>

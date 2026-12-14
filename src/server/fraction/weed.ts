@@ -282,7 +282,7 @@ export function pressEHarvest(p: IvPlayer, c: Character): boolean {
       }
       pl.collected = true;
       c.inv.addItem(WET_BUD_ITEM, pl.giveAmountMax);
-      addHeatFor(c, HEAT.weedHarvest, { x: pl.x, y: pl.y, z: pl.z }); // Phase 3 Heat
+      addHeatFor(c, HEAT.weedHarvest, { x: pl.x, y: pl.y, z: pl.z }, 'drugs'); // Phase 3 Heat; HEAT2: Aktivitätsart
       void removePlant(pl).catch((e) => log.error(`Weed-Pflanze ${pl.id} nicht aus der DB gelöscht`, e));
       notify(p, 'green', 'Pflanze', 'Du hast die Pflanze geerntet!');
     }

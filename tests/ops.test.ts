@@ -304,7 +304,7 @@ describe('OPS 2 – Tagesbericht Wirtschaft', () => {
     const sections = ER.reportSections(r);
     expect(sections[0]!.lines[0]).toBe('Gesamt 1.750.000 $ · +100.000 $ (+6,1 %) zum 12.12.2026');
     expect(sections[4]!.lines[0]).toContain('[auffällig]');
-    expect(ER.reportEmbeds(r)).toHaveLength(6);
+    expect(ER.reportEmbeds(r)).toHaveLength(8); // OPS2 14.12.2026: + Dupe-Frühwarnung, Datenkonsistenz
     expect(ER.packEmbeds(ER.reportEmbeds(r))).toHaveLength(1); // kleiner Bericht: eine Nachricht
   });
 

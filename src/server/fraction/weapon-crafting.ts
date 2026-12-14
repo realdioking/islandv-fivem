@@ -318,7 +318,7 @@ export async function startOrder(p: IvPlayer, c: Character, recipe: GunRecipe, k
   } catch (e) {
     log.error(`Herstellungs-Log ${recipe.gunname} für Charakter ${c.characterId} nicht geschrieben`, e);
   }
-  addHeatFor(c, kind === 'gun' ? HEAT.weaponOrder : HEAT.ammoOrder, p.position); // Phase 3 Heat
+  addHeatFor(c, kind === 'gun' ? HEAT.weaponOrder : HEAT.ammoOrder, p.position, 'weapons'); // Phase 3 Heat; HEAT2: Aktivitätsart
   close(p);
   notify(p, 'green', 'Waffenherstellung', kind === 'gun' ? 'Du hast die Waffenherstellung gestartet!' : 'Du hast die Muntionsherstellung gestartet!');
   return true;

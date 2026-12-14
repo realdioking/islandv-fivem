@@ -24,6 +24,7 @@ import { inviteCapError } from '../fraction/member-cap';
 import { actorOf, fractionCodename, releaseServiceIdentity, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
 import { canManageUnitMembers, setUnitMembership } from '../fraction/special-unit';
 import { denyManage, notMember } from './staff';
+import { clearanceView, isArmyPatrolResponder, setManualClearance, type PatrolClearanceView } from '../fraction/army-patrol';
 
 /**
  * PLY-11 Laptop – LSPD/SAPD (RemoteEvent/Laptop/Apps/LaptopLSPDEvent.cs).
@@ -111,6 +112,8 @@ export interface OverviewData {
   officers: MemberData[];
   leitstelle: string | null;
   defconLevel: number;
+  /** ARMYPAT 14.12.2026: Streifendienst-Freigabe der Army (Anzeige; Knopf für SAPD/FIB ab Rang 8) */
+  patrolClearance?: PatrolClearanceView;
 }
 /** serviceCallData */
 export interface ServiceCallData {
@@ -210,7 +213,8 @@ export function acceptLspdCall(p: IvPlayer, c: Character, requestId: number): bo
   call.acceptedByFirstName = executor;
   call.acceptedByLastName = '';
   for (const o of characters.values()) {
-    if (o.fractionId === LSPD || o.fractionId === FIB) notify(o.player, 'green', 'Notruf angenommen', `${executor} hat den dispatch von ${call.name} angenommen!`);
+    // ARMYPAT 14.12.2026: Army im Dienst mit Streifendienst-Freigabe erhält die PD-Meldungen der Leitstelle mit
+    if (o.fractionId === LSPD || o.fractionId === FIB || isArmyPatrolResponder(o)) notify(o.player, 'green', 'Notruf angenommen', `${executor} hat den dispatch von ${call.name} angenommen!`);
   }
   return true;
 }
@@ -227,7 +231,8 @@ export function closeLspdCall(p: IvPlayer, c: Character, requestId: number, plai
   const creator = call.name;
   serviceCalls('lspd').delete(requestId);
   for (const o of characters.values()) {
-    if (o.fractionId === LSPD || o.fractionId === FIB || o.specialduty) notify(o.player, 'green', 'Dispatch abgeschlossen', `${executor} hat den dispatch von ${creator} abgeschlossen.`);
+    // ARMYPAT 14.12.2026: Army im Dienst mit Streifendienst-Freigabe ebenfalls
+    if (o.fractionId === LSPD || o.fractionId === FIB || o.specialduty || isArmyPatrolResponder(o)) notify(o.player, 'green', 'Dispatch abgeschlossen', `${executor} hat den dispatch von ${creator} abgeschlossen.`);
   }
   return true;
 }
@@ -606,7 +611,7 @@ export function lspdOverview(c: Character): OverviewData {
       if (t.fractionId === LSPD && t.specialduty) specialduty++;
     }
   }
-  return { duty, specialduty, offduty, officers, leitstelle: leitstelleName(LSPD), defconLevel: world.defconLevel };
+  return { duty, specialduty, offduty, officers, leitstelle: leitstelleName(LSPD), defconLevel: world.defconLevel, patrolClearance: clearanceView(c) };
 }
 
 export const LSPD_CONFIG: StateFractionConfig = {
@@ -644,6 +649,18 @@ export function registerLaptopLspd(): void {
   const text = arg.optional(arg.str(1000), '');
 
   onClient('laptop_lspd_homeActive', [], withChar((p, c) => p.triggerEvent('laptop_lspd_setLSPDOverview', JSON.stringify(lspdOverview(c)))));
+  // ARMYPAT 14.12.2026: Streifendienst-Freigabe der Army erteilen (true) / entziehen (false) – Prüfung in army-patrol.ts
+  // (SAPD ab armyPatrol.manualMinRank, im Dienst, nicht suspendiert, DEFCON-Vorrang); danach Übersicht neu senden
+  onClient(
+    'laptop_lspd_patrolClearance',
+    [arg.bool()] as const,
+    withChar((p, c, on) => {
+      if (c.fractionId !== LSPD) return;
+      setManualClearance(c, on);
+      p.triggerEvent('laptop_lspd_setLSPDOverview', JSON.stringify(lspdOverview(c)));
+    }),
+    { cost: 5 }, // schreibt in die Datenbank und meldet an alle Army im Dienst – kein Dauerumschalten
+  );
   onClient('laptop_lspd_servicesActive', [], withChar(sendLspdServices));
 
   // Kennzeichen / Akte (zentral)

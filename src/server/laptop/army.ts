@@ -16,6 +16,8 @@ export const armyApp = createStateApp({
   hideSpecialduty: true,
   chief: 'sfchief',
   callKind: 'army',
+  /** ARMYPAT 14.12.2026: Streifendienst-Freigabe (Anzeige, PD-Notrufe bei Freigabe) – fraction/army-patrol.ts */
+  patrol: true,
   gtfText: {
     added: ' zu den Special Forces hinzugefügt!',
     removed: ' aus den Special Forces entfernt!',

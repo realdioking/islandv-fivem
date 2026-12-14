@@ -10,7 +10,8 @@ import { notify } from '../core/notify';
 import { isConnected, type IvPlayer } from '../core/player';
 import { evidenceOf, forgetAmmoEvidence, loadAmmoEvidence, transferAmmoEvidence } from './ammo-evidence';
 import { itemDef } from './catalog';
-import { BACKPACKS } from './character-inventory';
+import { BACKPACKS, type CharacterInventory } from './character-inventory';
+import { RESERVED_TEXT, reservationBlocks } from './reservations';
 import { ITEM_RADIO, itemLeftPocket, radioOffAfterMove, radioOffIfLast } from './item-effects';
 import { bagLeaveBlocked, Inv, inventorySlot, type MoveContext } from './slots';
 import { buildInventory, ITEM_AMMO_EVIDENCE } from './view';
@@ -65,6 +66,12 @@ export function moveItem(p: IvPlayer, c: Character, oldInv: number, newInv: numb
   if (itemId === ITEM_NOT_MOVABLE || amount <= 0) return false;
   if (itemId === ITEM_POLICE_ONLY && c.fractionId !== Fraction.FIB) return false;
   if (c.itemUse) return false;
+  // ECO2 14.12.2026: für einen laufenden Tausch reservierte Stück bleiben in der Tasche
+  if (oldInv === Inv.Pocket && reservationBlocks(c, itemId, amount)) {
+    notify(p, 'red', 'Inventar', RESERVED_TEXT);
+    void refreshInventory(p);
+    return false;
+  }
   const ctx: MoveContext = { p, c, oldInv, newInv, itemId, amount, typeId, weight: amount * (itemDef(itemId)?.weight ?? 0) };
   const target = inventorySlot(newInv);
   const source = inventorySlot(oldInv);
@@ -93,6 +100,21 @@ export function moveItem(p: IvPlayer, c: Character, oldInv: number, newInv: numb
   return result === 'ok';
 }
 
+/**
+ * ECO2 14.12.2026: Wohin ein empfangenes Item kommt – Regeln von inventory_giveItem, gemeinsam mit dem sicheren Tausch
+ * (economy/trade.ts, dort auf einer Kopie des Inventars durchgespielt). 'main' Tasche, 'backpack' Rucksack,
+ * 'otherBackpack' Empfänger hat schon einen anderen Rucksack, 'full' passt nicht.
+ */
+export function receivePlacement(inv: CharacterInventory, itemId: number, amount: number): 'main' | 'backpack' | 'otherBackpack' | 'full' {
+  const weight = (itemDef(itemId)?.weight ?? 0) * amount;
+  if (inv.canPossessItemInMain(itemId, amount) && inv.getInventoryWeight() + weight <= inv.getMaxInventoryWeight()) return 'main';
+  // Gesamtprüfung 13.12.2026: kein Rucksack in den Rucksack des Empfängers (wie slots.ts beim Verschieben) – sonst
+  // landete z. B. ein zweiter Rucksack (canPossessItemInMain false) im Rucksack-Inventar
+  if (!(itemId in BACKPACKS) && inv.hasBackpack() && inv.getBackpackWeight() + weight <= inv.getBackPackSize()) return 'backpack';
+  if (itemId in BACKPACKS && !inv.canPossessItemInMain(itemId, amount)) return 'otherBackpack';
+  return 'full';
+}
+
 /** inventory_giveItem: aus der eigenen Tasche an einen Spieler in der Nähe */
 export async function giveItem(p: IvPlayer, c: Character, itemId: number, amount: number, accID: number): Promise<void> {
   if (amount <= 0 || GetVehiclePedIsIn(p.ped, false) !== 0) return;
@@ -117,6 +139,10 @@ export async function giveItem(p: IvPlayer, c: Character, itemId: number, amount
   }
   const have = c.inv.getItemAmount(itemId);
   if (have <= 0 || have - amount < 0) return; // Bestand: nur wenn genug da ist (sonst still)
+  if (reservationBlocks(c, itemId, amount)) {
+    notify(p, 'red', 'Inventar', RESERVED_TEXT); // ECO2 14.12.2026: im Tausch reserviert
+    return;
+  }
   // 13.12.2026: dieselben Taschen-Sperren wie beim Ablegen/Verschieben (sonst Tasche mit Inhalt bzw. Übergewicht weitergeben)
   const blocked = bagLeaveBlocked(c, itemId, amount, 'weglegen');
   if (blocked) {
@@ -130,25 +156,18 @@ export async function giveItem(p: IvPlayer, c: Character, itemId: number, amount
     notify(p, 'green', 'Inventar', `Testserver: Du hast dir selbst ${amount}x ${name} übergeben (Bestand unverändert).`);
     return;
   }
-  const weight = (itemDef(itemId)?.weight ?? 0) * amount;
-  let accepted = false;
-  if (target.inv.canPossessItemInMain(itemId, amount) && target.inv.getInventoryWeight() + weight <= target.inv.getMaxInventoryWeight()) {
-    target.inv.items.add(itemId, amount);
-    accepted = true;
-  } else if (!(itemId in BACKPACKS) && target.inv.hasBackpack() && target.inv.getBackpackWeight() + weight <= target.inv.getBackPackSize()) {
-    // Gesamtprüfung 13.12.2026: kein Rucksack in den Rucksack des Empfängers (wie slots.ts beim Verschieben) – sonst
-    // landete z. B. ein zweiter Rucksack (canPossessItemInMain false) im Rucksack-Inventar
-    target.inv.backpackItems.add(itemId, amount);
-    accepted = true;
-  }
-  if (!accepted && itemId in BACKPACKS && !target.inv.canPossessItemInMain(itemId, amount)) {
+  // ECO2 14.12.2026: Regeln in receivePlacement (gemeinsam mit dem Tausch), Verhalten unverändert
+  const placement = receivePlacement(target.inv, itemId, amount);
+  if (placement === 'otherBackpack') {
     notify(p, 'red', 'Inventar', 'Die Person hat bereits einen anderen Rucksack!');
     return;
   }
-  if (!accepted) {
+  if (placement === 'full') {
     notify(p, 'red', 'Inventar', 'Die Person kann nicht so viel tragen!');
     return;
   }
+  if (placement === 'main') target.inv.items.add(itemId, amount);
+  else target.inv.backpackItems.add(itemId, amount);
   // Audit 12.12.2026: erst abziehen, dann warten – sonst konnte ein zweites Geben während des awaits die Patronen verdoppeln
   c.inv.takeItem(itemId, amount);
   if (itemId === ITEM_AMMO_EVIDENCE) await transferAmmoEvidence(c.characterId, target.characterId, amount);
@@ -166,6 +185,11 @@ export async function giveItem(p: IvPlayer, c: Character, itemId: number, amount
 /** inventory_dropItems: invID 0 Tasche, 1 Rucksack, 2 Kofferraum, 3 Fraktionslager (über slots.ts) */
 export function dropItem(p: IvPlayer, c: Character, itemId: number, amount: number, invID: number, typeId: number): void {
   if (amount <= 0 || c.cuffed || c.policeCuffed) return;
+  if (invID === Inv.Pocket && reservationBlocks(c, itemId, amount)) {
+    notify(p, 'red', 'Inventar', RESERVED_TEXT); // ECO2 14.12.2026: im Tausch reserviert
+    void refreshInventory(p, true, -1, false);
+    return;
+  }
   const slot = inventorySlot(invID);
   if (slot?.drop?.(p, c, itemId, amount, typeId)) pickupAnimation(c);
   void refreshInventory(p, true, -1, false);

@@ -10,6 +10,7 @@ import { defineSetting } from '../core/server-settings';
 import { after, every } from '../core/timers';
 import { MINUTES_MS, quickTest, scaledSetting, SECONDS_MS, tune, tunedSetting } from '../core/tuning';
 import { onlineOnDuty } from '../fraction/core';
+import { addHeatFor, HEAT, heatPer } from '../fraction/heat';
 import { allHouses, enterHouse, hasHouseKey, HOUSE_BUCKET_BASE, houseById, interiorById, isOwner, isRenter, setHouseBurglaryHooks, type House } from '../housing/houses';
 import { itemDef } from '../inventory/catalog';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
@@ -21,10 +22,11 @@ import { payDirtyExact } from '../economy/laundering';
 import { remainingText } from '../economy/shoprob';
 import { ITEM_LOCKPICK, nearestVehicle } from '../vehicles/theft';
 import { lockpickHasDoorOrCuffTarget } from '../world/doors';
-import { registerFence } from './fence';
+import { fencePrice, registerFence } from './fence';
 import { ITEM_LUXURY_WATCH, ITEM_NECKLACE, ITEM_RING, ITEM_WATCH } from './valuables';
 import { Fraction, isBadFraction } from '../../shared/fractions';
 import { roundMoney } from '../../shared/math';
+import { alertState } from '../fraction/state-alerts'; // ARMYPAT 14.12.2026
 
 /**
  * CRIME1 Hauseinbruch (Betreiberwunsch 13.12.2026, „kein Hardcore“, docs/specs/CRIME1-auftraege-einbruch.md).
@@ -274,11 +276,7 @@ function scheduleAlarm(h: House, now = Date.now()): void {
   alarmedUntil.set(h.id, now + ALARM_DEDUP_MS);
   after(alarmDelayMs(), () => {
     addLspdCall('Stiller Alarm', `Einbruch in Haus Nr. ${h.id}`, '', { x: h.x, y: h.y, z: h.z });
-    for (const o of characters.values()) {
-      if (!o.loaded || !isPoliceOnDuty(o)) continue;
-      notify(o.player, 'yellow', 'Leitstelle', `Stiller Alarm: Einbruch in Haus Nr. ${h.id}!`, 12);
-      o.player.triggerEvent('sound_play', 'notification', 30, false);
-    }
+    alertState('pd', { header: 'Leitstelle', text: `Stiller Alarm: Einbruch in Haus Nr. ${h.id}!`, seconds: 12, sound: true }); // ARMYPAT: PD-Aufgabe
     log.info(`Stiller Alarm Haus ${h.id}`);
   });
 }
@@ -376,6 +374,8 @@ export function startBurglary(p: IvPlayer, c: Character, h: House, random: () =>
       }
       // CRIMEX 13.12.2026: Erfolg „Einbruch“ – genau einmal je erfolgreich aufgebrochenem und betretenem Haus
       trackAchievement(c, 'burglaries');
+      // HEAT2 (14.12.2026): Spur beim erfolgreichen Aufbrechen (Ort = Haustür), zusätzlich zum stillen Alarm
+      addHeatFor(c, HEAT.burglaryBreakIn, { x: h.x, y: h.y, z: h.z }, 'burglary');
       notify(
         p,
         'green',
@@ -456,6 +456,9 @@ export function searchSpot(p: IvPlayer, c: Character, random: () => number = Mat
         s.loot.push('nichts');
         notify(p, 'yellow', HEADER, 'Nichts Brauchbares gefunden.');
       }
+      // HEAT2 (14.12.2026): Heat je Beutewert (Bargeld/Schwarzgeld + Hehlerwert der Items; Rohstoffe 0), Ort = Haustür
+      const lootValue = r.kind === 'item' ? fencePrice(r.itemId) * r.amount : cash.dirty + cash.cash; // Item-Zweig kommt nur bei Erfolg hierher
+      if (h && lootValue > 0) addHeatFor(c, heatPer(lootValue, 1000, HEAT.burglaryLootPer1000), { x: h.x, y: h.y, z: h.z }, 'burglary');
       s.spots.push(here);
       s.searchesLeft -= 1;
       logLoot(s);

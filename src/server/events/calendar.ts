@@ -511,6 +511,34 @@ function refreshRunning(entryId: number): void {
   }
 }
 
+/**
+ * GOALS 14.12.2026 (docs/specs/GOALS-tages-wochenziele.md): Systemtermin mit Effekt anlegen – für das erreichte
+ * Gemeinschaftsziel (events/community-goal.ts). Kein Rechte-/Eingabe-Pfad aus dem Client: Aufrufer ist nur Servercode
+ * mit festen Werten. Zweistufig, damit der Aufrufer das INSERT in SEINE Transaktion legen kann (Ziel „erreicht“ und
+ * Termin entstehen zusammen oder gar nicht): createSystemCalendarEntry schreibt nur, activateSystemCalendarEntry
+ * übernimmt den Termin nach dem Commit in den Speicher (der nächste Takt kündigt an und setzt den Effekt; nach einem
+ * Neustart lädt loadCalendar ihn wie jeden Termin). Faktoren werden wie bei Team-Terminen im Takt auf die
+ * Höchstwerte (/settings) begrenzt. created_by = 0 kennzeichnet Systemtermine.
+ */
+export async function createSystemCalendarEntry(
+  input: { title: string; description: string; startsAt: Date; endsAt: Date; effect: 'double_payday' | 'job_bonus' | 'none'; factor: number | null },
+  q: Queryable = db(),
+): Promise<CalendarEntry> {
+  const title = input.title.slice(0, CALENDAR_LIMITS.titleMax);
+  const description = input.description.slice(0, CALENDAR_LIMITS.descriptionMax);
+  const factor = input.effect === 'none' ? null : input.factor;
+  const res = await q.execute(
+    'INSERT INTO `calendar_entries` (`title`, `description`, `category`, `starts_at`, `ends_at`, `recurrence`, `repeat_until`, `location`, `pos_x`, `pos_y`, `pos_z`, `effect`, `effect_factor`, `effect_mode`, `created_by`) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL, NULL, ?, ?, NULL, 0)',
+    [title, description, 'event', toDbDateTime(input.startsAt), toDbDateTime(input.endsAt), 'once', '', input.effect, factor],
+  );
+  return { id: res.insertId, title, description, category: 'event', startsAt: input.startsAt, endsAt: input.endsAt, recurrence: 'once', repeatUntil: null, location: '', pos: null, effect: input.effect, factor, mode: null };
+}
+/** Nach dem Commit: Systemtermin in den Speicher übernehmen und sofort bewerten (Ankündigung, Effekt) */
+export function activateSystemCalendarEntry(entry: CalendarEntry): void {
+  entries.set(entry.id, entry);
+  calendarTick();
+}
+
 /** Termin löschen (Soft Delete: deleted_at/deleted_by). Läuft er gerade, enden Blip und Effekte sofort. */
 export async function deleteEntry(p: IvPlayer, c: Character, id: number, q: Queryable = db()): Promise<Result> {
   if (!can(p, R.calendar)) return { error: 'Dazu fehlt dir das Recht.' };

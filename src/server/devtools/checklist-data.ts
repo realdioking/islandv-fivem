@@ -2770,6 +2770,81 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "31. Welle 4 (14.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "jzsaaw",
+       "text": "Start: V085–V093 ohne Fehler; Startprotokoll „bekommen neu: Rang …“ (V085) prüfen; F8/Serverkonsole ohne Lua-Fehler von pma-voice",
+       "done": false
+      },
+      {
+       "id": "qcsmg2",
+       "text": "Voice: alle Reichweiten, Funk-PTT, Dauerfunk, Telefon, Gruppenanruf, Lautsprecher wie vorher; `restart pma-voice` während Funk/Telefonat → nach ~1 s wieder da",
+       "done": false
+      },
+      {
+       "id": "e6fckb",
+       "text": "/rechte: Mindestrang je Recht wirkt sofort für alle höheren Ränge; „Niemand“; Zurücksetzen je Recht/Kategorie",
+       "done": false
+      },
+      {
+       "id": "7mfog5",
+       "text": "/vmute <ID> 2 Test: Ziel stumm (Nähe/Funk/Telefon), HUD mit Restzeit in beiden Designs, F1 hebt nicht auf, Relog/Charakterwechsel bleibt, nach 2 min frei; gleich-/höherrangiges Ziel abgelehnt",
+       "done": false
+      },
+      {
+       "id": "u9e3dj",
+       "text": "Symbole (Inventar, Shop, Kleidungsladen, Laptop, Handy, XMenu, Boombox) scharf, keine fehlenden Bilder",
+       "done": false
+      },
+      {
+       "id": "17uum2n",
+       "text": "/defcon 2 → Army „Streifendienst freigegeben“, Army-App zeigt Quelle; /defcon 4 → entzogen; SAPD R8 im Laptop erteilen bei DEFCON 4; Handy-Notruf ans PD erreicht Army mit Freigabe",
+       "done": false
+      },
+      {
+       "id": "1q9be4h",
+       "text": "Mit 1 FIB im Dienst Dealer-Tipp auslösen → SAPD/Army bekommen ihn; mit 2 FIB nur FIB",
+       "done": false
+      },
+      {
+       "id": "vq4n3z",
+       "text": "Heat: Einbruch +12, Ladenraub +20, Schmuggel +30, 10.000 $ Wäsche +8, Wilderei +2; Hehler 20.000 $ → Tipp „Hehlerei“; F10-Zugriff ab Rang 5 schließt den Hehler",
+       "done": false
+      },
+      {
+       "id": "1truuvk",
+       "text": "Profil-App „Ziele“: Ziele, Fortschritt, Tauschen; Gemeinschaftsziel per /gemeinschaftsziel setzen → Doppel-Payday startet einmal",
+       "done": false
+      },
+      {
+       "id": "1lh66nn",
+       "text": "Kontoauszug im Handy und am ATM; Firma mit Kasse/Fahrzeug schließen → Geld und Fahrzeug beim Inhaber",
+       "done": false
+      },
+      {
+       "id": "1ex8u0r",
+       "text": "Tausch: Bereit/Bestätigen, Änderung setzt zurück, Item während Tausch gesperrt; Abbruch bei > 5 m/Tod/Disconnect; X-Menü (12 Segmente) Beschriftungen",
+       "done": false
+      },
+      {
+       "id": "xlh2o2",
+       "text": "/umkleide im eigenen Haus; Besichtigung freies Haus (Countdown, Kaufen, Rückkehr); Busrunde zählt Berufserfahrung",
+       "done": false
+      },
+      {
+       "id": "14jtou3",
+       "text": "/wartung an 1 30 Test → Nicht-Team abgewiesen, Team kommt rein; /konsistenz neu; Support-Laptop „Itemfluss“",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

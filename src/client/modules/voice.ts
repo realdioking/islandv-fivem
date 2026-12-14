@@ -8,7 +8,9 @@ import { configureVoiceFx, initVoiceFx } from './voice-fx';
 /**
  * PLY-09 Client: Sprachchat über FiveM-Mumble (Ersatz für module/teamspeak/index.js und YaCA).
  *
- * VOICE 14.12.2026 (ADR-005 umgesetzt): Der Unterbau ist pma-voice (resources/[islandv]/pma-voice, unverändert).
+ * VOICE 14.12.2026 (ADR-005 umgesetzt): Der Unterbau ist pma-voice (resources/[islandv]/pma-voice; seit VOICESEC
+ * 14.12.2026 mit IslandV-Patches, siehe ISLANDV-PATCHES.md: Stimme nur an Spieler-Ziele, nicht mehr in Mumble-Kanäle –
+ * kein Mithören per MumbleAddVoiceChannelListen).
  * pma steuert Mumble (Sprachziele, Nähe, Funk-/Telefon-Lautstärke, Submix); dieser Client sagt pma nur noch, was gilt:
  * - Nähe: Reichweite nach eigenem voiceRange (Flüstern 3, Normal 9, Schreien 27, Megafon 63 m; Bestand 2/8/22/40) über
  *   den pma-Export overrideProximityRange (pma-eigene Stufen/F11 aus). Der Server bestimmt voiceRange (Megafon-Recht).
@@ -36,8 +38,10 @@ export const RANGE_LEVEL: Record<string, number> = { Flüstern: 1, Normal: 2, Sc
  * „voice_useSendingRangeOnly true“). pma-voice setzt die Hördistanz nicht – sie bleibt hier.
  */
 export const OUTPUT_DISTANCE = Math.max(...Object.values(RANGE));
-/** pma-voice nutzt Sprachziel 1 (shared.lua voiceTarget) – dieselbe Nummer für Dauerfunk/Lautsprecher */
-const TARGET = 1;
+/*
+ * VOICESEC 14.12.2026: Sprachziele setzt nur noch pma (gepatcht, Spieler-Ziele statt Kanalziele); Dauerfunk-/
+ * Lautsprecher-Ziele gehen über den Export setExtraVoiceTargets – vorher hier direkt auf Sprachziel 1.
+ */
 const PMA = 'pma-voice';
 /** Takt für Abgleich (Reichweite, Lautsprecher-Umkreis, Dauerfunk) – keine Frame-Ticks */
 export const VOICE_SYNC_MS = 1000;
@@ -190,9 +194,9 @@ function updateRadio(): void {
   const want = radioIntent(LocalPlayer.state as unknown as Record<string, unknown>);
   if (want.ptt !== pttOn) {
     pttOn = want.ptt;
+    // VOICESEC 14.12.2026: -radiotalk leert im gepatchten pma nicht mehr alle Spieler-Ziele (Neuaufbau inkl. der
+    // IslandV-Zusätze) – das frühere Nachtragen von Dauerfunk/Lautsprecher 50 ms danach entfällt
     ExecuteCommand(pttOn ? '+radiotalk' : '-radiotalk');
-    // -radiotalk leert in pma alle Spieler-Sprachziele → Dauerfunk/Lautsprecher danach wieder eintragen
-    if (!pttOn) setTimeout(() => applyExtras(true), 50);
   }
   const now = GetGameTimer();
   const resend = stayResend;
@@ -209,6 +213,8 @@ function updateRadio(): void {
 /* ---------- Dauerfunk- und Lautsprecher-Sprachziele (zusätzlich zu pma) ---------- */
 
 let extraTargets = new Set<number>();
+/** VOICESEC 14.12.2026: false = letzte Übergabe an pma fehlgeschlagen (pma nicht bereit) → beim nächsten Takt erneut */
+let extrasSent = false;
 const overridden = new Map<number, number>();
 
 /** Partner von Lautsprechern in meiner Nähe (1:1 speakerPartner, Gruppe speakerGroup) */
@@ -231,31 +237,36 @@ function nearbySpeakerVoices(myId: number): Set<number> {
 }
 
 /**
- * Zusätzliche Sprachziele und Lautstärken, die pma nicht kennt:
- * - Dauerfunk: alle Kanalmitglieder (pma nimmt sie nur während +radiotalk dazu),
- * - Lautsprecher: Umstehende beim Partner (voll) und Partner eines nahen Lautsprechers (leiser).
- * Ohne Entfernen wird nur ergänzt; fällt jemand weg, werden die Spieler-Ziele neu aufgebaut (inkl. der Funkmitglieder,
- * solange pma-PTT läuft). Telefonpartner führt pma als Kanalziel (alle 200 ms) – davon unberührt.
+ * VOICESEC 14.12.2026: zusätzliche Spieler-Ziele, die pma nicht kennt – Dauerfunk: alle vom Server gemeldeten
+ * Kanalmitglieder (pma nimmt sie nur während +radiotalk dazu); Lautsprecher: Umstehende beim Partner
+ * (voice_speakerListeners) und Partner eines nahen Lautsprechers. Nie man selbst.
+ */
+export function extraVoiceTargets(myId: number, stay: boolean, members: readonly number[], listeners: readonly number[], voices: Iterable<number>): Set<number> {
+  const targets = new Set<number>();
+  if (stay) for (const id of members) targets.add(id);
+  for (const id of listeners) targets.add(id);
+  for (const id of voices) targets.add(id);
+  targets.delete(myId);
+  return targets;
+}
+
+const sameSet = (a: ReadonlySet<number>, b: ReadonlySet<number>): boolean => a.size === b.size && [...a].every((id) => b.has(id));
+
+/**
+ * Zusätzliche Sprachziele und Lautstärken, die pma nicht kennt (Dauerfunk, Lautsprecher).
+ * VOICESEC 14.12.2026: Die Ziele gehen über den pma-Export setExtraVoiceTargets (IslandV-Patch, nur bei Änderung).
+ * pma bildet daraus zusammen mit Nähe, Telefon und Funk-PTT das vollständige Spieler-Ziel – ohne Mumble-Kanalziele,
+ * damit nichts per MumbleAddVoiceChannelListen mithörbar ist. Vorher setzte dieser Client die Spieler-Ziele selbst und
+ * musste sie nach jedem Leeren durch pma (-radiotalk, Gesprächsende) neu eintragen.
  */
 function applyExtras(force = false): void {
   const myId = GetPlayerServerId(PlayerId());
-  const targets = new Set<number>();
-  if (stayOn) for (const id of radio.members) targets.add(id);
-  for (const id of speakerListeners) targets.add(id);
   const voices = nearbySpeakerVoices(myId);
-  for (const id of voices) targets.add(id);
-  targets.delete(myId);
-
-  const removed = [...extraTargets].some((id) => !targets.has(id));
-  if (force || removed) {
-    MumbleClearVoiceTargetPlayers(TARGET);
-    const all = new Set(targets);
-    if (pttOn) for (const id of radio.members) if (id !== myId) all.add(id);
-    for (const id of all) MumbleAddVoiceTargetPlayerByServerId(TARGET, id);
-  } else {
-    for (const id of targets) if (!extraTargets.has(id)) MumbleAddVoiceTargetPlayerByServerId(TARGET, id);
+  const targets = extraVoiceTargets(myId, stayOn, radio.members, speakerListeners, voices);
+  if (force || !extrasSent || !sameSet(targets, extraTargets)) {
+    extrasSent = pmaCall('setExtraVoiceTargets', [...targets]);
+    extraTargets = targets;
   }
-  extraTargets = targets;
 
   // Lautstärken nur für Stimmen, die pma nicht selbst führt (Funk-Sendende, Telefon-/Gruppenpartner)
   const pmaManaged = new Set<number>([...radio.talking, ...groupPartners]);
@@ -406,8 +417,8 @@ export function initVoice(): void {
     stayResend = true;
     setTimeout(updateRadio, 0);
   });
-  // pma leert nach einem verlassenen Gespräch alle Spieler-Sprachziele – danach unsere wieder eintragen
-  onEvent('pma-voice:removePlayerFromCall', () => setTimeout(() => applyExtras(true), 100));
+  // VOICESEC 14.12.2026: Das Nachtragen nach pma-voice:removePlayerFromCall entfällt – der gepatchte pma baut das
+  // Spieler-Ziel inkl. setExtraVoiceTargets selbst neu auf. Nach einem pma-Neustart übergibt configurePma erneut.
   on('onClientResourceStart', (res: string) => {
     if (res === PMA) setTimeout(configurePma, 2000);
   });

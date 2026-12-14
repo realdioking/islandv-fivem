@@ -70,7 +70,7 @@ async function updateMember(businessId: number, characterId: number, m: Business
 /** BusinessHandler.removeMember + characters zurücksetzen */
 export async function removeMember(businessId: number, characterId: number): Promise<void> {
   await db().execute('DELETE FROM `business_member` WHERE `businessID` = ? AND `memberCharacterID` = ?', [businessId, characterId]);
-  await db().execute('UPDATE `characters` SET `inBusiness` = 0, `businessID` = 0 WHERE `id` = ?', [characterId]);
+  await db().execute('UPDATE `characters` SET `inBusiness` = 0, `businessID` = NULL WHERE `id` = ?', [characterId]);
   changed(businessId, characterId, null);
 }
 

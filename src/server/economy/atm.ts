@@ -140,8 +140,8 @@ export function transfer(c: Character, bankId: string, value: number): void {
   p.triggerEvent('chat_enable');
 }
 
-/** Eingaben nur am Automaten (Bestand prüfte die Position nicht – SEC-38) */
-function atAtm(p: IvPlayer): Character | undefined {
+/** Eingaben nur am Automaten (Bestand prüfte die Position nicht – SEC-38); ECO2 14.12.2026: exportiert für den Kontoauszug */
+export function atAtm(p: IvPlayer): Character | undefined {
   if (pingTooHigh(p, MAX_PING)) return undefined;
   const c = characterOf(p);
   if (!c || c.dead || c.cuffed || c.policeCuffed) return undefined;

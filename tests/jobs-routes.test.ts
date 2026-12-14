@@ -390,3 +390,151 @@ describe('Prüfung 12.12.2026: Teleport-Schutz und Anhänger', () => {
     expect(SV.specialVehicleOf(trailer)).toBeUndefined();
   });
 });
+
+/* ---------- HOME2 14.12.2026: Berufserfahrung der Routenjobs (economy/route-experience.ts) ---------- */
+describe('HOME2 – Berufserfahrung Routenjobs', () => {
+  let X: typeof import('../src/server/economy/route-experience');
+  beforeAll(async () => {
+    X = await import('../src/server/economy/route-experience');
+  });
+  beforeEach(() => X.resetRouteExperience());
+
+  /** Einen Abschnitt ehrlich fahren und abschließen (Mindestzeit, Ort, Fahrzeug) */
+  const drive = (from: { x: number; y: number; z: number }, stop: { x: number; y: number; z: number }, workTime: number, opts: { truck?: number; trailer?: number; speed?: number } = {}) => {
+    vi.advanceTimersByTime(R.minLegMs(from, stop, opts.speed) + 1000);
+    at(1, stop);
+    if (opts.trailer !== undefined) putVeh(opts.trailer, stop);
+    J.checkPoint(a.player, a);
+    finishWork(workTime);
+  };
+  const busLoop = () => {
+    let from: { x: number; y: number; z: number } = R.routeStateOf(a.accountId)!.from;
+    for (let i = 0; i < D.BUS_LINE.length; i++) {
+      const stop = D.BUS_LINE[R.routeStateOf(a.accountId)!.lineIndex]!;
+      drive(from, stop, D.BUS.workTime);
+      from = stop;
+    }
+  };
+  const startBus = () => {
+    a.jobId = D.BUS_JOB;
+    at(1, D.BUS.depot);
+    J.startJob(a.player, a);
+    inVeh.set(1, JC.jobVehicleOf(a.accountId)!);
+  };
+
+  it('Stufen aus Touren mit Standardgrenzen 10/30/75/150 und Bonus 0/2/4/6/8 %; Einstellungen wirken sofort', async () => {
+    expect([0, 9, 10, 29, 30, 75, 149, 150, 5000].map(X.expLevel)).toEqual([1, 1, 2, 2, 3, 4, 4, 5, 5]);
+    expect([1, 2, 3, 4, 5].map(X.expBonus)).toEqual([0, 0.02, 0.04, 0.06, 0.08]);
+    await SS.setSetting(fakeDb, 'jobs.route.expLevel2Tours', 5, 1);
+    await SS.setSetting(fakeDb, 'jobs.route.expLevel3Tours', 3, 1); // kleiner als Stufe 2 → wie Stufe 2
+    expect(X.expThresholds().slice(0, 3)).toEqual([0, 5, 5]);
+    expect(X.expLevel(5)).toBe(3);
+    await SS.setSetting(fakeDb, 'jobs.route.expLevel2BonusPercent', 10, 1);
+    expect(X.expBonus(2)).toBe(0.1);
+  });
+
+  it('Bus: eine komplette Linienrunde zählt genau eine Tour, einzelne Haltestellen nicht', () => {
+    startBus();
+    const half = Math.floor(D.BUS_LINE.length / 2);
+    let from: { x: number; y: number; z: number } = D.BUS.depot;
+    for (let i = 0; i < half; i++) {
+      drive(from, D.BUS_LINE[i]!, D.BUS.workTime);
+      from = D.BUS_LINE[i]!;
+    }
+    expect(X.toursOf(a, D.BUS_JOB)).toBe(0);
+    for (let i = half; i < D.BUS_LINE.length; i++) {
+      drive(from, D.BUS_LINE[i]!, D.BUS.workTime);
+      from = D.BUS_LINE[i]!;
+    }
+    expect(X.toursOf(a, D.BUS_JOB)).toBe(1);
+    expect(notes(1)).toContain('Linienrunde abgeschlossen (1 / 10 bis Stufe 2).');
+    // Lohn unverändert auf Stufe 1 (kein Bonus)
+    expect(a.workedMoney).toBe(48 * D.BUS_LINE.length);
+  });
+
+  it('Stufenaufstieg: Meldung, Lohnbonus auf den nächsten Lohn, Erfahrung je Job getrennt', () => {
+    X.setRouteExperience(a.characterId, D.BUS_JOB, 9);
+    startBus();
+    busLoop();
+    expect(X.toursOf(a, D.BUS_JOB)).toBe(10);
+    expect(X.expLevelOf(a, D.BUS_JOB)).toBe(2);
+    expect(notes(1)).toContain('Busfahrer: Stufe 2 erreicht! Ab jetzt +2 % Lohn.');
+    expect(X.expLevelOf(a, D.TRUCKER_JOB)).toBe(1);
+    const before = a.workedMoney;
+    const stop = D.BUS_LINE[0]!;
+    drive(D.BUS_LINE.at(-1)!, stop, D.BUS.workTime);
+    expect(a.workedMoney - before).toBe(49); // 48 $ × 1,02 = 48,96 → kaufmännisch gerundet (roundMoney, ADR-023)
+    expect(notes(1).some((t) => t.includes('inkl. +2 % Berufserfahrung'))).toBe(true);
+  });
+
+  it('Lieferfahrer: Tour zählt erst bei Rückkehr zum Depot', () => {
+    a.jobId = D.DELIVERY_JOB;
+    at(1, D.DELIVERY.depot);
+    J.startJob(a.player, a, seq(0.1, 0.5, 0.9, 0.3, 0.7));
+    const van = JC.jobVehicleOf(a.accountId)!;
+    const st = R.routeStateOf(a.accountId)!;
+    let from: { x: number; y: number; z: number } = D.DELIVERY_DEPOT_DROP;
+    for (const stop of [...st.tour]) {
+      putVeh(van, { ...stop, x: stop.x + 10 });
+      drive(from, stop, D.DELIVERY.workTime);
+      from = stop;
+    }
+    expect(X.toursOf(a, D.DELIVERY_JOB)).toBe(0);
+    inVeh.set(1, van);
+    drive(from, D.DELIVERY_DEPOT_DROP, D.DELIVERY.workTime);
+    expect(X.toursOf(a, D.DELIVERY_JOB)).toBe(1);
+  });
+
+  it('Missbrauch: Rundfahrt mit unplausiblem Sprung zählt nicht, die nächste ehrliche Rundfahrt schon', () => {
+    a.jobId = D.TRUCKER_JOB;
+    at(1, D.TRUCKER.depot);
+    J.startJob(a.player, a, () => 0);
+    const truck = JC.jobVehicleOf(a.accountId)!;
+    const trailer = JC.jobTrailerOf(a.accountId)!;
+    const target = D.TRUCKER_TARGETS[0]!;
+    const speed = R.maxSpeedKmhFor(D.TRUCKER_JOB);
+    inVeh.set(1, truck);
+    // Hinfahrt per Sprung (ungültig), Rückfahrt ohne Abtastung (gültig) → Rundfahrt zählt trotzdem nicht
+    vi.advanceTimersByTime(R.SAMPLE_MS);
+    putVeh(truck, target);
+    putVeh(trailer, target);
+    R.sampleRouteVehicles();
+    drive(D.TRUCKER_DEPOT_DROP, target, D.TRUCKER.workTime, { trailer, speed });
+    drive(target, D.TRUCKER_DEPOT_DROP, D.TRUCKER.workTime, { trailer, speed });
+    expect(R.routeStateOf(a.accountId)!.leg).toBe('target');
+    expect(X.toursOf(a, D.TRUCKER_JOB)).toBe(0);
+    // nächste Rundfahrt ehrlich (Ziel wählt der Server neu)
+    const next = R.routeStateOf(a.accountId)!.point;
+    drive(D.TRUCKER_DEPOT_DROP, next, D.TRUCKER.workTime, { trailer, speed });
+    expect(X.toursOf(a, D.TRUCKER_JOB)).toBe(0); // erst Hinweg
+    drive(next, D.TRUCKER_DEPOT_DROP, D.TRUCKER.workTime, { trailer, speed });
+    expect(X.toursOf(a, D.TRUCKER_JOB)).toBe(1);
+  });
+
+  it('Zu früh gemeldeter Stopp und Job-Abbruch zählen nicht', () => {
+    startBus();
+    at(1, D.BUS_LINE[0]!);
+    J.checkPoint(a.player, a); // Mindestzeit nicht erreicht
+    finishWork(D.BUS.workTime);
+    expect(R.routeStateOf(a.accountId)!.lineIndex).toBe(0);
+    J.stopJob(a.player, a);
+    expect(X.toursOf(a, D.BUS_JOB)).toBe(0);
+  });
+
+  it('Job-Menü am Depot zeigt Stufe, Fortschritt und Bonus', () => {
+    X.setRouteExperience(a.characterId, D.TRUCKER_JOB, 31);
+    a.jobId = D.TRUCKER_JOB;
+    at(1, D.TRUCKER.depot);
+    expect(R.pressERouteJob(a.player, a)).toBe(true);
+    const ev = to(1, 'window_show').at(-1)!;
+    expect(ev.args[0]).toBe('NativeUI');
+    const menu = JSON.parse(String(ev.args[1])) as { options: { id: number; title: string; description: string; function: string }[] };
+    expect(menu.options.map((o) => o.id)).toEqual([0, 1, 2, 3]);
+    expect(menu.options[3]).toEqual({
+      id: 3,
+      title: 'Berufserfahrung: Stufe 3/5',
+      description: '31 / 75 Touren bis Stufe 4 · Lohnbonus +4 % · gezählt wird jede vollständige Rundfahrt',
+      function: 'nativeUI_close',
+    });
+  });
+});

@@ -264,6 +264,9 @@ export function initPhone(): void {
   // Erfolge im Profil (13.12.2026, server character/achievements.ts)
   forward('achievements_request');
   toComponent('smartphone_setAchievements', 'profil', 'setAchievements', true);
+  // GOALS 14.12.2026: Tages-/Wochenziele und Gemeinschaftsziel im Profil (server character/goals.ts, events/community-goal.ts)
+  forward('goals_request', 'goals_reroll');
+  toComponent('smartphone_setGoals', 'profil', 'setGoals', true);
 
   // Navigation
   forward('smartphone_requestNavigation', 'smartphone_requestVehicleNavigation');

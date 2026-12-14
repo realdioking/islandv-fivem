@@ -33,6 +33,10 @@ const fakeDb: Queryable & { transaction: <T>(fn: (tx: Queryable) => Promise<T>) 
       const b = biz.get(Number(p[0]));
       return b ? [{ id: p[0], name: b.name, money: b.money, ownHouse: 0 } as unknown as T] : [];
     }
+    if (sql.startsWith('SELECT `name`, `money` FROM `business`')) { // ECO2 14.12.2026: Dialog beim Schließen
+      const b = biz.get(Number(p[0]));
+      return b ? [{ name: b.name, money: b.money } as unknown as T] : [];
+    }
     if (sql.startsWith('SELECT `money` FROM `business`')) return [{ money: biz.get(Number(p[0]))?.money ?? 0 } as unknown as T];
     if (sql.includes('FROM `business_member` WHERE `businessID` = ? AND `memberCharacterID`')) {
       const m = mem.get(`${p[0]}:${p[1]}`);
@@ -304,9 +308,15 @@ describe('Schließen / Verlassen', () => {
     await B.exitBusiness(a.player, a, 1);
     expect(a.businessId).toBe(id);
     at(1, B.TOWN_HALL);
+    biz.get(id)!.money = 500; // ECO2 14.12.2026: Kasse geht beim Schließen aufs Bankkonto des Inhabers
+    a.moneyBank = 1000;
     await B.pressETownHall(a.player, a);
+    expect(JSON.parse(String(to(1, 'hud_show').at(-1)!.args[1])).text).toContain('Kassenstand 500 $');
     await fire('yesNo_deleteBusiness', 1, id, 1);
     expect(biz.has(id)).toBe(false);
+    expect(a.moneyBank).toBe(1500);
+    expect(executed.some((e) => e.sql.startsWith('UPDATE `character_vehicles` SET `ownerCharacterID` = ?') && e.params[0] === a.characterId)).toBe(true);
+    expect(executed.some((e) => e.sql === 'UPDATE `characters` SET `inBusiness` = 0, `businessID` = NULL WHERE `businessID` = ?')).toBe(true);
     expect(a.businessId).toBe(0);
     expect(fuel.stationById(1)!.ownerBusinessId).toBe(0);
     expect(executed.some((e) => e.sql.includes('UPDATE `house` SET `ownerBusinessID` = NULL'))).toBe(true);

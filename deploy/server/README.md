@@ -97,7 +97,11 @@ gewarnt werden (Standard 200 ms, `0` = aus). Geheimnisse (Token, Passwörter, We
 werden in Logzeilen geschwärzt.
 
 `ui/public/icons` und `ui/public/sounds` liegen nur auf dem Server (aus RageMP kopiert, nicht im Repo)
-und bleiben bei Updates erhalten.
+und bleiben bei Updates erhalten. Die Originale bleiben unverändert; beim UI-Build (`postbuild` in `ui/package.json`, also
+auch bei jedem Update über `build:ui`) verkleinert `scripts/optimize-icons.mjs` die PNG-Symbole nur in der Build-Ausgabe
+`html/icons` auf Anzeigegröße (≈ 38 → 3 MB Download je Spieler). Der erste Lauf dauert ca. 30 s, danach liefert der
+Zwischenspeicher `$REPO/.tmp/optimize-icons/` (Standard `~/fivem/repo`) (ignoriert, bleibt bei `git reset` erhalten) bytegleiche
+Ergebnisse in unter 1 s; Löschen des Ordners ist gefahrlos (wird neu aufgebaut).
 
 ## Befehle
 ```

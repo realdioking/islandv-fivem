@@ -52,6 +52,8 @@ export type AchievementStat =
   | 'vehiclesBought'
   | 'paydays'
   | 'routeStops'
+  // HOME2 14.12.2026: höchste Berufserfahrungs-Stufe in einem Routenjob (Zustandswert, economy/route-experience.ts)
+  | 'routeLevel'
   | 'harvests'
   | 'fishCaught'
   | 'lotteryTickets'
@@ -74,7 +76,11 @@ export type AchievementStat =
   // CRIMEX 13.12.2026 (docs/specs/CRIMEX-wertsachen-hehler.md): Einbruch, Schmuggel, Geldwäsche
   | 'burglaries'
   | 'smuggleDeliveries'
-  | 'launderedAmount';
+  | 'launderedAmount'
+  // GOALS 14.12.2026 (docs/specs/GOALS-tages-wochenziele.md): erledigte Tages-/Wochenziele, erreichte Gemeinschaftsziele
+  | 'dailyGoals'
+  | 'weeklyGoals'
+  | 'communityGoals';
 
 export interface AchievementDef {
   /** dauerhafte ID (Spalte achievement_id) – nie umbenennen */
@@ -117,6 +123,10 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = Object.freeze([
   A('route_1', 'Erster Auftrag', 'Erledige einen Auftrag als Trucker, Lieferfahrer oder Busfahrer.', 'Arbeit', 'routeStops', 1, 'fas fa-truck'),
   A('route_100', 'Fleißige Fahrerin, fleißiger Fahrer', 'Erledige 100 Routenjob-Aufträge.', 'Arbeit', 'routeStops', 100, 'fas fa-truck'),
   A('route_500', 'König der Straße', 'Erledige 500 Routenjob-Aufträge.', 'Arbeit', 'routeStops', 500, 'fas fa-truck'),
+  // HOME2 14.12.2026: Berufserfahrung der Routenjobs (Stufe aus vollständig abgeschlossenen Touren, economy/route-experience.ts)
+  A('route_exp_2', 'Eingearbeitet', 'Erreiche als Trucker, Lieferfahrer oder Busfahrer Berufserfahrung Stufe 2.', 'Arbeit', 'routeLevel', 2, 'fas fa-route'),
+  A('route_exp_3', 'Routinier', 'Erreiche in einem Routenjob Berufserfahrung Stufe 3.', 'Arbeit', 'routeLevel', 3, 'fas fa-route'),
+  A('route_exp_5', 'Alter Hase der Landstraße', 'Erreiche in einem Routenjob die höchste Berufserfahrungs-Stufe 5.', 'Arbeit', 'routeLevel', 5, 'fas fa-route'),
   A('harvest_100', 'Grüner Daumen', 'Ernte 100-mal auf den Feldern.', 'Arbeit', 'harvests', 100, 'fas fa-seedling'),
   A('harvest_1000', 'Landwirt', 'Ernte 1.000-mal auf den Feldern.', 'Arbeit', 'harvests', 1000, 'fas fa-seedling'),
   A('harvest_10000', 'Großgrundbesitzer', 'Ernte 10.000-mal auf den Feldern.', 'Arbeit', 'harvests', 10000, 'fas fa-seedling'),
@@ -173,6 +183,12 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = Object.freeze([
   A('launder_10k', 'Saubere Sache', 'Wasche insgesamt 10.000 $ Schwarzgeld.', 'Untergrund', 'launderedAmount', 10_000, 'fas fa-tint'),
   A('launder_100k', 'Waschsalon', 'Wasche insgesamt 100.000 $ Schwarzgeld.', 'Untergrund', 'launderedAmount', 100_000, 'fas fa-tint'),
   A('launder_1m', 'Weiße Weste', 'Wasche insgesamt 1.000.000 $ Schwarzgeld.', 'Untergrund', 'launderedAmount', 1_000_000, 'fas fa-tint'),
+  // ---- GOALS 14.12.2026: Tages-/Wochenziele (character/goals.ts), Gemeinschaftsziel (events/community-goal.ts) ----
+  A('daily_goals_10', 'Zielstrebig', 'Erledige 10 Tagesziele.', 'Leben', 'dailyGoals', 10, 'fas fa-bullseye'),
+  A('daily_goals_100', 'Gewohnheitstier', 'Erledige 100 Tagesziele.', 'Leben', 'dailyGoals', 100, 'fas fa-bullseye'),
+  A('weekly_goals_10', 'Wochenplaner', 'Erledige 10 Wochenziele.', 'Leben', 'weeklyGoals', 10, 'fas fa-calendar-week'),
+  A('community_goal_1', 'Teil des Ganzen', 'Trage zu einem erreichten Gemeinschaftsziel des Servers bei.', 'Gemeinschaft', 'communityGoals', 1, 'fas fa-hands-helping'),
+  A('community_goal_10', 'Gemeinschaftsgeist', 'Trage zu 10 erreichten Gemeinschaftszielen des Servers bei.', 'Gemeinschaft', 'communityGoals', 10, 'fas fa-hands-helping'),
 ]);
 
 /** Anzeige-Einheit für Zähler, die intern feiner zählen (Dienstzeit in Minuten → Anzeige in Stunden) */
@@ -272,12 +288,35 @@ function announce(c: Character, unlocked: AchievementDef[]): void {
 }
 
 /**
+ * GOALS 14.12.2026 (docs/specs/GOALS-tages-wochenziele.md): Zuhörer auf gültige Zähler-Ereignisse. Tages-/Wochenziele und
+ * das Gemeinschaftsziel zählen über dieselben Erfolgsstellen mit – kein zweiter Aufruf in den Systemen, also keine
+ * Doppelzählung und keine abweichende Bedingung. Aufgerufen genau einmal je trackAchievement/trackAchievementById
+ * (nach der Eingabeprüfung, auch wenn der Erfolgsstand selbst nicht geladen ist). Fehler eines Zuhörers stören weder
+ * die Erfolge noch das aufrufende System.
+ */
+export type AchievementProgressListener = (characterId: number, stat: AchievementStat, amount: number) => void;
+const progressListeners = new Map<string, AchievementProgressListener>();
+export function onAchievementProgress(name: string, fn: AchievementProgressListener): void {
+  progressListeners.set(name, fn);
+}
+function emitProgress(characterId: number, stat: AchievementStat, amount: number): void {
+  for (const [name, fn] of progressListeners) {
+    try {
+      fn(characterId, stat, amount);
+    } catch (err) {
+      log.error(`Fortschritts-Zuhörer „${name}“ (${stat}, Charakter ${characterId})`, err);
+    }
+  }
+}
+
+/**
  * Zähler-Ereignis an einer vorhandenen Stelle (Aufruf als einzelne additive Zeile im jeweiligen System).
  * Nur ganze positive Schritte; Fehler werden geloggt und stören das aufrufende System nie.
  */
 export function trackAchievement(c: Character | undefined, stat: AchievementStat, amount = 1): void {
   try {
     if (!c || !c.loaded || !Number.isInteger(amount) || amount < 1) return;
+    emitProgress(c.characterId, stat, amount); // GOALS 14.12.2026: Tages-/Wochen-/Gemeinschaftsziele zählen mit (ein Ereignis, eine Zählung)
     const e = entries.get(c.characterId);
     if (!e) return; // noch nicht geladen (Ladefehler) – kein Fortschritt ohne Grundlage
     announce(c, applyStat(e, stat, (e.stats.get(stat) ?? 0) + amount, new Date()));
@@ -318,6 +357,7 @@ const offlineChains = new Map<number, Promise<void>>();
  */
 export function trackAchievementById(characterId: number, stat: AchievementStat, amount = 1, q: Queryable = db()): Promise<void> {
   if (!Number.isInteger(characterId) || characterId <= 0 || !Number.isInteger(amount) || amount < 1) return Promise.resolve();
+  emitProgress(characterId, stat, amount); // GOALS 14.12.2026: wie trackAchievement (Empfänger darf offline sein)
   return inCharacterChain(characterId, `Erfolgszähler ${stat} für Charakter ${characterId} (offline)`, async () => {
     const c = onlineByCharacterId(characterId);
     const loaded = entries.get(characterId);
@@ -658,6 +698,7 @@ export function resetAchievementsForTests(): void {
   entries.clear();
   offlineChains.clear();
   stateLoaders.clear();
+  progressListeners.clear(); // GOALS 14.12.2026
   seasonProvider = null;
 }
 export function achievementEntryForTests(characterId: number): Entry | undefined {

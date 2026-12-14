@@ -71,6 +71,9 @@ end
 
 exports('setPlayerCall', setPlayerCall)
 
+-- IslandV-Patch VOICESEC (14.12.2026): Call-Channels setzt allein der IslandV-Server über den Export setPlayerCall.
+-- Original nahm pma-voice:setPlayerCall von jedem Client an (ohne jede Prüfung – Beitritt in fremde Gespräche).
+-- Das Net-Event bleibt registriert, wird aber abgelehnt; IslandV (src/server/voice/pma.ts) meldet es dem Anti-Cheat.
 RegisterNetEvent('pma-voice:setPlayerCall', function(callChannel)
-	setPlayerCall(source, callChannel)
+	logger.info('[islandv] pma-voice:setPlayerCall von Client %s abgelehnt (Kanal %s)', source, tostring(callChannel))
 end)

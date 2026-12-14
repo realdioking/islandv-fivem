@@ -29,6 +29,8 @@ function syncRadioData(radioTable, localPlyRadioName)
 	if isEnabled then
 		handleRadioAndCallInit()
 	end
+	-- IslandV-Patch VOICESEC (14.12.2026): neue Mitgliederliste ins Spieler-Ziel (wirkt nur bei gedrückter Funktaste)
+	refreshVoiceTargets()
 
 	sendUIMessage({
 		radioChannel = radioChannel,
@@ -66,9 +68,9 @@ function addPlayerToRadio(plySource, plyRadioName)
 	end
 	logger.info('[radio] %s joined radio %s %s', plySource, radioChannel,
 		radioPressed and " while we were talking, adding them to targets" or "")
-	if radioPressed then
-		addVoiceTargets(radioData, callData)
-	end
+	-- IslandV-Patch VOICESEC (14.12.2026): zentraler Neuaufbau des Spieler-Ziels (nimmt radioData nur bei gedrückter
+	-- Funktaste auf – wie das Original)
+	refreshVoiceTargets()
 end
 RegisterNetEvent('pma-voice:addPlayerToRadio', addPlayerToRadio)
 
@@ -89,12 +91,12 @@ function removePlayerFromRadio(plySource)
 		})
 		radioNames = {}
 		radioData = {}
-		addVoiceTargets(callData)
+		-- IslandV-Patch VOICESEC (14.12.2026): Funkmitglieder sofort aus dem Spieler-Ziel (Original fügte nur hinzu)
+		refreshVoiceTargets()
 	else
 		toggleVoice(plySource, false, 'radio')
 		if radioPressed then
 			logger.info('[radio] %s left radio %s while we were talking, updating targets.', plySource, radioChannel)
-			addVoiceTargets(radioData, callData)
 		else
 			logger.info('[radio] %s has left radio %s', plySource, radioChannel)
 		end
@@ -102,6 +104,9 @@ function removePlayerFromRadio(plySource)
 		if GetConvarInt("voice_syncPlayerNames", 0) == 1 then
 			radioNames[plySource] = nil
 		end
+		-- IslandV-Patch VOICESEC (14.12.2026): ausgeschiedenes Mitglied aus dem Spieler-Ziel nehmen (Original rief
+		-- addVoiceTargets vor dem Entfernen auf und entfernte nie)
+		refreshVoiceTargets()
 	end
 end
 
@@ -118,8 +123,10 @@ end)
 function setRadioChannel(channel)
 	if GetConvarInt('voice_enableRadios', 1) ~= 1 then return end
 	type_check({ channel, "number" })
-	TriggerServerEvent('pma-voice:setPlayerRadio', channel)
-	radioChannel = channel
+	-- IslandV-Patch VOICESEC (14.12.2026): Funkkanäle setzt allein der IslandV-Server (Export setPlayerRadio, danach
+	-- pma-voice:clSetPlayerRadio). Kein pma-voice:setPlayerRadio mehr an den Server (der gepatchte Server lehnt es ab,
+	-- IslandV meldet es dem Anti-Cheat); lokaler Merker bleibt unverändert, da der Kanal nicht gesetzt wird.
+	logger.warn('setRadioChannel(%s) vom Client ignoriert – Funkkanäle setzt der Server', tostring(channel))
 end
 
 --- exports setRadioChannel
@@ -193,9 +200,11 @@ RegisterCommand('+radiotalk', function()
 	if not radioPressed then
 		if radioChannel > 0 then
 			logger.info('[radio] Start broadcasting, update targets and notify server.')
-			addVoiceTargets(radioData, callData)
 			TriggerServerEvent('pma-voice:setTalkingOnRadio', true)
 			radioPressed = true
+			-- IslandV-Patch VOICESEC (14.12.2026): Funkmitglieder (radioData) als Spieler-Ziel – erst nach
+			-- radioPressed = true, weil refreshVoiceTargets radioData nur bei gedrückter Funktaste aufnimmt
+			refreshVoiceTargets()
 			local shouldPlayAnimation = isRadioAnimEnabled()
 			playMicClicks(true)
 			-- localize here so in the off case someone changes this while its in use we
@@ -246,8 +255,9 @@ end, false)
 RegisterCommand('-radiotalk', function()
 	if radioChannel > 0 and radioPressed then
 		radioPressed = false
-		MumbleClearVoiceTargetPlayers(voiceTarget)
-		addVoiceTargets(callData)
+		-- IslandV-Patch VOICESEC (14.12.2026): Funkmitglieder aus dem Ziel, Nähe/Telefon/IslandV-Zusätze bleiben
+		-- (Original leerte alle Spieler-Ziele – IslandV musste Dauerfunk/Lautsprecher danach neu eintragen)
+		refreshVoiceTargets()
 		TriggerEvent("pma-voice:radioActive", false)
 		LocalPlayer.state:set("radioActive", false, true);
 		playMicClicks(false)

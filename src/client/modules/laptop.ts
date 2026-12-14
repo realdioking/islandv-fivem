@@ -98,6 +98,9 @@ export function initLaptop(): void {
     onEvent(`laptop_${pr}_setZones`, (d: unknown) => callComponent(comp, 'setZones', [str(d)], true));
   }
   forward('laptop_army_sendMessage');
+  // ARMYPAT 14.12.2026: Streifendienst-Freigabe der Army im LSPD-/FIB-Laptop erteilen/entziehen (server/fraction/army-patrol.ts)
+  forward('laptop_lspd_patrolClearance');
+  forward('laptop_fib_patrolClearance');
   // U.S. Army (army.js – im Original nie importiert, ARMY.vue nie eingebunden; jetzt erreichbar, siehe BUG-79)
   for (const a of ['homeActive', 'manageActive', 'gtf', 'fmedic', 'downrank', 'uprank', 'kick', 'addMember', 'prisonActive', 'servicesActive', 'acceptRequest', 'removeRequest']) forward(`laptop_army_${a}`);
   for (const [ev, method] of [['setHomeActiveData', 'setHomeActiveData'], ['setManageActive', 'setMemberManageAction'], ['setPrisonActive', 'setPrisonActive'], ['setServiceActive', 'setServiceActive']] as const) {
@@ -116,6 +119,8 @@ export function initLaptop(): void {
   for (const a of ['chat_send', 'chat_end']) forward(`laptop_support_${a}`);
   // Geldfluss-Auswertung und Lifeinvader-Moderation (13.12.2026, server/laptop/support-moneyflow.ts, support-lifeinvader.ts)
   for (const a of ['moneyflow_search', 'moneyflow_load', 'moneyflow_top', 'li_list', 'li_action']) forward(`laptop_support_${a}`);
+  // OPS2 14.12.2026: Item-Fluss-Auswertung (server/laptop/support-itemflow.ts) – Antworten über laptop_support_setData
+  for (const a of ['itemflow_search', 'itemflow_load', 'itemflow_top']) forward(`laptop_support_${a}`);
   // Marktplatz/Kleinanzeigen (12.12.2026, server/laptop/market.ts)
   for (const a of ['list', 'create', 'delete', 'moderate']) forward(`laptop_market_${a}`);
   onEvent('laptop_market_setData', (w: unknown, d: unknown) => callComponent('MARKET', 'setData', [str(w), str(d)], true));

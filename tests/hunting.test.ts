@@ -288,6 +288,26 @@ describe('Ausnehmen', () => {
     expect(comp.kills).toEqual([]); // Gesamtprüfung 13.12.2026: Wilderei zählt nicht für die Jagd-Wertung (Wochenpreis)
     expect(H.reportPoaching(asChar(c), { x: 0, y: 0, z: 0 }, 'Hirsch', () => 0.35)).toBe(false); // 35 ≥ 35 → keine
   });
+  it('HEAT2 (14.12.2026): Wilderei legt Heat (heat.poaching) am Kadaver – mit Jagdschein nicht', async () => {
+    const Heat = await import('../src/server/fraction/heat');
+    Heat.resetHeatForTests();
+    deadAnimal(true, 0.6);
+    const poacher = mkChar(1, { items: [217], weapons: ['Musket'] });
+    H.pressEHunting(P(poacher), asChar(poacher), () => 0.9); // auch ohne LSPD-Meldung
+    vi.advanceTimersByTime(10_000);
+    expect(Heat.heatOf('c:1')).toBe(Heat.HEAT.poaching);
+    expect(Heat.heatEntry('c:1')!.activity).toBe('poaching');
+  });
+  it('HEAT2 (14.12.2026): Jagd mit Jagdschein legt keine Heat', async () => {
+    const Heat = await import('../src/server/fraction/heat');
+    Heat.resetHeatForTests();
+    deadAnimal(true, 0.6);
+    const hunter = mkChar(2, { hunting: true, items: [217] });
+    H.pressEHunting(P(hunter), asChar(hunter));
+    vi.advanceTimersByTime(10_000);
+    expect(hunter.added.length).toBeGreaterThan(0);
+    expect(Heat.heatOf('c:2')).toBe(0);
+  });
 });
 
 describe('Waffenladen: Jagdgewehr/Munition nur mit Jagdschein', () => {

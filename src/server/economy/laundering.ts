@@ -13,11 +13,12 @@ import { can, defineRights } from '../core/rights';
 import { defineSetting } from '../core/server-settings';
 import { every } from '../core/timers';
 import { MINUTES_MS, tunedSetting } from '../core/tuning';
+import { addHeatFor, HEAT, heatPer } from '../fraction/heat';
 import { itemDef } from '../inventory/catalog';
 import { member } from '../laptop/company';
 import { reloadPeds } from '../world/places';
-import { Fraction } from '../../shared/fractions';
 import { roundMoney } from '../../shared/math';
+import { alertState } from '../fraction/state-alerts'; // ARMYPAT 14.12.2026
 
 /**
  * CRIME2 (13.12.2026, Betreiberwunsch) – Schwarzgeld und Geldwäsche. Spezifikation docs/specs/CRIME2-schmuggel-geldwaesche.md.
@@ -214,10 +215,7 @@ const busyBusinesses = new Set<number>();
 const money = (n: number) => `${Math.round(n).toLocaleString('de-DE')} $`;
 
 function reportToFib(c: Character, amount: number, where: string): void {
-  for (const o of characters.values()) {
-    if (!o.loaded || o.fractionId !== Fraction.FIB || !o.duty || !isConnected(o.player)) continue;
-    notify(o.player, 'yellow', 'Verdachtsmeldung', `Verdacht auf Geldwäsche: ${c.firstname} ${c.lastname} hat ${where} ${money(amount)} Bargeld unklarer Herkunft eingebracht.`, 20);
-  }
+  alertState('fib', { header: 'Verdachtsmeldung', text: `Verdacht auf Geldwäsche: ${c.firstname} ${c.lastname} hat ${where} ${money(amount)} Bargeld unklarer Herkunft eingebracht.`, seconds: 20 }); // ARMYPAT: FIB-Aufgabe, bei zu wenig FIB auch SAPD/Army
 }
 
 export interface LaunderResult {
@@ -267,6 +265,9 @@ export async function startLaundering(c: Character, amount: number, now = Date.n
       return fail('Das hat nicht geklappt. Dein Schwarzgeld hast du zurück.');
     }
     logDirty(c.characterId, -amount, business ? `Geldwäsche Firma ${place.businessId}` : `Geldwäsche Wäscher ${place.point.id}`);
+    // HEAT2 (14.12.2026): Spur je gewaschenem Betrag (anteilig je 10.000 $), Ort = Wäscher bzw. Businesskonto-Punkt;
+    // zusätzlich zur zufälligen Verdachtsmeldung ans FIB (unverändert)
+    addHeatFor(c, heatPer(amount, 10_000, HEAT.launderingPer10k), business ? c.player.position : place.point.pos, 'laundering');
     if (reported) reportToFib(c, amount, business ? `über die Firma „${place.name}“` : `beim Wäscher „${place.point.name}“`);
     log.info(`Geldwäsche: Charakter ${c.characterId} ${amount} $ → ${clean} $ (${business ? `Firma ${place.businessId}` : `Wäscher ${place.point.id}`}${reported ? ', FIB gemeldet' : ''})`);
     const minutes = Math.max(1, Math.ceil((readyAt.getTime() - now) / 60_000));

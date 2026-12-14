@@ -96,6 +96,21 @@
 									</div>
 								</div>
 								<!-- Bereich Ende -->
+								
+								<!-- Bereich Anfang Army-Streifendienst (ARMYPAT 14.12.2026: Anzeige; Erteilen/Entziehen ab Rang 8 im Dienst, Prüfung serverseitig) -->
+								<div class="lspd_comp_db_tile" v-if="lspdOverview.patrolClearance">
+									<div class="lspd_comp_db_info">Army-Streifendienst:</div>
+									<div class="lspd_comp_db_value_l" :style="{ color: lspdOverview.patrolClearance.active ? '#006617' : '#66000a' }">
+										{{ lspdOverview.patrolClearance.active ? 'freigegeben' : 'nicht freigegeben' }}
+									</div>
+									<div class="lspd_comp_db_info">{{ lspdOverview.patrolClearance.active ? 'durch' : 'entzogen durch' }} {{ lspdOverview.patrolClearance.by }} seit {{ lspdOverview.patrolClearance.since }}</div>
+									<div v-if="lspdOverview.patrolClearance.canManage">
+										<button v-if="!lspdOverview.patrolClearance.active" @click="setPatrolClearance(true)" type="button" class="lspd_emergency_btn_green">Erteilen</button>
+										<button v-else-if="!lspdOverview.patrolClearance.locked" @click="setPatrolClearance(false)" type="button" class="lspd_emergency_btn_red">Entziehen</button>
+										<div v-else class="lspd_comp_db_info">Entzug erst ab DEFCON 4</div>
+									</div>
+								</div>
+								<!-- Bereich Ende -->
 
 							</div>
 
@@ -585,6 +600,10 @@
 			},
 			setOverview: function (data) {
 				this.lspdOverview = JSON.parse(JSON.stringify(data))
+			},
+			// ARMYPAT 14.12.2026: Army-Streifendienst erteilen (true) / entziehen (false); Server prüft Rang, Dienst und DEFCON
+			setPatrolClearance: function (on) {
+				mp.trigger('laptop_lspd_patrolClearance', on)
 			},
 			setServiceActive: function (data) {
 				this.lspdEmergency = JSON.parse(JSON.stringify(data))

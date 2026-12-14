@@ -43,9 +43,9 @@ describe('Modul-Manifest: Startreihenfolge', () => {
     expect(reg.get('laboratories')).toEqual(['places']);
   });
 
-  it('fatal/optional je Ladeschritt wie in main.ts bis 30f2db9 (.catch nur bei diesen neun, mit unveränderten Texten)', () => {
+  it('fatal/optional je Ladeschritt wie in main.ts bis 30f2db9 (.catch bei den neun bisherigen + neuen optionalen Schritten, mit unveränderten Texten)', () => {
     const optional = Object.fromEntries(manifest.LOAD_STEPS.filter((s) => s.optional).map((s) => [s.name, s.optional ? s.failMessage : '']));
-    expect(optional).toEqual({
+    expect(JSON.parse(JSON.stringify(optional))).toEqual({
       'duty-time-stale': 'Dienstzeiten: offene Abschnitte nicht geschlossen',
       'service-number-index': 'Prüfung des Dienstnummer-Index fehlgeschlagen',
       laundering: 'Geldwäscher nicht geladen',
@@ -55,8 +55,12 @@ describe('Modul-Manifest: Startreihenfolge', () => {
       calendar: 'Kalender nicht geladen – Termine und Effekte ruhen',
       races: 'Rennstrecken nicht geladen – Rennen ruhen',
       competitions: 'Wettbewerbe: laufendes Turnier nicht geladen',
+      // Welle 4 (14.12.2026): neue, bewusst optionale Ladeschritte
+      'army-patrol': 'Army-Streifendienst-Freigabe nicht geladen',
+      'fence-closure': 'Hehler-Schließungen nicht geladen',
+      'community-goal': 'Gemeinschaftsziel nicht geladen – der Takt versucht es erneut',
     });
-    expect(manifest.LOAD_STEPS.length).toBe(58);
+    expect(manifest.LOAD_STEPS.length).toBe(61); // 58 bis 30f2db9 + army-patrol, fence-closure, community-goal (Welle 4)
   });
 });
 
@@ -140,6 +144,7 @@ describe('Modul-Manifest: kein vergessenes System', () => {
     loadSpindsFor: 'Test-Zugang zu loadSpinds (tests/storage.test.ts)',
     loadProcessBagsForTests: 'Test-Zugang (tests/eco06.test.ts)',
     loadLabBagForTests: 'Test-Zugang (tests/laboratory.test.ts)',
+    loadRouteExperienceForTests: 'Test-Zugang zur Berufserfahrung (HOME2, tests/home2.test.ts)',
     loadSkillForTests: 'Test-Zugang zu farming-skill load() – derzeit von keinem Test genutzt (offen, nicht entfernt)',
   };
 

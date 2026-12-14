@@ -32,15 +32,14 @@ AddEventHandler('onClientResourceStart', function(resource)
 	})
 
 	local radioChannel = LocalPlayer.state.radioChannel or 0
-	local callChannel = LocalPlayer.state.callChannel or 0
 
-	-- Reinitialize channels if they're set.
+	-- IslandV-Patch VOICESEC (14.12.2026): Kanäle setzt allein der IslandV-Server (Server-Exporte setPlayerRadio/
+	-- setPlayerCall). Der gepatchte pma-Server lehnt pma-voice:setPlayerRadio/setPlayerCall vom Client ab, IslandV
+	-- meldet sie dem Anti-Cheat. Original sendete hier nach einem Neustart den alten Kanal per Net-Event neu – das
+	-- übernimmt jetzt der IslandV-Server (src/server/voice/pma.ts, resyncAfterPmaStart). Hier nur den lokalen
+	-- Funkkanal-Merker übernehmen (ohne Server-Event), damit die Funktaste sofort wieder geht.
 	if radioChannel ~= 0 then
-		setRadioChannel(radioChannel)
-	end
-
-	if callChannel ~= 0 then
-		setCallChannel(callChannel)
+		syncRadio(radioChannel)
 	end
 	if not LocalPlayer.state.disableRadio then
 		LocalPlayer.state:set("disableRadio", 0, true)

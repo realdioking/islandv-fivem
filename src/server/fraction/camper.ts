@@ -152,7 +152,7 @@ export function cookOnce(v: IvVehicle, random: () => number = Math.random): bool
   bag.take(PASTE, 1);
   bag.add(COCAINE, amount);
   // Phase 3 Heat: Gang-Fahrzeug → Gang, sonst Besitzer-Charakter; Luftfilter senkt sie
-  if (v.exists()) addHeat(camperSubject(v), filterBag ? HEAT.camperCookFiltered : HEAT.camperCook, v.position());
+  if (v.exists()) addHeat(camperSubject(v), filterBag ? HEAT.camperCookFiltered : HEAT.camperCook, v.position(), Date.now(), Math.random, 'drugs'); // HEAT2: Aktivitätsart für den Tipp-Text
   return true;
 }
 

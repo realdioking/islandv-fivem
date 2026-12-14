@@ -4,16 +4,20 @@ import { adminLevel, isFrakVer, isTeamVer } from './permissions';
 import type { IvPlayer } from './player';
 
 /**
- * Phase 1c – Benannte Admin-Rechte mit Häkchen je Adminrang (Betreiberwunsch 12.12.2026).
+ * Phase 1c – Benannte Admin-Rechte (Betreiberwunsch 12.12.2026).
  *
  * Jede Stelle, die früher `adminLevel(p) < N` prüfte, fragt jetzt `can(p, 'recht')`. Der Standard jedes Rechts
- * entspricht exakt der bisherigen Prüfung – ohne Eintrag in `admin_rank_rights` ändert sich also nichts.
- * Der Projektleiter (Rang 8) setzt im Rechte-Panel Häkchen je Rang 1–7; Rang 8 hat immer alle Rechte
- * (niemand kann sich aussperren).
+ * entspricht exakt der bisherigen Prüfung – ohne Eintrag ändert sich also nichts.
+ *
+ * RIGHTS (Welle 4, 14.12.2026, Betreiberwunsch „Wenn ein gewisser Adminrang es kann, können es automatisch alle höheren
+ * Adminränge“): statt Häkchen je Rang gibt es je Recht einen **Mindestrang**. Das Recht gilt für jeden Rang ≥ Mindestrang
+ * (Vererbung nach oben). Mindestrang 8 = „niemand“ (außer dem Projektleiter). Gespeichert in `admin_right_min_rank`
+ * (nur Abweichungen vom Standard, V085); die alte Häkchen-Tabelle `admin_rank_rights` bleibt als Sicherung unverändert
+ * stehen und wird nicht mehr gelesen. Rang 8 hat weiterhin immer alle Rechte (niemand kann sich aussperren).
  *
  * Zusatzrollen werden unabhängig vom Rang vergeben und schalten die Rechte frei, die sie nennen:
  * Teamverwaltung und Fraktionsverwaltung (bestehende Spalten `account.teamver/frakver`), Eventverwaltung und
- * Gamedesign (neu, Tabelle `account_roles`).
+ * Gamedesign (Tabelle `account_roles`) – unverändert (ADR-021).
  */
 const log = createLogger('rights');
 
@@ -33,15 +37,20 @@ export interface RightDef {
   category: string;
   /** Standard: ab diesem Rang erlaubt (bisherige Prüfung `adminLevel(p) >= minRank`) */
   minRank: number;
-  /** Abweichender Standard für Sonderfälle (z. B. „nur Rang 7 und 8“) – hat Vorrang vor minRank */
+  /**
+   * Abweichender Standard für Sonderfälle (z. B. „nur Rang 7 und 8“). RIGHTS 14.12.2026: Im Mindestrang-Modell zählt
+   * davon nur der niedrigste Rang (alle höheren erben); der Bestand nutzt nur `[7]` (= Mindestrang 7, unverändert).
+   */
   defaultRanks?: readonly number[];
   /** Zusatzrollen, die dieses Recht unabhängig vom Rang geben */
   roles?: readonly Role[];
 }
 
 const defs = new Map<string, RightDef>();
-/** rank → key → erlaubt (nur abweichende Einträge aus der DB) */
-const matrix = new Map<number, Map<string, boolean>>();
+/** RIGHTS: key → eingestellter Mindestrang (nur Abweichungen vom Standard, aus `admin_right_min_rank`) */
+const minRanks = new Map<string, number>();
+/** Mindestrang „niemand“ – nur der Projektleiter (Rang 8, hat immer alle Rechte) */
+export const NOBODY_RANK = MAX_RANK;
 
 /** Recht anmelden (beim Laden des Moduls). Gleicher Schlüssel mit anderem Standard ist ein Programmierfehler. */
 export function defineRight(def: RightDef): string {
@@ -65,13 +74,26 @@ export function allRights(): RightDef[] {
   return [...defs.values()].sort((a, b) => a.category.localeCompare(b.category) || a.label.localeCompare(b.label));
 }
 
+/** RIGHTS: Standard-Mindestrang eines Rechts (bisherige Schwelle; bei `defaultRanks` deren niedrigster Rang) */
+export function defaultMinRank(def: RightDef): number {
+  const r = def.defaultRanks && def.defaultRanks.length > 0 ? Math.min(...def.defaultRanks) : def.minRank;
+  return Math.min(MAX_RANK, Math.max(1, r));
+}
+
+/** RIGHTS: wirksamer Mindestrang (Einstellung aus dem Rechte-Panel, sonst Standard); unbekanntes Recht → nur Rang 8 */
+export function minRankOf(key: string): number {
+  const def = defs.get(key);
+  if (!def) return MAX_RANK;
+  return minRanks.get(key) ?? defaultMinRank(def);
+}
+
 export function defaultAllowed(def: RightDef, rank: number): boolean {
   if (rank >= MAX_RANK) return true;
   if (rank <= 0) return false;
-  return def.defaultRanks ? def.defaultRanks.includes(rank) : rank >= def.minRank;
+  return rank >= defaultMinRank(def);
 }
 
-/** Darf ein Rang das Recht (Häkchen aus der DB, sonst Standard)? */
+/** Darf ein Rang das Recht? Rang ≥ Mindestrang (höhere Ränge erben), Rang 8 immer, Rang 0 nie */
 export function rankAllowed(key: string, rank: number): boolean {
   const def = defs.get(key);
   if (!def) {
@@ -80,7 +102,7 @@ export function rankAllowed(key: string, rank: number): boolean {
   }
   if (rank >= MAX_RANK) return true;
   if (rank <= 0) return false;
-  return matrix.get(rank)?.get(key) ?? defaultAllowed(def, rank);
+  return rank >= minRankOf(key);
 }
 
 /** Zusatzrollen eines Spielers (beim Login geladen) */
@@ -106,29 +128,40 @@ export function can(p: IvPlayer | null | undefined, key: string): boolean {
 
 /* ---------- Datenbank ---------- */
 
+/**
+ * RIGHTS: Mindestränge laden (Name bleibt `loadRankRights`, damit der Ladeschritt in modules.ts unverändert bleibt).
+ * Liest nur `admin_right_min_rank`; die alte Häkchen-Tabelle `admin_rank_rights` ist seit V085 nur noch Sicherung.
+ */
 export async function loadRankRights(q: Queryable): Promise<void> {
-  const rows = await q.query<{ rank: number; right_key: string; allowed: number }>('SELECT `rank`, `right_key`, `allowed` FROM `admin_rank_rights`');
-  matrix.clear();
+  const rows = await q.query<{ right_key: string; min_rank: number }>('SELECT `right_key`, `min_rank` FROM `admin_right_min_rank`');
+  minRanks.clear();
   for (const r of rows) {
-    const rank = Number(r.rank);
-    if (!matrix.has(rank)) matrix.set(rank, new Map());
-    matrix.get(rank)!.set(String(r.right_key), Number(r.allowed) === 1);
+    const rank = Number(r.min_rank);
+    if (Number.isInteger(rank) && rank >= 1 && rank <= MAX_RANK) minRanks.set(String(r.right_key), rank);
+    else log.warn(`Ungültiger Mindestrang ${String(r.min_rank)} für ${String(r.right_key)} ignoriert`);
   }
-  log.info(`Rechte geladen (${defs.size} Rechte, ${rows.length} abweichende Häkchen)`);
+  log.info(`Rechte geladen (${defs.size} Rechte, ${minRanks.size} abweichende Mindestränge)`);
 }
 
-/** Häkchen setzen; entspricht es dem Standard, wird der Eintrag entfernt (Tabelle enthält nur Abweichungen) */
-export async function setRankRight(q: Queryable, rank: number, key: string, allowed: boolean): Promise<void> {
+/**
+ * RIGHTS: Mindestrang eines Rechts setzen (1–7, 8 = niemand außer dem Projektleiter). Entspricht er dem Standard, wird
+ * der Eintrag entfernt (Tabelle enthält nur Abweichungen). Cache und DB werden zusammen geändert → wirkt sofort.
+ * Ersetzt das frühere `setRankRight` (Häkchen je Rang), das im Mindestrang-Modell keine Entsprechung mehr hat.
+ */
+export async function setMinRank(q: Queryable, key: string, minRank: number, changedBy: number | null = null): Promise<void> {
   const def = defs.get(key);
   if (!def) throw new Error(`Unbekanntes Recht ${key}`);
-  if (rank < 1 || rank >= MAX_RANK) throw new Error(`Rang ${rank} ist nicht einstellbar`);
-  if (allowed === defaultAllowed(def, rank)) {
-    await q.execute('DELETE FROM `admin_rank_rights` WHERE `rank` = ? AND `right_key` = ?', [rank, key]);
-    matrix.get(rank)?.delete(key);
+  if (!Number.isInteger(minRank) || minRank < 1 || minRank > MAX_RANK) throw new Error(`Mindestrang ${minRank} ist ungültig`);
+  if (minRank === defaultMinRank(def)) {
+    await q.execute('DELETE FROM `admin_right_min_rank` WHERE `right_key` = ?', [key]);
+    minRanks.delete(key);
   } else {
-    await q.execute('INSERT INTO `admin_rank_rights` (`rank`, `right_key`, `allowed`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `allowed` = VALUES(`allowed`)', [rank, key, allowed ? 1 : 0]);
-    if (!matrix.has(rank)) matrix.set(rank, new Map());
-    matrix.get(rank)!.set(key, allowed);
+    await q.execute(
+      'INSERT INTO `admin_right_min_rank` (`right_key`, `min_rank`, `changed_by`) VALUES (?, ?, ?) ' +
+        'ON DUPLICATE KEY UPDATE `min_rank` = VALUES(`min_rank`), `changed_by` = VALUES(`changed_by`), `changed_at` = CURRENT_TIMESTAMP',
+      [key, minRank, changedBy],
+    );
+    minRanks.set(key, minRank);
   }
 }
 
@@ -141,5 +174,5 @@ export async function loadRoles(q: Queryable, p: IvPlayer): Promise<void> {
 
 /** Für Tests */
 export function resetRights(): void {
-  matrix.clear();
+  minRanks.clear();
 }

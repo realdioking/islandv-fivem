@@ -36,22 +36,20 @@ export interface JobVehicleDef {
 /** Account → [Zugfahrzeug, ggf. Anhänger] */
 const jobVehicles = new Map<number, { vehicle: number; trailer?: number }>();
 
-/** NativeUI-Menü „Job starten / Job beenden“ (Bestand NativeUI.cs Menü „J“) */
-export function showJobMenu(p: IvPlayer, title: string): void {
+/**
+ * NativeUI-Menü „Job starten / Job beenden“ (Bestand NativeUI.cs Menü „J“).
+ * HOME2 14.12.2026: optionale Info-Zeile (Routenjobs: Berufserfahrung); Auswahl schließt nur das Fenster.
+ */
+export function showJobMenu(p: IvPlayer, title: string, info?: { title: string; description: string }): void {
   expectCallback(p, 'nativeUI_startJob', JOB_MENU_TTL);
   expectCallback(p, 'nativeUI_stopJob', JOB_MENU_TTL);
-  p.triggerEvent(
-    'window_show',
-    'NativeUI',
-    JSON.stringify({
-      windowTitle: title,
-      options: [
-        { id: 0, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' },
-        { id: 1, title: 'Job starten', description: 'Den Job starten!', function: 'nativeUI_startJob' },
-        { id: 2, title: 'Job beenden', description: 'Den Job beenden!', function: 'nativeUI_stopJob' },
-      ],
-    }),
-  );
+  const options = [
+    { id: 0, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' },
+    { id: 1, title: 'Job starten', description: 'Den Job starten!', function: 'nativeUI_startJob' },
+    { id: 2, title: 'Job beenden', description: 'Den Job beenden!', function: 'nativeUI_stopJob' },
+  ];
+  if (info) options.push({ id: 3, title: info.title, description: info.description, function: 'nativeUI_close' });
+  p.triggerEvent('window_show', 'NativeUI', JSON.stringify({ windowTitle: title, options }));
 }
 
 export function deleteJobVehicles(accountId: number): void {

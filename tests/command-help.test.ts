@@ -123,6 +123,10 @@ const FREE = [
   '/befehle', '/changepw', '/design', '/dropmoney', '/erfolge', '/eventjoin', '/eventleave', '/eventtop', '/firmenverleih', '/gebiete',
   '/kalender', '/kaution', '/kredit', '/lotto', '/mute', '/note', '/ooc', '/redeem', '/refreshped', '/rennen', '/rob', '/saison', '/scheidung', '/schmuggel',
   '/support', '/taxameter', '/ticket', '/turnier', '/tutorial', '/waschen', '/wettbewerb',
+  '/besichtigen', // HOME2 14.12.2026: Hausbesichtigung (Ort/Haus prüft housing/house-viewing.ts)
+  '/ziele', '/gemeinschaftsziel', // GOALS 14.12.2026: Stand für alle, Team-Varianten mit Recht ziele.community
+  '/tausch', // ECO2 14.12.2026: sicherer Tausch (Nähe/Zustand prüft economy/trade.ts)
+  '/umkleide', // HOME2 14.12.2026: Ort/Berechtigung prüft der Handler (housing/houses.ts openHouseWardrobe)
 ];
 /** Geprüfte Treffer der Suchmuster, die KEINE Zugangsprüfung sind (mit Grund) */
 const REVIEWED_NO_ACCESS_CHECK: Record<string, string> = {
@@ -207,8 +211,8 @@ describe('CMDS – /befehle zeigt nur erlaubte Befehle', () => {
     expect(sections).toEqual(['Team · ab Rang 1 (Gamedesign)', 'Team · ab Rang 3 (Supporter)']);
   });
 
-  it('Häkchen im Rechte-Panel wirken sofort (Rang 1 bekommt /kick)', async () => {
-    await RT.loadRankRights({ query: async () => [{ rank: 1, right_key: 'moderation.kick', allowed: 1 }] } as never);
+  it('Mindestrang im Rechte-Panel wirkt sofort (Rang 1 bekommt /kick)', async () => {
+    await RT.loadRankRights({ query: async () => [{ right_key: 'moderation.kick', min_rank: 1 }] } as never); // RIGHTS 14.12.2026: Mindestrang statt Häkchen
     const p = player(1);
     expect(names(p, char(p)).has('/kick')).toBe(true);
     // Gruppe richtet sich nach dem niedrigsten Rang mit dem Recht
@@ -490,7 +494,7 @@ describe('Gesamtprüfung 13.12.2026 (Perf.): /befehle mit zwischengespeichertem 
     expect(H.helpEntries(p, char(p)).length).toBe(first);
     R.command('/perftestbefehl', () => undefined, { group: 'Allgemein', usage: '/perftestbefehl', desc: 'Test' });
     expect(H.helpEntries(p, char(p)).some((e) => e.name === '/perftestbefehl')).toBe(true);
-    await RT.loadRankRights({ query: async () => [{ rank: 1, right_key: 'moderation.kick', allowed: 1 }] } as never);
+    await RT.loadRankRights({ query: async () => [{ right_key: 'moderation.kick', min_rank: 1 }] } as never); // RIGHTS 14.12.2026: Mindestrang statt Häkchen
     expect(H.helpEntries(p, char(p)).find((e) => e.name === '/kick')!.section).toBe('Team · ab Rang 1 (Gamedesign)');
   });
 });

@@ -15,6 +15,7 @@ import { defineSetting } from '../core/server-settings';
 import { every } from '../core/timers';
 import { MINUTES_MS, quickTest, scaledSetting, tune, tunedSetting } from '../core/tuning';
 import { onlineOnDuty } from '../fraction/core';
+import { addHeatFor, HEAT } from '../fraction/heat';
 import { itemDef } from '../inventory/catalog';
 import { vehicleByEntity } from '../vehicles/vehicle';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
@@ -355,6 +356,8 @@ function deliver(job: Job): void {
   logSmuggle(job, 'delivered', paid.dirty + paid.cash, paid.dirty > 0);
   // CRIMEX 13.12.2026: Erfolg „Schmuggel“ – nur echte Ablieferung (ungültige/abgebrochene Fahrten enden über endSmuggle)
   trackAchievement(c, 'smuggleDeliveries');
+  // HEAT2 (14.12.2026): Spur je erfolgreicher Lieferung, Ort = Abgabepunkt (zusätzlich zum Army-Radar)
+  addHeatFor(c, HEAT.smugglingDelivery, job.route.drop, 'smuggling');
   const parts = [paid.dirty > 0 ? `${paid.dirty.toLocaleString('de-DE')} $ Schwarzgeld` : '', paid.cash > 0 ? `${paid.cash.toLocaleString('de-DE')} $${paid.dirty > 0 ? ' bar' : ''}` : ''].filter((x) => x !== '');
   log.info(`Schmuggel: Charakter ${c.characterId} liefert Route ${job.route.id} ab (${parts.join(' + ') || '0 $'})`);
   notify(c.player, 'green', 'Schmuggel', `Ware abgeliefert! Du bekommst ${parts.join(' und ') || '0 $'}.`, 12);

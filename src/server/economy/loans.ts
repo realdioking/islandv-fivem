@@ -15,7 +15,7 @@ import { can, defineRights } from '../core/rights';
 import { defineSetting } from '../core/server-settings';
 import { every } from '../core/timers';
 import { quickTest, tunedSetting } from '../core/tuning';
-import { houseAtDoor, houseById, resetHouseOccupancy, setHouseLoanHooks, type House } from '../housing/houses';
+import { houseById, houseForPurchase, housePurchased, resetHouseOccupancy, setHouseLoanHooks, type House } from '../housing/houses';
 import { hasPhone } from '../phone/data';
 import { impoundVehicle, setImpoundHold } from '../vehicles/garage';
 import { vehicleById } from '../vehicles/vehicle';
@@ -845,7 +845,7 @@ export async function extendMortgage(p: IvPlayer, loanId: number, days: number, 
 const houseBuying = new Set<number>();
 
 export function buyHouseFinanced(p: IvPlayer, c: Character, houseId: number, downPercent: number, term: number): void {
-  const h = houseAtDoor(p, houseId);
+  const h = houseForPurchase(p, c, houseId); // HOME2 14.12.2026: an der Tür oder aus der Hausbesichtigung
   if (!h) return;
   if (h.sold) return notify(p, 'red', 'Haus', 'Das Haus ist schon Verkauft!');
   if (c.ownHouse > 0) return notify(p, 'red', 'Haus', 'Du hast bereits ein Haus!');
@@ -888,6 +888,7 @@ async function completeHousePurchase(c: Character, h: House, q: LoanQuote, type:
   } finally {
     houseBuying.delete(h.id);
   }
+  housePurchased(c, h); // HOME2 14.12.2026: läuft eine Besichtigung dieses Hauses → Aufenthalt im eigenen Haus
   log.info(`Haus ${h.id} finanziert gekauft von Charakter ${c.characterId}: Anzahlung ${q.downPayment}, Kredit ${q.principal}, ${q.term} Raten à ${q.installment}`);
   notify(c.player, 'green', 'Haus', `Du hast das Haus finanziert gekauft! ${q.term} Raten à ${q.installment}$ werden im Payday abgebucht. Tipp: /kredit automatisch an schützt dich vor dem Verlust bei einer Hypothek.`);
 }

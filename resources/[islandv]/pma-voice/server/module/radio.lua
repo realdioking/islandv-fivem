@@ -148,8 +148,12 @@ end
 
 exports('setPlayerRadio', setPlayerRadio)
 
+-- IslandV-Patch VOICESEC (14.12.2026): Funkkanäle setzt allein der IslandV-Server über den Export setPlayerRadio
+-- (Kanalrechte SEC-79; addChannelCheck bleibt als zweite Sperre). Original nahm pma-voice:setPlayerRadio von jedem
+-- Client an. Das Net-Event bleibt registriert, wird aber abgelehnt; IslandV (src/server/voice/pma.ts) meldet es dem
+-- Anti-Cheat.
 RegisterNetEvent('pma-voice:setPlayerRadio', function(radioChannel)
-	setPlayerRadio(source, radioChannel)
+	logger.info('[islandv] pma-voice:setPlayerRadio von Client %s abgelehnt (Kanal %s)', source, tostring(radioChannel))
 end)
 
 --- syncs the player talking across all radio members

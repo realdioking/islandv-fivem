@@ -461,7 +461,7 @@ export function registerLaboratories(): void {
         if (!c.loaded || c.fractionId !== lab.fractionId) continue;
         const bag = labBags.get(c.characterId);
         // Phase 3 Heat: Produktion erzeugt Heat für die Gang (Ort: Labor-Eingang)
-        if (bag && produce(lab, bag)) addHeatFor(c, HEAT.labStep, lab.entry);
+        if (bag && produce(lab, bag)) addHeatFor(c, HEAT.labStep, lab.entry, 'drugs'); // HEAT2: Aktivitätsart
       }
     }
   });

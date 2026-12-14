@@ -97,6 +97,21 @@
 									</div>
 								</div>
 								<!-- Bereich Ende -->
+								
+								<!-- Bereich Anfang Army-Streifendienst (ARMYPAT 14.12.2026: Anzeige; Erteilen/Entziehen ab Rang 8 im Dienst, Prüfung serverseitig) -->
+								<div class="fib_comp_db_tile" v-if="fibOverview.patrolClearance">
+									<div class="fib_comp_db_info">Army-Streifendienst:</div>
+									<div class="fib_comp_db_value_l" :style="{ color: fibOverview.patrolClearance.active ? '#006617' : '#66000a' }">
+										{{ fibOverview.patrolClearance.active ? 'freigegeben' : 'nicht freigegeben' }}
+									</div>
+									<div class="fib_comp_db_info">{{ fibOverview.patrolClearance.active ? 'durch' : 'entzogen durch' }} {{ fibOverview.patrolClearance.by }} seit {{ fibOverview.patrolClearance.since }}</div>
+									<div v-if="fibOverview.patrolClearance.canManage">
+										<button v-if="!fibOverview.patrolClearance.active" @click="setPatrolClearance(true)" type="button" class="lspd_emergency_btn_green">Erteilen</button>
+										<button v-else-if="!fibOverview.patrolClearance.locked" @click="setPatrolClearance(false)" type="button" class="lspd_emergency_btn_red">Entziehen</button>
+										<div v-else class="fib_comp_db_info">Entzug erst ab DEFCON 4</div>
+									</div>
+								</div>
+								<!-- Bereich Ende -->
 
                             </div>
 
@@ -568,6 +583,10 @@
             },
             setHomeActiveData: function(data){
                 this.fibOverview = JSON.parse(JSON.stringify(data))
+            },
+            // ARMYPAT 14.12.2026: Army-Streifendienst erteilen (true) / entziehen (false); Server prüft Rang, Dienst und DEFCON
+            setPatrolClearance: function (on) {
+                mp.trigger('laptop_fib_patrolClearance', on)
             },
 			setServiceActive: function (data) {
 				// data kann ein JSON-String oder bereits ein Objekt sein

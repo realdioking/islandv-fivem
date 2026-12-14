@@ -11,6 +11,7 @@ import { addBlip, createWorldPed } from '../core/world-entities';
 import { onPressE } from '../keypress/press-e';
 import { distance3 as dist, roundMoney } from '../../shared/math';
 import { cleanupOrphanTrailers, jobTrailerOf, jobVehicleOf, showJobMenu, spawnJobVehicles } from './job-common';
+import { expMenuInfo, recordRouteTour, registerRouteExperience, routePayFactor } from './route-experience';
 import {
   BUS,
   BUS_LINE,
@@ -53,6 +54,10 @@ import {
  *   wird abgeschlossen, aber nicht bezahlt (Warnung im Log). Ehrliche Fahrten bremst das nicht – der Straßenweg ist
  *   länger als die Luftlinie (≈ 1,3 ×), Luftlinie ÷ 80 km/h bleibt damit unter der realen Fahrzeit.
  * - Geldbeträge mit roundMoney (ADR-023).
+ * - HOME2 (14.12.2026): Berufserfahrung (economy/route-experience.ts). Vollständig und gültig abgeschlossene Touren
+ *   (Trucker: Rundfahrt Hafen → Ziel → Hafen, Lieferfahrer: Tour mit Rückkehr zum Depot, Bus: komplette Linienrunde)
+ *   zählen; jeder Lohn des Jobs erhält den Stufenbonus. Ein ungültiger Abschnitt (Sprung) macht die ganze Tour
+ *   unzählbar (`tourClean`). Stufe/Fortschritt im Job-Menü am Depot.
  */
 const log = createLogger('route-jobs');
 
@@ -161,6 +166,8 @@ interface RouteState {
   sample?: { at: number; vehicle?: Vec3; trailer?: Vec3 };
   /** Abschnitt ungültig (unplausibler Sprung) – der Stopp wird nicht bezahlt */
   invalid: boolean;
+  /** HOME2 14.12.2026: alle Abschnitte der laufenden Tour waren gültig (sonst zählt sie nicht als Berufserfahrung) */
+  tourClean: boolean;
 }
 
 const states = new Map<number, RouteState>();
@@ -233,7 +240,7 @@ function announce(p: IvPlayer, st: RouteState): void {
 export function pressERouteJob(p: IvPlayer, c: Character): boolean {
   const def = ROUTE_JOBS[c.jobId];
   if (!def || dist(p.position, def.depot) > MENU_RANGE) return false;
-  showJobMenu(p, def.name);
+  showJobMenu(p, def.name, expMenuInfo(c, def.id)); // HOME2 14.12.2026: Stufe und Fortschritt der Berufserfahrung
   return true;
 }
 
@@ -249,7 +256,7 @@ export function startRouteJob(p: IvPlayer, c: Character, random: () => number = 
     return;
   }
   if (!spawnJobVehicles(p, c.accountId, def.vehicle)) return;
-  const st: RouteState = { jobId: def.id, point: TRUCKER_DEPOT_DROP, leg: 'target', from: def.depot, since: Date.now(), tour: [], tourIndex: 0, lineIndex: 0, invalid: false };
+  const st: RouteState = { jobId: def.id, point: TRUCKER_DEPOT_DROP, leg: 'target', from: def.depot, since: Date.now(), tour: [], tourIndex: 0, lineIndex: 0, invalid: false, tourClean: true };
   if (def.id === TRUCKER.id) setLeg(st, randomTarget(random), 'target', TRUCKER_DEPOT_DROP);
   else if (def.id === DELIVERY.id) {
     st.tour = planTour(S_DELIVERY_STOPS.get(), random);
@@ -351,11 +358,14 @@ export function routeCheckPoint(p: IvPlayer, c: Character, random: () => number 
   }, def.workTime * 1000);
 }
 
-function pay(p: IvPlayer, c: Character, header: string, text: string, amount: number): void {
-  const money = roundMoney(amount * calendarJobFactor()); // 13.12.2026 Kalender „Bonus Jobs“ (1 = ohne)
+function pay(p: IvPlayer, c: Character, jobId: number, header: string, text: string, amount: number): void {
+  // HOME2 14.12.2026: Lohnbonus der Berufserfahrung (Stufe 1 = Faktor 1, Einstellungen jobs.route.expLevel*BonusPercent)
+  const exp = routePayFactor(c, jobId);
+  const money = roundMoney(amount * calendarJobFactor() * exp); // 13.12.2026 Kalender „Bonus Jobs“ (1 = ohne)
   if (money > 0) c.workedMoney = roundMoney(c.workedMoney + money);
   trackAchievement(c, 'routeStops'); // Erfolge: gültig erledigter Routenjob-Auftrag (13.12.2026)
-  notify(p, 'green', header, `${text} +${money} $ (Auszahlung zum Payday)`);
+  const expText = exp > 1 ? `, inkl. +${Math.round((exp - 1) * 100)} % Berufserfahrung` : '';
+  notify(p, 'green', header, `${text} +${money} $ (Auszahlung zum Payday${expText})`);
 }
 
 function complete(p: IvPlayer, c: Character, st: RouteState, random: () => number): void {
@@ -365,12 +375,18 @@ function complete(p: IvPlayer, c: Character, st: RouteState, random: () => numbe
   const valid = !st.invalid;
   if (!valid) notify(p, 'red', 'Arbeit', 'Diese Fahrt war nicht plausibel – für diesen Stopp gibt es keinen Lohn.');
   const earn = (header: string, text: string, amount: number) => {
-    if (valid) pay(p, c, header, text, amount);
+    if (valid) pay(p, c, st.jobId, header, text, amount);
   };
+  // HOME2 14.12.2026: Tour zählt für die Berufserfahrung nur, wenn alle ihre Abschnitte gültig waren
+  if (!valid) st.tourClean = false;
+  let tourDone = false;
   if (st.jobId === TRUCKER.id) {
     earn('Trucker', st.leg === 'target' ? `Fracht in ${here.name} abgeliefert.` : 'Rückfracht im Hafen abgeliefert.', truckerPay(st.from, here));
     if (st.leg === 'target') setLeg(st, TRUCKER_DEPOT_DROP, 'depot', here);
-    else setLeg(st, randomTarget(random), 'target', here);
+    else {
+      tourDone = true; // Rundfahrt Hafen → Ziel → Hafen abgeschlossen
+      setLeg(st, randomTarget(random), 'target', here);
+    }
   } else if (st.jobId === DELIVERY.id) {
     if (st.leg === 'stop') {
       earn('Lieferdienst', `Paket bei ${here.name} abgegeben.`, S_DELIVERY_PER_STOP.get());
@@ -379,6 +395,7 @@ function complete(p: IvPlayer, c: Character, st: RouteState, random: () => numbe
       else setLeg(st, DELIVERY_DEPOT_DROP, 'depot', here);
     } else {
       earn('Lieferdienst', 'Tour abgeschlossen.', S_DELIVERY_BONUS.get());
+      tourDone = true;
       st.tour = planTour(S_DELIVERY_STOPS.get(), random);
       st.tourIndex = 0;
       setLeg(st, st.tour[0]!, 'stop', here);
@@ -386,7 +403,12 @@ function complete(p: IvPlayer, c: Character, st: RouteState, random: () => numbe
   } else {
     earn('Linie 1', `Haltestelle ${here.name} bedient.`, S_BUS_PER_STOP.get());
     st.lineIndex = (st.lineIndex + 1) % BUS_LINE.length;
+    if (st.lineIndex === 0) tourDone = true; // letzte Haltestelle der Linie bedient – Runde komplett
     setLeg(st, BUS_LINE[st.lineIndex]!, 'stop', here);
+  }
+  if (tourDone) {
+    if (st.tourClean) recordRouteTour(c, st.jobId);
+    st.tourClean = true; // nächste Tour beginnt
   }
   // Bezugspunkt der Abtastung sofort setzen – sonst bliebe ein Sprung direkt nach dem Stopp bis zur ersten Abtastung unerkannt
   st.sample = takeSample(c.accountId, st, Date.now());
@@ -448,6 +470,7 @@ export function spawnRouteJobDepots(): void {
 export function registerRouteJobs(): void {
   onPressE('routeJob', pressERouteJob);
   every('routeJobSample', SAMPLE_MS, () => sampleRouteVehicles());
+  registerRouteExperience(); // HOME2 14.12.2026: Berufserfahrung (Laden/Speichern, Erfolge)
 }
 
 /** Für Tests */

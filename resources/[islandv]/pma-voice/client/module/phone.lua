@@ -3,11 +3,16 @@ local callChannel = 0
 RegisterNetEvent('pma-voice:syncCallData', function(callTable, channel)
 	callData = callTable
 	handleRadioAndCallInit()
+	-- IslandV-Patch VOICESEC (14.12.2026): Telefonpartner sind jetzt Spieler-Ziele (vorher Kanalziele im
+	-- 200-ms-Takt, per MumbleAddVoiceChannelListen abhörbar) → Ziel sofort neu setzen
+	refreshVoiceTargets()
 end)
 
 RegisterNetEvent('pma-voice:addPlayerToCall', function(plySource)
 	toggleVoice(plySource, true, 'call')
 	callData[plySource] = true
+	-- IslandV-Patch VOICESEC: neuer Gesprächsteilnehmer sofort ins Spieler-Ziel
+	refreshVoiceTargets()
 end)
 
 RegisterNetEvent('pma-voice:removePlayerFromCall', function(plySource)
@@ -18,25 +23,24 @@ RegisterNetEvent('pma-voice:removePlayerFromCall', function(plySource)
 			end
 		end
 		callData = {}
-		MumbleClearVoiceTargetPlayers(voiceTarget)
-		addVoiceTargets((radioPressed and isRadioEnabled()) and radioData or {}, callData)
+		-- IslandV-Patch VOICESEC: statt Leeren + Teil-Neuaufbau (Nähe-Ziele fehlten bis zum nächsten Takt) das
+		-- vollständige Spieler-Ziel neu bilden
+		refreshVoiceTargets()
 	else
 		callData[plySource] = nil
 		toggleVoice(plySource, radioData[plySource], 'call')
-		if MumbleIsPlayerTalking(PlayerId()) then
-			MumbleClearVoiceTargetPlayers(voiceTarget)
-			addVoiceTargets((radioPressed and isRadioEnabled()) and radioData or {}, callData)
-		end
+		-- IslandV-Patch VOICESEC: ausgeschiedenen Teilnehmer sofort aus dem Ziel nehmen (Original nur beim Sprechen)
+		refreshVoiceTargets()
 	end
 end)
 
 function setCallChannel(channel)
 	if GetConvarInt('voice_enableCalls', 1) ~= 1 then return end
-	TriggerServerEvent('pma-voice:setPlayerCall', channel)
-	callChannel = channel
-	sendUIMessage({
-		callInfo = channel
-	})
+	-- IslandV-Patch VOICESEC (14.12.2026): Call-Channels setzt allein der IslandV-Server (Export setPlayerCall).
+	-- Kein pma-voice:setPlayerCall mehr an den Server (der gepatchte Server lehnt es ab, IslandV meldet es dem
+	-- Anti-Cheat). Lokaler Merker/UI bleiben unverändert, da der Kanal nicht gesetzt wird (Original: callChannel = channel
+	-- und sendUIMessage({ callInfo = channel })).
+	logger.warn('setCallChannel(%s) vom Client ignoriert – Call-Channels setzt der Server', tostring(channel))
 end
 
 exports('setCallChannel', setCallChannel)

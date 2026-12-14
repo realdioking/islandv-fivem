@@ -1,8 +1,8 @@
 import { emitAll } from '../core/events';
 import { hooks } from '../core/hooks';
 import { announceAll } from '../core/notify';
-import { world } from '../core/world';
 import { every } from '../core/timers';
+import { setDefconLevel } from '../fraction/army-patrol';
 
 /**
  * WRL-04 Uhrzeit. Bestand (player/index.js syncTime): jeder Client setzte jeden Frame die Uhrzeit seines eigenen
@@ -28,7 +28,7 @@ export function checkDefcon(now = new Date()): void {
   const key = `${now.toDateString()} ${now.getHours()}`;
   if (key === lastDefcon) return;
   lastDefcon = key;
-  world.defconLevel = level;
+  setDefconLevel(level); // ARMYPAT 14.12.2026: Streifendienst-Freigabe der Army folgt der DEFCON-Stufe
   announceAll('DEFCON', `Es wurde DEFCON ${level} ausgerufen!`, '773f3f', 20);
 }
 

@@ -197,6 +197,19 @@ describe('Lieferung', () => {
     expect(notes(2).some((t) => t.includes('Küste'))).toBe(true);
     expect(events(2, 'radar_unmark').length).toBeGreaterThanOrEqual(1);
   });
+  it('HEAT2 (14.12.2026): Heat je erfolgreicher Lieferung am Abgabepunkt, gescheiterte Fahrt ohne Heat', async () => {
+    const H = await import('../src/server/fraction/heat');
+    H.resetHeatForTests();
+    SM.startSmuggle(crook, 0);
+    drive(601, 0, 1000, 0);
+    expect(H.heatOf('c:100')).toBe(H.HEAT.smugglingDelivery);
+    expect(H.heatEntry('c:100')!.activity).toBe('smuggling');
+    expect(H.heatEntry('c:100')!.pos).toEqual(SEA.drop);
+    H.resetHeatForTests();
+    SM.startSmuggle(gangster, 10 * 3_600_000);
+    SM.endSmuggle(gangster, 'cancelled');
+    expect(H.heatOf('f:12')).toBe(0);
+  });
   it('Army außer Dienst bekommt keine Ortung', () => {
     army.duty = false;
     SM.startSmuggle(crook, 0);

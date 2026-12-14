@@ -300,7 +300,7 @@ describe('Gesamtprüfung 13.12.2026: Disconnect während des Abschlusses', () =>
     expect(ran('INSERT INTO `fence_sale`')).toHaveLength(0);
   });
 
-  it('Rückfall: Charakter nach dem INSERT entladen → Gutschrift per DB aufs Bankkonto, Aufteilung gespeichert', async () => {
+  it('Rückfall: Charakter nach dem INSERT entladen → Schwarzgeld-Bündel per DB ins Inventar, Rest aufs Bankkonto (ECO2 14.12.2026)', async () => {
     const c = fresh(13);
     c.inv.addItem(722, 1); // 650 $
     const release = gate();
@@ -312,10 +312,16 @@ describe('Gesamtprüfung 13.12.2026: Disconnect während des Abschlusses', () =>
     release();
     const r = await sale;
     expect(r.ok).toBe(true);
+    expect(r.text).toContain('Schwarzgeld');
     expect(r.text).toContain('Bankkonto');
+    // ECO2 14.12.2026: 600 $ als 6 Bündel Item 710 (Zuschlag auf vorhandene Menge), 50 $ Rest aufs Bankkonto
+    const dirty = ran('`amount` = `amount` + VALUES(`amount`)')[0]!;
+    expect(dirty.sql).toContain('ON DUPLICATE KEY UPDATE `amount` = `amount` + VALUES(`amount`)');
+    expect(dirty.params).toEqual([c.characterId, 710, 6]);
+    expect(ran('INSERT INTO `log_dirty_money`')[0]!.params.slice(0, 2)).toEqual([c.characterId, 600]);
     const credit = ran('UPDATE `characters` SET `moneyBank` = `moneyBank` + ?')[0]!;
-    expect(credit.params).toEqual([650, c.characterId]);
-    expect(ran('UPDATE `fence_sale` SET `dirty` = 0')[0]!.params).toEqual([650, 42]);
+    expect(credit.params).toEqual([50, c.characterId]);
+    expect(ran('UPDATE `fence_sale` SET `dirty` = ?').at(-1)!.params).toEqual([600, 50, 42]);
     expect(c.inv.getItemAmount(710)).toBe(0); // nichts an den entladenen Charakter im Speicher
     expect(c.moneyHand).toBe(0);
   });

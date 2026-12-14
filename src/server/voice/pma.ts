@@ -1,20 +1,30 @@
 import { randomInt } from 'node:crypto';
+import { admitClientReport, detect } from '../anticheat/strikes';
+import { characterOf } from '../character/character';
 import { createLogger } from '../core/logger';
 import { players, type IvPlayer } from '../core/player';
 
 /**
- * VOICE 14.12.2026 – Brücke zu pma-voice (resources/[islandv]/pma-voice, unverändert, siehe HERKUNFT.txt; ADR-005).
+ * VOICE 14.12.2026 – Brücke zu pma-voice (resources/[islandv]/pma-voice, siehe HERKUNFT.txt und ISLANDV-PATCHES.md;
+ * ADR-005).
  *
- * pma-voice selbst wird nicht verändert. Alles läuft über seine Server-Exporte:
+ * Alles läuft über die Server-Exporte von pma-voice:
  * - setPlayerRadio(src, kanal) / addChannelCheck(kanal, cb) – Funkkanäle,
  * - setPlayerCall(src, kanal) – Telefon (1:1 und Gruppe teilen sich je Gespräch einen Call-Channel).
  *
- * Sicherheit (pma nimmt die Net-Events pma-voice:setPlayerRadio/setPlayerCall von JEDEM Client an):
- * - Funk: Jeder Kanal, den der Server vergibt, bekommt eine Prüfung (addChannelCheck): beitreten darf nur, wem der
- *   Server genau diesen Kanal zugewiesen hat (funkKanal). Kanäle ohne Prüfung sind nie vergeben – dort ist niemand.
- * - Telefon: pma prüft Call-Channels gar nicht. Deshalb sind die Kanalnummern zufällig (1 … 2³¹−1, nicht erratbar),
- *   und der Server gleicht laufend ab: Weicht der von pma gesetzte State-Bag `callChannel`/`radioChannel` vom
- *   Serverzustand ab, wird er sofort (Net-Event) bzw. spätestens im Sekundentakt (syncVoice) zurückgesetzt.
+ * Sicherheit:
+ * - VOICESEC 14.12.2026: pma-voice ist gepatcht (IslandV-Patch) – der pma-Server lehnt die Net-Events
+ *   pma-voice:setPlayerRadio/setPlayerCall von Clients ab; Kanäle setzt allein dieser Server. Jedes solche Event, das
+ *   vom Serverzustand abweicht, wird dem Anti-Cheat gemeldet (registerPmaGuards, Stufenmodell, kein Auto-Bann). Der
+ *   Abgleich-Anstoß läuft ohne Ratenlimit (eigenes onNet statt onClient): vorher konnte ein Client das Event spammen,
+ *   bis das Ratenlimit griff – dann fiel der sofortige Abgleich aus und pma führte ihn bis zum nächsten Takt im Kanal.
+ * - Funk: Jeder Kanal, den der Server vergibt, bekommt zusätzlich eine Prüfung (addChannelCheck): beitreten darf nur,
+ *   wem der Server genau diesen Kanal zugewiesen hat (funkKanal) – greift auch bei ungepatchtem pma.
+ * - Telefon: Kanalnummern zufällig (1 … 2³¹−1, nicht erratbar), und der Server gleicht laufend ab: Weicht der von pma
+ *   gesetzte State-Bag `callChannel`/`radioChannel` vom Serverzustand ab, wird er sofort (Net-Event) bzw. spätestens
+ *   im Sekundentakt (syncVoice) zurückgesetzt.
+ * - Mithören über Mumble-Kanäle (MumbleAddVoiceChannelListen) verhindert der Client-Patch in pma-voice: Stimme geht
+ *   nur noch an Spieler-Ziele (siehe docs/specs/VOICE-pma.md, Abschnitt Sicherheit).
  * Ist pma-voice nicht gestartet (Tests, Fehlstart), tut die Brücke nichts.
  */
 const log = createLogger('voice');
@@ -201,6 +211,85 @@ export function scheduleReconcile(src: number): void {
     const p = players.find(src);
     if (p) reconcilePlayer(p);
   }, 0);
+}
+
+/* ---------- VOICESEC 14.12.2026: Client-Events von pma, Neustart von pma ---------- */
+
+export type PmaChannelKind = 'radio' | 'call';
+/** AC-Prüfung (anticheat/strikes.ts) für manipulierte pma-Kanal-Events */
+export const AC_DETECTOR_VOICE = 'voice';
+
+/** Kanal, den der Server für diesen Spieler vorsieht (pma-Zählung: 0 = kein Funk/Gespräch) */
+export const expectedChannel = (kind: PmaChannelKind, p: IvPlayer): number => (kind === 'radio' ? expectedRadio(p) : expectedCallOf(p.id));
+
+/**
+ * Weicht ein vom Client gesendeter pma-Kanal vom Serverzustand ab? pma wandelt mit tonumber – Zahl oder Ziffernfolge
+ * zählt als Kanal, alles andere (Objekt, Bool, leer) ist immer eine Abweichung.
+ */
+export function pmaEventDeviates(kind: PmaChannelKind, p: IvPlayer, raw: unknown): boolean {
+  if (typeof raw !== 'number' && !(typeof raw === 'string' && raw.trim() !== '')) return true;
+  const n = Number(raw);
+  return !Number.isFinite(n) || n !== expectedChannel(kind, p);
+}
+
+/** Kanalwert fürs Log ohne Rohdaten des Clients (nur Zahl oder Typ) */
+const describeRaw = (raw: unknown): string => (typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : `<${typeof raw}>`);
+
+/**
+ * Ein Client hat pma-voice:setPlayerRadio/setPlayerCall gesendet. IslandV-Clients tun das nie (pma-Client gepatcht);
+ * weicht der Wert vom Serverzustand ab, ist es eine Manipulation → Anti-Cheat (Stufe „leicht“, je Account und Art
+ * höchstens alle 30 s – admitClientReport; danach gilt das Stufenmodell, kein Auto-Bann). Unabhängig davon wird der
+ * Abgleich angestoßen (falls pma ungepatcht wäre und den Kanal übernommen hätte).
+ */
+export function handlePmaChannelEvent(kind: PmaChannelKind, src: number, raw: unknown, now = Date.now()): void {
+  const p = players.find(src);
+  if (!p) return;
+  scheduleReconcile(p.id);
+  if (!pmaEventDeviates(kind, p, raw)) return;
+  const c = characterOf(p);
+  const event = kind === 'radio' ? 'pma-voice:setPlayerRadio' : 'pma-voice:setPlayerCall';
+  if (!c || !c.loaded) {
+    log.debug(`${event} von Spieler ${src} ohne geladenen Charakter verworfen`);
+    return;
+  }
+  const suppressed = admitClientReport(c.accountId, `voice_${kind}`, now);
+  if (suppressed === null) return;
+  const extra = suppressed > 0 ? ` (+${suppressed} weitere seit der letzten Meldung)` : '';
+  void detect(c, AC_DETECTOR_VOICE, 'soft', `${event}(${describeRaw(raw)}) ohne Serverfreigabe, Server: ${expectedChannel(kind, p)}${extra}`, now).catch((e) =>
+    log.error('Anti-Cheat-Meldung (Voice) fehlgeschlagen', e),
+  );
+}
+
+/** Wartezeit nach dem Start von pma-voice: pma legt in seinem ersten Thread-Durchlauf voiceData aller Spieler neu an */
+export const PMA_RESYNC_DELAY_MS = 1000;
+
+/**
+ * pma-voice wurde (neu) gestartet: pma hat Funk-/Call-Daten und Kanalprüfungen verloren, die State-Bags der Spieler
+ * stehen aber noch auf den alten Kanälen (der Abgleich sähe beim Telefon keine Abweichung). Früher schickte der
+ * pma-Client die Kanäle neu (Net-Event) – das ist mit dem Patch abgelehnt, daher stellt der Server alles selbst her.
+ */
+export function resyncAfterPmaStart(api: PmaVoiceApi | null = pmaApi()): void {
+  registeredChecks.clear();
+  appliedRadio.clear();
+  if (!api) return;
+  for (const p of players.all()) {
+    applyRadio(p, api);
+    const call = expectedCallOf(p.id);
+    if (call !== 0) safe(`setPlayerCall(${p.id}, ${call})`, () => api.setPlayerCall(p.id, call));
+  }
+  log.info('pma-voice gestartet – Funk- und Call-Channels wiederhergestellt');
+}
+
+/**
+ * Eigene onNet-Handler (bewusst ohne core/events-Ratenlimit): Sie stoßen nur den Abgleich an (je Spieler höchstens
+ * einmal je Durchlauf) und melden dem Anti-Cheat gedrosselt – ein Spammer kann den Abgleich so nicht mehr aushebeln.
+ */
+export function registerPmaGuards(): void {
+  onNet('pma-voice:setPlayerRadio', (raw: unknown) => handlePmaChannelEvent('radio', Number(source), raw));
+  onNet('pma-voice:setPlayerCall', (raw: unknown) => handlePmaChannelEvent('call', Number(source), raw));
+  on('onServerResourceStart', (res: string) => {
+    if (res === PMA_RESOURCE) setTimeout(() => resyncAfterPmaStart(), PMA_RESYNC_DELAY_MS);
+  });
 }
 
 /** Beim Verlassen: Merker leeren (pma räumt Funk/Telefon selbst bei playerDropped auf) */

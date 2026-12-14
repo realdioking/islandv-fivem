@@ -24,6 +24,9 @@
                         <button v-on:click="openLocalTab('supportmoneyflowActive')" class="support_comp_nav_item flex-fill">
                             <i class="fas fa-coins support_comp_nav_item_i"></i> Geldfluss
                         </button>
+                        <button v-on:click="openLocalTab('supportitemflowActive')" class="support_comp_nav_item flex-fill">
+                            <i class="fas fa-boxes support_comp_nav_item_i"></i> Itemfluss
+                        </button>
                         <button v-on:click="openLocalTab('supportlifeinvaderActive')" class="support_comp_nav_item flex-fill">
                             <i class="fas fa-bullhorn support_comp_nav_item_i"></i> Lifeinvader
                         </button>
@@ -307,6 +310,74 @@
                         </div>
                     </div>
 
+                    <!-- OPS2 14.12.2026 Itemfluss: Herkunft von Items je Spieler aus den Item-Logs (Weitergaben, Verschiebungen, Entfernen, Benutzen),
+                         optional ein Item; serverweit größte Item-Zuwächse (Dupe-Frühwarnung). Recht support.itemflow, Admin-Log beim Abruf. -->
+                    <div id="itemflow" class="tk_tab" v-show="isActiveTab('supportitemflowActive')">
+                        <div class="support_comp_db_tile_titlebar">Itemfluss</div>
+                        <div class="tk_toolbar">
+                            <input v-model="itf.query" class="support_search_input tk_search" maxlength="64" placeholder="Name, Accountname oder Charakter-ID" @keyup.enter="itfSearch()">
+                            <button class="support_emergency_btn_green tk_btn" @click="itfSearch()">Suchen</button>
+                            <input v-model="itf.itemId" class="support_search_input tk_btn" maxlength="9" placeholder="Item-ID (leer = alle)" @keyup.enter="itfReload()">
+                            <select v-model.number="itf.hours" class="tk_select" @change="itfReload()">
+                                <option v-for="h in itfHours" :key="h" :value="h">letzte {{ h }} h</option>
+                            </select>
+                            <button class="support_emergency_btn_blue tk_btn" @click="itfLoadTop()">Größte Zuwächse</button>
+                        </div>
+                        <div class="tk_split">
+                            <div class="tk_list">
+                                <div v-if="!itf.hits.length" class="sp_empty tk_pad">Spieler suchen (auch offline).</div>
+                                <div v-for="h in itf.hits" :key="h.id" class="tk_item" :class="{ tk_sel: itf.view === 'player' && itf.result && itf.result.character.id === h.id }" @click="itfLoad(h.id)">
+                                    <div class="tk_item_head"><b>{{ h.name }}</b></div>
+                                    <div class="tk_item_meta">{{ h.account }} · Charakter #{{ h.id }}</div>
+                                </div>
+                            </div>
+                            <div class="tk_detail">
+                                <div v-if="itf.loading" class="sp_empty tk_pad">Lade …</div>
+                                <div v-else-if="itf.view === 'top' && itf.top" class="tk_messages">
+                                    <div class="tk_detail_title">Größte Item-Zuwächse · letzte {{ itf.top.hours }} h</div>
+                                    <div class="tk_detail_meta">auffällig ab {{ itf.top.amountThreshold }} Stück je Item bzw. {{ itf.top.movesThreshold }} Verschiebungen (/settings, Kategorie Betrieb)</div>
+                                    <div class="mf_section">
+                                        <div class="mf_section_title">Zuwächse je Charakter und Item</div>
+                                        <div v-if="!itf.top.gains.length" class="sp_empty">Keine Auffälligkeiten.</div>
+                                        <table v-else class="mf_table">
+                                            <tr><th>Spieler</th><th>Item</th><th>Weg</th><th class="mf_num">Vorgänge</th><th class="mf_num">Stück</th></tr>
+                                            <tr v-for="(g, i) in itf.top.gains" :key="'g' + i" :class="{ mf_click: g.characterId }" @click="g.characterId && itfLoad(g.characterId)">
+                                                <td>{{ g.name }}<span v-if="g.characterId"> (#{{ g.characterId }})</span></td><td>{{ g.item }} ({{ g.itemId }})</td><td>{{ g.via }}</td>
+                                                <td class="mf_num">{{ g.count }}</td><td class="mf_num mf_in">+{{ g.amount }}</td>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                    <div class="mf_section">
+                                        <div class="mf_section_title">Viele Verschiebungen</div>
+                                        <div v-if="!itf.top.moves.length" class="sp_empty">Keine Auffälligkeiten.</div>
+                                        <table v-else class="mf_table">
+                                            <tr><th>Spieler</th><th class="mf_num">Verschiebungen</th><th class="mf_num">Stück</th></tr>
+                                            <tr v-for="m in itf.top.moves" :key="'m' + m.characterId" class="mf_click" @click="itfLoad(m.characterId)">
+                                                <td>{{ m.name }} (#{{ m.characterId }})</td><td class="mf_num">{{ m.moves }}</td><td class="mf_num">{{ m.amount }}</td>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                </div>
+                                <div v-else-if="itf.view === 'player' && itf.result" class="tk_messages">
+                                    <div class="tk_detail_title">{{ itf.result.character.name }} ({{ itf.result.character.account }}, #{{ itf.result.character.id }}) · letzte {{ itf.result.hours }} h<span v-if="itf.result.item"> · {{ itf.result.item }} ({{ itf.result.itemId }})</span></div>
+                                    <div class="tk_detail_meta">Aus den Item-Logs. Käufe, Herstellung, Farming und Admin-Vergaben werden nicht protokolliert und fehlen hier.</div>
+                                    <div v-for="sec in itfSections" :key="sec.key" class="mf_section">
+                                        <div class="mf_section_title">{{ sec.title }}</div>
+                                        <div v-if="!itf.result[sec.key].length" class="sp_empty">Keine Einträge.</div>
+                                        <table v-else class="mf_table">
+                                            <tr><th>Item</th><th>{{ sec.via }}</th><th class="mf_num">Vorgänge</th><th class="mf_num">Stück</th><th>Zuletzt</th></tr>
+                                            <tr v-for="(e, i) in itf.result[sec.key]" :key="i">
+                                                <td>{{ e.item }} ({{ e.itemId }})</td><td class="mf_reason">{{ e.via }}</td><td class="mf_num">{{ e.count }}</td>
+                                                <td class="mf_num" :class="sec.sign > 0 ? 'mf_in' : sec.sign < 0 ? 'mf_out' : ''">{{ e.amount }}</td><td>{{ e.last }}</td>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                </div>
+                                <div v-else class="sp_empty tk_pad">Spieler wählen oder „Größte Zuwächse“ laden. Jeder Abruf wird im Admin-Log vermerkt.</div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- 13.12.2026 Lifeinvader-Moderation: gemeldete/ausgeblendete Anzeigen, Aktionen mit Grund (Recht welt.lifeinvaderModerate, Admin-Log) -->
                     <div id="lifeinvader" class="tk_tab" v-show="isActiveTab('supportlifeinvaderActive')">
                         <div class="support_comp_db_tile_titlebar">Lifeinvader- und Weazel-News-Moderation</div>
@@ -407,6 +478,10 @@
                                 <button type="submit" v-on:click="openMoneyflow"
                                     class="support_emergency_btn_blue support_modal_btn">
                                     Geldfluss
+                                </button>
+                                <button type="submit" v-on:click="openItemflow"
+                                    class="support_emergency_btn_blue support_modal_btn">
+                                    Itemfluss
                                 </button>
                                 <button v-if="can('recreate')" type="submit" v-on:click="confirmRecreate"
                                     class="support_emergency_btn_yellow support_modal_btn">
@@ -639,6 +714,17 @@
                     { key: 'business', title: 'Buchungen in Business-Kassen (+ = in die Kasse)', source: 'Business' },
                 ],
                 mf: { query: '', hours: 24, hits: [], result: null, top: null, view: '', loading: false },
+                // Itemfluss (OPS2 14.12.2026); view: 'player' | 'top'; sign: Richtung für die Farbe
+                itfHours: [1, 24, 72, 168],
+                itfSections: [
+                    { key: 'received', title: 'Erhalten von Spielern (Weitergabe)', via: 'Von', sign: 1 },
+                    { key: 'given', title: 'Gegeben an Spieler', via: 'An', sign: -1 },
+                    { key: 'moved', title: 'Verschiebungen zwischen Inventaren', via: 'Weg', sign: 0 },
+                    { key: 'removed', title: 'Entfernt/weggeworfen (durch ihn)', via: 'Wo', sign: -1 },
+                    { key: 'removedByOthers', title: 'Bei ihm entfernt durch andere', via: 'Wer', sign: -1 },
+                    { key: 'used', title: 'Benutzt', via: '', sign: -1 },
+                ],
+                itf: { query: '', hours: 24, itemId: '', hits: [], result: null, top: null, view: '', loading: false },
                 // Lifeinvader-Moderation (13.12.2026)
                 li: { filter: 'reported', ads: [], reasons: {}, loaded: false },
             }
@@ -800,6 +886,19 @@
                     this.mf.view = 'top';
                     this.mf.loading = false;
                 }
+                if(window == "itemflowSearch"){
+                    this.itf.hits = JSON.parse(val);
+                }
+                if(window == "itemflow"){
+                    this.itf.result = JSON.parse(val);
+                    this.itf.view = 'player';
+                    this.itf.loading = false;
+                }
+                if(window == "itemflowTop"){
+                    this.itf.top = JSON.parse(val);
+                    this.itf.view = 'top';
+                    this.itf.loading = false;
+                }
                 if(window == "lifeinvader"){
                     const d = JSON.parse(val);
                     if (d.filter === this.li.filter) {
@@ -886,6 +985,40 @@
                 this.closeAdminPanel();
                 this.choice = 'supportmoneyflowActive';
                 this.mfLoad(id);
+            },
+            itfSearch: function () {
+                const q = this.itf.query.trim();
+                if (q.length < 2) return;
+                mp.trigger("laptop_support_itemflow_search", q);
+            },
+            /** Item-ID aus dem Feld: leer/ungültig = alle Items (0); der Server prüft erneut */
+            itfItemId: function () {
+                const n = parseInt(String(this.itf.itemId).trim(), 10);
+                return Number.isInteger(n) && n > 0 ? n : 0;
+            },
+            itfLoad: function (characterId) {
+                this.itf.loading = true;
+                this.itf.view = 'player';
+                mp.trigger("laptop_support_itemflow_load", characterId, this.itf.hours, this.itfItemId());
+                setTimeout(() => { this.itf.loading = false }, 5000);
+            },
+            itfLoadTop: function () {
+                this.itf.loading = true;
+                this.itf.view = 'top';
+                mp.trigger("laptop_support_itemflow_top", this.itf.hours);
+                setTimeout(() => { this.itf.loading = false }, 5000);
+            },
+            itfReload: function () {
+                if (this.itf.view === 'top') return this.itfLoadTop();
+                if (this.itf.view === 'player' && this.itf.result) return this.itfLoad(this.itf.result.character.id);
+            },
+            /** aus dem Adminpanel: Itemfluss des Charakters öffnen */
+            openItemflow: function () {
+                if (!this.detail) return;
+                const id = this.detail.characterId;
+                this.closeAdminPanel();
+                this.choice = 'supportitemflowActive';
+                this.itfLoad(id);
             },
             liLoad: function () {
                 this.li.loaded = false;

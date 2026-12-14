@@ -23,13 +23,14 @@ Object.assign(g, {
 
 /* ---------- kleine In-Memory-DB ---------- */
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
-const rankRights = new Map<string, number>();
+/** RIGHTS 14.12.2026: Mindestrang je Recht (admin_right_min_rank) */
+const minRankRows = new Map<string, number>();
 const roles: { account_id: number; role: string }[] = [];
 const warns: { id: number; account_id: number; admin_account: number; reason: string; created_at: Date; revoked_at: Date | null }[] = [];
 const accounts: Record<number, { warns: number; timeban: string | null; teamver: number; frakver: number; username: string }> = {};
 const fakeDb: Queryable = {
   async query<T extends Row = Row>(sql: string, p: readonly SqlParam[] = []): Promise<T[]> {
-    if (sql.includes('FROM `admin_rank_rights`')) return [...rankRights].map(([k, allowed]) => ({ rank: Number(k.split('|')[0]), right_key: k.split('|')[1], allowed })) as unknown as T[];
+    if (sql.includes('FROM `admin_right_min_rank`')) return [...minRankRows].map(([right_key, min_rank]) => ({ right_key, min_rank })) as unknown as T[];
     if (sql.includes('FROM `account_roles` WHERE')) return roles.filter((r) => r.account_id === p[0]) as unknown as T[];
     if (sql.includes('GROUP_CONCAT')) {
       return Object.entries(accounts)
@@ -43,9 +44,8 @@ const fakeDb: Queryable = {
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
-    if (sql.startsWith('INSERT INTO `admin_rank_rights`')) rankRights.set(`${params[0]}|${params[1]}`, Number(params[2]));
-    if (sql.startsWith('DELETE FROM `admin_rank_rights` WHERE `rank` = ? AND')) rankRights.delete(`${params[0]}|${params[1]}`);
-    if (sql.startsWith('DELETE FROM `admin_rank_rights` WHERE `rank` = ?') && !sql.includes('AND')) for (const k of [...rankRights.keys()]) if (k.startsWith(`${params[0]}|`)) rankRights.delete(k);
+    if (sql.startsWith('INSERT INTO `admin_right_min_rank`')) minRankRows.set(String(params[0]), Number(params[1]));
+    if (sql.startsWith('DELETE FROM `admin_right_min_rank` WHERE `right_key` = ?')) minRankRows.delete(String(params[0]));
     if (sql.startsWith('INSERT IGNORE INTO `account_roles`')) roles.push({ account_id: Number(params[0]), role: String(params[1]) });
     if (sql.startsWith('DELETE FROM `account_roles`')) roles.splice(roles.findIndex((r) => r.account_id === params[0] && r.role === params[1]), 1);
     if (sql.startsWith('INSERT INTO `account_warn`')) warns.push({ id: warns.length + 1, account_id: Number(params[0]), admin_account: Number(params[1]), reason: String(params[2]), created_at: new Date(), revoked_at: null });
@@ -126,13 +126,31 @@ describe('Rechte-Kern', () => {
     expect(() => rights.defineRight({ key: 'test.ab5', label: 'x', category: 'Test', minRank: 3 })).toThrow(/doppelt/);
   });
 
-  it('Häkchen speichern nur Abweichungen, Rang 8 ist nicht einstellbar', async () => {
-    await rights.setRankRight(fakeDb, 4, 'test.ab5', true);
-    expect(rankRights.get('4|test.ab5')).toBe(1);
-    expect(rights.rankAllowed('test.ab5', 4)).toBe(true);
-    await rights.setRankRight(fakeDb, 4, 'test.ab5', false);
-    expect(rankRights.has('4|test.ab5')).toBe(false);
-    await expect(rights.setRankRight(fakeDb, 8, 'test.ab5', false)).rejects.toThrow();
+  it('RIGHTS: Mindestrang vererbt nach oben, speichert nur Abweichungen, „niemand“ = nur Rang 8', async () => {
+    await rights.setMinRank(fakeDb, 'test.ab5', 3, 10);
+    expect(minRankRows.get('test.ab5')).toBe(3);
+    expect([1, 2, 3, 4, 5, 6, 7, 8].map((r) => rights.rankAllowed('test.ab5', r))).toEqual([false, false, true, true, true, true, true, true]);
+    expect(rights.minRankOf('test.ab5')).toBe(3);
+    await rights.setMinRank(fakeDb, 'test.ab5', rights.NOBODY_RANK);
+    expect([1, 7, 8].map((r) => rights.rankAllowed('test.ab5', r))).toEqual([false, false, true]);
+    await rights.setMinRank(fakeDb, 'test.ab5', 5); // = Standard → Zeile entfernt
+    expect(minRankRows.has('test.ab5')).toBe(false);
+    expect([4, 5].map((r) => rights.rankAllowed('test.ab5', r))).toEqual([false, true]);
+    await expect(rights.setMinRank(fakeDb, 'test.ab5', 0)).rejects.toThrow();
+    await expect(rights.setMinRank(fakeDb, 'test.ab5', 9)).rejects.toThrow();
+    await expect(rights.setMinRank(fakeDb, 'test.gibtsnicht', 3)).rejects.toThrow();
+  });
+
+  it('RIGHTS: defaultRanks zählt als Mindestrang (niedrigster Rang), laden ignoriert ungültige Werte', async () => {
+    expect(rights.minRankOf('test.only7')).toBe(7);
+    minRankRows.set('test.ab5', 2);
+    minRankRows.set('test.only7', 42);
+    await rights.loadRankRights(fakeDb);
+    expect(rights.minRankOf('test.ab5')).toBe(2);
+    expect(rights.minRankOf('test.only7')).toBe(7);
+    minRankRows.clear();
+    await rights.loadRankRights(fakeDb);
+    expect(rights.minRankOf('test.ab5')).toBe(5);
   });
 
   it('Zusatzrolle gibt das Recht unabhängig vom Rang', () => {
@@ -151,18 +169,37 @@ describe('Rechte-Panel (/rechte)', () => {
     await run(owner, '/rechte');
     const data = JSON.parse(String(to(1, 'window_show')[0]!.args[1]));
     expect(data.ranks).toHaveLength(7);
-    expect(data.rights.find((r: { key: string }) => r.key === 'moderation.warn')).toMatchObject({ allowed: [false, false, true, true, true, true, true] });
+    expect(data.nobodyRank).toBe(8);
+    expect(data.rights.find((r: { key: string }) => r.key === 'moderation.warn')).toMatchObject({ minRank: 3, defaultMinRank: 3 });
   });
 
-  it('Häkchen setzen wirkt sofort und wird geloggt; Rang 4 kann es nicht', async () => {
-    await fire('rights_toggle', 2, 2, 'moderation.tban', true);
+  it('RIGHTS: Mindestrang setzen wirkt sofort für diesen und alle höheren Ränge, wird geloggt; Rang 4 kann es nicht', async () => {
+    await fire('rights_setMinRank', 2, 'moderation.tban', 2);
     expect(rights.rankAllowed('moderation.tban', 2)).toBe(false);
-    await fire('rights_toggle', 1, 2, 'moderation.tban', true);
-    expect(rights.rankAllowed('moderation.tban', 2)).toBe(true);
-    expect(logRows().at(-1)!.params[2]).toMatch(/Einreisebeamter \(Rang 2\).*gegeben/);
+    await fire('rights_setMinRank', 1, 'moderation.tban', 2);
+    expect([1, 2, 3, 4, 7].map((r) => rights.rankAllowed('moderation.tban', r))).toEqual([false, true, true, true, true]);
+    expect(logRows().at(-1)!.params[2]).toMatch(/Zeitbann.*von ab .*\(Rang 4\) auf ab Einreisebeamter \(Rang 2\)/);
     expect(to(1, 'rights_setData')).toHaveLength(1);
-    await fire('rights_resetRank', 1, 2);
+    // die Befehlsprüfung (chat/registry canUse → can) nutzt dasselbe Modell
+    perm.setAdminLevel(target.player, 3);
+    expect(rights.can(target.player, 'moderation.tban')).toBe(true);
+    perm.setAdminLevel(target.player, 0);
+    await fire('rights_reset', 1, 'moderation.tban');
     expect(rights.rankAllowed('moderation.tban', 2)).toBe(false);
+    expect(rights.minRankOf('moderation.tban')).toBe(4);
+  });
+
+  it('RIGHTS: „niemand“ und Kategorie zurücksetzen; ungültige Ränge verworfen', async () => {
+    await fire('rights_setMinRank', 1, 'moderation.warn', 8);
+    expect(rights.rankAllowed('moderation.warn', 7)).toBe(false);
+    expect(rights.can(owner.player, 'moderation.warn')).toBe(true);
+    expect(logRows().at(-1)!.params[2]).toMatch(/niemand \(nur Projektleiter\)/);
+    await fire('rights_setMinRank', 1, 'moderation.warns', 9); // Validierung im Event (1–8)
+    expect(rights.minRankOf('moderation.warns')).toBe(3);
+    await fire('rights_setMinRank', 1, 'moderation.warns', 6);
+    await fire('rights_resetCategory', 1, 'Moderation');
+    expect([rights.minRankOf('moderation.warn'), rights.minRankOf('moderation.warns')]).toEqual([3, 3]);
+    expect(minRankRows.size).toBe(0);
   });
 
   it('Zusatzrolle vergeben/entziehen: Online-Spieler sofort, Teamverwaltung in der bestehenden Spalte', async () => {

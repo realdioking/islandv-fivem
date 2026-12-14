@@ -3,6 +3,7 @@ import { loadConfig } from '../core/config';
 import { db, type Queryable } from '../core/db';
 import { createLogger } from '../core/logger';
 import { world } from '../core/world';
+import { maintenanceConnectVerdict } from '../ops/maintenance';
 import { accountDiscordId, evaluateBan, findAccountByLicense, findAccountsByDiscord, isDiscordId, steamBanVerdict } from './accounts';
 import { announceDiscordAuth } from './discord-guild';
 import { AUTH_TEXT } from './messages';
@@ -96,8 +97,12 @@ async function check(src: string, deferrals: Deferrals): Promise<void> {
     if (!world.ready) return deferrals.done('Der Server startet gerade. Bitte versuche es gleich erneut.');
     if (!world.allowConnect) return deferrals.done('Der Server wird neugestartet!');
     deferrals.update('Überprüfe Account …');
-    const reason = await connectionVerdict(db(), identifiersOf(src));
+    const ids = identifiersOf(src);
+    const reason = await connectionVerdict(db(), ids);
     if (reason) return deferrals.done(reason);
+    // OPS2 14.12.2026: Wartungsmodus – nur Teammitglieder (Recht betrieb.maintenanceJoin), Text mit Grund und Dauer
+    const maintenance = await maintenanceConnectVerdict(db(), ids);
+    if (maintenance) return deferrals.done(maintenance);
     deferrals.done();
   } catch (e) {
     log.error('Verbindungsprüfung fehlgeschlagen', e);

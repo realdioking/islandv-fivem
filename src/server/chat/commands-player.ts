@@ -8,6 +8,7 @@ import { announceAll, notify } from '../core/notify';
 import { hashPassword } from '../core/password';
 import { players } from '../core/player';
 import { world } from '../core/world';
+import { setDefconLevel } from '../fraction/army-patrol';
 import { md5 } from '../../shared/md5';
 import { logSupport } from '../admin/log';
 import { submitSupportRequest, supportRequestCooldownMs, takeCooldown } from '../laptop/tickets';
@@ -130,7 +131,8 @@ export function registerPlayerCommands(): void {
     if (words.length < 2) return notify(p, 'red', 'Syntax', `Benutzung: /defcon <1-5> (Aktuelle Stufe: ${world.defconLevel})`);
     const stufe = Number(words[1]);
     if (!/^\s*[+-]?\d+\s*$/.test(words[1]!) || stufe < 1 || stufe > 5) return notify(p, 'red', 'DEFCON', 'Die DEFCON-Stufe muss zwischen 1 und 5 liegen.');
-    world.defconLevel = stufe;
+    // ARMYPAT 14.12.2026: zentral – setzt die Stufe, speichert sie und erteilt/entzieht die Army-Streifendienst-Freigabe
+    setDefconLevel(stufe);
     announceAll('DEFCON', `Es wurde DEFCON ${stufe} ausgerufen!`, '773f3f', 20);
     notify(p, 'green', 'DEFCON', `DEFCON-Stufe auf ${stufe} gesetzt.`);
   });

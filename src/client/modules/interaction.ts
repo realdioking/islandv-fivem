@@ -61,6 +61,8 @@ export function playerMenuItems(ctx: { fractionID: number; fmedic: boolean; atCl
   } else if (ctx.fractionID === 0 || ctx.fractionID >= 11) {
     m.push({ id: i, title: 'Sicht verändern', image: 'bag.png', command: 'menu_ped_put_bag_on_head' });
   }
+  // ECO2 14.12.2026: sicherer Tausch (Server economy/trade.ts prüft alles)
+  m.push({ id: m.length + 1, title: 'Tauschen', image: 'moneybag.png', command: 'menu_ped_trade' });
   return m;
 }
 

@@ -14,7 +14,7 @@ import { Fraction, STATE_AND_MEDIC_FRACTIONS, STATE_FRACTIONS } from '../../shar
 import { hooks } from '../core/hooks';
 import { defineSetting } from '../core/server-settings';
 import { specialDutyName } from '../death/medic-calls';
-import { applyRadio, forgetPlayer, pairKey, pmaApi, reconcilePlayer, resetPmaState, scheduleReconcile, setCallGroup } from './pma';
+import { applyRadio, forgetPlayer, pairKey, pmaApi, reconcilePlayer, registerPmaGuards, resetPmaState, setCallGroup } from './pma';
 import { applyMute, desiredMute, registerVoiceMute, resetVoiceMute } from './mute';
 import { registerVoiceFx, resetVoiceFx } from './fx';
 
@@ -454,11 +454,12 @@ export function registerVoice(): void {
   });
   registerVoiceMute();
   registerVoiceFx();
-  // pma-voice nimmt diese Events von jedem Client an (Kanalwahl, Sendezustand). Der Server gleicht danach mit seinem
-  // Zustand ab (./pma.ts); serial: false – reine Abgleich-Anstöße, sie dürfen nicht hinter langsamen Handlern warten.
+  // VOICESEC 14.12.2026: pma-voice:setPlayerRadio/setPlayerCall lehnt der gepatchte pma-Server ab; IslandV meldet
+  // Abweichungen dem Anti-Cheat und stößt den Abgleich an – eigenes onNet ohne Ratenlimit (vorher onClient: nach dem
+  // Ratenlimit fiel der sofortige Abgleich aus). Dazu Wiederherstellung nach einem Neustart von pma-voice (./pma.ts).
+  registerPmaGuards();
+  // serial: false – reine Plausibilitätsmeldung, darf nicht hinter langsamen Handlern warten
   const pmaOpts = { requireLogin: false, serial: false } as const;
-  onClient('pma-voice:setPlayerRadio', [arg.any()] as const, (p) => scheduleReconcile(p.id), pmaOpts);
-  onClient('pma-voice:setPlayerCall', [arg.any()] as const, (p) => scheduleReconcile(p.id), pmaOpts);
   // Dauerfunk meldet der eigene Client so an pma (client/modules/voice.ts); hier nur Plausibilität fürs Log
   onClient(
     'pma-voice:setTalkingOnRadio',

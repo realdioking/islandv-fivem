@@ -11,6 +11,7 @@ import { every } from '../core/timers';
 import { quickTest } from '../core/tuning';
 import { createWorldPed } from '../core/world-entities';
 import { onlineOnDuty } from '../fraction/core';
+import { isStateAlertRecipient } from '../fraction/state-alerts';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { interceptItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
@@ -268,7 +269,9 @@ function callStillOpen(v: IvVehicle): boolean {
   openCalls.delete(v.id);
   return false;
 }
-const isDispatch = (o: Character) => ((o.fractionId === Fraction.SAPD || o.fractionId === Fraction.FIB || o.fractionId === Fraction.DOJ) && o.duty) || o.specialduty;
+/** ARMYPAT 14.12.2026: Empfänger zentral (fraction/state-alerts.ts) – Bestandskreis SAPD/FIB/DOJ im Dienst oder Spezialdienst,
+ *  zusätzlich die Army im Dienst bei Streifendienst-Freigabe (PD-Aufgabe, Spec ARMYPAT) */
+const isDispatch = (o: Character) => isStateAlertRecipient('pd', o, 'dispatch');
 
 /**
  * Beginn des Aufbrechens/Kurzschließens eines Spielerfahrzeugs. 13.12.2026 (Betreiberwunsch) zusammengeführt:

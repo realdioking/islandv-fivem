@@ -314,6 +314,11 @@ export function generate() {
       const before = next.slice(0, end).split(`\n${line}`).join('');
       const rest = next.slice(end).replace(/^\r?\n/, '\n').split(`\n${line}`).join('');
       next = `${before}\n${line}${rest}`;
+    } else {
+      // 14.12.2026: keine Theme-Regeln mehr → verwaiste Einbindung der (dann gelöschten) gen-Datei entfernen,
+      // sonst bricht der UI-Build mit „module not found“ ab
+      const genName = `theme/gen/components/${relVue.replace(/\.vue$/, '.css')}`;
+      next = next.replace(/\r?\n<style[^>]*\ssrc="([^"]*)"[^>]*>\s*<\/style>/g, (m, src) => (src.endsWith(genName) ? '' : m));
     }
     if (next !== text) components.set(vue, next);
   }

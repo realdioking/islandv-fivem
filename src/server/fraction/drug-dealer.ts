@@ -2,7 +2,7 @@ import { addHeatFor, bribe, bribeCost, bribeHeat, HEAT, HEAT_BONUS_ITEMS, heatOf
 import { closeDealer, closedUntil, isClosed } from './dealer-closure';
 import { arg } from '../../shared/validation';
 import { toDbDateTime, parseDbDate } from '../../shared/datetime';
-import { characterOf, characters, type Character } from '../character/character';
+import { characterOf, type Character } from '../character/character';
 import { command } from '../chat/registry';
 import { db, type Queryable } from '../core/db';
 import { onClient } from '../core/events';
@@ -16,8 +16,8 @@ import { itemDef } from '../inventory/catalog';
 import { onPressE } from '../keypress/press-e';
 import { fractionById, fractionTransaction } from './core';
 import { round2, roundMoney } from '../../shared/math';
-import { Fraction } from '../../shared/fractions';
 import { payCrimeMoney } from '../economy/laundering';
+import { alertState, isStateAlertRecipient } from './state-alerts';
 
 /**
  * FRA-02 Paket a – Drogen-/Schwarzmarkthändler:
@@ -275,7 +275,7 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
   if (fromMain > 0) c.inv.takeItem(itemId, fromMain);
   if (sold - fromMain > 0) c.inv.takeBackpackItem(itemId, sold - fromMain);
   const price = roundMoney(dealerPrice(c, dealerItem) * sold);
-  addHeatFor(c, HEAT.dealerSalePerItem * sold, d.pos); // Phase 3
+  addHeatFor(c, HEAT.dealerSalePerItem * sold, d.pos, 'drugs'); // Phase 3; HEAT2: Aktivitätsart für den Tipp-Text
   const money = roundMoney(price * o.payoutShare);
   // CRIME2 (13.12.2026): per Einstellung laundering.dirtyDealer als Schwarzgeld (Standard: Bargeld wie bisher)
   const paid = payCrimeMoney(c, 'dealer', money, `Verkauf von Item ${itemName(itemId)}(${itemId}) bei Dealer ${d.id} für $${money}`);
@@ -291,9 +291,9 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
   if (o.hint && Math.random() < S.hintChance.get() / 100) {
     const hintFor = hintMs();
     hints.set(d.id, Date.now() + hintFor);
-    for (const t of characters.values()) {
-      if (t.fractionId === Fraction.FIB && t.duty && isConnected(t.player)) notify(t.player, 'red', 'FIB', `Ein anonymer Tipp deutet auf ${o.hint} hin. Nutze /findhint (${Math.round(hintFor / 1000)}s)!`);
-    }
+    // ARMYPAT 14.12.2026: FIB-Aufgabe (Drogenhandel) – zuerst FIB im Dienst; sind zu wenige FIB im Dienst
+    // (fib.minOnDutyForSolo), zusätzlich SAPD und bei Streifendienst-Freigabe die Army (fraction/state-alerts.ts)
+    alertState('fib', { color: 'red', header: 'FIB', text: `Ein anonymer Tipp deutet auf ${o.hint} hin. Nutze /findhint (${Math.round(hintFor / 1000)}s)!` });
   }
 }
 
@@ -312,10 +312,15 @@ export async function processItemSale(c: Character, itemId: number, hint: string
   });
 }
 
+/** /findhint: Empfänger der FIB-Tipps (ARMYPAT 14.12.2026, vorher nur FIB im Dienst) */
+export const mayUseFindHint = (c: Character): boolean => isStateAlertRecipient('fib', c);
+
 /** /findhint */
 export function findHint(c: Character, now = Date.now(), random: () => number = Math.random): void {
   const p = c.player;
-  if (c.fractionId !== Fraction.FIB || !c.duty) {
+  // ARMYPAT 14.12.2026: wer den Tipp gerade erhält, darf ihn auch abrufen – FIB im Dienst, bei zu wenig FIB zusätzlich
+  // SAPD und Army mit Streifendienst-Freigabe (nur Wegpunkt, reine Anzeige)
+  if (!mayUseFindHint(c)) {
     notify(p, 'red', 'Fehler', 'Diesen Befehl dürfen nur Polizeibeamte im Dienst nutzen.');
     return;
   }

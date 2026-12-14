@@ -29,6 +29,7 @@ class FakeDb implements Queryable {
       return [{ c: this.tables.get(t)?.rows ?? 0 }] as unknown as T[];
     }
     if (sql.startsWith('SELECT 1 FROM `walkingstylelist`')) return (this.walkClips.has(String(p[0])) ? [{}] : []) as T[];
+    if (sql.includes('FROM `admin_rank_rights`')) return [] as T[]; // V085: keine Alt-Häkchen im Test
     if (sql.startsWith('SELECT version')) return [...this.applied].map((version) => ({ version })) as unknown as T[];
     throw new Error('unerwartete Abfrage: ' + sql);
   }

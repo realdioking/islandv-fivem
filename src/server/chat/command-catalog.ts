@@ -7,6 +7,7 @@ import { FRACTION_ADMIN_RIGHTS } from '../admin/commands/rights';
 import { canManageCodenames, codenameUnitOf } from '../fraction/codename';
 import { isLeader } from '../fraction/member-rights';
 import { POLICE_FRACTIONS } from '../justice/common';
+import { isStateAlertRecipient } from '../fraction/state-alerts';
 import { CONTRACT_RIGHTS } from '../crime/contracts';
 import { OPS_ERROR_RIGHTS } from '../ops/client-errors';
 import { OPS_ECONOMY_RIGHTS } from '../ops/economy-report';
@@ -123,7 +124,13 @@ export const COMMAND_CATALOG: Readonly<Record<string, CommandMeta>> = {
     denied: NP,
   },
   '/leitstelle': { group: 'Fraktion', desc: 'Leitstelle übernehmen/abgeben (im Dienst)', allow: (_p, c) => c.fractionId >= 1 && c.fractionId <= 10, denied: NP },
-  '/findhint': { group: 'Fraktion', desc: 'Hinweis auf Drogendealer suchen (FIB im Dienst)', allow: (_p, c) => c.fractionId === Fraction.FIB, denied: 'Diesen Befehl dürfen nur Polizeibeamte im Dienst nutzen.' },
+  // ARMYPAT 14.12.2026: auch SAPD/Army, solange sie die FIB-Tipps erhalten (zu wenig FIB im Dienst, Army mit Streifendienst-Freigabe)
+  '/findhint': {
+    group: 'Fraktion',
+    desc: 'Hinweis auf Drogendealer suchen (FIB im Dienst; bei zu wenig FIB auch SAPD/Army mit Freigabe)',
+    allow: (_p, c) => c.fractionId === Fraction.FIB || isStateAlertRecipient('fib', c),
+    denied: 'Diesen Befehl dürfen nur Polizeibeamte im Dienst nutzen.',
+  },
   '/beschluss': { group: 'Fraktion', desc: 'Fahrzeug mit Durchsuchungsbeschluss öffnen (Polizei im Dienst)', allow: (_p, c) => POLICE_FRACTIONS.includes(c.fractionId), denied: ['Department of Justice', 'Du bist dazu nicht berechtigt!'] },
   '/schutzgeld': { group: 'Fraktion', desc: 'Schutzgeld am Laden im eigenen Gebiet kassieren', allow: (_p, c) => isGang(c.fractionId), denied: ['Schutzgeld', 'Nur Gangs kassieren Schutzgeld.'] },
   '/abfangen': { group: 'Fraktion', usage: '/abfangen <Radar-ID>', desc: 'Radarkontakt abfangen (mit Radarsicht)', allow: (_p, c) => c.fractionId > 0, denied: ['Abfangen', 'Abfangen ist nur für Fraktionen möglich.'] },

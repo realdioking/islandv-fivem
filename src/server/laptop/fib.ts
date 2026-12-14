@@ -23,6 +23,7 @@ import {
 } from '../fraction/suspension';
 import { registerFibSuspension } from './fib-suspension';
 import { denyManage } from './staff';
+import { clearanceView, setManualClearance } from '../fraction/army-patrol';
 import { medicCalls } from '../death/medic-calls';
 import { onServiceCallsChanged, serviceCalls, serviceCallsChanged } from '../phone/service';
 import { arg } from '../../shared/validation';
@@ -132,7 +133,7 @@ export function fibOverview(c: Character): OverviewData | null {
     }
     if (t.fractionId === FIB && t.specialduty) specialduty++;
   }
-  return { duty, specialduty, offduty, officers, leitstelle: leitstelleName(FIB), defconLevel: world.defconLevel };
+  return { duty, specialduty, offduty, officers, leitstelle: leitstelleName(FIB), defconLevel: world.defconLevel, patrolClearance: clearanceView(c) }; // ARMYPAT 14.12.2026
 }
 
 /* ------------------------------------------------------------------ */
@@ -375,6 +376,19 @@ export function registerLaptopFib(): void {
       const data = fibOverview(c);
       if (data) p.triggerEvent('laptop_fib_setHomeActiveData', JSON.stringify(data));
     }),
+  );
+  // ARMYPAT 14.12.2026: Streifendienst-Freigabe der Army erteilen (true) / entziehen (false) – Prüfung in army-patrol.ts
+  // (FIB ab armyPatrol.manualMinRank, im Dienst, nicht suspendiert, DEFCON-Vorrang); danach Übersicht neu senden
+  onClient(
+    'laptop_fib_patrolClearance',
+    [arg.bool()] as const,
+    withChar((p, c, on) => {
+      if (c.fractionId !== FIB) return;
+      setManualClearance(c, on);
+      const data = fibOverview(c);
+      if (data) p.triggerEvent('laptop_fib_setHomeActiveData', JSON.stringify(data));
+    }),
+    { cost: 5 }, // schreibt in die Datenbank und meldet an alle Army im Dienst – kein Dauerumschalten
   );
   onClient('laptop_fib_fibMostWanted', [], withChar(async (p, c) => p.triggerEvent('laptop_fib_setfibMostWanted', JSON.stringify(await mostWanted(c)))));
   onClient('laptop_fib_locatePlayer', [name] as const, withChar(locatePlayer));

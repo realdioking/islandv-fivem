@@ -68,6 +68,8 @@ const expected: string[] = [];
 vi.mock('../src/server/core/notify', () => ({ notify: (_p: unknown, _c: string, _h: string, text: string) => notes.push({ text }) }));
 vi.mock('../src/server/character/character', () => ({ characters, characterOf: (p: { c: FakeChar }) => p.c }));
 vi.mock('../src/server/character/animation', () => ({ stopAnimation: () => undefined }));
+// ARMYPAT 14.12.2026: Empfänger der Leitstellen-Meldung bestimmt fraction/state-alerts.ts (prüft „verbunden“) – Fakes gelten als verbunden
+vi.mock('../src/server/core/player', async (orig) => ({ ...(await orig<typeof import('../src/server/core/player')>()), isConnected: () => true }));
 vi.mock('../src/server/core/db', () => ({
   db: () => ({
     query: async (sql: string) =>

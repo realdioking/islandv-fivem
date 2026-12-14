@@ -1,7 +1,7 @@
 import type { Queryable } from '../core/db';
 import type { IvPlayer } from '../core/player';
 import { itemDef } from './catalog';
-import { PersistentBag } from './bag';
+import { ItemBag, PersistentBag } from './bag';
 
 /**
  * Taschen- und Rucksack-Inventar eines Charakters – Portierung der Item-Methoden aus CharacterHandler.cs
@@ -52,6 +52,27 @@ export class CharacterInventory {
 
   async flush(): Promise<void> {
     await Promise.all([this.items.flush(), this.backpackItems.flush()]);
+  }
+
+  /**
+   * ECO2 14.12.2026: Kopie mit nicht speichernden Behältern – zum Durchspielen einer Buchung (sicherer Tausch,
+   * economy/trade.ts) mit denselben Regelmethoden, ohne Schreibzugriff und ohne Item-Zugangs-Meldungen. Nur die
+   * Regel-/Abfragemethoden sowie items/backpackItems.add/take an der Kopie verwenden.
+   */
+  simulate(): CharacterInventory {
+    const copy = (b: ItemBag): ItemBag => {
+      const x = new ItemBag();
+      for (const [id, n] of b.list()) x.load(id, n);
+      return x;
+    };
+    const sim = Object.create(CharacterInventory.prototype) as CharacterInventory;
+    Object.defineProperties(sim, {
+      player: { value: this.player },
+      items: { value: copy(this.items) },
+      backpackItems: { value: copy(this.backpackItems) },
+      extraSources: { value: [] },
+    });
+    return sim;
   }
 
   /* ---------- Größen ---------- */

@@ -72,6 +72,7 @@ import { registerLaptopEmail } from './laptop/email';
 import { registerLaptopSupport } from './laptop/support';
 import { registerSupportPlayerWindow } from './laptop/support-player';
 import { registerSupportMoneyflow } from './laptop/support-moneyflow';
+import { registerSupportItemflow } from './laptop/support-itemflow'; // 14.12.2026 OPS2
 import { registerSupportLifeinvader } from './laptop/support-lifeinvader';
 import { registerMemberWindow } from './laptop/members';
 import { registerLaptopServiceNumber } from './laptop/service-number';
@@ -167,6 +168,13 @@ import { registerLaptopDutyTime } from './laptop/duty-time';
 import { loadLaunderingPoints, registerLaundering } from './economy/laundering'; // 13.12.2026 CRIME2
 import { loadSmuggling, registerSmuggling } from './economy/smuggling'; // 13.12.2026 CRIME2
 import { loadFencePoints } from './crime/fence'; // 14.12.2026 CRIMEX
+import { loadFenceClosures, registerFenceHeat } from './crime/fence-heat'; // 14.12.2026 HEAT2
+import { loadArmyPatrol } from './fraction/army-patrol'; // 14.12.2026 ARMYPAT
+import { registerGoals } from './character/goals'; // 14.12.2026 GOALS
+import { registerBankStatement } from './economy/bank-statement'; // 14.12.2026 ECO2
+import { registerTrade } from './economy/trade'; // 14.12.2026 ECO2
+import { registerHouseViewing } from './housing/house-viewing'; // 14.12.2026 HOME2
+import { loadCommunityGoal, registerCommunityGoal } from './events/community-goal'; // 14.12.2026 GOALS
 import type { LoadStep, RegisterStep, StartStep } from './core/modules';
 
 /**
@@ -209,6 +217,8 @@ export const LOAD_STEPS: readonly LoadStep[] = [
   // V058: eindeutiger Index der Dienstnummern vorhanden? (fehlt nur bei Dubletten in der DB – dann Warnung)
   { name: 'service-number-index', optional: true, failMessage: 'Prüfung des Dienstnummer-Index fehlgeschlagen', load: () => checkServiceNumberIndex() },
   { name: 'heat', load: async (db) => log.info(`Heat: ${await loadHeat(db)} Einträge geladen`) },
+  // ARMYPAT 14.12.2026 (V093): Army-Streifendienst-Freigabe + zuletzt ausgerufene DEFCON-Stufe; Fehler → Freigabe nach DEFCON-Regel aus Standardstufe
+  { name: 'army-patrol', optional: true, failMessage: 'Army-Streifendienst-Freigabe nicht geladen', load: async (db) => log.info(`Army-Streifendienst: ${await loadArmyPatrol(db)}`) },
   { name: 'dealer-closures', load: async (db) => log.info(`Händler-Schließungen: ${await loadDealerClosures(db)} geladen`) },
   { name: 'radar-stations', load: async (db) => log.info(`Radarstationen: ${await loadRadarStations(db)} geladen`) },
   // CRIME2 (13.12.2026): ein Fehler legt nur Wäscher/Schmuggel still, nicht den Server
@@ -223,6 +233,7 @@ export const LOAD_STEPS: readonly LoadStep[] = [
     },
   },
   { name: 'fence', optional: true, failMessage: 'Hehler-Standorte nicht geladen', load: async (db) => log.info(`Hehler: ${await loadFencePoints(db)} Standorte geladen`) },
+  { name: 'fence-closure', optional: true, failMessage: 'Hehler-Schließungen nicht geladen', load: async (db) => log.info(`Hehler-Schließungen: ${await loadFenceClosures(db)} geladen`) },
   { name: 'ac-settings', load: (db) => loadAcSettings(db) },
   { name: 'balance', load: (db) => loadBalance(db) },
   { name: 'item-catalog', load: (db) => loadItemCatalog(db) },
@@ -286,6 +297,7 @@ export const LOAD_STEPS: readonly LoadStep[] = [
   { name: 'races', optional: true, failMessage: 'Rennstrecken nicht geladen – Rennen ruhen', load: async (db) => log.info(`Rennstrecken: ${await loadRaces(db)} geladen`) },
   // Wettbewerbe (13.12.2026): laufendes Turnier; ein Fehler legt nur das Turnier still (Wochenwertung läuft im Takt)
   { name: 'competitions', optional: true, failMessage: 'Wettbewerbe: laufendes Turnier nicht geladen', load: (db) => loadCompetitions(db) },
+  { name: 'community-goal', optional: true, failMessage: 'Gemeinschaftsziel nicht geladen – der Takt versucht es erneut', load: async (db) => log.info(`Gemeinschaftsziel: ${await loadCommunityGoal(db)}`) },
 ];
 
 /**
@@ -307,11 +319,14 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'death', register: () => registerDeath() },
   { name: 'interaction', register: () => registerInteraction() },
   { name: 'atm', register: () => registerAtm() },
+  { name: 'bank-statement', register: () => registerBankStatement() }, // 14.12.2026 ECO2: Kontoauszug 30 Tage (Handy/ATM)
+  { name: 'trade', register: () => registerTrade() }, // 14.12.2026 ECO2: sicherer Tausch (/tausch, X-Menü „Tauschen“)
   { name: 'payment', register: () => registerPayment() },
   { name: 'shop', register: () => registerShop() },
   // Fahrzeuge registrieren u. a. die L-Taste „vehicle“ und über registerTuning den F10-Handler „tuning“
   { name: 'vehicles', register: () => registerVehicles() },
   { name: 'houses', register: () => registerHouses() },
+  { name: 'houseViewing', register: () => registerHouseViewing() }, // HOME2 14.12.2026 Hausbesichtigung
   { name: 'storages', register: () => registerStorages() },
   { name: 'broker', register: () => registerBroker() },
   { name: 'doors', register: () => registerDoors() },
@@ -344,6 +359,7 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'laptop-support', register: () => registerLaptopSupport() },
   { name: 'support-player-window', register: () => registerSupportPlayerWindow() },
   { name: 'support-moneyflow', register: () => registerSupportMoneyflow() }, // 13.12.2026: Geldfluss-Auswertung im Support-Laptop
+  { name: 'support-itemflow', register: () => registerSupportItemflow() }, // 14.12.2026 OPS2: Item-Fluss-Auswertung im Support-Laptop
   { name: 'support-lifeinvader', register: () => registerSupportLifeinvader() }, // 13.12.2026: Lifeinvader-Moderation im Support-Laptop
   { name: 'member-window', register: () => registerMemberWindow() },
   // Dienstnummer im Verwaltungs-Tab der Fraktions-Laptops (13.12.2026, laptop/service-number.ts)
@@ -383,6 +399,7 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'shoprob', register: () => registerShopRob() },
   { name: 'crime-contracts', register: () => registerCrimeContracts() }, // 13.12.2026 CRIME1: anonymes Auftragsbrett (Laptop „Auftragsbrett“, /auftrag)
   { name: 'burglary', register: () => registerBurglary() }, // 13.12.2026 CRIME1: Hauseinbruch mit Dietrich (NPC-Beute, stiller Alarm)
+  { name: 'fence-heat', register: () => registerFenceHeat() }, // 14.12.2026 HEAT2: F10 „Hehler hochnehmen“, Ped-Abgleich
   { name: 'farming', register: () => registerFarming() },
   { name: 'jobs', register: () => registerJobs() },
   { name: 'fishing', register: () => registerFishing() },
@@ -412,6 +429,8 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'calendar', register: () => registerCalendar() }, // 13.12.2026: Saison- und Event-Kalender (Handy-App „Kalender“, Effekte, /kalender)
   { name: 'races', register: () => registerRaces() }, // 13.12.2026 RACE: Rennstrecken mit Bestzeiten (/strecke, E am Start, Handy-App „Rennen“)
   { name: 'competitions', register: () => registerCompetitions(currentSeason) }, // 13.12.2026: Wettbewerbe Angeln/Jagd (Handy-App „Wettbewerbe“, /wettbewerb, /turnier; Saison nur lesend)
+  { name: 'goals', register: () => registerGoals() }, // 14.12.2026 GOALS: Tages-/Wochenziele (Profil-App, /ziele)
+  { name: 'community-goal', register: () => registerCommunityGoal() }, // 14.12.2026 GOALS: Gemeinschaftsziel (Kalender-Effekt, /gemeinschaftsziel)
   { name: 'auto-restart', register: () => registerAutoRestart() },
   { name: 'weed', register: () => registerWeed() },
   { name: 'camper', register: () => registerCamper() },

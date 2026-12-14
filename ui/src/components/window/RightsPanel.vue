@@ -4,7 +4,7 @@
             <div class="rp-head">
                 <div class="rp-title"><i class="fas fa-user-shield"></i> Rechteverwaltung</div>
                 <div class="rp-tabs">
-                    <button :class="{ active: tab === 'rights' }" @click="tab = 'rights'">Rechte je Rang</button>
+                    <button :class="{ active: tab === 'rights' }" @click="tab = 'rights'">Rechte (Mindestrang)</button>
                     <button :class="{ active: tab === 'roles' }" @click="tab = 'roles'">Zusatzrollen</button>
                 </div>
                 <button class="rp-close" @click="close()"><i class="fas fa-times"></i></button>
@@ -19,30 +19,36 @@
                     </select>
                     <span class="rp-hint">Projektleiter hat immer alle Rechte · <span class="rp-changed-dot"></span> abweichend vom Standard</span>
                 </div>
+                <!-- RIGHTS 14.12.2026 (Betreiberwunsch): je Recht ein Mindestrang statt Häkchen je Rang – höhere Ränge erben -->
+                <div class="rp-hint rp-hint-block"><i class="fas fa-level-up-alt"></i> Der gewählte Rang gilt <b>ab diesem Rang aufwärts</b> – alle höheren Adminränge haben das Recht automatisch.</div>
                 <div class="rp-table-wrap">
                     <table class="rp-table">
                         <thead>
                             <tr>
                                 <th class="rp-label-col">Recht</th>
-                                <th v-for="(r, i) in panel.ranks" :key="r.rank" class="rp-rank-col">
-                                    <div>{{ r.name }}</div>
-                                    <button class="rp-reset" title="Rang auf Standard zurücksetzen" @click="resetRank(r.rank, i)"><i class="fas fa-undo"></i></button>
-                                </th>
+                                <th class="rp-min-col">Gilt ab Rang (aufwärts)</th>
+                                <th class="rp-reset-col"></th>
                             </tr>
                         </thead>
                         <tbody>
                             <template v-for="group in grouped">
-                                <tr :key="'c-' + group.category" class="rp-cat"><td :colspan="panel.ranks.length + 1">{{ group.category }}</td></tr>
+                                <tr :key="'c-' + group.category" class="rp-cat">
+                                    <td colspan="2">{{ group.category }}</td>
+                                    <td class="rp-reset-col"><button class="rp-reset" title="Ganze Kategorie auf Standard zurücksetzen" @click="resetCategory(group.category)"><i class="fas fa-undo"></i></button></td>
+                                </tr>
                                 <tr v-for="right in group.rights" :key="right.key">
                                     <td class="rp-label-col">
                                         <div>{{ right.label }}</div>
                                         <div class="rp-key">{{ right.key }}<span v-for="role in right.roles" :key="role" class="rp-role-tag">+ {{ panel.roles[role] }}</span></div>
                                     </td>
-                                    <td v-for="(r, i) in panel.ranks" :key="r.rank" class="rp-rank-col">
-                                        <label class="rp-check" :class="{ changed: right.allowed[i] !== right.defaults[i] }">
-                                            <input type="checkbox" :checked="right.allowed[i]" @change="toggle(right, r.rank, i, $event.target.checked)">
-                                            <span></span>
-                                        </label>
+                                    <td class="rp-min-col">
+                                        <select class="rp-min" :class="{ changed: right.minRank !== right.defaultMinRank }" @change="setMinRank(right, Number($event.target.value))">
+                                            <option v-for="r in panel.ranks" :key="r.rank" :value="r.rank" :selected="r.rank === right.minRank">ab {{ r.name }} ({{ r.rank }}){{ r.rank === right.defaultMinRank ? ' · Standard' : '' }}</option>
+                                            <option :value="panel.nobodyRank" :selected="panel.nobodyRank === right.minRank">Niemand (nur {{ panel.ownerName }}){{ panel.nobodyRank === right.defaultMinRank ? ' · Standard' : '' }}</option>
+                                        </select>
+                                    </td>
+                                    <td class="rp-reset-col">
+                                        <button v-if="right.minRank !== right.defaultMinRank" class="rp-reset" title="Auf Standard zurücksetzen" @click="resetRight(right)"><i class="fas fa-undo"></i></button>
                                     </td>
                                 </tr>
                             </template>
@@ -118,13 +124,16 @@
             setData: function (data) {
                 this.panel = JSON.parse(data)
             },
-            toggle: function (right, rank, index, allowed) {
-                // Sofort anzeigen; der Server schickt danach den maßgeblichen Stand zurück
-                this.$set(right.allowed, index, allowed)
-                mp.trigger("rights_toggle", rank, right.key, allowed)
+            setMinRank: function (right, rank) {
+                // Sofort anzeigen; der Server prüft (nur Projektleiter, Rang 1–8) und schickt den maßgeblichen Stand zurück
+                right.minRank = rank
+                mp.trigger("rights_setMinRank", right.key, rank)
             },
-            resetRank: function (rank) {
-                mp.trigger("rights_resetRank", rank)
+            resetRight: function (right) {
+                mp.trigger("rights_reset", right.key)
+            },
+            resetCategory: function (category) {
+                mp.trigger("rights_resetCategory", category)
             },
             setRole: function (target, role, grant) {
                 mp.trigger("rights_role", String(target).trim(), role, grant)
@@ -164,19 +173,17 @@
     .rp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .rp-table th { position: sticky; top: 0; background: #1a1d24; font-weight: 600; padding: 8px 6px; text-align: left; z-index: 1; }
     .rp-table td { padding: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
-    .rp-rank-col { text-align: center !important; width: 104px; font-size: 12px; }
+    .rp-min-col { width: 300px; }
+    .rp-reset-col { width: 40px; text-align: center !important; }
+    .rp-min { width: 100%; background: rgba(255, 255, 255, 0.06); color: inherit; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; padding: 5px 8px; }
+    .rp-min option { background: #1a1d24; }
+    .rp-min.changed { box-shadow: 0 0 0 2px #e0b44c; }
     .rp-label-col { text-align: left; }
     .rp-key { font-size: 11px; color: #8a8a96; }
     .rp-role-tag { margin-left: 6px; color: #e0b44c; }
     .rp-cat td { background: rgba(110, 168, 255, 0.08); color: #9cc1ff; font-weight: 600; padding: 6px 8px; }
     .rp-reset { background: none; border: 0; color: #8a8a96; cursor: pointer; font-size: 11px; }
     .rp-reset:hover { color: #fff; }
-    .rp-check { position: relative; display: inline-block; width: 20px; height: 20px; cursor: pointer; margin: 0; }
-    .rp-check input { position: absolute; opacity: 0; }
-    .rp-check span { position: absolute; inset: 0; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.25); }
-    .rp-check input:checked + span { background: #3b6fd8; border-color: #3b6fd8; }
-    .rp-check input:checked + span::after { content: ""; position: absolute; left: 6px; top: 2px; width: 6px; height: 11px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-    .rp-check.changed span { box-shadow: 0 0 0 2px #e0b44c; }
     .rp-changed-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; box-shadow: 0 0 0 2px #e0b44c; margin: 0 4px; }
     .rp-chip { display: inline-flex; align-items: center; gap: 6px; background: rgba(224, 180, 76, 0.15); color: #e0b44c; border-radius: 12px; padding: 2px 10px; margin: 2px 6px 2px 0; }
     .rp-chip i { cursor: pointer; }

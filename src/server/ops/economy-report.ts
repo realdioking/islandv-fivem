@@ -12,6 +12,11 @@ import { defineSetting } from '../core/server-settings';
 import { every, stop } from '../core/timers';
 import { formatGermanDateTime } from '../../shared/datetime';
 import { roundMoney } from '../../shared/math';
+import { latestConsistency, summaryLines, type ConsistencySummary } from './consistency';
+import { ITEM_ANOMALY_SETTINGS, itemAnomalies, itemAnomalyLines, type ItemAnomalyReport } from './item-anomalies';
+import { dayKey, isDue as isDueDaily } from './schedule';
+
+export { dayKey, isDue } from './schedule';
 
 /**
  * OPS 2 – Tagesbericht Wirtschaft (Betreiberwunsch 13.12.2026, docs/specs/OPS-betrieb.md).
@@ -31,6 +36,12 @@ import { roundMoney } from '../../shared/math';
  * (date) aus V047, log_fraction_money (date), log_business_money (dateTime) und log_login (time) aus V066. Die Summen
  * über characters/fraction/business lesen die ganze Tabelle – einmal am Tag bzw. auf Befehl, nie im Minutentakt.
  * Ausgabe: Discord (Convar islandv_webhook_economy, sonst islandv_webhook_admin) und ingame (/wirtschaft).
+ *
+ * OPS2 (14.12.2026, docs/specs/OPS2-betrieb2.md) – zwei zusätzliche Abschnitte am Ende:
+ * - Dupe-Frühwarnung: ungewöhnliche Item-Zuwächse je Charakter aus den Item-Logs (ops/item-anomalies.ts, Schwellen
+ *   ops.itemAnomalyAmount/ops.itemAnomalyMoves),
+ * - Datenkonsistenz: Zusammenfassung des letzten Konsistenz-Checks (ops/consistency.ts; liest nur consistency_run).
+ * Schlägt einer dieser Teile fehl (z. B. Tabelle fehlt), fehlt nur der Abschnitt – der Geldbericht bleibt erhalten.
  */
 const log = createLogger('economy-report');
 
@@ -97,14 +108,16 @@ export interface EconomyReport {
   anomalyThreshold: number;
   anomalies: number;
   players: { online: number; peak: number; uniqueLogins: number };
+  /** OPS2: Dupe-Frühwarnung (fehlt in Berichten vor dem 14.12.2026; null = Abfrage fehlgeschlagen) */
+  items?: ItemAnomalyReport | null;
+  /** OPS2: letzter Konsistenz-Check (fehlt in Berichten vor dem 14.12.2026; null = noch keiner/Abfrage fehlgeschlagen) */
+  consistency?: ConsistencySummary | null;
 }
 
 const num = (v: unknown) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
 };
-const pad = (n: number) => String(n).padStart(2, '0');
-export const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const germanDay = (key: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(key);
   return m ? `${m[3]}.${m[2]}.${m[1]}` : key;
@@ -141,6 +154,9 @@ export interface ReportInput {
   peak: number;
   anomalyThreshold: number;
   top: number;
+  /** OPS2: Schwellen der Dupe-Frühwarnung (Standard: Einstellungen) */
+  itemAmountThreshold?: number;
+  itemMovesThreshold?: number;
 }
 
 async function movers(q: Queryable, order: 'DESC' | 'ASC', limit: number, threshold: number): Promise<Mover[]> {
@@ -192,6 +208,19 @@ export async function buildEconomyReport(q: Queryable, input: ReportInput): Prom
     [WINDOW_HOURS, input.anomalyThreshold],
   );
   const [logins] = await q.query('SELECT COUNT(DISTINCT `name`) AS `n` FROM `log_login` WHERE `loggedIn` = 1 AND `time` >= NOW() - INTERVAL ? HOUR', [WINDOW_HOURS]);
+  // OPS2: Zusatzabschnitte dürfen den Geldbericht nie verhindern
+  let items: ItemAnomalyReport | null = null;
+  try {
+    items = await itemAnomalies(q, WINDOW_HOURS, input.itemAmountThreshold ?? ITEM_ANOMALY_SETTINGS.amount.get(), input.itemMovesThreshold ?? ITEM_ANOMALY_SETTINGS.moves.get(), input.top);
+  } catch (e) {
+    log.warn(`Dupe-Frühwarnung im Wirtschaftsbericht fehlgeschlagen: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  let consistency: ConsistencySummary | null = null;
+  try {
+    consistency = await latestConsistency(q);
+  } catch (e) {
+    log.warn(`Konsistenz-Zusammenfassung im Wirtschaftsbericht fehlgeschlagen: ${e instanceof Error ? e.message : String(e)}`);
+  }
 
   return {
     kind: input.kind,
@@ -212,6 +241,8 @@ export async function buildEconomyReport(q: Queryable, input: ReportInput): Prom
     anomalyThreshold: input.anomalyThreshold,
     anomalies: num(anom?.n),
     players: { online: input.online, peak: Math.max(input.peak, input.online), uniqueLogins: num(logins?.n) },
+    items,
+    consistency,
   };
 }
 
@@ -259,10 +290,10 @@ const moverLine = (m: Mover) => `${m.name} (${m.account}, #${m.characterId}): ${
 const groupLine = (g: FlowGroup) => `${g.reason}: ${signed(g.total)} (${g.count}×)`;
 
 /** Abschnitte (Titel, Zeilen) – gemeinsam für Discord und ingame */
-export function reportSections(r: EconomyReport): { title: string; lines: string[] }[] {
+export function reportSections(r: EconomyReport): { title: string; lines: string[]; alert?: boolean }[] {
   const d = r.delta;
   const vs = r.previous ? ` zum ${germanDay(r.previous.day)}` : '';
-  return [
+  const sections: { title: string; lines: string[]; alert?: boolean }[] = [
     {
       title: 'Geldmenge',
       lines: [
@@ -289,6 +320,20 @@ export function reportSections(r: EconomyReport): { title: string; lines: string
       lines: [`Online ${r.players.online} · Höchststand ${r.players.peak} · Accounts mit Login in ${r.windowHours} h: ${r.players.uniqueLogins} · Charaktere gesamt ${r.characters}`],
     },
   ];
+  // OPS2 (14.12.2026): nur in Berichten ab OPS2 vorhanden (ältere gespeicherte Berichte bleiben unverändert)
+  if (r.items !== undefined) {
+    const it = r.items;
+    sections.push({
+      title: it ? `Item-Zuwächse ${it.hours} h (Dupe-Frühwarnung ab ${it.amountThreshold} Stück bzw. ${it.movesThreshold} Verschiebungen)` : 'Item-Zuwächse (Dupe-Frühwarnung)',
+      lines: it ? itemAnomalyLines(it) : ['Auswertung fehlgeschlagen (siehe Server-Log)'],
+      alert: !!it && (it.gains.length > 0 || it.moves.length > 0),
+    });
+  }
+  if (r.consistency !== undefined) {
+    const c = r.consistency;
+    sections.push({ title: 'Datenkonsistenz', lines: summaryLines(c), alert: !!c && (c.total > 0 || c.errors > 0) });
+  }
+  return sections;
 }
 
 const DISCORD_LIMIT = 4_000;
@@ -298,7 +343,7 @@ export function reportEmbeds(r: EconomyReport): DiscordEmbed[] {
   return sections.map((s, i) => ({
     title: i === 0 ? `${header} – ${s.title}` : s.title,
     description: s.lines.join('\n').slice(0, DISCORD_LIMIT),
-    color: r.anomalies > 0 && i === 4 ? '15158332' : '3447003',
+    color: (r.anomalies > 0 && i === 4) || s.alert ? '15158332' : '3447003',
   }));
 }
 
@@ -338,7 +383,7 @@ export function sendReportToDiscord(url: string, r: EconomyReport): void {
 
 export function showReport(p: IvPlayer, r: EconomyReport): void {
   notify(p, 'yellow', 'Wirtschaft', `${r.kind === 'daily' ? 'Tagesbericht' : 'Bericht'} ${germanDay(r.day)} (Stand ${r.createdAt})`, 60);
-  for (const s of reportSections(r)) notify(p, s.title.startsWith('Größte Veränderungen') && r.anomalies > 0 ? 'orange' : 'grey', s.title.slice(0, 60), s.lines.join(' · '), 60);
+  for (const s of reportSections(r)) notify(p, (s.title.startsWith('Größte Veränderungen') && r.anomalies > 0) || s.alert ? 'orange' : 'grey', s.title.slice(0, 60), s.lines.join(' · '), 60);
 }
 
 /* ---------- Planer ---------- */
@@ -354,11 +399,6 @@ export interface SchedulerState {
 export const RETRY_MS = 15 * 60_000;
 const state: SchedulerState = { lastDailyDay: null, loaded: false, peak: 0, running: false, retryAt: 0 };
 
-/** Fällig, wenn eingeschaltet, Uhrzeit erreicht und heute noch kein Tagesbericht */
-export function isDue(now: Date, hour: number, minute: number, lastDailyDay: string | null): boolean {
-  if (now.getHours() * 60 + now.getMinutes() < hour * 60 + minute) return false;
-  return lastDailyDay !== dayKey(now);
-}
 
 function economyWebhook(): string {
   return GetConvar('islandv_webhook_economy', '') || loadConfig().webhooks.admin;
@@ -393,7 +433,7 @@ export async function schedulerTick(q: Queryable = db(), now = new Date()): Prom
       state.lastDailyDay = r?.day ? String(r.day).slice(0, 10) : null;
       state.loaded = true;
     }
-    if (!isDue(now, S_HOUR.get(), S_MINUTE.get(), state.lastDailyDay)) return;
+    if (!isDueDaily(now, S_HOUR.get(), S_MINUTE.get(), state.lastDailyDay)) return;
     await runReport('daily', q, now);
   } catch (e) {
     state.retryAt = now.getTime() + RETRY_MS;

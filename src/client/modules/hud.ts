@@ -58,7 +58,11 @@ export function initHud(): void {
     // Audit 12.12.2026: alter Bodenmarker (3/8/20/40 m) entfernt – den Reichweitenring zeichnet modules/voice.ts
   });
   // VOICE 14.12.2026: eigener Mute (server/voice/mute.ts) – HUD zeigt durchgestrichenes Mikrofon + „Stumm“
-  onEvent('stats_voiceMuted', (muted: unknown) => callComponent('Stats', 'setMuted', [muted === true]));
+  // RIGHTS/Team-Mute 14.12.2026: zweites Argument = Restsekunden eines Team-Mutes (/vmute), fehlt sonst → 0
+  onEvent('stats_voiceMuted', (muted: unknown, teamSeconds?: unknown) => {
+    const secs = Number(teamSeconds);
+    callComponent('Stats', 'setMuted', [muted === true, Number.isFinite(secs) && secs > 0 ? Math.floor(secs) : 0]);
+  });
   onEvent('stats_setHealthLevel', (food: number, drink: number) => callComponent('Stats', 'setHealthLevel', [food, drink]));
   onEvent('stats_setVisible', (state: boolean) => callComponent('Stats', 'setVisible', [state]));
   onEvent('stats_setDailyTime', (time: number) => {

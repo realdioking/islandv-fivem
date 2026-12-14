@@ -1,6 +1,7 @@
 import { callRemote, onEvent } from '../core/events';
 import { requestIpl } from '../core/ipls';
 import { callComponent } from '../core/nui';
+import { initHouseViewing } from './house-viewing';
 
 /** WRL Häuser: Fenster-Aktionen an den Server, Interior-IPL laden */
 export function initHousing(): void {
@@ -35,4 +36,8 @@ export function initHousing(): void {
   onEvent('house_setIPL', (ipl: string) => {
     if (typeof ipl === 'string' && ipl !== '') requestIpl(ipl, 'housing');
   });
+  // HOME2 14.12.2026 Hausbesichtigung: Fenster-Knöpfe „Besichtigen“/„Verlassen“ an den Server, Countdown-Anzeige
+  onEvent('house_view', (houseID: unknown) => callRemote('house_view', Number(houseID)));
+  onEvent('house_viewing_leave', () => callRemote('house_viewing_leave'));
+  initHouseViewing();
 }

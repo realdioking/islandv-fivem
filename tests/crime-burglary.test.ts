@@ -325,6 +325,31 @@ describe('Ablauf', () => {
     B.setBurglaryDirtyMoney(null);
   });
 
+  it('HEAT2 (14.12.2026): Heat beim erfolgreichen Aufbrechen und je Beutewert (Bargeld, Hehlerwert), nicht beim Fehlschlag', async () => {
+    const H = await import('../src/server/fraction/heat');
+    H.resetHeatForTests();
+    await breakIn(fixed(0.99)); // Fehlschlag
+    expect(H.heatOf('c:100')).toBe(0);
+    await breakIn();
+    expect(H.heatOf('c:100')).toBe(H.HEAT.burglaryBreakIn);
+    expect(H.heatEntry('c:100')!.activity).toBe('burglary');
+    expect(H.heatEntry('c:100')!.pos).toEqual({ x: 0, y: 0, z: 0 }); // Haustür, nicht Innenraum
+    B.setBurglaryDirtyMoney(() => ({ dirty: 300, cash: 50 }));
+    coords.set(1, [100, 100, 10]);
+    const cash = [0.5, 0.1, 0.5];
+    B.searchSpot(thief.player, thief, () => cash.shift() ?? 0.5);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(H.heatOf('c:100')).toBeCloseTo(H.HEAT.burglaryBreakIn + 0.35 * H.HEAT.burglaryLootPer1000);
+    B.setBurglaryDirtyMoney(null);
+    coords.set(1, [104, 100, 10]);
+    const gold = [0.5, 0.01, 0.1, 0]; // kein „nichts“, Wertsache, Goldbarren (Hehlerpreis 6.000 $)
+    const before = H.heatOf('c:100');
+    B.searchSpot(thief.player, thief, () => gold.shift() ?? 0);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(thief.inv.getItemAmount(71)).toBe(1);
+    expect(H.heatOf('c:100')).toBeCloseTo(before + 6 * H.HEAT.burglaryLootPer1000);
+  });
+
   it('Verlassen durch die abgeschlossene Tür, Polizei im Dienst darf während des Einbruchs hinein und wieder hinaus', async () => {
     online(cop);
     await breakIn();

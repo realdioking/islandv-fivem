@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 
 /** VOICE 14.12.2026 – Unterbau pma-voice: Funk/Telefon über Export-Mocks, Mute serverseitig, Spy, Effekt-Einstellungen. */
@@ -370,5 +370,129 @@ describe('Effekt-Einstellungen (Handy)', () => {
     await hooks.characterLoaded.run(b.player);
     for (let i = 0; i < 5; i++) await Promise.resolve();
     expect(JSON.parse(String(to(2, 'voice_fx').at(-1)!.args[0]))).toEqual(Fx.VOICE_FX_DEFAULT);
+  });
+});
+
+describe('VOICESEC 14.12.2026: pma-Kanal-Events vom Client, Neustart von pma, Lua-Patches', () => {
+  const acRows = () => executed.filter((e) => e.sql.includes('INSERT INTO `ac_detection`'));
+  // AC-Drossel (admitClientReport, 30 s je Account/Art) nutzt Date.now – je Test 2 min weiter, damit frühere Tests
+  // (die ebenfalls pma-Events senden) nicht hineinwirken
+  let wall = Date.now();
+  let nowSpy: ReturnType<typeof vi.spyOn> | null = null;
+  beforeEach(() => {
+    wall += 120_000;
+    nowSpy?.mockRestore();
+    nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => wall);
+  });
+  afterAll(() => nowSpy?.mockRestore());
+
+  it('Abweichung: setPlayerCall in ein fremdes Gespräch → Anti-Cheat „voice“ (leicht), Abgleich setzt zurück', async () => {
+    Pma.setCallGroup('c:1-2', [1, 2]);
+    const ch = Pma.callChannelOf('c:1-2')!;
+    pmaCalls.length = 0;
+    await fire('pma-voice:setPlayerCall', 3, ch);
+    await Promise.resolve();
+    const rows = acRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.params.slice(0, 4)).toEqual([30, 300, Pma.AC_DETECTOR_VOICE, 'soft']);
+    expect(String(rows[0]!.params[4])).toContain(`pma-voice:setPlayerCall(${ch})`);
+    // pma (gepatcht) übernimmt den Kanal nicht; wäre er ungepatcht, setzt der Abgleich zurück
+    bag(3).callChannel = ch;
+    vi.advanceTimersByTime(1);
+    expect(callsOf('setPlayerCall')).toEqual([[3, 0]]);
+  });
+
+  it('Abweichung beim Funk; Meldungen je Account und Art gedrosselt (30 s), gleicher Wert wie Server keine Meldung', async () => {
+    await fire('funk_setFunkKanal', 1, 200, true);
+    await fire('pma-voice:setPlayerRadio', 1, 201); // = Serverzustand (Kanal 200 → pma 201)
+    await fire('pma-voice:setPlayerRadio', 1, '201');
+    expect(acRows()).toEqual([]);
+    await fire('pma-voice:setPlayerRadio', 3, 201);
+    await fire('pma-voice:setPlayerRadio', 3, 202);
+    await fire('pma-voice:setPlayerRadio', 3, { x: 1 });
+    expect(acRows()).toHaveLength(1);
+    expect(String(acRows()[0]!.params[4])).toContain('pma-voice:setPlayerRadio(201)');
+  });
+
+  it('pmaEventDeviates: Zahl/Ziffernfolge = Kanal, alles andere immer Abweichung', () => {
+    a.player.setShared('funkKanal', 4);
+    expect(Pma.pmaEventDeviates('radio', a.player, 5)).toBe(false);
+    expect(Pma.pmaEventDeviates('radio', a.player, '5')).toBe(false);
+    expect(Pma.pmaEventDeviates('radio', a.player, 6)).toBe(true);
+    for (const raw of [null, undefined, true, '', ' ', {}, [], NaN, Infinity]) expect(Pma.pmaEventDeviates('radio', a.player, raw)).toBe(true);
+    expect(Pma.pmaEventDeviates('call', a.player, 0)).toBe(false); // kein Gespräch
+    expect(Pma.pmaEventDeviates('call', a.player, 0.5)).toBe(true);
+  });
+
+  it('kein Ratenlimit: auch nach 100 gespammten Events greift der sofortige Abgleich (vorher onClient 40er-Burst)', async () => {
+    Pma.setCallGroup('c:1-2', [1, 2]);
+    const ch = Pma.callChannelOf('c:1-2')!;
+    for (let i = 0; i < 100; i++) await fire('pma-voice:setPlayerCall', 3, ch);
+    vi.advanceTimersByTime(1);
+    pmaCalls.length = 0;
+    bag(3).callChannel = ch;
+    await fire('pma-voice:setPlayerCall', 3, ch);
+    vi.advanceTimersByTime(1);
+    expect(callsOf('setPlayerCall')).toEqual([[3, 0]]);
+    expect(acRows()).toHaveLength(1); // AC trotzdem gedrosselt
+    const ev = await import('../src/server/core/events');
+    expect(ev.registeredEventNames()).not.toContain('pma-voice:setPlayerCall'); // bewusst eigenes onNet
+    expect(ev.registeredEventNames()).toContain('pma-voice:setTalkingOnRadio');
+  });
+
+  it('Neustart von pma-voice: Kanalprüfungen, Funk- und Call-Channels werden nach PMA_RESYNC_DELAY_MS neu gesetzt', async () => {
+    await fire('funk_setFunkKanal', 1, 77, true);
+    Pma.setCallGroup('c:1-2', [1, 2]);
+    const ch = Pma.callChannelOf('c:1-2')!;
+    pmaCalls.length = 0;
+    checks.clear(); // pma hat seine Prüfungen verloren
+    await fire('onServerResourceStart', 0, 'islandv');
+    vi.advanceTimersByTime(Pma.PMA_RESYNC_DELAY_MS);
+    // fremde Ressource: nichts (der Sekundentakt gleicht nur Abweichungen ab – hier keine)
+    expect([...callsOf('addChannelCheck'), ...callsOf('setPlayerCall')]).toEqual([]);
+    await fire('onServerResourceStart', 0, 'pma-voice');
+    vi.advanceTimersByTime(Pma.PMA_RESYNC_DELAY_MS - 1);
+    expect([...callsOf('addChannelCheck'), ...callsOf('setPlayerCall')]).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(callsOf('addChannelCheck')).toEqual([[78]]);
+    expect(callsOf('setPlayerRadio')).toContainEqual([1, 78]);
+    expect(callsOf('setPlayerCall')).toEqual(expect.arrayContaining([[1, ch], [2, ch]]));
+    expect(callsOf('setPlayerCall').some(([id]) => id === 3)).toBe(false);
+    expect(checks.get(78)!(1)).toBe(true);
+  });
+
+  it('Lua-Patches: keine Kanalziele/kein eigener Kanal-Listen mehr, Client-Kanalwahl abgelehnt, Patches dokumentiert', async () => {
+    const { readFileSync } = await import('node:fs');
+    const pma = 'resources/[islandv]/pma-voice/';
+    const read = (f: string) => readFileSync(pma + f, 'utf8');
+    const code = (f: string) => read(f).replace(/--\[\[[\s\S]*?\]\]/g, '').replace(/--.*$/gm, '');
+    const prox = code('client/init/proximity.lua');
+    const nearby = prox.slice(prox.indexOf('function addNearbyPlayers'), prox.indexOf('function addChannelListener'));
+    expect(nearby).not.toMatch(/MumbleAddVoiceTargetChannel|MumbleAddVoiceChannelListen/);
+    expect(nearby).toMatch(/nearby\[serverId\] = true/);
+    expect(nearby).toMatch(/refreshVoiceTargets\(\)/);
+    const refresh = prox.slice(prox.indexOf('function refreshVoiceTargets'), prox.indexOf("exports('setExtraVoiceTargets'"));
+    expect(refresh).toMatch(/MumbleAddVoiceTargetPlayerByServerId\(voiceTarget, id\)/);
+    expect(refresh).not.toMatch(/Channel/);
+    expect(refresh).toMatch(/if radioPressed and isRadioEnabled and isRadioEnabled\(\) then/);
+    expect(code('client/events.lua')).not.toMatch(/MumbleAddVoiceTargetChannel/);
+    for (const f of ['client/module/radio.lua', 'client/module/phone.lua', 'client/init/main.lua', 'client/init/init.lua']) {
+      const src = code(f);
+      expect(src, f).not.toMatch(/MumbleAddVoiceTargetChannel|MumbleAddVoiceChannelListen|MumbleClearVoiceTargetPlayers|MumbleAddVoiceTargetPlayerByServerId/);
+      expect(src, f).not.toMatch(/TriggerServerEvent\('pma-voice:setPlayer(Radio|Call)'/);
+    }
+    for (const [f, ev, fn] of [['server/module/radio.lua', 'setPlayerRadio', 'setPlayerRadio(source'], ['server/module/phone.lua', 'setPlayerCall', 'setPlayerCall(source']] as const) {
+      const src = code(f);
+      const at = src.indexOf(`RegisterNetEvent('pma-voice:${ev}'`);
+      expect(at, f).toBeGreaterThan(-1);
+      expect(src.slice(at, src.indexOf('end)', at)), f).not.toContain(fn);
+    }
+    const doc = read('ISLANDV-PATCHES.md');
+    const herkunft = read('HERKUNFT.txt');
+    for (const f of ['client/init/proximity.lua', 'client/events.lua', 'client/init/main.lua', 'client/init/init.lua', 'client/module/radio.lua', 'client/module/phone.lua', 'server/module/radio.lua', 'server/module/phone.lua']) {
+      expect(read(f), f).toContain('IslandV-Patch');
+      expect(doc, f).toContain('`' + f + '`');
+      expect(herkunft, f).toContain(f);
+    }
   });
 });

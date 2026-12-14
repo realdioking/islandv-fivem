@@ -1,21 +1,25 @@
 # VOICE – Sprachchat auf pma-voice (14.12.2026)
 
 Betreiberfreigabe 14.12.2026: „das beste Voice-System“ → **pma-voice 7.0.1** (MIT, `resources/[islandv]/pma-voice`,
-Commit 6c9d96e, unverändert; siehe `HERKUNFT.txt`). Umsetzung von ADR-005 (`docs/phase2/DECISIONS.md`).
-pma-voice wird **nicht** verändert – alles über Convars, Exporte und State-Bags.
+Commit 6c9d96e; siehe `HERKUNFT.txt`). Umsetzung von ADR-005 (`docs/phase2/DECISIONS.md`).
+Bis 14.12.2026 unverändert. **VOICESEC 14.12.2026** (Betreiberentscheidung „absichern“): pma-voice ist gepatcht –
+Stimme nur noch an Spieler-Sprachziele (kein Mithören über Mumble-Kanäle), Kanalwahl nur durch den Server. Jede
+Änderung im Code mit „IslandV-Patch“ kommentiert, Liste in `resources/[islandv]/pma-voice/ISLANDV-PATCHES.md`.
+Sonst weiter über Convars, Exporte und State-Bags.
 
-Stand: Code implementiert, Syntax geprüft (tsc), Tests erfolgreich (Vitest mit Export-Mocks). **Ingame nicht getestet.**
+Stand: Code implementiert, Syntax geprüft (tsc), Tests erfolgreich (Vitest mit Export-Mocks; Lua-Patches nur statisch
+geprüft – **kein Lua-Interpreter lokal, Lua-Syntax nicht maschinell geprüft**). **Ingame nicht getestet.**
 
 ## 1. Aufteilung
 
 | Teil | Wer | Datei |
 |---|---|---|
-| Mumble-Sprachziele (Nähe, Funk-PTT, Telefon), Funk-/Telefon-Lautstärke, Submix je Sprecher | pma-voice | – |
+| Mumble-Sprachziele (Nähe, Funk-PTT, Telefon) – seit VOICESEC nur Spieler-Ziele (`refreshVoiceTargets`), Funk-/Telefon-Lautstärke, Submix je Sprecher | pma-voice (gepatcht) | `pma-voice/client/init/proximity.lua` u. a. (ISLANDV-PATCHES.md) |
 | Reichweite (Flüstern 3 / Normal 9 / Schreien 27 / Megafon 63 m), Megafon-Recht, Taste Y | IslandV-Server | `server/keypress/*` (unverändert) |
 | Reichweite an pma (`overrideProximityRange(range, true)`), Ring, HUD-Stufe | IslandV-Client | `client/modules/voice.ts` |
 | Funkkanäle, Kanalrechte (SEC-79), PTT/Dauerfunk-Zustand, Piepton, Funk-HUD | IslandV-Server | `server/voice/index.ts` |
-| Kanal → pma (`setPlayerRadio`, `addChannelCheck`), Telefon → pma (`setPlayerCall`), Abgleich | IslandV-Server | `server/voice/pma.ts` |
-| PTT auslösen (`+radiotalk`/`-radiotalk`), Dauerfunk (`pma-voice:setTalkingOnRadio`), Lautsprecher | IslandV-Client | `client/modules/voice.ts` |
+| Kanal → pma (`setPlayerRadio`, `addChannelCheck`), Telefon → pma (`setPlayerCall`), Abgleich, Anti-Cheat bei Client-Kanalwahl, Wiederherstellung nach pma-Neustart | IslandV-Server | `server/voice/pma.ts` |
+| PTT auslösen (`+radiotalk`/`-radiotalk`), Dauerfunk (`pma-voice:setTalkingOnRadio`), Lautsprecher; Zusatzziele an pma (`setExtraVoiceTargets`) | IslandV-Client | `client/modules/voice.ts` |
 | Stummschalten (/mute, Taste F1; Tod; /spy) | IslandV-Server (Mumble-Mute) | `server/voice/mute.ts` |
 | Effekt/Lautstärke Funk & Telefon (Handy) | Server speichert/prüft, Client wendet an | `server/voice/fx.ts`, `client/modules/voice-fx.ts` |
 
@@ -33,13 +37,21 @@ Mumble-Steuerung. Eigene Zusätze nur dort, wo pma nichts anbietet (Dauerfunk, L
   - **PTT:** Taste ↓ → Server (`funk_activateFunk`, Funkgerät/Kanal geprüft) → State-Bag `funkPressPushToTalk` → Client
     löst pma-Funk aus. pma öffnet dabei das Mikrofon (wie die pma-Funktaste) – Änderung zum Bestand, dort musste man
     zusätzlich die normale Sprechtaste halten.
-  - **Dauerfunk:** kennt pma nicht. Client meldet pma „sendet im Funk“ (alle 5 s erneuert) und hält die Kanalmitglieder als
-    Sprachziel → alles Gesprochene geht in den Funk, ohne das Mikrofon dauerhaft zu öffnen (wie Bestand `syncFunk`).
+  - **Dauerfunk:** kennt pma nicht. Client meldet pma „sendet im Funk“ (bei Wechsel, nach pma-Rücksetzung, sonst alle
+    60 s) und gibt die vom Server gemeldeten Kanalmitglieder über den Export `setExtraVoiceTargets` als zusätzliche
+    Spieler-Ziele an pma → alles Gesprochene geht in den Funk, ohne das Mikrofon dauerhaft zu öffnen (wie Bestand
+    `syncFunk`).
+  - Beim Funken (PTT und Dauerfunk) hören Umstehende in Sprechreichweite die Stimme weiterhin als normale Nähe-Stimme
+    (gewollt, wie im Bestand). Seit VOICESEC ist diese Nähe-Stimme nicht mehr über Mumble-Kanäle abhörbar.
   - Wechsel PTT ↔ Dauerfunk setzt ein hängendes PTT zurück (sonst würde pma dauerhaft funken).
   - pma-eigene Funktaste und Funk-Animation per Convar aus (eigene Taste ↓, eigene Animation, eigener Piepton;
     pma-Mikrofonklicks im Client per `setVoiceProperty('micClicks', false)` aus).
 - **Telefon:** 1:1 und Gruppenanruf: alle Teilnehmer in einem gemeinsamen Call-Channel (Zufallszahl 1 … 2³¹−1).
-  `voice_call`/`voice_group` bleiben für den Lautsprecher.
+  `voice_call`/`voice_group` bleiben für den Lautsprecher. Der Call-Channel ist eine pma-Verwaltungsnummer (wer gehört zu
+  welchem Gespräch), kein Mumble-Kanal; gesprochen wird per Spieler-Ziel an die Teilnehmer (`callData`).
+- **Sprachziel (VOICESEC):** pma bildet Sprachziel 1 nur bei Änderung neu aus Spielern: Nähe (pma-Reichweitenprüfung,
+  unverändert) ∪ Gesprächsteilnehmer ∪ Funkmitglieder bei gedrückter Funktaste ∪ IslandV-Zusätze (Dauerfunk,
+  Lautsprecher). Keine Mumble-Kanalziele.
 - **Lautsprecher:** eigene Logik wie bisher (pma kennt das nicht): Umstehende (4 m) hören den Partner mit 70 % und sprechen
   zu ihm, der Partner hört die Umstehenden (`voice_speakerListeners`). Lautstärke-Overrides nur für Stimmen, die pma nicht
   führt.
@@ -53,19 +65,76 @@ Mumble-Steuerung. Eigene Zusätze nur dort, wo pma nichts anbietet (Dauerfunk, L
 
 ## 3. Sicherheit
 
-- pma nimmt `pma-voice:setPlayerRadio`/`setPlayerCall` von jedem Client an. Funk: Kanalprüfung + Abgleich. Telefon (pma
-  prüft gar nicht): nicht erratbare Kanalnummern + Abgleich – der Server hört dieselben Net-Events (`onClient`, Abgleich im
-  nächsten Durchlauf) und prüft jede Sekunde `radioChannel`/`callChannel` aller Spieler; Abweichungen werden zurückgesetzt
-  und geloggt.
+### 3.1 Mithören über Mumble-Kanäle (Prüfrunde 2) – geschlossen durch VOICESEC 14.12.2026
+
+Befund (bestätigt im pma-Original): pma sprach per Kanalziel in den eigenen Mumble-Kanal (`assignedChannel`), in die
+Kanäle aller Spieler in Reichweite und in die Kanäle der Telefonpartner. Ein manipulierter Client konnte per
+`MumbleAddVoiceChannelListen(MumbleGetVoiceChannelFromServerId(id))` jeden Spieler kartenweit mithören – Nähe,
+Funk-PTT (die Stimme ging beim Funken zusätzlich in den eigenen Kanal) und Telefon –, ohne Server-Event.
+
+Betreiberentscheidung 14.12.2026: absichern. Umsetzung (IslandV-Patch, `ISLANDV-PATCHES.md`): Sprachziel 1 besteht
+nur noch aus **Spieler-Zielen** (`MumbleAddVoiceTargetPlayerByServerId`), wie im früheren IslandV-Ziel-System
+(`git show 8c25df9:src/client/modules/voice.ts`). Das gilt für **alle** Arten – auch die Nähe-Stimme:
+
+| Art | Empfänger | bestimmt durch |
+|---|---|---|
+| Nähe (alle Reichweiten 3/9/27/63 m, Megafon) | Spieler, die pmas Reichweitenprüfung bestätigt | Sprecher-Client (wie vorher) |
+| Funk-PTT | Kanalmitglieder (`radioData`) | pma-Server, Kanal nur vom IslandV-Server gesetzt |
+| Dauerfunk | Kanalmitglieder laut `voice_radio` | IslandV-Server |
+| Telefon 1:1/Gruppe | Gesprächsteilnehmer (`callData`) | pma-Server, Call-Channel nur vom IslandV-Server gesetzt |
+| Lautsprecher | Umstehende laut `voice_speakerListeners` bzw. Partner naher Lautsprecher | IslandV-Server / Server-State-Bags |
+
+Die Empfänger sind dieselben wie vorher (der pma-Kanal eines Spielers enthielt nur ihn selbst); weggefallen sind nur
+heimliche Kanal-Zuhörer. Auf Empfängerseite ändert sich nichts (3D/natives Audio, Submix-Effekte, Funk-/Telefon-
+Lautstärke per `MumbleSetVolumeOverrideByServerId`, Mute per Mumble-Server) – Mumble liefert ein Spieler-Ziel genauso
+aus wie vorher das Kanalziel, nur an weniger Empfänger. Nebeneffekt: Das Ziel wird nur bei Änderung neu gesetzt statt
+alle 200 ms (weniger Mumble-Verkehr).
+
+**Begründung, warum das schließt** (Mumble-Protokoll, nicht lokal belegt – FiveM-Natives-Doku liegt nicht vor):
+Channel-Listening (Mumble ≥ 1.4, FiveM `MumbleAddVoiceChannelListen`) liefert nur Audio, das *an den Kanal* geht (normales
+Sprechen im Kanal oder Ziel „Kanal“). Ein Flüstern an Benutzer (Ziel „Spieler“) stellt der Server nur genau diesen
+Sitzungen zu. Ein Client kann nur sein *eigenes* Sprachziel setzen, nicht das eines anderen. pma selbst nutzte für den
+Funk von Anfang an Spieler-Ziele. **Unsicherheit:** dass FiveMs eigener Mumble-Server Spieler-Ziele nicht an Kanal-Zuhörer
+weitergibt, ist aus dem Protokoll abgeleitet, nicht aus FiveM-Quellcode geprüft → ingame mit einem Test-Client prüfen
+(Testcheckliste).
+
+### 3.2 Verbleibende Grenzen (ehrlich)
+
+- **Sender-Seite (FiveM-bedingt, unverändert):** Sprachziele setzt der sendende Client. Ein manipulierter Client kann
+  *seine eigene* Stimme an beliebige Spieler richten (Belästigung, kein Abhören). Mute wirkt trotzdem (Mumble-Server).
+- **Empfänger in erweitertem Umkreis:** pmas Reichweitenprüfung nimmt bei nativem Audio alle Spieler bis zur
+  **dreifachen** Reichweite ins Ziel (`proximity * 3`, pma-Original, unverändert; das alte IslandV-System nahm genau die
+  Reichweite). Hörbar begrenzt das `voice_useSendingRangeOnly` beim Empfänger – ein manipulierter Empfänger kann das
+  ignorieren und z. B. Flüstern bis 9 m statt 3 m hören. Kartenweites Mithören ist nicht mehr möglich. Enger fassen
+  (`overrideProximityCheck` auf genau die Reichweite) ginge, verändert aber ggf. die hörbare Reichweite – Entscheidung
+  nach Ingame-Messung (offen, Abschnitt 7).
+- **Verbindungsaufbau:** Zwischen Mumble-Verbindung und `handleInitialState` (sofort bei `mumbleConnected`) gilt kurz
+  Sprachziel 0 (normales Sprechen im aktuellen Kanal). Sehr kurzes Fenster, wie im Original.
+- **Nicht von IslandV genutzt, bewusst unverändert:** pma-Export `setVoiceState('channel', …)` (Kanalziel, wäre
+  mithörbar) und der pma-Zuschauermodus (`setSpectatorMode`, hört nach dem Patch nichts mehr).
+- Fremde Mumble-Programme, die sich direkt mit dem Mumble-Server verbinden, erhielten früher Kanal-Audio; jetzt gibt es
+  keins mehr (nicht ingame geprüft).
+
+### 3.3 Kanalwahl nur durch den Server
+
+- Der gepatchte pma-Server lehnt `pma-voice:setPlayerRadio`/`setPlayerCall` von Clients ab; der gepatchte pma-Client
+  sendet sie nicht mehr (auch nicht nach einem pma-Neustart). Kanäle setzt nur `server/voice/pma.ts` über die Exporte.
+- IslandV hört dieselben Net-Events mit **eigenem `onNet` ohne Ratenlimit** (vorher `onClient`: nach 40 Events griff das
+  Ratenlimit, der sofortige Abgleich fiel aus und pma führte einen erschlichenen Kanal bis zum nächsten Takt). Je Event:
+  Abgleich anstoßen (je Spieler höchstens einmal je Durchlauf); weicht der Wert vom Serverzustand ab → **Anti-Cheat**
+  (Prüfung `voice`, Stufe „leicht“, je Account und Art höchstens alle 30 s – `admitClientReport`; Stufenmodell ADR-019,
+  kein Auto-Bann). Gleicher Wert wie der Server → keine Meldung.
+- Zusätzlich (greift auch bei ungepatchtem pma): Funk-Kanalprüfung `addChannelCheck`, nicht erratbare Call-Channels,
+  Abgleich im Sekundentakt (`radioChannel`/`callChannel` aller Spieler; Abweichungen werden zurückgesetzt und geloggt).
+- pma-Neustart: `onServerResourceStart` → nach 1 s stellt der Server Kanalprüfungen, Funk- und Call-Channels aller
+  Spieler wieder her (`resyncAfterPmaStart`; früher sendete der pma-Client die Kanäle per Net-Event neu).
+
+### 3.4 Übrige
+
 - Mute ist rein serverseitig; `voiceMuted` ist ein geschützter State-Bag-Schlüssel (`core/statebag-guard.ts`).
 - Effekt-Werte: Argument-Schema (bool, Stärke 1–3, Lautstärke 5–100), zusätzlich `normalizeFx`; parametrisiertes SQL.
-- Grenze (wie bisher, FiveM-bedingt): Sprachziele setzt der Client; ein manipulierter Client kann sich selbst weitere
-  Zuhörer ins Ziel setzen. **Korrektur 14.12.2026 (Prüfrunde 2):** Kanalprüfung und Abgleich verhindern nur den
-  *Beitritt* per pma-Event. pma-voice spricht in den eigenen Mumble-Kanal (`assignedChannel`) und in die Kanäle der
-  Telefonpartner; ein manipulierter Client kann per `MumbleAddVoiceChannelListen` den Kanal eines beliebigen Spielers
-  mithören (Nähe, Funk-PTT, Telefon), ohne dass ein Server-Event fällt. Das alte Ziel-System (Spieler-Sprachziele)
-  hatte diese Lücke nicht. Entscheidung des Betreibers offen (Funk/Telefon wieder auf Spieler-Sprachziele oder als
-  bekannte pma-Grenze akzeptieren).
+- `pma-voice:setTalkingOnRadio` nimmt pma weiter vom Client an (Dauerfunk braucht es); wirkt nur im vom Server
+  zugewiesenen Kanal (Lautstärke/Effekt bei dessen Mitgliedern).
 
 ## 4. Events
 
@@ -75,8 +144,9 @@ Mumble-Steuerung. Eigene Zusätze nur dort, wo pma nichts anbietet (Dauerfunk, L
 | C→S | `voice_requestFx`, `voice_setFx(bool,int,int,bool,int,int)` | Handy-Einstellungen |
 | S→C | `stats_voiceMuted(bool)` | HUD |
 | S→C | `voice_fx(json)` | Effekt-Einstellung anwenden + Handy anzeigen |
-| C→S (pma) | `pma-voice:setPlayerRadio`, `pma-voice:setPlayerCall`, `pma-voice:setTalkingOnRadio` | pma verarbeitet; IslandV gleicht ab |
-| S→C (pma) | `pma-voice:removePlayerFromCall` | Client trägt danach Dauerfunk-/Lautsprecher-Ziele neu ein |
+| C→S (pma) | `pma-voice:setPlayerRadio`, `pma-voice:setPlayerCall` | VOICESEC: pma lehnt ab; IslandV (eigenes `onNet`, ohne Ratenlimit) gleicht ab, Abweichung → Anti-Cheat |
+| C→S (pma) | `pma-voice:setTalkingOnRadio` | pma verarbeitet (PTT/Dauerfunk); IslandV nur Plausibilitäts-Log |
+| Export (Client, pma, IslandV-Patch) | `setExtraVoiceTargets(ids)` | Dauerfunk-/Lautsprecher-Ziele an pma (ersetzt das Nachtragen nach `pma-voice:removePlayerFromCall`/`-radiotalk`) |
 
 Befehl: `/mute` (Allgemein). Taste: F1 (änderbar). Keine neuen Rechte. Keine Migration (Speicherung in `account_setting`,
 Schlüssel `voice.fx`, Wert z. B. `1,2,80,1,1,100`).
@@ -136,4 +206,13 @@ Begründung je Zeile:
 - `setr voice_defaultRadio ""`/`voice_defaultCycle ""`: Taste ohne Vorbelegung (sonst ein ungenutztes Tastenkürzel wählen).
 - Stärke-Parameter der Submixe (`FX_PARAMS`) nach Gehör nachstellen; ob `default = 1` eigene Float-Parameter zulässt.
 - Dauerfunk: Kanalmitglieder hören den Sprecher mit Funk-Effekt, auch PTT-Mitglieder; Telefonat parallel zum Dauerfunk.
-- `NetworkIsInSpectatorMode` (Admin-Zuschauen) lässt pma weiterhin allen zuhören (nicht per Convar abschaltbar).
+- ~~`NetworkIsInSpectatorMode` (Admin-Zuschauen) lässt pma weiterhin allen zuhören~~ – seit VOICESEC hört pmas
+  Zuschauermodus nichts mehr (kein Kanal-Audio); IslandV nutzte ihn nicht.
+- VOICESEC (Lua-Patches, Syntax nicht maschinell geprüft – kein Lua-Interpreter lokal): Start ohne Lua-Fehler in der
+  F8-Konsole/Serverkonsole; Nähe in allen Reichweiten inkl. Megafon, 3D-Richtung/Hall unverändert; Funk-PTT, Dauerfunk,
+  Telefon 1:1/Gruppe, Lautsprecher, Mute, Effekte.
+- VOICESEC Mithören: Test-Client mit `MumbleAddVoiceChannelListen(MumbleGetVoiceChannelFromServerId(id))` darf nichts
+  mehr hören (Nähe, Funk, Telefon) – belegt, dass FiveMs Mumble-Server Spieler-Ziele nicht an Kanal-Zuhörer gibt.
+- VOICESEC Reichweite: pma nimmt bei nativem Audio Spieler bis 3 × Reichweite ins Ziel – messen, bis wohin Flüstern/
+  Normal/Schreien tatsächlich hörbar ist; danach ggf. `overrideProximityCheck` auf genau die Reichweite (Betreiber).
+- VOICESEC pma-Neustart (`restart pma-voice` bei laufendem Funk/Telefonat): Funk und Telefon gehen nach ~1 s wieder.

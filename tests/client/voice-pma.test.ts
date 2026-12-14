@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 /** VOICE 14.12.2026 – Client-Seite des pma-voice-Unterbaus (Funk-Absicht, Effekt-Submix über pma-Exporte). */
 const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
@@ -103,5 +103,56 @@ describe('Effekt und Lautstärke über pma-voice-Exporte', () => {
   it('kaputtes Paket → Standard statt Fehler', () => {
     expect(F.parseFx('{kaputt')).toEqual({ radio: { fx: true, level: 2, volume: 80 }, call: { fx: true, level: 1, volume: 100 } });
     expect(F.parseFx(JSON.stringify({ radio: { fx: 'ja', level: 9, volume: 500 } })).radio).toEqual({ fx: true, level: 2, volume: 100 });
+  });
+});
+
+describe('VOICESEC 14.12.2026: Dauerfunk-/Lautsprecher-Ziele über pma-Export statt eigener Mumble-Sprachziele', () => {
+  it('extraVoiceTargets: Dauerfunk nimmt die Kanalmitglieder, Lautsprecher Umstehende und Partner, nie sich selbst', () => {
+    expect([...V.extraVoiceTargets(1, true, [1, 2, 3], [4], [5])].sort()).toEqual([2, 3, 4, 5]);
+    expect([...V.extraVoiceTargets(1, false, [1, 2, 3], [4], [])]).toEqual([4]); // ohne Dauerfunk keine Mitglieder (PTT führt pma)
+    expect([...V.extraVoiceTargets(1, false, [], [], [1])]).toEqual([]);
+  });
+
+  it('voice.ts setzt keine Mumble-Sprachziele mehr selbst (nur pma, gepatcht: Spieler-Ziele, keine Kanäle)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('src/client/modules/voice.ts', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    expect(src).not.toMatch(/MumbleAddVoiceTarget|MumbleClearVoiceTarget|MumbleAddVoiceChannelListen|MumbleSetVoiceTarget/);
+    expect(src).toMatch(/pmaCall\('setExtraVoiceTargets', \[\.\.\.targets\]\)/);
+  });
+
+  it('Lautsprecher-Liste vom Server → setExtraVoiceTargets nur bei Änderung', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    Object.assign(globalThis, {
+      PlayerId: () => 0,
+      GetPlayerServerId: (pl: number) => (pl === 0 ? 1 : pl),
+      PlayerPedId: () => 1,
+      GetPlayerPed: (pl: number) => pl,
+      GetEntityCoords: () => [0, 0, 0],
+      GetActivePlayers: () => [0],
+      Player: () => ({ state: {} }),
+      MumbleSetVolumeOverrideByServerId: () => undefined,
+      MumbleGetTalkerProximity: () => 9,
+      MumbleSetAudioOutputDistance: () => undefined,
+      GetGameTimer: () => 0,
+      ExecuteCommand: () => undefined,
+      TriggerServerEvent: () => undefined,
+      IsPauseMenuActive: () => false,
+    });
+    try {
+      V.initVoice();
+      pmaCalls.length = 0;
+      const extra = () => pmaCalls.filter((c) => c.fn === 'setExtraVoiceTargets').map((c) => c.args[0]);
+      await fire('voice_speakerListeners', JSON.stringify([5, 6, 1]));
+      expect(extra()).toEqual([[5, 6]]);
+      await fire('voice_speakerListeners', JSON.stringify([6, 5]));
+      expect(extra()).toHaveLength(1); // unverändert → kein erneuter Export-Aufruf
+      await fire('voice_speakerListeners', JSON.stringify([]));
+      expect(extra()).toEqual([[5, 6], []]);
+      // keine direkten Mumble-Ziele mehr: die Natives sind hier gar nicht definiert (würde werfen)
+      expect((globalThis as Record<string, unknown>).MumbleAddVoiceTargetPlayerByServerId).toBeUndefined();
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
   });
 });

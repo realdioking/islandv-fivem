@@ -12,13 +12,14 @@ import { world } from '../core/world';
 import { capExemptRank, isFmedicCapReached, releaseFractionRoles } from '../fraction/core';
 import { rankName } from '../interaction/documents';
 import { actorOf, fractionCodename, releaseServiceIdentity, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
-import { serviceCalls } from '../phone/service';
+import { onServiceCallsChanged, serviceCalls, serviceCallsChanged } from '../phone/service';
+import { clearanceView, isArmyPatrolActive, onPatrolClearanceChanged } from '../fraction/army-patrol';
 import { arg } from '../../shared/validation';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import * as akte from './akte';
 import { registerLaptopInvites, sendFractionInvite } from './invites';
 import { searchVehicle } from './kennzeichen';
-import { offlineMember, onlineMember, prisonList, toggleUnitMember } from './lspd';
+import { acceptLspdCall, closeLspdCall, lspdCallList, offlineMember, onlineMember, prisonList, toggleUnitMember } from './lspd';
 import { canManageUnitMembers } from '../fraction/special-unit';
 import { changeMemberRank, denyManage, notMember } from './staff';
 import * as rundmeldung from './rundmeldung';
@@ -78,6 +79,11 @@ export interface StateAppConfig {
   chief: 'secrservchief' | 'sfchief';
   callKind: 'gov' | 'army';
   gtfText: { added: string; removed: string; targetOn: string; targetOff: string };
+  /**
+   * ARMYPAT 14.12.2026 (nur Army): Streifendienst-Freigabe in der Übersicht anzeigen; bei aktiver Freigabe zusätzlich die
+   * Leitstellen-Notrufe des PD (Tag „(SAPD)“) in der Notrufliste – annehmen/beenden im Dienst wie SAPD/FIB.
+   */
+  patrol?: boolean;
 }
 
 const fullName = (c: { firstname: string; lastname: string }) => `${c.firstname} ${c.lastname}`;
@@ -143,7 +149,9 @@ export function createStateApp(cfg: StateAppConfig) {
       else offduty++;
     }
     const leit = [...characters.values()].find((o) => o.fractionId === F && o.duty && o.isLeitstelle);
-    return { duty, specialduty: 0, offduty, officers, leitstelle: leit ? fullName(leit) : null, defconLevel: world.defconLevel };
+    const base = { duty, specialduty: 0, offduty, officers, leitstelle: leit ? fullName(leit) : null, defconLevel: world.defconLevel };
+    return cfg.patrol ? { ...base, patrolClearance: clearanceView(c) } : base; // ARMYPAT 14.12.2026
+
   }
   function homeActive(p: IvPlayer, c: Character): void {
     const data = overview(c);
@@ -344,13 +352,30 @@ export function createStateApp(cfg: StateAppConfig) {
         const acceptedBy = call.acceptedByCharacterID !== null && call.acceptedByFirstName ? `${call.acceptedByFirstName} ${call.acceptedByLastName ?? ''}` : null;
         list.push({ id: call.id, name: call.name, text: `${formatCallTime(call.time)} - ${call.text}`, phone: call.phone, x: call.x, y: call.y, z: call.z, acceptedBy, fractionTag: null });
       }
+      // ARMYPAT 14.12.2026: mit Streifendienst-Freigabe auch die PD-Notrufe der Leitstelle (Tag „(SAPD)“)
+      if (cfg.patrol && isArmyPatrolActive()) for (const e of lspdCallList()) list.push({ ...e });
     }
     p.triggerEvent(ev('setServiceActive'), JSON.stringify(list));
   }
 
-  function acceptRequest(p: IvPlayer, c: Character, requestId: number): void {
+  /** ARMYPAT 14.12.2026: PD-Notruf (Tag „(SAPD)“) – nur Army mit aktiver Freigabe, im Dienst (Prüfung durch den Aufrufer) */
+  const isPdCall = (tag: string) => cfg.patrol === true && tag === '(SAPD)';
+  function pdCallDenied(p: IvPlayer, c: Character): boolean {
+    if (isArmyPatrolActive()) return false;
+    notify(p, 'red', 'Streifendienst', 'Der Streifendienst ist nicht freigegeben – keine PD-Notrufe.');
+    servicesActive(p, c); // Liste ohne PD-Notrufe neu senden
+    return true;
+  }
+
+  function acceptRequest(p: IvPlayer, c: Character, requestId: number, tag = ''): void {
     if (c.fractionId !== F) return;
     if (!c.duty) return notify(p, 'red', 'Fehler', 'Du musst im Dienst sein!'); // Audit 12.12.2026: Notrufe nur im Dienst
+    if (isPdCall(tag)) {
+      if (pdCallDenied(p, c) || !acceptLspdCall(p, c, requestId)) return;
+      servicesActive(p, c);
+      serviceCallsChanged('lspd'); // LSPD-/FIB-/Army-Laptops aktualisieren
+      return;
+    }
     const call = serviceCalls(cfg.callKind).get(requestId);
     if (!call) return;
     if (call.acceptedByCharacterID !== null) return notify(p, 'red', 'Fehler', 'Dieser Notruf wurde bereits angenommen!');
@@ -362,9 +387,15 @@ export function createStateApp(cfg: StateAppConfig) {
     servicesActive(p, c);
   }
 
-  function removeRequest(p: IvPlayer, c: Character, requestId: number): void {
+  function removeRequest(p: IvPlayer, c: Character, requestId: number, tag = ''): void {
     if (c.fractionId !== F) return;
     if (!c.duty) return notify(p, 'red', 'Fehler', 'Du musst im Dienst sein!'); // Audit 12.12.2026: Notrufe nur im Dienst
+    if (isPdCall(tag)) {
+      if (pdCallDenied(p, c) || !closeLspdCall(p, c, requestId, false)) return;
+      servicesActive(p, c);
+      serviceCallsChanged('lspd');
+      return;
+    }
     const calls = serviceCalls(cfg.callKind);
     const call = calls.get(requestId);
     if (!call) return;
@@ -419,8 +450,23 @@ export function createStateApp(cfg: StateAppConfig) {
     onClient(ev('fmedic'), [ACCOUNT_ID] as const, withChar(fmedic));
     onClient(ev('prisonActive'), [], withChar(prisonActive));
     onClient(ev('servicesActive'), [], withChar(servicesActive));
-    onClient(ev('acceptRequest'), [ID] as const, withChar(acceptRequest));
-    onClient(ev('removeRequest'), [ID, arg.optional(arg.str(256), '')] as const, withChar((p, c, id: number) => removeRequest(p, c, id)));
+    // ARMYPAT 14.12.2026: optionaler Tag der Notrufliste („(SAPD)“ = PD-Notruf bei Streifendienst-Freigabe)
+    const tag = arg.optional(arg.str(32), '');
+    onClient(ev('acceptRequest'), [ID, tag] as const, withChar(acceptRequest));
+    onClient(ev('removeRequest'), [ID, arg.optional(arg.str(256), ''), tag] as const, withChar((p, c, id: number, _name: string, t: string) => removeRequest(p, c, id, t)));
+    if (cfg.patrol) {
+      // ARMYPAT 14.12.2026: Notrufliste/Übersicht der Army im Dienst aktuell halten (wie updateAllFibMembers im FIB)
+      const pushServices = () => {
+        for (const o of members()) if (o.duty) servicesActive(o.player, o);
+      };
+      onServiceCallsChanged((kind) => {
+        if (kind === 'lspd' && isArmyPatrolActive()) pushServices();
+      });
+      onPatrolClearanceChanged(() => {
+        pushServices();
+        for (const o of members()) if (o.duty) homeActive(o.player, o);
+      });
+    }
 
     // Zentral: Akte, Kennzeichen, Rundmeldungen/Sperrzonen/Szenarien
     onClient(ev('searchPlayer'), [arg.optional(arg.str(128), '')] as const, (p, text) => akte.searchPlayer(p, text, cfg.prefix));

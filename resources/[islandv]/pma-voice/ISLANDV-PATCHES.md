@@ -1,0 +1,42 @@
+# IslandV-Patches an pma-voice
+
+Grundlage: pma-voice 7.0.1, Commit 6c9d96ed7a02e30912f1a0ce92629bf9afbbca8c (siehe `HERKUNFT.txt`).
+Jede Änderung ist im Code mit `IslandV-Patch` kommentiert. Bei einem Update von pma-voice müssen alle Punkte unten neu
+eingepflegt und geprüft werden (Tests `tests/voice-pma.test.ts` prüfen die Patch-Stellen statisch).
+
+## VOICESEC (14.12.2026) – kein Mithören über Mumble-Kanäle, Kanäle nur vom Server
+
+Betreiberentscheidung 14.12.2026 („absichern“). Spezifikation: `docs/specs/VOICE-pma.md`, Abschnitt 3.
+
+**Problem im Original:** Der Sprecher sendet per *Kanalziel* (`MumbleAddVoiceTargetChannel`) in seinen eigenen
+Mumble-Kanal (`assignedChannel`), in die Kanäle aller Spieler in Reichweite und in die Kanäle seiner Telefonpartner.
+Kanal-Audio bekommt jeder Client, der den Kanal per `MumbleAddVoiceChannelListen` mithört. Ein manipulierter Client
+konnte so mit `MumbleAddVoiceChannelListen(MumbleGetVoiceChannelFromServerId(id))` jeden Spieler kartenweit abhören
+(Nähe, Funk-PTT – die Stimme ging zusätzlich in den eigenen Kanal –, Telefon), ohne ein Server-Event.
+Außerdem nahm der pma-Server `pma-voice:setPlayerRadio`/`pma-voice:setPlayerCall` von jedem Client an.
+
+**Lösung:** Sprachziel 1 besteht nur noch aus *Spieler*-Zielen (`MumbleAddVoiceTargetPlayerByServerId`). Ein
+Spieler-Ziel erreicht genau diesen Spieler, Kanal-Zuhörer erhalten nichts. Empfänger bleiben dieselben (der pma-Kanal
+eines Spielers enthält nur ihn selbst).
+
+| Datei | Stelle | Änderung |
+|---|---|---|
+| `client/init/proximity.lua` | neu vor `addNearbyPlayers` | `refreshVoiceTargets(force)`: Spieler-Ziel = Nähe ∪ `callData` ∪ `radioData` (nur bei gedrückter Funktaste) ∪ IslandV-Zusätze, ohne sich selbst; nur bei Änderung neu gesetzt (`MumbleClearVoiceTargetPlayers` + `MumbleAddVoiceTargetPlayerByServerId`). `resetAppliedVoiceTargets()`. |
+| `client/init/proximity.lua` | neu | Export `setExtraVoiceTargets(ids)` für Dauerfunk-/Lautsprecher-Ziele aus IslandV (`src/client/modules/voice.ts`). |
+| `client/init/proximity.lua` | `addNearbyPlayers` | Kein `MumbleAddVoiceChannelListen`/`MumbleAddVoiceTargetChannel` auf den eigenen Kanal, keine Kanalziele für Telefonpartner und Spieler in Reichweite; stattdessen Spieler in Reichweite (gleiche `addProximityCheck`) → `refreshVoiceTargets`. |
+| `client/events.lua` | `handleInitialState` | Kein Kanalziel auf `assignedChannel`; `resetAppliedVoiceTargets()` nach `MumbleClearVoiceTarget`. |
+| `client/init/main.lua` | `addVoiceTargets` | ruft nur noch `refreshVoiceTargets()` (zentraler Neuaufbau). |
+| `client/init/init.lua` | `onClientResourceStart` | Sendet nach Neustart **kein** `setRadioChannel`/`setCallChannel` mehr an den Server; nur lokaler Funkkanal-Merker (`syncRadio`). Wiederherstellung übernimmt der IslandV-Server (`resyncAfterPmaStart`). |
+| `client/module/radio.lua` | `syncRadioData`, `addPlayerToRadio`, `removePlayerFromRadio`, `+radiotalk`, `-radiotalk` | `refreshVoiceTargets()` statt `addVoiceTargets`/`MumbleClearVoiceTargetPlayers` (Nähe-Ziele bleiben beim Loslassen erhalten; ausgeschiedene Mitglieder werden entfernt). |
+| `client/module/radio.lua` | `setRadioChannel` | kein `pma-voice:setPlayerRadio` an den Server (Warnung im Log, Kanal unverändert). Betrifft auch die Client-Exporte `setRadioChannel`, `SetRadioChannel`, `addPlayerToRadio`, `removePlayerFromRadio` – IslandV nutzt sie nicht. |
+| `client/module/phone.lua` | `syncCallData`, `addPlayerToCall`, `removePlayerFromCall` | `refreshVoiceTargets()` (Telefonpartner als Spieler-Ziel, sofort). |
+| `client/module/phone.lua` | `setCallChannel` | kein `pma-voice:setPlayerCall` an den Server (Warnung im Log). Betrifft auch `SetCallChannel`, `addPlayerToCall`, `removePlayerFromCall` (Client-Exporte) – IslandV nutzt sie nicht. |
+| `server/module/radio.lua` | `RegisterNetEvent('pma-voice:setPlayerRadio')` | lehnt ab (nur Debug-Log). Export `setPlayerRadio` unverändert. |
+| `server/module/phone.lua` | `RegisterNetEvent('pma-voice:setPlayerCall')` | lehnt ab (nur Debug-Log). Export `setPlayerCall` unverändert. |
+
+**Bewusst unverändert (von IslandV nicht genutzt):**
+- `setSpectatorMode`/`setListenerOverride` (Zuhören per `MumbleAddVoiceChannelListen` bei Zuschauermodus/Skriptkamera):
+  hört nach dem Patch nichts mehr, da niemand mehr in Kanäle spricht. IslandV hat keinen Zuschauermodus mit Ton.
+- Export `setVoiceState('channel', n)`: setzt weiterhin ein Kanalziel (wäre mithörbar). IslandV ruft ihn nicht auf.
+- `pma-voice:setTalkingOnRadio` (Server): nimmt weiter Client-Meldungen an (Dauerfunk von IslandV braucht es); wirkt
+  nur innerhalb des vom Server zugewiesenen Kanals (Lautstärke/Effekt bei den Mitgliedern).

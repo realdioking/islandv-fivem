@@ -270,12 +270,20 @@ async function pressEChange(p: IvPlayer, c: Character): Promise<boolean> {
     if (p.distanceTo(pos(ch)) > ch.distance) continue;
     if (world.eventName === 'halloween') return true;
     if (ch.fracId !== 0 && c.fractionId !== ch.fracId) continue;
-    await loadOwnedCloth(c);
-    p.triggerEvent('window_show', 'ClothChange');
-    p.triggerEvent('mouse_set', true);
+    await openClothChange(p, c);
     return true;
   }
   return false;
+}
+
+/**
+ * Umkleide-Fenster (Kleidung aus dem eigenen Bestand, Outfits 1–8) öffnen. Ort und Berechtigung prüft der Aufrufer:
+ * Umkleide-Punkte (pressEChange) bzw. HOME2 14.12.2026 der Kleiderschrank im eigenen Haus (housing/houses.ts /umkleide).
+ */
+export async function openClothChange(p: IvPlayer, c: Character): Promise<void> {
+  await loadOwnedCloth(c);
+  p.triggerEvent('window_show', 'ClothChange');
+  p.triggerEvent('mouse_set', true);
 }
 
 async function saveCloth(c: Character, slot: number, drawable: number, texture: number): Promise<void> {

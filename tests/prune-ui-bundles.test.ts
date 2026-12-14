@@ -44,6 +44,7 @@ describe('prune-ui-bundles', () => {
   });
   it('ui-Build räumt selbst auf (postbuild), nicht nur npm run build:ui', async () => {
     const pkg = JSON.parse((await import('node:fs')).readFileSync('ui/package.json', 'utf8')) as { scripts: Record<string, string> };
-    expect(pkg.scripts.postbuild).toBe('node ../scripts/prune-ui-bundles.mjs');
+    // ICONS 14.12.2026: danach folgt optimize-icons.mjs (eigener Test in optimize-icons.test.ts)
+    expect(pkg.scripts.postbuild).toMatch(/^node \.\.\/scripts\/prune-ui-bundles\.mjs( && |$)/);
   });
 });

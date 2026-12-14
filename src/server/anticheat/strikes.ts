@@ -37,6 +37,7 @@ export const AC_RULES = {
 
 /** Anzeigenamen der Prüfungen (Meldungen, Logs, /acinfo) */
 export const DETECTOR_LABEL: Record<string, string> = {
+  voice: 'Sprachchat-Manipulation (pma-Kanal-Event)',
   teleport: 'Teleport',
   speedhack: 'Speedhack',
   noclip: 'Noclip/Fly',

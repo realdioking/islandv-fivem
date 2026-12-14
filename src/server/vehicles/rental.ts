@@ -449,6 +449,35 @@ export async function ensureFleet(): Promise<void> {
 export const fleetIsPersistent = () => fleetPersistent;
 export const fleetEntry = (vehId: number) => fleet.get(vehId);
 
+/**
+ * ECO2 (14.12.2026): Firma wird geschlossen (business/close.ts). Flotteneinträge der Firma aus dem Speicher nehmen –
+ * ab jetzt kein Angebot und kein neuer Mietbeginn mehr (startRental prüft den Eintrag); die Tabellenzeilen löscht
+ * deleteBusinessRecords in der Schließ-Transaktion. Liefert die betroffenen Fahrzeug-IDs.
+ */
+export async function forgetBusinessFleet(businessId: number): Promise<number[]> {
+  await ensureFleet().catch((e) => log.error('Firmenflotte laden', e));
+  const ids = [...fleet.values()].filter((e) => e.businessId === businessId).map((e) => e.vehId);
+  for (const id of ids) fleet.delete(id);
+  return ids;
+}
+
+/**
+ * ECO2 (14.12.2026): laufende Mieten der Firma beenden, bevor die Fahrzeuge an den Inhaber gehen. Das Fahrzeug wird
+ * zuerst eingeparkt (returnToGarage: speichern, despawnen, Behälter abschließen); danach gilt es als „durch den Vermieter
+ * eingezogen“ (endRental 'destroyed' ohne Mieter-Einparken) – der Mieter bekommt die volle Kaution zurück.
+ */
+export async function endBusinessRentals(businessId: number): Promise<number> {
+  let ended = 0;
+  for (const r of [...rentals.values()]) {
+    if (r.kind !== 'business' || r.businessId !== businessId) continue;
+    const v = vehicleById(r.vehId);
+    if (v && v.entity === r.entity) await returnToGarage(v).catch((e) => log.error(`Firmen-Mietwagen ${r.vehId} einparken (Firma ${businessId} geschlossen)`, e));
+    await endRental(r, 'destroyed');
+    ended++;
+  }
+  return ended;
+}
+
 async function saveFleet(e: FleetEntry | { vehId: number; removed: true }): Promise<void> {
   if ('removed' in e) fleet.delete(e.vehId);
   else fleet.set(e.vehId, e);

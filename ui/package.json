@@ -6,7 +6,7 @@
   "scripts": {
     "serve": "cross-env NODE_OPTIONS=--openssl-legacy-provider vue-cli-service serve",
     "build": "cross-env NODE_OPTIONS=--openssl-legacy-provider vue-cli-service build --no-clean",
-    "postbuild": "node ../scripts/prune-ui-bundles.mjs"
+    "postbuild": "node ../scripts/prune-ui-bundles.mjs && node ../scripts/optimize-icons.mjs"
   },
   "dependencies": {
     "core-js": "^3.46.0",

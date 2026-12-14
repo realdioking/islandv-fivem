@@ -41,6 +41,12 @@ import { SEASON_SCORING_MIGRATIONS } from './v081-season-scoring';
 import { SZENARIO_ENCOUNTER_MIGRATIONS } from './v082-szenario-encounter';
 import { SZENARIO_INVOLVED_MIGRATIONS } from './v083-szenario-involved';
 import { SOCIAL_FEED_INDEX_MIGRATIONS } from './v084-social-feed-index';
+import { RIGHTS_MIN_RANK_MIGRATIONS } from './v085-rights-min-rank';
+import { ROUTE_EXPERIENCE_MIGRATIONS } from './v088-route-experience';
+import { GOALS_MIGRATIONS } from './v089-goals';
+import { OPS2_MIGRATIONS } from './v090-ops2';
+import { HEAT2_MIGRATIONS } from './v092-heat2';
+import { ARMY_PATROL_MIGRATIONS } from './v093-army-patrol';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -981,4 +987,16 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...SZENARIO_INVOLVED_MIGRATIONS,
   // V084 (Gesamtprüfung 13.12.2026, Performance): Index social_posts (character_id, deleted_at, id) – IslaPic-Feed „Folge ich“ (laptop/social.ts)
   ...SOCIAL_FEED_INDEX_MIGRATIONS,
+  // V085 RIGHTS: admin_right_min_rank (Mindestrang je Recht, Überführung aus admin_rank_rights, die als Sicherung bleibt) + voice_team_mute (/vmute) (core/rights.ts, voice/mute.ts)
+  ...RIGHTS_MIN_RANK_MIGRATIONS,
+  // V088 HOME2: Berufserfahrung Routenjobs – character_route_experience (economy/route-experience.ts)
+  ...ROUTE_EXPERIENCE_MIGRATIONS,
+  // V089 GOALS: Tages-/Wochen-/Gemeinschaftsziele – goal_pool, character_goals, community_goals, community_goal_contrib (character/goals.ts, events/community-goal.ts)
+  ...GOALS_MIGRATIONS,
+  // V090 OPS2: consistency_run/_backup, ops_maintenance, Indizes Item-Logs (ops/consistency.ts, ops/maintenance.ts, laptop/support-itemflow.ts)
+  ...OPS2_MIGRATIONS,
+  // V092 HEAT2: crime_heat.activity (Tipp-Text je Aktivität), fence_closure (Hehler hochgenommen/Umzug) (fraction/heat.ts, crime/fence-heat.ts)
+  ...HEAT2_MIGRATIONS,
+  // V093 ARMYPAT: Army-Streifendienst-Freigabe – army_patrol_clearance (Zustand + DEFCON-Stufe), army_patrol_clearance_log (fraction/army-patrol.ts)
+  ...ARMY_PATROL_MIGRATIONS,
 ];

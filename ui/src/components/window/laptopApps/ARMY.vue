@@ -93,6 +93,18 @@
 								</div>
 								<!-- Bereich Ende -->
 
+								<!-- Bereich Anfang Streifendienst (ARMYPAT 14.12.2026: Freigabe durch DEFCON 1–3 oder SAPD/FIB ab Rang 8) -->
+								<div class="army_comp_db_tile" v-if="armyOverview.patrolClearance">
+									<div class="army_comp_db_info">Streifendienst:</div>
+									<div class="army_comp_db_value_l" :style="{ color: armyOverview.patrolClearance.active ? '#006617' : '#66000a' }">
+										{{ armyOverview.patrolClearance.active ? 'freigegeben' : 'nicht freigegeben' }}
+									</div>
+									<div class="army_comp_db_info">
+										{{ armyOverview.patrolClearance.active ? 'durch' : 'entzogen durch' }} {{ armyOverview.patrolClearance.by }} seit {{ armyOverview.patrolClearance.since }}
+									</div>
+								</div>
+								<!-- Bereich Ende -->
+
                             </div>
 
                             <div class="army_comp_db_tile_titlebar">Alle Mitglieder</div>
@@ -134,8 +146,8 @@
                     <div id="info" v-show="isActiveTab('servicesActive')">
 						<div class="army_comp_db_tile_titlebar">Notrufe</div>
 						<div class="army_comp_content_max_services">
-							<div class="army_emergency_sub" v-for="call in armyEmergency" v-bind:key="call.id">
-								<div class="army_emergency_sub_1 col-2">{{ call.name }}</div>
+							<div class="army_emergency_sub" v-for="call in armyEmergency" v-bind:key="(call.fractionTag || '') + call.id">
+								<div class="army_emergency_sub_1 col-2">{{ call.name }}<span v-if="call.fractionTag"> {{ call.fractionTag }}</span></div>
 								<div class="army_emergency_sub_2 col-6">{{ call.text }}</div>
 								<div class="army_emergency_sub_3 col-2">{{ call.phone }}<button v-if="callable(call)" @click="callEmergency(call)" type="button" class="army_emergency_btn_green army_emergency_btn_call" title="Anrufer direkt anrufen"><i class="fas fa-phone"></i></button></div>
 								<div class="army_emergency_sub_4 col-1"><button @click="setWayPoint(call)"
@@ -514,17 +526,18 @@
 				mp.trigger('laptop_navigate', pos.x, pos.y)
 			},
 			acceptRequest: function (pos) {
-				mp.trigger('laptop_army_acceptRequest', pos.id)
+				// ARMYPAT 14.12.2026: Tag mitsenden – „(SAPD)“ = PD-Notruf bei Streifendienst-Freigabe
+				mp.trigger('laptop_army_acceptRequest', pos.id, pos.fractionTag || '')
 				// Liste wird vom Server aktualisiert
 			},
 			removeRequest: function (pos) {
 				for (var i = 0; i < this.armyEmergency.length; i++) {
-					if (this.armyEmergency[i].id == pos.id) {
+					if (this.armyEmergency[i].id == pos.id && (this.armyEmergency[i].fractionTag || '') == (pos.fractionTag || '')) {
 						this.armyEmergency.splice(i, 1)
 						break
 					}
 				}
-				mp.trigger('laptop_army_removeRequest', pos.id, pos.name)
+				mp.trigger('laptop_army_removeRequest', pos.id, pos.name, pos.fractionTag || '')
 			},
             addMemberToFraction: function () {
                 mp.trigger('laptop_army_addMember', this.invitePlayerName)

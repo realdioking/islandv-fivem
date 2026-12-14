@@ -13,8 +13,9 @@ import { can, defineRights } from '../core/rights';
 import { defineSetting, onSettingChange } from '../core/server-settings';
 import { SECONDS_MS, tunedSetting } from '../core/tuning';
 import { addBlip, removeWorldItem } from '../core/world-entities';
-import { applyBankCredits, creditBankInTx } from '../economy/bank-credit';
-import { dayStart, payDirtyExact } from '../economy/laundering';
+import { applyBankCredits, creditBankInTx, loadedCharacterById } from '../economy/bank-credit';
+import { dayStart, DIRTY_BUNDLE, DIRTY_MONEY_ITEM, payDirtyExact } from '../economy/laundering';
+import { BAG_TABLES } from '../inventory/bag';
 import { itemDef } from '../inventory/catalog';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { onPressE } from '../keypress/press-e';
@@ -22,6 +23,7 @@ import { reloadPeds } from '../world/places';
 import { isBadFraction } from '../../shared/fractions';
 import { roundMoney } from '../../shared/math';
 import { ITEM_GOLD, ITEM_LUXURY_WATCH, ITEM_NECKLACE, ITEM_PAPERS, ITEM_RING, ITEM_WATCH } from './valuables';
+import { fenceClosedText, fencePoliceHint, onFenceSale } from './fence-heat'; // HEAT2 (14.12.2026)
 
 /**
  * CRIMEX (13.12.2026, Betreiberwunsch) – Hehler „für alle“. Spezifikation docs/specs/CRIMEX-wertsachen-hehler.md.
@@ -162,6 +164,8 @@ async function checkSale(c: Character, itemId: number, now: number, q: Queryable
   if (denied) return denied;
   const point = fenceAt(c.player);
   if (!point) return 'Komm näher, ich schreie hier nicht rum.';
+  const closed = fenceClosedText(point.id, now); // HEAT2: Standort hochgenommen bzw. Hehler umgezogen
+  if (closed) return closed;
   const unit = fencePrice(itemId);
   if (unit <= 0 || !itemDef(itemId)) return 'Das kaufe ich nicht.';
   const have = owned(c, itemId);
@@ -260,6 +264,7 @@ async function settleFenceSaleNow(c: Character, itemId: number, maxPieces: numbe
     if (taken.back > 0) c.inv.addBackpackItem(itemId, taken.back);
     return fail('Das hat nicht geklappt. Deine Ware hast du zurück.');
   }
+  onFenceSale(c, payout, check.point, now); // HEAT2: Heat für Verkäufer und Standort – nur gebuchte Verkäufe
   if (!stillActive(c)) return creditUnloaded(c, itemId, pieces, payout, saleId);
   const paid = payDirtyExact(c, payout, `Hehler: ${pieces}x ${itemName(itemId)}`);
   if (saleId > 0) {
@@ -272,24 +277,53 @@ async function settleFenceSaleNow(c: Character, itemId: number, maxPieces: numbe
 }
 
 /**
- * Gesamtprüfung 13.12.2026: Rückfallebene – Charakter nach dem INSERT nicht mehr geladen. Auszahlung als Bankgutschrift
- * per DB (eine Transaktion mit der Aufteilung in fence_sale: dirty 0, cash = Betrag), damit weder Ware noch Geld
- * verloren gehen. Schlägt auch das fehl, steht der Verkauf mit Betrag im Log (Erstattung durch das Team).
+ * Gesamtprüfung 13.12.2026: Rückfallebene – Charakter nach dem INSERT nicht mehr geladen.
+ *
+ * ECO2 14.12.2026: Auszahlung jetzt wie im Normalfall als Schwarzgeld (vorher komplett als sauberes Bankgeld – der Weg
+ * über den Hehler wurde so zur Geldwäsche). Schwarzgeld ist das Item 710 (economy/laundering.ts) in der Tasche; die
+ * Tabelle character_inventory hat einen eindeutigen Schlüssel (character_id, item_ID) – die volle 100-$-Bündel werden
+ * per DB gutgeschrieben (INSERT … ON DUPLICATE KEY UPDATE amount = amount + n), der Rest unter 100 $ wie bisher aufs
+ * Bankkonto (creditBankInTx). Alles in einer Transaktion mit der Aufteilung in fence_sale und log_dirty_money.
+ * Vorher werden offene Inventar-Schreibvorgänge der alten Instanz abgewartet (sonst überschriebe ein später absoluter
+ * Upsert die Gutschrift). Ist der Charakter inzwischen wieder geladen (neue Instanz), geht die Auszahlung normal an ihn.
+ * Fehlt Item 710 im Katalog (V071 nicht angewendet), alles aufs Bankkonto wie bisher. Schlägt die Buchung fehl, steht
+ * der Verkauf mit Betrag im Log (Erstattung durch das Team).
  */
 async function creditUnloaded(c: Character, itemId: number, pieces: number, payout: number, saleId: number): Promise<FenceResult> {
   const text = `Hehler: ${pieces}x ${itemName(itemId)}`;
+  const again = loadedCharacterById(c.characterId);
+  if (again && again !== c && stillActive(again)) {
+    const paid = payDirtyExact(again, payout, text);
+    if (saleId > 0) await db().execute('UPDATE `fence_sale` SET `dirty` = ?, `cash` = ? WHERE `id` = ?', [paid.dirty, paid.cash, saleId]).catch((e: unknown) => log.error(`Hehler-Verkauf ${saleId}: Aufteilung nicht gespeichert`, e));
+    log.warn(`Hehler-Verkauf ${saleId}: Charakter ${c.characterId} neu geladen – Auszahlung an die neue Instanz`, { characterId: c.characterId });
+    return { ok: true, text: `${pieces}× ${itemName(itemId)} verkauft.` };
+  }
+  await c.inv.flush().catch((e: unknown) => log.error(`Hehler-Verkauf ${saleId}: Inventar der alten Instanz nicht geschrieben`, e));
+  const dirty = itemDef(DIRTY_MONEY_ITEM) ? Math.floor(payout / DIRTY_BUNDLE) * DIRTY_BUNDLE : 0;
+  const rest = roundMoney(payout - dirty);
+  const inv = BAG_TABLES.character;
   try {
     const credit = await db().transaction(async (tx) => {
-      const cr = await creditBankInTx(tx, c.characterId, payout, text);
-      if (cr && saleId > 0) await tx.execute('UPDATE `fence_sale` SET `dirty` = 0, `cash` = ? WHERE `id` = ?', [payout, saleId]);
+      if (dirty > 0) {
+        await tx.execute(
+          `INSERT INTO \`${inv.table}\` (\`${inv.owner}\`, \`${inv.item}\`, \`amount\`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE \`amount\` = \`amount\` + VALUES(\`amount\`)`,
+          [c.characterId, DIRTY_MONEY_ITEM, dirty / DIRTY_BUNDLE],
+        );
+        await tx.execute('INSERT INTO `log_dirty_money` (`character_id`, `amount`, `source`) VALUES (?, ?, ?)', [c.characterId, dirty, text.slice(0, 64)]);
+      }
+      const cr = rest > 0 ? await creditBankInTx(tx, c.characterId, rest, text) : null;
+      if (rest > 0 && !cr) throw new Error('Charakter nicht gefunden');
+      if (saleId > 0) await tx.execute('UPDATE `fence_sale` SET `dirty` = ?, `cash` = ? WHERE `id` = ?', [dirty, rest, saleId]);
       return cr;
     });
     applyBankCredits([credit]);
-    log.warn(`Hehler-Verkauf ${saleId}: Charakter ${c.characterId} während des Abschlusses entladen – ${payout} $ per DB aufs Bankkonto gebucht`, { characterId: c.characterId });
+    if (loadedCharacterById(c.characterId)) log.warn(`Hehler-Verkauf ${saleId}: Charakter ${c.characterId} hat sich während der Gutschrift eingeloggt – Schwarzgeld ${dirty} $ in der DB gebucht, bitte Inventar prüfen`, { characterId: c.characterId });
+    log.warn(`Hehler-Verkauf ${saleId}: Charakter ${c.characterId} während des Abschlusses entladen – ${dirty} $ Schwarzgeld ins Inventar, ${rest} $ aufs Bankkonto (per DB)`, { characterId: c.characterId });
   } catch (e) {
     log.error(`Hehler-Verkauf ${saleId}: Charakter ${c.characterId} entladen und Gutschrift ${payout} $ fehlgeschlagen – bitte erstatten`, e, { characterId: c.characterId });
   }
-  return { ok: true, text: `${pieces}× ${itemName(itemId)} verkauft – ${money(payout)} gehen auf dein Bankkonto.` };
+  const parts = [dirty > 0 ? `${money(dirty)} Schwarzgeld` : '', rest > 0 ? `${money(rest)} aufs Bankkonto` : ''].filter((x) => x !== '');
+  return { ok: true, text: `${pieces}× ${itemName(itemId)} verkauft – ${parts.join(' und ')}.` };
 }
 
 function finish(c: Character): void {
@@ -355,7 +389,16 @@ export function fenceMenu(c: Character, leftToday: number) {
 /** E am Hehler: Menü öffnen (bzw. während eines Verkaufs nur den Abbruch zulassen) */
 export async function pressEFence(p: IvPlayer, c: Character): Promise<boolean> {
   if (busy.has(c.characterId)) return !!fenceAt(p) || c.itemUse; // E bricht den laufenden Verkauf ab (press_eWeste), kein neues Menü
-  if (!fenceAt(p)) return false;
+  const point = fenceAt(p);
+  if (!point) return false;
+  // HEAT2: geschlossener Standort; Hinweis „F10 hochnehmen“ für Beamte im Dienst bei aktivem Tipp
+  const closed = fenceClosedText(point.id);
+  if (closed) {
+    notify(p, 'red', HEADER, closed);
+    return true;
+  }
+  const hint = fencePoliceHint(c, point.id);
+  if (hint) notify(p, 'yellow', 'Zugriff', hint);
   const denied = fenceAccessError(c);
   if (denied) {
     notify(p, 'red', HEADER, denied);

@@ -76,7 +76,8 @@ export const COOLDOWN_MS = tunedSetting('gangwar.cooldown', 'Gangwar: Cooldown (
 tune('Gangwar: Mitglieder beider Seiten online (min.)', 1, 0);
 tune('Razzia: Beamte im Dienst online (min.)', 4, 0);
 const minDefenders = (): number => (quickTest() ? 0 : S.minDefenders.get());
-const minRaidOfficers = (): number => (quickTest() ? 0 : S.minRaidOfficers.get());
+/** HEAT2 (14.12.2026): exportiert – auch für „Hehler hochnehmen“ (crime/fence-heat.ts), keine zweite Regel */
+export const minRaidOfficers = (): number => (quickTest() ? 0 : S.minRaidOfficers.get());
 export const GANGWAR_BUCKET_BASE = 800_000;
 const START_RANGE = 2.5;
 const FIGHT_WEAPONS = ['Gusenberg', 'AdvancedRifle', 'CombatPistol'] as const;
@@ -84,7 +85,7 @@ const VEHICLE_MODEL = 'schafter6';
 const DAY = 86_400_000;
 export const RAID_MIN_RANK = 5;
 const POLICE: readonly number[] = [Fraction.SAPD, Fraction.FIB];
-const policeOnDuty = () => [...characters.values()].filter((c) => POLICE.includes(c.fractionId) && c.duty && !c.aduty && isConnected(c.player));
+export const policeOnDuty = () => [...characters.values()].filter((c) => POLICE.includes(c.fractionId) && c.duty && !c.aduty && isConnected(c.player));
 
 export interface Spawn extends Vec3 {
   r: number;

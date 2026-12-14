@@ -10,6 +10,8 @@ import { addCustomMedicCall } from '../death/medic-calls';
 import { fractionCodename, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
 import { reachable } from './data';
 import { Fraction } from '../../shared/fractions';
+import { isArmyPatrolResponder } from '../fraction/army-patrol';
+import { alertState } from '../fraction/state-alerts';
 
 /**
  * PLY-10 Smartphone – Service-App (RemoteEvent/Smartphone/SmartphoneServiceEvent.cs, SmartphoneTaxiEvent.cs,
@@ -180,9 +182,10 @@ export function sendHelpRequest(p: IvPlayer, c: Character, type: number, sendNum
   };
   const label = rpLabel(c);
   if (type === 1) {
-    if (!anyOnline((m) => ((m.fractionId === Fraction.SAPD || m.fractionId === Fraction.FIB) && m.duty) || m.specialduty)) return unavailable(p);
+    // ARMYPAT 14.12.2026: mit Streifendienst-Freigabe ist auch die Army im Dienst erreichbar und wird alarmiert
+    if (!anyOnline((m) => ((m.fractionId === Fraction.SAPD || m.fractionId === Fraction.FIB) && m.duty) || m.specialduty || isArmyPatrolResponder(m))) return unavailable(p);
     add('lspd');
-    alarm((m) => ((m.fractionId === Fraction.SAPD || m.fractionId === Fraction.FIB || m.fractionId === Fraction.DOJ) && m.duty) || m.specialduty, 'Service', 'Es kam ein neuer Notruf!');
+    alertState('pd', { audience: 'dispatch', header: 'Service', text: 'Es kam ein neuer Notruf!', seconds: 5, sound: true });
     logService(c, `${label} im LSPD Notruf:${input}`);
   } else if (type === 2) {
     if (!anyOnline((m) => m.fractionId === Fraction.SAMD && m.duty)) return unavailable(p);

@@ -3,6 +3,32 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 14.12.2026 – Welle 4: Team-Mute, Army-Streifendienst, Heat, Ziele, Tausch und mehr
+
+**Team und Rechte**
+- /rechte: Je Recht wird nur noch ein Mindestrang gewählt – alle höheren Adminränge haben es automatisch; „Niemand“ = nur Projektleiter. Bisherige Einstellungen übernommen (niedrigster Rang mit dem Recht).
+- Neu: /vmute, /vunmute, /vmutes – Team-Mute auf Zeit (bleibt nach Relog/Charakterwechsel, HUD „Vom Team stummgeschaltet (noch X min)“, nicht per F1 aufhebbar, Admin-Log). Recht im /rechte-Panel.
+- Neu: Wartungsmodus /wartung, Datenkonsistenz-Check /konsistenz (nachts, Bereinigung nur mit Code und Sicherung), Itemfluss im Support-Laptop, Dupe-Frühwarnung im Tagesbericht, optionaler Heartbeat (islandv_heartbeat_url).
+
+**Staat**
+- Neu: Army-Streifendienst-Freigabe – DEFCON 1–3 erteilt sie automatisch, DEFCON 4/5 entzieht sie; SAPD/FIB ab Rang 8 im Dienst können sie im Laptop erteilen/entziehen. Die Army-App zeigt, ob und von wem. Mit Freigabe bekommt die Army im Dienst Notrufe und Meldungen des PD und kann PD-Notrufe annehmen.
+- Neu: FIB-Aufgaben (Drogen-/Waffen-Tipps, Geldwäsche-Verdacht, Hehlerei, Schmuggel) gehen zuerst ans FIB; sind weniger als 2 FIB im Dienst, zusätzlich an SAPD und (mit Freigabe) Army.
+- Geändert: Die DEFCON-Stufe bleibt nach einem Neustart erhalten.
+- Neu: Einbruch, Ladenraub, Schmuggel, Geldwäsche, Wilderei und Hehler-Verkäufe erzeugen Heat; Tipps nennen die Art („Hinweis auf Hehlerei“, „Einbruchsserie“ …), nie Namen. SAPD/FIB ab Rang 5 können einen Hehler bei aktivem Hinweis mit F10 hochnehmen (6 h zu, danach ggf. Umzug).
+
+**Spieler**
+- Neu: Tages- und Wochenziele in der Profil-App (/ziele) mit Erfahrung und Erfolgen; Gemeinschaftsziel der Woche mit Top 10 – erreicht, startet automatisch ein Doppel-Payday.
+- Neu: Kontoauszug der letzten 30 Tage im Handy-Banking und am Geldautomaten.
+- Neu: Sicherer Tausch Zug um Zug (/tausch oder X-Menü „Tauschen“) – alles oder nichts, angebotene Items gesperrt.
+- Neu: Firma schließen zahlt die Kasse an den Inhaber und überträgt die Firmenfahrzeuge.
+- Neu: /umkleide im eigenen Haus/Keller; Hausbesichtigung freier Häuser (2 min, direkt kaufen); Berufserfahrung für Trucker, Lieferfahrer und Bus (bis Stufe 5, bis +8 % Lohn).
+
+**Technik und Behebungen**
+- Voice: pma-voice gepatcht – Stimmen gehen nur noch an die Spieler, die sie hören sollen; Mithören über Kanäle ist geschlossen; Kanalwechsel nur durch den Server (Versuche → Anti-Cheat).
+- Symbole werden beim Bauen auf Anzeigegröße verkleinert: Download ca. 35 MB kleiner (Oberfläche 53 → 18 MB).
+- Behoben: Der UI-Build brach seit dem 14.12. ab, weil der Theme-Generator eine Stil-Einbindung stehen ließ (Generator bereinigt das jetzt selbst).
+- Behoben: Mitglied aus Firma entfernen (Laptop) scheiterte am Datenbank-Fremdschlüssel; Hehler-Rückfall zahlt Schwarzgeld statt Bankgeld.
+
 ## 14.12.2026 – Prüfrunde 2: Performance und Fehler
 
 **Performance**

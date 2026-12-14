@@ -1,4 +1,5 @@
 import { callRemote, onEvent } from '../core/events';
+import { callComponent } from '../core/nui';
 import { isCategoryHidden, onBlipVisibilityChange } from './world';
 
 /**
@@ -7,6 +8,8 @@ import { isCategoryHidden, onBlipVisibilityChange } from './world';
  * Zahlung selbst aus (SEC-39).
  */
 const FORWARD = ['atm_transfer', 'atm_withdraw', 'atm_deposit', 'paymentSelection_trigger', 'shop_buy'] as const;
+/** ECO2 14.12.2026: Kontoauszug (economy/bank-statement.ts) und sicherer Tausch (economy/trade.ts) */
+const FORWARD_ECO2 = ['bank_statement', 'trade_setItem', 'trade_setCash', 'trade_ready', 'trade_confirm', 'trade_cancel'] as const;
 
 /* ---------- Betreiberwunsch 13.12.2026 (nächster Geldautomat) ---------- */
 
@@ -116,6 +119,10 @@ export function setAtmBlipList(enabled: unknown, raw: unknown): void {
 
 export function initEconomy(): void {
   for (const name of FORWARD) onEvent(name, (...args: unknown[]) => callRemote(name, ...args));
+  for (const name of FORWARD_ECO2) onEvent(name, (...args: unknown[]) => callRemote(name, ...args));
+  // Kontoauszug-Seite an die anfragende Ansicht (Handy-Banking oder Geldautomat)
+  onEvent('bank_statementResult', (source: unknown, data: unknown) => callComponent(source === 'atm' ? 'Atm' : 'banking', 'setStatement', [String(data ?? '')], true));
+  onEvent('trade_update', (data: unknown) => callComponent('Trade', 'setData', [String(data ?? '')], true));
   onEvent('atm_blipList', (enabled: unknown, raw: unknown) => setAtmBlipList(enabled, raw));
   // Zurück zum Login (Charakterwechsel/Logout): kein Blip und kein Intervall des alten Charakters
   onEvent('iv:auth:loggedIn', () => {

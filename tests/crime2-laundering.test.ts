@@ -231,6 +231,19 @@ describe('Geldwäsche', () => {
     expect(ran('INSERT INTO `laundering_order`')[0]!.params.slice(0, 6)).toEqual([100, 9, null, 4000, 1000, 3000]);
     expect(crook.inv.getItemAmount(710)).toBe(10);
   });
+  it('HEAT2 (14.12.2026): Heat anteilig je 10.000 $ gewaschen am Wäscher; gescheiterte Wäsche ohne Heat', async () => {
+    const H = await import('../src/server/fraction/heat');
+    H.resetHeatForTests();
+    crook.inv.addItem(710, 50);
+    expect((await L.startLaundering(crook, 2500, Date.now(), () => 1, fakeDb)).ok).toBe(true);
+    expect(H.heatOf('c:100')).toBeCloseTo(0.25 * H.HEAT.launderingPer10k);
+    expect(H.heatEntry('c:100')!.activity).toBe('laundering');
+    expect(H.heatEntry('c:100')!.pos).toEqual(POINT.pos);
+    H.resetHeatForTests();
+    failInsert = true;
+    expect((await L.startLaundering(crook, 1000, Date.now(), () => 1, fakeDb)).ok).toBe(false);
+    expect(H.heatOf('c:100')).toBe(0);
+  });
   it('Speichern scheitert → Schwarzgeld zurück', async () => {
     crook.inv.addItem(710, 10);
     failInsert = true;

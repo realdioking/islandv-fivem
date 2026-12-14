@@ -93,8 +93,15 @@
                     <div class="col-md-12">
                         <!-- Anfang -->
                         <div class="row">
-                            <div class="col-md-3 text-left">
+                            <div v-if="!houseData.viewing" class="col-md-3 text-left">
                                 <button type="button" v-on:click="enterHouse()" class="btn btn-house">Betreten</button>
+                            </div>
+                            <!-- HOME2 14.12.2026: Hausbesichtigung (nur unverkaufte Häuser, Server prüft alles) -->
+                            <div v-if="houseData.canView && !houseData.viewing" class="col-md-3 text-center">
+                                <button type="button" v-on:click="viewHouse()" class="btn btn-house">Besichtigen</button>
+                            </div>
+                            <div v-if="houseData.viewing" class="col-md-3 text-left">
+                                <button type="button" v-on:click="leaveViewing()" class="btn btn-house">Verlassen</button>
                             </div>
                             <div v-if="!houseData.sold" class="col-md-3 text-center">
                                 <button type="button" v-on:click="buyHouse()" class="btn btn-house">Kaufen</button>
@@ -109,10 +116,10 @@
                             <div v-if="houseData.sold && !houseData.isBusiness" class="col-md-3 text-right">
                                 <button type="button" v-on:click="rent()" class="btn btn-house">Mieten</button>
                             </div>
-                            <div v-if="!houseData.isBusiness" class="col-md-3 text-right">
+                            <div v-if="!houseData.isBusiness && !houseData.viewing" class="col-md-3 text-right">
                                 <button type="button" v-on:click="unrent()" class="btn btn-house">Ausmieten</button>
                             </div>
-                            <div v-if="houseData.hasBasement" class="col-md-3 text-left">
+                            <div v-if="houseData.hasBasement && !houseData.viewing" class="col-md-3 text-left">
                                 <button type="button" v-on:click="basement()" class="btn btn-house">Keller</button>
                             </div>
                         </div>
@@ -244,7 +251,7 @@
             <div class="house_footer">
             </div>
 
-            <div class="house_top house_top_spacer">
+            <div v-if="!houseData.viewing" class="house_top house_top_spacer">
                 <div class="col-md-12 d-flex flex-column">
                         <div class="col-md-12 text-center house_title">
                             <span class="house_title_line">Verwaltung</span>
@@ -252,7 +259,7 @@
                 </div>
             </div>
 
-            <div class="house_content_conf">
+            <div v-if="!houseData.viewing" class="house_content_conf">
                 <div @click="lockHouse()" v-if="!houseData.open"
                     class="col-md-12 d-flex flex-column house_btn_unselected">
                     Haus aufschließen
@@ -363,6 +370,15 @@
             },
             setRent: function () {
                 mp.trigger('house_setRent', this.houseData.houseID, String(this.houseData.rent).replace(",", ".") /* Audit 12.12.2026: Server liefert Zahl */)
+                this.ExitHouseMenu()
+            },
+            // HOME2 14.12.2026: Hausbesichtigung starten bzw. verlassen
+            viewHouse: function () {
+                mp.trigger('house_view', this.houseData.houseID)
+                this.ExitHouseMenu()
+            },
+            leaveViewing: function () {
+                mp.trigger('house_viewing_leave')
                 this.ExitHouseMenu()
             },
             enterHouse: function () {

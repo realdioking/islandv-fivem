@@ -14,7 +14,10 @@ function handleInitialState()
 
 	isInitialized = true
 
-	MumbleAddVoiceTargetChannel(voiceTarget, LocalPlayer.state.assignedChannel)
+	-- IslandV-Patch VOICESEC (14.12.2026): kein Kanalziel auf den eigenen Kanal mehr (wäre per
+	-- MumbleAddVoiceChannelListen abhörbar). MumbleClearVoiceTarget oben hat alle Ziele geleert → Merker verwerfen,
+	-- addNearbyPlayers setzt das vollständige Spieler-Ziel (Nähe, Telefon, Funk, IslandV-Zusätze) neu.
+	resetAppliedVoiceTargets()
 
 	addNearbyPlayers()
 end

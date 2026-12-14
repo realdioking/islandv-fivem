@@ -203,26 +203,11 @@ end
 ---@diagnostic disable-next-line: undefined-doc-param
 ---@param targets table expects multiple tables to be sent over
 function addVoiceTargets(...)
-	local targets = { ... }
-	local addedPlayers = {
-		[playerServerId] = true
-	}
-
-	for i = 1, #targets do
-		for id, _ in pairs(targets[i]) do
-			-- we don't want to log ourself, or listen to ourself
-			if addedPlayers[id] and id ~= playerServerId then
-				logger.verbose('[main] %s is already target don\'t re-add', id)
-				goto skip_loop
-			end
-			if not addedPlayers[id] then
-				logger.verbose('[main] Adding %s as a voice target', id)
-				addedPlayers[id] = true
-				MumbleAddVoiceTargetPlayerByServerId(voiceTarget, id)
-			end
-			::skip_loop::
-		end
-	end
+	-- IslandV-Patch VOICESEC (14.12.2026): Das Sprachziel besteht nur noch aus Spielern und wird zentral in
+	-- refreshVoiceTargets (client/init/proximity.lua) aus Nähe, callData, radioData (bei gedrückter Funktaste) und
+	-- IslandV-Zusätzen gebildet. Einzelnes Hinzufügen hier würde Nähe-Ziele bis zum nächsten Neuaufbau verlieren bzw.
+	-- vom Neuaufbau überschrieben. Die übergebenen Tabellen sind immer radioData/callData – sie fließen dort ein.
+	refreshVoiceTargets()
 end
 
 --- function playMicClicks

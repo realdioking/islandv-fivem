@@ -60,6 +60,8 @@
 - Neu: `/mute` und Taste (F1) – serverseitig per Mumble-Mute erzwungen (zusammen mit Tod und /spy); Funk-/Telefon-Effekt und -Lautstärke im Handy einstellbar (eigene Submixe über `setEffectSubmix`).
 - Details, Convars und offene Punkte: `docs/specs/VOICE-pma.md`.
 
+**Nachtrag VOICESEC 14.12.2026 (Betreiberentscheidung „absichern“):** pma-voice wird gezielt gepatcht (Kommentar „IslandV-Patch“, Liste `resources/[islandv]/pma-voice/ISLANDV-PATCHES.md`). Grund: pma sprach in Mumble-Kanäle; jeder manipulierte Client konnte sie per `MumbleAddVoiceChannelListen` kartenweit mithören. Jetzt besteht das Sprachziel nur aus Spielern (Nähe, Gesprächsteilnehmer, Funkmitglieder bei PTT, IslandV-Zusätze über `setExtraVoiceTargets`) – gleiche Empfänger, keine heimlichen Zuhörer. Kanalwahl nur durch den Server: pma lehnt `pma-voice:setPlayerRadio`/`setPlayerCall` vom Client ab; IslandV meldet Abweichungen dem Anti-Cheat (Stufe leicht, gedrosselt, kein Auto-Bann) über ein eigenes `onNet` ohne Ratenlimit (begründete Ausnahme zu ADR-007). Verbleibende Grenze: Sprachziele setzt der Sender-Client; pma nimmt bei nativem Audio Empfänger bis zur dreifachen Reichweite ins Ziel. Details: docs/specs/VOICE-pma.md Abschnitt 3.
+
 ## ADR-006 · Oberfläche: Vue-App bleibt, Brücke über NUI-Nachrichten
 
 **Entscheidung:** Die Vue-2-App wird übernommen (Design bleibt). `mp.trigger` wird durch ein Shim (`src/ui-bridge/mp-shim.ts`) bereitgestellt, das per NUI-Callback an den Client sendet. `browser.execute("components.X.y(…)")` wird zu strukturierten Nachrichten `{type:'call', target, method, args}` – **kein Ausführen von JavaScript-Strings** mehr. Build: `node-sass` → `sass`, sonst unverändert (Vue 2.6). Ein Upgrade auf Vue 3 ist ausdrücklich **nicht** Teil der Migration.
@@ -142,6 +144,14 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Reihenfolge: Sicherheit → Testserver-Modus → Gameplay → UI.
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
+
+## ADR-038 · Staatsmeldungen zentral, Army-Streifendienst, Heat für alle illegalen Aktivitäten (14.12.2026)
+
+**Kontext:** Betreiberwunsch: Army-Streifendienst-Freigabe (DEFCON 1–3 automatisch an, 4/5 aus; SAPD/FIB ab Rang 8 manuell), mit Freigabe PD-Notrufe/-Meldungen auch an die Army; FIB-Aufgaben zuerst ans FIB, bei zu wenig FIB zusätzlich PD/Army. Außerdem sollen alle illegalen Aktivitäten Heat erzeugen.
+
+**Entscheidung:** Alle Staatsmeldungen laufen über `fraction/state-alerts.ts` (`alertState('pd'|'fib')`). Freigabe in `fraction/army-patrol.ts` (V093); DEFCON 4/5 entzieht auch eine manuelle Freigabe (wörtlich gewünscht), bei DEFCON 1–3 kein manueller Entzug; DEFCON wird gespeichert. Heat-Quellen: Einbruch, Ladenraub, Schmuggel, Geldwäsche, Wilderei, Hehler (V092, Tipp-Text nach Aktivitätsart); Heat zu Drogen/Waffen/Schmuggel/Geldwäsche/Hehlerei = FIB-Aufgabe, Einbruch/Ladenraub/Wilderei/Schutzgeld = PD-Aufgabe. Hehler-Zugriff per F10 nach den Razzia-Regeln (Rang 5, Mindestzahl Beamte).
+
+**Folgen:** Neue Meldungsstellen nutzen `alertState`. Klassifizierungstabelle: docs/specs/ARMYPAT-streifenfreigabe.md; Heat-Werte: docs/specs/HEAT2-alle-illegalen.md (alle in /settings).
 
 ## ADR-037 · Modul-Manifest für den Serverstart (14.12.2026)
 
@@ -299,3 +309,5 @@ Entscheidung:
 Admin-Log: `log_admin` bekommt Rang, Ziel-Account, Ort/Dimension und Vorher/Nachher (V016). Bestehende Zeilen bleiben. Jeder Eintrag geht zusätzlich gesammelt (alle 5 s, höchstens 10 je Nachricht wegen des Discord-Ratenlimits) an den Webhook `islandv_webhook_admin`.
 
 Verwarnungen/Zeitbann: Tabelle `account_warn`, `account.warns` zählt die aktiven. `/tban` setzt `account.timeban`, das der Login schon immer prüfte. Keine automatische Strafe ab einer Warn-Anzahl (ADR-019: keine Auto-Banns); ab 3 aktiven Verwarnungen wird nur das Team informiert.
+
+**Nachtrag 14.12.2026 (RIGHTS, V085, Betreiberwunsch):** Statt Häkchen je Rang ein Mindestrang je Recht (gilt ab diesem Rang aufwärts, 8 = niemand außer Projektleiter); Tabelle `admin_right_min_rank` (nur Abweichungen). `admin_rank_rights` bleibt als Sicherung, wird nicht mehr gelesen. Überführung: niedrigster Rang mit dem Recht; höhere Ränge mit entzogenem Häkchen bekommen es dazu (gewollt). Team-Mute je Account (`voice_team_mute`), Recht `voice.teammute`.

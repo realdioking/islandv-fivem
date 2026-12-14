@@ -25,7 +25,7 @@ const p = {
   distanceTo: (o: { x: number; y: number; z: number }) => Math.hypot(o.x - at.x, o.y - at.y, o.z - at.z),
   triggerEvent: () => undefined,
 };
-const c = { fractionId: 0, fracRank: 0, task: 0, player: p, dead: false, cuffed: false, policeCuffed: false, handTransaction: () => undefined };
+const c = { characterId: 77, fractionId: 0, fracRank: 0, task: 0, player: p, dead: false, cuffed: false, policeCuffed: false, handTransaction: () => undefined };
 const rob = (now: number) => R.rob(p as never, c as never, () => 0, now);
 const MIN = 60_000;
 const T0 = 1_000_000_000;
@@ -67,6 +67,16 @@ describe('Ladenraub-Sperren (OPEN-D6, 12.12.2026)', () => {
     rob(T0 + 120 * MIN);
     expect(notes.some((n) => n.text.includes('überfallen.'))).toBe(false);
     expect(R.shopLockLeft(1, T0 + 120 * MIN)).toBe(120 * MIN);
+  });
+  it('HEAT2 (14.12.2026): jeder Raubstart legt Heat (heat.shopRob) am Laden, abgelehnte nicht', async () => {
+    const H = await import('../src/server/fraction/heat');
+    H.resetHeatForTests();
+    rob(T0);
+    expect(H.heatOf('c:77')).toBe(H.HEAT.shopRob);
+    expect(H.heatEntry('c:77')!.activity).toBe('shoprob');
+    expect(H.heatEntry('c:77')!.pos).toEqual({ x: 0, y: 0, z: 0 });
+    rob(T0 + MIN); // Abstand – abgelehnt
+    expect(H.heatOf('c:77')).toBe(H.HEAT.shopRob);
   });
   it('Restzeit-Text', () => {
     expect(R.remainingText(1)).toBe('1 Sekunde');

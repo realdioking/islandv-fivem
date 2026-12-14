@@ -17,6 +17,11 @@ import { allHouses } from '../housing/houses';
 import { barberById, tattooShopById } from '../appearance/studios';
 import { businessBankDebit, businessBankTransaction, businessInfo } from './bank';
 import { round2, roundMoney } from '../../shared/math';
+import { applyBankCredits } from '../economy/bank-credit';
+import { loadBusinessVehicleKeys } from '../vehicles/dealer';
+import { endBusinessRentals, forgetBusinessFleet } from '../vehicles/rental';
+import { allVehicles } from '../vehicles/vehicle';
+import { businessCloseSummary, deleteBusinessRecords } from './close';
 
 /**
  * ECO-05 Business (Spezifikation docs/specs/ECO-05-business.md). Quellen: CreateCompanyEvent.cs, CompanyEvent.cs,
@@ -96,8 +101,10 @@ export function pressETownHall(p: IvPlayer, c: Character): boolean | Promise<boo
       const m = await member(c.businessId, c.characterId);
       const owner = m?.owner === true;
       const fn = owner ? 'yesNo_deleteBusiness' : 'yesNo_exitBusiness';
+      // ECO2 14.12.2026: Dialog nennt Kassenstand und Firmenfahrzeuge (gehen beim Schließen an den Inhaber)
+      const text = owner ? closeQuestion(await businessCloseSummary(db(), c.businessId)) : 'Möchtest du die Firma verlassen?';
       expectCallback(p, fn, 5 * 60_000);
-      p.triggerEvent('hud_show', 'YesNo', JSON.stringify({ title: 'Geschäft', text: owner ? 'Möchtest du deine Firma schließen?' : 'Möchtest du die Firma verlassen?', function: fn, id: c.businessId }));
+      p.triggerEvent('hud_show', 'YesNo', JSON.stringify({ title: 'Geschäft', text, function: fn, id: c.businessId }));
       return true;
     })();
   }
@@ -162,8 +169,19 @@ async function found(p: IvPlayer, c: Character, name: string): Promise<void> {
   emitBusinessMemberChanged(id, c.characterId, { owner: true, coOwner: false, bankPermission: false });
 }
 
-/** Immobilien und Firmensitz freigeben (Bestand ließ sie an der gelöschten ID hängen) */
-async function releaseProperties(businessId: number): Promise<void> {
+/** ECO2 14.12.2026: Dialogtext beim Schließen – Kassenstand und Zahl der Firmenfahrzeuge */
+export function closeQuestion(s: { cash: number; vehicles: number } | undefined): string {
+  if (!s) return 'Möchtest du deine Firma schließen?';
+  const cash = `${s.cash.toLocaleString('de-DE')} $`;
+  const veh = s.vehicles === 1 ? '1 Firmenfahrzeug geht' : `${s.vehicles} Firmenfahrzeuge gehen`;
+  return `Möchtest du deine Firma schließen? Kassenstand ${cash} geht auf dein Bankkonto, ${veh} in deinen Besitz über.`;
+}
+
+/**
+ * Immobilien und Firmensitz im Speicher freigeben (Bestand ließ sie an der gelöschten ID hängen). Die Datenbank-
+ * Schritte laufen seit ECO2 (14.12.2026) in der Schließ-Transaktion (close.ts deleteBusinessRecords).
+ */
+function releasePropertiesInMemory(businessId: number): void {
   for (const s of allStations()) if (s.ownerBusinessId === businessId) s.ownerBusinessId = 0;
   for (const o of allOilPumps()) if (o.ownerBusinessId === businessId) o.ownerBusinessId = 0;
   for (const s of allShops()) if (s.ownerBusinessId === businessId) s.ownerBusinessId = 0;
@@ -176,30 +194,66 @@ async function releaseProperties(businessId: number): Promise<void> {
     h.ownerBusinessId = 0;
     h.sold = false;
   }
-  await db().execute('UPDATE `house` SET `sold` = 0 WHERE `ownerBusinessID` = ? AND (`ownerCharacterID` IS NULL OR `ownerCharacterID` = 0)', [businessId]);
-  const sql: [string, string][] = [
-    ['fuelstation', 'owningBusinessID'], ['oilstation', 'ownerBusinessID'], ['shop', 'ownerBusinessID'], ['tattoo_shop', 'ownerBusinessID'],
-    ['barbershop', 'ownerBusinessID'], ['tuning_store', 'businessOwnerID'], ['house', 'ownerBusinessID'],
-  ];
-  for (const [t, col] of sql) await db().execute(`UPDATE \`${t}\` SET \`${col}\` = NULL WHERE \`${col}\` = ?`, [businessId]);
 }
 
+/** Firmen, deren Schließung gerade läuft (Doppelklick, zweiter Dialog) */
+const closing = new Set<number>();
+
+/**
+ * ECO2 14.12.2026: Firma sauber schließen. Ablauf:
+ * 1. Mietflotte aus dem Speicher nehmen (keine neuen Mieten) und laufende Firmenmieten beenden (Fahrzeug eingeparkt,
+ *    Mieter bekommt die volle Kaution zurück).
+ * 2. Ausgeparkte Firmenfahrzeuge speichern (Position, Zustand, Kofferraum-Schreibvorgänge) – sie bleiben, wo sie sind.
+ * 3. Eine Transaktion (close.ts): Kasse → Bankkonto des Inhabers, Fahrzeuge → Inhaber, Flotte/Mitglieder/Bestellungen
+ *    gelöscht, Immobilien frei, Firma gelöscht. Scheitert ein Schritt, bleibt alles unverändert.
+ * 4. Speicher nachziehen (Konto, Mitarbeiter, Immobilien, Fahrzeug-Besitz, Firmenschlüssel).
+ */
 export async function deleteBusiness(p: IvPlayer, c: Character, state: number): Promise<void> {
   if (state !== 1) return;
   const id = c.businessId;
-  const m = await member(id, c.characterId);
-  if (!m?.owner) return;
-  for (const o of characters.values()) {
-    if (o.businessId !== id) continue;
-    o.businessId = 0;
-    o.inBusiness = false;
+  if (id <= 0 || closing.has(id)) return;
+  closing.add(id);
+  try {
+    const m = await member(id, c.characterId);
+    if (!m?.owner) return;
+    await forgetBusinessFleet(id);
+    await endBusinessRentals(id);
+    const live = [...allVehicles()].filter((v) => v.businessId === id && v.ownerCharacterId === 0);
+    for (const v of live) {
+      await Promise.all([v.saveSync(), v.savePosition(false), v.saveStats(), v.flushStorage()]).catch((e) => log.error(`Firmenfahrzeug ${v.id} speichern`, e));
+    }
+    let result: Awaited<ReturnType<typeof deleteBusinessRecords>>;
+    try {
+      result = await db().transaction((tx) => deleteBusinessRecords(tx, id, c.characterId));
+    } catch (e) {
+      log.error(`Firma ${id} schließen fehlgeschlagen – nichts geändert`, e);
+      notify(p, 'red', 'Unternehmen', 'Das Unternehmen konnte nicht geschlossen werden. Bitte versuche es später erneut.');
+      return;
+    }
+    if (!result) return; // schon geschlossen
+    applyBankCredits([result.credit]);
+    for (const o of characters.values()) {
+      if (o.businessId !== id) continue;
+      o.businessId = 0;
+      o.inBusiness = false;
+    }
+    releasePropertiesInMemory(id);
+    const moved = new Set(result.vehicleIds);
+    for (const v of allVehicles()) {
+      if (v.businessId !== id) continue;
+      if (moved.has(v.id)) v.ownerCharacterId = c.characterId;
+      v.businessId = 0;
+    }
+    await loadBusinessVehicleKeys(db(), id).catch((e) => log.error(`Firmenschlüssel ${id} neu laden`, e));
+    emitBusinessMemberChanged(id, c.characterId, null);
+    log.info(`Firma ${id} („${result.name}“) von Charakter ${c.characterId} geschlossen: ${result.cash} $ aufs Bankkonto, ${result.vehicleIds.length} Fahrzeuge übertragen`);
+    notify(p, 'yellow', 'Unternehmen', 'Du hast das Unternehmen geschlossen!');
+    if (result.cash > 0 || result.vehicleIds.length > 0) {
+      notify(p, 'green', 'Unternehmen', `${result.cash.toLocaleString('de-DE')} $ wurden auf dein Bankkonto überwiesen, ${result.vehicleIds.length} Firmenfahrzeug(e) gehören jetzt dir.`, 15);
+    }
+  } finally {
+    closing.delete(id);
   }
-  await releaseProperties(id);
-  await db().execute('UPDATE `characters` SET `inBusiness` = 0, `businessID` = 0 WHERE `businessID` = ?', [id]);
-  await db().execute('DELETE FROM `business_member` WHERE `businessID` = ?', [id]);
-  await db().execute('DELETE FROM `business` WHERE `id` = ?', [id]);
-  emitBusinessMemberChanged(id, c.characterId, null);
-  notify(p, 'yellow', 'Unternehmen', 'Du hast das Unternehmen geschlossen!');
 }
 
 export async function exitBusiness(p: IvPlayer, c: Character, state: number): Promise<void> {

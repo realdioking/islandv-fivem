@@ -15,7 +15,8 @@ import { allShops, type Shop } from '../economy/shop';
 import { fractionById, fractionTransaction, memberAmount } from './core';
 import { onShopFightEnd, setLocationOwnerLookup, shopFights, usableLocations, type FightLocation } from './gangwar';
 import { addHeat, heatOf, subjectOf } from './heat';
-import { Fraction, isGang } from '../../shared/fractions';
+import { alertState } from './state-alerts';
+import { isGang } from '../../shared/fractions';
 import { roundMoney } from '../../shared/math';
 import { payCrimeMoney } from '../economy/laundering';
 
@@ -53,7 +54,7 @@ const TICK_MS = 60_000;
 /** Blipfarbe neutraler Gebiete (grau) */
 export const NEUTRAL_BLIP_COLOR = 39;
 const SHOP_RANGE = 3;
-const POLICE: readonly number[] = [Fraction.SAPD, Fraction.FIB];
+// ARMYPAT 14.12.2026: Empfängerliste POLICE entfällt – Empfänger bestimmt fraction/state-alerts.ts (SAPD/FIB im Dienst wie bisher)
 /** Meldungsgebiet an die Polizei: Verschiebung/Radius (m), Anzeigedauer (s); ID-Bereich getrennt von heat.ts */
 /** Meldung an SAPD/FIB nach /schutzgeld: Verschiebung, Radius (m) und Anzeigedauer – 13.12.2026 live änderbar (Standard 120 m / 200 m / 10 min) */
 const REPORT_SHIFT = defineSetting({ key: 'territories.reportShiftMeters', label: '/schutzgeld-Meldung: Verschiebung des Hinweis-Gebiets (m, max.)', category: CATEGORY, type: 'int', default: 120, min: 0, max: 5000 });
@@ -304,12 +305,14 @@ function reportToPolice(pos: Vec3, shop: Shop, random: () => number): void {
   const x = Math.round(pos.x + Math.cos(angle) * d);
   const y = Math.round(pos.y + Math.sin(angle) * d);
   const id = REPORT_ID_BASE + ++reportId;
-  for (const o of characters.values()) {
-    if (!o.loaded || !o.duty || !POLICE.includes(o.fractionId) || !isConnected(o.player)) continue;
-    notify(o.player, 'yellow', 'Hinweis', `Ein Ladenbesitzer (${shop.name}) meldet Schutzgelderpressung im markierten Gebiet.`, 15);
+  // ARMYPAT 14.12.2026: zentral über alertState – PD-Aufgabe (Anzeige eines Ladenbesitzers): SAPD/FIB im Dienst wie bisher,
+  // zusätzlich Army im Dienst bei Streifendienst-Freigabe (Spec ARMYPAT)
+  alertState('pd', {
+    header: 'Hinweis',
+    text: `Ein Ladenbesitzer (${shop.name}) meldet Schutzgelderpressung im markierten Gebiet.`,
     // gleicher Client-Empfänger wie die Heat-Hinweise (Kreis, verschwindet nach Ablauf)
-    o.player.triggerEvent('heat_hint', id, x, y, pos.z, REPORT_RADIUS.get(), REPORT_MINUTES.get() * 60);
-  }
+    each: (o) => o.player.triggerEvent('heat_hint', id, x, y, pos.z, REPORT_RADIUS.get(), REPORT_MINUTES.get() * 60),
+  });
 }
 
 /** Liefert null bei Erfolg, sonst den Grund (wird dem Spieler angezeigt) */
@@ -331,7 +334,7 @@ export function collectProtection(c: Character, now = Date.now(), random: () => 
   collectedAt.set(shop.id, now);
   // CRIME2 (13.12.2026): per Einstellung laundering.dirtyProtection als Schwarzgeld (Standard: Bargeld wie bisher)
   payCrimeMoney(c, 'protection', amount, `Schutzgeld ${shop.name} (${t.name})`);
-  addHeat(subjectOf(c), COLLECT_HEAT.get(), { x: shop.x, y: shop.y, z: shop.z }, now, random);
+  addHeat(subjectOf(c), COLLECT_HEAT.get(), { x: shop.x, y: shop.y, z: shop.z }, now, random, 'protection'); // HEAT2: Aktivitätsart
   if (random() * 100 < COLLECT_REPORT.get()) reportToPolice(shop, shop, random);
   log.info(`Schutzgeld: ${c.characterId} (${c.fractionId}) kassiert $ ${amount} an Laden ${shop.id} im Gebiet ${t.id}`);
   return null;

@@ -14,9 +14,10 @@
           <div class="hn_bar" :style="{ width: playerData.funk > 0 ? '100%' : '0%', background: getFunkColor(playerData.funk) }"></div>
         </div>
         <!-- VOICE 14.12.2026: stumm (/mute, Taste) → durchgestrichenes Mikrofon + „Stumm“ statt Reichweite -->
-        <div v-if="playerData.muted" class="hn_tile iv_hud_muted_n" title="Mikrofon stumm">
+        <!-- Team-Mute 14.12.2026 (/vmute): „Vom Team stummgeschaltet (noch X min)“ -->
+        <div v-if="playerData.muted" class="hn_tile iv_hud_muted_n" :title="teamMuteText || 'Mikrofon stumm'">
           <i class="fas fa-microphone-slash"></i>
-          <span class="iv_hud_muted_txt">Stumm</span>
+          <span class="iv_hud_muted_txt">{{ teamMuteText || 'Stumm' }}</span>
         </div>
         <div v-else class="hn_tile" title="Sprachreichweite">
           <i class="fas fa-volume-up"></i>
@@ -92,11 +93,13 @@
           </div>
         </div>
         <!-- VOICE (14.12.2026: stumm → durchgestrichenes Mikrofon + „Stumm“ statt Reichweite) -->
-        <div v-if="playerData.muted" class="hud_bg hud_status_bar iv_hud_muted_o" title="Mikrofon stumm">
+        <div v-if="playerData.muted" class="hud_bg hud_status_bar iv_hud_muted_o" :title="teamMuteText || 'Mikrofon stumm'">
           <div class="hud_icon_volume">
             <i class="fas fa-microphone-slash hud_icon"></i>
           </div>
-          <span class="iv_hud_muted_txt">Stumm</span>
+          <span class="iv_hud_muted_txt">{{ teamMuteText ? 'Team' : 'Stumm' }}</span>
+          <!-- Team-Mute 14.12.2026: voller Text als Schild unter dem Feld (das Feld selbst ist zu schmal) -->
+          <span v-if="teamMuteText" class="iv_hud_teammute_o">{{ teamMuteText }}</span>
         </div>
         <div v-else class="hud_bg hud_status_bar">
           <div
@@ -167,6 +170,8 @@ export default Components.register({
         funk: 0,
         voice: 1,
         muted: false,
+        /** Ende eines Team-Mutes (Client-Uhr, ms; 0 = keiner) */
+        teamMuteEnd: 0,
         foodLevel: 0,
         drinkLevel: 0,
         training: 0,
@@ -174,6 +179,7 @@ export default Components.register({
       },
       currentDate: "",
       currentTime: "",
+      nowTick: Date.now(),
       visible: true,
       dateInterval: null
     }
@@ -182,6 +188,13 @@ export default Components.register({
   computed: {
     formattedMoney() {
       return Number(this.playerData.money || 0).toLocaleString("de-DE")
+    },
+    /** Team-Mute (/vmute): Restzeit in Minuten (aufgerundet), läuft mit dem Sekundentakt der Uhr herunter */
+    teamMuteText() {
+      if (!this.playerData.muted || !this.playerData.teamMuteEnd) return ""
+      const left = this.playerData.teamMuteEnd - this.nowTick
+      if (left <= 0) return ""
+      return "Vom Team stummgeschaltet (noch " + Math.max(1, Math.ceil(left / 60000)) + " min)"
     }
   },
 
@@ -203,7 +216,13 @@ export default Components.register({
       }, 1000)
     },
     setVoice(data) { this.playerData.voice = data },
-    setMuted(on) { this.playerData.muted = on === true },
+    setMuted(on, teamSeconds) {
+      this.playerData.muted = on === true
+      // Team-Mute 14.12.2026: Restsekunden vom Server (0 = kein Team-Mute); das Ende meldet der Server erneut
+      const secs = Number(teamSeconds) || 0
+      this.playerData.teamMuteEnd = secs > 0 ? Date.now() + secs * 1000 : 0
+      this.nowTick = Date.now()
+    },
     setHealthLevel(food, drink) {
       this.playerData.foodLevel = food
       this.playerData.drinkLevel = drink
@@ -223,6 +242,7 @@ export default Components.register({
 
     updateDateTime() {
       const now = new Date()
+      this.nowTick = now.getTime()
       this.currentDate = now.toLocaleDateString("de-DE")
       this.currentTime = now.toLocaleTimeString("de-DE", {
         hour: "2-digit",
@@ -280,4 +300,7 @@ export default Components.register({
 .iv_hud_muted_o .hud_icon { color: #ff6b6b; }
 .iv_hud_muted_o .hud_icon_volume { top: 42%; }
 .iv_hud_muted_o .iv_hud_muted_txt { position: absolute; left: 0; right: 0; bottom: 0.3vh; text-align: center; font-size: 0.95vh; }
+/* Team-Mute 14.12.2026 (/vmute): Schild mit Restzeit unter dem Mikrofonfeld im Design „Alt“ (HUD oben rechts → nach links auslaufend) */
+.iv_hud_muted_o { overflow: visible; }
+.iv_hud_teammute_o { position: absolute; top: calc(100% + 0.4vh); right: 0; white-space: nowrap; padding: 0.3vh 0.8vh; border-radius: 0.5vh; background: rgba(20, 20, 24, 0.85); color: #ff6b6b; font-weight: 700; font-size: 1.1vh; pointer-events: none; }
 </style>

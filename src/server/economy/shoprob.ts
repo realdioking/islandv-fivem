@@ -3,6 +3,7 @@ import { command } from '../chat/registry';
 import { notify } from '../core/notify';
 import { isConnected, type IvPlayer } from '../core/player';
 import { memberAmount } from '../fraction/core';
+import { addHeatFor, HEAT } from '../fraction/heat';
 import { szenarioActive } from '../fraction/szenario';
 import { addLspdCall } from '../phone/service';
 import { currentWeapon } from '../weapons/index';
@@ -121,6 +122,8 @@ export function rob(p: IvPlayer, c: Character, random: () => number = Math.rando
   p.triggerEvent('progress_value', 600);
   robbedUntil.set(shop.id, now + ROBBED_MS());
   lastRobStart = now;
+  // HEAT2 (14.12.2026): Spur je Ladenraub (Ort = Laden), zusätzlich zu Meldung und Notruf; nicht bei der FIB-Übung (return oben)
+  addHeatFor(c, HEAT.shopRob, { x: shop.x, y: shop.y, z: shop.z }, 'shoprob');
   c.task += 1;
   robTick(c, shop, c.task, 0, random);
 }

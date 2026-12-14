@@ -61,6 +61,7 @@
     import FractionVehicles from "./FractionVehicles"
     import TestChecklist from "./TestChecklist"
     import CommandHelp from "./CommandHelp"
+    import Trade from "./Trade"
     import { WALK_WINDOW_NAMES } from "../../../../src/shared/walk-windows.js"
 
     /*
@@ -219,7 +220,8 @@
             SettingsPanel,
             FractionVehicles,
             TestChecklist,
-            CommandHelp
+            CommandHelp,
+            Trade
         }
     })
 </script>
