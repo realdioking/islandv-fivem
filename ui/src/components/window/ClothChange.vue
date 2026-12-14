@@ -49,30 +49,36 @@
                         </div>
                     </div>
                     <div class="d-flex flex-column inv_inner_changecloth" v-if="!searched">
-                        <div v-for="cloth in cloths" v-if="cloth.component == components[selectedComponent].id && cloth.accessoire == components[selectedComponent].accessoire" class="d-flex inv_item">
-                            <div class="col-md-9 d-flex flex-column">
-                                <div class="d-flex inv_item_name">{{ cloth.clothName }}</div>
+                        <!-- Vue-3-Migration Schritt 0: v-for vor v-if wie in Vue 2 – Filter je Eintrag innerhalb der Schleife -->
+                        <template v-for="cloth in cloths">
+                            <div v-if="cloth.component == components[selectedComponent].id && cloth.accessoire == components[selectedComponent].accessoire" class="d-flex inv_item">
+                                <div class="col-md-9 d-flex flex-column">
+                                    <div class="d-flex inv_item_name">{{ cloth.clothName }}</div>
+                                </div>
+                                <div class="col-auto d-flex p-0">
+                                    <button class="inv_btn_throwaway" @click="showCloth(cloth)">Vorschau</button>
+                                </div>
+                                <div class="col-md-1 d-flex p-0">
+                                    <button class="inv_btn_shop_plus" @click="selectCloth(cloth)">+</button>
+                                </div>
                             </div>
-                            <div class="col-auto d-flex p-0">
-                                <button class="inv_btn_throwaway" @click="showCloth(cloth)">Vorschau</button>
-                            </div>
-                            <div class="col-md-1 d-flex p-0">
-                                <button class="inv_btn_shop_plus" @click="selectCloth(cloth)">+</button>
-                            </div>
-                        </div>
+                        </template>
                     </div>
                     <div class="d-flex flex-column inv_inner_changecloth" v-if="searched">
-                        <div v-for="cloth in clothsSearch" v-if="cloth.component == components[selectedComponent].id && cloth.accessoire == components[selectedComponent].accessoire" class="d-flex inv_item">
-                            <div class="col-md-9 d-flex flex-column">
-                                <div class="d-flex inv_item_name">{{ cloth.clothName }}</div>
+                        <!-- Vue-3-Migration Schritt 0: v-for vor v-if wie in Vue 2 – Filter je Eintrag innerhalb der Schleife -->
+                        <template v-for="cloth in clothsSearch">
+                            <div v-if="cloth.component == components[selectedComponent].id && cloth.accessoire == components[selectedComponent].accessoire" class="d-flex inv_item">
+                                <div class="col-md-9 d-flex flex-column">
+                                    <div class="d-flex inv_item_name">{{ cloth.clothName }}</div>
+                                </div>
+                                <div class="col-auto d-flex p-0">
+                                    <button class="inv_btn_throwaway" @click="showCloth(cloth)">Vorschau</button>
+                                </div>
+                                <div class="col-md-1 d-flex p-0">
+                                    <button class="inv_btn_shop_plus" @click="selectCloth(cloth)">+</button>
+                                </div>
                             </div>
-                            <div class="col-auto d-flex p-0">
-                                <button class="inv_btn_throwaway" @click="showCloth(cloth)">Vorschau</button>
-                            </div>
-                            <div class="col-md-1 d-flex p-0">
-                                <button class="inv_btn_shop_plus" @click="selectCloth(cloth)">+</button>
-                            </div>
-                        </div>
+                        </template>
                     </div>
                 </div>
             </div>

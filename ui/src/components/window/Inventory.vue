@@ -64,56 +64,59 @@
                         </div>
                         <!-- Blank Item Ende -->
                         <!-- Item Anfang -->
-                        <div class="d-flex inv_item inv_item_with_tooltip" v-if="playerData.inventoryItems.length > 0"
-                            v-for="item in playerData.inventoryItems" :key="item.id" v-on:mouseover="hoverInventory(0)"
-                            @mouseenter="hoveredEvidenceItem = (item.id === 375) ? item : null"
-                            @mouseleave="hoveredEvidenceItem = null"
-                            :title="item.id === 375 ? (item.ammoEvidence || 'Keine Beweisdaten.') : null">
+                        <!-- Vue-3-Migration Schritt 0: Bedingung hängt nicht am Eintrag – v-if außen, gleiche Anzeige wie mit Vue-2-Vorrang -->
+                        <template v-if="playerData.inventoryItems.length > 0">
+                            <div class="d-flex inv_item inv_item_with_tooltip"
+                                v-for="item in playerData.inventoryItems" :key="item.id" v-on:mouseover="hoverInventory(0)"
+                                @mouseenter="hoveredEvidenceItem = (item.id === 375) ? item : null"
+                                @mouseleave="hoveredEvidenceItem = null"
+                                :title="item.id === 375 ? (item.ammoEvidence || 'Keine Beweisdaten.') : null">
 
-                            <div v-if="hoveredEvidenceItem === item && item.id === 375" class="inv_evidence_tooltip inv_evidence_tooltip_below">{{ item.ammoEvidence || 'Keine Beweisdaten.' }}</div>
-                            <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
-                                <div class="inv_img" v-on:mousedown="mouseDown(item)">
-                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                <div v-if="hoveredEvidenceItem === item && item.id === 375" class="inv_evidence_tooltip inv_evidence_tooltip_below">{{ item.ammoEvidence || 'Keine Beweisdaten.' }}</div>
+                                <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
+                                    <div class="inv_img" v-on:mousedown="mouseDown(item)">
+                                        <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                    </div>
                                 </div>
-                            </div>
 
 
-                            <div class="col-md-8 d-flex flex-column" v-on:mousedown="mouseDown(item)"
-                                v-on:mouseover="hoverInventory(0)">
-
-                                <div class="d-flex inv_item_name" v-on:mousedown="mouseDown(item)"
-                                    v-on:mouseover="hoverInventory(0)">{{ item.name }}</div>
-                                <div class="d-flex inv_item_info" v-on:mousedown="mouseDown(item)"
+                                <div class="col-md-8 d-flex flex-column" v-on:mousedown="mouseDown(item)"
                                     v-on:mouseover="hoverInventory(0)">
-                                    <span class="inv_item_weight" v-on:mousedown="mouseDown(item)"
-                                        v-on:mouseover="hoverInventory(0)"><i class="inv_icon fas fa-weight-hanging"
-                                            v-on:mousedown="mouseDown(item)"></i>
-                                        {{ (item.weight*item.amount).toFixed(2) }}kg</span>
-                                    <span class="inv_item_spacer" v-on:mousedown="mouseDown(item)"
-                                        v-on:mouseover="hoverInventory(0)">|</span>
-                                    <span class="inv_item_amount" v-on:mousedown="mouseDown(item)"
-                                        v-on:mouseover="hoverInventory(0)"><i class="inv_icon fas fa-archive"
-                                            v-on:mousedown="mouseDown(item)" v-on:mouseover="hoverInventory(0)"></i>
-                                        x{{ item.amount }}</span>
+
+                                    <div class="d-flex inv_item_name" v-on:mousedown="mouseDown(item)"
+                                        v-on:mouseover="hoverInventory(0)">{{ item.name }}</div>
+                                    <div class="d-flex inv_item_info" v-on:mousedown="mouseDown(item)"
+                                        v-on:mouseover="hoverInventory(0)">
+                                        <span class="inv_item_weight" v-on:mousedown="mouseDown(item)"
+                                            v-on:mouseover="hoverInventory(0)"><i class="inv_icon fas fa-weight-hanging"
+                                                v-on:mousedown="mouseDown(item)"></i>
+                                            {{ (item.weight*item.amount).toFixed(2) }}kg</span>
+                                        <span class="inv_item_spacer" v-on:mousedown="mouseDown(item)"
+                                            v-on:mouseover="hoverInventory(0)">|</span>
+                                        <span class="inv_item_amount" v-on:mousedown="mouseDown(item)"
+                                            v-on:mouseover="hoverInventory(0)"><i class="inv_icon fas fa-archive"
+                                                v-on:mousedown="mouseDown(item)" v-on:mouseover="hoverInventory(0)"></i>
+                                            x{{ item.amount }}</span>
+                                    </div>
+
+                                </div>
+
+                                <div class="col-md-2 d-flex flex-nowrap align-items-stretch p-0 inv_item_actions">
+                                    <template v-if="playerData.ownInventory && !playerData.giveItem">
+                                        <button class="inv_btn_use inv_btn_item" @click="useItem(item)"><i class="fas fa-caret-right inv_btn_use_x"></i></button>
+                                        <button class="inv_btn_throwaway inv_btn_item" @click="throwaway(item,0)"><i class="fas fa-trash-alt inv_btn_throwaway_x"></i></button>
+                                    </template>
+                                    <template v-else-if="playerData.giveItem">
+                                        <button class="inv_btn_use inv_btn_item" @click="giveItemPlayer(item)"><i class="fas fa-plus inv_btn_use_x"></i></button>
+                                        <button class="inv_btn_throwaway inv_btn_item" @click="throwaway(item,0)"><i class="fas fa-trash-alt inv_btn_throwaway_x"></i></button>
+                                    </template>
+                                    <template v-else>
+                                        <button class="inv_btn_throwaway inv_btn_item" @click="throwaway(item,0)"><i class="fas fa-trash-alt inv_btn_throwaway_x"></i></button>
+                                    </template>
                                 </div>
 
                             </div>
-
-                            <div class="col-md-2 d-flex flex-nowrap align-items-stretch p-0 inv_item_actions">
-                                <template v-if="playerData.ownInventory && !playerData.giveItem">
-                                    <button class="inv_btn_use inv_btn_item" @click="useItem(item)"><i class="fas fa-caret-right inv_btn_use_x"></i></button>
-                                    <button class="inv_btn_throwaway inv_btn_item" @click="throwaway(item,0)"><i class="fas fa-trash-alt inv_btn_throwaway_x"></i></button>
-                                </template>
-                                <template v-else-if="playerData.giveItem">
-                                    <button class="inv_btn_use inv_btn_item" @click="giveItemPlayer(item)"><i class="fas fa-plus inv_btn_use_x"></i></button>
-                                    <button class="inv_btn_throwaway inv_btn_item" @click="throwaway(item,0)"><i class="fas fa-trash-alt inv_btn_throwaway_x"></i></button>
-                                </template>
-                                <template v-else>
-                                    <button class="inv_btn_throwaway inv_btn_item" @click="throwaway(item,0)"><i class="fas fa-trash-alt inv_btn_throwaway_x"></i></button>
-                                </template>
-                            </div>
-
-                        </div>
+                        </template>
                         <!-- Item Ende -->
 
                     </div>

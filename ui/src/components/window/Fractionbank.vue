@@ -57,7 +57,7 @@
                         </div>
                         <div class="col-md-4 d-flex fractionbank_input_center justify-content-center">
                             <div class="d-flex fractionbank_vault"><img class="fractionbank_vault_img"
-                                    :src="require('@/assets/window/Fractionbank/vault.png')"></div>
+                                    src="@/assets/window/Fractionbank/vault.png"></div>
                         </div>
                         <div class="col-md-4 d-flex fractionbank_arrow justify-content-center">
                             <div class="d-flex fractionbank_vault"><i

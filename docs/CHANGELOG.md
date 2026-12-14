@@ -24,6 +24,8 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - Neu: /umkleide im eigenen Haus/Keller; Hausbesichtigung freier Häuser (2 min, direkt kaufen); Berufserfahrung für Trucker, Lieferfahrer und Bus (bis Stufe 5, bis +8 % Lohn).
 
 **Technik und Behebungen**
+- Behoben: Zwei Tests scheiterten nur auf dem VPS (Mietwagen-Takt zeitabhängig, Löschtabellen-Prüfung brauchte das lokale Basisschema) und blockierten das Update.
+- Intern: Vue-3-Migration Schritt 0 – Oberfläche in Vue 2.6 vorbereitet (App als Options-Objekt, Fenster-Register meldet für Vue 2 und 3 ab, v-if/v-for entflochten in Kleidungswechsel/Akte/Inventar, Bildpfade statisch, emits deklariert); keine sichtbare Änderung, CSS gleich.
 - Behoben: `setr voice_defaultCycle ""`/`voice_defaultRadio ""` scheiterten in der server.cfg („Argument count mismatch“) – jetzt `none` (pma-Patch 7, keine F11-/Links-Alt-Belegung).
 - Voice: pma-voice gepatcht – Stimmen gehen nur noch an die Spieler, die sie hören sollen; Mithören über Kanäle ist geschlossen; Kanalwechsel nur durch den Server (Versuche → Anti-Cheat).
 - Symbole werden beim Bauen auf Anzeigegröße verkleinert: Download ca. 35 MB kleiner (Oberfläche 53 → 18 MB).

@@ -238,6 +238,9 @@ import Windows from "../../windows.js"
 
 export default Windows.register({
     name: "EINSATZ",
+    // Vue-3-Migration Schritt 0: ausgelöste Ereignisse deklariert (Vue 2.6 ignoriert die Option; Vue 3 hängt
+    // deklarierte Ereignisse nicht zusätzlich als DOM-Listener an das Wurzelelement – Verhalten wie in Vue 2)
+    emits: ['close-create-modal', 'open-create-modal', 'open-edit-modal', 'close-edit-modal'],
     props: {
         fractionId: Number,
         eventPrefix: String,

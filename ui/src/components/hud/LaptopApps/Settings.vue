@@ -29,10 +29,10 @@
                         Bildschirm
                     </div>
                     <div class="calculator_screen_frame_content">
-                        <img class="calculator_screen_frame_img" v-on:click="selectBG(1)" :src="require('@/assets/hud/Laptop/background_1.jpg')">
-                        <img class="calculator_screen_frame_img" v-on:click="selectBG(2)" :src="require('@/assets/hud/Laptop/background_2.jpg')">
-                        <img class="calculator_screen_frame_img" v-on:click="selectBG(3)" :src="require('@/assets/hud/Laptop/background_3.webp')">
-                        <img class="calculator_screen_frame_img" v-on:click="selectBG(4)" :src="require('@/assets/hud/Laptop/background_4.jpg')">
+                        <img class="calculator_screen_frame_img" v-on:click="selectBG(1)" src="@/assets/hud/Laptop/background_1.jpg">
+                        <img class="calculator_screen_frame_img" v-on:click="selectBG(2)" src="@/assets/hud/Laptop/background_2.jpg">
+                        <img class="calculator_screen_frame_img" v-on:click="selectBG(3)" src="@/assets/hud/Laptop/background_3.webp">
+                        <img class="calculator_screen_frame_img" v-on:click="selectBG(4)" src="@/assets/hud/Laptop/background_4.jpg">
                     </div>
                 </div>
                 <div v-if="activeTab == 'settings'">

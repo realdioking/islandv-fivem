@@ -147,14 +147,19 @@
                         <div v-if="crimeSubmenu" @click="exitSubmenu()" class="akte_case_cat akte_case_cat_back">Zurück</div>
                         
                         <div v-if="category.category != null">
-                            <div v-if="!crimeSubmenu" v-for="visibleMenuPoint in category.category" v-bind:key="visibleMenuPoint.category">
-                                <div class="akte_case_sub" @click="submenu(visibleMenuPoint.category)">{{ visibleMenuPoint.text }}</div>
-                            </div>
+                            <!-- Vue-3-Migration Schritt 0: Bedingung hängt nicht am Eintrag – v-if außen, gleiche Anzeige wie mit Vue-2-Vorrang -->
+                            <template v-if="!crimeSubmenu">
+                                <div v-for="visibleMenuPoint in category.category" v-bind:key="visibleMenuPoint.category">
+                                    <div class="akte_case_sub" @click="submenu(visibleMenuPoint.category)">{{ visibleMenuPoint.text }}</div>
+                                </div>
+                            </template>
                         </div>
                         <div v-if="category.paragraph != null">
-                            <div v-if="crimeSubmenu" v-for="visibleMenuPoint in category.paragraph" v-bind:key="'p' + visibleMenuPoint.paragraph">
-                                <div class="akte_case_sub" @click="selectCrime(visibleMenuPoint)">{{ visibleMenuPoint.text }}</div>
-                            </div>
+                            <template v-if="crimeSubmenu">
+                                <div v-for="visibleMenuPoint in category.paragraph" v-bind:key="'p' + visibleMenuPoint.paragraph">
+                                    <div class="akte_case_sub" @click="selectCrime(visibleMenuPoint)">{{ visibleMenuPoint.text }}</div>
+                                </div>
+                            </template>
                         </div>
                     </div>
                     <div class="akte_case_right col-8" v-if="playerCrimes != null">
@@ -191,6 +196,9 @@
 <script>
 export default {
     name: 'AKTE',
+    // Vue-3-Migration Schritt 0: ausgelöste Ereignisse deklariert (Vue 2.6 ignoriert die Option; Vue 3 hängt
+    // deklarierte Ereignisse nicht zusätzlich als DOM-Listener an das Wurzelelement – Verhalten wie in Vue 2)
+    emits: ['search-player', 'make-active-extra-char', 'save-detail', 'remove-crime', 'remove-license', 'issue-license', 'extend-license-ban', 'request-paragraph', 'give-crimes'],
     props: {
         fractionId: Number,
         eventPrefix: String,

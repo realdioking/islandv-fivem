@@ -445,7 +445,7 @@ describe('12.12.2026: Firmenmiete – Sperren und Fehlerfälle', () => {
     a.bankTransaction = () => {
       throw new Error('kaputt');
     };
-    await R.rentalTick(ra.endsAt + 1);
+    await R.rentalTick(Math.max(ra.endsAt, rb.endsAt) + 1); // beide abgelaufen – auf langsamen Rechnern startet rb Millisekunden später
     expect(R.rentalOf(1)).toBeUndefined();
     expect(R.rentalOf(2)).toBeUndefined();
     expect(b.bank).toBe(1000); // zweite Miete trotz Fehler der ersten abgerechnet (an der Verleihstelle = Rückgabe)

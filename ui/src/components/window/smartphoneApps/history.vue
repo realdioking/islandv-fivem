@@ -7,8 +7,8 @@
             <div v-dragscroll="true" class="sp_phone_content_sub" v-if="histories.length > 0">
                 <button v-for="call in histories" :key="call.name" class="d-flex flex-row sp_phone_btn_null sp_phone_sub_line_b"
                     @click="callNumber(call.number)">
-                    <div v-if="call.incomming" style="color: white;" class="sp_phone_sub_line flex-fill"><img class="smartphone_callhistory_logo" :src="require('@/assets/window/Smartphone/incomming.png')">{{ call.name }}</div>
-                    <div v-if="!call.incomming" style="color: white;" class="sp_phone_sub_line flex-fill"><img class="smartphone_callhistory_logo" :src="require('@/assets/window/Smartphone/outgoing.png')">{{ call.name }}</div>
+                    <div v-if="call.incomming" style="color: white;" class="sp_phone_sub_line flex-fill"><img class="smartphone_callhistory_logo" src="@/assets/window/Smartphone/incomming.png">{{ call.name }}</div>
+                    <div v-if="!call.incomming" style="color: white;" class="sp_phone_sub_line flex-fill"><img class="smartphone_callhistory_logo" src="@/assets/window/Smartphone/outgoing.png">{{ call.name }}</div>
                     <div style="color: white; font-size: 1vh;" class="sp_phone_sub_line_ar">{{ call.time.split('T')[1].split('.')[0] }}</div>
                 </button>
             </div>

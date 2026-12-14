@@ -32,6 +32,9 @@
 <script>
     export default {
         name: 'KENNZEICHEN',
+        // Vue-3-Migration Schritt 0: ausgelöste Ereignisse deklariert (Vue 2.6 ignoriert die Option; Vue 3 hängt
+        // deklarierte Ereignisse nicht zusätzlich als DOM-Listener an das Wurzelelement – Verhalten wie in Vue 2)
+        emits: ['search-vehicle'],
         props: {
             fractionId: {
                 type: Number,

@@ -8,7 +8,7 @@
                     <div class="col-md-12 d-flex">
                         <div class="col-md-2">
                             <span class="garage_label">
-                                <img class="atm_logo" :src="require('@/assets/window/Atm/fleeca.png')"></span>
+                                <img class="atm_logo" src="@/assets/window/Atm/fleeca.png"></span>
                         </div>
                         <div class="col-md-3 text-right">
                             <div class="atm_balance_title">Kontobesitzer
@@ -34,7 +34,7 @@
                         </div>
                         <div class="col-md-1 p-2 text-right">
                             <a @click="close()"><img class="atm_card_out"
-                                    :src="require('@/assets/window/Atm/card_out.png')"></a>
+                                    src="@/assets/window/Atm/card_out.png"></a>
                         </div>
                     </div>
                 </div>
@@ -67,7 +67,7 @@
                                     <div class="col-md-4 align-self-sm-center">
                                         <div class="atm_item_center text-center">
                                             <p><img class="atm_item_img"
-                                                    :src="require('@/assets/window/Atm/circle_right.png')"></p>
+                                                    src="@/assets/window/Atm/circle_right.png"></p>
                                             <div><input class="atm_input" v-on:blur="check()"
                                                     v-on:change="check()" v-on:keyup.enter="withdraw()"
                                                     v-model="withdrawAmount" type="text" id="text"
@@ -95,7 +95,7 @@
                                     <div class="col-md-4 align-self-sm-center">
                                         <div class="atm_item_center text-center">
                                             <p><img class="atm_item_img"
-                                                    :src="require('@/assets/window/Atm/circle_right.png')"></p>
+                                                    src="@/assets/window/Atm/circle_right.png"></p>
                                             <div><input class="atm_input" v-on:blur="check()"
                                                     v-on:change="check()" v-model="transferAmount" type="text" id="text"
                                                     placeholder="Betrag eingeben"></div>
@@ -125,7 +125,7 @@
                                     <div class="col-md-4 align-self-sm-center">
                                         <div class="atm_item_center text-center">
                                             <p><img class="atm_item_img"
-                                                    :src="require('@/assets/window/Atm/circle_right.png')"></p>
+                                                    src="@/assets/window/Atm/circle_right.png"></p>
                                             <div><input v-on:keyup.enter="deposit()" v-on:change="check()"
                                                     v-on:blur="check()" v-model="depositAmount"
                                                     class="atm_input" type="text" id="text"

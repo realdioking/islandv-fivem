@@ -9,7 +9,7 @@
                 <div class="col-md-12 d-flex">
 
                     <div class="col-md-6 d-flex taxi_info_l">
-                        <img :src="require('@/assets/window/Taxi/taxi_logo.png')">
+                        <img src="@/assets/window/Taxi/taxi_logo.png">
                     </div>
 
                     <div class="col-md-6 d-flex taxi_title">

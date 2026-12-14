@@ -8,7 +8,7 @@
                 <div class="col-md-12 d-flex">
 
                     <div class="col-md-6 d-flex lifeinvader_info_l">
-                        <img :src="require('@/assets/window/Lifeinvader/lifeinvader_logo.png')">
+                        <img src="@/assets/window/Lifeinvader/lifeinvader_logo.png">
                     </div>
 
                     <div class="col-md-6 d-flex lifeinvader_title">

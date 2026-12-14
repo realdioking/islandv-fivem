@@ -12,7 +12,7 @@
                     <div class="categories">
                         <p>{{ title }}</p>
                         <a id="exit_menu" v-if="category != 'menu'" v-on:click="category = 'menu'">
-                            <img :src="require('@/assets/window/tuning/back.png')" alt="back" width="10px" height="15px">
+                            <img src="@/assets/window/tuning/back.png" alt="back" width="10px" height="15px">
                             <p>Zurück</p>
                         </a>
                     </div>

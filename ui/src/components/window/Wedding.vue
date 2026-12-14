@@ -8,7 +8,7 @@
                 <div class="col-md-12 d-flex">
 
                     <div class="col-md-6 d-flex wedding_info_l">
-                        <img class="wedding_logo" :src="require('../../assets/window/Wedding/wedding_logo.webp')">
+                        <img class="wedding_logo" src="../../assets/window/Wedding/wedding_logo.webp">
                     </div>
 
                     <div class="col-md-6 d-flex wedding_title">

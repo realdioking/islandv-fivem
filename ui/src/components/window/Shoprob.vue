@@ -8,7 +8,7 @@
                 <div class="col-md-12 d-flex">
 
                     <div class="col-md-6 d-flex shoprob_info_l">
-                        <img class="shoprob_logo" :src="require('@/assets/window/Shoprob/shoprob_logo.png')">
+                        <img class="shoprob_logo" src="@/assets/window/Shoprob/shoprob_logo.png">
                     </div>
 
                     <div class="col-md-6 d-flex shoprob_title">

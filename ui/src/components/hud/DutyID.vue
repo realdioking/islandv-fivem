@@ -88,7 +88,7 @@
                                         <div class="ausweis_unterschrift text-center">{{ label("signature", "President") }}</div>
                                     </div>
                                     <div class="col-md-6 p-0 text-right">
-                                        <img class="ausweis_stempel" :src="require('@/assets/window/PersonalID/stamp.webp')">
+                                        <img class="ausweis_stempel" src="@/assets/window/PersonalID/stamp.webp">
                                     </div>
                                 </div>
                             </div>

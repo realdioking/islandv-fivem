@@ -9,7 +9,7 @@
             <div class="d-flex flex-row roulette_top">
                 <div class="d-flex">
                     <div class="d-flex roulette_logo flex-fill"><img class="roulette_img"
-                            :src="require('@/assets/window/Roulette/roulettelogo.png')"></div>
+                            src="@/assets/window/Roulette/roulettelogo.png"></div>
                     <div class="d-flex flex-column roulette_info">
                         <div class="d-flex roulette_info_t">Meine Token</div>
                         <div class="d-flex roulette_info_c">{{ roulette.token.toLocaleString() }}</div>

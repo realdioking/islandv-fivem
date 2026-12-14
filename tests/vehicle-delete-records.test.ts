@@ -62,10 +62,25 @@ describe('deleteVehicleRecords – Schemaabgleich', () => {
   });
 
   it('jede Löschtabelle kommt in Basisschema oder Migrationen vor (keine Tippfehler)', () => {
-    const all = migrationSources().join('\n') + (existsSync(BASE_SCHEMA) ? readFileSync(BASE_SCHEMA, 'utf8') : '');
-    for (const t of VEHICLE_RECORD_TABLES) expect(all.includes(`\`${t.table}\``) || all.includes(`\\\`${t.table}\\\``), t.table).toBe(true);
+    // Ohne Basisschema (VPS: liegt nicht im Repo) zählen ersatzweise die übrigen Serverquellen – eine Tabelle, die
+    // sonst nirgends vorkommt, ist ein Tippfehler. Mit Basisschema (lokal) bleibt die strenge Prüfung.
+    const all = migrationSources().join('\n') + (existsSync(BASE_SCHEMA) ? readFileSync(BASE_SCHEMA, 'utf8') : otherServerSources());
+    for (const t of VEHICLE_RECORD_TABLES) expect(all.includes(`\`${t.table}\``) || all.includes(`\\\`${t.table}\\\``) || (!existsSync(BASE_SCHEMA) && all.includes(`'${t.table}'`)), t.table).toBe(true);
   });
 });
+
+function otherServerSources(): string {
+  const out: string[] = [];
+  const walk = (d: string): void => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const f = join(d, e.name);
+      if (e.isDirectory()) walk(f);
+      else if (f.endsWith('.ts') && !f.endsWith('delete-records.ts')) out.push(readFileSync(f, 'utf8'));
+    }
+  };
+  walk(join(ROOT, 'src/server'));
+  return out.join('\n');
+}
 
 describe('deleteVehicleRecords – Ablauf', () => {
   const mk = (exists: boolean) => {

@@ -216,3 +216,98 @@ describe('NUI-Komponenten', () => {
     expect([...ALLOWED_MISSING.keys()].filter((k) => !used.has(k) || has(k.split('.')[0]!, k.split('.')[1]!))).toEqual([]);
   }, 60_000);
 });
+
+/**
+ * Vue-3-Migration Schritt 0 (docs/specs/UI-vue3-migration.md, 14.12.2026): Vorbereitung im Bestand (Vue 2.6).
+ */
+describe('Vue-3-Vorbereitung (Schritt 0)', () => {
+  /** Öffnende Tags im Template (Attributwerte in Anführungszeichen dürfen ">" enthalten, z. B. v-if="a > 0") */
+  const TAG = /<[A-Za-z][\w-]*(?:\s+[^\s"'=<>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*\s*\/?>/g;
+  const templateOf = (src: string) => {
+    const end = src.lastIndexOf('</template>');
+    return end < 0 ? '' : src.slice(0, end);
+  };
+
+  it('kein v-if/v-else-if zusammen mit v-for am selben Element (Vorrang kehrt sich in Vue 3 um)', () => {
+    const found: string[] = [];
+    for (const p of walk('ui/src', ['.vue'])) {
+      const tpl = templateOf(readFileSync(p, 'utf8'));
+      for (const m of tpl.matchAll(TAG)) {
+        if (/\sv-for\s*=/.test(m[0]) && /\sv-(?:else-)?if\s*=/.test(m[0])) found.push(`${rel(p)}:${tpl.slice(0, m.index).split('\n').length}`);
+      }
+    }
+    expect(found).toEqual([]);
+    // Prüfer selbst: erkennt den früheren Fall mit ">" im Attributwert (Inventory.vue)
+    const sample = '<template><div class="x" v-if="list.length > 0"\n v-for="i in list" :key="i.id">{{ i }}</div></template>';
+    expect([...templateOf(sample).matchAll(TAG)].some((m) => /\sv-for\s*=/.test(m[0]) && /\sv-if\s*=/.test(m[0]))).toBe(true);
+  });
+
+  it('Components.register meldet in beforeDestroy (Vue 2) UND beforeUnmount (Vue 3) ab – idempotent, eigene Hooks je einmal', async () => {
+    const g = globalThis as Record<string, unknown>;
+    const before = g.components;
+    try {
+      // @ts-expect-error – reines JS-Modul der Vue-UI ohne Typdeklaration
+      const { default: Components } = (await import('../../ui/src/components/components.js')) as {
+        default: { register: (c: Record<string, unknown>) => Record<string, (this: unknown) => void> };
+      };
+      const registry = g.components as Record<string, unknown>;
+      const calls: string[] = [];
+      const comp = Components.register({
+        name: 'V3Probe',
+        beforeMount() {
+          calls.push('mount');
+        },
+        beforeDestroy() {
+          calls.push('destroy');
+        },
+        beforeUnmount() {
+          calls.push('unmount');
+        },
+      });
+      expect(typeof comp.beforeDestroy).toBe('function');
+      expect(typeof comp.beforeUnmount).toBe('function');
+      const vm1 = { id: 1 };
+      comp.beforeMount!.call(vm1);
+      expect(registry.V3Probe).toBe(vm1);
+      // @vue/compat ruft beide Hooks: erster meldet ab, zweiter ist harmlos
+      comp.beforeDestroy!.call(vm1);
+      expect('V3Probe' in registry).toBe(false);
+      comp.beforeUnmount!.call(vm1);
+      expect('V3Probe' in registry).toBe(false);
+      expect(calls).toEqual(['mount', 'destroy', 'unmount']);
+      // nur Vue 3 (beforeUnmount) meldet ebenfalls ab
+      comp.beforeMount!.call(vm1);
+      comp.beforeUnmount!.call(vm1);
+      expect('V3Probe' in registry).toBe(false);
+      // neu geöffnetes Fenster gleichen Namens wird von der alten Instanz nicht abgemeldet – in keinem der Hooks
+      const vm2 = { id: 2 };
+      comp.beforeMount!.call(vm2);
+      comp.beforeDestroy!.call(vm1);
+      comp.beforeUnmount!.call(vm1);
+      expect(registry.V3Probe).toBe(vm2);
+      // Komponente ohne eigene Hooks
+      const plain = Components.register({ name: 'V3Plain' });
+      const vm3 = {};
+      plain.beforeMount!.call(vm3);
+      plain.beforeUnmount!.call(vm3);
+      plain.beforeDestroy!.call(vm3);
+      expect('V3Plain' in registry).toBe(false);
+      delete registry.V3Probe;
+    } finally {
+      if (before === undefined) delete g.components;
+    }
+  });
+
+  it('App.vue ist ein Options-Objekt (keine Klassen-Komponente), keine statischen require() von Assets', () => {
+    const app = readFileSync('ui/src/App.vue', 'utf8');
+    expect(app).not.toMatch(/class\s+\w+\s+extends\s+Vue/);
+    expect(app).not.toMatch(/vue-class-component|vue-property-decorator/);
+    expect(app).toMatch(/export default \{/);
+    const req: string[] = [];
+    for (const p of walk('ui/src', ['.vue', '.js'])) {
+      if (p.replace(/\\/g, '/').includes('/externalJS/')) continue;
+      if (/\brequire\(\s*['"](?:@|\.{1,2})\/[^'"]*assets\/[^'"]*['"]\s*\)/.test(readFileSync(p, 'utf8'))) req.push(rel(p));
+    }
+    expect(req).toEqual([]);
+  });
+});

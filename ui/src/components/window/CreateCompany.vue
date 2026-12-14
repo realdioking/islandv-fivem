@@ -8,7 +8,7 @@
                 <div class="col-md-12 d-flex">
 
                     <div class="col-md-6 d-flex createcompany_info_l">
-                        <img class="createcompany_logo" :src="require('@/assets/window/Company/doj_logo.png')">
+                        <img class="createcompany_logo" src="@/assets/window/Company/doj_logo.png">
                     </div>
 
                     <div class="col-md-6 d-flex createcompany_title">
