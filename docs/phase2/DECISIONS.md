@@ -52,6 +52,14 @@
 
 **Begründung:** Für Spieler entfällt die TeamSpeak-Installation; die YaCA-Client-Seite fehlte ohnehin; pma-voice ist der verbreitete Standard.
 
+**Umsetzung 14.12.2026:** Bis dahin lief eine **Eigenlösung** direkt auf FiveM-Mumble (Client-Takt 300 ms setzte Sprachziele und Lautstärken selbst). Mit Betreiberfreigabe („das beste Voice-System“) ist der Unterbau jetzt **pma-voice 7.0.1** (unverändert unter `resources/[islandv]/pma-voice`, Herkunft in `HERKUNFT.txt`). Gründe: erprobte Mumble-Steuerung (Kanäle je Spieler, Reconnect-Behandlung, Funk-/Telefon-Lautstärke, Submix-Effekte), weniger eigener Code an der fehleranfälligsten Stelle, eigener Sprachziel-Takt entfällt (keine doppelte Mumble-Steuerung). Anpassung **nur** über Convars und Exporte, pma selbst bleibt unverändert:
+- Reichweiten 3/9/27/63 m über `overrideProximityRange` (pma-Stufen und F11 aus), Ring und HUD aus eigenem Code.
+- Funk: Server setzt Kanäle (`setPlayerRadio`, intern Kanal + 1, weil pma 0 als „aus“ nutzt) mit `addChannelCheck` je Kanal; PTT löst pma-Funk aus, nachdem der Server das Drücken bestätigt hat; **Dauerfunk** (kennt pma nicht) meldet der Client pma als „sendet im Funk“ und hält die Kanalmitglieder als Sprachziel.
+- Telefon und Gruppenanruf: gemeinsamer, zufällig nummerierter Call-Channel (`setPlayerCall`); Lautsprecher (kennt pma nicht) bleibt eigene Logik.
+- Sicherheit: pma nimmt Kanalwahl-Events von jedem Client an – der Server gleicht `radioChannel`/`callChannel` sofort und im Sekundentakt mit seinem Zustand ab und setzt Abweichungen zurück.
+- Neu: `/mute` und Taste (F1) – serverseitig per Mumble-Mute erzwungen (zusammen mit Tod und /spy); Funk-/Telefon-Effekt und -Lautstärke im Handy einstellbar (eigene Submixe über `setEffectSubmix`).
+- Details, Convars und offene Punkte: `docs/specs/VOICE-pma.md`.
+
 ## ADR-006 · Oberfläche: Vue-App bleibt, Brücke über NUI-Nachrichten
 
 **Entscheidung:** Die Vue-2-App wird übernommen (Design bleibt). `mp.trigger` wird durch ein Shim (`src/ui-bridge/mp-shim.ts`) bereitgestellt, das per NUI-Callback an den Client sendet. `browser.execute("components.X.y(…)")` wird zu strukturierten Nachrichten `{type:'call', target, method, args}` – **kein Ausführen von JavaScript-Strings** mehr. Build: `node-sass` → `sass`, sonst unverändert (Vue 2.6). Ein Upgrade auf Vue 3 ist ausdrücklich **nicht** Teil der Migration.

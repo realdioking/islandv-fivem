@@ -1,4 +1,4 @@
-import { characters, type Character } from '../character/character';
+import { characterOf, characters, type Character } from '../character/character';
 import { db, type Queryable } from '../core/db';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
@@ -20,19 +20,27 @@ import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 import { defineSetting } from '../core/server-settings';
 import { MINUTES_MS, quickOverride, quickTest, scaledSetting, SECONDS_MS, tune } from '../core/tuning';
 import { notifyTeam } from '../anticheat/report';
+import { hooks } from '../core/hooks';
 import {
   CAP_SETTINGS,
   capsForFraction,
+  decideResult,
   fractionLabel,
+  involvedCounts,
+  isInvolved,
   loadSzenarioResults,
+  markFight,
+  markInvolved,
   newCapRun,
   recordSzenarioResult,
   registerSzenarioCapCommand,
   resetSzenarioCapState,
   trackCount,
+  trackEncounter,
+  type CapOutcome,
   type CapRun,
   type CapSide,
-  type CapWinner,
+  type SideCounts,
 } from './szenario-cap';
 
 /**
@@ -129,6 +137,8 @@ export interface Running {
   characterId: number;
   /** Betreiberwunsch 13.12.2026 (dynamisches Szenario-Cap): Obergrenzen/Spitzenwerte, nur bei Start durch eine Badfraktion */
   cap?: CapRun;
+  /** SZCAP: Dimension (Routing-Bucket) des Starters beim Start – Zählung im Umkreis nur in derselben Dimension */
+  dimension?: number;
 }
 const szenarios = new Map<number, Szenario>();
 let running: Running | null = null;
@@ -311,7 +321,7 @@ export function torchSzenario(p: IvPlayer, c: Character, now = new Date(), rando
 
 function startSzenario(c: Character, sz: Szenario, idx: number, random: () => number): void {
   const p = c.player;
-  const run: Running = { id: sz.id, starterFractionId: c.fractionId, center: firstTrigger(sz), characterId: c.characterId };
+  const run: Running = { id: sz.id, starterFractionId: c.fractionId, center: firstTrigger(sz), characterId: c.characterId, dimension: p.dimension };
   // Betreiberwunsch 13.12.2026 (dynamisches Szenario-Cap): Grenze beim Start aus der Bilanz gegen diese Fraktion festlegen
   if (hasCap(run)) run.cap = newCapRun(capsForFraction(run.starterFractionId));
   running = run;
@@ -322,11 +332,27 @@ function startSzenario(c: Character, sz: Szenario, idx: number, random: () => nu
   if (run.cap) notify(p, 'yellow', sz.notifyMessage, `Überfall gestartet.${capText}`, 15);
   for (const ms of [30_000, 60_000]) setTimeout(() => running === run && notifyFractions(sz, raid), ms);
   /**
-   * winner: Tresor aufgebrochen = Angreifer, abgebrochen (tot/gefesselt/abgebrochen/offline) = Staat.
-   * Gesamtprüfung 13.12.2026: null = Abbruch ohne Staat im Umkreis – zählt für die Bilanz gar nicht.
+   * outcome: Tresor aufgebrochen = done, abgebrochen (tot/gefesselt/abgebrochen/offline) = abort.
+   * SZCAP: Wer gewinnt, entscheidet decideResult (Begegnung + Gefecht → mehr Lebende im Umkreis; ohne Gefecht nicht
+   * gewertet bzw. bisherige Regel mit szenario.capCountWithoutFight). Zum Ende wird noch einmal aktuell gezählt
+   * (Gesamtprüfung 13.12.2026: Staat kann erst kurz vor dem Abbruch angekommen sein).
    */
-  const finish = (winner: CapWinner | null) => {
-    if (run.cap && winner) void recordSzenarioResult(sz.id, run.starterFractionId, winner, run.cap);
+  const finish = (outcome: CapOutcome) => {
+    const cap = run.cap;
+    if (cap) {
+      const now = sidesInRange(run);
+      cap.statePeak = Math.max(cap.statePeak, now.stateCap);
+      cap.badPeak = Math.max(cap.badPeak, now.badCap);
+      trackEncounter(cap, countSides(run, now.inRange));
+      // SZCAP 14.12.2026: nur lebende Gefechtsbeteiligte im Umkreis zählen (Zuschauer nicht)
+      const result = decideResult(cap, outcome, aliveInvolvedInRange(run, now.inRange, Date.now()), CAP_SETTINGS.countWithoutFight.get());
+      const inv = involvedCounts(cap);
+      log.info(
+        `Szenario ${sz.id} gegen Fraktion ${run.starterFractionId} beendet (${outcome}): ${result.winner ?? 'keine Wertung'} – ${result.reason}, ` +
+          `Beteiligte ${inv.state}/${inv.bad}, davon lebend im Umkreis ${result.aliveState}/${result.aliveBad}`,
+      );
+      void recordSzenarioResult(sz.id, run.starterFractionId, result, cap);
+    }
     if (running === run) running = null;
     hideCapAll();
   };
@@ -338,19 +364,12 @@ function startSzenario(c: Character, sz: Szenario, idx: number, random: () => nu
     onCancel: () => {
       c.itemUse = false;
       // Gesamtprüfung 13.12.2026: Bisher zählte JEDER Abbruch als Staatssieg – auch Selbstabbruch/Ausloggen des Starters
-      // ohne Gegenwehr. Eine Badfraktion konnte so mit 5 kostenlosen Abbrüchen (Schweißbrenner/Cooldown nur bei Erfolg)
-      // ihr nächstes Cap um +5 erhöhen. Jetzt: Staatssieg nur, wenn der Staat während des Laufs im Umkreis war
-      // (Spitzenwert der Cap-Zählung, beim Abbruch noch einmal aktuell gezählt); sonst kein Ergebnis.
-      let winner: CapWinner | null = null;
-      if (run.cap) {
-        run.cap.statePeak = Math.max(run.cap.statePeak, sidesInRange(run).stateCap);
-        if (run.cap.statePeak > 0) winner = 'state';
-        else log.info(`Szenario ${sz.id}: Abbruch ohne Staat im Umkreis (Fraktion ${run.starterFractionId}) – zählt nicht für die Bilanz`);
-      }
+      // ohne Gegenwehr (5 kostenlose Abbrüche = Cap +5). SZCAP: Ein Abbruch zählt nur noch nach einem Gefecht (oder mit
+      // szenario.capCountWithoutFight nach der Regel „Staat war im Umkreis“) – siehe finish/decideResult.
       // kurze Sperre auch beim Abbruch (Einstellung), damit Start/Abbruch nicht beliebig oft wiederholbar ist
       const lockMs = abortCooldownMs();
       if (lockMs > 0) abortLockedUntil.set(sz.id, Date.now() + lockMs);
-      finish(winner);
+      finish('abort');
     },
     done: async () => {
       c.itemUse = false;
@@ -363,7 +382,7 @@ function startSzenario(c: Character, sz: Szenario, idx: number, random: () => nu
       setTimeout(() => (multi ? sz.open.clear() : sz.open.delete(0)), sz.storageOpenMinutes * 60_000);
       await setLastDone(sz);
       if (sz.resetMinutes > 0) resetLockedUntil = Date.now() + sz.resetMinutes * 60_000;
-      finish('bad');
+      finish('done');
       notify(p, 'green', sz.notifyMessage, success, 30);
       notifyFractions(sz, success);
     },
@@ -413,13 +432,92 @@ function reportOver(run: Running, side: CapSide, count: number, inRange: readonl
   }
 }
 
+/** SZCAP: Staatsfraktionen für Begegnung/Gefecht/Fahrzeuge (wie die Cap-Zählung: Fraktion 2/3/7) */
+const STATE_SIDE_FRACTIONS: readonly number[] = [2, 3, 7];
+/**
+ * SZCAP: Staat-Seite für Begegnung/Gefecht/Lebende. Betreiber-Entscheidung 14.12.2026 („Nein nur die Specialduty mit
+ * dabei sind, nicht die normalen mitglieder“): LSPD/FIB/Army (2/3/7) im Dienst; Mitglieder anderer Fraktionen (z. B.
+ * DOJ/GOV 6 mit Secret Service) nur im Spezialdienst (`specialduty`, /specialdienst – setzt Dienst und Unit-Mitgliedschaft
+ * `gtf` voraus). Spezialdienst wird zusätzlich an `duty` gebunden (applyDutyStatus hält beides zusammen – Absicherung).
+ */
+export const isStateOnDuty = (c: Pick<Character, 'fractionId' | 'duty' | 'specialduty'>): boolean =>
+  c.duty && (c.specialduty || STATE_SIDE_FRACTIONS.includes(c.fractionId));
+/** SZCAP: Seite eines Charakters in diesem Lauf (null = unbeteiligt) */
+export function sideOf(run: Running, c: Character): CapSide | null {
+  if (c.fractionId === run.starterFractionId) return 'bad';
+  return isStateOnDuty(c) ? 'state' : null;
+}
+/** Position im Cap-Umkreis und in der Dimension des Laufs (SZCAP: Dimensionsprüfung) */
+function inCapArea(run: Running, pos: Vec3, dimension: number): boolean {
+  return run.center !== null && dimension === (run.dimension ?? 0) && d3(pos, run.center) <= SZ.capRadius.get();
+}
+
 /** Personen im Cap-Umkreis (lebend, verbunden) und Zählung je Seite – Cap-Anzeige und Abbruch-Wertung (Gesamtprüfung 13.12.2026) */
 function sidesInRange(run: Running): { inRange: Character[]; stateCap: number; badCap: number } {
   if (!run.center) return { inRange: [], stateCap: 0, badCap: 0 };
-  const center = run.center;
-  const inRange = [...characters.values()].filter((c) => !c.dead && isConnected(c.player) && d3(c.player.position, center) <= SZ.capRadius.get());
+  const inRange = [...characters.values()].filter((c) => !c.dead && isConnected(c.player) && inCapArea(run, c.player.position, c.player.dimension));
   return { inRange, stateCap: inRange.filter(isStateSide).length, badCap: inRange.filter((c) => c.fractionId === run.starterFractionId).length };
 }
+
+/** SZCAP: Mitglieder (aus inRange) und Fraktionsfahrzeuge je Seite im Umkreis */
+function countSides(run: Running, inRange: readonly Character[]): SideCounts {
+  const n: SideCounts = { stateMembers: 0, badMembers: 0, stateVehicles: 0, badVehicles: 0 };
+  for (const c of inRange) {
+    const side = sideOf(run, c);
+    if (side === 'state') n.stateMembers++;
+    else if (side === 'bad') n.badMembers++;
+  }
+  for (const v of allVehicles()) {
+    // billige Prüfung zuerst: nur Fraktionsfahrzeuge der beiden Seiten
+    const side: CapSide | null = v.fractionId === run.starterFractionId ? 'bad' : STATE_SIDE_FRACTIONS.includes(v.fractionId) ? 'state' : null;
+    if (!side || !v.exists() || !inCapArea(run, v.position(), GetEntityRoutingBucket(v.entity))) continue;
+    if (side === 'state') n.stateVehicles++;
+    else n.badVehicles++;
+  }
+  return n;
+}
+
+/**
+ * SZCAP: Lebende je Seite im Umkreis (nicht tot, nicht niedergestreckt) – Wertung beim Ende. Betreiber-Entscheidung
+ * 14.12.2026: nur Gefechtsbeteiligte (markInvolved) derselben Seite, optional mit Zeitfenster szenario.capInvolvedMinutes.
+ * Beteiligte außerhalb des Umkreises zählen nicht (Rückzug/Flucht = nicht mehr am Ort, Spec SZCAP).
+ */
+function aliveInvolvedInRange(run: Running, inRange: readonly Character[], nowMs: number): { state: number; bad: number } {
+  const alive = { state: 0, bad: 0 };
+  const cap = run.cap;
+  if (!cap) return alive;
+  const windowMs = CAP_SETTINGS.involvedMinutes.get() * 60_000;
+  for (const c of inRange) {
+    if (c.dead || c.smgKnockdown) continue;
+    const side = sideOf(run, c);
+    if (side && isInvolved(cap, c.characterId, side, nowMs, windowMs)) alive[side]++;
+  }
+  return alive;
+}
+
+/**
+ * SZCAP: Treffer (hooks.playerHit aus weapons/damage.ts) → Gefecht, wenn Angreifer und Opfer verschiedenen Seiten
+ * angehören und beide im Umkreis/in der Dimension des laufenden Szenarios sind. Kein Friendly Fire, keine Unbeteiligten,
+ * keine Admins im Admindienst. Betreiber-Entscheidung 14.12.2026: jeder solche Treffer macht Schützen und Getroffenen zu
+ * Beteiligten (markInvolved) – deshalb wird nach dem ersten Treffer weiter ausgewertet.
+ */
+export function onSzenarioHit(attacker: IvPlayer, victim: IvPlayer): void {
+  const run = running;
+  const cap = run?.cap;
+  if (!run || !cap) return; // kein Szenario mit Cap – billigster Ausstieg
+  const ac = characterOf(attacker);
+  const vc = characterOf(victim);
+  if (!ac || !vc || ac.aduty || vc.aduty) return;
+  const as = sideOf(run, ac);
+  const vs = sideOf(run, vc);
+  if (!as || !vs || as === vs) return;
+  if (!inCapArea(run, attacker.position, attacker.dimension) || !inCapArea(run, victim.position, victim.dimension)) return;
+  const nowMs = Date.now();
+  markInvolved(cap, ac.characterId, as, nowMs);
+  markInvolved(cap, vc.characterId, vs, nowMs);
+  if (markFight(cap)) log.info(`Szenario ${run.id} gegen Fraktion ${run.starterFractionId}: Gefecht erkannt (${as === 'state' ? 'Staat' : 'Angreifer'} trifft ${vc.characterId})`);
+}
+
 
 export function capTick(): void {
   const run = running;
@@ -434,6 +532,8 @@ export function capTick(): void {
     const nowMs = Date.now();
     if (trackCount(cap, 'state', stateCap, nowMs, graceMs)) reportOver(run, 'state', stateCap, inRange);
     if (trackCount(cap, 'bad', badCap, nowMs, graceMs)) reportOver(run, 'bad', badCap, inRange);
+    // SZCAP: Begegnung (beide Seiten gleichzeitig präsent) und Spitzenwerte Mitglieder/Fahrzeuge
+    if (trackEncounter(cap, countSides(run, inRange))) log.info(`Szenario ${run.id} gegen Fraktion ${run.starterFractionId}: Begegnung Staat/Angreifer`);
   }
   // Fraktionsname: die Angreifer sehen ihn immer, der Staat nur mit szenario.capShowFractionName (sonst „Angreifer“)
   const own = capPayload(stateCap, badCap, cap, fractionLabel(run.starterFractionId));
@@ -670,6 +770,8 @@ export function registerSzenarios(): void {
   registerStorages();
   every('szenarioCap', 2000, capTick);
   registerSzenarioCapCommand();
+  // SZCAP: Gefecht zwischen Staat und Angreifern erkennen
+  hooks.playerHit.add('szenario', (attacker, victim) => onSzenarioHit(attacker, victim));
 }
 
 /** Für Tests */

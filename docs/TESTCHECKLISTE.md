@@ -586,6 +586,22 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Mechaniker loggt vor Zahlung aus → Anteil nach Login auf dem Konto
 - [ ] Jagd ohne Jagdschein → keine Jagdpunkte; Auto direkt vor bewohntem Haus + Dietrich → Fahrzeugdiebstahl startet
 
+## 29. Voice, Befehle, Saison, Wertsachen (14.12.2026)
+
+- [ ] server.cfg mit pma-voice-Zeilen; Server-Log ohne „pma-voice: … fehlgeschlagen“; V080–V083 ohne Fehler
+- [ ] Reichweiten Flüstern/Normal/Schreien/Megafon mit zwei Spielern (3/9/27/63 m), Ring und HUD-Stufe; nach Voice-Reconnect
+- [ ] Funk-PTT in Kanal 200 und Fraktionskanal: hörbar mit Funk-Effekt, HUD zeigt Namen; ohne Recht nicht hörbar; Dauerfunk → PTT → aus
+- [ ] Telefon 1:1, Gruppenanruf, Lautsprecher; nach Auflegen niemand mehr verbunden
+- [ ] F1 bzw. /mute: nicht mehr hörbar (Nähe, Funk, Telefon), HUD „Stumm“ in beiden Designs; Tote und /spy stumm; nach Relog wieder an
+- [ ] Handy → Einstellungen: Effekte/Stärke/Lautstärke wirken hörbar und bleiben nach Relog
+- [ ] /befehle als Normalspieler: Fenster nur mit erlaubten Befehlen; als Admin Rang 3: Team ab Rang 1/3; Filter, Sprungmarken, Klick → Chat mit Befehl; ESC schließt, Maus weg
+- [ ] Szenario: nur Zuschauer → „Beteiligte 0/0“, nicht gewertet; Schusswechsel → Sieger nach lebenden Beteiligten im Umkreis; GOV ohne Spezialdienst kein Gefecht, mit Spezialdienst schon
+- [ ] Saison im Kalender anlegen, Zeit fahren → 25 Punkte in Rennen-App „Saison“ und /saison; Saison mit vergangenem Ende → Auswertung einmal, „Letzte Saison“ gefüllt
+- [ ] Einbruch: Schmuck/Uhren als Beute mit Icon; /hehleradmin punkt add Test → NPC ohne Blip, Verkauf zahlt Schwarzgeld + Rest bar; SAPD im Dienst abgelehnt; Tageslimit
+- [ ] Erfolge „Untergrund“ für Einbruch/Schmuggel/Geldwäsche zählen; Symbole sichtbar
+- [ ] UI: Hintergründe (Blackout, Boombox, Laptop, Handy-Wallpaper, Login-Logo, Roulette, Slots, Hochzeit, Stempel) sehen aus wie vorher; Funk-Symbol im HUD; alle Symbole ohne Internet sichtbar
+- [ ] Payday/Knast mit Uhr vergleichen: 5 echte Minuten = 5 Minuten abgezogen
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

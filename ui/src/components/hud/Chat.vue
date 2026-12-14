@@ -23,7 +23,8 @@ export default Components.register({
     },
     data() {
         return {
-            text: ""
+            // CMDSUI 14.12.2026: vorausgefüllt, wenn der Chat aus dem /befehle-Fenster geöffnet wird (hud_show „Chat“, Text)
+            text: typeof this.data === "string" ? this.data.slice(0, 120) : ""
         }
     },
     methods: {
@@ -81,7 +82,9 @@ export default Components.register({
         }
         mp.trigger("mouse_set", true)
         this.$nextTick(() => {
-            this.$refs.chat.focus()
+            const input = this.$refs.chat
+            input.focus()
+            input.selectionStart = input.selectionEnd = this.text.length
         })
     },
     beforeDestroy() {

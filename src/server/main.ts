@@ -163,6 +163,7 @@ import { closeStaleDutySessions, registerDutyTime } from './fraction/duty-time';
 import { registerLaptopDutyTime } from './laptop/duty-time';
 import { loadLaunderingPoints, registerLaundering } from './economy/laundering'; // 13.12.2026 CRIME2
 import { loadSmuggling, registerSmuggling } from './economy/smuggling'; // 13.12.2026 CRIME2
+import { loadFencePoints } from './crime/fence'; // 14.12.2026 CRIMEX
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -350,6 +351,9 @@ async function start(): Promise<void> {
   await loadSmuggling(db)
     .then((s) => log.info(`Schmuggel: ${s.routes} Routen, ${s.zones} Radarzonen geladen`))
     .catch((e: unknown) => log.error('Schmuggelrouten nicht geladen', e));
+  await loadFencePoints(db)
+    .then((n) => log.info(`Hehler: ${n} Standorte geladen`))
+    .catch((e: unknown) => log.error('Hehler-Standorte nicht geladen', e));
   await loadAcSettings(db);
   await loadBalance(db);
   await loadItemCatalog(db);

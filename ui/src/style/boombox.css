@@ -65,7 +65,7 @@ body {
   position: absolute;
   background-position: center;
   background-size: cover;
-  background: url(../assets/window/Boombox/bg.jpg);
+  background: url(../assets/window/Boombox/bg.webp);
   -webkit-filter: blur(5px);
   filter: blur(5px);
 }

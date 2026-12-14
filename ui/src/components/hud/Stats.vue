@@ -9,10 +9,16 @@
       </div>
       <div class="hn_row">
         <div class="hn_tile" :class="{ hn_on: playerData.funk > 0 }" title="Funk">
-          <i class="fa-solid fa-walkie-talkie"></i>
+          <!-- Gesamtprüfung 13.12.2026: lokale SVG statt FA6 vom CDN (RadioIcon.vue) -->
+          <i><radio-icon /></i>
           <div class="hn_bar" :style="{ width: playerData.funk > 0 ? '100%' : '0%', background: getFunkColor(playerData.funk) }"></div>
         </div>
-        <div class="hn_tile" title="Sprachreichweite">
+        <!-- VOICE 14.12.2026: stumm (/mute, Taste) → durchgestrichenes Mikrofon + „Stumm“ statt Reichweite -->
+        <div v-if="playerData.muted" class="hn_tile iv_hud_muted_n" title="Mikrofon stumm">
+          <i class="fas fa-microphone-slash"></i>
+          <span class="iv_hud_muted_txt">Stumm</span>
+        </div>
+        <div v-else class="hn_tile" title="Sprachreichweite">
           <i class="fas fa-volume-up"></i>
           <div class="hn_bar hn_bar_blue" :style="{ width: playerData.voice * 25 + '%' }"></div>
         </div>
@@ -82,11 +88,17 @@
             }"
           ></div>
           <div class="hud_icon_radio">
-            <i class="fa-solid fa-walkie-talkie hud_icon"></i>
+            <i class="hud_icon"><radio-icon /></i>
           </div>
         </div>
-        <!-- VOICE -->
-        <div class="hud_bg hud_status_bar">
+        <!-- VOICE (14.12.2026: stumm → durchgestrichenes Mikrofon + „Stumm“ statt Reichweite) -->
+        <div v-if="playerData.muted" class="hud_bg hud_status_bar iv_hud_muted_o" title="Mikrofon stumm">
+          <div class="hud_icon_volume">
+            <i class="fas fa-microphone-slash hud_icon"></i>
+          </div>
+          <span class="iv_hud_muted_txt">Stumm</span>
+        </div>
+        <div v-else class="hud_bg hud_status_bar">
           <div
             class="hud_bar_volume"
             :style="{ height: playerData.voice * 25 + '%' }"
@@ -143,15 +155,18 @@
 
 <script>
 import Components from "../components"
+import RadioIcon from "./RadioIcon"
 
 export default Components.register({
   name: "Stats",
+  components: { RadioIcon },
 
   data() {
     return {
       playerData: {
         funk: 0,
         voice: 1,
+        muted: false,
         foodLevel: 0,
         drinkLevel: 0,
         training: 0,
@@ -188,6 +203,7 @@ export default Components.register({
       }, 1000)
     },
     setVoice(data) { this.playerData.voice = data },
+    setMuted(on) { this.playerData.muted = on === true },
     setHealthLevel(food, drink) {
       this.playerData.foodLevel = food
       this.playerData.drinkLevel = drink
@@ -255,3 +271,13 @@ export default Components.register({
 
 <style scoped src="../../style/hud.css"></style>
 <style scoped src="../../style/theme/windows/hud.css"></style>
+
+<style scoped>
+/* VOICE 14.12.2026: Anzeige „stumm“ (Alt- und Neu-Design) */
+.iv_hud_muted_txt { font-weight: 700; color: #ff6b6b; line-height: 1; }
+.iv_hud_muted_n { width: auto; padding: 0 0.9vh; gap: 0.6vh; color: #ff6b6b; }
+.iv_hud_muted_n .iv_hud_muted_txt { font-size: 1.3vh; }
+.iv_hud_muted_o .hud_icon { color: #ff6b6b; }
+.iv_hud_muted_o .hud_icon_volume { top: 42%; }
+.iv_hud_muted_o .iv_hud_muted_txt { position: absolute; left: 0; right: 0; bottom: 0.3vh; text-align: center; font-size: 0.95vh; }
+</style>

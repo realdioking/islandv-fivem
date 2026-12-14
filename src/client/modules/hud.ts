@@ -57,6 +57,8 @@ export function initHud(): void {
     // Bestand meldete die Reichweite an YaCA (server:yaca:changeVoiceRange); mit Mumble regelt sie modules/voice.ts.
     // Audit 12.12.2026: alter Bodenmarker (3/8/20/40 m) entfernt – den Reichweitenring zeichnet modules/voice.ts
   });
+  // VOICE 14.12.2026: eigener Mute (server/voice/mute.ts) – HUD zeigt durchgestrichenes Mikrofon + „Stumm“
+  onEvent('stats_voiceMuted', (muted: unknown) => callComponent('Stats', 'setMuted', [muted === true]));
   onEvent('stats_setHealthLevel', (food: number, drink: number) => callComponent('Stats', 'setHealthLevel', [food, drink]));
   onEvent('stats_setVisible', (state: boolean) => callComponent('Stats', 'setVisible', [state]));
   onEvent('stats_setDailyTime', (time: number) => {

@@ -1,0 +1,75 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/CommandHelp.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .ch_top {
+  background: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-surface-rgb), 0.98);
+  background-image: none;
+  border-bottom: 0.25vh solid rgb(var(--iv-accent-rgb));
+  border-radius: 1.2vh 1.2vh 0 0;
+}
+body.theme-new .ch_title {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .ch_close_btn {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .ch_tools {
+  background: rgba(var(--iv-surface-rgb), 0.95);
+}
+body.theme-new .ch_search_icon {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .ch_filter {
+  border: 0.1vh solid rgba(var(--iv-text-rgb), 0.2);
+}
+body.theme-new .ch_filter:focus {
+  border-color: rgba(var(--iv-text-rgb), 0.6);
+}
+body.theme-new .ch_clear {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .ch_main {
+  background: rgba(var(--iv-surface-rgb), 0.95);
+}
+body.theme-new .ch_nav_btn {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .ch_nav_btn.active {
+  background: rgba(var(--iv-accent-rgb), 0.9);
+  border-left-color: rgb(var(--iv-accent-rgb));
+  background: rgba(var(--iv-accent-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.62);
+  color: var(--iv-accent-light);
+}
+body.theme-new .ch_empty {
+  color: rgba(var(--iv-text-rgb), 0.7);
+}
+body.theme-new .ch_group_head {
+  background: rgba(var(--iv-surface-rgb), 0.97);
+  color: rgb(var(--iv-text-rgb));
+  border-bottom: 0.2vh solid rgb(var(--iv-accent-rgb));
+}
+body.theme-new .ch_section_head {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .ch_item {
+  border: 0.1vh solid rgba(var(--iv-text-rgb), 0.08);
+}
+body.theme-new .ch_item.marked {
+  background: rgba(var(--iv-accent-rgb), 0.45);
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .ch_usage {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .ch_badge {
+  color: rgb(var(--iv-warn-rgb));
+  border: 0.1vh solid rgba(var(--iv-warn-rgb), 0.5);
+}
+body.theme-new .ch_foot {
+  background: rgba(var(--iv-surface-rgb), 0.95);
+  color: rgba(var(--iv-text-rgb), 0.7);
+}
+body.theme-new .ch_warn {
+  color: rgb(var(--iv-warn-rgb));
+}

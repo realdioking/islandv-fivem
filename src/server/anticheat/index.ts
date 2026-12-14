@@ -9,6 +9,7 @@ import { db } from '../core/db';
 import { hooks } from '../core/hooks';
 import { notify } from '../core/notify';
 import { every } from '../core/timers';
+import { KeyedJobs } from '../core/tick-clock';
 import { forgetCombat, registerCombatChecks } from './combat';
 import { forgetMovement, sampleMovement } from './movement';
 import { DETECTOR_LABEL, detect, forgetAccount, loadCase, onProbation, pardon, releaseLastSanction, setCaseNote } from './strikes';
@@ -150,14 +151,16 @@ export function registerAnticheatSystem(): void {
   registerCombatChecks();
   setCppViolationHandler((c, details) => detect(c, 'cpp_speed', 'hard', details));
 
-  every('anticheatMovement', 1000, async () => {
+  // Gesamtprüfung 13.12.2026 (Takt-Drift, Performance-Review Fund 7): sampleMovement misst dt selbst (Zeitstempel);
+  // eine Erkennung mit DB-Schreibzugriff verzögert die Messung der anderen Spieler nicht mehr (sonst dt > 5 s →
+  // Messung verworfen). Je Charakter höchstens eine laufende Messung, der Takt wartet nicht darauf.
+  const movementJobs = new KeyedJobs<number>(() => {
+    /* Spieler hat während der Messung verlassen */
+  });
+  every('anticheatMovement', 1000, () => {
     for (const c of [...characters.values()]) {
       if (!c.online) continue;
-      try {
-        await sampleMovement(c);
-      } catch {
-        /* Spieler hat während der Messung verlassen */
-      }
+      movementJobs.start(c.characterId, () => sampleMovement(c));
     }
   });
 

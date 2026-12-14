@@ -36,6 +36,10 @@ import { ACHIEVEMENT_EXT_MIGRATIONS } from './v076-achievements-ext';
 import { EMAIL_INDEX_MIGRATIONS } from './v077-email-index';
 import { BAIL_STINT_MIGRATIONS } from './v078-bail-stint';
 import { SMUGGLING_INVALID_MIGRATIONS } from './v079-smuggling-invalid';
+import { CRIMEX_MIGRATIONS } from './v080-crimex-fence';
+import { SEASON_SCORING_MIGRATIONS } from './v081-season-scoring';
+import { SZENARIO_ENCOUNTER_MIGRATIONS } from './v082-szenario-encounter';
+import { SZENARIO_INVOLVED_MIGRATIONS } from './v083-szenario-involved';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -966,4 +970,12 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...BAIL_STINT_MIGRATIONS,
   // V079 (Gesamtprüfung 13.12.2026): log_smuggling.result um „invalid“ erweitert (unplausible Bewegung, economy/smuggling.ts)
   ...SMUGGLING_INVALID_MIGRATIONS,
+  // V080 CRIMEX: Schmuck/Uhren (Items 720–723), Goldhandel kauft sie, Hehler „für alle“ – fence_point, fence_sale (crime/fence.ts)
+  ...CRIMEX_MIGRATIONS,
+  // V081 SEASON: Saison-Wertung Rennen/Wettbewerbe – season_settlements, season_results, Index race_times (events/season-scoring.ts)
+  ...SEASON_SCORING_MIGRATIONS,
+  // V082 SZCAP: szenario_result um Begegnung/Gefecht/Lebende/Wertungsgrund erweitert (fraction/szenario-cap.ts)
+  ...SZENARIO_ENCOUNTER_MIGRATIONS,
+  // V083 SZCAP: szenario_result.state_involved/bad_involved – nur Gefechtsbeteiligte zählen (fraction/szenario-cap.ts)
+  ...SZENARIO_INVOLVED_MIGRATIONS,
 ];

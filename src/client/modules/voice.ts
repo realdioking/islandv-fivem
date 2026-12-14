@@ -1,31 +1,48 @@
-import { callLocal, callRemote, onEvent } from '../core/events';
+import { callLocal, callRemote, onEvent, reportClientError } from '../core/events';
 import { bindKey } from '../core/keys';
 import { callComponent } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
 import { nativeMenuOpen } from './nativeui';
+import { configureVoiceFx, initVoiceFx } from './voice-fx';
 
 /**
  * PLY-09 Client: Sprachchat über FiveM-Mumble (Ersatz für module/teamspeak/index.js und YaCA).
- * - Nähe: Reichweite nach eigenem voiceRange (Flüstern 3, Normal 9, Schreien 27, Megafon 63 m; Bestand syncVoice: 2/8/22/40).
- *   Gesendet wird per Sprachziel an alle Spieler innerhalb der eigenen Reichweite (Mumble positioniert den Ton 3D).
- * - Funk: Während man sendet (Dauerbetrieb oder Push-to-Talk gedrückt), gehen die Kanalmitglieder mit ins Ziel;
- *   Sendende im eigenen Kanal werden unabhängig von der Entfernung in voller Lautstärke gehört (voice_radio vom Server).
- * - Telefon: Gesprächspartner immer im Ziel, volle Lautstärke (voice_call); Gruppenanruf: alle Teilnehmer (voice_group).
- * - /spy: unsichtbare Admins senden nicht (Bestand: Clients hörten sie nicht).
+ *
+ * VOICE 14.12.2026 (ADR-005 umgesetzt): Der Unterbau ist pma-voice (resources/[islandv]/pma-voice, unverändert).
+ * pma steuert Mumble (Sprachziele, Nähe, Funk-/Telefon-Lautstärke, Submix); dieser Client sagt pma nur noch, was gilt:
+ * - Nähe: Reichweite nach eigenem voiceRange (Flüstern 3, Normal 9, Schreien 27, Megafon 63 m; Bestand 2/8/22/40) über
+ *   den pma-Export overrideProximityRange (pma-eigene Stufen/F11 aus). Der Server bestimmt voiceRange (Megafon-Recht).
+ * - Funk: Kanal setzt der Server (setPlayerRadio). Push-to-Talk: Bestätigt der Server das Drücken (funkPressPushToTalk),
+ *   löst dieser Client pma-Funk aus (+radiotalk / -radiotalk; pma-eigene Funktaste per Convar ohne Standardtaste).
+ *   Dauerfunk (gibt es in pma nicht): Der Client meldet pma „sendet im Funk“ (pma-voice:setTalkingOnRadio), damit die
+ *   Kanalmitglieder ihn in Funk-Lautstärke mit Funk-Effekt hören, und nimmt die Mitglieder als Sprachziel dazu – wie im
+ *   Bestand (syncFunk) geht dann alles Gesprochene in den Funk, ohne das Mikrofon dauerhaft zu öffnen.
+ * - Telefon/Gruppenanruf: gemeinsamer pma-Call-Channel (setPlayerCall, Server). voice_call/voice_group bleiben für den
+ *   Lautsprecher.
+ * - Lautsprecher (gibt es in pma nicht, eigene Logik wie bisher): Umstehende hören den Gesprächspartner (leiser) und
+ *   sprechen zu ihm; der Gesprächspartner hört die Umstehenden (voice_speakerListeners).
+ * - Stumm (tot, /spy, /mute): erzwingt der Server per Mumble-Mute; hier nur, damit kein Funk ausgelöst wird.
  * Nicht übernommen: TeamSpeak-Radiosender (radio_setRadioName/Musikbots) und der feste Raum „IV111L111S111“
  * (laut Bestand „NUR BIS 2021“) – beides hing am TeamSpeak-Server.
  */
 // Betreiberwunsch 12.12.2026 (Bestand: 2 / 8 / 22 / 40 m); Megafon 63 m seit Betreiberwunsch 13.12.2026 (vorher 54 m)
 export const RANGE: Record<string, number> = { Flüstern: 3, Normal: 9, Schreien: 27, Megafon: 63 };
+/** HUD-Stufe (Stats.setVoice) je Reichweite – wie stats_voiceRange des Servers */
+export const RANGE_LEVEL: Record<string, number> = { Flüstern: 1, Normal: 2, Schreien: 3, Megafon: 4 };
 /**
  * Hördistanz beim Zuhörer (MumbleSetAudioOutputDistance) = größte Sprechreichweite (13.12.2026). Vorher fest 40 m:
  * Mumble spielt Stimmen jenseits dieser Distanz nicht mehr ab – das Megafon (damals 54 m) war deshalb nur bis 40 m
- * hörbar. Wie weit jemand gehört wird, bestimmt weiterhin der Sprecher: Sprachziel = nur Spieler innerhalb seiner
- * Reichweite (tick) und server.cfg „voice_useSendingRangeOnly true“ (nur innerhalb der Sendereichweite hörbar).
- * Flüstern/Normal/Schreien reichen dadurch nicht weiter als bisher.
+ * hörbar. Wie weit jemand gehört wird, bestimmt weiterhin der Sprecher (Sendereichweite = pma-Proximity, server.cfg
+ * „voice_useSendingRangeOnly true“). pma-voice setzt die Hördistanz nicht – sie bleibt hier.
  */
 export const OUTPUT_DISTANCE = Math.max(...Object.values(RANGE));
+/** pma-voice nutzt Sprachziel 1 (shared.lua voiceTarget) – dieselbe Nummer für Dauerfunk/Lautsprecher */
 const TARGET = 1;
+const PMA = 'pma-voice';
+/** Takt für Abgleich (Reichweite, Lautsprecher-Umkreis, Dauerfunk) – keine Frame-Ticks */
+export const VOICE_SYNC_MS = 1000;
+/** Dauerfunk-Meldung an pma regelmäßig erneuern (pma setzt sie z. B. beim erneuten Kanalbeitritt zurück) */
+const STAY_REFRESH_MS = 5000;
 
 let radio: { members: number[]; talking: number[] } = { members: [], talking: [] };
 let callPartner = -1;
@@ -35,7 +52,6 @@ let groupPartners: number[] = [];
 let speakerListeners: number[] = [];
 const SPEAKER_RANGE = 4;
 const SPEAKER_VOLUME = 0.7;
-const overridden = new Set<number>();
 
 export function rangeOf(state: string | undefined): number {
   return RANGE[state ?? 'Normal'] ?? 8;
@@ -88,10 +104,8 @@ export function onRangeChanged(range: number, now: number): boolean {
 }
 
 /**
- * Sende ich gerade im Funk? (13.12.2026) Vorher wartete der Client auf die Sprecherliste des Servers (voice_radio, Takt
- * RADIO_SYNC_MS = 1 s) – PTT kam dadurch bis zu ~1,3 s verspätet an. Jetzt zählt der eigene Zustand direkt (gleiche Regel
- * wie talking() in server/voice/index.ts: Kanal, nicht tot, Dauerbetrieb oder PTT gedrückt). Die Zustände setzt weiterhin
- * nur der Server (funk_activateFunk prüft Funkgerät und Kanal); wer mithört (radio.members), bestimmt allein der Server.
+ * Sende ich gerade im Funk? (13.12.2026) Eigener, vom Server gesetzter Zustand (gleiche Regel wie talking() in
+ * server/voice/index.ts: Kanal, nicht tot, Dauerbetrieb oder PTT gedrückt).
  */
 export function sendingOnRadio(state: Readonly<Record<string, unknown>>): boolean {
   if (state.dead) return false;
@@ -100,70 +114,170 @@ export function sendingOnRadio(state: Readonly<Record<string, unknown>>): boolea
   return channel !== -1 && (state.funkStayOnline === true || state.funkPressPushToTalk === true);
 }
 
-function tick(): void {
-  const me = PlayerId();
-  const myId = GetPlayerServerId(me);
-  const ped = PlayerPedId();
-  const pos = GetEntityCoords(ped, false) as number[];
-  const state = LocalPlayer.state;
-  const range = rangeOf(state.voiceRange as string | undefined);
-  onRangeChanged(range, GetGameTimer());
-  MumbleSetAudioInputDistance(range);
-  MumbleSetAudioOutputDistance(OUTPUT_DISTANCE);
+/**
+ * VOICE 14.12.2026: Was pma im Funk tun soll. ptt = pma-Funk auslösen (+radiotalk, öffnet das Mikrofon wie die
+ * pma-Funktaste); stay = Dauerfunk (alles Gesprochene geht in den Funk). Stumm/tot: weder noch.
+ */
+export function radioIntent(state: Readonly<Record<string, unknown>>): { ptt: boolean; stay: boolean } {
+  const channel = state.funkKanal === undefined ? -1 : Number(state.funkKanal);
+  const ok = channel !== -1 && !state.dead && state.voiceMuted !== true && state.spy !== true;
+  return {
+    ptt: ok && state.funkPushToTalk === true && state.funkPressPushToTalk === true,
+    stay: ok && state.funkStayOnline === true,
+  };
+}
 
-  MumbleClearVoiceTargetPlayers(TARGET);
-  const targets = new Set<number>();
-  if (!state.spy && !state.dead) {
-    for (const pl of GetActivePlayers() as number[]) {
-      if (pl === me) continue;
-      const pp = GetEntityCoords(GetPlayerPed(pl), false) as number[];
-      const d = Math.hypot(pos[0] - pp[0], pos[1] - pp[1], pos[2] - pp[2]);
-      if (d < range) targets.add(GetPlayerServerId(pl));
-    }
-    if (sendingOnRadio(state)) for (const id of radio.members) if (id !== myId) targets.add(id);
-    if (callPartner >= 0) targets.add(callPartner);
-    for (const id of speakerListeners) targets.add(id);
-    for (const id of groupPartners) targets.add(id);
+/* ---------- pma-voice ---------- */
+
+type PmaExports = Record<string, (...a: unknown[]) => unknown>;
+const pmaReady = (): boolean => GetResourceState(PMA) === 'started';
+function pma(): PmaExports | null {
+  if (!pmaReady()) return null;
+  // über globalThis: ein nacktes `exports` könnte der Bundler als CommonJS-Objekt deuten
+  return (globalThis as unknown as { exports?: Record<string, PmaExports | undefined> }).exports?.[PMA] ?? null;
+}
+function pmaCall(name: string, ...args: unknown[]): boolean {
+  const api = pma();
+  if (!api) return false;
+  try {
+    api[name]!(...args);
+    return true;
+  } catch (e) {
+    reportClientError(`pma-voice ${name}`, e);
+    return false;
   }
-  // Lautsprecher in der Nähe: dessen Gesprächspartner hören (leiser) und zu ihm sprechen
-  const speakerVoices = new Set<number>();
+}
+
+let appliedRange = -1;
+/** Reichweite an pma (overrideProximityRange sperrt zugleich pma-eigenes Durchschalten) und Hördistanz */
+function applyRange(force = false): void {
+  const range = rangeOf(LocalPlayer.state.voiceRange as string | undefined);
+  onRangeChanged(range, GetGameTimer());
+  // pma setzt beim (Wieder-)Verbinden seine eigene Stufe – dann erneut überschreiben
+  const drifted = Math.abs(MumbleGetTalkerProximity() - range) > 0.01;
+  if (!force && !drifted && range === appliedRange) return;
+  // Hördistanz nur beim Anwenden (nicht im Takt): pma-README rät vom Überschreiben ab, pma selbst setzt sie aber nie –
+  // ohne sie wäre das Megafon (63 m) evtl. wieder auf die Standard-Hördistanz begrenzt (Befund 13.12.2026)
+  MumbleSetAudioOutputDistance(OUTPUT_DISTANCE);
+  if (pmaCall('overrideProximityRange', range, true)) appliedRange = range;
+}
+
+let pttOn = false;
+let stayOn = false;
+let staySentAt = 0;
+/** Funkzustand an pma geben (nach jeder Änderung der eigenen Funk-State-Bags und im Takt) */
+function updateRadio(): void {
+  if (!pmaReady()) {
+    pttOn = stayOn = false;
+    return;
+  }
+  const want = radioIntent(LocalPlayer.state as unknown as Record<string, unknown>);
+  if (want.ptt !== pttOn) {
+    pttOn = want.ptt;
+    ExecuteCommand(pttOn ? '+radiotalk' : '-radiotalk');
+    // -radiotalk leert in pma alle Spieler-Sprachziele → Dauerfunk/Lautsprecher danach wieder eintragen
+    if (!pttOn) setTimeout(() => applyExtras(true), 50);
+  }
+  const now = GetGameTimer();
+  if (want.stay !== stayOn || (stayOn && now - staySentAt >= STAY_REFRESH_MS)) {
+    const changed = want.stay !== stayOn;
+    stayOn = want.stay;
+    staySentAt = now;
+    TriggerServerEvent('pma-voice:setTalkingOnRadio', stayOn);
+    if (changed) applyExtras(true);
+  }
+}
+
+/* ---------- Dauerfunk- und Lautsprecher-Sprachziele (zusätzlich zu pma) ---------- */
+
+let extraTargets = new Set<number>();
+const overridden = new Map<number, number>();
+
+/** Partner von Lautsprechern in meiner Nähe (1:1 speakerPartner, Gruppe speakerGroup) */
+function nearbySpeakerVoices(myId: number): Set<number> {
+  const out = new Set<number>();
+  const me = PlayerId();
+  const pos = GetEntityCoords(PlayerPedId(), false) as number[];
   for (const pl of GetActivePlayers() as number[]) {
     if (pl === me) continue;
     const bag = Player(GetPlayerServerId(pl)).state;
-    // 1:1 (speakerPartner) oder Gruppenanruf (speakerGroup: übrige Teilnehmer)
     const single = Number(bag.speakerPartner ?? -1);
     const group = Array.isArray(bag.speakerGroup) ? (bag.speakerGroup as unknown[]).map(Number) : [];
     const partners = (single >= 0 ? [single, ...group] : group).filter((id) => Number.isInteger(id) && id >= 0 && id !== myId && id !== callPartner && !groupPartners.includes(id));
     if (partners.length === 0) continue;
     const pp = GetEntityCoords(GetPlayerPed(pl), false) as number[];
-    if (Math.hypot(pos[0] - pp[0], pos[1] - pp[1], pos[2] - pp[2]) > SPEAKER_RANGE) continue;
-    for (const partner of partners) {
-      speakerVoices.add(partner);
-      if (!state.spy && !state.dead) targets.add(partner);
-    }
+    if (Math.hypot(pos[0]! - pp[0]!, pos[1]! - pp[1]!, pos[2]! - pp[2]!) > SPEAKER_RANGE) continue;
+    for (const partner of partners) out.add(partner);
   }
-  for (const id of targets) MumbleAddVoiceTargetPlayerByServerId(TARGET, id);
-  MumbleSetVoiceTarget(TARGET);
+  return out;
+}
 
-  // Ferne Funk-/Telefonpartner in voller Lautstärke
-  const loud = new Set<number>(radio.talking.filter((id) => id !== myId));
-  if (callPartner >= 0) loud.add(callPartner);
-  for (const id of speakerListeners) loud.add(id);
-  for (const id of groupPartners) loud.add(id);
-  for (const id of loud) {
-    MumbleSetVolumeOverrideByServerId(id, 1.0);
-    overridden.add(id);
+/**
+ * Zusätzliche Sprachziele und Lautstärken, die pma nicht kennt:
+ * - Dauerfunk: alle Kanalmitglieder (pma nimmt sie nur während +radiotalk dazu),
+ * - Lautsprecher: Umstehende beim Partner (voll) und Partner eines nahen Lautsprechers (leiser).
+ * Ohne Entfernen wird nur ergänzt; fällt jemand weg, werden die Spieler-Ziele neu aufgebaut (inkl. der Funkmitglieder,
+ * solange pma-PTT läuft). Telefonpartner führt pma als Kanalziel (alle 200 ms) – davon unberührt.
+ */
+function applyExtras(force = false): void {
+  const myId = GetPlayerServerId(PlayerId());
+  const targets = new Set<number>();
+  if (stayOn) for (const id of radio.members) targets.add(id);
+  for (const id of speakerListeners) targets.add(id);
+  const voices = nearbySpeakerVoices(myId);
+  for (const id of voices) targets.add(id);
+  targets.delete(myId);
+
+  const removed = [...extraTargets].some((id) => !targets.has(id));
+  if (force || removed) {
+    MumbleClearVoiceTargetPlayers(TARGET);
+    const all = new Set(targets);
+    if (pttOn) for (const id of radio.members) if (id !== myId) all.add(id);
+    for (const id of all) MumbleAddVoiceTargetPlayerByServerId(TARGET, id);
+  } else {
+    for (const id of targets) if (!extraTargets.has(id)) MumbleAddVoiceTargetPlayerByServerId(TARGET, id);
   }
-  for (const id of speakerVoices) {
-    if (loud.has(id)) continue;
-    MumbleSetVolumeOverrideByServerId(id, SPEAKER_VOLUME);
-    overridden.add(id);
-    loud.add(id);
+  extraTargets = targets;
+
+  // Lautstärken nur für Stimmen, die pma nicht selbst führt (Funk-Sendende, Telefon-/Gruppenpartner)
+  const pmaManaged = new Set<number>([...radio.talking, ...groupPartners]);
+  if (callPartner >= 0) pmaManaged.add(callPartner);
+  const loud = new Map<number, number>();
+  for (const id of speakerListeners) if (!pmaManaged.has(id)) loud.set(id, 1.0);
+  for (const id of voices) if (!pmaManaged.has(id) && !loud.has(id)) loud.set(id, SPEAKER_VOLUME);
+  for (const [id, vol] of loud) {
+    if (overridden.get(id) === vol) continue;
+    MumbleSetVolumeOverrideByServerId(id, vol);
+    overridden.set(id, vol);
   }
-  for (const id of [...overridden]) {
+  for (const id of [...overridden.keys()]) {
     if (loud.has(id)) continue;
-    MumbleSetVolumeOverrideByServerId(id, -1.0);
     overridden.delete(id);
+    if (!pmaManaged.has(id)) MumbleSetVolumeOverrideByServerId(id, -1.0);
+  }
+}
+
+/** pma-voice (neu) gestartet: Einstellungen übernehmen */
+function configurePma(): void {
+  if (!pmaReady()) return;
+  // eigener Funk-Piepton (Server sound_play police-beep) statt pma-Klicks – sonst doppelt
+  pmaCall('setVoiceProperty', 'micClicks', false);
+  appliedRange = -1;
+  pttOn = false;
+  stayOn = false;
+  applyRange(true);
+  updateRadio();
+  applyExtras(true);
+  configureVoiceFx();
+}
+
+function syncTick(): void {
+  try {
+    applyRange();
+    updateRadio();
+    applyExtras();
+  } catch (e) {
+    reportClientError('voice sync', e);
   }
 }
 
@@ -216,8 +330,9 @@ function initFunkWindow(): void {
 }
 
 /**
- * voice_radio des Servers lesen: Mitglieder/Sendende für das Sprachziel, Funk-HUD-Teil (Sprecher + Halte-/Ausblendzeit
- * aus funk.hudReleaseHoldMs/-FadeMs, 13.12.2026) als JSON an die UI – geprüft wird dort (hud/funk-hud-logic.js).
+ * voice_radio des Servers lesen: Mitglieder/Sendende (Dauerfunk-Sprachziel, Lautstärke-Abgrenzung), Funk-HUD-Teil
+ * (Sprecher + Halte-/Ausblendzeit aus funk.hudReleaseHoldMs/-FadeMs, 13.12.2026) als JSON an die UI – geprüft wird dort
+ * (hud/funk-hud-logic.js).
  */
 export function parseRadio(json: unknown): { radio: { members: number[]; talking: number[] }; hud: string } {
   try {
@@ -234,37 +349,58 @@ export function parseRadio(json: unknown): { radio: { members: number[]; talking
   }
 }
 
+const idList = (json: unknown): number[] => {
+  try {
+    const ids = JSON.parse(String(json)) as unknown;
+    return Array.isArray(ids) ? ids.map(Number).filter((n) => Number.isInteger(n) && n >= 0) : [];
+  } catch {
+    return [];
+  }
+};
+
 export function initVoice(): void {
   initFunkWindow();
+  initVoiceFx();
   onEvent('voice_radio', (json: string) => {
     const r = parseRadio(json);
     radio = r.radio;
     // Phase 3 Funk-HUD (hud/FunkHud.vue): Auswahl, Reihenfolge, Farben, Codenamen vom Server; Grau/Ausblenden macht die UI
     callComponent('FunkHud', 'setSpeakers', [r.hud], true);
+    applyExtras();
   });
   onEvent('voice_call', (id: number) => {
     callPartner = Number(id);
     if (callPartner < 0) speakerListeners = [];
+    applyExtras();
   });
   onEvent('voice_group', (json: string) => {
-    try {
-      const ids = JSON.parse(String(json)) as unknown;
-      groupPartners = Array.isArray(ids) ? ids.map(Number).filter((n) => Number.isInteger(n) && n >= 0) : [];
-    } catch {
-      groupPartners = [];
-    }
+    groupPartners = idList(json);
     if (groupPartners.length === 0 && callPartner < 0) speakerListeners = [];
+    applyExtras();
   });
   onEvent('voice_speakerListeners', (json: string) => {
-    try {
-      const ids = JSON.parse(String(json)) as unknown;
-      speakerListeners = Array.isArray(ids) ? ids.map(Number).filter((n) => Number.isInteger(n) && n >= 0) : [];
-    } catch {
-      speakerListeners = [];
-    }
+    speakerListeners = idList(json);
+    applyExtras();
   });
-  setInterval(tick, 300);
-  // 13.12.2026: PTT-Wechsel sofort ins Sprachziel übernehmen, nicht erst im nächsten 300-ms-Takt
+  // pma leert nach einem verlassenen Gespräch alle Spieler-Sprachziele – danach unsere wieder eintragen
+  onEvent('pma-voice:removePlayerFromCall', () => setTimeout(() => applyExtras(true), 100));
+  on('onClientResourceStart', (res: string) => {
+    if (res === PMA) setTimeout(configurePma, 2000);
+  });
+  on('mumbleConnected', () => setTimeout(() => applyRange(true), 1500));
+
+  // Eigene State-Bags (setzt nur der Server): sofort an pma weitergeben, nicht erst im Takt
   const ownBag = `player:${GetPlayerServerId(PlayerId())}`;
-  for (const key of ['funkPressPushToTalk', 'funkStayOnline']) AddStateBagChangeHandler(key, ownBag, () => setTimeout(tick, 0));
+  for (const key of ['funkPressPushToTalk', 'funkPushToTalk', 'funkStayOnline', 'funkKanal', 'dead', 'voiceMuted', 'spy']) {
+    AddStateBagChangeHandler(key, ownBag, () => setTimeout(updateRadio, 0));
+  }
+  AddStateBagChangeHandler('voiceRange', ownBag, (_bag: string, _key: string, value: unknown) => {
+    // HUD auch bei serverseitigem Zurücksetzen (z. B. Megafon nach Dienstende, fraction/core.ts)
+    const level = RANGE_LEVEL[String(value)];
+    if (level) callComponent('Stats', 'setVoice', [level]);
+    setTimeout(() => applyRange(), 0);
+  });
+  setInterval(syncTick, VOICE_SYNC_MS);
+  // pma-voice läuft schon (ensure vor islandv): nach dessen Initialisierung übernehmen
+  setTimeout(configurePma, 3000);
 }

@@ -2620,6 +2620,81 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "29. Voice, Befehle, Saison, Wertsachen (14.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1udmytc",
+       "text": "server.cfg mit pma-voice-Zeilen; Server-Log ohne „pma-voice: … fehlgeschlagen“; V080–V083 ohne Fehler",
+       "done": false
+      },
+      {
+       "id": "1jdpi5z",
+       "text": "Reichweiten Flüstern/Normal/Schreien/Megafon mit zwei Spielern (3/9/27/63 m), Ring und HUD-Stufe; nach Voice-Reconnect",
+       "done": false
+      },
+      {
+       "id": "y55j0m",
+       "text": "Funk-PTT in Kanal 200 und Fraktionskanal: hörbar mit Funk-Effekt, HUD zeigt Namen; ohne Recht nicht hörbar; Dauerfunk → PTT → aus",
+       "done": false
+      },
+      {
+       "id": "1ay58gm",
+       "text": "Telefon 1:1, Gruppenanruf, Lautsprecher; nach Auflegen niemand mehr verbunden",
+       "done": false
+      },
+      {
+       "id": "n5jixt",
+       "text": "F1 bzw. /mute: nicht mehr hörbar (Nähe, Funk, Telefon), HUD „Stumm“ in beiden Designs; Tote und /spy stumm; nach Relog wieder an",
+       "done": false
+      },
+      {
+       "id": "tjiee0",
+       "text": "Handy → Einstellungen: Effekte/Stärke/Lautstärke wirken hörbar und bleiben nach Relog",
+       "done": false
+      },
+      {
+       "id": "1yzok9b",
+       "text": "/befehle als Normalspieler: Fenster nur mit erlaubten Befehlen; als Admin Rang 3: Team ab Rang 1/3; Filter, Sprungmarken, Klick → Chat mit Befehl; ESC schließt, Maus weg",
+       "done": false
+      },
+      {
+       "id": "121n3n7",
+       "text": "Szenario: nur Zuschauer → „Beteiligte 0/0“, nicht gewertet; Schusswechsel → Sieger nach lebenden Beteiligten im Umkreis; GOV ohne Spezialdienst kein Gefecht, mit Spezialdienst schon",
+       "done": false
+      },
+      {
+       "id": "z8k0yi",
+       "text": "Saison im Kalender anlegen, Zeit fahren → 25 Punkte in Rennen-App „Saison“ und /saison; Saison mit vergangenem Ende → Auswertung einmal, „Letzte Saison“ gefüllt",
+       "done": false
+      },
+      {
+       "id": "o0tref",
+       "text": "Einbruch: Schmuck/Uhren als Beute mit Icon; /hehleradmin punkt add Test → NPC ohne Blip, Verkauf zahlt Schwarzgeld + Rest bar; SAPD im Dienst abgelehnt; Tageslimit",
+       "done": false
+      },
+      {
+       "id": "1v673y1",
+       "text": "Erfolge „Untergrund“ für Einbruch/Schmuggel/Geldwäsche zählen; Symbole sichtbar",
+       "done": false
+      },
+      {
+       "id": "19nhewx",
+       "text": "UI: Hintergründe (Blackout, Boombox, Laptop, Handy-Wallpaper, Login-Logo, Roulette, Slots, Hochzeit, Stempel) sehen aus wie vorher; Funk-Symbol im HUD; alle Symbole ohne Internet sichtbar",
+       "done": false
+      },
+      {
+       "id": "1jz2upm",
+       "text": "Payday/Knast mit Uhr vergleichen: 5 echte Minuten = 5 Minuten abgezogen",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

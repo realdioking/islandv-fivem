@@ -9,6 +9,9 @@ version '0.1.0'
 
 node_version '22'
 
+-- VOICE 14.12.2026: Sprache/Funk/Telefon laufen über pma-voice (ADR-005); FiveM startet es so immer vor islandv
+dependency 'pma-voice'
+
 server_script 'dist/server.js'
 client_script 'dist/client.js'
 

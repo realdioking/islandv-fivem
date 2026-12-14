@@ -782,3 +782,146 @@ describe('V079 log_smuggling.result „invalid“ (Gesamtprüfung 13.12.2026, Sc
     expect(await run(false, OLD)).toEqual([]);
   });
 });
+
+describe('V081 Saison-Wertung (SEASON, 14.12.2026)', () => {
+  const v081 = MIGRATIONS.find((m) => m.version === 81)!;
+  const run = async (raceTimes: boolean) => {
+    const executed: string[] = [];
+    const db: Queryable = {
+      async query<T extends Row = Row>(): Promise<T[]> {
+        return [] as T[];
+      },
+      async execute(sql: string) {
+        executed.push(sql);
+        return { affectedRows: 0, insertId: 0 };
+      },
+    };
+    await v081.up({ db, allowStructural: false, log: () => undefined, tableExists: async () => raceTimes, columnExists: async () => true, rowCount: async () => 0, addColumnIfMissing: async () => false });
+    return executed;
+  };
+  it('legt season_settlements (PK season_id) und season_results additiv an, dazu den Saison-Index auf race_times', async () => {
+    expect(v081.name).toBe('season_scoring');
+    const sql = await run(true);
+    expect(sql).toHaveLength(3);
+    expect(sql[0]).toMatch(/^CREATE TABLE IF NOT EXISTS `season_settlements`[\s\S]*PRIMARY KEY \(`season_id`\)/);
+    expect(sql[1]).toMatch(/^CREATE TABLE IF NOT EXISTS `season_results`[\s\S]*PRIMARY KEY \(`season_id`, `board`, `place`\)[\s\S]*KEY `idx_season_results_pending` \(`character_id`, `notified`\)/);
+    expect(sql[2]).toBe('CREATE INDEX IF NOT EXISTS `idx_race_times_season` ON `race_times` (`created_at`, `track_id`, `character_id`, `time_ms`, `invalidated_at`)');
+    for (const s of sql.slice(0, 2)) expect(s).toContain('utf8mb4_general_ci');
+  });
+  it('ohne race_times nur die beiden Tabellen (wiederholbar)', async () => {
+    expect(await run(false)).toHaveLength(2);
+  });
+});
+
+describe('V082 Szenario-Begegnung (SZCAP, 14.12.2026)', () => {
+  const v082 = MIGRATIONS.find((m) => m.version === 82)!;
+  const run = async (exists: boolean, present: readonly string[] = []) => {
+    const added: { table: string; column: string; definition: string }[] = [];
+    const executed: string[] = [];
+    const db: Queryable = {
+      async query<T extends Row = Row>(): Promise<T[]> {
+        return [] as T[];
+      },
+      async execute(sql: string) {
+        executed.push(sql);
+        return { affectedRows: 0, insertId: 0 };
+      },
+    };
+    await v082.up({
+      db,
+      allowStructural: false,
+      log: () => undefined,
+      tableExists: async (t) => exists && t === 'szenario_result',
+      columnExists: async (_t, c) => present.includes(c),
+      rowCount: async () => 0,
+      addColumnIfMissing: async (table, column, definition) => {
+        if (present.includes(column)) return false;
+        added.push({ table, column, definition });
+        return true;
+      },
+    });
+    return { added, executed };
+  };
+  it('ergänzt szenario_result rein additiv um Spitzen, Gefecht, Lebende, Ausgang und Wertungsgrund', async () => {
+    expect(v082.name).toBe('szenario_encounter');
+    const { added, executed } = await run(true);
+    expect(executed).toEqual([]); // nur über addColumnIfMissing, nichts gelöscht/geändert
+    expect(added.map((a) => a.column)).toEqual([
+      'state_members_peak',
+      'bad_members_peak',
+      'state_vehicles_peak',
+      'bad_vehicles_peak',
+      'fight',
+      'state_alive',
+      'bad_alive',
+      'outcome',
+      'reason',
+    ]);
+    expect(added.every((a) => a.table === 'szenario_result' && /DEFAULT (0|NULL)/.test(a.definition))).toBe(true);
+  });
+  it('wiederholbar: vorhandene Spalten bleiben, ohne Tabelle nichts', async () => {
+    expect((await run(true, ['state_members_peak', 'fight'])).added).toHaveLength(7);
+    expect((await run(false)).added).toEqual([]);
+  });
+});
+
+describe('V083 Szenario-Beteiligte (SZCAP, Betreiber-Entscheidung 14.12.2026)', () => {
+  const v083 = MIGRATIONS.find((m) => m.version === 83)!;
+  const run = async (exists: boolean, present: readonly string[] = []) => {
+    const added: { table: string; column: string; definition: string }[] = [];
+    const executed: string[] = [];
+    await v083.up({
+      db: {
+        async query<T extends Row = Row>(): Promise<T[]> {
+          return [] as T[];
+        },
+        async execute(sql: string) {
+          executed.push(sql);
+          return { affectedRows: 0, insertId: 0 };
+        },
+      },
+      allowStructural: false,
+      log: () => undefined,
+      tableExists: async (t) => exists && t === 'szenario_result',
+      columnExists: async (_t, c) => present.includes(c),
+      rowCount: async () => 0,
+      addColumnIfMissing: async (table, column, definition) => {
+        if (present.includes(column)) return false;
+        added.push({ table, column, definition });
+        return true;
+      },
+    });
+    return { added, executed };
+  };
+  it('ergänzt szenario_result rein additiv um die Beteiligten je Seite', async () => {
+    expect(v083.name).toBe('szenario_involved');
+    const { added, executed } = await run(true);
+    expect(executed).toEqual([]);
+    expect(added.map((a) => a.column)).toEqual(['state_involved', 'bad_involved']);
+    expect(added.every((a) => a.table === 'szenario_result' && /NOT NULL DEFAULT 0/.test(a.definition))).toBe(true);
+  });
+  it('wiederholbar: vorhandene Spalten bleiben, ohne Tabelle nichts', async () => {
+    expect((await run(true, ['state_involved'])).added.map((a) => a.column)).toEqual(['bad_involved']);
+    expect((await run(false)).added).toEqual([]);
+  });
+});
+
+describe('V080 CRIMEX Wertsachen + Hehler „für alle“ (13.12.2026)', () => {
+  const v080 = MIGRATIONS.find((m) => m.version === 80)!;
+  it('rein additiv: nur INSERT IGNORE und CREATE TABLE IF NOT EXISTS (Details: tests/crimex-fence.test.ts)', async () => {
+    const executed: string[] = [];
+    const db: Queryable = {
+      async query<T extends Row = Row>(): Promise<T[]> {
+        return [];
+      },
+      async execute(sql: string) {
+        executed.push(sql.trim());
+        return { affectedRows: 1, insertId: 0 };
+      },
+    };
+    await v080.up({ db, allowStructural: false, log: () => undefined, tableExists: async () => true, columnExists: async () => true, rowCount: async () => 0, addColumnIfMissing: async () => false });
+    expect(v080.name).toBe('crimex-valuables-fence');
+    expect(executed.length).toBe(10);
+    expect(executed.every((s) => /^(INSERT IGNORE|CREATE TABLE IF NOT EXISTS)/.test(s))).toBe(true);
+  });
+});

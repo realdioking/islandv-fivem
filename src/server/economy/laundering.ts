@@ -1,3 +1,4 @@
+import { trackAchievement, trackAchievementById } from '../character/achievements';
 import { characters, type Character } from '../character/character';
 import { rpLabel } from '../character/lookup';
 import { command, joinFrom, tryInt } from '../chat/registry';
@@ -289,18 +290,21 @@ export async function collectLaundering(c: Character, now = Date.now(), q: Pick<
   busyChars.add(c.characterId);
   try {
     const at = new Date(now);
-    const sum = await q.transaction(async (tx) => {
+    const result = await q.transaction(async (tx): Promise<{ clean: number; dirty: number }> => {
       const rows = await tx.query(
-        "SELECT `id`, `clean_amount` FROM `laundering_order` WHERE `character_id` = ? AND (`status` = 'ready' OR (`status` = 'pending' AND `business_id` IS NULL AND `ready_at` <= ?)) FOR UPDATE",
+        "SELECT `id`, `dirty_amount`, `clean_amount` FROM `laundering_order` WHERE `character_id` = ? AND (`status` = 'ready' OR (`status` = 'pending' AND `business_id` IS NULL AND `ready_at` <= ?)) FOR UPDATE",
         [c.characterId, at],
       );
-      if (rows.length === 0) return 0;
+      if (rows.length === 0) return { clean: 0, dirty: 0 };
       const ids = rows.map((r) => Number(r.id));
       await tx.execute(`UPDATE \`laundering_order\` SET \`status\` = 'collected', \`done_at\` = ? WHERE \`id\` IN (${ids.map(() => '?').join(', ')})`, [at, ...ids]);
-      return roundMoney(rows.reduce((s, r) => s + Number(r.clean_amount), 0));
+      return { clean: roundMoney(rows.reduce((s, r) => s + Number(r.clean_amount), 0)), dirty: rows.reduce((s, r) => s + (Math.trunc(Number(r.dirty_amount)) || 0), 0) };
     });
+    const sum = result.clean;
     if (sum <= 0) return fail('Für dich liegt noch nichts zum Abholen bereit.');
     c.handTransaction('Geldwäsche abgeholt', sum);
+    // CRIMEX 13.12.2026: Erfolg „Geldwäsche“ – gewaschener Schwarzgeld-Betrag erst nach der Auszahlung
+    trackAchievement(c, 'launderedAmount', result.dirty);
     return { ok: true, text: `Du hast ${money(sum)} sauberes Geld abgeholt.` };
   } finally {
     busyChars.delete(c.characterId);
@@ -312,7 +316,7 @@ const onlineCharacter = (characterId: number) => [...characters.values()].find((
 /** Fällige Aufträge: Firma → Gutschrift aufs Firmenkonto, NPC → abholbereit. Alle 30 s. */
 export async function processLaunderingOrders(now = Date.now(), q: Queryable = db()): Promise<number> {
   const at = new Date(now);
-  const rows = await q.query("SELECT `id`, `character_id`, `business_id`, `clean_amount` FROM `laundering_order` WHERE `status` = 'pending' AND `ready_at` <= ? ORDER BY `id` LIMIT 100", [at]);
+  const rows = await q.query("SELECT `id`, `character_id`, `business_id`, `dirty_amount`, `clean_amount` FROM `laundering_order` WHERE `status` = 'pending' AND `ready_at` <= ? ORDER BY `id` LIMIT 100", [at]);
   let done = 0;
   for (const r of rows) {
     const id = Number(r.id);
@@ -338,6 +342,8 @@ export async function processLaunderingOrders(now = Date.now(), q: Queryable = d
     }
     done++;
     if (booked) {
+      // CRIMEX 13.12.2026: Erfolg „Geldwäsche“ erst nach erfolgreicher Gutschrift (Empfänger ggf. offline)
+      void trackAchievementById(Number(r.character_id), 'launderedAmount', Math.trunc(Number(r.dirty_amount)) || 0);
       if (owner) notify(owner.player, 'green', 'Geldwäsche', `Die Wäsche ist abgeschlossen: ${money(clean)} sind auf dem Firmenkonto.`, 15);
     } else {
       // Firma inzwischen aufgelöst → Bar-Abholung statt Verlust

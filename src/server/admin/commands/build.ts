@@ -12,7 +12,7 @@ import { ADMIN_JAIL_POS } from '../../character/lifecycle';
 import { loadCells } from '../../fraction/prison';
 import { loadFractionPoints, setFractionStoragePosition } from '../../fraction/core';
 import { reloadGarage } from '../../vehicles/garage';
-import { command, tryInt, tryNum } from '../../chat/registry';
+import { command, describeCommand, tryInt, tryNum } from '../../chat/registry';
 import { rpLabel } from '../../character/lookup';
 import { allDealers, refreshDealerOffers, reloadDealer } from '../../vehicles/dealer';
 import { logAdmin } from '../log';
@@ -111,6 +111,8 @@ interface DevCommand<T extends readonly Arg[]> {
   /** Anzahl Pflichtargumente (Rest optional, z. B. createGarage type = 0) */
   required?: number;
   usage: string;
+  /** Kurzbeschreibung für /befehle (CMDS); ohne Angabe aus dem Label des Rechts */
+  desc?: string;
   run: (p: IvPlayer, c: Character, args: Parsed<T>) => void | Promise<void>;
 }
 
@@ -130,6 +132,16 @@ function parseArg(type: Arg, raw: string | undefined): number | string | boolean
 
 /** Registriert einen Testserver-Befehl: Testserver, Level, Argumente; Fehler → Syntax-Hinweis. */
 function dev<const T extends readonly Arg[]>(name: string, def: DevCommand<T>): void {
+  // CMDS 14.12.2026: dieselbe Bedingung wie unten (Testserver + Recht bzw. exakter Rang) für Register-Prüfung und /befehle
+  const exact = typeof def.right === 'string' ? null : def.right.exactLevel;
+  describeCommand(name, {
+    group: 'Testserver',
+    usage: def.usage ? `${name} ${def.usage}` : name,
+    desc: def.desc,
+    testServerOnly: true,
+    right: typeof def.right === 'string' ? def.right : undefined,
+    allow: exact === null ? undefined : (p) => adminLevel(p) === exact,
+  });
   command(name, async ({ p, c, words }) => {
     if (!loadConfig().testServer) return;
     if (typeof def.right === 'string' ? !can(p, def.right) : adminLevel(p) !== def.right.exactLevel) return;
@@ -229,6 +241,7 @@ export function registerBuildCommands(): void {
   /* ---------- Teleport.cs ---------- */
   dev('/getteam', {
     right: { exactLevel: 7 },
+    desc: 'alle Teammitglieder zu dir holen (nur Rang 7)',
     args: [],
     usage: '',
     run: (p) => {
@@ -488,6 +501,7 @@ export function registerBuildCommands(): void {
   });
   dev('/addjobspot', {
     right: { exactLevel: 7 },
+    desc: 'Müllmann-Jobspot an deiner Position anlegen (nur Rang 7)',
     args: [],
     usage: '',
     run: async (p, c) => {
@@ -728,6 +742,11 @@ export function registerBuildCommands(): void {
   const allowedTypes = (p: IvPlayer) => BUILD_TYPES.filter((t) => allowed(p, t));
   const typeList = (p: IvPlayer) => allowedTypes(p).map((t) => t.key).join(', ');
   const nameOf = (t: BuildType, row: Row) => (t.nameCol && row[t.nameCol] != null && String(row[t.nameCol]) !== '' ? ` „${String(row[t.nameCol])}“` : '');
+  // CMDS 14.12.2026: Register-Bedingung = erste Hürde der drei Befehle (Testserver + mindestens ein Bautyp erlaubt)
+  const anyBuildType = (p: IvPlayer) => allowedTypes(p).length > 0;
+  describeCommand('/buildlist', { group: 'Testserver', usage: '/buildlist [Typ] [Radius]', desc: 'Bauten in der Nähe mit IDs auflisten', testServerOnly: true, allow: anyBuildType });
+  describeCommand('/buildremove', { group: 'Testserver', usage: '/buildremove <Typ> <ID>', desc: 'Bau entfernen (zweimal binnen 30 s bestätigen)', testServerOnly: true, allow: anyBuildType });
+  describeCommand('/buildmove', { group: 'Testserver', usage: '/buildmove <Typ> <ID>', desc: 'Bau an deine Position versetzen', testServerOnly: true, allow: anyBuildType });
 
   // /buildlist [Typ] [Radius] – Bauten in der Nähe mit IDs (NativeUI-Liste)
   command('/buildlist', async ({ p, c, words }) => {

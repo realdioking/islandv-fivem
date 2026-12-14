@@ -10,6 +10,7 @@ import { ITEM_PHONE, onItemLeavesPocket } from '../inventory/item-effects';
 import { addBusyCheck, callOf, SPEAKER_RANGE } from './calls';
 import { hasPhone } from './data';
 import { groupById, setCallInfoProvider, type CallInfo } from './groups';
+import { setCallGroup } from '../voice/pma';
 
 /**
  * Phase 3 – Gruppenanrufe (ROADMAP „Handy: Gruppenanrufe, Gruppe anrufen“; ADR-028).
@@ -48,9 +49,13 @@ function refresh(groupId: number): void {
   for (const id of members(groupId)) online(id)?.player.triggerEvent('groups_changed', groupId);
 }
 
+/** VOICE 14.12.2026: pma-voice-Call-Channel des Gruppenanrufs (alle Teilnehmer gemeinsam; leer = beendet) */
+const voiceKey = (groupId: number) => `g:${groupId}`;
+
 /** Sprachziele aller Teilnehmer neu setzen */
 function syncVoice(k: GroupCall): void {
   const parts = [...k.participants].map(online).filter((c): c is Character => !!c);
+  setCallGroup(voiceKey(k.groupId), parts.map((c) => c.player.id));
   for (const c of parts) {
     const others = parts.filter((o) => o !== c).map((o) => o.player.id);
     c.player.triggerEvent('voice_group', JSON.stringify(others));
@@ -132,6 +137,7 @@ function endIfDone(k: GroupCall): void {
   }
   k.participants.clear();
   calls.delete(k.groupId);
+  setCallGroup(voiceKey(k.groupId), []);
 }
 
 export function startGroupCall(c: Character, groupId: number): string | null {
@@ -206,6 +212,7 @@ export function hangupGroupCall(c: Character): void {
   if (k.participants.size === 0) {
     for (const id of [...k.ringing.keys()]) stopRing(k, id);
     calls.delete(k.groupId);
+    setCallGroup(voiceKey(k.groupId), []);
   } else {
     syncVoice(k);
     endIfDone(k);
@@ -258,5 +265,6 @@ export function registerGroupCalls(): void {
 /** Für Tests */
 export function resetGroupCalls(): void {
   for (const k of calls.values()) for (const t of k.ringing.values()) clearTimeout(t);
+  for (const id of calls.keys()) setCallGroup(voiceKey(id), []);
   calls.clear();
 }

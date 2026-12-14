@@ -475,6 +475,19 @@ describe('Ranglisten', () => {
     expect(count.participants).toBe(1);
     expect(count.own).toBeNull();
   });
+  it('SEASON: einheitliche Saison-Quelle (season-scoring), Saisonpreise Standard 0, ohne Auswertung keine „Letzte Saison“', async () => {
+    const Z = await import('../src/server/events/season-scoring');
+    season.value = { id: 1, name: 'Winter', start: '2026-12-01', end: '2026-12-31', daysLeft: 20 };
+    expect(Z.activeSeasonWindow()).toMatchObject({ id: 1, name: 'Winter', label: '01.12.2026 – 31.12.2026' });
+    a.inv.addItem(4, 1);
+    await call('competition_request', 1);
+    const data = JSON.parse(String(to(1, 'smartphone_setCompetitionData').at(-1)!.args[0])) as { seasonPrizes: number[]; seasonMinParticipants: number; lastSeason: unknown };
+    expect(data.seasonPrizes).toEqual([0, 0, 0]);
+    expect(data.seasonMinParticipants).toBe(2);
+    expect(data.lastSeason).toBeNull();
+    season.value = null;
+    expect(Z.activeSeasonWindow()).toBeNull();
+  });
 });
 
 /* ---------- Wochenpreise ---------- */

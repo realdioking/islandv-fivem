@@ -33,6 +33,13 @@
                         <div class="cmp_label">Saison</div>
                         <div class="cmp_title">{{ info.season.name }}</div>
                         <div class="cmp_sub">{{ info.season.label }}</div>
+                        <div v-if="prizeText(info.seasonPrizes)" class="cmp_sub">Saisonpreise je Kategorie: {{ prizeText(info.seasonPrizes) }}</div>
+                        <div v-if="prizeText(info.seasonPrizes) && info.seasonMinParticipants > 1" class="cmp_sub">ab {{ info.seasonMinParticipants }} Teilnehmern</div>
+                    </div>
+                    <!-- SEASON 14.12.2026: Reiter „Saison“ immer sichtbar; ohne laufende Kalender-Saison nur Hinweis + letzte Saison -->
+                    <div v-else-if="tab === 'season'" class="cmp_card cmp_card_season">
+                        <div class="cmp_label">Saison</div>
+                        <div class="cmp_sub">Gerade läuft keine Saison. Sobald eine Saison im Kalender beginnt, zählen hier deine Fänge und Jagden.</div>
                     </div>
                     <div v-else-if="tab === 'all'" class="cmp_card cmp_card_all">
                         <div class="cmp_label">Bestenliste</div>
@@ -54,6 +61,29 @@
                             <span class="cmp_value">{{ r.value }}</span>
                         </div>
                         <div class="cmp_hint">{{ board.participants }} Teilnehmer</div>
+                    </template>
+
+                    <!-- SEASON 14.12.2026: Ergebnis der zuletzt ausgewerteten Saison (dauerhaft gespeichert) -->
+                    <template v-if="tab === 'season' && info.lastSeason">
+                        <div class="cmp_card cmp_card_last">
+                            <div class="cmp_label">Letzte Saison</div>
+                            <div class="cmp_title">{{ info.lastSeason.name }}</div>
+                            <div class="cmp_sub">{{ info.lastSeason.label }}</div>
+                        </div>
+                        <div v-if="!info.lastSeason.boards.length" class="cmp_hint">Keine Wertungen.</div>
+                        <template v-else>
+                            <div class="cmp_chips">
+                                <button v-for="b in info.lastSeason.boards" :key="b.key" class="cmp_chip" :class="{ cmp_chip_on: lastBoard && lastBoard.key === b.key }" @click="lastKey = b.key">{{ b.label }}</button>
+                            </div>
+                            <template v-if="lastBoard">
+                                <div v-if="lastBoard.own" class="cmp_own">Dein Platz: <b>{{ lastBoard.own.place }}</b> · {{ lastBoard.own.value }}</div>
+                                <div v-for="r in lastBoard.top" :key="'l' + r.place" class="cmp_row" :class="{ cmp_row_own: r.me }">
+                                    <span class="cmp_place" :class="'cmp_place_' + r.place">{{ r.place }}</span>
+                                    <span class="cmp_name">{{ r.name }}</span>
+                                    <span class="cmp_value">{{ r.value }}<span v-if="r.amount > 0" class="cmp_amount"> + $ {{ $money(r.amount) }}</span></span>
+                                </div>
+                            </template>
+                        </template>
                     </template>
                     <button class="cmp_btn" :disabled="busy" @click="reload()"><i class="fas fa-sync-alt"></i> Aktualisieren</button>
                 </template>
@@ -83,13 +113,14 @@
                 tab: 'week',
                 category: 'fishBiggest',
                 busy: false,
+                lastKey: '',
             }
         },
         computed: {
             tabs() {
                 const list = [{ key: 'week', label: 'Woche' }]
                 if (this.info && this.info.tournament) list.push({ key: 'tournament', label: 'Turnier' })
-                if (this.info && this.info.season) list.push({ key: 'season', label: 'Saison' })
+                list.push({ key: 'season', label: 'Saison' }) // SEASON 14.12.2026: immer (ohne Saison Hinweis + letzte Saison)
                 list.push({ key: 'all', label: 'Allzeit' })
                 return list
             },
@@ -99,6 +130,11 @@
                 if (this.tab === 'all') return this.info.allTime.boards
                 if (this.tab === 'tournament') return this.info.tournament ? [this.info.tournament.board] : []
                 return this.info.week.boards
+            },
+            lastBoard() {
+                const l = this.info && this.info.lastSeason
+                if (!l || !Array.isArray(l.boards) || !l.boards.length) return null
+                return l.boards.find(b => b.key === this.lastKey) || l.boards[0]
             },
             board() {
                 const list = this.currentBoards
@@ -165,5 +201,12 @@
 .cmp_hint { margin: 0.8vh 0; font-size: 0.9vh; color: rgba(255, 255, 255, 0.6); text-align: center; }
 .cmp_btn { width: 100%; border: 0; border-radius: 0.8vh; padding: 0.6vh 0.8vh; margin: 0.4vh 0 0.8vh; font-size: 1vh; color: #fff; background: rgba(255, 255, 255, 0.15); cursor: pointer; }
 .cmp_btn:disabled { color: rgba(255, 255, 255, 0.45); cursor: default; }
+/* SEASON 14.12.2026: letzte Saison */
+.cmp_card_last { background: linear-gradient(135deg, #3a4a63 0%, #232d3d 100%); margin-top: 0.9vh; }
+.cmp_amount { color: #ffb340; font-size: 0.85vh; }
 </style>
 <style scoped src="../../../style/theme/gen/components/window/smartphoneApps/competitions.css"></style>
+<!-- SEASON 14.12.2026: Design „Neu“ für die neuen Elemente (eigener Block – der Theme-Generator überspringt Blöcke mit body.theme-new) -->
+<style scoped>
+body.theme-new .cmp_card_last { background: linear-gradient(135deg, var(--iv-accent) 0%, var(--iv-surface-3) 100%); }
+</style>

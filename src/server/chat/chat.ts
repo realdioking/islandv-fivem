@@ -4,7 +4,7 @@ import { arg } from '../../shared/validation';
 import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
-import { commandHandler, type CommandContext } from './registry';
+import { canUse, commandHandler, deniedNotice, type CommandContext } from './registry';
 
 /**
  * PLY-07 – RemoteEvent/Chat/ChatEvent.cs (chat_send, client_log, client_zoneBlipRemove, client_zoneBlipRemoveResult)
@@ -32,8 +32,16 @@ export async function handleChat(ctx: Omit<CommandContext, 'words' | 'check'>): 
     return;
   }
 
-  const handler = commandHandler(check[0] ?? '');
-  if (handler) await handler({ p, c, message, words, check });
+  const name = check[0] ?? '';
+  const handler = commandHandler(name);
+  if (!handler) return;
+  // CMDS 14.12.2026: gemeinsame Zugangsprüfung des Registers (dieselbe wie /befehle); Handler prüfen danach weiter
+  if (!canUse(p, c, name)) {
+    const denied = deniedNotice(name);
+    if (denied) notify(p, 'red', denied[0], denied[1]);
+    return;
+  }
+  await handler({ p, c, message, words, check });
 }
 
 export function registerChat(): void {

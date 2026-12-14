@@ -18,6 +18,7 @@ import { defineSetting, onSettingChange } from '../core/server-settings';
 import { after, every, stop } from '../core/timers';
 import { quickOverride } from '../core/tuning';
 import { addBlip, addMarker, removeWorldItem } from '../core/world-entities';
+import { invalidateRaceSeasonCache, raceSeasonView, seasonTrackView } from '../events/season-scoring';
 import { onPressE } from '../keypress/press-e';
 import { reachable } from '../phone/data';
 import { canUseInside } from '../vehicles/access';
@@ -59,6 +60,8 @@ import {
  *   Abschnitt). Abbruch bei Aussteigen, Fahrzeugwechsel, Tod, Dimension, Disconnect.
  * - Bestzeiten (persönlich, Top 10 gesamt, Top 10 der Woche) am Start und in der Handy-App „Rennen“.
  * - Optionale Wochenpreise (Standard 0) für die besten drei der Vorwoche je Strecke, idempotent über race_weekly_prizes.
+ * - SEASON (14.12.2026): Saison-Rangliste je Strecke und Gesamtwertung über Punkte, Saisonende-Auswertung –
+ *   events/season-scoring.ts (App-Reiter „Saison“, Event races_requestSeason).
  */
 const log = createLogger('races');
 const HEADER = 'Rennen';
@@ -396,6 +399,7 @@ export async function saveTime(run: Run, ms: number, place: number | null, q: Qu
     week,
   ]);
   cache.delete(run.track.id);
+  invalidateRaceSeasonCache(); // SEASON: Saison-Ranglisten neu berechnen
   const lists = await topLists(run.track.id, q);
   const parts = [`Ziel! ${formatTime(ms)} auf „${run.track.name}“${place !== null ? ` – Platz ${place}` : ''}.`];
   if (before === null) parts.push('Deine erste Zeit auf dieser Strecke.');
@@ -782,6 +786,7 @@ export async function deleteTrack(p: IvPlayer, c: Character, id: number, q: Quer
   tracks.delete(id);
   clearWorld(id);
   cache.delete(id);
+  invalidateRaceSeasonCache(); // SEASON: gelöschte Strecken zählen nicht
   stopTrack(t, 'Rennen abgebrochen – die Strecke wurde gelöscht.');
   if (res.affectedRows === 0) return { error: 'Die Strecke war bereits gelöscht.' };
   logAdmin(p, 'Rennen', `${rpLabel(c)} hat die Rennstrecke #${id} „${t.name}“ gelöscht`);
@@ -801,6 +806,7 @@ export async function invalidateTime(p: IvPlayer, c: Character, timeId: number, 
   const res = await q.execute('UPDATE `race_times` SET `invalidated_at` = NOW(), `invalidated_by` = ? WHERE `id` = ? AND `invalidated_at` IS NULL', [c.characterId, timeId]);
   if (res.affectedRows === 0) return { error: 'Die Zeit ist schon ungültig.' };
   cache.delete(Number(row.track_id));
+  invalidateRaceSeasonCache(); // SEASON: ungültige Zeiten zählen nicht
   logAdmin(p, 'Rennen', `${rpLabel(c)} hat die Rennzeit #${timeId} (${formatTime(Number(row.time_ms))}, Charakter #${String(row.character_id)}, Strecke #${String(row.track_id)}) für ungültig erklärt`);
   return { ok: `Zeit #${timeId} (${formatTime(Number(row.time_ms))}) ist ungültig.` };
 }
@@ -910,6 +916,8 @@ export async function appTrack(c: Character, id: number, q: Queryable = db()) {
     weekTop: fmt(lists.week),
     mine: mine === null ? '' : formatTime(mine),
     prizes: [S.prize1.get(), S.prize2.get(), S.prize3.get()],
+    // SEASON 14.12.2026: Saison-Rangliste dieser Strecke (null = keine laufende Kalender-Saison)
+    season: await seasonTrackView(id, c.characterId, q),
   };
 }
 
@@ -1034,6 +1042,8 @@ export function registerRaces(): void {
     }),
     { cost: 2 },
   );
+  // SEASON 14.12.2026: Reiter „Saison“ (Gesamtwertung über Punkte, Strecken, letzte Saison) – events/season-scoring.ts
+  onClient('races_requestSeason', [], withPhone(async (p, c) => p.triggerEvent('smartphone_setRaceSeason', JSON.stringify(await raceSeasonView(c.characterId)))), { cost: 2 });
   onClient(
     'races_locate',
     [arg.int(1, 4_294_967_295)] as const,

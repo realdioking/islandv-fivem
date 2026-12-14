@@ -42,7 +42,7 @@ input::-webkit-inner-spin-button {
     height: 51vh;
     /*margin-left: 0.2vh;*/
     border-radius: 3vh;
-    background: url(../assets/window/Smartphone/bg/bg1.png)  no-repeat 0.1vh;
+    background: url(../assets/window/Smartphone/bg/bg1.webp)  no-repeat 0.1vh;
     background-size: cover;
 }
 
@@ -998,7 +998,7 @@ input:checked+.sp_slider:before {
     padding: 0 .5vh;
     z-index: 10;
     background-color: rgba(33, 85, 144, 0.856);
-    background: url(../assets/window/Smartphone/bg/bg6.png) no-repeat;
+    background: url(../assets/window/Smartphone/bg/bg6.webp) no-repeat;
 }
 
 .sp_phone_header_quiz_stats{

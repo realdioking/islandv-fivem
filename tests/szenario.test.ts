@@ -51,6 +51,12 @@ Object.assign(g, {
   GetSelectedPedWeapon: (ped: number) => selected.get(ped) ?? hash('WEAPON_UNARMED'),
   GetVehiclePedIsIn: () => 0,
   NetworkGetNetworkIdFromEntity: (e: number) => e,
+  // SZCAP: Fahrzeug-Dimension und Treffer (weapons/damage.ts)
+  GetEntityRoutingBucket: (e: number) => buckets.get(e) ?? 0,
+  NetworkGetEntityFromNetworkId: (id: number) => id,
+  IsPedAPlayer: () => true,
+  NetworkGetEntityOwner: (e: number) => e,
+  GetPedArmour: () => 0,
 });
 vi.mock('../src/server/core/timers', () => ({ every: () => undefined, after: () => undefined }));
 
@@ -346,6 +352,8 @@ describe('Dynamisches Szenario-Cap', () => {
   const base = { dynamic: true, baseState: 10, baseBad: 10, history: 5, step: 1, maxBonus: 5 };
   const payloads = (src: number) => to(src, 'szenario_cap_update').map((e) => JSON.parse(String(e.args[0])) as Record<string, unknown>);
   const results = () => executed.filter((e) => e.sql.startsWith('INSERT INTO `szenario_result`'));
+  /** bisherige Regel (vor SZCAP): ohne Gefecht werten */
+  const oldRule = () => settings.setSetting(fakeDb, 'szenario.capCountWithoutFight', true, 0);
   const startGang = () => {
     gang.inv.addItem(66);
     at(1, 10, 0, 0);
@@ -376,7 +384,8 @@ describe('Dynamisches Szenario-Cap', () => {
     expect(cap).toMatchObject({ statePeak: 5, badPeak: 3, overReported: { state: true, bad: false } });
   });
 
-  it('Tresor aufgebrochen → Angreifer-Sieg gespeichert; nächster Start: Staat +1', async () => {
+  it('Tresor aufgebrochen → Angreifer-Sieg gespeichert (bisherige Regel); nächster Start: Staat +1', async () => {
+    await oldRule();
     startGang();
     expect(notes(1).at(-1)).toBe('Überfall gestartet. Cap: Staat 10 / Angreifer 10');
     for (const c of cops) at(c.player.id, 900, 0, 0); // Staat außerhalb
@@ -387,7 +396,9 @@ describe('Dynamisches Szenario-Cap', () => {
     await vi.advanceTimersByTimeAsync(90_000);
     expect(Z.szenarioActive()).toBe(false);
     expect(results()).toHaveLength(1);
-    expect(results()[0]!.params).toEqual([2, 13, 'bad', 1, 1, 10, 10, 0, 0]);
+    expect(results()[0]!.params.slice(0, 9)).toEqual([2, 13, 'bad', 1, 1, 10, 10, 0, 0]);
+    expect(results()[0]!.params.slice(13)).toEqual([0, 0, 0, 'done', 'old_rule', 0, 0]); // kein Gefecht → keine Beteiligten
+
     expect(C.capHistoryOf(13)).toEqual(['bad']);
     Z.szenarioById(2)!.cooldownUntil = null;
     Z.resetSzenarioState(); // globale Sperre – Bilanz danach wieder setzen
@@ -411,7 +422,8 @@ describe('Dynamisches Szenario-Cap', () => {
       await vi.advanceTimersByTimeAsync(1000);
       expect(Z.szenarioActive()).toBe(false);
     }
-    expect(results()).toHaveLength(0);
+    // SZCAP: gespeichert, aber nicht gewertet (keine Begegnung)
+    expect(results().map((r) => [r.params[2], r.params[17]])).toEqual(Array.from({ length: 5 }, () => ['none', 'no_encounter']));
     expect(C.capHistoryOf(13)).toEqual([]);
     // Sperre nach dem Abbruch (Standard 10 min), danach wieder startbar
     gang.inv.addItem(66);
@@ -431,7 +443,8 @@ describe('Dynamisches Szenario-Cap', () => {
     await vi.advanceTimersByTimeAsync(1000);
   });
 
-  it('Gesamtprüfung 13.12.2026: Abbruch, während der Staat im Umkreis ist (auch erst beim Abbruch) → Staatssieg', async () => {
+  it('Gesamtprüfung 13.12.2026: Abbruch, während der Staat im Umkreis ist (auch erst beim Abbruch) → Staatssieg (bisherige Regel)', async () => {
+    await oldRule();
     for (const c of cops) at(c.player.id, 900, 0, 0);
     startGang();
     Z.capTick(); // noch kein Staat da
@@ -442,7 +455,8 @@ describe('Dynamisches Szenario-Cap', () => {
     expect(results()[0]!.params.slice(0, 4)).toEqual([2, 13, 'state', 1]);
   });
 
-  it('Abbruch → Staatssieg gespeichert; danach Angreifer +1, mit Fraktionsnamen für alle (Einstellung)', async () => {
+  it('Abbruch → Staatssieg gespeichert (bisherige Regel); danach Angreifer +1, mit Fraktionsnamen für alle (Einstellung)', async () => {
+    await oldRule();
     for (const c of cops) at(c.player.id, 0, 0, 0); // Gesamtprüfung 13.12.2026: Staat im Umkreis
     startGang();
     gang.task += 1;
@@ -482,7 +496,8 @@ describe('Dynamisches Szenario-Cap', () => {
       expect(notes(10).filter((t) => t.startsWith('Cap überschritten'))).toHaveLength(1);
       expect(Z.szenarioActive()).toBe(true); // Lauf geht weiter
       await vi.advanceTimersByTimeAsync(90_000);
-      expect(results()[0]!.params).toEqual([2, 13, 'bad', 12, 1, 10, 10, 1, 0]);
+      expect(results()[0]!.params.slice(0, 9)).toEqual([2, 13, 'none', 12, 1, 10, 10, 1, 0]); // SZCAP: Begegnung ohne Gefecht – nicht gewertet
+      expect(results()[0]!.params[17]).toBe('no_fight');
     } finally {
       perm.setAdminLevel(admin.player, 0);
     }
@@ -510,6 +525,7 @@ describe('Dynamisches Szenario-Cap', () => {
     let sql = '';
     await C.loadSzenarioResults({
       async query<T extends Row = Row>(s: string, p: readonly SqlParam[] = []): Promise<T[]> {
+        if (!s.includes('ROW_NUMBER')) return [] as T[]; // SZCAP: letzte Ergebnisse für /szenariocap
         sql = s;
         expect(p).toEqual([C.HISTORY_KEEP]);
         return rows as unknown as T[];
@@ -553,3 +569,411 @@ describe('Dynamisches Szenario-Cap', () => {
     }
   });
 });
+
+/* SZCAP (Betreiberwunsch 14.12.2026): Wertung nach Begegnung, Gefecht und Lebenden */
+describe('SZCAP Begegnung und Gefecht', () => {
+  type Cap = typeof import('../src/server/fraction/szenario-cap');
+  let C: Cap;
+  let V: typeof import('../src/server/vehicles/vehicle');
+  let H: typeof import('../src/server/core/hooks');
+  let D: typeof import('../src/server/weapons/damage');
+  let settings: typeof import('../src/server/core/server-settings');
+  let perm: typeof import('../src/server/core/permissions');
+  let registry: typeof import('../src/server/chat/registry');
+  beforeAll(async () => {
+    C = await import('../src/server/fraction/szenario-cap');
+    V = await import('../src/server/vehicles/vehicle');
+    H = await import('../src/server/core/hooks');
+    D = await import('../src/server/weapons/damage');
+    settings = await import('../src/server/core/server-settings');
+    perm = await import('../src/server/core/permissions');
+    registry = await import('../src/server/chat/registry');
+  });
+  beforeEach(() => {
+    settings.resetSettingValues();
+    V.clearVehicles();
+    buckets.clear();
+    for (const c of [gang, civ, ...cops]) {
+      c.smgKnockdown = false;
+      c.aduty = false;
+      c.specialduty = false;
+    }
+    for (const c of cops) at(c.player.id, 900, 0, 0); // Staat zunächst weit weg
+    at(3, 900, 0, 0);
+  });
+  const results = () => executed.filter((e) => e.sql.startsWith('INSERT INTO `szenario_result`'));
+  /**
+   * Spalten ab state_members_peak: [Anwesende Staat, Anwesende Angreifer, Fahrzeuge Staat, Fahrzeuge Angreifer, Gefecht,
+   * lebende Beteiligte Staat, lebende Beteiligte Angreifer, Ausgang, Grund, Beteiligte Staat, Beteiligte Angreifer (V083)]
+   */
+  const tail = () => results()[0]!.params.slice(9);
+  const startGang = () => {
+    gang.inv.addItem(66);
+    at(1, 10, 0, 0);
+    Z.torchSzenario(gang.player, gang, new Date(), () => 0.9);
+    expect(Z.szenarioActive()).toBe(true);
+  };
+  const vehicle = (id: number, fractionID: number, pos: [number, number, number], bucket = 0) => {
+    const v = new V.IvVehicle({ id, typeId: 1, vehicleName: 'police', displayName: 'Police', fractionID, numberPlate: 'SZ' + id, x: 0, y: 0, z: 0, r: 0 });
+    v.entity = 5000 + id;
+    coords.set(v.entity, pos);
+    buckets.set(v.entity, bucket);
+    V.addVehicle(v);
+    return v;
+  };
+  const hit = (a: Ch, v: Ch) => H.hooks.playerHit.run(a.player, v.player, 0);
+  const fight = () => Z.runningSzenario()!.cap!.fight;
+  const done = () => vi.advanceTimersByTimeAsync(90_000);
+  const abort = async () => {
+    gang.task += 1;
+    await vi.advanceTimersByTimeAsync(1000);
+  };
+
+  it('keine Begegnung (Staat nie im Umkreis) → gespeichert, aber nicht gewertet', async () => {
+    startGang();
+    Z.capTick();
+    await done();
+    expect(results()[0]!.params[2]).toBe('none');
+    expect(tail()).toEqual([0, 1, 0, 0, 0, 0, 0, 'done', 'no_encounter', 0, 0]); // Starter ohne Gefecht = nicht beteiligt
+    expect(C.capHistoryOf(13)).toEqual([]);
+  });
+
+  it('Begegnung ohne Gefecht: Spitzen Mitglieder/Fahrzeuge (nur im Umkreis, gleiche Dimension, Staat im Dienst) – nicht gewertet', async () => {
+    at(10, 12, 0, 0);
+    at(11, 14, 0, 0);
+    at(12, 16, 0, 0);
+    cops[2]!.duty = false; // außer Dienst: zählt fürs Cap (Bestand), nicht als Mitglied der Begegnung
+    vehicle(1, 2, [20, 0, 0]); // Streifenwagen im Umkreis
+    vehicle(2, 13, [15, 0, 0]); // Fahrzeug der Angreifer
+    vehicle(3, 3, [500, 0, 0]); // FIB außerhalb
+    vehicle(4, 2, [20, 0, 0], 7); // andere Dimension
+    vehicle(5, 0, [20, 0, 0]); // Privatfahrzeug
+    startGang();
+    Z.capTick();
+    expect(Z.runningSzenario()!.cap).toMatchObject({ encounter: true, fight: false, stateMembersPeak: 2, stateVehiclesPeak: 1, badVehiclesPeak: 1 });
+    await done();
+    expect(results()[0]!.params.slice(2, 4)).toEqual(['none', 3]); // state_peak (Cap) zählt den Beamten außer Dienst mit
+    expect(tail()).toEqual([2, 1, 1, 1, 0, 0, 0, 'done', 'no_fight', 0, 0]);
+    expect(C.capHistoryOf(13)).toEqual([]);
+  });
+
+  it('Begegnung auch nur über Fahrzeuge; Dimension des Starters zählt', () => {
+    const cap = C.newCapRun({ stateMax: 10, badMax: 10 });
+    expect(C.trackEncounter(cap, { stateMembers: 0, badMembers: 1, stateVehicles: 0, badVehicles: 0 })).toBe(false);
+    expect(C.trackEncounter(cap, { stateMembers: 0, badMembers: 0, stateVehicles: 2, badVehicles: 1 })).toBe(true);
+    expect(C.trackEncounter(cap, { stateMembers: 3, badMembers: 1, stateVehicles: 0, badVehicles: 0 })).toBe(false); // nur einmal „beginnt“
+    expect(cap).toMatchObject({ encounter: true, stateMembersPeak: 3, badMembersPeak: 1, stateVehiclesPeak: 2, badVehiclesPeak: 1 });
+    // Beamter am Ort, aber in einer anderen Dimension → keine Begegnung
+    buckets.set(10, 5);
+    at(10, 12, 0, 0);
+    startGang();
+    Z.capTick();
+    expect(Z.runningSzenario()!.cap!.encounter).toBe(false);
+  });
+
+  it('Gefecht nur zwischen den Seiten im Umkreis: kein Friendly Fire, keine Unbeteiligten, nicht außerhalb, kein Admindienst', async () => {
+    at(10, 12, 0, 0);
+    at(12, 14, 0, 0);
+    at(22, 12, 0, 0); // GOV: nicht Staat-Seite
+    at(3, 12, 0, 0); // Zivilist
+    at(11, 500, 0, 0); // Beamter außerhalb
+    startGang();
+    await hit(cops[0]!, cops[2]!); // Friendly Fire Staat
+    await hit(cops[12]!, gang); // GOV
+    await hit(gang, civ); // Unbeteiligter
+    await hit(civ, gang);
+    await hit(cops[1]!, gang); // außerhalb des Umkreises
+    await hit(gang, cops[1]!);
+    cops[0]!.duty = false;
+    await hit(cops[0]!, gang); // außer Dienst = unbeteiligt
+    cops[0]!.duty = true;
+    cops[0]!.aduty = true;
+    await hit(cops[0]!, gang); // Admindienst
+    cops[0]!.aduty = false;
+    buckets.set(12, 3);
+    await hit(cops[2]!, gang); // andere Dimension
+    expect(fight()).toBe(false);
+    await hit(gang, cops[0]!); // Angreifer trifft Beamten
+    expect(fight()).toBe(true);
+    expect(Z.runningSzenario()!.cap!.encounter).toBe(true);
+    await abort();
+  });
+
+  it('Treffer über weapons/damage.ts lösen den Hook aus (nach Distanzprüfung)', async () => {
+    at(10, 12, 0, 0);
+    startGang();
+    D.handleWeaponDamage(gang.player, { hitGlobalId: 10, weaponType: 0xa2719263 | 0, weaponDamage: 50 }); // Faust aus 2 m
+    await Promise.resolve();
+    expect(fight()).toBe(true);
+    await abort();
+    // verworfener Treffer (Faust aus 30 m) zählt nicht
+    Z.resetSzenarioState();
+    at(10, 40, 0, 0);
+    startGang();
+    D.handleWeaponDamage(gang.player, { hitGlobalId: 10, weaponType: 0xa2719263 | 0, weaponDamage: 50 });
+    await Promise.resolve();
+    expect(fight()).toBe(false);
+    await abort();
+  });
+
+  it('Sieger nach lebenden Beteiligten im Umkreis: Staat mehr → Staatssieg trotz Tresor auf; Bewusstlose/Tote zählen nicht', async () => {
+    for (const src of [10, 11, 12]) at(src, 12, 0, 0);
+    startGang();
+    Z.capTick();
+    await hit(cops[0]!, gang);
+    await hit(cops[1]!, gang);
+    await hit(gang, cops[2]!); // getroffen werden macht ebenfalls beteiligt
+    await done();
+    expect(results()[0]!.params[2]).toBe('state');
+    expect(tail().slice(4)).toEqual([1, 3, 1, 'done', 'fight', 3, 1]);
+    expect(C.capHistoryOf(13)).toEqual(['state']);
+    expect(C.capEntriesOf(13)[0]).toEqual({ winner: 'state', fight: true, aliveState: 3, aliveBad: 1 });
+    // zweiter Lauf: Beamte niedergestreckt/tot → Angreifer gewinnen trotz Abbruch
+    Z.szenarioById(2)!.cooldownUntil = null; // Cooldown nach Tresor auf
+    Z.resetSzenarioState();
+    executed.length = 0;
+    startGang();
+    await hit(gang, cops[0]!);
+    cops[0]!.dead = true;
+    cops[1]!.smgKnockdown = true;
+    cops[2]!.dead = true;
+    await abort();
+    expect(results()[0]!.params[2]).toBe('bad');
+    expect(tail().slice(4)).toEqual([1, 0, 1, 'abort', 'fight', 1, 1]);
+  });
+
+  it('Gleichstand → Ausgang entscheidet (Tresor auf = Angreifer, Abbruch = Staat)', async () => {
+    at(10, 12, 0, 0);
+    startGang();
+    await hit(cops[0]!, gang);
+    await done();
+    expect(results()[0]!.params[2]).toBe('bad');
+    expect(tail().slice(5)).toEqual([1, 1, 'done', 'fight_tie', 1, 1]);
+    Z.szenarioById(2)!.cooldownUntil = null; // Cooldown nach Tresor auf
+    Z.resetSzenarioState();
+    executed.length = 0;
+    startGang();
+    await hit(cops[0]!, gang);
+    await abort();
+    expect(results()[0]!.params[2]).toBe('state');
+    expect(tail().slice(5)).toEqual([1, 1, 'abort', 'fight_tie', 1, 1]);
+  });
+
+  it('decideResult: Tabelle inkl. bisheriger Regel (capCountWithoutFight)', () => {
+    const mk = (encounter: boolean, f: boolean, statePeak = 0) => ({ ...C.newCapRun({ stateMax: 10, badMax: 10 }), encounter, fight: f, statePeak });
+    const d = (cap: ReturnType<typeof mk>, o: 'done' | 'abort', s: number, b: number, old = false) => {
+      const r = C.decideResult(cap, o, { state: s, bad: b }, old);
+      return [r.winner, r.reason];
+    };
+    expect(d(mk(true, true), 'done', 3, 2)).toEqual(['state', 'fight']);
+    expect(d(mk(true, true), 'abort', 1, 2)).toEqual(['bad', 'fight']);
+    expect(d(mk(true, true), 'abort', 0, 0)).toEqual(['state', 'fight_tie']);
+    expect(d(mk(true, false), 'done', 5, 1)).toEqual([null, 'no_fight']);
+    expect(d(mk(false, false), 'abort', 0, 1)).toEqual([null, 'no_encounter']);
+    expect(d(mk(true, false, 2), 'abort', 2, 1, true)).toEqual(['state', 'old_rule']);
+    expect(d(mk(false, false, 0), 'abort', 0, 1, true)).toEqual([null, 'no_state']);
+    expect(d(mk(false, false, 0), 'done', 0, 1, true)).toEqual(['bad', 'old_rule']);
+    expect(d(mk(true, true), 'done', 1, 3, true)).toEqual(['bad', 'fight']); // Gefecht geht der alten Regel vor
+  });
+
+  it('Gewichtung nach Deutlichkeit (Einstellung, Standard aus): knapper Sieg zählt anteilig, abgerundet', () => {
+    const base = { dynamic: true, baseState: 10, baseBad: 10, history: 5, step: 1, maxBonus: 5 };
+    const close = { winner: 'bad' as const, fight: true, aliveState: 2, aliveBad: 3 };
+    const clear = { winner: 'bad' as const, fight: true, aliveState: 2, aliveBad: 4 };
+    expect(C.isClearWin(clear)).toBe(true);
+    expect(C.isClearWin(close)).toBe(false);
+    expect(C.isClearWin({ winner: 'state', fight: true, aliveState: 1, aliveBad: 0 })).toBe(true);
+    expect(C.isClearWin({ ...clear, fight: false })).toBe(false);
+    expect(C.computeCaps([close, close], base)).toMatchObject({ stateMax: 12, saldo: 2 }); // Standard 100 % = wie bisher
+    const w = { ...base, closeWinPercent: 50, clearWinRatioPercent: 200 };
+    expect(C.computeCaps([close], w)).toMatchObject({ stateMax: 10, saldo: 0.5 }); // halber Platz → abgerundet
+    expect(C.computeCaps([close, close], w)).toMatchObject({ stateMax: 11, saldo: 1 });
+    expect(C.computeCaps([clear, close], w)).toMatchObject({ stateMax: 11, saldo: 1.5 });
+    expect(C.computeCaps(['bad', close], w)).toMatchObject({ stateMax: 11 }); // ohne Gefecht (bisherige Regel) voll
+    const third = { ...w, closeWinPercent: 30 };
+    expect(C.computeCaps([close, close, close, close], third)).toMatchObject({ stateMax: 11 }); // 120 % → 1 (ganzzahlig, ohne Gleitkomma-Rest)
+    expect(C.computeCaps([close, close, close], { ...w, closeWinPercent: 34 })).toMatchObject({ stateMax: 11 });
+    expect(C.computeCaps([close, { ...close, winner: 'state', aliveState: 3, aliveBad: 2 }], w)).toMatchObject({ stateMax: 10, badMax: 10, saldo: 0 });
+  });
+
+  it('Persistenz: Laden mit neuen Spalten (nur gewertete in der Bilanz), letzte Ergebnisse in /szenariocap', async () => {
+    const queries: string[] = [];
+    await C.loadSzenarioResults({
+      async query<T extends Row = Row>(s: string): Promise<T[]> {
+        queries.push(s);
+        if (s.includes('ROW_NUMBER'))
+          return [
+            { fraction_id: 13, winner: 'state', fight: 1, state_alive: 4, bad_alive: 1 },
+            { fraction_id: 13, winner: 'bad', fight: null, state_alive: null, bad_alive: null }, // Altbestand vor V082
+          ] as unknown as T[];
+        return [
+          {
+            szenario_id: 2, fraction_id: 13, winner: 'state', reason: 'fight', outcome: 'done', fight: 1, state_members_peak: 6, bad_members_peak: 5,
+            state_vehicles_peak: 2, bad_vehicles_peak: 1, state_alive: 4, bad_alive: 1, state_involved: 5, bad_involved: 3, created_at: '2026-12-14 20:15:00',
+          },
+          {
+            szenario_id: 2, fraction_id: 13, winner: 'none', reason: 'no_fight', outcome: 'abort', fight: 0, state_members_peak: 3, bad_members_peak: 4,
+            state_vehicles_peak: 1, bad_vehicles_peak: 0, state_alive: 3, bad_alive: 4, created_at: '2026-12-14 19:00:00',
+          },
+          { szenario_id: 2, fraction_id: 13, winner: 'bad', reason: null, outcome: null, fight: 0, created_at: '2026-12-13 18:00:00' },
+        ] as unknown as T[];
+      },
+      execute: fakeDb.execute,
+    });
+    expect(queries[0]).toContain("`winner` IN ('state', 'bad')");
+    expect(queries[1]).toContain('LIMIT ?');
+    expect(queries[1]).toContain('`state_involved`, `bad_involved`');
+    expect(C.capEntriesOf(13)).toEqual([
+      { winner: 'state', fight: true, aliveState: 4, aliveBad: 1 },
+      { winner: 'bad', fight: false, aliveState: 0, aliveBad: 0 },
+    ]);
+    const lines = C.recentCapResults().map(C.resultLine);
+    expect(lines).toEqual([
+      '14.12. 20:15 Szenario 2 gegen Fraktion 13: Sieg Staat (Gefecht – mehr lebende Beteiligte; Tresor auf) – Beteiligte 5/3, lebende Beteiligte am Ende 4/1, Gefecht ja, anwesend max. 6/5, Fahrzeuge 2/1',
+      '14.12. 19:00 Szenario 2 gegen Fraktion 13: ohne Wertung (Begegnung ohne Gefecht – nicht gewertet; abgebrochen) – Beteiligte 0/0, lebende Beteiligte am Ende 3/4, Gefecht nein, anwesend max. 3/4, Fahrzeuge 1/0',
+      '13.12. 18:00 Szenario 2 gegen Fraktion 13: Sieg Fraktion 13 (ohne Gefecht nach bisheriger Regel; Tresor auf) – Beteiligte 0/0, lebende Beteiligte am Ende 0/0, Gefecht nein, anwesend max. 0/0, Fahrzeuge 0/0',
+
+    ]);
+    // /szenariocap zeigt die letzten Ergebnisse unter der Bilanz
+    const admin = cops[13]!;
+    perm.setAdminLevel(admin.player, 3);
+    try {
+      const msg = '/szenariocap';
+      await registry.commandHandler(msg)!({ p: admin.player, c: admin, message: msg, words: [msg], check: [msg] });
+      const shown = notes(admin.player.id);
+      expect(shown).toContain('Fraktion 13 (13): 1 Siege Angreifer / 1 Siege Staat → Cap Staat 10 / Fraktion 13 10');
+      expect(shown).toContain('Letzte 3 Szenarien (Zahlen Staat/Angreifer):');
+      expect(shown.at(-1)).toBe(lines[2]);
+    } finally {
+      perm.setAdminLevel(admin.player, 0);
+    }
+    // laufendes Speichern: nicht gewertetes Ergebnis landet in der Liste, nicht in der Bilanz
+    startGang();
+    await done();
+    expect(C.recentCapResults()[0]).toMatchObject({ winner: null, reason: 'no_encounter', outcome: 'done' });
+    expect(C.capEntriesOf(13)).toHaveLength(2);
+  });
+
+  /* Betreiber-Entscheidungen 14.12.2026 */
+  it('nur Beteiligte zählen: Zuschauer im Umkreis nicht, Friendly Fire macht nicht beteiligt, Getroffene schon', async () => {
+    for (const src of [10, 11, 12, 13]) at(src, 12, 0, 0); // vier Beamte im Dienst am Ort
+    startGang();
+    Z.capTick();
+    await hit(cops[0]!, gang); // Schütze + Getroffener beteiligt
+    await hit(cops[1]!, cops[2]!); // Friendly Fire: beide nicht beteiligt
+    await hit(gang, cops[3]!); // getroffen = beteiligt
+    const cap = Z.runningSzenario()!.cap!;
+    expect(C.involvedCounts(cap)).toEqual({ state: 2, bad: 1 });
+    expect([...cap.involved.keys()].sort()).toEqual([gang.characterId, cops[0]!.characterId, cops[3]!.characterId].sort());
+    expect(cap.stateMembersPeak).toBe(4); // anwesend bleibt Information
+    await done();
+    // ohne Zuschauer: 2 lebende Beteiligte Staat gegen 1 → Staat; mit Zuschauern wären es 4/1 gewesen
+    expect(results()[0]!.params[2]).toBe('state');
+    expect(tail()).toEqual([4, 1, 0, 0, 1, 2, 1, 'done', 'fight', 2, 1]);
+  });
+
+  it('Zuschauer entscheiden kein Gefecht: 1 gegen 1 Beteiligte trotz 3 zusehender Beamter = Gleichstand', async () => {
+    for (const src of [10, 11, 12]) at(src, 12, 0, 0);
+    startGang();
+    await hit(gang, cops[0]!);
+    await done();
+    expect(results()[0]!.params[2]).toBe('bad'); // Gleichstand, Tresor auf
+    expect(tail().slice(5, 9)).toEqual([1, 1, 'done', 'fight_tie']);
+  });
+
+  it('Beteiligte außerhalb des Umkreises (Rückzug) oder nach Dienstende zählen nicht als lebend', async () => {
+    human.fractionId = 13; // zweiter Angreifer
+    try {
+      at(2, 12, 0, 0);
+      for (const src of [10, 11]) at(src, 12, 0, 0);
+      startGang();
+      await hit(gang, cops[0]!);
+      await hit(human, cops[1]!);
+      at(2, 500, 0, 0); // zweiter Angreifer zieht sich zurück
+      cops[1]!.duty = false; // Beamter geht außer Dienst → keine Staat-Seite mehr
+      await done();
+      expect(tail().slice(5)).toEqual([1, 1, 'done', 'fight_tie', 2, 2]);
+    } finally {
+      human.fractionId = 31;
+    }
+  });
+
+  it('Zeitfenster szenario.capInvolvedMinutes: alte Beteiligung verfällt (Standard 0 = bis Ende beteiligt)', async () => {
+    const cap = C.newCapRun({ stateMax: 10, badMax: 10 });
+    C.markInvolved(cap, 1, 'state', 0);
+    expect(C.isInvolved(cap, 1, 'state', 3_600_000, 0)).toBe(true);
+    expect(C.isInvolved(cap, 1, 'state', 61_000, 60_000)).toBe(false);
+    expect(C.isInvolved(cap, 1, 'bad', 0, 0)).toBe(false); // falsche Seite
+    C.markInvolved(cap, 1, 'state', 50_000);
+    expect(C.isInvolved(cap, 1, 'state', 61_000, 60_000)).toBe(true);
+    // im Lauf: cops[0] trifft zu Beginn, cops[1] kurz vor Ende; Fenster 1 min → nur cops[1] zählt
+    await settings.setSetting(fakeDb, 'szenario.capInvolvedMinutes', 1, 1);
+    for (const src of [10, 11]) at(src, 12, 0, 0);
+    startGang();
+    await hit(cops[0]!, gang);
+    await vi.advanceTimersByTimeAsync(75_000);
+    await hit(cops[1]!, gang);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(tail().slice(5)).toEqual([1, 1, 'done', 'fight_tie', 2, 1]);
+  });
+
+  it('Staatsseite: LSPD/FIB/Army im Dienst; DOJ/GOV und andere nur im Spezialdienst (Specialduty)', async () => {
+    const st = (fractionId: number, duty: boolean, specialduty: boolean) => Z.isStateOnDuty({ fractionId, duty, specialduty });
+    expect([2, 3, 7].map((f) => st(f, true, false))).toEqual([true, true, true]);
+    expect([2, 3, 7].map((f) => st(f, false, false))).toEqual([false, false, false]);
+    expect(st(6, true, false)).toBe(false); // DOJ/GOV normales Mitglied im Dienst
+    expect(st(6, true, true)).toBe(true); // Secret Service im Spezialdienst
+    expect(st(6, false, true)).toBe(false); // Spezialdienst ohne Dienst (inkonsistent) zählt nicht
+    expect(st(1, true, false)).toBe(false); // SAMD
+    // im Lauf: GOV ohne Spezialdienst trifft → kein Gefecht, nicht beteiligt; mit Spezialdienst → Gefecht
+    const gov = cops[12]!;
+    at(gov.player.id, 12, 0, 0);
+    startGang();
+    await hit(gov, gang);
+    await hit(gang, gov);
+    expect(fight()).toBe(false);
+    expect(Z.runningSzenario()!.cap!.involved.size).toBe(0);
+    gov.specialduty = true;
+    await hit(gov, gang);
+    expect(fight()).toBe(true);
+    expect(C.involvedCounts(Z.runningSzenario()!.cap!)).toEqual({ state: 1, bad: 1 });
+    await done();
+    expect(tail().slice(5)).toEqual([1, 1, 'done', 'fight_tie', 1, 1]);
+  });
+
+  it('Gewichtung in /settings: Kategorie, Beschriftung, Grenzen, Standard aus, live wirksam', async () => {
+    const close = settings.settingSpec('szenario.capCloseWinPercent')!;
+    const ratio = settings.settingSpec('szenario.capClearWinRatioPercent')!;
+    const win = settings.settingSpec('szenario.capInvolvedMinutes')!;
+    for (const s of [close, ratio, win]) {
+      expect(s.category).toBe('Szenarien');
+      expect(s.hint).toBeTruthy();
+    }
+    expect(close).toMatchObject({ type: 'int', default: 100, min: 0, max: 100 });
+    expect(ratio).toMatchObject({ type: 'int', default: 200, min: 100, max: 1000 });
+    expect(win).toMatchObject({ type: 'int', default: 0, min: 0, max: 60 });
+    expect(close.label).toContain('knapper Gefechtssieg');
+    expect(ratio.label).toContain('deutlich');
+    expect(await settings.setSetting(fakeDb, 'szenario.capCloseWinPercent', 150, 1)).toEqual({ error: 'Erlaubt: 0–100.' });
+    // zwei knappe Angreifer-Siege (3 gegen 2 Lebende): Standard = voll → Staat +2; mit 50 % → +1 (sofort, ohne Neustart)
+    const entry = { winner: 'bad' as const, fight: true, aliveState: 2, aliveBad: 3 };
+    for (let i = 0; i < 2; i++) {
+      const cap = C.newCapRun({ stateMax: 10, badMax: 10 });
+      cap.fight = true;
+      await C.recordSzenarioResult(2, 13, { winner: 'bad', reason: 'fight', outcome: 'done', aliveState: entry.aliveState, aliveBad: entry.aliveBad }, cap);
+    }
+    expect(C.capsForFraction(13).stateMax).toBe(12);
+    expect(C.capInfoLines()[0]).not.toContain('knapper Gefechtssieg');
+    await settings.setSetting(fakeDb, 'szenario.capCloseWinPercent', 50, 1);
+    expect(C.capsForFraction(13).stateMax).toBe(11);
+    expect(C.capInfoLines()[0]).toContain('knapper Gefechtssieg zählt 50 % (deutlich ab 200 %)');
+    // Schwelle „deutlich“ auf 150 %: 3 gegen 2 gilt nun als deutlich → wieder voll
+    await settings.setSetting(fakeDb, 'szenario.capClearWinRatioPercent', 150, 1);
+    expect(C.capsForFraction(13).stateMax).toBe(12);
+    // neuer Lauf übernimmt die Grenze beim Start
+    startGang();
+    expect(Z.runningSzenario()!.cap!.stateMax).toBe(12);
+    await abort();
+  });
+});
+

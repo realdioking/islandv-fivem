@@ -11,6 +11,7 @@ import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { defineSetting } from '../core/server-settings';
 import { every } from '../core/timers';
+import { elapsedClock } from '../core/tick-clock';
 import { setVoiceRange } from '../keypress/voice';
 import { executorName, findParagraph } from '../laptop/akte';
 import { archiveCrimes } from '../laptop/akte-archive';
@@ -246,7 +247,11 @@ export function registerPrison(): void {
       if (c?.inPrison && !c.aduty) applyPrisonClothes(p, c.gender);
     }, 5000);
   });
+  // Gesamtprüfung 13.12.2026 (Takt-Drift, Performance-Review Fund 7): Resthaft (prisonTime, Sekunden – DB-Format
+  // unverändert ganzzahlig) um die echte vergangene Zeit verringern statt fest 1 s je Lauf.
+  const clock = elapsedClock();
   every('prisonCheck', 1000, () => {
-    for (const c of [...characters.values()]) prisonTick(c);
+    const seconds = clock.take();
+    for (const c of [...characters.values()]) prisonTick(c, seconds);
   });
 }

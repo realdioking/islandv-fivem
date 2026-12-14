@@ -1,6 +1,6 @@
 import { RateLimiter } from '../../shared/ratelimit';
 import { parseArgs, ValidationError, type ArgSpec, type ParsedArgs } from '../../shared/validation';
-import { createLogger } from './logger';
+import { characterIdFor, createLogger, type LogFields } from './logger';
 import { players, type IvPlayer } from './player';
 
 /**
@@ -41,30 +41,71 @@ export function onClient<S extends readonly ArgSpec<unknown>[]>(
     // Kein Anlegen hier: Events nach playerDropped dürfen keinen neuen Registereintrag erzeugen.
     const player = players.find(src);
     if (!player) return;
+    // Gesamtprüfung 13.12.2026: Ablehnungen/Fehler zusätzlich mit Feldern (event, player, accountId, characterId)
+    // für strukturiertes Logging (islandv_log_format=json). Nur Kennungen – nie Argumente oder Rohdaten des Clients.
     if (!limiter.take(`${src}:${name}`, cost)) {
-      log.warn(`Ratenlimit: ${name} von Spieler ${src}`);
+      log.warn(`Ratenlimit: ${name} von Spieler ${src}`, eventLogFields(name, player));
       return;
     }
     if (requireLogin && player.accountId === null) {
-      log.debug(`${name} von nicht eingeloggtem Spieler ${src} verworfen`);
+      log.debug(`${name} von nicht eingeloggtem Spieler ${src} verworfen`, eventLogFields(name, player));
       return;
     }
     if (requireExpectation && !consumeExpectation(player, name)) {
-      log.warn(`Unerwarteter Callback ${name} von Spieler ${src} verworfen`);
+      log.warn(`Unerwarteter Callback ${name} von Spieler ${src} verworfen`, eventLogFields(name, player));
       return;
     }
     // Prüfungen (Ratenlimit, Login, Erwartung) beim Eingang wie bisher; nur die Ausführung wird eingereiht.
     const run = async (): Promise<void> => {
+      // Gesamtprüfung 13.12.2026: Laufzeit messen (ohne Wartezeit in der Schlange), langsame Handler als Warnung.
+      // Reine Messung – Ablauf, Rückgabe und Fehlerbehandlung bleiben unverändert.
+      const started = Date.now();
       try {
         const args = parseArgs(specs, raw);
         await handler(player, ...args);
       } catch (e) {
-        if (e instanceof ValidationError) log.warn(`Ungültige Daten für ${name} von Spieler ${src}: ${e.message}`);
-        else log.error(`Fehler in ${name} (Spieler ${src})`, e);
+        if (e instanceof ValidationError) log.warn(`Ungültige Daten für ${name} von Spieler ${src}: ${e.message}`, eventLogFields(name, player));
+        else log.error(`Fehler in ${name} (Spieler ${src})`, e, eventLogFields(name, player));
+      } finally {
+        const ms = Date.now() - started;
+        const limit = slowHandlerMs();
+        if (limit > 0 && ms > limit) log.warn(`Langsamer Handler: ${name} von Spieler ${src} brauchte ${ms} ms`, { ...eventLogFields(name, player), ms });
       }
     };
     return serial ? enqueueSerial(player.id, name, run) : run();
   });
+}
+
+/* ---------- Log-Felder und Laufzeitmessung (Gesamtprüfung 13.12.2026) ---------- */
+
+/** Standardschwelle für „langsamer Handler“ (ms); per Convar `islandv_log_slow_ms` änderbar, 0 = aus. */
+export const SLOW_HANDLER_MS = 200;
+let slowLimit: number | null = null;
+
+/** Schwelle (Convar beim ersten Gebrauch gelesen). */
+export function slowHandlerMs(): number {
+  if (slowLimit === null) {
+    let v = SLOW_HANDLER_MS;
+    try {
+      const g = globalThis as { GetConvar?: (n: string, fb: string) => string };
+      const raw = typeof g.GetConvar === 'function' ? g.GetConvar('islandv_log_slow_ms', String(SLOW_HANDLER_MS)) : '';
+      const n = Number(raw);
+      if (String(raw).trim() !== '' && Number.isFinite(n) && n >= 0) v = Math.floor(n);
+    } catch {
+      // Convar nicht lesbar: Standard behalten
+    }
+    slowLimit = v;
+  }
+  return slowLimit;
+}
+/** Für Tests/Diagnose: Schwelle setzen; `null` = erneut aus der Convar lesen. */
+export function setSlowHandlerMs(ms: number | null): void {
+  slowLimit = ms;
+}
+
+/** Kennungen eines Client-Events für strukturierte Logs (keine Eventargumente, keine Identifier/Tokens). */
+function eventLogFields(name: string, player: IvPlayer): LogFields {
+  return { event: name, player: player.id, accountId: player.accountId ?? undefined, characterId: characterIdFor(player.accountId) };
 }
 
 /* ---------- Serialisierung je Spieler (13.12.2026, Betreiberfreigabe) ----------

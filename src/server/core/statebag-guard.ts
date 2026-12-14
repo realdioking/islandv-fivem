@@ -17,6 +17,8 @@ export const PROTECTED_KEYS = new Set([
   'id', 'invisible', 'isCarrying', 'isPlayer', 'name', 'spy', 'teamVer', 'voiceRange', 'walkingStyle',
   // Phase 3: Lautsprecher (1:1, Gruppe) und Haaransatz
   'speakerPartner', 'speakerGroup', 'hairStyle',
+  // VOICE 14.12.2026: eigener Mute (server/voice/mute.ts)
+  'voiceMuted',
 ]);
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);

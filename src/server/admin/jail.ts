@@ -7,6 +7,8 @@ import { hooks } from '../core/hooks';
 import { announceAll, notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { every } from '../core/timers';
+import { KeyedJobs } from '../core/tick-clock';
+import { createLogger } from '../core/logger';
 import { arg } from '../../shared/validation';
 import { toDbDateTime } from '../../shared/datetime';
 import { logAdmin } from './log';
@@ -297,7 +299,12 @@ export function registerJail(): void {
     notify(p, 'red', 'Checkpoint Prison', `Du bist noch in der Checkpoint Prison! ${c.cpjailCheckpointsDone}/${c.cpjailCheckpointsTotal} Checkpoints. Grund: ${c.cpjailReason ?? ''}`);
   });
 
-  every('jailCheck', 1000, async () => {
-    for (const c of [...characters.values()]) await jailTick(c);
+  // Gesamtprüfung 13.12.2026 (Takt-Drift, Performance-Review Fund 7): Admin-Knast endet über den Zeitstempel
+  // adminJailTime (keine Taktzählung); die Entlassung (DB) eines Spielers hält die Prüfung der anderen nicht mehr auf –
+  // je Charakter höchstens ein laufender Job, der Takt wartet nicht darauf.
+  const jailLog = createLogger('jail');
+  const jobs = new KeyedJobs<number>((id, e) => jailLog.error(`Knast-Tick für Charakter ${id} fehlgeschlagen`, e));
+  every('jailCheck', 1000, () => {
+    for (const c of [...characters.values()]) jobs.start(c.characterId, () => jailTick(c));
   });
 }

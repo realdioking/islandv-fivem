@@ -31,6 +31,10 @@ import { characterOf, characters, type Character } from './character';
  * - ACH-Erweiterung (docs/specs/ACH-erfolge-erweiterung.md): Rennen, Wettbewerbe, Jagd, Wartung, Dienstzeit, IslaPic,
  *   Auftragsbrett; trackAchievementById für Abrechnungen mit Offline-Empfängern, Zustands-Lader anderer Systeme beim
  *   Laden (IslaPic-Likes/-Follower), Saison-Ziele (live, nur Anzeige), Abzeichen-Feld für IslaPic-Profile.
+ * - CRIMEX (13.12.2026, docs/specs/CRIMEX-wertsachen-hehler.md): „Untergrund“ um Einbruch (crime/burglary.ts: nach
+ *   erfolgreichem Aufbrechen und Betreten, einmal je Einbruch), Schmuggel (economy/smuggling.ts: nur Ergebnis
+ *   „delivered“) und Geldwäsche (economy/laundering.ts: Schwarzgeld-Betrag erst nach erfolgreicher Gutschrift aufs
+ *   Firmenkonto bzw. Abholung des sauberen Geldes) erweitert.
  * - Anzeige: Profil-App des Handys (Bereich „Erfolge“, Event achievements_request → smartphone_setAchievements) und
  *   Chatbefehl /erfolge (Kurzübersicht).
  */
@@ -66,7 +70,11 @@ export type AchievementStat =
   | 'socialPosts'
   | 'socialLikes'
   | 'socialFollowers'
-  | 'contractsDone';
+  | 'contractsDone'
+  // CRIMEX 13.12.2026 (docs/specs/CRIMEX-wertsachen-hehler.md): Einbruch, Schmuggel, Geldwäsche
+  | 'burglaries'
+  | 'smuggleDeliveries'
+  | 'launderedAmount';
 
 export interface AchievementDef {
   /** dauerhafte ID (Spalte achievement_id) – nie umbenennen */
@@ -155,11 +163,23 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = Object.freeze([
   A('contract_1', 'Auftrag erledigt', 'Schließe einen Auftrag vom Auftragsbrett als Auftragnehmer ab.', 'Untergrund', 'contractsDone', 1, 'fas fa-handshake'),
   A('contract_10', 'Verlässlicher Partner', 'Schließe 10 Aufträge vom Auftragsbrett als Auftragnehmer ab.', 'Untergrund', 'contractsDone', 10, 'fas fa-handshake'),
   A('contract_50', 'Diskreter Profi', 'Schließe 50 Aufträge vom Auftragsbrett als Auftragnehmer ab.', 'Untergrund', 'contractsDone', 50, 'fas fa-handshake'),
+  // ---- CRIMEX 13.12.2026: Einbruch (je erfolgreich aufgebrochenem Haus), Schmuggel (nur abgelieferte Ware), Geldwäsche ($) ----
+  A('burglary_1', 'Langfinger', 'Brich erfolgreich in ein Haus ein.', 'Untergrund', 'burglaries', 1, 'fas fa-key'),
+  A('burglary_10', 'Fassadenkünstler', 'Brich erfolgreich in 10 Häuser ein.', 'Untergrund', 'burglaries', 10, 'fas fa-key'),
+  A('burglary_50', 'Meisterdieb', 'Brich erfolgreich in 50 Häuser ein.', 'Untergrund', 'burglaries', 50, 'fas fa-key'),
+  A('smuggle_1', 'Ware ist angekommen', 'Liefere eine Schmuggelkiste erfolgreich ab.', 'Untergrund', 'smuggleDeliveries', 1, 'fas fa-box'),
+  A('smuggle_10', 'Schmugglerin, Schmuggler', 'Liefere 10 Schmuggelkisten erfolgreich ab.', 'Untergrund', 'smuggleDeliveries', 10, 'fas fa-box'),
+  A('smuggle_50', 'König der Schmugglerrouten', 'Liefere 50 Schmuggelkisten erfolgreich ab.', 'Untergrund', 'smuggleDeliveries', 50, 'fas fa-box'),
+  A('launder_10k', 'Saubere Sache', 'Wasche insgesamt 10.000 $ Schwarzgeld.', 'Untergrund', 'launderedAmount', 10_000, 'fas fa-tint'),
+  A('launder_100k', 'Waschsalon', 'Wasche insgesamt 100.000 $ Schwarzgeld.', 'Untergrund', 'launderedAmount', 100_000, 'fas fa-tint'),
+  A('launder_1m', 'Weiße Weste', 'Wasche insgesamt 1.000.000 $ Schwarzgeld.', 'Untergrund', 'launderedAmount', 1_000_000, 'fas fa-tint'),
 ]);
 
 /** Anzeige-Einheit für Zähler, die intern feiner zählen (Dienstzeit in Minuten → Anzeige in Stunden) */
 const STAT_UNIT: Partial<Record<AchievementStat, { divisor: number; label: string }>> = {
   dutyMinutes: { divisor: 60, label: 'Std.' },
+  // CRIMEX 13.12.2026: gewaschene Summe zählt in $ (Anzeige mit Einheit)
+  launderedAmount: { divisor: 1, label: '$' },
 };
 
 /**

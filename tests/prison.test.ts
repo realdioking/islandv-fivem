@@ -214,6 +214,19 @@ describe('Haftzeit (checkTime)', () => {
     expect(notes(3)).toContain('Du bist aus dem Knast!');
     expect(crook.inv.getItemAmount(234)).toBe(0);
   });
+  it('Gesamtprüfung 13.12.2026 (Takt-Drift): rechnet die gemessenen Sekunden an, Speicherformat bleibt ganzzahlig', () => {
+    crook.inPrison = true;
+    crook.prisonTime = 10;
+    coords.set(3, [0, 0, 0]);
+    P.prisonTick(crook, 4); // Takt kam unter Last erst nach 4 s
+    expect(crook.prisonTime).toBe(6);
+    expect(Number.isInteger(crook.prisonTime)).toBe(true);
+    P.prisonTick(crook, 5);
+    expect(crook.prisonTime).toBe(1);
+    P.prisonTick(crook, 5); // Restzeit kleiner als der Schritt: Entlassung, kein negativer Wert
+    expect(crook.inPrison).toBe(false);
+    expect(crook.prisonTime).toBe(0);
+  });
   it('außerhalb des Gefängnisses: nur „wieder frei“', () => {
     crook.inPrison = true;
     crook.prisonTime = 1;

@@ -308,6 +308,13 @@ export function initKeybinds(): void {
     callRemote('press_y');
   });
 
+  // F1 (Loslassen) – Mikrofon stumm/an (VOICE 14.12.2026; der Server erzwingt den Mute, server/voice/mute.ts)
+  bindKey('voice_mute', 'Mikrofon stumm/an', 'F1', undefined, () => {
+    player.clearAFK();
+    if (player.chat) return;
+    callRemote('voice_toggleMute');
+  });
+
   // F2 – Smartphone
   bindKey('phone', 'Smartphone', 'F2', () => {
     player.clearAFK();

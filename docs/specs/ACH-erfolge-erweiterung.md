@@ -29,8 +29,7 @@ Linie unverändert: **keine Geld- oder Item-Belohnung**, nur Langzeitmotivation.
 
 Kalender/Events: Es gibt keine eindeutige Teilnahme-Stelle (nur Erinnerungen/Modi) → **weggelassen**.
 
-Bewusst **keine** Erfolge für Einbruch, Schmuggel, Geldwäsche (würde Kriminalität belohnen/Grind fördern). Nachrüstbar
-mit je einer Zeile `trackAchievement(c, '<stat>')` an der Erfolgsstelle plus Definitionen in `ACHIEVEMENTS`.
+Einbruch, Schmuggel und Geldwäsche waren zunächst bewusst ausgenommen; auf Betreiberwunsch (14.12.2026) nachgerüstet in Kategorie „Untergrund“ – siehe docs/specs/CRIMEX-wertsachen-hehler.md.
 
 ## Technik
 

@@ -14,6 +14,7 @@ import { notify } from '../core/notify';
 import { defineSetting } from '../core/server-settings';
 import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
 import { every } from '../core/timers';
+import { elapsedClock, KeyedJobs } from '../core/tick-clock';
 import { world } from '../core/world';
 import { fractionBankTransaction } from '../fraction/bank';
 import { itemByName } from '../inventory/catalog';
@@ -516,14 +517,14 @@ export function registerDeath(): void {
     if (medic && patient) await revive(medic, patient);
   });
 
-  every('deathCheck', 1000, async () => {
-    for (const c of [...characters.values()]) {
-      try {
-        await deathTick(c);
-      } catch (e) {
-        log.error(`Todes-Tick für Charakter ${c.characterId} fehlgeschlagen`, e);
-      }
-    }
+  // Gesamtprüfung 13.12.2026 (Takt-Drift, Performance-Review Fund 7): Verletzt-/Koma-Zeit um die echte vergangene
+  // Zeit verringern (deathTime/respawnTime bleiben ganzzahlige Sekunden); ein Respawn (DB) hält die anderen Spieler
+  // nicht mehr auf – je Charakter höchstens ein laufender Todes-Tick, der Takt wartet nicht darauf.
+  const clock = elapsedClock();
+  const jobs = new KeyedJobs<number>((id, e) => log.error(`Todes-Tick für Charakter ${id} fehlgeschlagen`, e));
+  every('deathCheck', 1000, () => {
+    const seconds = clock.take();
+    for (const c of [...characters.values()]) jobs.start(c.characterId, () => deathTick(c, seconds));
   });
 
 }

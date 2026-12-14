@@ -3,6 +3,33 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 14.12.2026 – Voice, Befehle, Saison, Wertsachen, Performance
+
+**Voice (pma-voice, ADR-005 umgesetzt)**
+- Sprachchat läuft jetzt über pma-voice: Reichweiten (3/9/27/63 m), Ring, Funk, Telefon, Gruppenanruf und Lautsprecher wie gewohnt, technisch stabiler; Funk- und Telefon-Effekt (Rauschen/Bandpass).
+- Neu: Mikrofon stummschalten mit F1 oder `/mute` (serverseitig erzwungen, auch Funk und Telefon); das HUD zeigt ein durchgestrichenes Mikrofon und „Stumm“. Endet beim Relog.
+- Neu: Handy → Einstellungen: Funk- und Telefon-Effekt (an/aus, leicht/normal/stark) und Lautstärke.
+- Funk-Push-to-Talk sendet jetzt direkt, ohne zusätzlich die Sprechtaste zu halten.
+- **server.cfg:** `ensure pma-voice` vor `islandv` und neue `voice_*`-Zeilen (siehe docs/specs/VOICE-pma.md).
+
+**Befehle**
+- Neu: `/befehle` öffnet ein Fenster mit allen Befehlen, die du gerade nutzen darfst – scrollbare Liste, Gruppen links, Filter oben; Klick schreibt den Befehl in den Chat. Teamränge und Zusatzrollen wirken sofort.
+- Adminbefehle verraten Spielern ohne Berechtigung keine Syntax mehr.
+
+**Szenarien**
+- Wer ein Szenario gewinnt, entscheidet das Gefecht: Es zählen nur Beteiligte (wer die Gegenseite trifft oder von ihr getroffen wird); Sieger ist die Seite mit mehr lebenden Beteiligten im Umkreis. Ohne Gefecht wird nicht gewertet (einstellbar). DOJ/Regierung zählen nur im Spezialdienst. Deutliche Siege können per /settings stärker gewichtet werden (Standard aus). `/szenariocap` zeigt die letzten 5 Szenarien.
+
+**Saison, Untergrund**
+- Saison-Wertung für Rennen (Punkte je Strecke) und Wettbewerbe über die Kalender-Saison, automatische Auswertung am Saisonende, „Letzte Saison“ in den Apps, `/saison`.
+- Einbruchsbeute: Halskette, Ring, Armbanduhr, Luxusuhr. Geheimer Hehler für alle (Schwarzgeld, Tageslimit, `/hehleradmin`); Gang-Hehler „Goldhandel“ kauft auch Schmuck/Uhren.
+- Neue Erfolge in „Untergrund“ für Einbruch, Schmuggel und Geldwäsche.
+
+**Performance und Betrieb**
+- Payday-, Knast- und Komazeit laufen auch unter Last in echter Zeit; ein hängender Spieler bremst die anderen nicht mehr.
+- Oberfläche: 12 große Bilder als WebP (12,5 → 2,4 MB), Schriften nur woff2/woff (−2,7 MB), doppelte CSS-Regeln zusammengefasst (2,16 → 1,81 MB, Gleichheit maschinell bewiesen), Funk-Symbol lokal, kein externer CDN-Link mehr.
+- Updates gehen auf dem Server nur live, wenn Typprüfung, alle Tests, Build und Smoke-Test bestehen (Notschalter `~/fivem/.skip-tests`).
+- Serverprotokoll optional als JSON (`islandv_log_format`), Event-Fehler mit Spieler/Charakter, langsame Handler (> 200 ms) werden gemeldet, Geheimnisse geschwärzt.
+
 ## 14.12.2026 – Performance- und Fehlerprüfung der neuen Systeme
 
 Berichte: `docs/reviews/2026-12-14-performance.md`, `docs/reviews/2026-12-14-architektur.md`.

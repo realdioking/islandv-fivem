@@ -3,7 +3,7 @@
 
         <div class="container" v-if="window == 'login'">
             <div class="d-flex flex-column">
-                <div class="login_logo"><img class="login_imglogo" :src="require('@/assets/window/Login/logo_beta.png')"></div>
+                <div class="login_logo"><img class="login_imglogo" :src="require('@/assets/window/Login/logo_beta.webp')"></div>
                 <div class="d-flex login_top login_top_text">Herzlich Willkommen</div>
                 <div class="login_reg">
 
@@ -51,7 +51,7 @@
         <div class="container" v-if="window == 'time'">
 
             <div class="d-flex flex-column">
-                <div class="login_logo"><img class="login_imglogo" :src="require('@/assets/window/Login/logo_beta.png')"></div>
+                <div class="login_logo"><img class="login_imglogo" :src="require('@/assets/window/Login/logo_beta.webp')"></div>
                 <div class="d-flex login_top login_top_text">Herzlich Willkommen</div>
                 <div class="login_reg">
 
@@ -66,7 +66,7 @@
 
         <div class="container" v-if="window == 'password'">
             <div class="d-flex flex-column">
-                <div class="login_logo"><img class="login_imglogo" :src="require('@/assets/window/Login/logo_beta.png')"></div>
+                <div class="login_logo"><img class="login_imglogo" :src="require('@/assets/window/Login/logo_beta.webp')"></div>
                 <div class="d-flex login_top login_top_text">Herzlich Willkommen</div>
                 <div class="login_reg">
 

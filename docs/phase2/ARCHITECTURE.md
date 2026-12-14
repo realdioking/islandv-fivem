@@ -83,7 +83,7 @@ Die Ordner unter `src/server` sind nach System (Domäne) geschnitten, nicht nach
 | CEF `browser.execute` | `SendNuiMessage` + Shim | `src/client/core/nui.ts`, `src/ui-bridge` |
 | `mp.keys.bind` | `RegisterKeyMapping` | `src/client/core/keys.ts` |
 | `mp.gui.cursor.show` | `SetNuiFocus` | `setCursor()` |
-| TeamSpeak/YaCA | pma-voice | ADR-005 |
+| TeamSpeak/YaCA | pma-voice (Brücke `src/server/voice/pma.ts`, `src/client/modules/voice.ts`; Convars in `docs/specs/VOICE-pma.md`) | ADR-005 |
 | `NAPI.Vehicle.CreateVehicle` | `CreateVehicleServerSetter` + State-Bag-Init | ADR-011 (Welle 3) |
 | Blips/Marker/Checkpoints | clientseitig aus Serverdaten | Welle 4 |
 

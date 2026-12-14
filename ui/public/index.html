@@ -7,14 +7,9 @@
     <link rel="icon" href="<%= BASE_URL %>favicon.ico">
     <title><%= htmlWebpackPlugin.options.title %></title>
 
-    <!-- FONT AWESOME CDN für Icons (inkl. Walkie-Talkie) -->
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
-      integrity="sha512-XxW7pHwB6/h... (hier die volle Integrität einfügen, optional)"
-      crossorigin="anonymous"
-      referrerpolicy="no-referrer"
-    />
+    <!-- Gesamtprüfung 13.12.2026 (Performance-Fund 4): Font Awesome 6 vom CDN entfernt. Symbole kommen nur noch aus dem
+         lokalen Font Awesome 5 (src/style/fontawesome.css); das einzige FA6-Symbol (Funkgerät im HUD) ist eine lokale SVG
+         (components/hud/RadioIcon.vue). Die NUI lädt damit nichts mehr von externen Servern. -->
   </head>
   <body>
     <noscript>

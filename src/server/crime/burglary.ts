@@ -1,3 +1,4 @@
+import { trackAchievement } from '../character/achievements';
 import { stopAnimation } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
@@ -20,6 +21,8 @@ import { payDirtyExact } from '../economy/laundering';
 import { remainingText } from '../economy/shoprob';
 import { ITEM_LOCKPICK, nearestVehicle } from '../vehicles/theft';
 import { lockpickHasDoorOrCuffTarget } from '../world/doors';
+import { registerFence } from './fence';
+import { ITEM_LUXURY_WATCH, ITEM_NECKLACE, ITEM_RING, ITEM_WATCH } from './valuables';
 import { Fraction, isBadFraction } from '../../shared/fractions';
 import { roundMoney } from '../../shared/math';
 
@@ -34,7 +37,7 @@ import { roundMoney } from '../../shared/math';
  * 3. Erfolg: Einbrecher kommt ins Haus (nur Wohnbereich – Keller/Hauslager bleiben gesperrt, openHouseStorage
  *    unverändert). Mit E an verschiedenen Stellen durchsuchen (Anzahl, Dauer, Mindestabstand, Zeitfenster als
  *    Einstellungen). Beute kommt aus einer festen NPC-Beute-Tabelle (Rohstoffe für den Rohstoff-Ankauf, selten
- *    Goldbarren/Wertpapiere für die Hehler, mit Chance Schwarzgeld aus CRIME2/Geldwäsche) – NIE aus dem Besitz
+ *    Goldbarren/Wertpapiere für die Hehler; CRIMEX: Schmuck/Uhren für den Hehler „für alle“ in crime/fence.ts; mit Chance Schwarzgeld aus CRIME2/Geldwäsche) – NIE aus dem Besitz
  *    des Spielers.
  * 4. Eigentümer bekommt eine Mail „Bei dir wurde eingebrochen“ (ohne Verlust). Protokoll in crime_burglaries.
  *
@@ -73,6 +76,12 @@ export const BS = {
   spacing: int('searchSpacing', 'Mindestabstand zwischen zwei Durchsuchungen (m)', 2, 0, 20),
   nothingPercent: int('nothingPercent', 'Chance „nichts gefunden“ je Durchsuchung (%)', 20, 0, 100),
   rarePercent: int('rarePercent', 'Chance auf Wertsache (Goldbarren/Wertpapiere) je Durchsuchung (%)', 3, 0, 100),
+  // CRIMEX 13.12.2026: Schmuck/Uhren (Items 720–723) für den Hehler – gewürfelt, wenn weder „nichts“, Schwarzgeld noch Goldbarren/Wertpapiere
+  valuablesPercent: int('valuablesPercent', 'Chance auf Schmuck/Uhr je Durchsuchung (%)', 15, 0, 100, 'nur wenn keine Goldbarren/Wertpapiere gewürfelt wurden'),
+  weightNecklace: int('lootWeightNecklace', 'Schmuck/Uhren: Gewichtung Halskette', 30, 0, 1000),
+  weightRing: int('lootWeightRing', 'Schmuck/Uhren: Gewichtung Ring', 35, 0, 1000),
+  weightWatch: int('lootWeightWatch', 'Schmuck/Uhren: Gewichtung Armbanduhr', 30, 0, 1000),
+  weightLuxuryWatch: int('lootWeightLuxuryWatch', 'Schmuck/Uhren: Gewichtung Luxusuhr', 5, 0, 1000),
   cashPercent: int('dirtyCashPercent', 'Chance auf Schwarzgeld je Durchsuchung (%)', 25, 0, 100, 'nur wirksam, wenn das Schwarzgeld-System (Geldwäsche) vorhanden ist'),
   cashMin: int('dirtyCashMin', 'Schwarzgeld je Fund mindestens ($)', 100, 0, 1_000_000),
   cashMax: int('dirtyCashMax', 'Schwarzgeld je Fund höchstens ($)', 500, 0, 1_000_000),
@@ -106,6 +115,19 @@ export const RARE_LOOT: readonly LootEntry[] = [
   { itemId: 71, min: 1, max: 1, weight: 1 }, // Goldbarren
   { itemId: 72, min: 1, max: 1, weight: 1 }, // Wertpapiere
 ];
+
+/**
+ * CRIMEX 13.12.2026: Schmuck und Uhren (Items 720–723, Migration V080) – Verkauf beim Hehler „für alle“ (crime/fence.ts)
+ * und bei den Gang-Hehlern (Dealer 7). Gewichtung live über burglary.lootWeight*; eine Gewichtung 0 nimmt das Item heraus.
+ */
+export function valuableLoot(): LootEntry[] {
+  return [
+    { itemId: ITEM_NECKLACE, min: 1, max: 1, weight: BS.weightNecklace.get() },
+    { itemId: ITEM_RING, min: 1, max: 2, weight: BS.weightRing.get() },
+    { itemId: ITEM_WATCH, min: 1, max: 1, weight: BS.weightWatch.get() },
+    { itemId: ITEM_LUXURY_WATCH, min: 1, max: 1, weight: BS.weightLuxuryWatch.get() },
+  ].filter((e) => e.weight > 0);
+}
 
 export type LootRoll = { kind: 'nothing' } | { kind: 'item'; itemId: number; amount: number } | { kind: 'cash'; amount: number };
 
@@ -141,6 +163,14 @@ export function rollLoot(random: () => number = Math.random, withCash = dirtyMon
     if (amount > 0) return { kind: 'cash', amount };
   }
   const rare = random() * 100 < BS.rarePercent.get();
+  // CRIMEX 13.12.2026: Schmuck/Uhren – eigener Wurf nur ohne Goldbarren/Wertpapiere (Reihenfolge der Würfe sonst unverändert)
+  if (!rare) {
+    const valuables = valuableLoot();
+    if (valuables.length > 0 && random() * 100 < BS.valuablesPercent.get()) {
+      const v = pickWeighted(valuables, random);
+      return { kind: 'item', itemId: v.itemId, amount: between(v.min, v.max, random) };
+    }
+  }
   const e = pickWeighted(rare ? RARE_LOOT : COMMON_LOOT, random);
   return { kind: 'item', itemId: e.itemId, amount: between(e.min, e.max, random) };
 }
@@ -344,6 +374,8 @@ export function startBurglary(p: IvPlayer, c: Character, h: House, random: () =>
         sessions.delete(c.characterId);
         return notify(p, 'red', HEADER, 'Die Tür klemmt – du kommst nicht hinein.');
       }
+      // CRIMEX 13.12.2026: Erfolg „Einbruch“ – genau einmal je erfolgreich aufgebrochenem und betretenem Haus
+      trackAchievement(c, 'burglaries');
       notify(
         p,
         'green',
@@ -460,6 +492,8 @@ export function registerBurglary(): void {
   setBurglaryDirtyMoney((c, amount) => payDirtyExact(c, amount, 'Hauseinbruch')); // Gesamtprüfung 13.12.2026: betragsgenau statt auf 100 $ gerundet
   onPressE('burglarySearch', (p, c) => searchSpot(p, c));
   every('burglary', TICK_MS, () => burglaryTick());
+  // CRIMEX 13.12.2026: Hehler „für alle“ (Schmuck/Uhren/Gold/Wertpapiere, crime/fence.ts) – Abnehmer der Einbruchsbeute
+  registerFence();
   hooks.playerLeaving.add('burglary', (p) => {
     const c = characterOf(p);
     if (!c) return;

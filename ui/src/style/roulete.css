@@ -355,7 +355,7 @@ body {
           flex-basis: 50%;
 }
 .roulete-page .roulete .roulete-img {
-  background-image: url(../assets/window/Roulete/roulete.png);
+  background-image: url(../assets/window/Roulete/roulete.webp);
   background-repeat: no-repeat;
   background-position: center; 
   -webkit-background-size: contain; 

@@ -20,6 +20,7 @@ import { defineSetting } from '../core/server-settings';
 import { every } from '../core/timers';
 import { quickOverride, quickTest } from '../core/tuning';
 import type { SeasonInfo } from '../events/calendar-core';
+import { activeSeason, activeSeasonWindow, compPrizes, lastSeasonView, registerSeasonScoring, SEASON_SETTINGS } from '../events/season-scoring';
 import { reachable } from '../phone/data';
 import { dollars, formatValue, keyLabel, periodAt, periodLabel, placeOf, prizePlan, rollFish, rollHuntPoints, type Period } from './competitions-core';
 
@@ -33,7 +34,7 @@ import { dollars, formatValue, keyLabel, periodAt, periodLabel, placeOf, prizePl
  *   (gültiger Angelplatz/Schlepper, registriertes Jagdtier mit Jagdgewehr erlegt) bereits als Fang verbucht.
  * - Wertung je Woche (Mo 00:00 – So 24:00 Serverzeit) in drei Kategorien: größter Fisch (schwerster Einzelfang),
  *   meiste Fische (Anzahl), beste Jagd (Summe der Jagdpunkte). Dazu Saison (laufende Kalender-Saison, nur lesend über
- *   events/calendar.ts currentSeason) und Bestenliste aller Zeiten. Anzeige: Handy-App „Wettbewerbe“ und /wettbewerb.
+ *   events/calendar.ts currentSeason → events/season-scoring.ts) und Bestenliste aller Zeiten. Anzeige: Handy-App „Wettbewerbe“ und /wettbewerb.
  * - Wochenpreise (Einstellungen je Platz, 0 = aus) werden nach Wochenende automatisch gutgeschrieben – wie die
  *   Staatslotterie: Gutschrift per `moneyBank = moneyBank + ?` in der DB (auch offline) innerhalb EINER Transaktion mit
  *   dem Abrechnungsvermerk (competition_settlements, Primärschlüssel → keine Doppelauszahlung); online zusätzlich das
@@ -114,8 +115,6 @@ let starting = false;
 let lastChecked = '';
 let clock: () => Date = () => new Date();
 let random: () => number = Math.random;
-/** Laufende Kalender-Saison (events/calendar.ts currentSeason, nur lesend) – per registerCompetitions übergeben */
-let currentSeason: () => SeasonInfo | null = () => null;
 
 export interface RankRow {
   characterId: number;
@@ -246,16 +245,13 @@ async function board(c: Character, category: CompetitionCategory, scope: Scope):
   };
 }
 
-/** Laufende Kalender-Saison als Zeitraum (nur lesend, events/calendar.ts) */
+/**
+ * Laufende Kalender-Saison als Zeitraum (nur lesend). SEASON 14.12.2026: einheitliche Saison-Quelle und Fenster aus
+ * events/season-scoring.ts (dieselbe Definition wie Rennen und Saisonende-Auswertung, keine eigene Berechnung mehr).
+ */
 function seasonScope(): { name: string; label: string; scope: Scope } | null {
-  const s = currentSeason();
-  if (!s) return null;
-  const from = parseDbDate(s.start);
-  const last = parseDbDate(s.end);
-  if (!from || !last) return null;
-  const to = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
-  const d = (x: Date) => `${String(x.getDate()).padStart(2, '0')}.${String(x.getMonth() + 1).padStart(2, '0')}.${x.getFullYear()}`;
-  return { name: s.name, label: `${d(from)} – ${d(last)}`, scope: { type: 'range', from, to } };
+  const w = activeSeasonWindow();
+  return w ? { name: w.name, label: w.label, scope: { type: 'range', from: w.from, to: w.to } } : null;
 }
 
 /**
@@ -263,7 +259,7 @@ function seasonScope(): { name: string; label: string; scope: Scope } | null {
  * Saison-Ziele der Profil-App (character/achievements.ts, nur Anzeige). Ohne laufende Saison null.
  */
 export async function seasonEntries(characterId: number, q: Queryable = db()): Promise<SeasonProgress | null> {
-  const s = currentSeason();
+  const s = activeSeason();
   const season = seasonScope();
   if (!s || !season || season.scope.type !== 'range') return null;
   const [r] = await q.query<{ n: unknown }>('SELECT COUNT(*) AS `n` FROM `competition_catches` WHERE `character_id` = ? AND `caught_at` >= ? AND `caught_at` < ?', [
@@ -292,6 +288,10 @@ export async function competitionData(c: Character) {
     enabled: S.enabled.get(),
     week: { label: periodLabel(period), ends: endText(period, t), boards: await boards({ type: 'period', key: period.key }) },
     season: season ? { name: season.name, label: season.label, boards: await boards(season.scope) } : null,
+    // SEASON 14.12.2026: Saisonpreise (Standard 0 = nur Ehre) und Ergebnis der zuletzt ausgewerteten Saison
+    seasonPrizes: compPrizes(),
+    seasonMinParticipants: SEASON_SETTINGS.minParticipants.get(),
+    lastSeason: await lastSeasonView('comp', c.characterId).catch((e) => (log.error('Letzte Saison laden', e), null)),
     allTime: { boards: await boards({ type: 'all' }) },
     tournament: tour
       ? {
@@ -625,7 +625,9 @@ const withPhone =
   };
 
 export function registerCompetitions(seasonProvider: () => SeasonInfo | null = () => null): void {
-  currentSeason = seasonProvider;
+  // SEASON 14.12.2026: Kalender-Saison (aus main.ts) an die Saison-Wertung weiterreichen – dort einzige Saison-Quelle;
+  // die Saison-Ranglisten und die Auswertung am Saisonende nutzen dieselbe Rangliste wie hier (ranking)
+  registerSeasonScoring({ season: seasonProvider, compRanking: ranking });
   setAchievementSeasonProvider(seasonEntries); // Erfolge (ACH): Saison-Ziele in der Profil-App
   hooks.characterLoaded.add('competitions', async (p) => {
     const c = characterOf(p);

@@ -209,6 +209,27 @@ describe('Payday und Verlassen (Audit 12.12.2026)', () => {
     expect(titles().some((t) => t.startsWith('KFZ Steuer'))).toBe(true);
     gate = null;
   });
+
+  it('Gesamtprüfung 13.12.2026 (Takt-Drift): gemessene Sekunden werden angerechnet, hängende Abrechnung blockiert nicht und läuft nie doppelt', async () => {
+    let release!: () => void;
+    gate = new Promise((r) => (release = r));
+    vehicleRows = [{ g: 0, s: 1000 }];
+    a.paydayTime = 1;
+    const first = P.paydayTick(a, 1); // Abrechnung startet und hängt an der DB
+    expect(a.paydayTime).toBe(3600);
+    // weitere Takte: 3 gemessene Sekunden, kehren sofort zurück (warten nicht auf die DB)
+    let done = false;
+    await P.paydayTick(a, 3).then(() => (done = true));
+    expect(done).toBe(true);
+    expect(a.paydayTime).toBe(3597);
+    // auch wenn der Zähler erneut abläuft: keine zweite Abrechnung, solange die erste läuft
+    a.paydayTime = 1;
+    await P.paydayTick(a, 5);
+    expect(sql.filter((x) => x.q.includes('vehiclePayment'))).toHaveLength(1);
+    release();
+    await first;
+    gate = null;
+  });
 });
 
 describe('Tagesbonus (checkDailyBonus, BUG-132)', () => {

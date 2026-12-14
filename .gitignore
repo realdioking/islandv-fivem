@@ -15,6 +15,10 @@ ui/public/icons/**
 !ui/public/icons/smartphone/races.svg
 !ui/public/icons/smartphone/competitions.svg
 !ui/public/icons/items/other/dirtymoney.png
+!ui/public/icons/items/valuables/necklace.svg
+!ui/public/icons/items/valuables/ring.svg
+!ui/public/icons/items/valuables/watch.svg
+!ui/public/icons/items/valuables/luxurywatch.svg
 ui/public/sounds/
 .tmp/
 

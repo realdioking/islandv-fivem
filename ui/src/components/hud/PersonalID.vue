@@ -88,7 +88,7 @@
                                         <div class="ausweis_unterschrift text-center">{{ lastName }}</div>
                                     </div>
                                     <div class="col-md-6 p-0 text-right">
-                                        <img class="ausweis_stempel" :src="require('@/assets/window/PersonalID/stamp.png')">
+                                        <img class="ausweis_stempel" :src="require('@/assets/window/PersonalID/stamp.webp')">
                                     </div>
                                 </div>
                             </div>

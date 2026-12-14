@@ -1,3 +1,4 @@
+import { trackAchievement } from '../character/achievements';
 import { characterOf, characters, type Character } from '../character/character';
 import { rpLabel } from '../character/lookup';
 import { command, joinFrom, tryInt } from '../chat/registry';
@@ -352,6 +353,8 @@ function deliver(job: Job): void {
     paid = { dirty: 0, cash: reward };
   }
   logSmuggle(job, 'delivered', paid.dirty + paid.cash, paid.dirty > 0);
+  // CRIMEX 13.12.2026: Erfolg „Schmuggel“ – nur echte Ablieferung (ungültige/abgebrochene Fahrten enden über endSmuggle)
+  trackAchievement(c, 'smuggleDeliveries');
   const parts = [paid.dirty > 0 ? `${paid.dirty.toLocaleString('de-DE')} $ Schwarzgeld` : '', paid.cash > 0 ? `${paid.cash.toLocaleString('de-DE')} $${paid.dirty > 0 ? ' bar' : ''}` : ''].filter((x) => x !== '');
   log.info(`Schmuggel: Charakter ${c.characterId} liefert Route ${job.route.id} ab (${parts.join(' + ') || '0 $'})`);
   notify(c.player, 'green', 'Schmuggel', `Ware abgeliefert! Du bekommst ${parts.join(' und ') || '0 $'}.`, 12);

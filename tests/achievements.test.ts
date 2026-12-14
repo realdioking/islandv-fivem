@@ -346,14 +346,18 @@ describe('Ereignisquellen (je eine additive Zeile)', () => {
 });
 
 describe('ACH-Erweiterung: Kategorien, Einheiten, Zustände', () => {
-  it('neue Kategorien Sport/Gemeinschaft/Untergrund; keine Erfolge für Einbruch, Schmuggel, Geldwäsche', () => {
+  it('neue Kategorien Sport/Gemeinschaft/Untergrund; Einbruch, Schmuggel, Geldwäsche nur in „Untergrund“ (CRIMEX)', () => {
     const cats = new Set(A.ACHIEVEMENTS.map((a) => a.category));
     for (const c of ['Sport', 'Gemeinschaft', 'Untergrund']) expect(cats.has(c as never)).toBe(true);
     const stats = new Set<string>(A.ACHIEVEMENTS.map((a) => a.stat));
     for (const s of ['racesFinished', 'raceGroupWins', 'raceWeeklyBests', 'compPodiums', 'compWeeklyWins', 'compTournamentWins', 'huntKills', 'maintenanceJobs', 'dutyMinutes', 'socialPosts', 'socialLikes', 'socialFollowers', 'contractsDone']) {
       expect(stats.has(s)).toBe(true);
     }
-    expect(A.ACHIEVEMENTS.some((a) => /einbruch|schmuggel|wäsche|burglary|smuggl|launder/i.test(`${a.id} ${a.title} ${a.description}`))).toBe(false);
+    // CRIMEX 13.12.2026: Betreiberwunsch – Erfolge für Einbruch, Schmuggel, Geldwäsche jetzt vorhanden, aber nur in „Untergrund“
+    // (vorher ausdrücklich keine; Details tests/crimex-achievements.test.ts)
+    const crime = A.ACHIEVEMENTS.filter((a) => /burglary|smuggl|launder/i.test(`${a.id} ${a.stat}`));
+    expect(crime.length).toBe(9);
+    expect(crime.every((a) => a.category === 'Untergrund')).toBe(true);
     // jede Kategorie mehrstufig: jeder neue Zähler hat mindestens zwei Stufen
     for (const s of ['racesFinished', 'raceGroupWins', 'raceWeeklyBests', 'compPodiums', 'compWeeklyWins', 'compTournamentWins', 'huntKills', 'maintenanceJobs', 'dutyMinutes', 'socialPosts', 'socialLikes', 'socialFollowers', 'contractsDone']) {
       expect(A.ACHIEVEMENTS.filter((a) => a.stat === s).length).toBeGreaterThanOrEqual(2);

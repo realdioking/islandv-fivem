@@ -36,18 +36,18 @@ import { clearUnitChiefs, setUnitChief } from '../../fraction/special-unit';
  */
 
 /* ---------- /chief ---------- */
-interface ChiefDef {
+export interface ChiefDef {
   name: string;
   title: string;
 }
 /** Fraktion → Chief-Art (Rang 12+) */
-const CHIEFS: Record<number, ChiefDef> = {
+export const CHIEFS: Record<number, ChiefDef> = {
   2: { name: 'SWAT Chief', title: 'LSPD' },
   3: { name: 'HRT Chief', title: 'FIB' },
   6: { name: 'SecrServ Chief', title: 'GOV' },
   7: { name: 'SF Chief', title: 'ARMY' },
 };
-const CHIEF_RANK = 12;
+export const CHIEF_RANK = 12;
 
 /* /codename: Einheiten, Präfixe, Prüfung und Speichern in fraction/codename.ts (gemeinsam mit dem Laptop) */
 

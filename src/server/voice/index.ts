@@ -14,6 +14,9 @@ import { Fraction, STATE_AND_MEDIC_FRACTIONS, STATE_FRACTIONS } from '../../shar
 import { hooks } from '../core/hooks';
 import { defineSetting } from '../core/server-settings';
 import { specialDutyName } from '../death/medic-calls';
+import { applyRadio, forgetPlayer, pairKey, reconcilePlayer, resetPmaState, scheduleReconcile, setCallGroup } from './pma';
+import { applyMute, desiredMute, registerVoiceMute, resetVoiceMute } from './mute';
+import { registerVoiceFx, resetVoiceFx } from './fx';
 
 const R = defineRights('Funk', {
   adminChannel: { label: 'Admin-Funkkanal betreten', minRank: 3 },
@@ -31,6 +34,10 @@ const R = defineRights('Funk', {
  *   Wer im selben Kanal sendet, ist für die anderen hörbar – der Server meldet jedem Kanalmitglied die Mitglieder
  *   und die gerade Sendenden (voice_radio), weil weit entfernte Spieler auf dem Client nicht bekannt sind.
  * - Telefon: angenommener Anruf verbindet beide (voice_call), Auflegen trennt.
+ *
+ * VOICE 14.12.2026 (ADR-005 umgesetzt): Unterbau ist jetzt pma-voice statt eigener Sprachziel-Steuerung im Client.
+ * Kanalrechte, Funk-HUD, PTT/Dauerfunk-Zustand und Töne bleiben hier; die Zuordnung an pma (setPlayerRadio,
+ * setPlayerCall, Kanalprüfung, Abgleich) macht ./pma.ts, Stummschalten ./mute.ts, Effekte/Lautstärke ./fx.ts.
  *
  * Abweichungen:
  * - SEC-79: checkFractionCanal endete mit „return true“ – jeder Spieler mit Funkgerät konnte jeden Fraktions-,
@@ -209,6 +216,7 @@ export function joinChannel(p: IvPlayer, c: Character, ch: number, ptt: boolean)
       return;
     }
     p.setShared('funkKanal', ch);
+    applyRadio(p);
     setMode(p, ptt);
     p.triggerEvent('funk_setdata', ch);
     pushChannel(ch);
@@ -219,6 +227,7 @@ export function joinChannel(p: IvPlayer, c: Character, ch: number, ptt: boolean)
     return;
   }
   p.setShared('funkKanal', ch);
+  applyRadio(p);
   setMode(p, ptt);
   p.triggerEvent('funk_setdata', ch);
   pushChannel(ch);
@@ -231,6 +240,7 @@ export function joinChannel(p: IvPlayer, c: Character, ch: number, ptt: boolean)
 export function leaveChannel(p: IvPlayer): void {
   const before = channelOf(p);
   p.setShared('funkKanal', -1);
+  applyRadio(p);
   p.setShared('funkStayOnline', false);
   p.setShared('funkPushToTalk', false);
   p.setShared('funkPressPushToTalk', false);
@@ -244,7 +254,8 @@ export function leaveChannel(p: IvPlayer): void {
 }
 
 const channelOf = (p: IvPlayer) => (p.serverShared('funkKanal') as number | undefined) ?? -1;
-const talking = (p: IvPlayer) => channelOf(p) !== -1 && !(p.serverShared('dead') as boolean | undefined) && ((p.serverShared('funkStayOnline') as boolean | undefined) === true || (p.serverShared('funkPressPushToTalk') as boolean | undefined) === true);
+// VOICE 14.12.2026: wer stumm ist (tot, /spy, /mute), sendet nicht – auch nicht im Funk-HUD
+const talking = (p: IvPlayer) => channelOf(p) !== -1 && !desiredMute(p) && ((p.serverShared('funkStayOnline') as boolean | undefined) === true || (p.serverShared('funkPressPushToTalk') as boolean | undefined) === true);
 
 function radioAnim(p: IvPlayer, c: Character): void {
   if (GetVehiclePedIsIn(p.ped, false) === 0) playAnimation(c, 'random@arrests', 'generic_radio_chatter', { flag: 49, duration: -1 });
@@ -274,6 +285,9 @@ export function deactivate(p: IvPlayer, c: Character): void {
 export function togglePushToTalk(p: IvPlayer, c: Character): void {
   if (!c.inv.hasItem(ITEM_RADIO) || channelOf(p) === -1) return;
   const ptt = (p.serverShared('funkPushToTalk') as boolean | undefined) === true;
+  // VOICE 14.12.2026: ein im Dauerfunk gedrücktes (nie losgelassenes) PTT darf nach dem Wechsel nicht weiter senden –
+  // pma würde sonst dauerhaft funken (Mikrofon offen)
+  p.setShared('funkPressPushToTalk', false);
   p.setShared('funkPushToTalk', !ptt);
   p.setShared('funkStayOnline', ptt);
   pushChannel(channelOf(p));
@@ -284,7 +298,6 @@ export function togglePushToTalk(p: IvPlayer, c: Character): void {
 /* ---------- Abgleich Funk und Tote ---------- */
 
 const lastRadio = new Map<number, string>();
-const lastMuted = new Map<number, boolean>();
 
 /* ---------- Funk-HUD: Sprechzeit und Auswahl (13.12.2026) ---------- */
 
@@ -362,15 +375,15 @@ export function hudSpeakers(members: readonly IvPlayer[], now = clock()): HudSpe
   return out;
 }
 
-/** Jede Sekunde: Mitglieder/Sendende je Kanal an die Mitglieder; Tote stumm */
+/**
+ * Jede Sekunde: Mitglieder/Sendende je Kanal an die Mitglieder; Mumble-Mute (tot, /spy, /mute – ./mute.ts) und
+ * Abgleich mit pma-voice (Funk-/Call-Channel laut Server, ./pma.ts).
+ */
 export function syncVoice(): void {
   const byChannel = new Map<number, IvPlayer[]>();
   for (const p of players.all()) {
-    const muted = (p.serverShared('dead') as boolean | undefined) === true;
-    if (lastMuted.get(p.id) !== muted) {
-      lastMuted.set(p.id, muted);
-      if (typeof MumbleSetPlayerMuted === 'function') MumbleSetPlayerMuted(p.id, muted);
-    }
+    applyMute(p);
+    reconcilePlayer(p);
     let ch = channelOf(p);
     if (ch === -1) continue;
     // Audit 12.12.2026: Berechtigung laufend prüfen – wer aus dem Dienst/der Fraktion geht oder das Funkgerät
@@ -431,9 +444,25 @@ export function registerVoice(): void {
   // Audit 12.12.2026: Caches je Server-ID beim Verlassen leeren (IDs steigen fortlaufend → wuchs bis zum Neustart)
   hooks.playerLeaving.add('voice-caches', (p) => {
     lastRadio.delete(p.id);
-    lastMuted.delete(p.id);
     talkLog.delete(p.id);
+    forgetPlayer(p.id);
   });
+  registerVoiceMute();
+  registerVoiceFx();
+  // pma-voice nimmt diese Events von jedem Client an (Kanalwahl, Sendezustand). Der Server gleicht danach mit seinem
+  // Zustand ab (./pma.ts); serial: false – reine Abgleich-Anstöße, sie dürfen nicht hinter langsamen Handlern warten.
+  const pmaOpts = { requireLogin: false, serial: false } as const;
+  onClient('pma-voice:setPlayerRadio', [arg.any()] as const, (p) => scheduleReconcile(p.id), pmaOpts);
+  onClient('pma-voice:setPlayerCall', [arg.any()] as const, (p) => scheduleReconcile(p.id), pmaOpts);
+  // Dauerfunk meldet der eigene Client so an pma (client/modules/voice.ts); hier nur Plausibilität fürs Log
+  onClient(
+    'pma-voice:setTalkingOnRadio',
+    [arg.any()] as const,
+    (p, on) => {
+      if (on === true && channelOf(p) === -1) log.debug(`Spieler ${p.id} meldet Funk-Senden ohne Funkkanal`);
+    },
+    pmaOpts,
+  );
   const withChar = <A extends unknown[]>(fn: (p: IvPlayer, c: Character, ...a: A) => void) => (p: IvPlayer, ...a: A) => {
     const c = characterOf(p);
     if (c) fn(p, c, ...a);
@@ -468,6 +497,8 @@ export function registerVoice(): void {
   }));
 
   onCallVoice((a, b, connected) => {
+    // VOICE 14.12.2026: gemeinsamer pma-Call-Channel; voice_call bleibt für den Lautsprecher (Client)
+    setCallGroup(pairKey(a.id, b.id), connected ? [a.id, b.id] : []);
     a.triggerEvent('voice_call', connected ? b.id : -1);
     b.triggerEvent('voice_call', connected ? a.id : -1);
   });
@@ -478,8 +509,10 @@ export function registerVoice(): void {
 /** Für Tests */
 export function resetVoiceSync(): void {
   lastRadio.clear();
-  lastMuted.clear();
   talkLog.clear();
+  resetVoiceMute();
+  resetVoiceFx();
+  resetPmaState();
 }
 
 /** Für Tests: Uhr für Sprechzeit und Ausblenden ersetzen (ohne Argument: Date.now) */

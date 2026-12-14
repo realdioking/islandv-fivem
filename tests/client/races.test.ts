@@ -112,4 +112,10 @@ describe('Ablauf', () => {
     await fire('smartphone_setRaceData', JSON.stringify({ tracks: [] }));
     expect(nui.at(-1)).toMatchObject({ target: 'races', method: 'setData', args: [{ tracks: [] }] });
   });
+  it('SEASON: Reiter „Saison“ – Anfrage an den Server, Antwort an die App', async () => {
+    await fire('races_requestSeason');
+    expect(remote.at(-1)).toEqual({ name: 'races_requestSeason', args: [] });
+    await fire('smartphone_setRaceSeason', JSON.stringify({ active: null, last: null }));
+    expect(nui.at(-1)).toMatchObject({ target: 'races', method: 'setSeason', args: [{ active: null, last: null }] });
+  });
 });

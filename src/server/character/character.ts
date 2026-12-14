@@ -8,6 +8,7 @@ import { PoliceInformation } from '../police/information';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { dbBool as bool } from '../core/db-values';
 import { roundMoney } from '../../shared/math';
+import { setCharacterIdResolver } from '../core/logger';
 
 /**
  * Port des Kerns von Handler/Characters/CharacterHandler.cs (Felder, Laden, Speichern, Geld).
@@ -597,3 +598,7 @@ export const characters = new Map<number, Character>();
 export function characterOf(player: IvPlayer): Character | undefined {
   return player.accountId === null ? undefined : characters.get(player.accountId);
 }
+
+// Gesamtprüfung 13.12.2026: strukturierte Event-Logs (core/events) nennen die Charakter-ID; core darf character.ts
+// nicht importieren (Abhängigkeitsrichtung), daher meldet sich der Auflöser hier beim Logger an.
+setCharacterIdResolver((accountId) => characters.get(accountId)?.characterId);

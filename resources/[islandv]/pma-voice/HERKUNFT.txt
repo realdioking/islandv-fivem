@@ -1,0 +1,4 @@
+pma-voice (MIT) – unverändert übernommen von https://github.com/AvarianKnight/pma-voice
+Commit 6c9d96ed7a02e30912f1a0ce92629bf9afbbca8c (17.06.2026, fxmanifest version 7.0.1), heruntergeladen am 14.12.2026 mit Betreiberfreigabe.
+Nicht übernommen: docs/, voice-ui/ (Quellcode der bereits gebauten ui/), *.js.map.
+Änderungen an pma-voice NICHT hier vornehmen – Anpassungen über Convars (server.cfg) und Exporte aus resources/[islandv]/islandv.

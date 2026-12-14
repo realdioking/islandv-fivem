@@ -9,6 +9,7 @@ import { notify } from '../core/notify';
 import { adminLevel } from '../core/permissions';
 import { isConnected } from '../core/player';
 import { every } from '../core/timers';
+import { elapsedClock } from '../core/tick-clock';
 import { fractionById, fractionTransaction } from '../fraction/core';
 import { RECRUIT_PAY_FACTOR, RECRUIT_RANK } from '../fraction/recruit';
 import { addRentIncome, houseById, rentedHouses } from '../housing/houses';
@@ -211,8 +212,13 @@ export function registerPayday(): void {
     const c = characterOf(p);
     if (c) await running.get(c.characterId);
   });
-  every('payday', 1000, async () => {
-    for (const c of [...characters.values()]) await paydayTick(c).catch((e) => log.error(`Payday für ${c.characterId} fehlgeschlagen`, e));
+  // Gesamtprüfung 13.12.2026 (Takt-Drift, Performance-Review Fund 7): echte vergangene Zeit anrechnen (monotone Uhr,
+  // höchstens 5 s je Lauf, Rest wird nachgeholt) statt fest 1 s je Lauf; Abrechnungen laufen je Charakter entkoppelt
+  // (running-Map: höchstens eine je Charakter), der Takt wartet nicht mehr Spieler für Spieler.
+  const clock = elapsedClock();
+  every('payday', 1000, () => {
+    const seconds = clock.take();
+    for (const c of [...characters.values()]) void paydayTick(c, seconds).catch((e) => log.error(`Payday für ${c.characterId} fehlgeschlagen`, e));
   });
   command('/givepayday', ({ p, c }) => {
     if (!can(p, R.givepayday)) return;

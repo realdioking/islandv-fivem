@@ -595,6 +595,7 @@ describe('Bestzeiten, App, Zeiten ungültig, Wochenpreise', () => {
     const tr = await K.appTrack(paul, id, fakeDb);
     expect(tr?.top[0]).toEqual({ place: 1, name: 'Paul Muster', time: '0:55.000', me: true });
     expect(tr?.mine).toBe('0:55.000');
+    expect(tr?.season).toBeNull(); // SEASON: ohne laufende Kalender-Saison kein Saison-Reiter
   });
   it('/strecke zeit nur mit Recht events.raceTimes (Rang 7); Zeit bleibt gespeichert', async () => {
     const id = await makeTrack();

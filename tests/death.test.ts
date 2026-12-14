@@ -239,6 +239,23 @@ describe('Tod melden', () => {
 });
 
 describe('Zeitablauf und Krankenhaus', () => {
+  it('Gesamtprüfung 13.12.2026 (Takt-Drift): Verletzt- und Komazeit sinken um die gemessenen Sekunden', async () => {
+    await die(a);
+    a.deathTime = 12;
+    await D.deathTick(a, 5); // Takt kam unter Last erst nach 5 s
+    expect(a.deathTime).toBe(7);
+    await D.deathTick(a, 5);
+    await D.deathTick(a, 5);
+    expect(a.respawn).toBe(true);
+    expect(a.deathTime).toBe(0);
+    a.respawnTime = 100;
+    await D.deathTick(a, 4);
+    expect(a.respawnTime).toBe(96);
+    expect(a.dead).toBe(true);
+    a.respawnTime = 0;
+    a.dead = false;
+    a.respawn = false;
+  });
   it('verletzt → Koma → Krankenhaus mit Versicherung (50 % Bargeld), Items und Waffen weg, Handy bleibt', async () => {
     await die(a);
     a.healthInsurance = true;

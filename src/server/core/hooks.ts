@@ -57,4 +57,10 @@ export const hooks = {
   prisonerReleased: new HookList<[prisoner: IvPlayer, characterId: number]>('prisonerReleased'),
   /** Gegenstand verschoben (inventory_moveItem erfolgreich, z. B. Beschlagnahme-Protokoll der Durchsuchungsbeschlüsse, justice/search-warrants.ts). */
   itemMoved: new HookList<[p: IvPlayer, oldInv: number, newInv: number, itemId: number, amount: number, typeId: number]>('itemMoved'),
+  /**
+   * SZCAP (14.12.2026): Spieler hat einem anderen Spieler Waffenschaden zugefügt – ausgelöst nur in weapons/damage.ts
+   * handleWeaponDamage nach Waffenbesitz- und Distanzprüfung (verworfene Treffer, Stun Gun und Feuerwerk lösen nicht aus).
+   * Für Szenario-Gefechte (fraction/szenario.ts). Hooks müssen billig sein (läuft je Treffer).
+   */
+  playerHit: new HookList<[attacker: IvPlayer, victim: IvPlayer, weaponHash: number]>('playerHit'),
 };

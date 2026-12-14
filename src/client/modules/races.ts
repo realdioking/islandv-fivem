@@ -203,7 +203,7 @@ export function initRaces(): void {
   onEvent('race_editor', (json: unknown) => showEditor(json));
 
   // Handy-App „Rennen“
-  for (const name of ['races_request', 'races_requestTrack', 'races_locate']) onEvent(name, (...args: unknown[]) => callRemote(name, ...args));
+  for (const name of ['races_request', 'races_requestTrack', 'races_requestSeason', 'races_locate']) onEvent(name, (...args: unknown[]) => callRemote(name, ...args));
   onEvent('smartphone_setRaceData', (json: unknown) => {
     const d = parse(json);
     if (d) callComponent('races', 'setData', [d], true);
@@ -211,5 +211,10 @@ export function initRaces(): void {
   onEvent('smartphone_setRaceTrack', (json: unknown) => {
     const d = parse(json);
     if (d) callComponent('races', 'setTrack', [d], true);
+  });
+  // SEASON 14.12.2026: Reiter „Saison“ (server events/season-scoring.ts)
+  onEvent('smartphone_setRaceSeason', (json: unknown) => {
+    const d = parse(json);
+    if (d) callComponent('races', 'setSeason', [d], true);
   });
 }

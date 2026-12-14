@@ -2,6 +2,7 @@ import { expectDamage, trackHeadshot, trackHit } from '../anticheat/combat';
 import { weaponFactor } from '../balance';
 import { detect } from '../anticheat/strikes';
 import { characterOf, type Character } from '../character/character';
+import { hooks } from '../core/hooks';
 import { players, type IvPlayer } from '../core/player';
 import { weaponName } from './hashes';
 import { weaponLegit } from './index';
@@ -109,6 +110,8 @@ export function handleWeaponDamage(attacker: IvPlayer, data: WeaponDamageData): 
     const vc = characterOf(v);
     if (vc && ac) {
       lastHits.set(vc.characterId, { attackerCharacterId: ac.characterId, attackerSource: attacker.id, weaponHash: weapon, at: Date.now() });
+      // SZCAP: Treffer melden (z. B. Gefecht zwischen Staat und Angreifern während eines Szenarios)
+      void hooks.playerHit.run(attacker, v, weapon);
       // Phase 1b: Aimbot-Muster (mehrere Fernziele in kurzer Zeit)
       if (!ac.aduty) {
         trackHit(ac, vc.characterId, distances.get(v) ?? 0, EXPLOSIVE.has(weapon) || MELEE.has(weapon));
