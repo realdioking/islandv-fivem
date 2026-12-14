@@ -26,6 +26,7 @@ import { canManageUnitMembers, setUnitMembership } from '../fraction/special-uni
 import { denyManage, notMember } from './staff';
 import { logService, staffTools } from '../fraction/service-log';
 import { clearanceView, isArmyPatrolResponder, setManualClearance, type PatrolClearanceView } from '../fraction/army-patrol';
+import { canSetDefcon } from '../fraction/defcon';
 
 /**
  * PLY-11 Laptop – LSPD/SAPD (RemoteEvent/Laptop/Apps/LaptopLSPDEvent.cs).
@@ -115,6 +116,8 @@ export interface OverviewData {
   defconLevel: number;
   /** ARMYPAT 14.12.2026: Streifendienst-Freigabe der Army (Anzeige; Knopf für SAPD/FIB ab Rang 8) */
   patrolClearance?: PatrolClearanceView;
+  /** DEFCON per Laptop 14.12.2026: Betrachter darf die Stufe in der Kachel ausrufen (fraction/defcon.ts canSetDefcon) */
+  canSetDefcon?: boolean;
 }
 /** serviceCallData */
 export interface ServiceCallData {
@@ -626,7 +629,7 @@ export function lspdOverview(c: Character): OverviewData {
       if (t.fractionId === LSPD && t.specialduty) specialduty++;
     }
   }
-  return { duty, specialduty, offduty, officers, leitstelle: leitstelleName(LSPD), defconLevel: world.defconLevel, patrolClearance: clearanceView(c) };
+  return { duty, specialduty, offduty, officers, leitstelle: leitstelleName(LSPD), defconLevel: world.defconLevel, patrolClearance: clearanceView(c), canSetDefcon: canSetDefcon(c) }; // DEFCON per Laptop 14.12.2026
 }
 
 export const LSPD_CONFIG: StateFractionConfig = {

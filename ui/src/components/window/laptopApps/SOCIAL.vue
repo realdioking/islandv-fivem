@@ -8,6 +8,8 @@
                 <button :class="['sg_nav_btn', { active: view === 'feed' && feedMode === 'discover' }]" @click="openFeed('discover')"><i class="fas fa-compass"></i> Entdecken</button>
                 <button :class="['sg_nav_btn', { active: view === 'create' }]" :disabled="!!me.banned" @click="view = 'create'"><i class="fas fa-plus-square"></i> Neuer Beitrag</button>
                 <button :class="['sg_nav_btn', { active: view === 'activity' }]" @click="openActivity"><i class="fas fa-heart"></i> Aktivität</button>
+                <!-- ISLAACC 14.12.2026: Profilsuche -->
+                <button :class="['sg_nav_btn', { active: view === 'search' }]" @click="openSearch"><i class="fas fa-search"></i> Suchen</button>
                 <button :class="['sg_nav_btn', { active: view === 'profile' && profile && profile.isMe }]" @click="openProfile(me.profile.handle)"><i class="fas fa-user"></i> Mein Profil</button>
             </template>
             <button v-if="me.canModerate" :class="['sg_nav_btn sg_nav_team', { active: view === 'team' }]" @click="openTeam"><i class="fas fa-shield-alt"></i> Team</button>
@@ -15,11 +17,20 @@
                 <span class="sg_avatar sg_avatar_s" :style="avatarStyle(me.profile.avatar, me.profile.avatarPhoto)">{{ avatarEmoji(me.profile.avatar, me.profile.avatarPhoto) }}</span>
                 <div class="sg_nav_me_text"><b>{{ me.profile.displayName }}</b><small>@{{ me.profile.handle }}</small></div>
             </div>
+            <!-- ISLAACC 14.12.2026: Konto wechseln (Fraktions-/Unternehmenskonten mit Zugriff; der Server prüft jede Aktion) -->
+            <div v-if="me.accounts && me.accounts.length > 1" class="sg_accounts">
+                <small class="sg_muted">Konto wechseln</small>
+                <button v-for="a in me.accounts" :key="a.key" :class="['sg_acc_btn', { active: a.active }]" :disabled="a.active" :title="a.label" @click="switchAccount(a.key)">
+                    <i :class="accountIcon(a.key)"></i>
+                    <span class="sg_acc_text"><b>{{ a.handle ? '@' + a.handle : 'Profil anlegen' }}</b><small>{{ a.label }}</small></span>
+                </button>
+            </div>
         </div>
 
         <!-- Inhalt -->
         <div class="sg_main">
             <div v-if="me.banned" class="sg_banner">{{ me.banned }}</div>
+            <div v-if="me.acting" class="sg_banner sg_banner_org"><i class="fas fa-users"></i> Du handelst als @{{ me.acting.handle }} ({{ orgLabel(me.acting.kind) }}) – Beiträge, Kommentare, Likes und Folgen laufen über dieses Konto.</div>
 
             <!-- Profil anlegen / bearbeiten -->
             <div v-if="!loaded" class="sg_empty">Lade IslaPic …</div>
@@ -47,7 +58,7 @@
                     </div>
                     <div v-if="upload.error && upload.purpose === 'social_avatar'" class="sg_error">{{ upload.error }}</div>
                     <label class="sg_check"><input type="checkbox" v-model="form.notify"> Benachrichtigungen bei Likes, Kommentaren und neuen Followern</label>
-                    <label class="sg_check"><input type="checkbox" v-model="form.showAchievements"> Erfolge öffentlich zeigen (Anzahl und letzte Erfolge im Profil)</label>
+                    <label v-if="!me.acting" class="sg_check"><input type="checkbox" v-model="form.showAchievements"> Erfolge öffentlich zeigen (Anzahl und letzte Erfolge im Profil)</label>
                     <div v-if="formError" class="sg_error">{{ formError }}</div>
                     <div class="sg_row">
                         <button class="sg_btn sg_btn_primary" @click="saveProfile">{{ me.profile ? 'Speichern' : 'Profil anlegen' }}</button>
@@ -66,7 +77,7 @@
                 <div v-for="post in posts" :key="post.id" class="sg_card sg_post">
                     <div class="sg_post_head">
                         <span class="sg_avatar" :style="avatarStyle(post.avatar, post.avatarPhoto)" @click="openProfile(post.handle)">{{ avatarEmoji(post.avatar, post.avatarPhoto) }}</span>
-                        <div class="sg_post_who" @click="openProfile(post.handle)"><b>{{ post.displayName }}</b><small>@{{ post.handle }}<span v-if="post.location"> · <i class="fas fa-map-marker-alt"></i> {{ post.location }}</span></small></div>
+                        <div class="sg_post_who" @click="openProfile(post.handle)"><b>{{ post.displayName }} <span v-if="post.org" class="sg_badge sg_badge_org">{{ orgLabel(post.org) }}</span></b><small>@{{ post.handle }}<span v-if="post.location"> · <i class="fas fa-map-marker-alt"></i> {{ post.location }}</span></small></div>
                         <span class="sg_time">{{ post.createdAt }}</span>
                     </div>
                     <!-- UPLOAD 14.12.2026: eigenes Foto bzw. „Bild entfernt“ -->
@@ -113,7 +124,7 @@
                 <div class="sg_card sg_profile">
                     <span class="sg_avatar sg_avatar_l" :style="avatarStyle(profile.avatar, profile.avatarPhoto)">{{ avatarEmoji(profile.avatar, profile.avatarPhoto) }}</span>
                     <div class="sg_profile_main">
-                        <div class="sg_profile_name"><b>{{ profile.displayName }}</b> <small>@{{ profile.handle }}</small> <span v-if="profile.banned" class="sg_badge">gesperrt</span></div>
+                        <div class="sg_profile_name"><b>{{ profile.displayName }}</b> <small>@{{ profile.handle }}</small> <span v-if="profile.org" class="sg_badge sg_badge_org">{{ orgLabel(profile.org) }}</span> <span v-if="profile.banned" class="sg_badge">gesperrt</span></div>
                         <div class="sg_counts"><span><b>{{ profile.posts }}</b> Beiträge</span><span><b>{{ profile.followers }}</b> Follower</span><span><b>{{ profile.following }}</b> folgt</span></div>
                         <div v-if="profile.bio" class="sg_text">{{ profile.bio }}</div>
                         <!-- ACH-Erweiterung: Erfolge-Abzeichen (Server: character/achievements.ts achievementBadge) -->
@@ -195,6 +206,23 @@
                 </div>
             </div>
 
+            <!-- ISLAACC 14.12.2026: Profilsuche (Handle und Anzeigename, mind. 2 Zeichen) -->
+            <div v-else-if="view === 'search'" class="sg_scroll">
+                <div class="sg_card">
+                    <div class="sg_search_row">
+                        <input v-model="search.query" class="sg_input" maxlength="32" placeholder="@name oder Anzeigename (mind. 2 Zeichen)" @keyup.enter="runSearch">
+                        <button class="sg_btn sg_btn_primary" @click="runSearch"><i class="fas fa-search"></i> Suchen</button>
+                    </div>
+                    <div v-if="search.error" class="sg_error">{{ search.error }}</div>
+                </div>
+                <div v-if="search.done && !search.error && !search.results.length" class="sg_empty">Keine Profile gefunden.</div>
+                <div v-for="r in search.results" :key="r.handle" class="sg_card sg_activity">
+                    <span class="sg_avatar sg_avatar_s" :style="avatarStyle(r.avatar, r.avatarPhoto)" @click="openProfile(r.handle)">{{ avatarEmoji(r.avatar, r.avatarPhoto) }}</span>
+                    <div class="sg_post_who" @click="openProfile(r.handle)"><b>{{ r.displayName }} <span v-if="r.org" class="sg_badge sg_badge_org">{{ orgLabel(r.org) }}</span></b><small>@{{ r.handle }}</small></div>
+                    <button v-if="!r.isMe" :class="['sg_btn', { sg_btn_primary: !r.isFollowing }]" :disabled="!!me.banned && !r.isFollowing" @click="followFromSearch(r)">{{ r.isFollowing ? 'Entfolgen' : 'Folgen' }}</button>
+                </div>
+            </div>
+
             <!-- Aktivität -->
             <div v-else-if="view === 'activity'" class="sg_scroll">
                 <div class="sg_head">Aktivität der letzten 14 Tage</div>
@@ -219,6 +247,8 @@
                     <div class="sg_post_head">
                         <span class="sg_badge">{{ kindLabel(g.kind) }} {{ g.kind === 'profile' ? '' : '#' + g.targetId }}</span>
                         <a v-if="g.handle" class="sg_link" @click="openProfile(g.handle)">@{{ g.handle }}</a>
+                        <span v-if="g.org" class="sg_badge sg_badge_org">{{ orgLabel(g.org) }}</span>
+                        <small v-if="g.actor" class="sg_muted">verfasst von {{ g.actor }}</small>
                         <span class="sg_fill"></span>
                         <span class="sg_time">{{ g.count }}× gemeldet · zuletzt {{ g.lastAt }}</span>
                     </div>
@@ -326,8 +356,10 @@
         data() {
             return {
                 loaded: false,
-                me: { profile: null, banned: '', limits: { postMax: 280, commentMax: 200, bioMax: 160, nameMin: 2, nameMax: 32, handleMin: 3, handleMax: 20, reasonMax: 255, banMaxDays: 365 }, canModerate: false, canBan: false, upload: { enabled: false, reason: '', maxKb: 1024, maxEdge: 1280, base: '' }, canDeletePhotos: false },
+                me: { profile: null, banned: '', limits: { postMax: 280, commentMax: 200, bioMax: 160, nameMin: 2, nameMax: 32, handleMin: 3, handleMax: 20, reasonMax: 255, banMaxDays: 365 }, canModerate: false, canBan: false, upload: { enabled: false, reason: '', maxKb: 1024, maxEdge: 1280, base: '' }, canDeletePhotos: false, accounts: [], acting: null },
                 view: 'feed',
+                // ISLAACC 14.12.2026: Profilsuche
+                search: { query: '', results: [], error: '', done: false },
                 feedMode: 'following',
                 posts: [],
                 pageSize: 20,
@@ -466,6 +498,35 @@
                 mp.trigger('upload_image_delete', this.photoDelete, reason)
                 this.resetInline()
             },
+            /* ---------- ISLAACC 14.12.2026: Suche und Kontowechsel ---------- */
+            orgLabel: function (k) {
+                return { faction: 'Fraktion', business: 'Unternehmen' }[k] || ''
+            },
+            accountIcon: function (k) {
+                return { own: 'fas fa-user', faction: 'fas fa-shield-alt', business: 'fas fa-briefcase' }[k] || 'fas fa-user'
+            },
+            openSearch: function () {
+                this.resetInline()
+                this.commentPost = null
+                this.view = 'search'
+            },
+            runSearch: function () {
+                const q = String(this.search.query || '').trim()
+                if (q.replace(/^@+/, '').length < 2) {
+                    this.search = { query: this.search.query, results: [], error: 'Bitte mindestens 2 Zeichen eingeben.', done: false }
+                    return
+                }
+                mp.trigger('laptop_social_search', q)
+            },
+            followFromSearch: function (r) {
+                mp.trigger('laptop_social_follow', r.handle, !r.isFollowing)
+            },
+            switchAccount: function (key) {
+                this.resetInline()
+                this.commentPost = null
+                this.search = { query: '', results: [], error: '', done: false }
+                mp.trigger('laptop_social_switchAccount', key)
+            },
             kindLabel: function (k) {
                 return { post: 'Beitrag', comment: 'Kommentar', profile: 'Profil' }[k] || k
             },
@@ -517,6 +578,9 @@
                 } else if (window === 'activity') {
                     this.view = 'activity'
                     this.activity = d.items
+                } else if (window === 'search') {
+                    this.view = 'search'
+                    this.search = { query: this.search.query, results: d.results || [], error: d.error || '', done: true }
                 } else if (window === 'reports') {
                     this.view = 'team'
                     this.reports = d.groups
@@ -766,6 +830,17 @@
 .sg_tile_img.sg_photo img { object-fit: cover; }
 .sg_upload { display: flex; align-items: center; flex-wrap: wrap; gap: 0.8vh; margin-top: 0.8vh; padding: 0.8vh; border: 1px dashed rgba(255, 255, 255, 0.15); border-radius: 0.8vh; outline: none; }
 .sg_upload:focus { border-color: rgba(255, 94, 156, 0.6); }
+/* ISLAACC 14.12.2026: Kontowechsel, Organisations-Abzeichen, Suche */
+.sg_accounts { display: flex; flex-direction: column; gap: 0.3vh; padding-top: 0.8vh; }
+.sg_acc_btn { display: flex; align-items: center; gap: 0.8vh; text-align: left; background: none; border: none; color: rgba(255, 255, 255, 0.75); padding: 0.5vh 0.8vh; border-radius: 0.7vh; font-size: 1.1vh; cursor: pointer; min-width: 0; }
+.sg_acc_btn:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+.sg_acc_btn.active { background: rgba(255, 94, 156, 0.16); color: #ff8fb8; cursor: default; }
+.sg_acc_text { display: flex; flex-direction: column; min-width: 0; }
+.sg_acc_text b, .sg_acc_text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg_acc_text small { opacity: 0.6; }
+.sg_banner_org { background: rgba(143, 107, 255, 0.18); color: #c9b8ff; }
+.sg_badge_org { background: rgba(143, 107, 255, 0.2); color: #c9b8ff; font-weight: 400; }
+.sg_search_row { display: flex; gap: 0.8vh; align-items: center; }
 .sg_reasons { margin: 0.6vh 0 0; padding-left: 2vh; opacity: 0.75; font-size: 1.1vh; }
 .sg_side { width: 34vh; flex-shrink: 0; display: flex; flex-direction: column; background: #17181f; border-left: 1px solid rgba(255, 255, 255, 0.06); }
 .sg_side_head { display: flex; align-items: center; justify-content: space-between; padding: 1vh 1.2vh; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }

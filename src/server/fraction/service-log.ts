@@ -72,6 +72,7 @@ export const SERVICE_CATEGORIES = {
   dienst: 'Dienst',
   leitstelle: 'Leitstelle',
   army: 'Army-Streifendienst',
+  defcon: 'DEFCON', // DEFCON per Laptop 14.12.2026
   zone: 'Sperrzonen',
   verwaltung: 'Fraktionsverwaltung',
   medizin: 'Medizin',
@@ -145,6 +146,8 @@ export const SERVICE_ACTIONS = {
   // Army-Streifendienst
   army_patrol_grant: a('Army-Streifendienst freigegeben', 'army'),
   army_patrol_revoke: a('Army-Streifendienst entzogen', 'army'),
+  // DEFCON (Laptop-Übersicht und /defcon; DEFCON per Laptop 14.12.2026)
+  defcon_set: a('DEFCON-Stufe ausgerufen', 'defcon'),
   // Sperrzonen
   zone_announce: a('Sperrzone ausgerufen', 'zone'),
   zone_cancel: a('Sperrzone aufgehoben', 'zone'),
@@ -157,6 +160,8 @@ export const SERVICE_ACTIONS = {
   member_right: a('Einzelrecht geändert', 'verwaltung'),
   member_service_number: a('Dienstnummer geändert', 'verwaltung'),
   member_civilduty: a('Zivildienst-Berechtigung geändert', 'verwaltung'),
+  // ISLAACC 14.12.2026: Zugriff auf das IslaPic-Konto der Fraktion erteilt/entzogen (laptop/social-accounts.ts)
+  member_islapic: a('IslaPic-Zugriff geändert', 'verwaltung'),
   // Medizin (SAMD) / Führerscheinstelle
   medic_ehk: a('Erste-Hilfe-Kurs eingetragen', 'medizin'),
   driving_license: a('Führerschein ausgestellt', 'lizenz'),

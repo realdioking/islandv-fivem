@@ -4,11 +4,11 @@ import { loadConfig } from '../core/config';
 import { db } from '../core/db';
 import { sendWebhook } from '../core/discord';
 import { createLogger } from '../core/logger';
-import { announceAll, notify } from '../core/notify';
+import { notify } from '../core/notify';
 import { hashPassword } from '../core/password';
 import { players } from '../core/player';
 import { world } from '../core/world';
-import { setDefconLevel } from '../fraction/army-patrol';
+import { changeDefcon, defconLaptopError } from '../fraction/defcon';
 import { md5 } from '../../shared/md5';
 import { logSupport } from '../admin/log';
 import { submitSupportRequest, supportRequestCooldownMs, takeCooldown } from '../laptop/tickets';
@@ -16,7 +16,7 @@ import { TICKET_LIMITS } from '../laptop/ticket-store';
 import { command, joinFrom } from './registry';
 import { rpLabel } from '../character/lookup';
 import { round2 } from '../../shared/math';
-import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
+import { Fraction } from '../../shared/fractions';
 import { cleanText, tryParseAmount } from '../../shared/validation';
 
 /** PLY-07 – Spielerbefehle aus ChatEvent.chat_send (Abschnitt "Spieler COMMANDS"). */
@@ -126,14 +126,15 @@ export function registerPlayerCommands(): void {
 
   // /defcon 1-5 (Fraktionen 2, 3, 6, 7 ab Rang 11)
   command('/defcon', ({ p, c, words }) => {
-    const allowed = STATE_FRACTIONS.includes(c.fractionId) && c.fracRank >= 11;
-    if (!allowed) return notify(p, 'red', 'DEFCON', 'Du hast keine Berechtigung, die DEFCON-Stufe zu ändern.');
+    // Betreiberentscheidung 14.12.2026: gleiche Rechte wie im Laptop – SAPD/FIB/Regierung/Army ab defcon.laptopMinRank
+    // (Standard 10, vorher fest Rang 11) und nicht suspendiert.
+    const denied = defconLaptopError(c);
+    if (denied) return notify(p, 'red', 'DEFCON', denied);
     if (words.length < 2) return notify(p, 'red', 'Syntax', `Benutzung: /defcon <1-5> (Aktuelle Stufe: ${world.defconLevel})`);
     const stufe = Number(words[1]);
     if (!/^\s*[+-]?\d+\s*$/.test(words[1]!) || stufe < 1 || stufe > 5) return notify(p, 'red', 'DEFCON', 'Die DEFCON-Stufe muss zwischen 1 und 5 liegen.');
-    // ARMYPAT 14.12.2026: zentral – setzt die Stufe, speichert sie und erteilt/entzieht die Army-Streifendienst-Freigabe
-    setDefconLevel(stufe);
-    announceAll('DEFCON', `Es wurde DEFCON ${stufe} ausgerufen!`, '773f3f', 20);
-    notify(p, 'green', 'DEFCON', `DEFCON-Stufe auf ${stufe} gesetzt.`);
+    // DEFCON per Laptop 14.12.2026: gemeinsame Wirkung mit dem Laptop (fraction/defcon.ts) – Stufe setzen (inkl. Army-
+    // Streifendienst-Freigabe), Durchsage, Rückmeldung, Dienstprotokoll. Gleiche Stufe → Hinweis ohne Durchsage.
+    changeDefcon(p, c, stufe, 'command');
   });
 }

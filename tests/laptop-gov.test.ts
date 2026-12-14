@@ -153,7 +153,7 @@ describe('Übersicht (homeActive)', () => {
     lead.isLeitstelle = true;
     await call('laptop_GOVERMENT_homeActive', 1);
     const d = lastData(1, 'laptop_GOVERMENT_setHomeActiveData') as Record<string, unknown> & { officers: Record<string, unknown>[] };
-    expect(Object.keys(d)).toEqual(['duty', 'specialduty', 'offduty', 'officers', 'leitstelle', 'defconLevel']);
+    expect(Object.keys(d)).toEqual(['duty', 'specialduty', 'offduty', 'officers', 'leitstelle', 'defconLevel', 'canSetDefcon']); // DEFCON per Laptop 14.12.2026
     expect(d.duty).toBe(3);
     expect(d.offduty).toBe(1);
     expect(d.leitstelle).toBe('Lead Test');

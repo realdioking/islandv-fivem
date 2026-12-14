@@ -189,11 +189,35 @@ function commit(next: PatrolClearance, kind: 'granted' | 'revoked' | 'source'): 
   }
 }
 
+/* ---------- Beobachter DEFCON-Stufe (DEFCON per Laptop 14.12.2026: offene Laptop-Kacheln aktualisieren) ---------- */
+type DefconListener = (level: number, previous: number) => void;
+const defconListeners: DefconListener[] = [];
+/** Wird nach jeder tatsächlichen Änderung von world.defconLevel über setDefconLevel aufgerufen (Laptop, /defcon, Uhrzeit) */
+export function onDefconChanged(fn: DefconListener): void {
+  defconListeners.push(fn);
+}
+
 /**
- * Neue DEFCON-Stufe ausrufen (einziger Schreibweg für world.defconLevel: /defcon und Uhrzeit-Automatik).
+ * Neue DEFCON-Stufe ausrufen (einziger Schreibweg für world.defconLevel: /defcon, Laptop und Uhrzeit-Automatik).
  * Die Durchsage bleibt beim Aufrufer (unverändert wie im Bestand). Liefert, was mit der Freigabe passiert ist.
+ * DEFCON per Laptop 14.12.2026: danach werden die DEFCON-Beobachter benachrichtigt, wenn sich die Stufe geändert hat.
  */
 export function setDefconLevel(level: number, now = new Date()): 'granted' | 'revoked' | 'source' | 'unchanged' {
+  const previous = world.defconLevel;
+  const result = applyDefconLevel(level, now);
+  if (previous !== level) {
+    for (const fn of defconListeners) {
+      try {
+        fn(level, previous);
+      } catch (e) {
+        log.error('Listener DEFCON-Stufe fehlgeschlagen', e);
+      }
+    }
+  }
+  return result;
+}
+
+function applyDefconLevel(level: number, now: Date): 'granted' | 'revoked' | 'source' | 'unchanged' {
   world.defconLevel = level;
   if (defconGrants(level)) {
     if (state.active && state.source === 'defcon' && state.sourceDefcon === level) {

@@ -245,6 +245,7 @@
                             <div class="lspd_modal_title">Verwalten – {{ selectedMemberForManage ? selectedMemberForManage.name : '' }}</div>
                             <MemberRights v-if="selectedMemberForManage" ref="memberRights" :accountId="selectedMemberForManage.accountID" />
                             <MemberServiceNumber v-if="selectedMemberForManage" ref="serviceNumber" :accountId="selectedMemberForManage.accountID" />
+                            <IslapicAccessButton v-if="selectedMemberForManage" ref="islapicAccess" kind="faction" :accountId="selectedMemberForManage.accountID" />
                             <div class="lspd_modal_buttons">
                                 <button v-if="(userFractionID === 3 && userFracRank >= userSuspendMinRank) && selectedMemberForManage && selectedMemberForManage.id !== drivingManage.currentCharacterId" @click="openSuspendModal(selectedMemberForManage)" type="button" class="lspd_emergency_btn_suspend">Suspendieren</button>
                                 <button v-if="userFractionID === 4 && drivingManage.rank >= 10" @click="uprank(selectedMemberForManage)" type="button" class="fs_emergency_btn_rangup">Rank +</button>
@@ -328,6 +329,7 @@
     import Windows from "../../windows.js"
     import MemberRights from "./MemberRights.vue"
     import MemberServiceNumber from "./MemberServiceNumber.vue"
+    import IslapicAccessButton from "./IslapicAccessButton.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
     import StaffRecords from "./StaffRecords.vue"
     import MemberStaffButtons from "./MemberStaffButtons.vue"
@@ -342,6 +344,7 @@
             SuspendDialog,
             MemberRights,
             MemberServiceNumber,
+            IslapicAccessButton,
             RUNDMELDUNG,
             STREIFEN
         },

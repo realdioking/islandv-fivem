@@ -87,11 +87,28 @@
 										{{ fibOverview.leitstelle ? fibOverview.leitstelle : 'Leitstelle nicht besetzt' }}
 									</div>
 								</div>
-								<!-- Bereich Anfang DEFCON -->
-								<div class="fib_comp_db_tile">
+								<!-- Bereich Anfang DEFCON (DEFCON per Laptop 14.12.2026: Berechtigte – SAPD/FIB/Regierung/Army ab defcon.laptopMinRank – sehen die
+								     Auswahl 1–5 mit Bestätigungsdialog; Prüfung serverseitig in fraction/defcon.ts; Kachelgröße wie bisher, Muster lspd_patrol_tile) -->
+								<div class="fib_comp_db_tile" :class="{ lspd_patrol_tile: fibOverview.canSetDefcon }">
 									<div class="fib_comp_db_info">DEFCON:</div>
-									<div class="fib_comp_db_value_l">
+									<div v-if="fibOverview.canSetDefcon" class="lspd_defcon_row">
+										<button v-for="lvl in defconLevels" :key="lvl" type="button" class="lspd_defcon_btn"
+											:class="{ lspd_defcon_btn_active: lvl === defconCurrent(fibOverview) }" :disabled="lvl === defconCurrent(fibOverview)"
+											:title="lvl === defconCurrent(fibOverview) ? 'Aktuelle Stufe' : 'DEFCON ' + lvl + ' ausrufen'" @click="askDefcon(lvl)">{{ lvl }}</button>
+									</div>
+									<div v-else class="fib_comp_db_value_l">
 										{{ fibOverview.defconLevel != null ? fibOverview.defconLevel : 3 }}
+									</div>
+								</div>
+								<!-- Modal DEFCON-Bestätigung (DEFCON per Laptop 14.12.2026): erst „Ausrufen“ sendet laptop_defcon_set -->
+								<div v-if="defconConfirm" class="fib_modal_overlay" @click.self="cancelDefcon">
+									<div class="fib_modal_suspend">
+										<div class="fib_modal_title">DEFCON ausrufen</div>
+										<div class="lspd_defcon_confirm_text">{{ defconConfirmText(defconConfirm) }}</div>
+										<div class="fib_modal_buttons">
+											<button type="button" class="lspd_defcon_confirm_btn" @click="confirmDefcon">DEFCON {{ defconConfirm }} ausrufen</button>
+											<button type="button" class="fib_modal_btn_cancel" @click="cancelDefcon">Abbrechen</button>
+										</div>
 									</div>
 								</div>
 								<!-- Bereich Ende -->
@@ -364,6 +381,7 @@
                             <div class="fib_modal_title">Verwalten – {{ selectedMemberForManage ? selectedMemberForManage.name : '' }}</div>
                             <MemberRights v-if="selectedMemberForManage" ref="memberRights" :accountId="selectedMemberForManage.accountID" />
                             <MemberServiceNumber v-if="selectedMemberForManage" ref="serviceNumber" :accountId="selectedMemberForManage.accountID" />
+                            <IslapicAccessButton v-if="selectedMemberForManage" ref="islapicAccess" kind="faction" :accountId="selectedMemberForManage.accountID" />
                             <div class="fib_modal_buttons">
                                 <button v-if="fibManage.unitManage" @click="gtf(selectedMemberForManage)" type="button"
                                     :class="{ 'fib_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.gtf, 'fib_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.gtf }">HRT</button>
@@ -402,9 +420,11 @@
 
 <script>
     import Windows from "../../windows.js"
+    import { DEFCON_LEVELS, defconConfirmText, defconCurrent, withDefconLevel } from "./defcon-format.js" // DEFCON per Laptop 14.12.2026
     import { patrolShort, patrolStatus, patrolTitle } from "./patrol-clearance-format.js" // LAPSTAFF 14.12.2026
     import MemberRights from "./MemberRights.vue"
     import MemberServiceNumber from "./MemberServiceNumber.vue"
+    import IslapicAccessButton from "./IslapicAccessButton.vue"
     import FibSuspensions from "./FibSuspensions.vue"
     import { suspendBadge, suspendTitle } from "./suspension-format.js"
     import SuspendDialog from "./SuspendDialog.vue"
@@ -429,6 +449,7 @@
             SuspendDialog,
             MemberRights,
             MemberServiceNumber,
+            IslapicAccessButton,
             FibSuspensions,
             AKTE,
             KENNZEICHEN,
@@ -439,6 +460,8 @@
         },
         data() {
             return {
+                defconLevels: DEFCON_LEVELS, // DEFCON per Laptop 14.12.2026: Knöpfe der DEFCON-Kachel
+                defconConfirm: 0, // Stufe im Bestätigungsdialog (0 = geschlossen)
                 choice: 'fibhomeActive', // Home is chosen by default
 				allowSwitch: true,
                 userFractionID: null, // Wird vom Backend gesetzt
@@ -541,6 +564,25 @@
             }
         },
         methods: {
+        	defconConfirmText, // DEFCON per Laptop 14.12.2026 (defcon-format.js)
+        	defconCurrent,
+        	// Knopf 1–5: Bestätigungsdialog öffnen (aktuelle Stufe ist gesperrt)
+        	askDefcon: function (level) {
+        	    if (level !== this.defconCurrent(this.fibOverview)) this.defconConfirm = level
+        	},
+        	cancelDefcon: function () {
+        	    this.defconConfirm = 0
+        	},
+        	// Bestätigt: Server prüft Fraktion, Rang (defcon.laptopMinRank), Suspendierung und Stufe; Durchsage an alle Spieler
+        	confirmDefcon: function () {
+        	    const level = this.defconConfirm
+        	    this.defconConfirm = 0
+        	    if (level) mp.trigger('laptop_defcon_set', level)
+        	},
+        	// laptop_defcon_update: neue Stufe nach Laptop, /defcon oder Uhrzeit-Automatik
+        	setDefconLevel: function (level) {
+        	    this.fibOverview = withDefconLevel(this.fibOverview, level)
+        	},
         	patrolShort, // LAPSTAFF 14.12.2026: Kachel „Army-Streifendienst“ (patrol-clearance-format.js)
         	patrolStatus,
         	patrolTitle,

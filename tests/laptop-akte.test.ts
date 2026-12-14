@@ -224,12 +224,13 @@ describe('Detailansicht', () => {
     expect(d).toMatchObject({ id: 400, crimeTime: 10, crimePay: 1263.5, firstname: 'Carl', house: 'Haus 5', fingerprint: 'ABCDEFGH' });
     expect(d.crime[0]).toEqual({ id: 0, paragraph_id: 100, reason_id: 1, name: '§1 Zu schnell', reason: 'StVO §1', price: 263.5, he: 0, date: '01.12.2026 13:05:09', givenBy: 'Officer X' });
     expect(d.crime[1].id).toBe(2); // online: Index zählt jede Akte (Bestand)
-    expect(d.license).toHaveLength(10);
+    expect(d.license).toHaveLength(11); // 14.12.2026: + Anwaltszulassung (ID 10)
     expect(d.license[0]).toMatchObject({ id: 0, name: 'PKW Führerschein', hasLicense: false });
     expect(d.license[0].licenseSperre).toMatch(/^\d\d\.\d\d\.\d{4} \d\d:\d\d$/);
     expect(d.license[8]).toEqual({ id: 8, name: 'Erste-Hilfe-Kurs', hasLicense: false, licenseSperre: null });
     // 13.12.2026 Jagdschein (V052): ID 9 hinter dem Erste-Hilfe-Kurs
     expect(d.license[9]).toEqual({ id: 9, name: 'Jagdschein', hasLicense: false, licenseSperre: null });
+    expect(d.license[10]).toEqual({ id: 10, name: 'Anwaltszulassung', hasLicense: false, licenseSperre: null });
     civ.pdInformation.fingerprint = null;
   });
   it('Aktenarchiv (12.12.2026): letzter Monat, mit Katalogtext, Grund und Ausführendem', async () => {
@@ -613,6 +614,30 @@ describe('Lizenzen', () => {
     expect(to(1, 'laptop_lspd_setdetailActive')).toHaveLength(1);
     await A.extendLicenseBan(lspd.player, 999999, 0, 'lspd');
     expect(texts(1).at(-1)).toBe('Spieler nicht gefunden!');
+  });
+  it('Anwaltszulassung (14.12.2026, ID 10): Anzeige mit Gültigkeit online/offline, abgelaufen = nicht vorhanden, keine Laptop-Aktionen', async () => {
+    const R = await import('../src/server/justice/lawyer-registry');
+    try {
+      R.rememberLawyerLicense(400, 3, null);
+      await A.detailActive(lspd.player, 400, 'lspd');
+      expect(detail(1, 'lspd').license[10]).toEqual({ id: 10, name: 'Anwaltszulassung', hasLicense: true, licenseSperre: null, validUntil: 'unbefristet' });
+
+      routes = [['LEFT JOIN `character_lspd_information`', () => [{ firstname: 'Otto', lastname: 'Off', car: 0, firstAid: 0, hunting: 0 }]]];
+      R.rememberLawyerLicense(901, 7, new Date(2999, 0, 14, 18, 30));
+      await A.detailActive(fib.player, 901, 'fib');
+      expect(detail(3, 'fib').license[10]).toEqual({ id: 10, name: 'Anwaltszulassung', hasLicense: true, licenseSperre: null, validUntil: 'bis 14.01.2999 18:30' });
+      R.rememberLawyerLicense(901, 7, new Date(2000, 0, 1));
+      await A.detailActive(fib.player, 901, 'fib');
+      expect(detail(3, 'fib').license[10]).toEqual({ id: 10, name: 'Anwaltszulassung', hasLicense: false, licenseSperre: null });
+
+      // Entziehen/Sperren/Ausstellen kennen die ID nicht – nur das DOJ verwaltet Zulassungen
+      await A.removeLicense(lspd.player, 400, 10, 'lspd');
+      expect(await A.banLicense(lspd.player, 400, 10, 'lspd')).toBe('Ungültige Lizenz-ID!');
+      expect(executed).toHaveLength(0);
+      expect(R.cachedLawyerLicense(400)).not.toBeNull();
+    } finally {
+      R.resetLawyerLicenseCache();
+    }
   });
 });
 

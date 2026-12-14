@@ -85,7 +85,7 @@ function player(level = 0, roles: string[] = []): IvPlayer {
   } as unknown as IvPlayer;
 }
 function char(p: IvPlayer, extra: Partial<Character> = {}): Character {
-  return { player: p, fractionId: 0, fracRank: 0, inPrison: false, inPaintball: false, supportChat: false, aduty: false, ...extra } as unknown as Character;
+  return { player: p, fractionId: 0, fracRank: 0, inPrison: false, inPaintball: false, supportChat: false, aduty: false, suspend: null, ...extra } as unknown as Character;
 }
 const names = (p: IvPlayer, c: Character) => new Set(H.helpEntries(p, c).map((e) => e.name));
 const usages = (p: IvPlayer, c: Character) => H.helpEntries(p, c).map((e) => e.usage);
@@ -252,7 +252,7 @@ describe('CMDS – /befehle zeigt nur erlaubte Befehle', () => {
     expect(army9.has('/dienstnummer')).toBe(true);
     expect(army9.has('/leitstelle')).toBe(true);
     expect(army10.has('/gwd')).toBe(true);
-    expect(army10.has('/defcon')).toBe(false);
+    expect(army10.has('/defcon')).toBe(true); // seit 14.12.2026 ab Rang 10 (defcon.laptopMinRank)
     expect(army11.has('/defcon')).toBe(true);
     expect(names(p, char(p, { fractionId: 7, fracRank: 12 })).has('/chief')).toBe(true);
     expect(names(p, char(p, { fractionId: 1, fracRank: 12 })).has('/chief')).toBe(false); // SAMD hat keinen Chief

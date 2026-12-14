@@ -1,6 +1,7 @@
 import type { Character } from '../character/character';
 import { RECRUIT_RANK, RECRUIT_RANK_NAME } from '../fraction/recruit';
 import { CODENAME_FIELD_BY_FRACTION } from '../fraction/service-identity';
+import { cachedLawyerLicense, lawyerExpiry } from '../justice/lawyer-registry';
 
 /**
  * Ausweise (Objects/PersonalID.cs, Objects/License.cs): JSON für die HUD-Fenster PersonalID, DutyID und Licenses.
@@ -140,5 +141,9 @@ export function licensesJson(c: Character): string {
     const f = civildutyFake(c);
     l = { car: f.car, truck: f.truck, bike: f.bike, boat: f.boat, planeA: f.planeA, planeB: f.planeB, weapon: f.weapon, firstAid: f.firstAid, transport: f.transport, hunting: f.hunting };
   }
-  return JSON.stringify({ name, ...l });
+  // 14.12.2026 Anwaltszulassung (Betreiberwunsch): gültig mit Datum (lawyerUntil, null = unbefristet) oder nicht vorhanden.
+  // Im Zivildienst (Tarndaten) keine echte Zulassung zeigen; im Staatsdienst wie die übrigen Lizenzen echt (Name „Unbekannt“).
+  const lic = c.civildutyActive ? null : cachedLawyerLicense(c.characterId);
+  const lawyer = { lawyer: !!lic, lawyerUntil: lic ? lawyerExpiry(lic) : null };
+  return JSON.stringify({ name, ...l, ...lawyer });
 }

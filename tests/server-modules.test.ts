@@ -60,7 +60,7 @@ describe('Modul-Manifest: Startreihenfolge', () => {
       'fence-closure': 'Hehler-Schließungen nicht geladen',
       'community-goal': 'Gemeinschaftsziel nicht geladen – der Takt versucht es erneut',
     });
-    expect(manifest.LOAD_STEPS.length).toBe(61); // 58 bis 30f2db9 + army-patrol, fence-closure, community-goal (Welle 4)
+    expect(manifest.LOAD_STEPS.length).toBe(62); // 58 bis 30f2db9 + army-patrol, fence-closure, community-goal (Welle 4) + lawyer-licenses
   });
 });
 

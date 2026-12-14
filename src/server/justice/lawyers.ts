@@ -7,7 +7,8 @@ import { players, type IvPlayer } from '../core/player';
 import { hasMemberRight } from '../fraction/member-rights';
 import { buildDetail, executorName } from '../laptop/akte';
 import { activeWarrantsFor } from '../laptop/warrants';
-import { toDbDateTime } from '../../shared/datetime';
+import { parseDbDate, toDbDateTime } from '../../shared/datetime';
+import { forgetLawyerLicense, licenseNumber, rememberLawyerLicense } from './lawyer-registry';
 import { S_LAWYER_MAX_DAYS, S_MANDATE_DAYS } from './settings';
 import { characterName, DENIED, dojMail, esc, fmtDate, isDojOnDuty, notifyPlayer, onlineByCharacterId } from './common';
 
@@ -24,6 +25,9 @@ import { characterName, DENIED, dojMail, esc, fmtDate, isDojOnDuty, notifyPlayer
  *   Haftzeit/Bußgeldsumme, Lizenzen und Sperren, aktive Haftbefehle, offene Kaution). Interne Polizeinotiz,
  *   Fingerabdruck, Haus/Zugehörigkeit bleiben verborgen (Festlegung). Beide Seiten können das Mandat jederzeit beenden.
  * - Liste zugelassener Anwälte: für alle Spieler in der App „Justiz“ (Name, Zulassungsnr., Telefonnummer, online).
+ * - 14.12.2026 (Betreiberwunsch): Die Zulassung erscheint zusätzlich wie eine Lizenz – im Lizenzen-Dokument
+ *   („Lizenzen zeigen“, interaction/documents.ts) und in Akte/Mandantenakte (laptop/akte.ts, ID 10, mit Gültigkeit).
+ *   Grundlage ist der Speicher in lawyer-registry.ts, den Erteilen/Entziehen/activeLicenseOf aktuell halten.
  * - Gefängnisbesuch: keine vorhandene Besuchsmechanik im Bestand → nicht gebaut (offener Punkt).
  */
 const log = createLogger('justice-lawyers');
@@ -63,7 +67,8 @@ export interface MandateView {
   expiresAt: string;
 }
 
-export const licenseNumber = (id: number): string => `SA-${String(id).padStart(5, '0')}`;
+// 14.12.2026: licenseNumber liegt im Zulassungsspeicher (lawyer-registry.ts, ohne DB-/Akte-Abhängigkeiten für documents.ts)
+export { licenseNumber };
 const ACTIVE_SQL = '`revoked_at` IS NULL AND (`expires_at` IS NULL OR `expires_at` > NOW())';
 const LICENSE_COLUMNS = '`id`, `character_id`, `character_name`, `issued_by_name`, `issued_at`, `expires_at`, `revoked_at`, `revoked_by_name`';
 
@@ -106,7 +111,11 @@ export async function canLicense(c: Character | undefined): Promise<boolean> {
 
 export async function activeLicenseOf(characterId: number): Promise<LicenseView | null> {
   const [r] = await db().query(`SELECT ${LICENSE_COLUMNS} FROM \`justice_lawyer_licenses\` WHERE \`character_id\` = ? AND ${ACTIVE_SQL} ORDER BY \`id\` DESC LIMIT 1`, [characterId]);
-  return r ? toLicenseView(r) : null;
+  const view = r ? toLicenseView(r) : null;
+  // 14.12.2026 (Anwalt unter Lizenzen): Speicher für Lizenzen-Dokument/Akte mit dem DB-Stand abgleichen
+  if (r && view?.active) rememberLawyerLicense(characterId, view.id, parseDbDate(r.expires_at));
+  else if (!view) forgetLawyerLicense(characterId);
+  return view;
 }
 
 /** Liste zugelassener Anwälte (für alle) */
@@ -179,6 +188,7 @@ export async function grantLicense(p: IvPlayer, targetId: number, days: number, 
       [targetId, name, c.characterId, by, toDbDateTime(now), expires ? toDbDateTime(expires) : null],
     );
     const no = licenseNumber(ins.insertId);
+    rememberLawyerLicense(targetId, ins.insertId, expires); // 14.12.2026: sofort unter „Lizenzen“ und in der Akte sichtbar
     const until = expires ? `gültig bis ${fmtDate(expires)}` : 'unbefristet';
     log.info(`Anwaltszulassung ${no} für ${name} (${targetId}) von ${c.fullName} (${c.characterId}), ${until}`);
     notifyPlayer(p, 'green', `${name} ist jetzt als Anwalt zugelassen (${no}, ${until}).`);
@@ -208,6 +218,7 @@ export async function revokeLicense(p: IvPlayer, licenseId: number, reasonRaw: s
   ]);
   if (res.affectedRows === 0) return fail(p, 'Diese Zulassung wurde bereits entzogen!');
   const lawyerId = Number(row.character_id);
+  forgetLawyerLicense(lawyerId, licenseId); // 14.12.2026: sofort aus „Lizenzen“ und Akte entfernt
   const name = String(row.character_name ?? '');
   const ended = await db().execute("UPDATE `justice_mandates` SET `ended_at` = NOW(), `ended_by_name` = 'Zulassung entzogen' WHERE `lawyer_character_id` = ? AND `ended_at` IS NULL", [lawyerId]);
   const no = licenseNumber(licenseId);
@@ -381,7 +392,8 @@ export async function clientFile(p: IvPlayer, clientId: number): Promise<Record<
     crimeTime: d.crimeTime,
     crimePay: d.crimePay,
     crimes: (d.crime ?? []).map((x) => ({ name: x.name, reason: x.reason, price: x.price, he: x.he, date: x.date })),
-    licenses: d.license.map((l) => ({ name: l.name, has: l.hasLicense, ban: l.licenseSperre })),
+    // 14.12.2026: die Anwaltszulassung steht als Eintrag in d.license; `until` = Gültigkeit (nur bei vorhandener Zulassung)
+    licenses: d.license.map((l) => ({ name: l.name, has: l.hasLicense, ban: l.licenseSperre, until: l.validUntil ?? null })),
     warrants: warrants.map((w) => ({ id: w.id, crimes: w.crimes.map((x) => x.text), reason: w.reason, issuedAt: w.issuedAt, expiresAt: w.expiresAt })),
     bail: bail ? { id: Number(bail.id), amount: Number(bail.amount), reason: String(bail.reason ?? '') } : null,
   };

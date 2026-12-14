@@ -111,6 +111,8 @@
                     <div v-if="showManageModal" class="mycompany_modal_overlay" @click.self="closeManageModal">
                         <div class="mycompany_modal_box">
                             <div class="mycompany_modal_title">Verwalten – {{ selectedMemberForManage ? selectedMemberForManage.name : '' }}</div>
+                            <!-- ISLAACC 14.12.2026: Zugriff auf das IslaPic-Konto des Unternehmens (Server prüft Besitzer/Mitgliedschaft) -->
+                            <IslapicAccessButton v-if="selectedMemberForManage" ref="islapicAccess" kind="business" :accountId="selectedMemberForManage.accountID" />
                             <div class="mycompany_modal_buttons">
                                 <button v-if="companyManage.isOwner" @click="uprank(selectedMemberForManage)" type="button" class="mycompany_emergency_btn_rangup">Rank +</button>
                                 <button v-if="companyManage.isOwner" @click="downrank(selectedMemberForManage)" type="button" class="mycompany_emergency_btn_rangdown">Rank -</button>
@@ -130,9 +132,11 @@
 
 <script>
     import Windows from "../../windows.js"
+    import IslapicAccessButton from "./IslapicAccessButton.vue"
 
     export default Windows.register({
         name: 'COMPANY',
+        components: { IslapicAccessButton },
         props: {
             data: String
         },

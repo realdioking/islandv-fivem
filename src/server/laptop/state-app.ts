@@ -14,6 +14,7 @@ import { rankName } from '../interaction/documents';
 import { actorOf, fractionCodename, releaseServiceIdentity, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
 import { onServiceCallsChanged, serviceCalls, serviceCallsChanged } from '../phone/service';
 import { clearanceView, isArmyPatrolActive, onPatrolClearanceChanged } from '../fraction/army-patrol';
+import { canSetDefcon } from '../fraction/defcon';
 import { arg } from '../../shared/validation';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import * as akte from './akte';
@@ -150,7 +151,7 @@ export function createStateApp(cfg: StateAppConfig) {
       else offduty++;
     }
     const leit = [...characters.values()].find((o) => o.fractionId === F && o.duty && o.isLeitstelle);
-    const base = { duty, specialduty: 0, offduty, officers, leitstelle: leit ? fullName(leit) : null, defconLevel: world.defconLevel };
+    const base = { duty, specialduty: 0, offduty, officers, leitstelle: leit ? fullName(leit) : null, defconLevel: world.defconLevel, canSetDefcon: canSetDefcon(c) }; // DEFCON per Laptop 14.12.2026
     return cfg.patrol ? { ...base, patrolClearance: clearanceView(c) } : base; // ARMYPAT 14.12.2026
 
   }

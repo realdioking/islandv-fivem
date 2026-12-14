@@ -15,6 +15,8 @@ import { formatGermanDateTime, parseDbDate } from '../../shared/datetime';
 import { hasTablet } from './market';
 import { AVATAR_PHOTO_SQL, POST_PHOTO_SQL, registerSocialPhotos, resolveAvatarPhoto, resolvePostPhoto } from './social-photos';
 import { UPLOAD_RIGHTS, uploadClientInfo } from '../uploads/uploads';
+import { accountsFor, actingId, actingOrg, auditActing, charactersActingAs, registerSocialAccounts, switchAccount, verifyActing } from './social-accounts';
+import { escapeLike, SEARCH_LIMIT, searchTerm } from './social-accounts-core';
 import {
   Cooldown,
   locationTag,
@@ -91,6 +93,8 @@ export interface SocialProfileView {
   achievementsHidden: boolean;
   /** UPLOAD: Token des eigenen Profilfotos ('' = Emoji-Avatar aus der Auswahl) */
   avatarPhoto: string;
+  /** ISLAACC: Organisationskonto ('' = Profil eines Charakters) */
+  org: OrgKind;
 }
 export interface SocialPostView {
   id: number;
@@ -111,6 +115,8 @@ export interface SocialPostView {
   photoRemoved: boolean;
   /** UPLOAD: Token des Profilfotos des Autors */
   avatarPhoto: string;
+  /** ISLAACC: Beitrag eines Organisationskontos ('' = Charakter) */
+  org: OrgKind;
 }
 export interface SocialCommentView {
   id: number;
@@ -124,6 +130,10 @@ export interface SocialCommentView {
   own: boolean;
   canDelete: boolean;
 }
+
+/** ISLAACC: Art des Profils für die Anzeige (Abzeichen „Fraktion“/„Unternehmen“) */
+export type OrgKind = '' | 'faction' | 'business';
+const orgKind = (v: unknown): OrgKind => (v === 'faction' || v === 'business' ? v : '');
 
 const num = (v: unknown) => {
   const n = Number(v);
@@ -196,14 +206,19 @@ const throttle = new NotifyThrottle();
 
 async function notifyActivity(recipientId: number, actorId: number, text: string): Promise<void> {
   if (recipientId === actorId) return;
-  const target = onlineCharacter(recipientId);
-  if (!target || !hasTablet(target)) return;
+  // ISLAACC 14.12.2026: Organisationskonten (negative ID) benachrichtigen alle, die gerade als dieses Konto handeln
+  const targets = recipientId > 0 ? [onlineCharacter(recipientId)] : charactersActingAs(recipientId);
+  const withTablet = targets.filter((t): t is Character => !!t && hasTablet(t));
+  if (!withTablet.length) return;
   const [r] = await db().query('SELECT `notify` FROM `social_profiles` WHERE `character_id` = ? LIMIT 1', [recipientId]);
   if (!r || num(r.notify) !== 1) return;
   const extra = throttle.take(recipientId, notifyCooldownMs());
   if (extra === null) return;
-  notify(target.player, 'blue', HEADER, extra > 0 ? `${text} (+${extra} weitere Aktivität${extra === 1 ? '' : 'en'})` : text, 8);
+  for (const target of withTablet) notify(target.player, 'blue', HEADER, extra > 0 ? `${text} (+${extra} weitere Aktivität${extra === 1 ? '' : 'en'})` : text, 8);
 }
+
+/** ISLAACC: Empfänger einer Team-Mitteilung zu einem Profil (Charakter bzw. alle, die als Organisationskonto handeln) */
+const ownersOnline = (profileId: number): Character[] => (profileId > 0 ? [onlineCharacter(profileId)].filter((t): t is Character => !!t) : charactersActingAs(profileId));
 
 /* ---------- Erfolge (ACH, docs/specs/ACH-erfolge-erweiterung.md) ---------- */
 
@@ -243,6 +258,7 @@ async function refreshSocialAchievements(characterId: number): Promise<void> {
 export const SOCIAL_REFRESH_MS = 30_000;
 const socialRefresh = new Map<number, { last: number; timer: ReturnType<typeof setTimeout> | null }>();
 function scheduleSocialRefresh(characterId: number, now = Date.now()): void {
+  if (!(characterId > 0)) return; // ISLAACC: Organisationskonten haben keine Erfolge
   // alte, abgelaufene Einträge ohne Zeitgeber entfernen (Speicher bleibt klein)
   if (socialRefresh.size > 500) for (const [id, s] of socialRefresh) if (!s.timer && now - s.last >= SOCIAL_REFRESH_MS) socialRefresh.delete(id);
   const s = socialRefresh.get(characterId) ?? { last: 0, timer: null };
@@ -267,7 +283,7 @@ const POST_SELECT = `SELECT p.\`id\`, p.\`character_id\`, p.\`text\`, p.\`image\
   (SELECT COUNT(*) FROM \`social_likes\` l WHERE l.\`post_id\` = p.\`id\`) AS \`likes\`,
   (SELECT COUNT(*) FROM \`social_comments\` cm WHERE cm.\`post_id\` = p.\`id\` AND cm.\`deleted_at\` IS NULL) AS \`comments\`,
   EXISTS(SELECT 1 FROM \`social_likes\` l2 WHERE l2.\`post_id\` = p.\`id\` AND l2.\`character_id\` = ?) AS \`liked\`,
-  p.\`upload_id\`, ${POST_PHOTO_SQL} AS \`photo_token\`, ${AVATAR_PHOTO_SQL} AS \`avatar_token\`
+  p.\`upload_id\`, ${POST_PHOTO_SQL} AS \`photo_token\`, ${AVATAR_PHOTO_SQL} AS \`avatar_token\`, pr.\`owner_type\`
   FROM \`social_posts\` p JOIN \`social_profiles\` pr ON pr.\`character_id\` = p.\`character_id\``;
 
 function toPost(r: Row, viewerId: number): SocialPostView {
@@ -288,6 +304,7 @@ function toPost(r: Row, viewerId: number): SocialPostView {
     photo: token(r.photo_token),
     photoRemoved: num(r.upload_id) > 0 && !token(r.photo_token),
     avatarPhoto: token(r.avatar_token),
+    org: orgKind(r.owner_type),
   };
 }
 
@@ -332,7 +349,7 @@ export async function profileView(viewerId: number, handle: string): Promise<Soc
       (SELECT COUNT(*) FROM \`social_follows\` f WHERE f.\`follower_id\` = pr.\`character_id\`) AS \`following\`,
       (SELECT COUNT(*) FROM \`social_posts\` p WHERE p.\`character_id\` = pr.\`character_id\` AND p.\`deleted_at\` IS NULL) AS \`posts\`,
       EXISTS(SELECT 1 FROM \`social_follows\` f WHERE f.\`follower_id\` = ? AND f.\`followee_id\` = pr.\`character_id\`) AS \`is_following\`,
-      ${AVATAR_PHOTO_SQL} AS \`avatar_token\`
+      ${AVATAR_PHOTO_SQL} AS \`avatar_token\`, pr.\`owner_type\`
      FROM \`social_profiles\` pr WHERE pr.\`handle\` = ? LIMIT 1`,
     [viewerId, handle],
   );
@@ -358,6 +375,7 @@ export async function profileView(viewerId: number, handle: string): Promise<Soc
     achievementsHidden: isMe && !shown,
     // gesperrte Profile: eigenes Profilfoto ausgeblendet (wie die Bio – kann der Sperrgrund sein)
     avatarPhoto: banned ? '' : token(r.avatar_token),
+    org: orgKind(r.owner_type),
   };
 }
 
@@ -458,10 +476,13 @@ export async function saveProfile(c: Character, handleRaw: string, nameRaw: stri
   if (typeof input === 'string') return input;
   const photo = avatarToken === null ? null : await resolveAvatarPhoto(c, avatarToken);
   if (photo && 'error' in photo) return photo.error;
+  // ISLAACC 14.12.2026: als Organisationskonto wird dessen Profil bearbeitet (Zugriff vorher in withTablet geprüft)
+  const pid = actingId(c);
   const savePhoto = async () => {
-    if (photo) await db().execute('UPDATE `social_profiles` SET `avatar_upload_id` = ? WHERE `character_id` = ?', [photo.id, c.characterId]);
+    if (photo) await db().execute('UPDATE `social_profiles` SET `avatar_upload_id` = ? WHERE `character_id` = ?', [photo.id, pid]);
   };
-  const existing = await ownProfile(c.characterId);
+  const existing = await ownProfile(pid);
+  if (!existing && pid !== c.characterId) return 'Das Konto existiert nicht mehr.';
   if (!existing) {
     const res = await db().execute(
       'INSERT IGNORE INTO `social_profiles` (`character_id`, `account_id`, `handle`, `display_name`, `bio`, `avatar`, `notify`, `show_achievements`, `created_at`, `handle_changed_at`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())',
@@ -482,7 +503,7 @@ export async function saveProfile(c: Character, handleRaw: string, nameRaw: stri
     // UPDATE IGNORE: bei vergebenem Handle (UNIQUE) wird die Zeile übersprungen → 0 Zeilen
     const res = await db().execute(
       'UPDATE IGNORE `social_profiles` SET `handle` = ?, `display_name` = ?, `bio` = ?, `avatar` = ?, `notify` = ?, `show_achievements` = ?, `updated_at` = NOW(), `handle_changed_at` = NOW() WHERE `character_id` = ?',
-      [input.handle, input.displayName, input.bio, input.avatar, input.notify ? 1 : 0, showAch, c.characterId],
+      [input.handle, input.displayName, input.bio, input.avatar, input.notify ? 1 : 0, showAch, pid],
     );
     if (res.affectedRows === 0) return `Der Name @${input.handle} ist schon vergeben.`;
     await savePhoto();
@@ -494,7 +515,7 @@ export async function saveProfile(c: Character, handleRaw: string, nameRaw: stri
     input.avatar,
     input.notify ? 1 : 0,
     showAch,
-    c.characterId,
+    pid,
   ]);
   await savePhoto();
   return null;
@@ -502,7 +523,7 @@ export async function saveProfile(c: Character, handleRaw: string, nameRaw: stri
 
 /** Eigenes, nicht gesperrtes Profil oder Fehlertext */
 async function activeProfile(c: Character): Promise<OwnProfile | string> {
-  const me = await ownProfile(c.characterId);
+  const me = await ownProfile(actingId(c)); // ISLAACC: Profil, in dessen Namen gehandelt wird
   if (!me) return 'Lege zuerst dein IslaPic-Profil an.';
   if (isBanned(me)) return banText(me);
   return me;
@@ -513,7 +534,9 @@ async function activeProfile(c: Character): Promise<OwnProfile | string> {
 export async function createPost(c: Character, textRaw: string, image: number, zone: string, street: string, withLocation: boolean, photoToken = ''): Promise<{ error: string } | { id: number }> {
   const input = validatePost(textRaw, image, S_POST_MAX.get(), photoToken !== '');
   if (typeof input === 'string') return { error: input };
+  // ISLAACC 14.12.2026: Abstand je ECHTEM Charakter (Kontowechsel umgeht ihn nicht), Tageslimit je Profil (Autor)
   const cid = c.characterId;
+  const author = actingId(c);
   const wait = postCooldown.left(cid, postCooldownMs());
   if (wait > 0) return { error: `Bitte warte noch ${wait} Sekunden bis zum nächsten Beitrag.` };
   const restore = postCooldown.reserve(cid, postCooldownMs());
@@ -523,7 +546,7 @@ export async function createPost(c: Character, textRaw: string, image: number, z
       restore();
       return { error: me };
     }
-    const [cnt] = await db().query('SELECT COUNT(*) AS `n` FROM `social_posts` WHERE `character_id` = ? AND `created_at` > DATE_SUB(NOW(), INTERVAL 1 DAY)', [cid]);
+    const [cnt] = await db().query('SELECT COUNT(*) AS `n` FROM `social_posts` WHERE `character_id` = ? AND `created_at` > DATE_SUB(NOW(), INTERVAL 1 DAY)', [author]);
     const perDay = S_POSTS_PER_DAY.get();
     if (num(cnt?.n) >= perDay) {
       restore();
@@ -536,8 +559,16 @@ export async function createPost(c: Character, textRaw: string, image: number, z
       return { error: photo.error };
     }
     const location = withLocation ? locationTag(zone, street) : '';
-    const res = await db().execute('INSERT INTO `social_posts` (`character_id`, `text`, `image`, `location`, `created_at`, `upload_id`) VALUES (?, ?, ?, ?, NOW(), ?)', [cid, input.text, input.image, location, photo.id]);
-    trackAchievement(c, 'socialPosts'); // Erfolge (ACH): nur gespeicherte Beiträge
+    // ISLAACC: actor_character_id = echter Charakter hinter einem Beitrag eines Organisationskontos (Audit, Moderation)
+    const res = await db().execute('INSERT INTO `social_posts` (`character_id`, `text`, `image`, `location`, `created_at`, `upload_id`, `actor_character_id`) VALUES (?, ?, ?, ?, NOW(), ?, ?)', [
+      author,
+      input.text,
+      input.image,
+      location,
+      photo.id,
+      author === cid ? null : cid,
+    ]);
+    if (author === cid) trackAchievement(c, 'socialPosts'); // Erfolge (ACH): nur gespeicherte, eigene Beiträge
     return { id: res.insertId };
   } catch (e) {
     restore();
@@ -546,23 +577,25 @@ export async function createPost(c: Character, textRaw: string, image: number, z
 }
 
 export async function deleteOwnPost(c: Character, postId: number): Promise<Result> {
-  const res = await db().execute('UPDATE `social_posts` SET `deleted_at` = NOW(), `deleted_by` = ? WHERE `id` = ? AND `character_id` = ? AND `deleted_at` IS NULL', [c.characterId, postId, c.characterId]);
+  // ISLAACC: Beitrag des aktiven Kontos; deleted_by = echter Charakter (Nachweis)
+  const res = await db().execute('UPDATE `social_posts` SET `deleted_at` = NOW(), `deleted_by` = ? WHERE `id` = ? AND `character_id` = ? AND `deleted_at` IS NULL', [c.characterId, postId, actingId(c)]);
   return res.affectedRows > 0 ? null : 'Beitrag nicht gefunden oder bereits gelöscht.';
 }
 
 export async function setLike(c: Character, postId: number, liked: boolean): Promise<Result> {
+  const pid = actingId(c); // ISLAACC: Like im Namen des aktiven Kontos
   if (!liked) {
-    await db().execute('DELETE FROM `social_likes` WHERE `post_id` = ? AND `character_id` = ?', [postId, c.characterId]);
+    await db().execute('DELETE FROM `social_likes` WHERE `post_id` = ? AND `character_id` = ?', [postId, pid]);
     return null;
   }
   const me = await activeProfile(c);
   if (typeof me === 'string') return me;
   const post = await visiblePost(postId);
   if (!post) return 'Beitrag nicht gefunden.';
-  const res = await db().execute('INSERT IGNORE INTO `social_likes` (`post_id`, `character_id`, `created_at`) VALUES (?, ?, NOW())', [postId, c.characterId]);
+  const res = await db().execute('INSERT IGNORE INTO `social_likes` (`post_id`, `character_id`, `created_at`) VALUES (?, ?, NOW())', [postId, pid]);
   if (res.affectedRows > 0) {
-    await notifyActivity(post.authorId, c.characterId, `@${me.handle} gefällt dein Beitrag.`);
-    if (post.authorId !== c.characterId) scheduleSocialRefresh(post.authorId); // Erfolge (ACH), gedrosselt (Gesamtprüfung 13.12.2026)
+    await notifyActivity(post.authorId, pid, `@${me.handle} gefällt dein Beitrag.`);
+    if (post.authorId !== pid) scheduleSocialRefresh(post.authorId); // Erfolge (ACH), gedrosselt (Gesamtprüfung 13.12.2026)
   }
   return null;
 }
@@ -585,8 +618,10 @@ export async function addComment(c: Character, postId: number, textRaw: string):
       restore();
       return 'Beitrag nicht gefunden.';
     }
-    await db().execute('INSERT INTO `social_comments` (`post_id`, `character_id`, `text`, `created_at`) VALUES (?, ?, ?, NOW())', [postId, cid, input.text]);
-    await notifyActivity(post.authorId, cid, `@${me.handle} hat deinen Beitrag kommentiert.`);
+    // ISLAACC: Kommentar im Namen des aktiven Kontos, actor_character_id = echter Charakter (nur bei Organisationskonten)
+    const pid = actingId(c);
+    await db().execute('INSERT INTO `social_comments` (`post_id`, `character_id`, `text`, `created_at`, `actor_character_id`) VALUES (?, ?, ?, NOW(), ?)', [postId, pid, input.text, pid === cid ? null : cid]);
+    await notifyActivity(post.authorId, pid, `@${me.handle} hat deinen Beitrag kommentiert.`);
     return null;
   } catch (e) {
     restore();
@@ -600,7 +635,8 @@ export async function deleteComment(c: Character, commentId: number): Promise<{ 
     'SELECT cm.`post_id`, cm.`character_id`, p.`character_id` AS `post_author` FROM `social_comments` cm JOIN `social_posts` p ON p.`id` = cm.`post_id` WHERE cm.`id` = ? AND cm.`deleted_at` IS NULL LIMIT 1',
     [commentId],
   );
-  if (!r || (num(r.character_id) !== c.characterId && num(r.post_author) !== c.characterId)) return { error: 'Kommentar nicht gefunden oder bereits gelöscht.' };
+  const pid = actingId(c); // ISLAACC: eigene Kommentare/Beiträge des aktiven Kontos
+  if (!r || (num(r.character_id) !== pid && num(r.post_author) !== pid)) return { error: 'Kommentar nicht gefunden oder bereits gelöscht.' };
   const res = await db().execute('UPDATE `social_comments` SET `deleted_at` = NOW(), `deleted_by` = ? WHERE `id` = ? AND `deleted_at` IS NULL', [c.characterId, commentId]);
   return res.affectedRows > 0 ? { postId: num(r.post_id) } : { error: 'Kommentar nicht gefunden oder bereits gelöscht.' };
 }
@@ -610,17 +646,18 @@ export async function setFollow(c: Character, handleRaw: string, follow: boolean
   if ('error' in h) return 'Profil nicht gefunden.';
   const target = await profileIdByHandle(h.handle);
   if (!target) return 'Profil nicht gefunden.';
-  if (target.id === c.characterId) return 'Du kannst dir nicht selbst folgen.';
+  const pid = actingId(c); // ISLAACC: Folgen im Namen des aktiven Kontos
+  if (target.id === pid) return 'Du kannst dir nicht selbst folgen.';
   if (!follow) {
-    await db().execute('DELETE FROM `social_follows` WHERE `follower_id` = ? AND `followee_id` = ?', [c.characterId, target.id]);
+    await db().execute('DELETE FROM `social_follows` WHERE `follower_id` = ? AND `followee_id` = ?', [pid, target.id]);
     return null;
   }
   const me = await activeProfile(c);
   if (typeof me === 'string') return me;
   if (target.banned) return 'Diesem Profil kann gerade nicht gefolgt werden.';
-  const res = await db().execute('INSERT IGNORE INTO `social_follows` (`follower_id`, `followee_id`, `created_at`) VALUES (?, ?, NOW())', [c.characterId, target.id]);
+  const res = await db().execute('INSERT IGNORE INTO `social_follows` (`follower_id`, `followee_id`, `created_at`) VALUES (?, ?, NOW())', [pid, target.id]);
   if (res.affectedRows > 0) {
-    await notifyActivity(target.id, c.characterId, `@${me.handle} folgt dir jetzt.`);
+    await notifyActivity(target.id, pid, `@${me.handle} folgt dir jetzt.`);
     scheduleSocialRefresh(target.id); // Erfolge (ACH), gedrosselt (Gesamtprüfung 13.12.2026)
   }
   return null;
@@ -630,7 +667,7 @@ export type ReportKind = 'post' | 'comment' | 'profile';
 const isReportKind = (v: string): v is ReportKind => v === 'post' || v === 'comment' || v === 'profile';
 
 /** Ziel einer Meldung auflösen: Ziel-ID (Profil: Charakter-ID) und Autor; null = nicht gefunden */
-async function resolveTarget(kind: ReportKind, idOrHandle: string): Promise<{ targetId: number; authorId: number; accountId: number; preview: string } | null> {
+async function resolveTarget(kind: ReportKind, idOrHandle: string): Promise<{ targetId: number; authorId: number; accountId: number; preview: string; actorId?: number } | null> {
   if (kind === 'profile') {
     const h = validateHandle(idOrHandle);
     if ('error' in h) return null;
@@ -640,8 +677,9 @@ async function resolveTarget(kind: ReportKind, idOrHandle: string): Promise<{ ta
   const id = Number(idOrHandle);
   if (!Number.isInteger(id) || id < 1) return null;
   const table = kind === 'post' ? '`social_posts`' : '`social_comments`';
-  const [r] = await db().query(`SELECT t.\`id\`, t.\`character_id\`, t.\`text\`, pr.\`account_id\` FROM ${table} t JOIN \`social_profiles\` pr ON pr.\`character_id\` = t.\`character_id\` WHERE t.\`id\` = ? AND t.\`deleted_at\` IS NULL LIMIT 1`, [id]);
-  return r ? { targetId: num(r.id), authorId: num(r.character_id), accountId: num(r.account_id), preview: String(r.text ?? '').slice(0, 80) } : null;
+  // ISLAACC: actor_character_id = echter Charakter hinter Inhalten eines Organisationskontos
+  const [r] = await db().query(`SELECT t.\`id\`, t.\`character_id\`, t.\`text\`, pr.\`account_id\`, t.\`actor_character_id\` FROM ${table} t JOIN \`social_profiles\` pr ON pr.\`character_id\` = t.\`character_id\` WHERE t.\`id\` = ? AND t.\`deleted_at\` IS NULL LIMIT 1`, [id]);
+  return r ? { targetId: num(r.id), authorId: num(r.character_id), accountId: num(r.account_id), preview: String(r.text ?? '').slice(0, 80), actorId: num(r.actor_character_id) } : null;
 }
 
 export async function report(c: Character, kindRaw: string, idOrHandle: string, reasonRaw: string, now = Date.now()): Promise<Result> {
@@ -652,7 +690,7 @@ export async function report(c: Character, kindRaw: string, idOrHandle: string, 
   if (recent.length >= S_REPORTS.get()) return 'Du hast in kurzer Zeit zu viele Meldungen abgegeben. Bitte warte etwas.';
   const target = await resolveTarget(kindRaw, idOrHandle);
   if (!target) return 'Nicht gefunden oder bereits gelöscht.';
-  if (target.authorId === c.characterId) return 'Eigene Inhalte kannst du nicht melden.';
+  if (target.authorId === c.characterId || target.authorId === actingId(c)) return 'Eigene Inhalte kannst du nicht melden.';
   const res = await db().execute(
     'INSERT IGNORE INTO `social_reports` (`kind`, `target_id`, `reporter_character_id`, `reporter_account_id`, `reason`, `status`, `created_at`) VALUES (?, ?, ?, ?, ?, \'open\', NOW())',
     [kindRaw, target.targetId, c.characterId, c.accountId, reason.reason],
@@ -681,6 +719,9 @@ export interface SocialReportGroup {
   /** UPLOAD: Token des Fotos (Beitrag) bzw. Profilfotos (Profil); '' = keins */
   photo: string;
   gone: boolean;
+  /** ISLAACC: Organisationskonto ('' = Charakter) und bei Beiträgen/Kommentaren der echte Verfasser („Name #ID“) */
+  org: OrgKind;
+  actor: string;
 }
 
 export async function listReports(): Promise<SocialReportGroup[]> {
@@ -695,13 +736,14 @@ export async function listReports(): Promise<SocialReportGroup[]> {
     const reasons = await db().query("SELECT `reason` FROM `social_reports` WHERE `kind` = ? AND `target_id` = ? AND `status` = 'open' ORDER BY `id` DESC LIMIT 5", [kind, targetId]);
     let content: Row | undefined;
     // UPLOAD: Foto bzw. Profilfoto mitsenden, damit das Team das gemeldete Bild sieht (und löschen kann)
-    if (kind === 'profile') [content] = await db().query(`SELECT \`handle\`, \`bio\` AS \`text\`, 0 AS \`image\`, ${AVATAR_PHOTO_SQL} AS \`photo\` FROM \`social_profiles\` pr WHERE \`character_id\` = ? LIMIT 1`, [targetId]);
+    if (kind === 'profile') [content] = await db().query(`SELECT \`handle\`, \`bio\` AS \`text\`, 0 AS \`image\`, ${AVATAR_PHOTO_SQL} AS \`photo\`, pr.\`owner_type\` FROM \`social_profiles\` pr WHERE \`character_id\` = ? LIMIT 1`, [targetId]);
     else {
       const table = kind === 'post' ? '`social_posts`' : '`social_comments`';
       const image = kind === 'post' ? 't.`image`' : '0';
       const photo = kind === 'post' ? POST_PHOTO_SQL.replace('p.`upload_id`', 't.`upload_id`') : "''";
-      [content] = await db().query(`SELECT pr.\`handle\`, t.\`text\`, ${image} AS \`image\`, ${photo} AS \`photo\` FROM ${table} t JOIN \`social_profiles\` pr ON pr.\`character_id\` = t.\`character_id\` WHERE t.\`id\` = ? AND t.\`deleted_at\` IS NULL LIMIT 1`, [targetId]);
+      [content] = await db().query(`SELECT pr.\`handle\`, t.\`text\`, ${image} AS \`image\`, ${photo} AS \`photo\`, pr.\`owner_type\`, t.\`actor_character_id\` FROM ${table} t JOIN \`social_profiles\` pr ON pr.\`character_id\` = t.\`character_id\` WHERE t.\`id\` = ? AND t.\`deleted_at\` IS NULL LIMIT 1`, [targetId]);
     }
+    const actor = content && num(content.actor_character_id) > 0 ? await actorInfo(num(content.actor_character_id)) : null;
     out.push({
       kind,
       targetId,
@@ -713,6 +755,8 @@ export async function listReports(): Promise<SocialReportGroup[]> {
       image: num(content?.image),
       photo: token(content?.photo),
       gone: !content,
+      org: orgKind(content?.owner_type),
+      actor: actor ? `${actor.name} #${actor.id}` : '',
     });
   }
   return out;
@@ -726,6 +770,13 @@ async function closeReports(p: IvPlayer, kind: ReportKind, targetId: number, sta
     targetId,
   ]);
   return res.affectedRows;
+}
+
+/** ISLAACC: echter Charakter hinter einem Inhalt eines Organisationskontos (Name, Account) */
+async function actorInfo(characterId: number | undefined): Promise<{ id: number; accountId: number; name: string } | null> {
+  if (!characterId || characterId <= 0) return null;
+  const [r] = await db().query('SELECT `id`, `account_id`, `firstname`, `lastname` FROM `characters` WHERE `id` = ? LIMIT 1', [characterId]);
+  return r ? { id: num(r.id), accountId: num(r.account_id), name: `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`.trim() } : { id: characterId, accountId: 0, name: `#${characterId}` };
 }
 
 const modName = (p: IvPlayer, c: Character) => `${c.firstname} ${c.lastname}(${p.accountName ?? ''})`;
@@ -743,9 +794,16 @@ export async function moderateDelete(p: IvPlayer, c: Character, kindRaw: string,
   if (res.affectedRows === 0) return 'Wurde inzwischen gelöscht.';
   await closeReports(p, kindRaw, id, 'done');
   const label = kindRaw === 'post' ? 'Beitrag' : 'Kommentar';
-  logAdmin(p, 'IslaPic', `${modName(p, c)} hat den ${label} #${id} gelöscht. Grund: ${reason.reason}`, false, { targetAccount: target.accountId, before: target.preview });
-  const owner = onlineCharacter(target.authorId);
-  if (owner) notify(owner.player, 'orange', HEADER, `Dein ${label} wurde vom Team entfernt. Grund: ${reason.reason}`, 20);
+  // ISLAACC: bei Organisationskonten nennt das Admin-Log den echten Verfasser und dessen Account
+  const actor = target.authorId < 0 ? await actorInfo(target.actorId) : null;
+  const via = actor ? ` (Organisationskonto, verfasst von ${actor.name} #${actor.id})` : '';
+  logAdmin(p, 'IslaPic', `${modName(p, c)} hat den ${label} #${id}${via} gelöscht. Grund: ${reason.reason}`, false, { targetAccount: actor?.accountId || target.accountId, before: target.preview });
+  const owners = ownersOnline(target.authorId);
+  if (actor) {
+    const writer = onlineCharacter(actor.id);
+    if (writer && !owners.includes(writer)) owners.push(writer);
+  }
+  for (const owner of owners) notify(owner.player, 'orange', HEADER, `Dein ${label} wurde vom Team entfernt. Grund: ${reason.reason}`, 20);
   return null;
 }
 
@@ -762,8 +820,7 @@ export async function moderateBan(p: IvPlayer, c: Character, handleRaw: string, 
     if (!target.banned) return 'Das Profil ist nicht gesperrt.';
     await db().execute('UPDATE `social_profiles` SET `banned_until` = NULL, `ban_reason` = NULL, `banned_by` = ? WHERE `character_id` = ?', [p.accountId ?? 0, target.id]);
     logAdmin(p, 'IslaPic', `${modName(p, c)} hat das Profil @${h.handle} entsperrt. Grund: ${reason.reason}`, false, { targetAccount: target.accountId, before: 'gesperrt', after: 'frei' });
-    const owner = onlineCharacter(target.id);
-    if (owner) notify(owner.player, 'green', HEADER, 'Dein IslaPic-Profil wurde vom Team entsperrt.', 15);
+    for (const owner of ownersOnline(target.id)) notify(owner.player, 'green', HEADER, 'Dein IslaPic-Profil wurde vom Team entsperrt.', 15);
     return null;
   }
   const maxDays = S_BAN_MAX_DAYS.get();
@@ -776,8 +833,7 @@ export async function moderateBan(p: IvPlayer, c: Character, handleRaw: string, 
   await closeReports(p, 'profile', target.id, 'done');
   const span = days === 0 ? 'dauerhaft' : `für ${days} Tag${days === 1 ? '' : 'e'}`;
   logAdmin(p, 'IslaPic', `${modName(p, c)} hat das Profil @${h.handle} ${span} gesperrt. Grund: ${reason.reason}`, false, { targetAccount: target.accountId, after: { days, reason: reason.reason } });
-  const owner = onlineCharacter(target.id);
-  if (owner) notify(owner.player, 'red', HEADER, `Dein IslaPic-Profil wurde vom Team ${span} gesperrt. Grund: ${reason.reason}`, 20);
+  for (const owner of ownersOnline(target.id)) notify(owner.player, 'red', HEADER, `Dein IslaPic-Profil wurde vom Team ${span} gesperrt. Grund: ${reason.reason}`, 20);
   return null;
 }
 
@@ -791,10 +847,75 @@ export async function dismissReports(p: IvPlayer, c: Character, kindRaw: string,
   return null;
 }
 
+/* ---------- Suche (ISLAACC 14.12.2026) ---------- */
+
+export interface SocialSearchResult {
+  handle: string;
+  displayName: string;
+  avatar: number;
+  avatarPhoto: string;
+  org: OrgKind;
+  isMe: boolean;
+  isFollowing: boolean;
+}
+
+const SEARCH_SELECT = `SELECT pr.\`character_id\`, pr.\`handle\`, pr.\`display_name\`, pr.\`avatar\`, pr.\`owner_type\`, ${AVATAR_PHOTO_SQL} AS \`avatar_token\`,
+  EXISTS(SELECT 1 FROM \`social_follows\` f WHERE f.\`follower_id\` = ? AND f.\`followee_id\` = pr.\`character_id\`) AS \`is_following\`
+  FROM \`social_profiles\` pr WHERE pr.\`deleted_at\` IS NULL AND ${NOT_BANNED}`;
+
+/**
+ * Profile nach Handle und Anzeigename suchen (mind. 2 Zeichen). Zwei Stufen, damit die Indizes greifen:
+ * 1. Präfix von Handle (uq_social_handle) oder Anzeigename (idx_social_profiles_name, V096) – Bereichssuche.
+ * 2. Nur wenn noch Plätze frei sind: Wortanfang mitten im Namen („Max“ findet „Big Max“) bzw. Handle-Teil nach „.“/„_“
+ *    – nicht indexierbar, durch LIMIT begrenzt (Tabelle = Zahl der Profile).
+ * Gesperrte Profile und aufgelöste Organisationskonten erscheinen nicht. Treffer: exakter Handle, Handle-Präfix, Rest.
+ */
+export async function searchProfiles(viewerId: number, raw: string): Promise<SocialSearchResult[] | string> {
+  const t = searchTerm(raw);
+  if ('error' in t) return t.error;
+  const like = escapeLike(t.term);
+  const handleTerm = t.term.toLowerCase();
+  const rows = await db().query(
+    `(${SEARCH_SELECT} AND pr.\`handle\` LIKE ? LIMIT ?) UNION (${SEARCH_SELECT} AND pr.\`display_name\` LIKE ? LIMIT ?)`,
+    [viewerId, `${like}%`, SEARCH_LIMIT, viewerId, `${like}%`, SEARCH_LIMIT],
+  );
+  const seen = new Set(rows.map((r) => num(r.character_id)));
+  if (seen.size < SEARCH_LIMIT) {
+    const more = await db().query(`${SEARCH_SELECT} AND (pr.\`display_name\` LIKE ? OR pr.\`handle\` LIKE ? OR pr.\`handle\` LIKE ?) LIMIT ?`, [
+      viewerId,
+      `% ${like}%`,
+      `%.${like}%`,
+      `%\\_${like}%`,
+      SEARCH_LIMIT,
+    ]);
+    for (const r of more) {
+      if (seen.has(num(r.character_id))) continue;
+      seen.add(num(r.character_id));
+      rows.push(r);
+    }
+  }
+  const rank = (h: string) => (h === handleTerm ? 0 : h.startsWith(handleTerm) ? 1 : 2);
+  return rows
+    .map((r) => ({
+      handle: String(r.handle ?? ''),
+      displayName: String(r.display_name ?? ''),
+      avatar: num(r.avatar),
+      avatarPhoto: token(r.avatar_token),
+      org: orgKind(r.owner_type),
+      isMe: num(r.character_id) === viewerId,
+      isFollowing: num(r.is_following) === 1,
+    }))
+    .sort((a, b) => rank(a.handle.toLowerCase()) - rank(b.handle.toLowerCase()) || a.handle.localeCompare(b.handle))
+    .slice(0, SEARCH_LIMIT);
+}
+
 /* ---------- Senden ---------- */
 
 export async function meInfo(p: IvPlayer, c: Character) {
-  const me = await ownProfile(c.characterId);
+  // ISLAACC 14.12.2026: „me“ = aktives Konto; accounts = alle Konten mit Zugriff (eigenes zuerst), acting = Organisation
+  const org = actingOrg(c);
+  const me = await ownProfile(actingId(c));
+  const own = org ? await ownProfile(c.characterId) : me;
   return {
     profile: me ? { handle: me.handle, displayName: me.displayName, bio: me.bio, avatar: me.avatar, avatarPhoto: me.avatarPhoto, notify: me.notify, showAchievements: me.showAchievements } : null,
     banned: me && isBanned(me) ? banText(me) : '',
@@ -816,6 +937,8 @@ export async function meInfo(p: IvPlayer, c: Character) {
     // UPLOAD 14.12.2026: eigene Fotos (Verfügbarkeit, Grenzen, https-Basis der Bildadressen) und Team-Recht „Bild löschen“
     upload: uploadClientInfo(),
     canDeletePhotos: can(p, UPLOAD_RIGHTS.delete),
+    accounts: await accountsFor(c, own?.handle ?? ''),
+    acting: org ? { kind: org.type, handle: org.handle } : null,
   };
 }
 
@@ -825,21 +948,21 @@ async function sendMe(p: IvPlayer, c: Character): Promise<void> {
   send(p, 'me', await meInfo(p, c));
 }
 async function sendFeed(p: IvPlayer, c: Character, mode: FeedMode, beforeId = 0): Promise<void> {
-  send(p, 'feed', { mode, append: beforeId > 0, posts: await listPosts(c.characterId, mode, beforeId), pageSize: S_PAGE_SIZE.get() });
+  send(p, 'feed', { mode, append: beforeId > 0, posts: await listPosts(actingId(c), mode, beforeId), pageSize: S_PAGE_SIZE.get() });
 }
 async function sendProfile(p: IvPlayer, c: Character, handle: string, beforeId = 0): Promise<void> {
   const h = validateHandle(handle);
-  const view = 'error' in h ? null : await profileView(c.characterId, h.handle);
+  const view = 'error' in h ? null : await profileView(actingId(c), h.handle);
   if (!view) {
     notify(p, 'red', HEADER, 'Profil nicht gefunden.');
     return;
   }
   const target = await profileIdByHandle(view.handle);
-  const posts = target && !view.banned ? await listPosts(c.characterId, 'profile', beforeId, target.id) : [];
+  const posts = target && !view.banned ? await listPosts(actingId(c), 'profile', beforeId, target.id) : [];
   send(p, 'profile', { profile: view, posts, append: beforeId > 0, pageSize: S_PAGE_SIZE.get() });
 }
 async function sendComments(p: IvPlayer, c: Character, postId: number): Promise<void> {
-  send(p, 'comments', { postId, comments: await listComments(c.characterId, postId) });
+  send(p, 'comments', { postId, comments: await listComments(actingId(c), postId) });
 }
 
 /* ---------- Registrierung ---------- */
@@ -850,6 +973,7 @@ const UNCHANGED = '\u0000';
 
 export function registerLaptopSocial(): void {
   addAchievementStateLoader('islapic', socialAchievementStats); // Erfolge (ACH): Likes/Follower beim Einloggen nachziehen
+  registerSocialAccounts(); // ISLAACC 14.12.2026: Organisationskonten (Verwalten-Events, Unternehmens-Hook, Abgleich)
   registerSocialPhotos(); // UPLOAD 14.12.2026: Zwecke social_post/social_avatar beim Upload-System anmelden
   /** Charakter geladen und Tablet vorhanden (Team-Aktionen auch ohne Tablet) */
   const withTablet =
@@ -859,6 +983,14 @@ export function registerLaptopSocial(): void {
       if (!c) return;
       if (!hasTablet(c) && !(team && can(p, SOCIAL_RIGHTS.moderate))) return notify(p, 'red', HEADER, 'Dafür brauchst du ein Tablet.');
       try {
+        // ISLAACC 14.12.2026: handelt der Spieler als Organisationskonto, Zugriff bei JEDER Aktion erneut prüfen; fehlt er,
+        // zurück aufs eigene Profil und die Aktion NICHT ausführen (sie hätte sonst im falschen Namen stattgefunden)
+        const lost = team ? null : await verifyActing(c);
+        if (lost) {
+          notify(p, 'orange', HEADER, lost, 10);
+          await sendMe(p, c);
+          return;
+        }
         await fn(p, c, ...a);
       } catch (e) {
         log.error('IslaPic-Aktion fehlgeschlagen', e);
@@ -894,6 +1026,7 @@ export function registerLaptopSocial(): void {
     [arg.str(SOCIAL_LIMITS.handleMax + 2), arg.str(SOCIAL_LIMITS.nameMax * 2), arg.str(SOCIAL_LIMITS.bioMax * 2), arg.int(0, 255), arg.bool(), arg.optional(arg.bool(), true), arg.optional(arg.str(40), UNCHANGED)] as const,
     withTablet(async (p, c, handle, name, bio, avatar, notifyOn, showAchievements, avatarToken) => {
       if (fail(p, await saveProfile(c, handle, name, bio, avatar, notifyOn, showAchievements, avatarToken === UNCHANGED ? null : avatarToken))) return;
+      auditActing(c, 'profile', `@${handle}`); // ISLAACC: nur bei Organisationskonten
       notify(p, 'green', HEADER, 'Profil gespeichert.');
       await sendMe(p, c);
     }),
@@ -906,6 +1039,7 @@ export function registerLaptopSocial(): void {
     withTablet(async (p, c, text, image, withLocation, zone, street, photoToken) => {
       const res = await createPost(c, text, image, zone, street, withLocation, photoToken);
       if ('error' in res) return void fail(p, res.error);
+      auditActing(c, 'post', `#${res.id}`);
       notify(p, 'green', HEADER, 'Beitrag veröffentlicht.');
       await sendFeed(p, c, 'following');
     }),
@@ -916,6 +1050,7 @@ export function registerLaptopSocial(): void {
     [ID] as const,
     withTablet(async (p, c, id) => {
       if (fail(p, await deleteOwnPost(c, id))) return;
+      auditActing(c, 'post_delete', `#${id}`);
       notify(p, 'green', HEADER, 'Beitrag gelöscht.');
       send(p, 'removed', { postId: id });
     }),
@@ -925,7 +1060,8 @@ export function registerLaptopSocial(): void {
     [ID, arg.bool()] as const,
     withTablet(async (p, c, id, liked) => {
       if (fail(p, await setLike(c, id, liked))) return;
-      const [post] = await db().query('SELECT (SELECT COUNT(*) FROM `social_likes` WHERE `post_id` = ?) AS `n`, EXISTS(SELECT 1 FROM `social_likes` WHERE `post_id` = ? AND `character_id` = ?) AS `liked`', [id, id, c.characterId]);
+      auditActing(c, liked ? 'like' : 'unlike', `#${id}`);
+      const [post] = await db().query('SELECT (SELECT COUNT(*) FROM `social_likes` WHERE `post_id` = ?) AS `n`, EXISTS(SELECT 1 FROM `social_likes` WHERE `post_id` = ? AND `character_id` = ?) AS `liked`', [id, id, actingId(c)]);
       send(p, 'like', { postId: id, likes: num(post?.n), liked: num(post?.liked) === 1 });
     }),
   );
@@ -935,6 +1071,7 @@ export function registerLaptopSocial(): void {
     [ID, arg.str(SOCIAL_LIMITS.commentColumnMax * 2)] as const,
     withTablet(async (p, c, id, text) => {
       if (fail(p, await addComment(c, id, text))) return;
+      auditActing(c, 'comment', `Beitrag #${id}`);
       await sendComments(p, c, id);
     }),
     { cost: 2 },
@@ -945,6 +1082,7 @@ export function registerLaptopSocial(): void {
     withTablet(async (p, c, id) => {
       const res = await deleteComment(c, id);
       if ('error' in res) return void fail(p, res.error);
+      auditActing(c, 'comment_delete', `#${id}`);
       await sendComments(p, c, res.postId);
     }),
   );
@@ -953,10 +1091,34 @@ export function registerLaptopSocial(): void {
     [arg.str(SOCIAL_LIMITS.handleMax + 2, 1), arg.bool()] as const,
     withTablet(async (p, c, handle, follow) => {
       if (fail(p, await setFollow(c, handle, follow))) return;
+      auditActing(c, follow ? 'follow' : 'unfollow', `@${handle}`);
       await sendProfile(p, c, handle);
     }),
   );
-  onClient('laptop_social_activity', [] as const, withTablet(async (p, c) => send(p, 'activity', { items: await listActivity(c.characterId) })));
+  onClient('laptop_social_activity', [] as const, withTablet(async (p, c) => send(p, 'activity', { items: await listActivity(actingId(c)) })));
+  // ISLAACC 14.12.2026: Profilsuche (Handle/Anzeigename) und Kontowechsel
+  onClient(
+    'laptop_social_search',
+    [arg.str(64)] as const,
+    withTablet(async (p, c, q) => {
+      const res = await searchProfiles(actingId(c), q);
+      if (typeof res === 'string') return void send(p, 'search', { query: q, results: [], error: res });
+      send(p, 'search', { query: q, results: res, error: '' });
+    }),
+    { cost: 2 },
+  );
+  onClient(
+    'laptop_social_switchAccount',
+    [arg.str(8, 1)] as const,
+    withTablet(async (p, c, key) => {
+      if (fail(p, await switchAccount(c, key))) return;
+      const org = actingOrg(c);
+      notify(p, 'green', HEADER, org ? `Du handelst jetzt als @${org.handle}.` : 'Du nutzt wieder dein eigenes Profil.');
+      await sendMe(p, c);
+      await sendFeed(p, c, 'following');
+    }),
+    { cost: 2 },
+  );
   onClient(
     'laptop_social_report',
     [arg.str(8, 1), arg.str(SOCIAL_LIMITS.handleMax + 12, 1), arg.str(SOCIAL_LIMITS.reasonMax * 2)] as const,
@@ -998,7 +1160,8 @@ export function registerLaptopSocial(): void {
   );
   onClient(
     'laptop_social_modDismiss',
-    [arg.str(8, 1), ID] as const,
+    // ISLAACC: Profil-Meldungen gegen Organisationskonten haben eine negative Ziel-ID
+    [arg.str(8, 1), arg.int(-2_147_483_647, 4_294_967_295)] as const,
     withTablet(async (p, c, kind, id) => {
       if (fail(p, await dismissReports(p, c, kind, id))) return;
       await sendReports(p);

@@ -4,6 +4,7 @@ import { defineSetting } from '../core/server-settings';
 import { parseDbDate } from '../../shared/datetime';
 import { registerUploadPurpose, resolveOwnImage } from '../uploads/uploads';
 import { hasTablet } from './market';
+import { actingId, verifyActing } from './social-accounts';
 
 /**
  * IslaPic – eigene Fotos (UPLOAD 14.12.2026, docs/specs/UPLOAD-bilder.md §7). Anbindung von uploads/uploads.ts an
@@ -45,7 +46,11 @@ async function profileState(characterId: number): Promise<{ exists: boolean; ban
 
 export async function canUploadSocial(c: Character, purpose: 'post' | 'avatar'): Promise<string | null> {
   if (!hasTablet(c)) return 'Dafür brauchst du ein Tablet.';
-  const pr = await profileState(c.characterId);
+  // ISLAACC 14.12.2026: als Organisationskonto zählt dessen Profil (Zugriff erneut geprüft); das Bild gehört weiterhin
+  // dem echten Charakter (resolveOwnImage prüft den Uploader)
+  const lost = await verifyActing(c);
+  if (lost) return lost;
+  const pr = await profileState(actingId(c));
   if (pr.banned) return 'Dein IslaPic-Profil ist gesperrt.';
   if (purpose === 'post' && !pr.exists) return 'Lege zuerst dein IslaPic-Profil an.';
   return null;

@@ -114,6 +114,7 @@
                         <div class="dnet_modal_box">
                             <div class="dnet_modal_title">Verwalten – {{ selectedMemberForManage ? selectedMemberForManage.name : '' }}</div>
                             <MemberRights v-if="selectedMemberForManage" ref="memberRights" :accountId="selectedMemberForManage.accountID" />
+                            <IslapicAccessButton v-if="selectedMemberForManage" ref="islapicAccess" kind="faction" :accountId="selectedMemberForManage.accountID" />
                             <div class="dnet_modal_buttons">
                                 <button v-if="darknetManage.rank >= 11" @click="fmedic(selectedMemberForManage)" type="button"
                                     :class="{ 'dnet_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.fmedic, 'dnet_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.fmedic }">FMEDIC</button>
@@ -136,6 +137,7 @@
 <script>
     import Windows from "../../windows.js"
     import MemberRights from "./MemberRights.vue"
+    import IslapicAccessButton from "./IslapicAccessButton.vue"
 
     export default Windows.register({
         name: 'DARKNET',
@@ -151,7 +153,7 @@
                     memberCap: 0,
                     members: [{
                         name: "Thomas Mayer",
-        components: { MemberRights },
+        components: { MemberRights, IslapicAccessButton },
                         rank: 12,
                         id: 1,
                         phone: 3328483

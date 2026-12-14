@@ -27,7 +27,12 @@ Betreiberwunsch: zugänglich, kein Hardcore-RP, alle Zahlen live änderbar (/set
 - **Erteilen/Entziehen:** DOJ im Dienst mit Einzelrecht `lawyerLicense` (Standard Leitung, `doj.lawyerLicenseMinRank` = 10). Auch an Zivilisten. Befristung 0 (unbefristet) … `doj.lawyerLicenseMaxDays` (90). Eine gültige Zulassung je Charakter. Mail an den Betroffenen bei Erteilung und Entzug; Entzug beendet alle Mandate.
 - **Anwaltsausweis:** Laptop › Justiz › „Anwaltsausweis zeigen“ – vorhandenes Ausweisfenster (`DutyID`, jetzt mit optionalen Beschriftungen) an sich selbst und alle in 2 m (gleiche Dimension).
 - **Mandat:** Anwalt sucht einen Online-Spieler und fragt an (Ja/Nein-Fenster, 5 Min.). Nach Zustimmung `doj.mandateDays` (7) Tage Akteneinsicht: offene Straftaten, Haftzeit/Bußgeldsumme, Lizenzen/Sperren, aktive Haftbefehle, offene Kaution. **Nicht** sichtbar (Festlegung): interne Polizeinotiz, Fingerabdruck, Haus/Zugehörigkeit. Beide Seiten können das Mandat beenden.
-- **Anwaltsliste:** für alle in Laptop › Justiz (Name, Zulassungsnr. `SA-00001`, Telefonnummer klickbar, online-Punkt).
+- **Anwaltsliste:** für alle in Laptop › Justiz (Name, Zulassungsnr. `SA-00001`, Telefonnummer klickbar, online-Punkt). Zeigt nur gültige Zulassungen (SQL: nicht entzogen, nicht abgelaufen) mit „zugelassen bis …“ bzw. „unbefristet zugelassen“ (Prüfung 14.12.2026: unverändert korrekt).
+- **Zulassung unter „Lizenzen“ (14.12.2026, Betreiberwunsch):** Der Anwaltsausweis bleibt; zusätzlich erscheint die Zulassung überall, wo Lizenzen angezeigt werden:
+  - *Lizenzen-Dokument* (Inventar/X-Menü „Lizenzen zeigen“, `Licenses.vue`): Eintrag „Anwalt“ neben dem Jagdschein – „Gültig bis TT.MM.JJJJ“, „Gültig (unbefristet)“ oder „-“. Im Zivildienst (Tarndaten) immer „-“; im Staatsdienst wie die übrigen Lizenzen echt (Name „Unbekannt“). Beide Designs (keine neue CSS-Farbe).
+  - *Akte* (alle Fraktions-Laptops über `AKTE.vue`): Lizenzeintrag ID 10 „Anwaltszulassung“, „Vorhanden (bis TT.MM.JJJJ HH:MM)“ bzw. „Vorhanden (unbefristet)“. Keine Knöpfe; Entziehen/Sperren/Ausstellen mit ID 10 lehnt der Server ab („Ungültige Lizenz-ID!“) – verwaltet wird nur über das DOJ.
+  - *Mandantenakte* (Justiz): Chip „Anwaltszulassung (bis …)“.
+  - Technik: `justice/lawyer-registry.ts` hält die gültigen Zulassungen je characterId im Speicher (Start: Laden aus `justice_lawyer_licenses`; Erteilen/Entziehen und jede Abfrage `activeLicenseOf` aktualisieren; Ablauf wird beim Lesen geprüft, kein Tick). Keine Migration.
 
 ## 3. Durchsuchungsbeschlüsse (Haus, Fahrzeug, Lagerhalle)
 - **Beantragen:** SAPD/FIB im Dienst ab `doj.searchRequestMinRank` (0): Ziel (Haus-Nr., Kennzeichen, Lagerhallen-Nr.; serverseitig geprüft), Begründung 10–1000 Zeichen. Ein offener/gültiger Beschluss je Ziel.

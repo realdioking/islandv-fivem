@@ -133,3 +133,60 @@ Migration rein additiv.
 - Gesperrte Dateien (heat.ts, burglary.ts, laundering.ts) werden vom Koordinator umgestellt (Einfügezeilen im Bericht).
 - Betreiber-Bestätigung: Klassifizierung oben, DEFCON-Persistenz über Neustarts, tägliches Entziehen durch die
   17-Uhr-Automatik, Army darf PD-Notrufe annehmen/beenden, Geruchsmeldungen ohne Army.
+
+## DEFCON per Laptop (Ergänzung 14.12.2026)
+
+### Betreiberwunsch (wörtlich)
+
+> „mach das die defcon stufe für R10+ über die fraktions app da wo bei übersicht defcon angezeigt wird einstellbar ist
+> inklusive bestätigung und das sollen nur 10+ von PD, FIB, GOV und Army können“
+
+### Umsetzung
+
+- **Gemeinsame Wirkung** `changeDefcon(p, c, level, via)` in `src/server/fraction/defcon.ts` – genutzt von `/defcon`
+  (`chat/commands-player.ts`) und vom Laptop: `setDefconLevel` (speichert die Stufe, erteilt/entzieht die
+  Army-Streifendienst-Freigabe wie bisher), Durchsage an alle Spieler („Es wurde DEFCON X ausgerufen!“, Farbe/Dauer wie
+  Bestand), Rückmeldung „DEFCON-Stufe auf X gesetzt.“, Dienstprotokoll `defcon_set` (Kategorie „DEFCON“, Detail
+  „DEFCON 4 → 2 (Laptop)“ bzw. „(/defcon)“) und Serverprotokoll.
+- **Gleiche Stufe** → nur Hinweis „DEFCON X gilt bereits – es wurde keine Durchsage gesendet.“, keine Durchsage, kein
+  Protokoll. Gilt auch für `/defcon` (vorher wurde dieselbe Stufe erneut an alle durchgesagt).
+- **Rechte Laptop** (`defconLaptopError`, serverseitig bei jedem Aufruf): Fraktion SAPD (2), FIB (3), Regierung/DOJ (6),
+  Army (7) – identisch mit `STATE_FRACTIONS` (`src/shared/fractions.ts`); Rang ≥ `defcon.laptopMinRank` (Standard 10);
+  nicht suspendiert (`isSuspended`, wie die anderen Laptop-Aktionen). Dienst wird **nicht** verlangt – `/defcon` verlangt
+  ihn im Bestand auch nicht.
+- **Abweichung Befehl ↔ Laptop:** `/defcon` behält die Bestandsgrenze Rang 11 und prüft weiterhin keine Suspendierung;
+  der Laptop erlaubt ab Rang 10 (Betreiberwunsch) und sperrt Suspendierte.
+- **Ratenlimit:** Event-Gewicht 5 (`core/events`) und 10 Sekunden Sperre je Charakter nach einer Ausrufung per Laptop
+  (die Durchsage geht an alle Spieler).
+- **Aktualisierung:** `setDefconLevel` meldet jede tatsächliche Stufenänderung an Beobachter (`onDefconChanged`);
+  `fraction/defcon.ts` sendet daraufhin `laptop_defcon_update(level)` an alle Mitglieder der Staatsfraktionen. Das gilt
+  für Laptop, `/defcon` und die Uhrzeit-Automatik. Beim nächsten Öffnen kommt die Stufe ohnehin mit der Übersicht.
+
+### Oberfläche
+
+- DEFCON-Kachel der Übersicht in `LSPD.vue`, `FIB.vue`, `GOVERMENT.vue`, `ARMY.vue`: Berechtigte (`canSetDefcon` in den
+  Übersichtsdaten von `lspdOverview`, `fibOverview` und `state-app.ts overview`) sehen statt der Zahl die Knöpfe 1–5,
+  die aktuelle Stufe ist hervorgehoben und gesperrt. Alle anderen sehen die Zahl wie bisher.
+- Kachelgröße unverändert (6vh): für Berechtigte mit `lspd_patrol_tile` (Muster der reparierten Army-Kachel), die Knöpfe
+  schrumpfen bei schmaler Kachel statt herauszuragen. Stile in `laptop_lspd.css` (`lspd_defcon_*`), neues Design über
+  `scripts/gen-ui-theme.mjs` (theme/gen/laptop_lspd.css).
+- Klick → Bestätigungsdialog im Modal der App (`*_modal_overlay`): „DEFCON X wirklich ausrufen? Alle Spieler erhalten
+  eine Durchsage.“ mit „DEFCON X ausrufen“ / „Abbrechen“. Erst die Bestätigung sendet `laptop_defcon_set(level)`.
+- Helfer: `ui/src/components/window/laptopApps/defcon-format.js`.
+
+### Einstellungen / Events
+
+| Schlüssel / Event | Bedeutung |
+|---|---|
+| `defcon.laptopMinRank` (Fraktionen, int 1–12, Standard 10) | Mindestrang für die DEFCON-Auswahl im Laptop |
+| `laptop_defcon_set(level 1–5)` Client → Server | Ausrufen aus der Übersicht (Weiterleitung `src/client/modules/laptop.ts`) |
+| `laptop_defcon_update(level)` Server → Client | neue Stufe an offene Staats-Apps (`setDefconLevel` der Komponente) |
+
+### Tests (`tests/defcon-laptop.test.ts`)
+
+Rechte (Fraktionen 2/3/6/7 ab Rang 10 auch außer Dienst, Rang 9, SAMD, Zivilist, Suspendierung, Einstellung),
+Stufenprüfung (Event verwirft 0/6/2.5/Text, `changeDefcon` prüft zusätzlich), Sperre, Wirkung (Stufe, Army-Freigabe,
+Durchsage, Rückmeldung, Dienstprotokoll, Push nur an Staatsfraktionen), gleiche Stufe ohne Durchsage, `/defcon` nutzt
+dieselbe Funktion (Rang 10 per Befehl weiterhin abgelehnt), Uhrzeit-Automatik aktualisiert Laptops, `canSetDefcon` in
+allen vier Übersichten, UI statisch (Knöpfe nur bei `canSetDefcon`, Bestätigung vor dem Event, Client-Weiterleitung,
+Stile in beiden Designs). Ingame-Test steht aus.

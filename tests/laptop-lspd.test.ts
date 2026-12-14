@@ -130,7 +130,7 @@ describe('Übersicht / Notrufe / Häftlinge', () => {
     await call('laptop_lspd_homeActive', 3);
     const d = lastData<import('../src/server/laptop/lspd').OverviewData>(3, 'laptop_lspd_setLSPDOverview')!;
     // ARMYPAT 14.12.2026: zusätzlich die Streifendienst-Freigabe der Army (Anzeige + Knopf ab Rang 8)
-    expect(Object.keys(d)).toEqual(['duty', 'specialduty', 'offduty', 'officers', 'leitstelle', 'defconLevel', 'patrolClearance']);
+    expect(Object.keys(d)).toEqual(['duty', 'specialduty', 'offduty', 'officers', 'leitstelle', 'defconLevel', 'patrolClearance', 'canSetDefcon']); // DEFCON per Laptop 14.12.2026
     expect(d.duty).toBe(2);
     expect(d.offduty).toBe(1);
     expect(d.leitstelle).toBe('Lead Test');

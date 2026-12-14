@@ -97,6 +97,7 @@ import { registerLaptopSpecial } from './laptop/special';
 import { registerLaptopWarrants } from './laptop/warrants';
 import { registerJustice } from './justice/app';
 import { loadSearchWarrants } from './justice/search-warrants';
+import { loadLawyerLicenses } from './justice/lawyer-registry';
 import { registerLeitstelle } from './fraction/leitstelle';
 import { registerCivilduty } from './fraction/civilduty';
 import { registerHelicam } from './fraction/helicam';
@@ -168,6 +169,7 @@ import { registerLaptopDutyTime } from './laptop/duty-time';
 import { registerServiceLog } from './fraction/service-log';
 import { registerLaptopServiceLog } from './laptop/service-log';
 import { registerUploads } from './uploads/uploads'; // 14.12.2026 UPLOAD
+import { registerLaptopDefcon } from './fraction/defcon'; // 14.12.2026 DEFCON per Laptop
 import { loadLaunderingPoints, registerLaundering } from './economy/laundering'; // 13.12.2026 CRIME2
 import { loadSmuggling, registerSmuggling } from './economy/smuggling'; // 13.12.2026 CRIME2
 import { loadFencePoints } from './crime/fence'; // 14.12.2026 CRIMEX
@@ -254,6 +256,7 @@ export const LOAD_STEPS: readonly LoadStep[] = [
   },
   { name: 'loans', load: async (db) => log.info(`Kredite: ${await loadLoans(db)} offen`) }, // 13.12.2026: offene Kredite (Sperren, Payday-Raten)
   { name: 'search-warrants', load: async (db) => log.info(`Durchsuchungsbeschlüsse: ${await loadSearchWarrants(db)} gültig`) }, // 13.12.2026: DOJ-Paket (justice/search-warrants.ts)
+  { name: 'lawyer-licenses', load: async (db) => log.info(`Anwaltszulassungen: ${await loadLawyerLicenses(db)} gültig`) }, // 14.12.2026: Anwalt unter „Lizenzen“ (justice/lawyer-registry.ts)
   { name: 'dealers', load: (db) => loadDealers(db) },
   { name: 'tuning', load: (db) => loadTuning(db) },
   { name: 'speed-cameras', load: (db) => loadSpeedCameras(db) },
@@ -381,6 +384,7 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'laptop-fib', register: () => registerLaptopFib() },
   { name: 'laptop-gov', register: () => registerLaptopGov() },
   { name: 'laptop-army', register: () => registerLaptopArmy() },
+  { name: 'laptop-defcon', register: () => registerLaptopDefcon() }, // 14.12.2026 DEFCON per Laptop: laptop_defcon_set + Push laptop_defcon_update
   { name: 'laptop-lsmc', register: () => registerLaptopLsmc() },
   { name: 'laptop-driving', register: () => registerLaptopDriving() },
   { name: 'laptop-special', register: () => registerLaptopSpecial() },

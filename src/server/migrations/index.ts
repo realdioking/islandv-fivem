@@ -49,6 +49,7 @@ import { HEAT2_MIGRATIONS } from './v092-heat2';
 import { ARMY_PATROL_MIGRATIONS } from './v093-army-patrol';
 import { SERVICE_LOG_MIGRATIONS } from './v094-service-log';
 import { UPLOAD_MIGRATIONS } from './v095-uploaded-image';
+import { ISLAACC_MIGRATIONS } from './v096-islapic-accounts';
 import { TEST_CHECKLIST_AUTO_MIGRATIONS } from './v097-test-checklist-auto';
 
 /**
@@ -1006,6 +1007,8 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...SERVICE_LOG_MIGRATIONS,
   // V095 UPLOAD: uploaded_image, social_posts.upload_id, social_profiles.avatar_upload_id (uploads/uploads.ts, laptop/social-photos.ts)
   ...UPLOAD_MIGRATIONS,
+  // V096 ISLAACC: social_profiles owner_type/owner_id/org_key/deleted_at, actor_character_id, social_reports.target_id BIGINT, social_account_access, social_account_log (laptop/social-accounts.ts, social-org.ts)
+  ...ISLAACC_MIGRATIONS,
   // V097 CHECKAUTO: test_checklist_auto (erste automatische Erkennung je Punkt), test_checklist_pin (≤ 3 HUD-Pins je Account) (devtools/checklist.ts, nur Testserver)
   ...TEST_CHECKLIST_AUTO_MIGRATIONS,
 ];

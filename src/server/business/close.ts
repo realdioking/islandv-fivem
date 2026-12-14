@@ -2,6 +2,7 @@ import type { Queryable } from '../core/db';
 import { dbNum as n } from '../core/db-values';
 import { creditBankInTx, type BankCredit } from '../economy/bank-credit';
 import { roundMoney } from '../../shared/math';
+import { deleteOrgProfileRecords } from '../laptop/social-org';
 
 /**
  * ECO2 (14.12.2026, docs/specs/ECO2-wirtschaft-komfort.md): Firma sauber schließen – zentrale Liste aller Tabellen mit
@@ -116,6 +117,9 @@ export async function deleteBusinessRecords(tx: Queryable, businessId: number, o
   await tx.execute('UPDATE `house` SET `sold` = 0 WHERE `ownerBusinessID` = ? AND (`ownerCharacterID` IS NULL OR `ownerCharacterID` = 0)', [businessId]);
   for (const t of BUSINESS_RELEASE_TABLES) await tx.execute(`UPDATE \`${t.table}\` SET \`${t.column}\` = NULL WHERE \`${t.column}\` = ?`, [businessId]);
   for (const t of BUSINESS_DELETE_TABLES) await tx.execute(`DELETE FROM \`${t.table}\` WHERE \`${t.column}\` = ?`, [businessId]);
+  // ISLAACC 14.12.2026: IslaPic-Konto des Unternehmens auflösen (Betreiberwunsch „die profile löschen sich, wenn … das
+  // business nicht mehr existiert“) – in derselben Transaktion; Beiträge/Kommentare weich gelöscht (laptop/social-org.ts)
+  await deleteOrgProfileRecords(tx, 'business', businessId);
   const del = await tx.execute('DELETE FROM `business` WHERE `id` = ?', [businessId]);
   if (del.affectedRows !== 1) throw new Error(`Firma ${businessId} konnte nicht gelöscht werden`);
   return { name, cash, vehicleIds, credit };

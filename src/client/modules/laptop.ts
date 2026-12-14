@@ -55,6 +55,9 @@ export const SOCIAL_ACTIONS = [
   'modDelete',
   'modBan',
   'modDismiss',
+  // ISLAACC 14.12.2026: Profilsuche und Kontowechsel (Organisationskonten)
+  'search',
+  'switchAccount',
 ] as const;
 
 /** App „Auftragsbrett“ (13.12.2026 CRIME1): Weiterleitungen laptop_contracts_<Aktion> an den Server */
@@ -102,6 +105,15 @@ export function initLaptop(): void {
   // ARMYPAT 14.12.2026: Streifendienst-Freigabe der Army im LSPD-/FIB-Laptop erteilen/entziehen (server/fraction/army-patrol.ts)
   forward('laptop_lspd_patrolClearance');
   forward('laptop_fib_patrolClearance');
+  // DEFCON per Laptop 14.12.2026: Stufe in der Übersicht ausrufen (server/fraction/defcon.ts, Rechte serverseitig) und
+  // nach jeder Änderung die DEFCON-Kachel der offenen Staats-Apps aktualisieren
+  forward('laptop_defcon_set');
+  manual.add('laptop_defcon_update');
+  onEvent('laptop_defcon_update', (level: unknown) => {
+    const n = Number(level);
+    if (!Number.isInteger(n) || n < 1 || n > 5) return;
+    for (const app of ['LSPD', 'FIB', 'GOVERMENT', 'ARMY']) callComponent(app, 'setDefconLevel', [n], true);
+  });
   // U.S. Army (army.js – im Original nie importiert, ARMY.vue nie eingebunden; jetzt erreichbar, siehe BUG-79)
   for (const a of ['homeActive', 'manageActive', 'gtf', 'fmedic', 'downrank', 'uprank', 'kick', 'addMember', 'prisonActive', 'servicesActive', 'acceptRequest', 'removeRequest']) forward(`laptop_army_${a}`);
   for (const [ev, method] of [['setHomeActiveData', 'setHomeActiveData'], ['setManageActive', 'setMemberManageAction'], ['setPrisonActive', 'setPrisonActive'], ['setServiceActive', 'setServiceActive']] as const) {
@@ -149,6 +161,13 @@ export function initLaptop(): void {
   manual.add('laptop_members_setData');
   onEvent('laptop_members_setData', (d: unknown) => {
     for (const app of ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY', 'DARKNET']) callSubComponent(app, ['memberRights'], 'setData', 'setMemberRightsData', [str(d)]);
+  });
+  // ISLAACC 14.12.2026: IslaPic-Zugriff im Verwalten-Fenster (IslapicAccessButton.vue, ref islapicAccess) der Fraktions-Apps
+  // und der Unternehmens-App (server/laptop/social-accounts.ts)
+  for (const ev of ['laptop_islapicAccess_open', 'laptop_islapicAccess_set']) forward(ev);
+  manual.add('laptop_islapicAccess_setData');
+  onEvent('laptop_islapicAccess_setData', (d: unknown) => {
+    for (const app of ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY', 'DARKNET', 'COMPANY']) callSubComponent(app, ['islapicAccess'], 'setData', 'setIslapicAccessData', [str(d)]);
   });
   // Dienstnummer im Verwalten-Fenster (13.12.2026, MemberServiceNumber.vue, server/laptop/service-number.ts)
   for (const ev of ['laptop_serviceNumber_open', 'laptop_serviceNumber_set']) forward(ev);

@@ -131,13 +131,18 @@
                         </div>
                     </div>
 
-                    <!-- 13.12.2026 Jagdschein (V052) -->
+                    <!-- 13.12.2026 Jagdschein (V052); 14.12.2026 Anwaltszulassung (DOJ, nur Anzeige: gültig bis … / unbefristet) -->
                     <div class="row">
                         <div class="col-md-12 d-flex flex-column">
                             <div class="d-flex">
                                 <div class="col-md-4 ausweis_line_left2">
                                     <span v-if="!licenses.hunting">-</span>
                                     <span v-if="licenses.hunting">Gültig</span>
+                                </div>
+                                <div class="col-md-7 ausweis_line_center2">
+                                    <span v-if="!licenses.lawyer">-</span>
+                                    <span v-if="licenses.lawyer && licenses.lawyerUntil">Gültig bis {{ licenses.lawyerUntil }}</span>
+                                    <span v-if="licenses.lawyer && !licenses.lawyerUntil">Gültig (unbefristet)</span>
                                 </div>
                             </div>
                         </div>
@@ -149,8 +154,12 @@
                                 <div class="col-md-4 ausweis_line_sub_left2">
                                     Jagdschein
                                 </div>
+                                <div class="col-md-7 ausweis_line_sub_center2">
+                                    Anwalt
+                                </div>
                             </div>
-                    </div>
+                        </div>
+                    </div><!-- 14.12.2026: fehlendes </div> der Jagdschein-Beschriftung ergänzt (Fußzeile lag sonst in dieser Zeile) -->
                     <!-- Ende -->
 
                     <div class="row">

@@ -81,7 +81,8 @@
                             <button v-if="canLiftLicenseBan" class="akte_emergency_btn_green akte_license_btn" v-on:click="liftLicenseBan(license)">Sperre aufheben</button>
                         </template>
                         <template v-else-if="license.hasLicense">
-                            <span class="akte_detail_yes">Vorhanden</span>
+                            <!-- 14.12.2026: Anwaltszulassung (ID 10) mit Gültigkeit; nur DOJ erteilt/entzieht (keine Knöpfe, isManageableLicense) -->
+                            <span class="akte_detail_yes">Vorhanden<template v-if="license.validUntil"> ({{ license.validUntil }})</template></span>
                             <button v-if="canBanLicense && isManageableLicense(license)" class="akte_crime_add_btn akte_license_btn" v-on:click="removeLicense(license)">Entziehen</button>
                         </template>
                         <template v-else>
@@ -238,7 +239,8 @@ export default {
                     { id: 6, name: "Waffenschein", hasLicense: true, licenseSperre: "15.03.2026 12:00" },
                     { id: 7, name: "Personenbeförderung", hasLicense: false, licenseSperre: null },
                     { id: 8, name: "Erste-Hilfe-Kurs", hasLicense: true, licenseSperre: null },
-                    { id: 9, name: "Jagdschein", hasLicense: false, licenseSperre: null }
+                    { id: 9, name: "Jagdschein", hasLicense: false, licenseSperre: null },
+                    { id: 10, name: "Anwaltszulassung", hasLicense: true, licenseSperre: null, validUntil: "bis 14.01.2027 18:00" }
                 ],
                 crime: [
                     { id: 1, reason_id: 1, paragraph_id: 1, reason: "STVO", givenBy: "Beamter Schmidt", date: "01.01.2025", name: "Geschwindigkeitsüberschreitung", price: 200, he: 5 },

@@ -53,6 +53,8 @@ let rights: typeof import('../src/server/fraction/member-rights');
 let B: typeof import('../src/server/justice/bail');
 let L: typeof import('../src/server/justice/lawyers');
 let S: typeof import('../src/server/justice/search-warrants');
+let R: typeof import('../src/server/justice/lawyer-registry');
+let D: typeof import('../src/server/interaction/documents');
 let houses: typeof import('../src/server/housing/houses');
 let payment: typeof import('../src/server/economy/payment');
 
@@ -113,6 +115,8 @@ beforeAll(async () => {
   B = await import('../src/server/justice/bail');
   L = await import('../src/server/justice/lawyers');
   S = await import('../src/server/justice/search-warrants');
+  R = await import('../src/server/justice/lawyer-registry');
+  D = await import('../src/server/interaction/documents');
   const app = await import('../src/server/justice/app');
   app.registerJustice();
   payment.registerPayment();
@@ -134,6 +138,7 @@ beforeEach(() => {
   rights.resetMemberRightsCache();
   B.resetBailState();
   L.resetLawyerState();
+  R.resetLawyerLicenseCache();
   S.resetSearchWarrants();
   payment.clearPayments();
   const base = { aduty: false, specialduty: false, duty: true, moneyBank: 0, moneyHand: 0, inPrison: false, prisonTime: 0, dead: false, inHouseId: -1, inStorageId: -1 };
@@ -419,6 +424,95 @@ describe('Anwaltszulassung und Mandate', () => {
     expect(await L.revokeLicense(chief.player, 3, 'Missbrauch')).toBeNull();
     expect(sqlOf('UPDATE `justice_mandates` SET `ended_at`')).toHaveLength(1);
     expect(sqlOf('INSERT INTO `character_emails`')).toHaveLength(1);
+  });
+});
+
+/** 14.12.2026 Betreiberwunsch: Anwaltszulassung unter „Lizenzen“ (Speicher lawyer-registry.ts, Dokument, Mandantenakte) */
+describe('Anwaltszulassung unter Lizenzen', () => {
+  const lic = (json: string) => JSON.parse(json) as Record<string, unknown>;
+  it('Speicher: Erteilen merkt, Entziehen vergisst (nur dieselbe Zulassung)', async () => {
+    const now = new Date(2026, 11, 14, 12, 0, 0);
+    expect(await L.grantLicense(chief.player, civ.characterId, 30, now)).toBeNull();
+    // insertId 42 (fakeDb), Ablauf now + 30 Tage
+    expect(R.cachedLawyerLicense(civ.characterId, now)).toEqual({ id: 42, number: 'SA-00042', expiresAt: new Date(2027, 0, 13, 12, 0, 0) });
+    expect(R.cachedLawyerLicense(civ.characterId, new Date(2027, 0, 13, 12, 0, 0))).toBeNull(); // abgelaufen → entfernt
+    expect(R.cachedLawyerLicense(civ.characterId, now)).toBeNull();
+
+    R.rememberLawyerLicense(civ.characterId, 42, null);
+    respond = (sql) => (sql.includes('FROM `justice_lawyer_licenses` WHERE `id`') ? [{ id: 3, character_id: civ.characterId, character_name: 'Civ Test' }] : []);
+    expect(await L.revokeLicense(chief.player, 3, '')).toBeNull();
+    expect(R.cachedLawyerLicense(civ.characterId)).not.toBeNull(); // andere (neuere) Zulassung bleibt
+    respond = (sql) => (sql.includes('FROM `justice_lawyer_licenses` WHERE `id`') ? [{ id: 42, character_id: civ.characterId, character_name: 'Civ Test' }] : []);
+    expect(await L.revokeLicense(chief.player, 42, '')).toBeNull();
+    expect(R.cachedLawyerLicense(civ.characterId)).toBeNull();
+  });
+  it('Entziehen ohne Wirkung (bereits entzogen) lässt den Speicher unverändert', async () => {
+    R.rememberLawyerLicense(civ.characterId, 42, null);
+    respond = (sql) => (sql.includes('FROM `justice_lawyer_licenses` WHERE `id`') ? [{ id: 42, character_id: civ.characterId, character_name: 'Civ Test' }] : []);
+    affected = () => 0;
+    expect(await L.revokeLicense(chief.player, 42, '')).toMatch(/bereits entzogen/);
+    expect(R.cachedLawyerLicense(civ.characterId)).not.toBeNull();
+  });
+  it('activeLicenseOf gleicht den Speicher mit der DB ab', async () => {
+    respond = (sql) =>
+      sql.includes('FROM `justice_lawyer_licenses` WHERE `character_id`')
+        ? [{ id: 5, character_id: civ.characterId, character_name: 'Civ Test', issued_at: '2026-12-13 10:00:00', expires_at: '2999-01-14 18:30:00', revoked_at: null }]
+        : [];
+    await L.activeLicenseOf(civ.characterId);
+    expect(R.cachedLawyerLicense(civ.characterId)).toEqual({ id: 5, number: 'SA-00005', expiresAt: new Date(2999, 0, 14, 18, 30, 0) });
+    respond = () => [];
+    await L.activeLicenseOf(civ.characterId);
+    expect(R.cachedLawyerLicense(civ.characterId)).toBeNull();
+  });
+  it('Start: lädt nur gültige Zulassungen (SQL-Filter), neueste je Person gewinnt', async () => {
+    let sql = '';
+    const q = {
+      query: async (s: string) => {
+        sql = s;
+        return [
+          { id: 1, character_id: 500, expires_at: null },
+          { id: 4, character_id: 500, expires_at: '2999-01-01 00:00:00' },
+          { id: 2, character_id: 700, expires_at: null },
+        ];
+      },
+      execute: async () => ({ affectedRows: 0, insertId: 0 }),
+    };
+    expect(await R.loadLawyerLicenses(q as unknown as Queryable)).toBe(2);
+    expect(sql).toContain('`revoked_at` IS NULL AND (`expires_at` IS NULL OR `expires_at` > NOW())');
+    expect(R.cachedLawyerLicense(500)!.id).toBe(4);
+    expect(R.cachedLawyerLicense(700)).toMatchObject({ id: 2, expiresAt: null });
+  });
+  it('Lizenzen-Dokument: mit/ohne Zulassung, befristet/unbefristet', () => {
+    expect(lic(D.licensesJson(civ))).toMatchObject({ name: 'Civ Test', lawyer: false, lawyerUntil: null });
+    R.rememberLawyerLicense(civ.characterId, 3, null);
+    expect(lic(D.licensesJson(civ))).toMatchObject({ lawyer: true, lawyerUntil: null });
+    R.rememberLawyerLicense(civ.characterId, 3, new Date(2999, 0, 14, 18, 30));
+    expect(lic(D.licensesJson(civ))).toMatchObject({ lawyer: true, lawyerUntil: '14.01.2999' });
+    R.rememberLawyerLicense(civ.characterId, 3, new Date(2000, 0, 1));
+    expect(lic(D.licensesJson(civ))).toMatchObject({ lawyer: false, lawyerUntil: null });
+  });
+  it('Lizenzen-Dokument: Zivildienst zeigt Tarndaten ohne Zulassung, Staatsdienst die echte (Name „Unbekannt“)', () => {
+    R.rememberLawyerLicense(judge.characterId, 8, null);
+    try {
+      judge.civildutyActive = true;
+      expect(lic(D.licensesJson(judge))).toMatchObject({ name: 'Unbekannt', lawyer: false, lawyerUntil: null });
+      judge.civildutyActive = false;
+      expect(lic(D.licensesJson(judge))).toMatchObject({ name: 'Unbekannt', lawyer: true, lawyerUntil: null }); // DOJ im Dienst
+    } finally {
+      judge.civildutyActive = false;
+    }
+  });
+  it('Mandantenakte listet die Anwaltszulassung mit Gültigkeit', async () => {
+    R.rememberLawyerLicense(prisoner.characterId, 9, new Date(2999, 0, 14, 18, 30));
+    respond = (sql) => {
+      if (sql.includes('FROM `justice_lawyer_licenses` WHERE `character_id`'))
+        return [{ id: 3, character_id: civ.characterId, character_name: 'Civ Test', issued_by_name: 'Chief', issued_at: '2026-12-13 10:00:00', expires_at: null, revoked_at: null }];
+      if (sql.includes('FROM `justice_mandates` WHERE `lawyer_character_id` = ? AND `client_character_id`')) return [{ id: 1 }];
+      return [];
+    };
+    const file = (await L.clientFile(civ.player, prisoner.characterId)) as { licenses: { name: string; has: boolean; until: string | null }[] };
+    expect(file.licenses.at(-1)).toEqual({ name: 'Anwaltszulassung', has: true, ban: null, until: 'bis 14.01.2999 18:30' });
+    expect(file.licenses[0]!.until).toBeNull();
   });
 });
 

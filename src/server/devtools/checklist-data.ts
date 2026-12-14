@@ -3353,6 +3353,46 @@ export const CHECKLIST_DATA: ChecklistData = {
        "id": "10or4eg",
        "text": "3 Punkte anpinnen → HUD-Liste (Alt und Neu); 4. Pin → Fehlermeldung; Relog → da; Punkt auf ok → verschwindet",
        "done": false
+      },
+      {
+       "id": "1769r15",
+       "text": "DEFCON per Laptop: SAPD/FIB/GOV/Army Rang 10 → Knöpfe 1–5 in der DEFCON-Kachel (Alt und Neu); Klick → Bestätigung, Abbrechen ändert nichts; „DEFCON 2 ausrufen“ → Durchsage, Army-Streifendienst freigegeben, zweiter offener Laptop zeigt sofort 2; Rang 9/suspendiert/SAMD → nur Zahl",
+       "done": false
+      },
+      {
+       "id": "13svmhq",
+       "text": "/defcon als Rang 10 geht, Rang 9 → „mindestens Rang 10“; gleiche Stufe → Hinweis ohne Durchsage; Protokoll zeigt „DEFCON-Stufe ausgerufen“",
+       "done": false
+      },
+      {
+       "id": "1odyn1g",
+       "text": "IslaPic „Suchen“: Teil von Handle/Anzeigename, gesperrte Profile erscheinen nicht, Folgen aus der Trefferliste",
+       "done": false
+      },
+      {
+       "id": "9ceqnm",
+       "text": "IslaPic: R12 wechselt auf das Fraktionskonto, postet/liked/kommentiert → Beitrag als @fraktion; R12 gibt R11 Zugriff (Verwaltung, im Dienst), Entzug beendet die Sitzung sofort",
+       "done": false
+      },
+      {
+       "id": "ox55zy",
+       "text": "IslaPic: Entlassung/Austritt → nächste Aktion läuft wieder als eigenes Profil; Firma: Inhaber wechselt, gibt Mitarbeiter Zugriff; Firma schließen → Konto weg; neue Firma → @firmenname, nach Neustart keine Doppelkonten",
+       "done": false
+      },
+      {
+       "id": "10pwza6",
+       "text": "Anwalt: Zulassung erteilt → „Lizenzen zeigen“ zeigt „Anwalt: Gültig bis …“/„unbefristet“; nach Neustart weiter da (Log „Anwaltszulassungen: N gültig“); Entzug → „-“; Zivildienst → „-“",
+       "done": false
+      },
+      {
+       "id": "1ndaypy",
+       "text": "Akte eines Anwalts (online/offline): „Anwaltszulassung – Vorhanden (bis …)“ ohne Entziehen/Sperre; Mandantenakte zeigt den Chip; Lizenzkarte in Alt/Neu sauber",
+       "done": false
+      },
+      {
+       "id": "ckpf13",
+       "text": "Checkliste: Punkt mit /ban o. ä. hat keinen „Ausführen“-Knopf",
+       "done": false
       }
      ]
     }

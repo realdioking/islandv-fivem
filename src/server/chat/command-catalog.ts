@@ -1,6 +1,7 @@
+import { canSetDefcon } from '../fraction/defcon';
 import { adminLevel } from '../core/permissions';
 import { can } from '../core/rights';
-import { Fraction, STATE_FRACTIONS, isGang } from '../../shared/fractions';
+import { Fraction, isGang } from '../../shared/fractions';
 import { CHIEF_RANK, CHIEFS } from '../admin/commands/fraction-ranks';
 import { JAIL_RIGHTS } from '../admin/commands/jail';
 import { FRACTION_ADMIN_RIGHTS } from '../admin/commands/rights';
@@ -98,8 +99,8 @@ export const COMMAND_CATALOG: Readonly<Record<string, CommandMeta>> = {
   '/defcon': {
     group: 'Fraktion',
     usage: '/defcon <1-5>',
-    desc: 'DEFCON-Stufe ausrufen (Staatsfraktionen ab Rang 11)',
-    allow: (_p, c) => STATE_FRACTIONS.includes(c.fractionId) && c.fracRank >= 11,
+    desc: 'DEFCON-Stufe ausrufen (SAPD, FIB, Regierung, Army ab Rang 10; einstellbar defcon.laptopMinRank)',
+    allow: (_p, c) => canSetDefcon(c),
     denied: ['DEFCON', 'Du hast keine Berechtigung, die DEFCON-Stufe zu ändern.'],
   },
   '/dienstnummer': {

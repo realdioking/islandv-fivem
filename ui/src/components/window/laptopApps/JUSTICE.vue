@@ -57,7 +57,7 @@
                                 <div v-for="(x, i) in clientFileData.crimes" :key="'x' + i" class="ju_line">{{ x.date }} · {{ x.reason }} – {{ x.name }} ({{ x.he }} HE, {{ $money(x.price) }} $)</div>
                                 <div class="ju_sub">Lizenzen</div>
                                 <div class="ju_chips">
-                                    <span v-for="(l, i) in clientFileData.licenses" :key="'l' + i" :class="['ju_chip', l.has ? 'ju_chip_ok' : '', l.ban ? 'ju_chip_ban' : '']">{{ l.name }}{{ l.ban ? ' (Sperre bis ' + l.ban + ')' : '' }}</span>
+                                    <span v-for="(l, i) in clientFileData.licenses" :key="'l' + i" :class="['ju_chip', l.has ? 'ju_chip_ok' : '', l.ban ? 'ju_chip_ban' : '']">{{ l.name }}{{ l.ban ? ' (Sperre bis ' + l.ban + ')' : '' }}{{ l.has && l.until ? ' (' + l.until + ')' : '' }}</span><!-- 14.12.2026: until = Gültigkeit der Anwaltszulassung -->
                                 </div>
                             </div>
                         </div>

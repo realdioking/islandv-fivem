@@ -649,6 +649,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] /vmute-Punkt: <ID> vorbelegt; „abc“ → „ID: nur eine Zahl erlaubt.“
 - [ ] Markierten Punkt auslösen (z. B. /heat) → zweiter Tester sieht „automatisch erkannt · Name · Zeit“, Punkt bleibt offen
 - [ ] 3 Punkte anpinnen → HUD-Liste (Alt und Neu); 4. Pin → Fehlermeldung; Relog → da; Punkt auf ok → verschwindet
+- [ ] DEFCON per Laptop: SAPD/FIB/GOV/Army Rang 10 → Knöpfe 1–5 in der DEFCON-Kachel (Alt und Neu); Klick → Bestätigung, Abbrechen ändert nichts; „DEFCON 2 ausrufen“ → Durchsage, Army-Streifendienst freigegeben, zweiter offener Laptop zeigt sofort 2; Rang 9/suspendiert/SAMD → nur Zahl
+- [ ] /defcon als Rang 10 geht, Rang 9 → „mindestens Rang 10“; gleiche Stufe → Hinweis ohne Durchsage; Protokoll zeigt „DEFCON-Stufe ausgerufen“
+- [ ] IslaPic „Suchen“: Teil von Handle/Anzeigename, gesperrte Profile erscheinen nicht, Folgen aus der Trefferliste
+- [ ] IslaPic: R12 wechselt auf das Fraktionskonto, postet/liked/kommentiert → Beitrag als @fraktion; R12 gibt R11 Zugriff (Verwaltung, im Dienst), Entzug beendet die Sitzung sofort
+- [ ] IslaPic: Entlassung/Austritt → nächste Aktion läuft wieder als eigenes Profil; Firma: Inhaber wechselt, gibt Mitarbeiter Zugriff; Firma schließen → Konto weg; neue Firma → @firmenname, nach Neustart keine Doppelkonten
+- [ ] Anwalt: Zulassung erteilt → „Lizenzen zeigen“ zeigt „Anwalt: Gültig bis …“/„unbefristet“; nach Neustart weiter da (Log „Anwaltszulassungen: N gültig“); Entzug → „-“; Zivildienst → „-“
+- [ ] Akte eines Anwalts (online/offline): „Anwaltszulassung – Vorhanden (bis …)“ ohne Entziehen/Sperre; Mandantenakte zeigt den Chip; Lizenzkarte in Alt/Neu sauber
+- [ ] Checkliste: Punkt mit /ban o. ä. hat keinen „Ausführen“-Knopf
 
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

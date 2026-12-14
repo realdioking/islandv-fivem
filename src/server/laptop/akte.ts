@@ -14,6 +14,7 @@ import { Fraction } from '../../shared/fractions';
 import { hasMemberRight } from '../fraction/member-rights';
 import { fractionCodename } from '../fraction/service-identity';
 import { logService, type ServiceAction } from '../fraction/service-log';
+import { cachedLawyerLicense, lawyerValidity } from '../justice/lawyer-registry';
 
 /** LaptopEmailEvent.createFineEmail mit der Argumentreihenfolge des Bestands */
 const createFineEmail = (
@@ -173,6 +174,16 @@ const LICENSES = [
  */
 export const HUNTING_LICENSE_ID = 9;
 const HUNTING_LICENSE = { column: 'hunting', ban: 'licenseSperreHunting', name: 'Jagd' } as const;
+/**
+ * 14.12.2026 Anwaltszulassung (Betreiberwunsch „Anwalt unter Lizenzen“): nur Anzeige mit Gültigkeit, ID 10.
+ * Erteilt/entzogen wird sie ausschließlich vom DOJ (justice/lawyers.ts) – licenseById kennt die ID nicht, deshalb
+ * lehnen Entziehen/Sperren/Ausstellen im Akte-Laptop sie serverseitig ab (AKTE.vue zeigt dafür keine Knöpfe).
+ */
+export const LAWYER_LICENSE_ID = 10;
+function lawyerLicenseEntry(characterId: number, now: Date): LicenseData {
+  const lic = cachedLawyerLicense(characterId, now);
+  return { id: LAWYER_LICENSE_ID, name: 'Anwaltszulassung', hasLicense: !!lic, licenseSperre: null, ...(lic ? { validUntil: lawyerValidity(lic, true) } : {}) };
+}
 type LicenseDef = (typeof LICENSES)[number] | typeof HUNTING_LICENSE;
 type LicenseColumn = LicenseDef['column'];
 type BanColumn = LicenseDef['ban'];
@@ -205,6 +216,8 @@ export interface LicenseData {
   licenseSperre: string | null;
   /** Phase 3: Behörde kann diese Lizenz im Laptop ausstellen (Knopf „Ausstellen“) */
   issuable?: boolean;
+  /** 14.12.2026: Gültigkeit („bis …“ / „unbefristet“) – nur bei vorhandener Anwaltszulassung */
+  validUntil?: string;
 }
 export interface PlayerDetailData {
   id: number;
@@ -360,6 +373,7 @@ export async function buildDetail(characterId: number, now = new Date()): Promis
     for (const x of license) if (ISSUABLE_LICENSES[x.id]) x.issuable = true;
     license.push({ id: 8, name: 'Erste-Hilfe-Kurs', hasLicense: target.firstAid, licenseSperre: null });
     license.push({ id: HUNTING_LICENSE_ID, name: 'Jagdschein', hasLicense: target.hunting, licenseSperre: activeBan(target.licenseSperreHunting, now) });
+    license.push(lawyerLicenseEntry(target.characterId, now));
     return {
       id: target.characterId,
       crimeTime: time,
@@ -389,6 +403,7 @@ export async function buildDetail(characterId: number, now = new Date()): Promis
   for (const x of license) if (ISSUABLE_LICENSES[x.id]) x.issuable = true;
   license.push({ id: 8, name: 'Erste-Hilfe-Kurs', hasLicense: truthy(row.firstAid), licenseSperre: null });
   license.push({ id: HUNTING_LICENSE_ID, name: 'Jagdschein', hasLicense: truthy(row.hunting), licenseSperre: activeBan(parseDbDate(row.licenseSperreHunting), now) });
+  license.push(lawyerLicenseEntry(characterId, now));
   const { crimes, time, pay } = buildCrimes(await crimeRows(), false);
   let fingerprint: string | null = null;
   if (row.fingerprint != null && String(row.fingerprint) !== '') {

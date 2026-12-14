@@ -10,6 +10,11 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - Behoben: Kachel „Army-Streifendienst“ (SAPD/FIB/Army) lief aus dem Rahmen – jetzt so hoch wie DEFCON/Leitstelle, Status farbig, Details im Tooltip.
 - Neu: Tablet/Laptop wird leicht durchsichtig, solange die Maus außerhalb ist.
 - Neu: IslaPic – eigene Fotos vom PC für Beiträge und Profilbild (Foto wählen oder Strg+V). Bilder werden verkleinert, GPS- und andere eingebettete Daten entfernt; die feste Bildauswahl bleibt. Team: „Foto löschen“ bzw. /bildloeschen <Bild-ID> <Grund>. Braucht die Daten-Ressource islandv_uploads und eine https-Adresse (siehe docs/specs/UPLOAD-bilder.md).
+- Neu: Ab Rang 10 können SAPD, FIB, Regierung und Army die DEFCON-Stufe in der Übersicht ihres Laptops ausrufen (Knöpfe 1–5, mit Bestätigung); offene Laptops zeigen die neue Stufe sofort. /defcon gilt jetzt ebenso ab Rang 10 (vorher 11) und nicht für Suspendierte. Dieselbe Stufe erneut → nur Hinweis statt Durchsage. Eintrag im Dienstprotokoll.
+- Neu: IslaPic-Profilsuche; automatische Konten für jede Fraktion, Gang und jedes Unternehmen mit „Konto wechseln“ (Fraktion ab Rang 12 bzw. Firmeninhaber, Vergabe in der Verwaltung, Verfall bei Austritt/Rangverlust); wer als Konto postet, wird intern festgehalten. Firma schließen löst ihr Konto auf.
+- Neu: Die Anwaltszulassung steht bei den Lizenzen – Lizenzen-Dokument („Anwalt: Gültig bis …/unbefristet“), Polizei-/Justiz-Akte und Mandantenakte. Der Anwaltsausweis bleibt.
+- Neu (Testserver): Gefährliche Admin-Befehle (/ban, /recreatechar, /reviveall, /givepayday, /giveitem, /rechte, /settings, /wartung, /restart u. a.) sind in der Checkliste nicht per Knopf ausführbar (im Chat weiter normal).
+- Behoben: Im Lizenzen-Dokument saß die Fußzeile seit dem Jagdschein falsch verschachtelt.
 - Neu (Testserver): Testcheckliste – Befehle per Knopf ausführen (gleiche Rechte wie getippt, zweiter Klick), „automatisch erkannt“ bei markierten Punkten (Hinweis, keine Abnahme), bis zu 3 Punkte im HUD anpinnen.
 
 ## 14.12.2026 – Welle 4: Team-Mute, Army-Streifendienst, Heat, Ziele, Tausch und mehr
