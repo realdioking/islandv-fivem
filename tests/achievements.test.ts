@@ -326,7 +326,7 @@ describe('Ereignisquellen (je eine additive Zeile)', () => {
     ['vehicles/dealer.ts', "trackAchievement(cc, 'vehiclesBought')"],
     ['character/tutorial.ts', "trackAchievement(c, 'tutorial')"],
     ['events/paintball.ts', "trackAchievement(killer, 'paintballKills')"],
-    ['main.ts', 'registerAchievements(onShopFightEnd)'],
+    ['modules.ts', 'registerAchievements(onShopFightEnd)'], // Modul-Manifest (14.12.2026): Einträge stehen in modules.ts statt main.ts
     // ACH-Erweiterung (13.12.2026)
     ['races/races.ts', "trackAchievement(c, 'racesFinished')"],
     ['races/races.ts', "trackAchievement(c, 'raceWeeklyBests')"],

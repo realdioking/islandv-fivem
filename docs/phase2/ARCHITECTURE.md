@@ -13,10 +13,11 @@ IslandV-FiveM/
 │   │   │                  config, logger, password, permissions, notify, hooks, statebag-guard
 │   │   ├── migrations/    versionierte Schema-Migrationen (V001 Identität, V002 Schema-Angleichung, …)
 │   │   ├── <system>/      ein Ordner je System (ADR-016): auth, character, chat, admin, keypress, fraction, …
-│   │   │   ├── index.ts       register<System>() – einziger Einstieg, wird von main.ts aufgerufen
+│   │   │   ├── index.ts       register<System>() – einziger Einstieg, steht als Eintrag im Modul-Manifest (modules.ts)
 │   │   │   ├── commands/…     Chatbefehle des Systems (nur Eingabe prüfen, Rechte, Meldungen)
 │   │   │   └── <thema>.ts     Logik als wiederverwendbare Funktionen (z. B. admin/jail.ts: sendToAdminJail)
-│   │   └── main.ts        ← Main.cs (Startreihenfolge)
+│   │   ├── modules.ts     Modul-Manifest: LOAD_STEPS / REGISTER_STEPS / START_STEPS (Startreihenfolge, ADR-Entwurf 14.12.2026)
+│   │   └── main.ts        ← Main.cs (Startablauf: Konfiguration, DB, Migrationen, führt die Manifest-Phasen aus)
 │   ├── client/
 │   │   ├── core/          events, nui (Fenstermanager), keys
 │   │   ├── modules/       ← IslandV-Client/module (anticheat, cpjail, doors, hud, job, keybind, player, vehicle, window …)
@@ -90,6 +91,25 @@ Die Ordner unter `src/server` sind nach System (Domäne) geschnitten, nicht nach
 ## 6. Start- und Verbindungsablauf
 
 1. `onResourceStart` → Konfiguration → DB-Pool → Migrationen → (Welle 1+) Laden aller Daten in der Reihenfolge aus `Main.cs` → Timer starten → Türen/Jumppoints verriegeln.
+   Seit 14.12.2026 (Architektur-Review, Schwäche 4) über das **Modul-Manifest** `src/server/modules.ts` (Typen/Ablauf `src/server/core/modules.ts`), siehe 6.1.
+
+### 6.1 Modul-Manifest (Startphasen)
+
+| Phase | Liste | Zeitpunkt | Fehler |
+|---|---|---|---|
+| Laden | `LOAD_STEPS` (58) | nach den Migrationen, vor jeder Registrierung | fatal (Start bricht ab, nachfolgende Lader laufen nicht); `optional: true` + `failMessage` → nur loggen, weiter |
+| Registrierung | `REGISTER_STEPS` (141) – auch `registerSystems()` in `main.ts` (Tests) | nach dem Laden, **vor** den `playerJoining`/`playerDropped`-Handlern aus `main.ts` (Systeme räumen vor dem Entfernen aus dem Register auf) | wirft durch (Start bricht ab) |
+| Start | `START_STEPS` (4: Sicherung, Log-Aufbewahrung, Monitoring, OPS) | nach `world.ready = true`, vor Tuning-Hinweis und Startmeldung | wirft durch |
+
+Regeln:
+- **Array-Reihenfolge = Ausführungsreihenfolge.** Lade- und Registrierungsreihenfolge sind im Bestand verschieden, daher je Phase eine eigene Liste (kein gemeinsamer Eintrag `{ load, register }` je System).
+- **Zentral statt verteilt:** alle Einträge stehen in `modules.ts`, nicht in den Systemdateien – die Reihenfolge ist Verhalten (Tasten-Ketten L/F10, Hook-Listen, Spawn- und Log-Reihenfolge) und soll an einer Stelle sichtbar bleiben.
+- **`after`** dokumentiert belegte Abhängigkeiten und wird per Test geprüft; es sortiert **nicht** um. Belegt sind: `gangwar` nach `vehicles` (F10-Kette: Tuning vor Dealer-Erpressung/Razzia/Schutzgeld, `keypress/press-f10.ts`), `laboratories` nach `places` (L-Kette, gleiche Stufe `Jumppoint` → Einfügereihenfolge, `keypress/press-l.ts`). Die Liste ist nicht vollständig (z. B. Reihenfolge innerhalb der Hook-Listen in `core/hooks.ts`) – bestehende Reihenfolge im Zweifel nicht ändern.
+- **Optionale Ladeschritte** (Fehler legt nur das System still): Dienstzeit-Abschluss, Dienstnummer-Index, Geldwäsche, Schmuggel, Hehler, Lotterie, Kalender, Rennen, Wettbewerbe – exakt die Aufrufe, die bis 30f2db9 ein `.catch` hatten, mit unveränderten Fehlertexten.
+- **Importreihenfolge:** `modules.ts` importiert die Systeme in der Reihenfolge des alten `main.ts` (Modulauswertung und damit Seiteneffekte auf Modulebene unverändert); `main.ts` importiert `./modules` zuerst. Nachweis 14.12.2026: esbuild-Bundle alt/neu mit identischer Modulfolge (nur `modules.ts`/`core/modules.ts` neu, ohne Seiteneffekte).
+- **Keine Parallelisierung der Ladephase (Entscheidung 14.12.2026):** Die Lader laufen weiter strikt nacheinander. Viele Lader loggen selbst, spawnen Weltobjekte/Peds/Blips (Reihenfolge der Entitäten), schreiben in die DB (`loadVehicles`, `loadDrugDealers`, `loadWeed`, `loadLottery`, `loadStorages`) oder lesen dieselben Tabellen (`character_vehicles`: Fahrzeuge, Verwahrstelle, Tuning). Die nachweislich unabhängigen Kandidaten (`crime_heat`, `dealer_raid`, `radar_station`; `laundering_point`, `smuggle_*`, `fence_point`) sind je eine kleine Abfrage – erwarteter Gewinn wenige Millisekunden, aber Log-Reihenfolge und „fataler Fehler stoppt die folgenden Lader“ würden sich ändern. Erst nach einer Messung der Ladezeit auf dem Testserver neu bewerten.
+- **Tests** (`tests/server-modules.test.ts`): Startspur gegen `tests/support/startup-order-30f2db9.json` (219 Aufrufe/Werte aus dem alten `main.ts`; neue Systeme dürfen ergänzt, bestehende nicht umsortiert werden), `after`-Prüfung, fatal/optional-Zuordnung, Ablauf der Phasen, und „vergessenes System“: jede exportierte `register…`/`load…`-Funktion unter `src/server/**` muss im Manifest/`main.ts` stehen oder im Servercode aufgerufen werden (Ausnahmeliste nur für Test-Zugänge).
+
 2. `playerConnecting` (Deferrals): Bann-Prüfung über Lizenz, Identifier und Tokens; Whitelist (`allowConnect`).
 3. `playerJoining` → `IvPlayer` angelegt → Client zeigt Login (Benutzername + Passwort).
 4. Login: Account per Benutzername (exakter Vergleich, kein `LIKE`), Passwortprüfung, Lizenz-Verknüpfung/-Abgleich, Passwort-Upgrade → Charakterauswahl → Spawn.
@@ -129,7 +149,7 @@ Hinweis: Mit `set` (statt `setr`/`sets`) sind die Werte nicht für Clients sicht
 
 ## 9. Regeln für jedes System (gelten auch für alle künftigen)
 
-1. **Ein Ordner je System** mit `index.ts` → `register<System>()`. `main.ts` ruft nur diese Einstiege auf.
+1. **Ein Ordner je System** mit `index.ts` → `register<System>()`. Der Einstieg wird als Eintrag in `src/server/modules.ts` eingetragen (Lader in `LOAD_STEPS`, Registrierung in `REGISTER_STEPS`); `main.ts` führt nur die Phasen aus (siehe 6.1).
 2. **Logik von Eingängen trennen.** Befehle (`commands/`) und Events (`onClient`) prüfen Eingaben und Rechte und rufen dann Funktionen der Logikdatei auf. Die Logik ist ohne Chat nutzbar (Laptop, Ja/Nein-Dialoge, andere Systeme).
 3. **Gemeinsame Bausteine nur einmal:** Spielersuche und Anzeigenamen `character/lookup.ts`, Zahlen aus dem Chat `tryInt`/`tryNum`, Benachrichtigungen `core/notify.ts`, Client-Hilfen `client/core/util.ts` (Modelle, Animationen, Ped zu Server-ID).
 4. **Dem Client nichts glauben:** Rechte aus `p.data`, Positionen/Abstände/Dimension serverseitig prüfen (z. B. Checkpoints), Beträge und Preise vom Server. Player-State-Bags schreibt nur der Server (`setShared`); `core/statebag-guard.ts` setzt Client-Änderungen zurück.

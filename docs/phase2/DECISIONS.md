@@ -143,6 +143,16 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-037 · Modul-Manifest für den Serverstart (14.12.2026)
+
+**Kontext:** `main.ts` enthielt ~165 Importe und ~200 Lade-/Registrierungsaufrufe als Handliste; vergessene Registrierungen fielen nicht auf (Review docs/reviews/2026-12-14-architektur.md, Schwäche 4).
+
+**Entscheidung:** Zentrales Manifest `src/server/modules.ts` mit drei Phasenlisten (`LOAD_STEPS`, `REGISTER_STEPS`, `START_STEPS`); die Array-Reihenfolge ist die Ausführungsreihenfolge. `after` wird nur dokumentiert und geprüft, nie automatisch umsortiert. Ladeschritte sind fatal, außer `optional` + `failMessage`. Keine Einträge in den Systemdateien, keine Parallelisierung (erst nach Messung).
+
+**Begründung:** Die Startreihenfolge ist Verhalten (Tasten-Ketten, Hooks, Spawn- und Log-Reihenfolge) und soll an einer Stelle sichtbar und testbar bleiben.
+
+**Folgen:** Neue Systeme werden in `modules.ts` eingetragen. Tests sichern die Reihenfolge gegenüber 30f2db9, die `after`-Angaben, fatal/optional und die Vollständigkeit aller exportierten register*/load*-Funktionen.
+
 ## ADR-036 · Account-Erstellung „First-Connect + Discord“ (Betreiber 13.12.2026)
 
 Betreiberentscheidung (verbindlich): Accounts entstehen beim ersten Verbinden, gebunden an Rockstar-Lizenz (`account.fivem_license`) und Discord-ID (`account.discordID`). Kein Passwort mehr; Login automatisch, wenn Lizenz und Discord passen. Ergänzt ADR-004 (Passwort-Login bleibt nur für die einmalige Verknüpfung von RageMP-Accounts).

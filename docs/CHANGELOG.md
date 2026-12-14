@@ -28,6 +28,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - Payday-, Knast- und Komazeit laufen auch unter Last in echter Zeit; ein hängender Spieler bremst die anderen nicht mehr.
 - Oberfläche: 12 große Bilder als WebP (12,5 → 2,4 MB), Schriften nur woff2/woff (−2,7 MB), doppelte CSS-Regeln zusammengefasst (2,16 → 1,81 MB, Gleichheit maschinell bewiesen), Funk-Symbol lokal, kein externer CDN-Link mehr.
 - Updates gehen auf dem Server nur live, wenn Typprüfung, alle Tests, Build und Smoke-Test bestehen (Notschalter `~/fivem/.skip-tests`).
+- Intern: Serverstart über ein zentrales Modul-Manifest (`src/server/modules.ts`, ADR-037) statt Handliste in `main.ts`; Reihenfolge und Fehlerverhalten gleich, Tests melden vergessene Systeme oder veränderte Startreihenfolge.
 - Serverprotokoll optional als JSON (`islandv_log_format`), Event-Fehler mit Spieler/Charakter, langsame Handler (> 200 ms) werden gemeldet, Geheimnisse geschwärzt.
 
 ## 14.12.2026 – Performance- und Fehlerprüfung der neuen Systeme

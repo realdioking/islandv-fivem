@@ -1,40 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import './support/fivem-server-globals';
 
 /**
  * Registriert alle Server-Systeme ohne Datenbank (registerSystems aus main.ts) mit gestubbten Natives:
  * - keine Doppelregistrierung von Events/Befehlen/Hooks (würde beim Serverstart werfen),
  * - Laufzeit-Abdeckung der Server-Events aus docs/phase1/EVENT_MAPPING.md (inkl. dynamisch erzeugter Handler).
  */
-function deep(): unknown {
-  const fn = function () {
-    return deep();
-  };
-  return new Proxy(fn, {
-    get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'then' ? undefined : deep()),
-    apply: () => deep(),
-    set: () => true,
-  });
-}
-const g = globalThis as Record<string, unknown>;
-Object.assign(g, {
-  on: () => undefined,
-  onNet: () => undefined,
-  emitNet: () => undefined,
-  GetConvar: (_n: string, fb: string) => fb,
-  GetCurrentResourceName: () => 'islandv',
-  RegisterCommand: () => undefined,
-  exports: deep(),
-  source: 0,
-});
-const base = Object.getPrototypeOf(globalThis) as object;
-Object.setPrototypeOf(
-  globalThis,
-  new Proxy(base, {
-    has: (t, k) => (typeof k === 'string' && /^[A-Z]/.test(k) ? true : Reflect.has(t, k)),
-    get: (t, k, r) => (typeof k === 'string' && /^[A-Z]/.test(k) && !Reflect.has(t, k) ? deep() : Reflect.get(t, k, r)),
-  }),
-);
 
 /**
  * Server-Events des Bestands, die im Port absichtlich KEINEN Server-Handler haben – jeweils mit Grund
