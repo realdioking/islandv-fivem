@@ -77,3 +77,6 @@ exports('setPlayerCall', setPlayerCall)
 RegisterNetEvent('pma-voice:setPlayerCall', function(callChannel)
 	logger.info('[islandv] pma-voice:setPlayerCall von Client %s abgelehnt (Kanal %s)', source, tostring(callChannel))
 end)
+
+-- IslandV-Patch (14.12.2026, Diagnose): Ladebestätigung im Startlog (siehe radio.lua)
+print(("[islandv] pma-voice server/module/phone.lua geladen – Export setPlayerCall registriert (%s)"):format(GetCurrentResourceName()))

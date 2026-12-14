@@ -480,3 +480,15 @@ describe('Ingame-Testcheckliste – CHECKAUTO', () => {
     expect(sql.join('\n')).not.toMatch(/DROP|DELETE|UPDATE `|ALTER/);
   });
 });
+
+describe('Testcheckliste – gesperrte Befehle (14.12.2026)', () => {
+  it('gefährliche Admin-Befehle haben keinen Ausführen-Knopf und werden serverseitig abgelehnt', async () => {
+    const M = await import('../src/server/devtools/checklist');
+    for (const c of ['/ban', '/tban', '/recreatechar', '/reviveall', '/givepayday', '/giveitem', '/rechte', '/settings', '/wartung', '/restart']) {
+      expect(M.CHECKLIST_RUN_BLOCKED.has(c), c).toBe(true);
+    }
+    const src = (await import('node:fs')).readFileSync(new URL('../src/server/devtools/checklist.ts', import.meta.url), 'utf8');
+    expect(src).toContain('CHECKLIST_RUN_BLOCKED.has(name)) return;');
+    expect(src).toContain("if (CHECKLIST_RUN_BLOCKED.has(name)) return 'Dieser Befehl ist aus der Checkliste gesperrt");
+  });
+});

@@ -183,6 +183,20 @@ interface RunView {
  * CHECKAUTO: ausführbare Befehle je Punkt – nur Vorlagen, die sich zerlegen lassen, deren Befehl registriert ist und
  * die der Spieler laut Register benutzen darf (dieselbe Prüfung wie beim Tippen; ausgeführt wird trotzdem erneut geprüft).
  */
+/**
+ * Betreiberwunsch 14.12.2026: Befehle mit weitreichender, dauerhafter oder serverweiter Wirkung (Strafen, Charakter
+ * löschen/wiederherstellen, Geld/Items erzeugen, Rechte/Einstellungen, Durchsagen, Wartung/Neustart) bekommen in der
+ * Checkliste KEINEN „Ausführen“-Knopf – ein Fehlklick wäre nicht rückgängig zu machen. Im Chat bleiben sie normal
+ * nutzbar (mit ihren Rechten). Gilt für Anzeige UND Ausführung (serverseitig).
+ */
+export const CHECKLIST_RUN_BLOCKED: ReadonlySet<string> = new Set([
+  '/ban', '/tban', '/unban', '/kick', '/warn', '/unwarn', '/unsuspend',
+  '/recreatechar', '/restorechar', '/reviveall', '/refreshvehicles',
+  '/givepayday', '/giveitem', '/givemoney', '/announce',
+  '/settings', '/rechte', '/acset', '/acrelease', '/acpardon',
+  '/wartung', '/restart', '/bildloeschen',
+]);
+
 function runViews(p: IvPlayer | undefined): Record<string, RunView[]> {
   const c = p ? characterOf(p) : undefined;
   const out: Record<string, RunView[]> = {};
@@ -193,7 +207,7 @@ function runViews(p: IvPlayer | undefined): Record<string, RunView[]> {
       if (i >= CHECKLIST_RUN_MAX) return;
       const tokens = parseRunTemplate(cmd);
       const name = tokens?.[0]?.kind === 'text' ? tokens[0].text.toLowerCase() : '';
-      if (!tokens || !commandHandler(name)) return;
+      if (!tokens || !commandHandler(name) || CHECKLIST_RUN_BLOCKED.has(name)) return;
       if (p && (!c || !canUse(p, c, name))) return;
       list.push({ i, cmd, tokens });
     });
@@ -314,6 +328,7 @@ export async function runChecklistCommand(p: IvPlayer, id: string, index: number
   const tokens = template ? parseRunTemplate(template) : null;
   const name = tokens?.[0]?.kind === 'text' ? tokens[0].text.toLowerCase() : '';
   if (!tokens || !commandHandler(name)) return 'Dieser Befehl ist hier nicht ausführbar.';
+  if (CHECKLIST_RUN_BLOCKED.has(name)) return 'Dieser Befehl ist aus der Checkliste gesperrt – bitte im Chat eingeben.';
   const values = valuesRaw === '' ? [] : valuesRaw.split(RUN_VALUE_SEPARATOR);
   const filled = fillRunTemplate(tokens, values);
   if ('error' in filled) return filled.error;

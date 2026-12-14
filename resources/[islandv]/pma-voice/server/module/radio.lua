@@ -195,3 +195,7 @@ AddEventHandler("onResourceStop", function(resource)
 		end
 	end
 end)
+
+-- IslandV-Patch (14.12.2026, Diagnose): bestätigt im Startlog, dass diese Datei vollständig geladen wurde und die
+-- Exporte registriert sind (VPS: „No such export setPlayerRadio“ trotz gestartetem pma-voice).
+print(("[islandv] pma-voice server/module/radio.lua geladen – Exporte addChannelCheck/setPlayerRadio registriert (%s)"):format(GetCurrentResourceName()))
