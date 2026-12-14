@@ -22,6 +22,7 @@ import { searchVehicle } from './kennzeichen';
 import { acceptLspdCall, closeLspdCall, lspdCallList, offlineMember, onlineMember, prisonList, toggleUnitMember } from './lspd';
 import { canManageUnitMembers } from '../fraction/special-unit';
 import { changeMemberRank, denyManage, notMember } from './staff';
+import { logService, staffTools } from '../fraction/service-log';
 import * as rundmeldung from './rundmeldung';
 import { dbNum as n, dbBool as bool } from '../core/db-values';
 
@@ -203,6 +204,8 @@ export function createStateApp(cfg: StateAppConfig) {
       /** 13.12.2026: darf Unit-Mitglieder aufnehmen/entfernen (Leitung, Chief, Commander – fraction/special-unit.ts) */
       unitManage: c.fractionId === F && canManageUnitMembers(c),
       members: list,
+      /** LAPSTAFF 14.12.2026: Knöpfe „Dienstzeiten“/„Protokoll“ (nur eigene Fraktion; der Server prüft beim Öffnen erneut) */
+      staffTools: staffTools(c, F),
     };
   }
   async function manageActive(p: IvPlayer, c: Character): Promise<void> {
@@ -229,6 +232,7 @@ export function createStateApp(cfg: StateAppConfig) {
     const capError = await inviteCapError(c.fractionId);
     if (capError) return notify(p, 'red', 'Einladung', capError);
     sendFractionInvite(t, c.fractionId, c);
+    logService(c, 'member_invite', '', fullName(t)); // LAPSTAFF 14.12.2026: Dienstprotokoll
     notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
   }
 
@@ -242,6 +246,7 @@ export function createStateApp(cfg: StateAppConfig) {
     if (t) {
       if (t.fractionId !== c.fractionId || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
       logFractionActivity(t.characterId, false, t.fractionId);
+      logService(c, 'member_kick', `Rang ${t.fracRank}`, fullName(t)); // LAPSTAFF 14.12.2026: Dienstprotokoll
       const sperre = kickSperre(F, t.fracRank, t.frakInvite);
       if (sperre) {
         t.frakSperre = sperre;
@@ -287,6 +292,7 @@ export function createStateApp(cfg: StateAppConfig) {
       else await tx.execute(`${RESET_SQL} WHERE \`id\` = ? AND \`fractionID\` = ?`, [charId, F]);
     });
     notify(p, 'red', 'Kündigung', `Du hast ${String(r.firstname ?? '')} ${String(r.lastname ?? '')} gekündigt!`);
+    logService(c, 'member_kick', `Rang ${rank}`, `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`); // LAPSTAFF 14.12.2026
     await manageActive(p, c);
   }
 
@@ -324,6 +330,7 @@ export function createStateApp(cfg: StateAppConfig) {
       if (!allowed || t.fractionId !== F) return notify(p, 'red', 'Berechtigung', DENIED);
       if (!t.fmedic && (await capReached())) return notify(p, 'red', 'Cap erreicht', fmedicCapText);
       t.fmedic = !t.fmedic;
+      logService(c, 'member_unit', t.fmedic ? 'Feldmedic hinzugefügt' : 'Feldmedic entfernt', fullName(t)); // LAPSTAFF 14.12.2026
       notify(p, 'red', 'Rangänderung', fmedicText(fullName(t), t.fmedic));
       notify(t.player, 'red', 'Rangänderung', t.fmedic ? 'Du bist nun Feldmedic!' : 'Du bist als Feldmedic entfernt worden!');
       await db().execute('UPDATE `characters` SET `fmedic` = ? WHERE `id` = ?', [t.fmedic ? 1 : 0, t.characterId]);
@@ -335,6 +342,7 @@ export function createStateApp(cfg: StateAppConfig) {
     const next = !bool(r.fmedic);
     if (next && (await capReached())) return notify(p, 'red', 'Cap erreicht', fmedicCapText);
     await db().execute('UPDATE `characters` SET `fmedic` = ? WHERE `id` = ? AND `fractionID` = ?', [next ? 1 : 0, n(r.id), F]);
+    logService(c, 'member_unit', next ? 'Feldmedic hinzugefügt' : 'Feldmedic entfernt', `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`); // LAPSTAFF 14.12.2026
     notify(p, 'red', 'Rangänderung', fmedicText(`${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`, next));
   }
 
@@ -383,6 +391,7 @@ export function createStateApp(cfg: StateAppConfig) {
     call.acceptedByCharacterID = c.characterId;
     call.acceptedByFirstName = exec;
     call.acceptedByLastName = '';
+    logService(c, 'call_accept', '', call.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
     for (const o of members()) notify(o.player, 'green', 'Notruf angenommen', `${exec} hat den dispatch von ${call.name} angenommen!`);
     servicesActive(p, c);
   }
@@ -401,6 +410,7 @@ export function createStateApp(cfg: StateAppConfig) {
     if (!call) return;
     if (call.acceptedByCharacterID === null) return notify(p, 'red', 'Fehler', 'Du musst den Notruf zuerst annehmen!');
     calls.delete(requestId);
+    logService(c, 'call_close', '', call.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
     const exec = dispatchName(c);
     for (const o of members()) notify(o.player, 'red', 'Abgeschlossen', `Der Notruf von ${call.name} wurde von ${exec} abgeschlossen!`);
   }

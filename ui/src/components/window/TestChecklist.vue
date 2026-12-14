@@ -9,6 +9,8 @@
                 <span>{{ total.ok }} / {{ total.total }} ok</span>
                 <span v-if="total.fehler" class="tc-err">{{ total.fehler }} Fehler</span>
                 <span>{{ total.offen }} offen</span>
+                <span v-if="total.auto" class="tc-autocount" :title="autoHint">davon {{ total.auto }} automatisch erkannt</span>
+                <span v-if="autoAvailable" class="tc-pincount" title="Angepinnte Punkte erscheinen im HUD, bis sie abgehakt sind">Angepinnt {{ pins.length }} / {{ pinMax }}</span>
                 <span class="tc-bar"><i class="ok" :style="{ width: pct(total.ok, total.total) }"></i><i class="err" :style="{ width: pct(total.fehler, total.total) }"></i></span>
             </div>
             <div class="tc-tools">
@@ -18,6 +20,7 @@
                 </div>
                 <button class="tc-btn" @click="toggleAll()">{{ anyOpen ? "Alle zuklappen" : "Alle aufklappen" }}</button>
                 <button class="tc-btn" title="Stand neu vom Server laden" @click="reload()"><i class="fas fa-sync-alt"></i></button>
+                <label class="tc-check" title="Beim Ausführen eines Befehls das Fenster schließen – so siehst du HUD, Fenster und Meldungen des Befehls"><input v-model="closeOnRun" type="checkbox"> beim Ausführen schließen</label>
                 <button class="tc-btn tc-primary" @click="copy()"><i class="fas fa-copy"></i> Ergebnisse kopieren</button>
             </div>
             <div class="tc-body">
@@ -41,11 +44,25 @@
                                             <span v-else :key="pi">{{ part.text }}</span>
                                         </template>
                                         <span v-if="it.done" class="tc-doku">erledigt (Doku)</span>
+                                        <span v-if="it.auto" class="tc-auto" :title="autoHint"><i class="fas fa-robot"></i> automatisch erkannt · {{ it.auto.by }}<template v-if="it.auto.at"> · {{ time(it.auto.at) }}</template></span>
                                     </div>
                                     <div class="tc-status">
+                                        <button v-if="autoAvailable && (it.pinned || !it.completed)" class="tc-pin" :class="{ active: it.pinned }" :title="it.pinned ? 'Vom HUD lösen' : 'Im HUD anpinnen (höchstens ' + pinMax + ')'" @click="togglePin(it)"><i class="fas fa-thumbtack"></i></button>
                                         <button :class="{ active: it.stored === 'offen' }" @click="setStatus(it, 'offen')">offen</button>
                                         <button class="ok" :class="{ active: it.stored === 'ok' }" @click="setStatus(it, 'ok')">ok</button>
                                         <button class="err" :class="{ active: it.stored === 'fehler' }" @click="setStatus(it, 'fehler')">Fehler</button>
+                                    </div>
+                                </div>
+                                <div v-if="it.runs" class="tc-runs">
+                                    <div v-for="r in it.runs" :key="r.i" class="tc-run">
+                                        <span v-for="t in r.tokens" :key="t.ti" class="tc-tok">
+                                            <code v-if="t.kind === 'text'">{{ t.text }}</code>
+                                            <select v-else-if="t.kind === 'choice'" class="tc-run-in" :value="runValue(it.id, r, t.vi)" @change="setRunValue(it.id, r, t.vi, $event.target.value)">
+                                                <option v-for="o in t.options" :key="o" :value="o">{{ o }}</option>
+                                            </select>
+                                            <input v-else class="tc-run-in" type="text" :maxlength="valueMax" :placeholder="t.name" :title="t.kind === 'id' ? t.name + ' (Zahl; vorbelegt mit deiner ID)' : t.name + ' (ein Wort)'" :value="runValue(it.id, r, t.vi)" @input="setRunValue(it.id, r, t.vi, $event.target.value)">
+                                        </span>
+                                        <button class="tc-btn tc-run-btn" :class="{ armed: armed === it.id + ':' + r.i }" :title="preview(it.id, r)" @click="runCommand(it, r)"><i class="fas fa-play"></i> {{ armed === it.id + ':' + r.i ? "Wirklich ausführen?" : "Ausführen" }}</button>
                                     </div>
                                 </div>
                                 <div class="tc-item-sub">
@@ -65,7 +82,7 @@
                 <textarea ref="copyArea" readonly :value="copyFallback"></textarea>
             </div>
             <div class="tc-foot">
-                <span>Gemeinsamer Stand aller Tester – Änderungen anderer erscheinen sofort.</span>
+                <span>Gemeinsamer Stand aller Tester – Änderungen anderer erscheinen sofort. <span class="tc-autonote">„Automatisch erkannt“ heißt nur: ausgelöst – ansehen und selbst auf ok/Fehler setzen.</span></span>
                 <span v-if="toast" class="tc-toast">{{ toast }}</span>
             </div>
         </div>
@@ -73,12 +90,20 @@
 </template>
 <script>
     import Windows from "../windows.js"
-    import { FILTERS, countItems, effectiveStatus, exportText, formatTime, inlineParts, matchesFilter, matchesSearch, sectionItems } from "../../../../src/shared/checklist-view.js"
+    import { FILTERS, countItems, effectiveStatus, exportText, formatTime, initialRunValues, inlineParts, joinRunValues, matchesFilter, matchesSearch, previewRun, sectionItems } from "../../../../src/shared/checklist-view.js"
+
+    /** CHECKAUTO 14.12.2026: Zeit, in der ein zweiter Klick auf „Ausführen“ den Befehl auslöst (ms) */
+    const ARM_MS = 4000
 
     /**
      * 13.12.2026 – Ingame-Testcheckliste (/checkliste, nur Testserver; Server devtools/checklist.ts).
      * Status und Notiz gehen an den Server (checklist_set); angezeigt wird erst, was der Server bestätigt und an alle
      * offenen Fenster verteilt (applyUpdate). Prüfung, Speicherung und Testserver-Sperre liegen ausschließlich dort.
+     *
+     * CHECKAUTO 14.12.2026: „Ausführen“ schickt nur Kennung, Befehlsnummer und Platzhalter-Werte (checklist_run) – den
+     * Befehl setzt der Server aus der Checkliste zusammen und prüft Rechte wie beim Tippen. Zwei Klicks nötig (Schutz vor
+     * Fehlklicks). Automatisch erkannte Punkte (applyAuto) sind ein Hinweis, keine Abnahme. Pins (setPins) erscheinen im
+     * HUD (hud/ChecklistPins.vue), bis der Punkt abgehakt ist.
      */
     export default Windows.register({
         name: "TestChecklist",
@@ -90,6 +115,18 @@
             return {
                 doc: { title: d.title, noteMax: d.noteMax, sections: d.sections },
                 states: this.indexStates(d.states),
+                autos: this.indexStates(d.autos),
+                autoAvailable: d.autoAvailable !== false,
+                runs: d.runs || {},
+                valueMax: d.valueMax || 32,
+                selfId: d.selfId || 0,
+                pins: d.pins || [],
+                pinMax: d.pinMax || 3,
+                runValues: {},
+                armed: "",
+                armTimer: null,
+                closeOnRun: true,
+                autoHint: "Der Server hat erkannt, dass diese Funktion ausgelöst wurde. Das ist KEINE Abnahme: Ergebnis selbst prüfen und auf ok oder Fehler setzen.",
                 search: "",
                 filter: "alle",
                 opened: {},
@@ -104,7 +141,7 @@
             total: function () {
                 const all = []
                 for (const s of this.doc.sections) for (const it of sectionItems(s)) all.push(it)
-                return countItems(all, this.states)
+                return countItems(all, this.states, this.autos)
             },
             query: function () {
                 return this.search.trim().toLowerCase()
@@ -118,13 +155,18 @@
                         const items = []
                         for (const item of g.items) {
                             const entry = this.states[item.id]
-                            const status = effectiveStatus(item, entry)
+                            const auto = this.autos[item.id]
+                            const status = effectiveStatus(item, entry, auto)
                             if (!matchesFilter(status, this.filter) || !matchesSearch(item, entry, this.query)) continue
-                            items.push({ id: item.id, text: item.text, done: item.done, status: status, stored: entry ? entry.status : "offen", entry: entry })
+                            items.push({
+                                id: item.id, text: item.text, done: item.done, status: status, stored: entry ? entry.status : "offen", entry: entry,
+                                auto: auto, runs: this.runViews(item.id), pinned: this.pins.indexOf(item.id) !== -1,
+                                completed: item.done || !!auto || (!!entry && entry.status === "ok")
+                            })
                         }
                         if (items.length) groups.push({ key: index + "-" + gi, title: g.title, items: items })
                     })
-                    if (groups.length) out.push({ index: index, title: s.title, groups: groups, count: countItems(sectionItems(s), this.states) })
+                    if (groups.length) out.push({ index: index, title: s.title, groups: groups, count: countItems(sectionItems(s), this.states, this.autos) })
                 })
                 return out
             },
@@ -142,6 +184,7 @@
             setData: function (json) {
                 const d = JSON.parse(json)
                 this.states = this.indexStates(d.states)
+                this.autos = this.indexStates(d.autos)
                 this.drafts = {}
                 this.showToast("Stand neu geladen")
             },
@@ -152,6 +195,63 @@
                 // Entwurf verwerfen, sobald der Server ihn (bereinigt) übernommen hat; fremde Änderungen überschreiben ihn nicht
                 const draft = this.drafts[e.id]
                 if (draft !== undefined && draft.replace(/\s+/g, " ").trim() === e.note) this.$delete(this.drafts, e.id)
+            },
+            /** CHECKAUTO: Punkt wurde automatisch erkannt (live vom Server) */
+            applyAuto: function (json) {
+                const a = JSON.parse(json)
+                this.$set(this.autos, a.id, a)
+            },
+            /** CHECKAUTO: eigene Pins (vom Server bestätigt) */
+            setPins: function (json) {
+                this.pins = JSON.parse(json).map((p) => p.id)
+            },
+            togglePin: function (it) {
+                mp.trigger("checklist_pin", it.id, !it.pinned)
+            },
+            /** Befehle eines Punkts mit Index der Eingabe je Platzhalter (vi) und Bausteinnummer (ti) */
+            runViews: function (id) {
+                const list = this.runs[id]
+                if (!list) return null
+                return list.map((r) => {
+                    let vi = 0
+                    return { i: r.i, cmd: r.cmd, raw: r.tokens, tokens: r.tokens.map((t, ti) => Object.assign({ ti: ti, vi: t.kind === "text" ? -1 : vi++ }, t)) }
+                })
+            },
+            runKey: function (id, r) {
+                return id + ":" + r.i
+            },
+            runValuesOf: function (id, r) {
+                const key = this.runKey(id, r)
+                if (!this.runValues[key]) this.$set(this.runValues, key, initialRunValues(r.raw, this.selfId))
+                return this.runValues[key]
+            },
+            runValue: function (id, r, vi) {
+                const v = this.runValues[this.runKey(id, r)]
+                return v ? v[vi] : initialRunValues(r.raw, this.selfId)[vi]
+            },
+            setRunValue: function (id, r, vi, value) {
+                const values = this.runValuesOf(id, r).slice()
+                values[vi] = value
+                this.$set(this.runValues, this.runKey(id, r), values)
+                this.armed = ""
+            },
+            preview: function (id, r) {
+                const v = this.runValues[this.runKey(id, r)]
+                return previewRun(r.raw, v || initialRunValues(r.raw, this.selfId))
+            },
+            /** Erster Klick macht scharf, zweiter (innerhalb ARM_MS) führt aus */
+            runCommand: function (it, r) {
+                const key = this.runKey(it.id, r)
+                clearTimeout(this.armTimer)
+                if (this.armed !== key) {
+                    this.armed = key
+                    this.armTimer = setTimeout(() => { this.armed = "" }, ARM_MS)
+                    return
+                }
+                this.armed = ""
+                mp.trigger("checklist_run", it.id, r.i, joinRunValues(this.runValuesOf(it.id, r)))
+                if (this.closeOnRun) this.close()
+                else this.showToast("Gesendet: " + this.preview(it.id, r))
             },
             parts: function (text) {
                 return inlineParts(text)
@@ -205,7 +305,7 @@
             },
             /** Zwischenablage: navigator.clipboard, sonst execCommand('copy'), sonst markierbares Textfeld */
             copy: function () {
-                const text = exportText(this.doc, this.states)
+                const text = exportText(this.doc, this.states, this.autos)
                 if (!text) return this.showToast("Noch nichts gesetzt – nichts zu kopieren")
                 const legacy = () => {
                     let ok = false
@@ -244,6 +344,7 @@
         },
         beforeDestroy: function () {
             clearTimeout(this.toastTimer)
+            clearTimeout(this.armTimer)
             // Auch beim Schließen durch Server/Client (window_close): keine Live-Änderungen mehr an dieses Fenster
             mp.trigger("checklist_close")
         }
@@ -301,5 +402,21 @@
     .tc-copy textarea { width: 100%; height: 220px; background: var(--iv-surface-2); color: var(--iv-text); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-s); font-size: 12px; resize: none; }
     .tc-foot { display: flex; justify-content: space-between; padding: 10px 18px; border-top: 1px solid var(--iv-border); font-size: 12px; color: var(--iv-muted); }
     .tc-toast { color: var(--iv-success-light); }
+    /* CHECKAUTO 14.12.2026 */
+    .tc-item.st-auto { box-shadow: inset 3px 0 0 var(--iv-accent); }
+    .tc-auto { margin-left: 8px; font-size: 11px; color: var(--iv-accent-light); background: var(--iv-accent-soft); border: 1px dashed var(--iv-accent); border-radius: 8px; padding: 1px 7px; white-space: nowrap; cursor: help; }
+    .tc-autocount { color: var(--iv-accent-light); cursor: help; }
+    .tc-autonote { color: var(--iv-accent-light); }
+    .tc-pincount { white-space: nowrap; }
+    .tc-check { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--iv-muted); cursor: pointer; }
+    .tc-pin { width: 26px; }
+    .tc-status button.tc-pin.active { background: var(--iv-accent-soft); color: var(--iv-accent-light); border-color: var(--iv-accent); }
+    .tc-runs { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+    .tc-run { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 12px; }
+    .tc-tok { display: inline-flex; }
+    .tc-run code { color: var(--iv-accent-light); background: var(--iv-surface-3); border-radius: 4px; padding: 1px 5px; }
+    .tc-run-in { width: 90px; background: var(--iv-surface-2); color: inherit; border: 1px solid var(--iv-border); border-radius: var(--iv-radius-s); padding: 2px 6px; font-size: 12px; }
+    .tc-run-btn { padding: 2px 9px; font-size: 12px; }
+    .tc-run-btn.armed { background: var(--iv-danger-soft); color: var(--iv-danger-light); border-color: var(--iv-danger); }
 </style>
 <style scoped src="../../style/theme/gen/components/window/TestChecklist.css"></style>

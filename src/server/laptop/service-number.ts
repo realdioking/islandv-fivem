@@ -14,6 +14,7 @@ import {
   type ServiceNumberTarget,
 } from '../fraction/service-number';
 import { fullName, LEAD_RANK, manageBlockError, num, offlineCharacter, onlineCharacterIn, shortTime } from './staff';
+import { logService } from '../fraction/service-log';
 
 /**
  * Dienstnummer im Verwaltungs-Tab der Fraktions-Laptops (Betreiberwunsch 13.12.2026): LSPD, FIB, SAMD, DMV, GOV und
@@ -83,6 +84,7 @@ export async function setServiceNumber(p: IvPlayer, c: Character, accountId: num
     notify(p, 'yellow', 'Dienstnummer', `${t.name} hat bereits ${parsed.value ? `die Dienstnummer ${parsed.value}` : 'keine Dienstnummer'}.`);
     return null;
   }
+  logService(c, 'member_service_number', parsed.value ? `Dienstnummer ${parsed.value}` : 'Dienstnummer entfernt', t.name); // LAPSTAFF 14.12.2026
   const live = onlineCharacterIn(accountId, c.fractionId);
   const target = live && live.characterId === t.characterId ? live : undefined;
   if (parsed.value) {

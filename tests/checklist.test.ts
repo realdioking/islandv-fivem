@@ -30,8 +30,17 @@ let failWrites = false;
 /** Gesamtprüfung 13.12.2026: echte DB nachbilden – SELECT liest den Stand beim Aufruf und antwortet langsam, INSERT gilt erst beim Abschluss */
 let slowDb = false;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** CHECKAUTO 14.12.2026: Tabellen aus V097 (automatische Erkennung, Pins) */
+const autoTable = new Map<string, { trigger_key: string; account_id: number; character_name: string }>();
+const pinTable: { account_id: number; item_id: string }[] = [];
+let noAutoTable = false;
 const fakeDb = {
-  async query(sql: string): Promise<Row[]> {
+  async query(sql: string, params: readonly SqlParam[] = []): Promise<Row[]> {
+    if (sql.includes('FROM `test_checklist_auto`')) {
+      if (noAutoTable) throw new Error("Table 'test_checklist_auto' doesn't exist");
+      return [...autoTable].map(([item_id, r]) => ({ item_id, trigger_key: r.trigger_key, character_name: r.character_name, ts: 1_797_170_800 }));
+    }
+    if (sql.includes('FROM `test_checklist_pin`')) return pinTable.filter((r) => r.account_id === params[0]).map((r) => ({ item_id: r.item_id }));
     if (sql.includes('FROM `test_checklist`') && slowDb) {
       const snap = [...table];
       await sleep(20);
@@ -45,6 +54,18 @@ const fakeDb = {
     executed.push({ sql, params });
     if (failWrites) throw new Error('DB weg');
     if (slowDb) await sleep(2);
+    if (sql.startsWith('INSERT IGNORE INTO `test_checklist_auto`')) {
+      const [id, trigger_key, account_id, character_name] = params as [string, string, number, string];
+      if (!autoTable.has(id)) autoTable.set(id, { trigger_key, account_id, character_name });
+    }
+    if (sql.startsWith('INSERT IGNORE INTO `test_checklist_pin`')) {
+      const [account_id, item_id] = params as [number, string];
+      if (!pinTable.some((r) => r.account_id === account_id && r.item_id === item_id)) pinTable.push({ account_id, item_id });
+    }
+    if (sql.startsWith('DELETE FROM `test_checklist_pin`')) {
+      const keep = pinTable.filter((r) => (params.length === 2 ? !(r.account_id === params[0] && r.item_id === params[1]) : r.item_id !== params[0]));
+      pinTable.splice(0, pinTable.length, ...keep);
+    }
     if (sql.startsWith('INSERT INTO `test_checklist`')) {
       const [id, status, note, account_id, character_name] = params as [string, string, string, number, string];
       table.set(id, { status, note, account_id, character_name });
@@ -113,6 +134,9 @@ beforeEach(() => {
   emitted.length = 0;
   executed.length = 0;
   table.clear();
+  autoTable.clear();
+  pinTable.length = 0;
+  noAutoTable = false;
   M.resetChecklistForTests(LIST);
 });
 
@@ -242,5 +266,217 @@ describe('Ingame-Testcheckliste', () => {
     p.accountId = 30; // eingeloggt, aber ohne geladenen Charakter
     expect(await M.setChecklistItem(p, 'p1', 'ok', '')).toBe('Du bist nicht eingeloggt.');
     expect(table.size).toBe(0);
+  });
+});
+
+/**
+ * CHECKAUTO 14.12.2026: Befehle aus der Checkliste ausführen (Whitelist, Platzhalter, Rechte über handleChat),
+ * automatische Erkennung (Befehl/Event/Hook, nur Testserver), Pins fürs HUD (max. 3, Lösen bei Abhaken), Migration V097.
+ * Nachgebildete FiveM-Globals und DB – ersetzt keinen Ingame-Test.
+ */
+describe('Ingame-Testcheckliste – CHECKAUTO', () => {
+  const LIST2 = {
+    title: 'Auto',
+    sections: [
+      {
+        title: 'S',
+        groups: [
+          {
+            title: '',
+            items: [
+              { id: 'a1', text: 'Befehl', done: false, auto: ['cmd:/ckt'], run: ['/ckt <ID> an|aus', '/ckt fest', '/gibtsnicht 1', '/ckt <Grund>'] },
+              { id: 'a2', text: 'Event', done: false, auto: ['event:checklist_refresh'] },
+              { id: 'a3', text: 'Hook', done: false, auto: ['hook:characterRespawned'] },
+              { id: 'a4', text: 'Verboten', done: false, run: ['/cknope'] },
+              { id: 'a5', text: 'Pin **eins**', done: false },
+              { id: 'a6', text: 'Pin `zwei`', done: false },
+              { id: 'a7', text: 'Pin drei', done: false },
+              { id: 'a8', text: 'Doku', done: true },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const ran: string[] = [];
+  let activity: typeof import('../src/server/core/activity');
+
+  beforeAll(async () => {
+    activity = await import('../src/server/core/activity');
+    reg.command('/ckt', ({ message }) => {
+      ran.push(message);
+    });
+    reg.command('/cknope', () => {
+      ran.push('NOPE');
+    }, { group: 'Team', allow: () => false });
+  });
+  beforeEach(() => {
+    ran.length = 0;
+    M.resetChecklistForTests(LIST2);
+  });
+  const p1 = () => playerMod.players.get(1);
+  const autoSent = (src: number) => to(src, 'checklist_auto').map((e) => JSON.parse(String(e.args[0])) as { id: string; by: string });
+  const settle = () => new Promise((r) => setTimeout(r, 5));
+
+  it('Fenster bekommt nur registrierte, erlaubte Befehle mit Bausteinen, eigene ID und Pins', async () => {
+    await open(1);
+    const d = JSON.parse(String(to(1, 'window_show').at(-1)!.args[1])) as {
+      runs: Record<string, { i: number; cmd: string; tokens: { kind: string }[] }[]>;
+      selfId: number;
+      pins: string[];
+      pinMax: number;
+      autoAvailable: boolean;
+    };
+    expect(d.selfId).toBe(1);
+    expect(d.pinMax).toBe(3);
+    expect(d.autoAvailable).toBe(true);
+    // /gibtsnicht nicht registriert, /cknope nicht erlaubt → nicht angeboten
+    expect(d.runs.a1!.map((r) => r.i)).toEqual([0, 1, 3]);
+    expect(d.runs.a1![0]!.tokens.map((t) => t.kind)).toEqual(['text', 'id', 'choice']);
+    expect(d.runs.a4).toBeUndefined();
+  });
+
+  it('führt nur Whitelist-Befehle mit geprüften Werten über die Befehlsverarbeitung aus', async () => {
+    await fire('checklist_run', 1, 'a1', 0, '7\naus');
+    expect(ran).toEqual(['/ckt 7 aus']);
+    expect(notes(1).at(-1)!.text).toBe('Befehl gesendet: /ckt 7 aus');
+    await fire('checklist_run', 1, 'a1', 1, '');
+    expect(ran.at(-1)).toBe('/ckt fest');
+    const cases = [
+      ['a1', 0, '7; /kill\naus', 'ID: nur eine Zahl erlaubt.'],
+      ['a1', 0, '7\nvielleicht', 'Ungültige Auswahl (erlaubt: an, aus).'],
+      ['a1', 0, '7', 'Falsche Anzahl an Werten.'],
+      ['a1', 3, 'zwei Worte', 'Grund: ein Wort ohne Leer- und Sonderzeichen (höchstens 32 Zeichen).'],
+      ['a1', 3, '/kill', 'Grund: ein Wort ohne Leer- und Sonderzeichen (höchstens 32 Zeichen).'],
+      ['a1', 2, '', 'Dieser Befehl ist hier nicht ausführbar.'], // nicht registriert
+      ['a1', 9, '', 'Dieser Befehl ist hier nicht ausführbar.'], // keine Vorlage
+      ['zz', 0, '', 'Unbekannter Punkt – bitte die Checkliste neu öffnen.'],
+    ] as const;
+    for (const [id, i, v, msg] of cases) {
+      M.resetChecklistForTests(LIST2); // Ratenlimit zurücksetzen – hier geht es nur um die Prüfung
+      expect(await M.runChecklistCommand(p1(), id, i, v)).toBe(msg);
+    }
+    expect(ran).toHaveLength(2);
+  });
+
+  it('Rechte bleiben: verbotener Befehl wird nicht ausgeführt; ohne Testserver gar nichts', async () => {
+    expect(await M.runChecklistCommand(p1(), 'a4', 0, '')).toBe('Diesen Befehl darfst du nicht benutzen.');
+    testServer = false;
+    expect(await M.runChecklistCommand(p1(), 'a1', 1, '')).toBe('Nur auf dem Testserver verfügbar.');
+    expect(ran).toEqual([]);
+  });
+
+  it('begrenzt das Ausführen je Spieler', async () => {
+    const results: (string | null)[] = [];
+    for (let i = 0; i < 8; i++) results.push(await M.runChecklistCommand(p1(), 'a1', 1, ''));
+    expect(results.filter((r) => r === 'Zu viele Befehle auf einmal – bitte kurz warten.').length).toBeGreaterThan(0);
+    expect(ran.length).toBeLessThanOrEqual(6);
+  });
+
+  it('erkennt Befehl, Client-Event und Hook automatisch – einmal, parametrisiert, live an offene Fenster', async () => {
+    await open(2);
+    await fire('checklist_run', 1, 'a1', 1, ''); // Befehl über handleChat
+    await fire('checklist_refresh', 1); // Client-Event über onClient
+    await hooks.characterRespawned.run(p1()); // Server-Hook
+    await settle();
+    expect([...autoTable.keys()].sort()).toEqual(['a1', 'a2', 'a3']);
+    expect(autoTable.get('a1')).toEqual({ trigger_key: 'cmd:/ckt', account_id: 10, character_name: 'Max Muster' });
+    expect(autoSent(2).map((a) => a.id).sort()).toEqual(['a1', 'a2', 'a3']);
+    // zweites Auslösen schreibt nichts mehr
+    const before = executed.filter((e) => e.sql.includes('test_checklist_auto')).length;
+    activity.reportActivity('cmd', '/ckt', p1());
+    await settle();
+    expect(executed.filter((e) => e.sql.includes('test_checklist_auto')).length).toBe(before);
+    // manueller Status bleibt unberührt
+    expect(table.size).toBe(0);
+    const d = JSON.parse(M.windowData(p1())) as { autos: { id: string; by: string }[] };
+    expect(d.autos.map((a) => a.id).sort()).toEqual(['a1', 'a2', 'a3']);
+  });
+
+  it('erkennt nichts ohne Testserver, ohne Marker oder ohne Charakter', async () => {
+    testServer = false;
+    activity.reportActivity('cmd', '/ckt', p1());
+    testServer = true;
+    activity.reportActivity('cmd', '/andere', p1());
+    const p3 = playerMod.players.get(3); // ohne Charakter
+    activity.reportActivity('event', 'checklist_refresh', p3);
+    await settle();
+    expect(autoTable.size).toBe(0);
+  });
+
+  it('fehlt Tabelle V097, läuft die Checkliste ohne Erkennung und Pins weiter', async () => {
+    noAutoTable = true;
+    await open(1);
+    const d = JSON.parse(String(to(1, 'window_show').at(-1)!.args[1])) as { autoAvailable: boolean };
+    expect(d.autoAvailable).toBe(false);
+    activity.reportActivity('cmd', '/ckt', p1());
+    await settle();
+    expect(autoTable.size).toBe(0);
+    expect(await M.setChecklistPin(p1(), 'a5', true)).toBe('Anpinnen ist noch nicht verfügbar (Datenbank-Migration V097 fehlt).');
+  });
+
+  it('Pins: höchstens 3 je Account, Lösen jederzeit, HUD bekommt Liste ohne Markdown', async () => {
+    for (const id of ['a5', 'a6', 'a7']) expect(await M.setChecklistPin(p1(), id, true)).toBeNull();
+    expect(await M.setChecklistPin(p1(), 'a2', true)).toBe('Du kannst höchstens 3 Punkte anpinnen – löse zuerst einen anderen.');
+    expect(await M.setChecklistPin(p1(), 'a8', false)).toBeNull(); // nicht angepinnt → nichts
+    expect(pinTable.map((r) => r.item_id)).toEqual(['a5', 'a6', 'a7']);
+    const hud = JSON.parse(String(to(1, 'checklist_pins').at(-1)!.args[0])) as { id: string; text: string; section: string }[];
+    expect(hud).toEqual([
+      { id: 'a5', text: 'Pin eins', section: 'S' },
+      { id: 'a6', text: 'Pin zwei', section: 'S' },
+      { id: 'a7', text: 'Pin drei', section: 'S' },
+    ]);
+    await fire('checklist_pin', 1, 'a6', false);
+    expect(pinTable.map((r) => r.item_id)).toEqual(['a5', 'a7']);
+    expect(await M.setChecklistPin(p1(), 'a8', true)).toBe('Dieser Punkt ist bereits abgehakt.');
+    expect(await M.setChecklistPin(p1(), 'xx', true)).toBe('Unbekannter Punkt – bitte die Checkliste neu öffnen.');
+    testServer = false;
+    expect(await M.setChecklistPin(p1(), 'a6', true)).toBe('Nur auf dem Testserver verfügbar.');
+  });
+
+  it('Pins verschwinden, wenn der Punkt abgehakt wird (manuell ok oder automatisch); überleben Relog', async () => {
+    await M.setChecklistPin(p1(), 'a5', true);
+    await M.setChecklistPin(p1(), 'a1', true);
+    await M.setChecklistPin(p1(), 'a7', true);
+    // Relog: Cache weg, nach dem Spawn kommt die Liste aus der Tabelle
+    await hooks.playerLeaving.run(p1());
+    emitted.length = 0;
+    await hooks.characterSpawned.run(p1());
+    expect((JSON.parse(String(to(1, 'checklist_pins').at(-1)!.args[0])) as { id: string }[]).map((x) => x.id)).toEqual(['a5', 'a1', 'a7']);
+    // manuell „Fehler“ löst nicht, „ok“ schon
+    await M.setChecklistItem(p1(), 'a5', 'fehler', '');
+    expect(pinTable.map((r) => r.item_id)).toContain('a5');
+    await M.setChecklistItem(p1(), 'a5', 'ok', '');
+    expect(pinTable.map((r) => r.item_id)).toEqual(['a1', 'a7']);
+    // automatisch erkannt löst ebenfalls
+    activity.reportActivity('cmd', '/ckt', p1());
+    await settle();
+    expect(pinTable.map((r) => r.item_id)).toEqual(['a7']);
+    expect((JSON.parse(String(to(1, 'checklist_pins').at(-1)!.args[0])) as { id: string }[]).map((x) => x.id)).toEqual(['a7']);
+    expect(notes(1).some((n) => n.text === 'Angepinnter Punkt ist abgehakt und wurde aus dem HUD entfernt.')).toBe(true);
+  });
+
+  it('core/activity: ohne Beobachter nichts, Fehler des Beobachters brechen nicht ab', async () => {
+    activity.setActivityObserver(() => {
+      throw new Error('kaputt');
+    });
+    expect(() => activity.reportActivity('cmd', '/ckt', p1())).not.toThrow();
+    activity.setActivityObserver(null);
+    activity.reportActivity('cmd', '/ckt', p1());
+    await settle();
+    expect(autoTable.size).toBe(0);
+    activity.setActivityObserver(M.observeActivity); // wie registerChecklist auf dem Testserver
+    expect(activity.isPlayerLike(p1())).toBe(true);
+    expect(activity.isPlayerLike({ id: 1 })).toBe(false);
+  });
+
+  it('Migration V097 legt nur die zwei Tabellen an (additiv)', async () => {
+    const { TEST_CHECKLIST_AUTO_MIGRATIONS } = await import('../src/server/migrations/v097-test-checklist-auto');
+    expect(TEST_CHECKLIST_AUTO_MIGRATIONS[0]!.version).toBe(97);
+    const sql: string[] = [];
+    await TEST_CHECKLIST_AUTO_MIGRATIONS[0]!.up({ db: { query: async () => [], execute: async (s: string) => (sql.push(s), { affectedRows: 0, insertId: 0 }) } } as never);
+    expect(sql).toHaveLength(2);
+    expect(sql.every((s) => /^CREATE TABLE IF NOT EXISTS `test_checklist_(auto|pin)`/.test(s.trim()))).toBe(true);
+    expect(sql.join('\n')).not.toMatch(/DROP|DELETE|UPDATE `|ALTER/);
   });
 });

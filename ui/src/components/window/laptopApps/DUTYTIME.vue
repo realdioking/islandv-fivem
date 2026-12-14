@@ -3,7 +3,7 @@
         <div class="dt_titlebar">
             <span>Dienstzeiten<span v-if="fractionLabel"> – {{ fractionLabel }}</span></span>
             <span class="dt_actions">
-                <button v-if="detail" class="dt_btn" @click="detail = null">Zurück</button>
+                <button v-if="detail && overviewLoaded" class="dt_btn" @click="detail = null">Zurück</button>
                 <button class="dt_btn" title="Aktualisieren" @click="reload()"><i class="fas fa-sync-alt"></i></button>
             </span>
         </div>
@@ -13,6 +13,21 @@
 
         <!-- Detail eines Mitglieds (Leitung) -->
         <div v-else-if="detail" class="dt_content">
+            <!-- LAPSTAFF 14.12.2026: Summen des Mitglieds (Server liefert sie seit dem Einstieg über die Verwaltung mit) -->
+            <div v-if="detail.totals" class="dt_own">
+                <div class="dt_tile" :class="{ dt_below: belowMin(detail.totals.week, detail.minHours) }">
+                    <div class="dt_tile_label">Diese Woche</div>
+                    <div class="dt_tile_value">{{ duration(detail.totals.week) }}</div>
+                </div>
+                <div class="dt_tile" :class="{ dt_below: belowMin(detail.totals.lastWeek, detail.minHours) }">
+                    <div class="dt_tile_label">Letzte Woche</div>
+                    <div class="dt_tile_value">{{ duration(detail.totals.lastWeek) }}</div>
+                </div>
+                <div class="dt_tile">
+                    <div class="dt_tile_label">Dieser Monat</div>
+                    <div class="dt_tile_value">{{ duration(detail.totals.month) }}</div>
+                </div>
+            </div>
             <div class="dt_subtitle">Letzte Dienstabschnitte von {{ detail.name }}</div>
             <div v-if="!detail.sessions.length" class="dt_hint">Keine erfassten Dienstabschnitte.</div>
             <table v-else class="dt_table">
@@ -105,10 +120,12 @@
 
 <script>
     /**
-     * DUTY Dienstzeiten (13.12.2026) – gemeinsamer Reiter in LSMC, LSPD, FIB, DRIVING, GOVERMENT und ARMY.
-     * Laden: makeActive der App (laptop_<Präfix>_dutyTimeActive → laptop_dutytime_open), Aktualisieren und Detail direkt.
-     * Antworten über laptop_dutytime_setData(win, json) an $refs.dutyTimeComponent. Rechte (Leitung ab Rang 10 sieht alle
-     * Mitglieder, sonst nur sich selbst) prüft ausschließlich der Server (server/laptop/duty-time.ts); Zeiten in Minuten.
+     * DUTY Dienstzeiten (13.12.2026) – gemeinsam in LSMC, LSPD, FIB, DRIVING, GOVERMENT und ARMY.
+     * LAPSTAFF 14.12.2026: kein eigener Reiter mehr – eingebettet in StaffRecords.vue (Verwaltung → Knopf „Dienstzeiten“).
+     * Laden: openFor(characterId, own) – eigener Name: Übersicht (laptop_dutytime_open, bei der Leitung mit Mitgliederliste),
+     * anderes Mitglied: Detail (laptop_dutytime_detail). Antworten über laptop_dutytime_setData(win, json) an
+     * $refs.staffRecords.$refs.dutyTimeComponent. Rechte (eigene immer, andere ab dutyTime.viewOthersMinRank, Standard 10)
+     * prüft ausschließlich der Server (server/laptop/duty-time.ts); Zeiten in Minuten.
      */
     const DATE_KEY = /^(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2})$/
 
@@ -120,6 +137,8 @@
         data() {
             return {
                 loaded: false,
+                /** Übersicht wenigstens einmal geladen – sonst gibt es kein „Zurück“ aus dem Detail */
+                overviewLoaded: false,
                 error: "",
                 fractionLabel: "",
                 isLeader: false,
@@ -158,6 +177,16 @@
             hasMp() {
                 return typeof mp !== "undefined" && typeof mp.trigger === "function"
             },
+            /** LAPSTAFF 14.12.2026: Einstieg aus der Verwaltung (StaffRecords.vue) */
+            openFor(characterId, own) {
+                this.error = ""
+                this.loaded = false
+                this.detail = null
+                this.overviewLoaded = false
+                if (!this.hasMp()) return
+                if (own) mp.trigger("laptop_dutytime_open")
+                else mp.trigger("laptop_dutytime_detail", Number(characterId) || 0)
+            },
             reload() {
                 this.error = ""
                 if (this.detail) {
@@ -174,8 +203,9 @@
                 const m = String(n % 60).padStart(2, "0")
                 return h > 0 ? h + " Std. " + m + " Min." : n + " Min."
             },
-            belowMin(min) {
-                return this.minHours > 0 && (Number(min) || 0) < this.minHours * 60
+            belowMin(min, minHours) {
+                const h = minHours === undefined ? this.minHours : Number(minHours) || 0
+                return h > 0 && (Number(min) || 0) < h * 60
             },
             dateValue(text) {
                 const m = DATE_KEY.exec(text || "")
@@ -207,6 +237,7 @@
                 this.error = ""
                 if (win === "overview") {
                     this.loaded = true
+                    this.overviewLoaded = true
                     this.fractionLabel = d.fractionLabel || ""
                     this.isLeader = !!d.isLeader
                     this.minHours = Number(d.minHours) || 0
@@ -217,7 +248,7 @@
                     this.detail = null
                 } else if (win === "detail") {
                     this.loaded = true
-                    this.detail = { id: d.id, name: d.name || "", sessions: d.sessions || [] }
+                    this.detail = { id: d.id, name: d.name || "", totals: d.totals || null, minHours: Number(d.minHours) || 0, sessions: d.sessions || [] }
                 }
             }
         }

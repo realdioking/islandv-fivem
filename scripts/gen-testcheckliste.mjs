@@ -40,6 +40,54 @@ export function itemId(text) {
   return h.toString(36);
 }
 
+/*
+ * CHECKAUTO (14.12.2026): Marker am Ende eines Punkts, unsichtbar in Markdown-Vorschau und HTML-Seite:
+ *   <!-- auto: cmd=/defcon event=laptop_justice_payBail hook=prisonerJailed -->  automatische Erkennung (Ingame-Checkliste)
+ *   <!-- run: /defcon 2 -->                                                     zusätzlicher ausführbarer Befehl
+ * Befehle in `Backticks` (`/befehl …`) sind ohne Marker ausführbar. Die Kennung des Punkts wird aus dem Text OHNE Marker
+ * gebildet – ein Marker ändert also weder Kennung noch gespeicherten Stand. Unbekannte oder fehlerhafte Marker brechen
+ * den Generator ab (kein stilles Verwerfen).
+ */
+const MARKER_RE = /\s*<!--([\s\S]*?)-->/g;
+const AUTO_RE = /^(cmd|event|hook)=(\S+)$/;
+const AUTO_VALUE = { cmd: /^\/[\p{L}\p{N}_]+$/u, event: /^[A-Za-z0-9_:.$-]{1,64}$/, hook: /^[A-Za-z]{1,40}$/ };
+const CODE_CMD_RE = /`(\/[\p{L}\p{N}_]+(?: [^`]*)?)`/gu;
+
+/** Punkttext ohne Marker sowie Auslöser (auto) und ausführbare Befehle (run) */
+export function splitMarkers(raw) {
+  const auto = [];
+  const run = [];
+  const text = raw.replace(MARKER_RE, (_all, body) => {
+    const m = /^\s*(auto|run):\s*([\s\S]*?)\s*$/.exec(body);
+    if (!m) throw new Error(`Unbekannter Marker in der Testcheckliste: <!--${body}-->`);
+    if (m[1] === 'run') {
+      if (!/^\/[\p{L}\p{N}_]+( |$)/u.test(m[2])) throw new Error(`run-Marker muss mit einem Befehl beginnen: ${m[2]}`);
+      run.push(m[2].replace(/ +/g, ' '));
+    } else {
+      for (const tok of m[2].split(/\s+/).filter(Boolean)) {
+        const t = AUTO_RE.exec(tok);
+        if (!t || !AUTO_VALUE[t[1]].test(t[2])) throw new Error(`Ungültiger auto-Marker: ${tok} (erlaubt: cmd=/befehl, event=name, hook=name)`);
+        const key = `${t[1]}:${t[1] === 'cmd' ? t[2].toLowerCase() : t[2]}`;
+        if (!auto.includes(key)) auto.push(key);
+      }
+    }
+    return '';
+  }).trim();
+  const fromCode = [...text.matchAll(CODE_CMD_RE)].map((c) => c[1].trim().replace(/ +/g, ' '));
+  const runs = [];
+  for (const r of [...fromCode, ...run]) if (!runs.includes(r)) runs.push(r);
+  return { text, auto, run: runs };
+}
+
+/** Ein Punkt: Kennung aus dem Text ohne Marker; auto/run nur, wenn vorhanden */
+function checklistItem(raw, done) {
+  const { text, auto, run } = splitMarkers(raw);
+  const item = { id: itemId(text), text, done };
+  if (auto.length) item.auto = auto;
+  if (run.length) item.run = run;
+  return item;
+}
+
 /** Markdown → Struktur { title, intro[], sections[{ title, groups[{ title, items[{ id, text, done }] }] }] } */
 export function parseChecklist(md) {
   const doc = { title: 'Testcheckliste', intro: [], sections: [] };
@@ -63,14 +111,14 @@ export function parseChecklist(md) {
         group = { title: '', items: [] };
         section.groups.push(group);
       }
-      group.items.push({ id: itemId(m[2]), text: m[2], done: m[1] !== ' ' });
+      group.items.push(checklistItem(m[2], m[1] !== ' '));
     } else if (!section && line.trim()) doc.intro.push(line.replace(/^- /, ''));
   }
   return doc;
 }
 
 /**
- * Struktur für die Ingame-Checkliste (/checkliste): { title, sections[{ title, groups[{ title, items[{ id, text, done }] }] }] }.
+ * Struktur für die Ingame-Checkliste (/checkliste): { title, sections[{ title, groups[{ title, items[{ id, text, done, auto?, run? }] }] }] }.
  * Kennungen sind innerhalb der Liste eindeutig (Dubletten: Suffix -2, -3 …).
  */
 export function checklistData(doc) {
@@ -84,7 +132,7 @@ export function checklistData(doc) {
     title: doc.title,
     sections: doc.sections.map((s) => ({
       title: s.title,
-      groups: s.groups.map((g) => ({ title: g.title, items: g.items.map((it) => ({ id: uniq(it.id), text: it.text, done: it.done })) })),
+      groups: s.groups.map((g) => ({ title: g.title, items: g.items.map((it) => ({ ...it, id: uniq(it.id) })) })),
     })),
   };
 }

@@ -1,3 +1,4 @@
+import { isPlayerLike, reportActivity } from './activity';
 import { createLogger } from './logger';
 import type { IvPlayer } from './player';
 
@@ -28,6 +29,8 @@ class HookList<A extends unknown[]> {
         log.error(`Hook ${this.label}/${h.name} fehlgeschlagen`, e);
       }
     }
+    // CHECKAUTO 14.12.2026: Hook ausgelöst – nur für die Testcheckliste, nur mit Spieler als erstem Argument
+    if (isPlayerLike(args[0])) reportActivity('hook', this.label, args[0]);
   }
   names(): string[] {
     return this.list.map((h) => h.name);

@@ -22,6 +22,7 @@ import { dbNum as n, dbBool as b } from '../core/db-values';
 import { round2, roundMoney } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
 import { isSuspended, suspendedDutyText } from '../../shared/suspension';
+import { logService } from './service-log';
 import { bookFractionMoney, dailyWithdrawLimit, debitFractionMoneyIfCovered, setFractionMoneyMirror, WITHDRAW_LOG_SUFFIX, withdrawnToday, withdrawReportRank, withdrawReportThreshold } from './bank';
 
 /**
@@ -458,6 +459,7 @@ export async function changeDuty(p: IvPlayer, c: Character): Promise<void> {
   for (const o of characters.values()) if (o.fractionId === c.fractionId) notify(o.player, 'blue', 'Dienst', text);
   p.triggerEvent('switch_weapon_duty', c.duty);
   void syncDutyTime(c); // DUTY: Dienstzeit erfassen (fraction/duty-time.ts)
+  logService(c, entering ? 'duty_on' : 'duty_off'); // LAPSTAFF 14.12.2026: Dienstprotokoll
 }
 
 export async function changeSpecialDuty(p: IvPlayer, c: Character): Promise<void> {
@@ -491,6 +493,7 @@ export async function changeSpecialDuty(p: IvPlayer, c: Character): Promise<void
   }
   p.triggerEvent('switch_weapon_specialduty', c.specialduty);
   void syncDutyTime(c); // DUTY: Spezialdienst als eigener Abschnitt
+  logService(c, entering ? 'special_on' : 'special_off'); // LAPSTAFF 14.12.2026: Dienstprotokoll
 }
 
 /**
@@ -503,6 +506,11 @@ export async function changeSpecialDuty(p: IvPlayer, c: Character): Promise<void
 export async function endDutyStatus(c: Character, which: { duty?: boolean; specialduty?: boolean }): Promise<void> {
   const p = c.player;
   const online = isConnected(p);
+  // LAPSTAFF 14.12.2026: automatisches Dienstende (z. B. Suspendierung, Fraktionswechsel) ins Dienstprotokoll
+  const endsSpecial = c.specialduty && (which.specialduty || which.duty);
+  const endsDuty = !!which.duty && c.duty;
+  if (endsSpecial) logService(c, 'special_off', 'automatisch');
+  if (endsDuty) logService(c, 'duty_off', 'automatisch');
   if (c.specialduty && (which.specialduty || which.duty)) {
     const number = heldLeitstelleNumber(c); // Gesamtprüfung 13.12.2026: im Spezialdienst gehalten = 999
     c.weapons.commitActive();
@@ -541,6 +549,9 @@ export async function applyDutyStatus(c: Character, next: { duty: boolean; speci
   const prevDuty = c.duty;
   const prevSpecial = c.specialduty;
   if (prevDuty === duty && prevSpecial === specialduty) return;
+  // LAPSTAFF 14.12.2026: Dienststatus von außen (/dienst, /specialdienst, /sf) ins Dienstprotokoll
+  if (prevDuty !== duty) logService(c, duty ? 'duty_on' : 'duty_off', 'per Befehl');
+  if (prevSpecial !== specialduty) logService(c, specialduty ? 'special_on' : 'special_off', 'per Befehl');
   const p = c.player;
   const online = isConnected(p);
   const held = c.isLeitstelle ? heldLeitstelleNumber(c) : '';

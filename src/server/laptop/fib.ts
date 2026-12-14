@@ -29,6 +29,7 @@ import { onServiceCallsChanged, serviceCalls, serviceCallsChanged } from '../pho
 import { arg } from '../../shared/validation';
 import { parseDbDate } from '../../shared/datetime';
 import { isSuspended } from '../../shared/suspension';
+import { logService } from '../fraction/service-log';
 import * as akte from './akte';
 import { registerLaptopInvites } from './invites';
 import { wantedList, type WantedData } from './wanted';
@@ -194,7 +195,7 @@ const mayLocate = (c: Character) => (c.fractionId === FIB || (c.fractionId === L
 export function locatePlayer(p: IvPlayer, c: Character, playerName: string): void {
   if (!mayLocate(c)) return;
   const wanted = playerName.toLowerCase();
-  locateTarget(p, [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted));
+  locateTarget(p, [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted), c);
 }
 
 /**
@@ -203,11 +204,11 @@ export function locatePlayer(p: IvPlayer, c: Character, playerName: string): voi
  */
 export function locateCharacter(p: IvPlayer, c: Character, characterId: number): void {
   if (!mayLocate(c)) return;
-  locateTarget(p, onlineByCharacterId(characterId));
+  locateTarget(p, onlineByCharacterId(characterId), c);
 }
 
 /** Gemeinsame Prüfungen und Ausführung. Gründe: 1 ok, 2 keine Verbindung, 4 Sperre, 5 Funkloch */
-function locateTarget(p: IvPlayer, t: Character | undefined): void {
+function locateTarget(p: IvPlayer, t: Character | undefined, by?: Character): void {
   if (!t || t.aduty || !t.inv.hasItem(PHONE_ITEM) || t.flightMode) return p.triggerEvent('laptop_fib_setLocateReason', 2);
   const until = locateCooldown.get(t.characterId) ?? 0;
   if (until > Date.now()) return p.triggerEvent('laptop_fib_setLocateReason', 4);
@@ -217,6 +218,7 @@ function locateTarget(p: IvPlayer, t: Character | undefined): void {
   for (const [id, u] of locateCooldown) if (u <= now) locateCooldown.delete(id);
   locateCooldown.set(t.characterId, Date.now() + locateCooldownMs());
   const pos = t.player.position;
+  logService(by, 'locate', '', fullName(t)); // LAPSTAFF 14.12.2026: Dienstprotokoll (nur erfolgreiche Ortungen)
   p.triggerEvent('laptop_fib_setLocateReason', 1);
   p.triggerEvent('laptop_fib_navigate', pos.x, pos.y);
 }
@@ -238,6 +240,7 @@ export async function toggleCivilduty(p: IvPlayer, c: Character, accountId: numb
   if (t && t.fractionId === FIB) {
     t.civilduty = !t.civilduty;
     if (!t.civilduty) endCivilduty(t);
+    logService(c, 'member_civilduty', t.civilduty ? 'Zivildienst erlaubt' : 'Zivildienst entzogen', fullName(t)); // LAPSTAFF 14.12.2026
     notify(p, 'green', 'Zivildienst', `Du hast ${fullName(t)}${t.civilduty ? ' zum Zivildienst hinzugefügt!' : ' aus dem Zivildienst entfernt!'}`);
     notify(t.player, t.civilduty ? 'green' : 'red', 'Zivildienst', t.civilduty ? 'Du kannst nun am Zivildienst-Punkt in den Undercover-Einsatz gehen.' : 'Du wurdest aus dem Zivildienst entfernt.');
     await db().execute('UPDATE `characters` SET `civilduty` = ?, `civilduty_active` = 0, `civilduty_firstname` = NULL, `civilduty_lastname` = NULL WHERE `id` = ?', [
@@ -256,6 +259,7 @@ export async function toggleCivilduty(p: IvPlayer, c: Character, accountId: numb
       [next ? 1 : 0, num(r.id), FIB],
     );
     notify(p, 'green', 'Zivildienst', `Du hast ${String(r.firstname ?? '')} ${String(r.lastname ?? '')}${next ? ' zum Zivildienst hinzugefügt!' : ' aus dem Zivildienst entfernt!'}`);
+    logService(c, 'member_civilduty', next ? 'Zivildienst erlaubt' : 'Zivildienst entzogen', `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`); // LAPSTAFF 14.12.2026
   }
   await sendFibManage(p, c);
 }
@@ -330,6 +334,7 @@ export async function setSuspend(p: IvPlayer, c: Character, characterId: number,
       return;
     }
     await liftSuspension(t, reason, actorOf(c), 'app');
+    logService(c, 'suspend_lift', '', t.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
     notify(p, 'green', 'Suspendierung', 'Suspendierung wurde aufgehoben.');
     if (refreshFractionId === FIB) await sendFibManage(p, c);
     return;
@@ -340,6 +345,7 @@ export async function setSuspend(p: IvPlayer, c: Character, characterId: number,
   if (until.getTime() <= Date.now()) return notify(p, 'red', 'Fehler', 'Das Datum muss in der Zukunft liegen!');
 
   notify(p, 'green', 'Suspendierung', await applySuspension(t, until, reason, actorOf(c), 'app'));
+  logService(c, 'suspend_set', `bis ${value.trim()}`, t.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   if (refreshFractionId === FIB) await sendFibManage(p, c);
 }
 

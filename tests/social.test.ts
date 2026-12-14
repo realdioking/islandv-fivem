@@ -54,6 +54,8 @@ interface Profile {
   handle_changed_at: Date | null;
   banned_until: Date | null;
   ban_reason: string | null;
+  /** UPLOAD 14.12.2026 */
+  avatar_upload_id?: number | null;
 }
 interface Post {
   id: number;
@@ -65,6 +67,8 @@ interface Post {
   deleted_at: Date | null;
   deleted_by: number | null;
   delete_reason: string | null;
+  /** UPLOAD 14.12.2026 */
+  upload_id?: number | null;
 }
 interface Comment {
   id: number;
@@ -92,6 +96,9 @@ let follows: { follower_id: number; followee_id: number; created_at: Date }[] = 
 /** Gesamtprüfung 13.12.2026 (Perf.): Autorenlisten der „Folge ich“-Abfragen */
 const feedAuthorLists: number[][] = [];
 let reports: Report[] = [];
+/** UPLOAD 14.12.2026: hochgeladene Bilder (uploaded_image) */
+let uploads: { id: number; token: string; character_id: number; purpose: string; deleted: boolean }[] = [];
+const tokenOf = (id: number | null | undefined) => uploads.find((u) => u.id === id && !u.deleted)?.token ?? null;
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 
 const now = () => new Date();
@@ -110,13 +117,18 @@ const postRow = (p: Post, viewer: number): Row => {
     likes: likeCount(p.id),
     comments: comments.filter((c) => c.post_id === p.id && c.deleted_at === null).length,
     liked: likes.some((l) => l.post_id === p.id && l.character_id === viewer) ? 1 : 0,
+    upload_id: p.upload_id ?? null,
+    photo_token: tokenOf(p.upload_id),
+    avatar_token: tokenOf(pr.avatar_upload_id),
   };
 };
 
 const fakeDb: Queryable = {
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     const r = (rows: unknown[]) => rows as T[];
-    if (sql.startsWith('SELECT `character_id`, `handle`, `display_name`')) return r(profiles.filter((p) => p.character_id === params[0]));
+    if (sql.startsWith('SELECT `character_id`, `handle`, `display_name`')) return r(profiles.filter((p) => p.character_id === params[0]).map((p) => ({ ...p, avatar_token: tokenOf(p.avatar_upload_id) })));
+    if (sql.startsWith('SELECT `id` FROM `uploaded_image` WHERE `token` = ?'))
+      return r(uploads.filter((u) => u.token === params[0] && u.character_id === params[1] && u.purpose === params[2] && !u.deleted).map((u) => ({ id: u.id })));
     if (sql.startsWith('SELECT `character_id`, `account_id`, (`banned_until`')) {
       const p = byHandle(params[0]);
       return r(p ? [{ character_id: p.character_id, account_id: p.account_id, banned: banned(p) ? 1 : 0 }] : []);
@@ -179,6 +191,7 @@ const fakeDb: Queryable = {
           following: follows.filter((f) => f.follower_id === p.character_id).length,
           posts: posts.filter((x) => x.character_id === p.character_id && x.deleted_at === null).length,
           is_following: follows.some((f) => f.follower_id === viewer && f.followee_id === p.character_id) ? 1 : 0,
+          avatar_token: tokenOf(p.avatar_upload_id),
         },
       ]);
     }
@@ -238,6 +251,10 @@ const fakeDb: Queryable = {
       Object.assign(prof(id)!, { handle, display_name, bio, avatar, notify, show_achievements, handle_changed_at: now() });
       return ok(1);
     }
+    if (sql.startsWith('UPDATE `social_profiles` SET `avatar_upload_id` = ?')) {
+      prof(Number(params[1]))!.avatar_upload_id = params[0] as number | null;
+      return ok(1);
+    }
     if (sql.startsWith('UPDATE `social_profiles` SET `display_name`')) {
       const [display_name, bio, avatar, notify, show_achievements, id] = params as [string, string, number, number, number, number];
       Object.assign(prof(id)!, { display_name, bio, avatar, notify, show_achievements });
@@ -257,7 +274,7 @@ const fakeDb: Queryable = {
     }
     if (sql.startsWith('INSERT INTO `social_posts`')) {
       const id = posts.length + 1;
-      posts.push({ id, character_id: Number(params[0]), text: String(params[1]), image: Number(params[2]), location: String(params[3]), created_at: now(), deleted_at: null, deleted_by: null, delete_reason: null });
+      posts.push({ id, character_id: Number(params[0]), text: String(params[1]), image: Number(params[2]), location: String(params[3]), created_at: now(), deleted_at: null, deleted_by: null, delete_reason: null, upload_id: (params[4] as number | null) ?? null });
       return ok(1, id);
     }
     if (sql.startsWith('UPDATE `social_posts` SET `deleted_at` = NOW(), `deleted_by` = ?, `delete_reason`')) {
@@ -385,6 +402,7 @@ beforeEach(() => {
   likes = [];
   follows = [];
   reports = [];
+  uploads = [];
   S.clearSocialState();
   ach.track.length = 0;
   ach.state.length = 0;
@@ -792,5 +810,97 @@ describe('Erfolge (ACH): IslaPic', () => {
     profiles.find((p) => p.character_id === 100)!.banned_until = new Date(Date.now() + 86_400_000);
     await call('laptop_social_profile', 2, 'anna');
     expect((data(2, 'profile') as { profile: Record<string, unknown> }).profile.achievements).toBeNull();
+  });
+});
+
+/* ---------- UPLOAD 14.12.2026: eigene Fotos (docs/specs/UPLOAD-bilder.md) ---------- */
+
+describe('Eigene Fotos (UPLOAD)', () => {
+  const T_ANNA = 'A'.repeat(31) + 'a';
+  const T_BEN = 'B'.repeat(31) + 'b';
+  const T_AVATAR = 'C'.repeat(31) + 'c';
+  const feedPosts = (src: number) => (data(src, 'feed') as { posts: Record<string, unknown>[] }).posts;
+  beforeEach(async () => {
+    uploads = [
+      { id: 1, token: T_ANNA, character_id: 100, purpose: 'social_post', deleted: false },
+      { id: 2, token: T_BEN, character_id: 200, purpose: 'social_post', deleted: false },
+      { id: 3, token: T_AVATAR, character_id: 100, purpose: 'social_avatar', deleted: false },
+    ];
+    await mkProfile(1, 'anna');
+    await mkProfile(2, 'ben');
+    emitted.length = 0;
+  });
+
+  it('Beitrag mit eigenem Foto (auch ohne Text) – Token im Feed, Foto-Verweis gespeichert', async () => {
+    await call('laptop_social_post', 1, '', 0, false, '', '', T_ANNA);
+    expect(texts(1)).toContain('Beitrag veröffentlicht.');
+    expect(posts[0]).toMatchObject({ text: '', image: 0, upload_id: 1 });
+    expect(feedPosts(1)[0]).toMatchObject({ photo: T_ANNA, photoRemoved: false, image: 0 });
+  });
+
+  it('fremdes, zweckfremdes oder gelöschtes Foto und Foto + Auswahlbild werden abgelehnt (Abstand bleibt frei)', async () => {
+    await call('laptop_social_post', 1, 'Hallo', 0, false, '', '', T_BEN);
+    await call('laptop_social_post', 1, 'Hallo', 0, false, '', '', T_AVATAR);
+    await call('laptop_social_post', 1, 'Hallo', 3, false, '', '', T_ANNA);
+    uploads[0]!.deleted = true;
+    await call('laptop_social_post', 1, 'Hallo', 0, false, '', '', T_ANNA);
+    expect(texts(1)).toEqual([
+      'Das Bild wurde nicht gefunden – bitte erneut hochladen.',
+      'Das Bild wurde nicht gefunden – bitte erneut hochladen.',
+      'Bitte entweder ein eigenes Foto oder ein Bild aus der Auswahl wählen.',
+      'Das Bild wurde nicht gefunden – bitte erneut hochladen.',
+    ]);
+    expect(posts).toHaveLength(0);
+    await postAs(1, 'ohne Foto geht sofort');
+    expect(posts).toHaveLength(1);
+  });
+
+  it('vom Team gelöschtes Foto erscheint als „Bild entfernt“', async () => {
+    await call('laptop_social_post', 1, 'Mein Foto', 0, false, '', '', T_ANNA);
+    uploads[0]!.deleted = true;
+    await call('laptop_social_feed', 2, 'discover', 0);
+    expect(feedPosts(2)[0]).toMatchObject({ photo: '', photoRemoved: true, text: 'Mein Foto' });
+  });
+
+  it('Profilfoto: setzen, in Profil/Beiträgen/„me“ anzeigen, ohne 7. Argument unverändert, leer = entfernen, fremdes abgelehnt', async () => {
+    await call('laptop_social_saveProfile', 1, 'anna', 'Anna', 'Bio', 1, true, true, T_AVATAR);
+    expect(profiles.find((p) => p.character_id === 100)!.avatar_upload_id).toBe(3);
+    await call('laptop_social_open', 1);
+    expect((data(1, 'me') as { profile: Record<string, unknown> }).profile.avatarPhoto).toBe(T_AVATAR);
+    await postAs(1, 'Hallo');
+    await call('laptop_social_feed', 2, 'discover', 0);
+    expect(feedPosts(2)[0]!.avatarPhoto).toBe(T_AVATAR);
+    await call('laptop_social_profile', 2, 'anna');
+    expect((data(2, 'profile') as { profile: Record<string, unknown> }).profile.avatarPhoto).toBe(T_AVATAR);
+    await call('laptop_social_saveProfile', 1, 'anna', 'Anna', 'Bio neu', 1, true, true);
+    expect(profiles.find((p) => p.character_id === 100)!.avatar_upload_id).toBe(3);
+    await call('laptop_social_saveProfile', 1, 'anna', 'Anna', 'Bio', 1, true, true, T_ANNA);
+    expect(texts(1)).toContain('Das Bild wurde nicht gefunden – bitte erneut hochladen.');
+    await call('laptop_social_saveProfile', 2, 'ben', 'Ben', 'Bio', 1, true, true, T_AVATAR);
+    expect(profiles.find((p) => p.character_id === 200)!.avatar_upload_id ?? null).toBeNull();
+    await call('laptop_social_saveProfile', 1, 'anna', 'Anna', 'Bio', 1, true, true, '');
+    expect(profiles.find((p) => p.character_id === 100)!.avatar_upload_id).toBeNull();
+  });
+
+  it('gesperrtes Profil: Profilfoto ausgeblendet', async () => {
+    profiles.find((p) => p.character_id === 100)!.avatar_upload_id = 3;
+    profiles.find((p) => p.character_id === 100)!.banned_until = new Date(Date.now() + 86_400_000);
+    await call('laptop_social_profile', 2, 'anna');
+    expect((data(2, 'profile') as { profile: Record<string, unknown> }).profile.avatarPhoto).toBe('');
+  });
+
+  it('„me“ enthält Upload-Angaben und das Team-Recht zum Löschen von Fotos', async () => {
+    await call('laptop_social_open', 3);
+    const me = data(3, 'me') as { upload: Record<string, unknown>; canDeletePhotos: boolean };
+    expect(me.upload).toMatchObject({ enabled: false, maxKb: 1024, maxEdge: 1280 });
+    expect(me.canDeletePhotos).toBe(true);
+    await call('laptop_social_open', 1);
+    expect((data(1, 'me') as { canDeletePhotos: boolean }).canDeletePhotos).toBe(false);
+  });
+
+  it('Prüflogik: Foto zählt als Bild, schließt Auswahlbild aus', () => {
+    expect(core.validatePost('', 0, 280, true)).toEqual({ text: '', image: 0 });
+    expect(core.validatePost('', 0, 280, false)).toBe('Schreib etwas oder wähle ein Bild.');
+    expect(core.validatePost('x', 2, 280, true)).toBe('Bitte entweder ein eigenes Foto oder ein Bild aus der Auswahl wählen.');
   });
 });

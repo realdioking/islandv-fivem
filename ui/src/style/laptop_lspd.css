@@ -819,3 +819,82 @@
     vertical-align: middle;
     cursor: pointer;
 }
+
+/* LAPSTAFF 14.12.2026 („fix mal army streifendienst fenster“): Kachel „Army-Streifendienst“ in der Übersicht von
+   LSPD, FIB und Army – gleiche Höhe wie LEITSTELLE/DEFCON, Inhalt bleibt innerhalb (Titel, Status, kurze Zusatzzeile,
+   voller Text im Tooltip). Eingebunden über laptop_lspd.css in LSPD.vue, FIB.vue und ARMY.vue. */
+.lspd_patrol_tile {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    min-width: 0;
+    line-height: 1.2;
+    gap: 0.25vh;
+}
+
+.lspd_patrol_row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6vh;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.lspd_patrol_status {
+    font-size: 1.25vh;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.lspd_patrol_on {
+    color: #71bd7a;
+}
+
+.lspd_patrol_off {
+    color: rgb(189, 89, 89);
+}
+
+.lspd_patrol_sub {
+    font-size: 0.95vh;
+    color: rgba(255, 255, 255, 0.5);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.lspd_patrol_btn {
+    font-size: 0.95vh;
+    line-height: 1.2;
+    padding: 0.15vh 0.7vh;
+    border-radius: 0.4vh;
+    border: 0;
+    outline: 0;
+    cursor: pointer;
+    white-space: nowrap;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.lspd_patrol_btn_on {
+    background: rgba(113, 189, 122, 0.35);
+}
+
+.lspd_patrol_btn_on:hover {
+    background: rgba(113, 189, 122, 0.55);
+}
+
+.lspd_patrol_btn_off {
+    background: rgba(189, 89, 89, 0.35);
+}
+
+.lspd_patrol_btn_off:hover {
+    background: rgba(189, 89, 89, 0.55);
+}
+
+.lspd_patrol_lock {
+    font-size: 1vh;
+    color: rgba(255, 255, 255, 0.45);
+}

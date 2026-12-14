@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error – reine JS-Datei der Oberfläche ohne Typdeklaration
-import { countItems, effectiveStatus, exportText, formatTime, inlineParts, matchesFilter, matchesSearch } from '../../src/shared/checklist-view.js';
+import { countItems, effectiveStatus, exportText, formatTime, initialRunValues, inlineParts, joinRunValues, matchesFilter, matchesSearch, previewRun } from '../../src/shared/checklist-view.js';
 
 /**
  * 13.12.2026 – Ingame-Testcheckliste: Anzeige-/Exportlogik des Fensters (ui TestChecklist.vue) und Einbindung
@@ -36,7 +36,7 @@ describe('Ingame-Testcheckliste – Fensterlogik', () => {
     expect(['offen', 'ok', 'fehler', 'doku'].filter((s) => matchesFilter(s, 'fehler'))).toEqual(['fehler']);
     expect(['offen', 'ok', 'fehler', 'doku'].filter((s) => matchesFilter(s, 'alle'))).toHaveLength(4);
     const items = doc.sections.flatMap((s) => s.groups.flatMap((g) => g.items));
-    expect(countItems(items, states)).toEqual({ total: 4, ok: 2, fehler: 1, offen: 1 });
+    expect(countItems(items, states)).toEqual({ total: 4, ok: 2, fehler: 1, offen: 1, auto: 0 }); // CHECKAUTO: auto-Zähler
   });
 
   it('Suche über Text, Notiz und Namen', () => {
@@ -86,5 +86,63 @@ describe('Ingame-Testcheckliste – Fensterlogik', () => {
     expect(vue).toContain('document.execCommand("copy")');
     // webpack 4 der Oberfläche kennt kein ?. / ?? – gilt für die gemeinsame JS-Datei
     expect(readFileSync('src/shared/checklist-view.js', 'utf8')).not.toMatch(/\?\.|\?\?/);
+  });
+});
+
+/** CHECKAUTO 14.12.2026: automatisch erkannt, Ausführen, Pins (Fensterlogik und Einbindung; ingame nicht getestet) */
+describe('Ingame-Testcheckliste – CHECKAUTO', () => {
+  const items = doc.sections.flatMap((s) => s.groups.flatMap((g) => g.items));
+  const autos = { p1: { id: 'p1', trigger: 'cmd:/x', by: 'Bot Tester', at }, p2: { id: 'p2', trigger: 'cmd:/x', by: 'B', at }, p4: { id: 'p4', trigger: 'event:e', by: 'Bot Tester', at } };
+
+  it('automatisch erkannt ist kein ok: manueller Status und Doku haben Vorrang, Filter „Offen“ zeigt es weiter', () => {
+    expect(effectiveStatus(items[3], undefined, autos.p4)).toBe('auto');
+    expect(effectiveStatus(items[0], { status: 'ok' }, autos.p1)).toBe('ok');
+    expect(effectiveStatus(items[1], undefined, autos.p2)).toBe('doku');
+    expect(effectiveStatus(items[2], { status: 'fehler' }, undefined)).toBe('fehler');
+    expect(matchesFilter('auto', 'offen')).toBe(true);
+    expect(matchesFilter('auto', 'auto')).toBe(true);
+    expect(matchesFilter('auto', 'ok')).toBe(false);
+    expect(matchesFilter('offen', 'auto')).toBe(false);
+    // p4 hat eine Notiz mit Status offen → zählt als automatisch erkannt (nicht als ok)
+    expect(countItems(items, states, autos)).toEqual({ total: 4, ok: 2, fehler: 1, offen: 1, auto: 1 });
+  });
+
+  it('Export kennzeichnet automatisch erkannte Punkte als [AUTO] (Sichtprüfung offen)', () => {
+    const text = exportText(doc, {}, { p3: { id: 'p3', trigger: 'cmd:/x', by: 'Bot Tester', at } });
+    expect(text).toBe(['Testcheckliste ingame – 0 ok, 0 Fehler, 1 automatisch erkannt (Sichtprüfung offen)', '## B', '- [AUTO] drei (automatisch erkannt: Bot Tester, 13.12.2026 14:05)', ''].join('\n'));
+    // manuell gesetzt schlägt automatisch
+    expect(exportText(doc, states, autos)).toContain('- [x] eins `code` (Max Muster');
+    expect(exportText(doc, states, autos)).toContain('- [AUTO] vier – Notiz: später (automatisch erkannt: Bot Tester');
+  });
+
+  it('Ausführen: Startwerte (eigene ID, erste Auswahl), Übertragung und Vorschau', () => {
+    const tokens = [
+      { kind: 'text', text: '/vmute' },
+      { kind: 'id', name: 'ID' },
+      { kind: 'choice', options: ['an', 'aus'] },
+      { kind: 'word', name: 'Grund' },
+    ];
+    expect(initialRunValues(tokens, 7)).toEqual(['7', 'an', '']);
+    expect(initialRunValues(tokens, 0)).toEqual(['', 'an', '']);
+    expect(joinRunValues([' 7 ', 'aus', 'Test'])).toBe('7\naus\nTest');
+    expect(previewRun(tokens, ['7', 'aus', ''])).toBe('/vmute 7 aus <Grund>');
+  });
+
+  it('Einbindung: Fenster (Ausführen, Pins, Auto), HUD-Liste und Client-Weiterleitung', () => {
+    const vue = readFileSync('ui/src/components/window/TestChecklist.vue', 'utf8');
+    expect(vue).toContain('mp.trigger("checklist_run", it.id, r.i, joinRunValues(');
+    expect(vue).toContain('mp.trigger("checklist_pin", it.id, !it.pinned)');
+    expect(vue).toMatch(/applyAuto: function/);
+    expect(vue).toMatch(/setPins: function/);
+    expect(vue).not.toMatch(/v-for="[^"]*"[^>]*v-if=|v-if="[^"]*"[^>]*v-for=/); // Vue 3: kein v-if + v-for am selben Element
+    const hud = readFileSync('ui/src/components/hud/Hud.vue', 'utf8');
+    expect(hud).toContain('import ChecklistPins from "./ChecklistPins"');
+    expect(hud).toMatch(/huds: \[[\s\S]*ChecklistPins,[\s\S]*\]/);
+    const pins = readFileSync('ui/src/components/hud/ChecklistPins.vue', 'utf8');
+    expect(pins).toContain('name: "ChecklistPins"');
+    expect(pins).toContain('body.theme-new .cp_box');
+    const client = readFileSync('src/client/modules/checklist.ts', 'utf8');
+    for (const ev of ["'checklist_run'", "'checklist_pin'", "onEvent('checklist_auto'", "onEvent('checklist_pins'"]) expect(client).toContain(ev);
+    expect(client).toContain("callComponent(CHECKLIST_PINS_HUD, 'setData', [String(list)], true)");
   });
 });

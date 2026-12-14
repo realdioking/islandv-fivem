@@ -13,6 +13,7 @@ import { createCrimeRemovedEmail, createFineEmail as fineEmail } from './email';
 import { Fraction } from '../../shared/fractions';
 import { hasMemberRight } from '../fraction/member-rights';
 import { fractionCodename } from '../fraction/service-identity';
+import { logService, type ServiceAction } from '../fraction/service-log';
 
 /** LaptopEmailEvent.createFineEmail mit der Argumentreihenfolge des Bestands */
 const createFineEmail = (
@@ -471,6 +472,7 @@ export async function saveDetails(p: IvPlayer, characterId: number, house: strin
     target.pdInformation.belong = belong;
     target.pdInformation.note = note;
     await target.pdInformation.save(db(), target.characterId);
+    logService(c, 'akte_edit', `Akte #${characterId}`, `${target.firstname} ${target.lastname}`); // LAPSTAFF 14.12.2026 (ohne Notiztext)
     for (const o of characters.values()) {
       if (o.fractionId !== Fraction.SAPD && o.fractionId !== Fraction.FIB && o.fractionId !== Fraction.DOJ) continue;
       if (o.player !== p) {
@@ -497,6 +499,7 @@ export async function saveDetails(p: IvPlayer, characterId: number, house: strin
   }
   const first = String(row.firstname ?? '');
   const last = String(row.lastname ?? '');
+  logService(c, 'akte_edit', `Akte #${characterId}`, `${first} ${last}`); // LAPSTAFF 14.12.2026 (ohne Notiztext)
   for (const o of characters.values()) {
     if (o.fractionId !== Fraction.SAPD && o.fractionId !== Fraction.FIB && o.fractionId !== Fraction.DOJ) continue;
     // Bestand: alles außer LSPD erhält den FIB-Kopf (auch DOJ)
@@ -559,6 +562,7 @@ export async function removeCrime(p: IvPlayer, characterId: number, reasonId: nu
   logLspdAkten(characterId, executor.characterId, reasonId, paragraphId, false);
 
   const paragraphText = paragraphTextById(paragraphId);
+  logService(executor, 'akte_crime_remove', paragraphText || `§${paragraphId}`, `${first} ${last}`); // LAPSTAFF 14.12.2026: Dienstprotokoll
   for (const o of characters.values()) {
     if (!isAuthority(o.fractionId)) continue;
     notify(o.player, NOTIFY_COLOR_CRIME[o.fractionId], NOTIFY_NAME_CRIME[o.fractionId], `${exName} hat die Akte ${paragraphText} von ${first} ${last} gelöscht!`);
@@ -628,6 +632,9 @@ function logLicenseAction(action: LicenseAction, l: LicenseDef, characterId: num
       banUntil ? toDbDateTime(banUntil) : null,
     ])
     .catch((e) => log.error('log_license_ban fehlgeschlagen', e));
+  // LAPSTAFF 14.12.2026: Dienstprotokoll (Lizenzname, Sperre bis; Ziel als Akte-ID)
+  const SERVICE: Record<LicenseAction, ServiceAction> = { remove: 'license_remove', ban: 'license_ban', extend: 'license_extend', lift: 'license_lift' };
+  logService(executor, SERVICE[action], `${l.name}${banUntil ? ` bis ${formatGermanDateTime(banUntil).slice(0, 16)}` : ''}`, `Akte #${characterId}`);
 }
 
 /** Meldung an alle Behörden (SAPD/FIB/DOJ/Army) wie beim Entziehen im Bestand */
@@ -763,6 +770,7 @@ export async function issueLicense(p: IvPlayer, characterId: number, id: number,
   }
   await db().execute(`UPDATE \`characters\` SET \`${l.column}\` = 1 WHERE \`id\` = ?`, [characterId]);
   await db().execute('INSERT INTO `log_license_issue` (`license`, `character_id`, `issuer_character_id`, `fraction_id`) VALUES (?, ?, ?, ?)', [l.column, characterId, c.characterId, c.fractionId]);
+  logService(c, 'license_issue', l.name, `${first} ${last}`); // LAPSTAFF 14.12.2026: Dienstprotokoll
   const exName = executorName(c);
   if (target) notify(target.player, 'green', l.name, `${exName} hat dir den ${l.name} ausgestellt.`);
   notify(p, 'green', 'Lizenz ausgestellt', `Du hast ${first} ${last} den ${l.name} ausgestellt!`);
@@ -876,6 +884,8 @@ export async function giveCrime(p: IvPlayer, accID: number, crimeData: string, e
       await db().execute('INSERT INTO `character_crime` (`character_id`, `category`, `paragraph`, `givenBy`, `dateTime`) VALUES (?, ?, ?, ?, NOW())', [targetId, category, crime.paragraph, exName]);
     }
     logLspdAkten(targetId, executor.characterId, category, crime.paragraph, true);
+    // LAPSTAFF 14.12.2026: reines Bußgeld (Preis > 0, keine Haft) als „Strafe/Bußgeld“, sonst als Akteneintrag
+    logService(executor, price > 0 && jailtime === 0 ? 'fine_issue' : 'akte_crime_add', `${paragraphText}${price > 0 ? ` (${price} $)` : ''}${jailtime > 0 ? ` (${jailtime} HE)` : ''}`, targetName);
     await checkAndAddZwangsvollstreckung(targetId);
 
     // Mail nur bei reinem Bußgeld

@@ -65,6 +65,17 @@ export const DUTY_SETTINGS = {
     min: 35,
     max: 730,
   }),
+  // LAPSTAFF 14.12.2026: bisher fest LEAD_RANK (10) in laptop/duty-time.ts – jetzt einstellbar, Standard unverändert 10
+  viewOthersMinRank: defineSetting({
+    key: 'dutyTime.viewOthersMinRank',
+    label: 'Dienstzeiten: Mindestrang für die Zeiten anderer Mitglieder',
+    category: CATEGORY,
+    hint: 'Eigene Dienstzeiten sieht jedes Mitglied; ab diesem Rang auch die aller Mitglieder der eigenen Fraktion',
+    type: 'int',
+    default: 10,
+    min: 0,
+    max: 12,
+  }),
 };
 
 /** Anzeigename je Fraktion (Laptop, Einstellungen) */

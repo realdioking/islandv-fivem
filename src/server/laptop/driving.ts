@@ -11,6 +11,7 @@ import type { IvPlayer } from '../core/player';
 import { serviceCalls } from '../phone/service';
 import { registerLaptopInvites } from './invites';
 import { RUNDMELDUNG_MAX_TEXT, sendNotification } from './rundmeldung';
+import { logService } from '../fraction/service-log';
 import { Fraction } from '../../shared/fractions';
 import {
   DENIED,
@@ -90,6 +91,7 @@ export function removeRequest(p: IvPlayer, c: Character, requestId: number): voi
   if (!call) return;
   if (call.acceptedByCharacterID === null) return notify(p, 'red', 'Fehler', 'Du musst den Notruf zuerst annehmen!');
   calls.delete(requestId);
+  logService(c, 'call_close', '', call.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   for (const o of dmvOnline()) notify(o.player, 'red', 'Abgeschlossen', `Die Anfrage von ${call.name} wurde von ${fullName(c)} abgeschlossen!`);
 }
 
@@ -175,6 +177,7 @@ export async function giveLicense(p: IvPlayer, c: Character, playerName: string,
     notify(p, 'green', 'Führerschein', `Du hast ${def.title} ausgestellt!`);
     t[def.column] = true;
     await db().execute(`UPDATE \`characters\` SET \`${def.column}\` = 1 WHERE \`id\` = ?`, [t.characterId]);
+    logService(c, 'driving_license', def.typeName, fullName(t)); // LAPSTAFF 14.12.2026: Dienstprotokoll
     for (const o of characters.values()) {
       if (o.characterId !== c.characterId && o.fractionId === DRIVING) {
         notify(o.player, 'yellow', 'Führerschein', `${fullName(c)} hat ${fullName(t)} einen Führerschein ausgestellt!`);

@@ -288,3 +288,42 @@ body.theme-new .lspd_modal_suspend {
 body.theme-new .lspd_modal_title {
   color: rgb(var(--iv-accent-rgb));
 }
+body.theme-new .lspd_patrol_on {
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .lspd_patrol_off {
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new .lspd_patrol_btn {
+  border-radius: 0.96vh;
+}
+body.theme-new .lspd_patrol_btn_on {
+  background: rgba(var(--iv-success-rgb), 0.35);
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
+}
+body.theme-new .lspd_patrol_btn_on:hover {
+  background: rgba(var(--iv-success-rgb), 0.55);
+  background: rgba(var(--iv-success-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.62);
+  color: var(--iv-success-light);
+}
+body.theme-new .lspd_patrol_btn_off {
+  background: rgba(var(--iv-danger-rgb), 0.35);
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
+}
+body.theme-new .lspd_patrol_btn_off:hover {
+  background: rgba(var(--iv-danger-rgb), 0.55);
+  background: rgba(var(--iv-danger-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
+  color: var(--iv-danger-light);
+}

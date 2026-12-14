@@ -48,6 +48,8 @@ const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): P
     return (specialUnitRows(sql, params, chars.characters.values(), unitOffline) ?? respond(sql, params)) as T[];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
+    // LAPSTAFF 14.12.2026: Dienstprotokoll (faction_service_log, fire-and-forget) wird in tests/lapstaff.test.ts geprüft
+    if (sql.includes('`faction_service_log`')) return { affectedRows: 1, insertId: 1 };
     executed.push({ sql, params });
     return { affectedRows: 1, insertId: 1 };
   },
@@ -255,7 +257,7 @@ describe('Verwaltung', () => {
         : [];
     await call('laptop_lspd_manageActive', 1);
     const d = lastData<{ rank: number; currentCharacterId: number; swatchief: boolean; hrtchief: boolean; members: Record<string, unknown>[] }>(1, 'laptop_lspd_setManageActive')!;
-    expect(Object.keys(d)).toEqual(['rank', 'currentCharacterId', 'swatchief', 'hrtchief', 'sfchief', 'secrservchief', 'unitManage', 'members']);
+    expect(Object.keys(d)).toEqual(['rank', 'currentCharacterId', 'swatchief', 'hrtchief', 'sfchief', 'secrservchief', 'unitManage', 'members', 'staffTools']); // LAPSTAFF 14.12.2026: staffTools (Knöpfe Dienstzeiten/Protokoll)
     expect(d).toMatchObject({ rank: 12, currentCharacterId: 100, swatchief: true, hrtchief: false });
     expect(d.members.map((m) => m.name)).toEqual(['Chief Test', 'Lead Test', 'Aaron Off', 'Cop Test']);
     expect(d.members[2]).toEqual({

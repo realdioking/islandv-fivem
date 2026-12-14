@@ -12,7 +12,7 @@
             </template>
             <button v-if="me.canModerate" :class="['sg_nav_btn sg_nav_team', { active: view === 'team' }]" @click="openTeam"><i class="fas fa-shield-alt"></i> Team</button>
             <div class="sg_nav_me" v-if="me.profile">
-                <span class="sg_avatar sg_avatar_s" :style="{ background: avatar(me.profile.avatar).bg }">{{ avatar(me.profile.avatar).emoji }}</span>
+                <span class="sg_avatar sg_avatar_s" :style="avatarStyle(me.profile.avatar, me.profile.avatarPhoto)">{{ avatarEmoji(me.profile.avatar, me.profile.avatarPhoto) }}</span>
                 <div class="sg_nav_me_text"><b>{{ me.profile.displayName }}</b><small>@{{ me.profile.handle }}</small></div>
             </div>
         </div>
@@ -36,8 +36,16 @@
                     <textarea v-model="form.bio" class="sg_textarea sg_textarea_s" :maxlength="me.limits.bioMax" placeholder="Ein paar Worte über dich …"></textarea>
                     <label>Profilbild</label>
                     <div class="sg_avatar_pick">
-                        <button v-for="a in avatars" :key="a.av" :class="['sg_avatar', { sg_picked: form.avatar === a.av }]" :style="{ background: a.bg }" @click="form.avatar = a.av">{{ a.emoji }}</button>
+                        <button v-for="a in avatars" :key="a.av" :class="['sg_avatar', { sg_picked: !form.avatarPhoto && form.avatar === a.av }]" :style="{ background: a.bg }" @click="pickAvatar(a.av)">{{ a.emoji }}</button>
+                        <!-- UPLOAD 14.12.2026: eigenes Foto als Profilbild -->
+                        <span v-if="form.avatarPhoto" class="sg_avatar sg_picked" :style="avatarStyle(form.avatar, form.avatarPhoto)" title="Eigenes Foto"></span>
                     </div>
+                    <div v-if="me.upload.enabled" class="sg_upload" tabindex="0" @paste="pastePhoto($event, 'social_avatar')">
+                        <button class="sg_btn" :disabled="upload.busy" @click="pickPhoto('social_avatar')"><i class="fas fa-upload"></i> Eigenes Foto vom PC</button>
+                        <small class="sg_muted">oder Bild kopieren und hier klicken + Strg+V</small>
+                        <span v-if="upload.busy && upload.purpose === 'social_avatar'" class="sg_muted">Wird hochgeladen …</span>
+                    </div>
+                    <div v-if="upload.error && upload.purpose === 'social_avatar'" class="sg_error">{{ upload.error }}</div>
                     <label class="sg_check"><input type="checkbox" v-model="form.notify"> Benachrichtigungen bei Likes, Kommentaren und neuen Followern</label>
                     <label class="sg_check"><input type="checkbox" v-model="form.showAchievements"> Erfolge öffentlich zeigen (Anzahl und letzte Erfolge im Profil)</label>
                     <div v-if="formError" class="sg_error">{{ formError }}</div>
@@ -57,10 +65,16 @@
                 </div>
                 <div v-for="post in posts" :key="post.id" class="sg_card sg_post">
                     <div class="sg_post_head">
-                        <span class="sg_avatar" :style="{ background: avatar(post.avatar).bg }" @click="openProfile(post.handle)">{{ avatar(post.avatar).emoji }}</span>
+                        <span class="sg_avatar" :style="avatarStyle(post.avatar, post.avatarPhoto)" @click="openProfile(post.handle)">{{ avatarEmoji(post.avatar, post.avatarPhoto) }}</span>
                         <div class="sg_post_who" @click="openProfile(post.handle)"><b>{{ post.displayName }}</b><small>@{{ post.handle }}<span v-if="post.location"> · <i class="fas fa-map-marker-alt"></i> {{ post.location }}</span></small></div>
                         <span class="sg_time">{{ post.createdAt }}</span>
                     </div>
+                    <!-- UPLOAD 14.12.2026: eigenes Foto bzw. „Bild entfernt“ -->
+                    <div v-if="post.photo" class="sg_image sg_photo">
+                        <img v-if="photoSrc(post.photo)" :src="photoSrc(post.photo)" alt="" @error="photoFailed(post.photo)">
+                        <span v-else class="sg_muted">Bild nicht verfügbar</span>
+                    </div>
+                    <div v-else-if="post.photoRemoved" class="sg_image sg_image_none">Bild entfernt</div>
                     <div v-if="post.image" class="sg_image" :style="imgStyle(post.image)"><span class="sg_sticker">{{ sticker(post.image) }}</span></div>
                     <div v-if="post.text" class="sg_text">{{ post.text }}</div>
                     <div class="sg_actions">
@@ -75,6 +89,12 @@
                             <button class="sg_act" title="Melden" @click="startReport('post', String(post.id))"><i class="fas fa-flag"></i></button>
                             <button v-if="me.canModerate" class="sg_act sg_danger" title="Team: löschen" @click="startMod('post', post.id)"><i class="fas fa-shield-alt"></i></button>
                         </template>
+                        <button v-if="me.canDeletePhotos && post.photo" class="sg_act sg_danger" title="Team: nur das Foto löschen" @click="startPhotoDelete(post.photo)"><i class="fas fa-image"></i></button>
+                    </div>
+                    <div v-if="post.photo && photoDelete === post.photo" class="sg_inline">
+                        <small>Bild-ID {{ post.photo }}</small>
+                        <input v-model="reason" class="sg_input" :maxlength="me.limits.reasonMax" placeholder="Grund (Pflicht, Admin-Log)" @keyup.enter="sendPhotoDelete">
+                        <button class="sg_btn sg_btn_danger" @click="sendPhotoDelete">Foto löschen</button><button class="sg_btn" @click="photoDelete = ''">Abbrechen</button>
                     </div>
                     <div v-if="reportFor === 'post:' + post.id" class="sg_inline">
                         <input v-model="reason" class="sg_input" :maxlength="me.limits.reasonMax" placeholder="Grund der Meldung" @keyup.enter="sendReport">
@@ -91,7 +111,7 @@
             <!-- Profil -->
             <div v-else-if="view === 'profile' && profile" class="sg_scroll">
                 <div class="sg_card sg_profile">
-                    <span class="sg_avatar sg_avatar_l" :style="{ background: avatar(profile.avatar).bg }">{{ avatar(profile.avatar).emoji }}</span>
+                    <span class="sg_avatar sg_avatar_l" :style="avatarStyle(profile.avatar, profile.avatarPhoto)">{{ avatarEmoji(profile.avatar, profile.avatarPhoto) }}</span>
                     <div class="sg_profile_main">
                         <div class="sg_profile_name"><b>{{ profile.displayName }}</b> <small>@{{ profile.handle }}</small> <span v-if="profile.banned" class="sg_badge">gesperrt</span></div>
                         <div class="sg_counts"><span><b>{{ profile.posts }}</b> Beiträge</span><span><b>{{ profile.followers }}</b> Follower</span><span><b>{{ profile.following }}</b> folgt</span></div>
@@ -129,7 +149,9 @@
                 <div v-else-if="!posts.length" class="sg_empty">Noch keine Beiträge.</div>
                 <div class="sg_grid">
                     <div v-for="post in posts" :key="post.id" class="sg_tile" @click="openComments(post)" :title="post.text">
-                        <div v-if="post.image" class="sg_tile_img" :style="imgStyle(post.image)"><span class="sg_sticker">{{ sticker(post.image) }}</span></div>
+                        <div v-if="post.photo" class="sg_tile_img sg_photo"><img v-if="photoSrc(post.photo)" :src="photoSrc(post.photo)" alt="" @error="photoFailed(post.photo)"></div>
+                        <div v-else-if="post.image" class="sg_tile_img" :style="imgStyle(post.image)"><span class="sg_sticker">{{ sticker(post.image) }}</span></div>
+                        <div v-else-if="post.photoRemoved" class="sg_tile_text sg_muted">Bild entfernt</div>
                         <div v-else class="sg_tile_text">{{ post.text }}</div>
                         <div class="sg_tile_meta"><span><i class="fas fa-heart"></i> {{ post.likes }}</span><span><i class="fas fa-comment"></i> {{ post.comments }}</span></div>
                     </div>
@@ -143,7 +165,8 @@
                     <h3>Neuer Beitrag</h3>
                     <div class="sg_create">
                         <div class="sg_preview">
-                            <div v-if="draft.image" class="sg_image" :style="imgStyle(draft.image)"><span class="sg_sticker">{{ sticker(draft.image) }}</span></div>
+                            <div v-if="draft.photo" class="sg_image sg_photo"><img v-if="photoSrc(draft.photo)" :src="photoSrc(draft.photo)" alt="" @error="photoFailed(draft.photo)"></div>
+                            <div v-else-if="draft.image" class="sg_image" :style="imgStyle(draft.image)"><span class="sg_sticker">{{ sticker(draft.image) }}</span></div>
                             <div v-else class="sg_image sg_image_none">ohne Bild</div>
                         </div>
                         <div class="sg_create_side">
@@ -152,10 +175,20 @@
                             <label class="sg_check"><input type="checkbox" v-model="draft.location"> Ort anhängen (aktuelles Gebiet und Straße)</label>
                         </div>
                     </div>
+                    <!-- UPLOAD 14.12.2026: eigenes Foto vom PC (Dateidialog oder Strg+V) – zusätzlich zur festen Auswahl -->
+                    <label>Eigenes Foto <small>JPEG, PNG oder WebP – wird verkleinert, Ortsdaten (GPS) werden entfernt</small></label>
+                    <div v-if="me.upload.enabled" class="sg_upload" tabindex="0" @paste="pastePhoto($event, 'social_post')">
+                        <button class="sg_btn" :disabled="upload.busy" @click="pickPhoto('social_post')"><i class="fas fa-upload"></i> Foto vom PC wählen</button>
+                        <small class="sg_muted">oder Bild kopieren (z. B. Win+Umschalt+S) und hier klicken + Strg+V</small>
+                        <button v-if="draft.photo" class="sg_btn" @click="draft.photo = ''">Foto entfernen</button>
+                        <span v-if="upload.busy && upload.purpose === 'social_post'" class="sg_muted">Wird hochgeladen …</span>
+                    </div>
+                    <div v-else class="sg_muted">{{ me.upload.reason || 'Eigene Fotos sind gerade nicht möglich.' }}</div>
+                    <div v-if="upload.error && upload.purpose === 'social_post'" class="sg_error">{{ upload.error }}</div>
                     <label>Bild <small>aus der Auswahl</small></label>
                     <div class="sg_image_pick">
-                        <button :class="['sg_pick sg_pick_none', { sg_picked: draft.image === 0 }]" @click="draft.image = 0">ohne</button>
-                        <button v-for="img in images" :key="img.img" :class="['sg_pick', { sg_picked: draft.image === img.img }]" :style="imgStyle(img.img)" :title="img.label" @click="draft.image = img.img">{{ img.sticker || '' }}</button>
+                        <button :class="['sg_pick sg_pick_none', { sg_picked: draft.image === 0 && !draft.photo }]" @click="pickImage(0)">ohne</button>
+                        <button v-for="img in images" :key="img.img" :class="['sg_pick', { sg_picked: draft.image === img.img }]" :style="imgStyle(img.img)" :title="img.label" @click="pickImage(img.img)">{{ img.sticker || '' }}</button>
                     </div>
                     <div v-if="formError" class="sg_error">{{ formError }}</div>
                     <div class="sg_row"><button class="sg_btn sg_btn_primary" @click="publish"><i class="fas fa-paper-plane"></i> Veröffentlichen</button></div>
@@ -167,7 +200,7 @@
                 <div class="sg_head">Aktivität der letzten 14 Tage</div>
                 <div v-if="!activity.length" class="sg_empty">Noch keine Aktivität.</div>
                 <div v-for="(a, i) in activity" :key="i" class="sg_card sg_activity">
-                    <span class="sg_avatar sg_avatar_s" :style="{ background: avatar(a.avatar).bg }" @click="openProfile(a.handle)">{{ avatar(a.avatar).emoji }}</span>
+                    <span class="sg_avatar sg_avatar_s" :style="avatarStyle(a.avatar, a.avatarPhoto)" @click="openProfile(a.handle)">{{ avatarEmoji(a.avatar, a.avatarPhoto) }}</span>
                     <div class="sg_fill">
                         <a class="sg_link" @click="openProfile(a.handle)">@{{ a.handle }}</a>
                         <span v-if="a.kind === 'like'"> gefällt dein Beitrag.</span>
@@ -191,14 +224,20 @@
                     </div>
                     <div v-if="g.gone" class="sg_muted">Inhalt wurde bereits gelöscht.</div>
                     <div v-else class="sg_report_body">
+                        <div v-if="g.photo" class="sg_tile_img sg_report_img sg_photo"><img v-if="photoSrc(g.photo)" :src="photoSrc(g.photo)" alt="" @error="photoFailed(g.photo)"></div>
                         <div v-if="g.image" class="sg_tile_img sg_report_img" :style="imgStyle(g.image)"><span class="sg_sticker">{{ sticker(g.image) }}</span></div>
-                        <div class="sg_text">{{ g.text || '(kein Text)' }}</div>
+                        <div class="sg_text">{{ g.text || '(kein Text)' }}<small v-if="g.photo" class="sg_muted"><br>Bild-ID {{ g.photo }}</small></div>
                     </div>
                     <ul class="sg_reasons"><li v-for="(r, i) in g.reasons" :key="i">{{ r }}</li></ul>
                     <div class="sg_row">
                         <button v-if="g.kind !== 'profile' && !g.gone" class="sg_btn sg_btn_danger" @click="startMod(g.kind, g.targetId)">Löschen</button>
                         <button v-if="me.canBan && g.handle" class="sg_btn sg_btn_danger" @click="startBan(g.handle, true)">@{{ g.handle }} sperren</button>
+                        <button v-if="me.canDeletePhotos && g.photo" class="sg_btn sg_btn_danger" @click="startPhotoDelete(g.photo)">Nur Foto löschen</button>
                         <button class="sg_btn" @click="dismiss(g)">Meldungen verwerfen</button>
+                    </div>
+                    <div v-if="g.photo && photoDelete === g.photo" class="sg_inline">
+                        <input v-model="reason" class="sg_input" :maxlength="me.limits.reasonMax" placeholder="Grund (Pflicht, Admin-Log)" @keyup.enter="sendPhotoDelete">
+                        <button class="sg_btn sg_btn_danger" @click="sendPhotoDelete">Foto löschen</button><button class="sg_btn" @click="photoDelete = ''">Abbrechen</button>
                     </div>
                     <div v-if="modFor === g.kind + ':' + g.targetId" class="sg_inline">
                         <input v-model="reason" class="sg_input" :maxlength="me.limits.reasonMax" placeholder="Grund (Pflicht, Admin-Log)" @keyup.enter="sendMod">
@@ -220,6 +259,8 @@
                 <button class="sg_act" @click="commentPost = null"><i class="fas fa-times"></i></button>
             </div>
             <div class="sg_side_post">
+                <div v-if="commentPost.photo" class="sg_tile_img sg_photo"><img v-if="photoSrc(commentPost.photo)" :src="photoSrc(commentPost.photo)" alt="" @error="photoFailed(commentPost.photo)"></div>
+                <div v-else-if="commentPost.photoRemoved" class="sg_muted">Bild entfernt</div>
                 <div v-if="commentPost.image" class="sg_tile_img" :style="imgStyle(commentPost.image)"><span class="sg_sticker">{{ sticker(commentPost.image) }}</span></div>
                 <div class="sg_text"><a class="sg_link" @click="openProfile(commentPost.handle)">@{{ commentPost.handle }}</a> {{ commentPost.text }}</div>
                 <div class="sg_actions">
@@ -232,7 +273,7 @@
             <div class="sg_side_list">
                 <div v-if="!comments.length" class="sg_muted sg_pad">Noch keine Kommentare.</div>
                 <div v-for="cm in comments" :key="cm.id" class="sg_comment">
-                    <span class="sg_avatar sg_avatar_xs" :style="{ background: avatar(cm.avatar).bg }">{{ avatar(cm.avatar).emoji }}</span>
+                    <span class="sg_avatar sg_avatar_xs" :style="avatarStyle(cm.avatar, cm.avatarPhoto)">{{ avatarEmoji(cm.avatar, cm.avatarPhoto) }}</span>
                     <div class="sg_fill">
                         <a class="sg_link" @click="openProfile(cm.handle)">@{{ cm.handle }}</a> <span class="sg_comment_text">{{ cm.text }}</span>
                         <div class="sg_comment_meta">
@@ -266,6 +307,10 @@
 <script>
     import Windows from "../../windows.js"
     import { IMAGES, AVATARS, imageStyle, imageSticker, avatarOf } from "./social-media.js"
+    import { photoUrl, pickImageFile, imageFromPaste, prepareImage } from "./image-upload.js"
+
+    /** UPLOAD 14.12.2026: laufende Nummer der Upload-Anfragen (Antwort-Zuordnung) */
+    let uploadSeq = 0
 
     /**
      * IslaPic (13.12.2026, server/laptop/social.ts, docs/specs/SOCIAL-app.md): Profil, Feed (Gefolgt/Entdecken), Beiträge
@@ -281,7 +326,7 @@
         data() {
             return {
                 loaded: false,
-                me: { profile: null, banned: '', limits: { postMax: 280, commentMax: 200, bioMax: 160, nameMin: 2, nameMax: 32, handleMin: 3, handleMax: 20, reasonMax: 255, banMaxDays: 365 }, canModerate: false, canBan: false },
+                me: { profile: null, banned: '', limits: { postMax: 280, commentMax: 200, bioMax: 160, nameMin: 2, nameMax: 32, handleMin: 3, handleMax: 20, reasonMax: 255, banMaxDays: 365 }, canModerate: false, canBan: false, upload: { enabled: false, reason: '', maxKb: 1024, maxEdge: 1280, base: '' }, canDeletePhotos: false },
                 view: 'feed',
                 feedMode: 'following',
                 posts: [],
@@ -293,8 +338,12 @@
                 commentPost: null,
                 comments: [],
                 commentText: '',
-                form: { handle: '', displayName: '', bio: '', avatar: 0, notify: true, showAchievements: true },
-                draft: { text: '', image: 0, location: false },
+                form: { handle: '', displayName: '', bio: '', avatar: 0, avatarPhoto: '', notify: true, showAchievements: true },
+                draft: { text: '', image: 0, photo: '', location: false },
+                // UPLOAD 14.12.2026: eigener Foto-Upload (ein Upload gleichzeitig), nicht ladbare Fotos, Team-Löschung
+                upload: { busy: false, purpose: '', requestId: 0, error: '' },
+                broken: {},
+                photoDelete: '',
                 formError: '',
                 confirmId: '',
                 reportFor: '',
@@ -321,6 +370,102 @@
             sticker: function (i) {
                 return imageSticker(i)
             },
+            /* ---------- UPLOAD 14.12.2026: eigene Fotos ---------- */
+            photoSrc: function (token) {
+                if (!token || this.broken[token]) return ''
+                return photoUrl(this.me.upload && this.me.upload.base, token)
+            },
+            photoFailed: function (token) {
+                // neues Objekt statt $set (bleibt mit Vue 3 kompatibel)
+                this.broken = Object.assign({}, this.broken, { [token]: true })
+            },
+            avatarStyle: function (av, photo) {
+                const url = this.photoSrc(photo)
+                if (url) return { backgroundImage: 'url("' + url + '")', backgroundSize: 'cover', backgroundPosition: 'center', backgroundColor: '#2a2b33' }
+                return { background: this.avatar(av).bg }
+            },
+            avatarEmoji: function (av, photo) {
+                return this.photoSrc(photo) ? '' : this.avatar(av).emoji
+            },
+            pickAvatar: function (av) {
+                this.form.avatar = av
+                this.form.avatarPhoto = ''
+            },
+            pickImage: function (i) {
+                this.draft.image = i
+                this.draft.photo = ''
+            },
+            pickPhoto: function (purpose) {
+                if (this.upload.busy) return
+                pickImageFile().then((file) => { if (file) this.uploadFile(file, purpose) })
+            },
+            pastePhoto: function (event, purpose) {
+                const file = imageFromPaste(event)
+                if (!file) return
+                event.preventDefault()
+                this.uploadFile(file, purpose)
+            },
+            uploadFile: function (file, purpose) {
+                if (this.upload.busy) return
+                const id = ++uploadSeq
+                this.upload = { busy: true, purpose: purpose, requestId: id, error: '' }
+                prepareImage(file, this.me.upload)
+                    .then((img) => {
+                        if (this.upload.requestId !== id) return
+                        mp.trigger('upload_image', 'SOCIAL', purpose, id, img.dataUrl)
+                    })
+                    .catch((e) => {
+                        if (this.upload.requestId !== id) return
+                        this.upload = { busy: false, purpose: purpose, requestId: 0, error: (e && e.message) || 'Das Bild konnte nicht gelesen werden.' }
+                    })
+            },
+            /** Antwort des Servers (über client/modules/upload.ts) */
+            uploadResult: function (requestId, json) {
+                if (requestId !== this.upload.requestId) return
+                let d = {}
+                try {
+                    d = JSON.parse(json)
+                } catch (e) {
+                    d = {}
+                }
+                const purpose = this.upload.purpose
+                if (!d.ok) {
+                    this.upload = { busy: false, purpose: purpose, requestId: 0, error: d.error || 'Der Upload ist fehlgeschlagen.' }
+                    return
+                }
+                this.upload = { busy: false, purpose: purpose, requestId: 0, error: '' }
+                if (purpose === 'social_post') {
+                    this.draft.photo = d.token
+                    this.draft.image = 0
+                } else if (purpose === 'social_avatar') {
+                    this.form.avatarPhoto = d.token
+                }
+            },
+            /** Team hat ein Foto gelöscht: überall als entfernt anzeigen */
+            imageDeleted: function (token) {
+                if (!token) return
+                for (const p of this.allPosts()) {
+                    if (p.photo === token) {
+                        p.photo = ''
+                        p.photoRemoved = true
+                    }
+                    if (p.avatarPhoto === token) p.avatarPhoto = ''
+                }
+                for (const c of this.comments) if (c.avatarPhoto === token) c.avatarPhoto = ''
+                for (const g of this.reports) if (g.photo === token) g.photo = ''
+                if (this.profile && this.profile.avatarPhoto === token) this.profile.avatarPhoto = ''
+                if (this.photoDelete === token) this.photoDelete = ''
+            },
+            startPhotoDelete: function (token) {
+                this.resetInline()
+                this.photoDelete = token
+            },
+            sendPhotoDelete: function () {
+                const reason = this.reason.trim()
+                if (reason.length < 3 || !this.photoDelete) return
+                mp.trigger('upload_image_delete', this.photoDelete, reason)
+                this.resetInline()
+            },
             kindLabel: function (k) {
                 return { post: 'Beitrag', comment: 'Kommentar', profile: 'Profil' }[k] || k
             },
@@ -337,7 +482,7 @@
                     this.me = d
                     this.loaded = true
                     if (d.profile) {
-                        this.form = { handle: d.profile.handle, displayName: d.profile.displayName, bio: d.profile.bio, avatar: d.profile.avatar, notify: d.profile.notify, showAchievements: d.profile.showAchievements !== false }
+                        this.form = { handle: d.profile.handle, displayName: d.profile.displayName, bio: d.profile.bio, avatar: d.profile.avatar, avatarPhoto: d.profile.avatarPhoto || '', notify: d.profile.notify, showAchievements: d.profile.showAchievements !== false }
                         // Profil gerade angelegt → „Entdecken“ (noch niemandem gefolgt); nach dem Bearbeiten zurück zum Feed.
                         // Beim Öffnen schickt der Server den Feed „Gefolgt“ selbst hinterher.
                         if (wasLoaded && !hadProfile) this.openFeed('discover')
@@ -391,6 +536,7 @@
                 this.modFor = ''
                 this.reason = ''
                 this.ban.handle = ''
+                this.photoDelete = ''
                 this.formError = ''
             },
             openFeed: function (mode) {
@@ -412,7 +558,7 @@
             },
             editProfile: function () {
                 const p = this.me.profile
-                this.form = { handle: p.handle, displayName: p.displayName, bio: p.bio, avatar: p.avatar, notify: p.notify, showAchievements: p.showAchievements !== false }
+                this.form = { handle: p.handle, displayName: p.displayName, bio: p.bio, avatar: p.avatar, avatarPhoto: p.avatarPhoto || '', notify: p.notify, showAchievements: p.showAchievements !== false }
                 this.formError = ''
                 this.view = 'edit'
             },
@@ -424,16 +570,16 @@
                 if (handle.length < l.handleMin || handle.length > l.handleMax || !/^[a-z0-9_.]+$/.test(handle)) this.formError = 'Name (@): ' + l.handleMin + '–' + l.handleMax + ' Zeichen, nur a–z, 0–9, Punkt und Unterstrich.'
                 else if (name.length < l.nameMin) this.formError = 'Der Anzeigename ist zu kurz.'
                 if (this.formError) return
-                mp.trigger('laptop_social_saveProfile', handle, name, this.form.bio.trim(), this.form.avatar, this.form.notify === true, this.form.showAchievements !== false)
+                mp.trigger('laptop_social_saveProfile', handle, name, this.form.bio.trim(), this.form.avatar, this.form.notify === true, this.form.showAchievements !== false, this.form.avatarPhoto || '')
             },
             publish: function () {
                 const text = this.draft.text.trim()
                 this.formError = ''
-                if (!text && !this.draft.image) this.formError = 'Schreib etwas oder wähle ein Bild.'
+                if (!text && !this.draft.image && !this.draft.photo) this.formError = 'Schreib etwas oder wähle ein Bild.'
                 else if (text.length > this.me.limits.postMax) this.formError = 'Der Text ist zu lang.'
                 if (this.formError) return
-                mp.trigger('laptop_social_post', text, this.draft.image, this.draft.location === true)
-                this.draft = { text: '', image: 0, location: false }
+                mp.trigger('laptop_social_post', text, this.draft.image, this.draft.location === true, this.draft.photo || '')
+                this.draft = { text: '', image: 0, photo: '', location: false }
             },
             like: function (post) {
                 mp.trigger('laptop_social_like', post.id, !post.liked)
@@ -614,6 +760,12 @@
 .sg_report_body { display: flex; gap: 1vh; align-items: flex-start; margin: 0.4vh 0; }
 .sg_report_img { width: 8vh; height: 6vh; flex-shrink: 0; }
 .sg_report_img .sg_sticker { font-size: 3vh; }
+/* UPLOAD 14.12.2026: eigene Fotos (Beitrag: ganzes Bild sichtbar; Kacheln: zugeschnitten) */
+.sg_photo { background: #0b0c10; overflow: hidden; }
+.sg_photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.sg_tile_img.sg_photo img { object-fit: cover; }
+.sg_upload { display: flex; align-items: center; flex-wrap: wrap; gap: 0.8vh; margin-top: 0.8vh; padding: 0.8vh; border: 1px dashed rgba(255, 255, 255, 0.15); border-radius: 0.8vh; outline: none; }
+.sg_upload:focus { border-color: rgba(255, 94, 156, 0.6); }
 .sg_reasons { margin: 0.6vh 0 0; padding-left: 2vh; opacity: 0.75; font-size: 1.1vh; }
 .sg_side { width: 34vh; flex-shrink: 0; display: flex; flex-direction: column; background: #17181f; border-left: 1px solid rgba(255, 255, 255, 0.06); }
 .sg_side_head { display: flex; align-items: center; justify-content: space-between; padding: 1vh 1.2vh; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }

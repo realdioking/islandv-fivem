@@ -9,6 +9,7 @@ import { onPressE } from '../keypress/press-e';
 import { arg } from '../../shared/validation';
 import { isSuspended, suspendedDutyText } from '../../shared/suspension';
 import { endCivilduty } from './core';
+import { logService } from './service-log';
 
 /**
  * FRA-05 Zivildienst (FIB/Undercover): PressEEvent.cs (Zivildienst-Punkt), YesNoEvent.cs civilduty_enter und
@@ -65,6 +66,7 @@ export async function enterCivilduty(p: IvPlayer, c: Character, firstname: strin
   c.civildutyLastName = last;
   resetCivildutyFake(c); // GenerateCivildutyFakeData: neue Tarndaten pro Eintritt
   c.civildutyActive = true;
+  logService(c, 'civilduty_on'); // LAPSTAFF 14.12.2026: Dienstprotokoll – Tarnname bewusst NICHT gespeichert (Geheimnis)
   notify(p, 'green', 'Zivildienst', `Du bist nun im Zivildienst unter dem Namen ${first} ${last}.`);
 }
 
@@ -72,6 +74,7 @@ export async function enterCivilduty(p: IvPlayer, c: Character, firstname: strin
 export async function leaveCivilduty(p: IvPlayer, c: Character, state: number): Promise<void> {
   if (state !== 1 || !c.civildutyActive) return;
   endCivilduty(c);
+  logService(c, 'civilduty_off'); // LAPSTAFF 14.12.2026: Dienstprotokoll
   try {
     await db().execute('UPDATE `characters` SET `civilduty_active` = 0 WHERE `id` = ?', [c.characterId]);
   } catch (e) {

@@ -14,6 +14,7 @@ import { isSuspended, suspensionPhrase } from '../../shared/suspension';
 import { sendFractionInvite } from './invites';
 import { releaseFractionRoles } from '../fraction/core';
 import { actorOf, fractionCodename, releaseServiceIdentity, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
+import { logService, staffTools } from '../fraction/service-log';
 
 /**
  * PLY-11 Laptop – gemeinsame Bausteine der Dienst-Apps SAMD (lsmc.ts), DMV (driving.ts) und Special Units (special.ts):
@@ -158,6 +159,7 @@ export function markAccepted(call: CallLike, c: Character, executorName: string)
   call.acceptedByCharacterID = c.characterId;
   call.acceptedByFirstName = executorName;
   call.acceptedByLastName = '';
+  logService(c, 'call_accept', '', call.name); // LAPSTAFF 14.12.2026: Dienstprotokoll (SAMD/DMV)
 }
 
 /** Name/Codename des Ausführenden bei Notruf-Annahme/-Abschluss */
@@ -209,7 +211,8 @@ export async function fractionMemberList(c: Character, fractionId: number) {
   }
   addSuspensionDetails(c, fractionId, members, rows); // 13.12.2026: „suspendiert von X“ und Grund – nur für Leitung/FIB
   members.sort(byRankThenName);
-  return memberSettings(c.fracRank, c.characterId, members);
+  // LAPSTAFF 14.12.2026: Knöpfe „Dienstzeiten“/„Protokoll“ im Verwaltungs-Tab (Anzeige; der Server prüft beim Öffnen erneut)
+  return { ...memberSettings(c.fracRank, c.characterId, members), staffTools: staffTools(c, fractionId) };
 }
 
 /* ---------- Mitgliederverwaltung ---------- */
@@ -259,6 +262,7 @@ export async function inviteMember(p: IvPlayer, c: Character, fractionId: number
   const capError = await inviteCapError(c.fractionId);
   if (capError) return notify(p, 'red', 'Einladung', capError);
   sendFractionInvite(t, c.fractionId, c);
+  logService(c, 'member_invite', '', fullName(t)); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
 }
 
@@ -308,6 +312,7 @@ export async function kickMember(p: IvPlayer, c: Character, fractionId: number, 
   if (t) {
     if (t.fractionId !== fractionId || c.fracRank < LEAD_RANK || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
     logFractionActivity(t.characterId, false, t.fractionId);
+    logService(c, 'member_kick', `Rang ${t.fracRank}`, fullName(t)); // LAPSTAFF 14.12.2026: Dienstprotokoll
     const sperre = kickSperre(fractionId, t.fracRank, t.frakInvite);
     if (sperre) t.frakSperre = sperre;
     // removeWeapons vor dem Zurücksetzen der Dienstflags: entfernt den aktiven (Dienst-)Waffensatz
@@ -353,6 +358,7 @@ export async function kickMember(p: IvPlayer, c: Character, fractionId: number, 
     );
   });
   notify(p, 'red', 'Kündigung', `Du hast ${String(r.firstname ?? '')} ${String(r.lastname ?? '')} gekündigt!`);
+  logService(c, 'member_kick', `Rang ${memberRank}`, `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`); // LAPSTAFF 14.12.2026
   await opts.refresh();
 }
 
@@ -394,6 +400,7 @@ export async function changeMemberRank(p: IvPlayer, c: Character, fractionId: nu
   // Online-Wert erst nach dem Speichern setzen (und nur, wenn das Ziel noch in der Fraktion ist)
   const live = characters.get(accountId);
   if (live && live.characterId === characterId && live.fractionId === fractionId) live.fracRank = next;
+  logService(c, delta > 0 ? 'member_rank_up' : 'member_rank_down', `Rang ${rank} → ${next}`, name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   const color = delta > 0 ? 'green' : 'red';
   notify(p, color, 'Rangänderung', `Du hast den Rang von ${name} geändert!`);
   if (live?.player) notify(live.player, color, 'Rangänderung', `Dein Rang wurde von ${fullName(c)} geändert!`);

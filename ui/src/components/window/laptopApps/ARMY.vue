@@ -34,9 +34,7 @@
                         <button v-if="hasTabPermission('einsatzActive')" @click="makeActive('einsatzActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
                             <i class="fas fa-clipboard-list army_comp_nav_item_i"></i> Einsatz
                         </button>
-                        <button v-if="hasTabPermission('dutyTimeActive')" @click="makeActive('dutyTimeActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
-                            <i class="fas fa-user-clock army_comp_nav_item_i"></i> Dienstzeiten
-                        </button>
+                        <!-- LAPSTAFF 14.12.2026: Reiter „Dienstzeiten“ entfernt – jetzt Knopf „Dienstzeiten“ je Mitglied im Reiter „Verwaltung“ -->
                         <button v-if="hasTabPermission('manageActive')" @click="makeActive('manageActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
                             <i class="fas fa-cog army_comp_nav_item_i"></i> Verwaltung
                         </button>
@@ -93,15 +91,13 @@
 								</div>
 								<!-- Bereich Ende -->
 
-								<!-- Bereich Anfang Streifendienst (ARMYPAT 14.12.2026: Freigabe durch DEFCON 1–3 oder SAPD/FIB ab Rang 8) -->
-								<div class="army_comp_db_tile" v-if="armyOverview.patrolClearance">
+								<!-- Bereich Anfang Streifendienst (ARMYPAT 14.12.2026; LAPSTAFF 14.12.2026: Kachel wie LEITSTELLE/DEFCON – Inhalt bleibt innerhalb, voller Text als Tooltip) -->
+								<div class="army_comp_db_tile lspd_patrol_tile" v-if="armyOverview.patrolClearance" :title="patrolTitle(armyOverview.patrolClearance)">
 									<div class="army_comp_db_info">Streifendienst:</div>
-									<div class="army_comp_db_value_l" :style="{ color: armyOverview.patrolClearance.active ? '#006617' : '#66000a' }">
-										{{ armyOverview.patrolClearance.active ? 'freigegeben' : 'nicht freigegeben' }}
+									<div class="lspd_patrol_row">
+										<span class="lspd_patrol_status" :class="armyOverview.patrolClearance.active ? 'lspd_patrol_on' : 'lspd_patrol_off'">{{ patrolStatus(armyOverview.patrolClearance) }}</span>
 									</div>
-									<div class="army_comp_db_info">
-										{{ armyOverview.patrolClearance.active ? 'durch' : 'entzogen durch' }} {{ armyOverview.patrolClearance.by }} seit {{ armyOverview.patrolClearance.since }}
-									</div>
+									<div class="lspd_patrol_sub">{{ patrolShort(armyOverview.patrolClearance) }}</div>
 								</div>
 								<!-- Bereich Ende -->
 
@@ -296,10 +292,8 @@
                             </div>
                         </div>
                     </div>
-                    <!-- DUTY Dienstzeiten (13.12.2026, server/laptop/duty-time.ts) -->
-                    <div v-if="hasTabPermission('dutyTimeActive')" v-show="isActiveTab('dutyTimeActive')">
-                        <DUTYTIME :active="isActiveTab('dutyTimeActive')" ref="dutyTimeComponent" />
-                    </div>
+                    <!-- LAPSTAFF 14.12.2026: Fenster „Dienstzeiten“/„Protokoll“ (StaffRecords.vue, enthält DUTYTIME.vue und SERVICELOG.vue) -->
+                    <StaffRecords ref="staffRecords" />
                     <div id="info" v-show="isActiveTab('manageActive')">
                         <div v-if="userFractionID === 7" class="army_comp_db_tile_titlebar">Einladung</div>
                         <div v-if="userFractionID === 7" class="army_search">
@@ -316,6 +310,8 @@
                                 <div class="army_emergency_sub_1 col-4">{{ member.name }} <span v-if="member.suspend" class="army_suspend_badge" :title="suspendTitle(member)">{{ suspendBadge(member) }}</span></div>
                                 <div class="army_emergency_sub_2 col-2">Rang {{ member.rank }}</div>
                                 <div class="army_emergency_sub_3 col-3"><phone-link :number="member.number" /></div>
+                                <!-- LAPSTAFF 14.12.2026: Dienstzeiten (eigene immer, andere ab Rang 10) und Protokoll (ab Rang 10) – Server prüft -->
+                                <div class="col-auto px-1"><MemberStaffButtons :settings="armyManage" :member="member" @open="$refs.staffRecords.open($event)" /></div>
                                 <div v-if="canManage" class="army_emergency_sub_4 col-auto">
                                     <button @click="openManageModal(member)" type="submit" class="army_emergency_btn_manage">Verwalten</button>
                                 </div>
@@ -343,6 +339,7 @@
     import { suspendBadge, suspendTitle } from "./suspension-format.js"
     import SuspendDialog from "./SuspendDialog.vue"
     import Windows from "../../windows.js"
+    import { patrolShort, patrolStatus, patrolTitle } from "./patrol-clearance-format.js" // LAPSTAFF 14.12.2026
     import MemberRights from "./MemberRights.vue"
     import MemberServiceNumber from "./MemberServiceNumber.vue"
     import STREIFEN from "./STREIFEN.vue"
@@ -350,13 +347,15 @@
     import AKTE from "./AKTE.vue"
     import KENNZEICHEN from "./KENNZEICHEN.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
-    import DUTYTIME from "./DUTYTIME.vue"
+    import StaffRecords from "./StaffRecords.vue"
+    import MemberStaffButtons from "./MemberStaffButtons.vue"
     import { hasTabPermission, LAPTOP_TYPES, TABS } from "../../../../../src/shared/laptop-permissions.js"
 
     export default Windows.register({
         name: 'ARMY',
         components: {
-            DUTYTIME,
+            StaffRecords,
+            MemberStaffButtons,
             SuspendDialog,
             MemberRights,
             MemberServiceNumber,
@@ -466,6 +465,9 @@
             }
         },
         methods: {
+        	patrolShort, // LAPSTAFF 14.12.2026: Kachel „Army-Streifendienst“ (patrol-clearance-format.js)
+        	patrolStatus,
+        	patrolTitle,
         	// Notruf mit mitgesendeter Nummer: Anrufer direkt über das eigene Handy anrufen (12.12.2026)
         	callable(call) { return /^\d+$/.test(String(call.phone || '')) },
         	callEmergency(call) { if (this.callable(call)) this.$callPhone(call.phone) },

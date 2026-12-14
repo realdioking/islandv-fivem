@@ -45,6 +45,8 @@ const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): P
     return respond(sql, params) as T[];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
+    // LAPSTAFF 14.12.2026: Dienstprotokoll (faction_service_log, fire-and-forget) wird in tests/lapstaff.test.ts geprüft
+    if (sql.includes('`faction_service_log`')) return { affectedRows: 1, insertId: 1 };
     executed.push({ sql, params });
     return { affectedRows: 1, insertId: 1 };
   },
@@ -234,7 +236,7 @@ describe('LSMC', () => {
     await call('laptop_lsmc_manageActive', 2);
     const d = lastData(2, 'laptop_lsmc_setManageActive') as { rank: number; currentCharacterId: number; members: Record<string, unknown>[] };
     expect(queried.at(-1)!.params).toEqual([1]);
-    expect(Object.keys(d)).toEqual(['rank', 'currentCharacterId', 'swatchief', 'hrtchief', 'sfchief', 'secrservchief', 'members']);
+    expect(Object.keys(d)).toEqual(['rank', 'currentCharacterId', 'swatchief', 'hrtchief', 'sfchief', 'secrservchief', 'members', 'staffTools']); // LAPSTAFF 14.12.2026: staffTools (Knöpfe Dienstzeiten/Protokoll)
     expect(d.currentCharacterId).toBe(200);
     expect(d.members.map((m) => m.name)).toEqual(['Chief Test', 'Off Line', 'Medic Test']);
     expect(d.members[2]).toMatchObject({ suspend: '2099-02-03 04:05', online: true, accountID: 20 });

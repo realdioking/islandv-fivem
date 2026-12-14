@@ -23,6 +23,7 @@ import { can, defineRights } from '../core/rights';
 import { round2 as money } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
 import { defineSetting } from '../core/server-settings';
+import { logService } from '../fraction/service-log';
 
 const R = defineRights('Tuning', {
   tune: { label: '/tune – Tuning-Menü am eigenen Fahrzeug öffnen', minRank: 7 },
@@ -638,7 +639,9 @@ async function acceptPlate(_p: IvPlayer, c: Character, vehId: number): Promise<v
       notify(w.player, 'green', 'KFZ Anmeldung', 'Der Wagen wurde angemeldet!');
       w.bankTransaction('Fahrzeuganmeldung', money(o.price * 0.2));
     }
+    const oldPlate = v.plate;
     await updatePlate(v, o.plate!);
+    logService(w, 'plate_change', `${oldPlate || 'ohne'} → ${o.plate!.toUpperCase()}`, `Fahrzeug #${vehId}`); // LAPSTAFF 14.12.2026 (Mitarbeiter, nur online)
     await fractionBankTransaction(4, o.price * 0.6);
   });
 }
@@ -672,7 +675,9 @@ async function acceptUnplate(_p: IvPlayer, c: Character, vehId: number): Promise
     if (orders.get(orderKey('unplate', vehId)) !== o) throw new Error('Auftrag nicht mehr offen');
     orders.delete(orderKey('unplate', vehId));
     notify(cc.player, 'green', 'KFZ Anmeldung', 'Der Wagen wurde abgemeldet!');
+    const oldPlate = v.plate;
     await updatePlate(v, '');
+    logService(byAccount(o.worker), 'plate_remove', oldPlate, `Fahrzeug #${vehId}`); // LAPSTAFF 14.12.2026 (Mitarbeiter, nur online)
     await fractionBankTransaction(4, o.price * 0.6);
   });
 }

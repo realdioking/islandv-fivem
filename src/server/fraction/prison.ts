@@ -17,6 +17,7 @@ import { executorName, findParagraph } from '../laptop/akte';
 import { archiveCrimes } from '../laptop/akte-archive';
 import { fractionBankTransaction } from './bank';
 import { STATE_FRACTIONS } from '../../shared/fractions';
+import { logService } from './service-log';
 
 /**
  * FRA-04 Gefängnis (Strafvollzug durch den Staat):
@@ -155,6 +156,7 @@ export async function putInCell(c: Character, t: Character): Promise<void> {
     // die DB; lief der 1-s-prisonCheck in dieser Lücke mit prisonTime 0, kam der Häftling sofort wieder frei.
     t.prisonTime += minutes * 60;
     await setInCell(t, cell, `Inhaftierung (${minutes} Min.)`, executorName(c));
+    logService(c, 'prison_jail', `${minutes} HE, ${price} $`, t.fullName); // LAPSTAFF 14.12.2026: Dienstprotokoll
     t.bankTransaction('Kosten für den Polizeieinsatz', -price);
     stopAnimation(t);
     for (const [fid, setting] of COST_SHARES) {

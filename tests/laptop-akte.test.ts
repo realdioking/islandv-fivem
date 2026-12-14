@@ -34,6 +34,8 @@ const fakeDb: Queryable = {
     return [];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
+    // LAPSTAFF 14.12.2026: Dienstprotokoll (faction_service_log, fire-and-forget) wird in tests/lapstaff.test.ts geprüft
+    if (sql.includes('`faction_service_log`')) return { affectedRows: 1, insertId: 1 };
     executed.push({ sql, params });
     return { affectedRows: 1, insertId: 1 };
   },

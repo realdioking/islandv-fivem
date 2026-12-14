@@ -15,11 +15,17 @@ import {
   type DutySessionRow,
   type DutyTotals,
 } from '../fraction/duty-time';
-import { fullName, LEAD_RANK, num, shortTime } from './staff';
+import { dutyOthersMinRank } from '../fraction/service-log';
+import { fullName, num, shortTime } from './staff';
 
 /**
  * DUTY – Reiter „Dienstzeiten“ in den Laptop-Apps der Staatsfraktionen (LSMC, LSPD, FIB, DRIVING, GOVERMENT, ARMY;
  * gemeinsame Vue-Komponente DUTYTIME.vue). Kern: fraction/duty-time.ts.
+ *
+ * LAPSTAFF 14.12.2026 (docs/specs/LAPSTAFF-dienstzeiten-protokoll.md): kein eigener Reiter mehr – Einstieg über den Knopf
+ * „Dienstzeiten“ bei jedem Mitglied im Verwaltungs-Tab (eigener Name: Übersicht wie bisher; andere Mitglieder: Detail).
+ * Die Leitungsgrenze war fest LEAD_RANK (10) und ist jetzt die Einstellung dutyTime.viewOthersMinRank (Standard 10).
+ * Das Detail enthält zusätzlich Woche/letzte Woche/Monat des Mitglieds (vorher nur in der Leitungsliste sichtbar).
  *
  * Rechte (alles serverseitig, Fraktion immer aus dem Charakter, nie vom Client):
  * - jedes Mitglied einer erfassten Fraktion sieht die eigenen Stunden und die eigenen letzten Abschnitte,
@@ -35,7 +41,8 @@ import { fullName, LEAD_RANK, num, shortTime } from './staff';
 export const SESSION_LIMIT = 25;
 const OWN_SESSION_LIMIT = 10;
 
-export const canViewAllDutyTimes = (c: Pick<Character, 'fractionId' | 'fracRank'>): boolean => isDutyTracked(c.fractionId) && c.fracRank >= LEAD_RANK;
+/** LAPSTAFF 14.12.2026: Grenze als Einstellung dutyTime.viewOthersMinRank (bisher fest LEAD_RANK = 10, Standard unverändert) */
+export const canViewAllDutyTimes = (c: Pick<Character, 'fractionId' | 'fracRank'>): boolean => isDutyTracked(c.fractionId) && c.fracRank >= dutyOthersMinRank();
 
 const minutes = (s: number) => Math.floor(s / 60);
 
@@ -138,14 +145,18 @@ export async function dutyOverview(c: Character, now = Date.now()): Promise<Duty
 export interface DutyDetail {
   id: number;
   name: string;
+  /** LAPSTAFF 14.12.2026: Summen des Mitglieds (Minuten) – vorher nur in der Leitungsliste sichtbar */
+  totals: TotalsView;
+  /** Wochen-Mindeststunden (0 = aus), für die Markierung „unter Mindestzeit“ */
+  minHours: number;
   sessions: SessionView[];
 }
 
 /** Letzte Abschnitte eines Mitglieds: Leitung für alle der eigenen Fraktion, sonst nur sich selbst */
-export async function dutyDetail(c: Character, characterId: number): Promise<DutyDetail | string> {
+export async function dutyDetail(c: Character, characterId: number, now = Date.now()): Promise<DutyDetail | string> {
   if (!isDutyTracked(c.fractionId)) return 'Deine Fraktion hat keine Dienstzeiterfassung.';
   const self = characterId === c.characterId;
-  if (!self && !canViewAllDutyTimes(c)) return 'Nur die Leitung (ab Rang 10) sieht die Dienstzeiten anderer Mitglieder.';
+  if (!self && !canViewAllDutyTimes(c)) return `Nur die Leitung (ab Rang ${dutyOthersMinRank()}) sieht die Dienstzeiten anderer Mitglieder.`;
   let name = self ? fullName(c) : '';
   if (!self) {
     const online = [...characters.values()].find((o) => o.characterId === characterId && o.loaded);
@@ -158,8 +169,8 @@ export async function dutyDetail(c: Character, characterId: number): Promise<Dut
       name = `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`.trim();
     }
   }
-  const sessions = await recentDutySessions(characterId, c.fractionId, SESSION_LIMIT);
-  return { id: characterId, name, sessions: sessions.map((s) => sessionView(c.fractionId, s)) };
+  const [sessions, totals] = await Promise.all([recentDutySessions(characterId, c.fractionId, SESSION_LIMIT), characterDutyTotals(characterId, c.fractionId, now)]);
+  return { id: characterId, name, totals: totalsView(totals), minHours: minHoursOf(c.fractionId), sessions: sessions.map((s) => sessionView(c.fractionId, s)) };
 }
 
 const send = (p: IvPlayer, win: string, data: unknown) => p.triggerEvent('laptop_dutytime_setData', win, JSON.stringify(data));

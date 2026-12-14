@@ -12,6 +12,7 @@ import { vehicleById } from '../vehicles/vehicle';
 import { Fraction } from '../../shared/fractions';
 import { rankName } from '../interaction/documents';
 import { fractionCodename, fractionCodenameFromRow } from '../fraction/service-identity';
+import { logService } from '../fraction/service-log';
 
 /**
  * PLY-11 Laptop – Streifen-App (RemoteEvent/Laptop/Apps/LaptopStreifenEvent.cs). Datenhaltung: fraction/streifen.ts
@@ -425,6 +426,7 @@ export async function createStreifen(p: IvPlayer, name: string, vehicleId: numbe
   if (!inStreifenService(c)) return;
   if (vehicleTakenNow(c, vehicleId)) return notify(p, 'red', 'Streifen', 'Fahrzeug ist bereits in einer Streife!');
   const s = SH.createStreife(name.trim(), vehicleId, c.fractionId, '', prefix);
+  logService(c, 'patrol_create', '', s.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   changed({ kind: 'create', streifenId: s.id, removeBlipVehicleIds: [] });
   notify(p, 'green', 'Streifen', 'Streife erstellt!');
   p.triggerEvent('laptop_streifen_closeCreateModal');
@@ -450,6 +452,7 @@ export async function createStreifenSpecial(p: IvPlayer, name: string, vehicleId
   const creatorName = fullName(c);
   const s = SH.createStreife(name.trim(), vehicleId, c.fractionId, creatorName, 'special');
   SH.addStreifenMember(s.id, fullName(c));
+  logService(c, 'patrol_create', 'Spezialdienst', s.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   changed({ kind: 'create', streifenId: s.id, removeBlipVehicleIds: [] });
   notify(p, 'green', 'Streifen', 'Streife erstellt!');
   await sendStreifenSpecial(p, c);
@@ -472,6 +475,7 @@ export async function addMember(p: IvPlayer, streifenId: number, targetName: str
   const target = onlineByName(targetName);
   if (!target || target.fractionId !== c.fractionId) return notify(p, 'red', 'Streifen', 'Spieler nicht verfügbar!');
   SH.addStreifenMember(streifenId, fullName(target));
+  logService(c, 'patrol_member_add', fullName(target), s.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   await broadcastFor(streifenId, c.fractionId);
 }
 
@@ -497,6 +501,7 @@ export async function removeMember(p: IvPlayer, streifenId: number, memberName: 
   if (!c || !s) return;
   const real = (await realMemberName(memberName, s.members)) || memberName;
   SH.removeStreifenMember(streifenId, real);
+  logService(c, 'patrol_member_remove', memberName, s.name); // LAPSTAFF 14.12.2026: Anzeigename (ggf. Codename), nie der Klarname hinter einem Codenamen
   await broadcastFor(streifenId, c.fractionId);
 }
 
@@ -543,6 +548,7 @@ export async function updateStreifen(p: IvPlayer, streifenId: number, name: stri
   if (vehicleTakenNow(c, vehicleId, s.vehicleId)) return notify(p, 'red', 'Streifen', 'Fahrzeug ist bereits in einer Streife!');
   const oldVehicleId = s.vehicleId;
   SH.updateStreife(streifenId, name.trim(), vehicleId);
+  logService(c, 'patrol_edit', oldVehicleId !== vehicleId ? 'Fahrzeug gewechselt' : '', name.trim()); // LAPSTAFF 14.12.2026
   changed({ kind: 'update', streifenId, removeBlipVehicleIds: [oldVehicleId !== vehicleId ? oldVehicleId : vehicleId] });
   notify(p, 'green', 'Streifen', 'Streife aktualisiert!');
   await broadcastFor(streifenId, c.fractionId);
@@ -569,6 +575,7 @@ export async function setStatus(p: IvPlayer, streifenId: number, status: string)
   if (!c || !s) return;
   if (status !== 'available' && status !== 'busy' && status !== 'unavailable') return notify(p, 'red', 'Streifen', 'Ungültiger Status!');
   SH.setStreifenStatus(streifenId, status);
+  logService(c, 'patrol_status', statusText(status), s.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   changed({ kind: 'status', streifenId, removeBlipVehicleIds: [s.vehicleId] });
   notify(p, 'green', 'Streifen', `Status auf '${statusText(status)}' gesetzt!`);
   await broadcastFor(streifenId, c.fractionId);
@@ -582,6 +589,7 @@ export async function deleteStreifen(p: IvPlayer, streifenId: number): Promise<v
   const { vehicleId, name } = s;
   const wasSpecial = SH.wasCreatedInSpecial(streifenId);
   SH.deleteStreife(streifenId);
+  logService(c, 'patrol_delete', '', name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   changed({ kind: 'delete', streifenId, removeBlipVehicleIds: [vehicleId] });
   notify(p, 'green', 'Streifen', `Streife '${name}' gelöscht. Blip entfernt.`);
   await broadcastFor(streifenId, c.fractionId, wasSpecial);

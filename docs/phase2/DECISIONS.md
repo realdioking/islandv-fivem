@@ -145,6 +145,14 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-040 · Dienstprotokoll, Bild-Upload über Daten-Ressource, Checklisten-Automatik (14.12.2026)
+
+**Kontext:** Betreiberwünsche: Protokoll dienstlicher Aktionen (30 Tage, ab Rang 10), Bilder vom PC in IslaPic, Checkliste mit Ausführen/Auto-Abhaken/Pins.
+
+**Entscheidung:** (1) `fraction/service-log.ts` – `logService` fire-and-forget, nie blockierend; gespeichert werden Aktion, kurzer Text, Ziel; keine Akten-Notizen, keine Decknamen, Rundmeldungstext ja. Aufräumen nur mit Sicherung < 24 h. (2) Uploads: FXServer-Sandbox erlaubt Schreiben nur in Ressourcenordnern; der islandv-Ordner wird bei jedem Update ersetzt → eigene Daten-Ressource `islandv_uploads` (`add_filesystem_permission islandv write islandv_uploads`). Übertragung per Latent-Event, Auslieferung über einen zentralen `SetHttpHandler` (core/http.ts) nur per https (Mixed Content); ohne https-Adresse bleibt Upload aus. Metadaten werden im Browser (Canvas) und serverseitig entfernt; kein SVG/GIF. Moderation nachträglich (keine Freigabe-Warteschlange). (3) Checkliste: Ausführen nur von Befehlen aus checklist-data über die normale Befehlsverarbeitung (gleiche Rechte); Auto-Erkennung zentral in chat/events/hooks (core/activity.ts), nur Testserver; „automatisch erkannt“ ist keine Abnahme.
+
+**Folgen:** Upload braucht Betreiberschritte auf dem VPS (Ressource anlegen, server.cfg). Dateisicherung von islandv_uploads/img ist eigener Punkt (Notfallplan).
+
 ## ADR-039 · NUI: Vue 3 + Vite, schrittweise über Vue 2.7 und @vue/compat (14.12.2026) – Status: Schritt 0+1 umgesetzt
 
 **Kontext:** Vue 2.6 ist EOL, vue-cli 4/webpack 4 brauchten `--openssl-legacy-provider` (Gesamtprüfung 13.12.2026, Architektur-Fund S2). Ein Neuschreiben (React/Svelte) wäre ein Bruch mit ADR-006/ADR-029 und ein Funktionsrisiko; Vue 3 ist der kleinste gleichwertige Schritt.

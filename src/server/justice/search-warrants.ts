@@ -16,6 +16,7 @@ import { allVehicles, vehicleByEntity, vehicleById, type IvVehicle } from '../ve
 import { toDbDateTime } from '../../shared/datetime';
 import { S_SEARCH_PENDING_HOURS, S_SEARCH_REQUEST_MIN_RANK, S_SEARCH_VEHICLE_RELOCK_MINUTES, searchWarrantValidMs } from './settings';
 import { DENIED, dojMail, esc, fmtDate, isDojOnDuty, isPoliceOnDuty, notifyPlayer, onlineByCharacterId } from './common';
+import { logService } from '../fraction/service-log';
 
 /**
  * DOJ-Paket – Durchsuchungsbeschlüsse für Häuser, Fahrzeuge und Lagerhallen (V068, 13.12.2026, Betreiberwunsch).
@@ -231,6 +232,7 @@ export async function requestWarrant(p: IvPlayer, kindRaw: string, targetRaw: st
     );
     const id = ins.insertId;
     log.info(`Durchsuchungsbeschluss #${id} beantragt: ${target.label} von ${c.fullName} (${c.characterId}): ${reason}`);
+    logService(c, 'search_warrant_request', `#${id}`, target.label); // LAPSTAFF 14.12.2026: Dienstprotokoll (ohne Begründung)
     notifyPlayer(p, 'green', `Antrag #${id} (${target.label}) gestellt – das DOJ entscheidet.`);
     for (const o of characters.values()) {
       if (o === c || !isDojOnDuty(o) || !memberRight(o, 'approveSearch')) continue;
@@ -267,6 +269,7 @@ export async function decideWarrant(p: IvPlayer, id: number, approve: boolean, n
       remember({ id, kind, targetId: Number(row.target_id), label, ownerId: row.owner_character_id != null ? Number(row.owner_character_id) : null, validUntil: until.getTime(), ownerNotified: false });
     }
     log.info(`Durchsuchungsbeschluss #${id} (${label}) ${approve ? `genehmigt bis ${toDbDateTime(until!)}` : 'abgelehnt'} von ${c.fullName} (${c.characterId})${note ? `: ${note}` : ''}`);
+    logService(c, 'search_warrant_decide', `#${id} ${approve ? 'genehmigt' : 'abgelehnt'}`, label); // LAPSTAFF 14.12.2026: Dienstprotokoll
     notifyPlayer(p, 'green', `Antrag #${id} (${label}) ${approve ? `genehmigt – gültig bis ${fmtDate(until)}` : 'abgelehnt'}.`);
     const requester = onlineByCharacterId(Number(row.requested_by_character_id));
     if (requester) {
@@ -314,6 +317,8 @@ async function notifyOwnerOnce(w: ActiveWarrant, c: Character): Promise<void> {
 function recordAccess(w: ActiveWarrant | undefined, c: Character, action: 'enter' | 'open' | 'seize', source: string, itemId?: number, amount?: number): void {
   if (!w) return;
   void logAction(w, c, action, source, itemId, amount).catch((e) => log.error(`Protokoll Beschluss #${w.id}`, e));
+  // LAPSTAFF 14.12.2026: Beschlagnahmen ins Dienstprotokoll (Betreten/Öffnen nur im Beschluss-Protokoll)
+  if (action === 'seize') logService(c, 'seize_item', `${amount ?? ''}x ${itemId !== undefined ? (itemDef(itemId)?.name ?? `Item ${itemId}`) : ''} (${source})`, `Beschluss #${w.id} ${w.label}`);
   void notifyOwnerOnce(w, c).catch((e) => log.error(`Eigentümer-Mail Beschluss #${w.id}`, e));
 }
 

@@ -6,6 +6,7 @@ import { announceColor } from '../admin/commands/shared';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 import { arg } from '../../shared/validation';
 import { defineSetting } from '../core/server-settings';
+import { logService } from '../fraction/service-log';
 import { MINUTES_MS, scaledSetting, SECONDS_MS } from '../core/tuning';
 
 /**
@@ -101,6 +102,7 @@ export function sendNotification(p: IvPlayer, text: string, eventPrefix: string)
   const last = lastRundmeldung.get(c.characterId) ?? 0;
   if (Date.now() - last < rundmeldungCooldownMs()) return notify(p, 'red', 'Rundmeldung', 'Bitte warte kurz vor der nächsten Rundmeldung.');
   lastRundmeldung.set(c.characterId, Date.now());
+  logService(c, 'broadcast_send', text); // LAPSTAFF 14.12.2026: öffentliche Ansage an alle Spieler (kein Geheimnis), gekürzt auf 255 Zeichen
   // Staats-Rundmeldungen blau (Betreiberwunsch 12.12.2026; Bestand rot)
   announceAll(rundmeldungFractionName(c.fractionId), text, announceColor('blue'), 20);
 }
@@ -189,6 +191,7 @@ export function announceZone(p: IvPlayer, zoneName: string, radius: number, even
     creatorFractionID: c.fractionId,
   };
   activeZones.push(zone);
+  logService(c, 'zone_announce', `${r} m`, zone.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notify(p, 'green', 'Sperrzone', marker.kind === 'ok' ? 'Sperrzone am Kartenmarker erstellt.' : 'Kein Kartenmarker gesetzt – Sperrzone an deiner Position erstellt.');
 
   const fractionName = rundmeldungFractionName(c.fractionId);
@@ -219,6 +222,7 @@ export function cancelZone(p: IvPlayer, zoneId: number, eventPrefix: string): vo
     return;
   }
   const [zone] = activeZones.splice(idx, 1);
+  logService(c, 'zone_cancel', '', zone.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
 
   const fractionName = rundmeldungFractionName(c.fractionId);
   const playerName = `${c.firstname} ${c.lastname}`;
@@ -288,6 +292,7 @@ export function sendMessage(p: IvPlayer, messageType: string, eventPrefix: strin
   const last = lastRundmeldung.get(c.characterId) ?? 0;
   if (Date.now() - last < rundmeldungCooldownMs()) return notify(p, 'red', 'Rundmeldung', 'Bitte warte kurz vor der nächsten Rundmeldung.');
   lastRundmeldung.set(c.characterId, Date.now());
+  logService(c, 'broadcast_scenario', Object.prototype.hasOwnProperty.call(SCENARIOS, messageType) ? SCENARIOS[messageType] : messageType); // LAPSTAFF 14.12.2026
   const fractionName = rundmeldungFractionName(c.fractionId);
   switch (messageType) {
     case 'warentransportstart':

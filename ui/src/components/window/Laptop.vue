@@ -1,6 +1,6 @@
 <template>
     <div class="container">
-        <div class="lap_pos" data-slide="tablet">
+        <div class="lap_pos" data-slide="tablet" :class="{ lap_faded: faded }" @mouseenter="faded = false" @mouseleave="faded = true">
             <div class="lap_laptop"><div class="tab_cam" v-if="$theme.current === 'new'"></div></div>
 			<div id="laptop">
                 <!--------------------------------------- Homescreen Anfang --------------------------------------->
@@ -79,6 +79,8 @@
             return {
                 window: "",
                 page: false,
+                // Maus außerhalb des Tablets/Laptops → leicht durchsichtig, damit man die Umgebung sieht (14.12.2026)
+                faded: false,
                 apps: JSON.parse(this.data),
                 giftsData: null,
                 /*[
@@ -176,6 +178,9 @@
 <style scoped src="../../style/laptop.css"></style>
 <style scoped src="../../style/scrollbar_laptop.css"></style>
 <style scoped>
+/* Maus verlässt das Gerät → durchsichtig; beim Zurückfahren sofort wieder deckend. Beide Designs. */
+.lap_pos { transition: opacity 0.2s ease; }
+.lap_pos.lap_faded { opacity: 0.35; }
 /* Design „Neu“: Tablet statt Laptop – CSS-Gehäuse um denselben Bildschirm (102 × 66 vh, Apps bleiben unverändert),
    Startbildschirm mit Uhr, Dock unten, Ein-/Ausblenden. Alt bleibt unverändert. */
 body.theme-new [data-slide="tablet"] { animation: tab_in 0.38s cubic-bezier(0.2, 0.9, 0.25, 1.04); }

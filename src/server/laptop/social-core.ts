@@ -73,15 +73,20 @@ export function validateProfile(handleRaw: string, nameRaw: string, bioRaw: stri
   return { handle: h.handle, displayName, bio, avatar, notify: notify === true };
 }
 
-/** Beitragstext prüfen: Text oder Bild ist Pflicht; Text höchstens `maxLength` Zeichen (Einstellung) */
-export function validatePost(textRaw: string, image: number, maxLength: number): { text: string; image: number } | string {
+/**
+ * Beitragstext prüfen: Text oder Bild ist Pflicht; Text höchstens `maxLength` Zeichen (Einstellung).
+ * UPLOAD 14.12.2026: `hasPhoto` = eigenes hochgeladenes Foto (docs/specs/UPLOAD-bilder.md) – zählt als Bild; eigenes
+ * Foto und Bild aus der Auswahl schließen sich aus.
+ */
+export function validatePost(textRaw: string, image: number, maxLength: number, hasPhoto = false): { text: string; image: number } | string {
   if (!Number.isInteger(image) || image < 0 || image > SOCIAL_IMAGE_COUNT) return 'Bitte ein Bild aus der Auswahl wählen.';
+  if (hasPhoto && image !== 0) return 'Bitte entweder ein eigenes Foto oder ein Bild aus der Auswahl wählen.';
   const max = Math.min(Math.max(1, Math.floor(maxLength)), SOCIAL_LIMITS.postColumnMax);
   const raw = typeof textRaw === 'string' ? textRaw : '';
   // erst die Länge des Rohtexts nach Bereinigung ohne Kürzung prüfen – nichts stillschweigend abschneiden
   const full = cleanText(raw, SOCIAL_LIMITS.postColumnMax * 4);
   if (full.length > max) return `Der Text darf höchstens ${max} Zeichen lang sein.`;
-  if (!full && image === 0) return 'Schreib etwas oder wähle ein Bild.';
+  if (!full && image === 0 && !hasPhoto) return 'Schreib etwas oder wähle ein Bild.';
   return { text: full, image };
 }
 

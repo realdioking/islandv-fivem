@@ -3,6 +3,7 @@ import { callComponent, callSubComponent } from '../core/nui';
 import { LAPTOP_FORWARDS, LAPTOP_RESPONSES } from './laptop-table';
 import { readWaypoint } from './zones';
 import { locationNames } from './ops';
+import { initUpload } from './upload';
 
 /**
  * PLY-11 Laptop clientseitig (module/window/laptop/**): Weiterleitungen an den Server, Antworten an die
@@ -134,7 +135,13 @@ export function initLaptop(): void {
   onEvent('laptop_contracts_setData', (w: unknown, d: unknown) => callComponent('CONTRACTS', 'setData', [str(w), str(d)], true));
   // IslaPic (13.12.2026, server/laptop/social.ts) – SOCIAL.vue; beim Beitrag mit Ort-Tag hängt der Client Gebiet/Straße an
   for (const a of SOCIAL_ACTIONS) forward(`laptop_social_${a}`);
-  forward('laptop_social_post', 'laptop_social_post', (text, image, withLocation) => (withLocation === true ? [text, image, true, ...locationNames()] : [text, image, false]));
+  // UPLOAD 14.12.2026: 4. Argument der UI = Token des eigenen Fotos; der Server erwartet es hinter Gebiet/Straße
+  forward('laptop_social_post', 'laptop_social_post', (text, image, withLocation, photo) => {
+    const token = typeof photo === 'string' ? photo : '';
+    return withLocation === true ? [text, image, true, ...locationNames(), token] : [text, image, false, '', '', token];
+  });
+  // UPLOAD 14.12.2026: Bild-Upload vom PC (modules/upload.ts) – bisher nutzt ihn nur IslaPic
+  initUpload();
   manual.add('laptop_social_setData');
   onEvent('laptop_social_setData', (w: unknown, d: unknown) => callComponent('SOCIAL', 'setData', [str(w), str(d)], true));
   // Phase 3: Einzelrechte im Verwalten-Fenster (MemberRights.vue in den Fraktions-Apps)
@@ -158,8 +165,16 @@ export function initLaptop(): void {
   for (const pr of ['lsmc', 'lspd', 'fib', 'driving', 'GOVERMENT', 'army']) forward(`laptop_${pr}_dutyTimeActive`, 'laptop_dutytime_open', () => []);
   for (const ev of ['laptop_dutytime_open', 'laptop_dutytime_detail']) forward(ev);
   manual.add('laptop_dutytime_setData');
+  // LAPSTAFF 14.12.2026: DUTYTIME.vue sitzt jetzt im Fenster „Dienstzeiten/Protokoll“ des Verwaltungs-Tabs
+  // (StaffRecords.vue, ref staffRecords) statt in einem eigenen Reiter – Pfad angepasst, Events unverändert
   onEvent('laptop_dutytime_setData', (w: unknown, d: unknown) => {
-    for (const app of ['LSMC', 'LSPD', 'FIB', 'DRIVING', 'GOVERMENT', 'ARMY']) callSubComponent(app, ['dutyTimeComponent'], 'setData', 'setDutyTimeData', [str(w), str(d)]);
+    for (const app of ['LSMC', 'LSPD', 'FIB', 'DRIVING', 'GOVERMENT', 'ARMY']) callSubComponent(app, ['staffRecords', 'dutyTimeComponent'], 'setData', 'setDutyTimeData', [str(w), str(d)]);
+  });
+  // LAPSTAFF 14.12.2026: Dienstprotokoll je Mitglied (SERVICELOG.vue in StaffRecords.vue, server/laptop/service-log.ts)
+  forward('laptop_servicelog_open');
+  manual.add('laptop_servicelog_setData');
+  onEvent('laptop_servicelog_setData', (w: unknown, d: unknown) => {
+    for (const app of ['LSMC', 'LSPD', 'FIB', 'DRIVING', 'GOVERMENT', 'ARMY']) callSubComponent(app, ['staffRecords', 'serviceLogComponent'], 'setData', 'setServiceLogData', [str(w), str(d)]);
   });
   onEvent('laptop_support_setData', (w: unknown, d: unknown) => callComponent('SUPPORT', 'setData', [w, str(d)], true));
   // Haftbefehle (13.12.2026, server/laptop/warrants.ts): Reiter in LSPD/FIB/GOVERMENT (WARRANTS.vue), Hinweis in AKTE.vue

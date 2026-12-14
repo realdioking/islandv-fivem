@@ -13,6 +13,7 @@ import { executorName } from '../laptop/akte';
 import { roundMoney } from '../../shared/math';
 import { S_BAIL_MAX, S_BAIL_MIN_REMAINING, S_BAIL_SHARE } from './settings';
 import { appendAkteNote, DENIED, DOJ, fmtDate, formatMoney, isDojOnDuty, notifyPlayer, onlineByCharacterId } from './common';
+import { logService } from '../fraction/service-log';
 
 /**
  * DOJ-Paket – Kaution (V068, 13.12.2026, Betreiberwunsch).
@@ -232,6 +233,7 @@ export async function setBail(p: IvPlayer, prisonerId: number, amountRaw: number
     const id = ins.insertId;
     log.info(`Kaution #${id} für ${st.name} (${prisonerId}) über ${amount}$ von ${c.fullName} (${c.characterId}): ${reason}`);
     await appendAkteNote(prisonerId, `Kaution #${id} über ${formatMoney(amount)} festgesetzt von ${by}. Grund: ${reason}`).catch((e) => log.error(`Aktenvermerk Kaution #${id}`, e));
+    logService(c, 'bail_set', `#${id}, ${formatMoney(amount)}`, st.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
     notifyPlayer(p, 'green', `Kaution #${id} über ${formatMoney(amount)} für ${st.name} festgesetzt.`);
     if (st.online) {
       notifyPlayer(
@@ -258,6 +260,7 @@ export async function cancelBail(p: IvPlayer, id: number): Promise<string | null
   const prisonerId = Number(row.prisoner_character_id);
   log.info(`Kaution #${id} für ${String(row.prisoner_name)} aufgehoben von ${c.fullName} (${c.characterId})`);
   await appendAkteNote(prisonerId, `Kaution #${id} aufgehoben von ${by}.`).catch((e) => log.error(`Aktenvermerk Kaution #${id}`, e));
+  logService(c, 'bail_cancel', `#${id}`, String(row.prisoner_name ?? '')); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notifyPlayer(p, 'green', `Kaution #${id} aufgehoben.`);
   const t = onlineByCharacterId(prisonerId);
   if (t) notifyPlayer(t.player, 'red', `Deine Kaution #${id} wurde vom DOJ aufgehoben.`);

@@ -34,6 +34,7 @@ import PhoneIsland from "./PhoneIsland"
 import Tutorial from "./Tutorial"
 import Taximeter from "./Taximeter"
 import RaceHud from "./RaceHud"
+import ChecklistPins from "./ChecklistPins" // CHECKAUTO 14.12.2026: angepinnte Testcheckliste-Punkte (nur Testserver)
     
 export default Components.register({
     name: "Hud",
@@ -63,7 +64,8 @@ export default Components.register({
         PhoneIsland,
         Tutorial,
         Taximeter,
-        RaceHud
+        RaceHud,
+        ChecklistPins
     },
     data() {
         return {
@@ -80,6 +82,7 @@ export default Components.register({
                 Tutorial,
                 Taximeter,
                 RaceHud,
+                ChecklistPins,
                 Announce,
             ]
         }

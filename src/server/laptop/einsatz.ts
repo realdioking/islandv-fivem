@@ -8,6 +8,7 @@ import type { IvPlayer } from '../core/player';
 import * as SH from '../fraction/streifen';
 import type { Einsatz } from '../fraction/streifen';
 import { fractionCodename, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
+import { logService } from '../fraction/service-log';
 import { codenameFromDb, fullName, netDate, onlineByName, type CodenameCache } from './streifen';
 
 /**
@@ -187,6 +188,7 @@ export async function createEinsatz(p: IvPlayer, name: string, cap: number, isFa
   if (cap <= 0) return notify(p, 'red', 'Einsatz', 'Cap muss größer als 0 sein!');
   if (notifyForces && !takeNotifySlot(p, c.characterId)) return;
   const e = SH.createEinsatz(name.trim(), cap, c.fractionId, isFactionInternal, creatorDisplayName(c));
+  logService(c, 'mission_create', `Cap ${cap}${isFactionInternal ? ', intern' : ''}`, e.name); // LAPSTAFF 14.12.2026
   notify(p, 'green', 'Einsatz', 'Einsatz erstellt!');
   if (notifyForces) notifyEinsatzkraefte(c.fractionId, e);
   await broadcastEinsaetze(c.fractionId);
@@ -198,6 +200,7 @@ export async function bellEinsatz(p: IvPlayer): Promise<void> {
   if (!c || !inEinsatzService(c)) return;
   if (!takeNotifySlot(p, c.characterId)) return;
   const e = SH.createEinsatz('1199', 33, c.fractionId, false, creatorDisplayName(c));
+  logService(c, 'mission_create', 'Glocke (1199)', e.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notify(p, 'green', 'Einsatz', 'Einsatz 1199 erstellt!');
   notifyEinsatzkraefte(c.fractionId, e);
   await broadcastEinsaetze(c.fractionId);
@@ -214,6 +217,7 @@ export async function updateEinsatz(p: IvPlayer, einsatzId: number, name: string
   const current = SH.registeredCount(einsatzId);
   if (cap < current) return notify(p, 'red', 'Einsatz', `Cap kann nicht kleiner als aktuelle Registrierungen (${current}) sein!`);
   SH.updateEinsatz(einsatzId, name.trim(), cap);
+  logService(c, 'mission_edit', `Cap ${cap}`, name.trim()); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notify(p, 'green', 'Einsatz', 'Einsatz aktualisiert!');
   await broadcastEinsaetze(c.fractionId);
 }
@@ -226,6 +230,7 @@ export async function deleteEinsatz(p: IvPlayer, einsatzId: number): Promise<voi
   if (!e || e.fractionID !== c.fractionId) return notify(p, 'red', 'Einsatz', 'Einsatz nicht gefunden!');
   const einsatzName = e.name;
   SH.deleteEinsatz(einsatzId);
+  logService(c, 'mission_delete', '', einsatzName); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notify(p, 'green', 'Einsatz', `Einsatz '${einsatzName}' gelöscht!`);
   await broadcastEinsaetze(c.fractionId);
 }
@@ -248,6 +253,7 @@ export async function registerStreifen(p: IvPlayer, einsatzId: number): Promise<
     return online ? creatorDisplayName(online) : m;
   });
   if (SH.registerStreife(einsatzId, s.id, s.name, display)) {
+    logService(c, 'mission_join', `Streife ${s.name}`, e.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
     notify(p, 'green', 'Einsatz', 'Streife erfolgreich registriert!');
     await broadcastEinsaetze(e.fractionID);
   } else {
@@ -265,6 +271,7 @@ export async function unregisterStreifen(p: IvPlayer, einsatzId: number, streife
   const allowed = e && (e.fractionID === c.fractionId || (canSeeEinsatz(c, e) && ownStreife?.id === streifenId));
   if (!e || !allowed) return notify(p, 'red', 'Einsatz', 'Einsatz nicht gefunden!');
   if (SH.unregisterStreife(einsatzId, streifenId)) {
+    logService(c, 'mission_leave', `Streife #${streifenId}`, e.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
     notify(p, 'green', 'Einsatz', 'Streife erfolgreich ausgetragen!');
     await broadcastEinsaetze(e.fractionID);
   } else {

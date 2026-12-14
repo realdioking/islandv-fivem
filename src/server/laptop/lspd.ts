@@ -24,6 +24,7 @@ import { inviteCapError } from '../fraction/member-cap';
 import { actorOf, fractionCodename, releaseServiceIdentity, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
 import { canManageUnitMembers, setUnitMembership } from '../fraction/special-unit';
 import { denyManage, notMember } from './staff';
+import { logService, staffTools } from '../fraction/service-log';
 import { clearanceView, isArmyPatrolResponder, setManualClearance, type PatrolClearanceView } from '../fraction/army-patrol';
 
 /**
@@ -212,6 +213,7 @@ export function acceptLspdCall(p: IvPlayer, c: Character, requestId: number): bo
   call.acceptedByCharacterID = c.characterId;
   call.acceptedByFirstName = executor;
   call.acceptedByLastName = '';
+  logService(c, 'call_accept', 'PD-Notruf', call.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   for (const o of characters.values()) {
     // ARMYPAT 14.12.2026: Army im Dienst mit Streifendienst-Freigabe erhält die PD-Meldungen der Leitstelle mit
     if (o.fractionId === LSPD || o.fractionId === FIB || isArmyPatrolResponder(o)) notify(o.player, 'green', 'Notruf angenommen', `${executor} hat den dispatch von ${call.name} angenommen!`);
@@ -230,6 +232,7 @@ export function closeLspdCall(p: IvPlayer, c: Character, requestId: number, plai
   const executor = dispatchExecutorName(c, plainFallback);
   const creator = call.name;
   serviceCalls('lspd').delete(requestId);
+  logService(c, 'call_close', 'PD-Notruf', creator); // LAPSTAFF 14.12.2026: Dienstprotokoll
   for (const o of characters.values()) {
     // ARMYPAT 14.12.2026: Army im Dienst mit Streifendienst-Freigabe ebenfalls
     if (o.fractionId === LSPD || o.fractionId === FIB || o.specialduty || isArmyPatrolResponder(o)) notify(o.player, 'green', 'Dispatch abgeschlossen', `${executor} hat den dispatch von ${creator} abgeschlossen.`);
@@ -358,6 +361,8 @@ export async function manageData(c: Character, fractionId: number, withCivilduty
     /** 13.12.2026: darf Unit-Mitglieder aufnehmen/entfernen (Leitung, Chief, Commander – fraction/special-unit.ts) */
     unitManage: c.fractionId === fractionId && canManageUnitMembers(c),
     members,
+    /** LAPSTAFF 14.12.2026: Knöpfe „Dienstzeiten“/„Protokoll“ (nur eigene Fraktion; der Server prüft beim Öffnen erneut) */
+    staffTools: staffTools(c, fractionId),
   };
 }
 
@@ -380,6 +385,7 @@ export async function addMember(p: IvPlayer, c: Character, playerName: string, f
   const capError = await inviteCapError(c.fractionId);
   if (capError) return notify(p, 'red', 'Einladung', capError);
   sendFractionInvite(t, c.fractionId, c);
+  logService(c, 'member_invite', '', fullName(t)); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
 }
 
@@ -402,6 +408,7 @@ export async function kick(p: IvPlayer, c: Character, accountId: number, cfg: St
   if (t) {
     if (c.fracRank < LEAD_RANK || t.fracRank >= c.fracRank) return deny(p);
     logFractionActivity(t.characterId, false, t.fractionId);
+    logService(c, 'member_kick', `Rang ${t.fracRank}`, fullName(t)); // LAPSTAFF 14.12.2026: Dienstprotokoll
     const sperre = kickSperre(cfg.fractionId, t.fracRank, t.frakInvite);
     if (sperre) t.frakSperre = sperre;
     releaseFractionRoles(t);
@@ -449,6 +456,7 @@ export async function kick(p: IvPlayer, c: Character, accountId: number, cfg: St
     );
   });
   notify(p, 'red', 'Kündigung', `Du hast ${rowName(r)} gekündigt!`);
+  logService(c, 'member_kick', `Rang ${rank}`, rowName(r)); // LAPSTAFF 14.12.2026: Dienstprotokoll
   await refresh();
 }
 
@@ -464,6 +472,7 @@ export async function downrank(p: IvPlayer, c: Character, accountId: number, cfg
     if (t.fracRank >= c.fracRank) return deny(p);
     if (t.fracRank <= 1) return floor();
     t.fracRank--;
+    logService(c, 'member_rank_down', `Rang ${t.fracRank + 1} → ${t.fracRank}`, fullName(t)); // LAPSTAFF 14.12.2026
     notify(p, 'red', 'Rangänderung', `Du hast den Rang von ${fullName(t)} geändert!`);
     notify(t.player, 'red', 'Rangänderung', `Dein Rang wurde von ${fullName(c)} geändert!`);
     await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ?', [t.fracRank, t.characterId]);
@@ -478,6 +487,7 @@ export async function downrank(p: IvPlayer, c: Character, accountId: number, cfg
   const charId = num(r.id);
   await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ? AND `fractionID` = ?', [rank - 1, charId, cfg.fractionId]);
   cfg.onRank?.(charId, rank - 1);
+  logService(c, 'member_rank_down', `Rang ${rank} → ${rank - 1}`, rowName(r)); // LAPSTAFF 14.12.2026
   notify(p, 'red', 'Rangänderung', `Du hast den Rang von ${rowName(r)} geändert!`);
 }
 
@@ -492,6 +502,7 @@ export async function uprank(p: IvPlayer, c: Character, accountId: number, cfg: 
     const levelError = rankLevelError(cfg.fractionId, t.fracRank + 1, t.level, fullName(t));
     if (levelError) return notify(p, 'red', 'Rangänderung', levelError);
     t.fracRank++;
+    logService(c, 'member_rank_up', `Rang ${t.fracRank - 1} → ${t.fracRank}`, fullName(t)); // LAPSTAFF 14.12.2026
     notify(p, 'green', 'Rangänderung', `Du hast den Rang von ${fullName(t)} geändert!`);
     notify(t.player, 'green', 'Rangänderung', `Dein Rang wurde von ${fullName(c)} geändert!`);
     await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ?', [t.fracRank, t.characterId]);
@@ -507,6 +518,7 @@ export async function uprank(p: IvPlayer, c: Character, accountId: number, cfg: 
   const charId = num(r.id);
   await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ? AND `fractionID` = ?', [rank + 1, charId, cfg.fractionId]);
   cfg.onRank?.(charId, rank + 1);
+  logService(c, 'member_rank_up', `Rang ${rank} → ${rank + 1}`, rowName(r)); // LAPSTAFF 14.12.2026
   notify(p, 'green', 'Rangänderung', `Du hast den Rang von ${rowName(r)} geändert!`);
 }
 
@@ -548,6 +560,7 @@ export async function toggleUnitMember(p: IvPlayer, c: Character, fractionId: nu
   const result = await setUnitMembership(actorOf(c), fractionId, characterId, on, 'laptop', { by: c });
   if (!result.ok) return notify(p, 'red', 'Fehler', result.error);
   if (!result.changed) return;
+  logService(c, 'member_unit', on ? 'in die Unit aufgenommen' : 'aus der Unit entfernt', result.name); // LAPSTAFF 14.12.2026
   notify(p, 'red', 'Rangänderung', on ? txt.added(result.name) : txt.removed(result.name));
   const live = characters.get(accountId);
   if (live && live.characterId === characterId) notify(live.player, 'red', 'Rangänderung', on ? txt.targetOn : txt.targetOff);
@@ -575,6 +588,7 @@ export async function toggleFmedic(p: IvPlayer, c: Character, accountId: number,
     if (!allowed) return deny(p);
     if (!t.fmedic && (await capReached())) return notify(p, 'red', 'Cap erreicht', cfg.fmedicCapText);
     t.fmedic = !t.fmedic;
+    logService(c, 'member_unit', t.fmedic ? 'Feldmedic hinzugefügt' : 'Feldmedic entfernt', fullName(t)); // LAPSTAFF 14.12.2026
     notify(p, 'red', 'Rangänderung', text(fullName(t), t.fmedic));
     notify(t.player, 'red', 'Rangänderung', t.fmedic ? 'Du bist nun Feldmedic!' : 'Du bist als Feldmedic entfernt worden!');
     await db().execute('UPDATE `characters` SET `fmedic` = ? WHERE `id` = ?', [t.fmedic ? 1 : 0, t.characterId]);
@@ -587,6 +601,7 @@ export async function toggleFmedic(p: IvPlayer, c: Character, accountId: number,
   if (!current && (await capReached())) return notify(p, 'red', 'Cap erreicht', cfg.fmedicCapText);
   const next = !current;
   await db().execute('UPDATE `characters` SET `fmedic` = ? WHERE `id` = ? AND `fractionID` = ?', [next ? 1 : 0, num(r.id), cfg.fractionId]);
+  logService(c, 'member_unit', next ? 'Feldmedic hinzugefügt' : 'Feldmedic entfernt', rowName(r)); // LAPSTAFF 14.12.2026
   notify(p, 'red', 'Rangänderung', text(rowName(r), next));
 }
 

@@ -253,7 +253,13 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1l4u0ta",
        "text": "`/design neu|alt|standard` mit Rückmeldung",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/design"
+       ],
+       "run": [
+        "/design neu|alt|standard"
+       ]
       },
       {
        "id": "1r0vy32",
@@ -418,7 +424,14 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "jp6wr2",
        "text": "`/announce Test` rot, `/announce Test blue` blau (Text ohne „blue“)",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/announce"
+       ],
+       "run": [
+        "/announce Test",
+        "/announce Test blue"
+       ]
       }
      ]
     },
@@ -843,7 +856,14 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1llrs0j",
        "text": "Admin im Kontrollturm: `/radarstation add 15 Tower Zancudo`, `/radarstation list`",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/radarstation"
+       ],
+       "run": [
+        "/radarstation add 15 Tower Zancudo",
+        "/radarstation list"
+       ]
       },
       {
        "id": "8qva2w",
@@ -858,12 +878,21 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1c94fw5",
        "text": "`/abfangen` ohne Radar-Blips → Hinweis; mit Blips: alle Mitglieder sehen roten Blinker, 4× aktualisiert, nach 2 min weg",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/abfangen"
+       ],
+       "run": [
+        "/abfangen"
+       ]
       },
       {
        "id": "k2eehj",
        "text": "Erneut `/abfangen` innerhalb von 3 min: Abklingzeit; Zivilist: „nur für Fraktionen“",
-       "done": false
+       "done": false,
+       "run": [
+        "/abfangen"
+       ]
       }
      ]
     },
@@ -873,7 +902,10 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "mrfaom",
        "text": "Gang produziert/bestellt/kocht/verkauft → `/heat` zeigt steigenden Wert für f:<Gang>",
-       "done": false
+       "done": false,
+       "run": [
+        "/heat"
+       ]
       },
       {
        "id": "1s9ak9d",
@@ -1043,7 +1075,12 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "8spxma",
        "text": "Neues Fahrzeug spawnen (z. B. `/veh omnisegt`, `/veh manchez3`, `/veh trailers5`): richtige Art (Auto, Motorrad, Anhänger), Elektro tankt an der Ladesäule",
-       "done": false
+       "done": false,
+       "run": [
+        "/veh omnisegt",
+        "/veh manchez3",
+        "/veh trailers5"
+       ]
       }
      ]
     },
@@ -1113,12 +1150,24 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "h5d32p",
        "text": "`/ev create Rennen` → alle bekommen Hinweis; `/eventjoin`; `/ev tp`; `/ev back`",
-       "done": false
+       "done": false,
+       "run": [
+        "/ev create Rennen",
+        "/eventjoin",
+        "/ev tp",
+        "/ev back"
+       ]
       },
       {
        "id": "1m4kay1",
        "text": "`/ev points Vorname Nachname 5`, `/eventtop`; `/ev reward 1 1000` zahlt aufs Konto; `/ev end` meldet Rangliste",
-       "done": false
+       "done": false,
+       "run": [
+        "/ev points Vorname Nachname 5",
+        "/eventtop",
+        "/ev reward 1 1000",
+        "/ev end"
+       ]
       }
      ]
     }
@@ -1168,12 +1217,18 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "g8qntw",
        "text": "`/recreatechar`: Creator mit eigenem Aussehen, ohne Kleidung-Reiter; „Fertig“ → neues Gesicht, alte Kleidung, alter Ort/Dimension",
-       "done": false
+       "done": false,
+       "run": [
+        "/recreatechar"
+       ]
       },
       {
        "id": "nyekj1",
        "text": "Während der Neuerstellung ausloggen → beim Login am alten Ort, Creator öffnet sich wieder; `/restorechar` holt das alte Aussehen zurück",
-       "done": false
+       "done": false,
+       "run": [
+        "/restorechar"
+       ]
       }
      ]
     }
@@ -1248,32 +1303,73 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "vppp5d",
        "text": "`/veh`, `/dv`, `/fixveh`, `/getveh`, `/gotoveh`, `/revive`, `/reviveall`, `/uncuff`, `/rocket`, `/giveitem`",
-       "done": false
+       "done": false,
+       "run": [
+        "/veh",
+        "/dv",
+        "/fixveh",
+        "/getveh",
+        "/gotoveh",
+        "/revive",
+        "/reviveall",
+        "/uncuff",
+        "/rocket",
+        "/giveitem"
+       ]
       },
       {
        "id": "ddd52n",
        "text": "`/createdv` und `/refreshvehicles` (Testserver, Level 7)",
-       "done": false
+       "done": false,
+       "run": [
+        "/createdv",
+        "/refreshvehicles"
+       ]
       },
       {
        "id": "7mbc1t",
        "text": "`/warn`, `/warns`, `/unwarn`: Verwarnung beim Spieler, Liste, Zurücknehmen zählt neu",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/warn",
+        "cmd:/warns",
+        "cmd:/unwarn"
+       ],
+       "run": [
+        "/warn",
+        "/warns",
+        "/unwarn"
+       ]
       },
       {
        "id": "19s0o79",
        "text": "`/tban Vorname Nachname 1 Test`: Spieler nach 10 s getrennt, Login nennt Ablaufdatum, danach wieder möglich; `/unban` hebt auch den Zeitbann auf",
-       "done": false
+       "done": false,
+       "run": [
+        "/tban Vorname Nachname 1 Test",
+        "/unban"
+       ]
       },
       {
        "id": "rbetek",
        "text": "`/acinfo`, `/acpardon`, `/acrelease` (Prison beendet, Geld erstattet, Akte −1), `/acnote`, `/acset`; `/cpjail` mit 1–8 Checkpoints",
-       "done": false
+       "done": false,
+       "run": [
+        "/acinfo",
+        "/acpardon",
+        "/acrelease",
+        "/acnote",
+        "/acset",
+        "/cpjail"
+       ]
       },
       {
        "id": "1hcz0jv",
        "text": "`/fraktionsfahrzeuge`: Setzen (Fraktion, Garage, Modell, Menge) → Fahrzeuge in der Fraktionsgarage; Übersicht; Löschen mit Bestätigung (auch ausgeparkt verschwindet)",
-       "done": false
+       "done": false,
+       "run": [
+        "/fraktionsfahrzeuge"
+       ]
       }
      ]
     },
@@ -1283,7 +1379,13 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "v78mu9",
        "text": "`/rechte` (nur Projektleiter): Suche/Kategorie, Häkchen wirken sofort, Rang zurücksetzen",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/rechte"
+       ],
+       "run": [
+        "/rechte"
+       ]
       },
       {
        "id": "1qako57",
@@ -1353,12 +1455,24 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "rrfbhn",
        "text": "`/settings`: ohne Rang 8 abgelehnt; Payday-Intervall 30 min, Gangwar-Cooldown wirken; ungültige Zahl abgelehnt; „Standard“ setzt zurück; nach Neustart erhalten; Admin-Log vorher/nachher",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/settings"
+       ],
+       "run": [
+        "/settings"
+       ]
       },
       {
        "id": "6vyzxw",
        "text": "`/balance`: Rang 7 ansehen, Rang 8 ändern; Faktor Pistol 0,5 spürbar; Rückgängig; Admin-Log/Webhook mit Vorher/Nachher",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/balance"
+       ],
+       "run": [
+        "/balance"
+       ]
       },
       {
        "id": "1awkchi",
@@ -1543,7 +1657,13 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1am61ff",
        "text": "`/monitor` als Admin; Discord-Warnung bei hohem Lag (optional)",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/monitor"
+       ],
+       "run": [
+        "/monitor"
+       ]
       },
       {
        "id": "bmdzhb",
@@ -1593,7 +1713,13 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1ba2jse",
        "text": "`/acstats 7` liefert Auswertung",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/acstats"
+       ],
+       "run": [
+        "/acstats 7"
+       ]
       },
       {
        "id": "otrug6",
@@ -1603,7 +1729,11 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1y5xsfb",
        "text": "`/support Text` → Ticket im Support-Laptop, übernehmen, antworten, Spieler sieht Antwort, `/ticket 1 Text`",
-       "done": false
+       "done": false,
+       "run": [
+        "/support Text",
+        "/ticket 1 Text"
+       ]
       },
       {
        "id": "1mrdawc",
@@ -1613,17 +1743,32 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1bg1n9t",
        "text": "Neuer Charakter: Tutorial nach Intro, alle 7 Wegpunkte, Belohnung einmal; `/tutorial skip`",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/tutorial",
+        "event:tutorial_skip"
+       ],
+       "run": [
+        "/tutorial skip"
+       ]
       },
       {
        "id": "t36u3y",
        "text": "`/gebiet setzen 3 13` → Kreis in Gangfarbe; Einkommen (Schnellmodus 2 min); `/gebiete`, `/schutzgeld` an Shop 13",
-       "done": false
+       "done": false,
+       "run": [
+        "/gebiet setzen 3 13",
+        "/gebiete",
+        "/schutzgeld"
+       ]
       },
       {
        "id": "5tghpw",
        "text": "Mietwagen am LSIA mieten, abschließen (L), Motor (O), Rückgabe mit Kaution; `/firmenverleih`",
-       "done": false
+       "done": false,
+       "run": [
+        "/firmenverleih"
+       ]
       },
       {
        "id": "cxrexb",
@@ -1763,7 +1908,13 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "pkrb4s",
        "text": "Unsichtbarer Berg (Tongva Hills): GTA komplett neu starten, dann `/mapdiag` an der Stelle, Ausgabe weitergeben; `/mapdiag ipl hei_cs1_05 aus/an`; zusätzlich `/mapdiag weston an` am Anwesen (ca. -2600/1875/166): Hang und Anwesen sichtbar/begehbar? Ergebnis (Weston-Kandidaten aktiv x/15) weitergeben, danach `/mapdiag weston aus`",
-       "done": false
+       "done": false,
+       "run": [
+        "/mapdiag",
+        "/mapdiag ipl hei_cs1_05 aus/an",
+        "/mapdiag weston an",
+        "/mapdiag weston aus"
+       ]
       },
       {
        "id": "16jt6o4",
@@ -1803,7 +1954,12 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1csbw2s",
        "text": "Hypothek (Schnellmodus): Haus mit 3 Mahnungen → Hypothek-Meldung + Handy, roter Hinweis an der Haustür, Erinnerungen, `/kredit` auslösen bzw. `/kredit automatisch an`, ohne Auslösen nach 20 min verstaatlicht (Auszahlung, Meldung beim nächsten Login), `/hypothekverlaengern`",
-       "done": false
+       "done": false,
+       "run": [
+        "/kredit",
+        "/kredit automatisch an",
+        "/hypothekverlaengern"
+       ]
       },
       {
        "id": "1qyw0vf",
@@ -1863,7 +2019,10 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "op1bt1",
        "text": "FIB-Lobby (ca. 105/-745/45): Erdgeschoss sichtbar, Jumppoints 2 und 12; `/mapdiag` zeigt FIBlobby aktiv",
-       "done": false
+       "done": false,
+       "run": [
+        "/mapdiag"
+       ]
       },
       {
        "id": "61vw5g",
@@ -1878,7 +2037,15 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "6hb0sz",
        "text": "Hypothek (Schnellmodus 20 min): Beginn nach 3 verpassten Raten, Erinnerungen, Login-Meldung, Auslösen, Opt-in, Verstaatlichung offline, `/hypotheken`, `/hypothekverlaengern`",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/hypotheken",
+        "cmd:/hypothekverlaengern"
+       ],
+       "run": [
+        "/hypotheken",
+        "/hypothekverlaengern"
+       ]
       },
       {
        "id": "1421p41",
@@ -1943,7 +2110,10 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1nd4vn",
        "text": "Weston-Anwesen: `/mapdiag weston an` lädt Hang/Anwesen (ingame bestätigt 13.12.2026)",
-       "done": true
+       "done": true,
+       "run": [
+        "/mapdiag weston an"
+       ]
       },
       {
        "id": "176fa3c",
@@ -1963,7 +2133,10 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "eq7mrb",
        "text": "Kick/Kündigung/`/sf`-Wechsel: Dienstnummer und Codename leer, Verlauf „Austritt“/„Admin /sf“",
-       "done": false
+       "done": false,
+       "run": [
+        "/sf"
+       ]
       },
       {
        "id": "6k5w76",
@@ -1973,7 +2146,10 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1rq9ksk",
        "text": "Testserver: X ins Leere → eigenes Menü (fesseln/lösen, Geld geben, durchsuchen), Lizenz/Haftbefehl an sich selbst, `/ban` auf sich abgelehnt",
-       "done": false
+       "done": false,
+       "run": [
+        "/ban"
+       ]
       },
       {
        "id": "1wkxgdr",
@@ -2053,7 +2229,10 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1pgk511",
        "text": "Weston-Anwesen ohne `/mapdiag`: nach Serverneustart und GTA-Neustart Hang/Anwesen sofort da, kein Durchfallen; aus der Ferne (> 200 m) keine falschen LODs/Flackern",
-       "done": false
+       "done": false,
+       "run": [
+        "/mapdiag"
+       ]
       },
       {
        "id": "czpfut",
@@ -2088,7 +2267,14 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "j6j16",
        "text": "`/checkliste` auf dem Testserver öffnet das Fenster (Maus an, ESC/X schließt); ohne `islandv_testserver true` kommt „Nur auf dem Testserver verfügbar.“",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/checkliste",
+        "event:checklist_opened"
+       ],
+       "run": [
+        "/checkliste"
+       ]
       },
       {
        "id": "inawnv",
@@ -2163,7 +2349,10 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "kw6kpd",
        "text": "Lotto: `/gotopos 186.81 -893.83 30.71` – NPC steht sauber an der Gebäudefront, Blip „Lotto-Annahme Würfelpark“, E öffnet das Menü",
-       "done": false
+       "done": false,
+       "run": [
+        "/gotopos 186.81 -893.83 30.71"
+       ]
       },
       {
        "id": "itbzx6",
@@ -2223,12 +2412,22 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "yh93n4",
        "text": "Suspendierung aufheben bzw. `/unsuspend` bei nicht Suspendierten → Meldung „nicht suspendiert“, keine Mail",
-       "done": false
+       "done": false,
+       "run": [
+        "/unsuspend"
+       ]
       },
       {
        "id": "dp4obz",
        "text": "`/dienst Vorname Nachname` auf Spieler mit Zivilwaffen, danach Dienst beenden → Zivilwaffen unverändert, nicht doppelt; log_admin-Eintrag vorhanden (ebenso `/settv`, `/setfs`, `/remfs`, `/sf`)",
-       "done": false
+       "done": false,
+       "run": [
+        "/dienst Vorname Nachname",
+        "/settv",
+        "/setfs",
+        "/remfs",
+        "/sf"
+       ]
       },
       {
        "id": "14b97p1",
@@ -2243,7 +2442,10 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1i9k91c",
        "text": "`/event halloween`: E am Export-Händler, Lotto-Stand, Rathaus funktioniert; an der Lagerhalle öffnet sich nichts",
-       "done": false
+       "done": false,
+       "run": [
+        "/event halloween"
+       ]
       },
       {
        "id": "11g8rbf",
@@ -2333,7 +2535,10 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1ngjgaf",
        "text": "Tresor aufbrechen, dann `/szenariocap` (Rang 3): 1 Sieg Angreifer; nächster Start dieser Fraktion: Staat 11",
-       "done": false
+       "done": false,
+       "run": [
+        "/szenariocap"
+       ]
       },
       {
        "id": "1ewhmop",
@@ -2343,7 +2548,10 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "108q75f",
        "text": "`/szenariocap reset <ID>`: Rang 8 → Admin-Log-Eintrag, Bilanz 0; Rang 3 → keine Berechtigung",
-       "done": false
+       "done": false,
+       "run": [
+        "/szenariocap reset <ID>"
+       ]
       },
       {
        "id": "1ti42m3",
@@ -2373,7 +2581,10 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "jayfwy",
        "text": "Dienstzeit: SAPD in den Dienst, ein paar Minuten laufen, abmelden → Laptop „Dienstzeiten“ zeigt den Abschnitt mit passender Dauer",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:laptop_dutytime_open"
+       ]
       },
       {
        "id": "4tdwp2",
@@ -2383,52 +2594,109 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1vu1fuz",
        "text": "Dienstzeit: Leitung (Rang ≥ 10) sortiert die Liste, öffnet Detail; `dutyTime.minHoursSapd` = 1 → Mitglieder darunter rot; Rang 3 sieht keine Mitgliederliste",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:laptop_dutytime_detail"
+       ]
       },
       {
        "id": "w7e1zl",
        "text": "Kaution: DOJ (Rang ≥ 4, im Dienst) setzt Kaution; Dritter zahlt im Laptop per Karte → Häftling sofort frei, DOJ-Kasse steigt, Aktenvermerk; `/kaution` in bar durch den Häftling; zwei gleichzeitige Zahlungen → nur einer belastet",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:laptop_justice_setBail",
+        "event:laptop_justice_payBail",
+        "cmd:/kaution"
+       ],
+       "run": [
+        "/kaution"
+       ]
       },
       {
        "id": "1mrrgt1",
        "text": "Anwalt: DOJ-Leitung erteilt Zulassung an Zivilisten; Anwaltsausweis zeigen; Mandat anfragen, Mandant stimmt zu, Akte öffnen (ohne interne Notiz); Anwaltsliste für alle sichtbar",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:laptop_justice_grantLicense",
+        "event:laptop_justice_requestMandate",
+        "event:yesNo_lawyerMandate",
+        "event:laptop_justice_clientFile"
+       ]
       },
       {
        "id": "wftyng",
        "text": "Beschluss Haus: SAPD beantragt, DOJ (Rang ≥ 6) genehmigt; abgeschlossenes Haus und Keller betreten, etwas aus dem Hauslager nehmen → Protokoll-Eintrag, Eigentümer-Mail; nach Ablauf (Schnellmodus 10 min) Abschlussmail",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:laptop_justice_requestWarrant",
+        "event:laptop_justice_decideWarrant"
+       ]
       },
       {
        "id": "nbe75i",
        "text": "Beschluss Fahrzeug: `/beschluss` am Fahrzeug öffnet Schloss und Kofferraum, nach 10 min wieder verriegelt; ohne Beschluss unverändert, FIB-Brechstange funktioniert weiter; Lagerhalle mit Beschluss betretbar",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/beschluss"
+       ],
+       "run": [
+        "/beschluss"
+       ]
       },
       {
        "id": "z6gjer",
        "text": "Kalender: Team (Rang 6) legt in der Handy-App einen Termin in 5 min mit Position an → Ankündigung und Blip zum Start, nach Ende weg; Icon der App wird angezeigt (Alt/Neu)",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:calendar_saveEntry"
+       ]
       },
       {
        "id": "hmn4ht",
        "text": "Kalender: Rang 7 Doppel-Payday ×2 jetzt, `/givepayday` → verdoppelt, mit Gutschein bleibt ×2; „Bonus Jobs“ ×1,5 → Trucker-Lohn +50 %; Erinnerung 10 min → genau eine Benachrichtigung; Neustart während Effekt → wieder aktiv ohne zweite Ankündigung; `/kalender löschen <ID>` beendet sofort",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/givepayday",
+        "cmd:/kalender",
+        "event:calendar_setReminder"
+       ],
+       "run": [
+        "/givepayday",
+        "/kalender löschen <ID>"
+       ]
       },
       {
        "id": "1pf6wv9",
        "text": "Fehlermeldungen: im NUI einen Fehler auslösen → nach ca. 15 s `/fehler` zeigt ihn, Discord meldet einmal",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/fehler"
+       ],
+       "run": [
+        "/fehler"
+       ]
       },
       {
        "id": "x6lqvh",
        "text": "Wirtschaftsbericht: `/wirtschaft neu` (Projektleitung) → plausible Summen; am Folgetag 06:00 Discord-Bericht mit Vortagsvergleich",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/wirtschaft"
+       ],
+       "run": [
+        "/wirtschaft neu"
+       ]
       },
       {
        "id": "1hpbouk",
        "text": "Support: `/support Test` im Fahrzeug neben Mitspieler → Ticket zeigt Kontext (Fahrzeug, Geld, Gebiet/Straße, Mitspieler); Spieler in anderer Dimension erscheint nicht; nach einem Tod „Letzter Tod“ mit Waffe/Täter",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/support"
+       ],
+       "run": [
+        "/support Test"
+       ]
       }
      ]
     }
@@ -2448,7 +2716,19 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1vr91sz",
        "text": "Auftragsbrett: Gang stellt Auftrag über 1.000 $ ein → Geld sofort weg; Zivilist sieht nur Decknamen, nimmt an, schreibt Nachricht; Auftraggeber bestätigt → 950 $ beim Auftragnehmer; Zurückziehen ohne Auftragnehmer → volle Erstattung; abgelaufener Auftrag mit Auftragnehmer in `/auftragsmeldungen`, `/auftrag <ID> erstatten Test` im Admin-Log",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:laptop_contracts_open",
+        "event:laptop_contracts_accept",
+        "event:laptop_contracts_confirm",
+        "event:laptop_contracts_withdraw",
+        "cmd:/auftragsmeldungen",
+        "cmd:/auftrag"
+       ],
+       "run": [
+        "/auftragsmeldungen",
+        "/auftrag <ID> erstatten Test"
+       ]
       },
       {
        "id": "1liyq2u",
@@ -2458,22 +2738,57 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1095jkz",
        "text": "Geldwäsche: `/waschadmin punkt add Test`, Schwarzgeld geben, `/waschen 2000` → nach Dauer (Schnellmodus 30 s) `/waschen abholen` 1.400 $; Firma mit `/waschadmin firma <ID> an` → `/waschen 4000` am Businesskonto → 3.000 $ auf dem Firmenkonto; ohne Freischaltung abgelehnt",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/waschadmin",
+        "cmd:/waschen"
+       ],
+       "run": [
+        "/waschadmin punkt add Test",
+        "/waschen 2000",
+        "/waschen abholen",
+        "/waschadmin firma <ID> an",
+        "/waschen 4000"
+       ]
       },
       {
        "id": "16wn5jo",
        "text": "Schmuggel: Vespucci-Bootsgarage `/schmuggel start`, Boot, nach Paleto → Army im Dienst sieht kurz Blip; Ankunft → 100 Bündel Schwarzgeld; Luftroute unter 80 m → kein Blip, darüber Blip; Schmuggler fesseln und Kiste nehmen → Auftrag scheitert",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/schmuggel"
+       ],
+       "run": [
+        "/schmuggel start"
+       ]
       },
       {
        "id": "1x42ut7",
        "text": "Rennen: `/strecke neu Test`, zwei `/strecke cp`, `/strecke fertig` → Blip am Start; eigenes Auto E → Countdown hält fest, Checkpoints, HUD, Zielmeldung, Zeit in der App; Aussteigen/Fahrzeugwechsel → Abbruch; Fraktionsfahrzeug abgelehnt; Lobby mit zwei Spielern → Platzierung; `/tp` während Lauf → Abbruch ohne Anti-Cheat-Eintrag",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/strecke",
+        "event:races_request"
+       ],
+       "run": [
+        "/strecke neu Test",
+        "/strecke cp",
+        "/strecke fertig",
+        "/tp"
+       ]
       },
       {
        "id": "q5q7mx",
        "text": "Wettbewerbe: Fisch fangen → Meldung „Art: x,xx kg“, App zeigt Eintrag und Platz; Tier erlegen und ausnehmen → Jagdpunkte; Schnellmodus nach 10 min → Ankündigung und Bankgutschrift (auch für ausgeloggte Gewinner beim Login); `/turnier start fisch 10` → Turnier-Reiter, Sieger nach 10 min; `/turnier abbrechen` zahlt nichts",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:competition_request",
+        "cmd:/turnier"
+       ],
+       "run": [
+        "/turnier start fisch 10",
+        "/turnier abbrechen"
+       ]
       },
       {
        "id": "1505l52",
@@ -2483,7 +2798,11 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "ei71qk",
        "text": "Wartung: X am eigenen Auto → „Wartung“ zeigt km und nächste Wartung, Bestandsauto nicht überfällig; `maintenance.oilIntervalKm` 50 und fahren → Meldung, rotes Öl-Feld im HUD; Mechaniker-Auftrag → Halter zahlt, Anteile kommen an, Hinweis weg; Selbstbedienung an Tankstelle; wegfahren während der Arbeit → Abbruch ohne Zahlung",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:menu_veh_maintenance",
+        "event:menu_in_veh_maintenance"
+       ]
       }
      ]
     }
@@ -2553,7 +2872,10 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "rt5dxm",
        "text": "Leitstelle übernehmen, Streifenwagen fährt → Blip folgt flüssig; Leitstelle abgeben → Blips weg",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/leitstelle"
+       ]
       },
       {
        "id": "dv3iix",
@@ -2563,12 +2885,18 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "ywnxto",
        "text": "Jemanden tragen → Springen/Einsteigen gesperrt, nach Absetzen frei; Tacho zählt flüssig, im Stand 0",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:menu_ped_carry"
+       ]
       },
       {
        "id": "4whnv2",
        "text": "Kleidungsladen: gleiche Ware in gleicher Reihenfolge; Tagesbonus kommt einmal, bleibt nach Relog",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:clothShop_buy"
+       ]
       },
       {
        "id": "1he390f",
@@ -2578,22 +2906,36 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "90dxmt",
        "text": "Kaution festsetzen, Haft absitzen, neu einsperren → alte Kaution nicht bezahlbar, neue festsetzbar",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:laptop_justice_setBail",
+        "hook:prisonerJailed"
+       ]
       },
       {
        "id": "1pzhad4",
        "text": "Badfrak startet Szenario ohne Staat und bricht ab → /szenariocap unverändert, Neustart 10 min gesperrt; mit Beamten im Umkreis abbrechen → Staatssieg",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/szenariocap"
+       ]
       },
       {
        "id": "4p23an",
        "text": "Ohne Effekt-Recht Ende eines 2×-Payday-Termins ändern → Fehlermeldung; Titel ändern → klappt",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:calendar_saveEntry"
+       ]
       },
       {
        "id": "19soj6g",
        "text": "Spieler A schließt Kautionszahlung mit ESC → B kann spätestens nach 2 min zahlen, Häftling sofort per /kaution",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:laptop_justice_payBail",
+        "cmd:/kaution"
+       ]
       },
       {
        "id": "137ytm2",
@@ -2603,7 +2945,10 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1krwdzn",
        "text": "Schmuggel: Admin-Teleport mit Kiste → läuft weiter; Kiste weitergeben → Empfänger-Lieferung scheitert; im Boot am Start kreisen, dann Auto → „zu wenig damit unterwegs“",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/schmuggel"
+       ]
       },
       {
        "id": "1vceb6z",
@@ -2638,27 +2983,44 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "y55j0m",
        "text": "Funk-PTT in Kanal 200 und Fraktionskanal: hörbar mit Funk-Effekt, HUD zeigt Namen; ohne Recht nicht hörbar; Dauerfunk → PTT → aus",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:funk_setFunkKanal"
+       ]
       },
       {
        "id": "1ay58gm",
        "text": "Telefon 1:1, Gruppenanruf, Lautsprecher; nach Auflegen niemand mehr verbunden",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:smartphone_call",
+        "event:smartphone_callAccept"
+       ]
       },
       {
        "id": "n5jixt",
        "text": "F1 bzw. /mute: nicht mehr hörbar (Nähe, Funk, Telefon), HUD „Stumm“ in beiden Designs; Tote und /spy stumm; nach Relog wieder an",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/mute",
+        "event:voice_toggleMute"
+       ]
       },
       {
        "id": "tjiee0",
        "text": "Handy → Einstellungen: Effekte/Stärke/Lautstärke wirken hörbar und bleiben nach Relog",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:voice_setFx"
+       ]
       },
       {
        "id": "1yzok9b",
        "text": "/befehle als Normalspieler: Fenster nur mit erlaubten Befehlen; als Admin Rang 3: Team ab Rang 1/3; Filter, Sprungmarken, Klick → Chat mit Befehl; ESC schließt, Maus weg",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/befehle"
+       ]
       },
       {
        "id": "121n3n7",
@@ -2668,17 +3030,28 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "z8k0yi",
        "text": "Saison im Kalender anlegen, Zeit fahren → 25 Punkte in Rennen-App „Saison“ und /saison; Saison mit vergangenem Ende → Auswertung einmal, „Letzte Saison“ gefüllt",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:calendar_saveSeason",
+        "cmd:/saison",
+        "event:races_requestSeason"
+       ]
       },
       {
        "id": "o0tref",
        "text": "Einbruch: Schmuck/Uhren als Beute mit Icon; /hehleradmin punkt add Test → NPC ohne Blip, Verkauf zahlt Schwarzgeld + Rest bar; SAPD im Dienst abgelehnt; Tageslimit",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/hehleradmin"
+       ]
       },
       {
        "id": "1v673y1",
        "text": "Erfolge „Untergrund“ für Einbruch/Schmuggel/Geldwäsche zählen; Symbole sichtbar",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:achievements_request"
+       ]
       },
       {
        "id": "19nhewx",
@@ -2708,7 +3081,10 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "1teai0b",
        "text": "/restart 1 mit mehreren Spielern: alle gespeichert, Konsole ohne „DATENVERLUST“",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/restart"
+       ]
       },
       {
        "id": "iwxbjz",
@@ -2733,7 +3109,10 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "ymnl7g",
        "text": "Blitzer mit 60, 150 und 300 km/h: jeweils geblitzt",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:speedCamera_sendShot"
+       ]
       },
       {
        "id": "698w9l",
@@ -2753,12 +3132,18 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "97e19g",
        "text": "Rucksack 238 an Spieler mit Rucksack 202 geben: „Die Person hat bereits einen anderen Rucksack!“",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:inventory_giveItem"
+       ]
       },
       {
        "id": "i4zcgv",
        "text": "Essen, dann Zigarette: Hunger sinkt erst nach ~15 min",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:inventory_useItem"
+       ]
       },
       {
        "id": "1so9uoj",
@@ -2788,12 +3173,24 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "e6fckb",
        "text": "/rechte: Mindestrang je Recht wirkt sofort für alle höheren Ränge; „Niemand“; Zurücksetzen je Recht/Kategorie",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/rechte",
+        "event:rights_setMinRank",
+        "event:rights_reset",
+        "event:rights_resetCategory"
+       ]
       },
       {
        "id": "7mfog5",
        "text": "/vmute <ID> 2 Test: Ziel stumm (Nähe/Funk/Telefon), HUD mit Restzeit in beiden Designs, F1 hebt nicht auf, Relog/Charakterwechsel bleibt, nach 2 min frei; gleich-/höherrangiges Ziel abgelehnt",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/vmute"
+       ],
+       "run": [
+        "/vmute <ID> 2 Test"
+       ]
       },
       {
        "id": "u9e3dj",
@@ -2803,7 +3200,14 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "17uum2n",
        "text": "/defcon 2 → Army „Streifendienst freigegeben“, Army-App zeigt Quelle; /defcon 4 → entzogen; SAPD R8 im Laptop erteilen bei DEFCON 4; Handy-Notruf ans PD erreicht Army mit Freigabe",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/defcon"
+       ],
+       "run": [
+        "/defcon 2",
+        "/defcon 4"
+       ]
       },
       {
        "id": "1q9be4h",
@@ -2813,31 +3217,141 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "vq4n3z",
        "text": "Heat: Einbruch +12, Ladenraub +20, Schmuggel +30, 10.000 $ Wäsche +8, Wilderei +2; Hehler 20.000 $ → Tipp „Hehlerei“; F10-Zugriff ab Rang 5 schließt den Hehler",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/heat"
+       ]
       },
       {
        "id": "1truuvk",
        "text": "Profil-App „Ziele“: Ziele, Fortschritt, Tauschen; Gemeinschaftsziel per /gemeinschaftsziel setzen → Doppel-Payday startet einmal",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:goals_request",
+        "event:goals_reroll",
+        "cmd:/gemeinschaftsziel"
+       ]
       },
       {
        "id": "1lh66nn",
        "text": "Kontoauszug im Handy und am ATM; Firma mit Kasse/Fahrzeug schließen → Geld und Fahrzeug beim Inhaber",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:bank_statement"
+       ]
       },
       {
        "id": "1ex8u0r",
        "text": "Tausch: Bereit/Bestätigen, Änderung setzt zurück, Item während Tausch gesperrt; Abbruch bei > 5 m/Tod/Disconnect; X-Menü (12 Segmente) Beschriftungen",
-       "done": false
+       "done": false,
+       "auto": [
+        "event:trade_ready",
+        "event:trade_confirm",
+        "event:trade_cancel"
+       ]
       },
       {
        "id": "xlh2o2",
        "text": "/umkleide im eigenen Haus; Besichtigung freies Haus (Countdown, Kaufen, Rückkehr); Busrunde zählt Berufserfahrung",
-       "done": false
+       "done": false,
+       "auto": [
+        "cmd:/umkleide",
+        "event:house_view"
+       ],
+       "run": [
+        "/umkleide"
+       ]
       },
       {
        "id": "14jtou3",
        "text": "/wartung an 1 30 Test → Nicht-Team abgewiesen, Team kommt rein; /konsistenz neu; Support-Laptop „Itemfluss“",
+       "done": false,
+       "auto": [
+        "cmd:/wartung",
+        "cmd:/konsistenz",
+        "event:laptop_support_itemflow_search"
+       ],
+       "run": [
+        "/wartung an 1 30 Test",
+        "/konsistenz neu"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "32. Welle 5 (14.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "10ofa1",
+       "text": "Kachel Army-Streifendienst in SAPD, FIB und Army (Alt und Neu): gleiche Höhe wie DEFCON, Erteilen/Entziehen, Tooltip",
+       "done": false
+      },
+      {
+       "id": "yk3vv7",
+       "text": "Verwaltung als Rang 3: nur beim eigenen Namen „Dienstzeiten“, kein „Protokoll“; als Rang 10: Dienstzeiten aller, Protokoll mit Filter und „Ältere Einträge laden“",
+       "done": false
+      },
+      {
+       "id": "qo29nn",
+       "text": "Nach Dienst an/aus, Notruf, Streife, Akte bearbeiten: Einträge erscheinen im Protokoll",
+       "done": false
+      },
+      {
+       "id": "fdqfia",
+       "text": "Tablet/Laptop: Maus raus → durchsichtig, Maus rein → deckend",
+       "done": false
+      },
+      {
+       "id": "1cu9lk9",
+       "text": "IslaPic › Neuer Beitrag › „Foto vom PC wählen“ – Dialog öffnet, Vorschau, Feed (auch ein zweites Mal in derselben Sitzung)",
+       "done": false
+      },
+      {
+       "id": "fu4cwb",
+       "text": "IslaPic › Bild mit Win+Umschalt+S kopieren, ins Upload-Feld, Strg+V – Upload startet",
+       "done": false
+      },
+      {
+       "id": "h6dgzn",
+       "text": "IslaPic › Profil bearbeiten › eigenes Foto – erscheint in Navigation, Beiträgen, Kommentaren, Profil",
+       "done": false
+      },
+      {
+       "id": "h30yvk",
+       "text": "Team (Rang 3): /bildloeschen <Bild-ID> <Grund> – „Bild entfernt“, Inhaber benachrichtigt, Admin-Log",
+       "done": false
+      },
+      {
+       "id": "10x5kyk",
+       "text": "Startlog „Bild-Upload: Ablage …“ ohne Fehler; https://…/islandv/img/<token>.jpg öffnet im Browser",
+       "done": false
+      },
+      {
+       "id": "ml9mr9",
+       "text": "/checkliste: „/defcon 2“ zweimal „Ausführen“ → DEFCON 2 aktiv; ohne Recht → Fehlermeldung",
+       "done": false,
+       "auto": [
+        "cmd:/checkliste"
+       ]
+      },
+      {
+       "id": "ph6jgj",
+       "text": "/vmute-Punkt: <ID> vorbelegt; „abc“ → „ID: nur eine Zahl erlaubt.“",
+       "done": false
+      },
+      {
+       "id": "1uqv9lg",
+       "text": "Markierten Punkt auslösen (z. B. /heat) → zweiter Tester sieht „automatisch erkannt · Name · Zeit“, Punkt bleibt offen",
+       "done": false
+      },
+      {
+       "id": "10or4eg",
+       "text": "3 Punkte anpinnen → HUD-Liste (Alt und Neu); 4. Pin → Fehlermeldung; Relog → da; Punkt auf ok → verschwindet",
        "done": false
       }
      ]

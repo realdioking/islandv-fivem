@@ -9,6 +9,7 @@ import { onClient } from '../core/events';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { medicCallById, medicCalls, removeMedicCall } from '../death/medic-calls';
+import { logService } from '../fraction/service-log';
 import { registerLaptopInvites } from './invites';
 import { RUNDMELDUNG_MAX_TEXT, sendNotification } from './rundmeldung';
 import { Fraction } from '../../shared/fractions';
@@ -93,6 +94,7 @@ export function removeRequest(p: IvPlayer, c: Character, requestId: number): voi
   if (!call) return;
   if (call.acceptedByCharacterID === null) return notify(p, 'red', 'Fehler', 'Du musst den Notruf zuerst annehmen!');
   removeMedicCall(requestId);
+  logService(c, 'call_close', '', call.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   const name = executorName(c);
   for (const o of medicsOnline()) notify(o.player, 'red', 'Abgeschlossen', `Der Notruf von ${call.name} wurde von ${name} abgeschlossen!`);
 }
@@ -109,6 +111,7 @@ export async function addEhk(p: IvPlayer, c: Character, playerName: string): Pro
   if (t.characterId === c.characterId && !allowSelfTarget()) return notify(p, 'red', 'Information', 'Du kannst dir den Erste-Hilfe-Schein nicht selbst ausstellen!');
   t.firstAid = true;
   await db().execute('UPDATE `characters` SET `firstAid` = 1 WHERE `id` = ?', [t.characterId]);
+  logService(c, 'medic_ehk', '', fullName(t)); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notify(p, 'green', 'Information', `Du hast ${fullName(t)} den Erste-Hilfe-Schein ausgestellt!`);
   notify(t.player, 'green', 'Information', 'Du hast den Erste-Hilfe-Schein bekommen!');
 }

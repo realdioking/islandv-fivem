@@ -13,6 +13,8 @@ import { scaledSetting, SECONDS_MS } from '../core/tuning';
 import { arg } from '../../shared/validation';
 import { formatGermanDateTime, parseDbDate } from '../../shared/datetime';
 import { hasTablet } from './market';
+import { AVATAR_PHOTO_SQL, POST_PHOTO_SQL, registerSocialPhotos, resolveAvatarPhoto, resolvePostPhoto } from './social-photos';
+import { UPLOAD_RIGHTS, uploadClientInfo } from '../uploads/uploads';
 import {
   Cooldown,
   locationTag,
@@ -31,8 +33,11 @@ import {
  * IslaPic – Foto-/Social-App im Tablet (Betreiberwunsch 13.12.2026, docs/specs/SOCIAL-app.md, Migration V074).
  *
  * - Profil je Charakter: eindeutiger Handle (@name), Anzeigename, Bio, Profilbild aus fester Auswahl.
- * - Beiträge: Text (Höchstlänge einstellbar), optional Bild aus fester Auswahl (keine Uploads, keine URLs) und Ort-Tag
+ * - Beiträge: Text (Höchstlänge einstellbar), optional Bild aus fester Auswahl (keine URLs) und Ort-Tag
  *   (Gebiet/Straße vom Client wie beim Support-Kontext). Feed „Gefolgt“ (gefolgte + eigene) und „Entdecken“ (alle).
+ *   UPLOAD 14.12.2026 (Betreiberwunsch, docs/specs/UPLOAD-bilder.md): zusätzlich eigenes Foto vom PC für Beiträge und
+ *   Profilbild (social-photos.ts, uploads/uploads.ts) – nur eigene, nicht gelöschte Uploads; an die App geht nur der
+ *   Token, die App baut daraus die https-Adresse des Servers. Vom Team gelöschte Fotos erscheinen als „Bild entfernt“.
  * - Likes, Kommentare, Folgen; Benachrichtigung an den Empfänger (falls online mit Tablet und nicht abgeschaltet),
  *   gedrosselt je Empfänger (social.notifyCooldownSeconds), unterdrückte Ereignisse werden mitgezählt.
  * - Eigene Beiträge/Kommentare löschen (Soft Delete), Kommentare unter eigenen Beiträgen ebenfalls.
@@ -84,6 +89,8 @@ export interface SocialProfileView {
   achievements: AchievementBadge | null;
   /** nur für das eigene Profil: Abzeichen ist für andere verborgen */
   achievementsHidden: boolean;
+  /** UPLOAD: Token des eigenen Profilfotos ('' = Emoji-Avatar aus der Auswahl) */
+  avatarPhoto: string;
 }
 export interface SocialPostView {
   id: number;
@@ -98,12 +105,20 @@ export interface SocialPostView {
   comments: number;
   liked: boolean;
   own: boolean;
+  /** UPLOAD: Token des eigenen Fotos ('' = keins) */
+  photo: string;
+  /** UPLOAD: Foto vom Team gelöscht („Bild entfernt“) */
+  photoRemoved: boolean;
+  /** UPLOAD: Token des Profilfotos des Autors */
+  avatarPhoto: string;
 }
 export interface SocialCommentView {
   id: number;
   handle: string;
   displayName: string;
   avatar: number;
+  /** UPLOAD: Token des Profilfotos */
+  avatarPhoto: string;
   text: string;
   createdAt: string;
   own: boolean;
@@ -118,6 +133,8 @@ const when = (v: unknown) => {
   const d = parseDbDate(v);
   return d ? formatGermanDateTime(d) : '';
 };
+/** UPLOAD: Bild-Token aus einer Unterabfrage ('' = keins) */
+const token = (v: unknown) => (typeof v === 'string' ? v : '');
 /** Profil nicht (mehr) gesperrt – SQL-Bedingung für den Alias `pr` */
 const NOT_BANNED = '(pr.`banned_until` IS NULL OR pr.`banned_until` <= NOW())';
 
@@ -133,11 +150,13 @@ interface OwnProfile {
   handleChangedAt: Date | null;
   bannedUntil: Date | null;
   banReason: string;
+  /** UPLOAD: Token des Profilfotos ('' = keins oder vom Team gelöscht) */
+  avatarPhoto: string;
 }
 
 async function ownProfile(characterId: number): Promise<OwnProfile | null> {
   const [r] = await db().query(
-    'SELECT `character_id`, `handle`, `display_name`, `bio`, `avatar`, `notify`, `show_achievements`, `handle_changed_at`, `banned_until`, `ban_reason` FROM `social_profiles` WHERE `character_id` = ? LIMIT 1',
+    `SELECT \`character_id\`, \`handle\`, \`display_name\`, \`bio\`, \`avatar\`, \`notify\`, \`show_achievements\`, \`handle_changed_at\`, \`banned_until\`, \`ban_reason\`, ${AVATAR_PHOTO_SQL} AS \`avatar_token\` FROM \`social_profiles\` pr WHERE \`character_id\` = ? LIMIT 1`,
     [characterId],
   );
   if (!r) return null;
@@ -152,6 +171,7 @@ async function ownProfile(characterId: number): Promise<OwnProfile | null> {
     handleChangedAt: parseDbDate(r.handle_changed_at),
     bannedUntil: parseDbDate(r.banned_until),
     banReason: String(r.ban_reason ?? ''),
+    avatarPhoto: token(r.avatar_token),
   };
 }
 
@@ -246,7 +266,8 @@ function scheduleSocialRefresh(characterId: number, now = Date.now()): void {
 const POST_SELECT = `SELECT p.\`id\`, p.\`character_id\`, p.\`text\`, p.\`image\`, p.\`location\`, p.\`created_at\`, pr.\`handle\`, pr.\`display_name\`, pr.\`avatar\`,
   (SELECT COUNT(*) FROM \`social_likes\` l WHERE l.\`post_id\` = p.\`id\`) AS \`likes\`,
   (SELECT COUNT(*) FROM \`social_comments\` cm WHERE cm.\`post_id\` = p.\`id\` AND cm.\`deleted_at\` IS NULL) AS \`comments\`,
-  EXISTS(SELECT 1 FROM \`social_likes\` l2 WHERE l2.\`post_id\` = p.\`id\` AND l2.\`character_id\` = ?) AS \`liked\`
+  EXISTS(SELECT 1 FROM \`social_likes\` l2 WHERE l2.\`post_id\` = p.\`id\` AND l2.\`character_id\` = ?) AS \`liked\`,
+  p.\`upload_id\`, ${POST_PHOTO_SQL} AS \`photo_token\`, ${AVATAR_PHOTO_SQL} AS \`avatar_token\`
   FROM \`social_posts\` p JOIN \`social_profiles\` pr ON pr.\`character_id\` = p.\`character_id\``;
 
 function toPost(r: Row, viewerId: number): SocialPostView {
@@ -263,6 +284,10 @@ function toPost(r: Row, viewerId: number): SocialPostView {
     comments: num(r.comments),
     liked: num(r.liked) === 1,
     own: num(r.character_id) === viewerId,
+    // UPLOAD: Foto-Token; gesetzter Verweis ohne Token = vom Team gelöscht
+    photo: token(r.photo_token),
+    photoRemoved: num(r.upload_id) > 0 && !token(r.photo_token),
+    avatarPhoto: token(r.avatar_token),
   };
 }
 
@@ -306,7 +331,8 @@ export async function profileView(viewerId: number, handle: string): Promise<Soc
       (SELECT COUNT(*) FROM \`social_follows\` f WHERE f.\`followee_id\` = pr.\`character_id\`) AS \`followers\`,
       (SELECT COUNT(*) FROM \`social_follows\` f WHERE f.\`follower_id\` = pr.\`character_id\`) AS \`following\`,
       (SELECT COUNT(*) FROM \`social_posts\` p WHERE p.\`character_id\` = pr.\`character_id\` AND p.\`deleted_at\` IS NULL) AS \`posts\`,
-      EXISTS(SELECT 1 FROM \`social_follows\` f WHERE f.\`follower_id\` = ? AND f.\`followee_id\` = pr.\`character_id\`) AS \`is_following\`
+      EXISTS(SELECT 1 FROM \`social_follows\` f WHERE f.\`follower_id\` = ? AND f.\`followee_id\` = pr.\`character_id\`) AS \`is_following\`,
+      ${AVATAR_PHOTO_SQL} AS \`avatar_token\`
      FROM \`social_profiles\` pr WHERE pr.\`handle\` = ? LIMIT 1`,
     [viewerId, handle],
   );
@@ -330,6 +356,8 @@ export async function profileView(viewerId: number, handle: string): Promise<Soc
     banned,
     achievements,
     achievementsHidden: isMe && !shown,
+    // gesperrte Profile: eigenes Profilfoto ausgeblendet (wie die Bio – kann der Sperrgrund sein)
+    avatarPhoto: banned ? '' : token(r.avatar_token),
   };
 }
 
@@ -337,7 +365,7 @@ export async function listComments(viewerId: number, postId: number): Promise<So
   const post = await visiblePost(postId);
   if (!post) return [];
   const rows = await db().query(
-    `SELECT cm.\`id\`, cm.\`character_id\`, cm.\`text\`, cm.\`created_at\`, pr.\`handle\`, pr.\`display_name\`, pr.\`avatar\` FROM \`social_comments\` cm JOIN \`social_profiles\` pr ON pr.\`character_id\` = cm.\`character_id\`
+    `SELECT cm.\`id\`, cm.\`character_id\`, cm.\`text\`, cm.\`created_at\`, pr.\`handle\`, pr.\`display_name\`, pr.\`avatar\`, ${AVATAR_PHOTO_SQL} AS \`avatar_token\` FROM \`social_comments\` cm JOIN \`social_profiles\` pr ON pr.\`character_id\` = cm.\`character_id\`
      WHERE cm.\`post_id\` = ? AND cm.\`deleted_at\` IS NULL AND ${NOT_BANNED} ORDER BY cm.\`id\` DESC LIMIT ?`,
     [postId, SOCIAL_LIMITS.commentsShown],
   );
@@ -349,6 +377,7 @@ export async function listComments(viewerId: number, postId: number): Promise<So
         handle: String(r.handle ?? ''),
         displayName: String(r.display_name ?? ''),
         avatar: num(r.avatar),
+        avatarPhoto: token(r.avatar_token),
         text: String(r.text ?? ''),
         createdAt: when(r.created_at),
         own,
@@ -363,6 +392,8 @@ export interface SocialActivity {
   handle: string;
   displayName: string;
   avatar: number;
+  /** UPLOAD: Token des Profilfotos */
+  avatarPhoto: string;
   postId: number;
   text: string;
   createdAt: string;
@@ -372,7 +403,7 @@ export interface SocialActivity {
 export async function listActivity(characterId: number): Promise<SocialActivity[]> {
   const days = SOCIAL_LIMITS.activityDays;
   const rows = await db().query(
-    `SELECT a.\`kind\`, a.\`actor\`, a.\`post_id\`, a.\`text\`, a.\`created_at\`, pr.\`handle\`, pr.\`display_name\`, pr.\`avatar\` FROM (
+    `SELECT a.\`kind\`, a.\`actor\`, a.\`post_id\`, a.\`text\`, a.\`created_at\`, pr.\`handle\`, pr.\`display_name\`, pr.\`avatar\`, ${AVATAR_PHOTO_SQL} AS \`avatar_token\` FROM (
        SELECT 'like' AS \`kind\`, l.\`character_id\` AS \`actor\`, l.\`post_id\`, '' AS \`text\`, l.\`created_at\` FROM \`social_likes\` l JOIN \`social_posts\` p ON p.\`id\` = l.\`post_id\`
          WHERE p.\`character_id\` = ? AND p.\`deleted_at\` IS NULL AND l.\`character_id\` <> ? AND l.\`created_at\` > DATE_SUB(NOW(), INTERVAL ? DAY)
        UNION ALL
@@ -390,6 +421,7 @@ export async function listActivity(characterId: number): Promise<SocialActivity[
       handle: String(r.handle ?? ''),
       displayName: String(r.display_name ?? ''),
       avatar: num(r.avatar),
+      avatarPhoto: token(r.avatar_token),
       postId: num(r.post_id),
       text: String(r.text ?? ''),
       createdAt: when(r.created_at),
@@ -416,10 +448,19 @@ type Result = string | null;
 
 /** Profil anlegen oder ändern */
 /** `showAchievements` (ACH, V076): Abzeichen-Feld der Erfolge für andere sichtbar (Standard an) */
-export async function saveProfile(c: Character, handleRaw: string, nameRaw: string, bioRaw: string, avatar: number, notifyOn: boolean, showAchievements = true): Promise<Result> {
+/**
+ * UPLOAD 14.12.2026: `avatarToken` – null = Profilfoto unverändert, '' = kein Foto (Emoji-Avatar), sonst Token eines
+ * eigenen Uploads (Zweck social_avatar). Wird vor jeder Änderung geprüft; gespeichert nach dem Profil.
+ */
+export async function saveProfile(c: Character, handleRaw: string, nameRaw: string, bioRaw: string, avatar: number, notifyOn: boolean, showAchievements = true, avatarToken: string | null = null): Promise<Result> {
   const showAch = showAchievements ? 1 : 0;
   const input = validateProfile(handleRaw, nameRaw, bioRaw, avatar, notifyOn);
   if (typeof input === 'string') return input;
+  const photo = avatarToken === null ? null : await resolveAvatarPhoto(c, avatarToken);
+  if (photo && 'error' in photo) return photo.error;
+  const savePhoto = async () => {
+    if (photo) await db().execute('UPDATE `social_profiles` SET `avatar_upload_id` = ? WHERE `character_id` = ?', [photo.id, c.characterId]);
+  };
   const existing = await ownProfile(c.characterId);
   if (!existing) {
     const res = await db().execute(
@@ -427,7 +468,9 @@ export async function saveProfile(c: Character, handleRaw: string, nameRaw: stri
       [c.characterId, c.accountId, input.handle, input.displayName, input.bio, input.avatar, input.notify ? 1 : 0, showAch],
     );
     // Profil existiert nicht (oben geprüft, Events je Spieler nacheinander) → 0 Zeilen = Handle vergeben
-    return res.affectedRows > 0 ? null : `Der Name @${input.handle} ist schon vergeben.`;
+    if (res.affectedRows === 0) return `Der Name @${input.handle} ist schon vergeben.`;
+    await savePhoto();
+    return null;
   }
   if (isBanned(existing)) return banText(existing);
   const handleChanged = input.handle !== existing.handle.toLowerCase();
@@ -441,7 +484,9 @@ export async function saveProfile(c: Character, handleRaw: string, nameRaw: stri
       'UPDATE IGNORE `social_profiles` SET `handle` = ?, `display_name` = ?, `bio` = ?, `avatar` = ?, `notify` = ?, `show_achievements` = ?, `updated_at` = NOW(), `handle_changed_at` = NOW() WHERE `character_id` = ?',
       [input.handle, input.displayName, input.bio, input.avatar, input.notify ? 1 : 0, showAch, c.characterId],
     );
-    return res.affectedRows > 0 ? null : `Der Name @${input.handle} ist schon vergeben.`;
+    if (res.affectedRows === 0) return `Der Name @${input.handle} ist schon vergeben.`;
+    await savePhoto();
+    return null;
   }
   await db().execute('UPDATE `social_profiles` SET `display_name` = ?, `bio` = ?, `avatar` = ?, `notify` = ?, `show_achievements` = ?, `updated_at` = NOW() WHERE `character_id` = ?', [
     input.displayName,
@@ -451,6 +496,7 @@ export async function saveProfile(c: Character, handleRaw: string, nameRaw: stri
     showAch,
     c.characterId,
   ]);
+  await savePhoto();
   return null;
 }
 
@@ -463,8 +509,9 @@ async function activeProfile(c: Character): Promise<OwnProfile | string> {
 }
 
 /** Beitrag veröffentlichen. Abstand wird vor dem ersten await reserviert und bei Ablehnung/Fehler zurückgesetzt. */
-export async function createPost(c: Character, textRaw: string, image: number, zone: string, street: string, withLocation: boolean): Promise<{ error: string } | { id: number }> {
-  const input = validatePost(textRaw, image, S_POST_MAX.get());
+/** UPLOAD 14.12.2026: `photoToken` = eigenes hochgeladenes Foto (Zweck social_post), '' = ohne */
+export async function createPost(c: Character, textRaw: string, image: number, zone: string, street: string, withLocation: boolean, photoToken = ''): Promise<{ error: string } | { id: number }> {
+  const input = validatePost(textRaw, image, S_POST_MAX.get(), photoToken !== '');
   if (typeof input === 'string') return { error: input };
   const cid = c.characterId;
   const wait = postCooldown.left(cid, postCooldownMs());
@@ -482,8 +529,14 @@ export async function createPost(c: Character, textRaw: string, image: number, z
       restore();
       return { error: `Du hast in den letzten 24 Stunden schon ${perDay} Beiträge veröffentlicht.` };
     }
+    // UPLOAD: nur eigenes, nicht gelöschtes Foto
+    const photo = await resolvePostPhoto(c, photoToken);
+    if ('error' in photo) {
+      restore();
+      return { error: photo.error };
+    }
     const location = withLocation ? locationTag(zone, street) : '';
-    const res = await db().execute('INSERT INTO `social_posts` (`character_id`, `text`, `image`, `location`, `created_at`) VALUES (?, ?, ?, ?, NOW())', [cid, input.text, input.image, location]);
+    const res = await db().execute('INSERT INTO `social_posts` (`character_id`, `text`, `image`, `location`, `created_at`, `upload_id`) VALUES (?, ?, ?, ?, NOW(), ?)', [cid, input.text, input.image, location, photo.id]);
     trackAchievement(c, 'socialPosts'); // Erfolge (ACH): nur gespeicherte Beiträge
     return { id: res.insertId };
   } catch (e) {
@@ -625,6 +678,8 @@ export interface SocialReportGroup {
   handle: string;
   text: string;
   image: number;
+  /** UPLOAD: Token des Fotos (Beitrag) bzw. Profilfotos (Profil); '' = keins */
+  photo: string;
   gone: boolean;
 }
 
@@ -639,11 +694,13 @@ export async function listReports(): Promise<SocialReportGroup[]> {
     const targetId = num(g.target_id);
     const reasons = await db().query("SELECT `reason` FROM `social_reports` WHERE `kind` = ? AND `target_id` = ? AND `status` = 'open' ORDER BY `id` DESC LIMIT 5", [kind, targetId]);
     let content: Row | undefined;
-    if (kind === 'profile') [content] = await db().query('SELECT `handle`, `bio` AS `text`, 0 AS `image` FROM `social_profiles` WHERE `character_id` = ? LIMIT 1', [targetId]);
+    // UPLOAD: Foto bzw. Profilfoto mitsenden, damit das Team das gemeldete Bild sieht (und löschen kann)
+    if (kind === 'profile') [content] = await db().query(`SELECT \`handle\`, \`bio\` AS \`text\`, 0 AS \`image\`, ${AVATAR_PHOTO_SQL} AS \`photo\` FROM \`social_profiles\` pr WHERE \`character_id\` = ? LIMIT 1`, [targetId]);
     else {
       const table = kind === 'post' ? '`social_posts`' : '`social_comments`';
       const image = kind === 'post' ? 't.`image`' : '0';
-      [content] = await db().query(`SELECT pr.\`handle\`, t.\`text\`, ${image} AS \`image\` FROM ${table} t JOIN \`social_profiles\` pr ON pr.\`character_id\` = t.\`character_id\` WHERE t.\`id\` = ? AND t.\`deleted_at\` IS NULL LIMIT 1`, [targetId]);
+      const photo = kind === 'post' ? POST_PHOTO_SQL.replace('p.`upload_id`', 't.`upload_id`') : "''";
+      [content] = await db().query(`SELECT pr.\`handle\`, t.\`text\`, ${image} AS \`image\`, ${photo} AS \`photo\` FROM ${table} t JOIN \`social_profiles\` pr ON pr.\`character_id\` = t.\`character_id\` WHERE t.\`id\` = ? AND t.\`deleted_at\` IS NULL LIMIT 1`, [targetId]);
     }
     out.push({
       kind,
@@ -654,6 +711,7 @@ export async function listReports(): Promise<SocialReportGroup[]> {
       handle: String(content?.handle ?? ''),
       text: String(content?.text ?? ''),
       image: num(content?.image),
+      photo: token(content?.photo),
       gone: !content,
     });
   }
@@ -738,7 +796,7 @@ export async function dismissReports(p: IvPlayer, c: Character, kindRaw: string,
 export async function meInfo(p: IvPlayer, c: Character) {
   const me = await ownProfile(c.characterId);
   return {
-    profile: me ? { handle: me.handle, displayName: me.displayName, bio: me.bio, avatar: me.avatar, notify: me.notify, showAchievements: me.showAchievements } : null,
+    profile: me ? { handle: me.handle, displayName: me.displayName, bio: me.bio, avatar: me.avatar, avatarPhoto: me.avatarPhoto, notify: me.notify, showAchievements: me.showAchievements } : null,
     banned: me && isBanned(me) ? banText(me) : '',
     limits: {
       postMax: S_POST_MAX.get(),
@@ -755,6 +813,9 @@ export async function meInfo(p: IvPlayer, c: Character) {
     avatarCount: SOCIAL_AVATAR_COUNT,
     canModerate: can(p, SOCIAL_RIGHTS.moderate),
     canBan: can(p, SOCIAL_RIGHTS.ban),
+    // UPLOAD 14.12.2026: eigene Fotos (Verfügbarkeit, Grenzen, https-Basis der Bildadressen) und Team-Recht „Bild löschen“
+    upload: uploadClientInfo(),
+    canDeletePhotos: can(p, UPLOAD_RIGHTS.delete),
   };
 }
 
@@ -784,9 +845,12 @@ async function sendComments(p: IvPlayer, c: Character, postId: number): Promise<
 /* ---------- Registrierung ---------- */
 
 const ID = arg.int(1, 4_294_967_295);
+/** UPLOAD: Profilfoto im Event nicht mitgeschickt → unverändert lassen */
+const UNCHANGED = '\u0000';
 
 export function registerLaptopSocial(): void {
   addAchievementStateLoader('islapic', socialAchievementStats); // Erfolge (ACH): Likes/Follower beim Einloggen nachziehen
+  registerSocialPhotos(); // UPLOAD 14.12.2026: Zwecke social_post/social_avatar beim Upload-System anmelden
   /** Charakter geladen und Tablet vorhanden (Team-Aktionen auch ohne Tablet) */
   const withTablet =
     <A extends unknown[]>(fn: (p: IvPlayer, c: Character, ...a: A) => Promise<void>, team = false) =>
@@ -826,9 +890,10 @@ export function registerLaptopSocial(): void {
   );
   onClient(
     'laptop_social_saveProfile',
-    [arg.str(SOCIAL_LIMITS.handleMax + 2), arg.str(SOCIAL_LIMITS.nameMax * 2), arg.str(SOCIAL_LIMITS.bioMax * 2), arg.int(0, 255), arg.bool(), arg.optional(arg.bool(), true)] as const,
-    withTablet(async (p, c, handle, name, bio, avatar, notifyOn, showAchievements) => {
-      if (fail(p, await saveProfile(c, handle, name, bio, avatar, notifyOn, showAchievements))) return;
+    // UPLOAD 14.12.2026: 7. Argument Profilfoto-Token ('' = keins; fehlt = unverändert)
+    [arg.str(SOCIAL_LIMITS.handleMax + 2), arg.str(SOCIAL_LIMITS.nameMax * 2), arg.str(SOCIAL_LIMITS.bioMax * 2), arg.int(0, 255), arg.bool(), arg.optional(arg.bool(), true), arg.optional(arg.str(40), UNCHANGED)] as const,
+    withTablet(async (p, c, handle, name, bio, avatar, notifyOn, showAchievements, avatarToken) => {
+      if (fail(p, await saveProfile(c, handle, name, bio, avatar, notifyOn, showAchievements, avatarToken === UNCHANGED ? null : avatarToken))) return;
       notify(p, 'green', HEADER, 'Profil gespeichert.');
       await sendMe(p, c);
     }),
@@ -836,9 +901,10 @@ export function registerLaptopSocial(): void {
   );
   onClient(
     'laptop_social_post',
-    [arg.str(SOCIAL_LIMITS.postColumnMax * 2), arg.int(0, 255), arg.bool(), arg.optional(arg.str(200), ''), arg.optional(arg.str(200), '')] as const,
-    withTablet(async (p, c, text, image, withLocation, zone, street) => {
-      const res = await createPost(c, text, image, zone, street, withLocation);
+    // UPLOAD 14.12.2026: 6. Argument Foto-Token ('' = ohne; der Client setzt es hinter Gebiet/Straße)
+    [arg.str(SOCIAL_LIMITS.postColumnMax * 2), arg.int(0, 255), arg.bool(), arg.optional(arg.str(200), ''), arg.optional(arg.str(200), ''), arg.optional(arg.str(40), '')] as const,
+    withTablet(async (p, c, text, image, withLocation, zone, street, photoToken) => {
+      const res = await createPost(c, text, image, zone, street, withLocation, photoToken);
       if ('error' in res) return void fail(p, res.error);
       notify(p, 'green', HEADER, 'Beitrag veröffentlicht.');
       await sendFeed(p, c, 'following');

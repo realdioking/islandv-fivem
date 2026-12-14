@@ -9,6 +9,7 @@ import { rankName } from '../interaction/documents';
 import { Fraction } from '../../shared/fractions';
 import { formatGermanDateTime, parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { isSuspended } from '../../shared/suspension';
+import { logService } from './service-log';
 
 /**
  * ARMYPAT (Betreiberauftrag 14.12.2026, docs/specs/ARMYPAT-streifenfreigabe.md) – Streifendienst-Freigabe der Army.
@@ -233,6 +234,7 @@ export function setManualClearance(c: Character, on: boolean, now = new Date()):
   }
   const actor: ClearanceActor = { characterId: c.characterId, name: `${c.firstname} ${c.lastname}`, fractionId: c.fractionId, rank: c.fracRank };
   commit({ active: on, source: 'manual', sourceDefcon: null, actor, since: now }, on ? 'granted' : 'revoked');
+  logService(c, on ? 'army_patrol_grant' : 'army_patrol_revoke', `DEFCON ${world.defconLevel}`); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notify(c.player, 'green', 'Streifendienst', on ? 'Du hast den Streifendienst der Army freigegeben.' : 'Du hast die Streifendienst-Freigabe der Army entzogen.');
   return null;
 }

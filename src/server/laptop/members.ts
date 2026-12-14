@@ -8,6 +8,7 @@ import type { IvPlayer } from '../core/player';
 import { arg } from '../../shared/validation';
 import { manageBlockError } from './staff';
 import { implicitRight, isLeader, isMemberRightKey, memberRightsOfFraction, rightsForFraction, setMemberRight } from '../fraction/member-rights';
+import { logService } from '../fraction/service-log';
 
 /**
  * Phase 3 – Fraktionsverwaltung (Betreiberwunsch 12.12.2026): Im „Verwalten“-Fenster eines Mitglieds (LSPD, FIB, SAMD,
@@ -95,6 +96,7 @@ export async function setRight(p: IvPlayer, c: Character, accountId: number, key
   if (!isMemberRightKey(key) || !rightsForFraction(c.fractionId).some((r) => r.key === key)) return 'Dieses Recht gibt es in deiner Fraktion nicht';
   await setMemberRight(c.fractionId, m.characterId, key, value, c.characterId);
   const label = rightsForFraction(c.fractionId).find((r) => r.key === key)!.label;
+  logService(c, 'member_right', `${label}: ${value ? 'vergeben' : 'entzogen'}`, m.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notify(p, value ? 'green' : 'red', 'Rechte', `${m.name}: „${label}“ ${value ? 'vergeben' : 'entzogen'}.`);
   if (m.online) notify(m.online.player, value ? 'green' : 'red', 'Rechte', `${c.firstname} ${c.lastname} hat dir das Recht „${label}“ ${value ? 'gegeben' : 'entzogen'}.`);
   log.info(`Fraktion ${c.fractionId}: ${c.characterId} setzt ${key}=${value} für ${m.characterId}`);

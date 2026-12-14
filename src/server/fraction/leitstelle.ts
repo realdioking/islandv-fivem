@@ -8,6 +8,7 @@ import { every, stop } from '../core/timers';
 import { onStreifenChanged } from '../laptop/streifen';
 import { allVehicles, onVehicleRemoved } from '../vehicles/vehicle';
 import { leitstelleNumberText } from './core';
+import { logService } from './service-log';
 import { streifenByFaction, type Streife } from './streifen';
 
 /**
@@ -157,6 +158,7 @@ export function toggleLeitstelle(c: Character): void {
   if (c.isLeitstelle) {
     c.isLeitstelle = false;
     sendVehicleBlips(c);
+    logService(c, 'dispatch_release', number); // LAPSTAFF 14.12.2026: Dienstprotokoll
     for (const o of characters.values()) {
       if (o.fractionId === fraction) notify(o.player, 'yellow', 'Leitstelle', `Die Leitstelle (${number}) wurde von ${name} abgegeben.`);
     }
@@ -175,6 +177,7 @@ export function toggleLeitstelle(c: Character): void {
 
   c.isLeitstelle = true;
   sendVehicleBlips(c);
+  logService(c, 'dispatch_take', current ? `${number}, ${fullName(current)} abgesetzt` : number); // LAPSTAFF 14.12.2026: Dienstprotokoll
   for (const o of characters.values()) {
     if (o.fractionId === fraction) notify(o.player, 'blue', 'Leitstelle', `${name} hat die Leitstelle (${number}) übernommen.`);
   }

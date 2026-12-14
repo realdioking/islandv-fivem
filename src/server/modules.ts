@@ -165,6 +165,9 @@ import { registerOps, startOps } from './ops'; // 13.12.2026 OPS: Fehlertelemetr
 import { registerChecklist } from './devtools/checklist';
 import { closeStaleDutySessions, registerDutyTime } from './fraction/duty-time';
 import { registerLaptopDutyTime } from './laptop/duty-time';
+import { registerServiceLog } from './fraction/service-log';
+import { registerLaptopServiceLog } from './laptop/service-log';
+import { registerUploads } from './uploads/uploads'; // 14.12.2026 UPLOAD
 import { loadLaunderingPoints, registerLaundering } from './economy/laundering'; // 13.12.2026 CRIME2
 import { loadSmuggling, registerSmuggling } from './economy/smuggling'; // 13.12.2026 CRIME2
 import { loadFencePoints } from './crime/fence'; // 14.12.2026 CRIMEX
@@ -457,6 +460,9 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'checklist', register: () => registerChecklist() }, // 13.12.2026: Ingame-Testcheckliste (/checkliste, nur Testserver)
   { name: 'duty-time', register: () => registerDutyTime() }, // 13.12.2026 DUTY: Dienstzeiterfassung Staatsfraktionen (Minutentakt, Aufbewahrung)
   { name: 'laptop-duty-time', register: () => registerLaptopDutyTime() }, // 13.12.2026 DUTY: Laptop-Reiter „Dienstzeiten“
+  { name: 'service-log', register: () => registerServiceLog() }, // 14.12.2026 LAPSTAFF: Dienstprotokoll – tägliches Aufräumen (V094)
+  { name: 'laptop-service-log', register: () => registerLaptopServiceLog() }, // 14.12.2026 LAPSTAFF: Verwaltung → „Protokoll“
+  { name: 'uploads', register: () => registerUploads() }, // 14.12.2026 UPLOAD: Bild-Upload vom PC (HTTP /islandv/img/, upload_image, /bildloeschen, nächtliches Aufräumen)
   { name: 'laundering', register: () => registerLaundering() }, // 13.12.2026 CRIME2: Schwarzgeld, /waschen, /waschadmin
   { name: 'smuggling', register: () => registerSmuggling() }, // 13.12.2026 CRIME2: Schmuggel See/Luft, Army-Radar, /schmuggel, /schmuggeladmin
 ];

@@ -47,6 +47,9 @@ import { GOALS_MIGRATIONS } from './v089-goals';
 import { OPS2_MIGRATIONS } from './v090-ops2';
 import { HEAT2_MIGRATIONS } from './v092-heat2';
 import { ARMY_PATROL_MIGRATIONS } from './v093-army-patrol';
+import { SERVICE_LOG_MIGRATIONS } from './v094-service-log';
+import { UPLOAD_MIGRATIONS } from './v095-uploaded-image';
+import { TEST_CHECKLIST_AUTO_MIGRATIONS } from './v097-test-checklist-auto';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -999,4 +1002,10 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...HEAT2_MIGRATIONS,
   // V093 ARMYPAT: Army-Streifendienst-Freigabe – army_patrol_clearance (Zustand + DEFCON-Stufe), army_patrol_clearance_log (fraction/army-patrol.ts)
   ...ARMY_PATROL_MIGRATIONS,
+  // V094 LAPSTAFF: faction_service_log (Dienstprotokoll je Mitglied, 30 Tage) (fraction/service-log.ts)
+  ...SERVICE_LOG_MIGRATIONS,
+  // V095 UPLOAD: uploaded_image, social_posts.upload_id, social_profiles.avatar_upload_id (uploads/uploads.ts, laptop/social-photos.ts)
+  ...UPLOAD_MIGRATIONS,
+  // V097 CHECKAUTO: test_checklist_auto (erste automatische Erkennung je Punkt), test_checklist_pin (≤ 3 HUD-Pins je Account) (devtools/checklist.ts, nur Testserver)
+  ...TEST_CHECKLIST_AUTO_MIGRATIONS,
 ];

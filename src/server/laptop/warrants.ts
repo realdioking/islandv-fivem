@@ -16,6 +16,7 @@ import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 import { roundMoney } from '../../shared/math';
 import { arg } from '../../shared/validation';
 import { crimeCategories, crimeParagraphs, executorName, findParagraph, likeContains } from './akte';
+import { logService } from '../fraction/service-log';
 
 /**
  * Haftbefehle mit Kopfgeld (Betreiberwunsch 13.12.2026) – eigene Funktion, getrennt von Fahndungsliste und Akte
@@ -303,6 +304,7 @@ export async function issueWarrant(p: IvPlayer, targetId: number, crimesJson: st
     if (id === null) return fail(p, 'Die DOJ-Kasse deckt das Kopfgeld nicht!');
     if (bounty > 0) mirrorFractionMoney(DOJ, -bounty);
     log.info(`Haftbefehl #${id} gegen ${targetName} (${targetId}) von ${c.fullName} (${c.characterId}), Kopfgeld ${bounty}$, gültig bis ${toDbDateTime(expires)}`);
+    logService(c, 'warrant_create', `#${id}${bounty > 0 ? `, Kopfgeld ${formatMoney(bounty)}` : ''}`, targetName); // LAPSTAFF 14.12.2026
     notify(p, 'green', TITLE, `Haftbefehl #${id} gegen ${targetName} ausgestellt${bounty > 0 ? ` (Kopfgeld ${formatMoney(bounty)} aus der DOJ-Kasse reserviert)` : ''}.`);
     notifyAuthorities(`Neuer Haftbefehl #${id} gegen ${targetName}${bounty > 0 ? ` – Kopfgeld ${formatMoney(bounty)}` : ''}. Details im Laptop unter „Haftbefehle“.`, c);
     await openWarrants(p);
@@ -349,6 +351,7 @@ export async function revokeWarrant(p: IvPlayer, id: number): Promise<string | n
   const r = await closeWithRefund(id, 'revoked', c);
   if (!r) return fail(p, 'Dieser Haftbefehl ist nicht mehr aktiv!');
   log.info(`Haftbefehl #${id} gegen ${r.targetName} aufgehoben von ${c.fullName} (${c.characterId}), Rückbuchung ${r.bounty}$`);
+  logService(c, 'warrant_revoke', `#${id}`, r.targetName); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notify(p, 'green', TITLE, `Haftbefehl #${id} gegen ${r.targetName} aufgehoben${r.bounty > 0 ? ` – ${formatMoney(r.bounty)} zurück an die DOJ-Kasse` : ''}.`);
   notifyAuthorities(`Haftbefehl #${id} gegen ${r.targetName} wurde vom DOJ aufgehoben.`, c);
   await openWarrants(p);
@@ -402,6 +405,7 @@ export async function executeWarrants(officerPlayer: IvPlayer, prisonerPlayer: I
     });
     if (!done) continue;
     executed++;
+    logService(officer, 'warrant_execute', `#${id}${pay ? `, Kopfgeld ${formatMoney(bounty)} erhalten` : ''}`, targetName); // LAPSTAFF 14.12.2026
     if (bounty > 0 && !pay) mirrorFractionMoney(DOJ, bounty);
     if (pay) {
       officer.bankTransaction(`Kopfgeld Haftbefehl #${id} (${targetName})`, bounty);

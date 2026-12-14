@@ -3,6 +3,15 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 14.12.2026 – Welle 5: Dienstprotokoll, Bild-Upload, Checkliste mit Automatik
+
+- Neu: Fraktions-Laptops (SAPD, FIB, Army, LSMC, Regierung, Fahrschule): Reiter „Dienstzeiten“ ersetzt durch die Knöpfe „Dienstzeiten“ (eigene immer, fremde ab Rang 10) und „Protokoll“ (ab Rang 10) je Mitglied in der Verwaltung.
+- Neu: Dienstprotokoll (30 Tage): Dienst an/aus, Notrufe, Akten/Strafen, Streifen, Einsatz, Rundmeldungen, Haftbefehle, Häftlinge, Kaution, Durchsuchungsbeschlüsse, Suspendierung, Leitstelle, Streifenfreigabe, Kennzeichen, Scheine, Ränge/Einstellen/Entlassen. Keine Akten-Notizen, keine Decknamen. Einstellungen dutyTime.viewOthersMinRank, serviceLog.minRank, serviceLog.retentionDays.
+- Behoben: Kachel „Army-Streifendienst“ (SAPD/FIB/Army) lief aus dem Rahmen – jetzt so hoch wie DEFCON/Leitstelle, Status farbig, Details im Tooltip.
+- Neu: Tablet/Laptop wird leicht durchsichtig, solange die Maus außerhalb ist.
+- Neu: IslaPic – eigene Fotos vom PC für Beiträge und Profilbild (Foto wählen oder Strg+V). Bilder werden verkleinert, GPS- und andere eingebettete Daten entfernt; die feste Bildauswahl bleibt. Team: „Foto löschen“ bzw. /bildloeschen <Bild-ID> <Grund>. Braucht die Daten-Ressource islandv_uploads und eine https-Adresse (siehe docs/specs/UPLOAD-bilder.md).
+- Neu (Testserver): Testcheckliste – Befehle per Knopf ausführen (gleiche Rechte wie getippt, zweiter Klick), „automatisch erkannt“ bei markierten Punkten (Hinweis, keine Abnahme), bis zu 3 Punkte im HUD anpinnen.
+
 ## 14.12.2026 – Welle 4: Team-Mute, Army-Streifendienst, Heat, Ziele, Tausch und mehr
 
 **Team und Rechte**

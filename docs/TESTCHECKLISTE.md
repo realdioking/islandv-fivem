@@ -70,7 +70,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 ### Design Neu/Alt
 - [ ] Handy → Einstellungen → Design: Neu/Alt/Standard schaltet sofort um; nach Relog bleibt die Wahl
-- [ ] `/design neu|alt|standard` mit Rückmeldung
+- [ ] `/design neu|alt|standard` mit Rückmeldung <!-- auto: cmd=/design -->
 - [ ] Server-Standard im Einstellungs-Panel ändern: Spieler mit „Standard“ wechseln sofort
 - [ ] Neu: Inventar, Shop, Garage, Geldautomat modern; alle übrigen Fenster lesbar
 - [ ] Ja/Nein-Abfrage: beide Knöpfe gleich breit, Schrift gut lesbar, Nein mit X-Symbol (auch im Design „Alt“)
@@ -104,7 +104,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] HUD liegt hinter offenen Fenstern (z. B. Animationen)
 - [ ] Sprachreichweite wechseln (Flüstern/Normal/Schreien/Megafon): Kreis am Boden um den Charakter zeigt ca. 3 s die Reichweite (3/9/27/63 m), folgt beim Laufen, blendet weich aus; nach dem Einloggen kein Kreis
 - [ ] Benachrichtigungen: Erfolg grün, Fehler rot, Info gelb; Ankündigungen im neuen Design; Staats-Rundmeldung blau
-- [ ] `/announce Test` rot, `/announce Test blue` blau (Text ohne „blue“)
+- [ ] `/announce Test` rot, `/announce Test blue` blau (Text ohne „blue“) <!-- auto: cmd=/announce -->
 
 ### Laufen mit offenen Fenstern
 - [ ] Kleidung an-/ausziehen (Inventar): man kann dabei laufen; Schuhe ausziehen färbt nur „Schuhe“, „Weste“ ändert sich erst beim eigenen Klick
@@ -202,10 +202,10 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Freier Kanal (z. B. 4242) und Staatskanal 100 → kein Funk-HUD; 6 Sprecher → nur 5 angezeigt
 
 ### Radar und Abfangen (Coast Guard / Air Force)
-- [ ] Admin im Kontrollturm: `/radarstation add 15 Tower Zancudo`, `/radarstation list`
+- [ ] Admin im Kontrollturm: `/radarstation add 15 Tower Zancudo`, `/radarstation list` <!-- auto: cmd=/radarstation -->
 - [ ] Spieler im Turm: Blips aller ausgeparkten Boote/Helis/Flugzeuge mit Modell und ID; außerhalb des Radius weg (≤ 5 s)
 - [ ] Spieler in Army-Heli/-Boot: gleiche Blips, alle 30 s aktualisiert; im Army-LKW oder privaten Heli keine
-- [ ] `/abfangen` ohne Radar-Blips → Hinweis; mit Blips: alle Mitglieder sehen roten Blinker, 4× aktualisiert, nach 2 min weg
+- [ ] `/abfangen` ohne Radar-Blips → Hinweis; mit Blips: alle Mitglieder sehen roten Blinker, 4× aktualisiert, nach 2 min weg <!-- auto: cmd=/abfangen -->
 - [ ] Erneut `/abfangen` innerhalb von 3 min: Abklingzeit; Zivilist: „nur für Fraktionen“
 
 ### Heat, Razzia, neutrale Händler
@@ -293,13 +293,13 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 ### Befehle
 - [ ] `/veh`, `/dv`, `/fixveh`, `/getveh`, `/gotoveh`, `/revive`, `/reviveall`, `/uncuff`, `/rocket`, `/giveitem`
 - [ ] `/createdv` und `/refreshvehicles` (Testserver, Level 7)
-- [ ] `/warn`, `/warns`, `/unwarn`: Verwarnung beim Spieler, Liste, Zurücknehmen zählt neu
+- [ ] `/warn`, `/warns`, `/unwarn`: Verwarnung beim Spieler, Liste, Zurücknehmen zählt neu <!-- auto: cmd=/warn cmd=/warns cmd=/unwarn -->
 - [ ] `/tban Vorname Nachname 1 Test`: Spieler nach 10 s getrennt, Login nennt Ablaufdatum, danach wieder möglich; `/unban` hebt auch den Zeitbann auf
 - [ ] `/acinfo`, `/acpardon`, `/acrelease` (Prison beendet, Geld erstattet, Akte −1), `/acnote`, `/acset`; `/cpjail` mit 1–8 Checkpoints
 - [ ] `/fraktionsfahrzeuge`: Setzen (Fraktion, Garage, Modell, Menge) → Fahrzeuge in der Fraktionsgarage; Übersicht; Löschen mit Bestätigung (auch ausgeparkt verschwindet)
 
 ### Rechte und Protokoll
-- [ ] `/rechte` (nur Projektleiter): Suche/Kategorie, Häkchen wirken sofort, Rang zurücksetzen
+- [ ] `/rechte` (nur Projektleiter): Suche/Kategorie, Häkchen wirken sofort, Rang zurücksetzen <!-- auto: cmd=/rechte -->
 - [ ] Ohne gesetzte Häkchen darf jeder Rang genau das, was er vorher durfte (Supporter /kick ja, /ban nein)
 - [ ] Zusatzrolle vergeben (Eventverwaltung, Gamedesign) → Meldung, Befehle erlaubt; Entziehen wirkt sofort
 - [ ] Admin-Log: jede Admin-Handlung erscheint, mit Rang, Ort, Dimension und Ziel-Account; Discord-Kanal `admin` bekommt sie gesammelt
@@ -315,8 +315,8 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Reiter „Anti-Cheat“: Schwellen sichtbar; ab Rang 8 speichern, ungültige Werte abgelehnt; Admin-Log
 
 ### Einstellungen und Balancing
-- [ ] `/settings`: ohne Rang 8 abgelehnt; Payday-Intervall 30 min, Gangwar-Cooldown wirken; ungültige Zahl abgelehnt; „Standard“ setzt zurück; nach Neustart erhalten; Admin-Log vorher/nachher
-- [ ] `/balance`: Rang 7 ansehen, Rang 8 ändern; Faktor Pistol 0,5 spürbar; Rückgängig; Admin-Log/Webhook mit Vorher/Nachher
+- [ ] `/settings`: ohne Rang 8 abgelehnt; Payday-Intervall 30 min, Gangwar-Cooldown wirken; ungültige Zahl abgelehnt; „Standard“ setzt zurück; nach Neustart erhalten; Admin-Log vorher/nachher <!-- auto: cmd=/settings -->
+- [ ] `/balance`: Rang 7 ansehen, Rang 8 ändern; Faktor Pistol 0,5 spürbar; Rückgängig; Admin-Log/Webhook mit Vorher/Nachher <!-- auto: cmd=/balance -->
 - [ ] Handling sultan `fBrakeForce`/`fInitialDriveForce` → als Fahrer sofort spürbar; leer → Standard; Neu-Einsteigen übernimmt Werte
 
 ## 10. Gesamt-Fehleranalyse (12.12.2026)
@@ -354,7 +354,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Labor aufbrechen: Beute 5–15 %, auch aus Lagern von Offline-Mitgliedern; nach 30 min kein Zugriff mehr
 - [ ] Zwei Läden kurz hintereinander überfallen → zweiter Raub mit Restzeit abgelehnt
 - [ ] Fraktion: Chat-Sperre während Eingabefenster (chat_disable) und Freigabe danach
-- [ ] `/monitor` als Admin; Discord-Warnung bei hohem Lag (optional)
+- [ ] `/monitor` als Admin; Discord-Warnung bei hohem Lag (optional) <!-- auto: cmd=/monitor -->
 - [ ] Fraktionsbank: Rang 10 hebt über 50.000 $/Tag ab → abgelehnt mit Restlimit; Leitung bekommt Meldung ab 25.000 $
 - [ ] Items 322–376 im Inventar sichtbar (Beamtenwaffen beim Einpacken)
 - [ ] Szenarien Humane Labs, Staatsbank, Fleeca: Startpunkte und Lager erreichbar, Meldung an Staat
@@ -365,11 +365,11 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 - [ ] Serverstart: V041–V044 ohne FEHLER; Stichprobe Umlaute (jobs: „Gärtner“), Zancudo-Tore für Army
 - [ ] Log-Aufbewahrung: am Folgetag Konsole 05:00 „Log-Aufbewahrung“ prüfen; Backup-Datei .sql.gz vorhanden
-- [ ] `/acstats 7` liefert Auswertung
+- [ ] `/acstats 7` liefert Auswertung <!-- auto: cmd=/acstats -->
 - [ ] Trucker/Lieferfahrer/Bus: Job im Rathaus annehmen, Depot, eine Tour fahren, Lohn im Payday; Koordinaten (Depots, Haltestellen) prüfen
 - [ ] `/support Text` → Ticket im Support-Laptop, übernehmen, antworten, Spieler sieht Antwort, `/ticket 1 Text`
 - [ ] Tablet → Marktplatz: Anzeige aufgeben (Gebühr), suchen, löschen; Moderation mit Grund
-- [ ] Neuer Charakter: Tutorial nach Intro, alle 7 Wegpunkte, Belohnung einmal; `/tutorial skip`
+- [ ] Neuer Charakter: Tutorial nach Intro, alle 7 Wegpunkte, Belohnung einmal; `/tutorial skip` <!-- auto: cmd=/tutorial event=tutorial_skip -->
 - [ ] `/gebiet setzen 3 13` → Kreis in Gangfarbe; Einkommen (Schnellmodus 2 min); `/gebiete`, `/schutzgeld` an Shop 13
 - [ ] Mietwagen am LSIA mieten, abschließen (L), Motor (O), Rückgabe mit Kaution; `/firmenverleih`
 - [ ] Dietrich an NPC-Wagen: aufbrechen, im Wagen kurzschließen, beim Hehler (Gang) verkaufen; Spielerfahrzeug → Alarm + Leitstelle
@@ -426,7 +426,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] FIB-Lobby (ca. 105/-745/45): Erdgeschoss sichtbar, Jumppoints 2 und 12; `/mapdiag` zeigt FIBlobby aktiv
 - [ ] L außen: Auf = 1× Hupe + alle Lichter, Zu = 2× Hupe + kurzes Licht; innen nur Lichter; zweiter Spieler sieht/hört es
 - [ ] Akte anlegen (FIB/SAPD/DOJ/Army, Alt und Neu): Kategorien scrollen, „Vergeben“ sichtbar und wirksam
-- [ ] Hypothek (Schnellmodus 20 min): Beginn nach 3 verpassten Raten, Erinnerungen, Login-Meldung, Auslösen, Opt-in, Verstaatlichung offline, `/hypotheken`, `/hypothekverlaengern`
+- [ ] Hypothek (Schnellmodus 20 min): Beginn nach 3 verpassten Raten, Erinnerungen, Login-Meldung, Auslösen, Opt-in, Verstaatlichung offline, `/hypotheken`, `/hypothekverlaengern` <!-- auto: cmd=/hypotheken cmd=/hypothekverlaengern -->
 - [ ] Flugzeugträger (Jumppoint 99) und Mount-Zonah-Untergeschoss (Jumppoint 18) prüfen
 
 ## 18. Wünsche Runde 3 (13.12.2026)
@@ -473,7 +473,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] FIB R10: in LSPD/LSMC/DMV/GOV-App und FIB-App → Verwaltung → Mitglied „Verwalten“ → „Suspendieren“: Grund + Dauer (Std./Tage, Schnellwahl) bzw. unbefristet, Liste zeigt danach sofort das Abzeichen; ohne Grund abgelehnt
 - [ ] Suspendierten erneut öffnen: Stand „bis …/unbefristet“, „von X“, Grund sichtbar; „Aufheben“ mit/ohne Grund, Liste aktualisiert; „Neu festlegen“ ersetzt die Dauer
 - [ ] FIB-Verwaltungsreiter: kein Suchfeld/Formular mehr; Übersicht „Aktuell suspendiert“ mit Aufheben und „Letzte Vorgänge“ funktioniert; Suspendieren-Knopf weiterhin nur ab fib.suspendMinRank sichtbar (Alt/Neu-Design)
-- [ ] `/checkliste` auf dem Testserver öffnet das Fenster (Maus an, ESC/X schließt); ohne `islandv_testserver true` kommt „Nur auf dem Testserver verfügbar.“
+- [ ] `/checkliste` auf dem Testserver öffnet das Fenster (Maus an, ESC/X schließt); ohne `islandv_testserver true` kommt „Nur auf dem Testserver verfügbar.“ <!-- auto: cmd=/checkliste event=checklist_opened -->
 - [ ] Checkliste: ok/Fehler und Notiz setzen, nach Relog noch da mit Name und Uhrzeit; zweiter Tester sieht die Änderung sofort
 - [ ] Checkliste: Suche, Filter, Auf-/Zuklappen, Fortschritt stimmen; „Ergebnisse kopieren“ lässt sich einfügen; Fenster öffnet ohne Verzögerung
 - [ ] Account: Bestehender Account verbindet automatisch ohne Login-Fenster; Discord-App geschlossen → Abweisung beim Verbinden mit Hinweis
@@ -533,30 +533,30 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 ## 25. Neue Systeme Welle 1 (13.12.2026)
 
 - [ ] Server startet mit V066–V069 ohne Fehler (Indizes auf Log-Tabellen können beim ersten Start dauern)
-- [ ] Dienstzeit: SAPD in den Dienst, ein paar Minuten laufen, abmelden → Laptop „Dienstzeiten“ zeigt den Abschnitt mit passender Dauer
+- [ ] Dienstzeit: SAPD in den Dienst, ein paar Minuten laufen, abmelden → Laptop „Dienstzeiten“ zeigt den Abschnitt mit passender Dauer <!-- auto: event=laptop_dutytime_open -->
 - [ ] Dienstzeit: im Dienst länger als `dutyTime.afkMinutes` stillstehen (zum Test 1–2) → AFK wächst, gezählte Zeit nicht; im Dienst aus-/einloggen → alter Abschnitt „leave“, neuer läuft; Spezialdienst → eigener Abschnitt
-- [ ] Dienstzeit: Leitung (Rang ≥ 10) sortiert die Liste, öffnet Detail; `dutyTime.minHoursSapd` = 1 → Mitglieder darunter rot; Rang 3 sieht keine Mitgliederliste
-- [ ] Kaution: DOJ (Rang ≥ 4, im Dienst) setzt Kaution; Dritter zahlt im Laptop per Karte → Häftling sofort frei, DOJ-Kasse steigt, Aktenvermerk; `/kaution` in bar durch den Häftling; zwei gleichzeitige Zahlungen → nur einer belastet
-- [ ] Anwalt: DOJ-Leitung erteilt Zulassung an Zivilisten; Anwaltsausweis zeigen; Mandat anfragen, Mandant stimmt zu, Akte öffnen (ohne interne Notiz); Anwaltsliste für alle sichtbar
-- [ ] Beschluss Haus: SAPD beantragt, DOJ (Rang ≥ 6) genehmigt; abgeschlossenes Haus und Keller betreten, etwas aus dem Hauslager nehmen → Protokoll-Eintrag, Eigentümer-Mail; nach Ablauf (Schnellmodus 10 min) Abschlussmail
-- [ ] Beschluss Fahrzeug: `/beschluss` am Fahrzeug öffnet Schloss und Kofferraum, nach 10 min wieder verriegelt; ohne Beschluss unverändert, FIB-Brechstange funktioniert weiter; Lagerhalle mit Beschluss betretbar
-- [ ] Kalender: Team (Rang 6) legt in der Handy-App einen Termin in 5 min mit Position an → Ankündigung und Blip zum Start, nach Ende weg; Icon der App wird angezeigt (Alt/Neu)
-- [ ] Kalender: Rang 7 Doppel-Payday ×2 jetzt, `/givepayday` → verdoppelt, mit Gutschein bleibt ×2; „Bonus Jobs“ ×1,5 → Trucker-Lohn +50 %; Erinnerung 10 min → genau eine Benachrichtigung; Neustart während Effekt → wieder aktiv ohne zweite Ankündigung; `/kalender löschen <ID>` beendet sofort
-- [ ] Fehlermeldungen: im NUI einen Fehler auslösen → nach ca. 15 s `/fehler` zeigt ihn, Discord meldet einmal
-- [ ] Wirtschaftsbericht: `/wirtschaft neu` (Projektleitung) → plausible Summen; am Folgetag 06:00 Discord-Bericht mit Vortagsvergleich
-- [ ] Support: `/support Test` im Fahrzeug neben Mitspieler → Ticket zeigt Kontext (Fahrzeug, Geld, Gebiet/Straße, Mitspieler); Spieler in anderer Dimension erscheint nicht; nach einem Tod „Letzter Tod“ mit Waffe/Täter
+- [ ] Dienstzeit: Leitung (Rang ≥ 10) sortiert die Liste, öffnet Detail; `dutyTime.minHoursSapd` = 1 → Mitglieder darunter rot; Rang 3 sieht keine Mitgliederliste <!-- auto: event=laptop_dutytime_detail -->
+- [ ] Kaution: DOJ (Rang ≥ 4, im Dienst) setzt Kaution; Dritter zahlt im Laptop per Karte → Häftling sofort frei, DOJ-Kasse steigt, Aktenvermerk; `/kaution` in bar durch den Häftling; zwei gleichzeitige Zahlungen → nur einer belastet <!-- auto: event=laptop_justice_setBail event=laptop_justice_payBail cmd=/kaution -->
+- [ ] Anwalt: DOJ-Leitung erteilt Zulassung an Zivilisten; Anwaltsausweis zeigen; Mandat anfragen, Mandant stimmt zu, Akte öffnen (ohne interne Notiz); Anwaltsliste für alle sichtbar <!-- auto: event=laptop_justice_grantLicense event=laptop_justice_requestMandate event=yesNo_lawyerMandate event=laptop_justice_clientFile -->
+- [ ] Beschluss Haus: SAPD beantragt, DOJ (Rang ≥ 6) genehmigt; abgeschlossenes Haus und Keller betreten, etwas aus dem Hauslager nehmen → Protokoll-Eintrag, Eigentümer-Mail; nach Ablauf (Schnellmodus 10 min) Abschlussmail <!-- auto: event=laptop_justice_requestWarrant event=laptop_justice_decideWarrant -->
+- [ ] Beschluss Fahrzeug: `/beschluss` am Fahrzeug öffnet Schloss und Kofferraum, nach 10 min wieder verriegelt; ohne Beschluss unverändert, FIB-Brechstange funktioniert weiter; Lagerhalle mit Beschluss betretbar <!-- auto: cmd=/beschluss -->
+- [ ] Kalender: Team (Rang 6) legt in der Handy-App einen Termin in 5 min mit Position an → Ankündigung und Blip zum Start, nach Ende weg; Icon der App wird angezeigt (Alt/Neu) <!-- auto: event=calendar_saveEntry -->
+- [ ] Kalender: Rang 7 Doppel-Payday ×2 jetzt, `/givepayday` → verdoppelt, mit Gutschein bleibt ×2; „Bonus Jobs“ ×1,5 → Trucker-Lohn +50 %; Erinnerung 10 min → genau eine Benachrichtigung; Neustart während Effekt → wieder aktiv ohne zweite Ankündigung; `/kalender löschen <ID>` beendet sofort <!-- auto: cmd=/givepayday cmd=/kalender event=calendar_setReminder -->
+- [ ] Fehlermeldungen: im NUI einen Fehler auslösen → nach ca. 15 s `/fehler` zeigt ihn, Discord meldet einmal <!-- auto: cmd=/fehler -->
+- [ ] Wirtschaftsbericht: `/wirtschaft neu` (Projektleitung) → plausible Summen; am Folgetag 06:00 Discord-Bericht mit Vortagsvergleich <!-- auto: cmd=/wirtschaft -->
+- [ ] Support: `/support Test` im Fahrzeug neben Mitspieler → Ticket zeigt Kontext (Fahrzeug, Geld, Gebiet/Straße, Mitspieler); Spieler in anderer Dimension erscheint nicht; nach einem Tod „Letzter Tod“ mit Waffe/Täter <!-- auto: cmd=/support -->
 
 ## 26. Neue Systeme Welle 2 (13.12.2026)
 
 - [ ] Server startet mit V070–V075 ohne Fehler; neue Icons (Auftragsbrett, IslaPic, Rennen, Wettbewerbe, Schwarzgeld) werden angezeigt
-- [ ] Auftragsbrett: Gang stellt Auftrag über 1.000 $ ein → Geld sofort weg; Zivilist sieht nur Decknamen, nimmt an, schreibt Nachricht; Auftraggeber bestätigt → 950 $ beim Auftragnehmer; Zurückziehen ohne Auftragnehmer → volle Erstattung; abgelaufener Auftrag mit Auftragnehmer in `/auftragsmeldungen`, `/auftrag <ID> erstatten Test` im Admin-Log
+- [ ] Auftragsbrett: Gang stellt Auftrag über 1.000 $ ein → Geld sofort weg; Zivilist sieht nur Decknamen, nimmt an, schreibt Nachricht; Auftraggeber bestätigt → 950 $ beim Auftragnehmer; Zurückziehen ohne Auftragnehmer → volle Erstattung; abgelaufener Auftrag mit Auftragnehmer in `/auftragsmeldungen`, `/auftrag <ID> erstatten Test` im Admin-Log <!-- auto: event=laptop_contracts_open event=laptop_contracts_accept event=laptop_contracts_confirm event=laptop_contracts_withdraw cmd=/auftragsmeldungen cmd=/auftrag -->
 - [ ] Einbruch: Dietrich an Tür eines Hauses mit Eigentümer offline (Schnellmodus) → Balken, nach ca. 5 s „Stiller Alarm“ in der Leitstelle, danach im Haus; mehrere Stellen mit E durchsuchen → Beute; Hauslager nicht öffnenbar; Eigentümer hat Mail
-- [ ] Geldwäsche: `/waschadmin punkt add Test`, Schwarzgeld geben, `/waschen 2000` → nach Dauer (Schnellmodus 30 s) `/waschen abholen` 1.400 $; Firma mit `/waschadmin firma <ID> an` → `/waschen 4000` am Businesskonto → 3.000 $ auf dem Firmenkonto; ohne Freischaltung abgelehnt
-- [ ] Schmuggel: Vespucci-Bootsgarage `/schmuggel start`, Boot, nach Paleto → Army im Dienst sieht kurz Blip; Ankunft → 100 Bündel Schwarzgeld; Luftroute unter 80 m → kein Blip, darüber Blip; Schmuggler fesseln und Kiste nehmen → Auftrag scheitert
-- [ ] Rennen: `/strecke neu Test`, zwei `/strecke cp`, `/strecke fertig` → Blip am Start; eigenes Auto E → Countdown hält fest, Checkpoints, HUD, Zielmeldung, Zeit in der App; Aussteigen/Fahrzeugwechsel → Abbruch; Fraktionsfahrzeug abgelehnt; Lobby mit zwei Spielern → Platzierung; `/tp` während Lauf → Abbruch ohne Anti-Cheat-Eintrag
-- [ ] Wettbewerbe: Fisch fangen → Meldung „Art: x,xx kg“, App zeigt Eintrag und Platz; Tier erlegen und ausnehmen → Jagdpunkte; Schnellmodus nach 10 min → Ankündigung und Bankgutschrift (auch für ausgeloggte Gewinner beim Login); `/turnier start fisch 10` → Turnier-Reiter, Sieger nach 10 min; `/turnier abbrechen` zahlt nichts
+- [ ] Geldwäsche: `/waschadmin punkt add Test`, Schwarzgeld geben, `/waschen 2000` → nach Dauer (Schnellmodus 30 s) `/waschen abholen` 1.400 $; Firma mit `/waschadmin firma <ID> an` → `/waschen 4000` am Businesskonto → 3.000 $ auf dem Firmenkonto; ohne Freischaltung abgelehnt <!-- auto: cmd=/waschadmin cmd=/waschen -->
+- [ ] Schmuggel: Vespucci-Bootsgarage `/schmuggel start`, Boot, nach Paleto → Army im Dienst sieht kurz Blip; Ankunft → 100 Bündel Schwarzgeld; Luftroute unter 80 m → kein Blip, darüber Blip; Schmuggler fesseln und Kiste nehmen → Auftrag scheitert <!-- auto: cmd=/schmuggel -->
+- [ ] Rennen: `/strecke neu Test`, zwei `/strecke cp`, `/strecke fertig` → Blip am Start; eigenes Auto E → Countdown hält fest, Checkpoints, HUD, Zielmeldung, Zeit in der App; Aussteigen/Fahrzeugwechsel → Abbruch; Fraktionsfahrzeug abgelehnt; Lobby mit zwei Spielern → Platzierung; `/tp` während Lauf → Abbruch ohne Anti-Cheat-Eintrag <!-- auto: cmd=/strecke event=races_request -->
+- [ ] Wettbewerbe: Fisch fangen → Meldung „Art: x,xx kg“, App zeigt Eintrag und Platz; Tier erlegen und ausnehmen → Jagdpunkte; Schnellmodus nach 10 min → Ankündigung und Bankgutschrift (auch für ausgeloggte Gewinner beim Login); `/turnier start fisch 10` → Turnier-Reiter, Sieger nach 10 min; `/turnier abbrechen` zahlt nichts <!-- auto: event=competition_request cmd=/turnier -->
 - [ ] IslaPic: Profil anlegen; gleicher @Name in anderer Schreibweise → „schon vergeben“; Beitrag mit Bild und Ort; zweiter Beitrag sofort → Wartemeldung; folgen/liken/kommentieren → Benachrichtigung (gesammelt innerhalb 1 min); `<script>` erscheint als Text; melden → Team löscht/sperrt, Admin-Log
-- [ ] Wartung: X am eigenen Auto → „Wartung“ zeigt km und nächste Wartung, Bestandsauto nicht überfällig; `maintenance.oilIntervalKm` 50 und fahren → Meldung, rotes Öl-Feld im HUD; Mechaniker-Auftrag → Halter zahlt, Anteile kommen an, Hinweis weg; Selbstbedienung an Tankstelle; wegfahren während der Arbeit → Abbruch ohne Zahlung
+- [ ] Wartung: X am eigenen Auto → „Wartung“ zeigt km und nächste Wartung, Bestandsauto nicht überfällig; `maintenance.oilIntervalKm` 50 und fahren → Meldung, rotes Öl-Feld im HUD; Mechaniker-Auftrag → Halter zahlt, Anteile kommen an, Hinweis weg; Selbstbedienung an Tankstelle; wegfahren während der Arbeit → Abbruch ohne Zahlung <!-- auto: event=menu_veh_maintenance event=menu_in_veh_maintenance -->
 
 ## 27. Neue Systeme Welle 3 – Erfolge (13.12.2026)
 
@@ -572,17 +572,17 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 - [ ] Server startet mit V077–V079 ohne Fehler
 - [ ] Ungelesene Mail, 5 Minuten warten → Hinweis mit richtiger Anzahl
-- [ ] Leitstelle übernehmen, Streifenwagen fährt → Blip folgt flüssig; Leitstelle abgeben → Blips weg
+- [ ] Leitstelle übernehmen, Streifenwagen fährt → Blip folgt flüssig; Leitstelle abgeben → Blips weg <!-- auto: cmd=/leitstelle -->
 - [ ] Admin unsichtbar → für andere sofort unsichtbar, auch nach Wegfahren/Zurückkommen; wieder sichtbar → sofort sichtbar
-- [ ] Jemanden tragen → Springen/Einsteigen gesperrt, nach Absetzen frei; Tacho zählt flüssig, im Stand 0
-- [ ] Kleidungsladen: gleiche Ware in gleicher Reihenfolge; Tagesbonus kommt einmal, bleibt nach Relog
+- [ ] Jemanden tragen → Springen/Einsteigen gesperrt, nach Absetzen frei; Tacho zählt flüssig, im Stand 0 <!-- auto: event=menu_ped_carry -->
+- [ ] Kleidungsladen: gleiche Ware in gleicher Reihenfolge; Tagesbonus kommt einmal, bleibt nach Relog <!-- auto: event=clothShop_buy -->
 - [ ] UI lädt nach Update vollständig (Icons, Hintergründe, Funk-Symbol im HUD)
-- [ ] Kaution festsetzen, Haft absitzen, neu einsperren → alte Kaution nicht bezahlbar, neue festsetzbar
-- [ ] Badfrak startet Szenario ohne Staat und bricht ab → /szenariocap unverändert, Neustart 10 min gesperrt; mit Beamten im Umkreis abbrechen → Staatssieg
-- [ ] Ohne Effekt-Recht Ende eines 2×-Payday-Termins ändern → Fehlermeldung; Titel ändern → klappt
-- [ ] Spieler A schließt Kautionszahlung mit ESC → B kann spätestens nach 2 min zahlen, Häftling sofort per /kaution
+- [ ] Kaution festsetzen, Haft absitzen, neu einsperren → alte Kaution nicht bezahlbar, neue festsetzbar <!-- auto: event=laptop_justice_setBail hook=prisonerJailed -->
+- [ ] Badfrak startet Szenario ohne Staat und bricht ab → /szenariocap unverändert, Neustart 10 min gesperrt; mit Beamten im Umkreis abbrechen → Staatssieg <!-- auto: cmd=/szenariocap -->
+- [ ] Ohne Effekt-Recht Ende eines 2×-Payday-Termins ändern → Fehlermeldung; Titel ändern → klappt <!-- auto: event=calendar_saveEntry -->
+- [ ] Spieler A schließt Kautionszahlung mit ESC → B kann spätestens nach 2 min zahlen, Häftling sofort per /kaution <!-- auto: event=laptop_justice_payBail cmd=/kaution -->
 - [ ] Mit Beschluss ins abgeschlossene Haus/Lager, Beschluss ablaufen lassen → man kommt hinaus
-- [ ] Schmuggel: Admin-Teleport mit Kiste → läuft weiter; Kiste weitergeben → Empfänger-Lieferung scheitert; im Boot am Start kreisen, dann Auto → „zu wenig damit unterwegs“
+- [ ] Schmuggel: Admin-Teleport mit Kiste → läuft weiter; Kiste weitergeben → Empfänger-Lieferung scheitert; im Boot am Start kreisen, dann Auto → „zu wenig damit unterwegs“ <!-- auto: cmd=/schmuggel -->
 - [ ] Mechaniker loggt vor Zahlung aus → Anteil nach Login auf dem Konto
 - [ ] Jagd ohne Jagdschein → keine Jagdpunkte; Auto direkt vor bewohntem Haus + Dietrich → Fahrzeugdiebstahl startet
 
@@ -590,49 +590,65 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 - [ ] server.cfg mit pma-voice-Zeilen; Server-Log ohne „pma-voice: … fehlgeschlagen“; V080–V083 ohne Fehler
 - [ ] Reichweiten Flüstern/Normal/Schreien/Megafon mit zwei Spielern (3/9/27/63 m), Ring und HUD-Stufe; nach Voice-Reconnect
-- [ ] Funk-PTT in Kanal 200 und Fraktionskanal: hörbar mit Funk-Effekt, HUD zeigt Namen; ohne Recht nicht hörbar; Dauerfunk → PTT → aus
-- [ ] Telefon 1:1, Gruppenanruf, Lautsprecher; nach Auflegen niemand mehr verbunden
-- [ ] F1 bzw. /mute: nicht mehr hörbar (Nähe, Funk, Telefon), HUD „Stumm“ in beiden Designs; Tote und /spy stumm; nach Relog wieder an
-- [ ] Handy → Einstellungen: Effekte/Stärke/Lautstärke wirken hörbar und bleiben nach Relog
-- [ ] /befehle als Normalspieler: Fenster nur mit erlaubten Befehlen; als Admin Rang 3: Team ab Rang 1/3; Filter, Sprungmarken, Klick → Chat mit Befehl; ESC schließt, Maus weg
+- [ ] Funk-PTT in Kanal 200 und Fraktionskanal: hörbar mit Funk-Effekt, HUD zeigt Namen; ohne Recht nicht hörbar; Dauerfunk → PTT → aus <!-- auto: event=funk_setFunkKanal -->
+- [ ] Telefon 1:1, Gruppenanruf, Lautsprecher; nach Auflegen niemand mehr verbunden <!-- auto: event=smartphone_call event=smartphone_callAccept -->
+- [ ] F1 bzw. /mute: nicht mehr hörbar (Nähe, Funk, Telefon), HUD „Stumm“ in beiden Designs; Tote und /spy stumm; nach Relog wieder an <!-- auto: cmd=/mute event=voice_toggleMute -->
+- [ ] Handy → Einstellungen: Effekte/Stärke/Lautstärke wirken hörbar und bleiben nach Relog <!-- auto: event=voice_setFx -->
+- [ ] /befehle als Normalspieler: Fenster nur mit erlaubten Befehlen; als Admin Rang 3: Team ab Rang 1/3; Filter, Sprungmarken, Klick → Chat mit Befehl; ESC schließt, Maus weg <!-- auto: cmd=/befehle -->
 - [ ] Szenario: nur Zuschauer → „Beteiligte 0/0“, nicht gewertet; Schusswechsel → Sieger nach lebenden Beteiligten im Umkreis; GOV ohne Spezialdienst kein Gefecht, mit Spezialdienst schon
-- [ ] Saison im Kalender anlegen, Zeit fahren → 25 Punkte in Rennen-App „Saison“ und /saison; Saison mit vergangenem Ende → Auswertung einmal, „Letzte Saison“ gefüllt
-- [ ] Einbruch: Schmuck/Uhren als Beute mit Icon; /hehleradmin punkt add Test → NPC ohne Blip, Verkauf zahlt Schwarzgeld + Rest bar; SAPD im Dienst abgelehnt; Tageslimit
-- [ ] Erfolge „Untergrund“ für Einbruch/Schmuggel/Geldwäsche zählen; Symbole sichtbar
+- [ ] Saison im Kalender anlegen, Zeit fahren → 25 Punkte in Rennen-App „Saison“ und /saison; Saison mit vergangenem Ende → Auswertung einmal, „Letzte Saison“ gefüllt <!-- auto: event=calendar_saveSeason cmd=/saison event=races_requestSeason -->
+- [ ] Einbruch: Schmuck/Uhren als Beute mit Icon; /hehleradmin punkt add Test → NPC ohne Blip, Verkauf zahlt Schwarzgeld + Rest bar; SAPD im Dienst abgelehnt; Tageslimit <!-- auto: cmd=/hehleradmin -->
+- [ ] Erfolge „Untergrund“ für Einbruch/Schmuggel/Geldwäsche zählen; Symbole sichtbar <!-- auto: event=achievements_request -->
 - [ ] UI: Hintergründe (Blackout, Boombox, Laptop, Handy-Wallpaper, Login-Logo, Roulette, Slots, Hochzeit, Stempel) sehen aus wie vorher; Funk-Symbol im HUD; alle Symbole ohne Internet sichtbar
 - [ ] Payday/Knast mit Uhr vergleichen: 5 echte Minuten = 5 Minuten abgezogen
 
 ## 30. Prüfrunde 2 (14.12.2026)
 
 - [ ] Erstes Update nach diesem Stand: `ls -l ~/fivem/live/` zeigt `[islandv] -> releases/…`; nach Neustart in txAdmin neuer Stand aktiv
-- [ ] /restart 1 mit mehreren Spielern: alle gespeichert, Konsole ohne „DATENVERLUST“
+- [ ] /restart 1 mit mehreren Spielern: alle gespeichert, Konsole ohne „DATENVERLUST“ <!-- auto: cmd=/restart -->
 - [ ] Schießen, Munition verbrauchen, Dienst an/ab, Waffe ablegen, reconnecten: Waffen und Munition korrekt
 - [ ] Serverstart mit ausgeparkten Fahrzeugen: Kofferraum, Handschuhfach, Tuning, Schlüssel, Schäden korrekt
 - [ ] Dauerfunk: andere hören dauerhaft, auch nach Kanalwechsel und Mumble-Reconnect
 - [ ] Türen/Haube/Fenster/Neon am Fahrzeug eines anderen sofort sichtbar; Motor an/aus greift sofort
-- [ ] Blitzer mit 60, 150 und 300 km/h: jeweils geblitzt
+- [ ] Blitzer mit 60, 150 und 300 km/h: jeweils geblitzt <!-- auto: event=speedCamera_sendShot -->
 - [ ] IslaPic „Folge ich“ vollständig; Like-Erfolg spätestens 30 s nach dem Like
 - [ ] Normales Spielen ohne „Gesamt-Ratenlimit“ in der Konsole
 - [ ] Export-Händler mit vollem Kofferraum/Handschuhfach: Hinweis „Räume zuerst …“; leer: Verkauf, Geld, Fahrzeug weg
-- [ ] Rucksack 238 an Spieler mit Rucksack 202 geben: „Die Person hat bereits einen anderen Rucksack!“
-- [ ] Essen, dann Zigarette: Hunger sinkt erst nach ~15 min
+- [ ] Rucksack 238 an Spieler mit Rucksack 202 geben: „Die Person hat bereits einen anderen Rucksack!“ <!-- auto: event=inventory_giveItem -->
+- [ ] Essen, dann Zigarette: Hunger sinkt erst nach ~15 min <!-- auto: event=inventory_useItem -->
 - [ ] Hehler: direkt nach Fortschrittsbalken Spiel trennen → nach Login Ware weg, Geld da
 
 ## 31. Welle 4 (14.12.2026)
 
 - [ ] Start: V085–V093 ohne Fehler; Startprotokoll „bekommen neu: Rang …“ (V085) prüfen; F8/Serverkonsole ohne Lua-Fehler von pma-voice
 - [ ] Voice: alle Reichweiten, Funk-PTT, Dauerfunk, Telefon, Gruppenanruf, Lautsprecher wie vorher; `restart pma-voice` während Funk/Telefonat → nach ~1 s wieder da
-- [ ] /rechte: Mindestrang je Recht wirkt sofort für alle höheren Ränge; „Niemand“; Zurücksetzen je Recht/Kategorie
-- [ ] /vmute <ID> 2 Test: Ziel stumm (Nähe/Funk/Telefon), HUD mit Restzeit in beiden Designs, F1 hebt nicht auf, Relog/Charakterwechsel bleibt, nach 2 min frei; gleich-/höherrangiges Ziel abgelehnt
+- [ ] /rechte: Mindestrang je Recht wirkt sofort für alle höheren Ränge; „Niemand“; Zurücksetzen je Recht/Kategorie <!-- auto: cmd=/rechte event=rights_setMinRank event=rights_reset event=rights_resetCategory -->
+- [ ] /vmute <ID> 2 Test: Ziel stumm (Nähe/Funk/Telefon), HUD mit Restzeit in beiden Designs, F1 hebt nicht auf, Relog/Charakterwechsel bleibt, nach 2 min frei; gleich-/höherrangiges Ziel abgelehnt <!-- auto: cmd=/vmute --> <!-- run: /vmute <ID> 2 Test -->
 - [ ] Symbole (Inventar, Shop, Kleidungsladen, Laptop, Handy, XMenu, Boombox) scharf, keine fehlenden Bilder
-- [ ] /defcon 2 → Army „Streifendienst freigegeben“, Army-App zeigt Quelle; /defcon 4 → entzogen; SAPD R8 im Laptop erteilen bei DEFCON 4; Handy-Notruf ans PD erreicht Army mit Freigabe
+- [ ] /defcon 2 → Army „Streifendienst freigegeben“, Army-App zeigt Quelle; /defcon 4 → entzogen; SAPD R8 im Laptop erteilen bei DEFCON 4; Handy-Notruf ans PD erreicht Army mit Freigabe <!-- auto: cmd=/defcon --> <!-- run: /defcon 2 --> <!-- run: /defcon 4 -->
 - [ ] Mit 1 FIB im Dienst Dealer-Tipp auslösen → SAPD/Army bekommen ihn; mit 2 FIB nur FIB
-- [ ] Heat: Einbruch +12, Ladenraub +20, Schmuggel +30, 10.000 $ Wäsche +8, Wilderei +2; Hehler 20.000 $ → Tipp „Hehlerei“; F10-Zugriff ab Rang 5 schließt den Hehler
-- [ ] Profil-App „Ziele“: Ziele, Fortschritt, Tauschen; Gemeinschaftsziel per /gemeinschaftsziel setzen → Doppel-Payday startet einmal
-- [ ] Kontoauszug im Handy und am ATM; Firma mit Kasse/Fahrzeug schließen → Geld und Fahrzeug beim Inhaber
-- [ ] Tausch: Bereit/Bestätigen, Änderung setzt zurück, Item während Tausch gesperrt; Abbruch bei > 5 m/Tod/Disconnect; X-Menü (12 Segmente) Beschriftungen
-- [ ] /umkleide im eigenen Haus; Besichtigung freies Haus (Countdown, Kaufen, Rückkehr); Busrunde zählt Berufserfahrung
-- [ ] /wartung an 1 30 Test → Nicht-Team abgewiesen, Team kommt rein; /konsistenz neu; Support-Laptop „Itemfluss“
+- [ ] Heat: Einbruch +12, Ladenraub +20, Schmuggel +30, 10.000 $ Wäsche +8, Wilderei +2; Hehler 20.000 $ → Tipp „Hehlerei“; F10-Zugriff ab Rang 5 schließt den Hehler <!-- auto: cmd=/heat -->
+- [ ] Profil-App „Ziele“: Ziele, Fortschritt, Tauschen; Gemeinschaftsziel per /gemeinschaftsziel setzen → Doppel-Payday startet einmal <!-- auto: event=goals_request event=goals_reroll cmd=/gemeinschaftsziel -->
+- [ ] Kontoauszug im Handy und am ATM; Firma mit Kasse/Fahrzeug schließen → Geld und Fahrzeug beim Inhaber <!-- auto: event=bank_statement -->
+- [ ] Tausch: Bereit/Bestätigen, Änderung setzt zurück, Item während Tausch gesperrt; Abbruch bei > 5 m/Tod/Disconnect; X-Menü (12 Segmente) Beschriftungen <!-- auto: event=trade_ready event=trade_confirm event=trade_cancel -->
+- [ ] /umkleide im eigenen Haus; Besichtigung freies Haus (Countdown, Kaufen, Rückkehr); Busrunde zählt Berufserfahrung <!-- auto: cmd=/umkleide event=house_view --> <!-- run: /umkleide -->
+- [ ] /wartung an 1 30 Test → Nicht-Team abgewiesen, Team kommt rein; /konsistenz neu; Support-Laptop „Itemfluss“ <!-- auto: cmd=/wartung cmd=/konsistenz event=laptop_support_itemflow_search --> <!-- run: /wartung an 1 30 Test --> <!-- run: /konsistenz neu -->
+
+## 32. Welle 5 (14.12.2026)
+
+- [ ] Kachel Army-Streifendienst in SAPD, FIB und Army (Alt und Neu): gleiche Höhe wie DEFCON, Erteilen/Entziehen, Tooltip
+- [ ] Verwaltung als Rang 3: nur beim eigenen Namen „Dienstzeiten“, kein „Protokoll“; als Rang 10: Dienstzeiten aller, Protokoll mit Filter und „Ältere Einträge laden“
+- [ ] Nach Dienst an/aus, Notruf, Streife, Akte bearbeiten: Einträge erscheinen im Protokoll
+- [ ] Tablet/Laptop: Maus raus → durchsichtig, Maus rein → deckend
+- [ ] IslaPic › Neuer Beitrag › „Foto vom PC wählen“ – Dialog öffnet, Vorschau, Feed (auch ein zweites Mal in derselben Sitzung)
+- [ ] IslaPic › Bild mit Win+Umschalt+S kopieren, ins Upload-Feld, Strg+V – Upload startet
+- [ ] IslaPic › Profil bearbeiten › eigenes Foto – erscheint in Navigation, Beiträgen, Kommentaren, Profil
+- [ ] Team (Rang 3): /bildloeschen <Bild-ID> <Grund> – „Bild entfernt“, Inhaber benachrichtigt, Admin-Log
+- [ ] Startlog „Bild-Upload: Ablage …“ ohne Fehler; https://…/islandv/img/<token>.jpg öffnet im Browser
+- [ ] /checkliste: „/defcon 2“ zweimal „Ausführen“ → DEFCON 2 aktiv; ohne Recht → Fehlermeldung <!-- auto: cmd=/checkliste -->
+- [ ] /vmute-Punkt: <ID> vorbelegt; „abc“ → „ID: nur eine Zahl erlaubt.“
+- [ ] Markierten Punkt auslösen (z. B. /heat) → zweiter Tester sieht „automatisch erkannt · Name · Zeit“, Punkt bleibt offen
+- [ ] 3 Punkte anpinnen → HUD-Liste (Alt und Neu); 4. Pin → Fehlermeldung; Relog → da; Punkt auf ok → verschwindet
 
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

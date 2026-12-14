@@ -24,6 +24,7 @@ import {
 } from '../fraction/suspension';
 import { Fraction } from '../../shared/fractions';
 import { isSuspended } from '../../shared/suspension';
+import { logService } from '../fraction/service-log';
 import { sendFibManage } from './fib';
 import { denyManage } from './staff';
 import { sendLspdManage } from './lspd';
@@ -133,6 +134,7 @@ export async function suspendOfficer(p: IvPlayer, c: Character, characterId: num
   const terr = targetError(c, t, false);
   if (terr) return notify(p, 'red', TITLE, terr);
   notify(p, 'green', TITLE, await applySuspension(t, until, reason, actorOf(c), 'fib'));
+  logService(c, 'suspend_set', `${hours} Std.`, t.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   await refreshAfter(p, c, app);
 }
 
@@ -153,6 +155,7 @@ export async function liftOfficer(p: IvPlayer, c: Character, characterId: number
     return refreshAfter(p, c, app); // Anzeige war veraltet
   }
   await liftSuspension(t, reason, actorOf(c), 'fib');
+  logService(c, 'suspend_lift', '', t.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notify(p, 'green', TITLE, `Suspendierung von ${t.name} wurde aufgehoben.`);
   await refreshAfter(p, c, app);
 }
