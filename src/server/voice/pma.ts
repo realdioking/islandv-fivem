@@ -58,12 +58,22 @@ export function pmaApi(): PmaVoiceApi | null {
   };
 }
 
+/** Gleiche Fehlermeldung (Aufrufart ohne Argumente) höchstens einmal je Minute – der Abgleich läuft je Sekunde und
+ * würde das Log sonst fluten (VPS 14.12.2026: „No such export …“ im Sekundentakt). */
+const lastSafeError = new Map<string, number>();
+const SAFE_ERROR_INTERVAL_MS = 60_000;
+
 function safe(what: string, fn: () => void): boolean {
   try {
     fn();
     return true;
   } catch (e) {
-    log.error(`pma-voice: ${what} fehlgeschlagen`, e);
+    const key = what.replace(/\(.*$/, '') + '|' + String((e as Error)?.message ?? e);
+    const now = Date.now();
+    if (now - (lastSafeError.get(key) ?? 0) >= SAFE_ERROR_INTERVAL_MS) {
+      lastSafeError.set(key, now);
+      log.error(`pma-voice: ${what} fehlgeschlagen (gleiche Meldung höchstens 1×/min)`, e);
+    }
     return false;
   }
 }
