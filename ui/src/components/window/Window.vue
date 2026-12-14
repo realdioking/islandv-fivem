@@ -226,7 +226,10 @@
     })
 </script>
 
-<style scoped>
+<style>
+    /* Vue-3-Migration Schritt 1 (14.12.2026): ohne `scoped` – vue-loader 15 hat @import-Dateien nie mit dem Scope versehen
+       (global, z. B. bootstrap/Font Awesome für alle Fenster); Vite würde sie im scoped-Block mit-scopen. Der Block enthält
+       nur @import, die Komponente hatte also nie eigene scoped-Regeln. */
     @import "../../style/bootstrap.css";
     @import "../../style/bootstrap-grid.css";
     @import "../../style/font.css";

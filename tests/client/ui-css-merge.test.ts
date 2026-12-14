@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -13,13 +15,22 @@ interface Merge {
   verifyEquivalent(a: string, b: string, opts?: { related?: Related }): { ok: boolean; reason?: string };
   families(prop: string): string[];
   specificity(sel: string): string;
+  available(): { ok: boolean; reason?: string };
 }
 const req = createRequire(import.meta.url);
 const ui = join(import.meta.dirname, '..', '..', 'ui');
 const M = req(join(ui, 'build', 'merge-scoped-css.js')) as Merge;
 const G = req(join(ui, 'build', 'scope-graph.js')) as {
-  buildScopeGraph(dir: string): { related: Related; fileOfHash: Map<string, string>; unknown: Set<string> };
+  buildScopeGraph(dir: string, opts?: { hash?: (text: string) => string }): { related: Related; fileOfHash: Map<string, string>; unknown: Set<string> };
 };
+/**
+ * Vue-3-Migration Schritt 1 (14.12.2026, ADR-039): Build mit Vite statt vue-cli. postcss-selector-parser (Spezifität)
+ * kam über @vue/cli-service und ist nicht mehr installiert; die Zusammenführung ist im Build aus. Die Prüfungen, die den
+ * Selektor-Parser brauchen, laufen nur, wenn er (nach Betreiberfreigabe als eigene devDependency) wieder vorhanden ist –
+ * der Block „Zusammenführung aus“ hält den Zustand fest. Offen: docs/specs/UI-vue3-migration.md, Abschnitt 5c.
+ */
+const AV = M.available();
+const needsParser = describe.skipIf(!AV.ok);
 
 const A = 'aaaaaaaa';
 const B = 'bbbbbbbb';
@@ -27,7 +38,35 @@ const C = 'cccccccc';
 const never: Related = () => false;
 const always: Related = () => true;
 
-describe('Spezifität und Eigenschaftsfamilien', () => {
+describe('Vue-3-Migration Schritt 1: CSS-Zusammenführung aus', () => {
+  it('der Vite-Build bindet die Zusammenführung nicht ein, das Modul bleibt ladbar und meldet den Grund', () => {
+    const cfg = readFileSync(join(ui, 'vite.config.mjs'), 'utf8');
+    expect(cfg).not.toMatch(/require\(|import[^;]*merge-scoped-css/);
+    expect(typeof M.mergeScopedCss).toBe('function');
+    if (!AV.ok) expect(AV.reason).toMatch(/postcss-selector-parser/);
+  });
+  it('Scope-Graph ohne vue-loader: klarer Fehler statt Absturz beim Laden', () => {
+    let hasVueLoader = true;
+    try {
+      req.resolve('vue-loader/package.json', { paths: [ui] });
+    } catch {
+      hasVueLoader = false;
+    }
+    if (!hasVueLoader) expect(() => G.buildScopeGraph(ui)).toThrow(/Scope-Hash nicht verfügbar/);
+  });
+});
+
+describe('Eigenschaftsfamilien', () => {
+  it('Kurzformen, Aliase und Präfixe landen in einer gemeinsamen Familie (ohne Selektor-Parser)', () => {
+    const share = (x: string, y: string) => M.families(x).some((f) => M.families(y).includes(f));
+    expect(share('font', 'line-height')).toBe(true);
+    expect(share('-webkit-transform', 'transform')).toBe(true);
+    expect(share('color', 'background')).toBe(false);
+    expect(M.families('all')).toEqual(['*']);
+  });
+});
+
+needsParser('Spezifität und Eigenschaftsfamilien', () => {
   it('Spezifität nach Selectors Level 4', () => {
     expect(M.specificity(`.a[data-v-${A}]`)).toBe('0,2,0');
     expect(M.specificity('#x .a:hover')).toBe('1,2,0');
@@ -55,7 +94,7 @@ describe('Spezifität und Eigenschaftsfamilien', () => {
   });
 });
 
-describe('Zusammenführen', () => {
+needsParser('Zusammenführen', () => {
   it('führt Kopien zusammen, wenn dazwischen nur Regeln nicht verwandter Komponenten stehen', () => {
     const css = `.x[data-v-${A}]{color:red}.y[data-v-${C}]{color:blue}.x[data-v-${B}]{color:red}`;
     const r = M.mergeScopedCss(css, { related: never });
@@ -89,7 +128,7 @@ describe('Zusammenführen', () => {
   });
 });
 
-describe('Gleichheitsprüfung erkennt Abweichungen', () => {
+needsParser('Gleichheitsprüfung erkennt Abweichungen', () => {
   const base = `.x[data-v-${A}]{color:red}.y[data-v-${A}]{color:blue}`;
   it('vertauschte konkurrierende Regeln', () => {
     expect(M.verifyEquivalent(base, `.y[data-v-${A}]{color:blue}.x[data-v-${A}]{color:red}`).ok).toBe(false);
@@ -109,7 +148,7 @@ describe('Gleichheitsprüfung erkennt Abweichungen', () => {
  * related zusammen vorkommen dürfen), je Box (Element, ::before) und Eigenschaft der Gewinner nach
  * (!important, Spezifität, Reihenfolge). Vorher und nachher müssen für jedes Element identisch sein.
  */
-describe('Kaskaden-Simulation auf Zufalls-Stylesheets', () => {
+needsParser('Kaskaden-Simulation auf Zufalls-Stylesheets', () => {
   const classes = ['a', 'b', 'c'];
   const scopes = [A, B, C, 'dddddddd'];
   const props = ['color', 'margin', 'margin-top', 'background'];
@@ -204,7 +243,9 @@ describe('Kaskaden-Simulation auf Zufalls-Stylesheets', () => {
 });
 
 describe('Scope-Graph der echten NUI', () => {
-  const g = G.buildScopeGraph(ui);
+  // Vue-3-Migration Schritt 1: vue-loader (hash-sum) fehlt – für die Graph-Logik genügt ein beliebiger eindeutiger
+  // 8-stelliger Hash (hier sha256 wie bei @vitejs/plugin-vue2; dessen genaue Eingabe ist noch nicht nachgebildet).
+  const g = G.buildScopeGraph(ui, { hash: (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 8) });
   const hashOf = (rel: string) => [...g.fileOfHash].find(([, f]) => f.replace(/\\/g, '/').endsWith(rel))?.[0] ?? '';
   it('ordnet jede Komponente einem 8-stelligen Scope zu', () => {
     expect(g.fileOfHash.size).toBeGreaterThan(100);

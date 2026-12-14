@@ -7,7 +7,7 @@
  * beim Verbinden herunter (`files { 'html/**\/*' }`).
  *
  * Arbeitsweise:
- * - Läuft NUR auf der Build-Ausgabe `resources/[islandv]/islandv/html/icons` (Vue-CLI kopiert `ui/public` bei jedem
+ * - Läuft NUR auf der Build-Ausgabe `resources/[islandv]/islandv/html/icons` (der UI-Build – seit Vue-3-Migration Schritt 1 Vite, vorher Vue-CLI – kopiert `ui/public` bei jedem
  *   Build 1:1 dorthin). Die Originale in `ui/public/icons` werden nie angefasst (Backup-Regel) – ein neuer Build
  *   stellt sie im Ausgabeordner wieder her, dieses Skript verkleinert sie danach erneut (aus dem Zwischenspeicher).
  * - Dateiname und Endung bleiben gleich (.png bleibt PNG) → keine Verweisänderungen; viele Pfade sind dynamisch

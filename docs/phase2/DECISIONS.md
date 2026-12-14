@@ -145,6 +145,14 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-039 · NUI: Vue 3 + Vite, schrittweise über Vue 2.7 und @vue/compat (14.12.2026) – Status: Schritt 0+1 umgesetzt
+
+**Kontext:** Vue 2.6 ist EOL, vue-cli 4/webpack 4 brauchten `--openssl-legacy-provider` (Gesamtprüfung 13.12.2026, Architektur-Fund S2). Ein Neuschreiben (React/Svelte) wäre ein Bruch mit ADR-006/ADR-029 und ein Funktionsrisiko; Vue 3 ist der kleinste gleichwertige Schritt.
+
+**Entscheidung:** Reihenfolge: (0) Vorbereitung im Bestand ohne sichtbare Änderung, (1) Vue 2.7 + Vite + `@vitejs/plugin-vue2` als lauffähiger Zwischenstand, (2) Vue 3 mit `@vue/compat`, (3) Fenster für Fenster auf Vue-3-Verhalten, danach compat entfernen. Jeder Schritt ist einzeln baubar, getestet und ingame in beiden Designs geprüft. Der Theme-Generator (ADR-029) bleibt unverändert; die CSS-Zusammenführung (Gesamtprüfung 13.12.2026) wird erst wieder eingeschaltet, wenn Scope-Hash und Scope-Vererbung für den neuen Compiler belegt sind. Keine Funktionen fallen weg; nicht genutzte Bibliotheken (vue-onsenui, vue-class-component, sass) entfallen nur mit Zustimmung des Betreibers. TypeScript in der UI ist ein eigener, späterer Schritt. Build-Ziel `chrome103` (FiveM-CEF, konservativ), Ausgabe-Dateinamen wie bei vue-cli (`app`/`chunk-vendors`, 8 Hex-Zeichen), damit Aufräumen und Deploy unverändert bleiben.
+
+**Status:** Schritt 0 und Schritt 1 umgesetzt (Build, Tests; **nicht ingame getestet**). Schritt 1: vue 2.7.16, vite 6.4.6, @vitejs/plugin-vue2 2.3.4 (Betreiberfreigabe 14.12.2026); vue-cli/webpack/Babel/core-js/cross-env/sass/vue-class-component entfernt. CSS-Zusammenführung vorerst aus (CSS ~2,18 MB statt 1,84 MB). Details, offene Punkte und Ingame-Prüfliste: docs/specs/UI-vue3-migration.md (Abschnitt 5c).
+
 ## ADR-038 · Staatsmeldungen zentral, Army-Streifendienst, Heat für alle illegalen Aktivitäten (14.12.2026)
 
 **Kontext:** Betreiberwunsch: Army-Streifendienst-Freigabe (DEFCON 1–3 automatisch an, 4/5 aus; SAPD/FIB ab Rang 8 manuell), mit Freigabe PD-Notrufe/-Meldungen auch an die Army; FIB-Aufgaben zuerst ans FIB, bei zu wenig FIB zusätzlich PD/Army. Außerdem sollen alle illegalen Aktivitäten Heat erzeugen.

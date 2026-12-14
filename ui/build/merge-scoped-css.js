@@ -43,6 +43,14 @@
  *
  * Keine neue Abhängigkeit: postcss, postcss-selector-parser und hash-sum sind über @vue/cli-service/vue-loader
  * bereits installiert.
+ *
+ * Vue-3-Migration Schritt 1 (14.12.2026, ADR-039): Mit dem Umstieg auf Vite sind vue-loader (hash-sum) und
+ * postcss-selector-parser (kam über @vue/cli-service) nicht mehr installiert; postcss kommt jetzt über Vite. Die
+ * Zusammenführung ist im Build AUS (ui/vite.config.mjs bindet sie nicht ein; CSS größer, Aussehen gleich). Damit das
+ * Modul trotzdem ladbar bleibt (Tests, Aufruf von Hand), wird postcss-selector-parser erst bei Bedarf geladen;
+ * `available()` meldet, ob alles Nötige da ist. Offen (docs/specs/UI-vue3-migration.md, Abschnitt 5c): Scope-Hash von
+ * @vitejs/plugin-vue2 in scope-graph.js nachbilden, Zusammenführung als Vite-Plugin (generateBundle) und
+ * postcss-selector-parser als eigene devDependency (Betreiberfreigabe).
  */
 const postcss = require('postcss');
 const { buildScopeGraph } = require('./scope-graph');
@@ -92,7 +100,21 @@ function families(prop) {
   return [s.split('-')[0]];
 }
 
-const selectorParser = require('postcss-selector-parser');
+let selectorParserLib = null;
+/** postcss-selector-parser erst bei Bedarf laden (Vue-3-Migration Schritt 1: nicht mehr über vue-cli installiert) */
+function selectorParser() {
+  if (!selectorParserLib) selectorParserLib = require('postcss-selector-parser');
+  return selectorParserLib();
+}
+/** Sind alle Bibliotheken für Zusammenführung/Gleichheitsprüfung vorhanden? { ok, reason } */
+function available() {
+  try {
+    require.resolve('postcss-selector-parser');
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, reason: 'postcss-selector-parser nicht installiert (kam bis Schritt 1 über @vue/cli-service)' };
+  }
+}
 /** Pseudoklassen mit Selektorargument: Spezifität = größtes Argument (:where = 0) */
 const ARG_MAX = new Set([':not', ':is', ':matches', ':has']);
 /** Alte Pseudoelemente mit einfachem Doppelpunkt */
@@ -589,7 +611,7 @@ class MergeScopedCssPlugin {
   }
 }
 
-module.exports = { mergeScopedCss, verifyEquivalent, families, specificity, subjectInfo, MergeScopedCssPlugin };
+module.exports = { mergeScopedCss, verifyEquivalent, families, specificity, subjectInfo, MergeScopedCssPlugin, available };
 
 /*
  * Aufruf von Hand (Nachweis vorher/nachher, ohne Build):
@@ -604,7 +626,16 @@ if (require.main === module) {
     console.error('Aufruf: node ui/build/merge-scoped-css.js <vorher.css> [nachher.css]');
     process.exit(2);
   }
-  const graph = buildScopeGraph(path.join(__dirname, '..'));
+  // Vue-3-Migration Schritt 1: ohne vue-loader/postcss-selector-parser klar abbrechen (Zusammenführung ist aus)
+  const av = available();
+  let graph;
+  try {
+    if (!av.ok) throw new Error(av.reason);
+    graph = buildScopeGraph(path.join(__dirname, '..'));
+  } catch (e) {
+    console.error(`CSS-Zusammenführung nicht verfügbar: ${e && e.message ? e.message : e}`);
+    process.exit(2);
+  }
   const before = fs.readFileSync(beforeFile, 'utf8');
   const after = afterFile ? fs.readFileSync(afterFile, 'utf8') : mergeScopedCss(before, { related: graph.related }).css;
   const check = verifyEquivalent(before, after, { related: graph.related });

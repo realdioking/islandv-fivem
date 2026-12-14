@@ -3,6 +3,14 @@
 // alte app.*.js/css an – darunter Builds mit dem früheren RapidAPI-Schlüssel. Gelöscht wird nur, was
 // (1) nach Vue-CLI-Hash-Muster benannt ist und (2) in index.html nicht vorkommt.
 //
+// Vue-3-Migration Schritt 1 (14.12.2026): Der Build läuft mit Vite (ui/vite.config.mjs). Die Dateinamen sind dort
+// bewusst gleich aufgebaut wie bei vue-cli – Einstieg „app“, node_modules in „chunk-vendors“, Hash 8 Hex-Zeichen
+// (rollupOptions.output.hashCharacters 'hex'), Ordner js/ css/ img/ fonts/ –, daher passen HASHED/HASHED_ASSET
+// unverändert für alte (vue-cli) und neue (Vite) Dateien. --no-clean entspricht build.emptyOutDir false.
+// Vite bindet chunk-vendors per <link rel="modulepreload" href="./js/chunk-vendors.….js"> ein – der Pfad steht damit
+// wie bisher wörtlich in index.html. Es gibt keine dynamischen Importe (weitere Chunks wären nur aus app.js
+// referenziert und würden hier fälschlich als alt gelten – der Test prune-ui-bundles.test.ts prüft das an der Konfiguration).
+//
 // Gesamtprüfung 13.12.2026 (Performance-Fund 6): auch img/ und fonts/ aufräumen. Webpack legt dort Bilder/Schriften
 // aus den Styles/Komponenten mit Inhalts-Hash ab (name.[8 hex].ext); bei jeder Änderung entsteht eine neue Datei,
 // die alte blieb liegen und wurde über `files { 'html/**/*' }` weiter an jeden Client ausgeliefert.

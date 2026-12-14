@@ -24,6 +24,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - Neu: /umkleide im eigenen Haus/Keller; Hausbesichtigung freier Häuser (2 min, direkt kaufen); Berufserfahrung für Trucker, Lieferfahrer und Bus (bis Stufe 5, bis +8 % Lohn).
 
 **Technik und Behebungen**
+- Technik: Die Spieloberfläche wird jetzt mit Vite und Vue 2.7 statt vue-cli/webpack 4 gebaut (Vue-3-Migration Schritt 1) – kein OpenSSL-Legacy-Workaround mehr. Aussehen unverändert bis auf den Todesbildschirm: Titel und Ladelinie pulsieren jetzt wie im Quelltext vorgesehen (vorher vom alten Build entfernt). CSS vorübergehend 2,2 statt 1,8 MB (Zusammenführung aus). Nicht ingame getestet.
 - Behoben: Zwei Tests scheiterten nur auf dem VPS (Mietwagen-Takt zeitabhängig, Löschtabellen-Prüfung brauchte das lokale Basisschema) und blockierten das Update.
 - Intern: Vue-3-Migration Schritt 0 – Oberfläche in Vue 2.6 vorbereitet (App als Options-Objekt, Fenster-Register meldet für Vue 2 und 3 ab, v-if/v-for entflochten in Kleidungswechsel/Akte/Inventar, Bildpfade statisch, emits deklariert); keine sichtbare Änderung, CSS gleich.
 - Behoben: `setr voice_defaultCycle ""`/`voice_defaultRadio ""` scheiterten in der server.cfg („Argument count mismatch“) – jetzt `none` (pma-Patch 7, keine F11-/Links-Alt-Belegung).

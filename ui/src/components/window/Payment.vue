@@ -79,6 +79,11 @@
 
 <style scoped src="../../style/payment.css"></style>
 <style scoped src="../../style/theme/gen/payment.css"></style>
-<style src="../../style/ClothShop.css"></style>
-<style src="../../style/theme/gen/ClothShop.css"></style>
+<style>
+    /* Vue-3-Migration Schritt 1 (14.12.2026): bisher zwei <style src> ohne scoped. @vitejs/plugin-vue2 2.3 legt ungescopte
+       src-Stile nur unter dem Dateinamen ab – nutzen mehrere Komponenten dieselbe Datei, findet es den Block nicht
+       mehr (Build-Abbruch). @import in einem ungescopten Block wirkt gleich: global, an derselben Stelle. */
+    @import "../../style/ClothShop.css";
+    @import "../../style/theme/gen/ClothShop.css";
+</style>
 <style scoped src="../../style/scrollbar_laptop.css"></style>

@@ -310,4 +310,47 @@ describe('Vue-3-Vorbereitung (Schritt 0)', () => {
     }
     expect(req).toEqual([]);
   });
+
+  /*
+   * Vue-3-Migration Schritt 1 (14.12.2026, ADR-039): Build mit Vite + @vitejs/plugin-vue2.
+   * - Vite bündelt nur ES-Module: kein require()/require.context/module.exports/process.env im UI-Code.
+   * - @import in einem scoped-Block würde unter Vite mit-gescopt (vue-loader 15 ließ die importierten Dateien global –
+   *   bootstrap/Font Awesome in Window.vue). Solche Blöcke müssen ungescopt sein.
+   * - plugin-vue2 2.3 findet ungescopte <style src> nicht mehr, wenn mehrere Komponenten dieselbe Datei einbinden
+   *   (Build-Abbruch) → ungescopte Einbindungen als @import in einem <style>-Block.
+   */
+  it('Vite: nur ES-Module, kein @import in scoped-Blöcken, keine ungescopten <style src>', () => {
+    const cjs: string[] = [];
+    const scopedImport: string[] = [];
+    const unscopedSrc: string[] = [];
+    for (const p of walk('ui/src', ['.vue', '.js'])) {
+      if (p.replace(/\\/g, '/').includes('/externalJS/')) continue;
+      const text = readFileSync(p, 'utf8');
+      const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+      if (/\brequire\s*\(|\brequire\.context\b|\bmodule\.exports\b|\bprocess\.env\b/.test(code)) cjs.push(rel(p));
+      for (const m of text.matchAll(/<style([^>]*)>([\s\S]*?)<\/style>/g)) {
+        const attrs = m[1] ?? '';
+        if (/\bscoped\b/.test(attrs) && /@import\b/.test((m[2] ?? '').replace(/\/\*[\s\S]*?\*\//g, ''))) scopedImport.push(rel(p));
+        if (/\ssrc=/.test(attrs) && !/\bscoped\b/.test(attrs)) unscopedSrc.push(rel(p));
+      }
+    }
+    expect(cjs).toEqual([]);
+    expect(scopedImport).toEqual([]);
+    expect(unscopedSrc).toEqual([]);
+    // die global geladenen Bibliotheken bleiben in Window.vue (ungescopter Block)
+    const win = readFileSync('ui/src/components/window/Window.vue', 'utf8');
+    expect(win).toMatch(/<style>[\s\S]*@import "\.\.\/\.\.\/style\/bootstrap\.css";[\s\S]*@import "\.\.\/\.\.\/style\/fontawesome\.css";[\s\S]*<\/style>/);
+  });
+
+  it('Vite: Handy-Hintergründe als feste Imports, Anzahl passt zum Server (WALLPAPER_COUNT)', () => {
+    const wp = readFileSync('ui/src/components/window/smartphoneApps/wallpapers.js', 'utf8');
+    const imports = [...wp.matchAll(/^import (bg\d) from '@\/assets\/window\/Smartphone\/bg\/(bg\d)\.(webp|jpg)'/gm)];
+    expect(imports.map((m) => m[1])).toEqual(['bg1', 'bg2', 'bg3', 'bg4', 'bg5', 'bg6']);
+    for (const m of imports) expect(m[1]).toBe(m[2]);
+    expect(wp).toMatch(/export const WALLPAPERS = \[null, bg1, bg2, bg3, bg4, bg5, bg6\]/);
+    const count = Number(/export const WALLPAPER_COUNT = (\d+);/.exec(readFileSync('src/server/phone/apps.ts', 'utf8'))?.[1]);
+    expect(count).toBe(imports.length + 1);
+    const files = readdirSync('ui/src/assets/window/Smartphone/bg');
+    for (const m of imports) expect(files.includes(`${m[2]}.${m[3]}`), `${m[2]}.${m[3]}`).toBe(true);
+  });
 });

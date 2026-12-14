@@ -175,6 +175,7 @@ setr voice_disableAutomaticListenerOnCamera 1
 
 Begründung je Zeile:
 - `ensure pma-voice` vor `islandv` (zusätzlich `dependency 'pma-voice'` im fxmanifest von islandv).
+- Erwartete Startwarnung (pma 7.0.1, `server/main.lua`): „recommended to have voice_useSendingRangeOnly set to false“. Bewusst ignoriert: `true` begrenzt die hörbare Reichweite beim Empfänger auf die Reichweite des Senders (Abschnitt 3.2); mit `false` würde pmas dreifacher Zielumkreis hörbar. Gesehen auf dem VPS am 14.12.2026.
 - `voice_useNativeAudio true` – wie bisher; Spielaudio (3D, Hall). Pflicht für Submix-Effekte (pma-README).
 - `voice_use3dAudio false`, `voice_use2dAudio false` – pma-README: nur **eine** Audio-Option; bisher stand zusätzlich
   `voice_use3dAudio true` → abschalten.

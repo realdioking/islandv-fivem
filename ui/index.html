@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <!-- Vue-3-Migration Schritt 1 (14.12.2026): aus public/index.html übernommen (Vite erwartet index.html im
+         Projektordner). Platzhalter BASE_URL → "/" (Vite schreibt öffentliche Dateien mit base './' relativ um), Platzhalter
+         htmlWebpackPlugin-Titel → bisheriger Wert (Paketname „islandv-ui“). -->
+    <link rel="icon" href="/favicon.ico">
+    <title>islandv-ui</title>
+
+    <!-- Gesamtprüfung 13.12.2026 (Performance-Fund 4): Font Awesome 6 vom CDN entfernt. Symbole kommen nur noch aus dem
+         lokalen Font Awesome 5 (src/style/fontawesome.css); das einzige FA6-Symbol (Funkgerät im HUD) ist eine lokale SVG
+         (components/hud/RadioIcon.vue). Die NUI lädt damit nichts mehr von externen Servern. -->
+  </head>
+  <body>
+    <noscript>
+      <strong>We're sorry but islandv-ui doesn't work properly without JavaScript enabled. Please enable it to continue.</strong>
+    </noscript>
+    <div id="app"></div>
+    <!-- Einstieg (Vite bündelt ihn und ersetzt den Verweis durch js/app.[hash].js) -->
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

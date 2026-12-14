@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Gesamtprüfung 13.12.2026 (Performance-Fund 4): Die NUI nutzt nur noch das lokale Font Awesome 5
- * (ui/src/style/fontawesome.css); Font Awesome 6 vom CDN wurde aus ui/public/index.html entfernt. Jede in der UI oder in
+ * (ui/src/style/fontawesome.css); Font Awesome 6 vom CDN wurde aus ui/public/index.html (seit Vite: ui/index.html) entfernt. Jede in der UI oder in
  * Server-/Client-Texten verwendete Symbolklasse `fa-…` muss deshalb im lokalen Font Awesome 5 definiert sein.
  */
 const root = join(import.meta.dirname, '..', '..');
@@ -31,7 +31,8 @@ function iconUses(files: string[]) {
 
 describe('Symbole nur aus dem lokalen Font Awesome 5', () => {
   it('index.html lädt nichts von externen Servern (kein CDN)', () => {
-    const html = readFileSync(join(root, 'ui', 'public', 'index.html'), 'utf8');
+    // Vue-3-Migration Schritt 1 (14.12.2026): index.html liegt für Vite direkt in ui/ (vorher ui/public/index.html)
+    const html = readFileSync(join(root, 'ui', 'index.html'), 'utf8');
     expect(html).not.toMatch(/<(link|script)[^>]+(href|src)\s*=\s*["']https?:/i);
     expect(html).not.toContain('cdnjs');
   });

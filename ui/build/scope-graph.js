@@ -23,8 +23,22 @@
  */
 const fs = require('fs');
 const path = require('path');
-// dieselbe hash-sum-Version wie vue-loader (eigene, verschachtelte Abhängigkeit von vue-loader 15)
-const hash = require(require.resolve('hash-sum', { paths: [path.dirname(require.resolve('vue-loader/package.json'))] }));
+/**
+ * Scope-Hash wie vue-loader 15: dieselbe hash-sum-Version wie vue-loader (eigene, verschachtelte Abhängigkeit).
+ * Vue-3-Migration Schritt 1 (14.12.2026, ADR-039): vue-loader ist nicht mehr installiert (Build mit Vite +
+ * @vitejs/plugin-vue2, das den Scope anders berechnet). Ohne vue-loader gibt es keinen passenden Hash → buildScopeGraph
+ * meldet einen klaren Fehler, statt beim Laden des Moduls abzubrechen. Wer den Graphen ohne vue-loader braucht (Test der
+ * Graph-Logik, später plugin-vue2), übergibt die Hash-Funktion als opts.hash.
+ */
+function vueLoaderHash() {
+  let file;
+  try {
+    file = require.resolve('hash-sum', { paths: [path.dirname(require.resolve('vue-loader/package.json'))] });
+  } catch (e) {
+    return null;
+  }
+  return require(file);
+}
 
 function walk(dir) {
   const out = [];
@@ -59,9 +73,12 @@ const normTag = (t) => t.toLowerCase().replace(/-/g, '');
 
 /**
  * @param {string} uiDir Wurzel des UI-Projekts (vue-loader rootContext)
+ * @param {{ hash?: (text: string) => string }} [opts] Scope-Hash über „kurzer Pfad + \n + Quelltext“; Standard: vue-loader 15
  * @returns {{ related: (a: string, b: string) => boolean, fileOfHash: Map<string, string>, unknown: Set<string> }}
  */
-function buildScopeGraph(uiDir) {
+function buildScopeGraph(uiDir, opts = {}) {
+  const hash = opts.hash ?? vueLoaderHash();
+  if (!hash) throw new Error('Scope-Hash nicht verfügbar: vue-loader 15 ist nicht installiert (Build mit Vite, Vue-3-Migration Schritt 1) – CSS-Zusammenführung bleibt aus');
   const srcDir = path.join(uiDir, 'src');
   const files = walk(srcDir);
   const text = new Map(files.map((f) => [f, fs.readFileSync(f, 'utf8')]));

@@ -1,4 +1,4 @@
-# UI – Migration Vue 2 → Vue 3 (Spezifikation; Schritt 0 umgesetzt, Schritte 1–4 offen)
+# UI – Migration Vue 2 → Vue 3 (Spezifikation; Schritte 0 und 1 umgesetzt, Schritte 2–4 offen)
 
 Stand 14.12.2026 (Gesamtprüfung 13.12.2026, Architektur-Fund S2 in `docs/reviews/2026-12-14-architektur.md`).
 Dieses Dokument plant die Migration. Zahlen per Volltextsuche in `ui/src` ermittelt (ohne `externalJS/`), Stand dieses
@@ -6,7 +6,9 @@ Tages; Korrekturen aus Schritt 0 sind in Abschnitt 3 als „(Schritt 0: …)“ 
 
 Status: Code analysiert. Plan erstellt. **Schritt 0 (Vorbereitung in Vue 2.6) umgesetzt** – Build erfolgreich,
 CSS-Ausgabe bis auf Scope-Hash-Umbenennung gleich, Tests erfolgreich (Abschnitt 5a). Nicht ingame getestet.
-Schritte 1–4: nicht begonnen; Paketliste für die Freigabe in Abschnitt 5b.
+**Schritt 1 (Vue 2.7 + Vite) umgesetzt 14.12.2026** – Build erfolgreich, Tests erfolgreich, Ausgabe verglichen
+(Abschnitt 5c). **Nicht ingame getestet**; CSS-Zusammenführung vorerst aus (offen). Entscheidung: ADR-039.
+Schritte 2–4: nicht begonnen; Pakete für Schritt 2 in Abschnitt 5b (noch nicht freigegeben).
 
 ## 1. Anlass und Ziel
 
@@ -15,7 +17,7 @@ Schritte 1–4: nicht begonnen; Paketliste für die Freigabe in Abschnitt 5b.
 - Ziel: Vue 3 + Vite, **ohne sichtbare Änderung** in beiden Designs (Alt/Neu, ADR-029) und ohne Funktionsverlust.
   TypeScript in der UI ist ausdrücklich **nicht** Teil dieser Migration (eigener späterer Schritt).
 
-## 2. Ist-Stand
+## 2. Ist-Stand (vor Schritt 1; Stand nach Schritt 1 siehe 5c)
 
 | Punkt | Stand |
 |---|---|
@@ -80,7 +82,7 @@ Schritte 1–4: nicht begonnen; Paketliste für die Freigabe in Abschnitt 5b.
 dass es *beide* Hooks (`beforeDestroy` und `beforeUnmount`) bedient; `require(asset)` → `import` (geht auch mit
 webpack 4). Jeweils `npm --prefix ui run build`, CSS-Gleichheit über `node ui/build/merge-scoped-css.js` prüfbar.
 
-**Schritt 1 – Vite mit Vue 2.7 (Zwischenschritt, entfernt webpack 4 und OpenSSL-Legacy):** Vue 2.6.14 → 2.7.16
+**Schritt 1 – Vite mit Vue 2.7 (Zwischenschritt, entfernt webpack 4 und OpenSSL-Legacy) – umgesetzt 14.12.2026, siehe 5c:** Vue 2.6.14 → 2.7.16
 (letzte 2.x, gleiche API; `vue-template-compiler` entfällt), Vite + `@vitejs/plugin-vue2`. Anpassen:
 `index.html`, `base: './'`, `build.outDir` wie bisher, Dateinamen-Muster → `scripts/prune-ui-bundles.mjs` (Regex `HASHED`)
 und `deploy/server/update.sh` (Dateiprüfung `html/index.html` bleibt), `ui/build/merge-scoped-css.js` als Vite-Plugin
@@ -146,7 +148,7 @@ Laptop-Einstellungen (Hintergründe), Handy-Anrufliste, Taxi, Tuning, Hochzeit; 
 
 | Datei(en) | Punkt | Schritt |
 |---|---|---|
-| `smartphoneApps/wallpapers.js` | **dynamisches** `require('@/assets/window/Smartphone/bg/' + f)` (webpack-Kontext). Vite kennt kein `require`: Ersatz durch 6 statische `import`s (Dateiliste steht fest, Reihenfolge = Server-`WALLPAPER_COUNT`) – empfohlen, da gleiche gehashte URLs; `import.meta.glob` nur nötig, wenn die Liste dynamisch werden soll | 1 |
+| `smartphoneApps/wallpapers.js` (**erledigt in Schritt 1**, 5c) | **dynamisches** `require('@/assets/window/Smartphone/bg/' + f)` (webpack-Kontext). Vite kennt kein `require`: Ersatz durch 6 statische `import`s (Dateiliste steht fest, Reihenfolge = Server-`WALLPAPER_COUNT`) – empfohlen, da gleiche gehashte URLs; `import.meta.glob` nur nötig, wenn die Liste dynamisch werden soll | 1 |
 | 21 Dateien mit `beforeDestroy` (22×), 13 mit `destroyed` | in Vue 2.6 nicht umbenennbar (`beforeUnmount`/`unmounted` liefen dort nicht) | 3 (compat warnt) |
 | `hud/Stats.vue` | **Befund:** eigener Hook heißt bereits `beforeUnmount` → läuft in Vue 2.6 nie; die beiden Intervalle (`timerInterval`, `dateInterval`) würden beim Aushängen nicht gestoppt. Praktisch ohne Folge, weil `Stats` nie aus `Hud.huds` entfernt wird (Client nutzt nur `setVisible`). Mit Vue 3 korrekt; nicht geändert (Betreiberentscheidung, ob vorher als `beforeDestroy` ergänzt werden soll) | 2/3 |
 | 8 Dateien, 12× `$set`, 2 Dateien 3× `$delete` | bleiben (Ersatz würde in Vue 2 Reaktivität verlieren) | 3 |
@@ -157,13 +159,14 @@ Laptop-Einstellungen (Hintergründe), Handy-Anrufliste, Taxi, Tuning, Hochzeit; 
 | `main.js`, `App.vue` | globale API (`new Vue`, `Vue.prototype`, `Vue.observable`, `Vue.component`, `Vue.use(VueOnsen)`, `Vue.config`) | 2 |
 | 19 `smartphoneApps/*.vue` | Import `dragscroll` → `dragscrollNext as dragscroll` (gleiches Paket) | 2 |
 | Eltern mit `@ereignis` an Kindkomponenten | Listener auf Ereignisse, die das Kind **nicht** auslöst, würden in Vue 3 als DOM-Listener auf dessen Wurzel landen (heute wirkungslos). Mit compat-Warnungen in Schritt 2 prüfen | 2 |
-| `Window.vue` u. a. | `@import` im scoped-Style (Vite-Verhalten, Abschnitt 9) | 1 |
-| `public/index.html` | `<%= BASE_URL %>`/htmlWebpackPlugin → Vite-`index.html` | 1 |
+| `Window.vue` u. a. | `@import` im scoped-Style (Vite-Verhalten, Abschnitt 9) – **erledigt in Schritt 1** (5c) | 1 |
+| `public/index.html` | `<%= BASE_URL %>`/htmlWebpackPlugin → Vite-`index.html` – **erledigt in Schritt 1** (5c) | 1 |
 | geprüft, **0 Fundstellen** | Template-Filter (Pipe-Syntax in `{{ }}`), `.native`, `$listeners`, `$attrs`/`inheritAttrs`, `$scopedSlots`, `slot-scope`, `.sync`, KeyCode-Modifier (`@keyup.13`), `>>>`/`::v-deep` | – |
 
 ## 5b. Paketliste für Schritt 1 und 2 (zur Download-Freigabe durch den Betreiber)
 
-Nichts davon ist installiert. Versionen nach Stand des Wissens (Ende 2026 ggf. neuere Patch-Stände); **vor der Freigabe**
+**Schritt 1: freigegeben (Betreiber 14.12.2026: „Ja, freigeben“) und installiert – tatsächliche Versionen in 5c.**
+Schritt 2: nichts davon ist installiert. Versionen nach Stand des Wissens (Ende 2026 ggf. neuere Patch-Stände); **vor der Freigabe**
 Version, Lizenz und Größe mit `npm view <paket>@<version> version license dist.unpackedSize dependencies` bestätigen
 (reine Registry-Abfrage, kein Download). Größen sind Größenordnungen aus Erfahrung, **nicht gemessen**. Alle Pakete
 dieser Liste stehen unter MIT, sofern nicht anders vermerkt.
@@ -191,6 +194,101 @@ Folgearbeit Schritt 1 (kein Paket): `ui/build/merge-scoped-css.js` lädt `hash-s
 | `vue-dragscroll` | **bleibt 3.0.1** | – | MIT | – | enthält `dragscrollNext` (Vue 3) – **kein Ersatzpaket nötig** |
 | `vue-onsenui` / `onsenui` | – | Entscheidung | vue-onsenui: Lizenzfeld fehlt im Lock, onsenui: Apache-2.0 | – | 0 `<v-ons-*>`; Empfehlung: beim Umstieg nicht mehr registrieren (**Betreiberzustimmung – Entfernen**, nach Sichtprüfung, ob Onsen-CSS/JS indirekt wirkt) |
 
+
+## 5c. Schritt 1 – Umsetzung (14.12.2026)
+
+Status: Code implementiert. Build geprüft (`vite build` ohne Warnung über unaufgelöste Importe). Tests erfolgreich
+(`npm run verify`, siehe unten). Ausgabe vorher/nachher verglichen. **Nicht ingame getestet.** CSS-Zusammenführung **aus (offen)**.
+
+### Pakete (`ui/package.json`, Betreiberfreigabe 14.12.2026; Versionen aus `ui/package-lock.json`)
+
+| Paket | Version | Art | Lizenz |
+|---|---|---|---|
+| `vue` | 2.7.16 (exakt) | ersetzt 2.6.14 | MIT |
+| `vite` | 6.4.6 (`^6.4.6`) | neu (dev) | MIT |
+| `@vitejs/plugin-vue2` | 2.3.4 (`^2.3.4`) | neu (dev) | MIT |
+| mitgezogen | `@vue/compiler-sfc` 2.7.16, `csstype` 3.2.4, `@babel/parser` 7.29.19 (+ `@babel/types`, `helper-string-parser`, `helper-validator-identifier`), `prettier` 2.8.8 (optional von compiler-sfc, ~11 MB, nur für Fehlermeldungen), `source-map` 0.6.1 (BSD-3-Clause), `esbuild` 0.25.12 (+ `@esbuild/win32-x64`, `@esbuild/linux-x64`), `rollup` 4.71.0 (+ `@rollup/rollup-win32-x64-msvc`, `@rollup/rollup-linux-x64-gnu`), `postcss` 8.5.35, `nanoid`, `picocolors` (ISC), `source-map-js` (BSD-3-Clause), `fdir`, `picomatch`, `tinyglobby`, `@types/estree` | transitiv | MIT, sofern genannt nicht anders |
+
+Entfernt (freigegeben): `@vue/cli-plugin-babel`, `@vue/cli-service`, `vue-loader`, `webpack` (+ `overrides`), `cache-loader`,
+`vue-template-compiler`, `sass`, `sass-loader`, `vue-class-component`, `core-js`, `cross-env` (beide danach ungenutzt),
+`babel.config.js`, `browserslist`-Feld (nur Babel/Autoprefixer; Ziel jetzt `build.target`). Lock: 1.399 Pakete entfernt,
+`ui/node_modules` ~57 MB. `npm ci` aus dem neuen Lock lokal erfolgreich (Windows); die Linux-Binärpakete für
+esbuild/rollup stehen im Lock (VPS `npm --prefix ui ci`, Node ≥ 22 – Vite 6 verlangt ^18/^20/≥22). Unverändert:
+`vue-onsenui`, `onsenui`, `vue-dragscroll`.
+
+### Änderungen
+
+| Datei | Änderung |
+|---|---|
+| `ui/vite.config.mjs` (neu, ersetzt `vue.config.js`) | Jede Option übertragen: `publicPath './'` → `base './'`; `outputDir` → `build.outDir` (gleicher Ordner); `--no-clean` → `emptyOutDir: false`; `productionSourceMap false` → `sourcemap: false`; `filenameHashing` → `[hash]` mit `hashCharacters: 'hex'` (8 Hex wie vue-cli); Ordner `js/ css/ img/ fonts/ media/` wie vue-cli; Einstieg heißt `app`; `node_modules` → `chunk-vendors` (vue-cli-Standard); Alias `@` → `src`; `resolve.extensions` inkl. `.vue` (Importe ohne Endung, z. B. `./Trade`); `lintOnSave` entfällt; `devServer` war nicht gesetzt; `MergeScopedCssPlugin` nicht eingebunden (aus). `build.target: 'chrome103'` (s. u.), `modulePreload.polyfill: false` (CEF kann `modulepreload`, keine dynamischen Importe). |
+| `ui/index.html` (neu, aus `public/index.html`; dort gelöscht) | `<%= BASE_URL %>favicon.ico` → `/favicon.ico` (Vite schreibt es zu `./favicon.ico`), Titel = bisheriger Wert `islandv-ui`, `<script type="module" src="/src/main.js">` |
+| `ui/package.json` | `build` = `vite build` (Name bleibt, `postbuild` unverändert: prune + optimize-icons), `serve` = `vite`; Pakete s. o. |
+| `ui/src/components/window/smartphoneApps/wallpapers.js` | dynamisches `require` → 6 statische `import`s (gleiche Reihenfolge = Server-`WALLPAPER_COUNT` 7) |
+| `ui/src/components/window/Window.vue`, `laptopApps/RUNDMELDUNG.vue`, `laptopApps/NOTIFICATION.vue` | `<style scoped>` → `<style>`: die Blöcke enthalten **nur** `@import`. vue-loader 15 hat importierte Dateien nie gescopt (Baseline-CSS: `.fa-car:before`, `.container-fluid`, `.rundmeldung_input` ohne `data-v`); unter Vite inlined `vite:css` die Importe **vor** dem Scoping → bootstrap/Font Awesome wären gescopt worden. Folge: Window/RUNDMELDUNG tragen kein eigenes `data-v`-Attribut mehr – keine Regel nutzte es (Block ohne eigene Regeln). |
+| `ui/src/components/window/PaintballLobbyMenu.vue`, `Payment.vue`, `PaymentSelection.vue` | je zwei ungescopte `<style src="…ClothShop.css">` → ein `<style>` mit zwei `@import`. Grund: plugin-vue2 2.3.4 legt ungescopte src-Stile nur unter dem Dateinamen ab (`setSrcDescriptor`); mehrere Komponenten mit derselben Datei → Build-Abbruch („reading 'scoped'“). Gleiche Wirkung (global, gleiche Stelle). Theme-Generator erkennt die `@import`-Form (`--check` grün). |
+| `ui/build/scope-graph.js` | `hash-sum` aus vue-loader erst in `buildScopeGraph` laden; ohne vue-loader klarer Fehler statt Absturz beim Laden; Hash per `opts.hash` übergebbar |
+| `ui/build/merge-scoped-css.js` | `postcss-selector-parser` erst bei Bedarf laden, `available()` meldet Fehlendes; Handaufruf bricht mit klarer Meldung ab (Exit 2) |
+| `scripts/prune-ui-bundles.mjs` | Regex unverändert (Vite-Namen folgen demselben Muster), Kommentar zu Vite/modulepreload |
+| `scripts/optimize-icons.mjs` | nur Kommentar (Vite statt Vue-CLI kopiert `ui/public`) |
+| Tests | `tests/prune-ui-bundles.test.ts` (Vite-Namensmuster aus der Konfiguration, Aufräumen vue-cli → Vite mit `type="module"`/`modulepreload`), `tests/client/ui-css-merge.test.ts` (Block „Zusammenführung aus“; Spezifität/Zusammenführen/Gleichheitsprüfung/Kaskaden-Simulation laufen nur mit `postcss-selector-parser` → derzeit **übersprungen**; Scope-Graph-Logik mit Ersatz-Hash), `tests/client/ui-components.test.ts` (kein `require`/`require.context`/`module.exports`/`process.env` in `ui/src`, kein `@import` in scoped-Blöcken, keine ungescopten `<style src>`, Wallpaper-Imports = `WALLPAPER_COUNT` − 1), `tests/client/ui-icons.test.ts` (Pfad `ui/index.html`) |
+
+Nicht betroffen (geprüft): `scripts/build.mjs` (baut nur Server/Client/`mp-shim.js`), Root-`package.json` (`build:ui` ruft
+`npm --prefix ui run build` + prune – unverändert gültig), `deploy/server/update.sh` (`npm --prefix ui ci`, Prüfung
+`html/index.html` – unverändert gültig, keine `NODE_OPTIONS`), `fxmanifest.lua` (`html/**/*`).
+
+### Build-Ziel `chrome103`
+
+FiveM zeigt die NUI im eingebauten Chromium (CEF). Die genaue CEF-Version der Spielerclients ist hier nicht prüfbar;
+`chrome103` ist bewusst konservativ (ältere Syntax läuft auch auf neuerem CEF, umgekehrt nicht) und deckt ES-Module,
+`import.meta.url` und `modulepreload` ab, die der Vite-Build voraussetzt. esbuild setzt nach diesem Ziel auch
+CSS-Präfixe (z. B. `-webkit-mask-image`, `-webkit-backdrop-filter`). Ingame-Prüfung offen.
+
+### Vergleich Ausgabe vorher (vue-cli, Stand 0c99905) / nachher (Vite)
+
+| Datei | vorher | nachher |
+|---|---:|---:|
+| `css/app.*.css` | 1.835.685 B (mit Zusammenführung) | 2.178.141 B (**ohne** Zusammenführung, erwartet ~2,16 MB) |
+| `js/app.*.js` | 1.335.229 B | 1.314.393 B |
+| `js/chunk-vendors.*.js` | 455.051 B | 380.738 B |
+| `index.html` | 761 B | 1.486 B (Kommentare bleiben stehen) |
+
+- Bilder/Schriften: dieselben **72** Dateien in `img/` und `fonts/` (Name und Größe gleich, nur neuer Hash); jede wird von
+  CSS/JS referenziert, jede referenzierte Datei existiert (`grep` der Asset-Pfade). `icons/`, `sounds/` (609 Dateien),
+  `favicon.ico` unverändert kopiert; optimize-icons lief wie bisher. Inline-Grenze 4 KB wie vue-cli.
+- `url()`-Ziele im CSS (ohne Hash) vorher = nachher; `data:`-Bilder im JS 4 = 4.
+- Kein `process.env`, kein `require(` im Bundle; Vue im Produktionsmodus; howler setzt weiter `window.Howl`.
+- `vite build`: keine Warnung über unaufgelöste Importe. Warnungen: Größe > 500 kB (wie bisher bei vue-cli) und
+  `eval` in `hud/LaptopApps/Calculator.vue` (bestehender Code, unverändert).
+- CSS-Regeln (Scope-ID neutralisiert, Selektoren normalisiert): Unterschiede nur aus der anderen Minifizierung
+  (esbuild statt cssnano: `*[data-v]` ↔ `[data-v]`, `:nth-child(1)` ↔ `:first-child`, Kurzformen wie `inset`/`margin`)
+  und aus dem fehlenden **Autoprefixer**: vorher entfernte er veraltete Präfixe (`-webkit-box-shadow`, `-ms-flex*`,
+  `@-webkit-keyframes` …) und ergänzte `::-moz-placeholder` (nur Firefox). Die zurückgekehrten Präfix-Deklarationen
+  stehen jeweils **vor** der ungepräfixten Fassung in derselben Regel und sind damit wirkungslos.
+  **Eine sichtbare Abweichung:** `style/deathscreen.css` (`Deathscreen.vue`) nutzt nur `-webkit-animation` mit
+  `@-webkit-keyframes dash`/`pulsate`. Autoprefixer hatte diese Keyframes entfernt → Titel/Ladelinie pulsierten bisher
+  **nicht**; jetzt laufen die Animationen wie im Quelltext vorgesehen. **Betreiberentscheidung offen** (behalten = wie
+  gedacht; sonst die beiden `-webkit-animation`-Zeilen entfernen). Scoped-Keyframes heißen jetzt `name-<id>` statt
+  `name-data-v-<id>` (Verweise konsistent umbenannt).
+- Scope-Hash von plugin-vue2 belegt: `sha256(Pfad relativ zu ui/ + Quelltext roh).hex[0..8]` (`dist/index.cjs`
+  `getHash`); alle 139 Scope-IDs im neuen CSS sind damit einer Datei zuordenbar.
+
+### Prüfungen
+
+- `node scripts/gen-ui-theme.mjs --check`: Theme aktuell (93 Dateien, 1310 Regeln).
+- `npm --prefix ui run build`: erfolgreich (inkl. postbuild: prune, optimize-icons).
+- `npm run verify` (Node 20.19.6): Exit 0 – 206 Testdateien, **2.619 bestanden, 10 übersprungen** (2.629; vorher 2.622 – neu 7 Tests, die 10 übersprungenen sind die Selektor-Parser-Fälle in `ui-css-merge`), Typprüfung ohne Fehler, SMOKE OK.
+- UI-Tests aus Abschnitt 7 einzeln grün: walk-windows, ui-components, ui-runtime-coverage, ui-coverage (im verify),
+  checklist-view, funk-hud, laptop-ui-static, ui-theme, prune-ui-bundles, ui-css-merge (10 Fälle übersprungen, s. u.),
+  ui-icons, optimize-icons.
+
+### Offen nach Schritt 1
+
+| Punkt | Inhalt |
+|---|---|
+| CSS-Zusammenführung | **aus**. Wiedereinschalten: (a) `postcss-selector-parser` als eigene devDependency in `ui/` (**Betreiberfreigabe**, kam bisher über vue-cli), (b) Scope-Hash in `scope-graph.js` auf die plugin-vue2-Formel umstellen (s. o.), (c) Plugin als Vite-Plugin (`generateBundle`) statt webpack-`emit`, (d) die 10 übersprungenen Tests in `ui-css-merge.test.ts` laufen dann wieder. Vue-2.7-Laufzeit = 2.6 bei der Scope-Vererbung (`setScope`), daher bleibt die Beweisführung gültig. |
+| Deathscreen-Animation | s. o. – Betreiberentscheidung |
+| Ingame-Prüfliste (beide Designs) | NUI lädt (CEF mit ES-Modulen, `type="module"` + `crossorigin` unter `https://cfx-nui-islandv`); HUD-Symbole (Font Awesome), bootstrap-Layout aller Fenster; Laptop-Rundmeldung; Zahlung/Zahlungsauswahl/Paintball-Lobby (ClothShop-Stile); Handy-Hintergründe 1–6 in Einstellungen und Social-Media-Vorschau; Bilder (Ausweise, ATM, Login, Taxi, Tuning, Hochzeit); Schriften (Pricedown, Signatur, digital-7); Sounds (howler); Todesbildschirm (Animation s. o.); Design-Vorschau `?design=1`; Fenster schließen/öffnen |
+| Größe | CSS +342 KB unkomprimiert bis zur Zusammenführung (jeder Spieler lädt `html/**` beim Verbinden) |
 
 ## 6. Theme-Generator und CSS-Nachbearbeitung
 
@@ -237,10 +335,10 @@ Ingame (nicht automatisierbar): je Gruppe alle Fenster in Alt und Neu öffnen, E
 | `@import` in scoped-Style unter Vite | bootstrap/Font Awesome würden scoped → Symbole/Layout im HUD fehlen | CSS-Vergleich vor/nach (Skript in `ui/build/merge-scoped-css.js` erweitern), notfalls globale Imports in `main.js` |
 | Scope-Hash/-Vererbung anders | CSS-Zusammenführung nicht mehr beweisbar | Plugin aus, bis neu belegt (Aussehen bleibt gleich, nur größer) |
 | Bibliotheken (Onsen, dragscroll) | Verhalten weicht ab | Ersatz klein halten; Entfernen nur mit Zustimmung |
-| CEF-Version des Spielerclients | Vite-Ausgabe nutzt neuere JS-Syntax | Ziel `build.target` passend zur FiveM-CEF-Version setzen und ingame prüfen |
+| CEF-Version des Spielerclients | Vite-Ausgabe nutzt neuere JS-Syntax | Schritt 1: `build.target: 'chrome103'` (5c); ingame prüfen (offen) |
 | Großer Diff über 145 Dateien | schwer prüfbar | Schritt für Schritt, Zwischenstände je Gruppe, compat als Sicherheitsnetz |
 
-## 10. ADR-Entwurf (für `docs/phase2/DECISIONS.md` – noch NICHT eingetragen)
+## 10. ADR-Entwurf (eingetragen als **ADR-039** in `docs/phase2/DECISIONS.md`, Status „Schritt 0+1 umgesetzt“)
 
 > ## ADR-0xx · NUI: Vue 3 + Vite, schrittweise über Vue 2.7 und @vue/compat (Entwurf 14.12.2026)
 > - Vue 2.6 ist EOL, vue-cli 4/webpack 4 brauchen `--openssl-legacy-provider`. Ein Neuschreiben (React/Svelte) wäre ein
