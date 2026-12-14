@@ -23,8 +23,17 @@ vi.mock('../src/server/core/timers', () => ({ every: () => undefined, after: () 
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let unread = 0;
+/** Gesamtprüfung 13.12.2026: Ungelesen-Zähler als Sammelabfrage (IN + GROUP BY) – Fake liefert je ID eine Zeile */
+const queries: { sql: string; params: readonly SqlParam[] }[] = [];
+const unreadById = new Map<number, number>();
 const fakeDb: Queryable = {
-  async query<T extends Row = Row>(): Promise<T[]> {
+  async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
+    queries.push({ sql, params });
+    if (sql.includes('GROUP BY `character_id`')) {
+      return params
+        .map((id) => ({ character_id: Number(id), count: unreadById.get(Number(id)) ?? unread }))
+        .filter((r) => r.count > 0) as unknown as T[];
+    }
     return [{ count: unread }] as unknown as T[];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
@@ -106,6 +115,40 @@ describe('checkUnreadEmails', () => {
     emitted.length = 0;
     await S.emailTick(c);
     expect(to('notification_send')).toHaveLength(0);
+  });
+});
+
+describe('checkUnreadEmails gebündelt (Gesamtprüfung 13.12.2026)', () => {
+  it('eine Abfrage für alle Spieler, Hinweis je Spieler mit eigener Anzahl, Übersprungene nicht abgefragt', async () => {
+    const chars = await import('../src/server/character/character');
+    const { players } = await import('../src/server/core/player');
+    const mk = (src: number, id: number) => {
+      const p = players.get(src);
+      p.accountId = 1000 + src;
+      const ch = new chars.Character(p, 1000 + src, id);
+      Object.assign(ch, { loaded: true, online: true, dead: false, inPrison: false, pedId: 0 });
+      return ch;
+    };
+    const a = mk(2, 201);
+    const b = mk(3, 202);
+    const jailed = mk(4, 203);
+    jailed.inPrison = true;
+    unread = 0;
+    unreadById.clear();
+    unreadById.set(201, 2);
+    queries.length = 0;
+    await S.emailTickAll([c, a, b, jailed]);
+    expect(queries).toHaveLength(1);
+    expect(queries[0]!.sql).toMatch(/WHERE `character_id` IN \(\?, \?, \?\) AND `read` = 0 GROUP BY `character_id`/);
+    expect(queries[0]!.params).toEqual([100, 201, 202]);
+    const notes = emitted.filter((e) => e.name === 'notification_send');
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.target).toBe(2);
+    expect(JSON.parse(String(notes[0]!.args[0])).text).toBe('Sie haben 2 ungelesene E-Mail(s)!');
+    queries.length = 0;
+    await S.emailTickAll([jailed]);
+    expect(queries).toHaveLength(0);
+    unreadById.clear();
   });
 });
 

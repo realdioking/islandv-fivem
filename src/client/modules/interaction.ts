@@ -234,10 +234,15 @@ const CARRIED_DICT = 'nm';
 const CARRIED_ANIM = 'firemans_carry';
 let beingCarried = false;
 let carrierServerId = -1;
+/**
+ * Gesamtprüfung 13.12.2026 (Performance-Fund 3): eigener State Bag `isCarrying` zwischengespeichert (Handler auf den
+ * eigenen Bag) statt ihn im Frame-Tick jeden Frame zu lesen. Gesetzt nur vom Server (interaction/carry.ts).
+ */
+let carrying = false;
 
 function carryTick(): void {
   const ped = PlayerPedId();
-  if (LocalPlayer.state.isCarrying === true) {
+  if (carrying) {
     RequestAnimDict(CARRY_DICT);
     if (HasAnimDictLoaded(CARRY_DICT) && !IsEntityPlayingAnim(ped, CARRY_DICT, CARRY_ANIM, 3)) TaskPlayAnim(ped, CARRY_DICT, CARRY_ANIM, 8.0, 1.0, -1, 49, 0, false, false, false);
   }
@@ -267,6 +272,10 @@ export function initInteraction(): void {
     ClearPedTasks(ped);
   });
   onEvent('player_carry_stop', () => ClearPedTasks(PlayerPedId()));
+  carrying = LocalPlayer.state.isCarrying === true;
+  AddStateBagChangeHandler('isCarrying', `player:${GetPlayerServerId(PlayerId())}`, (_bag: string, _key: string, value: unknown) => {
+    carrying = value === true;
+  });
   setInterval(carryTick, 1500);
 
   setTick(() => {
@@ -276,7 +285,7 @@ export function initInteraction(): void {
       // Kamera und Angriff ruhig halten, solange der Cursor offen ist (RAGE: Cursor sperrt die Kamera)
       for (const c of [1, 2, 24, 25, 140, 141, 142]) DisableControlAction(0, c, true);
     }
-    if (LocalPlayer.state.isCarrying === true) {
+    if (carrying) {
       DisableControlAction(0, 22, true); // Springen
       DisableControlAction(0, 23, true); // Einsteigen
     }

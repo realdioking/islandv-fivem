@@ -223,9 +223,42 @@ describe('Tagesbonus (checkDailyBonus, BUG-132)', () => {
     expect(a.usedDailyBonus).toBe(true);
     const msgs = emitted.filter((e) => e.name === 'notification_send').map((e) => String(e.args[0]));
     expect(msgs.filter((m) => m.includes('Daily Bonus'))).toHaveLength(1);
-    expect(sql.at(-1)!.q).toContain('WHERE `id` = ?');
+    // Gesamtprüfung 13.12.2026: Sammel-UPDATE (CASE je id), weiterhin je Charakter (id), nicht je Account
+    expect(sql.at(-1)!.q).toContain('WHERE `id` IN (?)');
+    expect(sql.at(-1)!.p).toEqual([100, 0, 100, 1, 100]);
     sql.length = 0;
     await D.dailyBonusTick(a);
+    expect(sql).toHaveLength(0);
+  });
+});
+
+describe('Tagesbonus gebündelt (Gesamtprüfung 13.12.2026)', () => {
+  it('ein UPDATE für alle betroffenen Charaktere, Werte je id, Fertige/Offline übersprungen', async () => {
+    const D = await import('../src/server/character/daily-bonus');
+    const chars = await import('../src/server/character/character');
+    const { players } = await import('../src/server/core/player');
+    const mk = (src: number, id: number, time: number) => {
+      const pl = players.get(src);
+      pl.accountId = 500 + src;
+      const ch = new chars.Character(pl, 500 + src, id);
+      Object.assign(ch, { loaded: true, online: true, dailyBonusTime: time, usedDailyBonus: false });
+      return ch;
+    };
+    const b = mk(2, 201, 120);
+    const done = mk(3, 202, 0);
+    const c = mk(4, 203, 60);
+    sql.length = 0;
+    emitted.length = 0;
+    await D.dailyBonusTickAll([b, done, c]);
+    expect(sql).toHaveLength(1);
+    expect(sql[0]!.q).toBe(
+      'UPDATE `characters` SET `dailyBonus` = CASE `id` WHEN ? THEN ? WHEN ? THEN ? ELSE `dailyBonus` END, `usedDailyBonus` = CASE `id` WHEN ? THEN ? WHEN ? THEN ? ELSE `usedDailyBonus` END WHERE `id` IN (?, ?)',
+    );
+    expect(sql[0]!.p).toEqual([201, 60, 203, 0, 201, 0, 203, 1, 201, 203]);
+    expect([b.dailyBonusTime, c.dailyBonusTime, c.usedDailyBonus]).toEqual([60, 0, true]);
+    expect(emitted.filter((e) => e.name === 'notification_send' && e.target === 4)).toHaveLength(1);
+    sql.length = 0;
+    await D.dailyBonusTickAll([done]);
     expect(sql).toHaveLength(0);
   });
 });

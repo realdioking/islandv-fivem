@@ -302,6 +302,40 @@ export function reportEmbeds(r: EconomyReport): DiscordEmbed[] {
   }));
 }
 
+/**
+ * Gesamtprüfung 13.12.2026: Discord lehnt eine Nachricht ab, wenn alle Embeds zusammen mehr als 6000 Zeichen (Titel +
+ * Beschreibung) oder mehr als 10 Embeds haben – bei vielen Quellen/Auffälligkeiten (je Abschnitt bis 4000 Zeichen) kam
+ * der Tagesbericht dann gar nicht an. Deshalb auf mehrere Nachrichten aufteilen, Reihenfolge bleibt erhalten.
+ */
+export const DISCORD_MESSAGE_LIMIT = 6_000;
+const DISCORD_MAX_EMBEDS = 10;
+const embedSize = (e: DiscordEmbed): number => e.title.length + e.description.length;
+export function packEmbeds(embeds: readonly DiscordEmbed[], limit = DISCORD_MESSAGE_LIMIT): DiscordEmbed[][] {
+  const out: DiscordEmbed[][] = [];
+  let cur: DiscordEmbed[] = [];
+  let size = 0;
+  for (const e of embeds) {
+    const n = embedSize(e);
+    if (cur.length > 0 && (size + n > limit || cur.length >= DISCORD_MAX_EMBEDS)) {
+      out.push(cur);
+      cur = [];
+      size = 0;
+    }
+    cur.push(e);
+    size += n;
+  }
+  if (cur.length > 0) out.push(cur);
+  return out;
+}
+/** Abstand zwischen mehreren Nachrichten (Reihenfolge und Discord-Ratenlimit für Webhooks) */
+const MESSAGE_GAP_MS = 1_500;
+export function sendReportToDiscord(url: string, r: EconomyReport): void {
+  packEmbeds(reportEmbeds(r)).forEach((batch, i) => {
+    if (i === 0) sendWebhookEmbeds(url, 'Wirtschaftsbericht', batch);
+    else setTimeout(() => sendWebhookEmbeds(url, 'Wirtschaftsbericht', batch), i * MESSAGE_GAP_MS);
+  });
+}
+
 export function showReport(p: IvPlayer, r: EconomyReport): void {
   notify(p, 'yellow', 'Wirtschaft', `${r.kind === 'daily' ? 'Tagesbericht' : 'Bericht'} ${germanDay(r.day)} (Stand ${r.createdAt})`, 60);
   for (const s of reportSections(r)) notify(p, s.title.startsWith('Größte Veränderungen') && r.anomalies > 0 ? 'orange' : 'grey', s.title.slice(0, 60), s.lines.join(' · '), 60);
@@ -341,7 +375,7 @@ export async function runReport(kind: ReportKind, q: Queryable = db(), now = new
     if (kind === 'daily') {
       state.lastDailyDay = report.day;
       state.peak = online;
-      if (S_WEBHOOK.get()) sendWebhookEmbeds(economyWebhook(), 'Wirtschaftsbericht', reportEmbeds(report));
+      if (S_WEBHOOK.get()) sendReportToDiscord(economyWebhook(), report); // Gesamtprüfung 13.12.2026: 6000-Zeichen-Grenze je Nachricht
       log.info(`Tagesbericht ${report.day}: Geldmenge ${fmtMoney(report.totals.total)}${report.delta ? ` (${signed(report.delta.total)})` : ''}, ${report.anomalies} Auffälligkeit(en)`);
     }
     return report;

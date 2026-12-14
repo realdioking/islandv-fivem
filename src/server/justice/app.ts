@@ -3,7 +3,7 @@ import { command } from '../chat/registry';
 import { onClient } from '../core/events';
 import type { IvPlayer } from '../core/player';
 import { arg } from '../../shared/validation';
-import { cancelBail, canSetBail, listPrisoners, openBails, payBail, payOwnBail, recentClosedBails, REASON_MAX as BAIL_REASON_MAX, setBail } from './bail';
+import { cancelBail, canSetBail, listPrisoners, openBails, payBail, payOwnBail, recentClosedBails, REASON_MAX as BAIL_REASON_MAX, registerBailHooks, setBail } from './bail';
 import { isDojOnDuty, isPoliceOnDuty, searchCharacters } from './common';
 import {
   activeLawyers,
@@ -102,6 +102,7 @@ const ID = arg.int(1, 2_147_483_647);
 
 export function registerJustice(): void {
   registerSearchWarrantHooks();
+  registerBailHooks(); // Gesamtprüfung 13.12.2026: offene Kaution verfällt bei Entlassung/neuer Einweisung
   onClient('laptop_justice_open', [], (p) => openJustice(p));
   onClient('laptop_justice_bails', [], (p) => sendBails(p));
 

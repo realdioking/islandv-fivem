@@ -2535,6 +2535,91 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "28. Performance- und Fehlerprüfung (14.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1le3qju",
+       "text": "Server startet mit V077–V079 ohne Fehler",
+       "done": false
+      },
+      {
+       "id": "97mcpn",
+       "text": "Ungelesene Mail, 5 Minuten warten → Hinweis mit richtiger Anzahl",
+       "done": false
+      },
+      {
+       "id": "rt5dxm",
+       "text": "Leitstelle übernehmen, Streifenwagen fährt → Blip folgt flüssig; Leitstelle abgeben → Blips weg",
+       "done": false
+      },
+      {
+       "id": "dv3iix",
+       "text": "Admin unsichtbar → für andere sofort unsichtbar, auch nach Wegfahren/Zurückkommen; wieder sichtbar → sofort sichtbar",
+       "done": false
+      },
+      {
+       "id": "ywnxto",
+       "text": "Jemanden tragen → Springen/Einsteigen gesperrt, nach Absetzen frei; Tacho zählt flüssig, im Stand 0",
+       "done": false
+      },
+      {
+       "id": "4whnv2",
+       "text": "Kleidungsladen: gleiche Ware in gleicher Reihenfolge; Tagesbonus kommt einmal, bleibt nach Relog",
+       "done": false
+      },
+      {
+       "id": "1he390f",
+       "text": "UI lädt nach Update vollständig (Icons, Hintergründe, Funk-Symbol im HUD)",
+       "done": false
+      },
+      {
+       "id": "90dxmt",
+       "text": "Kaution festsetzen, Haft absitzen, neu einsperren → alte Kaution nicht bezahlbar, neue festsetzbar",
+       "done": false
+      },
+      {
+       "id": "1pzhad4",
+       "text": "Badfrak startet Szenario ohne Staat und bricht ab → /szenariocap unverändert, Neustart 10 min gesperrt; mit Beamten im Umkreis abbrechen → Staatssieg",
+       "done": false
+      },
+      {
+       "id": "4p23an",
+       "text": "Ohne Effekt-Recht Ende eines 2×-Payday-Termins ändern → Fehlermeldung; Titel ändern → klappt",
+       "done": false
+      },
+      {
+       "id": "19soj6g",
+       "text": "Spieler A schließt Kautionszahlung mit ESC → B kann spätestens nach 2 min zahlen, Häftling sofort per /kaution",
+       "done": false
+      },
+      {
+       "id": "137ytm2",
+       "text": "Mit Beschluss ins abgeschlossene Haus/Lager, Beschluss ablaufen lassen → man kommt hinaus",
+       "done": false
+      },
+      {
+       "id": "1krwdzn",
+       "text": "Schmuggel: Admin-Teleport mit Kiste → läuft weiter; Kiste weitergeben → Empfänger-Lieferung scheitert; im Boot am Start kreisen, dann Auto → „zu wenig damit unterwegs“",
+       "done": false
+      },
+      {
+       "id": "1vceb6z",
+       "text": "Mechaniker loggt vor Zahlung aus → Anteil nach Login auf dem Konto",
+       "done": false
+      },
+      {
+       "id": "wx6sl0",
+       "text": "Jagd ohne Jagdschein → keine Jagdpunkte; Auto direkt vor bewohntem Haus + Dietrich → Fahrzeugdiebstahl startet",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

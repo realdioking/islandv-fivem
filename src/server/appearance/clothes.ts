@@ -140,7 +140,13 @@ export async function loadClothes(q: Queryable, spawn = true): Promise<void> {
     'SELECT g.`clothShopID`, i.`id`, i.`clothName`, i.`component`, i.`drawable`, i.`texture`, i.`price`, i.`gender`, i.`accessoire` FROM `clothgoods` g INNER JOIN `clothitem` i ON g.`clothItemID` = i.`id`',
   );
   const byShop = new Map<number, Row[]>();
-  for (const r of goods) byShop.set(n(r.clothShopID), [...(byShop.get(n(r.clothShopID)) ?? []), r]);
+  // Gesamtprüfung 13.12.2026 (Performance-Fund 11): push statt Array-Spread je Zeile (vorher O(n²) über ~12 900 Teile)
+  for (const r of goods) {
+    const key = n(r.clothShopID);
+    const list = byShop.get(key);
+    if (list) list.push(r);
+    else byShop.set(key, [r]);
+  }
   // V028: Ware je Kategorie, Preis aus der Kategorie
   const byCategory = new Map<ClothShopCategory, Row[]>();
   let categoryGoods = 0;
@@ -163,11 +169,14 @@ export async function loadClothes(q: Queryable, spawn = true): Promise<void> {
     const shop: ClothShop = { id, x: n(r.x), y: n(r.y), z: n(r.z), name: String(r.name ?? ''), distance: n(r.distance), male: [], female: [], category };
     // Bestand: Reihenfolge der Abfrage „clothShopID = id OR = -1“ – hier eigene Teile vor den allgemeinen.
     // Mit Kategorie: Ware der Kategorie, dazu alle Körper aus der allgemeinen Ware.
-    const list = category ? [...(byCategory.get(category) ?? []), ...bodies] : [...(byShop.get(id) ?? []), ...(byShop.get(-1) ?? [])];
-    for (const g of list) {
-      const gender = n(g.gender);
-      if (gender === 0 || gender === 2) shop.male.push(toCloth(g));
-      if (gender === 1 || gender === 2) shop.female.push(toCloth(g));
+    // Gesamtprüfung 13.12.2026: Teillisten nacheinander durchlaufen statt je Laden zu einer neuen Liste zu kopieren
+    const parts = category ? [byCategory.get(category) ?? [], bodies] : [byShop.get(id) ?? [], byShop.get(-1) ?? []];
+    for (const part of parts) {
+      for (const g of part) {
+        const gender = n(g.gender);
+        if (gender === 0 || gender === 2) shop.male.push(toCloth(g));
+        if (gender === 1 || gender === 2) shop.female.push(toCloth(g));
+      }
     }
     shops.set(id, shop);
   }

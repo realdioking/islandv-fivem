@@ -241,6 +241,24 @@ describe('Eingabeprüfung', () => {
     expect('error' in validateEntryInput(raw({ effect: 'double_payday', factor: '1.5' }), { ...noFx, existing })).toBe(true);
     expect('error' in validateEntryInput(raw({ effect: 'none' }), { ...noFx, existing })).toBe(true);
   });
+  it('Gesamtprüfung 13.12.2026: ohne Effekt-Recht Zeiten/Wiederholung eines Effekt-Termins unverändert', () => {
+    const noFx = rules({ allowEffects: false });
+    const existing = entry({ effect: 'double_payday', factor: 2 });
+    const fx = { effect: 'double_payday', factor: '2' };
+    const err = (o: Record<string, unknown>) => validateEntryInput(raw({ ...fx, ...o }), { ...noFx, existing });
+    expect('ok' in err({ title: 'Doppel-Payday am Hafen', location: 'Pier' })).toBe(true); // Text/Ort weiter erlaubt
+    expect(err({ end: '2026-12-20T22:00' })).toEqual({ error: expect.stringMatching(/Zeiten und Wiederholung/) });
+    expect(err({ start: '2026-12-19T19:00' })).toEqual({ error: expect.stringMatching(/Zeiten und Wiederholung/) });
+    expect(err({ recurrence: 'weekly' })).toEqual({ error: expect.stringMatching(/Zeiten und Wiederholung/) });
+    const weekly = entry({ effect: 'event_mode', mode: 'halloween', recurrence: 'weekly', repeatUntil: new Date(2026, 11, 31) });
+    const wk = (o: Record<string, unknown>) => validateEntryInput(raw({ effect: 'event_mode', mode: 'halloween', recurrence: 'weekly', ...o }), { ...noFx, existing: weekly });
+    expect('ok' in wk({ until: '2026-12-31' })).toBe(true);
+    expect(wk({ until: '2027-03-31' })).toEqual({ error: expect.stringMatching(/Zeiten und Wiederholung/) });
+    expect(wk({ until: '' })).toEqual({ error: expect.stringMatching(/Zeiten und Wiederholung/) });
+    // mit Effekt-Recht weiter frei; Termine ohne Effekt ohne Recht frei verschiebbar
+    expect('ok' in validateEntryInput(raw({ ...fx, end: '2026-12-20T22:00' }), rules({ existing }))).toBe(true);
+    expect('ok' in validateEntryInput(raw({ end: '2026-12-20T22:00' }), { ...noFx, existing: entry() })).toBe(true);
+  });
   it('Saison: Name, Reihenfolge, Länge; laufende Saison = zuletzt begonnene', () => {
     expect(validateSeasonInput('Wintersaison', '2026-12-01', '2027-02-28')).toMatchObject({ ok: { name: 'Wintersaison' } });
     expect(validateSeasonInput('W', '2026-12-01', '2027-02-28')).toMatchObject({ error: expect.stringMatching(/mindestens/) });

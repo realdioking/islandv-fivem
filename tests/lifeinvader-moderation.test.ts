@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 
 /**
@@ -169,6 +169,15 @@ beforeAll(async () => {
   reporter = mk(2, 'Ben', 0, true);
   mod = mk(3, 'Mona', 3, true);
   noPhone = mk(4, 'Nils', 0, false);
+});
+
+// Testdaten sind auf den 13.12.2026 datiert (Ablauf 24 h) – Uhr festhalten, sonst laufen die Anzeigen mit der echten Zeit ab (14.12.2026)
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 13, 10, 30, 0));
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 beforeEach(() => {

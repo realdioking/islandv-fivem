@@ -185,7 +185,9 @@ async function setInCell(t: Character, cell: Cell, archiveReason: string, archiv
   t.policeCuffed = false;
   t.inPrisonCell = cell.id;
   t.player.triggerEvent('player_setCuffed', false);
-  await db().execute('UPDATE `characters` SET `inPrison` = 1, `inPrisonCell` = ?, `inPrisonX` = ?, `inPrisonY` = ?, `inPrisonZ` = ? WHERE `id` = ?', [
+  // Gesamtprüfung 13.12.2026: prisonStint zählt die Einweisungen (V078) – eine Kaution gilt nur für die Haft, für die
+  // sie festgesetzt wurde (justice/bail.ts); nicht Teil des Charakter-Speicherns, daher direkt hier in der DB.
+  await db().execute('UPDATE `characters` SET `inPrison` = 1, `prisonStint` = `prisonStint` + 1, `inPrisonCell` = ?, `inPrisonX` = ?, `inPrisonY` = ?, `inPrisonZ` = ? WHERE `id` = ?', [
     cell.id,
     Math.round(cell.inside.x * 10_000) / 10_000,
     Math.round(cell.inside.y * 10_000) / 10_000,
@@ -225,6 +227,9 @@ export function prisonTick(c: Character, time = 1): void {
     notify(p, 'green', 'Gefängnis', 'Du bist wieder Frei!');
   }
   removePrisonPhone(c);
+  // Gesamtprüfung 13.12.2026: Systeme reagieren auf die Entlassung (z. B. offene Kaution verfällt, justice/bail.ts);
+  // Fehler eines Hooks werden in HookList.run protokolliert und stoppen die Entlassung nicht.
+  void hooks.prisonerReleased.run(p, c.characterId);
 }
 
 export function registerPrison(): void {

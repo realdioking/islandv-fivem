@@ -404,6 +404,32 @@ describe('Ablauf, Streitfall, Team', () => {
     await call('laptop_contracts_confirm', 1, 2);
     expect(civ.moneyBank).toBe(5000 + 1900);
   });
+  it('Gesamtprüfung 13.12.2026: Streitfall und Zurückgeben gleichzeitig → nie ein Streitfall ohne Auftragnehmer', async () => {
+    await create(1, 1000);
+    await call('laptop_contracts_accept', 2, 1);
+    const [d, w] = await Promise.all([C.disputeContract(civ, 1), C.withdrawContract(civ, 1)]);
+    expect(d).toBeNull();
+    expect(w).toContain('gerade bearbeitet'); // Sperre: Zurückgeben wartet nicht dazwischen
+    expect(contracts[0]!.status).toBe('disputed');
+    expect(activeCount(1)).toBe(1);
+  });
+  it('Gesamtprüfung 13.12.2026: Streitfall ohne aktive Auftragnehmer bleibt offen', async () => {
+    await create(1, 1000);
+    await call('laptop_contracts_accept', 2, 1);
+    expect(await C.withdrawContract(civ, 1)).toBeNull();
+    expect(await C.disputeContract(gang, 1)).toContain('Ohne Auftragnehmer');
+    expect(contracts[0]!.status).toBe('open');
+  });
+  it('Gesamtprüfung 13.12.2026: Ablauf und gleichzeitiges Zurückgeben → Erstattung statt Streitfall ohne Auftragnehmer', async () => {
+    await create(1, 1000);
+    await call('laptop_contracts_accept', 2, 1);
+    contracts[0]!.expires_at = new Date(Date.now() - 1000);
+    await Promise.all([C.expireContracts(), C.withdrawContract(civ, 1)]);
+    expect(activeCount(1)).toBe(0);
+    expect(contracts[0]!.status).not.toBe('disputed');
+    await C.expireContracts(); // war der Auftrag gerade gesperrt: nächster Takt
+    expect(contracts[0]).toMatchObject({ status: 'expired', escrow: 0 });
+  });
   it('Streitfall melden, Team entscheidet per Befehl (mit Admin-Log), Nicht-Team ignoriert', async () => {
     await create(1, 1000);
     await call('laptop_contracts_accept', 2, 1);

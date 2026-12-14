@@ -308,6 +308,16 @@ export function validateEntryInput(raw: unknown, rules: EntryRules): { ok: Entry
     const ex = rules.existing;
     const same = ex ? ex.effect === effect && (ex.factor ?? null) === factor && (ex.mode ?? null) === mode : effect === 'none';
     if (!same) return { error: 'Effekte (Doppel-Payday, Event-Modus, Bonus Jobs) darfst du nicht setzen oder ändern.' };
+    // Gesamtprüfung 13.12.2026: Bei einem Termin MIT Effekt bestimmen Zeiten und Wiederholung, wann der Effekt wirkt
+    // (z. B. 2×-Payday verlängern, Halloween-Modus wöchentlich). Ohne Effekt-Recht bleiben sie daher unverändert –
+    // Titel, Beschreibung, Art und Ort dürfen weiter bearbeitet werden (Löschen ist ohne Recht ohnehin gesperrt).
+    if (ex && ex.effect !== 'none') {
+      const minute = (d: Date) => Math.floor(d.getTime() / 60_000);
+      const day = (d: Date | null) => (d ? `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}` : null);
+      const sameTimes =
+        minute(ex.startsAt) === minute(startsAt) && minute(ex.endsAt) === minute(endsAt) && ex.recurrence === recurrence && day(ex.repeatUntil) === day(repeatUntil);
+      if (!sameTimes) return { error: 'Zeiten und Wiederholung eines Termins mit Effekt darfst du nicht ändern.' };
+    }
   }
 
   const input: EntryInput = { title, description, category, startsAt, endsAt, recurrence, repeatUntil, location, position, effect, factor, mode };

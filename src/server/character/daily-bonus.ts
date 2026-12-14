@@ -20,18 +20,50 @@ const STEP = 60;
 /** 13.12.2026: benötigte Spielzeit bis zum Tagesbonus (Bestand 10800 s = 180 min; Zurücksetzen beim Neustart, admin/restart.ts) */
 export const DAILY_BONUS_SECONDS = scaledSetting('dailyBonus.requiredPlaytime', 'Tagesbonus: benötigte Spielzeit', 'Charakter', MINUTES_S, 10_800, { min: 1, max: 1440 }, 'gilt ab dem nächsten täglichen Zurücksetzen (Neustart)');
 
-export async function dailyBonusTick(c: Character): Promise<void> {
-  if (!c.loaded || !isConnected(c.player) || c.dailyBonusTime <= 0) return;
+/** Höchstzahl Charaktere je Sammel-UPDATE */
+const BATCH = 500;
+
+/** Zähler im Speicher um eine Minute senken; true = Charakter muss gespeichert werden */
+function step(c: Character): boolean {
+  if (!c.loaded || !isConnected(c.player) || c.dailyBonusTime <= 0) return false;
   c.dailyBonusTime = Math.max(0, c.dailyBonusTime - STEP);
   if (c.dailyBonusTime === 0 && !c.usedDailyBonus) {
     c.usedDailyBonus = true;
     notify(c.player, 'green', '', 'Du hast deinen Daily Bonus erhalten!');
   }
-  await db().execute('UPDATE `characters` SET `dailyBonus` = ?, `usedDailyBonus` = ? WHERE `id` = ?', [c.dailyBonusTime, c.usedDailyBonus ? 1 : 0, c.characterId]);
+  return true;
+}
+
+/**
+ * Ein Takt für mehrere Charaktere.
+ * Gesamtprüfung 13.12.2026 (Performance-Fund 8): vorher ein UPDATE je Spieler nacheinander (200 Spieler = 200
+ * UPDATEs/min). Jetzt ein UPDATE je bis zu 500 Charaktere mit CASE je id (Primärschlüssel, WHERE id IN). Gespeicherte
+ * Werte, Meldung und Bedingungen unverändert.
+ */
+export async function dailyBonusTickAll(list: readonly Character[]): Promise<void> {
+  const changed = list.filter(step);
+  for (let i = 0; i < changed.length; i += BATCH) {
+    const chunk = changed.slice(i, i + BATCH);
+    const cases = chunk.map(() => 'WHEN ? THEN ?').join(' ');
+    const params: number[] = [];
+    for (const c of chunk) params.push(c.characterId, c.dailyBonusTime);
+    for (const c of chunk) params.push(c.characterId, c.usedDailyBonus ? 1 : 0);
+    for (const c of chunk) params.push(c.characterId);
+    await db().execute(
+      `UPDATE \`characters\` SET \`dailyBonus\` = CASE \`id\` ${cases} ELSE \`dailyBonus\` END, \`usedDailyBonus\` = CASE \`id\` ${cases} ELSE \`usedDailyBonus\` END WHERE \`id\` IN (${chunk.map(() => '?').join(', ')})`,
+      params,
+    );
+  }
+}
+
+/** Ein Takt für einen Charakter (nutzt dieselbe Sammelanweisung) */
+export async function dailyBonusTick(c: Character): Promise<void> {
+  await dailyBonusTickAll([c]);
 }
 
 export function registerDailyBonus(): void {
   every('dailyBonus', STEP * 1000, async () => {
-    for (const c of [...characters.values()]) await dailyBonusTick(c).catch((e) => log.error(`Tagesbonus für ${c.characterId}`, e));
+    // Gesamtprüfung 13.12.2026: ein Sammel-UPDATE statt einem je Spieler
+    await dailyBonusTickAll([...characters.values()]).catch((e) => log.error('Tagesbonus nicht gespeichert', e));
   });
 }

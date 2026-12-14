@@ -329,7 +329,7 @@ describe('Selbstbedienung', () => {
 });
 
 describe('Mechaniker geht vor der Zahlung', () => {
-  it('Firmenanteil wird trotzdem gebucht, Mechanikeranteil nicht', async () => {
+  it('Firmenanteil wird gebucht; Mechanikeranteil (Gesamtprüfung 13.12.2026) offline aufs Bankkonto in der DB', async () => {
     const chars = await import('../src/server/character/character');
     mech.businessId = 7;
     await call('menu_veh_maintenance', 1, 11);
@@ -355,6 +355,9 @@ describe('Mechaniker geht vor der Zahlung', () => {
     expect(owner.moneyBank).toBe(700);
     expect(mech.moneyBank).toBe(0);
     expect(sqls('UPDATE `business` SET `money`').at(-1)!.params).toEqual([90, 7]);
+    // Gesamtprüfung 13.12.2026: Anteil verfällt nicht mehr – DB-Gutschrift an den Charakter mit log_money
+    expect(sqls('UPDATE `characters` SET `moneyBank` = `moneyBank` + ?').map((e) => e.params)).toEqual([[120, 100]]);
+    expect(sqls('INSERT INTO `log_money`').some((e) => e.params[0] === 100 && e.params[2] === 120 && e.params[4] === 1)).toBe(true);
     expect(ach.calls).toEqual([[100, 'maintenanceJobs']]); // Erfolge (ACH): Mechaniker offline → trotzdem gezählt (nur die bezahlte)
   });
 });

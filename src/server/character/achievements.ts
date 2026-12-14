@@ -298,27 +298,47 @@ const offlineChains = new Map<number, Promise<void>>();
  */
 export function trackAchievementById(characterId: number, stat: AchievementStat, amount = 1, q: Queryable = db()): Promise<void> {
   if (!Number.isInteger(characterId) || characterId <= 0 || !Number.isInteger(amount) || amount < 1) return Promise.resolve();
+  return inCharacterChain(characterId, `Erfolgszähler ${stat} für Charakter ${characterId} (offline)`, async () => {
+    const c = onlineByCharacterId(characterId);
+    const loaded = entries.get(characterId);
+    if (loaded) {
+      // geladen (online oder noch nicht gespeicherter Stand nach dem Verlassen): im Speicher, der Speicherlauf schreibt
+      const unlocked = applyStat(loaded, stat, (loaded.stats.get(stat) ?? 0) + amount, new Date());
+      if (c) announce(c, unlocked);
+      return;
+    }
+    const e = await readEntry(characterId, q);
+    applyStat(e, stat, (e.stats.get(stat) ?? 0) + amount, new Date());
+    await writeEntry(e, q);
+  });
+}
+
+/**
+ * Arbeit in die Kette des Charakters einreihen (nach allen laufenden, vor allen späteren). Gesamtprüfung 13.12.2026: auch
+ * das Laden beim Einloggen läuft hier durch – vorher konnte der Login den Stand lesen, bevor ein laufender Offline-Zähler
+ * geschrieben war (das Inkrement fehlte im geladenen Stand und ging beim nächsten Erhöhen verloren), und ein während des
+ * Ladens eintreffendes trackAchievementById lief am Laden vorbei über den Offline-Weg. Jetzt wartet das Laden auf die
+ * Kette, und spätere Zähler-Ereignisse warten auf das Laden und landen dann im geladenen Stand.
+ */
+function inCharacterChain(characterId: number, label: string, fn: () => Promise<void>): Promise<void> {
   const prev = offlineChains.get(characterId) ?? Promise.resolve();
-  const next = prev
-    .then(async () => {
-      const c = onlineByCharacterId(characterId);
-      const loaded = entries.get(characterId);
-      if (loaded) {
-        // geladen (online oder noch nicht gespeicherter Stand nach dem Verlassen): im Speicher, der Speicherlauf schreibt
-        const unlocked = applyStat(loaded, stat, (loaded.stats.get(stat) ?? 0) + amount, new Date());
-        if (c) announce(c, unlocked);
-        return;
-      }
-      const e = await readEntry(characterId, q);
-      applyStat(e, stat, (e.stats.get(stat) ?? 0) + amount, new Date());
-      await writeEntry(e, q);
-    })
-    .catch((err: unknown) => log.error(`Erfolgszähler ${stat} für Charakter ${characterId} (offline)`, err));
+  const next = prev.then(fn).catch((err: unknown) => log.error(label, err));
   offlineChains.set(characterId, next);
   void next.then(() => {
     if (offlineChains.get(characterId) === next) offlineChains.delete(characterId);
   });
   return next;
+}
+
+/**
+ * Stand beim Einloggen laden (über die Kette des Charakters, siehe inCharacterChain). Ein ungespeicherter Stand eines
+ * vorherigen Ladevorgangs desselben Charakters wird zuerst geschrieben.
+ */
+export function loadAchievementsOnLogin(characterId: number, q: Queryable = db()): Promise<void> {
+  return inCharacterChain(characterId, `Erfolge von Charakter ${characterId} nicht geladen`, async () => {
+    if (entries.has(characterId)) await saveAchievements(characterId, q).catch((err) => log.error('Erfolge vor dem Neuladen speichern', err));
+    await loadAchievements(characterId, q);
+  });
 }
 
 /**
@@ -583,9 +603,8 @@ export function registerAchievements(subscribeShopFightEnd?: (fn: (fight: ShopFi
   hooks.characterLoaded.add('achievements', async (p) => {
     const c = characterOf(p);
     if (!c) return;
-    // ungespeicherter Stand eines vorherigen Ladevorgangs desselben Charakters zuerst schreiben
-    if (entries.has(c.characterId)) await saveAchievements(c.characterId).catch((err) => log.error('Erfolge vor dem Neuladen speichern', err));
-    await loadAchievements(c.characterId);
+    // Gesamtprüfung 13.12.2026: über die Kette des Charakters (wartet auf laufende Offline-Zähler, siehe inCharacterChain)
+    await loadAchievementsOnLogin(c.characterId);
     checkStateAchievements(c);
     announce(c, await runStateLoaders(c));
   });
@@ -593,13 +612,13 @@ export function registerAchievements(subscribeShopFightEnd?: (fn: (fight: ShopFi
     const c = characterOf(p);
     if (!c) return;
     checkStateAchievements(c);
-    try {
-      await saveAchievements(c.characterId);
-      entries.delete(c.characterId);
-    } catch (err) {
-      // Eintrag bleibt; der 60-s-Speicherlauf versucht es erneut und verwirft ihn danach
-      log.error(`Erfolge von Charakter ${c.characterId} beim Verlassen nicht gespeichert`, err);
-    }
+    // Gesamtprüfung 13.12.2026: ebenfalls über die Kette – ein Zähler-Ereignis zwischen Speichern und Verwerfen ging sonst
+    // verloren. Bei einem Fehler bleibt der Eintrag; der 60-s-Speicherlauf versucht es erneut und verwirft ihn danach.
+    const id = c.characterId;
+    await inCharacterChain(id, `Erfolge von Charakter ${id} beim Verlassen nicht gespeichert`, async () => {
+      await saveAchievements(id);
+      entries.delete(id);
+    });
   });
   every('achievementsState', STATE_CHECK_MS, () => {
     for (const c of characters.values()) if (c.online) checkStateAchievements(c);

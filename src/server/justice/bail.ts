@@ -1,9 +1,10 @@
 import { characterOf, characters, type Character } from '../character/character';
 import { allowSelfTarget } from '../core/self-target';
 import { db, type Row } from '../core/db';
+import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import type { IvPlayer } from '../core/player';
-import { requestPayment, type PaymentType } from '../economy/payment';
+import { isPaymentPending, requestPayment, type PaymentType } from '../economy/payment';
 import { fractionById, fractionTransaction } from '../fraction/core';
 import { hasMemberRight } from '../fraction/member-rights';
 import { prisonTick } from '../fraction/prison';
@@ -26,7 +27,9 @@ import { appendAkteNote, DENIED, DOJ, fmtDate, formatMoney, isDojOnDuty, notifyP
  *   prisonTime in der DB auf 0 gesetzt, die Entlassung folgt beim nächsten Einloggen). Die Resthaft verfällt.
  * - Geld: Anteil `doj.bailSharePercent` an die DOJ-Kasse (fractionTransaction → log_fraction_money), Rest verfällt.
  * - Protokoll: Tabelle justice_bails (wer, wann, Betrag, Zahler, Anteil) + Aktenvermerk in der Notiz der Akte.
- * - Wird der Häftling anderweitig entlassen, verfällt die offene Kaution (Status „void“, beim nächsten Abruf).
+ * - Wird der Häftling anderweitig entlassen, verfällt die offene Kaution (Status „void“). Gesamtprüfung 13.12.2026:
+ *   sofort per Hook bei Entlassung/neuer Einweisung, und jede Kaution gilt nur für die Haft (Einweisung, V078), für
+ *   die sie festgesetzt wurde.
  */
 const log = createLogger('justice-bail');
 const TITLE = 'Kaution';
@@ -52,7 +55,7 @@ export interface BailView {
   remainingMinutes: number | null;
 }
 const COLUMNS =
-  '`id`, `prisoner_character_id`, `prisoner_name`, `amount`, `reason`, `status`, `set_by_name`, `created_at`, `paid_by_name`, `closed_at`, `closed_by_name`';
+  '`id`, `prisoner_character_id`, `prisoner_name`, `amount`, `reason`, `status`, `set_by_name`, `created_at`, `paid_by_name`, `closed_at`, `closed_by_name`, `prison_stint`';
 
 export function toBailView(r: Row, remainingMinutes: number | null = null): BailView {
   return {
@@ -83,15 +86,37 @@ export interface PrisonerState {
   prisonTime: number;
   name: string;
   online: Character | undefined;
+  /** Gesamtprüfung 13.12.2026: aktuelle Einweisung (characters.prisonStint, V078) */
+  stint: number;
 }
-/** Online aus dem Speicher (maßgeblich), offline aus der DB; null = Charakter unbekannt */
+const stintOf = (v: unknown): number => (v === null || v === undefined || !Number.isFinite(Number(v)) ? 0 : Number(v));
+/**
+ * Online aus dem Speicher (maßgeblich), offline aus der DB; null = Charakter unbekannt.
+ * Die Einweisung (prisonStint) steht nur in der DB – sie wird bei der Einweisung sofort geschrieben (prison.ts setInCell).
+ */
 export async function prisonerState(characterId: number): Promise<PrisonerState | null> {
   const on = onlineByCharacterId(characterId);
-  if (on) return { inPrison: on.inPrison, prisonTime: on.prisonTime, name: on.fullName, online: on };
-  const [r] = await db().query('SELECT `firstname`, `lastname`, `inPrison`, `prisonTime` FROM `characters` WHERE `id` = ? LIMIT 1', [characterId]);
+  if (on) {
+    const [s] = await db().query('SELECT `prisonStint` FROM `characters` WHERE `id` = ? LIMIT 1', [characterId]);
+    return { inPrison: on.inPrison, prisonTime: on.prisonTime, name: on.fullName, online: on, stint: stintOf(s?.prisonStint) };
+  }
+  const [r] = await db().query('SELECT `firstname`, `lastname`, `prisonStint`, `inPrison`, `prisonTime` FROM `characters` WHERE `id` = ? LIMIT 1', [characterId]);
   if (!r) return null;
-  return { inPrison: Number(r.inPrison ?? 0) === 1, prisonTime: Number(r.prisonTime ?? 0), name: `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`, online: undefined };
+  return {
+    inPrison: Number(r.inPrison ?? 0) === 1,
+    prisonTime: Number(r.prisonTime ?? 0),
+    name: `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`,
+    online: undefined,
+    stint: stintOf(r.prisonStint),
+  };
 }
+
+/**
+ * Gesamtprüfung 13.12.2026: Eine Kaution gilt nur für die Haft, für die sie festgesetzt wurde. Bisher verfiel sie nur
+ * beim Abruf außerhalb der Haft – nach regulär abgesessener Haft und erneuter (längerer) Einweisung war die alte,
+ * niedrige Kaution wieder bezahlbar und entließ sofort. Bestandszeilen ohne prison_stint gelten als Einweisung 0.
+ */
+export const bailMatchesStint = (row: Row, st: PrisonerState | null): boolean => !!st && st.inPrison && stintOf(row.prison_stint) === st.stint;
 
 /** Häftlinge für das Formular „Kaution festsetzen“: online aus dem Speicher, offline aus der DB */
 export async function listPrisoners(): Promise<{ id: number; name: string; remainingMinutes: number; online: boolean }[]> {
@@ -119,8 +144,9 @@ export async function openBails(): Promise<BailView[]> {
   const out: BailView[] = [];
   for (const r of rows) {
     const st = await prisonerState(Number(r.prisoner_character_id));
-    if (!st || !st.inPrison) {
-      await voidBail(Number(r.id));
+    // Gesamtprüfung 13.12.2026: auch Kautionen einer früheren Haft verfallen
+    if (!st || !bailMatchesStint(r, st)) {
+      await voidBail(Number(r.id), voidReason(st));
       continue;
     }
     out.push(toBailView(r, Math.ceil(st.prisonTime / 60)));
@@ -131,13 +157,42 @@ export async function recentClosedBails(): Promise<BailView[]> {
   const rows = await db().query(`SELECT ${COLUMNS} FROM \`justice_bails\` WHERE \`status\` <> 'open' ORDER BY \`closed_at\` DESC, \`id\` DESC LIMIT ${HISTORY_LIMIT}`);
   return rows.map((r) => toBailView(r));
 }
-async function openBailOf(prisonerId: number): Promise<Row | undefined> {
-  const [r] = await db().query(`SELECT ${COLUMNS} FROM \`justice_bails\` WHERE \`prisoner_character_id\` = ? AND \`status\` = 'open' ORDER BY \`id\` DESC LIMIT 1`, [prisonerId]);
-  return r;
+/**
+ * Offene Kaution des Häftlings für seine AKTUELLE Haft. Gesamtprüfung 13.12.2026: offene Zeilen einer früheren Haft
+ * (oder nach Entlassung) werden dabei auf „void“ gesetzt – sie blockierten sonst eine neue Kaution.
+ */
+async function openBailOf(prisonerId: number, st: PrisonerState | null): Promise<Row | undefined> {
+  const rows = await db().query(`SELECT ${COLUMNS} FROM \`justice_bails\` WHERE \`prisoner_character_id\` = ? AND \`status\` = 'open' ORDER BY \`id\` DESC`, [prisonerId]);
+  let current: Row | undefined;
+  for (const r of rows) {
+    if (!current && bailMatchesStint(r, st)) current = r;
+    else if (!bailMatchesStint(r, st)) await voidBail(Number(r.id), voidReason(st));
+  }
+  return current;
 }
-async function voidBail(id: number): Promise<void> {
-  const res = await db().execute("UPDATE `justice_bails` SET `status` = 'void', `closed_at` = NOW(), `closed_by_name` = 'System (bereits entlassen)' WHERE `id` = ? AND `status` = 'open'", [id]);
-  if (res.affectedRows > 0) log.info(`Kaution #${id} verfallen (Häftling nicht mehr in Haft)`);
+const VOID_RELEASED = 'System (bereits entlassen)';
+const VOID_OTHER_STINT = 'System (andere Haft)';
+const voidReason = (st: PrisonerState | null): string => (st?.inPrison ? VOID_OTHER_STINT : VOID_RELEASED);
+async function voidBail(id: number, reason: string = VOID_RELEASED): Promise<void> {
+  const res = await db().execute("UPDATE `justice_bails` SET `status` = 'void', `closed_at` = NOW(), `closed_by_name` = ? WHERE `id` = ? AND `status` = 'open'", [reason, id]);
+  if (res.affectedRows > 0) log.info(`Kaution #${id} verfallen (${reason})`);
+}
+
+/**
+ * Gesamtprüfung 13.12.2026: Bei Entlassung (prisonTick) und bei jeder neuen Einweisung (putInCell) verfallen offene
+ * Kautionen sofort – nicht erst beim nächsten Abruf. Über Hooks angemeldet (prison.ts importiert bail.ts nicht → kein
+ * Importzyklus). Die Bindung an die Einweisung (bailMatchesStint) sichert zusätzlich ab, falls ein Hook ausfällt.
+ */
+async function voidOpenBailsOf(prisonerId: number, reason: string): Promise<void> {
+  const rows = await db().query("SELECT `id` FROM `justice_bails` WHERE `prisoner_character_id` = ? AND `status` = 'open'", [prisonerId]);
+  for (const r of rows) await voidBail(Number(r.id), reason);
+}
+export function registerBailHooks(): void {
+  hooks.prisonerReleased.add('bail', (_p, characterId) => voidOpenBailsOf(characterId, VOID_RELEASED));
+  hooks.prisonerJailed.add('bail', async (_officer, prisoner) => {
+    const t = characterOf(prisoner);
+    if (t) await voidOpenBailsOf(t.characterId, 'System (neue Haft)');
+  });
 }
 
 function fail(p: IvPlayer, text: string): string {
@@ -167,11 +222,12 @@ export async function setBail(p: IvPlayer, prisonerId: number, amountRaw: number
     if (!st.inPrison) return fail(p, `${st.name} ist nicht in Haft!`);
     const minRemaining = S_BAIL_MIN_REMAINING.get();
     if (st.prisonTime < minRemaining * 60) return fail(p, `Die Resthaft von ${st.name} ist kürzer als ${minRemaining} Minuten – keine Kaution nötig.`);
-    if (await openBailOf(prisonerId)) return fail(p, `Für ${st.name} besteht bereits eine offene Kaution!`);
+    if (await openBailOf(prisonerId, st)) return fail(p, `Für ${st.name} besteht bereits eine offene Kaution!`);
     const by = executorName(c);
+    // Gesamtprüfung 13.12.2026: Einweisung mitspeichern – die Kaution gilt nur für diese Haft
     const ins = await db().execute(
-      "INSERT INTO `justice_bails` (`prisoner_character_id`, `prisoner_name`, `amount`, `reason`, `status`, `set_by_character_id`, `set_by_name`) VALUES (?, ?, ?, ?, 'open', ?, ?)",
-      [prisonerId, st.name, amount, reason, c.characterId, by],
+      "INSERT INTO `justice_bails` (`prisoner_character_id`, `prisoner_name`, `amount`, `reason`, `status`, `set_by_character_id`, `set_by_name`, `prison_stint`) VALUES (?, ?, ?, ?, 'open', ?, ?, ?)",
+      [prisonerId, st.name, amount, reason, c.characterId, by, st.stint],
     );
     const id = ins.insertId;
     log.info(`Kaution #${id} für ${st.name} (${prisonerId}) über ${amount}$ von ${c.fullName} (${c.characterId}): ${reason}`);
@@ -209,9 +265,27 @@ export async function cancelBail(p: IvPlayer, id: number): Promise<string | null
 }
 
 /* ---------- Bezahlen ---------- */
-/** Kautionen, deren Zahlungsfenster gerade offen ist (verhindert zwei Fenster gleichzeitig für dieselbe Kaution) */
-const paying = new Map<number, number>();
-const PAY_WINDOW_MS = 10 * 60_000;
+/**
+ * Kautionen, deren Zahlungsfenster gerade offen ist (verhindert zwei Fenster gleichzeitig für dieselbe Kaution).
+ * Gesamtprüfung 13.12.2026: Die Sperre war 10 min an die Kaution gebunden und wurde nur bei Bezahlen/Abbruch-Rückruf
+ * gelöst. ESC schickt kein „cancel“, und eine neuere Zahlung desselben Spielers verdrängt die alte ohne Rückruf – ein
+ * Störenfried konnte so eine fremde Kaution dauerhaft sperren. Jetzt: Sperre gehört zu genau einer Zahlung
+ * (transactionId) und gilt nur, solange diese Zahlung noch offen ist (payment.ts isPaymentPending), höchstens
+ * PAY_LOCK_MS. Der Häftling selbst wird nie ausgesperrt; eine Doppelzahlung verhindert ohnehin das atomare
+ * Schließen in completeBail (der zweite Zahler bekommt sein Geld zurück).
+ */
+const paying = new Map<number, { transactionId: number; until: number }>();
+export const PAY_LOCK_MS = 2 * 60_000;
+const lockActive = (id: number, now = Date.now()): boolean => {
+  const l = paying.get(id);
+  if (!l) return false;
+  if (l.until > now && isPaymentPending(l.transactionId, now)) return true;
+  paying.delete(id);
+  return false;
+};
+const releaseLock = (id: number, transactionId: number): void => {
+  if (paying.get(id)?.transactionId === transactionId) paying.delete(id);
+};
 
 /** Zahlungsauswahl für eine offene Kaution öffnen (Zahler = beliebiger Spieler oder Häftling selbst) */
 export async function payBail(payer: Character, id: number): Promise<string | null> {
@@ -220,28 +294,27 @@ export async function payBail(payer: Character, id: number): Promise<string | nu
   if (!row) return fail(p, 'Diese Kaution ist nicht mehr offen!');
   const prisonerId = Number(row.prisoner_character_id);
   const st = await prisonerState(prisonerId);
-  if (!st?.inPrison) {
-    await voidBail(id);
-    return fail(p, 'Die Person ist nicht mehr in Haft – die Kaution ist verfallen.');
+  if (!st || !bailMatchesStint(row, st)) {
+    await voidBail(id, voidReason(st));
+    return fail(p, st?.inPrison ? 'Diese Kaution gehörte zu einer früheren Haft – sie ist verfallen.' : 'Die Person ist nicht mehr in Haft – die Kaution ist verfallen.');
   }
-  const until = paying.get(id);
-  if (until !== undefined && until > Date.now()) return fail(p, 'Diese Kaution wird gerade von jemandem bezahlt!');
-  paying.set(id, Date.now() + PAY_WINDOW_MS);
+  const self = payer.characterId === prisonerId;
+  if (!self && lockActive(id)) return fail(p, 'Diese Kaution wird gerade von jemandem bezahlt!');
   const amount = Number(row.amount);
   const name = String(row.prisoner_name ?? st.name);
-  requestPayment(
+  let transactionId = 0;
+  transactionId = requestPayment(
     payer,
     TITLE,
     `Kaution #${id} für ${name}`,
     amount,
     async (c, type) => {
-      paying.delete(id);
+      releaseLock(id, transactionId);
       await completeBail(c, id, type);
     },
-    () => {
-      paying.delete(id);
-    },
+    () => releaseLock(id, transactionId),
   );
+  paying.set(id, { transactionId, until: Date.now() + PAY_LOCK_MS });
   return null;
 }
 
@@ -254,10 +327,11 @@ export async function completeBail(payer: Character, id: number, method: Payment
   }
   const prisonerId = Number(row.prisoner_character_id);
   const st = await prisonerState(prisonerId);
-  if (!st?.inPrison) {
-    await voidBail(id);
-    notifyPlayer(payer.player, 'red', 'Die Person ist nicht mehr in Haft – die Kaution ist verfallen.');
-    throw new Error(`Kaution #${id}: Häftling nicht mehr in Haft`);
+  // Gesamtprüfung 13.12.2026: auch prüfen, ob noch dieselbe Haft läuft (Einweisung zwischen Fenster und Zahlung)
+  if (!st || !bailMatchesStint(row, st)) {
+    await voidBail(id, voidReason(st));
+    notifyPlayer(payer.player, 'red', st?.inPrison ? 'Diese Kaution gehörte zu einer früheren Haft – sie ist verfallen.' : 'Die Person ist nicht mehr in Haft – die Kaution ist verfallen.');
+    throw new Error(`Kaution #${id}: Häftling nicht mehr in dieser Haft`);
   }
   const amount = Number(row.amount);
   const share = roundMoney((amount * S_BAIL_SHARE.get()) / 100);
@@ -286,7 +360,12 @@ export async function completeBail(payer: Character, id: number, method: Payment
   if (st.online && !self) notifyPlayer(st.online.player, 'green', `${payer.fullName} hat deine Kaution bezahlt – du wirst entlassen.`, 20);
 }
 
-/** Entlassung über die bestehende Logik: Resthaft 0, dann prisonTick (online) bzw. beim nächsten Einloggen (offline) */
+/**
+ * Entlassung über die bestehende Logik: Resthaft 0, dann prisonTick (online) bzw. beim nächsten Einloggen (offline).
+ * Gesamtprüfung 13.12.2026: Ist ein Charakter-Objekt geladen, das noch nicht „online“ ist (z. B. mitten im Login),
+ * wird prisonTime auch im Speicher auf 0 gesetzt – sonst überschrieb das spätere Speichern des Charakters die
+ * Freilassung in der DB mit der alten Resthaft. Der 1-s-prisonCheck entlässt ihn, sobald er online ist.
+ */
 async function releaseOnBail(prisonerId: number, st: PrisonerState): Promise<void> {
   const on = onlineByCharacterId(prisonerId) ?? st.online;
   if (on) {
@@ -294,13 +373,14 @@ async function releaseOnBail(prisonerId: number, st: PrisonerState): Promise<voi
     prisonTick(on, 0);
     return;
   }
+  for (const c of characters.values()) if (c.characterId === prisonerId && c.inPrison) c.prisonTime = 0;
   await db().execute('UPDATE `characters` SET `prisonTime` = 0 WHERE `id` = ? AND `inPrison` = 1', [prisonerId]);
 }
 
 /** /kaution: eigene offene Kaution bezahlen */
 export async function payOwnBail(c: Character): Promise<string | null> {
   if (!c.inPrison) return fail(c.player, 'Du bist nicht in Haft!');
-  const row = await openBailOf(c.characterId);
+  const row = await openBailOf(c.characterId, await prisonerState(c.characterId));
   if (!row) return fail(c.player, 'Für dich ist keine Kaution festgesetzt.');
   return payBail(c, Number(row.id));
 }

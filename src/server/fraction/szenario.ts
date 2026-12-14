@@ -78,6 +78,13 @@ const crowbarRelockMs = scaledSetting('szenario.crowbarRelockMinutes', 'Brechsta
 const evidenceBreakMs = scaledSetting('szenario.evidenceBreakSeconds', 'Asservatenkammer: Schloss knacken', CATEGORY, SECONDS_MS, 60_000, { min: 1, max: 600 });
 const evidenceWaitMs = scaledSetting('szenario.evidenceWaitMinutes', 'Asservatenkammer: Wartezeit bis offen', CATEGORY, MINUTES_MS, 3 * 60_000, { min: 0, max: 60 });
 const evidenceOpenMs = scaledSetting('szenario.evidenceOpenMinutes', 'Asservatenkammer: bleibt offen', CATEGORY, MINUTES_MS, 10 * 60_000, { min: 1, max: 240 });
+/** Gesamtprüfung 13.12.2026: Sperre desselben Szenarios nach einem Abbruch (0 = aus); bisher gab es beim Abbruch keine */
+const abortCooldownMs = scaledSetting('szenario.abortCooldownMinutes', 'Szenario: Sperre nach einem Abbruch (gleiches Szenario, 0 = aus)', CATEGORY, MINUTES_MS, 10 * 60_000, {
+  min: 0,
+  max: 240,
+});
+/** Szenario-ID → Ende der Abbruch-Sperre (ms); nur im Speicher (kurz, Neustart hebt sie auf) */
+const abortLockedUntil = new Map<number, number>();
 const KNEEL = { dict: 'amb@medic@standing@kneel@base', anim: 'base' } as const;
 export const EVIDENCE_POS: Vec3 = { x: 473.83472, y: -992.61743, z: 26.27342 };
 
@@ -291,6 +298,9 @@ export function torchSzenario(p: IvPlayer, c: Character, now = new Date(), rando
     if (idx === null) continue;
     if (!fractionAllowed(sz, c.fractionId)) return red('Deine Fraktion darf dieses Szenario nicht starten.');
     if (inCooldown(sz, now.getTime())) return red(`Dieses Szenario kann erst wieder angegriffen werden (Cooldown bis ${untilText(sz.cooldownUntil, now)}).`);
+    // Gesamtprüfung 13.12.2026: kurze Sperre nach einem Abbruch (szenario.abortCooldownMinutes)
+    const abortUntil = abortLockedUntil.get(sz.id) ?? 0;
+    if (now.getTime() < abortUntil) return red(`Dieses Szenario wurde gerade abgebrochen. Neuer Versuch ab ${untilText(new Date(abortUntil), now)}.`);
     if (now.getTime() < resetLockedUntil) return red(`Ein anderes Szenario wurde gerade abgeschlossen. Weitere Szenarien erst ab ${untilText(new Date(resetLockedUntil), now)} startbar.`);
     if (running) return red('Ein anderes Szenario läuft gerade.');
     if (!meetsMinOnline(sz)) return red('Du kannst derzeit kein weiteres Scenario machen!', 'Scenario', 15);
@@ -311,9 +321,12 @@ function startSzenario(c: Character, sz: Szenario, idx: number, random: () => nu
   notifyFractions(sz, raid);
   if (run.cap) notify(p, 'yellow', sz.notifyMessage, `Überfall gestartet.${capText}`, 15);
   for (const ms of [30_000, 60_000]) setTimeout(() => running === run && notifyFractions(sz, raid), ms);
-  /** winner: Tresor aufgebrochen = Angreifer, abgebrochen (tot/gefesselt/abgebrochen/offline) = Staat */
-  const finish = (winner: CapWinner) => {
-    if (run.cap) void recordSzenarioResult(sz.id, run.starterFractionId, winner, run.cap);
+  /**
+   * winner: Tresor aufgebrochen = Angreifer, abgebrochen (tot/gefesselt/abgebrochen/offline) = Staat.
+   * Gesamtprüfung 13.12.2026: null = Abbruch ohne Staat im Umkreis – zählt für die Bilanz gar nicht.
+   */
+  const finish = (winner: CapWinner | null) => {
+    if (run.cap && winner) void recordSzenarioResult(sz.id, run.starterFractionId, winner, run.cap);
     if (running === run) running = null;
     hideCapAll();
   };
@@ -324,7 +337,20 @@ function startSzenario(c: Character, sz: Szenario, idx: number, random: () => nu
     freeze: true,
     onCancel: () => {
       c.itemUse = false;
-      finish('state');
+      // Gesamtprüfung 13.12.2026: Bisher zählte JEDER Abbruch als Staatssieg – auch Selbstabbruch/Ausloggen des Starters
+      // ohne Gegenwehr. Eine Badfraktion konnte so mit 5 kostenlosen Abbrüchen (Schweißbrenner/Cooldown nur bei Erfolg)
+      // ihr nächstes Cap um +5 erhöhen. Jetzt: Staatssieg nur, wenn der Staat während des Laufs im Umkreis war
+      // (Spitzenwert der Cap-Zählung, beim Abbruch noch einmal aktuell gezählt); sonst kein Ergebnis.
+      let winner: CapWinner | null = null;
+      if (run.cap) {
+        run.cap.statePeak = Math.max(run.cap.statePeak, sidesInRange(run).stateCap);
+        if (run.cap.statePeak > 0) winner = 'state';
+        else log.info(`Szenario ${sz.id}: Abbruch ohne Staat im Umkreis (Fraktion ${run.starterFractionId}) – zählt nicht für die Bilanz`);
+      }
+      // kurze Sperre auch beim Abbruch (Einstellung), damit Start/Abbruch nicht beliebig oft wiederholbar ist
+      const lockMs = abortCooldownMs();
+      if (lockMs > 0) abortLockedUntil.set(sz.id, Date.now() + lockMs);
+      finish(winner);
     },
     done: async () => {
       c.itemUse = false;
@@ -387,15 +413,21 @@ function reportOver(run: Running, side: CapSide, count: number, inRange: readonl
   }
 }
 
+/** Personen im Cap-Umkreis (lebend, verbunden) und Zählung je Seite – Cap-Anzeige und Abbruch-Wertung (Gesamtprüfung 13.12.2026) */
+function sidesInRange(run: Running): { inRange: Character[]; stateCap: number; badCap: number } {
+  if (!run.center) return { inRange: [], stateCap: 0, badCap: 0 };
+  const center = run.center;
+  const inRange = [...characters.values()].filter((c) => !c.dead && isConnected(c.player) && d3(c.player.position, center) <= SZ.capRadius.get());
+  return { inRange, stateCap: inRange.filter(isStateSide).length, badCap: inRange.filter((c) => c.fractionId === run.starterFractionId).length };
+}
+
 export function capTick(): void {
   const run = running;
   if (!run || !hasCap(run)) {
     if (capShown.size) hideCapAll();
     return;
   }
-  const inRange = [...characters.values()].filter((c) => !c.dead && isConnected(c.player) && d3(c.player.position, run.center!) <= SZ.capRadius.get());
-  const stateCap = inRange.filter(isStateSide).length;
-  const badCap = inRange.filter((c) => c.fractionId === run.starterFractionId).length;
+  const { inRange, stateCap, badCap } = sidesInRange(run);
   const cap = run.cap;
   if (cap) {
     const graceMs = CAP_SETTINGS.overGraceSeconds.get() * 1000;
@@ -648,6 +680,7 @@ export function setSzenarios(list: Szenario[]): void {
 export function resetSzenarioState(): void {
   running = null;
   resetLockedUntil = 0;
+  abortLockedUntil.clear();
   lspdStorageOpen = false;
   capShown.clear();
   resetSzenarioCapState();

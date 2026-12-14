@@ -17,3 +17,8 @@ ui/public/icons/**
 !ui/public/icons/items/other/dirtymoney.png
 ui/public/sounds/
 .tmp/
+
+# lokale Artefakte, nie committen (14.12.2026)
+*.bundle
+.vitest/
+update.ps1

@@ -280,18 +280,29 @@ export function enterStorage(p: IvPlayer, c: Character, id: number): void {
   p.position = level.enter;
   p.heading = level.heading;
   c.exitHouseAndJumppoint();
+  // Gesamtprüfung 13.12.2026: Merker, damit der Beamte auch nach Ablauf des Beschlusses wieder herauskommt
+  if (warrantHooks.can(c, s.id)) enteredWithWarrant.set(c, s.id);
+  else enteredWithWarrant.delete(c);
   warrantHooks.entered(c, s.id);
 }
+
+/**
+ * Gesamtprüfung 13.12.2026: Merker „mit Durchsuchungsbeschluss betreten“ (Lagerhallen-ID) – lief der Beschluss ab,
+ * während der Beamte in der abgeschlossenen Halle war, kam er nicht mehr heraus. WeakMap: endet mit dem Charakter-Objekt.
+ */
+const enteredWithWarrant = new WeakMap<Character, number>();
 
 /** PressE „Interior Verlassen“ für Lager (Bestand: im Lager ohne Positionsprüfung, wenn sonst nichts griff) */
 function pressEExit(p: IvPlayer, c: Character): boolean {
   if (c.inStorageId <= -1) return false;
   const s = storages.get(c.inStorageId);
   if (!s) return false;
-  if (!s.open && !warrantHooks.can(c, s.id)) {
+  // Gesamtprüfung 13.12.2026: wer mit Beschluss hineinkam, kommt auch nach dessen Ablauf wieder heraus
+  if (!s.open && !warrantHooks.can(c, s.id) && enteredWithWarrant.get(c) !== s.id) {
     notify(p, 'red', 'Tür', 'Die Tür ist abgeschlossen!');
     return true;
   }
+  enteredWithWarrant.delete(c);
   c.inHouseId = -1;
   c.inStorageId = -1;
   c.inInterior = false;

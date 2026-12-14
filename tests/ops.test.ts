@@ -305,6 +305,18 @@ describe('OPS 2 – Tagesbericht Wirtschaft', () => {
     expect(sections[0]!.lines[0]).toBe('Gesamt 1.750.000 $ · +100.000 $ (+6,1 %) zum 12.12.2026');
     expect(sections[4]!.lines[0]).toContain('[auffällig]');
     expect(ER.reportEmbeds(r)).toHaveLength(6);
+    expect(ER.packEmbeds(ER.reportEmbeds(r))).toHaveLength(1); // kleiner Bericht: eine Nachricht
+  });
+
+  it('Gesamtprüfung 13.12.2026: Discord-Grenze 6000 Zeichen je Nachricht – große Berichte auf mehrere Nachrichten verteilt', () => {
+    const big = (i: number) => ({ title: `Abschnitt ${i}`, description: 'x'.repeat(3_990), color: '3447003' });
+    const batches = ER.packEmbeds([big(1), big(2), big(3), { title: 'klein', description: 'y', color: '1' }]);
+    expect(batches.map((b) => b.map((e) => e.title))).toEqual([['Abschnitt 1'], ['Abschnitt 2'], ['Abschnitt 3', 'klein']]);
+    for (const b of batches) expect(b.reduce((s, e) => s + e.title.length + e.description.length, 0)).toBeLessThanOrEqual(ER.DISCORD_MESSAGE_LIMIT);
+    // höchstens 10 Embeds je Nachricht
+    const many = Array.from({ length: 12 }, (_, i) => ({ title: `t${i}`, description: 'd', color: '1' }));
+    expect(ER.packEmbeds(many).map((b) => b.length)).toEqual([10, 2]);
+    expect(ER.packEmbeds([])).toEqual([]);
   });
 
   it('ohne Vortag kein Vergleich; Geldformat', async () => {

@@ -183,7 +183,7 @@ describe('Kaution festsetzen', () => {
   it('legt die Kaution an, schreibt Aktenvermerk und informiert den Häftling', async () => {
     expect(await B.setBail(judge.player, 600, 5000.4, 'Ersttäter')).toBeNull();
     const ins = sqlOf('INSERT INTO `justice_bails`')[0]!;
-    expect(ins.params).toEqual([600, 'Häftling Test', 5000, 'Ersttäter', judge.characterId, expect.stringContaining('Judge Test')]);
+    expect(ins.params).toEqual([600, 'Häftling Test', 5000, 'Ersttäter', judge.characterId, expect.stringContaining('Judge Test'), 0]); // Gesamtprüfung 13.12.2026: Einweisung 0
     expect(sqlOf('`character_lspd_information`')[0]!.params[1]).toMatch(/Kaution #42 über 5\.000 \$ festgesetzt/);
     expect(prisoner.pdInformation.note).toMatch(/Kaution #42/);
     expect(texts(6).join(' ')).toMatch(/\/kaution/);
@@ -253,6 +253,106 @@ describe('Kaution bezahlen', () => {
     await B.payBail(civ, 9);
     await call('paymentSelection_trigger', 5, 'card', payWindow(5).transactionId);
     expect(sqlOf('UPDATE `characters` SET `prisonTime` = 0')[0]!.params).toEqual([999]);
+  });
+});
+
+describe('Gesamtprüfung 13.12.2026: Kaution je Haft, Zahlungssperre, Entlassung beim Login', () => {
+  const payWindow = (src: number) => JSON.parse(String(to(src, 'window_show').filter((e) => e.args[0] === 'PaymentSelection').at(-1)!.args[1])) as { transactionId: number };
+  /** Häftling 600 aktuell in Einweisung `stint`; Kaution #9 gehört zu `bailStint` */
+  const world = (stint: number, bailStint: number | null) => (sql: string): Row[] => {
+    if (sql.includes('SELECT `prisonStint` FROM `characters`')) return [{ prisonStint: stint }];
+    if (sql.includes('FROM `justice_bails` WHERE `id` = ?')) return [bailRow({ prison_stint: bailStint })];
+    if (sql.includes('FROM `justice_bails` WHERE `prisoner_character_id` = ? AND `status`')) return [bailRow({ prison_stint: bailStint })];
+    return [];
+  };
+
+  it('alte Kaution einer früheren Haft: nicht bezahlbar, verfällt, /kaution findet sie nicht', async () => {
+    respond = world(2, 1);
+    expect(await B.payBail(civ, 9)).toMatch(/früheren Haft/);
+    expect(to(5, 'window_show')).toHaveLength(0);
+    expect(sqlOf("SET `status` = 'void'")[0]!.params).toEqual(['System (andere Haft)', 9]);
+    executed.length = 0;
+    expect(await B.payOwnBail(prisoner)).toBe('Für dich ist keine Kaution festgesetzt.');
+    expect(sqlOf("SET `status` = 'void'")).toHaveLength(1);
+    expect(prisoner.inPrison).toBe(true);
+  });
+  it('Bestandskaution (prison_stint NULL) gilt für Einweisung 0 weiter', async () => {
+    respond = world(0, null);
+    expect(await B.payBail(civ, 9)).toBeNull();
+    expect(to(5, 'window_show')).toHaveLength(1);
+  });
+  it('Einweisung zwischen Fenster und Zahlung: Zahlung wird erstattet, niemand entlassen', async () => {
+    respond = world(1, 1);
+    await B.payBail(civ, 9);
+    respond = world(2, 1);
+    await call('paymentSelection_trigger', 5, 'card', payWindow(5).transactionId);
+    expect(civ.moneyBank).toBe(20_000);
+    expect(prisoner.inPrison).toBe(true);
+    expect(sqlOf("SET `status` = 'paid'")).toHaveLength(0);
+  });
+  it('alte offene Zeile blockiert keine neue Kaution; neue Kaution speichert die aktuelle Einweisung', async () => {
+    respond = world(3, 1);
+    expect(await B.setBail(judge.player, 600, 2000, 'Neue Tat')).toBeNull();
+    expect(sqlOf("SET `status` = 'void'")[0]!.params).toEqual(['System (andere Haft)', 9]);
+    expect(sqlOf('INSERT INTO `justice_bails`')[0]!.params.at(-1)).toBe(3);
+  });
+  it('Entlassung (Haft abgesessen) und neue Einweisung setzen offene Kautionen sofort auf „void“', async () => {
+    const { hooks } = await import('../src/server/core/hooks');
+    const prison = await import('../src/server/fraction/prison');
+    respond = (sql) => (sql.includes("SELECT `id` FROM `justice_bails` WHERE `prisoner_character_id` = ? AND `status` = 'open'") ? [{ id: 9 }] : []);
+    prisoner.prisonTime = 1;
+    prison.prisonTick(prisoner, 1);
+    expect(prisoner.inPrison).toBe(false);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sqlOf("SET `status` = 'void'")[0]!.params).toEqual(['System (bereits entlassen)', 9]);
+    executed.length = 0;
+    await hooks.prisonerJailed.run(cop.player, prisoner.player);
+    expect(sqlOf("SET `status` = 'void'")[0]!.params).toEqual(['System (neue Haft)', 9]);
+  });
+  it('Zahlungssperre: an die Zahlung gekoppelt (verdrängt → frei), Häftling nie ausgesperrt, höchstens 2 min', async () => {
+    respond = world(0, 0);
+    expect(await B.payBail(civ, 9)).toBeNull();
+    expect(await B.payBail(agent, 9)).toMatch(/gerade von jemandem bezahlt/);
+    // der Häftling selbst kann trotzdem zahlen
+    expect(await B.payOwnBail(prisoner)).toBeNull();
+    expect(to(6, 'window_show').filter((e) => e.args[0] === 'PaymentSelection')).toHaveLength(1);
+    expect(await B.payBail(agent, 9)).toMatch(/gerade von jemandem bezahlt/); // Dritte weiter gesperrt
+    // Häftling zahlt: Kaution geschlossen, das ältere Fenster des Dritten wird bei Bestätigung erstattet (atomar)
+    prisoner.moneyHand = 6000;
+    await call('paymentSelection_trigger', 6, 'cash', payWindow(6).transactionId);
+    expect(prisoner.inPrison).toBe(false);
+  });
+  it('Zahlungssperre: Verdrängen durch neuere Zahlung und Ablauf nach 2 min geben frei', async () => {
+    respond = world(0, 0);
+    expect(await B.payBail(civ, 9)).toBeNull();
+    expect(await B.payBail(agent, 9)).toMatch(/gerade von jemandem bezahlt/);
+    payment.requestPayment(civ, 'Laden', 'Wasser', 5, () => undefined); // ESC ohne „cancel“ + neue Zahlung verdrängt die alte
+    expect(await B.payBail(agent, 9)).toBeNull();
+    // Ablauf: Fenster des Agenten bleibt offen (ESC), nach 2 min darf ein Dritter
+    const realNow = Date.now;
+    try {
+      Date.now = () => realNow() + B.PAY_LOCK_MS + 1000;
+      expect(await B.payBail(cop, 9)).toBeNull();
+    } finally {
+      Date.now = realNow;
+    }
+  });
+  it('Charakter geladen, aber noch nicht online (Login): Resthaft auch im Speicher 0', async () => {
+    prisoner.online = false;
+    try {
+      respond = (sql) => {
+        if (sql.includes('FROM `justice_bails` WHERE `id` = ?')) return [bailRow()];
+        if (sql.includes('`inPrison`, `prisonTime` FROM `characters`')) return [{ firstname: 'Häftling', lastname: 'Test', prisonStint: 0, inPrison: 1, prisonTime: 1800 }];
+        return [];
+      };
+      await B.payBail(civ, 9);
+      await call('paymentSelection_trigger', 5, 'card', payWindow(5).transactionId);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(sqlOf('UPDATE `characters` SET `prisonTime` = 0')[0]!.params).toEqual([600]);
+      expect(prisoner.prisonTime).toBe(0);
+    } finally {
+      prisoner.online = true;
+    }
   });
 });
 

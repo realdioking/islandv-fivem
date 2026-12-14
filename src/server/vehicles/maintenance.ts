@@ -10,6 +10,7 @@ import type { IvPlayer, Vec3 } from '../core/player';
 import { defineSetting } from '../core/server-settings';
 import { every } from '../core/timers';
 import { SECONDS_MS, tunedSetting } from '../core/tuning';
+import { creditBank } from '../economy/bank-credit';
 import { requestPayment } from '../economy/payment';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { arg } from '../../shared/validation';
@@ -423,7 +424,15 @@ export function startMechanicOrder(p: IvPlayer, c: Character, kind: MaintenanceK
         if (mech && mech.loaded && mech.characterId === c.characterId) {
           if (split.mechanic > 0) mech.bankTransaction(`Wartung: ${KIND_LABEL[kind]}`, split.mechanic);
           notify(mech.player, 'green', HEADER, `${KIND_LABEL[kind]} bezahlt – dein Anteil: ${formatDollars(split.mechanic)}${bizId ? `, Firma: ${formatDollars(split.business)}` : ''}.`);
-        } else log.warn(`Wartung Fahrzeug ${v.id}: Mechaniker ${c.characterId} offline – Anteil ${split.mechanic} $ nicht ausgezahlt`);
+        } else if (split.mechanic > 0) {
+          // Gesamtprüfung 13.12.2026: Mechaniker offline/Charakter gewechselt – Anteil verfiel bisher. Jetzt Gutschrift aufs
+          // Bankkonto des Charakters in der DB (economy/bank-credit.ts, wie Auftragsbrett) mit log_money.
+          await creditBank(c.characterId, split.mechanic, `Wartung: ${KIND_LABEL[kind]}`)
+            .then((ok) => {
+              if (ok) log.info(`Wartung Fahrzeug ${v.id}: Mechaniker ${c.characterId} offline – Anteil ${split.mechanic} $ aufs Bankkonto gebucht`);
+            })
+            .catch((e) => log.error(`Wartung Fahrzeug ${v.id}: Mechaniker-Anteil ${split.mechanic} $ für Charakter ${c.characterId} nicht gebucht`, e));
+        }
         if (bizId && split.business > 0) await businessBankTransaction(bizId, `Wartung: ${KIND_LABEL[kind]}`, split.business, c.characterId).catch((e) => log.error(`Firmenanteil Wartung ${v.id}`, e));
         notify(pc.player, 'green', HEADER, `${KIND_LABEL[kind]} erledigt – ${nextText(v, kind)}.`);
         // Erfolge (ACH): bezahlte Wartung an einem fremden Fahrzeug (Mechaniker darf inzwischen offline sein)

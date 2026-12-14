@@ -59,6 +59,16 @@ export function requestPayment(c: Character, title: string, description: string,
   return transactionId;
 }
 
+/**
+ * Gesamtprüfung 13.12.2026: Ist diese Zahlung noch offen (nicht bezahlt, abgebrochen, abgelaufen oder durch eine
+ * neuere Zahlung desselben Spielers verdrängt)? Für Sperren der Aufrufer, die an genau eine Zahlung gekoppelt sind
+ * (z. B. Kaution, justice/bail.ts) – beim Verdrängen wird onCancel bewusst nicht gerufen (siehe requestPayment).
+ */
+export function isPaymentPending(transactionId: number, now = Date.now()): boolean {
+  const x = pending.get(transactionId);
+  return !!x && x.expires >= now;
+}
+
 /** paymentSelection_trigger */
 export async function settlePayment(c: Character, type: string, transactionId: number): Promise<void> {
   const p = c.player;

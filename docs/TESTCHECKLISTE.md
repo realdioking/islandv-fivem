@@ -568,6 +568,24 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] IslaPic-Beitrag → „Hallo IslaPic“; 10 Likes/Follower → Erfolg (auch offline erhalten, nach Login); Auftrag als Auftragnehmer ausgezahlt → „Auftrag erledigt“
 - [ ] Profil-App bei laufender Saison: Bereich „Saison …“ mit Zielen; fremdes IslaPic-Profil zeigt Abzeichen, Einstellung aus → andere sehen nichts, man selbst Hinweis „nur für dich sichtbar“
 
+## 28. Performance- und Fehlerprüfung (14.12.2026)
+
+- [ ] Server startet mit V077–V079 ohne Fehler
+- [ ] Ungelesene Mail, 5 Minuten warten → Hinweis mit richtiger Anzahl
+- [ ] Leitstelle übernehmen, Streifenwagen fährt → Blip folgt flüssig; Leitstelle abgeben → Blips weg
+- [ ] Admin unsichtbar → für andere sofort unsichtbar, auch nach Wegfahren/Zurückkommen; wieder sichtbar → sofort sichtbar
+- [ ] Jemanden tragen → Springen/Einsteigen gesperrt, nach Absetzen frei; Tacho zählt flüssig, im Stand 0
+- [ ] Kleidungsladen: gleiche Ware in gleicher Reihenfolge; Tagesbonus kommt einmal, bleibt nach Relog
+- [ ] UI lädt nach Update vollständig (Icons, Hintergründe, Funk-Symbol im HUD)
+- [ ] Kaution festsetzen, Haft absitzen, neu einsperren → alte Kaution nicht bezahlbar, neue festsetzbar
+- [ ] Badfrak startet Szenario ohne Staat und bricht ab → /szenariocap unverändert, Neustart 10 min gesperrt; mit Beamten im Umkreis abbrechen → Staatssieg
+- [ ] Ohne Effekt-Recht Ende eines 2×-Payday-Termins ändern → Fehlermeldung; Titel ändern → klappt
+- [ ] Spieler A schließt Kautionszahlung mit ESC → B kann spätestens nach 2 min zahlen, Häftling sofort per /kaution
+- [ ] Mit Beschluss ins abgeschlossene Haus/Lager, Beschluss ablaufen lassen → man kommt hinaus
+- [ ] Schmuggel: Admin-Teleport mit Kiste → läuft weiter; Kiste weitergeben → Empfänger-Lieferung scheitert; im Boot am Start kreisen, dann Auto → „zu wenig damit unterwegs“
+- [ ] Mechaniker loggt vor Zahlung aus → Anteil nach Login auf dem Konto
+- [ ] Jagd ohne Jagdschein → keine Jagdpunkte; Auto direkt vor bewohntem Haus + Dietrich → Fahrzeugdiebstahl startet
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

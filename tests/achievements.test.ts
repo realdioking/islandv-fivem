@@ -34,6 +34,8 @@ vi.mock('../src/server/character/character', () => ({
 const table = new Map<string, { progress: number; unlocked_at: string | null }>(); // "char:ach"
 const statements: { sql: string; params: readonly SqlParam[] }[] = [];
 let failWrites = false;
+/** Gesamtprüfung 13.12.2026: Schreiben anhalten, bis der Test es freigibt (laufender Offline-Zähler) */
+let writeGate: Promise<void> | null = null;
 const fakeDb: Queryable = {
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     statements.push({ sql, params });
@@ -47,6 +49,7 @@ const fakeDb: Queryable = {
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     statements.push({ sql, params });
+    if (writeGate) await writeGate;
     if (failWrites) throw new Error('DB weg');
     if (!sql.startsWith('INSERT INTO `character_achievements`')) throw new Error('unerwartet: ' + sql);
     for (let i = 0; i < params.length; i += 4) {
@@ -116,6 +119,7 @@ beforeEach(() => {
   table.clear();
   onlineChars.clear();
   failWrites = false;
+  writeGate = null;
 });
 
 describe('Definitionen', () => {
@@ -404,6 +408,39 @@ describe('ACH-Erweiterung: trackAchievementById (Empfänger evtl. offline)', () 
     failWrites = true;
     await expect(A.trackAchievementById(24, 'compPodiums', 1, fakeDb)).resolves.toBeUndefined();
     expect(table.has('24:comp_podium_1')).toBe(false);
+  });
+  it('Gesamtprüfung 13.12.2026: Login wartet auf laufenden Offline-Zähler; Zähler während des Ladens landen im geladenen Stand', async () => {
+    table.set('25:comp_win_1', { progress: 0, unlocked_at: null });
+    let release = () => undefined as void;
+    writeGate = new Promise<void>((r) => (release = r));
+    const t1 = A.trackAchievementById(25, 'compWeeklyWins', 1, fakeDb); // offline, Schreiben hängt
+    const login = A.loadAchievementsOnLogin(25, fakeDb);
+    const t2 = A.trackAchievementById(25, 'compWeeklyWins', 1, fakeDb); // trifft während des Ladens ein
+    await Promise.resolve();
+    expect(A.achievementEntryForTests(25)).toBeUndefined(); // Laden wartet noch auf den Offline-Zähler
+    release();
+    writeGate = null;
+    await Promise.all([t1, login, t2]);
+    expect(A.achievementEntryForTests(25)!.stats.get('compWeeklyWins')).toBe(2);
+    await A.saveAchievements(25, fakeDb);
+    expect(table.get('25:comp_win_10')!.progress).toBe(2);
+  });
+  it('Gesamtprüfung 13.12.2026: Verlassen über die Kette – Zähler zwischen Speichern und Verwerfen geht nicht verloren', async () => {
+    A.registerAchievements();
+    const c = makeChar(26);
+    onlineChars.set(c.accountId, c);
+    await hookFns.characterLoaded.at(-1)!(c.player);
+    A.trackAchievement(asChar(c), 'compWeeklyWins');
+    let release = () => undefined as void;
+    writeGate = new Promise<void>((r) => (release = r));
+    const leaving = hookFns.playerLeaving.at(-1)!(c.player);
+    onlineChars.delete(c.accountId);
+    const late = A.trackAchievementById(26, 'compWeeklyWins', 1, fakeDb); // während des Speicherns beim Verlassen
+    release();
+    writeGate = null;
+    await Promise.all([leaving, late]);
+    expect(A.achievementEntryForTests(26)).toBeUndefined();
+    expect(table.get('26:comp_win_10')!.progress).toBe(2);
   });
 });
 

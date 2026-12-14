@@ -61,12 +61,37 @@ export function stateTick(c: Character, now = Date.now()): void {
   c.player.triggerEvent('stats_setTrainingLevel', c.trainingLevel);
 }
 
-/** checkUnreadEmails für einen Charakter */
+/** Höchstzahl Charakter-IDs je Sammelabfrage (Platzhalterliste bleibt klein, ein Durchlauf ≈ 1 Abfrage bei 200 Spielern) */
+const EMAIL_BATCH = 500;
+
+/**
+ * checkUnreadEmails für mehrere Charaktere.
+ * Gesamtprüfung 13.12.2026 (Performance-Fund 1): vorher eine COUNT-Abfrage je Spieler nacheinander (200 Spieler =
+ * 200 Abfragen je 5 min). Jetzt eine gebündelte Abfrage je bis zu 500 Charaktere (IN + GROUP BY, Index V077
+ * idx_emails_char_read). Hinweistext, Bedingungen (nicht tot, nicht im Knast, kein Ped) und Takt unverändert.
+ * Status wird erst nach der Abfrage erneut geprüft, damit zwischenzeitlich Verstorbene/Ausgeloggte keinen Hinweis erhalten.
+ */
+export async function emailTickAll(list: readonly Character[]): Promise<void> {
+  const due = list.filter((c) => !skip(c) && !c.dead);
+  for (let i = 0; i < due.length; i += EMAIL_BATCH) {
+    const chunk = due.slice(i, i + EMAIL_BATCH);
+    const ids = chunk.map((c) => c.characterId);
+    const rows = await db().query(
+      `SELECT \`character_id\`, COUNT(*) AS \`count\` FROM \`character_emails\` WHERE \`character_id\` IN (${ids.map(() => '?').join(', ')}) AND \`read\` = 0 GROUP BY \`character_id\``,
+      ids,
+    );
+    const counts = new Map<number, number>();
+    for (const r of rows) counts.set(Number(r.character_id), Number(r.count ?? 0));
+    for (const c of chunk) {
+      const unread = counts.get(c.characterId) ?? 0;
+      if (unread > 0 && !skip(c) && !c.dead) notify(c.player, 'blue', 'E-Mail', `Sie haben ${unread} ungelesene E-Mail(s)!`);
+    }
+  }
+}
+
+/** checkUnreadEmails für einen Charakter (Einzelaufruf, nutzt dieselbe Sammelabfrage) */
 export async function emailTick(c: Character): Promise<void> {
-  if (skip(c) || c.dead) return;
-  const rows = await db().query('SELECT COUNT(*) AS `count` FROM `character_emails` WHERE `character_id` = ? AND `read` = 0', [c.characterId]);
-  const unread = Number(rows[0]?.count ?? 0);
-  if (unread > 0) notify(c.player, 'blue', 'E-Mail', `Sie haben ${unread} ungelesene E-Mail(s)!`);
+  await emailTickAll([c]);
 }
 
 /** changePlayerTraining für einen Charakter */
@@ -86,7 +111,8 @@ export function registerPlayerStates(): void {
     });
   } else log.info('Testserver: Hunger und Durst sinken nicht (wie im Bestand)');
   every('unreadEmails', 5 * 60_000, async () => {
-    for (const c of [...characters.values()]) await emailTick(c).catch((e) => log.error('E-Mail-Prüfung fehlgeschlagen', e));
+    // Gesamtprüfung 13.12.2026: eine Sammelabfrage statt einer Abfrage je Spieler
+    await emailTickAll([...characters.values()]).catch((e) => log.error('E-Mail-Prüfung fehlgeschlagen', e));
   });
   every('playerTraining', 60 * 60_000, async () => {
     for (const c of [...characters.values()]) await trainingTick(c).catch((e) => log.error('Training nicht gespeichert', e));

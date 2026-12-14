@@ -107,6 +107,7 @@ beforeEach(async () => {
     c.inv.removeBackpackItems();
     c.moneyHand = 0;
     c.dead = false;
+    c.player.lastServerMove = -1e12; // Gesamtprüfung 13.12.2026: kein Ortswechsel durch den Server
   }
   army.duty = true;
   seat.clear();
@@ -248,5 +249,112 @@ describe('Lieferung', () => {
     }
     expect(events(2, 'radar_mark')).toHaveLength(0);
     expect(crook.inv.getItemAmount(710)).toBe(150);
+  });
+});
+
+describe('Gesamtprüfung 13.12.2026', () => {
+  const acLog = () => executed.filter((e) => e.sql.includes('log_anticheat')).map((e) => String(e.params[2]));
+
+  it('Sprung ohne Ortswechsel durch den Server: Lieferung ungültig, log_anticheat, keine Belohnung (kein Strike/Bann)', () => {
+    SM.startSmuggle(crook, 0);
+    let t = drive(601, 0, 400, 0);
+    coords.set(1, [990, 0, 1]); // 590 m in 2 s (erlaubt 200 m/s · 2 s + 25 m = 425 m)
+    SM.tickSmuggling((t += 2000));
+    expect(SM.activeSmuggle(100)).toBeUndefined();
+    expect(smuggleLog()).toEqual(['started', 'invalid']);
+    expect(acLog()).toHaveLength(1);
+    expect(acLog()[0]).toContain('Schmuggel Route 1');
+    expect(crook.inv.getItemAmount(711)).toBe(0);
+    expect(crook.inv.getItemAmount(710)).toBe(0);
+    expect(crook.moneyHand).toBe(0);
+    expect(notes(1).at(-1)).toContain('unplausible Bewegung');
+    SM.tickSmuggling(t + 2000); // nichts mehr auszuzahlen
+    expect(crook.inv.getItemAmount(710)).toBe(0);
+  });
+
+  it('Ortswechsel durch den Server (Teleport/Einsetzen): kein Cheat, aber keine Anrechnung', () => {
+    SM.startSmuggle(crook, 0);
+    let t = drive(601, 0, 200, 0);
+    crook.player.lastServerMove = t + 1000; // Server versetzt den Spieler
+    coords.set(1, [1000, 0, 1]);
+    SM.tickSmuggling((t += 2000));
+    expect(SM.activeSmuggle(100)).toBeDefined(); // nicht ungültig …
+    expect(acLog()).toHaveLength(0);
+    expect(notes(1).some((n) => n.includes('zu wenig'))).toBe(true); // … aber der Sprung zählt nicht als Strecke
+  });
+
+  it('Fortschritt = Annäherung ans Ziel: Hin- und Herfahren im Boot zählt nicht mehrfach', () => {
+    SM.startSmuggle(crook, 0);
+    let t = 0;
+    for (const x of [0, 200, 400, 200, 0, 200, 400, 200, 0, 200, 400]) {
+      seat.set(1, 601);
+      coords.set(1, [x, 0, 1]);
+      SM.tickSmuggling((t += 2000));
+    }
+    // Rest im Auto, dann im Boot im Ziel: angerechnet nur 400 m (Bestnähe), nötig 50 % von (1000 − 30) m
+    t = drive(603, 600, 1000, t);
+    t = drive(601, 1000, 1000, t);
+    expect(SM.activeSmuggle(100)).toBeDefined();
+    expect(notes(1).some((n) => n.includes('zu wenig'))).toBe(true);
+    expect(crook.inv.getItemAmount(710)).toBe(0);
+  });
+
+  it('Mindestanteil 100 % ist erreichbar (bezogen auf den Weg bis zum Abgaberadius)', async () => {
+    await settings.setSetting(fakeDb, 'smuggling.minCraftSharePercent', 100, 1);
+    SM.startSmuggle(crook, 0);
+    drive(601, 0, 1000, 0);
+    expect(SM.activeSmuggle(100)).toBeUndefined();
+    expect(smuggleLog().at(-1)).toBe('delivered');
+  });
+
+  it('weitergegebene Kiste: Empfänger mit eigenem Auftrag scheitert (alle Kisten weg), Geber verliert seine Kiste', () => {
+    SM.startSmuggle(crook, 0);
+    expect(SM.startSmuggle(gangster, 0).ok).toBe(true);
+    gangster.inv.takeItem(711, 1);
+    crook.inv.addBackpackItem(711, 1); // Übergabe
+    SM.tickSmuggling(2000);
+    expect(SM.activeSmuggle(100)).toBeUndefined();
+    expect(SM.activeSmuggle(400)).toBeUndefined();
+    expect(crook.inv.getItemAmount(711) + crook.inv.getBackpackItemAmount(711)).toBe(0);
+    expect(notes(1).at(-1)).toContain('fremde Schmuggelkiste');
+    // nach Beschlagnahme einer der beiden Kisten läuft nichts mehr weiter, keine Belohnung
+    seat.set(1, 601);
+    drive(601, 0, 1000, 2000);
+    expect(crook.inv.getItemAmount(710)).toBe(0);
+  });
+
+  it('Belohnung betragsgenau: 10.050 $ → 100 Bündel Schwarzgeld + 50 $ bar (keine Rundung auf 100 $)', async () => {
+    await settings.setSetting(fakeDb, 'smuggling.rewardSea', 10_050, 1);
+    SM.startSmuggle(crook, 0);
+    drive(601, 0, 1000, 0);
+    expect(crook.inv.getItemAmount(710)).toBe(100);
+    expect(crook.moneyHand).toBe(50);
+    expect(executed.find((e) => e.sql.includes('log_smuggling') && e.params[3] === 'delivered')!.params[4]).toBe(10_050);
+    expect(notes(1).at(-1)).toContain('10.000 $ Schwarzgeld und 50 $ bar');
+  });
+
+  it('Login-Aufräumen: alter Auftrag desselben Charakters (Neu-Einloggen vor dem Takt) endet, Kisten verfallen', async () => {
+    SM.startSmuggle(crook, 0);
+    const chars = await import('../src/server/character/character');
+    const again = new chars.Character(crook.player, crook.accountId, crook.characterId);
+    Object.assign(again, { loaded: true, online: true, fractionId: 0 });
+    again.inv.addItem(711, 1); // aus der DB geladene Kiste
+    SM.cleanupSmuggleOnLogin(again);
+    expect(SM.activeSmuggle(100)).toBeUndefined();
+    expect(smuggleLog().at(-1)).toBe('left');
+    expect(again.inv.getItemAmount(711)).toBe(0);
+    // ohne Auftrag: Kiste verfällt wie bisher; mit laufendem eigenem Auftrag bleibt sie
+    again.inv.addBackpackItem(711, 1);
+    SM.cleanupSmuggleOnLogin(again);
+    expect(again.inv.getBackpackItemAmount(711)).toBe(0);
+    chars.characters.set(crook.accountId, crook);
+  });
+
+  it('Start mit herumliegender fremder Kiste: sie verfällt, der neue Auftrag läuft mit genau einer Kiste', () => {
+    crook.inv.addBackpackItem(711, 1);
+    expect(SM.startSmuggle(crook, 0).ok).toBe(true);
+    expect(crook.inv.getItemAmount(711) + crook.inv.getBackpackItemAmount(711)).toBe(1);
+    SM.tickSmuggling(2000);
+    expect(SM.activeSmuggle(100)).toBeDefined();
   });
 });

@@ -95,6 +95,21 @@ export interface Tournament {
 }
 let tournament: Tournament | null = null;
 let settling = false;
+/**
+ * Gesamtprüfung 13.12.2026: Ende der laufenden Abrechnung (Wochenwertung oder Turnier). Beide teilen sich die Sperre
+ * `settling`; /turnier ende schlug während einer Wochenabrechnung bisher mit „konnte nicht gewertet werden“ fehl und
+ * wartet jetzt stattdessen darauf. Der Takt überspringt wie bisher (nächster Takt versucht es erneut).
+ */
+let settlingDone: Promise<void> = Promise.resolve();
+let releaseSettling: () => void = () => undefined;
+function beginSettling(): void {
+  settling = true;
+  settlingDone = new Promise<void>((resolve) => (releaseSettling = resolve));
+}
+function endSettling(): void {
+  settling = false;
+  releaseSettling();
+}
 let starting = false;
 let lastChecked = '';
 let clock: () => Date = () => new Date();
@@ -428,7 +443,7 @@ export async function checkWeekly(t: Date = clock()): Promise<Settlement[]> {
   if (settling) return [];
   const cutoff = periodAt(new Date(t.getTime() - SETTLE_GRACE_MS), quickMinutes()).key;
   if (cutoff === lastChecked) return [];
-  settling = true;
+  beginSettling();
   const done: Settlement[] = [];
   try {
     const rows = await db().query<{ period_key: unknown }>(
@@ -448,7 +463,7 @@ export async function checkWeekly(t: Date = clock()): Promise<Settlement[]> {
   } catch (e) {
     log.error('Wochenwertung nicht abgerechnet – neuer Versuch im nächsten Takt', e);
   } finally {
-    settling = false;
+    endSettling();
   }
   return done;
 }
@@ -505,9 +520,11 @@ export async function startTournament(p: IvPlayer, c: Character, category: Compe
 
 /** Turnier auswerten (Ablauf im Takt oder vorzeitig per /turnier ende) */
 export async function finishTournament(by: { p: IvPlayer; c: Character } | null = null): Promise<Settlement | null> {
+  // Gesamtprüfung 13.12.2026: /turnier ende wartet auf eine laufende Abrechnung (Wochenwertung/Takt) statt abzulehnen
+  if (by) while (settling) await settlingDone;
   const tour = tournament;
   if (!tour || settling) return null;
-  settling = true;
+  beginSettling();
   try {
     if (by) {
       const t = clock();
@@ -532,7 +549,7 @@ export async function finishTournament(by: { p: IvPlayer; c: Character } | null 
     log.error(`Turnier #${tour.id} nicht gewertet – neuer Versuch im nächsten Takt`, e);
     return null;
   } finally {
-    settling = false;
+    endSettling();
   }
 }
 
@@ -645,8 +662,12 @@ export function registerCompetitions(seasonProvider: () => SeasonInfo | null = (
     if (action === 'ende') {
       if (!can(p, R.tournament)) return;
       if (!tournament) return notify(p, 'red', HEADER, 'Es läuft kein Turnier.');
+      const tourId = tournament.id;
       const s = await finishTournament({ p, c });
-      return notify(p, s ? 'green' : 'red', HEADER, s ? 'Turnier gewertet.' : 'Turnier konnte nicht gewertet werden.');
+      if (s) return notify(p, 'green', HEADER, 'Turnier gewertet.');
+      // Gesamtprüfung 13.12.2026: während des Wartens im Takt gewertet bzw. abgebrochen → kein Fehler
+      if (tournament?.id !== tourId) return notify(p, 'yellow', HEADER, 'Das Turnier wurde inzwischen bereits gewertet bzw. beendet.');
+      return notify(p, 'red', HEADER, 'Turnier konnte nicht gewertet werden.');
     }
     if (action === 'abbrechen') {
       if (!can(p, R.tournament)) return;
@@ -666,7 +687,7 @@ export function setCompetitionRandom(fn: (() => number) | null): void {
 }
 export function resetCompetitions(): void {
   tournament = null;
-  settling = false;
+  endSettling();
   starting = false;
   lastChecked = '';
   cache.clear();

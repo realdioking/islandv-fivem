@@ -3,6 +3,35 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+## 14.12.2026 – Performance- und Fehlerprüfung der neuen Systeme
+
+Berichte: `docs/reviews/2026-12-14-performance.md`, `docs/reviews/2026-12-14-architektur.md`.
+
+**Performance**
+- E-Mails: Index auf `character_emails` (V077); die Ungelesen-Erinnerung fragt alle Spieler mit einer Abfrage statt einzeln ab. Text und Takt gleich.
+- Leitstelle: Fahrzeugblips je Fraktion einmal berechnet und nur bei Änderung gesendet, 4× pro Sekunde (einstellbar: /settings „Leitstelle: Fahrzeugblips aktualisieren alle (ms)“, 100–500).
+- Client: Unsichtbarkeit und Tragen werden über State-Bag-Änderungen statt jeden Frame gelesen; Tacho höchstens 10× pro Sekunde an die Oberfläche.
+- Kleidungsläden laden beim Start schneller; Tagesbonus speichert mit einer gemeinsamen Anweisung; Tastendruck-Protokoll wird gesammelt alle 10 s geschrieben (Zeitpunkt bleibt exakt).
+- UI-Build räumt auch alte Bilder und Schriften auf.
+
+**Fehler behoben (Systeme vom 13.12.)**
+- Kaution gilt nur noch für die Haft, für die sie festgesetzt wurde (V078); alte Kautionen verfallen bei Entlassung oder neuer Einweisung.
+- Szenario: Selbstabbruch ohne Staat in der Nähe zählt nicht mehr als Staatssieg für das Cap; nach Abbruch kurze Sperre (`szenario.abortCooldownMinutes`, Standard 10).
+- Kalender: Ohne Effekt-Recht lassen sich Zeiten/Wiederholung von Effekt-Terminen (2×-Payday, Event-Modus) nicht mehr ändern.
+- Kaution: Ein weggeklicktes Zahlungsfenster sperrt eine fremde Kaution höchstens 2 Minuten; der Häftling kann immer zahlen. Zahlung während des Logins geht nicht mehr verloren.
+- Beamte mit Durchsuchungsbeschluss kommen nach Ablauf des Beschlusses aus Haus/Lager wieder heraus.
+- Großer Wirtschafts-Tagesbericht wird für Discord auf mehrere Nachrichten verteilt.
+- Schmuggel: Teleport lässt die Lieferung platzen (Anti-Cheat-Log, V079, kein Strike); als Strecke zählt nur echte Annäherung ans Ziel; weitergegebene Zweitkiste lässt die Lieferung scheitern; Kisten verschwinden auch nach schnellem Neu-Einloggen.
+- Schmuggel- und Einbruchsbeute betragsgenau (volle 100-$-Bündel Schwarzgeld, Rest bar).
+- Wartung: Mechaniker-Anteil wird auch offline aufs Bankkonto gutgeschrieben.
+- Auftragsbrett: kein Streitfall ohne Auftragnehmer mehr bei gleichzeitigem Zurückgeben/Ablauf.
+- Jagd: Wilderei zählt nicht mehr für die Jagd-Wertung.
+- Dietrich vor einer Haustür bricht ein Auto in Reichweite auf, wenn ein Einbruch dort nicht möglich ist.
+- Erfolge: Fortschritt beim Ein-/Ausloggen geht nicht mehr verloren; `/turnier ende` wartet auf die Wochenabrechnung.
+
+**Projekt**
+- Migrationstest leitet die Versionsliste selbst ab; `.gitignore` schließt lokale Bundles, `.vitest/` und `update.ps1` aus.
+
 ## 13.12.2026 – Neue Systeme Welle 3: Erfolge
 
 - **Erfolge erweitert:** 33 neue Erfolge für Rennen, Angel- und Jagd-Wettbewerbe, die Jagd, Mechaniker-Wartungen, Dienststunden, IslaPic und das Auftragsbrett, mit den neuen Kategorien Sport, Gemeinschaft und Untergrund. Weiterhin ohne Geld- oder Item-Belohnung.

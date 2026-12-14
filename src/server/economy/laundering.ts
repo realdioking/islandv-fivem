@@ -119,15 +119,31 @@ export function takeDirtyMoney(c: Character, bundles: number): boolean {
  * nicht, wird alles bar gezahlt. Liefert, wie gezahlt wurde.
  */
 export function payCrimeMoney(c: Character, source: DirtySource, amount: number, title: string): 'dirty' | 'cash' {
+  if (!SOURCE[source].get()) {
+    c.handTransaction(title, roundMoney(amount));
+    return 'cash';
+  }
+  return payDirtyExact(c, amount, title).dirty > 0 ? 'dirty' : 'cash';
+}
+
+/**
+ * Gesamtprüfung 13.12.2026: betragsgenaue Schwarzgeld-Auszahlung für alle Systeme, die einen beliebigen Betrag als
+ * Schwarzgeld zahlen (Schmuggel, Einbruchsbeute, umgeschaltete Bestandsquellen). `giveDirtyMoney` rundet kaufmännisch auf
+ * volle Bündel (10.050 $ → 10.100 $ = Geldvermehrung, 10.049 $ → 10.000 $ = Verlust); hier gehen nur volle 100-$-Bündel
+ * als Schwarzgeld raus, der Rest unter 100 $ bar. Klappt die Schwarzgeld-Ausgabe nicht (Item fehlt, nicht geladen),
+ * wird alles bar gezahlt – eine Belohnung geht nie verloren. Liefert die Aufteilung in $.
+ */
+export function payDirtyExact(c: Character, amount: number, title: string): { dirty: number; cash: number } {
   amount = roundMoney(amount);
+  if (!(amount > 0)) return { dirty: 0, cash: 0 };
   const dirtyPart = Math.floor(amount / DIRTY_BUNDLE) * DIRTY_BUNDLE;
-  if (SOURCE[source].get() && dirtyPart > 0 && giveDirtyMoney(c, dirtyPart, title) === dirtyPart) {
+  if (dirtyPart > 0 && giveDirtyMoney(c, dirtyPart, title) === dirtyPart) {
     const rest = roundMoney(amount - dirtyPart);
     if (rest > 0) c.handTransaction(title, rest);
-    return 'dirty';
+    return { dirty: dirtyPart, cash: rest };
   }
   c.handTransaction(title, amount);
-  return 'cash';
+  return { dirty: 0, cash: amount };
 }
 export const isDirtySource = (source: DirtySource): boolean => SOURCE[source].get();
 

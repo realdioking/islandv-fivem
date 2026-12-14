@@ -9,6 +9,8 @@ const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
 const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
 const coords = new Map<number, [number, number, number]>();
 const buckets = new Map<number, number>();
+/** Gesamtprüfung 13.12.2026: Fahrzeuge für den Dietrich-Vorrang (GetAllVehicles) */
+const vehicles: number[] = [];
 
 const g = globalThis as Record<string, unknown>;
 Object.assign(g, {
@@ -27,7 +29,7 @@ Object.assign(g, {
   SetPlayerRoutingBucket: (src: string, b: number) => buckets.set(Number(src), b),
   GetEntityRoutingBucket: () => 0,
   GetVehiclePedIsIn: () => 0,
-  GetAllVehicles: () => [],
+  GetAllVehicles: () => vehicles,
   DoesEntityExist: () => false,
   FreezeEntityPosition: () => undefined,
   ClearPedTasks: () => undefined,
@@ -102,6 +104,7 @@ beforeAll(async () => {
     { itemID: 71, name: 'Goldbarren', type_id: 0, weight: 2.5 },
     { itemID: 72, name: 'Wertpapiere', type_id: 0, weight: 0.05 },
     { itemID: 999, name: 'Test', type_id: 99, weight: 0 },
+    { itemID: 710, name: 'Schwarzgeld', type_id: 0, weight: 0.01 },
   ]);
   houses.registerHouses();
   B.registerBurglary();
@@ -116,6 +119,7 @@ beforeEach(() => {
   executed.length = 0;
   coords.clear();
   buckets.clear();
+  vehicles.length = 0;
   B.resetBurglary();
   service.clearServiceCalls();
   tuning.setQuickTest(true); // SAPD-Mindestzahl 0, kurze Zeiten
@@ -199,6 +203,20 @@ describe('Sperren', () => {
     expect(B.burglaryBlocked(thief, houses.houseById(5)!)).toContain('nichts zu holen');
     settings.resetSettingValues();
   });
+  it('Gesamtprüfung 13.12.2026: Einbruch abgelehnt + Fahrzeug in Reichweite → Dietrich geht an den Fahrzeugdiebstahl', () => {
+    online(owner); // Eigentümer online → Einbruch würde abgelehnt
+    vehicles.push(900);
+    coords.set(900, [2, 0, 0]); // 2 m von der Haustür (Aufbruch-Reichweite 3,5 m)
+    expect(B.interceptHouseLockpick(thief.player, thief)).toBe(false);
+    expect(texts(1)).toEqual([]);
+    coords.set(900, [20, 0, 0]); // außer Reichweite → Fehlermeldung des Einbruchs wie bisher
+    expect(B.interceptHouseLockpick(thief.player, thief)).toBe(true);
+    expect(texts(1).at(-1)).toContain('zu Hause');
+    offline(owner);
+    coords.set(900, [2, 0, 0]); // Einbruch möglich → Einbruch hat an der Haustür weiter Vorrang
+    expect(B.interceptHouseLockpick(thief.player, thief)).toBe(true);
+    expect(thief.itemUse).toBe(true);
+  });
   it('kein Haus an der Tür → andere Dietrich-Abfänger (Fahrzeug, Türen) laufen weiter', () => {
     coords.set(1, [50, 50, 0]);
     expect(B.interceptHouseLockpick(thief.player, thief)).toBe(false);
@@ -281,7 +299,7 @@ describe('Ablauf', () => {
 
   it('Schwarzgeld über giveDirtyMoney (CRIME2) – Meldung mit ausgegebenem Betrag', async () => {
     const given: number[] = [];
-    B.setBurglaryDirtyMoney((_c, amount) => (given.push(amount), 300));
+    B.setBurglaryDirtyMoney((_c, amount) => (given.push(amount), { dirty: 300, cash: 0 }));
     await breakIn();
     coords.set(1, [100, 100, 10]);
     const seq = [0.5, 0.1, 0.5];
@@ -289,6 +307,21 @@ describe('Ablauf', () => {
     await vi.advanceTimersByTimeAsync(3_000);
     expect(given).toHaveLength(1);
     expect(texts(1)).toContain('Gefunden: 300 $ Schwarzgeld');
+    B.setBurglaryDirtyMoney(null);
+  });
+
+  it('Gesamtprüfung 13.12.2026: Schwarzgeld betragsgenau – volle Bündel als Schwarzgeld, Rest bar (keine Rundung auf 100 $)', async () => {
+    const { payDirtyExact } = await import('../src/server/economy/laundering');
+    B.setBurglaryDirtyMoney((c, amount) => payDirtyExact(c, amount, 'Hauseinbruch'));
+    thief.moneyHand = 0;
+    await breakIn();
+    coords.set(1, [100, 100, 10]);
+    const seq = [0.5, 0.1, 0.37]; // kein „nichts“, Schwarzgeld, 100 + ⌊0,37 · 401⌋ = 248 $
+    B.searchSpot(thief.player, thief, () => seq.shift() ?? 0.5);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(texts(1)).toContain('Gefunden: 200 $ Schwarzgeld und 48 $ Bargeld');
+    expect(thief.inv.getItemAmount(710)).toBe(2);
+    expect(thief.moneyHand).toBe(48);
     B.setBurglaryDirtyMoney(null);
   });
 

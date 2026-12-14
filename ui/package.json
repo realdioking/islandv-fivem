@@ -5,7 +5,8 @@
   "description": "IslandV NUI (übernommen aus IslandV-Frontend, Vue 2)",
   "scripts": {
     "serve": "cross-env NODE_OPTIONS=--openssl-legacy-provider vue-cli-service serve",
-    "build": "cross-env NODE_OPTIONS=--openssl-legacy-provider vue-cli-service build --no-clean"
+    "build": "cross-env NODE_OPTIONS=--openssl-legacy-provider vue-cli-service build --no-clean",
+    "postbuild": "node ../scripts/prune-ui-bundles.mjs"
   },
   "dependencies": {
     "core-js": "^3.46.0",

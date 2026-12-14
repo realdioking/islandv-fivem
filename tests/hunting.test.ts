@@ -27,6 +27,12 @@ vi.mock('../src/server/character/achievements', async (orig) => ({
   ...(await orig<typeof import('../src/server/character/achievements')>()),
   trackAchievement: (c: { characterId: number }, stat: string) => void ach.calls.push([c.characterId, stat]),
 }));
+/* Gesamtprüfung 13.12.2026: Wettbewerbs-Jagdpunkte mitschreiben (nur mit Jagdschein) */
+const comp = vi.hoisted(() => ({ kills: [] as [number, string][] }));
+vi.mock('../src/server/economy/competitions', async (orig) => ({
+  ...(await orig<typeof import('../src/server/economy/competitions')>()),
+  recordHuntKill: (c: { characterId: number }, kind: string) => (comp.kills.push([c.characterId, kind]), 1),
+}));
 const WEIGHTS: Record<number, number> = { 377: 3.5, 378: 0.3, 379: 1.5, 380: 2, 381: 1.5, 382: 2, 383: 1.5, 13: 1.5 };
 const NAMES: Record<number, string> = { 377: 'Jagdgewehr', 378: 'Jagdmunition', 379: 'Hirschfleisch', 380: 'Hirschfell', 381: 'Wildschweinfleisch', 382: 'Wildschweinfell', 383: 'Kojotenfell', 13: 'Pistol' };
 vi.mock('../src/server/inventory/catalog', () => ({
@@ -106,6 +112,7 @@ beforeEach(() => {
   calls.length = 0;
   paid.length = 0;
   ach.calls.length = 0;
+  comp.kills.length = 0;
   characters.clear();
   H.resetHunting();
   H.setHuntingNatives(fake);
@@ -246,6 +253,7 @@ describe('Ausnehmen', () => {
     ]);
     expect(notes.at(-1)!.text).toBe('Tier ausgenommen (Hirsch): 2× Hirschfleisch, 1× Hirschfell.');
     expect(ach.calls).toEqual([[1, 'huntKills']]); // Erfolge (ACH): einmal, nach der Ausbeute
+    expect(comp.kills).toEqual([[1, 'deer']]); // Wettbewerb: Jagdpunkte mit Jagdschein
     expect(world.has(h)).toBe(false);
     expect(H.huntingAnimals()).toHaveLength(0);
     expect(H.pressEHunting(P(other), asChar(other))).toBe(false);
@@ -277,6 +285,7 @@ describe('Ausnehmen', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ name: 'Förster', text: 'Wilderei beobachtet: Ein Wildschwein wurde ohne Jagdschein erlegt und ausgenommen.' });
     expect(ach.calls).toEqual([]); // Erfolge (ACH): Wilderei wird nicht belohnt
+    expect(comp.kills).toEqual([]); // Gesamtprüfung 13.12.2026: Wilderei zählt nicht für die Jagd-Wertung (Wochenpreis)
     expect(H.reportPoaching(asChar(c), { x: 0, y: 0, z: 0 }, 'Hirsch', () => 0.35)).toBe(false); // 35 ≥ 35 → keine
   });
 });

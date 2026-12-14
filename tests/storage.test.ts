@@ -200,6 +200,54 @@ describe('Fenster, Betreten, Tor', () => {
     expect(coords.get(2)).toEqual(GATE);
     expect(buckets.get(2)).toBe(0);
   });
+  it('Gesamtprüfung 13.12.2026: mit Beschluss betreten → nach Ablauf des Beschlusses trotzdem hinaus (Lagerhalle und Haus)', async () => {
+    let warrant = true;
+    St.setStorageWarrantHooks({ can: () => warrant, entered: () => undefined });
+    H.setHouseWarrantHooks({ can: () => warrant, entered: () => undefined });
+    try {
+      // Lagerhalle (abgeschlossen)
+      const s = St.storageById(3)!;
+      s.open = false;
+      await call('storage_enter', 2, 3);
+      expect(b.inStorageId).toBe(3);
+      warrant = false;
+      await pressE(b.player, b);
+      expect(b.inStorageId).toBe(-1);
+      expect(coords.get(2)).toEqual(GATE);
+      // ohne Beschluss hineingekommen (offen), dann abgeschlossen: weiter wie bisher zu
+      s.open = true;
+      await call('storage_enter', 2, 3);
+      s.open = false;
+      await pressE(b.player, b);
+      expect(b.inStorageId).toBe(3);
+      expect(notes(2).at(-1)).toBe('Die Tür ist abgeschlossen!');
+      b.inStorageId = -1;
+      b.inInterior = false;
+      // Haus (abgeschlossen)
+      warrant = true;
+      H.setHouses(
+        [H.newHouse({ id: 77, x: 300, y: 300, z: 30, price: 1000, rent: 0, renterLimit: 0, buildingLevel: 0, interior: 1, ownerCharacterID: 100, sold: 1, open: 0 })],
+        [{ id: 1, name: 'Haus', x: 10, y: 10, z: 10, r: 0, ipl: '' }],
+      );
+      coords.set(2, [300, 300, 30]);
+      H.enterHouse(b.player, b, 77);
+      expect(b.inHouseId).toBe(77);
+      warrant = false;
+      await pressE(b.player, b);
+      expect(b.inHouseId).toBe(-1);
+      expect(coords.get(2)).toEqual([300, 300, 30]);
+      // erneut ohne Beschluss: abgeschlossen bleibt zu (Merker gilt nur für den einen Besuch)
+      b.inHouseId = 77;
+      b.inInterior = true;
+      coords.set(2, [10, 10, 10]);
+      await pressE(b.player, b);
+      expect(b.inHouseId).toBe(77);
+      expect(notes(2).at(-1)).toBe('Die Tür ist abgeschlossen!');
+    } finally {
+      St.setStorageWarrantHooks({ can: () => false, entered: () => undefined });
+      H.setHouseWarrantHooks({ can: () => false, entered: () => undefined });
+    }
+  });
   it('L: Besitzer und Schlüssel am Tor und drinnen, Fremde nicht', async () => {
     const s = St.storageById(3)!;
     await pressL(b.player, b);

@@ -87,6 +87,17 @@ let speedometer = 0;
 let cruise = 0;
 let wasActive = false;
 let lastSpeedSent = -1;
+let lastSpeedSentAt = 0;
+/**
+ * Gesamtprüfung 13.12.2026 (Performance-Fund 10): Tachowert an die NUI nur bei Änderung des gerundeten Werts und
+ * höchstens alle 100 ms (10 Hz). Vorher bei Beschleunigung fast jeden Frame (bis 60 SendNUIMessage/s). Ein
+ * zurückgehaltener Wert wird im ersten Frame nach Ablauf der 100 ms nachgereicht (lastSpeedSent bleibt bis dahin alt),
+ * die Anzeige endet also immer auf dem aktuellen Wert.
+ */
+export const SPEED_NUI_MIN_INTERVAL_MS = 100;
+export function shouldSendSpeed(rounded: number, last: number, lastAt: number, now: number): boolean {
+  return rounded !== last && now - lastAt >= SPEED_NUI_MIN_INTERVAL_MS;
+}
 
 function driverVehicle(): number {
   const ped = PlayerPedId();
@@ -214,8 +225,10 @@ export function initVehicles(): void {
     }
     const speed = GetEntitySpeed(veh) * SPEED_FACTOR;
     const rounded = Math.round(speed);
-    if (rounded !== lastSpeedSent) {
+    const nowMs = GetGameTimer();
+    if (shouldSendSpeed(rounded, lastSpeedSent, lastSpeedSentAt, nowMs)) {
       lastSpeedSent = rounded;
+      lastSpeedSentAt = nowMs;
       callComponent('VehicleGui', 'setSpeed', [speed], true);
     }
     if (player.seat === -1 && cruise === 1 && speed <= speedometer * SPEED_FACTOR + 1) {

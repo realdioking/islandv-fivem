@@ -83,6 +83,8 @@ describe('Tasten (PLY-06)', () => {
   it('F12 schaltet den Admindienst und protokolliert die Taste', async () => {
     await press(1, 'press_f12');
     expect(c1.aduty).toBe(true);
+    // Gesamtprüfung 13.12.2026: Tastendrücke werden gepuffert – Puffer schreiben, dann prüfen
+    await (await import('../src/server/core/gamelog')).flushKeypresses();
     expect(executed.some((e) => e.sql.includes('`log_keypresss`') && e.params[1] === 'F12')).toBe(true);
     await press(2, 'press_f12'); // Level 0
     expect(c2.aduty).toBe(false);
@@ -172,5 +174,67 @@ describe('Tasten (PLY-06)', () => {
     await press(1, 'refreshPlayerPosition');
     expect(to(1, 'player_refresh').at(-1)!.args).toEqual([1]);
     expect(to(2, 'player_refresh').at(-1)!.args).toEqual([1]);
+  });
+});
+
+describe('log_keypresss gepuffert (Gesamtprüfung 13.12.2026)', () => {
+  it('ein Mehrzeilen-INSERT mit Zeitstempel des Tastendrucks; nach 10 s automatisch', async () => {
+    const L = await import('../src/server/core/gamelog');
+    await L.flushKeypresses();
+    executed.length = 0;
+    vi.useFakeTimers();
+    try {
+      L.logKeypress(100, 'E', false, 1_000_000);
+      L.logKeypress(200, 'I', false, 1_004_000);
+      L.logKeypress(100, 'F2', true, 1_004_000); // Testserver: nichts
+      expect(executed).toHaveLength(0);
+      expect(L.keypressBufferSize()).toBe(2);
+      await L.flushKeypresses(1_010_000);
+      expect(executed).toHaveLength(1);
+      expect(executed[0]!.sql).toBe('INSERT INTO `log_keypresss` (`characterID`, `pressedKey`, `dateTime`) VALUES (?, ?, NOW() - INTERVAL ? SECOND), (?, ?, NOW() - INTERVAL ? SECOND)');
+      expect(executed[0]!.params).toEqual([100, 'E', 10, 200, 'I', 6]);
+      executed.length = 0;
+      L.logKeypress(300, 'M');
+      await vi.advanceTimersByTimeAsync(L.KEYPRESS_FLUSH_MS - 1);
+      expect(executed).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(executed).toHaveLength(1);
+      expect(executed[0]!.params.slice(0, 2)).toEqual([300, 'M']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('bei vollem Puffer sofort; Neustart (serverShutdown) schreibt den Rest', async () => {
+    const L = await import('../src/server/core/gamelog');
+    const { hooks } = await import('../src/server/core/hooks');
+    executed.length = 0;
+    for (let i = 0; i < L.KEYPRESS_MAX_BUFFER; i++) L.logKeypress(1, 'E', false);
+    await Promise.resolve();
+    expect(executed).toHaveLength(1);
+    expect(L.keypressBufferSize()).toBe(0);
+    L.logKeypress(2, 'H', false);
+    expect(hooks.serverShutdown.names()).toContain('gamelog-keypress');
+    expect(hooks.playerLeaving.names()).toContain('gamelog-keypress');
+    await hooks.serverShutdown.run();
+    expect(executed.at(-1)!.params.slice(0, 2)).toEqual([2, 'H']);
+  });
+  it('Sammel-INSERT scheitert (z. B. Charakter gelöscht) → Zeilen einzeln, nur die betroffene fehlt', async () => {
+    const L = await import('../src/server/core/gamelog');
+    const orig = fakeDb.execute;
+    executed.length = 0;
+    fakeDb.execute = async (sql: string, params: readonly SqlParam[] = []) => {
+      executed.push({ sql, params });
+      if (sql.includes('), (') || params[0] === 999) throw new Error('FK');
+      return { affectedRows: 1, insertId: 0 };
+    };
+    try {
+      L.logKeypress(1, 'E', false);
+      L.logKeypress(999, 'I', false);
+      L.logKeypress(2, 'M', false);
+      await L.flushKeypresses();
+      expect(executed.map((e) => e.params[0])).toEqual([1, 1, 999, 2]);
+    } finally {
+      fakeDb.execute = orig;
+    }
   });
 });

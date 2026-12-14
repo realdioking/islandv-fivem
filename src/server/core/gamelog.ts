@@ -1,4 +1,5 @@
 import { db } from './db';
+import { hooks } from './hooks';
 import { createLogger } from './logger';
 import { roundMoney } from '../../shared/math';
 
@@ -27,10 +28,58 @@ export function logMoney(characterId: number, total: number, amount: number, tex
   ]);
 }
 
+/**
+ * Gesamtprüfung 13.12.2026 (Performance-Fund 13): Tastendrücke werden gepuffert und gesammelt geschrieben
+ * (vorher ein INSERT je Tastendruck in den 10er-Pool). Puffer wird spätestens nach 10 s, bei 500 Einträgen sofort,
+ * beim geplanten Neustart (serverShutdown) und beim Verlassen eines Spielers geschrieben.
+ * Zeitstempel bleibt der des Tastendrucks: `NOW() - INTERVAL <Alter in s> SECOND` (gleiche Uhr/Zeitzone wie der
+ * bisherige Spaltenstandard CURRENT_TIMESTAMP). Schlägt der Sammel-INSERT fehl (z. B. Charakter inzwischen gelöscht →
+ * Fremdschlüssel), werden die Zeilen einzeln geschrieben – wie bisher scheitert dann nur die betroffene Zeile.
+ * Bei einem harten Abbruch des Servers (ohne /restart) können höchstens die letzten 10 s fehlen.
+ */
+export const KEYPRESS_FLUSH_MS = 10_000;
+export const KEYPRESS_MAX_BUFFER = 500;
+const keypressBuffer: { characterId: number; key: string; at: number }[] = [];
+let keypressTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Puffer schreiben (gibt erst nach dem Schreiben zurück) */
+export async function flushKeypresses(now = Date.now()): Promise<void> {
+  if (keypressTimer) clearTimeout(keypressTimer);
+  keypressTimer = null;
+  if (keypressBuffer.length === 0) return;
+  const rows = keypressBuffer.splice(0, keypressBuffer.length);
+  const age = (at: number) => Math.max(0, Math.round((now - at) / 1000));
+  const one = '(?, ?, NOW() - INTERVAL ? SECOND)';
+  const params: (string | number)[] = [];
+  for (const r of rows) params.push(r.characterId, r.key, age(r.at));
+  try {
+    await db().execute(`INSERT INTO \`log_keypresss\` (\`characterID\`, \`pressedKey\`, \`dateTime\`) VALUES ${rows.map(() => one).join(', ')}`, params);
+  } catch (e) {
+    if (rows.length === 1) return log.error('Log-Eintrag fehlgeschlagen', e);
+    log.warn(`Sammel-INSERT log_keypresss (${rows.length} Zeilen) fehlgeschlagen – schreibe einzeln`);
+    for (const r of rows) {
+      await db()
+        .execute(`INSERT INTO \`log_keypresss\` (\`characterID\`, \`pressedKey\`, \`dateTime\`) VALUES ${one}`, [r.characterId, r.key, age(r.at)])
+        .catch((err) => log.error('Log-Eintrag fehlgeschlagen', err));
+    }
+  }
+}
+
+const flushSoon = () => void flushKeypresses().catch((e) => log.error('Tastendruck-Puffer nicht geschrieben', e));
+hooks.serverShutdown.add('gamelog-keypress', () => flushKeypresses());
+hooks.playerLeaving.add('gamelog-keypress', () => {
+  if (keypressBuffer.length > 0) flushSoon();
+});
+
+/** Für Tests */
+export const keypressBufferSize = (): number => keypressBuffer.length;
+
 /** Log.logKeypress(characterID, key) – im Testmodus wird nichts protokolliert (wie im Bestand). Tabelle heißt `log_keypresss`. */
-export function logKeypress(characterId: number, key: string, testServer = GetConvar('islandv_testserver', 'false') === 'true'): void {
+export function logKeypress(characterId: number, key: string, testServer = GetConvar('islandv_testserver', 'false') === 'true', now = Date.now()): void {
   if (testServer) return;
-  fire('INSERT INTO `log_keypresss` (`characterID`, `pressedKey`) VALUES (?, ?)', [characterId, key]);
+  keypressBuffer.push({ characterId, key, at: now });
+  if (keypressBuffer.length >= KEYPRESS_MAX_BUFFER) flushSoon();
+  else if (!keypressTimer) keypressTimer = setTimeout(flushSoon, KEYPRESS_FLUSH_MS);
 }
 
 /** Log.logItemDelete – `iA` ist Charakter-, Fahrzeug- oder Fraktions-ID des Behälters. */

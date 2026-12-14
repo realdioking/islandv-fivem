@@ -5,7 +5,7 @@ import { logAdmin } from '../admin/log';
 import { db, type Queryable, type Row } from '../core/db';
 import { dbNum as n } from '../core/db-values';
 import { onClient } from '../core/events';
-import { logMoney } from '../core/gamelog';
+import { applyBankCredits, creditBankInTx, type BankCredit } from '../economy/bank-credit';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
@@ -133,40 +133,8 @@ async function aliasesOf(ids: number[]): Promise<Map<number, string>> {
 }
 
 /* ---------- Gutschrift (Bankkonto, online oder offline) ---------- */
-interface Credit {
-  characterId: number;
-  amount: number;
-  text: string;
-  /** online vor der Transaktion */
-  before: Character | undefined;
-  total: number;
-}
-/**
- * Gutschrift innerhalb der Transaktion in der DB (wie lottery.ts): Ein geladener Charakter wird nach dem Commit im
- * Speicher nachgezogen (das Speichern schreibt absolut), ein Offline-Charakter behält die DB-Buchung.
- */
-async function creditInTx(tx: Queryable, characterId: number, amount: number, text: string): Promise<Credit | null> {
-  if (amount <= 0) return null;
-  const before = onlineById(characterId);
-  const res = await tx.execute('UPDATE `characters` SET `moneyBank` = `moneyBank` + ? WHERE `id` = ?', [amount, characterId]);
-  if (res.affectedRows === 0) {
-    log.warn(`Gutschrift ${amount}$ an Charakter #${characterId} nicht möglich (Charakter gelöscht) – „${text}“`);
-    return null;
-  }
-  const [m] = await tx.query('SELECT `moneyBank` FROM `characters` WHERE `id` = ?', [characterId]);
-  return { characterId, amount, text, before, total: n(m?.moneyBank) };
-}
-function applyCredits(credits: (Credit | null)[]): void {
-  for (const x of credits) {
-    if (!x) continue;
-    const now = onlineById(x.characterId);
-    if (now && now === x.before) now.bankTransaction(x.text, x.amount);
-    else {
-      if (now || x.before) log.warn(`Charakter #${x.characterId} hat sich während der Abrechnung ein-/ausgeloggt – Gutschrift ${x.amount}$ ist in der DB gebucht, bitte Kontostand prüfen`);
-      logMoney(x.characterId, x.total, x.amount, x.text, true);
-    }
-  }
-}
+// Gesamtprüfung 13.12.2026: Gutschrift in der DB innerhalb der Transaktion, danach geladene Konten nachziehen – nach
+// economy/bank-credit.ts verschoben (gemeinsam mit dem Mechaniker-Anteil der Fahrzeugwartung), Verhalten unverändert.
 
 /* ---------- Daten für die App ---------- */
 export interface BoardEntry {
@@ -508,7 +476,7 @@ export interface SettleResult {
 
 export async function settleContract(id: number, o: SettleOptions): Promise<SettleResult | string> {
   const r = await withContractLock(id, async () => {
-    let credits: (Credit | null)[] = [];
+    let credits: (BankCredit | null)[] = [];
     const out = await db().transaction(async (tx): Promise<SettleResult | string> => {
       const k = await loadContract(id, tx, true);
       if (!k) return 'Auftrag nicht gefunden.';
@@ -524,19 +492,19 @@ export async function settleContract(id: number, o: SettleOptions): Promise<Sett
       if (upd.affectedRows !== 1) return 'Der Auftrag wurde inzwischen abgerechnet.';
       await tx.execute('UPDATE `darknet_contract_reports` SET `handled_at` = NOW(), `handled_by` = ? WHERE `contract_id` = ? AND `handled_at` IS NULL', [o.closedBy, id]);
       if (o.mode === 'refund') {
-        credits = [await creditInTx(tx, k.posterCharacterId, k.escrow, `Auftragsbrett: Erstattung „${k.title}“`)];
+        credits = [await creditBankInTx(tx, k.posterCharacterId, k.escrow, `Auftragsbrett: Erstattung „${k.title}“`)];
         return { contract: k, paid: [], refunded: k.escrow, fee: 0 };
       }
       const split = splitPayout(k.escrow, k.feePercent, active.length);
       const paid: { characterId: number; amount: number }[] = [];
       for (const t of active) {
         await tx.execute("UPDATE `darknet_contract_takers` SET `status` = 'paid', `payout` = ? WHERE `contract_id` = ? AND `character_id` = ?", [split.each, id, t.characterId]);
-        credits.push(await creditInTx(tx, t.characterId, split.each, `Auftragsbrett: Belohnung „${k.title}“`));
+        credits.push(await creditBankInTx(tx, t.characterId, split.each, `Auftragsbrett: Belohnung „${k.title}“`));
         paid.push({ characterId: t.characterId, amount: split.each });
       }
       return { contract: k, paid, refunded: 0, fee: split.fee + split.rest };
     });
-    if (typeof out !== 'string') applyCredits(credits);
+    if (typeof out !== 'string') applyBankCredits(credits);
     return out;
   });
   if (typeof r === 'string') return r;
@@ -570,17 +538,29 @@ function tellTeam(text: string): void {
   for (const o of characters.values()) if (o.loaded && can(o.player, CONTRACT_RIGHTS.manage)) notify(o.player, 'yellow', HEADER, text, 20);
 }
 
+/**
+ * Streitfall melden. Gesamtprüfung 13.12.2026: Auftrag und Auftragnehmer werden unter withContractLock in einer
+ * Transaktion mit FOR UPDATE gelesen und der Status dort gesetzt – vorher ohne Sperre, ein gleichzeitiges Zurückgeben
+ * des letzten Auftragnehmers ergab einen Streitfall ohne Auftragnehmer. Ohne aktive Auftragnehmer bleibt der Auftrag offen.
+ */
 export async function disputeContract(c: Character, id: number): Promise<string | null> {
-  const k = await loadContract(id);
-  if (!k) return 'Auftrag nicht gefunden.';
-  const takers = await takersOf(id);
-  const isTaker = takers.some((t) => t.characterId === c.characterId && t.status === 'active');
-  if (k.posterCharacterId !== c.characterId && !isTaker) return 'Du bist an diesem Auftrag nicht beteiligt.';
-  if (!takers.some((t) => t.status === 'active')) return 'Ohne Auftragnehmer gibt es keinen Streitfall – zieh den Auftrag einfach zurück.';
-  const res = await db().execute("UPDATE `darknet_contracts` SET `status` = 'disputed' WHERE `id` = ? AND `status` = 'open'", [id]);
-  if (res.affectedRows === 0) return 'Der Auftrag ist nicht mehr offen (vielleicht schon ein Streitfall).';
+  const r = await withContractLock(id, () =>
+    db().transaction(async (tx): Promise<string | { k: ContractRow; active: number[] }> => {
+      const k = await loadContract(id, tx, true);
+      if (!k) return 'Auftrag nicht gefunden.';
+      const takers = await takersOf(id, tx, true);
+      const active = takers.filter((t) => t.status === 'active').map((t) => t.characterId);
+      if (k.posterCharacterId !== c.characterId && !active.includes(c.characterId)) return 'Du bist an diesem Auftrag nicht beteiligt.';
+      if (active.length === 0) return 'Ohne Auftragnehmer gibt es keinen Streitfall – zieh den Auftrag einfach zurück.';
+      const res = await tx.execute("UPDATE `darknet_contracts` SET `status` = 'disputed' WHERE `id` = ? AND `status` = 'open'", [id]);
+      if (res.affectedRows === 0) return 'Der Auftrag ist nicht mehr offen (vielleicht schon ein Streitfall).';
+      return { k, active };
+    }),
+  );
+  if (typeof r === 'string') return r;
+  const { k, active } = r;
   tellTeam(`Streitfall bei Auftrag #${id} „${k.title}“ – Entscheidung mit /auftrag ${id} auszahlen|erstatten <Grund>.`);
-  for (const cid of [k.posterCharacterId, ...takers.filter((t) => t.status === 'active').map((t) => t.characterId)]) {
+  for (const cid of [k.posterCharacterId, ...active]) {
     if (cid === c.characterId) continue;
     const o = onlineById(cid);
     if (o) notify(o.player, 'orange', HEADER, `Zu Auftrag #${id} „${k.title}“ wurde ein Streitfall gemeldet – das Team entscheidet.`, 12);
@@ -630,19 +610,30 @@ export async function expireContracts(): Promise<number> {
   let done = 0;
   for (const r of rows) {
     const id = n(r.id);
-    const active = (await takersOf(id)).filter((t) => t.status === 'active');
-    if (active.length === 0) {
+    // Gesamtprüfung 13.12.2026: Auftragnehmer unter withContractLock mit FOR UPDATE in derselben Transaktion zählen wie der
+    // Statuswechsel – vorher ungesperrt gelesen, ein gleichzeitiges Zurückgeben ergab einen Streitfall ohne Auftragnehmer.
+    // Ohne aktive Auftragnehmer = Ablauf mit Erstattung (settleContract prüft das erneut unter der Sperre).
+    const step = await withContractLock(id, () =>
+      db().transaction(async (tx): Promise<'refund' | 'skip' | { k: ContractRow; active: number[] }> => {
+        const k = await loadContract(id, tx, true);
+        if (!k || k.status !== 'open') return 'skip';
+        const active = (await takersOf(id, tx, true)).filter((t) => t.status === 'active').map((t) => t.characterId);
+        if (active.length === 0) return 'refund';
+        // Mit Auftragnehmer: nicht automatisch erstatten (sonst ließe sich die Bestätigung aussitzen) → Streitfall
+        const res = await tx.execute("UPDATE `darknet_contracts` SET `status` = 'disputed', `close_reason` = 'Laufzeit abgelaufen ohne Bestätigung' WHERE `id` = ? AND `status` = 'open'", [id]);
+        return res.affectedRows === 0 ? 'skip' : { k, active };
+      }),
+    );
+    if (typeof step === 'string' && step !== 'refund') continue; // gerade in Bearbeitung/abgeschlossen → nächster Takt
+    if (step === 'refund') {
       const s = await settleContract(id, { mode: 'refund', status: 'expired', from: ['open'], requireNoTakers: true, closedBy: null, reason: 'Laufzeit abgelaufen' });
       if (typeof s !== 'string') done++;
       continue;
     }
-    // Mit Auftragnehmer: nicht automatisch erstatten (sonst ließe sich die Bestätigung aussitzen) → Streitfall
-    const res = await db().execute("UPDATE `darknet_contracts` SET `status` = 'disputed', `close_reason` = 'Laufzeit abgelaufen ohne Bestätigung' WHERE `id` = ? AND `status` = 'open'", [id]);
-    if (res.affectedRows === 0) continue;
     done++;
-    const k = await loadContract(id);
-    tellTeam(`Auftrag #${id} „${k?.title ?? ''}“ ist abgelaufen, ohne dass die Erledigung bestätigt wurde – Streitfall: /auftrag ${id}`);
-    for (const cid of [k?.posterCharacterId ?? 0, ...active.map((t) => t.characterId)]) {
+    const { k, active } = step;
+    tellTeam(`Auftrag #${id} „${k.title}“ ist abgelaufen, ohne dass die Erledigung bestätigt wurde – Streitfall: /auftrag ${id}`);
+    for (const cid of [k.posterCharacterId, ...active]) {
       const o = onlineById(cid);
       if (o) notify(o.player, 'orange', HEADER, `Auftrag #${id} ist abgelaufen, ohne dass die Erledigung bestätigt wurde. Das Team entscheidet über die Belohnung (der Auftraggeber kann noch bestätigen).`, 15);
     }

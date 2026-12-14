@@ -633,6 +633,34 @@ describe('Turnier', () => {
     await C.competitionTick(new Date(clock.getTime() + 2 * 3_600_000));
     expect(t.prizes.filter((p) => p.period_key === 't:2')).toHaveLength(0);
   });
+  it('Gesamtprüfung 13.12.2026: /turnier ende während der Wochenabrechnung wartet und wertet danach', async () => {
+    await C.startTournament(a.player, a, 'fishCount', 60, '');
+    await fish(b, 133, 0);
+    await fish(a, 133, 0);
+    let release = () => undefined as void;
+    const gate = new Promise<void>((r) => (release = r));
+    const query = fakeDb.query;
+    fakeDb.query = (async (sql: string, params?: readonly SqlParam[]) => {
+      if (sql.startsWith('SELECT DISTINCT `period_key`')) await gate;
+      return query(sql, params);
+    }) as typeof query;
+    try {
+      const weekly = C.checkWeekly(clock);
+      expect(C.competitionState().settling).toBe(true);
+      const fin = C.finishTournament({ p: a.player, c: a });
+      await Promise.resolve();
+      expect(t.tours[0]!.status).toBe('running'); // wartet auf die Wochenabrechnung
+      release();
+      const s = await fin;
+      await weekly;
+      expect(s).not.toBeNull();
+      expect(s!.paid.map((p) => p.characterId)).toEqual([200, 100]);
+      expect(t.tours[0]!.status).toBe('finished');
+      expect(C.competitionState().settling).toBe(false);
+    } finally {
+      fakeDb.query = query;
+    }
+  });
   it('Neustart: laufendes Turnier wird geladen und ein überfälliges gewertet', async () => {
     await C.startTournament(a.player, a, 'fishBiggest', 30, '');
     await fish(b, 133, 0);

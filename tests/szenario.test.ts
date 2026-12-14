@@ -401,7 +401,49 @@ describe('Dynamisches Szenario-Cap', () => {
     await vi.advanceTimersByTimeAsync(1000);
   });
 
+  it('Gesamtprüfung 13.12.2026: Abbruch ohne Staat im Umkreis zählt nicht; kurze Sperre nach jedem Abbruch', async () => {
+    for (const c of cops) at(c.player.id, 900, 0, 0); // Staat nie in der Nähe
+    for (let i = 0; i < 5; i++) {
+      Z.resetSzenarioState(); // Abbruch-Sperre aufheben, Bilanz zurücksetzen (wie Neustart) – Bilanz darf nicht wachsen
+      startGang();
+      Z.capTick();
+      gang.task += 1; // Selbstabbruch
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(Z.szenarioActive()).toBe(false);
+    }
+    expect(results()).toHaveLength(0);
+    expect(C.capHistoryOf(13)).toEqual([]);
+    // Sperre nach dem Abbruch (Standard 10 min), danach wieder startbar
+    gang.inv.addItem(66);
+    Z.torchSzenario(gang.player, gang, new Date());
+    expect(notes(1).at(-1)).toMatch(/^Dieses Szenario wurde gerade abgebrochen\. Neuer Versuch ab /);
+    expect(Z.szenarioActive()).toBe(false);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    Z.torchSzenario(gang.player, gang, new Date());
+    expect(Z.szenarioActive()).toBe(true);
+    // Einstellung 0 = keine Sperre
+    await settings.setSetting(fakeDb, 'szenario.abortCooldownMinutes', 0, 0);
+    gang.task += 1;
+    await vi.advanceTimersByTimeAsync(1000);
+    Z.torchSzenario(gang.player, gang, new Date());
+    expect(Z.szenarioActive()).toBe(true);
+    gang.task += 1;
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+
+  it('Gesamtprüfung 13.12.2026: Abbruch, während der Staat im Umkreis ist (auch erst beim Abbruch) → Staatssieg', async () => {
+    for (const c of cops) at(c.player.id, 900, 0, 0);
+    startGang();
+    Z.capTick(); // noch kein Staat da
+    at(10, 12, 0, 0); // Beamter kommt an, Abbruch vor dem nächsten Cap-Takt
+    gang.task += 1;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(results()).toHaveLength(1);
+    expect(results()[0]!.params.slice(0, 4)).toEqual([2, 13, 'state', 1]);
+  });
+
   it('Abbruch → Staatssieg gespeichert; danach Angreifer +1, mit Fraktionsnamen für alle (Einstellung)', async () => {
+    for (const c of cops) at(c.player.id, 0, 0, 0); // Gesamtprüfung 13.12.2026: Staat im Umkreis
     startGang();
     gang.task += 1;
     await vi.advanceTimersByTimeAsync(1000);

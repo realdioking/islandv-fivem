@@ -16,9 +16,9 @@ import { interceptItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
 import { addLspdCall } from '../phone/service';
 import { insertMail } from '../records/index';
-import { giveDirtyMoney } from '../economy/laundering';
+import { payDirtyExact } from '../economy/laundering';
 import { remainingText } from '../economy/shoprob';
-import { ITEM_LOCKPICK } from '../vehicles/theft';
+import { ITEM_LOCKPICK, nearestVehicle } from '../vehicles/theft';
 import { lockpickHasDoorOrCuffTarget } from '../world/doors';
 import { Fraction, isBadFraction } from '../../shared/fractions';
 import { roundMoney } from '../../shared/math';
@@ -110,12 +110,15 @@ export const RARE_LOOT: readonly LootEntry[] = [
 export type LootRoll = { kind: 'nothing' } | { kind: 'item'; itemId: number; amount: number } | { kind: 'cash'; amount: number };
 
 /**
- * Schwarzgeld-Gutschrift (CRIME2, economy/laundering.ts `giveDirtyMoney`, Item 710 in 100-$-Bündeln) – per Setter
- * angemeldet (registerBurglary), damit die Beute-Logik ohne Geldwäsche-Modul testbar bleibt. Ohne Anmeldung gibt es
- * kein Geld als Beute, nur Items. Liefert den tatsächlich ausgegebenen Betrag (0 = nichts).
+ * Schwarzgeld-Gutschrift (CRIME2, economy/laundering.ts, Item 710 in 100-$-Bündeln) – per Setter angemeldet
+ * (registerBurglary), damit die Beute-Logik ohne Geldwäsche-Modul testbar bleibt. Ohne Anmeldung gibt es kein Geld als
+ * Beute, nur Items. Liefert die tatsächliche Aufteilung in $ (Schwarzgeld / Bargeld).
+ * Gesamtprüfung 13.12.2026: vorher `giveDirtyMoney` mit kaufmännischer Rundung auf 100 $ (Fund 250 $ → 300 $
+ * Schwarzgeld) – jetzt betragsgenau über `payDirtyExact`: volle Bündel als Schwarzgeld, der Rest unter 100 $ bar.
  */
-let dirtyMoney: ((c: Character, amount: number) => number) | null = null;
-export function setBurglaryDirtyMoney(fn: ((c: Character, amount: number) => number) | null): void {
+export type BurglaryCash = { dirty: number; cash: number };
+let dirtyMoney: ((c: Character, amount: number) => BurglaryCash) | null = null;
+export function setBurglaryDirtyMoney(fn: ((c: Character, amount: number) => BurglaryCash) | null): void {
   dirtyMoney = fn;
 }
 
@@ -289,11 +292,18 @@ function finish(c: Character): void {
   c.player.triggerEvent('progress_visible', false);
 }
 
-/** Dietrich an der Haustür; true = erledigt (auch bei Ablehnung), false = kein Haus → andere Abfänger */
+/**
+ * Dietrich an der Haustür; true = erledigt (auch bei Ablehnung), false = kein Haus → andere Abfänger.
+ * Gesamtprüfung 13.12.2026: Würde der Einbruch abgelehnt (Sperre, Fraktion, bewohnt …) und steht ein Fahrzeug in
+ * Aufbruch-Reichweite (dieselbe Ermittlung wie der Fahrzeugdiebstahl: vehicles/theft.ts `nearestVehicle`, 3,5 m,
+ * eigener Routing-Bucket), geht der Dietrich an den Fahrzeugdiebstahl weiter – sonst war Fahrzeugdiebstahl vor
+ * Haustüren unmöglich. Ohne Fahrzeug bleibt die Fehlermeldung des Einbruchs wie bisher.
+ */
 export function interceptHouseLockpick(p: IvPlayer, c: Character, random: () => number = Math.random): boolean {
   if (lockpickHasDoorOrCuffTarget(p, c)) return false; // Türen/Fesseln haben Vorrang (wie beim Fahrzeugdiebstahl)
   const h = houseAtDoor(p);
   if (!h) return false;
+  if (burglaryBlocked(c, h) && nearestVehicle(p) !== 0) return false;
   startBurglary(p, c, h, random);
   return true;
 }
@@ -398,17 +408,18 @@ export function searchSpot(p: IvPlayer, c: Character, random: () => number = Mat
       finish(c);
       if (sessions.get(c.characterId) !== s || !inHouse(p, c, s) || s.searchesLeft <= 0) return;
       const r = rollLoot(random);
-      // Schwarzgeld wird in 100-$-Bündeln ausgegeben – gemeldet wird der tatsächlich ausgegebene Betrag
-      const cash = r.kind === 'cash' && dirtyMoney ? dirtyMoney(c, r.amount) : 0;
+      // Schwarzgeld in vollen 100-$-Bündeln, Rest bar (Gesamtprüfung 13.12.2026) – gemeldet wird die tatsächliche Aufteilung
+      const cash = r.kind === 'cash' && dirtyMoney ? dirtyMoney(c, r.amount) : { dirty: 0, cash: 0 };
+      const cashParts = [cash.dirty > 0 ? `${cash.dirty} $ Schwarzgeld` : '', cash.cash > 0 ? `${cash.cash} $ Bargeld` : ''].filter((x) => x !== '');
       if (r.kind === 'item') {
         const def = itemDef(r.itemId);
         if (!def) return notify(p, 'red', HEADER, 'Nichts Brauchbares gefunden.');
         if (!c.inv.addItemSelfSelect(r.itemId, r.amount)) return notify(p, 'red', HEADER, `Du findest ${r.amount}× ${def.name}, aber deine Taschen sind voll.`);
         s.loot.push(`${r.amount}x ${def.name}`);
         notify(p, 'green', HEADER, `Gefunden: ${r.amount}× ${def.name}`);
-      } else if (cash > 0) {
-        s.loot.push(`${cash}$ Schwarzgeld`);
-        notify(p, 'green', HEADER, `Gefunden: ${cash} $ Schwarzgeld`);
+      } else if (cashParts.length > 0) {
+        s.loot.push(cashParts.join(' + '));
+        notify(p, 'green', HEADER, `Gefunden: ${cashParts.join(' und ')}`);
       } else {
         s.loot.push('nichts');
         notify(p, 'yellow', HEADER, 'Nichts Brauchbares gefunden.');
@@ -446,7 +457,7 @@ export function registerBurglary(): void {
   interceptItemUse(ITEM_LOCKPICK, (p, c) => interceptHouseLockpick(p, c), true);
   setHouseBurglaryHooks({ can: burglaryMayPass });
   // CRIME2 vorhanden: Schwarzgeld als seltene Beute (Bündel à 100 $, Einstellung burglary.dirtyCashPercent)
-  setBurglaryDirtyMoney((c, amount) => giveDirtyMoney(c, amount, 'Hauseinbruch'));
+  setBurglaryDirtyMoney((c, amount) => payDirtyExact(c, amount, 'Hauseinbruch')); // Gesamtprüfung 13.12.2026: betragsgenau statt auf 100 $ gerundet
   onPressE('burglarySearch', (p, c) => searchSpot(p, c));
   every('burglary', TICK_MS, () => burglaryTick());
   hooks.playerLeaving.add('burglary', (p) => {

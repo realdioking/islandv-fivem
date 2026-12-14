@@ -31,7 +31,13 @@ Object.assign(g, {
   source: 0,
 });
 
-vi.mock('../src/server/core/timers', () => ({ every: () => undefined, after: () => undefined }));
+/** Gesamtprüfung 13.12.2026: Takt der Leitstellen-Blips ist einstellbar – gestartete Timer mitschreiben */
+const timers = vi.hoisted(() => ({ started: [] as { name: string; ms: number }[], stopped: [] as string[] }));
+vi.mock('../src/server/core/timers', () => ({
+  every: (name: string, ms: number) => timers.started.push({ name, ms }),
+  after: () => undefined,
+  stop: (name: string) => timers.stopped.push(name),
+}));
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 const fakeDb: Queryable = {
@@ -280,5 +286,71 @@ describe('Helikamera', () => {
     expect(to(1, 'helicamSpotlightAt')).toHaveLength(0);
     inVeh.delete(1);
     V.removeVehicle(heli);
+  });
+});
+
+describe('Leitstellen-Blips Performance (Gesamtprüfung 13.12.2026)', () => {
+  const setup = () => {
+    const v = new V.IvVehicle({ id: 41, displayName: 'Cruiser', fractionID: 2, vehicleType: 0 });
+    v.entity = 710;
+    coords.set(710, [10.04, 20.06, 30]);
+    V.addVehicle(v);
+    ST.createStreife('Adam-2', 41, 2);
+    return v;
+  };
+  it('Standardtakt 250 ms (4 Hz), Änderung der Einstellung startet den Takt neu', async () => {
+    expect(L.blipIntervalMs()).toBe(250);
+    expect(timers.started.filter((t) => t.name === 'leitstelle-blips').at(-1)!.ms).toBe(250);
+    const SS = await import('../src/server/core/server-settings');
+    try {
+      await SS.setSetting(fakeDb, 'fraction.leitstelleBlipInterval', 500, 1);
+      expect(timers.stopped.at(-1)).toBe('leitstelle-blips');
+      expect(timers.started.at(-1)).toEqual({ name: 'leitstelle-blips', ms: 500 });
+      expect('error' in (await SS.setSetting(fakeDb, 'fraction.leitstelleBlipInterval', 50, 1))).toBe(true);
+    } finally {
+      SS.resetSettingValues();
+    }
+  });
+  it('nur bei Änderung senden; gerundete Koordinaten; Entfernen erzwingt Neusendung', () => {
+    const v = setup();
+    cop.isLeitstelle = true;
+    L.updateBlipsForAll();
+    expect(to(1, 'Client:LeitstelleBlips:Update').map((e) => e.args[0])).toEqual([[[41, 10, 20.1, 30, 'Adam-2', 0, 2]]]);
+    expect(to(2, 'Client:LeitstelleBlips:Update')).toHaveLength(1);
+    emitted.length = 0;
+    coords.set(710, [10.01, 20.09, 30]); // Messrauschen unter 0,1 m
+    L.updateBlipsForAll();
+    expect(to(1, 'Client:LeitstelleBlips:Update')).toHaveLength(0);
+    expect(to(2, 'Client:LeitstelleBlips:Update')).toHaveLength(0);
+    coords.set(710, [15, 20, 30]);
+    L.updateBlipsForAll();
+    expect(to(1, 'Client:LeitstelleBlips:Update')).toHaveLength(1);
+    expect(to(2, 'Client:LeitstelleBlips:Update')).toHaveLength(1);
+    emitted.length = 0;
+    L.removeVehicleBlipForAll(999);
+    L.updateBlipsForAll();
+    expect(to(1, 'Client:LeitstelleBlips:Update')).toHaveLength(1);
+    cop.isLeitstelle = false;
+    V.removeVehicle(v);
+  });
+  it('Liste je Fraktion einmal pro Takt (eine Fahrzeugschleife für alle Betrachter)', () => {
+    const v = setup();
+    cop.isLeitstelle = true;
+    cop2.fracRank = 9;
+    // Positionsabfragen des Streifenwagens zählen: vorher je Betrachter eine, jetzt eine je Takt und Fraktion
+    const orig = g.GetEntityCoords as (e: number) => number[];
+    let reads = 0;
+    g.GetEntityCoords = (e: number) => (e === 710 && reads++, orig(e));
+    try {
+      L.updateBlipsForAll();
+    } finally {
+      g.GetEntityCoords = orig;
+    }
+    expect(reads).toBe(1); // drei Betrachter (Chief Rang 9, Leitstelle, Rang 9) derselben Fraktion
+    const sent = [1, 2, 3].map((src) => JSON.stringify(to(src, 'Client:LeitstelleBlips:Update').at(-1)!.args[0]));
+    expect(new Set(sent).size).toBe(1);
+    cop.isLeitstelle = false;
+    cop2.fracRank = 3;
+    V.removeVehicle(v);
   });
 });

@@ -13,7 +13,8 @@ import { fractionById } from './core';
  * sein und andersrum genauso.“
  *
  * Jedes Szenario mit Cap (Start durch eine Badfraktion, fraction/szenario.ts) speichert sein Ergebnis in
- * `szenario_result` (V065): Badfrak gewinnt = Tresor aufgebrochen, Staat gewinnt = Fortschritt abgebrochen. Aus den
+ * `szenario_result` (V065): Badfrak gewinnt = Tresor aufgebrochen, Staat gewinnt = Fortschritt abgebrochen, während der
+ * Staat im Umkreis war (Gesamtprüfung 13.12.2026: Abbruch ohne Staat – z. B. Selbstabbruch/Ausloggen – zählt nicht). Aus den
  * letzten N Ergebnissen gegen DIESE Fraktion entsteht beim Start die Obergrenze je Seite:
  *   saldo = Badfrak-Siege − Staatssiege
  *   saldo > 0 → Staat +min(saldo·step, maxBonus), saldo < 0 → Badfrak +min(|saldo|·step, maxBonus).

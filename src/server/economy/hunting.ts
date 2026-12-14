@@ -337,8 +337,10 @@ function startGutting(c: Character, a: Animal, random: () => number): void {
     notify(p, 'green', 'Jagd', `Tier ausgenommen (${a.def.name}): ${got.join(", ")}.`);
     log.info(`${c.characterId} hat ${a.def.name} ausgenommen${hasHuntingLicense(c) ? '' : ' (ohne Jagdschein)'}`);
     if (hasHuntingLicense(c)) trackAchievement(c, 'huntKills'); // Erfolge (ACH): nur mit Jagdschein – Wilderei wird nicht belohnt
-    recordHuntKill(c, a.def.kind, a.def.name); // Wettbewerbe: Jagdpunkte nur für die Wertung (13.12.2026, economy/competitions.ts)
-    if (!hasHuntingLicense(c)) reportPoaching(c, at, a.def.name, random);
+    // Wettbewerbe: Jagdpunkte nur für die Wertung (13.12.2026, economy/competitions.ts). Gesamtprüfung 13.12.2026: nur mit
+    // Jagdschein wie der Erfolg darüber – vorher zählte auch Wilderei und konnte den Wochenpreis gewinnen.
+    if (hasHuntingLicense(c)) recordHuntKill(c, a.def.kind, a.def.name);
+    else reportPoaching(c, at, a.def.name, random);
   }, ms);
 }
 

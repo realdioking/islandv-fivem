@@ -144,6 +144,18 @@ describe('Schwarzgeld', () => {
     expect(L.payCrimeMoney(crook, 'protection', 500, 'Schutzgeld')).toBe('cash');
     expect(crook.moneyHand).toBe(534);
   });
+  it('Gesamtprüfung 13.12.2026: payDirtyExact zahlt betragsgenau (10.050 $ → 100 Bündel + 50 $ bar, keine Rundung)', () => {
+    expect(L.payDirtyExact(crook, 10_050, 'Test')).toEqual({ dirty: 10_000, cash: 50 });
+    expect(crook.inv.getItemAmount(710)).toBe(100);
+    expect(crook.moneyHand).toBe(50);
+    expect(L.payDirtyExact(crook, 49, 'Test')).toEqual({ dirty: 0, cash: 49 }); // unter einem Bündel: bar
+    expect(crook.moneyHand).toBe(99);
+    expect(L.payDirtyExact(crook, 0, 'Test')).toEqual({ dirty: 0, cash: 0 });
+    crook.loaded = false; // Schwarzgeld-Ausgabe scheitert → alles bar, nichts geht verloren
+    expect(L.payDirtyExact(crook, 1_000, 'Test')).toEqual({ dirty: 0, cash: 1_000 });
+    crook.loaded = true;
+    expect(crook.inv.getItemAmount(710)).toBe(100);
+  });
 });
 
 describe('Geldwäsche', () => {

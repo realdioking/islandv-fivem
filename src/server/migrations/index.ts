@@ -33,6 +33,9 @@ import { COMPETITION_MIGRATIONS } from './v073-competitions';
 import { CRIME2_MIGRATIONS } from './v071-crime2';
 import { RACE_MIGRATIONS } from './v072-races';
 import { ACHIEVEMENT_EXT_MIGRATIONS } from './v076-achievements-ext';
+import { EMAIL_INDEX_MIGRATIONS } from './v077-email-index';
+import { BAIL_STINT_MIGRATIONS } from './v078-bail-stint';
+import { SMUGGLING_INVALID_MIGRATIONS } from './v079-smuggling-invalid';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -957,4 +960,10 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...RACE_MIGRATIONS,
   // V076: Erfolge-Erweiterung – social_profiles.show_achievements (IslaPic-Abzeichen, character/achievements.ts)
   ...ACHIEVEMENT_EXT_MIGRATIONS,
+  // V077 (Gesamtprüfung 13.12.2026): Index character_emails (character_id, read) – Ungelesen-Zähler, E-Mail-Liste, Bußgelder
+  ...EMAIL_INDEX_MIGRATIONS,
+  // V078 (Gesamtprüfung 13.12.2026): Kaution je Haft – characters.prisonStint, justice_bails.prison_stint (justice/bail.ts)
+  ...BAIL_STINT_MIGRATIONS,
+  // V079 (Gesamtprüfung 13.12.2026): log_smuggling.result um „invalid“ erweitert (unplausible Bewegung, economy/smuggling.ts)
+  ...SMUGGLING_INVALID_MIGRATIONS,
 ];

@@ -57,7 +57,15 @@ const dumpLike = () =>
     log_admin: { cols: ['id', 'accID', 'type', 'text', 'time'] },
   });
 
+/** alle registrierten Versionen aufsteigend – neue Migrationen brauchen keine Testanpassung mehr (14.12.2026) */
+const ALL_VERSIONS = MIGRATIONS.map((m) => m.version).sort((a, b) => a - b);
+
 describe('Migrationen', () => {
+  it('Versionen sind eindeutig und beginnen bei 1', () => {
+    expect(new Set(ALL_VERSIONS).size).toBe(ALL_VERSIONS.length);
+    expect(ALL_VERSIONS[0]).toBe(1);
+  });
+
   it('bricht ohne Freigabe für strukturelle Änderungen ab und löscht nichts', async () => {
     const db = dumpLike();
     await expect(runMigrations(db, MIGRATIONS, false)).rejects.toThrow(/Backup/);
@@ -67,7 +75,7 @@ describe('Migrationen', () => {
 
   it('läuft mit Freigabe vollständig und ist danach idempotent', async () => {
     const db = dumpLike();
-    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76]);
+    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual(ALL_VERSIONS);
     expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `character_easter_progress`"))).toBe(true);
     expect(db.executed.some((s) => s.includes("CREATE TABLE IF NOT EXISTS `test_checklist`") && s.includes("PRIMARY KEY (`item_id`)"))).toBe(true); // V063 Ingame-Testcheckliste
     expect(db.executed.some((s) => s.includes('ADD UNIQUE INDEX `uq_account_discord` (`discord_unique`)'))).toBe(true); // V064 Discord-ID eindeutig
@@ -359,7 +367,7 @@ describe('V010 Schlüssel für Labor-Lager (BUG-95)', () => {
     expect(calls).toBe(1);
     expect(db.applied.has(19)).toBe(false);
     expect(db.executed.some((s) => s.includes('BIGINT'))).toBe(false);
-    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 56, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76]);
+    expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual(ALL_VERSIONS.filter((v) => v >= 19));
     const money = db.executed.filter((s) => s.includes('moneyHand'));
     expect(money[0]).toBe('UPDATE `characters` SET `moneyHand` = ROUND(CAST(`moneyHand` AS DECIMAL(20,2))) WHERE `moneyHand` <> ROUND(`moneyHand`)');
     expect(money[1]).toBe('ALTER TABLE `characters` MODIFY COLUMN `moneyHand` BIGINT NOT NULL DEFAULT 2500');
@@ -718,5 +726,59 @@ describe('V043 Kaputte Umlaute (Mojibake)', async () => {
   it('SQL-Vorauswahl erfasst die Startzeichen (MariaDB-PCRE-Syntax)', () => {
     expect(fx.MOJIBAKE_SQL_PATTERN.startsWith('[\\x{C2}-\\x{F4}][\\x{80}-\\x{BF}')).toBe(true);
     expect(fx.MOJIBAKE_SQL_PATTERN).toContain('\\x{20AC}');
+  });
+});
+
+describe('V077 Index character_emails (Gesamtprüfung 13.12.2026, Performance)', () => {
+  const v077 = MIGRATIONS.find((m) => m.version === 77)!;
+  const run = async (exists: boolean) => {
+    const executed: string[] = [];
+    const db: Queryable = {
+      async query<T extends Row = Row>(): Promise<T[]> {
+        return [] as T[];
+      },
+      async execute(sql: string) {
+        executed.push(sql);
+        return { affectedRows: 0, insertId: 0 };
+      },
+    };
+    await v077.up({ db, allowStructural: false, log: () => undefined, tableExists: async () => exists, columnExists: async () => true, rowCount: async () => 0, addColumnIfMissing: async () => false });
+    return executed;
+  };
+  it('legt (character_id, read) rein additiv und wiederholbar an', async () => {
+    expect(v077.name).toBe('email_index');
+    expect(await run(true)).toEqual(['CREATE INDEX IF NOT EXISTS `idx_emails_char_read` ON `character_emails` (`character_id`, `read`)']);
+  });
+  it('überspringt ohne Tabelle', async () => {
+    expect(await run(false)).toEqual([]);
+  });
+});
+
+describe('V079 log_smuggling.result „invalid“ (Gesamtprüfung 13.12.2026, Schmuggel)', () => {
+  const v079 = MIGRATIONS.find((m) => m.version === 79)!;
+  const run = async (exists: boolean, columnType: string) => {
+    const executed: string[] = [];
+    const db: Queryable = {
+      async query<T extends Row = Row>(): Promise<T[]> {
+        return [{ t: columnType }] as unknown as T[];
+      },
+      async execute(sql: string) {
+        executed.push(sql);
+        return { affectedRows: 0, insertId: 0 };
+      },
+    };
+    await v079.up({ db, allowStructural: false, log: () => undefined, tableExists: async () => exists, columnExists: async () => true, rowCount: async () => 0, addColumnIfMissing: async () => false });
+    return executed;
+  };
+  const OLD = "enum('started','delivered','dead','left','timeout','lost','cancelled')";
+  it('hängt „invalid“ additiv ans ENUM an (bestehende Werte bleiben in derselben Reihenfolge)', async () => {
+    expect(v079.name).toBe('smuggling_invalid_result');
+    expect(await run(true, OLD)).toEqual([
+      "ALTER TABLE `log_smuggling` MODIFY COLUMN `result` ENUM('started','delivered','dead','left','timeout','lost','cancelled','invalid') NOT NULL",
+    ]);
+  });
+  it('wiederholbar: schon vorhanden oder ohne Tabelle → nichts', async () => {
+    expect(await run(true, OLD.replace(")", ",'invalid')"))).toEqual([]);
+    expect(await run(false, OLD)).toEqual([]);
   });
 });

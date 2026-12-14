@@ -310,3 +310,28 @@ describe('Kleidungsladen-Kategorien (V028)', () => {
     expect(C.clothShopById(8)!.category).toBe('binco');
   });
 });
+
+describe('Kleidungsladen laden (Gesamtprüfung 13.12.2026, push statt Spread)', () => {
+  it('Reihenfolge je Laden bleibt (eigene Teile in Abfragereihenfolge, dann allgemeine), auch bei vielen Teilen', async () => {
+    const C = await import('../src/server/appearance/clothes');
+    const item = (shop: number, id: number) => ({ clothShopID: shop, id, clothName: `Teil ${id}`, component: 11, drawable: id, texture: 0, price: id, gender: 0, accessoire: 0 });
+    const goods = [item(-1, 1), item(30, 2), item(-1, 3), item(30, 4)];
+    for (let i = 0; i < 20_000; i++) goods.push(item(31, 100 + i)); // früher quadratisch, jetzt linear
+    const q: Queryable = {
+      async query<T extends Row = Row>(sql: string): Promise<T[]> {
+        if (sql.includes('FROM `clothgoods`')) return goods as unknown as T[];
+        if (sql.includes('FROM `clothshop`')) return [{ id: 30, x: 0, y: 0, z: 0, name: 'A', distance: 7, category: null }, { id: 31, x: 0, y: 0, z: 0, name: 'B', distance: 7, category: null }] as unknown as T[];
+        return [];
+      },
+      execute: fakeDb.execute,
+    };
+    const t0 = Date.now();
+    await C.loadClothes(q, false);
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(C.clothShopById(30)!.male.map((c) => c.id)).toEqual([2, 4, 1, 3]);
+    const b = C.clothShopById(31)!.male;
+    expect(b).toHaveLength(20_002);
+    expect(b.slice(0, 2).map((c) => c.id)).toEqual([100, 101]);
+    expect(b.slice(-2).map((c) => c.id)).toEqual([1, 3]);
+  });
+});

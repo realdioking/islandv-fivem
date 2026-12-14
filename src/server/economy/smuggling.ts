@@ -2,6 +2,8 @@ import { characterOf, characters, type Character } from '../character/character'
 import { rpLabel } from '../character/lookup';
 import { command, joinFrom, tryInt } from '../chat/registry';
 import { logAdmin } from '../admin/log';
+import { MOVE_RULES } from '../anticheat/movement';
+import { anticheatLog } from '../anticheat/report';
 import { db, type Queryable } from '../core/db';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
@@ -16,7 +18,7 @@ import { itemDef } from '../inventory/catalog';
 import { vehicleByEntity } from '../vehicles/vehicle';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 import { roundMoney } from '../../shared/math';
-import { giveDirtyMoney } from './laundering';
+import { payDirtyExact } from './laundering';
 
 /**
  * CRIME2 (13.12.2026, Betreiberwunsch) – Schmuggel über See und Luft gegen das Army-Radar. Spezifikation
@@ -24,7 +26,7 @@ import { giveDirtyMoney } from './laundering';
  *
  * Am Startpunkt einer Route (/schmuggel start) gibt es eine Schmuggelkiste (Item 711); sie muss mit einem Boot (Route „sea“)
  * bzw. Heli/Flugzeug (Route „air“) zum Abgabepunkt. Ein Servertakt alle 2 s liest die Spielerposition: Fahrzeugtyp
- * (Fahrzeugregister, sonst GetVehicleType), zurückgelegte Strecke im passenden Fahrzeug, Radarzonen (Ortung der Army im
+ * (Fahrzeugregister, sonst GetVehicleType), Annäherung ans Ziel im passenden Fahrzeug (seit Gesamtprüfung 13.12.2026), Radarzonen (Ortung der Army im
  * Dienst über das vorhandene Client-Event radar_mark), Abgabe im Radius. Fehlschläge sind fair: Kiste weg, keine Strafe
  * außer der Abklingzeit. Abfangen = Durchsuchen/Beschlagnahmen der Kiste über das normale Inventar.
  */
@@ -32,8 +34,14 @@ const log = createLogger('smuggling');
 
 export const SMUGGLE_CRATE_ITEM = 711;
 export const TICK_MS = 2000;
-/** größter angerechneter Weg je Takt (Teleport/Lag zählt nicht) */
-const MAX_STEP_M = 400;
+/**
+ * Gesamtprüfung 13.12.2026 – Sprungprüfung je Takt: erlaubt sind `MOVE_RULES.aircraftSpeed · Δt + MOVE_RULES.vehicleSlack`
+ * (Standard 200 m/s ≈ 720 km/h + 25 m, per /acset einstellbar, dieselben Werte wie das Bewegungs-Anti-Cheat). Das
+ * schnellste Luftfahrzeug in GTA liegt deutlich darunter, die Grenze entspricht dem bisherigen MAX_STEP_M (400 m je 2 s)
+ * und wächst mit Δt, damit Server-Hänger (längerer Takt) keinen Fehlalarm auslösen. Darüber ohne Ortswechsel durch den
+ * Server = unplausibel → Lieferung ungültig + log_anticheat (kein Strike, kein Bann – wie races.ts invalidRun).
+ */
+const jumpAllowed = (dtMs: number) => MOVE_RULES.aircraftSpeed * (Math.max(dtMs, TICK_MS) / 1000) + MOVE_RULES.vehicleSlack;
 /** Markierungs-IDs abseits der /abfangen-Markierungen (fraction/air-sea-radar.ts zählt ab 1) */
 const MARK_BASE = 7_100_000;
 
@@ -69,7 +77,7 @@ const S = {
   startRadius: int('smuggling.startRadius', 'Startpunkt: Reichweite (m)', 10, 2, 100),
   radiusSea: int('smuggling.deliveryRadiusSea', 'Abgabe Boot: Radius (m)', 30, 5, 500),
   radiusAir: int('smuggling.deliveryRadiusAir', 'Abgabe Luftfahrzeug: Radius (m)', 60, 5, 500),
-  craftShare: int('smuggling.minCraftSharePercent', 'Mindestanteil der Strecke im passenden Fahrzeug (%)', 50, 0, 100, 'Luftlinie Start → Ziel'),
+  craftShare: int('smuggling.minCraftSharePercent', 'Mindestanteil der Strecke im passenden Fahrzeug (%)', 50, 0, 100, 'Annäherung ans Ziel: Luftlinie beim Start bis zum Abgaberadius'),
   airMinAltitude: int('smuggling.airMinAltitude', 'Radar erfasst Luftfahrzeuge erst über (m Höhe)', 80, 0, 3000, 'Höhe über dem Meeresspiegel; darunter unsichtbar'),
   pingEvery: int('smuggling.pingIntervalSeconds', 'Radar: Ortung an die Army alle (Sekunden)', 10, 2, 600),
   pingVisible: int('smuggling.pingVisibleSeconds', 'Radar: Ortung sichtbar (Sekunden)', 8, 2, 600),
@@ -158,6 +166,18 @@ interface Job {
   startedAt: number;
   expiresAt: number;
   last: Vec3;
+  /** Gesamtprüfung 13.12.2026: Zeitpunkt und Dimension der letzten Positionsprobe (Sprungprüfung) */
+  lastAt: number;
+  lastDim: number;
+  /** Luftlinie zum Ziel beim Start (Grundlage des Mindestanteils) */
+  initialDist: number;
+  /** kleinste bisher erreichte Luftlinie zum Ziel */
+  best: number;
+  /**
+   * Gesamtprüfung 13.12.2026: im passenden Fahrzeug erreichte Annäherung ans Ziel (Reduktion der kleinsten Luftlinie).
+   * Vorher zählte jede Bewegung (Kreisen im Boot neben dem Ziel reichte); jetzt nur neue Bestnähe – Hin- und
+   * Herfahren bringt nichts, Strecke im Auto senkt die Bestnähe ohne Anrechnung.
+   */
   craftDist: number;
   lastPing: number;
   zone: number | null;
@@ -173,6 +193,11 @@ let seq = 0;
 
 export const activeSmuggle = (characterId: number) => jobs.get(characterId);
 const crates = (c: Character) => c.inv.getItemAmount(SMUGGLE_CRATE_ITEM) + c.inv.getBackpackItemAmount(SMUGGLE_CRATE_ITEM);
+/** Gesamtprüfung 13.12.2026: alle Kisten aus Tasche und Rucksack (vorher nur eine – eine zweite, weitergegebene blieb) */
+function removeAllCrates(c: Character): void {
+  if (c.inv.getItemAmount(SMUGGLE_CRATE_ITEM) > 0) c.inv.removeItem(SMUGGLE_CRATE_ITEM);
+  if (c.inv.getBackpackItemAmount(SMUGGLE_CRATE_ITEM) > 0) c.inv.removeBackpackItem(SMUGGLE_CRATE_ITEM);
+}
 const minutesText = (ms: number) => `${Math.max(1, Math.ceil(ms / 60_000))} min`;
 
 function logSmuggle(job: Job, result: string, reward: number, dirty: boolean): void {
@@ -235,8 +260,29 @@ export function startSmuggle(c: Character, now = Date.now()): { ok: boolean; tex
   const route = routeAt(c);
   const blocked = smuggleBlocker(c, route, now);
   if (blocked || !route || !usable(route)) return { ok: false, text: blocked ?? 'Hier gibt es keine Ware.' };
+  // Gesamtprüfung 13.12.2026: Kisten ohne eigenen Auftrag (weitergegeben) verfallen wie beim Einloggen – sonst zählte die
+  // fremde Kiste als zweite und der neue Auftrag scheiterte sofort
+  removeAllCrates(c);
   if (!c.inv.addItemSelfSelect(SMUGGLE_CRATE_ITEM, 1)) return { ok: false, text: 'Du hast keinen Platz für die Kiste.' };
-  const job: Job = { seq: ++seq, c, route, startedAt: now, expiresAt: now + timeLimit(), last: c.player.position, craftDist: 0, lastPing: -Infinity, zone: null, unmark: null, warned: false };
+  const pos = c.player.position;
+  const initialDist = dist2(pos, route.drop);
+  const job: Job = {
+    seq: ++seq,
+    c,
+    route,
+    startedAt: now,
+    expiresAt: now + timeLimit(),
+    last: pos,
+    lastAt: now,
+    lastDim: c.player.dimension,
+    initialDist,
+    best: initialDist,
+    craftDist: 0,
+    lastPing: -Infinity,
+    zone: null,
+    unmark: null,
+    warned: false,
+  };
   jobs.set(c.characterId, job);
   playerCd.set(c.characterId, now + playerCooldown());
   if (c.fractionId > 0) fractionCd.set(c.fractionId, now + fractionCooldown());
@@ -249,38 +295,66 @@ export function startSmuggle(c: Character, now = Date.now()): { ok: boolean; tex
   };
 }
 
-export type EndReason = 'delivered' | 'dead' | 'left' | 'timeout' | 'lost' | 'cancelled';
+/** Gesamtprüfung 13.12.2026: `invalid` = unplausible Bewegung (Teleport-Verdacht), `foreign` = fremde/zweite Kiste */
+export type EndReason = 'delivered' | 'dead' | 'left' | 'timeout' | 'lost' | 'cancelled' | 'invalid' | 'foreign';
 const END_TEXT: Record<Exclude<EndReason, 'delivered' | 'left'>, string> = {
   dead: 'Die Schmuggelkiste ist verloren – die Lieferung ist gescheitert.',
   timeout: 'Zu spät – der Abnehmer ist weg, die Kiste verschwindet.',
   lost: 'Die Schmuggelkiste ist weg – die Lieferung ist gescheitert.',
   cancelled: 'Du hast die Lieferung abgebrochen, die Kiste ist weg.',
+  invalid: 'Lieferung ungültig – unplausible Bewegung erkannt. Die Kiste ist weg.',
+  foreign: 'Du hast eine fremde Schmuggelkiste dabei – der Abnehmer lässt die Lieferung platzen. Die Kisten sind weg.',
+};
+/** Ergebnis im Schmuggel-Protokoll (log_smuggling.result; „invalid“ seit V079, fremde Kiste zählt als „lost“) */
+const LOG_RESULT: Record<Exclude<EndReason, 'delivered'>, string> = {
+  dead: 'dead',
+  left: 'left',
+  timeout: 'timeout',
+  lost: 'lost',
+  cancelled: 'cancelled',
+  invalid: 'invalid',
+  foreign: 'lost',
 };
 
-/** Auftrag beenden (ohne Belohnung); Kiste verschwindet bei Tod, Verlassen, Zeitlimit und Abbruch */
+/** Auftrag beenden (ohne Belohnung); Kisten verschwinden bei Tod, Verlassen, Zeitlimit, Abbruch und Ungültigkeit */
 export function endSmuggle(c: Character, reason: Exclude<EndReason, 'delivered'>): boolean {
   const job = jobs.get(c.characterId);
   if (!job) return false;
   jobs.delete(c.characterId);
   unmarkArmy(job);
-  if (reason !== 'lost' && crates(c) > 0) c.inv.takeFromAnyInventory(SMUGGLE_CRATE_ITEM, 1);
-  logSmuggle(job, reason, 0, false);
+  // Gesamtprüfung 13.12.2026: alle Kisten (eine zweite, weitergegebene darf nicht übrig bleiben)
+  if (reason !== 'lost') removeAllCrates(c);
+  logSmuggle(job, LOG_RESULT[reason], 0, false);
   if (reason !== 'left' && isConnected(c.player)) notify(c.player, 'red', 'Schmuggel', END_TEXT[reason], 12);
   return true;
+}
+
+/** Gesamtprüfung 13.12.2026: unplausible Bewegung → Lieferung ungültig, Anti-Cheat-Log (kein Strike/Bann, wie races.ts) */
+function invalidSmuggle(job: Job, detail: string): void {
+  log.warn(`Schmuggel Route ${job.route.id} ungültig für ${rpLabel(job.c)}: ${detail}`);
+  anticheatLog(job.c, `Schmuggel Route ${job.route.id} („${job.route.name}“) ungültig: ${detail}`);
+  endSmuggle(job.c, 'invalid');
 }
 
 function deliver(job: Job): void {
   const c = job.c;
   jobs.delete(c.characterId);
   unmarkArmy(job);
-  c.inv.takeFromAnyInventory(SMUGGLE_CRATE_ITEM, 1);
+  removeAllCrates(c); // Gesamtprüfung 13.12.2026: alle Kisten (vorher nur eine)
   const reward = roundMoney(job.route.kind === 'sea' ? S.rewardSea.get() : S.rewardAir.get());
-  let dirty = 0;
-  if (S.rewardDirty.get()) dirty = giveDirtyMoney(c, reward, `Schmuggel Route ${job.route.id}`);
-  if (dirty === 0 && reward > 0) c.handTransaction(`Schmuggel Route ${job.route.id}`, reward);
-  logSmuggle(job, 'delivered', dirty || reward, dirty > 0);
-  log.info(`Schmuggel: Charakter ${c.characterId} liefert Route ${job.route.id} ab (${dirty || reward} $${dirty ? ' Schwarzgeld' : ''})`);
-  notify(c.player, 'green', 'Schmuggel', `Ware abgeliefert! Du bekommst ${(dirty || reward).toLocaleString('de-DE')} $${dirty ? ' Schwarzgeld' : ''}.`, 12);
+  const title = `Schmuggel Route ${job.route.id}`;
+  // Gesamtprüfung 13.12.2026: betragsgenau – volle 100-$-Bündel als Schwarzgeld, Rest bar (vorher kaufmännisch auf 100 $
+  // gerundet: 10.050 $ → 10.100 $ Schwarzgeld). Ohne Schwarzgeld-Einstellung oder bei Fehlschlag alles bar.
+  let paid = { dirty: 0, cash: 0 };
+  if (S.rewardDirty.get()) paid = payDirtyExact(c, reward, title);
+  else if (reward > 0) {
+    c.handTransaction(title, reward);
+    paid = { dirty: 0, cash: reward };
+  }
+  logSmuggle(job, 'delivered', paid.dirty + paid.cash, paid.dirty > 0);
+  const parts = [paid.dirty > 0 ? `${paid.dirty.toLocaleString('de-DE')} $ Schwarzgeld` : '', paid.cash > 0 ? `${paid.cash.toLocaleString('de-DE')} $${paid.dirty > 0 ? ' bar' : ''}` : ''].filter((x) => x !== '');
+  log.info(`Schmuggel: Charakter ${c.characterId} liefert Route ${job.route.id} ab (${parts.join(' + ') || '0 $'})`);
+  notify(c.player, 'green', 'Schmuggel', `Ware abgeliefert! Du bekommst ${parts.join(' und ') || '0 $'}.`, 12);
 }
 
 /** Servertakt (alle 2 s): Zeitlimit, Kiste, Strecke, Radar, Abgabe */
@@ -295,20 +369,43 @@ export function tickSmuggling(now = Date.now()): void {
       endSmuggle(c, 'timeout');
       continue;
     }
-    if (crates(c) <= 0) {
+    const held = crates(c);
+    if (held <= 0) {
       endSmuggle(c, 'lost');
       continue;
     }
+    // Gesamtprüfung 13.12.2026: mehr als eine Kiste = fremde Kiste (weitergegeben oder aus einem anderen Auftrag) → gescheitert.
+    // Vorher blieb der Auftrag mit zwei Kisten nach Beschlagnahme einer Kiste aktiv.
+    if (held > 1) {
+      endSmuggle(c, 'foreign');
+      continue;
+    }
     const pos = c.player.position;
+    const dim = c.player.dimension;
     const step = dist2(pos, job.last);
+    const dt = now - job.lastAt;
+    // Ortswechsel durch den Server (Teleport, Dimensionswechsel, Einsetzen ins Fahrzeug) seit der letzten Probe oder kurz
+    // davor (das Setzen kommt verzögert an, Schonfrist wie das Bewegungs-Anti-Cheat): kein Cheat, aber auch keine Anrechnung
+    const serverMoved = c.player.lastServerMove >= job.lastAt || now - c.player.lastServerMove < MOVE_RULES.graceMs;
+    const sameWorld = dim === 0 && job.lastDim === 0;
+    if (!serverMoved && sameWorld && !c.aduty && step > jumpAllowed(dt)) {
+      invalidSmuggle(job, `${Math.round(step)} m in ${dt} ms (erlaubt ${Math.round(jumpAllowed(dt))} m)`);
+      continue;
+    }
     job.last = pos;
-    if (c.player.dimension !== 0) continue;
+    job.lastAt = now;
+    job.lastDim = dim;
+    if (dim !== 0) continue;
+    const remaining = dist2(pos, job.route.drop);
     const craft = craftOf(c);
-    if (!craft || craft.kind !== job.route.kind) {
+    const fits = !!craft && craft.kind === job.route.kind;
+    // Gesamtprüfung 13.12.2026: Fortschritt = neue Bestnähe zum Ziel im passenden Fahrzeug (Luftlinie-Reduktion)
+    if (fits && !serverMoved && sameWorld) job.craftDist += Math.max(0, job.best - remaining);
+    job.best = Math.min(job.best, remaining);
+    if (!craft || !fits) {
       job.zone = null;
       continue;
     }
-    if (step <= MAX_STEP_M) job.craftDist += step;
     const zone = detectingZone(craft, pos);
     if (zone) {
       if (job.zone !== zone.id) {
@@ -321,8 +418,10 @@ export function tickSmuggling(now = Date.now()): void {
     }
     job.zone = zone?.id ?? null;
     const radius = job.route.kind === 'sea' ? S.radiusSea.get() : S.radiusAir.get();
-    if (dist2(pos, job.route.drop) > radius) continue;
-    const needed = (dist2(job.route.start, job.route.drop) * S.craftShare.get()) / 100;
+    if (remaining > radius) continue;
+    // Gesamtprüfung 13.12.2026: Mindestanteil bezogen auf die tatsächlich zurückzulegende Annäherung (Luftlinie beim Start
+    // bis zum Abgaberadius) – so ist auch 100 % erreichbar; vorher Luftlinie Start → Ziel gegen jede gefahrene Strecke.
+    const needed = (Math.max(0, job.initialDist - radius) * S.craftShare.get()) / 100;
     if (job.craftDist + 1e-6 < needed) {
       if (!job.warned) notify(c.player, 'red', 'Schmuggel', `Der Abnehmer will die Ware per ${kindText(job.route.kind)} – du warst zu wenig damit unterwegs.`, 8);
       job.warned = true;
@@ -347,6 +446,20 @@ export function smuggleStatus(c: Character, now = Date.now()): string {
   return `Nächster Startpunkt: „${nearest.name}“ (${nearest.kind === 'sea' ? 'See' : 'Luft'}, Wegpunkt gesetzt). Dort /schmuggel start. Routen: ${open.map((r) => r.name).join(' · ')}`;
 }
 
+/**
+ * Kisten ohne Auftrag (Neustart, Verbindungsabbruch, weitergegebene Kiste) verfallen beim Einloggen.
+ * Gesamtprüfung 13.12.2026: Ein noch eingetragener Auftrag desselben Charakters aus der vorherigen Sitzung (schnelles
+ * Neu-Einloggen bzw. Charakterwechsel vor dem nächsten Takt) zählte bisher als „läuft“ – das Aufräumen wurde übersprungen,
+ * der Takt beendete danach nur den alten Auftrag und die Kiste blieb im neu geladenen Inventar. Jetzt wird der alte
+ * Auftrag als „left“ beendet und die Kisten verfallen.
+ */
+export function cleanupSmuggleOnLogin(c: Character): void {
+  const job = jobs.get(c.characterId);
+  if (job && job.c === c) return;
+  if (job) endSmuggle(job.c, 'left');
+  removeAllCrates(c);
+}
+
 /* ---------- Admin ---------- */
 
 const KIND_ARG: Record<string, SmuggleKind> = { see: 'sea', sea: 'sea', luft: 'air', air: 'air' };
@@ -364,14 +477,9 @@ export function registerSmuggling(): void {
     const c = characterOf(p);
     if (c) endSmuggle(c, 'left');
   });
-  // Kisten ohne Auftrag (Neustart, Verbindungsabbruch) verfallen beim Einloggen
   hooks.characterLoaded.add('smuggling', (p) => {
     const c = characterOf(p);
-    if (!c || jobs.has(c.characterId)) return;
-    const main = c.inv.getItemAmount(SMUGGLE_CRATE_ITEM);
-    const back = c.inv.getBackpackItemAmount(SMUGGLE_CRATE_ITEM);
-    if (main > 0) c.inv.removeItem(SMUGGLE_CRATE_ITEM);
-    if (back > 0) c.inv.removeBackpackItem(SMUGGLE_CRATE_ITEM);
+    if (c) cleanupSmuggleOnLogin(c);
   });
 
   command('/schmuggel', ({ p, c, check }) => {

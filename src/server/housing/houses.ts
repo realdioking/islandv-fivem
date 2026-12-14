@@ -234,6 +234,16 @@ export function setHouseWarrantHooks(impl: typeof warrantHooks): void {
   warrantHooks = impl;
 }
 /**
+ * Gesamtprüfung 13.12.2026: Merker „mit Durchsuchungsbeschluss betreten“ (Haus-ID). Lief der Beschluss ab, während der
+ * Beamte noch im abgeschlossenen Haus/Keller war, kam er nicht mehr heraus. WeakMap: verschwindet mit dem
+ * Charakter-Objekt (Ausloggen), kein Aufräumen nötig.
+ */
+const enteredWithWarrant = new WeakMap<Character, number>();
+function rememberWarrantEntry(c: Character, houseId: number): void {
+  if (warrantHooks.can(c, houseId)) enteredWithWarrant.set(c, houseId);
+  else enteredWithWarrant.delete(c);
+}
+/**
  * 13.12.2026 CRIME1 Hauseinbruch (crime/burglary.ts): Einbrecher nach erfolgreichem Aufbrechen sowie SAPD/FIB im Dienst
  * während eines laufenden Einbruchs dürfen das abgeschlossene Haus betreten/verlassen – NUR das Haus, nie Keller oder
  * Hauslager (openHouseStorage bleibt unverändert). Ohne laufenden Einbruch liefert `can` false – Verhalten unverändert.
@@ -334,6 +344,7 @@ export function enterHouse(p: IvPlayer, c: Character, id: number): void {
   const business = h.ownerBusinessId > 0;
   const interior = interiors.get(business ? businessInterior(h.price) : h.interior);
   if (!interior) return;
+  rememberWarrantEntry(c, h.id); // Gesamtprüfung 13.12.2026
   teleportInto(p, c, h, interior, false);
   warrantHooks.entered(c, h.id, false);
   if (business) c.shortFreeze();
@@ -345,6 +356,7 @@ export function enterBasement(p: IvPlayer, c: Character, id: number): void {
   if (!h.open && !warrantHooks.can(c, h.id)) return notify(p, 'red', 'Haus', 'Das Haus ist Abgeschlossen!');
   const interior = interiors.get(BASEMENT_INTERIOR);
   if (!interior) return;
+  rememberWarrantEntry(c, h.id); // Gesamtprüfung 13.12.2026
   teleportInto(p, c, h, interior, true);
   warrantHooks.entered(c, h.id, true);
   c.shortFreeze();
@@ -360,7 +372,8 @@ function pressEExit(p: IvPlayer, c: Character): boolean {
   if (!c.inInterior || c.inHouseId <= -1 || !nearInterior(p)) return false;
   const h = houses.get(c.inHouseId);
   if (!h) return false;
-  if (!h.open && !warrantHooks.can(c, h.id) && !burglaryHooks.can(c, h.id)) {
+  // Gesamtprüfung 13.12.2026: wer mit Beschluss hineinkam, kommt auch nach dessen Ablauf wieder heraus
+  if (!h.open && !warrantHooks.can(c, h.id) && !burglaryHooks.can(c, h.id) && enteredWithWarrant.get(c) !== h.id) {
     notify(p, 'red', 'Tür', 'Die Tür ist abgeschlossen!');
     return true;
   }
@@ -372,6 +385,7 @@ function pressEExit(p: IvPlayer, c: Character): boolean {
 }
 
 function leaveHouse(c: Character): void {
+  enteredWithWarrant.delete(c); // Gesamtprüfung 13.12.2026
   c.inHouseId = -1;
   c.inStorageId = -1;
   c.inInterior = false;
