@@ -162,8 +162,8 @@ setr voice_use2dAudio false
 setr voice_useSendingRangeOnly true
 setr voice_enableUi 0
 setr voice_enableProximityCycle 0
-setr voice_defaultCycle ""
-setr voice_defaultRadio ""
+setr voice_defaultCycle none
+setr voice_defaultRadio none
 setr voice_enableRadioAnim 0
 setr voice_enableRadios 1
 setr voice_enableCalls 1
@@ -180,9 +180,9 @@ Begründung je Zeile:
   `voice_use3dAudio true` → abschalten.
 - `voice_useSendingRangeOnly true` – wie bisher; nur innerhalb der Sendereichweite hörbar (pma empfiehlt es ebenfalls).
 - `voice_enableUi 0` – pma-UI aus, IslandV-HUD bleibt.
-- `voice_enableProximityCycle 0`, `voice_defaultCycle ""` – pma-Stufen/F11 aus (eigene Taste Y); ohne Standardtaste
+- `voice_enableProximityCycle 0`, `voice_defaultCycle none` – pma-Stufen/F11 aus (eigene Taste Y); ohne Standardtaste (IslandV-Patch 7: `none` = keine Tastenbelegung; `""` scheitert in der server.cfg)
   belegt pma F11 nicht (F11 = Noclip Team).
-- `voice_defaultRadio ""` – pma-Funktaste ohne Standardtaste: Funk nur über die eigene Taste ↓ (Server prüft Funkgerät,
+- `voice_defaultRadio none` – pma-Funktaste ohne Standardtaste: Funk nur über die eigene Taste ↓ (Server prüft Funkgerät,
   HUD/Piepton). Mit Standard LMENU würde Links-Alt am Server vorbei funken.
 - `voice_enableRadioAnim 0` – eigene Funk-Animation (Server).
 - `voice_enableRadios 1`, `voice_enableCalls 1`, `voice_enableSubmix 1` – Standard, ausdrücklich gesetzt.
@@ -203,7 +203,7 @@ Begründung je Zeile:
 ## 7. Offen / ingame prüfen
 
 - Ob `globalThis.exports` auf FXServer/Client die pma-Exporte liefert (Fehlstart: Log „pma-voice: … fehlgeschlagen“).
-- `setr voice_defaultRadio ""`/`voice_defaultCycle ""`: Taste ohne Vorbelegung (sonst ein ungenutztes Tastenkürzel wählen).
+- `setr voice_defaultRadio none`/`voice_defaultCycle ""`: Taste ohne Vorbelegung (sonst ein ungenutztes Tastenkürzel wählen).
 - Stärke-Parameter der Submixe (`FX_PARAMS`) nach Gehör nachstellen; ob `default = 1` eigene Float-Parameter zulässt.
 - Dauerfunk: Kanalmitglieder hören den Sprecher mit Funk-Effekt, auch PTT-Mitglieder; Telefonat parallel zum Dauerfunk.
 - ~~`NetworkIsInSpectatorMode` (Admin-Zuschauen) lässt pma weiterhin allen zuhören~~ – seit VOICESEC hört pmas

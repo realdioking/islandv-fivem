@@ -489,7 +489,7 @@ describe('VOICESEC 14.12.2026: pma-Kanal-Events vom Client, Neustart von pma, Lu
     }
     const doc = read('ISLANDV-PATCHES.md');
     const herkunft = read('HERKUNFT.txt');
-    for (const f of ['client/init/proximity.lua', 'client/events.lua', 'client/init/main.lua', 'client/init/init.lua', 'client/module/radio.lua', 'client/module/phone.lua', 'server/module/radio.lua', 'server/module/phone.lua']) {
+    for (const f of ['client/commands.lua', 'client/init/proximity.lua', 'client/events.lua', 'client/init/main.lua', 'client/init/init.lua', 'client/module/radio.lua', 'client/module/phone.lua', 'server/module/radio.lua', 'server/module/phone.lua']) {
       expect(read(f), f).toContain('IslandV-Patch');
       expect(doc, f).toContain('`' + f + '`');
       expect(herkunft, f).toContain(f);

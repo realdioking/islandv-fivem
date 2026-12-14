@@ -267,7 +267,9 @@ RegisterCommand('-radiotalk', function()
 		TriggerServerEvent('pma-voice:setTalkingOnRadio', false)
 	end
 end, false)
-if gameVersion == 'fivem' then
+-- IslandV-Patch (14.12.2026): voice_defaultRadio "none" = keine Tastenbelegung – Funk-PTT löst IslandV erst nach Server-Bestätigung
+-- aus (HUD, Piepton). Ein leerer Wert ("") scheitert in der server.cfg mit „Argument count mismatch“.
+if gameVersion == 'fivem' and GetConvar('voice_defaultRadio', 'LMENU') ~= 'none' then
 	RegisterKeyMapping('+radiotalk', 'Talk over Radio', 'keyboard', GetConvar('voice_defaultRadio', 'LMENU'))
 end
 

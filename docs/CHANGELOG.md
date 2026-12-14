@@ -24,6 +24,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - Neu: /umkleide im eigenen Haus/Keller; Hausbesichtigung freier Häuser (2 min, direkt kaufen); Berufserfahrung für Trucker, Lieferfahrer und Bus (bis Stufe 5, bis +8 % Lohn).
 
 **Technik und Behebungen**
+- Behoben: `setr voice_defaultCycle ""`/`voice_defaultRadio ""` scheiterten in der server.cfg („Argument count mismatch“) – jetzt `none` (pma-Patch 7, keine F11-/Links-Alt-Belegung).
 - Voice: pma-voice gepatcht – Stimmen gehen nur noch an die Spieler, die sie hören sollen; Mithören über Kanäle ist geschlossen; Kanalwechsel nur durch den Server (Versuche → Anti-Cheat).
 - Symbole werden beim Bauen auf Anzeigegröße verkleinert: Download ca. 35 MB kleiner (Oberfläche 53 → 18 MB).
 - Behoben: Der UI-Build brach seit dem 14.12. ab, weil der Theme-Generator eine Stil-Einbindung stehen ließ (Generator bereinigt das jetzt selbst).

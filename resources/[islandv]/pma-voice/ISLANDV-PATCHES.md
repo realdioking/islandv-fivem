@@ -40,3 +40,6 @@ eines Spielers enthält nur ihn selbst).
 - Export `setVoiceState('channel', n)`: setzt weiterhin ein Kanalziel (wäre mithörbar). IslandV ruft ihn nicht auf.
 - `pma-voice:setTalkingOnRadio` (Server): nimmt weiter Client-Meldungen an (Dauerfunk von IslandV braucht es); wirkt
   nur innerhalb des vom Server zugewiesenen Kanals (Lautstärke/Effekt bei den Mitgliedern).
+
+## Patch 7 (14.12.2026): Tastenbelegung abschaltbar
+- `client/commands.lua`, `client/module/radio.lua`: `voice_defaultCycle` bzw. `voice_defaultRadio` = `none` registriert keine Tastenbelegung. Grund: `setr … ""` scheitert in der server.cfg („Argument count mismatch“), dann griffen die Standards F11 (bei uns Noclip) und Links-Alt (Funk am Server vorbei).

@@ -9,8 +9,9 @@ Geänderte Dateien:
   client/events.lua          – handleInitialState ohne Kanalziel auf den eigenen Kanal
   client/init/main.lua       – addVoiceTargets → refreshVoiceTargets
   client/init/init.lua       – kein Kanal-Neusenden an den Server nach Neustart
-  client/module/radio.lua    – Ziel-Neuaufbau zentral; setRadioChannel sendet kein Net-Event
+  client/module/radio.lua    – Ziel-Neuaufbau zentral; setRadioChannel sendet kein Net-Event; Tastenbelegung bei voice_defaultRadio none aus
   client/module/phone.lua    – Telefonpartner als Spieler-Ziel; setCallChannel sendet kein Net-Event
+  client/commands.lua        – Tastenbelegung Reichweiten-Wechsel bei voice_defaultCycle none aus
   server/module/radio.lua    – Net-Event pma-voice:setPlayerRadio vom Client abgelehnt
   server/module/phone.lua    – Net-Event pma-voice:setPlayerCall vom Client abgelehnt
 Weitere Anpassungen nur über Convars (server.cfg) und Exporte aus resources/[islandv]/islandv.

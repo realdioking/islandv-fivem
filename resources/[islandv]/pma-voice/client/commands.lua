@@ -78,7 +78,9 @@ RegisterCommand('cycleproximity', function()
 	setProximityState(Cfg.voiceModes[mode][1], false)
 	TriggerEvent('pma-voice:setTalkingMode', mode)
 end, false)
-if gameVersion == 'fivem' then
+-- IslandV-Patch (14.12.2026): voice_defaultCycle "none" = keine Tastenbelegung (IslandV hat eigene Reichweitentaste; F11 = Noclip).
+-- Ein leerer Wert ("") geht nicht: setr mit leerem String scheitert in der server.cfg mit „Argument count mismatch“.
+if gameVersion == 'fivem' and GetConvar('voice_defaultCycle', 'F11') ~= 'none' then
 	RegisterKeyMapping('cycleproximity', 'Cycle Proximity', 'keyboard', GetConvar('voice_defaultCycle', 'F11'))
 end
 
