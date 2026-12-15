@@ -55,25 +55,19 @@ beforeEach(() => {
 });
 
 describe('Admin-Nametags (Client)', () => {
-  it('Bestandslogik: Text, Leben-Skala, Admindienst-Hinweis', () => {
+  it('Bestandslogik: Text, Leben-Skala', () => {
     expect(N.nametagLabel({ name: 'Max Muster', charId: 12, account: 'maxacc', frac: 3 }, 'steamname')).toBe('Max Muster (maxacc) [12] Frak 3');
     expect(N.nametagLabel({ name: 'Max Muster', charId: 12, account: '', frac: 0 }, 'steamname')).toBe('Max Muster (steamname) [12] Frak 0');
     expect(N.healthFraction(200)).toBe(1);
     expect(N.healthFraction(150)).toBe(0.5);
     expect(N.healthFraction(0)).toBe(0);
-    expect(N.dutyLabelVisible({ aduty: false, adminRank: 0 }, { adminRank: 3, spy: false })).toBe(true);
-    expect(N.dutyLabelVisible({ aduty: true, adminRank: 8 }, { adminRank: 3, spy: false })).toBe(false); // selbst im Dienst
-    expect(N.dutyLabelVisible({ aduty: false, adminRank: 5 }, { adminRank: 3, spy: false })).toBe(false); // höherer Rang
-    expect(N.dutyLabelVisible({ aduty: false, adminRank: 0 }, { adminRank: 3, spy: true })).toBe(false); // /spy
   });
 
-  it('ohne Serverliste und ohne Admin im Dienst: kein Tick, keine State-Bag-Lesungen je Durchlauf', () => {
+  it('ohne Serverliste: kein Tick, keine State-Bag-Lesungen', () => {
     active = [101, 102];
     N.refreshNametags();
-    expect(N.nametagTickActiveForTests()).toBe(false);
-    expect(bagReads.sort()).toEqual(['1.aduty', '2.aduty']); // erster Kontakt: einmal
-    bagReads.length = 0;
     N.refreshNametags();
+    expect(N.nametagTickActiveForTests()).toBe(false);
     expect(bagReads).toEqual([]);
     expect(ticks).toBe(0);
   });
@@ -82,7 +76,7 @@ describe('Admin-Nametags (Client)', () => {
     active = [101, 102];
     N.setNametagEntries(JSON.stringify([{ id: 1, name: 'Max Muster', charId: 7 }, { id: 9, name: 'Weit Weg', charId: 8 }, { id: 'x', name: 1 }]));
     N.refreshNametags();
-    expect(N.nametagTargetsForTests()).toEqual([{ player: 101, serverId: 1, info: { name: 'Max Muster', charId: 7, account: '', frac: 0 }, duty: false }]);
+    expect(N.nametagTargetsForTests()).toEqual([{ player: 101, serverId: 1, info: { name: 'Max Muster', charId: 7, account: '', frac: 0 } }]);
     expect(ticks).toBe(1);
     N.refreshNametags();
     expect(ticks).toBe(1); // nicht doppelt gestartet
@@ -94,19 +88,14 @@ describe('Admin-Nametags (Client)', () => {
     expect(N.nametagTargetsForTests()).toEqual([]);
   });
 
-  it('Admin im Dienst in der Nähe: roter Hinweis für normale Spieler, nicht bei /spy', () => {
+  it('Admin im Dienst in der Nähe: kein „Admindienst“-Schriftzug mehr (Betreiber 15.12.2026)', () => {
     active = [103];
     bags.set(3, { aduty: true, adminRank: 3, spy: false });
     N.refreshNametags();
-    expect(N.nametagTargetsForTests()).toEqual([{ player: 103, serverId: 3, info: null, duty: true }]);
-    N.setDuty(3, false); // State-Bag-Handler: Dienst beendet
-    N.refreshNametags();
     expect(N.nametagTargetsForTests()).toEqual([]);
     expect(ticks).toBe(0);
-    bags.set(3, { aduty: true, adminRank: 3, spy: true });
-    N.setDuty(3, true);
-    N.refreshNametags();
-    expect(N.nametagTargetsForTests()).toEqual([]);
+    const src = readFileSync('src/client/modules/admin-nametags.ts', 'utf8');
+    expect(src).not.toContain("drawText('Admindienst'");
   });
 });
 

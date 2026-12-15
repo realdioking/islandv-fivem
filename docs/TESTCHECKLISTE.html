@@ -758,7 +758,7 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <div class="group">
 <label class="item" data-id="11u2txh"><input type="checkbox"><span class="box"></span><span class="txt">Neuen Account, männlichen und weiblichen Charakter erstellen: zweiter Spieler sieht ihn, kann ihn anvisieren und schlagen; ebenso Login eines bestehenden Charakters</span></label>
 <label class="item" data-id="1b5seah"><input type="checkbox"><span class="box"></span><span class="txt">/aduty: über Spielern „Name (Spielername) [ID]“, Lebensbalken, mit Weste blauer Balken; höherrangige Admins ohne Tag; nach Dienstende weg; Höhe/Lesbarkeit ok</span></label>
-<label class="item" data-id="161lv6v"><input type="checkbox"><span class="box"></span><span class="txt">F7 (Admin 5+, ohne Dienst): Namen an/aus; normaler Spieler sieht über Admin im Dienst rot „Admindienst“ (nicht bei /spy); Join/Leave aktualisiert die Tags</span></label>
+<label class="item" data-id="sgxxph"><input type="checkbox"><span class="box"></span><span class="txt">F7 (Admin 5+, ohne Dienst): Namen an/aus; über Admins im Dienst steht kein „Admindienst“ mehr (entfernt 15.12.2026); Join/Leave aktualisiert die Tags</span></label>
 <label class="item" data-id="1f6xtw"><input type="checkbox"><span class="box"></span><span class="txt">Handy → Nachrichten öffnen und Chat öffnen: kein NUI-Fehler, Chat scrollt nach unten</span></label>
 <label class="item" data-id="1h6ucx9"><input type="checkbox"><span class="box"></span><span class="txt">DEFCON 3 oder manuelle Freigabe: SAPD-Laptop › Streifen zeigt Army-Streifen (Badge „Army“, Legende), Army-Laptop zeigt SAPD-Streifen; fremde Streifen ohne Knöpfe, „nur Ansicht“</span></label>
 <label class="item" data-id="99i87x"><input type="checkbox"><span class="box"></span><span class="txt">Army ändert/legt an/löst auf → sofort im SAPD-Laptop (und umgekehrt); DEFCON 4 → fremde Streifen verschwinden sofort; altes und neues Design unterscheidbar</span></label>
@@ -941,7 +941,18 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="a6g9um"><input type="checkbox"><span class="box"></span><span class="txt">Erst nach diesen Tests: /settings → Inventar → „Slot-Limits durchsetzen“ an; volle Tasche (25 Plätze) lehnt ein 26. Item ab, Überlauf-Felder rot</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="51"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="51"><summary><span class="st">51. Slot-Inventar: Schnelltasten . , - und Admindienst-Schriftzug (15.12.2026)</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group">
+<label class="item" data-id="cbsbo1"><input type="checkbox"><span class="box"></span><span class="txt">Bestandsspieler: Weste liegt auf Feld „.“, Verbandskasten auf „,“ (erste Anordnung); Taste . zieht die Weste an (5 s), Taste , heilt (3 s), es wird genau das Item aus dem Feld verbraucht</span></label>
+<label class="item" data-id="1bz072w"><input type="checkbox"><span class="box"></span><span class="txt">Beliebiges benutzbares Item (z. B. Essen) auf Feld „-“ ziehen, Taste - benutzt es; nicht benutzbares Item → Meldung „… kann nicht benutzt werden“</span></label>
+<label class="item" data-id="s26rld"><input type="checkbox"><span class="box"></span><span class="txt">Feld „-“ leer → Meldung „Taste „-“ ist nicht belegt“; Feld „.“/„,“ leer und Weste/Verband nur im Rucksack → wie bisher aus dem Rucksack</span></label>
+<label class="item" data-id="udfgn9"><input type="checkbox"><span class="box"></span><span class="txt">Paintball/Fraktionskampf: . und , geben Weste/Heilung ohne Item wie bisher</span></label>
+<label class="item" data-id="wot6t6"><input type="checkbox"><span class="box"></span><span class="txt">Minus bricht keine Animation mehr ab (Numpad 0 schon); Tasten in GTA-Einstellungen → FiveM als „Schnelltaste 1–3“ umlegbar, frühere Umbelegung von . und , bleibt</span></label>
+<label class="item" data-id="1pb9tuc"><input type="checkbox"><span class="box"></span><span class="txt">Bei offenem Fenster, gefesselt, tot, im Gefängnis: Schnelltasten tun nichts</span></label>
+<label class="item" data-id="1keqt27"><input type="checkbox"><span class="box"></span><span class="txt">Admin im Dienst: andere Spieler sehen keinen roten „Admindienst“-Schriftzug mehr; Admin-Nametags (Name/Leben) im Dienst und mit F7 weiterhin</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="52"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group">
 <label class="item fixed" data-id="1rv2g2l"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; <code>/voicediag</code>: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)</span></label>
 <label class="item fixed" data-id="t2acbu"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)</span></label>

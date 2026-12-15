@@ -84,3 +84,7 @@ App öffnete, geht aus dem Fehlerlog nicht hervor; andere ungeprüfte `scrollHei
 
 Behebung: Null-Prüfung in `scrollBottom()`, `updated()` nutzt `scrollBottom()`. Alle übrigen `scrollHeight`-Zugriffe in
 `ui/src` (SUPPORT.vue, groups.vue) waren bereits abgesichert; ein statischer Test prüft das für alle Dateien.
+
+## Nachtrag 15.12.2026: Admindienst-Schriftzug entfernt
+
+Betreiberentscheidung („admindienst über admins soll weg“): Der rote Schriftzug „Admindienst“ über Admins im Dienst wird nicht mehr gezeichnet. Entfernt: `dutyLabelVisible`, `setDuty`, der aduty-State-Bag-Handler und das Zwischenspeichern in `src/client/modules/admin-nametags.ts`. Die Admin-Nametags (Name, Accountname, Charakter-ID, Fraktion, Leben/Rüstung) für Admins im Dienst bzw. mit F7 bleiben unverändert. Der Frame-Tick läuft jetzt nur noch, wenn die Serverliste Spieler in Reichweite enthält.

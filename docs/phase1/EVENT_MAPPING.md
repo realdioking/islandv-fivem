@@ -341,8 +341,9 @@ Template-Namen wie `laptop_${prefix}_giveCrime` wurden mit den im jeweiligen Mod
 | `menu_Anim_Play9` | PLY-06 | src/RemoteEvent/Keypress/PressNumpad.cs:179 | Player | KEIN Aufrufer gefunden | Analysiert |
 | `menu_Anim_StopAnim` | PLY-06 | src/RemoteEvent/Keypress/PressNumpad.cs:14 | Player | dynamisch (Name als String im Client/CEF) | Analysiert |
 | `player_chatOpen` | PLY-06 | src/RemoteEvent/Keypress/PressEEvent.cs:53 | Player, bool open | player/player.js | Analysiert |
-| `press_comma` | PLY-06 | src/RemoteEvent/Keypress/PressSpecialEvent.cs:13 | Player | keybind/index.js | Analysiert |
-| `press_dot` | PLY-06 | src/RemoteEvent/Keypress/PressSpecialEvent.cs:72 | Player | keybind/index.js | Analysiert |
+| `press_comma` | PLY-06 | src/RemoteEvent/Keypress/PressSpecialEvent.cs:13 | Player | keybind/index.js | Ersetzt durch press_hotbar (SLOTINV Phase 4, 15.12.2026) |
+| `press_dot` | PLY-06 | src/RemoteEvent/Keypress/PressSpecialEvent.cs:72 | Player | keybind/index.js | Ersetzt durch press_hotbar (SLOTINV Phase 4, 15.12.2026) |
+| `press_hotbar` | PLY-06/ECO-03 (SLOTINV, neu 15.12.2026) | src/server/keypress/special.ts | int index (0–2) | src/client/modules/keybinds.ts | Implementiert (Phase 4) |
 | `press_e` | PLY-06 | src/RemoteEvent/Keypress/PressEEvent.cs:60 | Player | keybind/index.js | Analysiert |
 | `press_eWeste` | PLY-06 | src/RemoteEvent/Keypress/PressSpecialEvent.cs:138 | Player | keybind/index.js | Analysiert |
 | `press_f10` | PLY-06 | src/RemoteEvent/Keypress/PressF10Event.cs:21 | Player | keybind/index.js | Analysiert |

@@ -10,6 +10,13 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Slot-Inventar Phase 4 (Schnelltasten) und Admindienst-Schriftzug
+
+- Neu: Die Tasten . , - benutzen das Item auf dem ersten, zweiten bzw. dritten Feld der Tasche. Weste und Verbandskasten laufen wie bisher (Animation, Fortschritt); andere benutzbare Items werden normal benutzt.
+- Ist das Feld leer, ziehen . und , wie bisher Weste bzw. Verband aus Tasche oder Rucksack; in Paintball und Fraktionskampf gibt es beides weiter ohne Item.
+- Geändert: Minus bricht keine Animation mehr ab (Numpad 0 weiterhin).
+- Entfernt: Der rote Schriftzug „Admindienst“ über Admins im Dienst.
+
 ## 15.12.2026 – Slot-Inventar Phase 3 (Raster-Oberfläche)
 
 - Neu: Das Inventar zeigt Tasche, Rucksack, Kofferraum, Lager, Spinde, Haus, Werkbank und Handschuhfach als Raster mit Plätzen (altes und neues Design).

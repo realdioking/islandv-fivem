@@ -3467,8 +3467,8 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "161lv6v",
-       "text": "F7 (Admin 5+, ohne Dienst): Namen an/aus; normaler Spieler sieht über Admin im Dienst rot „Admindienst“ (nicht bei /spy); Join/Leave aktualisiert die Tags",
+       "id": "sgxxph",
+       "text": "F7 (Admin 5+, ohne Dienst): Namen an/aus; über Admins im Dienst steht kein „Admindienst“ mehr (entfernt 15.12.2026); Join/Leave aktualisiert die Tags",
        "done": false
       },
       {
@@ -4216,6 +4216,51 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "a6g9um",
        "text": "Erst nach diesen Tests: /settings → Inventar → „Slot-Limits durchsetzen“ an; volle Tasche (25 Plätze) lehnt ein 26. Item ab, Überlauf-Felder rot",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "51. Slot-Inventar: Schnelltasten . , - und Admindienst-Schriftzug (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "cbsbo1",
+       "text": "Bestandsspieler: Weste liegt auf Feld „.“, Verbandskasten auf „,“ (erste Anordnung); Taste . zieht die Weste an (5 s), Taste , heilt (3 s), es wird genau das Item aus dem Feld verbraucht",
+       "done": false
+      },
+      {
+       "id": "1bz072w",
+       "text": "Beliebiges benutzbares Item (z. B. Essen) auf Feld „-“ ziehen, Taste - benutzt es; nicht benutzbares Item → Meldung „… kann nicht benutzt werden“",
+       "done": false
+      },
+      {
+       "id": "s26rld",
+       "text": "Feld „-“ leer → Meldung „Taste „-“ ist nicht belegt“; Feld „.“/„,“ leer und Weste/Verband nur im Rucksack → wie bisher aus dem Rucksack",
+       "done": false
+      },
+      {
+       "id": "udfgn9",
+       "text": "Paintball/Fraktionskampf: . und , geben Weste/Heilung ohne Item wie bisher",
+       "done": false
+      },
+      {
+       "id": "wot6t6",
+       "text": "Minus bricht keine Animation mehr ab (Numpad 0 schon); Tasten in GTA-Einstellungen → FiveM als „Schnelltaste 1–3“ umlegbar, frühere Umbelegung von . und , bleibt",
+       "done": false
+      },
+      {
+       "id": "1pb9tuc",
+       "text": "Bei offenem Fenster, gefesselt, tot, im Gefängnis: Schnelltasten tun nichts",
+       "done": false
+      },
+      {
+       "id": "1keqt27",
+       "text": "Admin im Dienst: andere Spieler sehen keinen roten „Admindienst“-Schriftzug mehr; Admin-Nametags (Name/Leben) im Dienst und mit F7 weiterhin",
        "done": false
       }
      ]

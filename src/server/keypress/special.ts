@@ -2,7 +2,14 @@ import { playAnimation, stopAnimationInstant } from '../character/animation';
 import { characterOf, type Character } from '../character/character';
 import { onClient } from '../core/events';
 import { logItemUse } from '../core/gamelog';
-import { isConnected } from '../core/player';
+import { notify } from '../core/notify';
+import { pingTooHigh } from '../core/ping';
+import { isConnected, type IvPlayer } from '../core/player';
+import { arg } from '../../shared/validation';
+import { itemDef } from '../inventory/catalog';
+import { QUICK_SLOTS } from '../inventory/slot-config';
+import { useSlot } from '../inventory/slot-events';
+import { Inv } from '../inventory/slots';
 
 /**
  * Schnelltasten `,` (Erste Hilfe) und `.` (Weste) – RemoteEvent/Keypress/PressSpecialEvent.cs.
@@ -22,19 +29,38 @@ function pickItem(c: Character, preferred: number, other: number): number | unde
   for (const id of [preferred, other]) if (c.inv.hasItem(id) || c.inv.hasBackpackItem(id)) return id;
   return undefined;
 }
-function consume(c: Character, id: number): boolean {
-  if (c.inv.hasItem(id)) c.inv.consumeOne(id);
+function consume(c: Character, id: number, slot?: number): boolean {
+  if (c.inv.hasItem(id)) {
+    // SLOTINV Phase 4: aus dem Schnelltasten-Slot, über den benutzt wurde
+    const layout = slot === undefined ? null : c.inv.items.layout;
+    layout?.setHints(slot!, null);
+    try {
+      c.inv.consumeOne(id);
+    } finally {
+      layout?.clearHints();
+    }
+  }
   else if (c.inv.hasBackpackItem(id)) c.inv.takeBackpackItem(id, 1);
   else return false;
   logItemUse(c.characterId, id);
   return true;
 }
 
-function quickUse(c: Character, kind: 'heal' | 'vest'): void {
+/**
+ * `fromSlot` (SLOTINV Phase 4): genau dieses Item aus diesem Tasche-Slot (Schnelltaste); ohne: wie im Bestand
+ * Dienst-/Zivilvariante aus Tasche oder Rucksack.
+ */
+function quickUse(c: Character, kind: 'heal' | 'vest', fromSlot?: { slot: number; itemId: number }): void {
   if (c.itemUse || c.dead || c.cuffed || c.policeCuffed) return;
   const free = c.inPaintball || c.fracFight;
   const [duty, civil] = kind === 'heal' ? [FIRST_AID[0], FIRST_AID[1]] : [VESTS[0], VESTS[1]];
-  const item = free ? undefined : pickItem(c, c.duty ? duty : civil, c.duty ? civil : duty);
+  const item = free
+    ? undefined
+    : fromSlot
+      ? c.inv.hasItem(fromSlot.itemId)
+        ? fromSlot.itemId
+        : undefined
+      : pickItem(c, c.duty ? duty : civil, c.duty ? civil : duty);
   if (!free && item === undefined) return;
   const p = c.player;
   c.task += 1;
@@ -47,7 +73,7 @@ function quickUse(c: Character, kind: 'heal' | 'vest'): void {
   p.triggerEvent('progress_value', ms / 1000);
   setTimeout(() => {
     if (!isConnected(p)) return;
-    const ok = c.task === task && !c.dead && (item === undefined || consume(c, item));
+    const ok = c.task === task && !c.dead && (item === undefined || consume(c, item, fromSlot?.slot));
     if (ok && kind === 'heal') {
       p.setHealth(100);
       c.health = 100;
@@ -63,14 +89,44 @@ function quickUse(c: Character, kind: 'heal' | 'vest'): void {
   }, ms);
 }
 
+/** Tastenbeschriftung der Schnelltasten-Slots (wie SlotGrid.vue) */
+export const HOTBAR_KEYS = ['.', ',', '-'] as const;
+
+/**
+ * SLOTINV Phase 4 (15.12.2026) – Schnelltasten `.` `,` `-` = Tasche-Slots 1–3 (Spec §6). Ersetzt press_dot/press_comma.
+ * - Weste (10/201) bzw. Erste-Hilfe-Kasten (1/365) im Slot: bestehende quickUse-Logik (Animation, Fortschritt),
+ *   verbraucht genau dieses Item aus diesem Slot.
+ * - Anderes Item: wie Benutzen aus dem Slot (useSlot → useItemFromPocket, alle Prüfungen); nicht benutzbar → Meldung.
+ * - Leerer Slot: Taste `.`/`,` wie bisher (Weste bzw. Verband aus Tasche oder Rucksack, in Paintball/Fraktionskampf ohne
+ *   Item) – so geht keine bestehende Funktion verloren; Taste `-` meldet „nicht belegt“.
+ */
+export async function pressHotbar(p: IvPlayer, c: Character, index: number): Promise<void> {
+  if (index < 0 || index >= QUICK_SLOTS) return;
+  if (c.itemUse || c.dead || c.cuffed || c.policeCuffed || c.adminJail || c.cpjail) return;
+  const legacy = index === 0 ? 'vest' : index === 1 ? 'heal' : null;
+  // Paintball/Fraktionskampf: Weste und Verband ohne Item wie im Bestand
+  if (legacy && (c.inPaintball || c.fracFight)) return quickUse(c, legacy);
+  const stack = c.inv.items.layout?.at(index);
+  if (!stack) {
+    if (legacy) return quickUse(c, legacy);
+    notify(p, 'grey', 'Schnelltaste', `Taste „${HOTBAR_KEYS[index]}“ ist nicht belegt – zieh ein Item auf das Feld im Inventar.`, 4);
+    return;
+  }
+  if ((VESTS as readonly number[]).includes(stack.itemId)) return quickUse(c, 'vest', { slot: index, itemId: stack.itemId });
+  if ((FIRST_AID as readonly number[]).includes(stack.itemId)) return quickUse(c, 'heal', { slot: index, itemId: stack.itemId });
+  const def = itemDef(stack.itemId);
+  if (!def?.usable) {
+    notify(p, 'grey', 'Schnelltaste', `${def?.name ?? 'Dieses Item'} kann nicht benutzt werden.`, 4);
+    return;
+  }
+  await useSlot(p, c, Inv.Pocket, index);
+}
+
 export function registerQuickKeys(): void {
-  onClient('press_comma', [], (p) => {
+  onClient('press_hotbar', [arg.int(0, QUICK_SLOTS - 1)] as const, async (p, index) => {
+    if (pingTooHigh(p)) return;
     const c = characterOf(p);
-    if (c) quickUse(c, 'heal');
-  });
-  onClient('press_dot', [], (p) => {
-    const c = characterOf(p);
-    if (c) quickUse(c, 'vest');
+    if (c) await pressHotbar(p, c, index);
   });
 }
 

@@ -1,7 +1,5 @@
 import { onEvent } from '../core/events';
 import { windows } from '../core/nui';
-import { localPlayer } from '../core/player-state';
-import { serverIdFromBag } from './controls';
 
 /**
  * ADMINTAG (15.12.2026): Port des Nametag-render-Handlers aus IslandV-Client/module/player/index.js (Zeilen 428–499).
@@ -9,13 +7,11 @@ import { serverIdFromBag } from './controls';
  * 1. Admin-Nametags: „Vorname Nachname (Spielername) [Charakter-ID]“ plus Lebensbalken (grün) und – bei Rüstung –
  *    Rüstungsbalken (blau) über jedem anderen Spieler. Die Liste (Server-ID → Name, Charakter-ID) schickt der Server
  *    nur an Admins im Dienst bzw. mit eingeblendeten Namen, bereits nach Adminrang gefiltert (server/admin/nametags.ts).
- * 2. „Admindienst“ in Rot über Admins im Dienst – für Betrachter ohne Admindienst, deren Rang den des Admins nicht
- *    übersteigt, nicht bei /spy (Bestand: aduty/adminRank/spy aus SharedData, hier aus denselben State Bags).
+ * 2. Der rote Schriftzug „Admindienst“ über Admins im Dienst (Bestand) ist entfernt – Betreiberentscheidung 15.12.2026
+ *    („admindienst über admins soll weg“).
  *
- * Effizienz: Der Frame-Tick läuft nur, solange mindestens ein Spieler in Reichweite etwas angezeigt bekommt
- * (Admindienst aus und kein Admin im Dienst in der Nähe → kein Tick). Die Zielliste baut ein 250-ms-Intervall aus den
- * gestreamten Spielern; State Bags werden dabei nicht je Spieler gelesen: „aduty“ wird per Änderungs-Handler
- * zwischengespeichert, spy/adminRank nur für die (seltenen) Admins im Dienst gelesen.
+ * Effizienz: Der Frame-Tick läuft nur, solange die Serverliste Spieler in Reichweite enthält (also nur bei Admins im
+ * Dienst bzw. mit eingeblendeten Namen). Die Zielliste baut ein 250-ms-Intervall aus den gestreamten Spielern.
  * Wie im Bestand: nicht während des X-Menüs, Höchstabstand 1500 (innerhalb der Streaming-Reichweite).
  */
 export const NAMETAG_MAX_DISTANCE = 1500;
@@ -39,17 +35,11 @@ export interface NametagTarget {
   player: number;
   serverId: number;
   /** Admin-Nametag (Name + Balken) */
-  info: NametagInfo | null;
-  /** roter „Admindienst“-Hinweis */
-  duty: boolean;
+  info: NametagInfo;
 }
 
 /** Vom Server freigegebene Einträge (leer für Nicht-Admins) */
 const entries = new Map<number, NametagInfo>();
-/** Server-IDs mit State Bag aduty === true */
-const dutyIds = new Set<number>();
-/** Server-IDs, deren aduty-Zustand bekannt ist (Handler oder einmaliges Lesen beim ersten Auftauchen) */
-const knownDuty = new Set<number>();
 let targets: NametagTarget[] = [];
 let tick: number | null = null;
 
@@ -76,11 +66,6 @@ export function setNametagEntries(raw: unknown): void {
   }
 }
 
-/** Bestand: `players.getVariable("aduty") && !player.aduty && player.adminRank <= adminRank && !spy` */
-export function dutyLabelVisible(viewer: { aduty: boolean; adminRank: number }, target: { adminRank: number; spy: boolean }): boolean {
-  return !viewer.aduty && viewer.adminRank <= target.adminRank && !target.spy;
-}
-
 /**
  * Text der Admin-Nametag. Bestand: name + " (" + players.name + ") [" + charID + "]" – in RageMP war players.name der
  * Accountname. ADMINTAG2 15.12.2026 (Betreiber): statt FiveM-Name der Accountname aus der DB, dazu die Fraktions-ID.
@@ -94,35 +79,16 @@ export function healthFraction(entityHealth: number): number {
   return Math.max(0, Math.min(100, entityHealth - 100)) / 100;
 }
 
-export function setDuty(serverId: number, onDuty: boolean): void {
-  knownDuty.add(serverId);
-  if (onDuty) dutyIds.add(serverId);
-  else dutyIds.delete(serverId);
-}
-
 /** Zielliste aus den gestreamten Spielern bauen und den Frame-Tick nur bei Bedarf laufen lassen */
 export function refreshNametags(): void {
   const me = PlayerId();
   const list: NametagTarget[] = [];
-  const active = new Set<number>();
-  for (const pl of GetActivePlayers() as number[]) {
-    if (pl === me) continue;
-    const serverId = GetPlayerServerId(pl);
-    active.add(serverId);
-    if (!knownDuty.has(serverId)) setDuty(serverId, Player(serverId).state.aduty === true);
-    const info = entries.get(serverId) ?? null;
-    let duty = false;
-    if (dutyIds.has(serverId)) {
-      const st = Player(serverId).state;
-      duty = dutyLabelVisible(localPlayer, { adminRank: Number(st.adminRank) || 0, spy: st.spy === true });
-    }
-    if (info || duty) list.push({ player: pl, serverId, info, duty });
-  }
-  // Nicht mehr gestreamte: beim Wiederauftauchen neu lesen (Handler feuert evtl. nicht für Spieler außer Reichweite)
-  for (const id of knownDuty) {
-    if (!active.has(id)) {
-      knownDuty.delete(id);
-      dutyIds.delete(id);
+  if (entries.size > 0) {
+    for (const pl of GetActivePlayers() as number[]) {
+      if (pl === me) continue;
+      const serverId = GetPlayerServerId(pl);
+      const info = entries.get(serverId);
+      if (info) list.push({ player: pl, serverId, info });
     }
   }
   targets = list;
@@ -178,11 +144,8 @@ function drawNametags(): void {
     if (!onScreen) continue;
     const scale = Math.max(0.6, distance / NAMETAG_MAX_DISTANCE);
     const y = sy - scale * (0.005 * (screenH / 1080));
-    if (t.info) {
-      drawText(nametagLabel(t.info, GetPlayerName(t.player)), x, y, 255, 255, 255);
-      drawBars(x, y, healthFraction(GetEntityHealth(ped)), Math.max(0, Math.min(100, GetPedArmour(ped))) / 100);
-    }
-    if (t.duty) drawText('Admindienst', x, y, 255, 0, 0);
+    drawText(nametagLabel(t.info, GetPlayerName(t.player)), x, y, 255, 255, 255);
+    drawBars(x, y, healthFraction(GetEntityHealth(ped)), Math.max(0, Math.min(100, GetPedArmour(ped))) / 100);
   }
 }
 
@@ -194,8 +157,6 @@ export function nametagTickActiveForTests(): boolean {
 }
 export function resetNametagsForTests(): void {
   entries.clear();
-  dutyIds.clear();
-  knownDuty.clear();
   targets = [];
   if (tick !== null) clearTick(tick);
   tick = null;
@@ -205,10 +166,6 @@ export function initAdminNametags(): void {
   onEvent('iv:admintag:set', (raw: unknown) => {
     setNametagEntries(raw);
     refreshNametags();
-  });
-  AddStateBagChangeHandler('aduty', '', (bagName: string, _key: string, value: unknown) => {
-    const id = serverIdFromBag(bagName);
-    if (id >= 0) setDuty(id, value === true);
   });
   setInterval(refreshNametags, NAMETAG_REFRESH_MS);
 }

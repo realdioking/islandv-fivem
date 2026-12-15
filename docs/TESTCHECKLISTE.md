@@ -672,7 +672,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 - [ ] Neuen Account, männlichen und weiblichen Charakter erstellen: zweiter Spieler sieht ihn, kann ihn anvisieren und schlagen; ebenso Login eines bestehenden Charakters
 - [ ] /aduty: über Spielern „Name (Spielername) [ID]“, Lebensbalken, mit Weste blauer Balken; höherrangige Admins ohne Tag; nach Dienstende weg; Höhe/Lesbarkeit ok
-- [ ] F7 (Admin 5+, ohne Dienst): Namen an/aus; normaler Spieler sieht über Admin im Dienst rot „Admindienst“ (nicht bei /spy); Join/Leave aktualisiert die Tags
+- [ ] F7 (Admin 5+, ohne Dienst): Namen an/aus; über Admins im Dienst steht kein „Admindienst“ mehr (entfernt 15.12.2026); Join/Leave aktualisiert die Tags
 - [ ] Handy → Nachrichten öffnen und Chat öffnen: kein NUI-Fehler, Chat scrollt nach unten
 - [ ] DEFCON 3 oder manuelle Freigabe: SAPD-Laptop › Streifen zeigt Army-Streifen (Badge „Army“, Legende), Army-Laptop zeigt SAPD-Streifen; fremde Streifen ohne Knöpfe, „nur Ansicht“
 - [ ] Army ändert/legt an/löst auf → sofort im SAPD-Laptop (und umgekehrt); DEFCON 4 → fremde Streifen verschwinden sofort; altes und neues Design unterscheidbar
@@ -837,6 +837,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Durchsuchen (fremdes Inventar): Raster nur lesend, Wegwerfen/Entziehen wie bisher; Geben-Modus: Rechtsklick → Geben
 - [ ] Labor-Loot, Szenario-Lager, Staatsbank, Flecca: weiterhin Liste; Ziehen zwischen Liste und Raster funktioniert
 - [ ] Erst nach diesen Tests: /settings → Inventar → „Slot-Limits durchsetzen“ an; volle Tasche (25 Plätze) lehnt ein 26. Item ab, Überlauf-Felder rot
+
+## 51. Slot-Inventar: Schnelltasten . , - und Admindienst-Schriftzug (15.12.2026)
+
+- [ ] Bestandsspieler: Weste liegt auf Feld „.“, Verbandskasten auf „,“ (erste Anordnung); Taste . zieht die Weste an (5 s), Taste , heilt (3 s), es wird genau das Item aus dem Feld verbraucht
+- [ ] Beliebiges benutzbares Item (z. B. Essen) auf Feld „-“ ziehen, Taste - benutzt es; nicht benutzbares Item → Meldung „… kann nicht benutzt werden“
+- [ ] Feld „-“ leer → Meldung „Taste „-“ ist nicht belegt“; Feld „.“/„,“ leer und Weste/Verband nur im Rucksack → wie bisher aus dem Rucksack
+- [ ] Paintball/Fraktionskampf: . und , geben Weste/Heilung ohne Item wie bisher
+- [ ] Minus bricht keine Animation mehr ab (Numpad 0 schon); Tasten in GTA-Einstellungen → FiveM als „Schnelltaste 1–3“ umlegbar, frühere Umbelegung von . und , bleibt
+- [ ] Bei offenem Fenster, gefesselt, tot, im Gefängnis: Schnelltasten tun nichts
+- [ ] Admin im Dienst: andere Spieler sehen keinen roten „Admindienst“-Schriftzug mehr; Admin-Nametags (Name/Leben) im Dienst und mit F7 weiterhin
 
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)

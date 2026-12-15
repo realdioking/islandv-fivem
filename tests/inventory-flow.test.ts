@@ -590,3 +590,90 @@ describe('SLOTINV Phase 2: Slot-Events', () => {
     });
   });
 });
+
+describe('SLOTINV Phase 4: Schnelltasten . , - (press_hotbar)', () => {
+  const pocket = () => a.inv.items.layout!.stacks().map(([s, st]) => [s, st.itemId, st.amount]);
+  let K: typeof import('../src/server/keypress/special');
+  // fire() wartet auf setTimeout(0) – mit Fake-Uhr direkt aufrufen
+  const now = async (name: string, ...args: unknown[]) => {
+    g.source = 1;
+    for (const h of handlers.get(name) ?? []) await h(...args);
+  };
+  beforeEach(async () => {
+    clock += 60_000;
+    vi.useFakeTimers({ now: clock });
+    Object.assign(a, { task: 0, dead: false, itemUse: false, duty: false, cuffed: false, policeCuffed: false, adminJail: false, cpjail: false, inPaintball: false, fracFight: false, health: 40, armor: 0 });
+    armour.set(1, 0);
+    (await import('../src/server/core/events')).clearPlayerEventState(a.player);
+    K = await import('../src/server/keypress/special');
+    if (!handlers.has('press_hotbar')) K.registerQuickKeys();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('Weste im Feld „.“: bestehende Schnell-Logik, verbraucht genau das Stück aus diesem Feld', async () => {
+    a.inv.addItem(10, 2);
+    await now('inventory_moveSlot', 0, 3, 0, 0, 1, 0); // 0:1, 3:1
+    expect(pocket()).toEqual([[0, 10, 1], [3, 10, 1]]);
+    await now('press_hotbar', 0);
+    expect(a.itemUse).toBe(true);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect([armour.get(1), a.armor, a.itemUse]).toEqual([100, 100, false]);
+    expect(pocket()).toEqual([[3, 10, 1]]);
+  });
+
+  it('Verbandskasten im Feld „-“ heilt (Item aus diesem Feld); ungültige Nummer wird verworfen', async () => {
+    a.inv.addItem(365, 1);
+    await now('inventory_moveSlot', 0, 3, 0, 2, 1, 0);
+    await now('press_hotbar', 3);
+    expect(a.itemUse).toBe(false);
+    await now('press_hotbar', 2);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(to(1, 'iv:core:setHealth').at(-1)!.args).toEqual([100]);
+    expect(a.inv.hasItem(365)).toBe(false);
+  });
+
+  it('leeres Feld: „.“/„,“ wie bisher (Weste/Verband aus Tasche oder Rucksack), „-“ meldet nicht belegt', async () => {
+    a.inv.addItem(238);
+    a.inv.addBackpackItem(10, 1);
+    await now('press_hotbar', 0);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(armour.get(1)).toBe(100);
+    expect(a.inv.getBackpackItemAmount(10)).toBe(0);
+    await now('press_hotbar', 2);
+    expect(notes(1).at(-1)!.text).toBe('Taste „-“ ist nicht belegt – zieh ein Item auf das Feld im Inventar.');
+  });
+
+  it('Paintball: „.“ gibt die Weste ohne Item, auch wenn das Feld anders belegt ist', async () => {
+    a.inv.addItem(2, 1);
+    await now('inventory_moveSlot', 0, 3, 0, 0, 1, 0);
+    a.inPaintball = true;
+    await now('press_hotbar', 0);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(armour.get(1)).toBe(100);
+    expect(a.inv.getItemAmount(2)).toBe(1);
+  });
+
+  it('anderes Item: nicht benutzbar → Meldung; benutzbar → Benutzen aus dem Feld; gefesselt → nichts', async () => {
+    const { itemDef } = await import('../src/server/inventory/catalog');
+    a.inv.addItem(2, 1);
+    await now('inventory_moveSlot', 0, 3, 0, 1, 1, 0);
+    await now('press_hotbar', 1);
+    expect(notes(1).at(-1)!.text).toBe('Stein kann nicht benutzt werden.');
+    await now('inventory_dropSlot', 0, 1, 1, 0);
+    const burger = itemDef(30)!;
+    burger.usable = true;
+    try {
+      a.inv.addItem(30, 2);
+      await now('inventory_moveSlot', 0, 3, 0, 1, 1, 0); // 1:1, 3:1
+      a.cuffed = true;
+      await now('press_hotbar', 1);
+      expect(a.inv.getItemAmount(30)).toBe(2);
+      a.cuffed = false;
+      await now('press_hotbar', 1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(a.inv.getItemAmount(30)).toBe(1);
+    } finally {
+      burger.usable = false;
+    }
+  });
+});

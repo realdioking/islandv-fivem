@@ -1,6 +1,6 @@
 # SLOTINV – Slot-Inventar mit Schnelltasten (Konzept, 15.12.2026)
 
-Status: **Phase 1 implementiert (15.12.2026)** – Server-Kern (`inventory/slot-layout.ts`, `slot-store.ts`, `slot-config.ts`), Migration V101, Anbindung an `ItemBag`/`CharacterInventory`/Tasche/Rucksack/Geben, Tests `tests/slot-inventory.test.ts`. Limits erst mit `inventory.slotsEnforced` (aus bis Phase 3). **Phase 2 implementiert (15.12.2026):** `inventory/slot-events.ts` (inventory_moveSlot/dropSlot/useSlot über die bestehenden Wege mit Slot-Hinweisen `SlotLayout.setHints`), Slot-Anordnung im Inventar-JSON (`slotLayouts`), Client-Weiterleitung, Tests in `tests/inventory-flow.test.ts`. **Phase 3 implementiert (15.12.2026):** Raster `ui/src/components/window/inventory/SlotGrid.vue` in `Inventory.vue` für Tasche, Rucksack, Kofferraum, Fraktionslager, Camper, Lager/Spind, Werkbank/Labor, Haus, Ausbau-Lager und Handschuhfach; CSS alt `style/inventory_slots.css`, neu `theme/windows/inventory_slots.css`; Tests `tests/ui-slotgrid.test.ts`. `inventory.slotsEnforced` bleibt bis zum Ingame-Test aus (Betreiber schaltet in /settings ein). Phasen 4–5 offen. Entscheidung: ADR-042.
+Status: **Phase 1 implementiert (15.12.2026)** – Server-Kern (`inventory/slot-layout.ts`, `slot-store.ts`, `slot-config.ts`), Migration V101, Anbindung an `ItemBag`/`CharacterInventory`/Tasche/Rucksack/Geben, Tests `tests/slot-inventory.test.ts`. Limits erst mit `inventory.slotsEnforced` (aus bis Phase 3). **Phase 2 implementiert (15.12.2026):** `inventory/slot-events.ts` (inventory_moveSlot/dropSlot/useSlot über die bestehenden Wege mit Slot-Hinweisen `SlotLayout.setHints`), Slot-Anordnung im Inventar-JSON (`slotLayouts`), Client-Weiterleitung, Tests in `tests/inventory-flow.test.ts`. **Phase 3 implementiert (15.12.2026):** Raster `ui/src/components/window/inventory/SlotGrid.vue` in `Inventory.vue` für Tasche, Rucksack, Kofferraum, Fraktionslager, Camper, Lager/Spind, Werkbank/Labor, Haus, Ausbau-Lager und Handschuhfach; CSS alt `style/inventory_slots.css`, neu `theme/windows/inventory_slots.css`; Tests `tests/ui-slotgrid.test.ts`. `inventory.slotsEnforced` bleibt bis zum Ingame-Test aus (Betreiber schaltet in /settings ein). **Phase 4 implementiert (15.12.2026):** `press_hotbar` (`keypress/special.ts`), Tasten . , - (`client/modules/keybinds.ts`), Minus-Zweitbelegung entfernt; Tests in `tests/inventory-flow.test.ts`. Phase 5 offen. Entscheidung: ADR-042.
 
 ## 1. Auftrag und Entscheidungen
 
@@ -195,7 +195,7 @@ Grobe Größe: Server ca. 800–1200 Zeilen inklusive Tests, Oberfläche ein Umb
 4. **Anzeige:** keine HUD-Leiste; die Schnelltasten-Slots sind die ersten drei Tasche-Slots mit Tastenbeschriftung
    im Inventar.
 
-Status: Phasen 1–3 umgesetzt, Phasen 4–5 offen.
+Status: Phasen 1–4 umgesetzt, Phase 5 offen.
 
 ## 10. Umsetzung Phase 2 (15.12.2026)
 
@@ -215,3 +215,13 @@ Status: Phasen 1–3 umgesetzt, Phasen 4–5 offen.
 - **Fremdes Inventar / Geben-Modus:** Raster nur lesend; Wegwerfen beim Durchsuchen über inventory_dropItem_other wie bisher.
 - **Server-Inventarnummern:** Lager-Panel 8 → Spind 14/15 (spindInv), Werkbank-Panel 9 → Labor 11 – gleiche Umrechnung wie moveitem.
 - **Design-Vorschau:** `ui/src/preview/fixtures.json` enthält eine Tasche mit Slot-Anordnung (localhost `?design=1&w=Inventory`).
+
+## 12. Umsetzung Phase 4 (15.12.2026)
+
+- **press_hotbar(index 0–2)** ersetzt press_dot/press_comma. Server prüft Index, Ping, tot, gefesselt (beide Arten), Gefängnis, laufende Benutzung.
+- **Weste (10/201) bzw. Erste-Hilfe-Kasten (1/365) im Feld:** bestehende quickUse-Logik (Animation, 5 s bzw. 3 s, Fortschritt), verbraucht genau dieses Item; der Abgang geht über den Slot-Hinweis aus dem gedrückten Feld.
+- **Anderes Item:** wie Benutzen aus dem Slot (useSlot → useItemFromPocket, alle Prüfungen einschließlich Tausch-Reservierung). Nicht benutzbar (Katalog `usable`) → kurze Meldung.
+- **Leeres Feld:** `.`/`,` verhalten sich wie bisher (Weste bzw. Verband aus Tasche oder Rucksack, Dienst-/Zivilvariante) – so geht die bisherige Funktion „Weste/Verband aus dem Rucksack“ nicht verloren. `-` meldet „nicht belegt“.
+- **Paintball/Fraktionskampf:** `.`/`,` geben Weste/Heilung ohne Item wie im Bestand, unabhängig von der Belegung.
+- **Client:** Bindungsnamen `press_dot`/`press_comma` bleiben (Umbelegungen der Spieler bleiben erhalten), neu `hotbar_3` auf MINUS; Bedingungen wie bisher (nicht gesperrt, kein Fenster offen, zu Fuß frei), 500-ms-Sperre je Taste.
+- **Startbelegung** Weste → `.`, Verband → `,` gibt es seit Phase 1 (`arrangeQuickSlots` beim ersten Aufbau der Anordnung).

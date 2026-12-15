@@ -15,6 +15,9 @@ import './support/fivem-server-globals';
 const STREIFEN_APPS = ['lspd', 'fib', 'GOVERMENT', 'army', 'driving', 'lsmc'];
 const STREIFEN_ACTIONS = ['streifenActive', 'streifen_create', 'streifen_update', 'streifen_delete', 'streifen_addMember', 'streifen_removeMember', 'streifen_setStatus', 'streifen_orten', 'streifen_anforderung'];
 export const REPLACED_EVENTS: Record<string, string> = {
+  // SLOTINV Phase 4 15.12.2026: Tasten . und , laufen über die Schnelltasten-Felder der Tasche
+  press_dot: 'SLOTINV press_hotbar(0)',
+  press_comma: 'SLOTINV press_hotbar(1)',
   // AKTEKLAERUNG 15.12.2026: Einträge ohne Fall/Begründung abgeschaltet (Betreiber: Akten nur als Fälle mit Pflicht-Begründung)
   laptop_lspd_giveCrime: 'AKTEFALL: laptop_<p>_akteCaseCreate/akteCaseAdd (Fall mit Begründung)',
   laptop_fib_giveCrime: 'AKTEFALL: laptop_<p>_akteCaseCreate/akteCaseAdd (Fall mit Begründung)',

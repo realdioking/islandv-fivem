@@ -15,6 +15,13 @@ import { phoneRinging } from './phone-island';
 
 let keycooldown = false;
 const pressed = new Set<string>();
+/** SLOTINV Phase 4: Schnelltasten [Standardtaste, Bindungsname, Tasche-Slot] – dot/comma wie bisher (Umbelegungen bleiben) */
+export const HOTBAR_BINDINGS = [
+  ['PERIOD', 'press_dot', 0],
+  ['COMMA', 'press_comma', 1],
+  ['MINUS', 'hotbar_3', 2],
+] as const;
+const HOTBAR_LABELS = ['.', ',', '-'] as const;
 
 /**
  * cooldown(key): 500 ms Sperre. Bestand setzte das Tastenflag nur zurück, wenn gerade keine andere Sperre lief;
@@ -440,22 +447,18 @@ export function initKeybinds(): void {
 
   // Nummernblock 0–9: Slot 1–9 abspielen, 0 abbrechen (Server: character/animation-menu.ts; im Bestand ohne Server-Handler, BUG-23)
   for (let n = 0; n <= 9; n++) bindKey(`numpad${n}`, `Animation ${n}`, `NUMPAD${n}`, () => pressNumpad(n));
-  // Minus = Nummernblock 0
-  bindKey('minus', 'Animation 0 (Minus)', 'MINUS', () => pressNumpad(0));
-
-  // Punkt / Komma – Item-Schnelltasten (Weste / Verband)
-  for (const [key, ev, label] of [
-    ['PERIOD', 'press_dot', 'Schutzweste'],
-    ['COMMA', 'press_comma', 'Verbandskasten'],
-  ] as const) {
-    bindKey(ev, label, key, () => {
+  // SLOTINV Phase 4 (15.12.2026): Punkt / Komma / Minus = Schnelltasten-Slots 1–3 der Tasche (press_hotbar).
+  // Die frühere Zweitbelegung Minus = Animation abbrechen entfällt (Betreiberentscheidung, Spec §6) – Numpad 0 bleibt.
+  // Bisherige Bindungsnamen dot/comma bleiben, damit umgelegte Tasten der Spieler erhalten bleiben.
+  for (const [key, name, index] of HOTBAR_BINDINGS) {
+    bindKey(name, `Schnelltaste ${index + 1} (Inventar-Feld „${HOTBAR_LABELS[index]}“)`, key, () => {
       player.clearAFK();
       if (blocked() || windows.window !== '') return;
-      if (onFootFree()) {
-        callRemote(ev);
-        pressed.add(ev);
-        cooldown(ev);
-      }
+      const ev = `press_hotbar_${index}`;
+      if (pressed.has(ev) || !onFootFree()) return;
+      pressed.add(ev);
+      callRemote('press_hotbar', index);
+      cooldown(ev);
     });
   }
 
