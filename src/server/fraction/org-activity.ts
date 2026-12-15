@@ -36,7 +36,7 @@ import type { StaffTools } from './service-log';
  *   jeweiligen Zeitraum berechnet (activityTotals).
  *
  * Leitung (sieht alle Mitglieder und das Protokoll): Gang ab Rang orgActivity.gangLeadMinRank (Standard 10 = Leitung der
- * Darknet-App, LEAD_RANK in laptop/darknet.ts), Unternehmen der Besitzer, Manager nur mit orgActivity.businessManagersLead.
+ * Darknet-App, LEAD_RANK in laptop/darknet.ts), Unternehmen der Besitzer, Manager auch (orgActivity.businessManagersLead, Standard an seit 15.12.2026).
  */
 const log = createLogger('org-activity');
 const CATEGORY = 'Aktivität & Protokoll (Gangs/Unternehmen)';
@@ -69,7 +69,7 @@ export const ORG_ACTIVITY_SETTINGS = {
     category: CATEGORY,
     hint: 'aus = nur der Besitzer; eigene Aktivität sieht jedes Mitglied',
     type: 'bool',
-    default: false,
+    default: true, // 15.12.2026 Betreiber: „bei Firmen soll es auch der Manager sehen“
   }),
   retentionDays: defineSetting({
     key: 'orgActivity.retentionDays',

@@ -3601,6 +3601,41 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "37. Funk P2T und Kanalwechsel (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "98fgks",
+       "text": "Funk nach dem Einloggen öffnen: Knopf zeigt „P2T“; „On“ mit Kanal 200 → funkt nur beim Halten",
+       "done": false
+      },
+      {
+       "id": "r24kae",
+       "text": "Im Kanal 100 „101“ eintragen, „On“: Meldung „gewechselt“, Anzeige 101; Partner in 101 hören einen, in 100 nicht mehr; Funk-HUD 100 aktualisiert sofort",
+       "done": false
+      },
+      {
+       "id": "wa97wx",
+       "text": "„On“ mit demselben Kanal: keine Meldung, alles läuft weiter; gesperrter Fraktions-/Admin-Kanal → rote Meldung, man bleibt im alten Kanal",
+       "done": false
+      },
+      {
+       "id": "hyk6rb",
+       "text": "Im Dauerfunk („D“) wechseln: funkt im neuen Kanal weiter; gedrücktes P2T beim Wechsel bleibt nicht hängen",
+       "done": false
+      },
+      {
+       "id": "hztwhj",
+       "text": "Unternehmen: Manager sieht Aktivität aller Mitglieder und das Protokoll",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

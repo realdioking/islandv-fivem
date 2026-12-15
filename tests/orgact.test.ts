@@ -277,7 +277,9 @@ describe('Aktivität – Rechte eigen/Leitung', () => {
     expect(lastData(2, 'laptop_activity_setData')!.win).toBe('detail');
   });
 
-  it('Unternehmen: Besitzer sieht alle, Manager nur mit Einstellung, Mitarbeiter nur sich', async () => {
+  it('Unternehmen: Besitzer sieht alle, Manager per Einstellung (Standard an), Mitarbeiter nur sich', async () => {
+    expect(OA.ORG_ACTIVITY_SETTINGS.businessManagersLead.get()).toBe(true); // 15.12.2026 Betreiber: Manager sehen mit
+    await settings.setSetting(fakeDb, 'orgActivity.businessManagersLead', false, 1);
     await call('laptop_activity_open', 3, 'business');
     const o = lastData(3, 'laptop_activity_setData')!;
     expect(o.data).toMatchObject({ isLeader: true, orgLabel: 'Testfirma' });
@@ -326,6 +328,7 @@ describe('Protokoll – Gangs und Unternehmen', () => {
       }
       return businessRespond(sql, params) ?? [];
     };
+    await settings.setSetting(fakeDb, 'orgActivity.businessManagersLead', false, 1);
     await call('laptop_servicelog_open', 5, 300, '', 0, 'business');
     expect(lastData(5, 'laptop_servicelog_setData')).toMatchObject({ win: 'error', data: { message: 'Nur der Besitzer sieht das Protokoll.' } });
     await call('laptop_servicelog_open', 3, 500, 'firma', 0, 'business');

@@ -215,7 +215,63 @@ describe('Funk', () => {
     expect(notes(1)).toContain('Du hast das Funkgerät ausgeschaltet!');
   });
 
-  it('fremder Fraktionskanal, Adminfunk, ohne Funkgerät, schon im Kanal, Senden ohne Kanal (SEC-80)', async () => {
+  it('FUNKWECHSEL 15.12.2026: „On“ im Kanal wechselt direkt, Rechte des neuen Kanals bleiben geprüft', async () => {
+    a.duty = true; // Staatskanäle 100–110 nur im Dienst (SEC-79)
+    b.duty = true;
+    await fire('funk_setFunkKanal', 1, 100, true);
+    await fire('funk_setFunkKanal', 2, 100, true);
+    expect(to(1, 'funk_setdata').at(-1)!.args).toEqual([100, true]);
+    await fire('funk_activateFunk', 1); // PTT gedrückt, dann ohne Loslassen umschalten
+    emitted.length = 0;
+    executed.length = 0;
+    await fire('funk_setFunkKanal', 1, 101, true);
+    expect(a.player.serverShared('funkKanal')).toBe(101);
+    expect(a.player.serverShared('funkPushToTalk')).toBe(true);
+    expect(a.player.serverShared('funkStayOnline')).toBe(false);
+    expect(a.player.serverShared('funkPressPushToTalk')).toBe(false); // hängendes PTT zurückgesetzt
+    expect(to(1, 'funk_setdata').at(-1)!.args).toEqual([101, true]);
+    expect(notes(1)).toEqual(['Du hast in Funkkanal 101 gewechselt!']);
+    expect(executed.filter((e) => e.sql.includes('log_funk')).map((e) => e.params)).toEqual([[100, 101]]);
+    // alter Kanal bekommt sofort die neue Mitgliederliste, neuer Kanal ebenso
+    const last = (src: number) => JSON.parse(String(to(src, 'voice_radio').at(-1)!.args[0])) as { members: number[]; channel: number };
+    expect(last(2).members).toEqual([2]);
+    expect(last(1)).toMatchObject({ members: [1], channel: 101 });
+    expect(Vo.talkTimeMs(1)).toBe(0);
+
+    // gleicher Kanal: nichts ändert sich (kein Log, keine Meldung, Modus bleibt), nur Fensterdaten
+    emitted.length = 0;
+    executed.length = 0;
+    await fire('funk_setFunkKanal', 1, 101, false);
+    expect(a.player.serverShared('funkKanal')).toBe(101);
+    expect(a.player.serverShared('funkPushToTalk')).toBe(true);
+    expect(notes(1)).toEqual([]);
+    expect(executed).toHaveLength(0);
+    expect(to(1, 'stats_setFunk')).toHaveLength(0);
+    expect(to(1, 'funk_setdata').at(-1)!.args).toEqual([101, true]);
+
+    // Wechsel mit Modus aus dem Fenster (D)
+    await fire('funk_setFunkKanal', 1, 4242, false);
+    expect(a.player.serverShared('funkKanal')).toBe(4242);
+    expect(a.player.serverShared('funkStayOnline')).toBe(true);
+    expect(to(1, 'funk_setdata').at(-1)!.args).toEqual([4242, false]);
+
+    // gesperrter Kanal (fremde Fraktion 20, kein Admin-Recht): bleibt im alten Kanal, Fenster zeigt ihn wieder
+    emitted.length = 0;
+    executed.length = 0;
+    await fire('funk_setFunkKanal', 1, 20003, true);
+    await fire('funk_setFunkKanal', 1, 1337, true);
+    expect(a.player.serverShared('funkKanal')).toBe(4242);
+    expect(a.player.serverShared('funkStayOnline')).toBe(true);
+    expect(notes(1)).toEqual(['Du konntest den Funk nicht betreten!', 'Du konntest den Funk nicht betreten!']);
+    expect(to(1, 'funk_setdata').map((e) => e.args)).toEqual([[4242, false], [4242, false]]);
+    expect(executed).toHaveLength(0);
+    a.duty = false;
+    await fire('funk_setFunkOffline', 1);
+    await fire('funk_setFunkOffline', 2);
+    expect(to(1, 'funk_setdata').at(-1)!.args).toEqual([-1]);
+  });
+
+  it('fremder Fraktionskanal, Adminfunk, ohne Funkgerät, Kanalwechsel, Senden ohne Kanal (SEC-80)', async () => {
     await fire('funk_setFunkKanal', 3, 1003, true);
     expect(notes(3)).toContain('Du konntest den Funk nicht betreten!');
     await fire('funk_setFunkKanal', 3, 1337, true);
@@ -231,7 +287,12 @@ describe('Funk', () => {
     expect(b.player.serverShared('funkPressPushToTalk')).toBe(false);
     await fire('funk_setFunkKanal', 1, 55, true);
     await fire('funk_setFunkKanal', 1, 56, true);
-    expect(a.player.serverShared('funkKanal')).toBe(55);
+    // FUNKWECHSEL 15.12.2026: vorher blieb man in 55 (erst „Off“ nötig), jetzt direkter Wechsel
+    expect(a.player.serverShared('funkKanal')).toBe(56);
+    // ohne Funkgerät auch kein Wechsel
+    a.inv.removeItems();
+    await fire('funk_setFunkKanal', 1, 57, true);
+    expect(a.player.serverShared('funkKanal')).toBe(56);
   });
 
   it('F4 öffnet das Funkfenster nur mit Funkgerät und nicht beim Angeln', async () => {

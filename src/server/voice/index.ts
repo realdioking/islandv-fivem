@@ -207,31 +207,61 @@ function setMode(p: IvPlayer, ptt: boolean): void {
   p.triggerEvent('stats_setFunk', ptt ? 3 : 1);
 }
 
+/**
+ * Funk-Fensterdaten an den Client: Kanal und – im Kanal – der Modus laut Server (true = P2T). FUNKWECHSEL 15.12.2026:
+ * vorher nur der Kanal; der Client nahm den Modus aus seinem eigenen Merker, der nach abgelehntem Betreten oder
+ * Kanalwechsel vom Server abweichen konnte.
+ */
+function sendFunkData(p: IvPlayer): void {
+  const ch = channelOf(p);
+  if (ch === -1) p.triggerEvent('funk_setdata', -1);
+  else p.triggerEvent('funk_setdata', ch, (p.serverShared('funkPushToTalk') as boolean | undefined) === true);
+}
+
+/** Darf der Spieler diesen Kanal betreten? Funkgerät + Admin-Recht (1337) bzw. Kanalrechte (SEC-79) – wie bisher */
+function mayEnter(p: IvPlayer, c: Character, ch: number): boolean {
+  if (!c.inv.hasItem(ITEM_RADIO)) return false;
+  return ch === ADMIN_CHANNEL ? can(p, R.adminChannel) : channelAllowed(c, ch);
+}
+
+/**
+ * Funk betreten bzw. Kanal wechseln (FunkEvent.cs setFunkKanal).
+ *
+ * FUNKWECHSEL 15.12.2026 (Betreiberwunsch „wenn ich beispielsweise 100 bin und dann 101 eintrage und direkt On drücke
+ * auch schon gewechselt wird“): Bestand (`if funkKanal == -1`) und Port bis 6afc6b2 ignorierten „On“, solange man in
+ * einem Kanal war – man musste erst „Off“ drücken. Jetzt:
+ * - gleicher Kanal: nichts ändern (kein Log, kein Piepton, Modus bleibt), nur die Fensterdaten neu senden;
+ * - anderer Kanal: Rechte für den NEUEN Kanal unverändert prüfen (Funkgerät, Admin-Recht, SEC-79). Abgelehnt → im
+ *   alten Kanal bleiben (rote Meldung wie beim Betreten, Fenster zeigt wieder den alten Kanal). Erlaubt → direkt
+ *   umschalten: gedrücktes PTT zurücksetzen (pma sendete sonst im neuen Kanal weiter), Sprechzeit neu (gilt je Kanal,
+ *   wie bei leaveChannel), pma bekommt den neuen Kanal (setPlayerRadio nimmt ihn dort aus dem alten), alter und neuer
+ *   Kanal erhalten sofort ihre Mitgliederliste. Modus laut Fenster (P2T/D). Log in log_funk wie beim Betreten.
+ */
 export function joinChannel(p: IvPlayer, c: Character, ch: number, ptt: boolean): void {
-  if ((p.serverShared('funkKanal') as number | undefined) !== -1 && (p.serverShared('funkKanal') as number | undefined) !== undefined) return;
-  if (!c.inv.hasItem(ITEM_RADIO)) return;
-  if (ch === ADMIN_CHANNEL) {
-    if (!can(p, R.adminChannel)) {
-      notify(p, 'red', 'Funk', 'Du konntest den Funk nicht betreten!');
-      return;
-    }
-    p.setShared('funkKanal', ch);
-    applyRadio(p);
-    setMode(p, ptt);
-    p.triggerEvent('funk_setdata', ch);
-    pushChannel(ch);
+  const before = channelOf(p);
+  if (before === ch) {
+    sendFunkData(p);
     return;
   }
-  if (!channelAllowed(c, ch)) {
-    notify(p, 'red', 'Funk', 'Du konntest den Funk nicht betreten!');
+  if (!mayEnter(p, c, ch)) {
+    // ohne Funkgerät wie bisher still; sonst Meldung wie beim Betreten
+    if (c.inv.hasItem(ITEM_RADIO)) notify(p, 'red', 'Funk', 'Du konntest den Funk nicht betreten!');
+    if (before !== -1) sendFunkData(p);
     return;
+  }
+  if (before !== -1) {
+    p.setShared('funkPressPushToTalk', false);
+    talkLog.delete(p.id);
   }
   p.setShared('funkKanal', ch);
   applyRadio(p);
   setMode(p, ptt);
-  p.triggerEvent('funk_setdata', ch);
+  sendFunkData(p);
+  if (before !== -1) pushChannel(before);
   pushChannel(ch);
-  notify(p, 'green', 'Funk', 'Du hast den Funk betreten!');
+  // Admin-Kanal: wie bisher ohne Meldung und ohne log_funk
+  if (ch === ADMIN_CHANNEL) return;
+  notify(p, 'green', 'Funk', before === -1 ? 'Du hast den Funk betreten!' : `Du hast in Funkkanal ${ch} gewechselt!`);
   void db()
     .execute('INSERT INTO `log_funk` (`characterID`, `funk`, `dateTime`) VALUES (?, ?, NOW())', [c.characterId, ch])
     .catch((e) => log.error('Funk-Log', e));
@@ -267,7 +297,7 @@ export function activate(p: IvPlayer, c: Character): void {
   pushChannel(channelOf(p));
   if ((p.serverShared('funkPushToTalk') as boolean | undefined) !== true) return;
   radioAnim(p, c);
-  p.triggerEvent('funk_setdata', channelOf(p));
+  sendFunkData(p);
   p.triggerEvent('stats_setFunk', 2);
   const ch = channelOf(p);
   if (ch !== 0) for (const o of players.all()) if (channelOf(o) === ch) o.triggerEvent('sound_play', 'police-beep', 5, false);
@@ -475,7 +505,7 @@ export function registerVoice(): void {
   };
   onClient('funk_setFunkKanal', [arg.int(0, 999_999), arg.bool()] as const, withChar(joinChannel));
   onClient('funk_setFunkOffline', [], (p) => leaveChannel(p));
-  onClient('funk_requestData', [], (p) => p.triggerEvent('funk_setdata', channelOf(p)));
+  onClient('funk_requestData', [], (p) => sendFunkData(p));
   onClient('funk_playAnim', [], withChar((p, c) => {
     if (!c.inv.hasItem(ITEM_RADIO) || GetVehiclePedIsIn(p.ped, false) !== 0) return;
     playAnimation(c, 'random@arrests', 'generic_radio_chatter', { flag: 49, duration: -1 });

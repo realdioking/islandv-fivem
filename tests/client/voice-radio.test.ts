@@ -57,3 +57,18 @@ describe('voice_radio → Funk-HUD (13.12.2026)', () => {
     expect(JSON.parse(V.parseRadio(JSON.stringify({ members: [1], hud: 5 })).hud)).toEqual({ speakers: [], hud: {} });
   });
 });
+
+describe('FUNKWECHSEL 15.12.2026: Funk-Fenster Standard P2T, Modus laut Server', () => {
+  it('Standard ist Push-to-Talk (Bestand: Dauerfunk „D“)', async () => {
+    const { localPlayer: player } = await import('../../src/client/core/player-state');
+    expect(player.hasPushToTalk).toBe(true);
+  });
+  it('im Kanal gilt der vom Server gemeldete Modus, ohne Kanal oder ohne Angabe der eigene Merker', () => {
+    expect(V.funkWindowPtt(101, false, true)).toBe(false);
+    expect(V.funkWindowPtt(101, true, false)).toBe(true);
+    expect(V.funkWindowPtt(0, false, true)).toBe(false); // Kanal 0 ist ein Kanal
+    expect(V.funkWindowPtt(-1, false, true)).toBe(true);
+    expect(V.funkWindowPtt(101, undefined, true)).toBe(true);
+    expect(V.funkWindowPtt(101, 'false', true)).toBe(true);
+  });
+});

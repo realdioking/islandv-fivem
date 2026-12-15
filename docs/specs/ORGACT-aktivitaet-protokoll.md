@@ -23,7 +23,7 @@ Umsetzung des abgestimmten Vorschlags:
 | Organisation | Leitung (alle Mitglieder + Protokoll) | Einstellung |
 |---|---|---|
 | Gang (Fraktion ab ID 11, wie Darknet-App) | Rang ≥ `orgActivity.gangLeadMinRank` (Standard **10** = Gang-Leitung `LEAD_RANK` der Darknet-App, „Verwalten“), nicht suspendiert | 0–12 |
-| Unternehmen | Besitzer; Manager nur mit `orgActivity.businessManagersLead` (Standard **aus**, wie `social.orgBusinessManagers`) | bool |
+| Unternehmen | Besitzer und Manager (`orgActivity.businessManagersLead`, Standard **an** seit 15.12.2026 – Betreiber; abschaltbar) | bool |
 
 Eigene Aktivität sieht jedes Mitglied. Organisation kommt immer aus dem Charakter, nie vom Client; das Ziel muss
 Mitglied derselben Gang / desselben Unternehmens sein. Alle Abfragen: Kosten 2 (Ratenlimit wie Dienstzeiten).

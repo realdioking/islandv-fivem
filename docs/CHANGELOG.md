@@ -7,6 +7,13 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+
+## 15.12.2026 – Funk P2T/Kanalwechsel, Firmen-Manager
+
+- Geändert: Das Funkgerät steht beim ersten Öffnen auf „P2T“ (Push-to-Talk) statt „D“ (Dauerfunk); die zuletzt gewählte Einstellung gilt bis zum Ausloggen.
+- Geändert: Funkkanal direkt wechseln – im Kanal neuen Kanal eintragen und „On“ drücken, ohne vorher „Off“ (gesperrte Kanäle bleiben gesperrt, man bleibt dann im alten Kanal). Meldung „Du hast in Funkkanal N gewechselt!“.
+- Geändert: In Unternehmen sehen jetzt auch Manager Aktivität aller Mitglieder und das Protokoll (`orgActivity.businessManagersLead`, Standard an).
+
 ## 15.12.2026 – Akten als Fälle, Streifen/Einsatz/Akten als eigene Tablet-Apps
 
 - Neu: Akten werden als „Fall“ angelegt – Pflicht-Begründung (z. B. „Raubüberfall Juwelier“, max. 80 Zeichen), Beamter (Name/Dienstnummer), Fraktion, Datum; die Personenakte zeigt Fälle als aufklappbare Gruppen mit Summen und Status (Offen/Fallüberprüfung/Erledigt/Altbestand).

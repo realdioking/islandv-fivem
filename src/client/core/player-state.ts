@@ -52,8 +52,12 @@ class LocalPlayer {
   inVehicle = false;
   seat = -3;
   chat = false;
-  /** Funk: Push-to-Talk (gesetzt vom Funk-Modul, PLY-06 liest es für die Pfeil-runter-Taste) */
-  hasPushToTalk = false;
+  /**
+   * Funk: Push-to-Talk (gesetzt vom Funk-Modul, PLY-06 liest es für die Pfeil-runter-Taste).
+   * FUNKWECHSEL 15.12.2026 (Betreiberwunsch „Beim funk ist immer D als standard änder das mal auf P2T“): Standard P2T.
+   * Bestand: undefined (= Dauerfunk „D“ im Funk-Fenster), Port bis 6afc6b2: false.
+   */
+  hasPushToTalk = true;
   ownInv = true;
   giveItem = false;
   showIsland = false;

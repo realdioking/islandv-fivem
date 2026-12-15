@@ -310,6 +310,15 @@ function syncTick(): void {
   }
 }
 
+/**
+ * FUNKWECHSEL 15.12.2026: Modus fürs Funk-Fenster (true = P2T). Im Kanal gilt der vom Server mit funk_setdata gemeldete
+ * Modus (der eigene Merker konnte nach abgelehntem Betreten/Wechsel abweichen), ohne Kanal der eigene Merker
+ * (Standard P2T, core/player-state.ts; letzte Wahl gilt bis Sitzungsende wie im Bestand).
+ */
+export function funkWindowPtt(channel: number, serverPtt: unknown, current: boolean): boolean {
+  return channel !== -1 && typeof serverPtt === 'boolean' ? serverPtt : current;
+}
+
 /** module/window/funk/index.js: Fenster → Server, Pfeil links/rechts */
 function initFunkWindow(): void {
   const kanal = () => (LocalPlayer.state.funkKanal as number | undefined) ?? -1;
@@ -317,8 +326,9 @@ function initFunkWindow(): void {
     if (kanal() !== -1) callRemote('funk_setFunkOffline');
   });
   onEvent('funk_requestData', () => callRemote('funk_requestData'));
+  // FUNKWECHSEL 15.12.2026: „On“ auch im Kanal weiterreichen – der Server wechselt direkt (Rechte für den neuen Kanal
+  // prüft er wie beim Betreten; gleicher Kanal ändert nichts). Bestand/Port bis 6afc6b2: im Kanal ignoriert.
   onEvent('funk_setFunkKanal', (canal: unknown, ptt: unknown) => {
-    if (kanal() !== -1) return;
     callRemote('funk_setFunkKanal', Math.trunc(Number(canal)), Boolean(ptt));
     player.hasPushToTalk = Boolean(ptt);
   });
@@ -326,7 +336,11 @@ function initFunkWindow(): void {
     callRemote('funk_changePushToTalk');
     player.hasPushToTalk = !player.hasPushToTalk;
   });
-  onEvent('funk_setdata', (data: unknown) => callComponent('Funk', 'setData', [Number(data), player.hasPushToTalk]));
+  onEvent('funk_setdata', (data: unknown, ptt: unknown) => {
+    const ch = Number(data);
+    player.hasPushToTalk = funkWindowPtt(ch, ptt, player.hasPushToTalk);
+    callComponent('Funk', 'setData', [ch, player.hasPushToTalk]);
+  });
   let lastFunkChannel = 0;
   bindKey('funk_left', 'Funk: Dauer → PTT → aus', 'LEFT', () => {
     // 13.12.2026: Pfeiltasten gehören dem offenen NativeUI-Menü (modules/nativeui.ts) – Funk nicht nebenbei umschalten

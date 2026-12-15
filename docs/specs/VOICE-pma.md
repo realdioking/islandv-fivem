@@ -217,3 +217,31 @@ Begründung je Zeile:
 - VOICESEC Reichweite: pma nimmt bei nativem Audio Spieler bis 3 × Reichweite ins Ziel – messen, bis wohin Flüstern/
   Normal/Schreien tatsächlich hörbar ist; danach ggf. `overrideProximityCheck` auf genau die Reichweite (Betreiber).
 - VOICESEC pma-Neustart (`restart pma-voice` bei laufendem Funk/Telefonat): Funk und Telefon gehen nach ~1 s wieder.
+
+## 8. FUNKWECHSEL 15.12.2026 – Standard P2T, Kanalwechsel ohne „Off“
+
+Betreiberwunsch (wörtlich): „Beim funk ist immer D als standard änder das mal auf P2T, wenn ich in einem funk kanal bin
+muss ich erst off machen dann kanal wechseln und On drücken mach das wenn ich beispielsweise 100 bin und dann 101
+eintrage und direkt On drücke auch schon gewechselt wird.“
+
+Stand: Code implementiert, tsc (server/client/tests/tests-client) fehlerfrei, Vitest erfolgreich. **Ingame nicht getestet.**
+
+**Standardmodus (Ursache/Bestand):** Der Modus im Funk-Fenster kommt aus dem Client-Merker `hasPushToTalk`
+(`funk_setdata` → `Funk.setData(kanal, hasPushToTalk)`; `Funk.vue` hat zwar `pushToTalk: true`, `mounted` holt aber
+sofort die Daten und überschreibt ihn). Bestand: `player.hasPushToTalk` war nie initialisiert (`undefined` → „D“),
+Port: `false`. Er wird nicht gespeichert (keine DB, kein KVP), gilt je Sitzung; der Server hat keinen eigenen
+Standard (Modus kommt mit `funk_setFunkKanal`, beim Ausschalten setzt er nur „aus“). Jetzt: Standard `true` (P2T) in
+`client/core/player-state.ts`; die letzte Wahl gilt weiter bis Sitzungsende (wie Bestand). Pfeil rechts aus „aus“
+betrat schon immer mit P2T (unverändert).
+
+**Kanalwechsel:** Bestand (`FunkEvent.cs`: nur bei `funkKanal == -1`) und Port ignorierten „On“ im Kanal (Client und
+Server). Jetzt (`server/voice/index.ts` `joinChannel`):
+- gleicher Kanal → nichts ändern (kein `log_funk`, keine Meldung, kein Moduswechsel), nur `funk_setdata` neu;
+- anderer Kanal → Rechte für den neuen Kanal unverändert (Funkgerät, Admin-Recht 1337, `channelAllowed`/SEC-79);
+  abgelehnt → im alten Kanal bleiben, rote Meldung, Fenster zeigt wieder den alten Kanal; erlaubt → direkt: hängendes
+  PTT (`funkPressPushToTalk`) zurück, Sprechzeit (Funk-HUD) neu, `applyRadio` (pma `setPlayerRadio` über
+  `islandv:pma:setPlayerRadio`, nimmt den Spieler aus dem alten pma-Kanal; `addChannelCheck` für den neuen), Modus
+  laut Fenster, Funk-HUD alter und neuer Kanal sofort (`pushChannel`), `log_funk`, Meldung „Du hast in Funkkanal N
+  gewechselt!“. Admin-Kanal wie bisher ohne Meldung/Log. Kein pma-Patch nötig.
+- `funk_setdata(kanal, ptt)`: im Kanal sendet der Server jetzt den Modus mit (zweites Argument, abwärtskompatibel);
+  der Client übernimmt ihn (`funkWindowPtt`), damit Fenster/Pfeiltaste nach abgelehntem Wechsel nicht abweichen.
