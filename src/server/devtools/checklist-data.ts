@@ -4423,6 +4423,26 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "57. Neue Item-Icons (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "13mpbzz",
+       "text": "Inventar (alt + neu), Shop und Warenübersicht zeigen die neuen Icons; keine leeren/kaputten Bilder",
+       "done": false
+      },
+      {
+       "id": "6i8hvu",
+       "text": "Icons sind in den Slots gut erkennbar (besonders Tuning-Kits, Medikamente, Waffen)",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

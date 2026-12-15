@@ -170,6 +170,7 @@
 </template>
 
 <script>
+    import { itemIconPath } from './inventory/item-icon.js'
     import Windows from "../windows.js"
 
     export default Windows.register({
@@ -224,7 +225,7 @@
         },
         methods: {
             path: function (img) {
-                return 'icons/items/' + img
+                return itemIconPath(img)
             },
             addAmount: function (data) {
                 if (data.amount == 0) {

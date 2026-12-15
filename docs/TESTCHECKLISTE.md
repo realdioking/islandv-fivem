@@ -884,6 +884,11 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] /schmuggel zeigt die neuen Routen (Paleto→Chumash, Chumash→Vespucci, LSIA→Sandy, Sandy-Heli→Cayo); Start- und Abgabepunkte erreichbar
 - [ ] Hehler-Peds an Hafen Terminal, Paleto Bay, Sandy Shores, Cypress Flats stehen auf dem Boden und nicht in Wänden (sonst /hehleradmin verschieben)
 
+## 57. Neue Item-Icons (15.12.2026)
+
+- [ ] Inventar (alt + neu), Shop und Warenübersicht zeigen die neuen Icons; keine leeren/kaputten Bilder
+- [ ] Icons sind in den Slots gut erkennbar (besonders Tuning-Kits, Medikamente, Waffen)
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

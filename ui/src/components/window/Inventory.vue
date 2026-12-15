@@ -1759,6 +1759,7 @@
 </template>
 
 <script>
+    import { itemIconPath } from './inventory/item-icon.js'
     import Windows from "../windows.js"
     import SlotGrid from "./inventory/SlotGrid.vue"
 
@@ -1923,7 +1924,7 @@
                 this.throwawayAmount = 0
             },
             path: function (img) {
-                return 'icons/items/' + img
+                return itemIconPath(img)
             },
             setInventoryWeight: function () {
                 this.inventoryWeight = 0.0;

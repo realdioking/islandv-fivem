@@ -16,7 +16,7 @@
                 @dblclick="cell.stack && $emit('cell-use', cellPayload(cell))"
                 @contextmenu.prevent="cell.stack && $emit('cell-menu', cellPayload(cell), $event)">
                 <span v-if="cell.quick" class="slot_key">{{ cell.key }}</span>
-                <img v-if="cell.item" class="slot_img" :src="'icons/items/' + cell.item.image" draggable="false">
+                <img v-if="cell.item" class="slot_img" :src="iconPath(cell.item.image)" draggable="false">
                 <span v-else-if="cell.stack" class="slot_unknown">?</span>
                 <span v-if="cell.stack && cell.stack.amount > 1" class="slot_amount">{{ cell.stack.amount }}</span>
             </div>
@@ -25,6 +25,7 @@
 </template>
 
 <script>
+    import { itemIconPath } from './item-icon.js'
     /** Tastenbeschriftung der Schnelltasten-Slots (Konzept §6: Slot 1 = „.“, 2 = „,“, 3 = „-“) */
     export const QUICK_KEYS = ['.', ',', '-']
 
@@ -89,6 +90,9 @@
             },
         },
         methods: {
+            iconPath: function (img) {
+                return itemIconPath(img)
+            },
             cellPayload: function (cell) {
                 return { panel: this.panel, slot: cell.slot, itemId: cell.stack.itemId, amount: cell.stack.amount, item: cell.item }
             },

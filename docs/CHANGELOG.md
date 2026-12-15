@@ -10,6 +10,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Neue Item-Icons
+
+- Neu: Alle Items haben ein einheitliches, selbst gezeichnetes Icon-Set (366 SVG-Icons im gleichen Stil) – in beiden Designs, im Inventar, im Shop und in der Warenübersicht. Die bisherigen Bilder bleiben als Original erhalten.
+
 ## 15.12.2026 – Diebstahl-Fahrzeuge am Straßenrand, Schmuggel- und Hehler-Standorte
 
 - Neu: Über den Tag verteilt stehen herrenlose Fahrzeuge am Straßenrand, die man mit dem Dietrich aufbrechen kann (Standard 30 pro Tag; Anzahl, Lebensdauer, Abstand und Klassenanteile in /settings → Fahrzeugdiebstahl). Sie erscheinen in der Nähe von Spielern irgendwo auf der Karte.

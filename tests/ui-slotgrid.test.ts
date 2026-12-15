@@ -220,3 +220,28 @@ describe('Inventory.vue: Lager ohne Anordnung als Raster (Phase 5)', () => {
     expect(triggers[1]).toEqual(['inventory_dropItem', 2, 1, 4, 0]);
   });
 });
+
+describe('ICONS 15.12.2026: SVG-Set für alle Items', () => {
+  it('Pfad: PNG aus der Datenbank → gleichnamige SVG; leer → blank', async () => {
+    // @ts-expect-error – UI-Modul ohne Typen (Vue-2-Oberfläche, reines JS)
+    const { itemIconPath } = (await import('../ui/src/components/window/inventory/item-icon.js')) as { itemIconPath: (i: string) => string };
+    expect(itemIconPath('eat/burger.png')).toBe('icons/items/eat/burger.svg');
+    expect(itemIconPath('valuables/ring.svg')).toBe('icons/items/valuables/ring.svg');
+    expect(itemIconPath('')).toBe('icons/items/blank.svg');
+  });
+  it('zu jeder PNG gibt es eine SVG ohne Skript/Bild/Text, viewBox 64', async () => {
+    const { readdirSync, statSync, existsSync, readFileSync: rd } = await import('node:fs');
+    const base = join(process.cwd(), 'ui/public/icons/items');
+    const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
+    const files = walk(base);
+    // auf dem Server liegen die PNGs nicht im Repository – dann prüfen wir nur die SVGs
+    for (const png of files.filter((f) => f.endsWith('.png'))) expect(existsSync(png.replace(/\.png$/, '.svg')), png).toBe(true);
+    const svgs = files.filter((f) => f.endsWith('.svg'));
+    expect(svgs.length).toBeGreaterThan(300);
+    for (const f of svgs) {
+      const s = rd(f, 'utf8');
+      expect(s, f).toContain('viewBox="0 0 64 64"');
+      expect(/<script|<image|<text|href=|<foreignObject/.test(s), f).toBe(false);
+    }
+  });
+});
