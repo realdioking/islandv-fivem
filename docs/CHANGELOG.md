@@ -10,6 +10,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Einrichtung der Safehouse-Anwesen
+
+- Behoben: The Vinewood Residence, Richman Villa (Rockford Hills) und Tongva Estate („A Safehouse in the Hills“) waren innen leer. Die Gebäude-IPLs laden nur die Hülle; die Einrichtung sind Entity-Sets. Jetzt wird beim Start die Standard-Einrichtung laut bob74_ipl gesetzt: Stil „cali“, Wallpaper „deco“, Tönung „cream“, Assistent, Katze und Hundenapf.
+
 ## 16.12.2026 – Item-Aktionen ohne Scrollen
 
 - Geändert: Die Buttons des angeklickten Items (Benutzen, Teilen, Geben, Wegwerfen) stehen nicht mehr unter dem Raster im Scrollbereich, sondern fest an der Stelle der Leiste „Waffe wegwerfen / Waffe zerlegen“. Diese Leiste ist ausgeblendet, solange ein Item gewählt ist, und kommt mit ✕ zurück. Beide Designs.

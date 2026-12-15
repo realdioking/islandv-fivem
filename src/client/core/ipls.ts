@@ -41,12 +41,14 @@ export interface EntitySetChange {
 const setChanges = new Map<string, EntitySetChange>();
 
 /** Entity-Sets in einem Interior aktivieren und danach einmal RefreshInterior (wie bisher direkt in den Modulen). */
-export function activateEntitySets(interior: number, sets: readonly string[], source: string): void {
+export function activateEntitySets(interior: number, sets: readonly string[], source: string, colors: readonly (readonly [string, number])[] = []): void {
   for (const name of sets) {
     setChanges.delete(`0:${name.toLowerCase()}`);
     ActivateInteriorEntitySet(interior, name);
     setChanges.set(`${interior}:${name.toLowerCase()}`, { interior, name, source });
   }
+  // MANSIONINT 16.12.2026: Tönung je Set (bob74: SetInteriorEntitySetColor nach dem Aktivieren, vor RefreshInterior)
+  for (const [name, color] of colors) SetInteriorEntitySetColor(interior, name, color);
   RefreshInterior(interior);
 }
 

@@ -6,6 +6,9 @@ import {
   PDM_ENTITY_SETS,
   PDM_IPLS,
   RICHMAN_VILLA_IPLS,
+  RICHMAN_VILLA_SETS,
+  TONGVA_ESTATE_SETS,
+  VINEWOOD_RESIDENCE_SETS,
   VINEWOOD_RESIDENCE_IPLS,
   WESTON_ESTATE_CANDIDATES,
   WESTON_ESTATE_GENERIC,
@@ -33,6 +36,7 @@ Object.assign(globalThis, {
   IsValidInterior: (i: number) => validInteriors.has(i),
   IsInteriorEntitySetActive: () => true,
   RefreshInterior: (i: number) => calls.push(`refresh:${i}`),
+  SetInteriorEntitySetColor: (i: number, n: string, c: number) => calls.push(`color:${i}:${n}:${c}`),
 });
 
 let places: typeof import('../../src/client/modules/places');
@@ -150,7 +154,12 @@ describe('Anwesen „A Safehouse in the Hills“ und PDM', () => {
       expect(requested).not.toContain(gen);
       expect(removed).not.toContain(gen);
     }
-    expect(WORLD_IPL_FIXES.filter((f) => f.entitySets).map((f) => f.entitySets)).toEqual([PDM_ENTITY_SETS]);
+    expect(WORLD_IPL_FIXES.filter((f) => f.entitySets).map((f) => f.entitySets)).toEqual([
+      TONGVA_ESTATE_SETS,
+      VINEWOOD_RESIDENCE_SETS,
+      RICHMAN_VILLA_SETS,
+      PDM_ENTITY_SETS,
+    ]);
   });
 
   it('applyWorldIplFixes: Entfernen vor Anfordern, jede IPL genau einmal, Entity-Sets nach shr_int mit Refresh', () => {
@@ -166,9 +175,27 @@ describe('Anwesen „A Safehouse in the Hills“ und PDM', () => {
     }
     const set = calls.indexOf('set:4242:csr_beforeMission');
     expect(set).toBeGreaterThan(calls.indexOf('request:shr_int'));
-    expect(calls.indexOf('refresh:4242')).toBeGreaterThan(set);
+    expect(calls.lastIndexOf('refresh:4242')).toBeGreaterThan(set); // MANSIONINT: mehrere Interiors (Test: alle 4242) → letzter Refresh
     expect(ipls.entitySetChanges()).toContainEqual({ interior: 4242, name: 'csr_beforeMission', source: 'world' });
     expect(ipls.iplChanges()).toContainEqual({ name: 'apa_ch2_04_mansion_shared', action: 'request', source: 'world' });
+  });
+
+  it('Anwesen-Einrichtung (MANSIONINT) entspricht bob74 LoadDefault: Stil cali, Wallpaper deco, Tönung cream, IDs der Quelle', () => {
+    expect([VINEWOOD_RESIDENCE_SETS.fallbackId, RICHMAN_VILLA_SETS.fallbackId, TONGVA_ESTATE_SETS.fallbackId]).toEqual([304385, 302593, 303617]);
+    for (const c of [VINEWOOD_RESIDENCE_SETS, RICHMAN_VILLA_SETS, TONGVA_ESTATE_SETS]) {
+      expect(c.sets).toEqual(['set_style_cali', 'set_elev_cali', 'set_art_coastal', 'set_trophy_planter', 'set_shelving_planter', 'set_wallpaper_deco', 'set_style_cali_tint', 'set_ai_tablets_03', 'set_pet_cat', 'set_pet_dog']);
+      expect(c.colors).toEqual([['set_style_cali_tint', 0]]);
+    }
+  });
+
+  it('applyEntitySets: Farbe nach dem Aktivieren, vor RefreshInterior', async () => {
+    interiorAt = 4242;
+    calls.length = 0;
+    expect(await places.applyEntitySets(VINEWOOD_RESIDENCE_SETS, 'world')).toBe(4242);
+    const color = calls.indexOf('color:4242:set_style_cali_tint:0');
+    expect(color).toBeGreaterThan(calls.indexOf('set:4242:set_style_cali_tint'));
+    expect(calls.indexOf('refresh:4242')).toBeGreaterThan(color);
+    expect(calls.filter((c) => c.startsWith('refresh:'))).toHaveLength(1);
   });
 
   it('applyEntitySets: ohne Interior am Punkt → Ersatz-ID der Quelle nach begrenzten Versuchen', async () => {

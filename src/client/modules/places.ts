@@ -147,6 +147,6 @@ export async function applyEntitySets(cfg: InteriorEntitySets, source: string): 
     recordMissingInterior(cfg.sets, source);
     return 0;
   }
-  activateEntitySets(interior, cfg.sets, source);
+  activateEntitySets(interior, cfg.sets, source, cfg.colors);
   return interior;
 }

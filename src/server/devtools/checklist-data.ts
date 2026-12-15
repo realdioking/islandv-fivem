@@ -4663,6 +4663,36 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "64. Einrichtung der Safehouse-Anwesen (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1et6yq",
+       "text": "The Vinewood Residence (543 / 712): innen eingerichtet (Möbel, Wände, Kunst)",
+       "done": false
+      },
+      {
+       "id": "1l0pqd8",
+       "text": "Richman Villa, Rockford Hills (-1630 / 470): innen eingerichtet",
+       "done": false
+      },
+      {
+       "id": "1illp5i",
+       "text": "Tongva Estate (-2601 / 1874): innen eingerichtet, Hang weiterhin begehbar",
+       "done": false
+      },
+      {
+       "id": "15jwkg6",
+       "text": "/mapdiag: Entity-Sets der Anwesen mit Interior ≠ 0",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

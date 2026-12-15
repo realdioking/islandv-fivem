@@ -939,6 +939,13 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] ✕ schließt die Leiste, „Waffe wegwerfen / Waffe zerlegen“ ist wieder da
 - [ ] Altes und neues Design
 
+## 64. Einrichtung der Safehouse-Anwesen (16.12.2026)
+
+- [ ] The Vinewood Residence (543 / 712): innen eingerichtet (Möbel, Wände, Kunst)
+- [ ] Richman Villa, Rockford Hills (-1630 / 470): innen eingerichtet
+- [ ] Tongva Estate (-2601 / 1874): innen eingerichtet, Hang weiterhin begehbar
+- [ ] /mapdiag: Entity-Sets der Anwesen mit Interior ≠ 0
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

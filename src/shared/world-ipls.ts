@@ -32,6 +32,8 @@ export interface InteriorEntitySets {
   /** Interior-ID laut Quelle, falls GetInteriorAtCoords kein gültiges Interior liefert */
   fallbackId?: number;
   sets: readonly string[];
+  /** MANSIONINT 16.12.2026: Farbe/Tönung je Entity-Set (SetInteriorEntitySetColor), nach dem Aktivieren */
+  colors?: readonly (readonly [set: string, color: number])[];
 }
 
 /** Herkunftskennung in core/ipls.ts (→ /mapdiag-Spalte „source“) */
@@ -132,6 +134,34 @@ export const RICHMAN_VILLA_IPLS: readonly string[] = [
   'hei_ch1_06e_mansion_shared_lodlights',
 ];
 
+/**
+ * MANSIONINT 16.12.2026 (Betreibermeldung „bei den Safehouse-Häusern in Vinewood und Rockford Hills fehlen die
+ * Interiors“): Die Außen-IPLs (inkl. m25_2_…_mansion_interior_a/b/c) laden nur die Hülle; die Einrichtung sind
+ * Entity-Sets des Interiors.
+ * Belegt (github.com/Bob74/bob74_ipl, Branch master, dlc_mansions/mansion1–3.lua, abgerufen 16.12.2026): Interior-IDs
+ * 304385 (Vinewood Residence), 302593 (Richman Villa), 303617 (Tongva Estate); gleiche Entity-Set-Namen in allen drei.
+ * LoadDefault(): Stil „cali“ (set_style_cali, set_elev_cali, set_art_coastal, set_trophy_planter, set_shelving_planter),
+ * Wallpaper set_wallpaper_deco, Tönung set_style_cali_tint mit Farbe 0 (cream), Assistent set_ai_tablets_03,
+ * Details set_pet_cat und set_pet_dog (Napf), danach einmal RefreshInterior. Poster/Deko (Weihnachten …) nicht Standard.
+ * Interior-Suche: Punkt = Koordinate aus dem Kopfkommentar der Quelle, sonst die Interior-ID der Quelle. Ingame zu prüfen.
+ */
+const MANSION_DEFAULT_SETS: readonly string[] = [
+  'set_style_cali',
+  'set_elev_cali',
+  'set_art_coastal',
+  'set_trophy_planter',
+  'set_shelving_planter',
+  'set_wallpaper_deco',
+  'set_style_cali_tint',
+  'set_ai_tablets_03',
+  'set_pet_cat',
+  'set_pet_dog',
+];
+const MANSION_DEFAULT_COLORS: readonly (readonly [string, number])[] = [['set_style_cali_tint', 0]];
+export const VINEWOOD_RESIDENCE_SETS: InteriorEntitySets = { point: [543.852, 712.754, 201.0], fallbackId: 304385, sets: MANSION_DEFAULT_SETS, colors: MANSION_DEFAULT_COLORS };
+export const RICHMAN_VILLA_SETS: InteriorEntitySets = { point: [-1630.434, 470.852, 128.0], fallbackId: 302593, sets: MANSION_DEFAULT_SETS, colors: MANSION_DEFAULT_COLORS };
+export const TONGVA_ESTATE_SETS: InteriorEntitySets = { point: [-2601.712, 1874.826, 166.0], fallbackId: 303617, sets: MANSION_DEFAULT_SETS, colors: MANSION_DEFAULT_COLORS };
+
 /** Verschlossene Standardversionen der drei Anwesen (bob74 lib/observers/mansionCullHandler.lua) – nur beobachten. */
 export const MANSION_GENERIC_IPLS: readonly string[] = [
   'apa_ch2_04_mansion_generic',
@@ -180,10 +210,10 @@ export const PDM_ENTITY_SETS: InteriorEntitySets = {
 export const WORLD_IPL_FIXES: readonly WorldIplFix[] = [
   { label: 'FIB HQ Lobby (Erdgeschoss)', remove: ['FIBlobbyfake'], request: ['FIBlobby'] },
   // 13.12.2026: Hang und Anwesen Tongva Estate (ehem. Devin Weston) – ingame bestätigt
-  { label: 'Tongva Estate / Weston-Anwesen (Hang + Anwesen)', remove: [], request: WESTON_ESTATE_CANDIDATES },
+  { label: 'Tongva Estate / Weston-Anwesen (Hang + Anwesen)', remove: [], request: WESTON_ESTATE_CANDIDATES, entitySets: TONGVA_ESTATE_SETS }, // MANSIONINT 16.12.2026: Einrichtung
   // 14.12.2026: übrige Anwesen „A Safehouse in the Hills“ – Muster Tongva, ingame noch zu prüfen
-  { label: 'The Vinewood Residence (Anwesen)', remove: [], request: VINEWOOD_RESIDENCE_IPLS },
-  { label: 'Richman Villa (Anwesen)', remove: [], request: RICHMAN_VILLA_IPLS },
+  { label: 'The Vinewood Residence (Anwesen)', remove: [], request: VINEWOOD_RESIDENCE_IPLS, entitySets: VINEWOOD_RESIDENCE_SETS }, // MANSIONINT 16.12.2026
+  { label: 'Richman Villa (Anwesen)', remove: [], request: RICHMAN_VILLA_IPLS, entitySets: RICHMAN_VILLA_SETS }, // MANSIONINT 16.12.2026
   // 14.12.2026: Premium Deluxe Motorsport – Interior + Stil-Set, ingame noch zu prüfen
   { label: 'Premium Deluxe Motorsport (Autohaus)', remove: [], request: PDM_IPLS, entitySets: PDM_ENTITY_SETS },
 ];
