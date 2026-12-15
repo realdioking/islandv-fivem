@@ -8,7 +8,7 @@ import { players, type IvPlayer } from '../core/player';
  * VOICE 14.12.2026 – Brücke zu pma-voice (resources/[islandv]/pma-voice, siehe HERKUNFT.txt und ISLANDV-PATCHES.md;
  * ADR-005).
  *
- * Alles läuft über die Server-Exporte von pma-voice:
+ * Alles läuft über pma-voice (seit 15.12.2026 per lokaler Server-Events statt Exporte, siehe pmaApi):
  * - setPlayerRadio(src, kanal) / addChannelCheck(kanal, cb) – Funkkanäle,
  * - setPlayerCall(src, kanal) – Telefon (1:1 und Gruppe teilen sich je Gespräch einen Call-Channel).
  *
@@ -45,18 +45,35 @@ export function setPmaApi(api: PmaVoiceApi | null | undefined): void {
   registeredChecks.clear();
 }
 
-/** pma-voice-Exporte oder null, wenn die Ressource nicht läuft */
+/**
+ * pma-voice-Anbindung oder null, wenn die Ressource nicht läuft.
+ *
+ * 15.12.2026 (VPS: „No such export setPlayerRadio in resource pma-voice“, obwohl radio.lua/phone.lua laut Startlog
+ * vollständig geladen und die Exporte registriert waren): IslandV läuft mit node_version '22' (c-scripting-node). Ein
+ * Exportzugriff braucht einen Rückruf über die Laufzeitgrenze Node → Lua, der dort nicht ankommt. Deshalb laufen die
+ * Aufrufe jetzt über lokale Server-Events mit reinen Zahlen (pma-voice IslandV-Patch 8, AddEventHandler – für Clients
+ * nicht erreichbar). Die Kanalprüfung führt pma selbst: beitreten darf nur, wem IslandV genau diesen Kanal gesetzt hat –
+ * gleichbedeutend mit dem bisherigen Rückruf (expectedRadio), weil IslandV Kanäle nur aus funkKanal setzt. Der
+ * `check`-Parameter bleibt für Tests/Mocks und wird über die Brücke nicht übertragen.
+ */
 export function pmaApi(): PmaVoiceApi | null {
   if (override !== undefined) return override;
   if (typeof GetResourceState !== 'function' || GetResourceState(PMA_RESOURCE) !== 'started') return null;
-  const ex = (globalThis as unknown as { exports?: Record<string, Record<string, (...a: unknown[]) => unknown> | undefined> }).exports?.[PMA_RESOURCE];
-  if (!ex) return null;
-  return {
-    setPlayerRadio: (src, ch) => void ex.setPlayerRadio!(src, ch),
-    setPlayerCall: (src, ch) => void ex.setPlayerCall!(src, ch),
-    addChannelCheck: (ch, cb) => void ex.addChannelCheck!(ch, cb),
-  };
+  return BRIDGE;
 }
+
+const fire = (name: string, ...args: number[]): void => {
+  const g = globalThis as unknown as { emit?: (n: string, ...a: unknown[]) => void; TriggerEvent?: (n: string, ...a: unknown[]) => void };
+  const send = g.emit ?? g.TriggerEvent;
+  if (!send) throw new Error('Weder emit noch TriggerEvent verfügbar');
+  send(name, ...args);
+};
+
+const BRIDGE: PmaVoiceApi = {
+  setPlayerRadio: (src, ch) => fire('islandv:pma:setPlayerRadio', src, ch),
+  setPlayerCall: (src, ch) => fire('islandv:pma:setPlayerCall', src, ch),
+  addChannelCheck: (ch) => fire('islandv:pma:addChannelCheck', ch),
+};
 
 /** Gleiche Fehlermeldung (Aufrufart ohne Argumente) höchstens einmal je Minute – der Abgleich läuft je Sekunde und
  * würde das Log sonst fluten (VPS 14.12.2026: „No such export …“ im Sekundentakt). */

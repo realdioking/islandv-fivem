@@ -6,6 +6,9 @@ import {
   MAPDIAG_MAX_IPLS,
   MAPDIAG_WATCH_IPLS,
   MAPDIAG_WESTON_IPLS,
+  MAPDIAG_GROUP_IPLS,
+  MAPDIAG_GROUP_RADIUS,
+  MAPDIAG_MAX_SETS,
   sanitizeMapDiag,
   summarizeMapDiag,
   type MapDiagReport,
@@ -54,6 +57,7 @@ function report(over: Partial<MapDiagReport> = {}): MapDiagReport {
       { name: 'rc12b_default', active: false, action: 'remove', source: 'login' },
     ],
     probes: [{ dx: 15, dy: 0, found: true, groundZ: 160 }],
+    entitySets: [],
     ...over,
   };
 }
@@ -71,7 +75,7 @@ describe('shared/map-diag', () => {
     expect(sanitizeMapDiag({ ...report(), zone: '<b>x</b>' })).toBeNull();
     expect(sanitizeMapDiag({ ...report(), ipls: [{ name: 'a; DROP', active: true, action: '', source: '' }] })).toBeNull();
     expect(sanitizeMapDiag({ ...report(), ipls: [{ name: 'a', active: true, action: 'delete', source: '' }] })).toBeNull();
-    expect(sanitizeMapDiag({ ...report(), ipls: Array.from({ length: 65 }, () => report().ipls[0]) })).toBeNull();
+    expect(sanitizeMapDiag({ ...report(), ipls: Array.from({ length: MAPDIAG_MAX_IPLS + 1 }, () => report().ipls[0]) })).toBeNull();
     expect(sanitizeMapDiag({ ...report(), probes: Array.from({ length: 17 }, () => report().probes[0]) })).toBeNull();
     const { ray: _ray, ...noRay } = report();
     expect(sanitizeMapDiag(noRay)).toBeNull();
@@ -133,6 +137,67 @@ describe('shared/map-diag', () => {
     expect(MAPDIAG_WESTON_IPLS).toContain('hei_ch1_09_mansion_generic');
     expect(MAPDIAG_WATCH_IPLS.length + MAPDIAG_WESTON_IPLS.length).toBeLessThanOrEqual(MAPDIAG_MAX_IPLS - 16);
     for (const n of MAPDIAG_WESTON_IPLS) expect(IPL_NAME.test(n)).toBe(true);
+  });
+
+  // 14.12.2026: weitere Anwesen + PDM
+  it('beobachtet alle Gruppen (Anwesen, generische Versionen, PDM) ohne Dubletten innerhalb der Berichtsgrenze', () => {
+    for (const n of ['apa_ch2_04_mansion_generic', 'hei_ch1_06e_mansion_generic', 'hei_ch1_09_mansion_generic', 'shr_int', 'reh_simeonfix', 'apa_ch2_04_mansion_shared', 'hei_ch1_06f_mansion_shared']) {
+      expect(MAPDIAG_GROUP_IPLS).toContain(n);
+    }
+    const lower = MAPDIAG_GROUP_IPLS.map((n) => n.toLowerCase());
+    expect(new Set(lower).size).toBe(lower.length);
+    for (const n of MAPDIAG_GROUP_IPLS) expect(IPL_NAME.test(n)).toBe(true);
+    // Beobachtung + Port-Änderungen (≈ 60) passen in den Bericht
+    expect(MAPDIAG_WATCH_IPLS.length + MAPDIAG_GROUP_IPLS.length + 64).toBeLessThanOrEqual(MAPDIAG_MAX_IPLS);
+  });
+
+  it('übernimmt Entity-Sets geprüft und verwirft manipulierte', () => {
+    const sets = [{ interior: 7170, name: 'csr_beforeMission', active: true, source: 'world' }];
+    expect(sanitizeMapDiag(JSON.parse(JSON.stringify(report({ entitySets: sets }))))?.entitySets).toEqual(sets);
+    const { entitySets: _e, ...noSets } = report();
+    expect(sanitizeMapDiag(noSets)).toBeNull();
+    expect(sanitizeMapDiag({ ...report(), entitySets: [{ ...sets[0], name: 'x y' }] })).toBeNull();
+    expect(sanitizeMapDiag({ ...report(), entitySets: [{ ...sets[0], active: 'ja' }] })).toBeNull();
+    expect(sanitizeMapDiag({ ...report(), entitySets: Array.from({ length: MAPDIAG_MAX_SETS + 1 }, () => sets[0]) })).toBeNull();
+  });
+
+  it('meldet fehlendes Interior, inaktive und aktive Entity-Sets', () => {
+    const r = report({
+      x: -40, y: -1100, interior: 7170, ipls: [],
+      entitySets: [
+        { interior: 7170, name: 'csr_beforeMission', active: true, source: 'world' },
+        { interior: 7170, name: 'shutter_open', active: false, source: 'mapdiag' },
+        { interior: 0, name: 'csr_inMission', active: false, source: 'world' },
+      ],
+    });
+    const hints = assessMapDiag(r);
+    expect(hints).toContain('Interior für Entity-Sets nicht gefunden: csr_inMission.');
+    expect(hints).toContain('Entity-Sets nicht aktiv: shutter_open (Interior 7170).');
+    expect(hints).toContain('Entity-Sets in diesem Interior aktiv: csr_beforeMission.');
+  });
+
+  it('Gruppenzeile nur in der Nähe oder wenn eine Gruppen-IPL fehlt (generische Version zählt nicht)', () => {
+    const pdmOn = [
+      { name: 'shr_int', active: true, action: 'request' as const, source: 'world' },
+      { name: 'reh_simeonfix', active: true, action: 'request' as const, source: 'world' },
+    ];
+    // weit weg (Tongva), alles aktiv → keine PDM-Zeile
+    expect(assessMapDiag(report({ ipls: pdmOn })).some((h) => h.startsWith('Premium Deluxe Motorsport'))).toBe(false);
+    // in der Nähe → Zeile
+    expect(assessMapDiag(report({ x: -40, y: -1100, ipls: pdmOn }))).toContain(
+      'Premium Deluxe Motorsport aktiv 2/2: shr_int, reh_simeonfix.',
+    );
+    // weit weg, aber nicht aktiv → Zeile
+    const off = [{ ...pdmOn[0]!, active: false }];
+    expect(assessMapDiag(report({ ipls: off })).some((h) => h.startsWith('Premium Deluxe Motorsport aktiv 0/1'))).toBe(true);
+    // Richman: nur generische Version inaktiv, weit weg → keine Zeile
+    const gen = [{ name: 'hei_ch1_06e_mansion_generic', active: false, action: '' as const, source: '' }];
+    expect(assessMapDiag(report({ ipls: gen })).some((h) => h.startsWith('Richman Villa'))).toBe(false);
+    expect(assessMapDiag(report({ x: -1630 + MAPDIAG_GROUP_RADIUS - 1, y: 470, ipls: gen }))).toContain(
+      'Richman Villa aktiv 0/1 · nicht aktiv: hei_ch1_06e_mansion_generic.',
+    );
+    // generische Versionen sind keine „Bestands-IPLs“
+    expect(assessMapDiag(report({ ipls: gen })).some((h) => h.startsWith('Beobachtete Bestands-IPLs'))).toBe(false);
   });
 });
 
@@ -248,5 +313,35 @@ describe('/mapdiag Ablauf', () => {
     await say(player, '/mapdiag weston an');
     expect(emitted.filter((e) => e.name === 'iv:mapdiag')).toHaveLength(0);
     expect(notes(1)).toEqual(['Benutzung: /mapdiag weston an|aus']);
+  });
+
+  // 14.12.2026
+  it('/mapdiag mansions an|aus schaltet alle Anwesen nur beim eigenen Client', async () => {
+    await say(admin, '/mapdiag mansions an');
+    await say(admin, '/mapdiag mansions aus');
+    expect(to(1, 'iv:mapdiag').map((e) => e.args)).toEqual([['mansions', '', true], ['mansions', '', false]]);
+    expect(String(adminLogs()[0]!.params[2])).toContain('Anwesen-IPLs');
+    emitted.length = 0;
+    await say(admin, '/mapdiag mansions');
+    expect(to(1, 'iv:mapdiag')).toHaveLength(0);
+    expect(notes(1)).toEqual(['Benutzung: /mapdiag mansions an|aus']);
+  });
+
+  it('/mapdiag pdm ohne Modus = an, mit aus/an, sonst Benutzung; ohne Recht wirkungslos', async () => {
+    await say(admin, '/mapdiag pdm');
+    await say(admin, '/mapdiag pdm aus');
+    await say(admin, '/mapdiag pdm an');
+    expect(to(1, 'iv:mapdiag').map((e) => e.args)).toEqual([['pdm', '', true], ['pdm', '', false], ['pdm', '', true]]);
+    expect(String(adminLogs()[0]!.params[2])).toContain('PDM-IPLs');
+    emitted.length = 0;
+    await say(admin, '/mapdiag pdm vielleicht');
+    await say(player, '/mapdiag pdm');
+    expect(emitted.filter((e) => e.name === 'iv:mapdiag')).toHaveLength(0);
+    expect(notes(1)).toEqual(['Benutzung: /mapdiag pdm [an|aus]']);
+  });
+
+  it('unbekannte Unterbefehle (auch Objekt-Eigenschaften) führen die normale Diagnose aus', async () => {
+    await say(admin, '/mapdiag constructor an');
+    expect(to(1, 'iv:mapdiag').map((e) => e.args)).toEqual([['run']]);
   });
 });

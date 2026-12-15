@@ -30,3 +30,32 @@ export function removeIpl(name: string, source: string): void {
 export function iplChanges(): IplChange[] {
   return [...changes.values()];
 }
+
+/** 14.12.2026 (PDM): vom Port aktivierte Interior-Entity-Sets, damit /mapdiag sie mit Zustand zeigen kann. */
+export interface EntitySetChange {
+  interior: number;
+  name: string;
+  source: string;
+}
+
+const setChanges = new Map<string, EntitySetChange>();
+
+/** Entity-Sets in einem Interior aktivieren und danach einmal RefreshInterior (wie bisher direkt in den Modulen). */
+export function activateEntitySets(interior: number, sets: readonly string[], source: string): void {
+  for (const name of sets) {
+    setChanges.delete(`0:${name.toLowerCase()}`);
+    ActivateInteriorEntitySet(interior, name);
+    setChanges.set(`${interior}:${name.toLowerCase()}`, { interior, name, source });
+  }
+  RefreshInterior(interior);
+}
+
+/** Interior für Entity-Sets nicht gefunden → als Interior 0 vermerken (in /mapdiag als Befund sichtbar). */
+export function recordMissingInterior(sets: readonly string[], source: string): void {
+  for (const name of sets) setChanges.set(`0:${name.toLowerCase()}`, { interior: 0, name, source });
+}
+
+/** Alle vom Port über activateEntitySets aktivierten Entity-Sets dieser Sitzung (Kopie). */
+export function entitySetChanges(): EntitySetChange[] {
+  return [...setChanges.values()];
+}

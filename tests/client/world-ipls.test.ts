@@ -1,6 +1,17 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { IPL_NAME } from '../../src/shared/map-diag';
-import { WESTON_ESTATE_CANDIDATES, WESTON_ESTATE_GENERIC, WORLD_IPL_FIXES, WORLD_IPL_SOURCE } from '../../src/shared/world-ipls';
+import {
+  MANSION_GENERIC_IPLS,
+  MANSION_IPLS,
+  PDM_ENTITY_SETS,
+  PDM_IPLS,
+  RICHMAN_VILLA_IPLS,
+  VINEWOOD_RESIDENCE_IPLS,
+  WESTON_ESTATE_CANDIDATES,
+  WESTON_ESTATE_GENERIC,
+  WORLD_IPL_FIXES,
+  WORLD_IPL_SOURCE,
+} from '../../src/shared/world-ipls';
 
 /**
  * Welt-IPLs (13.12.2026, Betreibermeldung „Erdgeschoss des FIB HQ hat auch kein interior“): FIB-Lobby wird beim
@@ -8,6 +19,8 @@ import { WESTON_ESTATE_CANDIDATES, WESTON_ESTATE_GENERIC, WORLD_IPL_FIXES, WORLD
  * Ob das Interior im Spiel sichtbar ist, lässt sich nur ingame prüfen.
  */
 const calls: string[] = [];
+let interiorAt = 4242;
+const validInteriors = new Set([4242, 7170]);
 Object.assign(globalThis, {
   onNet: () => undefined,
   on: () => undefined,
@@ -15,8 +28,11 @@ Object.assign(globalThis, {
   RequestIpl: (n: string) => calls.push(`request:${n}`),
   RemoveIpl: (n: string) => calls.push(`remove:${n}`),
   CreateModelHide: () => undefined,
-  ActivateInteriorEntitySet: () => undefined,
-  RefreshInterior: () => undefined,
+  ActivateInteriorEntitySet: (i: number, n: string) => calls.push(`set:${i}:${n}`),
+  GetInteriorAtCoords: () => interiorAt,
+  IsValidInterior: (i: number) => validInteriors.has(i),
+  IsInteriorEntitySetActive: () => true,
+  RefreshInterior: (i: number) => calls.push(`refresh:${i}`),
 });
 
 let places: typeof import('../../src/client/modules/places');
@@ -88,5 +104,115 @@ describe('Kandidaten Weston-Anwesen (/mapdiag weston)', () => {
     calls.length = 0;
     diag.toggleWestonCandidates(false);
     expect(calls).toEqual([]);
+  });
+});
+
+/**
+ * 14.12.2026 (Betreibermeldungen „Premium Deluxe Motorsport interior wird nicht geladen“ und „A Safehouse in the Hills
+ * … bei den anderen fällt man durch die map“): Listen 1:1 aus bob74_ipl (dlc_mansions/mansion1.lua, mansion2.lua,
+ * gtav/simeon.lua, gta_mpsum2/simeonfix.lua), Anwendung beim Start inkl. Interior-Entity-Sets. Ingame offen.
+ */
+describe('Anwesen „A Safehouse in the Hills“ und PDM', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    interiorAt = 4242;
+  });
+
+  it('Listen entsprechen bob74_ipl (Reihenfolge, Anzahl) und sind je Liste dublettenfrei und gültig', () => {
+    expect(VINEWOOD_RESIDENCE_IPLS).toHaveLength(14);
+    expect(RICHMAN_VILLA_IPLS).toHaveLength(15);
+    expect(VINEWOOD_RESIDENCE_IPLS[0]).toBe('m25_2_ch2_04_mansion_interior_a');
+    expect(RICHMAN_VILLA_IPLS.slice(0, 2)).toEqual(['hei_ch1_06e_mansion_shared', 'hei_ch1_06f_mansion_shared']);
+    expect(PDM_IPLS).toEqual(['shr_int', 'reh_simeonfix']);
+    expect(PDM_ENTITY_SETS.sets).toEqual(['csr_beforeMission']);
+    expect(PDM_ENTITY_SETS.fallbackId).toBe(7170);
+    for (const list of [VINEWOOD_RESIDENCE_IPLS, RICHMAN_VILLA_IPLS, WESTON_ESTATE_CANDIDATES, PDM_IPLS, MANSION_GENERIC_IPLS]) {
+      const lower = list.map((n) => n.toLowerCase());
+      expect(new Set(lower).size).toBe(lower.length);
+      for (const n of list) expect(IPL_NAME.test(n)).toBe(true);
+    }
+    // kein Rolltor-Set (Bestand wollte keines; Betreiberentscheidung offen)
+    expect(PDM_ENTITY_SETS.sets.some((s) => s.startsWith('shutter_'))).toBe(false);
+  });
+
+  it('MANSION_IPLS = alle drei Anwesen ohne Dubletten, ohne generische Versionen', () => {
+    const all = new Set([...VINEWOOD_RESIDENCE_IPLS, ...RICHMAN_VILLA_IPLS, ...WESTON_ESTATE_CANDIDATES]);
+    expect(new Set(MANSION_IPLS)).toEqual(all);
+    expect(MANSION_IPLS).toHaveLength(all.size);
+    for (const gen of MANSION_GENERIC_IPLS) expect(MANSION_IPLS).not.toContain(gen);
+  });
+
+  it('alle Anwesen und PDM sind Standard-Fixes; generische Versionen werden weder angefordert noch entfernt', () => {
+    const requested = WORLD_IPL_FIXES.flatMap((f) => f.request);
+    const removed = WORLD_IPL_FIXES.flatMap((f) => f.remove);
+    for (const n of [...MANSION_IPLS, ...PDM_IPLS]) expect(requested).toContain(n);
+    for (const gen of MANSION_GENERIC_IPLS) {
+      expect(requested).not.toContain(gen);
+      expect(removed).not.toContain(gen);
+    }
+    expect(WORLD_IPL_FIXES.filter((f) => f.entitySets).map((f) => f.entitySets)).toEqual([PDM_ENTITY_SETS]);
+  });
+
+  it('applyWorldIplFixes: Entfernen vor Anfordern, jede IPL genau einmal, Entity-Sets nach shr_int mit Refresh', () => {
+    calls.length = 0;
+    places.applyWorldIplFixes();
+    const reqs = calls.filter((c) => c.startsWith('request:'));
+    expect(new Set(reqs).size).toBe(reqs.length);
+    expect(reqs.filter((c) => c === 'request:hei_ch1_roads_mansion')).toHaveLength(1);
+    for (const fix of WORLD_IPL_FIXES) {
+      for (const r of fix.remove) {
+        for (const q of fix.request) expect(calls.indexOf(`remove:${r}`)).toBeLessThan(calls.indexOf(`request:${q}`));
+      }
+    }
+    const set = calls.indexOf('set:4242:csr_beforeMission');
+    expect(set).toBeGreaterThan(calls.indexOf('request:shr_int'));
+    expect(calls.indexOf('refresh:4242')).toBeGreaterThan(set);
+    expect(ipls.entitySetChanges()).toContainEqual({ interior: 4242, name: 'csr_beforeMission', source: 'world' });
+    expect(ipls.iplChanges()).toContainEqual({ name: 'apa_ch2_04_mansion_shared', action: 'request', source: 'world' });
+  });
+
+  it('applyEntitySets: ohne Interior am Punkt → Ersatz-ID der Quelle nach begrenzten Versuchen', async () => {
+    vi.useFakeTimers();
+    interiorAt = 0;
+    calls.length = 0;
+    const p = places.applyEntitySets(PDM_ENTITY_SETS, 'world');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await p).toBe(7170);
+    expect(calls).toEqual(['set:7170:csr_beforeMission', 'refresh:7170']);
+  });
+
+  it('applyEntitySets: weder Punkt noch Ersatz-ID gültig → nichts aktiviert, in /mapdiag als Interior 0 sichtbar', async () => {
+    vi.useFakeTimers();
+    interiorAt = 0;
+    calls.length = 0;
+    const p = places.applyEntitySets({ point: [0, 0, 0], sets: ['test_set'] }, 'world');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await p).toBe(0);
+    expect(calls).toEqual([]);
+    expect(ipls.entitySetChanges()).toContainEqual({ interior: 0, name: 'test_set', source: 'world' });
+    // späterer Erfolg ersetzt den Fehlvermerk
+    interiorAt = 4242;
+    expect(await places.applyEntitySets({ point: [0, 0, 0], sets: ['test_set'] }, 'world')).toBe(4242);
+    expect(ipls.entitySetChanges()).not.toContainEqual({ interior: 0, name: 'test_set', source: 'world' });
+  });
+
+  it('/mapdiag mansions|pdm schalten nur inaktive IPLs und entfernen nur selbst geladene', async () => {
+    const active = new Set(['shr_int']);
+    Object.assign(globalThis, { IsIplActive: (n: string) => active.has(n) });
+    const diag = await import('../../src/client/modules/map-diag');
+    calls.length = 0;
+    diag.toggleCandidates('pdm', true);
+    expect(calls).toEqual(['request:reh_simeonfix']);
+    calls.length = 0;
+    diag.toggleCandidates('pdm', false);
+    expect(calls).toEqual(['remove:reh_simeonfix']);
+    calls.length = 0;
+    diag.toggleCandidates('mansions', true);
+    expect(calls).toHaveLength(MANSION_IPLS.length);
+    calls.length = 0;
+    diag.toggleCandidates('mansions', false);
+    expect(calls).toHaveLength(MANSION_IPLS.length);
+    expect(calls.every((c) => c.startsWith('remove:'))).toBe(true);
+    expect(Object.keys(diag.MAPDIAG_TOGGLE_GROUPS).sort()).toEqual(['mansions', 'pdm', 'weston']);
   });
 });

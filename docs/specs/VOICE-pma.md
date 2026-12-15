@@ -118,7 +118,7 @@ weitergibt, ist aus dem Protokoll abgeleitet, nicht aus FiveM-Quellcode geprüft
 ### 3.3 Kanalwahl nur durch den Server
 
 - Der gepatchte pma-Server lehnt `pma-voice:setPlayerRadio`/`setPlayerCall` von Clients ab; der gepatchte pma-Client
-  sendet sie nicht mehr (auch nicht nach einem pma-Neustart). Kanäle setzt nur `server/voice/pma.ts` über die Exporte.
+  sendet sie nicht mehr (auch nicht nach einem pma-Neustart). Kanäle setzt nur `server/voice/pma.ts` über lokale Server-Events (Patch 8, 15.12.2026 – Exporte kamen unter node_version 22 nicht an).
 - IslandV hört dieselben Net-Events mit **eigenem `onNet` ohne Ratenlimit** (vorher `onClient`: nach 40 Events griff das
   Ratenlimit, der sofortige Abgleich fiel aus und pma führte einen erschlichenen Kanal bis zum nächsten Takt). Je Event:
   Abgleich anstoßen (je Spieler höchstens einmal je Durchlauf); weicht der Wert vom Serverzustand ab → **Anti-Cheat**

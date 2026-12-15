@@ -80,3 +80,15 @@ end)
 
 -- IslandV-Patch (14.12.2026, Diagnose): Ladebestätigung im Startlog (siehe radio.lua)
 print(("[islandv] pma-voice server/module/phone.lua geladen – Export setPlayerCall registriert (%s)"):format(GetCurrentResourceName()))
+
+-- IslandV-Patch 8 (15.12.2026): Brücke über lokale Server-Events statt Export (Begründung siehe radio.lua).
+AddEventHandler('islandv:pma:setPlayerCall', function(target, channel)
+	local inv = GetInvokingResource()
+	if inv ~= nil and inv ~= 'islandv' then return end
+	local src, ch = tonumber(target), tonumber(channel)
+	if not src or not ch then return end
+	if not inv then TriggerClientEvent('pma-voice:clSetPlayerCall', src, ch) end
+	setPlayerCall(src, ch)
+end)
+
+print(("[islandv] pma-voice Brücke aktiv: Event islandv:pma:setPlayerCall (%s)"):format(GetCurrentResourceName()))

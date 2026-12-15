@@ -248,7 +248,7 @@ export const COMMAND_CATALOG: Readonly<Record<string, CommandMeta>> = {
   '/weather': { group: 'Team', usage: '/weather <Wettertyp>', right: 'welt.weather' },
   '/nuke': { group: 'Team', usage: '/nuke <Vorname> <Nachname>', desc: 'Spieler 200 m in die Luft versetzen (nur Rang 7)', allow: (p) => adminLevel(p) === 7 },
   '/restart': { group: 'Team', usage: '/restart <Minuten>', right: 'welt.restart' },
-  '/mapdiag': { group: 'Team', usage: '/mapdiag [ipl <Name> an|aus | weston an|aus]', right: 'welt.mapdiag' },
+  '/mapdiag': { group: 'Team', usage: '/mapdiag [ipl <Name> an|aus | weston an|aus | mansions an|aus | pdm [an|aus]]', right: 'welt.mapdiag' },
   '/remobj': { group: 'Team', right: 'welt.remobj' },
   '/checkweed': { group: 'Team', right: 'drogen.checkweed' },
   '/remweed': { group: 'Team', right: 'drogen.remweed' },

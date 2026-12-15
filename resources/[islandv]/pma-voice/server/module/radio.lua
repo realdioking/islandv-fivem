@@ -199,3 +199,40 @@ end)
 -- IslandV-Patch (14.12.2026, Diagnose): bestätigt im Startlog, dass diese Datei vollständig geladen wurde und die
 -- Exporte registriert sind (VPS: „No such export setPlayerRadio“ trotz gestartetem pma-voice).
 print(("[islandv] pma-voice server/module/radio.lua geladen – Exporte addChannelCheck/setPlayerRadio registriert (%s)"):format(GetCurrentResourceName()))
+
+-- IslandV-Patch 8 (15.12.2026): Brücke über lokale Server-Events statt Exporte.
+-- Befund VPS 14.12.2026: radio.lua/phone.lua laden vollständig (Startlog), IslandV (node_version '22', Laufzeit
+-- c-scripting-node) erhält trotzdem „No such export setPlayerRadio in resource pma-voice“. Der Exportzugriff braucht
+-- einen Rückruf (Funktionsreferenz) über die Laufzeitgrenze Node → Lua, der dort nicht ankommt. Lokale Events mit
+-- reinen Zahlen funktionieren. Nur AddEventHandler (kein RegisterNetEvent) – Clients können diese Events nicht senden.
+-- Die Kanalprüfung (addChannelCheck) läuft jetzt hier: beitreten darf nur, wem IslandV genau diesen Kanal gesetzt hat.
+local islandvAssignedRadio = {}
+
+local function islandvCaller()
+	local inv = GetInvokingResource()
+	return inv == nil or inv == 'islandv'
+end
+
+AddEventHandler('islandv:pma:addChannelCheck', function(channel)
+	if not islandvCaller() then return end
+	local ch = tonumber(channel)
+	if not ch or ch <= 0 then return end
+	radioChecks[ch] = function(src) return islandvAssignedRadio[tonumber(src)] == ch end
+end)
+
+AddEventHandler('islandv:pma:setPlayerRadio', function(target, channel)
+	if not islandvCaller() then return end
+	local src, ch = tonumber(target), tonumber(channel)
+	if not src or not ch then return end
+	islandvAssignedRadio[src] = ch
+	-- setPlayerRadio benachrichtigt den Client nur bei Aufruf aus einer Ressource (GetInvokingResource); bei lokalen
+	-- Events ist das nicht garantiert → dann hier selbst senden.
+	if not GetInvokingResource() then TriggerClientEvent('pma-voice:clSetPlayerRadio', src, ch) end
+	setPlayerRadio(src, ch)
+end)
+
+AddEventHandler('playerDropped', function()
+	islandvAssignedRadio[tonumber(source)] = nil
+end)
+
+print(("[islandv] pma-voice Brücke aktiv: Events islandv:pma:setPlayerRadio/addChannelCheck (%s)"):format(GetCurrentResourceName()))

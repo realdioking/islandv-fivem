@@ -129,7 +129,8 @@ export function logDeath(characterId: number, otherId: number, text: string): vo
 
 /** Log.logVehicleEnterExit (BUG-49: der Bestand protokollierte auch das Aussteigen als enter = true) */
 export function logVehicleEnterExit(characterId: number, vehicleId: number, enter: boolean): void {
-  fire('INSERT INTO `log_vehicleEnterExit` (`characterID`, `vehicleID`, `enter`) VALUES (?, ?, ?)', [characterId, vehicleId, enter ? 1 : 0]);
+  // 15.12.2026: Tabellenname klein wie im Schema (log_vehicleenterexit) – unter Linux/MariaDB sind Tabellennamen groß-/kleinschreibungsabhängig (VPS: ER_NO_SUCH_TABLE)
+  fire('INSERT INTO `log_vehicleenterexit` (`characterID`, `vehicleID`, `enter`) VALUES (?, ?, ?)', [characterId, vehicleId, enter ? 1 : 0]);
 }
 
 /** Log.logTow */

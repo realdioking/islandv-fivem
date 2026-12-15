@@ -6,7 +6,7 @@ import { notify } from '../../core/notify';
 import { can, defineRights } from '../../core/rights';
 import { arg } from '../../../shared/validation';
 import { assessMapDiag, IPL_NAME, MAPDIAG_MAX_JSON, sanitizeMapDiag, summarizeMapDiag } from '../../../shared/map-diag';
-import { WESTON_ESTATE_CANDIDATES } from '../../../shared/world-ipls';
+import { MANSION_IPLS, PDM_IPLS, WESTON_ESTATE_CANDIDATES } from '../../../shared/world-ipls';
 import { logAdmin } from '../log';
 
 /**
@@ -18,6 +18,10 @@ import { logAdmin } from '../log';
  *   /mapdiag ipl <Name> an|aus     – IPL nur beim eigenen Client laden/entfernen (Prüfschritt), danach Diagnose
  *   /mapdiag weston an|aus         – Kandidaten Weston-Anwesen/Tongva Estate (shared/world-ipls.ts) nur beim eigenen
  *                                    Client laden/entfernen, danach Diagnose
+ *   /mapdiag mansions an|aus       – (14.12.2026) alle drei Anwesen „A Safehouse in the Hills“ (Vinewood Residence,
+ *                                    Richman Villa, Tongva) ebenso
+ *   /mapdiag pdm [an|aus]          – (14.12.2026) Premium Deluxe Motorsport: IPLs ebenso, bei „an“ (Standard) zusätzlich
+ *                                    die Interior-Entity-Sets neu setzen, danach Diagnose
  * Ergebnis: Benachrichtigung an den Admin, vollständiger Bericht im Serverlog und im Admin-Log (Wert „nachher“) sowie in
  * der F8-Konsole des Admins.
  */
@@ -31,6 +35,13 @@ const RESULT_EVENT = 'mapdiag_result';
 /** Antwortfenster des Clients (Kollision laden bis 2 s + Puffer) */
 const RESULT_TTL_MS = 30_000;
 const COLOR = 'orange';
+
+/** 14.12.2026: schaltbare IPL-Gruppen (Client: modules/map-diag.ts MAPDIAG_TOGGLE_GROUPS, gleiche Schlüssel). */
+const GROUPS: Readonly<Record<string, { label: string; count: number; optionalMode?: boolean }>> = {
+  weston: { label: 'die Weston-Kandidaten', count: WESTON_ESTATE_CANDIDATES.length },
+  mansions: { label: 'die Anwesen-IPLs (Vinewood Residence, Richman Villa, Tongva)', count: MANSION_IPLS.length },
+  pdm: { label: 'die PDM-IPLs samt Entity-Sets', count: PDM_IPLS.length, optionalMode: true },
+};
 
 export function registerMapDiagCommands(): void {
   command('/mapdiag', ({ p, c, words, check }) => {
@@ -47,15 +58,17 @@ export function registerMapDiagCommands(): void {
       logAdmin(p, 'Mapdiag', `${rpLabel(c)} hat die IPL ${name} für sich ${mode === 'an' ? 'geladen' : 'entfernt'} (nur eigener Client).`);
       return;
     }
-    if (check[1] === 'weston') {
-      const mode = check[2];
+    const group = check[1] !== undefined && Object.prototype.hasOwnProperty.call(GROUPS, check[1]) ? GROUPS[check[1]] : undefined;
+    if (group && check[1]) {
+      // 14.12.2026: weston (Bestand), mansions und pdm über dieselbe Gruppenlogik; pdm ohne Modus = an
+      const mode = check[2] ?? (group.optionalMode ? 'an' : undefined);
       if (mode !== 'an' && mode !== 'aus') {
-        notify(p, COLOR, 'Mapdiag', 'Benutzung: /mapdiag weston an|aus', 10);
+        notify(p, COLOR, 'Mapdiag', `Benutzung: /mapdiag ${check[1]} ${group.optionalMode ? '[an|aus]' : 'an|aus'}`, 10);
         return;
       }
       expectCallback(p, RESULT_EVENT, RESULT_TTL_MS);
-      emitTo([p], 'iv:mapdiag', 'weston', '', mode === 'an');
-      logAdmin(p, 'Mapdiag', `${rpLabel(c)} hat die Weston-Kandidaten (${WESTON_ESTATE_CANDIDATES.length} IPLs) für sich ${mode === 'an' ? 'geladen' : 'entfernt'} (nur eigener Client).`);
+      emitTo([p], 'iv:mapdiag', check[1], '', mode === 'an');
+      logAdmin(p, 'Mapdiag', `${rpLabel(c)} hat ${group.label} (${group.count} IPLs) für sich ${mode === 'an' ? 'geladen' : 'entfernt'} (nur eigener Client).`);
       return;
     }
     expectCallback(p, RESULT_EVENT, RESULT_TTL_MS);

@@ -43,3 +43,11 @@ eines Spielers enthält nur ihn selbst).
 
 ## Patch 7 (14.12.2026): Tastenbelegung abschaltbar
 - `client/commands.lua`, `client/module/radio.lua`: `voice_defaultCycle` bzw. `voice_defaultRadio` = `none` registriert keine Tastenbelegung. Grund: `setr … ""` scheitert in der server.cfg („Argument count mismatch“), dann griffen die Standards F11 (bei uns Noclip) und Links-Alt (Funk am Server vorbei).
+
+## Patch 8 (15.12.2026): Brücke über lokale Server-Events statt Exporte
+- Befund VPS 14.12.2026: `server/module/radio.lua` und `phone.lua` laden vollständig (Startlog-Zeilen aus Patch-Diagnose), IslandV meldet trotzdem „No such export setPlayerRadio/addChannelCheck/setPlayerCall in resource pma-voice“. IslandV läuft mit `node_version '22'` (c-scripting-node); der Exportzugriff braucht einen Rückruf über die Laufzeitgrenze Node → Lua, der nicht ankommt.
+- `server/module/radio.lua`: neue lokale Events `islandv:pma:setPlayerRadio(src, kanal)` und `islandv:pma:addChannelCheck(kanal)` (nur `AddEventHandler`, für Clients nicht erreichbar; Aufrufer nur `islandv` oder Server selbst). Die Kanalprüfung ist eine Lua-Funktion: beitreten darf nur, wem IslandV genau diesen Kanal gesetzt hat. `playerDropped` räumt auf.
+- `server/module/phone.lua`: lokales Event `islandv:pma:setPlayerCall(src, kanal)`.
+- Ist `GetInvokingResource()` bei lokalen Events leer, sendet die Brücke `pma-voice:clSetPlayerRadio`/`clSetPlayerCall` selbst (sonst tut es pma).
+- Die Exporte bleiben unverändert erhalten; IslandV nutzt sie nicht mehr (`src/server/voice/pma.ts` → `pmaApi`).
+- Startlog zeigt zusätzlich „pma-voice Brücke aktiv: …“.

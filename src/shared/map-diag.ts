@@ -3,7 +3,13 @@
  * Datenformat des Diagnoseberichts, den der Client des Admins erhebt, plus Prüfung und Auswertung auf dem Server.
  * Der Bericht stammt vom Client → der Server übernimmt nur begrenzte, typgeprüfte Felder (niemals ungeprüft).
  */
-import { WESTON_ESTATE_CANDIDATES, WESTON_ESTATE_GENERIC } from './world-ipls';
+import {
+  PDM_IPLS,
+  RICHMAN_VILLA_IPLS,
+  VINEWOOD_RESIDENCE_IPLS,
+  WESTON_ESTATE_CANDIDATES,
+  WESTON_ESTATE_GENERIC,
+} from './world-ipls';
 
 export interface MapDiagIpl {
   name: string;
@@ -49,22 +55,63 @@ export interface MapDiagReport {
   island: boolean;
   ipls: MapDiagIpl[];
   probes: MapDiagProbe[];
+  /** 14.12.2026 (PDM): vom Port aktivierte Interior-Entity-Sets (interior 0 = Interior nicht gefunden) */
+  entitySets: MapDiagEntitySet[];
 }
+
+export interface MapDiagEntitySet {
+  interior: number;
+  name: string;
+  /** IsInteriorEntitySetActive laut Spiel */
+  active: boolean;
+  source: string;
+}
+
+/**
+ * 14.12.2026: Beobachtete IPL-Gruppen der Welt-Fixes (shared/world-ipls.ts) mit Ort laut Quelle (bob74_ipl). Hinweiszeile
+ * nur, wenn der Admin in der Nähe steht (≤ MAPDIAG_GROUP_RADIUS m) oder eine Gruppen-IPL (außer der generischen
+ * Standardversion) nicht aktiv ist.
+ */
+export interface MapDiagGroup {
+  key: string;
+  label: string;
+  ipls: readonly string[];
+  /** verschlossene Standardversion (nur beobachten, Fehlen ist kein Befund) */
+  generic?: string;
+  /** x, y laut Quelle */
+  center: readonly [number, number];
+}
+export const MAPDIAG_GROUP_RADIUS = 300;
 
 /** IPLs, die im Bestand (RageMP login/index.js) entfernt wurden und seit 12.12.2026 geladen bleiben – immer mitprüfen. */
 export const MAPDIAG_WATCH_IPLS: readonly string[] = ['hei_bh1_22', 'hei_bh1_lod', 'hei_cs1_05', 'hei_cs1_lod2'];
 
 /** Kandidaten Weston-Anwesen (shared/world-ipls.ts) samt generischer Version – immer mitprüfen, eigener Hinweis. */
 export const MAPDIAG_WESTON_IPLS: readonly string[] = [...WESTON_ESTATE_CANDIDATES, WESTON_ESTATE_GENERIC];
-const WESTON_SET = new Set(MAPDIAG_WESTON_IPLS.map((n) => n.toLowerCase()));
+
+/** 14.12.2026: Gruppen (Koordinaten: bob74_ipl client.lua bzw. dlc_mansions/mansion1–3.lua, Simeon-Kommentar). */
+export const MAPDIAG_GROUPS: readonly MapDiagGroup[] = [
+  { key: 'weston', label: 'Weston-Kandidaten', ipls: WESTON_ESTATE_CANDIDATES, generic: WESTON_ESTATE_GENERIC, center: [-2601.712, 1874.826] },
+  { key: 'vinewood', label: 'Vinewood Residence', ipls: VINEWOOD_RESIDENCE_IPLS, generic: 'apa_ch2_04_mansion_generic', center: [543.852, 712.754] },
+  { key: 'richman', label: 'Richman Villa', ipls: RICHMAN_VILLA_IPLS, generic: 'hei_ch1_06e_mansion_generic', center: [-1630.434, 470.852] },
+  { key: 'pdm', label: 'Premium Deluxe Motorsport', ipls: PDM_IPLS, center: [-47.1617, -1115.3327] },
+];
+
+/** Alle IPLs der Gruppen samt generischer Versionen, ohne Dubletten – immer mitprüfen. */
+export const MAPDIAG_GROUP_IPLS: readonly string[] = [
+  ...new Set(MAPDIAG_GROUPS.flatMap((g) => (g.generic ? [...g.ipls, g.generic] : [...g.ipls]))),
+];
+const GROUP_SET = new Set(MAPDIAG_GROUP_IPLS.map((n) => n.toLowerCase()));
 
 /** Gültiger IPL-Name für /mapdiag ipl (GTA-IPL-Namen: Buchstaben, Ziffern, Unterstrich). */
 export const IPL_NAME = /^[A-Za-z0-9_]{1,64}$/;
 
-export const MAPDIAG_MAX_IPLS = 64;
+/** 14.12.2026: 64 → 128 – Port-Änderungen (≈ 60) plus Beobachtungsliste passen sonst nicht mehr in den Bericht. */
+export const MAPDIAG_MAX_IPLS = 128;
 export const MAPDIAG_MAX_PROBES = 16;
-/** Obergrenze der JSON-Antwort des Clients */
-export const MAPDIAG_MAX_JSON = 16_000;
+export const MAPDIAG_MAX_SETS = 16;
+/** Obergrenze der JSON-Antwort des Clients (14.12.2026: 16 000 → 32 000, passend zu MAPDIAG_MAX_IPLS) */
+export const MAPDIAG_MAX_JSON = 32_000;
 
 const COORD = 20_000;
 
@@ -130,9 +177,20 @@ export function sanitizeMapDiag(raw: unknown): MapDiagReport | null {
     if (dx === null || dy === null || found === null || groundZ === null) return null;
     probes.push({ dx, dy, found, groundZ });
   }
+  if (!Array.isArray(o.entitySets) || o.entitySets.length > MAPDIAG_MAX_SETS) return null;
+  const entitySets: MapDiagEntitySet[] = [];
+  for (const e of o.entitySets) {
+    const s = obj(e);
+    const sInterior = s ? num(s.interior, 2 ** 31) : null;
+    const name = s ? text(s.name, 64, IPL_NAME) : null;
+    const active = s ? bool(s.active) : null;
+    const source = s ? text(s.source, 16, /^[a-z]+$/) : null;
+    if (sInterior === null || !name || active === null || source === null) return null;
+    entitySets.push({ interior: sInterior, name, active, source });
+  }
   return {
     x, y, z, heading, zone, build, interior, interiorAtCoords, collisionBefore, collisionAfter, groundBelow, groundTop, ray,
-    heightAboveGround, falling, inWater, island, ipls, probes,
+    heightAboveGround, falling, inWater, island, ipls, probes, entitySets,
   };
 }
 
@@ -158,14 +216,27 @@ export function assessMapDiag(r: MapDiagReport): string[] {
   if (removed.length) out.push(`Vom Port entfernte IPLs: ${removed.join(', ')}.`);
   const notLoaded = r.ipls.filter((i) => i.action === 'request' && !i.active).map((i) => i.name);
   if (notLoaded.length) out.push(`Angefordert, aber nicht aktiv: ${notLoaded.join(', ')}.`);
-  const watchOff = r.ipls.filter((i) => i.action === '' && !i.active && !WESTON_SET.has(i.name.toLowerCase())).map((i) => i.name);
+  const watchOff = r.ipls.filter((i) => i.action === '' && !i.active && !GROUP_SET.has(i.name.toLowerCase())).map((i) => i.name);
   if (watchOff.length) out.push(`Beobachtete Bestands-IPLs nicht aktiv: ${watchOff.join(', ')}.`);
-  const weston = r.ipls.filter((i) => WESTON_SET.has(i.name.toLowerCase()));
-  if (weston.length) {
-    const on = weston.filter((i) => i.active).map((i) => i.name);
-    const off = weston.filter((i) => !i.active).map((i) => i.name);
-    out.push(`Weston-Kandidaten aktiv ${on.length}/${weston.length}${on.length ? `: ${on.join(', ')}` : ''}${off.length ? ` · nicht aktiv: ${off.join(', ')}` : ''}.`);
+  // 14.12.2026: je Gruppe (Weston, weitere Anwesen, PDM) eine Zeile – in der Nähe oder wenn etwas fehlt
+  for (const g of MAPDIAG_GROUPS) {
+    const names = new Set([...g.ipls, ...(g.generic ? [g.generic] : [])].map((n) => n.toLowerCase()));
+    const members = r.ipls.filter((i) => names.has(i.name.toLowerCase()));
+    if (!members.length) continue;
+    const generic = g.generic?.toLowerCase();
+    const near = Math.hypot(r.x - g.center[0], r.y - g.center[1]) <= MAPDIAG_GROUP_RADIUS;
+    if (!near && !members.some((i) => !i.active && i.name.toLowerCase() !== generic)) continue;
+    const on = members.filter((i) => i.active).map((i) => i.name);
+    const off = members.filter((i) => !i.active).map((i) => i.name);
+    out.push(`${g.label} aktiv ${on.length}/${members.length}${on.length ? `: ${on.join(', ')}` : ''}${off.length ? ` · nicht aktiv: ${off.join(', ')}` : ''}.`);
   }
+  const missingInterior = r.entitySets.filter((s) => s.interior === 0).map((s) => s.name);
+  if (missingInterior.length) out.push(`Interior für Entity-Sets nicht gefunden: ${missingInterior.join(', ')}.`);
+  const setsOff = r.entitySets.filter((s) => s.interior !== 0 && !s.active).map((s) => `${s.name} (Interior ${s.interior})`);
+  if (setsOff.length) out.push(`Entity-Sets nicht aktiv: ${setsOff.join(', ')}.`);
+  const here = r.interior || r.interiorAtCoords;
+  const setsHere = r.entitySets.filter((s) => s.interior !== 0 && s.interior === here && s.active).map((s) => s.name);
+  if (setsHere.length) out.push(`Entity-Sets in diesem Interior aktiv: ${setsHere.join(', ')}.`);
   if (r.interior !== 0 || r.interiorAtCoords !== 0) out.push(`Spieler steht in/an Interior ${r.interior || r.interiorAtCoords}.`);
   if (out.length === 0) out.push('Keine Auffälligkeit an dieser Stelle (Kollision geladen, Boden unter dem Spieler).');
   return out;

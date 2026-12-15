@@ -1,7 +1,18 @@
-import { MAPDIAG_WATCH_IPLS, MAPDIAG_WESTON_IPLS, IPL_NAME, type MapDiagIpl, type MapDiagProbe, type MapDiagReport } from '../../shared/map-diag';
-import { WESTON_ESTATE_CANDIDATES } from '../../shared/world-ipls';
+import {
+  IPL_NAME,
+  MAPDIAG_GROUP_IPLS,
+  MAPDIAG_MAX_IPLS,
+  MAPDIAG_MAX_SETS,
+  MAPDIAG_WATCH_IPLS,
+  type MapDiagEntitySet,
+  type MapDiagIpl,
+  type MapDiagProbe,
+  type MapDiagReport,
+} from '../../shared/map-diag';
+import { MANSION_IPLS, PDM_ENTITY_SETS, PDM_IPLS, WESTON_ESTATE_CANDIDATES } from '../../shared/world-ipls';
 import { callRemote, onEvent } from '../core/events';
-import { iplChanges, removeIpl, requestIpl } from '../core/ipls';
+import { entitySetChanges, iplChanges, removeIpl, requestIpl } from '../core/ipls';
+import { applyEntitySets } from './places';
 import { localPlayer as player } from '../core/player-state';
 import { delay } from '../core/util';
 
@@ -32,10 +43,24 @@ function rayDown(x: number, y: number, z: number, ped: number): { hit: boolean; 
 function iplStates(): MapDiagIpl[] {
   const out = new Map<string, MapDiagIpl>();
   for (const c of iplChanges()) out.set(c.name.toLowerCase(), { name: c.name, active: IsIplActive(c.name), action: c.action, source: c.source });
-  for (const name of [...MAPDIAG_WATCH_IPLS, ...MAPDIAG_WESTON_IPLS]) {
+  // 14.12.2026: statt nur Weston alle Gruppen der Welt-Fixes (Anwesen, PDM) samt generischer Versionen
+  for (const name of [...MAPDIAG_WATCH_IPLS, ...MAPDIAG_GROUP_IPLS]) {
     if (!out.has(name.toLowerCase())) out.set(name.toLowerCase(), { name, active: IsIplActive(name), action: '', source: '' });
   }
-  return [...out.values()].filter((i) => IPL_NAME.test(i.name)).slice(0, 64);
+  return [...out.values()].filter((i) => IPL_NAME.test(i.name)).slice(0, MAPDIAG_MAX_IPLS);
+}
+
+/** 14.12.2026 (PDM): Zustand der vom Port aktivierten Interior-Entity-Sets. */
+function entitySetStates(): MapDiagEntitySet[] {
+  return entitySetChanges()
+    .filter((s) => IPL_NAME.test(s.name))
+    .slice(0, MAPDIAG_MAX_SETS)
+    .map((s) => ({
+      interior: s.interior,
+      name: s.name,
+      active: s.interior !== 0 && IsInteriorEntitySetActive(s.interior, s.name),
+      source: s.source,
+    }));
 }
 
 export async function collectMapDiag(): Promise<MapDiagReport> {
@@ -70,6 +95,7 @@ export async function collectMapDiag(): Promise<MapDiagReport> {
     inWater: IsEntityInWater(ped),
     island: player.showIsland,
     ipls: iplStates(),
+    entitySets: entitySetStates(),
     probes,
   };
 }
@@ -81,36 +107,55 @@ async function runDiag(): Promise<void> {
 }
 
 /**
- * Von `/mapdiag weston an` selbst eingeschaltete Kandidaten. `aus` entfernt nur diese – IPLs, die schon vorher aktiv
- * waren (vom Spiel oder einem anderen Modul geladen), bleiben unangetastet.
+ * Von `/mapdiag weston|mansions|pdm an` selbst eingeschaltete IPLs je Gruppe. `aus` entfernt nur diese – IPLs, die schon
+ * vorher aktiv waren (vom Spiel, vom Welt-Fix beim Start oder einem anderen Modul geladen), bleiben unangetastet.
+ * 14.12.2026: von „nur Weston“ auf Gruppen erweitert (weitere Anwesen, PDM).
  */
-const westonEnabled = new Set<string>();
+export const MAPDIAG_TOGGLE_GROUPS = {
+  weston: WESTON_ESTATE_CANDIDATES,
+  mansions: MANSION_IPLS,
+  pdm: PDM_IPLS,
+} as const satisfies Record<string, readonly string[]>;
+export type MapDiagToggleGroup = keyof typeof MAPDIAG_TOGGLE_GROUPS;
 
-/** Weston-Kandidaten (shared/world-ipls.ts) nur für diesen Client an-/abschalten. */
-export function toggleWestonCandidates(on: boolean): void {
+const enabledByGroup = new Map<MapDiagToggleGroup, Set<string>>();
+
+/** IPL-Gruppe nur für diesen Client an-/abschalten. */
+export function toggleCandidates(group: MapDiagToggleGroup, on: boolean): void {
+  const enabled = enabledByGroup.get(group) ?? new Set<string>();
+  enabledByGroup.set(group, enabled);
   if (on) {
-    for (const name of WESTON_ESTATE_CANDIDATES) {
+    for (const name of MAPDIAG_TOGGLE_GROUPS[group]) {
       if (IsIplActive(name)) continue;
       requestIpl(name, 'mapdiag');
-      westonEnabled.add(name);
+      enabled.add(name);
     }
     return;
   }
-  for (const name of westonEnabled) removeIpl(name, 'mapdiag');
-  westonEnabled.clear();
+  for (const name of enabled) removeIpl(name, 'mapdiag');
+  enabled.clear();
 }
+
+/** Weston-Kandidaten (shared/world-ipls.ts) nur für diesen Client an-/abschalten (Bestand 13.12.2026). */
+export function toggleWestonCandidates(on: boolean): void {
+  toggleCandidates('weston', on);
+}
+
+const isToggleGroup = (v: unknown): v is MapDiagToggleGroup => typeof v === 'string' && Object.prototype.hasOwnProperty.call(MAPDIAG_TOGGLE_GROUPS, v);
 
 export function initMapDiag(): void {
   // mode: 'run' = Diagnose; 'ipl' = IPL nur für diesen Client an-/abschalten (Prüfschritt), danach Diagnose;
-  // 'weston' = Kandidatenliste Weston-Anwesen an/aus, danach Diagnose
+  // 'weston' | 'mansions' | 'pdm' = IPL-Gruppe an/aus, danach Diagnose; bei 'pdm' + an zusätzlich die
+  // Interior-Entity-Sets erneut setzen (14.12.2026)
   onEvent('iv:mapdiag', async (mode: unknown, name: unknown, on: unknown) => {
     if (mode === 'ipl') {
       if (typeof name !== 'string' || !IPL_NAME.test(name)) return;
       if (on === true) requestIpl(name, 'mapdiag');
       else removeIpl(name, 'mapdiag');
       await delay(500);
-    } else if (mode === 'weston') {
-      toggleWestonCandidates(on === true);
+    } else if (isToggleGroup(mode)) {
+      toggleCandidates(mode, on === true);
+      if (mode === 'pdm' && on === true) await applyEntitySets(PDM_ENTITY_SETS, 'mapdiag');
       await delay(1000);
     } else if (mode !== 'run') return;
     await runDiag();

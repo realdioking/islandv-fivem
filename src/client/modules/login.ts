@@ -15,7 +15,11 @@ const REMOVED_IPLS: readonly string[] = [
   'rc12b_default',
   'rc12b_hospitalinterior_lod',
   'rc12b_hospitalinterior',
-  // LSC-Werkstätten
+  // LSC-Werkstätten (Bestand: Gruppe „Burton“, dort shr_int auskommentiert).
+  // Befund 14.12.2026 (unverändert gelassen): shutter_open/shutter_closed sind laut bob74_ipl gtav/simeon.lua
+  // Interior-Entity-Sets von Premium Deluxe Motorsport (Interior 7170); eine IPL dieses Namens ist nicht belegt →
+  // RemoveIpl wirkt vermutlich ins Leere (harmlos).
+  // Der Port aktiviert für PDM kein Rolltor-Set (shared/world-ipls.ts PDM_ENTITY_SETS).
   'shutter_open',
   'shutter_closed',
   'lsc_la_mesa',

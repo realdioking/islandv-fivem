@@ -709,7 +709,7 @@ function breakVehicle(p: IvPlayer, c: Character): void {
       veh.setLocked(false, false);
       notify(p, 'green', 'Fahrzeug', 'Du hast das Schloss aufgebrochen!');
       db()
-        .execute('INSERT INTO `log_breakLock` (`characterID`, `vehID`) VALUES (?, ?)', [c.characterId, veh.id])
+        .execute('INSERT INTO `log_breaklock` (`characterID`, `vehID`) VALUES (?, ?)', [c.characterId, veh.id])
         .catch((e) => log.error('log_breakLock', e));
       p.triggerEvent('progress_visible', false);
       setTimeout(() => {

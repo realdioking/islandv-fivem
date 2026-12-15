@@ -3399,6 +3399,58 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "33. Funk-Brücke, PDM, Villen (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1x9mrbu",
+       "text": "Startlog: „pma-voice Brücke aktiv: Events islandv:pma:setPlayerRadio/addChannelCheck“ und „… setPlayerCall“, keine „No such export“-Fehler mehr",
+       "done": false
+      },
+      {
+       "id": "1hi5vby",
+       "text": "Funk: zwei Spieler im selben Kanal hören sich; anderer Kanal hört nichts; Kanal verlassen → Funk aus",
+       "done": false
+      },
+      {
+       "id": "drjwwh",
+       "text": "Telefonat und Gruppenanruf: Sprache kommt an, nach Auflegen nicht mehr",
+       "done": false
+      },
+      {
+       "id": "16hzsfb",
+       "text": "Ein-/Aussteigen erzeugt keinen Fehler „log_vehicleEnterExit doesn't exist“ mehr im Log",
+       "done": false
+      },
+      {
+       "id": "d54em",
+       "text": "Premium Deluxe Motorsport: Ausstellungsraum mit Einrichtung; `/mapdiag pdm` meldet shr_int/reh_simeonfix aktiv und Entity-Set csr_beforeMission; Rolltor-Zustand passend?",
+       "done": false,
+       "run": [
+        "/mapdiag pdm"
+       ]
+      },
+      {
+       "id": "fhn5us",
+       "text": "Vinewood Residence (ca. 544/713/201) und Richman Villa (ca. -1630/471/128): Anwesen und Hang da, kein Durchfallen; aus > 200 m kein Flackern",
+       "done": false
+      },
+      {
+       "id": "1aq4gbe",
+       "text": "`/mapdiag mansions an|aus`, `/mapdiag pdm aus|an` wirken nur beim eigenen Client und stehen im Admin-Log",
+       "done": false,
+       "run": [
+        "/mapdiag mansions an|aus",
+        "/mapdiag pdm aus|an"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

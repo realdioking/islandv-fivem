@@ -488,11 +488,11 @@ describe('Ein-/Aussteigen', () => {
     await V.pollSeats();
     expect(to(1, 'hud_show').at(-1)!.args[0]).toBe('VehicleGui');
     expect(to(1, 'setVehicleSpeedCap').at(-1)!.args[0]).toBe(120);
-    expect(executed.some((e) => e.sql.includes('log_vehicleEnterExit') && e.params[2] === 1)).toBe(true);
+    expect(executed.some((e) => e.sql.includes('log_vehicleenterexit') && e.params[2] === 1)).toBe(true);
     inVeh.set(1, 0);
     await V.pollSeats();
     expect(to(1, 'hud_close').at(-1)!.args[0]).toBe('VehicleGui');
-    expect(executed.some((e) => e.sql.includes('log_vehicleEnterExit') && e.params[2] === 0)).toBe(true);
+    expect(executed.some((e) => e.sql.includes('log_vehicleenterexit') && e.params[2] === 0)).toBe(true);
     expect(executed.some((e) => e.sql.includes('`lastUsed` = CURRENT_TIMESTAMP()'))).toBe(true);
     expect(executed.some((e) => e.sql.includes('character_vehicles_sync'))).toBe(true);
   });

@@ -3,6 +3,14 @@
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
+
+## 15.12.2026 – Funk-Brücke, Log-Tabelle, PDM und Villen
+
+- Behoben: Funk und Telefon-Sprache gingen auf dem VPS nicht („No such export … in resource pma-voice“). IslandV läuft mit der Node-22-Laufzeit; Exporte von pma-voice (Lua) kamen dort nicht an. Die Anbindung läuft jetzt über lokale Server-Events (pma-voice IslandV-Patch 8), die Kanalprüfung macht pma selbst. Startlog zeigt „pma-voice Brücke aktiv“.
+- Behoben: Ein-/Aussteige-Log schrieb in `log_vehicleEnterExit` – die Tabelle heißt `log_vehicleenterexit`; unter Linux unterscheidet MariaDB die Schreibweise (ER_NO_SUCH_TABLE). Ebenso `log_breakLock` → `log_breaklock` (Szenario). Neuer Test prüft alle Tabellennamen gegen das Schema.
+- Behoben: Premium Deluxe Motorsport hat wieder seine Inneneinrichtung (IPL shr_int + reh_simeonfix, Entity-Set csr_beforeMission; Quelle bob74_ipl).
+- Behoben: Vinewood Residence und Richman Villa („A Safehouse in the Hills“) werden wie das Tongva-Anwesen beim Start geladen – kein Durchfallen mehr. Neu: `/mapdiag mansions an|aus`, `/mapdiag pdm [an|aus]`.
+
 ## 14.12.2026 – Welle 5: Dienstprotokoll, Bild-Upload, Checkliste mit Automatik
 
 - Neu: Fraktions-Laptops (SAPD, FIB, Army, LSMC, Regierung, Fahrschule): Reiter „Dienstzeiten“ ersetzt durch die Knöpfe „Dienstzeiten“ (eigene immer, fremde ab Rang 10) und „Protokoll“ (ab Rang 10) je Mitglied in der Verwaltung.

@@ -658,6 +658,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Akte eines Anwalts (online/offline): „Anwaltszulassung – Vorhanden (bis …)“ ohne Entziehen/Sperre; Mandantenakte zeigt den Chip; Lizenzkarte in Alt/Neu sauber
 - [ ] Checkliste: Punkt mit /ban o. ä. hat keinen „Ausführen“-Knopf
 
+## 33. Funk-Brücke, PDM, Villen (15.12.2026)
+
+- [ ] Startlog: „pma-voice Brücke aktiv: Events islandv:pma:setPlayerRadio/addChannelCheck“ und „… setPlayerCall“, keine „No such export“-Fehler mehr
+- [ ] Funk: zwei Spieler im selben Kanal hören sich; anderer Kanal hört nichts; Kanal verlassen → Funk aus
+- [ ] Telefonat und Gruppenanruf: Sprache kommt an, nach Auflegen nicht mehr
+- [ ] Ein-/Aussteigen erzeugt keinen Fehler „log_vehicleEnterExit doesn't exist“ mehr im Log
+- [ ] Premium Deluxe Motorsport: Ausstellungsraum mit Einrichtung; `/mapdiag pdm` meldet shr_int/reh_simeonfix aktiv und Entity-Set csr_beforeMission; Rolltor-Zustand passend?
+- [ ] Vinewood Residence (ca. 544/713/201) und Richman Villa (ca. -1630/471/128): Anwesen und Hang da, kein Durchfallen; aus > 200 m kein Flackern
+- [ ] `/mapdiag mansions an|aus`, `/mapdiag pdm aus|an` wirken nur beim eigenen Client und stehen im Admin-Log
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

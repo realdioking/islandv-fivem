@@ -1,7 +1,7 @@
 import { onEvent } from '../core/events';
-import { removeIpl, requestIpl } from '../core/ipls';
-import { loadModel } from '../core/util';
-import { WORLD_IPL_FIXES, WORLD_IPL_SOURCE } from '../../shared/world-ipls';
+import { activateEntitySets, recordMissingInterior, removeIpl, requestIpl } from '../core/ipls';
+import { delay, loadModel } from '../core/util';
+import { WORLD_IPL_FIXES, WORLD_IPL_SOURCE, type InteriorEntitySets } from '../../shared/world-ipls';
 
 /**
  * WRL-03 clientseitig: Türzustände über das Türsystem (Bestand module/doors: doorControl), Welt-Peds (module/ped:
@@ -108,8 +108,45 @@ export function initPlaces(): void {
  * Umgebung geladen waren und unter FiveM fehlen (Beleg in shared/world-ipls.ts). Über core/ipls → in /mapdiag sichtbar.
  */
 export function applyWorldIplFixes(): void {
+  // 14.12.2026: gemeinsame IPLs mehrerer Fixes (z. B. hei_ch1_roads_mansion in allen drei Anwesen) nur einmal anfordern
+  const requested = new Set<string>();
   for (const fix of WORLD_IPL_FIXES) {
     for (const ipl of fix.remove) removeIpl(ipl, WORLD_IPL_SOURCE);
-    for (const ipl of fix.request) requestIpl(ipl, WORLD_IPL_SOURCE);
+    for (const ipl of fix.request) {
+      if (requested.has(ipl.toLowerCase())) continue;
+      requested.add(ipl.toLowerCase());
+      requestIpl(ipl, WORLD_IPL_SOURCE);
+    }
+    if (fix.entitySets) void applyEntitySets(fix.entitySets, WORLD_IPL_SOURCE);
   }
+}
+
+/** Versuche, das Interior am Punkt zu finden (Interior-Daten werden nach RequestIpl gestreamt). */
+const INTERIOR_TRIES = 10;
+const INTERIOR_RETRY_MS = 500;
+
+/**
+ * 14.12.2026 (PDM): Interior am Punkt suchen (GetInteriorAtCoords, build-unabhängig), sonst die Ersatz-ID der Quelle;
+ * dann Entity-Sets aktivieren und RefreshInterior. Liefert die verwendete Interior-ID (0 = keines gefunden).
+ * Kein Tick: höchstens INTERIOR_TRIES Versuche im Abstand von INTERIOR_RETRY_MS.
+ */
+export async function applyEntitySets(cfg: InteriorEntitySets, source: string): Promise<number> {
+  const [x, y, z] = cfg.point;
+  let interior = 0;
+  for (let i = 0; i < INTERIOR_TRIES; i++) {
+    const id = GetInteriorAtCoords(x, y, z);
+    if (id !== 0 && IsValidInterior(id)) {
+      interior = id;
+      break;
+    }
+    if (i < INTERIOR_TRIES - 1) await delay(INTERIOR_RETRY_MS);
+  }
+  if (interior === 0 && cfg.fallbackId !== undefined && IsValidInterior(cfg.fallbackId)) interior = cfg.fallbackId;
+  if (interior === 0) {
+    console.log(`[IslandV] Interior bei ${x}, ${y}, ${z} nicht gefunden – Entity-Sets ${cfg.sets.join(', ')} nicht gesetzt`);
+    recordMissingInterior(cfg.sets, source);
+    return 0;
+  }
+  activateEntitySets(interior, cfg.sets, source);
+  return interior;
 }
