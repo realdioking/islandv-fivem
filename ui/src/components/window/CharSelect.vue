@@ -26,8 +26,8 @@
                         </div>
                         <div class="d-flex col-md-12 charselect_info">
                             <div class="col-md-4 charselect_label_l">Geburtsdatum</div>
-                            <div class="col-md-8"><input v-model="form.birthDate" type="date" class="charselect_input"
-                                    :disabled="sending"></div>
+                            <div class="col-md-8"><input :value="form.birthDate" v-on:input="birthInput" class="charselect_input"
+                                    maxlength="10" inputmode="numeric" placeholder="TT.MM.JJJJ" :disabled="sending"></div>
                         </div>
                         <div class="d-flex col-md-12 charselect_info">
                             <div class="col-md-4 charselect_label_l">Geschlecht</div>
@@ -203,6 +203,15 @@
                 this.creating = true;
                 this.createError = '';
             },
+            /** 15.12.2026: Geburtsdatum TT.MM.JJJJ – nur Ziffern, Punkte setzt das Feld selbst (das native Datumsfeld zeigte im Spiel mm/dd/yyyy) */
+            birthInput: function (e) {
+                const digits = String(e.target.value || '').replace(/\D/g, '').slice(0, 8);
+                let v = digits.slice(0, 2);
+                if (digits.length > 2) v += '.' + digits.slice(2, 4);
+                if (digits.length > 4) v += '.' + digits.slice(4);
+                this.form.birthDate = v;
+                e.target.value = v;
+            },
             cancelCreate: function () {
                 if (this.sending) return;
                 this.creating = false;
@@ -213,6 +222,11 @@
                 const f = this.form;
                 if (!f.firstname.trim() || !f.lastname.trim() || !f.birthDate || (f.gender !== 0 && f.gender !== 1)) {
                     this.createError = 'Bitte alle Felder ausfüllen.';
+                    return;
+                }
+                // 15.12.2026: deutsches Format; Kalender- und Altersprüfung bleibt serverseitig (parseBirthDate)
+                if (!/^\d{2}\.\d{2}\.\d{4}$/.test(f.birthDate)) {
+                    this.createError = 'Geburtsdatum bitte als TT.MM.JJJJ angeben.';
                     return;
                 }
                 this.createError = '';

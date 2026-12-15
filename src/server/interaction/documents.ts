@@ -1,4 +1,5 @@
 import type { Character } from '../character/character';
+import { formatGermanDate } from '../../shared/datetime';
 import { RECRUIT_RANK, RECRUIT_RANK_NAME } from '../fraction/recruit';
 import { CODENAME_FIELD_BY_FRACTION } from '../fraction/service-identity';
 import { cachedLawyerLicense, lawyerExpiry } from '../justice/lawyer-registry';
@@ -78,7 +79,8 @@ export function personalIdJson(c: Character): string {
     const f = civildutyFake(c);
     v = { id: f.taxId, level: f.level, house: f.house, enterDate: f.enterDate, birthDate: f.birthDate };
   }
-  return JSON.stringify({ id: v.id, name, birthDate: v.birthDate, enterDate: v.enterDate, house: v.house, level: v.level });
+  // 15.12.2026: Einreisedatum kam als DB-Datum (2026-12-15) – beide Daten deutsch TT.MM.JJJJ
+  return JSON.stringify({ id: v.id, name, birthDate: formatGermanDate(v.birthDate), enterDate: formatGermanDate(v.enterDate), house: v.house, level: v.level });
 }
 
 const RANKS: Record<number, string[]> = {

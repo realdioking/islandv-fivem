@@ -345,7 +345,7 @@ export async function profileArgs(c: Character): Promise<unknown[]> {
     marriedName || '-',
     c.healthInsurance ? 'Ja' : 'Nein',
     c.trainingLevel,
-    c.createdDate || '-',
+    c.createdDate ? formatGermanDate(c.createdDate) : '-', // 15.12.2026 Einreisedatum deutsch wie Geburtsdatum
     c.level,
     // Phase 3: Farming-Skill
     skillText(skillOf(c)),

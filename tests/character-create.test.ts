@@ -194,6 +194,28 @@ describe('Charakteranlage – Validierung', () => {
     });
     expect(create.validateNewCharacter({ firstname: 'Anna', lastname: 'Berg', birthDate: '1995-05-05', gender: 2 }, NOW, 18, 100).ok).toBe(false);
   });
+
+  it('Formular (15.12.2026): Geburtsdatum als TT.MM.JJJJ-Textfeld statt type="date" (zeigte im Spiel mm/dd/yyyy)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('ui/src/components/window/CharSelect.vue', 'utf8');
+    expect(src).not.toMatch(/type="date"/);
+    expect(src).toMatch(/placeholder="TT\.MM\.JJJJ"/);
+    expect(src).toMatch(/v-on:input="birthInput"/);
+    // Formatierung wie im Feld: nur Ziffern, Punkte automatisch – Ergebnis versteht der Server
+    const m = /birthInput: function \(e\) \{([\s\S]*?)\n {12}\},/.exec(src);
+    expect(m).not.toBeNull();
+    const fmt = (raw: string) => {
+      const ctx = { form: { birthDate: '' } };
+      const target = { value: raw };
+      new Function('e', m![1]).call(ctx, { target });
+      return ctx.form.birthDate;
+    };
+    expect(fmt('12')).toBe('12');
+    expect(fmt('123')).toBe('12.3');
+    expect(fmt('01021990')).toBe('01.02.1990');
+    expect(fmt('01.02.1990x55')).toBe('01.02.1990');
+    expect(create.parseBirthDate(fmt('01021990'), NOW, 18, 100)).toMatchObject({ ok: true, value: '01.02.1990' });
+  });
 });
 
 describe('Charakteranlage – Transaktion (create.ts)', () => {

@@ -85,7 +85,7 @@
                             <div class="col-md-12 d-flex flex-column">
                                 <div class="d-flex">
                                     <div class="col-md-6 p-0">
-                                        <div class="ausweis_unterschrift text-center">{{ lastName }}</div>
+                                        <div class="ausweis_unterschrift text-center">{{ signature }}</div>
                                     </div>
                                     <div class="col-md-6 p-0 text-right">
                                         <img class="ausweis_stempel" src="@/assets/window/PersonalID/stamp.webp">
@@ -145,10 +145,10 @@
                 const p = String(this.personalID.enterDate).split(" ")[0];
                 return p != null ? p : "";
             },
-            lastName() {
+            /** 15.12.2026 (Betreiberwunsch): Unterschrift mit Vor- und Nachname (Bestand: nur Nachname) */
+            signature() {
                 if (!this.personalID.name) return "";
-                const parts = String(this.personalID.name).trim().split(/\s+/);
-                return parts.length > 1 ? parts.slice(1).join(" ") : (parts[0] || "");
+                return String(this.personalID.name).trim().split(/\s+/).join(" ");
             }
         },
         methods: {

@@ -127,7 +127,7 @@ export function setAccessory(p: IvPlayer, slot: number, drawable: number, textur
  * Immer clientseitig: der Server-Native SetPlayerModel erzeugt den Ped neu und macht laufende
  * Teleports/Gesundheit/Rüstung ungültig. `at` teleportiert nach dem Wechsel im Client.
  */
-export function setPedModel(p: IvPlayer, model: number, at?: Vec3 & { heading?: number }): void {
+export function setPedModel(p: IvPlayer, model: number, at?: Vec3 & { heading?: number; ground?: boolean; probe?: number }): void {
   if (at) p.markServerMove();
   p.triggerEvent('iv:skin:apply', JSON.stringify(at ? { model, at } : { model }));
 }

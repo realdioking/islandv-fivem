@@ -41,6 +41,11 @@ const INTRO_KEY = 'introActive';
 
 /** Beauty-Klinik/Creator-Raum und Ausgänge aus dem Bestand. */
 export const CREATE_ROOM = { x: 402.8664, y: -996.4108, z: -99.00027, heading: 180.2 } as const;
+/**
+ * 15.12.2026 (Betreibermeldung: Kopf steckt in der Decke): CREATE_ROOM ist Körpermitte aus dem Bestand – der Client
+ * stellt den Ped nach dem Modellwechsel auf den Boden; Suche knapp über z, damit sie nicht die Decke trifft.
+ */
+export const CREATE_ROOM_AT = { ...CREATE_ROOM, ground: true, probe: 0.5 } as const;
 export const CLINIC_EXIT = { x: -463.47964, y: -294.8194, z: 34.91078 } as const;
 export const NEW_PLAYER_SPAWN = { x: -1083.931, y: -2720.181, z: 0.2918, heading: 220.0903 } as const;
 /** FractionHandler-ID, die 10 % der Operationskosten erhält (Bestand: Var.fraction[1]). */
@@ -100,7 +105,7 @@ export function openSurgery(p: IvPlayer): boolean {
   }
   c.editReturn = { ...CLINIC_EXIT }; // Disconnect in der Klinik: Spawn am Ausgang statt im Creator-Raum
   p.dimension = 100 + c.accountId;
-  setPedModel(p, c.gender ? MODEL_MALE : MODEL_FEMALE, { ...CREATE_ROOM, heading: CREATE_ROOM.heading });
+  setPedModel(p, c.gender ? MODEL_MALE : MODEL_FEMALE, CREATE_ROOM_AT);
   p.triggerEvent('iv:skin:component', 3, c.gender ? 0 : 15, 0);
   p.position = CREATE_ROOM;
   p.heading = CREATE_ROOM.heading;
@@ -450,7 +455,7 @@ function startRecreate(c: Character): void {
   p.data.set(RETURN_DIMENSION_KEY, p.dimension);
   p.data.set(CLOTH_BACKUP_KEY, JSON.stringify(c.skin.cloth));
   p.dimension = 100 + c.accountId;
-  setPedModel(p, c.gender ? MODEL_MALE : MODEL_FEMALE, { ...CREATE_ROOM, heading: CREATE_ROOM.heading });
+  setPedModel(p, c.gender ? MODEL_MALE : MODEL_FEMALE, CREATE_ROOM_AT);
   p.position = CREATE_ROOM;
   p.heading = CREATE_ROOM.heading;
   beginAppearanceEdit(p, 'recreate');

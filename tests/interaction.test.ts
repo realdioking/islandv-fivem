@@ -276,6 +276,20 @@ describe('Ausweise', () => {
     I.showPersonalId(b, a);
     expect(to(1, 'hud_show').at(-1)!.args[0]).toBe('PersonalID');
   });
+  it('Personalausweis (15.12.2026): Einreise- und Geburtsdatum als TT.MM.JJJJ', () => {
+    const was = [b.createdDate, b.birthDate, b.civildutyActive];
+    b.civildutyActive = false;
+    b.createdDate = '2026-12-15 16:40:00';
+    b.birthDate = '27.08.2007';
+    expect(JSON.parse(docs.personalIdJson(b))).toMatchObject({ enterDate: '15.12.2026', birthDate: '27.08.2007' });
+    [b.createdDate, b.birthDate, b.civildutyActive] = was as [string, string, boolean];
+  });
+  it('Personalausweis (15.12.2026): Unterschrift mit Vor- und Nachname', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('ui/src/components/hud/PersonalID.vue', 'utf8');
+    expect(src).toContain('<div class="ausweis_unterschrift text-center">{{ signature }}</div>');
+    expect(src).not.toMatch(/parts\.slice\(1\)/);
+  });
   it('Zivildienst: Tarndaten bleiben gleich, kein Dienstausweis', () => {
     b.civildutyActive = true;
     const one = docs.personalIdJson(b);

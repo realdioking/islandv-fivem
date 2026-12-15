@@ -732,6 +732,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Special Units: Rang 10/11 und Chief ernennen Commander, nicht Chief; Rang 12 beides
 - [ ] Einsatz bearbeiten: Army abwählen → bei Army verschwindet der Einsatz sofort, Army-Streife ausgetragen; FIB sieht ihn weiter; Army kann Zugriff nicht ändern
 
+## 40. PvP, Geburtsdatum, Creator-Position, Personalausweis (15.12.2026)
+
+- [ ] Zwei Spieler: Faustschlag trifft und macht Schaden; Anvisieren (rechte Maustaste) mit Waffe zeigt den Spieler als Ziel; nach Tod/Respawn und nach Creator/Friseur weiterhin
+- [ ] Aduty/Godmode: Admin im Dienst nimmt weiterhin keinen Schaden
+- [ ] Neuer Charakter: Geburtsdatum zeigt „TT.MM.JJJJ“, Ziffern tippen → Punkte erscheinen; 31.02.2000 → Server meldet ungültig; zu jung → Hinweis
+- [ ] Creator nach Charakteranlage und Schönheitsklinik: Figur steht auf dem Boden, Kopf nicht in der Decke; alle Kamerabereiche (Gesicht, Oberkörper, Ganzkörper, Schuhe) passen
+- [ ] Personalausweis zeigen: Unterschrift „Vorname Nachname“, Einreisedatum TT.MM.JJJJ; im Zivildienst Tarnname und Tarndaten; Handy-Profil zeigt Einreisedatum TT.MM.JJJJ
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

@@ -175,7 +175,7 @@ export async function selectCharacter(p: IvPlayer, charId: number): Promise<bool
 
   if (!c.created) {
     p.dimension = 100 + accId;
-    setPedModel(p, c.gender ? MODEL_MALE : MODEL_FEMALE, { ...CREATE_CHAR_POS, heading: 180.2 });
+    setPedModel(p, c.gender ? MODEL_MALE : MODEL_FEMALE, { ...CREATE_CHAR_POS, heading: 180.2, ground: true, probe: 0.5 }); // 15.12.2026 auf den Boden (wie CREATE_ROOM_AT)
     p.position = CREATE_CHAR_POS;
     p.heading = 180.2;
     p.triggerEvent('stats_setVisible', false);

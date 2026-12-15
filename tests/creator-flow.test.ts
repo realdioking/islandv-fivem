@@ -134,6 +134,9 @@ describe('Charaktererstellung (AUTH-03)', () => {
     expect(to(1, 'window_show').some((e) => e.args[0] === 'CreateChar')).toBe(true);
     expect(buckets.get('1')).toBe(107);
     expect(players.find(1)!.data.get('appearanceEdit')).toBe('create');
+    // 15.12.2026 (Kopf in der Decke): Creator-Position ist Körpermitte → Client stellt auf den Boden, Suche knapp über z
+    const at = to(1, 'iv:skin:apply').map((e) => JSON.parse(String(e.args[0])).at).filter(Boolean).at(-1);
+    expect(at).toMatchObject({ x: 402.8664, z: -99.00027, ground: true, probe: 0.5 });
   });
 
   it('lädt das gespeicherte Aussehen und wendet es beim Spawn an', () => {

@@ -10,6 +10,13 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – PvP, Geburtsdatum TT.MM.JJJJ, Creator-Position, Personalausweis
+
+- Behoben: Spieler konnten sich nicht anvisieren oder schlagen – FiveM behandelt Spieler standardmäßig als befreundet (RageMP nicht). Friendly Fire ist an, jeder Ped darf andere Spieler angreifen (auch nach Modellwechsel/Respawn).
+- Geändert: Geburtsdatum bei „Neuer Charakter“ im deutschen Format TT.MM.JJJJ; Punkte werden beim Tippen automatisch gesetzt (vorher Browser-Datumsfeld mit mm/dd/yyyy).
+- Behoben: Im Charakter-Creator und in der Schönheitsklinik stand die Figur zu hoch (Kopf in der Decke); sie wird jetzt auf den Boden gestellt.
+- Geändert: Personalausweis – Unterschrift mit Vor- und Nachname (vorher nur Nachname); Einreisedatum im Format TT.MM.JJJJ wie das Geburtsdatum (auch im Handy-Profil).
+
 ## 15.12.2026 – Neue App-Icons, Island bei Nachrichten, Einsatz-Zugriff änderbar
 
 - Neu: überarbeitete, detailreichere App-Symbole für Handy und Tablet (selbst gezeichnet, `ui/public/icons/v2`, Generator `scripts/gen-icons-v2.mjs`), in beiden Designs; eigene Abzeichen je Fraktion, GOV ≠ Army, Support ≠ GIFTS; Ringle-Item hat ein Symbol. Tablet-Symbole ca. 60 % kleiner (Alt 8, Neu 11 je Reihe).

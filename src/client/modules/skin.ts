@@ -90,10 +90,12 @@ export function applyAppearance(ped: number, a: Appearance): void {
  * Ped auf den Boden stellen (Charakterauswahl, 12.12.2026): Positionen aus dem Bestand sind Körpermitte; mit
  * eingefrorenem Ped (Login) fällt er nicht herunter und schwebte ~1 m. Wartet kurz auf die Kollision.
  */
-async function snapToGround(ped: number, x: number, y: number, z: number): Promise<void> {
+async function snapToGround(ped: number, x: number, y: number, z: number, probe = 2): Promise<void> {
   RequestCollisionAtCoord(x, y, z);
   for (let i = 0; i < 20 && !HasCollisionLoadedAroundEntity(ped); i++) await new Promise<void>((r) => setTimeout(() => r(), 100));
-  const [found, gz] = GetGroundZFor_3dCoord(x, y, z + 2, false) as [boolean, number];
+  // probe: Suchhöhe über z – in Innenräumen niedrig halten, sonst trifft die Suche die Decke (Creator-Raum, 15.12.2026)
+  const probeZ = Number.isFinite(probe) && probe > 0 && probe <= 5 ? probe : 2;
+  const [found, gz] = GetGroundZFor_3dCoord(x, y, z + probeZ, false) as [boolean, number];
   SetEntityCoords(ped, x, y, found ? gz : z - 1, false, false, false, false);
 }
 
@@ -130,7 +132,7 @@ const inOrder = <A extends unknown[]>(fn: (...a: A) => void | Promise<void>) => 
 
 export function initSkin(): void {
   onEvent('iv:skin:apply', inOrder(async (payload: string) => {
-    let data: { model?: number; appearance?: Appearance; at?: { x: number; y: number; z: number; heading?: number; ground?: boolean } };
+    let data: { model?: number; appearance?: Appearance; at?: { x: number; y: number; z: number; heading?: number; ground?: boolean; probe?: number } };
     try {
       data = JSON.parse(String(payload));
     } catch {
@@ -144,7 +146,7 @@ export function initSkin(): void {
     if (data.at) {
       SetEntityCoords(ped, data.at.x, data.at.y, data.at.z, false, false, false, false);
       if (typeof data.at.heading === 'number') SetEntityHeading(ped, data.at.heading);
-      if (data.at.ground) await snapToGround(ped, data.at.x, data.at.y, data.at.z);
+      if (data.at.ground) await snapToGround(ped, data.at.x, data.at.y, data.at.z, data.at.probe);
     }
   }));
 

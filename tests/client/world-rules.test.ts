@@ -19,7 +19,11 @@ Object.assign(globalThis, {
   },
   SetPlayerWantedLevelNow: rec('SetPlayerWantedLevelNow'),
   RestorePlayerStamina: rec('RestorePlayerStamina'),
+  NetworkSetFriendlyFireOption: rec('NetworkSetFriendlyFireOption'),
+  SetCanAttackFriendly: rec('SetCanAttackFriendly'),
+  PlayerPedId: () => ped,
 });
+let ped = 100;
 afterEach(() => vi.useRealTimers());
 
 describe('initWorldRules', () => {
@@ -38,5 +42,22 @@ describe('initWorldRules', () => {
     expect(calls.filter((c) => c[0] === 'ClearPlayerWantedLevel').length).toBe(1); // nur wenn nötig
     expect(calls.filter((c) => c[0] === 'RestorePlayerStamina').length).toBe(2);
     expect([ANIM_BLEND_IN, ANIM_BLEND_OUT]).toEqual([4, -4]);
+  });
+
+  it('PvP (15.12.2026): Friendly Fire an; Angriff auf Spieler je Ped, nach Modellwechsel erneut', async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    calls.length = 0;
+    ped = 100;
+    const { initWorldRules } = await import('../../src/client/modules/world-rules');
+    initWorldRules();
+    expect(calls.find((c) => c[0] === 'NetworkSetFriendlyFireOption')![1]).toEqual([true]);
+    const attack = () => calls.filter((c) => c[0] === 'SetCanAttackFriendly').map((c) => c[1]);
+    expect(attack()).toEqual([[100, true, false]]);
+    vi.advanceTimersByTime(1000);
+    expect(attack()).toHaveLength(1); // gleicher Ped: nicht erneut
+    ped = 200; // neuer Ped nach Modellwechsel
+    vi.advanceTimersByTime(1000);
+    expect(attack()).toEqual([[100, true, false], [200, true, false]]);
   });
 });

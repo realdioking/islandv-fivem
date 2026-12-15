@@ -3,6 +3,9 @@
  * - Open-World-NPCs und Verkehr: FiveM-Standard (Population an), wird nirgends abgeschaltet.
  * - Keine Wanted-Sterne, keine KI-Polizei (Dispatch, zufällige Streifen): Polizei sind die Spieler.
  * - Unbegrenzte Ausdauer.
+ * - PvP (Betreibermeldung 15.12.2026: Spieler konnten sich weder anvisieren noch schlagen): FiveM behandelt alle
+ *   Spieler als „befreundet“ – anders als RageMP, wo PvP Standard war. Friendly Fire an und der eigene Ped darf
+ *   Befreundete angreifen; SetCanAttackFriendly gilt je Ped und wird nach jedem Modellwechsel/Respawn erneut gesetzt.
  * Ein Intervall pro Sekunde statt Tick (ARCHITECTURE Abschnitt 10).
  */
 const DISPATCH_SERVICES = 15;
@@ -17,10 +20,21 @@ function applyOnce(): void {
   SetCreateRandomCopsNotOnScenarios(false);
   SetCreateRandomCopsOnScenarios(false);
   DistantCopCarSirens(false);
+  NetworkSetFriendlyFireOption(true);
+}
+
+let pvpPed = 0;
+/** PvP für den aktuellen Ped freischalten (nur bei neuem Ped-Handle) */
+function ensurePvp(): void {
+  const ped = PlayerPedId();
+  if (!ped || ped === pvpPed) return;
+  pvpPed = ped;
+  SetCanAttackFriendly(ped, true, false);
 }
 
 export function initWorldRules(): void {
   applyOnce();
+  ensurePvp();
   setInterval(() => {
     const me = PlayerId();
     if (GetPlayerWantedLevel(me) > 0) {
@@ -28,5 +42,6 @@ export function initWorldRules(): void {
       SetPlayerWantedLevelNow(me, false);
     }
     RestorePlayerStamina(me, 1.0);
+    ensurePvp();
   }, 1000);
 }

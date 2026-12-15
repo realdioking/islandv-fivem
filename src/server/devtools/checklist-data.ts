@@ -3741,6 +3741,41 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "40. PvP, Geburtsdatum, Creator-Position, Personalausweis (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "wazigv",
+       "text": "Zwei Spieler: Faustschlag trifft und macht Schaden; Anvisieren (rechte Maustaste) mit Waffe zeigt den Spieler als Ziel; nach Tod/Respawn und nach Creator/Friseur weiterhin",
+       "done": false
+      },
+      {
+       "id": "1tggjvu",
+       "text": "Aduty/Godmode: Admin im Dienst nimmt weiterhin keinen Schaden",
+       "done": false
+      },
+      {
+       "id": "18rlqlo",
+       "text": "Neuer Charakter: Geburtsdatum zeigt „TT.MM.JJJJ“, Ziffern tippen → Punkte erscheinen; 31.02.2000 → Server meldet ungültig; zu jung → Hinweis",
+       "done": false
+      },
+      {
+       "id": "13l0pyo",
+       "text": "Creator nach Charakteranlage und Schönheitsklinik: Figur steht auf dem Boden, Kopf nicht in der Decke; alle Kamerabereiche (Gesicht, Oberkörper, Ganzkörper, Schuhe) passen",
+       "done": false
+      },
+      {
+       "id": "10hiqrf",
+       "text": "Personalausweis zeigen: Unterschrift „Vorname Nachname“, Einreisedatum TT.MM.JJJJ; im Zivildienst Tarnname und Tarndaten; Handy-Profil zeigt Einreisedatum TT.MM.JJJJ",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {
