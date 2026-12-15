@@ -876,6 +876,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Klick auf ein Item (ohne Ziehen) zeigt Namen + Benutzen/Teilen/Geben/Wegwerfen; Ziehen auf ein anderes Feld verschiebt wie bisher; Doppelklick benutzt (beide Designs)
 - [ ] Wegwerfen: Charakter legt das Item ab und steht danach an derselben Stelle (kein Versatz nach links)
 
+## 56. Diebstahl-Fahrzeuge, Schmuggel- und Hehler-Standorte (15.12.2026)
+
+- [ ] Nach dem Neustart erscheinen über die Zeit herrenlose Fahrzeuge am Straßenrand (Log „Herrenloses Fahrzeug …“); /settings theft.spawnsPerDay testweise hochsetzen
+- [ ] Herrenloses Fahrzeug: abgeschlossen, mit Dietrich aufbrechen und kurzschließen, beim Hehler (Badfrak) verkaufen
+- [ ] Unberührtes Fahrzeug verschwindet nach der Lebensdauer, wenn niemand in der Nähe ist
+- [ ] /schmuggel zeigt die neuen Routen (Paleto→Chumash, Chumash→Vespucci, LSIA→Sandy, Sandy-Heli→Cayo); Start- und Abgabepunkte erreichbar
+- [ ] Hehler-Peds an Hafen Terminal, Paleto Bay, Sandy Shores, Cypress Flats stehen auf dem Boden und nicht in Wänden (sonst /hehleradmin verschieben)
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

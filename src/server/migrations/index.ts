@@ -55,6 +55,7 @@ import { ORGACT_MIGRATIONS } from './v098-org-activity';
 import { AKTE_CASE_MIGRATIONS } from './v099-akte-cases';
 import { AKTE_CLARIFY_MIGRATIONS } from './v100-akte-clarify';
 import { SLOT_LAYOUT_MIGRATIONS } from './v101-slot-layout';
+import { CRIME_POSITION_MIGRATIONS } from './v102-crime-positions';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -1023,4 +1024,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...AKTE_CLARIFY_MIGRATIONS,
   // V101 SLOTINV: inventory_slot_layout – Slot-Anordnung über den Inventartabellen (inventory/slot-store.ts), rein additiv
   ...SLOT_LAYOUT_MIGRATIONS,
+  // V102 15.12.2026: Schmuggelrouten + Hehler-Standorte (crime-positions)
+  ...CRIME_POSITION_MIGRATIONS,
 ];

@@ -4388,6 +4388,41 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "56. Diebstahl-Fahrzeuge, Schmuggel- und Hehler-Standorte (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1ab0oml",
+       "text": "Nach dem Neustart erscheinen über die Zeit herrenlose Fahrzeuge am Straßenrand (Log „Herrenloses Fahrzeug …“); /settings theft.spawnsPerDay testweise hochsetzen",
+       "done": false
+      },
+      {
+       "id": "8f42m2",
+       "text": "Herrenloses Fahrzeug: abgeschlossen, mit Dietrich aufbrechen und kurzschließen, beim Hehler (Badfrak) verkaufen",
+       "done": false
+      },
+      {
+       "id": "4com65",
+       "text": "Unberührtes Fahrzeug verschwindet nach der Lebensdauer, wenn niemand in der Nähe ist",
+       "done": false
+      },
+      {
+       "id": "1bd8c39",
+       "text": "/schmuggel zeigt die neuen Routen (Paleto→Chumash, Chumash→Vespucci, LSIA→Sandy, Sandy-Heli→Cayo); Start- und Abgabepunkte erreichbar",
+       "done": false
+      },
+      {
+       "id": "81bqhp",
+       "text": "Hehler-Peds an Hafen Terminal, Paleto Bay, Sandy Shores, Cypress Flats stehen auf dem Boden und nicht in Wänden (sonst /hehleradmin verschieben)",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

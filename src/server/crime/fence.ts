@@ -50,7 +50,7 @@ const log = createLogger('fence');
 const HEADER = 'Hehler';
 const CATEGORY = 'Hehler';
 export const FENCE_RANGE = 2;
-const PED_MODEL = 'g_m_m_armlieut_01';
+const PED_MODEL = 'g_m_m_armlieut_01'; // gleich FENCE_PED_MODEL (migrations/v102-crime-positions.ts)
 const BLIP_SPRITE = 500;
 const BLIP_COLOR = 5;
 

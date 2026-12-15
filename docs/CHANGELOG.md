@@ -10,6 +10,11 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Diebstahl-Fahrzeuge am Straßenrand, Schmuggel- und Hehler-Standorte
+
+- Neu: Über den Tag verteilt stehen herrenlose Fahrzeuge am Straßenrand, die man mit dem Dietrich aufbrechen kann (Standard 30 pro Tag; Anzahl, Lebensdauer, Abstand und Klassenanteile in /settings → Fahrzeugdiebstahl). Sie erscheinen in der Nähe von Spielern irgendwo auf der Karte.
+- Neu: Vier weitere Schmuggelrouten (2 See, 2 Luft) und – falls noch keine gesetzt sind – vier Hehler-Standorte (Hafen, Paleto Bay, Sandy Shores, Cypress Flats). Verschieben mit /schmuggeladmin bzw. /hehleradmin.
+
 ## 15.12.2026 – E-Abbruch, Item-Klick, Wegwerf-Animation
 
 - Behoben: E brach eine laufende Aktion ab, startete sie aber im selben Tastendruck sofort neu (Verkauf, Labor, Sammeln …). Nach einem Abbruch wird E jetzt kurz ignoriert.

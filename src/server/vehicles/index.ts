@@ -23,6 +23,7 @@ import { registerVehicleMenu, setTrunk } from './menu';
 import { registerVehicleStorage } from './storage';
 import { registerVehicleRental } from './rental';
 import { registerVehicleTheft, theftRecoveredBy } from './theft';
+import { registerTheftSpawns } from './theft-spawns';
 import { allVehicles, type IvVehicle, vehicleByEntity } from './vehicle';
 import { lockFeedback } from './lock-feedback';
 import { maintenanceFuelFactor, maintenanceHud } from './maintenance';
@@ -236,6 +237,7 @@ export function registerVehicles(): void {
   // 12.12.2026: Mietwagen (NPC-Verleih + Firmenflotte) und Fahrzeugdiebstahl – hier statt in main.ts registriert
   registerVehicleRental();
   registerVehicleTheft();
+  registerTheftSpawns(); // THEFTSPAWN 15.12.2026
   every('vehicleSeats', 500, pollSeats);
   every('vehicleDrive', DRIVE_TICK_MS, driveTick);
   every('vehicleStats', STATS_SAVE_MS, async () => {

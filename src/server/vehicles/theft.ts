@@ -205,10 +205,20 @@ const coordsOf = (ent: number): Vec3 => {
   return { x: x!, y: y!, z: z! };
 };
 
+/**
+ * THEFTSPAWN 15.12.2026: vom Server am Straßenrand abgestellte, herrenlose Diebstahl-Fahrzeuge (vehicles/theft-spawns.ts).
+ * Sie sind Server-Entities (Populationstyp 7) und zählen trotzdem als NPC-Fahrzeug.
+ */
+const spawnedTargets = new Set<number>();
+export const markTheftSpawn = (ent: number): void => void spawnedTargets.add(ent);
+export const forgetTheftSpawn = (ent: number): void => void spawnedTargets.delete(ent);
+export const isTheftSpawn = (ent: number): boolean => spawnedTargets.has(ent);
+
 /** NPC-Fahrzeug: existiert, gehört keinem System des Servers, Populationstyp 1–5 (Zufallsbevölkerung) */
 export function isNpcVehicle(ent: number): boolean {
   if (!ent || !DoesEntityExist(ent)) return false;
   if (vehicleByEntity(ent) || specialVehicleOf(ent) || isRentalEntity(ent)) return false;
+  if (spawnedTargets.has(ent)) return true;
   const pop = GetEntityPopulationType(ent);
   return pop >= 1 && pop <= 5;
 }
@@ -650,6 +660,7 @@ export async function theftTick(now = Date.now()): Promise<void> {
       rec.emptySince ??= now;
       if (now - rec.emptySince < S.npcCleanupMin.get() * 60_000) continue;
       thefts.delete(ent);
+      spawnedTargets.delete(ent);
       if (DoesEntityExist(ent) && seatsEmpty(ent)) DeleteEntity(ent);
       continue;
     }
@@ -724,6 +735,7 @@ export function registerVehicleTheft(): void {
 /** Für Tests */
 export function resetTheft(): void {
   thefts.clear();
+  spawnedTargets.clear();
   working.clear();
   lastSale.clear();
   dailySales.clear();
