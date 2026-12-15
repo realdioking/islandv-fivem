@@ -933,6 +933,12 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Einstellung „Rangänderung: alle Fraktionsmitglieder benachrichtigen“ aus: nur Ausführender und Betroffener
 - [ ] Darknet Fraktion 32: Nicht-Leitung sieht keine fremden Ränge/Bezeichnungen
 
+## 63. Item-Aktionen ohne Scrollen (16.12.2026)
+
+- [ ] Item anklicken bei vollem Raster: Buttons erscheinen sofort unten an der Stelle von „Waffe wegwerfen“, ohne Scrollen
+- [ ] ✕ schließt die Leiste, „Waffe wegwerfen / Waffe zerlegen“ ist wieder da
+- [ ] Altes und neues Design
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

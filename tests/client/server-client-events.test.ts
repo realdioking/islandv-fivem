@@ -256,7 +256,13 @@ class Resolver {
 }
 
 /** Alle Eventnamen, die der Server an Clients sendet (Name → erste Fundstelle) und nicht auflösbare Stellen. */
+/** 16.12.2026: Ergebnis zwischengespeichert – der Scan über src/server lief je Test erneut (3 × ~5 s unter Volllast, Zeitlimit) */
+let scanCache: { sent: Map<string, string>; unresolved: string[] } | null = null;
 function serverToClientEvents(): { sent: Map<string, string>; unresolved: string[] } {
+  scanCache ??= scanServerToClientEvents();
+  return scanCache;
+}
+function scanServerToClientEvents(): { sent: Map<string, string>; unresolved: string[] } {
   const files: Source[] = walk('src/server').map((f) => ({ file: rel(f), src: stripComments(readFileSync(f, 'utf8')) }));
   const R = new Resolver(files);
   const sent = new Map<string, string>();

@@ -158,3 +158,20 @@
 .slot_list_hidden {
     display: none !important;
 }
+
+/* INVACT2 16.12.2026 (Betreiber): Aktionsleiste fest an der Stelle der Leiste „Waffe wegwerfen“ (solange ein Item gewählt ist), nicht im Scrollbereich */
+.slot_actions.slot_actions_bar {
+    position: absolute;
+    margin: 5vh 0 0 0;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 52vh;
+    z-index: 5;
+}
+/* Bezug für die volle Breite der Aktionsleiste (absolute Zeilen ohne top/left bleiben an ihrer Stelle) */
+.inv_bg_own {
+    position: relative;
+}
+body:not(.theme-new) .slot_actions.slot_actions_bar {
+    background: rgba(28, 34, 42, 0.95);
+}

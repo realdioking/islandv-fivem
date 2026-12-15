@@ -2,7 +2,7 @@
     <div class="container">
         <div class="inv_main">
             <!-- Inventar Anfang -->
-            <div class="inv_bg" v-on:mouseover="hoverInventory(0)">
+            <div class="inv_bg inv_bg_own" v-on:mouseover="hoverInventory(0)">
 
                 <div class="inv_top">
 
@@ -73,19 +73,6 @@
                         <div v-if="dragSlot" class="slot_trash" :class="{ slot_trash_active: hoverSlot && hoverSlot.trash }"
                             @mouseenter="hoverSlot = { trash: true }" @mouseleave="hoverSlot = null">
                             <i class="fas fa-trash-alt"></i> Wegwerfen
-                        </div>
-                        <!-- 15.12.2026 (Betreiber): Aktionen des angeklickten Items an der Stelle des Wegwerfen-Felds (statt schwebendem Menü) -->
-                        <div v-if="slotMenu && !dragSlot" class="slot_actions">
-                            <div class="slot_actions_title">
-                                <span>{{ slotMenu.item ? slotMenu.item.name : 'Gegenstand' }} <small>({{ slotMenu.amount }}x)</small></span>
-                                <i class="fas fa-times slot_actions_close" title="Schließen" @click="slotMenu = null"></i>
-                            </div>
-                            <div class="slot_actions_buttons">
-                                <button v-if="canUseSlot(slotMenu)" class="slot_actions_btn slot_actions_use" @click="slotUse(slotMenu)"><i class="fas fa-hand-pointer"></i> Benutzen</button>
-                                <button v-if="canSplitSlot(slotMenu)" class="slot_actions_btn" @click="slotSplit(slotMenu)"><i class="fas fa-cut"></i> Teilen</button>
-                                <button v-if="playerData.giveItem && slotMenu.panel === 0" class="slot_actions_btn" @click="slotGive(slotMenu)"><i class="fas fa-hand-holding"></i> Geben</button>
-                                <button v-if="canThrowSlot(slotMenu)" class="slot_actions_btn slot_actions_throw" @click="slotThrow(slotMenu)"><i class="fas fa-trash-alt"></i> Wegwerfen</button>
-                            </div>
                         </div>
                         <template v-if="playerData.inventoryItems.length > 0 && !slotLayoutFor('inventory')">
                             <div class="d-flex inv_item inv_item_with_tooltip"
@@ -162,7 +149,20 @@
                     <button class="inv_btn inv_btn_last"><i class="fas fa-key inv_id_icon"></i></button>
                     <button class="inv_btn"><i class="fas fa-graduation-cap inv_id_icon"></i></button> -->
                 </div>
-                <div class="d-flex inv_bg_icons_cash">
+                <!-- INVACT2 16.12.2026 (Betreiber: „nicht runterscrollen müssen“): Aktionen des angeklickten Items fest an der Stelle der Leiste „Waffe wegwerfen“ (die solange ausgeblendet ist), außerhalb des Scrollbereichs -->
+                <div v-if="slotMenu && !dragSlot" class="slot_actions slot_actions_bar">
+                    <div class="slot_actions_title">
+                        <span>{{ slotMenu.item ? slotMenu.item.name : 'Gegenstand' }} <small>({{ slotMenu.amount }}x)</small></span>
+                        <i class="fas fa-times slot_actions_close" title="Schließen" @click="slotMenu = null"></i>
+                    </div>
+                    <div class="slot_actions_buttons">
+                        <button v-if="canUseSlot(slotMenu)" class="slot_actions_btn slot_actions_use" @click="slotUse(slotMenu)"><i class="fas fa-hand-pointer"></i> Benutzen</button>
+                        <button v-if="canSplitSlot(slotMenu)" class="slot_actions_btn" @click="slotSplit(slotMenu)"><i class="fas fa-cut"></i> Teilen</button>
+                        <button v-if="playerData.giveItem && slotMenu.panel === 0" class="slot_actions_btn" @click="slotGive(slotMenu)"><i class="fas fa-hand-holding"></i> Geben</button>
+                        <button v-if="canThrowSlot(slotMenu)" class="slot_actions_btn slot_actions_throw" @click="slotThrow(slotMenu)"><i class="fas fa-trash-alt"></i> Wegwerfen</button>
+                    </div>
+                </div>
+                <div v-if="!(slotMenu && !dragSlot)" class="d-flex inv_bg_icons_cash">
                     <button class="inv_btn inv_btn_first inv_btn_warning_l"><i
                             class="fas fa-trash-alt inv_id_icon inv_btn_warning_icon"></i></button>
                     <button class="inv_btn inv_btn_cash inv_btn_warning_r" @click="dropGun()"

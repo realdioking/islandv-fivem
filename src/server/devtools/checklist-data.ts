@@ -4638,6 +4638,31 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "63. Item-Aktionen ohne Scrollen (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "joukbv",
+       "text": "Item anklicken bei vollem Raster: Buttons erscheinen sofort unten an der Stelle von „Waffe wegwerfen“, ohne Scrollen",
+       "done": false
+      },
+      {
+       "id": "pjwtg3",
+       "text": "✕ schließt die Leiste, „Waffe wegwerfen / Waffe zerlegen“ ist wieder da",
+       "done": false
+      },
+      {
+       "id": "1xp9z81",
+       "text": "Altes und neues Design",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

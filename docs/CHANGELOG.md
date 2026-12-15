@@ -10,6 +10,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Item-Aktionen ohne Scrollen
+
+- Geändert: Die Buttons des angeklickten Items (Benutzen, Teilen, Geben, Wegwerfen) stehen nicht mehr unter dem Raster im Scrollbereich, sondern fest an der Stelle der Leiste „Waffe wegwerfen / Waffe zerlegen“. Diese Leiste ist ausgeblendet, solange ein Item gewählt ist, und kommt mit ✕ zurück. Beide Designs.
+
 ## 15.12.2026 – Rangbezeichnungen und Rang-Meldungen
 
 - Neu: /settings → **Rangbezeichnungen**: Fraktion wählen, alle Ränge 0–12 mit aktueller Bezeichnung werden geladen, bearbeiten, speichern (leer = eingebaute Bezeichnung). Gilt sofort, steht im Admin-Log (Migration V106 `fraction_rank_name`).
