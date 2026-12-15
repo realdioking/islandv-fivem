@@ -54,3 +54,6 @@ eines Spielers enthält nur ihn selbst).
 
 ## Patch 9 (15.12.2026): onResourceStop mit Brücken-Prüfungen
 - `server/module/radio.lua`, Handler `onResourceStop`: Die Kanalprüfungen aus Patch 8 sind Lua-Funktionen ohne `__cfx_functionReference`. Der Handler indizierte sie trotzdem und brach bei jedem Ressourcen-Stopp mit „attempt to index a function value“ ab. Jetzt werden nur Tabellen (Funktionsreferenzen anderer Ressourcen) geprüft; Brücken-Prüfungen bleiben bestehen.
+
+## Patch 10 (15.12.2026): Diagnose-Export islandvDiag
+- `client/init/proximity.lua`: neuer Client-Export `islandvDiag()` (nur lesen) – liefert als JSON-Text die Server-IDs aus `callData`, `radioData`, dem tatsächlich gesetzten Spieler-Sprachziel (`appliedTargets`), den Nähe-Zielen, den IslandV-Zusätzen und ob die Funktaste gedrückt ist. Genutzt von `/voicediag` (IslandV `src/client/modules/voice-diag.ts`), um Telefon-/Funkprobleme im Spiel zu messen statt zu raten.

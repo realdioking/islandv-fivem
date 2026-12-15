@@ -3891,6 +3891,75 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "44. Konferenz, Gruppenanruf-Fenster, Trefferreaktion, Tablet-Rand, Voice-Diagnose (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "wwmzg2",
+       "text": "1:1-Anruf angenommen → Knopf „Teilnehmer hinzufügen“ (Person mit Plus) → Kontaktliste erscheint; Kontakt antippen → beim Dritten klingelt es, im Fenster „klingelt …“",
+       "done": false
+      },
+      {
+       "id": "oiqbo1",
+       "text": "Dritter nimmt an → alle drei hören sich (auch weit auseinander), Fenster heißt „Konferenz“ mit Teilnehmerliste",
+       "done": false
+      },
+      {
+       "id": "1tjynj2",
+       "text": "Nummer eintippen statt Kontakt; falsche Nummer/besetzt/Flugmodus → rote Meldung, Gespräch läuft weiter",
+       "done": false
+      },
+      {
+       "id": "ebzer2",
+       "text": "In der Konferenz legt einer auf → die anderen bleiben verbunden; bleiben zwei und einer legt auf → Gespräch endet",
+       "done": false
+      },
+      {
+       "id": "3xbeg",
+       "text": "Eingeladener lehnt ab oder nimmt 30 s nicht ab → Gespräch der anderen läuft weiter; Taste J nimmt die Einladung an",
+       "done": false
+      },
+      {
+       "id": "fr77zz",
+       "text": "Lautsprecher in der Konferenz: Umstehende hören alle Teilnehmer",
+       "done": false
+      },
+      {
+       "id": "c08f9s",
+       "text": "Gruppenanruf: Hörer im Gruppenchat → Anruffenster „Gruppenanruf“ mit Dauer und Teilnehmern; keine Leiste mehr im Chat",
+       "done": false
+      },
+      {
+       "id": "6cr0w6",
+       "text": "Gruppenanruf eingehend: Klick auf die Dynamic Island → Anruffenster „Eingehender Gruppenanruf“, Annehmen/Ablehnen funktionieren; Lautsprecher und Auflegen im Fenster",
+       "done": false
+      },
+      {
+       "id": "1i0jw8q",
+       "text": "Faustschlag/Schlagstock gegen anderen Spieler → Getroffener taumelt zurück; im Fahrzeug/gefesselt/tot nicht; Schuss → kurzes Kamerawackeln",
+       "done": false
+      },
+      {
+       "id": "hr3k1v",
+       "text": "Altes Design, Tablet offen: Maus knapp links/rechts/unterhalb neben dem Gerät → Tablet wird durchsichtig; auf dem Rahmen/Bildschirm → voll sichtbar; Neues Design unverändert",
+       "done": false
+      },
+      {
+       "id": "1wyhaf3",
+       "text": "`/voicediag` während Telefonat bzw. im Funk (beide Seiten, `/voicediag [ID]`): Meldungen notieren und an Claude geben",
+       "done": false,
+       "run": [
+        "/voicediag",
+        "/voicediag [ID]"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

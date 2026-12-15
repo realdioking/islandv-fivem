@@ -36,6 +36,12 @@ export function distancePlausible(weaponHash: number, distance: number): boolean
   if (EXPLOSIVE.has(h)) return distance <= 35;
   return distance <= 520;
 }
+/** HITREACT 15.12.2026: Trefferart für die Reaktion beim Opfer */
+export type HitKind = 'melee' | 'explosive' | 'gun';
+export function hitKind(weaponHash: number): HitKind {
+  const h = weaponHash >>> 0;
+  return MELEE.has(h) ? 'melee' : EXPLOSIVE.has(h) ? 'explosive' : 'gun';
+}
 const dist = (a: number[], b: number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
 
 export interface WeaponDamageData {
@@ -120,7 +126,9 @@ export function handleWeaponDamage(attacker: IvPlayer, data: WeaponDamageData): 
       }
     }
     if (amount > 0) {
-      v.triggerEvent('iv:dmg:apply', amount);
+      // HITREACT 15.12.2026: Art des Treffers und Angreifer mitgeben – der abgebrochene native Treffer spielte beim Opfer
+      // keine Trefferreaktion mehr (Betreibermeldung „wenn man geschlagen wird macht man keine hit animation“)
+      v.triggerEvent('iv:dmg:apply', amount, hitKind(weapon), attacker.id);
       // Teil 2: Godmode – sinkt Leben/Weste danach nicht, ist das ein Verdacht
       if (vc) expectDamage(vc, amount);
     }

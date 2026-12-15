@@ -766,6 +766,20 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Login/Charakterauswahl bei ausgeschaltetem Voice-Chat: kein Hinweis; nach dem Spawn erscheint er
 - [ ] txAdmin-Konsole beim Start: „[islandv] pma-voice Brücke aktiv“ (zweimal), beim Stoppen einer Ressource kein „attempt to index a function value“
 
+## 44. Konferenz, Gruppenanruf-Fenster, Trefferreaktion, Tablet-Rand, Voice-Diagnose (15.12.2026)
+
+- [ ] 1:1-Anruf angenommen → Knopf „Teilnehmer hinzufügen“ (Person mit Plus) → Kontaktliste erscheint; Kontakt antippen → beim Dritten klingelt es, im Fenster „klingelt …“
+- [ ] Dritter nimmt an → alle drei hören sich (auch weit auseinander), Fenster heißt „Konferenz“ mit Teilnehmerliste
+- [ ] Nummer eintippen statt Kontakt; falsche Nummer/besetzt/Flugmodus → rote Meldung, Gespräch läuft weiter
+- [ ] In der Konferenz legt einer auf → die anderen bleiben verbunden; bleiben zwei und einer legt auf → Gespräch endet
+- [ ] Eingeladener lehnt ab oder nimmt 30 s nicht ab → Gespräch der anderen läuft weiter; Taste J nimmt die Einladung an
+- [ ] Lautsprecher in der Konferenz: Umstehende hören alle Teilnehmer
+- [ ] Gruppenanruf: Hörer im Gruppenchat → Anruffenster „Gruppenanruf“ mit Dauer und Teilnehmern; keine Leiste mehr im Chat
+- [ ] Gruppenanruf eingehend: Klick auf die Dynamic Island → Anruffenster „Eingehender Gruppenanruf“, Annehmen/Ablehnen funktionieren; Lautsprecher und Auflegen im Fenster
+- [ ] Faustschlag/Schlagstock gegen anderen Spieler → Getroffener taumelt zurück; im Fahrzeug/gefesselt/tot nicht; Schuss → kurzes Kamerawackeln
+- [ ] Altes Design, Tablet offen: Maus knapp links/rechts/unterhalb neben dem Gerät → Tablet wird durchsichtig; auf dem Rahmen/Bildschirm → voll sichtbar; Neues Design unverändert
+- [ ] `/voicediag` während Telefonat bzw. im Funk (beide Seiten, `/voicediag [ID]`): Meldungen notieren und an Claude geben
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

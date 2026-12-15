@@ -6,7 +6,8 @@ import { every } from '../core/timers';
 import { players, type IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import { ITEM_PHONE, onItemLeavesPocket } from '../inventory/item-effects';
-import { addHistory, contactName, hasPhone } from './data';
+import { addHistory, contactName, hasPhone, phoneOf } from './data';
+import { pairKey, setCallGroup } from '../voice/pma';
 
 /**
  * PLY-10 Smartphone – Anrufe (RemoteEvent/Smartphone/SmartphoneCallEvent.cs).
@@ -24,61 +25,92 @@ import { addHistory, contactName, hasPhone } from './data';
  *   des Handys (InventoryEvent.cs:870/1123/1903). Jetzt beides; beim Verschieben nur, wenn kein Handy mehr in der
  *   Tasche ist (ohne Handy in der Tasche kann man auch nicht telefonieren).
  * Die Sprachverbindung (Bestand: YacaVoiceServer.CallPlayer, client:yaca:phone) kommt mit PLY-09 über onCallVoice.
+ *
+ * CONF 15.12.2026 (Betreiberwunsch „ein weiteren button … um mehrere leute dem anruf hinzuzufügen aus der kontaktliste
+ * oder nummer eintippen“): Jeder Teilnehmer eines angenommenen Gesprächs kann weitere Personen anrufen (bis
+ * MAX_CONFERENCE Teilnehmer inkl. Klingelnde). Beim Eingeladenen klingelt es wie ein normaler Anruf; nimmt er an, kommt
+ * er in denselben pma-Call-Channel. Sobald ein Dritter dazukommt, ist das Gespräch eine Konferenz: Wer auflegt, verlässt
+ * nur selbst das Gespräch; es endet, wenn weniger als zwei übrig sind und niemand mehr klingelt. Leitstellen-Nummern sind
+ * nicht zuschaltbar (deren Weiterleitung hängt am 1:1-Ablauf).
  */
+/** CONF: höchstens so viele Teilnehmer (inkl. Klingelnde) */
+export const MAX_CONFERENCE = 6;
+/** CONF: Klingeln eines Eingeladenen endet nach dieser Zeit */
+export const CONF_RING_MS = 30_000;
 export interface PhoneCall {
   caller: Character;
   callee: Character;
   accepted: boolean;
   /** Phase 3 Lautsprecher: Charakter-IDs mit eingeschaltetem Lautsprecher */
   speakers: Set<number>;
-  /** zuletzt an den Gesprächspartner gemeldete Zuhörer (je Lautsprecher-Seite) */
+  /** zuletzt je Empfänger (Charakter-ID) gemeldete Umstehende der Lautsprecher der anderen */
   sentListeners: Map<number, string>;
+  /** CONF: Teilnehmer im Gespräch (nach Annahme Anrufer und Angerufener, dann Zugeschaltete) */
+  members: Set<Character>;
+  /** CONF: Eingeladene, bei denen es klingelt */
+  invites: Map<number, { c: Character; timer: ReturnType<typeof setTimeout> }>;
+  /** CONF: ein Dritter wurde je zugeschaltet → Sprache/Lautsprecher über Teilnehmerlisten statt Partner-Hooks */
+  conference: boolean;
+  /** CONF: Schlüssel des pma-Call-Channels (wie der 1:1-Hook: pairKey der ersten beiden) */
+  key: string;
 }
 /** Phase 3: Umkreis, in dem Umstehende ein Lautsprecher-Gespräch hören und mitreden */
 export const SPEAKER_RANGE = 4;
 const SPEAKER_SYNC_MS = 1000;
 const partnerOf = (call: PhoneCall, c: Character) => (call.caller === c ? call.callee : call.caller);
+/** CONF: übrige Teilnehmer */
+const othersOf = (call: PhoneCall, c: Character) => [...call.members].filter((x) => x !== c);
 
 /** Lautsprecher umschalten (nur im angenommenen Gespräch); liefert den neuen Zustand oder null */
 export function toggleSpeaker(c: Character): boolean | null {
   const call = active.get(c.characterId);
-  if (!call?.accepted) return null;
+  if (!call?.accepted || !call.members.has(c)) return null; // CONF: nicht beim Klingeln als Eingeladener
   const on = !call.speakers.has(c.characterId);
   setSpeaker(call, c, on);
   return on;
 }
 
 function setSpeaker(call: PhoneCall, c: Character, on: boolean): void {
-  const partner = partnerOf(call, c);
   if (on) call.speakers.add(c.characterId);
   else call.speakers.delete(c.characterId);
-  // Umstehende erkennen den Lautsprecher am State-Bag und senden/hören zum Gesprächspartner
-  c.player.setShared('speakerPartner', on ? partner.player.id : -1);
+  // Umstehende erkennen den Lautsprecher am State-Bag und senden/hören zum Gesprächspartner (Konferenz: zu allen übrigen)
+  if (call.conference) {
+    c.player.setShared('speakerPartner', -1);
+    c.player.setShared('speakerGroup', on ? othersOf(call, c).map((x) => x.player.id) : []);
+  } else c.player.setShared('speakerPartner', on ? partnerOf(call, c).player.id : -1);
   c.player.triggerEvent('smartphone_speaker', on);
-  if (!on) {
-    call.sentListeners.delete(c.characterId);
-    partner.player.triggerEvent('voice_speakerListeners', '[]');
+  if (!on) syncCallSpeakers(call);
+}
+
+/** Lautsprecher-Zuhörer eines Gesprächs: jeder Teilnehmer bekommt die Umstehenden aller anderen Lautsprecher */
+function syncCallSpeakers(call: PhoneCall): void {
+  if (!call.accepted) return;
+  const parts = [...call.members];
+  const partIds = new Set(parts.map((x) => x.player.id));
+  const near = new Map<number, number[]>();
+  for (const h of parts) {
+    if (!call.speakers.has(h.characterId)) continue;
+    near.set(
+      h.characterId,
+      players
+        .inRange(h.player.position, SPEAKER_RANGE, h.player.dimension)
+        .map((x) => x.id)
+        .filter((x) => !partIds.has(x)),
+    );
+  }
+  for (const c of parts) {
+    const ids = new Set<number>();
+    for (const [holder, list] of near) if (holder !== c.characterId) for (const id of list) ids.add(id);
+    const json = JSON.stringify([...ids].sort((a, b) => a - b));
+    if ((call.sentListeners.get(c.characterId) ?? '[]') === json) continue;
+    call.sentListeners.set(c.characterId, json);
+    c.player.triggerEvent('voice_speakerListeners', json);
   }
 }
 
-/** Gesprächspartner bekommt die Umstehenden des Lautsprechers als Sprachziel (er ist meist außer Reichweite) */
+/** Gesprächspartner bekommen die Umstehenden der Lautsprecher als Sprachziel (sie sind meist außer Reichweite) */
 export function syncSpeakers(): void {
-  for (const call of new Set(active.values())) {
-    if (!call.accepted) continue;
-    for (const id of call.speakers) {
-      const holder = id === call.caller.characterId ? call.caller : call.callee;
-      const partner = partnerOf(call, holder);
-      const ids = players
-        .inRange(holder.player.position, SPEAKER_RANGE, holder.player.dimension)
-        .map((x) => x.id)
-        .filter((x) => x !== holder.player.id && x !== partner.player.id)
-        .sort((a, b) => a - b);
-      const json = JSON.stringify(ids);
-      if (call.sentListeners.get(id) === json) continue;
-      call.sentListeners.set(id, json);
-      partner.player.triggerEvent('voice_speakerListeners', json);
-    }
-  }
+  for (const call of new Set(active.values())) syncCallSpeakers(call);
 }
 const active = new Map<number, PhoneCall>();
 type VoiceHook = (a: IvPlayer, b: IvPlayer, connected: boolean) => void;
@@ -88,7 +120,7 @@ export function onCallVoice(fn: VoiceHook): void {
   voiceHooks.push(fn);
 }
 export const callOf = (c: Character) => active.get(c.characterId);
-export const inCall = (c: Character) => active.get(c.characterId)?.accepted === true;
+export const inCall = (c: Character) => active.get(c.characterId)?.members.has(c) === true; // CONF: Eingeladene klingeln nur
 export const resetCalls = () => active.clear();
 
 const LEITSTELLE: Record<number, number> = { 910: 6, 911: 2, 912: 3, 913: 7, 914: 1, 915: 4, 916: 5, 917: 8, 918: 9, 919: 10 };
@@ -106,7 +138,17 @@ function busy(p: IvPlayer, destroy: boolean): void {
 
 /** Klingeln starten (beide Seiten), Verlauf eintragen */
 function ring(caller: Character, callee: Character, shownToCallee: string, shownToCaller: string, historyCaller: string, historyCallee: string): void {
-  const call: PhoneCall = { caller, callee, accepted: false, speakers: new Set(), sentListeners: new Map() };
+  const call: PhoneCall = {
+    caller,
+    callee,
+    accepted: false,
+    speakers: new Set(),
+    sentListeners: new Map(),
+    members: new Set(),
+    invites: new Map(),
+    conference: false,
+    key: pairKey(caller.player.id, callee.player.id),
+  };
   active.set(caller.characterId, call);
   active.set(callee.characterId, call);
   callee.player.triggerEvent('smartphone_callData', caller.phoneNumber);
@@ -158,11 +200,20 @@ export function startCall(p: IvPlayer, c: Character, number: number): void {
   ring(c, t, shown === c.phoneNumber ? contactName(t, shown) : String(shown), contactName(c, t.phoneNumber), String(t.phoneNumber), String(shown));
 }
 
+/** CONF: klingelt dieses Gespräch gerade bei c (Angerufener vor Annahme oder Eingeladener)? */
+export function ringingFor(call: PhoneCall, c: Character): boolean {
+  return (!call.accepted && call.callee === c) || call.invites.has(c.characterId);
+}
+
 export function acceptCall(c: Character): void {
   const call = active.get(c.characterId);
-  if (!call || call.accepted || call.callee !== c) return;
+  if (!call) return;
+  if (call.invites.has(c.characterId)) return acceptInvite(call, c);
+  if (call.accepted || call.callee !== c) return;
   if (c.dead) return; // Audit 12.12.2026: Tote nehmen nicht ab
   call.accepted = true;
+  call.members.add(call.caller);
+  call.members.add(call.callee);
   const { caller, callee } = call;
   callee.player.triggerEvent('smartphone_callAccepted', caller.player.id);
   caller.player.triggerEvent('smartphone_callAccepted', callee.player.id);
@@ -178,14 +229,147 @@ export function endCall(c: Character): void {
     c.player.triggerEvent('sound_stop');
     return;
   }
-  for (const x of [call.caller, call.callee]) if (call.speakers.has(x.characterId)) setSpeaker(call, x, false);
-  active.delete(call.caller.characterId);
-  active.delete(call.callee.characterId);
-  for (const x of [call.caller, call.callee]) {
+  // CONF: Eingeladener lehnt ab / legt beim Klingeln auf → nur er fällt heraus
+  if (call.invites.has(c.characterId)) return dropInvite(call, c);
+  // CONF: in einer Konferenz verlässt nur der Auflegende das Gespräch, solange danach noch zwei übrig sind oder klingeln
+  if (call.accepted && call.members.has(c) && call.members.size + call.invites.size > 2) return leaveConference(call, c);
+  finishCall(call);
+}
+
+/** Ganzes Gespräch beenden (alle Teilnehmer und Klingelnden) */
+function finishCall(call: PhoneCall): void {
+  const everyone = new Set<Character>([call.caller, call.callee, ...call.members]);
+  for (const x of call.members) if (call.speakers.has(x.characterId)) setSpeaker(call, x, false);
+  for (const [, inv] of call.invites) clearTimeout(inv.timer);
+  for (const [, inv] of call.invites) everyone.add(inv.c);
+  call.invites.clear();
+  for (const x of everyone) {
+    if (active.get(x.characterId) !== call) continue;
+    active.delete(x.characterId);
     x.player.triggerEvent('smartphone_destroycall');
     x.player.triggerEvent('sound_stop');
   }
-  if (call.accepted) for (const h of voiceHooks) h(call.caller.player, call.callee.player, false);
+  if (!call.accepted) return;
+  if (!call.conference) {
+    for (const h of voiceHooks) h(call.caller.player, call.callee.player, false);
+    return;
+  }
+  setCallGroup(call.key, []);
+  for (const x of call.members) {
+    x.player.triggerEvent('voice_group', '[]');
+    x.player.triggerEvent('voice_speakerListeners', '[]');
+  }
+  call.members.clear();
+}
+
+/* ---------- CONF 15.12.2026: Teilnehmer hinzufügen ---------- */
+
+/** Teilnehmerliste fürs Anruffenster (Namen aus Sicht des Empfängers) */
+function sendMembers(call: PhoneCall): void {
+  const list = (to: Character) => [
+    ...othersOf(call, to).map((x) => ({ name: contactName(to, x.phoneNumber), state: 'active' })),
+    ...[...call.invites.values()].filter((i) => i.c !== to).map((i) => ({ name: contactName(to, i.c.phoneNumber), state: 'ringing' })),
+  ];
+  for (const x of call.members) x.player.triggerEvent('smartphone_callMembers', JSON.stringify(call.conference || call.invites.size ? list(x) : []));
+}
+
+/** Sprache der Konferenz: gemeinsamer Call-Channel, alle hören sich (voice_group), Lautsprecher an alle übrigen */
+function syncConferenceVoice(call: PhoneCall): void {
+  const parts = [...call.members];
+  setCallGroup(call.key, parts.map((x) => x.player.id));
+  for (const x of parts) {
+    const others = othersOf(call, x).map((o) => o.player.id);
+    x.player.triggerEvent('voice_call', -1);
+    x.player.triggerEvent('voice_group', JSON.stringify(others));
+    if (call.speakers.has(x.characterId)) {
+      x.player.setShared('speakerPartner', -1);
+      x.player.setShared('speakerGroup', others);
+    }
+  }
+  syncCallSpeakers(call);
+}
+
+/** Person per Nummer zuschalten; liefert eine Fehlermeldung oder null */
+export function addToCall(c: Character, number: number): string | null {
+  const call = active.get(c.characterId);
+  if (!call?.accepted || !call.members.has(c)) return 'Du bist in keinem laufenden Gespräch.';
+  if (call.members.size + call.invites.size >= MAX_CONFERENCE) return `Höchstens ${MAX_CONFERENCE} Teilnehmer.`;
+  if (isLeitstelleCall(number)) return 'Die Leitstelle kann nicht zugeschaltet werden.';
+  const t = [...characters.values()].find((x) => x.phoneNumber === number);
+  if (!t || t === c) return 'Kein Anschluss unter dieser Nummer.';
+  if (call.members.has(t) || call.invites.has(t.characterId)) return 'Diese Person ist schon im Gespräch.';
+  if (active.has(t.characterId) || busyOther(t)) return 'Besetzt.';
+  if (!hasPhone(t) || t.flightMode || t.dead) return 'Die Person ist nicht erreichbar.';
+  const timer = setTimeout(() => {
+    if (call.invites.has(t.characterId)) dropInvite(call, t);
+  }, CONF_RING_MS);
+  call.invites.set(t.characterId, { c: t, timer });
+  active.set(t.characterId, call);
+  t.player.triggerEvent('smartphone_callData', c.phoneNumber);
+  t.player.triggerEvent('smartphone_setCalledPhonePerson', `${contactName(t, c.phoneNumber)} (+${call.members.size - 1})`);
+  t.player.triggerEvent('sound_play', 'call', 20, true);
+  addHistory(t, String(c.phoneNumber), true);
+  addHistory(c, String(t.phoneNumber), false);
+  sendMembers(call);
+  return null;
+}
+
+function acceptInvite(call: PhoneCall, c: Character): void {
+  if (c.dead) return;
+  const inv = call.invites.get(c.characterId)!;
+  clearTimeout(inv.timer);
+  call.invites.delete(c.characterId);
+  call.members.add(c);
+  if (!call.conference) {
+    call.conference = true;
+    // bisherige Lautsprecher (1:1 über speakerPartner) auf die Teilnehmerliste umstellen
+    for (const x of call.members) if (call.speakers.has(x.characterId)) x.player.setShared('speakerPartner', -1);
+  }
+  const first = othersOf(call, c)[0];
+  c.player.triggerEvent('smartphone_callAccepted', first ? first.player.id : -1);
+  c.player.triggerEvent('sound_stop');
+  syncConferenceVoice(call);
+  sendMembers(call);
+}
+
+function dropInvite(call: PhoneCall, c: Character): void {
+  const inv = call.invites.get(c.characterId);
+  if (inv) clearTimeout(inv.timer);
+  call.invites.delete(c.characterId);
+  if (active.get(c.characterId) === call) active.delete(c.characterId);
+  c.player.triggerEvent('smartphone_destroycall');
+  c.player.triggerEvent('sound_stop');
+  if (call.members.size < 2 && call.invites.size === 0) return finishCall(call);
+  sendMembers(call);
+}
+
+function leaveConference(call: PhoneCall, c: Character): void {
+  if (call.speakers.has(c.characterId)) setSpeaker(call, c, false);
+  c.player.setShared('speakerGroup', []);
+  call.members.delete(c);
+  call.sentListeners.delete(c.characterId);
+  active.delete(c.characterId);
+  c.player.triggerEvent('smartphone_destroycall');
+  c.player.triggerEvent('sound_stop');
+  if (!call.conference) {
+    // Anrufer/Angerufener verlässt, während der erste Dritte noch klingelt: Partnerverbindung des 1:1 lösen
+    call.conference = true;
+    for (const x of call.members) if (call.speakers.has(x.characterId)) x.player.setShared('speakerPartner', -1);
+  }
+  c.player.triggerEvent('voice_call', -1);
+  c.player.triggerEvent('voice_group', '[]');
+  c.player.triggerEvent('voice_speakerListeners', '[]');
+  if (call.members.size < 2 && call.invites.size === 0) return finishCall(call);
+  syncConferenceVoice(call);
+  sendMembers(call);
+}
+
+/** Kontakte für „Teilnehmer hinzufügen“ (nach Name sortiert) */
+export function conferenceContacts(c: Character): { name: string; number: number }[] {
+  return [...phoneOf(c).contacts.values()]
+    .map((k) => ({ name: k.name, number: k.number }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'))
+    .slice(0, 200);
 }
 
 export function registerPhoneCalls(): void {
@@ -208,6 +392,17 @@ export function registerPhoneCalls(): void {
   onClient('smartphone_toggleSpeaker', [], (p) => {
     const c = characterOf(p);
     if (c) toggleSpeaker(c);
+  });
+  // CONF 15.12.2026
+  onClient('smartphone_callAdd', [arg.int(0, 2_147_483_647)] as const, (p, number) => {
+    const c = characterOf(p);
+    if (!c) return;
+    const error = addToCall(c, number);
+    p.triggerEvent('smartphone_callAddResult', error ?? '');
+  });
+  onClient('smartphone_callAddList', [], (p) => {
+    const c = characterOf(p);
+    if (c) p.triggerEvent('smartphone_callAddContacts', JSON.stringify(conferenceContacts(c)));
   });
   every('phoneSpeaker', SPEAKER_SYNC_MS, syncSpeakers);
   hooks.playerLeaving.add('phoneCalls', (p) => {

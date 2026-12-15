@@ -91,7 +91,7 @@ describe('Island im geöffneten Handy', () => {
     for (const d of ['top: 1.9vh;', 'left: 12.5vh;', 'width: 14vh;', 'background: #000;', 'pointer-events: auto;']) expect(css).toContain(d);
     expect(between(src, 'body.theme-new .spn_live {', '}')).toContain('top: 1.2vh;');
     expect(src).toContain('clickable: pi.mode !== "message"');
-    expect(src).toContain('pi.call.state ? this.show("phoneCall") : this.openGroup(pi.group && pi.group.id)');
+    expect(src).toContain('if (!msg) return this.show("phoneCall")'); // GRPWIN 15.12.2026: auch der Gruppenanruf
   });
 
   it('meldet das Öffnen/Wegstecken sofort an die Island (kein 300-ms-Versatz)', () => {
@@ -176,7 +176,7 @@ describe('ISLAND3: Island-Nachricht anklickbar', () => {
     expect(run(msg({ title: 'alt', text: 'x', kind: '', target: 0 }))).toEqual({ shown: [], sent: [], clickable: false });
     // Anrufe wie ISLAND2
     expect(run({ mode: 'call', shown: {}, msgKey: 0, call: { state: 'active' }, current: null })).toMatchObject({ shown: ['phoneCall'], sent: [] });
-    expect(run({ mode: 'ringing', shown: {}, msgKey: 0, call: { state: '' }, group: { state: 'ringing', id: 4 }, current: null })).toMatchObject({ shown: ['group:4'], sent: [] });
+    expect(run({ mode: 'ringing', shown: {}, msgKey: 0, call: { state: '' }, group: { state: 'ringing', id: 4 }, current: null })).toMatchObject({ shown: ['phoneCall'], sent: [] }); // GRPWIN
   });
 });
 
@@ -224,7 +224,7 @@ describe('APPMERGE/GRPCALL 15.12.2026: Verlauf in der Anruf-App, Gruppen in der 
   const app = (f: string) => ui(`components/window/smartphoneApps/${f}.vue`);
   it('Anruf-App: Reiter Tastatur/Verlauf, Verlauf eingebettet; ein Anruf springt auf die Tastatur-Ansicht zurück', () => {
     const src = app('phoneCall');
-    expect(src).toContain(`<history v-if="window == 'number' && tab == 'history'" :tabs="tabs" @tab="tab = $event" />`);
+    expect(src).toContain(`<history v-if="view == 'number' && tab == 'history'" :tabs="tabs" @tab="tab = $event" />`);
     expect(src).toContain(`<PhoneTabs :tabs="tabs" active="dial" @select="tab = $event" />`);
     expect(between(src, 'setCallData: function(number,callTime, name){', '}')).toContain('this.tab = "dial"');
     expect(between(src, 'setCallRequestData: function(number,name){', '}')).toContain('this.tab = "dial"');
@@ -246,12 +246,31 @@ describe('APPMERGE/GRPCALL 15.12.2026: Verlauf in der Anruf-App, Gruppen in der 
     expect(sent).toHaveLength(1);
     expect(app('groups')).toContain(`<PhoneTabs v-if="tabs" :tabs="tabs" active="groups" @select="$emit('tab', $event)" />`);
   });
-  it('Gruppen-Chat: Anrufleiste liegt über dem Nachrichtenbereich (z-index > 10), Verlauf rückt darunter', () => {
+  it('GRPWIN 15.12.2026: Gruppen-Chat ohne Anrufleiste, Hörer öffnet das Anruffenster', () => {
     const src = app('groups');
-    const bar = src.match(/\.grp_callbar \{ position: absolute;[^}]*\}/)![0];
-    expect(Number(bar.match(/z-index: (\d+)/)![1])).toBeGreaterThan(10);
-    expect(src).toContain(`:class="{ grp_dialog_call: !!chat.call }"`);
-    expect(src).toMatch(/\.grp_dialog_call \{ margin-top: [\d.]+vh;/);
+    expect(src).not.toContain('grp_callbar');
+    expect(src).not.toContain('Im Gruppenanruf');
+    expect(src).toContain('<button @click="openCall()"');
+    const head = '            openCall() {';
+    const at = src.indexOf(head);
+    const fn = new Function('mp', 'window', src.slice(at + head.length, src.indexOf('\n            },', at)));
+    const sent: unknown[][] = [];
+    const shown: string[] = [];
+    const win = { components: { Smartphone: { show: (n: string) => shown.push(n) } } };
+    fn.call({ chat: { id: 5, call: null } }, { trigger: (...x: unknown[]) => sent.push(x) }, win);
+    fn.call({ chat: { id: 5, call: { inCall: true } } }, { trigger: (...x: unknown[]) => sent.push(x) }, win);
+    expect(sent).toEqual([['groups_call', 5]]);
+    expect(shown).toEqual(['phoneCall', 'phoneCall']);
+  });
+  it('GRPWIN/CONF: Anruffenster zeigt Gruppenanruf wie einen Anruf, mit Teilnehmern und „Hinzufügen“', () => {
+    const src = app('phoneCall');
+    expect(src).toContain(`v-if="view == 'call' || view == 'groupCall'"`);
+    expect(src).toContain(`v-if="view == 'getCall' || view == 'groupRing'"`);
+    expect(src).toContain(`<a v-if="view == 'call'" @click="openAdd()" title="Teilnehmer hinzufügen">`);
+    expect(src).toContain('if (this.groupCall) mp.trigger("groups_callSpeaker")');
+    expect(src).toContain('if (this.groupCall) return mp.trigger("groups_callAccept", this.groupCall.id)');
+    expect(src).toContain('if (g.state == "ringing") mp.trigger("groups_callDecline", g.id)');
+    expect(src).toContain('body.theme-new .spc_member');
   });
   it('Island merkt sich die Gruppen-ID des Gruppenanrufs', () => {
     const src = ui('components/hud/PhoneIsland.vue');

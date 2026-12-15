@@ -182,6 +182,12 @@ describe('Schadens-Distanz', () => {
     expect(acDetections()).toEqual(['damage_distance']);
     coords.set(2, [2, 0, 0]);
     D.handleWeaponDamage(a.player, { hitGlobalId: 2, weaponType: 0xa2719263 | 0, weaponDamage: 50 });
-    expect(to(2, 'iv:dmg:apply')[0]!.args).toEqual([17]);
+    expect(to(2, 'iv:dmg:apply')[0]!.args).toEqual([17, 'melee', 1]); // HITREACT: Art + Angreifer
+  });
+  it('HITREACT 15.12.2026: Waffen → Trefferart für die Reaktion beim Opfer', () => {
+    expect(D.hitKind(0xa2719263 | 0)).toBe('melee'); // Faust
+    expect(D.hitKind(0x958a4a8f)).toBe('melee'); // Schläger
+    expect(D.hitKind(0x93e220bd | 0)).toBe('explosive'); // Granate
+    expect(D.hitKind(0x1b06d571)).toBe('gun'); // Pistole
   });
 });

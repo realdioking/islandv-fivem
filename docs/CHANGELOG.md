@@ -10,6 +10,14 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Konferenz, Gruppenanruf im Anruffenster, Trefferreaktion, Voice-Diagnose
+
+- Neu: Im laufenden Anruf gibt es neben „Lautsprecher“ den Knopf „Teilnehmer hinzufügen“ – Kontakt antippen oder Nummer eintippen. Beim Eingeladenen klingelt es wie bei einem normalen Anruf. Bis zu 6 Teilnehmer; das Anruffenster zeigt alle (auch „klingelt …“). Wer in einer Konferenz auflegt, verlässt nur selbst das Gespräch. Die Leitstelle kann nicht zugeschaltet werden.
+- Geändert: Der Gruppenanruf läuft im selben Anruffenster wie ein normaler Anruf (Annehmen/Ablehnen, Dauer, Teilnehmer, Lautsprecher, Auflegen). Die Leiste „Im Gruppenanruf“ im Gruppenchat ist weg; der Hörer im Chat startet bzw. öffnet den Anruf. Ein Klick auf die Dynamic Island öffnet bei einem Gruppenanruf das Anruffenster.
+- Neu: Wer im Nahkampf getroffen wird, taumelt zurück (Trefferreaktion); bei Schüssen wackelt kurz die Kamera. Keine Reaktion im Fahrzeug, tot, gefesselt oder während einer Animation.
+- Behoben: Das alte Tablet wurde erst weit neben dem Gerät durchsichtig (der durchsichtige Rand des Tablet-Bilds zählte mit). Jetzt genau am Rand des Geräts.
+- Neu (Admin, ab Rang 4): `/voicediag [ID]` misst Telefon/Funk im Spiel – IslandV-Soll, pma-Zustand, Gesprächs-/Funkteilnehmer, tatsächlich gesetzte Sprachziele, Convars – und meldet Auffälligkeiten (pma-voice Patch 10).
+
 ## 15.12.2026 – Voice: Funk und Handy, Voice-Pflicht
 
 - Behoben: Funk und Telefon übertrugen keine Sprache, nur die Nähe funktionierte. IslandV setzte selbst die Hördistanz (63 m) – damit schnitt Mumble auch weiter entfernte Funk- und Gesprächspartner ab. pma-voice verbietet genau das. Die Einstellung ist entfernt.

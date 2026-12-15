@@ -58,8 +58,8 @@
                             <i class="fas fa-chevron-left sp_phone_sub_cat_nav_icon"></i> {{ chat.name }}
                         </button>
                         <div class="d-flex sp_phone_sub_cat_nav_r">
-                            <button v-if="!chat.call || (!chat.call.inCall && !chat.call.ringing)" @click="call()" class="sp_phone_btn_null_apps sp_phone_msg_i_call" :title="chat.call ? 'Anruf beitreten' : 'Gruppe anrufen'">
-                                <i class="fas fa-phone-alt sp_phone_msg_icon_call"></i>
+                            <button @click="openCall()" class="sp_phone_btn_null_apps sp_phone_msg_i_call" :title="callTitle">
+                                <i class="fas fa-phone-alt sp_phone_msg_icon_call" :class="{ grp_icon_live: !!chat.call }"></i>
                             </button>
                             <button @click="window = 'info'" class="sp_phone_btn_null_apps sp_phone_msg_i_call" title="Mitglieder">
                                 <i class="fas fa-users sp_phone_msg_icon_call"></i>
@@ -68,23 +68,10 @@
                     </div>
                 </div>
             </div>
-            <div v-if="chat.call && chat.call.ringing" class="d-flex grp_callbar">
-                <div class="flex-fill">Gruppenanruf …</div>
-                <button class="grp_btn grp_btn_green" @click="accept()">Annehmen</button>
-                <button class="grp_btn grp_btn_red" @click="decline()">Ablehnen</button>
-            </div>
-            <div v-else-if="chat.call && chat.call.inCall" class="d-flex grp_callbar">
-                <div class="flex-fill"><i class="fas fa-phone-alt"></i> Im Gruppenanruf · {{ chat.call.participants }}</div>
-                <button class="grp_btn" :class="{ grp_btn_green: speaker }" @click="toggleSpeaker()" title="Lautsprecher"><i class="fas fa-volume-up"></i></button>
-                <button class="grp_btn grp_btn_red" @click="hangup()">Auflegen</button>
-            </div>
-            <div v-else-if="chat.call" class="d-flex grp_callbar">
-                <div class="flex-fill">{{ chat.call.participants }} im Gruppenanruf</div>
-                <button class="grp_btn grp_btn_green" @click="call()">Beitreten</button>
-            </div>
-            <!-- GRPCALL 15.12.2026: Anrufleiste lag unter dem (absolut positionierten) Nachrichtenbereich → Annehmen/Auflegen
-                 waren nicht erreichbar. Leiste jetzt fest unter der Kopfzeile, der Verlauf rückt darunter. -->
-            <div v-dragscroll="true" class="sp_phone_content_msgdialog" :class="{ grp_dialog_call: !!chat.call }" ref="scroll">
+            <!-- GRPWIN 15.12.2026 (Betreiber: „… finde ich unschön, ich will dass es wie in einem
+                 normalen Anruf funktioniert“): keine Anrufleiste mehr im Chat – Annehmen, Lautsprecher und Auflegen im
+                 Anruffenster (phoneCall.vue) wie beim 1:1-Anruf. -->
+            <div v-dragscroll="true" class="sp_phone_content_msgdialog" ref="scroll">
                 <div v-for="(msg, i) in chat.messages" :key="i">
                     <div v-if="msg.system" class="grp_system">{{ msg.text }}</div>
                     <div class="sp_phone_msg_dialog_me" v-else-if="!msg.self">
@@ -180,6 +167,14 @@
                 form: { name: '', numbers: '', add: '', rename: '' },
             }
         },
+        computed: {
+            callTitle() {
+                const c = this.chat && this.chat.call
+                if (!c) return 'Gruppe anrufen'
+                if (c.ringing) return 'Anruf annehmen'
+                return c.inCall ? 'Anruf öffnen' : 'Anruf beitreten'
+            },
+        },
         methods: {
             roleName(r) { return ROLES[r] || '' },
             setError(t) { this.error = t; setTimeout(() => { if (this.error === t) this.error = '' }, 5000) },
@@ -198,11 +193,14 @@
                 mp.trigger('groups_create', this.form.name, this.form.numbers || '')
             },
             open(id) { mp.trigger('groups_open', id) },
-            call() { if (this.chat) mp.trigger('groups_call', this.chat.id) },
-            accept() { if (this.chat) mp.trigger('groups_callAccept', this.chat.id) },
-            decline() { if (this.chat) mp.trigger('groups_callDecline', this.chat.id) },
-            hangup() { mp.trigger('groups_callHangup'); this.speaker = false },
-            toggleSpeaker() { mp.trigger('groups_callSpeaker') },
+            /** GRPWIN 15.12.2026: anrufen bzw. beitreten und das Anruffenster öffnen (klingelt es, nimmt man dort an) */
+            openCall() {
+                if (!this.chat) return
+                const c = this.chat.call
+                if (!c || (!c.inCall && !c.ringing)) mp.trigger('groups_call', this.chat.id)
+                const phone = window.components && window.components.Smartphone
+                if (phone) phone.show('phoneCall')
+            },
             setSpeaker(on) { this.speaker = !!on },
             send() {
                 const t = this.text.trim()
@@ -261,12 +259,8 @@
     .grp_btn { font-size: 11px; padding: 3px 8px; border-radius: 8px; background: #3c4043; color: #e8eaed; }
     .grp_btn_red { background: #c5221f; }
     .grp_btn_green { background: #188038; }
-    .grp_callbar { align-items: center; gap: 6px; padding: 6px 12px; background: #202124; color: #e8eaed; font-size: 12px; }
-    /* GRPCALL 15.12.2026: Leiste über dem Nachrichtenbereich (dieser ist absolut, z-index 10) */
-    .grp_callbar { position: absolute; z-index: 12; top: 5.4vh; left: 0.7vh; width: 23.8vh; height: 3.2vh; box-sizing: border-box; padding: 0 0.8vh; font-size: 1.05vh; gap: 0.5vh; }
-    .grp_callbar .grp_btn { font-size: 1vh; padding: 0.4vh 0.8vh; border: none; cursor: pointer; }
-    .grp_callbar > .flex-fill { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .grp_dialog_call { margin-top: 5vh; height: 34vh; max-height: 34vh; }
+    /* GRPWIN 15.12.2026: laufender Gruppenanruf – Hörer grün */
+    .grp_icon_live { color: #3ddc84 !important; }
     .grp_call_in { color: #3ddc84; font-size: 11px; font-weight: bold; }
     .grp_call_on { color: #8ab4f8; font-size: 11px; }
 </style>

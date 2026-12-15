@@ -162,11 +162,19 @@ export function initPhone(): void {
 
   // Phase 3 Gruppenchats (smartphoneApps/groups.vue ↔ phone/groups.ts)
   forward('groups_call', 'groups_callAccept', 'groups_callDecline', 'groups_callHangup', 'groups_callSpeaker');
-  onEvent('groups_speaker', (on: boolean) => callComponent('groups', 'setSpeaker', [Boolean(on)], true));
+  onEvent('groups_speaker', (on: boolean) => {
+    callComponent('groups', 'setSpeaker', [Boolean(on)], true);
+    callComponent('phoneCall', 'setSpeaker', [Boolean(on)], true); // GRPWIN 15.12.2026: Anruffenster
+  });
+  // GRPWIN 15.12.2026: Teilnehmer des Gruppenanrufs fürs Anruffenster
+  toComponent('groups_callMembers', 'phoneCall', 'setMembers', true);
   forward('groups_request', 'groups_open', 'groups_create', 'groups_send', 'groups_add', 'groups_remove', 'groups_setAdmin', 'groups_transfer', 'groups_leave', 'groups_rename');
   toComponent('groups_setList', 'groups', 'setList', true);
   toComponent('groups_setChat', 'groups', 'setChat', true);
-  onEvent('groups_error', (text: string) => callComponent('groups', 'setError', [String(text)], true));
+  onEvent('groups_error', (text: string) => {
+    callComponent('groups', 'setError', [String(text)], true);
+    callComponent('phoneCall', 'setAddResult', [String(text)], true); // GRPWIN: Fehler auch im Anruffenster
+  });
   onEvent('groups_changed', (id: number) => callComponent('groups', 'changed', [Number(id)], true));
   onEvent('groups_newMessage', (id: number, name: string, text: string, time: string, system: boolean) =>
     callComponent('groups', 'newMessage', [Number(id), String(name), String(text), String(time), Boolean(system)], true),
@@ -225,6 +233,15 @@ export function initPhone(): void {
   // Phase 3 Lautsprecher
   onEvent('smartphone_toggleSpeaker', () => callRemote('smartphone_toggleSpeaker'));
   onEvent('smartphone_speaker', (on: boolean) => callComponent('phoneCall', 'setSpeaker', [Boolean(on)], true));
+  // CONF 15.12.2026: Teilnehmer hinzufügen (Kontaktliste oder Nummer), Teilnehmerliste der Konferenz
+  onEvent('smartphone_callAdd', (number: unknown) => {
+    const n = Math.trunc(Number(number));
+    if (Number.isSafeInteger(n) && n > 0) callRemote('smartphone_callAdd', n);
+  });
+  forward('smartphone_callAddList');
+  toComponent('smartphone_callAddContacts', 'phoneCall', 'setAddContacts', true);
+  onEvent('smartphone_callAddResult', (text: string) => callComponent('phoneCall', 'setAddResult', [String(text ?? '')], true));
+  toComponent('smartphone_callMembers', 'phoneCall', 'setMembers', true);
   onEvent('smartphone_callAccepted', (id: unknown) => {
     if (phone.callTimer !== null) clearInterval(phone.callTimer);
     phone.callTimer = null;

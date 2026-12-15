@@ -1,7 +1,7 @@
 <template>
     <div class="container">
         <div class="lap_pos" data-slide="tablet" :class="{ lap_faded: faded }" @mouseenter="faded = false" @mouseleave="faded = true">
-            <div class="lap_laptop"><div class="tab_cam" v-if="$theme.current === 'new'"></div></div>
+            <div class="lap_laptop"><div class="tab_cam" v-if="$theme.current === 'new'"></div><div class="lap_hit" v-else></div></div>
 			<div id="laptop">
                 <!--------------------------------------- Homescreen Anfang --------------------------------------->
                 <div class="lap_laptop_bg" v-if="window == ''">
@@ -217,6 +217,16 @@
 /* Maus verlässt das Gerät → durchsichtig; beim Zurückfahren sofort wieder deckend. Beide Designs. */
 .lap_pos { transition: opacity 0.2s ease; }
 .lap_pos.lap_faded { opacity: 0.35; }
+/* TABFADE 15.12.2026 (Betreiber: „Das tablet soll ab dem richtigen bereich transparent werden beim alten ui tablet“):
+   Das Bild des alten Tablets (laptop.png, 2071 × 1348) füllt den 140 × 86 vh großen Rahmen per „cover“, das Gerät selbst
+   liegt aber nur in x 227–1849 / y 0–1081 px – links und rechts je ~15 vh, unten ~13 vh sind durchsichtig. Bisher zählte
+   der ganze Rahmen als „Maus auf dem Tablet“. Jetzt reagiert nur das sichtbare Gerät (.lap_hit, Maße aus dem Bild:
+   140 vh / 2071 px → links 15,35 vh, Breite 109,7 vh, Höhe 73,1 vh) plus alles, was darauf liegt (#laptop usw.). */
+body:not(.theme-new) .lap_pos,
+body:not(.theme-new) .lap_laptop { pointer-events: none; }
+body:not(.theme-new) .lap_pos > *:not(.lap_laptop),
+body:not(.theme-new) .lap_hit { pointer-events: auto; }
+.lap_hit { position: absolute; left: 15.35vh; top: 0; width: 109.7vh; height: 73.1vh; }
 /* Design „Neu“: Tablet statt Laptop – CSS-Gehäuse um denselben Bildschirm (102 × 66 vh, Apps bleiben unverändert),
    Startbildschirm mit Uhr, Dock unten, Ein-/Ausblenden. Alt bleibt unverändert. */
 body.theme-new [data-slide="tablet"] { animation: tab_in 0.38s cubic-bezier(0.2, 0.9, 0.25, 1.04); }

@@ -2,7 +2,7 @@ import { arg } from '../../shared/validation';
 import { characterOf, type Character } from '../character/character';
 import { onClient } from '../core/events';
 import { hooks } from '../core/hooks';
-import { acceptCall, callOf, endCall } from './calls';
+import { acceptCall, callOf, endCall, ringingFor } from './calls';
 import { hasPhone } from './data';
 import { acceptGroupCall, declineGroupCall, groupCallOf, hangupGroupCall } from './group-calls';
 
@@ -13,7 +13,7 @@ import { acceptGroupCall, declineGroupCall, groupCallOf, hangupGroupCall } from 
  */
 export function answerByKey(c: Character, accept: boolean): void {
   const call = callOf(c);
-  if (call && !call.accepted && call.callee === c) {
+  if (call && ringingFor(call, c)) {
     if (accept && hasPhone(c) && !c.flightMode && !c.dead) acceptCall(c); // Audit 12.12.2026: nicht als Toter
     else if (!accept) endCall(c);
     return;

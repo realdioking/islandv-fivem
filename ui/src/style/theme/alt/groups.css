@@ -20,6 +20,5 @@ body:not(.theme-new) .grp_role_1 { background: #4f6c82; color: #fff; }
 body:not(.theme-new) .grp_role_2 { background: #b99c2c; color: #fff; }
 body:not(.theme-new) .grp_btn_red { background: #824f4f; color: #fff; }
 body:not(.theme-new) .grp_btn_green { background: #4f826f; color: #fff; }
-body:not(.theme-new) .grp_callbar { background: rgba(26, 27, 31, 0.95); color: #afc2d0; }
 body:not(.theme-new) .grp_call_in { color: #8cc5b0; }
 body:not(.theme-new) .grp_call_on { color: #a2c1d8; }

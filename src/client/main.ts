@@ -6,6 +6,7 @@ import { initCharSelect } from './modules/charselect';
 import { initCreator } from './modules/creator';
 import { initSkin } from './modules/skin';
 import { initVoiceRequired } from './modules/voice-required';
+import { initVoiceDiag } from './modules/voice-diag';
 import { initLogin } from './modules/login';
 import { initHud } from './modules/hud';
 import { initChat } from './modules/chat';
@@ -117,6 +118,7 @@ initAttachment();
 initHandProps();
 initVoice();
 initVoiceRequired(); // VOICEREQ 15.12.2026
+initVoiceDiag(); // VOICEDIAG 15.12.2026
 initAnticheat();
 initRights();
 initBalance();

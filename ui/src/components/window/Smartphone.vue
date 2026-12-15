@@ -171,8 +171,8 @@ export default Windows.register({
             const pi = this.island
             if (!pi || !this.live || !this.live.clickable) return
             const msg = this.live.mode === "message" ? pi.current : null
-            // APPMERGE/GRPCALL 15.12.2026: Gruppen liegen in der Nachrichten-App; Gruppenanruf öffnet den Chat mit Anrufleiste
-            if (!msg) return pi.call.state ? this.show("phoneCall") : this.openGroup(pi.group && pi.group.id)
+            // GRPWIN 15.12.2026: Anruf und Gruppenanruf öffnen beide das Anruffenster (phoneCall.vue)
+            if (!msg) return this.show("phoneCall")
             if (msg.kind === "group") {
                 this.openGroup(msg.target)
             } else {

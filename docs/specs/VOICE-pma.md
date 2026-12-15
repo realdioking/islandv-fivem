@@ -35,6 +35,11 @@ Mumble-Steuerung. Eigene Zusätze nur dort, wo pma nichts anbietet (Dauerfunk, L
   Telefonpartner jenseits von 63 m ab, und pma-voice verbietet das Überschreiben ausdrücklich (README). Ein Test
   (`tests/client/voice-radio.test.ts`) verhindert, dass ein Client-Modul diesen oder einen der übrigen gesperrten
   Mumble-Natives aufruft.
+- **Diagnose (VOICEDIAG 15.12.2026):** `/voicediag [ID]` (Admin ab Rang 4, `src/server/admin/commands/voicediag.ts`,
+  Client `src/client/modules/voice-diag.ts`, pma-Export `islandvDiag` = Patch 10) stellt IslandV-Soll, pma-State-Bags,
+  Gesprächs-/Funkteilnehmer im pma-Client, das tatsächlich gesetzte Spieler-Sprachziel und die Convars nebeneinander.
+- **Konferenz (CONF 15.12.2026):** Ein 1:1-Gespräch kann weitere Teilnehmer bekommen (`phone/calls.ts addToCall`); alle
+  teilen den Call-Channel des Gesprächs (`setCallGroup(pairKey(…), Teilnehmer)`), Lautsprecher dann über `speakerGroup`.
 - **Voice-Pflicht (VOICEREQ 15.12.2026):** Das FiveM-Einstellungsmenü ist nicht sperrbar. `src/client/modules/voice-required.ts`
   prüft nach dem Spawn alle 2 s die Profileinstellungen 720 (Voice-Chat aktiviert) und 723 (Mikrofon aktiviert); ist
   eine aus, liegt `hud/VoiceRequired.vue` über dem Spiel und die Steuerung ist gesperrt, bis beides wieder an ist.

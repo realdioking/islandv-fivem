@@ -8,7 +8,7 @@ import { every } from '../core/timers';
 import { world } from '../core/world';
 import { ITEM_PHONE, onItemLeavesPocket } from '../inventory/item-effects';
 import { addBusyCheck, callOf, SPEAKER_RANGE } from './calls';
-import { hasPhone } from './data';
+import { contactName, hasPhone } from './data';
 import { groupById, setCallInfoProvider, type CallInfo } from './groups';
 import { setCallGroup } from '../voice/pma';
 
@@ -47,6 +47,30 @@ function members(groupId: number): number[] {
 }
 function refresh(groupId: number): void {
   for (const id of members(groupId)) online(id)?.player.triggerEvent('groups_changed', groupId);
+  const k = calls.get(groupId);
+  if (k) sendCallMembers(k);
+}
+
+/**
+ * GRPWIN 15.12.2026 (Betreiber: Gruppenanruf soll „wie in einem normalen anruf funktionieren“): Teilnehmerliste fürs
+ * Anruffenster (smartphoneApps/phoneCall.vue) – an Teilnehmer und Klingelnde, Namen aus Sicht des Empfängers.
+ */
+function sendCallMembers(k: GroupCall): void {
+  const ids = [...k.participants, ...k.ringing.keys()];
+  for (const to of ids) {
+    const rc = online(to);
+    if (!rc) continue;
+    const list: { name: string; state: string }[] = [];
+    for (const id of k.participants) if (id !== to) {
+      const o = online(id);
+      if (o) list.push({ name: contactName(rc, o.phoneNumber), state: 'active' });
+    }
+    for (const id of k.ringing.keys()) if (id !== to) {
+      const o = online(id);
+      if (o) list.push({ name: contactName(rc, o.phoneNumber), state: 'ringing' });
+    }
+    rc.player.triggerEvent('groups_callMembers', JSON.stringify(list));
+  }
 }
 
 /** VOICE 14.12.2026: pma-voice-Call-Channel des Gruppenanrufs (alle Teilnehmer gemeinsam; leer = beendet) */

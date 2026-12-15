@@ -387,6 +387,71 @@ describe('Anrufe', () => {
   });
 });
 
+describe('CONF 15.12.2026 – Teilnehmer hinzufügen', () => {
+  const start = async () => {
+    await call('smartphone_call', 1, 2222);
+    await call('smartphone_callAccept', 2);
+    emitted.length = 0;
+  };
+  it('Dritter wird angeklingelt, nimmt an und ist im selben Gespräch', async () => {
+    await start();
+    await call('smartphone_callAdd', 2, 3333);
+    expect(to(2, 'smartphone_callAddResult')[0]!.args).toEqual(['']);
+    expect(to(3, 'smartphone_callData')[0]!.args).toEqual([2222]);
+    expect(K.inCall(L)).toBe(false);
+    expect(JSON.parse(String(to(1, 'smartphone_callMembers').at(-1)!.args[0]))).toEqual([
+      { name: '2222', state: 'active' },
+      { name: '3333', state: 'ringing' },
+    ]);
+    await call('smartphone_callAccept', 3);
+    expect(K.inCall(L)).toBe(true);
+    expect(to(3, 'smartphone_callAccepted')).toHaveLength(1);
+    expect(JSON.parse(String(to(3, 'voice_group').at(-1)!.args[0])).sort()).toEqual([1, 2]);
+    expect(JSON.parse(String(to(1, 'voice_group').at(-1)!.args[0])).sort()).toEqual([2, 3]);
+  });
+  it('In der Konferenz verlässt nur der Auflegende; mit zwei Übrigen endet es beim nächsten', async () => {
+    await start();
+    await call('smartphone_callAdd', 1, 3333);
+    await call('smartphone_callAccept', 3);
+    emitted.length = 0;
+    await call('smartphone_hangup', 1, null);
+    expect(K.callOf(a)).toBeUndefined();
+    expect(K.inCall(b) && K.inCall(L)).toBe(true);
+    expect(to(2, 'smartphone_destroycall')).toHaveLength(0);
+    expect(JSON.parse(String(to(2, 'voice_group').at(-1)!.args[0]))).toEqual([3]);
+    await call('smartphone_hangup', 3, null);
+    expect(K.callOf(b)).toBeUndefined();
+    expect(to(2, 'smartphone_destroycall')).toHaveLength(1);
+  });
+  it('Ablehnen des Eingeladenen lässt das Gespräch laufen', async () => {
+    await start();
+    await call('smartphone_callAdd', 1, 3333);
+    await call('smartphone_hangup', 3, null);
+    expect(K.callOf(L)).toBeUndefined();
+    expect(K.inCall(a) && K.inCall(b)).toBe(true);
+    expect(to(1, 'smartphone_destroycall')).toHaveLength(0);
+  });
+  it('Fehler: nicht im Gespräch, besetzt, Leitstelle, schon dabei', async () => {
+    await call('smartphone_callAdd', 1, 3333);
+    expect(to(1, 'smartphone_callAddResult')[0]!.args).toEqual(['Du bist in keinem laufenden Gespräch.']);
+    await start();
+    await call('smartphone_callAdd', 1, 2222);
+    expect(to(1, 'smartphone_callAddResult')[0]!.args).toEqual(['Diese Person ist schon im Gespräch.']);
+    await call('smartphone_callAdd', 1, 911);
+    expect(to(1, 'smartphone_callAddResult')[1]!.args).toEqual(['Die Leitstelle kann nicht zugeschaltet werden.']);
+    L.flightMode = true;
+    await call('smartphone_callAdd', 1, 3333);
+    expect(to(1, 'smartphone_callAddResult')[2]!.args).toEqual(['Die Person ist nicht erreichbar.']);
+  });
+  it('Anruf per Taste J nimmt auch die Einladung an', async () => {
+    await start();
+    await call('smartphone_callAdd', 1, 3333);
+    const { answerByKey } = await import('../src/server/phone/call-keys');
+    answerByKey(L, true);
+    expect(K.inCall(L)).toBe(true);
+  });
+});
+
 describe('Service', () => {
   it('Notruf nur mit Dienst, Name mit Dienstnummer, Rufnummer optional', async () => {
     await call('smartphone_sendHelpRequest', 1, 1, true, 'Überfall');

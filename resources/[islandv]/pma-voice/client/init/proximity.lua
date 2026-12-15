@@ -102,6 +102,26 @@ exports('setExtraVoiceTargets', function(ids)
 	refreshVoiceTargets()
 end)
 
+--- IslandV-Patch 10 (15.12.2026, VOICEDIAG): Zustand für /voicediag (nur lesen). JSON-Text statt Tabelle, damit die
+--- Übergabe an den JS-Client keine Schlüssel umdeutet.
+exports('islandvDiag', function()
+	local function keys(t)
+		local r = {}
+		for k, v in pairs(t or {}) do
+			if v then r[#r + 1] = k end
+		end
+		return r
+	end
+	return json.encode({
+		call = keys(callData),
+		radio = keys(radioData),
+		targets = keys(appliedTargets),
+		nearby = keys(nearbyTargets),
+		extra = keys(islandvExtraTargets),
+		radioPressed = radioPressed == true,
+	})
+end)
+
 function addNearbyPlayers()
 	if disableUpdates then return end
 	-- update here so we don't have to update every call of addProximityCheck
