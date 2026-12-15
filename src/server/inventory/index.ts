@@ -107,10 +107,10 @@ export function moveItem(p: IvPlayer, c: Character, oldInv: number, newInv: numb
  */
 export function receivePlacement(inv: CharacterInventory, itemId: number, amount: number): 'main' | 'backpack' | 'otherBackpack' | 'full' {
   const weight = (itemDef(itemId)?.weight ?? 0) * amount;
-  if (inv.canPossessItemInMain(itemId, amount) && inv.getInventoryWeight() + weight <= inv.getMaxInventoryWeight()) return 'main';
+  if (inv.canPossessItemInMain(itemId, amount) && inv.getInventoryWeight() + weight <= inv.getMaxInventoryWeight() && inv.slotsFit(inv.items, itemId, amount)) return 'main';
   // Gesamtprüfung 13.12.2026: kein Rucksack in den Rucksack des Empfängers (wie slots.ts beim Verschieben) – sonst
   // landete z. B. ein zweiter Rucksack (canPossessItemInMain false) im Rucksack-Inventar
-  if (!(itemId in BACKPACKS) && inv.hasBackpack() && inv.getBackpackWeight() + weight <= inv.getBackPackSize()) return 'backpack';
+  if (!(itemId in BACKPACKS) && inv.hasBackpack() && inv.getBackpackWeight() + weight <= inv.getBackPackSize() && inv.slotsFit(inv.backpackItems, itemId, amount)) return 'backpack';
   if (itemId in BACKPACKS && !inv.canPossessItemInMain(itemId, amount)) return 'otherBackpack';
   return 'full';
 }

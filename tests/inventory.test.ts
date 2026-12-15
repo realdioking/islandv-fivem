@@ -176,8 +176,14 @@ describe('Speicherung', () => {
     await inv.flush();
     inv.addItem(1, 3);
     await inv.flush();
-    expect(executed.map((e) => e.params)).toEqual([[9, 1, 2], [9, 1, 5]]);
-    expect(executed[0]!.sql).toBe('INSERT INTO `character_inventory` (`character_id`, `item_ID`, `amount`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `amount` = VALUES(`amount`)');
+    // SLOTINV: Schreibvorgänge der Slot-Anordnung laufen getrennt (inventory_slot_layout)
+    const bag = executed.filter((e) => !e.sql.includes('inventory_slot_layout'));
+    expect(bag.map((e) => e.params)).toEqual([[9, 1, 2], [9, 1, 5]]);
+    expect(executed.filter((e) => e.sql.includes('inventory_slot_layout')).map((e) => e.params)).toEqual([
+      ['character', 9, 0, 3, 1, 2],
+      ['character', 9, 0, 3, 1, 5],
+    ]);
+    expect(bag[0]!.sql).toBe('INSERT INTO `character_inventory` (`character_id`, `item_ID`, `amount`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `amount` = VALUES(`amount`)');
   });
 });
 
@@ -188,7 +194,7 @@ describe('Speicherung – Leeren zwischen Änderungen', () => {
     inv.removeItems();
     inv.addItem(1, 4);
     await inv.flush();
-    expect(executed.map((e) => [e.sql.split(' ')[0], ...e.params])).toEqual([
+    expect(executed.filter((e) => !e.sql.includes('inventory_slot_layout')).map((e) => [e.sql.split(' ')[0], ...e.params])).toEqual([
       ['INSERT', 11, 1, 4],
       ['DELETE', 11],
       ['INSERT', 11, 1, 4],

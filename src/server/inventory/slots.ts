@@ -72,6 +72,9 @@ export function inventorySlot(code: number): InventorySlot | undefined {
   return slots.get(code);
 }
 
+/** SLOTINV: Meldung bei vollen Slots (nur wenn die Slot-Limits durchgesetzt werden) */
+export const NO_SLOTS_TEXT = 'Keine freien Plätze mehr!';
+
 const isBag = (id: number) => id in WEIGHT_BAGS || id in BACKPACKS;
 
 /** Sperren beim Weglegen von Taschen aus der Tasche (Ablegen, Verschieben; 13.12.2026: auch Übergeben in index.ts). */
@@ -97,6 +100,10 @@ registerInventorySlot({
     }
     if (isBag(itemId) && !c.inv.canPossessItemInMain(itemId, amount)) {
       notify(p, 'red', 'Inventar', 'Du kannst diese Tasche nicht zusammen mit der anderen führen!');
+      return false;
+    }
+    if (!c.inv.slotsFit(c.inv.items, itemId, amount)) {
+      notify(p, 'red', 'Inventar', NO_SLOTS_TEXT); // SLOTINV
       return false;
     }
     return true;
@@ -148,7 +155,7 @@ registerInventorySlot({
 registerInventorySlot({
   code: Inv.Backpack,
   name: 'Rucksack',
-  accept({ p, c, itemId, weight }) {
+  accept({ p, c, itemId, amount, weight }) {
     if (itemId === 67) return false;
     // Gesamtprüfung 13.12.2026: kein Rucksack in den Rucksack – der Rucksack lag dann in sich selbst, das Rucksack-Inventar
     // verschwand (Größe 0) und Rucksack samt Inhalt waren verloren
@@ -162,6 +169,10 @@ registerInventorySlot({
     }
     if (c.inv.getBackpackWeight() + weight > c.inv.getBackPackSize()) {
       notify(p, 'red', 'Inventar', 'So viel platz hast du nicht mehr!');
+      return false;
+    }
+    if (!c.inv.slotsFit(c.inv.backpackItems, itemId, amount)) {
+      notify(p, 'red', 'Inventar', NO_SLOTS_TEXT); // SLOTINV
       return false;
     }
     return true;

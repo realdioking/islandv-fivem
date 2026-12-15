@@ -2,6 +2,8 @@ import type { Queryable } from '../core/db';
 import type { IvPlayer } from '../core/player';
 import { itemDef } from './catalog';
 import { ItemBag, PersistentBag } from './bag';
+import { backpackSlotLimit, pocketSlotLimit, QUICK_SLOTS, slotsEnforced } from './slot-config';
+import { isStackable, type SlotLayout } from './slot-layout';
 
 /**
  * Taschen- und Rucksack-Inventar eines Charakters – Portierung der Item-Methoden aus CharacterHandler.cs
@@ -40,14 +42,31 @@ export class CharacterInventory {
     private readonly player: IvPlayer,
     characterId: number,
   ) {
-    this.items = new PersistentBag('character', characterId);
-    this.backpackItems = new PersistentBag('backpack', characterId);
+    // SLOTINV: Tasche mit Schnelltasten-Slots 0–2 (Tasten . , -), Limits je Gewichts-Tasche bzw. Rucksack
+    this.items = new PersistentBag('character', characterId, 0, { limit: () => this.getPocketSlots(), reserveFront: QUICK_SLOTS });
+    this.backpackItems = new PersistentBag('backpack', characterId, 0, { limit: () => this.getBackpackSlots() });
   }
 
   /** loadCharacterItems + loadCharacterBackPackItems */
   async load(q: Queryable): Promise<void> {
     await this.items.loadFrom(q);
     await this.backpackItems.loadFrom(q);
+    // SLOTINV: Erstaufbau der Tasche – Schutzweste auf „.“ (Slot 0), Verbandskasten auf „,“ (Slot 1), damit die
+    // bisherigen Schnelltasten ohne Umgewöhnung weiter funktionieren
+    if (!this.items.slotLayout.hadRows) arrangeQuickSlots(this.items.slotLayout);
+  }
+
+  /* ---------- Slots (SLOTINV) ---------- */
+
+  getPocketSlots(): number {
+    return pocketSlotLimit(Object.keys(WEIGHT_BAGS).map(Number).filter((id) => this.items.has(id)));
+  }
+  getBackpackSlots(): number {
+    return backpackSlotLimit(this.items.has(238), this.items.has(202));
+  }
+  /** Slot-Prüfung (nur wenn durchgesetzt, slot-config.ts); Gewicht prüft der Aufrufer */
+  slotsFit(bag: ItemBag, itemId: number, amount: number): boolean {
+    return !slotsEnforced() || !bag.layout || bag.layout.fits(itemId, amount);
   }
 
   async flush(): Promise<void> {
@@ -65,11 +84,16 @@ export class CharacterInventory {
       for (const [id, n] of b.list()) x.load(id, n);
       return x;
     };
+    const copyItems = copy(this.items);
+    const copyBackpack = copy(this.backpackItems);
+    // SLOTINV: Anordnung mitkopieren (ohne Speicherung), damit die Slot-Prüfung im Tausch genauso rechnet
+    copyItems.layout = this.items.layout?.copy() ?? null;
+    copyBackpack.layout = this.backpackItems.layout?.copy() ?? null;
     const sim = Object.create(CharacterInventory.prototype) as CharacterInventory;
     Object.defineProperties(sim, {
       player: { value: this.player },
-      items: { value: copy(this.items) },
-      backpackItems: { value: copy(this.backpackItems) },
+      items: { value: copyItems },
+      backpackItems: { value: copyBackpack },
       extraSources: { value: [] },
     });
     return sim;
@@ -114,16 +138,16 @@ export class CharacterInventory {
   canAddItem(itemId: number, amount: number): boolean {
     const item = itemDef(itemId);
     if (!item || !this.canPossessItemInMain(itemId, amount)) return false;
-    if (this.getInventoryWeight() + item.weight * amount <= this.getMaxInventoryWeight()) return true;
-    return this.hasBackpack() && this.getBackpackWeight() + item.weight * amount <= this.getBackPackSize();
+    if (this.getInventoryWeight() + item.weight * amount <= this.getMaxInventoryWeight() && this.slotsFit(this.items, itemId, amount)) return true;
+    return this.hasBackpack() && this.getBackpackWeight() + item.weight * amount <= this.getBackPackSize() && this.slotsFit(this.backpackItems, itemId, amount);
   }
   hasInventoryWeightSelfCheck(itemId: number, amount = 1): boolean {
     return this.canAddItem(itemId, amount);
   }
   hasInventorySpace(inventory: InvSlot, itemId: number, amount: number): boolean {
     const add = (itemDef(itemId)?.weight ?? 0) * amount;
-    if (inventory === InvSlot.Main) return this.getInventoryWeight() + add <= this.getMaxInventoryWeight();
-    if (inventory === InvSlot.Backpack) return this.getBackpackWeight() + add <= this.getBackPackSize();
+    if (inventory === InvSlot.Main) return this.getInventoryWeight() + add <= this.getMaxInventoryWeight() && this.slotsFit(this.items, itemId, amount);
+    if (inventory === InvSlot.Backpack) return this.getBackpackWeight() + add <= this.getBackPackSize() && this.slotsFit(this.backpackItems, itemId, amount);
     return false;
   }
   /**
@@ -137,8 +161,12 @@ export class CharacterInventory {
       inventory === InvSlot.Main ? [this.getInventoryWeight(), this.getMaxInventoryWeight()] : inventory === InvSlot.Backpack ? [this.getBackpackWeight(), this.getBackPackSize()] : [0, 0];
     if (inventory === InvSlot.Backpack && max < 0.01) return 0;
     if (weight >= max) return 0;
-    if (item.weight <= 0) return 2147483647;
-    return Math.max(0, Math.floor((max - weight) / item.weight));
+    const byWeight = item.weight <= 0 ? 2147483647 : Math.max(0, Math.floor((max - weight) / item.weight));
+    // SLOTINV: Slot-Grenze (nicht stapelbar: je Stück ein Slot)
+    const bag = inventory === InvSlot.Main ? this.items : this.backpackItems;
+    if (!slotsEnforced() || !bag.layout) return byWeight;
+    if (!bag.layout.fits(itemId, 1)) return 0;
+    return isStackable(itemId) ? byWeight : Math.min(byWeight, bag.layout.freeCount());
   }
   /** Rucksack darf nicht abgelegt werden, solange etwas darin ist. */
   isContainerBlockedForDrop(itemId: number): boolean {
@@ -187,12 +215,12 @@ export class CharacterInventory {
   addItemSelfSelect(itemId: number, amount: number): 'main' | 'backpack' | null {
     const item = itemDef(itemId);
     if (!item || !this.canPossessItemInMain(itemId, amount)) return null;
-    if (this.getInventoryWeight() + item.weight * amount <= this.getMaxInventoryWeight()) {
+    if (this.getInventoryWeight() + item.weight * amount <= this.getMaxInventoryWeight() && this.slotsFit(this.items, itemId, amount)) {
       this.items.add(itemId, amount);
       gained(this.player, itemId, amount);
       return 'main';
     }
-    if (this.hasBackpack() && this.getBackpackWeight() + item.weight * amount <= this.getBackPackSize()) {
+    if (this.hasBackpack() && this.getBackpackWeight() + item.weight * amount <= this.getBackPackSize() && this.slotsFit(this.backpackItems, itemId, amount)) {
       this.backpackItems.add(itemId, amount);
       gained(this.player, itemId, amount);
       return 'backpack';
@@ -234,3 +262,21 @@ export class CharacterInventory {
   }
 }
 
+
+/** Schutzweste (Zivil 10, Dienst 201) und Verbandskasten (1, 365) wie die bisherigen Schnelltasten (keypress/special.ts) */
+export const QUICK_SLOT_START: readonly (readonly number[])[] = [
+  [10, 201],
+  [1, 365],
+];
+/** SLOTINV Erstaufbau: Startbelegung der Schnelltasten-Slots (nur wenn der Ziel-Slot frei ist oder getauscht werden kann) */
+export function arrangeQuickSlots(layout: SlotLayout): void {
+  QUICK_SLOT_START.forEach((ids, target) => {
+    for (const id of ids) {
+      const from = layout.stacks().find(([slot, st]) => st.itemId === id && slot !== target)?.[0];
+      if (from === undefined) continue;
+      if (layout.at(target)?.itemId === id) return;
+      layout.move(from, target, layout.at(from)!.amount);
+      return;
+    }
+  });
+}

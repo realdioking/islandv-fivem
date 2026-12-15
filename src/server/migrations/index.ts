@@ -54,6 +54,7 @@ import { TEST_CHECKLIST_AUTO_MIGRATIONS } from './v097-test-checklist-auto';
 import { ORGACT_MIGRATIONS } from './v098-org-activity';
 import { AKTE_CASE_MIGRATIONS } from './v099-akte-cases';
 import { AKTE_CLARIFY_MIGRATIONS } from './v100-akte-clarify';
+import { SLOT_LAYOUT_MIGRATIONS } from './v101-slot-layout';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -1020,4 +1021,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...AKTE_CASE_MIGRATIONS,
   // V100 AKTEKLAERUNG: Akte in Klärung befristet (review_until/review_count), Bußgeldmail ↔ Akteneintrag (character_emails.crime_id)
   ...AKTE_CLARIFY_MIGRATIONS,
+  // V101 SLOTINV: inventory_slot_layout – Slot-Anordnung über den Inventartabellen (inventory/slot-store.ts), rein additiv
+  ...SLOT_LAYOUT_MIGRATIONS,
 ];

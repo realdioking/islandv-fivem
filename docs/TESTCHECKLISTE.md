@@ -802,6 +802,12 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Admin (Admindienst oder F7): Nametag zeigt „Vorname Nachname (Accountname) [Charakter-ID] Frak X“
 - [ ] Spieler in eine Fraktion einladen/entlassen → Fraktions-ID im Admin-Nametag ändert sich sofort
 
+## 47. Slot-Inventar Phase 1 (15.12.2026)
+
+- [ ] Startlog: Migration V101 „inventory_slot_layout angelegt“, keine Warnung „Slot-Anordnung wird nicht gespeichert“
+- [ ] Inventar benutzen wie bisher (Items aufnehmen, verschieben, wegwerfen, geben): keine Änderung im Verhalten, keine Fehler im Serverlog
+- [ ] /settings → Inventar: Slot-Einstellungen sichtbar, „Slot-Limits durchsetzen“ steht auf aus
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

@@ -1,6 +1,6 @@
 # SLOTINV – Slot-Inventar mit Schnelltasten (Konzept, 15.12.2026)
 
-Status: **Konzept freigegeben (15.12.2026), nicht implementiert.** Alle Fragen sind entschieden (Abschnitt 9).
+Status: **Phase 1 implementiert (15.12.2026)** – Server-Kern (`inventory/slot-layout.ts`, `slot-store.ts`, `slot-config.ts`), Migration V101, Anbindung an `ItemBag`/`CharacterInventory`/Tasche/Rucksack/Geben, Tests `tests/slot-inventory.test.ts`. Limits erst mit `inventory.slotsEnforced` (aus bis Phase 3). Phasen 2–5 offen. Entscheidung: ADR-042.
 
 ## 1. Auftrag und Entscheidungen
 
@@ -195,4 +195,4 @@ Grobe Größe: Server ca. 800–1200 Zeilen inklusive Tests, Oberfläche ein Umb
 4. **Anzeige:** keine HUD-Leiste; die Schnelltasten-Slots sind die ersten drei Tasche-Slots mit Tastenbeschriftung
    im Inventar.
 
-Status: Konzept freigegeben, Umsetzung Phase 1–5 offen.
+Status: Phase 1 umgesetzt, Phasen 2–5 offen.

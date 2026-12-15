@@ -4063,6 +4063,31 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "47. Slot-Inventar Phase 1 (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1o9eife",
+       "text": "Startlog: Migration V101 „inventory_slot_layout angelegt“, keine Warnung „Slot-Anordnung wird nicht gespeichert“",
+       "done": false
+      },
+      {
+       "id": "unyer7",
+       "text": "Inventar benutzen wie bisher (Items aufnehmen, verschieben, wegwerfen, geben): keine Änderung im Verhalten, keine Fehler im Serverlog",
+       "done": false
+      },
+      {
+       "id": "b8bk4x",
+       "text": "/settings → Inventar: Slot-Einstellungen sichtbar, „Slot-Limits durchsetzen“ steht auf aus",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

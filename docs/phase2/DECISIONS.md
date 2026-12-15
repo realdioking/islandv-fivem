@@ -335,3 +335,11 @@ Admin-Log: `log_admin` bekommt Rang, Ziel-Account, Ort/Dimension und Vorher/Nach
 Verwarnungen/Zeitbann: Tabelle `account_warn`, `account.warns` zählt die aktiven. `/tban` setzt `account.timeban`, das der Login schon immer prüfte. Keine automatische Strafe ab einer Warn-Anzahl (ADR-019: keine Auto-Banns); ab 3 aktiven Verwarnungen wird nur das Team informiert.
 
 **Nachtrag 14.12.2026 (RIGHTS, V085, Betreiberwunsch):** Statt Häkchen je Rang ein Mindestrang je Recht (gilt ab diesem Rang aufwärts, 8 = niemand außer Projektleiter); Tabelle `admin_right_min_rank` (nur Abweichungen). `admin_rank_rights` bleibt als Sicherung, wird nicht mehr gelesen. Überführung: niedrigster Rang mit dem Recht; höhere Ränge mit entzogenem Häkchen bekommen es dazu (gewollt). Team-Mute je Account (`voice_team_mute`), Recht `voice.teammute`.
+
+## ADR-042 · Slot-Inventar als Anordnung über den bestehenden Mengen-Tabellen (15.12.2026)
+
+**Entscheidung:** Das Slot-Inventar (SLOTINV, Betreiberwunsch) speichert nur die **Anordnung** der Stapel in einer neuen Tabelle `inventory_slot_layout` (Migration V101). Die Mengen bleiben in den 13 bestehenden Inventartabellen (`BAG_TABLES`) und sind weiter die einzige Quelle. `ItemBag` gleicht die Anordnung nach jeder Änderung ab (`SlotLayout.sync`).
+
+**Begründung:** Alle Systeme (Shops, Jobs, Labore, Tausch, Belohnungen …) arbeiten über `add/take/amount`. Ein Umbau der Mengen-Tabellen auf Slot-Zeilen hätte jedes System berührt und eine strukturelle Datenmigration verlangt. Die Anordnung als eigene Schicht ändert keine Bestandsdaten, ist jederzeit verwerfbar (Neuaufbau aus der Einfügereihenfolge) und kann keine Items erzeugen oder vernichten: Weicht sie ab, gelten die Mengen.
+
+**Folgen:** Volle Slots legen Überlauf-Stapel hinter dem Limit an statt Items zu verlieren. Die Limits werden erst mit `inventory.slotsEnforced` durchgesetzt, also wenn die Slot-Oberfläche da ist (Phase 3). Zusätzliche Schreibvorgänge je Item-Änderung (ein Upsert/Delete je geändertem Slot, zusammengefasst wie bei `PersistentBag`). Konzept: `docs/specs/SLOTINV-slot-inventar.md`.

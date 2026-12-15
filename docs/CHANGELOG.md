@@ -10,6 +10,11 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Slot-Inventar Phase 1 (Server-Kern)
+
+- Neu (noch nicht sichtbar): Slot-Anordnung für alle Inventare. Die Anordnung wird ab jetzt gepflegt und gespeichert (Tabelle `inventory_slot_layout`, Migration V101, rein additiv – bestehende Inventardaten bleiben unverändert). Beim ersten Laden kommen Schutzweste und Verbandskasten auf die Schnelltasten-Slots `.` und `,`.
+- Slot-Limits (Tasche 25, +5 je Stufe der Gewichts-Tasche, Rucksack 20/25, Kofferraum 30 usw.) stehen in `/settings` → Inventar und werden erst mit der neuen Oberfläche durchgesetzt (Schalter „Slot-Limits durchsetzen“, Standard aus).
+
 ## 15.12.2026 – Durchsuchen mit Fortschrittsbalken, P-Taste, Nahkampfschaden, Entfesseln, Admin-Nametag
 
 - Geändert: Durchsuchen über das X-Menü dauert 10 Sekunden mit Abtast-Animation und Fortschrittsbalken. Danach wird erneut geprüft (Person noch gefesselt oder tot und in Reichweite), erst dann öffnet sich das Inventar.

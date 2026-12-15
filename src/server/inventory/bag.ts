@@ -1,6 +1,9 @@
 import { db, type Queryable } from '../core/db';
 import { createLogger } from '../core/logger';
 import { itemDef } from './catalog';
+import { defaultSlotLimit } from './slot-config';
+import type { SlotLayout, SlotLayoutOptions } from './slot-layout';
+import { PersistentSlotLayout } from './slot-store';
 
 /**
  * Ein Item-Behälter (ersetzt die vielen Dictionary<int, InventoryItemData> im Bestand: Tasche, Rucksack,
@@ -9,6 +12,8 @@ import { itemDef } from './catalog';
  */
 export class ItemBag {
   protected readonly entries = new Map<number, number>();
+  /** SLOTINV: Slot-Anordnung über diesem Behälter (null = keine, z. B. reine Rechenbehälter) */
+  layout: SlotLayout | null = null;
 
   amount(itemId: number): number {
     return this.entries.get(itemId) ?? 0;
@@ -36,6 +41,7 @@ export class ItemBag {
   add(itemId: number, amount: number): void {
     if (!Number.isInteger(amount) || amount <= 0) return;
     this.entries.set(itemId, this.amount(itemId) + amount);
+    this.layout?.sync(itemId, this.amount(itemId));
     this.changed(itemId);
   }
   /** Nimmt bis zu `amount` heraus und liefert die tatsächlich entnommene Menge. */
@@ -45,15 +51,18 @@ export class ItemBag {
     const taken = Math.min(have, Math.floor(amount));
     if (have - taken > 0) this.entries.set(itemId, have - taken);
     else this.entries.delete(itemId);
+    this.layout?.sync(itemId, this.amount(itemId));
     this.changed(itemId);
     return taken;
   }
   remove(itemId: number): void {
     if (!this.entries.delete(itemId)) return;
+    this.layout?.sync(itemId, 0);
     this.changed(itemId);
   }
   clear(): void {
     this.entries.clear();
+    this.layout?.clear();
     this.cleared();
   }
   protected changed(_itemId: number): void {}
@@ -93,13 +102,20 @@ export class PersistentBag extends ItemBag {
   /** Items mit noch nicht geschriebener Änderung – mehrere Änderungen ergeben einen Schreibvorgang. */
   private readonly pending = new Set<number>();
 
+  /** SLOTINV: gespeicherte Slot-Anordnung (inventory_slot_layout) */
+  readonly slotLayout: PersistentSlotLayout;
+
   constructor(
     private readonly kind: BagTable,
     private readonly ownerId: number,
     /** Wert des zweiten Schlüssels (nur Tabellen mit `sub`) */
     private readonly subId = 0,
+    /** SLOTINV: Slot-Limit/Schnelltasten-Slots (Standard je Behälterart, slot-config.ts) */
+    layoutOpts?: SlotLayoutOptions,
   ) {
     super();
+    this.slotLayout = new PersistentSlotLayout(kind, ownerId, subId, layoutOpts ?? { limit: defaultSlotLimit(kind) });
+    this.layout = this.slotLayout;
   }
 
   private where(t: BagDef): { sql: string; params: number[] } {
@@ -111,11 +127,14 @@ export class PersistentBag extends ItemBag {
     const w = this.where(t);
     const rows = await q.query(`SELECT \`${t.item}\` AS id, \`amount\` AS n FROM \`${t.table}\` WHERE ${w.sql}`, w.params);
     for (const r of rows) this.load(Number(r.id), Number(r.n));
+    // SLOTINV: gespeicherte Anordnung laden und an die Mengen angleichen (die Mengen gelten)
+    await this.slotLayout.loadRows(q);
+    this.slotLayout.syncAll(this.list());
   }
 
   /** Wartet, bis alle anstehenden Schreibvorgänge erledigt sind (Tests, Disconnect). */
   flush(): Promise<void> {
-    return this.queue;
+    return Promise.all([this.queue, this.slotLayout.flush()]).then(() => undefined);
   }
 
   private enqueue(job: () => Promise<unknown>, what: string): void {
