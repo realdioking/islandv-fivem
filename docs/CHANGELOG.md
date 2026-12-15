@@ -10,6 +10,11 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Razzia: Army/GOV, Schließzeit einstellbar
+
+- Bei einer Razzia zählen jetzt auch Army und GOV, wenn sie im Special Duty sind (Mindestzahl, Anwesende am Dealer, Meldungen). Starten dürfen weiterhin nur SAPD/FIB ab Rang 5.
+- Die Schließzeit eines Dealers nach erfolgreicher Razzia steht jetzt in /settings → Dealer (Standard 3 Stunden).
+
 ## 15.12.2026 – Sperre bei Aktionen mit Fortschrittsbalken
 
 - Behoben: Bei Item-Verkäufer, Labor-Aufbruch, Schlosswechsel und Item-Nutzungen mit Fortschrittsbalken (Reparatur-Kit, GPS, Alarmanlage, Peilsender, Verbandskasten …) hob das Schließen von Telefon, Tablet oder Funk die Bewegungssperre auf. Jetzt bleibt sie bis zum Ende; E bricht ab und gibt sofort frei.

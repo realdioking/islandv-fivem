@@ -4333,6 +4333,31 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "54. Razzia: Army/GOV im Special Duty, Schließzeit in /settings (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1atvy8h",
+       "text": "Army oder GOV im **Special Duty** zählt bei der Razzia zur Mindestzahl (4) und als Anwesender am Dealer (Punkte); im normalen Dienst zählt er nicht",
+       "done": false
+      },
+      {
+       "id": "4nk5wz",
+       "text": "Army/GOV im Special Duty sieht Blip, Meldungen und Punktestand der Razzia; F10 am Dealer startet für sie keine Razzia",
+       "done": false
+      },
+      {
+       "id": "1cfpi9f",
+       "text": "/settings → Dealer: „Dealer nach erfolgreicher Razzia geschlossen für (Stunden)“ – geänderter Wert gilt für die nächste erfolgreiche Razzia",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

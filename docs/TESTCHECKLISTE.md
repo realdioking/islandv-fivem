@@ -863,6 +863,12 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] E bricht ab („Verkauf abgebrochen.“), danach sofort wieder frei; nach regulärem Ende ebenfalls frei
 - [ ] Gleiches bei Item-Verkäufer (Rohstoffe), Labor aufbrechen, Schlösser wechseln, Reparatur-Kit/GPS/Alarmanlage/Peilsender/Detektor, Verbandskasten: Telefon/Tablet öffnen und schließen → weiterhin gesperrt; E bricht ab und gibt sofort frei
 
+## 54. Razzia: Army/GOV im Special Duty, Schließzeit in /settings (15.12.2026)
+
+- [ ] Army oder GOV im **Special Duty** zählt bei der Razzia zur Mindestzahl (4) und als Anwesender am Dealer (Punkte); im normalen Dienst zählt er nicht
+- [ ] Army/GOV im Special Duty sieht Blip, Meldungen und Punktestand der Razzia; F10 am Dealer startet für sie keine Razzia
+- [ ] /settings → Dealer: „Dealer nach erfolgreicher Razzia geschlossen für (Stunden)“ – geänderter Wert gilt für die nächste erfolgreiche Razzia
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

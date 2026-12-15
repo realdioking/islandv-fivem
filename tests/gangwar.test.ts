@@ -250,7 +250,9 @@ describe('Phase 3: Razzia des Staats und neutrale Händler', () => {
       c.fracRank = 5;
       c.dead = false;
       c.aduty = false;
+      c.specialduty = false;
     }
+    cops[3]!.fractionId = 3;
   });
   const startRaid = () => {
     at(7, 0, 1, 0);
@@ -265,7 +267,7 @@ describe('Phase 3: Razzia des Staats und neutrale Händler', () => {
     cops[0]!.fracRank = 5;
     cops[3]!.duty = false;
     startRaid();
-    expect(notes(7)).toContain('Für eine Razzia müssen mindestens 4 Beamte im Dienst sein!');
+    expect(notes(7)).toContain('Für eine Razzia müssen mindestens 4 Beamte im Dienst sein (SAPD/FIB, Army/GOV im Special Duty)!');
     cops[3]!.duty = true;
     D.dealerById(2)!.owningFractionId = 0;
     startRaid();
@@ -301,6 +303,43 @@ describe('Phase 3: Razzia des Staats und neutrale Händler', () => {
     G.pressF10Dealer(a1.player, a1, AFTERNOON);
     expect(notes(4)).toContain('Der Dealer hat nach einer Razzia dicht gemacht!');
     expect(d.owningFractionId).toBe(0);
+  });
+  it('RAZZIAARMY: Army/GOV zählen nur im Special Duty (Mindestzahl, Punkte, Meldungen); starten dürfen sie nicht', async () => {
+    const C = cops[3]!;
+    C.fractionId = 7; // Army im normalen Dienst → zählt nicht
+    startRaid();
+    expect(notes(7).at(-1)).toContain('mindestens 4 Beamte');
+    expect(G.dealerFights.size).toBe(0);
+    C.specialduty = true;
+    expect(G.isRaidForce(C)).toBe(true);
+    expect(G.isRaidForce({ fractionId: 6, duty: true, specialduty: true, aduty: false })).toBe(true); // GOV
+    expect(G.isRaidForce({ fractionId: 6, duty: true, specialduty: false, aduty: false })).toBe(false);
+    expect(G.isRaidForce({ fractionId: 12, duty: true, specialduty: true, aduty: false })).toBe(false); // Gang
+    expect(startRaid()).toBe(true);
+    expect(notes(10)).toContain('Eine Razzia am Dealer wurde angeordnet!');
+    const [key, fight] = [...G.dealerFights.entries()][0]!;
+    at(9, 10, 0, 0);
+    at(10, 10, 0, 0); // Army im Special Duty zählt bei den Anwesenden
+    for (const s of [1, 2, 3]) at(s, 5000, 0, 0);
+    fight.restTime = 100;
+    await G.tickDealerFight(key, fight);
+    expect(fight.attackerPoints).toBe(1);
+    // Army startet keine Razzia
+    at(10, 0, 1, 0);
+    expect(G.pressF10Raid(C.player, C, AFTERNOON)).toBe(false);
+    fight.restTime = 0;
+    await G.tickDealerFight(key, fight);
+    expect(notes(10)).toContain('Razzia erfolgreich: Der Dealer ist zerschlagen und vorerst geschlossen!');
+  });
+  it('Schließzeit nach Razzia aus /settings (drugDealer.raidClosedHours)', async () => {
+    const { setSetting, resetSettingValues } = await import('../src/server/core/server-settings');
+    const fake = { query: async () => [], execute: async () => ({ affectedRows: 1, insertId: 0 }) } as unknown as Queryable;
+    await setSetting(fake, 'drugDealer.raidClosedHours', 1, 1);
+    DC.closeDealer(5, 1_000_000, fake);
+    expect(DC.closedUntil(5)).toBe(1_000_000 + 3_600_000);
+    resetSettingValues();
+    DC.closeDealer(5, 1_000_000, fake);
+    expect(DC.closedUntil(5)).toBe(1_000_000 + 3 * 3_600_000);
   });
   it('Razzia abgewehrt: Besitz bleibt, nicht geschlossen', async () => {
     startRaid();

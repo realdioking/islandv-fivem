@@ -35,7 +35,8 @@ import { MINUTES_MS, MINUTES_S, quickTest, scaledSetting, tune, tunedSetting } f
  *   Beitritt über das Fraktionsmenü (nur wer beim Start online war): Teleport, 100 HP, Gusenberg/Advanced Rifle/
  *   Combat Pistol mit je 9000 Schuss, Schafter6 in Fraktionsfarbe. Ab 3 Teilnehmern in der Zone +1 Punkt/s.
  * - Phase 3 (ADR-026): Razzia – SAPD/FIB im Dienst ab RAID_MIN_RANK starten mit F10 an einem Händler mit Besitzer
- *   einen Kampf wie die Erpressung (Beamte beider Behörden zählen zusammen). Gewinnt der Staat, wird der Händler
+ *   einen Kampf wie die Erpressung (Beamte beider Behörden zählen zusammen; seit 15.12.2026 auch Army/GOV im
+ *   Special Duty – Mindestzahl, Wertung, Meldungen; starten dürfen weiterhin nur SAPD/FIB). Gewinnt der Staat, wird der Händler
  *   neutral, verliert seine Heat und ist einige Stunden geschlossen. Neutrale, offene Händler übernimmt eine Gang
  *   per F10 direkt (Erpressung ohne Kampf, gleiche Grenzen wie beim Angriff).
  * - Ende: Verteidiger behält bei Gleichstand. Beide Fraktionen 3 h ohne Angriff/Verteidigung.
@@ -87,6 +88,12 @@ const DAY = 86_400_000;
 export const RAID_MIN_RANK = 5;
 const POLICE: readonly number[] = [Fraction.SAPD, Fraction.FIB];
 export const policeOnDuty = () => [...characters.values()].filter((c) => POLICE.includes(c.fractionId) && c.duty && !c.aduty && isConnected(c.player));
+/** RAZZIAARMY 15.12.2026 (Betreiber): Army und GOV (DOJ) zählen bei der Razzia nur im Special Duty – dann gehören sie eindeutig dazu */
+const RAID_SPECIAL_FRACTIONS: readonly number[] = [Fraction.ARMY, Fraction.DOJ];
+export const isRaidForce = (c: Pick<Character, 'fractionId' | 'duty' | 'specialduty' | 'aduty'>): boolean =>
+  c.duty && !c.aduty && (POLICE.includes(c.fractionId) || (RAID_SPECIAL_FRACTIONS.includes(c.fractionId) && c.specialduty));
+/** Staatskräfte der Razzia: SAPD/FIB im Dienst, Army/GOV im Special Duty (Start bleibt SAPD/FIB vorbehalten) */
+export const raidForces = () => [...characters.values()].filter((c) => isRaidForce(c) && isConnected(c.player));
 
 export interface Spawn extends Vec3 {
   r: number;
@@ -281,7 +288,7 @@ export function pressF10Raid(p: IvPlayer, c: Character, now = new Date()): boole
     else if (d.owningFractionId <= 0) red('Dieser Dealer arbeitet für niemanden – hier gibt es nichts zu zerschlagen.');
     else if ([...dealerFights.values()].some((f) => f.dealerId === d.id)) red('Um diesen Dealer wird bereits gekämpft!');
     else if (isInGangwar(d.owningFractionId)) red('Die Besitzer sind gerade in einem anderen Kampf!');
-    else if (policeOnDuty().length < minRaidOfficers()) red(`Für eine Razzia müssen mindestens ${minRaidOfficers()} Beamte im Dienst sein!`);
+    else if (raidForces().length < minRaidOfficers()) red(`Für eine Razzia müssen mindestens ${minRaidOfficers()} Beamte im Dienst sein (SAPD/FIB, Army/GOV im Special Duty)!`);
     else if (memberAmount(d.owningFractionId) < minDefenders()) red('Von den Besitzern ist niemand da!');
     else startRaid(c, d, now);
     return true;
@@ -295,9 +302,9 @@ function startRaid(c: Character, d: Dealer, now: Date): void {
   if (owner) owner.inGangwar = true;
   const key = `${ownerId}-raid-${d.id}`;
   dealerFights.set(key, { ownerId, attackerId: c.fractionId, ownerPoints: 0, attackerPoints: 0, dealerId: d.id, pos: d.pos, restTime: dealerFightSeconds(), raid: true });
-  for (const m of [...members(ownerId), ...policeOnDuty()]) {
+  for (const m of [...members(ownerId), ...raidForces()]) {
     m.player.triggerEvent('player_blips', d.pos.x, d.pos.y, 'Razzia', 0);
-    notify(m.player, 'red', 'Razzia', POLICE.includes(m.fractionId) ? 'Eine Razzia am Dealer wurde angeordnet!' : 'Der Staat führt eine Razzia an eurem Dealer durch – verteidigt ihn!', 15);
+    notify(m.player, 'red', 'Razzia', isRaidForce(m) ? 'Eine Razzia am Dealer wurde angeordnet!' : 'Der Staat führt eine Razzia an eurem Dealer durch – verteidigt ihn!', 15);
   }
   discord(c, ` Razzia: ${fracName(c.fractionId)} stürmt den Dealer von ${fracName(ownerId)}`);
   log.info(`Razzia Dealer ${d.id}: ${c.fractionId} gegen ${ownerId} (${now.toISOString()})`);
@@ -485,8 +492,8 @@ function sweepVehicles(fight: ShopFight): void {
 }
 
 /** Anwesende einer Seite: Abstand, lebend, nicht im Admindienst; Schutzgeld zusätzlich im Kampf und in der Dimension */
-/** Phase 3 Razzia: Beamte (SAPD + FIB) im Dienst in Dimension 0 am Händler */
-const presentPolice = (center: Vec3) => policeOnDuty().filter((m) => !m.dead && m.player.dimension === 0 && d3(m.player.position, center) <= S.dealerDistance.get()).length;
+/** Phase 3 Razzia: Staatskräfte (SAPD/FIB im Dienst, Army/GOV im Special Duty) in Dimension 0 am Händler */
+const presentPolice = (center: Vec3) => raidForces().filter((m) => !m.dead && m.player.dimension === 0 && d3(m.player.position, center) <= S.dealerDistance.get()).length;
 
 function present(fractionId: number, center: Vec3, distance: number, bucket: number, needFight: boolean): number {
   return members(fractionId).filter(
@@ -516,7 +523,7 @@ export async function tickDealerFight(key: string, fight: DealerFight): Promise<
   if (fight.restTime <= 0) return endDealerFight(key, fight);
   fight.restTime--;
   const json = pointsJson(fight.attackerPoints, fight.ownerPoints, fight.restTime);
-  for (const m of [...members(fight.ownerId), ...(fight.raid ? policeOnDuty() : members(fight.attackerId))]) m.player.triggerEvent('gangwar_setpoints', json);
+  for (const m of [...members(fight.ownerId), ...(fight.raid ? raidForces() : members(fight.attackerId))]) m.player.triggerEvent('gangwar_setpoints', json);
 }
 
 /** Kampfende für alle Mitglieder: HUD und Blip weg, Teilnehmer zurück an den Fraktionspunkt mit eigenen Waffen */
@@ -596,7 +603,7 @@ async function endRaid(key: string, fight: DealerFight): Promise<void> {
     setTimeout(() => (owner.gangwarDefendCooldown = false), COOLDOWN_MS());
   }
   const defended = fight.ownerPoints >= fight.attackerPoints;
-  const police = policeOnDuty();
+  const police = raidForces();
   for (const m of members(fight.ownerId))
     notify(m.player, defended ? 'green' : 'red', 'Razzia', defended ? 'Ihr habt die Razzia abgewehrt!' : 'Die Razzia war erfolgreich – euer Dealer ist weg!', 15);
   for (const m of police) notify(m.player, defended ? 'red' : 'green', 'Razzia', defended ? 'Die Razzia ist gescheitert.' : 'Razzia erfolgreich: Der Dealer ist zerschlagen und vorerst geschlossen!', 15);
