@@ -1,0 +1,48 @@
+/*
+ * UI-ALT 15.12.2026 – Design „Alt“ für die Handy-Oberkante bei eingestecktem Handy (hud/PhoneIsland.vue, Port-Funktion
+ * ohne RageMP-Vorbild: Anruf/Nachricht bei eingestecktem Handy). Bisher sah sie in beiden Designs wie ein neues
+ * Handy aus (dunkles Gehäuse, schwarze „Dynamic Island“). Im Design „Alt“ zeigt sie jetzt die Oberkante des alten
+ * Handyrahmens (assets/window/Smartphone/phone.png, gleiche Breite 25vh wie das Handy in style/smartphone.css) mit der
+ * Bildschirmfläche der alten Apps (rgba(38,40,47)), darunter eine flache Statuszeile in Bestandsfarben.
+ * Maße (4,2vh hoch, rechts 5vh) bleiben, weil das Herausholen des Handys darauf abgestimmt ist (window/Smartphone.vue).
+ * Nur `body:not(.theme-new)`; „Neu“ unverändert (Komponente, body.theme-new-Regeln).
+ */
+body:not(.theme-new) .pi_phone {
+     background: url(../../../assets/window/Smartphone/phone.png) no-repeat center top / 25vh 51vh, rgba(38, 40, 47, 0.95);
+     border: 0;
+     border-radius: 3vh 3vh 0 0;
+     padding-top: 1.9vh;
+}
+body:not(.theme-new) .pi_island {
+     height: 2.1vh;
+     width: 21vh;
+     padding: 0 1vh;
+     background: transparent;
+     border-radius: 0.3vh;
+     box-shadow: none;
+     color: #afc2d0;
+     font-weight: 600;
+}
+body:not(.theme-new) .pi_wide {
+     width: 21vh;
+}
+body:not(.theme-new) .pi_ringing {
+     background: rgba(79, 130, 111, 0.7);
+     color: #fff;
+}
+body:not(.theme-new) .pi_ringing .pi_icon,
+body:not(.theme-new) .pi_call .pi_icon,
+body:not(.theme-new) .pi_timer {
+     color: #8cc5b0;
+}
+body:not(.theme-new) .pi_ringing .pi_icon {
+     color: #fff;
+}
+body:not(.theme-new) .pi_message .pi_icon {
+     color: #a2c1d8;
+}
+body:not(.theme-new) .pi_hint {
+     background: #4f826f;
+     border-radius: 0.3vh;
+     color: #fff;
+}

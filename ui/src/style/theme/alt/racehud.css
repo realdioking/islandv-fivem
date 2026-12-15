@@ -1,0 +1,19 @@
+/*
+ * UI-ALT 15.12.2026 – Design „Alt“ für die Rennanzeige (hud/RaceHud.vue, kein RageMP-Vorbild): Rahmen war in der
+ * Akzentfarbe des neuen Designs (rgba(79,140,255)); im Design „Alt“ Bestandsfarben und -radien. „Neu“ unverändert.
+ */
+body:not(.theme-new) .rh_box {
+     background: rgba(38, 40, 47, 0.9);
+     border: 0.2vh solid rgba(79, 108, 130, 0.9);
+     border-radius: 0.5vh;
+     color: #fff;
+}
+body:not(.theme-new) .rh_done { border-color: rgba(79, 130, 111, 0.9); }
+body:not(.theme-new) .rh_fail { border-color: rgba(130, 79, 79, 0.9); }
+body:not(.theme-new) .rh_title {
+     color: #afc2d0;
+     font-weight: 600;
+     text-shadow: 0 0.1vh 0 rgba(0, 0, 0, 0.7);
+}
+body:not(.theme-new) .rh_line,
+body:not(.theme-new) .rh_note { color: rgba(175, 194, 208, 0.85); }

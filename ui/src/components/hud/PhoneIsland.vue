@@ -301,3 +301,5 @@ body.theme-new .pi_i1 { font-size: 0.9vh; padding-right: 0.3vh; }
 body.theme-new .pi_i2 { font-size: 1vh; padding-right: 0.3vh; }
 body.theme-new .pi_i3 { font-size: 1vh; }
 </style>
+<!-- UI-ALT 15.12.2026: Design „Alt“ (nur body:not(.theme-new)) – Oberkante des alten Handyrahmens -->
+<style scoped src="../../style/theme/alt/phone-island.css"></style>

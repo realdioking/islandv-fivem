@@ -203,3 +203,5 @@ body.theme-new .rh_line {
     color: var(--iv-muted);
 }
 </style>
+<!-- UI-ALT 15.12.2026: Design „Alt“ (nur body:not(.theme-new)) -->
+<style scoped src="../../style/theme/alt/racehud.css"></style>

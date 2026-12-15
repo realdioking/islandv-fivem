@@ -8,12 +8,17 @@ import { defineSetting, onSettingChange } from '../core/server-settings';
 import { arg } from '../../shared/validation';
 
 /**
- * Phase 4 – Umschalter Neu/Alt (Betreiberentscheidung „UI Neu/Alt pro Spieler wählbar, Server-Standard“, ADR-029).
- * - Server-Standard: Einstellung `ui.defaultTheme` (Panel /settings), Start „alt“ – nichts ändert sich, bis der
- *   Betreiber umschaltet.
- * - Spieler: Handy → Einstellungen → Design (Standard / Neu / Alt) oder /design [neu|alt|standard], je Account
- *   gespeichert (`account_setting`).
- * - Client: Event ui_setTheme → Klasse `theme-new` am <body>; die neuen Styles greifen nur dann (ui/src/style/theme).
+ * Phase 4 – Design Neu/Alt (ADR-029).
+ * - Server-Design: Einstellung `ui.defaultTheme` (Panel /settings), Standard „alt“.
+ * - UI-ALT 15.12.2026 (Betreiberentscheidung „beim alten UI bleiben, in /settings umschaltbar, aus dem Handy raus“):
+ *   Das Design gilt serverweit. Die Spielerwahl (Handy → Einstellungen → Design, /design) ist nur noch aktiv, wenn
+ *   `ui.playerChoice` in /settings eingeschaltet ist (Standard: aus). Ist sie aus, bekommt jeder Spieler das Server-
+ *   Design, der Eintrag im Handy ist ausgeblendet und /design zeigt nur das Server-Design an.
+ *   Gespeicherte Spielerwahlen (`account_setting` `ui.theme`) bleiben unangetastet in der DB und werden weiter geladen
+ *   (nur Speicher, keine Schreibzugriffe), damit sie beim Wiedereinschalten von `ui.playerChoice` sofort wieder gelten –
+ *   Löschen wäre eine nicht rückgängig zu machende Datenänderung ohne Nutzen.
+ * - Client: Event ui_setTheme(theme, preference, choice) → Klasse `theme-new` am <body> (ui/src/main.js uiTheme);
+ *   `choice` blendet die Design-Wahl im Handy ein/aus. Jede Änderung in /settings wird sofort an alle gesendet.
  */
 export type Theme = 'old' | 'new';
 export type ThemePreference = Theme | 'default';
@@ -21,9 +26,9 @@ const KEY = 'ui.theme';
 
 export const UI_DEFAULT_THEME = defineSetting({
   key: 'ui.defaultTheme',
-  label: 'Oberfläche: Server-Standard',
+  label: 'Oberfläche: Design (serverweit)',
   category: 'Oberfläche',
-  hint: 'Gilt für alle, die im Handy „Standard“ gewählt haben',
+  hint: 'Gilt für alle Spieler (sofort). Nur wenn „Spieler dürfen Design wählen“ an ist, können Spieler im Handy abweichen.',
   type: 'choice',
   default: 'old',
   choices: [
@@ -32,17 +37,31 @@ export const UI_DEFAULT_THEME = defineSetting({
   ],
 });
 
+/** UI-ALT 15.12.2026: Spielerwahl im Handy / per /design erlauben (Standard aus = Server-Design für alle) */
+export const UI_PLAYER_CHOICE = defineSetting({
+  key: 'ui.playerChoice',
+  label: 'Oberfläche: Spieler dürfen Design wählen',
+  category: 'Oberfläche',
+  hint: 'Aus: alle sehen das Server-Design, keine Auswahl im Handy. An: Handy → Einstellungen → Design und /design wirken wieder; gespeicherte Spielerwahlen gelten dann sofort.',
+  type: 'bool',
+  default: false,
+});
+
 /** gespeicherte Wahl je Account (nur Online-Accounts im Speicher) */
 const prefs = new Map<number, ThemePreference>();
 
-export const preferenceOf = (accountId: number | null): ThemePreference => (accountId ? prefs.get(accountId) ?? 'default' : 'default');
+export const playerChoiceAllowed = (): boolean => UI_PLAYER_CHOICE.get();
+/** gespeicherte Wahl (unabhängig davon, ob sie gerade ausgewertet wird) */
+export const storedPreferenceOf = (accountId: number | null): ThemePreference => (accountId ? prefs.get(accountId) ?? 'default' : 'default');
+/** wirksame Wahl: ohne Freigabe immer „Standard“ (Server-Design) */
+export const preferenceOf = (accountId: number | null): ThemePreference => (playerChoiceAllowed() ? storedPreferenceOf(accountId) : 'default');
 export function themeFor(accountId: number | null): Theme {
   const pref = preferenceOf(accountId);
   return pref === 'default' ? (UI_DEFAULT_THEME.get() as Theme) : pref;
 }
 
 function send(p: IvPlayer): void {
-  p.triggerEvent('ui_setTheme', themeFor(p.accountId), preferenceOf(p.accountId));
+  p.triggerEvent('ui_setTheme', themeFor(p.accountId), preferenceOf(p.accountId), playerChoiceAllowed());
 }
 
 export async function loadPreference(accountId: number): Promise<ThemePreference> {
@@ -53,8 +72,13 @@ export async function loadPreference(accountId: number): Promise<ThemePreference
   return pref;
 }
 
-export async function setPreference(p: IvPlayer, pref: ThemePreference): Promise<void> {
-  if (!p.accountId) return;
+/** Speichert die Spielerwahl; false (ohne Schreibzugriff), wenn die Wahl in /settings gesperrt ist */
+export async function setPreference(p: IvPlayer, pref: ThemePreference): Promise<boolean> {
+  if (!p.accountId) return false;
+  if (!playerChoiceAllowed()) {
+    send(p); // Anzeige im Handy auf den Serverstand zurücksetzen
+    return false;
+  }
   if (pref === 'default') await db().execute('DELETE FROM `account_setting` WHERE `account_id` = ? AND `key` = ?', [p.accountId, KEY]);
   else
     await db().execute(
@@ -63,10 +87,12 @@ export async function setPreference(p: IvPlayer, pref: ThemePreference): Promise
     );
   prefs.set(p.accountId, pref);
   send(p);
+  return true;
 }
 
 const PREF_WORDS: Record<string, ThemePreference> = { neu: 'new', new: 'new', alt: 'old', old: 'old', standard: 'default', default: 'default' };
 const PREF_TEXT: Record<ThemePreference, string> = { new: 'Neu', old: 'Alt', default: 'Standard (Server)' };
+const THEME_TEXT = (t: Theme) => (t === 'new' ? 'Neu' : 'Alt');
 
 export function registerUiTheme(): void {
   hooks.loginScreen.add('uiTheme', (p) => send(p));
@@ -77,21 +103,27 @@ export function registerUiTheme(): void {
   hooks.playerLeaving.add('uiTheme', (p) => {
     if (p.accountId) prefs.delete(p.accountId);
   });
-  // Server-Standard geändert → alle mit „Standard“ sofort umstellen
-  onSettingChange(UI_DEFAULT_THEME.spec.key, () => {
-    for (const p of players.all()) if (preferenceOf(p.accountId) === 'default') send(p);
-  });
+  // Server-Design oder Spielerwahl-Freigabe geändert → alle verbundenen Clients sofort umstellen
+  // (send ist idempotent; wer eine eigene, weiter gültige Wahl hat, bekommt denselben Stand erneut)
+  const sendAll = () => {
+    for (const p of players.all()) send(p);
+  };
+  onSettingChange(UI_DEFAULT_THEME.spec.key, sendAll);
+  onSettingChange(UI_PLAYER_CHOICE.spec.key, sendAll);
 
   onClient('ui_requestTheme', [], (p) => send(p));
   onClient('ui_setThemePreference', [arg.str(8, 1)] as const, async (p, value) => {
     const pref = PREF_WORDS[value];
-    if (pref) await setPreference(p, pref);
+    if (!pref) return;
+    if (!(await setPreference(p, pref))) notify(p, 'white', 'Design', `Das Design legt der Server fest (${THEME_TEXT(themeFor(p.accountId))}).`);
   });
   command('/design', async ({ p, words }) => {
+    if (!playerChoiceAllowed())
+      return notify(p, 'white', 'Design', `Das Design legt der Server fest: ${THEME_TEXT(themeFor(p.accountId))}.`);
     const pref = PREF_WORDS[(words[1] ?? '').toLowerCase()];
     if (!pref) return notify(p, 'white', 'Design', `Aktuell: ${PREF_TEXT[preferenceOf(p.accountId)]}. Benutzung: /design [neu|alt|standard]`);
     await setPreference(p, pref);
-    notify(p, 'green', 'Design', `Oberfläche: ${PREF_TEXT[pref]}${pref === 'default' ? ` (${themeFor(p.accountId) === 'new' ? 'Neu' : 'Alt'})` : ''}.`);
+    notify(p, 'green', 'Design', `Oberfläche: ${PREF_TEXT[pref]}${pref === 'default' ? ` (${THEME_TEXT(themeFor(p.accountId))})` : ''}.`);
   });
 }
 

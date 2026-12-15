@@ -44,12 +44,14 @@ Vue.component('phone-link', PhoneLink)
  * Phase 4 – Design Neu/Alt (ADR-029): Der Client ruft uiTheme.set(theme, preference) auf (Server ui/theme.ts).
  * Neu = Klasse `theme-new` am <body>; die neuen Styles in style/theme greifen nur dann, die alten bleiben unverändert.
  */
-const theme = Vue.observable({ current: 'old', preference: 'default' })
+// UI-ALT 15.12.2026: choice = Spielerwahl in /settings freigegeben (ui.playerChoice); aus → Design-Wahl im Handy ausgeblendet
+const theme = Vue.observable({ current: 'old', preference: 'default', choice: false })
 Vue.prototype.$theme = theme
 window.uiTheme = {
-  set(current, preference) {
+  set(current, preference, choice) {
     theme.current = current === 'new' ? 'new' : 'old'
     theme.preference = ['new', 'old'].includes(preference) ? preference : 'default'
+    theme.choice = choice === true
     document.body.classList.toggle('theme-new', theme.current === 'new')
   },
 }

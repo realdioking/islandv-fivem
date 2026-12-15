@@ -680,6 +680,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Unternehmens-App › Verwaltung: Mitarbeiter nur eigene Aktivität, Besitzer alle + Protokoll (Kasse, Preise, Warenkisten, Verleih, Geldwäsche erscheinen)
 - [ ] Aktivität: Charakterwechsel/Logout/Austritt beenden den Abschnitt (spätestens 1 min); nach Neustart kein Abschnitt „läuft“
 
+## 35. Altes Design als Standard (15.12.2026)
+
+- [ ] /settings → Oberfläche → Design auf „Neu“: alle verbundenen Spieler wechseln sofort; zurück auf „Alt“ ebenso
+- [ ] Handy → Einstellungen: kein Punkt „Design der Oberfläche“; /design neu → Meldung „Das Design legt der Server fest“, nichts ändert sich
+- [ ] /settings „Spieler dürfen Design wählen“ an: Handy zeigt die Wahl wieder, frühere eigene Wahl gilt; wieder aus → alle auf Server-Design
+- [ ] Altes Design: /settings, /rechte, /balance, /checkliste im Look der alten Fenster; im neuen Design unverändert
+- [ ] Altes Design: Anruf bei eingestecktem Handy → Oberkante des alten Rahmens; Rennanzeige und Handy-Gruppen in alten Farben
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

@@ -144,3 +144,5 @@
     .bp-chip { display: inline-flex; align-items: center; gap: 6px; background: rgba(224, 180, 76, 0.15); color: #e0b44c; border-radius: 12px; padding: 2px 10px; margin: 4px 6px 0 0; cursor: pointer; font-size: 12px; }
     .bp-empty { color: #8a8a96; padding: 18px; }
 </style>
+<!-- UI-ALT 15.12.2026: Design „Alt“ (nur body:not(.theme-new)), Stil der Bestandsfenster -->
+<style scoped src="../../style/theme/alt/admin-panels.css"></style>

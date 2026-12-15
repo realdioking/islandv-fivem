@@ -1,0 +1,265 @@
+/*
+ * UI-ALT 15.12.2026 – Design „Alt“ für die Verwaltungs-Panels ohne RageMP-Vorbild:
+ * /settings (SettingsPanel.vue, .sp-*), /rechte (RightsPanel.vue, .rp-*), /balance (BalancePanel.vue, .bp-*).
+ *
+ * Die Panels wurden im modernen Look gebaut und sahen deshalb auch im Design „Alt“ neu aus. Die Komponenten-Styles
+ * bleiben unverändert das Aussehen für „Neu“; diese Datei legt das Alt-Design darüber – nur mit `body:not(.theme-new)`,
+ * im Stil der Bestandsfenster (Kopf #4f6c82 mit Verlauf, Fläche rgba(38,40,47), Schrift #afc2d0, Radien 0,3–0,5vh,
+ * Grün #4f826f für aktive/bestätigende Knöpfe, Gelb #fec627 für Hinweise). Vorlage: style/fractionvehicles.css,
+ * style/garage.css, style/yesno.css. Maße und Aufbau bleiben gleich (keine Logik rechnet damit, aber kein Umbruch).
+ * Eingebunden je Komponente `<style scoped src>` → greift nur im jeweiligen Fenster.
+ */
+
+/* ---------- Rahmen ---------- */
+body:not(.theme-new) .sp-panel,
+body:not(.theme-new) .rp-panel,
+body:not(.theme-new) .bp-panel {
+     background: rgba(38, 40, 47, 0.95);
+     border: 0.1vh solid rgba(0, 0, 0, 0.2);
+     border-radius: 0.5vh;
+     color: #fff;
+     box-shadow: 0 0 2vh rgba(0, 0, 0, 0.6);
+}
+body:not(.theme-new) .sp-head,
+body:not(.theme-new) .rp-head,
+body:not(.theme-new) .bp-head {
+     background: #4f6c82;
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     border-bottom: 0.1vh solid rgba(0, 0, 0, 0.2);
+     border-radius: 0.5vh 0.5vh 0 0;
+}
+body:not(.theme-new) .sp-title,
+body:not(.theme-new) .rp-title,
+body:not(.theme-new) .bp-title {
+     color: #afc2d0;
+     font-size: 1.5vh;
+     letter-spacing: 0.1vw;
+     text-transform: uppercase;
+     text-shadow: 0 0.1vh 0 rgba(0, 0, 0, 0.7);
+}
+body:not(.theme-new) .sp-title i,
+body:not(.theme-new) .rp-title i,
+body:not(.theme-new) .bp-title i {
+     color: #afc2d0;
+}
+body:not(.theme-new) .sp-close,
+body:not(.theme-new) .rp-close,
+body:not(.theme-new) .bp-close {
+     color: #afc2d0;
+     transition: 0.2s all ease;
+}
+body:not(.theme-new) .sp-close:hover,
+body:not(.theme-new) .rp-close:hover,
+body:not(.theme-new) .bp-close:hover {
+     color: #fff;
+}
+body:not(.theme-new) .sp-foot {
+     background: #4f6c82;
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     border-top: 0.1vh solid rgba(0, 0, 0, 0.2);
+     border-radius: 0 0 0.5vh 0.5vh;
+     color: #afc2d0;
+}
+
+/* ---------- Eingaben ---------- */
+body:not(.theme-new) .sp-search,
+body:not(.theme-new) .sp-input input,
+body:not(.theme-new) .sp-input select,
+body:not(.theme-new) .rp-tools input,
+body:not(.theme-new) .rp-tools select,
+body:not(.theme-new) .rp-min,
+body:not(.theme-new) .bp-tools input,
+body:not(.theme-new) .bp-tools select,
+body:not(.theme-new) .bp-row input {
+     background: rgba(0, 0, 0, 0.35);
+     border: 0.1vh solid rgba(175, 194, 208, 0.2);
+     border-radius: 0.3vh;
+     color: #fff;
+     outline: 0;
+}
+body:not(.theme-new) .sp-search:focus,
+body:not(.theme-new) .sp-input input:focus,
+body:not(.theme-new) .rp-tools input:focus,
+body:not(.theme-new) .bp-tools input:focus,
+body:not(.theme-new) .bp-row input:focus {
+     border-color: rgba(175, 194, 208, 0.6);
+}
+body:not(.theme-new) .sp-search::placeholder,
+body:not(.theme-new) .rp-tools input::placeholder,
+body:not(.theme-new) .bp-tools input::placeholder {
+     color: rgba(175, 194, 208, 0.55);
+}
+body:not(.theme-new) .sp-input select option,
+body:not(.theme-new) .rp-tools select option,
+body:not(.theme-new) .rp-min option,
+body:not(.theme-new) .bp-tools select option {
+     background: #26282f;
+     color: #fff;
+}
+body:not(.theme-new) .rp-min.changed {
+     box-shadow: 0 0 0 0.2vh #fec627;
+}
+
+/* ---------- Knöpfe, Reiter ---------- */
+body:not(.theme-new) .rp-tabs button,
+body:not(.theme-new) .bp-tabs button,
+body:not(.theme-new) .sp-reset,
+body:not(.theme-new) .bp-undo {
+     background: rgba(0, 0, 0, 0.35);
+     border: 0.1vh solid rgba(0, 0, 0, 0.2);
+     border-radius: 0.3vh;
+     color: #afc2d0;
+     font-weight: 600;
+     text-transform: uppercase;
+     transition: 0.2s all ease;
+}
+body:not(.theme-new) .sp-reset {
+     text-transform: none;
+}
+body:not(.theme-new) .rp-tabs button:hover,
+body:not(.theme-new) .bp-tabs button:hover,
+body:not(.theme-new) .sp-reset:not(:disabled):hover,
+body:not(.theme-new) .bp-undo:hover {
+     background: rgba(0, 0, 0, 0.5);
+     color: #fff;
+}
+body:not(.theme-new) .rp-tabs button.active,
+body:not(.theme-new) .bp-tabs button.active {
+     background: rgba(26, 27, 31, 0.9);
+     box-shadow: inset 0 -0.3vh 0 #a2c1d8;
+     color: #fff;
+}
+body:not(.theme-new) .rp-btn,
+body:not(.theme-new) .bp-btn {
+     background: #4f826f;
+     background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+     border: 0.1vh solid rgba(0, 0, 0, 0.2);
+     border-radius: 0.3vh;
+     color: #fff;
+     font-weight: 600;
+     text-transform: uppercase;
+     text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7);
+}
+body:not(.theme-new) .rp-btn:not(:disabled):hover,
+body:not(.theme-new) .bp-btn:not(:disabled):hover {
+     background: #48926f;
+}
+body:not(.theme-new) .bp-btn.bp-undo {
+     background: rgba(0, 0, 0, 0.35);
+     color: #afc2d0;
+     text-shadow: none;
+}
+body:not(.theme-new) .rp-reset {
+     color: rgba(175, 194, 208, 0.7);
+}
+body:not(.theme-new) .rp-reset:hover {
+     color: #fff;
+}
+
+/* ---------- /settings: Kategorien, Zeilen, Schalter ---------- */
+body:not(.theme-new) .sp-side {
+     background: rgba(26, 27, 31, 0.95);
+     border-right: 0.1vh solid rgba(0, 0, 0, 0.4);
+}
+body:not(.theme-new) .sp-side button {
+     border-radius: 0.3vh;
+     color: #afc2d0;
+     font-weight: 600;
+     text-transform: uppercase;
+     font-size: 1.15vh;
+}
+body:not(.theme-new) .sp-side button:hover {
+     background: rgba(0, 0, 0, 0.45);
+     color: #fff;
+}
+body:not(.theme-new) .sp-side button.active {
+     background: rgba(79, 108, 130, 0.9);
+     box-shadow: inset 0.3vh 0 0 #a2c1d8;
+     color: #fff;
+}
+body:not(.theme-new) .sp-count {
+     background: rgba(0, 0, 0, 0.35);
+     color: #fec627;
+     border-radius: 1vh;
+}
+body:not(.theme-new) .sp-side-hint,
+body:not(.theme-new) .sp-empty,
+body:not(.theme-new) .sp-meta {
+     color: rgba(175, 194, 208, 0.7);
+}
+body:not(.theme-new) .sp-meta code {
+     color: #a2c1d8;
+}
+body:not(.theme-new) .sp-side::-webkit-scrollbar-thumb {
+     background: rgba(175, 194, 208, 0.25);
+     border-radius: 0.3vh;
+}
+body:not(.theme-new) .sp-row {
+     background: rgba(0, 0, 0, 0.3);
+     border-radius: 0;
+     border-bottom: 0.1vh dashed rgba(175, 194, 208, 0.1);
+}
+body:not(.theme-new) .sp-row:hover {
+     background: rgba(0, 0, 0, 0.4);
+}
+body:not(.theme-new) .sp-row.changed {
+     box-shadow: inset 0.3vh 0 0 #fec627;
+}
+body:not(.theme-new) .sp-switch span {
+     background: rgba(0, 0, 0, 0.5);
+     border: 0.1vh solid rgba(175, 194, 208, 0.2);
+}
+body:not(.theme-new) .sp-switch input:checked + span {
+     background: rgba(79, 130, 111, 0.9);
+}
+
+/* ---------- /rechte: Tabelle ---------- */
+body:not(.theme-new) .rp-hint,
+body:not(.theme-new) .rp-key,
+body:not(.theme-new) .rp-empty {
+     color: rgba(175, 194, 208, 0.7);
+}
+body:not(.theme-new) .rp-table th {
+     background: rgba(0, 0, 0, 0.85);
+     border-bottom: 1px solid #000;
+     color: #afc2d0;
+     text-transform: uppercase;
+     font-size: 1.05vh;
+}
+body:not(.theme-new) .rp-table td {
+     background: rgba(0, 0, 0, 0.3);
+     border-bottom: 0.1vh dashed rgba(175, 194, 208, 0.1);
+}
+body:not(.theme-new) .rp-cat td {
+     background: rgba(79, 108, 130, 0.9);
+     color: #fff;
+     text-transform: uppercase;
+}
+body:not(.theme-new) .rp-role-tag {
+     color: #fec627;
+}
+body:not(.theme-new) .rp-changed-dot {
+     box-shadow: 0 0 0 0.2vh #fec627;
+}
+body:not(.theme-new) .rp-chip,
+body:not(.theme-new) .bp-chip {
+     background: rgba(185, 156, 44, 0.35);
+     color: #fec627;
+     border-radius: 0.3vh;
+}
+
+/* ---------- /balance: Kacheln ---------- */
+body:not(.theme-new) .bp-hint,
+body:not(.theme-new) .bp-effect,
+body:not(.theme-new) .bp-empty {
+     color: rgba(175, 194, 208, 0.7);
+}
+body:not(.theme-new) .bp-row,
+body:not(.theme-new) .bp-vehicle {
+     background: rgba(0, 0, 0, 0.3);
+     border-radius: 0.3vh;
+     border-bottom: 0.1vh dashed rgba(175, 194, 208, 0.1);
+}
+body:not(.theme-new) .bp-row.changed {
+     box-shadow: inset 0.3vh 0 0 #fec627;
+}

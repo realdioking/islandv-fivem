@@ -145,6 +145,14 @@ Teil 2 (12.12.2026): Godmode über Schaden und Kopfschuss-Quote als weitere Erke
 - Payday korrigiert (OPEN-W2/E9), Backup-Aufbewahrung 14 Tage + Wochenbackups bis 90 Tage (OPEN-C4).
 - Zusatzstrafen: Sozialstunden, Bewährung + Rückbuchung.
 
+## ADR-041 · Altes Design Standard, jede neue Oberfläche in beiden Designs (15.12.2026)
+
+**Entscheidung (Betreiber):** Das Design gilt serverweit (`ui.defaultTheme`, Standard alt). Die Spielerwahl ist nur mit `ui.playerChoice` aktiv (Standard aus); gespeicherte Wahlen (`account_setting` `ui.theme`) bleiben erhalten und werden überstimmt. Ersetzt „Spieler wählen selbst“ aus ADR-029.
+
+**Regel:** Jede neue oder geänderte Oberfläche wird in beiden Designs gebaut. Grundstil Alt (Bestandsklassen/-palette, eigene `style/<name>.css`; Neu über Generator bzw. `theme/windows/`) oder moderner `--iv-*`-Grundstil mit `style/theme/alt/<name>.css` nur unter `body:not(.theme-new)`, scoped eingebunden. `--iv-*` nie ohne Alt-Gegenstück außerhalb von `body.theme-new`. Test `ui-theme.test.ts` (Liste `ALT`) ergänzen.
+
+**Begründung:** Der Betreiber bleibt vorerst beim alten Design, will das neue aber später serverweit per /settings einschalten können, ohne dass Fenster fehlen. Spec: docs/specs/UI-alt-standard.md.
+
 ## ADR-040 · Dienstprotokoll, Bild-Upload über Daten-Ressource, Checklisten-Automatik (14.12.2026)
 
 **Kontext:** Betreiberwünsche: Protokoll dienstlicher Aktionen (30 Tage, ab Rang 10), Bilder vom PC in IslaPic, Checkliste mit Ausführen/Auto-Abhaken/Pins.

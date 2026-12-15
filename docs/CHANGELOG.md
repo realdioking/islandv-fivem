@@ -5,6 +5,12 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+
+## 15.12.2026 – Altes Design als Server-Standard
+
+- Geändert: Das Oberflächen-Design gilt für alle Spieler gleich und wird in /settings festgelegt (Standard: altes Design, „Oberfläche: Design (serverweit)“). Die Design-Auswahl im Handy ist ausgeblendet; /design zeigt nur das aktuelle Design. Mit „Oberfläche: Spieler dürfen Design wählen“ kommt die Spielerwahl zurück; gespeicherte Wahlen bleiben erhalten.
+- Geändert: /settings, /rechte, /balance, die Testcheckliste, die Handy-Oberkante bei Anruf/Nachricht, die Rennanzeige und die Handy-App Gruppen haben im alten Design jetzt den Look der alten Fenster (vorher nur neuer Look).
+
 ## 15.12.2026 – Spawn-Fix, Admin-Nametags, Streifen SAPD↔Army, Aktivität/Protokoll für Gangs und Firmen
 
 - Behoben: Neu erstellte Charaktere spawnten unsichtbar und waren für andere nicht anvisierbar oder schlagbar (Login-Bildschirm blendete den Ped aus; bei Neuanlage ohne Vorschau wurde er nie wieder eingeblendet). Jetzt nach jedem Charakterladen sichtbar.

@@ -189,3 +189,5 @@
     .rp-chip i { cursor: pointer; }
     .rp-empty { color: #8a8a96; text-align: center; padding: 18px; }
 </style>
+<!-- UI-ALT 15.12.2026: Design „Alt“ (nur body:not(.theme-new)), Stil der Bestandsfenster -->
+<style scoped src="../../style/theme/alt/admin-panels.css"></style>

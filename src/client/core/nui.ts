@@ -167,8 +167,11 @@ class WindowManager {
     onEvent('hud_disallow_windows', () => {
       this.progressbar = true;
     });
-    // Phase 4 Design Neu/Alt (Server ui/theme.ts → ui/src/main.js uiTheme)
-    onEvent('ui_setTheme', (theme: string, preference: string) => callComponent('uiTheme', 'set', [String(theme), String(preference)], true));
+    // Phase 4 Design Neu/Alt (Server ui/theme.ts → ui/src/main.js uiTheme); UI-ALT 15.12.2026: dritter Wert = Spielerwahl
+    // in /settings freigegeben (blendet die Design-Wahl im Handy ein/aus)
+    onEvent('ui_setTheme', (theme: string, preference: string, choice: boolean) =>
+      callComponent('uiTheme', 'set', [String(theme), String(preference), choice === true], true),
+    );
     // GTA-Pausenmenü offen: ganze Oberfläche (Fenster, HUD, Island) ausblenden, beim Schließen wieder zeigen
     setInterval(() => {
       const paused = IsPauseMenuActive();

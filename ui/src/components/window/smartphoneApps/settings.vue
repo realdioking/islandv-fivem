@@ -20,8 +20,8 @@
                 </div>
             </div>  
 
-            <!-- Phase 4: Design Neu/Alt (Server ui/theme.ts) -->
-            <div class="d-flex flex-column sp_phone_sub_line_b">
+            <!-- Phase 4: Design Neu/Alt (Server ui/theme.ts); UI-ALT 15.12.2026: nur sichtbar, wenn /settings „Spieler dürfen Design wählen“ an ist -->
+            <div v-if="$theme.choice" class="d-flex flex-column sp_phone_sub_line_b">
                 <div class="sp_phone_sub_line flex-fill mb-1">Design der Oberfläche</div>
                 <div class="d-flex sp_theme_choice">
                     <button v-for="o in themeOptions" :key="o[0]" class="sp_theme_btn" :class="{ selected: $theme.preference === o[0] }" @click="setTheme(o[0])">{{ o[1] }}</button>

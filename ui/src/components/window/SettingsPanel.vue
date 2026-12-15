@@ -152,3 +152,5 @@
     .sp-empty { color: #8a8a96; padding: 18px; }
     .sp-foot { padding: 10px 18px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 12px; color: #8a8a96; }
 </style>
+<!-- UI-ALT 15.12.2026: Design „Alt“ (nur body:not(.theme-new)), Stil der Bestandsfenster -->
+<style scoped src="../../style/theme/alt/admin-panels.css"></style>

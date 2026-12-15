@@ -420,3 +420,5 @@
     .tc-run-btn.armed { background: var(--iv-danger-soft); color: var(--iv-danger-light); border-color: var(--iv-danger); }
 </style>
 <style scoped src="../../style/theme/gen/components/window/TestChecklist.css"></style>
+<!-- UI-ALT 15.12.2026: Design „Alt“ (nur body:not(.theme-new)) – Theme-Variablen auf Bestandspalette -->
+<style scoped src="../../style/theme/alt/testchecklist.css"></style>

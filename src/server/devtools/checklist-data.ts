@@ -3506,6 +3506,41 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "35. Altes Design als Standard (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "d6owko",
+       "text": "/settings → Oberfläche → Design auf „Neu“: alle verbundenen Spieler wechseln sofort; zurück auf „Alt“ ebenso",
+       "done": false
+      },
+      {
+       "id": "1arh4nr",
+       "text": "Handy → Einstellungen: kein Punkt „Design der Oberfläche“; /design neu → Meldung „Das Design legt der Server fest“, nichts ändert sich",
+       "done": false
+      },
+      {
+       "id": "i9x4x5",
+       "text": "/settings „Spieler dürfen Design wählen“ an: Handy zeigt die Wahl wieder, frühere eigene Wahl gilt; wieder aus → alle auf Server-Design",
+       "done": false
+      },
+      {
+       "id": "n114sz",
+       "text": "Altes Design: /settings, /rechte, /balance, /checkliste im Look der alten Fenster; im neuen Design unverändert",
+       "done": false
+      },
+      {
+       "id": "2rldyc",
+       "text": "Altes Design: Anruf bei eingestecktem Handy → Oberkante des alten Rahmens; Rennanzeige und Handy-Gruppen in alten Farben",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

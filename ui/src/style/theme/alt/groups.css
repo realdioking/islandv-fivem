@@ -1,0 +1,25 @@
+/*
+ * UI-ALT 15.12.2026 – Design „Alt“ für die Handy-App „Gruppen“ (smartphoneApps/groups.vue, kein RageMP-Vorbild).
+ * Aufbau und Listen nutzen bereits die alten Handy-Klassen (style/smartphone.css); nur Rollen-Schilder, Knöpfe und
+ * Anrufleiste waren in fremden (Material-)Farben. Hier in Bestandsfarben der alten Handy-Apps. „Neu“ unverändert.
+ */
+body:not(.theme-new) .grp_error { color: #bd7171; }
+body:not(.theme-new) .grp_empty,
+body:not(.theme-new) .grp_hint,
+body:not(.theme-new) .grp_sub,
+body:not(.theme-new) .grp_system,
+body:not(.theme-new) .grp_head { color: rgba(175, 194, 208, 0.8); }
+body:not(.theme-new) .grp_role,
+body:not(.theme-new) .grp_btn {
+     background: rgba(0, 0, 0, 0.35);
+     border: 0.1vh solid rgba(0, 0, 0, 0.2);
+     border-radius: 0.3vh;
+     color: #afc2d0;
+}
+body:not(.theme-new) .grp_role_1 { background: #4f6c82; color: #fff; }
+body:not(.theme-new) .grp_role_2 { background: #b99c2c; color: #fff; }
+body:not(.theme-new) .grp_btn_red { background: #824f4f; color: #fff; }
+body:not(.theme-new) .grp_btn_green { background: #4f826f; color: #fff; }
+body:not(.theme-new) .grp_callbar { background: rgba(26, 27, 31, 0.95); color: #afc2d0; }
+body:not(.theme-new) .grp_call_in { color: #8cc5b0; }
+body:not(.theme-new) .grp_call_on { color: #a2c1d8; }

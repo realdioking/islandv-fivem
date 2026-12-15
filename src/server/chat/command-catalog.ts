@@ -44,7 +44,7 @@ export const COMMAND_CATALOG: Readonly<Record<string, CommandMeta>> = {
   '/ooc': { group: 'Allgemein', usage: '/ooc <Text>', desc: 'OOC-Nachricht an Spieler im Umkreis von 10 m' },
   '/erfolge': { group: 'Allgemein', desc: 'Stand deiner Erfolge' },
   '/tutorial': { group: 'Allgemein', usage: '/tutorial [weiter|skip]', desc: 'Tutorial öffnen, weiterblättern oder überspringen' },
-  '/design': { group: 'Allgemein', usage: '/design [neu|alt|standard]', desc: 'Oberflächen-Design wählen' },
+  '/design': { group: 'Allgemein', usage: '/design [neu|alt|standard]', desc: 'Oberflächen-Design anzeigen; wählen nur, wenn in /settings erlaubt' },
   '/note': { group: 'Allgemein', usage: '/note <Text>', desc: 'Notiz (max. 10 Zeichen) am Fahrzeug, verbraucht einen Notizblock' },
   '/jailtime': { group: 'Allgemein', desc: 'restliche Haftzeit anzeigen', allow: (_p, c) => c.inPrison },
   '/kaution': { group: 'Allgemein', desc: 'eigene Kaution bezahlen' },
