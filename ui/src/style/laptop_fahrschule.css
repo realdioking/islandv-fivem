@@ -110,12 +110,14 @@
     align-items: center;
 }
 
+/* UI-Layoutprüfung 15.12.2026: Mindesthöhe statt fester Höhe – mehrzeilige Texte (z. B. „Beamte außer Dienst“) bleiben in der Kachel, die Reihe wächst gleichmäßig mit */
 .fs_comp_db_sideinfo {
     display: flex;
     align-items: center;
     width: 4vh;
     font-size: 1.3vh;
-    height: 6vh;
+    height: auto;
+    min-height: 6vh;
     font-weight: bold;
     margin: 0.5vh 0 0vh 1vh;
     padding: 1vh 2vh;
@@ -129,13 +131,16 @@
     color: #529891;
 }
 
+/* UI-Layoutprüfung 15.12.2026: Mindesthöhe statt fester Höhe – mehrzeilige Texte (z. B. „Beamte außer Dienst“) bleiben in der Kachel, die Reihe wächst gleichmäßig mit */
 .fs_comp_db_tile {
     background: rgba(0, 0, 0, 0.2);
     width: 100%;
-    height: 6vh;
+    height: auto;
+    min-height: 6vh;
     margin: 0.5vh;
     padding: 0.5vh 2vh;
     border-radius: 0.5vh;
+    overflow-wrap: break-word;
 }
 
 .fs_comp_db_tile_titlebar {
@@ -188,13 +193,16 @@
     flex-wrap: wrap;
 }
 
+/* UI-Layoutprüfung 15.12.2026: Mindesthöhe statt fester Höhe – mehrzeilige Texte (z. B. „Beamte außer Dienst“) bleiben in der Kachel, die Reihe wächst gleichmäßig mit */
 .fs_comp_db_tile_member {
     background: rgba(0, 0, 0, 0.2);
     width: 19vh;
-    height: 9vh;
+    height: auto;
+    min-height: 9vh;
     margin: 0.5vh;
     padding: 1vh 1vh;
     border-radius: 0.5vh;
+    overflow-wrap: break-word;
 }
 
 .fs_comp_db_value_a {
@@ -504,4 +512,16 @@
 .lsc_emergency_btn_green:hover {
     background: rgba(80, 199, 50, 0.4);
     transition: all 0.5s ease;
+}
+/* UI-Layoutprüfung 15.12.2026: Zeilen (Notrufe, Verwaltung, Listen) – die Bootstrap-Spalten summierten sich teils auf mehr als
+   12 (z. B. Notruf angenommen: 2+6+2+1+1+1, LSMC-Verwaltung 5+2+3 plus Knöpfe), dadurch ragten „Beenden“/„Verwalten“ rechts
+   heraus. Textspalten dürfen schmaler werden und umbrechen, Knopfspalten behalten ihre Mindestbreite. */
+.fs_emergency_sub > [class*="col-"] {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+.fs_emergency_sub > .col-1,
+.fs_emergency_sub > .col-auto {
+    min-width: min-content;
 }

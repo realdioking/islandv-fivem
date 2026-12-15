@@ -101,12 +101,14 @@
     align-items: center;
 }
 
+/* UI-Layoutprüfung 15.12.2026: Mindesthöhe statt fester Höhe – mehrzeilige Texte (z. B. „Beamte außer Dienst“) bleiben in der Kachel, die Reihe wächst gleichmäßig mit */
 .lspd_comp_db_sideinfo {
     display: flex;
     align-items: center;
     width: 4vh;
     font-size: 1.3vh;
-    height: 6vh;
+    height: auto;
+    min-height: 6vh;
     font-weight: bold;
     margin: 0.5vh 0 0vh 1vh;
     padding: 1vh 2vh;
@@ -120,13 +122,16 @@
     color: #4f99c3;
 }
 
+/* UI-Layoutprüfung 15.12.2026: Mindesthöhe statt fester Höhe – mehrzeilige Texte (z. B. „Beamte außer Dienst“) bleiben in der Kachel, die Reihe wächst gleichmäßig mit */
 .lspd_comp_db_tile {
     background: rgba(0, 0, 0, 0.2);
     width: 100%;
-    height: 6vh;
+    height: auto;
+    min-height: 6vh;
     margin: 0.5vh;
     padding: 0.5vh 2vh;
     border-radius: 0.5vh;
+    overflow-wrap: break-word;
 }
 
 /* Akte-spezifisch: akte_comp_db_tile_titlebar etc. in laptop_akte.css; hier für restliche LSPD-Tabs: */
@@ -164,13 +169,16 @@
     flex-wrap: wrap;
 }
 
+/* UI-Layoutprüfung 15.12.2026: Mindesthöhe statt fester Höhe – mehrzeilige Texte (z. B. „Beamte außer Dienst“) bleiben in der Kachel, die Reihe wächst gleichmäßig mit */
 .lspd_comp_db_tile_member {
     background: rgba(0, 0, 0, 0.2);
     width: 19vh;
-    height: 10vh;
+    height: auto;
+    min-height: 10vh;
     margin: 0.5vh;
     padding: 1vh 1vh;
     border-radius: 0.5vh;
+    overflow-wrap: break-word;
 }
 
 .lspd_comp_db_value_a {
@@ -791,13 +799,16 @@
 }
 .lspd_emergency_btn_suspend:hover { background: rgba(133, 69, 27, 0.9); }
 .lspd_suspend_badge { font-size: 0.9em; color: #c09060; margin-left: 0.5em; }
+/* UI-Layoutprüfung 15.12.2026: Abdunklung nur über dem Tablet-Bildschirm (#laptop) statt „fixed“ – .lap_pos hat ein transform,
+   dadurch bezog sich „fixed“ auf das ganze Gerät samt Rahmen und erschien als großes dunkles Rechteck darüber hinaus.
+   Box höchstens so hoch wie der Bildschirm, sonst innen scrollen. */
 .lspd_modal_overlay {
-    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    position: absolute; border-radius: inherit; top: 0; left: 0; right: 0; bottom: 0;
     background: rgba(0,0,0,0.12); display: flex; align-items: center; justify-content: center; z-index: 9999;
 }
 .lspd_modal_suspend {
     background: linear-gradient(180deg, #11304e 0%, #0d1c35 100%);
-    border: 1px solid rgba(27, 94, 133, 0.6); border-radius: 0.5vh; padding: 2vh; min-width: 320px; max-width: 90%;
+    border: 1px solid rgba(27, 94, 133, 0.6); border-radius: 0.5vh; padding: 2vh; min-width: 320px; max-width: 90%; max-height: 94%; overflow-y: auto;
 }
 .lspd_modal_title { font-size: 1.5vh; color: #4f99c3; margin-bottom: 1.5vh; font-weight: 600; }
 .lspd_modal_current { font-size: 1.2vh; color: #c09060; margin-bottom: 1vh; }
@@ -834,11 +845,13 @@
     gap: 0.25vh;
 }
 
+/* UI-Layoutprüfung 15.12.2026: Status und Knopf brechen bei schmaler Kachel um (vorher ragte „Nicht freigegeben“ links heraus) */
 .lspd_patrol_row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 0.6vh;
+    gap: 0.3vh 0.6vh;
     max-width: 100%;
     min-width: 0;
 }
@@ -953,4 +966,17 @@ button.lspd_defcon_confirm_btn {
 
 button.lspd_defcon_confirm_btn:hover {
     background: rgba(189, 89, 89, 0.8);
+}
+
+/* UI-Layoutprüfung 15.12.2026: Zeilen (Notrufe, Verwaltung, Listen) – die Bootstrap-Spalten summierten sich teils auf mehr als
+   12 (z. B. Notruf angenommen: 2+6+2+1+1+1, LSMC-Verwaltung 5+2+3 plus Knöpfe), dadurch ragten „Beenden“/„Verwalten“ rechts
+   heraus. Textspalten dürfen schmaler werden und umbrechen, Knopfspalten behalten ihre Mindestbreite. */
+.lspd_emergency_sub > [class*="col-"] {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+.lspd_emergency_sub > .col-1,
+.lspd_emergency_sub > .col-auto {
+    min-width: min-content;
 }

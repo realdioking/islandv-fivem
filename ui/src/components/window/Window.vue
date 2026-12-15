@@ -115,7 +115,9 @@
         },
         methods: {
             leave: function (el, done) {
-                const slide = document.body.classList.contains("theme-new") && el.querySelector && el.querySelector("[data-slide]")
+                // ISLAND2 15.12.2026: Design „Alt“ nur das Handy und nur, wenn die Island danach übernimmt
+                const isNew = document.body.classList.contains("theme-new")
+                const slide = el.querySelector && (isNew ? el.querySelector("[data-slide]") : (phoneIslandPeek() ? el.querySelector("[data-slide=phone]") : null))
                 if (!slide) return done()
                 // Handy: nur bis zur Island zurück, wenn sie gleich übernimmt (Anruf/Nachricht), sonst ganz hinaus
                 if (slide.dataset.slide === "phone") slide.classList.toggle("spn_full", !phoneIslandPeek())

@@ -14,7 +14,9 @@
         <div v-if="error" class="sl_hint sl_warn">{{ error }}</div>
         <div v-else-if="!loaded" class="sl_hint">Lade …</div>
         <div v-else class="sl_content">
-            <div v-if="org" class="sl_hint">Wichtige Aktionen der letzten {{ days }} Tage, neueste zuerst (Mitglieder, Kasse, Lager, Kämpfe/Gebiete bzw. Preise, Käufe, Geldwäsche).</div>
+            <!-- SPECIAL-Verwaltung 15.12.2026: Special-Duty-Protokoll (Special Units › Verwaltung) -->
+            <div v-if="special" class="sl_hint">Nur Aktionen innerhalb des Special Duty der letzten {{ days }} Tage, neueste zuerst (Special Duty an/aus, Special-Streifen, Einsätze im Special Duty, Ernennungen, Aufnahme/Entfernen, Codenamen).</div>
+            <div v-else-if="org" class="sl_hint">Wichtige Aktionen der letzten {{ days }} Tage, neueste zuerst (Mitglieder, Kasse, Lager, Kämpfe/Gebiete bzw. Preise, Käufe, Geldwäsche).</div>
             <div v-else class="sl_hint">Dienstbezogene Aktionen der letzten {{ days }} Tage, neueste zuerst. Suchen und Öffnen von Akten werden nicht erfasst.</div>
             <div v-if="!entries.length" class="sl_hint">Keine Einträge{{ category ? " in dieser Kategorie" : "" }}.</div>
             <table v-else class="sl_table">
@@ -65,7 +67,9 @@
                 days: 30,
                 /** ORGACT: Überschrift und Bereich vom Server („Dienstprotokoll“ bzw. „Protokoll“) */
                 title: this.scope ? "Protokoll" : "Dienstprotokoll",
-                org: !!this.scope
+                org: !!this.scope,
+                /** SPECIAL-Verwaltung 15.12.2026: Bereich 'special' (Hinweistext) */
+                special: this.scope === "special"
             }
         },
         methods: {
@@ -122,6 +126,7 @@
                 this.days = Number(d.days) || 30
                 if (d.title) this.title = String(d.title)
                 this.org = !!d.scope && d.scope !== "state"
+                this.special = d.scope === "special"
                 if (Array.isArray(d.categories)) this.categories = d.categories
                 const list = Array.isArray(d.entries) ? d.entries : []
                 this.entries = d.append ? this.entries.concat(list) : list
@@ -132,22 +137,24 @@
 </script>
 
 <style scoped>
+    /* UI-Layoutprüfung 15.12.2026: Maße in vh wie der übrige Laptop (bei 1080p gleich groß wie vorher) – in px wurde das Fenster
+       bei kleineren Auflösungen höher als der Tablet-Bildschirm. Linien (1–3px) bleiben in px. */
     .sl_root { text-align: left; color: inherit; }
-    .sl_titlebar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; font-weight: 600; background: rgba(255, 255, 255, 0.06); border-radius: 6px; }
-    .sl_actions { display: flex; gap: 6px; align-items: center; }
-    .sl_content { max-height: 520px; overflow-y: auto; padding: 8px 4px; }
-    .sl_hint { font-size: 12px; opacity: 0.7; padding: 4px 0; }
+    .sl_titlebar { display: flex; justify-content: space-between; align-items: center; gap: 0.74vh; padding: 0.74vh 1.11vh; font-weight: 600; background: rgba(255, 255, 255, 0.06); border-radius: 0.56vh; }
+    .sl_actions { display: flex; gap: 0.56vh; align-items: center; }
+    .sl_content { max-height: 46vh; overflow-y: auto; padding: 0.74vh 0.37vh; }
+    .sl_hint { font-size: 1.11vh; opacity: 0.7; padding: 0.37vh 0; }
     .sl_warn { color: #e57373; opacity: 1; }
-    .sl_table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
-    .sl_table th { text-align: left; font-weight: 600; opacity: 0.8; padding: 4px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.15); }
-    .sl_table td { padding: 4px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); vertical-align: top; }
-    .sl_time { width: 120px; white-space: nowrap; }
+    .sl_table { width: 100%; border-collapse: collapse; font-size: 1.2vh; table-layout: fixed; }
+    .sl_table th { text-align: left; font-weight: 600; opacity: 0.8; padding: 0.37vh 0.56vh; border-bottom: 1px solid rgba(255, 255, 255, 0.15); }
+    .sl_table td { padding: 0.37vh 0.56vh; border-bottom: 1px solid rgba(255, 255, 255, 0.05); vertical-align: top; }
+    .sl_time { width: 11.11vh; white-space: nowrap; }
     .sl_clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sl_muted { opacity: 0.65; }
-    .sl_more { text-align: center; padding: 8px 0; }
-    .sl_select { padding: 3px 6px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(0, 0, 0, 0.35); color: inherit; font-size: 13px; }
+    .sl_more { text-align: center; padding: 0.74vh 0; }
+    .sl_select { padding: 3px 0.56vh; border-radius: 0.37vh; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(0, 0, 0, 0.35); color: inherit; font-size: 1.2vh; }
     .sl_select option { color: #000; }
-    .sl_btn { padding: 4px 10px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08); color: inherit; cursor: pointer; font-size: 13px; }
+    .sl_btn { padding: 0.37vh 0.93vh; border-radius: 0.37vh; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08); color: inherit; cursor: pointer; font-size: 1.2vh; }
     .sl_btn:disabled { opacity: 0.5; cursor: default; }
 </style>
 <style scoped src="../../../style/theme/gen/components/window/laptopApps/SERVICELOG.css"></style>

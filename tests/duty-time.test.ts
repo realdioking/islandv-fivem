@@ -404,3 +404,53 @@ describe('Erfolge (ACH): Dienstminuten', () => {
     expect(ach.calls).toEqual([]);
   });
 });
+
+/*
+ * SPECIAL-Verwaltung 15.12.2026 (docs/specs/SPECIAL-verwaltung-einsatz.md): Special-Duty-Zeiten (Special Units › Verwaltung)
+ * – nur Zeit im Special Duty (`special` = 1), ab specialUnit.recordsMinRank (10), Chief oder Commander der eigenen Unit.
+ */
+describe('Special-Duty-Zeiten (SPECIAL-Verwaltung)', () => {
+  const queries: string[] = [];
+  const lastSpecial = (src: number) => {
+    const e = emitted.filter((x) => x.target === src && x.name === 'laptop_specialtime_setData').at(-1);
+    return e ? { win: String(e.args[0]), data: JSON.parse(String(e.args[1])) as Record<string, unknown> } : undefined;
+  };
+  beforeEach(() => {
+    queries.length = 0;
+    respond = (sql) => (queries.push(sql), []);
+    cop.gtf = true;
+    cop.swatchief = false;
+    cop.unitCommander = false;
+  });
+
+  it('ohne Recht Fehlermeldung, ohne Special Unit eigener Hinweis', async () => {
+    await call('laptop_specialtime_open', 1); // Rang 3 ohne Rolle
+    expect(lastSpecial(1)).toEqual({ win: 'error', data: { message: 'Nur ab Rang 10, Chief oder Commander sehen die Special-Duty-Zeiten.' } });
+    expect(queries).toEqual([]);
+    await call('laptop_specialtime_open', 3); // Gang: keine Unit
+    expect(lastSpecial(3)!.data.message).toBe('Deine Fraktion hat keine Special Unit.');
+  });
+
+  it('Rang ≥ 10 / Chief / Commander: Übersicht nur aus Special-Duty-Abschnitten, Unit-Mitglieder (gtf)', async () => {
+    await call('laptop_specialtime_open', 2); // Rang 11
+    const r = lastSpecial(2)!;
+    expect(r.win).toBe('overview');
+    expect(r.data).toMatchObject({ label: 'Special-Duty-Zeiten', isLeader: true, minHours: 0 });
+    expect((r.data.members as { name: string }[]).map((m) => m.name)).toEqual(['Cop Test']); // nur gtf
+    const dutyQueries = queries.filter((q) => q.includes('duty_session'));
+    expect(dutyQueries.length).toBeGreaterThan(0);
+    expect(dutyQueries.every((q) => q.includes('`special` = 1'))).toBe(true);
+    cop.swatchief = true; // Chief mit Rang 3
+    await call('laptop_specialtime_detail', 1, 200);
+    expect(lastSpecial(1)!.win).toBe('detail');
+    cop.swatchief = false;
+    cop.unitCommander = true;
+    await call('laptop_specialtime_detail', 1, 400); // andere Fraktion (SAMD)
+    expect(lastSpecial(1)!.data.message).toBe('Diese Person gehört nicht zu deiner Fraktion.');
+  });
+
+  it('normale Dienstzeiten unverändert ohne Special-Filter', async () => {
+    await call('laptop_dutytime_open', 2);
+    expect(queries.filter((q) => q.includes('duty_session')).some((q) => q.includes('`special` = 1'))).toBe(false);
+  });
+});

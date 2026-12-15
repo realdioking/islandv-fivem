@@ -300,6 +300,11 @@ describe('Special Units › Chief und Commander', () => {
   });
   const row = (id: number) => dbRows.find((r) => r.id === id)!;
   const logs = () => executed.filter((e) => e.sql.startsWith('INSERT INTO `log_special_unit`')).map((e) => e.params);
+  // SPECIAL-Verwaltung 15.12.2026: Chief/Commander ernennt jetzt erst ab specialUnit.roleAssignMinRank (Standard 12) – die
+  // Leitung dieser Fälle hat deshalb Rang 12 (bleibt Leitungsrang ≥ 10); Rang 10/11 siehe special-verwaltung.test.ts
+  beforeEach(() => {
+    lead.fracRank = 12;
+  });
 
   it('Commander dürfen Codenamen ändern (Nachtrag Betreiber), ohne Rolle nicht', async () => {
     await call('laptop_special_setCodename', 4, 300, 'Adler'); // Rang 9 ohne Rolle
@@ -357,9 +362,11 @@ describe('Special Units › Chief und Commander', () => {
     await call('laptop_special_setChief', 1, 300, true);
     expect(member).toMatchObject({ swatchief: true, unitCommander: false });
     expect(row(300)).toMatchObject({ swatchief: 1, unit_commander: 0 });
-    // Leitungsrang per Einstellung
-    await settings.setSetting(fakeDb, 'specialUnit.chiefAssignMinRank', 11, 1);
+    // Ernennungsrang per Einstellung (SPECIAL-Verwaltung 15.12.2026: specialUnit.roleAssignMinRank statt chiefAssignMinRank)
+    lead.fracRank = 11;
     expect(SU.canAssignChief(lead)).toBe(false);
+    await settings.setSetting(fakeDb, 'specialUnit.roleAssignMinRank', 11, 1);
+    expect(SU.canAssignChief(lead)).toBe(true);
   });
 
   it('Rechte: Chief kreuzt Commander an (nicht Chief), Commander kreuzt nichts an; nicht im eigenen Namen; nur eigene Unit', async () => {
@@ -416,5 +423,102 @@ describe('Special Units › Chief und Commander', () => {
     lead.gtf = true;
     row(100).gtf = 1;
     expect(await SU.setUnitMembership(actor, 2, 100, false, 'laptop', { by: asCommander })).toEqual({ ok: false, error: SU.MSG_TARGET_ABOVE });
+  });
+});
+
+/*
+ * SPECIAL-Verwaltung 15.12.2026 (docs/specs/SPECIAL-verwaltung-einsatz.md): Ernennungen ab Rang 12 (Chief und Commander),
+ * Chief nur Commander; Dienstzeiten/Protokoll ab Rang 10, Chief oder Commander; Special-Duty-Protokoll (owner_type 2).
+ */
+describe('Special Units › Verwaltung (Rang 12, Protokoll)', () => {
+  let SU: typeof import('../src/server/fraction/special-unit');
+  let SL: typeof import('../src/server/fraction/service-log');
+  beforeAll(async () => {
+    SU = await import('../src/server/fraction/special-unit');
+    SL = await import('../src/server/fraction/service-log');
+  });
+  const serviceLog = () =>
+    executed.filter((e) => e.sql.startsWith('INSERT INTO `faction_service_log`')).map((e) => ({ fraction: e.params[0], actor: e.params[1], action: e.params[2], detail: e.params[3], target: e.params[4], owner: e.params[5] }));
+
+  it('Rang 10 und 11 ernennen standardmäßig weder Chief noch Commander, Rang 12 beides', async () => {
+    for (const rank of [10, 11]) {
+      lead.fracRank = rank;
+      expect(SU.canAssignChief(lead)).toBe(false);
+      expect(SU.canAssignCommander(lead)).toBe(false);
+      await call('laptop_special_setChief', 1, 300, true);
+      expect(notes(1).at(-1)).toBe('Du bist dazu nicht berechtigt!');
+      await call('laptop_special_setCommander', 1, 300, true);
+      expect(notes(1).at(-1)).toBe('Du bist dazu nicht berechtigt!');
+    }
+    expect(member.swatchief).toBe(false);
+    expect(member.unitCommander).toBe(false);
+    // Chief ernennt nur Commander
+    expect(SU.canAssignChief(chief)).toBe(false);
+    expect(SU.canAssignCommander(chief)).toBe(true);
+    lead.fracRank = 12;
+    await call('laptop_special_setCommander', 1, 300, true);
+    expect(member.unitCommander).toBe(true);
+    await call('laptop_special_setCommander', 1, 300, false);
+    await call('laptop_special_setChief', 1, 300, true);
+    expect(member.swatchief).toBe(true);
+    // Leitungsrang (≥ 10, specialUnit.chiefAssignMinRank) bleibt über Chief/Commander
+    lead.fracRank = 12;
+    expect(SU.isUnitLead(lead)).toBe(true);
+  });
+
+  it('Liste: Verwalten-Rechte je Mitglied und Knöpfe Dienstzeiten/Protokoll nur mit Recht', async () => {
+    lead.fracRank = 11;
+    await call('laptop_special_manageActive', 1);
+    let d = lastList(1)! as unknown as { staffTools: Record<string, unknown>; currentCharacterId: number; members: Record<string, unknown>[] };
+    expect(d.members.find((m) => m.name === 'Swat Test')).toMatchObject({ chiefEditable: false, commanderEditable: false });
+    expect(d.staffTools).toMatchObject({ dutyTime: true, serviceLog: true, logLabel: 'Special-Duty-Protokoll' }); // Rang 11 ≥ 10
+    expect(d.currentCharacterId).toBe(100);
+    lead.fracRank = 12;
+    await call('laptop_special_manageActive', 1);
+    d = lastList(1)! as unknown as typeof d;
+    expect(d.members.find((m) => m.name === 'Swat Test')).toMatchObject({ chiefEditable: true, commanderEditable: true });
+  });
+
+  it('Dienstzeiten/Protokoll: ab Rang 10, Chief oder Commander der eigenen Unit', () => {
+    lead.fracRank = 10;
+    expect(SU.canViewSpecialRecords(lead)).toBe(true);
+    lead.fracRank = 9;
+    expect(SU.canViewSpecialRecords(lead)).toBe(false);
+    expect(SU.canViewSpecialRecords(chief)).toBe(true); // Rang 4, Chief
+    expect(SU.canViewSpecialRecords(plain)).toBe(false); // Rang 9 ohne Rolle
+    plain.unitCommander = true;
+    expect(SU.canViewSpecialRecords(plain)).toBe(true);
+    expect(SU.canViewSpecialRecords(fibUnit)).toBe(false); // FIB-Mitglied ohne Rang/Rolle
+  });
+
+  it('Special-Duty-Protokoll: Ernennungen und Codenamen mit owner_type 2, Fraktion der Unit; normale Dienstaktionen nicht', async () => {
+    lead.fracRank = 12;
+    await call('laptop_special_setChief', 1, 300, true);
+    await call('laptop_special_setCodename', 1, 300, 'Adler');
+    await SL.flushServiceLog();
+    const special = serviceLog().filter((l) => l.owner === SL.OWNER_SPECIAL);
+    expect(special.map((l) => l.action)).toEqual(expect.arrayContaining(['special_chief_remove', 'special_chief_set', 'special_codename']));
+    expect(special.every((l) => l.fraction === 2 && l.actor === 100)).toBe(true);
+    expect(special.find((l) => l.action === 'special_codename')).toMatchObject({ target: 'Swat Test', detail: 'SWAT_VIPER → SWAT_ADLER' });
+    // Dienstaktion außerhalb des Special Duty landet nicht im Special-Protokoll
+    executed.length = 0;
+    SL.logService(lead, 'duty_on');
+    await SL.flushServiceLog();
+    expect(serviceLog().map((l) => l.owner)).toEqual([SL.OWNER_FRACTION]);
+    // nur Special-Kategorien wählbar
+    expect(SL.SCOPE_CATEGORIES.special).toEqual(['dienst', 'streife', 'einsatz', 'special']);
+    expect(SL.SCOPE_CATEGORIES.state).not.toContain('special');
+  });
+
+  it('Abfrage des Special-Protokolls: owner_type 2 plus Special Duty an/aus aus dem Fraktionsprotokoll', async () => {
+    const seen: { sql: string; params: readonly SqlParam[] }[] = [];
+    const q = { query: async (sql: string, params: readonly SqlParam[] = []) => (seen.push({ sql, params }), []), execute: async () => ({ affectedRows: 0, insertId: 0 }) } as unknown as import('../src/server/core/db').Queryable;
+    await SL.serviceLogPage(2, 300, { ownerType: SL.OWNER_SPECIAL, now: Date.UTC(2026, 11, 15) }, q);
+    expect(seen[0]!.sql).toContain('(`owner_type` = ? OR (`owner_type` = ? AND `action` IN (?, ?)))');
+    expect(seen[0]!.params.slice(0, 6)).toEqual([2, 0, 'special_on', 'special_off', 2, 300]);
+    seen.length = 0;
+    await SL.serviceLogPage(2, 300, { now: Date.UTC(2026, 11, 15) }, q);
+    expect(seen[0]!.sql).toContain('WHERE `owner_type` = ? AND `faction_id` = ?');
+    expect(seen[0]!.params.slice(0, 3)).toEqual([0, 2, 300]);
   });
 });

@@ -1032,6 +1032,8 @@ input:checked+.sp_slider:before {
     border: 0px solid black;
     border-radius: 0.8vh 0.8vh 0 0;
     z-index: 11;
+    /* UI-Layoutprüfung 15.12.2026: Schrift in vh (vorher Browser-Standard 16px) – bei 720p brach der Text in dem 20vh breiten Knopf um und wurde abgeschnitten */
+    font-size: 1.5vh;
 }
 
 .sp_phone_header_quiz_startGame_button:hover{
@@ -1052,7 +1054,9 @@ input:checked+.sp_slider:before {
     background-color: #15bcc2c9;
     color: #fff !important;
     width: 20vh;
-    height: 4.8vh;
+    /* UI-Layoutprüfung 15.12.2026: Mindesthöhe – dreizeiliger Inhalt (Runde, Gegner, Stand) wurde unten knapp abgeschnitten */
+    height: auto;
+    min-height: 4.8vh;
     overflow: hidden;
     margin: 0 0 0 0.4vh;
     border: 0px solid black;
@@ -1078,6 +1082,8 @@ input:checked+.sp_slider:before {
     border: 0px solid black;
     border-radius: 0.8vh 0.8vh 0 0;
     z-index: 11;
+    /* UI-Layoutprüfung 15.12.2026: Schrift in vh (vorher Browser-Standard 16px) – bei 720p brach der Text in dem 20vh breiten Knopf um und wurde abgeschnitten */
+    font-size: 1.5vh;
 }
 
 .sp_phone_content_snake{

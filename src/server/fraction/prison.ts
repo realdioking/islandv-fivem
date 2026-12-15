@@ -15,7 +15,7 @@ import { elapsedClock } from '../core/tick-clock';
 import { setVoiceRange } from '../keypress/voice';
 import { executorName, findParagraph } from '../laptop/akte';
 import { archiveCrimes } from '../laptop/akte-archive';
-import { notInReviewSql } from '../laptop/akte-cases';
+import { clarifyActiveSql, notInReviewSql } from '../laptop/akte-cases';
 import { fractionBankTransaction } from './bank';
 import { STATE_FRACTIONS } from '../../shared/fractions';
 import { logService } from './service-log';
@@ -100,7 +100,7 @@ export function applyPrisonClothes(p: IvPlayer, gender: boolean): void {
 
 /**
  * Summe aus `crime_paragraph.jailtime` (Minuten) und `price` über die offenen Straftaten.
- * AKTEFALL 15.12.2026 (Betreiberwunsch): Einträge eines Falls in „Fallüberprüfung“ zählen weder zur Haftzeit noch zu
+ * AKTEFALL 15.12.2026 (Betreiberwunsch): Einträge einer „Akte in Klärung“ (befristet, AKTEKLAERUNG) zählen weder zur Haftzeit noch zu
  * den Einsatzkosten und bleiben beim Einsperren offen in der Akte (setInCell archiviert sie nicht).
  */
 export async function sentenceOf(characterId: number): Promise<{ minutes: number; price: number }> {
@@ -116,10 +116,10 @@ export async function sentenceOf(characterId: number): Promise<{ minutes: number
   return { minutes, price };
 }
 
-/** AKTEFALL 15.12.2026: Zahl offener Einträge in Fällen mit Fallüberprüfung (nur für den Hinweis beim Einsperren) */
+/** AKTEFALL 15.12.2026: Zahl offener Einträge einer Akte in Klärung (nur für den Hinweis beim Einsperren; Frist geprüft) */
 async function reviewCrimeCount(characterId: number): Promise<number> {
   const [r] = await db().query(
-    'SELECT COUNT(*) AS `n` FROM `character_crime_case` k JOIN `character_crime` cc ON cc.`case_id` = k.`id` WHERE k.`character_id` = ? AND k.`review` = 1 AND k.`deleted_at` IS NULL',
+    `SELECT COUNT(*) AS \`n\` FROM \`character_crime_case\` k JOIN \`character_crime\` cc ON cc.\`case_id\` = k.\`id\` WHERE k.\`character_id\` = ? AND ${clarifyActiveSql('k')}`,
     [characterId],
   );
   const n = Number(r?.n ?? 0);
@@ -158,9 +158,9 @@ export async function putInCell(c: Character, t: Character): Promise<void> {
     const { minutes, price } = await sentenceOf(t.characterId);
     if (!t.online || (!t.policeCuffed && !self)) return;
     if (minutes === 0) {
-      // AKTEFALL 15.12.2026: Hinweis, wenn nur Fälle in Fallüberprüfung Haftzeit hätten
+      // AKTEFALL 15.12.2026: Hinweis, wenn nur Akten in Klärung Haftzeit hätten
       const inReview = await reviewCrimeCount(t.characterId);
-      notify(p, 'red', 'Gefängnis', inReview > 0 ? 'Die Person hat keine Straftaten mit Haftzeit in der Akte! (Fälle in Fallüberprüfung zählen nicht)' : 'Die Person hat keine Straftaten mit Haftzeit in der Akte!');
+      notify(p, 'red', 'Gefängnis', inReview > 0 ? 'Die Person hat keine Straftaten mit Haftzeit in der Akte! (Akten in Klärung zählen nicht)' : 'Die Person hat keine Straftaten mit Haftzeit in der Akte!');
       return;
     }
     const tp = t.player;
@@ -214,7 +214,7 @@ async function setInCell(t: Character, cell: Cell, archiveReason: string, archiv
     Math.round(cell.inside.z * 10_000) / 10_000,
     t.characterId,
   ]);
-  // AKTEFALL 15.12.2026: Fälle in Fallüberprüfung werden nicht abgesessen – ihre Einträge bleiben offen in der Akte
+  // AKTEFALL 15.12.2026: Akten in Klärung werden nicht abgesessen – ihre Einträge bleiben offen in der Akte
   await archiveCrimes(t.characterId, archiveReason, archivedBy, undefined, false, { skipReview: true });
 }
 

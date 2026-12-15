@@ -18,5 +18,5 @@ body.theme-new .dt_dot_online {
   background: rgb(var(--iv-accent-rgb));
 }
 body.theme-new .dt_btn {
-  border-radius: 4px;
+  border-radius: 0.89vh;
 }

@@ -598,12 +598,10 @@ export default Windows.register({
                 return; // keine Auswahl (negativ = Mitfahrt)
             }
 
-            // Event triggern
-            mp.trigger(
-                "laptop_streifen_create",
-                name,
-                id
-            );
+            // Event triggern – SPECIAL-Verwaltung 15.12.2026: in der Ansicht „Special Units“ der Streifen-App wie im Bestand
+            // CreateStreifenSpecial (nur im Special Duty, Ersteller wird Mitglied; server/laptop/streifen.ts createStreifenSpecial)
+            if (this.eventPrefix === "special") mp.trigger("laptop_special_streifen_create", name, id);
+            else mp.trigger("laptop_streifen_create", name, id);
 
             // Felder zurücksetzen
             this.internalNewStreifenName = "";

@@ -121,16 +121,41 @@ export interface Einsatz {
   registeredStreifen: EinsatzStreife[];
   createdBy: string;
   createdAt: Date;
+  /**
+   * SPECIAL-Verwaltung/Einsatz 15.12.2026 (Betreiberwunsch „Einsatz app soll behörden übergreifend sein“): Staatsfraktionen
+   * mit Zugriff (Sehen/Eintragen/Marker), immer inkl. der anlegenden Fraktion. Bearbeiten/Löschen bleibt der anlegenden
+   * Fraktion vorbehalten (laptop/einsatz.ts). Bestand: intern = nur eigene, sonst alle (EINSATZ_ACCESS_FRACTIONS).
+   */
+  access: number[];
+}
+/** Exekutivbehörden mit Einsatz-App: SAPD 2, FIB 3, DOJ/GOV 6, Army 7 (Reihenfolge = Anzeige) */
+export const EINSATZ_ACCESS_FRACTIONS: readonly number[] = [2, 3, 6, 7];
+/**
+ * Zugriffsliste normalisieren: nur Exekutivbehörden, anlegende Fraktion immer dabei, ohne Doppelte, feste Reihenfolge.
+ * `requested` undefined = Bestand (intern → nur eigene, sonst alle).
+ */
+export function normalizeEinsatzAccess(fractionID: number, isFactionInternal: boolean, requested?: readonly number[]): number[] {
+  const wanted = new Set<number>(requested === undefined ? (isFactionInternal ? [fractionID] : EINSATZ_ACCESS_FRACTIONS) : requested);
+  wanted.add(fractionID);
+  const out = EINSATZ_ACCESS_FRACTIONS.filter((f) => wanted.has(f));
+  // anlegende Fraktion ohne Einsatz-App (nur Tests/Altdaten) trotzdem aufnehmen
+  if (!out.includes(fractionID)) out.unshift(fractionID);
+  return out;
 }
 let einsatzId = 1;
 const einsaetze: Einsatz[] = [];
 
 export const einsatzById = (id: number): Einsatz | undefined => einsaetze.find((e) => e.id === id);
-export const einsaetzeForFaction = (fractionID: number): Einsatz[] => einsaetze.filter((e) => !e.isFactionInternal || e.fractionID === fractionID);
+/** SPECIAL-Verwaltung/Einsatz 15.12.2026: sichtbar, wenn die Fraktion in der Zugriffsliste steht (Bestand: nicht intern oder eigene) */
+export const einsaetzeForFaction = (fractionID: number): Einsatz[] => einsaetze.filter((e) => e.access.includes(fractionID));
 export const allEinsaetze = (): Einsatz[] => [...einsaetze];
 
-export function createEinsatz(name: string, cap: number, fractionID: number, isFactionInternal: boolean, createdBy: string): Einsatz {
-  const e: Einsatz = { id: einsatzId++, name, cap, fractionID, isFactionInternal, registeredStreifen: [], createdBy, createdAt: new Date() };
+/** `access` (SPECIAL-Verwaltung/Einsatz 15.12.2026, optional): gewünschte Fraktionen mit Zugriff – ohne Angabe wie im Bestand */
+export function createEinsatz(name: string, cap: number, fractionID: number, isFactionInternal: boolean, createdBy: string, access?: readonly number[]): Einsatz {
+  const list = normalizeEinsatzAccess(fractionID, isFactionInternal, access);
+  // „Fraktionsintern“ = nur die eigene Fraktion hat Zugriff (Bestandsfeld, Anzeige)
+  const internal = list.length === 1 && list[0] === fractionID;
+  const e: Einsatz = { id: einsatzId++, name, cap, fractionID, isFactionInternal: internal, registeredStreifen: [], createdBy, createdAt: new Date(), access: list };
   einsaetze.push(e);
   return e;
 }

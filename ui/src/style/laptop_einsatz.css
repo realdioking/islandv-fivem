@@ -528,3 +528,22 @@
     background: rgba(117, 117, 117, 0.7);
     border-color: #757575;
 }
+
+/* SPECIAL-Verwaltung/Einsatz 15.12.2026: Auswahl der Staatsfraktionen mit Zugriff (Plus-Fenster). Farben aus der
+   Bestandspalette – Design „Neu“ über theme/gen/laptop_einsatz.css (gen-ui-theme). */
+.einsatz_access_list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8vh;
+}
+
+.einsatz_access_item {
+    flex: 1 1 40%;
+    min-width: 0;
+    border: 0.1vh solid rgba(79, 108, 130, 0.3);
+}
+
+.einsatz_access_item input[type="checkbox"]:disabled {
+    cursor: default;
+    opacity: 0.7;
+}

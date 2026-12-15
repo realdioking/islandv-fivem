@@ -29,16 +29,25 @@ const queried: { sql: string; params: readonly SqlParam[] }[] = [];
 let emails: Row[] = [];
 let jailCount = 0;
 let claimAffected = 1;
-let crimeCount = 1;
-let crimeIds: Row[] = [{ id: 55 }];
-/** AKTEFALL 15.12.2026: passende Einträge in Fallüberprüfung */
-let reviewCount = 0;
+/**
+ * AKTEKLAERUNG 15.12.2026: Akteneintrag einer Mail – über Kategorie/Paragraph (alte/unverknüpfte Mails) bzw. per
+ * crime_id; archiveRow = Stand beim Archivieren (undefined = wie der gefundene Eintrag, null = inzwischen weg)
+ */
+let matchRow: Row | null = { id: 55, payable: 1 };
+let byIdRow: Row | null = { id: 77, payable: 1 };
+let archiveRow: Row | null | undefined = undefined;
 const fakeDb: Queryable = {
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     queried.push({ sql, params });
-    if (sql.includes('SELECT `id` FROM `character_crime`')) return crimeIds as T[];
-    if (sql.includes('AND NOT (NOT EXISTS')) return [{ count: reviewCount }] as unknown as T[];
-    if (sql.includes('COUNT(*) AS `count` FROM `character_crime` WHERE')) return [{ count: crimeCount }] as unknown as T[];
+    if (sql.includes('AS `payable` FROM `character_crime` cc')) {
+      if (sql.includes('cc.`category` = ?')) return (matchRow ? [matchRow] : []) as T[];
+      // per ID: archivePayableEntry (2. Abfrage zur selben ID) sieht archiveRow, sonst den Eintrag selbst
+      const base = params[0] === 77 ? byIdRow : matchRow && params[0] === matchRow.id ? matchRow : null;
+      const seen = queried.filter((q) => q.sql.includes('AS `payable` FROM `character_crime` cc WHERE cc.`id` = ?') && q.params[0] === params[0]).length;
+      const archiving = params[0] === 77 ? seen >= 2 : seen >= 1;
+      const row = archiving && archiveRow !== undefined ? archiveRow : base;
+      return (row ? [row] : []) as T[];
+    }
     if (sql.includes('FROM `character_crime`')) return [{ count: jailCount }] as unknown as T[];
     if (sql.includes('SUM(`fine`)')) return [{ total: '175.50' }] as unknown as T[];
     if (sql.includes('FROM `character_emails`')) {
@@ -109,14 +118,16 @@ beforeEach(() => {
   queried.length = 0;
   jailCount = 0;
   claimAffected = 1;
-  crimeCount = 1;
-  crimeIds = [{ id: 55 }];
-  reviewCount = 0;
+  matchRow = { id: 55, payable: 1 };
+  byIdRow = { id: 77, payable: 1 };
+  archiveRow = undefined;
   civ.moneyBank = 1000;
   emails = [
     { id: 1, character_id: 400, sender: 'San Andreas Government', subject: 'Blitzer', body: '<p>Sehr Geehrte &amp; Co,</p>\n<p>Text</p>', date: '2026-12-01 10:20:30', read: 0, fine: '150.00', paid: 0, crime_category: 3, crime_paragraph: 7 },
     { id: 2, character_id: 400, sender: 'San Andreas Police Department', subject: 'Akte erlassen', body: '<p>' + 'x'.repeat(150) + '</p>', date: '2026-12-02 08:00:00', read: 1, fine: '0', paid: 0, crime_category: null, crime_paragraph: null },
     { id: 3, character_id: 400, sender: 'X', subject: 'Bezahlt', body: 'b', date: '2026-12-03 08:00:00', read: 1, fine: '50', paid: 1, crime_category: 1, crime_paragraph: 1 },
+    // AKTEKLAERUNG 15.12.2026: Bußgeldmail eines Falls, mit ihrem Akteneintrag verknüpft (crime_id, V100)
+    { id: 5, character_id: 400, sender: 'San Andreas Police Department', subject: 'Fall', body: 'f', date: '2026-12-04 08:00:00', read: 0, fine: '250', paid: 0, crime_category: 3, crime_paragraph: 7, crime_id: 77 },
     { id: 9, character_id: 100, sender: 'fremd', subject: 'fremd', body: 'f', date: '2026-12-03 08:00:00', read: 0, fine: '10', paid: 0, crime_category: null, crime_paragraph: null },
   ];
 });
@@ -127,7 +138,7 @@ describe('E-Mail', () => {
     const [ev] = to(4, 'laptop_email_setData');
     expect(ev.args[0]).toBe('emails');
     const list = JSON.parse(String(ev.args[1])) as Record<string, unknown>[];
-    expect(list.map((m) => m.id)).toEqual([1, 2, 3]);
+    expect(list.map((m) => m.id)).toEqual([1, 2, 3, 5]);
     expect(Object.keys(list[0])).toEqual(['id', 'sender', 'subject', 'body', 'date', 'read', 'fine', 'paid', 'preview']);
     expect(list[0]).toMatchObject({ date: '2026-12-01 10:20:30', read: false, fine: 150, paid: false, preview: 'Sehr Geehrte & Co,\nText' });
     expect(String(list[1].preview)).toBe('x'.repeat(100) + '...');
@@ -165,55 +176,79 @@ describe('E-Mail', () => {
     expect(executed).toHaveLength(0);
   });
 
-  it('payFine zieht ab, markiert atomar, löscht genau einen Akteneintrag', async () => {
+  it('payFine zieht ab, markiert atomar, archiviert genau einen Akteneintrag (unverknüpfte Mail: zahlbarer gleichen Paragraphs)', async () => {
     await call('laptop_email_payFine', 4, 1);
     expect(civ.moneyBank).toBe(850);
-    const sqls = executed.map((e) => e.sql);
     expect(executed.find((e) => e.sql.includes('SET `paid` = 1'))).toEqual({
       sql: 'UPDATE `character_emails` SET `paid` = 1 WHERE `id` = ? AND `character_id` = ? AND `paid` = 0',
       params: [1, 400],
     });
     expect(executed.find((e) => e.sql.startsWith('UPDATE `characters`'))?.params).toEqual([850, 400]);
-    // 12.12.2026: ältester passender Eintrag → Aktenarchiv („Bußgeld bezahlt“), dann Löschen per ID
-    const sel = queried.find((q) => q.sql.includes('SELECT `id` FROM `character_crime`'))!;
-    expect(sel.sql).toContain('LIMIT 1');
+    // AKTEKLAERUNG 15.12.2026: alte Mail ohne crime_id → zahlbarer Eintrag zuerst, dann ohne eigene Mail, ohne Fall, ältester
+    const sel = queried.find((q) => q.sql.includes('cc.`category` = ?'))!;
     expect(sel.params).toEqual([400, 3, 7]);
+    expect(sel.sql).toContain('ORDER BY (NOT EXISTS');
+    expect(sel.sql).toContain('EXISTS (SELECT 1 FROM `character_emails` m WHERE m.`crime_id` = cc.`id` AND m.`paid` = 0) ASC, (cc.`case_id` IS NOT NULL) ASC, cc.`id` ASC LIMIT 1');
+    // 12.12.2026: Aktenarchiv („Bußgeld bezahlt“), dann Löschen per ID – genau dieser Eintrag
     expect(executed.find((e) => e.sql.startsWith('INSERT INTO `character_crime_archive`'))?.params).toEqual(['Dora Test', 'Bußgeld bezahlt', 55]);
-    expect(executed.find((e) => e.sql.startsWith('DELETE FROM `character_crime`'))?.params).toEqual([55]);
-    expect(sqls.length).toBeGreaterThanOrEqual(3);
+    expect(executed.filter((e) => e.sql.startsWith('DELETE FROM `character_crime`')).map((e) => e.params)).toEqual([[55]]);
     expect(notes(4)).toContain('Bußgeld in Höhe von $150,00 wurde erfolgreich bezahlt! Das Crime wurde aus Ihrer Akte entfernt.');
   });
 
   it('payFine: Akteneintrag schon archiviert → Mail erledigt, keine Buchung (Audit 12.12.2026)', async () => {
-    crimeCount = 0;
+    matchRow = null;
     await call('laptop_email_payFine', 4, 1);
     expect(civ.moneyBank).toBe(1000);
     expect(executed).toEqual([{ sql: 'UPDATE `character_emails` SET `paid` = 1 WHERE `id` = ? AND `character_id` = ?', params: [1, 400] }]);
     expect(notes(4)).toContain('Der zugehörige Akteneintrag existiert nicht mehr (z.B. nach Inhaftierung) – das Bußgeld entfällt.');
   });
 
-  it('AKTEFALL 15.12.2026: payFine – Eintrag in Fallüberprüfung: Mail bleibt offen, keine Buchung; Abfragen schließen Überprüfungen aus', async () => {
-    crimeCount = 0;
-    reviewCount = 1;
+  it('AKTEKLAERUNG 15.12.2026: Bußgeld einer Akte in Klärung – Mail bleibt offen, keine Buchung; Haft-Sperre ohne Akten in Klärung', async () => {
+    matchRow = { id: 55, payable: 0 };
     await call('laptop_email_payFine', 4, 1);
     expect(civ.moneyBank).toBe(1000);
     expect(executed).toEqual([]);
-    expect(notes(4)).toContain('Dieses Bußgeld gehört zu einem Fall in Fallüberprüfung und kann derzeit nicht bezahlt werden.');
+    expect(notes(4)).toContain('Dieses Bußgeld gehört zu einer Akte in Klärung und kann derzeit nicht bezahlt werden.');
     const jail = queried.find((q) => q.sql.includes('cp.`jailtime` > 0'))!;
-    expect(jail.sql).toContain('rk.`id` = cc.`case_id` AND rk.`review` = 1');
-    const cnt = queried.find((q) => q.sql.includes('COUNT(*) AS `count` FROM `character_crime` WHERE') && !q.sql.includes('AND NOT ('))!;
-    expect(cnt.sql).toContain('AND NOT EXISTS (SELECT 1 FROM `character_crime_case` rk');
-    // Zahlung archiviert nur Einträge außerhalb einer Überprüfung
-    crimeCount = 1;
-    await call('laptop_email_payFine', 4, 1);
-    expect(queried.find((q) => q.sql.includes('SELECT `id` FROM `character_crime`'))!.sql).toContain('rk.`review` = 1');
+    expect(jail.sql).toContain('rk.`id` = cc.`case_id` AND rk.`review` = 1 AND rk.`review_until` > NOW()');
   });
 
-  it('payFine: Eintrag verschwindet beim Archivieren → Betrag erstattet', async () => {
-    crimeIds = [];
+  it('AKTEKLAERUNG 15.12.2026: verknüpfte Mail (crime_id) bezahlt genau ihren Eintrag – nie einen gleichen Paragraphen eines anderen Falls', async () => {
+    await call('laptop_email_payFine', 4, 5);
+    expect(civ.moneyBank).toBe(750);
+    expect(queried.some((q) => q.sql.includes('cc.`category` = ?'))).toBe(false); // keine Suche nach „irgendeinem“ Eintrag
+    const byId = queried.filter((q) => q.sql.includes('AS `payable` FROM `character_crime` cc WHERE cc.`id` = ?'));
+    expect(byId.map((q) => q.params)).toEqual([
+      [77, 400],
+      [77, 400],
+    ]);
+    expect(executed.find((e) => e.sql.startsWith('INSERT INTO `character_crime_archive`'))?.params).toEqual(['Dora Test', 'Bußgeld bezahlt', 77]);
+  });
+
+  it('AKTEKLAERUNG 15.12.2026: verknüpfter Eintrag in Klärung → nicht zahlbar, auch wenn ein anderer gleicher Paragraph zahlbar wäre', async () => {
+    byIdRow = { id: 77, payable: 0 };
+    matchRow = { id: 55, payable: 1 }; // z. B. Blitzer gleichen Paragraphs – darf NICHT stattdessen getilgt werden
+    await call('laptop_email_payFine', 4, 5);
+    expect(civ.moneyBank).toBe(1000);
+    expect(executed).toEqual([]);
+    expect(notes(4)).toContain('Dieses Bußgeld gehört zu einer Akte in Klärung und kann derzeit nicht bezahlt werden.');
+  });
+
+  it('payFine: Eintrag verschwindet beim Archivieren → Betrag erstattet, Mail erledigt', async () => {
+    archiveRow = null;
     await call('laptop_email_payFine', 4, 1);
     expect(civ.moneyBank).toBe(1000);
+    expect(executed.some((e) => e.sql.startsWith('INSERT INTO `character_crime_archive`'))).toBe(false);
     expect(notes(4)).toContain('Der zugehörige Akteneintrag existiert nicht mehr (z.B. nach Inhaftierung) – das Bußgeld entfällt.');
+  });
+
+  it('AKTEKLAERUNG 15.12.2026: Akte wird während der Zahlung in Klärung gesetzt → Betrag erstattet, Mail wieder offen', async () => {
+    archiveRow = { id: 55, payable: 0 };
+    await call('laptop_email_payFine', 4, 1);
+    expect(civ.moneyBank).toBe(1000);
+    expect(executed.some((e) => e.sql.startsWith('INSERT INTO `character_crime_archive`'))).toBe(false);
+    expect(executed.find((e) => e.sql.includes('SET `paid` = 0'))?.params).toEqual([1, 400]);
+    expect(notes(4)).toContain('Dieses Bußgeld gehört zu einer Akte in Klärung und kann derzeit nicht bezahlt werden.');
   });
 
   it('payFine: doppelte Zahlung wird verhindert', async () => {
@@ -249,11 +284,19 @@ describe('E-Mail', () => {
     expect(String(ins.params[3])).toContain('<p>Bußgeld: $1.250,00</p>');
     expect(ins.params.slice(4)).toEqual([1250, 2, 5]);
     expect(to(4, 'laptop_email_newEmail')).toHaveLength(1);
+    // ohne Akteneintrag-ID keine Verknüpfung (Blitzer, alte Aufrufe)
+    expect(executed.some((e) => e.sql.includes('SET `crime_id`'))).toBe(false);
     await E.createCrimeRemovedEmail({ characterId: 400, firstname: 'Dora', lastname: 'Test', gender: false }, '§2', 1, 2);
     expect(executed[1].params.slice(1, 3)).toEqual(['San Andreas Police Department', 'Akte erlassen – §2']);
     expect(String(executed[1].params[3])).toContain('Sehr Geehrte Dora Test');
     expect(executed[1].params.slice(4)).toEqual([0, 1, 2]);
     expect(await E.getOpenFineSum(400)).toBe(175.5);
+  });
+
+  it('AKTEKLAERUNG 15.12.2026: createFineEmail mit Akteneintrag-ID verknüpft die neue Mail (crime_id), nur für den eigenen Charakter', async () => {
+    await E.createFineEmail({ characterId: 400, firstname: 'Dora', lastname: 'Test', gender: true }, 263.5, '§1 Zu schnell', 1, 100, 2, 77);
+    const link = executed.find((e) => e.sql.includes('SET `crime_id`'))!;
+    expect(link).toEqual({ sql: 'UPDATE `character_emails` SET `crime_id` = ? WHERE `id` = ? AND `character_id` = ?', params: [77, 1, 400] });
   });
 });
 

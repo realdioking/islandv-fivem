@@ -3636,6 +3636,71 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "38. Akte in Klärung, Special Units, Einsatz, Layout, Island (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "882k9n",
+       "text": "Akte: Fall „In Klärung setzen“ als Rang-0-Beamter mit Begründung → „In Klärung bis …“; erneut setzen abgelehnt; aufheben geht; nach Ablauf (akte.clarifyHours testweise 1) „Klärung abgelaufen“, Fall zählt wieder",
+       "done": false
+      },
+      {
+       "id": "jursat",
+       "text": "Inhaftieren mit Akte in Klärung: deren Delikte zählen nicht, bleiben in der Akte; Gesucht-Liste zeigt Person mit Vermerk „Akte in Klärung“",
+       "done": false
+      },
+      {
+       "id": "1p9v00",
+       "text": "Bußgeldmail eines Falls in Klärung: Bezahlen abgelehnt; Blitzer-Mail gleichen Paragraphs bezahlbar; Strafzettel-Zahlung erscheint im Archiv „Strafzettel bezahlt“",
+       "done": false
+      },
+      {
+       "id": "xb1kac",
+       "text": "Justiz-App ohne „Anwaltsausweis zeigen“; X-Menü „Lizenzen zeigen“ → „Anwalt: Gültig bis …“",
+       "done": false
+      },
+      {
+       "id": "16kj1bk",
+       "text": "Special Units › Verwaltung: Rang 11 „Verwalten“ nur Codename; Rang 12 ernennt Chief/Commander (Grenzen); Chief ernennt nur Commander; Rang 9 ohne Rolle keine Dienstzeiten/Protokoll, Rang 10/Chief/Commander schon; Protokoll nur Special-Duty-Aktionen",
+       "done": false
+      },
+      {
+       "id": "gak8tb",
+       "text": "Special-Mitgliederliste: Telefonnummer sichtbar, Anruf startet; Special-App ohne Reiter Streifen/Einsatz; Streifen-/Einsatz-App Ansicht „Special Units“",
+       "done": false
+      },
+      {
+       "id": "cq90p3",
+       "text": "Einsatz mit Plus, Zugriff SAPD+Army: Army sieht/meldet sich an, nicht bearbeiten; FIB/GOV sehen ihn nicht. Glocke durch SAPD: Streifen grün/gelb bei SAPD, FIB, GOV, Army bekommen Meldung",
+       "done": false
+      },
+      {
+       "id": "1ovxqs3",
+       "text": "DEFCON: in fremder Fraktions-App nur Anzeige, in eigener ab Rang 10 Knöpfe",
+       "done": false
+      },
+      {
+       "id": "1hmshg",
+       "text": "Tablet-Kacheln (Übersicht SAPD als FIB-Leitung, Army): kein Text ragt heraus; Verwaltung › Dienstzeiten/Protokoll: Fenster im Tablet ohne dunkles Rechteck – beide Designs",
+       "done": false
+      },
+      {
+       "id": "7wp895",
+       "text": "Island: schwarz, schmal, langer Name läuft durch; während Anruf Handy öffnen → Handy fährt aus der Island, Island oben sichtbar, Klick → „Aktiver Anruf“; Telefon-App während Anruf → Anruffenster; Wegstecken → zurück zur Island (beide Designs)",
+       "done": false
+      },
+      {
+       "id": "mc9dkc",
+       "text": "Handy-Startbildschirm: letzte App-Reihe über dem Home-Balken",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

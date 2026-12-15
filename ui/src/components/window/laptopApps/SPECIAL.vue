@@ -12,12 +12,7 @@
 						<button @click="makeActive('homeActive')" class="lap_laptop_btn_null_nav special_comp_nav_item flex-fill">
 							<i class="fas fa-home special_comp_nav_item_i"></i> Übersicht
 						</button>
-						<button @click="makeActive('streifenActive')" class="lap_laptop_btn_null_nav special_comp_nav_item flex-fill">
-							<i class="fas fa-car-side special_comp_nav_item_i"></i> Streifen
-						</button>
-						<button @click="makeActive('einsatzActive')" class="lap_laptop_btn_null_nav special_comp_nav_item flex-fill">
-							<i class="fas fa-clipboard-list special_comp_nav_item_i"></i> Einsatz
-						</button>
+						<!-- SPECIAL-Verwaltung 15.12.2026: Reiter Streifen und Einsatz → gemeinsame Apps „Streifen“/„Einsatz“, Ansicht „Special Units“ -->
 						<button @click="makeActive('manageActive')" class="lap_laptop_btn_null_nav special_comp_nav_item flex-fill">
 							<i class="fas fa-cog special_comp_nav_item_i"></i> Verwaltung
 						</button>
@@ -127,99 +122,86 @@
 							Codenamen deiner Einheit vergeben: Präfix <b>{{ specialMemberSettings.codenameUnit.prefix }}</b> ist fest, du gibst nur den Namen ein (nur Buchstaben).
 						</div>
 
+						<!-- SPECIAL-Verwaltung 15.12.2026: Hinweis auf die gemeinsamen Apps -->
+						<div class="special_codename_hint">Special-Streifen und gemeinsame Einsätze findest du in den Apps <b>Streifen</b> und <b>Einsatz</b> (Ansicht „Special Units“).</div>
+
+						<!-- LAPSTAFF/SPECIAL-Verwaltung 15.12.2026: Fenster „Dienstzeiten“/„Protokoll“ – nur Special Duty (Server prüft) -->
+						<StaffRecords ref="staffRecords" mode="special" scope="special" />
+
+						<!--
+							SPECIAL-Verwaltung 15.12.2026: Zeilen-Layout neu – die Bootstrap-Spalten ergaben 16 von 12 Spalten, Telefon und
+							Aktionen lagen teils außerhalb der Zeile (abgeschnitten, Anruf-Klick unzuverlässig). Jetzt feste Flex-Anteile
+							mit Kürzen (…), Telefon und Knöpfe immer sichtbar.
+						-->
 						<div class="special_comp_content_max_manage">
-							<template v-for="member in specialMemberSettings.members">
-								<div class="special_emergency_sub special_member_row" v-bind:key="member.id">
-									<div class="special_emergency_sub_1 text-left col-2">{{ member.dutyrank }}</div>
-									<div class="special_emergency_sub_2 text-left col-2">{{ member.name }}</div>
-									<div class="special_emergency_sub_4 text-left col-3">Rang {{ member.rank }}</div>
-									<div class="special_emergency_sub_4 text-left col-3">{{ member.rankname }}</div>
-									<div class="special_emergency_sub_3 text-left col-2">{{ member.codename }}</div>
-									<div class="special_emergency_sub_5 text-left col-4"><phone-link :number="member.number" /></div>
-									<div class="special_member_actions">
-										<label v-if="member.ownUnit" class="special_role_check" :class="{ 'special_role_check_off': !canToggleChief(member) }"
-											:title="member.lead ? 'Leitung steht über Chief/Commander' : 'Chief der Einheit'">
-											<input type="checkbox" :checked="member.chief" :disabled="!canToggleChief(member)" @change="toggleRole('Chief', member, $event)"> Chief
-										</label>
-										<label v-if="member.ownUnit" class="special_role_check" :class="{ 'special_role_check_off': !canToggleCommander(member) }"
-											:title="member.lead ? 'Leitung steht über Chief/Commander' : (member.chief ? 'Ein Chief ist nicht zugleich Commander' : 'Commander der Einheit')">
-											<input type="checkbox" :checked="member.commander" :disabled="!canToggleCommander(member)" @change="toggleRole('Commander', member, $event)"> Commander
-										</label>
-										<button v-if="member.codenameEditable" class="special_codename_edit_btn" title="Codename bearbeiten"
-											@click="openCodename(member)">
-											<i class="fas fa-user-secret"></i> Codename
-										</button>
-									</div>
+							<div v-for="member in specialMemberSettings.members" :key="member.id" class="special_emergency_sub special_member_row">
+								<div class="special_mcol special_mcol_duty" :title="member.dutyrank">{{ member.dutyrank }}</div>
+								<div class="special_mcol special_mcol_name" :title="member.name">{{ member.name }}</div>
+								<div class="special_mcol special_mcol_rank" :title="'Rang ' + member.rank + (member.rankname ? ' – ' + member.rankname : '')">Rang {{ member.rank }}<span v-if="member.rankname" class="special_mcol_sub"> · {{ member.rankname }}</span></div>
+								<div class="special_mcol special_mcol_cn" :title="member.codename">{{ member.codename }}</div>
+								<div class="special_mcol special_mcol_role">
+									<span v-if="member.chief" class="special_role_badge special_role_badge_chief">Chief</span>
+									<span v-else-if="member.commander" class="special_role_badge">Commander</span>
 								</div>
-								<div class="special_codename_editor" v-if="codenameEditId === member.id" v-bind:key="'cn' + member.id">
-									<span class="special_codename_label">{{ specialMemberSettings.codenameUnit.name }} für {{ member.name }}:</span>
+								<div class="special_mcol special_mcol_phone"><phone-link :number="member.number" /></div>
+								<div class="special_member_actions">
+									<button v-if="canManage(member)" type="button" class="special_codename_edit_btn" :title="'Verwalten: ' + member.name" @click="openManage(member)">
+										<i class="fas fa-user-cog"></i> Verwalten
+									</button>
+									<MemberStaffButtons v-if="member.ownUnit" :settings="specialMemberSettings" :member="member" @open="$refs.staffRecords.open($event)" />
+								</div>
+							</div>
+						</div>
+
+						<!-- SPECIAL-Verwaltung 15.12.2026: Fenster „Verwalten“ – Chief/Commander ernennen/entziehen, Codename (Server prüft alles) -->
+						<div v-if="manageMember" class="special_manage_overlay" @click.self="closeManage()">
+							<div class="special_manage_body">
+								<div class="special_manage_head">
+									<span class="special_manage_title">Verwalten – {{ manageMember.name }}</span>
+									<button type="button" class="special_manage_close" title="Schließen" @click="closeManage()"><i class="fas fa-times"></i></button>
+								</div>
+								<div class="special_manage_info">
+									<span>Rang {{ manageMember.rank }}<span v-if="manageMember.rankname"> · {{ manageMember.rankname }}</span></span>
+									<span v-if="manageMember.codename">Codename {{ manageMember.codename }}</span>
+									<span>{{ manageMember.chief ? 'Chief' : (manageMember.commander ? 'Commander' : (manageMember.lead ? 'Leitung' : 'Mitglied')) }}</span>
+								</div>
+								<div v-if="specialMemberSettings.unitRoles" class="special_manage_stats">
+									Chiefs {{ specialMemberSettings.unitRoles.chiefs.count }} / {{ specialMemberSettings.unitRoles.chiefs.max }} ·
+									Commander {{ specialMemberSettings.unitRoles.commanders.count }} / {{ specialMemberSettings.unitRoles.commanders.max }}
+								</div>
+								<div v-if="manageMember.lead" class="special_manage_hint">Ab Rang {{ specialMemberSettings.unitRoles ? specialMemberSettings.unitRoles.leadRank : 10 }} steht man über Chief und Commander.</div>
+
+								<div v-if="manageMember.chiefEditable" class="special_manage_row">
+									<span class="special_manage_label">Chief</span>
+									<button v-if="manageMember.chief" type="button" class="special_emergency_btn_red special_manage_btn" @click="setRole('Chief', manageMember, false)">Chief entziehen</button>
+									<button v-else type="button" class="special_emergency_btn_green special_manage_btn" :disabled="!canToggleChief(manageMember)" @click="setRole('Chief', manageMember, true)">Zum Chief ernennen</button>
+								</div>
+								<div v-if="manageMember.commanderEditable" class="special_manage_row">
+									<span class="special_manage_label">Commander</span>
+									<button v-if="manageMember.commander" type="button" class="special_emergency_btn_red special_manage_btn" @click="setRole('Commander', manageMember, false)">Commander entziehen</button>
+									<button v-else type="button" class="special_emergency_btn_green special_manage_btn" :disabled="!canToggleCommander(manageMember)"
+										:title="manageMember.chief ? 'Ein Chief ist nicht zugleich Commander' : ''" @click="setRole('Commander', manageMember, true)">Zum Commander ernennen</button>
+								</div>
+
+								<div v-if="manageMember.codenameEditable && specialMemberSettings.codenameUnit" class="special_manage_row special_manage_row_cn">
+									<span class="special_manage_label">{{ specialMemberSettings.codenameUnit.name }}</span>
 									<span class="special_codename_prefix">{{ specialMemberSettings.codenameUnit.prefix }}</span>
 									<input class="special_search_input special_codename_input" type="text" v-model="codenameInput"
 										:maxlength="specialMemberSettings.codenameUnit.maxLength" placeholder="NAME"
 										@input="sanitizeCodename"
-										@keyup.enter="saveCodename(member)">
-									<button class="special_emergency_btn_green special_codename_btn" :disabled="codenameInput === ''" @click="saveCodename(member)">Speichern</button>
-									<button v-if="member.codename" class="special_emergency_btn_red special_codename_btn" @click="removeCodename(member)">Entfernen</button>
-									<button class="special_emergency_btn_red special_codename_btn" @click="codenameEditId = null">Abbrechen</button>
+										@keyup.enter="saveCodename(manageMember)">
+									<button type="button" class="special_emergency_btn_green special_codename_btn" :disabled="codenameInput === ''" @click="saveCodename(manageMember)">Speichern</button>
+									<button v-if="manageMember.codename" type="button" class="special_emergency_btn_red special_codename_btn" @click="removeCodename(manageMember)">Entfernen</button>
 								</div>
-							</template>
+								<div v-if="!manageMember.chiefEditable && !manageMember.commanderEditable && !manageMember.codenameEditable" class="special_manage_hint">Keine Verwaltungsrechte für dieses Mitglied.</div>
+							</div>
 						</div>
 					</div>
 
-				<!---------------------------------------- SPECIAL Manage Ende ---------------------------------------->
+					<!---------------------------------------- SPECIAL Manage Ende ---------------------------------------->
 
 
-					<!----------------------------------------- SPECIAL Streifen Anfang ------------------------------------->
-					<div id="streifen" v-show="isActiveTab('streifenActive')">
-						<STREIFEN
-							:fractionId="0"
-							:eventPrefix="'special'"
-							:activeTab="choice"
-							:streifen="streifen"
-							:selectedStreifen="selectedStreifen"
-							:showCreateModal="showCreateModal"
-							:showMemberModal="showMemberModal"
-							:showEditModal="showEditModal"
-							:newStreifenName="newStreifenName"
-							:newVehicleId="newVehicleId"
-							:memberName="memberName"
-							:editStreifenName="editStreifenName"
-							:editVehicleId="editVehicleId"
-							@select-streifen="selectStreifen"
-							@open-create-modal="openCreateModal"
-							@open-edit-modal="openEditModal"
-							@update-streifen="updateStreifen"
-							@create-streifen="createStreifen"
-							@add-member="addMember"
-							@remove-member="removeMember"
-							@orten-streifen="ortenStreifen"
-							@anforderung-senden="anforderungSenden"
-							@delete-streifen="deleteStreifen"
-							@set-status="setStatus"
-							@close-create-modal="showCreateModal = false"
-							@close-member-modal="showMemberModal = false"
-							@close-edit-modal="showEditModal = false"
-						/>
-					</div>
-					<!----------------------------------------- SPECIAL Streifen Ende -------------------------------------->
-
-					<!----------------------------------------- SPECIAL Einsatz Anfang ------------------------------------->
-					<div id="info" v-show="isActiveTab('einsatzActive')">
-						<EINSATZ
-							:fractionId="0"
-							:eventPrefix="'special'"
-							:activeTab="choice"
-							:einsätze="einsätze"
-							:showCreateModal="showEinsatzCreateModal"
-							:showEditModal="showEinsatzEditModal"
-							@open-create-modal="showEinsatzCreateModal = true"
-							@close-create-modal="showEinsatzCreateModal = false"
-							@open-edit-modal="showEinsatzEditModal = true"
-							@close-edit-modal="showEinsatzEditModal = false"
-						/>
-					</div>
-					<!----------------------------------------- SPECIAL Einsatz Ende --------------------------------------->
-
+					
 
 			</div>
 
@@ -231,14 +213,20 @@
 
 <script>
     import Windows from "../../windows.js"
-    import STREIFEN from "./STREIFEN.vue"
-    import EINSATZ from "./EINSATZ.vue"
+    import StaffRecords from "./StaffRecords.vue"
+    import MemberStaffButtons from "./MemberStaffButtons.vue"
 
+    /**
+     * Special Units. SPECIAL-Verwaltung 15.12.2026 (docs/specs/SPECIAL-verwaltung-einsatz.md):
+     * - Reiter Streifen/Einsatz entfernt – Inhalte jetzt in den Apps „Streifen“ und „Einsatz“ (Ansicht „Special Units“).
+     * - Verwaltung: Knopf „Verwalten“ (Chief/Commander ernennen/entziehen, Codename) für Berechtigte, Knöpfe „Dienstzeiten“ und
+     *   „Protokoll“ (nur Special Duty) – Sichtbarkeit aus den Serverdaten, jede Aktion prüft der Server erneut.
+     */
     export default Windows.register({
 		name: 'SPECIAL',
 		components: {
-			STREIFEN,
-			EINSATZ
+			StaffRecords,
+			MemberStaffButtons
 		},
 		props: {
 			data: String
@@ -315,32 +303,16 @@
 				crimeSubmenuID: -1,
 				crimePlayerHe: 0,
 				crimePlayerPay: 0.00,
-				streifen: [],
-				selectedStreifen: null,
-				showCreateModal: false,
-				showMemberModal: false,
-				showEditModal: false,
-				newStreifenName: "",
-				newVehicleId: "",
-				memberName: "",
-				editStreifenName: "",
-				editVehicleId: "",
-				einsätze: [],
 				codenameEditId: null,
 				codenameInput: "",
-				showEinsatzCreateModal: false,
-				showEinsatzEditModal: false,
+				/** SPECIAL-Verwaltung 15.12.2026: Mitglied im Fenster „Verwalten“ (null = zu) */
+				manageMember: null,
 			}
 		},
 		methods: {
 			makeActive: function (val) {
 				this.choice = val
 				mp.trigger("laptop_special_" + val)
-				if (val === 'streifenActive') {
-					mp.trigger('laptop_special_streifenActive')
-				} else if (val === 'einsatzActive') {
-					mp.trigger('laptop_special_einsatzActive')
-				}
 			},
 			makeActiveExtra: function (val, extra) {
 				this.choice = val
@@ -477,13 +449,35 @@
 				// Editor schließen, wenn das Mitglied nicht mehr bearbeitbar ist (z. B. nach dem Speichern neu geladen)
 				const members = (this.specialMemberSettings && this.specialMemberSettings.members) || []
 				if (!members.some((m) => m.id === this.codenameEditId && m.codenameEditable)) this.codenameEditId = null
+				// SPECIAL-Verwaltung 15.12.2026: offenes Fenster „Verwalten“ mit den neuen Serverdaten weiterführen
+				if (this.manageMember) {
+					const fresh = members.find((m) => m.id === this.manageMember.id)
+					this.manageMember = fresh && this.canManage(fresh) ? fresh : null
+				}
 			},
-			// 13.12.2026: Codename eines Unit-Mitglieds der eigenen Fraktion (Server prüft Rang/Chief, Fraktion, Unit, Eindeutigkeit)
-			openCodename: function (member) {
-				if (!member.codenameEditable || !this.specialMemberSettings.codenameUnit) return
-				this.codenameEditId = member.id
+			/** SPECIAL-Verwaltung 15.12.2026: Knopf „Verwalten“ – Mitglied der eigenen Unit und mindestens ein Recht (Server prüft erneut) */
+			canManage: function (member) {
+				return !!member && !!member.ownUnit && (!!member.chiefEditable || !!member.commanderEditable || !!member.codenameEditable)
+			},
+			openManage: function (member) {
+				if (!this.canManage(member)) return
+				this.manageMember = member
+				this.codenameEditId = member.codenameEditable ? member.id : null
 				this.codenameInput = member.codenamePart || ""
 			},
+			closeManage: function () {
+				this.manageMember = null
+				this.codenameEditId = null
+			},
+			/** Chief/Commander ernennen (on) oder entziehen – Anzeige folgt der Serverantwort (neue Liste) */
+			setRole: function (role, member, on) {
+				if (role === 'Chief' ? !member.chiefEditable : !member.commanderEditable) return
+				if (on && (role === 'Chief' ? !this.canToggleChief(member) : !this.canToggleCommander(member))) return
+				if (role === 'Chief') mp.trigger('laptop_special_setChief', member.id, on)
+				else mp.trigger('laptop_special_setCommander', member.id, on)
+			},
+			// 13.12.2026: Codename eines Unit-Mitglieds der eigenen Fraktion (Server prüft Rang/Chief, Fraktion, Unit, Eindeutigkeit);
+			// SPECIAL-Verwaltung 15.12.2026: Eingabe im Fenster „Verwalten“ (openManage ersetzt openCodename)
 			// nur Buchstaben, groß (wie der Server speichert); Länge begrenzt maxlength
 			sanitizeCodename: function () {
 				this.codenameInput = this.codenameInput.replace(/[^\p{L}]/gu, '').toUpperCase()
@@ -495,19 +489,14 @@
 			canToggleCommander: function (member) {
 				return !!member.commanderEditable && ((!member.lead && !member.chief) || member.commander)
 			},
-			toggleRole: function (role, member, event) {
-				const on = !!event.target.checked
-				event.target.checked = role === 'Chief' ? member.chief : member.commander // Anzeige folgt der Serverantwort
-				mp.trigger('laptop_special_set' + role, member.id, on)
-			},
+			// SPECIAL-Verwaltung 15.12.2026: toggleRole (Kästchen in der Zeile) → setRole (Knöpfe im Fenster „Verwalten“)
 			saveCodename: function (member) {
 				if (this.codenameInput === "") return
 				mp.trigger('laptop_special_setCodename', member.id, this.codenameInput)
-				this.codenameEditId = null
 			},
 			removeCodename: function (member) {
 				mp.trigger('laptop_special_setCodename', member.id, "")
-				this.codenameEditId = null
+				this.codenameInput = ""
 			},
 			kick(member) {
 				if (this.specialMemberSettings.rank >= 10) {
@@ -548,121 +537,6 @@
 			},
 			saveDetail: function () {
 				mp.trigger('laptop_special_saveDetails', this.specialDetailPlayer.id, this.specialDetailPlayer.house, this.specialDetailPlayer.belong, this.specialDetailPlayer.note)
-			},
-			setStreifen: function(window, data){
-				if (window !== "streifen") return;
-				const parsedStreifen = JSON.parse(data);
-				const specialOnly = parsedStreifen.filter(s => s.createdInSpecial === true);
-				specialOnly.forEach(s => {
-					if (!s.status) {
-						s.status = "available";
-					}
-				});
-				const oldLength = this.streifen.length;
-				this.streifen = specialOnly;
-				if (this.showCreateModal && specialOnly.length > oldLength) {
-					this.showCreateModal = false;
-				}
-				if (this.selectedStreifen) {
-					const updated = this.streifen.find(s => s.id === this.selectedStreifen.id);
-					if (updated) {
-						this.selectedStreifen = updated;
-					} else {
-						this.selectedStreifen = null;
-					}
-				}
-			},
-			selectStreifen: function(s) {
-				this.selectedStreifen = s;
-			},
-			openCreateModal: function() {
-				this.showCreateModal = true;
-				this.newStreifenName = "";
-				this.newVehicleId = "";
-			},
-			closeCreateModal: function() {
-				this.showCreateModal = false;
-			},
-			openEditModal: function() {
-				if (!this.selectedStreifen) return;
-				this.editStreifenName = this.selectedStreifen.name;
-				this.editVehicleId = this.selectedStreifen.vehicleId;
-				this.showEditModal = true;
-			},
-			updateStreifen: function() {
-				if (!this.selectedStreifen) return;
-				const name = this.editStreifenName ? this.editStreifenName.trim() : "";
-				const id = this.editVehicleId ? Number(this.editVehicleId) : null;
-				if (!name || name.length < 2) return;
-				if (!id || isNaN(id) || id <= 0) return;
-				mp.trigger("laptop_special_streifen_update", this.selectedStreifen.id, name, id);
-				this.showEditModal = false;
-			},
-			createStreifen: function() {
-				const name = this.newStreifenName ? this.newStreifenName.trim() : "";
-				const id = this.newVehicleId ? Number(this.newVehicleId) : null;
-				if (!name || name.length < 2) return;
-				if (!id || isNaN(id) || id <= 0) return;
-				mp.trigger("laptop_special_streifen_create", name, id);
-				this.newStreifenName = "";
-				this.newVehicleId = "";
-				// Modal schließen und Streifen neu laden
-				this.showCreateModal = false;
-				mp.trigger('laptop_special_streifenActive');
-			},
-			addMember: function() {
-				if (!this.selectedStreifen) return;
-				const name = this.memberName ? this.memberName.trim().replace(/\s+/g, " ") : "";
-				if (!name || name.length < 3) return;
-				if (this.selectedStreifen.members && this.selectedStreifen.members.includes(name)) return;
-				mp.trigger("laptop_special_streifen_addMember", this.selectedStreifen.id, name);
-				this.showMemberModal = false;
-				this.memberName = "";
-			},
-			removeMember: function(name) {
-				if (!this.selectedStreifen) return;
-				mp.trigger("laptop_special_streifen_removeMember", this.selectedStreifen.id, name);
-			},
-			ortenStreifen: function() {
-				if (!this.selectedStreifen) return;
-				mp.trigger("laptop_special_streifen_orten", this.selectedStreifen.id);
-			},
-			anforderungSenden: function() {
-				if (!this.selectedStreifen) return;
-				mp.trigger("laptop_special_streifen_anforderung", this.selectedStreifen.id);
-			},
-			deleteStreifen: function() {
-				if (!this.selectedStreifen) return;
-				mp.trigger("laptop_special_streifen_delete", this.selectedStreifen.id);
-				this.selectedStreifen = null;
-			},
-			setStatus: function(status) {
-				if (!this.selectedStreifen) return;
-				mp.trigger("laptop_special_streifen_setStatus", this.selectedStreifen.id, status);
-			},
-			getStatusClass: function(status) {
-				if (status === 'available') return 'streifen_status_green';
-				if (status === 'busy') return 'streifen_status_yellow';
-				if (status === 'unavailable') return 'streifen_status_red';
-				return '';
-			},
-			getStatusText: function(status) {
-				if (status === 'available') return 'Verfügbar';
-				if (status === 'busy') return 'Einsatz';
-				if (status === 'unavailable') return 'Nicht verfügbar';
-				return status;
-			},
-			getStatusIcon: function(status) {
-				if (status === 'available') return 'fas fa-circle';
-				if (status === 'busy') return 'fas fa-circle';
-				if (status === 'unavailable') return 'fas fa-circle';
-				return 'fas fa-circle';
-			},
-			setEinsätze: function(window, data){
-				if (window !== "einsätze") return;
-				const parsedEinsätze = JSON.parse(data);
-				// Für Special: Alle Einsätze von LSPD, FIB, GOV, ARMY anzeigen
-				this.einsätze = parsedEinsätze;
 			},
             path: function(img){
                 return 'icons/laptop/'+img

@@ -8,7 +8,8 @@ import type { IvPlayer } from '../core/player';
 import * as SH from '../fraction/streifen';
 import type { Einsatz } from '../fraction/streifen';
 import { fractionCodename, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
-import { logService } from '../fraction/service-log';
+import { logService, logSpecialAction, type ServiceAction } from '../fraction/service-log';
+import { specialAccess } from './special';
 import { codenameFromDb, fullName, netDate, onlineByName, type CodenameCache } from './streifen';
 
 /**
@@ -22,16 +23,54 @@ import { codenameFromDb, fullName, netDate, onlineByName, type CodenameCache } f
  *   per ID).
  * Bug-Fix: Der 3-Sekunden-Timer der J-Taste löschte auch eine neuere ausstehende Eintragung (zweiter Einsatz
  * innerhalb von 3 s); jetzt nur die eigene.
+ *
+ * SPECIAL-Verwaltung/Einsatz 15.12.2026 (docs/specs/SPECIAL-verwaltung-einsatz.md, Betreiberwunsch „Einsatz app soll
+ * behörden übergreifend sein …“):
+ * - Jeder Einsatz hat eine Zugriffsliste (Einsatz.access, fraction/streifen.ts). Sehen, Eintragen, Austragen der eigenen
+ *   Streife und Marker: Fraktionen der Liste (wie bisher „nicht intern“), Bearbeiten/Löschen weiter nur die anlegende Fraktion.
+ * - Glocke (1199): Zugriff und Alarmierung für alle Exekutivbehörden SAPD, FIB, GOV, Army (bisher nur die eigene Fraktion).
+ * - Plus: die UI sendet die gewählten Staatsfraktionen (5. Argument „2,3,7“); die eigene ist immer dabei, nur 2/3/6/7 zählen.
+ *   Ohne 5. Argument wie bisher (intern → nur eigene, sonst alle).
+ * - Live-Aktualisierung an alle Fraktionen mit Zugriff; Special-Ansicht (gtf mit Zugriff auf die Special-App) erhält die
+ *   gemeinsame Liste mit 3. Argument 'special'.
+ * - Aktionen im Special Duty zusätzlich im Special-Duty-Protokoll (logSpecialAction).
  */
 const log = createLogger('laptop:einsatz');
 
 /** GetFactionIdForPrefix (Einsatz) */
 const PREFIX_FACTION: Record<string, number> = { lspd: 2, fib: 3, GOVERMENT: 6, army: 7 };
-export const EINSATZ_FRACTIONS = [2, 3, 6, 7];
+export const EINSATZ_FRACTIONS: number[] = [...SH.EINSATZ_ACCESS_FRACTIONS];
 export const inEinsatzService = (c: Character) => c.duty && EINSATZ_FRACTIONS.includes(c.fractionId);
-/** Sichtbar: nicht intern, eigene Fraktion, oder (Special/gtf) Einsatz von LSPD/FIB/GOV/ARMY */
+/**
+ * Sichtbar: Fraktion in der Zugriffsliste (SPECIAL-Verwaltung/Einsatz 15.12.2026; bisher „nicht intern oder eigene“),
+ * oder (Special/gtf, unverändert) Einsatz von LSPD/FIB/GOV/ARMY
+ */
 export const canSeeEinsatz = (c: Character, e: Einsatz) =>
-  !e.isFactionInternal || e.fractionID === c.fractionId || (c.gtf && EINSATZ_FRACTIONS.includes(e.fractionID));
+  e.access.includes(c.fractionId) || e.fractionID === c.fractionId || (c.gtf && EINSATZ_FRACTIONS.includes(e.fractionID));
+/** SPECIAL-Verwaltung/Einsatz 15.12.2026: Ansicht „Special Units“ der Einsatz-App – wie bisher der Reiter (Special-App + gtf) */
+export const specialEinsatzView = (c: Character | undefined): boolean => !!c && c.gtf && inEinsatzService(c) && specialAccess(c);
+/** Kennung der Special-Liste (3. Argument von laptop_einsatz_setData) */
+export const SPECIAL_EINSATZ_VIEW = 'special';
+
+/** SPECIAL-Verwaltung 15.12.2026: Einsatz-Aktion im Special Duty zusätzlich im Special-Duty-Protokoll */
+function logEinsatz(c: Character, action: ServiceAction, detail: string, target: string): void {
+  logService(c, action, detail, target); // LAPSTAFF 14.12.2026: Dienstprotokoll (unverändert)
+  if (c.specialduty) logSpecialAction(c, action, detail, target);
+}
+
+/** Zugriffsliste aus der UI („2,3,7“) – nur Exekutivbehörden; '' = keine Angabe (Bestand) */
+export function parseAccessList(raw: string): number[] | undefined {
+  const text = raw.trim();
+  if (!text) return undefined;
+  const ids = text
+    .split(',')
+    .map((t) => Number(t.trim()))
+    .filter((n) => Number.isInteger(n) && EINSATZ_FRACTIONS.includes(n));
+  return [...new Set(ids)];
+}
+/** Kurzbezeichnung der Fraktionen (Protokoll, Meldungen) */
+const ACCESS_LABEL: Readonly<Record<number, string>> = { 2: 'SAPD', 3: 'FIB', 6: 'GOV', 7: 'U.S. Army' };
+export const accessText = (access: readonly number[]): string => access.map((f) => ACCESS_LABEL[f] ?? String(f)).join(', ');
 
 /** GetCreatorDisplayName: Codename (bzw. Standardname) im Spezialdienst, sonst Vor- und Nachname */
 export function creatorDisplayName(c: Character | undefined): string {
@@ -78,6 +117,8 @@ async function einsatzJson(list: Einsatz[], cache: CodenameCache): Promise<strin
       createdAt: netDate(e.createdAt),
       registeredCount: SH.registeredCount(e.id),
       registeredStreifen,
+      // SPECIAL-Verwaltung/Einsatz 15.12.2026: Fraktionen mit Zugriff (Anzeige in der Einsatz-App)
+      access: [...e.access],
     });
   }
   return JSON.stringify(out);
@@ -90,9 +131,8 @@ export async function sendEinsaetze(p: IvPlayer, cache: CodenameCache = new Map(
   p.triggerEvent('laptop_einsatz_setData', 'einsätze', await einsatzJson(SH.einsaetzeForFaction(c.fractionId), cache));
 }
 
-/** SendEinsätzeSpecial: gemeinsame Einsätze von LSPD, FIB, GOV, ARMY (ohne Duplikate) */
-export async function sendEinsaetzeSpecial(p: IvPlayer, cache: CodenameCache = new Map()): Promise<void> {
-  if (!characterOf(p)) return;
+/** Gemeinsame Einsätze von LSPD, FIB, GOV, ARMY (ohne Duplikate) */
+function specialEinsaetze(): Einsatz[] {
   const list: Einsatz[] = [];
   const ids = new Set<number>();
   for (const f of EINSATZ_FRACTIONS) {
@@ -102,16 +142,45 @@ export async function sendEinsaetzeSpecial(p: IvPlayer, cache: CodenameCache = n
       list.push(e);
     }
   }
-  p.triggerEvent('laptop_einsatz_setData', 'einsätze', await einsatzJson(list, cache));
+  return list;
 }
 
-/** BroadcastEinsätze: an alle Online-Mitglieder der Fraktion */
-export async function broadcastEinsaetze(targetFactionId: number): Promise<void> {
+/**
+ * SendEinsätzeSpecial: gemeinsame Einsätze von LSPD, FIB, GOV, ARMY. SPECIAL-Verwaltung/Einsatz 15.12.2026: 3. Argument
+ * 'special', damit die Einsatz-App die Liste nur in der Ansicht „Special Units“ übernimmt.
+ */
+export async function sendEinsaetzeSpecial(p: IvPlayer, cache: CodenameCache = new Map()): Promise<void> {
+  if (!characterOf(p)) return;
+  p.triggerEvent('laptop_einsatz_setData', 'einsätze', await einsatzJson(specialEinsaetze(), cache), SPECIAL_EINSATZ_VIEW);
+}
+
+/**
+ * BroadcastEinsätze: an alle Online-Mitglieder der Fraktionen mit Zugriff. SPECIAL-Verwaltung/Einsatz 15.12.2026: statt
+ * nur der anlegenden Fraktion alle Fraktionen der Zugriffsliste (Zahl = nur diese Fraktion wie bisher); Listen je
+ * Fraktion einmal gebaut. Mitglieder mit Special-Ansicht erhalten zusätzlich die gemeinsame Liste.
+ */
+export async function broadcastEinsaetze(targets: number | readonly number[]): Promise<void> {
+  const fractions = typeof targets === 'number' ? [targets] : targets;
   const cache: CodenameCache = new Map();
+  const lists = new Map<number, Promise<string>>();
+  let special: Promise<string> | undefined;
   for (const ch of [...characters.values()]) {
     try {
       if (!ch?.player || !ch.player.exists) continue;
-      if (ch.fractionId === targetFactionId) await sendEinsaetze(ch.player, cache);
+      if (fractions.includes(ch.fractionId)) {
+        let json = lists.get(ch.fractionId);
+        if (!json) {
+          json = einsatzJson(SH.einsaetzeForFaction(ch.fractionId), cache);
+          lists.set(ch.fractionId, json);
+        }
+        const text = await json;
+        if (ch.player.exists) ch.player.triggerEvent('laptop_einsatz_setData', 'einsätze', text);
+      }
+      if (specialEinsatzView(ch)) {
+        special ??= einsatzJson(specialEinsaetze(), cache);
+        const text = await special;
+        if (ch.player.exists) ch.player.triggerEvent('laptop_einsatz_setData', 'einsätze', text, SPECIAL_EINSATZ_VIEW);
+      }
     } catch (e) {
       log.error('BroadcastEinsätze fehlgeschlagen', e);
     }
@@ -121,11 +190,14 @@ export async function broadcastEinsaetze(targetFactionId: number): Promise<void>
 /** Aktive Streife des Spielers (Mitglied, eigene Fraktion) */
 const activeStreifeOf = (fractionId: number, name: string) => SH.streifenByFaction(fractionId).find((s) => s.members && s.members.includes(name));
 
-/** NotifyEinsatzkräfte: Mitglieder in Streifen mit Status grün/gelb, J zum Eintragen (3 s) */
-function notifyEinsatzkraefte(fractionId: number, e: Einsatz): void {
+/**
+ * NotifyEinsatzkräfte: Mitglieder in Streifen mit Status grün/gelb, J zum Eintragen (3 s). SPECIAL-Verwaltung/Einsatz
+ * 15.12.2026: alle Fraktionen der Zugriffsliste (bisher nur die anlegende Fraktion) – Regel je Fraktion unverändert.
+ */
+function notifyEinsatzkraefte(fractions: readonly number[], e: Einsatz): void {
   for (const ch of characters.values()) {
-    if (!ch?.player || !ch.player.exists || ch.fractionId !== fractionId) continue;
-    const s = activeStreifeOf(fractionId, fullName(ch));
+    if (!ch?.player || !ch.player.exists || !fractions.includes(ch.fractionId)) continue;
+    const s = activeStreifeOf(ch.fractionId, fullName(ch));
     if (!s) continue;
     if (s.status !== 'available' && s.status !== 'busy') continue;
     notify(ch.player, 'blue', 'Einsatz', `Neuer Einsatz: ${e.name} - Drücke J zum Eintragen!`);
@@ -180,30 +252,38 @@ function takeNotifySlot(p: IvPlayer, characterId: number): boolean {
   return true;
 }
 
-/** laptop_einsatz_create */
-export async function createEinsatz(p: IvPlayer, name: string, cap: number, isFactionInternal: boolean, notifyForces: boolean): Promise<void> {
+/**
+ * laptop_einsatz_create. SPECIAL-Verwaltung/Einsatz 15.12.2026: `accessRaw` = gewählte Staatsfraktionen („2,3,7“) aus
+ * dem Plus-Fenster; serverseitig auf 2/3/6/7 begrenzt, eigene Fraktion immer dabei. Leer = Bestand (Kästchen „intern“).
+ */
+export async function createEinsatz(p: IvPlayer, name: string, cap: number, isFactionInternal: boolean, notifyForces: boolean, accessRaw = ''): Promise<void> {
   const c = characterOf(p);
   if (!c || !inEinsatzService(c)) return;
   if (!name || !name.trim()) return notify(p, 'red', 'Einsatz', 'Name ungültig!');
   if (cap <= 0) return notify(p, 'red', 'Einsatz', 'Cap muss größer als 0 sein!');
   if (notifyForces && !takeNotifySlot(p, c.characterId)) return;
-  const e = SH.createEinsatz(name.trim(), cap, c.fractionId, isFactionInternal, creatorDisplayName(c));
-  logService(c, 'mission_create', `Cap ${cap}${isFactionInternal ? ', intern' : ''}`, e.name); // LAPSTAFF 14.12.2026
+  const e = SH.createEinsatz(name.trim(), cap, c.fractionId, isFactionInternal, creatorDisplayName(c), parseAccessList(accessRaw));
+  // LAPSTAFF 14.12.2026 (Text wie bisher); seit 15.12.2026 mit den Fraktionen bei geteiltem Zugriff
+  logEinsatz(c, 'mission_create', `Cap ${cap}${e.isFactionInternal ? ', intern' : e.access.length < EINSATZ_FRACTIONS.length ? `, Zugriff ${accessText(e.access)}` : ''}`, e.name);
   notify(p, 'green', 'Einsatz', 'Einsatz erstellt!');
-  if (notifyForces) notifyEinsatzkraefte(c.fractionId, e);
-  await broadcastEinsaetze(c.fractionId);
+  if (notifyForces) notifyEinsatzkraefte(e.access, e);
+  await broadcastEinsaetze(e.access);
 }
 
-/** laptop_einsatz_bell: Einsatz 1199 (Cap 33), immer mit Benachrichtigung */
+/**
+ * laptop_einsatz_bell: Einsatz 1199 (Cap 33), immer mit Benachrichtigung. SPECIAL-Verwaltung/Einsatz 15.12.2026
+ * (Betreiberwunsch „wenn man auf die glocke klickt sollen alle exekutivbehörden sprich PD, FIB, GOV und Army den einsatz
+ * bekommen“): Zugriff, Alarmierung und Live-Liste für SAPD, FIB, GOV und Army.
+ */
 export async function bellEinsatz(p: IvPlayer): Promise<void> {
   const c = characterOf(p);
   if (!c || !inEinsatzService(c)) return;
   if (!takeNotifySlot(p, c.characterId)) return;
-  const e = SH.createEinsatz('1199', 33, c.fractionId, false, creatorDisplayName(c));
-  logService(c, 'mission_create', 'Glocke (1199)', e.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
+  const e = SH.createEinsatz('1199', 33, c.fractionId, false, creatorDisplayName(c), EINSATZ_FRACTIONS);
+  logEinsatz(c, 'mission_create', 'Glocke (1199)', e.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notify(p, 'green', 'Einsatz', 'Einsatz 1199 erstellt!');
-  notifyEinsatzkraefte(c.fractionId, e);
-  await broadcastEinsaetze(c.fractionId);
+  notifyEinsatzkraefte(e.access, e);
+  await broadcastEinsaetze(e.access);
 }
 
 /** laptop_einsatz_update */
@@ -217,9 +297,9 @@ export async function updateEinsatz(p: IvPlayer, einsatzId: number, name: string
   const current = SH.registeredCount(einsatzId);
   if (cap < current) return notify(p, 'red', 'Einsatz', `Cap kann nicht kleiner als aktuelle Registrierungen (${current}) sein!`);
   SH.updateEinsatz(einsatzId, name.trim(), cap);
-  logService(c, 'mission_edit', `Cap ${cap}`, name.trim()); // LAPSTAFF 14.12.2026: Dienstprotokoll
+  logEinsatz(c, 'mission_edit', `Cap ${cap}`, name.trim()); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notify(p, 'green', 'Einsatz', 'Einsatz aktualisiert!');
-  await broadcastEinsaetze(c.fractionId);
+  await broadcastEinsaetze(e.access); // SPECIAL-Verwaltung/Einsatz 15.12.2026: alle Fraktionen mit Zugriff
 }
 
 /** laptop_einsatz_delete */
@@ -230,9 +310,9 @@ export async function deleteEinsatz(p: IvPlayer, einsatzId: number): Promise<voi
   if (!e || e.fractionID !== c.fractionId) return notify(p, 'red', 'Einsatz', 'Einsatz nicht gefunden!');
   const einsatzName = e.name;
   SH.deleteEinsatz(einsatzId);
-  logService(c, 'mission_delete', '', einsatzName); // LAPSTAFF 14.12.2026: Dienstprotokoll
+  logEinsatz(c, 'mission_delete', '', einsatzName); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notify(p, 'green', 'Einsatz', `Einsatz '${einsatzName}' gelöscht!`);
-  await broadcastEinsaetze(c.fractionId);
+  await broadcastEinsaetze(e.access); // SPECIAL-Verwaltung/Einsatz 15.12.2026: alle Fraktionen mit Zugriff
 }
 
 /** laptop_einsatz_register: aktive Streife des Spielers eintragen */
@@ -253,9 +333,9 @@ export async function registerStreifen(p: IvPlayer, einsatzId: number): Promise<
     return online ? creatorDisplayName(online) : m;
   });
   if (SH.registerStreife(einsatzId, s.id, s.name, display)) {
-    logService(c, 'mission_join', `Streife ${s.name}`, e.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
+    logEinsatz(c, 'mission_join', `Streife ${s.name}`, e.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
     notify(p, 'green', 'Einsatz', 'Streife erfolgreich registriert!');
-    await broadcastEinsaetze(e.fractionID);
+    await broadcastEinsaetze(e.access); // SPECIAL-Verwaltung/Einsatz 15.12.2026: alle Fraktionen mit Zugriff
   } else {
     notify(p, 'red', 'Einsatz', 'Registrierung fehlgeschlagen!');
   }
@@ -271,9 +351,9 @@ export async function unregisterStreifen(p: IvPlayer, einsatzId: number, streife
   const allowed = e && (e.fractionID === c.fractionId || (canSeeEinsatz(c, e) && ownStreife?.id === streifenId));
   if (!e || !allowed) return notify(p, 'red', 'Einsatz', 'Einsatz nicht gefunden!');
   if (SH.unregisterStreife(einsatzId, streifenId)) {
-    logService(c, 'mission_leave', `Streife #${streifenId}`, e.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
+    logEinsatz(c, 'mission_leave', `Streife #${streifenId}`, e.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
     notify(p, 'green', 'Einsatz', 'Streife erfolgreich ausgetragen!');
-    await broadcastEinsaetze(e.fractionID);
+    await broadcastEinsaetze(e.access); // SPECIAL-Verwaltung/Einsatz 15.12.2026: alle Fraktionen mit Zugriff
   } else {
     notify(p, 'red', 'Einsatz', 'Austragung fehlgeschlagen!');
   }
@@ -317,8 +397,9 @@ export function registerLaptopEinsatz(): void {
   const cap = arg.int(-2_147_483_648, 2_147_483_647);
   onClient('laptop_einsatz_load', [] as const, (p) => loadEinsaetze(p));
   onClient('laptop_einsatz_loadFor', [arg.optional(arg.str(32), '')] as const, (p, prefix) => loadEinsaetzeFor(p, prefix));
-  onClient('laptop_einsatz_create', [arg.str(100), cap, arg.optional(arg.bool(), false), arg.optional(arg.bool(), false)] as const, (p, n, c, internal, nf) =>
-    createEinsatz(p, n, c, internal, nf),
+  // SPECIAL-Verwaltung/Einsatz 15.12.2026: 5. Argument (optional) = Fraktionen mit Zugriff („2,3,7“)
+  onClient('laptop_einsatz_create', [arg.str(100), cap, arg.optional(arg.bool(), false), arg.optional(arg.bool(), false), arg.optional(arg.str(32), '')] as const, (p, n, c, internal, nf, access) =>
+    createEinsatz(p, n, c, internal, nf, access),
   );
   onClient('laptop_einsatz_bell', [] as const, (p) => bellEinsatz(p));
   onClient('laptop_einsatz_update', [id, arg.str(100), cap] as const, (p, e, n, c) => updateEinsatz(p, e, n, c));

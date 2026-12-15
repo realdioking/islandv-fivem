@@ -409,6 +409,7 @@ describe('Einsätze', () => {
         createdAt: expect.any(String),
         registeredCount: 0,
         registeredStreifen: [],
+        access: [2], // SPECIAL-Verwaltung/Einsatz 15.12.2026: intern = nur die eigene Fraktion
       },
     ]);
     expect(to(3, 'laptop_einsatz_setData')).toHaveLength(0);
@@ -560,5 +561,110 @@ describe('Einsätze', () => {
     await call('laptop_einsatz_requestMarker', 3, 1);
     expect(notes(2)).toEqual(['Fred Test hat euch angefordert!']);
     expect(to(2, 'player_setwaypoint')[0]!.args).toEqual([1, 2]);
+  });
+});
+
+/*
+ * SPECIAL-Verwaltung/Einsatz 15.12.2026 (docs/specs/SPECIAL-verwaltung-einsatz.md): Einsätze behördenübergreifend –
+ * Zugriffsliste je Einsatz, Glocke an alle Exekutivbehörden, Special-Ansicht und Special-Duty-Protokoll.
+ */
+describe('Einsatz behördenübergreifend (SPECIAL-Verwaltung)', () => {
+  let army: Ch; // 6: Army Rang 6
+  let gov: Ch; // 7: GOV Rang 6
+  beforeAll(async () => {
+    const { players } = await import('../src/server/core/player');
+    const mk = (src: number, fid: number, first: string): Ch => {
+      const p = players.get(src);
+      p.accountId = src * 10;
+      const c = new chars.Character(p, p.accountId, src * 100);
+      Object.assign(c, { firstname: first, lastname: 'Test', loaded: true, fractionId: fid, fracRank: 6 });
+      chars.characters.set(p.accountId, c);
+      return c;
+    };
+    army = mk(6, 7, 'Alex');
+    gov = mk(7, 6, 'Gina');
+  });
+  beforeEach(() => {
+    for (const c of [army, gov]) Object.assign(c, { duty: true, specialduty: false, gtf: false });
+  });
+  const ids = (src: number) => ((data(src, 'laptop_einsatz_setData', 'einsätze') ?? []) as { id: number }[]).map((e) => e.id);
+
+  it('Zugriffsliste: nur 2/3/6/7, eigene immer; leer = Bestand (intern → eigene, sonst alle)', () => {
+    expect(ST.normalizeEinsatzAccess(2, false)).toEqual([2, 3, 6, 7]);
+    expect(ST.normalizeEinsatzAccess(2, true)).toEqual([2]);
+    expect(ST.normalizeEinsatzAccess(3, false, [7])).toEqual([3, 7]);
+    expect(LE.parseAccessList('7, 3 ,99,1,abc,7')).toEqual([7, 3]);
+    expect(LE.parseAccessList('')).toBeUndefined();
+  });
+
+  it('Plus mit Auswahl SAPD+Army: Army sieht und darf eintragen, FIB/GOV nicht; Bearbeiten/Löschen nur die anlegende Fraktion', async () => {
+    await call('laptop_einsatz_create', 1, 'Hafen', 6, false, false, '7');
+    const e = ST.allEinsaetze()[0]!;
+    expect(e).toMatchObject({ name: 'Hafen', fractionID: 2, access: [2, 7], isFactionInternal: false });
+    // Live-Liste an SAPD und Army, nicht an FIB/GOV
+    expect(ids(1)).toEqual([e.id]);
+    expect(ids(6)).toEqual([e.id]);
+    expect(to(3, 'laptop_einsatz_setData')).toHaveLength(0);
+    expect(to(7, 'laptop_einsatz_setData')).toHaveLength(0);
+    await call('laptop_einsatz_load', 3);
+    expect(data(3, 'laptop_einsatz_setData', 'einsätze')).toEqual([]);
+    // Army trägt die eigene Streife ein
+    const s = ST.createStreife('Army-1', 0, 7, 'Alex Test');
+    ST.addStreifenMember(s.id, 'Alex Test');
+    await call('laptop_einsatz_register', 6, e.id);
+    expect(ST.einsatzById(e.id)!.registeredStreifen.map((r) => r.streifenId)).toEqual([s.id]);
+    // FIB darf nicht eintragen
+    const f = ST.createStreife('FIB-1', 0, 3, 'Fred Test');
+    ST.addStreifenMember(f.id, 'Fred Test');
+    await call('laptop_einsatz_register', 3, e.id);
+    expect(ST.einsatzById(e.id)!.registeredStreifen.map((r) => r.streifenId)).toEqual([s.id]);
+    // Army darf nicht bearbeiten/löschen
+    await call('laptop_einsatz_update', 6, e.id, 'Umbenannt', 3);
+    await call('laptop_einsatz_delete', 6, e.id);
+    expect(ST.einsatzById(e.id)).toMatchObject({ name: 'Hafen', cap: 6 });
+  });
+
+  it('Kästchen „intern“ ohne Auswahl wie bisher: nur die eigene Fraktion', async () => {
+    await call('laptop_einsatz_create', 6, 'Basis', 4, true, false);
+    expect(ST.allEinsaetze()[0]).toMatchObject({ fractionID: 7, access: [7], isFactionInternal: true });
+    expect(to(1, 'laptop_einsatz_setData')).toHaveLength(0);
+  });
+
+  it('Glocke: 1199 an alle Exekutivbehörden – Zugriff, Live-Liste und Alarmierung der Streifen von SAPD, FIB, GOV und Army', async () => {
+    const sapd = ST.createStreife('Adam-1', 0, 2, 'Ben Test');
+    ST.addStreifenMember(sapd.id, 'Ben Test');
+    const fibS = ST.createStreife('FIB-1', 0, 3, 'Fred Test');
+    ST.addStreifenMember(fibS.id, 'Fred Test');
+    const armyS = ST.createStreife('Army-1', 0, 7, 'Alex Test');
+    ST.addStreifenMember(armyS.id, 'Alex Test');
+    const govS = ST.createStreife('GOV-1', 0, 6, 'Gina Test');
+    ST.addStreifenMember(govS.id, 'Gina Test');
+    ST.setStreifenStatus(govS.id, 'unavailable'); // Regel unverändert: nur grün/gelb
+    await call('laptop_einsatz_bell', 1);
+    const e = ST.allEinsaetze()[0]!;
+    expect(e).toMatchObject({ name: '1199', cap: 33, access: [2, 3, 6, 7] });
+    for (const src of [1, 2, 3, 6, 7]) expect(ids(src)).toEqual([e.id]);
+    expect(to(5, 'laptop_einsatz_setData')).toHaveLength(0); // LSMC nicht
+    const alarm = 'Neuer Einsatz: 1199 - Drücke J zum Eintragen!';
+    expect(notes(2)).toContain(alarm);
+    expect(notes(3)).toContain(alarm);
+    expect(notes(6)).toContain(alarm);
+    expect(notes(7)).not.toContain(alarm);
+    // J-Taste der Army trägt die Army-Streife ein
+    await call('laptop_einsatz_quickRegister', 6);
+    expect(ST.einsatzById(e.id)!.registeredStreifen.map((r) => r.streifenId)).toEqual([armyS.id]);
+  });
+
+  it('Special-Ansicht: gtf mit Special-Zugriff erhält die gemeinsame Liste mit Kennung „special“', async () => {
+    fib.gtf = true;
+    fib.specialduty = true;
+    expect(LE.specialEinsatzView(fib)).toBe(true);
+    expect(LE.specialEinsatzView(lspd)).toBe(false);
+    await call('laptop_einsatz_create', 1, 'Intern', 3, true, false);
+    const tagged = to(3, 'laptop_einsatz_setData').filter((x) => x.args[2] === 'special');
+    expect(tagged).toHaveLength(1);
+    expect((JSON.parse(String(tagged[0]!.args[1])) as { name: string }[]).map((x) => x.name)).toEqual(['Intern']);
+    // die normale Liste (ohne Kennung) bekommt FIB für einen SAPD-internen Einsatz nicht
+    expect(to(3, 'laptop_einsatz_setData').filter((x) => x.args[2] === undefined)).toHaveLength(0);
   });
 });

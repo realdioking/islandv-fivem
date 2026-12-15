@@ -84,6 +84,8 @@ export const SERVICE_CATEGORIES = {
   gebiet: 'Gebiete & Schutzgeld',
   firma: 'Firma (Preise, Käufe, Einstellungen)',
   geldwaesche: 'Geldwäsche',
+  // SPECIAL-Verwaltung 15.12.2026: Ernennungen, Aufnahme/Entfernen und Codenamen der Special Units (nur Special-Protokoll)
+  special: 'Special Units (Ernennungen, Mitglieder, Codenamen)',
 } as const;
 export type ServiceCategory = keyof typeof SERVICE_CATEGORIES;
 
@@ -91,12 +93,16 @@ export type ServiceCategory = keyof typeof SERVICE_CATEGORIES;
  * ORGACT 14.12.2026: Filterauswahl je Laptop – Staatsfraktionen wie bisher (+ Kasse/Lager), Gangs und Unternehmen nur
  * ihre wichtigen Aktionen (Betreiber: „Protokoll falls nur irgendwas wichtiges“).
  */
-export type ServiceLogScope = 'state' | 'gang' | 'business';
+export type ServiceLogScope = 'state' | 'gang' | 'business' | 'special';
 const ORG_ONLY: readonly string[] = ['gangwar', 'gebiet', 'firma', 'geldwaesche'];
+/** SPECIAL-Verwaltung 15.12.2026: Filtergruppe nur im Special-Duty-Protokoll (Staatsfraktionen-Auswahl unverändert) */
+const SPECIAL_ONLY: readonly string[] = ['special'];
 export const SCOPE_CATEGORIES: Readonly<Record<ServiceLogScope, readonly ServiceCategory[]>> = {
-  state: (Object.keys(SERVICE_CATEGORIES) as ServiceCategory[]).filter((k) => !ORG_ONLY.includes(k)),
+  state: (Object.keys(SERVICE_CATEGORIES) as ServiceCategory[]).filter((k) => !ORG_ONLY.includes(k) && !SPECIAL_ONLY.includes(k)),
   gang: ['verwaltung', 'kasse', 'lager', 'gangwar', 'gebiet'],
   business: ['verwaltung', 'kasse', 'firma', 'geldwaesche'],
+  // SPECIAL-Verwaltung 15.12.2026: nur Aktionen innerhalb des Special Duty (Betreiberwunsch)
+  special: ['dienst', 'streife', 'einsatz', 'special'],
 };
 /** Fraktion → Anzeige-Bereich (Gang = wie die Darknet-App ab ID 11) */
 export const scopeOfFraction = (fractionId: number): ServiceLogScope => (isActivityGang(fractionId) ? 'gang' : 'state');
@@ -111,8 +117,9 @@ export const SERVICE_ACTIONS = {
   akte_case_create: a('Fall angelegt', 'akte'),
   akte_case_edit: a('Fall bearbeitet', 'akte'),
   akte_case_delete: a('Fall gelöscht', 'akte'),
-  akte_case_review_on: a('Fallüberprüfung markiert', 'akte'),
-  akte_case_review_off: a('Fallüberprüfung aufgehoben', 'akte'),
+  // AKTEKLAERUNG 15.12.2026: Anzeige „Akte in Klärung“ (Schlüssel bleiben – bereits gespeicherte Einträge behalten ihren Text)
+  akte_case_review_on: a('Akte in Klärung gesetzt', 'akte'),
+  akte_case_review_off: a('Akte in Klärung aufgehoben', 'akte'),
   // Strafen / Bußgelder
   fine_issue: a('Bußgeld/Strafe vergeben', 'strafe'),
   // Lizenzen
@@ -204,6 +211,14 @@ export const SERVICE_ACTIONS = {
   business_setting: a('Einstellung geändert', 'firma'),
   business_purchase: a('Kauf aus der Firmenkasse', 'firma'),
   laundering: a('Geld über die Firma gewaschen', 'geldwaesche'),
+  // SPECIAL-Verwaltung 15.12.2026: Special Units (fraction/special-unit.ts logUnitChange, nur owner_type 2)
+  special_member_add: a('In die Special Unit aufgenommen', 'special'),
+  special_member_remove: a('Aus der Special Unit entfernt', 'special'),
+  special_chief_set: a('Zum Chief ernannt', 'special'),
+  special_chief_remove: a('Chief entzogen', 'special'),
+  special_commander_set: a('Zum Commander ernannt', 'special'),
+  special_commander_remove: a('Commander entzogen', 'special'),
+  special_codename: a('Codename geändert', 'special'),
 } as const;
 export type ServiceAction = keyof typeof SERVICE_ACTIONS;
 
@@ -245,7 +260,24 @@ export function logService(actor: ServiceActor | null | undefined, action: Servi
 /** ORGACT 14.12.2026: Spalte owner_type (V098) – 0 = Fraktion (faction_id = fraction.id), 1 = Unternehmen (business.id) */
 export const OWNER_FRACTION = 0;
 export const OWNER_BUSINESS = 1;
-export type OwnerType = typeof OWNER_FRACTION | typeof OWNER_BUSINESS;
+/**
+ * SPECIAL-Verwaltung 15.12.2026: 2 = Special-Duty-Protokoll der Special Unit (faction_id = Fraktion der Unit). Spalte ist
+ * TINYINT UNSIGNED (V098) – keine Migration nötig. Bestandszeilen (0/1) bleiben unverändert.
+ */
+export const OWNER_SPECIAL = 2;
+export type OwnerType = typeof OWNER_FRACTION | typeof OWNER_BUSINESS | typeof OWNER_SPECIAL;
+/** Dienst-Aktionen aus dem Fraktionsprotokoll, die zusätzlich im Special-Duty-Protokoll erscheinen (ohne Doppel-Schreiben) */
+export const SPECIAL_DUTY_FRACTION_ACTIONS: readonly ServiceAction[] = ['special_on', 'special_off'];
+
+/**
+ * SPECIAL-Verwaltung 15.12.2026: Aktion innerhalb des Special Duty bzw. der Special-Unit-Verwaltung protokollieren
+ * (owner_type 2, faction_id = Fraktion des Handelnden). Fire-and-forget wie logService. Die Bedingung „im Special Duty“
+ * prüft der Aufrufer (Streifen/Einsätze), Ernennungen/Aufnahme/Codenamen werden immer erfasst.
+ */
+export function logSpecialAction(actor: ServiceActor | null | undefined, action: ServiceAction, detail: unknown = '', target: unknown = ''): void {
+  if (!actor) return;
+  writeLog(OWNER_SPECIAL, actor.fractionId, actor.characterId, action, detail, target);
+}
 
 /** ORGACT 14.12.2026: wichtige Aktion eines Unternehmensmitglieds protokollieren (Unternehmen = `businessId` des Handelnden) */
 export type BusinessActor = Pick<Character, 'characterId' | 'businessId'>;
@@ -361,6 +393,11 @@ export async function serviceLogPage(
   // ORGACT 14.12.2026: owner_type (V098): 0 = Fraktion, 1 = Unternehmen (`fractionId` ist dann die business.id)
   const where = ['`owner_type` = ?', '`faction_id` = ?', '`character_id` = ?', '`created_at` >= ?'];
   const params: (string | number)[] = [opts.ownerType ?? OWNER_FRACTION, fractionId, characterId, since];
+  if (opts.ownerType === OWNER_SPECIAL) {
+    // SPECIAL-Verwaltung 15.12.2026: Special-Protokoll + Special-Duty an/aus aus dem Fraktionsprotokoll (dort einmal geschrieben)
+    where[0] = `(\`owner_type\` = ? OR (\`owner_type\` = ? AND \`action\` IN (${SPECIAL_DUTY_FRACTION_ACTIONS.map(() => '?').join(', ')})))`;
+    params.splice(1, 0, OWNER_FRACTION, ...SPECIAL_DUTY_FRACTION_ACTIONS);
+  }
   if (opts.category) {
     const actions = actionsOf(opts.category);
     where.push(`\`action\` IN (${actions.map(() => '?').join(', ')})`);

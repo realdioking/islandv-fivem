@@ -25,10 +25,10 @@ Betreiberwunsch: zugänglich, kein Hardcore-RP, alle Zahlen live änderbar (/set
 
 ## 2. Anwaltszulassung
 - **Erteilen/Entziehen:** DOJ im Dienst mit Einzelrecht `lawyerLicense` (Standard Leitung, `doj.lawyerLicenseMinRank` = 10). Auch an Zivilisten. Befristung 0 (unbefristet) … `doj.lawyerLicenseMaxDays` (90). Eine gültige Zulassung je Charakter. Mail an den Betroffenen bei Erteilung und Entzug; Entzug beendet alle Mandate.
-- **Anwaltsausweis:** Laptop › Justiz › „Anwaltsausweis zeigen“ – vorhandenes Ausweisfenster (`DutyID`, jetzt mit optionalen Beschriftungen) an sich selbst und alle in 2 m (gleiche Dimension).
+- **Anwaltsausweis – entfernt (15.12.2026, Betreiberentscheidung):** „Über die Justiz App brauch man nicht Anwaltsausweis zeigen können, es reicht wenn wir es in die Lizenzen mit rein nehmen“. Knopf in `JUSTICE.vue`, Ereignis `laptop_justice_showLicense` (Server `justice/app.ts`, Client-Weiterleitung `JUSTICE_ACTIONS`) und `showLawyerId`/`lawyerIdJson` (`justice/lawyers.ts`) sind entfernt; die Justiz-App verweist auf das X-Menü. Vorgezeigt wird nur noch über „Lizenzen zeigen“ (s. u.). Die optionalen `DutyID`-Beschriftungen bleiben im Ausweisfenster (ungenutzt, keine Wirkung).
 - **Mandat:** Anwalt sucht einen Online-Spieler und fragt an (Ja/Nein-Fenster, 5 Min.). Nach Zustimmung `doj.mandateDays` (7) Tage Akteneinsicht: offene Straftaten, Haftzeit/Bußgeldsumme, Lizenzen/Sperren, aktive Haftbefehle, offene Kaution. **Nicht** sichtbar (Festlegung): interne Polizeinotiz, Fingerabdruck, Haus/Zugehörigkeit. Beide Seiten können das Mandat beenden.
 - **Anwaltsliste:** für alle in Laptop › Justiz (Name, Zulassungsnr. `SA-00001`, Telefonnummer klickbar, online-Punkt). Zeigt nur gültige Zulassungen (SQL: nicht entzogen, nicht abgelaufen) mit „zugelassen bis …“ bzw. „unbefristet zugelassen“ (Prüfung 14.12.2026: unverändert korrekt).
-- **Zulassung unter „Lizenzen“ (14.12.2026, Betreiberwunsch):** Der Anwaltsausweis bleibt; zusätzlich erscheint die Zulassung überall, wo Lizenzen angezeigt werden:
+- **Zulassung unter „Lizenzen“ (14.12.2026, Betreiberwunsch; seit 15.12.2026 einziger Nachweis):** Die Zulassung erscheint überall, wo Lizenzen angezeigt werden (Prüfung 15.12.2026: `interaction/documents.ts licensesJson` liefert `lawyer`/`lawyerUntil` aus `cachedLawyerLicense` mit Ablaufprüfung, `Licenses.vue` zeigt die Gültigkeit – Test `tests/justice.test.ts`). Die Erteilungsmail verweist darauf:
   - *Lizenzen-Dokument* (Inventar/X-Menü „Lizenzen zeigen“, `Licenses.vue`): Eintrag „Anwalt“ neben dem Jagdschein – „Gültig bis TT.MM.JJJJ“, „Gültig (unbefristet)“ oder „-“. Im Zivildienst (Tarndaten) immer „-“; im Staatsdienst wie die übrigen Lizenzen echt (Name „Unbekannt“). Beide Designs (keine neue CSS-Farbe).
   - *Akte* (alle Fraktions-Laptops über `AKTE.vue`): Lizenzeintrag ID 10 „Anwaltszulassung“, „Vorhanden (bis TT.MM.JJJJ HH:MM)“ bzw. „Vorhanden (unbefristet)“. Keine Knöpfe; Entziehen/Sperren/Ausstellen mit ID 10 lehnt der Server ab („Ungültige Lizenz-ID!“) – verwaltet wird nur über das DOJ.
   - *Mandantenakte* (Justiz): Chip „Anwaltszulassung (bis …)“.
@@ -50,7 +50,7 @@ Betreiberwunsch: zugänglich, kein Hardcore-RP, alle Zahlen live änderbar (/set
 `justice_bails`, `justice_lawyer_licenses`, `justice_mandates`, `justice_search_warrants`, `justice_search_log`.
 
 ## Events (Client → Server, alle mit Argumentprüfung und Ratenlimit)
-`laptop_justice_open|bails|prisoners|setBail|cancelBail|payBail|searchPerson|searchOnline|licenses|grantLicense|revokeLicense|showLicense|requestMandate|endMandate|clientFile|warrants|requestWarrant|decideWarrant|warrantLog`, `yesNo_lawyerMandate` (nur nach Anfrage). Antwort: `laptop_justice_setData(win, json)`.
+`laptop_justice_open|bails|prisoners|setBail|cancelBail|payBail|searchPerson|searchOnline|licenses|grantLicense|revokeLicense|requestMandate|endMandate|clientFile|warrants|requestWarrant|decideWarrant|warrantLog`, `yesNo_lawyerMandate` (nur nach Anfrage). Antwort: `laptop_justice_setData(win, json)`. (`showLicense` am 15.12.2026 entfernt.)
 Hooks: `hooks.itemMoved` (neu, nach jedem erfolgreichen Verschieben), Setter `setHouseWarrantHooks` / `setStorageWarrantHooks`.
 
 ## Befehle

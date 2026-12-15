@@ -26,9 +26,9 @@
                         <div v-if="license" class="ju_box ju_box_own">
                             <div class="ju_box_title"><i class="fas fa-balance-scale"></i> Deine Anwaltszulassung {{ license.number }}</div>
                             <div class="ju_meta">Gültig {{ license.expiresAt ? 'bis ' + license.expiresAt : 'unbefristet' }} · erteilt von {{ license.issuedBy }} am {{ license.issuedAt }}</div>
-                            <div class="ju_row_actions">
-                                <button class="support_emergency_btn_blue ju_btn" @click="act('showLicense')"><i class="fas fa-id-badge"></i> Anwaltsausweis zeigen (2 m)</button>
-                            </div>
+                            <!-- 15.12.2026 Betreiberentscheidung: Knopf „Anwaltsausweis zeigen“ entfernt – die Zulassung steht mit Gültigkeit
+                                 unter „Lizenzen“ (X-Menü „Lizenzen zeigen“, Licenses.vue) wie ein Führerschein -->
+                            <div class="ju_meta"><i class="fas fa-id-card"></i> Vorzeigen über das X-Menü „Lizenzen zeigen“ (Eintrag „Anwalt“ mit Gültigkeit).</div>
                             <div class="ju_sub">Mandanten</div>
                             <div v-if="!clients.length" class="ju_empty">Keine laufenden Mandate.</div>
                             <div v-for="m in clients" :key="'c' + m.id" class="ju_row">
@@ -49,12 +49,12 @@
                             </div>
                             <div v-if="clientFileData" class="ju_box ju_file">
                                 <div class="ju_box_title">Akte {{ clientFileData.name }} <button class="support_emergency_btn_blue ju_btn ju_right" @click="clientFileData = null">Schließen</button></div>
-                                <div class="ju_meta">Offene Haftzeit: {{ clientFileData.crimeTime }} HE · Bußgelder: {{ $money(clientFileData.crimePay) }} $<span v-if="clientFileData.reviewTime || clientFileData.reviewPay"> · in Fallüberprüfung (zählt nicht): {{ clientFileData.reviewTime || 0 }} HE, {{ $money(clientFileData.reviewPay || 0) }} $</span></div>
+                                <div class="ju_meta">Offene Haftzeit: {{ clientFileData.crimeTime }} HE · Bußgelder: {{ $money(clientFileData.crimePay) }} $<span v-if="clientFileData.reviewTime || clientFileData.reviewPay"> · in Klärung (zählt nicht): {{ clientFileData.reviewTime || 0 }} HE, {{ $money(clientFileData.reviewPay || 0) }} $</span></div>
                                 <div v-if="clientFileData.bail" class="ju_warn">Offene Kaution #{{ clientFileData.bail.id }}: {{ $money(clientFileData.bail.amount) }} $ – {{ clientFileData.bail.reason }}</div>
                                 <div v-for="w in clientFileData.warrants" :key="'w' + w.id" class="ju_warn">Aktiver Haftbefehl #{{ w.id }} ({{ w.crimes.join(', ') }}) – bis {{ w.expiresAt }}</div>
                                 <div class="ju_sub">Straftaten</div>
                                 <div v-if="!clientFileData.crimes.length" class="ju_empty">Keine offenen Straftaten.</div>
-                                <div v-for="(x, i) in clientFileData.crimes" :key="'x' + i" class="ju_line">{{ x.date }} · <template v-if="x.caseTitle">[{{ x.caseTitle }}{{ x.review ? " – Fallüberprüfung" : "" }}] </template>{{ x.reason }} – {{ x.name }} ({{ x.he }} HE, {{ $money(x.price) }} $)</div>
+                                <div v-for="(x, i) in clientFileData.crimes" :key="'x' + i" class="ju_line">{{ x.date }} · <template v-if="x.caseTitle">[{{ x.caseTitle }}{{ x.review ? " – in Klärung" : "" }}] </template>{{ x.reason }} – {{ x.name }} ({{ x.he }} HE, {{ $money(x.price) }} $)</div>
                                 <div class="ju_sub">Lizenzen</div>
                                 <div class="ju_chips">
                                     <span v-for="(l, i) in clientFileData.licenses" :key="'l' + i" :class="['ju_chip', l.has ? 'ju_chip_ok' : '', l.ban ? 'ju_chip_ban' : '']">{{ l.name }}{{ l.ban ? ' (Sperre bis ' + l.ban + ')' : '' }}{{ l.has && l.until ? ' (' + l.until + ')' : '' }}</span><!-- 14.12.2026: until = Gültigkeit der Anwaltszulassung -->
@@ -246,8 +246,7 @@
             },
             /** Aktionen aus der Vorlage (jeder Eventname ausgeschrieben – die Abdeckungsprüfung liest die Namen statisch) */
             act: function (action, arg) {
-                if (action === 'showLicense') mp.trigger('laptop_justice_showLicense')
-                else if (action === 'clientFile') mp.trigger('laptop_justice_clientFile', arg)
+                if (action === 'clientFile') mp.trigger('laptop_justice_clientFile', arg)
                 else if (action === 'searchOnline') mp.trigger('laptop_justice_searchOnline', arg)
                 else if (action === 'payBail') mp.trigger('laptop_justice_payBail', arg)
                 else if (action === 'prisoners') mp.trigger('laptop_justice_prisoners')
@@ -386,7 +385,6 @@
 .ju_row_col { flex-direction: column; align-items: stretch; }
 .ju_row_head { display: flex; align-items: center; gap: 1vh; }
 .ju_row_main { flex: 1; min-width: 0; }
-.ju_row_actions { display: flex; gap: 0.8vh; margin: 0.6vh 0; }
 .ju_title { font-weight: bold; word-break: break-word; }
 .ju_title small { font-weight: normal; opacity: 0.7; }
 .ju_meta { opacity: 0.6; font-size: 1vh; }

@@ -6,10 +6,10 @@
                 <button type="button" class="sr_close" title="Schließen" @click="close()"><i class="fas fa-times"></i></button>
             </div>
             <!-- Beide immer eingehängt (v-show): die Antworten des Servers erreichen sie über feste $refs-Pfade -->
-            <div v-show="kind === 'duty'">
+            <div v-show="kind === 'duty'" class="sr_body_part">
                 <DUTYTIME :active="kind === 'duty'" :mode="mode" :scope="scope" ref="dutyTimeComponent" />
             </div>
-            <div v-show="kind === 'log'">
+            <div v-show="kind === 'log'" class="sr_body_part">
                 <SERVICELOG :scope="scope" ref="serviceLogComponent" />
             </div>
         </div>
@@ -35,9 +35,9 @@
         name: "StaffRecords",
         components: { DUTYTIME, SERVICELOG },
         props: {
-            /** 'duty' = Dienstzeiten (Staats-Laptops), 'activity' = Aktivität (Gangs/Unternehmen) */
+            /** 'duty' = Dienstzeiten (Staats-Laptops), 'activity' = Aktivität (Gangs/Unternehmen), 'special' = Special-Duty-Zeiten (SPECIAL-Verwaltung 15.12.2026) */
             mode: { type: String, default: "duty" },
-            /** ORGACT: '' (Fraktion des Spielers), 'gang' oder 'business' */
+            /** ORGACT: '' (Fraktion des Spielers), 'gang' oder 'business'; SPECIAL-Verwaltung 15.12.2026: 'special' (Special-Duty-Protokoll) */
             scope: { type: String, default: "" }
         },
         data() {
@@ -72,11 +72,16 @@
 </script>
 
 <style scoped>
-    .sr_modal_overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.35); display: flex; align-items: center; justify-content: center; z-index: 9999; }
-    .sr_modal_body { width: 760px; max-width: 92%; max-height: 88%; overflow: hidden; padding: 12px 14px 14px; border-radius: 8px; background: rgb(38, 40, 47); border: 1px solid rgba(79, 108, 130, 0.6); color: rgba(255, 255, 255, 0.85); }
-    .sr_head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .sr_title { font-size: 15px; font-weight: 600; color: rgb(162, 193, 216); }
-    .sr_close { border: 0; background: transparent; color: inherit; font-size: 16px; cursor: pointer; opacity: 0.8; }
+    /* UI-Layoutprüfung 15.12.2026 (Betreiber: „großes schwarzes etwas transparentes Fenster“): Abdunklung wie die übrigen
+       Laptop-Modals (*_modal_overlay) nur über dem Tablet-Bildschirm – „fixed“ bezog sich wegen des transform an .lap_pos auf
+       das ganze Gerät samt Rahmen und war mit 35 % Schwarz ein großes dunkles Rechteck. Maße in vh wie der Laptop (bei 1080p
+       gleich groß wie vorher), Inhalt scrollt innerhalb der Box. */
+    .sr_modal_overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: inherit; background: rgba(0, 0, 0, 0.12); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+    .sr_modal_body { width: 72vh; max-width: 94%; max-height: 94%; display: flex; flex-direction: column; overflow: hidden; padding: 1.1vh 1.3vh 1.3vh; border-radius: 0.5vh; background: rgb(38, 40, 47); border: 1px solid rgba(79, 108, 130, 0.6); color: rgba(255, 255, 255, 0.85); }
+    .sr_body_part { min-height: 0; overflow-y: auto; }
+    .sr_head { display: flex; justify-content: space-between; align-items: center; gap: 1vh; margin-bottom: 0.75vh; flex-shrink: 0; }
+    .sr_title { font-size: 1.4vh; font-weight: 600; color: rgb(162, 193, 216); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sr_close { border: 0; background: transparent; color: inherit; font-size: 1.5vh; cursor: pointer; opacity: 0.8; flex-shrink: 0; }
     .sr_close:hover { opacity: 1; }
 </style>
 <style scoped src="../../../style/theme/gen/components/window/laptopApps/StaffRecords.css"></style>

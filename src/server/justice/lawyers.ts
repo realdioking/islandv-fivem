@@ -18,8 +18,8 @@ import { characterName, DENIED, dojMail, esc, fmtDate, isDojOnDuty, notifyPlayer
  * - Erteilen/Entziehen: DOJ im Dienst mit Einzelrecht `lawyerLicense` (Standard Leitung, `doj.lawyerLicenseMinRank`).
  *   Auch an Zivilisten; Befristung optional (0 = unbefristet, sonst 1 … `doj.lawyerLicenseMaxDays` Tage). Höchstens
  *   eine gültige Zulassung je Charakter. Entziehen beendet alle laufenden Mandate. Betroffene erhalten eine Mail.
- * - Anwaltsausweis zeigen: über das vorhandene Ausweis-Fenster (hud „DutyID“ mit eigenen Beschriftungen) an sich und
- *   alle Personen in 2 m (gleiche Dimension) – wie „Ausweis zeigen“ im X-Menü.
+ * - Anwaltsausweis: 15.12.2026 entfernt (Betreiberentscheidung) – die Zulassung steht mit Gültigkeit unter „Lizenzen“
+ *   (X-Menü „Lizenzen zeigen“, wie ein Führerschein).
  * - Mandat: Anwalt fragt einen Online-Spieler an (Ja/Nein-Fenster, 5 Minuten gültig, serverseitig gemerkt). Nach
  *   Zustimmung darf der Anwalt `doj.mandateDays` Tage lang die Akte des Mandanten einsehen (offene Straftaten,
  *   Haftzeit/Bußgeldsumme, Lizenzen und Sperren, aktive Haftbefehle, offene Kaution). Interne Polizeinotiz,
@@ -33,7 +33,6 @@ import { characterName, DENIED, dojMail, esc, fmtDate, isDojOnDuty, notifyPlayer
 const log = createLogger('justice-lawyers');
 const TITLE_YESNO = 'Anwalt';
 const MANDATE_REQUEST_TTL = 5 * 60_000;
-const SHOW_RANGE = 2;
 export const REVOKE_REASON_MAX = 255;
 
 export interface LicenseView {
@@ -195,7 +194,7 @@ export async function grantLicense(p: IvPlayer, targetId: number, days: number, 
     await dojMail(targetId, 'Anwaltszulassung erteilt', [
       `Ihnen wurde die Zulassung als Rechtsanwalt erteilt.`,
       `<strong>Zulassungsnummer:</strong> ${no}<br><strong>Gültigkeit:</strong> ${until}<br><strong>Erteilt von:</strong> ${esc(by)}`,
-      'Ihren Anwaltsausweis zeigen und Mandate verwalten Sie im Laptop unter „Justiz“.',
+      'Ihre Zulassung steht mit Gültigkeit unter „Lizenzen“ (X-Menü „Lizenzen zeigen“); Mandate verwalten Sie im Laptop unter „Justiz“.',
     ]).catch((e) => log.error(`Mail Anwaltszulassung ${no}`, e));
     return null;
   } finally {
@@ -234,38 +233,8 @@ export async function revokeLicense(p: IvPlayer, licenseId: number, reasonRaw: s
   return null;
 }
 
-/* ---------- Anwaltsausweis ---------- */
-/** Ausweisdaten im Format des vorhandenen Dienstausweis-Fensters (DutyID.vue, optionale Beschriftungen) */
-export function lawyerIdJson(lic: LicenseView): string {
-  return JSON.stringify({
-    name: 'Zugelassener Rechtsanwalt',
-    id: lic.number,
-    rank: lic.name,
-    clearance: lic.expiresAt ? `bis ${lic.expiresAt.slice(0, 10)}` : 'unbefristet',
-    labels: { title: 'Anwaltsausweis', name: 'Zulassung', id: 'Zulassungsnr.', rank: 'Name', clearance: 'Gültigkeit', signature: 'Department of Justice' },
-  });
-}
-
-/** Ausweis zeigen: an sich selbst und alle in 2 m (gleiche Dimension); liefert die Anzahl der anderen Betrachter */
-export async function showLawyerId(p: IvPlayer): Promise<number> {
-  const c = characterOf(p);
-  if (!c) return 0;
-  const lic = await activeLicenseOf(c.characterId);
-  if (!lic) {
-    fail(p, 'Du hast keine gültige Anwaltszulassung!');
-    return 0;
-  }
-  const json = lawyerIdJson(lic);
-  p.triggerEvent('hud_show', 'DutyID', json);
-  let shown = 0;
-  for (const o of players.inRange(p.position, SHOW_RANGE, p.dimension)) {
-    if (o === p) continue;
-    o.triggerEvent('hud_show', 'DutyID', json);
-    shown++;
-  }
-  notifyPlayer(p, 'green', shown > 0 ? `Du hast deinen Anwaltsausweis ${shown === 1 ? 'einer Person' : `${shown} Personen`} gezeigt.` : 'Niemand ist nah genug – nur du siehst den Ausweis.');
-  return shown;
-}
+/* Anwaltsausweis (laptop_justice_showLicense) entfernt – Betreiberentscheidung 15.12.2026: die Zulassung wird mit
+   Gültigkeit unter „Lizenzen“ gezeigt (X-Menü „Lizenzen zeigen“, interaction/documents.ts licensesJson, Licenses.vue). */
 
 /* ---------- Mandate ---------- */
 /** Offene Anfragen: Mandant (characterId) → { Anwalt, gültig bis } */
@@ -391,7 +360,7 @@ export async function clientFile(p: IvPlayer, clientId: number): Promise<Record<
     name: `${d.firstname} ${d.lastname}`,
     crimeTime: d.crimeTime,
     crimePay: d.crimePay,
-    reviewTime: d.reviewTime, // AKTEFALL 15.12.2026: Fälle in Fallüberprüfung (zählen nicht)
+    reviewTime: d.reviewTime, // AKTEFALL 15.12.2026: Akten in Klärung (zählen nicht)
     reviewPay: d.reviewPay,
     crimes: (d.crime ?? []).map((x) => ({ name: x.name, reason: x.reason, price: x.price, he: x.he, date: x.date, caseTitle: x.caseTitle, review: x.review })),
     // 14.12.2026: die Anwaltszulassung steht als Eintrag in d.license; `until` = Gültigkeit (nur bei vorhandener Zulassung)

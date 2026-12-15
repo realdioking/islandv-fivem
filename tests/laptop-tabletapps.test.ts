@@ -264,12 +264,14 @@ describe('Server-Events der Apps', () => {
   it('Einsatz öffnen: Fraktion und Einsätze der eigenen Fraktion; ohne Recht leer', async () => {
     c.fractionId = 6;
     await call('laptop_einsatzapp_open', 1);
-    expect(lastJson(1, 'laptop_einsatzapp_setContext')).toEqual({ fractionId: 6, label: 'GOV' });
+    // SPECIAL-Verwaltung/Einsatz 15.12.2026: zusätzlich Ansichten und Fraktionen für die Zugriffsauswahl
+    expect(lastJson(1, 'laptop_einsatzapp_setContext')).toMatchObject({ fractionId: 6, label: 'GOV', view: '', views: [{ id: '', label: 'GOV' }] });
+    expect((lastJson(1, 'laptop_einsatzapp_setContext') as { accessOptions: { id: number }[] }).accessOptions.map((o) => o.id)).toEqual([2, 3, 6, 7]);
     expect(to(1, 'laptop_einsatz_setData').map((e) => e.args[0])).toEqual(['einsätze']);
     emitted.length = 0;
     c.fractionId = 1;
     await call('laptop_einsatzapp_open', 1);
-    expect(lastJson(1, 'laptop_einsatzapp_setContext')).toEqual({ fractionId: 0, label: '' });
+    expect(lastJson(1, 'laptop_einsatzapp_setContext')).toEqual({ fractionId: 0, label: '', view: '', views: [], accessOptions: [] });
     expect(to(1, 'laptop_einsatz_setData').map((e) => e.args)).toEqual([['einsätze', '[]']]);
   });
   it('Akten öffnen: Präfix nur aus der Fraktion des Charakters', async () => {
@@ -331,5 +333,73 @@ describe('Oberfläche (statisch)', () => {
     // „Gesucht“ im FIB öffnet die Akte jetzt in der App „Akten“
     expect(readFileSync(`${dir}FIB.vue`, 'utf8')).toContain("this.laptopNav.open('AKTEAPP', { detail: member.id })");
     expect(readFileSync(`${dir}AKTEAPP.vue`, 'utf8')).toContain('this.laptopNav.take("AKTEAPP")');
+  });
+});
+
+/*
+ * SPECIAL-Verwaltung 15.12.2026 (docs/specs/SPECIAL-verwaltung-einsatz.md): Reiter Streifen/Einsatz der App „Special Units“
+ * als Ansicht „Special Units“ der Apps Streifen und Einsatz – sichtbar genau wie bisher (Special-Zugriff + gtf im Dienst).
+ */
+describe('Ansicht „Special Units“ (SPECIAL-Verwaltung)', () => {
+  it('Streifen: Ansicht 99 nur für gtf mit Special-Zugriff; Auswahl lädt die Special-Streifen', async () => {
+    c.fractionId = 3;
+    c.fracRank = 8;
+    await call('laptop_streifenapp_open', 1);
+    expect((lastJson(1, 'laptop_streifenapp_setContexts').contexts as { id: number }[]).some((x) => x.id === 99)).toBe(false);
+    await call('laptop_streifenapp_select', 1, 99); // ohne Recht → eigene Fraktion
+    expect(lastJson(1, 'laptop_streifenapp_setContexts').current).toBe(3);
+    expect(emitted.filter((e) => e.target === 1 && e.name === 'laptop_special_setStreifen')).toHaveLength(0);
+
+    c.gtf = true;
+    c.specialduty = true;
+    const special = ST.createStreife('SWAT-1', 0, 2, 'Viper', 'special');
+    ST.createStreife('Adam-1', 11, 2, '', 'lspd');
+    emitted.length = 0;
+    await call('laptop_streifenapp_open', 1);
+    expect(lastJson(1, 'laptop_streifenapp_setContexts').contexts).toContainEqual({ id: 99, label: 'Special Units' });
+    expect(L.laptopApps(c, 0).map((a) => a.page)).toContain('STREIFENAPP');
+    await call('laptop_streifenapp_select', 1, 99);
+    expect(lastJson(1, 'laptop_streifenapp_setContexts').current).toBe(99);
+    const sent = emitted.filter((e) => e.target === 1 && e.name === 'laptop_special_setStreifen').at(-1)!;
+    expect((JSON.parse(String(sent.args[1])) as { id: number }[]).map((s) => s.id)).toEqual([special.id]);
+  });
+
+  it('Streifen-App erscheint für gtf mit Special-Zugriff auch ohne Fraktions-Ansicht', () => {
+    c.fractionId = 2;
+    c.fracRank = 0; // keine Fraktions-Streifenansicht über den Rang
+    c.gtf = true;
+    c.specialduty = true;
+    expect(SA.specialStreifenView(c)).toBe(true);
+    c.gtf = false;
+    expect(SA.specialStreifenView(c)).toBe(false);
+  });
+
+  it('Einsatz: Ansicht „special“ nur mit Recht; Liste mit Kennung „special“', async () => {
+    c.fractionId = 3;
+    c.fracRank = 8;
+    await call('laptop_einsatzapp_select', 1, 'special');
+    expect(lastJson(1, 'laptop_einsatzapp_setContext')).toMatchObject({ view: '', views: [{ id: '', label: 'FIB' }] });
+    expect(emitted.filter((e) => e.target === 1 && e.name === 'laptop_einsatz_setData').map((e) => e.args[2])).toEqual([undefined]);
+    emitted.length = 0;
+    c.gtf = true;
+    c.specialduty = true;
+    await call('laptop_einsatzapp_select', 1, 'special');
+    expect(lastJson(1, 'laptop_einsatzapp_setContext')).toMatchObject({ view: 'special', views: [{ id: '', label: 'FIB' }, { id: 'special', label: 'Special Units' }] });
+    expect(emitted.filter((e) => e.target === 1 && e.name === 'laptop_einsatz_setData').map((e) => e.args[2])).toEqual(['special']);
+  });
+});
+
+describe('SPECIAL.vue (statisch, SPECIAL-Verwaltung 15.12.2026)', () => {
+  const src = () => readFileSync('ui/src/components/window/laptopApps/SPECIAL.vue', 'utf8');
+  it('keine Reiter Streifen/Einsatz mehr; Verwalten, Dienstzeiten/Protokoll (Bereich special) vorhanden', () => {
+    const s = src();
+    expect(s).not.toMatch(/makeActive\('(streifen|einsatz)Active'\)/);
+    expect(s).not.toMatch(/<(STREIFEN|EINSATZ)\b/);
+    expect(s).toContain('<StaffRecords ref="staffRecords" mode="special" scope="special" />');
+    expect(s).toContain('<MemberStaffButtons v-if="member.ownUnit"');
+    expect(s).toContain('@click="openManage(member)"');
+    // Mitgliederzeile ohne Bootstrap-Spalten (vorher 16 von 12 → Telefon abgeschnitten)
+    const row = /<div v-for="member in specialMemberSettings\.members"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/.exec(s)![0];
+    expect(row).not.toMatch(/\bcol-\d/);
   });
 });

@@ -8,6 +8,7 @@ import {
   isServiceCategory,
   OWNER_BUSINESS,
   OWNER_FRACTION,
+  OWNER_SPECIAL,
   SCOPE_CATEGORIES,
   SERVICE_CATEGORIES,
   SERVICE_LOG_SETTINGS,
@@ -20,8 +21,12 @@ import {
   type ServiceLogScope,
 } from '../fraction/service-log';
 import { isBusinessLead, ORG_ACTIVITY_SETTINGS, ORG_LOG_LABEL } from '../fraction/org-activity';
+import { canViewSpecialRecords, specialRecordsMinRank, unitOf } from '../fraction/special-unit';
 import { member } from './company';
 import { fullName } from './staff';
+
+/** SPECIAL-Verwaltung 15.12.2026: Überschrift des Special-Duty-Protokolls (Special Units › Verwaltung › Protokoll) */
+export const SPECIAL_LOG_LABEL = 'Special-Duty-Protokoll';
 
 /**
  * LAPSTAFF (14.12.2026, docs/specs/LAPSTAFF-dienstzeiten-protokoll.md) – Anzeige „Protokoll“ im Verwaltungs-Tab der
@@ -38,7 +43,8 @@ import { fullName } from './staff';
  *
  * Event (Client → Server): laptop_servicelog_open(characterId, category, beforeId, scope)
  *   category: '' = alle, sonst Schlüssel aus SERVICE_CATEGORIES; beforeId: 0 = erste Seite, sonst kleinste geladene ID;
- *   scope: '' (Fraktion des Handelnden, Standard) oder 'business'.
+ *   scope: '' (Fraktion des Handelnden, Standard) oder 'business'; seit 15.12.2026 auch 'special' (Special-Duty-Protokoll
+ *   der Special Unit, docs/specs/SPECIAL-verwaltung-einsatz.md).
  * Antwort: laptop_servicelog_setData('page', JSON) bzw. ('error', JSON { message }).
  */
 
@@ -95,6 +101,14 @@ async function accessOf(c: Character, scope: string): Promise<Access | string> {
     const businessId = c.businessId;
     return { ownerType: OWNER_BUSINESS, ownerId: businessId, scope: 'business', name: (id) => businessMemberName(businessId, id) };
   }
+  if (scope === 'special') {
+    // SPECIAL-Verwaltung 15.12.2026: Special-Duty-Protokoll – ab specialUnit.recordsMinRank, Chief oder Commander der Unit
+    // der eigenen Fraktion; Ziel muss jetzt Mitglied derselben Fraktion sein
+    if (!unitOf(c.fractionId)) return 'Deine Fraktion hat keine Special Unit.';
+    if (!canViewSpecialRecords(c)) return `Nur ab Rang ${specialRecordsMinRank()}, Chief oder Commander sehen das Special-Duty-Protokoll.`;
+    const fractionId = c.fractionId;
+    return { ownerType: OWNER_SPECIAL, ownerId: fractionId, scope: 'special', name: (id) => memberName(fractionId, id) };
+  }
   if (c.fractionId <= 0) return 'Du gehörst keiner Fraktion an.';
   const fractionScope = scopeOfFraction(c.fractionId);
   if (!canViewServiceLog(c))
@@ -122,7 +136,7 @@ export async function serviceLogView(c: Character, characterId: number, category
     entries: page.entries,
     more: page.more,
     scope: access.scope,
-    title: access.scope === 'state' ? 'Dienstprotokoll' : ORG_LOG_LABEL,
+    title: access.scope === 'state' ? 'Dienstprotokoll' : access.scope === 'special' ? SPECIAL_LOG_LABEL : ORG_LOG_LABEL,
   };
 }
 

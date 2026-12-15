@@ -111,20 +111,24 @@
                     <div class="akte_case_group_meta">{{ caseMeta(g) }}</div>
 
                     <template v-if="isCaseOpen(g.key)">
+                        <!-- AKTEKLAERUNG 15.12.2026: „Akte in Klärung“ (vorher Fallüberprüfung), befristet – Ablaufzeit vom Server -->
                         <div v-if="g.review" class="akte_case_review_info">
-                            <i class="fas fa-search"></i> Fallüberprüfung seit {{ g.reviewAt }} – markiert von {{ g.reviewBy }}: „{{ g.reviewReason }}“.
-                            Die Einträge dieses Falls zählen bei einer Inhaftierung nicht (Haftzeit und Einsatzkosten).
+                            <i class="fas fa-search"></i> In Klärung bis {{ g.reviewUntil }} – gesetzt von {{ g.reviewBy }} am {{ g.reviewAt }}: „{{ g.reviewReason }}“.
+                            Die Einträge zählen bei einer Inhaftierung nicht (Haftzeit und Einsatzkosten), ihre Bußgelder sind nicht zahlbar.
+                            Danach ist der Fall automatisch wieder offen.
                         </div>
-                        <div v-else-if="g.reviewClearedBy" class="akte_case_group_meta">Fallüberprüfung aufgehoben von {{ g.reviewClearedBy }} am {{ g.reviewClearedAt }}</div>
+                        <div v-else-if="g.reviewExpired" class="akte_case_group_meta">Klärung abgelaufen am {{ g.reviewUntil }} (gesetzt von {{ g.reviewBy }}: „{{ g.reviewReason }}“) – der Fall zählt wieder normal.</div>
+                        <div v-else-if="g.reviewClearedBy" class="akte_case_group_meta">Klärung aufgehoben von {{ g.reviewClearedBy }} am {{ g.reviewClearedAt }}</div>
                         <div v-if="g.updatedBy" class="akte_case_group_meta">Zuletzt geändert von {{ g.updatedBy }} am {{ g.updatedAt }}</div>
 
-                        <!-- Fallaktionen: Knöpfe je Betrachter vom Server (canManage/canDelete) – jede Aktion prüft der Server erneut -->
+                        <!-- Fallaktionen: Knöpfe je Betrachter vom Server (canManage/canClarify/canDelete) – jede Aktion prüft der Server erneut -->
                         <div v-if="g.isCase" class="akte_case_actions">
                             <button class="akte_emergency_btn_green akte_license_btn" v-on:click="openAddToCase(g)">Delikte hinzufügen</button>
-                            <template v-if="g.canManage">
-                                <button class="akte_crime_add_btn akte_license_btn akte_case_btn_neutral" v-on:click="startRename(g)">Umbenennen</button>
-                                <button v-if="!g.review" class="akte_crime_add_btn akte_license_btn akte_case_btn_warn" v-on:click="startReview(g)">Als Fallüberprüfung markieren</button>
-                                <button v-else class="akte_emergency_btn_green akte_license_btn" v-on:click="clearReview(g)">Fallüberprüfung aufheben</button>
+                            <button v-if="g.canManage" class="akte_crime_add_btn akte_license_btn akte_case_btn_neutral" v-on:click="startRename(g)">Umbenennen</button>
+                            <!-- AKTEKLAERUNG 15.12.2026: jeder Beamte im Dienst; nicht verlängerbar, je Fall begrenzt (Server) -->
+                            <template v-if="g.canClarify">
+                                <button v-if="!g.review" class="akte_crime_add_btn akte_license_btn akte_case_btn_warn" v-on:click="startReview(g)">In Klärung setzen</button>
+                                <button v-else class="akte_emergency_btn_green akte_license_btn" v-on:click="clearReview(g)">Klärung aufheben</button>
                             </template>
                             <template v-if="g.canDelete">
                                 <button v-if="confirmDeleteKey !== g.key" class="akte_crime_add_btn akte_license_btn" v-on:click="confirmDeleteKey = g.key">Fall löschen</button>
@@ -142,11 +146,12 @@
                             <button class="akte_crime_add_btn akte_license_btn" v-on:click="editCaseKey = null">Abbrechen</button>
                         </div>
                         <div v-if="reviewCaseKey === g.key" class="akte_case_inline">
-                            <input class="akte_case_input" type="text" maxlength="120" v-model="reviewReason" placeholder="Begründung der Überprüfung (Pflicht)" v-on:keyup.enter="saveReview(g)">
+                            <input class="akte_case_input" type="text" maxlength="120" v-model="reviewReason" placeholder="Begründung der Klärung (Pflicht)" v-on:keyup.enter="saveReview(g)">
                             <span class="akte_case_counter">{{ reviewReason.trim().length }}/120</span>
-                            <button class="akte_crime_add_btn akte_license_btn akte_case_btn_warn" :disabled="reviewReason.trim().length < 3" v-on:click="saveReview(g)">Markieren</button>
+                            <button class="akte_crime_add_btn akte_license_btn akte_case_btn_warn" :disabled="reviewReason.trim().length < 3" v-on:click="saveReview(g)">In Klärung setzen</button>
                             <button class="akte_emergency_btn_green akte_license_btn" v-on:click="reviewCaseKey = null">Abbrechen</button>
                         </div>
+                        <div v-if="reviewCaseKey === g.key" class="akte_case_title_hint">{{ clarifyHint }}</div>
 
                         <div class="akte_detail_crime_clear" v-if="g.crimes.length === 0">Keine offenen Einträge – erledigte stehen im Archiv</div>
                         <div class="d-flex flex-row akte_details_sub_last akte_case_crime" :class="{ akte_case_crime_review: crime.review }"
@@ -169,7 +174,7 @@
                     <div class="akte_detail_overall_he">$ {{ detailPlayer.crimePay }}</div>
                 </div>
                 <div v-if="detailPlayer.reviewTime > 0 || detailPlayer.reviewPay > 0" class="akte_detail_overall akte_detail_overall_review d-flex">
-                    <div class="akte_detail_overall_stats flex-fill">In Fallüberprüfung (zählt nicht)</div>
+                    <div class="akte_detail_overall_stats flex-fill">In Klärung (zählt nicht, Bußgeld nicht zahlbar)</div>
                     <div class="akte_detail_overall_money">{{ detailPlayer.reviewTime }} Hafteinheiten</div>
                     <div class="akte_detail_overall_he">$ {{ detailPlayer.reviewPay }}</div>
                 </div>
@@ -267,7 +272,7 @@ export default {
     name: 'AKTE',
     // Vue-3-Migration Schritt 0: ausgelöste Ereignisse deklariert (Vue 2.6 ignoriert die Option; Vue 3 hängt
     // deklarierte Ereignisse nicht zusätzlich als DOM-Listener an das Wurzelelement – Verhalten wie in Vue 2)
-    emits: ['search-player', 'make-active-extra-char', 'save-detail', 'remove-crime', 'remove-license', 'issue-license', 'extend-license-ban', 'request-paragraph', 'give-crimes'],
+    emits: ['search-player', 'make-active-extra-char', 'save-detail', 'remove-crime', 'remove-license', 'issue-license', 'extend-license-ban', 'request-paragraph'],
     props: {
         fractionId: Number,
         eventPrefix: String,
@@ -330,11 +335,11 @@ export default {
                     { id: 6, crimeId: 106, caseId: 1, caseTitle: "Altbestand (vor Einführung der Fälle)", review: false, reason_id: 1, paragraph_id: 3, reason: "STVO", givenBy: "Beamter Müller", date: "25.01.2025", name: "Fahren ohne Führerschein", price: 1000, he: 30 },
                     { id: 7, crimeId: 107, caseId: null, caseTitle: "", review: false, reason_id: 4, paragraph_id: 1, reason: "Sonstiges", givenBy: "Staat", date: "28.01.2025", name: "Beleidigung", price: 150, he: 3 }
                 ],
-                // AKTEFALL 15.12.2026: Beispiel-Fälle für die Browser-Vorschau (offen, Fallüberprüfung, Altbestand)
+                // AKTEFALL 15.12.2026: Beispiel-Fälle für die Browser-Vorschau (offen, in Klärung, Altbestand)
                 cases: [
-                    { id: 3, title: "Verkehrskontrolle Vinewood", legacy: false, createdBy: "Sergeant Max Muster", createdByServiceNumber: "PD-104", fractionId: 2, createdAt: "05.01.2025 14:10:00", updatedAt: "", updatedBy: "", status: "open", review: false, reviewBy: "", reviewAt: "", reviewReason: "", reviewClearedBy: "", reviewClearedAt: "", openCount: 2, time: 15, pay: 550, canManage: true, canDelete: true, own: true },
-                    { id: 2, title: "Raubüberfall Juwelier", legacy: false, createdBy: "Agent Fiona Test", createdByServiceNumber: "", fractionId: 3, createdAt: "15.01.2025 21:00:00", updatedAt: "", updatedBy: "", status: "review", review: true, reviewBy: "Captain Erik Weber", reviewAt: "16.01.2025 09:30:00", reviewReason: "Zeugenaussagen widersprüchlich", reviewClearedBy: "", reviewClearedAt: "", openCount: 2, time: 40, pay: 1300, canManage: true, canDelete: true, own: false },
-                    { id: 1, title: "Altbestand (vor Einführung der Fälle)", legacy: true, createdBy: "System (Übernahme)", createdByServiceNumber: "", fractionId: 0, createdAt: "15.12.2026 04:00:00", updatedAt: "", updatedBy: "", status: "open", review: false, reviewBy: "", reviewAt: "", reviewReason: "", reviewClearedBy: "", reviewClearedAt: "", openCount: 2, time: 50, pay: 1600, canManage: false, canDelete: false, own: false }
+                    { id: 3, title: "Verkehrskontrolle Vinewood", legacy: false, createdBy: "Sergeant Max Muster", createdByServiceNumber: "PD-104", fractionId: 2, createdAt: "05.01.2025 14:10:00", updatedAt: "", updatedBy: "", status: "open", review: false, reviewUntil: "", reviewExpired: false, reviewCount: 0, reviewBy: "", reviewAt: "", reviewReason: "", reviewClearedBy: "", reviewClearedAt: "", openCount: 2, time: 15, pay: 550, canManage: true, canClarify: true, canDelete: true, own: true },
+                    { id: 2, title: "Raubüberfall Juwelier", legacy: false, createdBy: "Agent Fiona Test", createdByServiceNumber: "", fractionId: 3, createdAt: "15.01.2025 21:00:00", updatedAt: "", updatedBy: "", status: "review", review: true, reviewUntil: "19.01.2025 09:30:00", reviewExpired: false, reviewCount: 1, reviewBy: "Captain Erik Weber", reviewAt: "16.01.2025 09:30:00", reviewReason: "Zeugenaussagen widersprüchlich", reviewClearedBy: "", reviewClearedAt: "", openCount: 2, time: 40, pay: 1300, canManage: true, canClarify: true, canDelete: true, own: false },
+                    { id: 1, title: "Altbestand (vor Einführung der Fälle)", legacy: true, createdBy: "System (Übernahme)", createdByServiceNumber: "", fractionId: 0, createdAt: "15.12.2026 04:00:00", updatedAt: "", updatedBy: "", status: "open", review: false, reviewUntil: "", reviewExpired: false, reviewCount: 0, reviewBy: "", reviewAt: "", reviewReason: "", reviewClearedBy: "", reviewClearedAt: "", openCount: 2, time: 50, pay: 1600, canManage: false, canClarify: true, canDelete: false, own: false }
                 ],
                 crimeTime: 68,
                 crimePay: 2300,
@@ -366,13 +371,21 @@ export default {
             if (loose.length > 0) {
                 groups.push({
                     key: 'none', isCase: false, id: null, title: 'Ohne Fall', legacy: false, status: 'open', review: false,
-                    createdBy: '', createdAt: '', updatedBy: '', reviewClearedBy: '', canManage: false, canDelete: false, crimes: loose,
+                    createdBy: '', createdAt: '', updatedBy: '', reviewClearedBy: '', reviewExpired: false, canManage: false, canClarify: false, canDelete: false, crimes: loose,
                     openCount: loose.length,
                     time: loose.reduce((s, c) => s + (c.he || 0), 0),
                     pay: loose.reduce((s, c) => s + (c.price || 0), 0)
                 });
             }
             return groups;
+        },
+        // AKTEKLAERUNG 15.12.2026: Hinweis beim Setzen „in Klärung“ (Dauer/Grenze aus den Server-Einstellungen)
+        clarifyHint() {
+            const d = this.detailPlayer || {};
+            const hours = Number(d.clarifyHours) > 0 ? Number(d.clarifyHours) : 72;
+            const max = Number(d.clarifyMaxTimes) > 0 ? Number(d.clarifyMaxTimes) : 1;
+            return 'Gilt ' + hours + ' Std., danach ist der Fall automatisch wieder offen. Nicht verlängerbar, ' +
+                (max === 1 ? 'je Fall nur einmal.' : 'je Fall höchstens ' + max + '×.') + ' Die Person bleibt in der Gesucht-Liste.';
         },
         canSubmitCase() {
             if (this.playerCrimes.length === 0) return false;
@@ -441,7 +454,8 @@ export default {
             else this.openCaseKeys.splice(i, 1);
         },
         statusText(g) {
-            if (g.status === 'review') return 'Fallüberprüfung';
+            // AKTEKLAERUNG 15.12.2026: Ablaufzeit im Kopf (auch zugeklappt sichtbar)
+            if (g.status === 'review') return 'In Klärung' + (g.reviewUntil ? ' bis ' + String(g.reviewUntil).slice(0, 16) : '');
             if (g.status === 'closed') return 'Erledigt';
             return 'Offen';
         },
@@ -488,7 +502,7 @@ export default {
             if (reason.length < 3) return;
             this.reviewCaseKey = null;
             if (!this.caseTrigger('akteCaseReview', this.detailPlayer.id, g.id, true, reason)) {
-                this.previewCase(g.id, { review: true, status: 'review', reviewBy: 'Vorschau', reviewAt: 'jetzt', reviewReason: reason });
+                this.previewCase(g.id, { review: true, status: 'review', reviewBy: 'Vorschau', reviewAt: 'jetzt', reviewUntil: 'in 72 Std.', reviewReason: reason, reviewCount: (g.reviewCount || 0) + 1 });
             }
         },
         clearReview(g) {
@@ -505,7 +519,7 @@ export default {
                 this.setCrimeData();
             }
         },
-        // Nur Browser-Vorschau (kein Server): Fall lokal ändern; Einträge folgen dem Überprüfungs-Status
+        // Nur Browser-Vorschau (kein Server): Fall lokal ändern; Einträge folgen dem Status „in Klärung“
         previewCase(id, changes) {
             const k = (this.detailPlayer.cases || []).find(x => x.id === id);
             if (!k) return;
@@ -620,7 +634,7 @@ export default {
             const cases = this.detailPlayer.cases;
             let k = this.addCaseTarget ? cases.find(x => x.id === this.addCaseTarget.id) : null;
             if (!k) {
-                k = { id: Date.now(), title: this.caseTitle.trim(), legacy: false, createdBy: 'Vorschau', createdByServiceNumber: '', fractionId: this.fractionId, createdAt: 'jetzt', updatedAt: '', updatedBy: '', status: 'open', review: false, reviewBy: '', reviewAt: '', reviewReason: '', reviewClearedBy: '', reviewClearedAt: '', openCount: 0, time: 0, pay: 0, canManage: true, canDelete: true, own: true };
+                k = { id: Date.now(), title: this.caseTitle.trim(), legacy: false, createdBy: 'Vorschau', createdByServiceNumber: '', fractionId: this.fractionId, createdAt: 'jetzt', updatedAt: '', updatedBy: '', status: 'open', review: false, reviewUntil: '', reviewExpired: false, reviewCount: 0, reviewBy: '', reviewAt: '', reviewReason: '', reviewClearedBy: '', reviewClearedAt: '', openCount: 0, time: 0, pay: 0, canManage: true, canClarify: true, canDelete: true, own: true };
                 cases.unshift(k);
             }
             const crimes = this.detailPlayer.crime || (this.detailPlayer.crime = []);
@@ -698,7 +712,7 @@ export default {
         setCrimeData() {
             this.crimePlayerPay = 0.0;
             this.crimePlayerHe = 0;
-            // AKTEFALL 15.12.2026: Einträge in Fallüberprüfung zählen nicht zur Summe (wie beim Inhaftieren), eigene Summe
+            // AKTEFALL 15.12.2026: Einträge einer Akte in Klärung zählen nicht zur Summe (wie beim Inhaftieren), eigene Summe
             let reviewHe = 0;
             let reviewPay = 0;
             if (this.detailPlayer.crime != null && this.detailPlayer.crime.length > 0) {

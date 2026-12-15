@@ -1,4 +1,4 @@
-import { archiveCrimes } from './akte-archive';
+import { archivePayableEntry } from './akte-archive';
 import { notInReviewSql } from './akte-cases';
 import { characterOf, type Character } from '../character/character';
 import { db } from '../core/db';
@@ -25,6 +25,8 @@ import { parseDbDate, toDbDateTime } from '../../shared/datetime';
  *   zog den Betrag mehrfach ab. Jetzt wird die Mail mit `paid = 0` in der Bedingung atomar als bezahlt markiert.
  * - BUG: Das Bezahlen löschte ALLE Akteneinträge mit gleicher Kategorie/Paragraph; jetzt genau einen (LIMIT 1),
  *   sonst konnte man mit einer bezahlten Mail weitere offene Bußgelder aus der Akte tilgen.
+ *   AKTEKLAERUNG 15.12.2026: genau der verknüpfte Eintrag (character_emails.crime_id, V100) bzw. bei alten Mails ein
+ *   zahlbarer gleichen Paragraphs (fineEntryOf); Bußgelder einer Akte in Klärung sind nicht zahlbar.
  * - markRead: die Liste wird erst nach dem UPDATE neu geschickt (Bestand: Wettlauf, Mail blieb oft ungelesen).
  * - deleteEmail: bei Ablehnung wird die Liste neu geschickt (die UI entfernt die Mail sofort lokal).
  */
@@ -95,7 +97,7 @@ export async function sendInbox(p: IvPlayer, c: Character): Promise<void> {
 
 async function hasJailtimeCrime(characterId: number): Promise<boolean> {
   // Bestand prüfte zusätzlich die Akte im Speicher (CharacterHandler.crime); im Port ist character_crime die einzige Quelle.
-  // AKTEFALL 15.12.2026: Haft-Einträge eines Falls in Fallüberprüfung sperren die Zahlung nicht (zählen nicht zur Haft)
+  // AKTEFALL 15.12.2026: Haft-Einträge einer Akte in Klärung sperren die Zahlung nicht (zählen nicht zur Haft)
   const [r] = await db().query(
     'SELECT COUNT(*) AS `count` FROM `character_crime` cc JOIN `crime_paragraph` cp ON cc.`paragraph` = cp.`paragraph_id` AND cc.`category` = cp.`category_id` WHERE cc.`character_id` = ? AND cp.`jailtime` > 0 AND ' +
       notInReviewSql('cc'),
@@ -111,9 +113,37 @@ async function closeOrphanFine(p: IvPlayer, c: Character, emailId: number): Prom
   await sendInbox(p, c);
 }
 
+/** AKTEKLAERUNG 15.12.2026: Hinweis, wenn das Bußgeld zu einer Akte in Klärung gehört */
+export const CLARIFY_FINE_TEXT = 'Dieses Bußgeld gehört zu einer Akte in Klärung und kann derzeit nicht bezahlt werden.';
+
+/**
+ * AKTEKLAERUNG 15.12.2026: Akteneintrag einer Bußgeldmail. Mit `crime_id` (V100, Mails der Fälle) genau dieser Eintrag.
+ * Alte Mails, Blitzer- und andere Mails ohne `crime_id`: ein Eintrag gleicher Kategorie/Paragraph – bevorzugt zahlbar
+ * (nicht in Klärung), dann ohne eigene offene Mail, dann ohne Fall (Blitzer/Strafzettel), dann der älteste. So tilgt eine
+ * Mail ohne Verknüpfung nie einen Eintrag in Klärung, solange ein zahlbarer passender Eintrag existiert.
+ * null = kein passender Eintrag mehr (archiviert/gelöscht).
+ */
+export async function fineEntryOf(characterId: number, crimeId: number, match: { category: number; paragraph: number } | undefined): Promise<{ id: number; payable: boolean } | null> {
+  const payable = notInReviewSql('cc');
+  let rows;
+  if (Number.isInteger(crimeId) && crimeId > 0) {
+    rows = await db().query(`SELECT cc.\`id\`, (${payable}) AS \`payable\` FROM \`character_crime\` cc WHERE cc.\`id\` = ? AND cc.\`character_id\` = ? LIMIT 1`, [crimeId, characterId]);
+  } else if (match) {
+    rows = await db().query(
+      `SELECT cc.\`id\`, (${payable}) AS \`payable\` FROM \`character_crime\` cc WHERE cc.\`character_id\` = ? AND cc.\`category\` = ? AND cc.\`paragraph\` = ? ` +
+        `ORDER BY (${payable}) DESC, EXISTS (SELECT 1 FROM \`character_emails\` m WHERE m.\`crime_id\` = cc.\`id\` AND m.\`paid\` = 0) ASC, (cc.\`case_id\` IS NOT NULL) ASC, cc.\`id\` ASC LIMIT 1`,
+      [characterId, match.category, match.paragraph],
+    );
+  } else return null;
+  const [r] = rows;
+  const id = Number(r?.id);
+  if (!r || !Number.isInteger(id) || id <= 0) return null;
+  return { id, payable: toBool(r.payable) };
+}
+
 export async function payFine(p: IvPlayer, c: Character, emailId: number): Promise<void> {
   const [row] = await db().query(
-    'SELECT `fine`, `paid`, `crime_category`, `crime_paragraph` FROM `character_emails` WHERE `id` = ? AND `character_id` = ?',
+    'SELECT `fine`, `paid`, `crime_category`, `crime_paragraph`, `crime_id` FROM `character_emails` WHERE `id` = ? AND `character_id` = ?',
     [emailId, c.characterId],
   );
   if (row && toBool(row.paid)) {
@@ -138,26 +168,18 @@ export async function payFine(p: IvPlayer, c: Character, emailId: number): Promi
     category !== null && category !== undefined && paragraph !== null && paragraph !== undefined
       ? { category: Math.trunc(toNumber(category)), paragraph: Math.trunc(toNumber(paragraph)) }
       : undefined;
+  // AKTEKLAERUNG 15.12.2026: genau der Akteneintrag dieser Mail (crime_id, V100) – nicht „irgendein“ gleicher Paragraph
+  // (sonst tilgte die Mail eines Falls in Klärung z. B. einen Blitzer-Eintrag bzw. eine Mail einen fremden Fall mit)
+  const entry = await fineEntryOf(c.characterId, toNumber(row.crime_id), match);
   // Audit 12.12.2026: Akteneintrag schon archiviert (Inhaftierung/Löschung) → Mail erledigt, keine Buchung
-  if (match) {
-    // AKTEFALL 15.12.2026: nur Einträge außerhalb einer Fallüberprüfung sind zahlbar
-    const [cnt] = await db().query(`SELECT COUNT(*) AS \`count\` FROM \`character_crime\` WHERE \`character_id\` = ? AND \`category\` = ? AND \`paragraph\` = ? AND ${notInReviewSql()}`, [
-      c.characterId,
-      match.category,
-      match.paragraph,
-    ]);
-    if (toNumber(cnt?.count) <= 0) {
-      // Eintrag noch da, aber in Fallüberprüfung → Mail bleibt offen (nicht als erledigt schließen)
-      const [rev] = await db().query(`SELECT COUNT(*) AS \`count\` FROM \`character_crime\` WHERE \`character_id\` = ? AND \`category\` = ? AND \`paragraph\` = ? AND NOT (${notInReviewSql()})`, [
-        c.characterId,
-        match.category,
-        match.paragraph,
-      ]);
-      if (toNumber(rev?.count) > 0) {
-        notify(p, 'yellow', 'E-Mail', 'Dieses Bußgeld gehört zu einem Fall in Fallüberprüfung und kann derzeit nicht bezahlt werden.');
-        return;
-      }
+  if (match || entry) {
+    if (!entry) {
       await closeOrphanFine(p, c, emailId);
+      return;
+    }
+    // Betreiberentscheidung 15.12.2026: Bußgelder einer Akte in Klärung sind nicht zahlbar – Mail bleibt offen
+    if (!entry.payable) {
+      notify(p, 'yellow', 'E-Mail', CLARIFY_FINE_TEXT);
       return;
     }
   }
@@ -182,14 +204,20 @@ export async function payFine(p: IvPlayer, c: Character, emailId: number): Promi
   c.bankTransaction('Bußgeld bezahlt', -fine);
   await db().execute('UPDATE `characters` SET `moneyBank` = ? WHERE `id` = ?', [Math.round(c.moneyBank * 10000) / 10000, c.characterId]);
 
-  if (match) {
-    // 12.12.2026: vorher ins Aktenarchiv
-    const archived = await archiveCrimes(c.characterId, 'Bußgeld bezahlt', `${c.firstname} ${c.lastname}`, match, true, { skipReview: true }); // AKTEFALL 15.12.2026
-    if (archived === 0) {
-      // Audit 12.12.2026: Eintrag inzwischen weg (Wettlauf mit Inhaftierung) → Betrag erstatten
+  if (entry) {
+    // 12.12.2026: vorher ins Aktenarchiv; AKTEKLAERUNG 15.12.2026: genau dieser Eintrag, nur wenn nicht (mehr) in Klärung
+    const result = await archivePayableEntry(c.characterId, entry.id, 'Bußgeld bezahlt', `${c.firstname} ${c.lastname}`);
+    if (result !== 'ok') {
+      // Audit 12.12.2026: Eintrag inzwischen weg (Wettlauf mit Inhaftierung) bzw. inzwischen in Klärung → Betrag erstatten
       c.bankTransaction('Bußgeld erstattet', fine);
       await db().execute('UPDATE `characters` SET `moneyBank` = ? WHERE `id` = ?', [Math.round(c.moneyBank * 10000) / 10000, c.characterId]);
-      await closeOrphanFine(p, c, emailId);
+      if (result === 'gone') {
+        await closeOrphanFine(p, c, emailId);
+      } else {
+        await db().execute('UPDATE `character_emails` SET `paid` = 0 WHERE `id` = ? AND `character_id` = ?', [emailId, c.characterId]);
+        notify(p, 'yellow', 'E-Mail', CLARIFY_FINE_TEXT);
+        await sendInbox(p, c);
+      }
       return;
     }
   }
@@ -219,6 +247,7 @@ export async function createFineEmail(
   crimeCategory: number,
   crimeParagraph: number,
   factionId: number,
+  crimeId = 0,
 ): Promise<void> {
   const sender = fineEmailSender(factionId);
   const salutation = !t.gender ? 'Geehrte' : 'Geehrter';
@@ -229,7 +258,9 @@ export async function createFineEmail(
 <p><strong>Vergehen:</strong> ${paragraphText}</p>
 <p>Bußgeld: $${formatN2(fineAmount)}</p>
 <p>Mit freundlichen Grüßen<br>${sender}</p>`;
-  await insertMail(t.characterId, sender, subject, body, fineAmount, crimeCategory, crimeParagraph);
+  const mailId = await insertMail(t.characterId, sender, subject, body, fineAmount, crimeCategory, crimeParagraph);
+  // AKTEKLAERUNG 15.12.2026: Mail mit ihrem Akteneintrag verknüpfen (V100) – Bezahlen tilgt dann genau diesen Eintrag
+  if (crimeId > 0 && mailId > 0) await db().execute('UPDATE `character_emails` SET `crime_id` = ? WHERE `id` = ? AND `character_id` = ?', [crimeId, mailId, t.characterId]);
 }
 
 /** LaptopEmailEvent.createCrimeRemovedEmail */

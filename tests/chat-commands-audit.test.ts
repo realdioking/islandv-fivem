@@ -606,9 +606,11 @@ describe('/dienstnummer, /chief, /codename', () => {
     await say(boss, '/codename VorCop NachCop Adler');
     expect(C.Cop!.swatcn).toBe('SWAT_ADLER');
     // 13.12.2026: gemeinsamer Weg mit dem Laptop (fraction/codename.ts) – speichert nur in eigener Fraktion + Unit
-    expect(executed.at(-2)).toEqual({ sql: 'UPDATE `characters` SET `swatcn` = ? WHERE `id` = ? AND `fractionID` = ? AND `gtf` = 1', params: ['SWAT_ADLER', C.Cop!.characterId, 2] });
+    // SPECIAL-Verwaltung 15.12.2026: zusätzlich Special-Duty-Protokoll (faction_service_log, owner_type 2) – hier ausgeblendet
+    const core = executed.filter((e) => !e.sql.startsWith('INSERT INTO `faction_service_log`'));
+    expect(core.at(-2)).toEqual({ sql: 'UPDATE `characters` SET `swatcn` = ? WHERE `id` = ? AND `fractionID` = ? AND `gtf` = 1', params: ['SWAT_ADLER', C.Cop!.characterId, 2] });
     // Protokoll in derselben Transaktion (V062 log_special_unit)
-    expect(executed.at(-1)!.params).toEqual([2, 'codename', C.Cop!.characterId, 'VorCop NachCop', '', 'SWAT_ADLER', C.Lspd!.characterId, 'VorLspd NachLspd', 'command']);
+    expect(core.at(-1)!.params).toEqual([2, 'codename', C.Cop!.characterId, 'VorCop NachCop', '', 'SWAT_ADLER', C.Lspd!.characterId, 'VorLspd NachLspd', 'command']);
     expect(lastNote(C.Cop!)).toBe('Dir wurde der SWAT-Codename SWAT_ADLER zugewiesen.');
     // gleicher Codename wie bisher: Hinweis statt „bereits vergeben“ (Bestand zählte das Ziel selbst mit), nichts gespeichert
     const n = executed.length;
@@ -623,7 +625,7 @@ describe('/dienstnummer, /chief, /codename', () => {
     await say(boss, '/codename VorCop NachCop none');
     expect(C.Cop!.swatcn).toBe('');
     // 13.12.2026: '' statt NULL – die Codename-Spalten sind NOT NULL (NULL scheiterte unter STRICT_TRANS_TABLES)
-    expect(executed.at(-2)!.params).toEqual(['', C.Cop!.characterId, 2]);
+    expect(executed.filter((e) => !e.sql.startsWith('INSERT INTO `faction_service_log`')).at(-2)!.params).toEqual(['', C.Cop!.characterId, 2]); // SPECIAL-Verwaltung 15.12.2026: ohne Special-Protokoll
   });
 });
 

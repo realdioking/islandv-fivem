@@ -35,6 +35,9 @@ Object.assign(g, {
 const fakeDb: Queryable = {
   async query<T extends Row = Row>(q: string, p: readonly unknown[] = []): Promise<T[]> {
     sql.push({ q, p });
+    // AKTEKLAERUNG 15.12.2026: Einzelprüfung beim Archivieren (archivePayableEntry) – clarify = Akte inzwischen in Klärung
+    if (q.includes('AS `payable` FROM `character_crime` cc WHERE cc.`id` = ?'))
+      return crimeRows.filter((r) => r.id === p[0]).map((r) => ({ id: r.id, payable: r.clarify ? 0 : 1 })) as unknown as T[];
     if (q.includes('FROM `character_crime`')) return crimeRows as T[];
     if (q.includes('FROM `crime_paragraph`'))
       return [
@@ -234,6 +237,33 @@ describe('Ja/Nein-Schalter (SEC-95)', () => {
     expect(to(1, 'mouse_set').at(-1)!.args).toEqual([false]);
     crimeRows = [...crimeRows, { id: 9, category: 1, paragraph: 3 }];
     expect(await S.acceptTicket(me, 1)).toBe(false);
+  });
+  it('AKTEKLAERUNG 15.12.2026: Strafzettel erledigt je Eintrag genau eine Mail (verknüpft, sonst unverknüpft gleichen Paragraphs), archiviert, erstattet Einträge in Klärung', async () => {
+    crimeRows = [
+      { id: 7, category: 1, paragraph: 1 },
+      { id: 8, category: 1, paragraph: 2 },
+    ];
+    const fines = await S.openFines(me.characterId);
+    expect(sql.at(-1)!.q).toContain('rk.`review_until` > NOW()'); // Akten in Klärung gar nicht erst angeboten
+    // Eintrag 8 wird zwischen Anzeige und Zahlung in Klärung gesetzt → nicht getilgt, 1500 $ zurück (Karte)
+    crimeRows = [crimeRows[0]!, { ...crimeRows[1]!, clarify: true }];
+    me.moneyBank = 0;
+    sql.length = 0;
+    await S.ticketPaid(me, fines, 2000, 'card');
+    const mails = sql.filter((s) => s.q.startsWith('UPDATE `character_emails` SET `paid` = 1'));
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.q).toContain('(`crime_id` = ? OR (`crime_id` IS NULL AND `crime_category` = ? AND `crime_paragraph` = ?))');
+    expect(mails[0]!.q).toContain('ORDER BY (`crime_id` IS NULL), `id` LIMIT 1');
+    expect(mails[0]!.p).toEqual([me.characterId, 7, 1, 1]);
+    expect(sql.find((s) => s.q.startsWith('INSERT INTO `character_crime_archive`'))!.p.slice(1)).toEqual(['Strafzettel bezahlt', 7]);
+    expect(sql.filter((s) => s.q.startsWith('DELETE FROM `character_crime`')).map((d) => d.p[0])).toEqual([7]);
+    expect(me.moneyBank).toBe(1500);
+    expect(notes(1).some((t) => /^\$1[.,]?500(,00)? erstattet – ein Bußgeld war nicht mehr offen oder gehört inzwischen zu einer Akte in Klärung\.$/.test(t))).toBe(true);
+    // bar bezahlt → Erstattung bar
+    me.moneyHand = 0;
+    crimeRows = [{ id: 7, category: 1, paragraph: 1, clarify: true }];
+    await S.ticketPaid(me, [fines[0]!], 500, 'cash');
+    expect(me.moneyHand).toBe(500);
   });
   it('Schönheitsklinik: Dialog mit serverseitigem Preis', () => {
     me.level = 3;

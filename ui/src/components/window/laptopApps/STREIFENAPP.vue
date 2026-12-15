@@ -3,7 +3,9 @@
 		<!-- TABLETAPPS 15.12.2026: eigene Tablet-App „Streifen“ (vorher Reiter in LSMC/LSPD/FIB/DRIVING/GOVERMENT/ARMY).
 		     Ansichten (Fraktionen) kommen vom Server (server/laptop/service-apps.ts) – genau die Fraktions-Apps, in denen der
 		     Spieler den Reiter „Streifen“ sah; jede Wahl prüft der Server erneut. -->
-		<div class="dapp_comp_bg" :class="current ? 'dapp_f' + current : ''">
+		<!-- SPECIAL-Verwaltung 15.12.2026: Ansicht „Special Units“ (Kennung 99 vom Server, vorher Reiter der App „Special Units“):
+		     Special-Streifen aller Fraktionen; Anlegen nur im Special Duty (laptop_special_streifen_create), Rechte unverändert. -->
+		<div class="dapp_comp_bg" :class="bgClass">
 			<div class="dapp_comp_content_home">
 				<div class="dapp_comp_top_bar">
 					<div class="dapp_comp_title"><i class="fas fa-car-side dapp_comp_logo"></i> Streifen{{ currentLabel ? ' – ' + currentLabel : '' }}</div>
@@ -11,8 +13,8 @@
 				<div class="dapp_comp_sub_bar">
 					<button v-for="ctx in contexts" :key="ctx.id" type="button" @click="selectContext(ctx.id)"
 						class="lap_laptop_btn_null_nav dapp_comp_nav_item flex-fill" :class="{ dapp_nav_active: ctx.id === current }"
-						:title="ctx.id === ownFraction ? 'Streifen der eigenen Fraktion' : 'Streifen ' + ctx.label + ' (nur ansehen, orten, anfordern)'">
-						<i class="fas dapp_comp_nav_item_i" :class="ctx.id === ownFraction ? 'fa-car-side' : 'fa-eye'"></i> {{ ctx.label }}
+						:title="contextTitle(ctx)">
+						<i class="fas dapp_comp_nav_item_i" :class="contextIcon(ctx)"></i> {{ ctx.label }}
 					</button>
 				</div>
 
@@ -20,9 +22,9 @@
 				<div v-else-if="!current" class="dapp_empty"><i class="fas fa-lock dapp_empty_icon"></i>Keine Streifen verfügbar (nur im Dienst einer Fraktion mit Streifendienst).</div>
 				<STREIFEN v-else
 					ref="streifenComponent"
-					:fractionId="current"
-					:userFractionId="ownFraction"
-					:eventPrefix="''"
+					:fractionId="isSpecial ? 0 : current"
+					:userFractionId="isSpecial ? null : ownFraction"
+					:eventPrefix="isSpecial ? 'special' : ''"
 					:activeTab="'streifenActive'"
 					:streifen="streifen"
 					:selectedStreifen="selectedStreifen"
@@ -45,6 +47,9 @@
 	import Windows from "../../windows.js"
 	import STREIFEN from "./STREIFEN.vue"
 	import { appStreifen, ownStreifenCount } from "./streifen-partner.js"
+
+	/** SPECIAL-Verwaltung 15.12.2026: Kennung der Ansicht „Special Units“ (server/laptop/service-apps.ts SPECIAL_STREIFEN_CONTEXT) */
+	const SPECIAL_CONTEXT = 99
 
 	export default Windows.register({
 		name: "STREIFENAPP",
@@ -70,6 +75,13 @@
 			}
 		},
 		computed: {
+			isSpecial() {
+				return this.current === SPECIAL_CONTEXT
+			},
+			bgClass() {
+				if (this.isSpecial) return "dapp_fspecial"
+				return this.current ? "dapp_f" + this.current : ""
+			},
 			currentLabel() {
 				const ctx = this.contexts.find((c) => c.id === this.current)
 				return ctx ? ctx.label : ""
@@ -103,6 +115,35 @@
 				this.current = next
 				this.loaded = true
 			},
+			contextTitle(ctx) {
+				if (ctx.id === SPECIAL_CONTEXT) return "Special-Streifen aller Fraktionen (Anlegen nur im Special Duty)"
+				return ctx.id === this.ownFraction ? "Streifen der eigenen Fraktion" : "Streifen " + ctx.label + " (nur ansehen, orten, anfordern)"
+			},
+			contextIcon(ctx) {
+				if (ctx.id === SPECIAL_CONTEXT) return "fa-user-secret"
+				return ctx.id === this.ownFraction ? "fa-car-side" : "fa-eye"
+			},
+			/**
+			 * SPECIAL-Verwaltung 15.12.2026: laptop_special_setStreifen('streifen', json) – Special-Streifen (vorher SPECIAL.vue
+			 * setStreifen), nur in der Ansicht „Special Units“.
+			 */
+			setSpecialStreifen(win, data) {
+				if (win !== "streifen" || !this.isSpecial) return
+				let parsed
+				try {
+					parsed = JSON.parse(data)
+				} catch (e) {
+					return
+				}
+				const list = (Array.isArray(parsed) ? parsed : []).filter((s) => s && s.createdInSpecial === true).map((s) => Object.assign({}, s, { status: s.status || "available" }))
+				const oldLength = this.streifen.length
+				this.streifen = list
+				if (this.showCreateModal && list.length > oldLength) this.showCreateModal = false
+				if (this.selectedStreifen) {
+					const updated = list.find((s) => s.id === this.selectedStreifen.id)
+					this.selectedStreifen = updated || null
+				}
+			},
 			selectContext(id) {
 				if (id === this.current || !this.hasMp()) return
 				mp.trigger("laptop_streifenapp_select", id)
@@ -113,7 +154,8 @@
 			 * Fraktions-Apps: Streifen der Fraktion ohne Special-Tab, dazu markierte Partnerstreifen (SAPD ↔ Army bei Freigabe).
 			 */
 			setStreifen(win, data, fraction) {
-				if (win !== "streifen" || !this.current) return
+				// SPECIAL-Verwaltung 15.12.2026: Fraktionslisten nie in die Ansicht „Special Units“ (eigener Weg setSpecialStreifen)
+				if (win !== "streifen" || !this.current || this.isSpecial) return
 				if (fraction !== null && fraction !== undefined && Number(fraction) !== this.current) return
 				let parsed
 				try {
@@ -147,3 +189,16 @@
 
 <style scoped src="../../../style/laptop_dienstapps.css"></style>
 <style scoped src="../../../style/theme/gen/laptop_dienstapps.css"></style>
+<style scoped>
+	/* SPECIAL-Verwaltung 15.12.2026: Ansicht „Special Units“ in den Farben der App „Special Units“ (laptop_special.css);
+	   Design „Neu“: Kopfleiste wie alle Dienst-Apps über theme/gen/laptop_dienstapps.css */
+	.dapp_fspecial .dapp_comp_top_bar { background-color: #151515; }
+	.dapp_fspecial .dapp_comp_title { color: rgba(255, 255, 255, 0.6); }
+	.dapp_fspecial {
+		--streifen-primary-color: #151515;
+		--streifen-primary-rgba: rgba(21, 21, 21, 0.7);
+		--streifen-primary-light: rgba(21, 21, 21, 0.3);
+		--streifen-primary-border: rgba(21, 21, 21, 0.5);
+		--streifen-primary-text: rgba(255, 255, 255, 0.6);
+	}
+</style>

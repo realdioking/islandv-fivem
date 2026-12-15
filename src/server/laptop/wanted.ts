@@ -60,19 +60,32 @@ export interface WantedData {
   fine: boolean;
   /** Grund: aktiver Haftbefehl */
   warrant: boolean;
+  /**
+   * AKTEKLAERUNG 15.12.2026: Anteil der Summen aus einer Akte „in Klärung“ (in time/money enthalten) und ob es ihn gibt –
+   * zur Kennzeichnung „in Klärung“ in der Liste.
+   */
+  clarify: boolean;
+  clarifyTime: number;
+  clarifyMoney: number;
   /** Immer true (nur Online-Spieler); bleibt für die Anzeige im Laptop */
   online: boolean;
 }
 
 const marks = (n: number) => Array.from({ length: n }, () => '?').join(', ');
 
-/** Summen offener Akteneinträge je Person */
+/**
+ * Summen offener Akteneinträge je Person. AKTEKLAERUNG 15.12.2026 (Betreiberentscheidung „die person soll dennoch bei
+ * Gesucht angezeigt werden“): Einträge einer Akte in Klärung zählen für die Anzeige und die Grenzen mit; ihr Anteil
+ * steht getrennt in `clarify_he`/`clarify_money` (Kennzeichnung „in Klärung“).
+ */
 export const wantedSumsSql = (n: number) =>
-  'SELECT cc.`character_id`, SUM(cp.`jailtime`) AS `he`, SUM(cp.`price`) AS `money` FROM `character_crime` cc ' +
+  'SELECT cc.`character_id`, SUM(cp.`jailtime`) AS `he`, SUM(cp.`price`) AS `money`, ' +
+  `SUM(CASE WHEN ${notInReviewSql('cc')} THEN 0 ELSE cp.\`jailtime\` END) AS \`clarify_he\`, ` +
+  `SUM(CASE WHEN ${notInReviewSql('cc')} THEN 0 ELSE cp.\`price\` END) AS \`clarify_money\`, ` +
+  `SUM(CASE WHEN ${notInReviewSql('cc')} THEN 0 ELSE 1 END) AS \`clarify_count\` FROM \`character_crime\` cc ` +
   'JOIN `crime_paragraph` cp ON cp.`category_id` = cc.`category` AND cp.`paragraph_id` = cc.`paragraph` ' +
   'JOIN `crime_category` k ON k.`id` = cp.`category_id` ' +
-  // AKTEFALL 15.12.2026: Fälle in Fallüberprüfung zählen nicht (wie beim Inhaftieren)
-  `WHERE cc.\`character_id\` IN (${marks(n)}) AND ${notInReviewSql('cc')} GROUP BY cc.\`character_id\``;
+  `WHERE cc.\`character_id\` IN (${marks(n)}) GROUP BY cc.\`character_id\``;
 
 /** Personen mit aktivem Haftbefehl (Bedingung wie warrants.ts activeWarrants; Index idx_warrants_target_status) */
 export const wantedWarrantSql = (n: number) =>
@@ -101,7 +114,19 @@ export async function wantedList(q: Queryable = db()): Promise<WantedData[]> {
     const s = sums.get(id);
     const he = num(s?.he);
     const money = num(s?.money);
-    const e: WantedData = { id, name, time: he, money: roundMoney(money), he: he >= minHe, fine: money >= minFine, warrant: warrants.has(id), online: true };
+    const e: WantedData = {
+      id,
+      name,
+      time: he,
+      money: roundMoney(money),
+      he: he >= minHe,
+      fine: money >= minFine,
+      warrant: warrants.has(id),
+      online: true,
+      clarify: num(s?.clarify_count) > 0,
+      clarifyTime: num(s?.clarify_he),
+      clarifyMoney: roundMoney(num(s?.clarify_money)),
+    };
     if (e.he || e.fine || e.warrant) list.push(e);
   }
   // Betreiberwunsch 13.12.2026: höchste offene HE zuerst, bei gleicher HE höheres Bußgeld; danach Haftbefehl, Name, ID (stabil)

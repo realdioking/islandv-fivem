@@ -15,6 +15,9 @@ import './support/fivem-server-globals';
 const STREIFEN_APPS = ['lspd', 'fib', 'GOVERMENT', 'army', 'driving', 'lsmc'];
 const STREIFEN_ACTIONS = ['streifenActive', 'streifen_create', 'streifen_update', 'streifen_delete', 'streifen_addMember', 'streifen_removeMember', 'streifen_setStatus', 'streifen_orten', 'streifen_anforderung'];
 export const REPLACED_EVENTS: Record<string, string> = {
+  // AKTEKLAERUNG 15.12.2026: Einträge ohne Fall/Begründung abgeschaltet (Betreiber: Akten nur als Fälle mit Pflicht-Begründung)
+  laptop_lspd_giveCrime: 'AKTEFALL: laptop_<p>_akteCaseCreate/akteCaseAdd (Fall mit Begründung)',
+  laptop_fib_giveCrime: 'AKTEFALL: laptop_<p>_akteCaseCreate/akteCaseAdd (Fall mit Begründung)',
   // SEC-39: Fortsetzung nach der Zahlungsauswahl ist eine Server-Funktion (requestPayment), kein Client-Event
   ...Object.fromEntries(
     ['barber_complete_paid', 'carplate_accept_paid', 'carshop_buycar_complete', 'clothShop_buy_complete', 'shop_buy_complete', 'tuning_accept_paid', 'tuning_light_accept_paid', 'tuning_neon_accept_paid', 'vehUnplate_accept_paid', 'yesNo_payPolieTicket_paid'].map((e) => [e, 'SEC-39 Zahlungsfortsetzung serverseitig']),

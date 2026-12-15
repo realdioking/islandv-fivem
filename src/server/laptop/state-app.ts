@@ -14,7 +14,7 @@ import { rankName } from '../interaction/documents';
 import { actorOf, fractionCodename, releaseServiceIdentity, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
 import { onServiceCallsChanged, serviceCalls, serviceCallsChanged } from '../phone/service';
 import { clearanceView, isArmyPatrolActive, onPatrolClearanceChanged } from '../fraction/army-patrol';
-import { canSetDefcon } from '../fraction/defcon';
+import { canSetDefconInApp } from '../fraction/defcon';
 import { arg } from '../../shared/validation';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import * as akte from './akte';
@@ -151,7 +151,7 @@ export function createStateApp(cfg: StateAppConfig) {
       else offduty++;
     }
     const leit = [...characters.values()].find((o) => o.fractionId === F && o.duty && o.isLeitstelle);
-    const base = { duty, specialduty: 0, offduty, officers, leitstelle: leit ? fullName(leit) : null, defconLevel: world.defconLevel, canSetDefcon: canSetDefcon(c) }; // DEFCON per Laptop 14.12.2026
+    const base = { duty, specialduty: 0, offduty, officers, leitstelle: leit ? fullName(leit) : null, defconLevel: world.defconLevel, canSetDefcon: canSetDefconInApp(c, F) }; // DEFCON per Laptop 14.12.2026; UI-Layoutprüfung 15.12.2026: nur in der eigenen Fraktions-App
     return cfg.patrol ? { ...base, patrolClearance: clearanceView(c) } : base; // ARMYPAT 14.12.2026
 
   }
@@ -492,7 +492,7 @@ export function createStateApp(cfg: StateAppConfig) {
     onClient(ev('extra_detailActive'), [ID] as const, (p, id) => akte.detailActive(p, id, cfg.prefix));
     onClient(ev('extra_createcaseActive'), [ID] as const, (p, id) => akte.createCaseActive(p, id, cfg.prefix));
     onClient(ev('requestParagraph'), [ID] as const, (p, cat) => akte.requestParagraph(p, cat, cfg.prefix));
-    onClient(ev('giveCrime'), [ID, arg.str(65_536)] as const, (p, id, data) => akte.giveCrime(p, id, data, cfg.prefix));
+    // AKTEKLAERUNG 15.12.2026: <prefix>_giveCrime abgeschaltet – Akten nur über Fälle
     onClient(
       ev('saveDetails'),
       [ID, arg.optional(arg.str(256), ''), arg.optional(arg.str(256), ''), arg.optional(arg.str(16_000), '')] as const,

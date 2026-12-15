@@ -405,7 +405,7 @@
 			confirmDefcon: function () {
 			    const level = this.defconConfirm
 			    this.defconConfirm = 0
-			    if (level) mp.trigger('laptop_defcon_set', level)
+			    if (level) mp.trigger('laptop_defcon_set', level, 'LSPD') // UI-Layoutprüfung 15.12.2026: App-Kennung – Server erlaubt nur die eigene Fraktions-App
 			},
 			// laptop_defcon_update: neue Stufe nach Laptop, /defcon oder Uhrzeit-Automatik
 			setDefconLevel: function (level) {

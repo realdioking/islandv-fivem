@@ -151,7 +151,7 @@ describe('Rechte (Laptop)', () => {
 
   it('Rang 9 per Event: abgelehnt, keine Änderung, keine Durchsage', async () => {
     reset(cop, { fractionId: 2, fracRank: 9 });
-    await call('laptop_defcon_set', 1, 2);
+    await call('laptop_defcon_set', 1, 2, 'LSPD');
     expect(world.defconLevel).toBe(4);
     expect(texts(1).at(-1)).toMatch(/mindestens Rang 10/);
     expect(broadcasts()).toHaveLength(0);
@@ -160,7 +160,7 @@ describe('Rechte (Laptop)', () => {
 
   it('suspendiert per Event: abgelehnt', async () => {
     reset(agent, { fractionId: 3, fracRank: 12, suspend: new Date(Date.now() + 3600_000) });
-    await call('laptop_defcon_set', 2, 1);
+    await call('laptop_defcon_set', 2, 1, 'FIB');
     expect(world.defconLevel).toBe(4);
     expect(texts(2).at(-1)).toMatch(/suspendiert/);
   });
@@ -179,7 +179,7 @@ describe('Rechte (Laptop)', () => {
 
 describe('Ausrufen per Laptop', () => {
   it('Regierung Rang 10 ruft DEFCON 2 aus: Stufe, Army-Freigabe, Durchsage an alle, Rückmeldung, Dienstprotokoll, Push', async () => {
-    await call('laptop_defcon_set', 3, 2);
+    await call('laptop_defcon_set', 3, 2, 'GOVERMENT');
     expect(world.defconLevel).toBe(2);
     expect(AP.isArmyPatrolActive()).toBe(true);
     expect(broadcasts()).toContain('Es wurde DEFCON 2 ausgerufen!');
@@ -192,7 +192,7 @@ describe('Ausrufen per Laptop', () => {
   });
 
   it('gleiche Stufe: nur Hinweis, keine Durchsage, kein Protokoll', async () => {
-    await call('laptop_defcon_set', 4, 4);
+    await call('laptop_defcon_set', 4, 4, 'ARMY');
     expect(world.defconLevel).toBe(4);
     expect(texts(4).at(-1)).toMatch(/DEFCON 4 gilt bereits/);
     expect(broadcasts()).toHaveLength(0);
@@ -201,7 +201,7 @@ describe('Ausrufen per Laptop', () => {
   });
 
   it('Stufenprüfung: nur ganze Zahlen 1–5 (Event verwirft alles andere), changeDefcon prüft zusätzlich', async () => {
-    for (const bad of [0, 6, -1, 2.5, 'x', '', null]) await call('laptop_defcon_set', 1, bad);
+    for (const bad of [0, 6, -1, 2.5, 'x', '', null]) await call('laptop_defcon_set', 1, bad, 'LSPD');
     expect(world.defconLevel).toBe(4);
     expect(broadcasts()).toHaveLength(0);
     expect(D.changeDefcon(cop.player, cop, 7, 'laptop')).toBe('invalid');
@@ -212,12 +212,12 @@ describe('Ausrufen per Laptop', () => {
 
   it('Sperre 10 Sekunden je Charakter nach einer Ausrufung', () => {
     const t0 = 1_000_000;
-    expect(D.setDefconFromLaptop(cop.player, cop, 3, t0)).toBe('set');
-    expect(D.setDefconFromLaptop(cop.player, cop, 2, t0 + 5_000)).toBe('cooldown');
+    expect(D.setDefconFromLaptop(cop.player, cop, 3, 'LSPD', t0)).toBe('set');
+    expect(D.setDefconFromLaptop(cop.player, cop, 2, 'LSPD', t0 + 5_000)).toBe('cooldown');
     expect(texts(1).at(-1)).toMatch(/Bitte warte noch 5 Sekunden/);
     expect(world.defconLevel).toBe(3);
-    expect(D.setDefconFromLaptop(agent.player, agent, 2, t0 + 5_000)).toBe('set'); // anderer Charakter
-    expect(D.setDefconFromLaptop(cop.player, cop, 1, t0 + 10_000)).toBe('set');
+    expect(D.setDefconFromLaptop(agent.player, agent, 2, 'FIB', t0 + 5_000)).toBe('set'); // anderer Charakter
+    expect(D.setDefconFromLaptop(cop.player, cop, 1, 'LSPD', t0 + 10_000)).toBe('set');
     expect(world.defconLevel).toBe(1);
   });
 
@@ -233,6 +233,48 @@ describe('Ausrufen per Laptop', () => {
     reset(cop, { fractionId: 2, fracRank: 9 });
     await call('laptop_lspd_homeActive', 1);
     expect(lastData(1, 'laptop_lspd_setLSPDOverview')).toMatchObject({ canSetDefcon: false });
+  });
+});
+
+describe('Nur in der eigenen Fraktions-App (UI-Layoutprüfung 15.12.2026)', () => {
+  it('fremde App-Kennung oder keine Kennung: abgelehnt, keine Änderung, keine Durchsage, kein Protokoll', async () => {
+    reset(agent, { fractionId: 3, fracRank: 13 }); // FIB-Leitung mit Einsicht in die LSPD-App
+    await call('laptop_defcon_set', 2, 2, 'LSPD');
+    expect(world.defconLevel).toBe(4);
+    expect(texts(2).at(-1)).toBe('Die DEFCON-Stufe kannst du nur in der App deiner eigenen Fraktion ändern.');
+    await call('laptop_defcon_set', 4, 1, 'GOVERMENT'); // Army in der Regierungs-App
+    await call('laptop_defcon_set', 1, 1, 'SPECIAL'); // unbekannte App
+    await call('laptop_defcon_set', 1, 1, 'constructor'); // kein Objekt-Prototyp-Schlüssel
+    await call('laptop_defcon_set', 1, 1); // alter/manipulierter Client ohne Kennung → Event verworfen
+    expect(world.defconLevel).toBe(4);
+    expect(broadcasts()).toHaveLength(0);
+    expect(await serviceLogRows()).toHaveLength(0);
+    expect(D.setDefconFromLaptop(soldier.player, soldier, 2, 'LSPD')).toBe('denied');
+    expect(D.setDefconFromLaptop(soldier.player, soldier, 2, 'ARMY')).toBe('set');
+    expect(world.defconLevel).toBe(2);
+  });
+
+  it('Zuordnung App → Fraktion und canSetDefconInApp', () => {
+    expect(D.DEFCON_APP_FRACTION).toEqual({ LSPD: 2, FIB: 3, GOVERMENT: 6, ARMY: 7 });
+    expect(D.canSetDefconInApp(cop, 2)).toBe(true);
+    expect(D.canSetDefconInApp(cop, 3)).toBe(false);
+    expect(D.canSetDefconInApp({ ...cop, fracRank: 9 } as Ch, 2)).toBe(false);
+    expect(D.canSetDefconInApp(null, 2)).toBe(false);
+  });
+
+  it('Übersicht fremder Apps: Einsicht ja, Auswahl 1–5 nein (canSetDefcon false)', async () => {
+    reset(agent, { fractionId: 3, fracRank: 13 });
+    reset(cop, { fractionId: 2, fracRank: 12 });
+    await call('laptop_lspd_homeActive', 2); // FIB-Leitung in der LSPD-App
+    expect(lastData(2, 'laptop_lspd_setLSPDOverview')).toMatchObject({ defconLevel: 4, canSetDefcon: false });
+    await call('laptop_fib_fibhomeActive', 2); // eigene App
+    expect(lastData(2, 'laptop_fib_setHomeActiveData')).toMatchObject({ canSetDefcon: true });
+    await call('laptop_army_homeActive', 1); // SAPD-Leitung in der Army-App
+    expect(lastData(1, 'laptop_army_setHomeActiveData')).toMatchObject({ canSetDefcon: false });
+    await call('laptop_GOVERMENT_homeActive', 1);
+    expect(lastData(1, 'laptop_GOVERMENT_setHomeActiveData')).toMatchObject({ canSetDefcon: false });
+    await call('laptop_fib_fibhomeActive', 1);
+    expect(lastData(1, 'laptop_fib_setHomeActiveData')).toMatchObject({ canSetDefcon: false });
   });
 });
 
@@ -287,7 +329,8 @@ describe('UI (statisch)', () => {
       expect(tile, name).toContain('@click="confirmDefcon"');
       // Knöpfe senden nicht direkt – nur confirmDefcon löst das Server-Event aus
       expect(src.match(/mp\.trigger\('laptop_defcon_set'/g)?.length, name).toBe(1);
-      expect(src, name).toMatch(/confirmDefcon: function \(\) \{\s*const level = this\.defconConfirm\s*this\.defconConfirm = 0\s*if \(level\) mp\.trigger\('laptop_defcon_set', level\)/);
+      // UI-Layoutprüfung 15.12.2026: App-Kennung als zweiter Wert (Server erlaubt nur die eigene Fraktions-App)
+      expect(src, name).toMatch(new RegExp(`confirmDefcon: function \\(\\) \\{\\s*const level = this\\.defconConfirm\\s*this\\.defconConfirm = 0\\s*if \\(level\\) mp\\.trigger\\('laptop_defcon_set', level, '${name}'\\)`));
       expect(src, name).toContain(`this.${O} = withDefconLevel(this.${O}, level)`);
     }
   });

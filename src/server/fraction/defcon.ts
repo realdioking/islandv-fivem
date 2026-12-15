@@ -5,7 +5,7 @@ import { announceAll, notify } from '../core/notify';
 import { isConnected, type IvPlayer } from '../core/player';
 import { defineSetting } from '../core/server-settings';
 import { world } from '../core/world';
-import { STATE_FRACTIONS } from '../../shared/fractions';
+import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 import { isSuspended } from '../../shared/suspension';
 import { arg } from '../../shared/validation';
 import { onDefconChanged, setDefconLevel } from './army-patrol';
@@ -58,6 +58,21 @@ export function defconLaptopError(c: Pick<Character, 'fractionId' | 'fracRank' |
 /** Anzeige der Auswahl 1–5 in der DEFCON-Kachel (der Server prüft beim Absenden erneut) */
 export const canSetDefcon = (c: Pick<Character, 'fractionId' | 'fracRank' | 'suspend'> | null | undefined): boolean => !!c && defconLaptopError(c) === null;
 
+/**
+ * UI-Layoutprüfung 15.12.2026 (Betreiber: „Defcon stufen sollen nur in der eigenen fraktionsapp änderbar sein.“):
+ * App-Kennung (Komponentenname der Fraktions-App, wie im Client-Routing src/client/modules/laptop.ts) → Fraktion der App.
+ * Die Leitung anderer Staatsfraktionen sieht die DEFCON-Kachel fremder Apps weiter (Einsicht), aber nur als Zahl.
+ */
+export const DEFCON_APP_FRACTION: Readonly<Record<string, number>> = Object.freeze({
+  LSPD: Fraction.SAPD,
+  FIB: Fraction.FIB,
+  GOVERMENT: Fraction.DOJ,
+  ARMY: Fraction.ARMY,
+});
+/** Auswahl 1–5 in der Übersicht der App mit Fraktion `appFractionId`: nur in der eigenen Fraktions-App */
+export const canSetDefconInApp = (c: Pick<Character, 'fractionId' | 'fracRank' | 'suspend'> | null | undefined, appFractionId: number): boolean =>
+  !!c && c.fractionId === appFractionId && canSetDefcon(c);
+
 export type DefconVia = 'laptop' | 'command';
 
 /**
@@ -84,11 +99,19 @@ export function changeDefcon(p: IvPlayer, c: Character, level: number, via: Defc
   return 'set';
 }
 
-/** laptop_defcon_set(level): Ausrufung aus der Übersicht eines Staats-Laptops (nach Bestätigung in der UI) */
-export function setDefconFromLaptop(p: IvPlayer, c: Character, level: number, now = Date.now()): 'set' | 'unchanged' | 'invalid' | 'denied' | 'cooldown' {
+/**
+ * laptop_defcon_set(level, app): Ausrufung aus der Übersicht eines Staats-Laptops (nach Bestätigung in der UI).
+ * UI-Layoutprüfung 15.12.2026: `app` = App, aus der gesendet wurde (LSPD/FIB/GOVERMENT/ARMY); nur die eigene Fraktions-App
+ * darf die Stufe ändern. Fehlt die Kennung oder passt sie nicht zur eigenen Fraktion → abgelehnt (manipulierter/alter Client).
+ */
+export function setDefconFromLaptop(p: IvPlayer, c: Character, level: number, app: string, now = Date.now()): 'set' | 'unchanged' | 'invalid' | 'denied' | 'cooldown' {
   const err = defconLaptopError(c);
   if (err) {
     notify(p, 'red', 'DEFCON', err);
+    return 'denied';
+  }
+  if (!Object.prototype.hasOwnProperty.call(DEFCON_APP_FRACTION, app) || DEFCON_APP_FRACTION[app] !== c.fractionId) {
+    notify(p, 'red', 'DEFCON', 'Die DEFCON-Stufe kannst du nur in der App deiner eigenen Fraktion ändern.');
     return 'denied';
   }
   if (!isValidDefcon(level)) return changeDefcon(p, c, level, 'laptop');
@@ -115,10 +138,10 @@ export function registerLaptopDefcon(): void {
   onDefconChanged((level) => pushDefconLevel(level));
   onClient(
     'laptop_defcon_set',
-    [arg.int(1, 5)] as const,
-    (p, level) => {
+    [arg.int(1, 5), arg.str(16)] as const, // UI-Layoutprüfung 15.12.2026: zweiter Wert = App-Kennung (LSPD/FIB/GOVERMENT/ARMY)
+    (p, level, app) => {
       const c = characterOf(p);
-      if (c) setDefconFromLaptop(p, c, level);
+      if (c) setDefconFromLaptop(p, c, level, app);
     },
     { cost: 5 }, // Durchsage an alle Spieler – zusätzlich 10 s Sperre je Charakter (setDefconFromLaptop)
   );

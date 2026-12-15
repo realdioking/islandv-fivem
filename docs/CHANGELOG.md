@@ -8,6 +8,19 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+
+## 15.12.2026 – Akte in Klärung, Special Units, Einsatz behördenübergreifend, Layout, Dynamic Island
+
+- Geändert: „Fallüberprüfung“ heißt „Akte in Klärung“. Jeder Beamte der Behörde im Dienst darf sie setzen/aufheben (Begründung Pflicht, eigene Akte ausgeschlossen); befristet (`akte.clarifyHours` 72 h, `akte.clarifyMaxTimes` 1×, nicht verlängerbar; Ablauf ohne Tick). Person bleibt auf der Gesucht-Liste (Vermerk „Akte in Klärung“). V100 (mit Sicherung).
+- Geändert: Bußgeldmail gehört genau zu ihrem Akteneintrag (`character_emails.crime_id`) – nur Bußgelder außerhalb einer Akte in Klärung zahlbar (Blitzer, Strafzettel, andere Fälle normal); Strafzettel-Schalter erledigt je Eintrag genau eine Mail und archiviert.
+- Entfernt: alter Eintragsweg `laptop_<p>_giveCrime` (Einträge ohne Fall/Begründung; keine Oberfläche mehr). Justiz: „Anwaltsausweis zeigen“ entfernt – Zulassung mit Gültigkeit unter „Lizenzen“ (X-Menü).
+- Neu: Special Units › Verwaltung – „Verwalten“ je Mitglied (Chief/Commander ernennen/entziehen ab Rang 12 `specialUnit.roleAssignMinRank`, Chief ernennt Commander; Codename); „Dienstzeiten“ (nur Special Duty) und „Protokoll“ (nur Special-Duty-Aktionen) ab Rang 10, Chief, Commander.
+- Geändert: Special-Streifen und -Einsätze in den Apps „Streifen“/„Einsatz“ (Ansicht „Special Units“); Reiter aus der Special-App entfernt.
+- Neu: Einsatz behördenübergreifend – Glocke alarmiert SAPD, FIB, GOV und Army; beim Anlegen Zugriff für Staatsfraktionen wählbar (eigene immer).
+- Geändert: DEFCON nur in der App der eigenen Fraktion änderbar (auch serverseitig).
+- Behoben: Texte ragten aus Tablet-Kacheln („außer Dienst“, „Nicht freigegeben“), Knöpfe „Beenden“/„Verwalten“ rechts abgeschnitten, Special-Mitgliederzeile (Telefon/Anruf) zu breit; Verwaltungsfenster (Dienstzeiten/Protokoll/Aktivität) erzeugte großes dunkles Rechteck über das Tablet hinaus; Handy-Quiz-Knöpfe.
+- Geändert: Dynamic Island schmaler und immer schwarz, Lauftext rechts→links nur bei Überlänge; bleibt bei offenem Handy während eines Anrufs sichtbar und öffnet per Klick das Anruffenster; Telefon-App zeigt während eines Anrufs sofort das Anruffenster; Handy fährt aus der Island heraus (keine doppelte Island); Handy-Apps nicht mehr unter dem Home-Balken.
+
 ## 15.12.2026 – Funk P2T/Kanalwechsel, Firmen-Manager
 
 - Geändert: Das Funkgerät steht beim ersten Öffnen auf „P2T“ (Push-to-Talk) statt „D“ (Dauerfunk); die zuletzt gewählte Einstellung gilt bis zum Ausloggen.

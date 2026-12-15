@@ -6,7 +6,15 @@
                 <img class="sp_home_i" :src="path('home_button.png')">
             </div>
 
-            <div class="sp_phone"><div class="spn_island" v-if="$theme.current === 'new'"></div></div>
+            <div class="sp_phone"><div class="spn_island" v-if="$theme.current === 'new' && !live"></div></div>
+
+            <!-- ISLAND2 15.12.2026: Dynamic Island im geöffneten Handy (beide Designs) – bei Anruf/Klingeln/Nachricht bleibt sie
+                 an der Stelle, an der sie im eingesteckten Handy saß (hud/PhoneIsland.vue), und öffnet per Klick das Anruffenster -->
+            <transition name="spn_live">
+            <div v-if="live" class="spn_live" :class="{ spn_live_click: live.clickable }" :title="live.clickable ? 'Anruf öffnen' : ''" @click="openLive()">
+                <IslandContent :mode="live.mode" :shown="live.shown" :msg-key="live.msgKey" />
+            </div>
+            </transition>
 
             <!-- Status Bar -->
             <div class="sp_phone_bar glass d-flex">
@@ -59,6 +67,7 @@
 <script>
 import Windows from "../windows.js"
 import { wallpaperStyle } from "./smartphoneApps/wallpapers"
+import IslandContent from "../hud/IslandContent.vue"
 
 // Design „Neu“: Symbol und Verlauf je App (Fenstername aus phone/apps.ts appList)
 const APP_ICONS = {
@@ -130,14 +139,31 @@ export default Windows.register({
             time: "",
             date: "",
             wallpaperId: 0,
+            /** ISLAND2 15.12.2026: Dynamic Island des HUD (hud/PhoneIsland.vue, immer eingehängt) – Quelle für Anruf/Nachricht */
+            island: null,
         }
     },
     computed: {
         wallpaper() { return wallpaperStyle(this.wallpaperId) },
+        /** ISLAND2: Inhalt der Island im geöffneten Handy (null = nichts los → normale Kamera-Island bzw. Statuszeile) */
+        live() {
+            const pi = this.island
+            if (!pi || pi.mode === "idle") return null
+            return { mode: pi.mode, shown: pi.shown, msgKey: pi.msgKey, clickable: pi.mode !== "message" }
+        },
     },
     methods: {
         show(window, data = null) { this.window = window; this.data = data },
         mainPage() { this.window = "homescreen"; this.getTime() },
+        /**
+         * ISLAND2 15.12.2026: Klick auf die Island bei Anruf/Klingeln → laufendes Anruffenster (1:1: Telefon-App, die ohne
+         * Umweg die Anrufansicht zeigt; Gruppenanruf: Gruppen-App mit Anrufleiste). Nachrichten: keine Aktion.
+         */
+        openLive() {
+            const pi = this.island
+            if (!pi || !this.live || !this.live.clickable) return
+            this.show(pi.call.state ? "phoneCall" : "groups")
+        },
         setApps(apps) { this.mobileApp = JSON.parse(JSON.stringify(apps)) },
         path(img) { return 'icons/smartphone/' + img },
         getTime() {
@@ -160,13 +186,18 @@ export default Windows.register({
     },
     components: {
         phoneCall, messages, contact, settings, navigation, service,
-        vehNavigation, lifeinvader, taxi, history, banking, quiz, snake, profil, groups, lottery, weazelNews, calendar, competitions, races
+        vehNavigation, lifeinvader, taxi, history, banking, quiz, snake, profil, groups, lottery, weazelNews, calendar, competitions, races,
+        IslandContent
     },
     mounted() {
         // Design Neu: ohne sichtbare Island (nichts los) fährt das Handy ganz von unten herein
         const pi = window.components && window.components.PhoneIsland
         const slide = this.$el && this.$el.querySelector && this.$el.querySelector("[data-slide=phone]")
         if (slide) slide.classList.toggle("spn_full", !(pi && pi.peek))
+        // ISLAND2 15.12.2026: sofort melden, dass das Handy offen ist (der Client prüft nur alle 300 ms) – sonst lag die
+        // aufgepoppte Island kurz über dem herausfahrenden Handy
+        this.island = (window.components && window.components.PhoneIsland) || null
+        if (this.island) this.island.setOpen(true)
         mp.trigger('smartphone_requestApps')
         mp.trigger('smartphone_requestSettings')
         this.getTime()
@@ -174,6 +205,8 @@ export default Windows.register({
     },
     beforeDestroy() {
         clearInterval(this.clockTimer)
+        // ISLAND2: Wegstecken – die Island übernimmt, sobald das Handy in ihrer Lage angekommen ist (PhoneIsland handover)
+        if (this.island) this.island.setOpen(false)
     }
 })
 </script>
@@ -320,8 +353,10 @@ body.theme-new .sp_phone_icon_text {
 /* Home-Leiste statt Bild-Taste */
 /* Startbildschirm scrollbar, wenn die Apps nicht mehr passen (Betreiberwunsch 12.12.2026): endet über dem
    Home-Balken, nichts ragt mehr über den Rand; Scrollleiste unsichtbar, unten weich ausgeblendet */
+/* ISLAND2 15.12.2026 (Betreiber: „überschneiden sich die apps bisschen mit dem home button“): Bereich endet 1,2vh über
+   dem Home-Balken (Handy-Oberkante + 3vh bis + 46vh; Balken ab 47,2vh im Design Alt, 48,3vh im Design Neu) */
 .sp_home_scroll {
-    height: 44.6vh;
+    height: 43vh;
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-width: none;
@@ -355,4 +390,49 @@ body.theme-new .sp_home_button::after {
 }
 body.theme-new .sp_home_button:hover::after { width: 8.8vh; }
 body.theme-new .sp_home_i { display: none; }
+
+/* ISLAND2 15.12.2026: Das aufgepoppte Oberteil (hud/PhoneIsland.vue) ist das Handy – auch im Design „Alt“ fährt das Handy
+   aus dieser Lage hoch (und beim Wegstecken dorthin zurück, wenn die Island danach übernimmt). Ohne sichtbare Island
+   (spn_full) bleibt das Design „Alt“ wie im Bestand (sofort da). Das Herausfahren beim Wegstecken braucht im Design
+   „Alt“ die Freigabe in Window.vue (leave) – siehe docs/specs/ISLAND2-dynamic-island.md. */
+body:not(.theme-new) [data-slide="phone"]:not(.spn_full) {
+    animation: spn_in 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.04);
+}
+body:not(.theme-new) [data-slide="phone"]:not(.spn_full).iv-out {
+    animation: spn_out 0.26s cubic-bezier(0.55, 0, 0.8, 0.4) forwards;
+    pointer-events: none;
+}
+/* Island im geöffneten Handy: gleiche Lage, Größe und Farbe wie im eingesteckten Handy (hud/PhoneIsland.vue: Mitte des
+   25vh-Gehäuses, Alt 1,9vh / Neu 1,2vh unter der Oberkante, 14vh breit, immer schwarz) */
+.spn_live {
+    position: absolute;
+    top: 1.9vh;
+    left: 12.5vh;
+    width: 14vh;
+    margin-left: -7vh;
+    height: 2.1vh;
+    padding: 0 1vh;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    border-radius: 1.05vh;
+    background: #000;
+    color: #f1f3f4;
+    font-size: 1.15vh;
+    font-weight: 600;
+    z-index: 1000;
+    pointer-events: auto;
+}
+/* erscheint/verschwindet bei offenem Handy (Anruf beginnt/endet) – beim Öffnen mit aktiver Island ohne Animation (nahtlos) */
+.spn_live-enter-active, .spn_live-leave-active { transition: width 0.35s ease, margin-left 0.35s ease, opacity 0.35s ease; }
+.spn_live-enter, .spn_live-enter-from, .spn_live-leave-to { /* -enter (Vue 2) und -enter-from (Vue 3) */ width: 7.6vh; margin-left: -3.8vh; opacity: 0; }
+.spn_live_click { cursor: pointer; }
+.spn_live_click:hover { box-shadow: 0 0 0 0.15vh rgba(61, 220, 132, 0.6); }
+body.theme-new .spn_live {
+    top: 1.2vh;
+    height: 2.5vh;
+    border-radius: 1.25vh;
+    padding: 0 1.1vh;
+    font-weight: normal;
+}
 </style>

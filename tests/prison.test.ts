@@ -44,7 +44,7 @@ const fakeDb: Queryable = {
         { cell_ID: 1, inX: 486.9, inY: -1014.1, inZ: 25.2, outX: 486.3, outY: -1011.6, outZ: 25.2, x: 457.06, y: -971.43, z: 30.5 },
         { cell_ID: 2, inX: 0, inY: 0, inZ: 0, outX: 100, outY: 100, outZ: 0, x: null, y: null, z: null },
       ] as unknown as T[];
-    // AKTEFALL 15.12.2026: Fake-DB wertet die Bedingung „nicht in Fallüberprüfung“ (akte-cases.ts notInReviewSql) aus
+    // AKTEFALL 15.12.2026: Fake-DB wertet die Bedingung „nicht in Klärung“ (akte-cases.ts notInReviewSql) aus
     if (sql.includes('COUNT(*) AS `n` FROM `character_crime_case`')) return [{ n: crimes.filter((c) => c.review).length }] as unknown as T[];
     const visible = sql.includes('rk.`review` = 1') ? crimes.filter((c) => !c.review) : crimes;
     if (sql.includes('SELECT `id` FROM `character_crime`')) return crimes.map((c, i) => ({ id: i + 1, c })).filter((x) => visible.includes(x.c)).map((x) => ({ id: x.id })) as unknown as T[];
@@ -199,23 +199,23 @@ describe('Einsperren (menu_ped_put_in_cell)', () => {
   });
 });
 
-describe('AKTEFALL 15.12.2026: Fallüberprüfung beim Inhaftieren', () => {
-  it('Haftzeit/Kosten ohne Einträge von Fällen in Fallüberprüfung; diese bleiben offen (nicht archiviert)', async () => {
+describe('AKTEFALL 15.12.2026: Akte in Klärung beim Inhaftieren', () => {
+  it('Haftzeit/Kosten ohne Einträge einer Akte in Klärung; diese bleiben offen (nicht archiviert)', async () => {
     crimes = [{ category: 2, paragraph: 1 }, { category: 2, paragraph: 1, review: true }, { category: 2, paragraph: 2 }];
     expect(await P.sentenceOf(300)).toEqual({ minutes: 10, price: 1200 });
     await call('menu_ped_put_in_cell', 1, 30);
     expect(crook.inPrison).toBe(true);
     expect(crook.prisonTime).toBe(10 * 60);
     expect(notes(3)).toEqual(expect.arrayContaining(['Zeit in der Zelle: 10', 'Kosten für den Einsatz: 1200']));
-    // nur die IDs 1 und 3 wandern ins Archiv – Eintrag 2 (Fallüberprüfung) bleibt in der Akte
+    // nur die IDs 1 und 3 wandern ins Archiv – Eintrag 2 (in Klärung) bleibt in der Akte
     expect(executed.find((e) => e.sql.startsWith('INSERT INTO `character_crime_archive`'))!.params.slice(2)).toEqual([1, 3]);
     expect(executed.find((e) => e.sql.startsWith('DELETE FROM `character_crime` WHERE `id` IN ('))!.params).toEqual([1, 3]);
   });
-  it('nur Fälle in Fallüberprüfung: nicht einsperren, Hinweis auf die Überprüfung', async () => {
+  it('nur Akten in Klärung: nicht einsperren, Hinweis', async () => {
     crimes = [{ category: 2, paragraph: 1, review: true }];
     await call('menu_ped_put_in_cell', 1, 30);
     expect(crook.inPrison).toBe(false);
-    expect(notes(1)).toContain('Die Person hat keine Straftaten mit Haftzeit in der Akte! (Fälle in Fallüberprüfung zählen nicht)');
+    expect(notes(1)).toContain('Die Person hat keine Straftaten mit Haftzeit in der Akte! (Akten in Klärung zählen nicht)');
   });
 });
 

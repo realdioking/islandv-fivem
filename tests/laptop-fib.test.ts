@@ -183,9 +183,10 @@ describe('Übersicht / Most Wanted', () => {
     await call('laptop_fib_fibMostWanted', 3);
     expect(lastData(3, 'laptop_fib_setfibMostWanted')).toEqual([
       // Betreiberwunsch 13.12.2026: höchste HE zuerst, dann höheres Bußgeld (Haftbefehl erst danach)
-      { id: 600, name: 'Gang Test', time: 30, money: 1000, he: true, fine: false, warrant: false, online: true },
-      { id: 500, name: 'Civ Test', time: 0, money: 30000, he: false, fine: true, warrant: true, online: true },
-      { id: 200, name: 'Lead Test', time: 0, money: 0, he: false, fine: false, warrant: true, online: true },
+      // AKTEKLAERUNG 15.12.2026: clarify* = Anteil aus Akten in Klärung (Person bleibt gelistet, wird gekennzeichnet)
+      { id: 600, name: 'Gang Test', time: 30, money: 1000, he: true, fine: false, warrant: false, online: true, clarify: false, clarifyTime: 0, clarifyMoney: 0 },
+      { id: 500, name: 'Civ Test', time: 0, money: 30000, he: false, fine: true, warrant: true, online: true, clarify: false, clarifyTime: 0, clarifyMoney: 0 },
+      { id: 200, name: 'Lead Test', time: 0, money: 0, he: false, fine: false, warrant: true, online: true, clarify: false, clarifyTime: 0, clarifyMoney: 0 },
     ]);
     const online = [100, 200, 300, 400, 500, 600, 700];
     const crime = seen.find((s) => s.sql.includes('FROM `character_crime`'))!;

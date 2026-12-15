@@ -882,3 +882,158 @@ body.theme-new #laptop .special_manage_view {
     opacity: 0.5;
     cursor: default;
 }
+
+/* SPECIAL-Verwaltung 15.12.2026: Mitgliederzeile ohne Bootstrap-Spalten (vorher 16 von 12 Spalten in einer nicht
+   umbrechenden Flex-Zeile – Telefon/Knöpfe lagen außerhalb und wurden abgeschnitten, Anruf-Klick unzuverlässig).
+   Feste Anteile, lange Texte gekürzt (…), Telefon und Aktionen immer innerhalb der Zeile. Farben aus der Bestandspalette;
+   Design „Neu“ über theme/gen/laptop_special.css (gen-ui-theme). */
+.special_member_row {
+    gap: 1vh;
+    min-width: 0;
+}
+
+.special_mcol {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+}
+
+.special_mcol_duty { flex: 0 0 9%; }
+.special_mcol_name { flex: 2 1 0; }
+.special_mcol_rank { flex: 2 1 0; }
+.special_mcol_cn { flex: 1 1 0; }
+.special_mcol_role { flex: 0 0 7.5vh; }
+.special_mcol_phone { flex: 0 0 11vh; overflow: visible; }
+
+.special_mcol_sub {
+    font-weight: normal;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.special_role_badge {
+    display: inline-block;
+    padding: 0.2vh 0.6vh;
+    border-radius: 0.3vh;
+    font-size: 1vh;
+    background: rgba(0, 0, 0, 0.3);
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.special_role_badge_chief {
+    color: #fff;
+}
+
+/* Fenster „Verwalten“ – wie StaffRecords.vue: absolute über dem Laptop (nicht fixed, lap_pos hat transform), 12 % Abdunklung */
+.special_manage_overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: inherit;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.12);
+}
+
+.special_manage_body {
+    width: 60vh;
+    max-width: 94%;
+    max-height: 94%;
+    overflow-y: auto;
+    background: #151515;
+    border: 0.1vh solid rgba(0, 0, 0, 0.1);
+    border-radius: 0.3vh;
+    padding: 1.5vh;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 1.2vh;
+}
+
+.special_manage_head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1vh;
+}
+
+.special_manage_title {
+    font-weight: bold;
+    color: #fff;
+    font-size: 1.4vh;
+}
+
+.special_manage_close {
+    border: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.6);
+    cursor: pointer;
+}
+
+.special_manage_close:hover {
+    color: #fff;
+}
+
+.special_manage_info,
+.special_manage_stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6vh 1.6vh;
+    margin-bottom: 1vh;
+}
+
+.special_manage_hint {
+    margin-bottom: 1vh;
+    font-size: 1.1vh;
+}
+
+.special_manage_row {
+    display: flex;
+    align-items: center;
+    gap: 0.8vh;
+    background: rgba(0, 0, 0, 0.2);
+    padding: 0.8vh 1vh;
+    margin-bottom: 0.8vh;
+    border-radius: 0.2vh;
+}
+
+.special_manage_label {
+    flex: 0 0 12vh;
+    font-weight: bold;
+}
+
+.special_manage_btn {
+    width: auto;
+    padding: 0.5vh 1.2vh;
+}
+
+.special_manage_btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* SPECIAL-Verwaltung 15.12.2026 (UI-Layout wie die anderen Apps): Bootstrap-Spalten in Zeilen dürfen schrumpfen und umbrechen,
+   statt aus der Zeile zu ragen; Kacheln wachsen mit dem Inhalt (vorher feste Höhe, Text lief über). */
+.special_emergency_sub > [class*="col-"] {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+.special_emergency_sub > .col-1,
+.special_emergency_sub > .col-auto {
+    min-width: min-content;
+}
+
+.special_comp_db_tile {
+    height: auto;
+    min-height: 6vh;
+}
+
+.special_comp_db_tile_member {
+    height: auto;
+    min-height: 14vh;
+}

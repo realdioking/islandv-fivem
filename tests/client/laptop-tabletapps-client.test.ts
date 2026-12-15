@@ -41,8 +41,8 @@ describe('Streifen-App', () => {
       ['setStreifen', 'streifen', '[{"id":1}]', 2],
       ['setStreifen', 'streifen', '[]', null],
     ]);
-    // die Fraktions-Apps haben keinen Streifen-Reiter mehr – nur SPECIAL und die Unterkomponente STREIFEN
-    expect(nui.filter((m) => m.method === 'setStreifen').map((m) => m.target).sort()).toEqual(['SPECIAL', 'SPECIAL', 'STREIFENAPP', 'STREIFENAPP']);
+    // die Fraktions-Apps haben keinen Streifen-Reiter mehr; SPECIAL-Verwaltung 15.12.2026: SPECIAL auch nicht (Ansicht „Special Units“ der App)
+    expect(nui.filter((m) => m.method === 'setStreifen').map((m) => m.target).sort()).toEqual(['STREIFENAPP', 'STREIFENAPP']);
   });
   it('Ansichten vom Server, Öffnen und Wahl an den Server', async () => {
     await fire(net, 'laptop_streifenapp_setContexts', '{"current":2}');
@@ -116,5 +116,40 @@ describe('Akten-App: Aktionen mit Server-Präfix (15.12.2026)', () => {
     await fire(net, 'laptop_akteapp_setContext', JSON.stringify({ prefix: 'lsmc' }));
     await fire(net, 'laptop_akteapp_action', 'searchPlayer', 'Max');
     expect(emitted).toHaveLength(1);
+  });
+});
+
+/* SPECIAL-Verwaltung 15.12.2026 (docs/specs/SPECIAL-verwaltung-einsatz.md): Ansicht „Special Units“ und Special-Duty-Fenster */
+describe('Special Units (SPECIAL-Verwaltung)', () => {
+  it('Special-Streifen an STREIFENAPP, nicht mehr an SPECIAL', async () => {
+    await fire(net, 'laptop_special_setStreifen', 'streifen', '[{"id":4,"createdInSpecial":true}]');
+    expect(calls('STREIFENAPP')).toEqual([['setSpecialStreifen', 'streifen', '[{"id":4,"createdInSpecial":true}]']]);
+    expect(calls('SPECIAL')).toEqual([]);
+  });
+  it('Einsatz-Liste mit Kennung „special“ nur an EINSATZAPP (Ansicht Special), ohne Kennung wie bisher', async () => {
+    await fire(net, 'laptop_einsatz_setData', 'einsätze', '[1]', 'special');
+    expect(calls('EINSATZAPP')).toEqual([['setEinsätze', 'einsätze', '[1]', 'special']]);
+    expect(calls('EINSATZ')).toEqual([]);
+    expect(calls('SPECIAL')).toEqual([]);
+    nui.length = 0;
+    await fire(net, 'laptop_einsatz_setData', 'einsätze', '[2]');
+    expect(calls('EINSATZAPP')).toEqual([['setEinsätze', 'einsätze', '[2]']]);
+    expect(calls('EINSATZ')).toEqual([['setData', 'einsätze', '[2]']]);
+  });
+  it('Ansicht wählen geht an den Server', async () => {
+    await fire(net, 'laptop_einsatzapp_select', 'special');
+    expect(remote).toEqual([{ name: 'laptop_einsatzapp_select', args: ['special'] }]);
+  });
+  it('Special-Duty-Zeiten und -Protokoll erreichen StaffRecords der App SPECIAL', async () => {
+    await fire(net, 'laptop_specialtime_open');
+    await fire(net, 'laptop_specialtime_detail', 300);
+    expect(remote).toEqual([
+      { name: 'laptop_specialtime_open', args: [] },
+      { name: 'laptop_specialtime_detail', args: [300] },
+    ]);
+    await fire(net, 'laptop_specialtime_setData', 'overview', '{}');
+    expect(nui.at(-1)).toMatchObject({ target: 'SPECIAL', method: 'setData', refs: ['staffRecords', 'dutyTimeComponent'], args: ['overview', '{}'] });
+    await fire(net, 'laptop_servicelog_setData', 'page', '{}');
+    expect(nui.filter((m) => m.target === 'SPECIAL').at(-1)).toMatchObject({ refs: ['staffRecords', 'serviceLogComponent'], args: ['page', '{}'] });
   });
 });

@@ -427,10 +427,19 @@ function totalsOf(r: Row): DutyTotals {
   return { week: n(r.week), lastWeek: n(r.last_week), month: n(r.month), lastSeen: parseDbDate(r.last_seen) };
 }
 
+/**
+ * SPECIAL-Verwaltung 15.12.2026: Filter „nur Spezialdienst“ (`special` = 1) für Special Units › Verwaltung › Dienstzeiten.
+ * Ohne Angabe unverändert alle Abschnitte.
+ */
+export interface DutyQueryOptions {
+  specialOnly?: boolean;
+}
+const specialSql = (o: DutyQueryOptions) => (o.specialOnly ? ' AND `special` = 1' : '');
+
 /** Summen je Charakter einer Fraktion (nur Abschnitte in dieser Fraktion) */
-export async function fractionDutyTotals(fractionId: number, now = Date.now()): Promise<Map<number, DutyTotals>> {
+export async function fractionDutyTotals(fractionId: number, now = Date.now(), opts: DutyQueryOptions = {}): Promise<Map<number, DutyTotals>> {
   const w = windowsAt(now);
-  const rows = await db().query(`${TOTALS_SELECT}WHERE \`fraction_id\` = ? AND \`started_at\` >= ? GROUP BY \`character_id\``, [
+  const rows = await db().query(`${TOTALS_SELECT}WHERE \`fraction_id\` = ? AND \`started_at\` >= ?${specialSql(opts)} GROUP BY \`character_id\``, [
     ...windowParams(w),
     fractionId,
     toDbDateTime(new Date(w.from)),
@@ -438,7 +447,7 @@ export async function fractionDutyTotals(fractionId: number, now = Date.now()): 
   const map = new Map<number, DutyTotals>();
   for (const r of rows) map.set(n(r.character_id), totalsOf(r));
   for (const s of open.values()) {
-    if (s.fractionId !== fractionId) continue;
+    if (s.fractionId !== fractionId || (opts.specialOnly && !s.special)) continue;
     const t = map.get(s.characterId) ?? emptyTotals();
     addLive(t, s, w);
     map.set(s.characterId, t);
@@ -447,9 +456,9 @@ export async function fractionDutyTotals(fractionId: number, now = Date.now()): 
 }
 
 /** Summen eines Charakters in einer Fraktion */
-export async function characterDutyTotals(characterId: number, fractionId: number, now = Date.now()): Promise<DutyTotals> {
+export async function characterDutyTotals(characterId: number, fractionId: number, now = Date.now(), opts: DutyQueryOptions = {}): Promise<DutyTotals> {
   const w = windowsAt(now);
-  const rows = await db().query(`${TOTALS_SELECT}WHERE \`character_id\` = ? AND \`fraction_id\` = ? AND \`started_at\` >= ? GROUP BY \`character_id\``, [
+  const rows = await db().query(`${TOTALS_SELECT}WHERE \`character_id\` = ? AND \`fraction_id\` = ? AND \`started_at\` >= ?${specialSql(opts)} GROUP BY \`character_id\``, [
     ...windowParams(w),
     characterId,
     fractionId,
@@ -457,7 +466,7 @@ export async function characterDutyTotals(characterId: number, fractionId: numbe
   ]);
   const t = rows[0] ? totalsOf(rows[0]) : emptyTotals();
   const s = open.get(characterId);
-  if (s && s.fractionId === fractionId) addLive(t, s, w);
+  if (s && s.fractionId === fractionId && (!opts.specialOnly || s.special)) addLive(t, s, w);
   return t;
 }
 
@@ -475,9 +484,9 @@ export interface DutySessionRow {
 }
 
 /** Letzte Abschnitte eines Charakters in einer Fraktion (neueste zuerst) */
-export async function recentDutySessions(characterId: number, fractionId: number, limit: number): Promise<DutySessionRow[]> {
+export async function recentDutySessions(characterId: number, fractionId: number, limit: number, opts: DutyQueryOptions = {}): Promise<DutySessionRow[]> {
   const rows = await db().query(
-    'SELECT `id`, `fraction_rank`, `special`, `started_at`, `ended_at`, `last_seen`, `active_seconds`, `afk_seconds`, `end_reason` FROM `duty_session` WHERE `character_id` = ? AND `fraction_id` = ? ORDER BY `started_at` DESC, `id` DESC LIMIT ?',
+    `SELECT \`id\`, \`fraction_rank\`, \`special\`, \`started_at\`, \`ended_at\`, \`last_seen\`, \`active_seconds\`, \`afk_seconds\`, \`end_reason\` FROM \`duty_session\` WHERE \`character_id\` = ? AND \`fraction_id\` = ?${specialSql(opts)} ORDER BY \`started_at\` DESC, \`id\` DESC LIMIT ?`,
     [characterId, fractionId, limit],
   );
   const live = open.get(characterId);

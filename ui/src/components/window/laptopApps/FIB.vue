@@ -451,7 +451,7 @@
         	confirmDefcon: function () {
         	    const level = this.defconConfirm
         	    this.defconConfirm = 0
-        	    if (level) mp.trigger('laptop_defcon_set', level)
+        	    if (level) mp.trigger('laptop_defcon_set', level, 'FIB') // UI-Layoutprüfung 15.12.2026: App-Kennung – Server erlaubt nur die eigene Fraktions-App
         	},
         	// laptop_defcon_update: neue Stufe nach Laptop, /defcon oder Uhrzeit-Automatik
         	setDefconLevel: function (level) {
@@ -537,8 +537,12 @@
             },
             // Hinweis in der Gesucht-Liste. Betreiberwunsch 13.12.2026: „HE“/„Bußgeld“ entfernt (stehen schon als Hafteinheiten/
             // Bußgelder in der Zeile) – nur ein aktiver Haftbefehl wird noch genannt (sonst nirgends in der Zeile sichtbar)
+            // AKTEKLAERUNG 15.12.2026: Person bleibt gelistet; Anteil einer Akte in Klärung wird gekennzeichnet
             wantedReason: function(member) {
-                return member.warrant ? 'Haftbefehl' : ''
+                const parts = []
+                if (member.warrant) parts.push('Haftbefehl')
+                if (member.clarify) parts.push('Akte in Klärung (' + member.clarifyTime + ' HE, ' + this.$money(member.clarifyMoney) + ' $)')
+                return parts.join(' · ')
             },
             // TABLETAPPS 15.12.2026: Akte der Person in der App „Akten“ öffnen (vorher Reiter „Akte“ dieser App); nur wenn die App
             // für den Spieler in der Liste steht (Laptop.vue openApp) – der Server prüft Fraktion und Dienst erneut

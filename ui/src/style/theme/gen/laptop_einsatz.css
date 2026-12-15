@@ -102,3 +102,6 @@ body.theme-new .einsatz_modal_actions {
 body.theme-new .einsatz_btn {
   border-radius: 0.72vh;
 }
+body.theme-new .einsatz_access_item {
+  border: 0.1vh solid rgba(var(--iv-accent-rgb), 0.3);
+}

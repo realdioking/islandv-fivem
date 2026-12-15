@@ -12,9 +12,10 @@ import { initUpload } from './upload';
  * senden nur noch einmal. army.js war im Bestand nirgends eingebunden und bleibt außen vor.
  */
 // TABLETAPPS 15.12.2026: Streifen, Einsatz und Akten sind eigene Tablet-Apps (STREIFENAPP, EINSATZAPP, AKTEAPP) statt Reiter
-// der Fraktions-Apps – nur SPECIAL behält seine Reiter (Spezialeinheiten, eigene Daten)
-const STREIFEN_APPS = ['SPECIAL'];
-const EINSATZ_APPS = ['SPECIAL'];
+// der Fraktions-Apps. SPECIAL-Verwaltung 15.12.2026: auch SPECIAL hat keine Streifen-/Einsatz-Reiter mehr – die Special-
+// Streifen/-Einsätze zeigen die Apps „Streifen“/„Einsatz“ in der Ansicht „Special Units“ (docs/specs/SPECIAL-verwaltung-einsatz.md)
+const STREIFEN_APPS: string[] = [];
+const EINSATZ_APPS: string[] = [];
 const FRACTION_APPS = ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY', 'SPECIAL', 'DARKNET'];
 /** App „Justiz“ (13.12.2026): Weiterleitungen laptop_justice_<Aktion> an den Server */
 export const JUSTICE_ACTIONS = [
@@ -29,7 +30,7 @@ export const JUSTICE_ACTIONS = [
   'licenses',
   'grantLicense',
   'revokeLicense',
-  'showLicense',
+  // 'showLicense' (Anwaltsausweis) entfernt 15.12.2026 – Zulassung steht unter „Lizenzen“ (X-Menü)
   'requestMandate',
   'endMandate',
   'clientFile',
@@ -196,8 +197,14 @@ export function initLaptop(): void {
   manual.add('laptop_servicelog_setData');
   onEvent('laptop_servicelog_setData', (w: unknown, d: unknown) => {
     // ORGACT 14.12.2026: auch Darknet- und Unternehmens-App (Protokoll der Gang-/Unternehmensleitung)
-    for (const app of ['LSMC', 'LSPD', 'FIB', 'DRIVING', 'GOVERMENT', 'ARMY', 'DARKNET', 'COMPANY']) callSubComponent(app, ['staffRecords', 'serviceLogComponent'], 'setData', 'setServiceLogData', [str(w), str(d)]);
+    // SPECIAL-Verwaltung 15.12.2026: auch Special Units › Verwaltung (Special-Duty-Protokoll)
+    for (const app of ['LSMC', 'LSPD', 'FIB', 'DRIVING', 'GOVERMENT', 'ARMY', 'DARKNET', 'COMPANY', 'SPECIAL']) callSubComponent(app, ['staffRecords', 'serviceLogComponent'], 'setData', 'setServiceLogData', [str(w), str(d)]);
   });
+  // SPECIAL-Verwaltung 15.12.2026: Special-Duty-Zeiten (DUTYTIME.vue mode="special" in StaffRecords.vue der App SPECIAL,
+  // server/laptop/duty-time.ts laptop_specialtime_*)
+  for (const ev of ['laptop_specialtime_open', 'laptop_specialtime_detail']) forward(ev);
+  manual.add('laptop_specialtime_setData');
+  onEvent('laptop_specialtime_setData', (w: unknown, d: unknown) => callSubComponent('SPECIAL', ['staffRecords', 'dutyTimeComponent'], 'setData', 'setSpecialTimeData', [str(w), str(d)]));
   // ORGACT 14.12.2026: „Aktivität“ (Online-Zeit als Mitglied) in Darknet- und Unternehmens-App – DUTYTIME.vue im Modus
   // activity in StaffRecords.vue (server/laptop/org-activity.ts)
   for (const ev of ['laptop_activity_open', 'laptop_activity_detail']) forward(ev);
@@ -227,9 +234,10 @@ export function initLaptop(): void {
     ['setParagraph', 'setSubMenu'],
   ];
   for (const [pr, comp] of ZONE_PREFIXES) {
-    for (const a of ['searchPlayer', 'extra_detailActive', 'saveDetails', 'removeCrime', 'removeLicense', 'issueLicense', 'extendLicenseBan', 'banLicense', 'liftLicenseBan', 'extra_createcaseActive', 'requestParagraph', 'giveCrime', 'requestVehicleData']) {
+    for (const a of ['searchPlayer', 'extra_detailActive', 'saveDetails', 'removeCrime', 'removeLicense', 'issueLicense', 'extendLicenseBan', 'banLicense', 'liftLicenseBan', 'extra_createcaseActive', 'requestParagraph', 'requestVehicleData']) {
       forward(`laptop_${pr}_${a}`);
     }
+    // AKTEKLAERUNG 15.12.2026: giveCrime (Einträge ohne Fall/Begründung) wird nicht mehr weitergeleitet – der Server lehnt es ab
     // AKTEFALL 15.12.2026: Fälle der Akte (AKTE.vue → server/laptop/akte.ts registerLaptopAkte)
     for (const a of ['akteCaseCreate', 'akteCaseAdd', 'akteCaseRename', 'akteCaseReview', 'akteCaseDelete', 'akteRemoveEntry']) forward(`laptop_${pr}_${a}`);
     for (const [ev, method] of AKTE_ANSWERS) {
@@ -281,8 +289,9 @@ export function initLaptop(): void {
   onEvent('laptop_email_newEmail', () => undefined);
   // TABLETAPPS 15.12.2026: laptop_driving/fib/lsmc_setStreifen entfernt – der Server sendet sie nicht (nur laptop_special_setStreifen),
   // und die Streifen-Reiter dieser Apps sind in die App „Streifen“ gewandert
-  onEvent('laptop_special_setStreifen', (w: unknown, d: unknown) => callComponent('SPECIAL', 'setStreifen', [str(w), str(d)], true));
-  onEvent('laptop_special_setEinsätze', (w: unknown, d: unknown) => callComponent('SPECIAL', 'setEinsätze', [str(w), str(d)], true));
+  // SPECIAL-Verwaltung 15.12.2026: Special-Streifen an die Ansicht „Special Units“ der App „Streifen“ (vorher SPECIAL-Reiter)
+  onEvent('laptop_special_setStreifen', (w: unknown, d: unknown) => callComponent('STREIFENAPP', 'setSpecialStreifen', [str(w), str(d)], true));
+  onEvent('laptop_special_setEinsätze', (w: unknown, d: unknown) => callComponent('EINSATZAPP', 'setEinsätze', [str(w), str(d), 'special'], true));
 
   // Gifts: Laptop.setGiftsData(JSON-Text) und CustomEvent im Fenster (über die Komponente)
   onEvent('laptop_gifts_setData', (d: unknown) => callComponent('Laptop', 'setGiftsData', [typeof d === 'string' ? d || '{}' : JSON.stringify(d ?? {})], true));
@@ -320,6 +329,7 @@ export function initLaptop(): void {
   onEvent('laptop_streifenapp_setContexts', (d: unknown) => callComponent('STREIFENAPP', 'setContexts', [str(d)], true));
   // App „Einsatz“: Fraktion kommt vom Server; Aktionen ohne App-Präfix direkt an laptop_einsatz_* (EINSATZ.vue ohne eventPrefix)
   forward('laptop_einsatzapp_open');
+  forward('laptop_einsatzapp_select'); // SPECIAL-Verwaltung 15.12.2026: Ansicht „Special Units“
   onEvent('laptop_einsatzapp_setContext', (d: unknown) => callComponent('EINSATZAPP', 'setContext', [str(d)], true));
   for (const a of ['create', 'bell', 'update', 'delete', 'register', 'unregister', 'requestMarker']) forward(`laptop_einsatz_${a}`);
   // App „Akten“: Präfix (lspd/fib/GOVERMENT/army) kommt vom Server; Aktionen über die bestehenden laptop_<präfix>_*-Weiterleitungen
@@ -353,12 +363,14 @@ export function initLaptop(): void {
   forward('laptop_einsatz_quickRegister');
   for (const name of LAPTOP_FORWARDS) forward(name);
 
-  onEvent('laptop_einsatz_setData', (w: unknown, d: unknown) => {
+  onEvent('laptop_einsatz_setData', (w: unknown, d: unknown, v: unknown) => {
     const win = str(w);
     const data = str(d);
     if (win !== 'einsätze') return;
+    // SPECIAL-Verwaltung 15.12.2026: 3. Argument 'special' = gemeinsame Liste der Ansicht „Special Units“
+    const special = v === 'special';
     for (const app of EINSATZ_APPS) callComponent(app, 'setEinsätze', [win, data], true);
-    callComponent('EINSATZ', 'setData', [win, data], true);
-    callComponent('EINSATZAPP', 'setEinsätze', [win, data], true); // TABLETAPPS 15.12.2026: App „Einsatz“
+    if (!special) callComponent('EINSATZ', 'setData', [win, data], true);
+    callComponent('EINSATZAPP', 'setEinsätze', special ? [win, data, 'special'] : [win, data], true); // TABLETAPPS 15.12.2026: App „Einsatz“
   });
 }

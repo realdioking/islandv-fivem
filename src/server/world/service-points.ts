@@ -6,11 +6,13 @@ import { db } from '../core/db';
 import { expectCallback, onClient } from '../core/events';
 import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
-import { requestPayment } from '../economy/payment';
+import { requestPayment, type PaymentType } from '../economy/payment';
 import { fractionById, fractionTransaction } from '../fraction/core';
 import { onPressE } from '../keypress/press-e';
 import { findParagraph } from '../laptop/akte';
+import { archivePayableEntry } from '../laptop/akte-archive';
 import { notInReviewSql } from '../laptop/akte-cases';
+import { roundMoney } from '../../shared/math';
 import { defineSetting } from '../core/server-settings';
 
 /**
@@ -56,7 +58,8 @@ interface OpenFine {
 }
 /**
  * character.loadCrime + Abgleich mit Var.paragraph (nur Einträge mit gültigem Paragraphen).
- * AKTEFALL 15.12.2026: Einträge eines Falls in Fallüberprüfung sind nicht zahlbar und sperren den Schalter nicht.
+ * AKTEFALL 15.12.2026: Einträge einer Akte in Klärung sind nicht zahlbar und sperren den Schalter nicht (auch Haft-
+ * Einträge in Klärung nicht) – Blitzer, Strafzettel und andere Fälle bleiben zahlbar.
  */
 export async function openFines(characterId: number): Promise<OpenFine[]> {
   const rows = await db().query(`SELECT \`id\`, \`category\`, \`paragraph\` FROM \`character_crime\` WHERE \`character_id\` = ? AND ${notInReviewSql()}`, [characterId]);
@@ -85,27 +88,48 @@ export async function acceptTicket(c: Character, state: number): Promise<boolean
   if (fines.some((f) => f.time !== 0)) return false;
   const pay = fines.reduce((s, f) => s + f.price, 0);
   if (pay <= 0) return false;
-  requestPayment(c, 'Ticket bezahlen', 'Ticket bezahlen', pay, (pc) => ticketPaid(pc, fines, pay));
+  requestPayment(c, 'Ticket bezahlen', 'Ticket bezahlen', pay, (pc, type) => ticketPaid(pc, fines, pay, type));
   return true;
 }
 
-/** yesNo_payPolieTicket_paid */
-export async function ticketPaid(c: Character, fines: readonly OpenFine[], pay: number): Promise<void> {
-  const lspd = fractionById(2);
-  const fib = fractionById(3);
-  const sapdShare = (pay * S_TICKET_SAPD.get()) / 100;
-  const fibShare = (pay * S_TICKET_FIB.get()) / 100;
-  if (lspd && sapdShare > 0) await fractionTransaction(lspd, 'Ticket bezahlt!', sapdShare, c.characterId);
-  if (fib && fibShare > 0) await fractionTransaction(fib, 'Ticket bezahlt!', fibShare, c.characterId);
+/**
+ * yesNo_payPolieTicket_paid. AKTEKLAERUNG 15.12.2026 (Betreiberentscheidung „nur die Bußgelder, die nicht zur Akte in
+ * Klärung gehören, sollen bezahlbar sein“) – Randfall behoben: Bisher wurden je Kategorie/Paragraph ALLE offenen
+ * Bußgeldmails als bezahlt markiert – auch die eines Falls in Klärung oder weitere gleiche Bußgelder anderer Fälle,
+ * die gar nicht bezahlt wurden. Jetzt je bezahltem Eintrag:
+ * - der Eintrag wird nur archiviert (Grund „Strafzettel bezahlt“, vorher ohne Archiv gelöscht), wenn er noch existiert
+ *   und nicht inzwischen in Klärung gesetzt wurde (archivePayableEntry); sonst wird sein Betrag erstattet;
+ * - genau EINE Mail wird erledigt: die mit diesem Eintrag verknüpfte (crime_id, V100), sonst – nur bei alten bzw.
+ *   unverknüpften Mails (Blitzer) – die älteste unverknüpfte Mail gleicher Kategorie/Paragraph.
+ * Fraktionsanteile nur vom tatsächlich bezahlten Betrag.
+ */
+export async function ticketPaid(c: Character, fines: readonly OpenFine[], pay: number, method: PaymentType = 'card'): Promise<void> {
+  let paid = 0;
   for (const f of fines) {
     if (f.time !== 0) continue;
+    const r = await archivePayableEntry(c.characterId, f.id, 'Strafzettel bezahlt', `${c.firstname} ${c.lastname}`);
+    if (r !== 'ok') continue;
+    paid += f.price;
     await db().execute(
-      'UPDATE `character_emails` SET `paid` = 1 WHERE `character_id` = ? AND `crime_category` = ? AND `crime_paragraph` = ? AND `paid` = 0',
-      [c.characterId, f.category, f.paragraph],
+      'UPDATE `character_emails` SET `paid` = 1 WHERE `character_id` = ? AND `paid` = 0 AND (`crime_id` = ? OR (`crime_id` IS NULL AND `crime_category` = ? AND `crime_paragraph` = ?)) ' +
+        'ORDER BY (`crime_id` IS NULL), `id` LIMIT 1',
+      [c.characterId, f.id, f.category, f.paragraph],
     );
-    await db().execute('DELETE FROM `character_crime` WHERE `id` = ? AND `character_id` = ?', [f.id, c.characterId]);
   }
-  notify(c.player, 'green', 'Information', 'Du hast deine Tickets bezahlt!');
+  const refund = roundMoney(pay - paid);
+  if (refund > 0) {
+    if (method === 'cash') c.handTransaction('Erstattung: Ticket (nicht mehr offen)', refund);
+    else c.bankTransaction('Erstattung: Ticket (nicht mehr offen)', refund);
+    notify(c.player, 'yellow', 'Strafzettel', `$${formatPay(refund)} erstattet – ein Bußgeld war nicht mehr offen oder gehört inzwischen zu einer Akte in Klärung.`);
+  }
+  const settled = pay - Math.max(0, refund);
+  const lspd = fractionById(2);
+  const fib = fractionById(3);
+  const sapdShare = (settled * S_TICKET_SAPD.get()) / 100;
+  const fibShare = (settled * S_TICKET_FIB.get()) / 100;
+  if (lspd && sapdShare > 0) await fractionTransaction(lspd, 'Ticket bezahlt!', sapdShare, c.characterId);
+  if (fib && fibShare > 0) await fractionTransaction(fib, 'Ticket bezahlt!', fibShare, c.characterId);
+  if (paid > 0) notify(c.player, 'green', 'Information', 'Du hast deine Tickets bezahlt!');
   // Gesamtprüfung 13.12.2026: kein mouse_enable mehr – das Zahlungsfenster ist hier schon zu (PaymentSelection gibt die
   // Maus selbst frei); mouse_enable schaltete Maus/NUI-Fokus ohne offenes Fenster wieder an und blockierte den Spieler.
   // Im Original hatte mouse_enable keinen Empfänger. Jetzt: evtl. offenes Fenster schließen und Maus sicher freigeben.

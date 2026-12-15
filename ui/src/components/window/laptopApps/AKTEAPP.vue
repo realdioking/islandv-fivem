@@ -32,7 +32,6 @@
 					@issue-license="issueLicense"
 					@extend-license-ban="extendLicenseBan"
 					@request-paragraph="requestParagraph"
-					@give-crimes="givePlayerCrimes"
 					ref="akteComponent"
 				/>
 			</div>
@@ -133,9 +132,8 @@
 			requestParagraph(category) {
 				this.trigger("requestParagraph", category)
 			},
-			givePlayerCrimes(characterId, crimeData) {
-				this.trigger("giveCrime", characterId, crimeData)
-			},
+			// AKTEKLAERUNG 15.12.2026: givePlayerCrimes/giveCrime (Einträge ohne Fall und Begründung) entfernt – AKTE.vue legt Fälle
+			// direkt über laptop_<präfix>_akteCaseCreate/akteCaseAdd an; der Server lehnt giveCrime ab
 			// Antworten laptop_<präfix>_set… (Client: callSubComponent('AKTEAPP', ['akteComponent'], …) mit diesen als Rückfall)
 			setSearchActive(data) {
 				if (this.$refs.akteComponent) this.$refs.akteComponent.setSearchActive(data)

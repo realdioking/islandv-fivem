@@ -20,7 +20,6 @@ import {
   REVOKE_REASON_MAX,
   revokeLicense,
   searchOnline,
-  showLawyerId,
 } from './lawyers';
 import {
   canApprove,
@@ -151,9 +150,7 @@ export function registerJustice(): void {
   onClient('laptop_justice_revokeLicense', [ID, arg.str(REVOKE_REASON_MAX * 2)] as const, async (p, id, reason) => {
     if ((await revokeLicense(p, id, reason)) === null) await sendLicenses(p);
   });
-  onClient('laptop_justice_showLicense', [], async (p) => {
-    await showLawyerId(p);
-  }, { cost: 3 });
+  // laptop_justice_showLicense (Anwaltsausweis) entfernt – Betreiberentscheidung 15.12.2026: Zulassung unter „Lizenzen“
   onClient('laptop_justice_requestMandate', [ID] as const, async (p, clientId) => {
     await requestMandate(p, clientId);
   }, { cost: 5 });

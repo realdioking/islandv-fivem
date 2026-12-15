@@ -111,12 +111,14 @@
     align-items: center;
 }
 
+/* UI-Layoutprüfung 15.12.2026: Mindesthöhe statt fester Höhe – mehrzeilige Texte (z. B. „Beamte außer Dienst“) bleiben in der Kachel, die Reihe wächst gleichmäßig mit */
 .fib_comp_db_sideinfo {
     display: flex;
     align-items: center;
     width: 4vh;
     font-size: 1.3vh;
-    height: 6vh;
+    height: auto;
+    min-height: 6vh;
     font-weight: bold;
     margin: 0.5vh 0 0vh 1vh;
     padding: 1vh 2vh;
@@ -130,13 +132,16 @@
     color: #4f6dc3;
 }
 
+/* UI-Layoutprüfung 15.12.2026: Mindesthöhe statt fester Höhe – mehrzeilige Texte (z. B. „Beamte außer Dienst“) bleiben in der Kachel, die Reihe wächst gleichmäßig mit */
 .fib_comp_db_tile {
     background: rgba(0, 0, 0, 0.2);
     width: 100%;
-    height: 6vh;
+    height: auto;
+    min-height: 6vh;
     margin: 0.5vh;
     padding: 0.5vh 2vh;
     border-radius: 0.5vh;
+    overflow-wrap: break-word;
 }
 
 .fib_comp_db_tile_titlebar {
@@ -189,13 +194,16 @@
     flex-wrap: wrap;
 }
 
+/* UI-Layoutprüfung 15.12.2026: Mindesthöhe statt fester Höhe – mehrzeilige Texte (z. B. „Beamte außer Dienst“) bleiben in der Kachel, die Reihe wächst gleichmäßig mit */
 .fib_comp_db_tile_member {
     background: rgba(0, 0, 0, 0.2);
     width: 19vh;
-    height: 10vh;
+    height: auto;
+    min-height: 10vh;
     margin: 0.5vh;
     padding: 1vh 1vh;
     border-radius: 0.5vh;
+    overflow-wrap: break-word;
 }
 
 .fib_comp_db_value_a {
@@ -546,8 +554,11 @@
     font-size: 1.2vh;
     margin-left: 0.5vh;
 }
+/* UI-Layoutprüfung 15.12.2026: Abdunklung nur über dem Tablet-Bildschirm (#laptop) statt „fixed“ – .lap_pos hat ein transform,
+   dadurch bezog sich „fixed“ auf das ganze Gerät samt Rahmen und erschien als großes dunkles Rechteck darüber hinaus.
+   Box höchstens so hoch wie der Bildschirm, sonst innen scrollen. */
 .fib_modal_overlay {
-    position: fixed;
+    position: absolute; border-radius: inherit;
     top: 0;
     left: 0;
     right: 0;
@@ -565,6 +576,8 @@
     padding: 2vh;
     min-width: 320px;
     max-width: 90%;
+    max-height: 94%;
+    overflow-y: auto;
 }
 .fib_modal_title {
     font-size: 1.5vh;
@@ -707,3 +720,16 @@ body.theme-new #laptop .fib_wanted_view {
 }
 
 /* Gesamtprüfung/Betreiberwunsch 13.12.2026: Knopf „Orten“ je Zeile entfernt (.fib_wanted_locate_btn) */
+
+/* UI-Layoutprüfung 15.12.2026: Zeilen (Notrufe, Verwaltung, Listen) – die Bootstrap-Spalten summierten sich teils auf mehr als
+   12 (z. B. Notruf angenommen: 2+6+2+1+1+1, LSMC-Verwaltung 5+2+3 plus Knöpfe), dadurch ragten „Beenden“/„Verwalten“ rechts
+   heraus. Textspalten dürfen schmaler werden und umbrechen, Knopfspalten behalten ihre Mindestbreite. */
+.fib_emergency_sub > [class*="col-"] {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+.fib_emergency_sub > .col-1,
+.fib_emergency_sub > .col-auto {
+    min-width: min-content;
+}

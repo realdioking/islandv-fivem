@@ -79,6 +79,8 @@
             </div>
             <div v-if="minHours > 0" class="dt_hint">Wochen-Mindestzeit deiner Fraktion: {{ minHours }} Std. (nur Hinweis, keine Strafe)</div>
             <div v-if="isActivity" class="dt_hint">Gezählt wird die Zeit, in der du als Mitglied online warst.</div>
+            <!-- SPECIAL-Verwaltung 15.12.2026: nur Zeit im Special Duty -->
+            <div v-else-if="isSpecial" class="dt_hint">Gezählt wird nur Zeit im Special Duty mit Bewegung – längeres Stillstehen gilt als AFK.</div>
             <div v-else class="dt_hint">Gezählt wird nur Zeit im Dienst mit Bewegung – längeres Stillstehen gilt als AFK.</div>
 
             <!-- Mitgliederliste (nur Leitung, Server liefert sie nur dann) -->
@@ -147,6 +149,9 @@
      * ORGACT 14.12.2026: mode="activity" (Darknet-/Unternehmens-App, scope 'gang' | 'business') zeigt die Online-Zeit
      * als Mitglied („Aktivität“, Beschriftung vom Server) über laptop_activity_open(scope)/laptop_activity_detail(scope, id)
      * (server/laptop/org-activity.ts) – zusätzlich „Heute“, ohne Rang/Art/AFK-Spalten. Dienstzeiten unverändert.
+     *
+     * SPECIAL-Verwaltung 15.12.2026: mode="special" (Special Units › Verwaltung) zeigt nur Zeit im Special Duty über
+     * laptop_specialtime_open()/laptop_specialtime_detail(id) (server/laptop/duty-time.ts); Überschrift vom Server (label).
      */
     const DATE_KEY = /^(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2})$/
 
@@ -154,7 +159,7 @@
         name: "DUTYTIME",
         props: {
             active: Boolean,
-            /** 'duty' (Standard) oder 'activity' */
+            /** 'duty' (Standard), 'activity' (ORGACT) oder 'special' (SPECIAL-Verwaltung 15.12.2026) */
             mode: { type: String, default: "duty" },
             /** nur im Aktivitätsmodus: 'gang' | 'business' */
             scope: { type: String, default: "" }
@@ -184,8 +189,13 @@
             isActivity() {
                 return this.mode === "activity"
             },
+            isSpecial() {
+                return this.mode === "special"
+            },
             titleText() {
-                return this.isActivity ? this.label : "Dienstzeiten"
+                if (this.isActivity) return this.label
+                if (this.isSpecial) return this.label || "Special-Duty-Zeiten"
+                return "Dienstzeiten"
             },
             sortedMembers() {
                 const f = this.filter.trim().toLowerCase()
@@ -231,12 +241,14 @@
             requestOverview() {
                 if (!this.hasMp()) return
                 if (this.isActivity) mp.trigger("laptop_activity_open", this.scope)
+                else if (this.isSpecial) mp.trigger("laptop_specialtime_open")
                 else mp.trigger("laptop_dutytime_open")
             },
             requestDetail(characterId) {
                 if (!this.hasMp()) return
                 const id = Number(characterId) || 0
                 if (this.isActivity) mp.trigger("laptop_activity_detail", this.scope, id)
+                else if (this.isSpecial) mp.trigger("laptop_specialtime_detail", id)
                 else mp.trigger("laptop_dutytime_detail", id)
             },
             /** Minuten → "12 Std. 05 Min." */
@@ -278,7 +290,7 @@
                     return
                 }
                 this.error = ""
-                if (d.label) this.label = String(d.label) // ORGACT: Beschriftung „Aktivität“ vom Server
+                if (d.label) this.label = String(d.label) // ORGACT: Beschriftung „Aktivität“ vom Server (SPECIAL: „Special-Duty-Zeiten“)
                 if (win === "overview") {
                     this.loaded = true
                     this.overviewLoaded = true
@@ -300,21 +312,23 @@
 </script>
 
 <style scoped>
+    /* UI-Layoutprüfung 15.12.2026: Maße in vh wie der übrige Laptop (bei 1080p gleich groß wie vorher) – in px wurde das Fenster
+       bei kleineren Auflösungen höher als der Tablet-Bildschirm. Linien (1–3px) bleiben in px. */
     .dt_root { text-align: left; color: inherit; }
-    .dt_titlebar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; font-weight: 600; background: rgba(255, 255, 255, 0.06); border-radius: 6px; }
-    .dt_actions { display: flex; gap: 6px; }
-    .dt_content { max-height: 520px; overflow-y: auto; padding: 8px 4px; }
-    .dt_hint { font-size: 12px; opacity: 0.7; padding: 4px 0; }
+    .dt_titlebar { display: flex; justify-content: space-between; align-items: center; padding: 0.74vh 1.11vh; font-weight: 600; background: rgba(255, 255, 255, 0.06); border-radius: 0.56vh; }
+    .dt_actions { display: flex; gap: 0.56vh; }
+    .dt_content { max-height: 46vh; overflow-y: auto; padding: 0.74vh 0.37vh; }
+    .dt_hint { font-size: 1.11vh; opacity: 0.7; padding: 0.37vh 0; }
     .dt_warn { color: #e57373; opacity: 1; }
-    .dt_subtitle { margin-top: 14px; margin-bottom: 4px; font-weight: 600; opacity: 0.85; }
-    .dt_own { display: flex; gap: 8px; margin-bottom: 4px; }
-    .dt_tile { flex: 1; padding: 8px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.05); border-left: 3px solid rgb(79, 108, 130); }
+    .dt_subtitle { margin-top: 1.3vh; margin-bottom: 0.37vh; font-weight: 600; opacity: 0.85; }
+    .dt_own { display: flex; gap: 0.74vh; margin-bottom: 0.37vh; }
+    .dt_tile { flex: 1; padding: 0.74vh 0.93vh; border-radius: 0.56vh; background: rgba(255, 255, 255, 0.05); border-left: 3px solid rgb(79, 108, 130); }
     .dt_tile.dt_below { border-left-color: rgb(189, 89, 89); }
-    .dt_tile_label { font-size: 12px; opacity: 0.75; }
-    .dt_tile_value { font-size: 18px; font-weight: 600; }
-    .dt_table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .dt_table th { text-align: left; font-weight: 600; opacity: 0.8; padding: 4px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.15); }
-    .dt_table td { padding: 4px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+    .dt_tile_label { font-size: 1.11vh; opacity: 0.75; }
+    .dt_tile_value { font-size: 1.67vh; font-weight: 600; }
+    .dt_table { width: 100%; border-collapse: collapse; font-size: 1.2vh; }
+    .dt_table th { text-align: left; font-weight: 600; opacity: 0.8; padding: 0.37vh 0.56vh; border-bottom: 1px solid rgba(255, 255, 255, 0.15); }
+    .dt_table td { padding: 0.37vh 0.56vh; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
     .dt_num { text-align: right !important; white-space: nowrap; }
     .dt_sortable { cursor: pointer; user-select: none; }
     .dt_row { cursor: pointer; }
@@ -322,10 +336,10 @@
     .dt_red { color: rgb(189, 89, 89); font-weight: 600; }
     .dt_muted { opacity: 0.6; }
     .dt_running { color: rgb(113, 189, 122); font-weight: 600; }
-    .dt_dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 6px 0 2px; background: rgba(255, 255, 255, 0.2); }
+    .dt_dot { display: inline-block; width: 0.74vh; height: 0.74vh; border-radius: 50%; margin: 0 0.56vh 0 2px; background: rgba(255, 255, 255, 0.2); }
     .dt_dot_duty { background: rgb(113, 189, 122); }
     .dt_dot_online { background: rgb(79, 108, 130); }
-    .dt_input { width: 100%; padding: 5px 8px; margin-bottom: 6px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(0, 0, 0, 0.25); color: inherit; }
-    .dt_btn { padding: 4px 10px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08); color: inherit; cursor: pointer; font-size: 13px; }
+    .dt_input { width: 100%; padding: 0.46vh 0.74vh; margin-bottom: 0.56vh; border-radius: 0.37vh; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(0, 0, 0, 0.25); color: inherit; }
+    .dt_btn { padding: 0.37vh 0.93vh; border-radius: 0.37vh; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08); color: inherit; cursor: pointer; font-size: 1.2vh; }
 </style>
 <style scoped src="../../../style/theme/gen/components/window/laptopApps/DUTYTIME.css"></style>

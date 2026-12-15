@@ -39,7 +39,7 @@ export interface ArchivedCrime {
 
 /** AKTEFALL 15.12.2026: Zusatzoptionen beim Archivieren */
 export interface ArchiveOptions {
-  /** Einträge von Fällen in Fallüberprüfung auslassen (Inhaftierung, Bußgeldzahlung) */
+  /** Einträge einer Akte in Klärung auslassen (Inhaftierung) */
   skipReview?: boolean;
 }
 
@@ -57,7 +57,7 @@ export async function archiveCrimes(
   opts: ArchiveOptions = {},
 ): Promise<number> {
   let where = match ? ' AND `category` = ? AND `paragraph` = ?' : '';
-  // AKTEFALL 15.12.2026: Einträge eines Falls in Überprüfung bleiben offen (werden nicht abgesessen/bezahlt)
+  // AKTEFALL 15.12.2026: Einträge einer Akte in Klärung bleiben offen (werden nicht abgesessen/bezahlt)
   if (opts.skipReview) where += ` AND ${notInReviewSql()}`;
   const params = match ? [characterId, match.category, match.paragraph] : [characterId];
   const rows = await db().query(`SELECT \`id\` FROM \`character_crime\` WHERE \`character_id\` = ?${where} ORDER BY \`id\`${limitOne ? ' LIMIT 1' : ''}`, params);
@@ -76,6 +76,21 @@ async function archiveIds(ids: readonly number[], reason: string, archivedBy: st
   );
   await db().execute(`DELETE FROM \`character_crime\` WHERE \`id\` IN (${marks})`, ids);
   return ids.length;
+}
+
+/**
+ * AKTEKLAERUNG 15.12.2026: Genau einen Eintrag als bezahlt archivieren – nur, wenn er noch existiert, der Person gehört
+ * und nicht zu einer Akte in Klärung gehört (Bußgeldmail, Strafzettel-Schalter). 'gone' = schon weg, 'clarify' = in Klärung.
+ */
+export async function archivePayableEntry(characterId: number, crimeId: number, reason: string, archivedBy: string): Promise<'ok' | 'gone' | 'clarify'> {
+  const [row] = await db().query(`SELECT cc.\`id\`, (${notInReviewSql('cc')}) AS \`payable\` FROM \`character_crime\` cc WHERE cc.\`id\` = ? AND cc.\`character_id\` = ? LIMIT 1`, [
+    crimeId,
+    characterId,
+  ]);
+  if (!row) return 'gone';
+  if (!(row.payable === true || Number(row.payable) === 1)) return 'clarify';
+  await archiveIds([crimeId], reason, archivedBy);
+  return 'ok';
 }
 
 /** Archivierter Einzeleintrag (AKTEFALL: bestimmter Eintrag bzw. alle Einträge eines Falls) */

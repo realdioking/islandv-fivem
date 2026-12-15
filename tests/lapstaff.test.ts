@@ -259,10 +259,12 @@ describe('logService – fire-and-forget', () => {
     };
     walk('src/server');
     const code = files.join('\n');
-    const SERVICE_MAP_KEYS = ['license_remove', 'license_ban', 'license_extend', 'license_lift', 'akte_case_create', 'akte_case_edit', 'akte_case_delete', 'akte_case_review_on', 'akte_case_review_off']; // über Zuordnung in akte.ts (Lizenzen, AKTEFALL CASE_LOG_ACTIONS)
+    const SERVICE_MAP_KEYS = ['license_remove', 'license_ban', 'license_extend', 'license_lift', 'akte_case_create', 'akte_case_edit', 'akte_case_delete', 'akte_case_review_on', 'akte_case_review_off', // über Zuordnung in akte.ts (Lizenzen, AKTEFALL CASE_LOG_ACTIONS)
+      // SPECIAL-Verwaltung 15.12.2026: Zuordnung in fraction/special-unit.ts logSpecialProtocol
+      'special_member_add', 'special_member_remove', 'special_chief_set', 'special_chief_remove', 'special_commander_set', 'special_commander_remove', 'special_codename'];
     for (const key of Object.keys(SL.SERVICE_ACTIONS)) {
       if (SERVICE_MAP_KEYS.includes(key)) expect(code, key).toContain(`'${key}'`);
-      else expect(code, key).toMatch(new RegExp(`(logService|logBusinessAction)\\([^;]*'${key}'`)); // ORGACT 14.12.2026: auch Unternehmen
+      else expect(code, key).toMatch(new RegExp(`(logService|logBusinessAction|logPatrol|logEinsatz)\\([^;]*'${key}'`)); // ORGACT 14.12.2026: auch Unternehmen; SPECIAL-Verwaltung 15.12.2026: logPatrol/logEinsatz (Dienst- + Special-Protokoll)
     }
   });
 });

@@ -18,24 +18,8 @@
                     <i class="fas pi_status" :class="flight ? 'fa-plane' : 'fa-signal'"></i>
                 </template>
 
-                <template v-else-if="mode == 'ringing'">
-                    <i class="fas fa-phone-alt pi_icon pi_shake"></i>
-                    <div class="pi_marquee"><span :class="{ pi_run: shown.title.length > 18 }">{{ shown.title }}</span></div>
-                    <span class="pi_hint">J / N</span>
-                </template>
-
-                <template v-else-if="mode == 'call'">
-                    <i class="fas fa-phone-alt pi_icon"></i>
-                    <div class="pi_marquee"><span :class="{ pi_run: shown.title.length > 18 }">{{ shown.title }}</span></div>
-                    <span class="pi_timer">{{ shown.timer }}</span>
-                </template>
-
-                <template v-else-if="mode == 'message'">
-                    <i class="fas fa-comment pi_icon"></i>
-                    <div class="pi_marquee">
-                        <span :class="{ pi_run: (shown.title + shown.text).length > 22 }" :key="msgKey"><b>{{ shown.title }}:</b> {{ shown.text }}</span>
-                    </div>
-                </template>
+                <!-- ISLAND2 15.12.2026: Inhalt (Klingeln/Anruf/Nachricht, Lauftext nur bei Überlänge) gemeinsam mit Smartphone.vue -->
+                <IslandContent v-else :mode="mode" :shown="shown" :msg-key="msgKey" />
             </div>
         </div>
     </div>
@@ -44,6 +28,7 @@
 
 <script>
 import Components from "../components"
+import IslandContent from "./IslandContent.vue"
 
 /**
  * Phase 3 – Dynamic Island: Handy eingesteckt → das Oberteil fährt unten rechts nur bei Nachricht, Anruf oder Klingeln
@@ -60,6 +45,7 @@ const duration = (sec) => `${pad(Math.floor(sec / 60))}:${pad(sec % 60)}`
 
 export default Components.register({
     name: "PhoneIsland",
+    components: { IslandContent },
     data() {
         return {
             hasPhone: false,
@@ -191,7 +177,7 @@ export default Components.register({
     height: 2.6vh;
     width: 10.5vh;
     padding: 0 1.1vh;
-    background: #000;
+    background: #000; /* ISLAND2 15.12.2026: immer schwarz (beide Designs, auch beim Klingeln) */
     border-radius: 1.3vh;
     color: #f1f3f4;
     font-size: 1.15vh;
@@ -199,35 +185,24 @@ export default Components.register({
     transition: width 0.35s ease, background 0.35s ease;
     box-shadow: 0 0 0.6vh rgba(0, 0, 0, 0.6);
 }
-.pi_wide { width: 22.5vh; }
-.pi_ringing { background: #0b3d1f; }
+/* ISLAND2 15.12.2026 („die Dynamic island ist etwas zu breit“): aktiv 14 statt 22,5 vh; was nicht hineinpasst, läuft
+   als Lauftext durch (IslandContent.vue). Gleiche Breite im geöffneten Handy (Smartphone.vue .spn_live). */
+.pi_wide { width: 14vh; }
 .pi_time { flex: 1; font-weight: 600; }
 .pi_status { font-size: 1vh; opacity: 0.8; }
-.pi_icon { font-size: 1.1vh; }
-.pi_ringing .pi_icon, .pi_call .pi_icon { color: #3ddc84; }
-.pi_message .pi_icon { color: #8ab4f8; }
-.pi_hint { font-size: 0.95vh; padding: 0.1vh 0.5vh; border-radius: 0.6vh; background: #188038; }
-.pi_timer { font-variant-numeric: tabular-nums; color: #3ddc84; }
-.pi_marquee { flex: 1; overflow: hidden; white-space: nowrap; }
-.pi_marquee span { display: inline-block; }
-.pi_run { padding-left: 100%; animation: pi_scroll 9s linear infinite; }
-.pi_shake { animation: pi_ring 0.8s ease-in-out infinite; }
-
-@keyframes pi_scroll {
-    from { transform: translateX(0); }
-    to { transform: translateX(-100%); }
-}
-@keyframes pi_ring {
-    0%, 100% { transform: rotate(0); }
-    25% { transform: rotate(-15deg); }
-    75% { transform: rotate(15deg); }
-}
 /* Nichts mehr los (Nachricht vorbei, Anruf beendet): Oberteil gleitet nach unten weg */
 .pi_s-leave-active { transition: transform 0.3s ease-in; }
 .pi_s-leave-to { transform: translateY(4.6vh); }
-/* Handy wird herausgeholt: Oberteil gleitet nach unten weg, das Handy gleitet hoch */
-.pi_t-leave-active { transition: transform 0.18s ease-in; }
-.pi_t-leave-to { transform: translateY(4.6vh); }
+/* ISLAND2 15.12.2026: Handy wird herausgeholt – das Oberteil IST das Handy: es verschwindet ohne Wegrutschen, das Handy
+   fährt aus genau dieser Lage hoch (Smartphone.vue spn_in, beide Designs) – keine zweite Island dahinter */
+.pi_t-leave-active { transition: opacity 0.08s linear; }
+.pi_t-leave-to { opacity: 0; }
+/* beim Wegstecken erscheint die Island erst, wenn das Handy in ihrer Lage angekommen ist (beide Designs) */
+.pi_wrap.pi_handover .pi_phone { animation: pi_back 0.3s linear; }
+@keyframes pi_back {
+    0%, 80% { opacity: 0; }
+    100% { opacity: 1; }
+}
 @keyframes pi_in {
     from { transform: translateY(4.2vh); }
     to { transform: translateY(0); }
@@ -248,15 +223,8 @@ body.theme-new .pi_phone {
    beim Wegstecken erscheint sie, wenn das Handy in ihrer Lage angekommen ist */
 /* deckungsgleich mit dem Gehäuse des neuen Handys (Smartphone.vue .sp_phone, 25 vh breit) */
 body.theme-new .pi_wrap { right: 4.54vh; }
-body.theme-new .pi_t-leave-active { transition: opacity 0.08s linear; }
-body.theme-new .pi_t-leave-to { transform: none; opacity: 0; }
 /* erscheint (Nachricht/Anruf): von unten hochgleiten; nach dem Wegstecken des Handys nahtlos übernehmen */
 body.theme-new .pi_phone { animation: pi_in 0.3s ease-out; }
-body.theme-new .pi_wrap.pi_handover .pi_phone { animation: pi_back 0.3s linear; }
-@keyframes pi_back {
-    0%, 80% { opacity: 0; }
-    100% { opacity: 1; }
-}
 body.theme-new .pi_island {
     height: 2.5vh;
     border-radius: 1.25vh;

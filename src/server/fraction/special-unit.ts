@@ -2,7 +2,9 @@ import { characters, type Character } from '../character/character';
 import { db, type Queryable, type Row } from '../core/db';
 import { createLogger } from '../core/logger';
 import { defineSetting } from '../core/server-settings';
+import { isSuspended } from '../../shared/suspension';
 import { endDutyStatus } from './core';
+import { logSpecialAction, type ServiceAction } from './service-log';
 import { CODENAME_FIELD_BY_FRACTION, type CodenameField } from './service-identity';
 
 /**
@@ -105,7 +107,37 @@ const S_MAX_MEMBERS = defineSetting({
   min: 0,
   max: 500,
 });
+/**
+ * SPECIAL-Verwaltung 15.12.2026 (Betreiberwunsch: „ich will da als R12+ die mitglieder ihrer eigenen fraktion verwalten
+ * kann und darüber der R12+ jemanden zum Chief oder Commander auswählen kann und der Chief kann selber auch den button
+ * sehen und andere zum Commander ernennen“): Mindestrang für „Verwalten“ (Chief/Commander ernennen und entziehen).
+ * Bis 15.12.2026 galt dafür specialUnit.chiefAssignMinRank (10) – das bleibt der Leitungsrang (steht über Chief/Commander,
+ * zählt nicht ins Cap, Aufnahme/Entfernen in der Fraktions-App).
+ */
+const S_ROLE_RANK = defineSetting({
+  key: 'specialUnit.roleAssignMinRank',
+  label: 'Special Units: Mindestrang „Verwalten“ (Chief/Commander ernennen)',
+  category: CATEGORY,
+  hint: 'Ab diesem Fraktionsrang: in Special Units › Verwaltung Chief und Commander der eigenen Unit ernennen/entziehen (Chiefs ernennen nur Commander)',
+  type: 'int',
+  default: 12,
+  min: 1,
+  max: 12,
+});
+/** SPECIAL-Verwaltung 15.12.2026: „Dienstzeiten“ und „Protokoll“ (nur Special Duty) – ab diesem Rang, Chiefs und Commander */
+const S_RECORDS_RANK = defineSetting({
+  key: 'specialUnit.recordsMinRank',
+  label: 'Special Units: Mindestrang Dienstzeiten/Protokoll',
+  category: CATEGORY,
+  hint: 'Ab diesem Fraktionsrang (sowie Chief und Commander) in Special Units › Verwaltung die Special-Duty-Zeiten und das Special-Duty-Protokoll der Unit-Mitglieder der eigenen Fraktion sehen',
+  type: 'int',
+  default: 10,
+  min: 1,
+  max: 12,
+});
 export const unitLeadRank = (): number => S_LEAD_RANK.get();
+export const roleAssignMinRank = (): number => S_ROLE_RANK.get();
+export const specialRecordsMinRank = (): number => S_RECORDS_RANK.get();
 export const maxChiefs = (): number => S_MAX_CHIEFS.get();
 export const maxCommanders = (): number => S_MAX_COMMANDERS.get();
 /** 0 = unbegrenzt */
@@ -121,10 +153,18 @@ export const isUnitChief = (c: RoleHolder): boolean => {
 };
 /** Commander der Unit seiner Fraktion */
 export const isUnitCommander = (c: RoleHolder): boolean => !!unitOf(c.fractionId) && c.unitCommander === true;
-/** Chief ankreuzen: Leitung der eigenen Fraktion (mit Unit) */
-export const canAssignChief = (c: RoleHolder): boolean => !!unitOf(c.fractionId) && isUnitLead(c);
-/** Commander ankreuzen: Leitung oder Chief */
-export const canAssignCommander = (c: RoleHolder): boolean => !!unitOf(c.fractionId) && (isUnitLead(c) || isUnitChief(c));
+/** SPECIAL-Verwaltung 15.12.2026: Rang für „Verwalten“ (specialUnit.roleAssignMinRank, Standard 12) */
+export const isRoleAssigner = (c: Pick<Character, 'fracRank'>): boolean => c.fracRank >= roleAssignMinRank();
+/** Chief ernennen/entziehen: ab specialUnit.roleAssignMinRank der eigenen Fraktion (mit Unit) – bis 15.12.2026 Leitungsrang */
+export const canAssignChief = (c: RoleHolder): boolean => !!unitOf(c.fractionId) && isRoleAssigner(c);
+/** Commander ernennen/entziehen: ab specialUnit.roleAssignMinRank oder Chief – bis 15.12.2026 Leitungsrang oder Chief */
+export const canAssignCommander = (c: RoleHolder): boolean => !!unitOf(c.fractionId) && (isRoleAssigner(c) || isUnitChief(c));
+/**
+ * SPECIAL-Verwaltung 15.12.2026: Special-Duty-Zeiten und -Protokoll der eigenen Unit sehen – ab specialUnit.recordsMinRank
+ * (Standard 10), Chief oder Commander; nicht suspendiert. Nur lesend.
+ */
+export const canViewSpecialRecords = (c: RoleHolder & Pick<Character, 'suspend'>): boolean =>
+  !!unitOf(c.fractionId) && !isSuspended(c) && (c.fracRank >= specialRecordsMinRank() || isUnitChief(c) || isUnitCommander(c));
 /** Unit-Mitglieder aufnehmen/entfernen: Leitung, Chief oder Commander */
 export const canManageUnitMembers = (c: RoleHolder): boolean => !!unitOf(c.fractionId) && (isUnitLead(c) || isUnitChief(c) || isUnitCommander(c));
 
@@ -164,6 +204,34 @@ export async function logUnitChange(q: Queryable, e: UnitLogEntry): Promise<void
     [e.fractionId, e.action, e.targetCharacterId, e.targetName.slice(0, 64), e.old.slice(0, 64), e.value.slice(0, 64), e.actor.characterId, e.actor.name.slice(0, 64), e.source.slice(0, 16)],
   );
   log.info(`Fraktion ${e.fractionId} ${e.action}: ${e.actor.name} (${e.actor.characterId}) → ${e.targetName} (${e.targetCharacterId}) „${e.old || '–'}“ → „${e.value || '–'}“ (${e.source})`);
+  logSpecialProtocol(e);
+}
+
+/**
+ * SPECIAL-Verwaltung 15.12.2026: dieselbe Änderung im Special-Duty-Protokoll des Handelnden (Verwaltung › Protokoll).
+ * Fire-and-forget nach dem INSERT in log_special_unit; log_special_unit bleibt das vollständige Prüfprotokoll. Wird die
+ * Transaktion danach doch zurückgerollt (nur bei einem späteren DB-Fehler derselben Anweisungskette), kann im Anzeige-
+ * Protokoll ein Eintrag ohne Wirkung stehen – bewusst hingenommen, das Protokoll ist nur Anzeige.
+ */
+function logSpecialProtocol(e: UnitLogEntry): void {
+  const actor = { characterId: e.actor.characterId, fractionId: e.fractionId };
+  const on = e.value !== '';
+  const detail = e.action === 'codename' ? `${e.old || '–'} → ${e.value || '–'}` : on ? e.value : e.old;
+  let action: ServiceAction;
+  switch (e.action) {
+    case 'member':
+      action = on ? 'special_member_add' : 'special_member_remove';
+      break;
+    case 'chief':
+      action = on ? 'special_chief_set' : 'special_chief_remove';
+      break;
+    case 'commander':
+      action = on ? 'special_commander_set' : 'special_commander_remove';
+      break;
+    default:
+      action = 'special_codename';
+  }
+  logSpecialAction(actor, action, detail, e.targetName);
 }
 
 /* ---------- Meldungen ---------- */

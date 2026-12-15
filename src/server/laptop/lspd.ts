@@ -26,7 +26,7 @@ import { canManageUnitMembers, setUnitMembership } from '../fraction/special-uni
 import { denyManage, notMember } from './staff';
 import { logService, staffTools } from '../fraction/service-log';
 import { clearanceView, isArmyPatrolResponder, setManualClearance, type PatrolClearanceView } from '../fraction/army-patrol';
-import { canSetDefcon } from '../fraction/defcon';
+import { canSetDefconInApp } from '../fraction/defcon';
 
 /**
  * PLY-11 Laptop – LSPD/SAPD (RemoteEvent/Laptop/Apps/LaptopLSPDEvent.cs).
@@ -629,7 +629,7 @@ export function lspdOverview(c: Character): OverviewData {
       if (t.fractionId === LSPD && t.specialduty) specialduty++;
     }
   }
-  return { duty, specialduty, offduty, officers, leitstelle: leitstelleName(LSPD), defconLevel: world.defconLevel, patrolClearance: clearanceView(c), canSetDefcon: canSetDefcon(c) }; // DEFCON per Laptop 14.12.2026
+  return { duty, specialduty, offduty, officers, leitstelle: leitstelleName(LSPD), defconLevel: world.defconLevel, patrolClearance: clearanceView(c), canSetDefcon: canSetDefconInApp(c, LSPD) }; // DEFCON per Laptop 14.12.2026; UI-Layoutprüfung 15.12.2026: nur in der eigenen Fraktions-App
 }
 
 export const LSPD_CONFIG: StateFractionConfig = {
@@ -698,7 +698,7 @@ export function registerLaptopLspd(): void {
   onClient('laptop_lspd_extra_detailActive', [ID] as const, (p, id) => akte.detailActive(p, id, 'lspd'));
   onClient('laptop_lspd_extra_createcaseActive', [ID] as const, (p, id) => akte.createCaseActive(p, id, 'lspd'));
   onClient('laptop_lspd_requestParagraph', [arg.int()] as const, (p, cat) => akte.requestParagraph(p, cat, 'lspd'));
-  onClient('laptop_lspd_giveCrime', [ID, arg.optional(arg.str(65_536), '[]')] as const, (p, id, data) => akte.giveCrime(p, id, data, 'lspd'));
+  // AKTEKLAERUNG 15.12.2026: laptop_lspd_giveCrime (Einträge ohne Fall/Begründung) abgeschaltet – Akten nur über Fälle
 
   // Rundmeldungen (zentral)
   onClient('laptop_lspd_sendNotification', [text] as const, (p, t) => rund.sendNotification(p, t, 'lspd'));

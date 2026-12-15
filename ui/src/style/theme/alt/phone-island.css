@@ -13,36 +13,21 @@ body:not(.theme-new) .pi_phone {
      border-radius: 3vh 3vh 0 0;
      padding-top: 1.9vh;
 }
+/* ISLAND2 15.12.2026 (Betreiber: „die Dynamic Island soll immer schwarz sein“, „etwas zu breit“): auch im Design „Alt“
+   schwarze Island (vorher durchsichtig in der Statuszeile, grün beim Klingeln), aktiv 14vh breit wie im Design „Neu“;
+   Inhalt/Farben der Symbole kommen aus hud/IslandContent.vue. */
 body:not(.theme-new) .pi_island {
      height: 2.1vh;
-     width: 21vh;
      padding: 0 1vh;
-     background: transparent;
-     border-radius: 0.3vh;
+     background: #000;
+     border-radius: 1.05vh;
      box-shadow: none;
-     color: #afc2d0;
+     color: #f1f3f4;
      font-weight: 600;
 }
-body:not(.theme-new) .pi_wide {
-     width: 21vh;
-}
-body:not(.theme-new) .pi_ringing {
-     background: rgba(79, 130, 111, 0.7);
-     color: #fff;
-}
-body:not(.theme-new) .pi_ringing .pi_icon,
-body:not(.theme-new) .pi_call .pi_icon,
-body:not(.theme-new) .pi_timer {
-     color: #8cc5b0;
-}
-body:not(.theme-new) .pi_ringing .pi_icon {
-     color: #fff;
-}
-body:not(.theme-new) .pi_message .pi_icon {
-     color: #a2c1d8;
-}
-body:not(.theme-new) .pi_hint {
-     background: #4f826f;
-     border-radius: 0.3vh;
-     color: #fff;
+/* ISLAND2 15.12.2026: Mitte wie das geöffnete alte Handy (style/smartphone.css .sp_pos right 5vh, Bildschirm 24,5vh,
+   Gehäuse 25vh ab dessen linker Kante → Mitte 17vh vom rechten Rand) – so liegt das aufgepoppte Oberteil genau dort, wo
+   das Handy beim Herausholen startet (vorher 0,5vh daneben) */
+body:not(.theme-new) .pi_wrap {
+     right: 4.5vh;
 }

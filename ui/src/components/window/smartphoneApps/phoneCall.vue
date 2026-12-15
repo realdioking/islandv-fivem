@@ -100,6 +100,7 @@
                     callNumber: "",
                     time: 504,
                     callTime: "00:00:00",
+                    name: "", // ISLAND2 15.12.2026: von Anfang an reaktiv (wurde bisher erst nachträglich gesetzt)
                 }
             }
         },
@@ -159,6 +160,20 @@
             }
         },
         mounted: function () {
+            // ISLAND2 15.12.2026 (Betreiber: „während eines aktiven anrufes in die anruf app … das anrufs fenster also nicht
+            // ziffernblatt“): sofort die passende Ansicht aus dem Anrufzustand der Dynamic Island (hud/PhoneIsland.vue) –
+            // vorher stand bis zur ersten Antwort des Clients (smartphone_requestCalls, 125-ms-Takt) das Ziffernblatt da.
+            // Zeit, Name und Annehmen/Auflegen kommen danach wie bisher vom Client (setCallData/setCallRequestData).
+            const pi = window.components && window.components.PhoneIsland
+            const state = pi && pi.call ? pi.call.state : ""
+            if (state === "active" || state === "outgoing") {
+                this.window = "call"
+                this.callData.name = pi.call.name || pi.call.number
+                this.callData.callTime = ""
+            } else if (state === "ringing") {
+                this.window = "getCall"
+                this.callData.name = pi.call.name || pi.call.number
+            }
             mp.trigger('smartphone_requestCalls')
         }
     })

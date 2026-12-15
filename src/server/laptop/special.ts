@@ -21,7 +21,9 @@ import { allowSelfTarget } from '../core/self-target';
 import {
   canAssignChief,
   canAssignCommander,
+  canViewSpecialRecords,
   isUnitCommander,
+  roleAssignMinRank,
   maxChiefs,
   maxCommanders,
   maxUnitMembers,
@@ -31,6 +33,7 @@ import {
   unitLeadRank,
   unitOf,
 } from '../fraction/special-unit';
+import { SPECIAL_LOG_LABEL } from './service-log';
 import * as ST from './streifen';
 import {
   byRankThenName,
@@ -70,6 +73,13 @@ import {
  * oder Chief kreuzen Commander an (specialUnit.maxCommanders, Standard 3). Nur Unit-Mitglieder der eigenen Fraktion
  * unterhalb des Leitungsrangs. Anzeige „Mitglieder x / Cap“, „Chiefs x / y“, „Commander x / y“ (unitRoles).
  * Commander haben wie Chiefs im Dienst Zugriff auf die App.
+ *
+ * SPECIAL-Verwaltung 15.12.2026 (docs/specs/SPECIAL-verwaltung-einsatz.md): Chief/Commander ernennen jetzt über den Knopf
+ * „Verwalten“ je Mitglied – ab specialUnit.roleAssignMinRank (Standard 12, Betreiberwunsch „R12+“) Chief und Commander,
+ * Chiefs nur Commander (fraction/special-unit.ts canAssignChief/canAssignCommander). Knöpfe „Dienstzeiten“ und
+ * „Protokoll“ (nur Special Duty) ab specialUnit.recordsMinRank, Chief und Commander (staffTools). Die Reiter Streifen und
+ * Einsatz sind in die gemeinsamen Apps „Streifen“/„Einsatz“ gewandert (Ansicht „Special Units“, laptop/service-apps.ts);
+ * die Server-Events laptop_special_streifen* bleiben als stabile Schnittstelle bestehen.
  */
 const SPECIAL_FRACTIONS = [2, 3, 6, 7];
 const isChief = (c: Character) => c.swatchief || c.hrtchief || c.sfchief || c.secrservchief;
@@ -176,10 +186,13 @@ export async function specialMemberList(c: Character) {
   const canChief = canAssignChief(c);
   const canCommander = canAssignCommander(c);
   const counts = own ? await unitCounts(c.fractionId) : null;
+  // SPECIAL-Verwaltung 15.12.2026: Knöpfe „Dienstzeiten“/„Protokoll“ (nur Special Duty) – Anzeige, Server prüft jede Abfrage
+  const records = canViewSpecialRecords(c);
   return {
     ...memberSettings(
       c.fracRank,
-      0,
+      // SPECIAL-Verwaltung 15.12.2026: eigene Charakter-ID (bisher 0) – MemberStaffButtons erkennt damit den eigenen Namen
+      c.characterId,
       members.map(({ fractionId, ...m }) => ({
         ...m,
         codenameEditable: !!unit && fractionId === c.fractionId,
@@ -205,8 +218,12 @@ export async function specialMemberList(c: Character) {
             members: { count: counts.members, max: maxUnitMembers() },
             chiefs: { count: counts.chiefs, max: maxChiefs() },
             commanders: { count: counts.commanders, max: maxCommanders() },
+            /** SPECIAL-Verwaltung 15.12.2026: Mindestrang „Verwalten“ (Anzeige im Fenster) */
+            roleRank: roleAssignMinRank(),
           }
         : null,
+    /** SPECIAL-Verwaltung 15.12.2026: nur Unit-Mitglieder der eigenen Fraktion (UI: ownUnit), Server prüft erneut */
+    staffTools: { dutyTime: records, dutyTimeAll: records, serviceLog: records, dutyLabel: 'Dienstzeiten', logLabel: SPECIAL_LOG_LABEL },
   };
 }
 

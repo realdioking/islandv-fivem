@@ -10,8 +10,9 @@ export async function addCrime(characterId: number, category: number, paragraph:
   await db().execute('INSERT INTO `character_crime` (`character_id`, `category`, `paragraph`, `givenBy`) VALUES (?, ?, ?, ?)', [characterId, category, paragraph, person]);
 }
 
-export async function insertMail(characterId: number, sender: string, subject: string, body: string, fine: number, crimeCategory: number, crimeParagraph: number): Promise<void> {
-  await db().execute(
+/** Liefert die ID der neuen Mail (AKTEKLAERUNG 15.12.2026: laptop/email.ts verknüpft Bußgeldmails mit ihrem Akteneintrag) */
+export async function insertMail(characterId: number, sender: string, subject: string, body: string, fine: number, crimeCategory: number, crimeParagraph: number): Promise<number> {
+  const res = await db().execute(
     'INSERT INTO `character_emails` (`character_id`, `sender`, `subject`, `body`, `date`, `read`, `fine`, `paid`, `crime_category`, `crime_paragraph`) VALUES (?, ?, ?, ?, NOW(), 0, ?, 0, ?, ?)',
     [characterId, sender, subject, body, fine, crimeCategory, crimeParagraph],
   );
@@ -20,6 +21,8 @@ export async function insertMail(characterId: number, sender: string, subject: s
     notify(target.player, 'blue', 'E-Mail', 'Du hast eine neue Mail erhalten!');
     target.player.triggerEvent('laptop_email_newEmail');
   }
+  // Test-Doubles liefern teils kein Ergebnisobjekt – 0 = unbekannt
+  return Number(res?.insertId) || 0;
 }
 
 const two = (n: number) => String(n).padStart(2, '0');

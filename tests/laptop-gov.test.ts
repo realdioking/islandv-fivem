@@ -473,7 +473,7 @@ describe('Delegationen (Akte, Kennzeichen, Rundmeldung)', () => {
     const names = [
       'homeActive', 'addMember', 'kick', 'downrank', 'uprank', 'manageActive', 'gtf', 'servicesActive', 'acceptRequest', 'removeRequest',
       'searchPlayer', 'requestVehicleData', 'sendMessage', 'sendNotification', 'announceZone', 'cancelZone', 'getZones',
-      'extra_detailActive', 'extra_createcaseActive', 'requestParagraph', 'giveCrime', 'saveDetails', 'removeCrime', 'removeLicense', 'extendLicenseBan',
+      'extra_detailActive', 'extra_createcaseActive', 'requestParagraph', 'saveDetails', 'removeCrime', 'removeLicense', 'extendLicenseBan',
     ];
     for (const pr of ['GOVERMENT', 'army']) for (const n of names) expect(handlers.has(`laptop_${pr}_${n}`), `laptop_${pr}_${n}`).toBe(true);
   });

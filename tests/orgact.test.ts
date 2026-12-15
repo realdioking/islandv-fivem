@@ -477,6 +477,7 @@ describe('UI und Routing (statisch)', () => {
     const src = readFileSync('src/client/modules/laptop.ts', 'utf8');
     expect(src).toContain("for (const ev of ['laptop_activity_open', 'laptop_activity_detail']) forward(ev);");
     expect(src).toContain("for (const app of ['DARKNET', 'COMPANY']) callSubComponent(app, ['staffRecords', 'dutyTimeComponent']");
-    expect(src).toContain("'ARMY', 'DARKNET', 'COMPANY']) callSubComponent(app, ['staffRecords', 'serviceLogComponent']");
+    // SPECIAL-Verwaltung 15.12.2026: Liste um SPECIAL ergänzt (Special-Duty-Protokoll)
+    expect(src).toContain("'ARMY', 'DARKNET', 'COMPANY', 'SPECIAL']) callSubComponent(app, ['staffRecords', 'serviceLogComponent']");
   });
 });

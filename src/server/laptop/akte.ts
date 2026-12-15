@@ -6,31 +6,28 @@ import { defineSetting } from '../core/server-settings';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { rankName } from '../interaction/documents';
-import { addCrime } from '../records';
 import { formatGermanDateTime, parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { archiveCrimes, archiveEntries, loadArchive, type ArchivedCrime } from './akte-archive';
-import { caseById, caseView, loadCases, notInReviewSql, validateCaseTitle, validateReviewReason, type CaseRecord, type CaseView } from './akte-cases';
+import {
+  caseById,
+  caseView,
+  loadCases,
+  notInReviewSql,
+  S_CLARIFY_HOURS,
+  S_CLARIFY_MAX_TIMES,
+  validateCaseTitle,
+  validateReviewReason,
+  type CaseRecord,
+  type CaseView,
+} from './akte-cases';
 import { onClient } from '../core/events';
 import { arg } from '../../shared/validation';
-import { createCrimeRemovedEmail, createFineEmail as fineEmail } from './email';
+import { createCrimeRemovedEmail, createFineEmail } from './email';
 import { Fraction } from '../../shared/fractions';
 import { hasMemberRight } from '../fraction/member-rights';
 import { fractionCodename } from '../fraction/service-identity';
 import { logService, type ServiceAction } from '../fraction/service-log';
 import { cachedLawyerLicense, lawyerValidity } from '../justice/lawyer-registry';
-
-/** LaptopEmailEvent.createFineEmail mit der Argumentreihenfolge des Bestands */
-const createFineEmail = (
-  characterId: number,
-  firstname: string,
-  lastname: string,
-  gender: boolean,
-  fineAmount: number,
-  paragraphText: string,
-  crimeCategory: number,
-  crimeParagraph: number,
-  fractionId: number,
-) => fineEmail({ characterId, firstname, lastname, gender }, fineAmount, paragraphText, crimeCategory, crimeParagraph, fractionId);
 
 /**
  * PLY-11 Laptop – zentrale Akte (RemoteEvent/Laptop/Apps/LaptopAkteEvent.cs) plus Straftatenkatalog
@@ -47,7 +44,8 @@ const createFineEmail = (
  * - Preise aus crime_paragraph werden exakt (double) geführt; der Bestand las sie mit GetInt32 (gerundet).
  * - RemoveLicense setzt keine Sperre mehr (Betreiberwunsch 12.12.2026); Sperren werden ausdrücklich verhängt
  *   (banLicense, Rang ≥ 3) und ab Rang 10 aufgehoben (liftLicenseBan). Alle Lizenzaktionen stehen in log_license_ban.
- * - GiveCrime nimmt die Kategorie des Paragraphen aus der Datenbank, nicht vom Client.
+ * - GiveCrime nahm die Kategorie des Paragraphen aus der Datenbank, nicht vom Client; seit 15.12.2026 ist es als
+ *   Client-Ereignis abgeschaltet (AKTEKLAERUNG, siehe giveCrime) – Einträge entstehen über Fälle mit Begründung.
  */
 const log = createLogger('laptop-akte');
 
@@ -213,7 +211,7 @@ export interface CrimeData {
   givenBy: string;
   /** AKTEFALL 15.12.2026: Datenbank-ID des Eintrags (gezieltes Löschen) */
   crimeId: number;
-  /** AKTEFALL: Fall (null = ohne Fall), sein Titel und ob er in Fallüberprüfung ist (zählt dann nicht zur Haft) */
+  /** AKTEFALL: Fall (null = ohne Fall), sein Titel und ob er „in Klärung“ ist (zählt dann nicht zur Haft, Bußgeld nicht zahlbar) */
   caseId: number | null;
   caseTitle: string;
   review: boolean;
@@ -241,15 +239,18 @@ export interface PlayerDetailData {
   crime: CrimeData[] | null;
   license: LicenseData[];
   /**
-   * AKTEFALL 15.12.2026: crimeTime/crimePay zählen nur Einträge, die beim Inhaftieren gelten (ohne Fallüberprüfung);
-   * reviewTime/reviewPay = Summen der Einträge in Fallüberprüfung (zählen nicht).
+   * AKTEFALL 15.12.2026: crimeTime/crimePay zählen nur Einträge, die beim Inhaftieren gelten (ohne „Akte in Klärung“);
+   * reviewTime/reviewPay = Summen der Einträge in Klärung (zählen nicht).
    */
   reviewTime: number;
   reviewPay: number;
   /** AKTEFALL: Fälle der Person (neueste zuerst); Einträge ohne Fall haben caseId null */
   cases: CaseView[];
-  /** Nur detailActive (je Betrachter): Mindestrang, ab dem fremde Fälle verwaltet werden dürfen */
+  /** Nur detailActive (je Betrachter): Mindestrang, ab dem fremde Fälle umbenannt/gelöscht werden dürfen */
   caseManageMinRank?: number;
+  /** Nur detailActive (AKTEKLAERUNG): Dauer einer neuen Klärung in Stunden und Höchstzahl je Fall (Hinweistext) */
+  clarifyHours?: number;
+  clarifyMaxTimes?: number;
   /** Nur detailActive (je Betrachter): darf entziehen / Sperre verhängen bzw. verlängern (Rang ≥ 3) */
   canBanLicense?: boolean;
   /** Nur detailActive (je Betrachter): darf Sperren aufheben (Rang ≥ 10) */
@@ -348,10 +349,10 @@ interface CrimeRow extends Row {
 
 interface BuiltCrimes {
   crimes: CrimeData[];
-  /** gilt beim Inhaftieren (ohne Fallüberprüfung) */
+  /** gilt beim Inhaftieren (ohne „Akte in Klärung“) */
   time: number;
   pay: number;
-  /** AKTEFALL: Einträge in Fallüberprüfung (zählen nicht) */
+  /** AKTEFALL: Einträge „in Klärung“ (zählen nicht) */
   reviewTime: number;
   reviewPay: number;
   cases: CaseView[];
@@ -513,9 +514,14 @@ export async function detailActive(p: IvPlayer, characterId: number, eventPrefix
     k.own = own;
     k.canManage = !self && canManageCase(viewer, k.creatorCharacterId ?? null);
     k.canDelete = !self && canDeleteCase(viewer, k.creatorCharacterId ?? null);
+    // AKTEKLAERUNG 15.12.2026: jeder Beamte im Dienst (nicht eigene Akte); setzen nur mit offenen Delikten und unter der
+    // Grenze, aufheben nur solange die Klärung läuft – setCaseReview prüft dasselbe serverseitig erneut
+    k.canClarify = !self && (k.review || (k.openCount > 0 && k.reviewCount < S_CLARIFY_MAX_TIMES.get()));
     delete k.creatorCharacterId;
   }
   data.caseManageMinRank = S_CASE_MANAGE_MIN_RANK.get();
+  data.clarifyHours = S_CLARIFY_HOURS.get();
+  data.clarifyMaxTimes = S_CLARIFY_MAX_TIMES.get();
   p.triggerEvent(`laptop_${eventPrefix}_setdetailActive`, JSON.stringify(data));
 }
 
@@ -967,62 +973,28 @@ const mailTargetOf = (target: Character | undefined, offline: Row | undefined): 
   target
     ? { characterId: target.characterId, firstname: target.firstname, lastname: target.lastname, gender: target.gender }
     : { characterId: Number(offline!.id), firstname: String(offline!.firstname ?? ''), lastname: String(offline!.lastname ?? ''), gender: offline!.gender != null ? truthy(offline!.gender) : false };
-/** Bußgeldmail (nur reines Bußgeld) – giveCrime und Fälle (AKTEFALL 15.12.2026) */
-const mailFine = (t: MailTarget, price: number, paragraphText: string, category: number, paragraph: number, fractionId: number) =>
-  createFineEmail(t.characterId, t.firstname, t.lastname, t.gender, price, paragraphText, category, paragraph, fractionId);
+/**
+ * Bußgeldmail (nur reines Bußgeld) der Fälle (AKTEFALL 15.12.2026). AKTEKLAERUNG 15.12.2026: mit der ID des Akteneintrags
+ * (character_emails.crime_id, V100) – Bezahlen tilgt genau diesen Eintrag, nie einen gleichen Paragraphen eines anderen Falls.
+ */
+const mailFine = (t: MailTarget, price: number, paragraphText: string, category: number, paragraph: number, fractionId: number, crimeId: number) =>
+  createFineEmail(t, price, paragraphText, category, paragraph, fractionId, crimeId);
 
-/** LaptopAkteEvent.GiveCrime(player, characterId, crimeData-JSON, prefix) */
-export async function giveCrime(p: IvPlayer, accID: number, crimeData: string, eventPrefix: string): Promise<void> {
+/**
+ * LaptopAkteEvent.GiveCrime – AKTEKLAERUNG 15.12.2026 (Betreiberentscheidung): als Client-Ereignis ABGESCHALTET.
+ *
+ * Der alte Eintragsweg `laptop_<prefix>_giveCrime` schrieb Akteneinträge ohne Fall und ohne Pflicht-Begründung. Keine
+ * Oberfläche löst ihn mehr aus (AKTE.vue legt Fälle an, AKTEAPP.vue leitet nichts mehr weiter, client/modules/laptop.ts
+ * leitet ihn nicht mehr weiter) – über ein selbst ausgelöstes Netzereignis hätte man die Pflicht-Begründung aber weiter
+ * umgehen können. Die Registrierungen in laptop/lspd.ts, laptop/fib.ts und laptop/state-app.ts (fremder Bereich) rufen
+ * deshalb nur noch diese Ablehnung: kein Schreibzugriff, Warnung im Serverprotokoll, Hinweis an Beamte.
+ * Interne Einträge ohne Fall bleiben unverändert: Blitzer (records/index.ts addCrime aus vehicles/speedcam.ts) und
+ * Zwangsvollstreckung §999 (checkAndAddZwangsvollstreckung).
+ */
+export function giveCrime(p: IvPlayer, accID: number, _crimeData: string, eventPrefix: string): void {
   const executor = allowedCharacter(p, eventPrefix);
-  if (!executor) return;
-  const crimes = parseCrimeList(String(crimeData ?? ''));
-  if (!crimes) return;
-  // Audit 12.12.2026: Obergrenze je Vergabe (UI-Liste hat nur wenige Einträge; schützt DB und Mail-Flut)
-  if (crimes.length > MAX_CRIMES_PER_GIVE) {
-    notify(p, 'red', 'Fehler', `Höchstens ${MAX_CRIMES_PER_GIVE} Akteneinträge auf einmal!`);
-    return;
-  }
-  const exName = executorName(executor);
-
-  const target = onlineByCharacterId(accID);
-  let offline: Row | undefined;
-  if (!target) {
-    [offline] = await db().query('SELECT `id`, `firstname`, `lastname`, `gender` FROM `characters` WHERE `id` = ? LIMIT 1', [accID]);
-    if (!offline) {
-      notify(p, 'red', 'LSPD', 'Spieler nicht gefunden!');
-      return;
-    }
-  }
-  const targetId = target ? target.characterId : Number(offline!.id);
-  const targetName = target ? `${target.firstname} ${target.lastname}` : `${String(offline!.firstname ?? '')} ${String(offline!.lastname ?? '')}`;
-
-  for (const crime of crimes) {
-    const [row] = await db().query('SELECT `paragraph_text`, `category_id`, `price`, `jailtime` FROM `crime_paragraph` WHERE `paragraph_id` = ? LIMIT 1', [crime.paragraph]);
-    if (!row) continue;
-    const paragraphText = String(row.paragraph_text ?? '');
-    const price = Number(row.price ?? 0);
-    const jailtime = Number(row.jailtime ?? 0);
-    // Sicherheitskorrektur: Kategorie aus dem Katalog statt vom Client
-    const category = Number(row.category_id);
-
-    if (target) {
-      await addCrime(target.characterId, category, crime.paragraph, exName);
-    } else {
-      await db().execute('INSERT INTO `character_crime` (`character_id`, `category`, `paragraph`, `givenBy`, `dateTime`) VALUES (?, ?, ?, ?, NOW())', [targetId, category, crime.paragraph, exName]);
-    }
-    logLspdAkten(targetId, executor.characterId, category, crime.paragraph, true);
-    // LAPSTAFF 14.12.2026: reines Bußgeld (Preis > 0, keine Haft) als „Strafe/Bußgeld“, sonst als Akteneintrag
-    logService(executor, price > 0 && jailtime === 0 ? 'fine_issue' : 'akte_crime_add', `${paragraphText}${price > 0 ? ` (${price} $)` : ''}${jailtime > 0 ? ` (${jailtime} HE)` : ''}`, targetName);
-    await checkAndAddZwangsvollstreckung(targetId);
-
-    // Mail nur bei reinem Bußgeld (AKTEFALL 15.12.2026: gemeinsamer Weg mit den Fällen, mailFine)
-    if (price > 0 && jailtime === 0) await mailFine(mailTargetOf(target, offline), price, paragraphText, category, crime.paragraph, executor.fractionId);
-
-    for (const o of characters.values()) {
-      if (!isAuthority(o.fractionId)) continue;
-      notify(o.player, NOTIFY_COLOR_CRIME[o.fractionId], NOTIFY_NAME_CRIME[o.fractionId], `${exName} hat ${targetName} die Akte ${paragraphText} vergeben!`);
-    }
-  }
+  log.warn(`Abgeschaltetes Ereignis laptop_${eventPrefix}_giveCrime abgelehnt (Ziel ${accID})`, { characterId: executor?.characterId });
+  if (executor) notify(p, 'red', 'Akte', 'Akteneinträge werden nur noch über „Fall anlegen“ mit Begründung vergeben.');
 }
 
 /** LaptopAkteEvent.CheckAndAddZwangsvollstreckung – ab $60.000 offener Bußgelder Akte §999 (Kategorie 10) vergeben */
@@ -1030,7 +1002,7 @@ export async function checkAndAddZwangsvollstreckung(characterId: number): Promi
   const exists = await db().query('SELECT 1 FROM `character_crime` WHERE `character_id` = ? AND `paragraph` = 999 LIMIT 1', [characterId]);
   if (exists.length > 0) return;
   const [sum] = await db().query(
-    // AKTEFALL 15.12.2026: Einträge von Fällen in Fallüberprüfung zählen nicht (nicht bestätigt)
+    // AKTEFALL 15.12.2026: Einträge von Fällen „in Klärung“ zählen nicht (nicht bestätigt)
     `SELECT IFNULL(SUM(cp.\`price\`), 0) AS total FROM \`character_crime\` cc JOIN \`crime_paragraph\` cp ON cc.\`paragraph\` = cp.\`paragraph_id\` WHERE cc.\`character_id\` = ? AND cp.\`price\` > 0 AND ${notInReviewSql('cc')}`,
     [characterId],
   );
@@ -1046,22 +1018,26 @@ export async function checkAndAddZwangsvollstreckung(characterId: number): Promi
 
 /**
  * Betreiberwunsch 15.12.2026 (docs/specs/AKTEFALL-akten-faelle.md): Akteneinträge werden als Fall mit Pflicht-
- * Begründung angelegt (Ersteller, Dienstnummer, Fraktion, Zeit). Ein Fall kann als „Fallüberprüfung“ markiert werden –
- * seine Einträge zählen beim Inhaftieren nicht (akte-cases.ts notInReviewSql, fraction/prison.ts).
+ * Begründung angelegt (Ersteller, Dienstnummer, Fraktion, Zeit). Ein Fall kann befristet „in Klärung“ gesetzt werden
+ * (AKTEKLAERUNG 15.12.2026, vorher „Fallüberprüfung“) – seine Einträge zählen beim Inhaftieren nicht, ihre Bußgelder sind
+ * nicht zahlbar (akte-cases.ts notInReviewSql, fraction/prison.ts, laptop/email.ts, world/service-points.ts).
  *
  * Rechte (serverseitig, detailActive zeigt nur die Knöpfe):
  * - Fall anlegen / Delikte hinzufügen: wie bisher das Vergeben (Behörde des Prefix im Dienst).
- * - Umbenennen und Fallüberprüfung an/aus: Ersteller des Falls ODER Rang ≥ akte.caseManageMinRank (Standard 7).
- *   Begründung: Der Ersteller kennt den Vorgang und soll eigene Unsicherheit sofort kennzeichnen können; fremde Fälle
- *   (auch der Altbestand) nur durch erfahrene Ränge, damit niemand einen Fall eines Kollegen „entschärft“.
+ * - Umbenennen: Ersteller des Falls ODER Rang ≥ akte.caseManageMinRank (Standard 7). Der Ersteller kennt den Vorgang;
+ *   fremde Fälle (auch der Altbestand) nur durch erfahrene Ränge.
+ * - „Akte in Klärung“ setzen/aufheben (Betreiberentscheidung 15.12.2026: „jeder kann diese in klärung setzen“): jeder
+ *   Beamte, der die Akte bearbeiten darf (Behörde des Prefix im Dienst, auch Rang 0) – akte.caseManageMinRank gilt dafür
+ *   nicht mehr. Ausgleich gegen Missbrauch: befristet (akte.clarifyHours), nicht verlängerbar, je Fall höchstens
+ *   akte.clarifyMaxTimes-mal (Standard 1), Pflicht-Begründung, Dienstprotokoll und Meldung an alle Behörden.
  * - Fall löschen: zusätzlich Rang ≥ 1 (wie Einträge löschen, Rekruten nie).
  * - Nie an der eigenen Akte (außer Testserver, allowSelfTarget) – sonst könnte man eigene Fälle aus der Haft nehmen.
  */
 export const S_CASE_MANAGE_MIN_RANK = defineSetting({
   key: 'akte.caseManageMinRank',
-  label: 'Akten-Fälle: Mindestrang für fremde Fälle (umbenennen, Fallüberprüfung, löschen)',
+  label: 'Akten-Fälle: Mindestrang für fremde Fälle (umbenennen, löschen)',
   category: 'Akten',
-  hint: 'Der Ersteller darf seinen eigenen Fall immer verwalten (Löschen ab Rang 1)',
+  hint: 'Der Ersteller darf seinen eigenen Fall immer verwalten (Löschen ab Rang 1). „Akte in Klärung“ darf jeder Beamte im Dienst setzen.',
   type: 'int',
   default: 7,
   min: 0,
@@ -1135,22 +1111,41 @@ async function caseTarget(characterId: number): Promise<CaseTarget | null> {
   return { target: undefined, offline, name: `${String(offline.firstname ?? '')} ${String(offline.lastname ?? '')}` };
 }
 
-/** Einträge eines Falls in einem Zug schreiben (mehrzeiliges INSERT in der Transaktion) */
-async function insertCaseCrimes(q: Queryable, characterId: number, caseId: number, crimes: readonly ResolvedCrime[], givenBy: string): Promise<void> {
-  const rows = crimes.map(() => '(?, ?, ?, ?, NOW(), ?)').join(', ');
-  await q.execute(
-    `INSERT INTO \`character_crime\` (\`character_id\`, \`category\`, \`paragraph\`, \`givenBy\`, \`dateTime\`, \`case_id\`) VALUES ${rows}`,
-    crimes.flatMap((x) => [characterId, x.category, x.paragraph, givenBy, caseId]),
-  );
+/**
+ * Einträge eines Falls in der Transaktion schreiben. AKTEKLAERUNG 15.12.2026: je Eintrag ein INSERT (höchstens
+ * MAX_CRIMES_PER_GIVE), damit jede Bußgeldmail die ID ihres Eintrags kennt (character_emails.crime_id) – bei einem
+ * mehrzeiligen INSERT sind die IDs je nach innodb_autoinc_lock_mode nicht sicher fortlaufend. Liefert die IDs in
+ * der Reihenfolge von crimes.
+ */
+async function insertCaseCrimes(q: Queryable, characterId: number, caseId: number, crimes: readonly ResolvedCrime[], givenBy: string): Promise<number[]> {
+  const ids: number[] = [];
+  for (const x of crimes) {
+    const r = await q.execute('INSERT INTO `character_crime` (`character_id`, `category`, `paragraph`, `givenBy`, `dateTime`, `case_id`) VALUES (?, ?, ?, ?, NOW(), ?)', [
+      characterId,
+      x.category,
+      x.paragraph,
+      givenBy,
+      caseId,
+    ]);
+    ids.push(r.insertId);
+  }
+  return ids;
 }
 
-/** Nach dem Schreiben: Protokolle je Eintrag (wie giveCrime), Bußgeldmails, Zwangsvollstreckung */
-async function afterCaseCrimesAdded(executor: Character, person: CaseTarget, characterId: number, caseId: number, crimes: readonly ResolvedCrime[]): Promise<void> {
-  for (const x of crimes) {
+/** Nach dem Schreiben: Protokolle je Eintrag, Bußgeldmails (mit Eintrags-ID, `crimeIds` wie `crimes`), Zwangsvollstreckung */
+async function afterCaseCrimesAdded(
+  executor: Character,
+  person: CaseTarget,
+  characterId: number,
+  caseId: number,
+  crimes: readonly ResolvedCrime[],
+  crimeIds: readonly number[],
+): Promise<void> {
+  for (const [i, x] of crimes.entries()) {
     logLspdAkten(characterId, executor.characterId, x.category, x.paragraph, true);
     const pure = x.price > 0 && x.time === 0;
     logService(executor, pure ? 'fine_issue' : 'akte_crime_add', `${x.text}${x.price > 0 ? ` (${x.price} $)` : ''}${x.time > 0 ? ` (${x.time} HE)` : ''} – Fall #${caseId}`, person.name);
-    if (pure) await mailFine(mailTargetOf(person.target, person.offline), x.price, x.text, x.category, x.paragraph, executor.fractionId);
+    if (pure) await mailFine(mailTargetOf(person.target, person.offline), x.price, x.text, x.category, x.paragraph, executor.fractionId, crimeIds[i] ?? 0);
   }
   await checkAndAddZwangsvollstreckung(characterId);
 }
@@ -1169,15 +1164,14 @@ export async function createCase(p: IvPlayer, characterId: number, rawTitle: str
   const person = await caseTarget(characterId);
   if (!person) return 'Spieler nicht gefunden!';
   const exName = executorName(c);
-  const caseId = await db().transaction(async (tx) => {
+  const { caseId, crimeIds } = await db().transaction(async (tx) => {
     const res = await tx.execute(
       'INSERT INTO `character_crime_case` (`character_id`, `title`, `creator_character_id`, `creator_name`, `creator_service_number`, `fraction_id`) VALUES (?, ?, ?, ?, ?, ?)',
       [characterId, t.title, c.characterId, exName.slice(0, 128), serviceNumberOf(c), c.fractionId],
     );
-    await insertCaseCrimes(tx, characterId, res.insertId, crimes, exName);
-    return res.insertId;
+    return { caseId: res.insertId, crimeIds: await insertCaseCrimes(tx, characterId, res.insertId, crimes, exName) };
   });
-  await afterCaseCrimesAdded(c, person, characterId, caseId, crimes);
+  await afterCaseCrimesAdded(c, person, characterId, caseId, crimes, crimeIds);
   logCase(c, 'create', `#${caseId} „${t.title}“ – ${sumText(crimes)}`, person.name);
   notifyAuthoritiesCrime(`${exName} hat für ${person.name} den Fall „${t.title}“ angelegt (${sumText(crimes)})!`);
   return null;
@@ -1202,11 +1196,12 @@ export async function addCrimesToCase(p: IvPlayer, characterId: number, caseId: 
   const person = await caseTarget(characterId);
   if (!person) return 'Spieler nicht gefunden!';
   const exName = executorName(c);
-  await db().transaction(async (tx) => {
-    await insertCaseCrimes(tx, characterId, k.id, crimes, exName);
+  const crimeIds = await db().transaction(async (tx) => {
+    const ids = await insertCaseCrimes(tx, characterId, k.id, crimes, exName);
     await tx.execute('UPDATE `character_crime_case` SET `updated_at` = NOW(), `updated_by` = ? WHERE `id` = ?', [exName.slice(0, 128), k.id]);
+    return ids;
   });
-  await afterCaseCrimesAdded(c, person, characterId, k.id, crimes);
+  await afterCaseCrimesAdded(c, person, characterId, k.id, crimes, crimeIds);
   logCase(c, 'edit', `#${k.id} „${k.title}“: + ${sumText(crimes)}`, person.name);
   notifyAuthoritiesCrime(`${exName} hat ${person.name} im Fall „${k.title}“ weitere Delikte eingetragen (${sumText(crimes)})!`);
   return null;
@@ -1231,9 +1226,20 @@ export async function renameCase(p: IvPlayer, characterId: number, caseId: numbe
   return null;
 }
 
+/** AKTEKLAERUNG 15.12.2026: Darf der Fall (noch) in Klärung gesetzt werden? null = ja, sonst Grund */
+export function clarifyBlockReason(k: Pick<CaseRecord, 'review' | 'reviewUntil' | 'reviewCount'>): string | null {
+  if (k.review) return `Die Akte ist bereits in Klärung (bis ${k.reviewUntil ? formatGermanDateTime(k.reviewUntil) : '?'}) – eine Klärung kann nicht verlängert werden.`;
+  const max = S_CLARIFY_MAX_TIMES.get();
+  if (k.reviewCount >= max) return max === 1 ? 'Dieser Fall war bereits in Klärung – erneut in Klärung setzen ist nicht möglich.' : `Dieser Fall war bereits ${k.reviewCount}× in Klärung (höchstens ${max}×).`;
+  return null;
+}
+
 /**
- * Fallüberprüfung an (mit Pflicht-Begründung) bzw. aus. Atomar über `review` in der WHERE-Bedingung – zwei Beamte
- * gleichzeitig ändern den Fall nur einmal. Wer markiert/aufgehoben hat und wann, steht am Fall.
+ * „Akte in Klärung“ setzen (mit Pflicht-Begründung) bzw. aufheben – AKTEKLAERUNG 15.12.2026 (vorher Fallüberprüfung).
+ * Rechte: jeder Beamte, der die Akte bearbeiten darf (allowedCharacter), nie an der eigenen Akte. Setzen schreibt das
+ * Ende (`review_until` = jetzt + akte.clarifyHours) fest und zählt `review_count` hoch; atomar über die WHERE-Bedingung
+ * (keine laufende Klärung, Grenze nicht erreicht) – zwei Beamte gleichzeitig setzen nur einmal. Aufheben nur, solange
+ * die Klärung läuft. Nach Ablauf ist der Fall ohne Tick wieder offen (clarifyActiveSql prüft die Frist).
  */
 export async function setCaseReview(p: IvPlayer, characterId: number, caseId: number, on: boolean, rawReason: string, eventPrefix: string): Promise<string | null> {
   const c = allowedCharacter(p, eventPrefix);
@@ -1241,30 +1247,41 @@ export async function setCaseReview(p: IvPlayer, characterId: number, caseId: nu
   if (selfBlockedCase(c, characterId)) return 'Du kannst deine eigene Akte nicht bearbeiten!';
   const k = await caseOf(characterId, caseId);
   if (typeof k === 'string') return k;
-  if (!canManageCase(c, k.creatorCharacterId)) return `Nur der Ersteller oder ab Rang ${S_CASE_MANAGE_MIN_RANK.get()} darf die Fallüberprüfung ändern!`;
   const exName = executorName(c);
   let reason = '';
+  let until = '';
   if (on) {
     const r = validateReviewReason(rawReason);
     if ('error' in r) return r.error;
     reason = r.reason;
+    const blocked = clarifyBlockReason(k);
+    if (blocked) return blocked;
+    const [openEntry] = await db().query('SELECT 1 FROM `character_crime` WHERE `case_id` = ? LIMIT 1', [k.id]);
+    if (!openEntry) return 'Der Fall hat keine offenen Delikte – in Klärung setzen ist nicht nötig.';
+    const hours = S_CLARIFY_HOURS.get();
     const res = await db().execute(
-      'UPDATE `character_crime_case` SET `review` = 1, `review_by_character_id` = ?, `review_by_name` = ?, `review_reason` = ?, `review_at` = NOW() WHERE `id` = ? AND `review` = 0 AND `deleted_at` IS NULL',
-      [c.characterId, exName.slice(0, 128), reason, k.id],
+      'UPDATE `character_crime_case` SET `review` = 1, `review_by_character_id` = ?, `review_by_name` = ?, `review_reason` = ?, `review_at` = NOW(), ' +
+        '`review_until` = DATE_ADD(NOW(), INTERVAL ? HOUR), `review_count` = `review_count` + 1 ' +
+        'WHERE `id` = ? AND `deleted_at` IS NULL AND NOT (`review` = 1 AND `review_until` > NOW()) AND `review_count` < ?',
+      [c.characterId, exName.slice(0, 128), reason, hours, k.id, S_CLARIFY_MAX_TIMES.get()],
     );
-    if (res.affectedRows === 0) return 'Der Fall ist bereits als Fallüberprüfung markiert!';
+    if (res.affectedRows === 0) return 'Die Akte ist bereits in Klärung oder darf nicht erneut in Klärung gesetzt werden!';
+    until = formatGermanDateTime(new Date(Date.now() + hours * 3_600_000)).slice(0, 16);
   } else {
-    const res = await db().execute('UPDATE `character_crime_case` SET `review` = 0, `review_cleared_by` = ?, `review_cleared_at` = NOW() WHERE `id` = ? AND `review` = 1 AND `deleted_at` IS NULL', [
-      exName.slice(0, 128),
-      k.id,
-    ]);
-    if (res.affectedRows === 0) return 'Der Fall ist nicht als Fallüberprüfung markiert!';
+    if (!k.review) return k.reviewExpired ? 'Die Klärung ist bereits abgelaufen – der Fall ist wieder offen.' : 'Die Akte ist nicht in Klärung!';
+    const res = await db().execute(
+      'UPDATE `character_crime_case` SET `review` = 0, `review_cleared_by` = ?, `review_cleared_at` = NOW() WHERE `id` = ? AND `review` = 1 AND `review_until` > NOW() AND `deleted_at` IS NULL',
+      [exName.slice(0, 128), k.id],
+    );
+    if (res.affectedRows === 0) return 'Die Akte ist nicht (mehr) in Klärung!';
   }
   const person = await aktePerson(characterId);
   const name = person ? `${person.first} ${person.last}` : `Akte #${characterId}`;
-  logCase(c, on ? 'reviewOn' : 'reviewOff', `#${k.id} „${k.title}“${on ? ` – ${reason}` : ''}`, name);
+  logCase(c, on ? 'reviewOn' : 'reviewOff', `#${k.id} „${k.title}“${on ? ` – ${reason} (bis ${until})` : ''}`, name);
   notifyAuthoritiesCrime(
-    on ? `${exName} hat den Fall „${k.title}“ von ${name} als Fallüberprüfung markiert – er zählt bei einer Inhaftierung nicht.` : `${exName} hat die Fallüberprüfung des Falls „${k.title}“ von ${name} aufgehoben.`,
+    on
+      ? `${exName} hat die Akte „${k.title}“ von ${name} bis ${until} in Klärung gesetzt – sie zählt bei einer Inhaftierung nicht, ihre Bußgelder sind nicht zahlbar.`
+      : `${exName} hat die Klärung der Akte „${k.title}“ von ${name} aufgehoben.`,
   );
   return null;
 }
@@ -1350,7 +1367,7 @@ export function registerLaptopAkte(): void {
       caseActionAndRefresh(p, id, pr, 'Umbenennen fehlgeschlagen', true, () => renameCase(p, id, caseId, title, pr)),
     );
     onClient(`laptop_${pr}_akteCaseReview`, [PERSON, ROW_ID, arg.bool(), arg.optional(arg.str(512), '')] as const, (p, id, caseId, on, reason) =>
-      caseActionAndRefresh(p, id, pr, 'Fallüberprüfung ändern fehlgeschlagen', true, () => setCaseReview(p, id, caseId, on, reason, pr)),
+      caseActionAndRefresh(p, id, pr, 'Akte in Klärung ändern fehlgeschlagen', true, () => setCaseReview(p, id, caseId, on, reason, pr)),
     );
     onClient(`laptop_${pr}_akteCaseDelete`, [PERSON, ROW_ID] as const, (p, id, caseId) =>
       caseActionAndRefresh(p, id, pr, 'Fall löschen fehlgeschlagen', true, () => deleteCase(p, id, caseId, pr)),

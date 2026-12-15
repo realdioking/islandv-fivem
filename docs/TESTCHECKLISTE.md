@@ -709,6 +709,20 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Im Dauerfunk („D“) wechseln: funkt im neuen Kanal weiter; gedrücktes P2T beim Wechsel bleibt nicht hängen
 - [ ] Unternehmen: Manager sieht Aktivität aller Mitglieder und das Protokoll
 
+## 38. Akte in Klärung, Special Units, Einsatz, Layout, Island (15.12.2026)
+
+- [ ] Akte: Fall „In Klärung setzen“ als Rang-0-Beamter mit Begründung → „In Klärung bis …“; erneut setzen abgelehnt; aufheben geht; nach Ablauf (akte.clarifyHours testweise 1) „Klärung abgelaufen“, Fall zählt wieder
+- [ ] Inhaftieren mit Akte in Klärung: deren Delikte zählen nicht, bleiben in der Akte; Gesucht-Liste zeigt Person mit Vermerk „Akte in Klärung“
+- [ ] Bußgeldmail eines Falls in Klärung: Bezahlen abgelehnt; Blitzer-Mail gleichen Paragraphs bezahlbar; Strafzettel-Zahlung erscheint im Archiv „Strafzettel bezahlt“
+- [ ] Justiz-App ohne „Anwaltsausweis zeigen“; X-Menü „Lizenzen zeigen“ → „Anwalt: Gültig bis …“
+- [ ] Special Units › Verwaltung: Rang 11 „Verwalten“ nur Codename; Rang 12 ernennt Chief/Commander (Grenzen); Chief ernennt nur Commander; Rang 9 ohne Rolle keine Dienstzeiten/Protokoll, Rang 10/Chief/Commander schon; Protokoll nur Special-Duty-Aktionen
+- [ ] Special-Mitgliederliste: Telefonnummer sichtbar, Anruf startet; Special-App ohne Reiter Streifen/Einsatz; Streifen-/Einsatz-App Ansicht „Special Units“
+- [ ] Einsatz mit Plus, Zugriff SAPD+Army: Army sieht/meldet sich an, nicht bearbeiten; FIB/GOV sehen ihn nicht. Glocke durch SAPD: Streifen grün/gelb bei SAPD, FIB, GOV, Army bekommen Meldung
+- [ ] DEFCON: in fremder Fraktions-App nur Anzeige, in eigener ab Rang 10 Knöpfe
+- [ ] Tablet-Kacheln (Übersicht SAPD als FIB-Leitung, Army): kein Text ragt heraus; Verwaltung › Dienstzeiten/Protokoll: Fenster im Tablet ohne dunkles Rechteck – beide Designs
+- [ ] Island: schwarz, schmal, langer Name läuft durch; während Anruf Handy öffnen → Handy fährt aus der Island, Island oben sichtbar, Klick → „Aktiver Anruf“; Telefon-App während Anruf → Anruffenster; Wegstecken → zurück zur Island (beide Designs)
+- [ ] Handy-Startbildschirm: letzte App-Reihe über dem Home-Balken
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

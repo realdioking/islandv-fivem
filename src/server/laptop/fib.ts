@@ -24,7 +24,7 @@ import {
 import { registerFibSuspension } from './fib-suspension';
 import { denyManage } from './staff';
 import { clearanceView, setManualClearance } from '../fraction/army-patrol';
-import { canSetDefcon } from '../fraction/defcon';
+import { canSetDefconInApp } from '../fraction/defcon';
 import { medicCalls } from '../death/medic-calls';
 import { onServiceCallsChanged, serviceCalls, serviceCallsChanged } from '../phone/service';
 import { arg } from '../../shared/validation';
@@ -135,7 +135,7 @@ export function fibOverview(c: Character): OverviewData | null {
     }
     if (t.fractionId === FIB && t.specialduty) specialduty++;
   }
-  return { duty, specialduty, offduty, officers, leitstelle: leitstelleName(FIB), defconLevel: world.defconLevel, patrolClearance: clearanceView(c), canSetDefcon: canSetDefcon(c) }; // ARMYPAT 14.12.2026; DEFCON per Laptop 14.12.2026
+  return { duty, specialduty, offduty, officers, leitstelle: leitstelleName(FIB), defconLevel: world.defconLevel, patrolClearance: clearanceView(c), canSetDefcon: canSetDefconInApp(c, FIB) }; // ARMYPAT 14.12.2026; DEFCON per Laptop 14.12.2026; UI-Layoutprüfung 15.12.2026: nur eigene App
 }
 
 /* ------------------------------------------------------------------ */
@@ -447,7 +447,7 @@ export function registerLaptopFib(): void {
   onClient('laptop_fib_extra_detailActive', [ID] as const, (p, id) => akte.detailActive(p, id, 'fib'));
   onClient('laptop_fib_extra_createcaseActive', [ID] as const, (p, id) => akte.createCaseActive(p, id, 'fib'));
   onClient('laptop_fib_requestParagraph', [arg.int()] as const, (p, cat) => akte.requestParagraph(p, cat, 'fib'));
-  onClient('laptop_fib_giveCrime', [ID, arg.optional(arg.str(65_536), '[]')] as const, (p, id, data) => akte.giveCrime(p, id, data, 'fib'));
+  // AKTEKLAERUNG 15.12.2026: laptop_fib_giveCrime abgeschaltet – Akten nur über Fälle
   onClient('laptop_fib_saveDetails', [ID, arg.optional(arg.str(1000), ''), arg.optional(arg.str(1000), ''), arg.optional(arg.str(20_000), '')] as const, (p, id, h, b, n) =>
     akte.saveDetails(p, id, h, b, n, 'fib'),
   );

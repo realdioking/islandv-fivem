@@ -218,8 +218,13 @@ describe('Detailansicht', () => {
     ];
     await A.detailActive(lspd.player, 400, 'lspd');
     const d = lastJson(1, 'laptop_lspd_setdetailActive');
-    // AKTEFALL 15.12.2026: + reviewTime/reviewPay/cases (buildDetail) und caseManageMinRank (je Betrachter)
-    expect(Object.keys(d)).toEqual(['id', 'crimeTime', 'crimePay', 'firstname', 'lastname', 'house', 'belong', 'note', 'fingerprint', 'crime', 'license', 'reviewTime', 'reviewPay', 'cases', 'canBanLicense', 'canLiftLicenseBan', 'archive', 'caseManageMinRank']);
+    // AKTEFALL 15.12.2026: + reviewTime/reviewPay/cases (buildDetail) und caseManageMinRank (je Betrachter);
+    // AKTEKLAERUNG 15.12.2026: + clarifyHours/clarifyMaxTimes (Hinweis „Akte in Klärung“)
+    expect(Object.keys(d)).toEqual([
+      'id', 'crimeTime', 'crimePay', 'firstname', 'lastname', 'house', 'belong', 'note', 'fingerprint', 'crime', 'license', 'reviewTime', 'reviewPay', 'cases',
+      'canBanLicense', 'canLiftLicenseBan', 'archive', 'caseManageMinRank', 'clarifyHours', 'clarifyMaxTimes',
+    ]);
+    expect(d).toMatchObject({ clarifyHours: 72, clarifyMaxTimes: 1 });
     expect(d.archive).toEqual([]);
     expect(d).toMatchObject({ canBanLicense: true, canLiftLicenseBan: false }); // Rang 5
     expect(d).toMatchObject({ id: 400, crimeTime: 10, crimePay: 1263.5, firstname: 'Carl', house: 'Haus 5', fingerprint: 'ABCDEFGH' });
@@ -312,56 +317,40 @@ describe('Akte anlegen', () => {
 });
 
 describe('Akte vergeben', () => {
-  const para = (id: number) => (params: readonly SqlParam[]) => (params[0] === id || id < 0 ? PARAGRAPHS.filter((p) => p.paragraph_id === params[0]) : []);
-  it('online: Kategorie aus dem Katalog, Log, Bußgeld-Mail nur ohne Haft, Benachrichtigung', async () => {
-    routes = [
-      ['FROM `crime_paragraph` WHERE `paragraph_id` = ?', para(-1)],
-      ['SUM(cp.`price`)', () => [{ total: 263.5 }]],
-    ];
-    lspd.specialduty = true;
-    lspd.swatcn = "SWAT'1";
-    await A.giveCrime(lspd.player, 400, JSON.stringify([{ category: 7, paragraph: 100, text: 'x', he: 0, price: 1 }, { category: 1, paragraph: 101 }, { category: 1, paragraph: 4242 }]), 'lspd');
-    const crimes = executed.filter((e) => e.sql.includes('INSERT INTO `character_crime`'));
-    expect(crimes.map((e) => e.params)).toEqual([
-      [400, 1, 100, "SWAT'1"],
-      [400, 1, 101, "SWAT'1"],
-    ]);
-    const logs = executed.filter((e) => e.sql.includes('log_lspd_akten'));
-    expect(logs.map((e) => e.params)).toEqual([
-      [400, 1, 100, 100, 1],
-      [400, 1, 101, 100, 1],
-    ]);
-    const mails = executed.filter((e) => e.sql.includes('INSERT INTO `character_emails`'));
-    expect(mails).toHaveLength(1);
-    expect(mails[0]!.params[0]).toBe(400);
-    expect(mails[0]!.params[1]).toBe('San Andreas Police Department');
-    expect(mails[0]!.params[2]).toBe('Bußgeldbescheid – §1 Zu schnell');
-    expect(mails[0]!.params.slice(4)).toEqual([263.5, 1, 100]);
-    expect(notes(3).map((n) => [n.color, n.header, n.text])).toContainEqual(['black', 'Federal Investigation Bureau', "SWAT'1 hat Carl Test die Akte §1 Zu schnell vergeben!"]);
-    expect(notes(5).map((n) => n.header)).toContain('United States Army');
-    expect(texts(4)).toContain('Du hast eine neue Mail erhalten!');
-  });
-  it('offline: unbekannt → Meldung; bekannt → INSERT mit NOW() und Zwangsvollstreckung ab 60000', async () => {
-    await A.giveCrime(lspd.player, 5555, '[{"category":7,"paragraph":700}]', 'lspd');
-    expect(notes(1).at(-1)).toMatchObject({ header: 'LSPD', text: 'Spieler nicht gefunden!' });
+  // AKTEKLAERUNG 15.12.2026 (Betreiberentscheidung): laptop_<p>_giveCrime (Einträge ohne Fall/Begründung) ist als
+  // Client-Ereignis abgeschaltet – kein Schreibzugriff, keine Mail, Hinweis an Beamte; interne Wege (Blitzer, §999) bleiben
+  it('giveCrime abgeschaltet: gültige Auswahl schreibt nichts (online/offline), Beamter bekommt Hinweis, Fremde nichts', async () => {
     routes = [
       ['SELECT `id`, `firstname`, `lastname`, `gender` FROM `characters`', () => [{ id: 901, firstname: 'Otto', lastname: 'Off', gender: 1 }]],
-      ['FROM `crime_paragraph` WHERE `paragraph_id` = ?', para(-1)],
+      ['FROM `crime_paragraph` WHERE `paragraph_id` = ?', (params) => PARAGRAPHS.filter((p) => p.paragraph_id === params[0])],
       ['SUM(cp.`price`)', () => [{ total: '60263.50' }]],
     ];
-    await A.giveCrime(lspd.player, 901, '[{"category":7,"paragraph":700}]', 'lspd');
-    const ins = executed.filter((e) => e.sql.includes('INSERT INTO `character_crime`'));
-    expect(ins[0]!.sql).toContain('NOW()');
-    expect(ins[0]!.params).toEqual([901, 7, 700, 'Corporal Anna Test']);
-    expect(ins[1]!.sql).toContain("VALUES (?, 10, 999, 'System', NOW())");
-    expect(ins[1]!.params).toEqual([901]);
-    const mail = executed.find((e) => e.sql.includes('INSERT INTO `character_emails`'))!;
-    expect(String(mail.params[3])).toContain('Sehr Geehrter Otto Off');
-  });
-  it('kaputtes JSON → nichts', async () => {
-    await A.giveCrime(lspd.player, 400, 'kein json', 'lspd');
-    await A.giveCrime(lspd.player, 400, '{"a":1}', 'lspd');
+    for (const [target, prefix, who] of [
+      [400, 'lspd', lspd],
+      [901, 'lspd', lspd],
+      [400, 'fib', fib],
+      [400, 'army', army],
+    ] as const) {
+      A.giveCrime(who.player, target, '[{"category":7,"paragraph":700},{"category":1,"paragraph":100}]', prefix);
+    }
     expect(executed).toEqual([]);
+    expect(queried).toEqual([]);
+    expect(texts(1)).toEqual([
+      'Akteneinträge werden nur noch über „Fall anlegen“ mit Begründung vergeben.',
+      'Akteneinträge werden nur noch über „Fall anlegen“ mit Begründung vergeben.',
+    ]);
+    expect(texts(4)).toEqual([]); // Zielperson: keine Mail, keine Meldung
+    A.giveCrime(civ.player, 400, '[{"category":7,"paragraph":700}]', 'lspd');
+    expect(texts(4)).toEqual([]); // ohne Akte-Recht: keine Antwort
+    expect(executed).toEqual([]);
+  });
+  it('Zwangsvollstreckung (interner Weg) ab 60000 offener Bußgelder weiterhin §999 ohne Fall', async () => {
+    routes = [['SUM(cp.`price`)', () => [{ total: '60263.50' }]]];
+    await A.checkAndAddZwangsvollstreckung(901);
+    const ins = executed.filter((e) => e.sql.includes('INSERT INTO `character_crime`'));
+    expect(ins).toHaveLength(1);
+    expect(ins[0]!.sql).toContain("VALUES (?, 10, 999, 'System', NOW())");
+    expect(ins[0]!.params).toEqual([901]);
   });
   it('Zwangsvollstreckung nicht doppelt', async () => {
     routes = [['AND `paragraph` = 999', () => [{ 1: 1 }]]];
@@ -746,6 +735,8 @@ describe('AKTEFALL – Fälle', () => {
     review_at: null,
     review_cleared_by: '',
     review_cleared_at: null,
+    review_until: null,
+    review_count: 0,
     ...over,
   });
   const caseInserts = () => executed.filter((e) => e.sql.startsWith('INSERT INTO `character_crime_case`'));
@@ -771,13 +762,19 @@ describe('AKTEFALL – Fälle', () => {
     expect(caseInserts()).toHaveLength(1);
     expect(caseInserts()[0]!.params).toEqual([400, 'Raubüberfall Juwelier', 100, 'Corporal Anna Test', 'PD-104', 2]);
     const ins = crimeInserts();
-    expect(ins).toHaveLength(1); // ein mehrzeiliges INSERT in der Transaktion
+    // AKTEKLAERUNG 15.12.2026: je Eintrag ein INSERT in der Transaktion (IDs für die Mail-Verknüpfung)
+    expect(ins).toHaveLength(2);
     expect(ins[0]!.sql).toContain('`case_id`');
-    expect(ins[0]!.params).toEqual([400, 1, 100, 'Corporal Anna Test', 1, 400, 1, 101, 'Corporal Anna Test', 1]);
+    expect(ins.map((e) => e.params)).toEqual([
+      [400, 1, 100, 'Corporal Anna Test', 1],
+      [400, 1, 101, 'Corporal Anna Test', 1],
+    ]);
     // reines Bußgeld (§100) → Bußgeldmail; §101 hat Haft → keine
     const mails = executed.filter((e) => e.sql.includes('INSERT INTO `character_emails`'));
     expect(mails).toHaveLength(1);
     expect(mails[0]!.params.slice(4)).toEqual([263.5, 1, 100]);
+    // Mail mit genau ihrem Akteneintrag verknüpft (crime_id = ID des §100-Eintrags, hier 1 aus der Test-DB)
+    expect(executed.filter((e) => e.sql.startsWith('UPDATE `character_emails` SET `crime_id`')).map((e) => e.params)).toEqual([[1, 1, 400]]);
     expect(executed.filter((e) => e.sql.includes('log_lspd_akten')).map((e) => e.params)).toEqual([
       [400, 1, 100, 100, 1],
       [400, 1, 101, 100, 1],
@@ -813,18 +810,31 @@ describe('AKTEFALL – Fälle', () => {
     expect(executed.some((e) => e.sql.startsWith('UPDATE `character_crime_case` SET `updated_at` = NOW()') && e.params.join() === 'Corporal Anna Test,7')).toBe(true);
   });
 
-  it('Rechte: fremden Fall umbenennen/überprüfen erst ab Mindestrang (Standard 7), Ersteller immer; eigene Akte nie', async () => {
-    routes = [['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow()]]];
+  it('Rechte: fremden Fall umbenennen erst ab Mindestrang (Standard 7), Ersteller immer; „in Klärung“ darf jeder Beamte im Dienst; eigene Akte nie', async () => {
+    routes = [
+      ['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow()]],
+      ['SELECT 1 FROM `character_crime` WHERE `case_id` = ?', () => [{ 1: 1 }]],
+    ];
     expect(A.S_CASE_MANAGE_MIN_RANK.get()).toBe(7);
-    // Anna (Rang 5) ist nicht Ersteller → abgelehnt
+    // Anna (Rang 5) ist nicht Ersteller → Umbenennen abgelehnt
     expect(await A.renameCase(lspd.player, 400, 7, 'Raub Juwelier Vinewood', 'lspd')).toMatch(/Nur der Ersteller oder ab Rang 7/);
-    expect(await A.setCaseReview(lspd.player, 400, 7, true, 'Zeugen widersprüchlich', 'lspd')).toMatch(/Nur der Ersteller oder ab Rang 7/);
     expect(executed).toEqual([]);
-    // Ersteller (Fiona, Rang 4) darf
+    // AKTEKLAERUNG 15.12.2026 (Betreiberentscheidung „jeder kann diese in klärung setzen“): auch fremder Fall, auch Rang 0
+    lspd.fracRank = 0;
+    expect(await A.setCaseReview(lspd.player, 400, 7, true, 'Zeugen widersprüchlich', 'lspd')).toBeNull();
+    expect(executed.filter((e) => e.sql.startsWith('UPDATE `character_crime_case` SET `review` = 1'))).toHaveLength(1);
+    lspd.fracRank = 5;
+    // Zivilist / außer Dienst: nichts
+    expect(await A.setCaseReview(civ.player, 400, 7, true, 'Zeugen widersprüchlich', 'lspd')).toBe('Nur im Dienst');
+    lspd.duty = false;
+    expect(await A.setCaseReview(lspd.player, 400, 7, true, 'Zeugen widersprüchlich', 'lspd')).toBe('Nur im Dienst');
+    lspd.duty = true;
+    // Ersteller (Fiona, Rang 4) darf umbenennen
+    executed.length = 0;
     expect(await A.renameCase(fib.player, 400, 7, 'Raub Juwelier Vinewood', 'fib')).toBeNull();
     const upd = executed.find((e) => e.sql.startsWith('UPDATE `character_crime_case` SET `title` = ?'))!;
     expect(upd.params).toEqual(['Raub Juwelier Vinewood', 'Special Agent Fiona Test', 7]);
-    // Rang 7 darf fremde Fälle
+    // Rang 7 darf fremde Fälle umbenennen
     lspd.fracRank = 7;
     expect(await A.renameCase(lspd.player, 400, 7, 'Raub Juwelier Vinewood 2', 'lspd')).toBeNull();
     // eigene Akte: nie (auch nicht ab Rang 7)
@@ -833,24 +843,101 @@ describe('AKTEFALL – Fälle', () => {
     expect(await A.deleteCase(lspd.player, 100, 7, 'lspd')).toBe('Du kannst deine eigene Akte nicht bearbeiten!');
   });
 
-  it('Fallüberprüfung: Pflicht-Begründung; markieren speichert wer/warum/wann atomar; aufheben speichert wer/wann', async () => {
+  it('Akte in Klärung: Pflicht-Begründung; setzen schreibt Frist (akte.clarifyHours) und Zähler atomar; nur mit offenen Delikten; aufheben nur solange sie läuft', async () => {
     routes = [['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow()]]];
-    expect(await A.setCaseReview(fib.player, 400, 7, true, ' x ', 'fib')).toMatch(/Bitte begründen/);
+    expect(await A.setCaseReview(fib.player, 400, 7, true, ' x ', 'fib')).toMatch(/Bitte begründen, warum die Akte in Klärung gesetzt wird/);
+    // ohne offene Delikte: nicht nötig (verbraucht keine der begrenzten Klärungen)
+    expect(await A.setCaseReview(fib.player, 400, 7, true, 'Zeugen widersprüchlich', 'fib')).toMatch(/keine offenen Delikte/);
     expect(executed).toEqual([]);
+    routes = [
+      ['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow()]],
+      ['SELECT 1 FROM `character_crime` WHERE `case_id` = ?', () => [{ 1: 1 }]],
+    ];
     expect(await A.setCaseReview(fib.player, 400, 7, true, 'Zeugen  widersprüchlich', 'fib')).toBeNull();
     const on = executed.find((e) => e.sql.startsWith('UPDATE `character_crime_case` SET `review` = 1'))!;
     expect(on.sql).toContain('`review_at` = NOW()');
-    expect(on.sql).toContain('AND `review` = 0');
-    expect(on.params).toEqual([300, 'Special Agent Fiona Test', 'Zeugen widersprüchlich', 7]);
-    expect(notes(1).map((n) => n.text)).toContain('Special Agent Fiona Test hat den Fall „Raubüberfall Juwelier“ von Carl Test als Fallüberprüfung markiert – er zählt bei einer Inhaftierung nicht.');
+    expect(on.sql).toContain('`review_until` = DATE_ADD(NOW(), INTERVAL ? HOUR)');
+    expect(on.sql).toContain('`review_count` = `review_count` + 1');
+    expect(on.sql).toContain('AND NOT (`review` = 1 AND `review_until` > NOW()) AND `review_count` < ?');
+    expect(on.params).toEqual([300, 'Special Agent Fiona Test', 'Zeugen widersprüchlich', 72, 7, 1]);
+    expect(notes(1).map((n) => n.text).find((t) => t.includes('in Klärung gesetzt'))).toMatch(
+      /^Special Agent Fiona Test hat die Akte „Raubüberfall Juwelier“ von Carl Test bis \d\d\.\d\d\.\d{4} \d\d:\d\d in Klärung gesetzt – sie zählt bei einer Inhaftierung nicht, ihre Bußgelder sind nicht zahlbar\.$/,
+    );
+    // aufheben: nur laufende Klärung
     executed.length = 0;
+    expect(await A.setCaseReview(fib.player, 400, 7, false, '', 'fib')).toBe('Die Akte ist nicht in Klärung!');
+    const future = new Date(Date.now() + 3_600_000);
+    routes = [['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow({ review: 1, review_at: new Date(), review_until: future, review_count: 1 })]]];
     expect(await A.setCaseReview(fib.player, 400, 7, false, '', 'fib')).toBeNull();
     const off = executed.find((e) => e.sql.startsWith('UPDATE `character_crime_case` SET `review` = 0'))!;
     expect(off.sql).toContain('`review_cleared_at` = NOW()');
-    expect(off.sql).toContain('AND `review` = 1');
+    expect(off.sql).toContain('AND `review` = 1 AND `review_until` > NOW()');
     expect(off.params).toEqual(['Special Agent Fiona Test', 7]);
+    expect(notes(1).map((n) => n.text)).toContain('Special Agent Fiona Test hat die Klärung der Akte „Raubüberfall Juwelier“ von Carl Test aufgehoben.');
+    // abgelaufen: nichts mehr aufzuheben
+    executed.length = 0;
+    routes = [['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow({ review: 1, review_until: new Date(Date.now() - 1000), review_count: 1 })]]];
+    expect(await A.setCaseReview(fib.player, 400, 7, false, '', 'fib')).toBe('Die Klärung ist bereits abgelaufen – der Fall ist wieder offen.');
+    expect(executed).toEqual([]);
   });
 
+  it('Akte in Klärung: nicht verlängerbar, je Fall höchstens akte.clarifyMaxTimes-mal (Standard 1); Setting erlaubt mehr', async () => {
+    const S = await import('../src/server/core/server-settings');
+    const open = ['SELECT 1 FROM `character_crime` WHERE `case_id` = ?', () => [{ 1: 1 }]] as [string, () => Row[]];
+    // läuft noch → nicht verlängerbar
+    routes = [['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow({ review: 1, review_until: new Date(Date.now() + 3_600_000), review_count: 1 })]], open];
+    expect(await A.setCaseReview(fib.player, 400, 7, true, 'Nochmal prüfen', 'fib')).toMatch(/bereits in Klärung \(bis .*\) – eine Klärung kann nicht verlängert werden/);
+    // abgelaufen, schon einmal gesetzt → bei Standard 1 nicht erneut
+    routes = [['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow({ review: 1, review_until: new Date(Date.now() - 1000), review_count: 1 })]], open];
+    expect(await A.setCaseReview(fib.player, 400, 7, true, 'Nochmal prüfen', 'fib')).toBe('Dieser Fall war bereits in Klärung – erneut in Klärung setzen ist nicht möglich.');
+    expect(executed).toEqual([]);
+    // Betreiber erlaubt 2× → zweite Klärung möglich, Grenze im UPDATE
+    await S.setSetting(fakeDb, 'akte.clarifyMaxTimes', 2, 1);
+    executed.length = 0;
+    expect(await A.setCaseReview(fib.player, 400, 7, true, 'Nochmal prüfen', 'fib')).toBeNull();
+    expect(executed.find((e) => e.sql.startsWith('UPDATE `character_crime_case` SET `review` = 1'))!.params.at(-1)).toBe(2);
+    routes = [['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow({ review: 0, review_at: new Date(), review_count: 2 })]], open];
+    expect(await A.setCaseReview(fib.player, 400, 7, true, 'Nochmal prüfen', 'fib')).toBe('Dieser Fall war bereits 2× in Klärung (höchstens 2×).');
+    S.resetSettingValues();
+    // gleichzeitig von zwei Beamten: zweites UPDATE trifft keine Zeile → Meldung statt doppelter Zählung
+    routes = [['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow()]], open];
+    const exec = fakeDb.execute;
+    fakeDb.execute = async (sql, params) => (sql.startsWith('UPDATE `character_crime_case` SET `review` = 1') ? { affectedRows: 0, insertId: 0 } : exec(sql, params));
+    try {
+      expect(await A.setCaseReview(fib.player, 400, 7, true, 'Nochmal prüfen', 'fib')).toBe('Die Akte ist bereits in Klärung oder darf nicht erneut in Klärung gesetzt werden!');
+    } finally {
+      fakeDb.execute = exec;
+    }
+  });
+
+  it('Akte in Klärung: Frist beim Lesen geprüft (abgelaufen = wieder offen, zählt bei Haft), Ablaufzeit in der Anzeige, kein Tick', async () => {
+    const C = await import('../src/server/laptop/akte-cases');
+    const now = new Date('2026-12-15T12:00:00');
+    routes = [
+      [
+        'FROM `character_crime_case` k LEFT JOIN',
+        () => [
+          caseRow({ id: 8, title: 'Läuft', review: 1, review_by_name: 'Officer X', review_reason: 'Zeugen', review_at: '2026-12-15 10:00:00', review_until: '2026-12-18 10:00:00', review_count: 1 }),
+          caseRow({ id: 9, title: 'Abgelaufen', review: 1, review_by_name: 'Officer Y', review_reason: 'Alt', review_at: '2026-12-10 10:00:00', review_until: '2026-12-13 10:00:00', review_count: 1 }),
+        ],
+      ],
+    ];
+    const list = await C.loadCases(400, fakeDb, now);
+    expect(queried.at(-1)!.sql).toContain('k.`review` = 1 AND k.`review_until` > NOW() AND k.`deleted_at` IS NULL');
+    expect(list.map((k) => [k.id, k.review, k.reviewExpired, k.reviewCount])).toEqual([
+      [8, true, false, 1],
+      [9, false, true, 1],
+    ]);
+    const v8 = C.caseView(list[0]!, { count: 1, time: 10, pay: 0 });
+    const v9 = C.caseView(list[1]!, { count: 1, time: 10, pay: 0 });
+    expect(v8).toMatchObject({ status: 'review', review: true, reviewUntil: '18.12.2026 10:00:00', reviewBy: 'Officer X', reviewExpired: false });
+    expect(v9).toMatchObject({ status: 'open', review: false, reviewExpired: true, reviewUntil: '13.12.2026 10:00:00', reviewBy: 'Officer Y', reviewReason: 'Alt', reviewClearedBy: '' });
+    // SQL-Seite (Haft, Bußgeld, Zwangsvollstreckung): Frist in derselben Bedingung
+    expect(C.notInReviewSql('cc')).toBe(
+      'NOT EXISTS (SELECT 1 FROM `character_crime_case` rk WHERE rk.`id` = cc.`case_id` AND rk.`review` = 1 AND rk.`review_until` > NOW() AND rk.`deleted_at` IS NULL)',
+    );
+    expect(() => C.clarifyActiveSql('k; DROP')).toThrow();
+  });
   it('Fall löschen: Rekrut nie; sonst erst beanspruchen (weich gelöscht), dann Einträge ins Archiv mit Fall-Grund', async () => {
     routes = [
       ['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow({ creator_character_id: 100 })]],
@@ -886,12 +973,15 @@ describe('AKTEFALL – Fälle', () => {
     expect(notes(3).at(-1)!.text).toBe('Corporal Anna Test hat die Akte §1 Zu schnell von Carl Test gelöscht!');
   });
 
-  it('Detailansicht: Fälle mit Summen; Einträge in Fallüberprüfung zählen nicht zur Haft/zum Betrag; Knöpfe je Betrachter; keine Ersteller-ID', async () => {
+  it('Detailansicht: Fälle mit Summen; Einträge einer Akte in Klärung zählen nicht zur Haft/zum Betrag; Knöpfe je Betrachter; keine Ersteller-ID', async () => {
     routes = [
       ['FROM `character_crime_archive`', () => []],
       [
         'FROM `character_crime_case` k LEFT JOIN',
-        () => [caseRow({ id: 8, title: 'Schlägerei', review: 1, review_by_name: 'Captain X', review_reason: 'Notwehr prüfen', review_at: '2026-12-15 11:00:00' }), caseRow()],
+        () => [
+          caseRow({ id: 8, title: 'Schlägerei', review: 1, review_by_name: 'Captain X', review_reason: 'Notwehr prüfen', review_at: '2026-12-15 11:00:00', review_until: '2099-01-01 11:00:00', review_count: 1 }),
+          caseRow(),
+        ],
       ],
       [
         'FROM `character_crime`',
@@ -911,10 +1001,13 @@ describe('AKTEFALL – Fälle', () => {
       [2, 8, true],
       [3, null, false],
     ]);
-    expect(d.cases.map((k: { id: number; status: string; openCount: number; time: number; pay: number; canManage: boolean; canDelete: boolean }) => [k.id, k.status, k.openCount, k.time, k.pay, k.canManage, k.canDelete])).toEqual([
-      [8, 'review', 1, 10, 1000, false, false],
-      [7, 'open', 1, 0, 263.5, false, false],
+    // AKTEKLAERUNG 15.12.2026: Klärung setzen/aufheben darf auch der fremde Beamte (canClarify), Umbenennen/Löschen nicht
+    type V = { id: number; status: string; openCount: number; time: number; pay: number; canManage: boolean; canClarify: boolean; canDelete: boolean };
+    expect(d.cases.map((k: V) => [k.id, k.status, k.openCount, k.time, k.pay, k.canManage, k.canClarify, k.canDelete])).toEqual([
+      [8, 'review', 1, 10, 1000, false, true, false],
+      [7, 'open', 1, 0, 263.5, false, true, false],
     ]);
+    expect(d.cases[0]).toMatchObject({ reviewUntil: '01.01.2099 11:00:00', reviewCount: 1, reviewExpired: false });
     expect(d.cases[0]).toMatchObject({ title: 'Schlägerei', reviewBy: 'Captain X', reviewReason: 'Notwehr prüfen', reviewAt: '15.12.2026 11:00:00', createdBy: 'Agent Fiona Test', createdByServiceNumber: 'FIB-12', fractionId: 3, createdAt: '15.12.2026 10:00:00' });
     expect(JSON.stringify(d.cases)).not.toContain('creatorCharacterId');
     // Ersteller sieht die Knöpfe
@@ -926,11 +1019,11 @@ describe('AKTEFALL – Fälle', () => {
     ]);
   });
 
-  it('Zwangsvollstreckung zählt keine Fälle in Fallüberprüfung', async () => {
+  it('Zwangsvollstreckung zählt keine Akten in Klärung (Frist geprüft)', async () => {
     routes = [['SUM(cp.`price`)', () => [{ total: 0 }]]];
     await A.checkAndAddZwangsvollstreckung(400);
     const q = queried.find((x) => x.sql.includes('SUM(cp.`price`)'))!;
-    expect(q.sql).toContain('NOT EXISTS (SELECT 1 FROM `character_crime_case` rk WHERE rk.`id` = cc.`case_id` AND rk.`review` = 1');
+    expect(q.sql).toContain('NOT EXISTS (SELECT 1 FROM `character_crime_case` rk WHERE rk.`id` = cc.`case_id` AND rk.`review` = 1 AND rk.`review_until` > NOW()');
   });
 
   it('Ereignisse: Begründung über laptop_lspd_akteCaseCreate, Fehler als Meldung ohne neue Detailansicht', async () => {
@@ -961,9 +1054,21 @@ describe('AKTEFALL – Bausteine und Migration V099', () => {
     expect(C.notInReviewSql()).toContain('rk.`id` = `character_crime`.`case_id`');
     expect(() => C.notInReviewSql('cc; DROP TABLE x')).toThrow();
   });
-  it('Gesucht-Liste und Strafzettel-Schalter zählen keine Fälle in Fallüberprüfung', async () => {
+  it('Gesucht-Liste zeigt die Person weiter (Akte in Klärung zählt mit, markiert); Strafzettel-Schalter zählt sie nicht', async () => {
     const W = await import('../src/server/laptop/wanted');
-    expect(W.wantedSumsSql(2)).toContain('AND NOT EXISTS (SELECT 1 FROM `character_crime_case` rk WHERE rk.`id` = cc.`case_id` AND rk.`review` = 1');
+    // AKTEKLAERUNG 15.12.2026 (Betreiberentscheidung): kein Filter mehr, getrennte Summen für die Kennzeichnung
+    const sumsSql = W.wantedSumsSql(2);
+    expect(sumsSql).not.toContain('AND NOT EXISTS');
+    expect(sumsSql).toContain('SUM(CASE WHEN NOT EXISTS (SELECT 1 FROM `character_crime_case` rk WHERE rk.`id` = cc.`case_id` AND rk.`review` = 1');
+    expect(sumsSql).toContain('AS `clarify_he`');
+    expect(sumsSql).toContain('AS `clarify_money`');
+    routes = [
+      ['SUM(cp.`jailtime`)', () => [{ character_id: 400, he: 10, money: 1263.5, clarify_he: 10, clarify_money: 1000, clarify_count: 1 }, { character_id: 300, he: 5, money: 0, clarify_he: 0, clarify_money: 0, clarify_count: 0 }]],
+      ['FROM `warrants`', () => []],
+    ];
+    const list = await W.wantedList(fakeDb);
+    expect(list.find((x) => x.id === 400)).toMatchObject({ time: 10, money: 1264, he: true, clarify: true, clarifyTime: 10, clarifyMoney: 1000 });
+    expect(list.find((x) => x.id === 300)).toMatchObject({ time: 5, clarify: false, clarifyTime: 0, clarifyMoney: 0 });
     const S = await import('../src/server/world/service-points');
     routes = [['FROM `character_crime`', () => [{ id: 5, category: 1, paragraph: 100 }]]];
     expect(await S.openFines(400)).toEqual([{ id: 5, category: 1, paragraph: 100, price: 263.5, time: 0 }]);
@@ -1008,10 +1113,48 @@ describe('AKTEFALL – Bausteine und Migration V099', () => {
   });
 });
 
+describe('AKTEKLAERUNG – Migration V100', () => {
+  it('V100: review_until/review_count, laufende Klärungen befristet (72 h ab review_at), character_emails.crime_id; nichts gelöscht, mit Sicherung', async () => {
+    const { AKTE_CLARIFY_MIGRATIONS, CLARIFY_DEFAULT_HOURS } = await import('../src/server/migrations/v100-akte-clarify');
+    const m = AKTE_CLARIFY_MIGRATIONS[0]!;
+    expect(m.version).toBe(100);
+    expect(m.backupFirst).toBe(true);
+    const sqls: { sql: string; params: readonly unknown[] }[] = [];
+    const cols: string[] = [];
+    const ctx = {
+      db: {
+        query: async () => [],
+        execute: async (sql: string, params: readonly unknown[] = []) => (sqls.push({ sql, params }), { affectedRows: 2, insertId: 0 }),
+      },
+      allowStructural: false,
+      columnExists: async () => true,
+      tableExists: async () => true,
+      rowCount: async () => 0,
+      addColumnIfMissing: async (t: string, c: string) => (cols.push(`${t}.${c}`), true),
+      log: () => undefined,
+    };
+    await m.up(ctx as never);
+    expect(cols).toEqual(['character_crime_case.review_until', 'character_crime_case.review_count', 'character_emails.crime_id']);
+    const until = sqls.find((s) => s.sql.includes('SET `review_until`'))!;
+    expect(until.sql).toContain('DATE_ADD(COALESCE(`review_at`, NOW()), INTERVAL ? HOUR) WHERE `review` = 1 AND `review_until` IS NULL');
+    expect(until.params).toEqual([CLARIFY_DEFAULT_HOURS]);
+    expect(CLARIFY_DEFAULT_HOURS).toBe(72);
+    expect(sqls.find((s) => s.sql.includes('SET `review_count` = 1'))!.sql).toContain('WHERE `review_count` = 0');
+    expect(sqls.some((s) => /^\s*(DELETE|DROP|TRUNCATE)/i.test(s.sql))).toBe(false);
+    // ohne Tabellen: nichts
+    sqls.length = 0;
+    cols.length = 0;
+    await m.up({ ...ctx, tableExists: async () => false } as never);
+    expect(sqls).toEqual([]);
+    expect(cols).toEqual([]);
+  });
+});
+
 describe('AKTEFALL – Oberfläche und Weiterleitung (statisch)', () => {
-  it('AKTE.vue löst jede Fallaktion aus, der Client leitet sie je Prefix weiter; Pflicht-Titel und Fallüberprüfung sichtbar', async () => {
+  it('AKTE.vue löst jede Fallaktion aus, der Client leitet sie je Prefix weiter; Pflicht-Titel und „Akte in Klärung“ sichtbar', async () => {
     const { readFileSync } = await import('node:fs');
     const vue = readFileSync('ui/src/components/window/laptopApps/AKTE.vue', 'utf8');
+    const app = readFileSync('ui/src/components/window/laptopApps/AKTEAPP.vue', 'utf8');
     const client = readFileSync('src/client/modules/laptop.ts', 'utf8');
     for (const a of A.AKTE_CASE_ACTIONS) {
       expect(vue).toMatch(new RegExp(`['_]${a}'`));
@@ -1019,7 +1162,19 @@ describe('AKTEFALL – Oberfläche und Weiterleitung (statisch)', () => {
     }
     expect(vue).toContain('Begründung / Fall-Titel (Pflicht)');
     expect(vue).toContain('maxlength="80"');
-    expect(vue).toContain('Als Fallüberprüfung markieren');
+    // AKTEKLAERUNG 15.12.2026: Umbenennung überall, Ablaufzeit sichtbar, Knopf über canClarify (nicht canManage)
+    expect(vue).not.toContain('Fallüberprüfung markieren');
+    expect(vue).not.toMatch(/>[^<]*Fallüberprüfung[^<]*</);
+    expect(vue).toContain('In Klärung setzen');
+    expect(vue).toContain('Klärung aufheben');
+    expect(vue).toContain('In Klärung bis {{ g.reviewUntil }}');
+    expect(vue).toContain('Klärung abgelaufen am {{ g.reviewUntil }}');
+    expect(vue).toContain('<template v-if="g.canClarify">');
+    // AKTEKLAERUNG: alter Eintragsweg giveCrime weder in der Oberfläche noch in der Client-Weiterleitung
+    expect(vue).not.toContain("'give-crimes'");
+    expect(app).not.toContain('giveCrime"');
+    expect(app).not.toContain('@give-crimes');
+    expect(client).not.toContain("'giveCrime'");
     // altes und neues Design: jede neue Fall-Klasse mit Farbe hat eine theme-new-Regel
     for (const cls of ['akte_case_group', 'akte_case_badge_open', 'akte_case_badge_review', 'akte_case_review_info', 'akte_case_input', 'akte_case_btn_warn']) {
       expect(vue).toContain(`.${cls} {`);

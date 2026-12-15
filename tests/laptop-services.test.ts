@@ -405,7 +405,8 @@ describe('SPECIAL', () => {
     expect(to(4, 'laptop_special_setManageActive')).toHaveLength(0);
     await call('laptop_special_manageActive', 7);
     const d = lastData(7, 'laptop_special_setManageActive') as { members: Record<string, unknown>[]; currentCharacterId: number };
-    expect(d.currentCharacterId).toBe(0);
+    // SPECIAL-Verwaltung 15.12.2026: eigene Charakter-ID (Knopf „Dienstzeiten“ beim eigenen Namen, MemberStaffButtons)
+    expect(d.currentCharacterId).toBe(700);
     expect(d.members[0]).toMatchObject({ name: 'Off Line', codename: 'Ghost', dutyrank: 'HRT Unit Chief', rankname: 'Bureau Director', online: false });
     expect(d.members[1]).toMatchObject({ name: 'Swat Test', codename: 'Viper', online: true, accountID: 70 });
   });

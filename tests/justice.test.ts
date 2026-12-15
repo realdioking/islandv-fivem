@@ -380,13 +380,26 @@ describe('Anwaltszulassung und Mandate', () => {
   const licensed = (sql: string): Row[] =>
     sql.includes('FROM `justice_lawyer_licenses` WHERE `character_id`') ? [{ id: 3, character_id: civ.characterId, character_name: 'Civ Test', issued_by_name: 'Chief', issued_at: '2026-12-13 10:00:00', expires_at: null, revoked_at: null }] : [];
 
-  it('Ausweis zeigen über das Dienstausweis-Fenster mit Anwalts-Beschriftung', async () => {
-    respond = licensed;
-    await L.showLawyerId(civ.player);
-    const shown = JSON.parse(String(to(5, 'hud_show').find((e) => e.args[0] === 'DutyID')!.args[1]));
-    expect(shown).toMatchObject({ id: 'SA-00003', rank: 'Civ Test', clearance: 'unbefristet', labels: { title: 'Anwaltsausweis' } });
-    // alle Test-Spieler stehen auf 0/0/0 in Dimension 0 → alle in 2 m
-    expect(to(6, 'hud_show').some((e) => e.args[0] === 'DutyID')).toBe(true);
+  // Betreiberentscheidung 15.12.2026: „Anwaltsausweis zeigen“ entfernt – die Zulassung steht mit Gültigkeit unter „Lizenzen“
+  // (X-Menü, documents.ts licensesJson – geprüft im Block „Zulassung unter Lizenzen“ weiter unten)
+  it('kein Anwaltsausweis mehr: Ereignis nicht registriert, keine Funktion, kein Knopf, keine Client-Weiterleitung', async () => {
+    const { readFileSync } = await import('node:fs');
+    expect(handlers.has('laptop_justice_showLicense')).toBe(false);
+    expect('showLawyerId' in L).toBe(false);
+    expect('lawyerIdJson' in L).toBe(false);
+    const vue = readFileSync('ui/src/components/window/laptopApps/JUSTICE.vue', 'utf8');
+    expect(vue).not.toContain('laptop_justice_showLicense');
+    expect(vue).not.toMatch(/>[^<]*Anwaltsausweis zeigen[^<]*</); // nur noch im Kommentar erwähnt
+    expect(vue).toContain('X-Menü „Lizenzen zeigen“');
+    // statisch gelesen: Client-Module nur unter tests/client/ importieren
+    const client = readFileSync('src/client/modules/laptop.ts', 'utf8');
+    const actions = /JUSTICE_ACTIONS[^=]*=\s*\[([^\]]*)\]/.exec(client)![1]!;
+    const live = actions.replace(/\/\/.*$/gm, ''); // Kommentarzeilen (Begründung der Entfernung) ausnehmen
+    expect(live).toContain("'open'");
+    expect(live).not.toContain("'showLicense'");
+    const licVue = readFileSync('ui/src/components/hud/Licenses.vue', 'utf8');
+    expect(licVue).toContain('Gültig bis {{ licenses.lawyerUntil }}');
+    expect(licVue).toContain('Gültig (unbefristet)');
   });
   it('Mandat: Anfrage per Ja/Nein, Zustimmung legt Mandat an, Akteneinsicht nur mit Mandat', async () => {
     respond = licensed;
