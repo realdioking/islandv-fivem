@@ -756,6 +756,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Klick auf die Island bei Gruppenanruf (klingelnd und laufend) → Nachrichten-App, Reiter Gruppen, Chat der Gruppe mit Anrufleiste; bei Gruppennachricht → diese Gruppe
 - [ ] Erste Nachrichten im Gruppen-Chat werden von der Anrufleiste nicht verdeckt (Alt und Neu)
 
+## 43. Voice: Funk, Handy, Voice-Pflicht (15.12.2026)
+
+- [ ] Zwei Spieler weit auseinander (über 100 m): Telefonanruf – beide hören sich; Gruppenanruf mit drei Spielern – alle hören sich
+- [ ] Gleicher Funkkanal, weit auseinander: P2T (Taste halten) und Dauerfunk – Gegenseite hört; anderer Kanal hört nichts
+- [ ] Nähe: Flüstern/Normal/Schreien/Megafon weiter mit passender Reichweite; Megafon auf 60 m noch hörbar
+- [ ] ESC → Einstellungen → Voice-Chat aus: innerhalb von 2 s Hinweis „Voice-Chat erforderlich“, keine Bewegung/kein Angriff/kein Fahren; wieder an → Hinweis weg, Steuerung frei (Alt und Neu)
+- [ ] Mikrofon aus (Voice-Chat an): gleicher Hinweis, Zeile „Mikrofon“ rot
+- [ ] Login/Charakterauswahl bei ausgeschaltetem Voice-Chat: kein Hinweis; nach dem Spawn erscheint er
+- [ ] txAdmin-Konsole beim Start: „[islandv] pma-voice Brücke aktiv“ (zweimal), beim Stoppen einer Ressource kein „attempt to index a function value“
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

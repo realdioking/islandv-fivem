@@ -3846,6 +3846,51 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "43. Voice: Funk, Handy, Voice-Pflicht (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1klttwm",
+       "text": "Zwei Spieler weit auseinander (über 100 m): Telefonanruf – beide hören sich; Gruppenanruf mit drei Spielern – alle hören sich",
+       "done": false
+      },
+      {
+       "id": "bxvo0g",
+       "text": "Gleicher Funkkanal, weit auseinander: P2T (Taste halten) und Dauerfunk – Gegenseite hört; anderer Kanal hört nichts",
+       "done": false
+      },
+      {
+       "id": "95annw",
+       "text": "Nähe: Flüstern/Normal/Schreien/Megafon weiter mit passender Reichweite; Megafon auf 60 m noch hörbar",
+       "done": false
+      },
+      {
+       "id": "1aonho7",
+       "text": "ESC → Einstellungen → Voice-Chat aus: innerhalb von 2 s Hinweis „Voice-Chat erforderlich“, keine Bewegung/kein Angriff/kein Fahren; wieder an → Hinweis weg, Steuerung frei (Alt und Neu)",
+       "done": false
+      },
+      {
+       "id": "d93733",
+       "text": "Mikrofon aus (Voice-Chat an): gleicher Hinweis, Zeile „Mikrofon“ rot",
+       "done": false
+      },
+      {
+       "id": "1rr2vep",
+       "text": "Login/Charakterauswahl bei ausgeschaltetem Voice-Chat: kein Hinweis; nach dem Spawn erscheint er",
+       "done": false
+      },
+      {
+       "id": "czai00",
+       "text": "txAdmin-Konsole beim Start: „[islandv] pma-voice Brücke aktiv“ (zweimal), beim Stoppen einer Ressource kein „attempt to index a function value“",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

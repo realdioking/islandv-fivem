@@ -33,6 +33,8 @@ class LocalPlayer {
   cuffed = false;
   afreeze = false;
   freeze = false;
+  /** VOICEREQ 15.12.2026: Voice-Chat oder Mikrofon in den FiveM-Einstellungen aus (modules/voice-required.ts) */
+  voiceOff = false;
   smgKnockdown = false;
   jobfreeze = false;
   shopfreeze = false;

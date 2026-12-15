@@ -51,3 +51,6 @@ eines Spielers enthält nur ihn selbst).
 - Ist `GetInvokingResource()` bei lokalen Events leer, sendet die Brücke `pma-voice:clSetPlayerRadio`/`clSetPlayerCall` selbst (sonst tut es pma).
 - Die Exporte bleiben unverändert erhalten; IslandV nutzt sie nicht mehr (`src/server/voice/pma.ts` → `pmaApi`).
 - Startlog zeigt zusätzlich „pma-voice Brücke aktiv: …“.
+
+## Patch 9 (15.12.2026): onResourceStop mit Brücken-Prüfungen
+- `server/module/radio.lua`, Handler `onResourceStop`: Die Kanalprüfungen aus Patch 8 sind Lua-Funktionen ohne `__cfx_functionReference`. Der Handler indizierte sie trotzdem und brach bei jedem Ressourcen-Stopp mit „attempt to index a function value“ ab. Jetzt werden nur Tabellen (Funktionsreferenzen anderer Ressourcen) geprüft; Brücken-Prüfungen bleiben bestehen.

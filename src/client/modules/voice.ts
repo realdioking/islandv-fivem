@@ -31,13 +31,13 @@ import { configureVoiceFx, initVoiceFx } from './voice-fx';
 export const RANGE: Record<string, number> = { Flüstern: 3, Normal: 9, Schreien: 27, Megafon: 63 };
 /** HUD-Stufe (Stats.setVoice) je Reichweite – wie stats_voiceRange des Servers */
 export const RANGE_LEVEL: Record<string, number> = { Flüstern: 1, Normal: 2, Schreien: 3, Megafon: 4 };
-/**
- * Hördistanz beim Zuhörer (MumbleSetAudioOutputDistance) = größte Sprechreichweite (13.12.2026). Vorher fest 40 m:
- * Mumble spielt Stimmen jenseits dieser Distanz nicht mehr ab – das Megafon (damals 54 m) war deshalb nur bis 40 m
- * hörbar. Wie weit jemand gehört wird, bestimmt weiterhin der Sprecher (Sendereichweite = pma-Proximity, server.cfg
- * „voice_useSendingRangeOnly true“). pma-voice setzt die Hördistanz nicht – sie bleibt hier.
+/*
+ * VOICEFIX 15.12.2026 (Betreibermeldung: nur Nähe funktioniert, Handy und Funk nicht): Die Hördistanz
+ * (MumbleSetAudioOutputDistance, bisher 63 m) wird nicht mehr gesetzt. Mumble spielt Stimmen jenseits dieser Distanz
+ * nicht ab – das trifft auch Funk- und Telefonpartner, die weiter weg sind. pma-voice nennt genau diesen Native in der
+ * README als einen, den andere Skripte nicht überschreiben dürfen („breaks pma-voice“). Wie weit jemand in der Nähe
+ * gehört wird, bestimmt der Sprecher (pma-Proximity, server.cfg „voice_useSendingRangeOnly true“).
  */
-export const OUTPUT_DISTANCE = Math.max(...Object.values(RANGE));
 /*
  * VOICESEC 14.12.2026: Sprachziele setzt nur noch pma (gepatcht, Spieler-Ziele statt Kanalziele); Dauerfunk-/
  * Lautsprecher-Ziele gehen über den Export setExtraVoiceTargets – vorher hier direkt auf Sprachziel 1.
@@ -158,16 +158,13 @@ function pmaCall(name: string, ...args: unknown[]): boolean {
 }
 
 let appliedRange = -1;
-/** Reichweite an pma (overrideProximityRange sperrt zugleich pma-eigenes Durchschalten) und Hördistanz */
+/** Reichweite an pma (overrideProximityRange sperrt zugleich pma-eigenes Durchschalten) */
 function applyRange(force = false): void {
   const range = rangeOf(LocalPlayer.state.voiceRange as string | undefined);
   onRangeChanged(range, GetGameTimer());
   // pma setzt beim (Wieder-)Verbinden seine eigene Stufe – dann erneut überschreiben
   const drifted = Math.abs(MumbleGetTalkerProximity() - range) > 0.01;
   if (!force && !drifted && range === appliedRange) return;
-  // Hördistanz nur beim Anwenden (nicht im Takt): pma-README rät vom Überschreiben ab, pma selbst setzt sie aber nie –
-  // ohne sie wäre das Megafon (63 m) evtl. wieder auf die Standard-Hördistanz begrenzt (Befund 13.12.2026)
-  MumbleSetAudioOutputDistance(OUTPUT_DISTANCE);
   if (pmaCall('overrideProximityRange', range, true)) appliedRange = range;
 }
 

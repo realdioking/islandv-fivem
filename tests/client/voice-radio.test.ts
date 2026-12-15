@@ -37,9 +37,22 @@ describe('Megafon (Betreiberwunsch 13.12.2026)', () => {
     expect(V.rangeOf('Megafon')).toBe(63);
     expect([V.rangeOf('Flüstern'), V.rangeOf('Normal'), V.rangeOf('Schreien')]).toEqual([3, 9, 27]);
   });
-  it('Hördistanz der Zuhörer deckt die größte Reichweite ab (vorher fest 40 m – Megafon jenseits davon stumm)', () => {
-    expect(V.OUTPUT_DISTANCE).toBe(63);
-    for (const r of Object.values(V.RANGE)) expect(V.OUTPUT_DISTANCE).toBeGreaterThanOrEqual(r);
+  it('VOICEFIX 15.12.2026: kein Client-Code überschreibt die von pma-voice verbotenen Mumble-Natives (Hördistanz brach Funk/Telefon)', async () => {
+    const { readdirSync, readFileSync, statSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const files: string[] = [];
+    const walk = (d: string) => {
+      for (const n of readdirSync(d)) {
+        const p = join(d, n);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (p.endsWith('.ts')) files.push(p);
+      }
+    };
+    walk('src/client');
+    const banned = /\b(MumbleSetAudioOutputDistance|MumbleSetAudioInputDistance|MumbleSetTalkerProximity|NetworkSetTalkerProximity|NetworkSetVoiceActive)\s*\(/;
+    const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    for (const f of files) expect(code(readFileSync(f, 'utf8')), f).not.toMatch(banned);
+    expect('OUTPUT_DISTANCE' in V).toBe(false);
   });
 });
 

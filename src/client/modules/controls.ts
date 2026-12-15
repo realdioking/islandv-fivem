@@ -17,7 +17,7 @@ function lockControls(): void {
   const p = player;
   // Handy/Tablet/Funk ohne aktives Textfeld: zu Fuß laufen erlaubt (Betreiberwunsch 12.12.2026); Springen, Einsteigen,
   // Zielen/Angriff und Fahrzeugsteuerung bleiben gesperrt. Andere Sperren (Tod, Fesseln, Arbeit …) gelten weiter.
-  if ((walkingWithWindow() || animMenuOpen()) && !(p.dead || p.jobfreeze || p.cuffed || p.smgKnockdown || p.working || p.afreeze || p.freeze || p.shopfreeze || p.training)) {
+  if ((walkingWithWindow() || animMenuOpen()) && !(p.dead || p.jobfreeze || p.cuffed || p.smgKnockdown || p.working || p.afreeze || p.freeze || p.shopfreeze || p.training || p.voiceOff)) {
     off(0, 22, 23, 25, 47, 49, 140, 141, 142, 263);
     off(2, 75, 141);
     off(0, 71, 63, 72, 64);
@@ -25,13 +25,15 @@ function lockControls(): void {
     return;
   }
   const blockingWindow = windows.window !== '';
-  if (p.dead || p.jobfreeze || p.cuffed || p.smgKnockdown || p.working || p.afreeze || p.freeze || p.shopfreeze || p.training || blockingWindow) {
+  // VOICEREQ 15.12.2026: Voice-Chat/Mikrofon aus → wie eingefroren, dazu Fahrzeug und Angriff (Hinweis VoiceRequired)
+  if (p.dead || p.jobfreeze || p.cuffed || p.smgKnockdown || p.working || p.afreeze || p.freeze || p.shopfreeze || p.training || p.voiceOff || blockingWindow) {
     off(0, 22, 23, 25, 47, 49); // Leertaste, Einsteigen, Rechtsklick, G, F
     off(2, 75, 141); // Aussteigen, Linksklick
-    if (p.working || p.jobfreeze || p.dead || p.smgKnockdown || p.afreeze || p.freeze || p.shopfreeze || p.training || blockingWindow) {
+    if (p.working || p.jobfreeze || p.dead || p.smgKnockdown || p.afreeze || p.freeze || p.shopfreeze || p.training || p.voiceOff || blockingWindow) {
       off(0, 30, 31, 32, 33, 34); // Bewegung
     }
-    if (p.jobfreeze || blockingWindow) {
+    if (p.voiceOff) off(0, 24, 140, 141, 142, 257, 263); // Angriff/Nahkampf
+    if (p.jobfreeze || p.voiceOff || blockingWindow) {
       off(2, 30, 31, 32, 33, 34, 71, 63, 72, 64);
       off(0, 71, 63, 72, 64); // Fahrzeugsteuerung
     }

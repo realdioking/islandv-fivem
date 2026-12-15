@@ -10,6 +10,12 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Voice: Funk und Handy, Voice-Pflicht
+
+- Behoben: Funk und Telefon übertrugen keine Sprache, nur die Nähe funktionierte. IslandV setzte selbst die Hördistanz (63 m) – damit schnitt Mumble auch weiter entfernte Funk- und Gesprächspartner ab. pma-voice verbietet genau das. Die Einstellung ist entfernt.
+- Neu: Voice-Chat ist Pflicht. Wer in den FiveM-Einstellungen „Voice-Chat aktiviert“ oder „Mikrofon aktiviert“ ausschaltet, sieht einen Hinweis über dem Spiel und kann sich nicht bewegen, bis beides wieder an ist.
+- Behoben (pma-voice): Ein Fehler beim Beenden anderer Ressourcen („attempt to index a function value“) im Funk-Modul.
+
 ## 15.12.2026 – Handy: Gruppenanruf repariert, Verlauf und Gruppen zusammengelegt
 
 - Behoben: Gruppenanruf konnte nicht angenommen, abgelehnt oder aufgelegt werden – die Anrufleiste im Gruppen-Chat lag verdeckt unter dem Nachrichtenbereich. Sie sitzt jetzt sichtbar unter der Kopfzeile.

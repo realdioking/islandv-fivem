@@ -34,6 +34,7 @@ import PhoneIsland from "./PhoneIsland"
 import Tutorial from "./Tutorial"
 import Taximeter from "./Taximeter"
 import RaceHud from "./RaceHud"
+import VoiceRequired from "./VoiceRequired" // VOICEREQ 15.12.2026: Voice-Chat Pflicht (modules/voice-required.ts)
 import ChecklistPins from "./ChecklistPins" // CHECKAUTO 14.12.2026: angepinnte Testcheckliste-Punkte (nur Testserver)
     
 export default Components.register({
@@ -56,6 +57,7 @@ export default Components.register({
         YesNo,
         CivildutyName,
         CivildutyLeave,
+        VoiceRequired,
         Blackout,
         DutyID,
         Smartphone,

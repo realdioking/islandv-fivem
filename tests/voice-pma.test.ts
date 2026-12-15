@@ -496,3 +496,15 @@ describe('VOICESEC 14.12.2026: pma-Kanal-Events vom Client, Neustart von pma, Lu
     }
   });
 });
+
+describe('pma-voice Patch 9 (15.12.2026)', () => {
+  it('onResourceStop indiziert nur Funktionsreferenzen (Tabellen), Brücken-Prüfungen sind Lua-Funktionen', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('resources/[islandv]/pma-voice/server/module/radio.lua', 'utf8').replace(/--.*$/gm, '');
+    const at = src.indexOf('AddEventHandler("onResourceStop"');
+    const body = src.slice(at, src.indexOf('if type(radioNameGetter)', at));
+    expect(body).toContain("local functionRef = type(cfxFunctionRef) == 'table' and cfxFunctionRef.__cfx_functionReference or nil");
+    expect(body).toContain('local functionResource = functionRef and string.match(functionRef, resource)');
+    expect(readFileSync('resources/[islandv]/pma-voice/ISLANDV-PATCHES.md', 'utf8')).toContain('## Patch 9 (15.12.2026)');
+  });
+});

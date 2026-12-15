@@ -5,6 +5,7 @@ import { initCam } from './modules/cam';
 import { initCharSelect } from './modules/charselect';
 import { initCreator } from './modules/creator';
 import { initSkin } from './modules/skin';
+import { initVoiceRequired } from './modules/voice-required';
 import { initLogin } from './modules/login';
 import { initHud } from './modules/hud';
 import { initChat } from './modules/chat';
@@ -115,6 +116,7 @@ initHunting();
 initAttachment();
 initHandProps();
 initVoice();
+initVoiceRequired(); // VOICEREQ 15.12.2026
 initAnticheat();
 initRights();
 initBalance();

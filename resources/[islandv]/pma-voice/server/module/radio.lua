@@ -174,8 +174,10 @@ RegisterNetEvent('pma-voice:setTalkingOnRadio', setTalkingOnRadio)
 
 AddEventHandler("onResourceStop", function(resource)
 	for channel, cfxFunctionRef in pairs(radioChecks) do
-		local functionRef = cfxFunctionRef.__cfx_functionReference
-		local functionResource = string.match(functionRef, resource)
+		-- IslandV-Patch 9 (15.12.2026): Prüfungen der Brücke (Patch 8) sind Lua-Funktionen ohne Funktionsreferenz –
+		-- ohne diese Abfrage brach der Handler bei jedem Ressourcen-Stopp ab („attempt to index a function value“).
+		local functionRef = type(cfxFunctionRef) == 'table' and cfxFunctionRef.__cfx_functionReference or nil
+		local functionResource = functionRef and string.match(functionRef, resource)
 		if functionResource then
 			radioChecks[channel] = nil
 			logger.warn('Channel %s had its radio check removed because the resource that gave the checks stopped',

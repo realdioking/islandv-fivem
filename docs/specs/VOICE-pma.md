@@ -30,8 +30,14 @@ Mumble-Steuerung. Eigene Zusätze nur dort, wo pma nichts anbietet (Dauerfunk, L
 
 - **Nähe:** Reichweite bestimmt der Server (`voiceRange`), der Client setzt sie per `overrideProximityRange` (sperrt pmas
   Durchschalten). pma setzt beim (Wieder-)Verbinden seine Stufe – der Client stellt nach `mumbleConnected` und im
-  Sekundentakt (Abweichung von `MumbleGetTalkerProximity`) wieder her. Hördistanz 63 m (`MumbleSetAudioOutputDistance`)
-  wie bisher, nur beim Anwenden gesetzt.
+  Sekundentakt (Abweichung von `MumbleGetTalkerProximity`) wieder her. Die Hördistanz
+  (`MumbleSetAudioOutputDistance`) setzt IslandV seit 15.12.2026 nicht mehr (VOICEFIX): sie schnitt auch Funk- und
+  Telefonpartner jenseits von 63 m ab, und pma-voice verbietet das Überschreiben ausdrücklich (README). Ein Test
+  (`tests/client/voice-radio.test.ts`) verhindert, dass ein Client-Modul diesen oder einen der übrigen gesperrten
+  Mumble-Natives aufruft.
+- **Voice-Pflicht (VOICEREQ 15.12.2026):** Das FiveM-Einstellungsmenü ist nicht sperrbar. `src/client/modules/voice-required.ts`
+  prüft nach dem Spawn alle 2 s die Profileinstellungen 720 (Voice-Chat aktiviert) und 723 (Mikrofon aktiviert); ist
+  eine aus, liegt `hud/VoiceRequired.vue` über dem Spiel und die Steuerung ist gesperrt, bis beides wieder an ist.
 - **Funk:** pma-Kanal = Funkkanal + 1 (pma nutzt 0 als „kein Funk“; unser Kanal 0 bleibt gültig). Jeder vergebene Kanal
   bekommt `addChannelCheck`: beitreten darf nur, wem der Server genau diesen Kanal zugewiesen hat.
   - **PTT:** Taste ↓ → Server (`funk_activateFunk`, Funkgerät/Kanal geprüft) → State-Bag `funkPressPushToTalk` → Client
