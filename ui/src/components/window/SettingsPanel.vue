@@ -15,7 +15,7 @@
                     <div class="sp-side-hint">Weitere Panels: <b>/rechte</b>, <b>/balance</b>, Support-Laptop → Anti-Cheat</div>
                 </div>
                 <div class="sp-body">
-                    <div v-if="!visible.length" class="sp-empty">Keine Einstellung gefunden.</div>
+                    <div v-if="!visible.length && !tools.length" class="sp-empty">Keine Einstellung gefunden.</div>
                     <div v-for="s in visible" :key="s.key" class="sp-row" :class="{ changed: s.overridden }">
                         <div class="sp-info">
                             <div class="sp-label">{{ s.label }}</div>
@@ -38,6 +38,40 @@
                             <button class="sp-reset" :disabled="!s.overridden" title="Auf Standard zurück" @click="reset(s)"><i class="fas fa-undo"></i></button>
                         </div>
                     </div>
+                    <!-- SETTOOLS 15.12.2026: Verwaltungs-Werkzeuge der Kategorie (Server baut daraus den Admin-Befehl) -->
+                    <div v-for="t in tools" :key="t.key" class="sp-tool">
+                        <div class="sp-tool-head">
+                            <div class="sp-label"><i class="fas fa-tools"></i> {{ t.label }}</div>
+                            <div v-if="t.hint" class="sp-meta">{{ t.hint }}</div>
+                            <div v-if="t.info" class="sp-tool-info">{{ t.info }}</div>
+                        </div>
+                        <div v-for="a in t.actions" :key="a.id" class="sp-tool-form">
+                            <template v-for="fl in a.fields">
+                                <select v-if="fl.type === 'choice'" :key="fl.name" v-model="forms[t.key + ':' + a.id][fl.name]" :title="fl.label">
+                                    <option v-for="c in fl.choices" :key="c[0]" :value="c[0]">{{ c[1] }}</option>
+                                </select>
+                                <input v-else :key="fl.name" v-model="forms[t.key + ':' + a.id][fl.name]" type="text" :placeholder="fl.label" :class="{ 'sp-tool-num': fl.type === 'int' }" @keyup.enter="run(t, a)">
+                            </template>
+                            <template v-if="confirming === t.key + ':' + a.id">
+                                <span class="sp-tool-ask">{{ a.confirm }}</span>
+                                <button class="sp-btn" @click="run(t, a, true)">Ja</button>
+                                <button class="sp-btn sp-btn-plain" @click="confirming = ''">Nein</button>
+                            </template>
+                            <button v-else class="sp-btn" :class="{ danger: a.danger }" @click="run(t, a)">{{ a.label }}</button>
+                        </div>
+                        <div v-for="(r, i) in t.rows" :key="i" class="sp-tool-row">
+                            <span class="sp-tool-label">{{ r.label }}</span>
+                            <template v-for="a in r.actions">
+                                <template v-if="confirming === t.key + ':' + a.id">
+                                    <span :key="a.id + 'q'" class="sp-tool-ask">{{ a.confirm }}</span>
+                                    <button :key="a.id + 'y'" class="sp-btn" @click="run(t, a, true)">Ja</button>
+                                    <button :key="a.id + 'n'" class="sp-btn sp-btn-plain" @click="confirming = ''">Nein</button>
+                                </template>
+                                <button v-else :key="a.id" class="sp-btn" :class="{ danger: a.danger }" @click="run(t, a)">{{ a.label }}</button>
+                            </template>
+                        </div>
+                        <div v-if="t.listed && !t.rows.length" class="sp-empty">Noch keine Einträge.</div>
+                    </div>
                 </div>
             </div>
             <div class="sp-foot">Änderungen gelten sofort, ohne Neustart, und stehen im Admin-Log. Gelb markiert = vom Standard abweichend.</div>
@@ -59,7 +93,9 @@
                 category: panel.categories.length ? panel.categories[0].name : "",
                 search: "",
                 drafts: {},
-                sent: {}
+                sent: {},
+                forms: this.makeForms(panel, {}),
+                confirming: ""
             }
         },
         computed: {
@@ -68,6 +104,11 @@
                 if (q) return this.panel.categories.flatMap((c) => c.settings).filter((s) => (s.label + " " + s.key).toLowerCase().includes(q))
                 const c = this.panel.categories.find((x) => x.name === this.category)
                 return c ? c.settings : []
+            },
+            tools: function () {
+                if (this.search.trim()) return []
+                const c = this.panel.categories.find((x) => x.name === this.category)
+                return c && c.tools ? c.tools : []
             }
         },
         methods: {
@@ -75,6 +116,34 @@
                 this.panel = JSON.parse(data)
                 this.drafts = {}
                 this.sent = {}
+                this.forms = this.makeForms(this.panel, this.forms)
+                this.confirming = ""
+            },
+            /** Formularwerte je Aktion; Auswahlfelder starten mit der ersten Möglichkeit, Text bleibt nach Neuladen erhalten */
+            makeForms: function (panel, old) {
+                const forms = {}
+                for (const c of panel.categories) {
+                    for (const t of c.tools || []) {
+                        for (const a of t.actions.concat(...t.rows.map((r) => r.actions))) {
+                            const id = t.key + ":" + a.id
+                            const f = {}
+                            for (const fl of a.fields) f[fl.name] = fl.type === "choice" ? (fl.choices[0] || [""])[0] : ""
+                            forms[id] = Object.assign(f, old && old[id] ? old[id] : {})
+                        }
+                    }
+                }
+                return forms
+            },
+            run: function (t, a, confirmed) {
+                const id = t.key + ":" + a.id
+                if (a.confirm && !confirmed) {
+                    this.confirming = id
+                    return
+                }
+                this.confirming = ""
+                mp.trigger("settings_tool", t.key, a.id, JSON.stringify(this.forms[id] || {}))
+                // Text nach dem Absenden leeren (Auswahl bleibt)
+                for (const fl of a.fields) if (fl.type !== "choice" && this.forms[id]) this.forms[id][fl.name] = ""
             },
             changedIn: function (c) {
                 return c.settings.filter((s) => s.overridden).length
@@ -150,7 +219,23 @@
     .sp-switch input:checked + span { background: #3b6fd8; }
     .sp-switch input:checked + span::before { transform: translateX(18px); }
     .sp-empty { color: #8a8a96; padding: 18px; }
+    .sp-tool { margin-top: 10px; padding: 12px; border-radius: 8px; background: rgba(59, 111, 216, 0.08); border: 1px solid rgba(110, 168, 255, 0.15); display: flex; flex-direction: column; gap: 6px; }
+    .sp-tool-head .sp-label i { color: #6ea8ff; margin-right: 4px; }
+    .sp-tool-info { font-size: 12px; color: #c9d6ee; margin-top: 4px; }
+    .sp-tool-form, .sp-tool-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .sp-tool-row { padding: 6px 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.03); }
+    .sp-tool-label { flex: 1; min-width: 0; font-size: 13px; }
+    .sp-tool-form input, .sp-tool-form select { background: rgba(255, 255, 255, 0.06); color: inherit; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; padding: 6px 10px; width: 200px; }
+    .sp-tool-form input.sp-tool-num { width: 100px; }
+    .sp-tool-form select option { background: #1a1d24; }
+    .sp-tool-ask { font-size: 12px; color: #f5d58a; }
+    .sp-btn { background: rgba(59, 111, 216, 0.35); color: #fff; border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 12px; }
+    .sp-btn:hover { background: rgba(59, 111, 216, 0.55); }
+    .sp-btn.danger { background: rgba(200, 70, 70, 0.35); }
+    .sp-btn.danger:hover { background: rgba(200, 70, 70, 0.6); }
+    .sp-btn-plain { background: rgba(255, 255, 255, 0.08); }
     .sp-foot { padding: 10px 18px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 12px; color: #8a8a96; }
 </style>
+<style scoped src="../../style/theme/gen/components/window/SettingsPanel.css"></style>
 <!-- UI-ALT 15.12.2026: Design „Alt“ (nur body:not(.theme-new)), Stil der Bestandsfenster -->
 <style scoped src="../../style/theme/alt/admin-panels.css"></style>

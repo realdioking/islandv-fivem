@@ -20,7 +20,8 @@ vi.mock('../src/server/core/timers', () => ({ every: () => undefined }));
 vi.mock('../src/server/inventory/index', () => ({ openInventory: async () => undefined }));
 const sent: { name: string; args: unknown[] }[] = [];
 const notes: string[] = [];
-vi.mock('../src/server/core/notify', () => ({ notify: (_p: unknown, _c: string, _t: string, text: string) => notes.push(text) }));
+const announces: string[] = [];
+vi.mock('../src/server/core/notify', () => ({ notify: (_p: unknown, _c: string, _t: string, text: string) => notes.push(text), announceAll: (h: string, t: string) => announces.push(`${h}: ${t}`) }));
 const chars: Record<string, unknown>[] = [];
 vi.mock('../src/server/character/character', () => ({ characters: { values: () => chars.values() }, characterOf: () => undefined }));
 vi.mock('../src/server/core/player', () => ({ isConnected: () => true }));
@@ -43,6 +44,7 @@ beforeEach(() => {
   settings.resetSettingValues();
   sent.length = 0;
   notes.length = 0;
+  announces.length = 0;
   chars.length = 0;
   deleted.length = 0;
   const ids = [730, 731, 10, 11, 17, 32, 33, 34, 35, 38, 195, 258, 259, 260, 261, 268, 271, 1, 2];
@@ -81,23 +83,20 @@ describe('CRASH Primetime-Plan', () => {
     expect(deleted.length).toBe(4); // MAZ: Wrack + Kiste, Heli: je Wrack
   });
 
-  it('meldet MAZ nur Staat im Dienst und Badfraks, Heli allen', () => {
-    C.setCrashSitesForTests([site(1, 'both')]);
-    const mk = (fractionId: number, duty: boolean) => {
-      const p = { dimension: 0, triggerEvent: (name: string, ...args: unknown[]) => sent.push({ name, args }) };
-      chars.push({ loaded: true, fractionId, duty, aduty: false, player: p });
-    };
-    mk(0, false);
-    mk(2, true); // SAPD im Dienst
-    mk(2, false); // SAPD außer Dienst
-    mk(15, false); // Badfrak
+  it('meldet allen per Announce nur „abgestürzt“ – ohne Ort/Gebiet', () => {
+    C.setCrashSitesForTests([site(1, 'both'), site(2, 'both')]);
     C.spawnWreck('maz', Date.now(), () => 0);
-    expect(sent.filter((s) => s.name === 'heat_hint')).toHaveLength(2);
-    sent.length = 0;
-    C.resetCrash();
-    C.setCrashSitesForTests([site(1, 'both')]);
     C.spawnWreck('heli', Date.now(), () => 0);
-    expect(sent.filter((s) => s.name === 'heat_hint')).toHaveLength(4);
+    expect(announces).toEqual(['Militärflugzeug-Absturz: Ein Militärflugzeug ist abgestürzt!', 'Helikopterabsturz: Ein Helikopter ist abgestürzt!']);
+    expect(sent.filter((x) => x.name === 'heat_hint')).toHaveLength(0);
+  });
+
+  it('crash.enabled aus: kein automatischer Plan, manuell geht weiter', async () => {
+    C.setCrashSitesForTests([site(1, 'both')]);
+    await settings.setSetting({ query: async () => [], execute: async () => ({ affectedRows: 1, insertId: 0 }) } as never, 'crash.enabled', 'false', 1);
+    C.crashTick(new Date(2026, 11, 15, 19, 0).getTime(), () => 0);
+    expect(C.crashState().wrecks.size).toBe(0);
+    expect(C.spawnWreck('heli', Date.now(), () => 0)).not.toBeNull();
   });
 });
 
@@ -149,13 +148,18 @@ describe('CRASH Asservaten-Transport', () => {
     expect(E.emptyStorage(new ItemBag(), truck() as never)).toBe(0);
   });
 
-  it('leeren nur so viel, wie Boxen in den Kofferraum passen', () => {
+  it('leeren nur so viel, wie in den Kofferraum passt (Inhalt + Boxen)', () => {
     const storage = new ItemBag();
-    storage.add(1, 20); // 200 kg
-    const v = truck(10); // 2 Boxen à 5 kg → 50 kg
-    expect(E.emptyStorage(storage, v as never)).toBe(2);
-    expect(storage.amount(1)).toBe(15);
-    expect(E.evidenceState().pool.get(1)).toBe(5);
+    storage.add(2, 20); // 20 × 1 kg
+    const v = truck(10); // 10 kg frei, eine Box 5 kg → 5 kg Inhalt
+    expect(E.emptyStorage(storage, v as never)).toBe(1);
+    expect(storage.amount(2)).toBe(15);
+    expect(E.evidenceState().pool.get(2)).toBe(5);
+    expect(v.trunk.weight()).toBeLessThanOrEqual(10);
+    const big = new ItemBag();
+    big.add(1, 20); // 10 kg je Stück passen nicht mehr
+    expect(E.emptyStorage(big, truck(10) as never)).toBe(0);
+    expect(big.amount(1)).toBe(20);
   });
 
   it('befüllen bis zur Lagergröße, Rest bleibt im LKW', () => {
@@ -182,12 +186,27 @@ describe('CRASH Asservaten-Transport', () => {
     expect(E.takeBoxShare().size).toBe(0);
   });
 
-  it('vernichten entfernt Boxen und ihren Anteil', () => {
-    E.setEvidenceForTests([[1, 10]], 2);
+  it('Abgabe Humane Labs: Inhalt ins Humane-Labs-Lager, beim Szenario einmal abholen', () => {
+    E.setEvidenceForTests([[1, 10], [2, 4]], 2);
     const v = truck();
     v.trunk.add(731, 2);
-    expect(E.destroyBoxes(v as never)).toBe(2);
+    expect(E.deliverBoxes(v as never)).toBe(2);
     expect(v.trunk.amount(731)).toBe(0);
     expect(E.evidenceState().pool.size).toBe(0);
+    expect([...E.evidenceState().humane]).toEqual([[1, 10], [2, 4]]);
+    expect([...E.takeHumaneStock()]).toEqual([[1, 10], [2, 4]]);
+    expect(E.takeHumaneStock().size).toBe(0);
+  });
+
+  it('LKW-Aktion je Punkt: Kammer leeren/einlagern, Humane nur mit Boxen', () => {
+    const v = truck();
+    expect(E.actionFor('fib', v as never)).toBe('empty');
+    v.trunk.add(1, 1);
+    expect(E.actionFor('army', v as never)).toBe('fill');
+    expect(E.actionFor('humane', v as never)).toBeNull();
+    v.trunk.add(731, 1);
+    expect(E.actionFor('sapd', v as never)).toBeNull();
+    expect(E.actionFor('humane', v as never)).toBe('deliver');
+    expect(E.AGENCY_IDS).toEqual([2, 3, 7]);
   });
 });

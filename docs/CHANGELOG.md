@@ -10,6 +10,14 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Abstürze und Asservaten: Anpassungen, Verwaltung in /settings
+
+- Geändert: Abstürze werden allen Spielern nur noch per Announce gemeldet („Ein Militärflugzeug/Helikopter ist abgestürzt!“) – ohne Ort oder Gebiet auf der Karte.
+- Neu: Abstürze lassen sich in /settings → Absturz sofort auslösen oder der automatische Plan abschalten.
+- Geändert: SAPD, FIB und Army haben jeweils ihre eigene Asservatenkammer (ihr Fraktionslager) mit eigenem LKW-Punkt. Die drei Behörden können ihre LKW gegenseitig nutzen; ein LKW nimmt nur so viel mit, wie in den Kofferraum passt.
+- Geändert: Beweismittel kommen nicht mehr nach Fort Zancudo, sondern ins Humane-Labs-Lager – beim nächsten Humane-Labs-Überfall liegen sie zusätzlich zur Beute im Lager.
+- Neu: Absturzorte, Schmuggelrouten, Radarzonen, Hehler-Standorte und Asservaten-Punkte können jetzt auch direkt in /settings verwaltet werden (die Befehle bleiben).
+
 ## 15.12.2026 – Flugzeug- und Helikopterabstürze, Asservaten-Transport
 
 - Neu: In der Primetime (18–23 Uhr) stürzt mindestens einmal ein Militärflugzeug (MAZ) und mindestens zweimal ein Helikopter an zufälligen Orten ab. Mit dem Schweißbrenner öffnet man die Transportkiste bzw. das Wrack: beim MAZ liegen Militärkisten darin (nur Staat im Dienst und Badfraks), beim Heli illegale Langwaffen.

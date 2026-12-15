@@ -4449,8 +4449,8 @@ export const CHECKLIST_DATA: ChecklistData = {
      "title": "",
      "items": [
       {
-       "id": "1kxcgrt",
-       "text": "/absturzadmin start maz: Meldung + Kartenkreis nur für Staat im Dienst und Badfraks; Wrack und Kiste stehen auf dem Boden",
+       "id": "gx8bf0",
+       "text": "/settings → Absturz → „MAZ jetzt auslösen“: Announce an alle „Ein Militärflugzeug ist abgestürzt!“ (ohne Ort); Wrack und Kiste stehen auf dem Boden",
        "done": false
       },
       {
@@ -4469,23 +4469,33 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "k4z37g",
-       "text": "Asservaten-LKW am LKW-Punkt (Mission Row hinten): leerer LKW → Bestätigung → Beweismittelboxen im Kofferraum, Kammer leer, Wegpunkt Fort Zancudo",
+       "id": "1r6bjpl",
+       "text": "Behörden-LKW (SAPD/FIB/Army, auch fremde Behörde) leer am LKW-Punkt → Bestätigung → Boxen im Kofferraum, nur so viel wie passt; Kammer der Behörde des Punkts entsprechend leerer",
        "done": false
       },
       {
-       "id": "1emvn76",
-       "text": "LKW mit Waren → Bestätigung → Waren in der Asservatenkammer (bis zur Lagergröße)",
+       "id": "1g2foqk",
+       "text": "LKW mit Waren am LKW-Punkt → Bestätigung → Waren im Fraktionslager (bis zur Lagergröße)",
        "done": false
       },
       {
-       "id": "q5hbvy",
-       "text": "Fort Zancudo: Boxen vernichten; Badfrak bricht eine Box mit der Brechstange auf und bekommt Items aus der Kammer",
+       "id": "qq5zx2",
+       "text": "Humane Labs: Boxen abgeben; beim nächsten Humane-Labs-Szenario liegen die Items im Lager",
        "done": false
       },
       {
-       "id": "1o2svtm",
-       "text": "Vorbelegte Absturzorte erreichbar (/absturzadmin ort list), Wrack verschwindet nach Ablauf",
+       "id": "19sxml4",
+       "text": "Badfrak bricht eine Beweismittelbox mit der Brechstange auf und bekommt Items aus der Kammer",
+       "done": false
+      },
+      {
+       "id": "jervuc",
+       "text": "/settings: Absturzorte, Schmuggelrouten/Radarzonen, Hehler, Asservaten-Punkte anlegen/verschieben/entfernen (alt + neu, Rückfrage)",
+       "done": false
+      },
+      {
+       "id": "zev9g7",
+       "text": "crash.enabled aus → in der Primetime kein automatischer Absturz",
        "done": false
       }
      ]

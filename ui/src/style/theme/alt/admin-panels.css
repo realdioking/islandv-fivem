@@ -263,3 +263,49 @@ body:not(.theme-new) .bp-vehicle {
 body:not(.theme-new) .bp-row.changed {
      box-shadow: inset 0.3vh 0 0 #fec627;
 }
+
+/* ---------- SETTOOLS 15.12.2026: Verwaltungs-Werkzeuge in /settings ---------- */
+body:not(.theme-new) .sp-tool {
+     background: rgba(0, 0, 0, 0.3);
+     border: 0.1vh solid rgba(0, 0, 0, 0.2);
+     border-radius: 0.3vh;
+}
+body:not(.theme-new) .sp-tool-head .sp-label i {
+     color: #a2c1d8;
+}
+body:not(.theme-new) .sp-tool-info {
+     color: #afc2d0;
+}
+body:not(.theme-new) .sp-tool-row {
+     background: rgba(0, 0, 0, 0.25);
+     border-radius: 0;
+     border-bottom: 0.1vh dashed rgba(175, 194, 208, 0.1);
+}
+body:not(.theme-new) .sp-tool-form input,
+body:not(.theme-new) .sp-tool-form select {
+     background: rgba(0, 0, 0, 0.35);
+     border: 0.1vh solid rgba(0, 0, 0, 0.2);
+     border-radius: 0.3vh;
+     color: #fff;
+}
+body:not(.theme-new) .sp-tool-ask {
+     color: #fec627;
+}
+body:not(.theme-new) .sp-btn {
+     background: rgba(79, 130, 111, 0.9);
+     border: 0.1vh solid rgba(0, 0, 0, 0.2);
+     border-radius: 0.3vh;
+     color: #fff;
+     font-weight: 600;
+     text-transform: uppercase;
+}
+body:not(.theme-new) .sp-btn:hover {
+     background: rgba(79, 130, 111, 1);
+}
+body:not(.theme-new) .sp-btn.danger {
+     background: rgba(130, 63, 63, 0.9);
+}
+body:not(.theme-new) .sp-btn-plain {
+     background: rgba(0, 0, 0, 0.35);
+     color: #afc2d0;
+}

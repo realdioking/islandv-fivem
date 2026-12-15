@@ -266,6 +266,7 @@ export const COMMAND_CATALOG: Readonly<Record<string, CommandMeta>> = {
   '/hehleradmin': { group: 'Team', usage: '/hehleradmin punkt add <Name> | …', right: 'fence.manage' },
   '/waschadmin': { group: 'Team', usage: '/waschadmin firma|punkt …', right: 'laundering.manage' },
   '/absturzadmin': { group: 'Team', usage: '/absturzadmin ort add|remove|list | start maz|heli | plan', right: 'crash.manage' },
+  '/asservatenadmin': { group: 'Team', usage: '/asservatenadmin punkt <sapd|fib|army|humane> | list | bestand', right: 'evidence.manage' },
   '/schmuggeladmin': { group: 'Team', usage: '/schmuggeladmin route|zone …', right: 'smuggling.manage' },
   '/balance': { group: 'Team', right: 'balance.open', denied: NB },
   '/balanceundo': { group: 'Team', right: ['balance.weapons', 'balance.vehicles'], denied: NB, desc: 'letzte Balancing-Änderung zurücknehmen' },

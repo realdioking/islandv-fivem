@@ -1,4 +1,5 @@
 import { trackAchievement } from '../character/achievements';
+import { defineSettingTool } from '../admin/settings-tools';
 import { characterOf, characters, type Character } from '../character/character';
 import { rpLabel } from '../character/lookup';
 import { command, joinFrom, tryInt } from '../chat/registry';
@@ -503,6 +504,59 @@ export function registerSmuggling(): void {
 
   // /schmuggeladmin route add <see|luft> <Name> | route ziel <ID> | route an|aus <ID> | route list
   //                 zone add <Radius> <see|luft|beide> <Name> | zone remove <ID> | zone list
+  // SETTOOLS 15.12.2026: /schmuggeladmin in /settings → Schmuggel
+  defineSettingTool({
+    key: 'smuggling.routes',
+    category: CAT,
+    label: 'Schmuggelrouten',
+    hint: 'Neue Route: Start = deine Position. Ziel danach in der Zeile „Ziel hier setzen“ am Abgabepunkt.',
+    actions: () => [
+      {
+        id: 'add',
+        label: 'Route an meiner Position anlegen',
+        command: '/schmuggeladmin route add {kind} {name}',
+        fields: [
+          { name: 'kind', label: 'Art', type: 'choice', choices: [['see', 'See'], ['luft', 'Luft']] },
+          { name: 'name', label: 'Name', type: 'text' },
+        ],
+      },
+    ],
+    rows: () =>
+      smuggleRoutes().map((r) => ({
+        label: `${r.id}: ${r.name} (${r.kind === 'sea' ? 'See' : 'Luft'}${r.drop ? '' : ', ohne Ziel'}${r.enabled ? '' : ', geschlossen'})`,
+        actions: [
+          { id: `ziel:${r.id}`, label: 'Ziel hier setzen', command: `/schmuggeladmin route ziel ${r.id}`, confirm: `Ziel von „${r.name}“ an deine Position setzen?` },
+          r.enabled
+            ? { id: `aus:${r.id}`, label: 'Schließen', command: `/schmuggeladmin route aus ${r.id}` }
+            : { id: `an:${r.id}`, label: 'Öffnen', command: `/schmuggeladmin route an ${r.id}` },
+          { id: `remove:${r.id}`, label: 'Löschen', command: `/schmuggeladmin route remove ${r.id}`, confirm: `Route „${r.name}“ löschen?`, danger: true },
+        ],
+      })),
+  });
+  defineSettingTool({
+    key: 'smuggling.zones',
+    category: CAT,
+    label: 'Army-Radarzonen',
+    hint: 'Mittelpunkt = deine Position.',
+    actions: () => [
+      {
+        id: 'add',
+        label: 'Zone an meiner Position anlegen',
+        command: '/schmuggeladmin zone add {radius} {kind} {name}',
+        fields: [
+          { name: 'radius', label: 'Radius (m)', type: 'int', min: 50, max: 10_000 },
+          { name: 'kind', label: 'Art', type: 'choice', choices: [['see', 'See'], ['luft', 'Luft'], ['beide', 'Beide']] },
+          { name: 'name', label: 'Name', type: 'text' },
+        ],
+      },
+    ],
+    rows: () =>
+      radarZones().map((z) => ({
+        label: `${z.id}: ${z.name} (${z.kind === 'sea' ? 'See' : z.kind === 'air' ? 'Luft' : 'beide'}, ${z.radius} m)`,
+        actions: [{ id: `remove:${z.id}`, label: 'Löschen', command: `/schmuggeladmin zone remove ${z.id}`, confirm: `Radarzone „${z.name}“ löschen?`, danger: true }],
+      })),
+  });
+
   command('/schmuggeladmin', async ({ p, c, check, words }) => {
     if (!can(p, R.manage)) return;
     const say = (ok: boolean, t: string) => notify(p, ok ? 'green' : 'red', 'Schmuggel', t, 15);

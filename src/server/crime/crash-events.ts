@@ -1,15 +1,16 @@
 import { logAdmin } from '../admin/log';
-import { characters, type Character } from '../character/character';
+import type { Character } from '../character/character';
 import { rpLabel } from '../character/lookup';
 import { command, joinFrom, tryInt } from '../chat/registry';
 import { db, type Queryable } from '../core/db';
 import { untrackEntity } from '../core/entity-registry';
 import { createLogger } from '../core/logger';
-import { notify } from '../core/notify';
-import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
+import { announceAll, notify } from '../core/notify';
+import type { IvPlayer, Vec3 } from '../core/player';
 import { can, defineRights } from '../core/rights';
 import { defineSetting } from '../core/server-settings';
 import { every } from '../core/timers';
+import { defineSettingTool } from '../admin/settings-tools';
 import { createWorldObject } from '../core/world-entities';
 import { CROWBAR_ITEM, TORCH_ITEM } from '../fraction/szenario';
 import { itemDef } from '../inventory/catalog';
@@ -32,7 +33,7 @@ import { isBadFraction, STATE_FRACTIONS } from '../../shared/fractions';
  *   im Beute-Bereich des Inventars liegen zufällig crash.mazCrates… Militärkisten (730). Badfraks brechen eine
  *   Militärkiste mit der Brechstange (77) auf und bekommen Militärware; der Staat lagert sie in der Asservatenkammer.
  * - Heli: jeder schweißt das Wrack auf → zufällig crash.heliGuns… Langwaffen (illegal) im Beute-Bereich.
- * - Meldung: MAZ an Staat im Dienst und Badfraks, Heli an alle – jeweils mit ungefährem Gebiet auf der Karte.
+ * - Meldung (Betreiber 15.12.2026): Announce an alle Spieler, nur „abgestürzt“ – ohne Ort oder Gebiet.
  * - Ende: Wrack verschwindet nach crash.lifetimeMinutes oder 2 min nach dem Ausräumen.
  *
  * Sicherheit: Position, Fraktion, Dienst, Items, Dauer und Beute bestimmt und prüft nur der Server; der Client meldet
@@ -43,6 +44,7 @@ const CATEGORY = 'Absturz';
 const int = (key: string, label: string, def: number, min: number, max: number, hint?: string) =>
   defineSetting({ key: `crash.${key}`, label, category: CATEGORY, type: 'int', default: def, min, max, ...(hint ? { hint } : {}) });
 export const S = {
+  enabled: defineSetting({ key: 'crash.enabled', label: 'Abstürze in der Primetime automatisch auslösen', category: CATEGORY, type: 'bool', default: true, hint: 'Manuell auslösen geht immer (Buttons unten)' }),
   primeFrom: int('primeFromHour', 'Primetime ab Stunde', 18, 0, 23, 'Serverzeit'),
   primeTo: int('primeToHour', 'Primetime bis Stunde', 23, 1, 24, 'Serverzeit, exklusiv'),
   mazMin: int('mazMin', 'MAZ (Militärflugzeug) je Primetime: mindestens', 1, 0, 10),
@@ -59,8 +61,6 @@ export const S = {
   crowbarSec: int('crowbarSeconds', 'Militärkiste aufbrechen dauert (Sekunden)', 20, 3, 600),
   crateLootMin: int('crateLootMin', 'Militärkiste: Beuteteile mindestens', 1, 1, 10),
   crateLootMax: int('crateLootMax', 'Militärkiste: Beuteteile höchstens', 3, 1, 10),
-  hintRadius: int('hintRadius', 'Meldung: Radius des Gebiets (m)', 250, 50, 1000),
-  hintShift: int('hintShift', 'Meldung: Verschiebung des Gebiets (m, max.)', 150, 0, 1000),
 };
 const R = defineRights('Absturz', {
   manage: { key: 'crash.manage', label: '/absturzadmin – Absturzorte verwalten, Absturz auslösen', minRank: 6 },
@@ -96,7 +96,7 @@ const CRATE_OFFSET = 9;
 const TORCH_RANGE: Record<CrashKind, number> = { maz: 3, heli: 7 };
 const LOOT_RANGE = 8;
 const EMPTY_GRACE_MS = 2 * 60_000;
-const HINT_ID_BASE = 9000;
+const ANNOUNCE_COLOR = '#b5651d';
 const TITLE: Record<CrashKind, string> = { maz: 'Militärflugzeug-Absturz', heli: 'Helikopterabsturz' };
 
 export interface CrashSite {
@@ -220,29 +220,15 @@ export function spawnWreck(kind: CrashKind, now = Date.now(), random: () => numb
   for (const o of objects) Entity(o).state.set('ivCrash', true, true);
   const w: Wreck = { id: nextWreckId++, kind, site, target, objects, spawnedAt: now, opened: false, openedBy: 0, emptySince: null, loot: new Map(), busy: false };
   wrecks.set(w.id, w);
-  announce(w, random);
+  announce(w);
   log.info(`${TITLE[kind]} ${w.id} bei „${site.name}“ (${Math.round(site.pos.x)}/${Math.round(site.pos.y)})`);
   return w;
 }
 
 const isStateOnDuty = (c: Character) => STATE_FRACTIONS.includes(c.fractionId) && c.duty && !c.aduty;
 
-function announce(w: Wreck, random: () => number): void {
-  const shift = S.hintShift.get();
-  const a = random() * Math.PI * 2;
-  const r = random() * shift;
-  const x = w.site.pos.x + Math.cos(a) * r;
-  const y = w.site.pos.y + Math.sin(a) * r;
-  const text =
-    w.kind === 'maz'
-      ? 'Ein Militärflugzeug ist abgestürzt! An Bord war Militärware – das ungefähre Gebiet ist auf der Karte markiert.'
-      : 'Ein Helikopter ist abgestürzt! Angeblich hatte er Waffen geladen – das ungefähre Gebiet ist auf der Karte markiert.';
-  for (const c of characters.values()) {
-    if (!c.loaded || !isConnected(c.player) || c.player.dimension !== 0) continue;
-    if (w.kind === 'maz' && !isStateOnDuty(c) && !isBadFraction(c.fractionId)) continue;
-    notify(c.player, 'yellow', TITLE[w.kind], text, 20);
-    c.player.triggerEvent('heat_hint', HINT_ID_BASE + w.id, x, y, w.site.pos.z, S.hintRadius.get(), S.lifetimeMin.get() * 60);
-  }
+function announce(w: Wreck): void {
+  announceAll(TITLE[w.kind], w.kind === 'maz' ? 'Ein Militärflugzeug ist abgestürzt!' : 'Ein Helikopter ist abgestürzt!', ANNOUNCE_COLOR, 20);
 }
 
 function removeWreck(w: Wreck): void {
@@ -261,7 +247,7 @@ export function crashTick(now = Date.now(), random: () => number = Math.random):
     const expired = now - w.spawnedAt >= S.lifetimeMin.get() * 60_000;
     if (expired || (w.emptySince !== null && now - w.emptySince >= EMPTY_GRACE_MS)) removeWreck(w);
   }
-  if (!inPrime(now)) return;
+  if (!S.enabled.get() || !inPrime(now)) return;
   if (planDay !== dayKey(now)) makePlan(now, random);
   while (plan.length && plan[0]!.at <= now) spawnWreck(plan.shift()!.kind, now, random);
 }
@@ -365,6 +351,46 @@ export async function loadCrashSites(q: Queryable = db()): Promise<number> {
   return sites.size;
 }
 
+const KIND_CHOICES = [['maz', 'MAZ (Militärflugzeug)'], ['heli', 'Helikopter'], ['both', 'Beides']] as const;
+const planText = () => (plan.length ? plan.map((e) => `${e.kind === 'maz' ? 'MAZ' : 'Heli'} ${new Date(e.at).toTimeString().slice(0, 5)}`).join(', ') : 'nichts mehr geplant');
+
+/** SETTOOLS 15.12.2026: /absturzadmin in /settings → Absturz */
+function registerCrashTools(): void {
+  defineSettingTool({
+    key: 'crash.manual',
+    category: CATEGORY,
+    label: 'Absturz manuell auslösen',
+    hint: 'Löst sofort an einem zufälligen passenden Ort aus – unabhängig von Primetime und Plan.',
+    info: () => `Heute geplant: ${planText()} · aktive Wracks: ${[...wrecks.values()].map((w) => `${TITLE[w.kind]} „${w.site.name}“${w.opened ? ' (offen)' : ''}`).join(', ') || 'keine'}`,
+    actions: () => [
+      { id: 'maz', label: 'MAZ jetzt auslösen', command: '/absturzadmin start maz', confirm: 'Militärflugzeug-Absturz jetzt auslösen?' },
+      { id: 'heli', label: 'Heli-Absturz jetzt auslösen', command: '/absturzadmin start heli', confirm: 'Helikopterabsturz jetzt auslösen?' },
+    ],
+  });
+  defineSettingTool({
+    key: 'crash.sites',
+    category: CATEGORY,
+    label: 'Absturzorte',
+    hint: 'Neuer Ort = deine aktuelle Position (Dimension 0).',
+    actions: () => [
+      {
+        id: 'add',
+        label: 'An meiner Position hinzufügen',
+        command: '/absturzadmin ort add {kind} {name}',
+        fields: [
+          { name: 'kind', label: 'Art', type: 'choice', choices: KIND_CHOICES },
+          { name: 'name', label: 'Name', type: 'text' },
+        ],
+      },
+    ],
+    rows: () =>
+      [...sites.values()].map((s) => ({
+        label: `${s.id}: ${s.name} [${s.kind === 'maz' ? 'MAZ' : s.kind === 'heli' ? 'Heli' : 'beides'}] (${Math.round(s.pos.x)} / ${Math.round(s.pos.y)})`,
+        actions: [{ id: `remove:${s.id}`, label: 'Entfernen', command: `/absturzadmin ort remove ${s.id}`, confirm: `Absturzort „${s.name}“ entfernen?`, danger: true }],
+      })),
+  });
+}
+
 const USAGE = '/absturzadmin ort add <maz|heli|both> <Name> | ort remove <ID> | ort list | start <maz|heli> | plan';
 
 export function registerCrashEvents(): void {
@@ -379,6 +405,7 @@ export function registerCrashEvents(): void {
   interceptItemUse(TORCH_ITEM, (p, c) => torchAtWreck(p, c));
   registerItemUse(MILITARY_CRATE_ITEM, (p, c) => useMilitaryCrate(p, c));
   every('crashEvents', 30_000, () => crashTick());
+  registerCrashTools();
 
   command('/absturzadmin', async ({ p, c, check, words }) => {
     if (!can(p, R.manage)) return;

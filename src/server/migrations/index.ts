@@ -57,6 +57,7 @@ import { AKTE_CLARIFY_MIGRATIONS } from './v100-akte-clarify';
 import { SLOT_LAYOUT_MIGRATIONS } from './v101-slot-layout';
 import { CRIME_POSITION_MIGRATIONS } from './v102-crime-positions';
 import { CRASH_MIGRATIONS } from './v103-crash-evidence';
+import { EVIDENCE_POINT_MIGRATIONS } from './v104-evidence-points';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -1029,4 +1030,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...CRIME_POSITION_MIGRATIONS,
   // V103 15.12.2026: MAZ/Heli-Absturz, Asservaten-Transport (Items 730–731, crash_site, evidence_pool/state)
   ...CRASH_MIGRATIONS,
+  // V104 15.12.2026: LKW-Punkte je Behörde + Humane-Labs-Abgabe
+  ...EVIDENCE_POINT_MIGRATIONS,
 ];

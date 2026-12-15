@@ -1,4 +1,5 @@
 import { logAdmin } from '../admin/log';
+import { defineSettingTool } from '../admin/settings-tools';
 import { stopAnimation } from '../character/animation';
 import { characterOf, characters, type Character } from '../character/character';
 import { rpLabel } from '../character/lookup';
@@ -461,6 +462,20 @@ export function registerFence(): void {
   hooks.playerLeaving.add('fence', async (p) => {
     const c = characterOf(p);
     if (c) await fenceLeaving(c);
+  });
+
+  // SETTOOLS 15.12.2026: /hehleradmin in /settings → Hehler-Kategorie
+  defineSettingTool({
+    key: 'fence.points',
+    category: CATEGORY,
+    label: 'Hehler-Standorte',
+    hint: 'Neuer Standort = deine Position (Dimension 0).',
+    actions: () => [{ id: 'add', label: 'Hehler an meiner Position setzen', command: '/hehleradmin punkt add {name}', fields: [{ name: 'name', label: 'Name', type: 'text' }] }],
+    rows: () =>
+      fencePoints().map((x) => ({
+        label: `${x.id}: ${x.name} (${Math.round(x.pos.x)} / ${Math.round(x.pos.y)})`,
+        actions: [{ id: `remove:${x.id}`, label: 'Entfernen', command: `/hehleradmin punkt remove ${x.id}`, confirm: `Hehler „${x.name}“ entfernen?`, danger: true }],
+      })),
   });
 
   command('/hehleradmin', async ({ p, c, check, words }) => {

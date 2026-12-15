@@ -891,14 +891,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 ## 58. Abstürze und Asservaten-Transport (15.12.2026)
 
-- [ ] /absturzadmin start maz: Meldung + Kartenkreis nur für Staat im Dienst und Badfraks; Wrack und Kiste stehen auf dem Boden
+- [ ] /settings → Absturz → „MAZ jetzt auslösen“: Announce an alle „Ein Militärflugzeug ist abgestürzt!“ (ohne Ort); Wrack und Kiste stehen auf dem Boden
 - [ ] Schweißbrenner an der Kiste (MAZ) bzw. am Wrack (Heli): Fortschritt, danach Inventar mit Beute-Bereich (Militärkisten / Langwaffen)
 - [ ] Zivilist kann die MAZ-Kiste nicht öffnen; den Heli schon
 - [ ] Militärkiste: Badfrak mit Brechstange bekommt Militärware; Staat bekommt Hinweis Asservatenkammer
-- [ ] Asservaten-LKW am LKW-Punkt (Mission Row hinten): leerer LKW → Bestätigung → Beweismittelboxen im Kofferraum, Kammer leer, Wegpunkt Fort Zancudo
-- [ ] LKW mit Waren → Bestätigung → Waren in der Asservatenkammer (bis zur Lagergröße)
-- [ ] Fort Zancudo: Boxen vernichten; Badfrak bricht eine Box mit der Brechstange auf und bekommt Items aus der Kammer
-- [ ] Vorbelegte Absturzorte erreichbar (/absturzadmin ort list), Wrack verschwindet nach Ablauf
+- [ ] Behörden-LKW (SAPD/FIB/Army, auch fremde Behörde) leer am LKW-Punkt → Bestätigung → Boxen im Kofferraum, nur so viel wie passt; Kammer der Behörde des Punkts entsprechend leerer
+- [ ] LKW mit Waren am LKW-Punkt → Bestätigung → Waren im Fraktionslager (bis zur Lagergröße)
+- [ ] Humane Labs: Boxen abgeben; beim nächsten Humane-Labs-Szenario liegen die Items im Lager
+- [ ] Badfrak bricht eine Beweismittelbox mit der Brechstange auf und bekommt Items aus der Kammer
+- [ ] /settings: Absturzorte, Schmuggelrouten/Radarzonen, Hehler, Asservaten-Punkte anlegen/verschieben/entfernen (alt + neu, Rückfrage)
+- [ ] crash.enabled aus → in der Primetime kein automatischer Absturz
 
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)

@@ -7,14 +7,17 @@ Status: implementiert, Tests grün (`tests/crash-events.test.ts`), **ingame nich
 ## Betreiber-Entscheidungen (15.12.2026)
 - Primetime 18–23 Uhr Serverzeit (Einstellung).
 - MAZ mindestens 1× je Primetime (bis 2), Heli mindestens 2× (bis 3) – alles in /settings → Absturz.
-- Beweismittel-LKW fährt zu einem Vernichtungsort; unterwegs können Badfraks ihn überfallen und Boxen mit der Brechstange öffnen.
+- Beweismittel-LKW fährt ins Humane-Labs-Lager (vorher Vernichtungsort Fort Zancudo – ersetzt); unterwegs können Badfraks ihn überfallen und Boxen mit der Brechstange öffnen.
+- (2. Runde) Meldung nur als Announce an alle, ohne Ort. Abstürze manuell auslösbar und abschaltbar in /settings.
+- (2. Runde) Jede Behörde (SAPD, FIB, Army) hat ihre Asservatenkammer = ihr Fraktionslager; die drei Behörden dürfen ihre LKW gegenseitig nutzen; der LKW nimmt nur so viel, wie in den Kofferraum passt. Staats-LKW = Fraktion + vehicleType.
+- (2. Runde) /absturzadmin, /schmuggeladmin, /hehleradmin (und /asservatenadmin) zusätzlich als Werkzeuge in /settings.
 
 ## Ablauf
-1. **Plan:** Beim ersten Takt in der Primetime werden die Zeitpunkte für den restlichen Abend gewürfelt (bis 15 min vor Ende).
+1. **Plan** (nur mit crash.enabled): Beim ersten Takt in der Primetime werden die Zeitpunkte für den restlichen Abend gewürfelt (bis 15 min vor Ende).
 2. **Absturz:** Zufälliger aktiver Ort aus `crash_site` (Art passend, nicht zweimal am Tag, wenn möglich). Server-Objekte:
    MAZ = `apa_mp_apa_crashed_usaf_01a` + Transportkiste `prop_mil_crate_01` (9 m daneben), Heli = `prop_crashed_heli`.
    State-Bag `ivCrash` → der Besitzer-Client setzt das Objekt einmal auf den Boden (`PlaceObjectOnGroundProperly`).
-3. **Meldung:** MAZ an Staat im Dienst und Badfraks, Heli an alle; Gebietskreis (`heat_hint`, Radius/Verschiebung einstellbar).
+3. **Meldung:** Announce an alle Spieler – „Ein Militärflugzeug ist abgestürzt!“ bzw. „Ein Helikopter ist abgestürzt!“, ohne Ort oder Gebiet.
 4. **Aufschweißen:** Schweißbrenner (66) benutzen, 2D-Abstand MAZ 3 m (Kiste) / Heli 7 m (Wrack). MAZ nur Staat im Dienst
    oder Badfrak, Heli jeder. Dauer einstellbar, Brenner wird mit Wahrscheinlichkeit verbraucht.
 5. **Beute:** Inventar öffnet sich, Beute-Bereich „Militärflugzeug-Absturz“/„Helikopterabsturz“ (allgemeiner Beute-Bereich,
@@ -25,24 +28,34 @@ Status: implementiert, Tests grün (`tests/crash-events.test.ts`), **ingame nich
 7. **Ende:** Wrack verschwindet nach Lebensdauer (Standard 60 min) oder 2 min nach dem Ausräumen.
 
 ## Asservatenkammer / LKW
-- Asservatenkammer = LSPD-Fraktionslager (Fraktion 2), Platz = `storageSize`.
-- LKW-Punkt: Bestands-Datenpunkt „LSPD Transport“ (413.6 / −1024.1). Vernichtungsort: Fort Zancudo (−2388.6 / 3305.9).
-- Nur Fahrer eines Staats-LKW (Fraktionsfahrzeug SAPD/FIB/DOJ/Army, `vehicleType` 1) im Dienst; E → Bestätigungsfenster (YesNo).
-  - Kofferraum leer → Kammer leeren: Inhalt → `evidence_pool`, je `crash.evidenceBoxKg` (25 kg) eine Beweismittelbox (731),
-    höchstens so viele Boxen, wie in den Kofferraum passen (Rest bleibt in der Kammer). Wegpunkt zum Vernichtungsort.
+- Asservatenkammer je Behörde = deren Fraktionslager (Platz = `storageSize`): SAPD = LSPD-Lager, FIB = FIB-Lager, Army = Army-Lager.
+- LKW-Punkte (`evidence_point`, in /settings verschiebbar): SAPD „LSPD Transport“ (413.6 / −1024.1), FIB „FIB Garage“
+  (135.3 / −718.8), Army „Fort Zancudo Garage Fraktion“ (−2388.6 / 3305.9), Abgabe Humane Labs (3540.5 / 3675.2, Jumppoint oben).
+- Nur Fahrer eines Behörden-LKW (Fraktionsfahrzeug SAPD/FIB/Army + `vehicleType` 1; gegenseitig nutzbar) im Dienst einer der
+  drei Behörden; E → Bestätigungsfenster (YesNo). Welche Kammer: die des Punkts.
+  - Kofferraum leer → Kammer leeren, **nur so viel, wie in den Kofferraum passt** (Inhalt + Boxengewicht ≤ freie Ladung):
+    Inhalt → `evidence_pool`, je `crash.evidenceBoxKg` (25 kg) eine Beweismittelbox (731). Wegpunkt Humane Labs.
   - Kofferraum mit Waren ohne Boxen → in die Kammer einlagern bis `storageSize`, Rest bleibt im LKW.
-  - Boxen im LKW am LKW-Punkt → Hinweis, erst vernichten.
-- Vernichtungsort: E → Bestätigung → Boxen und ihr Anteil am Bestand werden gelöscht.
+  - Boxen im LKW an einem Kammer-Punkt → Hinweis + Wegpunkt Humane Labs.
+- Humane Labs: E → Bestätigung → Inhalt der Boxen → `evidence_humane`. Beim nächsten erfolgreichen Humane-Labs-Szenario
+  (Badfraks ab Fraktion 31) liegt er zusätzlich zur normalen Beute im geöffneten Lager (`registerSzenarioBonus`); was dort
+  nicht entnommen wird, verfällt mit dem Lager (wie die normale Szenario-Beute).
 - Überfall: Badfrak benutzt eine Beweismittelbox mit Brechstange → Anteil = Bestand / Boxen unterwegs (Rest zufällig),
-  die letzte Box nimmt alles Übrige. Bestand und Boxenzahl überleben Neustarts (`evidence_pool`, `evidence_state`).
+  die letzte Box nimmt alles Übrige. Alle Bestände überleben Neustarts.
 
 ## Datenbank (V103, additiv)
 `item_list` 730 Militärkiste, 731 Beweismittelbox (INSERT IGNORE) · `crash_site` (11 vorbelegte Orte, ungefähre Höhe) ·
-`evidence_pool` · `evidence_state`.
+`evidence_pool` · `evidence_state`. V104: `evidence_point` (4 Punkte) · `evidence_humane`.
 
 ## Admin
-`/absturzadmin ort add <maz|heli|both> <Name>` (eigene Position) · `ort remove <ID>` · `ort list` · `start maz|heli` · `plan`.
-Recht `crash.manage` (ab Rang 6).
+`/absturzadmin ort add <maz|heli|both> <Name>` (eigene Position) · `ort remove <ID>` · `ort list` · `start maz|heli` · `plan`
+(Recht `crash.manage`, ab Rang 6). `/asservatenadmin punkt <sapd|fib|army|humane>` · `list` · `bestand` (Recht `evidence.manage`).
+
+**/settings-Werkzeuge (SETTOOLS, `admin/settings-tools.ts`):** In den Kategorien Absturz, Schmuggel und Hehler stehen Buttons,
+Listen mit Zeilen-Aktionen und Formulare (Absturz auslösen, Orte/Routen/Radarzonen/Hehler anlegen und entfernen, Ziel setzen,
+Route öffnen/schließen, LKW-Punkte verschieben, Bestände ansehen). Jede Aktion ist eine Vorlage des Admin-Befehls und läuft über
+`handleChat` – gleiche Rechte, Prüfungen und Admin-Logs wie getippt. Der Client schickt nur Werkzeug, Aktions-ID und Werte
+(`settings_tool`); der Server sucht die Aktion, prüft Auswahl/Ganzzahl/Text und baut den Befehl. Löschen/Auslösen mit Rückfrage.
 
 ## Sicherheit
 Position, Fraktion, Dienst, Fahrzeug, Sitz, Mengen und Beute nur serverseitig. Die Bestätigung kommt über
@@ -51,4 +64,4 @@ Position, Fraktion, Dienst, Fahrzeug, Sitz, Mengen und Beute nur serverseitig. D
 ## Offen / ingame prüfen
 - Vorbelegte Absturzorte sind ungefähr gewählt (offenes Gelände) – ingame prüfen, ggf. mit /absturzadmin verschieben.
 - Bodenplatzierung großer Wrack-Props an Hängen.
-- Ob alle Staats-LKW in der DB `vehicleType` 1 haben.
+- Ob alle Behörden-LKW in der DB `vehicleType` 1 haben; FIB-Punkt liegt in der Tiefgarage (ggf. verschieben).

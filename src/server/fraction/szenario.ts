@@ -220,6 +220,22 @@ export function parseSzenario(r: Record<string, unknown>, now = new Date()): Sze
   return sz;
 }
 
+/**
+ * CRASH2 15.12.2026: Zusatzbeute je Szenario (z. B. Beweismittel im Humane-Labs-Lager). Wird beim erfolgreichen
+ * Aufbruch einmal abgeholt und in das geöffnete Lager gelegt; was nicht entnommen wird, verfällt mit dem Lager.
+ */
+const storageBonus = new Map<number, () => Map<number, number>>();
+export function registerSzenarioBonus(szId: number, take: () => Map<number, number>): void {
+  storageBonus.set(szId, take);
+}
+function addBonus(sz: Szenario, idx: number): void {
+  const take = storageBonus.get(sz.id);
+  if (!take) return;
+  const bag = sz.storages.get(idx) ?? new Map<number, number>();
+  for (const [id, n] of take()) if (n > 0) bag.set(id, (bag.get(id) ?? 0) + n);
+  sz.storages.set(idx, bag);
+}
+
 /** SetStorageItems: je Lager und Item rand(min..max) */
 export function rollStorages(sz: Szenario, random: () => number = Math.random): void {
   sz.storages.clear();
@@ -378,6 +394,7 @@ function startSzenario(c: Character, sz: Szenario, idx: number, random: () => nu
       rollStorages(sz, random);
       const multi = sz.storages.size > 1;
       const openIdx = multi ? idx : 0;
+      addBonus(sz, openIdx);
       sz.open.add(openIdx);
       setTimeout(() => (multi ? sz.open.clear() : sz.open.delete(0)), sz.storageOpenMinutes * 60_000);
       await setLastDone(sz);

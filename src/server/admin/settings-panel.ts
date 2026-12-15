@@ -7,6 +7,9 @@ import { can, defineRights } from '../core/rights';
 import { allSettings, currentValue, isOverridden, setSetting, type SettingSpec, type SettingValue } from '../core/server-settings';
 import { arg } from '../../shared/validation';
 import { logAdmin } from './log';
+import { buildToolCommand, toolsByCategory } from './settings-tools';
+import { handleChat } from '../chat/chat';
+import { characterOf } from '../character/character';
 
 /**
  * Phase 4 – Einstellungs-Panel (ROADMAP „Ingame-Admin-Panel für häufige Einstellungen“, ADR-030).
@@ -42,7 +45,10 @@ export function panelData(): string {
     if (s.type === 'choice') e.choices = s.choices;
     cats.set(s.category, [...(cats.get(s.category) ?? []), e]);
   }
-  const categories = [...cats].sort(([a], [b]) => a.localeCompare(b)).map(([name, settings]) => ({ name, settings: settings.sort((a, b) => a.label.localeCompare(b.label)) }));
+  // SETTOOLS 15.12.2026: Verwaltungs-Werkzeuge je Kategorie (Kategorie auch ohne Einstellungen)
+  const tools = toolsByCategory();
+  for (const name of tools.keys()) if (!cats.has(name)) cats.set(name, []);
+  const categories = [...cats].sort(([a], [b]) => a.localeCompare(b)).map(([name, settings]) => ({ name, settings: settings.sort((a, b) => a.label.localeCompare(b.label)), tools: tools.get(name) ?? [] }));
   return JSON.stringify({ categories });
 }
 
@@ -70,5 +76,22 @@ export function registerSettingsPanel(): void {
     if (can(p, R.settings)) p.triggerEvent('settings_setData', panelData());
   };
   onClient('settings_set', [arg.str(64, 1), arg.str(64)] as const, async (p, key, value) => answer(p, await changeSetting(p, key, value)));
+  // SETTOOLS 15.12.2026: Werkzeug-Aktion → bestehender Admin-Befehl über handleChat (gleiche Rechte/Logs wie getippt)
+  onClient('settings_tool', [arg.str(64, 1), arg.str(64, 1), arg.str(512)] as const, async (p, key, actionId, valuesJson) => {
+    if (!can(p, R.settings)) return notify(p, 'red', 'Einstellungen', 'Dazu fehlt dir das Recht.');
+    const c = characterOf(p);
+    if (!c) return;
+    let values: Record<string, unknown> = {};
+    try {
+      const parsed: unknown = JSON.parse(valuesJson || '{}');
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) values = parsed as Record<string, unknown>;
+    } catch {
+      return notify(p, 'red', 'Einstellungen', 'Ungültige Eingabe.');
+    }
+    const res = buildToolCommand(key, actionId, values);
+    if ('error' in res) return notify(p, 'red', 'Einstellungen', res.error);
+    await handleChat({ p, c, message: res.command });
+    p.triggerEvent('settings_setData', panelData());
+  }, { cost: 2 });
   onClient('settings_reset', [arg.str(64, 1)] as const, async (p, key) => answer(p, await changeSetting(p, key, null)));
 }
