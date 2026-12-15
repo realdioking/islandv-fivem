@@ -264,12 +264,14 @@ export function initLaptop(): void {
   // SPECIAL.vue Notruf-Tab – im Bestand ohne Client-Empfänger
   onEvent('laptop_special_navigate', (x: number, y: number) => SetNewWaypoint(Number(x), Number(y)));
   forward('laptop_getUserFractionID');
-  onEvent('laptop_setUserFractionID', (fractionID: unknown, fracRank: unknown = 0, fmedic: unknown = false, suspendMinRank: unknown = 10) => {
+  onEvent('laptop_setUserFractionID', (fractionID: unknown, fracRank: unknown = 0, fmedic: unknown = false, suspendMinRank: unknown = 10, fibOverviewMinRank: unknown = 10) => {
     const fid = typeof fractionID === 'number' && fractionID !== -1 ? fractionID : null;
     const rank = typeof fracRank === 'number' ? fracRank : 0;
     // 4. Wert (13.12.2026): FIB-Mindestrang zum Suspendieren (fib.suspendMinRank) für die Anzeige in den Apps
     const minRank = typeof suspendMinRank === 'number' && suspendMinRank > 0 ? suspendMinRank : 10;
-    for (const app of FRACTION_APPS) callComponent(app, 'setUserFractionID', [fid, rank, Boolean(fmedic), minRank], true);
+    // 5. Wert (STAATSUEBERSICHT 15.12.2026): FIB-Mindestrang für die Übersicht der Staatsfraktions-Apps (fib.stateOverviewMinRank)
+    const overviewRank = typeof fibOverviewMinRank === 'number' && fibOverviewMinRank > 0 ? fibOverviewMinRank : 10;
+    for (const app of FRACTION_APPS) callComponent(app, 'setUserFractionID', [fid, rank, Boolean(fmedic), minRank, overviewRank], true);
   });
 
   // Weiterleitungen mit anderem Servernamen

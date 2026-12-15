@@ -18,11 +18,10 @@ import {
 } from '../fraction/codename';
 import { notify } from '../core/notify';
 import { allowSelfTarget } from '../core/self-target';
-import {
+import { specialUnitAccess,
   canAssignChief,
   canAssignCommander,
   canViewSpecialRecords,
-  isUnitCommander,
   roleAssignMinRank,
   commanderAssignMinRank,
   maxChiefs,
@@ -85,11 +84,9 @@ import {
  */
 const SPECIAL_FRACTIONS = [2, 3, 6, 7];
 const isChief = (c: Character) => c.swatchief || c.hrtchief || c.sfchief || c.secrservchief;
-/** Chief oder (13.12.2026) Commander der Unit der eigenen Fraktion */
-const isUnitLeader = (c: Character) => isChief(c) || isUnitCommander(c);
 
-/** Zugriff auf die App „Special Units“ (laptopApps) */
-export const specialAccess = (c: Character) => c.duty && ((SPECIAL_FRACTIONS.includes(c.fractionId) && c.fracRank >= 10) || c.specialduty || isUnitLeader(c));
+/** Zugriff auf die App „Special Units“ (laptopApps) – SUZUGRIFF 15.12.2026: gemeinsame Regel fraction/special-unit.ts */
+export const specialAccess = (c: Character) => specialUnitAccess(c);
 
 function dutyRank(f: { swatchief: boolean; hrtchief: boolean; secrservchief: boolean; sfchief: boolean; fracRank: number }): string {
   if (f.swatchief) return 'Chief of SWAT';

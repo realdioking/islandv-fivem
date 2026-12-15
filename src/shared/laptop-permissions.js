@@ -53,9 +53,11 @@ export const TABS = {
  * @param {number} userFracRank - Der Fraction-Rank des Spielers (Standard: 0)
  * @param {boolean} userFmedic - Der fmedic Status des Spielers (Standard: false)
  * @param {number} suspendMinRank - FIB-Mindestrang zum Suspendieren (Server-Einstellung fib.suspendMinRank, Standard 10)
+ * @param {number} fibOverviewMinRank - FIB-Mindestrang für die Übersicht aller Staatsfraktions-Apps (Server-Einstellung
+ *   fib.stateOverviewMinRank, Standard 1 – STAATSUEBERSICHT 15.12.2026; ohne Wert 10 wie bisher)
  * @returns {boolean} - true wenn der Tab sichtbar sein soll
  */
-export function hasTabPermission(laptopType, userFractionID, tabName, userFracRank = 0, userFmedic = false, suspendMinRank = 10) {
+export function hasTabPermission(laptopType, userFractionID, tabName, userFracRank = 0, userFmedic = false, suspendMinRank = 10, fibOverviewMinRank = 10) {
     // Mappings: Fraction-ID zu Laptop-Typ
     const fractionToLaptop = {
         1: LAPTOP_TYPES.LSMC,
@@ -117,7 +119,8 @@ export function hasTabPermission(laptopType, userFractionID, tabName, userFracRa
     // Gesamtprüfung 13.12.2026: ab Rang 10 statt 9 – der Server liefert die Daten erst ab Rang 10 (lsmc.ts, driving.ts, lspd.ts,
     // state-app.ts; Bestand-Backend ebenso), Rang 9 sah nur eine leere Übersicht (Betreiberwunsch 12.12.: Leitung ab Rang 10)
     if (tabName === TABS.OVERVIEW || tabName.endsWith('homeActive') || tabName === 'homeActive' || tabName === 'fibhomeActive') {
-        if (isFIBCross && userFracRank >= 10) return true;
+        // STAATSUEBERSICHT 15.12.2026 (Betreiber): FIB ab fib.stateOverviewMinRank (Standard Rang 1), alle anderen nur als Leitung ab Rang 10
+        if (isFIBCross && userFracRank >= fibOverviewMinRank) return true;
         // LSPD, GOV, ARMY r10+ können gegenseitig auf homeActive zugreifen
         if (userFracRank >= 10 && (userFractionID === 2 || userFractionID === 6 || userFractionID === 7)) {
             if (laptopType === LAPTOP_TYPES.LSPD || laptopType === LAPTOP_TYPES.GOVERMENT || laptopType === LAPTOP_TYPES.ARMY ||

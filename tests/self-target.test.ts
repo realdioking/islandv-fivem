@@ -249,7 +249,11 @@ describe('Laptop: DMV-Lizenz an sich selbst', () => {
     expect(a.car).toBe(false);
     expect(notes(1).at(-1)!.text).toContain('selbst');
     testServer = true;
+    // DMVLIZENZ 15.12.2026: Gebühr 0 → ohne Zahlungsfenster (Zahlung selbst: tests/laptop-services.test.ts)
+    const st = await import('../src/server/core/server-settings');
+    await st.setSetting(fakeDb, 'dmv.licensePrice.car', 0, 1);
     await driving.giveLicense(a.player, a, 'Anna Test', 1);
+    st.resetSettingValues();
     expect(a.car).toBe(true);
     expect(executed.some((e) => e.sql.includes('SET `car` = 1') && e.params[0] === a.characterId)).toBe(true);
   });

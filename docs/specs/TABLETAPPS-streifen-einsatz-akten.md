@@ -84,3 +84,8 @@ für SPECIAL und als stabile Schnittstelle bestehen.
 - Schnittstelle zur Akte: `AKTEAPP.vue` verdrahtet alle heutigen `AKTE.vue`-Emits und -Antworten. Neue Emits/Antworten
   (z. B. aus AKTEFALL) müssen in `AKTEAPP.vue` und im Client-Routing (`AKTEAPP` → `akteComponent`) ergänzt werden.
 - Rangschwellen unverändert übernommen (FIB ab 8, Leitung ab 10); Änderungen nur in `hasCrossFactionStreifenAccess`/`stateCrossView`.
+
+## Nachtrag 15.12.2026
+
+- STREIFENFIB: Fremde Streifen sieht nur noch das FIB (jeder Rang, alle Behörden außer Special Units). Die Rang-10-Einsicht der anderen Staatsfraktionen und die FIB-Regel „ab Rang 8“ entfallen (Betreiberwunsch).
+- SUZUGRIFF: Ansicht „Special Units“ in Streifen- und Einsatz-App wie die Special-Units-App: nur im Special Duty, ohne Special Duty nur SAPD/FIB/GOV/Army ab Rang 10, Chiefs und Commander (`fraction/special-unit.ts specialUnitAccess`). Die Unit-Mitgliedschaft (gtf) allein reicht nicht mehr.

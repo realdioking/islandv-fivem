@@ -1,5 +1,6 @@
 import type { Character } from '../character/character';
-import { PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
+import { Fraction, PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
+import { defineSetting } from '../core/server-settings';
 
 /**
  * Gegenseitige Einsicht der Staatsfraktions-Apps (Betreiberwunsch 12.12.2026): Leitung ab Rang 10 einer
@@ -10,7 +11,25 @@ import { PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
  */
 export const CROSS_VIEW_RANK = 10;
 
+/**
+ * STAATSUEBERSICHT 15.12.2026 (Betreiber: „nur Leader dürfen in die Übersicht der Staatsfraktions-Apps einsehen, also
+ * R10+; beim FIB dürfen diese ab R1 (in /settings anpassbar) die Übersicht aller Staatsfraktions-Apps sehen“).
+ * Gilt für die Fremdeinsicht; die eigene Fraktions-App ist davon nicht betroffen. Die UI bekommt den Wert mit
+ * laptop_setUserFractionID (5. Wert) für shared/laptop-permissions.js.
+ */
+export const S_FIB_OVERVIEW_MIN_RANK = defineSetting({
+  key: 'fib.stateOverviewMinRank',
+  label: 'FIB: Mindestrang für die Übersicht aller Staatsfraktions-Apps',
+  category: 'FIB',
+  hint: 'Ab diesem Rang sieht das FIB im Dienst die Übersicht von SAMD, SAPD, DMV, GOV und Army; andere Staatsfraktionen nur als Leitung ab Rang 10',
+  type: 'int',
+  default: 1,
+  min: 1,
+  max: 12,
+});
+export const crossViewRank = (fractionId: number): number => (fractionId === Fraction.FIB ? S_FIB_OVERVIEW_MIN_RANK.get() : CROSS_VIEW_RANK);
+
 export function stateCrossView(c: Character | undefined, targetFraction: number): boolean {
   if (!c || !c.duty || c.fractionId === targetFraction) return false;
-  return c.fracRank >= CROSS_VIEW_RANK && PUBLIC_SERVICE_FRACTIONS.includes(c.fractionId) && PUBLIC_SERVICE_FRACTIONS.includes(targetFraction);
+  return c.fracRank >= crossViewRank(c.fractionId) && PUBLIC_SERVICE_FRACTIONS.includes(c.fractionId) && PUBLIC_SERVICE_FRACTIONS.includes(targetFraction);
 }

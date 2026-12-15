@@ -525,3 +525,25 @@
 .fs_emergency_sub > .col-auto {
     min-width: min-content;
 }
+
+/* DMVLIZENZ 15.12.2026 (Betreiber: „Jagdschein geht durch, die Seite ist nicht scrollbar“): Lizenzvergabe als Flex-Spalte
+   mit fester Höhe bis Oberkante Taskleiste wie .fib_wanted_view (66vh Tablet − 4vh Kopfleiste − 3vh Reiter − 4vh
+   Taskleiste). Titel und Namensfeld bleiben fest, nur .fs_comp_content_max_manage scrollt (flex: 1 + min-height: 0). */
+.fs_givelic_view {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    height: calc(66vh - 4vh - 3vh - 4vh);
+    overflow: hidden;
+}
+.fs_givelic_view > .fs_comp_db_tile_titlebar,
+.fs_givelic_view > .fs_search {
+    flex: none;
+}
+.fs_givelic_view > .fs_comp_content_max_manage {
+    padding-bottom: 1vh;
+}
+/* Neues Design: höhere Kopfleiste (5vh) und Reiter (3,8vh) */
+body.theme-new #laptop .fs_givelic_view {
+    height: calc(66vh - 5vh - 3.8vh - 4vh);
+}

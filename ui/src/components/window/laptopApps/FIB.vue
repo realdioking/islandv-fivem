@@ -389,6 +389,7 @@
                 userFracRank: 0, // Wird vom Backend gesetzt
                 userFmedic: false, // Wird vom Backend gesetzt
                 userSuspendMinRank: 10, // fib.suspendMinRank vom Server (13.12.2026)
+                userFibOverviewMinRank: 10, // fib.stateOverviewMinRank vom Server (STAATSUEBERSICHT 15.12.2026)
 				fibOverview: {
                     duty: 0,
                     offduty: 0,
@@ -434,7 +435,7 @@
                     if (this.userFractionID === 3) {
                         return true;
                     }
-                    return hasTabPermission(LAPTOP_TYPES.FIB, this.userFractionID, tabName, this.userFracRank, this.userFmedic, this.userSuspendMinRank);
+                    return hasTabPermission(LAPTOP_TYPES.FIB, this.userFractionID, tabName, this.userFracRank, this.userFmedic, this.userSuspendMinRank, this.userFibOverviewMinRank);
                 };
             }
         },
@@ -479,10 +480,10 @@
                 }
             },
             // Client ruft setUserFractionID(fid, rank, fmedic) – Rang wird für die Fremd-Einsicht gebraucht (laptop-permissions.js)
-            setUserFractionID: function(fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10) {
+            setUserFractionID: function(fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10, fibOverviewMinRank = 10) {
                 this.userFractionID = fractionID;
                 this.userFracRank = fracRank || 0;
-                this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10;
+                this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10; this.userFibOverviewMinRank = Number(fibOverviewMinRank) || 10;
             },  
             makeActiveExtra: function(val, extra) {
                 this.choice = val;
@@ -702,11 +703,11 @@
             this.fibEmergency = [];
             // Event-Listener für Fraction-ID, Rank und fmedic (RageMP)
             if (typeof mp !== 'undefined' && mp.events) {
-                mp.events.add('laptop_setUserFractionID', (fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10) => {
+                mp.events.add('laptop_setUserFractionID', (fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10, fibOverviewMinRank = 10) => {
                     const fid = fractionID === -1 ? null : fractionID;
                     this.userFractionID = fid;
                     this.userFracRank = fracRank || 0;
-                    this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10;
+                    this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10; this.userFibOverviewMinRank = Number(fibOverviewMinRank) || 10;
                     if (!this.hasTabPermission(this.choice)) {
                         this.choice = 'fibhomeActive';
                     }

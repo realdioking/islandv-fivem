@@ -316,6 +316,7 @@
                 userFracRank: 0, // Wird vom Backend gesetzt
                 userFmedic: false, // Wird vom Backend gesetzt
                 userSuspendMinRank: 10, // fib.suspendMinRank vom Server (13.12.2026)
+                userFibOverviewMinRank: 10, // fib.stateOverviewMinRank vom Server (STAATSUEBERSICHT 15.12.2026)
                 GOVERMENTOverview: { duty: 0, offduty: 0, leitstelle: "", officers: [] },
                 GOVERMENTManage: { rank: 0, members: [] },
                 invitePlayerName: "",
@@ -349,7 +350,7 @@
                     if (this.userFractionID === 6) {
                         return true;
                     }
-                    return hasTabPermission(LAPTOP_TYPES.GOVERMENT, this.userFractionID, tabName, this.userFracRank, this.userFmedic, this.userSuspendMinRank);
+                    return hasTabPermission(LAPTOP_TYPES.GOVERMENT, this.userFractionID, tabName, this.userFracRank, this.userFmedic, this.userSuspendMinRank, this.userFibOverviewMinRank);
                 };
             }
         },
@@ -388,10 +389,10 @@
                     mp.trigger('laptop_GOVERMENT_getZones');
                 }
             },
-            setUserFractionID: function(fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10) {
+            setUserFractionID: function(fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10, fibOverviewMinRank = 10) {
                 this.userFractionID = fractionID;
                 this.userFracRank = fracRank || 0;
-                this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10;
+                this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10; this.userFibOverviewMinRank = Number(fibOverviewMinRank) || 10;
             },
             isActiveTab: function (val) {
                 return this.choice === val;
@@ -552,9 +553,9 @@
             this.govEmergency = [];
             // Event-Listener für Fraction-ID, Rank und fmedic (RageMP)
             if (typeof mp !== 'undefined' && mp.events) {
-                mp.events.add('laptop_setUserFractionID', (fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10) => {
+                mp.events.add('laptop_setUserFractionID', (fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10, fibOverviewMinRank = 10) => {
                     const fid = fractionID === -1 ? null : fractionID;
-                    this.setUserFractionID(fid, fracRank, fmedic, suspendMinRank);
+                    this.setUserFractionID(fid, fracRank, fmedic, suspendMinRank, fibOverviewMinRank);
                 });
                 mp.events.add('laptop_GOVERMENT_setServiceActive', (data) => {
                     this.setServiceActive(data);

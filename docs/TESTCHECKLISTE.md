@@ -816,6 +816,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Ringle: Leertaste startet, Schlange läuft gleichmäßig, Felder scharf und quadratisch, Futter erscheint nie auf der Schlange
 - [ ] Ringle: zwei schnelle Richtungstasten werden nacheinander ausgeführt, keine Umkehr in sich selbst; Biss in sich selbst → Game Over, Leertaste neu
 
+## 49. DMV-Lizenz, Streifen-Sicht, Special Units, Übersicht (15.12.2026)
+
+- [ ] DMV-Tablet → Lizenzvergabe: Liste scrollt bis Jagdschein (altes und neues Design)
+- [ ] Lizenz ausstellen, Person weiter als 3 m weg: Meldung „muss dir gegenüberstehen“; nah: Zahlungsfenster bei der Person (Bar/Karte), Lizenz erst nach Zahlung, Geld in der DMV-Kasse
+- [ ] Zweites Ausstellen bei offener Zahlung bzw. vorhandener Lizenz: abgelehnt; Zahlung abbrechen: Meldung an den DMV, danach erneut möglich
+- [ ] /settings → DMV: Preis ändern wirkt sofort im Zahlungsfenster
+- [ ] Streifen-App: FIB (niedriger Rang) sieht alle Behörden; SAPD-/GOV-/Army-Leitung nur die eigenen Streifen
+- [ ] Special Units: Unit-Mitglied ohne Special Duty sieht App, Streifen- und Einsatz-Ansicht „Special Units“ nicht; im Special Duty ja; SAPD/FIB/GOV/Army R10+, Chief, Commander ohne Special Duty ja
+- [ ] FIB Rang 1 sieht die Übersicht von SAMD/SAPD/DMV/GOV/Army; SAPD R9 sieht keine fremde Übersicht, R10 schon; /settings → FIB Mindestrang ändern wirkt nach erneutem Öffnen des Tablets
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

@@ -3,6 +3,9 @@ import { allowSelfTarget } from '../core/self-target';
 import { stateCrossView } from './state-cross';
 import { hasMemberRight, type MemberRightKey } from '../fraction/member-rights';
 import { arg } from '../../shared/validation';
+import { defineSetting } from '../core/server-settings';
+import { isPaymentPending, requestPayment } from '../economy/payment';
+import { fractionById, fractionTransaction } from '../fraction/core';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
@@ -150,40 +153,134 @@ export const DMV_LICENSES: Record<number, LicenseDef> = {
   8: { column: 'hunting', sperre: 'licenseSperreHunting', typeName: 'Jagd', title: 'den Jagdschein', minRank: 2, right: 'dmvHunting' },
 };
 
-/** laptop_driving_givelicense(playerName, license): an alle Online-Charaktere mit diesem Namen (wie im Bestand) */
-export async function giveLicense(p: IvPlayer, c: Character, playerName: string, license: number): Promise<void> {
-  if (c.fractionId !== DRIVING || !c.duty) return; // Audit 12.12.2026: nur im Dienst
-  const wanted = playerName.toLowerCase();
-  const def = Object.prototype.hasOwnProperty.call(DMV_LICENSES, license) ? DMV_LICENSES[license] : undefined;
-  for (const t of [...characters.values()]) {
-    if (fullName(t).toLowerCase() !== wanted) continue;
-    // Betreiberentscheidung (OPEN-L3): keine Selbstausstellung
-    if (t.characterId === c.characterId && !allowSelfTarget()) { // Testserver: Selbstausstellung erlaubt
-      notify(p, 'red', 'Führerschein', 'Du kannst dir selbst keinen Führerschein ausstellen!');
-      continue;
-    }
-    const sperre = def ? t[def.sperre] : null;
-    if (def && sperre && sperre.getTime() > Date.now()) {
-      notify(t.player, 'red', 'Führerschein', `Du hast eine ${def.typeName}-Sperre bis ${shortTime(sperre)}!`);
-      notify(p, 'red', 'Führerschein', `${fullName(t)} hat eine aktive ${def.typeName}-Sperre!`);
-      return;
-    }
-    if (!def) continue;
-    if (!(await hasMemberRight(c, def.right))) {
-      notify(p, 'green', 'Führerschein', 'Du kannst den Führerschein nicht ausstellen!');
-      continue;
-    }
-    notify(t.player, 'green', 'Führerschein', `Du hast ${def.title} bekommen!`);
-    notify(p, 'green', 'Führerschein', `Du hast ${def.title} ausgestellt!`);
-    t[def.column] = true;
-    await db().execute(`UPDATE \`characters\` SET \`${def.column}\` = 1 WHERE \`id\` = ?`, [t.characterId]);
-    logService(c, 'driving_license', def.typeName, fullName(t)); // LAPSTAFF 14.12.2026: Dienstprotokoll
-    for (const o of characters.values()) {
-      if (o.characterId !== c.characterId && o.fractionId === DRIVING) {
-        notify(o.player, 'yellow', 'Führerschein', `${fullName(c)} hat ${fullName(t)} einen Führerschein ausgestellt!`);
-      }
+/*
+ * DMVLIZENZ 15.12.2026 (Betreiber: „man soll beim Ausstellen einer Lizenz gegenüberstehen, keine Doppelvergabe, nach
+ * Zahlungsart fragen“; Preise „anhand meiner Wirtschaft, immer in /settings“). Bestand: Ausstellung über die Entfernung
+ * hinweg, kostenlos, eine vorhandene Lizenz wurde erneut „ausgestellt“.
+ * - Die Person muss in der Nähe stehen (dmv.licenseMaxDistance, gleiche Dimension).
+ * - Hat sie die Lizenz schon oder läuft für sie und diese Lizenz bereits eine Zahlung, wird nichts ausgestellt.
+ * - Sie bezahlt im Zahlungsfenster (economy/payment.ts, Bar oder Karte); erst danach wird die Lizenz eingetragen. Das
+ *   Geld geht zu dmv.licenseSharePercent in die DMV-Fraktionskasse (Rest verlässt die Wirtschaft wie eine Gebühr).
+ * - Preise je Lizenz als Einstellung. Standard abgeleitet aus der Wirtschaft: Waffenschein (Bestand) 15.000 $,
+ *   Probefahrt 5.000 $, Anmeldung 3.000 $/Wunschkennzeichen 10.000 $ – PKW 5.000 $, Motorrad 4.000 $, LKW 8.000 $,
+ *   Boot 7.500 $, Personenbeförderung 6.000 $, Jagd 10.000 $, Flugschein A 15.000 $, Flugschein B 25.000 $. 0 = kostenlos.
+ */
+const DMV_CATEGORY = 'DMV';
+const LICENSE_PRICE_DEFAULTS: Record<number, number> = { 1: 5000, 2: 8000, 3: 4000, 4: 7500, 5: 15_000, 6: 25_000, 7: 6000, 8: 10_000 };
+const S_LICENSE_PRICE: Record<number, { get(): number }> = Object.fromEntries(
+  Object.entries(DMV_LICENSES).map(([id, def]) => [
+    Number(id),
+    defineSetting({
+      key: `dmv.licensePrice.${def.column}`,
+      label: `Lizenzgebühr: ${def.typeName} ($)`,
+      category: DMV_CATEGORY,
+      hint: 'Zahlt die Person bei der Ausstellung (Bar oder Karte); 0 = kostenlos',
+      type: 'int',
+      default: LICENSE_PRICE_DEFAULTS[Number(id)] ?? 5000,
+      min: 0,
+      max: 1_000_000,
+    }),
+  ]),
+);
+const S_LICENSE_DISTANCE = defineSetting({
+  key: 'dmv.licenseMaxDistance',
+  label: 'Lizenzvergabe: höchster Abstand zur Person (m)',
+  category: DMV_CATEGORY,
+  hint: 'Ausstellen nur, wenn die Person so nah gegenübersteht (gleiche Dimension)',
+  type: 'int',
+  default: 3,
+  min: 1,
+  max: 20,
+});
+const S_LICENSE_SHARE = defineSetting({
+  key: 'dmv.licenseSharePercent',
+  label: 'Lizenzgebühr: Anteil für die DMV-Kasse (%)',
+  category: DMV_CATEGORY,
+  hint: 'Dieser Anteil der bezahlten Gebühr geht in die DMV-Fraktionskasse',
+  type: 'int',
+  default: 100,
+  min: 0,
+  max: 100,
+});
+export const licensePrice = (license: number): number => S_LICENSE_PRICE[license]?.get() ?? 0;
+
+/** Offene Lizenz-Zahlungen: „Charakter:Lizenz“ → Transaktion (keine Doppelvergabe, solange das Zahlungsfenster offen ist) */
+const pendingLicenses = new Map<string, number>();
+const pendingKey = (characterId: number, license: number) => `${characterId}:${license}`;
+export function clearPendingLicenses(): void {
+  pendingLicenses.clear();
+}
+function licensePending(characterId: number, license: number): boolean {
+  const key = pendingKey(characterId, license);
+  const tx = pendingLicenses.get(key);
+  if (tx === undefined) return false;
+  if (isPaymentPending(tx)) return true;
+  pendingLicenses.delete(key);
+  return false;
+}
+const faceToFace = (a: Character, b: Character): boolean =>
+  a.player.dimension === b.player.dimension && a.player.distanceTo(b.player.position) <= S_LICENSE_DISTANCE.get();
+
+async function grantLicense(c: Character, t: Character, def: LicenseDef, paid: number): Promise<void> {
+  t[def.column] = true;
+  await db().execute(`UPDATE \`characters\` SET \`${def.column}\` = 1 WHERE \`id\` = ?`, [t.characterId]);
+  const share = Math.round((paid * S_LICENSE_SHARE.get()) / 100);
+  const dmv = share > 0 ? fractionById(DRIVING) : undefined;
+  if (dmv) await fractionTransaction(dmv, `Lizenz ${def.typeName}: ${fullName(t)}`, share, t.characterId);
+  notify(t.player, 'green', 'Führerschein', `Du hast ${def.title} bekommen!`);
+  if (c.player.exists) notify(c.player, 'green', 'Führerschein', `Du hast ${def.title} ausgestellt!`);
+  logService(c, 'driving_license', def.typeName, fullName(t)); // LAPSTAFF 14.12.2026: Dienstprotokoll
+  for (const o of characters.values()) {
+    if (o.characterId !== c.characterId && o.fractionId === DRIVING) {
+      notify(o.player, 'yellow', 'Führerschein', `${fullName(c)} hat ${fullName(t)} ${def.title} ausgestellt!`);
     }
   }
+}
+
+/** laptop_driving_givelicense(playerName, license) – DMVLIZENZ 15.12.2026: gegenüber, keine Doppelvergabe, mit Zahlung */
+export async function giveLicense(p: IvPlayer, c: Character, playerName: string, license: number): Promise<void> {
+  if (c.fractionId !== DRIVING || !c.duty) return; // Audit 12.12.2026: nur im Dienst
+  const def = Object.prototype.hasOwnProperty.call(DMV_LICENSES, license) ? DMV_LICENSES[license] : undefined;
+  if (!def) return;
+  const wanted = playerName.trim().toLowerCase();
+  const named = [...characters.values()].filter((t) => wanted !== '' && fullName(t).toLowerCase() === wanted);
+  if (named.length === 0) return notify(p, 'red', 'Führerschein', 'Person konnte nicht gefunden werden!');
+  // Bei gleichnamigen Charakteren zählt, wer gegenübersteht (Bestand: alle Gleichnamigen bekamen die Lizenz)
+  const t = named.find((x) => faceToFace(c, x));
+  if (!t) return notify(p, 'red', 'Führerschein', `${named[0]!.firstname} ${named[0]!.lastname} muss dir gegenüberstehen!`);
+  // Betreiberentscheidung (OPEN-L3): keine Selbstausstellung
+  if (t.characterId === c.characterId && !allowSelfTarget()) {
+    return notify(p, 'red', 'Führerschein', 'Du kannst dir selbst keinen Führerschein ausstellen!');
+  }
+  const sperre = t[def.sperre];
+  if (sperre && sperre.getTime() > Date.now()) {
+    notify(t.player, 'red', 'Führerschein', `Du hast eine ${def.typeName}-Sperre bis ${shortTime(sperre)}!`);
+    return notify(p, 'red', 'Führerschein', `${fullName(t)} hat eine aktive ${def.typeName}-Sperre!`);
+  }
+  if (!(await hasMemberRight(c, def.right))) return notify(p, 'red', 'Führerschein', 'Du kannst den Führerschein nicht ausstellen!');
+  if (t[def.column]) return notify(p, 'red', 'Führerschein', `${fullName(t)} besitzt ${def.title} bereits!`);
+  if (licensePending(t.characterId, license)) return notify(p, 'red', 'Führerschein', `Für ${fullName(t)} läuft bereits eine Ausstellung von ${def.title}!`);
+  const price = licensePrice(license);
+  if (price <= 0) return grantLicense(c, t, def, 0);
+  const key = pendingKey(t.characterId, license);
+  const tx = requestPayment(
+    t,
+    'Department of Motor Vehicles',
+    `Ausstellung: ${def.typeName}`,
+    price,
+    async (payer) => {
+      pendingLicenses.delete(key);
+      // zwischenzeitlich anders erhalten → Fortsetzung wirft, payment.ts erstattet den Betrag
+      if (payer[def.column]) throw new Error(`Lizenz ${def.column} für ${payer.characterId} bereits vorhanden`);
+      await grantLicense(c, payer, def, price);
+    },
+    () => {
+      pendingLicenses.delete(key);
+      if (c.player.exists) notify(c.player, 'red', 'Führerschein', `${fullName(t)} hat ${def.title} nicht bezahlt.`);
+    },
+  );
+  pendingLicenses.set(key, tx);
+  notify(p, 'yellow', 'Führerschein', `Zahlungsaufforderung über $${price} an ${fullName(t)} gesendet.`);
 }
 
 export function registerLaptopDriving(): void {

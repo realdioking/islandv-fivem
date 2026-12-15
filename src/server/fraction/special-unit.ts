@@ -168,6 +168,21 @@ export const isUnitChief = (c: RoleHolder): boolean => {
 };
 /** Commander der Unit seiner Fraktion */
 export const isUnitCommander = (c: RoleHolder): boolean => !!unitOf(c.fractionId) && c.unitCommander === true;
+/**
+ * SUZUGRIFF 15.12.2026 (Betreiber: „Special Unit App, Streife und Einsatz darf nur, wer Special Duty ist, sehen, außer
+ * PD, FIB, GOV oder Army R10+ sowie Chiefs und Commander; bei Mitgliedern gilt der Zugriff erst im Special Duty“).
+ * Eine Regel für die App „Special Units“ (laptop/special.ts specialAccess) und die Ansichten „Special Units“ der
+ * Streifen- und Einsatz-App. Vorher reichte dort die Unit-Mitgliedschaft (gtf) im normalen Dienst.
+ */
+export const SPECIAL_SUPERVISOR_FRACTIONS: readonly number[] = [2, 3, 6, 7];
+export const SPECIAL_SUPERVISOR_RANK = 10;
+type AccessHolder = Pick<Character, 'duty' | 'specialduty' | 'fractionId' | 'fracRank' | 'unitCommander' | 'swatchief' | 'hrtchief' | 'sfchief' | 'secrservchief'>;
+export const specialUnitAccess = (c: AccessHolder): boolean =>
+  c.duty &&
+  ((SPECIAL_SUPERVISOR_FRACTIONS.includes(c.fractionId) && c.fracRank >= SPECIAL_SUPERVISOR_RANK) ||
+    c.specialduty ||
+    c.swatchief || c.hrtchief || c.sfchief || c.secrservchief ||
+    isUnitCommander(c));
 /** SPECIAL-Verwaltung 15.12.2026: Rang für „Verwalten“ (specialUnit.roleAssignMinRank, Standard 12) */
 export const isRoleAssigner = (c: Pick<Character, 'fracRank'>): boolean => c.fracRank >= roleAssignMinRank();
 /** Chief ernennen/entziehen: ab specialUnit.roleAssignMinRank der eigenen Fraktion (mit Unit) – bis 15.12.2026 Leitungsrang */

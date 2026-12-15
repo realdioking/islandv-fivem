@@ -48,6 +48,7 @@ let SA: typeof import('../src/server/laptop/service-apps');
 let LS: typeof import('../src/server/laptop/streifen');
 let ST: typeof import('../src/server/fraction/streifen');
 let AP: typeof import('../src/server/fraction/army-patrol');
+let EZ: typeof import('../src/server/laptop/einsatz');
 let c: Ch; // 1: Testperson (Fraktion/Rang je Fall)
 let sapd: Ch; // 2: SAPD Rang 5
 let army: Ch; // 3: Army Rang 10 (Leitung)
@@ -77,6 +78,7 @@ beforeAll(async () => {
   LS = await import('../src/server/laptop/streifen');
   ST = await import('../src/server/fraction/streifen');
   AP = await import('../src/server/fraction/army-patrol');
+  EZ = await import('../src/server/laptop/einsatz');
   const chars = await import('../src/server/character/character');
   const { players } = await import('../src/server/core/player');
   const mk = (src: number, fid: number, rank: number): Ch => {
@@ -140,24 +142,14 @@ function* matrix() {
 }
 
 describe('Sichtbarkeit wie bisher (Fraktion × Rang × Dienst × fmedic)', () => {
-  it('Streifen: Ansichten = Fraktions-Apps, in denen der Reiter sichtbar war und der Server Daten lieferte; eigene zuerst', () => {
+  it('Streifen (STREIFENFIB 15.12.2026): eigene Fraktion; nur das FIB sieht zusätzlich alle anderen Behörden; eigene zuerst', () => {
     for (const k of matrix()) {
       const contexts = LS.streifenAppContexts(c);
-      const before = oldTab('streifenActive', (f) => LS.inStreifenService(c) && LS.hasCrossFactionStreifenAccess(c, f));
-      expect([...contexts].sort(), k).toEqual([...before].sort());
-      if (contexts.length && [1, 2, 3, 4, 6, 7].includes(c.fractionId)) expect(contexts[0], k).toBe(c.fractionId);
+      const own = LS.inStreifenService(c) && LS.STREIFEN_APP_FRACTIONS.includes(c.fractionId) ? [c.fractionId] : [];
+      const others = own.length && c.fractionId === 3 ? LS.STREIFEN_APP_FRACTIONS.filter((f) => f !== 3) : [];
+      expect(contexts, k).toEqual([...own, ...others]);
       expect(pages().includes('STREIFENAPP'), k).toBe(contexts.length > 0);
     }
-  });
-  it('Streifen: kein Reiter, der bisher sichtbar war, blieb leer, weil der Server die Daten verweigerte', () => {
-    // Abweichung UI/Server hätte bedeutet: Reiter sichtbar, Liste leer – die App bietet solche Ansichten nicht an
-    const gaps: string[] = [];
-    for (const k of matrix()) {
-      const shown = oldTab('streifenActive', () => true);
-      const served = oldTab('streifenActive', (f) => LS.inStreifenService(c) && LS.hasCrossFactionStreifenAccess(c, f));
-      if (shown.length !== served.length) gaps.push(`${k}: ${shown.filter((f) => !served.includes(f)).join(',')}`);
-    }
-    expect(gaps).toEqual([]);
   });
   it('Einsatz und Akten: nur die eigene Fraktion 2/3/6/7 im Dienst – wie die Reiter (fremde Apps hatten sie nie)', () => {
     for (const k of matrix()) {
@@ -172,17 +164,15 @@ describe('Sichtbarkeit wie bisher (Fraktion × Rang × Dienst × fmedic)', () =>
       expect(pages().includes('AKTEAPP'), k).toBe(!!SA.akteAppPrefix(c));
     }
   });
-  it('FIB: bis Rang 7 nur eigene Streifen, ab Rang 8 alle Staatsfraktionen; SAPD/Army sehen sich nur als Leitung', () => {
+  it('STREIFENFIB: FIB in jedem Rang alle Behörden; SAPD/Army/GOV auch als Leitung nur die eigene', () => {
     c.fractionId = 3;
-    c.fracRank = 7;
-    expect(LS.streifenAppContexts(c)).toEqual([3]);
-    c.fracRank = 8;
+    c.fracRank = 0;
     expect(LS.streifenAppContexts(c)).toEqual([3, 1, 2, 4, 6, 7]);
     c.fractionId = 2;
-    c.fracRank = 9;
+    c.fracRank = 12;
     expect(LS.streifenAppContexts(c)).toEqual([2]);
-    c.fracRank = 10;
-    expect(LS.streifenAppContexts(c)).toEqual([2, 1, 3, 4, 6, 7]);
+    c.fractionId = 6;
+    expect(LS.streifenAppContexts(c)).toEqual([6]);
     c.fractionId = 7;
     c.fracRank = 5;
     expect(LS.streifenAppContexts(c)).toEqual([7]);
@@ -242,10 +232,11 @@ describe('Server-Events der Apps', () => {
     expect(lastJson(1, 'laptop_streifenapp_setContexts').current).toBe(2);
     expect(lists(1)).toEqual([[2, [ST.allStreifen()[0]!.id]]]);
     emitted.length = 0;
-    c.fracRank = 7; // keine Einsicht mehr
-    await call('laptop_streifenapp_select', 1, 2);
-    expect(lastJson(1, 'laptop_streifenapp_setContexts')).toMatchObject({ current: 3, contexts: [{ id: 3, label: 'FIB' }] });
-    expect(lists(1)).toEqual([[3, []]]);
+    c.fractionId = 2; // SAPD: keine Einsicht in fremde Streifen (STREIFENFIB 15.12.2026)
+    c.fracRank = 5; // unter R10 (sonst zusätzlich „Special Units“)
+    await call('laptop_streifenapp_select', 1, 3);
+    expect(lastJson(1, 'laptop_streifenapp_setContexts')).toMatchObject({ current: 2, contexts: [{ id: 2, label: 'SAPD' }] });
+    expect(lists(1)).toEqual([[2, [ST.allStreifen()[0]!.id]]]);
     emitted.length = 0;
     await call('laptop_streifenapp_select', 1, 'x'); // ungültiges Argument → verworfen
     await call('laptop_streifenapp_select', 1, 1000);
@@ -285,22 +276,19 @@ describe('Server-Events der Apps', () => {
 });
 
 describe('Live-Aktualisierung (Fraktion der Liste als 3. Argument)', () => {
-  it('Änderung an SAPD-Streifen: eigene Fraktion und Einsicht erhalten die SAPD-Liste mit Fraktion 2', async () => {
+  it('Änderung an SAPD-Streifen: eigene Fraktion und FIB erhalten die SAPD-Liste mit Fraktion 2, Army-Leitung nicht mehr', async () => {
     const s = ST.createStreife('Adam-1', 11, 2, '', 'lspd');
     await LS.broadcastStreifen(2);
     expect(lists(2)).toEqual([[2, [s.id]]]); // SAPD
-    expect(lists(4)).toEqual([[2, [s.id]]]); // FIB ab Rang 8
-    expect(lists(3)).toEqual([[2, [s.id]]]); // Army-Leitung (Einsicht ab Rang 10)
+    expect(lists(4)).toEqual([[2, [s.id]]]); // FIB (jeder Rang)
+    expect(lists(3)).toEqual([]); // Army-Leitung: STREIFENFIB 15.12.2026 keine Fremdeinsicht
   });
-  it('Army-Streifendienst-Freigabe: Partner erhält eigene Liste (mit Partnerstreifen) und als Leitung zusätzlich die SAPD-Liste', async () => {
+  it('Army-Streifendienst-Freigabe: Partner erhält eigene Liste mit Partnerstreifen (keine Leitungs-Einsicht mehr)', async () => {
     await AP.resetArmyPatrolForTests({ active: true, source: 'defcon', sourceDefcon: 3, actor: null });
     const s = ST.createStreife('Adam-1', 11, 2, '', 'lspd');
     await LS.broadcastStreifen(2);
     expect(lists(2)).toEqual([[2, [s.id]]]);
-    expect(lists(3)).toEqual([
-      [7, [s.id]], // Army-App-Liste mit SAPD-Partnerstreife
-      [2, [s.id]], // Ansicht „SAPD“ der Army-Leitung
-    ]);
+    expect(lists(3)).toEqual([[7, [s.id]]]); // Army-App-Liste mit SAPD-Partnerstreife
     emitted.length = 0;
     army.fracRank = 5; // ohne Einsicht nur die eigene Liste
     await LS.broadcastStreifen(2);
@@ -364,14 +352,38 @@ describe('Ansicht „Special Units“ (SPECIAL-Verwaltung)', () => {
     expect((JSON.parse(String(sent.args[1])) as { id: number }[]).map((s) => s.id)).toEqual([special.id]);
   });
 
-  it('Streifen-App erscheint für gtf mit Special-Zugriff auch ohne Fraktions-Ansicht', () => {
+  it('SUZUGRIFF 15.12.2026: Ansicht „Special Units“ nur im Special Duty, außer R10+ PD/FIB/GOV/Army, Chiefs, Commander', () => {
     c.fractionId = 2;
-    c.fracRank = 0; // keine Fraktions-Streifenansicht über den Rang
-    c.gtf = true;
+    c.fracRank = 0;
+    c.gtf = true; // Unit-Mitglied im normalen Dienst: kein Zugriff mehr
+    expect(SA.specialStreifenView(c)).toBe(false);
+    expect(EZ.specialEinsatzView(c)).toBe(false);
     c.specialduty = true;
     expect(SA.specialStreifenView(c)).toBe(true);
+    expect(EZ.specialEinsatzView(c)).toBe(true);
+    c.specialduty = false;
     c.gtf = false;
+    for (const f of [2, 3, 6, 7]) {
+      c.fractionId = f;
+      c.fracRank = 9;
+      expect(SA.specialStreifenView(c), `${f}/9`).toBe(false);
+      c.fracRank = 10;
+      expect(SA.specialStreifenView(c), `${f}/10`).toBe(true);
+      expect(EZ.specialEinsatzView(c), `${f}/10`).toBe(true);
+    }
+    c.fractionId = 1; // SAMD R10: keine Unit-Aufsicht
     expect(SA.specialStreifenView(c)).toBe(false);
+    c.fractionId = 2;
+    c.fracRank = 3;
+    c.swatchief = true;
+    expect(SA.specialStreifenView(c)).toBe(true);
+    c.swatchief = false;
+    c.unitCommander = true;
+    expect(SA.specialStreifenView(c)).toBe(true);
+    c.unitCommander = false;
+    c.duty = false;
+    c.specialduty = true;
+    expect(SA.specialStreifenView(c)).toBe(false); // außer Dienst nie
   });
 
   it('Einsatz: Ansicht „special“ nur mit Recht; Liste mit Kennung „special“', async () => {

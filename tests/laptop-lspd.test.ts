@@ -139,13 +139,17 @@ describe('Übersicht / Notrufe / Häftlinge', () => {
     expect(d.officers.find((o) => o.name === 'Chief Test')!.funkChannel).toBe('Aus');
   });
 
-  it('homeActive: Fremdfraktion unter Rang 10 bekommt leere Liste, FIB-Leitung sieht die Beamten', async () => {
-    fib.fracRank = 9;
-    await call('laptop_lspd_homeActive', 4);
-    expect(lastData<{ officers: unknown[]; duty: number }>(4, 'laptop_lspd_setLSPDOverview')).toMatchObject({ officers: [], duty: 0 });
-    fib.fracRank = 10;
+  it('homeActive (STAATSUEBERSICHT 15.12.2026): FIB ab fib.stateOverviewMinRank (Standard 1), unter dem Wert leer', async () => {
+    const st = await import('../src/server/core/server-settings');
+    fib.fracRank = 1;
     await call('laptop_lspd_homeActive', 4);
     expect(lastData<{ officers: unknown[] }>(4, 'laptop_lspd_setLSPDOverview')!.officers).toHaveLength(3);
+    await st.setSetting(fakeDb, 'fib.stateOverviewMinRank', 5, 1);
+    fib.fracRank = 4;
+    await call('laptop_lspd_homeActive', 4);
+    expect(lastData<{ officers: unknown[]; duty: number }>(4, 'laptop_lspd_setLSPDOverview')).toMatchObject({ officers: [], duty: 0 });
+    st.resetSettingValues();
+    fib.fracRank = 10;
   });
 
   it('servicesActive: nur LSPD, Text mit Zeit "dd-MM-yyyy HH:mm:ss", fractionTag (SAPD)', async () => {

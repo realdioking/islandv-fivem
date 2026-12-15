@@ -36,7 +36,7 @@ export const SERVICE_APP_PAGES = { streifen: 'STREIFENAPP', einsatz: 'EINSATZAPP
 export const SPECIAL_STREIFEN_CONTEXT = 99;
 export const SPECIAL_VIEW_LABEL = 'Special Units';
 /** Ansicht „Special Units“ der Streifen-App – wie bisher der Reiter (Special-App + gtf im Dienst, loadStreifenSpecial) */
-export const specialStreifenView = (c: Character | undefined): boolean => !!c && c.gtf && inStreifenService(c) && specialAccess(c);
+export const specialStreifenView = (c: Character | undefined): boolean => !!c && inStreifenService(c) && specialAccess(c); // SUZUGRIFF 15.12.2026: ohne gtf-Bedingung
 
 /** Bezeichnung der eigenen Fraktion (wie die Fraktions-App) */
 const label = (fractionId: number): string => STREIFEN_APP_LABEL[fractionId] ?? '';

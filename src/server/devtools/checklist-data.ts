@@ -4123,6 +4123,51 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "49. DMV-Lizenz, Streifen-Sicht, Special Units, Übersicht (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "rdxkzu",
+       "text": "DMV-Tablet → Lizenzvergabe: Liste scrollt bis Jagdschein (altes und neues Design)",
+       "done": false
+      },
+      {
+       "id": "104i637",
+       "text": "Lizenz ausstellen, Person weiter als 3 m weg: Meldung „muss dir gegenüberstehen“; nah: Zahlungsfenster bei der Person (Bar/Karte), Lizenz erst nach Zahlung, Geld in der DMV-Kasse",
+       "done": false
+      },
+      {
+       "id": "s8qo3m",
+       "text": "Zweites Ausstellen bei offener Zahlung bzw. vorhandener Lizenz: abgelehnt; Zahlung abbrechen: Meldung an den DMV, danach erneut möglich",
+       "done": false
+      },
+      {
+       "id": "1251y6x",
+       "text": "/settings → DMV: Preis ändern wirkt sofort im Zahlungsfenster",
+       "done": false
+      },
+      {
+       "id": "1ea1yr4",
+       "text": "Streifen-App: FIB (niedriger Rang) sieht alle Behörden; SAPD-/GOV-/Army-Leitung nur die eigenen Streifen",
+       "done": false
+      },
+      {
+       "id": "a2yfq9",
+       "text": "Special Units: Unit-Mitglied ohne Special Duty sieht App, Streifen- und Einsatz-Ansicht „Special Units“ nicht; im Special Duty ja; SAPD/FIB/GOV/Army R10+, Chief, Commander ohne Special Duty ja",
+       "done": false
+      },
+      {
+       "id": "1c3e62x",
+       "text": "FIB Rang 1 sieht die Übersicht von SAMD/SAPD/DMV/GOV/Army; SAPD R9 sieht keine fremde Übersicht, R10 schon; /settings → FIB Mindestrang ändern wirkt nach erneutem Öffnen des Tablets",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

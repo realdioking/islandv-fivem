@@ -140,7 +140,8 @@
 
                     <!----------------------------------------- Fahrschule Manage Anfang ------------------------------------->
 
-                    <div id="info" v-show="isActiveTab('givelicActive')">
+                    <!-- DMVLIZENZ 15.12.2026: Flex-Spalte mit fester Höhe, nur die Lizenzliste scrollt (Jagdschein war abgeschnitten) -->
+                    <div id="info" class="fs_givelic_view" v-show="isActiveTab('givelicActive')">
                         <div class="fs_comp_db_tile_titlebar">Lizenzvergabe</div>
                         <div class="fs_search">
                             <input class="fs_search_input" type="chat" name="lspdsearch" v-model="giveLicenseTo">
@@ -321,6 +322,7 @@
                 userFracRank: 0, // Wird vom Backend gesetzt
                 userFmedic: false, // Wird vom Backend gesetzt
                 userSuspendMinRank: 10, // fib.suspendMinRank vom Server (13.12.2026)
+                userFibOverviewMinRank: 10, // fib.stateOverviewMinRank vom Server (STAATSUEBERSICHT 15.12.2026)
                 warning: 0,
                 drivingOverview: {
                     duty: 3,
@@ -365,7 +367,7 @@
                     if (this.userFractionID === 4) {
                         return true;
                     }
-                    return hasTabPermission(LAPTOP_TYPES.DRIVING, this.userFractionID, tabName, this.userFracRank, this.userFmedic, this.userSuspendMinRank);
+                    return hasTabPermission(LAPTOP_TYPES.DRIVING, this.userFractionID, tabName, this.userFracRank, this.userFmedic, this.userSuspendMinRank, this.userFibOverviewMinRank);
                 };
             }
         },
@@ -378,10 +380,10 @@
                 this.choice = val;
                 mp.trigger("laptop_driving_" + val)
             },
-            setUserFractionID: function(fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10) {
+            setUserFractionID: function(fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10, fibOverviewMinRank = 10) {
                 this.userFractionID = fractionID;
                 this.userFracRank = fracRank || 0;
-                this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10;
+                this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10; this.userFibOverviewMinRank = Number(fibOverviewMinRank) || 10;
             },
             isActiveTab: function(val) {
                 return this.choice === val;
@@ -496,9 +498,9 @@
             this.drivingOverview = []
             // Event-Listener für Fraction-ID, Rank und fmedic (RageMP)
             if (typeof mp !== 'undefined' && mp.events) {
-                mp.events.add('laptop_setUserFractionID', (fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10) => {
+                mp.events.add('laptop_setUserFractionID', (fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10, fibOverviewMinRank = 10) => {
                     const fid = fractionID === -1 ? null : fractionID;
-                    this.setUserFractionID(fid, fracRank, fmedic, suspendMinRank);
+                    this.setUserFractionID(fid, fracRank, fmedic, suspendMinRank, fibOverviewMinRank);
                 });
             }
 

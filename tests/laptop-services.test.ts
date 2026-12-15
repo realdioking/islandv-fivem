@@ -6,6 +6,7 @@ const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
 const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
 
 const g = globalThis as Record<string, unknown>;
+const buckets = new Map<number, number>();
 Object.assign(g, {
   on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
   onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
@@ -18,7 +19,7 @@ Object.assign(g, {
   GetEntityHeading: () => 0,
   SetEntityHeading: () => undefined,
   GetEntityHealth: () => 200,
-  GetPlayerRoutingBucket: () => 0,
+  GetPlayerRoutingBucket: (src: string) => buckets.get(Number(src)) ?? 0, // DMVLIZENZ: Dimension je Spieler
   SetPlayerRoutingBucket: () => undefined,
   GetVehiclePedIsIn: () => 0,
   GetAllVehicles: () => [],
@@ -107,6 +108,7 @@ beforeAll(async () => {
   SVC = await import('../src/server/phone/service');
   (await import('../src/server/laptop/lsmc')).registerLaptopLsmc();
   (await import('../src/server/laptop/driving')).registerLaptopDriving();
+  (await import('../src/server/economy/payment')).registerPayment();
   (await import('../src/server/laptop/special')).registerLaptopSpecial();
   chief = await mk(1, 'Chief');
   medic = await mk(2, 'Medic');
@@ -337,13 +339,50 @@ describe('DRIVING', () => {
     expect(texts(4)).toContain('Du hast eine PKW-Sperre bis 02.01.2099 03:04!');
     expect(texts(6)).toContain('Civ Test hat eine aktive PKW-Sperre!');
     civ.licenseSperreCar = null;
+    // DMVLIZENZ 15.12.2026: erst Zahlungsfenster (Bar/Karte), Lizenz erst nach der Zahlung
+    civ.moneyHand = 10_000;
     await call('laptop_driving_givelicense', 6, 'civ test', 1);
+    expect(civ.car).toBe(false);
+    expect(texts(6)).toContain('Zahlungsaufforderung über $5000 an Civ Test gesendet.');
+    const shown = to(4, 'window_show').at(-1)!;
+    expect(shown.args[0]).toBe('PaymentSelection');
+    const pay = JSON.parse(String(shown.args[1])) as { transactionId: number; price: number };
+    expect(pay.price).toBe(5000);
+    // keine Doppelvergabe, solange die Zahlung offen ist
+    await call('laptop_driving_givelicense', 6, 'civ test', 1);
+    expect(texts(6)).toContain('Für Civ Test läuft bereits eine Ausstellung von den PKW Führerschein!');
+    await call('paymentSelection_trigger', 4, 'cash', pay.transactionId);
     expect(civ.car).toBe(true);
-    expect(executed.at(-1)).toEqual({ sql: 'UPDATE `characters` SET `car` = 1 WHERE `id` = ?', params: [400] });
+    expect(civ.moneyHand).toBe(5000);
+    expect(executed.some((e) => e.sql === 'UPDATE `characters` SET `car` = 1 WHERE `id` = ?' && e.params[0] === 400)).toBe(true);
     expect(texts(4)).toContain('Du hast den PKW Führerschein bekommen!');
-    expect(texts(5)).toContain('Lehrer Test hat Civ Test einen Führerschein ausgestellt!');
+    expect(texts(5)).toContain('Lehrer Test hat Civ Test den PKW Führerschein ausgestellt!');
+    // bereits vorhanden → nichts
+    await call('laptop_driving_givelicense', 6, 'civ test', 1);
+    expect(texts(6)).toContain('Civ Test besitzt den PKW Führerschein bereits!');
     await call('laptop_driving_givelicense', 3, 'civ test', 2); // LSPD
     expect(civ.truck).toBe(false);
+  });
+
+  it('DMVLIZENZ: nur gegenüber (Abstand, Dimension), Abbruch gibt die Lizenz wieder frei, Preise als Einstellung', async () => {
+    const D = await import('../src/server/laptop/driving');
+    expect([1, 2, 3, 4, 5, 6, 7, 8].map((l) => D.licensePrice(l))).toEqual([5000, 8000, 4000, 7500, 15_000, 25_000, 6000, 10_000]);
+    civ.boat = false;
+    buckets.set(4, 5);
+    await call('laptop_driving_givelicense', 5, 'civ test', 4); // DMV-Leitung Rang 10
+    expect(texts(5)).toContain('Civ Test muss dir gegenüberstehen!');
+    buckets.delete(4);
+    await call('laptop_driving_givelicense', 5, 'niemand da', 4);
+    expect(texts(5)).toContain('Person konnte nicht gefunden werden!');
+    await call('laptop_driving_givelicense', 5, 'civ test', 4);
+    const pay = JSON.parse(String(to(4, 'window_show').at(-1)!.args[1])) as { transactionId: number };
+    await call('paymentSelection_trigger', 4, 'cancel', pay.transactionId);
+    expect(civ.boat).toBe(false);
+    expect(texts(5)).toContain('Civ Test hat den Bootsschein nicht bezahlt.');
+    emitted.length = 0;
+    await call('laptop_driving_givelicense', 5, 'civ test', 4);
+    expect(to(4, 'window_show').at(-1)!.args[0]).toBe('PaymentSelection');
+    D.clearPendingLicenses();
   });
 
   it('Kick/Rang nur DMV-Leitung (SEC); Online-Kick setzt duty/dienstnummer auch in der DB (BUG)', async () => {

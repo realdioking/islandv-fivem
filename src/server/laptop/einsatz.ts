@@ -46,9 +46,12 @@ export const inEinsatzService = (c: Character) => c.duty && EINSATZ_FRACTIONS.in
  * oder (Special/gtf, unverändert) Einsatz von LSPD/FIB/GOV/ARMY
  */
 export const canSeeEinsatz = (c: Character, e: Einsatz) =>
-  e.access.includes(c.fractionId) || e.fractionID === c.fractionId || (c.gtf && EINSATZ_FRACTIONS.includes(e.fractionID));
-/** SPECIAL-Verwaltung/Einsatz 15.12.2026: Ansicht „Special Units“ der Einsatz-App – wie bisher der Reiter (Special-App + gtf) */
-export const specialEinsatzView = (c: Character | undefined): boolean => !!c && c.gtf && inEinsatzService(c) && specialAccess(c);
+  e.access.includes(c.fractionId) || e.fractionID === c.fractionId || (specialAccess(c) && EINSATZ_FRACTIONS.includes(e.fractionID));
+/**
+ * Ansicht „Special Units“ der Einsatz-App. SUZUGRIFF 15.12.2026: Special-Zugriff (Special Duty, R10+ von PD/FIB/GOV/Army,
+ * Chiefs, Commander) statt Unit-Mitgliedschaft (gtf) – Mitglieder sehen sie erst im Special Duty.
+ */
+export const specialEinsatzView = (c: Character | undefined): boolean => !!c && inEinsatzService(c) && specialAccess(c);
 /** Kennung der Special-Liste (3. Argument von laptop_einsatz_setData) */
 export const SPECIAL_EINSATZ_VIEW = 'special';
 
@@ -237,7 +240,7 @@ export async function loadEinsaetzeFor(p: IvPlayer, prefix: string): Promise<voi
   if (!c) return;
   if (!inEinsatzService(c)) return p.triggerEvent('laptop_einsatz_setData', 'einsätze', '[]');
   if (prefix === 'special') {
-    if (!c.gtf) return p.triggerEvent('laptop_einsatz_setData', 'einsätze', '[]');
+    if (!specialAccess(c)) return p.triggerEvent('laptop_einsatz_setData', 'einsätze', '[]'); // SUZUGRIFF (vorher gtf)
     return sendEinsaetzeSpecial(p);
   }
   const target = prefix && Object.prototype.hasOwnProperty.call(PREFIX_FACTION, prefix) ? PREFIX_FACTION[prefix]! : null;

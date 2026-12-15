@@ -124,3 +124,8 @@ Box höchstens 94 % hoch mit Scrollen.
    - Broadcast geht an die alten und neuen Zugriffsfraktionen. Im Protokoll steht `mission_edit` mit „Zugriff alt → neu“ und den
      ausgetragenen Streifen.
    - UI: Zugriffsauswahl im Bearbeiten-Fenster mit Hinweis, wenn Anmeldungen betroffen sein können.
+
+## Nachtrag 15.12.2026
+
+- STREIFENFIB: Fremde Streifen sieht nur noch das FIB (jeder Rang, alle Behörden außer Special Units). Die Rang-10-Einsicht der anderen Staatsfraktionen und die FIB-Regel „ab Rang 8“ entfallen (Betreiberwunsch).
+- SUZUGRIFF: Ansicht „Special Units“ in Streifen- und Einsatz-App wie die Special-Units-App: nur im Special Duty, ohne Special Duty nur SAPD/FIB/GOV/Army ab Rang 10, Chiefs und Commander (`fraction/special-unit.ts specialUnitAccess`). Die Unit-Mitgliedschaft (gtf) allein reicht nicht mehr.

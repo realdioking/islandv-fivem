@@ -267,6 +267,7 @@ describe('Streifen: Erstellen/Bearbeiten', () => {
     lspd.specialduty = true;
     lspd.gtf = true;
     lspd2.gtf = true;
+    lspd2.specialduty = true; // SUZUGRIFF 15.12.2026: Special-Liste nur im Special Duty
     emitted.length = 0;
     await call('laptop_streifen_create', 1, 'SWAT', 12, '');
     const s = ST.allStreifen().find((x) => x.name === 'SWAT')!;
@@ -521,15 +522,20 @@ describe('Einsätze', () => {
     expect(LE.pendingQuickRegisterFor(20)).toBeUndefined();
   });
 
-  it('loadFor: special nur mit gtf (Einsätze von LSPD/FIB/GOV/ARMY), fremder Präfix leer', async () => {
+  it('loadFor: special nur mit Special-Zugriff (Einsätze von LSPD/FIB/GOV/ARMY), fremder Präfix leer', async () => {
     await call('laptop_einsatz_create', 1, 'L-intern', 5, true, false);
     await call('laptop_einsatz_create', 3, 'F-intern', 5, true, false);
     emitted.length = 0;
     await call('laptop_einsatz_loadFor', 1, 'special');
     expect(to(1, 'laptop_einsatz_setData')[0]!.args).toEqual(['einsätze', '[]']);
-    lspd.gtf = true;
+    lspd.gtf = true; // SUZUGRIFF 15.12.2026: Mitglied ohne Special Duty → weiter leer
+    emitted.length = 0;
+    await call('laptop_einsatz_loadFor', 1, 'special');
+    expect(to(1, 'laptop_einsatz_setData')[0]!.args).toEqual(['einsätze', '[]']);
+    lspd.specialduty = true;
     await call('laptop_einsatz_loadFor', 1, 'special');
     expect(data(1, 'laptop_einsatz_setData', 'einsätze').map((e: { name: string }) => e.name)).toEqual(['L-intern', 'F-intern']);
+    lspd.specialduty = false;
     await call('laptop_einsatz_loadFor', 1, 'fib');
     expect(data(1, 'laptop_einsatz_setData', 'einsätze')).toEqual([]);
     await call('laptop_einsatz_loadFor', 1, 'lspd');

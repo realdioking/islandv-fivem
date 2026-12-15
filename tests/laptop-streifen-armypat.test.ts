@@ -167,12 +167,13 @@ describe('ARMYPAT-Ergänzung: Partnerstreifen beim Laden', () => {
   it('Filter: nur SAPD und Army in der eigenen App – FIB, Regierung, Fremdeinsicht und fremde App ohne Partner', async () => {
     await call('laptop_streifen_loadFor', 3, 'fib');
     expect(brief(last(3))).toEqual(['Fox-1/3']);
-    await call('laptop_streifen_loadFor', 3, 'lspd'); // FIB Rang 8 sieht SAPD-Streifen (Bestand) – ohne Army-Partner
+    await call('laptop_streifen_loadFor', 3, 'lspd'); // FIB sieht SAPD-Streifen – ohne Army-Partner
     expect(brief(last(3))).toEqual(['Adam-1/2']);
-    await call('laptop_streifen_loadFor', 4, 'army'); // Regierung Rang 10 (Einsicht) – ohne SAPD-Partner
-    expect(brief(last(4))).toEqual(['Bravo-1/7']);
-    await call('laptop_streifen_loadFor', 5, 'army'); // SAPD Rang 10 in der Army-App – ohne Partner
-    expect(brief(last(5))).toEqual(['Bravo-1/7']);
+    // STREIFENFIB 15.12.2026: nur das FIB sieht fremde Streifen – Regierung/SAPD-Leitung R10 nicht mehr
+    await call('laptop_streifen_loadFor', 4, 'army');
+    expect(last(4)).toEqual([]);
+    await call('laptop_streifen_loadFor', 5, 'army');
+    expect(last(5)).toEqual([]);
     await call('laptop_streifen_loadFor', 1, 'army'); // SAPD Rang 5 hat keine Einsicht in die Army-App
     expect(last(1)).toEqual([]);
     sapd.duty = false; // außer Dienst: leer wie im Bestand
@@ -201,8 +202,8 @@ describe('ARMYPAT-Ergänzung: Live-Aktualisierung', () => {
     expect(brief(last(2))).toEqual(['Bravo-1/7', 'Adam-1/2/P', 'Adam-2/2/P']);
     expect(lists(2)).toHaveLength(1); // genau eine Liste je Empfänger
     expect(lists(6)).toHaveLength(0); // Army außer Dienst
-    expect(brief(last(3))).toEqual(['Adam-1/2', 'Adam-2/2']); // FIB Rang 8 (Bestand) ohne Partner
-    expect(brief(last(4))).toEqual(['Adam-1/2', 'Adam-2/2']); // Regierung Rang 10 ohne Partner
+    expect(brief(last(3))).toEqual(['Adam-1/2', 'Adam-2/2']); // FIB ohne Partner
+    expect(lists(4)).toHaveLength(0); // Regierung Rang 10: STREIFENFIB keine Fremdeinsicht mehr
   });
 
   it('Army ändert Mitglieder/Status/Löschen → SAPD-Laptops aktualisiert', async () => {

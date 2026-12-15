@@ -38,3 +38,23 @@ describe('Tabs in fremden Staats-Apps (UI)', () => {
     }
   });
 });
+
+describe('STAATSUEBERSICHT 15.12.2026: FIB ab fib.stateOverviewMinRank, andere nur als Leitung ab Rang 10', () => {
+  it('Server: FIB ab Rang 1 (Standard), andere Staatsfraktionen ab 10', () => {
+    expect(stateCrossView(ch(3, 1), 2)).toBe(true);
+    expect(stateCrossView(ch(3, 1), 4)).toBe(true);
+    expect(stateCrossView(ch(3, 0), 2)).toBe(false);
+    expect(stateCrossView(ch(3, 5, false), 2)).toBe(false); // außer Dienst
+    expect(stateCrossView(ch(2, 9), 7)).toBe(false);
+    expect(stateCrossView(ch(6, 9), 4)).toBe(false);
+  });
+  it('UI: Übersicht der Fremd-Apps für FIB ab dem mitgelieferten Rang, sonst nur ab 10', () => {
+    for (const app of [LAPTOP_TYPES.LSMC, LAPTOP_TYPES.LSPD, LAPTOP_TYPES.DRIVING, LAPTOP_TYPES.GOVERMENT, LAPTOP_TYPES.ARMY]) {
+      expect(hasTabPermission(app, 3, 'homeActive', 1, false, 10, 1)).toBe(true);
+      expect(hasTabPermission(app, 3, 'homeActive', 2, false, 10, 3)).toBe(false);
+      expect(hasTabPermission(app, 3, 'manageActive', 1, false, 10, 1)).toBe(false); // nur die Übersicht
+    }
+    expect(hasTabPermission(LAPTOP_TYPES.LSPD, 7, 'homeActive', 9, false, 10, 1)).toBe(false);
+    expect(hasTabPermission(LAPTOP_TYPES.LSPD, 7, 'homeActive', 10, false, 10, 1)).toBe(true);
+  });
+});

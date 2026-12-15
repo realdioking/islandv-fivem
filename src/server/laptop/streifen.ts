@@ -1,4 +1,3 @@
-import { stateCrossView } from './state-cross';
 import { arg } from '../../shared/validation';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
@@ -14,6 +13,7 @@ import { rankName } from '../interaction/documents';
 import { fractionCodename, fractionCodenameFromRow } from '../fraction/service-identity';
 import { logService, logSpecialAction, type ServiceAction } from '../fraction/service-log';
 import { isArmyPatrolActive, onPatrolClearanceChanged } from '../fraction/army-patrol';
+import { specialUnitAccess } from '../fraction/special-unit';
 
 /**
  * Streifen-Aktion protokollieren: Dienstprotokoll wie bisher (LAPSTAFF 14.12.2026) und – SPECIAL-Verwaltung 15.12.2026 –
@@ -160,15 +160,17 @@ export function netDate(d: Date): string {
 /** Sicherheit: Streifen-Aktionen nur im Dienst einer Fraktion mit Streifen-App (1–10) */
 export const inStreifenService = (c: Character) => c.duty && c.fractionId >= 1 && c.fractionId <= 10;
 
-/** HasCrossFactionStreifenAccess */
+/**
+ * HasCrossFactionStreifenAccess. STREIFENFIB 15.12.2026 (Betreiber: „nur FIB-Mitglieder dürfen alle Streifen von allen
+ * Behörden, außer Special Unit, sehen“): Fremde Streifen sieht nur noch das FIB, in jedem Rang (vorher FIB ab Rang 8,
+ * Leitung ab Rang 10 von SAPD/FIB/DOJ/Army und – state-cross.ts – jeder Staatsfraktion). Alle anderen sehen nur die
+ * eigene Fraktion (dazu wie bisher die Partnerstreifen SAPD ↔ Army bei Freigabe). Special-Streifen bleiben getrennt
+ * (eigene Ansicht, specialUnitAccess).
+ */
 export function hasCrossFactionStreifenAccess(c: Character | undefined, target: number): boolean {
   if (!c) return false;
   if (c.fractionId === target) return true;
-  if (stateCrossView(c, target)) return true;
-  if (c.fractionId === Fraction.FIB && c.fracRank >= 8) return target === 1 || target === 2 || target === 4 || target === 6 || target === 7;
-  const isGovLspdFibArmy = c.fractionId === Fraction.SAPD || c.fractionId === Fraction.FIB || c.fractionId === Fraction.DOJ || c.fractionId === Fraction.ARMY;
-  if (!isGovLspdFibArmy || c.fracRank < 10) return false;
-  return target === 2 || target === 3 || target === 6 || target === 7;
+  return c.fractionId === Fraction.FIB && STREIFEN_APP_FRACTIONS.includes(target);
 }
 
 /* ---------- Tablet-App „Streifen“ (TABLETAPPS 15.12.2026) ---------- */
@@ -199,7 +201,8 @@ export function streifenAppContexts(c: Character | undefined): number[] {
 /** Sicherheit (neu): darf der Spieler diese Streife sehen (Orten/Anforderung)? */
 export function canAccessStreife(c: Character, s: Streife): boolean {
   if (!inStreifenService(c)) return false;
-  if (SH.wasCreatedInSpecial(s.id)) return s.fractionID === c.fractionId || c.gtf;
+  // SUZUGRIFF 15.12.2026: Special-Streifen nur mit Special-Zugriff (vorher eigene Fraktion oder gtf ohne Special Duty)
+  if (SH.wasCreatedInSpecial(s.id)) return specialUnitAccess(c);
   if (s.fractionID === Fraction.FIB && c.fractionId === Fraction.SAMD) return false;
   return hasCrossFactionStreifenAccess(c, s.fractionID);
 }
@@ -366,7 +369,7 @@ export async function sendVehicles(p: IvPlayer): Promise<void> {
  * Empfänger ist die Ansicht „Special Units“ der Streifen-App (Client: laptop_special_setStreifen → STREIFENAPP).
  */
 export async function sendStreifenSpecial(p: IvPlayer, c: Character, cache: CodenameCache = new Map()): Promise<void> {
-  if (!c.gtf) return;
+  if (!specialUnitAccess(c)) return; // SUZUGRIFF 15.12.2026 (vorher gtf)
   p.triggerEvent('laptop_special_setStreifen', 'streifen', await streifenSpecialJson(cache));
 }
 
@@ -472,14 +475,14 @@ export async function pushPartnerStreifen(): Promise<void> {
     }
   }
 }
-/** BroadcastStreifenSpecial: an alle mit gtf */
+/** BroadcastStreifenSpecial: an alle mit Special-Zugriff (SUZUGRIFF 15.12.2026, vorher gtf) */
 export async function broadcastStreifenSpecial(): Promise<void> {
   // Audit 12.12.2026: Liste ist für alle gleich – einmal bauen
   let json: string | undefined;
   for (const ch of [...characters.values()]) {
     try {
       // Gesamtprüfung 13.12.2026: nur im Dienst wie beim Laden (loadStreifenSpecial)
-      if (!ch?.player || !ch.player.exists || !ch.gtf || !inStreifenService(ch)) continue;
+      if (!ch?.player || !ch.player.exists || !specialUnitAccess(ch) || !inStreifenService(ch)) continue;
       json ??= await streifenSpecialJson(new Map());
       if (ch.player.exists) ch.player.triggerEvent('laptop_special_setStreifen', 'streifen', json);
     } catch (e) {
@@ -528,7 +531,7 @@ export async function loadStreifenFor(p: IvPlayer, prefix: string): Promise<void
 export async function loadStreifenSpecial(p: IvPlayer): Promise<void> {
   const c = characterOf(p);
   if (!c) return;
-  if (!c.gtf || !inStreifenService(c)) return sendEmpty(p);
+  if (!specialUnitAccess(c) || !inStreifenService(c)) return sendEmpty(p); // SUZUGRIFF 15.12.2026 (vorher gtf)
   await sendStreifenSpecial(p, c);
   await sendVehicles(p);
 }

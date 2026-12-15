@@ -10,6 +10,15 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – DMV-Lizenzvergabe, Streifen-Sicht, Special-Unit-Zugriff, Übersicht der Staatsfraktions-Apps
+
+- Behoben: Die Lizenzvergabe im DMV-Tablet war nicht scrollbar (Jagdschein abgeschnitten). Jetzt scrollt die Liste, in beiden Designs.
+- Geändert: Eine Lizenz wird nur ausgestellt, wenn die Person gegenübersteht (Standard 3 m, gleiche Dimension). Keine Doppelvergabe: Vorhandene Lizenzen und Lizenzen mit offener Zahlung werden abgelehnt. Die Person wählt im Zahlungsfenster Bar oder Karte, erst danach wird die Lizenz eingetragen. Das Geld geht in die DMV-Kasse.
+- Neu in /settings → DMV: Lizenzgebühren je Lizenz (PKW 5.000 $, Motorrad 4.000 $, LKW 8.000 $, Boot 7.500 $, Personenbeförderung 6.000 $, Jagd 10.000 $, Flugschein A 15.000 $, Flugschein B 25.000 $; 0 = kostenlos), höchster Abstand und Anteil für die DMV-Kasse (Standard 100 %).
+- Geändert: Fremde Streifen sieht nur noch das FIB, in jedem Rang (alle Behörden außer Special Units). Die Leitungen der anderen Staatsfraktionen sehen nur noch die eigenen Streifen; die Partnerstreifen SAPD ↔ Army bei Freigabe bleiben.
+- Geändert: Special-Units-App sowie die Streifen- und Einsatz-Ansicht „Special Units“ nur im Special Duty. Ohne Special Duty nur für SAPD, FIB, GOV und Army ab Rang 10 sowie Chiefs und Commander. Vorher reichte für Streife/Einsatz die Unit-Mitgliedschaft im normalen Dienst.
+- Geändert: Die Übersicht fremder Staatsfraktions-Apps sehen nur Leitungen ab Rang 10; das FIB ab Rang 1 (neu in /settings → FIB: „Mindestrang für die Übersicht aller Staatsfraktions-Apps“). Vorher sah das FIB sie erst ab Rang 10.
+
 ## 15.12.2026 – Funk-Namen nur in gesicherten Kanälen, Ringle überarbeitet
 
 - Geändert: Die Namensanzeige im Funk-HUD erscheint nur noch in gesicherten Kanälen – Fraktionskanäle, Staatskanäle 100–110 und 911, die Staatsnetze, die Staatsfraktionen gegenseitig betreten dürfen, Spezialkanäle 990–999 und Admin-Kanal. Öffentliche Kanäle sind anonym; die Einstellung „Sprechernamen auch in öffentlichen Kanälen“ entfällt.

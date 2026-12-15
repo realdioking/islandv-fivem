@@ -12,7 +12,7 @@ import { fractionById } from '../fraction/core';
 import { can, defineRights, rankAllowed } from '../core/rights';
 import { GIFTS_RIGHTS } from './gifts';
 import { SUPPORT_RIGHTS } from './support';
-import { stateCrossView } from './state-cross';
+import { S_FIB_OVERVIEW_MIN_RANK, stateCrossView } from './state-cross';
 import { registerLaptopMarket } from './market';
 import { registerSupportTickets } from './tickets';
 import { contractsAppVisible } from '../crime/contracts';
@@ -146,7 +146,7 @@ export function registerLaptopCore(): void {
   onClient('laptop_getUserFractionID', [], (p) => {
     const c = characterOf(p);
     // 4. Wert (13.12.2026): FIB-Mindestrang zum Suspendieren (fib.suspendMinRank) für laptop-permissions.js – nur Anzeige, der Server prüft selbst
-    if (c) p.triggerEvent('laptop_setUserFractionID', c.fractionId > 0 ? c.fractionId : -1, c.fracRank, c.fmedic, S_SUSPEND_MIN_RANK.get());
+    if (c) p.triggerEvent('laptop_setUserFractionID', c.fractionId > 0 ? c.fractionId : -1, c.fracRank, c.fmedic, S_SUSPEND_MIN_RANK.get(), S_FIB_OVERVIEW_MIN_RANK.get());
   });
   // 12.12.2026: neue App-Module hängen am Laptop-Kern (main.ts ruft registerLaptopCore auf; main.ts bleibt unverändert)
   registerLaptopMarket();
