@@ -3937,11 +3937,6 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "1i0jw8q",
-       "text": "Faustschlag/Schlagstock gegen anderen Spieler → Getroffener taumelt zurück; im Fahrzeug/gefesselt/tot nicht; Schuss → kurzes Kamerawackeln",
-       "done": false
-      },
-      {
        "id": "hr3k1v",
        "text": "Altes Design, Tablet offen: Maus knapp links/rechts/unterhalb neben dem Gerät → Tablet wird durchsichtig; auf dem Rahmen/Bildschirm → voll sichtbar; Neues Design unverändert",
        "done": false
@@ -3954,6 +3949,57 @@ export const CHECKLIST_DATA: ChecklistData = {
         "/voicediag",
         "/voicediag [ID]"
        ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "45. Voice-Brücke, GTA-Treffer, Gruppenanruf-Teilnehmer (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "enyomb",
+       "text": "Telefonat zwischen zwei Spielern weit auseinander: beide hören sich; `/voicediag` → „Telefon Soll ja/pma ja“, Partner gefüllt, „Brücke [event=… bag=…]“, Mumble verbunden",
+       "done": false,
+       "run": [
+        "/voicediag"
+       ]
+      },
+      {
+       "id": "16ca7m1",
+       "text": "Funk (gleicher Kanal, weit auseinander): P2T kommt an; `/voicediag` → Funk Soll = pma, Mitglieder gefüllt",
+       "done": false,
+       "run": [
+        "/voicediag"
+       ]
+      },
+      {
+       "id": "5n85sp",
+       "text": "Startlog txAdmin: keine Lua-Fehler aus pma-voice server/module/phone.lua oder radio.lua",
+       "done": false
+      },
+      {
+       "id": "7ykmlw",
+       "text": "Faustschlag gegen anderen Spieler: normale GTA-Trefferreaktion (keine eigene Taumel-Animation), Schaden weiter deutlich geringer als normal",
+       "done": false
+      },
+      {
+       "id": "1bl38gm",
+       "text": "Mit Weste schlagen: Weste sinkt nur um ca. 35 % des normalen Schadens",
+       "done": false
+      },
+      {
+       "id": "1sw33pv",
+       "text": "Gruppenanruf: Home drücken, Anruf wieder öffnen → Teilnehmernamen weiter sichtbar",
+       "done": false
+      },
+      {
+       "id": "88gpp1",
+       "text": "Gruppenanruf ablehnen, später im Gruppenchat auf den Hörer → beitreten (solange zwei im Anruf)",
+       "done": false
       }
      ]
     }

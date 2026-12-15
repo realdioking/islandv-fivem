@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-/** HITREACT 15.12.2026: Trefferreaktion beim Opfer (der Server bricht den nativen Treffer ab) */
-describe('Trefferreaktion', () => {
-  it('Nahkampf → Reaktion, außer tot/Fahrzeug/Ragdoll/gefesselt/in Animation/zu kurz nach der letzten', async () => {
-    const { hitReactionAllowed, HIT_DICT, HIT_ANIM } = await import('../../src/client/modules/weapons');
-    const base = { kind: 'melee', dead: false, inVehicle: false, ragdoll: false, cuffed: false, busy: false, sinceLast: 5000 };
-    expect(hitReactionAllowed(base)).toBe(true);
-    for (const k of ['dead', 'inVehicle', 'ragdoll', 'cuffed', 'busy'] as const) expect(hitReactionAllowed({ ...base, [k]: true }), k).toBe(false);
-    expect(hitReactionAllowed({ ...base, sinceLast: 100 })).toBe(false);
-    expect(hitReactionAllowed({ ...base, kind: 'gun' })).toBe(false);
-    expect([HIT_DICT, HIT_ANIM]).toEqual(['reaction@shove', 'shoved_back']);
+/** MELEEHIT 15.12.2026: Rückgabe des Überschusses nach nativem Nahkampftreffer (GTA-Trefferreaktion bleibt) */
+describe('Nahkampf-Rückgabe', () => {
+  it('zuerst Weste (so viel wie gesunken), Rest aufs Leben, nie mehr als verloren', async () => {
+    const { splitRefund } = await import('../../src/client/modules/weapons');
+    expect(splitRefund(33, 0, 50)).toEqual({ armour: 0, health: 33 });
+    expect(splitRefund(33, 20, 30)).toEqual({ armour: 20, health: 13 });
+    expect(splitRefund(33, 50, 0)).toEqual({ armour: 33, health: 0 });
+    expect(splitRefund(33, 0, 10)).toEqual({ armour: 0, health: 10 });
+    expect(splitRefund(-5, 10, 10)).toEqual({ armour: 0, health: 0 });
   });
 });

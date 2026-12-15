@@ -82,13 +82,44 @@ end)
 print(("[islandv] pma-voice server/module/phone.lua geladen – Export setPlayerCall registriert (%s)"):format(GetCurrentResourceName()))
 
 -- IslandV-Patch 8 (15.12.2026): Brücke über lokale Server-Events statt Export (Begründung siehe radio.lua).
+-- IslandV-Patch 11 (15.12.2026, VOICEBRIDGE): /voicediag auf dem VPS zeigte „Telefon Soll ja / pma nein“ – IslandV setzt
+-- den Call-Channel im Sekundentakt, pma übernahm ihn nie (Event kam nicht an oder wurde verworfen). Zweiter Weg über den
+-- serverseitigen GlobalState (Schlüssel islandv:call:<Spieler>, Wert "<Kanal>:<Zähler>", NICHT an Clients repliziert –
+-- Clients können GlobalState nicht schreiben). Beide Wege führen in islandvApplyCall; doppelt Ankommendes ändert nichts.
+-- Zähler je Weg und Verwerfungen stehen in GlobalState islandv:pmaBridge (für /voicediag).
+IslandvBridge = IslandvBridge or { event = 0, bag = 0, rejected = 0, lastReject = '' }
+
+function IslandvBridgePublish()
+	GlobalState:set('islandv:pmaBridge', ('event=%d bag=%d rejected=%d %s'):format(IslandvBridge.event, IslandvBridge.bag, IslandvBridge.rejected, IslandvBridge.lastReject), false)
+end
+
+local function islandvApplyCall(src, ch, via)
+	if not src or not ch or src <= 0 or ch < 0 then return end
+	IslandvBridge[via] = IslandvBridge[via] + 1
+	IslandvBridgePublish()
+	local cur = voiceData[src] and voiceData[src].call or 0
+	if cur == ch and (Player(src).state.callChannel or 0) == ch then return end
+	TriggerClientEvent('pma-voice:clSetPlayerCall', src, ch)
+	setPlayerCall(src, ch)
+end
+
 AddEventHandler('islandv:pma:setPlayerCall', function(target, channel)
 	local inv = GetInvokingResource()
-	if inv ~= nil and inv ~= 'islandv' then return end
-	local src, ch = tonumber(target), tonumber(channel)
-	if not src or not ch then return end
-	if not inv then TriggerClientEvent('pma-voice:clSetPlayerCall', src, ch) end
-	setPlayerCall(src, ch)
+	if inv ~= nil and inv ~= 'islandv' then
+		IslandvBridge.rejected = IslandvBridge.rejected + 1
+		IslandvBridge.lastReject = 'call von ' .. tostring(inv)
+		IslandvBridgePublish()
+		return
+	end
+	islandvApplyCall(tonumber(target), tonumber(channel), 'event')
+end)
+
+AddStateBagChangeHandler(nil, 'global', function(_bag, key, value)
+	if type(key) ~= 'string' then return end
+	local src = key:match('^islandv:call:(%d+)$')
+	if not src or value == nil then return end
+	local ch = tonumber(tostring(value):match('^(%d+)'))
+	islandvApplyCall(tonumber(src), ch, 'bag')
 end)
 
 print(("[islandv] pma-voice Brücke aktiv: Event islandv:pma:setPlayerCall (%s)"):format(GetCurrentResourceName()))

@@ -313,7 +313,8 @@ describe('Server → Client-Events zur Laufzeit', () => {
     expect(sent.size).toBeGreaterThan(100);
     expect(unresolved).toEqual([]);
     expect(missing.map(([n]) => n)).toEqual([]);
-  });
+    // 15.12.2026: lädt den ganzen Client und durchsucht alle Server-Dateien – in der Gesamtprüfung knapp über 5 s
+  }, 30_000);
 
   it('Auflösung erfasst die bekannten nicht-wörtlichen Stellen', () => {
     const { sent } = serverToClientEvents();

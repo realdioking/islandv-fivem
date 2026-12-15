@@ -69,9 +69,37 @@ const fire = (name: string, ...args: number[]): void => {
   send(name, ...args);
 };
 
+/**
+ * VOICEBRIDGE 15.12.2026 (pma-voice Patch 11): /voicediag auf dem VPS – „Telefon Soll ja / pma nein“: IslandV setzte den
+ * Call-Channel im Sekundentakt, pma übernahm ihn nie. Zusätzlich zum lokalen Event geht der Wert jetzt über den
+ * serverseitigen GlobalState (islandv:call:<Spieler> bzw. islandv:radio:<Spieler>, nicht an Clients repliziert, von
+ * Clients nicht schreibbar). pma wendet beide Wege über dieselbe Funktion an; Doppeltes ändert nichts. Der Zähler im
+ * Wert sorgt dafür, dass ein erneutes Setzen desselben Kanals (Abgleich) auch als Änderung ankommt.
+ */
+let bagSeq = 0;
+const globalBag = (key: string, ch: number): void => {
+  const gs = (globalThis as unknown as { GlobalState?: { set?: (k: string, v: unknown, r: boolean) => void } }).GlobalState;
+  if (typeof gs?.set !== 'function') return;
+  bagSeq = (bagSeq + 1) % 1_000_000_000;
+  gs.set(key, `${ch}:${bagSeq}`, false);
+};
+
+/** Zähler der pma-Seite (event, bag, rejected) für /voicediag; '' = pma hat noch nichts empfangen */
+export function pmaBridgeStats(): string {
+  const gs = (globalThis as unknown as { GlobalState?: Record<string, unknown> }).GlobalState;
+  const v = gs?.['islandv:pmaBridge'];
+  return typeof v === 'string' ? v : '';
+}
+
 const BRIDGE: PmaVoiceApi = {
-  setPlayerRadio: (src, ch) => fire('islandv:pma:setPlayerRadio', src, ch),
-  setPlayerCall: (src, ch) => fire('islandv:pma:setPlayerCall', src, ch),
+  setPlayerRadio: (src, ch) => {
+    globalBag(`islandv:radio:${src}`, ch);
+    fire('islandv:pma:setPlayerRadio', src, ch);
+  },
+  setPlayerCall: (src, ch) => {
+    globalBag(`islandv:call:${src}`, ch);
+    fire('islandv:pma:setPlayerCall', src, ch);
+  },
   addChannelCheck: (ch) => fire('islandv:pma:addChannelCheck', ch),
 };
 

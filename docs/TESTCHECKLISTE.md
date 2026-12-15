@@ -776,9 +776,18 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Lautsprecher in der Konferenz: Umstehende hören alle Teilnehmer
 - [ ] Gruppenanruf: Hörer im Gruppenchat → Anruffenster „Gruppenanruf“ mit Dauer und Teilnehmern; keine Leiste mehr im Chat
 - [ ] Gruppenanruf eingehend: Klick auf die Dynamic Island → Anruffenster „Eingehender Gruppenanruf“, Annehmen/Ablehnen funktionieren; Lautsprecher und Auflegen im Fenster
-- [ ] Faustschlag/Schlagstock gegen anderen Spieler → Getroffener taumelt zurück; im Fahrzeug/gefesselt/tot nicht; Schuss → kurzes Kamerawackeln
 - [ ] Altes Design, Tablet offen: Maus knapp links/rechts/unterhalb neben dem Gerät → Tablet wird durchsichtig; auf dem Rahmen/Bildschirm → voll sichtbar; Neues Design unverändert
 - [ ] `/voicediag` während Telefonat bzw. im Funk (beide Seiten, `/voicediag [ID]`): Meldungen notieren und an Claude geben
+
+## 45. Voice-Brücke, GTA-Treffer, Gruppenanruf-Teilnehmer (15.12.2026)
+
+- [ ] Telefonat zwischen zwei Spielern weit auseinander: beide hören sich; `/voicediag` → „Telefon Soll ja/pma ja“, Partner gefüllt, „Brücke [event=… bag=…]“, Mumble verbunden
+- [ ] Funk (gleicher Kanal, weit auseinander): P2T kommt an; `/voicediag` → Funk Soll = pma, Mitglieder gefüllt
+- [ ] Startlog txAdmin: keine Lua-Fehler aus pma-voice server/module/phone.lua oder radio.lua
+- [ ] Faustschlag gegen anderen Spieler: normale GTA-Trefferreaktion (keine eigene Taumel-Animation), Schaden weiter deutlich geringer als normal
+- [ ] Mit Weste schlagen: Weste sinkt nur um ca. 35 % des normalen Schadens
+- [ ] Gruppenanruf: Home drücken, Anruf wieder öffnen → Teilnehmernamen weiter sichtbar
+- [ ] Gruppenanruf ablehnen, später im Gruppenchat auf den Hörer → beitreten (solange zwei im Anruf)
 
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

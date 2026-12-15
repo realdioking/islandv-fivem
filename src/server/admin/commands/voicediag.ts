@@ -5,7 +5,7 @@ import { notify } from '../../core/notify';
 import { players, type IvPlayer } from '../../core/player';
 import { can, defineRights } from '../../core/rights';
 import { arg } from '../../../shared/validation';
-import { expectedCallOf, expectedRadio, pmaApi } from '../../voice/pma';
+import { expectedCallOf, expectedRadio, pmaApi, pmaBridgeStats } from '../../voice/pma';
 import { logAdmin } from '../log';
 
 /**
@@ -62,7 +62,8 @@ export function sanitizeVoiceDiag(raw: unknown): VoiceDiagClient | null {
     nearby: ids(r.nearby),
     extra: ids(r.extra),
     radioPressed: r.radioPressed === true,
-    mumble: r.mumble === true,
+    // VOICEBRIDGE: MumbleIsConnected liefert im JS-Client je nach Laufzeit 1/0 statt true/false – vorher „getrennt“ trotz Verbindung
+    mumble: r.mumble === true || r.mumble === 1,
     nativeAudio: str(r.nativeAudio),
     sendingRangeOnly: str(r.sendingRangeOnly),
     voiceEnabled: n(r.voiceEnabled),
@@ -72,15 +73,23 @@ export function sanitizeVoiceDiag(raw: unknown): VoiceDiagClient | null {
 }
 
 /** Serverseitiger Zustand des Spielers */
-export function serverVoiceState(p: IvPlayer): { pma: boolean; callSoll: number; callPma: number; radioSoll: number; radioPma: number } {
+export function serverVoiceState(p: IvPlayer): { pma: boolean; callSoll: number; callPma: number; radioSoll: number; radioPma: number; bridge: string } {
   const num = (v: unknown) => (Number.isFinite(Number(v ?? 0)) ? Number(v ?? 0) : 0);
-  return { pma: pmaApi() !== null, callSoll: expectedCallOf(p.id), callPma: num(p.getShared('callChannel')), radioSoll: expectedRadio(p), radioPma: num(p.getShared('radioChannel')) };
+  return {
+    pma: pmaApi() !== null,
+    callSoll: expectedCallOf(p.id),
+    callPma: num(p.getShared('callChannel')),
+    radioSoll: expectedRadio(p),
+    radioPma: num(p.getShared('radioChannel')),
+    bridge: pmaBridgeStats(),
+  };
 }
 
 /** Auffälligkeiten in Klartext */
 export function assessVoiceDiag(s: ReturnType<typeof serverVoiceState>, c: VoiceDiagClient, selfId = -1): string[] {
   const out: string[] = [];
   if (!s.pma) out.push('pma-voice läuft auf dem Server nicht.');
+  if (s.pma && !s.bridge) out.push('Brücke: pma-voice hat noch keinen Kanal von IslandV empfangen (weder Event noch GlobalState) – pma-voice-Stand prüfen (Patch 11).');
   if (!c.pma) out.push('pma-voice läuft beim Client nicht (oder Export islandvDiag fehlt – alte pma-Version?).');
   if (!c.mumble) out.push('Client ist nicht mit dem Sprachserver (Mumble) verbunden.');
   if (c.voiceEnabled === 0 || c.micEnabled === 0) out.push('Voice-Chat oder Mikrofon in den FiveM-Einstellungen aus.');
@@ -129,7 +138,7 @@ export function registerVoiceDiagCommands(): void {
       const summary =
         `Spieler ${p.id}: Telefon Soll ${s.callSoll ? 'ja' : 'nein'}/pma ${s.callPma ? 'ja' : 'nein'}, Partner [${c.call.join(',')}]; ` +
         `Funk Soll ${s.radioSoll}/pma ${s.radioPma}, Mitglieder [${c.radio.join(',')}]; Ziele [${c.targets.join(',')}]; ` +
-        `Mumble ${c.mumble ? 'verbunden' : 'getrennt'}; nativeAudio ${c.nativeAudio}, sendingRangeOnly ${c.sendingRangeOnly}`;
+        `Mumble ${c.mumble ? 'verbunden' : 'getrennt'}; nativeAudio ${c.nativeAudio}, sendingRangeOnly ${c.sendingRangeOnly}; Brücke [${s.bridge || 'nichts empfangen'}]`;
       const hints = assessVoiceDiag(s, c, p.id);
       notify(admin, COLOR, 'Voicediag', summary, 60);
       for (const h of hints) notify(admin, COLOR, 'Voicediag', h, 60);

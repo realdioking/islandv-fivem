@@ -181,13 +181,20 @@ describe('Schadens-Distanz', () => {
     expect(to(2, 'iv:dmg:apply')).toHaveLength(0);
     expect(acDetections()).toEqual(['damage_distance']);
     coords.set(2, [2, 0, 0]);
-    D.handleWeaponDamage(a.player, { hitGlobalId: 2, weaponType: 0xa2719263 | 0, weaponDamage: 50 });
-    expect(to(2, 'iv:dmg:apply')[0]!.args).toEqual([17, 'melee', 1]); // HITREACT: Art + Angreifer
+    // MELEEHIT 15.12.2026: nicht tödlicher Faustschlag geht nativ durch (GTA-Trefferreaktion), Überschuss zurück
+    expect(D.handleWeaponDamage(a.player, { hitGlobalId: 2, weaponType: 0xa2719263 | 0, weaponDamage: 50 })).toBe(false);
+    expect(to(2, 'iv:dmg:refund').at(-1)!.args).toEqual([33]);
+    expect(to(2, 'iv:dmg:apply')).toHaveLength(0);
+    // tödlich → weiter Abbruch mit genau 35 %
+    expect(D.handleWeaponDamage(a.player, { hitGlobalId: 2, weaponType: 0xa2719263 | 0, weaponDamage: 50, willKill: true })).toBe(true);
+    expect(to(2, 'iv:dmg:apply')[0]!.args).toEqual([17]);
   });
-  it('HITREACT 15.12.2026: Waffen → Trefferart für die Reaktion beim Opfer', () => {
-    expect(D.hitKind(0xa2719263 | 0)).toBe('melee'); // Faust
-    expect(D.hitKind(0x958a4a8f)).toBe('melee'); // Schläger
-    expect(D.hitKind(0x93e220bd | 0)).toBe('explosive'); // Granate
-    expect(D.hitKind(0x1b06d571)).toBe('gun'); // Pistole
+  it('MELEEHIT: nativ nur bei Nahkampf, einem Opfer, nicht tödlich, ≤ 100 und genug Leben', () => {
+    expect(D.meleeNative(0xa2719263 | 0, 50, false, 100, 1)).toBe(true);
+    expect(D.meleeNative(0x1b06d571, 50, false, 100, 1)).toBe(false); // Pistole
+    expect(D.meleeNative(0xa2719263 | 0, 50, true, 100, 1)).toBe(false);
+    expect(D.meleeNative(0xa2719263 | 0, 150, false, 200, 1)).toBe(false);
+    expect(D.meleeNative(0xa2719263 | 0, 50, false, 40, 1)).toBe(false);
+    expect(D.meleeNative(0xa2719263 | 0, 50, false, 100, 2)).toBe(false);
   });
 });

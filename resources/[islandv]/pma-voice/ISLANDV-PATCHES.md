@@ -57,3 +57,9 @@ eines Spielers enthält nur ihn selbst).
 
 ## Patch 10 (15.12.2026): Diagnose-Export islandvDiag
 - `client/init/proximity.lua`: neuer Client-Export `islandvDiag()` (nur lesen) – liefert als JSON-Text die Server-IDs aus `callData`, `radioData`, dem tatsächlich gesetzten Spieler-Sprachziel (`appliedTargets`), den Nähe-Zielen, den IslandV-Zusätzen und ob die Funktaste gedrückt ist. Genutzt von `/voicediag` (IslandV `src/client/modules/voice-diag.ts`), um Telefon-/Funkprobleme im Spiel zu messen statt zu raten.
+
+## Patch 11 (15.12.2026): Brücke zusätzlich über serverseitigen GlobalState (VOICEBRIDGE)
+- Befund `/voicediag` auf dem VPS: IslandV erwartet ein Gespräch (Call-Channel gesetzt), `Player(src).state.callChannel` von pma bleibt 0 – das lokale Event aus Patch 8 kam nicht an oder wurde verworfen.
+- `server/module/phone.lua`: `islandvApplyCall(src, ch, via)` – gemeinsamer Weg für Event und GlobalState; tut nichts, wenn pma den Kanal schon hat. `AddStateBagChangeHandler` auf Schlüssel `islandv:call:<Spieler>` (Wert `<Kanal>:<Zähler>`). Zähler `event`/`bag`/`rejected` (+ letzter abgelehnter Aufrufer) in `GlobalState['islandv:pmaBridge']` (nicht repliziert).
+- `server/module/radio.lua`: ebenso `islandvApplyRadio` und Schlüssel `islandv:radio:<Spieler>`; Kanalprüfung wird beim Anwenden registriert. `playerDropped` löscht beide Schlüssel.
+- Sicherheit: GlobalState können Clients nicht schreiben; IslandV setzt die Schlüssel mit `replicated = false` (nur Server).

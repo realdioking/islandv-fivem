@@ -10,6 +10,13 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Voice-Brücke, GTA-Treffer im Nahkampf, Gruppenanruf-Teilnehmer
+
+- Behoben (Verdacht, ingame zu bestätigen): Telefon und Funk ohne Ton. `/voicediag` zeigte auf dem VPS: IslandV erwartet ein Gespräch, pma-voice hat nie eins gesetzt – die Kanäle kamen bei pma-voice nicht an. Die Kanäle gehen jetzt zusätzlich über den serverseitigen GlobalState (nur Server, nicht an Clients verteilt) an pma-voice (pma-voice Patch 11). `/voicediag` zeigt, über welchen Weg pma etwas empfangen hat.
+- Behoben: `/voicediag` meldete „Mumble getrennt“, obwohl der Client verbunden war (Rückgabewert 1 statt true).
+- Geändert: Nahkampf – statt der eigenen Animation spielt jetzt die normale GTA-Trefferreaktion. Nicht tödliche Schläge gehen dafür nativ durch; die 35-%-Regel bleibt (das Opfer bekommt den Überschuss sofort zurück, Weste zuerst). Tödliche Schläge laufen wie bisher über den Server (genaue 35 %). Das Kamerawackeln bei Schüssen ist wieder entfernt.
+- Behoben: Gruppenanruf – nach Home und erneutem Öffnen fehlten die Namen der Teilnehmer. Abgelehnte oder vorher nicht erreichbare Mitglieder können weiter beitreten, solange mindestens zwei im Anruf sind (Hörer im Gruppenchat).
+
 ## 15.12.2026 – Konferenz, Gruppenanruf im Anruffenster, Trefferreaktion, Voice-Diagnose
 
 - Neu: Im laufenden Anruf gibt es neben „Lautsprecher“ den Knopf „Teilnehmer hinzufügen“ – Kontakt antippen oder Nummer eintippen. Beim Eingeladenen klingelt es wie bei einem normalen Anruf. Bis zu 6 Teilnehmer; das Anruffenster zeigt alle (auch „klingelt …“). Wer in einer Konferenz auflegt, verlässt nur selbst das Gespräch. Die Leitstelle kann nicht zugeschaltet werden.

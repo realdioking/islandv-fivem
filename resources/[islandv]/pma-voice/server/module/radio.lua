@@ -215,26 +215,58 @@ local function islandvCaller()
 	return inv == nil or inv == 'islandv'
 end
 
+local function islandvRejected(what)
+	if not IslandvBridge then return end
+	IslandvBridge.rejected = IslandvBridge.rejected + 1
+	IslandvBridge.lastReject = what .. ' von ' .. tostring(GetInvokingResource())
+	if IslandvBridgePublish then IslandvBridgePublish() end
+end
+
+local function islandvEnsureCheck(ch)
+	if ch and ch > 0 and not radioChecks[ch] then
+		radioChecks[ch] = function(src) return islandvAssignedRadio[tonumber(src)] == ch end
+	end
+end
+
+--- IslandV-Patch 11 (15.12.2026, VOICEBRIDGE): gemeinsamer Weg für Event und GlobalState (siehe phone.lua)
+local function islandvApplyRadio(src, ch, via)
+	if not src or not ch or src <= 0 or ch < 0 then return end
+	if IslandvBridge then
+		IslandvBridge[via] = IslandvBridge[via] + 1
+		IslandvBridgePublish()
+	end
+	islandvAssignedRadio[src] = ch
+	islandvEnsureCheck(ch)
+	local cur = voiceData[src] and voiceData[src].radio or 0
+	if cur == ch and (Player(src).state.radioChannel or 0) == ch then return end
+	-- setPlayerRadio benachrichtigt den Client nur bei Aufruf aus einer Ressource (GetInvokingResource); bei lokalen
+	-- Events/State-Änderungen ist das nicht garantiert → dann hier selbst senden.
+	if not GetInvokingResource() then TriggerClientEvent('pma-voice:clSetPlayerRadio', src, ch) end
+	setPlayerRadio(src, ch)
+end
+
 AddEventHandler('islandv:pma:addChannelCheck', function(channel)
-	if not islandvCaller() then return end
-	local ch = tonumber(channel)
-	if not ch or ch <= 0 then return end
-	radioChecks[ch] = function(src) return islandvAssignedRadio[tonumber(src)] == ch end
+	if not islandvCaller() then return islandvRejected('check') end
+	islandvEnsureCheck(tonumber(channel))
 end)
 
 AddEventHandler('islandv:pma:setPlayerRadio', function(target, channel)
-	if not islandvCaller() then return end
-	local src, ch = tonumber(target), tonumber(channel)
-	if not src or not ch then return end
-	islandvAssignedRadio[src] = ch
-	-- setPlayerRadio benachrichtigt den Client nur bei Aufruf aus einer Ressource (GetInvokingResource); bei lokalen
-	-- Events ist das nicht garantiert → dann hier selbst senden.
-	if not GetInvokingResource() then TriggerClientEvent('pma-voice:clSetPlayerRadio', src, ch) end
-	setPlayerRadio(src, ch)
+	if not islandvCaller() then return islandvRejected('radio') end
+	islandvApplyRadio(tonumber(target), tonumber(channel), 'event')
+end)
+
+AddStateBagChangeHandler(nil, 'global', function(_bag, key, value)
+	if type(key) ~= 'string' then return end
+	local src = key:match('^islandv:radio:(%d+)$')
+	if not src or value == nil then return end
+	islandvApplyRadio(tonumber(src), tonumber(tostring(value):match('^(%d+)')), 'bag')
 end)
 
 AddEventHandler('playerDropped', function()
-	islandvAssignedRadio[tonumber(source)] = nil
+	local src = tonumber(source)
+	islandvAssignedRadio[src] = nil
+	GlobalState:set('islandv:radio:' .. src, nil, false)
+	GlobalState:set('islandv:call:' .. src, nil, false)
 end)
 
 print(("[islandv] pma-voice Brücke aktiv: Events islandv:pma:setPlayerRadio/addChannelCheck (%s)"):format(GetCurrentResourceName()))

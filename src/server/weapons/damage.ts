@@ -36,11 +36,15 @@ export function distancePlausible(weaponHash: number, distance: number): boolean
   if (EXPLOSIVE.has(h)) return distance <= 35;
   return distance <= 520;
 }
-/** HITREACT 15.12.2026: Trefferart für die Reaktion beim Opfer */
-export type HitKind = 'melee' | 'explosive' | 'gun';
-export function hitKind(weaponHash: number): HitKind {
-  const h = weaponHash >>> 0;
-  return MELEE.has(h) ? 'melee' : EXPLOSIVE.has(h) ? 'explosive' : 'gun';
+/**
+ * MELEEHIT 15.12.2026 (Betreiber: „ich will die gta standard hitbox wenn man geschlagen wird“): Ein abgebrochener Treffer
+ * spielt beim Opfer keine GTA-Trefferreaktion. Nahkampftreffer gehen deshalb nativ durch (Reaktion, Taumeln wie in GTA),
+ * wenn sie nicht tödlich sind; die 35-%-Regel bleibt, indem das Opfer den Überschuss zurückbekommt (iv:dmg:refund).
+ * Tödliche oder ungewöhnlich hohe Nahkampftreffer laufen weiter über den Abbruch (genaue 35 %, ohne Reaktion).
+ */
+export const MELEE_NATIVE_MAX = 100;
+export function meleeNative(weaponHash: number, raw: number, willKill: boolean | undefined, victimVitals: number, victims: number): boolean {
+  return MELEE.has(weaponHash >>> 0) && victims === 1 && !willKill && raw > 0 && raw <= MELEE_NATIVE_MAX && victimVitals > raw;
 }
 const dist = (a: number[], b: number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
 
@@ -111,7 +115,11 @@ export function handleWeaponDamage(attacker: IvPlayer, data: WeaponDamageData): 
     }
     distances.set(v, d);
   }
-  const amount = Math.min(MAX_DAMAGE_PER_HIT, Math.floor(Math.max(0, Math.min(MAX_DAMAGE, Number(data.weaponDamage) || 0)) * weaponFactor(name)));
+  const raw = Math.max(0, Math.min(MAX_DAMAGE, Number(data.weaponDamage) || 0));
+  const amount = Math.min(MAX_DAMAGE_PER_HIT, Math.floor(raw * weaponFactor(name)));
+  const v0 = victims[0]!;
+  const vitals = Math.max(0, GetEntityHealth(v0.ped) - 100) + GetPedArmour(v0.ped);
+  const native = meleeNative(weapon, raw, data.willKill, vitals, victims.length);
   for (const v of victims) {
     const vc = characterOf(v);
     if (vc && ac) {
@@ -125,15 +133,18 @@ export function handleWeaponDamage(attacker: IvPlayer, data: WeaponDamageData): 
         if (!ac.inPaintball && !EXPLOSIVE.has(weapon) && !MELEE.has(weapon)) trackHeadshot(ac, data.hitComponent);
       }
     }
-    if (amount > 0) {
-      // HITREACT 15.12.2026: Art des Treffers und Angreifer mitgeben – der abgebrochene native Treffer spielte beim Opfer
-      // keine Trefferreaktion mehr (Betreibermeldung „wenn man geschlagen wird macht man keine hit animation“)
-      v.triggerEvent('iv:dmg:apply', amount, hitKind(weapon), attacker.id);
+    if (native) {
+      // MELEEHIT: nativer Treffer (GTA-Reaktion), Überschuss über 35 % bekommt das Opfer zurück
+      const refund = Math.floor(raw) - amount;
+      if (refund > 0) v.triggerEvent('iv:dmg:refund', refund);
+      if (vc && amount > 0) expectDamage(vc, amount);
+    } else if (amount > 0) {
+      v.triggerEvent('iv:dmg:apply', amount);
       // Teil 2: Godmode – sinkt Leben/Weste danach nicht, ist das ein Verdacht
       if (vc) expectDamage(vc, amount);
     }
   }
-  return true;
+  return !native;
 }
 
 export function registerDamage(): void {

@@ -219,6 +219,18 @@ describe('Gruppenanrufe', () => {
     CK.answerByKey(member, false);
     expect(GC.callInfo(g.id, member.characterId)).toMatchObject({ ringing: false, inCall: false });
   });
+  it('GRPWIN2 15.12.2026: Abgelehnte treten später bei, solange zwei im Anruf sind; Teilnehmerliste fürs Fenster', async () => {
+    const g = await setup();
+    expect(GC.startGroupCall(owner, g.id)).toBeNull();
+    expect(GC.acceptGroupCall(admin, g.id)).toBeNull();
+    GC.declineGroupCall(member, g.id);
+    expect(GC.callInfo(g.id, member.characterId)).toEqual({ participants: 2, inCall: false, ringing: false });
+    expect(GC.startGroupCall(member, g.id)).toBeNull(); // später beitreten
+    expect(GC.callInfo(g.id, member.characterId)).toMatchObject({ participants: 3, inCall: true });
+    const list = JSON.parse(String(to(3, 'groups_callMembers').at(-1)!.args[0])) as { name: string; state: string }[];
+    expect(list.map((m) => m.state)).toEqual(['active', 'active']);
+    expect(list).toHaveLength(2);
+  });
   it('Klingeln endet nach 30 s; ohne Annahme endet der Anruf', async () => {
     const g = await setup();
     GC.startGroupCall(owner, g.id);

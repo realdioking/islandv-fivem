@@ -99,6 +99,17 @@ export function dialNumber(raw: unknown): void {
   showCallView();
 }
 
+/** GRPWIN2 15.12.2026: zuletzt gemeldete Teilnehmer (Konferenz bzw. Gruppenanruf) */
+type CallMember = { name: string; state: string };
+const members: { call: CallMember[]; group: CallMember[] } = { call: [], group: [] };
+export function parseMembers(json: unknown): CallMember[] {
+  try {
+    const v = JSON.parse(String(json));
+    return Array.isArray(v) ? v.filter((m) => m && typeof m.name === 'string').map((m) => ({ name: String(m.name).slice(0, 40), state: m.state === 'ringing' ? 'ringing' : 'active' })).slice(0, 20) : [];
+  } catch {
+    return [];
+  }
+}
 const forward = (...names: string[]) => {
   for (const name of names) onEvent(name, (...args: unknown[]) => callRemote(name, ...args));
 };
@@ -166,8 +177,15 @@ export function initPhone(): void {
     callComponent('groups', 'setSpeaker', [Boolean(on)], true);
     callComponent('phoneCall', 'setSpeaker', [Boolean(on)], true); // GRPWIN 15.12.2026: Anruffenster
   });
-  // GRPWIN 15.12.2026: Teilnehmer des Gruppenanrufs fürs Anruffenster
-  toComponent('groups_callMembers', 'phoneCall', 'setMembers', true);
+  // GRPWIN 15.12.2026: Teilnehmer des Gruppenanrufs fürs Anruffenster. GRPWIN2: gemerkt – das Anruffenster wird beim
+  // Schließen des Handys/Home abgebaut und kam ohne Liste zurück (Betreibermeldung „verschwindet der Name …“)
+  onEvent('groups_callMembers', (json: string) => {
+    members.group = parseMembers(json);
+    callComponent('phoneCall', 'setMembers', [members.group], true);
+  });
+  onEvent('smartphone_islandCall', (state: string) => {
+    if (!state) members.group = [];
+  });
   forward('groups_request', 'groups_open', 'groups_create', 'groups_send', 'groups_add', 'groups_remove', 'groups_setAdmin', 'groups_transfer', 'groups_leave', 'groups_rename');
   toComponent('groups_setList', 'groups', 'setList', true);
   toComponent('groups_setChat', 'groups', 'setChat', true);
@@ -219,6 +237,7 @@ export function initPhone(): void {
     if (phone.callTimer !== null) stopCall();
   });
   onEvent('smartphone_destroycall', () => {
+    members.call = [];
     phone.inCall = false;
     phone.calledNumber = '';
     phone.calledPerson = '';
@@ -241,7 +260,10 @@ export function initPhone(): void {
   forward('smartphone_callAddList');
   toComponent('smartphone_callAddContacts', 'phoneCall', 'setAddContacts', true);
   onEvent('smartphone_callAddResult', (text: string) => callComponent('phoneCall', 'setAddResult', [String(text ?? '')], true));
-  toComponent('smartphone_callMembers', 'phoneCall', 'setMembers', true);
+  onEvent('smartphone_callMembers', (json: string) => {
+    members.call = parseMembers(json);
+    callComponent('phoneCall', 'setMembers', [members.call], true);
+  });
   onEvent('smartphone_callAccepted', (id: unknown) => {
     if (phone.callTimer !== null) clearInterval(phone.callTimer);
     phone.callTimer = null;
@@ -257,6 +279,9 @@ export function initPhone(): void {
     requestCall();
   });
   onEvent('smartphone_requestCalls', () => {
+    // GRPWIN2: Anruffenster neu geöffnet → gemerkte Teilnehmer (1:1/Konferenz vor Gruppenanruf)
+    const list = phone.inCall || phone.callRequest ? members.call : members.group;
+    if (list.length) callComponent('phoneCall', 'setMembers', [list], true);
     if (phone.startedCall || phone.inCall) startCallTime();
     // 13.12.2026: eigener Anruf vor der Server-Antwort → Anrufansicht, nicht die Annehmen-Ansicht eines eingehenden
     else if (phone.callRequest) {
