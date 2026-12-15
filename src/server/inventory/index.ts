@@ -16,6 +16,7 @@ import { ITEM_RADIO, itemLeftPocket, radioOffAfterMove, radioOffIfLast } from '.
 import { bagLeaveBlocked, Inv, inventorySlot, type MoveContext } from './slots';
 import { buildInventory, ITEM_AMMO_EVIDENCE } from './view';
 import { registerItemUseSystem } from './use';
+import { registerSlotEvents } from './slot-events';
 import { pingTooHigh } from '../core/ping';
 import { Fraction } from '../../shared/fractions';
 import { isAllowedSelf } from '../core/self-target';
@@ -197,6 +198,7 @@ export function dropItem(p: IvPlayer, c: Character, itemId: number, amount: numb
 
 export function registerInventory(): void {
   registerItemUseSystem();
+  registerSlotEvents(); // SLOTINV Phase 2
 
   // I – Inventar öffnen (PressIEvent.cs)
   onClient('press_i', [], async (p) => {

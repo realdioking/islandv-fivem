@@ -1,5 +1,6 @@
 import { arg } from '../../../shared/validation';
-import { characterOf } from '../../character/character';
+import { characterOf, type Character } from '../../character/character';
+import type { IvPlayer } from '../../core/player';
 import { onClient } from '../../core/events';
 import { refreshInventory } from '../view';
 import { registerConsumables } from './consumables';
@@ -27,17 +28,26 @@ export function registerItemUseSystem(): void {
 
   onClient('inventory_useItem', [arg.int(0)] as const, async (p, itemId) => {
     if (pingTooHigh(p)) return;
-    if (GetVehiclePedIsIn(p.ped, false) !== 0 && !USABLE_IN_VEHICLE.has(itemId)) return;
     const c = characterOf(p);
-    if (!c || c.itemUse || c.cuffed) return;
-    if (c.adminJail || c.cpjail) return; // Phase 1b: Inventarsperre im Gefängnis
-    if (c.inv.getItemAmount(itemId) < 1) return;
-    // ECO2 14.12.2026: für einen laufenden Tausch reservierte Stück nicht benutzen
-    if (reservationBlocks(c, itemId, 1)) {
-      notify(p, 'red', 'Inventar', RESERVED_TEXT);
-      return;
-    }
-    await dispatchItemUse(p, c, itemId);
-    await refreshInventory(p);
+    if (c) await useItemFromPocket(p, c, itemId);
   });
+}
+
+/**
+ * Benutzen aus der Tasche mit allen Prüfungen des Bestands (inventory_useItem). SLOTINV Phase 2: auch für
+ * inventory_useSlot (slot-events.ts). true = Benutzung wurde ausgelöst.
+ */
+export async function useItemFromPocket(p: IvPlayer, c: Character, itemId: number): Promise<boolean> {
+  if (GetVehiclePedIsIn(p.ped, false) !== 0 && !USABLE_IN_VEHICLE.has(itemId)) return false;
+  if (c.itemUse || c.cuffed) return false;
+  if (c.adminJail || c.cpjail) return false; // Phase 1b: Inventarsperre im Gefängnis
+  if (c.inv.getItemAmount(itemId) < 1) return false;
+  // ECO2 14.12.2026: für einen laufenden Tausch reservierte Stück nicht benutzen
+  if (reservationBlocks(c, itemId, 1)) {
+    notify(p, 'red', 'Inventar', RESERVED_TEXT);
+    return false;
+  }
+  await dispatchItemUse(p, c, itemId);
+  await refreshInventory(p);
+  return true;
 }

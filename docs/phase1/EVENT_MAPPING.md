@@ -111,6 +111,9 @@ Template-Namen wie `laptop_${prefix}_giveCrime` wurden mit den im jeweiligen Mod
 | `inventory_dropgun` | ECO-03 | src/RemoteEvent/Inventory/InventoryEvent.cs:87 | Player | window/inventory/index.js | Analysiert |
 | `inventory_giveItem` | ECO-03 | src/RemoteEvent/Inventory/InventoryEvent.cs:1345 | Player, int itemID, int itemAmount, int accID | window/inventory/index.js | Analysiert |
 | `inventory_moveItem` | ECO-03 | src/RemoteEvent/Inventory/InventoryEvent.cs:1489 | Player, int oldInv, int newInv, int itemID, int itemAmount, int typeID | window/inventory/index.js | Analysiert |
+| `inventory_moveSlot` | ECO-03 (SLOTINV, neu 15.12.2026) | src/server/inventory/slot-events.ts | int fromInv, int fromSlot, int toInv, int toSlot, int amount, int typeId | src/client/modules/inventory.ts | Implementiert (Phase 2) |
+| `inventory_dropSlot` | ECO-03 (SLOTINV, neu 15.12.2026) | src/server/inventory/slot-events.ts | int inv, int slot, int amount, int typeId | src/client/modules/inventory.ts | Implementiert (Phase 2) |
+| `inventory_useSlot` | ECO-03 (SLOTINV, neu 15.12.2026) | src/server/inventory/slot-events.ts | int inv, int slot | src/client/modules/inventory.ts | Implementiert (Phase 2) |
 | `inventory_open_clothMenu` | ECO-03 | src/RemoteEvent/Inventory/InventoryEvent.cs:72 | Player | window/inventory/index.js | Analysiert |
 | `inventory_open_keymenu` | ECO-03 | src/RemoteEvent/Inventory/InventoryEvent.cs:64 | Player | window/inventory/index.js | Analysiert |
 | `inventory_packgun` | ECO-03 | src/RemoteEvent/Inventory/InventoryEvent.cs:120 | Player | window/inventory/index.js | Analysiert |

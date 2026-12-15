@@ -1,6 +1,6 @@
 # SLOTINV – Slot-Inventar mit Schnelltasten (Konzept, 15.12.2026)
 
-Status: **Phase 1 implementiert (15.12.2026)** – Server-Kern (`inventory/slot-layout.ts`, `slot-store.ts`, `slot-config.ts`), Migration V101, Anbindung an `ItemBag`/`CharacterInventory`/Tasche/Rucksack/Geben, Tests `tests/slot-inventory.test.ts`. Limits erst mit `inventory.slotsEnforced` (aus bis Phase 3). Phasen 2–5 offen. Entscheidung: ADR-042.
+Status: **Phase 1 implementiert (15.12.2026)** – Server-Kern (`inventory/slot-layout.ts`, `slot-store.ts`, `slot-config.ts`), Migration V101, Anbindung an `ItemBag`/`CharacterInventory`/Tasche/Rucksack/Geben, Tests `tests/slot-inventory.test.ts`. Limits erst mit `inventory.slotsEnforced` (aus bis Phase 3). **Phase 2 implementiert (15.12.2026):** `inventory/slot-events.ts` (inventory_moveSlot/dropSlot/useSlot über die bestehenden Wege mit Slot-Hinweisen `SlotLayout.setHints`), Slot-Anordnung im Inventar-JSON (`slotLayouts`), Client-Weiterleitung, Tests in `tests/inventory-flow.test.ts`. Phasen 3–5 offen. Entscheidung: ADR-042.
 
 ## 1. Auftrag und Entscheidungen
 
@@ -195,4 +195,13 @@ Grobe Größe: Server ca. 800–1200 Zeilen inklusive Tests, Oberfläche ein Umb
 4. **Anzeige:** keine HUD-Leiste; die Schnelltasten-Slots sind die ersten drei Tasche-Slots mit Tastenbeschriftung
    im Inventar.
 
-Status: Phase 1 umgesetzt, Phasen 2–5 offen.
+Status: Phasen 1–2 umgesetzt, Phasen 3–5 offen.
+
+## 10. Umsetzung Phase 2 (15.12.2026)
+
+- **Slot-Hinweise statt eigener Buchungswege:** Die Slot-Events rufen moveItem/dropItem/useItemFromPocket auf, also dieselben Prüfungen wie bisher. Vorher setzen sie in der Anordnung einen Hinweis, aus welchem Slot genommen und in welchen gelegt wird (`SlotLayout.setHints`); danach werden die Hinweise immer gelöscht. So gibt es keinen zweiten Buchungsweg, und die Mengen-Regel bleibt unverletzlich.
+- **Item und Menge nur vom Server:** Der Client nennt nur Behälter, Slot und Menge; das Item kommt aus der Anordnung des Servers, die Menge ist auf den Stapel begrenzt.
+- **Tausch über Behältergrenzen gibt es nicht:** Ein belegter Ziel-Slot mit anderem Item wird abgelehnt („Der Platz ist belegt!“). Im selben Behälter werden ganze Stapel getauscht.
+- **Lager:** Nur gerade offene Lager mit Behälter (findContainers); Lagerhalle und Spinde werden über spind unterschieden. Anzeige-Lager (Labor-Loot, Szenario) haben keine Anordnung.
+- **Benutzen:** Nur aus der Tasche (wie inventory_useItem). Benutzungen mit Fortschrittsbalken nehmen das Item erst später; dann vom höchsten Stapel desselben Items (Menge stimmt).
+- **Daten für die Oberfläche:** `slotLayouts` im Inventar-JSON: je Behälter `{ limit, quick, stacks: [[Slot, Item, Menge]] }`; Slots ≥ limit sind Überlauf.

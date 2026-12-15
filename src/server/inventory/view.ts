@@ -3,6 +3,8 @@ import { isConnected, type IvPlayer } from '../core/player';
 import { evidenceOf, evidenceTextForIndex, loadAmmoEvidence } from './ammo-evidence';
 import { itemDef } from './catalog';
 import { findContainers, type ContainerKey, type ContainerView } from './containers';
+import { QUICK_SLOTS } from './slot-config';
+import type { SlotLayout } from './slot-layout';
 
 /**
  * Inventar-Daten für Inventory.vue – Portierung von Inventory.getInventory (Öffnen) und
@@ -73,6 +75,34 @@ function backpackEntries(c: Character): InventoryEntry[] {
     } else {
       for (let i = 0; i < n; i++) out.push({ ...e, amount: 1, ammoEvidence: 'Keine Beweisdaten.' });
     }
+  }
+  return out;
+}
+
+/** SLOTINV Phase 2: Anordnung eines Behälters für die Oberfläche */
+export interface SlotLayoutJson {
+  /** Slots im Limit */
+  limit: number;
+  /** Schnelltasten-Slots am Anfang (Tasche: 3 = Tasten „.“ „,“ „-“) */
+  quick: number;
+  /** [Slot, Item-ID, Menge] nach Slot sortiert; Slots ≥ limit sind Überlauf */
+  stacks: [slot: number, itemId: number, amount: number][];
+}
+const layoutJson = (layout: SlotLayout | null | undefined, quick = 0): SlotLayoutJson | null =>
+  layout ? { limit: layout.limit, quick: Math.min(quick, layout.limit), stacks: layout.stacks().map(([s, st]) => [s, st.itemId, st.amount]) } : null;
+
+/** Tasche, Rucksack und offene Lager mit Behälter (Anzeige-Lager wie Loot/Szenario haben keine Anordnung) */
+export function slotLayoutsJson(c: Character, found: ReadonlyMap<ContainerKey, ContainerView>): Record<string, SlotLayoutJson> {
+  const out: Record<string, SlotLayoutJson> = {};
+  const inv = layoutJson(c.inv.items.layout, QUICK_SLOTS);
+  if (inv) out.inventory = inv;
+  if (c.inv.getBackPackSize() >= 0.01) {
+    const bp = layoutJson(c.inv.backpackItems.layout);
+    if (bp) out.backpack = bp;
+  }
+  for (const [key, view] of found) {
+    const l = layoutJson(view.bag?.layout);
+    if (l) out[key] = l;
   }
   return out;
 }
@@ -149,6 +179,8 @@ export async function buildInventory(p: IvPlayer, c: Character, req: InventoryRe
     ownInventory: own,
     accID: req.accID,
     giveItem: req.giveItem,
+    // SLOTINV Phase 2: Slot-Anordnung für die Raster-Oberfläche (Phase 3); die bisherigen Listen bleiben unverändert
+    slotLayouts: slotLayoutsJson(c, own ? found : new Map()),
   };
   return json;
 }

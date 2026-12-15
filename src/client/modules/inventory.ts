@@ -17,6 +17,10 @@ const FORWARD: readonly [local: string, remote: string][] = [
   ['inventory_dropItem', 'inventory_dropItems'],
   ['inventory_dropItem_other', 'inventory_dropItem_other'],
   ['inventory_moveItem', 'inventory_moveItem'],
+  // SLOTINV Phase 2 (15.12.2026): Slot-Events für die Raster-Oberfläche (Server prüft alles, inventory/slot-events.ts)
+  ['inventory_moveSlot', 'inventory_moveSlot'],
+  ['inventory_dropSlot', 'inventory_dropSlot'],
+  ['inventory_useSlot', 'inventory_useSlot'],
   ['inventory_packgun', 'inventory_packgun'],
   ['inventory_open_keymenu', 'inventory_open_keymenu'],
   ['inventory_open_clothMenu', 'inventory_open_clothMenu'],

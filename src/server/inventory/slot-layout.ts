@@ -38,6 +38,21 @@ export const MAX_SLOT_INDEX = 9999;
 
 export class SlotLayout {
   protected readonly slots = new Map<number, SlotStack>();
+  /**
+   * SLOTINV Phase 2: Slot-Hinweise für den nächsten Abgleich. Die Slot-Events (slot-events.ts) laufen über die
+   * bestehenden Wege (moveItem/dropItem/Benutzen mit allen Prüfungen); der Hinweis lenkt nur, AUS welchem Slot der
+   * Abgang und IN welchen Slot der Zugang geht. Die Mengen-Regel bleibt unberührt; der Aufrufer löscht die Hinweise.
+   */
+  private takeHint: number | null = null;
+  private putHint: number | null = null;
+  setHints(take: number | null, put: number | null): void {
+    this.takeHint = take;
+    this.putHint = put;
+  }
+  clearHints(): void {
+    this.takeHint = null;
+    this.putHint = null;
+  }
 
   constructor(protected readonly opts: SlotLayoutOptions) {}
 
@@ -108,6 +123,9 @@ export class SlotLayout {
     if (diff > 0) {
       // Abgang: Überlauf zuerst, dann vom höchsten Slot abwärts
       const own = [...this.slots.entries()].filter(([, st]) => st.itemId === itemId).sort((a, b) => b[0] - a[0]);
+      // Phase 2: gewählter Slot zuerst
+      const hinted = own.findIndex(([s]) => s === this.takeHint);
+      if (hinted > 0) own.unshift(...own.splice(hinted, 1));
       for (const [slot, st] of own) {
         if (diff <= 0) break;
         const n = Math.min(st.amount, diff);
@@ -131,6 +149,21 @@ export class SlotLayout {
 
   /** Zugang ohne Zielslot */
   private place(itemId: number, amount: number): void {
+    // Phase 2: gewählter Ziel-Slot (leer oder gleiches stapelbares Item im Limit); nicht stapelbar nur ein Stück dorthin
+    const h = this.putHint;
+    if (h !== null && this.validTarget(h)) {
+      const st = this.slots.get(h);
+      if (st && st.itemId === itemId && isStackable(itemId)) {
+        this.setSlot(h, { itemId, amount: st.amount + amount });
+        return;
+      }
+      if (!st) {
+        const n = isStackable(itemId) ? amount : 1;
+        this.setSlot(h, { itemId, amount: n });
+        if (n === amount) return;
+        amount -= n;
+      }
+    }
     if (isStackable(itemId)) {
       const s = this.stackInLimit(itemId);
       if (s >= 0) {
@@ -254,7 +287,7 @@ export class SlotLayout {
 
   /** Kopie ohne Speicherung (Tausch-Simulation) */
   copy(): SlotLayout {
-    const x = new SlotLayout(this.opts);
+    const x = new SlotLayout(this.opts); // ohne Hinweise
     for (const [s, st] of this.slots) x.slots.set(s, { ...st });
     return x;
   }

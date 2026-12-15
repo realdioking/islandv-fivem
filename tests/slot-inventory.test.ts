@@ -168,6 +168,36 @@ describe('SlotLayout – verschieben, teilen, zusammenführen, tauschen', () => 
   });
 });
 
+describe('SlotLayout – Slot-Hinweise (Phase 2)', () => {
+  it('Abgang aus dem Hinweis-Slot, Zugang in den Hinweis-Slot; danach wieder Standard', () => {
+    const l = layout(6);
+    l.sync(1, 2);
+    l.move(0, 4, 1); // 0:1, 4:1
+    l.setHints(0, null);
+    l.sync(1, 1);
+    expect(view(l)).toEqual([[4, 1, 1]]);
+    l.clearHints();
+    l.setHints(null, 5);
+    l.sync(2, 3);
+    expect(view(l)).toEqual([[4, 1, 1], [5, 2, 3]]);
+    l.setHints(null, 5); // belegt mit anderem Item → normaler Platz
+    l.sync(3, 1);
+    expect(view(l)).toEqual([[0, 3, 1], [4, 1, 1], [5, 2, 3]]);
+    l.clearHints();
+    l.sync(2, 4); // ohne Hinweis auf den vorhandenen Stapel
+    expect(view(l)).toEqual([[0, 3, 1], [4, 1, 1], [5, 2, 4]]);
+  });
+  it('nicht stapelbar: nur ein Stück in den Hinweis-Slot, Rest normal; Hinweis außerhalb des Limits wird ignoriert', () => {
+    const l = layout(4);
+    l.setHints(null, 3);
+    l.sync(375, 2);
+    expect(view(l)).toEqual([[0, 375, 1], [3, 375, 1]]);
+    l.setHints(null, 9);
+    l.sync(1, 1);
+    expect(view(l)).toEqual([[0, 375, 1], [1, 1, 1], [3, 375, 1]]);
+  });
+});
+
 describe('Charakter-Inventar mit Slots', () => {
   it('Tasche: 25 Slots, +5 je Stufe der Gewichts-Tasche; Startbelegung Weste auf „.“, Verband auf „,“', async () => {
     pocketRows = [

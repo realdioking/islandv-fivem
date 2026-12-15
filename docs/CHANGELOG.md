@@ -10,6 +10,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Slot-Inventar Phase 2 (Slot-Events)
+
+- Neu (noch nicht sichtbar): Der Server versteht jetzt Slot-Vorgänge: verschieben, teilen, zusammenführen und tauschen in einen bestimmten Slot, wegwerfen und benutzen aus einem bestimmten Slot. Alle bisherigen Prüfungen gelten weiter (offenes Lager, Gewicht, Fesseln, Tausch-Reservierungen usw.). Die Oberfläche dazu kommt mit Phase 3.
+
 ## 15.12.2026 – DMV-Lizenzvergabe, Streifen-Sicht, Special-Unit-Zugriff, Übersicht der Staatsfraktions-Apps
 
 - Behoben: Die Lizenzvergabe im DMV-Tablet war nicht scrollbar (Jagdschein abgeschnitten). Jetzt scrollt die Liste, in beiden Designs.

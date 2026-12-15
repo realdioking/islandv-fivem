@@ -502,3 +502,91 @@ describe('Benutzen: Verbrauchsmaterial', () => {
     expect(a.itemUse).toBe(false);
   });
 });
+
+describe('SLOTINV Phase 2: Slot-Events', () => {
+  const pocket = () => a.inv.items.layout!.stacks().map(([s, st]) => [s, st.itemId, st.amount]);
+  const backpack = () => a.inv.backpackItems.layout!.stacks().map(([s, st]) => [s, st.itemId, st.amount]);
+  beforeEach(async () => {
+    // frühere Tests lassen Fesseln stehen; die Fake-Uhr der Benutzen-Tests stellt die Event-Ratenbegrenzung in die Zukunft
+    Object.assign(a, { cuffed: false, policeCuffed: false, adminJail: false, cpjail: false });
+    (await import('../src/server/core/events')).clearPlayerEventState(a.player);
+  });
+
+  it('innerhalb der Tasche: verschieben, teilen, zusammenführen, tauschen – Mengen bleiben', async () => {
+    a.inv.addItem(1, 4);
+    a.inv.addItem(2, 1);
+    expect(pocket()).toEqual([[3, 1, 4], [4, 2, 1]]);
+    await fire(1, 'inventory_moveSlot', 0, 3, 0, 0, 4, 0); // auf Schnelltaste „.“
+    expect(pocket()).toEqual([[0, 1, 4], [4, 2, 1]]);
+    await fire(1, 'inventory_moveSlot', 0, 0, 0, 7, 1, 0); // teilen
+    expect(pocket()).toEqual([[0, 1, 3], [4, 2, 1], [7, 1, 1]]);
+    await fire(1, 'inventory_moveSlot', 0, 7, 0, 0, 1, 0); // zusammenführen
+    expect(pocket()).toEqual([[0, 1, 4], [4, 2, 1]]);
+    await fire(1, 'inventory_moveSlot', 0, 4, 0, 0, 1, 0); // tauschen
+    expect(pocket()).toEqual([[0, 2, 1], [4, 1, 4]]);
+    expect([a.inv.getItemAmount(1), a.inv.getItemAmount(2)]).toEqual([4, 1]);
+    await fire(1, 'inventory_moveSlot', 0, 4, 0, 0, 2, 0); // Teilmenge auf fremdes Item
+    expect(notes(1).at(-1)!.text).toBe('Der Platz ist belegt – nur ganze Stapel lassen sich tauschen.');
+    expect(pocket()).toEqual([[0, 2, 1], [4, 1, 4]]);
+  });
+
+  it('Tasche → Rucksack: aus genau diesem Slot, in genau diesen Slot, mit allen Platzregeln', async () => {
+    a.inv.addItem(238);
+    a.inv.addItem(1, 4);
+    await fire(1, 'inventory_moveSlot', 0, 4, 0, 9, 2, 0); // zwei Stapel Brot: 4:2, 9:2
+    expect(pocket()).toEqual([[3, 238, 1], [4, 1, 2], [9, 1, 2]]);
+    await fire(1, 'inventory_moveSlot', 0, 4, 1, 6, 1, 0);
+    expect(pocket()).toEqual([[3, 238, 1], [4, 1, 1], [9, 1, 2]]); // aus Slot 4, nicht vom höchsten
+    expect(backpack()).toEqual([[6, 1, 1]]);
+    expect([a.inv.getItemAmount(1), a.inv.getBackpackItemAmount(1)]).toEqual([3, 1]);
+    expect(executed.filter((e) => e.sql.includes('log_itemmove')).map((e) => e.params)).toEqual([[100, 0, 1, 0, 1, 1]]);
+    // Ziel belegt mit anderem Item → nichts
+    a.inv.addBackpackItem(2, 1);
+    const stone = backpack().find((x) => x[1] === 2)![0]!;
+    await fire(1, 'inventory_moveSlot', 0, 9, 1, stone, 1, 0);
+    expect(notes(1).at(-1)!.text).toBe('Der Platz ist belegt!');
+    expect(a.inv.getItemAmount(1)).toBe(3);
+    // Platzregel des Rucksacks greift weiter (kein Rucksack in den Rucksack)
+    a.inv.addItem(25);
+    await fire(1, 'inventory_moveSlot', 0, 3, 1, 10, 1, 0);
+    expect(notes(1).at(-1)!.text).toBe('Ein Rucksack passt nicht in einen Rucksack!');
+    expect(a.inv.getItemAmount(238)).toBe(1);
+  });
+
+  it('Item und Menge nur aus der Server-Anordnung: leerer Slot, zu viel, ungültige Nummern, Lager nicht offen', async () => {
+    a.inv.addItem(1, 2);
+    await fire(1, 'inventory_moveSlot', 0, 5, 0, 6, 1, 0); // leer
+    await fire(1, 'inventory_moveSlot', 0, 3, 0, 6, 3, 0); // mehr als im Stapel
+    await fire(1, 'inventory_moveSlot', 0, 3, 0, 99_999, 1, 0); // außerhalb
+    await fire(1, 'inventory_moveSlot', 0, 3, 2, 0, 1, 5); // Kofferraum nicht offen
+    await fire(1, 'inventory_moveSlot', 0, 3, 1, 0, 1, 0); // kein Rucksack
+    expect(pocket()).toEqual([[3, 1, 2]]);
+    a.itemUse = true;
+    await fire(1, 'inventory_moveSlot', 0, 3, 0, 6, 1, 0);
+    expect(pocket()).toEqual([[3, 1, 2]]);
+  });
+
+  it('wegwerfen aus genau diesem Slot; benutzen nur aus der Tasche', async () => {
+    a.inv.addItem(1, 4);
+    await fire(1, 'inventory_moveSlot', 0, 3, 0, 8, 2, 0);
+    await fire(1, 'inventory_dropSlot', 0, 3, 5, 0); // Menge auf den Stapel begrenzt
+    expect(pocket()).toEqual([[8, 1, 2]]);
+    expect(a.inv.getItemAmount(1)).toBe(2);
+    await fire(1, 'inventory_dropSlot', 0, 4, 1, 0); // leerer Slot → nichts
+    expect(a.inv.getItemAmount(1)).toBe(2);
+    const SE = await import('../src/server/inventory/slot-events');
+    expect(await SE.useSlot(a.player, a, 1, 0)).toBe(false); // Rucksack: nicht direkt benutzbar
+    expect(await SE.useSlot(a.player, a, 0, 2)).toBe(false); // leer
+  });
+
+  it('Slot-Anordnung im Inventar-JSON (Tasche mit 3 Schnelltasten-Slots, Rucksack)', async () => {
+    a.inv.addItem(238);
+    a.inv.addItem(1, 2);
+    a.inv.addBackpackItem(2, 1);
+    await fire(1, 'inventory_requestData');
+    expect(lastData(1).slotLayouts).toEqual({
+      inventory: { limit: 25, quick: 3, stacks: [[3, 238, 1], [4, 1, 2]] },
+      backpack: { limit: 20, quick: 0, stacks: [[0, 2, 1]] }, // Rucksack 238: 20 Slots
+    });
+  });
+});
