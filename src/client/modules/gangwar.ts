@@ -19,43 +19,7 @@ function removeZone(): void {
   if (customBlip !== null && blipDim !== 0) SetBlipDisplay(customBlip, 0);
 }
 
-/**
- * Gang-Gebiete (Server fraction/territories.ts, 12.12.2026): Radius-Blips in der Fraktionsfarbe für alle Spieler.
- * Der Server schickt bei Login und jedem Besitzwechsel die komplette Liste; alte Blips werden ersetzt.
- */
-const territoryBlips: number[] = [];
-interface TerritoryBlip {
-  x: number;
-  y: number;
-  z: number;
-  radius: number;
-  color: number;
-}
-export function parseTerritoryBlips(json: unknown): TerritoryBlip[] {
-  try {
-    const list = JSON.parse(String(json)) as unknown;
-    if (!Array.isArray(list)) return [];
-    return list
-      .map((t: Record<string, unknown>) => ({ x: Number(t.x), y: Number(t.y), z: Number(t.z), radius: Number(t.radius), color: Number(t.color) }))
-      .filter((t) => [t.x, t.y, t.z, t.radius, t.color].every(Number.isFinite) && t.radius > 0)
-      .slice(0, 100);
-  } catch {
-    return [];
-  }
-}
-function setTerritoryBlips(json: unknown): void {
-  for (const b of territoryBlips.splice(0)) if (DoesBlipExist(b)) RemoveBlip(b);
-  for (const t of parseTerritoryBlips(json)) {
-    const b = AddBlipForRadius(t.x, t.y, t.z, Math.min(5000, t.radius));
-    SetBlipColour(b, t.color);
-    SetBlipAlpha(b, 80);
-    SetBlipAsShortRange(b, false);
-    territoryBlips.push(b);
-  }
-}
-
 export function initGangwar(): void {
-  onEvent('territory_blips', setTerritoryBlips);
   onEvent('player_blips', (x: number, y: number, text: string, dim: number) => {
     if (customBlip !== null) return;
     const b = AddBlipForCoord(Number(x), Number(y), 0);

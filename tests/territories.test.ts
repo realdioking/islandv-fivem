@@ -176,13 +176,8 @@ describe('Gebiete und Besitz', () => {
     await G.tickShopFight(fight);
     expect(T.territoryOwner(3)).toBe(13);
     expect(notes(4)).toContain('Ihr kontrolliert jetzt das Gebiet Schrottplatz!');
-    const blips = emitted.filter((e) => e.name === 'territory_blips' && e.target === -1);
-    expect(blips).toHaveLength(1);
-    const payload = JSON.parse(String(blips[0]!.args[0])) as { id: number; color: number; owner: string }[];
-    expect(payload).toEqual([
-      expect.objectContaining({ id: 3, color: 7, owner: 'Vagos' }),
-      expect.objectContaining({ id: 4, color: T.NEUTRAL_BLIP_COLOR, owner: '' }),
-    ]);
+    // TERRNOBLIP 15.12.2026: keine Gebietskreise auf der Karte mehr
+    expect(emitted.some((e) => e.name === 'territory_blips')).toBe(false);
     expect(executed.some((e) => e.sql.includes('INSERT INTO `gang_territory`') && e.params[0] === 3 && e.params[1] === 13)).toBe(true);
   });
   it('Laden aus der DB; fehlende Tabelle → nur im Speicher, kein Schreibversuch', async () => {

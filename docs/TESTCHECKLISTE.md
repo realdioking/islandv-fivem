@@ -798,6 +798,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Gefesselte Person von hinten entfesseln: nach der Entfessel-Animation keine Hände-auf-dem-Rücken-Haltung mehr, Person läuft normal
 - [ ] Stadt: keine Fußgänger, kein fahrender Verkehr; geparkte Autos stehen weiter am Straßenrand und lassen sich mit Dietrich aufbrechen
 - [ ] Laden-/Job-NPCs stehen weiter an ihrem Platz
+- [ ] Karte: keine Kreise der Gang-Gebiete mehr; `/gebiete` zeigt weiter Besitzer
 - [ ] Admin (Admindienst oder F7): Nametag zeigt „Vorname Nachname (Accountname) [Charakter-ID] Frak X“
 - [ ] Spieler in eine Fraktion einladen/entlassen → Fraktions-ID im Admin-Nametag ändert sich sofort
 

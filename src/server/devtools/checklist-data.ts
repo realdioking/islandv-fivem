@@ -4041,6 +4041,14 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
+       "id": "1kbi0tf",
+       "text": "Karte: keine Kreise der Gang-Gebiete mehr; `/gebiete` zeigt weiter Besitzer",
+       "done": false,
+       "run": [
+        "/gebiete"
+       ]
+      },
+      {
        "id": "8wj1zf",
        "text": "Admin (Admindienst oder F7): Nametag zeigt „Vorname Nachname (Accountname) [Charakter-ID] Frak X“",
        "done": false

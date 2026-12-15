@@ -2,8 +2,6 @@ import { logAdmin } from '../admin/log';
 import { characters, type Character } from '../character/character';
 import { command, tryInt } from '../chat/registry';
 import { db, type Queryable } from '../core/db';
-import { emitAll } from '../core/events';
-import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
@@ -42,8 +40,8 @@ import { logService } from './service-log';
  *   Text „Gebietsschutzgeld: <Name>“).
  * - RP-Aktion `/schutzgeld` am Laden im eigenen Gebiet: Bargeld für das Mitglied, Cooldown je Laden (2 h), erhöht die
  *   Heat der Gang, mit Chance eine Meldung samt ungefährem Gebiet an SAPD/FIB im Dienst.
- * - Karte: Radius-Blips in der Fraktionsfarbe für alle Spieler (wie die Laden-Blips des Bestands, die schon in der
- *   Farbe der Schutzgeld-Fraktion für alle sichtbar sind). Neu bei Besitzwechsel per `territory_blips` an alle.
+ * - Karte: keine Gebietskreise mehr (TERRNOBLIP 15.12.2026, Betreiber: „die Kartenkreise sollen raus“). Besitz und
+ *   Status zeigt `/gebiete`; die Laden-Blips in der Farbe der Schutzgeld-Fraktion bleiben (Bestand).
  * - Übersicht: `/gebiete` (alle: Besitzer; Gang-Mitglieder zusätzlich Wert, Status, Einnahmen der letzten 24 h).
  *   Admin: `/gebiet setzen <Gebiet-ID> <Fraktions-ID|0>` (Recht `gebiete.setOwner`, Standard Rang 7, Admin-Log).
  */
@@ -52,11 +50,6 @@ const log = createLogger('territories');
 const CATEGORY = 'Gebiete';
 export const TERRITORY_LOG_PREFIX = 'Gebietsschutzgeld: ';
 const TICK_MS = 60_000;
-/**
- * Blipfarbe neutraler Gebiete. 15.12.2026 (Betreibermeldung mit Kartenbild: „komische weiße Kreise“): vorher 39 (grau) –
- * bei Deckkraft 80 auf der dunklen Karte wirkte das weiß. Jetzt 1 (rot), passend zu den roten Gebietsmarkern.
- */
-export const NEUTRAL_BLIP_COLOR = 1;
 const SHOP_RANGE = 3;
 // ARMYPAT 14.12.2026: Empfängerliste POLICE entfällt – Empfänger bestimmt fraction/state-alerts.ts (SAPD/FIB im Dienst wie bisher)
 /** Meldungsgebiet an die Polizei: Verschiebung/Radius (m), Anzeigedauer (s); ID-Bereich getrennt von heat.ts */
@@ -136,19 +129,6 @@ export const payoutFor = (t: Territory, fractionId: number): number => roundMone
 const onlineMembers = (fractionId: number) => [...characters.values()].filter((c) => c.fractionId === fractionId && isConnected(c.player));
 const fracName = (id: number) => fractionById(id)?.name ?? `Fraktion ${id}`;
 
-/* ---------- Karte ---------- */
-
-export function blipPayload(): string {
-  return JSON.stringify(
-    allTerritories().map((t) => {
-      const owner = territoryOwner(t.id);
-      const f = owner > 0 ? fractionById(owner) : undefined;
-      return { id: t.id, name: t.name, x: t.pos.x, y: t.pos.y, z: t.pos.z, radius: t.radius, color: f ? f.blipColor : NEUTRAL_BLIP_COLOR, owner: f ? f.name : '' };
-    }),
-  );
-}
-export const broadcastBlips = (): void => emitAll('territory_blips', blipPayload());
-
 /* ---------- Besitz ---------- */
 
 export async function loadTerritories(q: Queryable = db()): Promise<number> {
@@ -194,7 +174,6 @@ export async function setTerritoryOwner(id: number, fractionId: number, now = ne
   else owners.delete(id);
   accrued.delete(id);
   await persistOwner(id, o);
-  broadcastBlips();
   return true;
 }
 
@@ -381,7 +360,6 @@ export function registerTerritories(): void {
   every('territoryIncome', TICK_MS, async () => {
     await incomeTick();
   });
-  hooks.characterLoaded.add('territories', (p) => p.triggerEvent('territory_blips', blipPayload()));
   command('/gebiete', async ({ p, c }) => showOverview(p, c));
   command('/schutzgeld', ({ p, c }) => {
     const err = collectProtection(c);
