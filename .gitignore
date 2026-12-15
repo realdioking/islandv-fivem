@@ -12,6 +12,8 @@ ui/public/icons/**
 !ui/public/icons/laptop/justice.svg
 !ui/public/icons/laptop/islapic.svg
 !ui/public/icons/laptop/contracts.svg
+!ui/public/icons/laptop/streifen.svg
+!ui/public/icons/laptop/einsatz.svg
 !ui/public/icons/smartphone/races.svg
 !ui/public/icons/smartphone/competitions.svg
 !ui/public/icons/items/other/dirtymoney.png
