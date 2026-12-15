@@ -5,6 +5,11 @@ import type { Character } from './character';
  * stopAnimationInstant, mustStopAnimation. RAGE player.PlayAnimation wurde serverseitig synchronisiert;
  * in FiveM spielt der Client die Animation (iv:anim:play), OneSync überträgt sie an alle.
  * Das Animationsmenü, Laufstile und Tragen folgen mit PLY-04.
+ *
+ * ACTIONLOCK 15.12.2026: Animationen mit `freeze` (zeitgesteuerte Item-Nutzungen) sperren zusätzlich über
+ * player_actionLock. player_freeze allein setzt jedes Fensterschließen im Client zurück (windows.js dismiss) – wer
+ * während der Nutzung Telefon/Tablet/Funk schloss, konnte sonst laufen. Jede Stelle, die die Sperre hier aufhebt,
+ * hebt beide auf.
  */
 export interface PlayAnimationOptions {
   flag?: number;
@@ -34,10 +39,12 @@ export function playAnimation(c: Character, dict: string, name: string, opts: Pl
   if (freeze) {
     p.triggerEvent('player_itemUse', true);
     p.triggerEvent('player_freeze', freeze);
+    p.triggerEvent('player_actionLock', true);
   }
   if (duration !== -1) {
     setTimeout(() => {
       p.triggerEvent('player_freeze', false);
+      if (freeze) p.triggerEvent('player_actionLock', false);
       if (c.animation) {
         if (!ignoreitemuse) c.itemUse = false;
         stopAnimation(c);
@@ -57,6 +64,7 @@ export function playAnimationLoop(c: Character, dict: string, name: string, flag
   p.triggerEvent('iv:anim:play', dict, name, flag, true);
   c.animation = true;
   p.triggerEvent('player_freeze', freeze);
+  if (freeze) p.triggerEvent('player_actionLock', true); // Ende über stopAnimation*
   setTimeout(() => playAnimationLoop(c, dict, name, flag, freeze), 1000);
 }
 
@@ -69,6 +77,7 @@ export function stopAnimation(c: Character): void {
   c.animation = false;
   c.itemUse = false;
   p.triggerEvent('player_freeze', false);
+  p.triggerEvent('player_actionLock', false);
   p.setShared('anim', false);
   emitNet('Client:SyncStopAnim', -1, p.id);
 }
@@ -82,6 +91,7 @@ export function stopAnimationInstant(c: Character): void {
   c.animation = false;
   c.itemUse = false;
   p.triggerEvent('player_freeze', false);
+  p.triggerEvent('player_actionLock', false);
   p.setShared('anim', false);
   emitNet('Client:SyncStopAnimInstant', -1, p.id);
 }
@@ -99,6 +109,7 @@ export function stopAnimationSmooth(c: Character): void {
   c.animation = false;
   c.itemUse = false;
   p.triggerEvent('player_freeze', false);
+  p.triggerEvent('player_actionLock', false);
   p.setShared('anim', false);
   emitNet('Client:SyncStopAnim', -1, p.id);
 }
@@ -110,5 +121,6 @@ export function mustStopAnimation(c: Character): void {
   stopAnimation(c);
   c.animation = false;
   p.triggerEvent('player_freeze', false);
+  p.triggerEvent('player_actionLock', false);
   p.setShared('anim', false);
 }

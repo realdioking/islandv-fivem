@@ -190,6 +190,7 @@ export async function selectCharacter(p: IvPlayer, charId: number): Promise<bool
   applySkin(p, c); // Character.load
   p.triggerEvent('chat_enable');
   p.triggerEvent('freeze_set', false);
+  p.triggerEvent('player_actionLock', false);
   p.triggerEvent('mouse_disable');
   p.triggerEvent('radar_enable');
   p.triggerEvent('cam_stop');

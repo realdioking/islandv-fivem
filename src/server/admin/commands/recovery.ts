@@ -54,6 +54,7 @@ function clearDeathClient(t: Character, deathscreenFirst: boolean): void {
   tp.setShared('dead', false);
   tp.setShared('stabilisiert', false);
   tp.setShared('player_freeze', false);
+  tp.triggerEvent('player_actionLock', false);
   // /revive: zuerst Deathscreen schließen, dann player_setDeath (Bestand-Kommentar); /reviveall in alter Reihenfolge
   if (deathscreenFirst) tp.triggerEvent('window_force', 'Deathscreen');
   tp.triggerEvent('player_setDeath', false);
@@ -121,6 +122,7 @@ export function registerRecoveryCommands(): void {
     t.policeCuffed = false;
     t.player.triggerEvent('player_setCuffed', false);
     t.player.triggerEvent('player_freeze', false);
+    t.player.triggerEvent('player_actionLock', false);
     stopAnimation(t);
     notify(p, 'green', 'Entfesseln', `Du hast ${rpLabel(t)} entfesselt!`);
     logAdmin(p, 'Entfesseln', `${rpLabel(c)} hat ${rpLabel(t)} entfesselt!`, true);

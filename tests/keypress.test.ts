@@ -161,6 +161,26 @@ describe('Tasten (PLY-06)', () => {
     expect(to(2, 'Client:StopAnimInstant')).toHaveLength(0);
   });
 
+  it('ACTIONLOCK: E löst die Aktionssperre sofort; Animation mit freeze sperrt und entsperrt beide Wege', async () => {
+    c2.itemUse = true;
+    await press(2, 'press_eWeste');
+    expect(to(2, 'player_actionLock').map((e) => e.args)).toEqual([[false]]);
+    emitted.length = 0;
+    const A = await import('../src/server/character/animation');
+    A.playAnimation(c2, 'dict', 'anim', { duration: -1, freeze: true });
+    expect(to(2, 'player_actionLock').map((e) => e.args)).toEqual([[true]]);
+    expect(to(2, 'player_freeze').map((e) => e.args)).toEqual([[true]]);
+    c2.itemUse = false;
+    A.stopAnimationInstant(c2);
+    expect(to(2, 'player_actionLock').map((e) => e.args)).toEqual([[true], [false]]);
+    expect(to(2, 'player_freeze').map((e) => e.args)).toEqual([[true], [false]]);
+    emitted.length = 0;
+    A.playAnimation(c2, 'dict', 'anim', { duration: -1 }); // ohne freeze: keine Aktionssperre
+    expect(to(2, 'player_actionLock')).toEqual([]);
+    c2.itemUse = false;
+    A.stopAnimationInstant(c2);
+  });
+
   it('Zeigen wird an andere Spieler verteilt, nicht an sich selbst', async () => {
     await press(1, 'fpsync.update', 0.5, 0.25);
     expect(to(2, 'fpsync.update').at(-1)!.args).toEqual([1, 0.5, 0.25]);

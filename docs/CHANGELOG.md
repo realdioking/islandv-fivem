@@ -10,6 +10,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Sperre bei Aktionen mit Fortschrittsbalken
+
+- Behoben: Bei Item-Verkäufer, Labor-Aufbruch, Schlosswechsel und Item-Nutzungen mit Fortschrittsbalken (Reparatur-Kit, GPS, Alarmanlage, Peilsender, Verbandskasten …) hob das Schließen von Telefon, Tablet oder Funk die Bewegungssperre auf. Jetzt bleibt sie bis zum Ende; E bricht ab und gibt sofort frei.
+
 ## 15.12.2026 – Dealer-Verkauf
 
 - Geändert: Beim Verkauf an einen Dealer schließt sich das Menü. Bis zum Ende kannst du dich nicht bewegen; E bricht ab, Funk, Telefon und Tablet gehen weiter.

@@ -617,5 +617,9 @@ describe('Item-Händler', () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(notes(1)).toContain('Verkauf abgebrochen.');
     expect(a.inv.getItemAmount(28)).toBe(1);
+    // ACTIONLOCK 15.12.2026: Sperre über player_actionLock (Fensterschließen hebt sie nicht auf), je Lauf gesetzt und gelöst
+    const locks = emitted.filter((e) => e.target === 1 && e.name === 'player_actionLock').map((e) => e.args);
+    expect(locks).toEqual([[true], [false], [true], [false]]);
+    expect(emitted.some((e) => e.target === 1 && e.name === 'player_freeze' && e.args[0] === true)).toBe(false);
   });
 });

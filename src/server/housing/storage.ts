@@ -520,20 +520,20 @@ function useKeyChange(p: IvPlayer, c: Character): void {
   const task = c.task;
   p.triggerEvent('progress_visible', true);
   p.triggerEvent('progress_value', durationMs / 1000);
-  if (t.freeze) p.triggerEvent('player_freeze', true);
+  if (t.freeze) p.triggerEvent('player_actionLock', true); // ACTIONLOCK 15.12.2026: nicht durch Fensterschließen aufhebbar
   setTimeout(() => {
     if (!isConnected(p) || c.task !== task || c.dead || p.health <= 0) return;
     // Audit 12.12.2026: Schlösser erneut prüfen – in den 10 s weggelegt, wurde sonst gratis gewechselt
     if (c.inv.getItemAmount(ITEM_KEY_CHANGE) < lockAmount) {
       c.itemUse = false;
       p.triggerEvent('player_itemUse', false);
-      if (t.freeze) p.triggerEvent('player_freeze', false);
+      if (t.freeze) p.triggerEvent('player_actionLock', false);
       p.triggerEvent('progress_visible', false);
       return notify(p, 'red', 'Mechaniker', 'Du hast nicht genug Schlösser!');
     }
     c.inv.takeItem(ITEM_KEY_CHANGE, lockAmount);
     p.triggerEvent('player_itemUse', false);
-    if (t.freeze) p.triggerEvent('player_freeze', false);
+    if (t.freeze) p.triggerEvent('player_actionLock', false);
     c.itemUse = false;
     notify(p, 'green', 'Mechaniker', t.text);
     p.triggerEvent('progress_visible', false);

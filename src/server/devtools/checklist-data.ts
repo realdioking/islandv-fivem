@@ -4322,6 +4322,11 @@ export const CHECKLIST_DATA: ChecklistData = {
        "id": "1ndxrci",
        "text": "E bricht ab („Verkauf abgebrochen.“), danach sofort wieder frei; nach regulärem Ende ebenfalls frei",
        "done": false
+      },
+      {
+       "id": "2fd1ol",
+       "text": "Gleiches bei Item-Verkäufer (Rohstoffe), Labor aufbrechen, Schlösser wechseln, Reparatur-Kit/GPS/Alarmanlage/Peilsender/Detektor, Verbandskasten: Telefon/Tablet öffnen und schließen → weiterhin gesperrt; E bricht ab und gibt sofort frei",
+       "done": false
       }
      ]
     }

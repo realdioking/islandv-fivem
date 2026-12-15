@@ -946,7 +946,7 @@ Template-Namen wie `laptop_${prefix}_giveCrime` wurden mit den im jeweiligen Mod
 | `player_freezePosition` | 4 | CharacterHandler.cs, FishingEvent.cs, PressEEvent.cs | player/index.js | Analysiert |
 | `player_itemUse` | 31 | CharacterHandler.cs, NativeUIGeneralEvent.cs, ItemTools.cs … | player/player.js | Analysiert |
 | `player_jobfreeze` | 4 | NativeUICarWashEvent.cs, JobEvent.cs | player/index.js | Analysiert |
-| `player_actionLock` | – (neu 15.12.2026, DEALERSELL) | src/server/fraction/drug-dealer.ts | src/client/core/player-state.ts | Implementiert |
+| `player_actionLock` | – (neu 15.12.2026, DEALERSELL/ACTIONLOCK) | drug-dealer.ts, character/animation.ts (freeze), itemseller.ts, laboratory.ts, housing/storage.ts, vehicle-items.ts; gelöst auch bei E-Abbruch, Behandlung, Admin-Revive/Entfesseln, Charakter geladen | src/client/core/player-state.ts | Implementiert |
 | `player_loadData` | 1 | CharacterHandler.cs | player/player.js | Analysiert |
 | `player_meleeHit` | 1 | PlayerMeleeEvents.cs | **kein Client-Handler** | Analysiert |
 | `player_refresh` | 1 | PressPEvent.cs | player/index.js | Analysiert |

@@ -61,7 +61,10 @@ const inVehicle = (p: IvPlayer) => GetVehiclePedIsIn(p.ped, false) !== 0;
 const finish = (p: IvPlayer, c: Character, unfreeze = false) => {
   c.itemUse = false;
   p.triggerEvent('progress_visible', false);
-  if (unfreeze) p.triggerEvent('player_freeze', false);
+  if (unfreeze) {
+    p.triggerEvent('player_freeze', false);
+    p.triggerEvent('player_actionLock', false); // ACTIONLOCK 15.12.2026 (gesetzt über playAnimation freeze)
+  }
 };
 
 /** Items 2 und 366 */

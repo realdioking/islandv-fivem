@@ -354,6 +354,7 @@ export async function respawnCharacter(c: Character): Promise<void> {
   p.triggerEvent('window_force', 'Deathscreen');
   p.triggerEvent('chat_enable');
   p.triggerEvent('player_freeze', false);
+  p.triggerEvent('player_actionLock', false);
   p.triggerEvent('player_setDeath', false);
   p.triggerEvent('mouse_set', false);
   stopAnimation(c);
@@ -449,6 +450,7 @@ export async function revive(medic: Character, patient: Character): Promise<void
   notify(p, 'green', 'Behandlung', `${rpName(patient)} wurde behandelt!`);
   stopAnimation(patient);
   t.triggerEvent('player_freeze', false);
+  t.triggerEvent('player_actionLock', false);
   t.setShared('dead', false);
   t.setShared('stabilisiert', false);
   t.triggerEvent('window_force', 'Deathscreen');

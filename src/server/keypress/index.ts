@@ -163,6 +163,7 @@ export function registerKeypress(): void {
     c.task += 1;
     stopAnimationSmooth(c);
     p.triggerEvent('progress_visible', false);
+    p.triggerEvent('player_actionLock', false); // ACTIONLOCK 15.12.2026: Abbruch löst die Sperre sofort
     // Nicht eingereiht: Abbruch muss einen laufenden, wartenden Handler (Dealer-Verkauf) sofort erreichen; rein synchron.
   }, { serial: false });
 

@@ -246,7 +246,7 @@ export function torchAtLab(p: IvPlayer, c: Character, now = new Date()): boolean
   const task = c.task;
   c.inv.takeItem(TORCH_ITEM, 1);
   c.itemUse = true;
-  p.triggerEvent('player_freeze', true);
+  p.triggerEvent('player_actionLock', true); // ACTIONLOCK 15.12.2026: nicht durch Fensterschließen aufhebbar
   p.triggerEvent('player_itemUse', true);
   p.triggerEvent('progress_visible', true);
   p.triggerEvent('progress_value', BREAK_MS() / 1000);
@@ -261,7 +261,7 @@ export function torchAtLab(p: IvPlayer, c: Character, now = new Date()): boolean
     breakIn.delete(lab.id);
     if (isConnected(p)) {
       p.triggerEvent('progress_visible', false);
-      p.triggerEvent('player_freeze', false);
+      p.triggerEvent('player_actionLock', false);
       p.triggerEvent('player_itemUse', false);
     }
     c.itemUse = false;

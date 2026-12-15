@@ -189,7 +189,7 @@ export function sellWithProgress(c: Character, itemId: number, found: { s?: Item
   c.itemUse = true;
   c.task += 1;
   const task = c.task;
-  p.triggerEvent('player_freeze', true);
+  p.triggerEvent('player_actionLock', true); // ACTIONLOCK 15.12.2026: nicht durch Fensterschließen aufhebbar
   p.triggerEvent('player_itemUse', true);
   p.triggerEvent('progress_visible', true);
   const perItem = S_SELL_SECONDS.get();
@@ -197,7 +197,7 @@ export function sellWithProgress(c: Character, itemId: number, found: { s?: Item
   setTimeout(() => {
     if (!isConnected(p)) return;
     p.triggerEvent('progress_visible', false);
-    p.triggerEvent('player_freeze', false);
+    p.triggerEvent('player_actionLock', false);
     p.triggerEvent('player_itemUse', false);
     if (c.task !== task) {
       notify(p, 'red', 'Händler', 'Verkauf abgebrochen.');
