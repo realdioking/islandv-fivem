@@ -22,7 +22,21 @@ Object.assign(globalThis, {
   NetworkSetFriendlyFireOption: rec('NetworkSetFriendlyFireOption'),
   SetCanAttackFriendly: rec('SetCanAttackFriendly'),
   PlayerPedId: () => ped,
+  // NONPC 15.12.2026
+  SetGarbageTrucks: rec('SetGarbageTrucks'),
+  SetRandomBoats: rec('SetRandomBoats'),
+  SetRandomTrains: rec('SetRandomTrains'),
+  SetPedDensityMultiplierThisFrame: rec('SetPedDensityMultiplierThisFrame'),
+  SetScenarioPedDensityMultiplierThisFrame: rec('SetScenarioPedDensityMultiplierThisFrame'),
+  SetVehicleDensityMultiplierThisFrame: rec('SetVehicleDensityMultiplierThisFrame'),
+  SetRandomVehicleDensityMultiplierThisFrame: rec('SetRandomVehicleDensityMultiplierThisFrame'),
+  SetParkedVehicleDensityMultiplierThisFrame: rec('SetParkedVehicleDensityMultiplierThisFrame'),
+  setTick: (fn: () => void) => {
+    ticks.push(fn);
+    return ticks.length;
+  },
 });
+const ticks: (() => void)[] = [];
 let ped = 100;
 afterEach(() => vi.useRealTimers());
 
@@ -59,5 +73,22 @@ describe('initWorldRules', () => {
     ped = 200; // neuer Ped nach Modellwechsel
     vi.advanceTimersByTime(1000);
     expect(attack()).toEqual([[100, true, false], [200, true, false]]);
+  });
+  it('NONPC (15.12.2026): keine Fußgänger und kein Verkehr je Frame, geparkte Fahrzeuge bleiben; keine Müllwagen/Boote/Züge', async () => {
+    const { initWorldRules } = await import('../../src/client/modules/world-rules');
+    calls.length = 0;
+    ticks.length = 0;
+    initWorldRules();
+    expect(calls.find((c) => c[0] === 'SetGarbageTrucks')![1]).toEqual([false]);
+    expect(calls.find((c) => c[0] === 'SetRandomBoats')![1]).toEqual([false]);
+    expect(calls.find((c) => c[0] === 'SetRandomTrains')![1]).toEqual([false]);
+    expect(ticks).toHaveLength(1);
+    ticks[0]!();
+    const last = (n: string) => calls.filter((c) => c[0] === n).at(-1)![1];
+    expect(last('SetPedDensityMultiplierThisFrame')).toEqual([0]);
+    expect(last('SetScenarioPedDensityMultiplierThisFrame')).toEqual([0, 0]);
+    expect(last('SetVehicleDensityMultiplierThisFrame')).toEqual([0]);
+    expect(last('SetRandomVehicleDensityMultiplierThisFrame')).toEqual([0]);
+    expect(last('SetParkedVehicleDensityMultiplierThisFrame')).toEqual([1]);
   });
 });

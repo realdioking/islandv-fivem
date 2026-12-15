@@ -796,6 +796,8 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Paintball/Schusswechsel: Getroffener liegt bei keinem der beiden Spieler „tot“ am Boden; Leben/Weste sinken einmal um ca. 35 %
 - [ ] Tödlicher Schuss: Opfer stirbt bei allen gleich (Todesbildschirm, Paintball zählt den Treffer)
 - [ ] Gefesselte Person von hinten entfesseln: nach der Entfessel-Animation keine Hände-auf-dem-Rücken-Haltung mehr, Person läuft normal
+- [ ] Stadt: keine Fußgänger, kein fahrender Verkehr; geparkte Autos stehen weiter am Straßenrand und lassen sich mit Dietrich aufbrechen
+- [ ] Laden-/Job-NPCs stehen weiter an ihrem Platz
 - [ ] Admin (Admindienst oder F7): Nametag zeigt „Vorname Nachname (Accountname) [Charakter-ID] Frak X“
 - [ ] Spieler in eine Fraktion einladen/entlassen → Fraktions-ID im Admin-Nametag ändert sich sofort
 

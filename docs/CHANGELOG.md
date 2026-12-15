@@ -18,6 +18,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - Behoben: Nach Treffern (z. B. Paintball) sah jeder Spieler den anderen „tot“ am Boden liegen, obwohl er stand. Ursache: Der Server brach jeden Treffer zwischen Spielern ab und zog den Schaden selbst ab – der Client des Schützen hatte den Treffer aber schon auf seine Kopie des Opfers angewendet. Treffer gehen jetzt nativ durch; der Balancing-Faktor (Standard 35 %) gilt über den Schadensfaktor je Waffe direkt beim Schützen. Nur Ausreißer über dem Höchstschaden je Treffer laufen weiter über den Server.
 - Geändert: Nahkampf und Schüsse – das Opfer verliert nicht mehr erst den vollen Schaden und bekommt einen Teil zurück; GTA-Trefferreaktion jetzt auch bei Schüssen. Hinweis: Der Faktor gilt damit auch für Treffer gegen NPCs.
 - Behoben: Nach dem Entfesseln lief die Haltung „Hände auf dem Rücken“ weiter, obwohl die Person sich bewegen konnte.
+- Geändert: Keine Open-World-Fußgänger und kein fahrender NPC-Verkehr mehr (wie in RageMP; Betreiberentscheidung). Geparkte NPC-Fahrzeuge bleiben für den Fahrzeugdiebstahl. Keine Müllwagen, Zufallsboote und Zufallszüge. Feste NPCs (Läden, Jobs) sind nicht betroffen.
 - Geändert: Admin-Nametag zeigt statt des FiveM-Namens den Accountnamen aus der Datenbank und zusätzlich die Fraktions-ID; ändert sich die Fraktion, aktualisiert sich der Nametag sofort.
 
 ## 15.12.2026 – Voice-Brücke, GTA-Treffer im Nahkampf, Gruppenanruf-Teilnehmer

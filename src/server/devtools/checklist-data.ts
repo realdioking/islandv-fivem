@@ -4031,6 +4031,16 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
+       "id": "j82hmg",
+       "text": "Stadt: keine Fußgänger, kein fahrender Verkehr; geparkte Autos stehen weiter am Straßenrand und lassen sich mit Dietrich aufbrechen",
+       "done": false
+      },
+      {
+       "id": "1wwm0b",
+       "text": "Laden-/Job-NPCs stehen weiter an ihrem Platz",
+       "done": false
+      },
+      {
        "id": "8wj1zf",
        "text": "Admin (Admindienst oder F7): Nametag zeigt „Vorname Nachname (Accountname) [Charakter-ID] Frak X“",
        "done": false
