@@ -1,7 +1,6 @@
 # SLOTINV – Slot-Inventar mit Schnelltasten (Konzept, 15.12.2026)
 
-Status: **Konzept – nicht implementiert.** Grundlage: Betreiberentscheidungen vom 15.12.2026 (siehe unten). Vor der
-Umsetzung braucht es die Freigabe der offenen Punkte in Abschnitt 9.
+Status: **Konzept freigegeben (15.12.2026), nicht implementiert.** Alle Fragen sind entschieden (Abschnitt 9).
 
 ## 1. Auftrag und Entscheidungen
 
@@ -80,7 +79,7 @@ Begründung:
 
 | Behälter | Slots |
 |---|---|
-| Tasche | 25 (+5 je Gewichts-Tasche-Stufe? → Frage 9.2) |
+| Tasche | 25, mit Gewichts-Tasche 23/24/25/26: 30/35/40/45 (+5 je Stufe) |
 | Rucksack 238 / 202 | 20 / 25 |
 | Kofferraum | 30 |
 | Handschuhfach | 6 |
@@ -121,7 +120,6 @@ Neue Tabelle `inventory_slot_layout`:
 | `inventory_moveSlot` | `fromInv, fromSlot, toInv, toSlot, amount, typeId` | Verschieben, Teilen, Zusammenführen, Tauschen von zwei Slots |
 | `inventory_useSlot` | `inv, slot` | Benutzen per Doppelklick |
 | `inventory_dropSlot` | `inv, slot, amount, typeId` | Wegwerfen aus einem Slot |
-| `inventory_hotbarSet` | `hotbarIndex (0–2), pocketSlot \| -1` | Slot als Schnelltaste festlegen bzw. lösen |
 | `press_hotbar` | `index (0–2)` | Schnelltaste gedrückt |
 
 - **Prüfungen** (wie heute in `slots.ts` und `inventory_useItem`):
@@ -133,23 +131,23 @@ Neue Tabelle `inventory_slot_layout`:
 - `inventory_moveItem`, `inventory_dropItems` und `inventory_useItem` bleiben als Server-Schnittstelle erhalten
   (Durchsuchen, Geben, ältere Aufrufer). Sie wirken auf das Layout über den Abgleich aus 3.1.
 
-## 6. Schnelltasten `.` `,` `-`
+## 6. Schnelltasten `.` `,` `-` (Betreiberentscheidung 15.12.2026)
 
-- **Hotbar:** drei feste Zuordnungen auf Slots der **Tasche** (nicht Rucksack), gespeichert je Charakter (neue
-  Spalte oder eigene kleine Tabelle `character_hotbar`).
-  - Anzeige im Inventar als Leiste mit den Tastenbeschriftungen `.` `,` `-`.
-  - Zusätzlich eine kleine HUD-Leiste unten, beide Designs (Abschnitt 7).
-- **Belegen:** Item-Slot der Tasche auf ein Hotbar-Feld ziehen. Zulässig sind nur benutzbare Items (`usable`).
-  Liegt im Slot nichts mehr, bleibt das Feld leer, merkt sich aber das Item. Kommt dasselbe Item wieder in die
-  Tasche, nimmt das Feld den ersten passenden Stapel.
-- **Drücken:** Der Server prüft wie bei `inventory_useItem` und benutzt das Item. Für Schutzweste und
-  Verbandskasten läuft weiter die bestehende Schnelltasten-Logik (`quickUse`: Animation, 5 s bzw. 3 s,
-  Fortschrittsbalken). Das Verhalten der heutigen Tasten `.`/`,` bleibt so erhalten.
-- **Startbelegung** (auch für bestehende Charaktere): `.` = Schutzweste, `,` = Verbandskasten, `-` = leer.
-  Ohne Umgewöhnung funktionieren damit die bisherigen Tasten weiter.
-- **Taste `-`:** Sie ist heute mit „Animation 0 (Minus)“ belegt. Für die Hotbar müsste diese Zweitbelegung
-  entfallen; Numpad 0 bricht weiter Animationen ab. Das entfernt eine bestehende Funktion und braucht deine
-  Freigabe (Frage 9.1).
+- **Die ersten drei Slots der Tasche sind die Schnelltasten-Slots.** Slot 1 = `.`, Slot 2 = `,`, Slot 3 = `-`.
+  Im Inventar trägt jeder dieser Slots die Tastenbeschriftung, damit sichtbar ist, welche Taste ihn auslöst.
+  Es gibt **keine HUD-Leiste** und keine eigene Hotbar-Speicherung: Belegt wird, indem man ein Item in einen dieser
+  Slots zieht.
+- **Drücken:** `press_hotbar(index)`. Der Server nimmt das Item aus Tasche-Slot `index`, prüft wie bei
+  `inventory_useItem` (benutzbar, Ping, Fahrzeug, gefesselt, Gefängnis, Reservierung) und benutzt es. Für
+  Schutzweste und Verbandskasten läuft weiter die bestehende Logik `quickUse` (Animation, 5 s bzw. 3 s,
+  Fortschrittsbalken). Ein leerer Slot oder ein nicht benutzbares Item löst nichts aus (kurze Meldung).
+- **Übergang für Bestandsspieler:** Beim ersten Erzeugen des Layouts kommt eine vorhandene Schutzweste in Slot 1
+  (`.`) und ein Verbandskasten in Slot 2 (`,`). So funktionieren die bisherigen Tasten `.`/`,` ohne
+  Umgewöhnung weiter.
+- **Neue Items** füllen zuerst Slot 4 und folgende. Die Schnelltasten-Slots werden nur belegt, wenn sonst kein Platz
+  ist oder der Spieler das Item selbst hineinzieht. So landet nicht zufällig etwas auf einer Taste.
+- **Taste `-`:** Die Zweitbelegung „Animation 0 (Minus)“ entfällt (freigegeben 15.12.2026); Numpad 0 bricht weiter
+  Animationen ab.
 - Alle Tasten sind FiveM-Keymappings, jeder Spieler kann sie in den GTA-Einstellungen umlegen.
 
 ## 7. Oberfläche (beide Designs)
@@ -159,18 +157,16 @@ Neue Tabelle `inventory_slot_layout`:
   - Kopf je Behälter: Gewichtsbalken „x / y kg“ und Slot-Anzeige „belegt / gesamt“.
   - Überlauf-Slots rot.
 - **Bedienung:**
+  - Die ersten drei Tasche-Slots tragen die Beschriftung `.` `,` `-` (Schnelltasten-Slots).
   - Ziehen: verschieben, zusammenführen, tauschen.
   - Umschalt+Ziehen oder Rechtsklick → „Teilen“ (Mengen-Dialog).
   - Doppelklick: benutzen.
   - Ziehen auf „Wegwerfen“: wegwerfen (mit Mengen-Dialog wie heute).
-  - Ziehen auf ein Hotbar-Feld: Schnelltaste belegen.
 - **Fremdes Inventar** (Durchsuchen): Raster nur lesend plus die heutigen Regeln (wegwerfen/entziehen). Kein Schlüssel-
   oder Kleidungssymbol (SEARCHUI).
 - Waffen-Bereich, Ausweise, Geld und Kleidung bleiben, wie sie sind; nur die Item-Listen werden zu Rastern.
 - **Altes Design** = Standard. Das neue Design bekommt das gleiche Raster über die Theme-CSS (Memory: immer
   alt + neu).
-- **HUD-Hotbar:** drei kleine Felder mit Tastenbeschriftung, Item-Bild und Menge. Sie erscheint nur, wenn mindestens
-  ein Feld belegt ist, und wird ereignisgesteuert aktualisiert (kein Tick).
 
 ## 8. Umsetzung in Phasen (jede einzeln getestet und gepusht)
 
@@ -182,10 +178,8 @@ Neue Tabelle `inventory_slot_layout`:
    Platzregeln. Ablauf-Tests für alle 16 Plätze.
 3. **Oberfläche:** Raster in `Inventory.vue`, Theme-CSS alt und neu, UI-Tests (Event-Abdeckung,
    Laufzeit-Abdeckung).
-4. **Schnelltasten:**
-   - Hotbar-Speicherung und `press_hotbar`.
-   - Startbelegung, damit sich die Tasten `.`/`,` nicht ändern.
-   - HUD-Leiste.
+4. **Schnelltasten:** `press_hotbar` auf die Tasche-Slots 1–3, Tasten `.` `,` `-`, Startbelegung
+   Weste/Verband, Minus-Zweitbelegung entfernen.
 5. **Lager:**
    - Slot-Anzahlen als Einstellungen.
    - Lese-Sichten (Loot, Szenario).
@@ -193,11 +187,12 @@ Neue Tabelle `inventory_slot_layout`:
 
 Grobe Größe: Server ca. 800–1200 Zeilen inklusive Tests, Oberfläche ein Umbau des Item-Teils von `Inventory.vue`.
 
-## 9. Offene Fragen an den Betreiber
+## 9. Entscheidungen zu den offenen Fragen (15.12.2026)
 
-1. **Taste `-`:** Die Zweitbelegung „Animation abbrechen (Minus)“ entfällt zugunsten von Hotbar-Feld 3; Numpad 0
-   bleibt. Einverstanden?
-2. **Gewichts-Taschen (23–26):** Sollen sie zusätzlich zum Gewicht auch Slots bringen (Vorschlag: +5 Slots je Stufe)?
-   Oder bleibt es beim Gewicht?
-3. **Slot-Anzahlen:** Passen die Vorschläge aus 3.2 als Startwerte? (Alle sind später in `/settings` änderbar.)
-4. **HUD-Hotbar:** dauerhaft sichtbar, solange belegt (Vorschlag), oder nur kurz beim Drücken einer Taste?
+1. **Taste `-`:** wird Schnelltaste 3; „Animation abbrechen“ nur noch mit Numpad 0.
+2. **Gewichts-Taschen:** zusätzlich +5 Slots je Stufe.
+3. **Slot-Anzahlen:** Startwerte wie in 3.2.
+4. **Anzeige:** keine HUD-Leiste; die Schnelltasten-Slots sind die ersten drei Tasche-Slots mit Tastenbeschriftung
+   im Inventar.
+
+Status: Konzept freigegeben, Umsetzung Phase 1–5 offen.
