@@ -97,7 +97,7 @@
                                 <div v-if="hoveredEvidenceItem === item && item.id === 375" class="inv_evidence_tooltip inv_evidence_tooltip_below">{{ item.ammoEvidence || 'Keine Beweisdaten.' }}</div>
                                 <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
                                     <div class="inv_img" v-on:mousedown="mouseDown(item)">
-                                        <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                        <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image, item.id)">
                                     </div>
                                 </div>
 
@@ -259,7 +259,7 @@
                             <div v-if="hoveredEvidenceItem === item && item.id === 375" class="inv_evidence_tooltip inv_evidence_tooltip_below">{{ item.ammoEvidence || 'Keine Beweisdaten.' }}</div>
                             <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
                                 <div class="inv_img" v-on:mousedown="mouseDown(item)">
-                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image, item.id)">
                                 </div>
                             </div>
 
@@ -375,7 +375,7 @@
 
                             <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
                                 <div class="inv_img" v-on:mousedown="mouseDown(item)">
-                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image, item.id)">
                                 </div>
                             </div>
 
@@ -489,7 +489,7 @@
 
                             <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
                                 <div class="inv_img" v-on:mousedown="mouseDown(item)">
-                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image, item.id)">
                                 </div>
                             </div>
 
@@ -601,7 +601,7 @@
 
                             <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
                                 <div class="inv_img" v-on:mousedown="mouseDown(item)">
-                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image, item.id)">
                                 </div>
                             </div>
 
@@ -707,7 +707,7 @@
 
                             <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
                                 <div class="inv_img" v-on:mousedown="mouseDown(item)">
-                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image, item.id)">
                                 </div>
                             </div>
 
@@ -813,7 +813,7 @@
 
                             <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
                                 <div class="inv_img" v-on:mousedown="mouseDown(item)">
-                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image, item.id)">
                                 </div>
                             </div>
 
@@ -926,7 +926,7 @@
 
                             <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
                                 <div class="inv_img" v-on:mousedown="mouseDown(item)">
-                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image, item.id)">
                                 </div>
                             </div>
 
@@ -1040,7 +1040,7 @@
 
                             <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
                                 <div class="inv_img" v-on:mousedown="mouseDown(item)">
-                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image, item.id)">
                                 </div>
                             </div>
 
@@ -1154,7 +1154,7 @@
 
                             <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
                                 <div class="inv_img" v-on:mousedown="mouseDown(item)">
-                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image, item.id)">
                                 </div>
                             </div>
 
@@ -1268,7 +1268,7 @@
 
                             <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
                                 <div class="inv_img" v-on:mousedown="mouseDown(item)">
-                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image, item.id)">
                                 </div>
                             </div>
 
@@ -1353,7 +1353,7 @@
                         <div :class="{ slot_list_hidden: !!slotLayoutFor('houseExpansion') }" class="d-flex inv_item" v-for="item in playerData.houseExpansionItems" :key="item.id" v-on:mouseover="hoverInventory(17)">
                             <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
                                 <div class="inv_img" v-on:mousedown="mouseDown(item)">
-                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image, item.id)">
                                 </div>
                             </div>
                             <div class="col-md-9 d-flex flex-column" v-on:mousedown="mouseDown(item)" v-on:mouseover="hoverInventory(17)">
@@ -1406,7 +1406,7 @@
                             v-on:mouseover="hoverInventory(16)">
                             <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
                                 <div class="inv_img" v-on:mousedown="mouseDown(item)">
-                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image, item.id)">
                                 </div>
                             </div>
                             <div class="col-md-9 d-flex flex-column" v-on:mousedown="mouseDown(item)" v-on:mouseover="hoverInventory(16)">
@@ -1497,7 +1497,7 @@
 
                             <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
                                 <div class="inv_img" v-on:mousedown="mouseDown(item)">
-                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image, item.id)">
                                 </div>
                             </div>
 
@@ -1605,7 +1605,7 @@
 
                             <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
                                 <div class="inv_img" v-on:mousedown="mouseDown(item)">
-                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image)">
+                                    <img class="inv_img_scale" v-on:mousedown="mouseDown(item)" :src="path(item.image, item.id)">
                                 </div>
                             </div>
 
@@ -1928,8 +1928,8 @@
                 this.throwawayFrom = -1
                 this.throwawayAmount = 0
             },
-            path: function (img) {
-                return itemIconPath(img)
+            path: function (img, id) {
+                return itemIconPath(img, id)
             },
             setInventoryWeight: function () {
                 this.inventoryWeight = 0.0;

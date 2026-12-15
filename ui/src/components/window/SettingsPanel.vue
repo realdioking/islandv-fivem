@@ -16,29 +16,7 @@
                 </div>
                 <div class="sp-body">
                     <div v-if="!visible.length && !tools.length" class="sp-empty">Keine Einstellung gefunden.</div>
-                    <div v-for="s in visible" :key="s.key" class="sp-row" :class="{ changed: s.overridden }">
-                        <div class="sp-info">
-                            <div class="sp-label">{{ s.label }}</div>
-                            <div class="sp-meta">
-                                <code>{{ s.key }}</code>
-                                <span>Standard: {{ show(s, s.default) }}</span>
-                                <span v-if="s.min !== undefined">Bereich: {{ s.min }}–{{ s.max }}</span>
-                                <span v-if="s.hint">{{ s.hint }}</span>
-                            </div>
-                        </div>
-                        <div class="sp-input">
-                            <label v-if="s.type === 'bool'" class="sp-switch">
-                                <input type="checkbox" :checked="s.value" @change="set(s, $event.target.checked ? 'true' : 'false')">
-                                <span></span>
-                            </label>
-                            <select v-else-if="s.type === 'choice'" :value="s.value" @change="set(s, $event.target.value)">
-                                <option v-for="c in s.choices" :key="c[0]" :value="c[0]">{{ c[1] }}</option>
-                            </select>
-                            <input v-else type="text" :value="drafts[s.key] !== undefined ? drafts[s.key] : s.value" @input="$set(drafts, s.key, $event.target.value)" @keyup.enter="set(s, $event.target.value)" @blur="set(s, $event.target.value)">
-                            <button class="sp-reset" :disabled="!s.overridden" title="Auf Standard zurück" @click="reset(s)"><i class="fas fa-undo"></i></button>
-                        </div>
-                    </div>
-                    <!-- SETTOOLS 15.12.2026: Verwaltungs-Werkzeuge der Kategorie (Server baut daraus den Admin-Befehl) -->
+                    <!-- SETTOOLS 15.12.2026: Verwaltungs-Werkzeuge der Kategorie (Server baut daraus den Admin-Befehl); SETTOOLS2: oben, auch in der Suche -->
                     <div v-for="t in tools" :key="t.key" class="sp-tool">
                         <div class="sp-tool-head">
                             <div class="sp-label"><i class="fas fa-tools"></i> {{ t.label }}</div>
@@ -71,6 +49,28 @@
                             </template>
                         </div>
                         <div v-if="t.listed && !t.rows.length" class="sp-empty">Noch keine Einträge.</div>
+                    </div>
+                    <div v-for="s in visible" :key="s.key" class="sp-row" :class="{ changed: s.overridden }">
+                        <div class="sp-info">
+                            <div class="sp-label">{{ s.label }}</div>
+                            <div class="sp-meta">
+                                <code>{{ s.key }}</code>
+                                <span>Standard: {{ show(s, s.default) }}</span>
+                                <span v-if="s.min !== undefined">Bereich: {{ s.min }}–{{ s.max }}</span>
+                                <span v-if="s.hint">{{ s.hint }}</span>
+                            </div>
+                        </div>
+                        <div class="sp-input">
+                            <label v-if="s.type === 'bool'" class="sp-switch">
+                                <input type="checkbox" :checked="s.value" @change="set(s, $event.target.checked ? 'true' : 'false')">
+                                <span></span>
+                            </label>
+                            <select v-else-if="s.type === 'choice'" :value="s.value" @change="set(s, $event.target.value)">
+                                <option v-for="c in s.choices" :key="c[0]" :value="c[0]">{{ c[1] }}</option>
+                            </select>
+                            <input v-else type="text" :value="drafts[s.key] !== undefined ? drafts[s.key] : s.value" @input="$set(drafts, s.key, $event.target.value)" @keyup.enter="set(s, $event.target.value)" @blur="set(s, $event.target.value)">
+                            <button class="sp-reset" :disabled="!s.overridden" title="Auf Standard zurück" @click="reset(s)"><i class="fas fa-undo"></i></button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -106,7 +106,8 @@
                 return c ? c.settings : []
             },
             tools: function () {
-                if (this.search.trim()) return []
+                const q = this.search.trim().toLowerCase()
+                if (q) return this.panel.categories.flatMap((c) => (c.tools || []).filter((t) => (c.name + " " + t.label + " " + (t.hint || "") + " " + t.actions.map((a) => a.label).join(" ")).toLowerCase().includes(q)))
                 const c = this.panel.categories.find((x) => x.name === this.category)
                 return c && c.tools ? c.tools : []
             }

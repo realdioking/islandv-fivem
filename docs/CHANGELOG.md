@@ -10,6 +10,13 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Item-Icons, Beute-Fenster, Verschieben-Animation, /settings-Werkzeuge oben
+
+- Behoben: Item-Icons fehlten im Spiel. Die Bildpfade der Datenbank (z. B. `weapons/assaultRifle.png`) passten nicht zu den Ordnern (`weapon/assaultrifle.svg`); der Linux-Server unterscheidet Groß-/Kleinschreibung. Das UI löst jetzt jeden Pfad auf (Ordner-Alias, Schreibweise, Namens-Alias, Platzhalter „SOON“ per Item-ID). 14 fehlende Icons neu gezeichnet. Alle 318 Datenbank-Items haben ein Icon (Test).
+- Behoben: Beim Herausnehmen aus Wrack-/Labor-Beute schloss sich das Beute-Fenster – die Aktualisierung enthält die Beute jetzt.
+- Behoben: Beim Verschieben zwischen Inventaren rückte der Charakter nach links (alte Schneeball-Animation) – jetzt dieselbe Ablege-Animation wie beim Wegwerfen.
+- Geändert: /settings zeigt die Werkzeuge (z. B. „MAZ jetzt auslösen“, „Heli-Absturz jetzt auslösen“) oben in der Kategorie und findet sie auch über die Suche.
+
 ## 15.12.2026 – Illegale Einnahmen nur noch als Schwarzgeld
 
 - Geändert: Schmuggel, Dealer-Verkäufe, Ladenraub, Schutzgeld, Hauseinbruch und Hehler zahlen ausschließlich Schwarzgeld (Bündel à 100 $, kaufmännisch gerundet) – kein Bargeld-Anteil mehr. Schwarzgeld muss gewaschen werden.

@@ -98,9 +98,11 @@ export function moveItem(p: IvPlayer, c: Character, oldInv: number, newInv: numb
     }
     target.put(ctx);
     if (!QUIET_MOVES.has(`${oldInv}>${newInv}`)) {
-      playAnimation(c, 'anim@mp_snowball', 'pickup_snowball', { flag: 15, duration: 1500, freeze: true, ignoreitemuse: true });
+      // MOVEANIM 15.12.2026 (Betreiber: „beim Hin-und-her-Schieben bewegt sich der Charakter leicht nach links“): dieselbe
+      // Ablege-Animation ohne Versatz wie beim Wegwerfen statt pickup_snowball mit Flag 15
+      pickupAnimation(c, true);
       p.triggerEvent('player_working', true);
-      setTimeout(() => p.triggerEvent('player_working', false), 1500);
+      setTimeout(() => p.triggerEvent('player_working', false), DROP_ANIM.ms);
     }
     logItemMove(c.characterId, oldInv, newInv, itemId, amount, typeId);
     void hooks.itemMoved.run(p, oldInv, newInv, itemId, amount, typeId); // 13.12.2026: z. B. Beschlagnahme-Protokoll (justice)

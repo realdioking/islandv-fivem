@@ -4568,6 +4568,36 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "61. Item-Icons, Beute, Verschieben, /settings-Werkzeuge (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "nmi6vt",
+       "text": "Waffen, Munition, Fische, Getränke im Inventar/Shop/Wrack zeigen Icons (keine kaputten Bilder)",
+       "done": false
+      },
+      {
+       "id": "ffpz11",
+       "text": "Aus Heli-/MAZ-Wrack herausnehmen: Beute-Fenster bleibt offen",
+       "done": false
+      },
+      {
+       "id": "mk5da1",
+       "text": "Item zwischen Tasche und Kofferraum schieben: Charakter rückt nicht nach links",
+       "done": false
+      },
+      {
+       "id": "1pi6xpp",
+       "text": "/settings → Absturz: „MAZ jetzt auslösen“/„Heli-Absturz jetzt auslösen“ oben sichtbar; Suche „heli“ findet den Button",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

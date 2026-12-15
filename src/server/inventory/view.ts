@@ -112,7 +112,7 @@ export interface InventoryRequest {
   ownInv: boolean;
   accID: number;
   giveItem: boolean;
-  /** getInventory liefert das Labor-Loot, refreshInventory nicht (Bestand) */
+  /** getInventory und (LOOTOPEN 15.12.2026) refreshInventory liefern die Beute in der Nähe (Labor, Wracks) */
   includeLoot: boolean;
 }
 
@@ -191,6 +191,8 @@ export async function buildInventory(p: IvPlayer, c: Character, req: InventoryRe
 export async function refreshInventory(p: IvPlayer, ownInv = true, accID = -1, giveItem = false): Promise<void> {
   const c = characterOf(p);
   if (!c) return;
-  const json = await buildInventory(p, c, { ownInv, accID, giveItem, includeLoot: false });
+  // LOOTOPEN 15.12.2026 (Betreiber: „beim Rausholen schließt sich das Inventar“): bisher ohne Beute (Bestand Labor) – nach
+  // jedem Herausnehmen verschwand das Wrack-/Labor-Fenster. Jetzt bleibt die Beute in der Nähe sichtbar, wie beim Öffnen.
+  const json = await buildInventory(p, c, { ownInv, accID, giveItem, includeLoot: true });
   if (isConnected(p)) p.triggerEvent('inventory_setData', JSON.stringify(json));
 }

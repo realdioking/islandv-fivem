@@ -269,8 +269,8 @@
             show: function (window) {
                 this.window = window
             },
-            path: function (img) {
-                return itemIconPath(img)
+            path: function (img, id) {
+                return itemIconPath(img, id)
             },
             close: function () {
                 mp.trigger("mouse_set", false)

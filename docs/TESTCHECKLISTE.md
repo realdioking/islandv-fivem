@@ -917,6 +917,13 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Dealer-Verkauf, /rob, /schutzgeld, Hauseinbruch-Bargeldfund, Hehler: nur Schwarzgeld, kein Bargeld
 - [ ] Schwarzgeld beim Wäscher waschen geht weiter
 
+## 61. Item-Icons, Beute, Verschieben, /settings-Werkzeuge (15.12.2026)
+
+- [ ] Waffen, Munition, Fische, Getränke im Inventar/Shop/Wrack zeigen Icons (keine kaputten Bilder)
+- [ ] Aus Heli-/MAZ-Wrack herausnehmen: Beute-Fenster bleibt offen
+- [ ] Item zwischen Tasche und Kofferraum schieben: Charakter rückt nicht nach links
+- [ ] /settings → Absturz: „MAZ jetzt auslösen“/„Heli-Absturz jetzt auslösen“ oben sichtbar; Suche „heli“ findet den Button
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

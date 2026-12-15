@@ -37,7 +37,7 @@
 
                                 <div class="col-md-2 d-flex">
                                     <div class="shop_img">
-                                        <img class="shop_img_scale" :src="path(item.image)">
+                                        <img class="shop_img_scale" :src="path(item.image, item.id)">
                                     </div>
                                 </div>
 
@@ -110,7 +110,7 @@
 
                                 <div class="col-md-2 d-flex">
                                     <div class="shop_img">
-                                        <img class="shop_img_scale" :src="path(item.image)">
+                                        <img class="shop_img_scale" :src="path(item.image, item.id)">
                                     </div>
                                 </div>
 
@@ -224,8 +224,8 @@
             }
         },
         methods: {
-            path: function (img) {
-                return itemIconPath(img)
+            path: function (img, id) {
+                return itemIconPath(img, id)
             },
             addAmount: function (data) {
                 if (data.amount == 0) {

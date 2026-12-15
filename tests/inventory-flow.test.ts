@@ -125,9 +125,9 @@ describe('Öffnen und Aktualisieren', () => {
     expect(to(1, 'mouse_set').at(-1)!.args).toEqual([true]);
   });
 
-  it('Aktualisieren ohne Loot-Felder (refreshInventory), nicht bei hohem Ping oder Item-Benutzung', async () => {
+  it('Aktualisieren (refreshInventory): ohne Beute in der Nähe kein Beute-Fenster (LOOTOPEN: Beute in der Nähe bleibt sichtbar), nicht bei hohem Ping oder Item-Benutzung', async () => {
     await fire(1, 'inventory_requestData');
-    expect(lastData(1)).toMatchObject({ lootInv: false, lootItems: null });
+    expect(lastData(1)).toMatchObject({ lootInv: false });
     emitted.length = 0;
     ping = 200;
     await fire(1, 'inventory_requestData');
