@@ -1,0 +1,439 @@
+import { logAdmin } from '../admin/log';
+import { characters, type Character } from '../character/character';
+import { rpLabel } from '../character/lookup';
+import { command, joinFrom, tryInt } from '../chat/registry';
+import { db, type Queryable } from '../core/db';
+import { untrackEntity } from '../core/entity-registry';
+import { createLogger } from '../core/logger';
+import { notify } from '../core/notify';
+import { isConnected, type IvPlayer, type Vec3 } from '../core/player';
+import { can, defineRights } from '../core/rights';
+import { defineSetting } from '../core/server-settings';
+import { every } from '../core/timers';
+import { createWorldObject } from '../core/world-entities';
+import { CROWBAR_ITEM, TORCH_ITEM } from '../fraction/szenario';
+import { itemDef } from '../inventory/catalog';
+import { registerLootSource } from '../inventory/loot-sources';
+import { canStartUse, startTimedUse } from '../inventory/use/common';
+import { interceptItemUse, registerItemUse } from '../inventory/use/registry';
+import { openInventory } from '../inventory/index';
+import { isBadFraction, STATE_FRACTIONS } from '../../shared/fractions';
+
+/**
+ * CRASH (Betreiberauftrag 15.12.2026, docs/specs/CRASH-absturz-asservaten.md) – eigenes System, angelehnt an die Idee
+ * „Militärflugzeug-Absturz“ (MAZ) und einen Helikopterabsturz für Zivilisten.
+ *
+ * - Primetime (Standard 18–23 Uhr Serverzeit): je Tag mindestens crash.mazMin (1) MAZ und crash.heliMin (2)
+ *   Heli-Abstürze, zufällig bis …Max. Zeitpunkte werden beim Eintritt in die Primetime zufällig verteilt.
+ * - Ort: zufälliger aktiver Eintrag aus `crash_site` (Art passend), möglichst nicht zweimal am selben Tag.
+ *   Das Wrack ist ein Server-Objekt mit State-Bag `ivCrash`; der Besitzer-Client setzt es auf den Boden
+ *   (client/modules/crash-wrecks.ts). Abstände prüft der Server deshalb in der Ebene (2D).
+ * - MAZ: Wrack + Transportkiste. Staat im Dienst oder Badfrak schweißt die Kiste mit dem Schweißbrenner (66) auf →
+ *   im Beute-Bereich des Inventars liegen zufällig crash.mazCrates… Militärkisten (730). Badfraks brechen eine
+ *   Militärkiste mit der Brechstange (77) auf und bekommen Militärware; der Staat lagert sie in der Asservatenkammer.
+ * - Heli: jeder schweißt das Wrack auf → zufällig crash.heliGuns… Langwaffen (illegal) im Beute-Bereich.
+ * - Meldung: MAZ an Staat im Dienst und Badfraks, Heli an alle – jeweils mit ungefährem Gebiet auf der Karte.
+ * - Ende: Wrack verschwindet nach crash.lifetimeMinutes oder 2 min nach dem Ausräumen.
+ *
+ * Sicherheit: Position, Fraktion, Dienst, Items, Dauer und Beute bestimmt und prüft nur der Server; der Client meldet
+ * nur „Item benutzt“. Beute wird je Wrack einmal gewürfelt, Herausnehmen über die normalen Inventarprüfungen.
+ */
+const log = createLogger('crash');
+const CATEGORY = 'Absturz';
+const int = (key: string, label: string, def: number, min: number, max: number, hint?: string) =>
+  defineSetting({ key: `crash.${key}`, label, category: CATEGORY, type: 'int', default: def, min, max, ...(hint ? { hint } : {}) });
+export const S = {
+  primeFrom: int('primeFromHour', 'Primetime ab Stunde', 18, 0, 23, 'Serverzeit'),
+  primeTo: int('primeToHour', 'Primetime bis Stunde', 23, 1, 24, 'Serverzeit, exklusiv'),
+  mazMin: int('mazMin', 'MAZ (Militärflugzeug) je Primetime: mindestens', 1, 0, 10),
+  mazMax: int('mazMax', 'MAZ (Militärflugzeug) je Primetime: höchstens', 2, 0, 10),
+  heliMin: int('heliMin', 'Heli-Absturz je Primetime: mindestens', 2, 0, 10),
+  heliMax: int('heliMax', 'Heli-Absturz je Primetime: höchstens', 3, 0, 10),
+  lifetimeMin: int('lifetimeMinutes', 'Wrack verschwindet nach (Minuten)', 60, 5, 600),
+  torchSec: int('torchSeconds', 'Aufschweißen dauert (Sekunden)', 60, 5, 600),
+  torchConsume: int('torchConsumePercent', 'Schweißbrenner wird verbraucht (%)', 50, 0, 100),
+  mazCratesMin: int('mazCratesMin', 'MAZ: Militärkisten mindestens', 2, 1, 50),
+  mazCratesMax: int('mazCratesMax', 'MAZ: Militärkisten höchstens', 6, 1, 50),
+  heliGunsMin: int('heliGunsMin', 'Heli: Langwaffen mindestens', 1, 1, 50),
+  heliGunsMax: int('heliGunsMax', 'Heli: Langwaffen höchstens', 4, 1, 50),
+  crowbarSec: int('crowbarSeconds', 'Militärkiste aufbrechen dauert (Sekunden)', 20, 3, 600),
+  crateLootMin: int('crateLootMin', 'Militärkiste: Beuteteile mindestens', 1, 1, 10),
+  crateLootMax: int('crateLootMax', 'Militärkiste: Beuteteile höchstens', 3, 1, 10),
+  hintRadius: int('hintRadius', 'Meldung: Radius des Gebiets (m)', 250, 50, 1000),
+  hintShift: int('hintShift', 'Meldung: Verschiebung des Gebiets (m, max.)', 150, 0, 1000),
+};
+const R = defineRights('Absturz', {
+  manage: { key: 'crash.manage', label: '/absturzadmin – Absturzorte verwalten, Absturz auslösen', minRank: 6 },
+});
+
+export const MILITARY_CRATE_ITEM = 730;
+export type CrashKind = 'maz' | 'heli';
+/** [Item, Menge min, Menge max, Gewicht] – Militärware aus einer Militärkiste */
+export const MILITARY_LOOT: readonly (readonly [number, number, number, number])[] = [
+  [260, 1, 1, 18], // Carbine Rifle
+  [261, 1, 1, 5], // Carbine Rifle MK2
+  [11, 1, 1, 12], // Assault Rifle
+  [33, 1, 1, 7], // Advanced Rifle
+  [34, 1, 1, 10], // Combat PDW
+  [268, 2, 5, 22], // Carbine-Munition
+  [17, 2, 5, 18], // Assault-Rifle-Munition
+  [38, 2, 5, 14], // PDW-Munition
+  [10, 1, 2, 20], // Weste
+];
+/** [Item, Gewicht] – Langwaffen aus dem Heli-Wrack */
+export const HELI_GUNS: readonly (readonly [number, number])[] = [
+  [32, 10], // Pumpshotgun
+  [258, 10], // Compact Rifle
+  [271, 10], // SMG
+  [11, 8], // Assault Rifle
+  [35, 6], // Gusenberg
+  [259, 6], // Bullpup Rifle
+  [195, 2], // Sniper
+];
+const MODELS: Record<CrashKind, string> = { maz: 'apa_mp_apa_crashed_usaf_01a', heli: 'prop_crashed_heli' };
+const CRATE_MODEL = 'prop_mil_crate_01';
+const CRATE_OFFSET = 9;
+const TORCH_RANGE: Record<CrashKind, number> = { maz: 3, heli: 7 };
+const LOOT_RANGE = 8;
+const EMPTY_GRACE_MS = 2 * 60_000;
+const HINT_ID_BASE = 9000;
+const TITLE: Record<CrashKind, string> = { maz: 'Militärflugzeug-Absturz', heli: 'Helikopterabsturz' };
+
+export interface CrashSite {
+  id: number;
+  kind: CrashKind | 'both';
+  name: string;
+  pos: Vec3;
+}
+export interface Wreck {
+  id: number;
+  kind: CrashKind;
+  site: CrashSite;
+  /** Stelle zum Aufschweißen (MAZ: Kiste neben dem Wrack, Heli: Wrack) */
+  target: Vec3;
+  objects: number[];
+  spawnedAt: number;
+  opened: boolean;
+  openedBy: number;
+  emptySince: number | null;
+  loot: Map<number, number>;
+  busy: boolean;
+}
+
+const sites = new Map<number, CrashSite>();
+const wrecks = new Map<number, Wreck>();
+let nextWreckId = 1;
+/** Plan des Tages: Zeitpunkte je Art */
+let planDay = '';
+const plan: { kind: CrashKind; at: number }[] = [];
+const usedToday = new Set<number>();
+
+const d2 = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y);
+const randInt = (min: number, max: number, random: () => number) => min + Math.floor(random() * (Math.max(min, max) - min + 1));
+export const dayKey = (now: number) => new Date(now).toDateString();
+
+/** Gewichtete Auswahl */
+export function pickWeighted<T extends readonly unknown[]>(list: readonly T[], weightOf: (e: T) => number, random: () => number = Math.random): T {
+  const total = list.reduce((s, e) => s + weightOf(e), 0);
+  let r = random() * total;
+  for (const e of list) {
+    r -= weightOf(e);
+    if (r < 0) return e;
+  }
+  return list[list.length - 1]!;
+}
+const addTo = (m: Map<number, number>, id: number, n: number) => {
+  if (n > 0 && itemDef(id)) m.set(id, (m.get(id) ?? 0) + n);
+};
+
+/** Beute eines Wracks: MAZ = Militärkisten, Heli = Langwaffen */
+export function rollWreckLoot(kind: CrashKind, random: () => number = Math.random): Map<number, number> {
+  const m = new Map<number, number>();
+  if (kind === 'maz') addTo(m, MILITARY_CRATE_ITEM, randInt(S.mazCratesMin.get(), S.mazCratesMax.get(), random));
+  else {
+    const n = randInt(S.heliGunsMin.get(), S.heliGunsMax.get(), random);
+    for (let i = 0; i < n; i++) addTo(m, pickWeighted(HELI_GUNS, (e) => e[1], random)[0], 1);
+  }
+  return m;
+}
+
+/** Inhalt einer aufgebrochenen Militärkiste */
+export function rollCrateLoot(random: () => number = Math.random): Map<number, number> {
+  const m = new Map<number, number>();
+  const n = randInt(S.crateLootMin.get(), S.crateLootMax.get(), random);
+  for (let i = 0; i < n; i++) {
+    const [id, min, max] = pickWeighted(MILITARY_LOOT, (e) => e[3], random);
+    addTo(m, id, randInt(min, max, random));
+  }
+  return m;
+}
+
+/* ---------- Plan in der Primetime ---------- */
+
+export function inPrime(now: number): boolean {
+  const h = new Date(now).getHours();
+  return h >= S.primeFrom.get() && h < S.primeTo.get();
+}
+
+/** Beim Eintritt in die Primetime (oder Serverstart darin): Zeitpunkte für den restlichen Abend würfeln */
+export function makePlan(now: number, random: () => number = Math.random): void {
+  planDay = dayKey(now);
+  plan.length = 0;
+  usedToday.clear();
+  const end = new Date(now);
+  end.setHours(S.primeTo.get(), 0, 0, 0);
+  const last = end.getTime() - 15 * 60_000; // Wrack soll noch in der Primetime erreichbar sein
+  const span = Math.max(60_000, last - now);
+  const add = (kind: CrashKind, n: number) => {
+    for (let i = 0; i < n; i++) plan.push({ kind, at: now + Math.floor(random() * span) });
+  };
+  add('maz', randInt(S.mazMin.get(), S.mazMax.get(), random));
+  add('heli', randInt(S.heliMin.get(), S.heliMax.get(), random));
+  plan.sort((a, b) => a.at - b.at);
+  log.info(`Absturzplan ${planDay}: ${plan.map((e) => `${e.kind} ${new Date(e.at).toTimeString().slice(0, 5)}`).join(', ') || 'keiner'}`);
+}
+
+function pickSite(kind: CrashKind, random: () => number): CrashSite | undefined {
+  const fits = [...sites.values()].filter((s) => s.kind === kind || s.kind === 'both');
+  const busy = new Set([...wrecks.values()].map((w) => w.site.id));
+  const fresh = fits.filter((s) => !usedToday.has(s.id) && !busy.has(s.id));
+  const pool = fresh.length ? fresh : fits.filter((s) => !busy.has(s.id));
+  return pool[Math.floor(random() * pool.length)];
+}
+
+/* ---------- Wrack ---------- */
+
+export function spawnWreck(kind: CrashKind, now = Date.now(), random: () => number = Math.random, site = pickSite(kind, random)): Wreck | null {
+  if (!site) {
+    log.warn(`Kein Absturzort für ${kind} – /absturzadmin ort add`);
+    return null;
+  }
+  usedToday.add(site.id);
+  const heading = random() * 360;
+  const objects = [createWorldObject(GetHashKey(MODELS[kind]), site.pos, heading, 'Absturz')];
+  let target = site.pos;
+  if (kind === 'maz') {
+    const a = (heading * Math.PI) / 180;
+    target = { x: site.pos.x + Math.cos(a) * CRATE_OFFSET, y: site.pos.y + Math.sin(a) * CRATE_OFFSET, z: site.pos.z };
+    objects.push(createWorldObject(GetHashKey(CRATE_MODEL), target, heading, 'Absturz'));
+  }
+  for (const o of objects) Entity(o).state.set('ivCrash', true, true);
+  const w: Wreck = { id: nextWreckId++, kind, site, target, objects, spawnedAt: now, opened: false, openedBy: 0, emptySince: null, loot: new Map(), busy: false };
+  wrecks.set(w.id, w);
+  announce(w, random);
+  log.info(`${TITLE[kind]} ${w.id} bei „${site.name}“ (${Math.round(site.pos.x)}/${Math.round(site.pos.y)})`);
+  return w;
+}
+
+const isStateOnDuty = (c: Character) => STATE_FRACTIONS.includes(c.fractionId) && c.duty && !c.aduty;
+
+function announce(w: Wreck, random: () => number): void {
+  const shift = S.hintShift.get();
+  const a = random() * Math.PI * 2;
+  const r = random() * shift;
+  const x = w.site.pos.x + Math.cos(a) * r;
+  const y = w.site.pos.y + Math.sin(a) * r;
+  const text =
+    w.kind === 'maz'
+      ? 'Ein Militärflugzeug ist abgestürzt! An Bord war Militärware – das ungefähre Gebiet ist auf der Karte markiert.'
+      : 'Ein Helikopter ist abgestürzt! Angeblich hatte er Waffen geladen – das ungefähre Gebiet ist auf der Karte markiert.';
+  for (const c of characters.values()) {
+    if (!c.loaded || !isConnected(c.player) || c.player.dimension !== 0) continue;
+    if (w.kind === 'maz' && !isStateOnDuty(c) && !isBadFraction(c.fractionId)) continue;
+    notify(c.player, 'yellow', TITLE[w.kind], text, 20);
+    c.player.triggerEvent('heat_hint', HINT_ID_BASE + w.id, x, y, w.site.pos.z, S.hintRadius.get(), S.lifetimeMin.get() * 60);
+  }
+}
+
+function removeWreck(w: Wreck): void {
+  wrecks.delete(w.id);
+  for (const o of w.objects) {
+    untrackEntity(o);
+    if (DoesEntityExist(o)) DeleteEntity(o);
+  }
+  log.info(`Wrack ${w.id} entfernt`);
+}
+
+export function crashTick(now = Date.now(), random: () => number = Math.random): void {
+  for (const w of wrecks.values()) {
+    if (w.busy) continue;
+    if (w.opened && w.loot.size === 0) w.emptySince ??= now;
+    const expired = now - w.spawnedAt >= S.lifetimeMin.get() * 60_000;
+    if (expired || (w.emptySince !== null && now - w.emptySince >= EMPTY_GRACE_MS)) removeWreck(w);
+  }
+  if (!inPrime(now)) return;
+  if (planDay !== dayKey(now)) makePlan(now, random);
+  while (plan.length && plan[0]!.at <= now) spawnWreck(plan.shift()!.kind, now, random);
+}
+
+/* ---------- Aufschweißen (Schweißbrenner 66) ---------- */
+
+export function wreckForTorch(p: IvPlayer): Wreck | undefined {
+  if (p.dimension !== 0) return undefined;
+  for (const w of wrecks.values()) if (!w.opened && d2(p.position, w.target) <= TORCH_RANGE[w.kind]) return w;
+  return undefined;
+}
+
+/** Abfänger für den Schweißbrenner: true = am Wrack erledigt */
+export function torchAtWreck(p: IvPlayer, c: Character, random: () => number = Math.random): boolean {
+  const w = wreckForTorch(p);
+  if (!w) return false;
+  if (w.kind === 'maz' && !isStateOnDuty(c) && !isBadFraction(c.fractionId)) {
+    notify(p, 'red', TITLE.maz, 'Das ist Militärgut – damit hast du nichts zu tun.');
+    return true;
+  }
+  if (w.busy) {
+    notify(p, 'red', TITLE[w.kind], 'Hier schweißt schon jemand.');
+    return true;
+  }
+  if (!canStartUse(c)) return true;
+  w.busy = true;
+  startTimedUse(c, TORCH_ITEM, {
+    dict: 'amb@world_human_welding@male@base',
+    anim: 'base',
+    ms: S.torchSec.get() * 1000,
+    freeze: true,
+    done: async () => {
+      w.busy = false;
+      if (!wrecks.has(w.id) || w.opened) return;
+      if (d2(p.position, w.target) > TORCH_RANGE[w.kind] + 2) return;
+      w.opened = true;
+      w.openedBy = c.characterId;
+      w.loot = rollWreckLoot(w.kind, random);
+      if (random() * 100 < S.torchConsume.get() && c.inv.getItemAmount(TORCH_ITEM) > 0) c.inv.takeItem(TORCH_ITEM, 1);
+      notify(p, 'green', TITLE[w.kind], w.kind === 'maz' ? 'Die Transportkiste ist offen – darin liegen Militärkisten.' : 'Das Wrack ist offen – darin liegen Waffen.');
+      log.info(`Wrack ${w.id} geöffnet von ${rpLabel(c)} (#${c.characterId}): ${[...w.loot].map(([i, n]) => `${n}×${i}`).join(', ')}`);
+      await openInventory(p, c);
+    },
+    onCancel: () => {
+      w.busy = false;
+    },
+  });
+  return true;
+}
+
+/* ---------- Militärkiste aufbrechen (Item 730 benutzen, Brechstange 77 nötig) ---------- */
+
+export async function useMilitaryCrate(p: IvPlayer, c: Character, random: () => number = Math.random): Promise<void> {
+  if (isStateOnDuty(c)) {
+    notify(p, 'yellow', 'Militärkiste', 'Beweismittel – bring die Kiste in die Asservatenkammer.');
+    return;
+  }
+  if (!isBadFraction(c.fractionId)) {
+    notify(p, 'red', 'Militärkiste', 'Du weißt nicht, wie du die versiegelte Kiste aufbekommst.');
+    return;
+  }
+  if (c.inv.getItemAmount(CROWBAR_ITEM) <= 0) {
+    notify(p, 'red', 'Militärkiste', 'Dafür brauchst du eine Brechstange.');
+    return;
+  }
+  if (!canStartUse(c)) return;
+  startTimedUse(c, MILITARY_CRATE_ITEM, {
+    dict: 'missheist_agency2aig_13',
+    anim: 'pickup_briefcase_upperbody',
+    flag: 1,
+    ms: S.crowbarSec.get() * 1000,
+    freeze: true,
+    done: () => {
+      if (c.inv.getItemAmount(MILITARY_CRATE_ITEM) <= 0 || c.inv.getItemAmount(CROWBAR_ITEM) <= 0) return;
+      const loot = rollCrateLoot(random);
+      c.inv.takeItem(MILITARY_CRATE_ITEM, 1);
+      const got: string[] = [];
+      for (const [id, n] of loot) {
+        if (!c.inv.canAddItem(id, n)) {
+          notify(p, 'red', 'Militärkiste', `Kein Platz für ${itemDef(id)?.name ?? id} – es bleibt liegen.`);
+          continue;
+        }
+        c.inv.addItem(id, n);
+        got.push(`${n}× ${itemDef(id)?.name ?? id}`);
+      }
+      notify(p, 'green', 'Militärkiste', got.length ? `Aufgebrochen: ${got.join(', ')}` : 'Die Kiste war leer.');
+      log.info(`Militärkiste von ${rpLabel(c)} (#${c.characterId}) geöffnet: ${got.join(', ') || 'leer'}`);
+    },
+  });
+}
+
+/* ---------- Absturzorte ---------- */
+
+export async function loadCrashSites(q: Queryable = db()): Promise<number> {
+  const rows = await q.query<{ id: number; kind: string; name: string; x: number; y: number; z: number }>('SELECT `id`, `kind`, `name`, `x`, `y`, `z` FROM `crash_site` WHERE `active` = 1');
+  sites.clear();
+  for (const r of rows) {
+    const kind = r.kind === 'maz' || r.kind === 'heli' ? r.kind : 'both';
+    sites.set(Number(r.id), { id: Number(r.id), kind, name: String(r.name), pos: { x: Number(r.x), y: Number(r.y), z: Number(r.z) } });
+  }
+  return sites.size;
+}
+
+const USAGE = '/absturzadmin ort add <maz|heli|both> <Name> | ort remove <ID> | ort list | start <maz|heli> | plan';
+
+export function registerCrashEvents(): void {
+  registerLootSource({
+    name: 'crash',
+    find(p) {
+      if (p.dimension !== 0) return null;
+      for (const w of wrecks.values()) if (w.opened && d2(p.position, w.target) <= LOOT_RANGE) return { title: TITLE[w.kind], items: w.loot, type: w.id };
+      return null;
+    },
+  });
+  interceptItemUse(TORCH_ITEM, (p, c) => torchAtWreck(p, c));
+  registerItemUse(MILITARY_CRATE_ITEM, (p, c) => useMilitaryCrate(p, c));
+  every('crashEvents', 30_000, () => crashTick());
+
+  command('/absturzadmin', async ({ p, c, check, words }) => {
+    if (!can(p, R.manage)) return;
+    const say = (ok: boolean, t: string) => notify(p, ok ? 'green' : 'red', 'Absturz', t, 15);
+    const [, area = '', action = ''] = check;
+    try {
+      if (area === 'ort' && action === 'add') {
+        const kind = String(check[3] ?? '');
+        const name = joinFrom(words, 4).replace(/[<>]/g, '').trim().slice(0, 40);
+        if (!['maz', 'heli', 'both'].includes(kind) || !name || p.dimension !== 0) return say(false, '/absturzadmin ort add <maz|heli|both> <Name> (in Dimension 0)');
+        const pos = p.position;
+        const r = await db().execute('INSERT INTO `crash_site` (`kind`, `name`, `x`, `y`, `z`, `created_by`) VALUES (?, ?, ?, ?, ?, ?)', [kind, name, pos.x, pos.y, pos.z, c.characterId]);
+        sites.set(Number(r.insertId), { id: Number(r.insertId), kind: kind as CrashSite['kind'], name, pos });
+        logAdmin(p, 'Absturz', `${rpLabel(c)} hat Absturzort ${r.insertId} „${name}“ (${kind}) gesetzt`);
+        return say(true, `Absturzort ${r.insertId} „${name}“ (${kind}) gesetzt.`);
+      }
+      if (area === 'ort' && action === 'remove') {
+        const id = tryInt(check[3]);
+        if (id === null || !sites.has(id)) return say(false, '/absturzadmin ort remove <ID> (siehe list)');
+        await db().execute('UPDATE `crash_site` SET `active` = 0 WHERE `id` = ?', [id]);
+        sites.delete(id);
+        logAdmin(p, 'Absturz', `${rpLabel(c)} hat Absturzort ${id} entfernt`);
+        return say(true, `Absturzort ${id} entfernt.`);
+      }
+      if (area === 'ort' && action === 'list') {
+        const list = [...sites.values()];
+        return say(true, list.length ? list.map((s) => `${s.id}: ${s.name} [${s.kind}] (${Math.round(s.pos.x)}/${Math.round(s.pos.y)})`).join(' · ') : 'Keine Absturzorte.');
+      }
+      if (area === 'start' && (action === 'maz' || action === 'heli')) {
+        const w = spawnWreck(action);
+        if (w) logAdmin(p, 'Absturz', `${rpLabel(c)} hat ${TITLE[action]} ${w.id} ausgelöst`);
+        return say(!!w, w ? `${TITLE[action]} bei „${w.site.name}“ ausgelöst.` : 'Kein passender Absturzort.');
+      }
+      if (area === 'plan') {
+        return say(true, plan.length ? plan.map((e) => `${e.kind} ${new Date(e.at).toTimeString().slice(0, 5)}`).join(', ') : `Heute nichts mehr geplant (Primetime ${S.primeFrom.get()}–${S.primeTo.get()} Uhr).`);
+      }
+      say(false, USAGE);
+    } catch (e) {
+      log.error('/absturzadmin', e);
+      say(false, 'Speichern fehlgeschlagen.');
+    }
+  });
+}
+
+/** Für Tests */
+export function resetCrash(): void {
+  sites.clear();
+  wrecks.clear();
+  plan.length = 0;
+  planDay = '';
+  usedToday.clear();
+  nextWreckId = 1;
+}
+export const crashState = () => ({ sites, wrecks, plan });
+export const setCrashSitesForTests = (list: CrashSite[]) => {
+  sites.clear();
+  for (const s of list) sites.set(s.id, s);
+};

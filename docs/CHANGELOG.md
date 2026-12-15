@@ -10,6 +10,13 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Flugzeug- und Helikopterabstürze, Asservaten-Transport
+
+- Neu: In der Primetime (18–23 Uhr) stürzt mindestens einmal ein Militärflugzeug (MAZ) und mindestens zweimal ein Helikopter an zufälligen Orten ab. Mit dem Schweißbrenner öffnet man die Transportkiste bzw. das Wrack: beim MAZ liegen Militärkisten darin (nur Staat im Dienst und Badfraks), beim Heli illegale Langwaffen.
+- Neu: Badfraks brechen Militärkisten mit der Brechstange auf und bekommen Militärware. Der Staat lagert sie in der Asservatenkammer.
+- Neu: Asservaten-Transport – am LKW-Punkt hinter dem Mission Row PD leert ein Staats-LKW (mit Bestätigung) die Asservatenkammer in Beweismittelboxen und bringt sie zur Vernichtung nach Fort Zancudo. Badfraks können den LKW überfallen und Boxen aufbrechen. Ein LKW mit sichergestellter Ware lagert sie dort in die Asservatenkammer ein.
+- Admin: /absturzadmin (Orte verwalten, Absturz auslösen, Plan ansehen). Alle Werte in /settings → Absturz.
+
 ## 15.12.2026 – Neue Item-Icons
 
 - Neu: Alle Items haben ein einheitliches, selbst gezeichnetes Icon-Set (366 SVG-Icons im gleichen Stil) – in beiden Designs, im Inventar, im Shop und in der Warenübersicht. Die bisherigen Bilder bleiben als Original erhalten.

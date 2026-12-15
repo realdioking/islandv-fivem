@@ -4443,6 +4443,56 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "58. Abstürze und Asservaten-Transport (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1kxcgrt",
+       "text": "/absturzadmin start maz: Meldung + Kartenkreis nur für Staat im Dienst und Badfraks; Wrack und Kiste stehen auf dem Boden",
+       "done": false
+      },
+      {
+       "id": "1rrjt4m",
+       "text": "Schweißbrenner an der Kiste (MAZ) bzw. am Wrack (Heli): Fortschritt, danach Inventar mit Beute-Bereich (Militärkisten / Langwaffen)",
+       "done": false
+      },
+      {
+       "id": "1pax33u",
+       "text": "Zivilist kann die MAZ-Kiste nicht öffnen; den Heli schon",
+       "done": false
+      },
+      {
+       "id": "1mssolt",
+       "text": "Militärkiste: Badfrak mit Brechstange bekommt Militärware; Staat bekommt Hinweis Asservatenkammer",
+       "done": false
+      },
+      {
+       "id": "k4z37g",
+       "text": "Asservaten-LKW am LKW-Punkt (Mission Row hinten): leerer LKW → Bestätigung → Beweismittelboxen im Kofferraum, Kammer leer, Wegpunkt Fort Zancudo",
+       "done": false
+      },
+      {
+       "id": "1emvn76",
+       "text": "LKW mit Waren → Bestätigung → Waren in der Asservatenkammer (bis zur Lagergröße)",
+       "done": false
+      },
+      {
+       "id": "q5hbvy",
+       "text": "Fort Zancudo: Boxen vernichten; Badfrak bricht eine Box mit der Brechstange auf und bekommt Items aus der Kammer",
+       "done": false
+      },
+      {
+       "id": "1o2svtm",
+       "text": "Vorbelegte Absturzorte erreichbar (/absturzadmin ort list), Wrack verschwindet nach Ablauf",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

@@ -1363,7 +1363,7 @@
                         <div class="col-md-12 d-flex flex-column">
                             <div class="d-flex">
                                 <div class="col-md-12 text-center">
-                                    <div class="inv_title"><span class="inv_title_line">Labor Loot</span></div>
+                                    <div class="inv_title"><span class="inv_title_line">{{ playerData.lootName || 'Labor Loot' }}</span></div>
                                 </div>
                             </div>
                         </div>

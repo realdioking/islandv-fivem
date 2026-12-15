@@ -60,8 +60,11 @@ describe('Modul-Manifest: Startreihenfolge', () => {
       'army-patrol': 'Army-Streifendienst-Freigabe nicht geladen',
       'fence-closure': 'Hehler-Schließungen nicht geladen',
       'community-goal': 'Gemeinschaftsziel nicht geladen – der Takt versucht es erneut',
+      // CRASH 15.12.2026: Asservaten-Bestand und Absturzorte
+      evidence: 'Beweismittel-Bestand nicht geladen',
+      'crash-sites': 'Absturzorte nicht geladen',
     });
-    expect(manifest.LOAD_STEPS.length).toBe(63); // 58 bis 30f2db9 + army-patrol, fence-closure, community-goal (Welle 4) + lawyer-licenses + org-activity-stale
+    expect(manifest.LOAD_STEPS.length).toBe(65); // 58 bis 30f2db9 + army-patrol, fence-closure, community-goal (Welle 4) + lawyer-licenses + org-activity-stale + evidence, crash-sites (CRASH)
   });
 });
 

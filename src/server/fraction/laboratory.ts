@@ -10,6 +10,7 @@ import { every } from '../core/timers';
 import { PersistentBag } from '../inventory/bag';
 import { itemDef } from '../inventory/catalog';
 import { registerContainer } from '../inventory/containers';
+import { registerLootSource } from '../inventory/loot-sources';
 import { openInventory } from '../inventory/index';
 import { Inv, registerInventorySlot, type MoveContext, type ReleaseResult } from '../inventory/slots';
 import { interceptItemUse } from '../inventory/use/registry';
@@ -387,13 +388,13 @@ export function registerLaboratories(): void {
     if (![...characters.values()].some((o) => o !== c && o.characterId === c.characterId)) labBags.delete(c.characterId);
   });
 
-  registerContainer({
-    key: 'loot',
-    source: 'Inventory.cs: Labor-Loot',
+  // CRASH 15.12.2026: Beute-Bereich gemeinsam mit den Wracks (inventory/loot-sources.ts)
+  registerLootSource({
+    name: 'laboratory',
     find(p, c) {
       const lab = lootLabNear(p, c);
-      if (!lab) return null;
-      return { items: [...lootPool.get(lab.id)!.entries()].filter(([, a]) => a > 0), maxWeight: 0, type: lab.id };
+      const pool = lab && lootPool.get(lab.id);
+      return lab && pool ? { title: 'Labor Loot', items: pool, type: lab.id } : null;
     },
   });
   registerContainer({
@@ -438,20 +439,6 @@ export function registerLaboratories(): void {
     },
     put({ p, c, itemId, amount }) {
       if (ownLabAtInventory(p, c)) labBags.get(c.characterId)?.add(itemId, amount);
-    },
-  });
-  registerInventorySlot({
-    code: Inv.LabLoot,
-    name: 'Labor-Loot',
-    release({ p, c, itemId, amount }) {
-      const lab = lootLabNear(p, c);
-      const pool = lab && lootPool.get(lab.id);
-      if (!pool) return 'abort';
-      const have = pool.get(itemId) ?? 0;
-      if (have < amount) return 'fail';
-      if (have - amount <= 0) pool.delete(itemId);
-      else pool.set(itemId, have - amount);
-      return 'ok';
     },
   });
 

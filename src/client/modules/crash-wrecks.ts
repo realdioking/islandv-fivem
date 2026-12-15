@@ -1,0 +1,29 @@
+/**
+ * CRASH 15.12.2026 – Gegenstück zu server/crime/crash-events.ts. Wracks und Kisten erzeugt der Server mit dem State-Bag
+ * `ivCrash` an einer ungefähren Höhe. Der Client, der das Objekt besitzt, setzt es einmal auf den Boden und friert es
+ * ein. Kein Dauer-Tick: Abfrage alle 2 s, nur Objekte in Reichweite, jedes Objekt nur einmal.
+ */
+const SCAN_MS = 2000;
+const RANGE = 400;
+const grounded = new Set<number>();
+
+function scan(): void {
+  const [px, py] = GetEntityCoords(PlayerPedId(), true) as number[];
+  for (const obj of GetGamePool('CObject') as number[]) {
+    if (grounded.has(obj) || !NetworkGetEntityIsNetworked(obj)) continue;
+    if (Entity(obj).state['ivCrash'] !== true) continue;
+    const [x, y] = GetEntityCoords(obj, false) as number[];
+    if (Math.hypot(x! - px!, y! - py!) > RANGE) continue;
+    if (!NetworkHasControlOfEntity(obj)) continue;
+    if (!HasCollisionLoadedAroundEntity(obj)) continue;
+    FreezeEntityPosition(obj, false);
+    if (!PlaceObjectOnGroundProperly(obj)) continue;
+    FreezeEntityPosition(obj, true);
+    grounded.add(obj);
+  }
+  for (const obj of grounded) if (!DoesEntityExist(obj)) grounded.delete(obj);
+}
+
+export function initCrashWrecks(): void {
+  setInterval(scan, SCAN_MS);
+}

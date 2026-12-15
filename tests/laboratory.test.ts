@@ -97,6 +97,7 @@ beforeAll(async () => {
   slots = await import('../src/server/inventory/slots');
   await L.loadLaboratories(fakeDb);
   L.registerLaboratories();
+  (await import('../src/server/inventory/loot-sources')).registerLootContainer(); // CRASH 15.12.2026: Beute-Bereich jetzt gemeinsam
   const chars = await import('../src/server/character/character');
   const { players } = await import('../src/server/core/player');
   const mk = (src: number, fid: number, rank = 0): Ch => {

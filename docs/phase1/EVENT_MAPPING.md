@@ -948,6 +948,7 @@ Template-Namen wie `laptop_${prefix}_giveCrime` wurden mit den im jeweiligen Mod
 | `player_jobfreeze` | 4 | NativeUICarWashEvent.cs, JobEvent.cs | player/index.js | Analysiert |
 | `player_actionLock` | – (neu 15.12.2026, DEALERSELL/ACTIONLOCK) | drug-dealer.ts, character/animation.ts (freeze), itemseller.ts, laboratory.ts, housing/storage.ts, vehicle-items.ts; gelöst auch bei E-Abbruch, Behandlung, Admin-Revive/Entfesseln, Charakter geladen | src/client/core/player-state.ts | Implementiert |
 | `theft:findRoadside` | – (neu 15.12.2026, THEFTSPAWN) | src/server/vehicles/theft-spawns.ts (Anfrage Straßenrandpunkt, minDist/maxDist) | src/client/modules/theft-roadside.ts | Implementiert |
+| `yesNo_evidence` | – (neu 15.12.2026, CRASH, Client→Server über yesno_function) | src/server/crime/evidence-transport.ts (Bestätigung Asservaten leeren/einlagern/vernichten; expectCallback, Neuprüfung) | ui hud/YesNo.vue → client modules/hud.ts | Implementiert |
 | `player_loadData` | 1 | CharacterHandler.cs | player/player.js | Analysiert |
 | `player_meleeHit` | 1 | PlayerMeleeEvents.cs | **kein Client-Handler** | Analysiert |
 | `player_refresh` | 1 | PressPEvent.cs | player/index.js | Analysiert |

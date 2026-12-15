@@ -174,6 +174,8 @@ import { loadLaunderingPoints, registerLaundering } from './economy/laundering';
 import { loadSmuggling, registerSmuggling } from './economy/smuggling'; // 13.12.2026 CRIME2
 import { loadFencePoints } from './crime/fence'; // 14.12.2026 CRIMEX
 import { loadFenceClosures, registerFenceHeat } from './crime/fence-heat'; // 14.12.2026 HEAT2
+import { loadCrashSites, registerCrashEvents } from './crime/crash-events'; // CRASH 15.12.2026
+import { loadEvidence, registerEvidenceTransport } from './crime/evidence-transport'; // CRASH 15.12.2026
 import { loadArmyPatrol } from './fraction/army-patrol'; // 14.12.2026 ARMYPAT
 import { registerGoals } from './character/goals'; // 14.12.2026 GOALS
 import { registerBankStatement } from './economy/bank-statement'; // 14.12.2026 ECO2
@@ -242,6 +244,8 @@ export const LOAD_STEPS: readonly LoadStep[] = [
     },
   },
   { name: 'fence', optional: true, failMessage: 'Hehler-Standorte nicht geladen', load: async (db) => log.info(`Hehler: ${await loadFencePoints(db)} Standorte geladen`) },
+  { name: 'evidence', optional: true, failMessage: 'Beweismittel-Bestand nicht geladen', load: async (db) => log.info(`Asservaten: ${await loadEvidence(db)} Beweismittelboxen unterwegs`) }, // CRASH 15.12.2026
+  { name: 'crash-sites', optional: true, failMessage: 'Absturzorte nicht geladen', load: async (db) => log.info(`Absturz: ${await loadCrashSites(db)} Orte geladen`) }, // CRASH 15.12.2026
   { name: 'fence-closure', optional: true, failMessage: 'Hehler-Schließungen nicht geladen', load: async (db) => log.info(`Hehler-Schließungen: ${await loadFenceClosures(db)} geladen`) },
   { name: 'ac-settings', load: (db) => loadAcSettings(db) },
   { name: 'balance', load: (db) => loadBalance(db) },
@@ -474,6 +478,8 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'laptop-service-log', register: () => registerLaptopServiceLog() }, // 14.12.2026 LAPSTAFF: Verwaltung → „Protokoll“
   { name: 'uploads', register: () => registerUploads() }, // 14.12.2026 UPLOAD: Bild-Upload vom PC (HTTP /islandv/img/, upload_image, /bildloeschen, nächtliches Aufräumen)
   { name: 'laundering', register: () => registerLaundering() }, // 13.12.2026 CRIME2: Schwarzgeld, /waschen, /waschadmin
+  { name: 'crash-events', register: () => registerCrashEvents() },
+  { name: 'evidence-transport', register: () => registerEvidenceTransport() }, // CRASH 15.12.2026: Asservaten-LKW // CRASH 15.12.2026: MAZ/Heli-Absturz, Militärkiste, /absturzadmin
   { name: 'smuggling', register: () => registerSmuggling() }, // 13.12.2026 CRIME2: Schmuggel See/Luft, Army-Radar, /schmuggel, /schmuggeladmin
 ];
 

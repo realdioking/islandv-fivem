@@ -169,6 +169,7 @@ export async function buildInventory(p: IvPlayer, c: Character, req: InventoryRe
     fleccaItems: items('flecca'),
     lootInv: req.includeLoot ? has('loot') : false,
     lootItems: req.includeLoot ? items('loot') : null,
+    lootName: req.includeLoot ? (found.get('loot')?.workingName ?? '') : '',
     gloveBoxInv: has('gloveBox'),
     gloveBoxItems: items('gloveBox'),
     // Gesamtprüfung 13.12.2026: Tragkraft für die Anzeige (die UI rechnete fest mit 3 kg statt vehicles.gloveBoxMaxWeight)
