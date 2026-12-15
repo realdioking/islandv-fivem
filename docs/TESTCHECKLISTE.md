@@ -867,6 +867,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 - [ ] Army oder GOV im **Special Duty** zählt bei der Razzia zur Mindestzahl (4) und als Anwesender am Dealer (Punkte); im normalen Dienst zählt er nicht
 - [ ] Army/GOV im Special Duty sieht Blip, Meldungen und Punktestand der Razzia; F10 am Dealer startet für sie keine Razzia
+- [ ] Hehler hochnehmen: Army/GOV im Special Duty zählen zur Mindestzahl (4) und bekommen die Meldung „Hehler hochgenommen“; F10 am Hehler löst bei ihnen nichts aus
 - [ ] /settings → Dealer: „Dealer nach erfolgreicher Razzia geschlossen für (Stunden)“ – geänderter Wert gilt für die nächste erfolgreiche Razzia
 
 ## Bereits ingame getestet

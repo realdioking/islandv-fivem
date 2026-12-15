@@ -13,6 +13,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 ## 15.12.2026 – Razzia: Army/GOV, Schließzeit einstellbar
 
 - Bei einer Razzia zählen jetzt auch Army und GOV, wenn sie im Special Duty sind (Mindestzahl, Anwesende am Dealer, Meldungen). Starten dürfen weiterhin nur SAPD/FIB ab Rang 5.
+- Gleiches beim „Hehler hochnehmen“: Army/GOV im Special Duty zählen zur Mindestzahl und bekommen die Meldung; den Zugriff ordnen weiterhin SAPD/FIB an.
 - Die Schließzeit eines Dealers nach erfolgreicher Razzia steht jetzt in /settings → Dealer (Standard 3 Stunden).
 
 ## 15.12.2026 – Sperre bei Aktionen mit Fortschrittsbalken

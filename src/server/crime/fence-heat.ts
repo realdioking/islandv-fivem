@@ -8,7 +8,7 @@ import { isConnected, type IvPlayer } from '../core/player';
 import { HOURS_MS, scaledSetting } from '../core/tuning';
 import { every } from '../core/timers';
 import { remainingText } from '../economy/shoprob';
-import { minRaidOfficers, policeOnDuty, RAID_MIN_RANK } from '../fraction/gangwar';
+import { isRaidForce, minRaidOfficers, raidForces, RAID_MIN_RANK } from '../fraction/gangwar';
 import { addHeat, addHeatFor, HEAT, heatEntry, heatPer, resetHeat, tipAt } from '../fraction/heat';
 import { onPressF10 } from '../keypress/press-f10';
 import { reloadPeds } from '../world/places';
@@ -25,7 +25,7 @@ import { fenceAt, fencePoints, type FencePoint } from './fence';
  *     Standort selbst (Subjekt `h:<Standort-ID>`) heat.fencePointPer1000 – die Spur sammelt sich am Ort aus ALLEN
  *     Verkäufen. Beide Tipps/Razzia-Hinweise (heat.ts) zeigen den Hehler-Ort als Gebiet und nennen „Hehlerei“.
  * (b) „Hehler hochnehmen“: SAPD/FIB im Dienst (nicht im Admindienst), Rang ≥ RAID_MIN_RANK, am Hehler (fenceAt,
- *     2 m, Dimension 0), mindestens gangwar.raidMinOfficers Beamte im Dienst (dieselben Regeln/Funktionen wie die
+ *     2 m, Dimension 0), mindestens gangwar.raidMinOfficers Beamte im Dienst (seit 15.12.2026 inkl. Army/GOV im Special Duty) (dieselben Regeln/Funktionen wie die
  *     Dealer-Razzia in fraction/gangwar.ts) und für DIESEN Standort ist ein Tipp aktiv (Heat-Stufe ≥ 1) → F10.
  *     Folge: Standort für fence.bustClosed Stunden geschlossen (Ped verschwindet), Heat des Standorts 0. Die Heat der
  *     Verkäufer sinkt NICHT (Betreiberauftrag).
@@ -143,7 +143,8 @@ export function fenceBustBlocked(c: Character, point: FencePoint, now = Date.now
   if (c.fracRank < RAID_MIN_RANK) return `Einen Zugriff darfst du erst ab Rang ${RAID_MIN_RANK} anordnen!`;
   if (isFenceClosed(point.id, now)) return 'Hier ist niemand mehr – der Hehler ist schon weg.';
   if (!tipActive(point.id)) return 'Ihr habt nichts gegen ihn in der Hand – erst ein Hinweis auf Hehlerei an diesem Ort rechtfertigt den Zugriff.';
-  if (policeOnDuty().length < minRaidOfficers()) return `Für einen Zugriff müssen mindestens ${minRaidOfficers()} Beamte im Dienst sein!`;
+  // RAZZIAARMY 15.12.2026: Army/GOV im Special Duty zählen mit (wie bei der Dealer-Razzia); anordnen nur SAPD/FIB
+  if (raidForces().length < minRaidOfficers()) return `Für einen Zugriff müssen mindestens ${minRaidOfficers()} Beamte im Dienst sein (SAPD/FIB, Army/GOV im Special Duty)!`;
   return null;
 }
 
@@ -158,7 +159,7 @@ export async function bustFence(c: Character, point: FencePoint, now = Date.now(
     .sort((a, b) => a[1].bustedAt - b[1].bustedAt)[0];
   if (target) target[1].burned = false;
   for (const o of characters.values()) {
-    if (!o.loaded || !isPoliceOnDuty(o) || !isConnected(o.player)) continue;
+    if (!o.loaded || !isRaidForce(o) || !isConnected(o.player)) continue;
     notify(o.player, 'green', 'Zugriff', `Hehler hochgenommen: Der Hehler-Standort „${point.name}“ ist ausgehoben und vorerst geschlossen.`, 15);
   }
   log.info(`Hehler ${point.id} hochgenommen von ${rpLabel(c)} (#${c.characterId})${target ? ` – Hehler zieht nach Standort ${target[0]} um` : ''}`);

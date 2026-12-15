@@ -17,7 +17,14 @@ vi.mock('../src/server/character/character', () => ({ characters: chars }));
 vi.mock('../src/server/character/lookup', () => ({ rpLabel: () => 'Beamter' }));
 vi.mock('../src/server/chat/registry', () => ({ command: () => undefined }));
 let officersOnDuty = 4;
-vi.mock('../src/server/fraction/gangwar', () => ({ RAID_MIN_RANK: 5, minRaidOfficers: () => 4, policeOnDuty: () => Array.from({ length: officersOnDuty }) }));
+vi.mock('../src/server/fraction/gangwar', () => ({
+  RAID_MIN_RANK: 5,
+  minRaidOfficers: () => 4,
+  raidForces: () => Array.from({ length: officersOnDuty }),
+  // wie gangwar.isRaidForce: SAPD/FIB im Dienst, Army/GOV nur im Special Duty
+  isRaidForce: (c: { fractionId: number; duty: boolean; aduty: boolean; specialduty?: boolean }) =>
+    c.duty && !c.aduty && ([2, 3].includes(c.fractionId) || ([6, 7].includes(c.fractionId) && !!c.specialduty)),
+}));
 type Pt = { id: number; name: string; pos: { x: number; y: number; z: number }; heading: number; pedId: number | null };
 let points: Pt[] = [];
 let near: Pt | undefined;
@@ -50,6 +57,7 @@ const civ = mkChar(3, 0);
 const gang = mkChar(4, 12);
 const offDuty = mkChar(5, 2, { duty: false, fracRank: 10 });
 const admin = mkChar(6, 2, { duty: true, aduty: true, fracRank: 10 });
+const army = mkChar(7, 7, { duty: true, specialduty: true, fracRank: 10 }); // Army im Special Duty
 const A: Pt = { id: 1, name: 'Hafen', pos: { x: 100, y: 100, z: 10 }, heading: 0, pedId: 11 };
 const B: Pt = { id: 2, name: 'Wüste', pos: { x: 3000, y: 3000, z: 30 }, heading: 0, pedId: 12 };
 const T0 = 1_000_000_000_000;
@@ -142,7 +150,7 @@ describe('HEAT2 – Hehler hochnehmen', () => {
   const tip = () => FH.onFenceSale(civ, 20_000, A, T0); // Standort-Heat 40 → Tipp
   it('Nicht-Staat und Beamte außer Dienst/im Admindienst: F10 wird nicht verarbeitet', async () => {
     tip();
-    for (const c of [civ, gang, offDuty, admin]) expect(await FH.pressF10FenceBust(c.player as never, c, T0, q)).toBe(false);
+    for (const c of [civ, gang, offDuty, admin, army]) expect(await FH.pressF10FenceBust(c.player as never, c, T0, q)).toBe(false);
     expect(FH.isFenceClosed(1, T0)).toBe(false);
   });
   it('Rang, Tipp und Mindestzahl Beamte werden geprüft', async () => {
@@ -167,6 +175,7 @@ describe('HEAT2 – Hehler hochnehmen', () => {
     expect(H.heatOf('h:1')).toBe(0);
     expect(H.heatOf('c:3')).toBe(sellerHeat);
     expect(notes.some((n) => n.target === cop.player && n.text.startsWith('Hehler hochgenommen'))).toBe(true);
+    expect(notes.some((n) => n.target === army.player && n.text.startsWith('Hehler hochgenommen'))).toBe(true); // RAZZIAARMY
     const save = sqlLog.find((x) => x.sql.includes('fence_closure'))!;
     expect(save.params[0]).toBe(1);
     expect(save.params[2]).toBe(1); // verbrannt

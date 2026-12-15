@@ -4349,6 +4349,11 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
+       "id": "5blq6b",
+       "text": "Hehler hochnehmen: Army/GOV im Special Duty zählen zur Mindestzahl (4) und bekommen die Meldung „Hehler hochgenommen“; F10 am Hehler löst bei ihnen nichts aus",
+       "done": false
+      },
+      {
        "id": "1cfpi9f",
        "text": "/settings → Dealer: „Dealer nach erfolgreicher Razzia geschlossen für (Stunden)“ – geänderter Wert gilt für die nächste erfolgreiche Razzia",
        "done": false
