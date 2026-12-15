@@ -90,10 +90,8 @@ const ALLOWED_DUPLICATES = new Map<string, { files: string[]; reason: string }>(
 const ALLOWED_MISSING = new Map<string, string>([
   ['SPECIAL.setUserFractionID', 'laptop.ts schickt die Fraktion an alle FRACTION_APPS (optional); SPECIAL braucht sie nicht'],
   ['DARKNET.setUserFractionID', 'dito – DARKNET braucht die Fraktion nicht'],
-  // laptop_streifen_closeCreateModal: Schleife über alle Streifen-Apps und STREIFEN (optional) – wirksam ist STREIFEN
-  ...['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY'].map(
-    (a) => [`${a}.closeCreateModal`, 'Schleife in laptop.ts über alle Streifen-Apps (optional); das Modal sitzt in STREIFEN'] as [string, string],
-  ),
+  // TABLETAPPS 15.12.2026: laptop_streifen_closeCreateModal geht nur noch an SPECIAL und STREIFEN (die Fraktions-Apps haben
+  // keinen Streifen-Reiter mehr) – die früheren Ausnahmen LSPD/FIB/LSMC/DRIVING/GOVERMENT/ARMY.closeCreateModal entfallen
 ]);
 
 const walk = (d: string, ext: string[]): string[] =>

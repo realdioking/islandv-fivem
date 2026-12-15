@@ -16,9 +16,7 @@
                         <button v-if="hasTabPermission('servicesActive')" @click="makeActive('servicesActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
                             <i class="fas fa-first-aid army_comp_nav_item_i"></i> Notrufe
                         </button>
-                        <button v-if="hasTabPermission('searchActive')" @click="makeActive('searchActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
-                            <i class="fas fa-users army_comp_nav_item_i"></i> Akte
-                        </button>
+                        <!-- TABLETAPPS 15.12.2026: Reiter „Akte“, „Streifen“ und „Einsatz“ sind eigene Tablet-Apps (AKTEAPP, STREIFENAPP, EINSATZAPP) -->
                         <button v-if="hasTabPermission('vehicleActive')" @click="makeActive('vehicleActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
                             <i class="fas fa-car army_comp_nav_item_i"></i> Kennzeichen
                         </button>
@@ -27,12 +25,6 @@
                         </button>
                         <button v-if="hasTabPermission('prisonActive')" @click="makeActive('prisonActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
                             <i class="fas fa-stopwatch army_comp_nav_item_i"></i> Häftlinge
-                        </button>
-                        <button v-if="hasTabPermission('streifenActive')" @click="makeActive('streifenActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
-                            <i class="fas fa-car-side army_comp_nav_item_i"></i> Streifen
-                        </button>
-                        <button v-if="hasTabPermission('einsatzActive')" @click="makeActive('einsatzActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
-                            <i class="fas fa-clipboard-list army_comp_nav_item_i"></i> Einsatz
                         </button>
                         <!-- LAPSTAFF 14.12.2026: Reiter „Dienstzeiten“ entfernt – jetzt Knopf „Dienstzeiten“ je Mitglied im Reiter „Verwaltung“ -->
                         <button v-if="hasTabPermission('manageActive')" @click="makeActive('manageActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
@@ -176,23 +168,6 @@
 
                     <!------------------------------------ ARMY Notrufe Ende -------------------------------------->
 
-                    <!------------------------------------ ARMY Person Anfang ------------------------------------->
-                    <AKTE 
-                        :fractionId="7" 
-                        :eventPrefix="'army'" 
-                        :activeTab="choice"
-                        @search-player="searchPlayer"
-                        @make-active-extra-char="makeActiveExtraChar"
-                        @save-detail="saveDetail"
-                        @remove-crime="removeCrime"
-                        @remove-license="removeLicense"
-                        @issue-license="issueLicense"
-                        @extend-license-ban="extendLicenseBan"
-                        @request-paragraph="requestParagraph"
-                        @give-crimes="givePlayerCrimes"
-                        ref="akteComponent"
-                    />
-                    <!----------------------------------------- ARMY Person Ende --------------------------------------->
 
                     <!------------------------------------ ARMY Rundmeldung Anfang ------------------------------------->
                     <div id="info" v-show="isActiveTab('notification')">
@@ -225,57 +200,6 @@
 
                     <!------------------------------------ ARMY Prison Ende -------------------------------------->
 
-                    <!----------------------------------------- ARMY Streifen Anfang ------------------------------------->
-					<div id="streifen" v-show="isActiveTab('streifenActive')">
-						<STREIFEN
-							:fractionId="7"
-                            :userFractionId="userFractionID"
-							:eventPrefix="'army'"
-							:activeTab="choice"
-							:streifen="streifen"
-							:selectedStreifen="selectedStreifen"
-							:showCreateModal="showCreateModal"
-							:showMemberModal="showMemberModal"
-							:showEditModal="showEditModal"
-							:newStreifenName="newStreifenName"
-							:newVehicleId="newVehicleId"
-							:memberName="memberName"
-							:editStreifenName="editStreifenName"
-							:editVehicleId="editVehicleId"
-							@select-streifen="selectStreifen"
-							@open-create-modal="openCreateModal"
-							@open-edit-modal="openEditModal"
-							@update-streifen="updateStreifen"
-							@create-streifen="createStreifen"
-							@add-member="addMember"
-							@remove-member="removeMember"
-							@orten-streifen="ortenStreifen"
-							@anforderung-senden="anforderungSenden"
-							@delete-streifen="deleteStreifen"
-							@set-status="setStatus"
-							@close-create-modal="showCreateModal = false"
-							@close-member-modal="showMemberModal = false"
-							@close-edit-modal="showEditModal = false"
-						/>
-					</div>
-					<!----------------------------------------- ARMY Streifen Ende -------------------------------------->
-
-					<!----------------------------------------- ARMY Einsatz Anfang ------------------------------------->
-					<div id="einsatz" v-show="isActiveTab('einsatzActive')">
-						<EINSATZ
-							:fractionId="7"
-							:eventPrefix="'army'"
-							:activeTab="choice"
-							:einsätze="einsätze"
-							:showCreateModal="showEinsatzCreateModal"
-							:showEditModal="showEinsatzEditModal"
-							@open-create-modal="showEinsatzCreateModal = true"
-							@close-create-modal="showEinsatzCreateModal = false"
-							@open-edit-modal="showEinsatzEditModal = true"
-							@close-edit-modal="showEinsatzEditModal = false"
-						/>
-					</div>
-					<!----------------------------------------- ARMY Einsatz Ende --------------------------------------->
 
                     <!----------------------------------------- ARMY KFZ Anfang ------------------------------------->
                     <KENNZEICHEN
@@ -364,10 +288,6 @@
     import MemberRights from "./MemberRights.vue"
     import MemberServiceNumber from "./MemberServiceNumber.vue"
     import IslapicAccessButton from "./IslapicAccessButton.vue"
-    import STREIFEN from "./STREIFEN.vue"
-    import { appStreifen, ownStreifenCount } from "./streifen-partner.js" // ARMYPAT-Ergänzung 15.12.2026: SAPD-Streifen bei Freigabe
-    import EINSATZ from "./EINSATZ.vue"
-    import AKTE from "./AKTE.vue"
     import KENNZEICHEN from "./KENNZEICHEN.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
     import StaffRecords from "./StaffRecords.vue"
@@ -383,9 +303,6 @@
             MemberRights,
             MemberServiceNumber,
             IslapicAccessButton,
-            STREIFEN,
-            EINSATZ,
-            AKTE,
             KENNZEICHEN,
             RUNDMELDUNG
         },
@@ -406,58 +323,8 @@
                 armyOverview: { duty: 0, offduty: 0, leitstelle: "", officers: [] },
                 armyManage: { rank: 0, members: [] },
                 invitePlayerName: "",
-                armySearchPlayer: [],
-                resultSearchPlayer: [],
                 armyPrison: [],
-                armyDetailPlayer: {},
-                armyCategory: {},
                 armyEmergency: [],
-                // Testdaten nur im Browser (npm run serve)
-                testCharacterId: 999,
-                testCharacterSearch: { id: 999, name: "Max Mustermann" },
-                testCharacterDetail: {
-                    id: 999,
-                    firstname: "Max",
-                    lastname: "Mustermann",
-                    house: "Teststraße 1",
-                    belong: "Army Test",
-                    note: "Test-Akte (nur Browser) – alle Lizenzen & Paragraphen",
-                    license: [
-                        { id: 0, name: "PKW Führerschein", hasLicense: true, licenseSperre: null },
-                        { id: 1, name: "LKW Führerschein", hasLicense: true, licenseSperre: null },
-                        { id: 2, name: "Motorrad Führerschein", hasLicense: true, licenseSperre: null },
-                        { id: 3, name: "Boots Führerschein", hasLicense: false, licenseSperre: null },
-                        { id: 4, name: "Flugschein A", hasLicense: false, licenseSperre: null },
-                        { id: 5, name: "Flugschein B", hasLicense: false, licenseSperre: null },
-                        { id: 6, name: "Waffenschein", hasLicense: true, licenseSperre: "15.03.2026 12:00" },
-                        { id: 7, name: "Personenbeförderung", hasLicense: false, licenseSperre: null },
-                        { id: 8, name: "Erste-Hilfe-Kurs", hasLicense: true, licenseSperre: null }
-                    ],
-                    crime: [
-                        { id: 1, reason_id: 1, paragraph_id: 1, reason: "STVO", givenBy: "Beamter Schmidt", date: "01.01.2025", name: "Geschwindigkeitsüberschreitung", price: 200, he: 5 },
-                        { id: 2, reason_id: 1, paragraph_id: 2, reason: "STVO", givenBy: "Beamter Schmidt", date: "05.01.2025", name: "Rotlichtverstoß", price: 350, he: 10 },
-                        { id: 3, reason_id: 2, paragraph_id: 1, reason: "Drogen", givenBy: "LSPD", date: "10.01.2025", name: "Drogenbesitz", price: 500, he: 15 },
-                        { id: 4, reason_id: 3, paragraph_id: 1, reason: "StGB", givenBy: "Beamter Weber", date: "15.01.2025", name: "Körperverletzung", price: 800, he: 25 },
-                        { id: 5, reason_id: 3, paragraph_id: 2, reason: "StGB", givenBy: "FIB", date: "20.01.2025", name: "Diebstahl", price: 600, he: 20 },
-                        { id: 6, reason_id: 1, paragraph_id: 3, reason: "STVO", givenBy: "Beamter Müller", date: "25.01.2025", name: "Fahren ohne Führerschein", price: 1000, he: 30 },
-                        { id: 7, reason_id: 4, paragraph_id: 1, reason: "Sonstiges", givenBy: "LSPD", date: "28.01.2025", name: "Beleidigung", price: 150, he: 3 }
-                    ],
-                    crimeTime: 108,
-                    crimePay: 3600
-                },
-                streifen: [],
-                selectedStreifen: null,
-                einsätze: [],
-                showEinsatzCreateModal: false,
-                showEinsatzEditModal: false,
-                showCreateModal: false,
-                showMemberModal: false,
-                showEditModal: false,
-                newStreifenName: "",
-                newVehicleId: "",
-                memberName: "",
-                editStreifenName: "",
-                editVehicleId: "",
                 showSuspendModal: false,
                 selectedMemberForSuspend: null,
             }
@@ -519,46 +386,19 @@
             isBrowserMode: function() {
                 return typeof mp === "undefined" || (typeof window !== "undefined" && !window.mp);
             },
-            refreshStreifen: function() {
-                if (this.isBrowserMode()) return;
-                mp.trigger('laptop_army_streifenActive');
-            },
             makeActive: function (val) {
                 if (!this.hasTabPermission(val)) return;
                 this.choice = val;
-                if (this.isBrowserMode()) {
-                    if (val === 'searchActive' && this.$refs.akteComponent) {
-                        this.$refs.akteComponent.setSearchActive([this.testCharacterSearch]);
-                    }
-                    return;
-                }
+                if (this.isBrowserMode()) return; // TABLETAPPS 15.12.2026: Akte-Vorschau liegt jetzt in AKTEAPP.vue/AKTE.vue
                 mp.trigger("laptop_army_" + val);
                 if (val === 'notification') {
                     mp.trigger('laptop_army_getZones');
-                }
-                if (val === 'streifenActive') {
-                    mp.trigger('laptop_army_streifenActive');
                 }
             },
             setUserFractionID: function(fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10) {
                 this.userFractionID = fractionID;
                 this.userFracRank = fracRank || 0;
                 this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10;
-            },
-            makeActiveExtra: function (val, extra) {
-                this.choice = val
-                // extra ist bereits die characterID (wird von AKTE.vue als player.id übergeben)
-                mp.trigger("laptop_army_extra_" + val, extra)
-            },
-            makeActiveExtraChar: function(val, id) {
-                this.choice = val;
-                if (this.isBrowserMode()) {
-                    if (val === 'detailActive' && id === this.testCharacterId && this.$refs.akteComponent) {
-                        this.$refs.akteComponent.setDetailActive(this.testCharacterDetail);
-                    }
-                    return;
-                }
-                mp.trigger("laptop_army_extra_" + val, id);
             },
             isActiveTab: function (val) {
                 return this.choice === val;
@@ -641,22 +481,6 @@
                 mp.trigger('laptop_army_addMember', this.invitePlayerName)
                 this.invitePlayerName = ""
             },
-            setSearchActive: function (data) {
-                this.armySearchPlayer = JSON.parse(JSON.stringify(data))
-                // Update AKTE component
-                if (this.$refs.akteComponent) {
-                    this.$refs.akteComponent.setSearchActive(data)
-                }
-            },
-            setDetailActive: function (data) {
-                // Update AKTE component
-                if (this.$refs.akteComponent) {
-                    this.$refs.akteComponent.setDetailActive(data)
-                }
-            },
-            searchPlayer: function(searchString) {
-                mp.trigger('laptop_army_searchPlayer', searchString)
-            },
             searchVehicle: function(searchString) {
                 mp.trigger('laptop_army_requestVehicleData', searchString)
             },
@@ -684,155 +508,6 @@
                 }
             },
             // BUG-80: AKTE.vue liefert (id, house, belong, note) bzw. (id, paragraph_id, reason_id) – vollständig weitergeben wie FIB.vue
-            saveDetail: function(characterID, house, belong, note) {
-                mp.trigger('laptop_army_saveDetails', characterID, house, belong, note)
-            },
-            removeCrime: function(characterID, paragraph_id, reason_id) {
-                mp.trigger('laptop_army_removeCrime', characterID, paragraph_id, reason_id)
-            },
-            issueLicense: function (characterID, licenseID) {
-            	mp.trigger('laptop_army_issueLicense', characterID, licenseID)
-            },
-            removeLicense: function(characterID, licenseID) {
-                mp.trigger('laptop_army_removeLicense', characterID, licenseID)
-            },
-            extendLicenseBan: function(characterID, licenseID) {
-                mp.trigger('laptop_army_extendLicenseBan', characterID, licenseID)
-            },
-            requestParagraph: function(category) {
-                mp.trigger('laptop_army_requestParagraph', category)
-            },
-            setLSPDCategory: function(data) {
-                // Update AKTE component
-                if (this.$refs.akteComponent) {
-                    this.$refs.akteComponent.setCategory(data)
-                }
-            },
-            setSubMenu: function(data) {
-                // Update AKTE component
-                if (this.$refs.akteComponent) {
-                    this.$refs.akteComponent.setSubMenu(data)
-                }
-            },
-            givePlayerCrimes: function(characterID, crimeData) {
-                mp.trigger('laptop_army_giveCrime', characterID, crimeData)
-            },
-            setStreifen: function(window, data){
-                if (window !== "streifen") return;
-                const parsedStreifen = JSON.parse(data);
-                
-                // Filter: Army-Streifen (fractionID 7) ohne Special-Tab; ARMYPAT-Ergänzung 15.12.2026: dazu die vom Server
-                // markierten SAPD-Streifen bei Streifendienst-Freigabe (nur Ansicht, streifen-partner.js)
-                const filteredStreifen = appStreifen(parsedStreifen, 7);
-                const oldLength = ownStreifenCount(this.streifen);
-                this.streifen = filteredStreifen;
-                if (this.showCreateModal && ownStreifenCount(filteredStreifen) > oldLength) {
-                    this.showCreateModal = false;
-                }
-                if (this.selectedStreifen) {
-                    const updated = this.streifen.find(s => s.id === this.selectedStreifen.id);
-                    if (updated) {
-                        this.selectedStreifen = updated;
-                    } else {
-                        this.selectedStreifen = null;
-                    }
-                }
-            },
-            selectStreifen: function(s) {
-                this.selectedStreifen = s;
-            },
-            openCreateModal: function() {
-                this.showCreateModal = true;
-                this.newStreifenName = "";
-                this.newVehicleId = "";
-            },
-            openEditModal: function() {
-                if (!this.selectedStreifen) return;
-                this.editStreifenName = this.selectedStreifen.name;
-                this.editVehicleId = this.selectedStreifen.vehicleId;
-                this.showEditModal = true;
-            },
-            updateStreifen: function() {
-                if (!this.selectedStreifen) return;
-                const name = this.editStreifenName ? this.editStreifenName.trim() : "";
-                const id = this.editVehicleId ? Number(this.editVehicleId) : null;
-                if (!name || name.length < 2) return;
-                if (!id || isNaN(id) || id <= 0) return;
-                mp.trigger("laptop_army_streifen_update", this.selectedStreifen.id, name, id);
-                this.showEditModal = false;
-                this.refreshStreifen();
-            },
-            createStreifen: function() {
-                const name = this.newStreifenName ? this.newStreifenName.trim() : "";
-                const id = this.newVehicleId ? Number(this.newVehicleId) : null;
-                if (!name || name.length < 2) return;
-                if (!id || isNaN(id) || id <= 0) return;
-                mp.trigger("laptop_army_streifen_create", name, id);
-                this.newStreifenName = "";
-                this.newVehicleId = "";
-                this.refreshStreifen();
-            },
-            addMember: function() {
-                if (!this.selectedStreifen) return;
-                const name = this.memberName ? this.memberName.trim().replace(/\s+/g, " ") : "";
-                if (!name || name.length < 3) return;
-                if (this.selectedStreifen.members && this.selectedStreifen.members.includes(name)) return;
-                mp.trigger("laptop_army_streifen_addMember", this.selectedStreifen.id, name);
-                this.showMemberModal = false;
-                this.memberName = "";
-                this.refreshStreifen();
-            },
-            removeMember: function(name) {
-                if (!this.selectedStreifen) return;
-                mp.trigger("laptop_army_streifen_removeMember", this.selectedStreifen.id, name);
-                this.refreshStreifen();
-            },
-            ortenStreifen: function() {
-                if (!this.selectedStreifen) return;
-                mp.trigger("laptop_army_streifen_orten", this.selectedStreifen.id);
-            },
-            anforderungSenden: function() {
-                if (!this.selectedStreifen) return;
-                mp.trigger("laptop_army_streifen_anforderung", this.selectedStreifen.id);
-            },
-            deleteStreifen: function() {
-                if (!this.selectedStreifen) return;
-                mp.trigger("laptop_army_streifen_delete", this.selectedStreifen.id);
-                this.selectedStreifen = null;
-                this.refreshStreifen();
-            },
-            setStatus: function(status) {
-                if (!this.selectedStreifen) return;
-                mp.trigger("laptop_army_streifen_setStatus", this.selectedStreifen.id, status);
-                this.refreshStreifen();
-            },
-            getStatusClass: function(status) {
-                if (!status) return 'streifen_status_available';
-                switch(status) {
-                    case 'available': return 'streifen_status_available';
-                    case 'busy': return 'streifen_status_busy';
-                    case 'unavailable': return 'streifen_status_unavailable';
-                    default: return 'streifen_status_available';
-                }
-            },
-            getStatusText: function(status) {
-                if (!status) return 'Verfügbar';
-                switch(status) {
-                    case 'available': return 'Verfügbar';
-                    case 'busy': return 'Einsatz';
-                    case 'unavailable': return 'Nicht verfügbar';
-                    default: return 'Verfügbar';
-                }
-            },
-            getStatusIcon: function(status) {
-                if (!status) return 'fas fa-circle';
-                switch(status) {
-                    case 'available': return 'fas fa-circle';
-                    case 'busy': return 'fas fa-circle';
-                    case 'unavailable': return 'fas fa-circle';
-                    default: return 'fas fa-circle';
-                }
-            },
             sendMessage: function(type){
                 mp.trigger('laptop_army_sendMessage', type)
             },
@@ -884,14 +559,10 @@
                     { id: 1, name: "Test Häftling", time: "50" }
                 ];
                 this.armyManage = { rank: 10, members: [] };
-                this.armySearchPlayer = [];
-                this.resultSearchPlayer = [];
                 return;
             }
             this.armyManage = { rank: 0, members: [] };
             this.armyOverview = { duty: 0, offduty: 0, leitstelle: "", officers: [] };
-            this.armySearchPlayer = [];
-            this.resultSearchPlayer = [];
             this.armyPrison = [];
             this.armyEmergency = [];
             // Event-Listener für Fraction-ID, Rank und fmedic (RageMP)
@@ -916,8 +587,4 @@
 <style scoped src="../../../style/theme/gen/laptop_army.css"></style>
 <style scoped src="../../../style/laptop_lspd.css"></style>
 <style scoped src="../../../style/theme/gen/laptop_lspd.css"></style>
-<style scoped src="../../../style/laptop_akte.css"></style>
-<style scoped src="../../../style/theme/gen/laptop_akte.css"></style>
-<style scoped src="../../../style/laptop_streifen.css"></style>
-<style scoped src="../../../style/theme/gen/laptop_streifen.css"></style>
 <style scoped src="../../../style/scrollbar_laptop.css"></style>

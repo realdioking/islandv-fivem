@@ -88,7 +88,8 @@ describe('App-Liste (Laptop.getData)', () => {
   it('FIB im Dienst bekommt SAMD, SAPD, FIB, DMV, GOV, Army, Special erst ab Rang 10', () => {
     c.fractionId = 3;
     c.duty = true;
-    expect(pages()).toEqual(['SAMD', 'SAPD', 'FIB', 'DMV', 'GOV', 'U.S.ARMY', 'E-Mail', 'Fahrzeuge', 'Marktplatz', 'Justiz', 'IslaPic']);
+    // TABLETAPPS 15.12.2026: Streifen, Einsatz und Akten sind eigene Apps (laptop/service-apps.ts)
+    expect(pages()).toEqual(['SAMD', 'SAPD', 'FIB', 'DMV', 'GOV', 'U.S.ARMY', 'Streifen', 'Einsatz', 'Akten', 'E-Mail', 'Fahrzeuge', 'Marktplatz', 'Justiz', 'IslaPic']);
     c.fracRank = 10;
     expect(pages()).toContain('Special Units');
     c.duty = false;

@@ -321,11 +321,10 @@ describe('ARMYPAT-Ergänzung: Oberfläche', () => {
     expect(streifen).toContain('<div v-if="!selectedPartner" class="streifen_status_section">');
     expect(streifen.match(/!foreignApp && !selectedPartner/g)).toHaveLength(2);
     expect(streifen.match(/if \(!this\.displaySelectedStreifen \|\| this\.selectedPartner\) return;/g)).toHaveLength(8);
-    for (const [file, fid] of [['LSPD.vue', 2], ['ARMY.vue', 7]] as const) {
-      const src = readFileSync(dir + file, 'utf8');
-      expect(src).toContain(`appStreifen(parsedStreifen, ${fid})`);
-    }
-    expect(readFileSync(dir + 'FIB.vue', 'utf8')).toContain('s.fractionID === 3 && !s.createdInSpecial');
+    // TABLETAPPS 15.12.2026: Streifen sind die eigene App „Streifen“ – sie filtert je gewählter Ansicht (Fraktion) mit
+    // appStreifen (eigene + markierte Partnerstreifen, ohne Special-Tab); LSPD.vue/ARMY.vue/FIB.vue haben keinen Reiter mehr
+    expect(readFileSync(dir + 'STREIFENAPP.vue', 'utf8')).toContain('appStreifen(parsed, this.current)');
+    for (const file of ['LSPD.vue', 'ARMY.vue', 'FIB.vue']) expect(readFileSync(dir + file, 'utf8')).not.toContain('<STREIFEN');
     const css = readFileSync('ui/src/style/laptop_streifen.css', 'utf8');
     expect(css).toContain('.streifen_fraction_2');
     expect(css).toContain('.streifen_fraction_7');

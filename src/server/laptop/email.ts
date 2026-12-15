@@ -1,4 +1,5 @@
 import { archiveCrimes } from './akte-archive';
+import { notInReviewSql } from './akte-cases';
 import { characterOf, type Character } from '../character/character';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
@@ -94,8 +95,10 @@ export async function sendInbox(p: IvPlayer, c: Character): Promise<void> {
 
 async function hasJailtimeCrime(characterId: number): Promise<boolean> {
   // Bestand prüfte zusätzlich die Akte im Speicher (CharacterHandler.crime); im Port ist character_crime die einzige Quelle.
+  // AKTEFALL 15.12.2026: Haft-Einträge eines Falls in Fallüberprüfung sperren die Zahlung nicht (zählen nicht zur Haft)
   const [r] = await db().query(
-    'SELECT COUNT(*) AS `count` FROM `character_crime` cc JOIN `crime_paragraph` cp ON cc.`paragraph` = cp.`paragraph_id` AND cc.`category` = cp.`category_id` WHERE cc.`character_id` = ? AND cp.`jailtime` > 0',
+    'SELECT COUNT(*) AS `count` FROM `character_crime` cc JOIN `crime_paragraph` cp ON cc.`paragraph` = cp.`paragraph_id` AND cc.`category` = cp.`category_id` WHERE cc.`character_id` = ? AND cp.`jailtime` > 0 AND ' +
+      notInReviewSql('cc'),
     [characterId],
   );
   return toNumber(r?.count) > 0;
@@ -137,12 +140,23 @@ export async function payFine(p: IvPlayer, c: Character, emailId: number): Promi
       : undefined;
   // Audit 12.12.2026: Akteneintrag schon archiviert (Inhaftierung/Löschung) → Mail erledigt, keine Buchung
   if (match) {
-    const [cnt] = await db().query('SELECT COUNT(*) AS `count` FROM `character_crime` WHERE `character_id` = ? AND `category` = ? AND `paragraph` = ?', [
+    // AKTEFALL 15.12.2026: nur Einträge außerhalb einer Fallüberprüfung sind zahlbar
+    const [cnt] = await db().query(`SELECT COUNT(*) AS \`count\` FROM \`character_crime\` WHERE \`character_id\` = ? AND \`category\` = ? AND \`paragraph\` = ? AND ${notInReviewSql()}`, [
       c.characterId,
       match.category,
       match.paragraph,
     ]);
     if (toNumber(cnt?.count) <= 0) {
+      // Eintrag noch da, aber in Fallüberprüfung → Mail bleibt offen (nicht als erledigt schließen)
+      const [rev] = await db().query(`SELECT COUNT(*) AS \`count\` FROM \`character_crime\` WHERE \`character_id\` = ? AND \`category\` = ? AND \`paragraph\` = ? AND NOT (${notInReviewSql()})`, [
+        c.characterId,
+        match.category,
+        match.paragraph,
+      ]);
+      if (toNumber(rev?.count) > 0) {
+        notify(p, 'yellow', 'E-Mail', 'Dieses Bußgeld gehört zu einem Fall in Fallüberprüfung und kann derzeit nicht bezahlt werden.');
+        return;
+      }
       await closeOrphanFine(p, c, emailId);
       return;
     }
@@ -170,7 +184,7 @@ export async function payFine(p: IvPlayer, c: Character, emailId: number): Promi
 
   if (match) {
     // 12.12.2026: vorher ins Aktenarchiv
-    const archived = await archiveCrimes(c.characterId, 'Bußgeld bezahlt', `${c.firstname} ${c.lastname}`, match, true);
+    const archived = await archiveCrimes(c.characterId, 'Bußgeld bezahlt', `${c.firstname} ${c.lastname}`, match, true, { skipReview: true }); // AKTEFALL 15.12.2026
     if (archived === 0) {
       // Audit 12.12.2026: Eintrag inzwischen weg (Wettlauf mit Inhaftierung) → Betrag erstatten
       c.bankTransaction('Bußgeld erstattet', fine);

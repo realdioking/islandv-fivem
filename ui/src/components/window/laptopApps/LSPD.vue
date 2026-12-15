@@ -16,9 +16,7 @@
 						<button v-if="hasTabPermission('servicesActive')" @click="makeActive('servicesActive')" class="lap_laptop_btn_null_nav lspd_comp_nav_item flex-fill">
 							<i class="fas fa-first-aid lspd_comp_nav_item_i"></i> Notrufe
 						</button>
-						<button v-if="hasTabPermission('searchActive')" @click="makeActive('searchActive')" class="lap_laptop_btn_null_nav lspd_comp_nav_item flex-fill">
-							<i class="fas fa-users lspd_comp_nav_item_i"></i> Akte
-						</button>
+						<!-- TABLETAPPS 15.12.2026: Reiter „Akte“, „Streifen“ und „Einsatz“ sind eigene Tablet-Apps (AKTEAPP, STREIFENAPP, EINSATZAPP) -->
 						<button v-if="hasTabPermission('vehicleActive')" @click="makeActive('vehicleActive')" class="lap_laptop_btn_null_nav lspd_comp_nav_item flex-fill">
 							<i class="fas fa-car lspd_comp_nav_item_i"></i> Kennzeichen
 						</button>
@@ -29,12 +27,6 @@
                             class="lap_laptop_btn_null_nav lspd_comp_nav_item flex-fill">
                             <i class="fas fa-stopwatch lspd_comp_nav_item_i"></i> Häftlinge
                         </button>
-						<button v-if="hasTabPermission('streifenActive')" @click="makeActive('streifenActive')" class="lap_laptop_btn_null_nav lspd_comp_nav_item flex-fill">
-							<i class="fas fa-car-side lspd_comp_nav_item_i"></i> Streifen
-						</button>
-						<button v-if="hasTabPermission('einsatzActive')" @click="makeActive('einsatzActive')" class="lap_laptop_btn_null_nav lspd_comp_nav_item flex-fill">
-							<i class="fas fa-clipboard-list lspd_comp_nav_item_i"></i> Einsatz
-						</button>
 						<button v-if="hasTabPermission('warrantsActive')" @click="makeActive('warrantsActive')" class="lap_laptop_btn_null_nav lspd_comp_nav_item flex-fill">
 							<i class="fas fa-gavel lspd_comp_nav_item_i"></i> Haftbefehle
 						</button>
@@ -187,25 +179,6 @@
 
 					<!------------------------------------ LSPD Notrufe Ende -------------------------------------->
 
-					<!------------------------------------ LSPD Akte (zentral AKTE) ------------------------------------->
-					<div v-if="hasTabPermission('searchActive') || hasTabPermission('detailActive') || hasTabPermission('createcaseActive')">
-						<AKTE
-							:fractionId="2"
-							:eventPrefix="'lspd'"
-							:activeTab="choice"
-							@search-player="searchPlayer"
-							@make-active-extra-char="makeActiveExtraChar"
-							@save-detail="saveDetail"
-							@remove-crime="removeCrime"
-							@remove-license="removeLicense"
-							@issue-license="issueLicense"
-							@extend-license-ban="extendLicenseBan"
-							@request-paragraph="requestParagraph"
-							@give-crimes="givePlayerCrimes"
-							ref="akteComponent"
-						/>
-					</div>
-					<!----------------------------------------- LSPD Akte Ende --------------------------------------->
 
 					<!-- Haftbefehle des DOJ (13.12.2026, server/laptop/warrants.ts) -->
 					<div v-if="hasTabPermission('warrantsActive')" v-show="isActiveTab('warrantsActive')">
@@ -243,57 +216,6 @@
 
                     <!------------------------------------ LSPD Prison Ende -------------------------------------->
 
-					<!----------------------------------------- LSPD Streifen Anfang ------------------------------------->
-					<div id="info" v-show="isActiveTab('streifenActive')">
-						<STREIFEN
-							:fractionId="2"
-                            :userFractionId="userFractionID"
-							:eventPrefix="'lspd'"
-							:activeTab="choice"
-							:streifen="streifen"
-							:selectedStreifen="selectedStreifen"
-							:showCreateModal="showCreateModal"
-							:showMemberModal="showMemberModal"
-							:showEditModal="showEditModal"
-							:newStreifenName="newStreifenName"
-							:newVehicleId="newVehicleId"
-							:memberName="memberName"
-							:editStreifenName="editStreifenName"
-							:editVehicleId="editVehicleId"
-							@select-streifen="selectStreifen"
-							@open-create-modal="openCreateModal"
-							@open-edit-modal="openEditModal"
-							@update-streifen="updateStreifen"
-							@create-streifen="createStreifen"
-							@add-member="addMember"
-							@remove-member="removeMember"
-							@orten-streifen="ortenStreifen"
-							@anforderung-senden="anforderungSenden"
-							@delete-streifen="deleteStreifen"
-							@set-status="setStatus"
-							@close-create-modal="showCreateModal = false"
-							@close-member-modal="showMemberModal = false"
-							@close-edit-modal="showEditModal = false"
-						/>
-					</div>
-					<!----------------------------------------- LSPD Streifen Ende --------------------------------------->
-
-					<!----------------------------------------- LSPD Einsatz Anfang ------------------------------------->
-					<div id="info" v-show="isActiveTab('einsatzActive')">
-						<EINSATZ
-							:fractionId="2"
-							:eventPrefix="'lspd'"
-							:activeTab="choice"
-							:einsätze="einsätze"
-							:showCreateModal="showEinsatzCreateModal"
-							:showEditModal="showEinsatzEditModal"
-							@open-create-modal="showEinsatzCreateModal = true"
-							@close-create-modal="showEinsatzCreateModal = false"
-							@open-edit-modal="showEinsatzEditModal = true"
-							@close-edit-modal="showEinsatzEditModal = false"
-						/>
-					</div>
-					<!----------------------------------------- LSPD Einsatz Ende --------------------------------------->
 
 					<!----------------------------------------- LSPD Manage Anfang ------------------------------------->
 
@@ -385,14 +307,10 @@
     import MemberRights from "./MemberRights.vue"
     import MemberServiceNumber from "./MemberServiceNumber.vue"
     import IslapicAccessButton from "./IslapicAccessButton.vue"
-    import STREIFEN from "./STREIFEN.vue"
-    import { appStreifen, ownStreifenCount } from "./streifen-partner.js" // ARMYPAT-Ergänzung 15.12.2026: Army-Streifen bei Freigabe
-    import EINSATZ from "./EINSATZ.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
     import StaffRecords from "./StaffRecords.vue"
     import MemberStaffButtons from "./MemberStaffButtons.vue"
     import KENNZEICHEN from "./KENNZEICHEN.vue"
-    import AKTE from "./AKTE.vue"
     import WARRANTS from "./WARRANTS.vue"
     import { hasTabPermission, LAPTOP_TYPES, TABS } from "../../../../../src/shared/laptop-permissions.js"
 
@@ -408,11 +326,8 @@
             MemberRights,
             MemberServiceNumber,
             IslapicAccessButton,
-			STREIFEN,
-			EINSATZ,
 			RUNDMELDUNG,
 			KENNZEICHEN,
-			AKTE,
 			WARRANTS
 		},
 		data() {
@@ -435,25 +350,6 @@
 				lspdEmergency: [
 					/* { id: 0, name: "Thomas Ma3yer", text: "xxxx", phone: 3328483, x: 333.38, y: 333.38, z: 333.38 }, */
 				],
-				lspdSearchPlayer: [
-					/*{ name: "Thomas Mayer", id: 2 },*/
-				],
-				resultSearchPlayer: [],
-				lspdDetailPlayer: { /*
-					is: 9,
-					firstname: "Sam",
-					lastname: "Black",
-					house: "1337",
-					belong: "Lost MC",
-					note: "",
-					license: [
-						{ id: 1, name: "PKW Führerschein", hasLicense: false },
-						{ id: 2, name: "LKW Führerschein", hasLicense: true },
-					],
-					crime: [
-						{ id: 1, paragraph_id: 1, reason_id: 1, name: "STVO", reason: "10Km/h Gewschwindigkeitsüberschreitung", price: 200, he: 10 }, 
-					],*/
-				},
 				lspdMemberSettings: { /*
 					rank: 12,
 					members: [
@@ -462,89 +358,14 @@
 						{ name: "Miguel John", rank: 10, id: 3, number: 3, accountID: 5 }, 
 					],*/
 				},
-				lspdCategory: {/*
-					accID: 3,
-					category: [
-						{text: "STVO", category: 1},
-						{text: "Drogen", category: 2},
-					],
-					paragraph: [
-						{ category: 1, paragraph: 1, text: "Test 1 1", he: 5, price: 11.11},
-						{ category: 1, paragraph: 2, text: "Test 1 2", he: 10, price: 22.22 },
-						{ category: 1, paragraph: 3, text: "Test 1 3", he: 15, price: 33.33 },
-						{ category: 1, paragraph: 4, text: "Test 1 4", he: 20, price: 44.44 },
-						{ category: 1, paragraph: 5, text: "Test 1 5", he: 25, price: 55.55 },
-						{ category: 1, paragraph: 6, text: "Test 1 6", he: 30, price: 66.66 },
-						{ category: 2, paragraph: 1, text: "Test 2 1", he: 35, price: 77.77 },
-						{ category: 2, paragraph: 2, text: "Test 2 2", he: 40, price: 88.88 },
-						{ category: 2, paragraph: 3, text: "Test 2 3", he: 45, price: 99.99 },
-					]*/
-				},
-				playerCrimes:[
-					/*{ category: 1, paragraph: 1, text: "Test", he: 5, price: 11.11},
-					{ category: 1, paragraph: 2, text: "Test", he: 10, price: 22.22 },
-					{ category: 1, paragraph: 3, text: "Test", he: 15, price: 33.33 },*/
-				],
                 lspdPrison: [],
 				cooldown: false,
 				searchString: "",
 				searchMemberString: "",
-				streifen: [],
-				selectedStreifen: null,
-				showCreateModal: false,
-				showMemberModal: false,
-				showEditModal: false,
-				newStreifenName: "",
-				newVehicleId: 0,
-				memberName: "",
-				editStreifenName: "",
-				editVehicleId: 0,
-				einsätze: [],
-				showEinsatzCreateModal: false,
-				showEinsatzEditModal: false,
-				crimeTime: 0,
-				crimePay: 0,
-				crimeSubmenu: false,
-				crimeSubmenuID: -1,
-				crimePlayerHe: 0,
-				crimePlayerPay: 0.00,
 				showSuspendModal: false,
 				selectedMemberForSuspend: null,
 				showManageModal: false,
-				selectedMemberForManage: null,
-				// Test-Character nur im Browser (npm run serve) – erscheint in lspd_comp_content_max_search, Klick zeigt Akte
-				testCharacterId: 999,
-				testCharacterSearch: { id: 999, name: "Max Mustermann" },
-				testCharacterDetail: {
-					id: 999,
-					firstname: "Max",
-					lastname: "Mustermann",
-					house: "Teststraße 1",
-					belong: "",
-					note: "Test-Akte (nur Browser) – alle Lizenzen & Paragraphen",
-					license: [
-						{ id: 0, name: "PKW Führerschein", hasLicense: true, licenseSperre: null },
-						{ id: 1, name: "LKW Führerschein", hasLicense: true, licenseSperre: null },
-						{ id: 2, name: "Motorrad Führerschein", hasLicense: true, licenseSperre: null },
-						{ id: 3, name: "Boots Führerschein", hasLicense: false, licenseSperre: null },
-						{ id: 4, name: "Flugschein A", hasLicense: false, licenseSperre: null },
-						{ id: 5, name: "Flugschein B", hasLicense: false, licenseSperre: null },
-						{ id: 6, name: "Waffenschein", hasLicense: true, licenseSperre: "15.03.2026 12:00" },
-						{ id: 7, name: "Personenbeförderung", hasLicense: false, licenseSperre: null },
-						{ id: 8, name: "Erste-Hilfe-Kurs", hasLicense: true, licenseSperre: null }
-					],
-					crime: [
-						{ id: 1, reason_id: 1, paragraph_id: 1, reason: "STVO", givenBy: "Beamter Schmidt", date: "01.01.2025", name: "Geschwindigkeitsüberschreitung", price: 200, he: 5 },
-						{ id: 2, reason_id: 1, paragraph_id: 2, reason: "STVO", givenBy: "Beamter Schmidt", date: "05.01.2025", name: "Rotlichtverstoß", price: 350, he: 10 },
-						{ id: 3, reason_id: 2, paragraph_id: 1, reason: "Drogen", givenBy: "LSPD", date: "10.01.2025", name: "Drogenbesitz", price: 500, he: 15 },
-						{ id: 4, reason_id: 3, paragraph_id: 1, reason: "StGB", givenBy: "Beamter Weber", date: "15.01.2025", name: "Körperverletzung", price: 800, he: 25 },
-						{ id: 5, reason_id: 3, paragraph_id: 2, reason: "StGB", givenBy: "FIB", date: "20.01.2025", name: "Diebstahl", price: 600, he: 20 },
-						{ id: 6, reason_id: 1, paragraph_id: 3, reason: "STVO", givenBy: "Beamter Müller", date: "25.01.2025", name: "Fahren ohne Führerschein", price: 1000, he: 30 },
-						{ id: 7, reason_id: 4, paragraph_id: 1, reason: "Sonstiges", givenBy: "LSPD", date: "28.01.2025", name: "Beleidigung", price: 150, he: 3 }
-					],
-					crimeTime: 108,
-					crimePay: 3600
-				}
+				selectedMemberForManage: null
 			}
 		},
 		computed: {
@@ -599,25 +420,13 @@
 			isBrowserMode: function () {
 				return typeof mp === "undefined" || (typeof window !== "undefined" && !window.mp);
 			},
-			refreshStreifen: function() {
-				if (this.isBrowserMode()) return;
-				mp.trigger('laptop_lspd_streifenActive');
-			},
 			makeActive: function (val) {
 				// Prüfe Berechtigung bevor Tab geöffnet wird
 				if (!this.hasTabPermission(val)) {
 					return;
 				}
 				this.choice = val;
-				// Im Browser: kein Backend – Test-Character in Akte-Suche anzeigen (AKTE-Komponente)
-				if (this.isBrowserMode()) {
-					if (val === 'searchActive' && this.$refs.akteComponent) {
-						this.$nextTick(() => {
-							this.$refs.akteComponent.setSearchActive([this.testCharacterSearch]);
-						});
-					}
-					return;
-				}
+				if (this.isBrowserMode()) return; // TABLETAPPS 15.12.2026: Akte-Vorschau liegt jetzt in AKTEAPP.vue/AKTE.vue
 				mp.trigger("laptop_lspd_" + val);
 				// Sperrzonen laden, wenn Notification-Tab geöffnet wird
 				if (val === 'notification') {
@@ -628,17 +437,6 @@
 				this.userFractionID = fractionID;
 				this.userFracRank = fracRank || 0;
 				this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10;
-			},
-			makeActiveExtraChar: function (val, id) {
-				this.choice = val;
-				// Im Browser: Klick auf Test-Character → Akte-Daten in AKTE-Komponente anzeigen
-				if (this.isBrowserMode()) {
-					if (val === 'detailActive' && id === this.testCharacterId && this.$refs.akteComponent) {
-						this.$refs.akteComponent.setDetailActive(this.testCharacterDetail);
-					}
-					return;
-				}
-				mp.trigger("laptop_lspd_extra_" + val, id);
 			},
 			isActiveTab: function (val) {
 				return this.choice === val
@@ -656,16 +454,6 @@
 			setServiceActive: function (data) {
 				this.lspdEmergency = JSON.parse(JSON.stringify(data))
 			},
-			setSearchActive: function (data) {
-				if (this.$refs.akteComponent) {
-					this.$refs.akteComponent.setSearchActive(data);
-				}
-			},
-			setDetailActive: function (data) {
-				if (this.$refs.akteComponent) {
-					this.$refs.akteComponent.setDetailActive(data);
-				}
-			},
 			setVehicleData: function (data) {
 				// Update KENNZEICHEN component
 				if (this.$refs.kennzeichenComponent) {
@@ -674,25 +462,6 @@
 			},
 			setWayPoint: function (pos) {
 				mp.trigger('laptop_navigate', pos.x, pos.y)
-			},
-			setLSPDCategory: function(data) {
-				if (this.$refs.akteComponent) {
-					this.$refs.akteComponent.setCategory(data);
-				}
-			},
-			setSubMenu: function(data) {
-				if (this.$refs.akteComponent) {
-					this.$refs.akteComponent.setSubMenu(data);
-				}
-			},
-			searchPlayer: function(searchString) {
-				mp.trigger('laptop_lspd_searchActive', searchString);
-			},
-			requestParagraph: function(id) {
-				mp.trigger('laptop_lspd_requestParagraph', id);
-			},
-			givePlayerCrimes: function(characterId, crimeData) {
-				mp.trigger('laptop_lspd_giveCrime', characterId, crimeData);
 			},
 			setWayPoint: function (pos) {
 				mp.trigger('laptop_lspd_navigate', pos.x, pos.y)
@@ -732,18 +501,6 @@
 				if (this.$refs.rundmeldungComponent) {
 					this.$refs.rundmeldungComponent.setZones(data);
 				}
-			},
-			removeCrime: function (characterId, paragraph_id, reason_id) {
-				mp.trigger('laptop_lspd_removeCrime', characterId, reason_id, paragraph_id)
-			},
-			issueLicense: function (characterId, licenseId) {
-				mp.trigger('laptop_lspd_issueLicense', characterId, licenseId)
-			},
-			removeLicense: function (characterId, licenseId) {
-				mp.trigger('laptop_lspd_removeLicense', characterId, licenseId)
-			},
-			extendLicenseBan: function (characterId, licenseId) {
-				mp.trigger('laptop_lspd_extendLicenseBan', characterId, licenseId)
 			},
             setPrisonActive: function (data) {
                 this.lspdPrison = JSON.parse(JSON.stringify(data))
@@ -821,89 +578,6 @@
 			},
 			suspendBadge: suspendBadge,
 			suspendTitle: suspendTitle,
-			saveDetail: function (characterId, house, belong, note) {
-				mp.trigger('laptop_lspd_saveDetails', characterId, house, belong, note)
-			},
-			setStreifen: function(window, data){
-				if (window !== "streifen") return;
-				const parsedStreifen = JSON.parse(data);
-				
-				// Filter: SAPD-Streifen (fractionID 2) ohne Special-Tab; ARMYPAT-Ergänzung 15.12.2026: dazu die vom Server
-				// markierten Army-Streifen bei Streifendienst-Freigabe (nur Ansicht, streifen-partner.js)
-				const filteredStreifen = appStreifen(parsedStreifen, 2);
-				const oldLength = ownStreifenCount(this.streifen);
-				this.streifen = filteredStreifen;
-				if (this.showCreateModal && ownStreifenCount(filteredStreifen) > oldLength) {
-					this.showCreateModal = false;
-				}
-				if (this.selectedStreifen) {
-					const updated = this.streifen.find(s => s.id === this.selectedStreifen.id);
-					if (updated) {
-						this.selectedStreifen = updated;
-					} else {
-						this.selectedStreifen = null;
-					}
-				}
-			},
-			setEinsätze: function(window, data){
-				if (window !== "einsätze") return;
-				const parsedEinsätze = JSON.parse(data);
-				
-				// Filter: Only show LSPD (fractionID: 2) einsätze or non-faction-internal ones
-				const filteredEinsätze = parsedEinsätze.filter(e => {
-					if (e.isFactionInternal && e.fractionID !== 2) {
-						return false;
-					}
-					return true;
-				});
-				
-				this.einsätze = filteredEinsätze;
-			},
-			selectStreifen: function(streife) {
-				this.selectedStreifen = streife;
-			},
-			openCreateModal: function() {
-				this.showCreateModal = true;
-				this.newStreifenName = "";
-				this.newVehicleId = 0;
-			},
-			openEditModal: function() {
-				if (this.selectedStreifen) {
-					this.showEditModal = true;
-					this.editStreifenName = this.selectedStreifen.name;
-					this.editVehicleId = this.selectedStreifen.vehicleId;
-				}
-			},
-			createStreifen: function(name, vehicleId) {
-				mp.trigger('laptop_lspd_streifen_create', name, vehicleId);
-				this.refreshStreifen();
-			},
-			updateStreifen: function(streifenId, name, vehicleId) {
-				mp.trigger('laptop_lspd_streifen_update', streifenId, name, vehicleId);
-				this.refreshStreifen();
-			},
-			addMember: function(streifenId, name) {
-				mp.trigger('laptop_lspd_streifen_addMember', streifenId, name);
-				this.refreshStreifen();
-			},
-			removeMember: function(streifenId, name) {
-				mp.trigger('laptop_lspd_streifen_removeMember', streifenId, name);
-				this.refreshStreifen();
-			},
-			ortenStreifen: function(streifenId) {
-				mp.trigger('laptop_lspd_streifen_orten', streifenId);
-			},
-			anforderungSenden: function(streifenId) {
-				mp.trigger('laptop_lspd_streifen_anforderung', streifenId);
-			},
-			deleteStreifen: function(streifenId) {
-				mp.trigger('laptop_lspd_streifen_delete', streifenId);
-				this.refreshStreifen();
-			},
-			setStatus: function(streifenId, status) {
-				mp.trigger('laptop_lspd_streifen_setStatus', streifenId, status);
-				this.refreshStreifen();
-			},
             path: function(img){
                 return 'icons/laptop/'+img
             }
@@ -913,12 +587,8 @@
 			if (this.choice === 'notification') {
 				mp.trigger('laptop_lspd_getZones');
 			}
-			this.resultSearchPlayer = []
-			this.displayCrimeMenu = []
 			this.lspdOverview = []
 			this.lspdEmergency = []
-			this.lspdSearchPlayer = []
-			this.lspdDetailPlayer = []
 			this.lspdMemberSettings = []
 			// Event-Listener für Fraction-ID, Rank und fmedic (RageMP)
 			if (typeof mp !== 'undefined' && mp.events) {

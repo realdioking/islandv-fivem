@@ -391,7 +391,9 @@ export async function clientFile(p: IvPlayer, clientId: number): Promise<Record<
     name: `${d.firstname} ${d.lastname}`,
     crimeTime: d.crimeTime,
     crimePay: d.crimePay,
-    crimes: (d.crime ?? []).map((x) => ({ name: x.name, reason: x.reason, price: x.price, he: x.he, date: x.date })),
+    reviewTime: d.reviewTime, // AKTEFALL 15.12.2026: Fälle in Fallüberprüfung (zählen nicht)
+    reviewPay: d.reviewPay,
+    crimes: (d.crime ?? []).map((x) => ({ name: x.name, reason: x.reason, price: x.price, he: x.he, date: x.date, caseTitle: x.caseTitle, review: x.review })),
     // 14.12.2026: die Anwaltszulassung steht als Eintrag in d.license; `until` = Gültigkeit (nur bei vorhandener Zulassung)
     licenses: d.license.map((l) => ({ name: l.name, has: l.hasLicense, ban: l.licenseSperre, until: l.validUntil ?? null })),
     warrants: warrants.map((w) => ({ id: w.id, crimes: w.crimes.map((x) => x.text), reason: w.reason, issuedAt: w.issuedAt, expiresAt: w.expiresAt })),

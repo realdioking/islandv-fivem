@@ -3541,6 +3541,66 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "36. Akten-Fälle und Tablet-Apps (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1lexogw",
+       "text": "Akten › „Fall anlegen“ ohne Begründung gesperrt; mit „Raubüberfall Juwelier“ + 2 Delikten → Fall mit Name, Dienstnummer, Fraktion, Datum",
+       "done": false
+      },
+      {
+       "id": "4qgyf3",
+       "text": "Fall als Fallüberprüfung markieren (Begründung Pflicht) → „markiert von … am …“; Einsperren → Haftzeit/Kosten ohne diesen Fall, Delikte bleiben; nur Überprüfungs-Fälle → Einsperren nicht möglich, Hinweis",
+       "done": false
+      },
+      {
+       "id": "1rcn6ze",
+       "text": "Bußgeldmail eines Falls in Überprüfung → Hinweis, kein Abzug; fremden Fall mit Rang < 7 umbenennen/markieren abgelehnt, als Ersteller/ab Rang 7 möglich, eigene Akte abgelehnt",
+       "done": false
+      },
+      {
+       "id": "1oah8kz",
+       "text": "Fall löschen → Einträge im Archiv „Fall gelöscht: …“; nach Update: alte Einträge im Fall „Altbestand“; Dienstprotokoll zeigt Fall-Aktionen; Justiz-Mandantenakte zeigt Fall-Titel",
+       "done": false
+      },
+      {
+       "id": "1ju53rd",
+       "text": "SAPD Rang 5 im Dienst: Apps Streifen, Einsatz, Akten sichtbar; SAPD-App ohne Reiter Akte/Streifen/Einsatz",
+       "done": false
+      },
+      {
+       "id": "ycn0sd",
+       "text": "FIB Rang 7: Streifen nur „FIB“; FIB Rang 8: Ansichten aller Staatsfraktionen, fremde ohne Bearbeiten, Orten/Anfordern geht",
+       "done": false
+      },
+      {
+       "id": "1kbz93q",
+       "text": "SAMD/DMV: nur App Streifen; Leitung ab Rang 10 sieht alle Staatsfraktionen; kein Einsatz, keine Akten",
+       "done": false
+      },
+      {
+       "id": "1wbstae",
+       "text": "Army-Freigabe: SAPD sieht Army-Streifen und umgekehrt, live; Einsatz anlegen/Glocke/Anmelden wie bisher",
+       "done": false
+      },
+      {
+       "id": "1v8lfe3",
+       "text": "Akten-App für SAPD, FIB, GOV, Army: Suche, Akte, Paragraphen, Lizenzen, Fälle; FIB „Gesucht“ → Akten-App mit Akte der Person",
+       "done": false
+      },
+      {
+       "id": "14xw5ve",
+       "text": "Altes und neues Design: Kopfzeile, Reiter, Fraktionsfarbe in allen drei Apps sauber; Dienst beenden bei offener Streifen-App → Liste leer",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

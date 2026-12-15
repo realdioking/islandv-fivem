@@ -1,0 +1,182 @@
+/*
+ * TABLETAPPS 15.12.2026 – Rahmen der eigenen Tablet-Apps „Streifen“, „Einsatz“ und „Akten“ (STREIFENAPP.vue,
+ * EINSATZAPP.vue, AKTEAPP.vue). Design „Alt“ wie die Fraktions-Apps (Kopfleiste 4vh, Reiter 3vh, Kachelhintergrund);
+ * Design „Neu“ über theme/gen/laptop_dienstapps.css (generiert) und theme/laptop-apps.css (Klassen-Endungen
+ * _comp_top_bar, _comp_sub_bar, _comp_nav_item …). Die Inhalte (STREIFEN.vue, EINSATZ.vue, AKTE.vue) bringen ihre
+ * eigenen Stylesheets mit. Fraktionsfarben (dapp_f<ID>) wie in der jeweiligen Fraktions-App.
+ */
+.dapp_comp_content_home {
+    background: url(../assets/window/Laptop/bg2.png) repeat #11304e;
+    height: 100vh;
+    margin: 0 auto;
+    overflow: hidden;
+    z-index: 10;
+    color: #fff;
+}
+
+.dapp_comp_top_bar {
+    background: #1b5e85;
+    background-image: linear-gradient( 0deg , transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+    height: 4vh;
+    display: flex;
+    align-items: center;
+    padding: 0 3vh;
+}
+
+.dapp_comp_title {
+    font-size: 1.3vh;
+    color: #4f99c3;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+}
+
+.dapp_comp_logo {
+    font-size: 2vh;
+    width: 3vh;
+    margin-right: 1vh;
+    text-align: center;
+}
+
+.dapp_comp_sub_bar {
+    background: rgba(255, 255, 255, 0.1);
+    height: 3vh;
+    display: flex;
+    align-items: center;
+}
+
+.dapp_comp_nav_item {
+    display: flex;
+    background: rgba(0, 0, 0, 0.1);
+    padding: 0.5vh 1vh;
+    height: 3vh;
+    min-width: 7vh;
+    font-size: 1.2vh;
+    justify-content: center;
+    align-items: center;
+    border: 0;
+    outline: 0;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.dapp_comp_nav_item:hover {
+    background: rgba(0, 0, 0, 0.2);
+}
+
+/* Gewählte Ansicht/gewählter Reiter (die Fraktions-Apps markieren ihn nicht – hier wichtig, weil die Streifen-App
+   mehrere Fraktionen zeigen kann) */
+.dapp_comp_nav_item.dapp_nav_active {
+    background: rgba(0, 0, 0, 0.35);
+    color: #fff;
+    box-shadow: inset 0 -0.25vh 0 #4f99c3;
+}
+
+/* Design „Neu“: gewählter Reiter (theme/laptop-apps.css setzt Reiter sonst durchsichtig). Ohne Bestandsfarbe – der
+   Theme-Generator übernimmt die Regel nicht noch einmal. */
+body.theme-new #laptop .dapp_comp_nav_item.dapp_nav_active {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.06);
+    border-bottom-color: rgb(var(--iv-accent-rgb));
+    box-shadow: none;
+}
+
+.dapp_comp_nav_item_i {
+    color: rgba(255, 255, 255, 1);
+    font-size: 1.4vh;
+    margin-right: 1vh;
+}
+
+/* Ohne Berechtigung / noch keine Antwort vom Server */
+.dapp_empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 40vh;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 1.4vh;
+    text-align: center;
+}
+
+.dapp_empty_icon {
+    font-size: 4vh;
+    margin-bottom: 1.5vh;
+    opacity: 0.5;
+}
+
+/* Fraktionsfarben (Kopfleiste, Titel, Farbvariablen der Inhalte) wie in den Fraktions-Apps */
+.dapp_f1 .dapp_comp_top_bar { background-color: #6f2222; }
+.dapp_f1 .dapp_comp_title { color: #b36c6c; }
+.dapp_f2 .dapp_comp_top_bar { background-color: #1b5e85; }
+.dapp_f2 .dapp_comp_title { color: #4f99c3; }
+.dapp_f3 .dapp_comp_top_bar { background-color: #1b4585; }
+.dapp_f3 .dapp_comp_title { color: #4f99c3; }
+.dapp_f4 .dapp_comp_top_bar { background-color: #34736c; }
+.dapp_f4 .dapp_comp_title { color: #86b3af; }
+.dapp_f6 .dapp_comp_top_bar { background-color: #5c636e; }
+.dapp_f6 .dapp_comp_title { color: rgba(255, 255, 255, 0.6); }
+.dapp_f7 .dapp_comp_top_bar { background-color: #8b7646; }
+.dapp_f7 .dapp_comp_title { color: rgba(255, 255, 255, 0.6); }
+
+.dapp_f1 {
+    --streifen-primary-color: #6f2222;
+    --streifen-primary-rgba: rgba(111, 34, 34, 0.7);
+    --streifen-primary-light: rgba(111, 34, 34, 0.3);
+    --streifen-primary-border: rgba(111, 34, 34, 0.5);
+    --streifen-primary-text: #b36c6c;
+}
+.dapp_f2 {
+    --streifen-primary-color: #1b5e85;
+    --streifen-primary-rgba: rgba(27, 94, 133, 0.7);
+    --streifen-primary-light: rgba(27, 94, 133, 0.3);
+    --streifen-primary-border: rgba(27, 94, 133, 0.5);
+    --streifen-primary-text: #4f99c3;
+    --akte-primary-color: #1b5e85;
+    --akte-primary-rgba: rgba(27, 94, 133, 0.7);
+    --akte-primary-light: rgba(27, 94, 133, 0.3);
+    --akte-primary-border: rgba(27, 94, 133, 0.5);
+    --akte-primary-text: #4f99c3;
+}
+.dapp_f3 {
+    --streifen-primary-color: #1b4585;
+    --streifen-primary-rgba: rgba(27, 69, 133, 0.7);
+    --streifen-primary-light: rgba(27, 69, 133, 0.3);
+    --streifen-primary-border: rgba(27, 69, 133, 0.5);
+    --streifen-primary-text: #4f99c3;
+    --akte-primary-color: #1b4585;
+    --akte-primary-rgba: rgba(27, 69, 133, 0.7);
+    --akte-primary-light: rgba(27, 69, 133, 0.3);
+    --akte-primary-border: rgba(27, 69, 133, 0.5);
+    --akte-primary-text: #4f99c3;
+}
+.dapp_f4 {
+    --streifen-primary-color: #34736c;
+    --streifen-primary-rgba: rgba(52, 115, 108, 0.7);
+    --streifen-primary-light: rgba(52, 115, 108, 0.3);
+    --streifen-primary-border: rgba(52, 115, 108, 0.5);
+    --streifen-primary-text: #86b3af;
+}
+.dapp_f6 {
+    --streifen-primary-color: #5c636e;
+    --streifen-primary-rgba: rgba(92, 99, 110, 0.7);
+    --streifen-primary-light: rgba(92, 99, 110, 0.3);
+    --streifen-primary-border: rgba(92, 99, 110, 0.5);
+    --streifen-primary-text: rgba(255, 255, 255, 0.6);
+    --akte-primary-color: #5c636e;
+    --akte-primary-rgba: rgba(92, 99, 110, 0.7);
+    --akte-primary-light: rgba(92, 99, 110, 0.3);
+    --akte-primary-border: rgba(92, 99, 110, 0.5);
+    --akte-primary-text: rgba(255, 255, 255, 0.6);
+}
+.dapp_f7 {
+    --streifen-primary-color: #8b7646;
+    --streifen-primary-rgba: rgba(139, 118, 70, 0.7);
+    --streifen-primary-light: rgba(139, 118, 70, 0.3);
+    --streifen-primary-border: rgba(139, 118, 70, 0.5);
+    --streifen-primary-text: rgba(255, 255, 255, 0.6);
+    --akte-primary-color: #8b7646;
+    --akte-primary-rgba: rgba(139, 118, 70, 0.7);
+    --akte-primary-light: rgba(139, 118, 70, 0.3);
+    --akte-primary-border: rgba(139, 118, 70, 0.5);
+    --akte-primary-text: rgba(255, 255, 255, 0.6);
+}

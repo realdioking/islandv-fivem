@@ -49,12 +49,12 @@
                             </div>
                             <div v-if="clientFileData" class="ju_box ju_file">
                                 <div class="ju_box_title">Akte {{ clientFileData.name }} <button class="support_emergency_btn_blue ju_btn ju_right" @click="clientFileData = null">Schließen</button></div>
-                                <div class="ju_meta">Offene Haftzeit: {{ clientFileData.crimeTime }} HE · Bußgelder: {{ $money(clientFileData.crimePay) }} $</div>
+                                <div class="ju_meta">Offene Haftzeit: {{ clientFileData.crimeTime }} HE · Bußgelder: {{ $money(clientFileData.crimePay) }} $<span v-if="clientFileData.reviewTime || clientFileData.reviewPay"> · in Fallüberprüfung (zählt nicht): {{ clientFileData.reviewTime || 0 }} HE, {{ $money(clientFileData.reviewPay || 0) }} $</span></div>
                                 <div v-if="clientFileData.bail" class="ju_warn">Offene Kaution #{{ clientFileData.bail.id }}: {{ $money(clientFileData.bail.amount) }} $ – {{ clientFileData.bail.reason }}</div>
                                 <div v-for="w in clientFileData.warrants" :key="'w' + w.id" class="ju_warn">Aktiver Haftbefehl #{{ w.id }} ({{ w.crimes.join(', ') }}) – bis {{ w.expiresAt }}</div>
                                 <div class="ju_sub">Straftaten</div>
                                 <div v-if="!clientFileData.crimes.length" class="ju_empty">Keine offenen Straftaten.</div>
-                                <div v-for="(x, i) in clientFileData.crimes" :key="'x' + i" class="ju_line">{{ x.date }} · {{ x.reason }} – {{ x.name }} ({{ x.he }} HE, {{ $money(x.price) }} $)</div>
+                                <div v-for="(x, i) in clientFileData.crimes" :key="'x' + i" class="ju_line">{{ x.date }} · <template v-if="x.caseTitle">[{{ x.caseTitle }}{{ x.review ? " – Fallüberprüfung" : "" }}] </template>{{ x.reason }} – {{ x.name }} ({{ x.he }} HE, {{ $money(x.price) }} $)</div>
                                 <div class="ju_sub">Lizenzen</div>
                                 <div class="ju_chips">
                                     <span v-for="(l, i) in clientFileData.licenses" :key="'l' + i" :class="['ju_chip', l.has ? 'ju_chip_ok' : '', l.ban ? 'ju_chip_ban' : '']">{{ l.name }}{{ l.ban ? ' (Sperre bis ' + l.ban + ')' : '' }}{{ l.has && l.until ? ' (' + l.until + ')' : '' }}</span><!-- 14.12.2026: until = Gültigkeit der Anwaltszulassung -->

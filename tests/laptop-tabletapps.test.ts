@@ -1,0 +1,335 @@
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Queryable, Row } from '../src/server/core/db';
+// @ts-expect-error – reine JS-Datei der Oberfläche ohne Typdeklaration
+import { hasTabPermission, LAPTOP_TYPES } from '../src/shared/laptop-permissions.js';
+import { readFileSync } from 'node:fs';
+
+/**
+ * TABLETAPPS 15.12.2026 (docs/specs/TABLETAPPS-streifen-einsatz-akten.md): Streifen, Einsatz und Akten als eigene
+ * Tablet-Apps. Sichtbarkeit muss exakt der bisherigen Reiter-Sichtbarkeit entsprechen; die Fraktion der Ansicht kommt
+ * nur vom Server. Ingame nicht geprüft.
+ */
+const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
+const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
+const g = globalThis as Record<string, unknown>;
+Object.assign(g, {
+  on: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  onNet: (n: string, f: (...a: unknown[]) => unknown) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
+  emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
+  GetConvar: (_n: string, fb: string) => fb,
+  GetPlayerPed: (src: string) => Number(src),
+  GetPlayerName: (src: string) => 'Spieler' + src,
+  GetEntityCoords: () => [0, 0, 0],
+  SetEntityCoords: () => undefined,
+  GetEntityHeading: () => 0,
+  SetEntityHeading: () => undefined,
+  GetEntityHealth: () => 200,
+  GetPlayerRoutingBucket: () => 0,
+  SetPlayerRoutingBucket: () => undefined,
+  GetVehiclePedIsIn: () => 0,
+  GetAllVehicles: () => [],
+  DoesEntityExist: (e: number) => e > 0,
+  CancelEvent: () => undefined,
+  Player: () => ({ state: { set: () => undefined } }),
+  source: 0,
+});
+const fakeDb: Queryable = {
+  async query<T extends Row = Row>(): Promise<T[]> {
+    return [];
+  },
+  async execute() {
+    return { affectedRows: 1, insertId: 1 };
+  },
+};
+
+type Ch = import('../src/server/character/character').Character;
+let L: typeof import('../src/server/laptop/core');
+let SA: typeof import('../src/server/laptop/service-apps');
+let LS: typeof import('../src/server/laptop/streifen');
+let ST: typeof import('../src/server/fraction/streifen');
+let AP: typeof import('../src/server/fraction/army-patrol');
+let c: Ch; // 1: Testperson (Fraktion/Rang je Fall)
+let sapd: Ch; // 2: SAPD Rang 5
+let army: Ch; // 3: Army Rang 10 (Leitung)
+let fib: Ch; // 4: FIB Rang 8
+
+const to = (src: number, name: string) => emitted.filter((e) => e.target === src && e.name === name);
+const call = async (name: string, src: number, ...args: unknown[]) => {
+  (g as { source: number }).source = src;
+  for (const f of handlers.get(name) ?? []) await f(...args);
+};
+const lastJson = (src: number, name: string) => {
+  const l = to(src, name);
+  return l.length ? JSON.parse(String(l[l.length - 1]!.args[0])) : undefined;
+};
+/** Streifen-Listen an einen Spieler: [Fraktion der Liste, IDs] */
+const lists = (src: number) =>
+  to(src, 'laptop_streifen_setData')
+    .filter((e) => e.args[0] === 'streifen')
+    .map((e) => [e.args[2] ?? null, (JSON.parse(String(e.args[1])) as { id: number }[]).map((s) => s.id)]);
+
+beforeAll(async () => {
+  const dbm = await import('../src/server/core/db');
+  dbm.setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  L = await import('../src/server/laptop/core');
+  L.registerLaptopCore();
+  SA = await import('../src/server/laptop/service-apps');
+  LS = await import('../src/server/laptop/streifen');
+  ST = await import('../src/server/fraction/streifen');
+  AP = await import('../src/server/fraction/army-patrol');
+  const chars = await import('../src/server/character/character');
+  const { players } = await import('../src/server/core/player');
+  const mk = (src: number, fid: number, rank: number): Ch => {
+    const p = players.get(src);
+    p.accountId = src * 10;
+    const ch = new chars.Character(p, p.accountId, src * 100);
+    ch.firstname = 'T' + src;
+    ch.lastname = 'Test';
+    ch.loaded = true;
+    ch.fractionId = fid;
+    ch.fracRank = rank;
+    ch.inv.addItem(L.LAPTOP_ITEM, 1);
+    chars.characters.set(p.accountId, ch);
+    return ch;
+  };
+  c = mk(1, 0, 0);
+  sapd = mk(2, 2, 5);
+  army = mk(3, 7, 10);
+  fib = mk(4, 3, 8);
+});
+beforeEach(async () => {
+  emitted.length = 0;
+  for (const ch of [c, sapd, army, fib]) {
+    ch.duty = true;
+    ch.fmedic = false;
+    ch.specialduty = false;
+    ch.gtf = false;
+  }
+  c.fractionId = 0;
+  c.fracRank = 0;
+  ST.resetStreifen();
+  await AP.resetArmyPatrolForTests({ active: false });
+});
+
+/** Fraktions-Apps mit Streifen-/Einsatz-/Akte-Reiter bis 15.12.2026 */
+const FRACTION_APPS: [page: string, fraction: number, type: string][] = [
+  ['LSMC', 1, LAPTOP_TYPES.LSMC],
+  ['LSPD', 2, LAPTOP_TYPES.LSPD],
+  ['FIB', 3, LAPTOP_TYPES.FIB],
+  ['DRIVING', 4, LAPTOP_TYPES.DRIVING],
+  ['GOVERMENT', 6, LAPTOP_TYPES.GOVERMENT],
+  ['ARMY', 7, LAPTOP_TYPES.ARMY],
+];
+const pages = () => L.laptopApps(c, 0).map((a) => a.page);
+/** Bisher: App in der Liste und Reiter erlaubt (UI) – für Streifen zusätzlich Daten vom Server (loadStreifenFor) */
+const oldTab = (tab: string, serverData: (f: number) => boolean) =>
+  FRACTION_APPS.filter(([page, f, type]) => pages().includes(page) && hasTabPermission(type, c.fractionId, tab, c.fracRank, c.fmedic) && serverData(f)).map(([, f]) => f);
+const FRACTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15];
+const RANKS = [0, 1, 5, 7, 8, 9, 10, 11, 12];
+function* matrix() {
+  for (const f of FRACTIONS)
+    for (const r of RANKS)
+      for (const duty of [true, false])
+        for (const fmedic of [false, true]) {
+          c.fractionId = f;
+          c.fracRank = r;
+          c.duty = duty;
+          c.fmedic = fmedic;
+          yield `${f}/${r}/${duty ? 'Dienst' : 'frei'}${fmedic ? '/fmedic' : ''}`;
+        }
+}
+
+describe('Sichtbarkeit wie bisher (Fraktion × Rang × Dienst × fmedic)', () => {
+  it('Streifen: Ansichten = Fraktions-Apps, in denen der Reiter sichtbar war und der Server Daten lieferte; eigene zuerst', () => {
+    for (const k of matrix()) {
+      const contexts = LS.streifenAppContexts(c);
+      const before = oldTab('streifenActive', (f) => LS.inStreifenService(c) && LS.hasCrossFactionStreifenAccess(c, f));
+      expect([...contexts].sort(), k).toEqual([...before].sort());
+      if (contexts.length && [1, 2, 3, 4, 6, 7].includes(c.fractionId)) expect(contexts[0], k).toBe(c.fractionId);
+      expect(pages().includes('STREIFENAPP'), k).toBe(contexts.length > 0);
+    }
+  });
+  it('Streifen: kein Reiter, der bisher sichtbar war, blieb leer, weil der Server die Daten verweigerte', () => {
+    // Abweichung UI/Server hätte bedeutet: Reiter sichtbar, Liste leer – die App bietet solche Ansichten nicht an
+    const gaps: string[] = [];
+    for (const k of matrix()) {
+      const shown = oldTab('streifenActive', () => true);
+      const served = oldTab('streifenActive', (f) => LS.inStreifenService(c) && LS.hasCrossFactionStreifenAccess(c, f));
+      if (shown.length !== served.length) gaps.push(`${k}: ${shown.filter((f) => !served.includes(f)).join(',')}`);
+    }
+    expect(gaps).toEqual([]);
+  });
+  it('Einsatz und Akten: nur die eigene Fraktion 2/3/6/7 im Dienst – wie die Reiter (fremde Apps hatten sie nie)', () => {
+    for (const k of matrix()) {
+      const einsatz = oldTab('einsatzActive', () => true);
+      const akte = oldTab('searchActive', () => true);
+      for (const f of [...einsatz, ...akte]) expect(f, k).toBe(c.fractionId); // fremde Reiter gab es nicht
+      // eigene Fraktions-App 1/4 hat keinen Einsatz-/Akte-Reiter
+      const withTabs = (l: number[]) => l.filter((f) => [2, 3, 6, 7].includes(f));
+      expect(SA.einsatzAppVisible(c), k).toBe(withTabs(einsatz).length > 0);
+      expect(!!SA.akteAppPrefix(c), k).toBe(withTabs(akte).length > 0);
+      expect(pages().includes('EINSATZAPP'), k).toBe(SA.einsatzAppVisible(c));
+      expect(pages().includes('AKTEAPP'), k).toBe(!!SA.akteAppPrefix(c));
+    }
+  });
+  it('FIB: bis Rang 7 nur eigene Streifen, ab Rang 8 alle Staatsfraktionen; SAPD/Army sehen sich nur als Leitung', () => {
+    c.fractionId = 3;
+    c.fracRank = 7;
+    expect(LS.streifenAppContexts(c)).toEqual([3]);
+    c.fracRank = 8;
+    expect(LS.streifenAppContexts(c)).toEqual([3, 1, 2, 4, 6, 7]);
+    c.fractionId = 2;
+    c.fracRank = 9;
+    expect(LS.streifenAppContexts(c)).toEqual([2]);
+    c.fracRank = 10;
+    expect(LS.streifenAppContexts(c)).toEqual([2, 1, 3, 4, 6, 7]);
+    c.fractionId = 7;
+    c.fracRank = 5;
+    expect(LS.streifenAppContexts(c)).toEqual([7]);
+    c.fractionId = 12; // Gang
+    c.fracRank = 12;
+    expect(LS.streifenAppContexts(c)).toEqual([]);
+  });
+  it('Akten-Präfix aus der Fraktion (wie die bisherigen Apps), Einsatz nur im Dienst', () => {
+    for (const [f, prefix] of [[2, 'lspd'], [3, 'fib'], [6, 'GOVERMENT'], [7, 'army'], [1, null], [4, null], [12, null]] as const) {
+      c.fractionId = f;
+      expect(SA.akteAppPrefix(c)).toBe(prefix);
+    }
+    c.fractionId = 2;
+    c.duty = false;
+    expect(SA.akteAppPrefix(c)).toBe(null);
+    expect(SA.einsatzAppVisible(c)).toBe(false);
+  });
+  it('App-Liste: Einträge mit Symbol, nur mit Tablet', () => {
+    c.fractionId = 2;
+    c.fracRank = 5;
+    const apps = L.laptopApps(c, 0).filter((a) => ['STREIFENAPP', 'EINSATZAPP', 'AKTEAPP'].includes(a.page));
+    expect(apps.map((a) => [a.appName, a.page, a.icon])).toEqual([
+      ['Streifen', 'STREIFENAPP', 'streifen.svg'],
+      ['Einsatz', 'EINSATZAPP', 'einsatz.svg'],
+      ['Akten', 'AKTEAPP', 'akten.png'],
+    ]);
+    c.inv.removeItem(L.LAPTOP_ITEM);
+    expect(pages()).not.toContain('STREIFENAPP');
+    c.inv.addItem(L.LAPTOP_ITEM, 1);
+  });
+});
+
+describe('Server-Events der Apps', () => {
+  it('Streifen öffnen: Ansichten vom Server, erste = eigene Fraktion, Liste mit Fraktion', async () => {
+    c.fractionId = 3;
+    c.fracRank = 8;
+    await call('laptop_streifenapp_open', 1);
+    expect(lastJson(1, 'laptop_streifenapp_setContexts')).toEqual({
+      ownFraction: 3,
+      current: 3,
+      contexts: [
+        { id: 3, label: 'FIB' },
+        { id: 1, label: 'SAMD' },
+        { id: 2, label: 'SAPD' },
+        { id: 4, label: 'DMV' },
+        { id: 6, label: 'GOV' },
+        { id: 7, label: 'U.S.ARMY' },
+      ],
+    });
+    expect(lists(1)).toEqual([[3, []]]);
+  });
+  it('Ansicht wählen: nur erlaubte Fraktionen – sonst die eigene', async () => {
+    ST.createStreife('Adam-1', 11, 2, '', 'lspd');
+    c.fractionId = 3;
+    c.fracRank = 8;
+    await call('laptop_streifenapp_select', 1, 2);
+    expect(lastJson(1, 'laptop_streifenapp_setContexts').current).toBe(2);
+    expect(lists(1)).toEqual([[2, [ST.allStreifen()[0]!.id]]]);
+    emitted.length = 0;
+    c.fracRank = 7; // keine Einsicht mehr
+    await call('laptop_streifenapp_select', 1, 2);
+    expect(lastJson(1, 'laptop_streifenapp_setContexts')).toMatchObject({ current: 3, contexts: [{ id: 3, label: 'FIB' }] });
+    expect(lists(1)).toEqual([[3, []]]);
+    emitted.length = 0;
+    await call('laptop_streifenapp_select', 1, 'x'); // ungültiges Argument → verworfen
+    await call('laptop_streifenapp_select', 1, 1000);
+    expect(to(1, 'laptop_streifenapp_setContexts')).toHaveLength(0);
+  });
+  it('außer Dienst: keine Ansicht, leere Listen ohne Fraktion', async () => {
+    c.fractionId = 2;
+    c.duty = false;
+    await call('laptop_streifenapp_open', 1);
+    expect(lastJson(1, 'laptop_streifenapp_setContexts')).toEqual({ ownFraction: 2, current: 0, contexts: [] });
+    expect(to(1, 'laptop_streifen_setData').map((e) => e.args)).toEqual([
+      ['streifen', '[]'],
+      ['vehicles', '[]'],
+    ]);
+  });
+  it('Einsatz öffnen: Fraktion und Einsätze der eigenen Fraktion; ohne Recht leer', async () => {
+    c.fractionId = 6;
+    await call('laptop_einsatzapp_open', 1);
+    expect(lastJson(1, 'laptop_einsatzapp_setContext')).toEqual({ fractionId: 6, label: 'GOV' });
+    expect(to(1, 'laptop_einsatz_setData').map((e) => e.args[0])).toEqual(['einsätze']);
+    emitted.length = 0;
+    c.fractionId = 1;
+    await call('laptop_einsatzapp_open', 1);
+    expect(lastJson(1, 'laptop_einsatzapp_setContext')).toEqual({ fractionId: 0, label: '' });
+    expect(to(1, 'laptop_einsatz_setData').map((e) => e.args)).toEqual([['einsätze', '[]']]);
+  });
+  it('Akten öffnen: Präfix nur aus der Fraktion des Charakters', async () => {
+    c.fractionId = 7;
+    await call('laptop_akteapp_open', 1);
+    expect(lastJson(1, 'laptop_akteapp_setContext')).toEqual({ prefix: 'army', fractionId: 7, label: 'U.S.ARMY' });
+    c.fractionId = 4;
+    await call('laptop_akteapp_open', 1);
+    expect(lastJson(1, 'laptop_akteapp_setContext')).toEqual({ prefix: '', fractionId: 0, label: '' });
+  });
+});
+
+describe('Live-Aktualisierung (Fraktion der Liste als 3. Argument)', () => {
+  it('Änderung an SAPD-Streifen: eigene Fraktion und Einsicht erhalten die SAPD-Liste mit Fraktion 2', async () => {
+    const s = ST.createStreife('Adam-1', 11, 2, '', 'lspd');
+    await LS.broadcastStreifen(2);
+    expect(lists(2)).toEqual([[2, [s.id]]]); // SAPD
+    expect(lists(4)).toEqual([[2, [s.id]]]); // FIB ab Rang 8
+    expect(lists(3)).toEqual([[2, [s.id]]]); // Army-Leitung (Einsicht ab Rang 10)
+  });
+  it('Army-Streifendienst-Freigabe: Partner erhält eigene Liste (mit Partnerstreifen) und als Leitung zusätzlich die SAPD-Liste', async () => {
+    await AP.resetArmyPatrolForTests({ active: true, source: 'defcon', sourceDefcon: 3, actor: null });
+    const s = ST.createStreife('Adam-1', 11, 2, '', 'lspd');
+    await LS.broadcastStreifen(2);
+    expect(lists(2)).toEqual([[2, [s.id]]]);
+    expect(lists(3)).toEqual([
+      [7, [s.id]], // Army-App-Liste mit SAPD-Partnerstreife
+      [2, [s.id]], // Ansicht „SAPD“ der Army-Leitung
+    ]);
+    emitted.length = 0;
+    army.fracRank = 5; // ohne Einsicht nur die eigene Liste
+    await LS.broadcastStreifen(2);
+    expect(lists(3)).toEqual([[7, [s.id]]]);
+    army.fracRank = 10;
+    emitted.length = 0;
+    await LS.pushPartnerStreifen();
+    expect(lists(2)).toEqual([[2, [s.id]]]);
+    expect(lists(3)).toEqual([[7, [s.id]]]);
+  });
+});
+
+describe('Oberfläche (statisch)', () => {
+  const dir = 'ui/src/components/window/laptopApps/';
+  it('Fraktions-Apps ohne Reiter Streifen/Einsatz/Akte, neue Apps eingebunden', () => {
+    for (const f of ['LSPD', 'FIB', 'ARMY', 'GOVERMENT', 'LSMC', 'DRIVING']) {
+      const src = readFileSync(`${dir}${f}.vue`, 'utf8');
+      expect(src, f).not.toMatch(/<(STREIFEN|EINSATZ|AKTE)\b/);
+      expect(src, f).not.toMatch(/hasTabPermission\('(streifenActive|einsatzActive|searchActive)'\)/);
+    }
+    const laptop = readFileSync('ui/src/components/window/Laptop.vue', 'utf8');
+    for (const app of ['STREIFENAPP', 'EINSATZAPP', 'AKTEAPP']) {
+      expect(laptop).toContain(`import ${app} from "./laptopApps/${app}.vue"`);
+      const src = readFileSync(`${dir}${app}.vue`, 'utf8');
+      expect(src).toMatch(new RegExp(`name: ["']${app}["']`));
+      // altes und neues Design
+      expect(src).toContain('<style scoped src="../../../style/laptop_dienstapps.css"></style>');
+      expect(src).toContain('<style scoped src="../../../style/theme/gen/laptop_dienstapps.css"></style>');
+    }
+    // „Gesucht“ im FIB öffnet die Akte jetzt in der App „Akten“
+    expect(readFileSync(`${dir}FIB.vue`, 'utf8')).toContain("this.laptopNav.open('AKTEAPP', { detail: member.id })");
+    expect(readFileSync(`${dir}AKTEAPP.vue`, 'utf8')).toContain('this.laptopNav.take("AKTEAPP")');
+  });
+});

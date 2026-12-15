@@ -69,15 +69,30 @@
     import JUSTICE from "./laptopApps/JUSTICE.vue"
     import CONTRACTS from "./laptopApps/CONTRACTS.vue"
     import SOCIAL from "./laptopApps/SOCIAL.vue"
+    // TABLETAPPS 15.12.2026: Streifen, Einsatz und Akten als eigene Apps (vorher Reiter der Fraktions-Apps)
+    import STREIFENAPP from "./laptopApps/STREIFENAPP.vue"
+    import EINSATZAPP from "./laptopApps/EINSATZAPP.vue"
+    import AKTEAPP from "./laptopApps/AKTEAPP.vue"
 
     export default Windows.register({
         name: "Laptop",
         props: {
             data: String
         },
+        // TABLETAPPS 15.12.2026: Apps können eine andere App mit Startwerten öffnen (FIB › Gesucht → Akten mit der Person)
+        provide() {
+            return {
+                laptopNav: {
+                    open: (page, args) => this.openApp(page, args),
+                    take: (page) => this.takeAppArgs(page),
+                },
+            }
+        },
         data() {
             return {
                 window: "",
+                /** Startwerte für die nächste geöffnete App (Seite → Werte), einmalig abgeholt */
+                appArgs: {},
                 page: false,
                 // Maus außerhalb des Tablets/Laptops → leicht durchsichtig, damit man die Umgebung sieht (14.12.2026)
                 faded: false,
@@ -120,6 +135,23 @@
 				this.page = true
 				this.window = page
             },
+            // TABLETAPPS 15.12.2026: andere App öffnen – nur Apps, die der Server für diesen Spieler in die Liste gesetzt hat
+            openApp: function (page, args = null) {
+                if (!Array.isArray(this.apps) || !this.apps.some((a) => a.page === page)) return false
+                this.appArgs = Object.assign({}, this.appArgs, { [page]: args })
+                this.page = true
+                this.window = page
+                return true
+            },
+            takeAppArgs: function (page) {
+                const args = this.appArgs[page] || null
+                if (args) {
+                    const rest = Object.assign({}, this.appArgs)
+                    delete rest[page]
+                    this.appArgs = rest
+                }
+                return args
+            },
             getTime: function () {
                 const now = new Date()
                 this.time = now.toLocaleString("de-DE")
@@ -153,6 +185,9 @@
             JUSTICE,
             CONTRACTS,
             SOCIAL,
+            STREIFENAPP,
+            EINSATZAPP,
+            AKTEAPP,
         },
         mounted: function () {
             this.getTime()

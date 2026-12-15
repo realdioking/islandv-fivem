@@ -2,6 +2,7 @@ import { characters } from '../character/character';
 import { db, type Queryable, type Row } from '../core/db';
 import { defineSetting } from '../core/server-settings';
 import { roundMoney } from '../../shared/math';
+import { notInReviewSql } from './akte-cases';
 
 /**
  * Gesucht-Liste der Staatsfraktionen (FIB-Laptop Reiter „Gesucht“).
@@ -70,7 +71,8 @@ export const wantedSumsSql = (n: number) =>
   'SELECT cc.`character_id`, SUM(cp.`jailtime`) AS `he`, SUM(cp.`price`) AS `money` FROM `character_crime` cc ' +
   'JOIN `crime_paragraph` cp ON cp.`category_id` = cc.`category` AND cp.`paragraph_id` = cc.`paragraph` ' +
   'JOIN `crime_category` k ON k.`id` = cp.`category_id` ' +
-  `WHERE cc.\`character_id\` IN (${marks(n)}) GROUP BY cc.\`character_id\``;
+  // AKTEFALL 15.12.2026: Fälle in Fallüberprüfung zählen nicht (wie beim Inhaftieren)
+  `WHERE cc.\`character_id\` IN (${marks(n)}) AND ${notInReviewSql('cc')} GROUP BY cc.\`character_id\``;
 
 /** Personen mit aktivem Haftbefehl (Bedingung wie warrants.ts activeWarrants; Index idx_warrants_target_status) */
 export const wantedWarrantSql = (n: number) =>

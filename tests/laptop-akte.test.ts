@@ -218,11 +218,12 @@ describe('Detailansicht', () => {
     ];
     await A.detailActive(lspd.player, 400, 'lspd');
     const d = lastJson(1, 'laptop_lspd_setdetailActive');
-    expect(Object.keys(d)).toEqual(['id', 'crimeTime', 'crimePay', 'firstname', 'lastname', 'house', 'belong', 'note', 'fingerprint', 'crime', 'license', 'canBanLicense', 'canLiftLicenseBan', 'archive']);
+    // AKTEFALL 15.12.2026: + reviewTime/reviewPay/cases (buildDetail) und caseManageMinRank (je Betrachter)
+    expect(Object.keys(d)).toEqual(['id', 'crimeTime', 'crimePay', 'firstname', 'lastname', 'house', 'belong', 'note', 'fingerprint', 'crime', 'license', 'reviewTime', 'reviewPay', 'cases', 'canBanLicense', 'canLiftLicenseBan', 'archive', 'caseManageMinRank']);
     expect(d.archive).toEqual([]);
     expect(d).toMatchObject({ canBanLicense: true, canLiftLicenseBan: false }); // Rang 5
     expect(d).toMatchObject({ id: 400, crimeTime: 10, crimePay: 1263.5, firstname: 'Carl', house: 'Haus 5', fingerprint: 'ABCDEFGH' });
-    expect(d.crime[0]).toEqual({ id: 0, paragraph_id: 100, reason_id: 1, name: '§1 Zu schnell', reason: 'StVO §1', price: 263.5, he: 0, date: '01.12.2026 13:05:09', givenBy: 'Officer X' });
+    expect(d.crime[0]).toEqual({ id: 0, paragraph_id: 100, reason_id: 1, name: '§1 Zu schnell', reason: 'StVO §1', price: 263.5, he: 0, date: '01.12.2026 13:05:09', givenBy: 'Officer X', crimeId: 0, caseId: null, caseTitle: '', review: false });
     expect(d.crime[1].id).toBe(2); // online: Index zählt jede Akte (Bestand)
     expect(d.license).toHaveLength(11); // 14.12.2026: + Anwaltszulassung (ID 10)
     expect(d.license[0]).toMatchObject({ id: 0, name: 'PKW Führerschein', hasLicense: false });
@@ -243,7 +244,7 @@ describe('Detailansicht', () => {
     await A.detailActive(lspd.player, 400, 'lspd');
     const d = lastJson(1, 'laptop_lspd_setdetailActive');
     expect(d.archive).toEqual([
-      { category: 1, paragraph: 100, givenBy: 'Officer X', date: '01.12.2026 13:05:09', archivedAt: '10.12.2026 18:00:00', archivedBy: 'Sergeant Y', reason: 'Inhaftierung (10 Min.)', name: '§1 Zu schnell', reasonText: 'StVO §1', price: 263.5, he: 0 },
+      { category: 1, paragraph: 100, givenBy: 'Officer X', date: '01.12.2026 13:05:09', archivedAt: '10.12.2026 18:00:00', archivedBy: 'Sergeant Y', reason: 'Inhaftierung (10 Min.)', caseId: null, caseTitle: '', name: '§1 Zu schnell', reasonText: 'StVO §1', price: 263.5, he: 0 },
     ]);
     const q = queried.find((x) => x.sql.includes('FROM `character_crime_archive`'))!;
     expect(q.sql).toContain('NOW() - INTERVAL 1 MONTH');
@@ -712,11 +713,317 @@ describe('Kennzeichen', () => {
 });
 
 describe('Registrierung', () => {
-  it('keine eigenen Events (Bestand ohne [RemoteEvent])', async () => {
+  it('Bestand ohne [RemoteEvent]; AKTEFALL 15.12.2026: nur die Fall-Ereignisse je Akten-Prefix', async () => {
     const ev = await import('../src/server/core/events');
-    const before = ev.registeredEventNames().length;
+    const before = new Set(ev.registeredEventNames());
     A.registerLaptopAkte();
     K.registerLaptopKennzeichen();
-    expect(ev.registeredEventNames().length).toBe(before);
+    const added = ev.registeredEventNames().filter((n) => !before.has(n));
+    expect(added.sort()).toEqual(A.AKTE_PREFIXES.flatMap((pr) => A.AKTE_CASE_ACTIONS.map((a) => `laptop_${pr}_${a}`)).sort());
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  AKTEFALL 15.12.2026: Fälle (docs/specs/AKTEFALL-akten-faelle.md)   */
+/* ------------------------------------------------------------------ */
+describe('AKTEFALL – Fälle', () => {
+  const caseRow = (over: Record<string, unknown> = {}) => ({
+    id: 7,
+    character_id: 400,
+    title: 'Raubüberfall Juwelier',
+    legacy: 0,
+    creator_character_id: 300, // Fiona (FIB) hat den Fall angelegt
+    creator_name: 'Agent Fiona Test',
+    creator_service_number: 'FIB-12',
+    fraction_id: 3,
+    created_at: '2026-12-15 10:00:00',
+    updated_at: null,
+    updated_by: '',
+    review: 0,
+    review_by_character_id: null,
+    review_by_name: '',
+    review_reason: '',
+    review_at: null,
+    review_cleared_by: '',
+    review_cleared_at: null,
+    ...over,
+  });
+  const caseInserts = () => executed.filter((e) => e.sql.startsWith('INSERT INTO `character_crime_case`'));
+  const crimeInserts = () => executed.filter((e) => e.sql.startsWith('INSERT INTO `character_crime`'));
+  const CRIMES = JSON.stringify([
+    { category: 1, paragraph: 100, text: 'egal', he: 99, price: 99 },
+    { category: 1, paragraph: 101 },
+  ]);
+
+  it('Fall anlegen ohne bzw. mit zu kurzer/zu langer Begründung wird abgelehnt – nichts geschrieben', async () => {
+    expect(await A.createCase(lspd.player, 400, '', CRIMES, 'lspd')).toMatch(/Begründung\/Titel/);
+    expect(await A.createCase(lspd.player, 400, '   \n\t ', CRIMES, 'lspd')).toMatch(/Begründung\/Titel/);
+    expect(await A.createCase(lspd.player, 400, 'ab', CRIMES, 'lspd')).toMatch(/mind\. 3 Zeichen/);
+    expect(await A.createCase(lspd.player, 400, 'x'.repeat(81), CRIMES, 'lspd')).toMatch(/höchstens 80 Zeichen/);
+    expect(await A.createCase(lspd.player, 400, 'Raubüberfall Juwelier', '[]', 'lspd')).toBe('Bitte mindestens ein Delikt auswählen!');
+    expect(await A.createCase(lspd.player, 400, 'Raubüberfall Juwelier', 'kaputt', 'lspd')).toBe('Ungültige Auswahl der Delikte!');
+    expect(executed).toEqual([]);
+  });
+
+  it('Fall anlegen: Ersteller (ID, Name, Dienstnummer), Fraktion, Einträge mit case_id, Kategorie/Preis aus dem Katalog, Mail, Meldung', async () => {
+    lspd.dienstnummer = 'PD-104';
+    expect(await A.createCase(lspd.player, 400, '  Raubüberfall   Juwelier ', CRIMES, 'lspd')).toBeNull();
+    expect(caseInserts()).toHaveLength(1);
+    expect(caseInserts()[0]!.params).toEqual([400, 'Raubüberfall Juwelier', 100, 'Corporal Anna Test', 'PD-104', 2]);
+    const ins = crimeInserts();
+    expect(ins).toHaveLength(1); // ein mehrzeiliges INSERT in der Transaktion
+    expect(ins[0]!.sql).toContain('`case_id`');
+    expect(ins[0]!.params).toEqual([400, 1, 100, 'Corporal Anna Test', 1, 400, 1, 101, 'Corporal Anna Test', 1]);
+    // reines Bußgeld (§100) → Bußgeldmail; §101 hat Haft → keine
+    const mails = executed.filter((e) => e.sql.includes('INSERT INTO `character_emails`'));
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.params.slice(4)).toEqual([263.5, 1, 100]);
+    expect(executed.filter((e) => e.sql.includes('log_lspd_akten')).map((e) => e.params)).toEqual([
+      [400, 1, 100, 100, 1],
+      [400, 1, 101, 100, 1],
+    ]);
+    expect(notes(3).map((n) => n.text)).toContain('Corporal Anna Test hat für Carl Test den Fall „Raubüberfall Juwelier“ angelegt (2 Delikte, 10 HE, 1263.5 $)!');
+    lspd.dienstnummer = '';
+  });
+
+  it('Fall anlegen im Spezialdienst: Codename als Ersteller, keine Dienstnummer (Codename bleibt anonym)', async () => {
+    lspd.specialduty = true;
+    lspd.swatcn = 'Falke';
+    lspd.dienstnummer = 'PD-104';
+    expect(await A.createCase(lspd.player, 400, 'Geiselnahme Bank', '[{"category":1,"paragraph":101}]', 'lspd')).toBeNull();
+    expect(caseInserts()[0]!.params).toEqual([400, 'Geiselnahme Bank', 100, 'Falke', '', 2]);
+    lspd.swatcn = '';
+    lspd.dienstnummer = '';
+  });
+
+  it('Fall anlegen: nicht im Dienst / falsche Fraktion → nichts', async () => {
+    lspd.duty = false;
+    expect(await A.createCase(lspd.player, 400, 'Raubüberfall Juwelier', CRIMES, 'lspd')).toBe('Nur im Dienst');
+    expect(await A.createCase(fib.player, 400, 'Raubüberfall Juwelier', CRIMES, 'lspd')).toBe('Nur im Dienst');
+    expect(executed).toEqual([]);
+  });
+
+  it('Delikte zu bestehendem Fall: nur Fall derselben Person, case_id gesetzt, Änderung vermerkt', async () => {
+    routes = [['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow({ character_id: 999 })]]];
+    expect(await A.addCrimesToCase(lspd.player, 400, 7, CRIMES, 'lspd')).toBe('Dieser Fall existiert nicht mehr!');
+    expect(executed).toEqual([]);
+    routes = [['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow()]]];
+    expect(await A.addCrimesToCase(lspd.player, 400, 7, '[{"category":1,"paragraph":101}]', 'lspd')).toBeNull();
+    expect(crimeInserts()[0]!.params).toEqual([400, 1, 101, 'Corporal Anna Test', 7]);
+    expect(executed.some((e) => e.sql.startsWith('UPDATE `character_crime_case` SET `updated_at` = NOW()') && e.params.join() === 'Corporal Anna Test,7')).toBe(true);
+  });
+
+  it('Rechte: fremden Fall umbenennen/überprüfen erst ab Mindestrang (Standard 7), Ersteller immer; eigene Akte nie', async () => {
+    routes = [['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow()]]];
+    expect(A.S_CASE_MANAGE_MIN_RANK.get()).toBe(7);
+    // Anna (Rang 5) ist nicht Ersteller → abgelehnt
+    expect(await A.renameCase(lspd.player, 400, 7, 'Raub Juwelier Vinewood', 'lspd')).toMatch(/Nur der Ersteller oder ab Rang 7/);
+    expect(await A.setCaseReview(lspd.player, 400, 7, true, 'Zeugen widersprüchlich', 'lspd')).toMatch(/Nur der Ersteller oder ab Rang 7/);
+    expect(executed).toEqual([]);
+    // Ersteller (Fiona, Rang 4) darf
+    expect(await A.renameCase(fib.player, 400, 7, 'Raub Juwelier Vinewood', 'fib')).toBeNull();
+    const upd = executed.find((e) => e.sql.startsWith('UPDATE `character_crime_case` SET `title` = ?'))!;
+    expect(upd.params).toEqual(['Raub Juwelier Vinewood', 'Special Agent Fiona Test', 7]);
+    // Rang 7 darf fremde Fälle
+    lspd.fracRank = 7;
+    expect(await A.renameCase(lspd.player, 400, 7, 'Raub Juwelier Vinewood 2', 'lspd')).toBeNull();
+    // eigene Akte: nie (auch nicht ab Rang 7)
+    routes = [['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow({ character_id: 100 })]]];
+    expect(await A.setCaseReview(lspd.player, 100, 7, true, 'Zeugen widersprüchlich', 'lspd')).toBe('Du kannst deine eigene Akte nicht bearbeiten!');
+    expect(await A.deleteCase(lspd.player, 100, 7, 'lspd')).toBe('Du kannst deine eigene Akte nicht bearbeiten!');
+  });
+
+  it('Fallüberprüfung: Pflicht-Begründung; markieren speichert wer/warum/wann atomar; aufheben speichert wer/wann', async () => {
+    routes = [['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow()]]];
+    expect(await A.setCaseReview(fib.player, 400, 7, true, ' x ', 'fib')).toMatch(/Bitte begründen/);
+    expect(executed).toEqual([]);
+    expect(await A.setCaseReview(fib.player, 400, 7, true, 'Zeugen  widersprüchlich', 'fib')).toBeNull();
+    const on = executed.find((e) => e.sql.startsWith('UPDATE `character_crime_case` SET `review` = 1'))!;
+    expect(on.sql).toContain('`review_at` = NOW()');
+    expect(on.sql).toContain('AND `review` = 0');
+    expect(on.params).toEqual([300, 'Special Agent Fiona Test', 'Zeugen widersprüchlich', 7]);
+    expect(notes(1).map((n) => n.text)).toContain('Special Agent Fiona Test hat den Fall „Raubüberfall Juwelier“ von Carl Test als Fallüberprüfung markiert – er zählt bei einer Inhaftierung nicht.');
+    executed.length = 0;
+    expect(await A.setCaseReview(fib.player, 400, 7, false, '', 'fib')).toBeNull();
+    const off = executed.find((e) => e.sql.startsWith('UPDATE `character_crime_case` SET `review` = 0'))!;
+    expect(off.sql).toContain('`review_cleared_at` = NOW()');
+    expect(off.sql).toContain('AND `review` = 1');
+    expect(off.params).toEqual(['Special Agent Fiona Test', 7]);
+  });
+
+  it('Fall löschen: Rekrut nie; sonst erst beanspruchen (weich gelöscht), dann Einträge ins Archiv mit Fall-Grund', async () => {
+    routes = [
+      ['FROM `character_crime_case` k WHERE k.`id` = ?', () => [caseRow({ creator_character_id: 100 })]],
+      ['SELECT `id`, `category`, `paragraph`, `case_id` FROM `character_crime`', () => [{ id: 41, category: 1, paragraph: 100, case_id: 7 }, { id: 42, category: 1, paragraph: 101, case_id: 7 }]],
+    ];
+    lspd.fracRank = 0;
+    expect(await A.deleteCase(lspd.player, 400, 7, 'lspd')).toBe('Dein Rang reicht nicht aus, um Akten zu löschen!');
+    lspd.fracRank = 1; // Ersteller ab Rang 1
+    expect(await A.deleteCase(lspd.player, 400, 7, 'lspd')).toBeNull();
+    expect(executed[0]).toEqual({ sql: expect.stringContaining('SET `deleted_at` = NOW()') as unknown as string, params: ['Cadet Anna Test', 7] });
+    const sel = queried.find((q) => q.sql.startsWith('SELECT `id`, `category`, `paragraph`, `case_id`'))!;
+    expect(sel.sql).toContain('`case_id` = ?');
+    expect(sel.params).toEqual([400, 7]);
+    const arch = executed.find((e) => e.sql.startsWith('INSERT INTO `character_crime_archive`'))!;
+    expect(arch.sql).toContain('`case_id`');
+    expect(arch.params).toEqual(['Cadet Anna Test', 'Fall gelöscht: Raubüberfall Juwelier', 41, 42]);
+    expect(executed.some((e) => e.sql === 'DELETE FROM `character_crime` WHERE `id` IN (?, ?)')).toBe(true);
+    // gesammelte Meldung statt einer je Eintrag
+    expect(notes(3).filter((n) => n.text.includes('gelöscht')).map((n) => n.text)).toEqual(['Cadet Anna Test hat den Fall „Raubüberfall Juwelier“ von Carl Test gelöscht!']);
+  });
+
+  it('Eintrag gezielt per ID löschen (nur Zeile dieser Person), Regeln wie removeCrime', async () => {
+    lspd.fracRank = 0;
+    expect(await A.removeCrimeEntry(lspd.player, 400, 41, 'lspd')).toBe('Dein Rang reicht nicht aus, um Akten zu löschen!');
+    lspd.fracRank = 5;
+    expect(await A.removeCrimeEntry(lspd.player, 400, 41, 'lspd')).toBe('Dieser Akteneintrag existiert nicht mehr!');
+    routes = [['SELECT `id`, `category`, `paragraph`, `case_id` FROM `character_crime`', () => [{ id: 41, category: 1, paragraph: 100, case_id: 7 }]]];
+    expect(await A.removeCrimeEntry(lspd.player, 400, 41, 'lspd')).toBeNull();
+    const sel = queried.find((q) => q.sql.startsWith('SELECT `id`, `category`, `paragraph`, `case_id`'))!;
+    expect(sel.sql).toContain('AND `id` = ?');
+    expect(sel.params).toEqual([400, 41]);
+    expect(executed.some((e) => e.sql === 'DELETE FROM `character_crime` WHERE `id` IN (?)' && e.params[0] === 41)).toBe(true);
+    expect(notes(3).at(-1)!.text).toBe('Corporal Anna Test hat die Akte §1 Zu schnell von Carl Test gelöscht!');
+  });
+
+  it('Detailansicht: Fälle mit Summen; Einträge in Fallüberprüfung zählen nicht zur Haft/zum Betrag; Knöpfe je Betrachter; keine Ersteller-ID', async () => {
+    routes = [
+      ['FROM `character_crime_archive`', () => []],
+      [
+        'FROM `character_crime_case` k LEFT JOIN',
+        () => [caseRow({ id: 8, title: 'Schlägerei', review: 1, review_by_name: 'Captain X', review_reason: 'Notwehr prüfen', review_at: '2026-12-15 11:00:00' }), caseRow()],
+      ],
+      [
+        'FROM `character_crime`',
+        () => [
+          { id: 1, category: 1, paragraph: 100, givenBy: 'A', dateTime: '2026-12-15 10:00:00', case_id: 7 },
+          { id: 2, category: 1, paragraph: 101, givenBy: 'A', dateTime: '2026-12-15 10:00:00', case_id: 8 },
+          { id: 3, category: 1, paragraph: 101, givenBy: 'Staat', dateTime: '2026-12-15 10:00:00', case_id: null },
+        ],
+      ],
+    ];
+    lspd.fracRank = 5;
+    await A.detailActive(lspd.player, 400, 'lspd');
+    const d = lastJson(1, 'laptop_lspd_setdetailActive');
+    expect(d).toMatchObject({ crimeTime: 10, crimePay: 1263.5, reviewTime: 10, reviewPay: 1000, caseManageMinRank: 7 });
+    expect(d.crime.map((c: { crimeId: number; caseId: number | null; review: boolean }) => [c.crimeId, c.caseId, c.review])).toEqual([
+      [1, 7, false],
+      [2, 8, true],
+      [3, null, false],
+    ]);
+    expect(d.cases.map((k: { id: number; status: string; openCount: number; time: number; pay: number; canManage: boolean; canDelete: boolean }) => [k.id, k.status, k.openCount, k.time, k.pay, k.canManage, k.canDelete])).toEqual([
+      [8, 'review', 1, 10, 1000, false, false],
+      [7, 'open', 1, 0, 263.5, false, false],
+    ]);
+    expect(d.cases[0]).toMatchObject({ title: 'Schlägerei', reviewBy: 'Captain X', reviewReason: 'Notwehr prüfen', reviewAt: '15.12.2026 11:00:00', createdBy: 'Agent Fiona Test', createdByServiceNumber: 'FIB-12', fractionId: 3, createdAt: '15.12.2026 10:00:00' });
+    expect(JSON.stringify(d.cases)).not.toContain('creatorCharacterId');
+    // Ersteller sieht die Knöpfe
+    await A.detailActive(fib.player, 400, 'fib');
+    const f = lastJson(3, 'laptop_fib_setdetailActive');
+    expect(f.cases.map((k: { canManage: boolean; canDelete: boolean; own: boolean }) => [k.canManage, k.canDelete, k.own])).toEqual([
+      [true, true, true],
+      [true, true, true],
+    ]);
+  });
+
+  it('Zwangsvollstreckung zählt keine Fälle in Fallüberprüfung', async () => {
+    routes = [['SUM(cp.`price`)', () => [{ total: 0 }]]];
+    await A.checkAndAddZwangsvollstreckung(400);
+    const q = queried.find((x) => x.sql.includes('SUM(cp.`price`)'))!;
+    expect(q.sql).toContain('NOT EXISTS (SELECT 1 FROM `character_crime_case` rk WHERE rk.`id` = cc.`case_id` AND rk.`review` = 1');
+  });
+
+  it('Ereignisse: Begründung über laptop_lspd_akteCaseCreate, Fehler als Meldung ohne neue Detailansicht', async () => {
+    const h = handlers.get('laptop_lspd_akteCaseCreate')!.at(-1)!;
+    g.source = 1;
+    await h(400, '', CRIMES);
+    expect(texts(1).at(-1)).toMatch(/Begründung\/Titel/);
+    expect(to(1, 'laptop_lspd_setdetailActive')).toHaveLength(0);
+    await h(400, 'Raubüberfall Juwelier', CRIMES);
+    expect(caseInserts()).toHaveLength(1);
+    expect(to(1, 'laptop_lspd_setdetailActive')).toHaveLength(1);
+    g.source = 0;
+  });
+});
+
+describe('AKTEFALL – Bausteine und Migration V099', () => {
+  it('Titel/Begründung: Steuerzeichen und Leerraum bereinigt, Grenzen 3–80 bzw. 3–120', async () => {
+    const C = await import('../src/server/laptop/akte-cases');
+    expect(C.validateCaseTitle('  Raub\u0000überfall \n Juwelier ')).toEqual({ title: 'Raub überfall Juwelier' });
+    expect(C.validateCaseTitle('x'.repeat(80))).toEqual({ title: 'x'.repeat(80) });
+    expect('error' in C.validateCaseTitle('xy')).toBe(true);
+    expect('error' in C.validateReviewReason('y'.repeat(121))).toBe(true);
+    expect(C.validateReviewReason(' Notwehr ')).toEqual({ reason: 'Notwehr' });
+  });
+  it('notInReviewSql: nur feste Bezeichner', async () => {
+    const C = await import('../src/server/laptop/akte-cases');
+    expect(C.notInReviewSql('cc')).toContain('rk.`id` = cc.`case_id`');
+    expect(C.notInReviewSql()).toContain('rk.`id` = `character_crime`.`case_id`');
+    expect(() => C.notInReviewSql('cc; DROP TABLE x')).toThrow();
+  });
+  it('Gesucht-Liste und Strafzettel-Schalter zählen keine Fälle in Fallüberprüfung', async () => {
+    const W = await import('../src/server/laptop/wanted');
+    expect(W.wantedSumsSql(2)).toContain('AND NOT EXISTS (SELECT 1 FROM `character_crime_case` rk WHERE rk.`id` = cc.`case_id` AND rk.`review` = 1');
+    const S = await import('../src/server/world/service-points');
+    routes = [['FROM `character_crime`', () => [{ id: 5, category: 1, paragraph: 100 }]]];
+    expect(await S.openFines(400)).toEqual([{ id: 5, category: 1, paragraph: 100, price: 263.5, time: 0 }]);
+    expect(queried.find((q) => q.sql.includes('FROM `character_crime`'))!.sql).toContain('rk.`review` = 1');
+  });
+  it('V099: Tabelle, Spalten, Index, Altbestand je Person (nur case_id IS NULL), nichts gelöscht, mit Sicherung', async () => {
+    const { AKTE_CASE_MIGRATIONS, LEGACY_CASE_TITLE, LEGACY_CASE_CREATOR } = await import('../src/server/migrations/v099-akte-cases');
+    const m = AKTE_CASE_MIGRATIONS[0]!;
+    expect(m.version).toBe(99);
+    expect(m.backupFirst).toBe(true);
+    const sqls: { sql: string; params: readonly unknown[] }[] = [];
+    const cols: string[] = [];
+    const ctx = {
+      db: {
+        query: async () => [],
+        execute: async (sql: string, params: readonly unknown[] = []) => (sqls.push({ sql, params }), { affectedRows: 3, insertId: 0 }),
+      },
+      allowStructural: false,
+      columnExists: async () => true,
+      tableExists: async () => true,
+      rowCount: async () => 0,
+      addColumnIfMissing: async (t: string, c: string) => (cols.push(`${t}.${c}`), true),
+      log: () => undefined,
+    };
+    await m.up(ctx as never);
+    expect(sqls[0]!.sql).toContain('CREATE TABLE IF NOT EXISTS `character_crime_case`');
+    expect(cols).toEqual(['character_crime.case_id', 'character_crime_archive.case_id']);
+    expect(sqls.some((s) => s.sql.includes('CREATE INDEX IF NOT EXISTS `idx_crime_case`'))).toBe(true);
+    const legacy = sqls.find((s) => s.sql.startsWith('INSERT INTO `character_crime_case`'))!;
+    expect(legacy.sql).toContain('WHERE cc.`case_id` IS NULL AND NOT EXISTS');
+    expect(legacy.sql).toContain('GROUP BY cc.`character_id`');
+    expect(legacy.params).toEqual([LEGACY_CASE_TITLE, LEGACY_CASE_CREATOR]);
+    const upd = sqls.find((s) => s.sql.startsWith('UPDATE `character_crime`'))!;
+    expect(upd.sql).toContain('SET cc.`case_id` = lk.`id` WHERE cc.`case_id` IS NULL');
+    expect(sqls.some((s) => /^\s*(DELETE|DROP|TRUNCATE)/i.test(s.sql))).toBe(false);
+    // ohne character_crime: nur Tabelle
+    sqls.length = 0;
+    cols.length = 0;
+    await m.up({ ...ctx, tableExists: async () => false } as never);
+    expect(sqls).toHaveLength(1);
+    expect(cols).toEqual([]);
+  });
+});
+
+describe('AKTEFALL – Oberfläche und Weiterleitung (statisch)', () => {
+  it('AKTE.vue löst jede Fallaktion aus, der Client leitet sie je Prefix weiter; Pflicht-Titel und Fallüberprüfung sichtbar', async () => {
+    const { readFileSync } = await import('node:fs');
+    const vue = readFileSync('ui/src/components/window/laptopApps/AKTE.vue', 'utf8');
+    const client = readFileSync('src/client/modules/laptop.ts', 'utf8');
+    for (const a of A.AKTE_CASE_ACTIONS) {
+      expect(vue).toMatch(new RegExp(`['_]${a}'`));
+      expect(client).toContain(`'${a}'`);
+    }
+    expect(vue).toContain('Begründung / Fall-Titel (Pflicht)');
+    expect(vue).toContain('maxlength="80"');
+    expect(vue).toContain('Als Fallüberprüfung markieren');
+    // altes und neues Design: jede neue Fall-Klasse mit Farbe hat eine theme-new-Regel
+    for (const cls of ['akte_case_group', 'akte_case_badge_open', 'akte_case_badge_review', 'akte_case_review_info', 'akte_case_input', 'akte_case_btn_warn']) {
+      expect(vue).toContain(`.${cls} {`);
+      expect(vue).toMatch(new RegExp(`body\\.theme-new \\.${cls}[ ,{]`));
+    }
   });
 });

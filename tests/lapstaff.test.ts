@@ -259,7 +259,7 @@ describe('logService – fire-and-forget', () => {
     };
     walk('src/server');
     const code = files.join('\n');
-    const SERVICE_MAP_KEYS = ['license_remove', 'license_ban', 'license_extend', 'license_lift']; // über Zuordnung in akte.ts
+    const SERVICE_MAP_KEYS = ['license_remove', 'license_ban', 'license_extend', 'license_lift', 'akte_case_create', 'akte_case_edit', 'akte_case_delete', 'akte_case_review_on', 'akte_case_review_off']; // über Zuordnung in akte.ts (Lizenzen, AKTEFALL CASE_LOG_ACTIONS)
     for (const key of Object.keys(SL.SERVICE_ACTIONS)) {
       if (SERVICE_MAP_KEYS.includes(key)) expect(code, key).toContain(`'${key}'`);
       else expect(code, key).toMatch(new RegExp(`(logService|logBusinessAction)\\([^;]*'${key}'`)); // ORGACT 14.12.2026: auch Unternehmen

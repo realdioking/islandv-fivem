@@ -1,4 +1,4 @@
-import { callRemote, onEvent } from '../core/events';
+import { callLocal, callRemote, onEvent } from '../core/events';
 import { callComponent, callSubComponent } from '../core/nui';
 import { LAPTOP_FORWARDS, LAPTOP_RESPONSES } from './laptop-table';
 import { readWaypoint } from './zones';
@@ -11,8 +11,10 @@ import { initUpload } from './upload';
  * Namen/Texten brach im Bestand das Skript). Doppelt registrierte Weiterleitungen (z.B. laptop_GOVERMENT_gtf)
  * senden nur noch einmal. army.js war im Bestand nirgends eingebunden und bleibt außen vor.
  */
-const STREIFEN_APPS = ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY', 'SPECIAL'];
-const EINSATZ_APPS = ['LSPD', 'FIB', 'GOVERMENT', 'ARMY', 'SPECIAL'];
+// TABLETAPPS 15.12.2026: Streifen, Einsatz und Akten sind eigene Tablet-Apps (STREIFENAPP, EINSATZAPP, AKTEAPP) statt Reiter
+// der Fraktions-Apps – nur SPECIAL behält seine Reiter (Spezialeinheiten, eigene Daten)
+const STREIFEN_APPS = ['SPECIAL'];
+const EINSATZ_APPS = ['SPECIAL'];
 const FRACTION_APPS = ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY', 'SPECIAL', 'DARKNET'];
 /** App „Justiz“ (13.12.2026): Weiterleitungen laptop_justice_<Aktion> an den Server */
 export const JUSTICE_ACTIONS = [
@@ -211,25 +213,29 @@ export function initLaptop(): void {
   onEvent('laptop_warrants_setData', (w: unknown, d: unknown) => {
     const win = str(w);
     if (win === 'status') {
-      for (const app of ['LSPD', 'FIB', 'GOVERMENT']) callSubComponent(app, ['akteComponent'], 'setWarrantStatus', 'setWarrantStatus', [str(d)]);
+      // TABLETAPPS 15.12.2026: Haftbefehl-Hinweis in der Akte der App „Akten“
+      callSubComponent('AKTEAPP', ['akteComponent'], 'setWarrantStatus', 'setWarrantStatus', [str(d)]);
       return;
     }
     for (const app of ['LSPD', 'FIB', 'GOVERMENT']) callSubComponent(app, ['warrantsComponent'], 'setData', 'setWarrantsData', [win, str(d)]);
   });
   // Akte und Kennzeichen (akte.js, kennzeichen.js): an $refs.akteComponent, sonst an die App selbst
-  const AKTE_ANSWERS: [string, string, string][] = [
-    ['setSearchActive', 'setSearchActive', 'setSearchActive'],
-    ['setdetailActive', 'setDetailActive', 'setDetailActive'],
-    ['setcreatecaseActive', 'setCategory', 'setLSPDCategory'],
-    ['setParagraph', 'setSubMenu', 'setSubMenu'],
+  const AKTE_ANSWERS: [string, string][] = [
+    ['setSearchActive', 'setSearchActive'],
+    ['setdetailActive', 'setDetailActive'],
+    ['setcreatecaseActive', 'setCategory'],
+    ['setParagraph', 'setSubMenu'],
   ];
   for (const [pr, comp] of ZONE_PREFIXES) {
     for (const a of ['searchPlayer', 'extra_detailActive', 'saveDetails', 'removeCrime', 'removeLicense', 'issueLicense', 'extendLicenseBan', 'banLicense', 'liftLicenseBan', 'extra_createcaseActive', 'requestParagraph', 'giveCrime', 'requestVehicleData']) {
       forward(`laptop_${pr}_${a}`);
     }
-    for (const [ev, method, fallback] of AKTE_ANSWERS) {
+    // AKTEFALL 15.12.2026: Fälle der Akte (AKTE.vue → server/laptop/akte.ts registerLaptopAkte)
+    for (const a of ['akteCaseCreate', 'akteCaseAdd', 'akteCaseRename', 'akteCaseReview', 'akteCaseDelete', 'akteRemoveEntry']) forward(`laptop_${pr}_${a}`);
+    for (const [ev, method] of AKTE_ANSWERS) {
       manual.add(`laptop_${pr}_${ev}`);
-      onEvent(`laptop_${pr}_${ev}`, (d: unknown) => callSubComponent(comp, ['akteComponent'], method, fallback, [parsed(d)]));
+      // TABLETAPPS 15.12.2026: Akte sitzt in der eigenen App „Akten“ (AKTEAPP.vue, ref akteComponent) statt in LSPD/FIB/GOVERMENT/ARMY
+      onEvent(`laptop_${pr}_${ev}`, (d: unknown) => callSubComponent('AKTEAPP', ['akteComponent'], method, method, [parsed(d)]));
     }
     manual.add(`laptop_${pr}_setVehicleData`);
     onEvent(`laptop_${pr}_setVehicleData`, (d: unknown) => callComponent(comp, 'setVehicleData', [parsed(d)], true));
@@ -273,14 +279,9 @@ export function initLaptop(): void {
   onEvent('laptop_vehicles_setlist', (d: unknown) => callComponent('VEHICLES', 'setlist', [str(d)], true));
   onEvent('laptop_email_setData', (w: unknown, d: unknown) => callComponent('EMAIL', 'setData', [str(w), str(d)], true));
   onEvent('laptop_email_newEmail', () => undefined);
-  for (const [event, target] of [
-    ['laptop_driving_setStreifen', 'DRIVING'],
-    ['laptop_fib_setStreifen', 'FIB'],
-    ['laptop_lsmc_setStreifen', 'LSMC'],
-    ['laptop_special_setStreifen', 'SPECIAL'],
-  ] as const) {
-    onEvent(event, (w: unknown, d: unknown) => callComponent(target, 'setStreifen', [str(w), str(d)], true));
-  }
+  // TABLETAPPS 15.12.2026: laptop_driving/fib/lsmc_setStreifen entfernt – der Server sendet sie nicht (nur laptop_special_setStreifen),
+  // und die Streifen-Reiter dieser Apps sind in die App „Streifen“ gewandert
+  onEvent('laptop_special_setStreifen', (w: unknown, d: unknown) => callComponent('SPECIAL', 'setStreifen', [str(w), str(d)], true));
   onEvent('laptop_special_setEinsätze', (w: unknown, d: unknown) => callComponent('SPECIAL', 'setEinsätze', [str(w), str(d)], true));
 
   // Gifts: Laptop.setGiftsData(JSON-Text) und CustomEvent im Fenster (über die Komponente)
@@ -297,12 +298,14 @@ export function initLaptop(): void {
   forward('laptop_streifen_homeActive', 'laptop_streifen_loadFor', () => [null]);
   forward('laptop_streifen_create', 'laptop_streifen_create', (name, vehicleId) => [name, vehicleId, '']);
   for (const a of streifenActions) forward(`laptop_streifen_${a}`);
-  onEvent('laptop_streifen_setData', (w: unknown, d: unknown) => {
+  onEvent('laptop_streifen_setData', (w: unknown, d: unknown, f: unknown) => {
     const win = str(w);
     const data = str(d);
     if (win === 'streifen') {
       for (const app of STREIFEN_APPS) callComponent(app, 'setStreifen', [win, data], true);
       callComponent('STREIFEN', 'setData', [win, data], true);
+      // TABLETAPPS 15.12.2026: App „Streifen“ – 3. Argument = Fraktion der Liste (fehlt bei leeren Listen außer Dienst)
+      callComponent('STREIFENAPP', 'setStreifen', [win, data, typeof f === 'number' ? f : null], true);
     } else if (win === 'vehicles') {
       for (const app of STREIFEN_APPS) callComponent(app, 'setStreifenVehicles', [data], true);
       callComponent('STREIFEN', 'setVehicles', [data], true); // Auswahlliste „Neue Streife“ (12.12.2026)
@@ -310,6 +313,36 @@ export function initLaptop(): void {
   });
   onEvent('laptop_streifen_closeCreateModal', () => {
     for (const app of [...STREIFEN_APPS, 'STREIFEN']) callComponent(app, 'closeCreateModal', [], true);
+  });
+  // TABLETAPPS 15.12.2026: App „Streifen“ öffnen/Ansicht wählen (server/laptop/service-apps.ts prüft jede Ansicht)
+  forward('laptop_streifenapp_open');
+  forward('laptop_streifenapp_select');
+  onEvent('laptop_streifenapp_setContexts', (d: unknown) => callComponent('STREIFENAPP', 'setContexts', [str(d)], true));
+  // App „Einsatz“: Fraktion kommt vom Server; Aktionen ohne App-Präfix direkt an laptop_einsatz_* (EINSATZ.vue ohne eventPrefix)
+  forward('laptop_einsatzapp_open');
+  onEvent('laptop_einsatzapp_setContext', (d: unknown) => callComponent('EINSATZAPP', 'setContext', [str(d)], true));
+  for (const a of ['create', 'bell', 'update', 'delete', 'register', 'unregister', 'requestMarker']) forward(`laptop_einsatz_${a}`);
+  // App „Akten“: Präfix (lspd/fib/GOVERMENT/army) kommt vom Server; Aktionen über die bestehenden laptop_<präfix>_*-Weiterleitungen
+  forward('laptop_akteapp_open');
+  // TABLETAPPS 15.12.2026: Den Präfix der Akte bestimmt allein der Server (setContext). Die App sendet nur
+  // laptop_akteapp_action(aktion, …); hier wird daraus laptop_<präfix>_<aktion> und wie ein direkter Oberflächen-Auslöser
+  // lokal ausgelöst – damit gelten exakt die bisherigen Weiterleitungen (Aktionen ohne Empfänger bleiben wirkungslos wie
+  // bisher). Nur Bezeichner-Zeichen in der Aktion, nur die vier Akten-Präfixe.
+  const AKTE_APP_PREFIXES = new Set(['lspd', 'fib', 'GOVERMENT', 'army']);
+  let akteAppPrefix = '';
+  onEvent('laptop_akteapp_setContext', (d: unknown) => {
+    try {
+      const ctx = (typeof d === 'string' ? JSON.parse(d) : d) as { prefix?: unknown } | null;
+      akteAppPrefix = ctx && AKTE_APP_PREFIXES.has(String(ctx.prefix)) ? String(ctx.prefix) : '';
+    } catch {
+      akteAppPrefix = '';
+    }
+    callComponent('AKTEAPP', 'setContext', [str(d)], true);
+  });
+  onEvent('laptop_akteapp_action', (action: unknown, ...args: unknown[]) => {
+    const a = String(action ?? '');
+    if (!akteAppPrefix || !/^\w{1,40}$/.test(a)) return;
+    callLocal(`laptop_${akteAppPrefix}_${a}`, ...args);
   });
 
   // Einsätze (einsatz.js)
@@ -326,5 +359,6 @@ export function initLaptop(): void {
     if (win !== 'einsätze') return;
     for (const app of EINSATZ_APPS) callComponent(app, 'setEinsätze', [win, data], true);
     callComponent('EINSATZ', 'setData', [win, data], true);
+    callComponent('EINSATZAPP', 'setEinsätze', [win, data], true); // TABLETAPPS 15.12.2026: App „Einsatz“
   });
 }

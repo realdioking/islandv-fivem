@@ -1,0 +1,35 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/laptop_dienstapps.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .dapp_comp_top_bar {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .dapp_comp_title {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .dapp_comp_nav_item.dapp_nav_active {
+  box-shadow: inset 0 -0.25vh 0 rgb(var(--iv-accent-rgb));
+}
+body.theme-new .dapp_f2 .dapp_comp_top_bar {
+  background-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .dapp_f2 .dapp_comp_title {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .dapp_f3 .dapp_comp_title {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .dapp_f2 {
+  --streifen-primary-color: rgb(var(--iv-accent-rgb));
+  --streifen-primary-rgba: rgba(var(--iv-accent-rgb), 0.7);
+  --streifen-primary-light: rgba(var(--iv-accent-rgb), 0.3);
+  --streifen-primary-border: rgba(var(--iv-accent-rgb), 0.5);
+  --streifen-primary-text: rgb(var(--iv-accent-rgb));
+  --akte-primary-color: rgb(var(--iv-accent-rgb));
+  --akte-primary-rgba: rgba(var(--iv-accent-rgb), 0.7);
+  --akte-primary-light: rgba(var(--iv-accent-rgb), 0.3);
+  --akte-primary-border: rgba(var(--iv-accent-rgb), 0.5);
+  --akte-primary-text: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .dapp_f3 {
+  --streifen-primary-text: rgb(var(--iv-accent-rgb));
+  --akte-primary-text: rgb(var(--iv-accent-rgb));
+}

@@ -108,6 +108,11 @@ export const SERVICE_ACTIONS = {
   akte_crime_add: a('Akteneintrag angelegt', 'akte'),
   akte_crime_remove: a('Akteneintrag gelöscht', 'akte'),
   akte_edit: a('Akte bearbeitet', 'akte'),
+  akte_case_create: a('Fall angelegt', 'akte'),
+  akte_case_edit: a('Fall bearbeitet', 'akte'),
+  akte_case_delete: a('Fall gelöscht', 'akte'),
+  akte_case_review_on: a('Fallüberprüfung markiert', 'akte'),
+  akte_case_review_off: a('Fallüberprüfung aufgehoben', 'akte'),
   // Strafen / Bußgelder
   fine_issue: a('Bußgeld/Strafe vergeben', 'strafe'),
   // Lizenzen

@@ -688,6 +688,19 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Altes Design: /settings, /rechte, /balance, /checkliste im Look der alten Fenster; im neuen Design unverändert
 - [ ] Altes Design: Anruf bei eingestecktem Handy → Oberkante des alten Rahmens; Rennanzeige und Handy-Gruppen in alten Farben
 
+## 36. Akten-Fälle und Tablet-Apps (15.12.2026)
+
+- [ ] Akten › „Fall anlegen“ ohne Begründung gesperrt; mit „Raubüberfall Juwelier“ + 2 Delikten → Fall mit Name, Dienstnummer, Fraktion, Datum
+- [ ] Fall als Fallüberprüfung markieren (Begründung Pflicht) → „markiert von … am …“; Einsperren → Haftzeit/Kosten ohne diesen Fall, Delikte bleiben; nur Überprüfungs-Fälle → Einsperren nicht möglich, Hinweis
+- [ ] Bußgeldmail eines Falls in Überprüfung → Hinweis, kein Abzug; fremden Fall mit Rang < 7 umbenennen/markieren abgelehnt, als Ersteller/ab Rang 7 möglich, eigene Akte abgelehnt
+- [ ] Fall löschen → Einträge im Archiv „Fall gelöscht: …“; nach Update: alte Einträge im Fall „Altbestand“; Dienstprotokoll zeigt Fall-Aktionen; Justiz-Mandantenakte zeigt Fall-Titel
+- [ ] SAPD Rang 5 im Dienst: Apps Streifen, Einsatz, Akten sichtbar; SAPD-App ohne Reiter Akte/Streifen/Einsatz
+- [ ] FIB Rang 7: Streifen nur „FIB“; FIB Rang 8: Ansichten aller Staatsfraktionen, fremde ohne Bearbeiten, Orten/Anfordern geht
+- [ ] SAMD/DMV: nur App Streifen; Leitung ab Rang 10 sieht alle Staatsfraktionen; kein Einsatz, keine Akten
+- [ ] Army-Freigabe: SAPD sieht Army-Streifen und umgekehrt, live; Einsatz anlegen/Glocke/Anmelden wie bisher
+- [ ] Akten-App für SAPD, FIB, GOV, Army: Suche, Akte, Paragraphen, Lizenzen, Fälle; FIB „Gesucht“ → Akten-App mit Akte der Person
+- [ ] Altes und neues Design: Kopfzeile, Reiter, Fraktionsfarbe in allen drei Apps sauber; Dienst beenden bei offener Streifen-App → Liste leer
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

@@ -13,9 +13,7 @@
                         <button @click="makeActive('fibhomeActive')" class="lap_laptop_btn_null_nav fib_comp_nav_item flex-fill">
                             <i class="fas fa-home fib_comp_nav_item_i"></i> Übersicht
                         </button>
-                        <button v-if="hasTabPermission('searchActive')" @click="makeActive('searchActive')" class="lap_laptop_btn_null_nav fib_comp_nav_item flex-fill">
-                            <i class="fas fa-users fib_comp_nav_item_i"></i> Akte
-                        </button>
+                        <!-- TABLETAPPS 15.12.2026: Reiter „Akte“, „Streifen“ und „Einsatz“ sind eigene Tablet-Apps (AKTEAPP, STREIFENAPP, EINSATZAPP) -->
                         <button v-if="hasTabPermission('vehicleActive')" @click="makeActive('vehicleActive')" class="lap_laptop_btn_null_nav fib_comp_nav_item flex-fill">
                             <i class="fas fa-car fib_comp_nav_item_i"></i> Kennzeichen
                         </button>
@@ -28,12 +26,6 @@
                         <button v-if="hasTabPermission('prisonActive')" @click="makeActive('prisonActive')"
                             class="lap_laptop_btn_null_nav fib_comp_nav_item flex-fill">
                             <i class="fas fa-stopwatch fib_comp_nav_item_i"></i> Häftlinge
-                        </button>
-                        <button v-if="hasTabPermission('streifenActive')" @click="makeActive('streifenActive')" class="lap_laptop_btn_null_nav fib_comp_nav_item flex-fill">
-                            <i class="fas fa-car-side fib_comp_nav_item_i"></i> Streifen
-                        </button>
-                        <button v-if="hasTabPermission('einsatzActive')" @click="makeActive('einsatzActive')" class="lap_laptop_btn_null_nav fib_comp_nav_item flex-fill">
-                            <i class="fas fa-clipboard-list fib_comp_nav_item_i"></i> Einsatz
                         </button>
                         <button v-if="hasTabPermission('fibMostWanted')" @click="makeActive('fibMostWanted')" class="lap_laptop_btn_null_nav fib_comp_nav_item flex-fill">
                             <i class="fas fa-map-marker-alt fib_comp_nav_item_i"></i> Gesucht
@@ -187,25 +179,6 @@
 
                     <!------------------------------------ FIB Notrufe Ende -------------------------------------->
 
-                    <!------------------------------------ FIB Person Anfang ------------------------------------->
-                    <div v-if="hasTabPermission('searchActive') || hasTabPermission('detailActive') || hasTabPermission('createcaseActive')">
-                        <AKTE 
-                            :fractionId="3" 
-                            :eventPrefix="'fib'" 
-                            :activeTab="choice"
-                            @search-player="searchPlayer"
-                            @make-active-extra-char="makeActiveExtraChar"
-                            @save-detail="saveDetail"
-                            @remove-crime="removeCrime"
-                            @remove-license="removeLicense"
-                            @issue-license="issueLicense"
-                            @extend-license-ban="extendLicenseBan"
-                            @request-paragraph="requestParagraph"
-                            @give-crimes="givePlayerCrimes"
-                            ref="akteComponent"
-                        />
-                    </div>
-                    <!----------------------------------------- FIB Person Ende --------------------------------------->
 
                     <!-- Haftbefehle des DOJ (13.12.2026, server/laptop/warrants.ts) -->
                     <div v-if="hasTabPermission('warrantsActive')" v-show="isActiveTab('warrantsActive')">
@@ -251,57 +224,6 @@
                     </div>
                     <!------------------------------------ FIB Prison Ende -------------------------------------->
 
-                    <!------------------------------------ FIB Streifen Anfang ------------------------------------->
-                    <div id="info" v-if="hasTabPermission('streifenActive')" v-show="isActiveTab('streifenActive')">
-                        <STREIFEN
-                            :fractionId="3"
-                            :userFractionId="userFractionID"
-                            :eventPrefix="'fib'"
-                            :activeTab="choice"
-                            :streifen="streifen"
-                            :selectedStreifen="selectedStreifen"
-                            :showCreateModal="showCreateModal"
-                            :showMemberModal="showMemberModal"
-                            :showEditModal="showEditModal"
-                            :newStreifenName="newStreifenName"
-                            :newVehicleId="newVehicleId"
-                            :memberName="memberName"
-                            :editStreifenName="editStreifenName"
-                            :editVehicleId="editVehicleId"
-                            @select-streifen="selectStreifen"
-                            @open-create-modal="openCreateModal"
-                            @open-edit-modal="openEditModal"
-                            @update-streifen="updateStreifen"
-                            @create-streifen="createStreifen"
-                            @add-member="addMember"
-                            @remove-member="removeMember"
-                            @orten-streifen="ortenStreifen"
-                            @anforderung-senden="anforderungSenden"
-                            @delete-streifen="deleteStreifen"
-                            @set-status="setStatus"
-                            @close-create-modal="showCreateModal = false"
-                            @close-member-modal="showMemberModal = false"
-                            @close-edit-modal="showEditModal = false"
-                        />
-                    </div>
-                    <!----------------------------------------- FIB Streifen Ende --------------------------------------->
-
-                    <!------------------------------------ FIB Einsatz Anfang ------------------------------------->
-                    <div id="info" v-if="hasTabPermission('einsatzActive')" v-show="isActiveTab('einsatzActive')">
-                        <EINSATZ
-                            :fractionId="3"
-                            :eventPrefix="'fib'"
-                            :activeTab="choice"
-                            :einsätze="einsätze"
-                            :showCreateModal="showEinsatzCreateModal"
-                            :showEditModal="showEinsatzEditModal"
-                            @open-create-modal="showEinsatzCreateModal = true"
-                            @close-create-modal="showEinsatzCreateModal = false"
-                            @open-edit-modal="showEinsatzEditModal = true"
-                            @close-edit-modal="showEinsatzEditModal = false"
-                        />
-                    </div>
-                    <!------------------------------------ FIB Einsatz Ende -------------------------------------->
 
                     <!------------------------------------ FIB Notrufe Anfang ------------------------------------>
 
@@ -428,13 +350,10 @@
     import FibSuspensions from "./FibSuspensions.vue"
     import { suspendBadge, suspendTitle } from "./suspension-format.js"
     import SuspendDialog from "./SuspendDialog.vue"
-    import AKTE from "./AKTE.vue"
     import KENNZEICHEN from "./KENNZEICHEN.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
     import StaffRecords from "./StaffRecords.vue"
     import MemberStaffButtons from "./MemberStaffButtons.vue"
-    import STREIFEN from "./STREIFEN.vue"
-    import EINSATZ from "./EINSATZ.vue"
     import WARRANTS from "./WARRANTS.vue"
     import { hasTabPermission, LAPTOP_TYPES, TABS } from "../../../../../src/shared/laptop-permissions.js"
 
@@ -442,6 +361,10 @@
         name: 'FIB',
         props: {
             data: String
+        },
+        // TABLETAPPS 15.12.2026: andere Tablet-App öffnen (Laptop.vue provide laptopNav)
+        inject: {
+            laptopNav: { default: null }
         },
         components: {
             StaffRecords,
@@ -451,11 +374,8 @@
             MemberServiceNumber,
             IslapicAccessButton,
             FibSuspensions,
-            AKTE,
             KENNZEICHEN,
             RUNDMELDUNG,
-            STREIFEN,
-            EINSATZ,
             WARRANTS
         },
         data() {
@@ -487,52 +407,6 @@
                 invitePlayerName: "",
                 fibPrison: [],
                 fibEmergency: [],
-                // Testdaten nur im Browser (npm run serve)
-                testCharacterId: 999,
-                testCharacterSearch: { id: 999, name: "Max Mustermann" },
-                testCharacterDetail: {
-                    id: 999,
-                    firstname: "Max",
-                    lastname: "Mustermann",
-                    house: "Teststraße 1",
-                    belong: "FIB Test",
-                    note: "Test-Akte (nur Browser) – alle Lizenzen & Paragraphen",
-                    license: [
-                        { id: 0, name: "PKW Führerschein", hasLicense: true, licenseSperre: null },
-                        { id: 1, name: "LKW Führerschein", hasLicense: true, licenseSperre: null },
-                        { id: 2, name: "Motorrad Führerschein", hasLicense: true, licenseSperre: null },
-                        { id: 3, name: "Boots Führerschein", hasLicense: false, licenseSperre: null },
-                        { id: 4, name: "Flugschein A", hasLicense: false, licenseSperre: null },
-                        { id: 5, name: "Flugschein B", hasLicense: false, licenseSperre: null },
-                        { id: 6, name: "Waffenschein", hasLicense: true, licenseSperre: "15.03.2026 12:00" },
-                        { id: 7, name: "Personenbeförderung", hasLicense: false, licenseSperre: null },
-                        { id: 8, name: "Erste-Hilfe-Kurs", hasLicense: true, licenseSperre: null }
-                    ],
-                    crime: [
-                        { id: 1, reason_id: 1, paragraph_id: 1, reason: "STVO", givenBy: "Beamter Schmidt", date: "01.01.2025", name: "Geschwindigkeitsüberschreitung", price: 200, he: 5 },
-                        { id: 2, reason_id: 1, paragraph_id: 2, reason: "STVO", givenBy: "Beamter Schmidt", date: "05.01.2025", name: "Rotlichtverstoß", price: 350, he: 10 },
-                        { id: 3, reason_id: 2, paragraph_id: 1, reason: "Drogen", givenBy: "LSPD", date: "10.01.2025", name: "Drogenbesitz", price: 500, he: 15 },
-                        { id: 4, reason_id: 3, paragraph_id: 1, reason: "StGB", givenBy: "Beamter Weber", date: "15.01.2025", name: "Körperverletzung", price: 800, he: 25 },
-                        { id: 5, reason_id: 3, paragraph_id: 2, reason: "StGB", givenBy: "FIB", date: "20.01.2025", name: "Diebstahl", price: 600, he: 20 },
-                        { id: 6, reason_id: 1, paragraph_id: 3, reason: "STVO", givenBy: "Beamter Müller", date: "25.01.2025", name: "Fahren ohne Führerschein", price: 1000, he: 30 },
-                        { id: 7, reason_id: 4, paragraph_id: 1, reason: "Sonstiges", givenBy: "LSPD", date: "28.01.2025", name: "Beleidigung", price: 150, he: 3 }
-                    ],
-                    crimeTime: 108,
-                    crimePay: 3600
-                },
-                streifen: [],
-                selectedStreifen: null,
-                einsätze: [],
-                showEinsatzCreateModal: false,
-                showEinsatzEditModal: false,
-                showCreateModal: false,
-                showMemberModal: false,
-                showEditModal: false,
-                newStreifenName: "",
-                newVehicleId: 0,
-                memberName: "",
-                editStreifenName: "",
-                editVehicleId: 0,
                 showSuspendModal: false,
                 selectedMemberForSuspend: null,
                 showManageModal: false,
@@ -592,27 +466,15 @@
             isBrowserMode: function() {
                 return typeof mp === "undefined" || (typeof window !== "undefined" && !window.mp);
             },
-            refreshStreifen: function() {
-                if (this.isBrowserMode()) return;
-                mp.trigger('laptop_fib_streifenActive');
-            },
             makeActive: function(val) {
                 if (!this.hasTabPermission(val)) return;
                 this.choice = val;
                 if (val === 'fibMostWanted') this.locateReason = 0; // alte Ortungsmeldung nicht stehen lassen
-                if (this.isBrowserMode()) {
-                    if (val === 'searchActive' && this.$refs.akteComponent) {
-                        this.$refs.akteComponent.setSearchActive([this.testCharacterSearch]);
-                    }
-                    return;
-                }
+                if (this.isBrowserMode()) return; // TABLETAPPS 15.12.2026: Akte-Vorschau liegt jetzt in AKTEAPP.vue/AKTE.vue
                 if (val === 'servicesActive') {
                     mp.trigger("laptop_fib_servicesActive");
                 } else {
                     mp.trigger("laptop_fib_" + val);
-                }
-                if (val === 'streifenActive') {
-                    mp.trigger('laptop_fib_streifenActive');
                 }
             },
             // Client ruft setUserFractionID(fid, rank, fmedic) – Rang wird für die Fremd-Einsicht gebraucht (laptop-permissions.js)
@@ -678,9 +540,11 @@
             wantedReason: function(member) {
                 return member.warrant ? 'Haftbefehl' : ''
             },
+            // TABLETAPPS 15.12.2026: Akte der Person in der App „Akten“ öffnen (vorher Reiter „Akte“ dieser App); nur wenn die App
+            // für den Spieler in der Liste steht (Laptop.vue openApp) – der Server prüft Fraktion und Dienst erneut
             openWantedAkte: function(member) {
-                if (!this.hasTabPermission('detailActive')) return
-                this.makeActiveExtraChar('detailActive', member.id)
+                if (!this.hasTabPermission('detailActive') || !this.laptopNav || !member) return
+                this.laptopNav.open('AKTEAPP', { detail: member.id })
             },
             locatePlayer: function(){
                 this.locateReason = 0
@@ -749,9 +613,6 @@
             setLocateReason: function(id) {
                 this.locateReason = id
             },
-            searchPlayer: function(searchString) {
-                mp.trigger('laptop_fib_searchPlayer', searchString)
-            },
             searchVehicle: function(searchString) {
                 mp.trigger('laptop_fib_requestVehicleData', searchString)
             },
@@ -780,135 +641,6 @@
             },
             setPrisonActive: function (data) {
                 this.fibPrison = JSON.parse(JSON.stringify(data))
-            },
-            setSearchActive: function (data) {
-                // Update AKTE component
-                if (this.$refs.akteComponent) {
-                    this.$refs.akteComponent.setSearchActive(data)
-                }
-            },
-            setDetailActive: function (data) {
-                // Update AKTE component
-                if (this.$refs.akteComponent) {
-                    this.$refs.akteComponent.setDetailActive(data)
-                }
-            },
-            saveDetail: function(characterID, house, belong, note) {
-                mp.trigger('laptop_fib_saveDetails', characterID, house, belong, note)
-            },
-            removeCrime: function(characterID, paragraph_id, reason_id) {
-                mp.trigger('laptop_fib_removeCrime', characterID, paragraph_id, reason_id)
-            },
-            issueLicense: function (characterID, licenseID) {
-            	mp.trigger('laptop_fib_issueLicense', characterID, licenseID)
-            },
-            removeLicense: function(characterID, licenseID) {
-                mp.trigger('laptop_fib_removeLicense', characterID, licenseID)
-            },
-            extendLicenseBan: function(characterID, licenseID) {
-                mp.trigger('laptop_fib_extendLicenseBan', characterID, licenseID)
-            },
-            requestParagraph: function(category) {
-                mp.trigger('laptop_fib_requestParagraph', category)
-            },
-            setLSPDCategory: function(data) {
-                // Update AKTE component
-                if (this.$refs.akteComponent) {
-                    this.$refs.akteComponent.setCategory(data)
-                }
-            },
-            setSubMenu: function(data) {
-                // Update AKTE component
-                if (this.$refs.akteComponent) {
-                    this.$refs.akteComponent.setSubMenu(data)
-                }
-            },
-            givePlayerCrimes: function(characterID, crimeData) {
-                mp.trigger('laptop_fib_giveCrime', characterID, crimeData)
-            },
-            makeActiveExtraChar: function(val, id) {
-                this.choice = val;
-                if (this.isBrowserMode()) {
-                    if (val === 'detailActive' && id === this.testCharacterId && this.$refs.akteComponent) {
-                        this.$refs.akteComponent.setDetailActive(this.testCharacterDetail);
-                    }
-                    return;
-                }
-                mp.trigger("laptop_fib_extra_" + val, id);
-            },
-            setStreifen: function(window, data) {
-                if (window !== "streifen") return;
-                const parsedStreifen = JSON.parse(data);
-                
-                // Filter: Only show FIB (fractionID: 3) patrols; exclude Special-tab-created ones
-                const filteredStreifen = parsedStreifen.filter(s => s.fractionID === 3 && !s.createdInSpecial);
-                
-                filteredStreifen.forEach(s => {
-                    if (!s.status) {
-                        s.status = "available";
-                    }
-                });
-                const oldLength = this.streifen.length;
-                this.streifen = filteredStreifen;
-                if (this.showCreateModal && parsedStreifen.length > oldLength) {
-                    this.showCreateModal = false;
-                }
-                if (this.selectedStreifen) {
-                    const updated = this.streifen.find(s => s.id === this.selectedStreifen.id);
-                    if (updated) {
-                        this.selectedStreifen = updated;
-                    } else {
-                        this.selectedStreifen = null;
-                    }
-                }
-            },
-            setStreifenVehicles: function(data) {
-                // Vehicles werden von STREIFEN component verwaltet
-            },
-            selectStreifen: function(streife) {
-                this.selectedStreifen = streife;
-            },
-            openCreateModal: function() {
-                this.showCreateModal = true;
-                this.newStreifenName = "";
-                this.newVehicleId = 0;
-            },
-            openEditModal: function() {
-                if (this.selectedStreifen) {
-                    this.showEditModal = true;
-                    this.editStreifenName = this.selectedStreifen.name;
-                    this.editVehicleId = this.selectedStreifen.vehicleId;
-                }
-            },
-            createStreifen: function(name, vehicleId) {
-                mp.trigger('laptop_fib_streifen_create', name, vehicleId);
-                this.refreshStreifen();
-            },
-            updateStreifen: function(streifenId, name, vehicleId) {
-                mp.trigger('laptop_fib_streifen_update', streifenId, name, vehicleId);
-                this.refreshStreifen();
-            },
-            addMember: function(streifenId, name) {
-                mp.trigger('laptop_fib_streifen_addMember', streifenId, name);
-                this.refreshStreifen();
-            },
-            removeMember: function(streifenId, name) {
-                mp.trigger('laptop_fib_streifen_removeMember', streifenId, name);
-                this.refreshStreifen();
-            },
-            ortenStreifen: function(streifenId) {
-                mp.trigger('laptop_fib_streifen_orten', streifenId);
-            },
-            anforderungSenden: function(streifenId) {
-                mp.trigger('laptop_fib_streifen_anforderung', streifenId);
-            },
-            deleteStreifen: function(streifenId) {
-                mp.trigger('laptop_fib_streifen_delete', streifenId);
-                this.refreshStreifen();
-            },
-            setStatus: function(streifenId, status) {
-                mp.trigger('laptop_fib_streifen_setStatus', streifenId, status);
-                this.refreshStreifen();
             },
             openManageModal: function(member) {
                 this.selectedMemberForManage = member;

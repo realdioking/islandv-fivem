@@ -15,6 +15,7 @@ import { elapsedClock } from '../core/tick-clock';
 import { setVoiceRange } from '../keypress/voice';
 import { executorName, findParagraph } from '../laptop/akte';
 import { archiveCrimes } from '../laptop/akte-archive';
+import { notInReviewSql } from '../laptop/akte-cases';
 import { fractionBankTransaction } from './bank';
 import { STATE_FRACTIONS } from '../../shared/fractions';
 import { logService } from './service-log';
@@ -97,9 +98,13 @@ export function applyPrisonClothes(p: IvPlayer, gender: boolean): void {
   for (const [slot, d, t] of set) setClothes(p, slot, d, t);
 }
 
-/** Summe aus `crime_paragraph.jailtime` (Minuten) und `price` über die offenen Straftaten */
+/**
+ * Summe aus `crime_paragraph.jailtime` (Minuten) und `price` über die offenen Straftaten.
+ * AKTEFALL 15.12.2026 (Betreiberwunsch): Einträge eines Falls in „Fallüberprüfung“ zählen weder zur Haftzeit noch zu
+ * den Einsatzkosten und bleiben beim Einsperren offen in der Akte (setInCell archiviert sie nicht).
+ */
 export async function sentenceOf(characterId: number): Promise<{ minutes: number; price: number }> {
-  const rows = await db().query('SELECT `category`, `paragraph` FROM `character_crime` WHERE `character_id` = ?', [characterId]);
+  const rows = await db().query(`SELECT \`category\`, \`paragraph\` FROM \`character_crime\` WHERE \`character_id\` = ? AND ${notInReviewSql()}`, [characterId]);
   let minutes = 0;
   let price = 0;
   for (const r of rows) {
@@ -109,6 +114,16 @@ export async function sentenceOf(characterId: number): Promise<{ minutes: number
     price += par.price;
   }
   return { minutes, price };
+}
+
+/** AKTEFALL 15.12.2026: Zahl offener Einträge in Fällen mit Fallüberprüfung (nur für den Hinweis beim Einsperren) */
+async function reviewCrimeCount(characterId: number): Promise<number> {
+  const [r] = await db().query(
+    'SELECT COUNT(*) AS `n` FROM `character_crime_case` k JOIN `character_crime` cc ON cc.`case_id` = k.`id` WHERE k.`character_id` = ? AND k.`review` = 1 AND k.`deleted_at` IS NULL',
+    [characterId],
+  );
+  const n = Number(r?.n ?? 0);
+  return Number.isFinite(n) ? n : 0;
 }
 
 /** menu_ped_put_in_cell */
@@ -143,7 +158,9 @@ export async function putInCell(c: Character, t: Character): Promise<void> {
     const { minutes, price } = await sentenceOf(t.characterId);
     if (!t.online || (!t.policeCuffed && !self)) return;
     if (minutes === 0) {
-      notify(p, 'red', 'Gefängnis', 'Die Person hat keine Straftaten mit Haftzeit in der Akte!');
+      // AKTEFALL 15.12.2026: Hinweis, wenn nur Fälle in Fallüberprüfung Haftzeit hätten
+      const inReview = await reviewCrimeCount(t.characterId);
+      notify(p, 'red', 'Gefängnis', inReview > 0 ? 'Die Person hat keine Straftaten mit Haftzeit in der Akte! (Fälle in Fallüberprüfung zählen nicht)' : 'Die Person hat keine Straftaten mit Haftzeit in der Akte!');
       return;
     }
     const tp = t.player;
@@ -197,7 +214,8 @@ async function setInCell(t: Character, cell: Cell, archiveReason: string, archiv
     Math.round(cell.inside.z * 10_000) / 10_000,
     t.characterId,
   ]);
-  await archiveCrimes(t.characterId, archiveReason, archivedBy);
+  // AKTEFALL 15.12.2026: Fälle in Fallüberprüfung werden nicht abgesessen – ihre Einträge bleiben offen in der Akte
+  await archiveCrimes(t.characterId, archiveReason, archivedBy, undefined, false, { skipReview: true });
 }
 
 /** Bolingbroke (x 1520–1909, y 2369–2797) oder Mission Row (x 416–491, y −1023…−965) – Bestandsgrenzen */

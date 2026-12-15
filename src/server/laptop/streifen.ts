@@ -161,6 +161,32 @@ export function hasCrossFactionStreifenAccess(c: Character | undefined, target: 
   if (!isGovLspdFibArmy || c.fracRank < 10) return false;
   return target === 2 || target === 3 || target === 6 || target === 7;
 }
+
+/* ---------- Tablet-App „Streifen“ (TABLETAPPS 15.12.2026) ---------- */
+/**
+ * Betreiberwunsch 15.12.2026: Streifen ist eine eigene Tablet-App statt eines Reiters in den Fraktions-Apps
+ * (docs/specs/TABLETAPPS-streifen-einsatz-akten.md). Fraktionen mit eigener Fraktions-App und Streifen-Reiter, in der
+ * Reihenfolge der Auswahl in der App.
+ */
+export const STREIFEN_APP_FRACTIONS: readonly number[] = [Fraction.SAMD, Fraction.SAPD, Fraction.FIB, Fraction.DMV, Fraction.DOJ, Fraction.ARMY];
+/** Bezeichnung je Fraktion wie die Fraktions-App auf dem Tablet (laptop/core.ts) */
+export const STREIFEN_APP_LABEL: Readonly<Record<number, string>> = { 1: 'SAMD', 2: 'SAPD', 3: 'FIB', 4: 'DMV', 6: 'GOV', 7: 'U.S.ARMY' };
+
+/**
+ * TABLETAPPS 15.12.2026: Fraktionen, deren Streifen der Spieler in der Streifen-App sehen darf – genau die Fraktions-Apps,
+ * in denen er bis 15.12.2026 den Reiter „Streifen“ sah: die eigene (immer zuerst), dazu als Leitung ab Rang 10 einer
+ * Staatsfraktion alle anderen Staatsfraktionen (state-cross.ts) und das FIB ab Rang 8 die Fraktionen 1/2/4/6/7. Gleiche
+ * Regel wie beim Laden (hasCrossFactionStreifenAccess), nur im Dienst einer Fraktion 1–10 (inStreifenService).
+ * Partnerstreifen SAPD ↔ Army bei Freigabe hängen wie bisher an der eigenen Liste (patrolPartnerForViewer).
+ */
+export function streifenAppContexts(c: Character | undefined): number[] {
+  if (!c || !inStreifenService(c)) return [];
+  const out: number[] = [];
+  if (STREIFEN_APP_FRACTIONS.includes(c.fractionId)) out.push(c.fractionId);
+  for (const f of STREIFEN_APP_FRACTIONS) if (f !== c.fractionId && hasCrossFactionStreifenAccess(c, f)) out.push(f);
+  return out;
+}
+
 /** Sicherheit (neu): darf der Spieler diese Streife sehen (Orten/Anforderung)? */
 export function canAccessStreife(c: Character, s: Streife): boolean {
   if (!inStreifenService(c)) return false;
@@ -294,12 +320,15 @@ export async function sendStreifen(p: IvPlayer, appPrefix = '', cache: CodenameC
   const c = characterOf(p);
   if (!c) return;
   const prefix = appPrefix || appPrefixFor(c.fractionId);
-  p.triggerEvent('laptop_streifen_setData', 'streifen', await streifenJson(c.fractionId, prefix, cache, patrolPartnerForViewer(c, c.fractionId, prefix)));
+  // TABLETAPPS 15.12.2026: 3. Argument = Fraktion der Liste, damit die Streifen-App Listen anderer Fraktionen (Einsicht der
+  // Leitung/des FIB) nicht in die gerade gewählte Ansicht übernimmt; die übrigen Empfänger lesen nur die ersten beiden
+  p.triggerEvent('laptop_streifen_setData', 'streifen', await streifenJson(c.fractionId, prefix, cache, patrolPartnerForViewer(c, c.fractionId, prefix)), c.fractionId);
 }
 /** SendStreifen(player, factionId, appPrefix): Streifen einer bestimmten Fraktion */
 export async function sendStreifenFor(p: IvPlayer, factionId: number, appPrefix = '', cache: CodenameCache = new Map()): Promise<void> {
   const prefix = appPrefix || appPrefixFor(factionId);
-  p.triggerEvent('laptop_streifen_setData', 'streifen', await streifenJson(factionId, prefix, cache, patrolPartnerForViewer(characterOf(p), factionId, prefix)));
+  // TABLETAPPS 15.12.2026: Fraktion der Liste als 3. Argument (siehe sendStreifen)
+  p.triggerEvent('laptop_streifen_setData', 'streifen', await streifenJson(factionId, prefix, cache, patrolPartnerForViewer(characterOf(p), factionId, prefix)), factionId);
 }
 
 /** SendVehicles: ausgeparkte Fraktionsfahrzeuge */
@@ -384,15 +413,25 @@ export async function broadcastStreifen(targetFactionId: number): Promise<void> 
       // Mitglieder und Fremdzugriffe (z. B. FIB ab Rang 8) außer Dienst jede Änderung
       if (!inStreifenService(ch)) continue;
       let json: string;
+      // TABLETAPPS 15.12.2026: Fraktion der gesendeten Liste als 3. Argument (Streifen-App)
+      let listFaction = targetFactionId;
       if (ch.fractionId === targetFactionId) json = await listFor(targetFactionId, partner);
-      else if (partner !== null && ch.fractionId === partner) json = await listFor(partner, targetFactionId);
-      else {
+      else if (partner !== null && ch.fractionId === partner) {
+        json = await listFor(partner, targetFactionId);
+        listFaction = partner;
+      } else {
         // LSMC sieht nie FIB-Streifen (einseitig)
         if (targetFactionId === 3 && ch.fractionId === Fraction.SAMD) continue;
         if (!hasCrossFactionStreifenAccess(ch, targetFactionId)) continue;
         json = await listFor(targetFactionId, null);
       }
-      if (ch.player.exists) ch.player.triggerEvent('laptop_streifen_setData', 'streifen', json);
+      if (ch.player.exists) ch.player.triggerEvent('laptop_streifen_setData', 'streifen', json, listFaction);
+      // TABLETAPPS 15.12.2026: Leitung der Partnerfraktion (Einsicht ab Rang 10) kann in der Streifen-App die Ansicht der
+      // geänderten Fraktion offen haben – die eigene Liste oben trägt deren Fraktion nicht, daher die Liste der Fraktion
+      // zusätzlich (bisher übernahm die Fraktions-App die Partnerstreifen aus der eigenen Liste)
+      if (listFaction !== targetFactionId && hasCrossFactionStreifenAccess(ch, targetFactionId) && ch.player.exists) {
+        ch.player.triggerEvent('laptop_streifen_setData', 'streifen', await listFor(targetFactionId, null), targetFactionId);
+      }
     } catch (e) {
       log.error('BroadcastStreifen fehlgeschlagen', e);
     }
@@ -415,7 +454,7 @@ export async function pushPartnerStreifen(): Promise<void> {
         lists.set(f, pr);
       }
       const json = await pr;
-      if (ch.player.exists) ch.player.triggerEvent('laptop_streifen_setData', 'streifen', json);
+      if (ch.player.exists) ch.player.triggerEvent('laptop_streifen_setData', 'streifen', json, f); // TABLETAPPS 15.12.2026: Fraktion der Liste
     } catch (e) {
       log.error('Streifen-Partneransicht nicht aktualisiert', e);
     }

@@ -17,6 +17,7 @@ import { registerLaptopMarket } from './market';
 import { registerSupportTickets } from './tickets';
 import { contractsAppVisible } from '../crime/contracts';
 import { registerLaptopSocial } from './social';
+import { registerServiceApps, serviceAppEntries } from './service-apps';
 
 const R = defineRights('Laptop', {
   openWithoutItem: { label: 'Laptop (F3) ohne Laptop-Item öffnen', minRank: 3 },
@@ -78,6 +79,9 @@ export function laptopApps(c: Character, admin: number, businessName?: string): 
       for (const [fid, entry] of STATE_APPS) {
         if (stateCrossView(c, fid) && !apps.some((a) => a[1] === entry[1])) apps.push(entry);
       }
+      // TABLETAPPS 15.12.2026 (Betreiberwunsch): Streifen, Einsatz und Akten als eigene Apps statt Reiter der Fraktions-Apps –
+      // sichtbar genau für die, die den Reiter bisher sahen (laptop/service-apps.ts)
+      apps.push(...serviceAppEntries(c));
     }
     if (f >= 11) {
       const fr = fractionById(f);
@@ -144,4 +148,5 @@ export function registerLaptopCore(): void {
   registerLaptopMarket();
   registerSupportTickets();
   registerLaptopSocial(); // 13.12.2026: IslaPic (Tablet-App)
+  registerServiceApps(); // TABLETAPPS 15.12.2026: Tablet-Apps Streifen, Einsatz, Akten (laptop/service-apps.ts)
 }

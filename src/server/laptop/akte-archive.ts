@@ -2,6 +2,7 @@ import { db } from '../core/db';
 import { createLogger } from '../core/logger';
 import { after, every } from '../core/timers';
 import { formatGermanDateTime, parseDbDate } from '../../shared/datetime';
+import { notInReviewSql } from './akte-cases';
 
 /**
  * Aktenarchiv (Betreiberwunsch 12.12.2026).
@@ -31,6 +32,15 @@ export interface ArchivedCrime {
   archivedAt: string;
   archivedBy: string;
   reason: string;
+  /** AKTEFALL 15.12.2026: Fall des Eintrags (null = ohne Fall) und sein Titel */
+  caseId: number | null;
+  caseTitle: string;
+}
+
+/** AKTEFALL 15.12.2026: Zusatzoptionen beim Archivieren */
+export interface ArchiveOptions {
+  /** Einträge von Fällen in Fallüberprüfung auslassen (Inhaftierung, Bußgeldzahlung) */
+  skipReview?: boolean;
 }
 
 /**
@@ -44,27 +54,66 @@ export async function archiveCrimes(
   archivedBy: string,
   match?: { category: number; paragraph: number },
   limitOne = false,
+  opts: ArchiveOptions = {},
 ): Promise<number> {
-  const where = match ? ' AND `category` = ? AND `paragraph` = ?' : '';
+  let where = match ? ' AND `category` = ? AND `paragraph` = ?' : '';
+  // AKTEFALL 15.12.2026: Einträge eines Falls in Überprüfung bleiben offen (werden nicht abgesessen/bezahlt)
+  if (opts.skipReview) where += ` AND ${notInReviewSql()}`;
   const params = match ? [characterId, match.category, match.paragraph] : [characterId];
   const rows = await db().query(`SELECT \`id\` FROM \`character_crime\` WHERE \`character_id\` = ?${where} ORDER BY \`id\`${limitOne ? ' LIMIT 1' : ''}`, params);
   const ids = rows.map((r) => Number(r.id)).filter((n) => Number.isInteger(n) && n > 0);
+  return archiveIds(ids, reason, archivedBy);
+}
+
+/** Einträge per ID archivieren und löschen (erst kopieren, dann löschen); AKTEFALL 15.12.2026: case_id wird mitkopiert */
+async function archiveIds(ids: readonly number[], reason: string, archivedBy: string): Promise<number> {
   if (ids.length === 0) return 0;
   const marks = ids.map(() => '?').join(', ');
   await db().execute(
-    'INSERT INTO `character_crime_archive` (`character_id`, `category`, `paragraph`, `givenBy`, `dateTime`, `archivedBy`, `reason`) ' +
-      `SELECT \`character_id\`, \`category\`, \`paragraph\`, \`givenBy\`, \`dateTime\`, ?, ? FROM \`character_crime\` WHERE \`id\` IN (${marks})`,
+    'INSERT INTO `character_crime_archive` (`character_id`, `category`, `paragraph`, `givenBy`, `dateTime`, `archivedBy`, `reason`, `case_id`) ' +
+      `SELECT \`character_id\`, \`category\`, \`paragraph\`, \`givenBy\`, \`dateTime\`, ?, ?, \`case_id\` FROM \`character_crime\` WHERE \`id\` IN (${marks})`,
     [archivedBy.slice(0, 128), reason.slice(0, 255), ...ids],
   );
   await db().execute(`DELETE FROM \`character_crime\` WHERE \`id\` IN (${marks})`, ids);
   return ids.length;
 }
 
+/** Archivierter Einzeleintrag (AKTEFALL: bestimmter Eintrag bzw. alle Einträge eines Falls) */
+export interface ArchivedEntry {
+  id: number;
+  category: number;
+  paragraph: number;
+  caseId: number | null;
+}
+
+/**
+ * AKTEFALL 15.12.2026: Bestimmte Einträge einer Person archivieren – per Eintrags-ID (`crimeId`) oder alle offenen
+ * Einträge eines Falls (`caseId`). Nur Zeilen dieser Person; liefert die archivierten Einträge (leer = nichts gefunden).
+ */
+export async function archiveEntries(characterId: number, sel: { crimeId: number } | { caseId: number }, reason: string, archivedBy: string): Promise<ArchivedEntry[]> {
+  const byCrime = 'crimeId' in sel;
+  const rows = await db().query(
+    `SELECT \`id\`, \`category\`, \`paragraph\`, \`case_id\` FROM \`character_crime\` WHERE \`character_id\` = ? AND ${byCrime ? '`id`' : '`case_id`'} = ? ORDER BY \`id\``,
+    [characterId, byCrime ? sel.crimeId : sel.caseId],
+  );
+  const entries = rows
+    .map((r) => ({ id: Number(r.id), category: Number(r.category), paragraph: Number(r.paragraph), caseId: r.case_id === null || r.case_id === undefined ? null : Number(r.case_id) }))
+    .filter((e) => Number.isInteger(e.id) && e.id > 0);
+  await archiveIds(
+    entries.map((e) => e.id),
+    reason,
+    archivedBy,
+  );
+  return entries;
+}
+
 /** Archiv einer Person (nur der letzte Monat, neueste zuerst) */
 export async function loadArchive(characterId: number): Promise<ArchivedCrime[]> {
+  // AKTEFALL 15.12.2026: Fall-Titel dazu (gelöschte Fälle behalten ihre Zeile, V099)
   const rows = await db().query(
-    'SELECT `category`, `paragraph`, `givenBy`, `dateTime`, `archivedAt`, `archivedBy`, `reason` FROM `character_crime_archive` ' +
-      `WHERE \`character_id\` = ? AND \`archivedAt\` >= NOW() - ${ARCHIVE_KEEP_SQL} ORDER BY \`archivedAt\` DESC, \`id\` DESC LIMIT ${ARCHIVE_SHOW_MAX}`,
+    'SELECT a.`category`, a.`paragraph`, a.`givenBy`, a.`dateTime`, a.`archivedAt`, a.`archivedBy`, a.`reason`, a.`case_id`, k.`title` AS `case_title` ' +
+      'FROM `character_crime_archive` a LEFT JOIN `character_crime_case` k ON k.`id` = a.`case_id` ' +
+      `WHERE a.\`character_id\` = ? AND a.\`archivedAt\` >= NOW() - ${ARCHIVE_KEEP_SQL} ORDER BY a.\`archivedAt\` DESC, a.\`id\` DESC LIMIT ${ARCHIVE_SHOW_MAX}`,
     [characterId],
   );
   const fmt = (v: unknown) => {
@@ -79,6 +128,8 @@ export async function loadArchive(characterId: number): Promise<ArchivedCrime[]>
     archivedAt: fmt(r.archivedAt),
     archivedBy: String(r.archivedBy ?? ''),
     reason: String(r.reason ?? ''),
+    caseId: r.case_id === null || r.case_id === undefined ? null : Number(r.case_id),
+    caseTitle: String(r.case_title ?? ''),
   }));
 }
 

@@ -31,10 +31,13 @@ let jailCount = 0;
 let claimAffected = 1;
 let crimeCount = 1;
 let crimeIds: Row[] = [{ id: 55 }];
+/** AKTEFALL 15.12.2026: passende Einträge in Fallüberprüfung */
+let reviewCount = 0;
 const fakeDb: Queryable = {
   async query<T extends Row = Row>(sql: string, params: readonly SqlParam[] = []): Promise<T[]> {
     queried.push({ sql, params });
     if (sql.includes('SELECT `id` FROM `character_crime`')) return crimeIds as T[];
+    if (sql.includes('AND NOT (NOT EXISTS')) return [{ count: reviewCount }] as unknown as T[];
     if (sql.includes('COUNT(*) AS `count` FROM `character_crime` WHERE')) return [{ count: crimeCount }] as unknown as T[];
     if (sql.includes('FROM `character_crime`')) return [{ count: jailCount }] as unknown as T[];
     if (sql.includes('SUM(`fine`)')) return [{ total: '175.50' }] as unknown as T[];
@@ -108,6 +111,7 @@ beforeEach(() => {
   claimAffected = 1;
   crimeCount = 1;
   crimeIds = [{ id: 55 }];
+  reviewCount = 0;
   civ.moneyBank = 1000;
   emails = [
     { id: 1, character_id: 400, sender: 'San Andreas Government', subject: 'Blitzer', body: '<p>Sehr Geehrte &amp; Co,</p>\n<p>Text</p>', date: '2026-12-01 10:20:30', read: 0, fine: '150.00', paid: 0, crime_category: 3, crime_paragraph: 7 },
@@ -186,6 +190,23 @@ describe('E-Mail', () => {
     expect(civ.moneyBank).toBe(1000);
     expect(executed).toEqual([{ sql: 'UPDATE `character_emails` SET `paid` = 1 WHERE `id` = ? AND `character_id` = ?', params: [1, 400] }]);
     expect(notes(4)).toContain('Der zugehörige Akteneintrag existiert nicht mehr (z.B. nach Inhaftierung) – das Bußgeld entfällt.');
+  });
+
+  it('AKTEFALL 15.12.2026: payFine – Eintrag in Fallüberprüfung: Mail bleibt offen, keine Buchung; Abfragen schließen Überprüfungen aus', async () => {
+    crimeCount = 0;
+    reviewCount = 1;
+    await call('laptop_email_payFine', 4, 1);
+    expect(civ.moneyBank).toBe(1000);
+    expect(executed).toEqual([]);
+    expect(notes(4)).toContain('Dieses Bußgeld gehört zu einem Fall in Fallüberprüfung und kann derzeit nicht bezahlt werden.');
+    const jail = queried.find((q) => q.sql.includes('cp.`jailtime` > 0'))!;
+    expect(jail.sql).toContain('rk.`id` = cc.`case_id` AND rk.`review` = 1');
+    const cnt = queried.find((q) => q.sql.includes('COUNT(*) AS `count` FROM `character_crime` WHERE') && !q.sql.includes('AND NOT ('))!;
+    expect(cnt.sql).toContain('AND NOT EXISTS (SELECT 1 FROM `character_crime_case` rk');
+    // Zahlung archiviert nur Einträge außerhalb einer Überprüfung
+    crimeCount = 1;
+    await call('laptop_email_payFine', 4, 1);
+    expect(queried.find((q) => q.sql.includes('SELECT `id` FROM `character_crime`'))!.sql).toContain('rk.`review` = 1');
   });
 
   it('payFine: Eintrag verschwindet beim Archivieren → Betrag erstattet', async () => {

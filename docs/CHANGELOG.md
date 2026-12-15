@@ -6,6 +6,15 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+
+## 15.12.2026 – Akten als Fälle, Streifen/Einsatz/Akten als eigene Tablet-Apps
+
+- Neu: Akten werden als „Fall“ angelegt – Pflicht-Begründung (z. B. „Raubüberfall Juwelier“, max. 80 Zeichen), Beamter (Name/Dienstnummer), Fraktion, Datum; die Personenakte zeigt Fälle als aufklappbare Gruppen mit Summen und Status (Offen/Fallüberprüfung/Erledigt/Altbestand).
+- Neu: „Fallüberprüfung“ (mit Begründung, wer/wann sichtbar): Delikte zählen beim Inhaftieren weder zur Haftzeit noch zu den Kosten und bleiben in der Akte; Bußgeldmail nicht zahlbar; Gesucht-Liste und Zwangsvollstreckung zählen sie nicht. Verwalten: Ersteller oder ab Rang `akte.caseManageMinRank` (Standard 7).
+- Neu: Delikte zu bestehendem Fall hinzufügen, Fall umbenennen/löschen (Einträge ins Archiv), einzelne Einträge gezielt löschen. Bisherige Einträge stehen je Person im Fall „Altbestand (vor Einführung der Fälle)“ (V099, mit Sicherung, nichts gelöscht). Justiz-Mandantenakte zeigt Fall-Titel und Überprüfung.
+- Geändert: Streifen, Einsatz und Akten sind eigene Tablet-Apps statt Reiter in den Fraktions-Apps. Sichtbarkeit unverändert: eigene Fraktion; FIB ab Rang 8 alle Streifen; Leitung ab Rang 10 die anderen Staatsfraktionen; bei Army-Freigabe SAPD↔Army gegenseitig. In „Streifen“ oben die Ansicht wählen. FIB „Gesucht“ öffnet die Akte in der App „Akten“.
+- Behoben: Streifenliste einer Fraktions-App konnte sich kurz leeren, wenn sich Streifen einer anderen Fraktion änderten.
+
 ## 15.12.2026 – Altes Design als Server-Standard
 
 - Geändert: Das Oberflächen-Design gilt für alle Spieler gleich und wird in /settings festgelegt (Standard: altes Design, „Oberfläche: Design (serverweit)“). Die Design-Auswahl im Handy ist ausgeblendet; /design zeigt nur das aktuelle Design. Mit „Oberfläche: Spieler dürfen Design wählen“ kommt die Spielerwahl zurück; gespeicherte Wahlen bleiben erhalten.

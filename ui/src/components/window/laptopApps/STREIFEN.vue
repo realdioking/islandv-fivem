@@ -525,6 +525,13 @@ export default Windows.register({
                 }
             }
         },
+        /** TABLETAPPS 15.12.2026: App „Streifen“ wechselt die Ansicht (Fraktion) – Auswahl und offene Dialoge verwerfen */
+        resetSelection() {
+            this.internalSelectedStreifen = null;
+            this.internalShowCreateModal = false;
+            this.internalShowMemberModal = false;
+            this.internalShowEditModal = false;
+        },
         selectStreifen(s) {
             this.internalSelectedStreifen = s;
             this.$emit('select-streifen', s);

@@ -22,9 +22,7 @@
                         <button v-if="hasTabPermission('notification')" @click="makeActive('notification')" class="lap_laptop_btn_null_nav lsmd_comp_nav_item flex-fill">
                             <i class="fas fa-cog lsmd_comp_nav_item_i"></i> Rundmeldungen
                         </button>
-                        <button v-if="hasTabPermission('streifenActive')" @click="makeActive('streifenActive')" class="lap_laptop_btn_null_nav lsmd_comp_nav_item flex-fill">
-                            <i class="fas fa-car-side lsmd_comp_nav_item_i"></i> Streifen
-                        </button>
+                        <!-- TABLETAPPS 15.12.2026: Reiter „Streifen“ ist die eigene Tablet-App „Streifen“ (STREIFENAPP) -->
                         <!-- LAPSTAFF 14.12.2026: Reiter „Dienstzeiten“ entfernt – jetzt Knopf „Dienstzeiten“ je Mitglied im Reiter „Verwaltung“ -->
                         <button v-if="hasTabPermission('manageActive')" @click="makeActive('manageActive')" class="lap_laptop_btn_null_nav lsmd_comp_nav_item flex-fill">
                             <i class="fas fa-cog lsmd_comp_nav_item_i"></i> Verwaltung
@@ -237,40 +235,6 @@
                     </div>
                     <!----------------------------------------- LSMC Rundmeldung Ende --------------------------------------->
 
-                    <!----------------------------------------- LSMC Streifen Anfang ------------------------------------->
-                    <div id="streifen" v-if="hasTabPermission('streifenActive')" v-show="isActiveTab('streifenActive')">
-                        <STREIFEN
-                            :fractionId="1"
-                            :userFractionId="userFractionID"
-                            :eventPrefix="'lsmc'"
-                            :activeTab="choice"
-                            :streifen="streifen"
-                            :selectedStreifen="selectedStreifen"
-                            :showCreateModal="showCreateModal"
-                            :showMemberModal="showMemberModal"
-                            :showEditModal="showEditModal"
-                            :newStreifenName="newStreifenName"
-                            :newVehicleId="newVehicleId"
-                            :memberName="memberName"
-                            :editStreifenName="editStreifenName"
-                            :editVehicleId="editVehicleId"
-                            @select-streifen="selectStreifen"
-                            @open-create-modal="openCreateModal"
-                            @open-edit-modal="openEditModal"
-                            @update-streifen="updateStreifen"
-                            @create-streifen="createStreifen"
-                            @add-member="addMember"
-                            @remove-member="removeMember"
-                            @orten-streifen="ortenStreifen"
-                            @anforderung-senden="anforderungSenden"
-                            @delete-streifen="deleteStreifen"
-                            @set-status="setStatus"
-                            @close-create-modal="showCreateModal = false"
-                            @close-member-modal="showMemberModal = false"
-                            @close-edit-modal="showEditModal = false"
-                        />
-                    </div>
-                    <!----------------------------------------- LSMC Streifen Ende -------------------------------------->
 
                 </div>
 
@@ -290,7 +254,6 @@
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
     import StaffRecords from "./StaffRecords.vue"
     import MemberStaffButtons from "./MemberStaffButtons.vue"
-    import STREIFEN from "./STREIFEN.vue"
     import { hasTabPermission, LAPTOP_TYPES, TABS } from "../../../../../src/shared/laptop-permissions.js"
 
     export default Windows.register({
@@ -302,8 +265,7 @@
             MemberRights,
             MemberServiceNumber,
             IslapicAccessButton,
-            RUNDMELDUNG,
-            STREIFEN
+            RUNDMELDUNG
         },
         props: {
             data: String
@@ -337,16 +299,6 @@
                 },
                 invitePlayerName: "",
                 ehkPlayerName: "",
-                streifen: [],
-                selectedStreifen: null,
-                showCreateModal: false,
-                showMemberModal: false,
-                showEditModal: false,
-                newStreifenName: "",
-                newVehicleId: "",
-                memberName: "",
-                editStreifenName: "",
-                editVehicleId: "",
                 showSuspendModal: false,
                 selectedMemberForSuspend: null,
                 showManageModal: false,
@@ -380,9 +332,6 @@
         	// Notruf mit mitgesendeter Nummer: Anrufer direkt über das eigene Handy anrufen (12.12.2026)
         	callable(call) { return /^\d+$/.test(String(call.phone || '')) },
         	callEmergency(call) { if (this.callable(call)) this.$callPhone(call.phone) },
-            refreshStreifen: function() {
-                mp.trigger('laptop_lsmc_streifenActive');
-            },
             makeActive: function(val) {
                 // Prüfe Berechtigung bevor Tab geöffnet wird
                 if (!this.hasTabPermission(val)) {
@@ -390,9 +339,6 @@
                 }
                 this.choice = val;
                 mp.trigger("laptop_lsmc_" + val)
-                if (val === 'streifenActive') {
-                    mp.trigger('laptop_lsmc_streifenActive')
-                }
             },
             setUserFractionID: function(fractionID, fracRank = 0, fmedic = false, suspendMinRank = 10) {
                 this.userFractionID = fractionID;
@@ -477,118 +423,6 @@
             },
             getZones: function() {
                 // LSMC kann keine Sperrzonen abrufen
-            },
-            setStreifen: function(window, data){
-                if (window !== "streifen") return;
-                const parsedStreifen = JSON.parse(data);
-                
-                // Filter: Only show LSMC (fractionID: 1) patrols; exclude Special-tab-created ones
-                const filteredStreifen = parsedStreifen.filter(s => s.fractionID === 1 && !s.createdInSpecial);
-                
-                filteredStreifen.forEach(s => {
-                    if (!s.status) {
-                        s.status = "available";
-                    }
-                });
-                const oldLength = this.streifen.length;
-                this.streifen = filteredStreifen;
-                if (this.showCreateModal && parsedStreifen.length > oldLength) {
-                    this.showCreateModal = false;
-                }
-                if (this.selectedStreifen) {
-                    const updated = this.streifen.find(s => s.id === this.selectedStreifen.id);
-                    if (updated) {
-                        this.selectedStreifen = updated;
-                    } else {
-                        this.selectedStreifen = null;
-                    }
-                }
-            },
-            selectStreifen: function(s) {
-                this.selectedStreifen = s;
-            },
-            openCreateModal: function() {
-                this.showCreateModal = true;
-                this.newStreifenName = "";
-                this.newVehicleId = "";
-            },
-            openEditModal: function() {
-                if (!this.selectedStreifen) return;
-                this.editStreifenName = this.selectedStreifen.name;
-                this.editVehicleId = this.selectedStreifen.vehicleId;
-                this.showEditModal = true;
-            },
-            updateStreifen: function() {
-                if (!this.selectedStreifen) return;
-                const name = this.editStreifenName ? this.editStreifenName.trim() : "";
-                const id = this.editVehicleId ? Number(this.editVehicleId) : null;
-                if (!name || name.length < 2) return;
-                if (!id || isNaN(id) || id <= 0) return;
-                mp.trigger("laptop_lsmc_streifen_update", this.selectedStreifen.id, name, id);
-                this.showEditModal = false;
-                this.refreshStreifen();
-            },
-            createStreifen: function() {
-                const name = this.newStreifenName ? this.newStreifenName.trim() : "";
-                const id = this.newVehicleId ? Number(this.newVehicleId) : null;
-                if (!name || name.length < 2) return;
-                if (!id || isNaN(id) || id <= 0) return;
-                mp.trigger("laptop_lsmc_streifen_create", name, id);
-                this.newStreifenName = "";
-                this.newVehicleId = "";
-                this.refreshStreifen();
-            },
-            addMember: function() {
-                if (!this.selectedStreifen) return;
-                const name = this.memberName ? this.memberName.trim().replace(/\s+/g, " ") : "";
-                if (!name || name.length < 3) return;
-                if (this.selectedStreifen.members && this.selectedStreifen.members.includes(name)) return;
-                mp.trigger("laptop_lsmc_streifen_addMember", this.selectedStreifen.id, name);
-                this.showMemberModal = false;
-                this.memberName = "";
-                this.refreshStreifen();
-            },
-            removeMember: function(name) {
-                if (!this.selectedStreifen) return;
-                mp.trigger("laptop_lsmc_streifen_removeMember", this.selectedStreifen.id, name);
-                this.refreshStreifen();
-            },
-            ortenStreifen: function() {
-                if (!this.selectedStreifen) return;
-                mp.trigger("laptop_lsmc_streifen_orten", this.selectedStreifen.id);
-            },
-            anforderungSenden: function() {
-                if (!this.selectedStreifen) return;
-                mp.trigger("laptop_lsmc_streifen_anforderung", this.selectedStreifen.id);
-            },
-            deleteStreifen: function() {
-                if (!this.selectedStreifen) return;
-                mp.trigger("laptop_lsmc_streifen_delete", this.selectedStreifen.id);
-                this.selectedStreifen = null;
-                this.refreshStreifen();
-            },
-            setStatus: function(status) {
-                if (!this.selectedStreifen) return;
-                mp.trigger("laptop_lsmc_streifen_setStatus", this.selectedStreifen.id, status);
-                this.refreshStreifen();
-            },
-            getStatusClass: function(status) {
-                if (status === 'available') return 'streifen_status_green';
-                if (status === 'busy') return 'streifen_status_yellow';
-                if (status === 'unavailable') return 'streifen_status_red';
-                return '';
-            },
-            getStatusText: function(status) {
-                if (status === 'available') return 'Verfügbar';
-                if (status === 'busy') return 'Einsatz';
-                if (status === 'unavailable') return 'Nicht verfügbar';
-                return status;
-            },
-            getStatusIcon: function(status) {
-                if (status === 'available') return 'fas fa-circle';
-                if (status === 'busy') return 'fas fa-circle';
-                if (status === 'unavailable') return 'fas fa-circle';
-                return 'fas fa-circle';
             },
             openManageModal: function(member) {
                 this.selectedMemberForManage = member;

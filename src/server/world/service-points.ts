@@ -10,6 +10,7 @@ import { requestPayment } from '../economy/payment';
 import { fractionById, fractionTransaction } from '../fraction/core';
 import { onPressE } from '../keypress/press-e';
 import { findParagraph } from '../laptop/akte';
+import { notInReviewSql } from '../laptop/akte-cases';
 import { defineSetting } from '../core/server-settings';
 
 /**
@@ -53,9 +54,12 @@ interface OpenFine {
   price: number;
   time: number;
 }
-/** character.loadCrime + Abgleich mit Var.paragraph (nur Einträge mit gültigem Paragraphen) */
+/**
+ * character.loadCrime + Abgleich mit Var.paragraph (nur Einträge mit gültigem Paragraphen).
+ * AKTEFALL 15.12.2026: Einträge eines Falls in Fallüberprüfung sind nicht zahlbar und sperren den Schalter nicht.
+ */
 export async function openFines(characterId: number): Promise<OpenFine[]> {
-  const rows = await db().query('SELECT `id`, `category`, `paragraph` FROM `character_crime` WHERE `character_id` = ?', [characterId]);
+  const rows = await db().query(`SELECT \`id\`, \`category\`, \`paragraph\` FROM \`character_crime\` WHERE \`character_id\` = ? AND ${notInReviewSql()}`, [characterId]);
   const out: OpenFine[] = [];
   for (const r of rows) {
     const para = findParagraph(Number(r.category), Number(r.paragraph));
