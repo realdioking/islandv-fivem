@@ -40,6 +40,8 @@ import { alertState, isStateAlertRecipient } from './state-alerts';
  *   alle dealer_items haben eine function.)
  * - Rotation: Sind alle Positionen belegt, lief der Bestand in eine Endlosschleife. Jetzt bleibt der Händler stehen.
  * - Abbruch mit E beendet Verkauf und Sperre sofort (Bestand: erst nach Ablauf der vollen Dauer).
+ * - DEALERSELL 15.12.2026: Das Menü schließt beim Verkaufsstart; Sperre über player_actionLock statt player_freeze
+ *   (jedes Fensterschließen im Client setzte player_freeze zurück – dann konnte man während des Verkaufs laufen).
  */
 const log = createLogger('drug-dealer');
 const RANGE = 1.5;
@@ -243,7 +245,12 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
   c.itemUse = true;
   c.task += 1;
   const task = c.task;
-  p.triggerEvent('player_freeze', true);
+  // DEALERSELL 15.12.2026 (Betreiber): Menü schließen (sonst hat das NativeUI den Tastaturfokus und E bricht nicht ab),
+  // Spieler bis zum Ende sperren. Frei bleiben E (Abbruch), Funk, Telefon und Tablet; actionLock hebt kein
+  // Fensterschließen auf (anders als player_freeze).
+  p.triggerEvent('window_close', 'NativeUI');
+  p.triggerEvent('chat_enable');
+  p.triggerEvent('player_actionLock', true);
   p.triggerEvent('player_itemUse', true);
   p.triggerEvent('progress_visible', true);
   const perItem = sellMsPerItem();
@@ -259,7 +266,7 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
   });
   if (!isConnected(p)) return;
   p.triggerEvent('progress_visible', false);
-  p.triggerEvent('player_freeze', false);
+  p.triggerEvent('player_actionLock', false);
   p.triggerEvent('player_itemUse', false);
   if (c.task !== task) {
     notify(p, 'red', header, 'Verkauf abgebrochen.');

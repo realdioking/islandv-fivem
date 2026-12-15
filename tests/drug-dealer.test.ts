@@ -184,6 +184,10 @@ describe('Verkauf (ProcessItemSale)', () => {
       [11, 13],
     ]);
     expect(to(1, 'progress_value')[0]!.args).toEqual([6]);
+    // DEALERSELL: Menü zu, eigene Sperre (nicht player_freeze – das hebt jedes Fensterschließen auf)
+    expect(to(1, 'window_close').map((e) => e.args)).toEqual([['NativeUI']]);
+    expect(to(1, 'player_actionLock').map((e) => e.args)).toEqual([[true], [false]]);
+    expect(to(1, 'player_freeze')).toEqual([]);
   });
   it('nur Fraktion 11–30; nichts dabei; falscher Händler kein Verlust (BUG-86)', async () => {
     civ.inv.addItem(57, 2);
@@ -208,6 +212,7 @@ describe('Verkauf (ProcessItemSale)', () => {
     expect(gang.inv.getItemAmount(27)).toBe(5);
     expect(gang.itemUse).toBe(false);
     expect(notes(1)).toContain('Verkauf abgebrochen.');
+    expect(to(1, 'player_actionLock').map((e) => e.args)).toEqual([[true], [false]]); // Sperre auch beim Abbruch weg
   });
   it('nur die Menge vom Anfang wird verkauft (BUG-87)', async () => {
     gang.inv.addItem(27, 1);

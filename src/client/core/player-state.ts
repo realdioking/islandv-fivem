@@ -37,6 +37,11 @@ class LocalPlayer {
   voiceOff = false;
   smgKnockdown = false;
   jobfreeze = false;
+  /**
+   * DEALERSELL 15.12.2026: Sperre während einer laufenden Aktion (Dealer-Verkauf) – nur der Server setzt und löst sie.
+   * Anders als `freeze` hebt das Schließen eines Fensters (windows.js dismiss → player_freeze false) sie nicht auf.
+   */
+  actionLock = false;
   shopfreeze = false;
   working = false;
   training = false;
@@ -161,6 +166,7 @@ class LocalPlayer {
     onEvent('player_working', (value: boolean) => (this.working = Boolean(value)));
     onEvent('player_training', (value: boolean) => (this.training = Boolean(value)));
     onEvent('player_jobfreeze', (value: boolean) => (this.jobfreeze = Boolean(value)));
+    onEvent('player_actionLock', (value: boolean) => (this.actionLock = Boolean(value)));
     onEvent('player_setFraction', (id: number, rank: number) => {
       this.fractionID = Number(id);
       this.fractionRank = Number(rank);

@@ -4303,6 +4303,31 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "53. Dealer-Verkauf: Menü zu, Sperre (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "q5azqa",
+       "text": "Beim Dealer „… Verkaufen“ wählen: NativeUI schließt sich, Fortschrittsbalken läuft, laufen/springen/einsteigen geht nicht",
+       "done": false
+      },
+      {
+       "id": "s3mr7n",
+       "text": "Während des Verkaufs: Funk (F4, Sprechen), Telefon (F2) und Tablet (F3) öffnen und wieder schließen – danach weiterhin gesperrt",
+       "done": false
+      },
+      {
+       "id": "1ndxrci",
+       "text": "E bricht ab („Verkauf abgebrochen.“), danach sofort wieder frei; nach regulärem Ende ebenfalls frei",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

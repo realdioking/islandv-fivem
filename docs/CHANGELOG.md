@@ -10,6 +10,11 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Dealer-Verkauf
+
+- Geändert: Beim Verkauf an einen Dealer schließt sich das Menü. Bis zum Ende kannst du dich nicht bewegen; E bricht ab, Funk, Telefon und Tablet gehen weiter.
+- Behoben: Das Schließen eines Fensters (z. B. Telefon) während des Verkaufs hob die Sperre auf.
+
 ## 15.12.2026 – Slot-Inventar Phase 5 (Abschluss)
 
 - Neu: Labor, Humanlabor, Staatsbank, Flecca und Labor-Loot werden ebenfalls als Raster gezeigt; Ziehen und Wegwerfen funktionieren dort wie bisher.

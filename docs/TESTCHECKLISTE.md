@@ -856,6 +856,12 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] /settings → Inventar: Slot-Anzahl je Lagerart ändern wirkt nach erneutem Öffnen
 - [ ] Danach /settings → Inventar → „Slot-Limits durchsetzen“ einschalten und volle Lager prüfen (Ablehnung „keine Plätze mehr“, kein Item-Verlust)
 
+## 53. Dealer-Verkauf: Menü zu, Sperre (15.12.2026)
+
+- [ ] Beim Dealer „… Verkaufen“ wählen: NativeUI schließt sich, Fortschrittsbalken läuft, laufen/springen/einsteigen geht nicht
+- [ ] Während des Verkaufs: Funk (F4, Sprechen), Telefon (F2) und Tablet (F3) öffnen und wieder schließen – danach weiterhin gesperrt
+- [ ] E bricht ab („Verkauf abgebrochen.“), danach sofort wieder frei; nach regulärem Ende ebenfalls frei
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
