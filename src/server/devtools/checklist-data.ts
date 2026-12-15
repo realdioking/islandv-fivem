@@ -3701,6 +3701,46 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "39. Icons, Island-Nachrichten, Einsatz-Zugriff (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "74dcac",
+       "text": "Tablet (Alt und Neu): alle App-Symbole sichtbar, keins leer; GOV ≠ U.S.ARMY, Support ≠ GIFTS; lange Namen ragen nicht in Nachbarspalten; Kopfzeilen aller Apps zeigen das Symbol",
+       "done": false
+      },
+      {
+       "id": "1tl7gxr",
+       "text": "Handy-Startbildschirm (Alt und Neu): neue Symbole ohne kaputte Bilder, doppelte Ränder oder Schatten; Ringle-Item-App hat ein Symbol; Home-Button unverändert",
+       "done": false
+      },
+      {
+       "id": "1w2v7tn",
+       "text": "Handy offen, SMS von B (auch die erste eines neuen Chats) → Island erscheint, Klick öffnet den Chat mit B; Gruppennachricht → Klick öffnet die Gruppe; Bank-/Lotto-Nachricht → Chatliste",
+       "done": false
+      },
+      {
+       "id": "wqs0v0",
+       "text": "Glocke durch SAPD: GOV im Special Duty ohne Streife bekommt Meldung; GOV-Streife ohne Special Duty nichts; SAPD/FIB/Army-Streifen grün/gelb mit J",
+       "done": false
+      },
+      {
+       "id": "355651",
+       "text": "Special Units: Rang 10/11 und Chief ernennen Commander, nicht Chief; Rang 12 beides",
+       "done": false
+      },
+      {
+       "id": "1co22xb",
+       "text": "Einsatz bearbeiten: Army abwählen → bei Army verschwindet der Einsatz sofort, Army-Streife ausgetragen; FIB sieht ihn weiter; Army kann Zugriff nicht ändern",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

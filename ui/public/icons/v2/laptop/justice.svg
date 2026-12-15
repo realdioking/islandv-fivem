@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 242 242">
+<!-- ICONS-v2 (15.12.2026): Tablet-App „Justiz“ – eigene Gestaltung, kein echtes Behördensiegel/Markenlogo -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#7f1d1d"/><stop offset="1" stop-color="#1f0606"/></linearGradient>
+<pattern id="tx" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="12" fill="#fff" fill-opacity="0.035"/></pattern>
+<radialGradient id="hl" cx="0.5" cy="0.05" r="0.75"><stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<filter id="sh" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="7" stdDeviation="6" flood-color="#000" flood-opacity="0.45"/></filter>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#d97706"/></linearGradient></defs>
+<rect width="242" height="242" rx="44" fill="url(#bg)"/>
+<rect width="242" height="242" rx="44" fill="url(#tx)"/>
+<rect width="242" height="242" rx="44" fill="url(#hl)"/>
+<g filter="url(#sh)">
+
+<rect x="117" y="46" width="8" height="128" fill="#fcd34d"/><circle cx="121" cy="44" r="9" fill="#fcd34d"/>
+<path d="M56 70H186" stroke="#fcd34d" stroke-width="8" stroke-linecap="round"/>
+<path d="M66 72L46 124M66 72L86 124M176 72L156 124M176 72L196 124" stroke="#fde68a" stroke-width="2.5"/>
+<path d="M40 124h52a26 18 0 0 1-52 0Z" fill="url(#gold)"/><path d="M150 124h52a26 18 0 0 1-52 0Z" fill="url(#gold)"/>
+<path d="M90 186a31 14 0 0 1 62 0Z" fill="#fcd34d"/><rect x="78" y="184" width="86" height="12" rx="4" fill="#d97706"/>
+</g>
+<rect x="2" y="2" width="238" height="238" rx="42" fill="none" stroke="#fff" stroke-opacity="0.22" stroke-width="3"/>
+<rect x="6" y="6" width="230" height="230" rx="38" fill="none" stroke="#000" stroke-opacity="0.25" stroke-width="2"/>
+</svg>

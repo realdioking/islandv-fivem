@@ -122,8 +122,14 @@ export default Components.register({
             if (state == this.group.state && name == this.group.name) return
             this.group = { state: state || "", name: name || "", since: Date.now() }
         },
-        message(title, text) {
-            this.queue.push({ title: String(title), text: String(text) })
+        /**
+         * ISLAND3 15.12.2026: kind ("sms" | "group") und target (Absendernummer bzw. Gruppen-ID, 0 = unbekannt) merken –
+         * Smartphone.vue öffnet beim Klick auf die Island damit den Chat bzw. die Gruppe. Ohne kind: nicht anklickbar.
+         */
+        message(title, text, kind, target) {
+            const k = kind == "sms" || kind == "group" ? kind : ""
+            const t = Number(target)
+            this.queue.push({ title: String(title), text: String(text), kind: k, target: Number.isSafeInteger(t) && t > 0 ? t : 0 })
             if (this.queue.length > MAX_QUEUE) this.queue.shift()
             if (!this.current) this.next()
         },

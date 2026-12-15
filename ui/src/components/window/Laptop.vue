@@ -49,7 +49,8 @@
 
 <script>
     import Windows from "../windows.js"
-    
+    import { laptopIcon, LAPTOP_ICON_FALLBACK } from "./laptopApps/laptop-icon.js"
+
     //Fenster
     import LSPD from "./laptopApps/LSPD"
     import FIB from "./laptopApps/FIB"
@@ -118,13 +119,13 @@
                 this.window = window
                 this.data = data
             },
+            // ICONS-v2 15.12.2026: neue, eigene Tablet-Symbole (icons/v2/laptop/<Basisname>.svg, laptopApps/laptop-icon.js)
             path: function (img) {
-                return 'icons/laptop/' + img
+                return laptopIcon(img)
             },
-            // Fehlende Bilder: neutrales Symbol (Darknet-Abzeichen liegen seit 12.12.2026 als SVG vor)
+            // Fehlende Bilder: neutrales Symbol (ICONS-v2: Darknet-Symbol aus v2)
             iconFallback: function (e) {
-                const fallback = this.path('darknet.png')
-                if (!e.target.src.endsWith(fallback)) e.target.src = fallback
+                if (!e.target.src.endsWith(LAPTOP_ICON_FALLBACK)) e.target.src = LAPTOP_ICON_FALLBACK
             },
             mainPage: function () {
                 this.window = ""
@@ -270,30 +271,38 @@ body.theme-new .lap_laptop_content_home { padding: 5vh 6vh 0; }
 body.theme-new .tab_widget { color: #fff; margin-bottom: 3.5vh; }
 body.theme-new .tab_clock { font-size: 7vh; font-weight: 200; line-height: 1; }
 body.theme-new .tab_date { margin-top: 0.8vh; font-size: 1.7vh; opacity: 0.75; }
-body.theme-new .tab_grid { gap: 2.6vh 3.4vh; }
+/* ICONS-v2 15.12.2026 (Betreiber: Tablet-Symbole „viel zu groß“): Symbol ≈ 60 % (7.6vh → 4.6vh), Spalte 9vh → 8vh.
+   Bei 16:9 ist das Raster hier 112vh breit → 11 statt bisher 9 Spalten (Vorschau 1920×1080 gemessen) */
+body.theme-new .tab_grid { gap: 2.2vh 2.4vh; }
 body.theme-new .lap_laptop_app_spacer {
     margin: 0;
-    width: 9vh;
+    width: 8vh;
     align-items: center;
     cursor: pointer;
 }
 body.theme-new .lap_laptop_icon {
-    width: 7.6vh;
-    height: 7.6vh;
-    border-radius: 1.9vh;
+    width: 4.6vh;
+    height: 4.6vh;
+    border-radius: 1.15vh;
     object-fit: cover;
-    box-shadow: 0 0.6vh 1.6vh rgba(0, 0, 0, 0.4);
+    box-shadow: 0 0.4vh 1vh rgba(0, 0, 0, 0.4);
     transition: transform 0.12s ease;
 }
 body.theme-new .lap_laptop_app_spacer:hover .lap_laptop_icon { transform: scale(1.06); }
 body.theme-new .lap_laptop_app_spacer:active .lap_laptop_icon { transform: scale(0.95); }
 body.theme-new .lap_laptop_icon_text {
     background: none;
-    margin-top: 0.8vh;
-    font-size: 1.3vh;
+    margin-top: 0.55vh;
+    font-size: 1.05vh;
     color: rgba(255, 255, 255, 0.92);
     text-shadow: 0 0.1vh 0.4vh rgba(0, 0, 0, 0.6);
     white-space: nowrap;
+    /* ICONS-v2: lange Namen (z. B. Gruppierungen) nicht in die Nachbarspalte laufen lassen */
+    display: block;
+    max-width: 8vh;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
 }
 /* Dock */
 body.theme-new .lap_laptop_bottom_content {

@@ -200,6 +200,7 @@
 </template>
 
 <script>
+    import { laptopIcon } from "./laptop-icon.js" // ICONS-v2 15.12.2026: neue Tablet-Symbole (icons/v2/laptop)
     import Windows from "../../windows.js"
 
     /**
@@ -242,7 +243,7 @@
         },
         methods: {
             path: function (img) {
-                return 'icons/laptop/' + img
+                return laptopIcon(img)
             },
             /** Aktionen aus der Vorlage (jeder Eventname ausgeschrieben – die Abdeckungsprüfung liest die Namen statisch) */
             act: function (action, arg) {

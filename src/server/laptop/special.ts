@@ -24,6 +24,7 @@ import {
   canViewSpecialRecords,
   isUnitCommander,
   roleAssignMinRank,
+  commanderAssignMinRank,
   maxChiefs,
   maxCommanders,
   maxUnitMembers,
@@ -76,7 +77,8 @@ import {
  *
  * SPECIAL-Verwaltung 15.12.2026 (docs/specs/SPECIAL-verwaltung-einsatz.md): Chief/Commander ernennen jetzt über den Knopf
  * „Verwalten“ je Mitglied – ab specialUnit.roleAssignMinRank (Standard 12, Betreiberwunsch „R12+“) Chief und Commander,
- * Chiefs nur Commander (fraction/special-unit.ts canAssignChief/canAssignCommander). Knöpfe „Dienstzeiten“ und
+ * Chiefs nur Commander (fraction/special-unit.ts canAssignChief/canAssignCommander); Nachtrag 15.12.2026: Commander auch
+ * ab specialUnit.commanderAssignMinRank (Standard 10, Betreiberwunsch „R10 und R11 können Commander wählen“). Knöpfe „Dienstzeiten“ und
  * „Protokoll“ (nur Special Duty) ab specialUnit.recordsMinRank, Chief und Commander (staffTools). Die Reiter Streifen und
  * Einsatz sind in die gemeinsamen Apps „Streifen“/„Einsatz“ gewandert (Ansicht „Special Units“, laptop/service-apps.ts);
  * die Server-Events laptop_special_streifen* bleiben als stabile Schnittstelle bestehen.
@@ -220,6 +222,8 @@ export async function specialMemberList(c: Character) {
             commanders: { count: counts.commanders, max: maxCommanders() },
             /** SPECIAL-Verwaltung 15.12.2026: Mindestrang „Verwalten“ (Anzeige im Fenster) */
             roleRank: roleAssignMinRank(),
+            /** Nachtrag 15.12.2026: Mindestrang Commander ernennen */
+            commanderRank: commanderAssignMinRank(),
           }
         : null,
     /** SPECIAL-Verwaltung 15.12.2026: nur Unit-Mitglieder der eigenen Fraktion (UI: ownUnit), Server prüft erneut */

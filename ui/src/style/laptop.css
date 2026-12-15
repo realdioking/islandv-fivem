@@ -97,15 +97,17 @@ z-index: 100;
 	justify-content: center;
 	align-items: center;	
 }
+/* ICONS-v2 15.12.2026 (Betreiber: Tablet-Symbole „viel zu groß“): ≈ 60 % der bisherigen 12.3vh, 8 statt 6 Spalten */
 .lap_laptop_icon {
-    width: 12.3vh;
-    height: 12.3vh;
+    width: 7.4vh;
+    height: 7.4vh;
 }
 .lap_laptop_icon_text {
     display: flex;
     justify-content: center;
     align-items: center;
-    font-size: 1.2vh;
+    font-size: 1.05vh;
+    text-align: center;
     color: #fff;
     width: 100%;
     background: rgba(0,0,0,0.5);
@@ -128,7 +130,10 @@ z-index: 100;
     box-shadow: none;
 }
 .lap_laptop_app_spacer {
-    margin: 2vh 2.2vh;
+    /* ICONS-v2 15.12.2026: feste Spaltenbreite → 8 Spalten bei 102vh (8 × (8.4vh + 2 × 2vh) = 99.2vh) */
+    width: 8.4vh;
+    align-items: center;
+    margin: 1.5vh 2vh;
 }
 .lap_laptop_btn_null_nav {
     outline: 0;

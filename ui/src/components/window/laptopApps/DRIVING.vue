@@ -5,7 +5,7 @@
             <div id="app">
                 <div class="fs_comp_content_home">
                     <div class="fs_comp_top_bar">
-                        <div class="fs_comp_title"><img class="fs_comp_logo" :src="path('dmv.png')"> Department of Motor Vehicles
+                        <div class="fs_comp_title"><img class="fs_comp_logo" :src="path('dmv.svg')"> Department of Motor Vehicles
                         </div>
                     </div>
                     <div class="fs_comp_sub_bar">
@@ -288,6 +288,7 @@
 </template>
 
 <script>
+    import { laptopIcon } from "./laptop-icon.js" // ICONS-v2 15.12.2026: neue Tablet-Symbole (icons/v2/laptop)
     import { suspendBadge, suspendTitle } from "./suspension-format.js"
     import SuspendDialog from "./SuspendDialog.vue"
     import Windows from "../../windows.js"
@@ -402,7 +403,7 @@
                 mp.trigger('laptop_lsmv_removeRequest', pos.id, pos.name)
             },
             path: function(img){
-                return 'icons/laptop/'+img
+                return laptopIcon(img)
             },
             setHomeActiveData: function(data){
                 this.drivingOverview = JSON.parse(JSON.stringify(data))

@@ -6,7 +6,7 @@
 			<div id="specialcomp">
 				<div class="special_comp_content_home">
 					<div class="special_comp_top_bar">
-						<div class="special_comp_title"><img class="special_comp_logo" v-bind:src="path('hacker.png')"> Special Units</div>
+						<div class="special_comp_title"><img class="special_comp_logo" v-bind:src="path('hacker.svg')"> Special Units</div>
 					</div>
 					<div class="special_comp_sub_bar">
 						<button @click="makeActive('homeActive')" class="lap_laptop_btn_null_nav special_comp_nav_item flex-fill">
@@ -215,6 +215,7 @@
     import Windows from "../../windows.js"
     import StaffRecords from "./StaffRecords.vue"
     import MemberStaffButtons from "./MemberStaffButtons.vue"
+    import { laptopIcon } from "./laptop-icon.js" // ICONS-v2 15.12.2026: neue Tablet-Symbole (icons/v2/laptop)
 
     /**
      * Special Units. SPECIAL-Verwaltung 15.12.2026 (docs/specs/SPECIAL-verwaltung-einsatz.md):
@@ -539,7 +540,7 @@
 				mp.trigger('laptop_special_saveDetails', this.specialDetailPlayer.id, this.specialDetailPlayer.house, this.specialDetailPlayer.belong, this.specialDetailPlayer.note)
 			},
             path: function(img){
-                return 'icons/laptop/'+img
+                return laptopIcon(img)
             }
 		},
 		mounted: function () {

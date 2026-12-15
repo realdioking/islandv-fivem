@@ -6,7 +6,7 @@
             <div id="app">
                 <div class="dnet_comp_content_home">
                     <div class="dnet_comp_top_bar">
-                        <div class="dnet_comp_title"><img class="dnet_comp_logo" v-bind:src="path('darknet.png')">
+                        <div class="dnet_comp_title"><img class="dnet_comp_logo" v-bind:src="path('darknet.svg')">
                             Dark.NET</div>
                     </div>
                     <div class="dnet_comp_sub_bar">
@@ -142,6 +142,7 @@
 </template>
 
 <script>
+    import { laptopIcon } from "./laptop-icon.js" // ICONS-v2 15.12.2026: neue Tablet-Symbole (icons/v2/laptop)
     import Windows from "../../windows.js"
     import MemberRights from "./MemberRights.vue"
     import IslapicAccessButton from "./IslapicAccessButton.vue"
@@ -256,7 +257,7 @@
                 this.invitePlayerName = ""
             },  
             path: function(img){
-                return 'icons/laptop/'+img
+                return laptopIcon(img)
             }
         },
         mounted: function () {

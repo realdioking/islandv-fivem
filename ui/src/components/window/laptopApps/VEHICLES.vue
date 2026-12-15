@@ -6,7 +6,7 @@
             <div id="app">
                 <div class="dnet_comp_content_home">
                     <div class="dnet_comp_top_bar">
-                        <div class="dnet_comp_title"><img class="dnet_comp_logo" v-bind:src="path('vehicles.png')"> Fahrzeugortung</div>
+                        <div class="dnet_comp_title"><img class="dnet_comp_logo" v-bind:src="path('vehicles.svg')"> Fahrzeugortung</div>
                     </div>
 
                     <!----------------------------------- Fahrzeug Navigation Ende ------------------------------------>
@@ -74,6 +74,7 @@
 </template>
 
 <script>
+    import { laptopIcon } from "./laptop-icon.js" // ICONS-v2 15.12.2026: neue Tablet-Symbole (icons/v2/laptop)
     import Windows from "../../windows.js"
 
     export default Windows.register({
@@ -91,7 +92,7 @@
         },
         methods: {
             path: function (img) {
-                return 'icons/laptop/' + img
+                return laptopIcon(img)
             },
 			setlist: function (data) {
 				this.vehicleList = JSON.parse(data)

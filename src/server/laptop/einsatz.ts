@@ -52,6 +52,9 @@ export const specialEinsatzView = (c: Character | undefined): boolean => !!c && 
 /** Kennung der Special-Liste (3. Argument von laptop_einsatz_setData) */
 export const SPECIAL_EINSATZ_VIEW = 'special';
 
+/** SPECIAL-Verwaltung 15.12.2026: Glocke alarmiert in diesen Fraktionen nur Mitglieder im Special Duty (GOV) */
+export const BELL_SPECIAL_DUTY_ONLY: readonly number[] = [6];
+
 /** SPECIAL-Verwaltung 15.12.2026: Einsatz-Aktion im Special Duty zusätzlich im Special-Duty-Protokoll */
 function logEinsatz(c: Character, action: ServiceAction, detail: string, target: string): void {
   logService(c, action, detail, target); // LAPSTAFF 14.12.2026: Dienstprotokoll (unverändert)
@@ -194,12 +197,20 @@ const activeStreifeOf = (fractionId: number, name: string) => SH.streifenByFacti
  * NotifyEinsatzkräfte: Mitglieder in Streifen mit Status grün/gelb, J zum Eintragen (3 s). SPECIAL-Verwaltung/Einsatz
  * 15.12.2026: alle Fraktionen der Zugriffsliste (bisher nur die anlegende Fraktion) – Regel je Fraktion unverändert.
  */
-function notifyEinsatzkraefte(fractions: readonly number[], e: Einsatz): void {
+function notifyEinsatzkraefte(fractions: readonly number[], e: Einsatz, specialDutyOnly: readonly number[] = []): void {
   for (const ch of characters.values()) {
     if (!ch?.player || !ch.player.exists || !fractions.includes(ch.fractionId)) continue;
     const s = activeStreifeOf(ch.fractionId, fullName(ch));
-    if (!s) continue;
-    if (s.status !== 'available' && s.status !== 'busy') continue;
+    const ready = !!s && (s.status === 'available' || s.status === 'busy');
+    if (specialDutyOnly.includes(ch.fractionId)) {
+      // SPECIAL-Verwaltung 15.12.2026 (Glocke, GOV): nur im Special Duty (duty + specialduty, fraction/core.ts
+      // changeSpecialDuty) – unabhängig vom Streifenstatus; J nur mit grüner/gelber Streife (sonst nichts einzutragen)
+      if (!ch.duty || !ch.specialduty) continue;
+      if (!ready) {
+        notify(ch.player, 'blue', 'Einsatz', `Neuer Einsatz: ${e.name} (alle Exekutivbehörden)`);
+        continue;
+      }
+    } else if (!ready) continue;
     notify(ch.player, 'blue', 'Einsatz', `Neuer Einsatz: ${e.name} - Drücke J zum Eintragen!`);
     const accountId = ch.accountId;
     const einsatzId = e.id;
@@ -282,12 +293,20 @@ export async function bellEinsatz(p: IvPlayer): Promise<void> {
   const e = SH.createEinsatz('1199', 33, c.fractionId, false, creatorDisplayName(c), EINSATZ_FRACTIONS);
   logEinsatz(c, 'mission_create', 'Glocke (1199)', e.name); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notify(p, 'green', 'Einsatz', 'Einsatz 1199 erstellt!');
-  notifyEinsatzkraefte(e.access, e);
+  // Betreiberwunsch 15.12.2026 „Soll nur GOV mitglieder die im specialduty sind alamieren“: SAPD/FIB/Army wie bisher
+  // (Streife grün/gelb), GOV nur Mitglieder im Special Duty. Sehen (Liste) bleibt für alle vier Behörden.
+  notifyEinsatzkraefte(e.access, e, BELL_SPECIAL_DUTY_ONLY);
   await broadcastEinsaetze(e.access);
 }
 
 /** laptop_einsatz_update */
-export async function updateEinsatz(p: IvPlayer, einsatzId: number, name: string, cap: number): Promise<void> {
+/**
+ * laptop_einsatz_update. SPECIAL-Verwaltung/Einsatz 15.12.2026 (Betreiberwunsch „Einsatz-Zugriff … Doch änderbar
+ * machen“): optional 4. Argument = neue Zugriffsliste („2,7“, '' = unverändert). Ändern darf wie bisher nur die anlegende
+ * Fraktion; die eigene bleibt immer drin. Fraktionen ohne Zugriff verlieren den Einsatz live, ihre Anmeldungen werden
+ * entfernt (fraction/streifen.ts setEinsatzAccess). Live-Liste an alte und neue Zugriffsfraktionen.
+ */
+export async function updateEinsatz(p: IvPlayer, einsatzId: number, name: string, cap: number, accessRaw = ''): Promise<void> {
   const c = characterOf(p);
   if (!c || !inEinsatzService(c)) return;
   const e = SH.einsatzById(einsatzId);
@@ -297,9 +316,16 @@ export async function updateEinsatz(p: IvPlayer, einsatzId: number, name: string
   const current = SH.registeredCount(einsatzId);
   if (cap < current) return notify(p, 'red', 'Einsatz', `Cap kann nicht kleiner als aktuelle Registrierungen (${current}) sein!`);
   SH.updateEinsatz(einsatzId, name.trim(), cap);
-  logEinsatz(c, 'mission_edit', `Cap ${cap}`, name.trim()); // LAPSTAFF 14.12.2026: Dienstprotokoll
+  const requested = parseAccessList(accessRaw);
+  const change = requested ? SH.setEinsatzAccess(einsatzId, requested) : undefined;
+  const changed = !!change && (change.old.length !== e.access.length || change.old.some((f, i) => f !== e.access[i]));
+  let detail = `Cap ${cap}`;
+  if (changed) detail += `, Zugriff ${accessText(change!.old)} → ${accessText(e.access)}`;
+  if (change && change.removed.length) detail += `, ausgetragen: ${change.removed.map((r) => r.streifenName).join(', ')}`;
+  logEinsatz(c, 'mission_edit', detail, name.trim()); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notify(p, 'green', 'Einsatz', 'Einsatz aktualisiert!');
-  await broadcastEinsaetze(e.access); // SPECIAL-Verwaltung/Einsatz 15.12.2026: alle Fraktionen mit Zugriff
+  // SPECIAL-Verwaltung/Einsatz 15.12.2026: alle Fraktionen mit (bisherigem oder neuem) Zugriff
+  await broadcastEinsaetze(changed ? [...new Set([...change!.old, ...e.access])] : e.access);
 }
 
 /** laptop_einsatz_delete */
@@ -402,7 +428,8 @@ export function registerLaptopEinsatz(): void {
     createEinsatz(p, n, c, internal, nf, access),
   );
   onClient('laptop_einsatz_bell', [] as const, (p) => bellEinsatz(p));
-  onClient('laptop_einsatz_update', [id, arg.str(100), cap] as const, (p, e, n, c) => updateEinsatz(p, e, n, c));
+  // SPECIAL-Verwaltung/Einsatz 15.12.2026: 4. Argument (optional) = neue Zugriffsliste
+  onClient('laptop_einsatz_update', [id, arg.str(100), cap, arg.optional(arg.str(32), '')] as const, (p, e, n, c, access) => updateEinsatz(p, e, n, c, access));
   onClient('laptop_einsatz_delete', [id] as const, (p, e) => deleteEinsatz(p, e));
   onClient('laptop_einsatz_register', [id] as const, (p, e) => registerStreifen(p, e));
   onClient('laptop_einsatz_unregister', [id, id] as const, (p, e, s) => unregisterStreifen(p, e, s));

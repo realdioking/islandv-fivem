@@ -116,11 +116,25 @@ const S_MAX_MEMBERS = defineSetting({
  */
 const S_ROLE_RANK = defineSetting({
   key: 'specialUnit.roleAssignMinRank',
-  label: 'Special Units: Mindestrang „Verwalten“ (Chief/Commander ernennen)',
+  label: 'Special Units: Mindestrang Chief ernennen',
   category: CATEGORY,
-  hint: 'Ab diesem Fraktionsrang: in Special Units › Verwaltung Chief und Commander der eigenen Unit ernennen/entziehen (Chiefs ernennen nur Commander)',
+  hint: 'Ab diesem Fraktionsrang: in Special Units › Verwaltung Chief (und Commander) der eigenen Unit ernennen/entziehen',
   type: 'int',
   default: 12,
+  min: 1,
+  max: 12,
+});
+/**
+ * SPECIAL-Verwaltung 15.12.2026, Nachtrag (Betreiberwunsch „Mach das R12+ Chief und Commander auswählen kann und Chief
+ * sowie R10 und R11 können Commander wählen“): Mindestrang Commander ernennen/entziehen (Chiefs immer).
+ */
+const S_COMMANDER_RANK = defineSetting({
+  key: 'specialUnit.commanderAssignMinRank',
+  label: 'Special Units: Mindestrang Commander ernennen',
+  category: CATEGORY,
+  hint: 'Ab diesem Fraktionsrang (sowie als Chief): in Special Units › Verwaltung Commander der eigenen Unit ernennen/entziehen',
+  type: 'int',
+  default: 10,
   min: 1,
   max: 12,
 });
@@ -137,6 +151,7 @@ const S_RECORDS_RANK = defineSetting({
 });
 export const unitLeadRank = (): number => S_LEAD_RANK.get();
 export const roleAssignMinRank = (): number => S_ROLE_RANK.get();
+export const commanderAssignMinRank = (): number => S_COMMANDER_RANK.get();
 export const specialRecordsMinRank = (): number => S_RECORDS_RANK.get();
 export const maxChiefs = (): number => S_MAX_CHIEFS.get();
 export const maxCommanders = (): number => S_MAX_COMMANDERS.get();
@@ -157,8 +172,12 @@ export const isUnitCommander = (c: RoleHolder): boolean => !!unitOf(c.fractionId
 export const isRoleAssigner = (c: Pick<Character, 'fracRank'>): boolean => c.fracRank >= roleAssignMinRank();
 /** Chief ernennen/entziehen: ab specialUnit.roleAssignMinRank der eigenen Fraktion (mit Unit) – bis 15.12.2026 Leitungsrang */
 export const canAssignChief = (c: RoleHolder): boolean => !!unitOf(c.fractionId) && isRoleAssigner(c);
-/** Commander ernennen/entziehen: ab specialUnit.roleAssignMinRank oder Chief – bis 15.12.2026 Leitungsrang oder Chief */
-export const canAssignCommander = (c: RoleHolder): boolean => !!unitOf(c.fractionId) && (isRoleAssigner(c) || isUnitChief(c));
+/**
+ * Commander ernennen/entziehen: ab specialUnit.commanderAssignMinRank (Standard 10), ab dem Chief-Rang oder als Chief –
+ * bis 15.12.2026 Leitungsrang oder Chief
+ */
+export const canAssignCommander = (c: RoleHolder): boolean =>
+  !!unitOf(c.fractionId) && (c.fracRank >= commanderAssignMinRank() || isRoleAssigner(c) || isUnitChief(c));
 /**
  * SPECIAL-Verwaltung 15.12.2026: Special-Duty-Zeiten und -Protokoll der eigenen Unit sehen – ab specialUnit.recordsMinRank
  * (Standard 10), Chief oder Commander; nicht suspendiert. Nur lesend.

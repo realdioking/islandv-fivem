@@ -723,6 +723,15 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Island: schwarz, schmal, langer Name läuft durch; während Anruf Handy öffnen → Handy fährt aus der Island, Island oben sichtbar, Klick → „Aktiver Anruf“; Telefon-App während Anruf → Anruffenster; Wegstecken → zurück zur Island (beide Designs)
 - [ ] Handy-Startbildschirm: letzte App-Reihe über dem Home-Balken
 
+## 39. Icons, Island-Nachrichten, Einsatz-Zugriff (15.12.2026)
+
+- [ ] Tablet (Alt und Neu): alle App-Symbole sichtbar, keins leer; GOV ≠ U.S.ARMY, Support ≠ GIFTS; lange Namen ragen nicht in Nachbarspalten; Kopfzeilen aller Apps zeigen das Symbol
+- [ ] Handy-Startbildschirm (Alt und Neu): neue Symbole ohne kaputte Bilder, doppelte Ränder oder Schatten; Ringle-Item-App hat ein Symbol; Home-Button unverändert
+- [ ] Handy offen, SMS von B (auch die erste eines neuen Chats) → Island erscheint, Klick öffnet den Chat mit B; Gruppennachricht → Klick öffnet die Gruppe; Bank-/Lotto-Nachricht → Chatliste
+- [ ] Glocke durch SAPD: GOV im Special Duty ohne Streife bekommt Meldung; GOV-Streife ohne Special Duty nichts; SAPD/FIB/Army-Streifen grün/gelb mit J
+- [ ] Special Units: Rang 10/11 und Chief ernennen Commander, nicht Chief; Rang 12 beides
+- [ ] Einsatz bearbeiten: Army abwählen → bei Army verschwindet der Einsatz sofort, Army-Streife ausgetragen; FIB sieht ihn weiter; Army kann Zugriff nicht ändern
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

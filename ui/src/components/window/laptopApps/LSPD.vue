@@ -6,7 +6,7 @@
 			<div id="lspdcomp">
 				<div class="lspd_comp_content_home">
 					<div class="lspd_comp_top_bar">
-						<div class="lspd_comp_title"><img class="lspd_comp_logo" v-bind:src="path('lspd.png')"> Los
+						<div class="lspd_comp_title"><img class="lspd_comp_logo" v-bind:src="path('lspd.svg')"> Los
 							Santos Police Department</div>
 					</div>
 					<div class="lspd_comp_sub_bar">
@@ -299,6 +299,7 @@
 </template>
 
 <script>
+    import { laptopIcon } from "./laptop-icon.js" // ICONS-v2 15.12.2026: neue Tablet-Symbole (icons/v2/laptop)
     import { suspendBadge, suspendTitle } from "./suspension-format.js"
     import SuspendDialog from "./SuspendDialog.vue"
     import Windows from "../../windows.js"
@@ -579,7 +580,7 @@
 			suspendBadge: suspendBadge,
 			suspendTitle: suspendTitle,
             path: function(img){
-                return 'icons/laptop/'+img
+                return laptopIcon(img)
             }
 		},
 		mounted: function () {

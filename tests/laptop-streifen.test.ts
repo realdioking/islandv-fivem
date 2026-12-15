@@ -639,7 +639,7 @@ describe('Einsatz behördenübergreifend (SPECIAL-Verwaltung)', () => {
     ST.addStreifenMember(armyS.id, 'Alex Test');
     const govS = ST.createStreife('GOV-1', 0, 6, 'Gina Test');
     ST.addStreifenMember(govS.id, 'Gina Test');
-    ST.setStreifenStatus(govS.id, 'unavailable'); // Regel unverändert: nur grün/gelb
+    // Nachtrag 15.12.2026: GOV nur im Special Duty – eine grüne GOV-Streife ohne Special Duty wird nicht alarmiert
     await call('laptop_einsatz_bell', 1);
     const e = ST.allEinsaetze()[0]!;
     expect(e).toMatchObject({ name: '1199', cap: 33, access: [2, 3, 6, 7] });
@@ -650,6 +650,7 @@ describe('Einsatz behördenübergreifend (SPECIAL-Verwaltung)', () => {
     expect(notes(3)).toContain(alarm);
     expect(notes(6)).toContain(alarm);
     expect(notes(7)).not.toContain(alarm);
+    expect(notes(7).filter((n) => n.startsWith('Neuer Einsatz'))).toEqual([]);
     // J-Taste der Army trägt die Army-Streife ein
     await call('laptop_einsatz_quickRegister', 6);
     expect(ST.einsatzById(e.id)!.registeredStreifen.map((r) => r.streifenId)).toEqual([armyS.id]);
@@ -666,5 +667,70 @@ describe('Einsatz behördenübergreifend (SPECIAL-Verwaltung)', () => {
     expect((JSON.parse(String(tagged[0]!.args[1])) as { name: string }[]).map((x) => x.name)).toEqual(['Intern']);
     // die normale Liste (ohne Kennung) bekommt FIB für einen SAPD-internen Einsatz nicht
     expect(to(3, 'laptop_einsatz_setData').filter((x) => x.args[2] === undefined)).toHaveLength(0);
+  });
+});
+
+describe('Einsatz-Nachtrag (Glocke GOV Special Duty, Zugriff ändern)', () => {
+  const army = () => chars.characters.get(60)!;
+  const gov = () => chars.characters.get(70)!;
+  beforeEach(() => {
+    for (const c of [army(), gov()]) Object.assign(c, { duty: true, specialduty: false, gtf: false });
+  });
+  const ids = (src: number) => ((data(src, 'laptop_einsatz_setData', 'einsätze') ?? []) as { id: number }[]).map((e) => e.id);
+
+  it('Glocke: GOV im Special Duty wird alarmiert (ohne Streife ohne J), GOV-Streife ohne Special Duty nicht; SAPD/FIB/Army wie bisher', async () => {
+    Object.assign(gov(), { gtf: true, specialduty: true });
+    const sapd = ST.createStreife('Adam-1', 0, 2, 'Ben Test', 'lspd');
+    ST.addStreifenMember(sapd.id, 'Ben Test');
+    await call('laptop_einsatz_bell', 1);
+    expect(notes(7)).toEqual(['Neuer Einsatz: 1199 (alle Exekutivbehörden)']);
+    expect(LE.pendingQuickRegisterFor(70)).toBeUndefined();
+    expect(notes(2)).toContain('Neuer Einsatz: 1199 - Drücke J zum Eintragen!');
+    // GOV im Special Duty mit grüner Streife: mit J
+    LE.resetEinsatzState();
+    ST.resetStreifen();
+    emitted.length = 0;
+    const g = ST.createStreife('GOV-1', 0, 6, 'Gina Test', 'GOVERMENT');
+    ST.addStreifenMember(g.id, 'Gina Test');
+    await call('laptop_einsatz_bell', 1);
+    expect(notes(7)).toEqual(['Neuer Einsatz: 1199 - Drücke J zum Eintragen!']);
+    expect(LE.pendingQuickRegisterFor(70)).toBe(ST.allEinsaetze()[0]!.id);
+    // Plus mit Benachrichtigung: GOV-Regel gilt nur für die Glocke
+    LE.resetEinsatzState();
+    emitted.length = 0;
+    gov().specialduty = false;
+    await call('laptop_einsatz_create', 1, 'Plus', 5, false, true);
+    expect(notes(7)).toEqual(['Neuer Einsatz: Plus - Drücke J zum Eintragen!']);
+  });
+
+  it('Zugriff ändern: nur die anlegende Fraktion, eigene bleibt, Entzogene verlieren Einsatz und Anmeldungen, Broadcast an alt+neu', async () => {
+    await call('laptop_einsatz_create', 1, 'Hafen', 10, false, false, '3,7');
+    const e = ST.allEinsaetze()[0]!;
+    const a = ST.createStreife('Army-1', 0, 7, 'Alex Test', 'army');
+    ST.addStreifenMember(a.id, 'Alex Test');
+    await call('laptop_einsatz_register', 6, e.id);
+    const sp = ST.createStreife('SWAT-1', 0, 7, 'Viper', 'special');
+    ST.addStreifenMember(sp.id, 'Viper');
+    ST.registerStreife(e.id, sp.id, 'SWAT-1', ['Viper']);
+    expect(e.registeredStreifen.map((r) => r.streifenId)).toEqual([a.id, sp.id]);
+    // Army (nicht anlegend) darf nicht ändern
+    await call('laptop_einsatz_update', 6, e.id, 'Hafen', 10, '7');
+    expect(e.access).toEqual([2, 3, 7]);
+    emitted.length = 0;
+    await call('laptop_einsatz_update', 1, e.id, 'Hafen', 10, '3');
+    expect(e.access).toEqual([2, 3]);
+    // Army-Anmeldung entfernt, Special-Streife bleibt (Special Units sehen Einsätze von 2/3/6/7 unabhängig von der Liste)
+    expect(e.registeredStreifen.map((r) => r.streifenId)).toEqual([sp.id]);
+    expect(ids(6)).toEqual([]); // Army bekommt die neue (leere) Liste
+    expect(ids(3)).toEqual([e.id]);
+    expect(to(7, 'laptop_einsatz_setData')).toHaveLength(0); // GOV hatte nie Zugriff
+    // eigene Fraktion lässt sich nicht entfernen; leere Angabe = unverändert
+    await call('laptop_einsatz_update', 1, e.id, 'Hafen', 10, '6');
+    expect(e.access).toEqual([2, 6]);
+    expect(e.isFactionInternal).toBe(false);
+    await call('laptop_einsatz_update', 1, e.id, 'Hafen 2', 10);
+    expect(e).toMatchObject({ name: 'Hafen 2', access: [2, 6] });
+    await call('laptop_einsatz_update', 1, e.id, 'Hafen 2', 10, '99');
+    expect(e).toMatchObject({ access: [2], isFactionInternal: true });
   });
 });

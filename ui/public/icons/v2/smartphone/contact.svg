@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 242 242">
+<!-- ICONS-v2 (15.12.2026): Handy-App „Kontakte“ – eigene Gestaltung, kein fremdes Logo -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#e8590c"/></linearGradient>
+<radialGradient id="hl" cx="0.28" cy="0.18" r="0.85"><stop offset="0" stop-color="#fff" stop-opacity="0.32"/><stop offset="0.6" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<filter id="sh" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#000" flood-opacity="0.35"/></filter>
+</defs>
+<rect width="242" height="242" rx="54" fill="url(#bg)"/>
+<rect width="242" height="242" rx="54" fill="url(#hl)"/>
+<g filter="url(#sh)">
+
+<rect x="62" y="44" width="124" height="154" rx="16" fill="#fff"/>
+<rect x="62" y="44" width="30" height="154" rx="14" fill="#ffedd5"/>
+<rect x="184" y="62" width="12" height="26" rx="5" fill="#2563eb"/><rect x="184" y="96" width="12" height="26" rx="5" fill="#16a34a"/><rect x="184" y="130" width="12" height="26" rx="5" fill="#e11d48"/>
+<g fill="#475569"><rect x="52" y="62" width="26" height="9" rx="4.5"/><rect x="52" y="94" width="26" height="9" rx="4.5"/><rect x="52" y="126" width="26" height="9" rx="4.5"/><rect x="52" y="158" width="26" height="9" rx="4.5"/></g>
+<circle cx="139" cy="96" r="23" fill="#f97316"/><path d="M101 168c0-24 17-40 38-40s38 16 38 40Z" fill="#f97316"/>
+<rect x="104" y="176" width="70" height="7" rx="3.5" fill="#fed7aa"/>
+</g>
+<path d="M0 54A54 54 0 0 1 54 0H188A54 54 0 0 1 242 54V92C170 116 72 116 0 92Z" fill="url(#gl)" opacity="0.45"/>
+<rect x="1.5" y="1.5" width="239" height="239" rx="52.5" fill="none" stroke="#fff" stroke-opacity="0.25" stroke-width="3"/>
+</svg>

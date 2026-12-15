@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 242 242">
+<!-- ICONS-v2 (15.12.2026): Handy-App „Service (Notruf)“ – eigene Gestaltung, kein fremdes Logo -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f87171"/><stop offset="1" stop-color="#991b1b"/></linearGradient>
+<radialGradient id="hl" cx="0.28" cy="0.18" r="0.85"><stop offset="0" stop-color="#fff" stop-opacity="0.32"/><stop offset="0.6" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<filter id="sh" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#000" flood-opacity="0.35"/></filter>
+<linearGradient id="dome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fecaca"/><stop offset="1" stop-color="#ef4444"/></linearGradient></defs>
+<rect width="242" height="242" rx="54" fill="url(#bg)"/>
+<rect width="242" height="242" rx="54" fill="url(#hl)"/>
+<g filter="url(#sh)">
+
+<g stroke="#fff" stroke-width="10" stroke-linecap="round"><path d="M121 36v18M64 62l12 12M178 62l-12 12M40 112h18M184 112h18"/></g>
+<path d="M82 164V124a39 39 0 0 1 78 0V164Z" fill="url(#dome)"/>
+<path d="M96 126a25 25 0 0 1 18-24" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
+<rect x="64" y="162" width="114" height="26" rx="8" fill="#1f2937"/><rect x="74" y="170" width="94" height="6" rx="3" fill="#4b5563"/>
+</g>
+<path d="M0 54A54 54 0 0 1 54 0H188A54 54 0 0 1 242 54V92C170 116 72 116 0 92Z" fill="url(#gl)" opacity="0.45"/>
+<rect x="1.5" y="1.5" width="239" height="239" rx="52.5" fill="none" stroke="#fff" stroke-opacity="0.25" stroke-width="3"/>
+</svg>

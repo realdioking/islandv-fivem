@@ -6,7 +6,7 @@
             <div id="app">
                 <div class="mycompany_comp_content_home">
                     <div class="mycompany_comp_top_bar">
-                        <div class="mycompany_comp_title"><img class="mycompany_comp_logo" v-bind:src="path('company.png')">
+                        <div class="mycompany_comp_title"><img class="mycompany_comp_logo" v-bind:src="path('company.svg')">
                             Unternehmens App</div>
                     </div>
                     <div class="mycompany_comp_sub_bar">
@@ -139,6 +139,7 @@
 </template>
 
 <script>
+    import { laptopIcon } from "./laptop-icon.js" // ICONS-v2 15.12.2026: neue Tablet-Symbole (icons/v2/laptop)
     import Windows from "../../windows.js"
     import IslapicAccessButton from "./IslapicAccessButton.vue"
     import MemberStaffButtons from "./MemberStaffButtons.vue"
@@ -239,7 +240,7 @@
                 return { id: Number(member.characterId) || 0, name: member.name }
             },
             path: function(img){
-                return 'icons/laptop/'+img
+                return laptopIcon(img)
             }
         },
         mounted: function () {

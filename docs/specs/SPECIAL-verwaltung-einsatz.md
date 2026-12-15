@@ -38,14 +38,15 @@ und nimmt den neuen Wert 2 ohne Schemaänderung auf, `duty_session.special` exis
 | Aktion | Wer | Prüfung |
 |---|---|---|
 | Chief ernennen/entziehen | Fraktionsrang ≥ `specialUnit.roleAssignMinRank` (Standard **12**) der Fraktion mit Unit | `canAssignChief` |
-| Commander ernennen/entziehen | Rang ≥ `roleAssignMinRank` oder Chief der eigenen Unit | `canAssignCommander` |
+| Commander ernennen/entziehen | Rang ≥ `specialUnit.commanderAssignMinRank` (Standard 10, Nachtrag), Rang ≥ `roleAssignMinRank` oder Chief der eigenen Unit | `canAssignCommander` |
 | Kontingente, Leitungsrang, nicht sich selbst, nur Unit-Mitglieder der eigenen Fraktion | unverändert (`specialUnit.maxChiefs`, `maxCommanders`, `chiefAssignMinRank` = Leitungsrang 10, steht über Chief/Commander) | Transaktion in `special-unit.ts` |
 | Codename | unverändert (`canManageCodenames`) – im Fenster „Verwalten“ | `laptop_special_setCodename` |
 | Dienstzeiten / Protokoll (Special) | Rang ≥ `specialUnit.recordsMinRank` (Standard 10), Chief oder Commander, nicht suspendiert | `canViewSpecialRecords`; Ziel muss derselben Fraktion angehören |
 | Knopf „Verwalten“ (UI) | eigenes Unit-Mitglied und mind. ein Recht (chief-/commander-/codenameEditable vom Server) | nur Anzeige; jede Aktion prüft der Server erneut |
 
-Änderung gegenüber vorher: Rang 10/11 (bisher Leitung = Ernennungsrecht) ernennen standardmäßig **nicht** mehr –
-`specialUnit.roleAssignMinRank` ist im Einstellungsmenü änderbar (1–12). Leitung ab Rang 10 bleibt über Chief/Commander,
+Änderung gegenüber vorher: Rang 10/11 (bisher Leitung = Ernennungsrecht) ernennen standardmäßig keinen Chief mehr, aber
+weiterhin Commander (Nachtrag) – `specialUnit.roleAssignMinRank` und `specialUnit.commanderAssignMinRank` sind im
+Einstellungsmenü änderbar (1–12). Leitung ab Rang 10 bleibt über Chief/Commander,
 zählt nicht ins Mitglieder-Cap und darf weiterhin Mitglieder aufnehmen/entfernen (Fraktions-App, unverändert).
 
 ## 3. Special-Duty-Protokoll
@@ -96,4 +97,30 @@ Box höchstens 94 % hoch mit Scrollen.
 
 ## 7. Offene Punkte
 - Ingame-Test (alle Punkte der Testcheckliste) steht aus; UI-Build nicht ausgeführt.
-- Einsatz-Zugriffsliste nachträglich ändern ist nicht vorgesehen (Bearbeiten ändert wie bisher nur Name/Cap).
+- (erledigt im Nachtrag, Abschnitt 8: Zugriffsliste beim Bearbeiten änderbar)
+
+## 8. Nachtrag 15.12.2026 (Betreiber, wörtlich)
+1. Glocke – „Soll nur GOV mitglieder die im specialduty sind alamieren.“
+   - „Im Special Duty“ heißt im Bestand: `c.duty && c.specialduty`. Betreten über `fraction/core.ts changeSpecialDuty`, nur im
+     normalen Dienst, nur mit `gtf` (Unit-Mitglied) und nicht suspendiert.
+   - Glocke (`laptop/einsatz.ts BELL_SPECIAL_DUTY_ONLY = [6]`): SAPD, FIB und Army wie bisher (Streife grün/gelb, J zum Eintragen).
+     Bei GOV werden nur Mitglieder im Special Duty alarmiert, und zwar **unabhängig vom Streifenstatus** – Begründung: Der Wunsch
+     richtet sich an Personen, nicht an Streifen, und Secret-Service-Mitglieder sind oft in keiner GOV-Streife. Wer eine grüne
+     oder gelbe Streife hat, bekommt die Meldung mit J (Eintragen braucht eine Streife). Ohne eine solche Streife kommt
+     „Neuer Einsatz: 1199 (alle Exekutivbehörden)“ ohne J. GOV-Streifen ohne Special Duty werden nicht alarmiert.
+   - Sehen (Liste) bleibt für alle vier Behörden. Plus mit „Einsatzkräfte verständigen“ ist unverändert (Streifenregel für alle
+     gewählten Fraktionen) – der Wunsch bezog sich nur auf die Glocke.
+2. „Mach das R12+ Chief und Commander auswählen kann und Chief sowie R10 und R11 können Commander wählen.“
+   - Chief ernennen/entziehen ab `specialUnit.roleAssignMinRank` (Standard 12).
+   - Commander ernennen/entziehen ab der neuen Einstellung `specialUnit.commanderAssignMinRank` (Standard 10), ab dem Chief-Rang
+     oder als Chief (`canAssignCommander`).
+   - Leitungsrang, Kontingente und Selbsternennung sind unverändert; „Verwalten“ zeigt bei Rang 10/11 den Commander-Knopf.
+3. „Einsatz-Zugriff … Doch änderbar machen.“
+   - `laptop_einsatz_update` hat ein optionales 4. Argument „2,7“ ('' = unverändert). Ändern darf wie bisher nur die anlegende
+     Fraktion; die eigene bleibt immer drin, nur 2/3/6/7 zählen (`fraction/streifen.ts setEinsatzAccess`).
+   - Fraktionen ohne Zugriff erhalten sofort die neue Liste ohne den Einsatz, ihre angemeldeten Streifen werden ausgetragen.
+     Begründung: Ohne Zugriff könnten sie den Einsatz weder sehen noch sich austragen, ihre Plätze würden den Cap blockieren.
+   - Ausnahme Special-Streifen: Special Units sehen Einsätze von SAPD/FIB/GOV/Army unabhängig von der Liste (gtf-Regel).
+   - Broadcast geht an die alten und neuen Zugriffsfraktionen. Im Protokoll steht `mission_edit` mit „Zugriff alt → neu“ und den
+     ausgetragenen Streifen.
+   - UI: Zugriffsauswahl im Bearbeiten-Fenster mit Hinweis, wenn Anmeldungen betroffen sein können.

@@ -547,3 +547,15 @@
     cursor: default;
     opacity: 0.7;
 }
+
+/* Nachtrag 15.12.2026: Hinweis beim Ändern des Zugriffs (Streifen werden ausgetragen) */
+.einsatz_access_hint {
+    margin-top: 0.8vh;
+    font-size: 1.1vh;
+    color: #afc2d0;
+}
+
+.einsatz_access_hint i {
+    color: #4f99c3;
+    margin-right: 0.5vh;
+}

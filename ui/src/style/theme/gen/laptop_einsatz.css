@@ -105,3 +105,9 @@ body.theme-new .einsatz_btn {
 body.theme-new .einsatz_access_item {
   border: 0.1vh solid rgba(var(--iv-accent-rgb), 0.3);
 }
+body.theme-new .einsatz_access_hint {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .einsatz_access_hint i {
+  color: rgb(var(--iv-accent-rgb));
+}

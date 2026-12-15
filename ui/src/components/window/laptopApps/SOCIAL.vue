@@ -2,7 +2,7 @@
     <div class="sg_app">
         <!-- Navigation -->
         <div class="sg_nav">
-            <div class="sg_brand"><img class="sg_logo" :src="'icons/laptop/islapic.svg'"> IslaPic</div>
+            <div class="sg_brand"><img class="sg_logo" :src="laptopIcon('islapic')"> IslaPic</div>
             <template v-if="me.profile">
                 <button :class="['sg_nav_btn', { active: view === 'feed' && feedMode === 'following' }]" @click="openFeed('following')"><i class="fas fa-home"></i> Gefolgt</button>
                 <button :class="['sg_nav_btn', { active: view === 'feed' && feedMode === 'discover' }]" @click="openFeed('discover')"><i class="fas fa-compass"></i> Entdecken</button>
@@ -335,6 +335,7 @@
 </template>
 
 <script>
+    import { laptopIcon } from "./laptop-icon.js" // ICONS-v2 15.12.2026: neue Tablet-Symbole (icons/v2/laptop)
     import Windows from "../../windows.js"
     import { IMAGES, AVATARS, imageStyle, imageSticker, avatarOf } from "./social-media.js"
     import { photoUrl, pickImageFile, imageFromPaste, prepareImage } from "./image-upload.js"
@@ -393,6 +394,7 @@
             },
         },
         methods: {
+            laptopIcon,
             avatar: function (i) {
                 return avatarOf(i)
             },

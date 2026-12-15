@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 242 242">
+<!-- ICONS-v2 (15.12.2026): Tablet-App „Einsatz“ – eigene Gestaltung, kein echtes Behördensiegel/Markenlogo -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#dc2626"/><stop offset="1" stop-color="#3f0a0a"/></linearGradient>
+<pattern id="tx" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="12" fill="#fff" fill-opacity="0.035"/></pattern>
+<radialGradient id="hl" cx="0.5" cy="0.05" r="0.75"><stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<filter id="sh" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="7" stdDeviation="6" flood-color="#000" flood-opacity="0.45"/></filter>
+</defs>
+<rect width="242" height="242" rx="44" fill="url(#bg)"/>
+<rect width="242" height="242" rx="44" fill="url(#tx)"/>
+<rect width="242" height="242" rx="44" fill="url(#hl)"/>
+<g filter="url(#sh)">
+
+<g stroke="#fff" stroke-opacity="0.18" stroke-width="2"><path d="M36 30V212M30 36H212"/><path d="M70 30V212M30 70H212"/><path d="M104 30V212M30 104H212"/><path d="M138 30V212M30 138H212"/><path d="M172 30V212M30 172H212"/><path d="M206 30V212M30 206H212"/></g>
+<path d="M40 150C80 120 100 170 140 140S190 110 210 120" stroke="#fde68a" stroke-width="8" fill="none" opacity="0.5"/>
+<ellipse cx="121" cy="184" rx="60" ry="14" fill="none" stroke="#fff" stroke-width="4" opacity="0.45"/>
+<ellipse cx="121" cy="184" rx="34" ry="8" fill="none" stroke="#fff" stroke-width="4" opacity="0.8"/>
+<path d="M121 184C90.76 142 70.6 119.60000000000001 70.6 94.4a50.4 50.4 0 0 1 100.8 0c0 25.2 -20.16 56 -50.4 89.6Z" fill="#fff"/><circle cx="121" cy="94.4" r="21.2" fill="#dc2626"/>
+<text x="121" y="107" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="40" fill="#fff" >!</text>
+</g>
+<rect x="2" y="2" width="238" height="238" rx="42" fill="none" stroke="#fff" stroke-opacity="0.22" stroke-width="3"/>
+<rect x="6" y="6" width="230" height="230" rx="38" fill="none" stroke="#000" stroke-opacity="0.25" stroke-width="2"/>
+</svg>

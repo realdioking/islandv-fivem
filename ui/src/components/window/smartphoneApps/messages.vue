@@ -187,9 +187,9 @@
                 mp.trigger('smartphone_requestChat', chatID)
             },
             path: function (img) {
-                // Navigation-Icon kommt aus smartphone-Ordner
+                // Navigation-Icon: ICONS-v2 15.12.2026 auf die neue SVG umgestellt (vorher icons/smartphone/navigation.png)
                 if (img === 'navigation') {
-                    return 'icons/smartphone/navigation.png'
+                    return 'icons/v2/smartphone/navigation.svg'
                 }
                 
                 // Mapping für Emoji-Dateinamen (Code verwendet klein, Dateien sind groß geschrieben)

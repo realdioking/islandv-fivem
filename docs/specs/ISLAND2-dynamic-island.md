@@ -52,3 +52,22 @@ const slide = el.querySelector && (isNew ? el.querySelector("[data-slide]") : (p
 `tests/ui-island.test.ts` (Lauftext-Logik mit Zeitgeber, Breite/Farbe, Übergänge, Island im Handy, Klickziel, sofortige
 Meldung, Anruf-App-Ansicht, Startbildschirm); `tests/ui-theme.test.ts`, `tests/client/ui-components.test.ts` grün;
 `gen-ui-theme --check` grün.
+
+## ISLAND3 / ICONS-v2 (15.12.2026, Folgeauftrag)
+
+**Island bei Nachrichten anklickbar** (beide Designs, Island im geöffneten Handy):
+- Server `phone/apps.ts` `deliver`: `smartphone_insertNewText` erhält als 4. Wert die Absendernummer
+  (`name, text, chatId, number`; Standort-SMS weiter ohne Chat-ID → `null`, damit die offene Chatansicht sie wie bisher
+  nicht einfügt). Systemnachrichten (Bank, Lotto, Saison, Wettbewerbe: Chat-ID `-1`) bleiben unverändert.
+- Client `modules/phone-island.ts`: `PhoneIsland.message(title, text, kind, target)` mit `kind` `sms`/`group` und
+  `target` = Absendernummer bzw. Gruppen-ID (`messageTarget`, sonst 0).
+- `Smartphone.vue` `openLive`: SMS → Nachrichten-App + `smartphone_getChat(nummer)` (gleicher Weg wie „Nachricht“ in
+  den Kontakten; ohne Nummer nur die Chatliste). Gruppe → Gruppen-App + `groups_open(id)`.
+- Offen: Die **erste** SMS eines neuen Chats (`sendNewSms`) löst beim Empfänger wie bisher kein `insertNewText` aus –
+  also auch keine Island (Bestandsverhalten, nicht geändert).
+
+**Handy-App-Bilder v2** (Betreiberfreigabe, beide Designs): `appImage(img)` → `icons/v2/smartphone/<basisname>.svg`
+(`home_button.png` weiter über `path()`). Die SVG bringt Kachel/Rundung mit → `border-radius:0`, kein Kasten-Schatten,
+im Design „Neu“ `drop-shadow` entlang der Form. Fehlt ein Bild (`@error`): Design „Neu“ die bisherige Symbol-Kachel
+(`APP_ICONS`), sonst eine leere Kachel. `messages.vue` Navigation-Symbol → `icons/v2/smartphone/navigation.svg`.
+Nicht umgestellt: `hud/Smartphone.vue` (alte, nicht eingebundene HUD-Variante mit `icons/smartphone/`).

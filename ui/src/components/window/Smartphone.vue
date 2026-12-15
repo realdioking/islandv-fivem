@@ -45,11 +45,13 @@
                     <div class="d-flex flex-row flex-wrap">
                         <div class="d-flex flex-column" v-for="app in mobileApp" :key="app.id">
                             <button class="sp_phone_btn_null_apps" @click="show(app.window)">
-                                <!-- Design „Neu“: einheitliche App-Kacheln mit Symbol; unbekannte Apps behalten ihr Bild -->
-                                <div v-if="$theme.current === 'new' && appIcon(app.window)" class="sp_phone_icon spn_icon" :style="appIcon(app.window).style">
+                                <!-- ICONS-v2 15.12.2026 (Betreiberfreigabe): App-Bilder in beiden Designs aus icons/v2/smartphone (SVG mit eigener
+                                     Kachel/Rundung). Fehlt ein Bild: Design „Neu“ die bisherige Symbol-Kachel (APP_ICONS), sonst leere Kachel. -->
+                                <img v-if="!missingIcons[app.image]" class="sp_phone_icon sp_app_svg" :src="appImage(app.image)" alt="" @error="iconMissing(app.image)">
+                                <div v-else-if="$theme.current === 'new' && appIcon(app.window)" class="sp_phone_icon spn_icon" :style="appIcon(app.window).style">
                                     <i :class="appIcon(app.window).icon"></i>
                                 </div>
-                                <img v-else class="sp_phone_icon" :src="path(app.image)">
+                                <div v-else class="sp_phone_icon sp_icon_empty"></div>
                             </button>
                             <div class="sp_phone_icon_text">{{ app.name }}</div>
                         </div>
@@ -141,6 +143,8 @@ export default Windows.register({
             wallpaperId: 0,
             /** ISLAND2 15.12.2026: Dynamic Island des HUD (hud/PhoneIsland.vue, immer eingehängt) – Quelle für Anruf/Nachricht */
             island: null,
+            /** ICONS-v2 15.12.2026: App-Bilder, die nicht geladen werden konnten (Bildname → true) */
+            missingIcons: {},
         }
     },
     computed: {
@@ -149,7 +153,9 @@ export default Windows.register({
         live() {
             const pi = this.island
             if (!pi || pi.mode === "idle") return null
-            return { mode: pi.mode, shown: pi.shown, msgKey: pi.msgKey, clickable: pi.mode !== "message" }
+            // ISLAND3 15.12.2026: Nachrichten sind anklickbar, sobald ihre Art bekannt ist (SMS / Gruppe)
+            const msg = pi.mode === "message" ? pi.current : null
+            return { mode: pi.mode, shown: pi.shown, msgKey: pi.msgKey, clickable: pi.mode !== "message" || !!(msg && msg.kind) }
         },
     },
     methods: {
@@ -157,15 +163,28 @@ export default Windows.register({
         mainPage() { this.window = "homescreen"; this.getTime() },
         /**
          * ISLAND2 15.12.2026: Klick auf die Island bei Anruf/Klingeln → laufendes Anruffenster (1:1: Telefon-App, die ohne
-         * Umweg die Anrufansicht zeigt; Gruppenanruf: Gruppen-App mit Anrufleiste). Nachrichten: keine Aktion.
+         * Umweg die Anrufansicht zeigt; Gruppenanruf: Gruppen-App mit Anrufleiste).
+         * ISLAND3 15.12.2026: Nachricht → SMS: Nachrichten-App mit dem Chat des Absenders (smartphone_getChat wie „Nachricht“
+         * in den Kontakten; ohne Nummer, z. B. Bank/Lotto: Chatliste). Gruppe: Gruppen-App mit dieser Gruppe (groups_open).
          */
         openLive() {
             const pi = this.island
             if (!pi || !this.live || !this.live.clickable) return
-            this.show(pi.call.state ? "phoneCall" : "groups")
+            const msg = this.live.mode === "message" ? pi.current : null
+            if (!msg) return this.show(pi.call.state ? "phoneCall" : "groups")
+            if (msg.kind === "group") {
+                this.show("groups")
+                if (msg.target > 0) mp.trigger("groups_open", msg.target)
+            } else {
+                this.show("messages")
+                if (msg.target > 0) mp.trigger("smartphone_getChat", msg.target)
+            }
         },
         setApps(apps) { this.mobileApp = JSON.parse(JSON.stringify(apps)) },
         path(img) { return 'icons/smartphone/' + img },
+        /** ICONS-v2 15.12.2026: App-Bild aus appList (z. B. call.png / groups.svg) → icons/v2/smartphone/<basisname>.svg; home_button.png bleibt über path() */
+        appImage(img) { return 'icons/v2/smartphone/' + String(img || '').replace(/\.(png|svg)$/, '') + '.svg' },
+        iconMissing(img) { this.missingIcons = Object.assign({}, this.missingIcons, { [img]: true }) }, // ohne $set (Vue 3)
         getTime() {
             const now = new Date()
             this.time = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
@@ -328,6 +347,13 @@ body.theme-new .sp_phone_icon {
     box-shadow: 0 0.4vh 1vh rgba(0, 0, 0, 0.35);
     transition: transform 0.12s ease;
 }
+/* ICONS-v2 15.12.2026: Die SVG bringt Kachel, Rundung (rx 54/242) und Innenkante mit – keine zweite Rundung, kein
+   Kasten-Schatten; im Design „Neu“ nur ein Schatten entlang der Kachelform (drop-shadow). Beide Designs. */
+.sp_phone_icon.sp_app_svg { border-radius: 0; object-fit: contain; display: block; }
+body.theme-new .sp_phone_icon.sp_app_svg { border-radius: 0; box-shadow: none; filter: drop-shadow(0 0.35vh 0.6vh rgba(0, 0, 0, 0.35)); }
+/* Bild fehlt: leere, dezente Kachel statt kaputtem Bild */
+.sp_phone_icon.sp_icon_empty { background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 22%; box-sizing: border-box; }
+body.theme-new .sp_phone_icon.sp_icon_empty { border-radius: 22%; box-shadow: none; }
 body.theme-new .spn_icon {
     display: flex;
     align-items: center;

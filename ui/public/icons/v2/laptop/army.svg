@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 242 242">
+<!-- ICONS-v2 (15.12.2026): Tablet-App „U.S.ARMY“ – eigene Gestaltung, kein echtes Behördensiegel/Markenlogo -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#556b2f"/><stop offset="1" stop-color="#1a2109"/></linearGradient>
+<pattern id="tx" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="12" fill="#fff" fill-opacity="0.035"/></pattern>
+<radialGradient id="hl" cx="0.5" cy="0.05" r="0.75"><stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<filter id="sh" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="7" stdDeviation="6" flood-color="#000" flood-opacity="0.45"/></filter>
+</defs>
+<rect width="242" height="242" rx="44" fill="url(#bg)"/>
+<rect width="242" height="242" rx="44" fill="url(#tx)"/>
+<rect width="242" height="242" rx="44" fill="url(#hl)"/>
+<g filter="url(#sh)">
+
+<g fill="#a3b18a"><ellipse cx="62" cy="150" rx="7" ry="13" transform="rotate(-40 62 150)"/><ellipse cx="180" cy="150" rx="7" ry="13" transform="rotate(40 180 150)"/><ellipse cx="64" cy="132" rx="7" ry="13" transform="rotate(-30 64 132)"/><ellipse cx="178" cy="132" rx="7" ry="13" transform="rotate(30 178 132)"/><ellipse cx="66" cy="114" rx="7" ry="13" transform="rotate(-20 66 114)"/><ellipse cx="176" cy="114" rx="7" ry="13" transform="rotate(20 176 114)"/><ellipse cx="68" cy="96" rx="7" ry="13" transform="rotate(-10 68 96)"/><ellipse cx="174" cy="96" rx="7" ry="13" transform="rotate(10 174 96)"/><ellipse cx="70" cy="78" rx="7" ry="13" transform="rotate(0 70 78)"/><ellipse cx="172" cy="78" rx="7" ry="13" transform="rotate(0 172 78)"/><ellipse cx="72" cy="60" rx="7" ry="13" transform="rotate(10 72 60)"/><ellipse cx="170" cy="60" rx="7" ry="13" transform="rotate(-10 170 60)"/></g>
+<circle cx="121" cy="100" r="54" fill="#d6c9a0"/><circle cx="121" cy="100" r="45" fill="#2f3a14"/>
+<polygon points="121,64 129.8,89.9 157.1,90.3 135.3,106.6 143.3,132.7 121,117 98.7,132.7 106.7,106.6 84.9,90.3 112.2,89.9" fill="#fff"/>
+<path d="M92 160l29 12 29-12" fill="none" stroke="#d6c9a0" stroke-width="7" stroke-linejoin="round"/>
+<path d="M34 176H208L196 194L208 212H34L46 194Z" fill="#2f3a14" stroke="#d6c9a0" stroke-width="3" stroke-linejoin="round"/>
+<text x="121" y="203.36" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="26" fill="#e9dfbf" letter-spacing="2">ARMY</text>
+</g>
+<rect x="2" y="2" width="238" height="238" rx="42" fill="none" stroke="#fff" stroke-opacity="0.22" stroke-width="3"/>
+<rect x="6" y="6" width="230" height="230" rx="38" fill="none" stroke="#000" stroke-opacity="0.25" stroke-width="2"/>
+</svg>

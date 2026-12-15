@@ -21,6 +21,9 @@ ui/public/icons/**
 !ui/public/icons/items/valuables/ring.svg
 !ui/public/icons/items/valuables/watch.svg
 !ui/public/icons/items/valuables/luxurywatch.svg
+# ICONS-v2 (15.12.2026): eigene, selbst gezeichnete Handy-/Tablet-App-Symbole werden versioniert (docs/specs/ICONS-v2.md)
+!ui/public/icons/v2/
+!ui/public/icons/v2/**
 ui/public/sounds/
 .tmp/
 

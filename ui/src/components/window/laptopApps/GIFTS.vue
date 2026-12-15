@@ -4,7 +4,7 @@
             <div id="gifts_app">
                 <div class="support_comp_content_home">
                     <div class="support_comp_top_bar">
-                        <div class="support_comp_title"><img class="support_comp_logo" v-bind:src="path('support.png')"> GIFTS</div>
+                        <div class="support_comp_title"><img class="support_comp_logo" v-bind:src="path('gifts.svg')"> GIFTS</div>
                     </div>
                     <div class="support_comp_sub_bar">
                         <button v-on:click="makeActive('createActive')" :class="['support_comp_nav_item flex-fill', { 'active': isActiveTab('createActive') }]">
@@ -114,6 +114,7 @@
 </template>
 
 <script>
+    import { laptopIcon } from "./laptop-icon.js" // ICONS-v2 15.12.2026: neue Tablet-Symbole (icons/v2/laptop)
     import Windows from "../../windows.js"
 
     export default Windows.register({
@@ -149,7 +150,7 @@
             }
         },
         methods: {
-            path(img) { return 'icons/laptop/' + img },
+            path(img) { return laptopIcon(img) },
             isActiveTab(val) { return this.choice === val },
             makeActive(val) {
                 this.choice = val

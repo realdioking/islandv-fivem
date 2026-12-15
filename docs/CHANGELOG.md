@@ -9,6 +9,16 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+
+## 15.12.2026 – Neue App-Icons, Island bei Nachrichten, Einsatz-Zugriff änderbar
+
+- Neu: überarbeitete, detailreichere App-Symbole für Handy und Tablet (selbst gezeichnet, `ui/public/icons/v2`, Generator `scripts/gen-icons-v2.mjs`), in beiden Designs; eigene Abzeichen je Fraktion, GOV ≠ Army, Support ≠ GIFTS; Ringle-Item hat ein Symbol. Tablet-Symbole ca. 60 % kleiner (Alt 8, Neu 11 je Reihe).
+- Neu: Klick auf die Dynamic Island bei einer SMS öffnet den Chat mit dem Absender, bei einer Gruppennachricht die Gruppe; Systemnachrichten die Chatliste.
+- Behoben: SMS über „Neue SMS“ (auch die erste eines neuen Chats) lösten beim Empfänger keinen Hinweis/keine Island aus (auch im RageMP-Original).
+- Geändert: Einsatz-Glocke alarmiert bei GOV nur Mitglieder im Special Duty (SAPD, FIB, Army wie bisher).
+- Geändert: Special Units – Commander ernennen ab Rang 10 und als Chief (`specialUnit.commanderAssignMinRank`), Chief ab Rang 12.
+- Neu: Zugriff der Staatsfraktionen beim Bearbeiten eines Einsatzes änderbar; Fraktionen ohne Zugriff verlieren den Einsatz, ihre Streifen werden ausgetragen (Special-Streifen ausgenommen).
+
 ## 15.12.2026 – Akte in Klärung, Special Units, Einsatz behördenübergreifend, Layout, Dynamic Island
 
 - Geändert: „Fallüberprüfung“ heißt „Akte in Klärung“. Jeder Beamte der Behörde im Dienst darf sie setzen/aufheben (Begründung Pflicht, eigene Akte ausgeschlossen); befristet (`akte.clarifyHours` 72 h, `akte.clarifyMaxTimes` 1×, nicht verlängerbar; Ablauf ohne Tick). Person bleibt auf der Gesucht-Liste (Vermerk „Akte in Klärung“). V100 (mit Sicherung).

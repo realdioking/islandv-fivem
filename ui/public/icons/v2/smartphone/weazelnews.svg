@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 242 242">
+<!-- ICONS-v2 (15.12.2026): Handy-App „Weazel News“ – eigene Gestaltung, kein fremdes Logo -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#475569"/><stop offset="1" stop-color="#0b1120"/></linearGradient>
+<radialGradient id="hl" cx="0.28" cy="0.18" r="0.85"><stop offset="0" stop-color="#fff" stop-opacity="0.32"/><stop offset="0.6" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<filter id="sh" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#000" flood-opacity="0.35"/></filter>
+<pattern id="mesh" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.4" fill="#374151"/></pattern></defs>
+<rect width="242" height="242" rx="54" fill="url(#bg)"/>
+<rect width="242" height="242" rx="54" fill="url(#hl)"/>
+<g filter="url(#sh)">
+
+<rect x="40" y="62" width="116" height="134" rx="8" fill="#f8fafc"/>
+<rect x="40" y="62" width="116" height="30" rx="8" fill="#dc2626"/><rect x="40" y="84" width="116" height="8" fill="#dc2626"/>
+<text x="98" y="85" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="22" fill="#fff" letter-spacing="2">NEWS</text>
+<rect x="52" y="102" width="44" height="34" rx="3" fill="#cbd5e1"/>
+<g fill="#94a3b8"><rect x="102" y="104" width="44" height="5" rx="2.5"/><rect x="102" y="116" width="44" height="5" rx="2.5"/><rect x="102" y="128" width="34" height="5" rx="2.5"/>
+<rect x="52" y="146" width="94" height="5" rx="2.5"/><rect x="52" y="158" width="94" height="5" rx="2.5"/><rect x="52" y="170" width="70" height="5" rx="2.5"/></g>
+<rect x="166" y="138" width="14" height="64" rx="6" fill="#111827"/>
+<rect x="152" y="116" width="42" height="30" rx="5" fill="#dc2626"/><text x="173" y="138" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="18" fill="#fff" >WN</text>
+<circle cx="173" cy="92" r="26" fill="#9ca3af"/><circle cx="173" cy="92" r="26" fill="url(#mesh)"/><path d="M158 80a20 20 0 0 1 14-8" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity="0.7"/>
+</g>
+<path d="M0 54A54 54 0 0 1 54 0H188A54 54 0 0 1 242 54V92C170 116 72 116 0 92Z" fill="url(#gl)" opacity="0.45"/>
+<rect x="1.5" y="1.5" width="239" height="239" rx="52.5" fill="none" stroke="#fff" stroke-opacity="0.25" stroke-width="3"/>
+</svg>

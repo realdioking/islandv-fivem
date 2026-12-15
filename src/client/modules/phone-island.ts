@@ -19,6 +19,12 @@ export function phoneRinging(): boolean {
   return ringing || groupRinging;
 }
 
+/** ISLAND3 15.12.2026: Ziel einer Island-Nachricht (Absendernummer / Gruppen-ID); alles andere → 0 (nur App-Liste öffnen) */
+export function messageTarget(value: unknown): number {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+}
+
 export function initPhoneIsland(): void {
   onEvent('smartphone_island', (has: boolean) => island('setPhone', [Boolean(has)]));
   onEvent('smartphone_setSettings', (flightMode: boolean) => island('setFlight', [Boolean(flightMode)]));
@@ -48,9 +54,13 @@ export function initPhoneIsland(): void {
   });
 
   // Nachrichten
-  onEvent('smartphone_insertNewText', (name: string, text: string) => island('message', [String(name), String(text)]));
-  onEvent('groups_newMessage', (_id: number, name: string, text: string, _time: string, system: boolean, group?: string) => {
-    if (!system) island('message', [`${String(group ?? 'Gruppe')} · ${String(name)}`, String(text)]);
+  // ISLAND3 15.12.2026: Art + Ziel mitgeben – Klick auf die Island im offenen Handy öffnet den SMS-Chat des Absenders
+  // (Nummer, 0 = Systemnachricht → Chatliste) bzw. die Gruppe (ID). Siehe messageTarget.
+  onEvent('smartphone_insertNewText', (name: string, text: string, _chatId?: number | null, number?: number) =>
+    island('message', [String(name), String(text), 'sms', messageTarget(number)]),
+  );
+  onEvent('groups_newMessage', (id: number, name: string, text: string, _time: string, system: boolean, group?: string) => {
+    if (!system) island('message', [`${String(group ?? 'Gruppe')} · ${String(name)}`, String(text), 'group', messageTarget(id)]);
   });
 
   let open = false;

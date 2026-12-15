@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 242 242">
+<!-- ICONS-v2 (15.12.2026): Handy-App „Einstellungen“ – eigene Gestaltung, kein fremdes Logo -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9ca3af"/><stop offset="1" stop-color="#374151"/></linearGradient>
+<radialGradient id="hl" cx="0.28" cy="0.18" r="0.85"><stop offset="0" stop-color="#fff" stop-opacity="0.32"/><stop offset="0.6" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<filter id="sh" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#000" flood-opacity="0.35"/></filter>
+</defs>
+<rect width="242" height="242" rx="54" fill="url(#bg)"/>
+<rect width="242" height="242" rx="54" fill="url(#hl)"/>
+<g filter="url(#sh)">
+
+<path d="M158.7 102.2L160.4 109L173.6 110.8L173.6 125.2L160.4 127L158.7 133.8L156 140.4L165.7 149.5L157.2 161.2L145.5 154.9L140.1 159.4L134.1 163.2L136.5 176.2L122.8 180.7L117.1 168.7L110 169.2L102.9 168.7L97.2 180.7L83.5 176.2L85.9 163.2L79.9 159.4L74.5 154.9L62.8 161.2L54.3 149.5L64 140.4L61.3 133.8L59.6 127L46.4 125.2L46.4 110.8L59.6 109L61.3 102.2L64 95.6L54.3 86.5L62.8 74.8L74.5 81.1L79.9 76.6L85.9 72.8L83.5 59.8L97.2 55.3L102.9 67.3L110 66.8L117.1 67.3L122.8 55.3L136.5 59.8L134.1 72.8L140.1 76.6L145.5 81.1L157.2 74.8L165.7 86.5L156 95.6Z" fill="#f3f4f6"/><circle cx="110" cy="118" r="35.8" fill="none" stroke="#000" stroke-opacity="0.12" stroke-width="5"/><circle cx="110" cy="118" r="20.5" fill="#6b7280"/>
+<path d="M198.8 170.6L199.6 173.8L205.8 174.6L205.8 181.4L199.6 182.2L198.8 185.4L197.6 188.5L202.1 192.8L198.1 198.3L192.6 195.3L190.1 197.4L187.3 199.2L188.4 205.3L182 207.4L179.3 201.8L176 202L172.7 201.8L170 207.4L163.6 205.3L164.7 199.2L161.9 197.4L159.4 195.3L153.9 198.3L149.9 192.8L154.4 188.5L153.2 185.4L152.4 182.2L146.2 181.4L146.2 174.6L152.4 173.8L153.2 170.6L154.4 167.5L149.9 163.2L153.9 157.7L159.4 160.7L161.9 158.6L164.7 156.8L163.6 150.7L170 148.6L172.7 154.2L176 154L179.3 154.2L182 148.6L188.4 150.7L187.3 156.8L190.1 158.6L192.6 160.7L198.1 157.7L202.1 163.2L197.6 167.5Z" fill="#d1d5db"/><circle cx="176" cy="178" r="16.8" fill="none" stroke="#000" stroke-opacity="0.12" stroke-width="5"/><circle cx="176" cy="178" r="9.6" fill="#4b5563"/>
+</g>
+<path d="M0 54A54 54 0 0 1 54 0H188A54 54 0 0 1 242 54V92C170 116 72 116 0 92Z" fill="url(#gl)" opacity="0.45"/>
+<rect x="1.5" y="1.5" width="239" height="239" rx="52.5" fill="none" stroke="#fff" stroke-opacity="0.25" stroke-width="3"/>
+</svg>

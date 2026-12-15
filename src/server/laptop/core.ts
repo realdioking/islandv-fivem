@@ -43,16 +43,20 @@ export interface LaptopApp {
   icon: string;
 }
 
-/** Fraktions-App je Staatsfraktion (für die gegenseitige Einsicht, state-cross.ts) */
+/**
+ * Fraktions-App je Staatsfraktion (für die gegenseitige Einsicht, state-cross.ts).
+ * ICONS-v2 15.12.2026: Symbolnamen = Dateien unter ui/public/icons/v2/laptop (*.svg, docs/specs/ICONS-v2.md);
+ * GOV und U.S.ARMY teilten sich bisher usms.png, GIFTS nutzte support.png – jetzt eigene Symbole.
+ */
 const STATE_APPS: [number, [string, string, string]][] = [
-  [1, ['SAMD', 'LSMC', 'lsmc.png']],
-  [2, ['SAPD', 'LSPD', 'lspd.png']],
-  [3, ['FIB', 'FIB', 'fib.png']],
-  [4, ['DMV', 'DRIVING', 'dmv.png']],
-  [6, ['GOV', 'GOVERMENT', 'usms.png']],
-  [7, ['U.S.ARMY', 'ARMY', 'usms.png']],
+  [1, ['SAMD', 'LSMC', 'lsmc.svg']],
+  [2, ['SAPD', 'LSPD', 'lspd.svg']],
+  [3, ['FIB', 'FIB', 'fib.svg']],
+  [4, ['DMV', 'DRIVING', 'dmv.svg']],
+  [6, ['GOV', 'GOVERMENT', 'goverment.svg']],
+  [7, ['U.S.ARMY', 'ARMY', 'army.svg']],
 ];
-// 12.12.2026: Abzeichen als SVG (im Original fehlten die PNGs); echte Logos einfach unter ui/public/icons/laptop ersetzen
+// 12.12.2026: Abzeichen als SVG (im Original fehlten die PNGs); seit ICONS-v2 (15.12.2026) unter ui/public/icons/v2/laptop
 const DARKNET_ICON: Record<number, string> = { 12: 'LCN.svg', 13: 'LSV.svg', 14: 'FYB.svg', 31: 'highroll.svg' };
 
 export function laptopApps(c: Character, admin: number, businessName?: string): LaptopApp[] {
@@ -60,20 +64,20 @@ export function laptopApps(c: Character, admin: number, businessName?: string): 
   const f = c.fractionId;
   if (c.inv.getItemAmount(LAPTOP_ITEM) > 0) {
     if (c.duty) {
-      if (f === 1 || f === 3 || (f >= 2 && f <= 10 && c.fmedic)) apps.push(['SAMD', 'LSMC', 'lsmc.png']);
-      if (f === 2 || f === 3 || f === 6 || f === 7) apps.push(['SAPD', 'LSPD', 'lspd.png']);
-      if (((f === 2 || f === 6 || f === 7) && c.fracRank >= 12) || f === 3) apps.push(['FIB', 'FIB', 'fib.png']);
-      if (f === 4 || f === 3) apps.push(['DMV', 'DRIVING', 'dmv.png']);
+      if (f === 1 || f === 3 || (f >= 2 && f <= 10 && c.fmedic)) apps.push(['SAMD', 'LSMC', 'lsmc.svg']);
+      if (f === 2 || f === 3 || f === 6 || f === 7) apps.push(['SAPD', 'LSPD', 'lspd.svg']);
+      if (((f === 2 || f === 6 || f === 7) && c.fracRank >= 12) || f === 3) apps.push(['FIB', 'FIB', 'fib.svg']);
+      if (f === 4 || f === 3) apps.push(['DMV', 'DRIVING', 'dmv.svg']);
       // BUG-79: Im Bestand waren die Bezeichnungen vertauscht und ARMY.vue nie eingebunden – GOV (6) verwaltete sich über
       // „U.S.ARMY“, die Army (7) landete auf der GOV-Seite ohne eigene Verwaltung. Jetzt: „GOV“ = GOV-Seite (eigene Leitung
       // + Übersicht für 2/3/7), „U.S.ARMY“ = ARMY-Seite (eigene Leitung + Übersicht für 2/3/6). Rangschwellen unverändert.
       // 13.12.2026 (Betreiberwunsch): GOV sieht die GOV-App und die Army die ARMY-App in jedem Rang (wie SAPD die LSPD-App);
       // Leitungsaktionen prüfen den Rang weiterhin serverseitig (state-app.ts). Fremdeinsicht unverändert ab Rang 12.
-      if (f === 6 || f === 3 || ((f === 2 || f === 7) && c.fracRank >= 12)) apps.push(['GOV', 'GOVERMENT', 'usms.png']);
-      if (f === 7 || f === 3 || ((f === 2 || f === 6) && c.fracRank >= 12)) apps.push(['U.S.ARMY', 'ARMY', 'usms.png']);
+      if (f === 6 || f === 3 || ((f === 2 || f === 7) && c.fracRank >= 12)) apps.push(['GOV', 'GOVERMENT', 'goverment.svg']);
+      if (f === 7 || f === 3 || ((f === 2 || f === 6) && c.fracRank >= 12)) apps.push(['U.S.ARMY', 'ARMY', 'army.svg']);
       if (((f === 2 || f === 3 || f === 6 || f === 7) && c.fracRank >= 10) || c.specialduty || c.swatchief || c.hrtchief || c.sfchief || c.secrservchief || isUnitCommander(c)) {
         // 13.12.2026: auch Commander der Unit (fraction/special-unit.ts, wie laptop/special.ts specialAccess)
-        apps.push(['Special Units', 'SPECIAL', 'hacker.png']);
+        apps.push(['Special Units', 'SPECIAL', 'hacker.svg']);
       }
       // Leitung ab Rang 10 einer Staatsfraktion: Apps der anderen Staatsfraktionen (nur Übersicht + Streifen)
       for (const [fid, entry] of STATE_APPS) {
@@ -85,24 +89,24 @@ export function laptopApps(c: Character, admin: number, businessName?: string): 
     }
     if (f >= 11) {
       const fr = fractionById(f);
-      if (fr) apps.push([fr.name, 'DARKNET', DARKNET_ICON[f] ?? 'darknet.png']);
+      if (fr) apps.push([fr.name, 'DARKNET', DARKNET_ICON[f] ?? 'darknet.svg']);
     }
     if (c.inBusiness) {
-      if (businessName !== undefined) apps.push([businessName, 'COMPANY', 'company.png']);
+      if (businessName !== undefined) apps.push([businessName, 'COMPANY', 'company.svg']);
     }
-    if (rankAllowed(SUPPORT_RIGHTS.use, admin) && c.toggleChat) apps.push(['Support Computer', 'SUPPORT', 'support.png']);
-    apps.push(['E-Mail', 'EMAIL', 'email.svg'], ['Fahrzeuge', 'VEHICLES', 'vehicles.png']);
+    if (rankAllowed(SUPPORT_RIGHTS.use, admin) && c.toggleChat) apps.push(['Support Computer', 'SUPPORT', 'support.svg']);
+    apps.push(['E-Mail', 'EMAIL', 'email.svg'], ['Fahrzeuge', 'VEHICLES', 'vehicles.svg']);
     // 12.12.2026: Marktplatz/Kleinanzeigen für alle mit Tablet (laptop/market.ts)
-    apps.push(['Marktplatz', 'MARKET', 'vbay.png']);
+    apps.push(['Marktplatz', 'MARKET', 'vbay.svg']);
     // 13.12.2026: Justiz (Anwälte, Kautionen, Durchsuchungsbeschlüsse) für alle mit Tablet (justice/app.ts)
     apps.push(['Justiz', 'JUSTICE', 'justice.svg']);
     // 13.12.2026 CRIME1: anonymes Auftragsbrett für Gangs/Mafia und (Einstellung) Zivilisten (crime/contracts.ts)
     if (contractsAppVisible(c)) apps.push(['Auftragsbrett', 'CONTRACTS', 'contracts.svg']);
     // 13.12.2026: IslaPic – Foto-/Social-App für alle mit Tablet (laptop/social.ts)
     apps.push(['IslaPic', 'SOCIAL', 'islapic.svg']);
-    if (rankAllowed(GIFTS_RIGHTS.gifts, admin)) apps.push(['GIFTS', 'GIFTS', 'support.png']);
+    if (rankAllowed(GIFTS_RIGHTS.gifts, admin)) apps.push(['GIFTS', 'GIFTS', 'gifts.svg']);
   } else if (rankAllowed(R.supportAppWithoutItem, admin)) {
-    apps.push(['Support Computer', 'SUPPORT', 'support.png']);
+    apps.push(['Support Computer', 'SUPPORT', 'support.svg']);
   }
   return apps.map(([appName, page, icon], id) => ({ id, appName, page, icon }));
 }

@@ -165,6 +165,29 @@ export function updateEinsatz(id: number, name: string, cap: number): void {
   e.name = name;
   e.cap = cap;
 }
+/**
+ * SPECIAL-Verwaltung/Einsatz 15.12.2026 (Betreiberwunsch „Einsatz-Zugriff … Doch änderbar machen“): Zugriffsliste ändern.
+ * Liste wird wie beim Anlegen normalisiert (anlegende Fraktion immer dabei). Anmeldungen von Streifen einer Fraktion, die
+ * keinen Zugriff mehr hat, werden entfernt – sie könnte sich sonst weder sehen noch austragen und hielte Plätze (Cap) fest.
+ * Ausgenommen: Special-Streifen (createdInSpecial), deren Mitglieder sehen Einsätze von SAPD/FIB/GOV/Army unabhängig von der
+ * Liste (laptop/einsatz.ts canSeeEinsatz, gtf). Streifen, die es nicht mehr gibt, bleiben unverändert eingetragen.
+ * Rückgabe: alte Liste und entfernte Anmeldungen (für Broadcast/Protokoll).
+ */
+export function setEinsatzAccess(id: number, requested: readonly number[]): { old: number[]; removed: EinsatzStreife[] } | undefined {
+  const e = einsatzById(id);
+  if (!e) return undefined;
+  const old = [...e.access];
+  e.access = normalizeEinsatzAccess(e.fractionID, false, requested);
+  e.isFactionInternal = e.access.length === 1 && e.access[0] === e.fractionID;
+  const removed: EinsatzStreife[] = [];
+  e.registeredStreifen = e.registeredStreifen.filter((r) => {
+    const s = streifenById(r.streifenId);
+    if (!s || e.access.includes(s.fractionID) || wasCreatedInSpecial(s.id)) return true;
+    removed.push(r);
+    return false;
+  });
+  return { old, removed };
+}
 export function deleteEinsatz(id: number): void {
   const i = einsaetze.findIndex((e) => e.id === id);
   if (i >= 0) einsaetze.splice(i, 1);

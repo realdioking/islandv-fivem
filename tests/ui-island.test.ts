@@ -128,3 +128,92 @@ describe('Anruf-App während eines Anrufs', () => {
     expect(run(null)).toMatchObject({ window: 'number' });
   });
 });
+
+/**
+ * ISLAND3 / ICONS-v2 15.12.2026: Klick auf die Island bei Nachrichten (SMS → Chat des Absenders, Gruppe → Gruppe) und
+ * Handy-App-Bilder aus icons/v2/smartphone (beide Designs, Ersatzkachel bei fehlendem Bild).
+ */
+const methodBody = (src: string, head: string) => {
+  const start = src.indexOf(head);
+  return src.slice(start + head.length, src.indexOf('\n        },', start));
+};
+
+describe('ISLAND3: Island-Nachricht anklickbar', () => {
+  it('PhoneIsland.message merkt Art und Ziel (unbekannte Art → nicht anklickbar)', () => {
+    const src = ui('components/hud/PhoneIsland.vue');
+    const fn = new Function('title', 'text', 'kind', 'target', 'const MAX_QUEUE = 5;' + methodBody(src, 'message(title, text, kind, target) {'));
+    const vm = { queue: [] as Record<string, unknown>[], current: null, next() {} };
+    fn.call(vm, 'Max', 'Hi', 'sms', 555);
+    fn.call(vm, 'Clique · Anna', 'Yo', 'group', '7');
+    fn.call(vm, 'Alt', 'ohne Art');
+    fn.call(vm, 'X', 'Y', 'evil', -3);
+    expect(vm.queue).toEqual([
+      { title: 'Max', text: 'Hi', kind: 'sms', target: 555 },
+      { title: 'Clique · Anna', text: 'Yo', kind: 'group', target: 7 },
+      { title: 'Alt', text: 'ohne Art', kind: '', target: 0 },
+      { title: 'X', text: 'Y', kind: '', target: 0 },
+    ]);
+  });
+
+  it('Smartphone.openLive: SMS → Nachrichten-App + Chat, Gruppe → Gruppen-App + Gruppe, ohne Ziel nur die App', () => {
+    const src = ui('components/window/Smartphone.vue');
+    const live = new Function(methodBody(src, '        live() {'));
+    const open = new Function('mp', methodBody(src, '        openLive() {'));
+    const run = (pi: Record<string, unknown>) => {
+      const sent: unknown[][] = [];
+      const vm: Record<string, any> = { island: pi, shown: [] as string[] };
+      vm.show = (w: string) => vm.shown.push(w);
+      vm.live = live.call(vm);
+      open.call(vm, { trigger: (...a: unknown[]) => sent.push(a) });
+      return { shown: vm.shown, sent, clickable: vm.live && vm.live.clickable };
+    };
+    const msg = (current: unknown) => ({ mode: 'message', shown: current, msgKey: 1, call: { state: '' }, current });
+    expect(run(msg({ title: 'Max', text: 'Hi', kind: 'sms', target: 555 }))).toEqual({ shown: ['messages'], sent: [['smartphone_getChat', 555]], clickable: true });
+    expect(run(msg({ title: 'Bank', text: 'Rate', kind: 'sms', target: 0 }))).toEqual({ shown: ['messages'], sent: [], clickable: true });
+    expect(run(msg({ title: 'G · A', text: 'Yo', kind: 'group', target: 7 }))).toEqual({ shown: ['groups'], sent: [['groups_open', 7]], clickable: true });
+    expect(run(msg({ title: 'alt', text: 'x', kind: '', target: 0 }))).toEqual({ shown: [], sent: [], clickable: false });
+    // Anrufe wie ISLAND2
+    expect(run({ mode: 'call', shown: {}, msgKey: 0, call: { state: 'active' }, current: null })).toMatchObject({ shown: ['phoneCall'], sent: [] });
+    expect(run({ mode: 'ringing', shown: {}, msgKey: 0, call: { state: '' }, current: null })).toMatchObject({ shown: ['groups'], sent: [] });
+  });
+});
+
+describe('ICONS-v2: Handy-App-Bilder', () => {
+  const src = ui('components/window/Smartphone.vue');
+  it('jedes Bild aus phone/apps.ts appList hat eine SVG unter icons/v2/smartphone; Pfad über appImage', () => {
+    const oneLiner = (name: string) => src.match(new RegExp(name + '\\(img\\) \\{ (.*) \\},'))![1]!;
+    const appImage = new Function('img', oneLiner('appImage'));
+    const apps = readFileSync('src/server/phone/apps.ts', 'utf8');
+    const images = [...between(apps, 'export function appList', 'return apps.map').matchAll(/'([a-z]+\.(?:png|svg))'/g)].map((m) => m[1]!);
+    expect(images.length).toBeGreaterThanOrEqual(20);
+    for (const img of images) {
+      const path = String(appImage(img));
+      expect(path).toBe(`icons/v2/smartphone/${img.replace(/\.(png|svg)$/, '')}.svg`);
+      expect(() => readFileSync(`ui/public/${path}`)).not.toThrow();
+    }
+    expect(appImage('snake.png')).toBe('icons/v2/smartphone/snake.svg'); // Ringle-Item (Lücke geschlossen)
+    expect(src).toContain(`:src="path('home_button.png')"`);
+    expect(src).toContain("path(img) { return 'icons/smartphone/' + img },");
+  });
+
+  it('beide Designs zeigen die SVG; Ersatz bei fehlendem Bild; keine zweite Rundung/Kasten-Schatten; kein $set', () => {
+    expect(src).toContain('<img v-if="!missingIcons[app.image]" class="sp_phone_icon sp_app_svg" :src="appImage(app.image)" alt="" @error="iconMissing(app.image)">');
+    expect(src).toMatch(/<div v-else-if="\$theme\.current === 'new' && appIcon\(app\.window\)" class="sp_phone_icon spn_icon"/);
+    expect(src).toContain('<div v-else class="sp_phone_icon sp_icon_empty"></div>');
+    expect(src).toContain('.sp_phone_icon.sp_app_svg { border-radius: 0;');
+    expect(between(src, 'body.theme-new .sp_phone_icon.sp_app_svg {', '}')).toMatch(/border-radius: 0; box-shadow: none; filter: drop-shadow/);
+    expect(src).not.toContain('this.$set(');
+    const body = src.match(/iconMissing\(img\) \{ (.*) \},/)![1]!;
+    const vm = { missingIcons: { 'a.png': true } as Record<string, boolean> };
+    const before = vm.missingIcons;
+    new Function('img', body).call(vm, 'b.png');
+    expect(vm.missingIcons).toEqual({ 'a.png': true, 'b.png': true });
+    expect(vm.missingIcons).not.toBe(before); // neues Objekt → reaktiv auch ohne $set
+  });
+
+  it('Nachrichten-App: Navigation-Symbol aus v2', () => {
+    const msg = ui('components/window/smartphoneApps/messages.vue');
+    expect(msg).toContain("return 'icons/v2/smartphone/navigation.svg'");
+    expect(msg).not.toContain("return 'icons/smartphone/navigation.png'");
+  });
+});

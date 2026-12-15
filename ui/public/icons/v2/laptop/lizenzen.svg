@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 242 242">
+<!-- ICONS-v2 (15.12.2026): Tablet-App „Lizenzen“ – eigene Gestaltung, kein echtes Behördensiegel/Markenlogo -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#172554"/></linearGradient>
+<pattern id="tx" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="12" fill="#fff" fill-opacity="0.035"/></pattern>
+<radialGradient id="hl" cx="0.5" cy="0.05" r="0.75"><stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<filter id="sh" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="7" stdDeviation="6" flood-color="#000" flood-opacity="0.45"/></filter>
+</defs>
+<rect width="242" height="242" rx="44" fill="url(#bg)"/>
+<rect width="242" height="242" rx="44" fill="url(#tx)"/>
+<rect width="242" height="242" rx="44" fill="url(#hl)"/>
+<g filter="url(#sh)">
+
+<rect x="36" y="64" width="170" height="114" rx="14" fill="#fff"/><rect x="36" y="64" width="170" height="26" rx="14" fill="#1d4ed8"/><rect x="36" y="80" width="170" height="10" fill="#1d4ed8"/>
+<text x="121" y="84" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="15" fill="#fff" letter-spacing="3">LIZENZ</text>
+<rect x="50" y="100" width="48" height="62" rx="6" fill="#dbeafe"/><circle cx="74" cy="122" r="12" fill="#2563eb"/><path d="M56 162c0-16 8-24 18-24s18 8 18 24Z" fill="#2563eb"/>
+<g fill="#cbd5e1"><rect x="110" y="104" width="70" height="7" rx="3.5"/><rect x="110" y="120" width="52" height="7" rx="3.5"/><rect x="110" y="136" width="60" height="7" rx="3.5"/></g>
+<circle cx="182" cy="160" r="16" fill="#fbbf24"/><polygon points="182,150 184.4,156.8 191.5,156.9 185.8,161.2 187.9,168.1 182,164 176.1,168.1 178.2,161.2 172.5,156.9 179.6,156.8" fill="#fff"/>
+</g>
+<rect x="2" y="2" width="238" height="238" rx="42" fill="none" stroke="#fff" stroke-opacity="0.22" stroke-width="3"/>
+<rect x="6" y="6" width="230" height="230" rx="38" fill="none" stroke="#000" stroke-opacity="0.25" stroke-width="2"/>
+</svg>

@@ -6,7 +6,7 @@
                 <div class="support_comp_content_home">
                     <div class="support_comp_top_bar">
                         <div class="support_comp_title"><img class="support_comp_logo"
-                                v-bind:src="path('support.png')"> IslandV</div>
+                                v-bind:src="path('support.svg')"> IslandV</div>
                     </div>
                     <div class="support_comp_sub_bar">
                         <button v-on:click="makeActive('supportticketsActive')" class="support_comp_nav_item flex-fill">
@@ -652,6 +652,7 @@
 </template>
 
 <script>
+    import { laptopIcon } from "./laptop-icon.js" // ICONS-v2 15.12.2026: neue Tablet-Symbole (icons/v2/laptop)
     import Windows from "../../windows.js"
 
     export default Windows.register({
@@ -781,7 +782,7 @@
         },
         methods: {  
             path: function(img){
-                return 'icons/laptop/'+img
+                return laptopIcon(img)
             },
             isActiveTab: function (val) {
                 return this.choice === val;

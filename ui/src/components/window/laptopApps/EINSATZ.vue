@@ -240,6 +240,26 @@
                                     min="1"
                                 />
                             </div>
+
+                            <!-- SPECIAL-Verwaltung/Einsatz 15.12.2026 (Nachtrag „Doch änderbar machen“): Zugriff ändern; eigene Fraktion
+                                 immer dabei. Fraktionen ohne Zugriff verlieren den Einsatz, ihre Anmeldungen entfernt der Server. -->
+                            <div v-if="accessOptions.length" class="einsatz_modal_input_group">
+                                <label>
+                                    <i class="fas fa-user-shield"></i>
+                                    Zugriff (Staatsfraktionen)
+                                </label>
+                                <div class="einsatz_access_list">
+                                    <label v-for="o in accessOptions" :key="'edit' + o.id" class="einsatz_checkbox_label einsatz_access_item"
+                                        :title="o.id === fractionId ? 'Eigene Fraktion – immer dabei' : 'Zugriff für ' + o.label">
+                                        <input type="checkbox" :value="o.id" v-model="internalEditAccess" :disabled="o.id === fractionId" />
+                                        <span>{{ o.label }}</span>
+                                    </label>
+                                </div>
+                                <div v-if="editAccessLosesRegistrations" class="einsatz_access_hint">
+                                    <i class="fas fa-exclamation-triangle"></i>
+                                    Streifen von Fraktionen ohne Zugriff werden ausgetragen.
+                                </div>
+                            </div>
                         </div>
 
                         <div class="einsatz_modal_actions">
@@ -307,10 +327,18 @@ export default Windows.register({
             internalEditEinsatzName: "",
             internalEditEinsatzCap: "",
             /** SPECIAL-Verwaltung/Einsatz 15.12.2026: gewählte Fraktionen mit Zugriff (IDs) */
-            internalAccess: []
+            internalAccess: [],
+            /** Nachtrag 15.12.2026: Zugriff im Bearbeiten-Fenster */
+            internalEditAccess: []
         }
     },
     computed: {
+        /** Nachtrag 15.12.2026: Hinweis im Bearbeiten-Fenster – Fraktion entfernt und es gibt Anmeldungen (Server entscheidet je Streife) */
+        editAccessLosesRegistrations() {
+            const e = this.internalEditEinsatz;
+            if (!e || !Array.isArray(e.access) || !Array.isArray(e.registeredStreifen) || !e.registeredStreifen.length) return false;
+            return e.access.some(id => id !== this.fractionId && !this.internalEditAccess.includes(id));
+        },
         displayEinsätze() {
             // SPECIAL-Verwaltung 15.12.2026: listOnly = nur die übergebene Liste (Einsatz-App mit Ansichten) – sonst zeigte eine
             // leere Special-Liste die zuletzt an EINSATZ gesendete Fraktionsliste
@@ -404,6 +432,9 @@ export default Windows.register({
             this.internalEditEinsatz = einsatz;
             this.internalEditEinsatzName = einsatz.name;
             this.internalEditEinsatzCap = einsatz.cap;
+            // Nachtrag 15.12.2026: aktuelle Zugriffsliste vorbelegen (ältere Daten ohne Liste: intern → eigene, sonst alle)
+            this.internalEditAccess = Array.isArray(einsatz.access) ? einsatz.access.slice()
+                : einsatz.isFactionInternal ? [this.fractionId] : this.accessOptions.map(o => o.id);
             this.internalShowEditModal = true;
             this.$emit('open-edit-modal');
         },
@@ -473,12 +504,12 @@ export default Windows.register({
             }
 
             const eventName = this.eventPrefix ? `laptop_${this.eventPrefix}_einsatz_update` : 'laptop_einsatz_update';
-            mp.trigger(
-                eventName,
-                this.internalEditEinsatz.id,
-                name,
-                cap
-            );
+            // Nachtrag 15.12.2026: mit Zugriffsauswahl die neue Liste als 4. Argument (eigene immer dabei; Server prüft)
+            const access = this.accessOptions.map(o => o.id).filter(id => id === this.fractionId || this.internalEditAccess.includes(id));
+            const args = this.accessOptions.length
+                ? [this.internalEditEinsatz.id, name, cap, access.join(",")]
+                : [this.internalEditEinsatz.id, name, cap];
+            mp.trigger(eventName, ...args);
 
             this.closeEditModal();
         },

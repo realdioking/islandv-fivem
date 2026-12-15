@@ -6,7 +6,7 @@
             <div id="app">
                 <div class="fib_comp_content_home">
                     <div class="fib_comp_top_bar">
-                        <div class="fib_comp_title"><img class="fib_comp_logo" v-bind:src="path('fib.png')">
+                        <div class="fib_comp_title"><img class="fib_comp_logo" v-bind:src="path('fib.svg')">
                             Federal Investigation Bureau</div>
                     </div>
                     <div class="fib_comp_sub_bar">
@@ -341,6 +341,7 @@
 </template>
 
 <script>
+    import { laptopIcon } from "./laptop-icon.js" // ICONS-v2 15.12.2026: neue Tablet-Symbole (icons/v2/laptop)
     import Windows from "../../windows.js"
     import { DEFCON_LEVELS, defconConfirmText, defconCurrent, withDefconLevel } from "./defcon-format.js" // DEFCON per Laptop 14.12.2026
     import { patrolShort, patrolStatus, patrolTitle } from "./patrol-clearance-format.js" // LAPSTAFF 14.12.2026
@@ -612,7 +613,7 @@
                 this.invitePlayerName = ""
             },  
             path: function(img){
-                return 'icons/laptop/'+img
+                return laptopIcon(img)
             }, 
             setLocateReason: function(id) {
                 this.locateReason = id

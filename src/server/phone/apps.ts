@@ -192,8 +192,10 @@ async function deliver(c: Character, ch: Chat, text: string, insert: 'withChat' 
   och.removedSecond = false;
   const name = contactName(other, c.phoneNumber);
   pushMessage(och, { number: c.phoneNumber, name, self: false, text, time });
-  if (insert === 'withChat') other.player.triggerEvent('smartphone_insertNewText', name, text, ch.chatId);
-  else if (insert === 'withoutChat') other.player.triggerEvent('smartphone_insertNewText', name, text);
+  // ISLAND3 15.12.2026: Absendernummer als 4. Wert – Klick auf die Dynamic Island öffnet damit den Chat (smartphone_getChat).
+  // Standort-SMS (withoutChat) weiter ohne Chat-ID (null), damit die offene Chatansicht sie wie bisher nicht einfügt.
+  if (insert === 'withChat') other.player.triggerEvent('smartphone_insertNewText', name, text, ch.chatId, c.phoneNumber);
+  else if (insert === 'withoutChat') other.player.triggerEvent('smartphone_insertNewText', name, text, null, c.phoneNumber);
   if (hasPhone(other) && !other.flightMode) other.player.triggerEvent('sound_play', 'sms', 30, false);
   och.chatTime = new Date();
 }
@@ -263,7 +265,11 @@ async function sendNewSmsLocked(c: Character, number: number, text: string): Pro
     if (other && och) {
       och.removedFirst = false;
       och.removedSecond = false;
-      pushMessage(och, { number: c.phoneNumber, name: contactName(other, c.phoneNumber), self: false, text, time });
+      const name = contactName(other, c.phoneNumber);
+      pushMessage(och, { number: c.phoneNumber, name, self: false, text, time });
+      // ISLAND3 15.12.2026: auch über „Neue SMS“ (bestehender Chat) Anzeige/Island beim Empfänger wie in deliver
+      // (RageMP sendNewSms sendete hier nichts – Empfänger sah die SMS erst nach erneutem Öffnen)
+      other.player.triggerEvent('smartphone_insertNewText', name, text, existing.chatId, c.phoneNumber);
       if (hasPhone(other)) other.player.triggerEvent('sound_play', 'sms', 30, false);
       och.chatTime = new Date();
     }
@@ -275,7 +281,11 @@ async function sendNewSmsLocked(c: Character, number: number, text: string): Pro
   await storeMessage(chat.chatId, c.phoneNumber, text, false);
   if (other) {
     const och = addReceivedChat(other, chat.chatId, c.phoneNumber);
-    pushMessage(och, { number: c.phoneNumber, name: contactName(other, c.phoneNumber), self: false, text, time });
+    const name = contactName(other, c.phoneNumber);
+    pushMessage(och, { number: c.phoneNumber, name, self: false, text, time });
+    // ISLAND3 15.12.2026: erste SMS eines neuen Chats – Island/Hinweis beim Empfänger; Chat-ID null, weil der Chat in der
+    // offenen Nachrichten-App des Empfängers noch nicht gelistet ist (Klick auf die Island öffnet ihn über die Nummer)
+    other.player.triggerEvent('smartphone_insertNewText', name, text, null, c.phoneNumber);
     if (hasPhone(other)) other.player.triggerEvent('sound_play', 'sms', 30, false);
   }
 }

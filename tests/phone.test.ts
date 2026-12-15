@@ -194,9 +194,12 @@ describe('SMS', () => {
     expect(sqls('INSERT INTO `character_chats` ')[0]!.params).toEqual([1111, 2222]);
     expect(to(2, 'sound_play').at(-1)!.args[0]).toBe('sms');
     expect(D.phoneOf(b).chats.get(chatId)!.messages).toMatchObject([{ text: 'Hallo', self: false, number: 1111 }]);
+    // ISLAND3: erste SMS eines neuen Chats – Hinweis/Island beim Empfänger (Chat-ID null, Absendernummer)
+    expect(to(2, 'smartphone_insertNewText').at(-1)!.args).toEqual(['1111', 'Hallo', null, 1111]);
     // SEC-57: Client nennt eine falsche Nummer – zugestellt wird trotzdem nur an Ben
     await call('smartphone_sendSMS', 1, chatId, 3333, 'Zweite');
-    expect(to(2, 'smartphone_insertNewText').at(-1)!.args).toEqual(['1111', 'Zweite', chatId]);
+    // ISLAND3 15.12.2026: 4. Wert = Absendernummer (Klick auf die Dynamic Island öffnet den Chat)
+    expect(to(2, 'smartphone_insertNewText').at(-1)!.args).toEqual(['1111', 'Zweite', chatId, 1111]);
     expect(to(3, 'smartphone_insertNewText')).toHaveLength(0);
   });
   it('BUG-72: geladene Nachrichten aus eigener Sicht, Löschen markiert die eigene Seite', async () => {
@@ -221,6 +224,10 @@ describe('SMS', () => {
     expect(String(D.phoneOf(b).chats.get(chatId)!.messages.at(-1)!.text)).toMatch(/^LOC\$\$-?\d+X-?\d+$/);
     await call('smartphone_sendSMSNavigation', 1, chatId, 0);
     expect(D.phoneOf(b).chats.get(chatId)!.messages).toHaveLength(2);
+    // ISLAND3 15.12.2026: Standort weiter ohne Chat-ID (offene Chatansicht fügt ihn nicht ein), aber mit Absendernummer
+    const loc = to(2, 'smartphone_insertNewText').at(-1)!.args;
+    expect(loc[2]).toBeNull();
+    expect(loc[3]).toBe(1111);
     expect(sqls('INSERT INTO `character_chats` ')).toHaveLength(1);
     // an die eigene Nummer: nichts
     await call('smartphone_sendSMSNavigation', 1, 0, 1111);

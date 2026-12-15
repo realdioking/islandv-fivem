@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 242 242">
+<!-- ICONS-v2 (15.12.2026): Tablet-App „GIFTS (Geschenke)“ – eigene Gestaltung, kein echtes Behördensiegel/Markenlogo -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#ec4899"/><stop offset="1" stop-color="#6b0f3a"/></linearGradient>
+<pattern id="tx" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="12" fill="#fff" fill-opacity="0.035"/></pattern>
+<radialGradient id="hl" cx="0.5" cy="0.05" r="0.75"><stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<filter id="sh" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="7" stdDeviation="6" flood-color="#000" flood-opacity="0.45"/></filter>
+</defs>
+<rect width="242" height="242" rx="44" fill="url(#bg)"/>
+<rect width="242" height="242" rx="44" fill="url(#tx)"/>
+<rect width="242" height="242" rx="44" fill="url(#hl)"/>
+<g filter="url(#sh)">
+
+<rect x="58" y="104" width="126" height="94" rx="8" fill="#7c3aed"/><rect x="50" y="82" width="142" height="30" rx="6" fill="#8b5cf6"/>
+<rect x="110" y="82" width="22" height="116" fill="#fcd34d"/><rect x="58" y="112" width="126" height="8" fill="#5b21b6" opacity="0.6"/>
+<path d="M121 82C104 54 74 54 80 72C84 84 104 84 121 82Z" fill="#fbbf24"/><path d="M121 82C138 54 168 54 162 72C158 84 138 84 121 82Z" fill="#fbbf24"/>
+<circle cx="121" cy="80" r="9" fill="#f59e0b"/>
+<polygon points="52,40 54.8,49.2 64,52 54.8,54.8 52,64 49.2,54.8 40,52 49.2,49.2" fill="#fff"/><polygon points="194,123 196.1,129.9 203,132 196.1,134.1 194,141 191.9,134.1 185,132 191.9,129.9" fill="#fff"/><polygon points="186,39 187.8,44.2 193,46 187.8,47.8 186,53 184.2,47.8 179,46 184.2,44.2" fill="#fde68a"/>
+</g>
+<rect x="2" y="2" width="238" height="238" rx="42" fill="none" stroke="#fff" stroke-opacity="0.22" stroke-width="3"/>
+<rect x="6" y="6" width="230" height="230" rx="38" fill="none" stroke="#000" stroke-opacity="0.25" stroke-width="2"/>
+</svg>

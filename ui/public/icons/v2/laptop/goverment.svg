@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 242 242">
+<!-- ICONS-v2 (15.12.2026): Tablet-App „GOV (Regierung)“ – eigene Gestaltung, kein echtes Behördensiegel/Markenlogo -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#6d28d9"/><stop offset="1" stop-color="#1e1036"/></linearGradient>
+<pattern id="tx" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="12" fill="#fff" fill-opacity="0.035"/></pattern>
+<radialGradient id="hl" cx="0.5" cy="0.05" r="0.75"><stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<filter id="sh" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="7" stdDeviation="6" flood-color="#000" flood-opacity="0.45"/></filter>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fef3c7"/><stop offset="0.5" stop-color="#fbbf24"/><stop offset="1" stop-color="#b45309"/></linearGradient></defs>
+<rect width="242" height="242" rx="44" fill="url(#bg)"/>
+<rect width="242" height="242" rx="44" fill="url(#tx)"/>
+<rect width="242" height="242" rx="44" fill="url(#hl)"/>
+<g filter="url(#sh)">
+
+<polygon points="121,25 123.4,30.8 129.6,31.2 124.8,35.2 126.3,41.3 121,38 115.7,41.3 117.2,35.2 112.4,31.2 118.6,30.8" fill="#fcd34d"/>
+<rect x="118" y="40" width="6" height="14" fill="#fcd34d"/>
+<path d="M84 92a37 37 0 0 1 74 0Z" fill="url(#gold)"/><rect x="80" y="90" width="82" height="8" fill="#fcd34d"/>
+<path d="M104 92a17 30 0 0 1 34 0" fill="none" stroke="#b45309" stroke-width="3"/>
+<path d="M52 118L121 98 190 118Z" fill="#fde68a"/><rect x="52" y="118" width="138" height="8" fill="#fcd34d"/>
+<g fill="#fef3c7"><rect x="60" y="130" width="12" height="34" rx="2"/><rect x="82" y="130" width="12" height="34" rx="2"/><rect x="104" y="130" width="12" height="34" rx="2"/><rect x="126" y="130" width="12" height="34" rx="2"/><rect x="148" y="130" width="12" height="34" rx="2"/><rect x="170" y="130" width="12" height="34" rx="2"/></g>
+<rect x="46" y="164" width="150" height="10" rx="2" fill="#fcd34d"/>
+<path d="M34 176H208L196 194L208 212H34L46 194Z" fill="#3b0764" stroke="#fbbf24" stroke-width="3" stroke-linejoin="round"/>
+<text x="121" y="203.36" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="26" fill="#fcd34d" letter-spacing="2">GOV</text>
+</g>
+<rect x="2" y="2" width="238" height="238" rx="42" fill="none" stroke="#fff" stroke-opacity="0.22" stroke-width="3"/>
+<rect x="6" y="6" width="230" height="230" rx="38" fill="none" stroke="#000" stroke-opacity="0.25" stroke-width="2"/>
+</svg>

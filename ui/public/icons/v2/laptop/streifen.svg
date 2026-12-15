@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 242 242">
+<!-- ICONS-v2 (15.12.2026): Tablet-App „Streifen“ – eigene Gestaltung, kein echtes Behördensiegel/Markenlogo -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#0b1a45"/></linearGradient>
+<pattern id="tx" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="12" fill="#fff" fill-opacity="0.035"/></pattern>
+<radialGradient id="hl" cx="0.5" cy="0.05" r="0.75"><stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<filter id="sh" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="7" stdDeviation="6" flood-color="#000" flood-opacity="0.45"/></filter>
+</defs>
+<rect width="242" height="242" rx="44" fill="url(#bg)"/>
+<rect width="242" height="242" rx="44" fill="url(#tx)"/>
+<rect width="242" height="242" rx="44" fill="url(#hl)"/>
+<g filter="url(#sh)">
+
+<circle cx="112" cy="108" r="30" fill="#ef4444" opacity="0.3"/><circle cx="146" cy="108" r="30" fill="#60a5fa" opacity="0.35"/>
+<path d="M20 196L72 170H170L222 196Z" fill="#334155"/><path d="M110 176h22M100 188h42" stroke="#fde047" stroke-width="4"/>
+<g transform="translate(-18 -2) scale(1.15)"><path d="M44 152V138a10 10 0 0 1 8-10l32-7 19-22a12 12 0 0 1 9-4h44a12 12 0 0 1 9 4l20 22 15 3a10 10 0 0 1 8 10v18Z" fill="#f8fafc"/>
+<path d="M98 120l13-15a6 6 0 0 1 4-2h14v17Z" fill="#93c5fd"/><path d="M135 103h16a6 6 0 0 1 4 2l13 15h-33Z" fill="#93c5fd"/>
+<rect x="46" y="132" width="150" height="7" fill="#1d4ed8"/>
+<rect x="182" y="134" width="12" height="6" rx="3" fill="#fde68a"/><rect x="46" y="134" width="9" height="6" rx="3" fill="#ef4444"/>
+<rect x="112" y="84" width="17" height="9" rx="3" fill="#ef4444"/><rect x="129" y="84" width="17" height="9" rx="3" fill="#3b82f6"/>
+<circle cx="82" cy="152" r="17" fill="#111827"/><circle cx="82" cy="152" r="7" fill="#9ca3af"/>
+<circle cx="166" cy="152" r="17" fill="#111827"/><circle cx="166" cy="152" r="7" fill="#9ca3af"/></g>
+</g>
+<rect x="2" y="2" width="238" height="238" rx="42" fill="none" stroke="#fff" stroke-opacity="0.22" stroke-width="3"/>
+<rect x="6" y="6" width="230" height="230" rx="38" fill="none" stroke="#000" stroke-opacity="0.25" stroke-width="2"/>
+</svg>

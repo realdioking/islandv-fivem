@@ -440,18 +440,27 @@ describe('Special Units › Verwaltung (Rang 12, Protokoll)', () => {
   const serviceLog = () =>
     executed.filter((e) => e.sql.startsWith('INSERT INTO `faction_service_log`')).map((e) => ({ fraction: e.params[0], actor: e.params[1], action: e.params[2], detail: e.params[3], target: e.params[4], owner: e.params[5] }));
 
-  it('Rang 10 und 11 ernennen standardmäßig weder Chief noch Commander, Rang 12 beides', async () => {
+  // Nachtrag 15.12.2026 (Betreiber: „R12+ Chief und Commander … Chief sowie R10 und R11 können Commander wählen“)
+  it('Rang 10 und 11 ernennen Commander (nicht Chief), Rang 12 beides, Rang 9 nichts', async () => {
+    lead.fracRank = 9;
+    expect(SU.canAssignCommander(lead)).toBe(false);
     for (const rank of [10, 11]) {
       lead.fracRank = rank;
       expect(SU.canAssignChief(lead)).toBe(false);
-      expect(SU.canAssignCommander(lead)).toBe(false);
+      expect(SU.canAssignCommander(lead)).toBe(true);
       await call('laptop_special_setChief', 1, 300, true);
       expect(notes(1).at(-1)).toBe('Du bist dazu nicht berechtigt!');
       await call('laptop_special_setCommander', 1, 300, true);
-      expect(notes(1).at(-1)).toBe('Du bist dazu nicht berechtigt!');
+      expect(member.unitCommander).toBe(true);
+      await call('laptop_special_setCommander', 1, 300, false);
+      expect(member.unitCommander).toBe(false);
     }
     expect(member.swatchief).toBe(false);
-    expect(member.unitCommander).toBe(false);
+    // Einstellung specialUnit.commanderAssignMinRank
+    await settings.setSetting(fakeDb, 'specialUnit.commanderAssignMinRank', 11, 1);
+    lead.fracRank = 10;
+    expect(SU.canAssignCommander(lead)).toBe(false);
+    settings.resetSettingValues();
     // Chief ernennt nur Commander
     expect(SU.canAssignChief(chief)).toBe(false);
     expect(SU.canAssignCommander(chief)).toBe(true);
@@ -470,7 +479,7 @@ describe('Special Units › Verwaltung (Rang 12, Protokoll)', () => {
     lead.fracRank = 11;
     await call('laptop_special_manageActive', 1);
     let d = lastList(1)! as unknown as { staffTools: Record<string, unknown>; currentCharacterId: number; members: Record<string, unknown>[] };
-    expect(d.members.find((m) => m.name === 'Swat Test')).toMatchObject({ chiefEditable: false, commanderEditable: false });
+    expect(d.members.find((m) => m.name === 'Swat Test')).toMatchObject({ chiefEditable: false, commanderEditable: true }); // Nachtrag: Commander ab Rang 10
     expect(d.staffTools).toMatchObject({ dutyTime: true, serviceLog: true, logLabel: 'Special-Duty-Protokoll' }); // Rang 11 ≥ 10
     expect(d.currentCharacterId).toBe(100);
     lead.fracRank = 12;
