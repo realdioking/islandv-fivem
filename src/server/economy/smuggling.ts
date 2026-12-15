@@ -21,7 +21,7 @@ import { itemDef } from '../inventory/catalog';
 import { vehicleByEntity } from '../vehicles/vehicle';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 import { roundMoney } from '../../shared/math';
-import { payDirtyExact } from './laundering';
+import { DIRTY_BUNDLE, payDirtyMoney } from './laundering';
 
 /**
  * CRIME2 (13.12.2026, Betreiberwunsch) – Schmuggel über See und Luft gegen das Army-Radar. Spezifikation
@@ -73,7 +73,6 @@ const int = (key: string, label: string, def: number, min: number, max: number, 
 const S = {
   rewardSea: int('smuggling.rewardSea', 'Belohnung Seeroute ($)', 10_000, 0, 10_000_000),
   rewardAir: int('smuggling.rewardAir', 'Belohnung Luftroute ($)', 15_000, 0, 10_000_000),
-  rewardDirty: defineSetting({ key: 'smuggling.rewardDirty', label: 'Belohnung als Schwarzgeld', category: CAT, type: 'bool', default: true, hint: 'aus = Bargeld' }),
   minArmy: int('smuggling.minArmyOnDuty', 'Army im Dienst (min.)', 1, 0, 100, 'Schnellmodus: 0'),
   minState: int('smuggling.minStateOnDuty', 'Staat im Dienst (SAPD/FIB/DOJ/Army, min.)', 4, 0, 200, 'Schnellmodus: 0'),
   maxActive: int('smuggling.maxActive', 'Gleichzeitige Aufträge serverweit (max.)', 3, 1, 50),
@@ -348,14 +347,8 @@ function deliver(job: Job): void {
   removeAllCrates(c); // Gesamtprüfung 13.12.2026: alle Kisten (vorher nur eine)
   const reward = roundMoney(job.route.kind === 'sea' ? S.rewardSea.get() : S.rewardAir.get());
   const title = `Schmuggel Route ${job.route.id}`;
-  // Gesamtprüfung 13.12.2026: betragsgenau – volle 100-$-Bündel als Schwarzgeld, Rest bar (vorher kaufmännisch auf 100 $
-  // gerundet: 10.050 $ → 10.100 $ Schwarzgeld). Ohne Schwarzgeld-Einstellung oder bei Fehlschlag alles bar.
-  let paid = { dirty: 0, cash: 0 };
-  if (S.rewardDirty.get()) paid = payDirtyExact(c, reward, title);
-  else if (reward > 0) {
-    c.handTransaction(title, reward);
-    paid = { dirty: 0, cash: reward };
-  }
+  // DIRTYONLY 15.12.2026: nur Schwarzgeld (Einstellung smuggling.rewardDirty entfällt), volle 100-$-Bündel
+  const paid = payDirtyMoney(c, reward, title);
   logSmuggle(job, 'delivered', paid.dirty + paid.cash, paid.dirty > 0);
   // CRIMEX 13.12.2026: Erfolg „Schmuggel“ – nur echte Ablieferung (ungültige/abgebrochene Fahrten enden über endSmuggle)
   trackAchievement(c, 'smuggleDeliveries');
@@ -363,7 +356,9 @@ function deliver(job: Job): void {
   addHeatFor(c, HEAT.smugglingDelivery, job.route.drop, 'smuggling');
   const parts = [paid.dirty > 0 ? `${paid.dirty.toLocaleString('de-DE')} $ Schwarzgeld` : '', paid.cash > 0 ? `${paid.cash.toLocaleString('de-DE')} $${paid.dirty > 0 ? ' bar' : ''}` : ''].filter((x) => x !== '');
   log.info(`Schmuggel: Charakter ${c.characterId} liefert Route ${job.route.id} ab (${parts.join(' + ') || '0 $'})`);
-  notify(c.player, 'green', 'Schmuggel', `Ware abgeliefert! Du bekommst ${parts.join(' und ') || '0 $'}.`, 12);
+  const bundles = Math.round(paid.dirty / DIRTY_BUNDLE);
+  const text = paid.dirty > 0 && paid.cash === 0 ? `${bundles}× Schwarzgeld (Wert ${paid.dirty.toLocaleString('de-DE')} $) – wasche es, um es nutzen zu können` : parts.join(' und ') || '0 $';
+  notify(c.player, 'green', 'Schmuggel', `Ware abgeliefert! Du bekommst ${text}.`, 12);
 }
 
 /** Servertakt (alle 2 s): Zeitlimit, Kiste, Strecke, Radar, Abgabe */

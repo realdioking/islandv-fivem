@@ -176,19 +176,19 @@ describe('Zugang', () => {
 });
 
 describe('Verkauf', () => {
-  it('Erfolg: nach dem Fortschrittsbalken Items weg, Buchung, Schwarzgeld in Bündeln + Rest bar', async () => {
+  it('Erfolg: nach dem Fortschrittsbalken Items weg, Buchung, nur Schwarzgeld in Bündeln (DIRTYONLY: kaufmännisch gerundet)', async () => {
     civ.inv.addItem(721, 3); // 3 × 550 $ = 1.650 $
     const r = await F.startFenceSale(civ, 721, Date.now(), q);
     expect(r?.ok).toBe(true);
     expect(civ.inv.getItemAmount(721)).toBe(3); // erst beim Abschluss
     await vi.advanceTimersByTimeAsync(10_000);
     expect(civ.inv.getItemAmount(721)).toBe(0);
-    expect(civ.inv.getItemAmount(710)).toBe(16);
-    expect(civ.moneyHand).toBe(50);
+    expect(civ.inv.getItemAmount(710)).toBe(17); // 1.650 $ → 17 Bündel
+    expect(civ.moneyHand).toBe(0);
     const sale = ran('INSERT INTO `fence_sale`')[0]!;
     expect(sale.params.slice(0, 5)).toEqual([100, 3, 721, 3, 1650]);
-    expect(ran('UPDATE `fence_sale` SET `dirty`')[0]!.params).toEqual([1600, 50, 42]);
-    expect(notes(1).at(-1)).toContain('1.600 $ Schwarzgeld und 50 $ bar');
+    expect(ran('UPDATE `fence_sale` SET `dirty`')[0]!.params).toEqual([1700, 0, 42]);
+    expect(notes(1).at(-1)).toContain('1.700 $ Schwarzgeld');
     expect(F.fenceBusy(civ.characterId)).toBe(false);
   });
   it('Doppelklick: zweiter Verkauf während des laufenden wird abgelehnt, nur eine Buchung', async () => {

@@ -54,15 +54,6 @@ const S = {
 const durationBusiness = tunedSetting('laundering.durationBusiness', 'Geldwäsche: Dauer über eine Firma (ms)', CAT, MINUTES_MS, 30 * 60_000, 30_000, { min: 0, max: 1440 });
 const durationNpc = tunedSetting('laundering.durationNpc', 'Geldwäsche: Dauer beim NPC-Wäscher (ms)', CAT, MINUTES_MS, 20 * 60_000, 30_000, { min: 0, max: 1440 });
 
-/** Bestandsquellen, die per Einstellung Schwarzgeld statt Bargeld zahlen (Standard: Bargeld wie bisher) */
-export type DirtySource = 'dealer' | 'shopRob' | 'protection';
-const dirtySwitch = (key: string, label: string) => defineSetting({ key, label, category: CAT, type: 'bool', default: false, hint: 'aus = Bargeld wie bisher' });
-const SOURCE: Record<DirtySource, { get(): boolean }> = {
-  dealer: dirtySwitch('laundering.dirtyDealer', 'Dealer-Verkäufe zahlen Schwarzgeld'),
-  shopRob: dirtySwitch('laundering.dirtyShopRob', 'Ladenraub zahlt Schwarzgeld'),
-  protection: dirtySwitch('laundering.dirtyProtection', 'Schutzgeld zahlt Schwarzgeld'),
-};
-
 const R = defineRights('Geldwäsche', {
   manage: { key: 'laundering.manage', label: '/waschadmin – Wäscher-Punkte setzen, Firmen als „wäscht“ kennzeichnen', minRank: 6 },
 });
@@ -117,38 +108,23 @@ export function takeDirtyMoney(c: Character, bundles: number): boolean {
 }
 
 /**
- * Auszahlung einer Bestandsquelle: Bargeld wie bisher, außer die Quelle ist auf Schwarzgeld umgeschaltet. Dann volle
- * 100-$-Bündel als Schwarzgeld, der Rest unter 100 $ bar (kein Rundungsverlust/-gewinn). Klappt die Schwarzgeld-Ausgabe
- * nicht, wird alles bar gezahlt. Liefert, wie gezahlt wurde.
+ * DIRTYONLY 15.12.2026 (Betreiber: „es soll nur Schwarzgeld gegeben werden bei illegalen Jobs, was gewaschen werden muss“):
+ * gemeinsame Auszahlung aller illegalen Einnahmen (Schmuggel, Dealer, Ladenraub, Schutzgeld, Einbruch, Hehler) –
+ * ausschließlich als Schwarzgeld-Bündel (Item 710, je 100 $), kaufmännisch auf volle Bündel gerundet (Betreiber-
+ * entscheidung „Geld kaufmännisch runden“; unter 50 $ gibt es kein Bündel). Kein Bargeld-Anteil mehr (vorher: Rest unter
+ * 100 $ bar, Dealer/Ladenraub/Schutzgeld per Einstellung ganz bar). Nur wenn die Ausgabe technisch scheitert (Item fehlt im
+ * Katalog, Charakter nicht geladen), wird – mit Fehlerprotokoll – bar gezahlt, damit eine Belohnung nie verloren geht.
+ * Liefert die Aufteilung in $.
  */
-export function payCrimeMoney(c: Character, source: DirtySource, amount: number, title: string): 'dirty' | 'cash' {
-  if (!SOURCE[source].get()) {
-    c.handTransaction(title, roundMoney(amount));
-    return 'cash';
-  }
-  return payDirtyExact(c, amount, title).dirty > 0 ? 'dirty' : 'cash';
-}
-
-/**
- * Gesamtprüfung 13.12.2026: betragsgenaue Schwarzgeld-Auszahlung für alle Systeme, die einen beliebigen Betrag als
- * Schwarzgeld zahlen (Schmuggel, Einbruchsbeute, umgeschaltete Bestandsquellen). `giveDirtyMoney` rundet kaufmännisch auf
- * volle Bündel (10.050 $ → 10.100 $ = Geldvermehrung, 10.049 $ → 10.000 $ = Verlust); hier gehen nur volle 100-$-Bündel
- * als Schwarzgeld raus, der Rest unter 100 $ bar. Klappt die Schwarzgeld-Ausgabe nicht (Item fehlt, nicht geladen),
- * wird alles bar gezahlt – eine Belohnung geht nie verloren. Liefert die Aufteilung in $.
- */
-export function payDirtyExact(c: Character, amount: number, title: string): { dirty: number; cash: number } {
+export function payDirtyMoney(c: Character, amount: number, title: string): { dirty: number; cash: number } {
   amount = roundMoney(amount);
-  if (!(amount > 0)) return { dirty: 0, cash: 0 };
-  const dirtyPart = Math.floor(amount / DIRTY_BUNDLE) * DIRTY_BUNDLE;
-  if (dirtyPart > 0 && giveDirtyMoney(c, dirtyPart, title) === dirtyPart) {
-    const rest = roundMoney(amount - dirtyPart);
-    if (rest > 0) c.handTransaction(title, rest);
-    return { dirty: dirtyPart, cash: rest };
-  }
+  if (!(amount > 0) || bundlesFor(amount) <= 0) return { dirty: 0, cash: 0 };
+  const given = giveDirtyMoney(c, amount, title);
+  if (given > 0) return { dirty: given, cash: 0 };
+  log.error(`Schwarzgeld-Ausgabe gescheitert (${title}, ${amount} $, Charakter ${c.characterId}) – ersatzweise bar gezahlt`);
   c.handTransaction(title, amount);
   return { dirty: 0, cash: amount };
 }
-export const isDirtySource = (source: DirtySource): boolean => SOURCE[source].get();
 
 /* ---------- Wäscher-Punkte ---------- */
 

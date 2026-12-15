@@ -18,7 +18,7 @@ import { interceptItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
 import { addLspdCall } from '../phone/service';
 import { insertMail } from '../records/index';
-import { payDirtyExact } from '../economy/laundering';
+import { payDirtyMoney } from '../economy/laundering';
 import { remainingText } from '../economy/shoprob';
 import { ITEM_LOCKPICK, nearestVehicle } from '../vehicles/theft';
 import { lockpickHasDoorOrCuffTarget } from '../world/doors';
@@ -138,7 +138,7 @@ export type LootRoll = { kind: 'nothing' } | { kind: 'item'; itemId: number; amo
  * (registerBurglary), damit die Beute-Logik ohne Geldwäsche-Modul testbar bleibt. Ohne Anmeldung gibt es kein Geld als
  * Beute, nur Items. Liefert die tatsächliche Aufteilung in $ (Schwarzgeld / Bargeld).
  * Gesamtprüfung 13.12.2026: vorher `giveDirtyMoney` mit kaufmännischer Rundung auf 100 $ (Fund 250 $ → 300 $
- * Schwarzgeld) – jetzt betragsgenau über `payDirtyExact`: volle Bündel als Schwarzgeld, der Rest unter 100 $ bar.
+ * Schwarzgeld) – jetzt betragsgenau über `payDirtyMoney`: volle Bündel als Schwarzgeld, der Rest unter 100 $ bar.
  */
 export type BurglaryCash = { dirty: number; cash: number };
 let dirtyMoney: ((c: Character, amount: number) => BurglaryCash) | null = null;
@@ -492,7 +492,7 @@ export function registerBurglary(): void {
   interceptItemUse(ITEM_LOCKPICK, (p, c) => interceptHouseLockpick(p, c), true);
   setHouseBurglaryHooks({ can: burglaryMayPass });
   // CRIME2 vorhanden: Schwarzgeld als seltene Beute (Bündel à 100 $, Einstellung burglary.dirtyCashPercent)
-  setBurglaryDirtyMoney((c, amount) => payDirtyExact(c, amount, 'Hauseinbruch')); // Gesamtprüfung 13.12.2026: betragsgenau statt auf 100 $ gerundet
+  setBurglaryDirtyMoney((c, amount) => payDirtyMoney(c, amount, 'Hauseinbruch')); // Gesamtprüfung 13.12.2026: betragsgenau statt auf 100 $ gerundet
   onPressE('burglarySearch', (p, c) => searchSpot(p, c));
   every('burglary', TICK_MS, () => burglaryTick());
   // CRIMEX 13.12.2026: Hehler „für alle“ (Schmuck/Uhren/Gold/Wertpapiere, crime/fence.ts) – Abnehmer der Einbruchsbeute

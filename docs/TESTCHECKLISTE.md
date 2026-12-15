@@ -911,6 +911,12 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Unter Wasser ca. 50 Sekunden Luft; /settings → Welt → Wert ändern wirkt sofort
 - [ ] /schmuggel zeigt Seeroute mit Startpunkt auf offener See; Start vom Boot aus (40 m), Ziel auf offener See; Army bekommt im Seeweg „Kontakt“
 
+## 60. Illegale Einnahmen nur Schwarzgeld (15.12.2026)
+
+- [ ] Schmuggel abliefern: nur Schwarzgeld (100× = 10.000 $), Bargeld unverändert
+- [ ] Dealer-Verkauf, /rob, /schutzgeld, Hauseinbruch-Bargeldfund, Hehler: nur Schwarzgeld, kein Bargeld
+- [ ] Schwarzgeld beim Wäscher waschen geht weiter
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

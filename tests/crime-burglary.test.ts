@@ -310,18 +310,19 @@ describe('Ablauf', () => {
     B.setBurglaryDirtyMoney(null);
   });
 
-  it('Gesamtprüfung 13.12.2026: Schwarzgeld betragsgenau – volle Bündel als Schwarzgeld, Rest bar (keine Rundung auf 100 $)', async () => {
-    const { payDirtyExact } = await import('../src/server/economy/laundering');
-    B.setBurglaryDirtyMoney((c, amount) => payDirtyExact(c, amount, 'Hauseinbruch'));
+  it('DIRTYONLY 15.12.2026: Bargeld-Fund nur als Schwarzgeld (kaufmännisch auf volle Bündel)', async () => {
+    const { payDirtyMoney } = await import('../src/server/economy/laundering');
+    B.setBurglaryDirtyMoney((c, amount) => payDirtyMoney(c, amount, 'Hauseinbruch'));
     thief.moneyHand = 0;
     await breakIn();
     coords.set(1, [100, 100, 10]);
     const seq = [0.5, 0.1, 0.37]; // kein „nichts“, Schwarzgeld, 100 + ⌊0,37 · 401⌋ = 248 $
     B.searchSpot(thief.player, thief, () => seq.shift() ?? 0.5);
     await vi.advanceTimersByTimeAsync(3_000);
-    expect(texts(1)).toContain('Gefunden: 200 $ Schwarzgeld und 48 $ Bargeld');
+    expect(texts(1)).toContain('Gefunden: 200 $ Schwarzgeld');
+    expect(texts(1)).not.toContain('Bargeld');
     expect(thief.inv.getItemAmount(710)).toBe(2);
-    expect(thief.moneyHand).toBe(48);
+    expect(thief.moneyHand).toBe(0);
     B.setBurglaryDirtyMoney(null);
   });
 

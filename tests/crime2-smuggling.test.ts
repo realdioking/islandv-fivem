@@ -216,12 +216,12 @@ describe('Lieferung', () => {
     drive(601, 0, 1000, 0);
     expect(events(2, 'radar_mark')).toHaveLength(0);
   });
-  it('Belohnung als Bargeld per Einstellung', async () => {
-    await settings.setSetting(fakeDb, 'smuggling.rewardDirty', false, 1);
+  it('DIRTYONLY 15.12.2026: Belohnung nur als Schwarzgeld (100 Bündel = 10.000 $), kein Bargeld', () => {
     SM.startSmuggle(crook, 0);
     drive(601, 0, 1000, 0);
-    expect(crook.moneyHand).toBe(10_000);
-    expect(crook.inv.getItemAmount(710)).toBe(0);
+    expect(crook.moneyHand).toBe(0);
+    expect(crook.inv.getItemAmount(710)).toBe(100);
+    expect(notes(1).at(-1)).toContain('100× Schwarzgeld (Wert 10.000 $)');
   });
   it('mit dem Auto ans Ziel zählt nicht (zu wenig Strecke im Boot), Hinweis nur einmal', () => {
     SM.startSmuggle(crook, 0);
@@ -336,14 +336,14 @@ describe('Gesamtprüfung 13.12.2026', () => {
     expect(crook.inv.getItemAmount(710)).toBe(0);
   });
 
-  it('Belohnung betragsgenau: 10.050 $ → 100 Bündel Schwarzgeld + 50 $ bar (keine Rundung auf 100 $)', async () => {
+  it('DIRTYONLY 15.12.2026: krummer Betrag kaufmännisch auf volle Bündel (10.050 $ → 101 Bündel), kein Bargeld', async () => {
     await settings.setSetting(fakeDb, 'smuggling.rewardSea', 10_050, 1);
     SM.startSmuggle(crook, 0);
     drive(601, 0, 1000, 0);
-    expect(crook.inv.getItemAmount(710)).toBe(100);
-    expect(crook.moneyHand).toBe(50);
-    expect(executed.find((e) => e.sql.includes('log_smuggling') && e.params[3] === 'delivered')!.params[4]).toBe(10_050);
-    expect(notes(1).at(-1)).toContain('10.000 $ Schwarzgeld und 50 $ bar');
+    expect(crook.inv.getItemAmount(710)).toBe(101);
+    expect(crook.moneyHand).toBe(0);
+    expect(executed.find((e) => e.sql.includes('log_smuggling') && e.params[3] === 'delivered')!.params[4]).toBe(10_100);
+    expect(notes(1).at(-1)).toContain('101× Schwarzgeld (Wert 10.100 $)');
   });
 
   it('Login-Aufräumen: alter Auftrag desselben Charakters (Neu-Einloggen vor dem Takt) endet, Kisten verfallen', async () => {

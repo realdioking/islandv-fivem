@@ -15,7 +15,7 @@ import { defineSetting, onSettingChange } from '../core/server-settings';
 import { SECONDS_MS, tunedSetting } from '../core/tuning';
 import { addBlip, removeWorldItem } from '../core/world-entities';
 import { applyBankCredits, creditBankInTx, loadedCharacterById } from '../economy/bank-credit';
-import { dayStart, DIRTY_BUNDLE, DIRTY_MONEY_ITEM, payDirtyExact } from '../economy/laundering';
+import { dayStart, DIRTY_BUNDLE, DIRTY_MONEY_ITEM, payDirtyMoney } from '../economy/laundering';
 import { BAG_TABLES } from '../inventory/bag';
 import { itemDef } from '../inventory/catalog';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
@@ -36,7 +36,7 @@ import { fenceClosedText, fencePoliceHint, onFenceSale } from './fence-heat'; //
  * nur, wenn fence.allowServiceOffDuty an ist (Standard aus).
  *
  * Muster wie beim Gang-Hehler: E am NPC → NativeUI-Menü mit Serverpreisen → Auswahl (Event je Item, ohne Argumente)
- * → Verkauf mit Fortschrittsbalken (Dauer je Stück, E bricht ab) → Auszahlung. Auszahlung über payDirtyExact
+ * → Verkauf mit Fortschrittsbalken (Dauer je Stück, E bricht ab) → Auszahlung. Auszahlung über payDirtyMoney
  * (economy/laundering.ts): volle 100-$-Bündel als Schwarzgeld, Rest bar.
  *
  * Standorte setzt das Team mit /hehleradmin (wie /waschadmin punkt add) – gespeichert in fence_point (V080) mit Ped
@@ -189,7 +189,7 @@ function takeItems(c: Character, itemId: number, pieces: number): { main: number
 }
 
 /* Gesamtprüfung 13.12.2026: Abschlüsse über den Disconnect hinweg absichern.
- * Vorher: Items synchron entnommen, dann await INSERT, dann payDirtyExact – der playerLeaving-Hook wartete nicht.
+ * Vorher: Items synchron entnommen, dann await INSERT, dann payDirtyMoney – der playerLeaving-Hook wartete nicht.
  * Trennte der Spieler während des INSERT, konnte der Charakter schon gespeichert/ausgetragen sein: Ware weg, Geld an
  * einen entladenen Charakter (verloren). Jetzt (Muster economy/payday.ts):
  * - laufende Abschlüsse je Charakter werden gemerkt; der playerLeaving-Hook wartet darauf (die Verlassen-Abwicklung
@@ -267,7 +267,7 @@ async function settleFenceSaleNow(c: Character, itemId: number, maxPieces: numbe
   }
   onFenceSale(c, payout, check.point, now); // HEAT2: Heat für Verkäufer und Standort – nur gebuchte Verkäufe
   if (!stillActive(c)) return creditUnloaded(c, itemId, pieces, payout, saleId);
-  const paid = payDirtyExact(c, payout, `Hehler: ${pieces}x ${itemName(itemId)}`);
+  const paid = payDirtyMoney(c, payout, `Hehler: ${pieces}x ${itemName(itemId)}`);
   if (saleId > 0) {
     q.execute('UPDATE `fence_sale` SET `dirty` = ?, `cash` = ? WHERE `id` = ?', [paid.dirty, paid.cash, saleId]).catch((e: unknown) => log.error(`Hehler-Verkauf ${saleId}: Aufteilung nicht gespeichert`, e));
   }
@@ -294,7 +294,7 @@ async function creditUnloaded(c: Character, itemId: number, pieces: number, payo
   const text = `Hehler: ${pieces}x ${itemName(itemId)}`;
   const again = loadedCharacterById(c.characterId);
   if (again && again !== c && stillActive(again)) {
-    const paid = payDirtyExact(again, payout, text);
+    const paid = payDirtyMoney(again, payout, text);
     if (saleId > 0) await db().execute('UPDATE `fence_sale` SET `dirty` = ?, `cash` = ? WHERE `id` = ?', [paid.dirty, paid.cash, saleId]).catch((e: unknown) => log.error(`Hehler-Verkauf ${saleId}: Aufteilung nicht gespeichert`, e));
     log.warn(`Hehler-Verkauf ${saleId}: Charakter ${c.characterId} neu geladen – Auszahlung an die neue Instanz`, { characterId: c.characterId });
     return { ok: true, text: `${pieces}× ${itemName(itemId)} verkauft.` };

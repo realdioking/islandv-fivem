@@ -130,31 +130,18 @@ describe('Schwarzgeld', () => {
     expect(crook.inv.getItemAmount(710)).toBe(0);
     expect(crook.inv.getBackpackItemAmount(710)).toBe(2);
   });
-  it('Bestandsquellen zahlen standardmäßig Bargeld wie bisher', () => {
-    expect(L.payCrimeMoney(crook, 'shopRob', 350, 'Laden ausgeraubt')).toBe('cash');
-    expect(crook.moneyHand).toBe(350);
-    expect(crook.inv.getItemAmount(710)).toBe(0);
-  });
-  it('umgeschaltet: volle Bündel als Schwarzgeld, Rest bar', async () => {
-    await settings.setSetting(fakeDb, 'laundering.dirtyDealer', true, 1);
-    expect(L.payCrimeMoney(crook, 'dealer', 1_234, 'Dealer')).toBe('dirty');
-    expect(crook.inv.getItemAmount(710)).toBe(12);
-    expect(crook.moneyHand).toBe(34);
-    // andere Quellen bleiben Bargeld
-    expect(L.payCrimeMoney(crook, 'protection', 500, 'Schutzgeld')).toBe('cash');
-    expect(crook.moneyHand).toBe(534);
-  });
-  it('Gesamtprüfung 13.12.2026: payDirtyExact zahlt betragsgenau (10.050 $ → 100 Bündel + 50 $ bar, keine Rundung)', () => {
-    expect(L.payDirtyExact(crook, 10_050, 'Test')).toEqual({ dirty: 10_000, cash: 50 });
+  it('DIRTYONLY 15.12.2026: illegale Einnahmen nur als Schwarzgeld, kaufmännisch auf volle Bündel – kein Bargeld', () => {
+    expect(L.payDirtyMoney(crook, 10_000, 'Schmuggel')).toEqual({ dirty: 10_000, cash: 0 });
     expect(crook.inv.getItemAmount(710)).toBe(100);
-    expect(crook.moneyHand).toBe(50);
-    expect(L.payDirtyExact(crook, 49, 'Test')).toEqual({ dirty: 0, cash: 49 }); // unter einem Bündel: bar
-    expect(crook.moneyHand).toBe(99);
-    expect(L.payDirtyExact(crook, 0, 'Test')).toEqual({ dirty: 0, cash: 0 });
-    crook.loaded = false; // Schwarzgeld-Ausgabe scheitert → alles bar, nichts geht verloren
-    expect(L.payDirtyExact(crook, 1_000, 'Test')).toEqual({ dirty: 0, cash: 1_000 });
+    expect(L.payDirtyMoney(crook, 1_234, 'Dealer')).toEqual({ dirty: 1_200, cash: 0 });
+    expect(L.payDirtyMoney(crook, 350, 'Laden ausgeraubt')).toEqual({ dirty: 400, cash: 0 });
+    expect(L.payDirtyMoney(crook, 49, 'Test')).toEqual({ dirty: 0, cash: 0 }); // unter einem halben Bündel
+    expect(L.payDirtyMoney(crook, 0, 'Test')).toEqual({ dirty: 0, cash: 0 });
+    expect(crook.inv.getItemAmount(710)).toBe(116);
+    expect(crook.moneyHand).toBe(0);
+    crook.loaded = false; // nur technischer Fehlschlag → ersatzweise bar, nichts geht verloren
+    expect(L.payDirtyMoney(crook, 1_000, 'Test')).toEqual({ dirty: 0, cash: 1_000 });
     crook.loaded = true;
-    expect(crook.inv.getItemAmount(710)).toBe(100);
   });
 });
 

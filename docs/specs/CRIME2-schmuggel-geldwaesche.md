@@ -98,3 +98,12 @@ Schmuggel: `smuggling.rewardSea`, `smuggling.rewardAir`, `smuggling.rewardDirty`
 Betreiber: „die Boot-Touren müssen mehr auf dem offenen Meer sein und nicht an den Garagen“. Start und Ziel der vier Seerouten liegen jetzt an Übergabepunkten 1–2 km vor der Küste (Vespucci −2700/−1700, Paleto Bay −2400/6900, Chumash −4100/1800, Cayo Perico 4300/−4000), nur wenn der Punkt noch auf der alten Garagen-Koordinate lag. Start auf See vom Boot aus mit `smuggling.startRadiusSea` (40 m); `/schmuggel` setzt den Wegpunkt zum nächsten Startpunkt. Neue Radarzonen (Art See): „Seeweg Pacific Bluffs“ (−3400/50, 1000 m), „Seeweg Paleto-Küste“ (−3250/4350, 1200 m).
 
 **Wann die Army informiert wird:** nur wenn ein Schmuggler mit Kiste im passenden Fahrzeug in einer Radarzone ist (Boot in See-/Beide-Zone; Luftfahrzeug in Luft-/Beide-Zone und über `smuggling.airMinAltitude`). Beim Eintritt in eine Zone einmal eine Meldung „Kontakt in …“ an die Army im Dienst, danach alle `smuggling.pingIntervalSeconds` eine Markierung auf der Karte. Außerhalb der Zonen sieht die Army nichts.
+
+## Nachtrag 15.12.2026 – DIRTYONLY
+
+Betreiber: „es soll nur Schwarzgeld gegeben werden bei illegalen Jobs, was gewaschen werden muss“. Alle illegalen Einnahmen
+(Schmuggel, Dealer, Ladenraub, Schutzgeld, Hauseinbruch, Hehler) laufen über `payDirtyMoney`: nur Schwarzgeld-Bündel,
+kaufmännisch auf volle 100 $ gerundet (unter 50 $ kein Bündel), kein Bargeld-Rest. Bargeld nur, wenn die Ausgabe technisch
+scheitert (Item fehlt, Charakter nicht geladen; mit Fehlerprotokoll). Die Schalter `laundering.dirtyDealer`,
+`laundering.dirtyShopRob`, `laundering.dirtyProtection` und `smuggling.rewardDirty` sind entfernt; gespeicherte Werte
+werden beim Laden ignoriert. Die Angaben oben zu diesen Schaltern und zum „Rest bar“ gelten nicht mehr.

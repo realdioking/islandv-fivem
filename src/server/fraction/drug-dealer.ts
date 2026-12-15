@@ -16,7 +16,7 @@ import { itemDef } from '../inventory/catalog';
 import { onPressE } from '../keypress/press-e';
 import { fractionById, fractionTransaction } from './core';
 import { round2, roundMoney } from '../../shared/math';
-import { payCrimeMoney } from '../economy/laundering';
+import { payDirtyMoney } from '../economy/laundering';
 import { alertState, isStateAlertRecipient } from './state-alerts';
 
 /**
@@ -284,9 +284,9 @@ async function runSale(c: Character, d: Dealer, itemId: number, o: SaleOptions):
   const price = roundMoney(dealerPrice(c, dealerItem) * sold);
   addHeatFor(c, HEAT.dealerSalePerItem * sold, d.pos, 'drugs'); // Phase 3; HEAT2: Aktivitätsart für den Tipp-Text
   const money = roundMoney(price * o.payoutShare);
-  // CRIME2 (13.12.2026): per Einstellung laundering.dirtyDealer als Schwarzgeld (Standard: Bargeld wie bisher)
-  const paid = payCrimeMoney(c, 'dealer', money, `Verkauf von Item ${itemName(itemId)}(${itemId}) bei Dealer ${d.id} für $${money}`);
-  notify(p, 'green', o.hint ? 'Verkäufer' : header, o.doneText(sold, money) + (paid === 'dirty' ? ' (Schwarzgeld)' : ''));
+  // DIRTYONLY 15.12.2026: illegale Einnahmen nur als Schwarzgeld (volle 100-$-Bündel)
+  const paid = payDirtyMoney(c, money, `Verkauf von Item ${itemName(itemId)}(${itemId}) bei Dealer ${d.id} für $${money}`);
+  notify(p, 'green', o.hint ? 'Verkäufer' : header, o.doneText(sold, money) + (paid.dirty > 0 ? ' (Schwarzgeld – muss gewaschen werden)' : ''));
   const owner = d.owningFractionId > 0 ? fractionById(d.owningFractionId) : undefined;
   if (owner) {
     const share = price * o.ownerShare;

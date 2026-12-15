@@ -4543,6 +4543,31 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "60. Illegale Einnahmen nur Schwarzgeld (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1wz8v58",
+       "text": "Schmuggel abliefern: nur Schwarzgeld (100× = 10.000 $), Bargeld unverändert",
+       "done": false
+      },
+      {
+       "id": "69ooo2",
+       "text": "Dealer-Verkauf, /rob, /schutzgeld, Hauseinbruch-Bargeldfund, Hehler: nur Schwarzgeld, kein Bargeld",
+       "done": false
+      },
+      {
+       "id": "t36c67",
+       "text": "Schwarzgeld beim Wäscher waschen geht weiter",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

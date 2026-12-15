@@ -10,6 +10,12 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Illegale Einnahmen nur noch als Schwarzgeld
+
+- Geändert: Schmuggel, Dealer-Verkäufe, Ladenraub, Schutzgeld, Hauseinbruch und Hehler zahlen ausschließlich Schwarzgeld (Bündel à 100 $, kaufmännisch gerundet) – kein Bargeld-Anteil mehr. Schwarzgeld muss gewaschen werden.
+- Entfernt (auf Betreiberwunsch): die Schalter „… zahlt Schwarzgeld“ für Dealer, Ladenraub, Schutzgeld und „Belohnung als Schwarzgeld“ beim Schmuggel in /settings.
+- Klarer: Beim Schmuggel steht jetzt z. B. „100× Schwarzgeld (Wert 10.000 $) – wasche es“ (die 100 Bündel sind die 10.000 $, nicht zusätzlich).
+
 ## 15.12.2026 – Inventar-Aktionen, NPC-Fahrzeuge, Tauchen, Seerouten
 
 - Geändert: Ein Klick auf ein Item zeigt Name und Buttons (Benutzen, Teilen, Geben, Wegwerfen) jetzt unten im Inventar – dort, wo beim Ziehen das Wegwerfen-Feld erscheint – statt in einem schwebenden Menü. Das gewählte Item ist markiert.
