@@ -132,3 +132,8 @@
     background: rgba(224, 80, 80, 0.3);
     color: #fff;
 }
+
+/* Liste ausblenden, wenn das Raster gezeigt wird (v-show verliert gegen Bootstraps .d-flex !important) */
+.slot_list_hidden {
+    display: none !important;
+}

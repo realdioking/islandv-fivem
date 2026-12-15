@@ -174,3 +174,49 @@ describe('Inventory.vue: Slot-Bedienung', () => {
     expect(vm.slotLayoutFor('inventory')).toBeNull();
   });
 });
+
+describe('Inventory.vue: Lager ohne Anordnung als Raster (Phase 5)', () => {
+  const data = { slotLayouts: layouts, labItems: [ITEMS[1]], lootItems: [ITEMS[0]], lab: true, labMaxWeight: 100 };
+  it('listGridLayout: Listenreihenfolge, mindestens zwei Reihen, ohne Slot-Grenze; null ohne Liste', async () => {
+    const M = await loadVue('ui/src/components/window/Inventory.vue', 'inv9');
+    expect(M.listGridLayout([ITEMS[0], ITEMS[1]])).toEqual({ limit: 10, quick: 0, stacks: [[0, 1, 7], [1, 2, 1]], list: true });
+    expect(M.listGridLayout(new Array(11).fill(ITEMS[1])).limit).toBe(15);
+    expect(M.listGridLayout(null)).toBeNull();
+    const { buildCells } = await loadVue('ui/src/components/window/inventory/SlotGrid.vue', 'grid3');
+    const cells = buildCells({ limit: 10, quick: 0, stacks: [[0, 1, 7]], list: true }, ITEMS);
+    expect(cells.some((c: any) => c.overflow)).toBe(false);
+  });
+  it('Slot aus der Tasche ins Labor-Raster → bisheriger Weg inventory_moveItem', async () => {
+    const C = (await loadVue('ui/src/components/window/Inventory.vue', 'inv10')).default;
+    const vm = inventoryVm(C, data);
+    vm.slotMouseDown({ panel: 0, slot: 4, itemId: 2, amount: 1, item: ITEMS[1] }, {});
+    vm.slotHover(4, 3);
+    vm.mouseUp({});
+    expect(vm.itemmove).toBe(true);
+    expect(vm.dragSlot).toBeNull();
+    vm.amount = 1;
+    vm.setAmount();
+    expect(triggers).toEqual([['inventory_moveItem', 0, 4, 2, 1, 0]]);
+  });
+  it('aus dem Loot-Raster ziehen: bisheriger Weg; Wegwerfen nur bei Labor/Humanlabor/Staatsbank', async () => {
+    const C = (await loadVue('ui/src/components/window/Inventory.vue', 'inv11')).default;
+    const vm = inventoryVm(C, data);
+    vm.slotHover(16, 0);
+    vm.slotMouseDown({ panel: 16, slot: 0, itemId: 1, amount: 7, item: ITEMS[0] }, {});
+    expect([vm.dragItem, vm.dragSlot]).toEqual([true, null]);
+    vm.slotHover(0, 6);
+    vm.mouseUp({});
+    vm.amount = 7;
+    vm.setAmount();
+    expect(triggers).toEqual([['inventory_moveItem', 16, 0, 1, 7, 0]]);
+    expect(vm.canThrowSlot({ panel: 16, slot: 0 })).toBe(false);
+    expect(vm.canThrowSlot({ panel: 4, slot: 0 })).toBe(true);
+    expect(vm.canThrowSlot({ panel: 0, slot: 3 })).toBe(true);
+    expect(vm.canSplitSlot({ panel: 4, slot: 0, amount: 5, itemId: 2 })).toBe(false);
+    vm.slotThrow({ panel: 4, slot: 0, itemId: 2, amount: 1, item: ITEMS[1] });
+    expect(vm.throwSlot).toBeNull();
+    vm.throwawayAmount = 1;
+    vm.sendThrowaway();
+    expect(triggers[1]).toEqual(['inventory_dropItem', 2, 1, 4, 0]);
+  });
+});

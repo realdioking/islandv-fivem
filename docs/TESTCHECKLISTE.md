@@ -848,6 +848,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Bei offenem Fenster, gefesselt, tot, im Gefängnis: Schnelltasten tun nichts
 - [ ] Admin im Dienst: andere Spieler sehen keinen roten „Admindienst“-Schriftzug mehr; Admin-Nametags (Name/Leben) im Dienst und mit F7 weiterhin
 
+## 52. Slot-Inventar: Sonderlager als Raster, Abschluss (15.12.2026)
+
+- [ ] Labor, Humanlabor, Staatsbank, Flecca, Labor-Loot/Szenario-Lager erscheinen als Raster („n Gegenstände“), keine Liste darunter
+- [ ] Aus diesen Rastern in die Tasche ziehen und umgekehrt: Mengen-Dialog, Items kommen an; Wegwerfen (Rechtsklick) nur bei Labor/Humanlabor/Staatsbank
+- [ ] Rucksack, Kofferraum, Lager usw.: unter dem Raster steht keine zusätzliche Liste mehr
+- [ ] /settings → Inventar: Slot-Anzahl je Lagerart ändern wirkt nach erneutem Öffnen
+- [ ] Danach /settings → Inventar → „Slot-Limits durchsetzen“ einschalten und volle Lager prüfen (Ablehnung „keine Plätze mehr“, kein Item-Verlust)
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

@@ -2,7 +2,8 @@
     <!-- SLOTINV Phase 3 (15.12.2026): Raster eines Behälters. Ziehen/Ablegen steuert Inventory.vue (über Panels hinweg). -->
     <div class="slot_grid" :class="{ slot_grid_readonly: readOnly }">
         <div class="slot_head">
-            <span class="slot_head_count" :class="{ slot_head_full: used >= layout.limit }">{{ used }} / {{ layout.limit }} Plätze</span>
+            <span v-if="layout.list" class="slot_head_count">{{ layout.stacks.length }} Gegenstände</span>
+            <span v-else class="slot_head_count" :class="{ slot_head_full: used >= layout.limit }">{{ used }} / {{ layout.limit }} Plätze</span>
             <span v-if="overflow > 0" class="slot_head_overflow">{{ overflow }} Überlauf</span>
         </div>
         <div class="slot_cells">
@@ -58,8 +59,8 @@
                 if (stack.itemId === 375) title += '\n' + (item.ammoEvidence || 'Keine Beweisdaten.')
             }
             if (quick) title = (title ? title + '\n' : '') + 'Schnelltaste „' + QUICK_KEYS[slot] + '“'
-            if (slot >= layout.limit) title = (title ? title + '\n' : '') + 'Überlauf – kein Platz mehr'
-            cells.push({ slot, stack, item, quick, key: quick ? QUICK_KEYS[slot] : '', overflow: slot >= layout.limit, title })
+            if (slot >= layout.limit && !layout.list) title = (title ? title + '\n' : '') + 'Überlauf – kein Platz mehr'
+            cells.push({ slot, stack, item, quick, key: quick ? QUICK_KEYS[slot] : '', overflow: slot >= layout.limit && !layout.list, title })
         }
         return cells
     }

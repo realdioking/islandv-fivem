@@ -10,6 +10,12 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Slot-Inventar Phase 5 (Abschluss)
+
+- Neu: Labor, Humanlabor, Staatsbank, Flecca und Labor-Loot werden ebenfalls als Raster gezeigt; Ziehen und Wegwerfen funktionieren dort wie bisher.
+- Behoben: Unter den Rastern von Rucksack, Kofferraum, Lager usw. stand zusätzlich noch die alte Liste.
+- Das Slot-Inventar ist damit vollständig umgesetzt. Die Platz-Grenzen schaltest du nach dem Test in /settings → Inventar → „Slot-Limits durchsetzen“ ein.
+
 ## 15.12.2026 – Slot-Inventar Phase 4 (Schnelltasten) und Admindienst-Schriftzug
 
 - Neu: Die Tasten . , - benutzen das Item auf dem ersten, zweiten bzw. dritten Feld der Tasche. Weste und Verbandskasten laufen wie bisher (Animation, Fortschritt); andere benutzbare Items werden normal benutzt.

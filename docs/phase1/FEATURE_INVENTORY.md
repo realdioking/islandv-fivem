@@ -337,6 +337,7 @@ Die Spalte „Server-Events“ zählt die `[RemoteEvent]`-Registrierungen in den
 - **UI:** `components/window/Inventory.vue`
 - **DB-Tabellen:** `character_ammo_evidence`
 - **Server-Events (16):** `inventory_dropItem_other`, `inventory_dropItems`, `inventory_dropgun`, `inventory_giveItem`, `inventory_moveItem`, `inventory_open_clothMenu`, `inventory_open_keymenu`, `inventory_packgun`, `inventory_removeGuns`, `inventory_requestData`, `inventory_requestData_give`, `inventory_requestData_other`, `inventory_showLicense`, `inventory_showPerso`, `inventory_useItem`, `inventory_useItemOnTarget`
+- **FiveM-Erweiterung Slot-Inventar (SLOTINV, 15.12.2026, Phasen 1–5 implementiert, ingame nicht getestet):** Slot-Anordnung über den bestehenden Mengen-Tabellen (`inventory_slot_layout`, Migration V101, ADR-042); Raster je Behälter in beiden Designs (`ui/src/components/window/inventory/SlotGrid.vue`); neue Server-Events `inventory_moveSlot`, `inventory_dropSlot`, `inventory_useSlot`, `press_hotbar` (ersetzt `press_dot`/`press_comma`); Slot-Anzahlen je Lagerart in /settings → Inventar; Durchsetzung der Limits per `inventory.slotsEnforced` (aus bis zum Ingame-Test). Spec: `docs/specs/SLOTINV-slot-inventar.md`.
 
 ### ECO-04 · Shops, Händler & Ankauf
 

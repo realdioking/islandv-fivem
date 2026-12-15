@@ -4268,6 +4268,41 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "52. Slot-Inventar: Sonderlager als Raster, Abschluss (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1xitzc5",
+       "text": "Labor, Humanlabor, Staatsbank, Flecca, Labor-Loot/Szenario-Lager erscheinen als Raster („n Gegenstände“), keine Liste darunter",
+       "done": false
+      },
+      {
+       "id": "f3x05c",
+       "text": "Aus diesen Rastern in die Tasche ziehen und umgekehrt: Mengen-Dialog, Items kommen an; Wegwerfen (Rechtsklick) nur bei Labor/Humanlabor/Staatsbank",
+       "done": false
+      },
+      {
+       "id": "1htwpgv",
+       "text": "Rucksack, Kofferraum, Lager usw.: unter dem Raster steht keine zusätzliche Liste mehr",
+       "done": false
+      },
+      {
+       "id": "1gmdwom",
+       "text": "/settings → Inventar: Slot-Anzahl je Lagerart ändern wirkt nach erneutem Öffnen",
+       "done": false
+      },
+      {
+       "id": "109gfoy",
+       "text": "Danach /settings → Inventar → „Slot-Limits durchsetzen“ einschalten und volle Lager prüfen (Ablehnung „keine Plätze mehr“, kein Item-Verlust)",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {
