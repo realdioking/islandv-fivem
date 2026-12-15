@@ -1,6 +1,6 @@
 import { callLocal, callRemote, onEvent, reportClientError } from '../core/events';
 import { bindKey } from '../core/keys';
-import { callComponent } from '../core/nui';
+import { callComponent, windows } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
 import { nativeMenuOpen } from './nativeui';
 import { configureVoiceFx, initVoiceFx } from './voice-fx';
@@ -341,7 +341,7 @@ function initFunkWindow(): void {
   let lastFunkChannel = 0;
   bindKey('funk_left', 'Funk: Dauer → PTT → aus', 'LEFT', () => {
     // 13.12.2026: Pfeiltasten gehören dem offenen NativeUI-Menü (modules/nativeui.ts) – Funk nicht nebenbei umschalten
-    if (nativeMenuOpen()) return;
+    if (funkArrowsBlocked(windows.window, nativeMenuOpen())) return;
     const k = kanal();
     if (k === -1) return;
     if (LocalPlayer.state.funkStayOnline) {
@@ -354,7 +354,7 @@ function initFunkWindow(): void {
     }
   });
   bindKey('funk_right', 'Funk: aus → PTT → Dauer', 'RIGHT', () => {
-    if (nativeMenuOpen()) return;
+    if (funkArrowsBlocked(windows.window, nativeMenuOpen())) return;
     if (kanal() === -1) {
       if (lastFunkChannel > 0) {
         callLocal('funk_setFunkKanal', lastFunkChannel, true);
@@ -397,6 +397,14 @@ const idList = (json: unknown): number[] => {
     return [];
   }
 };
+
+/**
+ * SNAKE 15.12.2026 (Betreiber: „wenn man mit Pfeiltaste links oder rechts will, wechselt er Funk Dauerfunk, P2T, off“):
+ * Bei offenem Handy gehören die Pfeiltasten dem Handy (Ringle/Snake und andere Apps) – wie beim NativeUI-Menü.
+ */
+export function funkArrowsBlocked(openWindow: string, nativeMenu: boolean): boolean {
+  return nativeMenu || openWindow === 'Smartphone';
+}
 
 export function initVoice(): void {
   initFunkWindow();

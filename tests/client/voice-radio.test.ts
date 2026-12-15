@@ -85,3 +85,12 @@ describe('FUNKWECHSEL 15.12.2026: Funk-Fenster Standard P2T, Modus laut Server',
     expect(V.funkWindowPtt(101, 'false', true)).toBe(true);
   });
 });
+
+describe('SNAKE 15.12.2026: Funk-Pfeiltasten bei offenem Handy', () => {
+  it('gesperrt bei offenem Handy (Ringle/Apps) oder NativeUI-Menü, sonst frei', () => {
+    expect(V.funkArrowsBlocked('Smartphone', false)).toBe(true);
+    expect(V.funkArrowsBlocked('', true)).toBe(true);
+    expect(V.funkArrowsBlocked('', false)).toBe(false);
+    expect(V.funkArrowsBlocked('Inventory', false)).toBe(false);
+  });
+});

@@ -4088,6 +4088,41 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "48. Funk-Namen, Ringle (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "12db7hu",
+       "text": "Öffentlicher Funkkanal (z. B. 200): beim Funken kein Name im HUD",
+       "done": false
+      },
+      {
+       "id": "k9ymtm",
+       "text": "Fraktionskanal: Name in Fraktionsfarbe; Staatskanal 100–110/911 mit zwei Staatsfraktionen: Namen beider sichtbar",
+       "done": false
+      },
+      {
+       "id": "15q8mzs",
+       "text": "Handy offen, Pfeiltasten links/rechts: Funkmodus ändert sich nicht; Handy zu: Pfeiltasten schalten wie bisher Dauerfunk/PTT/aus",
+       "done": false
+      },
+      {
+       "id": "13tfpsu",
+       "text": "Ringle: Leertaste startet, Schlange läuft gleichmäßig, Felder scharf und quadratisch, Futter erscheint nie auf der Schlange",
+       "done": false
+      },
+      {
+       "id": "8rbar6",
+       "text": "Ringle: zwei schnelle Richtungstasten werden nacheinander ausgeführt, keine Umkehr in sich selbst; Biss in sich selbst → Game Over, Leertaste neu",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

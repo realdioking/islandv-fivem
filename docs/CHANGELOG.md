@@ -10,6 +10,12 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Funk-Namen nur in gesicherten Kanälen, Ringle überarbeitet
+
+- Geändert: Die Namensanzeige im Funk-HUD erscheint nur noch in gesicherten Kanälen – Fraktionskanäle, Staatskanäle 100–110 und 911, die Staatsnetze, die Staatsfraktionen gegenseitig betreten dürfen, Spezialkanäle 990–999 und Admin-Kanal. Öffentliche Kanäle sind anonym; die Einstellung „Sprechernamen auch in öffentlichen Kanälen“ entfällt.
+- Behoben: Bei offenem Handy wechselten die Pfeiltasten links/rechts den Funkmodus (Dauerfunk, PTT, aus). Bei offenem Handy gehören die Pfeiltasten jetzt dem Handy.
+- Geändert: Ringle (Snake) läuft flüssig: gleichmäßiger Takt über die Bildwiederholung, scharfe quadratische Felder, Eingabe-Puffer ohne versehentliche Umkehr, Futter nie auf der Schlange. Biss in den eigenen Körper zeigt jetzt „Game Over“ (vorher setzte sich die Länge still auf 5 zurück), Leertaste startet neu. Geschwindigkeit wie bisher.
+
 ## 15.12.2026 – Slot-Inventar Phase 1 (Server-Kern)
 
 - Neu (noch nicht sichtbar): Slot-Anordnung für alle Inventare. Die Anordnung wird ab jetzt gepflegt und gespeichert (Tabelle `inventory_slot_layout`, Migration V101, rein additiv – bestehende Inventardaten bleiben unverändert). Beim ersten Laden kommen Schutzweste und Verbandskasten auf die Schnelltasten-Slots `.` und `,`.

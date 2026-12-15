@@ -13,7 +13,7 @@
             <div v-if="showText" class="sp_phone_content_snake_mainscreen_game_stats">
                 <div class="sp_phone_content_snake_mainscreen_game_text">Maximale Länge: <span class="sp_phone_content_snake_mainscreen_game_value">{{ maxTail }}</span></div>
                 <div class="sp_phone_content_snake_mainscreen_game_text">Aktuelle Länge: <span class="sp_phone_content_snake_mainscreen_game_value">{{ tail }}</span></div>
-                <div class="sp_phone_content_snake_mainscreen_game_text">Geschwindigkeit: <span class="sp_phone_content_snake_mainscreen_game_value">{{ parseInt(1000-(1000/(9+((tail-5)/3)))) }}</span></div>
+                <div class="sp_phone_content_snake_mainscreen_game_text">Geschwindigkeit: <span class="sp_phone_content_snake_mainscreen_game_value">{{ speed }}</span></div>
             </div>
         </div>
     </div>
@@ -21,139 +21,171 @@
 
 <script>
     import Windows from "../../windows.js"
-    import { dragscroll } from 'vue-dragscroll'
+
+    /*
+     * SNAKE 15.12.2026 (Betreiber: „Ringle könnte ein Update verkraften und flüssiger laufen“):
+     * - Schleife über requestAnimationFrame mit festem Schritttakt statt setTimeout-Kette – gleichmäßige Bewegung,
+     *   kein Zeitdrift; pausiert automatisch, solange das Handy nicht gezeichnet wird.
+     * - Canvas in echter Pixelgröße (devicePixelRatio) statt gestrecktem 300×150-Standard; quadratische Felder, das Raster
+     *   passt sich der Fläche an (vorher Felder als flache Balken, gs/3).
+     * - Eingabe-Puffer (max. 2 Richtungen je Schritt): schnelle Doppeldrücke werden nacheinander ausgeführt, eine direkte
+     *   Umkehr ist nicht mehr möglich (vorher führten zwei schnelle Tasten in den eigenen Körper).
+     * - Futter erscheint nie auf der Schlange. Biss in den eigenen Körper → „Game Over“ (die Anzeige gab es schon, sie
+     *   wurde aber nie ausgelöst – vorher setzte sich die Länge still auf 5 zurück), Leertaste startet neu.
+     * - Geschwindigkeit wie bisher: Schritte je Sekunde = 9 + (Länge − 5) / 3.
+     */
+    const START_TAIL = 5
+    const COLS = 19
+    const OPPOSITE = { ArrowLeft: "ArrowRight", ArrowRight: "ArrowLeft", ArrowUp: "ArrowDown", ArrowDown: "ArrowUp" }
+    const DIRS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+    const KEYS = { 37: "ArrowLeft", 38: "ArrowUp", 39: "ArrowRight", 40: "ArrowDown" }
 
     export default Windows.register({
         name: 'snake',
-        directives: {
-            'dragscroll': dragscroll
-        },
         props: {
             data: String
         },
         data() {
             return {
                 windowName: 'mainscreen',
-                px: 4,
-                py: 4,
-                gs: 15,
-                tx: 19,
-                ty: 30,
-                ax: 4,
-                ay: 4,
-                xv: 0,
-                yv: 0,
-                trail: [],
-                tail: 5,
-                maxTail: 5,
+                tail: START_TAIL,
+                maxTail: START_TAIL,
                 showText: false,
-                lastInput: "",
                 gameOver: false,
-                gameTimer: null // Audit 12.12.2026: ID der setTimeout-Kette
+                gameTimer: null, // Startverzögerung
             }
         },
-        methods: {
-            startGame: function(){  
-                this.windowName = "game"
-                // Audit 12.12.2026: Timer-ID merken (Abbruch beim Schließen), this statt components.snake
-                clearTimeout(this.gameTimer)
-                this.gameTimer = setTimeout(() => {
-                    this.start();
-                    this.showText = true;
-                    this.gameOver = false;
-                }, 1000);
-            },
-            start: function(){
-                clearTimeout(this.gameTimer)
-                this.gameTimer = setTimeout(() => { this.game(); }, 1000/(9+((this.tail-5)/3)));
-            },
-            game: function(){
-                var canv = document.getElementById("gc")
-                if (!canv) return // Audit 12.12.2026: Spiel bereits geschlossen
-                var ctx = canv.getContext("2d")
-
-                this.px+=this.xv;
-                this.py+=this.yv;
-                if(this.px<0) {
-                    this.px= this.tx-1;
-                }
-                if(this.px>this.tx-1) {
-                    this.px= 0;
-                }
-                if(this.py<0) {
-                    this.py= this.ty-1;
-                }
-                if(this.py>this.ty-1) {
-                    this.py= 0;
-                }
-                ctx.fillStyle="black";
-                ctx.fillRect(0,0,canv.width,canv.height);
-                ctx.fillStyle="lime";
-
-                for(var i=0;i<this.trail.length;i++) {
-                    ctx.fillRect(this.trail[i].x*this.gs,(this.trail[i].y*this.gs)/3,this.gs,this.gs/3);
-                    if(this.trail[i].x==this.px && this.trail[i].y==this.py) {
-                        this.tail = 5;
-                    }
-                }
-                this.trail.push({x:this.px,y:this.py});
-                while(this.trail.length>this.tail) {
-                    this.trail.shift();
-                }
-                
-                if(this.maxTail < this.tail) this.maxTail = this.tail
-
-                if(this.ax==this.px && this.ay==this.py) {
-                    this.tail++;
-                    this.ax=Math.floor(Math.random()*this.tx);
-                    this.ay=Math.floor(Math.random()*this.ty);
-                }
-                ctx.fillStyle="red";
-                ctx.fillRect(this.ax*this.gs,(this.ay*this.gs)/3,this.gs,this.gs/3);
-
-                this.start()
-            },
-            onKeyPress: function (event) {
-                switch (event.keyCode) {
-                    case 32:
-                        if (this.windowName == "mainscreen"){
-                            this.startGame()
-                        }
-                        if (this.gameOver){
-                            this.startGame()
-                        }
-                        break
-                        case 37:
-                            if(this.lastInput != "ArrowRight"){
-                                this.xv=-1;this.yv=0; this.lastInput = "ArrowLeft";
-                            }
-                            break;
-                        case 38:
-                            if(this.lastInput != "ArrowDown"){
-                                this.xv=0;this.yv=-1; this.lastInput = "ArrowUp";
-                            }
-                            break;
-                        case 39:
-                            if(this.lastInput != "ArrowLeft"){
-                                this.xv=1;this.yv=0; this.lastInput = "ArrowRight";
-                            }
-                            break;
-                        case 40:
-                            if(this.lastInput != "ArrowUp"){
-                                this.xv=0;this.yv=1; this.lastInput = "ArrowDown";
-                            }
-                            break;
-                }
-            },
-        },
-        mounted: function () {
+        computed: {
+            speed: function () {
+                return parseInt(1000 - (1000 / (9 + ((this.tail - START_TAIL) / 3))))
+            }
         },
         created: function () {
+            // nicht reaktiv (Spielzustand je Bild)
+            this.g = null
+            this.raf = 0
             window.addEventListener("keydown", this.onKeyPress)
+        },
+        methods: {
+            startGame: function () {
+                this.windowName = "game"
+                this.stopLoop()
+                clearTimeout(this.gameTimer)
+                this.gameOver = false
+                this.tail = START_TAIL
+                this.gameTimer = setTimeout(() => {
+                    this.showText = true
+                    this.setup()
+                    this.raf = requestAnimationFrame(this.frame)
+                }, 300)
+            },
+            setup: function () {
+                const canv = document.getElementById("gc")
+                if (!canv) return
+                const dpr = window.devicePixelRatio || 1
+                const w = Math.max(1, Math.round(canv.clientWidth * dpr))
+                const h = Math.max(1, Math.round(canv.clientHeight * dpr))
+                canv.width = w
+                canv.height = h
+                const cell = Math.floor(w / COLS)
+                const rows = Math.max(5, Math.floor(h / cell))
+                const start = { x: Math.floor(COLS / 2), y: Math.floor(rows / 2) }
+                this.g = {
+                    ctx: canv.getContext("2d"), cell, cols: COLS, rows,
+                    offX: Math.floor((w - cell * COLS) / 2), offY: Math.floor((h - cell * rows) / 2),
+                    head: start, dir: null, queue: [], trail: [start], apple: null, last: 0, acc: 0,
+                }
+                this.placeApple()
+                this.draw()
+            },
+            placeApple: function () {
+                const g = this.g
+                const free = []
+                for (let x = 0; x < g.cols; x++) {
+                    for (let y = 0; y < g.rows; y++) {
+                        if (!g.trail.some(t => t.x === x && t.y === y)) free.push({ x, y })
+                    }
+                }
+                g.apple = free.length ? free[Math.floor(Math.random() * free.length)] : null
+            },
+            stepMs: function () {
+                return 1000 / (9 + ((this.tail - START_TAIL) / 3))
+            },
+            frame: function (ts) {
+                const g = this.g
+                if (!g || this.gameOver || !document.getElementById("gc")) return
+                if (!g.last) g.last = ts
+                g.acc += Math.min(250, ts - g.last) // nach Pause (Handy zu) nicht nachholen
+                g.last = ts
+                let moved = false
+                while (g.acc >= this.stepMs()) {
+                    g.acc -= this.stepMs()
+                    this.step()
+                    moved = true
+                    if (this.gameOver) break
+                }
+                if (moved) this.draw()
+                if (!this.gameOver) this.raf = requestAnimationFrame(this.frame)
+            },
+            step: function () {
+                const g = this.g
+                if (g.queue.length) g.dir = g.queue.shift()
+                if (!g.dir) return
+                const [dx, dy] = DIRS[g.dir]
+                const head = { x: (g.head.x + dx + g.cols) % g.cols, y: (g.head.y + dy + g.rows) % g.rows }
+                // Biss in den eigenen Körper (das letzte Glied rückt in diesem Schritt weiter, außer die Schlange wächst)
+                const grows = g.apple && head.x === g.apple.x && head.y === g.apple.y
+                const body = grows ? g.trail : g.trail.slice(g.trail.length >= this.tail ? 1 : 0)
+                if (body.some(t => t.x === head.x && t.y === head.y)) {
+                    this.gameOver = true
+                    return
+                }
+                g.head = head
+                g.trail.push(head)
+                if (grows) {
+                    this.tail++
+                    if (this.maxTail < this.tail) this.maxTail = this.tail
+                    this.placeApple()
+                }
+                while (g.trail.length > this.tail) g.trail.shift()
+            },
+            draw: function () {
+                const g = this.g
+                const ctx = g.ctx
+                const c = g.cell
+                const pad = Math.max(1, Math.floor(c * 0.08))
+                ctx.fillStyle = "black"
+                ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+                if (g.apple) {
+                    ctx.fillStyle = "red"
+                    ctx.fillRect(g.offX + g.apple.x * c + pad, g.offY + g.apple.y * c + pad, c - 2 * pad, c - 2 * pad)
+                }
+                ctx.fillStyle = "lime"
+                for (const t of g.trail) ctx.fillRect(g.offX + t.x * c + pad, g.offY + t.y * c + pad, c - 2 * pad, c - 2 * pad)
+            },
+            stopLoop: function () {
+                if (this.raf) cancelAnimationFrame(this.raf)
+                this.raf = 0
+            },
+            onKeyPress: function (event) {
+                if (event.keyCode === 32) {
+                    if (this.windowName === "mainscreen" || this.gameOver) this.startGame()
+                    return
+                }
+                const key = KEYS[event.keyCode]
+                if (!key || !this.g || this.gameOver) return
+                if (event.preventDefault) event.preventDefault()
+                const g = this.g
+                const last = g.queue.length ? g.queue[g.queue.length - 1] : g.dir
+                if (key === last || (last && OPPOSITE[key] === last) || g.queue.length >= 2) return
+                g.queue.push(key)
+            },
         },
         beforeDestroy: function () {
             clearTimeout(this.gameTimer) // Audit 12.12.2026
             this.gameTimer = null
+            this.stopLoop()
+            this.g = null
         },
         destroyed: function () {
             window.removeEventListener("keydown", this.onKeyPress)

@@ -118,10 +118,9 @@ describe('Kanalrechte (SEC-79)', () => {
 });
 
 describe('Funk', () => {
-  it('Funk-HUD: höchstens 5 Sprecher, Leitungssymbol ab Rang 10, freie Kanäle ohne Namen (Einstellung aus)', async () => {
+  it('Funk-HUD: höchstens 5 Sprecher, Leitungssymbol ab Rang 10, freie Kanäle ohne Namen (FUNKNAMEN 15.12.2026)', async () => {
     expect(Vo.HUD_MAX_SPEAKERS).toBe(5);
     const st = await import('../src/server/core/server-settings');
-    await st.setSetting(fakeDb, 'funk.hudNamesOpenChannels', false, 1);
     a.fracRank = 10;
     await fire('funk_setFunkKanal', 1, 4242, false);
     await fire('funk_setFunkKanal', 2, 4242, false);
@@ -140,11 +139,14 @@ describe('Funk', () => {
     Vo.syncVoice();
     st.resetSettingValues();
   });
-  it('Funk-HUD (13.12.2026): Name auch im öffentlichen Kanal (Standard), sofort bei Start/Stopp ohne Sekundentakt', async () => {
-    expect(Vo.hudShowsNames(200)).toBe(true);
+  it('Funk-HUD: Name im gesicherten Kanal sofort bei Start/Stopp ohne Sekundentakt; öffentliche Kanäle anonym (FUNKNAMEN)', async () => {
+    expect(Vo.hudShowsNames(200)).toBe(false);
     expect(Vo.hudShowsNames(-1)).toBe(false);
-    await fire('funk_setFunkKanal', 1, 200, true);
-    await fire('funk_setFunkKanal', 2, 200, true);
+    expect(Vo.hudShowsNames(1001)).toBe(true);
+    expect(Vo.hudShowsNames(101)).toBe(true);
+    expect(Vo.hudShowsNames(911)).toBe(true);
+    await fire('funk_setFunkKanal', 1, 1001, true);
+    await fire('funk_setFunkKanal', 2, 1001, true);
     const last = (src: number) => JSON.parse(String(to(src, 'voice_radio').at(-1)!.args[0])) as { members: number[]; talking: number[]; speakers: { id: number; name: string }[] };
     // Betreten meldet die Mitglieder sofort
     expect(last(1).members.sort()).toEqual([1, 2]);
@@ -380,11 +382,12 @@ describe('Funk-HUD Betreiberwunsch 13.12.2026 (Farbe, Codename, Ausgrauen, höch
     expect(Vo.fractionHudColor(20)).toMatch(/^#[0-9a-f]{6}$/);
     expect(Vo.fractionHudColor(20)).toBe(Vo.fractionHudColor(20));
     expect(Vo.fractionHudColor(20)).not.toBe('#ffffff');
-    await fire('funk_setFunkKanal', 1, 4242, false); // Dauerfunk
-    await fire('funk_setFunkKanal', 3, 4242, false);
+    // FUNKNAMEN 15.12.2026: Namen nur im gesicherten Kanal – Fraktionskanal 1001
+    await fire('funk_setFunkKanal', 1, 1001, false); // Dauerfunk
+    await fire('funk_setFunkKanal', 2, 1001, false);
     const sp = radio(1).speakers;
     expect(sp.find((x) => x.id === 1)).toMatchObject({ color: Vo.FRACTION_HUD_COLORS[1], special: false, talking: true, stay: true });
-    expect(sp.find((x) => x.id === 3)!.color).toBe(Vo.fractionHudColor(20));
+    expect(sp.find((x) => x.id === 2)!.color).toBe(Vo.FRACTION_HUD_COLORS[1]);
     await offAll();
   });
 
@@ -395,8 +398,9 @@ describe('Funk-HUD Betreiberwunsch 13.12.2026 (Farbe, Codename, Ausgrauen, höch
     a.fractionId = 2;
     a.swatcn = 'SWAT_FALKE';
     a.specialduty = true;
-    await fire('funk_setFunkKanal', 1, 4242, true);
-    await fire('funk_setFunkKanal', 2, 4242, true);
+    b.specialduty = true; // FUNKNAMEN: gesicherter Spezialkanal 995
+    await fire('funk_setFunkKanal', 1, 995, true);
+    await fire('funk_setFunkKanal', 2, 995, true);
     await fire('funk_activateFunk', 1);
     expect(radio(2).speakers[0]).toMatchObject({ id: 1, name: 'SWAT_FALKE', color: '#000000', special: true });
     a.swatcn = '';
@@ -413,7 +417,8 @@ describe('Funk-HUD Betreiberwunsch 13.12.2026 (Farbe, Codename, Ausgrauen, höch
   it('höchstens funk.hudMaxNames; Sendende vor Ausblendenden, dann nach Sprechzeit', async () => {
     const st = await import('../src/server/core/server-settings');
     await st.setSetting(fakeDb, 'funk.hudMaxNames', 2, 1);
-    for (const s of [1, 2, 3]) await fire('funk_setFunkKanal', s, 4242, true);
+    c3.fractionId = 1; // FUNKNAMEN: alle drei im gesicherten Fraktionskanal
+    for (const s of [1, 2, 3]) await fire('funk_setFunkKanal', s, 1001, true);
     // c3 spricht 10 s, b 3 s
     await fire('funk_activateFunk', 3);
     now += 10_000;
@@ -436,6 +441,7 @@ describe('Funk-HUD Betreiberwunsch 13.12.2026 (Farbe, Codename, Ausgrauen, höch
     Vo.syncVoice();
     expect(radio(1).speakers.map((x) => [x.id, x.talking])).toEqual([[2, true], [1, true], [3, false]]);
     await offAll();
+    c3.fractionId = 20;
     st.resetSettingValues();
   });
 
@@ -453,8 +459,8 @@ describe('Funk-HUD Betreiberwunsch 13.12.2026 (Farbe, Codename, Ausgrauen, höch
 
   it('Halte-/Ausblendzeit als Einstellung live im Paket; Dauerfunk-Ende graut aus', async () => {
     const st = await import('../src/server/core/server-settings');
-    await fire('funk_setFunkKanal', 1, 4242, false);
-    await fire('funk_setFunkKanal', 2, 4242, true);
+    await fire('funk_setFunkKanal', 1, 1001, false);
+    await fire('funk_setFunkKanal', 2, 1001, true);
     expect(radio(2).hud).toEqual({ hold: 1500, fade: 600 });
     expect(radio(2).speakers[0]).toMatchObject({ id: 1, stay: true, talking: true });
     await fire('funk_changePushToTalk', 1); // Dauerfunk → PTT

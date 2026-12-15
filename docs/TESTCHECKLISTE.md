@@ -808,6 +808,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Inventar benutzen wie bisher (Items aufnehmen, verschieben, wegwerfen, geben): keine Änderung im Verhalten, keine Fehler im Serverlog
 - [ ] /settings → Inventar: Slot-Einstellungen sichtbar, „Slot-Limits durchsetzen“ steht auf aus
 
+## 48. Funk-Namen, Ringle (15.12.2026)
+
+- [ ] Öffentlicher Funkkanal (z. B. 200): beim Funken kein Name im HUD
+- [ ] Fraktionskanal: Name in Fraktionsfarbe; Staatskanal 100–110/911 mit zwei Staatsfraktionen: Namen beider sichtbar
+- [ ] Handy offen, Pfeiltasten links/rechts: Funkmodus ändert sich nicht; Handy zu: Pfeiltasten schalten wie bisher Dauerfunk/PTT/aus
+- [ ] Ringle: Leertaste startet, Schlange läuft gleichmäßig, Felder scharf und quadratisch, Futter erscheint nie auf der Schlange
+- [ ] Ringle: zwei schnelle Richtungstasten werden nacheinander ausgeführt, keine Umkehr in sich selbst; Biss in sich selbst → Game Over, Leertaste neu
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

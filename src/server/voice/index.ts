@@ -67,20 +67,13 @@ export const isClosedChannel = (ch: number): boolean =>
   isFractionChannel(ch) || (ch >= 100 && ch <= 110) || ch === 911 || (ch >= 990 && ch <= 999) || ch === ADMIN_CHANNEL;
 
 /**
- * Betreiberwunsch 13.12.2026 „Beim Funken wird der Name nicht im HUD angezeigt“: getestet wurde in Kanal 200 (log_funk),
- * einem öffentlichen Kanal – dort lieferte der Server bewusst keine Namen (Festlegung 12.12.2026 „öffentliche Kanäle
- * anonym“). Der Bestand hatte kein eigenes Funk-HUD (YaCA/TeamSpeak, kein Sprechername in IslandV-Client/-Frontend);
- * angezeigt wird wie im Port-HUD „Vorname Nachname“. Standard jetzt: Namen in allen Kanälen, im Panel abschaltbar.
+ * FUNKNAMEN 15.12.2026 (Betreiber: „die Namensanzeige beim Funken im HUD soll nur für die Fraktionen in ihren gesicherten
+ * Funkkanälen funktionieren, bei Staatsfraktionen gegenseitig in deren gesicherten Kanälen“): Namen nur noch in
+ * geschlossenen Kanälen (Fraktionskanäle, Staatskanäle 100–110/911 und die Staatsnetze, die Staatsfraktionen gegenseitig
+ * betreten dürfen – channelAllowed –, Spezialkanäle 990–999, Admin-Kanal). Öffentliche Kanäle sind anonym; die
+ * Einstellung „funk.hudNamesOpenChannels“ (13.12.2026, Standard an) entfällt damit.
  */
-const S_HUD_NAMES_OPEN = defineSetting({
-  key: 'funk.hudNamesOpenChannels',
-  label: 'Funk-HUD: Sprechernamen auch in öffentlichen Kanälen',
-  category: 'Funk',
-  hint: 'An: jeder Kanal zeigt „Vorname Nachname“ der Sprechenden. Aus: nur geschlossene Kanäle (Fraktion, Staat 100–110/911, 990–999, Admin)',
-  type: 'bool',
-  default: true,
-});
-export const hudShowsNames = (ch: number): boolean => ch !== -1 && (isClosedChannel(ch) || S_HUD_NAMES_OPEN.get());
+export const hudShowsNames = (ch: number): boolean => ch !== -1 && isClosedChannel(ch);
 
 /*
  * Betreiberwunsch 13.12.2026 „Namen in Fraktionsfarbe, Special-Duty mit Codename in Schwarz, nach dem Funken grau und
