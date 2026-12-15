@@ -181,6 +181,8 @@ import { registerTrade } from './economy/trade'; // 14.12.2026 ECO2
 import { registerHouseViewing } from './housing/house-viewing'; // 14.12.2026 HOME2
 import { loadCommunityGoal, registerCommunityGoal } from './events/community-goal'; // 14.12.2026 GOALS
 import type { LoadStep, RegisterStep, StartStep } from './core/modules';
+import { closeStaleActivitySessions, registerOrgActivity } from './fraction/org-activity';
+import { registerLaptopOrgActivity } from './laptop/org-activity';
 
 /**
  * Modul-Manifest des Servers (Architektur-Review 14.12.2026, Schwäche 4 „Modul-Manifest statt Handliste“).
@@ -219,6 +221,8 @@ export const LOAD_STEPS: readonly LoadStep[] = [
     failMessage: 'Dienstzeiten: offene Abschnitte nicht geschlossen',
     load: async (db) => log.info(`Dienstzeiten: ${await closeStaleDutySessions(db)} offene Abschnitte geschlossen`),
   },
+  // ORGACT: offene Aktivitätsabschnitte eines Absturzes mit dem letzten Herzschlag schließen
+  { name: 'org-activity-stale', optional: true, failMessage: 'Aktivität: offene Abschnitte nicht geschlossen', load: async (db) => log.info(`Aktivität: ${await closeStaleActivitySessions(db)} offene Abschnitte geschlossen`) },
   // V058: eindeutiger Index der Dienstnummern vorhanden? (fehlt nur bei Dubletten in der DB – dann Warnung)
   { name: 'service-number-index', optional: true, failMessage: 'Prüfung des Dienstnummer-Index fehlgeschlagen', load: () => checkServiceNumberIndex() },
   { name: 'heat', load: async (db) => log.info(`Heat: ${await loadHeat(db)} Einträge geladen`) },
@@ -385,6 +389,8 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'laptop-gov', register: () => registerLaptopGov() },
   { name: 'laptop-army', register: () => registerLaptopArmy() },
   { name: 'laptop-defcon', register: () => registerLaptopDefcon() }, // 14.12.2026 DEFCON per Laptop: laptop_defcon_set + Push laptop_defcon_update
+  { name: 'org-activity', register: () => registerOrgActivity() }, // 14.12.2026 ORGACT: Aktivität Gangs/Firmen (Abgleich 60 s im Speicher, Herzschlag 5 min, Aufbewahrung)
+  { name: 'laptop-org-activity', register: () => registerLaptopOrgActivity() }, // 14.12.2026 ORGACT: Darknet/Firma → „Aktivität“
   { name: 'laptop-lsmc', register: () => registerLaptopLsmc() },
   { name: 'laptop-driving', register: () => registerLaptopDriving() },
   { name: 'laptop-special', register: () => registerLaptopSpecial() },

@@ -3451,6 +3451,61 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "34. Spawn, Admin-Nametags, Streifen, Aktivität (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "11u2txh",
+       "text": "Neuen Account, männlichen und weiblichen Charakter erstellen: zweiter Spieler sieht ihn, kann ihn anvisieren und schlagen; ebenso Login eines bestehenden Charakters",
+       "done": false
+      },
+      {
+       "id": "1b5seah",
+       "text": "/aduty: über Spielern „Name (Spielername) [ID]“, Lebensbalken, mit Weste blauer Balken; höherrangige Admins ohne Tag; nach Dienstende weg; Höhe/Lesbarkeit ok",
+       "done": false
+      },
+      {
+       "id": "161lv6v",
+       "text": "F7 (Admin 5+, ohne Dienst): Namen an/aus; normaler Spieler sieht über Admin im Dienst rot „Admindienst“ (nicht bei /spy); Join/Leave aktualisiert die Tags",
+       "done": false
+      },
+      {
+       "id": "1f6xtw",
+       "text": "Handy → Nachrichten öffnen und Chat öffnen: kein NUI-Fehler, Chat scrollt nach unten",
+       "done": false
+      },
+      {
+       "id": "1h6ucx9",
+       "text": "DEFCON 3 oder manuelle Freigabe: SAPD-Laptop › Streifen zeigt Army-Streifen (Badge „Army“, Legende), Army-Laptop zeigt SAPD-Streifen; fremde Streifen ohne Knöpfe, „nur Ansicht“",
+       "done": false
+      },
+      {
+       "id": "99i87x",
+       "text": "Army ändert/legt an/löst auf → sofort im SAPD-Laptop (und umgekehrt); DEFCON 4 → fremde Streifen verschwinden sofort; altes und neues Design unterscheidbar",
+       "done": false
+      },
+      {
+       "id": "skpln5",
+       "text": "Darknet-App › Verwaltung: Mitglied sieht nur eigene „Aktivität“; Leitung (Rang ≥ 10) alle + „Protokoll“; Einzelrechte und IslaPic-Zugriff sichtbar",
+       "done": false
+      },
+      {
+       "id": "pn0125",
+       "text": "Unternehmens-App › Verwaltung: Mitarbeiter nur eigene Aktivität, Besitzer alle + Protokoll (Kasse, Preise, Warenkisten, Verleih, Geldwäsche erscheinen)",
+       "done": false
+      },
+      {
+       "id": "1hwzs1b",
+       "text": "Aktivität: Charakterwechsel/Logout/Austritt beenden den Abschnitt (spätestens 1 min); nach Neustart kein Abschnitt „läuft“",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

@@ -96,15 +96,23 @@
 
                             <div class="mycompany_emergency_sub" v-for="member in companyManage.members"
                                 v-bind:key="member.id">
-                                <div class="mycompany_emergency_sub_1 col-5">{{ member.name }}</div>
+                                <!-- ORGACT 14.12.2026: Name col-5 → col-4, Telefon col-3 → col-2 – Platz für die Knöpfe Aktivität/Protokoll -->
+                                <div class="mycompany_emergency_sub_1 col-4">{{ member.name }}</div>
                                 <div class="mycompany_emergency_sub_2 col-2">{{ member.rank }}</div>
-                                <div class="mycompany_emergency_sub_3 col-3"><phone-link :number="member.number" /></div>
+                                <div class="mycompany_emergency_sub_3 col-2"><phone-link :number="member.number" /></div>
+                                <!-- ORGACT 14.12.2026: „Aktivität“ (eigene immer, Besitzer alle) und „Protokoll“ (Besitzer) – Server prüft jede Abfrage.
+                                     member.id ist hier der Listenindex des Bestands, deshalb characterId übergeben -->
+                                <div class="col-auto">
+                                    <MemberStaffButtons :settings="companyManage" :member="staffMember(member)" @open="$refs.staffRecords.open($event)" />
+                                </div>
                                 <div v-if="companyManage.isOwner" class="mycompany_emergency_sub_4 col-auto">
                                     <button @click="openManageModal(member)" type="submit" class="mycompany_emergency_btn_manage">Verwalten</button>
                                 </div>
                             </div>
 
                         </div>
+                        <!-- ORGACT 14.12.2026: Fenster Aktivität/Protokoll (Antworten: laptop_activity_setData / laptop_servicelog_setData) -->
+                        <StaffRecords ref="staffRecords" mode="activity" scope="business" />
                     </div>
 
                     <!-- Modal Verwalten – alle Verwaltungsfunktionen pro Mitglied -->
@@ -133,10 +141,12 @@
 <script>
     import Windows from "../../windows.js"
     import IslapicAccessButton from "./IslapicAccessButton.vue"
+    import MemberStaffButtons from "./MemberStaffButtons.vue"
+    import StaffRecords from "./StaffRecords.vue"
 
     export default Windows.register({
         name: 'COMPANY',
-        components: { IslapicAccessButton },
+        components: { IslapicAccessButton, MemberStaffButtons, StaffRecords },
         props: {
             data: String
         },
@@ -223,6 +233,10 @@
             closeManageModal: function() {
                 this.showManageModal = false;
                 this.selectedMemberForManage = null;
+            },
+            /** ORGACT 14.12.2026: Mitglied für die Knöpfe Aktivität/Protokoll (Charakter-ID statt Listenindex) */
+            staffMember: function(member) {
+                return { id: Number(member.characterId) || 0, name: member.name }
             },
             path: function(img){
                 return 'icons/laptop/'+img

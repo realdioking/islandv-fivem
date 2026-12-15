@@ -16,6 +16,7 @@ import { requestPayment } from '../economy/payment';
 import { onPressE } from '../keypress/press-e';
 import { onPressL, PressLOrder } from '../keypress/press-l';
 import { member } from '../laptop/company';
+import { logBusinessAction } from '../fraction/service-log';
 import { roundMoney } from '../../shared/math';
 import { hasBusinessKey, setRentalLookup } from './access';
 import { TEST_DRIVE } from './dealer';
@@ -697,14 +698,18 @@ export async function handleMenu(p: IvPlayer, c: Character, token: string): Prom
   if (action.t === 'fleetVeh') return openFleetVehicle(p, c, action.vehId);
   if (action.t === 'fleetAdd') {
     await saveFleet({ vehId: action.vehId, businessId: c.businessId, pricePerHour: clampBusinessPrice(S.pricePerHour.get()) });
+    logBusinessAction(c, 'business_setting', `In den Verleih gegeben ($${clampBusinessPrice(S.pricePerHour.get())}/h)`, `Fahrzeug ${action.vehId}`); // ORGACT 14.12.2026
     notify(p, 'green', 'Firmenverleih', 'Das Fahrzeug ist jetzt im Verleih (an den Verleihstellen, solange es eingeparkt ist).');
   } else if (action.t === 'fleetRemove') {
     await saveFleet({ vehId: action.vehId, removed: true });
+    logBusinessAction(c, 'business_setting', 'Aus dem Verleih genommen', `Fahrzeug ${action.vehId}`); // ORGACT 14.12.2026
     notify(p, 'yellow', 'Firmenverleih', 'Das Fahrzeug ist nicht mehr im Verleih.');
   } else if (action.t === 'fleetPrice') {
     const e = fleet.get(action.vehId);
     if (!e || e.businessId !== c.businessId) return openFleetVehicle(p, c, action.vehId);
-    await saveFleet({ ...e, pricePerHour: clampBusinessPrice(e.pricePerHour + action.delta) });
+    const next = clampBusinessPrice(e.pricePerHour + action.delta);
+    await saveFleet({ ...e, pricePerHour: next });
+    if (next !== e.pricePerHour) logBusinessAction(c, 'business_price', `Mietpreis $${e.pricePerHour}/h → $${next}/h`, `Fahrzeug ${action.vehId}`); // ORGACT 14.12.2026
   }
   return openFleetVehicle(p, c, action.vehId);
 }

@@ -7,6 +7,7 @@ import { logKeypress } from '../core/gamelog';
 import { players, type IvPlayer } from '../core/player';
 import { logAdmin } from '../admin/log';
 import { toggleAduty } from '../admin/aduty';
+import { sendNametags } from '../admin/nametags';
 import { rpLabel } from '../character/lookup';
 import { setVoiceRange, voiceRangeOf } from './voice';
 import { pressE } from './press-e';
@@ -53,6 +54,7 @@ export function registerKeypress(): void {
     c.showName = !c.showName;
     p.setShared('aShowName', c.showName);
     p.triggerEvent('player_aShow', c.showName);
+    sendNametags(p); // ADMINTAG 15.12.2026: Nametag-Liste an/aus
     logAdmin(p, 'ADUTY', `${rpLabel(c)} lässt sich die Namen ${c.showName ? 'nun' : 'nicht mehr'} anzeigen!`, true);
   });
 

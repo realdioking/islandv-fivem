@@ -386,6 +386,7 @@
     import MemberServiceNumber from "./MemberServiceNumber.vue"
     import IslapicAccessButton from "./IslapicAccessButton.vue"
     import STREIFEN from "./STREIFEN.vue"
+    import { appStreifen, ownStreifenCount } from "./streifen-partner.js" // ARMYPAT-Ergänzung 15.12.2026: Army-Streifen bei Freigabe
     import EINSATZ from "./EINSATZ.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
     import StaffRecords from "./StaffRecords.vue"
@@ -827,17 +828,12 @@
 				if (window !== "streifen") return;
 				const parsedStreifen = JSON.parse(data);
 				
-				// Filter: Only show LSPD (fractionID: 2) patrols; exclude Special-tab-created ones
-				const filteredStreifen = parsedStreifen.filter(s => s.fractionID === 2 && !s.createdInSpecial);
-				
-				filteredStreifen.forEach(s => {
-					if (!s.status) {
-						s.status = "available";
-					}
-				});
-				const oldLength = this.streifen.length;
+				// Filter: SAPD-Streifen (fractionID 2) ohne Special-Tab; ARMYPAT-Ergänzung 15.12.2026: dazu die vom Server
+				// markierten Army-Streifen bei Streifendienst-Freigabe (nur Ansicht, streifen-partner.js)
+				const filteredStreifen = appStreifen(parsedStreifen, 2);
+				const oldLength = ownStreifenCount(this.streifen);
 				this.streifen = filteredStreifen;
-				if (this.showCreateModal && parsedStreifen.length > oldLength) {
+				if (this.showCreateModal && ownStreifenCount(filteredStreifen) > oldLength) {
 					this.showCreateModal = false;
 				}
 				if (this.selectedStreifen) {

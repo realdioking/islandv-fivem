@@ -4,6 +4,18 @@ Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neu
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
+
+## 15.12.2026 – Spawn-Fix, Admin-Nametags, Streifen SAPD↔Army, Aktivität/Protokoll für Gangs und Firmen
+
+- Behoben: Neu erstellte Charaktere spawnten unsichtbar und waren für andere nicht anvisierbar oder schlagbar (Login-Bildschirm blendete den Ped aus; bei Neuanlage ohne Vorschau wurde er nie wieder eingeblendet). Jetzt nach jedem Charakterladen sichtbar.
+- Neu/behoben: Im Admindienst (und mit F7-Namen) stehen über Spielern wieder Name, Spielername, Charakter-ID, Lebens- und Rüstungsbalken (wie im Bestand, nur Spieler mit Rang ≤ eigenem). Spieler sehen über Admins im Dienst „Admindienst“ (nicht bei /spy).
+- Behoben: Fehlermeldung „scrollHeight“ beim Öffnen der Nachrichten-App im Handy.
+- Neu: Bei aktiver Army-Streifendienst-Freigabe zeigt der Streifen-Reiter im SAPD-Laptop auch die Army-Streifen und im Army-Laptop die SAPD-Streifen – farbig gekennzeichnet mit Legende, nur zur Ansicht; endet die Freigabe, verschwinden sie sofort.
+- Behoben: Army-Laptop – nicht geschlossenes Wurzelelement in der Vorlage.
+- Neu: Gangs (Darknet-App) und Unternehmen haben je Mitglied den Knopf „Aktivität“ (Online-Zeit heute/Woche/letzte Woche/Monat + Verlauf; jeder sieht seine eigene, die Leitung alle) und „Protokoll“ für die Leitung (Gang ab Rang 10, Firmenbesitzer): Mitglieder, Kasse, Lager-Entnahmen, Kämpfe, Schutzgeld, Preise, Käufe, Verleih, Geldwäsche; 30 Tage.
+- Neu: Im Dienstprotokoll der Staatsfraktionen erscheinen auch Fraktionsbank-Ein-/Auszahlungen und Lager-Entnahmen.
+- Behoben: Im Verwalten-Fenster der Darknet-App fehlten Einzelrechte und IslaPic-Zugriff.
+
 ## 15.12.2026 – Funk-Brücke, Log-Tabelle, PDM und Villen
 
 - Behoben: Funk und Telefon-Sprache gingen auf dem VPS nicht („No such export … in resource pma-voice“). IslandV läuft mit der Node-22-Laufzeit; Exporte von pma-voice (Lua) kamen dort nicht an. Die Anbindung läuft jetzt über lokale Server-Events (pma-voice IslandV-Patch 8), die Kanalprüfung macht pma selbst. Startlog zeigt „pma-voice Brücke aktiv“.

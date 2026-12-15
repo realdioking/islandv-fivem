@@ -6,6 +6,7 @@ import type { IvPlayer } from '../core/player';
 import { logAdmin } from './log';
 import { rpLabel } from '../character/lookup';
 import { can, defineRights } from '../core/rights';
+import { sendNametags } from './nametags';
 
 const R = defineRights('Admindienst', {
   aduty: { label: '/aduty, F12 – Admindienst an/aus', minRank: 1 },
@@ -66,6 +67,8 @@ export function toggleAduty(p: IvPlayer): void {
     p.setShared('aShowName', c.showName);
     p.triggerEvent('player_aShow', c.showName);
   }
+  // ADMINTAG 15.12.2026: Nametag-Liste (Name, Charakter-ID) nur im Dienst – beim Verlassen leere Liste
+  sendNametags(p);
 
   if (c.aduty) {
     setAdminOutfit(p, c, adutyClothesRank(level));

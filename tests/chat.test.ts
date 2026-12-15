@@ -125,6 +125,8 @@ describe('Chat-Kern (PLY-07)', () => {
     await say(1, '/aduty');
     expect(made.admin!.aduty).toBe(true);
     expect(to(1, 'player_aduty').at(-1)!.args).toEqual([true, 7]);
+    // ADMINTAG 15.12.2026: im Dienst kommt die Nametag-Liste (nicht leer: Max Muster ist online, Rang darunter)
+    expect(JSON.parse(String(to(1, 'iv:admintag:set').at(-1)!.args[0])).length).toBeGreaterThan(0);
     expect(to(1, 'iv:skin:component').length).toBeGreaterThan(0);
     await say(1, '/goto Max Muster');
     expect(coords.get('1')).toEqual([101, 100, 0]);

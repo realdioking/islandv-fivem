@@ -52,6 +52,7 @@ import { initDeath } from './modules/death';
 import { initAnimation } from './modules/animation';
 import { initKeybinds } from './modules/keybinds';
 import { initControls } from './modules/controls';
+import { initAdminNametags } from './modules/admin-nametags';
 import { initNoclip } from './modules/noclip';
 import { initCpjail } from './modules/cpjail';
 import { initWorld } from './modules/world';
@@ -79,6 +80,7 @@ initWeapons();
 initAnimation();
 initKeybinds();
 initControls();
+initAdminNametags(); // ADMINTAG 15.12.2026: Nametags im Admindienst
 initNoclip();
 initCpjail();
 initWorld();

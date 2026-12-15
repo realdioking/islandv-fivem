@@ -2,15 +2,15 @@
     <div v-show="kind" class="sr_modal_overlay" @click.self="close()">
         <div class="sr_modal_body">
             <div class="sr_head">
-                <span class="sr_title">{{ kind === "log" ? "Protokoll" : "Dienstzeiten" }}<span v-if="memberName"> – {{ memberName }}</span></span>
+                <span class="sr_title">{{ title }}<span v-if="memberName"> – {{ memberName }}</span></span>
                 <button type="button" class="sr_close" title="Schließen" @click="close()"><i class="fas fa-times"></i></button>
             </div>
             <!-- Beide immer eingehängt (v-show): die Antworten des Servers erreichen sie über feste $refs-Pfade -->
             <div v-show="kind === 'duty'">
-                <DUTYTIME :active="kind === 'duty'" ref="dutyTimeComponent" />
+                <DUTYTIME :active="kind === 'duty'" :mode="mode" :scope="scope" ref="dutyTimeComponent" />
             </div>
             <div v-show="kind === 'log'">
-                <SERVICELOG ref="serviceLogComponent" />
+                <SERVICELOG :scope="scope" ref="serviceLogComponent" />
             </div>
         </div>
     </div>
@@ -23,21 +23,39 @@
     /**
      * LAPSTAFF 14.12.2026 – Fenster „Dienstzeiten“ bzw. „Protokoll“ im Verwaltungs-Tab der Fraktions-Laptops (LSMC, LSPD,
      * FIB, DRIVING, GOVERMENT, ARMY). Ersetzt den bisherigen Reiter „Dienstzeiten“ (Betreiberwunsch 14.12.2026).
-     * Geöffnet über die Knöpfe in MemberStaffButtons.vue (Ereignis „open“ → open({ kind, member, own })).
+     * Geöffnet über die Knöpfe in MemberStaffButtons.vue (Ereignis „open“ → open({ kind, member, own, label })).
      * Client-Routing: laptop_dutytime_setData → [staffRecords, dutyTimeComponent], laptop_servicelog_setData →
      * [staffRecords, serviceLogComponent] (src/client/modules/laptop.ts). Rechte prüft ausschließlich der Server.
+     *
+     * ORGACT 14.12.2026: auch in DARKNET (mode="activity" scope="gang") und COMPANY (mode="activity" scope="business") –
+     * „Aktivität“ (Online-Zeit als Mitglied) statt Dienstzeiten, Antworten über laptop_activity_setData an denselben
+     * Pfad. Die Beschriftung kommt vom Server über MemberStaffButtons (label).
      */
     export default {
         name: "StaffRecords",
         components: { DUTYTIME, SERVICELOG },
+        props: {
+            /** 'duty' = Dienstzeiten (Staats-Laptops), 'activity' = Aktivität (Gangs/Unternehmen) */
+            mode: { type: String, default: "duty" },
+            /** ORGACT: '' (Fraktion des Spielers), 'gang' oder 'business' */
+            scope: { type: String, default: "" }
+        },
         data() {
-            return { kind: "", memberName: "" }
+            return { kind: "", memberName: "", label: "" }
+        },
+        computed: {
+            title() {
+                if (this.kind === "log") return "Protokoll"
+                // ORGACT: Beschriftung im Aktivitätsmodus nur vom Server (fraction/org-activity.ts ACTIVITY_LABEL)
+                return this.label || (this.mode === "activity" ? "" : "Dienstzeiten")
+            }
         },
         methods: {
-            /** { kind: 'duty' | 'log', member: { id, name }, own: boolean } */
+            /** { kind: 'duty' | 'log', member: { id, name }, own: boolean, label?: string } */
             open(e) {
                 if (!e || !e.member) return
                 this.memberName = e.member.name || ""
+                if (e.kind !== "log" && e.label) this.label = e.label
                 if (e.kind === "log") {
                     this.kind = "log"
                     this.$refs.serviceLogComponent.openFor(e.member)

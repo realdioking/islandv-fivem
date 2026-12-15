@@ -1,9 +1,9 @@
 <template>
     <span v-if="showDuty || showLog" class="msb_wrap">
-        <button v-if="showDuty" type="button" class="msb_btn" :title="own ? 'Deine Dienstzeiten' : 'Dienstzeiten von ' + member.name" @click="emitOpen('duty')">
-            <i class="fas fa-user-clock"></i> Dienstzeiten
+        <button v-if="showDuty" type="button" class="msb_btn" :title="own ? 'Deine ' + dutyLabel : dutyLabel + ' von ' + member.name" @click="emitOpen('duty')">
+            <i class="fas fa-user-clock"></i> {{ dutyLabel }}
         </button>
-        <button v-if="showLog" type="button" class="msb_btn" :title="'Dienstprotokoll von ' + member.name + ' (letzte Tage)'" @click="emitOpen('log')">
+        <button v-if="showLog" type="button" class="msb_btn" :title="logTitle + ' von ' + member.name + ' (letzte Tage)'" @click="emitOpen('log')">
             <i class="fas fa-list-alt"></i> Protokoll
         </button>
     </span>
@@ -16,6 +16,10 @@
      * - „Dienstzeiten“ beim eigenen Namen immer (Fraktion mit Dienstzeiterfassung), bei anderen ab dutyTime.viewOthersMinRank,
      * - „Protokoll“ bei allen Mitgliedern ab serviceLog.minRank.
      * Jede Abfrage prüft der Server erneut (Rang, gleiche Fraktion).
+     *
+     * ORGACT 14.12.2026: auch in der Darknet- und der Unternehmens-App. Dort liefert der Server die Beschriftung
+     * (staffTools.dutyLabel = „Aktivität“, staffTools.logLabel = „Protokoll“, fraction/org-activity.ts) – ohne Angabe
+     * bleibt es „Dienstzeiten“/„Dienstprotokoll“ (Staats-Laptops unverändert).
      */
     export default {
         name: "MemberStaffButtons",
@@ -36,11 +40,17 @@
             },
             showLog() {
                 return !!this.tools.serviceLog
+            },
+            dutyLabel() {
+                return this.tools.dutyLabel || "Dienstzeiten"
+            },
+            logTitle() {
+                return this.tools.logLabel || "Dienstprotokoll"
             }
         },
         methods: {
             emitOpen(kind) {
-                this.$emit("open", { kind, member: this.member, own: this.own })
+                this.$emit("open", { kind, member: this.member, own: this.own, label: kind === "log" ? "Protokoll" : this.dutyLabel })
             }
         }
     }

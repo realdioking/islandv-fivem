@@ -98,15 +98,22 @@
 
                             <div class="dnet_emergency_sub" v-for="member in darknetManage.members"
                                 v-bind:key="member.id">
-                                <div class="dnet_emergency_sub_1 col-5">{{ member.name }}</div>
+                                <!-- ORGACT 14.12.2026: Name col-5 → col-4, Telefon col-3 → col-2 – Platz für die Knöpfe Aktivität/Protokoll -->
+                                <div class="dnet_emergency_sub_1 col-4">{{ member.name }}</div>
                                 <div class="dnet_emergency_sub_2 col-2">Rang {{ member.rank }}</div>
-                                <div class="dnet_emergency_sub_3 col-3"><phone-link :number="member.number" /></div>
+                                <div class="dnet_emergency_sub_3 col-2"><phone-link :number="member.number" /></div>
+                                <!-- ORGACT 14.12.2026: „Aktivität“ (eigene immer, Leitung alle) und „Protokoll“ (Leitung) – Server prüft jede Abfrage -->
+                                <div class="col-auto">
+                                    <MemberStaffButtons :settings="darknetManage" :member="member" @open="$refs.staffRecords.open($event)" />
+                                </div>
                                 <div v-if="darknetManage.rank >= 10" class="dnet_emergency_sub_4 col-auto">
                                     <button @click="openManageModal(member)" type="submit" class="dnet_emergency_btn_manage">Verwalten</button>
                                 </div>
                             </div>
 
                         </div>
+                        <!-- ORGACT 14.12.2026: Fenster Aktivität/Protokoll (Antworten: laptop_activity_setData / laptop_servicelog_setData) -->
+                        <StaffRecords ref="staffRecords" mode="activity" scope="gang" />
                     </div>
 
                     <!-- Modal Verwalten – alle Verwaltungsfunktionen pro Mitglied -->
@@ -138,9 +145,14 @@
     import Windows from "../../windows.js"
     import MemberRights from "./MemberRights.vue"
     import IslapicAccessButton from "./IslapicAccessButton.vue"
+    import MemberStaffButtons from "./MemberStaffButtons.vue"
+    import StaffRecords from "./StaffRecords.vue"
 
     export default Windows.register({
         name: 'DARKNET',
+        // ORGACT 14.12.2026: `components` stand versehentlich im Beispieldatensatz von darknetOverview.members (data) –
+        // MemberRights/IslapicAccessButton waren dadurch in der Darknet-App nicht registriert. Jetzt an der richtigen Stelle.
+        components: { MemberRights, IslapicAccessButton, MemberStaffButtons, StaffRecords },
         props: {
             data: String
         },
@@ -153,7 +165,6 @@
                     memberCap: 0,
                     members: [{
                         name: "Thomas Mayer",
-        components: { MemberRights, IslapicAccessButton },
                         rank: 12,
                         id: 1,
                         phone: 3328483

@@ -184,7 +184,7 @@ describe('Ausrufen per Laptop', () => {
     expect(AP.isArmyPatrolActive()).toBe(true);
     expect(broadcasts()).toContain('Es wurde DEFCON 2 ausgerufen!');
     expect(texts(3)).toContain('DEFCON-Stufe auf 2 gesetzt.');
-    expect(await serviceLogRows()).toEqual([[6, gov.characterId, 'defcon_set', 'DEFCON 4 → 2 (Laptop)', '']]);
+    expect(await serviceLogRows()).toEqual([[6, gov.characterId, 'defcon_set', 'DEFCON 4 → 2 (Laptop)', '', 0]]); // ORGACT 14.12.2026: owner_type 0 (Fraktion)
     // offene Laptops: alle Staatsfraktionen erhalten die neue Stufe, SAMD/Zivilisten nicht
     for (const src of [1, 2, 3, 4]) expect(to(src, 'laptop_defcon_update').map((e) => e.args[0]), String(src)).toEqual([2]);
     expect(to(5, 'laptop_defcon_update')).toHaveLength(0);
@@ -249,7 +249,7 @@ describe('/defcon nutzt dieselbe Funktion', () => {
     expect(AP.isArmyPatrolActive()).toBe(true);
     expect(broadcasts()).toEqual(['Es wurde DEFCON 2 ausgerufen!']);
     expect(texts(1)).toContain('DEFCON-Stufe auf 2 gesetzt.');
-    expect(await serviceLogRows()).toEqual([[2, cop.characterId, 'defcon_set', 'DEFCON 4 → 2 (/defcon)', '']]);
+    expect(await serviceLogRows()).toEqual([[2, cop.characterId, 'defcon_set', 'DEFCON 4 → 2 (/defcon)', '', 0]]); // ORGACT 14.12.2026: owner_type 0
     expect(to(4, 'laptop_defcon_update').map((e) => e.args[0])).toEqual([2]);
     // gleiche Stufe erneut: Hinweis statt zweiter Durchsage
     await handleChat({ p: cop.player, c: cop, message: '/defcon 2' });

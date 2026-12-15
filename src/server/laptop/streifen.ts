@@ -13,6 +13,7 @@ import { Fraction } from '../../shared/fractions';
 import { rankName } from '../interaction/documents';
 import { fractionCodename, fractionCodenameFromRow } from '../fraction/service-identity';
 import { logService } from '../fraction/service-log';
+import { isArmyPatrolActive, onPatrolClearanceChanged } from '../fraction/army-patrol';
 
 /**
  * PLY-11 Laptop – Streifen-App (RemoteEvent/Laptop/Apps/LaptopStreifenEvent.cs). Datenhaltung: fraction/streifen.ts
@@ -221,36 +222,70 @@ function memberRanks(members: string[]): string[] {
   });
 }
 
-async function streifenJson(fractionId: number, appPrefix: string, cache: CodenameCache): Promise<string> {
-  const list = SH.streifenByFaction(fractionId).filter((s) => !SH.wasCreatedInSpecial(s.id) && SH.wasCreatedInApp(s.id, appPrefix));
-  const out: Record<string, unknown>[] = [];
-  for (const s of list) {
-    const dict: Record<string, unknown> = {
-      id: s.id,
-      name: s.name,
-      vehicleId: s.vehicleId,
-      fractionID: s.fractionID,
-      members: await displayMembers(s.members, cache),
-      memberRanks: memberRanks(s.members),
-      status: s.status ?? 'available',
-      IsEmergency: s.IsEmergency,
-      CreatedAt: netDate(s.CreatedAt),
-      createdInSpecial: SH.wasCreatedInSpecial(s.id),
-      rideAlong: s.vehicleId < 0,
-    };
-    let vehicleName: string | null = null;
-    const v = vehicleById(s.vehicleId);
-    if (v) vehicleName = v.displayName;
-    else {
-      try {
-        vehicleName = await vehicleNameFromDb(s.vehicleId);
-      } catch (e) {
-        log.error(`[Streifen] Fehler beim Abrufen des displayName für Fahrzeug-ID ${s.vehicleId}`, e);
-      }
+/* ---------- Gemeinsame Streifenansicht SAPD ↔ Army (ARMYPAT-Ergänzung 15.12.2026) ---------- */
+/**
+ * Betreiberwunsch 15.12.2026: Solange die Army-Streifendienst-Freigabe aktiv ist (fraction/army-patrol.ts, DEFCON oder
+ * manuell), zeigt der Streifen-Reiter der SAPD-App zusätzlich die Army-Streifen und der Reiter der Army-App die
+ * SAPD-Streifen – nur zur Ansicht, in Fraktionsfarbe unterschieden (UI). Bearbeiten/Beitreten bleibt serverseitig der
+ * eigenen Fraktion vorbehalten (ownStreife, addMember), Orten/Anfordern weiterhin nur mit canAccessStreife.
+ * FIB ist bewusst nicht Partner: der Wunsch nennt nur die PD-App (SAPD) und die Army (Spec ARMYPAT, Abschnitt
+ * „Gemeinsame Streifenansicht“).
+ */
+export const PATROL_PARTNER: Readonly<Record<number, number>> = { [Fraction.SAPD]: Fraction.ARMY, [Fraction.ARMY]: Fraction.SAPD };
+
+/** Partnerfraktion, deren Streifen in der App von appFaction mit angezeigt werden – null ohne Freigabe/Partner */
+export function patrolPartnerFor(appFaction: number): number | null {
+  if (!isArmyPatrolActive() || !Object.hasOwn(PATROL_PARTNER, appFaction)) return null;
+  return PATROL_PARTNER[appFaction]!;
+}
+
+/**
+ * Partner für einen Betrachter: nur Mitglieder der App-Fraktion in ihrer eigenen App (Datensparsamkeit; die Leitung
+ * anderer Fraktionen mit App-Einsicht sieht die Partner-App ohnehin direkt). Nur der Standard-Präfix der Fraktion.
+ */
+export function patrolPartnerForViewer(c: Pick<Character, 'fractionId'> | undefined, appFaction: number, appPrefix: string): number | null {
+  if (!c || c.fractionId !== appFaction || appPrefix !== appPrefixFor(appFaction)) return null;
+  return patrolPartnerFor(appFaction);
+}
+
+async function streifenItem(s: Streife, cache: CodenameCache, partner: boolean): Promise<Record<string, unknown>> {
+  const dict: Record<string, unknown> = {
+    id: s.id,
+    name: s.name,
+    vehicleId: s.vehicleId,
+    fractionID: s.fractionID,
+    members: await displayMembers(s.members, cache),
+    memberRanks: memberRanks(s.members),
+    status: s.status ?? 'available',
+    IsEmergency: s.IsEmergency,
+    CreatedAt: netDate(s.CreatedAt),
+    createdInSpecial: SH.wasCreatedInSpecial(s.id),
+    rideAlong: s.vehicleId < 0,
+  };
+  // ARMYPAT-Ergänzung 15.12.2026: Streife der Partnerfraktion (nur Ansicht)
+  if (partner) dict.partner = true;
+  let vehicleName: string | null = null;
+  const v = vehicleById(s.vehicleId);
+  if (v) vehicleName = v.displayName;
+  else {
+    try {
+      vehicleName = await vehicleNameFromDb(s.vehicleId);
+    } catch (e) {
+      log.error(`[Streifen] Fehler beim Abrufen des displayName für Fahrzeug-ID ${s.vehicleId}`, e);
     }
-    dict.vehicleName = vehicleName ?? `Fahrzeug-ID ${s.vehicleId}`;
-    out.push(dict);
   }
+  dict.vehicleName = vehicleName ?? `Fahrzeug-ID ${s.vehicleId}`;
+  return dict;
+}
+
+const appStreifen = (fractionId: number, appPrefix: string): Streife[] =>
+  SH.streifenByFaction(fractionId).filter((s) => !SH.wasCreatedInSpecial(s.id) && SH.wasCreatedInApp(s.id, appPrefix));
+
+/** partner (ARMYPAT-Ergänzung 15.12.2026): Streifen dieser Fraktion (aus deren eigener App) mit `partner: true` anhängen */
+async function streifenJson(fractionId: number, appPrefix: string, cache: CodenameCache, partner: number | null = null): Promise<string> {
+  const out: Record<string, unknown>[] = [];
+  for (const s of appStreifen(fractionId, appPrefix)) out.push(await streifenItem(s, cache, false));
+  if (partner !== null) for (const s of appStreifen(partner, appPrefixFor(partner))) out.push(await streifenItem(s, cache, true));
   return JSON.stringify(out);
 }
 
@@ -259,12 +294,12 @@ export async function sendStreifen(p: IvPlayer, appPrefix = '', cache: CodenameC
   const c = characterOf(p);
   if (!c) return;
   const prefix = appPrefix || appPrefixFor(c.fractionId);
-  p.triggerEvent('laptop_streifen_setData', 'streifen', await streifenJson(c.fractionId, prefix, cache));
+  p.triggerEvent('laptop_streifen_setData', 'streifen', await streifenJson(c.fractionId, prefix, cache, patrolPartnerForViewer(c, c.fractionId, prefix)));
 }
 /** SendStreifen(player, factionId, appPrefix): Streifen einer bestimmten Fraktion */
 export async function sendStreifenFor(p: IvPlayer, factionId: number, appPrefix = '', cache: CodenameCache = new Map()): Promise<void> {
   const prefix = appPrefix || appPrefixFor(factionId);
-  p.triggerEvent('laptop_streifen_setData', 'streifen', await streifenJson(factionId, prefix, cache));
+  p.triggerEvent('laptop_streifen_setData', 'streifen', await streifenJson(factionId, prefix, cache, patrolPartnerForViewer(characterOf(p), factionId, prefix)));
 }
 
 /** SendVehicles: ausgeparkte Fraktionsfahrzeuge */
@@ -329,22 +364,60 @@ async function streifenSpecialJson(cache: CodenameCache): Promise<string> {
 export async function broadcastStreifen(targetFactionId: number): Promise<void> {
   // Audit 12.12.2026: Eigene Fraktion und Fremdzugriff erhalten dieselbe Liste (Fraktion + deren App-Präfix) –
   // JSON einmal bauen statt je Empfänger (vorher N×M DB-Abfragen)
-  let json: string | undefined;
+  // ARMYPAT-Ergänzung 15.12.2026: Bei aktiver Army-Streifendienst-Freigabe erhalten die eigene Fraktion und die
+  // Partnerfraktion (SAPD ↔ Army) ihre App-Liste samt Partnerstreifen – jeder Empfänger weiterhin genau eine Liste.
+  const partner = patrolPartnerFor(targetFactionId);
+  const lists = new Map<string, Promise<string>>();
+  const listFor = (faction: number, withPartner: number | null): Promise<string> => {
+    const key = `${faction}:${withPartner ?? ''}`;
+    let pr = lists.get(key);
+    if (!pr) {
+      pr = streifenJson(faction, appPrefixFor(faction), new Map(), withPartner);
+      lists.set(key, pr);
+    }
+    return pr;
+  };
   for (const ch of [...characters.values()]) {
     try {
       if (!ch?.player || !ch.player.exists) continue;
       // Gesamtprüfung 13.12.2026: nur im Dienst wie beim Laden (loadStreifen/loadStreifenFor) – vorher erhielten auch
       // Mitglieder und Fremdzugriffe (z. B. FIB ab Rang 8) außer Dienst jede Änderung
       if (!inStreifenService(ch)) continue;
-      if (ch.fractionId !== targetFactionId) {
+      let json: string;
+      if (ch.fractionId === targetFactionId) json = await listFor(targetFactionId, partner);
+      else if (partner !== null && ch.fractionId === partner) json = await listFor(partner, targetFactionId);
+      else {
         // LSMC sieht nie FIB-Streifen (einseitig)
         if (targetFactionId === 3 && ch.fractionId === Fraction.SAMD) continue;
         if (!hasCrossFactionStreifenAccess(ch, targetFactionId)) continue;
+        json = await listFor(targetFactionId, null);
       }
-      json ??= await streifenJson(targetFactionId, appPrefixFor(targetFactionId), new Map());
       if (ch.player.exists) ch.player.triggerEvent('laptop_streifen_setData', 'streifen', json);
     } catch (e) {
       log.error('BroadcastStreifen fehlgeschlagen', e);
+    }
+  }
+}
+
+/**
+ * ARMYPAT-Ergänzung 15.12.2026: Freigabe erteilt/entzogen → SAPD und Army im Dienst erhalten ihre App-Liste neu
+ * (mit bzw. ohne Partnerstreifen), damit fremde Streifen sofort erscheinen bzw. aus offenen Laptops verschwinden.
+ */
+export async function pushPartnerStreifen(): Promise<void> {
+  const lists = new Map<number, Promise<string>>();
+  for (const ch of [...characters.values()]) {
+    try {
+      if (!ch?.player || !ch.player.exists || !inStreifenService(ch) || !Object.hasOwn(PATROL_PARTNER, ch.fractionId)) continue;
+      const f = ch.fractionId;
+      let pr = lists.get(f);
+      if (!pr) {
+        pr = streifenJson(f, appPrefixFor(f), new Map(), patrolPartnerFor(f));
+        lists.set(f, pr);
+      }
+      const json = await pr;
+      if (ch.player.exists) ch.player.triggerEvent('laptop_streifen_setData', 'streifen', json);
+    } catch (e) {
+      log.error('Streifen-Partneransicht nicht aktualisiert', e);
     }
   }
 }
@@ -610,4 +683,6 @@ export function registerLaptopStreifen(): void {
   onClient('laptop_streifen_update', [id, name, vehicle] as const, (p, s, n, v) => updateStreifen(p, s, n, v));
   onClient('laptop_streifen_setStatus', [id, arg.str(32)] as const, (p, s, st) => setStatus(p, s, st));
   onClient('laptop_streifen_delete', [id] as const, (p, s) => deleteStreifen(p, s));
+  // ARMYPAT-Ergänzung 15.12.2026: Partnerstreifen SAPD ↔ Army bei Freigabe-Änderung sofort ein-/ausblenden
+  onPatrolClearanceChanged(() => void pushPartnerStreifen());
 }

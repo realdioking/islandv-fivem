@@ -208,7 +208,7 @@ describe('Dienstprotokoll – Anzeige (Rang, Fraktion, Filter, Seiten)', () => {
     expect((d.data.entries as unknown[]).length).toBe(SL.PAGE_SIZE);
     expect(d.data.more).toBe(true);
     expect((d.data.entries as { label: string; time: string }[])[0]).toMatchObject({ label: 'Notruf angenommen', time: '14.12.2026 18:12' });
-    expect(seen!.params.slice(0, 2)).toEqual([2, cop.characterId]);
+    expect(seen!.params.slice(0, 3)).toEqual([0, 2, cop.characterId]); // ORGACT 14.12.2026: owner_type 0 (Fraktion) zuerst
     expect(seen!.params).toEqual(expect.arrayContaining(['call_accept', 'call_close']));
     expect(seen!.sql).toContain(`LIMIT ${SL.PAGE_SIZE + 1}`);
 
@@ -227,7 +227,7 @@ describe('Dienstprotokoll – Anzeige (Rang, Fraktion, Filter, Seiten)', () => {
     respond = (sql, p) => (sql.includes('FROM `faction_service_log`') ? ((params = p), []) : []);
     const now = new Date(2026, 11, 14, 12, 0, 0).getTime();
     await SL.serviceLogPage(2, 9, { now }, fakeDb);
-    expect(params[2]).toBe('2026-11-14 12:00:00');
+    expect(params[3]).toBe('2026-11-14 12:00:00'); // ORGACT 14.12.2026: owner_type vorangestellt
   });
 });
 
@@ -262,7 +262,7 @@ describe('logService – fire-and-forget', () => {
     const SERVICE_MAP_KEYS = ['license_remove', 'license_ban', 'license_extend', 'license_lift']; // über Zuordnung in akte.ts
     for (const key of Object.keys(SL.SERVICE_ACTIONS)) {
       if (SERVICE_MAP_KEYS.includes(key)) expect(code, key).toContain(`'${key}'`);
-      else expect(code, key).toMatch(new RegExp(`logService\\([^;]*'${key}'`));
+      else expect(code, key).toMatch(new RegExp(`(logService|logBusinessAction)\\([^;]*'${key}'`)); // ORGACT 14.12.2026: auch Unternehmen
     }
   });
 });

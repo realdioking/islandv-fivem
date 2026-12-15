@@ -6,12 +6,21 @@ import { arg } from '../../shared/validation';
 import {
   canViewServiceLog,
   isServiceCategory,
+  OWNER_BUSINESS,
+  OWNER_FRACTION,
+  SCOPE_CATEGORIES,
   SERVICE_CATEGORIES,
   SERVICE_LOG_SETTINGS,
-  serviceLogMinRank,
+  scopeOfFraction,
+  serviceLogMinRankFor,
   serviceLogPage,
+  type OwnerType,
+  type ServiceCategory,
   type ServiceLogEntry,
+  type ServiceLogScope,
 } from '../fraction/service-log';
+import { isBusinessLead, ORG_ACTIVITY_SETTINGS, ORG_LOG_LABEL } from '../fraction/org-activity';
+import { member } from './company';
 import { fullName } from './staff';
 
 /**
@@ -22,8 +31,14 @@ import { fullName } from './staff';
  * und das Mitglied gehört JETZT zur eigenen Fraktion. Gezeigt werden nur Einträge, die in der eigenen Fraktion entstanden
  * sind (faction_id), höchstens serviceLog.retentionDays Tage alt. Nur lesend – keine Dienstpflicht (wie Dienstzeiten).
  *
- * Event (Client → Server): laptop_servicelog_open(characterId, category, beforeId)
- *   category: '' = alle, sonst Schlüssel aus SERVICE_CATEGORIES; beforeId: 0 = erste Seite, sonst kleinste geladene ID.
+ * ORGACT 14.12.2026 (docs/specs/ORGACT-aktivitaet-protokoll.md): gleiches Event für die Darknet-App (Gangs ab ID 11:
+ * Leitung ab orgActivity.gangLeadMinRank) und die Unternehmens-App (scope 'business': Besitzer, Manager nur mit
+ * orgActivity.businessManagersLead; Unternehmen immer aus dem Charakter, Ziel muss Mitglied desselben Unternehmens sein).
+ * Gangs und Unternehmen sehen nur ihre Filtergruppen (SCOPE_CATEGORIES).
+ *
+ * Event (Client → Server): laptop_servicelog_open(characterId, category, beforeId, scope)
+ *   category: '' = alle, sonst Schlüssel aus SERVICE_CATEGORIES; beforeId: 0 = erste Seite, sonst kleinste geladene ID;
+ *   scope: '' (Fraktion des Handelnden, Standard) oder 'business'.
  * Antwort: laptop_servicelog_setData('page', JSON) bzw. ('error', JSON { message }).
  */
 
@@ -37,35 +52,77 @@ export interface ServiceLogPageView {
   categories: { key: string; label: string }[];
   entries: ServiceLogEntry[];
   more: boolean;
+  /** ORGACT: 'state' | 'gang' | 'business' – Überschrift/Hinweis der Anzeige */
+  scope: ServiceLogScope;
+  /** ORGACT: Überschrift („Dienstprotokoll“ bzw. „Protokoll“) */
+  title: string;
 }
 
-const CATEGORY_LIST = Object.entries(SERVICE_CATEGORIES).map(([key, label]) => ({ key, label }));
+const categoryList = (scope: ServiceLogScope) => SCOPE_CATEGORIES[scope].map((key) => ({ key, label: SERVICE_CATEGORIES[key] }));
+
+const nameOf = (r: { firstname?: unknown; lastname?: unknown }) => `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`.trim();
 
 /** Name des Mitglieds, wenn es zur Fraktion gehört – sonst null */
 async function memberName(fractionId: number, characterId: number): Promise<string | null> {
   const online = [...characters.values()].find((o) => o.characterId === characterId && o.loaded);
   if (online) return online.fractionId === fractionId ? fullName(online) : null;
   const [r] = await db().query('SELECT `firstname`, `lastname` FROM `characters` WHERE `id` = ? AND `fractionID` = ? LIMIT 1', [characterId, fractionId]);
-  return r ? `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`.trim() : null;
+  return r ? nameOf(r) : null;
+}
+
+/** ORGACT: Name des Unternehmensmitglieds (Mitgliedseintrag in business_member) – sonst null */
+export async function businessMemberName(businessId: number, characterId: number): Promise<string | null> {
+  const [r] = await db().query(
+    'SELECT c.`firstname`, c.`lastname` FROM `business_member` bm INNER JOIN `characters` c ON c.`id` = bm.`memberCharacterID` WHERE bm.`businessID` = ? AND bm.`memberCharacterID` = ? LIMIT 1',
+    [businessId, characterId],
+  );
+  return r ? nameOf(r) : null;
+}
+
+interface Access {
+  ownerType: OwnerType;
+  ownerId: number;
+  scope: ServiceLogScope;
+  name: (characterId: number) => Promise<string | null>;
+}
+
+/** Wer darf welches Protokoll sehen – Fehlertext oder Zugriff */
+async function accessOf(c: Character, scope: string): Promise<Access | string> {
+  if (scope === 'business') {
+    if (!c.inBusiness || c.businessId <= 0) return 'Du gehörst keinem Unternehmen an.';
+    if (!isBusinessLead(await member(c.businessId, c.characterId)))
+      return ORG_ACTIVITY_SETTINGS.businessManagersLead.get() ? 'Nur Besitzer und Manager sehen das Protokoll.' : 'Nur der Besitzer sieht das Protokoll.';
+    const businessId = c.businessId;
+    return { ownerType: OWNER_BUSINESS, ownerId: businessId, scope: 'business', name: (id) => businessMemberName(businessId, id) };
+  }
+  if (c.fractionId <= 0) return 'Du gehörst keiner Fraktion an.';
+  const fractionScope = scopeOfFraction(c.fractionId);
+  if (!canViewServiceLog(c))
+    return `Nur die Leitung (ab Rang ${serviceLogMinRankFor(c.fractionId)}) sieht das ${fractionScope === 'gang' ? ORG_LOG_LABEL : 'Dienstprotokoll'}.`;
+  const fractionId = c.fractionId;
+  return { ownerType: OWNER_FRACTION, ownerId: fractionId, scope: fractionScope, name: (id) => memberName(fractionId, id) };
 }
 
 /** Eine Seite für die Anzeige oder Fehlertext */
-export async function serviceLogView(c: Character, characterId: number, category: string, beforeId: number, now = Date.now()): Promise<ServiceLogPageView | string> {
-  if (c.fractionId <= 0) return 'Du gehörst keiner Fraktion an.';
-  if (!canViewServiceLog(c)) return `Nur die Leitung (ab Rang ${serviceLogMinRank()}) sieht das Dienstprotokoll.`;
-  const cat = category && isServiceCategory(category) ? category : '';
-  const name = await memberName(c.fractionId, characterId);
-  if (name === null) return 'Diese Person gehört nicht zu deiner Fraktion.';
-  const page = await serviceLogPage(c.fractionId, characterId, { category: cat, beforeId, now });
+export async function serviceLogView(c: Character, characterId: number, category: string, beforeId: number, now = Date.now(), scope = ''): Promise<ServiceLogPageView | string> {
+  const access = await accessOf(c, scope);
+  if (typeof access === 'string') return access;
+  const allowed = SCOPE_CATEGORIES[access.scope];
+  const cat: ServiceCategory | '' = category && isServiceCategory(category) && allowed.includes(category) ? category : '';
+  const name = await access.name(characterId);
+  if (name === null) return access.ownerType === OWNER_BUSINESS ? 'Diese Person gehört nicht zu deinem Unternehmen.' : 'Diese Person gehört nicht zu deiner Fraktion.';
+  const page = await serviceLogPage(access.ownerId, characterId, { category: cat, beforeId, now, ownerType: access.ownerType });
   return {
     id: characterId,
     name,
     category: cat,
     append: beforeId > 0,
     days: SERVICE_LOG_SETTINGS.retentionDays.get(),
-    categories: CATEGORY_LIST,
+    categories: categoryList(access.scope),
     entries: page.entries,
     more: page.more,
+    scope: access.scope,
+    title: access.scope === 'state' ? 'Dienstprotokoll' : ORG_LOG_LABEL,
   };
 }
 
@@ -75,11 +132,11 @@ export function registerLaptopServiceLog(): void {
   // Nur lesend mit DB-Abfrage: Kosten 2 je Aufruf gegen Dauerklicken (wie laptop_dutytime_*)
   onClient(
     'laptop_servicelog_open',
-    [arg.int(1, 2_147_483_647), arg.optional(arg.str(32), ''), arg.optional(arg.int(0, 2_147_483_647), 0)] as const,
-    async (p, characterId, category, beforeId) => {
+    [arg.int(1, 2_147_483_647), arg.optional(arg.str(32), ''), arg.optional(arg.int(0, 2_147_483_647), 0), arg.optional(arg.str(16), '')] as const,
+    async (p, characterId, category, beforeId, scope) => {
       const c = characterOf(p);
       if (!c) return;
-      const r = await serviceLogView(c, characterId, category, beforeId);
+      const r = await serviceLogView(c, characterId, category, beforeId, Date.now(), scope);
       if (typeof r === 'string') send(p, 'error', { message: r });
       else send(p, 'page', r);
     },

@@ -47,6 +47,7 @@ describe('Modul-Manifest: Startreihenfolge', () => {
     const optional = Object.fromEntries(manifest.LOAD_STEPS.filter((s) => s.optional).map((s) => [s.name, s.optional ? s.failMessage : '']));
     expect(JSON.parse(JSON.stringify(optional))).toEqual({
       'duty-time-stale': 'Dienstzeiten: offene Abschnitte nicht geschlossen',
+      'org-activity-stale': 'Aktivität: offene Abschnitte nicht geschlossen',
       'service-number-index': 'Prüfung des Dienstnummer-Index fehlgeschlagen',
       laundering: 'Geldwäscher nicht geladen',
       smuggling: 'Schmuggelrouten nicht geladen',
@@ -60,7 +61,7 @@ describe('Modul-Manifest: Startreihenfolge', () => {
       'fence-closure': 'Hehler-Schließungen nicht geladen',
       'community-goal': 'Gemeinschaftsziel nicht geladen – der Takt versucht es erneut',
     });
-    expect(manifest.LOAD_STEPS.length).toBe(62); // 58 bis 30f2db9 + army-patrol, fence-closure, community-goal (Welle 4) + lawyer-licenses
+    expect(manifest.LOAD_STEPS.length).toBe(63); // 58 bis 30f2db9 + army-patrol, fence-closure, community-goal (Welle 4) + lawyer-licenses + org-activity-stale
   });
 });
 

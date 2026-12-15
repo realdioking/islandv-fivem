@@ -19,6 +19,7 @@ import { alertState } from './state-alerts';
 import { isGang } from '../../shared/fractions';
 import { roundMoney } from '../../shared/math';
 import { payCrimeMoney } from '../economy/laundering';
+import { logService } from './service-log';
 
 /**
  * Gang-Gebiete mit Schutzgeld (Betreiber 12.12.2026: „fangen wir an“).
@@ -334,6 +335,7 @@ export function collectProtection(c: Character, now = Date.now(), random: () => 
   collectedAt.set(shop.id, now);
   // CRIME2 (13.12.2026): per Einstellung laundering.dirtyProtection als Schwarzgeld (Standard: Bargeld wie bisher)
   payCrimeMoney(c, 'protection', amount, `Schutzgeld ${shop.name} (${t.name})`);
+  logService(c, 'protection_collect', `${amount.toLocaleString('de-DE')}$`, `${shop.name} (${t.name})`); // ORGACT 14.12.2026: Protokoll der Gang-Leitung
   addHeat(subjectOf(c), COLLECT_HEAT.get(), { x: shop.x, y: shop.y, z: shop.z }, now, random, 'protection'); // HEAT2: Aktivitätsart
   if (random() * 100 < COLLECT_REPORT.get()) reportToPolice(shop, shop, random);
   log.info(`Schutzgeld: ${c.characterId} (${c.fractionId}) kassiert $ ${amount} an Laden ${shop.id} im Gebiet ${t.id}`);

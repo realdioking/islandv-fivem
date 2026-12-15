@@ -7,6 +7,8 @@ import { arg } from '../../shared/validation';
 import { funkStatus } from './darknet';
 import { registerLaptopInvites, sendCompanyInvite } from './invites';
 import { dbNum as n, dbBool as bool } from '../core/db-values';
+import { businessStaffTools } from '../fraction/org-activity';
+import { logBusinessAction } from '../fraction/service-log';
 
 /**
  * PLY-11 Laptop – COMPANY (RemoteEvent/Laptop/Apps/LaptopCompanyEvent.cs): Mitgliederverwaltung eines Unternehmens.
@@ -102,6 +104,7 @@ export async function addMember(p: IvPlayer, c: Character, playerName: string): 
   if (!t) return;
   if (t.inBusiness) return notify(p, 'red', 'Einladung', 'Die Person ist bereits in einem Unternehmen!');
   sendCompanyInvite(t, c.businessId);
+  logBusinessAction(c, 'member_invite', '', fullName(t)); // ORGACT 14.12.2026: Protokoll der Unternehmensleitung
   notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
 }
 
@@ -144,6 +147,7 @@ export async function kickMember(p: IvPlayer, c: Character, accountId: number): 
   }
   await removeMember(c.businessId, t.characterId);
   notify(p, 'red', 'Kündigung', `Du hast ${t.name} gekündigt!`);
+  logBusinessAction(c, 'member_kick', rankLabel(m), t.name); // ORGACT 14.12.2026: Protokoll der Unternehmensleitung
   if (t.online) notify(t.online.player, 'red', 'Kündigung', `Du wurdest von ${fullName(c)} gekündigt!`);
 }
 
@@ -164,6 +168,8 @@ async function changeRank(p: IvPlayer, c: Character, accountId: number, next: (m
   if (!updated) return;
   await updateMember(c.businessId, t.characterId, updated);
   notify(p, 'green', 'Business', `Du hast den Rang von ${t.name} geändert!`);
+  // ORGACT 14.12.2026: Protokoll der Unternehmensleitung (Richtung aus der Rangfolge Mitarbeiter < Finanzmanager < Manager)
+  logBusinessAction(c, rankOrder(updated) > rankOrder(m) ? 'member_rank_up' : 'member_rank_down', `${rankLabel(m)} → ${rankLabel(updated)}`, t.name);
   if (t.online) notify(t.online.player, 'yellow', 'Business', `Dein Rang wurde von ${fullName(c)} geändert!`);
 }
 
@@ -178,22 +184,26 @@ export const uprankOf = (m: BusinessMember): BusinessMember | null => {
 export const downrank = (p: IvPlayer, c: Character, accountId: number) => changeRank(p, c, accountId, downrankOf);
 export const uprank = (p: IvPlayer, c: Character, accountId: number) => changeRank(p, c, accountId, uprankOf);
 
-const rankLabel = (m: BusinessMember) => (m.owner ? 'Besitzer' : m.coOwner ? 'Manager' : m.bankPermission ? 'Finanzmanager' : 'Mitarbeiter');
+export const rankLabel = (m: BusinessMember) => (m.owner ? 'Besitzer' : m.coOwner ? 'Manager' : m.bankPermission ? 'Finanzmanager' : 'Mitarbeiter');
+/** ORGACT 14.12.2026: Rangfolge Mitarbeiter 0 < Finanzmanager 1 < Manager 2 < Besitzer 3 (Protokoll: befördert/degradiert) */
+export const rankOrder = (m: BusinessMember) => (m.owner ? 3 : m.coOwner ? 2 : m.bankPermission ? 1 : 0);
 
 export async function companyManage(c: Character) {
   if (!(await businessExists(c.businessId))) return null;
   const all = await members(c.businessId);
   const me = all.get(c.characterId);
   if (!me) return null; // Bestand: KeyNotFoundException
-  const list: { name: string; rank: string; id: number; number: number; accountID: number }[] = [];
+  const list: { name: string; rank: string; id: number; number: number; accountID: number; characterId: number }[] = [];
   let i = 0;
   for (const o of characters.values()) {
     if (o.businessId !== c.businessId) continue;
     const m = all.get(o.characterId);
     if (!m) continue;
-    list.push({ name: fullName(o), rank: rankLabel(m), id: i++, number: o.phoneNumber, accountID: o.accountId });
+    // ORGACT 14.12.2026: characterId zusätzlich (id bleibt der Listenindex des Bestands) – für die Knöpfe Aktivität/Protokoll
+    list.push({ name: fullName(o), rank: rankLabel(m), id: i++, number: o.phoneNumber, accountID: o.accountId, characterId: o.characterId });
   }
-  return { isOwner: me.owner, isCoOwner: me.coOwner, members: list };
+  // ORGACT 14.12.2026: eigene Charakter-ID und Knöpfe Aktivität/Protokoll (nur Anzeige, der Server prüft jede Abfrage)
+  return { isOwner: me.owner, isCoOwner: me.coOwner, members: list, currentCharacterId: c.characterId, staffTools: businessStaffTools(me) };
 }
 
 export function registerLaptopCompany(): void {

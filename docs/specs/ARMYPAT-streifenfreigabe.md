@@ -190,3 +190,67 @@ Durchsage, Rückmeldung, Dienstprotokoll, Push nur an Staatsfraktionen), gleiche
 dieselbe Funktion (Rang 10 per Befehl weiterhin abgelehnt), Uhrzeit-Automatik aktualisiert Laptops, `canSetDefcon` in
 allen vier Übersichten, UI statisch (Knöpfe nur bei `canSetDefcon`, Bestätigung vor dem Event, Client-Weiterleitung,
 Stile in beiden Designs). Ingame-Test steht aus.
+
+## Gemeinsame Streifenansicht SAPD ↔ Army (Ergänzung 15.12.2026)
+
+Stand: Code implementiert, Typen geprüft, Vitest grün, Vue-Vorlagen kompiliert, Theme `--check` grün – **nicht ingame
+getestet**.
+
+### Betreiberwunsch (wörtlich)
+
+> „wenn army streifen dienstfreigabe hat soll in der PD app bei Streifen die Army streifen angezeigt werden und bei army
+> genauso für PD das bei army streifen die PD angezeigt werden sie sollen aber in ihrer fraktionsfarbe unterschieden
+> werden“
+
+### Umsetzung (Server, `src/server/laptop/streifen.ts`)
+
+- `PATROL_PARTNER` = SAPD (2) ↔ Army (7). `patrolPartnerFor(app)` liefert die Partnerfraktion nur bei aktiver Freigabe
+  (`isArmyPatrolActive()`, also DEFCON 1–3 oder manuell).
+- **Wer sieht Partnerstreifen:** nur Mitglieder der App-Fraktion **im Dienst** in ihrer **eigenen** App mit dem
+  Standard-Präfix (`patrolPartnerForViewer`): SAPD im SAPD-Laptop, Army im Army-Laptop. Leitung anderer Fraktionen mit
+  App-Einsicht (z. B. FIB ab Rang 8, Staatsfraktionen ab Rang 10) bekommt die Liste wie bisher ohne Partner – sie sieht
+  die Partner-App ohnehin direkt. Datensparsamkeit: Partnerstreifen haben genau die Felder der eigenen Streifen
+  (Name, Fahrzeug, Mitglieder/Codenamen, Ränge, Status) plus `partner: true`; Special-Streifen nie.
+- **Laden:** `sendStreifen`/`sendStreifenFor` hängen die Partnerstreifen (aus der App der Partnerfraktion) hinten an.
+- **Live:** `broadcastStreifen(fraktion)` schickt bei Freigabe der eigenen Fraktion und der Partnerfraktion je ihre
+  App-Liste samt Partner (jeder Empfänger weiterhin genau eine Liste). Damit erscheinen Anlegen, Bearbeiten,
+  Mitglieder, Status und Löschen in beiden Laptops sofort – soweit der Bestand für die eigene Fraktion schon
+  aktualisiert (Einparken/Spezialdienst-Austragung senden auch im Bestand keine Liste).
+- **Freigabe-Wechsel:** `onPatrolClearanceChanged` → `pushPartnerStreifen()` sendet SAPD und Army im Dienst ihre
+  App-Liste neu (mit bzw. ohne Partner): Bei Entzug verschwinden fremde Streifen sofort aus offenen Laptops, bei
+  Erteilung erscheinen sie.
+- **Nur Ansicht:** Bearbeiten, Mitglieder, Status und Löschen prüfen weiterhin `ownStreife` (eigene Fraktion), Anlegen
+  in fremder App bleibt gesperrt, Orten/Anfordern weiterhin nur mit `canAccessStreife` (unverändert).
+
+### Oberfläche
+
+- `ui/.../laptopApps/streifen-partner.js`: `appStreifen(liste, appFraktion)` übernimmt eigene Streifen und nur vom
+  Server markierte Partnerstreifen (eine unmarkierte Liste einer anderen Fraktion bleibt außen vor), setzt `partner`
+  relativ zur App. Genutzt in `LSPD.vue` und `ARMY.vue`; der Erstellen-Dialog schließt nur bei einer neuen **eigenen**
+  Streife.
+- `STREIFEN.vue`: Sobald Partnerstreifen in der Liste sind, Legende im Listenkopf („SAPD“/„Army“), Badge und farbige
+  Kante je Streife, Badge im Detailkopf, Hinweis „Streife Army – nur Ansicht (Army-Streifendienst-Freigabe)“. Für
+  Partnerstreifen ausgeblendet und in den Methoden gesperrt: Orten, Anfordern, Bearbeiten, Löschen, Status, Mitglieder.
+  Ohne Partnerstreifen sieht der Reiter aus wie bisher.
+- Farben = top_bar-Farben der Apps (SAPD `#1b5e85`, Army `#8b7646`) in `laptop_streifen.css`; neues Design über
+  `scripts/gen-ui-theme.mjs` (SAPD → Theme-Akzent, Army bleibt Khaki – in beiden Designs unterscheidbar).
+- **FIB:** bewusst nicht einbezogen – der Wunsch nennt nur die PD-App (SAPD) und die Army; FIB.vue unverändert
+  (Betreiber-Entscheidung offen, siehe unten).
+- Nebenbei: In `ARMY.vue` fehlte das schließende `</div>` des Wurzelelements (Vue-Vorlagenfehler „tag <div> has no
+  matching end tag“); ergänzt, Baum unverändert.
+
+### Tests (`tests/laptop-streifen-armypat.test.ts`)
+
+Laden mit/ohne Freigabe (Partner markiert, ohne Special, gleiche Felder), Filter (FIB, Regierung, Fremdeinsicht, fremde
+App, außer Dienst), Broadcast (Army im Dienst erhält SAPD-Änderung, außer Dienst nicht, Fremdeinsicht ohne Partner,
+ohne Freigabe Bestand), Push bei DEFCON 5/2 und manueller Freigabe/Entzug, fremde Streifen bearbeiten/beitreten/Status/
+löschen/orten/anfordern/anlegen abgelehnt, UI-Helfer und statische Prüfung von STREIFEN/LSPD/ARMY und beiden Designs.
+
+### Offene Punkte / Betreiber-Entscheidungen
+
+- Ingame-Test steht aus.
+- Soll das FIB die Army-Streifen (und die Army die FIB-Streifen) bei Freigabe ebenfalls sehen?
+- Sollen Orten/Anfordern von Partnerstreifen mit Freigabe erlaubt werden (derzeit nur Ansicht; serverseitig bleibt es bei
+  der Bestandsregel `canAccessStreife`)?
+- Bestand (unverändert): Leitung mit App-Einsicht erhält bei Änderungen die Liste der geänderten Fraktion auf demselben
+  Kanal – hat sie gerade eine andere Fraktions-App offen, kann deren Streifenliste bis zum nächsten Laden leer wirken.

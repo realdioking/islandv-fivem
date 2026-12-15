@@ -348,19 +348,20 @@
                 }
                 this.scrollBottom()
             },
+            // 15.12.2026 (Client-Fehlerlog „Cannot read properties of null (reading 'scrollHeight')“): der Verlauf
+            // #sp_phone_msgChats gibt es nur in der Chat-Ansicht (window == 'sms'). In der Chatliste (updated nach
+            // setSmsMenuData) und in setSmsData vor dem Neuzeichnen fehlt er → nur scrollen, wenn vorhanden; das
+            // updated() nach dem Neuzeichnen scrollt dann wie bisher ans Ende.
             scrollBottom() {
                 var container = document.querySelector("#sp_phone_msgChats");
-                container.scrollTop = container.scrollHeight;
+                if (container) container.scrollTop = container.scrollHeight;
             }
         },
         mounted: function () {
             mp.trigger('smartphone_requestChats')
         },
         updated: function () {
-            if (!this.newChat) {
-                var container = document.querySelector("#sp_phone_msgChats");
-                container.scrollTop = container.scrollHeight;
-            }
+            if (!this.newChat) this.scrollBottom()
         }
     })
 </script>

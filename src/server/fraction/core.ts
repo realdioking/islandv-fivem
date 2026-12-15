@@ -678,6 +678,7 @@ export async function bankWithdraw(p: IvPlayer, c: Character, amount: number): P
     release(pendingWithdraw, f.id, amount);
     release(pendingDaily, c.characterId, amount);
   }
+  logService(c, 'bank_withdraw', `${fmtMoney(amount)}$`); // ORGACT 14.12.2026: Protokoll der Leitung (Fraktionsbank)
   notify(p, 'green', 'Fraktionsbank', `Du hast Geld von der Fraktionsbank abgehoben!${remaining !== null ? ` Heute noch möglich: ${fmtMoney(remaining)}$.` : ''}`);
   reportWithdrawToLeadership(c, f, amount);
 }
@@ -702,6 +703,7 @@ export async function bankDeposit(p: IvPlayer, c: Character, amount: number): Pr
   if (c.moneyHand - amount < 0) return notify(p, 'red', 'Fraktionsbank', 'So viel geld hast du nicht bei dir!');
   c.handTransaction(`Geld in die Fraktionskasse eingezahlt! Fraktion: ${f.id}`, -amount);
   await fractionTransaction(f, `${rpName(c)} hat Geld eingezahlt`, amount, c.characterId);
+  logService(c, 'bank_deposit', `${fmtMoney(amount)}$`); // ORGACT 14.12.2026: Protokoll der Leitung (Fraktionsbank)
   notify(p, 'green', 'Fraktionsbank', 'Du hast Geld auf die Fraktionsbank eingezahlt!');
 }
 

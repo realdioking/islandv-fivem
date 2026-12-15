@@ -5,6 +5,7 @@ import { command, joinFrom, tryInt } from '../chat/registry';
 import { logAdmin } from '../admin/log';
 import { BANK_POINTS } from '../business';
 import { businessBankTransaction } from '../business/bank';
+import { logBusinessAction } from '../fraction/service-log';
 import { db, type Queryable } from '../core/db';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
@@ -265,6 +266,8 @@ export async function startLaundering(c: Character, amount: number, now = Date.n
       return fail('Das hat nicht geklappt. Dein Schwarzgeld hast du zurück.');
     }
     logDirty(c.characterId, -amount, business ? `Geldwäsche Firma ${place.businessId}` : `Geldwäsche Wäscher ${place.point.id}`);
+    // ORGACT 14.12.2026: Wäsche über die Firma ins Protokoll der Unternehmensleitung (Wäscher-NPC gehört zu keiner Organisation)
+    if (place.kind === 'business') logBusinessAction({ characterId: c.characterId, businessId: place.businessId }, 'laundering', `${money(amount)} → ${money(clean)} (Gebühr ${money(fee)})`);
     // HEAT2 (14.12.2026): Spur je gewaschenem Betrag (anteilig je 10.000 $), Ort = Wäscher bzw. Businesskonto-Punkt;
     // zusätzlich zur zufälligen Verdachtsmeldung ans FIB (unverändert)
     addHeatFor(c, heatPer(amount, 10_000, HEAT.launderingPer10k), business ? c.player.position : place.point.pos, 'laundering');

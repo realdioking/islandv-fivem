@@ -997,3 +997,53 @@
     color: rgba(255, 255, 255, 0.85);
     font-size: 1.05vh;
 }
+
+/* ARMYPAT-Ergänzung 15.12.2026: gemeinsame Streifenansicht SAPD ↔ Army bei Streifendienst-Freigabe.
+   Fraktionsfarben = top_bar-Farben der Apps (laptop_lspd.css #1b5e85, laptop_army.css #8b7646). Im neuen Design
+   ersetzt gen-ui-theme.mjs die SAPD-Töne (Akzent-Palette) durch die Theme-Akzentfarbe; der Army-Ton liegt außerhalb
+   der Palette und bleibt – beide Fraktionen bleiben in beiden Designs unterscheidbar. */
+.streifen_partner_legend {
+    display: flex;
+    align-items: center;
+    gap: 0.5vh;
+    font-weight: normal;
+}
+.streifen_fraction_badge {
+    display: inline-block;
+    flex-shrink: 0;
+    padding: 0.1vh 0.6vh;
+    border-radius: 0.4vh;
+    font-size: 1vh;
+    font-weight: bold;
+    letter-spacing: 0.05vh;
+    color: #ffffff;
+    white-space: nowrap;
+}
+.streifen_fraction_2 {
+    background: rgba(27, 94, 133, 0.9);
+    border: 0.1vh solid #4f99c3;
+}
+.streifen_fraction_7 {
+    background: rgba(139, 118, 70, 0.9);
+    border: 0.1vh solid #b39b62;
+}
+.streifen_fraction_edge_2 {
+    box-shadow: inset 0.4vh 0 0 #1b5e85;
+}
+.streifen_fraction_edge_7 {
+    box-shadow: inset 0.4vh 0 0 #8b7646;
+}
+.streifen_list_name_row {
+    display: flex;
+    align-items: center;
+    gap: 0.6vh;
+    min-width: 0;
+}
+.streifen_partner_note {
+    margin-top: 0.6vh;
+    font-size: 1.1vh;
+    color: rgba(255, 255, 255, 0.65);
+}
+.streifen_partner_note i {
+    margin-right: 0.5vh;
+}

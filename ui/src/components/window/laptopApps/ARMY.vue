@@ -351,6 +351,8 @@
             </div>
         </div>
     </div>
+    <!-- ARMYPAT-Ergänzung 15.12.2026: fehlendes Ende von .fluid-container ergänzt (Vue meldete „tag <div> has no matching end tag“; der Baum bleibt gleich, Vue schloss das Element bisher am Vorlagenende automatisch) -->
+    </div>
 </template>
 
 <script>
@@ -363,6 +365,7 @@
     import MemberServiceNumber from "./MemberServiceNumber.vue"
     import IslapicAccessButton from "./IslapicAccessButton.vue"
     import STREIFEN from "./STREIFEN.vue"
+    import { appStreifen, ownStreifenCount } from "./streifen-partner.js" // ARMYPAT-Ergänzung 15.12.2026: SAPD-Streifen bei Freigabe
     import EINSATZ from "./EINSATZ.vue"
     import AKTE from "./AKTE.vue"
     import KENNZEICHEN from "./KENNZEICHEN.vue"
@@ -718,17 +721,12 @@
                 if (window !== "streifen") return;
                 const parsedStreifen = JSON.parse(data);
                 
-                // Filter: Only show ARMY (fractionID: 7) patrols; exclude Special-tab-created ones
-                const filteredStreifen = parsedStreifen.filter(s => s.fractionID === 7 && !s.createdInSpecial);
-                
-                filteredStreifen.forEach(s => {
-                    if (!s.status) {
-                        s.status = "available";
-                    }
-                });
-                const oldLength = this.streifen.length;
+                // Filter: Army-Streifen (fractionID 7) ohne Special-Tab; ARMYPAT-Ergänzung 15.12.2026: dazu die vom Server
+                // markierten SAPD-Streifen bei Streifendienst-Freigabe (nur Ansicht, streifen-partner.js)
+                const filteredStreifen = appStreifen(parsedStreifen, 7);
+                const oldLength = ownStreifenCount(this.streifen);
                 this.streifen = filteredStreifen;
-                if (this.showCreateModal && parsedStreifen.length > oldLength) {
+                if (this.showCreateModal && ownStreifenCount(filteredStreifen) > oldLength) {
                     this.showCreateModal = false;
                 }
                 if (this.selectedStreifen) {

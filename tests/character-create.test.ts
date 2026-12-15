@@ -320,6 +320,9 @@ describe('Charakteranlage – Ablauf in der Charakterauswahl', () => {
     expect(players.find(1)!.data.get('appearanceEdit')).toBe('create');
     expect(to(1, 'window_show').some((e) => e.args[0] === 'CreateChar')).toBe(true);
     expect(buckets.get('1')).toBe(120);
+    // 15.12.2026: Login-Bildschirm blendet den Ped aus; ohne Vorschau (leerer Account) muss das Laden ihn wieder einblenden
+    expect(to(1, 'charselect_preview')).toHaveLength(0);
+    expect(to(1, 'iv:login:pedVisible').map((e) => e.args[0])).toEqual([true]);
   });
 
   it('nach der Auswahl keine weitere Anlage', async () => {

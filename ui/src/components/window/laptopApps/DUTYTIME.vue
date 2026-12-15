@@ -1,7 +1,7 @@
 <template>
     <div class="dt_root">
         <div class="dt_titlebar">
-            <span>Dienstzeiten<span v-if="fractionLabel"> – {{ fractionLabel }}</span></span>
+            <span>{{ titleText }}<span v-if="fractionLabel"> – {{ fractionLabel }}</span></span>
             <span class="dt_actions">
                 <button v-if="detail && overviewLoaded" class="dt_btn" @click="detail = null">Zurück</button>
                 <button class="dt_btn" title="Aktualisieren" @click="reload()"><i class="fas fa-sync-alt"></i></button>
@@ -15,6 +15,11 @@
         <div v-else-if="detail" class="dt_content">
             <!-- LAPSTAFF 14.12.2026: Summen des Mitglieds (Server liefert sie seit dem Einstieg über die Verwaltung mit) -->
             <div v-if="detail.totals" class="dt_own">
+                <!-- ORGACT 14.12.2026: „Heute“ nur im Aktivitätsmodus (Gangs/Unternehmen) -->
+                <div v-if="isActivity" class="dt_tile">
+                    <div class="dt_tile_label">Heute</div>
+                    <div class="dt_tile_value">{{ duration(detail.totals.today) }}</div>
+                </div>
                 <div class="dt_tile" :class="{ dt_below: belowMin(detail.totals.week, detail.minHours) }">
                     <div class="dt_tile_label">Diese Woche</div>
                     <div class="dt_tile_value">{{ duration(detail.totals.week) }}</div>
@@ -28,20 +33,25 @@
                     <div class="dt_tile_value">{{ duration(detail.totals.month) }}</div>
                 </div>
             </div>
-            <div class="dt_subtitle">Letzte Dienstabschnitte von {{ detail.name }}</div>
-            <div v-if="!detail.sessions.length" class="dt_hint">Keine erfassten Dienstabschnitte.</div>
+            <div class="dt_subtitle">{{ isActivity ? "Letzte Online-Abschnitte" : "Letzte Dienstabschnitte" }} von {{ detail.name }}</div>
+            <div v-if="!detail.sessions.length" class="dt_hint">{{ isActivity ? "Keine erfassten Abschnitte." : "Keine erfassten Dienstabschnitte." }}</div>
             <table v-else class="dt_table">
                 <thead>
-                    <tr><th>Beginn</th><th>Ende</th><th>Rang</th><th>Art</th><th class="dt_num">Gezählt</th><th class="dt_num">AFK</th></tr>
+                    <tr>
+                        <th>Beginn</th><th>Ende</th>
+                        <th v-if="!isActivity">Rang</th><th v-if="!isActivity">Art</th>
+                        <th class="dt_num">{{ isActivity ? "Dauer" : "Gezählt" }}</th>
+                        <th v-if="!isActivity" class="dt_num">AFK</th>
+                    </tr>
                 </thead>
                 <tbody>
                     <tr v-for="(s, i) in detail.sessions" :key="'d' + i">
                         <td>{{ s.start }}</td>
                         <td><span v-if="s.running" class="dt_running">läuft</span><span v-else>{{ s.end }}</span></td>
-                        <td>{{ s.rankName || s.rank }}</td>
-                        <td>{{ s.special ? 'Spezialdienst' : 'Dienst' }}</td>
+                        <td v-if="!isActivity">{{ s.rankName || s.rank }}</td>
+                        <td v-if="!isActivity">{{ s.special ? 'Spezialdienst' : 'Dienst' }}</td>
                         <td class="dt_num">{{ duration(s.active) }}</td>
-                        <td class="dt_num dt_muted">{{ s.afk ? duration(s.afk) : '–' }}</td>
+                        <td v-if="!isActivity" class="dt_num dt_muted">{{ s.afk ? duration(s.afk) : '–' }}</td>
                     </tr>
                 </tbody>
             </table>
@@ -50,6 +60,10 @@
         <div v-else class="dt_content">
             <!-- eigene Stunden (alle Mitglieder) -->
             <div class="dt_own">
+                <div v-if="isActivity" class="dt_tile">
+                    <div class="dt_tile_label">Heute</div>
+                    <div class="dt_tile_value">{{ duration(own.today) }}</div>
+                </div>
                 <div class="dt_tile" :class="{ dt_below: belowMin(own.week) }">
                     <div class="dt_tile_label">Diese Woche (seit {{ weekStart }})</div>
                     <div class="dt_tile_value">{{ duration(own.week) }}</div>
@@ -64,7 +78,8 @@
                 </div>
             </div>
             <div v-if="minHours > 0" class="dt_hint">Wochen-Mindestzeit deiner Fraktion: {{ minHours }} Std. (nur Hinweis, keine Strafe)</div>
-            <div class="dt_hint">Gezählt wird nur Zeit im Dienst mit Bewegung – längeres Stillstehen gilt als AFK.</div>
+            <div v-if="isActivity" class="dt_hint">Gezählt wird die Zeit, in der du als Mitglied online warst.</div>
+            <div v-else class="dt_hint">Gezählt wird nur Zeit im Dienst mit Bewegung – längeres Stillstehen gilt als AFK.</div>
 
             <!-- Mitgliederliste (nur Leitung, Server liefert sie nur dann) -->
             <template v-if="isLeader">
@@ -75,6 +90,7 @@
                         <tr>
                             <th class="dt_sortable" @click="sortBy('name')">Name{{ arrow('name') }}</th>
                             <th class="dt_sortable" @click="sortBy('rank')">Rang{{ arrow('rank') }}</th>
+                            <th v-if="isActivity" class="dt_sortable dt_num" @click="sortBy('today')">Heute{{ arrow('today') }}</th>
                             <th class="dt_sortable dt_num" @click="sortBy('week')">Diese Woche{{ arrow('week') }}</th>
                             <th class="dt_sortable dt_num" @click="sortBy('lastWeek')">Letzte Woche{{ arrow('lastWeek') }}</th>
                             <th class="dt_sortable dt_num" @click="sortBy('month')">Monat{{ arrow('month') }}</th>
@@ -87,6 +103,7 @@
                                 <span class="dt_dot" :class="m.onDuty ? 'dt_dot_duty' : (m.online ? 'dt_dot_online' : '')"></span>{{ m.name }}
                             </td>
                             <td>{{ m.rankName || m.rank }}</td>
+                            <td v-if="isActivity" class="dt_num">{{ duration(m.today) }}</td>
                             <td class="dt_num" :class="{ dt_red: belowMin(m.week) }">{{ duration(m.week) }}</td>
                             <td class="dt_num" :class="{ dt_red: belowMin(m.lastWeek) }">{{ duration(m.lastWeek) }}</td>
                             <td class="dt_num">{{ duration(m.month) }}</td>
@@ -94,23 +111,23 @@
                         </tr>
                     </tbody>
                 </table>
-                <div class="dt_hint"><span class="dt_dot dt_dot_duty"></span>im Dienst <span class="dt_dot dt_dot_online"></span>online<span v-if="minHours > 0"> · rot = unter {{ minHours }} Std. je Woche</span></div>
+                <div class="dt_hint"><template v-if="!isActivity"><span class="dt_dot dt_dot_duty"></span>im Dienst </template><span class="dt_dot dt_dot_online"></span>online<span v-if="minHours > 0"> · rot = unter {{ minHours }} Std. je Woche</span></div>
             </template>
 
             <!-- eigene letzte Abschnitte -->
-            <div class="dt_subtitle">Deine letzten Dienstabschnitte</div>
-            <div v-if="!ownSessions.length" class="dt_hint">Noch keine erfassten Dienstabschnitte.</div>
+            <div class="dt_subtitle">{{ isActivity ? "Deine letzten Online-Abschnitte" : "Deine letzten Dienstabschnitte" }}</div>
+            <div v-if="!ownSessions.length" class="dt_hint">{{ isActivity ? "Noch keine erfassten Abschnitte." : "Noch keine erfassten Dienstabschnitte." }}</div>
             <table v-else class="dt_table">
                 <thead>
-                    <tr><th>Beginn</th><th>Ende</th><th>Art</th><th class="dt_num">Gezählt</th><th class="dt_num">AFK</th></tr>
+                    <tr><th>Beginn</th><th>Ende</th><th v-if="!isActivity">Art</th><th class="dt_num">{{ isActivity ? "Dauer" : "Gezählt" }}</th><th v-if="!isActivity" class="dt_num">AFK</th></tr>
                 </thead>
                 <tbody>
                     <tr v-for="(s, i) in ownSessions" :key="'o' + i">
                         <td>{{ s.start }}</td>
                         <td><span v-if="s.running" class="dt_running">läuft</span><span v-else>{{ s.end }}</span></td>
-                        <td>{{ s.special ? 'Spezialdienst' : 'Dienst' }}</td>
+                        <td v-if="!isActivity">{{ s.special ? 'Spezialdienst' : 'Dienst' }}</td>
                         <td class="dt_num">{{ duration(s.active) }}</td>
-                        <td class="dt_num dt_muted">{{ s.afk ? duration(s.afk) : '–' }}</td>
+                        <td v-if="!isActivity" class="dt_num dt_muted">{{ s.afk ? duration(s.afk) : '–' }}</td>
                     </tr>
                 </tbody>
             </table>
@@ -126,16 +143,26 @@
      * anderes Mitglied: Detail (laptop_dutytime_detail). Antworten über laptop_dutytime_setData(win, json) an
      * $refs.staffRecords.$refs.dutyTimeComponent. Rechte (eigene immer, andere ab dutyTime.viewOthersMinRank, Standard 10)
      * prüft ausschließlich der Server (server/laptop/duty-time.ts); Zeiten in Minuten.
+     *
+     * ORGACT 14.12.2026: mode="activity" (Darknet-/Unternehmens-App, scope 'gang' | 'business') zeigt die Online-Zeit
+     * als Mitglied („Aktivität“, Beschriftung vom Server) über laptop_activity_open(scope)/laptop_activity_detail(scope, id)
+     * (server/laptop/org-activity.ts) – zusätzlich „Heute“, ohne Rang/Art/AFK-Spalten. Dienstzeiten unverändert.
      */
     const DATE_KEY = /^(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2})$/
 
     export default {
         name: "DUTYTIME",
         props: {
-            active: Boolean
+            active: Boolean,
+            /** 'duty' (Standard) oder 'activity' */
+            mode: { type: String, default: "duty" },
+            /** nur im Aktivitätsmodus: 'gang' | 'business' */
+            scope: { type: String, default: "" }
         },
         data() {
             return {
+                /** ORGACT: Überschrift im Aktivitätsmodus (vom Server, ACTIVITY_LABEL) */
+                label: "",
                 loaded: false,
                 /** Übersicht wenigstens einmal geladen – sonst gibt es kein „Zurück“ aus dem Detail */
                 overviewLoaded: false,
@@ -144,7 +171,7 @@
                 isLeader: false,
                 minHours: 0,
                 weekStart: "",
-                own: { week: 0, lastWeek: 0, month: 0 },
+                own: { today: 0, week: 0, lastWeek: 0, month: 0 },
                 ownSessions: [],
                 members: [],
                 detail: null,
@@ -154,6 +181,12 @@
             }
         },
         computed: {
+            isActivity() {
+                return this.mode === "activity"
+            },
+            titleText() {
+                return this.isActivity ? this.label : "Dienstzeiten"
+            },
             sortedMembers() {
                 const f = this.filter.trim().toLowerCase()
                 const list = f ? this.members.filter((m) => m.name.toLowerCase().includes(f)) : this.members.slice()
@@ -183,18 +216,28 @@
                 this.loaded = false
                 this.detail = null
                 this.overviewLoaded = false
-                if (!this.hasMp()) return
-                if (own) mp.trigger("laptop_dutytime_open")
-                else mp.trigger("laptop_dutytime_detail", Number(characterId) || 0)
+                if (own) this.requestOverview()
+                else this.requestDetail(characterId)
             },
             reload() {
                 this.error = ""
-                if (this.detail) {
-                    if (this.hasMp()) mp.trigger("laptop_dutytime_detail", this.detail.id)
-                } else if (this.hasMp()) mp.trigger("laptop_dutytime_open")
+                if (this.detail) this.requestDetail(this.detail.id)
+                else this.requestOverview()
             },
             openDetail(m) {
-                if (this.hasMp()) mp.trigger("laptop_dutytime_detail", m.id)
+                this.requestDetail(m.id)
+            },
+            /** ORGACT 14.12.2026: Events je Modus (Dienstzeiten unverändert) */
+            requestOverview() {
+                if (!this.hasMp()) return
+                if (this.isActivity) mp.trigger("laptop_activity_open", this.scope)
+                else mp.trigger("laptop_dutytime_open")
+            },
+            requestDetail(characterId) {
+                if (!this.hasMp()) return
+                const id = Number(characterId) || 0
+                if (this.isActivity) mp.trigger("laptop_activity_detail", this.scope, id)
+                else mp.trigger("laptop_dutytime_detail", id)
             },
             /** Minuten → "12 Std. 05 Min." */
             duration(min) {
@@ -235,14 +278,15 @@
                     return
                 }
                 this.error = ""
+                if (d.label) this.label = String(d.label) // ORGACT: Beschriftung „Aktivität“ vom Server
                 if (win === "overview") {
                     this.loaded = true
                     this.overviewLoaded = true
-                    this.fractionLabel = d.fractionLabel || ""
+                    this.fractionLabel = d.fractionLabel || d.orgLabel || ""
                     this.isLeader = !!d.isLeader
                     this.minHours = Number(d.minHours) || 0
                     this.weekStart = d.weekStart || ""
-                    this.own = d.own || { week: 0, lastWeek: 0, month: 0 }
+                    this.own = d.own || { today: 0, week: 0, lastWeek: 0, month: 0 }
                     this.ownSessions = d.ownSessions || []
                     this.members = d.members || []
                     this.detail = null

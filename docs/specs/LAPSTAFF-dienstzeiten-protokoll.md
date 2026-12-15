@@ -116,7 +116,7 @@ Mitternacht) in Stapeln zu 5000 (max. 100), **nur mit Sicherung < 24 h** (gleich
 
 Gangs (DARKNET.vue) und Unternehmen (COMPANY.vue) nutzen eigene Verwaltungs-Komponenten ohne Dienst-Laptop. Server
 (Protokoll-Ansicht, `logService`) funktioniert für jede Fraktion; Knöpfe dort **nicht** eingebaut (offen, Entscheidung
-Betreiber).
+Betreiber). **Nachtrag 15.12.2026:** umgesetzt als „Aktivität“/„Protokoll“, siehe docs/specs/ORGACT-aktivitaet-protokoll.md.
 
 ## Tests
 

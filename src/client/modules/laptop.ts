@@ -193,7 +193,15 @@ export function initLaptop(): void {
   forward('laptop_servicelog_open');
   manual.add('laptop_servicelog_setData');
   onEvent('laptop_servicelog_setData', (w: unknown, d: unknown) => {
-    for (const app of ['LSMC', 'LSPD', 'FIB', 'DRIVING', 'GOVERMENT', 'ARMY']) callSubComponent(app, ['staffRecords', 'serviceLogComponent'], 'setData', 'setServiceLogData', [str(w), str(d)]);
+    // ORGACT 14.12.2026: auch Darknet- und Unternehmens-App (Protokoll der Gang-/Unternehmensleitung)
+    for (const app of ['LSMC', 'LSPD', 'FIB', 'DRIVING', 'GOVERMENT', 'ARMY', 'DARKNET', 'COMPANY']) callSubComponent(app, ['staffRecords', 'serviceLogComponent'], 'setData', 'setServiceLogData', [str(w), str(d)]);
+  });
+  // ORGACT 14.12.2026: „Aktivität“ (Online-Zeit als Mitglied) in Darknet- und Unternehmens-App – DUTYTIME.vue im Modus
+  // activity in StaffRecords.vue (server/laptop/org-activity.ts)
+  for (const ev of ['laptop_activity_open', 'laptop_activity_detail']) forward(ev);
+  manual.add('laptop_activity_setData');
+  onEvent('laptop_activity_setData', (w: unknown, d: unknown) => {
+    for (const app of ['DARKNET', 'COMPANY']) callSubComponent(app, ['staffRecords', 'dutyTimeComponent'], 'setData', 'setActivityData', [str(w), str(d)]);
   });
   onEvent('laptop_support_setData', (w: unknown, d: unknown) => callComponent('SUPPORT', 'setData', [w, str(d)], true));
   // Haftbefehle (13.12.2026, server/laptop/warrants.ts): Reiter in LSPD/FIB/GOVERMENT (WARRANTS.vue), Hinweis in AKTE.vue

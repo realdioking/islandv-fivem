@@ -9,6 +9,10 @@
                         <div class="streifen_list_header">
                             <span>Aktive Streifen</span>
                             <span v-if="streifen.length > 0" class="streifen_count_badge">{{ streifen.length }}</span>
+                            <!-- ARMYPAT-Ergänzung 15.12.2026: Legende der Fraktionsfarben, sobald Partnerstreifen angezeigt werden -->
+                            <span v-if="hasPartnerStreifen" class="streifen_partner_legend" title="Army-Streifendienst-Freigabe: Streifen der anderen Fraktion nur zur Ansicht">
+                                <span v-for="f in legendFractions" :key="f" :class="['streifen_fraction_badge', 'streifen_fraction_' + f]">{{ fractionTag(f) }}</span>
+                            </span>
                             <button v-if="!foreignApp" class="streifen_add_btn" @click="openCreateModal" title="Neue Streife erstellen">
                                 <i class="fas fa-plus"></i>
                             </button>
@@ -23,11 +27,14 @@
                             <div v-else class="streifen_list_items">
                                 <div v-for="s in streifen"
                                      :key="s.id"
-                                     :class="['streifen_list_item', { active: displaySelectedStreifen && displaySelectedStreifen.id === s.id }]"
+                                     :class="['streifen_list_item', { active: displaySelectedStreifen && displaySelectedStreifen.id === s.id }, hasPartnerStreifen ? 'streifen_fraction_edge_' + s.fractionID : '']"
                                      @click="selectStreifen(s)">
                                     <div class="streifen_list_item_content">
                                         <div class="streifen_list_header_row">
-                                            <div class="streifen_list_name">{{ s.name }}</div>
+                                            <div class="streifen_list_name_row">
+                                                <span v-if="hasPartnerStreifen" :class="['streifen_fraction_badge', 'streifen_fraction_' + s.fractionID]">{{ fractionTag(s.fractionID) }}</span>
+                                                <div class="streifen_list_name">{{ s.name }}</div>
+                                            </div>
                                             <div :class="['streifen_status_indicator', getStatusClass(s.status)]" :title="getStatusText(s.status)">
                                                 <i :class="getStatusIcon(s.status)"></i>
                                             </div>
@@ -60,8 +67,12 @@
                         <div v-else class="streifen_detail_content">
                             <div class="streifen_detail_header">
                                 <div class="streifen_detail_title_row">
-                                    <h2 class="streifen_detail_title">{{ displaySelectedStreifen.name }}</h2>
-                                    <div class="streifen_detail_actions">
+                                    <h2 class="streifen_detail_title">
+                                        <span v-if="hasPartnerStreifen" :class="['streifen_fraction_badge', 'streifen_fraction_' + displaySelectedStreifen.fractionID]">{{ fractionTag(displaySelectedStreifen.fractionID) }}</span>
+                                        {{ displaySelectedStreifen.name }}
+                                    </h2>
+                                    <!-- ARMYPAT-Ergänzung 15.12.2026: Partnerstreifen nur ansehen – keine Aktionen -->
+                                    <div v-if="!selectedPartner" class="streifen_detail_actions">
                                         <button v-if="!displaySelectedStreifen.rideAlong" class="streifen_btn_icon" @click="ortenStreifen" title="Streife orten">
                                             <i class="fas fa-map-marker-alt"></i>
                                         </button>
@@ -77,6 +88,9 @@
                                     </div>
                                 </div>
                                 <div class="streifen_detail_id">ID: {{ displaySelectedStreifen.id }}</div>
+                                <div v-if="selectedPartner" class="streifen_partner_note">
+                                    <i class="fas fa-eye"></i>Streife {{ fractionTag(displaySelectedStreifen.fractionID) }} – nur Ansicht (Army-Streifendienst-Freigabe)
+                                </div>
                             </div>
 
                             <div class="streifen_detail_info">
@@ -106,7 +120,7 @@
                             </div>
 
                             <!-- Status Control -->
-                            <div class="streifen_status_section">
+                            <div v-if="!selectedPartner" class="streifen_status_section">
                                 <div class="streifen_status_header">
                                     <i class="fas fa-traffic-light"></i>
                                     <span>Status ändern</span>
@@ -143,7 +157,7 @@
                                         <i class="fas fa-users"></i>
                                         Mitglieder
                                     </span>
-                                    <button v-if="!foreignApp" class="streifen_btn_icon" @click="internalShowMemberModal = true" title="Mitglied hinzufügen">
+                                    <button v-if="!foreignApp && !selectedPartner" class="streifen_btn_icon" @click="internalShowMemberModal = true" title="Mitglied hinzufügen">
                                         <i class="fas fa-plus"></i>
                                     </button>
                                 </div>
@@ -161,7 +175,7 @@
                                                 <span v-if="memberRank(i)" class="streifen_member_rank">{{ memberRank(i) }}</span>
                                                 {{ m }}
                                             </div>
-                                            <button v-if="!foreignApp" class="streifen_btn_icon streifen_btn_icon_danger" @click="removeMember(m)" title="Mitglied entfernen">
+                                            <button v-if="!foreignApp && !selectedPartner" class="streifen_btn_icon streifen_btn_icon_danger" @click="removeMember(m)" title="Mitglied entfernen">
                                                 <i class="fas fa-minus"></i>
                                             </button>
                                         </div>
@@ -326,6 +340,7 @@
 
 <script>
 import Windows from "../../windows.js"
+import { patrolFractionTag } from "./streifen-partner.js" // ARMYPAT-Ergänzung 15.12.2026
 
 export default Windows.register({
     name: "STREIFEN",
@@ -424,6 +439,21 @@ export default Windows.register({
         displaySelectedStreifen() {
             return this.selectedStreifen || this.internalSelectedStreifen;
         },
+        /** ARMYPAT-Ergänzung 15.12.2026: Liste enthält Streifen der Partnerfraktion (SAPD ↔ Army bei Freigabe) */
+        hasPartnerStreifen() {
+            return Array.isArray(this.streifen) && this.streifen.some(s => this.isPartner(s));
+        },
+        /** Legende: eigene App-Fraktion zuerst, dann die angezeigten Partnerfraktionen */
+        legendFractions() {
+            const out = this.fractionId > 0 ? [this.fractionId] : [];
+            for (const s of this.streifen || []) {
+                if (this.isPartner(s) && !out.includes(s.fractionID)) out.push(s.fractionID);
+            }
+            return out;
+        },
+        selectedPartner() {
+            return this.isPartner(this.displaySelectedStreifen);
+        },
         displayShowCreateModal() {
             return this.showCreateModal || this.internalShowCreateModal;
         },
@@ -435,6 +465,13 @@ export default Windows.register({
         }
     },
     methods: {
+        /** ARMYPAT-Ergänzung 15.12.2026: Streife der Partnerfraktion (vom Server markiert) – nur Ansicht */
+        isPartner(s) {
+            return !!s && s.partner === true && this.fractionId > 0 && s.fractionID !== this.fractionId;
+        },
+        fractionTag(fractionId) {
+            return patrolFractionTag(fractionId);
+        },
         setVehicles(val) {
             try {
                 const d = JSON.parse(val);
@@ -506,14 +543,14 @@ export default Windows.register({
             this.$emit('close-create-modal');
         },
         openEditModal() {
-            if (!this.displaySelectedStreifen) return;
+            if (!this.displaySelectedStreifen || this.selectedPartner) return; // ARMYPAT-Ergänzung 15.12.2026: Partnerstreife nur Ansicht
             this.internalEditStreifenName = this.displaySelectedStreifen.name;
             this.internalEditVehicleId = this.displaySelectedStreifen.vehicleId;
             this.internalShowEditModal = true;
             this.$emit('open-edit-modal');
         },
         updateStreifen() {
-            if (!this.displaySelectedStreifen) return;
+            if (!this.displaySelectedStreifen || this.selectedPartner) return; // ARMYPAT-Ergänzung 15.12.2026: Partnerstreife nur Ansicht
 
             const editName = this.editStreifenName || this.internalEditStreifenName;
             const editId = this.editVehicleId || this.internalEditVehicleId;
@@ -568,7 +605,7 @@ export default Windows.register({
             // Modal wird geschlossen wenn Backend die Streifen aktualisiert (siehe SPECIAL.vue setStreifen)
         },
         addMember() {
-            if (!this.displaySelectedStreifen) return;
+            if (!this.displaySelectedStreifen || this.selectedPartner) return; // ARMYPAT-Ergänzung 15.12.2026: Partnerstreife nur Ansicht
 
             const memberName = this.memberName || this.internalMemberName;
             const name = memberName ? memberName.trim().replace(/\s+/g, " ") : "";
@@ -589,28 +626,28 @@ export default Windows.register({
             this.$emit('close-member-modal');
         },
         removeMember(name) {
-            if (!this.displaySelectedStreifen) return;
+            if (!this.displaySelectedStreifen || this.selectedPartner) return; // ARMYPAT-Ergänzung 15.12.2026: Partnerstreife nur Ansicht
             
             mp.trigger("laptop_streifen_removeMember", this.displaySelectedStreifen.id, name);
         },
         ortenStreifen() {
-            if (!this.displaySelectedStreifen) return;
+            if (!this.displaySelectedStreifen || this.selectedPartner) return; // ARMYPAT-Ergänzung 15.12.2026: Partnerstreife nur Ansicht
             
             mp.trigger("laptop_streifen_orten", this.displaySelectedStreifen.id);
         },
         anforderungSenden() {
-            if (!this.displaySelectedStreifen) return;
+            if (!this.displaySelectedStreifen || this.selectedPartner) return; // ARMYPAT-Ergänzung 15.12.2026: Partnerstreife nur Ansicht
             
             mp.trigger("laptop_streifen_anforderung", this.displaySelectedStreifen.id);
         },
         deleteStreifen() {
-            if (!this.displaySelectedStreifen) return;
+            if (!this.displaySelectedStreifen || this.selectedPartner) return; // ARMYPAT-Ergänzung 15.12.2026: Partnerstreife nur Ansicht
             
             mp.trigger("laptop_streifen_delete", this.displaySelectedStreifen.id);
             this.internalSelectedStreifen = null;
         },
         setStatus(status) {
-            if (!this.displaySelectedStreifen) return;
+            if (!this.displaySelectedStreifen || this.selectedPartner) return; // ARMYPAT-Ergänzung 15.12.2026: Partnerstreife nur Ansicht
             
             mp.trigger("laptop_streifen_setStatus", this.displaySelectedStreifen.id, status);
         },

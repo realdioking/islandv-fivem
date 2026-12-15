@@ -18,6 +18,10 @@ import { barberById, tattooShopById } from '../appearance/studios';
 import { businessBankDebit, businessBankTransaction, businessInfo } from './bank';
 import { round2, roundMoney } from '../../shared/math';
 import { applyBankCredits } from '../economy/bank-credit';
+import { logBusinessAction } from '../fraction/service-log';
+
+/** ORGACT 14.12.2026: Betrag für das Protokoll der Unternehmensleitung */
+const logMoney = (v: number) => `${roundMoney(v).toLocaleString('de-DE')}$`;
 import { loadBusinessVehicleKeys } from '../vehicles/dealer';
 import { endBusinessRentals, forgetBusinessFleet } from '../vehicles/rental';
 import { allVehicles } from '../vehicles/vehicle';
@@ -297,6 +301,7 @@ export async function bankWithdraw(p: IvPlayer, c: Character, amount: number): P
     return;
   }
   c.handTransaction(`Geld vom Businesskonto abgehoben! Business: ${c.businessId}`, amount);
+  logBusinessAction(c, 'bank_withdraw', logMoney(amount)); // ORGACT 14.12.2026: Protokoll der Unternehmensleitung
   notify(p, 'green', 'Businesskonto', 'Du hast Geld vom Businesskonto abgehoben!');
 }
 
@@ -315,6 +320,7 @@ export async function bankDeposit(p: IvPlayer, c: Character, amount: number): Pr
     notify(p, 'red', 'Businesskonto', 'Das Business existiert nicht mehr – Einzahlung erstattet.');
     return;
   }
+  logBusinessAction({ characterId: c.characterId, businessId }, 'bank_deposit', logMoney(amount)); // ORGACT 14.12.2026
   notify(p, 'green', 'Bargeld', 'Du hast Geld auf das Businesskonto eingezahlt!');
 }
 
@@ -367,6 +373,8 @@ export async function updateFuelPrice(p: IvPlayer, c: Character, id: number, ben
   if (!s || s.ownerBusinessId !== c.businessId) return;
   [s.benzin, s.diesel, s.electro, s.kerosin] = [round2(benzin), round2(diesel), round2(electro), round2(kerosin)];
   await db().execute('UPDATE `fuelstation` SET `benzin` = ?, `diesel` = ?, `electro` = ?, `kersoin` = ? WHERE `id` = ?', [s.benzin, s.diesel, s.electro, s.kerosin, id]);
+  // ORGACT 14.12.2026: Protokoll der Unternehmensleitung
+  logBusinessAction(c, 'business_price', `Benzin ${s.benzin} · Diesel ${s.diesel} · Elektro ${s.electro} · Kerosin ${s.kerosin}`, `Tankstelle ${id}`);
   notify(p, 'green', 'Tankstelle', 'Du hast den Preis geändert!');
 }
 
@@ -454,6 +462,7 @@ export async function buyProperty(p: IvPlayer, c: Character, kind: keyof typeof 
     }
     o.setOwner(c.businessId);
     await db().execute(`UPDATE \`${k.table}\` SET \`${k.col}\` = ? WHERE \`id\` = ?`, [c.businessId, id]);
+    logBusinessAction(c, 'business_purchase', `${k.title(id)} für ${logMoney(o.price)}`); // ORGACT 14.12.2026
     notify(p, 'green', k.header, k.ok);
     p.triggerEvent('window_close', 'BusinessControl');
   } finally {
@@ -523,6 +532,7 @@ export async function orderWarety(p: IvPlayer, c: Character, data: string): Prom
   for (const [id, amount] of lines) {
     await db().execute('INSERT INTO `business_store_order` (`businessID`, `itemID`, `amount`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `amount` = `amount` + VALUES(`amount`)', [c.businessId, id, amount]);
   }
+  logBusinessAction(c, 'business_purchase', `Warenkisten für ${logMoney(total)}`, s.description); // ORGACT 14.12.2026
   notify(p, 'green', 'Business', 'Du hast Warenkisten bestellt! Hole diese ab!');
 }
 
@@ -537,6 +547,7 @@ export async function setWaretyPrice(p: IvPlayer, c: Character, data: string, sh
     return;
   }
   if (!Array.isArray(list)) return;
+  const changed: string[] = []; // ORGACT 14.12.2026
   for (const e of list as { id?: unknown; price?: unknown }[]) {
     const id = Number(e?.id);
     const price = roundMoney(Number(e?.price));
@@ -551,7 +562,10 @@ export async function setWaretyPrice(p: IvPlayer, c: Character, data: string, sh
     }
     si.customPrice = price;
     await db().execute('UPDATE `shop_item` SET `customPrice` = ? WHERE `shop_id` = ? AND `item_id` = ?', [price, s.id, id]);
+    changed.push(`${d.name} ${logMoney(price)}`);
   }
+  // ORGACT 14.12.2026: Protokoll der Unternehmensleitung – nur tatsächlich geänderte Preise
+  if (changed.length) logBusinessAction(c, 'business_price', changed.join(' · '), s.description);
   notify(p, 'green', 'Business', 'Du hast die Preise der Items angepasst!');
 }
 

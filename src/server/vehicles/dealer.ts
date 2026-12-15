@@ -17,6 +17,7 @@ import { world } from '../core/world';
 import { requestPayment } from '../economy/payment';
 import { checkFinance, createLoan, financeDescription, financeInfo, LoanLimitError, rememberLoan, type LoanQuote } from '../economy/loans';
 import { debitFractionMoneyIfCovered } from '../fraction/bank';
+import { logBusinessAction } from '../fraction/service-log';
 import { onPressE } from '../keypress/press-e';
 import { setBusinessKeyLookup } from './access';
 import { onVehicleExit, speedCapFor } from './loading';
@@ -587,6 +588,7 @@ async function buyBusinessLocked(p: IvPlayer, c: Character, shopId: number, vehI
     return;
   }
   notify(p, 'green', 'Autohaus', `Du hast das Auto für ${buyPrice}$ für dein Unternehmen gekauft!`);
+  logBusinessAction({ characterId: c.characterId, businessId }, 'business_purchase', `Fahrzeug für ${buyPrice.toLocaleString('de-DE')}$`, o.displayName); // ORGACT 14.12.2026
   await creditDealer(d, buyPrice);
   await db().execute(
     "INSERT INTO `character_vehicles` (`vehicleID`, `ownerCharacterID`, `numberPlate`, `x`, `y`, `z`, `r`, `inGarage`, `garageID`, `fractionID`, `businessID`, `request`, `towed`, `tuning`) VALUES (?, 0, '', 0, 0, 0, 0, 1, ?, 0, ?, 0, 0, 0)",

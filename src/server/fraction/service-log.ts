@@ -8,6 +8,7 @@ import { every } from '../core/timers';
 import { isSuspended } from '../../shared/suspension';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { DUTY_SETTINGS, isDutyTracked } from './duty-time';
+import { gangLeadMinRank, isActivityGang } from './org-activity';
 
 /**
  * LAPSTAFF (Betreiberauftrag 14.12.2026, docs/specs/LAPSTAFF-dienstzeiten-protokoll.md) – Dienstprotokoll je Mitglied.
@@ -76,8 +77,29 @@ export const SERVICE_CATEGORIES = {
   zone: 'Sperrzonen',
   verwaltung: 'Fraktionsverwaltung',
   medizin: 'Medizin',
+  // ORGACT 14.12.2026: wichtige Aktionen der Gangs/Unternehmen (Kasse/Lager auch bei Staatsfraktionen)
+  kasse: 'Kasse & Bank',
+  lager: 'Lager',
+  gangwar: 'Kämpfe',
+  gebiet: 'Gebiete & Schutzgeld',
+  firma: 'Firma (Preise, Käufe, Einstellungen)',
+  geldwaesche: 'Geldwäsche',
 } as const;
 export type ServiceCategory = keyof typeof SERVICE_CATEGORIES;
+
+/**
+ * ORGACT 14.12.2026: Filterauswahl je Laptop – Staatsfraktionen wie bisher (+ Kasse/Lager), Gangs und Unternehmen nur
+ * ihre wichtigen Aktionen (Betreiber: „Protokoll falls nur irgendwas wichtiges“).
+ */
+export type ServiceLogScope = 'state' | 'gang' | 'business';
+const ORG_ONLY: readonly string[] = ['gangwar', 'gebiet', 'firma', 'geldwaesche'];
+export const SCOPE_CATEGORIES: Readonly<Record<ServiceLogScope, readonly ServiceCategory[]>> = {
+  state: (Object.keys(SERVICE_CATEGORIES) as ServiceCategory[]).filter((k) => !ORG_ONLY.includes(k)),
+  gang: ['verwaltung', 'kasse', 'lager', 'gangwar', 'gebiet'],
+  business: ['verwaltung', 'kasse', 'firma', 'geldwaesche'],
+};
+/** Fraktion → Anzeige-Bereich (Gang = wie die Darknet-App ab ID 11) */
+export const scopeOfFraction = (fractionId: number): ServiceLogScope => (isActivityGang(fractionId) ? 'gang' : 'state');
 
 const a = (label: string, category: ServiceCategory) => ({ label, category });
 /** Aktionsschlüssel (Spalte `action`, max. 32 Zeichen) → Anzeigetext und Filtergruppe */
@@ -165,6 +187,18 @@ export const SERVICE_ACTIONS = {
   // Medizin (SAMD) / Führerscheinstelle
   medic_ehk: a('Erste-Hilfe-Kurs eingetragen', 'medizin'),
   driving_license: a('Führerschein ausgestellt', 'lizenz'),
+  // ORGACT 14.12.2026: wichtige Aktionen der Gangs und Unternehmen (Verwaltung oben: member_invite/kick/rank_*)
+  member_fmedic: a('Feldmedic geändert', 'verwaltung'),
+  bank_deposit: a('Geld eingezahlt', 'kasse'),
+  bank_withdraw: a('Geld abgehoben', 'kasse'),
+  storage_take: a('Aus dem Lager entnommen', 'lager'),
+  gangwar_start: a('Kampf gestartet', 'gangwar'),
+  territory_dealer: a('Dealer übernommen', 'gebiet'),
+  protection_collect: a('Schutzgeld kassiert', 'gebiet'),
+  business_price: a('Preise geändert', 'firma'),
+  business_setting: a('Einstellung geändert', 'firma'),
+  business_purchase: a('Kauf aus der Firmenkasse', 'firma'),
+  laundering: a('Geld über die Firma gewaschen', 'geldwaesche'),
 } as const;
 export type ServiceAction = keyof typeof SERVICE_ACTIONS;
 
@@ -199,16 +233,35 @@ export const flushServiceLog = async (): Promise<void> => {
  * `target`: Ziel der Aktion (Name, Akte-ID, Kennzeichen …).
  */
 export function logService(actor: ServiceActor | null | undefined, action: ServiceAction, detail: unknown = '', target: unknown = ''): void {
+  if (!actor) return;
+  writeLog(OWNER_FRACTION, actor.fractionId, actor.characterId, action, detail, target);
+}
+
+/** ORGACT 14.12.2026: Spalte owner_type (V098) – 0 = Fraktion (faction_id = fraction.id), 1 = Unternehmen (business.id) */
+export const OWNER_FRACTION = 0;
+export const OWNER_BUSINESS = 1;
+export type OwnerType = typeof OWNER_FRACTION | typeof OWNER_BUSINESS;
+
+/** ORGACT 14.12.2026: wichtige Aktion eines Unternehmensmitglieds protokollieren (Unternehmen = `businessId` des Handelnden) */
+export type BusinessActor = Pick<Character, 'characterId' | 'businessId'>;
+export function logBusinessAction(actor: BusinessActor | null | undefined, action: ServiceAction, detail: unknown = '', target: unknown = ''): void {
+  if (!actor) return;
+  writeLog(OWNER_BUSINESS, actor.businessId, actor.characterId, action, detail, target);
+}
+
+/** Gemeinsamer Schreibweg (fire-and-forget) für Fraktionen und Unternehmen – ORGACT 14.12.2026 aus logService herausgelöst */
+function writeLog(ownerType: OwnerType, ownerId: number, characterId: number, action: ServiceAction, detail: unknown, target: unknown): void {
   try {
-    if (!actor || !(actor.fractionId > 0) || !(actor.characterId > 0)) return;
+    if (!(ownerId > 0) || !(characterId > 0)) return;
     if (!(action in SERVICE_ACTIONS)) return;
     const job = db()
-      .execute('INSERT INTO `faction_service_log` (`faction_id`, `character_id`, `action`, `detail`, `target`) VALUES (?, ?, ?, ?, ?)', [
-        actor.fractionId,
-        actor.characterId,
+      .execute('INSERT INTO `faction_service_log` (`faction_id`, `character_id`, `action`, `detail`, `target`, `owner_type`) VALUES (?, ?, ?, ?, ?, ?)', [
+        ownerId,
+        characterId,
         action,
         clip(detail, DETAIL_MAX),
         clip(target, TARGET_MAX),
+        ownerType,
       ])
       .then(
         () => undefined,
@@ -228,9 +281,12 @@ export const serviceLogMinRank = (): number => SERVICE_LOG_SETTINGS.minRank.get(
 /** Darf die Dienstzeiten ANDERER Mitglieder sehen (eigene immer) – Einstellung dutyTime.viewOthersMinRank, Standard 10 */
 export const dutyOthersMinRank = (): number => DUTY_SETTINGS.viewOthersMinRank.get();
 
-/** Leitung: Protokolle der eigenen Fraktion ansehen (ab serviceLog.minRank, nicht suspendiert) */
+/** ORGACT 14.12.2026: Gangs (ab ID 11) nutzen orgActivity.gangLeadMinRank, Staatsfraktionen weiter serviceLog.minRank */
+export const serviceLogMinRankFor = (fractionId: number): number => (isActivityGang(fractionId) ? gangLeadMinRank() : serviceLogMinRank());
+
+/** Leitung: Protokolle der eigenen Fraktion ansehen (ab serviceLog.minRank bzw. Gang-Leitungsrang, nicht suspendiert) */
 export const canViewServiceLog = (c: Pick<Character, 'fractionId' | 'fracRank' | 'suspend'>): boolean =>
-  c.fractionId > 0 && c.fracRank >= serviceLogMinRank() && !isSuspended(c);
+  c.fractionId > 0 && c.fracRank >= serviceLogMinRankFor(c.fractionId) && !isSuspended(c);
 
 /**
  * Knöpfe im Verwaltungs-Tab (nur Anzeige – jede Aktion prüft der Server erneut). `listFractionId` ist die Fraktion der
@@ -292,13 +348,14 @@ export function entryOf(r: Row): ServiceLogEntry {
 export async function serviceLogPage(
   fractionId: number,
   characterId: number,
-  opts: { category?: ServiceCategory | ''; beforeId?: number; limit?: number; now?: number } = {},
+  opts: { category?: ServiceCategory | ''; beforeId?: number; limit?: number; now?: number; ownerType?: OwnerType } = {},
   q: Queryable = db(),
 ): Promise<{ entries: ServiceLogEntry[]; more: boolean }> {
   const limit = Math.max(1, Math.min(PAGE_SIZE, Math.trunc(opts.limit ?? PAGE_SIZE)));
   const since = toDbDateTime(new Date((opts.now ?? Date.now()) - SERVICE_LOG_SETTINGS.retentionDays.get() * DAY_MS));
-  const where = ['`faction_id` = ?', '`character_id` = ?', '`created_at` >= ?'];
-  const params: (string | number)[] = [fractionId, characterId, since];
+  // ORGACT 14.12.2026: owner_type (V098): 0 = Fraktion, 1 = Unternehmen (`fractionId` ist dann die business.id)
+  const where = ['`owner_type` = ?', '`faction_id` = ?', '`character_id` = ?', '`created_at` >= ?'];
+  const params: (string | number)[] = [opts.ownerType ?? OWNER_FRACTION, fractionId, characterId, since];
   if (opts.category) {
     const actions = actionsOf(opts.category);
     where.push(`\`action\` IN (${actions.map(() => '?').join(', ')})`);

@@ -162,6 +162,12 @@ export async function selectCharacter(p: IvPlayer, charId: number): Promise<bool
   }
 
   p.triggerEvent('window_force', 'CharSelect');
+  // 15.12.2026 (Betreibermeldung „neuer Charakter unsichtbar, nicht schlag-/anvisierbar“): Der Login-Bildschirm blendet
+  // den eigenen Ped mit SetEntityVisible aus (iv:login:pedVisible false, auth/login.ts) – das wird für Spieler-Peds an
+  // alle synchronisiert. Wieder eingeblendet wurde er nur durch die Vorschau (charselect_preview) bzw. clientseitig in
+  // login_select. Ein neu angelegter Charakter (charselect_create → enterCharacter) durchlief beides nicht; gleiches
+  // Modell (Startmodell männlich) → kein neuer Ped → blieb unsichtbar. Jetzt serverseitig für jeden Ladeweg.
+  p.triggerEvent('iv:login:pedVisible', true);
   p.triggerEvent('mouse_set', false);
   p.triggerEvent('hud_show', 'Stats');
   p.dimension = p.id;

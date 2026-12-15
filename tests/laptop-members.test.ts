@@ -41,7 +41,8 @@ const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): P
     return respond(sql, params) as T[];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
-    executed.push({ sql, params });
+    // ORGACT 14.12.2026: Protokollzeilen (faction_service_log) prüft tests/orgact.test.ts – hier nur die Fachaktionen
+    if (!sql.startsWith('INSERT INTO `faction_service_log`')) executed.push({ sql, params });
     return { affectedRows: affectedRows(sql), insertId: 1 };
   },
 };
@@ -415,9 +416,9 @@ describe('COMPANY', () => {
     const m = lastData(13, 'laptop_company_setManageActive') as { isOwner: boolean; isCoOwner: boolean; members: Record<string, unknown>[] };
     expect(m.isOwner).toBe(false);
     expect(m.members).toEqual([
-      { name: 'Owner Test', rank: 'Besitzer', id: 0, number: 5561, accountID: 110 },
-      { name: 'Manager Test', rank: 'Manager', id: 1, number: 5562, accountID: 120 },
-      { name: 'Worker Test', rank: 'Mitarbeiter', id: 2, number: 5563, accountID: 130 },
+      { name: 'Owner Test', rank: 'Besitzer', id: 0, number: 5561, accountID: 110, characterId: 1100 }, // ORGACT 14.12.2026: characterId
+      { name: 'Manager Test', rank: 'Manager', id: 1, number: 5562, accountID: 120, characterId: 1200 },
+      { name: 'Worker Test', rank: 'Mitarbeiter', id: 2, number: 5563, accountID: 130, characterId: 1300 },
     ]);
     await call('laptop_company_homeActive', 14);
     expect(lastData(14, 'laptop_company_setOverview')).toEqual({ total: 0, online: 0, members: [] });

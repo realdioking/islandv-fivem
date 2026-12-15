@@ -16,6 +16,7 @@ import { allowTemporaryWeapon, gangwar as weaponGangwar } from '../weapons/index
 import { firstInteractionOf, fractionById, isInGangwar, memberAmount, setEnterGangwarAction } from './core';
 import { allDealers, dealerById, dealerCountOf, neutralizeDealer, setLastAttack, takeOverDealer, type Dealer } from './drug-dealer';
 import { isClosed } from './dealer-closure';
+import { logService } from './service-log';
 import { Fraction } from '../../shared/fractions';
 import { distance3 as d3 } from '../../shared/math';
 import { defineSetting } from '../core/server-settings';
@@ -264,6 +265,7 @@ export function extortNeutral(c: Character, d: Dealer, now = new Date()): boolea
   dealerFoughtAt.set(d.id, now.getTime());
   for (const m of members(c.fractionId)) notify(m.player, 'green', 'Erpressung', 'Der Dealer zahlt ab jetzt Schutzgeld an euch!', 15);
   discord(c, ` Erpressung: ${fracName(c.fractionId)} übernimmt den neutralen Dealer ${d.id}`);
+  logService(c, 'territory_dealer', 'neutraler Dealer, ohne Kampf', `Dealer ${d.id}`); // ORGACT 14.12.2026: Protokoll der Gang-Leitung
   log.info(`Dealer ${d.id}: neutral → ${c.fractionId}`);
   return true;
 }
@@ -315,6 +317,7 @@ function startDealerFight(c: Character, d: Dealer, now: Date): void {
   }
   dealerFoughtAt.set(d.id, now.getTime());
   discord(c, ` Gangwar: ${fracName(attackerId)} greift den Dealer von ${fracName(ownerId)} an`);
+  logService(c, 'gangwar_start', `Dealer-Kampf gegen ${fracName(ownerId)}`, `Dealer ${d.id}`); // ORGACT 14.12.2026
   log.info(`Dealer-Erpressung ${d.id}: ${attackerId} greift ${ownerId} an`);
 }
 
@@ -409,6 +412,7 @@ function startShopFight(c: Character, s: Shop, now: Date, random: () => number):
   s.lastFight = now;
   setShopBlipColor(s, 85);
   discord(c, ` Schutzgeld: ${fracName(attackerId)} greift den Shop von ${fracName(ownerId)} an`);
+  logService(c, 'gangwar_start', `Schutzgeld-Kampf gegen ${fracName(ownerId)}`, `Laden ${s.id}`); // ORGACT 14.12.2026
   log.info(`Schutzgeld-Kampf ${id} um Laden ${s.id} am Ort ${loc.id}: ${attackerId} greift ${ownerId} an`);
 }
 

@@ -101,8 +101,8 @@ export interface DutyOverview {
   members: MemberView[];
 }
 
-/** Mitglieder der Fraktion: online aus dem Speicher (aktueller Rang), sonst aus der DB */
-async function fractionMembers(fractionId: number): Promise<{ id: number; name: string; rank: number; online: boolean; onDuty: boolean }[]> {
+/** Mitglieder der Fraktion: online aus dem Speicher (aktueller Rang), sonst aus der DB (ORGACT 14.12.2026: auch für Gangs genutzt) */
+export async function fractionMembers(fractionId: number): Promise<{ id: number; name: string; rank: number; online: boolean; onDuty: boolean }[]> {
   const list = new Map<number, { id: number; name: string; rank: number; online: boolean; onDuty: boolean }>();
   for (const o of characters.values()) {
     if (o.fractionId !== fractionId || !o.loaded) continue;

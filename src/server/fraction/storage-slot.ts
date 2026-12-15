@@ -10,6 +10,8 @@ import { loadedFractionStorage } from './storage';
 import { lspdStorageOpen } from './szenario';
 import { defineSetting } from '../core/server-settings';
 import { quickTest, tune } from '../core/tuning';
+import { itemDef } from '../inventory/catalog';
+import { logService } from './service-log';
 
 /**
  * Fraktionslager im Inventar (Platz 3) – Objects/Inventory.cs:120-185 (Anzeige), InventoryEvent.cs:1591 (Ziel),
@@ -83,6 +85,9 @@ export function registerFractionStorageSlot(): void {
       const have = s.bag.amount(ctx.itemId);
       if (have <= 0 || have - ctx.amount < 0) return 'fail';
       s.bag.take(ctx.itemId, ctx.amount);
+      // ORGACT 14.12.2026: Entnahme aus dem EIGENEN Fraktionslager ins Protokoll der Leitung (aufgebrochenes LSPD-Lager nicht –
+      // das wäre keine Aktion als Mitglied)
+      if (s.f.id === ctx.c.fractionId) logService(ctx.c, 'storage_take', `${ctx.amount}x ${itemDef(ctx.itemId)?.name ?? `Item ${ctx.itemId}`}`);
       return 'ok';
     },
     put(ctx) {

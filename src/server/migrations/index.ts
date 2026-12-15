@@ -51,6 +51,7 @@ import { SERVICE_LOG_MIGRATIONS } from './v094-service-log';
 import { UPLOAD_MIGRATIONS } from './v095-uploaded-image';
 import { ISLAACC_MIGRATIONS } from './v096-islapic-accounts';
 import { TEST_CHECKLIST_AUTO_MIGRATIONS } from './v097-test-checklist-auto';
+import { ORGACT_MIGRATIONS } from './v098-org-activity';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -1011,4 +1012,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...ISLAACC_MIGRATIONS,
   // V097 CHECKAUTO: test_checklist_auto (erste automatische Erkennung je Punkt), test_checklist_pin (≤ 3 HUD-Pins je Account) (devtools/checklist.ts, nur Testserver)
   ...TEST_CHECKLIST_AUTO_MIGRATIONS,
+  // V098 ORGACT: faction_service_log.owner_type (+ idx_service_log_owner), org_activity_session (fraction/org-activity.ts, laptop/org-activity.ts)
+  ...ORGACT_MIGRATIONS,
 ];

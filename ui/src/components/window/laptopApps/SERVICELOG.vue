@@ -1,7 +1,7 @@
 <template>
     <div class="sl_root">
         <div class="sl_titlebar">
-            <span>Dienstprotokoll<span v-if="name"> – {{ name }}</span></span>
+            <span>{{ title }}<span v-if="name"> – {{ name }}</span></span>
             <span class="sl_actions">
                 <select v-model="category" class="sl_select" title="Nach Art filtern" @change="reload()">
                     <option value="">Alle Aktionen</option>
@@ -14,7 +14,8 @@
         <div v-if="error" class="sl_hint sl_warn">{{ error }}</div>
         <div v-else-if="!loaded" class="sl_hint">Lade …</div>
         <div v-else class="sl_content">
-            <div class="sl_hint">Dienstbezogene Aktionen der letzten {{ days }} Tage, neueste zuerst. Suchen und Öffnen von Akten werden nicht erfasst.</div>
+            <div v-if="org" class="sl_hint">Wichtige Aktionen der letzten {{ days }} Tage, neueste zuerst (Mitglieder, Kasse, Lager, Kämpfe/Gebiete bzw. Preise, Käufe, Geldwäsche).</div>
+            <div v-else class="sl_hint">Dienstbezogene Aktionen der letzten {{ days }} Tage, neueste zuerst. Suchen und Öffnen von Akten werden nicht erfasst.</div>
             <div v-if="!entries.length" class="sl_hint">Keine Einträge{{ category ? " in dieser Kategorie" : "" }}.</div>
             <table v-else class="sl_table">
                 <thead>
@@ -46,6 +47,10 @@
      */
     export default {
         name: "SERVICELOG",
+        props: {
+            /** ORGACT 14.12.2026: '' = Fraktion des Spielers (Staats-Laptops), 'gang' (Darknet) oder 'business' (Unternehmens-App) */
+            scope: { type: String, default: "" }
+        },
         data() {
             return {
                 id: 0,
@@ -57,7 +62,10 @@
                 entries: [],
                 more: false,
                 loadingMore: false,
-                days: 30
+                days: 30,
+                /** ORGACT: Überschrift und Bereich vom Server („Dienstprotokoll“ bzw. „Protokoll“) */
+                title: this.scope ? "Protokoll" : "Dienstprotokoll",
+                org: !!this.scope
             }
         },
         methods: {
@@ -77,13 +85,19 @@
                 this.entries = []
                 this.more = false
                 this.loadingMore = false
-                if (this.id > 0 && this.hasMp()) mp.trigger("laptop_servicelog_open", this.id, this.category, 0)
+                if (this.id > 0) this.request(0)
             },
             loadMore() {
                 if (!this.more || this.loadingMore || !this.entries.length) return
                 const last = this.entries[this.entries.length - 1]
                 this.loadingMore = true
-                if (this.hasMp()) mp.trigger("laptop_servicelog_open", this.id, this.category, last.id)
+                this.request(last.id)
+            },
+            /** ORGACT 14.12.2026: Bereich (gang/business) als 4. Argument nur, wenn gesetzt – Staats-Laptops unverändert */
+            request(beforeId) {
+                if (!this.hasMp()) return
+                if (this.scope) mp.trigger("laptop_servicelog_open", this.id, this.category, beforeId, this.scope)
+                else mp.trigger("laptop_servicelog_open", this.id, this.category, beforeId)
             },
             setData(win, json) {
                 let d
@@ -106,6 +120,8 @@
                 this.loaded = true
                 this.name = d.name || this.name
                 this.days = Number(d.days) || 30
+                if (d.title) this.title = String(d.title)
+                this.org = !!d.scope && d.scope !== "state"
                 if (Array.isArray(d.categories)) this.categories = d.categories
                 const list = Array.isArray(d.entries) ? d.entries : []
                 this.entries = d.append ? this.entries.concat(list) : list

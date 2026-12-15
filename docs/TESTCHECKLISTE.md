@@ -668,6 +668,18 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Vinewood Residence (ca. 544/713/201) und Richman Villa (ca. -1630/471/128): Anwesen und Hang da, kein Durchfallen; aus > 200 m kein Flackern
 - [ ] `/mapdiag mansions an|aus`, `/mapdiag pdm aus|an` wirken nur beim eigenen Client und stehen im Admin-Log
 
+## 34. Spawn, Admin-Nametags, Streifen, Aktivität (15.12.2026)
+
+- [ ] Neuen Account, männlichen und weiblichen Charakter erstellen: zweiter Spieler sieht ihn, kann ihn anvisieren und schlagen; ebenso Login eines bestehenden Charakters
+- [ ] /aduty: über Spielern „Name (Spielername) [ID]“, Lebensbalken, mit Weste blauer Balken; höherrangige Admins ohne Tag; nach Dienstende weg; Höhe/Lesbarkeit ok
+- [ ] F7 (Admin 5+, ohne Dienst): Namen an/aus; normaler Spieler sieht über Admin im Dienst rot „Admindienst“ (nicht bei /spy); Join/Leave aktualisiert die Tags
+- [ ] Handy → Nachrichten öffnen und Chat öffnen: kein NUI-Fehler, Chat scrollt nach unten
+- [ ] DEFCON 3 oder manuelle Freigabe: SAPD-Laptop › Streifen zeigt Army-Streifen (Badge „Army“, Legende), Army-Laptop zeigt SAPD-Streifen; fremde Streifen ohne Knöpfe, „nur Ansicht“
+- [ ] Army ändert/legt an/löst auf → sofort im SAPD-Laptop (und umgekehrt); DEFCON 4 → fremde Streifen verschwinden sofort; altes und neues Design unterscheidbar
+- [ ] Darknet-App › Verwaltung: Mitglied sieht nur eigene „Aktivität“; Leitung (Rang ≥ 10) alle + „Protokoll“; Einzelrechte und IslaPic-Zugriff sichtbar
+- [ ] Unternehmens-App › Verwaltung: Mitarbeiter nur eigene Aktivität, Besitzer alle + Protokoll (Kasse, Preise, Warenkisten, Verleih, Geldwäsche erscheinen)
+- [ ] Aktivität: Charakterwechsel/Logout/Austritt beenden den Abschnitt (spätestens 1 min); nach Neustart kein Abschnitt „läuft“
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

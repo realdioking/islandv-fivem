@@ -182,8 +182,12 @@ describe('Login-Ablauf', () => {
     // Zwei schnelle Auswahlen gleichzeitig: nur eine darf laden (Sperre vor dem await)
     const forced = () => namesTo(2).filter((n) => n === 'window_force').length;
     const before = forced();
+    const visibleBefore = emitted.filter((e) => e.target === 2 && e.name === 'iv:login:pedVisible').length;
     await Promise.all([fire('login_select', 2, 3), fire('login_select', 2, 3)]);
     expect(forced() - before).toBe(1);
+    // 15.12.2026: das Laden blendet den eigenen Ped serverseitig wieder ein (nicht nur Vorschau/Client)
+    const visibleAfter = emitted.filter((e) => e.target === 2 && e.name === 'iv:login:pedVisible').slice(visibleBefore);
+    expect(visibleAfter.map((e) => e.args[0])).toEqual([true]);
     const c = characters.get(7)!;
     expect(c.fullName).toBe('Max Muster');
     expect(namesTo(2)).toEqual(expect.arrayContaining(['window_force', 'hud_show', 'chat_enable', 'cam_stop', 'moveSkyCamera']));

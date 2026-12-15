@@ -14,6 +14,8 @@ import { BAD_FRACTION_MIN } from '../../shared/fractions';
 import { registerLaptopInvites, sendFractionInvite } from './invites';
 import { changeMemberRank, notMember, offlineCharacter, onlineCharacterIn } from './staff';
 import { dbNum as n, dbBool as bool } from '../core/db-values';
+import { gangStaffTools } from '../fraction/org-activity';
+import { logService } from '../fraction/service-log';
 
 /**
  * PLY-11 Laptop – DARKNET (RemoteEvent/Laptop/Apps/LaptopDarknetEvent.cs): Mitgliederverwaltung der Gangs (Fraktion ≥ 11).
@@ -132,7 +134,8 @@ export async function darknetManage(c: Character) {
     const byName = (a: MemberListData, b: MemberListData) => a.name.localeCompare(b.name, 'de');
     members = showRanks ? members.sort((a, b) => b.rank - a.rank || byName(a, b)) : members.sort(byName);
   }
-  return { rank: c.fracRank, currentCharacterId: 0, swatchief: false, hrtchief: false, sfchief: false, secrservchief: false, members };
+  // ORGACT 14.12.2026: eigene Charakter-ID (Knopf „Aktivität“ beim eigenen Namen) und Knöpfe Aktivität/Protokoll (vorher fest 0)
+  return { rank: c.fracRank, currentCharacterId: c.characterId, swatchief: false, hrtchief: false, sfchief: false, secrservchief: false, members, staffTools: gangStaffTools(c) };
 }
 
 const isLead = (c: Character) => c.fractionId >= BAD_FRACTION_MIN && c.fracRank >= LEAD_RANK;
@@ -154,6 +157,7 @@ export async function addMember(p: IvPlayer, c: Character, playerName: string): 
   const capError = await inviteCapError(c.fractionId);
   if (capError) return notify(p, 'red', 'Einladung', capError);
   sendFractionInvite(t, c.fractionId, c); // Mindest-Visum und Cap werden beim Annehmen erneut geprüft
+  logService(c, 'member_invite', '', fullName(t)); // ORGACT 14.12.2026: Protokoll der Gang-Leitung
   notify(p, 'green', 'Einladung', `Du hast ${playerName} eingeladen!`);
 }
 
@@ -169,11 +173,13 @@ export async function kickMember(p: IvPlayer, c: Character, accountId: number): 
     releaseFractionRoles(t);
     if (sperre) t.frakSperre = sperre;
     const left = t.fractionId;
+    const rankBefore = t.fracRank; // ORGACT 14.12.2026: für das Protokoll
     t.fractionId = 0;
     t.duty = false;
     t.fmedic = false;
     t.fracRank = 0;
     notify(p, 'red', 'Kündigung', `Du hast ${fullName(t)} gekündigt!`);
+    logService(c, 'member_kick', `Rang ${rankBefore}`, fullName(t)); // ORGACT 14.12.2026: Protokoll der Gang-Leitung
     notify(t.player, 'red', 'Kündigung', `Du wurdest von ${fullName(c)} gekündigt!`);
     // 13.12.2026: jedes Verlassen gibt Dienstnummer/Codenamen frei (Betreiber „egal wie“) – zentraler Weg, in Bad-
     // Fraktionen normalerweise leer (dann nur eine Abfrage)
@@ -204,6 +210,7 @@ export async function kickMember(p: IvPlayer, c: Character, accountId: number): 
     ]);
   });
   notify(p, 'red', 'Kündigung', `Du hast ${String(r.firstname ?? '')} ${String(r.lastname ?? '')} gekündigt!`);
+  logService(c, 'member_kick', `Rang ${n(r.fracRank)}`, `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`); // ORGACT 14.12.2026: Protokoll der Gang-Leitung
   p.triggerEvent('laptop_darknet_setManageActive', JSON.stringify(await darknetManage(c)));
 }
 
@@ -235,6 +242,7 @@ export async function toggleFmedic(p: IvPlayer, c: Character, accountId: number)
     notify(p, 'red', 'Rangänderung', fmedicText(fullName(t), t.fmedic));
     notify(t.player, 'red', 'Rangänderung', t.fmedic ? 'Du bist nun Feldmedic!' : 'Du bist als Feldmedic entfernt worden!');
     await db().execute('UPDATE `characters` SET `fmedic` = ? WHERE `id` = ?', [t.fmedic ? 1 : 0, t.characterId]);
+    logService(c, 'member_fmedic', t.fmedic ? 'vergeben' : 'entzogen', fullName(t)); // ORGACT 14.12.2026: Protokoll der Gang-Leitung
     return;
   }
   const r = await offlineCharacter(accountId, '`id`, `fmedic`, `firstname`, `lastname`, `fractionID`', c.fractionId);
@@ -244,6 +252,7 @@ export async function toggleFmedic(p: IvPlayer, c: Character, accountId: number)
   if (next && !capExemptRank(c) && (await isFmedicCapReached(c.fractionId, accountId))) return notify(p, 'red', 'Cap erreicht', 'Das FMEDIC-Cap ist bereits erreicht!');
   await db().execute('UPDATE `characters` SET `fmedic` = ? WHERE `id` = ? AND `fractionID` = ?', [next ? 1 : 0, n(r.id), c.fractionId]);
   notify(p, 'red', 'Rangänderung', fmedicText(`${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`, next));
+  logService(c, 'member_fmedic', next ? 'vergeben' : 'entzogen', `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`); // ORGACT 14.12.2026
 }
 
 export function registerLaptopDarknet(): void {
