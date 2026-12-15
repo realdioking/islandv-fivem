@@ -1,4 +1,5 @@
 import { addSuspensionDetails, SUSPEND_DETAIL_COLUMNS } from '../fraction/suspension';
+import { hooks } from '../core/hooks';
 import { inviteLevelError, kickSperre, rankLevelError } from '../fraction/recruit';
 import { inviteCapError } from '../fraction/member-cap';
 import { characters, type Character } from '../character/character';
@@ -320,6 +321,7 @@ export async function kickMember(p: IvPlayer, c: Character, fractionId: number, 
     releaseFractionRoles(t);
     t.fractionId = 0;
     t.fracRank = 0;
+    if (t.online) void hooks.fractionChanged.run(t.player); // ADMINTAG2
     t.duty = false;
     if (opts.fullReset) {
       t.gtf = false;

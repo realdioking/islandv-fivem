@@ -3966,16 +3966,6 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "7ykmlw",
-       "text": "Faustschlag gegen anderen Spieler: normale GTA-Trefferreaktion (keine eigene Taumel-Animation), Schaden weiter deutlich geringer als normal",
-       "done": false
-      },
-      {
-       "id": "1bl38gm",
-       "text": "Mit Weste schlagen: Weste sinkt nur um ca. 35 % des normalen Schadens",
-       "done": false
-      },
-      {
        "id": "1sw33pv",
        "text": "Gruppenanruf: Home drücken, Anruf wieder öffnen → Teilnehmernamen weiter sichtbar",
        "done": false
@@ -3983,6 +3973,71 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "88gpp1",
        "text": "Gruppenanruf ablehnen, später im Gruppenchat auf den Hörer → beitreten (solange zwei im Anruf)",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "46. Durchsuchen, P-Taste, Nahkampf, Entfesseln, Admin-Nametag (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "11h18y0",
+       "text": "X-Menü → Durchsuchen (Person gefesselt): 10 s Abtast-Animation mit Fortschrittsbalken, danach öffnet sich das Inventar",
+       "done": false
+      },
+      {
+       "id": "9xygm5",
+       "text": "Während des Durchsuchens weggehen oder die Person wird entfesselt → „Das Durchsuchen wurde abgebrochen.“, kein Inventar",
+       "done": false
+      },
+      {
+       "id": "1fz7v9a",
+       "text": "Fremdes Inventar: kein Schlüssel- und kein Kleidungssymbol; im eigenen Inventar beide weiter vorhanden",
+       "done": false
+      },
+      {
+       "id": "eo7a9e",
+       "text": "Taste P: Ragdoll wie bisher, das Pausenmenü öffnet sich nicht mehr (ESC öffnet es weiter)",
+       "done": false
+      },
+      {
+       "id": "3hftle",
+       "text": "Faustschlag gegen anderen Spieler: normale GTA-Trefferreaktion; Leben sinkt einmal um den kleineren Wert (kein Abziehen und Zurückgeben mehr)",
+       "done": false
+      },
+      {
+       "id": "gegp6q",
+       "text": "Mit Weste schlagen: Weste sinkt nur um den kleineren Wert",
+       "done": false
+      },
+      {
+       "id": "1bjxyyg",
+       "text": "Paintball/Schusswechsel: Getroffener liegt bei keinem der beiden Spieler „tot“ am Boden; Leben/Weste sinken einmal um ca. 35 %",
+       "done": false
+      },
+      {
+       "id": "96737s",
+       "text": "Tödlicher Schuss: Opfer stirbt bei allen gleich (Todesbildschirm, Paintball zählt den Treffer)",
+       "done": false
+      },
+      {
+       "id": "1d5o8s0",
+       "text": "Gefesselte Person von hinten entfesseln: nach der Entfessel-Animation keine Hände-auf-dem-Rücken-Haltung mehr, Person läuft normal",
+       "done": false
+      },
+      {
+       "id": "8wj1zf",
+       "text": "Admin (Admindienst oder F7): Nametag zeigt „Vorname Nachname (Accountname) [Charakter-ID] Frak X“",
+       "done": false
+      },
+      {
+       "id": "zrkydw",
+       "text": "Spieler in eine Fraktion einladen/entlassen → Fraktions-ID im Admin-Nametag ändert sich sofort",
        "done": false
       }
      ]

@@ -8,42 +8,22 @@ import { setCursor, windows } from '../core/nui';
  */
 const POLL_MS = 500;
 
-/* ---------- MELEEHIT 15.12.2026 ---------- */
+/* ---------- NATIVEDMG 15.12.2026 ---------- */
 /**
- * Nahkampftreffer zwischen Spielern gehen nativ durch (GTA-Trefferreaktion, server/weapons/damage.ts meleeNative); der
- * Server schickt den Überschuss über 35 % zurück. Der native Schaden und diese Rückgabe kommen über verschiedene Wege
- * an – daher bis REFUND_WAIT_MS warten, bis Leben oder Weste tatsächlich gesunken sind, und genau dort zurückgeben (Weste
- * zuerst, wie GTA sie zuerst abzieht). Sinkt nichts (Treffer kam nicht an), wird nichts gutgeschrieben.
+ * Treffer zwischen Spielern gehen nativ durch (GTA-Trefferreaktion, keine „toten“ Kopien beim Schützen –
+ * server/weapons/damage.ts nativeHit). Der Balancing-Faktor je Waffe gilt über den Schadensfaktor auf jedem Client.
  */
-const REFUND_WAIT_MS = 1000;
-const REFUND_POLL_MS = 50;
-
-/** Aufteilung der Rückgabe: zuerst so viel Weste, wie sie gesunken ist, Rest aufs Leben (gedeckelt) */
-export function splitRefund(refund: number, armourLost: number, healthLost: number): { armour: number; health: number } {
-  const r = Math.max(0, Math.floor(refund));
-  const armour = Math.min(r, Math.max(0, armourLost));
-  const health = Math.min(r - armour, Math.max(0, healthLost));
-  return { armour, health };
-}
-
-function applyRefund(refund: number): void {
-  const ped = PlayerPedId();
-  const h0 = GetEntityHealth(ped);
-  const a0 = GetPedArmour(ped);
-  const started = GetGameTimer();
-  const timer = setInterval(() => {
-    const p = PlayerPedId();
-    const h = GetEntityHealth(p);
-    const a = GetPedArmour(p);
-    const lostH = h0 - h;
-    const lostA = a0 - a;
-    if (lostH <= 0 && lostA <= 0 && GetGameTimer() - started < REFUND_WAIT_MS) return;
-    clearInterval(timer);
-    if (IsEntityDead(p) || (lostH <= 0 && lostA <= 0)) return;
-    const back = splitRefund(refund, lostA, lostH);
-    if (back.armour > 0) SetPedArmour(p, a + back.armour);
-    if (back.health > 0) SetEntityHealth(p, Math.min(GetEntityMaxHealth(p), h + back.health));
-  }, REFUND_POLL_MS);
+export function parseDamageFactors(json: unknown): [number, number][] {
+  try {
+    const v = JSON.parse(String(json));
+    if (!Array.isArray(v)) return [];
+    return v
+      .filter((e) => Array.isArray(e) && Number.isFinite(Number(e[0])) && Number.isFinite(Number(e[1])))
+      .map((e) => [Number(e[0]) | 0, Math.min(1, Math.max(0, Number(e[1])))] as [number, number])
+      .slice(0, 256);
+  } catch {
+    return [];
+  }
 }
 
 export function initWeapons(): void {
@@ -52,10 +32,9 @@ export function initWeapons(): void {
     const n = Math.floor(Number(amount));
     if (n > 0) ApplyDamageToPed(PlayerPedId(), n, true);
   });
-  // MELEEHIT 15.12.2026: Überschuss eines nativ durchgelassenen Nahkampftreffers zurück
-  onEvent('iv:dmg:refund', (amount: number) => {
-    const n = Math.floor(Number(amount));
-    if (n > 0 && n <= 100) applyRefund(n);
+  // NATIVEDMG 15.12.2026: Schadensfaktoren aller Waffen aus dem Balancing
+  onEvent('iv:dmg:factors', (json: string) => {
+    for (const [hash, factor] of parseDamageFactors(json)) SetWeaponDamageModifier(hash, factor);
   });
   // window/ammoMinigame: Auswertung von Beweismitteln (PLY-03); Ergebnis prüft der Server (SEC-33)
   onEvent('ammo_evaluation_start', (type: unknown) => {

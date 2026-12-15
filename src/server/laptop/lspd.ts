@@ -1,4 +1,5 @@
 import { addSuspensionDetails, isSuspendRank, SUSPEND_DETAIL_COLUMNS } from '../fraction/suspension';
+import { hooks } from '../core/hooks';
 import { stateCrossView } from './state-cross';
 import { characterOf, characters, type Character } from '../character/character';
 import { db, type Row } from '../core/db';
@@ -417,6 +418,7 @@ export async function kick(p: IvPlayer, c: Character, accountId: number, cfg: St
     releaseFractionRoles(t);
     t.fractionId = 0;
     t.fracRank = 0;
+    if (t.online) void hooks.fractionChanged.run(t.player); // ADMINTAG2
     t.duty = false;
     t.gtf = false;
     t.fmedic = false;

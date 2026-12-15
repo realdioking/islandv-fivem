@@ -15,7 +15,7 @@ import { addFractionItem } from '../fraction/storage';
 import { refreshInventory } from '../inventory';
 import { InvSlot } from '../inventory/character-inventory';
 import { registerWeaponItems } from './items';
-import { registerDamage } from './damage';
+import { registerDamage, weaponDamageFactors } from './damage';
 import { registerEvidence } from './evidence';
 import { bulletCounter } from './character-weapons';
 import { FORBIDDEN_WEAPONS, MELEE_WEAPONS, weaponHash, weaponName } from './hashes';
@@ -257,6 +257,7 @@ export function registerWeapons(): void {
   hooks.characterSpawned.add('weapons', (p) => {
     const c = characterOf(p);
     if (!c) return;
+    p.triggerEvent('iv:dmg:factors', JSON.stringify(weaponDamageFactors())); // NATIVEDMG 15.12.2026
     c.weapons.giveAll();
     lastWeapon.set(c.characterId, 'Unarmed');
   });

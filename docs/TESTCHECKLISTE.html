@@ -879,13 +879,26 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <details class="sec" open data-sec="45"><summary><span class="st">45. Voice-Brücke, GTA-Treffer, Gruppenanruf-Teilnehmer (15.12.2026)</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group">
 <label class="item" data-id="5n85sp"><input type="checkbox"><span class="box"></span><span class="txt">Startlog txAdmin: keine Lua-Fehler aus pma-voice server/module/phone.lua oder radio.lua</span></label>
-<label class="item" data-id="7ykmlw"><input type="checkbox"><span class="box"></span><span class="txt">Faustschlag gegen anderen Spieler: normale GTA-Trefferreaktion (keine eigene Taumel-Animation), Schaden weiter deutlich geringer als normal</span></label>
-<label class="item" data-id="1bl38gm"><input type="checkbox"><span class="box"></span><span class="txt">Mit Weste schlagen: Weste sinkt nur um ca. 35 % des normalen Schadens</span></label>
 <label class="item" data-id="1sw33pv"><input type="checkbox"><span class="box"></span><span class="txt">Gruppenanruf: Home drücken, Anruf wieder öffnen → Teilnehmernamen weiter sichtbar</span></label>
 <label class="item" data-id="88gpp1"><input type="checkbox"><span class="box"></span><span class="txt">Gruppenanruf ablehnen, später im Gruppenchat auf den Hörer → beitreten (solange zwei im Anruf)</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="46"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="46"><summary><span class="st">46. Durchsuchen, P-Taste, Nahkampf, Entfesseln, Admin-Nametag (15.12.2026)</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group">
+<label class="item" data-id="11h18y0"><input type="checkbox"><span class="box"></span><span class="txt">X-Menü → Durchsuchen (Person gefesselt): 10 s Abtast-Animation mit Fortschrittsbalken, danach öffnet sich das Inventar</span></label>
+<label class="item" data-id="9xygm5"><input type="checkbox"><span class="box"></span><span class="txt">Während des Durchsuchens weggehen oder die Person wird entfesselt → „Das Durchsuchen wurde abgebrochen.“, kein Inventar</span></label>
+<label class="item" data-id="1fz7v9a"><input type="checkbox"><span class="box"></span><span class="txt">Fremdes Inventar: kein Schlüssel- und kein Kleidungssymbol; im eigenen Inventar beide weiter vorhanden</span></label>
+<label class="item" data-id="eo7a9e"><input type="checkbox"><span class="box"></span><span class="txt">Taste P: Ragdoll wie bisher, das Pausenmenü öffnet sich nicht mehr (ESC öffnet es weiter)</span></label>
+<label class="item" data-id="3hftle"><input type="checkbox"><span class="box"></span><span class="txt">Faustschlag gegen anderen Spieler: normale GTA-Trefferreaktion; Leben sinkt einmal um den kleineren Wert (kein Abziehen und Zurückgeben mehr)</span></label>
+<label class="item" data-id="gegp6q"><input type="checkbox"><span class="box"></span><span class="txt">Mit Weste schlagen: Weste sinkt nur um den kleineren Wert</span></label>
+<label class="item" data-id="1bjxyyg"><input type="checkbox"><span class="box"></span><span class="txt">Paintball/Schusswechsel: Getroffener liegt bei keinem der beiden Spieler „tot“ am Boden; Leben/Weste sinken einmal um ca. 35 %</span></label>
+<label class="item" data-id="96737s"><input type="checkbox"><span class="box"></span><span class="txt">Tödlicher Schuss: Opfer stirbt bei allen gleich (Todesbildschirm, Paintball zählt den Treffer)</span></label>
+<label class="item" data-id="1d5o8s0"><input type="checkbox"><span class="box"></span><span class="txt">Gefesselte Person von hinten entfesseln: nach der Entfessel-Animation keine Hände-auf-dem-Rücken-Haltung mehr, Person läuft normal</span></label>
+<label class="item" data-id="8wj1zf"><input type="checkbox"><span class="box"></span><span class="txt">Admin (Admindienst oder F7): Nametag zeigt „Vorname Nachname (Accountname) [Charakter-ID] Frak X“</span></label>
+<label class="item" data-id="zrkydw"><input type="checkbox"><span class="box"></span><span class="txt">Spieler in eine Fraktion einladen/entlassen → Fraktions-ID im Admin-Nametag ändert sich sofort</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="47"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group">
 <label class="item fixed" data-id="1rv2g2l"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; <code>/voicediag</code>: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)</span></label>
 <label class="item fixed" data-id="t2acbu"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)</span></label>

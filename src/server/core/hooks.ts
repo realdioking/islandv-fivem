@@ -48,6 +48,8 @@ export const hooks = {
   playerLeaving: new HookList<[IvPlayer]>('playerLeaving'),
   /** Geplanter Neustart (/restart): nach dem Speichern der Charaktere, vor dem Kick (RAGE: restartTime → saveVehiclePos). */
   serverShutdown: new HookList<[]>('serverShutdown'),
+  /** ADMINTAG2 15.12.2026: Fraktion eines geladenen Charakters geändert (Einladen, Entlassen, /sf) */
+  fractionChanged: new HookList<[IvPlayer]>('fractionChanged'),
   /** Standard-Tod (PlayerDeath.HandleStandardDeath): Tragen, Farming, Telefonate beenden – Systeme hängen sich hier ein. */
   characterDied: new HookList<[IvPlayer, DeathKind]>('characterDied'),
   /** respawnCharacter: nach dem Krankenhaus-Respawn (z. B. Straftaten der letzten 20 Minuten löschen). */

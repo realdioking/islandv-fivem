@@ -197,9 +197,40 @@ export function giveMoney(c: Character, t: Character | undefined, money: number)
 }
 
 /* ---------- Durchsuchen / Gegenstand geben ---------- */
+/**
+ * SEARCH10 15.12.2026 (Betreiber: „über X-Menü durchsuchen soll eine Progressbar 10 s auslösen und dabei eine Animation
+ * spielen“): Durchsuchen dauert SEARCH_MS mit Abtast-Animation und Fortschrittsbalken; danach wird erneut geprüft
+ * (Person noch gefesselt/tot und in Reichweite, Durchsuchender nicht tot/gefesselt, kein anderer Vorgang dazwischen) –
+ * erst dann öffnet sich das Inventar.
+ */
+export const SEARCH_MS = 10_000;
+export const SEARCH_ANIM = { dict: 'anim@gangops@facility@servers@bodysearch@', name: 'player_search' } as const;
+const searchAllowed = (c: Character, t: Character) => (t.cuffed || t.policeCuffed || t.dead || isAllowedSelf(c, t)) && near(c, t, 2);
+
 export async function searchPerson(c: Character, t: Character): Promise<void> {
   // Testserver: sich selbst durchsuchen ohne Fesseln (gefesselt kann man niemanden durchsuchen)
-  if (!(t.cuffed || t.policeCuffed || t.dead || isAllowedSelf(c, t)) || !near(c, t, 2)) return;
+  if (!searchAllowed(c, t)) return;
+  if (c.itemUse || c.animation) {
+    notify(c.player, 'red', 'Durchsuchen', 'Du bist gerade beschäftigt.');
+    return;
+  }
+  c.task += 1;
+  const task = c.task;
+  playAnimation(c, SEARCH_ANIM.dict, SEARCH_ANIM.name, { flag: 1, duration: SEARCH_MS, freeze: true, progressbar: true });
+  c.itemUse = true;
+  setTimeout(() => {
+    void finishSearch(c, t, task);
+  }, SEARCH_MS);
+}
+
+async function finishSearch(c: Character, t: Character, task: number): Promise<void> {
+  if (c.task !== task || !c.online || !c.loaded) return;
+  c.itemUse = false;
+  if (c.dead || c.cuffed || c.policeCuffed || !t.online || !t.loaded || !searchAllowed(c, t)) {
+    stopAnimation(c);
+    notify(c.player, 'red', 'Durchsuchen', 'Das Durchsuchen wurde abgebrochen.');
+    return;
+  }
   for (const name of t.weapons.active.keys()) notify(c.player, 'brown', 'Waffe', `${name} gefunden!`, 15);
   await openOtherInventory(c, t);
 }

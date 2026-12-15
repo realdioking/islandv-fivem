@@ -520,18 +520,22 @@ describe('Schaden (weaponDamageEvent)', () => {
   const hit = (src: number, weapon: number, damage: number, target = 2) => fire(src, 'weaponDamageEvent', src, { hitGlobalId: target, weaponType: weapon, weaponDamage: damage });
   const applied = (src: number) => to(src, 'iv:dmg:apply').map((e) => e.args[0]);
 
-  it('bricht den Treffer ab und lässt das Opfer 35 % anwenden', async () => {
+  // NATIVEDMG 15.12.2026: plausible Treffer gehen nativ durch (Faktor beim Schützen), nur Ausreißer laufen über den Server
+  it('lässt plausible Treffer nativ durch; über dem Höchstwert Abbruch und 35 % über den Server', async () => {
     a.weapons.giveGun('Pistol', 50, false);
     await hit(1, H('PISTOL'), 100);
+    expect(cancelled).toBe(0);
+    expect(applied(2)).toEqual([]);
+    await hit(1, H('PISTOL'), 1000);
     expect(cancelled).toBe(1);
-    expect(applied(2)).toEqual([35]);
+    expect(applied(2)).toEqual([350]);
     const { lastHitOf } = await import('../src/server/weapons/damage');
     expect(lastHitOf(b)).toMatchObject({ attackerCharacterId: a.characterId, weaponHash: H('PISTOL') >>> 0 });
   });
   it('Faust zählt ohne Besitz; NPC-Treffer bleiben nativ', async () => {
     await hit(1, H('UNARMED'), 20);
-    expect(applied(2)).toEqual([7]);
-    cancelled = 0;
+    expect(cancelled).toBe(0); // NATIVEDMG: nativ, kein Waffenbesitz nötig
+    expect(applied(2)).toEqual([]);
     await hit(1, H('UNARMED'), 20, 150);
     expect(cancelled).toBe(0);
   });

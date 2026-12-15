@@ -1,4 +1,5 @@
 import { characterOf, characters, type Character } from '../character/character';
+import { hooks } from '../core/hooks';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
 import { logFractionActivity } from '../core/gamelog';
@@ -150,6 +151,7 @@ async function joinFraction(p: IvPlayer, c: Character, fractionId: number, invit
   }
   c.fracRank = rank;
   c.fractionId = fractionId;
+  if (c.online) void hooks.fractionChanged.run(c.player); // ADMINTAG2
   c.duty = false;
   c.frakInvite = joinedAt;
   for (const fn of joinListeners) {

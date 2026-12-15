@@ -128,9 +128,10 @@
                             class="fas fa-id-card inv_id_icon"></i></button>
                     <button @click="showLicense()" class="inv_btn"><i
                             class="fas fa-id-card-alt inv_id_icon"></i></button>
-                    <button @click="showKeys()" class="inv_btn"><i
+                    <!-- SEARCHUI 15.12.2026 (Betreiber): Schlüssel und Kleidung nur im eigenen Inventar, nicht beim Durchsuchen -->
+                    <button v-if="playerData.ownInventory" @click="showKeys()" class="inv_btn"><i
                             class="fas fa-key inv_id_icon"></i></button>
-                    <button @click="showClothMenu()" class="inv_btn"><i
+                    <button v-if="playerData.ownInventory" @click="showClothMenu()" class="inv_btn"><i
                             class="fas fa-tshirt inv_id_icon"></i></button>
                     <button class="inv_btn"><i class="fas fa-dollar-sign inv_id_icon_dollar"></i></button>
                     <button class="inv_btn inv_btn_dollar inv_btn_last">$ {{ $money(playerData.money) }}</button>

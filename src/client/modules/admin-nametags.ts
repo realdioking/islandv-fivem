@@ -30,6 +30,10 @@ const BAR_BORDER = 0.001;
 export interface NametagInfo {
   name: string;
   charId: number;
+  /** ADMINTAG2 15.12.2026: Accountname aus der DB (leer → FiveM-Name als Rückfall) */
+  account: string;
+  /** ADMINTAG2: Fraktions-ID */
+  frac: number;
 }
 export interface NametagTarget {
   player: number;
@@ -61,9 +65,14 @@ export function setNametagEntries(raw: unknown): void {
   if (!Array.isArray(list)) return;
   for (const e of list) {
     if (!e || typeof e !== 'object') continue;
-    const { id, name, charId } = e as Record<string, unknown>;
+    const { id, name, charId, account, frac } = e as Record<string, unknown>;
     if (!Number.isInteger(id) || typeof name !== 'string' || !Number.isInteger(charId)) continue;
-    entries.set(id as number, { name, charId: charId as number });
+    entries.set(id as number, {
+      name,
+      charId: charId as number,
+      account: typeof account === 'string' ? account : '',
+      frac: Number.isInteger(frac) ? (frac as number) : 0,
+    });
   }
 }
 
@@ -72,9 +81,12 @@ export function dutyLabelVisible(viewer: { aduty: boolean; adminRank: number }, 
   return !viewer.aduty && viewer.adminRank <= target.adminRank && !target.spy;
 }
 
-/** Text der Admin-Nametag (Bestand: name + " (" + players.name + ") [" + charID + "]") */
+/**
+ * Text der Admin-Nametag. Bestand: name + " (" + players.name + ") [" + charID + "]" – in RageMP war players.name der
+ * Accountname. ADMINTAG2 15.12.2026 (Betreiber): statt FiveM-Name der Accountname aus der DB, dazu die Fraktions-ID.
+ */
 export function nametagLabel(info: NametagInfo, playerName: string): string {
-  return `${info.name} (${playerName}) [${info.charId}]`;
+  return `${info.name} (${info.account || playerName}) [${info.charId}] Frak ${info.frac}`;
 }
 
 /** Leben 0–1 wie RAGE getHealth()/100 (FiveM-Ped: 100 = tot, 200 = voll; Skala wie IvPlayer.health) */

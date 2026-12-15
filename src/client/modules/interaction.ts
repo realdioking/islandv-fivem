@@ -284,6 +284,25 @@ function cuffPoseTick(ped: number): void {
   if (HasAnimDictLoaded(CUFF_DICT)) TaskPlayAnim(ped, CUFF_DICT, CUFF_ANIM, 4.0, -4.0, -1, 49, 0, false, false, false);
 }
 
+/**
+ * UNCUFFANIM 15.12.2026 (Betreiber: „nachdem ich jemanden gefesselt habe und loslasse, kann die Person sich wieder bewegen,
+ * aber die Animation läuft immer noch“): Die Gefesselt-Haltung läuft als Oberkörper-Schleife (Flag 49) und blieb neben der
+ * Entfessel-Animation bestehen – der Server stoppte nur die zuletzt gestartete Animation (b_uncuff). Beim Lösen endet die
+ * Haltung jetzt sofort; nach der Entfessel-Animation werden beide Reste beendet, falls die Person nicht erneut gefesselt ist.
+ */
+export const UNCUFF_CLEANUP_MS = 5500;
+export const UNCUFF_LEFTOVERS: readonly (readonly [string, string])[] = [
+  [CUFF_DICT, CUFF_ANIM],
+  ['mp_arresting', 'b_uncuff'],
+];
+function clearCuffLeftovers(onlyPose: boolean): void {
+  if (player.cuffed) return;
+  const ped = PlayerPedId();
+  for (const [d, n] of onlyPose ? UNCUFF_LEFTOVERS.slice(0, 1) : UNCUFF_LEFTOVERS) {
+    if (IsEntityPlayingAnim(ped, d, n, 3)) StopAnimTask(ped, d, n, 2.0);
+  }
+}
+
 function carryTick(): void {
   const ped = PlayerPedId();
   if (carrying) {
@@ -304,6 +323,11 @@ export function initInteraction(): void {
   bindKey('xmenu', 'Interaktionsmenü', 'X', openPersonMenu, releaseMenu);
   bindKey('animmenu', 'Animationsmenü', 'N', openAnimMenu, releaseMenu);
   onEvent('menu_sendCMD', (cmd: string) => (player.menuCommand = String(cmd ?? '')));
+  onEvent('player_setCuffed', (value: boolean) => {
+    if (value) return;
+    setTimeout(() => clearCuffLeftovers(true), 50); // nach player-state (cuffed = false)
+    setTimeout(() => clearCuffLeftovers(false), UNCUFF_CLEANUP_MS);
+  });
 
   onEvent('player_carried_start', (carrier: number) => {
     beingCarried = true;

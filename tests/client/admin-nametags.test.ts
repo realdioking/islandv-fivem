@@ -56,7 +56,8 @@ beforeEach(() => {
 
 describe('Admin-Nametags (Client)', () => {
   it('Bestandslogik: Text, Leben-Skala, Admindienst-Hinweis', () => {
-    expect(N.nametagLabel({ name: 'Max Muster', charId: 12 }, 'steamname')).toBe('Max Muster (steamname) [12]');
+    expect(N.nametagLabel({ name: 'Max Muster', charId: 12, account: 'maxacc', frac: 3 }, 'steamname')).toBe('Max Muster (maxacc) [12] Frak 3');
+    expect(N.nametagLabel({ name: 'Max Muster', charId: 12, account: '', frac: 0 }, 'steamname')).toBe('Max Muster (steamname) [12] Frak 0');
     expect(N.healthFraction(200)).toBe(1);
     expect(N.healthFraction(150)).toBe(0.5);
     expect(N.healthFraction(0)).toBe(0);
@@ -81,7 +82,7 @@ describe('Admin-Nametags (Client)', () => {
     active = [101, 102];
     N.setNametagEntries(JSON.stringify([{ id: 1, name: 'Max Muster', charId: 7 }, { id: 9, name: 'Weit Weg', charId: 8 }, { id: 'x', name: 1 }]));
     N.refreshNametags();
-    expect(N.nametagTargetsForTests()).toEqual([{ player: 101, serverId: 1, info: { name: 'Max Muster', charId: 7 }, duty: false }]);
+    expect(N.nametagTargetsForTests()).toEqual([{ player: 101, serverId: 1, info: { name: 'Max Muster', charId: 7, account: '', frac: 0 }, duty: false }]);
     expect(ticks).toBe(1);
     N.refreshNametags();
     expect(ticks).toBe(1); // nicht doppelt gestartet

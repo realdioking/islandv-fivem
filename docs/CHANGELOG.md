@@ -10,6 +10,16 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Durchsuchen mit Fortschrittsbalken, P-Taste, Nahkampfschaden, Entfesseln, Admin-Nametag
+
+- Geändert: Durchsuchen über das X-Menü dauert 10 Sekunden mit Abtast-Animation und Fortschrittsbalken. Danach wird erneut geprüft (Person noch gefesselt oder tot und in Reichweite), erst dann öffnet sich das Inventar.
+- Geändert: Beim Durchsuchen einer anderen Person sind Schlüssel- und Kleidungssymbol ausgeblendet (nur im eigenen Inventar).
+- Behoben: Taste P (Ragdoll) öffnete zusätzlich das GTA-Pausenmenü. Das Pausenmenü bleibt auf ESC.
+- Behoben: Nach Treffern (z. B. Paintball) sah jeder Spieler den anderen „tot“ am Boden liegen, obwohl er stand. Ursache: Der Server brach jeden Treffer zwischen Spielern ab und zog den Schaden selbst ab – der Client des Schützen hatte den Treffer aber schon auf seine Kopie des Opfers angewendet. Treffer gehen jetzt nativ durch; der Balancing-Faktor (Standard 35 %) gilt über den Schadensfaktor je Waffe direkt beim Schützen. Nur Ausreißer über dem Höchstschaden je Treffer laufen weiter über den Server.
+- Geändert: Nahkampf und Schüsse – das Opfer verliert nicht mehr erst den vollen Schaden und bekommt einen Teil zurück; GTA-Trefferreaktion jetzt auch bei Schüssen. Hinweis: Der Faktor gilt damit auch für Treffer gegen NPCs.
+- Behoben: Nach dem Entfesseln lief die Haltung „Hände auf dem Rücken“ weiter, obwohl die Person sich bewegen konnte.
+- Geändert: Admin-Nametag zeigt statt des FiveM-Namens den Accountnamen aus der Datenbank und zusätzlich die Fraktions-ID; ändert sich die Fraktion, aktualisiert sich der Nametag sofort.
+
 ## 15.12.2026 – Voice-Brücke, GTA-Treffer im Nahkampf, Gruppenanruf-Teilnehmer
 
 - Behoben (Verdacht, ingame zu bestätigen): Telefon und Funk ohne Ton. `/voicediag` zeigte auf dem VPS: IslandV erwartet ein Gespräch, pma-voice hat nie eins gesetzt – die Kanäle kamen bei pma-voice nicht an. Die Kanäle gehen jetzt zusätzlich über den serverseitigen GlobalState (nur Server, nicht an Clients verteilt) an pma-voice (pma-voice Patch 11). `/voicediag` zeigt, über welchen Weg pma etwas empfangen hat.

@@ -13,8 +13,13 @@ const off = (group: number, ...controls: number[]) => {
   for (const c of controls) DisableControlAction(group, c, true);
 };
 
+/** PKEY 15.12.2026: GTA-Steuerung 199 = INPUT_FRONTEND_PAUSE (Taste P) – P ist bei uns Ragdoll; das Pausenmenü bleibt auf ESC (200) */
+export const PAUSE_P_CONTROL = 199;
+
 function lockControls(): void {
   const p = player;
+  // PKEY 15.12.2026 (Betreiber: „über Taste P haben wir Ragdoll, aber P öffnet auch das ESC-Menü“)
+  DisableControlAction(0, PAUSE_P_CONTROL, true);
   // Handy/Tablet/Funk ohne aktives Textfeld: zu Fuß laufen erlaubt (Betreiberwunsch 12.12.2026); Springen, Einsteigen,
   // Zielen/Angriff und Fahrzeugsteuerung bleiben gesperrt. Andere Sperren (Tod, Fesseln, Arbeit …) gelten weiter.
   if ((walkingWithWindow() || animMenuOpen()) && !(p.dead || p.jobfreeze || p.cuffed || p.smgKnockdown || p.working || p.afreeze || p.freeze || p.shopfreeze || p.training || p.voiceOff)) {

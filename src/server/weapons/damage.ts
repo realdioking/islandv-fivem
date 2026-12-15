@@ -4,7 +4,7 @@ import { detect } from '../anticheat/strikes';
 import { characterOf, type Character } from '../character/character';
 import { hooks } from '../core/hooks';
 import { players, type IvPlayer } from '../core/player';
-import { weaponName } from './hashes';
+import { WEAPON_NAMES, weaponHash, weaponName } from './hashes';
 import { weaponLegit } from './index';
 
 /**
@@ -37,14 +37,24 @@ export function distancePlausible(weaponHash: number, distance: number): boolean
   return distance <= 520;
 }
 /**
- * MELEEHIT 15.12.2026 (Betreiber: „ich will die gta standard hitbox wenn man geschlagen wird“): Ein abgebrochener Treffer
- * spielt beim Opfer keine GTA-Trefferreaktion. Nahkampftreffer gehen deshalb nativ durch (Reaktion, Taumeln wie in GTA),
- * wenn sie nicht tödlich sind; die 35-%-Regel bleibt, indem das Opfer den Überschuss zurückbekommt (iv:dmg:refund).
- * Tödliche oder ungewöhnlich hohe Nahkampftreffer laufen weiter über den Abbruch (genaue 35 %, ohne Reaktion).
+ * NATIVEDMG 15.12.2026 – Treffer zwischen Spielern gehen nativ durch, der Balancing-Faktor gilt beim Schützen.
+ *
+ * Vorher (PLY-03 Teil 2): Server brach jeden Treffer ab und zog dem Opfer 35 % per iv:dmg:apply ab. Zwei Folgen:
+ * - MELEEHIT (Betreiber): ohne nativen Treffer keine GTA-Trefferreaktion.
+ * - Betreibermeldung 15.12.2026 (Screenshots beider Spieler, Paintball): Der Client des Schützen wendet den Treffer
+ *   sofort lokal auf seine Kopie des Opfers an. Wird das Event danach abgebrochen, bleibt diese Kopie bei ihm
+ *   „tot“ liegen, während das Opfer selbst steht – jeder sah den anderen am Boden.
+ * Jetzt: Jeder Client setzt für alle Waffen den Faktor aus dem Balancing (SetWeaponDamageModifier, iv:dmg:factors);
+ * der Server lässt plausible Treffer durch und bricht nur noch ab bei: Feuerwerk, nicht besessener Waffe,
+ * unplausibler Entfernung oder einem Treffer über MAX_DAMAGE_PER_HIT (manipulierter Client) – dann wie bisher mit
+ * iv:dmg:apply und 35 %. Godmode-Erkennung, Treffer-Protokoll und Aimbot-Muster laufen unverändert weiter.
  */
-export const MELEE_NATIVE_MAX = 100;
-export function meleeNative(weaponHash: number, raw: number, willKill: boolean | undefined, victimVitals: number, victims: number): boolean {
-  return MELEE.has(weaponHash >>> 0) && victims === 1 && !willKill && raw > 0 && raw <= MELEE_NATIVE_MAX && victimVitals > raw;
+export function nativeHit(raw: number): boolean {
+  return raw > 0 && raw <= MAX_DAMAGE_PER_HIT;
+}
+/** Waffen (GTA-Hash) mit Schadensfaktor für den Client; Elektroschocker bleibt nativ (ignoreWeapons) */
+export function weaponDamageFactors(): [number, number][] {
+  return WEAPON_NAMES.filter((n) => n !== 'Stungun' && n !== 'Firework').map((n) => [weaponHash(n), weaponFactor(n)] as [number, number]);
 }
 const dist = (a: number[], b: number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
 
@@ -117,9 +127,7 @@ export function handleWeaponDamage(attacker: IvPlayer, data: WeaponDamageData): 
   }
   const raw = Math.max(0, Math.min(MAX_DAMAGE, Number(data.weaponDamage) || 0));
   const amount = Math.min(MAX_DAMAGE_PER_HIT, Math.floor(raw * weaponFactor(name)));
-  const v0 = victims[0]!;
-  const vitals = Math.max(0, GetEntityHealth(v0.ped) - 100) + GetPedArmour(v0.ped);
-  const native = meleeNative(weapon, raw, data.willKill, vitals, victims.length);
+  const native = nativeHit(raw);
   for (const v of victims) {
     const vc = characterOf(v);
     if (vc && ac) {
@@ -134,9 +142,7 @@ export function handleWeaponDamage(attacker: IvPlayer, data: WeaponDamageData): 
       }
     }
     if (native) {
-      // MELEEHIT: nativer Treffer (GTA-Reaktion), Überschuss über 35 % bekommt das Opfer zurück
-      const refund = Math.floor(raw) - amount;
-      if (refund > 0) v.triggerEvent('iv:dmg:refund', refund);
+      // NATIVEDMG: nativer Treffer (GTA-Reaktion, kein Abbruch), Faktor bereits beim Schützen angewendet
       if (vc && amount > 0) expectDamage(vc, amount);
     } else if (amount > 0) {
       v.triggerEvent('iv:dmg:apply', amount);

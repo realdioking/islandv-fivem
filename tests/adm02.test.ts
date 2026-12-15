@@ -181,20 +181,21 @@ describe('Schadens-Distanz', () => {
     expect(to(2, 'iv:dmg:apply')).toHaveLength(0);
     expect(acDetections()).toEqual(['damage_distance']);
     coords.set(2, [2, 0, 0]);
-    // MELEEHIT 15.12.2026: nicht tödlicher Faustschlag geht nativ durch (GTA-Trefferreaktion), Überschuss zurück
+    // NATIVEDMG 15.12.2026: Treffer gehen nativ durch (GTA-Trefferreaktion, Faktor beim Schützen, keine „tote“ Kopie)
     expect(D.handleWeaponDamage(a.player, { hitGlobalId: 2, weaponType: 0xa2719263 | 0, weaponDamage: 50 })).toBe(false);
-    expect(to(2, 'iv:dmg:refund').at(-1)!.args).toEqual([33]);
+    expect(D.handleWeaponDamage(a.player, { hitGlobalId: 2, weaponType: 0x1b06d571, weaponDamage: 30 })).toBe(false);
     expect(to(2, 'iv:dmg:apply')).toHaveLength(0);
-    // tödlich → weiter Abbruch mit genau 35 %
-    expect(D.handleWeaponDamage(a.player, { hitGlobalId: 2, weaponType: 0xa2719263 | 0, weaponDamage: 50, willKill: true })).toBe(true);
-    expect(to(2, 'iv:dmg:apply')[0]!.args).toEqual([17]);
+    // über MAX_DAMAGE_PER_HIT (manipulierter Client) → Abbruch, Schaden mit 35 % über den Server
+    expect(D.handleWeaponDamage(a.player, { hitGlobalId: 2, weaponType: 0x1b06d571, weaponDamage: 1000 })).toBe(true);
+    expect(to(2, 'iv:dmg:apply')[0]!.args).toEqual([350]);
   });
-  it('MELEEHIT: nativ nur bei Nahkampf, einem Opfer, nicht tödlich, ≤ 100 und genug Leben', () => {
-    expect(D.meleeNative(0xa2719263 | 0, 50, false, 100, 1)).toBe(true);
-    expect(D.meleeNative(0x1b06d571, 50, false, 100, 1)).toBe(false); // Pistole
-    expect(D.meleeNative(0xa2719263 | 0, 50, true, 100, 1)).toBe(false);
-    expect(D.meleeNative(0xa2719263 | 0, 150, false, 200, 1)).toBe(false);
-    expect(D.meleeNative(0xa2719263 | 0, 50, false, 40, 1)).toBe(false);
-    expect(D.meleeNative(0xa2719263 | 0, 50, false, 100, 2)).toBe(false);
+  it('NATIVEDMG: nativ bis MAX_DAMAGE_PER_HIT; Faktoren für alle Waffen außer Elektroschocker/Feuerwerk', () => {
+    expect(D.nativeHit(50)).toBe(true);
+    expect(D.nativeHit(D.MAX_DAMAGE_PER_HIT)).toBe(true);
+    expect(D.nativeHit(D.MAX_DAMAGE_PER_HIT + 1)).toBe(false);
+    expect(D.nativeHit(0)).toBe(false);
+    const f = D.weaponDamageFactors();
+    expect(f.length).toBeGreaterThan(90);
+    expect(f.every(([, x]) => x > 0 && x <= 1)).toBe(true);
   });
 });

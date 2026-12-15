@@ -782,10 +782,22 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 ## 45. Voice-Brücke, GTA-Treffer, Gruppenanruf-Teilnehmer (15.12.2026)
 
 - [ ] Startlog txAdmin: keine Lua-Fehler aus pma-voice server/module/phone.lua oder radio.lua
-- [ ] Faustschlag gegen anderen Spieler: normale GTA-Trefferreaktion (keine eigene Taumel-Animation), Schaden weiter deutlich geringer als normal
-- [ ] Mit Weste schlagen: Weste sinkt nur um ca. 35 % des normalen Schadens
 - [ ] Gruppenanruf: Home drücken, Anruf wieder öffnen → Teilnehmernamen weiter sichtbar
 - [ ] Gruppenanruf ablehnen, später im Gruppenchat auf den Hörer → beitreten (solange zwei im Anruf)
+
+## 46. Durchsuchen, P-Taste, Nahkampf, Entfesseln, Admin-Nametag (15.12.2026)
+
+- [ ] X-Menü → Durchsuchen (Person gefesselt): 10 s Abtast-Animation mit Fortschrittsbalken, danach öffnet sich das Inventar
+- [ ] Während des Durchsuchens weggehen oder die Person wird entfesselt → „Das Durchsuchen wurde abgebrochen.“, kein Inventar
+- [ ] Fremdes Inventar: kein Schlüssel- und kein Kleidungssymbol; im eigenen Inventar beide weiter vorhanden
+- [ ] Taste P: Ragdoll wie bisher, das Pausenmenü öffnet sich nicht mehr (ESC öffnet es weiter)
+- [ ] Faustschlag gegen anderen Spieler: normale GTA-Trefferreaktion; Leben sinkt einmal um den kleineren Wert (kein Abziehen und Zurückgeben mehr)
+- [ ] Mit Weste schlagen: Weste sinkt nur um den kleineren Wert
+- [ ] Paintball/Schusswechsel: Getroffener liegt bei keinem der beiden Spieler „tot“ am Boden; Leben/Weste sinken einmal um ca. 35 %
+- [ ] Tödlicher Schuss: Opfer stirbt bei allen gleich (Todesbildschirm, Paintball zählt den Treffer)
+- [ ] Gefesselte Person von hinten entfesseln: nach der Entfessel-Animation keine Hände-auf-dem-Rücken-Haltung mehr, Person läuft normal
+- [ ] Admin (Admindienst oder F7): Nametag zeigt „Vorname Nachname (Accountname) [Charakter-ID] Frak X“
+- [ ] Spieler in eine Fraktion einladen/entlassen → Fraktions-ID im Admin-Nametag ändert sich sofort
 
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)

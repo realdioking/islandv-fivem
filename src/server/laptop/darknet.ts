@@ -1,4 +1,5 @@
 import { characterOf, characters, type Character } from '../character/character';
+import { hooks } from '../core/hooks';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
 import { logFractionActivity } from '../core/gamelog';
@@ -176,6 +177,7 @@ export async function kickMember(p: IvPlayer, c: Character, accountId: number): 
     const rankBefore = t.fracRank; // ORGACT 14.12.2026: für das Protokoll
     t.fractionId = 0;
     t.duty = false;
+    if (t.online) void hooks.fractionChanged.run(t.player); // ADMINTAG2
     t.fmedic = false;
     t.fracRank = 0;
     notify(p, 'red', 'Kündigung', `Du hast ${fullName(t)} gekündigt!`);

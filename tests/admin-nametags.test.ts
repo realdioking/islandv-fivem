@@ -64,10 +64,12 @@ describe('Admin-Nametags – Datenfreigabe', () => {
     mk(4, 5); // höherer Rang: Bestand zeigte ihn nicht
     players.get(5); // ohne Charakter (Login): kein Eintrag
     N.sendNametags(admin.p);
-    expect(listOf(1)).toEqual([
+    // ADMINTAG2 15.12.2026: dazu Accountname (DB) und Fraktions-ID
+    expect(listOf(1).map(({ id, name, charId }) => ({ id, name, charId }))).toEqual([
       { id: 2, name: 'Vor2 Nach2', charId: 502 },
       { id: 3, name: 'Vor3 Nach3', charId: 503 },
     ]);
+    expect(listOf(1).every((e) => 'account' in e && 'frac' in e)).toBe(true);
   });
 
   it('showName (F7) ohne Admindienst gilt wie im Bestand ebenfalls', () => {

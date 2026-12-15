@@ -1,4 +1,5 @@
 import { type Character } from '../../character/character';
+import { hooks } from '../../core/hooks';
 import { findCharacterByName, findPlayer } from '../../character/lookup';
 import { db } from '../../core/db';
 import { notify } from '../../core/notify';
@@ -241,6 +242,7 @@ export function registerRightsCommands(): void {
     const sfBefore = `Fraktion ${t.fractionId}, Rang ${t.fracRank}`;
     t.fracRank = rank;
     t.fractionId = fid;
+    if (t.online) void hooks.fractionChanged.run(t.player); // ADMINTAG2
     // 13.12.2026: Suspendierte bleiben außer Dienst (Dienstsperre gilt auch für /sf)
     const onDuty = !isSuspended(t);
     if (!onDuty) notify(p, 'yellow', 'Hinweis', `${t.firstname} ${t.lastname} ist suspendiert und wird nicht in den Dienst gesetzt.`);

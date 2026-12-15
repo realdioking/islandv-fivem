@@ -23,6 +23,10 @@ export interface NametagEntry {
   name: string;
   /** Charakter-ID (Bestand: SharedData „charID“) */
   charId: number;
+  /** ADMINTAG2 15.12.2026 (Betreiber): Accountname aus der DB statt FiveM-Name */
+  account: string;
+  /** ADMINTAG2: Fraktions-ID (0 = keine) */
+  frac: number;
 }
 
 /** Client-Event mit der Liste (JSON, leeres Array = keine Nametags); in sendNametags wörtlich (Event-Abdeckungstest) */
@@ -43,7 +47,7 @@ export function nametagEntries(viewer: IvPlayer, exclude?: IvPlayer): NametagEnt
     const c = characterOf(t);
     if (!c || !c.online) continue;
     if (adminLevel(t) > rank) continue;
-    out.push({ id: t.id, name: c.fullName, charId: c.characterId });
+    out.push({ id: t.id, name: c.fullName, charId: c.characterId, account: t.accountName ?? '', frac: c.fractionId || 0 });
   }
   return out;
 }
@@ -64,4 +68,6 @@ export function refreshNametagViewers(exclude?: IvPlayer): void {
 export function registerAdminNametags(): void {
   hooks.characterLoaded.add('admin-nametags', () => refreshNametagViewers());
   hooks.playerLeaving.add('admin-nametags', (p) => refreshNametagViewers(p));
+  // ADMINTAG2: Fraktions-ID im Nametag aktuell halten (Einladen, Entlassen, Adminbefehle)
+  hooks.fractionChanged.add('admin-nametags', () => refreshNametagViewers());
 }
