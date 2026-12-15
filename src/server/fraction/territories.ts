@@ -52,8 +52,11 @@ const log = createLogger('territories');
 const CATEGORY = 'Gebiete';
 export const TERRITORY_LOG_PREFIX = 'Gebietsschutzgeld: ';
 const TICK_MS = 60_000;
-/** Blipfarbe neutraler Gebiete (grau) */
-export const NEUTRAL_BLIP_COLOR = 39;
+/**
+ * Blipfarbe neutraler Gebiete. 15.12.2026 (Betreibermeldung mit Kartenbild: „komische weiße Kreise“): vorher 39 (grau) –
+ * bei Deckkraft 80 auf der dunklen Karte wirkte das weiß. Jetzt 1 (rot), passend zu den roten Gebietsmarkern.
+ */
+export const NEUTRAL_BLIP_COLOR = 1;
 const SHOP_RANGE = 3;
 // ARMYPAT 14.12.2026: Empfängerliste POLICE entfällt – Empfänger bestimmt fraction/state-alerts.ts (SAPD/FIB im Dienst wie bisher)
 /** Meldungsgebiet an die Polizei: Verschiebung/Radius (m), Anzeigedauer (s); ID-Bereich getrennt von heat.ts */

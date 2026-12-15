@@ -73,5 +73,5 @@ describe('Server-Registrierung', () => {
     expect(missing.filter((e) => !(e in REPLACED_EVENTS))).toEqual([]);
     expect(Object.keys(REPLACED_EVENTS).filter((e) => found.has(e) || !expected.has(e))).toEqual([]);
     vi.useRealTimers();
-  });
+  }, 30_000); // 15.12.2026: lädt alle Systeme – in der Gesamtprüfung knapp über 5 s
 });
