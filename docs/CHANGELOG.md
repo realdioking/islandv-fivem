@@ -10,6 +10,13 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Handy: Gruppenanruf repariert, Verlauf und Gruppen zusammengelegt
+
+- Behoben: Gruppenanruf konnte nicht angenommen, abgelehnt oder aufgelegt werden – die Anrufleiste im Gruppen-Chat lag verdeckt unter dem Nachrichtenbereich. Sie sitzt jetzt sichtbar unter der Kopfzeile.
+- Behoben: Klick auf die Dynamic Island bei einem Gruppenanruf öffnet jetzt den Chat der Gruppe mit der Anrufleiste (vorher nur die Gruppenliste).
+- Geändert: Die App „Anrufverlauf“ ist jetzt der Reiter „Verlauf“ in der Anruf-App (neben „Tastatur“).
+- Geändert: Die App „Gruppen“ ist jetzt der Reiter „Gruppen“ in der Nachrichten-App (neben „Chats“). Klick auf eine Gruppennachricht in der Island öffnet dort die Gruppe.
+
 ## 15.12.2026 – Festnehmen: Animation des Festgenommenen
 
 - Behoben: Beim Festnehmen spielte der Festgenommene keine Animation. Festnahme- und Gefesselt-Animation wurden gleichzeitig geschickt und überschrieben sich je nach Ladezeit. Jetzt erst die Festnahme, danach die Haltung „Hände auf dem Rücken“.

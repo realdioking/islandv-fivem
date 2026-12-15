@@ -3,7 +3,9 @@
         <!-- Liste -->
         <div class="sp_phone_bg_sub" v-if="window == 'list'">
             <div class="d-flex flex-row sp_phone_content_head">
-                <div class="sp_phone_sub_cat flex-fill">Gruppen</div>
+                <!-- APPMERGE 15.12.2026: in der Nachrichten-App eingebettet → Reiter statt Titel -->
+                <PhoneTabs v-if="tabs" :tabs="tabs" active="groups" @select="$emit('tab', $event)" />
+                <div v-else class="sp_phone_sub_cat flex-fill">Gruppen</div>
                 <button @click="openCreate()" class="sp_phone_btn_null_bar sp_phone_add"><i class="fas fa-plus sp_phone_add_i"></i></button>
             </div>
             <div v-dragscroll="true" class="sp_phone_content_sub">
@@ -80,7 +82,9 @@
                 <div class="flex-fill">{{ chat.call.participants }} im Gruppenanruf</div>
                 <button class="grp_btn grp_btn_green" @click="call()">Beitreten</button>
             </div>
-            <div v-dragscroll="true" class="sp_phone_content_msgdialog" ref="scroll">
+            <!-- GRPCALL 15.12.2026: Anrufleiste lag unter dem (absolut positionierten) Nachrichtenbereich → Annehmen/Auflegen
+                 waren nicht erreichbar. Leiste jetzt fest unter der Kopfzeile, der Verlauf rückt darunter. -->
+            <div v-dragscroll="true" class="sp_phone_content_msgdialog" :class="{ grp_dialog_call: !!chat.call }" ref="scroll">
                 <div v-for="(msg, i) in chat.messages" :key="i">
                     <div v-if="msg.system" class="grp_system">{{ msg.text }}</div>
                     <div class="sp_phone_msg_dialog_me" v-else-if="!msg.self">
@@ -151,6 +155,7 @@
 
 <script>
     import Windows from "../../windows.js"
+    import PhoneTabs from "./PhoneTabs.vue"
     import { dragscroll } from 'vue-dragscroll'
 
     const ROLES = ['Mitglied', 'Admin', 'Main-Admin']
@@ -158,7 +163,12 @@
     export default Windows.register({
         name: 'groups',
         directives: { 'dragscroll': dragscroll },
-        props: { data: String },
+        components: { PhoneTabs },
+        props: {
+            data: String,
+            /** APPMERGE 15.12.2026: Reiter der Nachrichten-App (eingebettet), sonst eigener Titel */
+            tabs: { type: Array, default: null },
+        },
         data() {
             return {
                 window: 'list',
@@ -252,6 +262,11 @@
     .grp_btn_red { background: #c5221f; }
     .grp_btn_green { background: #188038; }
     .grp_callbar { align-items: center; gap: 6px; padding: 6px 12px; background: #202124; color: #e8eaed; font-size: 12px; }
+    /* GRPCALL 15.12.2026: Leiste über dem Nachrichtenbereich (dieser ist absolut, z-index 10) */
+    .grp_callbar { position: absolute; z-index: 12; top: 5.4vh; left: 0.7vh; width: 23.8vh; height: 3.2vh; box-sizing: border-box; padding: 0 0.8vh; font-size: 1.05vh; gap: 0.5vh; }
+    .grp_callbar .grp_btn { font-size: 1vh; padding: 0.4vh 0.8vh; border: none; cursor: pointer; }
+    .grp_callbar > .flex-fill { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .grp_dialog_call { margin-top: 5vh; height: 34vh; max-height: 34vh; }
     .grp_call_in { color: #3ddc84; font-size: 11px; font-weight: bold; }
     .grp_call_on { color: #8ab4f8; font-size: 11px; }
 </style>

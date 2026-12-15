@@ -299,16 +299,17 @@ describe('Dynamic Island', () => {
     const g = await setup();
     emitted.length = 0;
     GC.startGroupCall(owner, g.id);
-    expect(to(2, 'smartphone_islandCall').at(-1)!.args).toEqual(['ringing', 'Crew 3']);
-    expect(to(1, 'smartphone_islandCall').at(-1)!.args).toEqual(['active', 'Crew 3']);
+    // GRPCALL 15.12.2026: Gruppen-ID als 3. Wert (Klick auf die Island öffnet die Gruppe), beim Ende 0
+    expect(to(2, 'smartphone_islandCall').at(-1)!.args).toEqual(['ringing', 'Crew 3', g.id]);
+    expect(to(1, 'smartphone_islandCall').at(-1)!.args).toEqual(['active', 'Crew 3', g.id]);
     GC.acceptGroupCall(admin, g.id);
-    expect(to(2, 'smartphone_islandCall').at(-1)!.args).toEqual(['active', 'Crew 3']);
+    expect(to(2, 'smartphone_islandCall').at(-1)!.args).toEqual(['active', 'Crew 3', g.id]);
     GC.hangupGroupCall(admin);
     expect(to(1, 'smartphone_islandCall').at(-1)!.args[0]).toBe('active'); // Mitglied 3 klingelt noch
     GC.declineGroupCall(member, g.id);
     expect(to(3, 'smartphone_islandCall').at(-1)!.args[0]).toBe('');
     expect(to(1, 'smartphone_islandCall').at(-1)!.args[0]).toBe('');
-    expect(to(2, 'smartphone_islandCall').at(-1)!.args[0]).toBe('');
+    expect(to(2, 'smartphone_islandCall').at(-1)!.args).toEqual(['', '', 0]);
     GC.resetGroupCalls();
   });
 });

@@ -3806,6 +3806,46 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "42. Handy: Gruppenanruf, Verlauf und Gruppen als Reiter (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1d7waoo",
+       "text": "Startbildschirm (Alt und Neu): keine Apps „Gruppen“ und „Anrufverlauf“ mehr; Anruf und Nachrichten vorhanden",
+       "done": false
+      },
+      {
+       "id": "15fh1vz",
+       "text": "Anruf-App: Reiter „Tastatur | Verlauf“; Verlauf zeigt die Anrufe, Klick ruft an und zeigt die Anrufansicht; während eines Anrufs öffnet die App die Anrufansicht",
+       "done": false
+      },
+      {
+       "id": "1ni99k8",
+       "text": "Nachrichten-App: Reiter „Chats | Gruppen“; Gruppen erstellen, öffnen, schreiben, Mitglieder verwalten wie bisher; „Zurück“ aus der Gruppe landet bei den Gruppen",
+       "done": false
+      },
+      {
+       "id": "tsutj",
+       "text": "Gruppenanruf: Anrufer sieht die Leiste „Im Gruppenanruf“ mit Lautsprecher und Auflegen; Mitglied sieht „Annehmen/Ablehnen“, kann annehmen und auflegen; alle hören sich",
+       "done": false
+      },
+      {
+       "id": "lu8dja",
+       "text": "Klick auf die Island bei Gruppenanruf (klingelnd und laufend) → Nachrichten-App, Reiter Gruppen, Chat der Gruppe mit Anrufleiste; bei Gruppennachricht → diese Gruppe",
+       "done": false
+      },
+      {
+       "id": "1czmp51",
+       "text": "Erste Nachrichten im Gruppen-Chat werden von der Anrufleiste nicht verdeckt (Alt und Neu)",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

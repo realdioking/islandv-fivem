@@ -1,8 +1,10 @@
 <template>
     <div>
-        <div class="sp_phone_bg_sub" v-if="window == 'number'">
-            <div class="sp_phone_content_head">
-                <div class="sp_phone_sub_cat2 flex-fill">Anrufen</div>
+        <!-- APPMERGE 15.12.2026 (Betreiberwunsch): Anrufverlauf ist keine eigene App mehr, sondern Reiter der Anruf-App -->
+        <history v-if="window == 'number' && tab == 'history'" :tabs="tabs" @tab="tab = $event" />
+        <div class="sp_phone_bg_sub" v-if="window == 'number' && tab == 'dial'">
+            <div class="d-flex sp_phone_content_head">
+                <PhoneTabs :tabs="tabs" active="dial" @select="tab = $event" />
             </div>
 
             <div class="sp_phone_content_sub">
@@ -81,6 +83,8 @@
 
 <script>
     import Windows from "../../windows.js"
+    import PhoneTabs from "./PhoneTabs.vue"
+    import history from "./history.vue"
 
     import {
         dragscroll
@@ -88,12 +92,16 @@
 
     export default Windows.register({
         name: 'phoneCall',
+        components: { PhoneTabs, history },
         props: {
             data: String
         },
         data() {
             return {
                 window: "number",
+                /** APPMERGE: Reiter der Wählansicht (dial | history) */
+                tab: "dial",
+                tabs: [{ id: "dial", label: "Tastatur" }, { id: "history", label: "Verlauf" }],
                 number: "",
                 speaker: false,
                 callData: {
@@ -123,6 +131,7 @@
             },
             hangUp() {
                 this.window = "number"
+                this.tab = "dial"
                 this.speaker = false
                 mp.trigger("smartphone_hangup")
             },
@@ -147,6 +156,7 @@
                 this.callData.callTime += this.callData.time % 60 >= 10 ? parseInt(this.callData.time % 60) : "0" + parseInt(this.callData.time % 60)
             },
             setCallData: function(number,callTime, name){
+                this.tab = "dial"
                 this.callData.time = (callTime/8)
                 this.callData.callNumber = number
                 this.window = "call"
@@ -154,6 +164,7 @@
                 this.setTime()
             },
             setCallRequestData: function(number,name){
+                this.tab = "dial"
                 this.window = "getCall"
                 this.callData.callNumber = number
                 this.callData.name = name;

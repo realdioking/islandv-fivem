@@ -55,7 +55,7 @@ export default Components.register({
             flight: false,
             clock: "",
             call: { state: "", number: "", name: "", since: 0 },
-            group: { state: "", name: "", since: 0 },
+            group: { state: "", name: "", since: 0, id: 0 },
             queue: [],
             current: null,
             msgKey: 0,
@@ -118,9 +118,15 @@ export default Components.register({
             this.call = { state, ...keep, since: Date.now() }
         },
         setCallName(name) { this.call.name = name || "" },
-        setGroupCall(state, name) {
-            if (state == this.group.state && name == this.group.name) return
-            this.group = { state: state || "", name: name || "", since: Date.now() }
+        setGroupCall(state, name, id) {
+            // GRPCALL 15.12.2026: Gruppen-ID für den Klick (Smartphone.vue openLive → Nachrichten-App, Gruppe)
+            const gid = Number(id)
+            const groupId = Number.isSafeInteger(gid) && gid > 0 ? gid : 0
+            if (state == this.group.state && name == this.group.name) {
+                if (groupId) this.group.id = groupId
+                return
+            }
+            this.group = { state: state || "", name: name || "", since: Date.now(), id: groupId }
         },
         /**
          * ISLAND3 15.12.2026: kind ("sms" | "group") und target (Absendernummer bzw. Gruppen-ID, 0 = unbekannt) merken –

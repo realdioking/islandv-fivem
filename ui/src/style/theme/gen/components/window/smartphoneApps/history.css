@@ -1,0 +1,4 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/smartphoneApps/history.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .hist_empty {
+  color: rgba(var(--iv-text-rgb), 0.8);
+}

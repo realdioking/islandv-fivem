@@ -91,7 +91,7 @@ describe('Island im geöffneten Handy', () => {
     for (const d of ['top: 1.9vh;', 'left: 12.5vh;', 'width: 14vh;', 'background: #000;', 'pointer-events: auto;']) expect(css).toContain(d);
     expect(between(src, 'body.theme-new .spn_live {', '}')).toContain('top: 1.2vh;');
     expect(src).toContain('clickable: pi.mode !== "message"');
-    expect(src).toContain('this.show(pi.call.state ? "phoneCall" : "groups")');
+    expect(src).toContain('pi.call.state ? this.show("phoneCall") : this.openGroup(pi.group && pi.group.id)');
   });
 
   it('meldet das Öffnen/Wegstecken sofort an die Island (kein 300-ms-Versatz)', () => {
@@ -163,6 +163,8 @@ describe('ISLAND3: Island-Nachricht anklickbar', () => {
       const sent: unknown[][] = [];
       const vm: Record<string, any> = { island: pi, shown: [] as string[] };
       vm.show = (w: string) => vm.shown.push(w);
+      // APPMERGE 15.12.2026: Gruppen liegen in der Nachrichten-App (openGroup → messages.openGroup)
+      vm.openGroup = (id: unknown) => vm.shown.push(`group:${id}`);
       vm.live = live.call(vm);
       open.call(vm, { trigger: (...a: unknown[]) => sent.push(a) });
       return { shown: vm.shown, sent, clickable: vm.live && vm.live.clickable };
@@ -170,11 +172,11 @@ describe('ISLAND3: Island-Nachricht anklickbar', () => {
     const msg = (current: unknown) => ({ mode: 'message', shown: current, msgKey: 1, call: { state: '' }, current });
     expect(run(msg({ title: 'Max', text: 'Hi', kind: 'sms', target: 555 }))).toEqual({ shown: ['messages'], sent: [['smartphone_getChat', 555]], clickable: true });
     expect(run(msg({ title: 'Bank', text: 'Rate', kind: 'sms', target: 0 }))).toEqual({ shown: ['messages'], sent: [], clickable: true });
-    expect(run(msg({ title: 'G · A', text: 'Yo', kind: 'group', target: 7 }))).toEqual({ shown: ['groups'], sent: [['groups_open', 7]], clickable: true });
+    expect(run(msg({ title: 'G · A', text: 'Yo', kind: 'group', target: 7 }))).toEqual({ shown: ['group:7'], sent: [], clickable: true });
     expect(run(msg({ title: 'alt', text: 'x', kind: '', target: 0 }))).toEqual({ shown: [], sent: [], clickable: false });
     // Anrufe wie ISLAND2
     expect(run({ mode: 'call', shown: {}, msgKey: 0, call: { state: 'active' }, current: null })).toMatchObject({ shown: ['phoneCall'], sent: [] });
-    expect(run({ mode: 'ringing', shown: {}, msgKey: 0, call: { state: '' }, current: null })).toMatchObject({ shown: ['groups'], sent: [] });
+    expect(run({ mode: 'ringing', shown: {}, msgKey: 0, call: { state: '' }, group: { state: 'ringing', id: 4 }, current: null })).toMatchObject({ shown: ['group:4'], sent: [] });
   });
 });
 
@@ -185,7 +187,7 @@ describe('ICONS-v2: Handy-App-Bilder', () => {
     const appImage = new Function('img', oneLiner('appImage'));
     const apps = readFileSync('src/server/phone/apps.ts', 'utf8');
     const images = [...between(apps, 'export function appList', 'return apps.map').matchAll(/'([a-z]+\.(?:png|svg))'/g)].map((m) => m[1]!);
-    expect(images.length).toBeGreaterThanOrEqual(20);
+    expect(images.length).toBeGreaterThanOrEqual(18); // APPMERGE 15.12.2026: groups/history keine eigenen Apps mehr
     for (const img of images) {
       const path = String(appImage(img));
       expect(path).toBe(`icons/v2/smartphone/${img.replace(/\.(png|svg)$/, '')}.svg`);
@@ -215,5 +217,45 @@ describe('ICONS-v2: Handy-App-Bilder', () => {
     const msg = ui('components/window/smartphoneApps/messages.vue');
     expect(msg).toContain("return 'icons/v2/smartphone/navigation.svg'");
     expect(msg).not.toContain("return 'icons/smartphone/navigation.png'");
+  });
+});
+
+describe('APPMERGE/GRPCALL 15.12.2026: Verlauf in der Anruf-App, Gruppen in der Nachrichten-App, Anrufleiste', () => {
+  const app = (f: string) => ui(`components/window/smartphoneApps/${f}.vue`);
+  it('Anruf-App: Reiter Tastatur/Verlauf, Verlauf eingebettet; ein Anruf springt auf die Tastatur-Ansicht zurück', () => {
+    const src = app('phoneCall');
+    expect(src).toContain(`<history v-if="window == 'number' && tab == 'history'" :tabs="tabs" @tab="tab = $event" />`);
+    expect(src).toContain(`<PhoneTabs :tabs="tabs" active="dial" @select="tab = $event" />`);
+    expect(between(src, 'setCallData: function(number,callTime, name){', '}')).toContain('this.tab = "dial"');
+    expect(between(src, 'setCallRequestData: function(number,name){', '}')).toContain('this.tab = "dial"');
+    expect(app('history')).toContain(`<PhoneTabs v-if="tabs" :tabs="tabs" active="history" @select="$emit('tab', $event)" />`);
+  });
+  it('Nachrichten-App: Reiter Chats/Gruppen, Gruppen eingebettet; openGroup öffnet Reiter und Gruppe', () => {
+    const src = app('messages');
+    expect(src).toContain(`<groups v-if="window == 'menu' && tab == 'groups'" :tabs="tabs" @tab="tab = $event" />`);
+    expect(src).toContain(`<PhoneTabs :tabs="tabs" active="chats" @select="tab = $event" />`);
+    const head = '            openGroup(id) {';
+    const at = src.indexOf(head);
+    const open = new Function('mp', 'id', src.slice(at + head.length, src.indexOf('\n            },', at)));
+    const sent: unknown[][] = [];
+    const vm: Record<string, unknown> = { window: 'sms', tab: 'chats' };
+    open.call(vm, { trigger: (...a: unknown[]) => sent.push(a) }, 9);
+    expect(vm).toMatchObject({ window: 'menu', tab: 'groups' });
+    expect(sent).toEqual([['groups_open', 9]]);
+    open.call(vm, { trigger: (...a: unknown[]) => sent.push(a) }, 0);
+    expect(sent).toHaveLength(1);
+    expect(app('groups')).toContain(`<PhoneTabs v-if="tabs" :tabs="tabs" active="groups" @select="$emit('tab', $event)" />`);
+  });
+  it('Gruppen-Chat: Anrufleiste liegt über dem Nachrichtenbereich (z-index > 10), Verlauf rückt darunter', () => {
+    const src = app('groups');
+    const bar = src.match(/\.grp_callbar \{ position: absolute;[^}]*\}/)![0];
+    expect(Number(bar.match(/z-index: (\d+)/)![1])).toBeGreaterThan(10);
+    expect(src).toContain(`:class="{ grp_dialog_call: !!chat.call }"`);
+    expect(src).toMatch(/\.grp_dialog_call \{ margin-top: [\d.]+vh;/);
+  });
+  it('Island merkt sich die Gruppen-ID des Gruppenanrufs', () => {
+    const src = ui('components/hud/PhoneIsland.vue');
+    expect(src).toContain('setGroupCall(state, name, id) {');
+    expect(src).toContain('this.group = { state: state || "", name: name || "", since: Date.now(), id: groupId }');
   });
 });

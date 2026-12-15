@@ -111,7 +111,8 @@ export function syncGroupSpeakers(): void {
 
 /** Dynamic Island: Zustand des Gruppenanrufs (ringing | active | '') */
 function island(characterId: number, state: '' | 'ringing' | 'active', groupId: number): void {
-  online(characterId)?.player.triggerEvent('smartphone_islandCall', state, state ? (groupById(groupId)?.name ?? 'Gruppe') : '');
+  // GRPCALL 15.12.2026: Gruppen-ID als 3. Wert – Klick auf die Island öffnet den Chat dieser Gruppe (Anrufleiste)
+  online(characterId)?.player.triggerEvent('smartphone_islandCall', state, state ? (groupById(groupId)?.name ?? 'Gruppe') : '', state ? groupId : 0);
 }
 
 function stopRing(k: GroupCall, characterId: number): void {

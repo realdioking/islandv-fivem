@@ -1,9 +1,11 @@
 <template>
     <div>
-        <div v-if="window == 'menu'">
+        <!-- APPMERGE 15.12.2026 (Betreiberwunsch): Gruppen sind keine eigene App mehr, sondern Reiter der Nachrichten-App -->
+        <groups v-if="window == 'menu' && tab == 'groups'" :tabs="tabs" @tab="tab = $event" />
+        <div v-if="window == 'menu' && tab == 'chats'">
             <div class="sp_phone_bg_sub">
-                <div class="sp_phone_content_head">
-                    <div class="sp_phone_sub_cat2 flex-fill">Nachrichten</div>
+                <div class="d-flex sp_phone_content_head">
+                    <PhoneTabs :tabs="tabs" active="chats" @select="tab = $event" />
                 </div>
 
                 <div v-dragscroll="true" class="sp_phone_content_sub">
@@ -112,6 +114,8 @@
 
 <script>
     import Windows from "../../windows.js"
+    import PhoneTabs from "./PhoneTabs.vue"
+    import groups from "./groups.vue"
 
     import {
         dragscroll
@@ -119,6 +123,7 @@
 
     export default Windows.register({
         name: 'messages',
+        components: { PhoneTabs, groups },
         directives: {
             'dragscroll': dragscroll
         },
@@ -128,6 +133,9 @@
         data() {
             return {
                 window: "menu",
+                /** APPMERGE: Reiter der Übersicht (chats | groups) */
+                tab: "chats",
+                tabs: [{ id: "chats", label: "Chats" }, { id: "groups", label: "Gruppen" }],
                 msgData: [
                     //{ chatID: 3, charID: 3, number: 3, name: "Thomas Mayer", time: "19.03.2020" }, 
                 ],
@@ -144,6 +152,16 @@
             }
         },
         methods: {
+            /**
+             * APPMERGE 15.12.2026: Gruppe direkt öffnen (Klick auf die Island bei Gruppennachricht/-anruf, Smartphone.vue).
+             * Ohne ID nur der Gruppen-Reiter.
+             */
+            openGroup(id) {
+                this.window = "menu"
+                this.tab = "groups"
+                const gid = Number(id)
+                if (gid > 0) mp.trigger("groups_open", gid)
+            },
             showSMSMenu() {
                 mp.trigger('smartphone_requestChats')
             },

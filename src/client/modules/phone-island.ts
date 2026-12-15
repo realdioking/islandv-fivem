@@ -48,9 +48,9 @@ export function initPhoneIsland(): void {
   }
 
   // Gruppenanruf
-  onEvent('smartphone_islandCall', (state: string, name: string) => {
+  onEvent('smartphone_islandCall', (state: string, name: string, groupId?: number) => {
     groupRinging = state === 'ringing';
-    island('setGroupCall', [String(state ?? ''), String(name ?? '')]);
+    island('setGroupCall', [String(state ?? ''), String(name ?? ''), messageTarget(groupId)]);
   });
 
   // Nachrichten

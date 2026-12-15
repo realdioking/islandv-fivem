@@ -747,6 +747,15 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Gefesselt: nach Stoß/Ragdoll, Aussteigen aus dem Fahrzeug und nach dem Tragen kommt die Haltung von selbst wieder; entfesseln → Löse-Animation, Haltung kommt nicht zurück
 - [ ] Sofort nach dem Festnehmen wieder entfesseln: keine Gefesselt-Haltung danach
 
+## 42. Handy: Gruppenanruf, Verlauf und Gruppen als Reiter (15.12.2026)
+
+- [ ] Startbildschirm (Alt und Neu): keine Apps „Gruppen“ und „Anrufverlauf“ mehr; Anruf und Nachrichten vorhanden
+- [ ] Anruf-App: Reiter „Tastatur | Verlauf“; Verlauf zeigt die Anrufe, Klick ruft an und zeigt die Anrufansicht; während eines Anrufs öffnet die App die Anrufansicht
+- [ ] Nachrichten-App: Reiter „Chats | Gruppen“; Gruppen erstellen, öffnen, schreiben, Mitglieder verwalten wie bisher; „Zurück“ aus der Gruppe landet bei den Gruppen
+- [ ] Gruppenanruf: Anrufer sieht die Leiste „Im Gruppenanruf“ mit Lautsprecher und Auflegen; Mitglied sieht „Annehmen/Ablehnen“, kann annehmen und auflegen; alle hören sich
+- [ ] Klick auf die Island bei Gruppenanruf (klingelnd und laufend) → Nachrichten-App, Reiter Gruppen, Chat der Gruppe mit Anrufleiste; bei Gruppennachricht → diese Gruppe
+- [ ] Erste Nachrichten im Gruppen-Chat werden von der Anrufleiste nicht verdeckt (Alt und Neu)
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

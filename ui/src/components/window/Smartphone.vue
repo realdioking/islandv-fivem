@@ -171,14 +171,22 @@ export default Windows.register({
             const pi = this.island
             if (!pi || !this.live || !this.live.clickable) return
             const msg = this.live.mode === "message" ? pi.current : null
-            if (!msg) return this.show(pi.call.state ? "phoneCall" : "groups")
+            // APPMERGE/GRPCALL 15.12.2026: Gruppen liegen in der Nachrichten-App; Gruppenanruf öffnet den Chat mit Anrufleiste
+            if (!msg) return pi.call.state ? this.show("phoneCall") : this.openGroup(pi.group && pi.group.id)
             if (msg.kind === "group") {
-                this.show("groups")
-                if (msg.target > 0) mp.trigger("groups_open", msg.target)
+                this.openGroup(msg.target)
             } else {
                 this.show("messages")
                 if (msg.target > 0) mp.trigger("smartphone_getChat", msg.target)
             }
+        },
+        /** APPMERGE 15.12.2026: Nachrichten-App mit dem Reiter „Gruppen“ (und der Gruppe, falls bekannt) */
+        openGroup(id) {
+            this.show("messages")
+            this.$nextTick(() => {
+                const m = window.components && window.components.messages
+                if (m && m.openGroup) m.openGroup(id)
+            })
         },
         setApps(apps) { this.mobileApp = JSON.parse(JSON.stringify(apps)) },
         path(img) { return 'icons/smartphone/' + img },

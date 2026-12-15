@@ -113,7 +113,8 @@ export function appList(c: Character): { id: number; name: string; window: strin
   if (c.inv.getItemAmount(RINGLE_ITEM) > 0) apps.push(['Ringle', 'snake', 'snake.png']);
   else {
     if (!c.flightMode) {
-      apps.push(['Kontakte', 'contact', 'contact.png'], ['Anruf', 'phoneCall', 'call.png'], ['Nachrichten', 'messages', 'messages.png'], ['Gruppen', 'groups', 'groups.svg'], ['Anrufverlauf', 'history', 'history.png']);
+      // APPMERGE 15.12.2026 (Betreiberwunsch): Anrufverlauf ist ein Reiter der Anruf-App, Gruppen ein Reiter der Nachrichten-App
+      apps.push(['Kontakte', 'contact', 'contact.png'], ['Anruf', 'phoneCall', 'call.png'], ['Nachrichten', 'messages', 'messages.png']);
       apps.push(['Service', 'service', 'service.png'], ['Banking', 'banking', 'banking.png'], ['Lifeinvader', 'lifeinvader', 'lifeinvader.png'], ['Navigation', 'navigation', 'navigation.png']);
       apps.push(['Fahrzeug Orten', 'vehNavigation', 'vehicle.png']);
       apps.push(['Lotto', 'lottery', 'lottery.svg']); // Staatslotterie (13.12.2026, economy/lottery.ts) – nur Anzeige, Kauf am Lotto-Stand
