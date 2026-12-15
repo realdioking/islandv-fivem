@@ -11,6 +11,7 @@ import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import { capExemptRank, endCivilduty, isFmedicCapReached, isGtfCapReached, releaseFractionRoles } from '../fraction/core';
 import { rankName } from '../interaction/documents';
+import { announceRankChange } from '../fraction/rank-names';
 import { serviceCalls, serviceCallsChanged, type ServiceCall } from '../phone/service';
 import { arg } from '../../shared/validation';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
@@ -347,6 +348,7 @@ export async function manageData(c: Character, fractionId: number, withCivilduty
         accountID: num(r.account_id),
         number: num(r.phoneNumber),
         rank: num(r.fracRank),
+        rankname: rankName(fractionId, num(r.fracRank)), // RANKNAMES 15.12.2026: auch offline
         online: false,
         suspend: s && s.getTime() > now ? fmtSuspend(s) : null,
       }),
@@ -478,10 +480,10 @@ export async function downrank(p: IvPlayer, c: Character, accountId: number, cfg
     if (t.fracRank <= 1) return floor();
     t.fracRank--;
     logService(c, 'member_rank_down', `Rang ${t.fracRank + 1} → ${t.fracRank}`, fullName(t)); // LAPSTAFF 14.12.2026
-    notify(p, 'red', 'Rangänderung', `Du hast den Rang von ${fullName(t)} geändert!`);
-    notify(t.player, 'red', 'Rangänderung', `Dein Rang wurde von ${fullName(c)} geändert!`);
     await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ?', [t.fracRank, t.characterId]);
     cfg.onRank?.(t.characterId, t.fracRank);
+    // RANKNAMES 15.12.2026: Meldung mit Rangbezeichnung an Ausführenden, Betroffenen und Fraktion
+    announceRankChange({ fractionId: cfg.fractionId, characterId: t.characterId, name: fullName(t), oldRank: t.fracRank + 1, newRank: t.fracRank, by: c });
     return;
   }
   const r = await offlineMember(accountId, cfg.fractionId, '`id`, `fracRank`, `firstname`, `lastname`');
@@ -493,7 +495,7 @@ export async function downrank(p: IvPlayer, c: Character, accountId: number, cfg
   await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ? AND `fractionID` = ?', [rank - 1, charId, cfg.fractionId]);
   cfg.onRank?.(charId, rank - 1);
   logService(c, 'member_rank_down', `Rang ${rank} → ${rank - 1}`, rowName(r)); // LAPSTAFF 14.12.2026
-  notify(p, 'red', 'Rangänderung', `Du hast den Rang von ${rowName(r)} geändert!`);
+  announceRankChange({ fractionId: cfg.fractionId, characterId: charId, name: rowName(r), oldRank: rank, newRank: rank - 1, by: c });
 }
 
 export async function uprank(p: IvPlayer, c: Character, accountId: number, cfg: StateFractionConfig): Promise<void> {
@@ -508,10 +510,10 @@ export async function uprank(p: IvPlayer, c: Character, accountId: number, cfg: 
     if (levelError) return notify(p, 'red', 'Rangänderung', levelError);
     t.fracRank++;
     logService(c, 'member_rank_up', `Rang ${t.fracRank - 1} → ${t.fracRank}`, fullName(t)); // LAPSTAFF 14.12.2026
-    notify(p, 'green', 'Rangänderung', `Du hast den Rang von ${fullName(t)} geändert!`);
-    notify(t.player, 'green', 'Rangänderung', `Dein Rang wurde von ${fullName(c)} geändert!`);
     await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ?', [t.fracRank, t.characterId]);
     cfg.onRank?.(t.characterId, t.fracRank);
+    // RANKNAMES 15.12.2026: Meldung mit Rangbezeichnung an Ausführenden, Betroffenen und Fraktion
+    announceRankChange({ fractionId: cfg.fractionId, characterId: t.characterId, name: fullName(t), oldRank: t.fracRank - 1, newRank: t.fracRank, by: c });
     return;
   }
   const r = await offlineMember(accountId, cfg.fractionId, '`id`, `fracRank`, `firstname`, `lastname`, `level`');
@@ -524,7 +526,7 @@ export async function uprank(p: IvPlayer, c: Character, accountId: number, cfg: 
   await db().execute('UPDATE `characters` SET `fracRank` = ? WHERE `id` = ? AND `fractionID` = ?', [rank + 1, charId, cfg.fractionId]);
   cfg.onRank?.(charId, rank + 1);
   logService(c, 'member_rank_up', `Rang ${rank} → ${rank + 1}`, rowName(r)); // LAPSTAFF 14.12.2026
-  notify(p, 'green', 'Rangänderung', `Du hast den Rang von ${rowName(r)} geändert!`);
+  announceRankChange({ fractionId: cfg.fractionId, characterId: charId, name: rowName(r), oldRank: rank, newRank: rank + 1, by: c });
 }
 
 const GTF_CAP = 'Das GTF-Cap für diese Fraction ist bereits erreicht!';

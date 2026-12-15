@@ -44,7 +44,7 @@ const CATEGORY = 'Absturz';
 const int = (key: string, label: string, def: number, min: number, max: number, hint?: string) =>
   defineSetting({ key: `crash.${key}`, label, category: CATEGORY, type: 'int', default: def, min, max, ...(hint ? { hint } : {}) });
 export const S = {
-  enabled: defineSetting({ key: 'crash.enabled', label: 'Abstürze in der Primetime automatisch auslösen', category: CATEGORY, type: 'bool', default: true, hint: 'Manuell auslösen geht immer (Buttons unten)' }),
+  enabled: defineSetting({ key: 'crash.enabled', label: 'Abstürze in der Primetime automatisch auslösen', category: CATEGORY, type: 'bool', default: true, hint: 'Manuell auslösen geht immer (Buttons oben)' }),
   primeFrom: int('primeFromHour', 'Primetime ab Stunde', 18, 0, 23, 'Serverzeit'),
   primeTo: int('primeToHour', 'Primetime bis Stunde', 23, 1, 24, 'Serverzeit, exklusiv'),
   mazMin: int('mazMin', 'MAZ (Militärflugzeug) je Primetime: mindestens', 1, 0, 10),

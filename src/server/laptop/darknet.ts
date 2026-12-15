@@ -17,6 +17,7 @@ import { changeMemberRank, notMember, offlineCharacter, onlineCharacterIn } from
 import { dbNum as n, dbBool as bool } from '../core/db-values';
 import { gangStaffTools } from '../fraction/org-activity';
 import { logService } from '../fraction/service-log';
+import { rankName } from '../fraction/rank-name-store';
 
 /**
  * PLY-11 Laptop – DARKNET (RemoteEvent/Laptop/Apps/LaptopDarknetEvent.cs): Mitgliederverwaltung der Gangs (Fraktion ≥ 11).
@@ -57,6 +58,8 @@ export interface BadfracMemberData {
   id: number;
   name: string;
   rank: number;
+  /** RANKNAMES 15.12.2026: Bezeichnung (leer, wenn der Rang verborgen ist) */
+  rankname: string | null;
   phone: number;
   funkChannel: string;
 }
@@ -65,13 +68,14 @@ export async function darknetOverview(c: Character): Promise<{ total: number; on
   const members: BadfracMemberData[] = [];
   let total = 0;
   if (c.fractionId >= BAD_FRACTION_MIN) {
-    const add = (o: Character, rank: number) => members.push({ id: o.characterId, name: fullName(o), phone: o.phoneNumber, rank, funkChannel: funkStatus(o) });
+    const add = (o: Character, rank: number, shown = true) => members.push({ id: o.characterId, name: fullName(o), phone: o.phoneNumber, rank, rankname: shown ? rankName(c.fractionId, rank) || null : null, funkChannel: funkStatus(o) });
     for (const o of characters.values()) {
       if (o.fractionId !== c.fractionId) continue;
       if (c.fractionId === 32) {
         if (o.aduty) continue;
         // Fraktion 32: Nicht-Leitung sieht nur den eigenen Rang
-        add(o, c.fracRank < LEAD_RANK ? (o.characterId === c.characterId ? c.fracRank : 0) : o.fracRank);
+        const shown = c.fracRank >= LEAD_RANK || o.characterId === c.characterId;
+        add(o, shown ? o.fracRank : 0, shown);
       } else add(o, o.fracRank);
     }
     const [r] = await db().query('SELECT COUNT(*) AS n FROM `characters` WHERE `fractionID` = ?', [c.fractionId]);
@@ -98,9 +102,9 @@ export interface MemberListData {
   online: boolean;
   suspend: string | null;
 }
-const memberEntry = (e: { id: number; name: string; accountID: number; number: number; rank: number; fmedic: boolean; online: boolean }): MemberListData => ({
+const memberEntry = (e: { id: number; name: string; accountID: number; number: number; rank: number; fmedic: boolean; online: boolean; rankname?: string | null }): MemberListData => ({
   rank: e.rank,
-  rankname: null,
+  rankname: e.rankname ?? null, // RANKNAMES 15.12.2026
   dutyrank: null,
   name: e.name,
   id: e.id,
@@ -122,14 +126,14 @@ export async function darknetManage(c: Character) {
     const showRanks = !(c.fractionId === 32 && c.fracRank < LEAD_RANK);
     for (const o of characters.values()) {
       if (o.fractionId !== c.fractionId) continue;
-      members.push(memberEntry({ id: o.characterId, name: fullName(o), accountID: o.accountId, number: o.phoneNumber, rank: showRanks ? o.fracRank : 0, fmedic: o.fmedic, online: true }));
+      members.push(memberEntry({ id: o.characterId, name: fullName(o), accountID: o.accountId, number: o.phoneNumber, rank: showRanks ? o.fracRank : 0, rankname: showRanks ? rankName(c.fractionId, o.fracRank) || null : null, fmedic: o.fmedic, online: true }));
     }
     const rows = await db().query('SELECT `id`, `account_id`, `firstname`, `lastname`, `fracRank`, `phoneNumber`, `fmedic` FROM `characters` WHERE `fractionID` = ?', [c.fractionId]);
     for (const r of rows) {
       const id = n(r.id);
       if (members.some((m) => m.id === id)) continue;
       members.push(
-        memberEntry({ id, name: `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`, accountID: n(r.account_id), number: n(r.phoneNumber), rank: showRanks ? n(r.fracRank) : 0, fmedic: bool(r.fmedic), online: false }),
+        memberEntry({ id, name: `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`, accountID: n(r.account_id), number: n(r.phoneNumber), rank: showRanks ? n(r.fracRank) : 0, rankname: showRanks ? rankName(c.fractionId, n(r.fracRank)) || null : null, fmedic: bool(r.fmedic), online: false }),
       );
     }
     const byName = (a: MemberListData, b: MemberListData) => a.name.localeCompare(b.name, 'de');

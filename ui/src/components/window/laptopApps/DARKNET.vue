@@ -56,7 +56,7 @@
                                     <div class="dnet_comp_db_tile_member" v-for="member in darknetOverview.members"
                                         v-bind:key="member.id">
                                         <div class="dnet_comp_db_value_mem_name">{{ member.name }}</div>
-                                        <div class="dnet_comp_db_value_mem_rank">Rang {{ member.rank }}</div>
+                                        <div class="dnet_comp_db_value_mem_rank">Rang {{ member.rank }}<span v-if="member.rankname"> · {{ member.rankname }}</span></div>
                                         <div class="d-flex flex-row">
                                             <div class="dnet_comp_db_value_mem_number text-left flex-fill">
                                                 {{ member.id }}</div>
@@ -100,7 +100,7 @@
                                 v-bind:key="member.id">
                                 <!-- ORGACT 14.12.2026: Name col-5 → col-4, Telefon col-3 → col-2 – Platz für die Knöpfe Aktivität/Protokoll -->
                                 <div class="dnet_emergency_sub_1 col-4">{{ member.name }}</div>
-                                <div class="dnet_emergency_sub_2 col-2">Rang {{ member.rank }}</div>
+                                <div class="dnet_emergency_sub_2 col-2">Rang {{ member.rank }}<span v-if="member.rankname"> · {{ member.rankname }}</span></div>
                                 <div class="dnet_emergency_sub_3 col-2"><phone-link :number="member.number" /></div>
                                 <!-- ORGACT 14.12.2026: „Aktivität“ (eigene immer, Leitung alle) und „Protokoll“ (Leitung) – Server prüft jede Abfrage -->
                                 <div class="col-auto">

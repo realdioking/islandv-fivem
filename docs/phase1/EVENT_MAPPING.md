@@ -950,6 +950,9 @@ Template-Namen wie `laptop_${prefix}_giveCrime` wurden mit den im jeweiligen Mod
 | `theft:findRoadside` | – (neu 15.12.2026, THEFTSPAWN) | src/server/vehicles/theft-spawns.ts (Anfrage Straßenrandpunkt, minDist/maxDist) | src/client/modules/theft-roadside.ts | Implementiert |
 | `yesNo_evidence` | – (neu 15.12.2026, CRASH, Client→Server über yesno_function) | src/server/crime/evidence-transport.ts (Bestätigung Asservaten leeren/einlagern/Abgabe Humane Labs; expectCallback, Neuprüfung) | ui hud/YesNo.vue → client modules/hud.ts | Implementiert |
 | `settings_tool` | – (neu 15.12.2026, SETTOOLS, Client→Server) | src/server/admin/settings-panel.ts (Werkzeug-Aktion → Admin-Befehl über handleChat, Werte serverseitig geprüft) | ui SettingsPanel.vue → client modules/settings-panel.ts | Implementiert |
+| `settings_ranks_load` | – (neu 15.12.2026, RANKNAMES, Client→Server) | src/server/admin/settings-panel.ts (Ränge 0–12 einer Fraktion mit aktueller/eingebauter Bezeichnung → `settings_setRanks`; Recht /settings) | ui SettingsPanel.vue → client modules/settings-panel.ts | Implementiert |
+| `settings_ranks_save` | – (neu 15.12.2026, RANKNAMES, Client→Server) | src/server/admin/settings-panel.ts → fraction/rank-names.ts saveRankNames (Rang, Länge, Zeichen geprüft; Transaktion; Admin-Log vorher/nachher) | ui SettingsPanel.vue → client modules/settings-panel.ts | Implementiert |
+| `settings_setRanks` | – (neu 15.12.2026, RANKNAMES, Server→Client) | src/server/admin/settings-panel.ts | client modules/settings-panel.ts → SettingsPanel.setRanks | Implementiert |
 | `player_loadData` | 1 | CharacterHandler.cs | player/player.js | Analysiert |
 | `player_meleeHit` | 1 | PlayerMeleeEvents.cs | **kein Client-Handler** | Analysiert |
 | `player_refresh` | 1 | PressPEvent.cs | player/index.js | Analysiert |

@@ -10,6 +10,12 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Rangbezeichnungen und Rang-Meldungen
+
+- Neu: /settings → **Rangbezeichnungen**: Fraktion wählen, alle Ränge 0–12 mit aktueller Bezeichnung werden geladen, bearbeiten, speichern (leer = eingebaute Bezeichnung). Gilt sofort, steht im Admin-Log (Migration V106 `fraction_rank_name`).
+- Neu: In den Fraktions-Apps (Übersicht und Verwaltung: SAPD, FIB, SAMD, DMV, GOV, Army, Special, Darknet) steht die Bezeichnung neben dem Rang, z. B. „Rang 7 · Sergeant“ – auch für Offline-Mitglieder. Dienstmeldungen und Ausweis nutzen die eigenen Bezeichnungen ebenfalls.
+- Neu: Bei Beförderung/Herabstufung bekommen Ausführender und Betroffener eine Meldung mit Rangbezeichnung, alle anderen Mitglieder der Fraktion online ebenfalls (Einstellung `fraction.rankChangeNotifyMembers`, Standard an).
+
 ## 15.12.2026 – Item-Icons, Beute-Fenster, Verschieben-Animation, /settings-Werkzeuge oben
 
 - Behoben: Item-Icons fehlten im Spiel. Die Bildpfade der Datenbank (z. B. `weapons/assaultRifle.png`) passten nicht zu den Ordnern (`weapon/assaultrifle.svg`); der Linux-Server unterscheidet Groß-/Kleinschreibung. Das UI löst jetzt jeden Pfad auf (Ordner-Alias, Schreibweise, Namens-Alias, Platzhalter „SOON“ per Item-ID). 14 fehlende Icons neu gezeichnet. Alle 318 Datenbank-Items haben ein Icon (Test).

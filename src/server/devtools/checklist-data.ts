@@ -4598,6 +4598,46 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "62. Rangbezeichnungen (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "553fpj",
+       "text": "/settings → Rangbezeichnungen: Fraktion wählen, Ränge 0–12 erscheinen mit aktueller Bezeichnung",
+       "done": false
+      },
+      {
+       "id": "1okwxsz",
+       "text": "Bezeichnung ändern und speichern: Meldung „gespeichert“, nach erneutem Laden noch da; leeren = eingebaute Bezeichnung",
+       "done": false
+      },
+      {
+       "id": "nugfpk",
+       "text": "Laptop-App der Fraktion: Übersicht und Verwaltung zeigen „Rang N · Bezeichnung“ (auch offline Mitglieder)",
+       "done": false
+      },
+      {
+       "id": "1gmfs1g",
+       "text": "Rang + / Rang −: Ausführender, Betroffener und andere Mitglieder online bekommen eine Meldung mit Bezeichnung",
+       "done": false
+      },
+      {
+       "id": "1xuklgd",
+       "text": "Einstellung „Rangänderung: alle Fraktionsmitglieder benachrichtigen“ aus: nur Ausführender und Betroffener",
+       "done": false
+      },
+      {
+       "id": "1eiezy0",
+       "text": "Darknet Fraktion 32: Nicht-Leitung sieht keine fremden Ränge/Bezeichnungen",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

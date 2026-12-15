@@ -132,7 +132,7 @@
 									<div class="lspd_comp_db_tile_member" v-for="officer in lspdOverview.officers"
 										v-bind:key="officer.rank">
 										<div class="lspd_comp_db_value_mem_name">{{ officer.name }}</div>
-										<div class="lspd_comp_db_value_mem_rank">Rang {{ officer.rank }}</div>
+										<div class="lspd_comp_db_value_mem_rank">Rang {{ officer.rank }}<span v-if="officer.rankname"> · {{ officer.rankname }}</span></div>
 										<div class="lspd_comp_db_value_mem_rankname">{{ officer.rankname }}</div>
 										<div class="d-flex flex-row">
 											<div class="lspd_comp_db_value_mem_number text-left flex-fill">
@@ -235,7 +235,7 @@
 							<div class="lspd_emergency_sub" v-for="member in lspdMemberSettings.members"
 								v-bind:key="member.id">
 								<div class="lspd_emergency_sub_1 text-left col-4">{{ member.name }} <span v-if="member.suspend" class="lspd_suspend_badge" :title="suspendTitle(member)">{{ suspendBadge(member) }}</span></div>
-								<div class="lspd_emergency_sub_2 text-left col-2">Rang {{ member.rank }}</div>
+								<div class="lspd_emergency_sub_2 text-left col-2">Rang {{ member.rank }}<span v-if="member.rankname"> · {{ member.rankname }}</span></div>
 								<div class="lspd_emergency_sub_3 text-left col-3"><phone-link :number="member.number" /></div>
 								<!-- LAPSTAFF 14.12.2026: Dienstzeiten (eigene immer, andere ab Rang 10) und Protokoll (ab Rang 10) – Server prüft -->
 								<div class="col-auto px-1"><MemberStaffButtons :settings="lspdMemberSettings" :member="member" @open="$refs.staffRecords.open($event)" /></div>

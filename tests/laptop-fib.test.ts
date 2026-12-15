@@ -372,7 +372,7 @@ describe('Verwaltung', () => {
     expect(d).toMatchObject({ hrtchief: true, swatchief: false });
     expect(executed).toHaveLength(0);
     expect(d.members.find((m) => m.name === 'Agent Test')).toMatchObject({ rankname: 'Executive Agent', civilduty: true, online: true });
-    expect(d.members.find((m) => m.name === 'Off Line')).toMatchObject({ civilduty: true, fmedic: true, online: false, rankname: null });
+    expect(d.members.find((m) => m.name === 'Off Line')).toMatchObject({ civilduty: true, fmedic: true, online: false, rankname: 'Special Agent' }); // RANKNAMES 15.12.2026: auch offline
     await call('laptop_fib_fibmanageActive', 4);
     expect(to(4, 'laptop_fib_setManageActive')).toHaveLength(0);
   });

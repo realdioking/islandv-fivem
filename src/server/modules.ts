@@ -177,6 +177,7 @@ import { loadFencePoints } from './crime/fence'; // 14.12.2026 CRIMEX
 import { loadFenceClosures, registerFenceHeat } from './crime/fence-heat'; // 14.12.2026 HEAT2
 import { loadCrashSites, registerCrashEvents } from './crime/crash-events'; // CRASH 15.12.2026
 import { loadEvidence, registerEvidenceTransport } from './crime/evidence-transport'; // CRASH 15.12.2026
+import { loadRankNames } from './fraction/rank-names'; // RANKNAMES 15.12.2026
 import { loadArmyPatrol } from './fraction/army-patrol'; // 14.12.2026 ARMYPAT
 import { registerGoals } from './character/goals'; // 14.12.2026 GOALS
 import { registerBankStatement } from './economy/bank-statement'; // 14.12.2026 ECO2
@@ -245,6 +246,7 @@ export const LOAD_STEPS: readonly LoadStep[] = [
     },
   },
   { name: 'fence', optional: true, failMessage: 'Hehler-Standorte nicht geladen', load: async (db) => log.info(`Hehler: ${await loadFencePoints(db)} Standorte geladen`) },
+  { name: 'rank-names', optional: true, failMessage: 'Eigene Rangbezeichnungen nicht geladen (eingebaute gelten)', load: async (db) => log.info(`Rangbezeichnungen: ${await loadRankNames(db)} eigene geladen`) }, // RANKNAMES 15.12.2026
   { name: 'evidence', optional: true, failMessage: 'Beweismittel-Bestand nicht geladen', load: async (db) => log.info(`Asservaten: ${await loadEvidence(db)} Beweismittelboxen unterwegs`) }, // CRASH 15.12.2026
   { name: 'crash-sites', optional: true, failMessage: 'Absturzorte nicht geladen', load: async (db) => log.info(`Absturz: ${await loadCrashSites(db)} Orte geladen`) }, // CRASH 15.12.2026
   { name: 'fence-closure', optional: true, failMessage: 'Hehler-Schließungen nicht geladen', load: async (db) => log.info(`Hehler-Schließungen: ${await loadFenceClosures(db)} geladen`) },

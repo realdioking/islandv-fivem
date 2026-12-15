@@ -9,6 +9,7 @@ import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import { rankName } from '../interaction/documents';
+import { announceRankChange } from '../fraction/rank-names';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
 import { isSuspended, suspensionPhrase } from '../../shared/suspension';
@@ -182,7 +183,7 @@ export function fractionOverview(fractionId: number): OverviewData {
   let offduty = 0;
   for (const t of characters.values()) {
     if (t.aduty || t.fractionId !== fractionId) continue;
-    officers.push(memberData({ id: t.dienstnummer, name: fullName(t), phone: t.phoneNumber, rank: t.fracRank, duty: t.duty, funkChannel: funkText(t) }));
+    officers.push(memberData({ id: t.dienstnummer, name: fullName(t), phone: t.phoneNumber, rank: t.fracRank, rankname: rankName(fractionId, t.fracRank) || null, duty: t.duty, funkChannel: funkText(t) })); // RANKNAMES 15.12.2026
     if (t.duty) duty++;
     else offduty++;
   }
@@ -199,7 +200,7 @@ export async function fractionMemberList(c: Character, fractionId: number) {
   const members: MemberListData[] = [];
   for (const o of characters.values()) {
     if (o.fractionId !== fractionId) continue;
-    members.push(memberListData({ id: o.characterId, name: fullName(o), accountID: o.accountId, number: o.phoneNumber, rank: o.fracRank, online: true, suspend: activeSuspend(o.suspend) }));
+    members.push(memberListData({ id: o.characterId, name: fullName(o), accountID: o.accountId, number: o.phoneNumber, rank: o.fracRank, rankname: rankName(fractionId, o.fracRank) || null, online: true, suspend: activeSuspend(o.suspend) }));
   }
   const rows = await db().query(`SELECT \`id\`, \`account_id\`, \`firstname\`, \`lastname\`, \`fracRank\`, \`phoneNumber\`, ${SUSPEND_DETAIL_COLUMNS}\`suspend\` FROM \`characters\` WHERE \`fractionID\` = ?`, [fractionId]);
   for (const r of rows) {
@@ -207,7 +208,7 @@ export async function fractionMemberList(c: Character, fractionId: number) {
     if (members.some((m) => m.id === id)) continue;
     const sd = parseDbDate(r.suspend);
     members.push(
-      memberListData({ id, name: `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`, accountID: num(r.account_id), number: num(r.phoneNumber), rank: num(r.fracRank), online: false, suspend: activeSuspend(sd) }),
+      memberListData({ id, name: `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`, accountID: num(r.account_id), number: num(r.phoneNumber), rank: num(r.fracRank), rankname: rankName(fractionId, num(r.fracRank)) || null, online: false, suspend: activeSuspend(sd) }),
     );
   }
   addSuspensionDetails(c, fractionId, members, rows); // 13.12.2026: „suspendiert von X“ und Grund – nur für Leitung/FIB
@@ -403,7 +404,6 @@ export async function changeMemberRank(p: IvPlayer, c: Character, fractionId: nu
   const live = characters.get(accountId);
   if (live && live.characterId === characterId && live.fractionId === fractionId) live.fracRank = next;
   logService(c, delta > 0 ? 'member_rank_up' : 'member_rank_down', `Rang ${rank} → ${next}`, name); // LAPSTAFF 14.12.2026: Dienstprotokoll
-  const color = delta > 0 ? 'green' : 'red';
-  notify(p, color, 'Rangänderung', `Du hast den Rang von ${name} geändert!`);
-  if (live?.player) notify(live.player, color, 'Rangänderung', `Dein Rang wurde von ${fullName(c)} geändert!`);
+  // RANKNAMES 15.12.2026: Meldung mit Rangbezeichnung an Ausführenden, Betroffenen und Fraktion
+  announceRankChange({ fractionId, characterId, name, oldRank: rank, newRank: next, by: c });
 }

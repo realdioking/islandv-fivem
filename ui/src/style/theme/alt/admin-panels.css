@@ -309,3 +309,21 @@ body:not(.theme-new) .sp-btn-plain {
      background: rgba(0, 0, 0, 0.35);
      color: #afc2d0;
 }
+
+/* ---------- RANKNAMES 15.12.2026: Rangbezeichnungen in /settings ---------- */
+body:not(.theme-new) .sp-rank-row input {
+     background: rgba(0, 0, 0, 0.35);
+     border: 0.1vh solid rgba(0, 0, 0, 0.2);
+     border-radius: 0.3vh;
+     color: #fff;
+}
+body:not(.theme-new) .sp-rank-row.changed {
+     box-shadow: inset 0.3vh 0 0 #fec627;
+}
+body:not(.theme-new) .sp-rank-def {
+     color: rgba(175, 194, 208, 0.7);
+}
+body:not(.theme-new) .sp-btn:disabled {
+     opacity: 0.4;
+     cursor: default;
+}

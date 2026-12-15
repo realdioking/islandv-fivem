@@ -265,7 +265,7 @@ describe('Verwaltung', () => {
     expect(d).toMatchObject({ rank: 12, currentCharacterId: 100, swatchief: true, hrtchief: false });
     expect(d.members.map((m) => m.name)).toEqual(['Chief Test', 'Lead Test', 'Aaron Off', 'Cop Test']);
     expect(d.members[2]).toEqual({
-      rank: 3, rankname: null, dutyrank: null, name: 'Aaron Off', id: 777, number: 4711, codename: null, accountID: 77, gtf: true, fmedic: false, civilduty: false, duty: false, specialduty: false, online: false, suspend: '2099-01-02 03:04', suspendBy: null, suspendReason: null, // 13.12.2026: nur für Leitung/FIB
+      rank: 3, rankname: 'Officer', dutyrank: null, name: 'Aaron Off', id: 777, number: 4711, codename: null, accountID: 77, gtf: true, fmedic: false, civilduty: false, duty: false, specialduty: false, online: false, suspend: '2099-01-02 03:04', suspendBy: null, suspendReason: null, // 13.12.2026: nur für Leitung/FIB
     });
     expect(d.members[3]).toMatchObject({ rankname: 'Officer', online: true, suspend: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/) });
     await call('laptop_lspd_manageActive', 4);

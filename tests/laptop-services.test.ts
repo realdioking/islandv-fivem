@@ -151,7 +151,7 @@ describe('LSMC', () => {
     const d = lastData(8, 'laptop_lsmc_setHomeActiveData') as Record<string, unknown>;
     expect(Object.keys(d)).toEqual(['duty', 'specialduty', 'offduty', 'officers', 'leitstelle', 'defconLevel']);
     expect(d).toMatchObject({ duty: 1, offduty: 1, leitstelle: 'Chief Test' });
-    expect((d.officers as unknown[])[0]).toEqual({ id: '01', dutyrank: null, name: 'Chief Test', rank: 11, rankname: null, phone: 5551, duty: true, codename: null, funkChannel: '7' });
+    expect((d.officers as unknown[])[0]).toEqual({ id: '01', dutyrank: null, name: 'Chief Test', rank: 11, rankname: 'Medical Director', phone: 5551, duty: true, codename: null, funkChannel: '7' });
     expect((d.officers as { funkChannel: string }[])[1]!.funkChannel).toBe('Aus');
   });
 
@@ -281,7 +281,7 @@ describe('LSMC', () => {
     expect(medic.fracRank).toBe(6);
     // 12.12.2026: gemeinsame Rangänderung (staff.ts) prüft beim UPDATE zusätzlich die Fraktion
     expect(executed.at(-1)!.params).toEqual([6, 200, 1]);
-    expect(texts(1).at(-1)).toBe('Du hast den Rang von Medic Test geändert!');
+    expect(texts(1).at(-1)).toBe('Du hast Medic Test zu Rang 6 · Medical Supervisor befördert.'); // RANKNAMES 15.12.2026
     await call('laptop_lsmc_downrank', 1, 20);
     expect(medic.fracRank).toBe(5);
     // 13.12.2026: Rekrut → Rang 1 im Staat erst ab Visum 4 (offline: Level aus der DB)
@@ -294,7 +294,7 @@ describe('LSMC', () => {
     respond = () => [{ id: 900, firstname: 'Off', lastname: 'Line', fractionID: 1, fracRank: 0, level: 4 }];
     await call('laptop_lsmc_uprank', 1, 90);
     expect(executed.at(-1)!.params).toEqual([1, 900, 1]);
-    expect(texts(1).at(-1)).toBe('Du hast den Rang von Off Line geändert!');
+    expect(texts(1).at(-1)).toBe('Du hast Off Line zu Rang 1 · Aide befördert.'); // RANKNAMES 15.12.2026
     respond = () => [{ id: 900, firstname: 'Off', lastname: 'Line', fractionID: 1, fracRank: 1 }];
     executed.length = 0;
     await call('laptop_lsmc_downrank', 1, 90);

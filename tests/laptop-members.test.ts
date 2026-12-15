@@ -122,7 +122,7 @@ describe('DARKNET', () => {
     const d = lastData(3, 'laptop_darknet_setOverview') as { total: number; online: number; members: Record<string, unknown>[] };
     expect(d.total).toBe(9);
     expect(d.online).toBe(3);
-    expect(d.members).toContainEqual({ id: 300, name: 'Mem Test', rank: 3, phone: 5553, funkChannel: '42' });
+    expect(d.members).toContainEqual({ id: 300, name: 'Mem Test', rank: 3, rankname: null, phone: 5553, funkChannel: '42' }); // RANKNAMES: ohne eigene Bezeichnung null
     expect(d.members.find((m) => m.id === 100)!.funkChannel).toBe('Aus');
   });
 

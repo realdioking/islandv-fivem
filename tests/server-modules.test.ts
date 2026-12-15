@@ -63,8 +63,9 @@ describe('Modul-Manifest: Startreihenfolge', () => {
       // CRASH 15.12.2026: Asservaten-Bestand und Absturzorte
       evidence: 'Beweismittel-Bestand nicht geladen',
       'crash-sites': 'Absturzorte nicht geladen',
+      'rank-names': 'Eigene Rangbezeichnungen nicht geladen (eingebaute gelten)', // RANKNAMES 15.12.2026
     });
-    expect(manifest.LOAD_STEPS.length).toBe(65); // 58 bis 30f2db9 + army-patrol, fence-closure, community-goal (Welle 4) + lawyer-licenses + org-activity-stale + evidence, crash-sites (CRASH)
+    expect(manifest.LOAD_STEPS.length).toBe(66); // 58 bis 30f2db9 + army-patrol, fence-closure, community-goal (Welle 4) + lawyer-licenses + org-activity-stale + evidence, crash-sites (CRASH) + rank-names (RANKNAMES)
   });
 });
 

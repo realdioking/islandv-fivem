@@ -82,7 +82,7 @@
 										v-bind:key="officer.rank">
 										<div class="special_comp_db_value_mem_dutyrank">{{ officer.dutyrank }}</div>
 										<div class="special_comp_db_value_mem_name">{{ officer.name }}</div>
-										<div class="special_comp_db_value_mem_rank">Rang {{ officer.rank }}</div>
+										<div class="special_comp_db_value_mem_rank">Rang {{ officer.rank }}<span v-if="officer.rankname"> · {{ officer.rankname }}</span></div>
 										<div class="special_comp_db_value_mem_rankname">{{ officer.rankname }}</div>
 										<div class="special_comp_db_value_mem_codename">{{ officer.codename }}</div>
 										<div class="d-flex flex-row">

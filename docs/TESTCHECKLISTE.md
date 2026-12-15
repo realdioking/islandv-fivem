@@ -924,6 +924,15 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Item zwischen Tasche und Kofferraum schieben: Charakter rückt nicht nach links
 - [ ] /settings → Absturz: „MAZ jetzt auslösen“/„Heli-Absturz jetzt auslösen“ oben sichtbar; Suche „heli“ findet den Button
 
+## 62. Rangbezeichnungen (15.12.2026)
+
+- [ ] /settings → Rangbezeichnungen: Fraktion wählen, Ränge 0–12 erscheinen mit aktueller Bezeichnung
+- [ ] Bezeichnung ändern und speichern: Meldung „gespeichert“, nach erneutem Laden noch da; leeren = eingebaute Bezeichnung
+- [ ] Laptop-App der Fraktion: Übersicht und Verwaltung zeigen „Rang N · Bezeichnung“ (auch offline Mitglieder)
+- [ ] Rang + / Rang −: Ausführender, Betroffener und andere Mitglieder online bekommen eine Meldung mit Bezeichnung
+- [ ] Einstellung „Rangänderung: alle Fraktionsmitglieder benachrichtigen“ aus: nur Ausführender und Betroffener
+- [ ] Darknet Fraktion 32: Nicht-Leitung sieht keine fremden Ränge/Bezeichnungen
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

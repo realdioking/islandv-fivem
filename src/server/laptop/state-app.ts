@@ -165,7 +165,7 @@ export function createStateApp(cfg: StateAppConfig) {
     let list: Record<string, unknown>[] = [];
     const entry = (e: { id: number; name: string; accountID: number; number: number; rank: number; gtf: boolean; fmedic: boolean; online: boolean; suspend: string | null }) => ({
       rank: e.rank,
-      rankname: null,
+      rankname: rankName(F, e.rank) || null, // RANKNAMES 15.12.2026
       dutyrank: null,
       name: e.name,
       id: e.id,

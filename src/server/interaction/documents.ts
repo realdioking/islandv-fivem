@@ -1,6 +1,6 @@
 import type { Character } from '../character/character';
 import { formatGermanDate } from '../../shared/datetime';
-import { RECRUIT_RANK, RECRUIT_RANK_NAME } from '../fraction/recruit';
+import { rankName } from '../fraction/rank-name-store';
 import { CODENAME_FIELD_BY_FRACTION } from '../fraction/service-identity';
 import { cachedLawyerLicense, lawyerExpiry } from '../justice/lawyer-registry';
 
@@ -83,19 +83,8 @@ export function personalIdJson(c: Character): string {
   return JSON.stringify({ id: v.id, name, birthDate: formatGermanDate(v.birthDate), enterDate: formatGermanDate(v.enterDate), house: v.house, level: v.level });
 }
 
-const RANKS: Record<number, string[]> = {
-  1: ['Aide', 'Ambulance EMT', 'Field Paramedic', 'Registered Nurse', 'Charge Nurse', 'Medical Supervisor', 'Assistant Chief Physician', 'Chief Physician', 'Hospital Administrator', 'Deputy Medical Director', 'Medical Director', 'Surgeon General'],
-  2: ['Cadet', 'Probationary Officer', 'Officer', 'Senior Officer', 'Corporal', 'Senior Corporal', 'Sergeant', 'Lieutenant', 'Captain', 'Chief of Department', 'Deputy Chief', 'Chief of Police'],
-  3: ['Agent in Training', 'Junior Agent', 'Agent', 'Special Agent', 'Senior Agent', 'Senior Special Agent', 'Agent in Charge', 'Deputy Executive Agent', 'Executive Agent', 'Bureau Director', 'Deputy Director', 'Acting Director'],
-  4: ['Driving Trainee', 'Licensing Agent', 'Driving Instructor', 'Examiner Assistant', 'Driving Examiner', 'Senior Examiner', 'Supervisor of Training', 'Regional Coordinator', 'Deputy Director of Licensing', 'Director of Licensing', 'Deputy Inspector General', 'Chief Inspector'],
-  6: ['Legal Clerk', 'Paralegal', 'Junior Attorney', 'Attorney', 'Senior Counsel', 'Supervising Attorney', 'Assistant Chief Prosecutor', 'Chief Prosecutor', 'Deputy Attorney General', 'Attorney General', 'Chief Justice', 'Solicitor General'],
-  7: ['Private Firstclass', 'Private', 'Coporal', 'Senior Coporal', 'Sergeant', 'Master Sergeant', 'Lieutenant', 'Captain', 'Major', 'Major General', 'Lieutenant General', 'General'],
-};
-/** PersonalID.getRank */
-export function rankName(fractionId: number, rank: number): string {
-  if (rank === RECRUIT_RANK && fractionId > 0) return RECRUIT_RANK_NAME; // Rekrutenrang (12.12.2026)
-  return RANKS[fractionId]?.[rank - 1] ?? '';
-}
+/** PersonalID.getRank – RANKNAMES 15.12.2026: Tabelle und eigene Bezeichnungen in fraction/rank-name-store.ts */
+export { rankName };
 
 /** PersonalID.getSecurityRank (ab Rang 10) */
 export function clearance(fractionId: number, rank: number): string {

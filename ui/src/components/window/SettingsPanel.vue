@@ -12,10 +12,35 @@
                         {{ c.name }}
                         <span v-if="changedIn(c)" class="sp-count">{{ changedIn(c) }}</span>
                     </button>
+                    <!-- RANKNAMES 15.12.2026: eigene Rangbezeichnungen je Fraktion -->
+                    <button v-if="panel.rankEditor" :class="{ active: category === RANKS && !search }" @click="openRanks()"><span><i class="fas fa-id-badge"></i> Rangbezeichnungen</span></button>
                     <div class="sp-side-hint">Weitere Panels: <b>/rechte</b>, <b>/balance</b>, Support-Laptop → Anti-Cheat</div>
                 </div>
                 <div class="sp-body">
-                    <div v-if="!visible.length && !tools.length" class="sp-empty">Keine Einstellung gefunden.</div>
+                    <div v-if="category === RANKS && !search" class="sp-tool sp-ranks">
+                        <div class="sp-tool-head">
+                            <div class="sp-label"><i class="fas fa-id-badge"></i> Rangbezeichnungen</div>
+                            <div class="sp-meta">Fraktion wählen – alle Ränge mit aktueller Bezeichnung werden geladen. Leeres Feld = eingebaute Bezeichnung. Erscheint in Rang-Meldungen und in den Fraktions-Apps (Übersicht/Verwaltung).</div>
+                        </div>
+                        <div class="sp-tool-form">
+                            <select :value="rankFraction" @change="loadRanks(Number($event.target.value))">
+                                <option :value="0" disabled>Fraktion wählen …</option>
+                                <option v-for="fr in panel.rankEditor.fractions" :key="fr[0]" :value="fr[0]">{{ fr[1] }} ({{ fr[0] }})</option>
+                            </select>
+                            <template v-if="ranks.length">
+                                <button class="sp-btn" :disabled="!rankChanges" @click="saveRanks()">Speichern{{ rankChanges ? ' (' + rankChanges + ')' : '' }}</button>
+                                <button class="sp-btn sp-btn-plain" :disabled="!rankChanges" @click="rankDrafts = {}">Verwerfen</button>
+                            </template>
+                        </div>
+                        <div v-if="rankFraction && !ranks.length" class="sp-empty">Lade …</div>
+                        <div v-for="r in ranks" :key="r.rank" class="sp-tool-row sp-rank-row" :class="{ changed: rankDrafts[r.rank] !== undefined }">
+                            <span class="sp-rank-no">Rang {{ r.rank }}</span>
+                            <input type="text" maxlength="40" :value="rankDrafts[r.rank] !== undefined ? rankDrafts[r.rank] : (r.custom ? r.name : '')" :placeholder="r.default || 'keine Bezeichnung'" @input="draftRank(r, $event.target.value)" @keyup.enter="saveRanks()">
+                            <span class="sp-rank-def">{{ r.custom ? 'eigene' : (r.default ? 'eingebaut' : '–') }}</span>
+                            <button class="sp-reset" :disabled="!r.custom && rankDrafts[r.rank] === undefined" title="Eingebaute Bezeichnung" @click="$set(rankDrafts, r.rank, '')"><i class="fas fa-undo"></i></button>
+                        </div>
+                    </div>
+                    <div v-else-if="!visible.length && !tools.length" class="sp-empty">Keine Einstellung gefunden.</div>
                     <!-- SETTOOLS 15.12.2026: Verwaltungs-Werkzeuge der Kategorie (Server baut daraus den Admin-Befehl); SETTOOLS2: oben, auch in der Suche -->
                     <div v-for="t in tools" :key="t.key" class="sp-tool">
                         <div class="sp-tool-head">
@@ -95,7 +120,11 @@
                 drafts: {},
                 sent: {},
                 forms: this.makeForms(panel, {}),
-                confirming: ""
+                confirming: "",
+                RANKS: "__ranks",
+                rankFraction: 0,
+                ranks: [],
+                rankDrafts: {}
             }
         },
         computed: {
@@ -104,6 +133,9 @@
                 if (q) return this.panel.categories.flatMap((c) => c.settings).filter((s) => (s.label + " " + s.key).toLowerCase().includes(q))
                 const c = this.panel.categories.find((x) => x.name === this.category)
                 return c ? c.settings : []
+            },
+            rankChanges: function () {
+                return Object.keys(this.rankDrafts).length
             },
             tools: function () {
                 const q = this.search.trim().toLowerCase()
@@ -145,6 +177,32 @@
                 mp.trigger("settings_tool", t.key, a.id, JSON.stringify(this.forms[id] || {}))
                 // Text nach dem Absenden leeren (Auswahl bleibt)
                 for (const fl of a.fields) if (fl.type !== "choice" && this.forms[id]) this.forms[id][fl.name] = ""
+            },
+            openRanks: function () {
+                this.category = this.RANKS
+                this.search = ""
+            },
+            loadRanks: function (id) {
+                this.rankFraction = id
+                this.ranks = []
+                this.rankDrafts = {}
+                mp.trigger("settings_ranks_load", id)
+            },
+            /** Server: { fractionId, ranks: [{ rank, name, default, custom }] } */
+            setRanks: function (data) {
+                const d = JSON.parse(data)
+                if (d.fractionId !== this.rankFraction) return
+                this.ranks = d.ranks
+                this.rankDrafts = {}
+            },
+            draftRank: function (r, value) {
+                const current = r.custom ? r.name : ""
+                if (value.trim() === current) this.$delete(this.rankDrafts, r.rank)
+                else this.$set(this.rankDrafts, r.rank, value)
+            },
+            saveRanks: function () {
+                if (!this.rankChanges) return
+                mp.trigger("settings_ranks_save", this.rankFraction, JSON.stringify(this.rankDrafts))
             },
             changedIn: function (c) {
                 return c.settings.filter((s) => s.overridden).length
@@ -235,6 +293,11 @@
     .sp-btn.danger { background: rgba(200, 70, 70, 0.35); }
     .sp-btn.danger:hover { background: rgba(200, 70, 70, 0.6); }
     .sp-btn-plain { background: rgba(255, 255, 255, 0.08); }
+    .sp-rank-row.changed { box-shadow: inset 3px 0 0 #e0b44c; }
+    .sp-rank-no { width: 70px; font-weight: 600; font-size: 13px; }
+    .sp-rank-row input { flex: 1; background: rgba(255, 255, 255, 0.06); color: inherit; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; padding: 6px 10px; }
+    .sp-rank-def { width: 70px; font-size: 11px; color: #9a9aa6; text-align: right; }
+    .sp-ranks .sp-tool-form select { min-width: 260px; }
     .sp-foot { padding: 10px 18px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 12px; color: #8a8a96; }
 </style>
 <style scoped src="../../style/theme/gen/components/window/SettingsPanel.css"></style>

@@ -10,6 +10,7 @@ import { logAdmin } from './log';
 import { buildToolCommand, toolsByCategory } from './settings-tools';
 import { handleChat } from '../chat/chat';
 import { characterOf } from '../character/character';
+import { rankEditorFractions, rankTable, saveRankNames } from '../fraction/rank-names';
 
 /**
  * Phase 4 – Einstellungs-Panel (ROADMAP „Ingame-Admin-Panel für häufige Einstellungen“, ADR-030).
@@ -49,7 +50,8 @@ export function panelData(): string {
   const tools = toolsByCategory();
   for (const name of tools.keys()) if (!cats.has(name)) cats.set(name, []);
   const categories = [...cats].sort(([a], [b]) => a.localeCompare(b)).map(([name, settings]) => ({ name, settings: settings.sort((a, b) => a.label.localeCompare(b.label)), tools: tools.get(name) ?? [] }));
-  return JSON.stringify({ categories });
+  // RANKNAMES 15.12.2026: Bereich „Rangbezeichnungen“ (Fraktion wählen → Ränge laden → bearbeiten → speichern)
+  return JSON.stringify({ categories, rankEditor: { fractions: rankEditorFractions() } });
 }
 
 /** Wert setzen (raw null = Standard). Liefert Fehlertext oder null. */
@@ -94,4 +96,31 @@ export function registerSettingsPanel(): void {
     p.triggerEvent('settings_setData', panelData());
   }, { cost: 2 });
   onClient('settings_reset', [arg.str(64, 1)] as const, async (p, key) => answer(p, await changeSetting(p, key, null)));
+  // RANKNAMES 15.12.2026: Rangbezeichnungen je Fraktion
+  const sendRanks = (p: IvPlayer, fractionId: number) => p.triggerEvent('settings_setRanks', JSON.stringify({ fractionId, ranks: rankTable(fractionId) }));
+  onClient('settings_ranks_load', [arg.int(1, 10_000)] as const, (p, fractionId) => {
+    if (!can(p, R.settings)) return notify(p, 'red', 'Einstellungen', 'Dazu fehlt dir das Recht.');
+    sendRanks(p, fractionId);
+  });
+  onClient('settings_ranks_save', [arg.int(1, 10_000), arg.str(2048)] as const, async (p, fractionId, json) => {
+    if (!can(p, R.settings)) return notify(p, 'red', 'Einstellungen', 'Dazu fehlt dir das Recht.');
+    let names: Record<string, unknown>;
+    try {
+      const parsed: unknown = JSON.parse(json || '{}');
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('kein Objekt');
+      names = parsed as Record<string, unknown>;
+    } catch {
+      return notify(p, 'red', 'Rangbezeichnungen', 'Ungültige Eingabe.');
+    }
+    const snapshot = () => Object.fromEntries(rankTable(fractionId).map((r) => [r.rank, r.name]));
+    const before = snapshot();
+    const res = await saveRankNames(fractionId, names, p.accountId ?? 0);
+    if (typeof res === 'string') notify(p, 'red', 'Rangbezeichnungen', res);
+    else if (res === 0) notify(p, 'grey', 'Rangbezeichnungen', 'Keine Änderung.');
+    else {
+      logAdmin(p, 'Einstellungen', `${p.accountName ?? `Spieler ${p.id}`} hat ${res} Rangbezeichnung(en) der Fraktion ${fractionId} geändert.`, true, { before, after: snapshot() });
+      notify(p, 'green', 'Rangbezeichnungen', `${res} Bezeichnung(en) gespeichert – gilt ab sofort.`);
+    }
+    sendRanks(p, fractionId);
+  }, { cost: 2 });
 }
