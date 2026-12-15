@@ -18,8 +18,16 @@ export function onPressE(name: string, fn: PressEHandler, first = false): void {
   else handlers.push({ name, fn });
 }
 
-export async function pressE(p: IvPlayer, c: Character): Promise<void> {
+/**
+ * ECANCEL 15.12.2026 (Betreiber: „E bricht ab, aber es wird trotzdem durchgezogen“): Der Client schickt beim Loslassen
+ * von E zuerst press_eWeste (Abbruch) und direkt danach press_e. Ohne Sperre startete das zweite Ereignis dieselbe
+ * Aktion am selben Ort sofort neu (Verkauf, Labor, Sammeln …). Nach einem Abbruch wird E für kurze Zeit ignoriert.
+ */
+export const E_AFTER_CANCEL_MS = 800;
+
+export async function pressE(p: IvPlayer, c: Character, now = Date.now()): Promise<void> {
   if (c.chatOpen) return;
+  if (now - c.eCancelAt < E_AFTER_CANCEL_MS) return;
   if (c.inPaintball || c.fracFight) return;
   logKeypress(c.characterId, 'E');
   for (const h of handlers) {
@@ -29,4 +37,10 @@ export async function pressE(p: IvPlayer, c: Character): Promise<void> {
       log.error(`E-Handler ${h.name} fehlgeschlagen`, e);
     }
   }
+}
+
+/** Nur für Tests: einen Handler wieder entfernen */
+export function removePressEHandlerForTests(name: string): void {
+  const i = handlers.findIndex((h) => h.name === name);
+  if (i >= 0) handlers.splice(i, 1);
 }

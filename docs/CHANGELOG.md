@@ -10,10 +10,16 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
-## 15.12.2026 – Razzia: Army/GOV, Schließzeit einstellbar
+## 15.12.2026 – E-Abbruch, Item-Klick, Wegwerf-Animation
 
-- Bei einer Razzia zählen jetzt auch Army und GOV, wenn sie im Special Duty sind (Mindestzahl, Anwesende am Dealer, Meldungen). Starten dürfen weiterhin nur SAPD/FIB ab Rang 5.
-- Gleiches beim „Hehler hochnehmen“: Army/GOV im Special Duty zählen zur Mindestzahl und bekommen die Meldung; den Zugriff ordnen weiterhin SAPD/FIB an.
+- Behoben: E brach eine laufende Aktion ab, startete sie aber im selben Tastendruck sofort neu (Verkauf, Labor, Sammeln …). Nach einem Abbruch wird E jetzt kurz ignoriert.
+- Neu: Ein Klick auf ein Item im Inventar zeigt den Namen und die Aktionen (Benutzen, Teilen, Geben, Wegwerfen); Ziehen funktioniert wie bisher.
+- Behoben: Beim Wegwerfen rückte der Charakter am Ende ein Stück zur Seite (neue Ablege-Animation).
+
+## 15.12.2026 – Razzia: Army und GOV (Special Duty), Schließzeit einstellbar
+
+- Bei einer Razzia zählen jetzt auch die Army im Dienst und GOV im Special Duty (Mindestzahl, Anwesende am Dealer, Meldungen). Starten dürfen weiterhin nur SAPD/FIB ab Rang 5.
+- Gleiches beim „Hehler hochnehmen“: Army im Dienst und GOV im Special Duty zählen zur Mindestzahl und bekommen die Meldung; den Zugriff ordnen weiterhin SAPD/FIB an.
 - Die Schließzeit eines Dealers nach erfolgreicher Razzia steht jetzt in /settings → Dealer (Standard 3 Stunden).
 
 ## 15.12.2026 – Sperre bei Aktionen mit Fortschrittsbalken

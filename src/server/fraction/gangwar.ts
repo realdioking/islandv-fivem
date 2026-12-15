@@ -35,8 +35,9 @@ import { MINUTES_MS, MINUTES_S, quickTest, scaledSetting, tune, tunedSetting } f
  *   Beitritt über das Fraktionsmenü (nur wer beim Start online war): Teleport, 100 HP, Gusenberg/Advanced Rifle/
  *   Combat Pistol mit je 9000 Schuss, Schafter6 in Fraktionsfarbe. Ab 3 Teilnehmern in der Zone +1 Punkt/s.
  * - Phase 3 (ADR-026): Razzia – SAPD/FIB im Dienst ab RAID_MIN_RANK starten mit F10 an einem Händler mit Besitzer
- *   einen Kampf wie die Erpressung (Beamte beider Behörden zählen zusammen; seit 15.12.2026 auch Army/GOV im
- *   Special Duty – Mindestzahl, Wertung, Meldungen; starten dürfen weiterhin nur SAPD/FIB). Gewinnt der Staat, wird der Händler
+ *   einen Kampf wie die Erpressung (Beamte beider Behörden zählen zusammen; seit 15.12.2026 auch Army im
+ *   Dienst und GOV im Special Duty – Mindestzahl, Wertung, Meldungen; starten dürfen weiterhin nur SAPD/FIB).
+ *   Gewinnt der Staat, wird der Händler
  *   neutral, verliert seine Heat und ist einige Stunden geschlossen. Neutrale, offene Händler übernimmt eine Gang
  *   per F10 direkt (Erpressung ohne Kampf, gleiche Grenzen wie beim Angriff).
  * - Ende: Verteidiger behält bei Gleichstand. Beide Fraktionen 3 h ohne Angriff/Verteidigung.
@@ -88,11 +89,14 @@ const DAY = 86_400_000;
 export const RAID_MIN_RANK = 5;
 const POLICE: readonly number[] = [Fraction.SAPD, Fraction.FIB];
 export const policeOnDuty = () => [...characters.values()].filter((c) => POLICE.includes(c.fractionId) && c.duty && !c.aduty && isConnected(c.player));
-/** RAZZIAARMY 15.12.2026 (Betreiber): Army und GOV (DOJ) zählen bei der Razzia nur im Special Duty – dann gehören sie eindeutig dazu */
-const RAID_SPECIAL_FRACTIONS: readonly number[] = [Fraction.ARMY, Fraction.DOJ];
+/**
+ * RAZZIAARMY 15.12.2026 (Betreiber): Bei Razzia und Hehler-Zugriff zählt die Army wie SAPD/FIB als Mitglied im Dienst,
+ * GOV (DOJ) nur im Special Duty – dann gehört sie eindeutig dazu.
+ */
+const RAID_DUTY_FRACTIONS: readonly number[] = [Fraction.SAPD, Fraction.FIB, Fraction.ARMY];
 export const isRaidForce = (c: Pick<Character, 'fractionId' | 'duty' | 'specialduty' | 'aduty'>): boolean =>
-  c.duty && !c.aduty && (POLICE.includes(c.fractionId) || (RAID_SPECIAL_FRACTIONS.includes(c.fractionId) && c.specialduty));
-/** Staatskräfte der Razzia: SAPD/FIB im Dienst, Army/GOV im Special Duty (Start bleibt SAPD/FIB vorbehalten) */
+  c.duty && !c.aduty && (RAID_DUTY_FRACTIONS.includes(c.fractionId) || (c.fractionId === Fraction.DOJ && c.specialduty));
+/** Staatskräfte der Razzia: SAPD/FIB/Army im Dienst, GOV im Special Duty (Start bleibt SAPD/FIB vorbehalten) */
 export const raidForces = () => [...characters.values()].filter((c) => isRaidForce(c) && isConnected(c.player));
 
 export interface Spawn extends Vec3 {
@@ -288,7 +292,7 @@ export function pressF10Raid(p: IvPlayer, c: Character, now = new Date()): boole
     else if (d.owningFractionId <= 0) red('Dieser Dealer arbeitet für niemanden – hier gibt es nichts zu zerschlagen.');
     else if ([...dealerFights.values()].some((f) => f.dealerId === d.id)) red('Um diesen Dealer wird bereits gekämpft!');
     else if (isInGangwar(d.owningFractionId)) red('Die Besitzer sind gerade in einem anderen Kampf!');
-    else if (raidForces().length < minRaidOfficers()) red(`Für eine Razzia müssen mindestens ${minRaidOfficers()} Beamte im Dienst sein (SAPD/FIB, Army/GOV im Special Duty)!`);
+    else if (raidForces().length < minRaidOfficers()) red(`Für eine Razzia müssen mindestens ${minRaidOfficers()} Beamte im Dienst sein (SAPD/FIB/Army, GOV im Special Duty)!`);
     else if (memberAmount(d.owningFractionId) < minDefenders()) red('Von den Besitzern ist niemand da!');
     else startRaid(c, d, now);
     return true;
@@ -492,7 +496,7 @@ function sweepVehicles(fight: ShopFight): void {
 }
 
 /** Anwesende einer Seite: Abstand, lebend, nicht im Admindienst; Schutzgeld zusätzlich im Kampf und in der Dimension */
-/** Phase 3 Razzia: Staatskräfte (SAPD/FIB im Dienst, Army/GOV im Special Duty) in Dimension 0 am Händler */
+/** Phase 3 Razzia: Staatskräfte (SAPD/FIB/Army im Dienst, GOV im Special Duty) in Dimension 0 am Händler */
 const presentPolice = (center: Vec3) => raidForces().filter((m) => !m.dead && m.player.dimension === 0 && d3(m.player.position, center) <= S.dealerDistance.get()).length;
 
 function present(fractionId: number, center: Vec3, distance: number, bucket: number, needFight: boolean): number {

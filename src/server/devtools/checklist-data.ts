@@ -4333,29 +4333,54 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
-   "title": "54. Razzia: Army/GOV im Special Duty, Schließzeit in /settings (15.12.2026)",
+   "title": "54. Razzia: Army im Dienst, GOV im Special Duty, Schließzeit in /settings (15.12.2026)",
    "groups": [
     {
      "title": "",
      "items": [
       {
-       "id": "1atvy8h",
-       "text": "Army oder GOV im **Special Duty** zählt bei der Razzia zur Mindestzahl (4) und als Anwesender am Dealer (Punkte); im normalen Dienst zählt er nicht",
+       "id": "inxvb7",
+       "text": "Army im Dienst oder GOV im **Special Duty** zählt bei der Razzia zur Mindestzahl (4) und als Anwesender am Dealer (Punkte); GOV im normalen Dienst zählt nicht",
        "done": false
       },
       {
-       "id": "4nk5wz",
-       "text": "Army/GOV im Special Duty sieht Blip, Meldungen und Punktestand der Razzia; F10 am Dealer startet für sie keine Razzia",
+       "id": "1hy4nuu",
+       "text": "Army/GOV (wenn sie zählen) sehen Blip, Meldungen und Punktestand der Razzia; F10 am Dealer startet für Army/GOV keine Razzia",
        "done": false
       },
       {
-       "id": "5blq6b",
-       "text": "Hehler hochnehmen: Army/GOV im Special Duty zählen zur Mindestzahl (4) und bekommen die Meldung „Hehler hochgenommen“; F10 am Hehler löst bei ihnen nichts aus",
+       "id": "y0fxri",
+       "text": "Hehler hochnehmen: Army im Dienst und GOV im Special Duty zählen zur Mindestzahl (4) und bekommen die Meldung „Hehler hochgenommen“; F10 am Hehler löst bei ihnen nichts aus",
        "done": false
       },
       {
        "id": "1cfpi9f",
        "text": "/settings → Dealer: „Dealer nach erfolgreicher Razzia geschlossen für (Stunden)“ – geänderter Wert gilt für die nächste erfolgreiche Razzia",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "55. E-Abbruch, Item-Klick, Wegwerf-Animation (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "lijtdy",
+       "text": "Dealer-/Item-Verkauf, Labor, Schlosswechsel, Item-Nutzung: E bricht ab und die Aktion startet NICHT sofort neu; ein zweites E danach startet sie wieder",
+       "done": false
+      },
+      {
+       "id": "1msw3ef",
+       "text": "Klick auf ein Item (ohne Ziehen) zeigt Namen + Benutzen/Teilen/Geben/Wegwerfen; Ziehen auf ein anderes Feld verschiebt wie bisher; Doppelklick benutzt (beide Designs)",
+       "done": false
+      },
+      {
+       "id": "9ju6yc",
+       "text": "Wegwerfen: Charakter legt das Item ab und steht danach an derselben Stelle (kein Versatz nach links)",
        "done": false
       }
      ]

@@ -56,10 +56,17 @@ export async function openInventory(p: IvPlayer, c: Character, ownInv = true, ac
 export { refreshInventory } from './view';
 import { refreshInventory } from './view';
 
+/**
+ * Wegwerf-Animation. DROPANIM 15.12.2026 (Betreiber: „beim Beenden rückt der Charakter ein Stück nach links“):
+ * Bisher anim@mp_snowball/pickup_snowball mit Flag 15 (Schleife, letztes Bild halten) – die Animation dreht und
+ * verschiebt den Körper, beim Beenden sprang er auf die Kapselposition zurück. Jetzt die Ablege-Animation
+ * pickup_object/putdown_low, einmal abgespielt (Flag 0) ohne Versatz, danach weich ausgeblendet.
+ */
+export const DROP_ANIM = { dict: 'pickup_object', name: 'putdown_low', flag: 0, ms: 1200 } as const;
 function pickupAnimation(c: Character, ignoreItemUse = false): void {
   if (GetVehiclePedIsIn(c.player.ped, false) !== 0) return;
-  playAnimation(c, 'anim@mp_snowball', 'pickup_snowball', { flag: 15, duration: 1500, freeze: true, ignoreitemuse: ignoreItemUse });
-  setTimeout(() => stopAnimation(c), 1500);
+  playAnimation(c, DROP_ANIM.dict, DROP_ANIM.name, { flag: DROP_ANIM.flag, duration: DROP_ANIM.ms, freeze: true, ignoreitemuse: ignoreItemUse });
+  setTimeout(() => stopAnimation(c), DROP_ANIM.ms);
 }
 
 /** inventory_moveItem: Ziel prüfen → aus Quelle nehmen → ins Ziel legen */

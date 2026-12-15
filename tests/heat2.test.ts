@@ -21,9 +21,9 @@ vi.mock('../src/server/fraction/gangwar', () => ({
   RAID_MIN_RANK: 5,
   minRaidOfficers: () => 4,
   raidForces: () => Array.from({ length: officersOnDuty }),
-  // wie gangwar.isRaidForce: SAPD/FIB im Dienst, Army/GOV nur im Special Duty
+  // wie gangwar.isRaidForce: SAPD/FIB/Army im Dienst, GOV nur im Special Duty
   isRaidForce: (c: { fractionId: number; duty: boolean; aduty: boolean; specialduty?: boolean }) =>
-    c.duty && !c.aduty && ([2, 3].includes(c.fractionId) || ([6, 7].includes(c.fractionId) && !!c.specialduty)),
+    c.duty && !c.aduty && ([2, 3, 7].includes(c.fractionId) || (c.fractionId === 6 && !!c.specialduty)),
 }));
 type Pt = { id: number; name: string; pos: { x: number; y: number; z: number }; heading: number; pedId: number | null };
 let points: Pt[] = [];
@@ -57,7 +57,7 @@ const civ = mkChar(3, 0);
 const gang = mkChar(4, 12);
 const offDuty = mkChar(5, 2, { duty: false, fracRank: 10 });
 const admin = mkChar(6, 2, { duty: true, aduty: true, fracRank: 10 });
-const army = mkChar(7, 7, { duty: true, specialduty: true, fracRank: 10 }); // Army im Special Duty
+const army = mkChar(7, 7, { duty: true, fracRank: 10 }); // Army im Dienst
 const A: Pt = { id: 1, name: 'Hafen', pos: { x: 100, y: 100, z: 10 }, heading: 0, pedId: 11 };
 const B: Pt = { id: 2, name: 'Wüste', pos: { x: 3000, y: 3000, z: 30 }, heading: 0, pedId: 12 };
 const T0 = 1_000_000_000_000;

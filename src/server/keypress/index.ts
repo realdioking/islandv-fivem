@@ -160,6 +160,7 @@ export function registerKeypress(): void {
   onKey('press_eWeste', (p, c) => {
     if (!c.itemUse) return;
     c.itemUse = false;
+    c.eCancelAt = Date.now(); // ECANCEL: das folgende press_e desselben Tastendrucks startet nichts neu
     c.task += 1;
     stopAnimationSmooth(c);
     p.triggerEvent('progress_visible', false);

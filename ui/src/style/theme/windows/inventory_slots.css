@@ -18,6 +18,6 @@ body.theme-new .slot_amount { color: var(--iv-text); }
 body.theme-new .slot_menu { background: var(--iv-surface-2); border: 1px solid var(--iv-border-strong); border-radius: var(--iv-radius-s); box-shadow: var(--iv-shadow); }
 body.theme-new .slot_menu_entry { color: var(--iv-text); }
 body.theme-new .slot_menu_entry:hover { background: rgba(var(--iv-accent-rgb), 0.18); }
-body.theme-new .slot_menu_title { color: rgba(var(--iv-text-rgb), 0.6); border-bottom-color: var(--iv-border); }
+body.theme-new .slot_menu_title { color: var(--iv-text); font-weight: 600; border-bottom-color: var(--iv-border); }
 body.theme-new .slot_trash { border: 1px dashed rgba(var(--iv-danger-rgb), 0.6); background: rgba(var(--iv-danger-rgb), 0.08); border-radius: var(--iv-radius-s); color: #fecaca; }
 body.theme-new .slot_trash_active { background: rgba(var(--iv-danger-rgb), 0.28); color: #fff; }

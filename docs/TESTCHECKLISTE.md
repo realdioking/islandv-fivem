@@ -863,12 +863,18 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] E bricht ab („Verkauf abgebrochen.“), danach sofort wieder frei; nach regulärem Ende ebenfalls frei
 - [ ] Gleiches bei Item-Verkäufer (Rohstoffe), Labor aufbrechen, Schlösser wechseln, Reparatur-Kit/GPS/Alarmanlage/Peilsender/Detektor, Verbandskasten: Telefon/Tablet öffnen und schließen → weiterhin gesperrt; E bricht ab und gibt sofort frei
 
-## 54. Razzia: Army/GOV im Special Duty, Schließzeit in /settings (15.12.2026)
+## 54. Razzia: Army im Dienst, GOV im Special Duty, Schließzeit in /settings (15.12.2026)
 
-- [ ] Army oder GOV im **Special Duty** zählt bei der Razzia zur Mindestzahl (4) und als Anwesender am Dealer (Punkte); im normalen Dienst zählt er nicht
-- [ ] Army/GOV im Special Duty sieht Blip, Meldungen und Punktestand der Razzia; F10 am Dealer startet für sie keine Razzia
-- [ ] Hehler hochnehmen: Army/GOV im Special Duty zählen zur Mindestzahl (4) und bekommen die Meldung „Hehler hochgenommen“; F10 am Hehler löst bei ihnen nichts aus
+- [ ] Army im Dienst oder GOV im **Special Duty** zählt bei der Razzia zur Mindestzahl (4) und als Anwesender am Dealer (Punkte); GOV im normalen Dienst zählt nicht
+- [ ] Army/GOV (wenn sie zählen) sehen Blip, Meldungen und Punktestand der Razzia; F10 am Dealer startet für Army/GOV keine Razzia
+- [ ] Hehler hochnehmen: Army im Dienst und GOV im Special Duty zählen zur Mindestzahl (4) und bekommen die Meldung „Hehler hochgenommen“; F10 am Hehler löst bei ihnen nichts aus
 - [ ] /settings → Dealer: „Dealer nach erfolgreicher Razzia geschlossen für (Stunden)“ – geänderter Wert gilt für die nächste erfolgreiche Razzia
+
+## 55. E-Abbruch, Item-Klick, Wegwerf-Animation (15.12.2026)
+
+- [ ] Dealer-/Item-Verkauf, Labor, Schlosswechsel, Item-Nutzung: E bricht ab und die Aktion startet NICHT sofort neu; ein zweites E danach startet sie wieder
+- [ ] Klick auf ein Item (ohne Ziehen) zeigt Namen + Benutzen/Teilen/Geben/Wegwerfen; Ziehen auf ein anderes Feld verschiebt wie bisher; Doppelklick benutzt (beide Designs)
+- [ ] Wegwerfen: Charakter legt das Item ab und steht danach an derselben Stelle (kein Versatz nach links)
 
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)

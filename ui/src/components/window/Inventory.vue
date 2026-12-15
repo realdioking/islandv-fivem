@@ -2222,7 +2222,14 @@
                     if (!tl || tl.list) return this.slotToLegacy(src, t.panel);
                 }
                 if (!t && this.newInv != -1 && this.newInv != src.panel) return this.slotToLegacy(src, this.newInv);
-                if (!t || (t.panel === src.panel && t.slot === src.slot)) return this.resetSlotDrag();
+                if (!t) return this.resetSlotDrag();
+                if (t.panel === src.panel && t.slot === src.slot) {
+                    // 15.12.2026 (Betreiber): Klick auf ein Item zeigt Name und Aktionen (Benutzen, Wegwerfen …)
+                    var clicked = { panel: src.panel, slot: src.slot, itemId: src.itemId, amount: src.amount, item: this.draggeditem && this.draggeditem.name ? this.draggeditem : null };
+                    this.resetSlotDrag();
+                    if (clicked.itemId > 0) this.slotMenuOpen(clicked, event);
+                    return;
+                }
                 this.slotTarget = t;
                 if (t.panel !== src.panel) {
                     this.oldInv = src.panel;

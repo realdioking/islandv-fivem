@@ -25,7 +25,7 @@ import { fenceAt, fencePoints, type FencePoint } from './fence';
  *     Standort selbst (Subjekt `h:<Standort-ID>`) heat.fencePointPer1000 – die Spur sammelt sich am Ort aus ALLEN
  *     Verkäufen. Beide Tipps/Razzia-Hinweise (heat.ts) zeigen den Hehler-Ort als Gebiet und nennen „Hehlerei“.
  * (b) „Hehler hochnehmen“: SAPD/FIB im Dienst (nicht im Admindienst), Rang ≥ RAID_MIN_RANK, am Hehler (fenceAt,
- *     2 m, Dimension 0), mindestens gangwar.raidMinOfficers Beamte im Dienst (seit 15.12.2026 inkl. Army/GOV im Special Duty) (dieselben Regeln/Funktionen wie die
+ *     2 m, Dimension 0), mindestens gangwar.raidMinOfficers Beamte im Dienst (seit 15.12.2026 inkl. Army, GOV nur im Special Duty) (dieselben Regeln/Funktionen wie die
  *     Dealer-Razzia in fraction/gangwar.ts) und für DIESEN Standort ist ein Tipp aktiv (Heat-Stufe ≥ 1) → F10.
  *     Folge: Standort für fence.bustClosed Stunden geschlossen (Ped verschwindet), Heat des Standorts 0. Die Heat der
  *     Verkäufer sinkt NICHT (Betreiberauftrag).
@@ -143,8 +143,8 @@ export function fenceBustBlocked(c: Character, point: FencePoint, now = Date.now
   if (c.fracRank < RAID_MIN_RANK) return `Einen Zugriff darfst du erst ab Rang ${RAID_MIN_RANK} anordnen!`;
   if (isFenceClosed(point.id, now)) return 'Hier ist niemand mehr – der Hehler ist schon weg.';
   if (!tipActive(point.id)) return 'Ihr habt nichts gegen ihn in der Hand – erst ein Hinweis auf Hehlerei an diesem Ort rechtfertigt den Zugriff.';
-  // RAZZIAARMY 15.12.2026: Army/GOV im Special Duty zählen mit (wie bei der Dealer-Razzia); anordnen nur SAPD/FIB
-  if (raidForces().length < minRaidOfficers()) return `Für einen Zugriff müssen mindestens ${minRaidOfficers()} Beamte im Dienst sein (SAPD/FIB, Army/GOV im Special Duty)!`;
+  // RAZZIAARMY 15.12.2026: Army im Dienst und GOV im Special Duty zählen mit (wie bei der Dealer-Razzia); anordnen nur SAPD/FIB
+  if (raidForces().length < minRaidOfficers()) return `Für einen Zugriff müssen mindestens ${minRaidOfficers()} Beamte im Dienst sein (SAPD/FIB/Army, GOV im Special Duty)!`;
   return null;
 }
 

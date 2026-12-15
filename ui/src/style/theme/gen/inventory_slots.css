@@ -33,6 +33,5 @@ body.theme-new .slot_menu_entry:hover {
   background: rgba(var(--iv-accent-rgb), 0.2);
 }
 body.theme-new .slot_menu_title {
-  color: rgba(var(--iv-text-rgb), 0.6);
   border-bottom: 0.1vh solid rgba(var(--iv-text-rgb), 0.15);
 }

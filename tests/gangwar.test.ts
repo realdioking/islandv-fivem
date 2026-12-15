@@ -267,7 +267,7 @@ describe('Phase 3: Razzia des Staats und neutrale Händler', () => {
     cops[0]!.fracRank = 5;
     cops[3]!.duty = false;
     startRaid();
-    expect(notes(7)).toContain('Für eine Razzia müssen mindestens 4 Beamte im Dienst sein (SAPD/FIB, Army/GOV im Special Duty)!');
+    expect(notes(7)).toContain('Für eine Razzia müssen mindestens 4 Beamte im Dienst sein (SAPD/FIB/Army, GOV im Special Duty)!');
     cops[3]!.duty = true;
     D.dealerById(2)!.owningFractionId = 0;
     startRaid();
@@ -304,13 +304,13 @@ describe('Phase 3: Razzia des Staats und neutrale Händler', () => {
     expect(notes(4)).toContain('Der Dealer hat nach einer Razzia dicht gemacht!');
     expect(d.owningFractionId).toBe(0);
   });
-  it('RAZZIAARMY: Army/GOV zählen nur im Special Duty (Mindestzahl, Punkte, Meldungen); starten dürfen sie nicht', async () => {
+  it('RAZZIAARMY: Army zählt im Dienst, GOV nur im Special Duty (Mindestzahl, Punkte, Meldungen); starten dürfen sie nicht', async () => {
     const C = cops[3]!;
-    C.fractionId = 7; // Army im normalen Dienst → zählt nicht
+    C.fractionId = 6; // GOV im normalen Dienst → zählt nicht
     startRaid();
     expect(notes(7).at(-1)).toContain('mindestens 4 Beamte');
     expect(G.dealerFights.size).toBe(0);
-    C.specialduty = true;
+    C.fractionId = 7; // Army im normalen Dienst → zählt
     expect(G.isRaidForce(C)).toBe(true);
     expect(G.isRaidForce({ fractionId: 6, duty: true, specialduty: true, aduty: false })).toBe(true); // GOV
     expect(G.isRaidForce({ fractionId: 6, duty: true, specialduty: false, aduty: false })).toBe(false);

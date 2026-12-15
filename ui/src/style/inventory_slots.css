@@ -87,7 +87,7 @@
     pointer-events: none;
 }
 
-/* Kontextmenü (Rechtsklick auf einen Slot) – in Inventory.vue */
+/* Aktionsmenü (Klick oder Rechtsklick auf einen Slot) – in Inventory.vue */
 .slot_menu {
     position: fixed;
     z-index: 2000;
@@ -111,8 +111,9 @@
     background: rgba(79, 153, 195, 0.2);
 }
 .slot_menu_title {
-    font-size: 1vh;
-    color: rgba(175, 194, 208, 0.6);
+    font-size: 1.2vh;
+    font-weight: 600;
+    color: #d6e2ec;
     padding: 0.2vh 1.2vh 0.4vh 1.2vh;
     border-bottom: 0.1vh solid rgba(175, 194, 208, 0.15);
     margin-bottom: 0.3vh;

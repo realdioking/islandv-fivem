@@ -249,6 +249,8 @@ export class Character {
   animation = false;
   animationLoop = false;
   itemUse = false;
+  /** ECANCEL 15.12.2026: Zeitpunkt des letzten E-Abbruchs (press_eWeste) – das E desselben Tastendrucks startet nichts neu */
+  eCancelAt = 0;
   currentAnimDict: string | null = null;
   currentAnimName: string | null = null;
   /** CharacterHandler.Task – Zähler, mit dem laufende Item-Aktionen abgebrochen werden */

@@ -161,6 +161,26 @@ describe('Tasten (PLY-06)', () => {
     expect(to(2, 'Client:StopAnimInstant')).toHaveLength(0);
   });
 
+  it('ECANCEL: nach dem Abbruch startet das E desselben Tastendrucks keine Aktion neu, später wieder', async () => {
+    const PE = await import('../src/server/keypress/press-e');
+    let started = 0;
+    PE.onPressE('test-ecancel', () => {
+      started++;
+      return true;
+    }, true);
+    c2.itemUse = true;
+    await press(2, 'press_eWeste');
+    await PE.pressE(c2.player, c2, c2.eCancelAt + 100);
+    expect(started).toBe(0);
+    await PE.pressE(c2.player, c2, c2.eCancelAt + PE.E_AFTER_CANCEL_MS + 1);
+    expect(started).toBe(1);
+    // ohne laufende Aktion: E ist kein Abbruch und sperrt nichts
+    const before = c2.eCancelAt;
+    await press(2, 'press_eWeste');
+    expect(c2.eCancelAt).toBe(before);
+    PE.removePressEHandlerForTests('test-ecancel');
+  });
+
   it('ACTIONLOCK: E löst die Aktionssperre sofort; Animation mit freeze sperrt und entsperrt beide Wege', async () => {
     c2.itemUse = true;
     await press(2, 'press_eWeste');
