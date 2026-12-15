@@ -1,0 +1,134 @@
+/* SLOTINV Phase 3 (15.12.2026) – Slot-Raster im Inventar, altes Design (Standard). 5 Spalten in der 35vh breiten Spalte. */
+.slot_grid {
+    padding: 0.6vh 0.6vh 0.8vh 0.6vh;
+    user-select: none;
+}
+.slot_head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 1vh;
+    color: rgba(175, 194, 208, 0.8);
+    padding: 0 0.2vh 0.5vh 0.2vh;
+}
+.slot_head_full {
+    color: #e0a050;
+}
+.slot_head_overflow {
+    color: #e05050;
+}
+.slot_cells {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0.5vh;
+}
+.slot_cell {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    min-height: 6vh;
+    background: rgba(0, 0, 0, 0.25);
+    border: 0.1vh dashed rgba(175, 194, 208, 0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+.slot_cell_filled {
+    border-style: solid;
+    border-color: rgba(175, 194, 208, 0.25);
+    cursor: grab;
+}
+.slot_cell:hover {
+    background: rgba(0, 0, 0, 0.4);
+}
+.slot_cell_quick {
+    border-color: rgba(79, 153, 195, 0.6);
+    background: rgba(79, 153, 195, 0.1);
+}
+.slot_cell_overflow {
+    border-color: rgba(224, 80, 80, 0.8);
+    background: rgba(224, 80, 80, 0.15);
+}
+.slot_cell_target {
+    border-color: rgba(113, 189, 122, 0.9);
+    background: rgba(113, 189, 122, 0.18);
+}
+.slot_cell_source {
+    opacity: 0.45;
+}
+.slot_grid_readonly .slot_cell_filled {
+    cursor: default;
+}
+.slot_img {
+    max-width: 78%;
+    max-height: 78%;
+    pointer-events: none;
+}
+.slot_unknown {
+    color: rgba(175, 194, 208, 0.6);
+    font-size: 2vh;
+}
+.slot_amount {
+    position: absolute;
+    right: 0.4vh;
+    bottom: 0.2vh;
+    font-size: 1.1vh;
+    font-weight: bold;
+    color: #fff;
+    text-shadow: 0 0 0.3vh #000;
+    pointer-events: none;
+}
+.slot_key {
+    position: absolute;
+    left: 0.4vh;
+    top: 0.1vh;
+    font-size: 1.4vh;
+    font-weight: bold;
+    color: #4f99c3;
+    pointer-events: none;
+}
+
+/* Kontextmenü (Rechtsklick auf einen Slot) – in Inventory.vue */
+.slot_menu {
+    position: fixed;
+    z-index: 2000;
+    min-width: 14vh;
+    background: rgba(26, 27, 31, 0.97);
+    border: 0.1vh solid rgba(175, 194, 208, 0.3);
+    padding: 0.4vh 0;
+    box-shadow: 0 0.5vh 1vh rgba(0, 0, 0, 0.5);
+}
+.slot_menu_entry {
+    display: block;
+    width: 100%;
+    background: transparent;
+    border: 0;
+    text-align: left;
+    padding: 0.5vh 1.2vh;
+    font-size: 1.2vh;
+    color: #afc2d0;
+}
+.slot_menu_entry:hover {
+    background: rgba(79, 153, 195, 0.2);
+}
+.slot_menu_title {
+    font-size: 1vh;
+    color: rgba(175, 194, 208, 0.6);
+    padding: 0.2vh 1.2vh 0.4vh 1.2vh;
+    border-bottom: 0.1vh solid rgba(175, 194, 208, 0.15);
+    margin-bottom: 0.3vh;
+}
+
+/* Ablagefläche „Wegwerfen“ beim Ziehen eines Slots – in Inventory.vue */
+.slot_trash {
+    margin: 0 0.6vh 0.6vh 0.6vh;
+    padding: 0.8vh;
+    text-align: center;
+    font-size: 1.2vh;
+    color: #e0a0a0;
+    border: 0.1vh dashed rgba(224, 80, 80, 0.6);
+    background: rgba(224, 80, 80, 0.08);
+}
+.slot_trash_active {
+    background: rgba(224, 80, 80, 0.3);
+    color: #fff;
+}

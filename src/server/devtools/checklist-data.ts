@@ -4168,6 +4168,61 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "50. Slot-Inventar: Raster-Oberfläche (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1v0mwxa",
+       "text": "I-Taste: Tasche als Raster (5 Spalten, 25 Plätze), Kopf „belegt / gesamt Plätze“, die ersten drei Felder mit . , - beschriftet (altes und neues Design, /settings → Design)",
+       "done": false
+      },
+      {
+       "id": "ecvxha",
+       "text": "Ziehen innerhalb der Tasche: verschieben auf leeres Feld, zusammenführen auf gleiches Item, Tausch mit anderem Item; Anordnung bleibt nach Neuöffnen und nach Relog",
+       "done": false
+      },
+      {
+       "id": "1y1uveh",
+       "text": "Umschalt+Ziehen und Rechtsklick → Teilen: Mengen-Dialog, geteilter Stapel landet im Zielfeld bzw. im ersten freien Feld",
+       "done": false
+      },
+      {
+       "id": "1w181kk",
+       "text": "Ziehen in Rucksack/Kofferraum/Lager/Spind/Haus/Handschuhfach auf ein bestimmtes Feld: Mengen-Dialog, Item landet genau dort; belegtes Feld mit anderem Item: „Der Platz ist belegt!“",
+       "done": false
+      },
+      {
+       "id": "1jag63m",
+       "text": "Doppelklick bzw. Rechtsklick → Benutzen (nur Tasche, nur benutzbare Items); Ziehen auf „Wegwerfen“ und Rechtsklick → Wegwerfen: Mengen-Dialog, nur aus diesem Feld",
+       "done": false
+      },
+      {
+       "id": "hoiqau",
+       "text": "Beweismittel (Hülsen): jedes Feld zeigt beim Überfahren seinen eigenen Beweistext",
+       "done": false
+      },
+      {
+       "id": "1seltpi",
+       "text": "Durchsuchen (fremdes Inventar): Raster nur lesend, Wegwerfen/Entziehen wie bisher; Geben-Modus: Rechtsklick → Geben",
+       "done": false
+      },
+      {
+       "id": "13nqisb",
+       "text": "Labor-Loot, Szenario-Lager, Staatsbank, Flecca: weiterhin Liste; Ziehen zwischen Liste und Raster funktioniert",
+       "done": false
+      },
+      {
+       "id": "a6g9um",
+       "text": "Erst nach diesen Tests: /settings → Inventar → „Slot-Limits durchsetzen“ an; volle Tasche (25 Plätze) lehnt ein 26. Item ab, Überlauf-Felder rot",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

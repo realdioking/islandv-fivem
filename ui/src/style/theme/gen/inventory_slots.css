@@ -1,0 +1,38 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/inventory_slots.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .slot_head {
+  color: rgba(var(--iv-text-rgb), 0.8);
+}
+body.theme-new .slot_cell {
+  border: 0.1vh dashed rgba(var(--iv-text-rgb), 0.15);
+}
+body.theme-new .slot_cell_filled {
+  border-color: rgba(var(--iv-text-rgb), 0.25);
+}
+body.theme-new .slot_cell_quick {
+  border-color: rgba(var(--iv-accent-rgb), 0.6);
+  background: rgba(var(--iv-accent-rgb), 0.1);
+}
+body.theme-new .slot_cell_target {
+  border-color: rgba(var(--iv-success-rgb), 0.9);
+  background: rgba(var(--iv-success-rgb), 0.18);
+}
+body.theme-new .slot_unknown {
+  color: rgba(var(--iv-text-rgb), 0.6);
+}
+body.theme-new .slot_key {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .slot_menu {
+  background: rgba(var(--iv-surface-rgb), 0.97);
+  border: 0.1vh solid rgba(var(--iv-text-rgb), 0.3);
+}
+body.theme-new .slot_menu_entry {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .slot_menu_entry:hover {
+  background: rgba(var(--iv-accent-rgb), 0.2);
+}
+body.theme-new .slot_menu_title {
+  color: rgba(var(--iv-text-rgb), 0.6);
+  border-bottom: 0.1vh solid rgba(var(--iv-text-rgb), 0.15);
+}

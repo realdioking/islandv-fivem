@@ -10,6 +10,13 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Slot-Inventar Phase 3 (Raster-Oberfläche)
+
+- Neu: Das Inventar zeigt Tasche, Rucksack, Kofferraum, Lager, Spinde, Haus, Werkbank und Handschuhfach als Raster mit Plätzen (altes und neues Design).
+- Ziehen verschiebt, stapelt zusammen oder tauscht; Umschalt+Ziehen oder Rechtsklick teilt; Doppelklick benutzt; Ziehen auf „Wegwerfen“ wirft weg.
+- Die ersten drei Taschenplätze tragen die Schnelltasten . , - (Tasten selbst folgen mit Phase 4).
+- Die Platz-Grenzen sind noch aus; einschalten in /settings → Inventar → „Slot-Limits durchsetzen“, sobald das Raster ingame geprüft ist.
+
 ## 15.12.2026 – Slot-Inventar Phase 2 (Slot-Events)
 
 - Neu (noch nicht sichtbar): Der Server versteht jetzt Slot-Vorgänge: verschieben, teilen, zusammenführen und tauschen in einen bestimmten Slot, wegwerfen und benutzen aus einem bestimmten Slot. Alle bisherigen Prüfungen gelten weiter (offenes Lager, Gewicht, Fesseln, Tausch-Reservierungen usw.). Die Oberfläche dazu kommt mit Phase 3.

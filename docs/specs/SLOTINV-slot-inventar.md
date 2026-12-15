@@ -1,6 +1,6 @@
 # SLOTINV – Slot-Inventar mit Schnelltasten (Konzept, 15.12.2026)
 
-Status: **Phase 1 implementiert (15.12.2026)** – Server-Kern (`inventory/slot-layout.ts`, `slot-store.ts`, `slot-config.ts`), Migration V101, Anbindung an `ItemBag`/`CharacterInventory`/Tasche/Rucksack/Geben, Tests `tests/slot-inventory.test.ts`. Limits erst mit `inventory.slotsEnforced` (aus bis Phase 3). **Phase 2 implementiert (15.12.2026):** `inventory/slot-events.ts` (inventory_moveSlot/dropSlot/useSlot über die bestehenden Wege mit Slot-Hinweisen `SlotLayout.setHints`), Slot-Anordnung im Inventar-JSON (`slotLayouts`), Client-Weiterleitung, Tests in `tests/inventory-flow.test.ts`. Phasen 3–5 offen. Entscheidung: ADR-042.
+Status: **Phase 1 implementiert (15.12.2026)** – Server-Kern (`inventory/slot-layout.ts`, `slot-store.ts`, `slot-config.ts`), Migration V101, Anbindung an `ItemBag`/`CharacterInventory`/Tasche/Rucksack/Geben, Tests `tests/slot-inventory.test.ts`. Limits erst mit `inventory.slotsEnforced` (aus bis Phase 3). **Phase 2 implementiert (15.12.2026):** `inventory/slot-events.ts` (inventory_moveSlot/dropSlot/useSlot über die bestehenden Wege mit Slot-Hinweisen `SlotLayout.setHints`), Slot-Anordnung im Inventar-JSON (`slotLayouts`), Client-Weiterleitung, Tests in `tests/inventory-flow.test.ts`. **Phase 3 implementiert (15.12.2026):** Raster `ui/src/components/window/inventory/SlotGrid.vue` in `Inventory.vue` für Tasche, Rucksack, Kofferraum, Fraktionslager, Camper, Lager/Spind, Werkbank/Labor, Haus, Ausbau-Lager und Handschuhfach; CSS alt `style/inventory_slots.css`, neu `theme/windows/inventory_slots.css`; Tests `tests/ui-slotgrid.test.ts`. `inventory.slotsEnforced` bleibt bis zum Ingame-Test aus (Betreiber schaltet in /settings ein). Phasen 4–5 offen. Entscheidung: ADR-042.
 
 ## 1. Auftrag und Entscheidungen
 
@@ -195,7 +195,7 @@ Grobe Größe: Server ca. 800–1200 Zeilen inklusive Tests, Oberfläche ein Umb
 4. **Anzeige:** keine HUD-Leiste; die Schnelltasten-Slots sind die ersten drei Tasche-Slots mit Tastenbeschriftung
    im Inventar.
 
-Status: Phasen 1–2 umgesetzt, Phasen 3–5 offen.
+Status: Phasen 1–3 umgesetzt, Phasen 4–5 offen.
 
 ## 10. Umsetzung Phase 2 (15.12.2026)
 
@@ -205,3 +205,13 @@ Status: Phasen 1–2 umgesetzt, Phasen 3–5 offen.
 - **Lager:** Nur gerade offene Lager mit Behälter (findContainers); Lagerhalle und Spinde werden über spind unterschieden. Anzeige-Lager (Labor-Loot, Szenario) haben keine Anordnung.
 - **Benutzen:** Nur aus der Tasche (wie inventory_useItem). Benutzungen mit Fortschrittsbalken nehmen das Item erst später; dann vom höchsten Stapel desselben Items (Menge stimmt).
 - **Daten für die Oberfläche:** `slotLayouts` im Inventar-JSON: je Behälter `{ limit, quick, stacks: [[Slot, Item, Menge]] }`; Slots ≥ limit sind Überlauf.
+
+## 11. Umsetzung Phase 3 (15.12.2026)
+
+- **Raster nur mit Server-Anordnung:** Ein Behälter wird als Raster gezeigt, sobald `slotLayouts` ihn enthält; sonst bleibt die bisherige Liste (Labor-Loot, Humanlabor, Staatsbank, Szenario-Lager, Flecca). Ziehen zwischen Liste und Raster läuft über den bisherigen Weg (inventory_moveItem).
+- **Zellen:** Slots 0 … limit−1 plus Überlauf-Slots dahinter (rot). Bild, Menge, Tooltip mit Name, Menge, Gewicht, Schnelltaste bzw. Beweistext (375 je Feld).
+- **Bedienung:** Ziehen (gleicher Behälter sofort, anderer Behälter mit Mengen-Dialog, Vorschlag nach freiem Gewicht), Umschalt+Ziehen oder Rechtsklick → Teilen (Hälfte vorgeschlagen; Ziel ist das erste freie Feld, Schnelltasten-Felder zuletzt), Doppelklick bzw. Menü → Benutzen (nur Tasche), Ziehen auf „Wegwerfen“ bzw. Menü → Wegwerfen (inventory_dropSlot), im Geben-Modus Menü → Geben.
+- **Ziel beim Loslassen:** aus dem Element unter dem Mauszeiger (`data-panel`/`data-slot`), Hover nur als Rückfall – schnelle Bewegungen verlieren das Ziel nicht. Das Zieh-Bild hat `pointer-events: none`.
+- **Fremdes Inventar / Geben-Modus:** Raster nur lesend; Wegwerfen beim Durchsuchen über inventory_dropItem_other wie bisher.
+- **Server-Inventarnummern:** Lager-Panel 8 → Spind 14/15 (spindInv), Werkbank-Panel 9 → Labor 11 – gleiche Umrechnung wie moveitem.
+- **Design-Vorschau:** `ui/src/preview/fixtures.json` enthält eine Tasche mit Slot-Anordnung (localhost `?design=1&w=Inventory`).

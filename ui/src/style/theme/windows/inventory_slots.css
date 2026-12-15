@@ -1,0 +1,23 @@
+/* SLOTINV Phase 3 (15.12.2026) – Slot-Raster, neues Design (nur body.theme-new). Maße wie im alten Design. */
+body.theme-new .slot_head { color: rgba(var(--iv-text-rgb), 0.6); }
+body.theme-new .slot_head_full { color: rgb(var(--iv-warn-rgb)); }
+body.theme-new .slot_head_overflow { color: rgb(var(--iv-danger-rgb)); }
+body.theme-new .slot_cell {
+  background: var(--iv-surface);
+  border: 1px solid var(--iv-border);
+  border-radius: var(--iv-radius-s);
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+body.theme-new .slot_cell_filled { background: var(--iv-surface-2); border-color: var(--iv-border-strong); }
+body.theme-new .slot_cell:hover { background: rgba(var(--iv-accent-rgb), 0.1); }
+body.theme-new .slot_cell_quick { border-color: rgba(var(--iv-accent-rgb), 0.7); box-shadow: inset 0 0 0 1px rgba(var(--iv-accent-rgb), 0.25); }
+body.theme-new .slot_cell_overflow { border-color: rgba(var(--iv-danger-rgb), 0.8); background: rgba(var(--iv-danger-rgb), 0.14); }
+body.theme-new .slot_cell_target { border-color: rgba(var(--iv-success-rgb), 0.9); background: rgba(var(--iv-success-rgb), 0.16); }
+body.theme-new .slot_key { color: var(--iv-accent); }
+body.theme-new .slot_amount { color: var(--iv-text); }
+body.theme-new .slot_menu { background: var(--iv-surface-2); border: 1px solid var(--iv-border-strong); border-radius: var(--iv-radius-s); box-shadow: var(--iv-shadow); }
+body.theme-new .slot_menu_entry { color: var(--iv-text); }
+body.theme-new .slot_menu_entry:hover { background: rgba(var(--iv-accent-rgb), 0.18); }
+body.theme-new .slot_menu_title { color: rgba(var(--iv-text-rgb), 0.6); border-bottom-color: var(--iv-border); }
+body.theme-new .slot_trash { border: 1px dashed rgba(var(--iv-danger-rgb), 0.6); background: rgba(var(--iv-danger-rgb), 0.08); border-radius: var(--iv-radius-s); color: #fecaca; }
+body.theme-new .slot_trash_active { background: rgba(var(--iv-danger-rgb), 0.28); color: #fff; }

@@ -826,6 +826,18 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Special Units: Unit-Mitglied ohne Special Duty sieht App, Streifen- und Einsatz-Ansicht „Special Units“ nicht; im Special Duty ja; SAPD/FIB/GOV/Army R10+, Chief, Commander ohne Special Duty ja
 - [ ] FIB Rang 1 sieht die Übersicht von SAMD/SAPD/DMV/GOV/Army; SAPD R9 sieht keine fremde Übersicht, R10 schon; /settings → FIB Mindestrang ändern wirkt nach erneutem Öffnen des Tablets
 
+## 50. Slot-Inventar: Raster-Oberfläche (15.12.2026)
+
+- [ ] I-Taste: Tasche als Raster (5 Spalten, 25 Plätze), Kopf „belegt / gesamt Plätze“, die ersten drei Felder mit . , - beschriftet (altes und neues Design, /settings → Design)
+- [ ] Ziehen innerhalb der Tasche: verschieben auf leeres Feld, zusammenführen auf gleiches Item, Tausch mit anderem Item; Anordnung bleibt nach Neuöffnen und nach Relog
+- [ ] Umschalt+Ziehen und Rechtsklick → Teilen: Mengen-Dialog, geteilter Stapel landet im Zielfeld bzw. im ersten freien Feld
+- [ ] Ziehen in Rucksack/Kofferraum/Lager/Spind/Haus/Handschuhfach auf ein bestimmtes Feld: Mengen-Dialog, Item landet genau dort; belegtes Feld mit anderem Item: „Der Platz ist belegt!“
+- [ ] Doppelklick bzw. Rechtsklick → Benutzen (nur Tasche, nur benutzbare Items); Ziehen auf „Wegwerfen“ und Rechtsklick → Wegwerfen: Mengen-Dialog, nur aus diesem Feld
+- [ ] Beweismittel (Hülsen): jedes Feld zeigt beim Überfahren seinen eigenen Beweistext
+- [ ] Durchsuchen (fremdes Inventar): Raster nur lesend, Wegwerfen/Entziehen wie bisher; Geben-Modus: Rechtsklick → Geben
+- [ ] Labor-Loot, Szenario-Lager, Staatsbank, Flecca: weiterhin Liste; Ziehen zwischen Liste und Raster funktioniert
+- [ ] Erst nach diesen Tests: /settings → Inventar → „Slot-Limits durchsetzen“ an; volle Tasche (25 Plätze) lehnt ein 26. Item ab, Überlauf-Felder rot
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
