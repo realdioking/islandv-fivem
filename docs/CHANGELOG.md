@@ -10,6 +10,14 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Inventar-Aktionen, NPC-Fahrzeuge, Tauchen, Seerouten
+
+- Geändert: Ein Klick auf ein Item zeigt Name und Buttons (Benutzen, Teilen, Geben, Wegwerfen) jetzt unten im Inventar – dort, wo beim Ziehen das Wegwerfen-Feld erscheint – statt in einem schwebenden Menü. Das gewählte Item ist markiert.
+- Behoben: Fehlt ein Item-Icon, erscheint das Original-Bild oder ein leeres Feld statt eines kaputten Bildes.
+- Behoben: In der Army-Basis standen Panzer, am Strand fuhren NPC-Motorräder, auf dem Wasser fuhren NPC-Boote. Fahrende NPC-Fahrzeuge, Militärfahrzeuge und Boote erscheinen nicht mehr; geparkte Autos für den Fahrzeugdiebstahl bleiben.
+- Geändert: Mehr Luft unter Wasser (Standard 50 Sekunden, Höchstwert von GTA; /settings → Welt).
+- Geändert: Schmuggel-Seerouten starten und enden jetzt auf offener See (Übergabepunkte 1–2 km vor der Küste) statt an den Bootsgaragen; Startradius auf See 40 m. Zwei neue Radarzonen auf den Seewegen.
+
 ## 15.12.2026 – Abstürze und Asservaten: Anpassungen, Verwaltung in /settings
 
 - Geändert: Abstürze werden allen Spielern nur noch per Announce gemeldet („Ein Militärflugzeug/Helikopter ist abgestürzt!“) – ohne Ort oder Gebiet auf der Karte.

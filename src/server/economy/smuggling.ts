@@ -78,6 +78,8 @@ const S = {
   minState: int('smuggling.minStateOnDuty', 'Staat im Dienst (SAPD/FIB/DOJ/Army, min.)', 4, 0, 200, 'Schnellmodus: 0'),
   maxActive: int('smuggling.maxActive', 'Gleichzeitige Aufträge serverweit (max.)', 3, 1, 50),
   startRadius: int('smuggling.startRadius', 'Startpunkt: Reichweite (m)', 10, 2, 100),
+  // SEAROUTE 15.12.2026: Seerouten starten auf offener See (Übergabe vom Frachter) – vom Boot aus größere Reichweite
+  startRadiusSea: int('smuggling.startRadiusSea', 'Startpunkt Seeroute: Reichweite (m)', 40, 5, 300),
   radiusSea: int('smuggling.deliveryRadiusSea', 'Abgabe Boot: Radius (m)', 30, 5, 500),
   radiusAir: int('smuggling.deliveryRadiusAir', 'Abgabe Luftfahrzeug: Radius (m)', 60, 5, 500),
   craftShare: int('smuggling.minCraftSharePercent', 'Mindestanteil der Strecke im passenden Fahrzeug (%)', 50, 0, 100, 'Annäherung ans Ziel: Luftlinie beim Start bis zum Abgaberadius'),
@@ -257,7 +259,7 @@ export function smuggleBlocker(c: Character, route: SmuggleRoute | undefined, no
 }
 
 export const routeAt = (c: Character): SmuggleRoute | undefined =>
-  c.player.dimension === 0 ? smuggleRoutes().find((r) => c.player.distanceTo(r.start) <= S.startRadius.get()) : undefined;
+  c.player.dimension === 0 ? smuggleRoutes().find((r) => c.player.distanceTo(r.start) <= (r.kind === 'sea' ? S.startRadiusSea.get() : S.startRadius.get())) : undefined;
 
 export function startSmuggle(c: Character, now = Date.now()): { ok: boolean; text: string } {
   const route = routeAt(c);

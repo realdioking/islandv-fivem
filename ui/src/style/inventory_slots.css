@@ -87,36 +87,56 @@
     pointer-events: none;
 }
 
-/* Aktionsmenü (Klick oder Rechtsklick auf einen Slot) – in Inventory.vue */
-.slot_menu {
-    position: fixed;
-    z-index: 2000;
-    min-width: 14vh;
-    background: rgba(26, 27, 31, 0.97);
-    border: 0.1vh solid rgba(175, 194, 208, 0.3);
-    padding: 0.4vh 0;
-    box-shadow: 0 0.5vh 1vh rgba(0, 0, 0, 0.5);
+/* Aktionen des angeklickten Items (15.12.2026, Betreiber) – an der Stelle des Wegwerfen-Felds unter dem Raster */
+.slot_actions {
+    margin: 0 0.6vh 0.6vh 0.6vh;
+    padding: 0.7vh 0.8vh;
+    background: rgba(0, 0, 0, 0.35);
+    border: 0.1vh solid rgba(175, 194, 208, 0.25);
 }
-.slot_menu_entry {
-    display: block;
-    width: 100%;
-    background: transparent;
-    border: 0;
-    text-align: left;
-    padding: 0.5vh 1.2vh;
-    font-size: 1.2vh;
-    color: #afc2d0;
-}
-.slot_menu_entry:hover {
-    background: rgba(79, 153, 195, 0.2);
-}
-.slot_menu_title {
-    font-size: 1.2vh;
+.slot_actions_title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 1.3vh;
     font-weight: 600;
     color: #d6e2ec;
-    padding: 0.2vh 1.2vh 0.4vh 1.2vh;
-    border-bottom: 0.1vh solid rgba(175, 194, 208, 0.15);
-    margin-bottom: 0.3vh;
+    margin-bottom: 0.6vh;
+}
+.slot_actions_title small {
+    color: #afc2d0;
+    font-weight: 400;
+}
+.slot_actions_close {
+    cursor: pointer;
+    color: #afc2d0;
+}
+.slot_actions_close:hover {
+    color: #fff;
+}
+.slot_actions_buttons {
+    display: flex;
+    gap: 0.6vh;
+}
+.slot_actions_btn {
+    flex: 1;
+    padding: 0.7vh 0.4vh;
+    font-size: 1.2vh;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: #fff;
+    background: rgba(79, 108, 130, 0.9);
+    border: 0.1vh solid rgba(0, 0, 0, 0.2);
+    border-radius: 0.3vh;
+}
+.slot_actions_btn:hover {
+    filter: brightness(1.15);
+}
+.slot_actions_use {
+    background: rgba(79, 130, 111, 0.95);
+}
+.slot_actions_throw {
+    background: rgba(130, 63, 63, 0.95);
 }
 
 /* Ablagefläche „Wegwerfen“ beim Ziehen eines Slots – in Inventory.vue */

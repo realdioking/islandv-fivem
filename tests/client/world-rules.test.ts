@@ -31,6 +31,16 @@ Object.assign(globalThis, {
   SetVehicleDensityMultiplierThisFrame: rec('SetVehicleDensityMultiplierThisFrame'),
   SetRandomVehicleDensityMultiplierThisFrame: rec('SetRandomVehicleDensityMultiplierThisFrame'),
   SetParkedVehicleDensityMultiplierThisFrame: rec('SetParkedVehicleDensityMultiplierThisFrame'),
+  // NPCVEH 15.12.2026 + Luft unter Wasser
+  SetScenarioTypeEnabled: rec('SetScenarioTypeEnabled'),
+  DoesScenarioGroupExist: () => true,
+  SetScenarioGroupEnabled: rec('SetScenarioGroupEnabled'),
+  SetVehicleModelIsSuppressed: rec('SetVehicleModelIsSuppressed'),
+  GetHashKey: (m: string) => m,
+  SetAllVehicleGeneratorsActiveInArea: rec('SetAllVehicleGeneratorsActiveInArea'),
+  RemoveVehiclesFromGeneratorsInArea: rec('RemoveVehiclesFromGeneratorsInArea'),
+  SetPedMaxTimeUnderwater: rec('SetPedMaxTimeUnderwater'),
+  GlobalState: {} as Record<string, unknown>,
   setTick: (fn: () => void) => {
     ticks.push(fn);
     return ticks.length;
@@ -90,5 +100,38 @@ describe('initWorldRules', () => {
     expect(last('SetVehicleDensityMultiplierThisFrame')).toEqual([0]);
     expect(last('SetRandomVehicleDensityMultiplierThisFrame')).toEqual([0]);
     expect(last('SetParkedVehicleDensityMultiplierThisFrame')).toEqual([1]);
+  });
+  it('NPCVEH (15.12.2026): fahrende/Boots-/Militär-Szenarien aus, Panzer/Boote/Motorräder unterdrückt, Zancudo-Generatoren aus; Parken bleibt', async () => {
+    const { initWorldRules, VEHICLE_SCENARIOS_OFF, SUPPRESSED_MODELS } = await import('../../src/client/modules/world-rules');
+    calls.length = 0;
+    initWorldRules();
+    const off = calls.filter((c) => c[0] === 'SetScenarioTypeEnabled').map((c) => c[1][0]);
+    expect(off).toContain('WORLD_VEHICLE_BOAT_IDLE');
+    expect(off).toContain('WORLD_VEHICLE_SALTON_DIRT_BIKE');
+    expect(off).toContain('WORLD_VEHICLE_MILITARY_PLANES_BIG');
+    expect(off.some((n) => String(n).startsWith('WORLD_VEHICLE_PARK'))).toBe(false);
+    expect(off).not.toContain('WORLD_VEHICLE_EMPTY');
+    expect(VEHICLE_SCENARIOS_OFF.length).toBe(off.length);
+    const sup = calls.filter((c) => c[0] === 'SetVehicleModelIsSuppressed').map((c) => c[1]);
+    for (const m of ['rhino', 'barracks', 'dinghy', 'seashark', 'sanchez']) expect(sup).toContainEqual([m, true]);
+    expect(sup.length).toBe(SUPPRESSED_MODELS.length);
+    expect(calls.find((c) => c[0] === 'SetAllVehicleGeneratorsActiveInArea')![1].slice(6)).toEqual([false, false]);
+  });
+
+  it('Luft unter Wasser: Wert aus GlobalState (höchstens 50 s), je Ped einmal', async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    (globalThis as { GlobalState: Record<string, unknown> }).GlobalState.ivUnderwaterSec = 30;
+    const { initWorldRules } = await import('../../src/client/modules/world-rules');
+    calls.length = 0;
+    ped = 300;
+    initWorldRules();
+    const uw = () => calls.filter((c) => c[0] === 'SetPedMaxTimeUnderwater').map((c) => c[1]);
+    expect(uw()).toEqual([[300, 30]]);
+    vi.advanceTimersByTime(1000);
+    expect(uw()).toHaveLength(1);
+    (globalThis as { GlobalState: Record<string, unknown> }).GlobalState.ivUnderwaterSec = 99;
+    vi.advanceTimersByTime(1000);
+    expect(uw().at(-1)).toEqual([300, 50]);
   });
 });

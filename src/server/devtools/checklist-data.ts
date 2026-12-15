@@ -4503,6 +4503,46 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "59. Inventar-Aktionen, NPC-Fahrzeuge, Tauchen, Seerouten (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "h38qbh",
+       "text": "Klick auf ein Item: unten im Inventar Name + Benutzen/Teilen/Geben/Wegwerfen (alt + neu), Item markiert; × schließt",
+       "done": false
+      },
+      {
+       "id": "1c9u46o",
+       "text": "Kein kaputtes Bild mehr im Inventar (fehlendes Icon → Original oder leer)",
+       "done": false
+      },
+      {
+       "id": "143c21g",
+       "text": "Fort Zancudo: keine Panzer/Militärfahrzeuge; Strand: keine fahrenden NPC-Motorräder; Wasser: keine NPC-Boote",
+       "done": false
+      },
+      {
+       "id": "gmfmbt",
+       "text": "Geparkte NPC-Autos in der Stadt gibt es weiter (Fahrzeugdiebstahl)",
+       "done": false
+      },
+      {
+       "id": "2pr1rl",
+       "text": "Unter Wasser ca. 50 Sekunden Luft; /settings → Welt → Wert ändern wirkt sofort",
+       "done": false
+      },
+      {
+       "id": "bjzkx",
+       "text": "/schmuggel zeigt Seeroute mit Startpunkt auf offener See; Start vom Boot aus (40 m), Ziel auf offener See; Army bekommt im Seeweg „Kontakt“",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

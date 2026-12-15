@@ -17,7 +17,7 @@ Status: implementiert, Tests grün (`tests/crash-events.test.ts`), **ingame nich
 2. **Absturz:** Zufälliger aktiver Ort aus `crash_site` (Art passend, nicht zweimal am Tag, wenn möglich). Server-Objekte:
    MAZ = `apa_mp_apa_crashed_usaf_01a` + Transportkiste `prop_mil_crate_01` (9 m daneben), Heli = `prop_crashed_heli`.
    State-Bag `ivCrash` → der Besitzer-Client setzt das Objekt einmal auf den Boden (`PlaceObjectOnGroundProperly`).
-3. **Meldung:** Announce an alle Spieler – „Ein Militärflugzeug ist abgestürzt!“ bzw. „Ein Helikopter ist abgestürzt!“, ohne Ort oder Gebiet.
+3. **Meldung:** nur Announce an alle Spieler (keine Karte, kein Blip, kein Wegpunkt) – „Ein Militärflugzeug ist abgestürzt!“ bzw. „Ein Helikopter ist abgestürzt!“, ohne Ort oder Gebiet.
 4. **Aufschweißen:** Schweißbrenner (66) benutzen, 2D-Abstand MAZ 3 m (Kiste) / Heli 7 m (Wrack). MAZ nur Staat im Dienst
    oder Badfrak, Heli jeder. Dauer einstellbar, Brenner wird mit Wahrscheinlichkeit verbraucht.
 5. **Beute:** Inventar öffnet sich, Beute-Bereich „Militärflugzeug-Absturz“/„Helikopterabsturz“ (allgemeiner Beute-Bereich,

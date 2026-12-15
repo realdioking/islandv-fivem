@@ -67,12 +67,25 @@
                         <!-- Vue-3-Migration Schritt 0: Bedingung hängt nicht am Eintrag – v-if außen, gleiche Anzeige wie mit Vue-2-Vorrang -->
                         <!-- SLOTINV Phase 3: Raster, sobald der Server eine Slot-Anordnung liefert (sonst die Liste darunter) -->
                         <SlotGrid v-if="slotLayoutFor('inventory')" :layout="slotLayoutFor('inventory')" :items="playerData.inventoryItems || []" :panel="0"
-                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot" @cell-hover="slotHover" @cell-leave="slotLeave"
+                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot || slotMenu" @cell-hover="slotHover" @cell-leave="slotLeave"
                             @cell-down="slotMouseDown" @cell-use="slotUse" @cell-menu="slotMenuOpen"></SlotGrid>
                         <!-- SLOTINV Phase 3: Ziehen auf „Wegwerfen“ (Mengen-Dialog wie bisher) -->
                         <div v-if="dragSlot" class="slot_trash" :class="{ slot_trash_active: hoverSlot && hoverSlot.trash }"
                             @mouseenter="hoverSlot = { trash: true }" @mouseleave="hoverSlot = null">
                             <i class="fas fa-trash-alt"></i> Wegwerfen
+                        </div>
+                        <!-- 15.12.2026 (Betreiber): Aktionen des angeklickten Items an der Stelle des Wegwerfen-Felds (statt schwebendem Menü) -->
+                        <div v-if="slotMenu && !dragSlot" class="slot_actions">
+                            <div class="slot_actions_title">
+                                <span>{{ slotMenu.item ? slotMenu.item.name : 'Gegenstand' }} <small>({{ slotMenu.amount }}x)</small></span>
+                                <i class="fas fa-times slot_actions_close" title="Schließen" @click="slotMenu = null"></i>
+                            </div>
+                            <div class="slot_actions_buttons">
+                                <button v-if="canUseSlot(slotMenu)" class="slot_actions_btn slot_actions_use" @click="slotUse(slotMenu)"><i class="fas fa-hand-pointer"></i> Benutzen</button>
+                                <button v-if="canSplitSlot(slotMenu)" class="slot_actions_btn" @click="slotSplit(slotMenu)"><i class="fas fa-cut"></i> Teilen</button>
+                                <button v-if="playerData.giveItem && slotMenu.panel === 0" class="slot_actions_btn" @click="slotGive(slotMenu)"><i class="fas fa-hand-holding"></i> Geben</button>
+                                <button v-if="canThrowSlot(slotMenu)" class="slot_actions_btn slot_actions_throw" @click="slotThrow(slotMenu)"><i class="fas fa-trash-alt"></i> Wegwerfen</button>
+                            </div>
                         </div>
                         <template v-if="playerData.inventoryItems.length > 0 && !slotLayoutFor('inventory')">
                             <div class="d-flex inv_item inv_item_with_tooltip"
@@ -235,7 +248,7 @@
                         <!-- Item Anfang -->
                         <!-- SLOTINV Phase 3: Raster, sobald der Server eine Slot-Anordnung liefert (sonst die Liste darunter) -->
                         <SlotGrid v-if="slotLayoutFor('backpack')" :layout="slotLayoutFor('backpack')" :items="playerData.backpackItems || []" :panel="1"
-                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot" @cell-hover="slotHover" @cell-leave="slotLeave"
+                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot || slotMenu" @cell-hover="slotHover" @cell-leave="slotLeave"
                             @cell-down="slotMouseDown" @cell-use="slotUse" @cell-menu="slotMenuOpen"></SlotGrid>
                         <div :class="{ slot_list_hidden: !!slotLayoutFor('backpack') }" class="d-flex inv_item inv_item_with_tooltip" v-for="item in playerData.backpackItems" :key="item.id"
                             v-on:mouseover="hoverInventory(1)"
@@ -355,7 +368,7 @@
                         <!-- Item Anfang -->
                         <!-- SLOTINV Phase 3: Raster, sobald der Server eine Slot-Anordnung liefert (sonst die Liste darunter) -->
                         <SlotGrid v-if="slotLayoutFor('trunk')" :layout="slotLayoutFor('trunk')" :items="playerData.trunkItems || []" :panel="2"
-                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot" @cell-hover="slotHover" @cell-leave="slotLeave"
+                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot || slotMenu" @cell-hover="slotHover" @cell-leave="slotLeave"
                             @cell-down="slotMouseDown" @cell-use="slotUse" @cell-menu="slotMenuOpen"></SlotGrid>
                         <div :class="{ slot_list_hidden: !!slotLayoutFor('trunk') }" class="d-flex inv_item" v-for="item in playerData.trunkItems" :key="item.id"
                             v-on:mouseover="hoverInventory(2)">
@@ -469,7 +482,7 @@
                         <!-- Item Anfang -->
                         <!-- SLOTINV Phase 3: Raster, sobald der Server eine Slot-Anordnung liefert (sonst die Liste darunter) -->
                         <SlotGrid v-if="slotLayoutFor('frac')" :layout="slotLayoutFor('frac')" :items="playerData.fracItems || []" :panel="3"
-                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot" @cell-hover="slotHover" @cell-leave="slotLeave"
+                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot || slotMenu" @cell-hover="slotHover" @cell-leave="slotLeave"
                             @cell-down="slotMouseDown" @cell-use="slotUse" @cell-menu="slotMenuOpen"></SlotGrid>
                         <div :class="{ slot_list_hidden: !!slotLayoutFor('frac') }" class="d-flex inv_item" v-for="item in playerData.fracItems" :key="item.id"
                             v-on:mouseover="hoverInventory(3)">
@@ -581,7 +594,7 @@
                         <!-- Item Anfang -->
                         <!-- SLOTINV Phase 5: Raster ohne gespeicherte Anordnung (Ziehen/Wegwerfen über die bisherigen Events) -->
                         <SlotGrid v-if="slotLayoutFor('lab')" :layout="slotLayoutFor('lab')" :items="playerData.labItems" :panel="4"
-                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot" @cell-hover="slotHover" @cell-leave="slotLeave"
+                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot || slotMenu" @cell-hover="slotHover" @cell-leave="slotLeave"
                             @cell-down="slotMouseDown" @cell-use="slotUse" @cell-menu="slotMenuOpen"></SlotGrid>
                         <div :class="{ slot_list_hidden: !!slotLayoutFor('lab') }" class="d-flex inv_item" v-for="item in playerData.labItems" :key="item.id"
                             v-on:mouseover="hoverInventory(4)">
@@ -687,7 +700,7 @@
                         <!-- Item Anfang -->
                         <!-- SLOTINV Phase 5: Raster ohne gespeicherte Anordnung (Ziehen/Wegwerfen über die bisherigen Events) -->
                         <SlotGrid v-if="slotLayoutFor('humanLab')" :layout="slotLayoutFor('humanLab')" :items="playerData.humanLabItems" :panel="5"
-                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot" @cell-hover="slotHover" @cell-leave="slotLeave"
+                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot || slotMenu" @cell-hover="slotHover" @cell-leave="slotLeave"
                             @cell-down="slotMouseDown" @cell-use="slotUse" @cell-menu="slotMenuOpen"></SlotGrid>
                         <div :class="{ slot_list_hidden: !!slotLayoutFor('humanLab') }" class="d-flex inv_item" v-for="item in playerData.humanLabItems" :key="item.id"
                             v-on:mouseover="hoverInventory(5)">
@@ -793,7 +806,7 @@
                         <!-- Item Anfang -->
                         <!-- SLOTINV Phase 5: Raster ohne gespeicherte Anordnung (Ziehen/Wegwerfen über die bisherigen Events) -->
                         <SlotGrid v-if="slotLayoutFor('stateBank')" :layout="slotLayoutFor('stateBank')" :items="playerData.stateBankItems" :panel="6"
-                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot" @cell-hover="slotHover" @cell-leave="slotLeave"
+                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot || slotMenu" @cell-hover="slotHover" @cell-leave="slotLeave"
                             @cell-down="slotMouseDown" @cell-use="slotUse" @cell-menu="slotMenuOpen"></SlotGrid>
                         <div :class="{ slot_list_hidden: !!slotLayoutFor('stateBank') }" class="d-flex inv_item" v-for="item in playerData.stateBankItems" :key="item.id"
                             v-on:mouseover="hoverInventory(6)">
@@ -906,7 +919,7 @@
                         <!-- Item Anfang -->
                         <!-- SLOTINV Phase 3: Raster, sobald der Server eine Slot-Anordnung liefert (sonst die Liste darunter) -->
                         <SlotGrid v-if="slotLayoutFor('camper')" :layout="slotLayoutFor('camper')" :items="playerData.camperItems || []" :panel="7"
-                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot" @cell-hover="slotHover" @cell-leave="slotLeave"
+                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot || slotMenu" @cell-hover="slotHover" @cell-leave="slotLeave"
                             @cell-down="slotMouseDown" @cell-use="slotUse" @cell-menu="slotMenuOpen"></SlotGrid>
                         <div :class="{ slot_list_hidden: !!slotLayoutFor('camper') }" class="d-flex inv_item" v-for="item in playerData.camperItems" :key="item.id"
                             v-on:mouseover="hoverInventory(7)">
@@ -1020,7 +1033,7 @@
                         <!-- Item Anfang -->
                         <!-- SLOTINV Phase 3: Raster, sobald der Server eine Slot-Anordnung liefert (sonst die Liste darunter) -->
                         <SlotGrid v-if="slotLayoutFor('storage')" :layout="slotLayoutFor('storage')" :items="playerData.storageItems || []" :panel="8"
-                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot" @cell-hover="slotHover" @cell-leave="slotLeave"
+                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot || slotMenu" @cell-hover="slotHover" @cell-leave="slotLeave"
                             @cell-down="slotMouseDown" @cell-use="slotUse" @cell-menu="slotMenuOpen"></SlotGrid>
                         <div :class="{ slot_list_hidden: !!slotLayoutFor('storage') }" class="d-flex inv_item" v-for="item in playerData.storageItems" :key="item.id"
                             v-on:mouseover="hoverInventory(8)">
@@ -1134,7 +1147,7 @@
                         <!-- Item Anfang -->
                         <!-- SLOTINV Phase 3: Raster, sobald der Server eine Slot-Anordnung liefert (sonst die Liste darunter) -->
                         <SlotGrid v-if="slotLayoutFor('working')" :layout="slotLayoutFor('working')" :items="playerData.workingItems || []" :panel="9"
-                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot" @cell-hover="slotHover" @cell-leave="slotLeave"
+                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot || slotMenu" @cell-hover="slotHover" @cell-leave="slotLeave"
                             @cell-down="slotMouseDown" @cell-use="slotUse" @cell-menu="slotMenuOpen"></SlotGrid>
                         <div :class="{ slot_list_hidden: !!slotLayoutFor('working') }" class="d-flex inv_item" v-for="item in playerData.workingItems" :key="item.id"
                             v-on:mouseover="hoverInventory(9)">
@@ -1248,7 +1261,7 @@
                         <!-- Item Anfang -->
                         <!-- SLOTINV Phase 3: Raster, sobald der Server eine Slot-Anordnung liefert (sonst die Liste darunter) -->
                         <SlotGrid v-if="slotLayoutFor('house')" :layout="slotLayoutFor('house')" :items="playerData.houseItems || []" :panel="10"
-                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot" @cell-hover="slotHover" @cell-leave="slotLeave"
+                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot || slotMenu" @cell-hover="slotHover" @cell-leave="slotLeave"
                             @cell-down="slotMouseDown" @cell-use="slotUse" @cell-menu="slotMenuOpen"></SlotGrid>
                         <div :class="{ slot_list_hidden: !!slotLayoutFor('house') }" class="d-flex inv_item" v-for="item in playerData.houseItems" :key="item.id"
                             v-on:mouseover="hoverInventory(10)">
@@ -1335,7 +1348,7 @@
                         </div>
                         <!-- SLOTINV Phase 3: Raster, sobald der Server eine Slot-Anordnung liefert (sonst die Liste darunter) -->
                         <SlotGrid v-if="slotLayoutFor('houseExpansion')" :layout="slotLayoutFor('houseExpansion')" :items="playerData.houseExpansionItems || []" :panel="17"
-                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot" @cell-hover="slotHover" @cell-leave="slotLeave"
+                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot || slotMenu" @cell-hover="slotHover" @cell-leave="slotLeave"
                             @cell-down="slotMouseDown" @cell-use="slotUse" @cell-menu="slotMenuOpen"></SlotGrid>
                         <div :class="{ slot_list_hidden: !!slotLayoutFor('houseExpansion') }" class="d-flex inv_item" v-for="item in playerData.houseExpansionItems" :key="item.id" v-on:mouseover="hoverInventory(17)">
                             <div class="col-md-2 d-flex" v-on:mousedown="mouseDown(item)">
@@ -1387,7 +1400,7 @@
                         </div>
                         <!-- SLOTINV Phase 5: Raster ohne gespeicherte Anordnung (Ziehen/Wegwerfen über die bisherigen Events) -->
                         <SlotGrid v-if="slotLayoutFor('loot')" :layout="slotLayoutFor('loot')" :items="(playerData.lootItems || [])" :panel="16"
-                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot" @cell-hover="slotHover" @cell-leave="slotLeave"
+                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot || slotMenu" @cell-hover="slotHover" @cell-leave="slotLeave"
                             @cell-down="slotMouseDown" @cell-use="slotUse" @cell-menu="slotMenuOpen"></SlotGrid>
                         <div :class="{ slot_list_hidden: !!slotLayoutFor('loot') }" class="d-flex inv_item" v-for="item in (playerData.lootItems || [])" :key="item.id"
                             v-on:mouseover="hoverInventory(16)">
@@ -1477,7 +1490,7 @@
                         <!-- Item Anfang -->
                         <!-- SLOTINV Phase 5: Raster ohne gespeicherte Anordnung (Ziehen/Wegwerfen über die bisherigen Events) -->
                         <SlotGrid v-if="slotLayoutFor('flecca')" :layout="slotLayoutFor('flecca')" :items="playerData.fleccaItems" :panel="11"
-                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot" @cell-hover="slotHover" @cell-leave="slotLeave"
+                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot || slotMenu" @cell-hover="slotHover" @cell-leave="slotLeave"
                             @cell-down="slotMouseDown" @cell-use="slotUse" @cell-menu="slotMenuOpen"></SlotGrid>
                         <div :class="{ slot_list_hidden: !!slotLayoutFor('flecca') }" class="d-flex inv_item" v-for="item in playerData.fleccaItems" :key="item.id"
                             v-on:mouseover="hoverInventory(11)">
@@ -1585,7 +1598,7 @@
                         <!-- Item Anfang -->
                         <!-- SLOTINV Phase 3: Raster, sobald der Server eine Slot-Anordnung liefert (sonst die Liste darunter) -->
                         <SlotGrid v-if="slotLayoutFor('gloveBox')" :layout="slotLayoutFor('gloveBox')" :items="playerData.gloveBoxItems || []" :panel="12"
-                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot" @cell-hover="slotHover" @cell-leave="slotLeave"
+                            :read-only="slotReadOnly()" :source="dragSlot" :target="hoverSlot || slotMenu" @cell-hover="slotHover" @cell-leave="slotLeave"
                             @cell-down="slotMouseDown" @cell-use="slotUse" @cell-menu="slotMenuOpen"></SlotGrid>
                         <div :class="{ slot_list_hidden: !!slotLayoutFor('gloveBox') }" class="d-flex inv_item" v-for="item in playerData.gloveBoxItems" :key="item.id"
                             v-on:mouseover="hoverInventory(12)">
@@ -1628,14 +1641,6 @@
             <img id="dragItem" v-if="dragItem" width="48px" height="48px" style="position: absolute; pointer-events: none;"
                 :src="path(draggeditem.image)">
 
-            <!-- SLOTINV Phase 3: Rechtsklick-Menü eines Slots -->
-            <div v-if="slotMenu" class="slot_menu" :style="{ left: slotMenu.x + 'px', top: slotMenu.y + 'px' }" @mouseleave="slotMenu = null">
-                <div class="slot_menu_title">{{ slotMenu.item ? slotMenu.item.name : 'Gegenstand' }} ({{ slotMenu.amount }}x)</div>
-                <button v-if="canUseSlot(slotMenu)" class="slot_menu_entry" @click="slotUse(slotMenu)">Benutzen</button>
-                <button v-if="canSplitSlot(slotMenu)" class="slot_menu_entry" @click="slotSplit(slotMenu)">Teilen</button>
-                <button v-if="playerData.giveItem && slotMenu.panel === 0" class="slot_menu_entry" @click="slotGive(slotMenu)">Geben</button>
-                <button v-if="canThrowSlot(slotMenu)" class="slot_menu_entry" @click="slotThrow(slotMenu)">Wegwerfen</button>
-            </div>
 
             <div class="give_money_bg" v-if="itemmove" style="position: absolute;" v-on:keyup.enter="setAmount()">
                 <div class="col-md-12 d-flex flex-column">
@@ -2210,6 +2215,8 @@
             /** Loslassen beim Ziehen eines Slots: gleiches Panel → sofort (Umschalt: Teilen mit Menge), anderes Panel → Menge */
             slotMouseUp: function (event) {
                 if (this.itemmove) return;
+                // Auswahl gilt nur bis zum nächsten Klick/Ziehen (ein Klick auf ein Item öffnet sie unten neu)
+                this.slotMenu = null;
                 var src = this.dragSlot;
                 var t = this.slotAt(event) || this.hoverSlot;
                 if (t && t.trash) {

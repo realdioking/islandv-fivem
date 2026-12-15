@@ -92,3 +92,9 @@ Schmuggel: `smuggling.rewardSea`, `smuggling.rewardAir`, `smuggling.rewardDirty`
 4. NPC-Wäscher-Standorte ingame setzen (`/waschadmin punkt add`).
 5. Farming-Händler (illegal) und Bezahlung mit Schwarzgeld bei illegalen Händlern: gewünscht? (derzeit nicht angebunden)
 6. Item-IDs 710/711 (eigene Spanne, kollisionsfrei zu den parallel vergebenen Items) bestätigen.
+
+## Nachtrag 15.12.2026 – Seerouten auf offener See (V105 SEAROUTE)
+
+Betreiber: „die Boot-Touren müssen mehr auf dem offenen Meer sein und nicht an den Garagen“. Start und Ziel der vier Seerouten liegen jetzt an Übergabepunkten 1–2 km vor der Küste (Vespucci −2700/−1700, Paleto Bay −2400/6900, Chumash −4100/1800, Cayo Perico 4300/−4000), nur wenn der Punkt noch auf der alten Garagen-Koordinate lag. Start auf See vom Boot aus mit `smuggling.startRadiusSea` (40 m); `/schmuggel` setzt den Wegpunkt zum nächsten Startpunkt. Neue Radarzonen (Art See): „Seeweg Pacific Bluffs“ (−3400/50, 1000 m), „Seeweg Paleto-Küste“ (−3250/4350, 1200 m).
+
+**Wann die Army informiert wird:** nur wenn ein Schmuggler mit Kiste im passenden Fahrzeug in einer Radarzone ist (Boot in See-/Beide-Zone; Luftfahrzeug in Luft-/Beide-Zone und über `smuggling.airMinAltitude`). Beim Eintritt in eine Zone einmal eine Meldung „Kontakt in …“ an die Army im Dienst, danach alle `smuggling.pingIntervalSeconds` eine Markierung auf der Karte. Außerhalb der Zonen sieht die Army nichts.

@@ -25,6 +25,7 @@ import { registerKeypress } from './keypress';
 import { registerAdminSystem } from './admin';
 import { registerStateBagGuard } from './core/statebag-guard';
 import { registerSelfTarget } from './core/self-target';
+import { registerUnderwater } from './world/underwater'; // 15.12.2026 Luft unter Wasser
 import { registerWorldEntities } from './core/world-entities';
 import { loadItemCatalog, registerInventory } from './inventory';
 import { registerWeapons } from './weapons';
@@ -321,6 +322,7 @@ export const LOAD_STEPS: readonly LoadStep[] = [
 export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'statebag-guard', register: () => registerStateBagGuard() },
   { name: 'self-target', register: () => registerSelfTarget() },
+  { name: 'underwater', register: () => registerUnderwater() }, // 15.12.2026: world.underwaterSeconds → GlobalState
   { name: 'world-entities', register: () => registerWorldEntities() },
   { name: 'login', register: () => registerLogin() },
   { name: 'character-lifecycle', register: () => registerCharacterLifecycle() },

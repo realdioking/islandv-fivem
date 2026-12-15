@@ -43,3 +43,26 @@ describe('V102 Schmuggel-/Hehler-Positionen', () => {
     }
   });
 });
+
+describe('V105 SEAROUTE: Seerouten auf offener See', () => {
+  it('neue Start-/Zielpunkte liegen weit von den Bootsgaragen, Updates nur auf alten Garagen-Koordinaten', async () => {
+    const { SEA_ROUTE_MOVES, SEA_POINTS } = await import('../src/server/migrations/v105-sea-routes');
+    const garages = SEA_ROUTE_MOVES.flatMap(([, oldStart, , oldDrop]) => [oldStart, oldDrop]);
+    for (const p of Object.values(SEA_POINTS)) {
+      expect(p[2]).toBe(0);
+      for (const g of garages) expect(Math.hypot(p[0] - g[0], p[1] - g[1])).toBeGreaterThan(700);
+    }
+    const sqls: string[] = [];
+    const { SEA_ROUTE_MIGRATIONS } = await import('../src/server/migrations/v105-sea-routes');
+    await SEA_ROUTE_MIGRATIONS[0]!.up({
+      db: { query: async () => [], execute: async (sql: string) => (sqls.push(sql), { affectedRows: 1, insertId: 0 }) },
+      tableExists: async () => true,
+      log: () => undefined,
+    } as never);
+    const updates = sqls.filter((s) => s.startsWith('UPDATE'));
+    expect(updates).toHaveLength(8);
+    expect(updates.every((s) => s.includes('ABS(') && s.includes("`kind` = 'sea'"))).toBe(true);
+    expect(sqls.filter((s) => s.includes('NOT EXISTS'))).toHaveLength(2);
+    expect(sqls.some((s) => /DELETE/i.test(s))).toBe(false);
+  });
+});

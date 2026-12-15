@@ -902,6 +902,15 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] /settings: Absturzorte, Schmuggelrouten/Radarzonen, Hehler, Asservaten-Punkte anlegen/verschieben/entfernen (alt + neu, Rückfrage)
 - [ ] crash.enabled aus → in der Primetime kein automatischer Absturz
 
+## 59. Inventar-Aktionen, NPC-Fahrzeuge, Tauchen, Seerouten (15.12.2026)
+
+- [ ] Klick auf ein Item: unten im Inventar Name + Benutzen/Teilen/Geben/Wegwerfen (alt + neu), Item markiert; × schließt
+- [ ] Kein kaputtes Bild mehr im Inventar (fehlendes Icon → Original oder leer)
+- [ ] Fort Zancudo: keine Panzer/Militärfahrzeuge; Strand: keine fahrenden NPC-Motorräder; Wasser: keine NPC-Boote
+- [ ] Geparkte NPC-Autos in der Stadt gibt es weiter (Fahrzeugdiebstahl)
+- [ ] Unter Wasser ca. 50 Sekunden Luft; /settings → Welt → Wert ändern wirkt sofort
+- [ ] /schmuggel zeigt Seeroute mit Startpunkt auf offener See; Start vom Boot aus (40 m), Ziel auf offener See; Army bekommt im Seeweg „Kontakt“
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

@@ -22,16 +22,21 @@ body.theme-new .slot_unknown {
 body.theme-new .slot_key {
   color: rgb(var(--iv-accent-rgb));
 }
-body.theme-new .slot_menu {
-  background: rgba(var(--iv-surface-rgb), 0.97);
-  border: 0.1vh solid rgba(var(--iv-text-rgb), 0.3);
+body.theme-new .slot_actions {
+  border: 0.1vh solid rgba(var(--iv-text-rgb), 0.25);
 }
-body.theme-new .slot_menu_entry {
+body.theme-new .slot_actions_title small {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .slot_menu_entry:hover {
-  background: rgba(var(--iv-accent-rgb), 0.2);
+body.theme-new .slot_actions_close {
+  color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .slot_menu_title {
-  border-bottom: 0.1vh solid rgba(var(--iv-text-rgb), 0.15);
+body.theme-new .slot_actions_btn {
+  background: rgba(var(--iv-accent-rgb), 0.9);
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
+}
+body.theme-new .slot_actions_use {
+  background: rgba(var(--iv-success-rgb), 0.95);
 }

@@ -16,7 +16,7 @@
                 @dblclick="cell.stack && $emit('cell-use', cellPayload(cell))"
                 @contextmenu.prevent="cell.stack && $emit('cell-menu', cellPayload(cell), $event)">
                 <span v-if="cell.quick" class="slot_key">{{ cell.key }}</span>
-                <img v-if="cell.item" class="slot_img" :src="iconPath(cell.item.image)" draggable="false">
+                <img v-if="cell.item" class="slot_img" :src="iconPath(cell.item.image)" draggable="false" @error="iconError">
                 <span v-else-if="cell.stack" class="slot_unknown">?</span>
                 <span v-if="cell.stack && cell.stack.amount > 1" class="slot_amount">{{ cell.stack.amount }}</span>
             </div>
@@ -92,6 +92,12 @@
         methods: {
             iconPath: function (img) {
                 return itemIconPath(img)
+            },
+            /** Fehlt die SVG, das PNG-Original zeigen; fehlt auch das, ein leeres Feld statt eines kaputten Bildes */
+            iconError: function (e) {
+                var el = e.target
+                if (/\.svg$/i.test(el.src)) el.src = el.src.replace(/\.svg$/i, '.png')
+                else if (!/blank\.(png|svg)$/i.test(el.src)) el.src = 'icons/items/blank.svg'
             },
             cellPayload: function (cell) {
                 return { panel: this.panel, slot: cell.slot, itemId: cell.stack.itemId, amount: cell.stack.amount, item: cell.item }
