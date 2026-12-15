@@ -89,18 +89,25 @@ export function cuff(c: Character, t: Character): void {
     }
     c.inv.takeItem(tie.itemID, 1);
   }
+  // 15.12.2026 (Betreibermeldung: Festgenommener ohne Animation): Bestand schickte Festnahme- und Gefesselt-Animation
+  // im selben Moment – im FiveM-Client laden beide Dictionaries parallel, die zuletzt geladene gewinnt (oft keine
+  // sichtbare Festnahme, teils gar keine Haltung). Jetzt: erst die Festnahme, nach ihrem Ende die Gefesselt-Haltung.
+  const arrestMs = onGround ? 5000 : 4000;
   if (onGround) {
     // Bestand: Staat mit Flag 1 und Einfrieren, Zivil mit Flag 49 ohne
     const o = state ? { flag: 1, duration: -1, freeze: true } : { flag: 49, duration: -1, freeze: false };
     playAnimation(c, 'mp_arresting', 'arrest_on_floor_front_left_a', o);
     playAnimation(t, 'mp_arresting', 'arrest_on_floor_front_left_b', o);
-    setTimeout(() => stopAnimation(c), 5000);
   } else {
     playAnimation(c, 'mp_arrest_paired', 'cop_p2_back_right', { flag: 1, duration: -1, freeze: true });
     playAnimation(t, 'mp_arrest_paired', 'crook_p2_back_right', { flag: 1, duration: -1, freeze: true });
-    setTimeout(() => stopAnimation(c), 4000);
   }
-  playAnimation(t, 'mp_arresting', 'idle', { flag: 1, duration: -1, freeze: true });
+  setTimeout(() => stopAnimation(c), arrestMs);
+  setTimeout(() => {
+    // Inzwischen gelöst, getrennt oder tot: keine Haltung mehr setzen
+    if (!t.online || t.dead || !(t.cuffed || t.policeCuffed)) return;
+    playAnimation(t, 'mp_arresting', 'idle', { flag: 1, duration: -1, freeze: true });
+  }, arrestMs);
   if (state) t.policeCuffed = true;
   else t.cuffed = true;
   // SMG-Knockdown endet beim Fesseln

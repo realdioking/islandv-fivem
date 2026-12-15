@@ -155,6 +155,23 @@ describe('Festnehmen', () => {
     expect(b.inv.getItemAmount(50)).toBe(0);
     expect(to(1, 'player_setCuffed').at(-1)!.args).toEqual([true]);
   });
+  it('15.12.2026: erst Festnahme-Animation, Gefesselt-Haltung erst danach (nicht im selben Moment)', () => {
+    b.fractionId = 2;
+    I.cuff(b, a);
+    const anims = () => to(1, 'iv:anim:play').map((e) => `${e.args[0]}/${e.args[1]}`);
+    expect(anims().at(-1)).toBe('mp_arrest_paired/crook_p2_back_right');
+    expect(anims()).not.toContain('mp_arresting/idle');
+    vi.advanceTimersByTime(4000);
+    expect(anims().at(-1)).toBe('mp_arresting/idle');
+    // inzwischen gelöst → keine Haltung
+    I.cuff(b, a);
+    const n = anims().length;
+    coords.set('2', [100, -1, 30]);
+    I.cuff(b, a);
+    I.cuff(b, a);
+    vi.advanceTimersByTime(4000);
+    expect(anims().slice(n)).not.toContain('mp_arresting/idle');
+  });
   it('Staat fesselt ohne Item (policeCuffed) und beendet den SMG-Knockdown', () => {
     b.fractionId = 2;
     a.smgKnockdown = true;

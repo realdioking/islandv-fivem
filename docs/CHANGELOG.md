@@ -10,6 +10,11 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 15.12.2026 – Festnehmen: Animation des Festgenommenen
+
+- Behoben: Beim Festnehmen spielte der Festgenommene keine Animation. Festnahme- und Gefesselt-Animation wurden gleichzeitig geschickt und überschrieben sich je nach Ladezeit. Jetzt erst die Festnahme, danach die Haltung „Hände auf dem Rücken“.
+- Neu: Gefesselte nehmen die Haltung automatisch wieder ein, wenn sie unterbrochen wurde (nicht tot, getragen, im Fahrzeug oder im Ragdoll).
+
 ## 15.12.2026 – PvP, Geburtsdatum TT.MM.JJJJ, Creator-Position, Personalausweis
 
 - Behoben: Spieler konnten sich nicht anvisieren oder schlagen – FiveM behandelt Spieler standardmäßig als befreundet (RageMP nicht). Friendly Fire ist an, jeder Ped darf andere Spieler angreifen (auch nach Modellwechsel/Respawn).

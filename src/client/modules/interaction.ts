@@ -242,12 +242,55 @@ let carrierServerId = -1;
  */
 let carrying = false;
 
+/* ---------- Gefesselt-Haltung (15.12.2026) ---------- */
+export const CUFF_DICT = 'mp_arresting';
+export const CUFF_ANIM = 'idle';
+/** Laufende Festnahme-/Löse-Animationen des Gefesselten – die Haltung wartet, bis sie vorbei sind */
+const ARREST_ANIMS: [string, string][] = [
+  ['mp_arrest_paired', 'crook_p2_back_right'],
+  ['mp_arresting', 'arrest_on_floor_front_left_b'],
+  ['mp_arresting', 'b_uncuff'],
+];
+export interface CuffPoseState {
+  cuffed: boolean;
+  dead: boolean;
+  carried: boolean;
+  inVehicle: boolean;
+  ragdoll: boolean;
+  playingPose: boolean;
+  playingArrest: boolean;
+}
+/**
+ * Betreibermeldung 15.12.2026 (Festgenommener ohne Animation): Gefesselte halten die Hände auf dem Rücken. Fällt die
+ * Haltung weg (Ragdoll, Stoß, fremdes ClearPedTasks, Dictionary-Wettlauf), setzt der Client sie wieder – nicht tot,
+ * getragen, im Fahrzeug oder während der Festnahme-Animation selbst.
+ */
+export function cuffPoseNeeded(s: CuffPoseState): boolean {
+  return s.cuffed && !s.dead && !s.carried && !s.inVehicle && !s.ragdoll && !s.playingPose && !s.playingArrest;
+}
+
+function cuffPoseTick(ped: number): void {
+  const need = cuffPoseNeeded({
+    cuffed: player.cuffed,
+    dead: player.dead || IsEntityDead(ped),
+    carried: beingCarried,
+    inVehicle: IsPedInAnyVehicle(ped, true),
+    ragdoll: IsPedRagdoll(ped),
+    playingPose: IsEntityPlayingAnim(ped, CUFF_DICT, CUFF_ANIM, 3),
+    playingArrest: ARREST_ANIMS.some(([d, n]) => IsEntityPlayingAnim(ped, d, n, 3)),
+  });
+  if (!need) return;
+  RequestAnimDict(CUFF_DICT);
+  if (HasAnimDictLoaded(CUFF_DICT)) TaskPlayAnim(ped, CUFF_DICT, CUFF_ANIM, 4.0, -4.0, -1, 49, 0, false, false, false);
+}
+
 function carryTick(): void {
   const ped = PlayerPedId();
   if (carrying) {
     RequestAnimDict(CARRY_DICT);
     if (HasAnimDictLoaded(CARRY_DICT) && !IsEntityPlayingAnim(ped, CARRY_DICT, CARRY_ANIM, 3)) TaskPlayAnim(ped, CARRY_DICT, CARRY_ANIM, 8.0, 1.0, -1, 49, 0, false, false, false);
   }
+  cuffPoseTick(ped);
   if (!beingCarried) return;
   const pl = GetPlayerFromServerId(carrierServerId);
   if (pl === -1) return;

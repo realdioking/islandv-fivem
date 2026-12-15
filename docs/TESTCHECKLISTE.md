@@ -740,6 +740,13 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Creator nach Charakteranlage und Schönheitsklinik: Figur steht auf dem Boden, Kopf nicht in der Decke; alle Kamerabereiche (Gesicht, Oberkörper, Ganzkörper, Schuhe) passen
 - [ ] Personalausweis zeigen: Unterschrift „Vorname Nachname“, Einreisedatum TT.MM.JJJJ; im Zivildienst Tarnname und Tarndaten; Handy-Profil zeigt Einreisedatum TT.MM.JJJJ
 
+## 41. Festnehmen: Animation (15.12.2026)
+
+- [ ] Stehend von hinten festnehmen (Staat und Zivil mit Kabelbinder): Festgenommener spielt die Festnahme-Animation, danach Hände auf dem Rücken; für beide Seiten und Umstehende sichtbar
+- [ ] Am Boden (Ragdoll/Taser/SMG) festnehmen: Boden-Animation, danach Haltung
+- [ ] Gefesselt: nach Stoß/Ragdoll, Aussteigen aus dem Fahrzeug und nach dem Tragen kommt die Haltung von selbst wieder; entfesseln → Löse-Animation, Haltung kommt nicht zurück
+- [ ] Sofort nach dem Festnehmen wieder entfesseln: keine Gefesselt-Haltung danach
+
 ## Bereits ingame getestet
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt

@@ -3776,6 +3776,36 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "41. Festnehmen: Animation (15.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1scxpny",
+       "text": "Stehend von hinten festnehmen (Staat und Zivil mit Kabelbinder): Festgenommener spielt die Festnahme-Animation, danach Hände auf dem Rücken; für beide Seiten und Umstehende sichtbar",
+       "done": false
+      },
+      {
+       "id": "1vfn91z",
+       "text": "Am Boden (Ragdoll/Taser/SMG) festnehmen: Boden-Animation, danach Haltung",
+       "done": false
+      },
+      {
+       "id": "ycycix",
+       "text": "Gefesselt: nach Stoß/Ragdoll, Aussteigen aus dem Fahrzeug und nach dem Tragen kommt die Haltung von selbst wieder; entfesseln → Löse-Animation, Haltung kommt nicht zurück",
+       "done": false
+      },
+      {
+       "id": "1iirxl7",
+       "text": "Sofort nach dem Festnehmen wieder entfesseln: keine Gefesselt-Haltung danach",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

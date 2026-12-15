@@ -15,3 +15,13 @@ describe('animMenuItems', () => {
     expect(items[9]).toEqual({ id: 10, title: 'Keine Animation gespeichert', image: 'dot.png', command: 'menu_Anim_Play9' });
   });
 });
+
+describe('cuffPoseNeeded (15.12.2026)', () => {
+  it('Gefesselt ohne Haltung → setzen; tot, getragen, im Fahrzeug, Ragdoll, laufende Festnahme → nicht', async () => {
+    const { cuffPoseNeeded } = await import('../../src/client/modules/interaction');
+    const base = { cuffed: true, dead: false, carried: false, inVehicle: false, ragdoll: false, playingPose: false, playingArrest: false };
+    expect(cuffPoseNeeded(base)).toBe(true);
+    for (const k of ['dead', 'carried', 'inVehicle', 'ragdoll', 'playingPose', 'playingArrest'] as const) expect(cuffPoseNeeded({ ...base, [k]: true })).toBe(false);
+    expect(cuffPoseNeeded({ ...base, cuffed: false })).toBe(false);
+  });
+});
