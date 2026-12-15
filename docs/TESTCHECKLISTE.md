@@ -781,8 +781,6 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 ## 45. Voice-Brücke, GTA-Treffer, Gruppenanruf-Teilnehmer (15.12.2026)
 
-- [ ] Telefonat zwischen zwei Spielern weit auseinander: beide hören sich; `/voicediag` → „Telefon Soll ja/pma ja“, Partner gefüllt, „Brücke [event=… bag=…]“, Mumble verbunden
-- [ ] Funk (gleicher Kanal, weit auseinander): P2T kommt an; `/voicediag` → Funk Soll = pma, Mitglieder gefüllt
 - [ ] Startlog txAdmin: keine Lua-Fehler aus pma-voice server/module/phone.lua oder radio.lua
 - [ ] Faustschlag gegen anderen Spieler: normale GTA-Trefferreaktion (keine eigene Taumel-Animation), Schaden weiter deutlich geringer als normal
 - [ ] Mit Weste schlagen: Weste sinkt nur um ca. 35 % des normalen Schadens
@@ -790,6 +788,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Gruppenanruf ablehnen, später im Gruppenchat auf den Hörer → beitreten (solange zwei im Anruf)
 
 ## Bereits ingame getestet
+- [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
 - [x] Laufstil wählen, ausloggen, einloggen – Laufstil bleibt
 - [x] Hände hoch (H): geht lebend; geht nicht tot oder gefesselt

@@ -98,8 +98,10 @@ export function assessVoiceDiag(s: ReturnType<typeof serverVoiceState>, c: Voice
   const partners = c.call.filter((id) => id !== selfId);
   if (partners.some((id) => !c.targets.includes(id))) out.push('Gesprächspartner stehen nicht im Sprachziel.');
   if (s.radioSoll !== s.radioPma) out.push(`Funk: IslandV-Kanal ${s.radioSoll}, pma-State ${s.radioPma}.`);
-  if (s.radioSoll !== 0 && c.radio.length < 2) out.push('Im Funk, aber der pma-Client kennt keine weiteren Kanalmitglieder.');
-  if (c.sendingRangeOnly === 'true') out.push('voice_useSendingRangeOnly ist true – Verdacht: Empfänger verwirft Stimmen außerhalb der Sprechreichweite (Funk/Telefon).');
+  // 15.12.2026 (VPS: Funk funktionierte, pma-Client zeigte trotzdem keine Mitglieder): leere Liste heißt nur „allein im
+  // Kanal“ – Hinweis, kein Fehler. Der Verdacht gegen voice_useSendingRangeOnly ist widerlegt (Telefon und Funk gehen
+  // mit true, Ursache war die Brücke) und wird nicht mehr gemeldet.
+  if (s.radioSoll !== 0 && c.radio.length === 0) out.push('Hinweis: Im Funk ist laut pma-Client gerade niemand sonst im Kanal.');
   return out;
 }
 

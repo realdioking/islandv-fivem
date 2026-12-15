@@ -3961,22 +3961,6 @@ export const CHECKLIST_DATA: ChecklistData = {
      "title": "",
      "items": [
       {
-       "id": "enyomb",
-       "text": "Telefonat zwischen zwei Spielern weit auseinander: beide hören sich; `/voicediag` → „Telefon Soll ja/pma ja“, Partner gefüllt, „Brücke [event=… bag=…]“, Mumble verbunden",
-       "done": false,
-       "run": [
-        "/voicediag"
-       ]
-      },
-      {
-       "id": "16ca7m1",
-       "text": "Funk (gleicher Kanal, weit auseinander): P2T kommt an; `/voicediag` → Funk Soll = pma, Mitglieder gefüllt",
-       "done": false,
-       "run": [
-        "/voicediag"
-       ]
-      },
-      {
        "id": "5n85sp",
        "text": "Startlog txAdmin: keine Lua-Fehler aus pma-voice server/module/phone.lua oder radio.lua",
        "done": false
@@ -4011,6 +3995,14 @@ export const CHECKLIST_DATA: ChecklistData = {
     {
      "title": "",
      "items": [
+      {
+       "id": "1rv2g2l",
+       "text": "Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)",
+       "done": true,
+       "run": [
+        "/voicediag"
+       ]
+      },
       {
        "id": "t2acbu",
        "text": "Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)",

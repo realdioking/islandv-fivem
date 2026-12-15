@@ -19,7 +19,7 @@ describe('/voicediag', () => {
     const c = sanitizeVoiceDiag({ pma: true, call: [], radio: [], targets: [], mumble: true, sendingRangeOnly: 'true', voiceEnabled: 1, micEnabled: 1 })!;
     const hints = assessVoiceDiag({ pma: true, callSoll: 77, callPma: 77, radioSoll: 0, radioPma: 0, bridge: 'event=1 bag=1 rejected=0 ' }, c);
     expect(hints.some((h) => h.includes('kennt keinen Gesprächspartner'))).toBe(true);
-    expect(hints.some((h) => h.includes('voice_useSendingRangeOnly'))).toBe(true);
+    expect(hints.some((h) => h.includes('voice_useSendingRangeOnly'))).toBe(false); // Verdacht widerlegt (15.12.2026)
     const ok = sanitizeVoiceDiag({ pma: true, call: [1, 2], targets: [2], mumble: true, sendingRangeOnly: 'false', voiceEnabled: 1, micEnabled: 1 })!;
     expect(assessVoiceDiag({ pma: true, callSoll: 77, callPma: 77, radioSoll: 0, radioPma: 0, bridge: 'event=1 bag=1 rejected=0 ' }, ok, 1)).toEqual([]);
     expect(assessVoiceDiag({ pma: true, callSoll: 77, callPma: 77, radioSoll: 0, radioPma: 0, bridge: "x" }, { ...ok, targets: [] }, 1)).toContain('Gesprächspartner stehen nicht im Sprachziel.');
