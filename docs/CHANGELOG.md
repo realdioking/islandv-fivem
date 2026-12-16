@@ -11,6 +11,14 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Befehle: Spieler per Vor- und Nachname ODER Accountname, Chat oben mittig
+
+- Behoben: /sf fand Spieler nicht per Vor- und Nachname (nur Accountname/Spieler-ID).
+- Geändert: Alle Befehle, die einen Spieler verlangen, akzeptieren jetzt einheitlich „Vorname Nachname“ oder „Accountname“ (gemeinsame Suche character/lookup.ts): /sf (zusätzlich Spieler-ID), /sa, /settv, /setfv, /setfs, /remfs, /dienst, /specialdienst, /unsuspend, /unban, /kick, /ban, /warn, /tban, /giveitem, /heal, /armor, /kill, /revive, /uncuff, /setped, /remped, /afreeze, /gethere, /goto, /stp, /setdim, /w, /nuke, /dienstnummer, /chief, /codename, /infect, /ev points, /scheidung, /tausch (zusätzlich ID). Bereits beides konnten: /ajail, /uajail, /cpjail, /ucpjail, /warns, /acinfo, /acnote, /acpardon, /acrelease, /recreatechar, /restorechar. Offline-Befehle suchen auch in der Datenbank; hat ein Account mehrere Charaktere, verlangen charakterbezogene Befehle (/setfs, /remfs, /dienst, /unsuspend) Vor- und Nachname.
+- Geändert: /kick und /ban melden „Spieler nicht gefunden“, statt einen Kick/Bann anzusagen, der nicht stattfand; der Grund darf aus mehreren Wörtern bestehen.
+- Geändert: /setped und /remped mit Ziel treffen genau den gefundenen Spieler (vorher alle Online-Charaktere mit gleichem Namen).
+- Geändert: Die Chat-Eingabe (T) erscheint oben mittig statt oben links.
+
 ## 16.12.2026 – Special Duty für Dienstzahl, /sf meldet Rangänderung, Checklisten-Erkennungen zurückgesetzt
 
 - Geändert: Streifen-App, Übersicht: Special-Unit-Mitglieder sehen die Dienstzahl von FIB und Special Units nur noch im Special Duty (Unit-Mitgliedschaft allein reicht nicht mehr). FIB-Mitglieder und die Leitungen wie zuvor.

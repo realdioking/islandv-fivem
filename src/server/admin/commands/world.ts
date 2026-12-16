@@ -1,4 +1,4 @@
-import { findCharacterByName, rpLabel } from '../../character/lookup';
+import { takeOnlineTarget, rpLabel } from '../../character/lookup';
 import { emitAll } from '../../core/events';
 import { notify } from '../../core/notify';
 import { adminLevel } from '../../core/permissions';
@@ -29,9 +29,9 @@ export function registerWorldCommands(): void {
 
   // /nuke (nur Level 7 – Bestand: ==)
   command('/nuke', ({ p, c, check }) => {
-    if (check.length < 3) return;
+    if (check.length < 2) return;
     if (adminLevel(p) !== 7) return;
-    const t = findCharacterByName(check[1]!, check[2]!);
+    const t = takeOnlineTarget(check).target;
     if (!t) return;
     const tp = t.player.position;
     t.player.position = { x: tp.x, y: tp.y, z: tp.z + 200 };

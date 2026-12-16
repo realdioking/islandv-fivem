@@ -7,7 +7,7 @@ import type { IvPlayer } from '../../core/player';
 import { can, defineRight } from '../../core/rights';
 import { defineSetting } from '../../core/server-settings';
 import { formatGermanDateTime, toDbDateTime } from '../../../shared/datetime';
-import { fullName, resolveJailTarget, type JailTarget } from '../jail';
+import { fullName, resolveJailTarget, takeJailTarget, type JailTarget } from '../jail';
 import { logAdmin } from '../log';
 import { teamRecipients } from './shared';
 import { canTarget, TARGET_DENIED } from '../target';
@@ -108,10 +108,13 @@ export async function tbanAction(p: IvPlayer, t: JailTarget, hours: number, reas
 export function registerWarnCommands(): void {
   command('/warn', async ({ p, words }) => {
     if (!can(p, R.warn)) return notify(p, 'red', 'Fehler', NO_RIGHTS);
-    const reason = joinFrom(words, 3).trim();
-    if (words.length < 4 || !reason) return notify(p, 'red', 'Syntax', 'Benutzung: /warn [Vorname] [Nachname] [Grund]');
-    const t = await resolveJailTarget(false, words[1]!, words[2]!);
+    const usage = 'Benutzung: /warn [Vorname Nachname|Accountname] [Grund]';
+    if (words.length < 3) return notify(p, 'red', 'Syntax', usage);
+    // PLAYERARG 16.12.2026: Name oder Accountname (vorher nur Name)
+    const { target: t, used } = await takeJailTarget(words);
     if (!t) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+    const reason = joinFrom(words, 1 + used).trim();
+    if (!reason) return notify(p, 'red', 'Syntax', usage);
     await warnAction(p, t, reason);
   });
 
@@ -144,12 +147,15 @@ export function registerWarnCommands(): void {
 
   command('/tban', async ({ p, words }) => {
     if (!can(p, R.tban)) return notify(p, 'red', 'Fehler', NO_RIGHTS);
-    const hours = tryInt(words[3]);
-    const reason = joinFrom(words, 4).trim();
-    if (words.length < 5 || hours === null || !reason) return notify(p, 'red', 'Syntax', 'Benutzung: /tban [Vorname] [Nachname] [Stunden] [Grund]');
-    if (hours < 1 || hours > MAX_TBAN_HOURS) return notify(p, 'red', 'Fehler', `Dauer 1–${MAX_TBAN_HOURS} Stunden!`);
-    const t = await resolveJailTarget(false, words[1]!, words[2]!);
+    const usage = 'Benutzung: /tban [Vorname Nachname|Accountname] [Stunden] [Grund]';
+    if (words.length < 4) return notify(p, 'red', 'Syntax', usage);
+    // PLAYERARG 16.12.2026: Name oder Accountname (vorher nur Name)
+    const { target: t, used } = await takeJailTarget(words);
     if (!t) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
+    const hours = tryInt(words[1 + used]);
+    const reason = joinFrom(words, 2 + used).trim();
+    if (hours === null || !reason) return notify(p, 'red', 'Syntax', usage);
+    if (hours < 1 || hours > MAX_TBAN_HOURS) return notify(p, 'red', 'Fehler', `Dauer 1–${MAX_TBAN_HOURS} Stunden!`);
     const err = await tbanAction(p, t, hours, reason);
     if (err) notify(p, 'red', 'Fehler', err);
   });

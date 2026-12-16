@@ -1,5 +1,5 @@
 import { characters } from '../../character/character';
-import { findCharacterByName, rpLabel } from '../../character/lookup';
+import { takeOnlineTarget, rpLabel } from '../../character/lookup';
 import { hooks } from '../../core/hooks';
 import { announceAll, notify } from '../../core/notify';
 import { players } from '../../core/player';
@@ -56,14 +56,20 @@ export function registerItemCommands(): void {
       notify(p, 'red', 'Fehler', 'Deine Rechte reichen hierfür nicht aus.');
       return;
     }
-    if (check.length < 5) {
-      notify(p, 'red', 'Syntax', 'Benutzung: /giveitem [Vorname] [Nachname] [ItemID] [Anzahl]');
+    if (check.length < 4) {
+      notify(p, 'red', 'Syntax', 'Benutzung: /giveitem [Vorname Nachname|Accountname] [ItemID] [Anzahl]');
       return;
     }
-    const first = check[1]!;
-    const last = check[2]!;
-    const itemId = toInt32(check[3]);
-    const amount = toInt32(check[4]);
+    // PLAYERARG 16.12.2026: Vor- und Nachname oder Accountname
+    const { target: t, used } = takeOnlineTarget(check);
+    if (!t) {
+      notify(p, 'red', 'Fehler', 'Der angegebene Spieler wurde nicht gefunden oder ist offline.');
+      return;
+    }
+    const first = t.firstname;
+    const last = t.lastname;
+    const itemId = toInt32(check[1 + used]);
+    const amount = toInt32(check[2 + used]);
     if (itemId === null || amount === null) {
       notify(p, 'red', 'Fehler', 'ItemID und Anzahl müssen Zahlen sein!');
       return;
@@ -76,11 +82,6 @@ export function registerItemCommands(): void {
     const item = itemDef(itemId);
     if (!item) {
       notify(p, 'red', 'Admin', 'Es gibt kein Item mit dieser ID!');
-      return;
-    }
-    const t = findCharacterByName(first, last);
-    if (!t) {
-      notify(p, 'red', 'Fehler', 'Der angegebene Spieler wurde nicht gefunden oder ist offline.');
       return;
     }
     t.inv.addItem(itemId, amount);

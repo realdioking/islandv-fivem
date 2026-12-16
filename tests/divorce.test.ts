@@ -240,7 +240,7 @@ describe('Scheidung beim DOJ', () => {
     await say(doj, '/scheidung Anna Muster');
     expect(notes(1).at(-1)).toBe('Die Person ist nicht in deiner Nähe!');
     await say(doj, '/scheidung Anna Muster sofort');
-    expect(notes(1).at(-1)).toBe('Verwendung: /scheidung Vorname Nachname [einseitig]');
+    expect(notes(1).at(-1)).toBe('Verwendung: /scheidung [Vorname Nachname|Accountname] [einseitig]');
   });
 
   it('Ehe vor der Zahlung anderweitig beendet: Zahlung wird erstattet', async () => {

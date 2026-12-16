@@ -1,6 +1,6 @@
 import { stopAnimation } from '../../character/animation';
 import { characters, type Character } from '../../character/character';
-import { findCharacterByName, rpLabel } from '../../character/lookup';
+import { takeOnlineTarget, rpLabel, TARGET_NOT_FOUND } from '../../character/lookup';
 import { applySkin, loadAppearance, setClothes } from '../../character/skin';
 import { db } from '../../core/db';
 import { notify } from '../../core/notify';
@@ -76,9 +76,9 @@ async function resetPed(t: Character): Promise<void> {
 export function registerRecoveryCommands(): void {
   // /revive Vorname Nachname (Level 4+)
   command('/revive', ({ p, c, check }) => {
-    if (check.length < 3) return;
+    if (check.length < 2) return;
     if (!can(p, R.revive)) return;
-    const t = findCharacterByName(check[1]!, check[2]!);
+    const t = takeOnlineTarget(check).target;
     if (!t) return;
     const wasDead = t.dead;
     resetDeathState(t);
@@ -114,9 +114,9 @@ export function registerRecoveryCommands(): void {
 
   // /uncuff Vorname Nachname (Level 3+, nur im Admindienst)
   command('/uncuff', ({ p, c, check }) => {
-    if (check.length < 3) return;
+    if (check.length < 2) return;
     if (!can(p, R.uncuff)) return;
-    const t = findCharacterByName(check[1]!, check[2]!);
+    const t = takeOnlineTarget(check).target;
     if (!t || !c.aduty) return;
     t.cuffed = false;
     t.policeCuffed = false;
@@ -128,18 +128,15 @@ export function registerRecoveryCommands(): void {
     logAdmin(p, 'Entfesseln', `${rpLabel(c)} hat ${rpLabel(t)} entfesselt!`, true);
   });
 
-  // /remped [Vorname Nachname] (Level 5+) – Modell zurücksetzen (genau 3 Wörter: Ziel, sonst man selbst)
+  // /remped [Vorname Nachname|Accountname] (Level 5+) – Modell zurücksetzen (mit Ziel: Ziel, sonst man selbst)
+  // PLAYERARG 16.12.2026: Ziel auch per Accountname (vorher nur genau „Vorname Nachname“)
   command('/remped', async ({ p, c, check }) => {
     if (!can(p, R.remped)) return;
-    if (check.length === 3) {
-      const f = check[1]!.toLowerCase();
-      const l = check[2]!.toLowerCase();
-      // Bestand: alle Treffer (kein break)
-      for (const t of [...characters.values()]) {
-        if (t.firstname.toLowerCase() !== f || t.lastname.toLowerCase() !== l) continue;
-        await resetPed(t);
-        logAdmin(p, 'PED', `${rpLabel(c)} hat das Model von ${t.firstname} ${t.lastname}(${t.player.accountName ?? ''}) zurückgesetzt!`, true);
-      }
+    if (check.length >= 2) {
+      const { target: t } = takeOnlineTarget(check);
+      if (!t) return notify(p, 'red', 'Fehler', TARGET_NOT_FOUND);
+      await resetPed(t);
+      logAdmin(p, 'PED', `${rpLabel(c)} hat das Model von ${t.firstname} ${t.lastname}(${t.player.accountName ?? ''}) zurückgesetzt!`, true);
       return;
     }
     await resetPed(c);

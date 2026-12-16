@@ -1,4 +1,4 @@
-import { findCharacterByName, rpLabel, rpName } from '../../character/lookup';
+import { takeOnlineTarget, rpLabel, rpName, TARGET_NOT_FOUND } from '../../character/lookup';
 import { announceAll, notify } from '../../core/notify';
 import { adminLevel } from '../../core/permissions';
 import { logAdmin } from '../log';
@@ -51,10 +51,11 @@ export function registerTeamchatCommands(): void {
   // /w – Whisper (Level 3+)
   command('/w', ({ p, c, check, words }) => {
     if (check.length < 3) return;
-    const chat = joinFrom(words, 3);
     if (!can(p, R.w)) return;
-    const t = findCharacterByName(check[1]!, check[2]!);
-    if (!t) return;
+    // PLAYERARG 16.12.2026: Ziel als Vor- und Nachname oder Accountname
+    const { target: t, used } = takeOnlineTarget(check);
+    if (!t) return notify(p, 'red', 'Whisper', TARGET_NOT_FOUND);
+    const chat = joinFrom(words, 1 + used);
     notify(t.player, 'SkyBlue', 'Whisper', `${p.accountName ?? ''}: ${chat}`, 15);
     notify(p, 'SkyBlue', 'Whisper', `Nachricht gesendet: ${chat}`, 15);
     logAdmin(p, 'Whisper', `${rpLabel(c)} zu ${rpLabel(t)}:${chat}`, true);

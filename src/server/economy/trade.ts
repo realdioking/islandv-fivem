@@ -1,4 +1,5 @@
 import { arg, tryParseAmount } from '../../shared/validation';
+import { findCharacterByAccountName } from '../character/lookup';
 import { roundMoney } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
 import { characterOf, characters, type Character } from '../character/character';
@@ -452,12 +453,14 @@ export function tradeWatch(now = Date.now()): void {
   }
 }
 
-/** /tausch <ID> oder <Vorname> <Nachname>: Spieler in der Nähe (Account-ID wie im X-Menü) */
+/** /tausch <ID> | <Vorname> <Nachname> | <Accountname>: Spieler in der Nähe (Account-ID wie im X-Menü); PLAYERARG 16.12.2026 */
 export function findTradeTarget(c: Character, words: readonly string[]): Character | undefined {
   const args = words.slice(1).filter((w) => w !== '');
   if (args.length === 1) {
     const id = tryInt(args[0]);
-    return id !== null && id > 0 ? characters.get(id) : undefined;
+    if (id !== null) return id > 0 ? characters.get(id) : undefined;
+    const byAccount = findCharacterByAccountName(args[0]!);
+    return byAccount && byAccount !== c && byAccount.loaded && inTradeRange(c, byAccount) ? byAccount : undefined;
   }
   if (args.length >= 2) {
     const name = args.join(' ').toLowerCase();
@@ -478,10 +481,10 @@ export function registerTrade(): void {
   command(
     '/tausch',
     ({ c, words }) => {
-      if (words.length < 2) return notify(c.player, 'red', TITLE, 'Benutzung: /tausch <ID> oder /tausch <Vorname> <Nachname>');
+      if (words.length < 2) return notify(c.player, 'red', TITLE, 'Benutzung: /tausch <ID> | <Vorname> <Nachname> | <Accountname>');
       say(c, requestTrade(c, findTradeTarget(c, words)));
     },
-    { group: 'Allgemein', usage: '/tausch <ID> | <Vorname> <Nachname>', desc: 'sicherer Tausch (Items und Bargeld) mit einer Person in der Nähe' },
+    { group: 'Allgemein', usage: '/tausch <ID> | <Vorname> <Nachname> | <Accountname>', desc: 'sicherer Tausch (Items und Bargeld) mit einer Person in der Nähe' },
   );
   onClient('menu_ped_trade', [arg.int()] as const, withChar((c, accId: number) => say(c, requestTrade(c, characters.get(accId)))), { cost: 3 });
   onClient('yesNo_trade', [arg.int(), arg.int()] as const, withChar((c, fromAcc: number, state: number) => answerTrade(c, fromAcc, state === 1)), { requireExpectation: true });

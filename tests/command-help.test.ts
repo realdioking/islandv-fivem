@@ -335,7 +335,7 @@ describe('CMDS – Sperre vor der Ausführung und /befehle im Chat', () => {
     await handleChat({ p: admin, c: char(admin), message: '/befehle kick' });
     expect(notes).toHaveLength(1);
     expect(notes[0]!.header).toBe('Befehle „kick“ 1/1 · Team · ab Rang 3 (Supporter)');
-    expect(notes[0]!.text).toBe('/kick <Vorname> <Nachname> <Grund> – Spieler kicken');
+    expect(notes[0]!.text).toBe('/kick <Vorname Nachname|Accountname> <Grund> – Spieler kicken');
     expect(opened).toEqual([]);
   });
 });

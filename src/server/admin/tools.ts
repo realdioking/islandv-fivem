@@ -1,5 +1,5 @@
 import { characterOf } from '../character/character';
-import { findCharacterByName, rpLabel } from '../character/lookup';
+import { takeOnlineTarget, rpLabel } from '../character/lookup';
 import { loadConfig } from '../core/config';
 import { onClient } from '../core/events';
 import { notify } from '../core/notify';
@@ -20,9 +20,9 @@ const RT = defineRights('Teleport', {
 export function registerAdminTools(): void {
   // /afreeze [Vorname] [Nachname] (Level 4+, nur im Admindienst) – schaltet die Steuerungssperre des Ziels um
   command('/afreeze', ({ p, c, check }) => {
-    if (check.length < 3) return;
+    if (check.length < 2) return;
     if (!can(p, R.afreeze)) return;
-    const t = findCharacterByName(check[1]!, check[2]!);
+    const t = takeOnlineTarget(check).target;
     if (!t) return;
     if (c.aduty) {
       t.player.triggerEvent('player_afreeze');

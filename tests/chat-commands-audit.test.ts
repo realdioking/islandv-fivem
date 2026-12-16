@@ -435,8 +435,10 @@ describe('/giveitem, /giveall, /rocket, /rocketall', () => {
   it('/giveitem: Rechte, Syntax, Anzahl ≥ 1, Item und Ziel', async () => {
     await say(C.Mod!, '/giveitem VorSpieler NachSpieler 50 2');
     expect(lastNote(C.Mod!)).toBe('Deine Rechte reichen hierfür nicht aus.');
+    await say(C.Admin!, '/giveitem VorSpieler');
+    expect(lastNote(C.Admin!)).toBe('Benutzung: /giveitem [Vorname Nachname|Accountname] [ItemID] [Anzahl]');
     await say(C.Admin!, '/giveitem VorSpieler NachSpieler 50');
-    expect(lastNote(C.Admin!)).toBe('Benutzung: /giveitem [Vorname] [Nachname] [ItemID] [Anzahl]');
+    expect(lastNote(C.Admin!)).toBe('ItemID und Anzahl müssen Zahlen sein!');
     await say(C.Admin!, '/giveitem VorSpieler NachSpieler x 2');
     expect(lastNote(C.Admin!)).toBe('ItemID und Anzahl müssen Zahlen sein!');
     await say(C.Admin!, '/giveitem VorSpieler NachSpieler 50 -5');
@@ -448,7 +450,7 @@ describe('/giveitem, /giveall, /rocket, /rocketall', () => {
     const before = C.Spieler!.inv.getItemAmount(50);
     await say(C.Admin!, '/giveitem VorSpieler NachSpieler 50 2');
     expect(C.Spieler!.inv.getItemAmount(50)).toBe(before + 2);
-    expect(lastNote(C.Admin!)).toBe('Du hast vorspieler nachspieler 2x Wasser gegeben!');
+    expect(lastNote(C.Admin!)).toBe('Du hast VorSpieler NachSpieler 2x Wasser gegeben!');
     expect(lastNote(C.Spieler!)).toBe('Ein Admin hat dir 2x Wasser gegeben.');
   });
 
@@ -581,7 +583,7 @@ describe('/dienstnummer, /chief, /codename', () => {
     expect(lastNote(boss)).toBe('VorCop NachCop wurde zum SWAT Chief ernannt.');
     expect(lastNote(C.Cop!)).toBe('Du wurdest zum SWAT Chief ernannt!');
     await say(boss, '/chief Niemand Da');
-    expect(lastNote(boss)).toBe('Spieler nicht gefunden.');
+    expect(lastNote(boss)).toBe('Spieler nicht gefunden (Vor- und Nachname oder Accountname).');
     await say(boss, '/chief VorFib NachFib');
     expect(lastNote(boss)).toBe('Der Spieler gehört nicht zur richtigen Fraktion.');
     expect(C.Cop!.swatchief).toBe(true);

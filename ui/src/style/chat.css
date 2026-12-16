@@ -1,9 +1,11 @@
+/* CHATPOS 16.12.2026 (Betreiber): Chat-Eingabe (T) oben mittig statt oben links */
 .chat_pos {
     position: absolute;
     top: 1vh;
-    left: 1vh;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 6;
 }
-
 .chat_input {
     background: rgba(0, 0, 0, 0.6);
     font-size: 1.1vh;

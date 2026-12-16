@@ -1,6 +1,6 @@
 import { logAdmin } from '../admin/log';
 import { characterOf, characters, type Character } from '../character/character';
-import { findCharacterByName, rpLabel } from '../character/lookup';
+import { rpLabel, takeOnlineTarget } from '../character/lookup';
 import { command, tryInt } from '../chat/registry';
 import { loadConfig } from '../core/config';
 import { sendWebhook } from '../core/discord';
@@ -188,9 +188,10 @@ export function registerEventFramework(): void {
     if (action === 'tp') return say(true, `${teleportAll()} Teilnehmer geholt.`);
     if (action === 'back') return say(true, `${backAll()} Teilnehmer zurückgebracht.`);
     if (action === 'points') {
-      const t = check[2] && check[3] ? findCharacterByName(check[2], check[3]) : undefined;
-      const delta = tryInt(check[4]);
-      if (!t || delta === null) return say(false, '/ev points <Vorname> <Nachname> <±Zahl>');
+      // PLAYERARG 16.12.2026: Vor- und Nachname oder Accountname
+      const { target: t, used } = takeOnlineTarget(check, 2);
+      const delta = tryInt(check[2 + used]);
+      if (!t || delta === null) return say(false, '/ev points <Vorname Nachname|Accountname> <±Zahl>');
       const error = addPoints(t, delta);
       return say(!error, error ?? `${nameOf(t)}: ${delta > 0 ? '+' : ''}${delta} Punkte`);
     }

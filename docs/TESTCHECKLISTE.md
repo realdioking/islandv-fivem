@@ -990,6 +990,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Nach Neustart: Server-Log zeigt Backup und „V110 … alte Erkennung(en) entfernt“; /checkliste ohne alte Auto-Erkennungen
 - [ ] Tabelle test_checklist_auto_bak_v110 enthält die alten Einträge
 
+## 70. Spielersuche in Befehlen, Chat oben mittig (16.12.2026)
+
+- [ ] /sf Vorname Nachname Fraktion Rang funktioniert; ebenso /sf Accountname … und /sf Spieler-ID …
+- [ ] Je ein Befehl mit Accountname statt Name: /heal, /goto, /setdim, /w, /giveitem, /kick (Grund mit mehreren Wörtern)
+- [ ] /warn und /tban per Accountname; /unban, /setfs, /remfs, /unsuspend per Accountname offline
+- [ ] /setfs mit Accountname eines Accounts mit mehreren Charakteren: Hinweis „bitte Vor- und Nachname“
+- [ ] /kick mit unbekanntem Namen: „Spieler nicht gefunden“, keine Ansage
+- [ ] /dienstnummer, /chief, /codename, /scheidung per Accountname
+- [ ] Chat (T) öffnet oben mittig; Ansagen oben bleiben lesbar
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

@@ -8,7 +8,7 @@ import type { IvPlayer, Vec3 } from '../core/player';
 import { onPressE } from '../keypress/press-e';
 import { distance3 as d3 } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
-import { findCharacterByName } from '../character/lookup';
+import { takeOnlineTarget } from '../character/lookup';
 import { command } from '../chat/registry';
 import { defineSetting } from '../core/server-settings';
 import { requestPayment } from '../economy/payment';
@@ -160,13 +160,15 @@ export function registerWedding(): void {
   // 13.12.2026: Scheidung beim DOJ
   onClient('yesNo_divorceRequestFirst', [arg.int(), arg.int()] as const, withChar(answerDivorceFirst), { requireExpectation: true });
   onClient('yesNo_divorceRequestSecond', [arg.int(), arg.int()] as const, withChar(answerDivorceSecond), { requireExpectation: true });
+  // PLAYERARG 16.12.2026: Person als Vor- und Nachname oder Accountname
   command('/scheidung', async ({ p, c, check }) => {
-    const unilateral = check[3] === 'einseitig';
-    if (check.length < 3 || (check.length > 3 && !unilateral)) {
-      notify(p, 'red', 'Scheidung', 'Verwendung: /scheidung Vorname Nachname [einseitig]');
-      return;
-    }
-    await startDivorce(c, check[1]!, check[2]!, unilateral);
+    const usage = 'Verwendung: /scheidung [Vorname Nachname|Accountname] [einseitig]';
+    if (check.length < 2) return notify(p, 'red', 'Scheidung', usage);
+    const { target, used } = takeOnlineTarget(check);
+    const extra = check.slice(1 + used);
+    const unilateral = extra[0] === 'einseitig';
+    if (extra.length > 1 || (extra.length === 1 && !unilateral)) return notify(p, 'red', 'Scheidung', usage);
+    await startDivorce(c, target, unilateral);
   });
 }
 
@@ -254,14 +256,13 @@ function divorceYesNo(c: Character, fn: 'yesNo_divorceRequestFirst' | 'yesNo_div
   c.player.triggerEvent('hud_show', 'YesNo', JSON.stringify({ title: 'Scheidung', text, function: fn, id: otherId }));
 }
 
-/** /scheidung Vorname Nachname [einseitig] */
-export async function startDivorce(official: Character, firstname: string, lastname: string, unilateral: boolean): Promise<void> {
+/** /scheidung Vorname Nachname|Accountname [einseitig] – Ziel bereits gesucht (character/lookup takeOnlineTarget) */
+export async function startDivorce(official: Character, t: Character | undefined, unilateral: boolean): Promise<void> {
   const p = official.player;
   if (!canDivorce(official)) {
     notify(p, 'red', 'Scheidung', 'Nur GOV-Mitglieder im Dienst mit ausreichendem Rang können Ehen scheiden.');
     return;
   }
-  const t = findCharacterByName(firstname, lastname);
   if (!t || t.characterId === official.characterId) {
     notify(p, 'red', 'Scheidung', 'Person nicht gefunden.');
     return;

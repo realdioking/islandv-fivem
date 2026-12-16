@@ -152,7 +152,8 @@ describe('Chat-Kern (PLY-07)', () => {
   it('/sa ändert Rang online und offline, aber nie über das eigene Level', async () => {
     await say(1, '/sa max muster 3');
     expect(playerMod.players.find(3)!.data.get('adminlevel')).toBe(3);
-    expect(executed.at(-2)!.params).toEqual([3, 1, 'max', 'muster', 7]);
+    // PLAYERARG 16.12.2026: Update über die Account-ID des gefundenen Ziels (Name oder Accountname)
+    expect(executed.at(-2)!.params).toEqual([3, 1, made.user!.accountId, 7]);
     await say(1, '/sa max muster 7');
     expect(notes(1).at(-1)!.text).toBe('Nur die Projektleitung kann Level 7+ vergeben.');
     playerMod.players.find(3)!.data.set('adminlevel', 0);
@@ -171,7 +172,7 @@ describe('Chat-Kern (PLY-07)', () => {
       executeResult = 1;
       admin.data.set('adminlevel', 7);
     }
-    expect(notes(1).at(-1)!.text).toContain('nicht geändert');
+    expect(notes(1).at(-1)!.text).toContain('Spieler nicht gefunden'); // PLAYERARG: gemeinsame Zielsuche
     expect(executed.some((e) => e.sql.includes('`log_admin`') && e.params[1] === 'SetAdmin')).toBe(false);
   });
 

@@ -1,5 +1,5 @@
 import { appendFile } from 'node:fs/promises';
-import { findCharacterByName, rpLabel } from '../../character/lookup';
+import { takeOnlineTarget, rpLabel } from '../../character/lookup';
 import { notify } from '../../core/notify';
 import { logAdmin } from '../log';
 import { command, tryInt, tryNum } from '../../chat/registry';
@@ -38,9 +38,9 @@ export function registerTeleportCommands(): void {
 
   // /gethere Vorname Nachname
   command('/gethere', ({ p, c, check }) => {
-    if (check.length < 3) return;
+    if (check.length < 2) return;
     if (!can(p, R.gethere)) return;
-    const t = findCharacterByName(check[1]!, check[2]!);
+    const t = takeOnlineTarget(check).target;
     if (!t || !c.aduty) return;
     t.player.position = p.position;
     t.player.dimension = p.dimension;
@@ -51,9 +51,9 @@ export function registerTeleportCommands(): void {
 
   // /goto Vorname Nachname
   command('/goto', ({ p, c, check }) => {
-    if (check.length < 3) return;
+    if (check.length < 2) return;
     if (!can(p, R.goto)) return;
-    const t = findCharacterByName(check[1]!, check[2]!);
+    const t = takeOnlineTarget(check).target;
     if (!t || !c.aduty) return;
     c.supportLocation = p.position;
     const tp = t.player.position;
@@ -80,9 +80,9 @@ export function registerTeleportCommands(): void {
 
   // /stp – Silent Teleport (Level 6+)
   command('/stp', ({ p, c, check }) => {
-    if (check.length < 3) return;
+    if (check.length < 2) return;
     if (!can(p, R.stp)) return;
-    const t = findCharacterByName(check[1]!, check[2]!);
+    const t = takeOnlineTarget(check).target;
     if (!t || !c.aduty) return;
     c.supportLocation = p.position;
     const tp = t.player.position;
@@ -93,13 +93,14 @@ export function registerTeleportCommands(): void {
   });
 
   // /setdim Vorname Nachname Dimension
+  // PLAYERARG 16.12.2026: Ziel als Vor- und Nachname oder Accountname
   command('/setdim', ({ p, c, check }) => {
-    if (check.length < 4) return;
-    const dim = tryInt(check[3]);
-    if (dim === null || dim < 0 || dim > 0xffffffff) return notify(p, 'red', 'Fehler', 'Ungültige Dimension!');
+    if (check.length < 3) return;
     if (!can(p, R.setdim) || !c.aduty) return;
-    const t = findCharacterByName(check[1]!, check[2]!);
+    const { target: t, used } = takeOnlineTarget(check);
     if (!t) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden oder nicht online!');
+    const dim = tryInt(check[1 + used]);
+    if (dim === null || dim < 0 || dim > 0xffffffff) return notify(p, 'red', 'Fehler', 'Ungültige Dimension!');
     t.player.dimension = dim;
     notify(p, 'purple', 'Dimension', `Du hast die Dimension von ${rpLabel(t)} auf ${dim} gesetzt!`);
     notify(t.player, 'purple', 'Dimension', `${p.accountName ?? ''} hat deine Dimension auf ${dim} gesetzt!`);

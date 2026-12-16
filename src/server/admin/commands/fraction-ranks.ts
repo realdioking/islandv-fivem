@@ -1,5 +1,5 @@
 import { characters } from '../../character/character';
-import { findCharacterByName } from '../../character/lookup';
+import { TARGET_NOT_FOUND, takeOnlineTarget } from '../../character/lookup';
 import { notify } from '../../core/notify';
 import { command } from '../../chat/registry';
 import { changeServiceNumber, MSG_NOT_MEMBER, onlineTarget, parseServiceNumber } from '../../fraction/service-number';
@@ -60,27 +60,29 @@ export function registerFractionRankCommands(): void {
       notify(p, 'red', 'Fehler', NO_PERMISSION);
       return;
     }
-    const usage = 'Verwendung: /dienstnummer [Vorname Nachname Nummer|none]';
-    if (check.length < 3) {
+    const usage = 'Verwendung: /dienstnummer [Vorname Nachname|Accountname] [Nummer|none]';
+    if (check.length < 2) {
       notify(p, 'red', 'Fehler', usage);
       return;
     }
-    const t = findCharacterByName(check[1]!, check[2]!);
+    // PLAYERARG 16.12.2026: Vor- und Nachname oder Accountname
+    const { target: t, used } = takeOnlineTarget(check);
     if (!t) {
-      notify(p, 'red', 'Fehler', 'Spieler nicht gefunden.');
+      notify(p, 'red', 'Fehler', TARGET_NOT_FOUND);
       return;
     }
+    const numberArg = check[1 + used];
     if (t.fractionId !== c.fractionId) {
       notify(p, 'red', 'Fehler', MSG_NOT_MEMBER);
       return;
     }
-    if (check.length < 4) {
+    if (numberArg === undefined) {
       notify(p, 'red', 'Fehler', usage);
       return;
     }
     // 13.12.2026: gemeinsamer Weg mit dem Laptop (fraction/service-number.ts) – Format wie im Bestand, serverweit
     // eindeutig (Online + DB + UNIQUE-Index V058), Protokoll in log_service_number; „none“ speichert '' statt NULL
-    const parsed = parseServiceNumber(check[3]!);
+    const parsed = parseServiceNumber(numberArg);
     if ('error' in parsed) {
       notify(p, 'red', 'Fehler', parsed.error);
       return;
@@ -106,7 +108,7 @@ export function registerFractionRankCommands(): void {
       return;
     }
     if (check.length < 2) {
-      notify(p, 'red', 'Fehler', 'Verwendung: /chief [Vorname Nachname | none]');
+      notify(p, 'red', 'Fehler', 'Verwendung: /chief [Vorname Nachname | Accountname | none]');
       return;
     }
     const actor = { characterId: c.characterId, name: `${c.firstname} ${c.lastname}` };
@@ -115,13 +117,9 @@ export function registerFractionRankCommands(): void {
       notify(p, 'green', def.title, `Der aktuelle ${def.name} wurde entfernt.`);
       return;
     }
-    if (check.length < 3) {
-      notify(p, 'red', 'Fehler', 'Verwendung: /chief [Vorname Nachname]');
-      return;
-    }
-    const t = findCharacterByName(check[1]!, check[2]!);
+    const { target: t } = takeOnlineTarget(check);
     if (!t) {
-      notify(p, 'red', 'Fehler', 'Spieler nicht gefunden.');
+      notify(p, 'red', 'Fehler', TARGET_NOT_FOUND);
       return;
     }
     if (t.fractionId !== c.fractionId) {
@@ -155,14 +153,15 @@ export function registerFractionRankCommands(): void {
       return;
     }
     if (check.length < 3) {
-      notify(p, 'red', 'Fehler', 'Verwendung: /codename [Vorname Nachname Codename|none]');
+      notify(p, 'red', 'Fehler', 'Verwendung: /codename [Vorname Nachname|Accountname] [Codename|none]');
       return;
     }
-    const t = findCharacterByName(check[1]!, check[2]!);
+    const { target: t, used } = takeOnlineTarget(check);
     if (!t) {
-      notify(p, 'red', 'Fehler', 'Spieler nicht gefunden.');
+      notify(p, 'red', 'Fehler', TARGET_NOT_FOUND);
       return;
     }
+    const codenameArg = check[1 + used];
     if (t.fractionId !== c.fractionId) {
       notify(p, 'red', 'Fehler', 'Du kannst nur Mitglieder deiner eigenen Fraktion bearbeiten.');
       return;
@@ -171,11 +170,11 @@ export function registerFractionRankCommands(): void {
       notify(p, 'red', 'Fehler', `${t.firstname} ${t.lastname} ist kein GTF-Mitglied.`);
       return;
     }
-    if (check.length < 4) {
-      notify(p, 'red', 'Fehler', 'Verwendung: /codename [Vorname Nachname Codename]');
+    if (codenameArg === undefined) {
+      notify(p, 'red', 'Fehler', 'Verwendung: /codename [Vorname Nachname|Accountname] [Codename|none]');
       return;
     }
-    const parsed = parseCodename(unit, check[3]!);
+    const parsed = parseCodename(unit, codenameArg);
     if ('error' in parsed) {
       notify(p, 'red', 'Fehler', parsed.error);
       return;

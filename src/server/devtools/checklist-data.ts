@@ -4888,6 +4888,51 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "70. Spielersuche in Befehlen, Chat oben mittig (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "mkdovi",
+       "text": "/sf Vorname Nachname Fraktion Rang funktioniert; ebenso /sf Accountname … und /sf Spieler-ID …",
+       "done": false
+      },
+      {
+       "id": "1ywzcf2",
+       "text": "Je ein Befehl mit Accountname statt Name: /heal, /goto, /setdim, /w, /giveitem, /kick (Grund mit mehreren Wörtern)",
+       "done": false
+      },
+      {
+       "id": "hzoyfq",
+       "text": "/warn und /tban per Accountname; /unban, /setfs, /remfs, /unsuspend per Accountname offline",
+       "done": false
+      },
+      {
+       "id": "1rdjwvw",
+       "text": "/setfs mit Accountname eines Accounts mit mehreren Charakteren: Hinweis „bitte Vor- und Nachname“",
+       "done": false
+      },
+      {
+       "id": "16ky7em",
+       "text": "/kick mit unbekanntem Namen: „Spieler nicht gefunden“, keine Ansage",
+       "done": false
+      },
+      {
+       "id": "qeq65u",
+       "text": "/dienstnummer, /chief, /codename, /scheidung per Accountname",
+       "done": false
+      },
+      {
+       "id": "dxztjl",
+       "text": "Chat (T) öffnet oben mittig; Ansagen oben bleiben lesbar",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

@@ -1,6 +1,6 @@
 import { type Character } from '../../character/character';
 import { characters } from '../../character/character';
-import { findCharacterByName, rpLabel } from '../../character/lookup';
+import { takeOnlineTarget, rpLabel, TARGET_NOT_FOUND } from '../../character/lookup';
 import { applySkin, setClothes, setAccessory, setPedModel } from '../../character/skin';
 import { db } from '../../core/db';
 import { notify } from '../../core/notify';
@@ -25,9 +25,9 @@ const R = defineRights('Spieler', {
 export function registerPlayerCommands(): void {
   // /kill (Level 7+)
   command('/kill', ({ p, c, check }) => {
-    if (check.length < 3) return;
+    if (check.length < 2) return;
     if (!can(p, R.kill)) return;
-    const t = findCharacterByName(check[1]!, check[2]!);
+    const t = takeOnlineTarget(check).target;
     if (!t) return;
     t.player.setHealth(0);
     t.health = 0;
@@ -38,9 +38,9 @@ export function registerPlayerCommands(): void {
 
   // /heal (Level 4+)
   command('/heal', ({ p, c, check }) => {
-    if (check.length < 3) return notify(p, 'red', 'ADMIN', 'Verwendung: /heal [Vorname] [Nachname]');
+    if (check.length < 2) return notify(p, 'red', 'ADMIN', 'Verwendung: /heal [Vorname Nachname|Accountname]');
     if (!can(p, R.heal)) return;
-    const t = findCharacterByName(check[1]!, check[2]!);
+    const t = takeOnlineTarget(check).target;
     if (!t) return;
     t.player.setHealth(100);
     t.health = 100;
@@ -67,9 +67,9 @@ export function registerPlayerCommands(): void {
 
   // /armor (Level 4+)
   command('/armor', ({ p, c, check }) => {
-    if (check.length < 3) return notify(p, 'red', 'ADMIN', 'Verwendung: /armor [Vorname] [Nachname]');
+    if (check.length < 2) return notify(p, 'red', 'ADMIN', 'Verwendung: /armor [Vorname Nachname|Accountname]');
     if (!can(p, R.armor)) return;
-    const t = findCharacterByName(check[1]!, check[2]!);
+    const t = takeOnlineTarget(check).target;
     if (!t) return;
     t.player.armor = 100;
     t.armor = 100;
@@ -83,14 +83,12 @@ export function registerPlayerCommands(): void {
     if (!can(p, R.setped)) return;
     const ped = tryInt(check[1]);
     if (ped === null || ped < 0 || ped > 0xffffffff) return; // Convert.ToUInt32
-    if (check.length >= 4) {
-      const f = check[2]!.toLowerCase();
-      const l = check[3]!.toLowerCase();
-      for (const t of characters.values()) {
-        if (t.firstname.toLowerCase() !== f || t.lastname.toLowerCase() !== l) continue;
-        setPedModel(t.player, ped);
-        logAdmin(p, 'PED', `${rpLabel(c)} hat das Model von ${t.firstname} ${t.lastname}(${t.player.accountName ?? ''})  zu ${check[1]!} gesetzt!`, true);
-      }
+    // PLAYERARG 16.12.2026: Ziel als Vor- und Nachname oder Accountname (vorher nur Name, alle Namenstreffer)
+    if (check.length >= 3) {
+      const { target: t } = takeOnlineTarget(check, 2);
+      if (!t) return notify(p, 'red', 'Fehler', TARGET_NOT_FOUND);
+      setPedModel(t.player, ped);
+      logAdmin(p, 'PED', `${rpLabel(c)} hat das Model von ${t.firstname} ${t.lastname}(${t.player.accountName ?? ''})  zu ${check[1]!} gesetzt!`, true);
       return;
     }
     setPedModel(p, ped);

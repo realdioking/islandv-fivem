@@ -1,7 +1,7 @@
 import { allowExplosions } from '../anticheat/combat';
 import { logAdmin } from '../admin/log';
 import { characterOf, characters, type Character } from '../character/character';
-import { rpLabel } from '../character/lookup';
+import { rpLabel, takeOnlineTarget } from '../character/lookup';
 import { applySkin, setPedModel } from '../character/skin';
 import { command } from '../chat/registry';
 import { loadConfig } from '../core/config';
@@ -305,10 +305,12 @@ export function registerHalloween(): void {
   });
 
   command('/infect', ({ p, c, check }) => {
-    if (check.length < 3) return;
+    if (check.length < 2) return;
     if (!can(p, R.infect)) return;
     if (world.eventName !== HALLOWEEN) return;
-    const t = online().find((x) => x.firstname.toLowerCase() === check[1] && x.lastname.toLowerCase() === check[2]);
+    // PLAYERARG 16.12.2026: Vor- und Nachname oder Accountname; weiterhin nur geladene, verbundene Spieler
+    const found = takeOnlineTarget(check).target;
+    const t = found && online().includes(found) ? found : undefined;
     if (!t) return;
     makeZombie(t);
     logAdmin(p, 'Event', `${rpLabel(c)} hat ${rpLabel(t)} infiziert!`);

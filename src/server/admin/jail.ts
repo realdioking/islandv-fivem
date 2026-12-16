@@ -69,6 +69,22 @@ export async function resolveJailTarget(accountMode: boolean, first: string, las
   return { accountId: Number(r.id), displayName };
 }
 
+/**
+ * PLAYERARG 16.12.2026: Ziel ab words[start] – erst „Vorname Nachname“, dann „Accountname“ (online oder DB). `used`
+ * = belegte Wörter, die weiteren Argumente folgen danach. Für Befehle mit Argumenten nach dem Ziel (z. B. /warn, /tban),
+ * bei denen die Wortzahl Name und Account nicht unterscheiden kann.
+ */
+export async function takeJailTarget(words: readonly string[], start = 1): Promise<{ target: JailTarget | null; used: 1 | 2 }> {
+  const a = words[start] ?? '';
+  const b = words[start + 1];
+  if (a && b) {
+    const byName = await resolveJailTarget(false, a, b);
+    if (byName) return { target: byName, used: 2 };
+  }
+  const byAccount = a ? await resolveJailTarget(true, a, '') : null;
+  return byAccount ? { target: byAccount, used: 1 } : { target: null, used: b ? 2 : 1 };
+}
+
 /* ---------- Admin-Knast ---------- */
 
 /** Schickt in den Admin-Knast (online sofort, offline beim nächsten Login). */
