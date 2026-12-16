@@ -9,10 +9,17 @@ ganzen Stand; Hunderte MB Binärdateien würden Git und jeden Build aufblähen. 
 
 ```
 ~/fivem/data/resources/[assets]/
-  [cars]/islandv_cars/          fxmanifest.lua, stream/ (.yft/.ytd), data/ (*.meta)
-  [clothes]/islandv_clothes_01/ fxmanifest.lua, stream/ (.ydd/.ytd/.ymt)
-  [maps]/islandv_maps/          fxmanifest.lua, stream/ (.ymap/.ytyp/.ybn/.ydr/.ytd)
+  [cars]/islandv_cars/          eigene Einzelfahrzeuge: fxmanifest.lua, stream/ (.yft/.ytd), data/ (*.meta)
+  [cars]/[onx_vehicles]/…       fertige Packs mit eigenem fxmanifest.lua – einfach als Ordner hineinlegen
+  [clothes]/islandv_clothes_01/ fxmanifest.lua, stream/ (.ydd/.ytd/.ymt) – die EINE Kleidungs-Ressource
+  [maps]/islandv_maps/          eigene Einzel-Maps: fxmanifest.lua, stream/ (.ymap/.ytyp/.ybn/.ydr/.ytd)
+  [maps]/molo_mrpd/ …           fertige Map-Packs mit eigenem fxmanifest.lua
 ```
+
+**Regel für fertige Packs** (Ordner mit eigener `fxmanifest.lua`): direkt in die Kategorie legen – `[cars]`, `[maps]`
+oder einen eigenen Unterordner in eckigen Klammern wie `[cars]/[onx_vehicles]`. **Nie** in einen anderen Pack-Ordner
+(z. B. nicht in `islandv_cars` oder `islandv_maps`): FiveM sucht in einer Ressource nicht nach weiteren Ressourcen,
+das Pack würde still nicht geladen. Ordnernamen müssen auf dem ganzen Server eindeutig sein.
 
 Einmalig: den Ordner `deploy/assets-template/[assets]` per WinSCP/SFTP nach `~/fivem/data/resources/` kopieren
 (die leeren `.gitkeep`-Dateien dürfen mit, sie stören nicht). `~/fivem/data/resources/[islandv]` ist der Code und wird
@@ -20,19 +27,23 @@ vom Update-Skript verwaltet – dort **nichts** ablegen.
 
 ## server.cfg (änderst du selbst)
 
-Vor `ensure islandv`, jede Ressource einzeln (feste Reihenfolge – wichtig für Kleidung):
+Geändert 16.12.2026 (Betreiber: „einfach in den Ordner legen, ohne jedes Pack in der server.cfg zu nennen“): **einmalig**
+diese drei Zeilen vor `ensure islandv`, danach nie wieder anfassen:
 
 ```
-ensure islandv_cars
-ensure islandv_maps
-ensure islandv_clothes_01
-# neue Kleidungs-Packs immer HIER unten anhängen: ensure islandv_clothes_02 …
+ensure [cars]
+ensure [maps]
+ensure [clothes]
 ensure islandv
 ```
 
-Absichtlich **nicht** `ensure [assets]`: Bei einer ganzen Kategorie bestimmt FiveM die Reihenfolge selbst.
+`ensure [kategorie]` startet jede Ressource in diesem Ordner, auch in Unterordnern mit eckigen Klammern. Neues Pack =
+Ordner hineinlegen und den Server in txAdmin neu starten; Spieler laden die Dateien beim Verbinden herunter. Ob ein Pack
+läuft, zeigt die txAdmin-Konsole beim Start (`Started resource …`, Fehler stehen rot darunter) – beim ersten Mal bitte
+dort nachsehen. Die bisherigen Einzelzeilen (`ensure islandv_cars` usw.) können weg, doppelt schadet aber nicht.
 
-Neustart in txAdmin genügt; Spieler laden die neuen Dateien beim Verbinden herunter.
+Die Reihenfolge innerhalb einer Kategorie legt FiveM selbst fest. Bei Fahrzeugen und Maps ist das egal. Bei Kleidung
+nicht – deshalb gibt es dort nur **eine** Ressource (siehe unten).
 
 ## Fahrzeuge
 
@@ -61,9 +72,11 @@ Tuning-Teile, Sirenen (`carcols`) und Lackierungen kommen aus den Meta-Dateien d
    `.ydd`, `.ytd` und der `.ymt` nach `stream/` von `islandv_clothes_01`.
 2. **Drawable-Nummern:** FiveM hängt Add-on-Kleidung hinter die Originalkleidung (und hinter früher geladene Packs).
    IslandV speichert genau diese Nummern (`clothitem`, Outfits, `character_cloth`). Deshalb:
-   - Packs nie umsortieren, nie entfernen, nie Dateien innerhalb eines Packs löschen oder umbenennen.
-   - Neue Kleidung als **neues** Pack (`islandv_clothes_02`, Vorlage kopieren, `name` im fxmanifest anpassen) und
-     in der server.cfg **unten** anhängen.
+   - Nie Dateien löschen, umbenennen oder umsortieren.
+   - Alle Kleidung gehört in **die eine** Ressource `islandv_clothes_01`: neue Teile im Cloth-Tool-Projekt **hinten**
+     anfügen, neu exportieren, `stream/` ersetzen. Keine zweite Kleidungs-Ressource daneben legen – mit
+     `ensure [clothes]` wäre die Reihenfolge zwischen zwei Ressourcen nicht festgelegt und die Nummern könnten sich
+     bei einem Neustart verschieben.
    - Auch ein Wechsel des Game-Builds (`sv_enforceGameBuild`) kann die Nummern verschieben – danach `/assetcheck`.
 3. Nummer finden: ingame mit `/cc <Komponente> <Drawable> <Textur>` (Props `/cp`) durchprobieren.
 4. Eintragen (ab Teamrang 6): `/addcloth <m|w|b> <Slot> <Drawable> <Textur|von-bis|alle> <Preis> <Ziel> <Name>`,

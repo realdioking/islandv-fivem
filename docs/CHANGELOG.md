@@ -11,6 +11,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Assets ohne Einzelzeilen in der server.cfg
+
+- Geändert: Fahrzeuge, Maps und Kleidung laden über `ensure [cars]`, `ensure [maps]` und `ensure [clothes]`. Neue Packs musst du nur noch in den Ordner legen und den Server neu starten. Kleidung bleibt in einer einzigen Ressource, damit die Nummern stabil bleiben (docs/ASSETS.md).
+
 ## 16.12.2026 – Charakter-Editor, Kleidungsladen und Umkleide
 
 - Behoben: Im Charakter-Editor bekamen Männer die Frauen-Frisurenliste und keinen Bart (Geschlecht vertauscht). Der Bart steht jetzt wieder unter Behaarung.
