@@ -28,6 +28,8 @@ param(
     [switch]$List
 )
 $ErrorActionPreference = 'Stop'
+# -File übergibt eine Komma-Liste als einen Text – aufteilen
+$Pack = @($Pack | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
 $root = Join-Path $PSScriptRoot 'assets-template'
 $assets = Join-Path $root '[assets]'
