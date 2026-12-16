@@ -20,7 +20,7 @@ import { defineSetting } from '../core/server-settings';
 import { MINUTES_MS, scaledSetting } from '../core/tuning';
 
 const R = defineRights('Türen', {
-  fractionDoors: { key: 'tueren.fraktion', label: 'Fraktionstüren auf-/abschließen (LSPD/FIB immer, übrige im Admindienst)', minRank: 5 },
+  fractionDoors: { key: 'tueren.fraktion', label: 'Fraktionstüren auf-/abschließen (SAPD/FIB immer, übrige im Admindienst)', minRank: 5 },
 });
 
 /**

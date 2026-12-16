@@ -263,7 +263,7 @@ export async function cancelBail(p: IvPlayer, id: number): Promise<string | null
   logService(c, 'bail_cancel', `#${id}`, String(row.prisoner_name ?? '')); // LAPSTAFF 14.12.2026: Dienstprotokoll
   notifyPlayer(p, 'green', `Kaution #${id} aufgehoben.`);
   const t = onlineByCharacterId(prisonerId);
-  if (t) notifyPlayer(t.player, 'red', `Deine Kaution #${id} wurde vom DOJ aufgehoben.`);
+  if (t) notifyPlayer(t.player, 'red', `Deine Kaution #${id} wurde vom GOV aufgehoben.`);
   return null;
 }
 
@@ -352,13 +352,13 @@ export async function completeBail(payer: Character, id: number, method: Payment
     const title = `Kaution #${id} für ${st.name} (bezahlt von ${payer.fullName})`;
     const f = fractionById(DOJ);
     const booked = f ? fractionTransaction(f, title, share, payer.characterId) : bookFractionMoney(DOJ, share).then(() => undefined);
-    await booked.catch((e) => log.error(`Kaution #${id}: Anteil ${share}$ nicht an die DOJ-Kasse gebucht`, e));
+    await booked.catch((e) => log.error(`Kaution #${id}: Anteil ${share}$ nicht an die GOV-Kasse gebucht`, e));
   }
   const self = payer.characterId === prisonerId;
   await appendAkteNote(prisonerId, `Kaution #${id} über ${formatMoney(amount)} bezahlt${self ? '' : ` von ${payer.fullName}`} – vorzeitig entlassen.`).catch((e) =>
     log.error(`Aktenvermerk Kaution #${id}`, e),
   );
-  log.info(`Kaution #${id} für ${st.name} (${prisonerId}) bezahlt von ${payer.fullName} (${payer.characterId}) per ${method}, ${amount}$, davon ${share}$ an die DOJ-Kasse`);
+  log.info(`Kaution #${id} für ${st.name} (${prisonerId}) bezahlt von ${payer.fullName} (${payer.characterId}) per ${method}, ${amount}$, davon ${share}$ an die GOV-Kasse`);
   notifyPlayer(payer.player, 'green', self ? 'Deine Kaution ist bezahlt – du wirst entlassen.' : `Die Kaution für ${st.name} ist bezahlt – die Person wird entlassen.`);
   if (st.online && !self) notifyPlayer(st.online.player, 'green', `${payer.fullName} hat deine Kaution bezahlt – du wirst entlassen.`, 20);
 }

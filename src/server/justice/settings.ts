@@ -11,9 +11,9 @@ export const JUSTICE_CATEGORY = 'Justiz';
 /* ---------- Kaution ---------- */
 export const S_BAIL_MIN_RANK = defineSetting({
   key: 'doj.bailMinRank',
-  label: 'Kaution: DOJ-Mindestrang zum Festsetzen/Aufheben',
+  label: 'Kaution: GOV-Mindestrang zum Festsetzen/Aufheben',
   category: JUSTICE_CATEGORY,
-  hint: 'Darunter nur mit Einzelrecht der DOJ-Leitung (Rang 4 = Attorney)',
+  hint: 'Darunter nur mit Einzelrecht der GOV-Leitung (Rang 4 = Attorney)',
   type: 'int',
   default: 4,
   min: 0,
@@ -40,7 +40,7 @@ export const S_BAIL_MIN_REMAINING = defineSetting({
 });
 export const S_BAIL_SHARE = defineSetting({
   key: 'doj.bailSharePercent',
-  label: 'Kaution: Anteil an die DOJ-Kasse (%)',
+  label: 'Kaution: Anteil an die GOV-Kasse (%)',
   category: JUSTICE_CATEGORY,
   hint: 'Rest verfällt (Geldabfluss aus dem Spiel)',
   type: 'int',
@@ -52,7 +52,7 @@ export const S_BAIL_SHARE = defineSetting({
 /* ---------- Anwaltszulassung ---------- */
 export const S_LAWYER_MIN_RANK = defineSetting({
   key: 'doj.lawyerLicenseMinRank',
-  label: 'Anwaltszulassung: DOJ-Mindestrang zum Erteilen/Entziehen',
+  label: 'Anwaltszulassung: GOV-Mindestrang zum Erteilen/Entziehen',
   category: JUSTICE_CATEGORY,
   hint: 'Standard Leitung (Rang 10 = Attorney General); darunter nur mit Einzelrecht',
   type: 'int',
@@ -83,9 +83,9 @@ export const S_MANDATE_DAYS = defineSetting({
 /* ---------- Durchsuchungsbeschlüsse ---------- */
 export const S_SEARCH_APPROVE_MIN_RANK = defineSetting({
   key: 'doj.searchApproveMinRank',
-  label: 'Durchsuchungsbeschluss: DOJ-Mindestrang zum Genehmigen/Ablehnen',
+  label: 'Durchsuchungsbeschluss: GOV-Mindestrang zum Genehmigen/Ablehnen',
   category: JUSTICE_CATEGORY,
-  hint: 'Darunter nur mit Einzelrecht der DOJ-Leitung (Rang 6 = Supervising Attorney)',
+  hint: 'Darunter nur mit Einzelrecht der GOV-Leitung (Rang 6 = Supervising Attorney)',
   type: 'int',
   default: 6,
   min: 0,

@@ -1,6 +1,6 @@
 <template>
     <div v-if="view && view.visible" class="fs_box">
-        <div class="fs_title">Suspendierungen <span class="fs_sub">(FIB ab Rang {{ view.minRank }} – Beamte von SAMD, SAPD, FIB, DMV, DOJ, Army)</span></div>
+        <div class="fs_title">Suspendierungen <span class="fs_sub">(FIB ab Rang {{ view.minRank }} – Beamte von SAMD, SAPD, FIB, DMV, GOV, Army)</span></div>
         <div v-if="!view.canSuspend && view.blocked" class="fs_hint fs_warn">{{ view.blocked }}</div>
 
         <div class="fs_hint">Suspendieren: in der Fraktions-App unter Verwaltung beim Mitglied „Verwalten“ → „Suspendieren“.</div>

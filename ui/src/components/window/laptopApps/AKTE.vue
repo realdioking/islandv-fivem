@@ -329,7 +329,7 @@ export default {
                 crime: [
                     { id: 1, crimeId: 101, caseId: 3, caseTitle: "Verkehrskontrolle Vinewood", review: false, reason_id: 1, paragraph_id: 1, reason: "STVO", givenBy: "Beamter Schmidt", date: "01.01.2025", name: "Geschwindigkeitsüberschreitung", price: 200, he: 5 },
                     { id: 2, crimeId: 102, caseId: 3, caseTitle: "Verkehrskontrolle Vinewood", review: false, reason_id: 1, paragraph_id: 2, reason: "STVO", givenBy: "Beamter Schmidt", date: "05.01.2025", name: "Rotlichtverstoß", price: 350, he: 10 },
-                    { id: 3, crimeId: 103, caseId: 2, caseTitle: "Raubüberfall Juwelier", review: true, reason_id: 2, paragraph_id: 1, reason: "Drogen", givenBy: "LSPD", date: "10.01.2025", name: "Drogenbesitz", price: 500, he: 15 },
+                    { id: 3, crimeId: 103, caseId: 2, caseTitle: "Raubüberfall Juwelier", review: true, reason_id: 2, paragraph_id: 1, reason: "Drogen", givenBy: "SAPD", date: "10.01.2025", name: "Drogenbesitz", price: 500, he: 15 },
                     { id: 4, crimeId: 104, caseId: 2, caseTitle: "Raubüberfall Juwelier", review: true, reason_id: 3, paragraph_id: 1, reason: "StGB", givenBy: "Beamter Weber", date: "15.01.2025", name: "Körperverletzung", price: 800, he: 25 },
                     { id: 5, crimeId: 105, caseId: 1, caseTitle: "Altbestand (vor Einführung der Fälle)", review: false, reason_id: 3, paragraph_id: 2, reason: "StGB", givenBy: "FIB", date: "20.01.2025", name: "Diebstahl", price: 600, he: 20 },
                     { id: 6, crimeId: 106, caseId: 1, caseTitle: "Altbestand (vor Einführung der Fälle)", review: false, reason_id: 1, paragraph_id: 3, reason: "STVO", givenBy: "Beamter Müller", date: "25.01.2025", name: "Fahren ohne Führerschein", price: 1000, he: 30 },
@@ -460,7 +460,7 @@ export default {
             return 'Offen';
         },
         fractionShort(id) {
-            return ({ 2: 'SAPD', 3: 'FIB', 6: 'DOJ', 7: 'Army' })[id] || '';
+            return ({ 2: 'SAPD', 3: 'FIB', 6: 'GOV', 7: 'Army' })[id] || '';
         },
         caseMeta(g) {
             if (!g.isCase) return 'Einträge ohne Fall (z. B. Blitzer, Zwangsvollstreckung, ältere Vergabe)';

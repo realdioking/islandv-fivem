@@ -133,7 +133,6 @@
                                     <div class="fib_comp_db_tile_member" v-for="officer in fibOverview.officers">
                                         <div class="fib_comp_db_value_mem_name">{{ officer.name }}</div>
                                         <div class="fib_comp_db_value_mem_rank">Rang {{ officer.rank }}<span v-if="officer.rankname"> · {{ officer.rankname }}</span></div>
-                                        <div class="fib_comp_db_value_mem_rankname">{{ officer.rankname }}</div>
                                         <div class="d-flex flex-row">
                                             <div class="fib_comp_db_value_mem_number text-left flex-fill">
                                                 DN: {{ officer.id }}</div>

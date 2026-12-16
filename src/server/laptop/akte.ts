@@ -609,9 +609,9 @@ export async function saveDetails(p: IvPlayer, characterId: number, house: strin
 /*  Akte löschen                                                        */
 /* ------------------------------------------------------------------ */
 
-const NOTIFY_NAME_CRIME: Record<number, string> = { 2: 'San Andreas Police Department', 3: 'Federal Investigation Bureau', 6: 'Department of Justice', 7: 'United States Army' };
+const NOTIFY_NAME_CRIME: Record<number, string> = { 2: 'San Andreas Police Department', 3: 'Federal Investigation Bureau', 6: 'Government', 7: 'United States Army' };
 const NOTIFY_COLOR_CRIME: Record<number, string> = { 2: 'lightblue', 3: 'black', 6: 'darkred', 7: 'green' };
-const NOTIFY_NAME_LICENSE: Record<number, string> = { 2: 'San Andreas Police Department', 3: 'Federal Investigation Bureu', 6: 'Department of Justice', 7: 'United States Army' };
+const NOTIFY_NAME_LICENSE: Record<number, string> = { 2: 'San Andreas Police Department', 3: 'Federal Investigation Bureu', 6: 'Government', 7: 'United States Army' };
 const NOTIFY_COLOR_LICENSE: Record<number, string> = { 2: 'blue', 3: 'black', 6: 'darkblue', 7: 'green' };
 
 /** LaptopAkteEvent.RemoveCrime(player, characterId, reason_id (=Kategorie), paragraph_id, prefix) */

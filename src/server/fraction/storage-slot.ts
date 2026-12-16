@@ -29,8 +29,8 @@ const LSPD_RANGE = 3;
 const BASE_RANGE = 20;
 const MIN_RANK_TAKE = 10;
 // 13.12.2026: Mindestzahl live änderbar (/settings); im Schnellmodus 0 – in der Startliste aufführen
-const S_MIN_STATE_ONLINE = defineSetting({ key: 'fractionStorage.lspdMinStateOnDuty', label: 'LSPD-Lager: SAPD+FIB im Dienst für Entnahmen (min.)', category: 'Fraktionen', type: 'int', default: 10, min: 0, max: 200 });
-tune('LSPD-Lager: SAPD+FIB im Dienst (min.)', 10, 0);
+const S_MIN_STATE_ONLINE = defineSetting({ key: 'fractionStorage.lspdMinStateOnDuty', label: 'SAPD-Lager: SAPD+FIB im Dienst für Entnahmen (min.)', category: 'Fraktionen', type: 'int', default: 10, min: 0, max: 200 });
+tune('SAPD-Lager: SAPD+FIB im Dienst (min.)', 10, 0);
 const minStateOnline = (): number => (quickTest() ? 0 : S_MIN_STATE_ONLINE.get());
 const LSPD_MEMBERS = new Set([2, 3, 7]);
 

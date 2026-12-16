@@ -9,7 +9,7 @@ import { Fraction } from '../../shared/fractions';
 /** Gemeinsame Hilfen des DOJ-Pakets (justice/*) */
 export const DOJ = Fraction.DOJ;
 export const POLICE_FRACTIONS: readonly number[] = [Fraction.SAPD, Fraction.FIB];
-export const DOJ_SENDER = 'Department of Justice';
+export const DOJ_SENDER = 'Government';
 export const DENIED = 'Du bist dazu nicht berechtigt!';
 
 export const isPoliceOnDuty = (c: Character | undefined): c is Character => !!c && c.duty && POLICE_FRACTIONS.includes(c.fractionId);

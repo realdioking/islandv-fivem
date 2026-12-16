@@ -194,7 +194,7 @@ const DIVORCE_FEE_MUTUAL = defineSetting({
   key: 'divorce.feeMutual',
   label: 'Scheidung einvernehmlich – Gebühr ($)',
   category: DIVORCE_CATEGORY,
-  hint: 'Zahlt der Antragsteller; geht an die DOJ-Fraktionskasse',
+  hint: 'Zahlt der Antragsteller; geht an die GOV-Fraktionskasse',
   type: 'int',
   default: 5_000,
   min: 0,
@@ -204,7 +204,7 @@ const DIVORCE_FEE_UNILATERAL = defineSetting({
   key: 'divorce.feeUnilateral',
   label: 'Scheidung einseitig – Gebühr ($)',
   category: DIVORCE_CATEGORY,
-  hint: 'Antrag eines Partners ohne Zustimmung des anderen; geht an die DOJ-Fraktionskasse',
+  hint: 'Antrag eines Partners ohne Zustimmung des anderen; geht an die GOV-Fraktionskasse',
   type: 'int',
   default: 15_000,
   min: 0,
@@ -212,9 +212,9 @@ const DIVORCE_FEE_UNILATERAL = defineSetting({
 });
 const DIVORCE_MIN_RANK = defineSetting({
   key: 'divorce.minRank',
-  label: 'Scheidung: DOJ-Mindestrang',
+  label: 'Scheidung: GOV-Mindestrang',
   category: DIVORCE_CATEGORY,
-  hint: 'Ab diesem Rang darf ein DOJ-Mitglied im Dienst Ehen scheiden',
+  hint: 'Ab diesem Rang darf ein GOV-Mitglied im Dienst Ehen scheiden',
   type: 'int',
   default: 6,
   min: 0,
@@ -258,7 +258,7 @@ function divorceYesNo(c: Character, fn: 'yesNo_divorceRequestFirst' | 'yesNo_div
 export async function startDivorce(official: Character, firstname: string, lastname: string, unilateral: boolean): Promise<void> {
   const p = official.player;
   if (!canDivorce(official)) {
-    notify(p, 'red', 'Scheidung', 'Nur DOJ-Mitglieder im Dienst mit ausreichendem Rang können Ehen scheiden.');
+    notify(p, 'red', 'Scheidung', 'Nur GOV-Mitglieder im Dienst mit ausreichendem Rang können Ehen scheiden.');
     return;
   }
   const t = findCharacterByName(firstname, lastname);
@@ -406,11 +406,11 @@ export async function performDivorce(requester: Character, r: Pick<DivorceReques
       if (doj) await fractionTransaction(doj, text, fee, official?.characterId ?? requester.characterId);
       else await fractionBankTransaction(Fraction.DOJ, fee);
     } catch (e) {
-      log.error(`Scheidungsgebühr ${fee}$ nicht an die DOJ-Kasse gebucht (${text})`, e);
+      log.error(`Scheidungsgebühr ${fee}$ nicht an die GOV-Kasse gebucht (${text})`, e);
     }
   }
   log.info(
-    `Scheidung: ${fullName(requester)} (#${requester.characterId}) von ${other} (#${partnerId}), ${r.unilateral ? 'einseitig' : 'einvernehmlich'}, Gebühr ${fee}$, DOJ ${official ? `${fullName(official)} (#${official.characterId})` : `#${r.officialCharacterId}`}`,
+    `Scheidung: ${fullName(requester)} (#${requester.characterId}) von ${other} (#${partnerId}), ${r.unilateral ? 'einseitig' : 'einvernehmlich'}, Gebühr ${fee}$, GOV ${official ? `${fullName(official)} (#${official.characterId})` : `#${r.officialCharacterId}`}`,
   );
   notify(requester.player, 'green', 'Scheidung', `Du bist nun von ${other} geschieden.`);
   if (partner) notify(partner.player, r.unilateral ? 'yellow' : 'green', 'Scheidung', `${fullName(requester)} hat sich von dir scheiden lassen.`);

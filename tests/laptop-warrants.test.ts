@@ -208,7 +208,7 @@ describe('Ausstellen', () => {
   it('Kopfgeld ohne Deckung der DOJ-Kasse: kein Haftbefehl', async () => {
     respond = targetExists;
     affected = (sql) => (sql.startsWith('UPDATE `fraction`') ? 0 : 1);
-    expect(await W.issueWarrant(judge.player, 600, crimes, 'Grund', 1000, 7)).toBe('Die DOJ-Kasse deckt das Kopfgeld nicht!');
+    expect(await W.issueWarrant(judge.player, 600, crimes, 'Grund', 1000, 7)).toBe('Die GOV-Kasse deckt das Kopfgeld nicht!');
     expect(sqlOf('INSERT INTO `warrants`')).toHaveLength(0);
   });
   it('mit Kopfgeld: Abbuchung bei Deckung, Haftbefehl und Kassenlog in einer Transaktion; Meldung an Beamte im Dienst', async () => {
@@ -268,7 +268,7 @@ describe('Aufheben und Ablauf', () => {
     expect(upd.params[0]).toBe('revoked');
     expect(sqlOf('UPDATE `fraction`')[0].params).toEqual([1000, 6]);
     expect(sqlOf('INSERT INTO `log_fraction_money`')[0].params).toEqual([judge.characterId, 6, 1000, expect.stringContaining('aufgehoben'), 6]);
-    expect(texts(3).join()).toContain('wurde vom DOJ aufgehoben');
+    expect(texts(3).join()).toContain('wurde vom GOV aufgehoben');
   });
   it('nicht mehr aktiv: keine Rückbuchung; ohne Recht abgelehnt', async () => {
     expect(await W.revokeWarrant(judge.player, 5)).toBe('Dieser Haftbefehl ist nicht mehr aktiv!');

@@ -85,7 +85,7 @@
                         <input class="wr_input" type="number" min="1" :max="catalog.maxDays" step="1" v-model.number="days">
                     </div>
                 </div>
-                <div class="wr_hint">Das Kopfgeld wird sofort aus der DOJ-Kasse reserviert und bei Aufhebung oder Ablauf zurückgebucht.</div>
+                <div class="wr_hint">Das Kopfgeld wird sofort aus der GOV-Kasse reserviert und bei Aufhebung oder Ablauf zurückgebucht.</div>
                 <div v-if="formError" class="wr_error">{{ formError }}</div>
                 <button class="wr_btn wr_btn_green" :disabled="sending" @click="issue()">Haftbefehl ausstellen</button>
             </template>

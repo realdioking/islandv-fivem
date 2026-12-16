@@ -307,6 +307,16 @@ describe('Ausweise', () => {
     expect(src).toContain('<div class="ausweis_unterschrift text-center">{{ signature }}</div>');
     expect(src).not.toMatch(/parts\.slice\(1\)/);
   });
+  it('IDCOPY (16.12.2026): Name nur beim fremden Personalausweis zum Kopieren markiert', async () => {
+    expect(JSON.parse(docs.personalIdJson(b)).copyName).toBeUndefined();
+    expect(JSON.parse(docs.personalIdJson(b, true)).copyName).toBe(true);
+    b.duty = false;
+    I.showPersonalId(b, a);
+    expect(JSON.parse(String(to(1, 'hud_show').at(-1)!.args[1])).copyName).toBe(true);
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('ui/src/components/hud/PersonalID.vue', 'utf8');
+    expect(src).toContain('if (this.personalID.copyName && this.personalID.name) copyText(');
+  });
   it('Zivildienst: Tarndaten bleiben gleich, kein Dienstausweis', () => {
     b.civildutyActive = true;
     const one = docs.personalIdJson(b);

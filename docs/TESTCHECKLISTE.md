@@ -946,6 +946,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Tongva Estate (-2601 / 1874): innen eingerichtet, Hang weiterhin begehbar
 - [ ] /mapdiag: Entity-Sets der Anwesen mit Interior ≠ 0
 
+## 65. Ausweis-Name, Rangbezeichnung, SAMD/SAPD/GOV (16.12.2026)
+
+- [ ] Fremden Personalausweis ansehen (Durchsuchen → Ausweis bzw. gezeigt bekommen): Strg+V fügt „Vorname Nachname“ ein
+- [ ] Dienstausweis und eigener Ausweis: nichts wird kopiert
+- [ ] Fraktions-App → Übersicht: Rangbezeichnung nur einmal („Rang 7 · Sergeant“)
+- [ ] Nach dem Start: Log der Migration V107, Türen/Garagen/Fraktion heißen SAPD/SAMD/GOV bzw. „Government“
+- [ ] Meldungen/Laptop/Handy-Notruf zeigen SAPD, SAMD, GOV statt LSPD, LSMD, DOJ
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

@@ -164,7 +164,7 @@ export function pressWeaponPassDesk(p: IvPlayer, c: Character): boolean {
   if (!near(p, WEAPON_PASS_DESK, 2)) return false;
   // Phase 3 (Betreiberwunsch 12.12.2026): nicht mehr kaufbar – Ausstellung durch SAPD/FIB/DOJ/Army im Laptop (Akte)
   if (c.weapon) notify(p, 'red', 'Waffenschein', 'Du hast bereits einen Waffenschein!');
-  else notify(p, 'red', 'Waffenschein', 'Waffenscheine werden nicht mehr verkauft. Wende dich an das SAPD, FIB, DOJ oder die Army – dort wird er nach Prüfung ausgestellt.', 15);
+  else notify(p, 'red', 'Waffenschein', 'Waffenscheine werden nicht mehr verkauft. Wende dich an das SAPD, FIB, GOV oder die Army – dort wird er nach Prüfung ausgestellt.', 15);
   return true;
 }
 /** Bisheriger Kauf (15.000 $) – seit Phase 3 abgeschaltet; die Antwort eines alten Ja/Nein-Fensters wird ignoriert. */

@@ -74,7 +74,7 @@ const S = {
   rewardSea: int('smuggling.rewardSea', 'Belohnung Seeroute ($)', 10_000, 0, 10_000_000),
   rewardAir: int('smuggling.rewardAir', 'Belohnung Luftroute ($)', 15_000, 0, 10_000_000),
   minArmy: int('smuggling.minArmyOnDuty', 'Army im Dienst (min.)', 1, 0, 100, 'Schnellmodus: 0'),
-  minState: int('smuggling.minStateOnDuty', 'Staat im Dienst (SAPD/FIB/DOJ/Army, min.)', 4, 0, 200, 'Schnellmodus: 0'),
+  minState: int('smuggling.minStateOnDuty', 'Staat im Dienst (SAPD/FIB/GOV/Army, min.)', 4, 0, 200, 'Schnellmodus: 0'),
   maxActive: int('smuggling.maxActive', 'Gleichzeitige Aufträge serverweit (max.)', 3, 1, 50),
   startRadius: int('smuggling.startRadius', 'Startpunkt: Reichweite (m)', 10, 2, 100),
   // SEAROUTE 15.12.2026: Seerouten starten auf offener See (Übergabe vom Frachter) – vom Boot aus größere Reichweite

@@ -164,7 +164,7 @@ export const BUS: RouteJobDef = {
  */
 export const BUS_LINE: RouteStop[] = [
   { name: 'Pillbox Hill, Strawberry Avenue', x: 304.36, y: -764.56, z: 29.31 },
-  { name: 'Mission Row, LSPD', x: 437.63, y: -982.08, z: 30.7 }, // nahe [DB blips 2 LSPD]
+  { name: 'Mission Row, SAPD', x: 437.63, y: -982.08, z: 30.7 }, // nahe [DB blips 2 SAPD]
   { name: 'Strawberry, Waschstraße', x: 24.64, y: -1391.74, z: 29.34 }, // nahe [DB blips 11 Waschstraße]
   { name: 'Davis, Forum Drive', x: -110.31, y: -1686.29, z: 29.31 },
   { name: 'Little Seoul, Palomino Avenue', x: -712.83, y: -824.56, z: 23.54 },

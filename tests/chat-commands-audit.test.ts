@@ -597,7 +597,7 @@ describe('/dienstnummer, /chief, /codename', () => {
     await say(C.Fib!, '/codename VorFib NachFib adler');
     expect(lastNote(C.Fib!)).toBe('Du hast keine Berechtigung diesen Befehl zu benutzen.');
     await say(C.Spieler!, '/codename a b c');
-    expect(lastNote(C.Spieler!)).toBe('Dieser Befehl ist nur für LSPD (SWAT), FIB (HRT), Army (SF) oder Secret Service verfügbar.');
+    expect(lastNote(C.Spieler!)).toBe('Dieser Befehl ist nur für SAPD (SWAT), FIB (HRT), Army (SF) oder Secret Service verfügbar.');
     const boss = C.Lspd!;
     await say(boss, '/codename VorLspd NachLspd adler');
     expect(lastNote(boss)).toBe('VorLspd NachLspd ist kein GTF-Mitglied.');

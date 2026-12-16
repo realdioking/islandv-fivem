@@ -107,10 +107,10 @@
         methods: {
             showSub(name) {
                 if (name == "police") {
-                    this.title = "Notruf - LSPD"
+                    this.title = "Notruf - SAPD"
                     this.request = 1
                 } else if (name == "medical") {
-                    this.title = "Notruf - LSMD"
+                    this.title = "Notruf - SAMD"
                     this.request = 2
                 } else if (name == "motor") {
                     this.title = "Anfrage - DMV"

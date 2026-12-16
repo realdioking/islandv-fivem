@@ -59,7 +59,7 @@ export interface SpecialUnit {
 }
 /** Fraktion → Sondereinheit (Präfixe und Texte wie im Bestand ChatEvent /codename) */
 export const SPECIAL_UNITS: Readonly<Record<number, SpecialUnit>> = {
-  2: { fractionId: 2, unit: 'SWAT', prefix: 'SWAT_', field: CODENAME_FIELD_BY_FRACTION[2]!, title: 'LSPD', name: 'SWAT-Codename', chief: 'swatchief' },
+  2: { fractionId: 2, unit: 'SWAT', prefix: 'SWAT_', field: CODENAME_FIELD_BY_FRACTION[2]!, title: 'SAPD', name: 'SWAT-Codename', chief: 'swatchief' },
   3: { fractionId: 3, unit: 'HRT', prefix: 'HRT_', field: CODENAME_FIELD_BY_FRACTION[3]!, title: 'FIB', name: 'HRT-Codename', chief: 'hrtchief' },
   6: { fractionId: 6, unit: 'Secret Service', prefix: 'SECRSERV_', field: CODENAME_FIELD_BY_FRACTION[6]!, title: 'GOV', name: 'Secret Service Codename', chief: 'secrservchief' },
   7: { fractionId: 7, unit: 'Special Forces', prefix: 'SF_', field: CODENAME_FIELD_BY_FRACTION[7]!, title: 'ARMY', name: 'SF-Codename', chief: 'sfchief' },

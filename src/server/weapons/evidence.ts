@@ -133,7 +133,7 @@ function useEvidence(c: Character, random: () => number = Math.random): void {
     });
     return;
   }
-  notify(p, 'yellow', 'Auswertung', 'Gehe zu einer Auswertungsstelle (z. B. LSPD, FIB), um die Munition auszuwerten.');
+  notify(p, 'yellow', 'Auswertung', 'Gehe zu einer Auswertungsstelle (z. B. SAPD, FIB), um die Munition auszuwerten.');
 }
 
 /** ammo_minigame_result */

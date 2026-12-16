@@ -464,7 +464,7 @@ describe('Service', () => {
     await call('smartphone_sendHelpRequest', 1, 1, false, 'Überfall');
     expect([...S.serviceCalls('lspd').values()]).toMatchObject([{ id: 0, name: 'FIB DN 42', text: 'Überfall', phone: '' }]);
     expect(notes(2).at(-1)).toBe('Es kam ein neuer Notruf!');
-    expect(sqls('`log_service`')[0]!.params[2]).toBe('Anna Test() im LSPD Notruf:Überfall');
+    expect(sqls('`log_service`')[0]!.params[2]).toBe('Anna Test() im SAPD Notruf:Überfall');
   });
 });
 

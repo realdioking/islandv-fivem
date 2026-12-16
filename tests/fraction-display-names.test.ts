@@ -1,0 +1,48 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { FRACTION_NAME_MIGRATIONS, NAME_COLUMNS, RENAMES } from '../src/server/migrations/v107-fraction-names';
+
+/** RENAME 16.12.2026: LSMD/LSPD/DOJ → SAMD/SAPD/GOV (sichtbare Namen; Kennungen bleiben). */
+const apply = (s: string) => RENAMES.reduce((v, [p, r]) => v.replace(new RegExp(p.replace('(?-i)', ''), 'g'), r), s);
+
+describe('V107 Anzeigenamen der Fraktionen', () => {
+  it('ersetzt ganzwortig und nur in Großschreibung', () => {
+    expect(apply('LSPD Eingangstür Doppeltür links')).toBe('SAPD Eingangstür Doppeltür links');
+    expect(apply('LSMD 1.OG/Links HELI')).toBe('SAMD 1.OG/Links HELI');
+    expect(apply('DOJ IAA OFFICE Equip')).toBe('GOV IAA OFFICE Equip');
+    expect(apply('LSPD-Heli')).toBe('SAPD-Heli');
+    expect(apply('Department of Justice')).toBe('Government');
+    expect(apply('Waffenkammer LSPD')).toBe('Waffenkammer SAPD');
+    for (const keep of ['LSPDX', 'Doj', 'lspd', 'SAPD Garage', 'Los Santos Customs']) expect(apply(keep)).toBe(keep);
+  });
+
+  it('Muster beachten Groß-/Kleinschreibung in MariaDB und decken alle belegten Spalten ab', () => {
+    for (const [p] of RENAMES) expect(p.startsWith('(?-i)')).toBe(true);
+    expect(NAME_COLUMNS.map(([t]) => t)).toEqual(expect.arrayContaining(['doors', 'clothitem', 'jumppoint', 'vehicles_dumb', 'garages', 'fraction', 'blips', 'shop']));
+    expect(FRACTION_NAME_MIGRATIONS.map((m) => [m.version, m.backupFirst])).toEqual([[107, true]]);
+  });
+
+  it('läuft mit Backup und nur über die Namensspalten (Fake-DB)', async () => {
+    const sql: string[] = [];
+    const ctx = {
+      tableExists: async () => true,
+      columnExists: async () => true,
+      log: () => undefined,
+      db: { execute: async (q: string) => (sql.push(q), { affectedRows: 0 }) },
+    };
+    await FRACTION_NAME_MIGRATIONS[0]!.up(ctx as never);
+    expect(sql).toHaveLength(NAME_COLUMNS.length * RENAMES.length);
+    for (const q of sql) expect(q).toMatch(/^UPDATE `\w+` SET `\w+` = REGEXP_REPLACE\(`\w+`, \?, \?\) WHERE `\w+` REGEXP \?$/);
+  });
+
+  it('sichtbare Texte im Port nutzen die neuen Namen', () => {
+    const files: Record<string, RegExp> = {
+      'src/server/justice/common.ts': /DOJ_SENDER = 'Government'/,
+      'src/server/interaction/documents.ts': /6: 'Government'/,
+      'src/server/fraction/suspension.ts': /6: 'GOV'/,
+      'ui/src/components/window/laptopApps/LSMC.vue': /San Andreas Medical Department/,
+      'ui/src/components/window/smartphoneApps/service.vue': /Notruf - SAPD[\s\S]*Notruf - SAMD/,
+    };
+    for (const [f, re] of Object.entries(files)) expect(readFileSync(f, 'utf8')).toMatch(re);
+  });
+});

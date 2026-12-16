@@ -76,7 +76,7 @@ const S_MAX_TOTAL = defineSetting({
 });
 const S_POACHING_CHANCE = defineSetting({
   key: 'hunting.poachingReportChance',
-  label: 'Jagd: Wahrscheinlichkeit einer LSPD-Meldung bei Wilderei (%)',
+  label: 'Jagd: Wahrscheinlichkeit einer SAPD-Meldung bei Wilderei (%)',
   category: CATEGORY,
   hint: 'Je ausgenommenem Tier ohne gültigen Jagdschein',
   type: 'int',
@@ -353,7 +353,7 @@ function startGutting(c: Character, a: Animal, random: () => number): void {
 export function reportPoaching(c: Character, at: Vec3, animalName: string, random: () => number = Math.random): boolean {
   if (random() * 100 >= S_POACHING_CHANCE.get()) return false;
   addLspdCall('Förster', `Wilderei beobachtet: Ein ${animalName} wurde ohne Jagdschein erlegt und ausgenommen.`, '', at);
-  log.info(`Wilderei-Meldung an das LSPD (Charakter ${c.characterId})`);
+  log.info(`Wilderei-Meldung an das SAPD (Charakter ${c.characterId})`);
   return true;
 }
 

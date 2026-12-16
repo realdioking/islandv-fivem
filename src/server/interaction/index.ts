@@ -163,7 +163,7 @@ function cuffSelf(c: Character): void {
 export function showPersonalId(c: Character, t: Character): void {
   if (!near(c, t, 2)) return;
   if (STATE_FRACTIONS.includes(c.fractionId) && c.duty) t.player.triggerEvent('hud_show', 'DutyID', dutyIdJson(c));
-  else t.player.triggerEvent('hud_show', 'PersonalID', personalIdJson(c));
+  else t.player.triggerEvent('hud_show', 'PersonalID', personalIdJson(c, t !== c));
 }
 export function showLicense(c: Character, t: Character): void {
   if (near(c, t, 2)) t.player.triggerEvent('hud_show', 'Licenses', licensesJson(c));

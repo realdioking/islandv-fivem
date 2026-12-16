@@ -224,7 +224,7 @@ export async function revokeLicense(p: IvPlayer, licenseId: number, reasonRaw: s
   log.info(`Anwaltszulassung ${no} von ${name} (${lawyerId}) entzogen von ${c.fullName} (${c.characterId}); ${ended.affectedRows} Mandate beendet. Grund: ${reason || '–'}`);
   notifyPlayer(p, 'green', `Die Zulassung ${no} von ${name} wurde entzogen.`);
   const on = onlineByCharacterId(lawyerId);
-  if (on) notifyPlayer(on.player, 'red', `Deine Anwaltszulassung ${no} wurde vom DOJ entzogen.`, 20);
+  if (on) notifyPlayer(on.player, 'red', `Deine Anwaltszulassung ${no} wurde vom GOV entzogen.`, 20);
   await dojMail(lawyerId, 'Anwaltszulassung entzogen', [
     `Ihre Zulassung als Rechtsanwalt (${no}) wurde entzogen.`,
     `<strong>Entzogen von:</strong> ${esc(by)}<br><strong>Grund:</strong> ${reason ? esc(reason) : 'ohne Angabe'}`,

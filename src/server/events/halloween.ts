@@ -132,7 +132,7 @@ export function startHalloween(): boolean {
     emitAll('player_weather', 'HALLOWEEN');
     notfall('Zu ihrem Schutz können sie sich im Los Santos in der Innenstadt einfinden!');
   });
-  at(480_000, () => notfall('Findet euch bitte in der Nähe des LSPD ein!'));
+  at(480_000, () => notfall('Findet euch bitte in der Nähe des SAPD ein!'));
   at(540_000, () => notfall('Waffen können sie bei den zuständigen Behörden beantragen!'));
   at(600_000, () => emitAll('sound_play', 'halloween_durchsage', 13, false));
   at(647_000, () => emitAll('sound_stop'));

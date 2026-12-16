@@ -71,8 +71,11 @@ export function civildutyFake(c: Character, rand: () => number = Math.random): C
 
 const hasCoverName = (c: Character) => c.civildutyActive && !!c.civildutyFirstName && !!c.civildutyLastName;
 
-/** PersonalID.getInformation */
-export function personalIdJson(c: Character): string {
+/**
+ * PersonalID.getInformation. IDCOPY 16.12.2026: `copyName` = Ausweis einer anderen Person → das UI kopiert den Namen in
+ * die Zwischenablage (eigener Ausweis nicht).
+ */
+export function personalIdJson(c: Character, copyName = false): string {
   const name = hasCoverName(c) ? `${c.civildutyFirstName} ${c.civildutyLastName}` : `${c.firstname} ${c.lastname}`;
   let v = { id: c.characterId, level: c.level, house: c.ownHouse !== -1 ? c.ownHouse : 0, enterDate: c.createdDate, birthDate: c.birthDate };
   if (c.civildutyActive) {
@@ -80,7 +83,7 @@ export function personalIdJson(c: Character): string {
     v = { id: f.taxId, level: f.level, house: f.house, enterDate: f.enterDate, birthDate: f.birthDate };
   }
   // 15.12.2026: Einreisedatum kam als DB-Datum (2026-12-15) – beide Daten deutsch TT.MM.JJJJ
-  return JSON.stringify({ id: v.id, name, birthDate: formatGermanDate(v.birthDate), enterDate: formatGermanDate(v.enterDate), house: v.house, level: v.level });
+  return JSON.stringify({ id: v.id, name, birthDate: formatGermanDate(v.birthDate), enterDate: formatGermanDate(v.enterDate), house: v.house, level: v.level, ...(copyName ? { copyName: true } : {}) });
 }
 
 /** PersonalID.getRank – RANKNAMES 15.12.2026: Tabelle und eigene Bezeichnungen in fraction/rank-name-store.ts */
@@ -94,7 +97,7 @@ export function clearance(fractionId: number, rank: number): string {
   return l ? `Sicherheitsfreigabe ${l}` : '';
 }
 
-const DUTY_NAMES: Record<number, string> = { 1: 'San Andreas Medical Department', 2: 'San Andreas Police Department', 3: 'Federal Investigation Bureau', 4: 'Department of Motor Vehicles', 6: 'Department of Justice', 7: 'United States Army' };
+const DUTY_NAMES: Record<number, string> = { 1: 'San Andreas Medical Department', 2: 'San Andreas Police Department', 3: 'Federal Investigation Bureau', 4: 'Department of Motor Vehicles', 6: 'Government', 7: 'United States Army' };
 const SPECIAL_NAMES: Record<number, string> = { 2: 'Special Weapons And Tactics', 3: 'Hostage Rescue Team', 6: 'Secret Service', 7: 'Special Forces' };
 
 /** PersonalID.getDutyInformation(Player) – im Zivildienst leer (kein Dienstausweis) */

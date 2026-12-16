@@ -56,15 +56,15 @@ export async function openOtherInventory(c: Character, t: Character, show = true
 }
 
 /** Eigener Ausweis (Zivildienst immer Personalausweis; Staat im Dienst Dienstausweis) bzw. der einer Person */
-function idDocument(t: Character): [string, string] {
+function idDocument(t: Character, foreign: boolean): [string, string] {
   if (!t.civildutyActive && t.duty && t.fractionId >= 1 && t.fractionId <= 10) return ['DutyID', dutyIdJson(t)];
-  return ['PersonalID', personalIdJson(t)];
+  return ['PersonalID', personalIdJson(t, foreign)];
 }
 
 export function showPerso(c: Character, accId: number): boolean {
   const t = accId === -1 ? c : byAccount(accId);
   if (!t || (t !== c && !canSearch(c, t))) return false;
-  const [win, json] = idDocument(t);
+  const [win, json] = idDocument(t, t !== c);
   c.player.triggerEvent('hud_show', win, json);
   return true;
 }
@@ -78,7 +78,7 @@ export function personalIdByCharacter(c: Character, characterId: number): boolea
   let t: Character | undefined;
   for (const x of characters.values()) if (x.characterId === characterId) t = x;
   if (!t || (t !== c && !canSearch(c, t))) return false;
-  c.player.triggerEvent('hud_show', 'PersonalID', personalIdJson(t));
+  c.player.triggerEvent('hud_show', 'PersonalID', personalIdJson(t, t !== c));
   c.player.triggerEvent('mouse_enable');
   return true;
 }

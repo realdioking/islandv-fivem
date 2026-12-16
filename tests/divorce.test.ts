@@ -145,11 +145,11 @@ describe('Scheidung beim DOJ', () => {
   it('nur DOJ im Dienst ab Mindestrang', async () => {
     doj.duty = false;
     await say(doj, '/scheidung Anna Muster');
-    expect(notes(1).at(-1)).toBe('Nur DOJ-Mitglieder im Dienst mit ausreichendem Rang können Ehen scheiden.');
+    expect(notes(1).at(-1)).toBe('Nur GOV-Mitglieder im Dienst mit ausreichendem Rang können Ehen scheiden.');
     doj.duty = true;
     doj.fracRank = 5;
     await say(doj, '/scheidung Anna Muster');
-    expect(notes(1).at(-1)).toBe('Nur DOJ-Mitglieder im Dienst mit ausreichendem Rang können Ehen scheiden.');
+    expect(notes(1).at(-1)).toBe('Nur GOV-Mitglieder im Dienst mit ausreichendem Rang können Ehen scheiden.');
     doj.fracRank = 8;
     doj.fractionId = 2;
     await say(doj, '/scheidung Anna Muster');

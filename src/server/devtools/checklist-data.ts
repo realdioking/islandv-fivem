@@ -4693,6 +4693,41 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "65. Ausweis-Name, Rangbezeichnung, SAMD/SAPD/GOV (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "8u5kc6",
+       "text": "Fremden Personalausweis ansehen (Durchsuchen → Ausweis bzw. gezeigt bekommen): Strg+V fügt „Vorname Nachname“ ein",
+       "done": false
+      },
+      {
+       "id": "1gybgvn",
+       "text": "Dienstausweis und eigener Ausweis: nichts wird kopiert",
+       "done": false
+      },
+      {
+       "id": "13awv31",
+       "text": "Fraktions-App → Übersicht: Rangbezeichnung nur einmal („Rang 7 · Sergeant“)",
+       "done": false
+      },
+      {
+       "id": "1d0rrxp",
+       "text": "Nach dem Start: Log der Migration V107, Türen/Garagen/Fraktion heißen SAPD/SAMD/GOV bzw. „Government“",
+       "done": false
+      },
+      {
+       "id": "1gvheji",
+       "text": "Meldungen/Laptop/Handy-Notruf zeigen SAPD, SAMD, GOV statt LSPD, LSMD, DOJ",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

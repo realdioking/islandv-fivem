@@ -41,7 +41,7 @@ export const STATE_MEMBER_CAPS: ReadonlyMap<number, ServerSetting<number>> = new
   stateCap(Fraction.FIB, 'fib', 'FIB (Federal Investigation Bureau)'),
   stateCap(Fraction.DMV, 'dmv', 'DMV (Department of Motor Vehicles)'),
   stateCap(Fraction.NEWS, 'news', 'Newsreporter'),
-  stateCap(Fraction.DOJ, 'doj', 'DOJ (Department of Justice)'),
+  stateCap(Fraction.DOJ, 'doj', 'GOV (Government)'),
   stateCap(Fraction.ARMY, 'army', 'Army (United States Army)'),
 ]);
 /** Gemeinsame Obergrenze, gilt für jede Bad-Fraktion einzeln */

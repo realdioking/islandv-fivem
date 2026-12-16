@@ -42,7 +42,7 @@ export interface ChiefDef {
 }
 /** Fraktion → Chief-Art (Rang 12+) */
 export const CHIEFS: Record<number, ChiefDef> = {
-  2: { name: 'SWAT Chief', title: 'LSPD' },
+  2: { name: 'SWAT Chief', title: 'SAPD' },
   3: { name: 'HRT Chief', title: 'FIB' },
   6: { name: 'SecrServ Chief', title: 'GOV' },
   7: { name: 'SF Chief', title: 'ARMY' },
@@ -147,7 +147,7 @@ export function registerFractionRankCommands(): void {
   command('/codename', async ({ p, c, check }) => {
     const unit = codenameUnitOf(c.fractionId);
     if (!unit) {
-      notify(p, 'red', 'Fehler', 'Dieser Befehl ist nur für LSPD (SWAT), FIB (HRT), Army (SF) oder Secret Service verfügbar.');
+      notify(p, 'red', 'Fehler', 'Dieser Befehl ist nur für SAPD (SWAT), FIB (HRT), Army (SF) oder Secret Service verfügbar.');
       return;
     }
     if (!canManageCodenames(c)) {

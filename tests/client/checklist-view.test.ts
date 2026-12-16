@@ -83,7 +83,8 @@ describe('Ingame-Testcheckliste – Fensterlogik', () => {
     expect(vue).toContain('name: "TestChecklist"');
     expect(vue).toContain('src/shared/checklist-view.js');
     expect(vue).toContain('mp.trigger("checklist_close")');
-    expect(vue).toContain('document.execCommand("copy")');
+    expect(vue).toContain('import { copyText } from "../clipboard"'); // 16.12.2026: gemeinsame Zwischenablage
+    expect(readFileSync('ui/src/components/clipboard.js', 'utf8')).toContain('document.execCommand("copy")');
     // webpack 4 der Oberfläche kennt kein ?. / ?? – gilt für die gemeinsame JS-Datei
     expect(readFileSync('src/shared/checklist-view.js', 'utf8')).not.toMatch(/\?\.|\?\?/);
   });

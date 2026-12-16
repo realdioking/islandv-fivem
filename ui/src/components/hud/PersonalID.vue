@@ -118,6 +118,7 @@
 
 <script>
     import Components from "../components"
+    import { copyText } from "../clipboard"
 
     export default Components.register({
         name: "PersonalID",
@@ -150,6 +151,13 @@
                 if (!this.personalID.name) return "";
                 return String(this.personalID.name).trim().split(/\s+/).join(" ");
             }
+        },
+        /**
+         * IDCOPY 16.12.2026 (Betreiber): Ausweis einer anderen Person (Server setzt copyName, nur Personalausweis – der
+         * Dienstausweis ist ein eigenes Fenster) → Vor- und Nachname in die Zwischenablage.
+         */
+        mounted() {
+            if (this.personalID.copyName && this.personalID.name) copyText(String(this.personalID.name).trim())
         },
         methods: {
             close: function () {

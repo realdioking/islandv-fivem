@@ -62,7 +62,7 @@ export const REASON_MAX = 255;
 const NAME_MAX = 64;
 const SUSPENDABLE = new Set(PUBLIC_SERVICE_FRACTIONS);
 
-export const FRACTION_LABEL: Readonly<Record<number, string>> = { 1: 'SAMD', 2: 'SAPD', 3: 'FIB', 4: 'DMV', 6: 'DOJ', 7: 'Army' };
+export const FRACTION_LABEL: Readonly<Record<number, string>> = { 1: 'SAMD', 2: 'SAPD', 3: 'FIB', 4: 'DMV', 6: 'GOV', 7: 'Army' };
 export const fractionLabel = (id: number): string => FRACTION_LABEL[id] ?? (id > 0 ? `Fraktion ${id}` : 'keine Fraktion');
 
 export const MSG = {
@@ -71,7 +71,7 @@ export const MSG = {
   self: 'Du kannst dich nicht selbst suspendieren!',
   rank: 'Du kannst keine Person mit gleichem oder höherem Rang suspendieren!',
   notFound: 'Spieler nicht gefunden!',
-  notOfficer: 'Nur Beamte des öffentlichen Dienstes (SAMD, SAPD, FIB, DMV, DOJ, Army) können suspendiert werden!',
+  notOfficer: 'Nur Beamte des öffentlichen Dienstes (SAMD, SAPD, FIB, DMV, GOV, Army) können suspendiert werden!',
   reason: `Bitte einen Grund angeben (${REASON_MIN}–${REASON_MAX} Zeichen)!`,
   duration: `Ungültige Dauer (1–${MAX_SUSPEND_HOURS} Stunden oder unbefristet)!`,
   notSuspended: 'Diese Person ist nicht suspendiert.',

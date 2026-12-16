@@ -186,13 +186,13 @@ export function sendHelpRequest(p: IvPlayer, c: Character, type: number, sendNum
     if (!anyOnline((m) => ((m.fractionId === Fraction.SAPD || m.fractionId === Fraction.FIB) && m.duty) || m.specialduty || isArmyPatrolResponder(m))) return unavailable(p);
     add('lspd');
     alertState('pd', { audience: 'dispatch', header: 'Service', text: 'Es kam ein neuer Notruf!', seconds: 5, sound: true });
-    logService(c, `${label} im LSPD Notruf:${input}`);
+    logService(c, `${label} im SAPD Notruf:${input}`);
   } else if (type === 2) {
     if (!anyOnline((m) => m.fractionId === Fraction.SAMD && m.duty)) return unavailable(p);
     addCustomMedicCall({ name, reason: input, phone, x, y, z });
     serviceCallsChanged('medic');
     alarm((m) => (m.fractionId === Fraction.SAMD || m.fmedic) && m.duty, 'Service', 'Es kam ein neuer Notruf!');
-    logService(c, `${label} im LSMD Notruf:${input}`);
+    logService(c, `${label} im SAMD Notruf:${input}`);
   } else if (type === 3) {
     if (!anyOnline((m) => m.fractionId === Fraction.DMV && m.duty)) return unavailable(p);
     add('driving');

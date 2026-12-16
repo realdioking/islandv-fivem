@@ -44,7 +44,7 @@ export const S_MAX_BOUNTY = defineSetting({
   key: 'warrants.maxBounty',
   label: 'Haftbefehle: höchstes Kopfgeld ($)',
   category: CATEGORY,
-  hint: '0 = Kopfgeld abgeschaltet; wird bei Ausstellung aus der DOJ-Kasse abgebucht',
+  hint: '0 = Kopfgeld abgeschaltet; wird bei Ausstellung aus der GOV-Kasse abgebucht',
   type: 'int',
   default: 50_000,
   min: 0,
@@ -198,14 +198,14 @@ const send = (p: IvPlayer, win: string, data: unknown) => p.triggerEvent('laptop
 function notifyAuthorities(text: string, except?: Character): void {
   for (const o of characters.values()) {
     if (o === except || !o.duty || !WARRANT_VIEW_FRACTIONS.includes(o.fractionId)) continue;
-    notify(o.player, 'darkred', 'Department of Justice', text, 20);
+    notify(o.player, 'darkred', 'Government', text, 20);
   }
 }
 
 /** Rückbuchung an die DOJ-Kasse innerhalb einer Transaktion (mit log_fraction_money) */
 async function refundInTx(tx: Queryable, amount: number, title: string, characterId: number): Promise<void> {
   const res = await tx.execute('UPDATE `fraction` SET `money` = ROUND(`money` + ?) WHERE `id` = ?', [amount, DOJ]);
-  if (res.affectedRows === 0) log.warn(`DOJ-Fraktion nicht gefunden – Rückbuchung ${amount}$ („${title}“) verworfen`);
+  if (res.affectedRows === 0) log.warn(`GOV-Fraktion nicht gefunden – Rückbuchung ${amount}$ („${title}“) verworfen`);
   await tx.execute(
     'INSERT INTO `log_fraction_money` (`characterID`, `total`, `amount`, `text`, `fractionID`) VALUES (?, (SELECT `money` FROM `fraction` WHERE `id` = ?), ?, ?, ?)',
     [characterId, DOJ, amount, title, DOJ],
@@ -301,11 +301,11 @@ export async function issueWarrant(p: IvPlayer, targetId: number, crimesJson: st
         }
         return ins.insertId;
       });
-    if (id === null) return fail(p, 'Die DOJ-Kasse deckt das Kopfgeld nicht!');
+    if (id === null) return fail(p, 'Die GOV-Kasse deckt das Kopfgeld nicht!');
     if (bounty > 0) mirrorFractionMoney(DOJ, -bounty);
     log.info(`Haftbefehl #${id} gegen ${targetName} (${targetId}) von ${c.fullName} (${c.characterId}), Kopfgeld ${bounty}$, gültig bis ${toDbDateTime(expires)}`);
     logService(c, 'warrant_create', `#${id}${bounty > 0 ? `, Kopfgeld ${formatMoney(bounty)}` : ''}`, targetName); // LAPSTAFF 14.12.2026
-    notify(p, 'green', TITLE, `Haftbefehl #${id} gegen ${targetName} ausgestellt${bounty > 0 ? ` (Kopfgeld ${formatMoney(bounty)} aus der DOJ-Kasse reserviert)` : ''}.`);
+    notify(p, 'green', TITLE, `Haftbefehl #${id} gegen ${targetName} ausgestellt${bounty > 0 ? ` (Kopfgeld ${formatMoney(bounty)} aus der GOV-Kasse reserviert)` : ''}.`);
     notifyAuthorities(`Neuer Haftbefehl #${id} gegen ${targetName}${bounty > 0 ? ` – Kopfgeld ${formatMoney(bounty)}` : ''}. Details im Laptop unter „Haftbefehle“.`, c);
     await openWarrants(p);
     return null;
@@ -352,8 +352,8 @@ export async function revokeWarrant(p: IvPlayer, id: number): Promise<string | n
   if (!r) return fail(p, 'Dieser Haftbefehl ist nicht mehr aktiv!');
   log.info(`Haftbefehl #${id} gegen ${r.targetName} aufgehoben von ${c.fullName} (${c.characterId}), Rückbuchung ${r.bounty}$`);
   logService(c, 'warrant_revoke', `#${id}`, r.targetName); // LAPSTAFF 14.12.2026: Dienstprotokoll
-  notify(p, 'green', TITLE, `Haftbefehl #${id} gegen ${r.targetName} aufgehoben${r.bounty > 0 ? ` – ${formatMoney(r.bounty)} zurück an die DOJ-Kasse` : ''}.`);
-  notifyAuthorities(`Haftbefehl #${id} gegen ${r.targetName} wurde vom DOJ aufgehoben.`, c);
+  notify(p, 'green', TITLE, `Haftbefehl #${id} gegen ${r.targetName} aufgehoben${r.bounty > 0 ? ` – ${formatMoney(r.bounty)} zurück an die GOV-Kasse` : ''}.`);
+  notifyAuthorities(`Haftbefehl #${id} gegen ${r.targetName} wurde vom GOV aufgehoben.`, c);
   await openWarrants(p);
   return null;
 }
@@ -411,9 +411,9 @@ export async function executeWarrants(officerPlayer: IvPlayer, prisonerPlayer: I
       officer.bankTransaction(`Kopfgeld Haftbefehl #${id} (${targetName})`, bounty);
       notify(officerPlayer, 'green', TITLE, `Haftbefehl #${id} vollstreckt – ${formatMoney(bounty)} Kopfgeld wurden auf dein Konto überwiesen.`);
     } else {
-      notify(officerPlayer, 'green', TITLE, `Haftbefehl #${id} gegen ${targetName} vollstreckt.${bounty > 0 ? ' Das Kopfgeld geht zurück an die DOJ-Kasse.' : ''}`);
+      notify(officerPlayer, 'green', TITLE, `Haftbefehl #${id} gegen ${targetName} vollstreckt.${bounty > 0 ? ' Das Kopfgeld geht zurück an die GOV-Kasse.' : ''}`);
     }
-    log.info(`Haftbefehl #${id} gegen ${targetName} vollstreckt von ${officer.fullName} (${officer.characterId}), Kopfgeld ${bounty}$ ${pay ? 'ausgezahlt' : 'zurück an die DOJ-Kasse'}`);
+    log.info(`Haftbefehl #${id} gegen ${targetName} vollstreckt von ${officer.fullName} (${officer.characterId}), Kopfgeld ${bounty}$ ${pay ? 'ausgezahlt' : 'zurück an die GOV-Kasse'}`);
     notifyAuthorities(`Haftbefehl #${id} gegen ${targetName} wurde vollstreckt.`, officer);
   }
   return executed;

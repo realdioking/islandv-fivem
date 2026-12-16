@@ -28,9 +28,9 @@ export interface MemberRight {
  */
 export const S_WARRANT_MIN_RANK = defineSetting({
   key: 'warrants.minRank',
-  label: 'Haftbefehle: DOJ-Mindestrang zum Ausstellen/Aufheben',
+  label: 'Haftbefehle: GOV-Mindestrang zum Ausstellen/Aufheben',
   category: 'Haftbefehle',
-  hint: 'Darunter nur mit Einzelrecht der DOJ-Leitung (Rang 7 = Assistant Chief Prosecutor)',
+  hint: 'Darunter nur mit Einzelrecht der GOV-Leitung (Rang 7 = Assistant Chief Prosecutor)',
   type: 'int',
   default: 7,
   min: 1,

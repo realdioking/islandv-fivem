@@ -60,6 +60,7 @@ import { CRASH_MIGRATIONS } from './v103-crash-evidence';
 import { EVIDENCE_POINT_MIGRATIONS } from './v104-evidence-points';
 import { SEA_ROUTE_MIGRATIONS } from './v105-sea-routes';
 import { RANK_NAME_MIGRATIONS } from './v106-rank-names';
+import { FRACTION_NAME_MIGRATIONS } from './v107-fraction-names';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -1037,4 +1038,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   // V105 15.12.2026: Seerouten auf offene See, Seeweg-Radarzonen
   ...SEA_ROUTE_MIGRATIONS,
   ...RANK_NAME_MIGRATIONS,
+  // V107 16.12.2026: Anzeigenamen LSMD/LSPD/DOJ → SAMD/SAPD/GOV in Bestandsdaten
+  ...FRACTION_NAME_MIGRATIONS,
 ];

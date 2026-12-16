@@ -132,7 +132,7 @@ export const COMMAND_CATALOG: Readonly<Record<string, CommandMeta>> = {
     allow: (_p, c) => c.fractionId === Fraction.FIB || isStateAlertRecipient('fib', c),
     denied: 'Diesen Befehl dürfen nur Polizeibeamte im Dienst nutzen.',
   },
-  '/beschluss': { group: 'Fraktion', desc: 'Fahrzeug mit Durchsuchungsbeschluss öffnen (Polizei im Dienst)', allow: (_p, c) => POLICE_FRACTIONS.includes(c.fractionId), denied: ['Department of Justice', 'Du bist dazu nicht berechtigt!'] },
+  '/beschluss': { group: 'Fraktion', desc: 'Fahrzeug mit Durchsuchungsbeschluss öffnen (Polizei im Dienst)', allow: (_p, c) => POLICE_FRACTIONS.includes(c.fractionId), denied: ['Government', 'Du bist dazu nicht berechtigt!'] },
   '/schutzgeld': { group: 'Fraktion', desc: 'Schutzgeld am Laden im eigenen Gebiet kassieren', allow: (_p, c) => isGang(c.fractionId), denied: ['Schutzgeld', 'Nur Gangs kassieren Schutzgeld.'] },
   '/abfangen': { group: 'Fraktion', usage: '/abfangen <Radar-ID>', desc: 'Radarkontakt abfangen (mit Radarsicht)', allow: (_p, c) => c.fractionId > 0, denied: ['Abfangen', 'Abfangen ist nur für Fraktionen möglich.'] },
   '/tuerlog': {

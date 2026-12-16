@@ -231,7 +231,7 @@ export function fineEmailSender(factionId: number): string {
   switch (factionId) {
     case 2: return 'San Andreas Police Department';
     case 3: return 'Federal Investigation Bureau';
-    case 6: return 'Department of Justice';
+    case 6: return 'Government';
     case 7: return 'United States Army';
     default: return 'Staatliche Behörde';
   }

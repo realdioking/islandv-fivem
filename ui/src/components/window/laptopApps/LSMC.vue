@@ -7,7 +7,7 @@
                 <div class="lsmd_comp_content_home">
                     <div class="lsmd_comp_top_bar">
                         <div class="lsmd_comp_title"><img class="lsmd_comp_logo" v-bind:src="path('lsmc.svg')">
-                            Los Santos Medical Department</div>
+                            San Andreas Medical Department</div>
                     </div>
                     <div class="lsmd_comp_sub_bar">
                         <button @click="makeActive('homeActive')" class="lap_laptop_btn_null_nav lsmd_comp_nav_item flex-fill">

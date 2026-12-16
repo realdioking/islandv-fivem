@@ -4,7 +4,7 @@
             <div id="justice_app">
                 <div class="support_comp_content_home">
                     <div class="support_comp_top_bar">
-                        <div class="support_comp_title"><img class="support_comp_logo" v-bind:src="path('justice.svg')"> Justiz – Department of Justice</div>
+                        <div class="support_comp_title"><img class="support_comp_logo" v-bind:src="path('justice.svg')"> Justiz – Government</div>
                     </div>
                     <div class="support_comp_sub_bar">
                         <button v-on:click="setTab('lawyers')" :class="['support_comp_nav_item flex-fill', { 'active': tab === 'lawyers' }]">
@@ -153,7 +153,7 @@
                                 <button class="support_emergency_btn_blue ju_btn" @click="toggleLog(w.id)"><i class="fas fa-clipboard-list"></i> Protokoll</button>
                             </div>
                             <div class="ju_text">{{ w.reason }}</div>
-                            <div v-if="w.note" class="ju_meta">Vermerk DOJ: {{ w.note }}</div>
+                            <div v-if="w.note" class="ju_meta">Vermerk GOV: {{ w.note }}</div>
                             <div v-if="me.canApprove && w.state === 'pending'" class="ju_toolbar">
                                 <input v-model="decisionNote[w.id]" class="support_search_input ju_input" :maxlength="limits.noteMax" placeholder="Vermerk (bei Ablehnung Pflicht)">
                                 <button class="support_emergency_btn_green ju_btn" @click="decide(w.id, true)">Genehmigen</button>

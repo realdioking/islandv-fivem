@@ -308,7 +308,7 @@ describe('Laptop-Reiter „Dienstzeiten“', () => {
     await call('laptop_dutytime_open', 1);
     const d = lastData(1)!;
     expect(d.win).toBe('overview');
-    expect(d.data).toMatchObject({ isLeader: false, fractionLabel: 'SAPD/LSPD', own: { week: 60, lastWeek: 120, month: 150 }, members: [] });
+    expect(d.data).toMatchObject({ isLeader: false, fractionLabel: 'SAPD', own: { week: 60, lastWeek: 120, month: 150 }, members: [] });
   });
 
   it('Leitung sieht alle Mitglieder mit Woche/letzte Woche/Monat und Mindeststunden', async () => {

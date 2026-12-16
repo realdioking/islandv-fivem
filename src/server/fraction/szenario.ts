@@ -79,7 +79,7 @@ const SZ = {
   capRadius: defineSetting({ key: 'szenario.capRadius', label: 'Cap-Anzeige: Umkreis um den Startpunkt (m)', category: CATEGORY, type: 'int', default: 100, min: 10, max: 1000 }),
   torchConsume: defineSetting({ key: 'szenario.torchConsumePercent', label: 'Schweißbrenner wird beim Szenario verbraucht (%)', category: CATEGORY, type: 'int', default: 80, min: 0, max: 100 }),
   hackConsume: defineSetting({ key: 'szenario.hackConsumePercent', label: 'Hack-Item wird beim Tresor-Hack verbraucht (%)', category: CATEGORY, type: 'int', default: 70, min: 0, max: 100 }),
-  evidenceMinState: defineSetting({ key: 'szenario.evidenceMinState', label: 'Asservatenkammer: SAPD+FIB+DOJ im Dienst (min.)', category: CATEGORY, type: 'int', default: 16, min: 0, max: 200 }),
+  evidenceMinState: defineSetting({ key: 'szenario.evidenceMinState', label: 'Asservatenkammer: SAPD+FIB+GOV im Dienst (min.)', category: CATEGORY, type: 'int', default: 16, min: 0, max: 200 }),
 };
 const crowbarVehicleMs = scaledSetting('szenario.crowbarVehicleSeconds', 'Brechstange (FIB): Fahrzeug aufbrechen', CATEGORY, SECONDS_MS, 45_000, { min: 1, max: 600 });
 const crowbarRelockMs = scaledSetting('szenario.crowbarRelockMinutes', 'Brechstange (FIB): Fahrzeug schließt wieder nach', CATEGORY, MINUTES_MS, 10 * 60_000, { min: 1, max: 240 });
@@ -280,7 +280,7 @@ export function fractionAllowed(sz: Szenario, fid: number): boolean {
 }
 const SZ_COOLDOWN_MS = quickOverride('Szenario: Cooldown (ms)', 'cooldownHours je Szenario (DB, z. B. 8 h)', 2 * 60_000);
 // im Schnellmodus entfällt die Mindestzahl – in der Startliste aufführen
-tune('Asservatenkammer: SAPD+FIB+DOJ im Dienst (min.)', 16, 0);
+tune('Asservatenkammer: SAPD+FIB+GOV im Dienst (min.)', 16, 0);
 const evidenceMinState = (): number => (quickTest() ? 0 : SZ.evidenceMinState.get());
 const SZ_MIN_ONLINE_OFF = quickOverride('Szenario: Mindestanzahl im Dienst', 'je Szenario (DB)', 0) !== null;
 export function meetsMinOnline(sz: Szenario): boolean {

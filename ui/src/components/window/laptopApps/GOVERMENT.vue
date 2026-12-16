@@ -116,7 +116,6 @@
                                         v-bind:key="member.id">
                                         <div class="gov_comp_db_value_mem_name">{{ member.name }}</div>
                                         <div class="gov_comp_db_value_mem_rank">Rang {{ member.rank }}<span v-if="member.rankname"> · {{ member.rankname }}</span></div>
-                                        <div v-if="member.rankname" class="gov_comp_db_value_mem_rankname">{{ member.rankname }}</div>
                                         <div class="d-flex flex-row">
                                             <div class="gov_comp_db_value_mem_number text-left flex-fill">
                                                 DN: {{ member.id }}</div>

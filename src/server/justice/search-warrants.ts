@@ -233,7 +233,7 @@ export async function requestWarrant(p: IvPlayer, kindRaw: string, targetRaw: st
     const id = ins.insertId;
     log.info(`Durchsuchungsbeschluss #${id} beantragt: ${target.label} von ${c.fullName} (${c.characterId}): ${reason}`);
     logService(c, 'search_warrant_request', `#${id}`, target.label); // LAPSTAFF 14.12.2026: Dienstprotokoll (ohne Begründung)
-    notifyPlayer(p, 'green', `Antrag #${id} (${target.label}) gestellt – das DOJ entscheidet.`);
+    notifyPlayer(p, 'green', `Antrag #${id} (${target.label}) gestellt – das GOV entscheidet.`);
     for (const o of characters.values()) {
       if (o === c || !isDojOnDuty(o) || !memberRight(o, 'approveSearch')) continue;
       notifyPlayer(o.player, 'darkred', `Neuer Antrag auf Durchsuchungsbeschluss #${id} (${target.label}). Entscheidung im Laptop unter „Justiz“.`, 20);
