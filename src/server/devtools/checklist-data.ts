@@ -5363,6 +5363,66 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "80. Handy: „Wo ist?“, Nummern blockieren, Klingeltöne (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "4oa68e",
+       "text": "Server startet mit V114 ohne Fehler (Tabellen character_phone_blocks, character_location_shares, character_phone_settings)",
+       "done": false
+      },
+      {
+       "id": "1pj3biq",
+       "text": "Kontakt öffnen: Avatar mit Initiale, Name, Nummer; Kacheln Anrufen/Nachricht/Favorit funktionieren, Stern bleibt nach erneutem Öffnen gesetzt; altes und neues Design",
+       "done": false
+      },
+      {
+       "id": "103bxj9",
+       "text": "Kontakt → „Standort teilen“: Gegenüber bekommt Hinweis, sieht unter „Wo ist?“ → Personen die Anfrage; erst nach „Annehmen“ erscheint der Marker auf der Karte",
+       "done": false
+      },
+      {
+       "id": "zr1d1t",
+       "text": "„Wo ist?“: Marker bewegt sich mit der Person (ca. alle 5 s), Chip antippen zoomt auf die Person; Spiel/Sat/Print, Zoom +/−, Mausrad und Ziehen funktionieren",
+       "done": false
+      },
+      {
+       "id": "pdx1r8",
+       "text": "Teilende Person im Flugmodus oder in einem Haus → „Kein Signal“, ausgeloggt → „Offline“; wer nur selbst teilt, sieht die andere Person nicht",
+       "done": false
+      },
+      {
+       "id": "1e194no",
+       "text": "„Teilen“-Reiter: Freigabe per Nummer und aus den Kontakten, „Entziehen“ (zweimal tippen) → Marker beim Gegenüber verschwindet",
+       "done": false
+      },
+      {
+       "id": "onvz3b",
+       "text": "Nummer blockieren → Anruf dieser Nummer: Anrufer hört besetzt, beim Blockierenden klingelt nichts; SMS dieser Nummer kommt nicht an (Absender: „nicht zugestellt“)",
+       "done": false
+      },
+      {
+       "id": "1d4058z",
+       "text": "Einstellungen → Blockierte Nummern → Entblocken → Anruf und SMS kommen wieder an",
+       "done": false
+      },
+      {
+       "id": "1mxei4i",
+       "text": "Einstellungen → Klingelton/SMS-Ton: Vorhören (Play/Stopp) und Auswahl; eingehender Anruf und SMS nutzen den gewählten Ton, auch nach Relog",
+       "done": false
+      },
+      {
+       "id": "13idp5m",
+       "text": "/settings → Handy: Intervall und Höchstzahlen ändern wirkt sofort",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

@@ -20,7 +20,8 @@
                     this.snd.stop();
                 this.snd = null;
                 this.snd = new Howl({
-                    src: ['sounds/' + soundname + '.mp3'],
+                    // PHONE2 16.12.2026: Namen mit Endung (z. B. tones/ring_classic.wav) unverändert, sonst .mp3 wie bisher
+                    src: ['sounds/' + soundname + (/\.(mp3|wav|ogg)$/.test(soundname) ? '' : '.mp3')],
                     volume: vol / 100,
                     loop: loopState,
                     autoplay: true

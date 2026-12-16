@@ -1,0 +1,80 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/smartphoneApps/whereis.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .wi_map {
+  background: rgb(var(--iv-surface-rgb));
+}
+body.theme-new .wi_grid {
+  background-color: rgb(var(--iv-surface-rgb));
+  background-image: linear-gradient(rgba(var(--iv-text-rgb), 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--iv-text-rgb), 0.12) 1px, transparent 1px);
+}
+body.theme-new .wi_map_sat .wi_grid {
+  background-image: radial-gradient(rgba(var(--iv-success-rgb), 0.35) 1px, transparent 1px), linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+}
+body.theme-new .wi_pin_sel .wi_pin_avatar {
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .wi_self {
+  background: rgb(var(--iv-accent-rgb));
+  box-shadow: 0 0 0 0.6vh rgba(var(--iv-accent-rgb), 0.3);
+}
+body.theme-new .wi_style {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .wi_style_on {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .wi_zoom_btn {
+  border-radius: 0.96vh;
+}
+body.theme-new .wi_chips_empty {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .wi_chip_sel {
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .wi_chip_state,
+body.theme-new .wi_row_sub {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .wi_state_on {
+  color: rgb(var(--iv-success-rgb));
+}
+body.theme-new .wi_state_nosignal {
+  color: rgb(var(--iv-warn-rgb));
+}
+body.theme-new .wi_section {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .wi_empty {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .wi_btn {
+  background: rgba(var(--iv-accent-rgb), 0.85);
+  background-color: rgba(var(--iv-accent-rgb), 0.16);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
+}
+body.theme-new .wi_btn_ok {
+  background: rgba(var(--iv-success-rgb), 0.95);
+  background: rgba(var(--iv-success-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-success-rgb), 0.5);
+  color: var(--iv-success-light);
+  text-shadow: none;
+}
+body.theme-new .wi_btn_no {
+  background: rgba(var(--iv-danger-rgb), 0.9);
+  background: rgba(var(--iv-danger-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-danger-rgb), 0.5);
+  color: var(--iv-danger-light);
+  text-shadow: none;
+}
+body.theme-new .wi_tab {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .wi_tab_on i {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .wi_badge {
+  background: rgb(var(--iv-danger-rgb));
+}

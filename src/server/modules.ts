@@ -61,6 +61,9 @@ import { loadSettings } from './core/server-settings';
 import { registerPhoneCalls } from './phone/calls';
 import { registerCallKeys } from './phone/call-keys';
 import { registerPhoneService } from './phone/service';
+import { registerPhoneBlocks } from './phone/blocks';
+import { registerPhoneTones } from './phone/tones';
+import { registerWhereis } from './phone/whereis';
 import { loadFractions, registerFractionCore } from './fraction/core';
 import { registerLaptopCore } from './laptop/core';
 import { registerLaptopStreifen } from './laptop/streifen';
@@ -370,6 +373,10 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'phone-calls', register: () => registerPhoneCalls() },
   { name: 'call-keys', register: () => registerCallKeys() },
   { name: 'phone-service', register: () => registerPhoneService() },
+  // PHONE2 16.12.2026: Nummern blockieren, Klingel-/SMS-Ton, „Wo ist?“
+  { name: 'phone-blocks', register: () => registerPhoneBlocks() },
+  { name: 'phone-tones', register: () => registerPhoneTones() },
+  { name: 'phone-whereis', register: () => registerWhereis() },
   { name: 'fraction-core', register: () => registerFractionCore() },
   { name: 'laptop-core', register: () => registerLaptopCore() },
   { name: 'laptop-streifen', register: () => registerLaptopStreifen() },

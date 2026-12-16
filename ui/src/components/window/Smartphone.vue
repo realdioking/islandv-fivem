@@ -92,6 +92,7 @@ const APP_ICONS = {
     calendar: ['fas fa-calendar-alt', '#5aa2f0', '#1f5fa8'],
     competitions: ['fas fa-trophy', '#ffb340', '#c2410c'],
     races: ['fas fa-flag-checkered', '#ff5a5f', '#9b1c31'],
+    whereis: ['fas fa-map-marker-alt', '#34d399', '#047857'], // PHONE2 16.12.2026
 }
 
 // Apps
@@ -115,6 +116,7 @@ import weazelNews from "./smartphoneApps/weazelNews"
 import calendar from "./smartphoneApps/calendar"
 import competitions from "./smartphoneApps/competitions"
 import races from "./smartphoneApps/races"
+import whereis from "./smartphoneApps/whereis"
 
 export default Windows.register({
     name: "Smartphone",
@@ -213,7 +215,7 @@ export default Windows.register({
     },
     components: {
         phoneCall, messages, contact, settings, navigation, service,
-        vehNavigation, lifeinvader, taxi, history, banking, quiz, snake, profil, groups, lottery, weazelNews, calendar, competitions, races,
+        vehNavigation, lifeinvader, taxi, history, banking, quiz, snake, profil, groups, lottery, weazelNews, calendar, competitions, races, whereis,
         IslandContent
     },
     mounted() {

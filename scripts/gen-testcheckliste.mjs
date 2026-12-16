@@ -172,7 +172,7 @@ export function renderHtml(doc) {
 <title>${esc(doc.title)}</title>
 <!-- Erzeugt von scripts/gen-testcheckliste.mjs aus docs/TESTCHECKLISTE.md – nicht von Hand ändern. -->
 <style>
-:root { --bg: #0b0f1a; --card: #141a2a; --line: #232c42; --txt: #e8ecf5; --mut: #8f9ab3; --acc: #4f8cff; --ok: #22c55e; }
+:root { --bg: #0b0f1a; --card: #141a2a; --line: #232c42; --txt: #e8ecf5; --mut: #8f9ab3; --acc: #4f6c82; --ok: #22c55e; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--txt); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 header { position: sticky; top: 0; z-index: 5; background: rgba(11,15,26,.94); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); padding: 12px 16px; }
@@ -200,7 +200,7 @@ details[open] > summary::before { transform: rotate(90deg); }
 .group { padding: 2px 14px 10px; }
 h3 { margin: 10px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--acc); }
 .item { display: flex; gap: 10px; align-items: flex-start; padding: 7px 6px; border-radius: 8px; cursor: pointer; }
-.item:hover { background: rgba(79,140,255,.08); }
+.item:hover { background: rgba(79,108,130,.08); }
 .item input { position: absolute; opacity: 0; pointer-events: none; }
 .box { flex: 0 0 20px; height: 20px; margin-top: 1px; border: 2px solid #3a4560; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
 .item input:checked + .box { background: var(--ok); border-color: var(--ok); }

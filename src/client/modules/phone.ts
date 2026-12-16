@@ -146,7 +146,6 @@ export function initPhone(): void {
 
   // Kontakte
   forward('smartphone_requestContacts', 'smartphone_sendLocationChat', 'smartphone_deleteContact', 'smartphone_editContact', 'smartphone_addNewContact', 'smartphone_toggleFavorite');
-  toComponent('smartphone_setContacts', 'contact', 'setContactData', true);
   onEvent('smartphone_callContact', (number: number) => {
     callComponent('Smartphone', 'show', ['phoneCall'], true);
     callComponent('phoneCall', 'callNumber', [number], true);
@@ -170,6 +169,25 @@ export function initPhone(): void {
   onEvent('smartphone_insertNewText', (name: string, text: string, chatId?: number) => callComponent('messages', 'insertNewText', [name, text, chatId], true));
 
   forward('ui_setThemePreference');
+
+  // PHONE2 16.12.2026: Klingel-/SMS-Ton (phone/tones.ts), Nummern blockieren (phone/blocks.ts), „Wo ist?“ (phone/whereis.ts)
+  forward('smartphone_requestTones', 'smartphone_setTone', 'smartphone_requestBlocked', 'smartphone_blockNumber', 'smartphone_unblockNumber');
+  forward('whereis_request', 'whereis_share', 'whereis_accept', 'whereis_decline', 'whereis_revoke');
+  toComponent('smartphone_setTones', 'settings', 'setTones', true);
+  const toBoth = (event: string, method: string, targets: string[]) =>
+    onEvent(event, (json: string) => {
+      let v: unknown;
+      try {
+        v = JSON.parse(String(json));
+      } catch {
+        return;
+      }
+      for (const t of targets) callComponent(t, method, [v], true);
+    });
+  toBoth('smartphone_setBlocked', 'setBlocked', ['settings', 'contact']);
+  // Kontaktliste auch für „Wo ist?“ → Teilen (Auswahl aus den Kontakten)
+  toBoth('smartphone_setContacts', 'setContactData', ['contact', 'whereis']);
+  toBoth('whereis_setData', 'setWhereis', ['whereis', 'contact']);
 
   // Phase 3 Gruppenchats (smartphoneApps/groups.vue ↔ phone/groups.ts)
   forward('groups_call', 'groups_callAccept', 'groups_callDecline', 'groups_callHangup', 'groups_callSpeaker');

@@ -64,6 +64,28 @@
                 </div>
             </div>
 
+            <!-- PHONE2 16.12.2026: Klingelton und SMS-Ton (je Charakter, server phone/tones.ts) mit Vorhören -->
+            <div v-for="part in toneParts" :key="part.kind" class="d-flex flex-column sp_phone_sub_line_b">
+                <div class="sp_phone_sub_line flex-fill mb-1">{{ part.label }}</div>
+                <div v-for="t in tones[part.list]" :key="t.id" class="d-flex flex-row align-items-center st_tone" :class="{ st_tone_on: tones[part.field] === t.id }">
+                    <button class="st_tone_play" :title="playing === part.kind + t.id ? 'Stopp' : 'Vorhören'" @click="preview(part.kind, t)">
+                        <i :class="playing === part.kind + t.id ? 'fas fa-stop' : 'fas fa-play'"></i>
+                    </button>
+                    <button class="st_tone_name flex-fill" @click="chooseTone(part.kind, t.id)">{{ t.label }}</button>
+                    <i v-if="tones[part.field] === t.id" class="fas fa-check st_tone_check"></i>
+                </div>
+            </div>
+
+            <!-- PHONE2: blockierte Nummern (blockieren in der Kontakt-Detailansicht) -->
+            <div class="d-flex flex-column sp_phone_sub_line_b">
+                <div class="sp_phone_sub_line flex-fill mb-1">Blockierte Nummern</div>
+                <div v-if="!blocked.length" class="st_empty">Keine Nummer blockiert.</div>
+                <div v-for="b in blocked" :key="b.number" class="d-flex flex-row align-items-center st_block">
+                    <div class="flex-fill st_block_name">{{ b.name }}<span v-if="String(b.name) !== String(b.number)" class="st_block_nr"> · {{ b.number }}</span></div>
+                    <button class="st_unblock" @click="unblock(b.number)">Entblocken</button>
+                </div>
+            </div>
+
             <!-- Hintergrundbild / Wallpaper -->
             <div class="d-flex flex-column sp_phone_sub_line_b">
                 <div class="sp_phone_sub_line flex-fill mb-1">Hintergrundbild</div>
@@ -104,6 +126,11 @@ export default Windows.register({
             voiceParts: [{ key: 'radio', label: 'Funk' }, { key: 'call', label: 'Telefon' }],
             voiceLevels: [[1, 'Leicht'], [2, 'Normal'], [3, 'Stark']],
             voiceFx: { radio: { fx: true, level: 2, volume: 80 }, call: { fx: true, level: 1, volume: 100 } },
+            // PHONE2 16.12.2026
+            toneParts: [{ kind: "ringtone", label: "Klingelton", list: "ringtones", field: "ringtone" }, { kind: "sms", label: "SMS-Ton", list: "smsTones", field: "smsTone" }],
+            tones: { ringtone: "call", smsTone: "sms", ringtones: [], smsTones: [] },
+            playing: "",
+            blocked: [],
         }
     },
     methods: {
@@ -136,6 +163,43 @@ export default Windows.register({
         setBlipSettings(list) {
             this.blipSettings = Array.isArray(list) ? list : []
         },
+        setTones(data) {
+            if (data && Array.isArray(data.ringtones) && Array.isArray(data.smsTones)) this.tones = data
+        },
+        chooseTone(kind, id) {
+            if (kind === "ringtone") this.tones.ringtone = id
+            else this.tones.smsTone = id
+            mp.trigger("smartphone_setTone", kind, id)
+        },
+        /** Vorhören direkt in der Oberfläche (Howler aus hud/Sound.vue); erneuter Klick stoppt */
+        preview(kind, tone) {
+            const key = kind + tone.id
+            this.stopPreview()
+            if (this.playing === key) { this.playing = ""; return }
+            const sound = String(tone.sound || "")
+            if (!sound || typeof window.Howl !== "function") return
+            this.playing = key
+            this.previewSound = new window.Howl({
+                src: ["sounds/" + sound + (/\.(mp3|wav|ogg)$/.test(sound) ? "" : ".mp3")],
+                volume: kind === "ringtone" ? 0.2 : 0.3,
+                onend: () => { if (this.playing === key) this.playing = "" },
+            })
+            this.previewSound.play()
+            // Klingeltöne nicht endlos: nach 6 s stoppen
+            this.previewTimer = setTimeout(() => { this.stopPreview(); this.playing = "" }, 6000)
+        },
+        stopPreview() {
+            if (this.previewTimer) clearTimeout(this.previewTimer)
+            this.previewTimer = null
+            if (this.previewSound) { this.previewSound.stop(); this.previewSound.unload() }
+            this.previewSound = null
+        },
+        setBlocked(list) {
+            this.blocked = Array.isArray(list) ? list : []
+        },
+        unblock(number) {
+            mp.trigger("smartphone_unblockNumber", Number(number))
+        },
         setSettings(flightMode, wallpaperId) {
             this.check = flightMode
             this.wallpaperId = wallpaperId
@@ -145,7 +209,12 @@ export default Windows.register({
         mp.trigger('smartphone_requestSettings')
         mp.trigger('blips_requestSettings')
         mp.trigger('voice_requestFx')
+        mp.trigger('smartphone_requestTones')
+        mp.trigger('smartphone_requestBlocked')
     },
+    // PHONE2: Vorhören beim Schließen beenden (Vue 2: beforeDestroy, Vue 3: beforeUnmount)
+    beforeDestroy() { this.stopPreview() },
+    beforeUnmount() { this.stopPreview() },
 })
 </script>
 
@@ -192,4 +261,29 @@ body.theme-new .wallpaper-preview:hover { transform: scale(1.04); }
 body.theme-new .wallpaper-preview.selected { border-color: var(--iv-accent); box-shadow: 0 0 0 2px rgba(var(--iv-accent-rgb), 0.35); }
 body.theme-new .sp_theme_btn { border-radius: 0.8vh; }
 body.theme-new .sp_theme_btn.selected { background: var(--iv-accent); border-color: var(--iv-accent); }
+</style>
+
+<!-- PHONE2 16.12.2026: Klingelton/SMS-Ton und blockierte Nummern – Design „Alt“ -->
+<style scoped>
+.st_tone { gap: 0.6vh; padding: 0.3vh 0.2vh; border-radius: 0.3vh; }
+.st_tone_on { background: rgba(79, 108, 130, 0.35); }
+.st_tone_play { flex: none; width: 2.4vh; height: 2.4vh; border-radius: 50%; border: 0; display: flex; align-items: center; justify-content: center; font-size: 0.85vh; color: #fff; background: rgba(79, 108, 130, 0.85); cursor: pointer; outline: none; }
+.st_tone_name { border: 0; background: transparent; color: #fff; text-align: left; font-size: 1.1vh; padding: 0.3vh 0; cursor: pointer; outline: none; }
+.st_tone_check { color: #afc2d0; font-size: 1vh; margin-right: 0.4vh; }
+.st_empty { font-size: 1vh; color: #afc2d0; padding: 0.2vh 0 0.4vh; }
+.st_block { gap: 0.6vh; padding: 0.35vh 0; border-bottom: 0.1vh solid rgba(255, 255, 255, 0.06); }
+.st_block_name { font-size: 1.1vh; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st_block_nr { color: #afc2d0; font-size: 0.95vh; }
+.st_unblock { flex: none; border: 0; border-radius: 0.3vh; padding: 0.3vh 0.8vh; font-size: 0.95vh; color: #fff; background: rgba(130, 79, 79, 0.8); cursor: pointer; outline: none; }
+</style>
+<style scoped src="../../../style/theme/gen/components/window/smartphoneApps/settings.css"></style>
+<!-- PHONE2: Design „Neu“ (eigener Block – der Theme-Generator überspringt Blöcke mit body.theme-new) -->
+<style scoped>
+body.theme-new .st_tone { border-radius: 0.8vh; padding: 0.35vh 0.4vh; }
+body.theme-new .st_tone_on { background: rgba(var(--iv-accent-rgb), 0.16); }
+body.theme-new .st_tone_play { background: var(--iv-accent); }
+body.theme-new .st_tone_check { color: var(--iv-accent); }
+body.theme-new .st_empty, body.theme-new .st_block_nr { color: var(--iv-muted); }
+body.theme-new .st_block { border-bottom-color: var(--iv-border); }
+body.theme-new .st_unblock { border-radius: 0.8vh; background: rgba(var(--iv-danger-rgb), 0.85); }
 </style>

@@ -6,7 +6,7 @@
 <title>IslandV – Testcheckliste (ingame)</title>
 <!-- Erzeugt von scripts/gen-testcheckliste.mjs aus docs/TESTCHECKLISTE.md – nicht von Hand ändern. -->
 <style>
-:root { --bg: #0b0f1a; --card: #141a2a; --line: #232c42; --txt: #e8ecf5; --mut: #8f9ab3; --acc: #4f8cff; --ok: #22c55e; }
+:root { --bg: #0b0f1a; --card: #141a2a; --line: #232c42; --txt: #e8ecf5; --mut: #8f9ab3; --acc: #4f6c82; --ok: #22c55e; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--txt); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 header { position: sticky; top: 0; z-index: 5; background: rgba(11,15,26,.94); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); padding: 12px 16px; }
@@ -34,7 +34,7 @@ details[open] > summary::before { transform: rotate(90deg); }
 .group { padding: 2px 14px 10px; }
 h3 { margin: 10px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--acc); }
 .item { display: flex; gap: 10px; align-items: flex-start; padding: 7px 6px; border-radius: 8px; cursor: pointer; }
-.item:hover { background: rgba(79,140,255,.08); }
+.item:hover { background: rgba(79,108,130,.08); }
 .item input { position: absolute; opacity: 0; pointer-events: none; }
 .box { flex: 0 0 20px; height: 20px; margin-top: 1px; border: 2px solid #3a4560; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
 .item input:checked + .box { background: var(--ok); border-color: var(--ok); }
@@ -1227,7 +1227,21 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="1n4792y"><input type="checkbox"><span class="box"></span><span class="txt">/settings → Absturz → „Mindestabstand“ ändern → gilt ab dem nächsten Plan (nächster Primetime-Beginn bzw. Neustart in der Primetime)</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="80"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="80"><summary><span class="st">80. Handy: „Wo ist?“, Nummern blockieren, Klingeltöne (16.12.2026)</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group">
+<label class="item" data-id="4oa68e"><input type="checkbox"><span class="box"></span><span class="txt">Server startet mit V114 ohne Fehler (Tabellen character_phone_blocks, character_location_shares, character_phone_settings)</span></label>
+<label class="item" data-id="1pj3biq"><input type="checkbox"><span class="box"></span><span class="txt">Kontakt öffnen: Avatar mit Initiale, Name, Nummer; Kacheln Anrufen/Nachricht/Favorit funktionieren, Stern bleibt nach erneutem Öffnen gesetzt; altes und neues Design</span></label>
+<label class="item" data-id="103bxj9"><input type="checkbox"><span class="box"></span><span class="txt">Kontakt → „Standort teilen“: Gegenüber bekommt Hinweis, sieht unter „Wo ist?“ → Personen die Anfrage; erst nach „Annehmen“ erscheint der Marker auf der Karte</span></label>
+<label class="item" data-id="zr1d1t"><input type="checkbox"><span class="box"></span><span class="txt">„Wo ist?“: Marker bewegt sich mit der Person (ca. alle 5 s), Chip antippen zoomt auf die Person; Spiel/Sat/Print, Zoom +/−, Mausrad und Ziehen funktionieren</span></label>
+<label class="item" data-id="pdx1r8"><input type="checkbox"><span class="box"></span><span class="txt">Teilende Person im Flugmodus oder in einem Haus → „Kein Signal“, ausgeloggt → „Offline“; wer nur selbst teilt, sieht die andere Person nicht</span></label>
+<label class="item" data-id="1e194no"><input type="checkbox"><span class="box"></span><span class="txt">„Teilen“-Reiter: Freigabe per Nummer und aus den Kontakten, „Entziehen“ (zweimal tippen) → Marker beim Gegenüber verschwindet</span></label>
+<label class="item" data-id="onvz3b"><input type="checkbox"><span class="box"></span><span class="txt">Nummer blockieren → Anruf dieser Nummer: Anrufer hört besetzt, beim Blockierenden klingelt nichts; SMS dieser Nummer kommt nicht an (Absender: „nicht zugestellt“)</span></label>
+<label class="item" data-id="1d4058z"><input type="checkbox"><span class="box"></span><span class="txt">Einstellungen → Blockierte Nummern → Entblocken → Anruf und SMS kommen wieder an</span></label>
+<label class="item" data-id="1mxei4i"><input type="checkbox"><span class="box"></span><span class="txt">Einstellungen → Klingelton/SMS-Ton: Vorhören (Play/Stopp) und Auswahl; eingehender Anruf und SMS nutzen den gewählten Ton, auch nach Relog</span></label>
+<label class="item" data-id="13idp5m"><input type="checkbox"><span class="box"></span><span class="txt">/settings → Handy: Intervall und Höchstzahlen ändern wirkt sofort</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="81"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group">
 <label class="item fixed" data-id="1rv2g2l"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; <code>/voicediag</code>: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)</span></label>
 <label class="item fixed" data-id="t2acbu"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)</span></label>

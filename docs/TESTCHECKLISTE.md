@@ -1095,6 +1095,19 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Neustart spät in der Primetime: Log „… entfällt – Mindestabstände passen nicht mehr“, verbleibende Abstürze halten die Abstände
 - [ ] /settings → Absturz → „Mindestabstand“ ändern → gilt ab dem nächsten Plan (nächster Primetime-Beginn bzw. Neustart in der Primetime)
 
+## 80. Handy: „Wo ist?“, Nummern blockieren, Klingeltöne (16.12.2026)
+
+- [ ] Server startet mit V114 ohne Fehler (Tabellen character_phone_blocks, character_location_shares, character_phone_settings)
+- [ ] Kontakt öffnen: Avatar mit Initiale, Name, Nummer; Kacheln Anrufen/Nachricht/Favorit funktionieren, Stern bleibt nach erneutem Öffnen gesetzt; altes und neues Design
+- [ ] Kontakt → „Standort teilen“: Gegenüber bekommt Hinweis, sieht unter „Wo ist?“ → Personen die Anfrage; erst nach „Annehmen“ erscheint der Marker auf der Karte
+- [ ] „Wo ist?“: Marker bewegt sich mit der Person (ca. alle 5 s), Chip antippen zoomt auf die Person; Spiel/Sat/Print, Zoom +/−, Mausrad und Ziehen funktionieren
+- [ ] Teilende Person im Flugmodus oder in einem Haus → „Kein Signal“, ausgeloggt → „Offline“; wer nur selbst teilt, sieht die andere Person nicht
+- [ ] „Teilen“-Reiter: Freigabe per Nummer und aus den Kontakten, „Entziehen“ (zweimal tippen) → Marker beim Gegenüber verschwindet
+- [ ] Nummer blockieren → Anruf dieser Nummer: Anrufer hört besetzt, beim Blockierenden klingelt nichts; SMS dieser Nummer kommt nicht an (Absender: „nicht zugestellt“)
+- [ ] Einstellungen → Blockierte Nummern → Entblocken → Anruf und SMS kommen wieder an
+- [ ] Einstellungen → Klingelton/SMS-Ton: Vorhören (Play/Stopp) und Auswahl; eingehender Anruf und SMS nutzen den gewählten Ton, auch nach Relog
+- [ ] /settings → Handy: Intervall und Höchstzahlen ändern wirkt sofort
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

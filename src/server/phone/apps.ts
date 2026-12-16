@@ -35,6 +35,8 @@ import { newsList, taxiCallsFor } from './service';
 import { bankData, phoneTransfer } from './banking';
 import { dropCallsForFlightMode } from './call-keys';
 import { Fraction } from '../../shared/fractions';
+import { blockedByNumber } from './blocks';
+import { playSmsTone } from './tones';
 
 /**
  * PLY-10 Smartphone – Öffnen (PressF2Event), Apps, Kontakte, SMS, Verlauf, Banking, Navigation, Einstellungen,
@@ -117,6 +119,7 @@ export function appList(c: Character): { id: number; name: string; window: strin
       apps.push(['Kontakte', 'contact', 'contact.png'], ['Anruf', 'phoneCall', 'call.png'], ['Nachrichten', 'messages', 'messages.png']);
       apps.push(['Service', 'service', 'service.png'], ['Banking', 'banking', 'banking.png'], ['Lifeinvader', 'lifeinvader', 'lifeinvader.png'], ['Navigation', 'navigation', 'navigation.png']);
       apps.push(['Fahrzeug Orten', 'vehNavigation', 'vehicle.png']);
+      apps.push(['Wo ist?', 'whereis', 'whereis.svg']); // PHONE2 16.12.2026: Standortfreigaben (phone/whereis.ts)
       apps.push(['Lotto', 'lottery', 'lottery.svg']); // Staatslotterie (13.12.2026, economy/lottery.ts) – nur Anzeige, Kauf am Lotto-Stand
       apps.push(['Weazel News', 'weazelNews', 'weazelnews.svg']); // Weazel News (13.12.2026, business/weazel-news.ts)
       apps.push(['Kalender', 'calendar', 'calendar.svg']); // Saison- und Event-Kalender (13.12.2026, events/calendar.ts)
@@ -176,10 +179,21 @@ const locationText = (p: IvPlayer) => {
 };
 
 /**
+ * PHONE2 16.12.2026: Hat der Empfänger die Absendernummer blockiert, wird die SMS weder gespeichert noch zugestellt;
+ * der Absender bekommt nur „nicht zugestellt“ (ohne Grund).
+ */
+async function smsBlocked(c: Character, to: number): Promise<boolean> {
+  if (!(await blockedByNumber(to, c.phoneNumber))) return false;
+  notify(c.player, 'red', 'SMS', 'Die SMS konnte nicht zugestellt werden.');
+  return true;
+}
+
+/**
  * Gemeinsamer Teil von smartphone_sendSMS / sendSMSNavigation / sendLocationChat: Nachricht speichern, beim
  * Empfänger einfügen. `notifyText`: Name/Text an die geöffnete Oberfläche (insertNewText) mit oder ohne Chat-ID.
  */
 async function deliver(c: Character, ch: Chat, text: string, insert: 'withChat' | 'withoutChat' | 'none'): Promise<void> {
+  if (await smsBlocked(c, ch.other)) return;
   const time = nowText();
   pushMessage(ch, { number: c.phoneNumber, name: '', self: true, text, time });
   ch.chatTime = new Date();
@@ -197,7 +211,7 @@ async function deliver(c: Character, ch: Chat, text: string, insert: 'withChat' 
   // Standort-SMS (withoutChat) weiter ohne Chat-ID (null), damit die offene Chatansicht sie wie bisher nicht einfügt.
   if (insert === 'withChat') other.player.triggerEvent('smartphone_insertNewText', name, text, ch.chatId, c.phoneNumber);
   else if (insert === 'withoutChat') other.player.triggerEvent('smartphone_insertNewText', name, text, null, c.phoneNumber);
-  if (hasPhone(other) && !other.flightMode) other.player.triggerEvent('sound_play', 'sms', 30, false);
+  if (hasPhone(other) && !other.flightMode) playSmsTone(other); // PHONE2: gewählter SMS-Ton
   och.chatTime = new Date();
 }
 
@@ -251,6 +265,7 @@ export async function sendNewSms(c: Character, number: number, text: string): Pr
 }
 
 async function sendNewSmsLocked(c: Character, number: number, text: string): Promise<void> {
+  if (await smsBlocked(c, number)) return;
   const time = nowText();
   const existing = chatWith(c, number);
   const other = characterByNumber(number);
@@ -271,7 +286,7 @@ async function sendNewSmsLocked(c: Character, number: number, text: string): Pro
       // ISLAND3 15.12.2026: auch über „Neue SMS“ (bestehender Chat) Anzeige/Island beim Empfänger wie in deliver
       // (RageMP sendNewSms sendete hier nichts – Empfänger sah die SMS erst nach erneutem Öffnen)
       other.player.triggerEvent('smartphone_insertNewText', name, text, existing.chatId, c.phoneNumber);
-      if (hasPhone(other)) other.player.triggerEvent('sound_play', 'sms', 30, false);
+      if (hasPhone(other)) playSmsTone(other);
       och.chatTime = new Date();
     }
     return;
@@ -287,7 +302,7 @@ async function sendNewSmsLocked(c: Character, number: number, text: string): Pro
     // ISLAND3 15.12.2026: erste SMS eines neuen Chats – Island/Hinweis beim Empfänger; Chat-ID null, weil der Chat in der
     // offenen Nachrichten-App des Empfängers noch nicht gelistet ist (Klick auf die Island öffnet ihn über die Nummer)
     other.player.triggerEvent('smartphone_insertNewText', name, text, null, c.phoneNumber);
-    if (hasPhone(other)) other.player.triggerEvent('sound_play', 'sms', 30, false);
+    if (hasPhone(other)) playSmsTone(other);
   }
 }
 

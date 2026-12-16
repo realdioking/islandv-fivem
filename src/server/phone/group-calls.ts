@@ -11,6 +11,7 @@ import { addBusyCheck, callOf, SPEAKER_RANGE } from './calls';
 import { contactName, hasPhone } from './data';
 import { groupById, setCallInfoProvider, type CallInfo } from './groups';
 import { setCallGroup } from '../voice/pma';
+import { playRingtone } from './tones';
 
 /**
  * Phase 3 – Gruppenanrufe (ROADMAP „Handy: Gruppenanrufe, Gruppe anrufen“; ADR-028).
@@ -188,7 +189,7 @@ export function startGroupCall(c: Character, groupId: number): string | null {
     const o = online(id);
     if (!o || !hasPhone(o) || o.flightMode || o.dead || busyElsewhere(o)) continue; // Audit 12.12.2026: Tote nicht anklingeln
     k.ringing.set(id, setTimeout(() => declineGroupCall(o, groupId), RING_MS));
-    o.player.triggerEvent('sound_play', 'call', 20, true);
+    playRingtone(o); // PHONE2 16.12.2026: gewählter Klingelton
     island(id, 'ringing', groupId);
     notify(o.player, 'yellow', 'Gruppenanruf', `„${g.name}“ ruft an – Handy (F2) → Gruppen.`, 10);
   }

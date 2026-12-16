@@ -27,7 +27,9 @@ ui/public/icons/**
 # ICONS-v2 (15.12.2026): eigene, selbst gezeichnete Handy-/Tablet-App-Symbole werden versioniert (docs/specs/ICONS-v2.md)
 !ui/public/icons/v2/
 !ui/public/icons/v2/**
-ui/public/sounds/
+ui/public/sounds/*
+# PHONE2 16.12.2026: eigene, synthetisch erzeugte Handy-Töne (scripts/gen-phone-tones.mjs) werden versioniert
+!ui/public/sounds/tones/
 .tmp/
 
 # lokale Artefakte, nie committen (14.12.2026)

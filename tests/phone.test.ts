@@ -122,7 +122,7 @@ describe('Apps und Einstellungen', () => {
     await call('smartphone_requestApps', 1);
     expect(JSON.parse(String(to(1, 'smartphone_setApps').at(-1)!.args[0])).map((x: { window: string }) => x.window)).toEqual([
       'contact', 'phoneCall', 'messages', 'service', // APPMERGE 15.12.2026: Gruppen/Anrufverlauf als Reiter
-      'banking', 'lifeinvader', 'navigation', 'vehNavigation', 'lottery', 'weazelNews', 'calendar', 'races', 'competitions', 'snake', 'settings', 'profil',
+      'banking', 'lifeinvader', 'navigation', 'vehNavigation', 'whereis', 'lottery', 'weazelNews', 'calendar', 'races', 'competitions', 'snake', 'settings', 'profil',
     ]);
     await call('smartphone_changeFlightMode', 1, true);
     expect(to(1, 'smartphone_setSettings').at(-1)!.args).toEqual([true, 0]);

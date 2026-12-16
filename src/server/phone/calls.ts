@@ -8,6 +8,8 @@ import { world } from '../core/world';
 import { ITEM_PHONE, onItemLeavesPocket } from '../inventory/item-effects';
 import { addHistory, contactName, hasPhone, phoneOf } from './data';
 import { pairKey, setCallGroup } from '../voice/pma';
+import { hasBlocked } from './blocks';
+import { playRingtone } from './tones';
 
 /**
  * PLY-10 Smartphone – Anrufe (RemoteEvent/Smartphone/SmartphoneCallEvent.cs).
@@ -155,7 +157,7 @@ function ring(caller: Character, callee: Character, shownToCallee: string, shown
   caller.player.triggerEvent('smartphone_startCallMenu');
   callee.player.triggerEvent('smartphone_setCalledPhonePerson', shownToCallee);
   caller.player.triggerEvent('smartphone_setCalledPhonePerson', shownToCaller);
-  callee.player.triggerEvent('sound_play', 'call', 20, true);
+  playRingtone(callee); // PHONE2 16.12.2026: gewählter Klingelton
   caller.player.triggerEvent('sound_play', 'piepton', 20, true);
   addHistory(callee, historyCallee, true);
   addHistory(caller, historyCaller, false);
@@ -192,6 +194,8 @@ export function startCall(p: IvPlayer, c: Character, number: number): void {
   if (!t || t === c) return busy(p, false);
   if (active.has(t.characterId) || busyOther(t)) return busy(p, true);
   if (!hasPhone(t) || t.flightMode || t.dead) return busy(p, false); // Audit 12.12.2026: Tote sind nicht erreichbar
+  // PHONE2 16.12.2026: blockierte Nummer – wie „nicht erreichbar“ (der Anrufer erfährt den Grund nicht)
+  if (hasBlocked(t, c.phoneNumber)) return busy(p, false);
   let shown = c.phoneNumber;
   if (c.isLeitstelle) {
     const nr = leitstelleNumber(c.fractionId);
@@ -300,6 +304,7 @@ export function addToCall(c: Character, number: number): string | null {
   if (call.members.has(t) || call.invites.has(t.characterId)) return 'Diese Person ist schon im Gespräch.';
   if (active.has(t.characterId) || busyOther(t)) return 'Besetzt.';
   if (!hasPhone(t) || t.flightMode || t.dead) return 'Die Person ist nicht erreichbar.';
+  if (hasBlocked(t, c.phoneNumber)) return 'Die Person ist nicht erreichbar.'; // PHONE2: blockiert
   const timer = setTimeout(() => {
     if (call.invites.has(t.characterId)) dropInvite(call, t);
   }, CONF_RING_MS);
@@ -307,7 +312,7 @@ export function addToCall(c: Character, number: number): string | null {
   active.set(t.characterId, call);
   t.player.triggerEvent('smartphone_callData', c.phoneNumber);
   t.player.triggerEvent('smartphone_setCalledPhonePerson', `${contactName(t, c.phoneNumber)} (+${call.members.size - 1})`);
-  t.player.triggerEvent('sound_play', 'call', 20, true);
+  playRingtone(t); // PHONE2: gewählter Klingelton
   addHistory(t, String(c.phoneNumber), true);
   addHistory(c, String(t.phoneNumber), false);
   sendMembers(call);

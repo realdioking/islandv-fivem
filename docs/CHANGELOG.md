@@ -11,6 +11,15 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Handy: „Wo ist?“, Nummern blockieren, Klingeltöne
+
+- Neu: Handy-App „Wo ist?“ – Karte mit den Personen, die ihren Standort mit dir teilen (Umschalter Spiel/Sat/Print, Zoomen und Verschieben, Personenleiste unten), Reiter „Personen“ (Anfragen annehmen/ablehnen, Personen entfernen) und „Teilen“ (wem du deinen Standort freigibst, Freigabe entziehen, neue Freigabe per Nummer oder aus den Kontakten).
+- Neu: Standort teilen geht nur, wenn beide es wollen: Die andere Person sieht dich erst, nachdem sie angenommen hat. Ohne Handy, im Flugmodus oder in Gebäuden erscheint „Kein Signal“.
+- Neu: Nummern blockieren – Anrufe und SMS einer blockierten Nummer werden abgelehnt (der Anrufer hört „nicht erreichbar“, eine SMS gilt als nicht zugestellt). Entblocken unter Handy → Einstellungen → Blockierte Nummern.
+- Neu: Klingelton und SMS-Ton in den Handy-Einstellungen wählbar, mit Vorhören; gilt je Charakter für eingehende Anrufe, Konferenz- und Gruppenanrufe sowie SMS.
+- Neu: /settings → Handy: Aktualisierung der „Wo ist?“-Standorte (Standard alle 5 s), höchstens Freigaben je Charakter (20) und höchstens blockierte Nummern (50).
+- Geändert: Kontakt-Detailansicht neu aufgebaut – großer Avatar mit Initiale, Kacheln Anrufen/Nachricht/Favorit (der Favoriten-Stern funktioniert jetzt), Karten für Standort teilen, Standort per SMS, Bearbeiten, Nummer blockieren und Löschen (Löschen mit Rückfrage). Beide Designs.
+
 ## 16.12.2026 – Leere Asset-Vorlagen entfernt
 
 - Entfernt: Leer-Vorlagen `islandv_cars` und `islandv_maps` unter `deploy/assets-template/[assets]` (Betreiber: absichtlich; Fahrzeuge und Maps kommen als fertige Packs). Die Kleidungs-Vorlage bleibt.
