@@ -1086,6 +1086,11 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Waffen-Gang: Rang 3 sieht an der Werkbank nur Rezepte bis Rang 3; Einzelrecht „Werkbank: Revolver“ → Revolver und Revolver-Magazin erscheinen und lassen sich herstellen
 - [ ] DMV Rang 1: „Abschleppen“ im Menü → Meldung „Rang oder Recht fehlt“; mit Recht klappt es
 
+## 79. Absturzplan verteilt (16.12.2026)
+
+- [ ] Server-Log „Absturzplan …“: Arten wechseln sich ab (z. B. heli, maz, heli, maz), Abstände mindestens 25 min, gleiche Art deutlich weiter auseinander
+- [ ] /settings → Absturz → „Mindestabstand“ ändern → gilt ab dem nächsten Plan (nächster Primetime-Beginn bzw. Neustart in der Primetime)
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

@@ -67,18 +67,39 @@ describe('CRASH Primetime-Plan', () => {
     expect(C.crashState().plan.every((e) => e.at >= at19 && e.at < end)).toBe(true);
   });
 
+  it('CRASHSPREAD: Arten wechseln sich ab, Abstände ≥ Mindestabstand, gleiche Art weit auseinander', () => {
+    expect(C.crashOrder(2, 3, () => 0)).toEqual(['heli', 'maz', 'heli', 'maz', 'heli']);
+    expect(C.crashOrder(2, 2, () => 0)).toEqual(['maz', 'heli', 'maz', 'heli']);
+    expect(C.crashOrder(2, 2, () => 0.9)).toEqual(['heli', 'maz', 'heli', 'maz']);
+    const at18 = new Date(2026, 11, 16, 18, 0).getTime();
+    for (const r of [0, 0.3, 0.5, 0.999]) {
+      let i = 0;
+      const seq = [r, r, r, ...Array.from({ length: 10 }, () => [0, 0.999, 0.5][i++ % 3]!)];
+      let k = 0;
+      C.makePlan(at18, () => seq[k++] ?? 0.5);
+      const plan = C.crashState().plan;
+      for (let j = 1; j < plan.length; j++) expect(plan[j]!.at - plan[j - 1]!.at).toBeGreaterThanOrEqual(25 * 60_000);
+      for (const kind of ['maz', 'heli'] as const) {
+        const t = plan.filter((e) => e.kind === kind).map((e) => e.at);
+        for (let j = 1; j < t.length; j++) expect(t[j]! - t[j - 1]!).toBeGreaterThanOrEqual(60 * 60_000);
+      }
+      expect(plan.every((e) => e.at >= at18 && e.at <= new Date(2026, 11, 16, 22, 45).getTime())).toBe(true);
+    }
+  });
+
   it('Tick löst geplante Abstürze aus und räumt abgelaufene Wracks', () => {
     C.setCrashSitesForTests([site(1, 'maz'), site(2, 'heli'), site(3, 'both')]);
     const at19 = new Date(2026, 11, 15, 19, 0).getTime();
     C.crashTick(at19, () => 0);
-    expect(C.crashState().plan.length).toBe(0); // random 0 → alle Zeitpunkte = jetzt, sofort ausgelöst
+    C.crashTick(new Date(2026, 11, 15, 22, 50).getTime(), () => 0); // CRASHSPREAD: Zeiten verteilt → am Ende alle fällig
+    expect(C.crashState().plan.length).toBe(0);
     expect(C.crashState().wrecks.size).toBe(3);
     const kinds = [...C.crashState().wrecks.values()].map((w) => w.kind).sort();
     expect(kinds).toEqual(['heli', 'heli', 'maz']);
     const maz = [...C.crashState().wrecks.values()].find((w) => w.kind === 'maz')!;
     expect(maz.objects).toHaveLength(2); // Wrack + Kiste
     expect(new Set([...C.crashState().wrecks.values()].map((w) => w.site.id)).size).toBe(3);
-    C.crashTick(at19 + 61 * 60_000, () => 0);
+    C.crashTick(new Date(2026, 11, 15, 22, 50).getTime() + 61 * 60_000, () => 0);
     expect(C.crashState().wrecks.size).toBe(0);
     expect(deleted.length).toBe(4); // MAZ: Wrack + Kiste, Heli: je Wrack
   });

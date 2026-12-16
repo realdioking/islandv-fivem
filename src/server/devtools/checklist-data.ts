@@ -5323,6 +5323,26 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "79. Absturzplan verteilt (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "mqp4me",
+       "text": "Server-Log „Absturzplan …“: Arten wechseln sich ab (z. B. heli, maz, heli, maz), Abstände mindestens 25 min, gleiche Art deutlich weiter auseinander",
+       "done": false
+      },
+      {
+       "id": "1n4792y",
+       "text": "/settings → Absturz → „Mindestabstand“ ändern → gilt ab dem nächsten Plan (nächster Primetime-Beginn bzw. Neustart in der Primetime)",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

@@ -51,6 +51,7 @@ export const S = {
   mazMax: int('mazMax', 'MAZ (Militärflugzeug) je Primetime: höchstens', 2, 0, 10),
   heliMin: int('heliMin', 'Heli-Absturz je Primetime: mindestens', 2, 0, 10),
   heliMax: int('heliMax', 'Heli-Absturz je Primetime: höchstens', 3, 0, 10),
+  minGap: int('minGapMinutes', 'Mindestabstand zwischen zwei Abstürzen (Minuten)', 25, 0, 180, 'Gilt, soweit die restliche Primetime reicht; gleiche Art liegt nie direkt hintereinander, wenn es sich vermeiden lässt'),
   lifetimeMin: int('lifetimeMinutes', 'Wrack verschwindet nach (Minuten)', 60, 5, 600),
   torchSec: int('torchSeconds', 'Aufschweißen dauert (Sekunden)', 60, 5, 600),
   torchConsume: int('torchConsumePercent', 'Schweißbrenner wird verbraucht (%)', 50, 0, 100),
@@ -175,7 +176,23 @@ export function inPrime(now: number): boolean {
   return h >= S.primeFrom.get() && h < S.primeTo.get();
 }
 
-/** Beim Eintritt in die Primetime (oder Serverstart darin): Zeitpunkte für den restlichen Abend würfeln */
+/**
+ * CRASHSPREAD 16.12.2026 (Betreiber: „zwischen MAZ- und zwischen Heli-Abstürzen soll mehr Zeit liegen“): Reihenfolge so,
+ * dass sich die Arten abwechseln (jede Art gleichmäßig über den Abend verteilt, bei Gleichstand zufällig wer beginnt).
+ */
+export function crashOrder(maz: number, heli: number, random: () => number = Math.random): CrashKind[] {
+  const first: CrashKind = random() < 0.5 ? 'maz' : 'heli';
+  const items: { kind: CrashKind; pos: number }[] = [];
+  for (let i = 0; i < maz; i++) items.push({ kind: 'maz', pos: (i + 0.5) / maz });
+  for (let i = 0; i < heli; i++) items.push({ kind: 'heli', pos: (i + 0.5) / heli });
+  return items.sort((a, b) => a.pos - b.pos || (a.kind === first ? -1 : 1)).map((e) => e.kind);
+}
+
+/**
+ * Beim Eintritt in die Primetime (oder Serverstart darin): Zeitpunkte für den restlichen Abend würfeln.
+ * CRASHSPREAD 16.12.2026: statt völlig zufälliger Zeiten (bis dahin konnten zwei MAZ 37 min auseinander liegen) bekommt
+ * jeder Absturz einen eigenen, gleich großen Abschnitt; innerhalb davon zufällig, mit halbem Mindestabstand zum Rand.
+ */
 export function makePlan(now: number, random: () => number = Math.random): void {
   planDay = dayKey(now);
   plan.length = 0;
@@ -184,12 +201,10 @@ export function makePlan(now: number, random: () => number = Math.random): void 
   end.setHours(S.primeTo.get(), 0, 0, 0);
   const last = end.getTime() - 15 * 60_000; // Wrack soll noch in der Primetime erreichbar sein
   const span = Math.max(60_000, last - now);
-  const add = (kind: CrashKind, n: number) => {
-    for (let i = 0; i < n; i++) plan.push({ kind, at: now + Math.floor(random() * span) });
-  };
-  add('maz', randInt(S.mazMin.get(), S.mazMax.get(), random));
-  add('heli', randInt(S.heliMin.get(), S.heliMax.get(), random));
-  plan.sort((a, b) => a.at - b.at);
+  const order = crashOrder(randInt(S.mazMin.get(), S.mazMax.get(), random), randInt(S.heliMin.get(), S.heliMax.get(), random), random);
+  const slot = order.length ? span / order.length : span;
+  const pad = Math.min(slot / 2, (S.minGap.get() * 60_000) / 2);
+  order.forEach((kind, i) => plan.push({ kind, at: now + Math.floor(i * slot + pad + random() * (slot - 2 * pad)) }));
   log.info(`Absturzplan ${planDay}: ${plan.map((e) => `${e.kind} ${new Date(e.at).toTimeString().slice(0, 5)}`).join(', ') || 'keiner'}`);
 }
 
