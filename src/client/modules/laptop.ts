@@ -329,6 +329,9 @@ export function initLaptop(): void {
   forward('laptop_streifenapp_open');
   forward('laptop_streifenapp_select');
   onEvent('laptop_streifenapp_setContexts', (d: unknown) => callComponent('STREIFENAPP', 'setContexts', [str(d)], true));
+  // STREIFENOVERVIEW 16.12.2026: Reiter „Übersicht“ (Freigabe, DEFCON, Leitstellen, Mitglieder online)
+  forward('laptop_streifenapp_overview');
+  onEvent('laptop_streifenapp_setOverview', (d: unknown) => callComponent('STREIFENAPP', 'setOverview', [str(d)], true));
   // App „Einsatz“: Fraktion kommt vom Server; Aktionen ohne App-Präfix direkt an laptop_einsatz_* (EINSATZ.vue ohne eventPrefix)
   forward('laptop_einsatzapp_open');
   forward('laptop_einsatzapp_select'); // SPECIAL-Verwaltung 15.12.2026: Ansicht „Special Units“

@@ -5,6 +5,7 @@ import { arg } from '../../shared/validation';
 import { isAllowedFractionForEvent } from './akte';
 import { EINSATZ_FRACTIONS, inEinsatzService, sendEinsaetze, sendEinsaetzeSpecial, specialEinsatzView, SPECIAL_EINSATZ_VIEW } from './einsatz';
 import { specialAccess } from './special';
+import { registerStreifenOverview, sendStreifenOverview } from './streifen-overview';
 import { appPrefixFor, inStreifenService, loadStreifenFor, loadStreifenSpecial, STREIFEN_APP_LABEL, streifenAppContexts } from './streifen';
 
 /**
@@ -99,6 +100,7 @@ export async function openStreifenApp(p: IvPlayer): Promise<void> {
   const c = characterOf(p);
   if (!c) return;
   await sendStreifenContext(p, c, null);
+  sendStreifenOverview(p, c); // STREIFENOVERVIEW 16.12.2026: Reiter „Übersicht“ gleich mit Daten
 }
 
 /** laptop_streifenapp_select: andere Ansicht wählen – nur aus streifenAppContexts, sonst bleibt es bei der ersten */
@@ -166,6 +168,7 @@ export function openAkteApp(p: IvPlayer): void {
 export function registerServiceApps(): void {
   onClient('laptop_streifenapp_open', [] as const, (p) => openStreifenApp(p));
   onClient('laptop_streifenapp_select', [arg.int(0, 99)] as const, (p, f) => selectStreifenContext(p, f));
+  registerStreifenOverview(); // STREIFENOVERVIEW 16.12.2026: laptop_streifenapp_overview (laptop/streifen-overview.ts)
   onClient('laptop_einsatzapp_open', [] as const, (p) => openEinsatzApp(p));
   onClient('laptop_einsatzapp_select', [arg.str(16)] as const, (p, view) => selectEinsatzView(p, view)); // SPECIAL-Verwaltung 15.12.2026
   onClient('laptop_akteapp_open', [] as const, (p) => openAkteApp(p));

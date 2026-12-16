@@ -4798,6 +4798,46 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "68. Streifen-App: Übersicht (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1uy9tgw",
+       "text": "Streifen-App → Übersicht: Freigabe, DEFCON und Behördenliste werden angezeigt",
+       "done": false
+      },
+      {
+       "id": "74rl54",
+       "text": "Normales Mitglied (Rang unter 10, kein Special Duty): FIB und Special Units fehlen (eigene Fraktion ist da)",
+       "done": false
+      },
+      {
+       "id": "1vmsbda",
+       "text": "Leitung (Rang 10+) bzw. Special Duty: FIB und Special Units sichtbar",
+       "done": false
+      },
+      {
+       "id": "lbphbf",
+       "text": "/leitstelle übernehmen → „Aktualisieren“: Behörde zeigt „Aktiv“ mit Nummer; abgeben → „Inaktiv“",
+       "done": false
+      },
+      {
+       "id": "1965ui8",
+       "text": "DEFCON ändern bzw. Freigabe erteilen/entziehen → „Aktualisieren“ zeigt den neuen Stand",
+       "done": false
+      },
+      {
+       "id": "12hm0qq",
+       "text": "Online/Im Dienst stimmen mit den Mitgliedern überein; beide Designs",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

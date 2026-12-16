@@ -145,7 +145,7 @@
  },
  "Laptop": {
   "kind": "window",
-  "data": "[{\"id\":0,\"appName\":\"Bennys\",\"page\":\"COMPANY\",\"icon\":\"company.png\"},{\"id\":1,\"appName\":\"E-Mail\",\"page\":\"EMAIL\",\"icon\":\"email.svg\"},{\"id\":2,\"appName\":\"Fahrzeuge\",\"page\":\"VEHICLES\",\"icon\":\"vehicles.png\"}]"
+  "data": "[{\"id\":0,\"appName\":\"Bennys\",\"page\":\"COMPANY\",\"icon\":\"company.png\"},{\"id\":1,\"appName\":\"E-Mail\",\"page\":\"EMAIL\",\"icon\":\"email.svg\"},{\"id\":2,\"appName\":\"Fahrzeuge\",\"page\":\"VEHICLES\",\"icon\":\"vehicles.png\"},{\"id\":3,\"appName\":\"Streifen\",\"page\":\"STREIFENAPP\",\"icon\":\"streifen.svg\"}]"
  },
  "Slots": {
   "kind": "window",

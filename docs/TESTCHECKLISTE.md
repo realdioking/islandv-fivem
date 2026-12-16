@@ -970,6 +970,15 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Derselbe Befehl richtig ausgeführt: Punkt wandert nach „Erledigt“ („vom Server erkannt“)
 - [ ] /settings: „Anteil für die SAMD-Kasse“ und „Behandlung durch SAMD“; Dienstzeiten zeigen „SAMD“; FIB-Dispatch „(SAMD)“
 
+## 68. Streifen-App: Übersicht (16.12.2026)
+
+- [ ] Streifen-App → Übersicht: Freigabe, DEFCON und Behördenliste werden angezeigt
+- [ ] Normales Mitglied (Rang unter 10, kein Special Duty): FIB und Special Units fehlen (eigene Fraktion ist da)
+- [ ] Leitung (Rang 10+) bzw. Special Duty: FIB und Special Units sichtbar
+- [ ] /leitstelle übernehmen → „Aktualisieren“: Behörde zeigt „Aktiv“ mit Nummer; abgeben → „Inaktiv“
+- [ ] DEFCON ändern bzw. Freigabe erteilen/entziehen → „Aktualisieren“ zeigt den neuen Stand
+- [ ] Online/Im Dienst stimmen mit den Mitgliedern überein; beide Designs
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

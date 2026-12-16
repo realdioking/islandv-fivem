@@ -11,6 +11,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Übersicht in der Streifen-App
+
+- Neu: Die Streifen-App hat einen Reiter **Übersicht**: Streifendienstfreigabe (erteilt/nicht erteilt, durch wen bzw. welche DEFCON-Stufe, seit wann), aktuelle DEFCON-Stufe und je Behörde die Leitstelle (aktiv/inaktiv mit Nummer) sowie Mitglieder online und im Dienst. FIB und Special Units sehen nur Special Duty und Leitung (Rang 10+); die eigene Fraktion sieht jeder. Aktualisierung beim Öffnen des Reiters und per Knopf. Beide Designs.
+
 ## 16.12.2026 – Checkliste erkennt nur Erfolge, LSMC → SAMD
 
 - Geändert (Betreiber: „es soll wirklich funktioniert haben“): Die /checkliste hakt einen Punkt nur noch automatisch ab, wenn der Befehl bzw. das Event ohne Fehlermeldung durchgelaufen ist. Bekommt der Spieler dabei eine rote Meldung (Fehler, fehlende Rechte, falsche Eingabe, Benutzungshinweis), bleibt der Punkt unter „Zu testen“. Vorher reichte das Auslösen.

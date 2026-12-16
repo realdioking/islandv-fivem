@@ -89,3 +89,19 @@ für SPECIAL und als stabile Schnittstelle bestehen.
 
 - STREIFENFIB: Fremde Streifen sieht nur noch das FIB (jeder Rang, alle Behörden außer Special Units). Die Rang-10-Einsicht der anderen Staatsfraktionen und die FIB-Regel „ab Rang 8“ entfallen (Betreiberwunsch).
 - SUZUGRIFF: Ansicht „Special Units“ in Streifen- und Einsatz-App wie die Special-Units-App: nur im Special Duty, ohne Special Duty nur SAPD/FIB/GOV/Army ab Rang 10, Chiefs und Commander (`fraction/special-unit.ts specialUnitAccess`). Die Unit-Mitgliedschaft (gtf) allein reicht nicht mehr.
+
+
+## Nachtrag 16.12.2026 – Reiter „Übersicht“ (STREIFENOVERVIEW)
+
+Betreiberwunsch: Streifendienstfreigabe, DEFCON-Stufe, Leitstelle der Behörden (aktiv/inaktiv) und Mitglieder online in
+der Streifen-App. Server `src/server/laptop/streifen-overview.ts`, Fenster `STREIFENAPP.vue` (Reiter „Übersicht“ vor
+den Ansichten, beide Designs).
+
+- Events: Client → Server `laptop_streifenapp_overview` (ohne Argumente, nur im Streifendienst beantwortet);
+  Server → Client `laptop_streifenapp_setOverview(json)` – `{ defcon, clearance: { active, by, since }, rows: [{ id,
+  label, online, duty, leitstelle, number }] }`. Zusätzlich beim Öffnen der App gesendet.
+- Zeilen: SAMD, SAPD, FIB, DMV, GOV, U.S.ARMY, Special Units (99). FIB und Special Units nur für Special Duty und Leitung
+  (Rang ≥ 10, member-rights.ts isLeader); die eigene Fraktion sieht jeder.
+- Zählung: online = Charaktere der Fraktion online, „im Dienst“ = davon im Dienst; Special Units: Unit-Mitglieder (gtf)
+  online, davon im Special Duty. Leitstelle aktiv = jemand hält sie (Fraktion außerhalb, Special Units im Special Duty).
+- Aktualisierung beim Öffnen des Reiters und per Knopf „Aktualisieren“ (kein Timer, keine Dauer-Pushes).
