@@ -22,8 +22,24 @@ oder einen eigenen Unterordner in eckigen Klammern wie `[cars]/[onx_vehicles]`. 
 (z. B. nicht in `islandv_cars` oder `islandv_maps`): FiveM sucht in einer Ressource nicht nach weiteren Ressourcen,
 das Pack würde still nicht geladen. Ordnernamen müssen auf dem ganzen Server eindeutig sein.
 
-Einmalig: den Ordner `deploy/assets-template/[assets]` per WinSCP/SFTP nach `~/fivem/data/resources/` kopieren
-(die leeren `.gitkeep`-Dateien dürfen mit, sie stören nicht). `~/fivem/data/resources/[islandv]` ist der Code und wird
+## Hochladen (ASSETSYNC 16.12.2026)
+
+Packs lokal unter `deploy/assets-template/[assets]` ablegen (gleiche Struktur wie auf dem VPS), dann in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\deploy\assets-upload.ps1 -Server ubuntu@<VPS-IP>
+```
+
+Das Skript fragt den VPS, welche Packs (Ordner mit `fxmanifest.lua`) dort schon liegen, packt **nur die fehlenden** in
+ein einziges Archiv, lädt es in einem Stück hoch und entpackt es nach `~/fivem/data/resources/`. Danach Neustart in
+txAdmin. Auf dem Server wird nie etwas gelöscht.
+
+- `-List` zeigt nur an, was lokal und auf dem Server liegt.
+- `-Pack <Ordnername>` lädt ein bestimmtes Pack erneut hoch (z. B. nach einer Änderung).
+- `-All` lädt alles.
+- Server einmalig merken: `$env:ISLANDV_VPS = 'ubuntu@<VPS-IP>'` (gilt für dieses PowerShell-Fenster), dann ohne `-Server`.
+
+Lokale Packs bleiben außerhalb von git (`.gitignore`). `~/fivem/data/resources/[islandv]` ist der Code und wird
 vom Update-Skript verwaltet – dort **nichts** ablegen.
 
 ## server.cfg (änderst du selbst)

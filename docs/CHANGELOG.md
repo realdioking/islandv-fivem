@@ -11,6 +11,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Assets mit einem Befehl hochladen
+
+- Neu: deploy/assets-upload.ps1 lädt neue Packs (Fahrzeuge, Maps, Kleidung) mit einem PowerShell-Befehl auf den VPS. Nur Packs, die dort noch fehlen, als ein einziges Archiv statt tausender Einzeldateien. Optionen: -List, -Pack, -All.
+
 ## 16.12.2026 – Juwelier-Interior, Kleidungs-Packs in fester Reihenfolge
 
 - Behoben: Das Interior des Juweliers (Vangelico, Rockford Hills) wird geladen. Bisher stand dort nur die geschlossene Attrappe.
