@@ -7,6 +7,7 @@ import { initCreator } from './modules/creator';
 import { initSkin } from './modules/skin';
 import { initVoiceRequired } from './modules/voice-required';
 import { initVoiceDiag } from './modules/voice-diag';
+import { initAssetCheck } from './modules/asset-check';
 import { initLogin } from './modules/login';
 import { initHud } from './modules/hud';
 import { initChat } from './modules/chat';
@@ -123,6 +124,7 @@ initHandProps();
 initVoice();
 initVoiceRequired(); // VOICEREQ 15.12.2026
 initVoiceDiag(); // VOICEDIAG 15.12.2026
+initAssetCheck(); // ASSETS 16.12.2026: /assetcheck
 initAnticheat();
 initRights();
 initBalance();

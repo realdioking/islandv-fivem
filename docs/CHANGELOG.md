@@ -11,6 +11,11 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Eigene Fahrzeuge, Kleidung und Maps vorbereitet
+
+- Neu: Vorlagen für eigene Inhalte (deploy/assets-template/[assets]: Fahrzeuge, Kleidung, Maps) und Anleitung docs/ASSETS.md. Die Inhalte selbst liegen auf dem VPS unter resources/[assets], nicht im Code-Repository.
+- Neu: Team-Befehl /assetcheck prüft, ob alle Fahrzeugmodelle und Kleidungsstücke der Datenbank im Spiel vorhanden sind, und meldet fehlende (z. B. nach dem Einspielen oder Entfernen eines Packs).
+
 ## 16.12.2026 – DEFCON und Army-Streifendienst nur noch in der Streifen-App, Akten-App im IslandV-Blau
 
 - Neu: Streifen-App, Übersicht: DEFCON-Stufe ausrufen (Knöpfe 1–5 mit Bestätigung) – SAPD, FIB, GOV und Army ab Rang 10 (Einstellung defcon.laptopMinRank), wie bisher.

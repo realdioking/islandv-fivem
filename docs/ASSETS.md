@@ -1,0 +1,87 @@
+# Eigene Inhalte: Fahrzeuge, Kleidung, Maps (ASSETS 16.12.2026)
+
+Entscheidung des Betreibers (16.12.2026): Eigene Spielinhalte liegen **nicht** im Code-Repository, sondern in einem
+eigenen Ordner auf dem VPS. Grund: Das Update-Skript (`deploy/server/update.sh`) baut und testet bei jedem Push den
+ganzen Stand; Hunderte MB Binärdateien würden Git und jeden Build aufblähen. Das Repository enthält nur die **Vorlagen**
+(`deploy/assets-template/[assets]`) und diese Anleitung.
+
+## Ordner auf dem VPS
+
+```
+~/fivem/data/resources/[assets]/
+  [cars]/islandv_cars/          fxmanifest.lua, stream/ (.yft/.ytd), data/ (*.meta)
+  [clothes]/islandv_clothes_01/ fxmanifest.lua, stream/ (.ydd/.ytd/.ymt)
+  [maps]/islandv_maps/          fxmanifest.lua, stream/ (.ymap/.ytyp/.ybn/.ydr/.ytd)
+```
+
+Einmalig: den Ordner `deploy/assets-template/[assets]` per WinSCP/SFTP nach `~/fivem/data/resources/` kopieren
+(die leeren `.gitkeep`-Dateien dürfen mit, sie stören nicht). `~/fivem/data/resources/[islandv]` ist der Code und wird
+vom Update-Skript verwaltet – dort **nichts** ablegen.
+
+## server.cfg (änderst du selbst)
+
+Vor `ensure islandv`, jede Ressource einzeln (feste Reihenfolge – wichtig für Kleidung):
+
+```
+ensure islandv_cars
+ensure islandv_maps
+ensure islandv_clothes_01
+# neue Kleidungs-Packs immer HIER unten anhängen: ensure islandv_clothes_02 …
+ensure islandv
+```
+
+Absichtlich **nicht** `ensure [assets]`: Bei einer ganzen Kategorie bestimmt FiveM die Reihenfolge selbst.
+
+Neustart in txAdmin genügt; Spieler laden die neuen Dateien beim Verbinden herunter.
+
+## Fahrzeuge
+
+1. Modelle (`.yft`, `_hi.yft`, `.ytd`) nach `stream/`, Meta-Dateien nach `data/` (gern ein Unterordner je Fahrzeug).
+   Die Vorlage lädt alle `handling*.meta`, `vehicles*.meta`, `carcols*.meta`, `carvariations*.meta` und
+   `vehiclelayouts*.meta` unter `data/`.
+2. Spawnname = `<modelName>` aus `vehicles.meta`. Neustart, dann ingame `/veh <spawnname>`.
+3. Damit es im Autohaus, in Fraktionsgaragen (`/sfv`) usw. auftaucht: Zeile in der Tabelle `vehicles` wie die
+   bestehenden, `vehicleName` = Spawnname; Angebot über `vehicleshop_vehicles`. Preise wie gewohnt.
+4. `/assetcheck` meldet jedes `vehicles.vehicleName`, das es im Spiel nicht gibt (Tippfehler, Pack fehlt).
+
+Tuning-Teile, Sirenen (`carcols`) und Lackierungen kommen aus den Meta-Dateien des Packs.
+
+## Kleidung
+
+1. Add-on-Pack für `mp_m_freemode_01` / `mp_f_freemode_01` (z. B. mit dem Durty Cloth Tool gebaut) mit allen
+   `.ydd`, `.ytd` und der `.ymt` nach `stream/` von `islandv_clothes_01`.
+2. **Drawable-Nummern:** FiveM hängt Add-on-Kleidung hinter die Originalkleidung (und hinter früher geladene Packs).
+   IslandV speichert genau diese Nummern (`clothitem`, Outfits, `character_cloth`). Deshalb:
+   - Packs nie umsortieren, nie entfernen, nie Dateien innerhalb eines Packs löschen oder umbenennen.
+   - Neue Kleidung als **neues** Pack (`islandv_clothes_02`, Vorlage kopieren, `name` im fxmanifest anpassen) und
+     in der server.cfg **unten** anhängen.
+   - Auch ein Wechsel des Game-Builds (`sv_enforceGameBuild`) kann die Nummern verschieben – danach `/assetcheck`.
+3. Nummer finden: ingame mit `/cc <Komponente> <Drawable> <Textur>` (Props `/cp`) durchprobieren.
+4. In Läden: Zeile in `clothitem` (component, drawable, texture, gender 0 = Mann, 1 = Frau, 2 = beide, accessoire
+   0/1) und Zuordnung zum Laden (`clothgoods` bzw. `clothshop_category_goods`).
+5. `/assetcheck` zählt die Drawables im Spiel und meldet jede `clothitem`-Zeile, deren Drawable es nicht gibt.
+   Texturen prüft der Befehl nicht.
+
+## Maps und Innenräume (MLO)
+
+1. Alle Dateien der Map nach `stream/` (Unterordner je Map erlaubt).
+2. Jede `.ytyp` im fxmanifest eintragen: `data_file 'DLC_ITYP_REQUEST' 'stream/<ordner>/<datei>.ytyp'`.
+3. Türen, Eingänge, Teleporter, Marker oder Häuser dazu richten wir anschließend im Code bzw. in der Datenbank ein
+   (Koordinaten mitschicken).
+4. Überschneidungen: Zwei Maps am selben Ort (oder eine Map über einem Original-Innenraum) führen zu flackernden oder
+   fehlenden Objekten – eine davon entfernen.
+
+## Allgemein
+
+- Einzelne Dateien möglichst unter **16 MB** halten (sonst Warnung „oversized asset“, Ruckler, im Extremfall Abstürze).
+- Nur Inhalte mit Nutzungsrecht. Geleakte Bezahl-Packs und aus anderen Spielen entnommene Inhalte verstoßen gegen die
+  Cfx-Nutzungsbedingungen. Verschlüsselte Bezahl-Assets (Escrow) laufen nur mit demselben Lizenzschlüssel, mit dem sie
+  gekauft wurden.
+- **Backup:** `[assets]` liegt nicht in Git – in die Sicherung außer Haus aufnehmen (siehe `deploy/server/NOTFALLPLAN.md`).
+
+## Prüfbefehl
+
+`/assetcheck` (Recht `welt.assetcheck`, ab Teamrang 4): Server: `src/server/admin/commands/assetcheck.ts`, Client:
+`src/client/modules/asset-check.ts`. Der Client des Admins prüft alle `vehicles.vehicleName` (IsModelInCdimage,
+IsModelAVehicle) und zählt die Drawables beider Freemode-Modelle mit unsichtbaren, lokalen Peds; der Server vergleicht
+mit `clothitem`. Ergebnis als Benachrichtigung, im Serverlog (vollständige Liste) und im Admin-Log. Ändert nichts.

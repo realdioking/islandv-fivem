@@ -1011,6 +1011,13 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Fraktions-Apps SAPD, FIB, GOV, Army, SAMD, DMV, Special Units: keine DEFCON- oder Streifendienst-Kachel mehr, Übersicht sonst unverändert
 - [ ] Akten-App: IslandV-Blau, Kopfleiste in Fraktionsfarbe; beide Designs
 
+## 72. Eigene Inhalte und /assetcheck (16.12.2026)
+
+- [ ] /assetcheck ohne eigene Packs: meldet Fahrzeuge und Kleidung (fehlende = Altlasten der Datenbank, Liste im Serverlog)
+- [ ] Ein Test-Fahrzeug in islandv_cars: nach Neustart /veh <spawnname> funktioniert, /assetcheck meldet es nicht als fehlend
+- [ ] Ein Test-Kleidungs-Pack in islandv_clothes_01: /cc zeigt die neuen Drawables hinter den originalen; bestehende Outfits unverändert
+- [ ] Eine Test-Map in islandv_maps lädt ohne Flackern
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

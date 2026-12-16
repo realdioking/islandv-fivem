@@ -4983,6 +4983,36 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "72. Eigene Inhalte und /assetcheck (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "wkgttv",
+       "text": "/assetcheck ohne eigene Packs: meldet Fahrzeuge und Kleidung (fehlende = Altlasten der Datenbank, Liste im Serverlog)",
+       "done": false
+      },
+      {
+       "id": "1qtguyq",
+       "text": "Ein Test-Fahrzeug in islandv_cars: nach Neustart /veh <spawnname> funktioniert, /assetcheck meldet es nicht als fehlend",
+       "done": false
+      },
+      {
+       "id": "dacg7f",
+       "text": "Ein Test-Kleidungs-Pack in islandv_clothes_01: /cc zeigt die neuen Drawables hinter den originalen; bestehende Outfits unverändert",
+       "done": false
+      },
+      {
+       "id": "m7mktb",
+       "text": "Eine Test-Map in islandv_maps lädt ohne Flackern",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

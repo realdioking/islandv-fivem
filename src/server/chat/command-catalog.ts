@@ -249,6 +249,7 @@ export const COMMAND_CATALOG: Readonly<Record<string, CommandMeta>> = {
   '/nuke': { group: 'Team', usage: '/nuke [Vorname Nachname|Accountname]', desc: 'Spieler 200 m in die Luft versetzen (nur Rang 7)', allow: (p) => adminLevel(p) === 7 },
   '/restart': { group: 'Team', usage: '/restart <Minuten>', right: 'welt.restart' },
   '/voicediag': { group: 'Team', usage: '/voicediag [ID]', right: 'welt.voicediag' },
+  '/assetcheck': { group: 'Team', usage: '/assetcheck', right: 'welt.assetcheck', desc: 'prüft, ob alle Fahrzeugmodelle und Kleidungsstücke der Datenbank im Spiel vorhanden sind (eigene Packs aus [assets])' },
   '/mapdiag': { group: 'Team', usage: '/mapdiag [ipl <Name> an|aus | weston an|aus | mansions an|aus | pdm [an|aus]]', right: 'welt.mapdiag' },
   '/remobj': { group: 'Team', right: 'welt.remobj' },
   '/checkweed': { group: 'Team', right: 'drogen.checkweed' },

@@ -19,6 +19,7 @@ Legende: ☐ = einmalig einrichten, ✅ = schon so.
 | `secrets.cfg` (DB-Passwort, Lizenzschlüssel, Bot-Token, Webhooks) | nur auf dem VPS | bei VPS-Verlust weg |
 | Datenbank-Backups | `~/fivem/backups` auf dem VPS | bei VPS-Verlust **mit** weg |
 | `ui/public/icons`, `ui/public/sounds` | nur auf dem VPS (aus RageMP kopiert) | bei VPS-Verlust nur noch auf dem PC |
+| Eigene Inhalte `~/fivem/data/resources/[assets]` (Fahrzeuge, Kleidung, Maps – docs/ASSETS.md) | nur auf dem VPS (+ Original-Downloads auf dem PC) | bei VPS-Verlust weg, Kleidungs-Reihenfolge muss exakt gleich wiederhergestellt werden |
 | RageMP-Original (Referenz) | nur auf dem PC | bei PC-Verlust weg |
 | OVH-Konto, GitHub-Konto, Discord-Entwicklerportal | Passwörter im Kopf/PC? | **alles hängt daran** |
 
