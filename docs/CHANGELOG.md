@@ -11,6 +11,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Absturz kurz vor Primetime-Ende
+
+- Behoben: Nach einem Neustart in den letzten 15 Minuten der Primetime wurde trotzdem noch ein Absturz kurz vor Ende geplant. Jetzt ist für diesen Abend dann nichts mehr geplant.
+
 ## 16.12.2026 – Design je Bereich
 
 - Neu: /settings → Oberfläche: Smartphone, Tablet, Funkgerät und HUD lassen sich einzeln auf das alte oder neue Design stellen („Wie Gesamtdesign“, „Alt“, „Neu“). Standard bleibt „Wie Gesamtdesign“, es ändert sich also nichts, bis du umstellst. Die Umstellung gilt sofort für alle Spieler.

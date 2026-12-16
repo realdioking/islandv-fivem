@@ -237,17 +237,19 @@ export function makePlan(now: number, random: () => number = Math.random): void 
   const end = new Date(now);
   end.setHours(S.primeTo.get(), 0, 0, 0);
   const last = end.getTime() - 15 * 60_000; // Wrack soll noch in der Primetime erreichbar sein
-  const span = Math.max(60_000, last - now);
+  // CRASHLATE 16.12.2026: Planung in den letzten 15 min der Primetime (oder danach) → nichts mehr; bisher bekam der
+  // Plan mindestens 1 min Spielraum und setzte einen Absturz kurz vor Primetime-Ende
+  const span = last - now;
   const order = crashOrder(randInt(S.mazMin.get(), S.mazMax.get(), random), randInt(S.heliMin.get(), S.heliMax.get(), random), random);
   const gapMs: Record<CrashKind, number> = { maz: S.mazGap.get() * 60_000, heli: S.heliGap.get() * 60_000 };
   const anyGap = S.minGap.get() * 60_000;
   let base = earliestOffsets(order, gapMs, anyGap);
   const dropped: CrashKind[] = [];
-  while (order.length && base[base.length - 1]! > span) {
+  while (order.length && (span <= 0 || base[base.length - 1]! > span)) {
     dropped.push(order.pop()!);
     base = earliestOffsets(order, gapMs, anyGap);
   }
-  const slack = order.length ? span - base[base.length - 1]! : 0;
+  const slack = order.length ? Math.max(0, span - base[base.length - 1]!) : 0;
   const shifts = order.map(() => random() * slack).sort((a, b) => a - b);
   order.forEach((kind, i) => plan.push({ kind, at: now + Math.floor(base[i]! + shifts[i]!) }));
   if (dropped.length) log.info(`Absturzplan: ${dropped.join(', ')} entfällt – Mindestabstände passen nicht mehr in die restliche Primetime`);

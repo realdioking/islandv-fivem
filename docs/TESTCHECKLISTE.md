@@ -1093,6 +1093,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] /absturzadmin start heli: großes Militärflugzeug-Wrack erscheint; Schweißbrenner rund um den Rumpf möglich, Beute öffnet sich
 - [ ] /settings → Absturz → Wrack-Modell „Buzzard“ bzw. „klein“ → nächster Heli-Absturz nutzt das Modell (Buzzard-Wrack sichtbar?)
 - [ ] Neustart spät in der Primetime: Log „… entfällt – Mindestabstände passen nicht mehr“, verbleibende Abstürze halten die Abstände
+- [ ] Neustart in den letzten 15 min der Primetime: Log „Absturzplan …: keiner“ (kein Absturz mehr kurz vor Ende)
 - [ ] /settings → Absturz → „Mindestabstand“ ändern → gilt ab dem nächsten Plan (nächster Primetime-Beginn bzw. Neustart in der Primetime)
 
 ## 80. Handy: „Wo ist?“, Nummern blockieren, Klingeltöne (16.12.2026)

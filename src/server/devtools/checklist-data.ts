@@ -5354,6 +5354,11 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
+       "id": "1i9cl50",
+       "text": "Neustart in den letzten 15 min der Primetime: Log „Absturzplan …: keiner“ (kein Absturz mehr kurz vor Ende)",
+       "done": false
+      },
+      {
        "id": "1n4792y",
        "text": "/settings → Absturz → „Mindestabstand“ ändern → gilt ab dem nächsten Plan (nächster Primetime-Beginn bzw. Neustart in der Primetime)",
        "done": false

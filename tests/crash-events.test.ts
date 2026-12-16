@@ -89,6 +89,15 @@ describe('CRASH Primetime-Plan', () => {
     expect(C.earliestOffsets(['heli', 'maz', 'heli', 'maz', 'heli'], { maz: 120, heli: 90 }, 25)).toEqual([0, 25, 90, 145, 180]);
   });
 
+  it('CRASHLATE: Planung in den letzten 15 min der Primetime → kein Absturz mehr', () => {
+    const late = new Date(2026, 11, 16, 22, 54, 0).getTime();
+    C.makePlan(late, () => 0.5);
+    expect(C.crashState().plan).toEqual([]);
+    const edge = new Date(2026, 11, 16, 22, 40, 0).getTime();
+    C.makePlan(edge, () => 0);
+    expect(C.crashState().plan.length).toBe(1);
+    expect(C.crashState().plan[0]!.at).toBeLessThanOrEqual(new Date(2026, 11, 16, 22, 45, 0).getTime());
+  });
   it('CRASHSPREAD: späte Planung – was nicht mehr passt, entfällt; Abstände bleiben', () => {
     const at21 = new Date(2026, 11, 16, 21, 0).getTime(); // bis 22:45 nur 105 min
     C.makePlan(at21, () => 0.999); // 2 MAZ, 3 Heli gewünscht
