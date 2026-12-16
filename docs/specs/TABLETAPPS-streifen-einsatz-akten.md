@@ -110,3 +110,5 @@ den Ansichten, beide Designs).
   Units `null` außer für FIB-Mitglieder und Special-Unit-Mitglieder (gtf/Special Duty). Übersicht ist Startseite der App.
 - IVBLUE 16.12.2026: Streifen- und Einsatz-App im IslandV-Blau (laptop_dienstapps.css `.dapp_islandv`, Werte wie
   laptop_support.css); Kopfleiste im Fraktions-Reiter weiter in Fraktionsfarbe (`dapp_f<ID>`).
+- Ergänzung 16.12.2026: `duty` von FIB auch für jede Leitung (Rang ≥ 10), von Special Units auch für die Leitung von
+  SAPD, FIB, GOV und Army (streifen-overview.ts seesDutyCount).

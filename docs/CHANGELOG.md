@@ -11,6 +11,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Streifen-Übersicht: Leitung sieht FIB/Special Units
+
+- Geändert: Streifen-App, Übersicht: Die Dienstzahl des FIB sieht zusätzlich jede Leitung (Rang 10+), die Dienstzahl der Special Units zusätzlich die Leitung von SAPD, FIB, GOV und Army. FIB- und Special-Unit-Mitglieder sehen beide wie bisher.
+
 ## 16.12.2026 – Streifen-Übersicht angepasst, IslandV-Blau, Special-Units-Liste
 
 - Geändert: Streifen-App, Reiter „Übersicht“: Die Spalte „Online“ entfällt, je Behörde steht nur noch die Anzahl im Dienst. Alle sehen jetzt alle Behörden inklusive Leitstellen-Status von FIB und Special Units. Nur die Dienstzahl von FIB und Special Units sehen ausschließlich FIB-Mitglieder und Special-Unit-Mitglieder (Unit-Mitglied oder Special Duty); alle anderen sehen dort „–“. Vorher waren FIB und Special Units für alle außer Special Duty und Leitung ganz ausgeblendet.

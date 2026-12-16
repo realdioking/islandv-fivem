@@ -975,6 +975,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Streifen-App öffnen: Übersicht ist die Startseite; Freigabe, DEFCON und alle sieben Behörden werden angezeigt
 - [ ] SAPD/SAMD/GOV/Army/DMV (auch Leitung): FIB und Special Units mit Leitstellen-Status, aber Dienstzahl „–“
 - [ ] FIB-Mitglied bzw. Special-Unit-Mitglied/Special Duty: Dienstzahl von FIB und Special Units sichtbar
+- [ ] SAMD-/DMV-Leitung (Rang 10+): FIB-Zahl sichtbar, Special Units „–“; SAPD-/GOV-/Army-Leitung: beide sichtbar
 - [ ] /leitstelle übernehmen → „Aktualisieren“: Behörde zeigt „Aktiv“ mit Nummer; abgeben → „Inaktiv“
 - [ ] DEFCON ändern bzw. Freigabe erteilen/entziehen → „Aktualisieren“ zeigt den neuen Stand
 - [ ] „Im Dienst“ stimmt mit den Mitgliedern im Dienst überein; beide Designs

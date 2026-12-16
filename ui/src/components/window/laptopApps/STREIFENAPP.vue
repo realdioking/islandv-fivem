@@ -51,11 +51,11 @@
 							<div v-for="r in overview.rows" :key="r.id" class="so_row">
 								<span class="so_col_name">{{ r.label }}</span>
 								<span class="so_col_ls" :class="r.leitstelle ? 'so_on' : 'so_off'"><i class="fas fa-circle so_dot"></i> {{ r.leitstelle ? "Aktiv" : "Inaktiv" }}<span v-if="r.number" class="so_ls_num">({{ r.number }})</span></span>
-								<span class="so_col_num" :class="{ so_hidden: r.duty === null }" :title="r.duty === null ? 'Nur für FIB und Special Units sichtbar' : ''">{{ r.duty === null ? "–" : r.duty }}</span>
+								<span class="so_col_num" :class="{ so_hidden: r.duty === null }" :title="r.duty === null ? 'Nur für Berechtigte sichtbar' : ''">{{ r.duty === null ? "–" : r.duty }}</span>
 							</div>
 						</div>
 						<div class="so_foot">
-							<span>{{ hasHidden ? "Die Dienstzahl von FIB und Special Units sehen nur FIB und Special Units." : "" }}</span>
+							<span>{{ hasHidden ? "Die Dienstzahl von FIB und Special Units ist nur für Berechtigte sichtbar." : "" }}</span>
 							<button type="button" class="so_refresh" @click="refreshOverview()"><i class="fas fa-sync-alt"></i> Aktualisieren</button>
 						</div>
 					</template>

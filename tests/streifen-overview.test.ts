@@ -14,7 +14,6 @@ beforeAll(async () => {
   M = await import('../src/server/laptop/streifen-overview');
 });
 const overviewData: typeof M.overviewData = (...a) => M.overviewData(...a);
-const seesRestricted: typeof M.seesRestricted = (...a) => M.seesRestricted(...a);
 
 /** STREIFENOVERVIEW 16.12.2026: Reiter „Übersicht“ der Streifen-App (Sichtbarkeit, Zählung). Ingame nicht getestet. */
 const viewer = (fractionId: number, fracRank: number, specialduty = false, gtf = false) => ({ fractionId, fracRank, specialduty, gtf });
@@ -32,11 +31,14 @@ describe('Streifen-App – Übersicht', () => {
     const rows = (v: ReturnType<typeof viewer>) => overviewData(v, [ch(3, { duty: true }), ch(2, { duty: true, specialduty: true })]).rows;
     const sapd = rows(viewer(2, 12));
     expect(sapd.map((r) => r.id)).toEqual([1, 2, 3, 4, 6, 7, OVERVIEW_SPECIAL]);
-    expect(sapd.filter((r) => r.duty === null).map((r) => r.id)).toEqual([3, OVERVIEW_SPECIAL]); // auch Leitung nicht
+    expect(rows(viewer(2, 1)).filter((r) => r.duty === null).map((r) => r.id)).toEqual([3, OVERVIEW_SPECIAL]); // normales Mitglied
+    expect(sapd.every((r) => r.duty !== null)).toBe(true); // SAPD-Leitung sieht beide
+    expect(rows(viewer(1, 10)).filter((r) => r.duty === null).map((r) => r.id)).toEqual([OVERVIEW_SPECIAL]); // SAMD-Leitung: FIB ja, SU nein
+    expect(rows(viewer(4, 12)).filter((r) => r.duty === null).map((r) => r.id)).toEqual([OVERVIEW_SPECIAL]); // DMV-Leitung
+    for (const f of [6, 7]) expect(rows(viewer(f, 10)).every((r) => r.duty !== null)).toBe(true); // GOV/Army-Leitung
     expect(rows(viewer(3, 1)).every((r) => r.duty !== null)).toBe(true); // FIB
     expect(rows(viewer(2, 1, false, true)).every((r) => r.duty !== null)).toBe(true); // Unit-Mitglied (gtf)
     expect(rows(viewer(7, 1, true)).every((r) => r.duty !== null)).toBe(true); // Special Duty
-    expect(seesRestricted(viewer(6, 12))).toBe(false);
     expect(rows(viewer(3, 1)).find((r) => r.id === 3)!.duty).toBe(1);
     expect(rows(viewer(3, 1)).find((r) => r.id === OVERVIEW_SPECIAL)!.duty).toBe(1);
   });
