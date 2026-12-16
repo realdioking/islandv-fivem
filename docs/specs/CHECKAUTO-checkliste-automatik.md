@@ -60,15 +60,18 @@ Am Ende eines Punkts, unsichtbar in Markdown-Vorschau und HTML-Seite:
 - Leistung: Ohne Beobachter (Normalbetrieb) ein Null-Vergleich je Aufruf. Der Beobachter wird nur registriert, wenn beim
   Start `islandv_testserver true` gilt; er macht zuerst einen Map-Lookup – ohne Marker passiert nichts. Kein Tick.
   Wird der Schalter erst im Betrieb gesetzt, beginnt die Erkennung nach dem nächsten Neustart.
-- Bedeutung: „ausgelöst“, nicht „funktioniert“. Ein Handler, der z. B. mit Fehlermeldung abbricht, zählt ebenfalls.
+- Bedeutung (bis 16.12.2026): „ausgelöst“, nicht „funktioniert“ – seit CHECKLIST3 nur ohne Fehlermeldung (siehe unten).
 - Gespeichert wird die **erste** Erkennung je Punkt in `test_checklist_auto` (INSERT IGNORE, parametrisiert), getrennt
   vom manuellen Status – manuelles Abhaken bleibt unverändert möglich und hat Vorrang.
 - Anzeige: Status „auto“ (Plakette „vom Server erkannt · Name · Zeit“); Export „[AUTO]“.
 - **Geändert 16.12.2026 (CHECKLIST2, Betreiber: „wenn … vom Server erkannt wurde, dass es funktioniert, kann es raus aus
   der Liste“):** „auto“ zählt als erledigt (wie serverseitig `isCompleted` für Pins). Die Standardansicht „Zu testen“
   zeigt nur offene Punkte und Fehler; erkannte Punkte stehen unter „Erledigt“ und lassen sich dort auf Fehler setzen.
-  Vorher: zählte nicht als ok, eigener Filter „Auto erkannt“ (entfernt). Die Bedeutung bleibt „ausgelöst“ – bricht ein
-  Befehl mit Fehlermeldung ab, wird der Punkt trotzdem erkannt.
+  Vorher: zählte nicht als ok, eigener Filter „Auto erkannt“ (entfernt).
+- **Geändert 16.12.2026 (CHECKLIST3, Betreiber: „es soll wirklich funktioniert haben“):** Befehle und Client-Events
+  zählen nur, wenn der Spieler während des Handlers keine rote Notification bekommen hat (core/notify.ts → markFailure,
+  Meldestellen übergeben failureMark an reportActivity). Vorsichtig: eine rote Meldung eines gleichzeitig laufenden
+  anderen Events desselben Spielers verhindert die Erkennung. Hooks unverändert (werden nach Erfolg ausgelöst).
 - Fehlt die Tabelle (V097 nicht eingetragen), läuft die Checkliste ohne Erkennung und Pins weiter (Warnung im Log).
 
 ## 5. HUD-Pins (Zusatzauftrag)

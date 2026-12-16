@@ -964,6 +964,12 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] /settings: Bereiche auf-/zuklappen, Kategorie öffnen, Gruppenüberschriften, Wert ändern und zurücksetzen
 - [ ] /settings: „Geändert“ zeigt nur abweichende Werte; Suche nach Kategorie (z. B. „Schmuggel“) findet sie; Rangbezeichnungen unter „Fraktionen & Staat“; beide Designs
 
+## 67. Checkliste nur bei Erfolg, LSMC → SAMD (16.12.2026)
+
+- [ ] Befehl aus der Checkliste mit falscher Eingabe ausführen (rote Meldung): Punkt bleibt unter „Zu testen“
+- [ ] Derselbe Befehl richtig ausgeführt: Punkt wandert nach „Erledigt“ („vom Server erkannt“)
+- [ ] /settings: „Anteil für die SAMD-Kasse“ und „Behandlung durch SAMD“; Dienstzeiten zeigen „SAMD“; FIB-Dispatch „(SAMD)“
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

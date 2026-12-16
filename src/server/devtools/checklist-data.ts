@@ -4773,6 +4773,31 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "67. Checkliste nur bei Erfolg, LSMC → SAMD (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "hgtuuk",
+       "text": "Befehl aus der Checkliste mit falscher Eingabe ausführen (rote Meldung): Punkt bleibt unter „Zu testen“",
+       "done": false
+      },
+      {
+       "id": "3nkkaw",
+       "text": "Derselbe Befehl richtig ausgeführt: Punkt wandert nach „Erledigt“ („vom Server erkannt“)",
+       "done": false
+      },
+      {
+       "id": "feto42",
+       "text": "/settings: „Anteil für die SAMD-Kasse“ und „Behandlung durch SAMD“; Dienstzeiten zeigen „SAMD“; FIB-Dispatch „(SAMD)“",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

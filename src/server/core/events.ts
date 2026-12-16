@@ -1,6 +1,6 @@
 import { RateLimiter } from '../../shared/ratelimit';
 import { parseArgs, ValidationError, type ArgSpec, type ParsedArgs } from '../../shared/validation';
-import { reportActivity } from './activity';
+import { failureMark, reportActivity } from './activity';
 import { characterIdFor, createLogger, type LogFields } from './logger';
 import { players, type IvPlayer } from './player';
 
@@ -93,9 +93,11 @@ export function onClient<S extends readonly ArgSpec<unknown>[]>(
       const started = Date.now();
       try {
         const args = parseArgs(specs, raw);
+        const mark = failureMark(player);
         await handler(player, ...args);
         // CHECKAUTO 14.12.2026: Event lief ohne Ausnahme – nur für die Testcheckliste (ohne Beobachter: no-op)
-        reportActivity('event', name, player);
+        // CHECKLIST3 16.12.2026: und ohne Fehlermeldung an den Spieler
+        reportActivity('event', name, player, mark);
       } catch (e) {
         if (e instanceof ValidationError) log.warn(`Ungültige Daten für ${name} von Spieler ${src}: ${e.message}`, eventLogFields(name, player));
         else log.error(`Fehler in ${name} (Spieler ${src})`, e, eventLogFields(name, player));

@@ -80,7 +80,7 @@ export const DUTY_SETTINGS = {
 
 /** Anzeigename je Fraktion (Laptop, Einstellungen) */
 export const DUTY_FRACTION_LABEL: Readonly<Record<number, string>> = {
-  [Fraction.SAMD]: 'SAMD/LSMC',
+  [Fraction.SAMD]: 'SAMD',
   [Fraction.SAPD]: 'SAPD',
   [Fraction.FIB]: 'FIB',
   [Fraction.DMV]: 'DMV/Fahrschule',

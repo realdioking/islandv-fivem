@@ -50,8 +50,8 @@ export const CLINIC_EXIT = { x: -463.47964, y: -294.8194, z: 34.91078 } as const
 export const NEW_PLAYER_SPAWN = { x: -1083.931, y: -2720.181, z: 0.2918, heading: 220.0903 } as const;
 /** FractionHandler-ID, die 10 % der Operationskosten erhält (Bestand: Var.fraction[1]). */
 export const SURGERY_FRACTION_ID = 1;
-/** 13.12.2026: Anteil der Schönheitsoperation für die LSMC-Fraktionskasse live über /settings (Bestand 10 %) */
-const S_SURGERY_SHARE = defineSetting({ key: 'surgery.fractionSharePercent', label: 'Schönheitsklinik: Anteil für die LSMC-Kasse (%)', category: 'Charakter', type: 'int', default: 10, min: 0, max: 100, hint: 'Preis selbst nach Visum (shared/appearance.ts surgeryPrice)' });
+/** 13.12.2026: Anteil der Schönheitsoperation für die SAMD-Fraktionskasse live über /settings (Bestand 10 %) */
+const S_SURGERY_SHARE = defineSetting({ key: 'surgery.fractionSharePercent', label: 'Schönheitsklinik: Anteil für die SAMD-Kasse (%)', category: 'Charakter', type: 'int', default: 10, min: 0, max: 100, hint: 'Preis selbst nach Visum (shared/appearance.ts surgeryPrice)' });
 
 export function beginAppearanceEdit(p: IvPlayer, mode: AppearanceEditMode): void {
   p.data.set(EDIT_KEY, mode);

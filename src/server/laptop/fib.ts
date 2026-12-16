@@ -142,12 +142,12 @@ export function fibOverview(c: Character): OverviewData | null {
 /*  Notrufe                                                             */
 /* ------------------------------------------------------------------ */
 
-/** Dispatch-Liste: LSPD-Notrufe; ab Rang 9 zusätzlich LSMC, GOV, ARMY, DRIVING */
+/** Dispatch-Liste: SAPD-Notrufe; ab Rang 9 zusätzlich SAMD, GOV, ARMY, DRIVING */
 export function fibCallList(c: Character): ServiceCallData[] {
   if (c.fractionId !== FIB) return [];
   const list = lspdCallList();
   if (c.fracRank >= 9) {
-    for (const m of medicCalls()) list.push(callEntry(m, m.reason, '(LSMC)'));
+    for (const m of medicCalls()) list.push(callEntry(m, m.reason, '(SAMD)'));
     for (const g of serviceCalls('gov').values()) list.push(callEntry(g, g.text, '(GOV)'));
     for (const a of serviceCalls('army').values()) list.push(callEntry(a, a.text, '(ARMY)'));
     for (const d of serviceCalls('driving').values()) list.push(callEntry(d, d.text, '(DRIVING)'));

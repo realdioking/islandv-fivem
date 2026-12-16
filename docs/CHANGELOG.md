@@ -11,6 +11,11 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Checkliste erkennt nur Erfolge, LSMC → SAMD
+
+- Geändert (Betreiber: „es soll wirklich funktioniert haben“): Die /checkliste hakt einen Punkt nur noch automatisch ab, wenn der Befehl bzw. das Event ohne Fehlermeldung durchgelaufen ist. Bekommt der Spieler dabei eine rote Meldung (Fehler, fehlende Rechte, falsche Eingabe, Benutzungshinweis), bleibt der Punkt unter „Zu testen“. Vorher reichte das Auslösen.
+- Geändert: Verbliebene sichtbare „LSMC“-Texte heißen jetzt SAMD: /settings „Schönheitsklinik: Anteil für die SAMD-Kasse“ und „Behandlung durch SAMD: Gutschrift Fraktionskasse“, Dienstzeiten-Name „SAMD“ (vorher „SAMD/LSMC“), FIB-Dispatch-Liste „(SAMD)“. Interne Kennungen (App „LSMC“, Dateinamen) bleiben.
+
 ## 16.12.2026 – Islapic-Handles, übersichtliche /checkliste und /settings
 
 - Geändert (Betreiber: „ich will die @handle auch umstellen“): Migration V109 stellt die @Handles der Islapic-Fraktionskonten um: @lspd → @sapd, @lsmd → @samd, @doj → @gov. Eigene Zusätze bleiben (z. B. @lspd_academy → @sapd_academy). Ist das neue Handle schon vergeben, wird „_2“ usw. angehängt. Vorher wird die Datenbank gesichert. Alte @-Namen im Text alter Beiträge bleiben als Text stehen.

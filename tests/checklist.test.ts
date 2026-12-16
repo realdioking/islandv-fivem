@@ -292,6 +292,7 @@ describe('Ingame-Testcheckliste – CHECKAUTO', () => {
               { id: 'a6', text: 'Pin `zwei`', done: false },
               { id: 'a7', text: 'Pin drei', done: false },
               { id: 'a8', text: 'Doku', done: true },
+              { id: 'a9', text: 'Scheitert', done: false, auto: ['cmd:/ckfail'], run: ['/ckfail'] },
             ],
           },
         ],
@@ -309,6 +310,11 @@ describe('Ingame-Testcheckliste – CHECKAUTO', () => {
     reg.command('/cknope', () => {
       ran.push('NOPE');
     }, { group: 'Team', allow: () => false });
+    // CHECKLIST3: Befehl, der mit Fehlermeldung abbricht (wie im Bestand: rote Notification)
+    const { notify } = await import('../src/server/core/notify');
+    reg.command('/ckfail', ({ p }) => {
+      notify(p, 'red', 'Fehler', 'Das hat nicht geklappt.');
+    });
   });
   beforeEach(() => {
     ran.length = 0;
@@ -391,6 +397,23 @@ describe('Ingame-Testcheckliste – CHECKAUTO', () => {
     expect(table.size).toBe(0);
     const d = JSON.parse(M.windowData(p1())) as { autos: { id: string; by: string }[] };
     expect(d.autos.map((a) => a.id).sort()).toEqual(['a1', 'a2', 'a3']);
+  });
+
+  it('CHECKLIST3: Befehl mit Fehlermeldung zählt nicht als erkannt; ohne Fehlermeldung schon', async () => {
+    await open(2);
+    await fire('checklist_run', 1, 'a9', 0, '');
+    await settle();
+    expect(autoTable.has('a9')).toBe(false);
+    expect(notes(1).some((n) => n.text === 'Das hat nicht geklappt.')).toBe(true);
+    // Meldestelle mit Fehlerzähler: rote Meldung dazwischen → nichts, sonst erkannt
+    const mark = activity.failureMark(p1());
+    activity.markFailure(p1());
+    activity.reportActivity('cmd', '/ckfail', p1(), mark);
+    await settle();
+    expect(autoTable.has('a9')).toBe(false);
+    activity.reportActivity('cmd', '/ckfail', p1(), activity.failureMark(p1()));
+    await settle();
+    expect(autoTable.has('a9')).toBe(true);
   });
 
   it('erkennt nichts ohne Testserver, ohne Marker oder ohne Charakter', async () => {

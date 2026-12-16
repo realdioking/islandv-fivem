@@ -1,7 +1,7 @@
 import { characterOf } from '../character/character';
 import { closeSupportChat, supportChatLine } from '../laptop/support-chat';
 import { arg } from '../../shared/validation';
-import { reportActivity } from '../core/activity';
+import { failureMark, reportActivity } from '../core/activity';
 import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
@@ -42,9 +42,11 @@ export async function handleChat(ctx: Omit<CommandContext, 'words' | 'check'>): 
     if (denied) notify(p, 'red', denied[0], denied[1]);
     return;
   }
+  const mark = failureMark(p);
   await handler({ p, c, message, words, check });
   // CHECKAUTO 14.12.2026: Befehl lief (Zugang erlaubt, keine Ausnahme) – nur für die Testcheckliste (ohne Beobachter: no-op)
-  reportActivity('cmd', name, p);
+  // CHECKLIST3 16.12.2026: und ohne Fehlermeldung an den Spieler
+  reportActivity('cmd', name, p, mark);
 }
 
 export function registerChat(): void {

@@ -1,4 +1,8 @@
+import { markFailure } from './activity';
 import { players, type IvPlayer } from './player';
+
+/** CHECKLIST3 16.12.2026: Farben, mit denen der Bestand Fehler meldet (Testcheckliste zählt solche Abläufe nicht) */
+const FAILURE_COLORS = new Set(['red', 'darkred']);
 
 /**
  * Objects/Announce.cs (Klasse Notification) und Objects/Notification.cs (Klasse Announce).
@@ -7,6 +11,7 @@ import { players, type IvPlayer } from './player';
 
 /** Notification.send(player, color, header, text, time = 15) → "notification_send" (Zeit in ms). */
 export function notify(player: IvPlayer, color: string, header: string, text: string, timeSeconds = 15): void {
+  if (FAILURE_COLORS.has(color)) markFailure(player);
   player.triggerEvent('notification_send', JSON.stringify({ color, header, text, time: timeSeconds * 1000 }));
 }
 

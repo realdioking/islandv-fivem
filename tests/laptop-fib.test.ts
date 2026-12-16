@@ -278,7 +278,7 @@ describe('Dispatch', () => {
     expect(lastData<{ fractionTag: string }[]>(7, 'laptop_fib_setServiceActive')!.map((c) => c.fractionTag)).toEqual(['(SAPD)']);
     await call('laptop_fib_servicesActive', 3);
     const list = lastData<{ fractionTag: string; text: string }[]>(3, 'laptop_fib_setServiceActive')!;
-    expect(list.map((c) => c.fractionTag)).toEqual(['(SAPD)', '(LSMC)', '(GOV)', '(ARMY)', '(DRIVING)']);
+    expect(list.map((c) => c.fractionTag)).toEqual(['(SAPD)', '(SAMD)', '(GOV)', '(ARMY)', '(DRIVING)']);
     expect(list[0].text).toBe('06-05-2026 07:08:09 - t');
     expect(list[1].text).toMatch(/ - Bewusstlos$/);
     await call('laptop_fib_servicesActive', 4);

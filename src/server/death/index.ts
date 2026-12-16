@@ -53,7 +53,7 @@ const S_DEATH = {
   uninsuredLoss: defineSetting({ key: 'death.uninsuredCashLossPercent', label: 'Respawn ohne Krankenversicherung: Bargeld-Verlust (%)', category: 'Tod', type: 'int', default: 100, min: 0, max: 100 }),
   foodInsured: defineSetting({ key: 'death.respawnFoodInsured', label: 'Respawn mit Versicherung: Essen/Trinken (%)', category: 'Tod', type: 'int', default: RESPAWN_FOOD_INSURED, min: 0, max: 100 }),
   foodUninsured: defineSetting({ key: 'death.respawnFoodUninsured', label: 'Respawn ohne Versicherung: Essen/Trinken (%)', category: 'Tod', type: 'int', default: RESPAWN_FOOD_UNINSURED, min: 0, max: 100 }),
-  treatmentIncome: defineSetting({ key: 'death.treatmentFractionIncome', label: 'Behandlung durch LSMC: Gutschrift Fraktionskasse ($)', category: 'Tod', type: 'int', default: 300, min: 0, max: 100_000, hint: '0 = keine Gutschrift' }),
+  treatmentIncome: defineSetting({ key: 'death.treatmentFractionIncome', label: 'Behandlung durch SAMD: Gutschrift Fraktionskasse ($)', category: 'Tod', type: 'int', default: 300, min: 0, max: 100_000, hint: '0 = keine Gutschrift' }),
 };
 /** Standard-Spawn (Observatorium) */
 const OBSERVATORY: Vec3 = { x: -427.52, y: 1116.45, z: 326.78 };
