@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
@@ -115,6 +115,7 @@ beforeAll(async () => {
   AP = await import('../src/server/fraction/army-patrol');
   SVC = await import('../src/server/phone/service');
   (await import('../src/server/laptop/lspd')).registerLaptopLspd();
+  (await import('../src/server/laptop/streifen-overview')).registerStreifenOverview(); // STREIFENDEFCON 16.12.2026
   (await import('../src/server/laptop/fib')).registerLaptopFib();
   (await import('../src/server/laptop/duty-time')).registerLaptopDutyTime();
   LSL.registerLaptopServiceLog();
@@ -278,9 +279,9 @@ describe('angeschlossene Handler (je Bereich mindestens einer)', () => {
     expect((await logged()).map((r) => r[2])).toEqual(['duty_on', 'duty_off']);
   });
 
-  it('Army-Streifendienst erteilen (LSPD-Laptop)', async () => {
+  it('Army-Streifendienst erteilen (Streifen-App)', async () => {
     reset(cop, { fractionId: 2, fracRank: 8, duty: true });
-    await call('laptop_lspd_patrolClearance', 1, true);
+    await call('laptop_streifenapp_clearance', 1, true);
     expect((await logged())[0]!.slice(0, 4)).toEqual([2, cop.characterId, 'army_patrol_grant', 'DEFCON 4']);
   });
 
@@ -405,31 +406,14 @@ describe('UI (statisch)', () => {
     expect(src).toContain("forward('laptop_servicelog_open')");
   });
 
-  it('Kachel „Army-Streifendienst“: feste Kachel, Status deutlich, Zusatzinfo kurz, voller Text als Tooltip', () => {
-    for (const [name, pfx] of [['LSPD', 'lspd'], ['FIB', 'fib'], ['ARMY', 'army']] as const) {
+  it('Kachel „Army-Streifendienst“ entfernt (STREIFENDEFCON 16.12.2026: Freigabe in der Streifen-App)', () => {
+    for (const name of ['LSPD', 'FIB', 'ARMY']) {
       const src = app(name);
-      expect(src, name).toContain(`class="${pfx}_comp_db_tile lspd_patrol_tile"`);
-      expect(src, name).toContain(':title="patrolTitle(');
-      expect(src, name).toContain('{{ patrolStatus(');
-      expect(src, name).toContain('{{ patrolShort(');
-      expect(src, name).not.toContain("'freigegeben' : 'nicht freigegeben'");
+      expect(src, name).not.toMatch(/lspd_patrol_tile|patrolClearance|patrol-clearance-format/);
     }
-    const css = readFileSync('ui/src/style/laptop_lspd.css', 'utf8');
-    expect(css).toMatch(/\.lspd_patrol_tile \{[^}]*overflow: hidden/);
-    const gen = readFileSync('ui/src/style/theme/gen/laptop_lspd.css', 'utf8');
-    expect(gen).toContain('body.theme-new .lspd_patrol_on');
-  });
-
-  it('patrol-clearance-format.js: Status, Kurzform, Tooltip', async () => {
-    // @ts-expect-error – reine JS-Datei der Oberfläche ohne Typdeklaration
-    const F = await import('../ui/src/components/window/laptopApps/patrol-clearance-format.js');
-    const defcon = { active: true, by: 'DEFCON 3', since: '14.12.2026 18:12', source: 'defcon', canManage: true, locked: true };
-    expect(F.patrolStatus(defcon)).toBe('Freigegeben');
-    expect(F.patrolShort(defcon)).toBe('DEFCON 3 · 14.12. 18:12');
-    expect(F.patrolTitle(defcon)).toBe('Freigegeben durch DEFCON 3 seit 14.12.2026 18:12 – Entzug erst ab DEFCON 4');
-    const manual = { active: false, by: 'Max Muster (SAPD, Rang 9 Captain)', since: '14.12.2026 19:00', source: 'manual', canManage: false, locked: false };
-    expect(F.patrolStatus(manual)).toBe('Nicht freigegeben');
-    expect(F.patrolShort(manual)).toBe('Max Muster · 14.12. 19:00');
-    expect(F.patrolTitle(manual)).toBe('Entzogen durch Max Muster (SAPD, Rang 9 Captain) seit 14.12.2026 19:00');
+    expect(existsSync('ui/src/components/window/laptopApps/patrol-clearance-format.js')).toBe(false);
+    const vue = readFileSync('ui/src/components/window/laptopApps/STREIFENAPP.vue', 'utf8');
+    expect(vue).toContain('mp.trigger("laptop_streifenapp_clearance", on)');
+    expect(vue).toContain('v-if="overview.clearance.canManage"');
   });
 });

@@ -105,6 +105,7 @@ beforeAll(async () => {
   (await import('../src/server/laptop/lspd')).registerLaptopLspd();
   (await import('../src/server/laptop/fib')).registerLaptopFib();
   (await import('../src/server/laptop/army')).registerLaptopArmy();
+  (await import('../src/server/laptop/streifen-overview')).registerStreifenOverview(); // STREIFENDEFCON 16.12.2026
   (await import('../src/server/chat/commands-player')).registerPlayerCommands();
   cop = await mk(1, 'Cop');
   rookie = await mk(2, 'Rookie');
@@ -191,36 +192,44 @@ describe('Manuelle Freigabe (SAPD/FIB ab Rang 8, im Dienst)', () => {
     expect(AP.manualClearanceError(cop, true)).toMatch(/bereits freigegeben/);
   });
 
-  it('LSPD-Laptop: Erteilen und Entziehen per Event, Übersicht zeigt Zustand und Knopf', async () => {
-    await call('laptop_lspd_patrolClearance', 1, true);
+  type OvClearance = { clearance: { active: boolean; by: string; since: string; canManage: boolean; locked: boolean; minRank: number } };
+  it('Streifen-App (STREIFENDEFCON 16.12.2026): Erteilen und Entziehen per Event, Übersicht zeigt Zustand und Knopf', async () => {
+    await call('laptop_streifenapp_clearance', 1, true);
     expect(AP.patrolClearance()).toMatchObject({ active: true, source: 'manual', actor: { name: 'Cop Test', fractionId: 2, rank: 8 } });
-    const view = lastData<{ patrolClearance: { active: boolean; by: string; canManage: boolean; locked: boolean } }>(1, 'laptop_lspd_setLSPDOverview')!;
-    expect(view.patrolClearance).toMatchObject({ active: true, canManage: true, locked: false });
-    expect(view.patrolClearance.by).toContain('Cop Test (SAPD, Rang 8');
+    const view = lastData<OvClearance>(1, 'laptop_streifenapp_setOverview')!;
+    expect(view.clearance).toMatchObject({ active: true, canManage: true, locked: false, minRank: 8 });
+    expect(view.clearance.by).toContain('Cop Test (SAPD, Rang 8');
     expect(texts(4).some((t) => t.includes('freigegeben – durch Cop Test'))).toBe(true);
 
     // Rang 7: abgelehnt, Zustand unverändert; Übersicht ohne Knopf
-    await call('laptop_lspd_patrolClearance', 2, false);
+    await call('laptop_streifenapp_clearance', 2, false);
     expect(AP.isArmyPatrolActive()).toBe(true);
     expect(texts(2).some((t) => t.includes('mindestens Rang 8'))).toBe(true);
-    expect(lastData<{ patrolClearance: { canManage: boolean } }>(2, 'laptop_lspd_setLSPDOverview')!.patrolClearance.canManage).toBe(false);
+    expect(lastData<OvClearance>(2, 'laptop_streifenapp_setOverview')!.clearance.canManage).toBe(false);
 
     // FIB entzieht
-    await call('laptop_fib_patrolClearance', 3, false);
+    await call('laptop_streifenapp_clearance', 3, false);
     expect(AP.patrolClearance()).toMatchObject({ active: false, source: 'manual', actor: { fractionId: 3 } });
-    expect(lastData<{ patrolClearance: { active: boolean } }>(3, 'laptop_fib_setHomeActiveData')!.patrolClearance.active).toBe(false);
+    expect(lastData<OvClearance>(3, 'laptop_streifenapp_setOverview')!.clearance.active).toBe(false);
     expect(texts(4).some((t) => t.includes('entzogen – durch Agent Test (FIB'))).toBe(true);
 
-    // Fremde Fraktion über das LSPD-Event: ignoriert
-    await call('laptop_lspd_patrolClearance', 3, true);
+    // Army im Dienst: Übersicht ja, aber kein Knopf und keine Änderung
+    await call('laptop_streifenapp_clearance', 4, true);
     expect(AP.isArmyPatrolActive()).toBe(false);
+    expect(lastData<OvClearance>(4, 'laptop_streifenapp_setOverview')!.clearance.canManage).toBe(false);
+    // außer Dienst (nicht im Streifendienst): Event ignoriert, keine Übersicht
+    await call('laptop_streifenapp_clearance', 7, true);
+    expect(AP.isArmyPatrolActive()).toBe(false);
+    expect(to(7, 'laptop_streifenapp_setOverview')).toHaveLength(0);
   });
 
-  it('Army-App zeigt „freigegeben durch … seit …“ (ohne Knopf)', async () => {
+  it('alte Events der Fraktions-Apps entfallen; Übersicht zeigt „durch … seit …“ und Sperre bei DEFCON 1–3', async () => {
+    for (const ev of ['laptop_lspd_patrolClearance', 'laptop_fib_patrolClearance']) expect(handlers.has(ev), ev).toBe(false);
     AP.setDefconLevel(3, new Date(2026, 11, 14, 9, 30, 0));
+    await call('laptop_streifenapp_overview', 1);
+    expect(lastData<OvClearance>(1, 'laptop_streifenapp_setOverview')!.clearance).toMatchObject({ active: true, by: 'DEFCON 3', since: '14.12.2026 09:30', canManage: true, locked: true });
     await call('laptop_army_homeActive', 4);
-    const d = lastData<{ patrolClearance: { active: boolean; by: string; since: string; canManage: boolean } }>(4, 'laptop_army_setHomeActiveData')!;
-    expect(d.patrolClearance).toMatchObject({ active: true, by: 'DEFCON 3', since: '14.12.2026 09:30', canManage: false });
+    expect(lastData(4, 'laptop_army_setHomeActiveData')).not.toHaveProperty('patrolClearance');
   });
 });
 

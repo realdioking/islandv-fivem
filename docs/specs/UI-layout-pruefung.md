@@ -43,6 +43,7 @@ Nicht geändert (Bestand, kein Fehler): Handy-Listen `sp_phone_content_sub` sind
 ## 4. DEFCON nur in der eigenen Fraktions-App
 
 - Server `fraction/defcon.ts`: `DEFCON_APP_FRACTION` (LSPD→2, FIB→3, GOVERMENT→6, ARMY→7), `canSetDefconInApp(c, appFraktion)`.
+  **Abgelöst durch STREIFENDEFCON 16.12.2026:** nur noch `DEFCON_APP = 'STREIFENAPP'` (Streifen-App, Übersicht).
   Übersichten (`laptop/lspd.ts`, `laptop/fib.ts`, `laptop/state-app.ts`) liefern `canSetDefcon` nur, wenn die App-Fraktion
   die eigene ist → Leitung anderer Staatsfraktionen sieht in fremden Apps nur die Zahl (Einsicht bleibt).
 - Event `laptop_defcon_set(level, app)` – **Signatur erweitert** (zweiter Wert App-Kennung, `arg.str(16)`); fremde,

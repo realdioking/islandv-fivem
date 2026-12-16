@@ -7,7 +7,6 @@ import { db, type Row } from '../core/db';
 import { logFractionActivity } from '../core/gamelog';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
-import { world } from '../core/world';
 import { rankName } from '../interaction/documents';
 import { announceRankChange } from '../fraction/rank-names';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
@@ -78,7 +77,6 @@ export interface OverviewData {
   offduty: number;
   officers: MemberData[];
   leitstelle: string | null;
-  defconLevel: number;
 }
 
 export interface MemberListData {
@@ -188,7 +186,7 @@ export function fractionOverview(fractionId: number): OverviewData {
     else offduty++;
   }
   const ls = [...characters.values()].find((o) => o.fractionId === fractionId && o.duty && o.isLeitstelle);
-  return { duty, specialduty: 0, offduty, officers, leitstelle: ls ? fullName(ls) : null, defconLevel: world.defconLevel };
+  return { duty, specialduty: 0, offduty, officers, leitstelle: ls ? fullName(ls) : null }; // STREIFENDEFCON 16.12.2026: DEFCON und Army-Streifendienst nur noch in der Streifen-App (Übersicht)
 }
 
 const activeSuspend = (d: Date | null) => (d && d.getTime() > Date.now() ? suspendTime(d) : null);

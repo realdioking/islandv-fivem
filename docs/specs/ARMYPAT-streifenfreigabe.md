@@ -113,11 +113,11 @@ Speichern je Änderung in einer Transaktion, Schreibvorgänge in fester Reihenfo
 
 | Event | Richtung | Argumente | Prüfung |
 |---|---|---|---|
-| `laptop_lspd_patrolClearance` | Client → Server | `bool` (erteilen/entziehen) | SAPD, Rang, Dienst, Suspendierung, DEFCON; Ratenlimit cost 5 |
-| `laptop_fib_patrolClearance` | Client → Server | `bool` | FIB, sonst wie oben |
+| `laptop_streifenapp_clearance` | Client → Server | `bool` (erteilen/entziehen) | seit STREIFENDEFCON 16.12.2026 (Streifen-App, Übersicht): SAPD/FIB, Rang, Dienst, Suspendierung, DEFCON; Ratenlimit cost 5 |
+| ~~`laptop_lspd_patrolClearance`~~, ~~`laptop_fib_patrolClearance`~~ | – | – | **entfernt** (STREIFENDEFCON 16.12.2026) |
 | `laptop_army_acceptRequest` | Client → Server | `id, tag?` | neu: Tag „(SAPD)“ → PD-Notruf (Army, Dienst, Freigabe) |
 | `laptop_army_removeRequest` | Client → Server | `id, name?, tag?` | wie oben |
-| Übersichten LSPD/FIB/Army | Server → Client | + `patrolClearance` | `{ active, by, since, source, defconLevel, canManage, locked, minRank }` |
+| Streifen-Übersicht | Server → Client | `clearance` | `{ active, by, since, canManage, locked, minRank }` (vorher `patrolClearance` in den Übersichten LSPD/FIB/Army – entfernt) |
 
 ## Tests (`tests/army-patrol.test.ts`)
 
@@ -159,11 +159,14 @@ Migration rein additiv.
 - **Ratenlimit:** Event-Gewicht 5 (`core/events`) und 10 Sekunden Sperre je Charakter nach einer Ausrufung per Laptop
   (die Durchsage geht an alle Spieler).
 - **Aktualisierung:** `setDefconLevel` meldet jede tatsächliche Stufenänderung an Beobachter (`onDefconChanged`);
-  `fraction/defcon.ts` sendet daraufhin `laptop_defcon_update(level)` an alle Mitglieder der Staatsfraktionen. Das gilt
+  seit STREIFENDEFCON 16.12.2026 sendet `laptop/streifen-overview.ts` daraufhin die Übersicht an alle im Streifendienst
+  (vorher `laptop_defcon_update(level)` an die Staatsfraktionen – entfernt). Das gilt
   für Laptop, `/defcon` und die Uhrzeit-Automatik. Beim nächsten Öffnen kommt die Stufe ohnehin mit der Übersicht.
 
 ### Oberfläche
 
+- **Seit STREIFENDEFCON 16.12.2026:** Auswahl 1–5 nur noch in der Streifen-App (Übersicht, STREIFENAPP.vue); die folgenden
+  Kacheln der Fraktions-Apps sind entfernt (Beschreibung bleibt als Historie).
 - DEFCON-Kachel der Übersicht in `LSPD.vue`, `FIB.vue`, `GOVERMENT.vue`, `ARMY.vue`: Berechtigte (`canSetDefcon` in den
   Übersichtsdaten von `lspdOverview`, `fibOverview` und `state-app.ts overview`) sehen statt der Zahl die Knöpfe 1–5,
   die aktuelle Stufe ist hervorgehoben und gesperrt. Alle anderen sehen die Zahl wie bisher.
@@ -180,7 +183,7 @@ Migration rein additiv.
 |---|---|
 | `defcon.laptopMinRank` (Fraktionen, int 1–12, Standard 10) | Mindestrang für die DEFCON-Auswahl im Laptop |
 | `laptop_defcon_set(level 1–5)` Client → Server | Ausrufen aus der Übersicht (Weiterleitung `src/client/modules/laptop.ts`) |
-| `laptop_defcon_update(level)` Server → Client | neue Stufe an offene Staats-Apps (`setDefconLevel` der Komponente) |
+| ~~`laptop_defcon_update(level)`~~ | entfernt (STREIFENDEFCON 16.12.2026) – ersetzt durch `laptop_streifenapp_setOverview` |
 
 ### Tests (`tests/defcon-laptop.test.ts`)
 

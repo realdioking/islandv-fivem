@@ -105,18 +105,11 @@ export function initLaptop(): void {
     onEvent(`laptop_${pr}_setZones`, (d: unknown) => callComponent(comp, 'setZones', [str(d)], true));
   }
   forward('laptop_army_sendMessage');
-  // ARMYPAT 14.12.2026: Streifendienst-Freigabe der Army im LSPD-/FIB-Laptop erteilen/entziehen (server/fraction/army-patrol.ts)
-  forward('laptop_lspd_patrolClearance');
-  forward('laptop_fib_patrolClearance');
-  // DEFCON per Laptop 14.12.2026: Stufe in der Übersicht ausrufen (server/fraction/defcon.ts, Rechte serverseitig) und
-  // nach jeder Änderung die DEFCON-Kachel der offenen Staats-Apps aktualisieren
+  // STREIFENDEFCON 16.12.2026: DEFCON ausrufen und Army-Streifendienst erteilen/entziehen nur noch in der Streifen-App
+  // (Übersicht; server/fraction/defcon.ts, server/laptop/streifen-overview.ts). laptop_lspd_/laptop_fib_patrolClearance und
+  // laptop_defcon_update entfallen – die Übersicht kommt nach jeder Änderung neu (laptop_streifenapp_setOverview).
   forward('laptop_defcon_set');
-  manual.add('laptop_defcon_update');
-  onEvent('laptop_defcon_update', (level: unknown) => {
-    const n = Number(level);
-    if (!Number.isInteger(n) || n < 1 || n > 5) return;
-    for (const app of ['LSPD', 'FIB', 'GOVERMENT', 'ARMY']) callComponent(app, 'setDefconLevel', [n], true);
-  });
+  forward('laptop_streifenapp_clearance');
   // U.S. Army (army.js – im Original nie importiert, ARMY.vue nie eingebunden; jetzt erreichbar, siehe BUG-79)
   for (const a of ['homeActive', 'manageActive', 'gtf', 'fmedic', 'downrank', 'uprank', 'kick', 'addMember', 'prisonActive', 'servicesActive', 'acceptRequest', 'removeRequest']) forward(`laptop_army_${a}`);
   for (const [ev, method] of [['setHomeActiveData', 'setHomeActiveData'], ['setManageActive', 'setMemberManageAction'], ['setPrisonActive', 'setPrisonActive'], ['setServiceActive', 'setServiceActive']] as const) {

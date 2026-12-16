@@ -2,7 +2,10 @@ import { characterOf, characters, type Character } from '../character/character'
 import { onClient } from '../core/events';
 import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
-import { clearanceView } from '../fraction/army-patrol';
+import { clearanceView, onDefconChanged, onPatrolClearanceChanged, setManualClearance } from '../fraction/army-patrol';
+import { canSetDefcon } from '../fraction/defcon';
+import { isConnected } from '../core/player';
+import { arg } from '../../shared/validation';
 import { leitstelleNumberText } from '../fraction/core';
 import { isLeader } from '../fraction/member-rights';
 import { Fraction } from '../../shared/fractions';
@@ -34,7 +37,7 @@ export const OVERVIEW_ROWS: readonly number[] = [...STREIFEN_APP_FRACTIONS, OVER
 /** Anzahl im Dienst nur für FIB- und Special-Unit-Mitglieder sichtbar */
 export const OVERVIEW_RESTRICTED: readonly number[] = [Fraction.FIB, OVERVIEW_SPECIAL];
 
-type Viewer = Pick<Character, 'fractionId' | 'fracRank' | 'specialduty' | 'gtf'>;
+type Viewer = Pick<Character, 'fractionId' | 'fracRank' | 'specialduty' | 'gtf'> & Partial<Pick<Character, 'suspend'>>;
 
 /** Leitungen, die zusätzlich die Dienstzahl der Special Units sehen (Betreiber 16.12.2026: PD, FIB, GOV, Army) */
 export const OVERVIEW_SPECIAL_LEADERS: readonly number[] = [Fraction.SAPD, Fraction.FIB, Fraction.DOJ, Fraction.ARMY];
@@ -63,7 +66,18 @@ export interface OverviewRow {
 }
 export interface OverviewData {
   defcon: number;
-  clearance: { active: boolean; by: string; since: string };
+  /** STREIFENDEFCON 16.12.2026: Betrachter darf die DEFCON-Stufe ausrufen (fraction/defcon.ts, SAPD/FIB/GOV/Army ab Rang 10) */
+  canSetDefcon: boolean;
+  clearance: {
+    active: boolean;
+    by: string;
+    since: string;
+    /** Betrachter darf manuell erteilen/entziehen (army-patrol.ts: SAPD/FIB ab armyPatrol.manualMinRank) */
+    canManage: boolean;
+    /** Entzug gesperrt, weil DEFCON 1–3 die Freigabe hält */
+    locked: boolean;
+    minRank: number;
+  };
   rows: OverviewRow[];
 }
 
@@ -85,10 +99,11 @@ export function overviewRow(id: number, list: readonly Counted[], showCount = tr
 
 /** Daten der Übersicht für den Betrachter */
 export function overviewData(c: Viewer, list: readonly Counted[] = [...characters.values()]): OverviewData {
-  const v = clearanceView();
+  const v = clearanceView(c);
   return {
     defcon: world.defconLevel,
-    clearance: { active: v.active, by: v.by, since: v.since },
+    canSetDefcon: canSetDefcon({ fractionId: c.fractionId, fracRank: c.fracRank, suspend: c.suspend ?? null }),
+    clearance: { active: v.active, by: v.by, since: v.since, canManage: v.canManage, locked: v.locked, minRank: v.minRank },
     rows: OVERVIEW_ROWS.map((id) => overviewRow(id, list, seesDutyCount(c, id))),
   };
 }
@@ -99,6 +114,39 @@ export function sendStreifenOverview(p: IvPlayer, c: Character | undefined = cha
   p.triggerEvent('laptop_streifenapp_setOverview', JSON.stringify(overviewData(c)));
 }
 
+/**
+ * STREIFENDEFCON 16.12.2026: nach jeder Änderung von DEFCON oder Freigabe (Streifen-App, /defcon, Uhrzeit-Automatik)
+ * bekommen alle im Streifendienst die neue Übersicht (die App übernimmt sie nur, wenn sie offen ist). Beide Änderungen
+ * kommen bei einer DEFCON-Ausrufung zusammen – daher gebündelt in einem Durchlauf.
+ */
+let pushPending = false;
+export function pushStreifenOverviewToAll(): void {
+  for (const o of characters.values()) if (o.loaded && isConnected(o.player) && inStreifenService(o)) sendStreifenOverview(o.player, o);
+}
+function schedulePush(): void {
+  if (pushPending) return;
+  pushPending = true;
+  setTimeout(() => {
+    pushPending = false;
+    pushStreifenOverviewToAll();
+  }, 0);
+}
+
 export function registerStreifenOverview(): void {
   onClient('laptop_streifenapp_overview', [] as const, (p) => sendStreifenOverview(p));
+  // STREIFENDEFCON 16.12.2026: Army-Streifendienst manuell erteilen (true) / entziehen (false) – vorher in LSPD/FIB-App.
+  // Prüfung in army-patrol.ts (SAPD/FIB ab armyPatrol.manualMinRank, im Dienst, nicht suspendiert, DEFCON-Vorrang).
+  onClient(
+    'laptop_streifenapp_clearance',
+    [arg.bool()] as const,
+    (p, on) => {
+      const c = characterOf(p);
+      if (!c || !inStreifenService(c)) return;
+      setManualClearance(c, on);
+      sendStreifenOverview(p, c);
+    },
+    { cost: 5 }, // schreibt in die Datenbank und meldet an alle Army im Dienst – kein Dauerumschalten
+  );
+  onDefconChanged(() => schedulePush());
+  onPatrolClearanceChanged(() => schedulePush());
 }

@@ -3,7 +3,8 @@
 		<!-- TABLETAPPS 15.12.2026: eigene Tablet-App „Akten“ (vorher Reiter „Akte“ in LSPD/FIB/GOVERMENT/ARMY). Der App-Präfix
 		     (lspd/fib/GOVERMENT/army) kommt vom Server aus der Fraktion (server/laptop/service-apps.ts); jede Akten-Aktion prüft
 		     Fraktion und Dienst serverseitig erneut (laptop/akte.ts). AKTE.vue bleibt unverändert eingebunden. -->
-		<div class="dapp_comp_bg" :class="fractionId ? 'dapp_f' + fractionId : ''">
+		<!-- AKTEBLUE 16.12.2026: IslandV-Blau wie Streifen-/Einsatz-App (laptop_dienstapps.css .dapp_islandv), Kopfleiste in Fraktionsfarbe -->
+		<div class="dapp_comp_bg dapp_islandv" :class="fractionId ? 'dapp_f' + fractionId : ''">
 			<div class="dapp_comp_content_home">
 				<div class="dapp_comp_top_bar">
 					<div class="dapp_comp_title"><i class="fas fa-folder-open dapp_comp_logo"></i> Akten{{ label ? ' – ' + label : '' }}</div>

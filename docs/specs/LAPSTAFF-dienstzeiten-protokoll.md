@@ -30,6 +30,7 @@ Vue-2.7-Compiler geprüft).
 - Voller Text als Tooltip der Kachel (`patrolTitle`): „Freigegeben durch DEFCON 3 seit 14.12.2026 18:12 – Entzug erst ab
   DEFCON 4“ bzw. „Entzogen durch Max Muster (SAPD, Rang 9 Captain) seit …“.
 - Gemeinsame Texte: `ui/src/components/window/laptopApps/patrol-clearance-format.js` (keine Duplikate in drei Apps).
+  **Entfernt mit STREIFENDEFCON 16.12.2026** – die Kachel steht jetzt in der Streifen-App (Übersicht).
 - CSS: `ui/src/style/laptop_lspd.css` (von allen drei Apps eingebunden). Design „Neu“: `node scripts/gen-ui-theme.mjs`
   erzeugt `theme/gen/laptop_lspd.css` (success/danger aus der Palette). `--check` meldet „Theme aktuell“.
 - Server unverändert (PatrolClearanceView aus `fraction/army-patrol.ts`).

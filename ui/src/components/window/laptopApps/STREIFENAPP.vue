@@ -35,11 +35,22 @@
 								<div class="so_card_head"><i class="fas fa-shield-alt"></i> Streifendienstfreigabe</div>
 								<div class="so_card_value">{{ overview.clearance.active ? "Erteilt" : "Nicht erteilt" }}</div>
 								<div class="so_card_sub">{{ overview.clearance.by }}<template v-if="overview.clearance.since"> · seit {{ overview.clearance.since }}</template></div>
+								<!-- STREIFENDEFCON 16.12.2026: manuell erteilen/entziehen (vorher LSPD/FIB-App); Server prüft Fraktion, Rang, Dienst, DEFCON -->
+								<div v-if="overview.clearance.canManage" class="so_actions">
+									<button v-if="!overview.clearance.active" type="button" class="so_btn so_btn_on" @click="setClearance(true)"><i class="fas fa-check"></i> Manuell erteilen</button>
+									<button v-else-if="!overview.clearance.locked" type="button" class="so_btn so_btn_off" @click="setClearance(false)"><i class="fas fa-times"></i> Entziehen</button>
+									<span v-else class="so_lock"><i class="fas fa-lock"></i> Automatisch durch DEFCON {{ overview.defcon }} – Entzug erst ab DEFCON 4</span>
+								</div>
 							</div>
 							<div class="so_card" :class="'so_defcon' + overview.defcon">
 								<div class="so_card_head"><i class="fas fa-exclamation-triangle"></i> DEFCON-Stufe</div>
 								<div class="so_card_value">DEFCON {{ overview.defcon }}</div>
 								<div class="so_card_sub">{{ defconText(overview.defcon) }}</div>
+								<!-- STREIFENDEFCON 16.12.2026: Stufe ausrufen (vorher in den Fraktions-Apps); Bestätigung, Server prüft Rang 10+ -->
+								<div v-if="overview.canSetDefcon" class="so_actions so_defcon_row">
+									<button v-for="lvl in defconLevels" :key="lvl" type="button" class="so_lvl" :class="['so_lvl' + lvl, { so_lvl_active: lvl === overview.defcon }]"
+										:disabled="lvl === overview.defcon" :title="lvl === overview.defcon ? 'Aktuelle Stufe' : 'DEFCON ' + lvl + ' ausrufen'" @click="defconConfirm = lvl">{{ lvl }}</button>
+								</div>
 							</div>
 						</div>
 						<div class="so_table">
@@ -52,6 +63,17 @@
 								<span class="so_col_name">{{ r.label }}</span>
 								<span class="so_col_ls" :class="r.leitstelle ? 'so_on' : 'so_off'"><i class="fas fa-circle so_dot"></i> {{ r.leitstelle ? "Aktiv" : "Inaktiv" }}<span v-if="r.number" class="so_ls_num">({{ r.number }})</span></span>
 								<span class="so_col_num" :class="{ so_hidden: r.duty === null }" :title="r.duty === null ? 'Nur für Berechtigte sichtbar' : ''">{{ r.duty === null ? "–" : r.duty }}</span>
+							</div>
+						</div>
+						<!-- Bestätigung DEFCON (erst „Ausrufen“ sendet laptop_defcon_set) -->
+						<div v-if="defconConfirm" class="so_modal" @click.self="defconConfirm = 0">
+							<div class="so_modal_box">
+								<div class="so_modal_title">DEFCON ausrufen</div>
+								<div class="so_modal_text">{{ defconConfirmText(defconConfirm) }}</div>
+								<div class="so_modal_btns">
+									<button type="button" class="so_btn so_btn_on" @click="confirmDefcon()">DEFCON {{ defconConfirm }} ausrufen</button>
+									<button type="button" class="so_btn" @click="defconConfirm = 0">Abbrechen</button>
+								</div>
 							</div>
 						</div>
 						<div class="so_foot">
@@ -87,6 +109,7 @@
 	import Windows from "../../windows.js"
 	import STREIFEN from "./STREIFEN.vue"
 	import { appStreifen, ownStreifenCount } from "./streifen-partner.js"
+	import { DEFCON_LEVELS, defconConfirmText } from "./defcon-format.js" // STREIFENDEFCON 16.12.2026
 
 	/** SPECIAL-Verwaltung 15.12.2026: Kennung der Ansicht „Special Units“ (server/laptop/service-apps.ts SPECIAL_STREIFEN_CONTEXT) */
 	const SPECIAL_CONTEXT = 99
@@ -114,6 +137,9 @@
 				showEditModal: false,
 				/** STREIFENOVERVIEW 16.12.2026: Reiter „Übersicht“ und Daten vom Server (laptop_streifenapp_setOverview); Startseite (Betreiber) */
 				showOverview: true,
+				/** STREIFENDEFCON 16.12.2026: Knöpfe 1–5 und Stufe im Bestätigungsdialog (0 = zu) */
+				defconLevels: DEFCON_LEVELS,
+				defconConfirm: 0,
 				overview: null
 			}
 		},
@@ -201,7 +227,7 @@
 			refreshOverview() {
 				if (this.hasMp()) mp.trigger("laptop_streifenapp_overview")
 			},
-			/** laptop_streifenapp_setOverview: { defcon, clearance: { active, by, since }, rows: [{ id, label, online, duty, leitstelle, number }] } */
+			/** laptop_streifenapp_setOverview: { defcon, canSetDefcon, clearance: { active, by, since, canManage, locked, minRank }, rows: [{ id, label, duty, leitstelle, number }] } */
 			setOverview(json) {
 				let d
 				try {
@@ -211,6 +237,17 @@
 				}
 				if (!d || !Array.isArray(d.rows) || !d.clearance) return
 				this.overview = d
+			},
+			defconConfirmText,
+			/** Bestätigt: Server prüft Fraktion (SAPD/FIB/GOV/Army), Rang (defcon.laptopMinRank), Suspendierung, Stufe */
+			confirmDefcon() {
+				const level = this.defconConfirm
+				this.defconConfirm = 0
+				if (level && this.hasMp()) mp.trigger("laptop_defcon_set", level, "STREIFENAPP")
+			},
+			/** Army-Streifendienst manuell erteilen (true) / entziehen (false) – laptop_streifenapp_clearance */
+			setClearance(on) {
+				if (this.hasMp()) mp.trigger("laptop_streifenapp_clearance", on)
 			},
 			defconText(level) {
 				return ["", "Höchste Alarmstufe", "Erhöhte Alarmstufe", "Erhöhte Bereitschaft", "Normale Bereitschaft", "Normalzustand"][level] || ""
@@ -257,7 +294,7 @@
 				// Browser-Vorschau ohne Server: eine Ansicht, leere Liste
 				this.setContexts({ ownFraction: 2, current: 2, contexts: [{ id: 2, label: "SAPD" }] })
 				// STREIFENOVERVIEW: Beispieldaten für die Vorschau (Leitung: FIB und Special Units sichtbar)
-				this.setOverview({ defcon: 3, clearance: { active: true, by: "DEFCON 3", since: "16.12.2026 18:42" }, rows: [
+				this.setOverview({ defcon: 4, canSetDefcon: true, clearance: { active: false, by: "DEFCON 4", since: "16.12.2026 18:42", canManage: true, locked: false, minRank: 8 }, rows: [
 					{ id: 1, label: "SAMD", duty: 4, leitstelle: true, number: "914" },
 					{ id: 2, label: "SAPD", duty: 11, leitstelle: true, number: "911" },
 					{ id: 3, label: "FIB", duty: null, leitstelle: false, number: "912" },
@@ -297,6 +334,28 @@
 	.so_defcon3 { border-left-color: #b99c2c; } .so_defcon3 .so_card_value { color: #fec627; }
 	.so_defcon4 { border-left-color: #4f99c3; } .so_defcon4 .so_card_value { color: #8cc3e3; }
 	.so_defcon5 { border-left-color: #4f826f; } .so_defcon5 .so_card_value { color: #8cc5b0; }
+	/* STREIFENDEFCON 16.12.2026: Aktionen in den Karten und Bestätigungsdialog */
+	.so_actions { margin-top: 1vh; display: flex; align-items: center; gap: 0.6vh; flex-wrap: wrap; }
+	.so_btn { background: rgba(0, 0, 0, 0.35); color: rgba(255, 255, 255, 0.85); border: 0; border-radius: 0.3vh; padding: 0.6vh 1.2vh; font-size: 1.15vh; cursor: pointer; }
+	.so_btn i { margin-right: 0.4vh; }
+	.so_btn:hover { background: rgba(0, 0, 0, 0.55); color: #fff; }
+	.so_btn_on { background: rgba(79, 130, 111, 0.8); color: #fff; }
+	.so_btn_on:hover { background: rgba(79, 130, 111, 1); }
+	.so_btn_off { background: rgba(130, 79, 79, 0.8); color: #fff; }
+	.so_btn_off:hover { background: rgba(130, 79, 79, 1); }
+	.so_lock { font-size: 1.1vh; color: rgba(255, 255, 255, 0.45); }
+	.so_lvl { width: 3.4vh; height: 3vh; border: 0; border-radius: 0.3vh; background: rgba(0, 0, 0, 0.35); color: rgba(255, 255, 255, 0.8); font-weight: bold; font-size: 1.3vh; cursor: pointer; }
+	.so_lvl:hover:not(:disabled) { background: rgba(0, 0, 0, 0.6); color: #fff; }
+	.so_lvl:disabled { cursor: default; }
+	.so_lvl_active.so_lvl1 { background: #c0392b; } .so_lvl_active.so_lvl2 { background: #d35400; } .so_lvl_active.so_lvl3 { background: #b99c2c; }
+	.so_lvl_active.so_lvl4 { background: #2f6f93; } .so_lvl_active.so_lvl5 { background: #4f826f; }
+	.so_lvl_active { color: #fff; }
+	/* Bezug: App-Fenster (nächster positionierte Vorfahr), damit der Dialog mittig im sichtbaren Bereich steht */
+	.so_modal { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: 20; }
+	.so_modal_box { background: rgba(26, 27, 31, 0.98); border-radius: 0.5vh; padding: 2vh 2.4vh; min-width: 40vh; box-shadow: 0 0.5vh 2vh rgba(0, 0, 0, 0.5); }
+	.so_modal_title { font-size: 1.6vh; font-weight: bold; margin-bottom: 1vh; }
+	.so_modal_text { font-size: 1.25vh; color: rgba(255, 255, 255, 0.7); margin-bottom: 1.6vh; }
+	.so_modal_btns { display: flex; gap: 0.8vh; justify-content: flex-end; }
 	.so_table { background: rgba(0, 0, 0, 0.3); border-radius: 0.5vh; overflow: hidden; }
 	.so_row { display: flex; align-items: center; padding: 1vh 1.8vh; font-size: 1.35vh; border-bottom: 0.1vh dashed rgba(255, 255, 255, 0.08); }
 	.so_row:last-child { border-bottom: 0; }
@@ -321,6 +380,15 @@
 	body.theme-new .so_card_head, body.theme-new .so_card_sub, body.theme-new .so_foot, body.theme-new .so_ls_num { color: var(--iv-muted); }
 	body.theme-new .so_refresh { background: var(--iv-surface-2); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-s); color: var(--iv-text); }
 	body.theme-new .so_refresh:hover { border-color: rgb(var(--iv-accent-rgb)); }
+	body.theme-new .so_btn, body.theme-new .so_lvl { background: var(--iv-surface-2); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-s); color: var(--iv-text); }
+	body.theme-new .so_btn:hover, body.theme-new .so_lvl:hover:not(:disabled) { border-color: rgb(var(--iv-accent-rgb)); }
+	body.theme-new .so_btn_on { background: rgba(79, 130, 111, 0.85); color: #fff; }
+	body.theme-new .so_btn_off { background: rgba(130, 79, 79, 0.85); color: #fff; }
+	body.theme-new .so_lvl_active { color: #fff; border-color: transparent; }
+	body.theme-new .so_lvl_active.so_lvl1 { background: #c0392b; } body.theme-new .so_lvl_active.so_lvl2 { background: #d35400; } body.theme-new .so_lvl_active.so_lvl3 { background: #b99c2c; }
+	body.theme-new .so_lvl_active.so_lvl4 { background: #2f6f93; } body.theme-new .so_lvl_active.so_lvl5 { background: #4f826f; }
+	body.theme-new .so_modal_box { background: var(--iv-surface); border: 1px solid var(--iv-border); border-radius: var(--iv-radius); }
+	body.theme-new .so_modal_text { color: var(--iv-muted); }
 	.dapp_fspecial {
 		--streifen-primary-color: #151515;
 		--streifen-primary-rgba: rgba(21, 21, 21, 0.7);

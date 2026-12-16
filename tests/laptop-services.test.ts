@@ -149,7 +149,7 @@ describe('LSMC', () => {
     medic.player.setShared('funkKanal', 0);
     await call('laptop_lsmc_homeActive', 8);
     const d = lastData(8, 'laptop_lsmc_setHomeActiveData') as Record<string, unknown>;
-    expect(Object.keys(d)).toEqual(['duty', 'specialduty', 'offduty', 'officers', 'leitstelle', 'defconLevel']);
+    expect(Object.keys(d)).toEqual(['duty', 'specialduty', 'offduty', 'officers', 'leitstelle']); // STREIFENDEFCON 16.12.2026: ohne defconLevel
     expect(d).toMatchObject({ duty: 1, offduty: 1, leitstelle: 'Chief Test' });
     expect((d.officers as unknown[])[0]).toEqual({ id: '01', dutyrank: null, name: 'Chief Test', rank: 11, rankname: 'Medical Director', phone: 5551, duty: true, codename: null, funkChannel: '7' });
     expect((d.officers as { funkChannel: string }[])[1]!.funkChannel).toBe('Aus');

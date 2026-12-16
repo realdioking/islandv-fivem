@@ -1001,6 +1001,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Chat (T) öffnet oben mittig; Ansagen oben bleiben lesbar
 - [ ] Ohne Spielerangabe gilt man selbst: /sf 2 13, /heal, /revive, /giveitem 50 2, /setdim 5, /dienstnummer 123
 
+## 71. DEFCON und Freigabe in der Streifen-App, Akten-App blau (16.12.2026)
+
+- [ ] Streifen-App → Übersicht als SAPD/FIB/GOV/Army ab Rang 10: Knöpfe 1–5, Klick öffnet Bestätigung, „Ausrufen“ setzt DEFCON und Durchsage
+- [ ] Unter Rang 10 bzw. SAMD/DMV: keine Knöpfe, nur Anzeige
+- [ ] DEFCON 4/5 und Freigabe inaktiv: SAPD/FIB ab Rang 8 im Dienst sehen „Manuell erteilen“; Army erhält die Meldung
+- [ ] Manuell erteilt: „Entziehen“ sichtbar und wirksam; bei DEFCON 1–3 statt Knopf der Hinweis „Entzug erst ab DEFCON 4“
+- [ ] Offene Übersicht eines zweiten Spielers aktualisiert sich nach Änderung (auch /defcon)
+- [ ] Fraktions-Apps SAPD, FIB, GOV, Army, SAMD, DMV, Special Units: keine DEFCON- oder Streifendienst-Kachel mehr, Übersicht sonst unverändert
+- [ ] Akten-App: IslandV-Blau, Kopfleiste in Fraktionsfarbe; beide Designs
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

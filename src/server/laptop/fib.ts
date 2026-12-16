@@ -7,7 +7,6 @@ import { hooks } from '../core/hooks';
 import { notify } from '../core/notify';
 import { scaledSetting, SECONDS_MS } from '../core/tuning';
 import type { IvPlayer } from '../core/player';
-import { world } from '../core/world';
 import { endCivilduty } from '../fraction/core';
 import {
   actorOf,
@@ -23,8 +22,6 @@ import {
 } from '../fraction/suspension';
 import { registerFibSuspension } from './fib-suspension';
 import { denyManage } from './staff';
-import { clearanceView, setManualClearance } from '../fraction/army-patrol';
-import { canSetDefconInApp } from '../fraction/defcon';
 import { medicCalls } from '../death/medic-calls';
 import { onServiceCallsChanged, serviceCalls, serviceCallsChanged } from '../phone/service';
 import { arg } from '../../shared/validation';
@@ -135,7 +132,7 @@ export function fibOverview(c: Character): OverviewData | null {
     }
     if (t.fractionId === FIB && t.specialduty) specialduty++;
   }
-  return { duty, specialduty, offduty, officers, leitstelle: leitstelleName(FIB), defconLevel: world.defconLevel, patrolClearance: clearanceView(c), canSetDefcon: canSetDefconInApp(c, FIB) }; // ARMYPAT 14.12.2026; DEFCON per Laptop 14.12.2026; UI-Layoutprüfung 15.12.2026: nur eigene App
+  return { duty, specialduty, offduty, officers, leitstelle: leitstelleName(FIB) }; // STREIFENDEFCON 16.12.2026: DEFCON und Army-Streifendienst nur noch in der Streifen-App (Übersicht)
 }
 
 /* ------------------------------------------------------------------ */
@@ -384,19 +381,7 @@ export function registerLaptopFib(): void {
       if (data) p.triggerEvent('laptop_fib_setHomeActiveData', JSON.stringify(data));
     }),
   );
-  // ARMYPAT 14.12.2026: Streifendienst-Freigabe der Army erteilen (true) / entziehen (false) – Prüfung in army-patrol.ts
-  // (FIB ab armyPatrol.manualMinRank, im Dienst, nicht suspendiert, DEFCON-Vorrang); danach Übersicht neu senden
-  onClient(
-    'laptop_fib_patrolClearance',
-    [arg.bool()] as const,
-    withChar((p, c, on) => {
-      if (c.fractionId !== FIB) return;
-      setManualClearance(c, on);
-      const data = fibOverview(c);
-      if (data) p.triggerEvent('laptop_fib_setHomeActiveData', JSON.stringify(data));
-    }),
-    { cost: 5 }, // schreibt in die Datenbank und meldet an alle Army im Dienst – kein Dauerumschalten
-  );
+  // STREIFENDEFCON 16.12.2026: laptop_fib_patrolClearance entfällt – Freigabe in der Streifen-App (laptop_streifenapp_clearance)
   onClient('laptop_fib_fibMostWanted', [], withChar(async (p, c) => p.triggerEvent('laptop_fib_setfibMostWanted', JSON.stringify(await mostWanted(c)))));
   onClient('laptop_fib_locatePlayer', [name] as const, withChar(locatePlayer));
   onClient('laptop_fib_locateCharacter', [ID] as const, withChar(locateCharacter));

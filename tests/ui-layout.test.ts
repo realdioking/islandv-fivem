@@ -49,8 +49,11 @@ describe('Kacheln der Fraktions-Apps', () => {
     }
   });
 
-  it('Army-Streifendienst-Kachel: Status und Knopf brechen um statt links abgeschnitten zu werden', () => {
-    expect(rule(style('laptop_lspd.css'), '.lspd_patrol_row')).toContain('flex-wrap: wrap;');
+  it('Army-Streifendienst/DEFCON (seit STREIFENDEFCON 16.12.2026 in der Streifen-App): Knöpfe brechen um, Dialog nicht fixed', () => {
+    const vue = readFileSync('ui/src/components/window/laptopApps/STREIFENAPP.vue', 'utf8');
+    expect(vue).toMatch(/\.so_actions \{[^}]*flex-wrap: wrap;/);
+    expect(vue).toMatch(/\.so_modal \{ position: absolute;/);
+    expect(style('laptop_lspd.css')).not.toContain('.lspd_patrol_row');
   });
 });
 

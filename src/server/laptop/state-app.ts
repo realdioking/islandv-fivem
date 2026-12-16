@@ -8,13 +8,11 @@ import { onClient } from '../core/events';
 import { logFractionActivity } from '../core/gamelog';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
-import { world } from '../core/world';
 import { capExemptRank, isFmedicCapReached, releaseFractionRoles } from '../fraction/core';
 import { rankName } from '../interaction/documents';
 import { actorOf, fractionCodename, releaseServiceIdentity, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
 import { onServiceCallsChanged, serviceCalls, serviceCallsChanged } from '../phone/service';
-import { clearanceView, isArmyPatrolActive, onPatrolClearanceChanged } from '../fraction/army-patrol';
-import { canSetDefconInApp } from '../fraction/defcon';
+import { isArmyPatrolActive, onPatrolClearanceChanged } from '../fraction/army-patrol';
 import { arg } from '../../shared/validation';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import * as akte from './akte';
@@ -151,8 +149,7 @@ export function createStateApp(cfg: StateAppConfig) {
       else offduty++;
     }
     const leit = [...characters.values()].find((o) => o.fractionId === F && o.duty && o.isLeitstelle);
-    const base = { duty, specialduty: 0, offduty, officers, leitstelle: leit ? fullName(leit) : null, defconLevel: world.defconLevel, canSetDefcon: canSetDefconInApp(c, F) }; // DEFCON per Laptop 14.12.2026; UI-Layoutprüfung 15.12.2026: nur in der eigenen Fraktions-App
-    return cfg.patrol ? { ...base, patrolClearance: clearanceView(c) } : base; // ARMYPAT 14.12.2026
+    return { duty, specialduty: 0, offduty, officers, leitstelle: leit ? fullName(leit) : null }; // STREIFENDEFCON 16.12.2026: DEFCON und Army-Streifendienst nur noch in der Streifen-App (Übersicht)
 
   }
   function homeActive(p: IvPlayer, c: Character): void {
@@ -473,10 +470,7 @@ export function createStateApp(cfg: StateAppConfig) {
       onServiceCallsChanged((kind) => {
         if (kind === 'lspd' && isArmyPatrolActive()) pushServices();
       });
-      onPatrolClearanceChanged(() => {
-        pushServices();
-        for (const o of members()) if (o.duty) homeActive(o.player, o);
-      });
+      onPatrolClearanceChanged(() => pushServices()); // STREIFENDEFCON: Freigabe-Kachel entfällt, nur Einsätze neu
     }
 
     // Zentral: Akte, Kennzeichen, Rundmeldungen/Sperrzonen/Szenarien

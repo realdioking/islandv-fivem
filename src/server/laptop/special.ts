@@ -3,7 +3,6 @@ import { characterOf, characters, type Character } from '../character/character'
 import { db } from '../core/db';
 import { onClient } from '../core/events';
 import type { IvPlayer } from '../core/player';
-import { world } from '../core/world';
 import { rankName } from '../interaction/documents';
 import { fractionCodename, fractionCodenameFromRow } from '../fraction/service-identity';
 import {
@@ -126,7 +125,7 @@ export function specialOverview(): OverviewData {
     } else offduty++;
   }
   const ls = [...characters.values()].find((o) => o.duty && o.specialduty && o.isLeitstelle);
-  return { duty, specialduty, offduty, officers, leitstelle: ls ? fullName(ls) : null, defconLevel: world.defconLevel };
+  return { duty, specialduty, offduty, officers, leitstelle: ls ? fullName(ls) : null }; // STREIFENDEFCON 16.12.2026: DEFCON und Army-Streifendienst nur noch in der Streifen-App (Übersicht)
 }
 
 /** Verwaltungsliste: Mitglied + Fraktion (für die Codename-Bearbeitung) */

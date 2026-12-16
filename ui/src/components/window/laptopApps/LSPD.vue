@@ -78,47 +78,7 @@
 								</div>
 								<!-- Bereich Ende -->
 
-								<!-- Bereich Anfang DEFCON (DEFCON per Laptop 14.12.2026: Berechtigte – SAPD/FIB/Regierung/Army ab defcon.laptopMinRank – sehen die
-								     Auswahl 1–5 mit Bestätigungsdialog; Prüfung serverseitig in fraction/defcon.ts; Kachelgröße wie bisher, Muster lspd_patrol_tile) -->
-								<div class="lspd_comp_db_tile" :class="{ lspd_patrol_tile: lspdOverview.canSetDefcon }">
-									<div class="lspd_comp_db_info">DEFCON:</div>
-									<div v-if="lspdOverview.canSetDefcon" class="lspd_defcon_row">
-										<button v-for="lvl in defconLevels" :key="lvl" type="button" class="lspd_defcon_btn"
-											:class="{ lspd_defcon_btn_active: lvl === defconCurrent(lspdOverview) }" :disabled="lvl === defconCurrent(lspdOverview)"
-											:title="lvl === defconCurrent(lspdOverview) ? 'Aktuelle Stufe' : 'DEFCON ' + lvl + ' ausrufen'" @click="askDefcon(lvl)">{{ lvl }}</button>
-									</div>
-									<div v-else class="lspd_comp_db_value_l">
-										{{ lspdOverview.defconLevel != null ? lspdOverview.defconLevel : 3 }}
-									</div>
-								</div>
-								<!-- Modal DEFCON-Bestätigung (DEFCON per Laptop 14.12.2026): erst „Ausrufen“ sendet laptop_defcon_set -->
-								<div v-if="defconConfirm" class="lspd_modal_overlay" @click.self="cancelDefcon">
-									<div class="lspd_modal_suspend">
-										<div class="lspd_modal_title">DEFCON ausrufen</div>
-										<div class="lspd_defcon_confirm_text">{{ defconConfirmText(defconConfirm) }}</div>
-										<div class="lspd_modal_buttons">
-											<button type="button" class="lspd_defcon_confirm_btn" @click="confirmDefcon">DEFCON {{ defconConfirm }} ausrufen</button>
-											<button type="button" class="lspd_modal_btn_cancel" @click="cancelDefcon">Abbrechen</button>
-										</div>
-									</div>
-								</div>
-								<!-- Bereich Ende -->
-								
-								<!-- Bereich Anfang Army-Streifendienst (ARMYPAT 14.12.2026; LAPSTAFF 14.12.2026: Kachel wie LEITSTELLE/DEFCON – Inhalt bleibt innerhalb, voller Text als Tooltip) -->
-								<div class="lspd_comp_db_tile lspd_patrol_tile" v-if="lspdOverview.patrolClearance" :title="patrolTitle(lspdOverview.patrolClearance)">
-									<div class="lspd_comp_db_info">Army-Streifendienst:</div>
-									<div class="lspd_patrol_row">
-										<span class="lspd_patrol_status" :class="lspdOverview.patrolClearance.active ? 'lspd_patrol_on' : 'lspd_patrol_off'">{{ patrolStatus(lspdOverview.patrolClearance) }}</span>
-										<!-- Erteilen/Entziehen ab Rang 8 im Dienst – Prüfung serverseitig (fraction/army-patrol.ts) -->
-										<template v-if="lspdOverview.patrolClearance.canManage">
-											<button v-if="!lspdOverview.patrolClearance.active" @click="setPatrolClearance(true)" type="button" class="lspd_patrol_btn lspd_patrol_btn_on">Erteilen</button>
-											<button v-else-if="!lspdOverview.patrolClearance.locked" @click="setPatrolClearance(false)" type="button" class="lspd_patrol_btn lspd_patrol_btn_off">Entziehen</button>
-											<i v-else class="fas fa-lock lspd_patrol_lock" title="Entzug erst ab DEFCON 4"></i>
-										</template>
-									</div>
-									<div class="lspd_patrol_sub">{{ patrolShort(lspdOverview.patrolClearance) }}</div>
-								</div>
-								<!-- Bereich Ende -->
+								<!-- STREIFENDEFCON 16.12.2026: Kacheln DEFCON und Army-Streifendienst entfernt – beides in der Streifen-App (Übersicht) -->
 
 							</div>
 
@@ -302,8 +262,6 @@
     import { suspendBadge, suspendTitle } from "./suspension-format.js"
     import SuspendDialog from "./SuspendDialog.vue"
     import Windows from "../../windows.js"
-    import { DEFCON_LEVELS, defconConfirmText, defconCurrent, withDefconLevel } from "./defcon-format.js" // DEFCON per Laptop 14.12.2026
-    import { patrolShort, patrolStatus, patrolTitle } from "./patrol-clearance-format.js" // LAPSTAFF 14.12.2026
     import MemberRights from "./MemberRights.vue"
     import MemberServiceNumber from "./MemberServiceNumber.vue"
     import IslapicAccessButton from "./IslapicAccessButton.vue"
@@ -332,8 +290,6 @@
 		},
 		data() {
 			return {
-				defconLevels: DEFCON_LEVELS, // DEFCON per Laptop 14.12.2026: Knöpfe der DEFCON-Kachel
-				defconConfirm: 0, // Stufe im Bestätigungsdialog (0 = geschlossen)
 				choice: 'homeActive', // Home is chosen by default
 				allowSwitch: true,
 				userFractionID: null, // Wird vom Backend gesetzt
@@ -393,28 +349,6 @@
 			}
 		},
 		methods: {
-			defconConfirmText, // DEFCON per Laptop 14.12.2026 (defcon-format.js)
-			defconCurrent,
-			// Knopf 1–5: Bestätigungsdialog öffnen (aktuelle Stufe ist gesperrt)
-			askDefcon: function (level) {
-			    if (level !== this.defconCurrent(this.lspdOverview)) this.defconConfirm = level
-			},
-			cancelDefcon: function () {
-			    this.defconConfirm = 0
-			},
-			// Bestätigt: Server prüft Fraktion, Rang (defcon.laptopMinRank), Suspendierung und Stufe; Durchsage an alle Spieler
-			confirmDefcon: function () {
-			    const level = this.defconConfirm
-			    this.defconConfirm = 0
-			    if (level) mp.trigger('laptop_defcon_set', level, 'LSPD') // UI-Layoutprüfung 15.12.2026: App-Kennung – Server erlaubt nur die eigene Fraktions-App
-			},
-			// laptop_defcon_update: neue Stufe nach Laptop, /defcon oder Uhrzeit-Automatik
-			setDefconLevel: function (level) {
-			    this.lspdOverview = withDefconLevel(this.lspdOverview, level)
-			},
-			patrolShort, // LAPSTAFF 14.12.2026: Kachel „Army-Streifendienst“ (patrol-clearance-format.js)
-			patrolStatus,
-			patrolTitle,
 			// Notruf mit mitgesendeter Nummer: Anrufer direkt über das eigene Handy anrufen (12.12.2026)
 			callable(call) { return /^\d+$/.test(String(call.phone || '')) },
 			callEmergency(call) { if (this.callable(call)) this.$callPhone(call.phone) },
@@ -447,10 +381,6 @@
 			},
 			setOverview: function (data) {
 				this.lspdOverview = JSON.parse(JSON.stringify(data))
-			},
-			// ARMYPAT 14.12.2026: Army-Streifendienst erteilen (true) / entziehen (false); Server prüft Rang, Dienst und DEFCON
-			setPatrolClearance: function (on) {
-				mp.trigger('laptop_lspd_patrolClearance', on)
 			},
 			setServiceActive: function (data) {
 				this.lspdEmergency = JSON.parse(JSON.stringify(data))

@@ -98,8 +98,24 @@ der Streifen-App. Server `src/server/laptop/streifen-overview.ts`, Fenster `STRE
 den Ansichten, beide Designs).
 
 - Events: Client → Server `laptop_streifenapp_overview` (ohne Argumente, nur im Streifendienst beantwortet);
-  Server → Client `laptop_streifenapp_setOverview(json)` – `{ defcon, clearance: { active, by, since }, rows: [{ id,
-  label, online, duty, leitstelle, number }] }`. Zusätzlich beim Öffnen der App gesendet.
+  Server → Client `laptop_streifenapp_setOverview(json)` – `{ defcon, canSetDefcon, clearance: { active, by, since,
+  canManage, locked, minRank }, rows: [{ id, label, duty, leitstelle, number }] }`. Zusätzlich beim Öffnen der App gesendet.
+- **STREIFENDEFCON 16.12.2026** (Betreiber: DEFCON und Freigabe aus den Fraktions-Apps in die Streifen-App):
+  - DEFCON ausrufen: Knöpfe 1–5 in der DEFCON-Karte, nur bei `canSetDefcon` (fraction/defcon.ts: SAPD/FIB/GOV/Army ab
+    `defcon.laptopMinRank` 10, nicht suspendiert). Bestätigungsdialog, dann `laptop_defcon_set(level, "STREIFENAPP")`.
+    Der Server nimmt nur noch die Kennung `STREIFENAPP` an (`DEFCON_APP`) und schickt danach die Übersicht zurück.
+  - Army-Streifendienst: `laptop_streifenapp_clearance(bool)` (cost 5, nur im Streifendienst) → `setManualClearance`
+    (army-patrol.ts: SAPD/FIB ab `armyPatrol.manualMinRank` 8, im Dienst, nicht suspendiert; Entzug gesperrt, solange
+    DEFCON 1–3 die Freigabe hält). Knopf „Manuell erteilen“ bei inaktiver Freigabe, „Entziehen“ bei manueller Freigabe,
+    sonst Hinweis mit Schloss.
+  - Aktualisierung: `onDefconChanged` und `onPatrolClearanceChanged` → einmal gebündelt (setTimeout 0)
+    `laptop_streifenapp_setOverview` an alle im Streifendienst. Ersetzt `laptop_defcon_update`.
+  - Entfernt: DEFCON-Kacheln in LSPD/FIB/GOVERMENT/ARMY/LSMC/SPECIAL/DRIVING, Kachel „Army-Streifendienst“ in LSPD/FIB/ARMY,
+    Felder `defconLevel`/`canSetDefcon`/`patrolClearance` der Fraktions-Übersichten, Events
+    `laptop_lspd_patrolClearance`/`laptop_fib_patrolClearance`/`laptop_defcon_update`, `patrol-clearance-format.js`,
+    Stile `lspd_patrol_*`/`lspd_defcon_*`.
+- **AKTEBLUE 16.12.2026:** Akten-App (AKTEAPP.vue) mit `.dapp_islandv` wie Streifen-/Einsatz-App; Akzentfarbe der
+  Texte in AKTE.vue über `--akte-accent` (#a2c1d8). Die FIB-App nutzt laptop_akte.css mit und behält #4f99c3.
 - Zeilen: SAMD, SAPD, FIB, DMV, GOV, U.S.ARMY, Special Units (99). FIB und Special Units nur für Special Duty und Leitung
   (Rang ≥ 10, member-rights.ts isLeader); die eigene Fraktion sieht jeder.
 - Zählung: online = Charaktere der Fraktion online, „im Dienst“ = davon im Dienst; Special Units: Unit-Mitglieder (gtf)

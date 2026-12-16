@@ -106,9 +106,9 @@ body.theme-new #laptop .dapp_comp_nav_item.dapp_nav_active {
 
 /*
  * IVBLUE 16.12.2026 (Betreiber: Einsatz- und Streifen-App im IslandV-Blau wie Support, Marktplatz, Justiz statt SAPD-Blau):
- * Klasse dapp_islandv am Rahmen (STREIFENAPP.vue, EINSATZAPP.vue). Hintergrund und Reiterleiste wie laptop_support.css
+ * Klasse dapp_islandv am Rahmen (STREIFENAPP.vue, EINSATZAPP.vue, seit AKTEBLUE 16.12.2026 auch AKTEAPP.vue). Hintergrund und Reiterleiste wie laptop_support.css
  * (#4f6c82 auf rgba(26, 27, 31)); die Kopfleiste ist IslandV-Blau, solange keine Fraktions-Ansicht gewählt ist – mit
- * Fraktion (dapp_f<ID>, folgt unten und überschreibt) bleibt sie in der Fraktionsfarbe. Akten-App unverändert.
+ * Fraktion (dapp_f<ID>, folgt unten und überschreibt) bleibt sie in der Fraktionsfarbe.
  */
 .dapp_islandv .dapp_comp_content_home {
     background-color: rgba(26, 27, 31, 1);

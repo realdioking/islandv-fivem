@@ -4938,6 +4938,51 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "71. DEFCON und Freigabe in der Streifen-App, Akten-App blau (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1vna0c3",
+       "text": "Streifen-App → Übersicht als SAPD/FIB/GOV/Army ab Rang 10: Knöpfe 1–5, Klick öffnet Bestätigung, „Ausrufen“ setzt DEFCON und Durchsage",
+       "done": false
+      },
+      {
+       "id": "9k9duu",
+       "text": "Unter Rang 10 bzw. SAMD/DMV: keine Knöpfe, nur Anzeige",
+       "done": false
+      },
+      {
+       "id": "ji70fc",
+       "text": "DEFCON 4/5 und Freigabe inaktiv: SAPD/FIB ab Rang 8 im Dienst sehen „Manuell erteilen“; Army erhält die Meldung",
+       "done": false
+      },
+      {
+       "id": "15kvnrn",
+       "text": "Manuell erteilt: „Entziehen“ sichtbar und wirksam; bei DEFCON 1–3 statt Knopf der Hinweis „Entzug erst ab DEFCON 4“",
+       "done": false
+      },
+      {
+       "id": "qqijxh",
+       "text": "Offene Übersicht eines zweiten Spielers aktualisiert sich nach Änderung (auch /defcon)",
+       "done": false
+      },
+      {
+       "id": "6z1x2v",
+       "text": "Fraktions-Apps SAPD, FIB, GOV, Army, SAMD, DMV, Special Units: keine DEFCON- oder Streifendienst-Kachel mehr, Übersicht sonst unverändert",
+       "done": false
+      },
+      {
+       "id": "ybj429",
+       "text": "Akten-App: IslandV-Blau, Kopfleiste in Fraktionsfarbe; beide Designs",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

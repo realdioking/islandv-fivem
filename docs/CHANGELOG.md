@@ -11,6 +11,15 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – DEFCON und Army-Streifendienst nur noch in der Streifen-App, Akten-App im IslandV-Blau
+
+- Neu: Streifen-App, Übersicht: DEFCON-Stufe ausrufen (Knöpfe 1–5 mit Bestätigung) – SAPD, FIB, GOV und Army ab Rang 10 (Einstellung defcon.laptopMinRank), wie bisher.
+- Neu: Streifen-App, Übersicht: Army-Streifendienst „Manuell erteilen“ / „Entziehen“ – SAPD und FIB ab Rang 8 im Dienst (Einstellung armyPatrol.manualMinRank), wie bisher. Hält DEFCON 1–3 die Freigabe, ist Entziehen gesperrt (Hinweis „Entzug erst ab DEFCON 4“).
+- Geändert: Die Übersicht der Streifen-App aktualisiert sich bei jeder Änderung von DEFCON oder Freigabe sofort (auch durch /defcon und die Uhrzeit-Automatik).
+- Geändert: Die Akten-App nutzt das IslandV-Blau wie Streifen-, Einsatz-, Support-App; die Kopfleiste bleibt in Fraktionsfarbe.
+- Entfernt: DEFCON-Kachel in den Fraktions-Apps SAPD, FIB, GOV, Army, SAMD, DMV und Special Units (Anzeige und Auswahl) – DEFCON steht in der Streifen-App.
+- Entfernt: Kachel „Army-Streifendienst“ in den Fraktions-Apps SAPD, FIB und Army (Anzeige und Erteilen/Entziehen) – steht in der Streifen-App.
+
 ## 16.12.2026 – Befehle: ohne Spielerangabe gilt man selbst
 
 - Neu: Lässt man den Spieler weg, gilt der Befehl für einen selbst, z. B. `/sf 2 13` (Fraktion 2, Rang 13). Gilt für /sf, /heal, /armor, /kill, /revive, /uncuff, /nuke, /setdim, /giveitem, /setfs, /remfs, /unsuspend, /dienstnummer, /codename, /chief, /infect und /ev points (/dienst, /specialdienst, /setped, /remped konnten das schon). Nicht bei Befehlen gegen andere wie /kick, /ban, /warn, /tban, /w, /goto, /gethere und nicht bei Rechtevergabe (/sa, /settv, /setfv).

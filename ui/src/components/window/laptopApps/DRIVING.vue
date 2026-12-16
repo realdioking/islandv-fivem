@@ -69,14 +69,7 @@
 								</div>
 								<!-- Bereich Ende -->
 
-								<!-- Bereich Anfang DEFCON -->
-								<div class="fs_comp_db_tile">
-									<div class="fs_comp_db_info">DEFCON:</div>
-									<div class="fs_comp_db_value_l">
-										{{ drivingOverview.defconLevel != null ? drivingOverview.defconLevel : 3 }}
-									</div>
-								</div>
-								<!-- Bereich Ende -->
+								<!-- STREIFENDEFCON 16.12.2026: Kacheln DEFCON und Army-Streifendienst entfernt – beides in der Streifen-App (Übersicht) -->
 
                             </div>
 

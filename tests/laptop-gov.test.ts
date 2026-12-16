@@ -147,17 +147,16 @@ beforeEach(async () => {
 });
 
 describe('Übersicht (homeActive)', () => {
-  it('GOV: eigene Mitglieder, Funk, Leitstelle, DEFCON, alle overviewData-/memberData-Felder', async () => {
+  it('GOV: eigene Mitglieder, Funk, Leitstelle, alle overviewData-/memberData-Felder (DEFCON seit 16.12.2026 in der Streifen-App)', async () => {
     mem.player.setShared('funkKanal', 42);
     lead.player.setShared('funkKanal', 0);
     lead.isLeitstelle = true;
     await call('laptop_GOVERMENT_homeActive', 1);
     const d = lastData(1, 'laptop_GOVERMENT_setHomeActiveData') as Record<string, unknown> & { officers: Record<string, unknown>[] };
-    expect(Object.keys(d)).toEqual(['duty', 'specialduty', 'offduty', 'officers', 'leitstelle', 'defconLevel', 'canSetDefcon']); // DEFCON per Laptop 14.12.2026
+    expect(Object.keys(d)).toEqual(['duty', 'specialduty', 'offduty', 'officers', 'leitstelle']); // STREIFENDEFCON 16.12.2026
     expect(d.duty).toBe(3);
     expect(d.offduty).toBe(1);
     expect(d.leitstelle).toBe('Lead Test');
-    expect(d.defconLevel).toBe(3);
     const m = d.officers.find((o) => o.id === 'G-3')!;
     expect(Object.keys(m)).toEqual(['id', 'dutyrank', 'name', 'rank', 'rankname', 'phone', 'duty', 'codename', 'funkChannel']);
     expect(m).toMatchObject({ name: 'Mem Test', rank: 3, phone: 5553, duty: false, funkChannel: '42' });

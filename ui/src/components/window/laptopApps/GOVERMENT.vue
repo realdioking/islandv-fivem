@@ -77,31 +77,7 @@
 								</div>
 								<!-- Bereich Ende -->
 
-								<!-- Bereich Anfang DEFCON (DEFCON per Laptop 14.12.2026: Berechtigte – SAPD/FIB/Regierung/Army ab defcon.laptopMinRank – sehen die
-								     Auswahl 1–5 mit Bestätigungsdialog; Prüfung serverseitig in fraction/defcon.ts; Kachelgröße wie bisher, Muster lspd_patrol_tile) -->
-								<div class="gov_comp_db_tile" :class="{ lspd_patrol_tile: GOVERMENTOverview.canSetDefcon }">
-									<div class="gov_comp_db_info">DEFCON:</div>
-									<div v-if="GOVERMENTOverview.canSetDefcon" class="lspd_defcon_row">
-										<button v-for="lvl in defconLevels" :key="lvl" type="button" class="lspd_defcon_btn"
-											:class="{ lspd_defcon_btn_active: lvl === defconCurrent(GOVERMENTOverview) }" :disabled="lvl === defconCurrent(GOVERMENTOverview)"
-											:title="lvl === defconCurrent(GOVERMENTOverview) ? 'Aktuelle Stufe' : 'DEFCON ' + lvl + ' ausrufen'" @click="askDefcon(lvl)">{{ lvl }}</button>
-									</div>
-									<div v-else class="gov_comp_db_value_l">
-										{{ GOVERMENTOverview.defconLevel != null ? GOVERMENTOverview.defconLevel : 3 }}
-									</div>
-								</div>
-								<!-- Modal DEFCON-Bestätigung (DEFCON per Laptop 14.12.2026): erst „Ausrufen“ sendet laptop_defcon_set -->
-								<div v-if="defconConfirm" class="gov_modal_overlay" @click.self="cancelDefcon">
-									<div class="gov_modal_suspend">
-										<div class="gov_modal_title">DEFCON ausrufen</div>
-										<div class="lspd_defcon_confirm_text">{{ defconConfirmText(defconConfirm) }}</div>
-										<div class="gov_modal_buttons">
-											<button type="button" class="lspd_defcon_confirm_btn" @click="confirmDefcon">DEFCON {{ defconConfirm }} ausrufen</button>
-											<button type="button" class="gov_modal_btn_cancel" @click="cancelDefcon">Abbrechen</button>
-										</div>
-									</div>
-								</div>
-								<!-- Bereich Ende -->
+								<!-- STREIFENDEFCON 16.12.2026: Kacheln DEFCON und Army-Streifendienst entfernt – beides in der Streifen-App (Übersicht) -->
 
                             </div>
 
@@ -277,7 +253,6 @@
     import { suspendBadge, suspendTitle } from "./suspension-format.js"
     import SuspendDialog from "./SuspendDialog.vue"
     import Windows from "../../windows.js"
-    import { DEFCON_LEVELS, defconConfirmText, defconCurrent, withDefconLevel } from "./defcon-format.js" // DEFCON per Laptop 14.12.2026
     import MemberRights from "./MemberRights.vue"
     import MemberServiceNumber from "./MemberServiceNumber.vue"
     import IslapicAccessButton from "./IslapicAccessButton.vue"
@@ -306,8 +281,6 @@
         },
         data() {
             return {
-                defconLevels: DEFCON_LEVELS, // DEFCON per Laptop 14.12.2026: Knöpfe der DEFCON-Kachel
-                defconConfirm: 0, // Stufe im Bestätigungsdialog (0 = geschlossen)
                 showManageModal: false,
                 selectedMemberForManage: null,
                 choice: 'homeActive',
@@ -354,25 +327,6 @@
             }
         },
         methods: {
-        	defconConfirmText, // DEFCON per Laptop 14.12.2026 (defcon-format.js)
-        	defconCurrent,
-        	// Knopf 1–5: Bestätigungsdialog öffnen (aktuelle Stufe ist gesperrt)
-        	askDefcon: function (level) {
-        	    if (level !== this.defconCurrent(this.GOVERMENTOverview)) this.defconConfirm = level
-        	},
-        	cancelDefcon: function () {
-        	    this.defconConfirm = 0
-        	},
-        	// Bestätigt: Server prüft Fraktion, Rang (defcon.laptopMinRank), Suspendierung und Stufe; Durchsage an alle Spieler
-        	confirmDefcon: function () {
-        	    const level = this.defconConfirm
-        	    this.defconConfirm = 0
-        	    if (level) mp.trigger('laptop_defcon_set', level, 'GOVERMENT') // UI-Layoutprüfung 15.12.2026: App-Kennung – Server erlaubt nur die eigene Fraktions-App
-        	},
-        	// laptop_defcon_update: neue Stufe nach Laptop, /defcon oder Uhrzeit-Automatik
-        	setDefconLevel: function (level) {
-        	    this.GOVERMENTOverview = withDefconLevel(this.GOVERMENTOverview, level)
-        	},
         	// Notruf mit mitgesendeter Nummer: Anrufer direkt über das eigene Handy anrufen (12.12.2026)
         	callable(call) { return /^\d+$/.test(String(call.phone || '')) },
         	callEmergency(call) { if (this.callable(call)) this.$callPhone(call.phone) },

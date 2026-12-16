@@ -1,3 +1,5 @@
+/* AKTEBLUE 16.12.2026: Akzentfarbe der Texte über var(--akte-accent) – Akten-App (AKTE.vue) setzt das IslandV-Blau,
+   die FIB-App (nutzt diese Datei mit) behält den Rückfall #4f99c3. */
 /* Zentrale CSS-Datei für die Akte-Komponente (Personensuche) */
 
 /* Personensuche (13.12.2026): wie „Akte anlegen“ feste Spaltenhöhe bis Oberkante Taskleiste, Trefferliste scrollt */
@@ -101,7 +103,7 @@
 
 .akte_search_input {
     width: 100%;
-    color: #4f99c3;
+    color: var(--akte-accent, #4f99c3);
     background: rgba(0, 0, 0, 0.3);
     font-size: 1.2vh;
     border-radius: 0.2vh;
@@ -157,7 +159,7 @@
 }
 
 .akte_detail_left {
-    color: #4f99c3;
+    color: var(--akte-accent, #4f99c3);
     font-size: 1.2vh;
     font-weight: bold;
 }
@@ -168,7 +170,7 @@
 }
 
 .akte_detail_input_small {
-    color: #4f99c3;
+    color: var(--akte-accent, #4f99c3);
     background: rgba(0, 0, 0, 0.3);
     font-size: 1.2vh;
     border-radius: 0.2vh;
@@ -180,7 +182,7 @@
 }
 
 .akte_detail_textarea {
-    color: #4f99c3;
+    color: var(--akte-accent, #4f99c3);
     background: rgba(0, 0, 0, 0.3);
     font-size: 1.2vh;
     border-radius: 0.2vh;
@@ -201,7 +203,7 @@
 
 .akte_detail_crimes {
     display: flex;
-    color: #4f99c3;
+    color: var(--akte-accent, #4f99c3);
     background: rgba(0, 0, 0, 0.5);
     height: 4vh;
     font-size: 1.3vh;
@@ -248,7 +250,7 @@
 }
 
 .akte_detail_overall {
-    color: #4f99c3;
+    color: var(--akte-accent, #4f99c3);
     background: rgba(0, 0, 0, 0.5);
     height: 5vh;
     font-size: 1.3vh;
@@ -338,7 +340,7 @@
 .akte_case_cat {
     display: flex;
     font-size: 1.3vh;
-    color: #4f99c3;
+    color: var(--akte-accent, #4f99c3);
     border-bottom: 0.1vh dashed rgba(255, 255, 255, 0.1);
     font-weight: bold;
     text-transform: uppercase;
@@ -354,7 +356,7 @@
 .akte_case_sub {
     display: flex;
     font-size: 1.2vh;
-    color: #4f99c3;
+    color: var(--akte-accent, #4f99c3);
     font-weight: bold;
     text-transform: uppercase;
     padding: 1vh 1vh 1vh 2vh;
@@ -401,7 +403,7 @@
 
 .akte_case_footer {
     display: flex;
-    color: #4f99c3;
+    color: var(--akte-accent, #4f99c3);
     background: rgba(0, 0, 0, 0.5);
     width: 100%;
     height: 4vh;

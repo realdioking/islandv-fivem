@@ -8,7 +8,6 @@ import { logFractionActivity } from '../core/gamelog';
 import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
-import { world } from '../core/world';
 import { capExemptRank, endCivilduty, isFmedicCapReached, isGtfCapReached, releaseFractionRoles } from '../fraction/core';
 import { rankName } from '../interaction/documents';
 import { announceRankChange } from '../fraction/rank-names';
@@ -27,8 +26,7 @@ import { actorOf, fractionCodename, releaseServiceIdentity, SPECIAL_UNIT_TITLE }
 import { canManageUnitMembers, setUnitMembership } from '../fraction/special-unit';
 import { denyManage, notMember } from './staff';
 import { logService, staffTools } from '../fraction/service-log';
-import { clearanceView, isArmyPatrolResponder, setManualClearance, type PatrolClearanceView } from '../fraction/army-patrol';
-import { canSetDefconInApp } from '../fraction/defcon';
+import { isArmyPatrolResponder } from '../fraction/army-patrol';
 
 /**
  * PLY-11 Laptop – LSPD/SAPD (RemoteEvent/Laptop/Apps/LaptopLSPDEvent.cs).
@@ -115,11 +113,6 @@ export interface OverviewData {
   offduty: number;
   officers: MemberData[];
   leitstelle: string | null;
-  defconLevel: number;
-  /** ARMYPAT 14.12.2026: Streifendienst-Freigabe der Army (Anzeige; Knopf für SAPD/FIB ab Rang 8) */
-  patrolClearance?: PatrolClearanceView;
-  /** DEFCON per Laptop 14.12.2026: Betrachter darf die Stufe in der Kachel ausrufen (fraction/defcon.ts canSetDefcon) */
-  canSetDefcon?: boolean;
 }
 /** serviceCallData */
 export interface ServiceCallData {
@@ -633,7 +626,7 @@ export function lspdOverview(c: Character): OverviewData {
       if (t.fractionId === LSPD && t.specialduty) specialduty++;
     }
   }
-  return { duty, specialduty, offduty, officers, leitstelle: leitstelleName(LSPD), defconLevel: world.defconLevel, patrolClearance: clearanceView(c), canSetDefcon: canSetDefconInApp(c, LSPD) }; // DEFCON per Laptop 14.12.2026; UI-Layoutprüfung 15.12.2026: nur in der eigenen Fraktions-App
+  return { duty, specialduty, offduty, officers, leitstelle: leitstelleName(LSPD) }; // STREIFENDEFCON 16.12.2026: DEFCON und Army-Streifendienst nur noch in der Streifen-App (Übersicht)
 }
 
 export const LSPD_CONFIG: StateFractionConfig = {
@@ -671,18 +664,7 @@ export function registerLaptopLspd(): void {
   const text = arg.optional(arg.str(1000), '');
 
   onClient('laptop_lspd_homeActive', [], withChar((p, c) => p.triggerEvent('laptop_lspd_setLSPDOverview', JSON.stringify(lspdOverview(c)))));
-  // ARMYPAT 14.12.2026: Streifendienst-Freigabe der Army erteilen (true) / entziehen (false) – Prüfung in army-patrol.ts
-  // (SAPD ab armyPatrol.manualMinRank, im Dienst, nicht suspendiert, DEFCON-Vorrang); danach Übersicht neu senden
-  onClient(
-    'laptop_lspd_patrolClearance',
-    [arg.bool()] as const,
-    withChar((p, c, on) => {
-      if (c.fractionId !== LSPD) return;
-      setManualClearance(c, on);
-      p.triggerEvent('laptop_lspd_setLSPDOverview', JSON.stringify(lspdOverview(c)));
-    }),
-    { cost: 5 }, // schreibt in die Datenbank und meldet an alle Army im Dienst – kein Dauerumschalten
-  );
+  // STREIFENDEFCON 16.12.2026: laptop_lspd_patrolClearance entfällt – Freigabe in der Streifen-App (laptop_streifenapp_clearance)
   onClient('laptop_lspd_servicesActive', [], withChar(sendLspdServices));
 
   // Kennzeichen / Akte (zentral)

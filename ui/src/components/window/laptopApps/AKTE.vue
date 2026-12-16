@@ -748,6 +748,11 @@ export default {
 <style scoped src="../../../style/theme/gen/laptop_akte.css"></style>
 <style scoped src="../../../style/scrollbar_laptop.css"></style>
 <style scoped>
+/* AKTEBLUE 16.12.2026 (Betreiber: Akten-App im IslandV-Blau statt SAPD-Blau): Akzentfarbe der Texte aus laptop_akte.css
+   (var(--akte-accent), Rückfall #4f99c3 für die FIB-App, die die Datei mitnutzt) – Wert wie Support/Marktplatz/Justiz */
+.fluid-container {
+    --akte-accent: #a2c1d8;
+}
 /* Lizenzzeile: Status und Knöpfe nebeneinander (Alt und Neu; Farben aus akte_crime_add_btn = rot, akte_emergency_btn_green = grün) */
 .akte_license_cell {
     display: flex;

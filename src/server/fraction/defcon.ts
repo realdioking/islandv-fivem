@@ -1,14 +1,15 @@
-import { characterOf, characters, type Character } from '../character/character';
+import { characterOf, type Character } from '../character/character';
 import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
 import { announceAll, notify } from '../core/notify';
-import { isConnected, type IvPlayer } from '../core/player';
+import type { IvPlayer } from '../core/player';
 import { defineSetting } from '../core/server-settings';
 import { world } from '../core/world';
-import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
+import { STATE_FRACTIONS } from '../../shared/fractions';
 import { isSuspended } from '../../shared/suspension';
 import { arg } from '../../shared/validation';
-import { onDefconChanged, setDefconLevel } from './army-patrol';
+import { setDefconLevel } from './army-patrol';
+import { sendStreifenOverview } from '../laptop/streifen-overview';
 import { logService } from './service-log';
 
 /**
@@ -25,8 +26,8 @@ import { logService } from './service-log';
  *   ihn im Bestand nicht). Der Befehl /defcon behält seine Bestandsgrenze Rang 11 (chat/commands-player.ts).
  * - Ratenlimit: Event-Gewicht 5 (core/events) plus eine Sperre von 10 Sekunden je Charakter nach einer Ausrufung per
  *   Laptop – die Durchsage geht an alle Spieler, ein manipulierter Client soll sie nicht fluten können.
- * - Nach jeder Änderung (Laptop, /defcon, Uhrzeit-Automatik) erhalten alle Mitglieder der Staatsfraktionen
- *   `laptop_defcon_update(level)`; die offene Übersicht (LSPD/FIB/GOVERMENT/ARMY) aktualisiert die Kachel.
+ * - Nach jeder Änderung (Laptop, /defcon, Uhrzeit-Automatik) erhalten alle im Streifendienst die Streifen-Übersicht neu
+ *   (laptop/streifen-overview.ts; STREIFENDEFCON 16.12.2026 – vorher laptop_defcon_update an die Fraktions-Apps).
  */
 const log = createLogger('defcon');
 
@@ -59,19 +60,13 @@ export function defconLaptopError(c: Pick<Character, 'fractionId' | 'fracRank' |
 export const canSetDefcon = (c: Pick<Character, 'fractionId' | 'fracRank' | 'suspend'> | null | undefined): boolean => !!c && defconLaptopError(c) === null;
 
 /**
- * UI-Layoutprüfung 15.12.2026 (Betreiber: „Defcon stufen sollen nur in der eigenen fraktionsapp änderbar sein.“):
- * App-Kennung (Komponentenname der Fraktions-App, wie im Client-Routing src/client/modules/laptop.ts) → Fraktion der App.
- * Die Leitung anderer Staatsfraktionen sieht die DEFCON-Kachel fremder Apps weiter (Einsicht), aber nur als Zahl.
+ * STREIFENDEFCON 16.12.2026 (Betreiber: „dadurch das Defcon stufe und streifendienstfreigabe jetzt in der Streifen app drin
+ * ist soll es aus den fraktionsapps raus und in der streifen app soll noch die funktion rein die defcon stufe zu ändern“):
+ * Ausgerufen wird nur noch im Reiter „Übersicht“ der Streifen-App. Die DEFCON-Kacheln der Fraktions-Apps (LSPD, FIB,
+ * GOVERMENT, ARMY, LSMC, DRIVING, SPECIAL) entfallen. Vorher (UI-Layoutprüfung 15.12.2026): nur in der eigenen
+ * Fraktions-App (DEFCON_APP_FRACTION LSPD/FIB/GOVERMENT/ARMY). Rechte unverändert (defconLaptopError).
  */
-export const DEFCON_APP_FRACTION: Readonly<Record<string, number>> = Object.freeze({
-  LSPD: Fraction.SAPD,
-  FIB: Fraction.FIB,
-  GOVERMENT: Fraction.DOJ,
-  ARMY: Fraction.ARMY,
-});
-/** Auswahl 1–5 in der Übersicht der App mit Fraktion `appFractionId`: nur in der eigenen Fraktions-App */
-export const canSetDefconInApp = (c: Pick<Character, 'fractionId' | 'fracRank' | 'suspend'> | null | undefined, appFractionId: number): boolean =>
-  !!c && c.fractionId === appFractionId && canSetDefcon(c);
+export const DEFCON_APP = 'STREIFENAPP';
 
 export type DefconVia = 'laptop' | 'command';
 
@@ -100,9 +95,9 @@ export function changeDefcon(p: IvPlayer, c: Character, level: number, via: Defc
 }
 
 /**
- * laptop_defcon_set(level, app): Ausrufung aus der Übersicht eines Staats-Laptops (nach Bestätigung in der UI).
- * UI-Layoutprüfung 15.12.2026: `app` = App, aus der gesendet wurde (LSPD/FIB/GOVERMENT/ARMY); nur die eigene Fraktions-App
- * darf die Stufe ändern. Fehlt die Kennung oder passt sie nicht zur eigenen Fraktion → abgelehnt (manipulierter/alter Client).
+ * laptop_defcon_set(level, app): Ausrufung aus der Übersicht der Streifen-App (nach Bestätigung in der UI).
+ * `app` muss DEFCON_APP sein (STREIFENDEFCON 16.12.2026) – andere Kennungen (alte Fraktions-Apps, manipulierter Client)
+ * werden abgelehnt.
  */
 export function setDefconFromLaptop(p: IvPlayer, c: Character, level: number, app: string, now = Date.now()): 'set' | 'unchanged' | 'invalid' | 'denied' | 'cooldown' {
   const err = defconLaptopError(c);
@@ -110,8 +105,8 @@ export function setDefconFromLaptop(p: IvPlayer, c: Character, level: number, ap
     notify(p, 'red', 'DEFCON', err);
     return 'denied';
   }
-  if (!Object.prototype.hasOwnProperty.call(DEFCON_APP_FRACTION, app) || DEFCON_APP_FRACTION[app] !== c.fractionId) {
-    notify(p, 'red', 'DEFCON', 'Die DEFCON-Stufe kannst du nur in der App deiner eigenen Fraktion ändern.');
+  if (app !== DEFCON_APP) {
+    notify(p, 'red', 'DEFCON', 'Die DEFCON-Stufe änderst du in der Streifen-App (Übersicht).');
     return 'denied';
   }
   if (!isValidDefcon(level)) return changeDefcon(p, c, level, 'laptop');
@@ -126,22 +121,17 @@ export function setDefconFromLaptop(p: IvPlayer, c: Character, level: number, ap
   return result;
 }
 
-/** Offene Laptops der Staatsfraktionen aktualisieren (nur die DEFCON-Kachel; die App ignoriert es, wenn sie zu ist) */
-export function pushDefconLevel(level: number): void {
-  for (const o of characters.values()) {
-    if (!o.loaded || !STATE_FRACTIONS.includes(o.fractionId) || !isConnected(o.player)) continue;
-    o.player.triggerEvent('laptop_defcon_update', level);
-  }
-}
-
 export function registerLaptopDefcon(): void {
-  onDefconChanged((level) => pushDefconLevel(level));
+  // STREIFENDEFCON 16.12.2026: die Aktualisierung offener Laptops übernimmt die Streifen-Übersicht
+  // (laptop/streifen-overview.ts, onDefconChanged/onPatrolClearanceChanged) – laptop_defcon_update entfällt
   onClient(
     'laptop_defcon_set',
-    [arg.int(1, 5), arg.str(16)] as const, // UI-Layoutprüfung 15.12.2026: zweiter Wert = App-Kennung (LSPD/FIB/GOVERMENT/ARMY)
+    [arg.int(1, 5), arg.str(16)] as const, // zweiter Wert = App-Kennung (STREIFENDEFCON: nur STREIFENAPP)
     (p, level, app) => {
       const c = characterOf(p);
-      if (c) setDefconFromLaptop(p, c, level, app);
+      if (!c) return;
+      setDefconFromLaptop(p, c, level, app);
+      sendStreifenOverview(p, c); // Ergebnis sofort in der Übersicht (auch bei Ablehnung: aktueller Stand)
     },
     { cost: 5 }, // Durchsage an alle Spieler – zusätzlich 10 s Sperre je Charakter (setDefconFromLaptop)
   );
