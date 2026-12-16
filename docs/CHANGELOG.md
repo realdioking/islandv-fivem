@@ -15,6 +15,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 - Geändert: Heli- und MAZ-Abstürze wechseln sich jetzt ab und bekommen je einen eigenen Zeitabschnitt der Primetime – zwei Abstürze gleicher Art liegen dadurch weit auseinander (bisher z. B. MAZ 21:59 und 22:36).
 - Neu: Einstellung „Mindestabstand zwischen zwei Abstürzen (Minuten)“ in /settings → Absturz (Standard 25).
+- Neu: Mindestabstand je Art – MAZ mindestens 2 Stunden, Heli mindestens 1,5 Stunden auseinander (/settings → Absturz). Passt ein Absturz nicht mehr in die restliche Primetime (z. B. Serverstart um 21 Uhr), entfällt er statt zu nah zu liegen.
 
 ## 16.12.2026 – Fraktionsrechte: Einzelrechte für alles und Reiter „Rangrechte“
 

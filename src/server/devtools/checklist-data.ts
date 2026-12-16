@@ -5329,8 +5329,13 @@ export const CHECKLIST_DATA: ChecklistData = {
      "title": "",
      "items": [
       {
-       "id": "mqp4me",
-       "text": "Server-Log „Absturzplan …“: Arten wechseln sich ab (z. B. heli, maz, heli, maz), Abstände mindestens 25 min, gleiche Art deutlich weiter auseinander",
+       "id": "1yrtt64",
+       "text": "Server-Log „Absturzplan …“: Arten wechseln sich ab (z. B. heli, maz, heli, maz), Abstände mindestens 25 min, MAZ mindestens 2 h, Heli mindestens 1,5 h auseinander",
+       "done": false
+      },
+      {
+       "id": "oz4amw",
+       "text": "Neustart spät in der Primetime: Log „… entfällt – Mindestabstände passen nicht mehr“, verbleibende Abstürze halten die Abstände",
        "done": false
       },
       {

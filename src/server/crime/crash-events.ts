@@ -52,6 +52,8 @@ export const S = {
   heliMin: int('heliMin', 'Heli-Absturz je Primetime: mindestens', 2, 0, 10),
   heliMax: int('heliMax', 'Heli-Absturz je Primetime: höchstens', 3, 0, 10),
   minGap: int('minGapMinutes', 'Mindestabstand zwischen zwei Abstürzen (Minuten)', 25, 0, 180, 'Gilt, soweit die restliche Primetime reicht; gleiche Art liegt nie direkt hintereinander, wenn es sich vermeiden lässt'),
+  mazGap: int('mazGapMinutes', 'Mindestabstand zwischen zwei MAZ-Abstürzen (Minuten)', 120, 0, 600, 'Passt er nicht mehr in die restliche Primetime, entfällt der überzählige Absturz'),
+  heliGap: int('heliGapMinutes', 'Mindestabstand zwischen zwei Heli-Abstürzen (Minuten)', 90, 0, 600, 'Passt er nicht mehr in die restliche Primetime, entfällt der überzählige Absturz'),
   lifetimeMin: int('lifetimeMinutes', 'Wrack verschwindet nach (Minuten)', 60, 5, 600),
   torchSec: int('torchSeconds', 'Aufschweißen dauert (Sekunden)', 60, 5, 600),
   torchConsume: int('torchConsumePercent', 'Schweißbrenner wird verbraucht (%)', 50, 0, 100),
@@ -190,9 +192,25 @@ export function crashOrder(maz: number, heli: number, random: () => number = Mat
 
 /**
  * Beim Eintritt in die Primetime (oder Serverstart darin): Zeitpunkte für den restlichen Abend würfeln.
- * CRASHSPREAD 16.12.2026: statt völlig zufälliger Zeiten (bis dahin konnten zwei MAZ 37 min auseinander liegen) bekommt
- * jeder Absturz einen eigenen, gleich großen Abschnitt; innerhalb davon zufällig, mit halbem Mindestabstand zum Rand.
+ * CRASHSPREAD 16.12.2026: statt völlig zufälliger Zeiten (bis dahin konnten zwei MAZ 37 min auseinander liegen).
+ * Betreiber: MAZ mindestens 2 h, Heli mindestens 1,5 h auseinander (Einstellungen mazGap/heliGap), dazu minGap zwischen
+ * zwei beliebigen Abstürzen. Vorgehen: frühestmögliche Zeiten in der Reihenfolge von crashOrder; die übrige Zeit bis zum
+ * Ende wird mit sortierten Zufallsversätzen verteilt (nicht fallend → alle Abstände bleiben mindestens erhalten). Reicht
+ * die restliche Primetime nicht (z. B. Serverstart spät am Abend), entfällt der jeweils letzte Absturz.
  */
+export function earliestOffsets(order: readonly CrashKind[], gapMs: Record<CrashKind, number>, anyGapMs: number): number[] {
+  const out: number[] = [];
+  const lastOf: Partial<Record<CrashKind, number>> = {};
+  order.forEach((kind, i) => {
+    let t = i === 0 ? 0 : out[i - 1]! + anyGapMs;
+    const prev = lastOf[kind];
+    if (prev !== undefined) t = Math.max(t, prev + gapMs[kind]);
+    out.push(t);
+    lastOf[kind] = t;
+  });
+  return out;
+}
+
 export function makePlan(now: number, random: () => number = Math.random): void {
   planDay = dayKey(now);
   plan.length = 0;
@@ -202,9 +220,18 @@ export function makePlan(now: number, random: () => number = Math.random): void 
   const last = end.getTime() - 15 * 60_000; // Wrack soll noch in der Primetime erreichbar sein
   const span = Math.max(60_000, last - now);
   const order = crashOrder(randInt(S.mazMin.get(), S.mazMax.get(), random), randInt(S.heliMin.get(), S.heliMax.get(), random), random);
-  const slot = order.length ? span / order.length : span;
-  const pad = Math.min(slot / 2, (S.minGap.get() * 60_000) / 2);
-  order.forEach((kind, i) => plan.push({ kind, at: now + Math.floor(i * slot + pad + random() * (slot - 2 * pad)) }));
+  const gapMs: Record<CrashKind, number> = { maz: S.mazGap.get() * 60_000, heli: S.heliGap.get() * 60_000 };
+  const anyGap = S.minGap.get() * 60_000;
+  let base = earliestOffsets(order, gapMs, anyGap);
+  const dropped: CrashKind[] = [];
+  while (order.length && base[base.length - 1]! > span) {
+    dropped.push(order.pop()!);
+    base = earliestOffsets(order, gapMs, anyGap);
+  }
+  const slack = order.length ? span - base[base.length - 1]! : 0;
+  const shifts = order.map(() => random() * slack).sort((a, b) => a - b);
+  order.forEach((kind, i) => plan.push({ kind, at: now + Math.floor(base[i]! + shifts[i]!) }));
+  if (dropped.length) log.info(`Absturzplan: ${dropped.join(', ')} entfällt – Mindestabstände passen nicht mehr in die restliche Primetime`);
   log.info(`Absturzplan ${planDay}: ${plan.map((e) => `${e.kind} ${new Date(e.at).toTimeString().slice(0, 5)}`).join(', ') || 'keiner'}`);
 }
 

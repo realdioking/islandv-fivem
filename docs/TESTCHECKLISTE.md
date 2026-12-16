@@ -1088,7 +1088,8 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 ## 79. Absturzplan verteilt (16.12.2026)
 
-- [ ] Server-Log „Absturzplan …“: Arten wechseln sich ab (z. B. heli, maz, heli, maz), Abstände mindestens 25 min, gleiche Art deutlich weiter auseinander
+- [ ] Server-Log „Absturzplan …“: Arten wechseln sich ab (z. B. heli, maz, heli, maz), Abstände mindestens 25 min, MAZ mindestens 2 h, Heli mindestens 1,5 h auseinander
+- [ ] Neustart spät in der Primetime: Log „… entfällt – Mindestabstände passen nicht mehr“, verbleibende Abstürze halten die Abstände
 - [ ] /settings → Absturz → „Mindestabstand“ ändern → gilt ab dem nächsten Plan (nächster Primetime-Beginn bzw. Neustart in der Primetime)
 
 ## Bereits ingame getestet
