@@ -126,7 +126,8 @@
 							mit Kürzen (…), Telefon und Knöpfe immer sichtbar.
 						-->
 						<!-- SUALIGN 16.12.2026: feste Breite der Knopfspalte, sobald eine Zeile Knöpfe hat – Rang und Nummer stehen bündig -->
-						<div class="special_comp_content_max_manage" :class="{ special_members_with_actions: anyMemberActions }">
+						<!-- SUFIT 16.12.2026: Spaltenbreite = längster Eintrag der Spalte (gemessen, fitMemberColumns) – nichts gekürzt, wenig Luft -->
+						<div ref="memberList" class="special_comp_content_max_manage" :class="{ special_members_with_actions: anyMemberActions }">
 							<div v-for="member in specialMemberSettings.members" :key="member.id" class="special_emergency_sub special_member_row">
 								<div class="special_mcol special_mcol_duty" :title="member.dutyrank">{{ member.dutyrank }}</div>
 								<div class="special_mcol special_mcol_name" :title="member.name">{{ member.name }}</div>
@@ -541,7 +542,24 @@
 			},
             path: function(img){
                 return laptopIcon(img)
-            }
+            },
+			/** SUFIT 16.12.2026: je Spalte die Breite des längsten Eintrags (alle Zeilen bündig, keine Kürzung) */
+			fitMemberColumns: function () {
+				const list = this.$refs.memberList
+				if (!list) return
+				for (const col of ['duty', 'name', 'rank', 'cn', 'role']) {
+					// erst zurücksetzen (sonst misst eine ausgeblendete oder breiter gesetzte Spalte falsch)
+					list.classList.remove('su_hide_' + col)
+					list.style.removeProperty('--su-w-' + col)
+					let w = 0
+					list.querySelectorAll('.special_mcol_' + col).forEach((el) => { w = Math.max(w, el.scrollWidth) })
+					list.style.setProperty('--su-w-' + col, Math.ceil(w) + 'px')
+					list.classList.toggle('su_hide_' + col, w === 0)
+				}
+			}
+		},
+		updated: function () {
+			this.fitMemberColumns()
 		},
 		mounted: function () {
 			this.resultSearchPlayer = []

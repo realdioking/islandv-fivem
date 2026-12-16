@@ -112,3 +112,15 @@ describe('Handy', () => {
     expect(block('.sp_phone_header_quiz_games_button{')).toMatch(/height: auto;\s*min-height: 4\.8vh;/);
   });
 });
+
+describe('Special-Units-Mitgliederliste (SUFIT 16.12.2026)', () => {
+  it('Spaltenbreite gemessen, keine Kürzung, leere Spalten ausgeblendet', () => {
+    const vue = readFileSync('ui/src/components/window/laptopApps/SPECIAL.vue', 'utf8');
+    const css = readFileSync('ui/src/style/laptop_special.css', 'utf8');
+    expect(vue).toContain('ref="memberList"');
+    expect(vue).toMatch(/updated: function \(\) \{\s*this\.fitMemberColumns\(\)/);
+    expect(vue).toContain("list.classList.toggle('su_hide_' + col, w === 0)");
+    expect(css).toContain('.special_mcol_name { flex: 0 0 var(--su-w-name, auto); }');
+    expect(css).toContain('.special_mcol { overflow: visible; text-overflow: clip; }');
+  });
+});

@@ -11,6 +11,11 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Special-Units-Mitgliederliste kompakter
+
+- Neu: `deploy/wait-deploy.ps1` wartet nach einem Push, bis der Commit auf dem VPS gebaut, getestet und live ist (`~/fivem/live/.deployed-commit`), zeigt die verstrichene Zeit und meldet „jetzt in txAdmin neu starten“. Scheitern Build oder Tests auf dem VPS, meldet es „nicht neu starten“.
+- Geändert: In der Mitgliederliste der Special-Units-App ist jede Spalte so breit wie ihr längster Eintrag. Namen und Rangbezeichnungen stehen jetzt vollständig da statt gekürzt („…“), es bleibt weniger Leerraum, und leere Spalten (z. B. ohne Codename) fallen weg.
+
 ## 16.12.2026 – Assets mit einem Befehl hochladen
 
 - Neu: deploy/assets-upload.ps1 lädt neue Packs (Fahrzeuge, Maps, Kleidung) mit einem PowerShell-Befehl auf den VPS. Nur Packs, die dort noch fehlen, als ein einziges Archiv statt tausender Einzeldateien. Optionen: -List, -Pack, -All.
