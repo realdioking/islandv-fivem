@@ -11,6 +11,11 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Juwelier ohne Bauzaun, Fahrzeuge gehen unter Wasser aus
+
+- Behoben: Juwelier Vangelico zeigte „Closed for Refurbishment“ und war nicht begehbar – die Bauzaun-Fassade `bh1_16_refurb` wurde fälschlich geladen und wird jetzt entfernt.
+- Behoben: Fahrzeuge gingen unter Wasser nicht kaputt (auch normale, nicht nur /veh). Der Motor wurde jede Frame wieder eingeschaltet; jetzt geht ein Landfahrzeug mit Wasser über dem Motor aus und braucht eine Reparatur. Boote, U-Boote und Amphibienfahrzeuge sind ausgenommen.
+
 ## 16.12.2026 – Asset-Packs abgleichen, Legion-Map entfernt
 
 - Neu: `deploy/assets-upload.ps1` gleicht den VPS an den lokalen Ordner an – fehlende Packs hoch, lokal entfernte Packs werden auf dem VPS gelöscht (Betreiberentscheidung; Liste und Nachfrage j/n vorher, `-Yes` ohne). Kleidungs-Packs werden nie gelöscht (nur mit `-AllowClothes`), `-Pack` löscht nichts. Das Skript nutzt ausdrücklich das Windows-`tar`.

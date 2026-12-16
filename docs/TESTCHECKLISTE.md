@@ -1066,6 +1066,10 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Neuer Push während des Countdowns: Countdown bricht ab, nach dem neuen „installiert“ startet er erneut
 - [ ] /settings → Testserver: Auto-Neustart aus → nur Hinweis, kein Countdown; Vorwarnzeit ändern wirkt beim nächsten Update
 - [ ] Special-Units-App → Verwaltung: Namen und Rangbezeichnungen vollständig, kein „…“, Spalten bündig, wenig Leerraum
+- [ ] Juwelier Vangelico: keine „Closed for Refurbishment“-Tafeln, Eingang offen, Verkaufsraum begehbar
+- [ ] Auto ins tiefe Wasser fahren: Motor geht aus, startet nicht mehr (auch nach Rausziehen) bis zur Reparatur; gilt auch für /veh
+- [ ] Boot, Jetski, Amphibienfahrzeug: fahren im Wasser normal weiter
+- [ ] Auto nur mit Rädern im flachen Wasser: fährt weiter
 
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)

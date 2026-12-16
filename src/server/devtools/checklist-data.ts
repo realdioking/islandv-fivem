@@ -5227,6 +5227,26 @@ export const CHECKLIST_DATA: ChecklistData = {
        "id": "bkflrn",
        "text": "Special-Units-App → Verwaltung: Namen und Rangbezeichnungen vollständig, kein „…“, Spalten bündig, wenig Leerraum",
        "done": false
+      },
+      {
+       "id": "bhu1cp",
+       "text": "Juwelier Vangelico: keine „Closed for Refurbishment“-Tafeln, Eingang offen, Verkaufsraum begehbar",
+       "done": false
+      },
+      {
+       "id": "19yammu",
+       "text": "Auto ins tiefe Wasser fahren: Motor geht aus, startet nicht mehr (auch nach Rausziehen) bis zur Reparatur; gilt auch für /veh",
+       "done": false
+      },
+      {
+       "id": "f5emxg",
+       "text": "Boot, Jetski, Amphibienfahrzeug: fahren im Wasser normal weiter",
+       "done": false
+      },
+      {
+       "id": "3grkey",
+       "text": "Auto nur mit Rädern im flachen Wasser: fährt weiter",
+       "done": false
       }
      ]
     }

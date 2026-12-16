@@ -137,10 +137,13 @@ export function driveStep(v: IvVehicle, driver: Character): void {
   v.lastPos = now;
   const health = GetVehicleEngineHealth(v.entity);
   v.health = Number.isFinite(health) ? health : v.health;
-  if (v.health < 0) {
+  // DROWN 16.12.2026: <= 0 – der Client setzt ertrunkene Fahrzeuge auf genau 0 (Start ist ab < 1 ohnehin gesperrt)
+  if (v.health <= 0) {
     v.health = 0;
-    driver.player.triggerEvent('vehicleGui_changeMotor', false);
-    v.setEngine(false, false);
+    if (v.engine) {
+      driver.player.triggerEvent('vehicleGui_changeMotor', false);
+      v.setEngine(false, false);
+    }
   }
   if (!last) return;
   const meters = Math.hypot(now.x - last.x, now.y - last.y, now.z - last.z);

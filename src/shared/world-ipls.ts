@@ -210,12 +210,14 @@ export const PDM_ENTITY_SETS: InteriorEntitySets = {
  * JUWELIER 16.12.2026 (Betreibermeldung „Juwelier Interior fehlt“): Vangelico, Rockford Hills. Beleg: Bestands-DB
  * `clothshop` 15 „Juwelier“ (Kategorie jewelry) bei -622,58 / -230,07 / 38,06 – der Laden steht im Verkaufsraum, unter
  * RageMP war das Interior also da. Unter FiveM ist ohne Anforderung nur die geschlossene Attrappe „jewel2fake“ aktiv.
- * Gängige Kombination (IPL-Listen der Community): Attrappe entfernen, „post_hiest_unload“ (Interior) und
- * „bh1_16_refurb“ (renovierte Fassade) anfordern. Ingame noch zu prüfen; einzeln umschaltbar mit
- * `/mapdiag ipl <name> an|aus`.
+ * Attrappe entfernen und „post_hiest_unload“ (Interior) anfordern.
+ * JUWELIER2 16.12.2026 (Betreiber-Screenshot: Vangelico mit „Closed for Refurbishment“-Tafeln, nicht begehbar):
+ * „bh1_16_refurb“ ist die Bauzaun-/Renovierungsfassade, nicht die renovierte Fassade – sie wurde fälschlich
+ * angefordert und wird jetzt entfernt (wie in den gängigen Community-IPL-Listen: RemoveIpl jewel2fake +
+ * bh1_16_refurb, RequestIpl post_hiest_unload). Einzeln umschaltbar mit `/mapdiag ipl <name> an|aus`.
  */
-export const JEWELRY_REMOVE: readonly string[] = ['jewel2fake'];
-export const JEWELRY_IPLS: readonly string[] = ['post_hiest_unload', 'bh1_16_refurb'];
+export const JEWELRY_REMOVE: readonly string[] = ['jewel2fake', 'bh1_16_refurb'];
+export const JEWELRY_IPLS: readonly string[] = ['post_hiest_unload'];
 
 /** Standard-Fixes, die jeder Client beim Start anwendet (client/modules/places.ts applyWorldIplFixes). */
 export const WORLD_IPL_FIXES: readonly WorldIplFix[] = [
@@ -227,6 +229,6 @@ export const WORLD_IPL_FIXES: readonly WorldIplFix[] = [
   { label: 'Richman Villa (Anwesen)', remove: [], request: RICHMAN_VILLA_IPLS, entitySets: RICHMAN_VILLA_SETS }, // MANSIONINT 16.12.2026
   // 14.12.2026: Premium Deluxe Motorsport – Interior + Stil-Set, ingame noch zu prüfen
   { label: 'Premium Deluxe Motorsport (Autohaus)', remove: [], request: PDM_IPLS, entitySets: PDM_ENTITY_SETS },
-  // JUWELIER 16.12.2026: Vangelico – Attrappe raus, Interior rein, ingame noch zu prüfen
+  // JUWELIER 16.12.2026 / JUWELIER2: Vangelico – Attrappe + Bauzaun raus, Interior rein, ingame noch zu prüfen
   { label: 'Vangelico (Juwelier)', remove: JEWELRY_REMOVE, request: JEWELRY_IPLS },
 ];

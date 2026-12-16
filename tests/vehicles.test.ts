@@ -466,6 +466,19 @@ describe('Fahren (SEC-41)', () => {
     expect(v.engine).toBe(false);
     expect(executed.some((e) => e.sql.includes('SET `engine` = ?, `km` = ?, `fuel` = ?'))).toBe(true);
   });
+  it('DROWN: Motor-Gesundheit 0 (ertrunken) → Motor aus, Zustand 0, nur einmal gemeldet', async () => {
+    const v = await spawn({ fuel: 10 });
+    v.setEngine(true, false);
+    engineHealth.set(v.entity, 0);
+    V.driveStep(v, a);
+    expect(v.engine).toBe(false);
+    expect(v.health).toBe(0);
+    const sent = to(1, 'vehicleGui_changeMotor').length;
+    expect(sent).toBe(1);
+    V.driveStep(v, a);
+    expect(to(1, 'vehicleGui_changeMotor').length).toBe(1);
+    engineHealth.delete(v.entity);
+  });
   it('vehicle_drivenKilometers nimmt nur gültige Tür-/Fensterwerte vom Fahrer', async () => {
     const v = await spawn();
     seat(1, v.entity, -1);

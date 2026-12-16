@@ -3,6 +3,7 @@ import { bindKey } from '../core/keys';
 import { callComponent, windows } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
 import { inCameraRange, nextCheckDelay, type V3 } from './speedcam-check';
+import { drownVehicle, isVehicleDrowned } from './vehicle-drown';
 
 /**
  * VEH-01 Client: module/hud/vehicleGui (Tacho, Tempomat, Datenabfrage), module/vehicle/sync.js (Schäden,
@@ -194,6 +195,8 @@ function streamWatch(): void {
   const me = GetEntityCoords(PlayerPedId(), false);
   for (const v of pool) {
     if (GetVehicleDirtLevel(v) !== 0) SetVehicleDirtLevel(v, 0);
+    // DROWN 16.12.2026: auch ohne Fahrer versunkene Fahrzeuge – nur der simulierende Client (Netzwerk-Besitzer)
+    if (NetworkGetEntityOwner(v) === PlayerId() && isVehicleDrowned(v)) drownVehicle(v);
     if (known.has(v)) continue;
     known.add(v);
     applyVehicleState(v);
@@ -248,7 +251,9 @@ export function initVehicles(): void {
     }
     const engine = currentEngine(veh);
     if (GetPedInVehicleSeat(veh, -1) === ped) {
-      if (engine === false) {
+      // DROWN 16.12.2026: ertrunkenes Landfahrzeug – Motor nicht mehr erzwingen (hob GTAs Zustand jede Frame auf)
+      if (isVehicleDrowned(veh)) drownVehicle(veh);
+      else if (engine === false) {
         SetVehicleEngineOn(veh, false, true, true);
         SetVehicleUndriveable(veh, true);
       } else if (engine === true) {
