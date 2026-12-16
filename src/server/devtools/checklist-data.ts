@@ -5194,6 +5194,11 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
+       "id": "1xzkztp",
+       "text": "Erstes Verbinden mit allen Asset-Packs (Cache geleert): kein Kick während des Ladebildschirms, auch wenn es länger als 5 Minuten dauert; danach läuft die Login-Frist ab dem Login-Fenster",
+       "done": false
+      },
+      {
        "id": "wrt3tw",
        "text": "Startlog Testserver: „HUD-Update-Hinweis aktiv (Basis /home/ubuntu/fivem, laufender Stand …)“ statt „Kein Deploy-Ordner gefunden“",
        "done": false

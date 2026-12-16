@@ -11,6 +11,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Kein Kick mehr während des Ladebildschirms
+
+- Behoben: Spieler wurden beim langen ersten Laden (neue Asset-Packs, ~1,4 GB) mit „Du hast dich nicht in der vorgegebenen Zeit eingeloggt“ getrennt – die 5-Minuten-Login-Frist lief schon während des Ladebildschirms. Jetzt gilt bis zum fertigen Laden eine eigene Frist (Standard 30 Minuten, /settings → Server „Anmeldung: Kick, wenn das Laden länger dauert als“), die Login-Frist beginnt erst mit dem Login-Fenster.
+
 ## 16.12.2026 – Startlog-Fehler vom VPS behoben
 
 - Behoben: Kleidungs-Packs starteten nicht („Access denied for command start“) – `ensure` ruft intern `start` auf, das Recht fehlte. IslandV startet die Packs jetzt mit `StartResource`, die `add_ace`-Zeile in der server.cfg wird nicht mehr gebraucht.

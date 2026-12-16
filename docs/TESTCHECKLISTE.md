@@ -1059,6 +1059,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Nach dem Bauen: grüner Hinweis „Update installiert, bitte neustarten“; nach dem Neustart in txAdmin ist er weg
 - [ ] Fehlschlagender Stand (z. B. roter Test): roter Hinweis „Update fehlgeschlagen – nicht neustarten“
 - [ ] Live-Server (islandv_testserver false): nie ein Update-Hinweis
+- [ ] Erstes Verbinden mit allen Asset-Packs (Cache geleert): kein Kick während des Ladebildschirms, auch wenn es länger als 5 Minuten dauert; danach läuft die Login-Frist ab dem Login-Fenster
 - [ ] Startlog Testserver: „HUD-Update-Hinweis aktiv (Basis /home/ubuntu/fivem, laufender Stand …)“ statt „Kein Deploy-Ordner gefunden“
 - [ ] Nach „Update installiert“: Countdown „Neustart in m:ss“ im HUD, Minutenmeldungen; nach Ablauf Kick mit „Serverrestart!“, txAdmin startet den Server neu, Hinweis danach weg
 - [ ] /neustartstopp während des Countdowns: Neustart bleibt aus, alle bekommen eine Meldung, HUD zeigt „Automatischer Neustart abgebrochen“

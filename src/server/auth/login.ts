@@ -97,6 +97,16 @@ export const LOGIN_POS = { x: -1603.9207, y: -1047.5209, z: 12.994145, heading: 
 export const LOGIN_TIMEOUT_MS = 5 * 60_000;
 /** 13.12.2026: Zeit bis zum Kick ohne Login – live über /settings (Standard LOGIN_TIMEOUT_MS) */
 const loginTimeoutMs = scaledSetting('auth.loginTimeout', 'Anmeldung: Kick ohne Login nach', 'Server', MINUTES_MS, LOGIN_TIMEOUT_MS, { min: 1, max: 60 });
+/**
+ * LOADKICK 16.12.2026 (Betreibermeldung: „Laden dauert so lange, dass man getrennt wird“ – seit den Asset-Packs,
+ * ~1,4 GB beim ersten Verbinden): Die Login-Frist lief schon ab playerJoining, also während des Ladebildschirms.
+ * Jetzt: eigene, längere Frist bis der Client „bereit“ meldet (Schutz gegen Clients, die nie fertig werden), die
+ * eigentliche Login-Frist startet erst mit dem Login-Fenster (showLoginScreen).
+ */
+export const LOADING_TIMEOUT_MS = 30 * 60_000;
+const loadingTimeoutMs = scaledSetting('auth.loadingTimeout', 'Anmeldung: Kick, wenn das Laden länger dauert als', 'Server', MINUTES_MS, LOADING_TIMEOUT_MS, { min: 5, max: 120 });
+export const LOGIN_TIMEOUT_TEXT = 'Du hast dich nicht in der vorgegebenen Zeit eingeloggt.';
+export const LOADING_TIMEOUT_TEXT = 'Das Laden hat zu lange gedauert. Bitte erneut verbinden (die Dateien sind dann schon heruntergeladen).';
 export const MAX_LOGIN_ATTEMPTS = 3;
 
 const PASSWORD_HASH = /^[0-9a-f]{32}$/;
@@ -181,13 +191,16 @@ async function exclusive(p: IvPlayer, fn: () => Promise<void>): Promise<void> {
 /** Eigener Bucket je Einloggenden (keine Sicht auf die Spielwelt/andere Spieler vor dem Login) */
 const loginBucket = () => 10000 + Math.floor(Math.random() * 90000);
 
-function armLoginTimer(p: IvPlayer): void {
+/** Frist bis zum Kick ohne Login; Standard = Login-Frist ab dem Login-Fenster, `loading` = Ladefrist ab dem Beitritt */
+function armLoginTimer(p: IvPlayer, phase: 'login' | 'loading' = 'login'): void {
   clearLoginTimer(p);
+  const ms = phase === 'loading' ? loadingTimeoutMs() : loginTimeoutMs();
+  const text = phase === 'loading' ? LOADING_TIMEOUT_TEXT : LOGIN_TIMEOUT_TEXT;
   loginTimers.set(
     p.id,
     setTimeout(() => {
-      if (p.accountId === null) p.kick('Du hast dich nicht in der vorgegebenen Zeit eingeloggt.');
-    }, loginTimeoutMs()),
+      if (p.accountId === null) p.kick(text);
+    }, ms),
   );
 }
 
@@ -203,7 +216,7 @@ export function registerLogin(): void {
     const p = players.get(source);
     if (p.accountId !== null) return;
     p.dimension = loginBucket();
-    armLoginTimer(p);
+    armLoginTimer(p, 'loading'); // LOADKICK: Ladebildschirm zählt nicht zur Login-Frist
   });
 
   // Ersatz für ServerEvent.PlayerConnected: der Client meldet sich, sobald Skript und NUI bereit sind.
