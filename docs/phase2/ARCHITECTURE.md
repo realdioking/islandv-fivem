@@ -122,6 +122,8 @@ ensure pma-voice
 ensure islandv
 set islandv_testserver false
 set islandv_debug false
+# Zeitzone des Servers (ADR-043); Standard Europe/Berlin, nur bei Bedarf setzen
+set islandv_timezone "Europe/Berlin"
 # Nur einmalig nach Backup: erlaubt das Umbenennen leerer Alt-Tabellen (siehe ADR-003)
 set islandv_migrate_structural false
 exec secrets.cfg     # enthält islandv_mysql, islandv_mysql_lspd, islandv_webhook_* – nicht im Repository

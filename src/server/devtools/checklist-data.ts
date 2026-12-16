@@ -5483,6 +5483,36 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "82. Serverzeit deutsche Zeit (17.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "15t31nf",
+       "text": "Serverstart: Konsole zeigt „Zeitzone Europe/Berlin (+01:00), Serverzeit HH:MM“ mit der aktuellen deutschen Uhrzeit",
+       "done": false
+      },
+      {
+       "id": "1khhme4",
+       "text": "Neustart nach 22:45 deutscher Zeit: „Absturzplan …: keiner“; Neustart z. B. 19:00: Abstürze zwischen 19:00 und 22:45",
+       "done": false
+      },
+      {
+       "id": "o5bcfm",
+       "text": "Automatische Neustarts kommen um 12:00 und 02:00 deutscher Zeit (Ankündigung vorher)",
+       "done": false
+      },
+      {
+       "id": "1dq8ijw",
+       "text": "/absturzadmin plan bzw. Zeitangaben im Handy/Tablet (Lotto, Wettbewerbe) zeigen deutsche Uhrzeit",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

@@ -345,3 +345,25 @@ Verwarnungen/Zeitbann: Tabelle `account_warn`, `account.warns` zählt die aktive
 **Folgen:** Volle Slots legen Überlauf-Stapel hinter dem Limit an statt Items zu verlieren. Die Limits werden erst mit `inventory.slotsEnforced` durchgesetzt, also wenn die Slot-Oberfläche da ist (Phase 3). Zusätzliche Schreibvorgänge je Item-Änderung (ein Upsert/Delete je geändertem Slot, zusammengefasst wie bei `PersistentBag`). Konzept: `docs/specs/SLOTINV-slot-inventar.md`.
 
 **Umsetzung abgeschlossen (15.12.2026, Phasen 1–5):** Slot-Events laufen über die bestehenden Buchungswege mit Slot-Hinweisen (kein zweiter Buchungsweg); Schnelltasten . , - sind die ersten drei Taschenfelder (`press_hotbar`), leere Felder . , behalten das bisherige Verhalten (Weste/Verband aus Tasche oder Rucksack). Lager ohne eigene Bag (Labor-Loot, Humanlabor, Staatsbank, Szenario-Lager, Flecca) bekommen **keine** gespeicherte Anordnung: Ihre Inhalte gehören zu Sondersystemen mit eigener Logik; die Oberfläche zeigt sie als Raster in Listenreihenfolge, Ziehen/Wegwerfen dort weiter über inventory_moveItem/dropItem. `inventory.slotsEnforced` bleibt aus, bis der Betreiber das Raster ingame geprüft hat.
+
+## ADR-043 · Serverzeitzone im Code statt Systemzeitzone (17.12.2026)
+
+**Anlass:** Der VPS läuft auf UTC. Alle festen Uhrzeiten (Primetime 18–23 Uhr, Neustarts 12:00/02:00, Ladenöffnungszeiten,
+Payday, Lotto, Wettbewerbe, Log-/Backup-Zeiten) lagen im Winter eine Stunde hinter der deutschen Zeit (Beispiel: Neustart
+23:54 deutscher Zeit plante noch einen Heli-Absturz „22:55“). Betreiberentscheidung: „lieber im Code lösen“ statt
+`timedatectl` auf dem VPS.
+
+**Entscheidung:** `src/server/core/timezone.ts` setzt `process.env.TZ` aus der Convar `islandv_timezone` (Standard
+`Europe/Berlin`, Sommer-/Winterzeit automatisch) als **erster Import** in `main.ts` (`core/timezone-init.ts`). Jede neue
+DB-Verbindung setzt `SET time_zone = '<Versatz>'` (z. B. `+01:00`), damit `NOW()`/`CURDATE()` zu den Zeiten aus Node
+passen. Ungültiger Zonenname → Warnung beim Start, Systemzeitzone bleibt.
+
+**Begründung:** Eine Stelle für alle Systeme, kein Umbau der ~40 Stellen mit `getHours()`/`setHours()`; unabhängig
+davon, auf welchem Host der Server läuft. Numerischer Versatz statt Zonenname in MariaDB, weil die Zonentabellen dort
+meist nicht geladen sind.
+
+**Folgen:** Einmalig gelten in DATETIME-Spalten bisher in UTC geschriebene Zeitpunkte (z. B. Bann-Ende, Ablaufzeiten) als
+deutsche Zeit, also eine Stunde früher. TIMESTAMP-Spalten bleiben korrekt (MariaDB rechnet um). FXServer teilt sich den
+Node-Prozess mit anderen Ressourcen (z. B. txAdmin-Monitor); deren `Date`-Zeiten stehen danach ebenfalls in deutscher Zeit.
+Lange offene DB-Verbindungen behalten beim Wechsel Sommer/Winter den alten Versatz, bis sie (spätestens nach 60 s
+Leerlauf) neu aufgebaut werden.

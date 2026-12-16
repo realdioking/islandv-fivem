@@ -1121,6 +1121,13 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Ankündigungen einzeln Alt/Neu → Announce oben wechselt (Neu: dunkle Karte mit Leuchtkante, Alt: vollflächige Farbe), Rest bleibt
 - [ ] Mit „Spieler dürfen Design wählen“ an: Spielerwahl wirkt nur auf Bereiche mit „Wie Gesamtdesign“
 
+## 82. Serverzeit deutsche Zeit (17.12.2026)
+
+- [ ] Serverstart: Konsole zeigt „Zeitzone Europe/Berlin (+01:00), Serverzeit HH:MM“ mit der aktuellen deutschen Uhrzeit
+- [ ] Neustart nach 22:45 deutscher Zeit: „Absturzplan …: keiner“; Neustart z. B. 19:00: Abstürze zwischen 19:00 und 22:45
+- [ ] Automatische Neustarts kommen um 12:00 und 02:00 deutscher Zeit (Ankündigung vorher)
+- [ ] /absturzadmin plan bzw. Zeitangaben im Handy/Tablet (Lotto, Wettbewerbe) zeigen deutsche Uhrzeit
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

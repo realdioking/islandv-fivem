@@ -1,3 +1,4 @@
+import { sqlOffset } from './timezone';
 import mysql, { type Pool, type PoolConnection, type ResultSetHeader, type RowDataPacket } from 'mysql2/promise';
 import { createLogger } from './logger';
 
@@ -74,6 +75,14 @@ export class Database extends Executor {
       keepAliveInitialDelay: 10_000,
       maxIdle: 2,
       idleTimeout: 60_000,
+    });
+    // TZ 17.12.2026: Sitzungszeitzone = Prozesszeitzone (core/timezone.ts), damit NOW()/CURDATE() zu den Zeiten aus Node
+    // passen. Läuft als erster Befehl jeder neuen Verbindung (vor jeder Abfrage); neue Verbindungen nach Sommer-/Winterzeit-
+    // wechsel bekommen den neuen Versatz (ungenutzte Verbindungen schließen nach 60 s).
+    pool.pool.on('connection', (conn) => {
+      conn.query('SET time_zone = ?', [sqlOffset()], (err: unknown) => {
+        if (err) log.warn(`[${name}] SET time_zone fehlgeschlagen: ${err instanceof Error ? err.message : String(err)}`);
+      });
     });
     return new Database(pool, name);
   }

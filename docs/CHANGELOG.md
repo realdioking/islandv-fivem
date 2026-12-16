@@ -11,6 +11,11 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 17.12.2026 – Serverzeit
+
+- Behoben: Der Server rechnete in UTC, eine Stunde hinter der deutschen Zeit. Primetime (Abstürze), Neustarts, Ladenöffnungszeiten, Payday, Lotto und Wettbewerbe laufen jetzt nach deutscher Zeit (Sommer-/Winterzeit automatisch).
+- Geändert: Bereits gespeicherte Zeitpunkte (z. B. Ende eines Zeitbanns) verschieben sich dadurch einmalig um eine Stunde nach vorne.
+
 ## 17.12.2026 – Tauchen
 
 - Behoben: Wer den Motor mit O an- oder ausgemacht hatte, hatte danach unter Wasser nur noch etwa 2 Sekunden Luft und ertrank sofort. Jetzt gilt immer die Einstellung „Luft unter Wasser“ (/settings → Welt, Standard 50 Sekunden).

@@ -1,4 +1,6 @@
-// Zuerst das Manifest: es lädt alle Module in der bisherigen Reihenfolge (siehe Kopf von modules.ts).
+// TZ 17.12.2026: Zeitzone vor allem anderen setzen (islandv_timezone, Standard Europe/Berlin) – bleibt der erste Import.
+import './core/timezone-init';
+// Danach das Manifest: es lädt alle Module in der bisherigen Reihenfolge (siehe Kopf von modules.ts).
 import { LOAD_STEPS, REGISTER_STEPS, START_STEPS } from './modules';
 import { runBackup } from './core/backup';
 import { loadConfig } from './core/config';
@@ -12,6 +14,7 @@ import { players } from './core/player';
 import { MIGRATIONS } from './migrations';
 import { registerConnectionChecks } from './auth/connect';
 import { world } from './core/world';
+import { appliedTimezone, sqlOffset } from './core/timezone';
 
 /**
  * Einstieg der Serverressource (Ersatz für Main.OnResourceStart).
@@ -37,6 +40,9 @@ async function start(): Promise<void> {
   const config = loadConfig();
   setDebug(config.debug);
   log.info('IslandV wird gestartet …');
+  const tz = appliedTimezone();
+  if (tz && !tz.ok) log.warn(`Zeitzone „${tz.zone}“ (islandv_timezone) ist ungültig – Systemzeitzone bleibt`);
+  else if (tz) log.info(`Zeitzone ${tz.zone} (${sqlOffset()}), Serverzeit ${new Date().toTimeString().slice(0, 5)}`);
 
   const db = Database.connect(config.mysqlUrl, 'islandv_gameserver');
   setDb(db);
