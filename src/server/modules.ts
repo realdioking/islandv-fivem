@@ -187,6 +187,7 @@ import { loadCommunityGoal, registerCommunityGoal } from './events/community-goa
 import type { LoadStep, RegisterStep, StartStep } from './core/modules';
 import { closeStaleActivitySessions, registerOrgActivity } from './fraction/org-activity';
 import { registerLaptopOrgActivity } from './laptop/org-activity';
+import { loadClothingPacks } from './assets/clothing-packs';
 
 /**
  * Modul-Manifest des Servers (Architektur-Review 14.12.2026, Schwäche 4 „Modul-Manifest statt Handliste“).
@@ -315,6 +316,8 @@ export const LOAD_STEPS: readonly LoadStep[] = [
   // Wettbewerbe (13.12.2026): laufendes Turnier; ein Fehler legt nur das Turnier still (Wochenwertung läuft im Takt)
   { name: 'competitions', optional: true, failMessage: 'Wettbewerbe: laufendes Turnier nicht geladen', load: (db) => loadCompetitions(db) },
   { name: 'community-goal', optional: true, failMessage: 'Gemeinschaftsziel nicht geladen – der Takt versucht es erneut', load: async (db) => log.info(`Gemeinschaftsziel: ${await loadCommunityGoal(db)}`) },
+  // CLOTHORDER 16.12.2026 (V112): Kleidungs-Packs in fester Reihenfolge starten – vor dem Annehmen von Verbindungen
+  { name: 'clothing-packs', optional: true, failMessage: 'Kleidungs-Packs nicht gestartet – Reihenfolge prüfen', load: async (db) => log.info(await loadClothingPacks(db)) },
 ];
 
 /**

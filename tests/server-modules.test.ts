@@ -58,6 +58,7 @@ describe('Modul-Manifest: Startreihenfolge', () => {
       competitions: 'Wettbewerbe: laufendes Turnier nicht geladen',
       // Welle 4 (14.12.2026): neue, bewusst optionale Ladeschritte
       'army-patrol': 'Army-Streifendienst-Freigabe nicht geladen',
+      'clothing-packs': 'Kleidungs-Packs nicht gestartet – Reihenfolge prüfen',
       'fence-closure': 'Hehler-Schließungen nicht geladen',
       'community-goal': 'Gemeinschaftsziel nicht geladen – der Takt versucht es erneut',
       // CRASH 15.12.2026: Asservaten-Bestand und Absturzorte
@@ -65,7 +66,7 @@ describe('Modul-Manifest: Startreihenfolge', () => {
       'crash-sites': 'Absturzorte nicht geladen',
       'rank-names': 'Eigene Rangbezeichnungen nicht geladen (eingebaute gelten)', // RANKNAMES 15.12.2026
     });
-    expect(manifest.LOAD_STEPS.length).toBe(66); // 58 bis 30f2db9 + army-patrol, fence-closure, community-goal (Welle 4) + lawyer-licenses + org-activity-stale + evidence, crash-sites (CRASH) + rank-names (RANKNAMES)
+    expect(manifest.LOAD_STEPS.length).toBe(67); // 58 bis 30f2db9 + army-patrol, fence-closure, community-goal (Welle 4) + lawyer-licenses + org-activity-stale + evidence, crash-sites (CRASH) + rank-names (RANKNAMES) + clothing-packs (CLOTHORDER)
   });
 });
 

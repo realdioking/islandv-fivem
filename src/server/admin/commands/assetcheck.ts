@@ -6,6 +6,7 @@ import { notify } from '../../core/notify';
 import { can, defineRights } from '../../core/rights';
 import { arg } from '../../../shared/validation';
 import { logAdmin } from '../log';
+import { clothingOrderProblem, clothingPackStatus } from '../../assets/clothing-packs';
 
 /**
  * /assetcheck (ASSETS 16.12.2026, Betreiber: eigene Kleidung, Fahrzeuge und Maps als Ressourcen im Ordner [assets] auf dem
@@ -137,6 +138,10 @@ export function registerAssetCheckCommands(): void {
           : `Alle ${cloth.length} Kleidungsstücke vorhanden.`;
       notify(p, COLOR, 'Assetcheck', vehText, 60);
       notify(p, COLOR, 'Assetcheck', clothText, 60);
+      // CLOTHORDER 16.12.2026: feste Reihenfolge der Kleidungs-Packs
+      const packs = clothingPackStatus();
+      const packText = clothingOrderProblem() ?? (packs.order.length ? `Kleidungs-Packs (feste Reihenfolge): ${packs.order.join(' → ')}` : 'Keine Kleidungs-Packs in [clothes].');
+      notify(p, COLOR, 'Assetcheck', packText, 60);
       const detail = badCloth.map((r) => `${r.id}:${r.clothName}(${r.accessoire ? 'Prop' : 'Komp'} ${r.component}/${r.drawable}, g${r.gender})`);
       log.info(`${vehText} | ${clothText} | Fahrzeuge: ${c.missingVehicles.join(',')} | Kleidung: ${detail.join(' ')}`);
       logAdmin(p, 'Assetcheck', `${vehText} | ${clothText}`, false, { after: { missingVehicles: c.missingVehicles, missingCloth: badCloth.map((r) => r.id) } });

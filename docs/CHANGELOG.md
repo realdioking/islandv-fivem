@@ -11,6 +11,11 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Juwelier-Interior, Kleidungs-Packs in fester Reihenfolge
+
+- Behoben: Das Interior des Juweliers (Vangelico, Rockford Hills) wird geladen. Bisher stand dort nur die geschlossene Attrappe.
+- Neu: Kleidungs-Packs legst du einfach als eigenen Ordner in [clothes]. IslandV startet sie selbst in fester, gespeicherter Reihenfolge, neue kommen ans Ende. So verschieben sich die Nummern bestehender Kleidung nie. Fehlt ein Pack, warnt der Server und sperrt /addcloth. /assetcheck zeigt die Reihenfolge. Einmalig nötig in der server.cfg: add_ace resource.islandv command.ensure allow (ensure [clothes] dafür entfernen).
+
 ## 16.12.2026 – Assets ohne Einzelzeilen in der server.cfg
 
 - Geändert: Fahrzeuge, Maps und Kleidung laden über `ensure [cars]`, `ensure [maps]` und `ensure [clothes]`. Neue Packs musst du nur noch in den Ordner legen und den Server neu starten. Kleidung bleibt in einer einzigen Ressource, damit die Nummern stabil bleiben (docs/ASSETS.md).

@@ -1045,6 +1045,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Warenkorb: „−“ entfernt genau dieses Teil, dasselbe Teil geht nicht doppelt hinein
 - [ ] Umkleide: gleiche Darstellung, „Anziehen“ zieht die gewählte Farbe an, Outfits 1–8 laufen
 
+## 76. Juwelier-Interior und Kleidungs-Packs (16.12.2026)
+
+- [ ] Juwelier Vangelico: Verkaufsraum begehbar, keine geschlossene Attrappe, Kleidungsladen dort nutzbar
+- [ ] server.cfg mit add_ace-Zeile, ohne ensure [clothes]: Konsole zeigt „Kleidungs-Packs in fester Reihenfolge: …“
+- [ ] Zweites Pack in [clothes] gelegt, Neustart: kommt hinten dazu, bestehende Kleidung sieht unverändert aus
+- [ ] /assetcheck zeigt die Reihenfolge der Kleidungs-Packs
+- [ ] Pack testweise herausgenommen: Warnung in Konsole und /assetcheck, /addcloth gesperrt; zurückgelegt → wieder frei
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

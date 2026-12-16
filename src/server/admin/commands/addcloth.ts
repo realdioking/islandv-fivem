@@ -8,6 +8,7 @@ import type { IvPlayer } from '../../core/player';
 import { can, defineRights } from '../../core/rights';
 import { defineSetting } from '../../core/server-settings';
 import { fractionById } from '../../fraction/core';
+import { clothingOrderProblem } from '../../assets/clothing-packs';
 import { arg } from '../../../shared/validation';
 import { logAdmin } from '../log';
 
@@ -184,6 +185,12 @@ export function registerAddClothCommands(): void {
 
   command('/addcloth', ({ p, words }) => {
     if (!can(p, R.addcloth)) return;
+    // CLOTHORDER 16.12.2026: bei unsicherer Pack-Reihenfolge keine Nummern speichern, die später falsch wären
+    const orderProblem = clothingOrderProblem();
+    if (orderProblem) {
+      say(p, orderProblem, 40);
+      return;
+    }
     const req = parseAddCloth(words, S_MAX_PRICE.get());
     if (typeof req === 'string') {
       say(p, req, 40);

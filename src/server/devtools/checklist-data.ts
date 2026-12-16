@@ -5133,6 +5133,41 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "76. Juwelier-Interior und Kleidungs-Packs (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "xsp8i1",
+       "text": "Juwelier Vangelico: Verkaufsraum begehbar, keine geschlossene Attrappe, Kleidungsladen dort nutzbar",
+       "done": false
+      },
+      {
+       "id": "1nws7pi",
+       "text": "server.cfg mit add_ace-Zeile, ohne ensure [clothes]: Konsole zeigt „Kleidungs-Packs in fester Reihenfolge: …“",
+       "done": false
+      },
+      {
+       "id": "1dcqn2r",
+       "text": "Zweites Pack in [clothes] gelegt, Neustart: kommt hinten dazu, bestehende Kleidung sieht unverändert aus",
+       "done": false
+      },
+      {
+       "id": "bsd2sx",
+       "text": "/assetcheck zeigt die Reihenfolge der Kleidungs-Packs",
+       "done": false
+      },
+      {
+       "id": "1oek4uf",
+       "text": "Pack testweise herausgenommen: Warnung in Konsole und /assetcheck, /addcloth gesperrt; zurückgelegt → wieder frei",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

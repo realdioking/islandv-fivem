@@ -14,6 +14,8 @@ import {
   WESTON_ESTATE_GENERIC,
   WORLD_IPL_FIXES,
   WORLD_IPL_SOURCE,
+  JEWELRY_IPLS,
+  JEWELRY_REMOVE,
 } from '../../src/shared/world-ipls';
 
 /**
@@ -241,5 +243,13 @@ describe('Anwesen „A Safehouse in the Hills“ und PDM', () => {
     expect(calls).toHaveLength(MANSION_IPLS.length);
     expect(calls.every((c) => c.startsWith('remove:'))).toBe(true);
     expect(Object.keys(diag.MAPDIAG_TOGGLE_GROUPS).sort()).toEqual(['mansions', 'pdm', 'weston']);
+  });
+});
+
+describe('Juwelier (JUWELIER 16.12.2026)', () => {
+  it('Vangelico: Attrappe raus, Interior und Fassade rein, gültige IPL-Namen', () => {
+    const fix = WORLD_IPL_FIXES.find((f) => f.label.includes('Vangelico'))!;
+    expect(fix).toMatchObject({ remove: ['jewel2fake'], request: ['post_hiest_unload', 'bh1_16_refurb'] });
+    for (const n of [...JEWELRY_IPLS, ...JEWELRY_REMOVE]) expect(n).toMatch(IPL_NAME);
   });
 });

@@ -11,7 +11,8 @@ ganzen Stand; Hunderte MB Binärdateien würden Git und jeden Build aufblähen. 
 ~/fivem/data/resources/[assets]/
   [cars]/islandv_cars/          eigene Einzelfahrzeuge: fxmanifest.lua, stream/ (.yft/.ytd), data/ (*.meta)
   [cars]/[onx_vehicles]/…       fertige Packs mit eigenem fxmanifest.lua – einfach als Ordner hineinlegen
-  [clothes]/islandv_clothes_01/ fxmanifest.lua, stream/ (.ydd/.ytd/.ymt) – die EINE Kleidungs-Ressource
+  [clothes]/islandv_clothes_01/ fxmanifest.lua, stream/ (.ydd/.ytd/.ymt) – ein Kleidungs-Pack
+  [clothes]/<weiteres_pack>/    jedes weitere Kleidungs-Pack als eigener Ordner
   [maps]/islandv_maps/          eigene Einzel-Maps: fxmanifest.lua, stream/ (.ymap/.ytyp/.ybn/.ydr/.ytd)
   [maps]/molo_mrpd/ …           fertige Map-Packs mit eigenem fxmanifest.lua
 ```
@@ -31,19 +32,23 @@ Geändert 16.12.2026 (Betreiber: „einfach in den Ordner legen, ohne jedes Pack
 diese drei Zeilen vor `ensure islandv`, danach nie wieder anfassen:
 
 ```
+add_ace resource.islandv command.ensure allow
 ensure [cars]
 ensure [maps]
-ensure [clothes]
 ensure islandv
 ```
+
+**Kleidung steht absichtlich nicht in der server.cfg** (kein `ensure [clothes]`, kein `ensure [assets]`, keine
+Einzelzeilen) – IslandV startet die Kleidungs-Packs selbst in fester Reihenfolge (siehe Kleidung). Dafür braucht die
+Ressource `islandv` das Recht `command.ensure` (erste Zeile).
 
 `ensure [kategorie]` startet jede Ressource in diesem Ordner, auch in Unterordnern mit eckigen Klammern. Neues Pack =
 Ordner hineinlegen und den Server in txAdmin neu starten; Spieler laden die Dateien beim Verbinden herunter. Ob ein Pack
 läuft, zeigt die txAdmin-Konsole beim Start (`Started resource …`, Fehler stehen rot darunter) – beim ersten Mal bitte
 dort nachsehen. Die bisherigen Einzelzeilen (`ensure islandv_cars` usw.) können weg, doppelt schadet aber nicht.
 
-Die Reihenfolge innerhalb einer Kategorie legt FiveM selbst fest. Bei Fahrzeugen und Maps ist das egal. Bei Kleidung
-nicht – deshalb gibt es dort nur **eine** Ressource (siehe unten).
+Die Reihenfolge innerhalb einer Kategorie legt FiveM selbst fest. Bei Fahrzeugen und Maps ist das egal, bei Kleidung
+nicht – deshalb startet IslandV die Kleidung selbst (CLOTHORDER, unten).
 
 ## Fahrzeuge
 
@@ -72,11 +77,14 @@ Tuning-Teile, Sirenen (`carcols`) und Lackierungen kommen aus den Meta-Dateien d
    `.ydd`, `.ytd` und der `.ymt` nach `stream/` von `islandv_clothes_01`.
 2. **Drawable-Nummern:** FiveM hängt Add-on-Kleidung hinter die Originalkleidung (und hinter früher geladene Packs).
    IslandV speichert genau diese Nummern (`clothitem`, Outfits, `character_cloth`). Deshalb:
-   - Nie Dateien löschen, umbenennen oder umsortieren.
-   - Alle Kleidung gehört in **die eine** Ressource `islandv_clothes_01`: neue Teile im Cloth-Tool-Projekt **hinten**
-     anfügen, neu exportieren, `stream/` ersetzen. Keine zweite Kleidungs-Ressource daneben legen – mit
-     `ensure [clothes]` wäre die Reihenfolge zwischen zwei Ressourcen nicht festgelegt und die Nummern könnten sich
-     bei einem Neustart verschieben.
+   - **Neue Kleidung = neues Pack als eigener Ordner in `[clothes]` legen, Server neu starten. Fertig.** IslandV
+     (CLOTHORDER 16.12.2026) merkt sich jedes Pack beim ersten Start in der Tabelle `clothing_packs` mit einer festen
+     Position und startet die Packs immer in dieser Reihenfolge; ein neues kommt automatisch ans Ende. Damit verschieben
+     sich die Nummern bestehender Kleidung nicht. Der Ordnername ist egal (nur A–Z, 0–9, `_ . -`).
+   - Ein Pack-Ordner wird **nie** gelöscht oder umbenannt, und in einem Pack wird nichts entfernt oder umsortiert.
+     Fehlt ein bekanntes Pack, meldet der Server das beim Start (Konsole, `/assetcheck`) und sperrt `/addcloth`,
+     bis es wieder da ist – gespeicherte Kleidung bleibt unverändert.
+   - `/assetcheck` zeigt die feste Reihenfolge.
    - Auch ein Wechsel des Game-Builds (`sv_enforceGameBuild`) kann die Nummern verschieben – danach `/assetcheck`.
 3. Nummer finden: ingame mit `/cc <Komponente> <Drawable> <Textur>` (Props `/cp`) durchprobieren.
 4. Eintragen (ab Teamrang 6): `/addcloth <m|w|b> <Slot> <Drawable> <Textur|von-bis|alle> <Preis> <Ziel> <Name>`,

@@ -62,7 +62,9 @@ describe('Vorlagen [assets]', () => {
   });
   it('Anleitung: feste Reihenfolge der Kleidung, kein ensure [assets]', () => {
     const doc = readFileSync('docs/ASSETS.md', 'utf8');
-    expect(doc).toContain('ensure islandv_clothes_01');
-    expect(doc).toContain('Absichtlich **nicht** `ensure [assets]`');
+    // CLOTHORDER 16.12.2026: Kleidung startet IslandV selbst; server.cfg nur Kategorien Fahrzeuge/Maps + add_ace
+    expect(doc).toContain('add_ace resource.islandv command.ensure allow');
+    expect(doc).toMatch(/ensure \[cars\]\nensure \[maps\]\nensure islandv/);
+    expect(doc).toContain('**Kleidung steht absichtlich nicht in der server.cfg**');
   });
 });
