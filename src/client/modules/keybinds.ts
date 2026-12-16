@@ -5,6 +5,7 @@ import { localPlayer as player } from '../core/player-state';
 import { loadAnimDict } from '../core/util';
 import { helicamActive, helicamToggleSpotlight } from './helicam';
 import { phoneRinging } from './phone-island';
+import { refreshUnderwater } from './world-rules';
 
 /**
  * PLY-06 – Port von IslandV-Client/module/keybind/index.js.
@@ -287,7 +288,9 @@ export function initKeybinds(): void {
     if (blocked() || windows.window !== '') return;
     if (!pressed.has('press_o')) {
       nativeF99F(true);
-      SetPedMaxTimeUnderwater(ped(), 2.3); // RAGE: invoke('0x6BA428C528D9E522', …, 2.3)
+      // DIVE 17.12.2026: Bestand setzte hier die Luft unter Wasser auf 2,3 s (RAGE invoke 0x6BA428C528D9E522) – wer den
+      // Motor per O bediente, ertrank danach nach wenigen Sekunden. Es gilt die Einstellung world.underwaterSeconds.
+      refreshUnderwater();
       pressed.add('press_o');
       callRemote('press_o');
       cooldown('press_o');
@@ -300,7 +303,7 @@ export function initKeybinds(): void {
     if (blocked() || windows.window !== '') return;
     if (!pressed.has('press_p')) {
       nativeF99F(false);
-      SetPedMaxTimeUnderwater(ped(), 40.0); // RAGE: invoke('0x6BA428C528D9E522', …, 40)
+      refreshUnderwater(); // DIVE: Bestand 40 s fest (RAGE 0x6BA428C528D9E522) → Einstellung world.underwaterSeconds
       pressed.add('press_p');
       cooldownLong('press_p');
       callRemote('refreshPlayerPosition');

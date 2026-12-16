@@ -4534,6 +4534,11 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
+       "id": "rt3ese",
+       "text": "Motor mit O an/aus (und P drücken), danach tauchen → weiterhin ca. 50 Sekunden Luft, nicht nach 2 Sekunden tot",
+       "done": false
+      },
+      {
        "id": "bjzkx",
        "text": "/schmuggel zeigt Seeroute mit Startpunkt auf offener See; Start vom Boot aus (40 m), Ziel auf offener See; Army bekommt im Seeweg „Kontakt“",
        "done": false

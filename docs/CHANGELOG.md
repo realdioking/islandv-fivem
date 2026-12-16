@@ -11,6 +11,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 17.12.2026 – Tauchen
+
+- Behoben: Wer den Motor mit O an- oder ausgemacht hatte, hatte danach unter Wasser nur noch etwa 2 Sekunden Luft und ertrank sofort. Jetzt gilt immer die Einstellung „Luft unter Wasser“ (/settings → Welt, Standard 50 Sekunden).
+
 ## 16.12.2026 – Absturz kurz vor Primetime-Ende
 
 - Behoben: Nach einem Neustart in den letzten 15 Minuten der Primetime wurde trotzdem noch ein Absturz kurz vor Ende geplant. Jetzt ist für diesen Abend dann nichts mehr geplant.

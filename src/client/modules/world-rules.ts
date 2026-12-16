@@ -93,6 +93,15 @@ function suppressVehicles(): void {
 
 let underwaterPed = 0;
 let underwaterSec = 0;
+/**
+ * DIVE 17.12.2026: Wert erneut setzen, auch wenn Ped und Einstellung gleich sind. Die Tasten O/P setzten im Bestand
+ * eigene Werte (2,3 s bzw. 40 s); der Merker oben hätte die Einstellung danach nie wieder angewendet.
+ */
+export function refreshUnderwater(): void {
+  underwaterPed = 0;
+  applyUnderwater();
+}
+
 function applyUnderwater(): void {
   const ped = PlayerPedId();
   const sec = Math.max(1, Math.min(UNDERWATER_MAX_SECONDS, Number(GlobalState[UNDERWATER_STATE_KEY]) || UNDERWATER_MAX_SECONDS));

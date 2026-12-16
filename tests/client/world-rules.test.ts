@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 
 /** Phase 3 „Welt“: keine Wanted-Sterne, keine KI-Polizei, unbegrenzte Ausdauer. */
 const calls: [string, unknown[]][] = [];
@@ -133,5 +134,23 @@ describe('initWorldRules', () => {
     (globalThis as { GlobalState: Record<string, unknown> }).GlobalState.ivUnderwaterSec = 99;
     vi.advanceTimersByTime(1000);
     expect(uw().at(-1)).toEqual([300, 50]);
+  });
+  it('DIVE: refreshUnderwater setzt die Einstellung erneut (nach fremdem Wert, z. B. Bestand Taste O = 2,3 s)', async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    (globalThis as { GlobalState: Record<string, unknown> }).GlobalState.ivUnderwaterSec = 45;
+    const { initWorldRules, refreshUnderwater } = await import('../../src/client/modules/world-rules');
+    calls.length = 0;
+    ped = 301;
+    initWorldRules();
+    const uw = () => calls.filter((c) => c[0] === 'SetPedMaxTimeUnderwater').map((c) => c[1]);
+    expect(uw()).toEqual([[301, 45]]);
+    refreshUnderwater();
+    expect(uw()).toEqual([[301, 45], [301, 45]]);
+  });
+  it('DIVE: Tasten O/P setzen keine eigene Luftzeit mehr', () => {
+    const src = readFileSync(new URL('../../src/client/modules/keybinds.ts', import.meta.url), 'utf8');
+    expect(src).not.toMatch(/SetPedMaxTimeUnderwater\(/);
+    expect(src.match(/refreshUnderwater\(\)/g)).toHaveLength(2);
   });
 });

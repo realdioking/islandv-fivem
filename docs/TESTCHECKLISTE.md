@@ -909,6 +909,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Fort Zancudo: keine Panzer/Militärfahrzeuge; Strand: keine fahrenden NPC-Motorräder; Wasser: keine NPC-Boote
 - [ ] Geparkte NPC-Autos in der Stadt gibt es weiter (Fahrzeugdiebstahl)
 - [ ] Unter Wasser ca. 50 Sekunden Luft; /settings → Welt → Wert ändern wirkt sofort
+- [ ] Motor mit O an/aus (und P drücken), danach tauchen → weiterhin ca. 50 Sekunden Luft, nicht nach 2 Sekunden tot
 - [ ] /schmuggel zeigt Seeroute mit Startpunkt auf offener See; Start vom Boot aus (40 m), Ziel auf offener See; Army bekommt im Seeweg „Kontakt“
 
 ## 60. Illegale Einnahmen nur Schwarzgeld (15.12.2026)
