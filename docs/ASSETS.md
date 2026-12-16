@@ -30,18 +30,18 @@ Packs lokal unter `deploy/assets-template/[assets]` ablegen (gleiche Struktur wi
 powershell -ExecutionPolicy Bypass -File .\deploy\assets-upload.ps1 -Server ubuntu@<VPS-IP>
 ```
 
-Das Skript fragt den VPS, welche Packs (Ordner mit `fxmanifest.lua`) dort schon liegen, packt **nur die fehlenden** in
-ein einziges Archiv, lädt es in einem Stück hoch und entpackt es nach `~/fivem/data/resources/`. Danach Neustart in
-txAdmin. Auf dem Server wird nie etwas gelöscht.
+Das Skript gleicht den VPS an deinen lokalen Ordner an (Packs = Ordner mit `fxmanifest.lua`):
+- **fehlende** Packs werden in ein einziges Archiv gepackt, in einem Stück hochgeladen und nach `~/fivem/data/resources/`
+  entpackt; vorhandene bleiben unberührt,
+- **lokal entfernte** Packs werden auf dem VPS **gelöscht** (Betreiberentscheidung 16.12.2026). Das Skript zeigt vorher
+  die Liste und fragt „Löschen? (j/n)“ (`-Yes` ohne Nachfrage). Ein Pack loswerden = Ordner lokal löschen, Skript starten.
+- **Kleidungs-Packs werden nie gelöscht** (die Kleidungsnummern würden sich verschieben) – nur bewusst mit `-AllowClothes`.
+
+Danach Neustart in txAdmin.
 
 - `-List` zeigt nur an, was lokal und auf dem Server liegt.
-- `-Pack <Ordnername>` lädt ein bestimmtes Pack erneut hoch (z. B. nach einer Änderung).
+- `-Pack <Ordnername>` lädt ein bestimmtes Pack erneut hoch (z. B. nach einer Änderung); löscht dabei nichts.
 - `-All` lädt alles.
-- `-Sync` (16.12.2026) gleicht den Server an den lokalen Ordner an: fehlende Packs hoch, **lokal gelöschte Packs**
-  wandern auf dem VPS nach `~/fivem/resources-backup/<Zeit>/` (nicht gelöscht, FiveM lädt sie nicht mehr). Das Skript
-  zeigt vorher die Liste und fragt nach (`-Yes` ohne Nachfrage). **Kleidungs-Packs werden nie entfernt** (Nummern
-  würden sich verschieben) – nur bewusst mit `-AllowClothes`. Ein Pack entfernen = lokalen Ordner löschen, dann:
-  `powershell -ExecutionPolicy Bypass -File .\deploy\assets-upload.ps1 -Sync`, danach Neustart in txAdmin.
 - Server einmalig merken: `$env:ISLANDV_VPS = 'ubuntu@<VPS-IP>'` (gilt für dieses PowerShell-Fenster), dann ohne `-Server`.
 
 Lokale Packs bleiben außerhalb von git (`.gitignore`). `~/fivem/data/resources/[islandv]` ist der Code und wird

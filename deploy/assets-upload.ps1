@@ -7,35 +7,31 @@
   Stück hochgeladen und auf dem Server nach ~/fivem/data/resources entpackt (gleiche Ordnerstruktur wie lokal unter
   deploy/assets-template/[assets]).
 
-  Standard: nur Packs, die auf dem Server noch fehlen (Ordner mit fxmanifest.lua). Bereits vorhandene bleiben
-  unberührt. Auf dem Server wird nie etwas gelöscht.
-  Mit -Sync (ASSETSYNC2 16.12.2026) wird der Server an den lokalen Ordner angeglichen: fehlende Packs hoch, und Packs,
-  die lokal gelöscht wurden, wandern auf dem Server nach ~/fivem/resources-backup/<Zeit>/ (nicht gelöscht, außerhalb
-  von resources – FiveM lädt sie nicht mehr). Vorher zeigt das Skript die Liste und fragt nach (-Yes: ohne Nachfrage).
-  Kleidungs-Packs werden dabei nie entfernt (Kleidungsnummern würden sich verschieben), außer mit -AllowClothes.
+  Standard (ASSETSYNC2 16.12.2026, Betreiberwunsch: „aus dem Ordner nehmen = auf dem VPS löschen“): der Server wird an
+  den lokalen Ordner angeglichen –
+    - Packs (Ordner mit fxmanifest.lua), die auf dem Server fehlen, werden hochgeladen; vorhandene bleiben unberührt,
+    - Packs, die lokal nicht mehr da sind, werden auf dem Server GELÖSCHT (vorher Liste + Nachfrage j/n, -Yes ohne).
+  Kleidungs-Packs werden nie gelöscht (Kleidungsnummern würden sich verschieben), außer mit -AllowClothes.
+  Mit -Pack wird nur hochgeladen, nichts gelöscht.
   Danach den Server in txAdmin neu starten.
 
 .PARAMETER Server   ubuntu@<VPS-IP>. Alternativ einmalig: $env:ISLANDV_VPS = 'ubuntu@<VPS-IP>'
 .PARAMETER Pack     Nur diese Packs (Ordnername), auch wenn sie schon auf dem Server sind – z. B. nach einer Änderung.
 .PARAMETER All      Alle lokalen Packs hochladen.
 .PARAMETER List     Nur anzeigen, was lokal und auf dem Server liegt; nichts hochladen.
-.PARAMETER Sync     Zusätzlich lokal gelöschte Packs auf dem Server in den Sicherungsordner verschieben.
-.PARAMETER Yes      Bei -Sync nicht nachfragen.
-.PARAMETER AllowClothes  Bei -Sync auch Kleidungs-Packs entfernen (verschiebt Kleidungsnummern – nur bewusst!).
+.PARAMETER Yes      Vor dem Löschen nicht nachfragen.
+.PARAMETER AllowClothes  Auch Kleidungs-Packs löschen (verschiebt Kleidungsnummern – nur bewusst!).
 
 .EXAMPLE
   .\deploy\assets-upload.ps1 -Server ubuntu@1.2.3.4
 .EXAMPLE
   .\deploy\assets-upload.ps1 -Pack onx-evp-c-pack2
-.EXAMPLE
-  .\deploy\assets-upload.ps1 -Sync
 #>
 param(
     [string]$Server = $env:ISLANDV_VPS,
     [string[]]$Pack = @(),
     [switch]$All,
     [switch]$List,
-    [switch]$Sync,
     [switch]$Yes,
     [switch]$AllowClothes
 )
@@ -86,13 +82,13 @@ if ($List) {
     exit 0
 }
 
-# ---------- -Sync: lokal gelöschte Packs auf dem Server in den Sicherungsordner ----------
+# ---------- lokal entfernte Packs auf dem Server löschen (nicht bei -Pack) ----------
 $removed = 0
-if ($Sync) {
+if ($Pack.Count -eq 0) {
     $gone = @($remote | Where-Object { $local -notcontains $_ })
-    # nur harmlose Pfade an die Shell (keine Anführungszeichen, kein ..)
+    # nur harmlose Pfade an die Shell (keine Anführungszeichen, kein ..) – rm -rf bekommt nur Pack-Ordner unter [assets]
     $bad = @($gone | Where-Object { $_ -notmatch '^\[assets\]/[A-Za-z0-9_.\-\[\]/ ]+$' -or $_ -match '\.\.' })
-    if ($bad.Count) { throw "Ungewöhnliche Pfade auf dem Server, nichts verschoben: $($bad -join ', ')" }
+    if ($bad.Count) { throw "Ungewöhnliche Pfade auf dem Server, nichts gelöscht: $($bad -join ', ')" }
     $clothes = @($gone | Where-Object { $_ -like '[[]assets]/[[]clothes]/*' })
     if ($clothes.Count -and -not $AllowClothes) {
         Write-Host 'Kleidungs-Packs bleiben auf dem Server (sonst verschieben sich die Kleidungsnummern, siehe docs/ASSETS.md):' -ForegroundColor Yellow
@@ -100,27 +96,24 @@ if ($Sync) {
         $gone = @($gone | Where-Object { $clothes -notcontains $_ })
     }
     if ($gone.Count) {
-        $stamp = Get-Date -Format 'yyyy-MM-dd_HH-mm-ss'
-        Write-Host "Lokal gelöscht – auf dem Server nach ~/fivem/resources-backup/$stamp verschieben ($($gone.Count)):" -ForegroundColor Cyan
+        Write-Host "Lokal entfernt – wird auf dem Server GELÖSCHT ($($gone.Count)):" -ForegroundColor Cyan
         $gone | ForEach-Object { Write-Host "  $_" }
         $ok = $Yes
-        if (-not $ok) { $ok = (Read-Host 'Verschieben? (j/n)') -match '^[jJyY]' }
+        if (-not $ok) { $ok = (Read-Host 'Löschen? (j/n)') -match '^[jJyY]' }
         if ($ok) {
-            $cmds = @('set -e', "cd $remoteBase", "B=~/fivem/resources-backup/$stamp")
+            $cmds = @('set -e', "cd $remoteBase")
             foreach ($p in $gone) {
-                $parent = ($p -split '/')[0..(($p -split '/').Count - 2)] -join '/'
-                $cmds += "mkdir -p `"`$B/$parent`""
-                $cmds += "mv '$p' `"`$B/$p`""
+                $cmds += "rm -rf -- '$p'"
                 # leer gewordene Unterordner (z. B. [maps]/[paket]) aufräumen – nie die Kategorie selbst
                 $parts = $p -split '/'
                 for ($i = $parts.Count - 2; $i -ge 2; $i--) { $cmds += "rmdir '$(($parts[0..$i]) -join '/')' 2>/dev/null || true" }
             }
             & ssh $Server ($cmds -join '; ')
-            if ($LASTEXITCODE -ne 0) { throw "Verschieben auf dem Server fehlgeschlagen (ssh Exitcode $LASTEXITCODE)." }
+            if ($LASTEXITCODE -ne 0) { throw "Löschen auf dem Server fehlgeschlagen (ssh Exitcode $LASTEXITCODE)." }
             $removed = $gone.Count
-            Write-Host "Verschoben: $removed Pack(s) nach ~/fivem/resources-backup/$stamp" -ForegroundColor Green
+            Write-Host "Gelöscht: $removed Pack(s) auf dem Server." -ForegroundColor Green
         } else {
-            Write-Host 'Nichts verschoben.'
+            Write-Host 'Nichts gelöscht.'
         }
     }
 }
@@ -147,7 +140,10 @@ $selected | ForEach-Object { Write-Host "  $_" }
 $tmp = Join-Path $env:TEMP ("islandv-assets-{0}.tar" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
 try {
     # Ohne Komprimierung: Modelle/Texturen sind schon komprimiert, gzip kostet nur Zeit
-    & tar.exe -cf $tmp --exclude 'desktop.ini' --exclude 'Thumbs.db' -C $root @selected
+    # Windows-tar ausdrücklich (ein Git-/MSYS-tar im PATH versteht C:\-Pfade nicht)
+    $tarExe = Join-Path $env:SystemRoot 'System32\tar.exe'
+    if (-not (Test-Path -LiteralPath $tarExe)) { $tarExe = 'tar.exe' }
+    & $tarExe -cf $tmp --exclude 'desktop.ini' --exclude 'Thumbs.db' -C $root @selected
     if ($LASTEXITCODE -ne 0) { throw "Archiv konnte nicht erstellt werden (tar Exitcode $LASTEXITCODE)." }
     $mb = [math]::Round((Get-Item -LiteralPath $tmp).Length / 1MB, 1)
     Write-Host "Archiv: $mb MB – lade hoch …"

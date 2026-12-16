@@ -13,7 +13,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 16.12.2026 – Asset-Packs abgleichen, Legion-Map entfernt
 
-- Neu: `deploy/assets-upload.ps1 -Sync` – lokal gelöschte Packs werden auf dem VPS in `~/fivem/resources-backup/<Zeit>/` verschoben (nicht gelöscht), fehlende hochgeladen; Liste und Nachfrage vorher, Kleidungs-Packs geschützt (`-AllowClothes`).
+- Neu: `deploy/assets-upload.ps1` gleicht den VPS an den lokalen Ordner an – fehlende Packs hoch, lokal entfernte Packs werden auf dem VPS gelöscht (Betreiberentscheidung; Liste und Nachfrage j/n vorher, `-Yes` ohne). Kleidungs-Packs werden nie gelöscht (nur mit `-AllowClothes`), `-Pack` löscht nichts. Das Skript nutzt ausdrücklich das Windows-`tar`.
 - Entfernt: Map-Pack `cfx-nteam-legion2` (mit `cfx-nteam-mapdata`) auf Wunsch des Betreibers – Clients blieben damit bei „Preloading collisions“ hängen (per `stop` in der txAdmin-Konsole eingegrenzt). Gesichert lokal unter `deploy/assets-template/_backup_2026-12-16/legion2-entfernt` und auf dem VPS unter `~/fivem/resources-backup/2026-12-16_16-59-26`.
 
 ## 16.12.2026 – Update-Hinweis liest im eigenen Ressourcenordner
