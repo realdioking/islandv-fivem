@@ -398,6 +398,27 @@ describe('Verlassen, Reconnect, Doppel-Login, Restart (Audit 12.12.2026)', () =>
       vi.useRealTimers();
     }
   });
+  it('QUITFAIL: scheitert das Beenden, sind Verbindungen wieder offen und die Kennung ist markiert', async () => {
+    const { vi } = await import('vitest');
+    vi.useFakeTimers();
+    try {
+      const { scheduleRestart, restartQuitFailed, QUIT_CHECK_MS } = await import('../src/server/admin/restart');
+      const { world } = await import('../src/server/core/world');
+      let quit = 0;
+      const id = scheduleRestart(1, () => quit++);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(quit).toBe(1);
+      expect(world.allowConnect).toBe(false);
+      expect(restartQuitFailed(id)).toBe(false);
+      await vi.advanceTimersByTimeAsync(QUIT_CHECK_MS);
+      expect(world.allowConnect).toBe(true);
+      expect(restartQuitFailed(id)).toBe(true);
+      expect(quit).toBe(1); // kein zweiter Versuch von selbst
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('UPDATERESTART: Countdown gezielt abbrechbar, ein neuerer /restart bleibt unberührt', async () => {
     const { vi } = await import('vitest');
     vi.useFakeTimers();

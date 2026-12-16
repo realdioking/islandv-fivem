@@ -6,7 +6,7 @@ import { notify } from '../core/notify';
 import { players } from '../core/player';
 import { can, defineRights } from '../core/rights';
 import { defineSetting } from '../core/server-settings';
-import { cancelRestart, restartPending, scheduleRestart } from '../admin/restart';
+import { cancelRestart, restartPending, restartQuitFailed, scheduleRestart } from '../admin/restart';
 import { logAdmin } from '../admin/log';
 import {
   RELEASE_COMMIT_FILE,
@@ -62,8 +62,11 @@ interface RestartState {
   at: number;
   /** Commit, für den der Neustart abgebrochen wurde */
   canceled: string;
+  /** QUITFAIL 16.12.2026: Commit, für den der Countdown abgelaufen ist (nie erneut planen) und dessen Kennung */
+  done: string;
+  doneId: number;
 }
-const restart: RestartState = { commit: '', id: 0, at: 0, canceled: '' };
+const restart: RestartState = { commit: '', id: 0, at: 0, canceled: '', done: '', doneId: 0 };
 
 function tellAll(text: string, seconds = 20): void {
   for (const p of players.all()) notify(p, 'DeepPink', 'Update', text, seconds);
@@ -76,7 +79,11 @@ function tellAll(text: string, seconds = 20): void {
 function syncRestart(status: UpdateStatus | null, notice: UpdateNotice | null, nowS: number, allowAuto: boolean): void {
   const active = restart.commit !== '' && restartPending(restart.id);
   if (restart.commit && !active) {
-    restart.commit = ''; // abgelaufen (Neustart läuft) oder von /restart ersetzt
+    // abgelaufen (Neustart läuft) oder von /restart ersetzt. QUITFAIL 16.12.2026: für diesen Stand nie erneut planen –
+    // scheitert das Beenden, liefe sonst alle paar Minuten ein neuer Countdown mit Kick (Schleife)
+    restart.done = restart.commit;
+    restart.doneId = restart.id;
+    restart.commit = '';
     restart.at = 0;
   }
   const readyCommit = notice?.kind === 'ready' && status ? status.commit : '';
@@ -87,7 +94,7 @@ function syncRestart(status: UpdateStatus | null, notice: UpdateNotice | null, n
     restart.commit = '';
     restart.at = 0;
   }
-  if (!readyCommit || restart.commit === readyCommit || restart.canceled === readyCommit) return;
+  if (!readyCommit || restart.commit === readyCommit || restart.canceled === readyCommit || restart.done === readyCommit) return;
   // ohne bekannten eigenen Stand nie automatisch: sonst könnte jeder Start wieder „neuer Stand bereit“ sehen (Schleife)
   if (!allowAuto || !UPDATE_RESTART_SETTINGS.enabled.get()) return;
   const minutes = UPDATE_RESTART_SETTINGS.minutes.get();
@@ -116,7 +123,8 @@ export function registerUpdateNotice(): void {
     const nowS = Math.floor(Date.now() / 1000);
     syncRestart(status, buildUpdateNotice(status, running, nowS), nowS, running !== '');
     const canceled = status !== null && restart.canceled === status.commit;
-    publish(buildUpdateNotice(status, running, nowS, { restartAt: restart.commit ? restart.at : 0, canceled }));
+    const quitFailed = status !== null && restart.done === status.commit && restartQuitFailed(restart.doneId);
+    publish(buildUpdateNotice(status, running, nowS, { restartAt: restart.commit ? restart.at : 0, canceled, quitFailed }));
   };
   const poll = (): void => {
     status = parseUpdateStatus(ownFile(UPDATE_STATUS_FILE) ?? ''); // Datei gibt es erst nach dem ersten Update-Lauf

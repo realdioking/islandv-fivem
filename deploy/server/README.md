@@ -72,6 +72,17 @@ Automatischer Neustart (UPDATERESTART): Bei `ready` startet der Testserver nach 
 Standard 2 min) den normalen Neustart-Ablauf (wie `/restart`); txAdmin startet den beendeten Server wieder. Abbrechen im
 Spiel mit `/neustartstopp`; abschalten mit der Einstellung `update.autoRestart`.
 
+**Pflicht in der server.cfg** (gilt für jeden Neustart aus dem Spiel: Update, `/restart`, täglich 12/2 Uhr): die
+Ressource darf den Server beenden, sonst kommt „Access denied for command quit“:
+
+```
+add_ace resource.islandv command.quit allow
+```
+
+Fehlt das Recht (QUITFAIL), meldet der Server nach 15 s „Neustart fehlgeschlagen“ im Log, lässt Verbindungen wieder zu
+und plant für denselben Stand keinen weiteren Countdown; das HUD zeigt „Automatischer Neustart fehlgeschlagen – in
+txAdmin neu starten“.
+
 ### Vorübergehende Fehler (Netz, git) – Wartezeit statt Dauerschleife
 `git fetch`, `git reset`, `npm ci` (Server und `ui/`, lädt auch die sharp-Binärpakete) und das Kopieren laufen mit
 Protokollauszug (Kurzliste der `npm error code …`-Zeilen und letzte 40 Zeilen). Scheitern sie aus Gründen, für die der

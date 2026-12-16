@@ -11,6 +11,11 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Neustart-Schleife behoben
+
+- Behoben: Konnte sich der Server beim Neustart nicht beenden („Access denied for command quit“), startete der Update-Hinweis alle 2 Minuten einen neuen Countdown mit Kick, und Verbindungen blieben gesperrt. Jetzt: nach 15 s Fehlermeldung im Log, Verbindungen wieder offen, kein neuer Countdown für denselben Stand; das HUD sagt „in txAdmin neu starten“. Gilt auch für /restart und den täglichen Neustart.
+- Geändert: Für Neustarts aus dem Spiel braucht die server.cfg einmalig `add_ace resource.islandv command.quit allow` (deploy/server/README.md).
+
 ## 16.12.2026 – Juwelier ohne Bauzaun, Fahrzeuge gehen unter Wasser aus
 
 - Behoben: Juwelier Vangelico zeigte „Closed for Refurbishment“ und war nicht begehbar – die Bauzaun-Fassade `bh1_16_refurb` wurde fälschlich geladen und wird jetzt entfernt.

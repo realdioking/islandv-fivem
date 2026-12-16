@@ -5229,6 +5229,16 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
+       "id": "113v2l7",
+       "text": "Ohne `add_ace resource.islandv command.quit allow`: nach dem Countdown einmal Kick, dann Log „Neustart fehlgeschlagen“, Einloggen wieder möglich, KEIN zweiter Countdown; HUD „in txAdmin neu starten“",
+       "done": false
+      },
+      {
+       "id": "u7n8y2",
+       "text": "Mit der add_ace-Zeile: Countdown → Kick → txAdmin startet den Server neu",
+       "done": false
+      },
+      {
        "id": "bhu1cp",
        "text": "Juwelier Vangelico: keine „Closed for Refurbishment“-Tafeln, Eingang offen, Verkaufsraum begehbar",
        "done": false

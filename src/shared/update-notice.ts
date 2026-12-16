@@ -44,6 +44,8 @@ export interface RestartInfo {
   restartAt: number;
   /** automatischer Neustart für diesen Stand abgebrochen */
   canceled: boolean;
+  /** QUITFAIL 16.12.2026: Neustart lief, der Server konnte sich aber nicht beenden (z. B. fehlendes quit-Recht) */
+  quitFailed?: boolean;
 }
 
 const STATES: readonly UpdateState[] = ['available', 'building', 'ready', 'failed'];
@@ -101,6 +103,7 @@ export function buildUpdateNotice(status: UpdateStatus | null, running: string, 
     case 'ready':
       if (restart.restartAt > 0)
         return { kind: 'ready', title: 'Update installiert – Neustart in', detail: `Abbrechen: ${RESTART_CANCEL_COMMAND} · ${what}`, since: status.since, restartAt: restart.restartAt };
+      if (restart.quitFailed) return { kind: 'ready', title: 'Update installiert, bitte neustarten', detail: `Automatischer Neustart fehlgeschlagen – in txAdmin neu starten · ${what}`, since: status.since };
       return { kind: 'ready', title: 'Update installiert, bitte neustarten', detail: restart.canceled ? `Automatischer Neustart abgebrochen · ${what}` : what, since: status.since };
     case 'failed':
       return { kind: 'failed', title: 'Update fehlgeschlagen – nicht neustarten', detail: status.step ? `${status.step} · ${what}` : what, since: status.since };

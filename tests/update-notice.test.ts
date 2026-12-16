@@ -65,6 +65,16 @@ describe('update-notice', () => {
     expect(c?.restartAt).toBeUndefined();
   });
 
+  it('QUITFAIL: kein Neuplanen für einen abgelaufenen Stand, HUD meldet den gescheiterten Neustart', () => {
+    const st = parseUpdateStatus(file('ready'));
+    const q = buildUpdateNotice(st, 'aaaaaaa', 1100, { restartAt: 0, canceled: false, quitFailed: true });
+    expect(q).toMatchObject({ kind: 'ready', title: 'Update installiert, bitte neustarten' });
+    expect(q?.detail).toContain('in txAdmin neu starten');
+    const srv = readFileSync('src/server/devtools/update-notice.ts', 'utf8');
+    expect(srv).toContain('restart.done === readyCommit) return;');
+    expect(srv).toContain('restart.done = restart.commit;');
+  });
+
   it('UPDATERESTART: Server nutzt den bestehenden Neustart-Ablauf, Befehl mit Recht und Einstellungen', () => {
     const srv = readFileSync('src/server/devtools/update-notice.ts', 'utf8');
     expect(srv).toContain('restart.id = scheduleRestart(minutes);');

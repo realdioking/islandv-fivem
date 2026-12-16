@@ -90,6 +90,20 @@ export async function saveAllForRestart(): Promise<{ aborted: boolean; timedOut:
 let restartSeq = 0;
 
 /**
+ * QUITFAIL 16.12.2026 (Betreiber-Log: „Access denied for command quit“, danach alle 2 min erneut Kick): Läuft der
+ * Server QUIT_CHECK_MS nach dem Beenden noch, ist `quit` gescheitert (der Ressource fehlt das Recht, server.cfg:
+ * `add_ace resource.islandv command.quit allow`). Dann: Fehler mit Hinweis loggen, Verbindungen wieder zulassen
+ * (sonst bliebe der Server bis zum manuellen Neustart gesperrt) und die Kennung merken, damit der Update-Neustart
+ * für denselben Stand nicht in einer Schleife neu plant. Galt genauso für /restart und den täglichen Neustart.
+ */
+export const QUIT_CHECK_MS = 15_000;
+let quitFailedSeq = 0;
+/** Ist der Neustart mit dieser Kennung gelaufen, aber das Beenden gescheitert? */
+export function restartQuitFailed(id: number): boolean {
+  return id > 0 && id === quitFailedSeq;
+}
+
+/**
  * Bestand: jeder /restart startete eine weitere Kette; hier ersetzt ein neuer Aufruf den laufenden Countdown (BUG-18).
  * Rückgabe (UPDATERESTART 16.12.2026): Kennung für cancelRestart.
  */
@@ -114,6 +128,12 @@ export function scheduleRestart(minutes: number, quit: () => void = () => Execut
       setTimeout(() => {
         log.info('Server beendet sich jetzt für den Restart...');
         quit();
+        setTimeout(() => {
+          quitFailedSeq = id;
+          world.allowConnect = true;
+          restartModeFlag = false;
+          log.error('Neustart fehlgeschlagen: der Server läuft nach dem Beenden noch. Bitte in txAdmin neu starten. Ursache meist fehlendes Recht – in server.cfg eintragen: add_ace resource.islandv command.quit allow. Verbindungen sind wieder offen.');
+        }, QUIT_CHECK_MS);
       }, 5000);
       return;
     }
