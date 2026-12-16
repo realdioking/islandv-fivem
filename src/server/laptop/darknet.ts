@@ -18,6 +18,8 @@ import { dbNum as n, dbBool as bool } from '../core/db-values';
 import { gangStaffTools } from '../fraction/org-activity';
 import { logService } from '../fraction/service-log';
 import { rankName } from '../fraction/rank-name-store';
+import { memberRight, type MemberRight } from '../fraction/member-rights';
+import { manageFlags, RANK_HIDDEN_FRACTION, RIGHT_FMEDIC, RIGHT_MEMBER_INVITE, RIGHT_MEMBER_KICK, RIGHT_MEMBER_RANK, RIGHT_MEMBER_RANKS_VIEW } from './management-rights';
 
 /**
  * PLY-11 Laptop – DARKNET (RemoteEvent/Laptop/Apps/LaptopDarknetEvent.cs): Mitgliederverwaltung der Gangs (Fraktion ≥ 11).
@@ -40,7 +42,6 @@ import { rankName } from '../fraction/rank-name-store';
  * - SQL parametrisiert (Bestand: Stringverkettung).
  */
 export { BAD_FRACTION_MIN }; // 13.12.2026: zentral in shared/fractions.ts (isBadFraction)
-const LEAD_RANK = 10;
 const DENIED = 'Du bist dazu nicht berechtigt!';
 
 const fullName = (c: { firstname: string; lastname: string }) => `${c.firstname} ${c.lastname}`;
@@ -71,10 +72,10 @@ export async function darknetOverview(c: Character): Promise<{ total: number; on
     const add = (o: Character, rank: number, shown = true) => members.push({ id: o.characterId, name: fullName(o), phone: o.phoneNumber, rank, rankname: shown ? rankName(c.fractionId, rank) || null : null, funkChannel: funkStatus(o) });
     for (const o of characters.values()) {
       if (o.fractionId !== c.fractionId) continue;
-      if (c.fractionId === 32) {
+      if (c.fractionId === RANK_HIDDEN_FRACTION) {
         if (o.aduty) continue;
-        // Fraktion 32: Nicht-Leitung sieht nur den eigenen Rang
-        const shown = c.fracRank >= LEAD_RANK || o.characterId === c.characterId;
+        // Fraktion 32: ohne Recht memberRanksView (Vorgabe Rang 10, FRAKRECHTE 16.12.2026) nur der eigene Rang
+        const shown = memberRight(c, RIGHT_MEMBER_RANKS_VIEW) || o.characterId === c.characterId;
         add(o, shown ? o.fracRank : 0, shown);
       } else add(o, o.fracRank);
     }
@@ -123,7 +124,7 @@ const memberEntry = (e: { id: number; name: string; accountID: number; number: n
 export async function darknetManage(c: Character) {
   let members: MemberListData[] = [];
   if (c.fractionId >= BAD_FRACTION_MIN) {
-    const showRanks = !(c.fractionId === 32 && c.fracRank < LEAD_RANK);
+    const showRanks = c.fractionId !== RANK_HIDDEN_FRACTION || memberRight(c, RIGHT_MEMBER_RANKS_VIEW); // FRAKRECHTE 16.12.2026
     for (const o of characters.values()) {
       if (o.fractionId !== c.fractionId) continue;
       members.push(memberEntry({ id: o.characterId, name: fullName(o), accountID: o.accountId, number: o.phoneNumber, rank: showRanks ? o.fracRank : 0, rankname: showRanks ? rankName(c.fractionId, o.fracRank) || null : null, fmedic: o.fmedic, online: true }));
@@ -140,13 +141,16 @@ export async function darknetManage(c: Character) {
     members = showRanks ? members.sort((a, b) => b.rank - a.rank || byName(a, b)) : members.sort(byName);
   }
   // ORGACT 14.12.2026: eigene Charakter-ID (Knopf „Aktivität“ beim eigenen Namen) und Knöpfe Aktivität/Protokoll (vorher fest 0)
-  return { rank: c.fracRank, currentCharacterId: c.characterId, swatchief: false, hrtchief: false, sfchief: false, secrservchief: false, members, staffTools: gangStaffTools(c) };
+  // FRAKRECHTE 16.12.2026: Einladen/Kündigen/Rang/F-Medic/Rangrechte nach Recht (Anzeige; der Server prüft je Aktion)
+  const flags = manageFlags(c, c.fractionId >= BAD_FRACTION_MIN ? c.fractionId : -1);
+  return { rank: c.fracRank, currentCharacterId: c.characterId, swatchief: false, hrtchief: false, sfchief: false, secrservchief: false, members, staffTools: gangStaffTools(c), ...flags };
 }
 
-const isLead = (c: Character) => c.fractionId >= BAD_FRACTION_MIN && c.fracRank >= LEAD_RANK;
+/** FRAKRECHTE 16.12.2026: Gang-Verwaltung nach Recht (Vorgaben = bisherige Leitung ab Rang 10) statt fest isLead */
+const canManage = (c: Character, right: MemberRight) => c.fractionId >= BAD_FRACTION_MIN && memberRight(c, right);
 
 export async function addMember(p: IvPlayer, c: Character, playerName: string): Promise<void> {
-  if (!isLead(c)) return; // Nur Leitung
+  if (!canManage(c, RIGHT_MEMBER_INVITE)) return; // Recht memberInvite
   const wanted = playerName.toLowerCase();
   const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
   if (!t) return;
@@ -168,7 +172,7 @@ export async function addMember(p: IvPlayer, c: Character, playerName: string): 
 
 
 export async function kickMember(p: IvPlayer, c: Character, accountId: number): Promise<void> {
-  if (!isLead(c)) return notify(p, 'red', 'Berechtigung', DENIED);
+  if (!canManage(c, RIGHT_MEMBER_KICK)) return notify(p, 'red', 'Berechtigung', DENIED); // Recht memberKick
   const t = onlineCharacterIn(accountId, c.fractionId); // Audit 12.12.2026: mehrere Charaktere je Account
   if (t) {
     if (c.fractionId !== t.fractionId || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
@@ -222,7 +226,7 @@ export async function kickMember(p: IvPlayer, c: Character, accountId: number): 
 
 /** laptop_darknet_downrank – 12.12.2026: gespeichert (vorher nur im laufenden Server), auch offline */
 export async function downrank(p: IvPlayer, c: Character, accountId: number): Promise<void> {
-  if (!isLead(c)) return notify(p, 'red', 'Berechtigung', DENIED);
+  if (!canManage(c, RIGHT_MEMBER_RANK)) return notify(p, 'red', 'Berechtigung', DENIED); // Recht memberRank
   await changeMemberRank(p, c, c.fractionId, accountId, -1);
   // Gesamtprüfung 13.12.2026: Liste neu senden – die App zählt den Rang nicht mehr lokal
   p.triggerEvent('laptop_darknet_setManageActive', JSON.stringify(await darknetManage(c)));
@@ -230,7 +234,7 @@ export async function downrank(p: IvPlayer, c: Character, accountId: number): Pr
 
 /** laptop_darknet_uprank – 12.12.2026: gespeichert, auch offline */
 export async function uprank(p: IvPlayer, c: Character, accountId: number): Promise<void> {
-  if (!isLead(c)) return notify(p, 'red', 'Berechtigung', DENIED);
+  if (!canManage(c, RIGHT_MEMBER_RANK)) return notify(p, 'red', 'Berechtigung', DENIED); // Recht memberRank
   await changeMemberRank(p, c, c.fractionId, accountId, 1);
   // Gesamtprüfung 13.12.2026: Liste neu senden – die App zählt den Rang nicht mehr lokal
   p.triggerEvent('laptop_darknet_setManageActive', JSON.stringify(await darknetManage(c)));
@@ -239,7 +243,7 @@ export async function uprank(p: IvPlayer, c: Character, accountId: number): Prom
 const fmedicText = (name: string, on: boolean) => `Du hast ${name}${on ? ' zu Feldmedic hinzugefügt!' : ' als Feldmedic entfernt!'}`;
 
 export async function toggleFmedic(p: IvPlayer, c: Character, accountId: number): Promise<void> {
-  const allowed = c.fractionId >= BAD_FRACTION_MIN && c.fracRank >= 11;
+  const allowed = canManage(c, RIGHT_FMEDIC); // FRAKRECHTE 16.12.2026: Recht fmedic (Vorgabe Rang 11)
   const t = onlineCharacterIn(accountId, c.fractionId); // Audit 12.12.2026: mehrere Charaktere je Account
   if (t) {
     if (!allowed || t.fractionId !== c.fractionId) return notify(p, 'red', 'Berechtigung', DENIED);

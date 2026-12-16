@@ -10,6 +10,8 @@ import type { IvPlayer, Vec3 } from '../core/player';
 import { onPressE } from '../keypress/press-e';
 import { defineSetting } from '../core/server-settings';
 import { quickOverride } from '../core/tuning';
+import { memberRight } from './member-rights';
+import { R_WEAPON_CRAFT } from './gameplay-rights';
 
 /**
  * Waffen- und Munitionsherstellung der Gangs (Fraktion 31–40) an der Werkbank – Original:
@@ -191,6 +193,8 @@ export function ammoBuildAllowed(activity: number, created: number): boolean {
 
 const CRAFT_MS = quickOverride('Waffenherstellung: Dauer (ms)', '3–20 h je Rezept', 60_000);
 const isGang = (c: Character) => c.fractionId >= 31 && c.fractionId <= 40;
+/** FRAKRECHTE 16.12.2026: Werkbank ab Rang 2 → Recht „Werkbank: Waffen und Munition herstellen“ (Vorgabe Rang 2) */
+const mayUseBench = (c: Character) => isGang(c) && memberRight(c, R_WEAPON_CRAFT);
 const nearBench = (p: IvPlayer, range: number) => p.distanceTo(BENCH) <= range;
 const close = (p: IvPlayer) => p.triggerEvent('window_close', 'NativeUI');
 const menu = (windowTitle: string, options: { title: string; description: string; function: string }[]) =>
@@ -270,7 +274,8 @@ function mayBuild(p: IvPlayer, c: Character, kind: 'gun' | 'mag'): boolean {
 }
 
 export async function startOrder(p: IvPlayer, c: Character, recipe: GunRecipe, kind: 'gun' | 'mag', now: Date = new Date()): Promise<boolean> {
-  if (!isGang(c) || c.fracRank < recipe.rank || !nearBench(p, ACTION_RANGE)) return false;
+  // FRAKRECHTE 16.12.2026: Grundrecht wie im Menü; der Rang je Rezept (recipe.rank) gilt unverändert zusätzlich
+  if (!mayUseBench(c) || c.fracRank < recipe.rank || !nearBench(p, ACTION_RANGE)) return false;
   if (!mayBuild(p, c, kind)) return false;
   const price = recipePrice(recipe);
   const txTitle = txTitleOf(recipe, price);
@@ -389,7 +394,7 @@ export function registerWeaponCrafting(): void {
     'nativeUI_create',
     [],
     withChar((p, c) => {
-      if (!isGang(c) || c.fracRank < 2 || !nearBench(p, ACTION_RANGE)) return;
+      if (!mayUseBench(c) || !nearBench(p, ACTION_RANGE)) return;
       p.triggerEvent(
         'nativeUI_sendData',
         menu('Herstellung', [
@@ -404,7 +409,7 @@ export function registerWeaponCrafting(): void {
     [],
     withChar((p, c) => {
       if (!nearBench(p, ACTION_RANGE) || !mayBuild(p, c, 'gun')) return;
-      if (isGang(c) && c.fracRank >= 2) p.triggerEvent('nativeUI_sendData', weaponMenu(c));
+      if (mayUseBench(c)) p.triggerEvent('nativeUI_sendData', weaponMenu(c));
     }),
   );
   onClient(
@@ -412,7 +417,7 @@ export function registerWeaponCrafting(): void {
     [],
     withChar((p, c) => {
       if (!nearBench(p, ACTION_RANGE) || !mayBuild(p, c, 'mag')) return;
-      if (isGang(c) && c.fracRank >= 2) p.triggerEvent('nativeUI_sendData', ammoMenu(c));
+      if (mayUseBench(c)) p.triggerEvent('nativeUI_sendData', ammoMenu(c));
     }),
   );
   onClient(

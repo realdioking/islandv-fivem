@@ -49,7 +49,8 @@ export async function fractionBankTransaction(fractionId: number, amount: number
 /* ---------- Abhebe-Limits (Betreiberwunsch 12.12.2026, „setzen wir um“) ---------- */
 
 /**
- * Abheben dürfen nur Leitungsränge (10–12, siehe fraction/core.ts bankWithdraw). Je Rang gilt ein Tageslimit pro
+ * Abheben dürfen nur Leitungsränge (10–12, siehe fraction/core.ts bankWithdraw; FRAKRECHTE 16.12.2026: Recht bankWithdraw,
+ * auch unterhalb von Rang 10 vergebbar – dann mit dem Limit von Rang 10). Je Rang gilt ein Tageslimit pro
  * Mitglied, ingame änderbar unter /settings (Kategorie „Fraktionsbank“); 0 = ohne Limit (Standard für Rang 12).
  * Der Zähler braucht keine eigene Tabelle: Er summiert die Abhebungen des Charakters in `log_fraction_money` seit
  * Tagesbeginn (CURDATE() der Datenbank). Abhebungen ab einer Schwelle werden der Fraktionsleitung gemeldet.
@@ -79,7 +80,11 @@ const REPORT_FROM = defineSetting({
 });
 const REPORT_RANK = defineSetting({ key: 'fractionBank.reportToRank', label: 'Meldung über Abhebungen an Mitglieder ab Rang', category: BANK_CATEGORY, type: 'int', default: 11, min: WITHDRAW_MIN_RANK, max: WITHDRAW_MAX_RANK });
 
-/** Tageslimit für einen Rang; 0 = ohne Limit. Ränge über 12 wie 12, darunter wie 10. */
+/**
+ * Tageslimit für einen Rang; 0 = ohne Limit. Ränge über 12 wie 12, darunter wie 10.
+ * FRAKRECHTE 16.12.2026: Abheben ist jetzt das Recht bankWithdraw (Vorgabe Rang 10, fraction/economy-rights.ts). Wer es
+ * unterhalb von Rang 10 per Einzelrecht oder abgesenkter Fraktions-Schwelle hat, bekommt bewusst das Limit von Rang 10.
+ */
 export function dailyWithdrawLimit(rank: number): number {
   const r = Math.min(WITHDRAW_MAX_RANK, Math.max(WITHDRAW_MIN_RANK, Math.trunc(rank)));
   return DAILY_LIMIT[r]!.get();

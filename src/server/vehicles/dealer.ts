@@ -17,6 +17,8 @@ import { world } from '../core/world';
 import { requestPayment } from '../economy/payment';
 import { checkFinance, createLoan, financeDescription, financeInfo, LoanLimitError, rememberLoan, type LoanQuote } from '../economy/loans';
 import { debitFractionMoneyIfCovered } from '../fraction/bank';
+import { memberRight } from '../fraction/member-rights';
+import { RIGHT_GANG_DEALER } from '../fraction/economy-rights';
 import { logBusinessAction } from '../fraction/service-log';
 import { onPressE } from '../keypress/press-e';
 import { setBusinessKeyLookup } from './access';
@@ -360,7 +362,8 @@ export async function openDealer(p: IvPlayer, c: Character, d: Dealer): Promise<
     notify(p, 'red', 'Fahrzeughandel', 'Dieser Fahrzeughändler hat aktuell keine Fahrzeuge im Angebot.');
     return;
   }
-  const fractionLeader = c.fractionId >= 11 && c.fracRank >= 12;
+  // FRAKRECHTE 16.12.2026: bisher Rang 12 → Recht gangDealer (Vorgabe 12, nur Gangs)
+  const fractionLeader = c.fractionId >= 11 && memberRight(c, RIGHT_GANG_DEALER);
   const businessCarBuy = c.businessId > 0 && (await canManage(c, c.businessId));
   p.dimension = SHOWROOM_BUCKET_BASE + c.accountId;
   spawnPreview(c, d, d.offers[0]!.model);
@@ -487,7 +490,10 @@ export async function buyFraction(p: IvPlayer, c: Character, shopId: number, veh
   }
   const [frac] = await db().query('SELECT `name`, `money`, `fractionGarage` FROM `fraction` WHERE `id` = ?', [c.fractionId]);
   if (!frac) return;
-  if (c.fracRank < 12 || CAMPERS.has(vehId)) {
+  // FRAKRECHTE 16.12.2026: Gangs → Recht gangDealer (Vorgabe 12). Staatsfraktionen bekommen den Kauf-Knopf nicht
+  // (fractionLeader nur für Gangs), der Server ließ Rang 12 aber bisher auch dort zu – unverändert fest Rang 12 belassen.
+  const mayBuy = c.fractionId >= 11 ? memberRight(c, RIGHT_GANG_DEALER) : c.fracRank >= 12;
+  if (!mayBuy || CAMPERS.has(vehId)) {
     notify(p, 'red', 'Fahrzeughändler', 'Du kannst das Fahrzeug nicht kaufen!');
     return;
   }

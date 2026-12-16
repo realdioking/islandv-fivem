@@ -92,7 +92,9 @@ export function vehicleOutItems(ctx: { fractionID: number; fractionRank: number 
     { id: 5, title: 'Tanken', image: 'fuelstation.png', command: 'menu_veh_fillFuel' },
     { id: 6, title: 'Einparken', image: 'park.png', command: 'menu_veh_ParkIn' },
   ];
-  if (ctx.fractionID === 4 && ctx.fractionRank >= 3) m.push({ id: 7, title: 'Abschleppen', image: 'tow.png', command: 'menu_veh_tow' });
+  // FRAKRECHTE 16.12.2026: Rang/Einzelrecht „Abschleppen“ prüft der Server (garage.ts tow, Recht towService, Vorgabe Rang 3) –
+  // die Rangschwelle ist je Fraktion änderbar, deshalb zeigt der Client den Punkt allen DMV-Mitgliedern
+  if (ctx.fractionID === 4) m.push({ id: 7, title: 'Abschleppen', image: 'tow.png', command: 'menu_veh_tow' });
   if (ctx.fractionID === 4) m.push({ id: 8, title: 'Abmelden', image: 'plate.png', command: 'menu_veh_unplate' });
   m.push({ id: 9, title: 'Wartung', image: 'car.png', command: 'menu_veh_maintenance' }); // 13.12.2026 MAINT: Kilometer, Ölwechsel/Reifen
   return m;

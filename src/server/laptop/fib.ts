@@ -1,5 +1,7 @@
 import { allowSelfTarget } from '../core/self-target';
-import { stateCrossView } from './state-cross';
+import { STATE_OVERVIEW_RIGHT, stateCrossView } from './state-cross';
+import { memberRight } from '../fraction/member-rights';
+import { APP_RIGHTS } from './app-rights';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
@@ -36,7 +38,6 @@ import * as rund from './rundmeldung';
 import { Fraction } from '../../shared/fractions';
 import {
   FIB,
-  LEAD_RANK,
   LSPD,
   acceptLspdCall,
   addMember,
@@ -116,7 +117,8 @@ const onlineByCharacterId = (id: number) => [...characters.values()].find((c) =>
 /** laptop_fib_fibhomeActive: FIB oder Leitung (10+) von LSPD/DOJ/Army; die Beamtenliste nur für das FIB. null = kein Zugriff */
 export function fibOverview(c: Character): OverviewData | null {
   const own = c.fractionId === FIB;
-  const cross = (c.fractionId === LSPD || c.fractionId === Fraction.DOJ || c.fractionId === Fraction.ARMY) && c.fracRank >= LEAD_RANK;
+  // FRAKRECHTE 16.12.2026: Leitungsschwelle als Recht stateOverview (state-cross.ts, Vorgabe Rang 10 für LSPD/DOJ/Army)
+  const cross = (c.fractionId === LSPD || c.fractionId === Fraction.DOJ || c.fractionId === Fraction.ARMY) && memberRight(c, STATE_OVERVIEW_RIGHT);
   // Staatsleitung ab Rang 10 im Dienst sieht auch, wer da ist (Betreiberwunsch 12.12.2026; Spezialdienst bleibt verborgen)
   const crossView = stateCrossView(c, FIB);
   if (!own && !cross && !crossView) return null;
@@ -143,7 +145,7 @@ export function fibOverview(c: Character): OverviewData | null {
 export function fibCallList(c: Character): ServiceCallData[] {
   if (c.fractionId !== FIB) return [];
   const list = lspdCallList();
-  if (c.fracRank >= 9) {
+  if (memberRight(c, APP_RIGHTS.fibAllCalls)) { // FRAKRECHTE 16.12.2026: Vorgabe Rang 9
     for (const m of medicCalls()) list.push(callEntry(m, m.reason, '(SAMD)'));
     for (const g of serviceCalls('gov').values()) list.push(callEntry(g, g.text, '(GOV)'));
     for (const a of serviceCalls('army').values()) list.push(callEntry(a, a.text, '(ARMY)'));
@@ -187,7 +189,8 @@ export function resetFibState(): void {
 }
 
 /** Orten erlaubt: FIB oder LSPD ab Rang 12, jeweils im Dienst (Audit 12.12.2026) */
-const mayLocate = (c: Character) => (c.fractionId === FIB || (c.fractionId === LSPD && c.fracRank >= 12)) && c.duty;
+// FRAKRECHTE 16.12.2026: Recht locatePerson (Vorgabe FIB jeder Rang, LSPD Rang 12)
+const mayLocate = (c: Character) => (c.fractionId === FIB || c.fractionId === LSPD) && memberRight(c, APP_RIGHTS.locatePerson) && c.duty;
 
 /** laptop_fib_locatePlayer: Ortung per vollem Namen (Eingabe oben im Reiter „Gesucht“, bis 13.12.2026 eigener Reiter „Ortung“) */
 export function locatePlayer(p: IvPlayer, c: Character, playerName: string): void {
@@ -232,7 +235,7 @@ export async function sendFibManage(p: IvPlayer, c: Character): Promise<void> {
 
 /** laptop_fib_civilduty: Zivildienst umschalten (FIB-Leitung, Ziel im FIB) */
 export async function toggleCivilduty(p: IvPlayer, c: Character, accountId: number): Promise<void> {
-  if (c.fractionId !== FIB || c.fracRank < LEAD_RANK) return;
+  if (c.fractionId !== FIB || !memberRight(c, APP_RIGHTS.civilDuty)) return; // FRAKRECHTE 16.12.2026: Vorgabe Rang 10
   if (denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
   const t = characters.get(accountId);
   if (t && t.fractionId === FIB) {

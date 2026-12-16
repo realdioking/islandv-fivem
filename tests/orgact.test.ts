@@ -458,7 +458,7 @@ describe('UI und Routing (statisch)', () => {
     const dn = app('DARKNET');
     expect(dn).toContain('<MemberStaffButtons :settings="darknetManage" :member="member" @open="$refs.staffRecords.open($event)" />');
     expect(dn).toContain('<StaffRecords ref="staffRecords" mode="activity" scope="gang" />');
-    expect(dn).toMatch(/name: 'DARKNET',\s*\n(\s*\/\/.*\n)*\s*components: \{ MemberRights, IslapicAccessButton, MemberStaffButtons, StaffRecords \}/);
+    expect(dn).toMatch(/name: 'DARKNET',\s*\n(\s*\/\/.*\n)*\s*components: \{ MemberRights, RankRights, IslapicAccessButton, MemberStaffButtons, StaffRecords \}/); // FRAKRECHTE 16.12.2026: RankRights (Reiter „Rangrechte“)
     const co = app('COMPANY');
     expect(co).toContain('<MemberStaffButtons :settings="companyManage" :member="staffMember(member)" @open="$refs.staffRecords.open($event)" />');
     expect(co).toContain('<StaffRecords ref="staffRecords" mode="activity" scope="business" />');

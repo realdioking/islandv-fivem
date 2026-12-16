@@ -65,8 +65,9 @@ describe('Modul-Manifest: Startreihenfolge', () => {
       evidence: 'Beweismittel-Bestand nicht geladen',
       'crash-sites': 'Absturzorte nicht geladen',
       'rank-names': 'Eigene Rangbezeichnungen nicht geladen (eingebaute gelten)', // RANKNAMES 15.12.2026
+      'fraction-rank-rights': 'Fraktions-Rangrechte nicht geladen (Vorgaben gelten)', // FRAKRECHTE 16.12.2026
     });
-    expect(manifest.LOAD_STEPS.length).toBe(67); // 58 bis 30f2db9 + army-patrol, fence-closure, community-goal (Welle 4) + lawyer-licenses + org-activity-stale + evidence, crash-sites (CRASH) + rank-names (RANKNAMES) + clothing-packs (CLOTHORDER)
+    expect(manifest.LOAD_STEPS.length).toBe(68); // FRAKRECHTE fraction-rank-rights + 58 bis 30f2db9 + army-patrol, fence-closure, community-goal (Welle 4) + lawyer-licenses + org-activity-stale + evidence, crash-sites (CRASH) + rank-names (RANKNAMES) + clothing-packs (CLOTHORDER)
   });
 });
 

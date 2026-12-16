@@ -12,6 +12,8 @@ import type { IvPlayer, Vec3 } from '../core/player';
 import { addBlip, createWorldPed, removeWorldItem } from '../core/world-entities';
 import { world } from '../core/world';
 import { fractionBankTransaction } from '../fraction/bank';
+import { memberRight } from '../fraction/member-rights';
+import { RIGHT_LEADER_GARAGE, RIGHT_TOW_SERVICE } from '../fraction/economy-rights';
 import { onPressE } from '../keypress/press-e';
 import { canLockOutside, hasBusinessKey, rentalLookup, rentedToOther } from './access';
 import { spawnVehicleFromDb } from './loading';
@@ -169,11 +171,13 @@ export function canOpenGarage(c: Character, g: Garage): boolean {
   const special = SPECIAL_NAMES.some((n) => name.includes(n));
   if (g.fractionGarage && c.fractionId !== g.fractionId) {
     const unitGarage = STATE_FRACTIONS.includes(g.fractionId);
-    const crossAccess = STATE_FRACTIONS.includes(c.fractionId) && (c.specialduty || c.fracRank >= 10);
+    // FRAKRECHTE 16.12.2026: bisher Rang 10+ → Recht leaderGarage der eigenen Fraktion (Vorgabe 10)
+    const crossAccess = STATE_FRACTIONS.includes(c.fractionId) && (c.specialduty || memberRight(c, RIGHT_LEADER_GARAGE));
     if (!unitGarage || !crossAccess || !special) return false;
   }
-  if (name.includes('leader')) return c.fractionId === g.fractionId && c.fracRank >= 10;
-  if (special) return (c.gtf && c.specialduty) || c.fracRank >= 10 || c.swatchief || c.hrtchief || c.sfchief || c.secrservchief;
+  // FRAKRECHTE 16.12.2026: Rang 10+ → Recht leaderGarage; Spezialdienst (GTF) und Chef-Rollen bleiben eigene Zugänge
+  if (name.includes('leader')) return c.fractionId === g.fractionId && memberRight(c, RIGHT_LEADER_GARAGE);
+  if (special) return (c.gtf && c.specialduty) || memberRight(c, RIGHT_LEADER_GARAGE) || c.swatchief || c.hrtchief || c.sfchief || c.secrservchief;
   return true;
 }
 
@@ -577,7 +581,12 @@ export async function openGarageWindow(p: IvPlayer, c: Character, garageId: numb
 
 /* ---------- Abschleppen (menu_veh_tow) ---------- */
 export function tow(p: IvPlayer, c: Character, v: IvVehicle): void {
-  if (c.fractionId !== TOW_FRACTION || c.fracRank < 3) return; // SEC-43: Bestand prüfte das nur im Client-Menü
+  // SEC-43: Bestand prüfte das nur im Client-Menü. FRAKRECHTE 16.12.2026: Rang 3+ → Recht towService (Vorgabe 3)
+  if (c.fractionId !== TOW_FRACTION) return;
+  if (!memberRight(c, RIGHT_TOW_SERVICE)) {
+    notify(p, 'red', 'Garage', 'Du darfst noch nicht abschleppen (Rang oder Recht fehlt).'); // Menüpunkt sehen jetzt alle DMV-Mitglieder
+    return;
+  }
   if (rentedToOther(c, v)) {
     notify(p, 'red', 'Garage', 'Fahrzeug ist vermietet'); // 12.12.2026: vermieteter Firmenwagen nicht abschleppbar
     return;

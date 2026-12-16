@@ -14,6 +14,7 @@ import { defineSetting } from '../core/server-settings';
 import { requestPayment } from '../economy/payment';
 import { fractionBankTransaction } from '../fraction/bank';
 import { fractionById, fractionTransaction } from '../fraction/core';
+import { defineFractionRight, memberRight } from '../fraction/member-rights';
 
 /**
  * WRL-06 Hochzeit (RemoteEvent/Wedding/WeddingEvent.cs, YesNoEvent.yesNo_weddingRequestFirst/Second,
@@ -241,7 +242,9 @@ const divorceSecond = new Map<number, number>();
 const nearTo = (a: Character, b: Character): boolean => d3(a.player.position, b.player.position) < NEAR;
 
 /** Darf dieser Charakter Ehen scheiden? */
-export const canDivorce = (c: Character): boolean => c.fractionId === Fraction.DOJ && c.duty && c.fracRank >= DIVORCE_MIN_RANK.get();
+/** FRAKRECHTE 16.12.2026: Scheiden als delegierbares Recht der GOV (Vorgabe divorce.minRank) */
+export const DIVORCE_RIGHT = defineFractionRight({ key: 'divorce', label: 'Ehen scheiden', group: 'Justiz', fractions: [Fraction.DOJ], minRankSetting: DIVORCE_MIN_RANK });
+export const canDivorce = (c: Character): boolean => c.fractionId === Fraction.DOJ && c.duty && memberRight(c, DIVORCE_RIGHT);
 
 async function partnerName(characterId: number): Promise<string> {
   const o = online(characterId);

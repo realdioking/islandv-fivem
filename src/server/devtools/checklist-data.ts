@@ -5263,6 +5263,61 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "78. Fraktionsrechte und Rangrechte (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1in1x7k",
+       "text": "Leitung (Rang 10) → Verwaltung → Mitglied „Verwalten“: Einzelrechte nach Gruppen, je Recht „ab Rang X“ oder „durch Rang“",
+       "done": false
+      },
+      {
+       "id": "j5i73m",
+       "text": "Rang-3-Mitglied bekommt „Mitglieder einladen“ → kann einladen; nach Entzug nicht mehr",
+       "done": false
+      },
+      {
+       "id": "ct1duq",
+       "text": "Reiter „Rangrechte“ nur für Rang 10+: „Mitglieder entlassen“ auf Rang 5 → Rang 5 kann niedrigere Ränge entlassen, Rang 4 nicht; „Zurück“ setzt auf Vorgabe",
+       "done": false
+      },
+      {
+       "id": "qbdli5",
+       "text": "Rang 10 kann keine Schwelle über 10 setzen; Rechte mit Schwelle 11/12 sind gesperrt (auch nicht vergebbar)",
+       "done": false
+      },
+      {
+       "id": "1ew4lrl",
+       "text": "Ohne Änderungen verhält sich alles wie vorher (Kasse, Lager, Garagen, Rundmeldungen, Akten, Razzia, Labor, Werkbank, Defibrillator …)",
+       "done": false
+      },
+      {
+       "id": "1ar6kuv",
+       "text": "Knöpfe Rank +/−, Kick, F-Medic und Einladung erscheinen nur mit dem jeweiligen Recht; altes und neues Design",
+       "done": false
+      },
+      {
+       "id": "1012pr1",
+       "text": "Gang (Darknet-App): Reiter „Rangrechte“ und Einzelrechte für Lager, Razzia/Labor/Werkbank funktionieren",
+       "done": false
+      },
+      {
+       "id": "15imf6v",
+       "text": "Fremd-Apps (Übersicht/Streifen) mit Einzelrecht unter Rang 10 sichtbar; /tuerlog, /dienstnummer, /chief folgen den Rechten",
+       "done": false
+      },
+      {
+       "id": "1wcmx0a",
+       "text": "DMV Rang 1: „Abschleppen“ im Menü → Meldung „Rang oder Recht fehlt“; mit Recht klappt es",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

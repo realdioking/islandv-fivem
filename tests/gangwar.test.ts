@@ -258,12 +258,34 @@ describe('Phase 3: Razzia des Staats und neutrale Händler', () => {
     at(7, 0, 1, 0);
     return G.pressF10Raid(cops[0]!.player, cops[0]!, AFTERNOON);
   };
-  it('Prüfungen: Rang, genug Beamte im Dienst, nur Händler mit Besitzer; Gangs lösen keine Razzia aus', () => {
+  it('Prüfungen: Rang, genug Beamte im Dienst, nur Händler mit Besitzer; Gangs lösen keine Razzia aus', async () => {
     at(4, 0, 1, 0);
     expect(G.pressF10Raid(a1.player, a1, AFTERNOON)).toBe(false);
     cops[0]!.fracRank = 4;
     startRaid();
     expect(notes(7)).toContain('Eine Razzia darf erst ab Rang 5 angeordnet werden!');
+    // FRAKRECHTE 16.12.2026: Rang 4 mit Einzelrecht bzw. Fraktions-Schwelle (raidOrder) kommt an der Rangprüfung vorbei
+    const MR = await import('../src/server/fraction/member-rights');
+    await MR.loadMemberRights(fakeDb);
+    cops[3]!.duty = false; // zu wenige Beamte → nächste Prüfung meldet sich, Razzia startet nicht
+    const rankDenied = () => {
+      emitted.length = 0;
+      startRaid();
+      return notes(7).some((t) => t.includes('darf erst ab Rang'));
+    };
+    expect(rankDenied()).toBe(true);
+    await MR.setMemberRight(2, cops[0]!.characterId, 'raidOrder', true, 0);
+    expect(rankDenied()).toBe(false);
+    expect(notes(7).at(-1)).toContain('Für eine Razzia müssen mindestens');
+    await MR.setMemberRight(2, cops[0]!.characterId, 'raidOrder', false, 0);
+    expect(rankDenied()).toBe(true);
+    await MR.setRankRight(2, 'raidOrder', 4, 0);
+    expect(rankDenied()).toBe(false);
+    MR.resetRankRights();
+    expect(rankDenied()).toBe(true);
+    MR.resetMemberRightsCache();
+    cops[3]!.duty = true;
+    expect(G.dealerFights.size).toBe(0);
     cops[0]!.fracRank = 5;
     cops[3]!.duty = false;
     startRaid();

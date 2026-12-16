@@ -1,5 +1,6 @@
-import { S_SUSPEND_MIN_RANK } from '../fraction/suspension';
-import { isUnitCommander } from '../fraction/special-unit';
+import { isSuspendRank } from '../fraction/suspension';
+import { MAX_RIGHT_RANK, memberRight } from '../fraction/member-rights';
+import { specialUnitAccess } from '../fraction/special-unit';
 import { playAnimation, stopAnimation } from '../character/animation';
 import { hideHandProp, showHandProp } from '../character/hand-props';
 import { characterOf, type Character } from '../character/character';
@@ -12,7 +13,8 @@ import { fractionById } from '../fraction/core';
 import { can, defineRights, rankAllowed } from '../core/rights';
 import { GIFTS_RIGHTS } from './gifts';
 import { SUPPORT_RIGHTS } from './support';
-import { S_FIB_OVERVIEW_MIN_RANK, stateCrossView } from './state-cross';
+import { STATE_OVERVIEW_RIGHT, stateCrossView } from './state-cross';
+import { APP_RIGHTS } from './app-rights';
 import { registerLaptopMarket } from './market';
 import { registerSupportTickets } from './tickets';
 import { contractsAppVisible } from '../crime/contracts';
@@ -59,6 +61,12 @@ const STATE_APPS: [number, [string, string, string]][] = [
 // 12.12.2026: Abzeichen als SVG (im Original fehlten die PNGs); seit ICONS-v2 (15.12.2026) unter ui/public/icons/v2/laptop
 const DARKNET_ICON: Record<number, string> = { 12: 'LCN.svg', 13: 'LSV.svg', 14: 'FYB.svg', 31: 'highroll.svg' };
 
+/**
+ * FRAKRECHTE 16.12.2026: Wert für laptop-permissions.js („Rang >= Wert“): mit Recht der eigene Rang (mind. 1, die UI
+ * macht aus 0 eine 10), ohne Recht MAX_RIGHT_RANK + 1. Nur Anzeige – der Server prüft jede Aktion selbst.
+ */
+export const uiRankGate = (c: Pick<Character, 'fracRank'>, allowed: boolean): number => (allowed ? Math.max(1, c.fracRank) : MAX_RIGHT_RANK + 1);
+
 export function laptopApps(c: Character, admin: number, businessName?: string): LaptopApp[] {
   const apps: [string, string, string][] = [];
   const f = c.fractionId;
@@ -66,16 +74,19 @@ export function laptopApps(c: Character, admin: number, businessName?: string): 
     if (c.duty) {
       if (f === 1 || f === 3 || (f >= 2 && f <= 10 && c.fmedic)) apps.push(['SAMD', 'LSMC', 'lsmc.svg']);
       if (f === 2 || f === 3 || f === 6 || f === 7) apps.push(['SAPD', 'LSPD', 'lspd.svg']);
-      if (((f === 2 || f === 6 || f === 7) && c.fracRank >= 12) || f === 3) apps.push(['FIB', 'FIB', 'fib.svg']);
+      // FRAKRECHTE 16.12.2026: Rang 12 der Staatsleitung als Recht stateAppsChief (Vorgabe Rang 12)
+      const chief = memberRight(c, APP_RIGHTS.stateAppsChief);
+      if (((f === 2 || f === 6 || f === 7) && chief) || f === 3) apps.push(['FIB', 'FIB', 'fib.svg']);
       if (f === 4 || f === 3) apps.push(['DMV', 'DRIVING', 'dmv.svg']);
       // BUG-79: Im Bestand waren die Bezeichnungen vertauscht und ARMY.vue nie eingebunden – GOV (6) verwaltete sich über
       // „U.S.ARMY“, die Army (7) landete auf der GOV-Seite ohne eigene Verwaltung. Jetzt: „GOV“ = GOV-Seite (eigene Leitung
       // + Übersicht für 2/3/7), „U.S.ARMY“ = ARMY-Seite (eigene Leitung + Übersicht für 2/3/6). Rangschwellen unverändert.
       // 13.12.2026 (Betreiberwunsch): GOV sieht die GOV-App und die Army die ARMY-App in jedem Rang (wie SAPD die LSPD-App);
       // Leitungsaktionen prüfen den Rang weiterhin serverseitig (state-app.ts). Fremdeinsicht unverändert ab Rang 12.
-      if (f === 6 || f === 3 || ((f === 2 || f === 7) && c.fracRank >= 12)) apps.push(['GOV', 'GOVERMENT', 'goverment.svg']);
-      if (f === 7 || f === 3 || ((f === 2 || f === 6) && c.fracRank >= 12)) apps.push(['U.S.ARMY', 'ARMY', 'army.svg']);
-      if (((f === 2 || f === 3 || f === 6 || f === 7) && c.fracRank >= 10) || c.specialduty || c.swatchief || c.hrtchief || c.sfchief || c.secrservchief || isUnitCommander(c)) {
+      if (f === 6 || f === 3 || ((f === 2 || f === 7) && chief)) apps.push(['GOV', 'GOVERMENT', 'goverment.svg']);
+      if (f === 7 || f === 3 || ((f === 2 || f === 6) && chief)) apps.push(['U.S.ARMY', 'ARMY', 'army.svg']);
+      // FRAKRECHTE 16.12.2026: dieselbe Regel wie die App selbst (special-unit.ts specialUnitAccess, Rang 10 als Recht suAccess)
+      if (specialUnitAccess(c)) {
         // 13.12.2026: auch Commander der Unit (fraction/special-unit.ts, wie laptop/special.ts specialAccess)
         apps.push(['Special Units', 'SPECIAL', 'hacker.svg']);
       }
@@ -146,7 +157,9 @@ export function registerLaptopCore(): void {
   onClient('laptop_getUserFractionID', [], (p) => {
     const c = characterOf(p);
     // 4. Wert (13.12.2026): FIB-Mindestrang zum Suspendieren (fib.suspendMinRank) für laptop-permissions.js – nur Anzeige, der Server prüft selbst
-    if (c) p.triggerEvent('laptop_setUserFractionID', c.fractionId > 0 ? c.fractionId : -1, c.fracRank, c.fmedic, S_SUSPEND_MIN_RANK.get(), S_FIB_OVERVIEW_MIN_RANK.get());
+    // FRAKRECHTE 16.12.2026: statt der globalen Schwellen ein Wert je Betrachter (Einzelrecht/Rangrechte der Fraktion):
+    // mit Recht der eigene Rang (≥ 1, die UI ersetzt 0 durch 10), ohne Recht unerreichbar – laptop-permissions.js prüft weiter "Rang >= Wert"
+    if (c) p.triggerEvent('laptop_setUserFractionID', c.fractionId > 0 ? c.fractionId : -1, c.fracRank, c.fmedic, uiRankGate(c, isSuspendRank(c)), uiRankGate(c, memberRight(c, STATE_OVERVIEW_RIGHT)));
   });
   // 12.12.2026: neue App-Module hängen am Laptop-Kern (main.ts ruft registerLaptopCore auf; main.ts bleibt unverändert)
   registerLaptopMarket();

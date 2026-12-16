@@ -308,6 +308,39 @@ describe('Gesamtprüfung 13.12.2026', () => {
     expect(F.fractionById(12)!.storageSize).toBe(before + 100);
     expect(notes(2)).toContain('Der Lagerausbau wird bereits durchgeführt.');
   });
+
+  it('FRAKRECHTE 16.12.2026: Lagerausbau ab Rang 11 (storageUpgrade); tiefer nur mit Recht, Menüpunkt folgt dem Recht', async () => {
+    const MR = await import('../src/server/fraction/member-rights');
+    const { fractionStorage } = await import('../src/server/fraction/storage');
+    const bag = await fractionStorage(12);
+    bag.load(29, 5000);
+    bag.load(222, 5000);
+    bag.load(224, 5000);
+    const hasMenu = () => JSON.parse(String(to(2, 'window_show').at(-1)!.args[1])).options.some((o: { function: string }) => o.function === 'nativeUI_upgradeStorage');
+    F.fractionById(12)!.storageSize = 700; // Höchstgröße 1000 – Platz für zwei Ausbauten
+    const before = 700;
+    g2.fracRank = 10;
+    try {
+      await pressE(2);
+      expect(hasMenu()).toBe(false);
+      await F.upgradeStorage(g2.player, g2);
+      expect(F.fractionById(12)!.storageSize).toBe(before);
+      await MR.setRankRight(12, 'storageUpgrade', 10, 1);
+      await pressE(2);
+      expect(hasMenu()).toBe(true);
+      await F.upgradeStorage(g2.player, g2);
+      expect(F.fractionById(12)!.storageSize).toBe(before + 100);
+      MR.resetRankRights();
+      await MR.loadMemberRights(fakeDb);
+      await MR.setMemberRight(12, g2.characterId, 'storageUpgrade', true, 1);
+      await F.upgradeStorage(g2.player, g2);
+      expect(F.fractionById(12)!.storageSize).toBe(before + 200);
+    } finally {
+      g2.fracRank = 11;
+      MR.resetRankRights();
+      MR.resetMemberRightsCache();
+    }
+  });
 });
 
 describe('Fraktionsbank', () => {
@@ -394,6 +427,33 @@ describe('Fraktionsbank – Tageslimit und Meldung an die Leitung (12.12.2026)',
     todayTotal = 50_000;
     await call('fractionbank_withdraw', 1, 1);
     expect(notes(1).at(-1)).toBe('Du hast dein Tageslimit von 50.000$ für heute bereits ausgeschöpft.');
+  });
+
+  it('FRAKRECHTE 16.12.2026: Rang 9 nur mit Recht bankWithdraw – dann mit dem Tageslimit von Rang 10', async () => {
+    const MR = await import('../src/server/fraction/member-rights');
+    a.fracRank = 9;
+    await call('fractionbank_withdraw', 1, 1_000);
+    expect(F.fractionById(2)!.money).toBe(1_000_000);
+    try {
+      await MR.loadMemberRights(fakeDb);
+      await MR.setMemberRight(2, a.characterId, 'bankWithdraw', true, 1);
+      todayTotal = 49_500;
+      await call('fractionbank_withdraw', 1, 1_000);
+      expect(notes(1).at(-1)).toBe('Tageslimit: Du kannst heute nur noch 500$ abheben (Limit für deinen Rang: 50.000$).');
+      await call('fractionbank_withdraw', 1, 500);
+      expect(F.fractionById(2)!.money).toBe(999_500);
+      MR.resetMemberRightsCache();
+      await MR.setRankRight(2, 'bankWithdraw', 9, 1);
+      todayTotal = 0;
+      await call('fractionbank_withdraw', 1, 500);
+      expect(F.fractionById(2)!.money).toBe(999_000);
+      a.fracRank = 8;
+      await call('fractionbank_withdraw', 1, 500);
+      expect(F.fractionById(2)!.money).toBe(999_000);
+    } finally {
+      MR.resetRankRights();
+      MR.resetMemberRightsCache();
+    }
   });
 
   it('Limit je Rang einstellbar; höchster Rang standardmäßig ohne Limit', async () => {

@@ -1,6 +1,7 @@
 import { characters, type Character } from '../character/character';
 import { db } from '../core/db';
 import { defineSetting } from '../core/server-settings';
+import { defineFractionRight, memberRight } from './member-rights';
 import type { CodenameField } from './service-identity';
 import { isUnitCommander, logUnitChange, serialized, SPECIAL_UNITS, unitOf, type SpecialUnit } from './special-unit';
 
@@ -46,6 +47,14 @@ const S_MIN_RANK = defineSetting({
   max: 12,
 });
 export const codenameMinRank = (): number => S_MIN_RANK.get();
+/** FRAKRECHTE 16.12.2026: Codenamen vergeben als delegierbares Recht (Vorgabe specialUnit.codenameMinRank) */
+export const CODENAME_RIGHT = defineFractionRight({
+  key: 'suCodename',
+  label: 'Codenamen der Special Unit vergeben',
+  group: 'Special Units',
+  fractions: Object.keys(SPECIAL_UNITS).map(Number),
+  minRankSetting: S_MIN_RANK,
+});
 
 /** Spaltenbreite der Codename-Spalten (characters.swatcn … varchar(50)) */
 export const CODENAME_COLUMN_LENGTH = 50;
@@ -57,11 +66,11 @@ export const MSG_NOT_UNIT = 'Du kannst Codenamen nur für Mitglieder der Sondere
 export const msgTooLong = (max: number) => `Der Codename darf höchstens ${max} Buchstaben lang sein (ohne Präfix).`;
 export const msgCodenameTaken = (full: string) => `Der Codename ${full} ist bereits vergeben.`;
 
-type ManagerLike = Pick<Character, 'fractionId' | 'fracRank' | 'unitCommander' | 'swatchief' | 'hrtchief' | 'secrservchief' | 'sfchief'>;
+type ManagerLike = Pick<Character, 'characterId' | 'fractionId' | 'fracRank' | 'unitCommander' | 'swatchief' | 'hrtchief' | 'secrservchief' | 'sfchief'>;
 /** Darf `c` Codenamen der Unit seiner Fraktion vergeben? (Rang ≥ Einstellung, Chief oder Commander der eigenen Unit) */
 export function canManageCodenames(c: ManagerLike): boolean {
   const unit = codenameUnitOf(c.fractionId);
-  return !!unit && (c.fracRank >= codenameMinRank() || c[unit.chief] === true || isUnitCommander(c));
+  return !!unit && (memberRight(c, CODENAME_RIGHT) || c[unit.chief] === true || isUnitCommander(c)); // FRAKRECHTE 16.12.2026
 }
 
 /** Namensteil prüfen → { value } (vollständiger Codename mit Präfix, '' = entfernen) oder { error } */

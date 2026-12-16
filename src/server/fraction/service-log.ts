@@ -9,6 +9,7 @@ import { isSuspended } from '../../shared/suspension';
 import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { DUTY_SETTINGS, isDutyTracked } from './duty-time';
 import { gangLeadMinRank, isActivityGang } from './org-activity';
+import { defineFractionRight, effectiveMinRank, memberRight } from './member-rights';
 
 /**
  * LAPSTAFF (Betreiberauftrag 14.12.2026, docs/specs/LAPSTAFF-dienstzeiten-protokoll.md) – Dienstprotokoll je Mitglied.
@@ -192,6 +193,7 @@ export const SERVICE_ACTIONS = {
   member_rank_down: a('Mitglied degradiert', 'verwaltung'),
   member_unit: a('Unit-Zugehörigkeit geändert', 'verwaltung'),
   member_right: a('Einzelrecht geändert', 'verwaltung'),
+  rank_right: a('Rangrecht geändert', 'verwaltung'), // FRAKRECHTE 16.12.2026
   member_service_number: a('Dienstnummer geändert', 'verwaltung'),
   member_civilduty: a('Zivildienst-Berechtigung geändert', 'verwaltung'),
   // ISLAACC 14.12.2026: Zugriff auf das IslaPic-Konto der Fraktion erteilt/entzogen (laptop/social-accounts.ts)
@@ -318,12 +320,38 @@ export const serviceLogMinRank = (): number => SERVICE_LOG_SETTINGS.minRank.get(
 /** Darf die Dienstzeiten ANDERER Mitglieder sehen (eigene immer) – Einstellung dutyTime.viewOthersMinRank, Standard 10 */
 export const dutyOthersMinRank = (): number => DUTY_SETTINGS.viewOthersMinRank.get();
 
-/** ORGACT 14.12.2026: Gangs (ab ID 11) nutzen orgActivity.gangLeadMinRank, Staatsfraktionen weiter serviceLog.minRank */
-export const serviceLogMinRankFor = (fractionId: number): number => (isActivityGang(fractionId) ? gangLeadMinRank() : serviceLogMinRank());
+/**
+ * FRAKRECHTE 16.12.2026: Einsicht in Protokoll und Dienstzeiten/Aktivität aller Mitglieder als delegierbare Rechte.
+ * Vorgaben unverändert: Staatsfraktionen serviceLog.minRank bzw. dutyTime.viewOthersMinRank, Gangs (ab ID 11)
+ * orgActivity.gangLeadMinRank. fraction/org-activity.ts prüft dieselben Rechte über den Schlüssel (kein Import-Zyklus).
+ */
+export const STAFF_RIGHTS = {
+  serviceLog: defineFractionRight({
+    key: 'serviceLog',
+    label: 'Dienstprotokoll bzw. Protokoll der Mitglieder einsehen',
+    group: 'Verwaltung',
+    fractions: (fid) => fid > 0,
+    minRankFor: (fid) => (isActivityGang(fid) ? gangLeadMinRank() : undefined),
+    minRankSetting: SERVICE_LOG_SETTINGS.minRank,
+  }),
+  dutyTimesAll: defineFractionRight({
+    key: 'dutyTimesAll',
+    label: 'Dienstzeiten bzw. Aktivität aller Mitglieder einsehen',
+    group: 'Verwaltung',
+    fractions: (fid) => isDutyTracked(fid) || isActivityGang(fid),
+    minRankFor: (fid) => (isActivityGang(fid) ? gangLeadMinRank() : undefined),
+    minRankSetting: DUTY_SETTINGS.viewOthersMinRank,
+  }),
+};
 
-/** Leitung: Protokolle der eigenen Fraktion ansehen (ab serviceLog.minRank bzw. Gang-Leitungsrang, nicht suspendiert) */
-export const canViewServiceLog = (c: Pick<Character, 'fractionId' | 'fracRank' | 'suspend'>): boolean =>
-  c.fractionId > 0 && c.fracRank >= serviceLogMinRankFor(c.fractionId) && !isSuspended(c);
+/** Wirksame Schwelle des Protokolls der Fraktion (Anzeige; ORGACT 14.12.2026: Gangs orgActivity.gangLeadMinRank) */
+export const serviceLogMinRankFor = (fractionId: number): number => effectiveMinRank(fractionId, STAFF_RIGHTS.serviceLog);
+/** Wirksame Schwelle „Dienstzeiten aller Mitglieder“ der Fraktion (Anzeige) */
+export const dutyOthersMinRankFor = (fractionId: number): number => effectiveMinRank(fractionId, STAFF_RIGHTS.dutyTimesAll);
+
+type StaffViewer = Pick<Character, 'characterId' | 'fractionId' | 'fracRank' | 'suspend'>;
+/** Leitung: Protokolle der eigenen Fraktion ansehen (Recht serviceLog, nicht suspendiert) */
+export const canViewServiceLog = (c: StaffViewer): boolean => c.fractionId > 0 && memberRight(c, STAFF_RIGHTS.serviceLog) && !isSuspended(c);
 
 /**
  * Knöpfe im Verwaltungs-Tab (nur Anzeige – jede Aktion prüft der Server erneut). `listFractionId` ist die Fraktion der
@@ -338,10 +366,10 @@ export interface StaffTools {
   /** Knopf „Protokoll“ bei jedem Mitglied */
   serviceLog: boolean;
 }
-export function staffTools(c: Pick<Character, 'fractionId' | 'fracRank' | 'suspend'>, listFractionId: number): StaffTools {
+export function staffTools(c: StaffViewer, listFractionId: number): StaffTools {
   const own = c.fractionId > 0 && c.fractionId === listFractionId;
   const tracked = own && isDutyTracked(c.fractionId);
-  return { dutyTime: tracked, dutyTimeAll: tracked && c.fracRank >= dutyOthersMinRank(), serviceLog: own && canViewServiceLog(c) };
+  return { dutyTime: tracked, dutyTimeAll: tracked && memberRight(c, STAFF_RIGHTS.dutyTimesAll), serviceLog: own && canViewServiceLog(c) }; // FRAKRECHTE 16.12.2026
 }
 
 /* ---------- Abfrage ---------- */

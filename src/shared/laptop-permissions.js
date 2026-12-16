@@ -84,7 +84,8 @@ export function hasTabPermission(laptopType, userFractionID, tabName, userFracRa
     // anderen Staatsfraktionen Übersicht und Streifen (Server: src/server/laptop/state-cross.ts)
     const STATE_FRACTIONS = [1, 2, 3, 4, 6, 7];
     const isOverviewTab = tabName === TABS.OVERVIEW || tabName === 'homeActive' || tabName === 'fibhomeActive';
-    if ((isOverviewTab || tabName === TABS.STREIFEN) && userFracRank >= 10 && STATE_FRACTIONS.includes(userFractionID) && laptopType !== LAPTOP_TYPES.SPECIAL) {
+    // FRAKRECHTE 16.12.2026: Schwelle vom Server (5. Wert, Recht „stateOverview“ je Spieler; ohne Wert 10 wie bisher)
+    if ((isOverviewTab || tabName === TABS.STREIFEN) && userFracRank >= fibOverviewMinRank && STATE_FRACTIONS.includes(userFractionID) && laptopType !== LAPTOP_TYPES.SPECIAL) {
         return true;
     }
 
@@ -122,11 +123,11 @@ export function hasTabPermission(laptopType, userFractionID, tabName, userFracRa
         // STAATSUEBERSICHT 15.12.2026 (Betreiber): FIB ab fib.stateOverviewMinRank (Standard Rang 1), alle anderen nur als Leitung ab Rang 10
         if (isFIBCross && userFracRank >= fibOverviewMinRank) return true;
         // LSPD, GOV, ARMY r10+ können gegenseitig auf homeActive zugreifen
-        if (userFracRank >= 10 && (userFractionID === 2 || userFractionID === 6 || userFractionID === 7)) {
+        if (userFracRank >= fibOverviewMinRank && (userFractionID === 2 || userFractionID === 6 || userFractionID === 7)) { // FRAKRECHTE
             if (laptopType === LAPTOP_TYPES.LSPD || laptopType === LAPTOP_TYPES.GOVERMENT || laptopType === LAPTOP_TYPES.ARMY ||
                 laptopType === LAPTOP_TYPES.SPECIAL) return true;
         }
-        if (userFracRank >= 10 && userFractionID === 6 && (laptopType === LAPTOP_TYPES.LSMC || laptopType === LAPTOP_TYPES.DRIVING)) return true;
+        if (userFracRank >= fibOverviewMinRank && userFractionID === 6 && (laptopType === LAPTOP_TYPES.LSMC || laptopType === LAPTOP_TYPES.DRIVING)) return true; // FRAKRECHTE
         if (laptopType === LAPTOP_TYPES.SPECIAL && userFracRank >= 10 && (userFractionID === 2 || userFractionID === 3 || userFractionID === 6 || userFractionID === 7)) return true;
         return false;
     }

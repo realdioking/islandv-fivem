@@ -110,10 +110,10 @@ describe('Kanalrechte (SEC-79)', () => {
     expect(Vo.channelAllowed(c3, 995)).toBe(true);
     expect(Vo.channelAllowed(c3, 55)).toBe(true);
     expect(Vo.channelAllowed(c3, 4321)).toBe(true);
-    const fib = { duty: true, fractionId: 3, fracRank: 0, specialduty: false };
+    const fib = { characterId: 1, duty: true, fractionId: 3, fracRank: 0, specialduty: false };
     expect(Vo.channelAllowed(fib, 7004)).toBe(true);
     expect(Vo.channelAllowed({ ...fib, duty: false }, 7004)).toBe(false);
-    expect(Vo.channelAllowed({ duty: false, fractionId: 6, fracRank: 10, specialduty: false }, 1002)).toBe(true);
+    expect(Vo.channelAllowed({ characterId: 1, duty: false, fractionId: 6, fracRank: 10, specialduty: false }, 1002)).toBe(true);
   });
 });
 

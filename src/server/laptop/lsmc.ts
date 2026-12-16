@@ -1,7 +1,8 @@
 import { isSuspendRank } from '../fraction/suspension';
 import { allowSelfTarget } from '../core/self-target';
 import { stateCrossView } from './state-cross';
-import { hasMemberRight } from '../fraction/member-rights';
+import { hasMemberRight, memberRight } from '../fraction/member-rights';
+import { RIGHT_MEMBER_RANK } from './management-rights';
 import { arg } from '../../shared/validation';
 import { characterOf, characters, type Character } from '../character/character';
 import { db } from '../core/db';
@@ -129,21 +130,21 @@ export async function kick(p: IvPlayer, c: Character, accountId: number): Promis
 }
 
 /**
- * laptop_lsmc_downrank: Leitung; Ziel im SAMD mit niedrigerem Rang; nicht unter Rang 1.
+ * laptop_lsmc_downrank: Recht memberRank (FRAKRECHTE 16.12.2026, Vorgabe Leitung); Ziel im SAMD mit niedrigerem Rang; nicht unter Rang 1.
  * 12.12.2026: gemeinsame Rangänderung aus staff.ts (online wie offline, Online-Wert erst nach dem Speichern).
  */
 export async function downrank(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (c.fractionId !== LSMC) return;
-  if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
+  if (!memberRight(c, RIGHT_MEMBER_RANK)) return notify(p, 'red', 'Berechtigung', DENIED); // FRAKRECHTE 16.12.2026: Recht memberRank (Vorgabe Rang 10)
   await changeMemberRank(p, c, LSMC, accountId, -1, 1);
   // Gesamtprüfung 13.12.2026: Liste neu senden – die App zählt den Rang nicht mehr lokal
   await lsmcManage(p, c);
 }
 
-/** laptop_lsmc_uprank: Leitung; neuer Rang muss unter dem eigenen bleiben (12.12.2026: über changeMemberRank, auch von Rang 0) */
+/** laptop_lsmc_uprank: Recht memberRank (FRAKRECHTE 16.12.2026); neuer Rang muss unter dem eigenen bleiben (12.12.2026: über changeMemberRank, auch von Rang 0) */
 export async function uprank(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (c.fractionId !== LSMC) return;
-  if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
+  if (!memberRight(c, RIGHT_MEMBER_RANK)) return notify(p, 'red', 'Berechtigung', DENIED); // FRAKRECHTE 16.12.2026: Recht memberRank (Vorgabe Rang 10)
   await changeMemberRank(p, c, LSMC, accountId, 1, 1);
   // Gesamtprüfung 13.12.2026: Liste neu senden – die App zählt den Rang nicht mehr lokal
   await lsmcManage(p, c);

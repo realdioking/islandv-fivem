@@ -139,6 +139,35 @@ describe('DARKNET', () => {
     ]);
   });
 
+  /** FRAKRECHTE 16.12.2026: Gang-Verwaltung über delegierbare Rechte (laptop/management-rights.ts) */
+  it('Rechte: Rang 3 mit Einzelrecht kündigt/F-Medic, Fraktion 32 „Ränge sehen ab Rang 3“, Leitung bleibt geschützt', async () => {
+    const MR = await import('../src/server/fraction/member-rights');
+    try {
+      await call('laptop_darknet_manageActive', 3);
+      expect(lastData(3, 'laptop_darknet_setManageActive')).toMatchObject({ canInvite: false, canKick: false, canRank: false, canFmedic: false, canRankRights: false });
+      await call('laptop_darknet_manageActive', 1);
+      expect(lastData(1, 'laptop_darknet_setManageActive')).toMatchObject({ canInvite: true, canKick: true, canRank: true, canFmedic: true, canRankRights: true });
+      await MR.loadMemberRights({ query: async () => [{ character_id: member.characterId, fraction_id: 12, right_key: 'fmedic' }, { character_id: member.characterId, fraction_id: 12, right_key: 'memberKick' }] } as unknown as Queryable);
+      await call('laptop_darknet_fmedic', 3, 30); // sich selbst – Ziel in derselben Gang
+      expect(member.fmedic).toBe(true);
+      await call('laptop_darknet_kick', 3, 20); // Rangbeziehung: Leitung (Rang 10) bleibt
+      expect(lead.fractionId).toBe(12);
+      expect(texts(3)).toContain('Du bist dazu nicht berechtigt!');
+      // Fraktion 32: Ränge sehen über Rangrechte der Fraktion
+      boss.fractionId = 32;
+      member.fractionId = 32;
+      lead.fractionId = 32;
+      await call('laptop_darknet_homeActive', 3);
+      expect((lastData(3, 'laptop_darknet_setOverview') as { members: { id: number; rank: number }[] }).members.find((m) => m.id === 100)!.rank).toBe(0);
+      await MR.setRankRight(32, 'memberRanksView', 3, 0);
+      await call('laptop_darknet_homeActive', 3);
+      expect((lastData(3, 'laptop_darknet_setOverview') as { members: { id: number; rank: number }[] }).members.find((m) => m.id === 100)!.rank).toBe(11);
+    } finally {
+      MR.resetMemberRightsCache();
+      MR.resetRankRights();
+    }
+  });
+
   it('Verwaltung: online + offline, sortiert, fmedic gesetzt (BUG), alle memberListData-Felder', async () => {
     boss.fmedic = true;
     respond = (sql) =>

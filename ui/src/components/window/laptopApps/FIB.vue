@@ -38,6 +38,10 @@
                         <button v-if="hasTabPermission('fibmanageActive')" @click="makeActive('fibmanageActive')" class="lap_laptop_btn_null_nav fib_comp_nav_item flex-fill">
                             <i class="fas fa-cog fib_comp_nav_item_i"></i> Verwaltung
                         </button>
+                        <!-- FRAKRECHTE 16.12.2026: Reiter „Rangrechte“ (nur Leitung; Server prüft) -->
+                        <button v-if="fibManage.canRankRights" @click="openRankRights()" class="lap_laptop_btn_null_nav fib_comp_nav_item flex-fill">
+                            <i class="fas fa-user-shield fib_comp_nav_item_i"></i> Rangrechte
+                        </button>
                     </div>
 
                     <!----------------------------------- FIB Navigation Ende ------------------------------------>
@@ -230,8 +234,8 @@
                     <!-- LAPSTAFF 14.12.2026: Fenster „Dienstzeiten“/„Protokoll“ (StaffRecords.vue, enthält DUTYTIME.vue und SERVICELOG.vue) -->
                     <StaffRecords ref="staffRecords" />
                     <div id="info" v-if="hasTabPermission('fibmanageActive')" v-show="isActiveTab('fibmanageActive')">
-                        <div class="fib_comp_db_tile_titlebar">Einladung</div>
-                        <div class="fib_search">
+                        <div v-if="fibManage.canInvite" class="fib_comp_db_tile_titlebar">Einladung</div>
+                        <div v-if="fibManage.canInvite" class="fib_search">
                             <input class="fib_search_input" type="chat" name="lspdsearch" v-on:keyup.enter="addMemberToFraction()" v-model="invitePlayerName">
                         </div>
 
@@ -246,7 +250,7 @@
 								<div class="fib_emergency_sub_3 text-left col-3"><phone-link :number="member.number" /></div>
 								<!-- LAPSTAFF 14.12.2026: Dienstzeiten (eigene immer, andere ab Rang 10) und Protokoll (ab Rang 10) – Server prüft -->
 								<div class="col-auto px-1"><MemberStaffButtons :settings="fibManage" :member="member" @open="$refs.staffRecords.open($event)" /></div>
-								<div v-if="fibManage.rank >= 10" class="fib_emergency_sub_4 col-auto">
+								<div v-if="fibManage.rank >= 10 || fibManage.canKick || fibManage.canRank || fibManage.canFmedic" class="fib_emergency_sub_4 col-auto">
                                     <button @click="openManageModal(member)" type="submit" class="fib_emergency_btn_manage">Verwalten</button>
                                 </div>
                             </div>
@@ -268,12 +272,12 @@
                                     :class="{ 'fib_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.gtf, 'fib_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.gtf }">HRT</button>
                                 <button v-if="fibManage.rank >= 10" @click="civilduty(selectedMemberForManage)" type="button"
                                     :class="{ 'fib_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.civilduty, 'fib_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.civilduty }">Zivildienst</button>
-                                <button v-if="fibManage.rank >= 11" @click="fmedic(selectedMemberForManage)" type="button"
+                                <button v-if="fibManage.canFmedic" @click="fmedic(selectedMemberForManage)" type="button"
                                     :class="{ 'fib_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.fmedic, 'fib_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.fmedic }">FMEDIC</button>
                                 <button v-if="fibManage.rank >= userSuspendMinRank && selectedMemberForManage && selectedMemberForManage.id !== fibManage.currentCharacterId && selectedMemberForManage.rank < fibManage.rank" @click="openSuspendModal(selectedMemberForManage)" type="button" class="fib_emergency_btn_suspend">Suspendieren</button>
-                                <button v-if="fibManage.rank >= 10" @click="uprank(selectedMemberForManage)" type="button" class="fib_emergency_btn_rangup">Rank +</button>
-                                <button v-if="fibManage.rank >= 10" @click="downrank(selectedMemberForManage)" type="button" class="fib_emergency_btn_rangdown">Rank -</button>
-                                <button v-if="fibManage.rank >= 10" @click="kick(selectedMemberForManage)" type="button" class="fib_emergency_btn_rangdown">Kick</button>
+                                <button v-if="fibManage.canRank" @click="uprank(selectedMemberForManage)" type="button" class="fib_emergency_btn_rangup">Rank +</button>
+                                <button v-if="fibManage.canRank" @click="downrank(selectedMemberForManage)" type="button" class="fib_emergency_btn_rangdown">Rank -</button>
+                                <button v-if="fibManage.canKick" @click="kick(selectedMemberForManage)" type="button" class="fib_emergency_btn_rangdown">Kick</button>
                                 <button type="button" class="fib_modal_btn_cancel" @click="closeManageModal()">Schließen</button>
                             </div>
                         </div>
@@ -289,6 +293,8 @@
 
                     <!---------------------------------------- FIB Manage Ende ---------------------------------------->
 
+                    <!-- FRAKRECHTE 16.12.2026: Reiter „Rangrechte“ (RankRights.vue, Daten über laptop_rankRights_*) -->
+                    <div id="info" v-show="isActiveTab('rankRightsActive')"><RankRights v-if="isActiveTab('rankRightsActive')" ref="rankRights" /></div>
 
 
                 </div>
@@ -303,6 +309,7 @@
     import { laptopIcon } from "./laptop-icon.js" // ICONS-v2 15.12.2026: neue Tablet-Symbole (icons/v2/laptop)
     import Windows from "../../windows.js"
     import MemberRights from "./MemberRights.vue"
+    import RankRights from "./RankRights.vue"
     import MemberServiceNumber from "./MemberServiceNumber.vue"
     import IslapicAccessButton from "./IslapicAccessButton.vue"
     import FibSuspensions from "./FibSuspensions.vue"
@@ -329,6 +336,7 @@
             MemberStaffButtons,
             SuspendDialog,
             MemberRights,
+            RankRights,
             MemberServiceNumber,
             IslapicAccessButton,
             FibSuspensions,
@@ -422,6 +430,10 @@
                 this.choice = val;
                 mp.trigger("laptop_fib_" + val, extra)
             },
+            /** FRAKRECHTE 16.12.2026: Reiter „Rangrechte“ – kein laptop_<app>_*-Event; RankRights.vue lädt selbst (laptop_rankRights_open) */
+            openRankRights: function () {
+                this.choice = 'rankRightsActive';
+            },
             isActiveTab: function(val) {
                 return this.choice === val;
             },
@@ -496,14 +508,14 @@
                 }
             },
 			kick(member) {
-				if (this.fibManage.rank >= 10) {
+				if (this.fibManage.canKick) {
 					if (this.fibManage.rank > member.rank) {
 						mp.trigger('laptop_fib_kick', member.accountID)
 					}
 				}
 			},
 			uprank(member) {
-				if (this.fibManage.rank >= 10) {
+				if (this.fibManage.canRank) {
 					if ((this.fibManage.rank - member.rank) >= 2) {
 						// Gesamtprüfung 13.12.2026: Rang nicht mehr lokal ändern – der Server sendet die Liste nach der Rangänderung neu
 						mp.trigger('laptop_fib_uprank', member.accountID)
@@ -511,7 +523,7 @@
 				}
 			},
 			downrank: function (member) {
-				if (this.fibManage.rank >= 10) {
+				if (this.fibManage.canRank) {
 					if (this.fibManage.rank > member.rank) {
 						if (member.rank > 1){ // 13.12.2026: Server senkt nicht unter Rang 1
 							// Gesamtprüfung 13.12.2026: Rang nicht mehr lokal ändern – der Server sendet die Liste nach der Rangänderung neu
@@ -533,7 +545,7 @@
                 }
             },
 			fmedic: function (member) {
-				if (this.fibManage.rank >= 11) {
+				if (this.fibManage.canFmedic) { // FRAKRECHTE 16.12.2026: Recht statt Rang 11 (Server prüft)
 					mp.trigger('laptop_fib_fmedic', member.accountID)
 					member.fmedic = !member.fmedic
 				}

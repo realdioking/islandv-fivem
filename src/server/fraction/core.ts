@@ -23,6 +23,8 @@ import { round2, roundMoney } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
 import { isSuspended, suspendedDutyText } from '../../shared/suspension';
 import { logService } from './service-log';
+import { memberRight } from './member-rights';
+import { RIGHT_BANK_WITHDRAW, RIGHT_STORAGE_UPGRADE } from './economy-rights';
 import { bookFractionMoney, dailyWithdrawLimit, debitFractionMoneyIfCovered, setFractionMoneyMirror, WITHDRAW_LOG_SUFFIX, withdrawnToday, withdrawReportRank, withdrawReportThreshold } from './bank';
 
 /**
@@ -290,7 +292,8 @@ export function fractionMenu(c: Character, fractionId: number) {
     { id: 4, title: 'Waffen', description: 'Rüste Waffen aus', function: 'nativeUI_weapons' },
     { id: 5, title: 'Munition', description: 'Rüste Munition aus', function: 'nativeUI_ammo' },
   );
-  if (c.fractionId >= 11 && c.fracRank >= 11) options.push({ id: 6, title: 'Lagerupgrade', description: 'Baue das Lager weiter aus.', function: 'nativeUI_upgradeStorage' });
+  // FRAKRECHTE 16.12.2026: bisher Rang 11+ → Recht storageUpgrade (Vorgabe 11, nur Gangs)
+  if (c.fractionId >= 11 && memberRight(c, RIGHT_STORAGE_UPGRADE)) options.push({ id: 6, title: 'Lagerupgrade', description: 'Baue das Lager weiter aus.', function: 'nativeUI_upgradeStorage' });
   return { windowTitle: f.name, options };
 }
 
@@ -361,7 +364,8 @@ const upgradingStorage = new Set<number>();
 export async function upgradeStorage(p: IvPlayer, c: Character): Promise<void> {
   p.triggerEvent('window_close', 'NativeUI');
   const f = c.fractionId >= 1 ? fractions.get(c.fractionId) : undefined;
-  if (!f || c.fractionId < 11 || c.fracRank < 11) return;
+  // FRAKRECHTE 16.12.2026: bisher Rang 11+ → Recht storageUpgrade (Vorgabe 11)
+  if (!f || c.fractionId < 11 || !memberRight(c, RIGHT_STORAGE_UPGRADE)) return;
   if (upgradingStorage.has(f.id)) return notify(p, 'red', 'Lager', 'Der Lagerausbau wird bereits durchgeführt.');
   upgradingStorage.add(f.id);
   try {
@@ -630,7 +634,8 @@ function release(map: Map<number, number>, key: number, amount: number): void {
 }
 
 export async function bankWithdraw(p: IvPlayer, c: Character, amount: number): Promise<void> {
-  if (c.fractionId < 1 || c.fracRank < 10 || !nearOwnBank(p, c)) return;
+  // FRAKRECHTE 16.12.2026: bisher Rang 10+ → Recht bankWithdraw (Vorgabe 10); unter Rang 10 gilt das Tageslimit von Rang 10 (bank.ts)
+  if (c.fractionId < 1 || !memberRight(c, RIGHT_BANK_WITHDRAW) || !nearOwnBank(p, c)) return;
   const f = fractions.get(c.fractionId);
   if (!f) return;
   const reserved = pendingWithdraw.get(f.id) ?? 0;

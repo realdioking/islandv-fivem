@@ -27,6 +27,10 @@
                         <button v-if="hasTabPermission('manageActive')" @click="makeActive('manageActive')" class="lap_laptop_btn_null_nav lsmd_comp_nav_item flex-fill">
                             <i class="fas fa-cog lsmd_comp_nav_item_i"></i> Verwaltung
                         </button>
+                        <!-- FRAKRECHTE 16.12.2026: Reiter „Rangrechte“ (nur Leitung; Server prüft) -->
+                        <button v-if="lsmcManage.canRankRights" @click="openRankRights()" class="lap_laptop_btn_null_nav lsmd_comp_nav_item flex-fill">
+                            <i class="fas fa-user-shield lsmd_comp_nav_item_i"></i> Rangrechte
+                        </button>
                     </div>
 
                     <!----------------------------------- LSMD Navigation Ende ------------------------------------>
@@ -163,8 +167,8 @@
                     <!-- LAPSTAFF 14.12.2026: Fenster „Dienstzeiten“/„Protokoll“ (StaffRecords.vue, enthält DUTYTIME.vue und SERVICELOG.vue) -->
                     <StaffRecords ref="staffRecords" />
                     <div id="info" v-show="isActiveTab('manageActive')">
-                        <div v-if="userFractionID === 1" class="lsmd_comp_db_tile_titlebar">Einladung</div>
-                        <div v-if="userFractionID === 1" class="lsmd_search">
+                        <div v-if="userFractionID === 1 && lsmcManage.canInvite" class="lsmd_comp_db_tile_titlebar">Einladung</div>
+                        <div v-if="userFractionID === 1 && lsmcManage.canInvite" class="lsmd_search">
                             <input class="lsmd_search_input" type="chat" name="lspdsearch" v-on:keyup.enter="addMemberToFraction()" v-model="invitePlayerName">
                         </div>
 
@@ -179,7 +183,7 @@
 								<div class="lsmd_emergency_sub_3 col-3"><phone-link :number="member.number" /></div>
 								<!-- LAPSTAFF 14.12.2026: Dienstzeiten (eigene immer, andere ab Rang 10) und Protokoll (ab Rang 10) – Server prüft -->
 								<div class="col-auto px-1"><MemberStaffButtons :settings="lsmcManage" :member="member" @open="$refs.staffRecords.open($event)" /></div>
-								<div v-if="(userFractionID === 1 && lsmcManage.rank >= 10) || (userFractionID === 3 && userFracRank >= userSuspendMinRank)" class="lsmd_emergency_sub_4 col-auto">
+								<div v-if="(userFractionID === 1 && (lsmcManage.rank >= 10 || lsmcManage.canKick || lsmcManage.canRank)) || (userFractionID === 3 && userFracRank >= userSuspendMinRank)" class="lsmd_emergency_sub_4 col-auto">
 									<button @click="openManageModal(member)" type="submit" class="lsmd_emergency_btn_manage">Verwalten</button>
 								</div>
                             </div>
@@ -195,9 +199,9 @@
                             <IslapicAccessButton v-if="selectedMemberForManage" ref="islapicAccess" kind="faction" :accountId="selectedMemberForManage.accountID" />
                             <div class="lspd_modal_buttons">
                                 <button v-if="(userFractionID === 3 && userFracRank >= userSuspendMinRank) && selectedMemberForManage && selectedMemberForManage.id !== lsmcManage.currentCharacterId" @click="openSuspendModal(selectedMemberForManage)" type="button" class="lspd_emergency_btn_suspend">Suspendieren</button>
-                                <button v-if="userFractionID === 1 && lsmcManage.rank >= 10" @click="uprank(selectedMemberForManage)" type="button" class="lsmd_emergency_btn_rangup">Rank +</button>
-                                <button v-if="userFractionID === 1 && lsmcManage.rank >= 10" @click="downrank(selectedMemberForManage)" type="button" class="lsmd_emergency_btn_rangdown">Rank -</button>
-                                <button v-if="userFractionID === 1 && lsmcManage.rank >= 10" @click="kick(selectedMemberForManage)" type="button" class="lsmd_emergency_btn_rangdown">Kick</button>
+                                <button v-if="userFractionID === 1 && lsmcManage.canRank" @click="uprank(selectedMemberForManage)" type="button" class="lsmd_emergency_btn_rangup">Rank +</button>
+                                <button v-if="userFractionID === 1 && lsmcManage.canRank" @click="downrank(selectedMemberForManage)" type="button" class="lsmd_emergency_btn_rangdown">Rank -</button>
+                                <button v-if="userFractionID === 1 && lsmcManage.canKick" @click="kick(selectedMemberForManage)" type="button" class="lsmd_emergency_btn_rangdown">Kick</button>
                                 <button type="button" class="lspd_modal_btn_cancel" @click="closeManageModal()">Schließen</button>
                             </div>
                         </div>
@@ -212,6 +216,9 @@
                     </div>
 
                     <!---------------------------------------- LSMD Manage Ende ---------------------------------------->
+
+                    <!-- FRAKRECHTE 16.12.2026: Reiter „Rangrechte“ (RankRights.vue, Daten über laptop_rankRights_*) -->
+                    <div id="info" v-show="isActiveTab('rankRightsActive')"><RankRights v-if="isActiveTab('rankRightsActive')" ref="rankRights" /></div>
 
                     <!------------------------------------ LSMC Rundmeldung Anfang ------------------------------------->
                     <div id="info" v-if="hasTabPermission('notification')" v-show="isActiveTab('notification')">
@@ -243,6 +250,7 @@
     import SuspendDialog from "./SuspendDialog.vue"
     import Windows from "../../windows.js"
     import MemberRights from "./MemberRights.vue"
+    import RankRights from "./RankRights.vue"
     import MemberServiceNumber from "./MemberServiceNumber.vue"
     import IslapicAccessButton from "./IslapicAccessButton.vue"
     import RUNDMELDUNG from "./RUNDMELDUNG.vue"
@@ -257,6 +265,7 @@
             MemberStaffButtons,
             SuspendDialog,
             MemberRights,
+            RankRights,
             MemberServiceNumber,
             IslapicAccessButton,
             RUNDMELDUNG
@@ -340,6 +349,10 @@
                 this.userFracRank = fracRank || 0;
                 this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10; this.userFibOverviewMinRank = Number(fibOverviewMinRank) || 10;
             },
+            /** FRAKRECHTE 16.12.2026: Reiter „Rangrechte“ – kein laptop_<app>_*-Event; RankRights.vue lädt selbst (laptop_rankRights_open) */
+            openRankRights: function () {
+                this.choice = 'rankRightsActive';
+            },
             isActiveTab: function(val) {
             return this.choice === val;
             },
@@ -379,14 +392,14 @@
 				}
 			},
 			kick(member) {
-				if (this.lsmcManage.rank >= 10) {
+				if (this.lsmcManage.canKick) { // FRAKRECHTE 16.12.2026: Recht statt Rang 10 (Server prüft)
 					if (this.lsmcManage.rank > member.rank) {
 						mp.trigger('laptop_lsmc_kick', member.accountID)
 					}
 				}
 			},
 			uprank(member) {
-				if (this.lsmcManage.rank >= 10) {
+				if (this.lsmcManage.canRank) {
 					if ((this.lsmcManage.rank - member.rank) >= 2) {
 						// Gesamtprüfung 13.12.2026: Rang nicht mehr lokal ändern – der Server sendet die Liste nach der Rangänderung neu
 						mp.trigger('laptop_lsmc_uprank', member.accountID)
@@ -394,7 +407,7 @@
 				}
 			},
 			downrank: function (member) {
-				if (this.lsmcManage.rank >= 10) {
+				if (this.lsmcManage.canRank) {
 					if (this.lsmcManage.rank > member.rank) {
 						// 12.12.2026: Server senkt nicht unter Rang 1 – lokal ebenso (vorher fälschlich Rang 0 angezeigt)
 						if (member.rank > 1){

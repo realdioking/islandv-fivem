@@ -9,6 +9,8 @@ import { onStreifenChanged } from '../laptop/streifen';
 import { allVehicles, onVehicleRemoved } from '../vehicles/vehicle';
 import { leitstelleNumberText } from './core';
 import { logService } from './service-log';
+import { memberRight } from './member-rights';
+import { APP_RIGHTS } from '../laptop/app-rights';
 import { streifenByFaction, type Streife } from './streifen';
 
 /**
@@ -64,7 +66,8 @@ export function blipColor(status: string, isEmergency: boolean): number {
   }
 }
 
-export const canSeeVehicleBlips = (c: Character) => c.duty && (c.isLeitstelle || c.fracRank >= 9);
+// FRAKRECHTE 16.12.2026: Rang 9 als Recht vehicleBlips (laptop/app-rights.ts)
+export const canSeeVehicleBlips = (c: Character) => c.duty && (c.isLeitstelle || memberRight(c, APP_RIGHTS.vehicleBlips));
 
 export type BlipEntry = [vehicleId: number, x: number, y: number, z: number, name: string, vehicleType: number, color: number];
 

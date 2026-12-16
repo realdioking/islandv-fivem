@@ -27,6 +27,8 @@ import { canManageUnitMembers, setUnitMembership } from '../fraction/special-uni
 import { denyManage, notMember } from './staff';
 import { logService, staffTools } from '../fraction/service-log';
 import { isArmyPatrolResponder } from '../fraction/army-patrol';
+import { memberRight } from '../fraction/member-rights';
+import { manageFlags, RIGHT_FMEDIC, RIGHT_MEMBER_INVITE, RIGHT_MEMBER_KICK, RIGHT_MEMBER_RANK } from './management-rights';
 
 /**
  * PLY-11 Laptop – LSPD/SAPD (RemoteEvent/Laptop/Apps/LaptopLSPDEvent.cs).
@@ -362,12 +364,14 @@ export async function manageData(c: Character, fractionId: number, withCivilduty
     members,
     /** LAPSTAFF 14.12.2026: Knöpfe „Dienstzeiten“/„Protokoll“ (nur eigene Fraktion; der Server prüft beim Öffnen erneut) */
     staffTools: staffTools(c, fractionId),
+    /** FRAKRECHTE 16.12.2026: Einladen/Kündigen/Rang/F-Medic/Rangrechte nach Recht (Anzeige; der Server prüft je Aktion) */
+    ...manageFlags(c, fractionId),
   };
 }
 
-/** Mitglied einladen (nur Leitung) */
+/** Mitglied einladen (Recht memberInvite, Vorgabe ab Rang 10 – FRAKRECHTE 16.12.2026) */
 export async function addMember(p: IvPlayer, c: Character, playerName: string, fractionId: number): Promise<void> {
-  if (c.fractionId !== fractionId || c.fracRank < LEAD_RANK) return;
+  if (c.fractionId !== fractionId || !memberRight(c, RIGHT_MEMBER_INVITE)) return;
   if (denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
   const wanted = playerName.toLowerCase();
   const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
@@ -402,10 +406,11 @@ async function wipeWeapons(t: Character): Promise<void> {
 
 export async function kick(p: IvPlayer, c: Character, accountId: number, cfg: StateFractionConfig, refresh: () => Promise<void>): Promise<void> {
   if (c.fractionId !== cfg.fractionId) return;
-  if (c.fracRank >= LEAD_RANK && denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
+  const allowed = memberRight(c, RIGHT_MEMBER_KICK); // FRAKRECHTE 16.12.2026: Recht statt fest Rang 10
+  if (allowed && denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
   const t = onlineMember(accountId, cfg.fractionId);
   if (t) {
-    if (c.fracRank < LEAD_RANK || t.fracRank >= c.fracRank) return deny(p);
+    if (!allowed || t.fracRank >= c.fracRank) return deny(p);
     logFractionActivity(t.characterId, false, t.fractionId);
     logService(c, 'member_kick', `Rang ${t.fracRank}`, fullName(t)); // LAPSTAFF 14.12.2026: Dienstprotokoll
     const sperre = kickSperre(cfg.fractionId, t.fracRank, t.frakInvite);
@@ -444,7 +449,7 @@ export async function kick(p: IvPlayer, c: Character, accountId: number, cfg: St
   const r = await offlineMember(accountId, cfg.fractionId, '`id`, `firstname`, `lastname`, `fracRank`, `frakInvite`');
   if (!r) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden!');
   const rank = num(r.fracRank);
-  if (c.fracRank < LEAD_RANK || rank >= c.fracRank) return deny(p);
+  if (!allowed || rank >= c.fracRank) return deny(p);
   const charId = num(r.id);
   logFractionActivity(charId, false, cfg.fractionId);
   const sperre = kickSperre(cfg.fractionId, rank, parseDbDate(r.frakInvite));
@@ -462,7 +467,7 @@ export async function kick(p: IvPlayer, c: Character, accountId: number, cfg: St
 
 export async function downrank(p: IvPlayer, c: Character, accountId: number, cfg: StateFractionConfig): Promise<void> {
   if (c.fractionId !== cfg.fractionId) return;
-  if (c.fracRank < LEAD_RANK) return deny(p);
+  if (!memberRight(c, RIGHT_MEMBER_RANK)) return deny(p); // FRAKRECHTE 16.12.2026: Recht statt fest Rang 10 (Rangbeziehung unten bleibt)
   if (denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
   const floor = () => {
     if (cfg.floorMessage) notify(p, 'red', 'Fehler', 'Der Spieler ist bereits im niedrigsten Rang!');
@@ -493,7 +498,7 @@ export async function downrank(p: IvPlayer, c: Character, accountId: number, cfg
 
 export async function uprank(p: IvPlayer, c: Character, accountId: number, cfg: StateFractionConfig): Promise<void> {
   if (c.fractionId !== cfg.fractionId) return;
-  if (c.fracRank < LEAD_RANK) return deny(p);
+  if (!memberRight(c, RIGHT_MEMBER_RANK)) return deny(p); // FRAKRECHTE 16.12.2026: Recht statt fest Rang 10 (Rangbeziehung unten bleibt)
   if (denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
   const t = onlineMember(accountId, cfg.fractionId);
   if (t) {
@@ -576,10 +581,13 @@ export function toggleGtf(p: IvPlayer, c: Character, accountId: number, cfg: Sta
   });
 }
 
-/** Feldmedic umschalten: ab Rang 11; Cap nur für Ausführende unter Rang 10 (bei Rang 11 also nie – wie im Bestand) */
+/**
+ * Feldmedic umschalten: Recht fmedic (Vorgabe ab Rang 11, FRAKRECHTE 16.12.2026); Cap nur für Ausführende unter Rang 10
+ * (capExemptRank – bei der Vorgabe Rang 11 also nie, wie im Bestand; mit Einzelrecht darunter gilt das Cap).
+ */
 export async function toggleFmedic(p: IvPlayer, c: Character, accountId: number, cfg: StateFractionConfig): Promise<void> {
   if (c.fractionId !== cfg.fractionId) return;
-  const allowed = c.fracRank >= 11;
+  const allowed = memberRight(c, RIGHT_FMEDIC);
   if (allowed && denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
   const capReached = async () => !capExemptRank(c) && (await isFmedicCapReached(cfg.fractionId, accountId));
   const text = (name: string, on: boolean) => `Du hast ${name}${on ? ' zu Feldmedic hinzugefügt!' : ' als Feldmedic entfernt!'}`;

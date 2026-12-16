@@ -18,6 +18,8 @@ import { allDealers, dealerById, dealerCountOf, neutralizeDealer, setLastAttack,
 import { isClosed } from './dealer-closure';
 import { logService } from './service-log';
 import { Fraction } from '../../shared/fractions';
+import { effectiveMinRank, memberRight } from './member-rights';
+import { R_GANG_DEALER, R_GANG_SHOP, R_RAID } from './gameplay-rights';
 import { distance3 as d3 } from '../../shared/math';
 import { defineSetting } from '../core/server-settings';
 import { MINUTES_MS, MINUTES_S, quickTest, scaledSetting, tune, tunedSetting } from '../core/tuning';
@@ -86,6 +88,7 @@ const START_RANGE = 2.5;
 const FIGHT_WEAPONS = ['Gusenberg', 'AdvancedRifle', 'CombatPistol'] as const;
 const VEHICLE_MODEL = 'schafter6';
 const DAY = 86_400_000;
+/** Vorgabe der Rangschwelle für Razzia/Hehler-Zugriff; FRAKRECHTE 16.12.2026: geprüft wird das Recht R_RAID (Vorgabe = dieser Wert) */
 export const RAID_MIN_RANK = 5;
 const POLICE: readonly number[] = [Fraction.SAPD, Fraction.FIB];
 export const policeOnDuty = () => [...characters.values()].filter((c) => POLICE.includes(c.fractionId) && c.duty && !c.aduty && isConnected(c.player));
@@ -235,7 +238,8 @@ export function dealerAllowFight(d: Dealer, now = Date.now()): boolean {
 /* ---------- F10 Dealer ---------- */
 
 export function pressF10Dealer(p: IvPlayer, c: Character, now = new Date()): boolean {
-  if (c.fractionId < 11 || c.fractionId > 40 || c.fracRank < 10) return false;
+  // FRAKRECHTE 16.12.2026: Rang 10 → Recht „Dealer erpressen/angreifen“ (Vorgabe Rang 10)
+  if (c.fractionId < 11 || c.fractionId > 40 || !memberRight(c, R_GANG_DEALER)) return false;
   for (const d of allDealers()) {
     if (d.owningFractionId === -1) continue;
     if (d3(p.position, d.pos) >= START_RANGE) continue;
@@ -288,7 +292,8 @@ export function pressF10Raid(p: IvPlayer, c: Character, now = new Date()): boole
   for (const d of allDealers()) {
     if (d3(p.position, d.pos) >= START_RANGE) continue;
     const red = (t: string) => notify(p, 'red', 'Razzia', t);
-    if (c.fracRank < RAID_MIN_RANK) red(`Eine Razzia darf erst ab Rang ${RAID_MIN_RANK} angeordnet werden!`);
+    // FRAKRECHTE 16.12.2026: Rangschwelle → Recht „Razzia/Zugriff anordnen“ (Vorgabe RAID_MIN_RANK)
+    if (!memberRight(c, R_RAID)) red(`Eine Razzia darf erst ab Rang ${effectiveMinRank(c.fractionId, R_RAID)} angeordnet werden!`);
     else if (d.owningFractionId <= 0) red('Dieser Dealer arbeitet für niemanden – hier gibt es nichts zu zerschlagen.');
     else if ([...dealerFights.values()].some((f) => f.dealerId === d.id)) red('Um diesen Dealer wird bereits gekämpft!');
     else if (isInGangwar(d.owningFractionId)) red('Die Besitzer sind gerade in einem anderen Kampf!');
@@ -335,7 +340,8 @@ function startDealerFight(c: Character, d: Dealer, now: Date): void {
 /* ---------- F10 Laden ---------- */
 
 export async function pressF10Shop(p: IvPlayer, c: Character, now = new Date(), random: () => number = Math.random, delayMs = 1000): Promise<boolean> {
-  if (c.fractionId < 11 || c.fractionId > 40 || c.fracRank < 10) return false;
+  // FRAKRECHTE 16.12.2026: Rang 10 → Recht „Schutzgeld von Läden fordern“ (Vorgabe Rang 10)
+  if (c.fractionId < 11 || c.fractionId > 40 || !memberRight(c, R_GANG_SHOP)) return false;
   for (const s of allShops()) {
     if (s.owningFrac === 0) continue;
     if (d3(p.position, s) >= START_RANGE) continue;

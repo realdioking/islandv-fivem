@@ -24,7 +24,8 @@ import { onClient } from '../core/events';
 import { arg } from '../../shared/validation';
 import { createCrimeRemovedEmail, createFineEmail } from './email';
 import { Fraction } from '../../shared/fractions';
-import { hasMemberRight } from '../fraction/member-rights';
+import { defineFractionRight, effectiveMinRank, hasMemberRight, memberRight } from '../fraction/member-rights';
+import { AKTE_FRACTIONS, APP_RIGHTS } from './app-rights';
 import { fractionCodename } from '../fraction/service-identity';
 import { logService, type ServiceAction } from '../fraction/service-log';
 import { cachedLawyerLicense, lawyerValidity } from '../justice/lawyer-registry';
@@ -501,8 +502,8 @@ export async function detailActive(p: IvPlayer, characterId: number, eventPrefix
     return;
   }
   // Nur Anzeige der Knöpfe – jede Aktion prüft den Rang erneut serverseitig
-  data.canBanLicense = viewer.fracRank >= LICENSE_RANK_REMOVE;
-  data.canLiftLicenseBan = viewer.fracRank >= LICENSE_RANK_LIFT;
+  data.canBanLicense = memberRight(viewer, APP_RIGHTS.licenseBan); // FRAKRECHTE 16.12.2026: Einzelrecht oder Rangschwelle
+  data.canLiftLicenseBan = memberRight(viewer, APP_RIGHTS.licenseBanLift);
   data.archive = (await loadArchive(characterId)).map((a) => {
     const para = findParagraph(a.category, a.paragraph);
     return { ...a, name: para?.paragraphText ?? `§ ${a.paragraph}`, reasonText: (para && categoryById(para.category)?.text) || '', price: para?.price ?? 0, he: para?.time ?? 0 };
@@ -519,7 +520,7 @@ export async function detailActive(p: IvPlayer, characterId: number, eventPrefix
     k.canClarify = !self && (k.review || (k.openCount > 0 && k.reviewCount < S_CLARIFY_MAX_TIMES.get()));
     delete k.creatorCharacterId;
   }
-  data.caseManageMinRank = S_CASE_MANAGE_MIN_RANK.get();
+  data.caseManageMinRank = effectiveMinRank(viewer.fractionId, AKTE_CASE_MANAGE); // FRAKRECHTE 16.12.2026: wirksame Schwelle der Fraktion
   data.clarifyHours = S_CLARIFY_HOURS.get();
   data.clarifyMaxTimes = S_CLARIFY_MAX_TIMES.get();
   p.triggerEvent(`laptop_${eventPrefix}_setdetailActive`, JSON.stringify(data));
@@ -628,7 +629,7 @@ export async function removeCrime(p: IvPlayer, characterId: number, reasonId: nu
 
   // Bestand: Rangprüfung "< 0" griff nie. 12.12.2026: Rekruten (Rang 0, seit Einstellung als Rekrut) dürfen nicht
   // löschen; ab Rang 1 unverändert wie im Bestand (Betreiber bestätigt 13.12.2026)
-  if (isAuthority(executor.fractionId) && executor.fracRank < 1) {
+  if (isAuthority(executor.fractionId) && !memberRight(executor, APP_RIGHTS.akteDelete)) { // FRAKRECHTE 16.12.2026: Vorgabe Rang 1
     notify(p, 'red', 'Fehler', 'Dein Rang reicht nicht aus, um Akten zu löschen!');
     return;
   }
@@ -779,7 +780,7 @@ export async function removeLicense(p: IvPlayer, characterId: number, id: number
   const c = allowedCharacter(p, eventPrefix);
   if (!c) return;
   const online = !!onlineByCharacterId(characterId);
-  if (c.fracRank < LICENSE_RANK_REMOVE) {
+  if (!memberRight(c, APP_RIGHTS.licenseBan)) { // FRAKRECHTE 16.12.2026: Vorgabe Rang 3 (LICENSE_RANK_REMOVE)
     // Bestand: online stillschweigend nichts getan (die UI zeigte trotzdem „entzogen“) – Meldung ergänzt
     notify(p, 'red', 'Fehler', online ? 'Du bist dazu nicht berechtigt!' : 'Dein Rang reicht nicht aus, um Lizenzen offline zu entziehen!');
     return;
@@ -816,7 +817,7 @@ export async function removeLicense(p: IvPlayer, characterId: number, id: number
 export async function banLicense(p: IvPlayer, characterId: number, id: number, eventPrefix: string, now = new Date()): Promise<string | null> {
   const c = allowedCharacter(p, eventPrefix);
   if (!c) return 'Nur im Dienst';
-  if (c.fracRank < LICENSE_RANK_REMOVE) return 'Du bist dazu nicht berechtigt!';
+  if (!memberRight(c, APP_RIGHTS.licenseBan)) return 'Du bist dazu nicht berechtigt!'; // FRAKRECHTE 16.12.2026
   const l = licenseById(id);
   if (!l) return 'Ungültige Lizenz-ID!';
   const s = await licenseState(characterId, l);
@@ -840,7 +841,8 @@ export async function banLicense(p: IvPlayer, characterId: number, id: number, e
 export async function liftLicenseBan(p: IvPlayer, characterId: number, id: number, eventPrefix: string, now = new Date()): Promise<string | null> {
   const c = allowedCharacter(p, eventPrefix);
   if (!c) return 'Nur im Dienst';
-  if (c.fracRank < LICENSE_RANK_LIFT) return `Sperren aufheben erst ab Rang ${LICENSE_RANK_LIFT}!`;
+  // FRAKRECHTE 16.12.2026: Einzelrecht oder Rangschwelle (Vorgabe LICENSE_RANK_LIFT)
+  if (!memberRight(c, APP_RIGHTS.licenseBanLift)) return `Sperren aufheben erst ab Rang ${effectiveMinRank(c.fractionId, APP_RIGHTS.licenseBanLift)}!`;
   const l = licenseById(id);
   if (!l) return 'Ungültige Lizenz-ID!';
   if (characterId === c.characterId && !allowSelfTarget()) return 'Du kannst deine eigene Sperre nicht aufheben';
@@ -908,7 +910,7 @@ export async function issueLicense(p: IvPlayer, characterId: number, id: number,
 export async function extendLicenseBan(p: IvPlayer, characterId: number, id: number, eventPrefix: string, now = new Date()): Promise<void> {
   const c = allowedCharacter(p, eventPrefix);
   if (!c) return;
-  if (c.fracRank < LICENSE_RANK_REMOVE) {
+  if (!memberRight(c, APP_RIGHTS.licenseBan)) { // FRAKRECHTE 16.12.2026: Vorgabe Rang 3 (LICENSE_RANK_REMOVE)
     notify(p, 'red', 'Fehler', 'Du bist dazu nicht berechtigt!');
     return;
   }
@@ -1044,9 +1046,20 @@ export const S_CASE_MANAGE_MIN_RANK = defineSetting({
   max: 12,
 });
 
-export const canManageCase = (c: Pick<Character, 'characterId' | 'fracRank'>, creatorCharacterId: number | null): boolean =>
-  (creatorCharacterId !== null && creatorCharacterId === c.characterId) || c.fracRank >= S_CASE_MANAGE_MIN_RANK.get();
-export const canDeleteCase = (c: Pick<Character, 'characterId' | 'fracRank'>, creatorCharacterId: number | null): boolean => c.fracRank >= 1 && canManageCase(c, creatorCharacterId);
+/** FRAKRECHTE 16.12.2026: fremde Fälle verwalten als delegierbares Recht (Vorgabe akte.caseManageMinRank) */
+export const AKTE_CASE_MANAGE = defineFractionRight({
+  key: 'akteCaseManage',
+  label: 'Fremde Akten-Fälle umbenennen und löschen',
+  group: 'Laptop & Akten',
+  fractions: AKTE_FRACTIONS,
+  minRankSetting: S_CASE_MANAGE_MIN_RANK,
+});
+
+type CaseActor = Pick<Character, 'characterId' | 'fractionId' | 'fracRank'>;
+export const canManageCase = (c: CaseActor, creatorCharacterId: number | null): boolean =>
+  (creatorCharacterId !== null && creatorCharacterId === c.characterId) || memberRight(c, AKTE_CASE_MANAGE);
+/** FRAKRECHTE 16.12.2026: Löschen zusätzlich mit Recht akteDelete (Vorgabe Rang 1, Rekruten nie) */
+export const canDeleteCase = (c: CaseActor, creatorCharacterId: number | null): boolean => memberRight(c, APP_RIGHTS.akteDelete) && canManageCase(c, creatorCharacterId);
 
 /**
  * Dienstprotokoll-Aktionen der Fälle. Die Schlüssel werden in fraction/service-log.ts (SERVICE_ACTIONS, Kategorie
@@ -1216,7 +1229,7 @@ export async function renameCase(p: IvPlayer, characterId: number, caseId: numbe
   if ('error' in t) return t.error;
   const k = await caseOf(characterId, caseId);
   if (typeof k === 'string') return k;
-  if (!canManageCase(c, k.creatorCharacterId)) return `Nur der Ersteller oder ab Rang ${S_CASE_MANAGE_MIN_RANK.get()} darf diesen Fall bearbeiten!`;
+  if (!canManageCase(c, k.creatorCharacterId)) return `Nur der Ersteller oder ab Rang ${effectiveMinRank(c.fractionId, AKTE_CASE_MANAGE)} darf diesen Fall bearbeiten!`;
   if (t.title === k.title) return null;
   const exName = executorName(c);
   const res = await db().execute('UPDATE `character_crime_case` SET `title` = ?, `updated_at` = NOW(), `updated_by` = ? WHERE `id` = ? AND `deleted_at` IS NULL', [t.title, exName.slice(0, 128), k.id]);
@@ -1294,10 +1307,10 @@ export async function deleteCase(p: IvPlayer, characterId: number, caseId: numbe
   const c = allowedCharacter(p, eventPrefix);
   if (!c) return 'Nur im Dienst';
   if (selfBlockedCase(c, characterId)) return 'Du kannst deine eigene Akte nicht bearbeiten!';
-  if (isAuthority(c.fractionId) && c.fracRank < 1) return 'Dein Rang reicht nicht aus, um Akten zu löschen!';
+  if (isAuthority(c.fractionId) && !memberRight(c, APP_RIGHTS.akteDelete)) return 'Dein Rang reicht nicht aus, um Akten zu löschen!'; // FRAKRECHTE 16.12.2026
   const k = await caseOf(characterId, caseId);
   if (typeof k === 'string') return k;
-  if (!canDeleteCase(c, k.creatorCharacterId)) return `Nur der Ersteller oder ab Rang ${S_CASE_MANAGE_MIN_RANK.get()} darf diesen Fall löschen!`;
+  if (!canDeleteCase(c, k.creatorCharacterId)) return `Nur der Ersteller oder ab Rang ${effectiveMinRank(c.fractionId, AKTE_CASE_MANAGE)} darf diesen Fall löschen!`;
   const person = await aktePerson(characterId);
   if (!person) return 'Spieler nicht gefunden!';
   const exName = executorName(c);
@@ -1317,7 +1330,7 @@ export async function removeCrimeEntry(p: IvPlayer, characterId: number, crimeId
   const c = allowedCharacter(p, eventPrefix);
   if (!c) return 'Nur im Dienst';
   if (selfBlockedCase(c, characterId)) return 'Du kannst deine eigene Akte nicht bearbeiten!';
-  if (isAuthority(c.fractionId) && c.fracRank < 1) return 'Dein Rang reicht nicht aus, um Akten zu löschen!';
+  if (isAuthority(c.fractionId) && !memberRight(c, APP_RIGHTS.akteDelete)) return 'Dein Rang reicht nicht aus, um Akten zu löschen!'; // FRAKRECHTE 16.12.2026
   const person = await aktePerson(characterId);
   if (!person) return 'Spieler nicht gefunden!';
   const [e] = await archiveEntries(characterId, { crimeId }, 'Aus der Akte gelöscht', executorName(c));

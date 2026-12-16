@@ -181,9 +181,9 @@ describe('Präfix und Eingabe', () => {
 
   it('Berechtigung: Rang ≥ Einstellung (Standard 10) oder Chief der eigenen Unit; Mindestrang einstellbar', async () => {
     expect([lead, chief, member, plain].map(CN.canManageCodenames)).toEqual([true, true, false, false]);
-    expect(CN.canManageCodenames({ fractionId: 1, fracRank: 12, swatchief: false, hrtchief: false, secrservchief: false, sfchief: false, unitCommander: false })).toBe(false);
+    expect(CN.canManageCodenames({ characterId: 1, fractionId: 1, fracRank: 12, swatchief: false, hrtchief: false, secrservchief: false, sfchief: false, unitCommander: false })).toBe(false);
     // Chief einer fremden Unit zählt nicht
-    expect(CN.canManageCodenames({ fractionId: 3, fracRank: 3, swatchief: true, hrtchief: false, secrservchief: false, sfchief: false, unitCommander: false })).toBe(false);
+    expect(CN.canManageCodenames({ characterId: 1, fractionId: 3, fracRank: 3, swatchief: true, hrtchief: false, secrservchief: false, sfchief: false, unitCommander: false })).toBe(false);
     await settings.setSetting(fakeDb, 'specialUnit.codenameMinRank', 9, 1);
     expect(CN.canManageCodenames(plain)).toBe(true);
     await settings.setSetting(fakeDb, 'specialUnit.codenameMinRank', 11, 1);

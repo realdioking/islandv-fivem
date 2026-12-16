@@ -16,6 +16,10 @@
                         <button @click="makeActive('manageActive')" class="lap_laptop_btn_null_nav dnet_comp_nav_item flex-fill">
                             <i class="fas fa-cog dnet_comp_nav_item_i"></i> Verwaltung
                         </button>
+                        <!-- FRAKRECHTE 16.12.2026: Reiter „Rangrechte“ (nur Leitung; Server prüft) -->
+                        <button v-if="darknetManage.canRankRights" @click="openRankRights()" class="lap_laptop_btn_null_nav dnet_comp_nav_item flex-fill">
+                            <i class="fas fa-user-shield dnet_comp_nav_item_i"></i> Rangrechte
+                        </button>
                     </div>
 
                     <!----------------------------------- DarkNET Navigation Ende ------------------------------------>
@@ -81,8 +85,8 @@
                     <!----------------------------------------- DarkNET Manage Anfang ------------------------------------->
 
                     <div id="info" v-show="isActiveTab('manageActive')">
-                        <div class="dnet_comp_db_tile_titlebar">Einladung</div>
-                        <div class="dnet_search">
+                        <div v-if="darknetManage.canInvite" class="dnet_comp_db_tile_titlebar">Einladung</div>
+                        <div v-if="darknetManage.canInvite" class="dnet_search">
                             <input class="dnet_search_input" type="chat" name="lspdsearch"
                                 v-on:keyup.enter="addMemberToFraction()" v-model="invitePlayerName">
                         </div>
@@ -106,7 +110,7 @@
                                 <div class="col-auto">
                                     <MemberStaffButtons :settings="darknetManage" :member="member" @open="$refs.staffRecords.open($event)" />
                                 </div>
-                                <div v-if="darknetManage.rank >= 10" class="dnet_emergency_sub_4 col-auto">
+                                <div v-if="darknetManage.rank >= 10 || darknetManage.canKick || darknetManage.canRank || darknetManage.canFmedic" class="dnet_emergency_sub_4 col-auto">
                                     <button @click="openManageModal(member)" type="submit" class="dnet_emergency_btn_manage">Verwalten</button>
                                 </div>
                             </div>
@@ -123,17 +127,20 @@
                             <MemberRights v-if="selectedMemberForManage" ref="memberRights" :accountId="selectedMemberForManage.accountID" />
                             <IslapicAccessButton v-if="selectedMemberForManage" ref="islapicAccess" kind="faction" :accountId="selectedMemberForManage.accountID" />
                             <div class="dnet_modal_buttons">
-                                <button v-if="darknetManage.rank >= 11" @click="fmedic(selectedMemberForManage)" type="button"
+                                <button v-if="darknetManage.canFmedic" @click="fmedic(selectedMemberForManage)" type="button"
                                     :class="{ 'dnet_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.fmedic, 'dnet_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.fmedic }">FMEDIC</button>
-                                <button v-if="darknetManage.rank >= 10" @click="uprank(selectedMemberForManage)" type="button" class="dnet_emergency_btn_rangup">Rank +</button>
-                                <button v-if="darknetManage.rank >= 10" @click="downrank(selectedMemberForManage)" type="button" class="dnet_emergency_btn_rangdown">Rank -</button>
-                                <button v-if="darknetManage.rank >= 10" @click="kick(selectedMemberForManage)" type="button" class="dnet_emergency_btn_rangdown">Kick</button>
+                                <button v-if="darknetManage.canRank" @click="uprank(selectedMemberForManage)" type="button" class="dnet_emergency_btn_rangup">Rank +</button>
+                                <button v-if="darknetManage.canRank" @click="downrank(selectedMemberForManage)" type="button" class="dnet_emergency_btn_rangdown">Rank -</button>
+                                <button v-if="darknetManage.canKick" @click="kick(selectedMemberForManage)" type="button" class="dnet_emergency_btn_rangdown">Kick</button>
                                 <button type="button" class="dnet_modal_btn_cancel" @click="closeManageModal()">Schließen</button>
                             </div>
                         </div>
                     </div>
 
                     <!---------------------------------------- DarkNET Manage Ende ---------------------------------------->
+
+                    <!-- FRAKRECHTE 16.12.2026: Reiter „Rangrechte“ (RankRights.vue, Daten über laptop_rankRights_*) -->
+                    <div id="info" v-show="isActiveTab('rankRightsActive')"><RankRights v-if="isActiveTab('rankRightsActive')" ref="rankRights" /></div>
                 </div>
 
             </div>
@@ -145,6 +152,7 @@
     import { laptopIcon } from "./laptop-icon.js" // ICONS-v2 15.12.2026: neue Tablet-Symbole (icons/v2/laptop)
     import Windows from "../../windows.js"
     import MemberRights from "./MemberRights.vue"
+    import RankRights from "./RankRights.vue"
     import IslapicAccessButton from "./IslapicAccessButton.vue"
     import MemberStaffButtons from "./MemberStaffButtons.vue"
     import StaffRecords from "./StaffRecords.vue"
@@ -153,7 +161,7 @@
         name: 'DARKNET',
         // ORGACT 14.12.2026: `components` stand versehentlich im Beispieldatensatz von darknetOverview.members (data) –
         // MemberRights/IslapicAccessButton waren dadurch in der Darknet-App nicht registriert. Jetzt an der richtigen Stelle.
-        components: { MemberRights, IslapicAccessButton, MemberStaffButtons, StaffRecords },
+        components: { MemberRights, RankRights, IslapicAccessButton, MemberStaffButtons, StaffRecords },
         props: {
             data: String
         },
@@ -193,6 +201,10 @@
                 this.choice = val;
                 mp.trigger("laptop_darknet_" + val)
             },
+            /** FRAKRECHTE 16.12.2026: Reiter „Rangrechte“ – kein laptop_<app>_*-Event; RankRights.vue lädt selbst (laptop_rankRights_open) */
+            openRankRights: function () {
+                this.choice = 'rankRightsActive';
+            },
             isActiveTab: function (val) {
                 return this.choice === val;
             },
@@ -213,14 +225,14 @@
                 }
             },
             kick(member) {
-                if (this.darknetManage.rank >= 10) {
+                if (this.darknetManage.canKick) {
                     if (this.darknetManage.rank > member.rank) {
                         mp.trigger('laptop_darknet_kick', member.accountID)
                     }
                 }
             },
             uprank(member) {
-                if (this.darknetManage.rank >= 10) {
+                if (this.darknetManage.canRank) {
                     if ((this.darknetManage.rank - member.rank) >= 2) {
                         // Gesamtprüfung 13.12.2026: Rang nicht mehr lokal ändern – der Server sendet die Liste nach der Rangänderung neu
                         mp.trigger('laptop_darknet_uprank', member.accountID)
@@ -228,7 +240,7 @@
                 }
             },
             downrank: function (member) {
-                if (this.darknetManage.rank >= 10) {
+                if (this.darknetManage.canRank) {
                     if (this.darknetManage.rank > member.rank) {
                         // 12.12.2026: Server senkt nicht unter Rang 1 – lokal ebenso (vorher fälschlich Rang 0 angezeigt)
                         if (member.rank > 1) {
@@ -239,7 +251,7 @@
                 }
             },
             fmedic: function(member) {
-                if (this.darknetManage.rank >= 11 && member) {
+                if (this.darknetManage.canFmedic && member) { // FRAKRECHTE 16.12.2026: Recht statt Rang 11 (Server prüft)
                     mp.trigger('laptop_darknet_fmedic', member.accountID)
                     member.fmedic = !member.fmedic
                 }

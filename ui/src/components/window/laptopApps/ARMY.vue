@@ -30,6 +30,10 @@
                         <button v-if="hasTabPermission('manageActive')" @click="makeActive('manageActive')" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
                             <i class="fas fa-cog army_comp_nav_item_i"></i> Verwaltung
                         </button>
+                        <!-- FRAKRECHTE 16.12.2026: Reiter „Rangrechte“ (nur Leitung; Server prüft) -->
+                        <button v-if="armyManage.canRankRights" @click="openRankRights()" class="lap_laptop_btn_null_nav army_comp_nav_item flex-fill">
+                            <i class="fas fa-user-shield army_comp_nav_item_i"></i> Rangrechte
+                        </button>
                     </div>
 
                     <!----------------------------------- ARMY Navigation Ende ------------------------------------>
@@ -188,13 +192,13 @@
                             <div class="army_modal_buttons">
                                 <button v-if="userFractionID === 7 && armyManage.unitManage" @click="gtf(selectedMemberForManage)" type="button"
                                     :class="{ 'army_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.gtf, 'army_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.gtf }">SF</button>
-                                <!-- Feldmedic wie SAPD/FIB (Betreiberwunsch 12.12.2026): ab Rang 11, Server laptop_army_fmedic -->
-                                <button v-if="userFractionID === 7 && armyManage.rank >= 11" @click="fmedic(selectedMemberForManage)" type="button"
+                                <!-- Feldmedic wie SAPD/FIB (Betreiberwunsch 12.12.2026): Recht fmedic (Vorgabe Rang 11, FRAKRECHTE 16.12.2026), Server laptop_army_fmedic -->
+                                <button v-if="userFractionID === 7 && armyManage.canFmedic" @click="fmedic(selectedMemberForManage)" type="button"
                                     :class="{ 'army_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.fmedic, 'army_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.fmedic }">FMEDIC</button>
                                 <button v-if="(userFractionID === 3 && userFracRank >= userSuspendMinRank)" @click="openSuspendModal(selectedMemberForManage)" type="button" class="army_emergency_btn_suspend">Suspendieren</button>
-                                <button v-if="userFractionID === 7 && armyManage.rank >= 10" @click="uprank(selectedMemberForManage)" type="button" class="army_emergency_btn_rangup">Rank +</button>
-                                <button v-if="userFractionID === 7 && armyManage.rank >= 10" @click="downrank(selectedMemberForManage)" type="button" class="army_emergency_btn_rangdown">Rank -</button>
-                                <button v-if="userFractionID === 7 && armyManage.rank >= 10" @click="kick(selectedMemberForManage)" type="button" class="army_emergency_btn_rangdown">Kick</button>
+                                <button v-if="userFractionID === 7 && armyManage.canRank" @click="uprank(selectedMemberForManage)" type="button" class="army_emergency_btn_rangup">Rank +</button>
+                                <button v-if="userFractionID === 7 && armyManage.canRank" @click="downrank(selectedMemberForManage)" type="button" class="army_emergency_btn_rangdown">Rank -</button>
+                                <button v-if="userFractionID === 7 && armyManage.canKick" @click="kick(selectedMemberForManage)" type="button" class="army_emergency_btn_rangdown">Kick</button>
                                 <button type="button" class="army_modal_btn_cancel" @click="closeManageModal()">Schließen</button>
                             </div>
                         </div>
@@ -202,8 +206,8 @@
                     <!-- LAPSTAFF 14.12.2026: Fenster „Dienstzeiten“/„Protokoll“ (StaffRecords.vue, enthält DUTYTIME.vue und SERVICELOG.vue) -->
                     <StaffRecords ref="staffRecords" />
                     <div id="info" v-show="isActiveTab('manageActive')">
-                        <div v-if="userFractionID === 7" class="army_comp_db_tile_titlebar">Einladung</div>
-                        <div v-if="userFractionID === 7" class="army_search">
+                        <div v-if="userFractionID === 7 && armyManage.canInvite" class="army_comp_db_tile_titlebar">Einladung</div>
+                        <div v-if="userFractionID === 7 && armyManage.canInvite" class="army_search">
                             <input class="army_search_input" type="chat" name="lspdsearch"
                                 v-on:keyup.enter="addMemberToFraction()" v-model="invitePlayerName">
                         </div>
@@ -237,6 +241,9 @@
 
                     <!---------------------------------------- ARMY Manage Ende ---------------------------------------->
 
+                    <!-- FRAKRECHTE 16.12.2026: Reiter „Rangrechte“ (RankRights.vue, Daten über laptop_rankRights_*) -->
+                    <div id="info" v-show="isActiveTab('rankRightsActive')"><RankRights v-if="isActiveTab('rankRightsActive')" ref="rankRights" /></div>
+
             </div>
         </div>
     </div>
@@ -250,6 +257,7 @@
     import SuspendDialog from "./SuspendDialog.vue"
     import Windows from "../../windows.js"
     import MemberRights from "./MemberRights.vue"
+    import RankRights from "./RankRights.vue"
     import MemberServiceNumber from "./MemberServiceNumber.vue"
     import IslapicAccessButton from "./IslapicAccessButton.vue"
     import KENNZEICHEN from "./KENNZEICHEN.vue"
@@ -265,6 +273,7 @@
             MemberStaffButtons,
             SuspendDialog,
             MemberRights,
+            RankRights,
             MemberServiceNumber,
             IslapicAccessButton,
             KENNZEICHEN,
@@ -296,7 +305,8 @@
             /** „Verwalten“ sichtbar, wenn mindestens eine Aktion im Fenster erlaubt ist (wie bisher je Knopf) */
             canManage() {
                 const m = this.armyManage;
-                return m.rank >= 10 || (this.userFractionID === 7 && !!m.sfchief) || (this.userFractionID === 3 && this.userFracRank >= this.userSuspendMinRank);
+                // FRAKRECHTE 16.12.2026: auch mit delegiertem Recht Kündigen/Rang/F-Medic
+                return m.rank >= 10 || (this.userFractionID === 7 && (!!m.sfchief || !!m.canKick || !!m.canRank || !!m.canFmedic)) || (this.userFractionID === 3 && this.userFracRank >= this.userSuspendMinRank);
             },
             hasTabPermission() {
                 return (tabName) => {
@@ -341,6 +351,10 @@
                 this.userFracRank = fracRank || 0;
                 this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10; this.userFibOverviewMinRank = Number(fibOverviewMinRank) || 10;
             },
+            /** FRAKRECHTE 16.12.2026: Reiter „Rangrechte“ – kein laptop_<app>_*-Event; RankRights.vue lädt selbst (laptop_rankRights_open) */
+            openRankRights: function () {
+                this.choice = 'rankRightsActive';
+            },
             isActiveTab: function (val) {
                 return this.choice === val;
             },
@@ -381,7 +395,7 @@
                 }
             },
             kick(member) {
-                if (this.armyManage.rank >= 10) {
+                if (this.armyManage.canKick) {
                     if (this.armyManage.rank > member.rank) {
                         mp.trigger('laptop_army_kick', member.accountID)
                     }
@@ -394,13 +408,13 @@
                 }
             },
             fmedic: function (member) {
-                if (member && this.armyManage.rank >= 11) {
+                if (member && this.armyManage.canFmedic) { // FRAKRECHTE 16.12.2026: Recht statt Rang 11 (Server prüft)
                     mp.trigger('laptop_army_fmedic', member.accountID)
                     member.fmedic = !member.fmedic
                 }
             },
             uprank(member) {
-                if (this.armyManage.rank >= 10) {
+                if (this.armyManage.canRank) {
                     if ((this.armyManage.rank - member.rank) >= 2) {
                         // Gesamtprüfung 13.12.2026: Rang nicht mehr lokal ändern – der Server sendet die Liste nach der Rangänderung neu
                         mp.trigger('laptop_army_uprank', member.accountID)
@@ -408,7 +422,7 @@
                 }
             },
             downrank: function (member) {
-                if (this.armyManage.rank >= 10) {
+                if (this.armyManage.canRank) {
                     if (this.armyManage.rank > member.rank) {
                         // 12.12.2026: Server senkt nicht unter Rang 1 – lokal ebenso (vorher fälschlich Rang 0 angezeigt)
                         if (member.rank > 1) {

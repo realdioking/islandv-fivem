@@ -17,6 +17,8 @@ import { specialDutyName } from '../death/medic-calls';
 import { applyRadio, forgetPlayer, pairKey, pmaApi, reconcilePlayer, registerPmaGuards, resetPmaState, setCallGroup } from './pma';
 import { applyMute, desiredMute, registerVoiceMute, resetVoiceMute } from './mute';
 import { registerVoiceFx, resetVoiceFx } from './fx';
+import { memberRight } from '../fraction/member-rights';
+import { APP_RIGHTS } from '../laptop/app-rights';
 
 const R = defineRights('Funk', {
   adminChannel: { label: 'Admin-Funkkanal betreten', minRank: 3 },
@@ -180,14 +182,15 @@ export interface HudSpeaker {
 }
 
 /** FunkEvent.checkFractionCanal mit geschlossenem Ende (SEC-79) */
-export function channelAllowed(c: Pick<Character, 'duty' | 'fractionId' | 'fracRank' | 'specialduty'>, ch: number): boolean {
-  const { duty, fractionId, fracRank, specialduty } = c;
+export function channelAllowed(c: Pick<Character, 'characterId' | 'duty' | 'fractionId' | 'fracRank' | 'specialduty'>, ch: number): boolean {
+  const { duty, fractionId, specialduty } = c;
   if (fractionId > 0 && ch >= fractionId * 1000 && ch <= fractionId * 1000 + 10) return true;
   if ((ch >= 100 && ch <= 110) || ch === 911) return STATE_AND_MEDIC_FRACTIONS.includes(fractionId) && duty;
   if (ch >= 990 && ch <= 999) return specialduty;
   const stateNets = [1000, 2000, 6000, 7000].some((b) => ch >= b && ch <= b + 10);
   if (stateNets && fractionId === Fraction.FIB && duty) return true;
-  if (stateNets && (((STATE_FRACTIONS.includes(fractionId) && fracRank >= 10) || specialduty))) return true;
+  // FRAKRECHTE 16.12.2026: Rang 10 als Recht stateRadioNets (laptop/app-rights.ts)
+  if (stateNets && ((STATE_FRACTIONS.includes(fractionId) && memberRight(c, APP_RIGHTS.stateRadioNets)) || specialduty)) return true;
   // Kanal im Bereich einer (anderen) Fraktion: gesperrt; sonst frei
   const f = Math.floor(ch / 1000);
   if (f >= 1 && ch % 1000 <= 10) return false;

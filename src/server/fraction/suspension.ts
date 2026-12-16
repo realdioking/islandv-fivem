@@ -6,7 +6,7 @@ import { notify } from '../core/notify';
 import { allowSelfTarget } from '../core/self-target';
 import { defineSetting } from '../core/server-settings';
 import { endCivilduty, endDutyStatus } from './core';
-import { LEADER_RANK } from './member-rights';
+import { defineFractionRight, LEADER_RANK, memberRight } from './member-rights';
 import { rankName } from '../interaction/documents';
 import { insertMail } from '../records/index';
 import { Fraction, PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
@@ -102,19 +102,27 @@ export const onlineByCharacterId = (id: number): Character | undefined => [...ch
 export const actorOf = (c: Character): SuspensionActor => ({ characterId: c.characterId, accountId: c.accountId, name: fullName(c) });
 
 /** FIB ab Mindestrang (ohne Prüfung der eigenen Suspendierung) – z. B. zum Ansehen */
-export const isSuspendRank = (c: Pick<Character, 'fractionId' | 'fracRank'>): boolean => c.fractionId === Fraction.FIB && c.fracRank >= S_SUSPEND_MIN_RANK.get();
+/** FRAKRECHTE 16.12.2026: Suspendieren als delegierbares Recht der FIB (Vorgabe fib.suspendMinRank) */
+export const SUSPEND_RIGHT = defineFractionRight({
+  key: 'suspendOfficers',
+  label: 'Beamte suspendieren und Suspendierungen aufheben',
+  group: 'Verwaltung',
+  fractions: [Fraction.FIB],
+  minRankSetting: S_SUSPEND_MIN_RANK,
+});
+export const isSuspendRank = (c: Pick<Character, 'characterId' | 'fractionId' | 'fracRank'>): boolean => c.fractionId === Fraction.FIB && memberRight(c, SUSPEND_RIGHT);
 
 /**
  * Darf Suspendierungen setzen/aufheben (FIB, Mindestrang, selbst nicht suspendiert) – sonst Fehlertext.
  * `selfOnTestServer`: Ziel ist man selbst und der Testserver-Selbstziel-Schalter (core/self-target.ts) ist an –
  * dann darf ein selbst Suspendierter seine eigene Suspendierung bearbeiten (sonst sperrte er sich beim Testen aus).
  */
-export function suspendRightError(c: Pick<Character, 'fractionId' | 'fracRank' | 'suspend'>, selfOnTestServer = false): string | null {
+export function suspendRightError(c: Pick<Character, 'characterId' | 'fractionId' | 'fracRank' | 'suspend'>, selfOnTestServer = false): string | null {
   if (!isSuspendRank(c)) return MSG.denied;
   if (isSuspended(c) && !selfOnTestServer) return MSG.selfSuspended;
   return null;
 }
-export const canSuspendOfficers = (c: Pick<Character, 'fractionId' | 'fracRank' | 'suspend'>): boolean => suspendRightError(c) === null;
+export const canSuspendOfficers = (c: Pick<Character, 'characterId' | 'fractionId' | 'fracRank' | 'suspend'>): boolean => suspendRightError(c) === null;
 /** Ziel ist man selbst und Selbst-Ziel ist erlaubt (nur Testserver) */
 export const isAllowedSelfSuspension = (actor: Pick<Character, 'characterId'>, characterId: number): boolean => actor.characterId === characterId && allowSelfTarget();
 
@@ -317,7 +325,7 @@ export async function liftSuspension(t: SuspensionTarget, reason: string, actor:
 /* ------------------------------------------------------------------ */
 
 /** Wer in den Mitgliederlisten Aussteller und Grund sieht: Leitung der Fraktion (ab Rang 10) und FIB ab Mindestrang */
-export const canSeeSuspensionDetails = (viewer: Pick<Character, 'fractionId' | 'fracRank'>, fractionId: number): boolean =>
+export const canSeeSuspensionDetails = (viewer: Pick<Character, 'characterId' | 'fractionId' | 'fracRank'>, fractionId: number): boolean =>
   isSuspendRank(viewer) || (viewer.fractionId === fractionId && viewer.fracRank >= LEADER_RANK);
 
 /** Zusatzspalten für die SELECTs der Mitgliederlisten (vor `suspend` einsetzen) */
@@ -327,7 +335,7 @@ export const SUSPEND_DETAIL_COLUMNS = '`suspend_reason`, `suspend_by_name`, ';
  * Ergänzt aktiv Suspendierte um `suspendBy` und `suspendReason` (aus der DB-Zeile; die DB wird bei jeder Änderung
  * sofort geschrieben, gilt also auch für Online-Mitglieder). Nur für Berechtigte; sonst bleiben die Felder weg.
  */
-export function addSuspensionDetails(viewer: Pick<Character, 'fractionId' | 'fracRank'>, fractionId: number, members: { id: unknown; suspend: unknown }[], rows: readonly Record<string, unknown>[]): void {
+export function addSuspensionDetails(viewer: Pick<Character, 'characterId' | 'fractionId' | 'fracRank'>, fractionId: number, members: { id: unknown; suspend: unknown }[], rows: readonly Record<string, unknown>[]): void {
   if (!canSeeSuspensionDetails(viewer, fractionId)) return;
   const byId = new Map(rows.map((r) => [num(r.id), r]));
   for (const m of members) {

@@ -2,6 +2,7 @@ import { characters, type Character } from '../character/character';
 import { db, type Queryable, type Row } from '../core/db';
 import { createLogger } from '../core/logger';
 import { defineSetting } from '../core/server-settings';
+import { defineFractionRight, memberRight } from './member-rights';
 import { isSuspended } from '../../shared/suspension';
 import { endDutyStatus } from './core';
 import { logSpecialAction, type ServiceAction } from './service-log';
@@ -158,16 +159,20 @@ export const maxCommanders = (): number => S_MAX_COMMANDERS.get();
 /** 0 = unbegrenzt */
 export const maxUnitMembers = (): number => S_MAX_MEMBERS.get();
 
-type RoleHolder = Pick<Character, 'fractionId' | 'fracRank' | 'unitCommander' | ChiefField>;
-/** Leitungsrang (über Chief und Commander) */
+type RoleHolder = Pick<Character, 'characterId' | 'fractionId' | 'fracRank' | 'unitCommander' | ChiefField>;
+/**
+ * Leitungsrang (über Chief und Commander). FRAKRECHTE 16.12.2026: bleibt eine reine Rangschwelle – er bestimmt, wer
+ * nicht Chief/Commander werden kann, nicht ins Cap zählt und Ziele jeden Rangs bearbeiten darf (Struktur, kein Recht).
+ * Das Aufnehmen/Entfernen selbst ist das Recht suManageMembers (Vorgabe ebenfalls specialUnit.chiefAssignMinRank).
+ */
 export const isUnitLead = (c: Pick<Character, 'fracRank'>): boolean => c.fracRank >= unitLeadRank();
 /** Chief der Unit seiner Fraktion */
-export const isUnitChief = (c: RoleHolder): boolean => {
+export const isUnitChief = (c: Pick<Character, 'fractionId' | ChiefField>): boolean => {
   const u = unitOf(c.fractionId);
   return !!u && c[u.chief] === true;
 };
 /** Commander der Unit seiner Fraktion */
-export const isUnitCommander = (c: RoleHolder): boolean => !!unitOf(c.fractionId) && c.unitCommander === true;
+export const isUnitCommander = (c: Pick<Character, 'fractionId' | 'unitCommander'>): boolean => !!unitOf(c.fractionId) && c.unitCommander === true;
 /**
  * SUZUGRIFF 15.12.2026 (Betreiber: „Special Unit App, Streife und Einsatz darf nur, wer Special Duty ist, sehen, außer
  * PD, FIB, GOV oder Army R10+ sowie Chiefs und Commander; bei Mitgliedern gilt der Zugriff erst im Special Duty“).
@@ -176,31 +181,49 @@ export const isUnitCommander = (c: RoleHolder): boolean => !!unitOf(c.fractionId
  */
 export const SPECIAL_SUPERVISOR_FRACTIONS: readonly number[] = [2, 3, 6, 7];
 export const SPECIAL_SUPERVISOR_RANK = 10;
-type AccessHolder = Pick<Character, 'duty' | 'specialduty' | 'fractionId' | 'fracRank' | 'unitCommander' | 'swatchief' | 'hrtchief' | 'sfchief' | 'secrservchief'>;
+
+/* ---------- FRAKRECHTE 16.12.2026: delegierbare Rechte (Vorgaben = bisherige Schwellen/Einstellungen) ---------- */
+const SU_GROUP = 'Special Units';
+const SU_FRACTIONS: readonly number[] = Object.keys(SPECIAL_UNITS).map(Number);
+export const SU_RIGHTS = {
+  access: defineFractionRight({
+    key: 'suAccess',
+    label: 'Special-Units-App, -Streifen und -Einsätze ohne Special Duty sehen',
+    group: SU_GROUP,
+    fractions: SPECIAL_SUPERVISOR_FRACTIONS,
+    minRank: SPECIAL_SUPERVISOR_RANK,
+  }),
+  manageMembers: defineFractionRight({ key: 'suManageMembers', label: 'Special-Unit-Mitglieder aufnehmen/entfernen', group: SU_GROUP, fractions: SU_FRACTIONS, minRankSetting: S_LEAD_RANK }),
+  assignChief: defineFractionRight({ key: 'suAssignChief', label: 'Chief (und Commander) der Special Unit ernennen', group: SU_GROUP, fractions: SU_FRACTIONS, minRankSetting: S_ROLE_RANK }),
+  assignCommander: defineFractionRight({ key: 'suAssignCommander', label: 'Commander der Special Unit ernennen', group: SU_GROUP, fractions: SU_FRACTIONS, minRankSetting: S_COMMANDER_RANK }),
+  records: defineFractionRight({ key: 'suRecords', label: 'Special-Duty-Zeiten und -Protokoll einsehen', group: SU_GROUP, fractions: SU_FRACTIONS, minRankSetting: S_RECORDS_RANK }),
+};
+
+type AccessHolder = Pick<Character, 'characterId' | 'duty' | 'specialduty' | 'fractionId' | 'fracRank' | 'unitCommander' | 'swatchief' | 'hrtchief' | 'sfchief' | 'secrservchief'>;
 export const specialUnitAccess = (c: AccessHolder): boolean =>
   c.duty &&
-  ((SPECIAL_SUPERVISOR_FRACTIONS.includes(c.fractionId) && c.fracRank >= SPECIAL_SUPERVISOR_RANK) ||
+  ((SPECIAL_SUPERVISOR_FRACTIONS.includes(c.fractionId) && memberRight(c, SU_RIGHTS.access)) ||
     c.specialduty ||
     c.swatchief || c.hrtchief || c.sfchief || c.secrservchief ||
     isUnitCommander(c));
-/** SPECIAL-Verwaltung 15.12.2026: Rang für „Verwalten“ (specialUnit.roleAssignMinRank, Standard 12) */
-export const isRoleAssigner = (c: Pick<Character, 'fracRank'>): boolean => c.fracRank >= roleAssignMinRank();
+/** SPECIAL-Verwaltung 15.12.2026: „Verwalten“ (Vorgabe specialUnit.roleAssignMinRank, Standard 12; FRAKRECHTE: Recht suAssignChief) */
+export const isRoleAssigner = (c: Pick<Character, 'characterId' | 'fractionId' | 'fracRank'>): boolean => memberRight(c, SU_RIGHTS.assignChief);
 /** Chief ernennen/entziehen: ab specialUnit.roleAssignMinRank der eigenen Fraktion (mit Unit) – bis 15.12.2026 Leitungsrang */
 export const canAssignChief = (c: RoleHolder): boolean => !!unitOf(c.fractionId) && isRoleAssigner(c);
 /**
  * Commander ernennen/entziehen: ab specialUnit.commanderAssignMinRank (Standard 10), ab dem Chief-Rang oder als Chief –
- * bis 15.12.2026 Leitungsrang oder Chief
+ * bis 15.12.2026 Leitungsrang oder Chief. FRAKRECHTE 16.12.2026: Rangschwellen als Rechte suAssignCommander/suAssignChief.
  */
 export const canAssignCommander = (c: RoleHolder): boolean =>
-  !!unitOf(c.fractionId) && (c.fracRank >= commanderAssignMinRank() || isRoleAssigner(c) || isUnitChief(c));
+  !!unitOf(c.fractionId) && (memberRight(c, SU_RIGHTS.assignCommander) || isRoleAssigner(c) || isUnitChief(c));
 /**
  * SPECIAL-Verwaltung 15.12.2026: Special-Duty-Zeiten und -Protokoll der eigenen Unit sehen – ab specialUnit.recordsMinRank
- * (Standard 10), Chief oder Commander; nicht suspendiert. Nur lesend.
+ * (Standard 10, FRAKRECHTE: Recht suRecords), Chief oder Commander; nicht suspendiert. Nur lesend.
  */
 export const canViewSpecialRecords = (c: RoleHolder & Pick<Character, 'suspend'>): boolean =>
-  !!unitOf(c.fractionId) && !isSuspended(c) && (c.fracRank >= specialRecordsMinRank() || isUnitChief(c) || isUnitCommander(c));
-/** Unit-Mitglieder aufnehmen/entfernen: Leitung, Chief oder Commander */
-export const canManageUnitMembers = (c: RoleHolder): boolean => !!unitOf(c.fractionId) && (isUnitLead(c) || isUnitChief(c) || isUnitCommander(c));
+  !!unitOf(c.fractionId) && !isSuspended(c) && (memberRight(c, SU_RIGHTS.records) || isUnitChief(c) || isUnitCommander(c));
+/** Unit-Mitglieder aufnehmen/entfernen: Leitung (FRAKRECHTE: Recht suManageMembers), Chief oder Commander */
+export const canManageUnitMembers = (c: RoleHolder): boolean => !!unitOf(c.fractionId) && (memberRight(c, SU_RIGHTS.manageMembers) || isUnitChief(c) || isUnitCommander(c));
 
 /* ---------- Sperre: Prüfen + Schreiben je Schlüssel nacheinander ---------- */
 const locks = new Map<string, Promise<unknown>>();

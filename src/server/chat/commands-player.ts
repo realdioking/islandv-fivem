@@ -17,6 +17,8 @@ import { command, joinFrom } from './registry';
 import { rpLabel } from '../character/lookup';
 import { round2 } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
+import { memberRight } from '../fraction/member-rights';
+import { R_ARMY_TRAINING } from '../fraction/gameplay-rights';
 import { cleanText, tryParseAmount } from '../../shared/validation';
 
 /** PLY-07 – Spielerbefehle aus ChatEvent.chat_send (Abschnitt "Spieler COMMANDS"). */
@@ -117,9 +119,9 @@ export function registerPlayerCommands(): void {
     logSupport(p, c.characterId, 'OOC', `${rpLabel(c)} im OOC:${chat}`);
   });
 
-  // /gwd – Army-Ausbildung (Fraktion 7, Rang 10+)
+  // /gwd – Army-Ausbildung (Fraktion 7; FRAKRECHTE 16.12.2026: Recht „Army-Ausbildung“, Vorgabe Rang 10)
   command('/gwd', ({ p, c }) => {
-    if (c.fractionId !== Fraction.ARMY || c.fracRank < 10) return;
+    if (c.fractionId !== Fraction.ARMY || !memberRight(c, R_ARMY_TRAINING)) return;
     world.gwd = !world.gwd;
     notify(p, 'yellow', 'Ausbildung', `Du hast die Ausbildung ${world.gwd ? 'gestartet!' : 'beendet!'}`);
   });

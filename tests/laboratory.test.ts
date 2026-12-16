@@ -216,6 +216,40 @@ describe('Labor', () => {
     await vi.advanceTimersByTimeAsync(1000);
   });
 
+  it('FRAKRECHTE 16.12.2026: Rang 6 nur mit Einzelrecht oder Fraktions-Schwelle (labRaid, Vorgabe 7)', async () => {
+    const MR = await import('../src/server/fraction/member-rights');
+    await MR.loadMemberRights(fakeDb);
+    const lab = L.labById(3)!;
+    const attempt = async (): Promise<boolean> => {
+      emitted.length = 0;
+      lab.locked = true;
+      lab.cooldownUntil = null;
+      cop.itemUse = false;
+      cop.inv.addItem(66, 1);
+      expect(L.torchAtLab(cop.player, cop)).toBe(true);
+      const denied = notes(3).includes('Du hast keine Berechtigung, ein Labor anzugreifen!');
+      if (!denied) {
+        cop.task += 1; // Abbruch wie mit E
+        await vi.advanceTimersByTimeAsync(1000);
+      } else cop.inv.takeItem(66, 1);
+      return !denied;
+    };
+    coords.set(3, [100, 0, 0]);
+    buckets.set(3, 0);
+    cop.fracRank = 6;
+    expect(await attempt()).toBe(false);
+    await MR.setMemberRight(2, cop.characterId, 'labRaid', true, 0);
+    expect(await attempt()).toBe(true);
+    await MR.setMemberRight(2, cop.characterId, 'labRaid', false, 0);
+    expect(await attempt()).toBe(false);
+    await MR.setRankRight(2, 'labRaid', 6, 0);
+    expect(await attempt()).toBe(true);
+    MR.resetRankRights();
+    MR.resetMemberRightsCache();
+    expect(await attempt()).toBe(false);
+    cop.fracRank = 7;
+  });
+
   it('12.12.2026 (OPEN-D4): Anteil zufällig 5–15 %, Grenzen als Konstanten', () => {
     expect([L.LOOT_MIN_PERCENT, L.LOOT_MAX_PERCENT]).toEqual([5, 15]);
     expect(L.lootFraction(() => 0)).toBe(0.05);

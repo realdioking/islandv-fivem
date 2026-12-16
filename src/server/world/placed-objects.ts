@@ -15,6 +15,8 @@ import { arg } from '../../shared/validation';
 import { distance3 as dist } from '../../shared/math';
 import { SPIKE_STRIP_ITEM, SPIKE_TYRE_MASK_MAX, tyresOf } from '../../shared/spike-strip';
 import { vehicleByEntity } from '../vehicles/vehicle';
+import { memberRight } from '../fraction/member-rights';
+import { R_PLACE_OBJECTS } from '../fraction/gameplay-rights';
 
 const R = defineRights('Welt', {
   remobj: { label: '/remobj – platzierte Objekte in der Nähe entfernen', minRank: 6 },
@@ -55,7 +57,6 @@ export const PLACEABLES: Record<number, Spec> = {
   237: { model: 145818549, turn: true, lift: 0, fractions: STATE_AND_MEDIC, text: 'Du hast ein Licht platziert!' },
   239: { model: 1276148988, turn: true, lift: 0.01, fractions: null, text: 'Du hast ein Nagelband platziert!' },
 };
-const MIN_RANK = 2;
 const PICKUP_RANGE = 2;
 const ADMIN_RANGE = 5;
 
@@ -83,7 +84,8 @@ function deleteEntity(e: number): void {
 export function usePlaceable(p: IvPlayer, c: Character, itemId: number): boolean {
   const spec = PLACEABLES[itemId];
   if (!spec) return false;
-  if (spec.fractions && !(spec.fractions.has(c.fractionId) && c.fracRank >= MIN_RANK)) return false;
+  // FRAKRECHTE 16.12.2026: Rang 2 → Recht „Absperrungen … aufstellen“ (Vorgabe Rang 2); Nagelband bleibt frei
+  if (spec.fractions && !(spec.fractions.has(c.fractionId) && memberRight(c, R_PLACE_OBJECTS))) return false;
   if (!canStartUse(c)) return false;
   startTimedUse(c, itemId, {
     dict: 'amb@medic@standing@kneel@base',

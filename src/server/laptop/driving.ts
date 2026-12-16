@@ -1,7 +1,8 @@
 import { isSuspendRank } from '../fraction/suspension';
 import { allowSelfTarget } from '../core/self-target';
 import { stateCrossView } from './state-cross';
-import { hasMemberRight, type MemberRightKey } from '../fraction/member-rights';
+import { hasMemberRight, memberRight, type MemberRightKey } from '../fraction/member-rights';
+import { RIGHT_MEMBER_RANK } from './management-rights';
 import { arg } from '../../shared/validation';
 import { defineSetting } from '../core/server-settings';
 import { isPaymentPending, requestPayment } from '../economy/payment';
@@ -113,7 +114,7 @@ export async function kick(p: IvPlayer, c: Character, accountId: number): Promis
 /** laptop_driving_downrank – 12.12.2026: sofort gespeichert, auch offline; nicht mehr unter Rang 1 (Bestand erlaubte 0) */
 export async function downrank(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (c.fractionId !== DRIVING) return;
-  if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
+  if (!memberRight(c, RIGHT_MEMBER_RANK)) return notify(p, 'red', 'Berechtigung', DENIED); // FRAKRECHTE 16.12.2026: Recht memberRank (Vorgabe Rang 10)
   await changeMemberRank(p, c, DRIVING, accountId, -1);
   // Gesamtprüfung 13.12.2026: Liste neu senden – die App zählt den Rang nicht mehr lokal
   await drivingManage(p, c);
@@ -122,7 +123,7 @@ export async function downrank(p: IvPlayer, c: Character, accountId: number): Pr
 /** laptop_driving_uprank – 12.12.2026: sofort gespeichert, auch offline */
 export async function uprank(p: IvPlayer, c: Character, accountId: number): Promise<void> {
   if (c.fractionId !== DRIVING) return;
-  if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
+  if (!memberRight(c, RIGHT_MEMBER_RANK)) return notify(p, 'red', 'Berechtigung', DENIED); // FRAKRECHTE 16.12.2026: Recht memberRank (Vorgabe Rang 10)
   await changeMemberRank(p, c, DRIVING, accountId, 1);
   // Gesamtprüfung 13.12.2026: Liste neu senden – die App zählt den Rang nicht mehr lokal
   await drivingManage(p, c);

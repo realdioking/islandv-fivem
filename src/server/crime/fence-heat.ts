@@ -8,7 +8,9 @@ import { isConnected, type IvPlayer } from '../core/player';
 import { HOURS_MS, scaledSetting } from '../core/tuning';
 import { every } from '../core/timers';
 import { remainingText } from '../economy/shoprob';
-import { isRaidForce, minRaidOfficers, raidForces, RAID_MIN_RANK } from '../fraction/gangwar';
+import { isRaidForce, minRaidOfficers, raidForces } from '../fraction/gangwar';
+import { R_RAID } from '../fraction/gameplay-rights';
+import { effectiveMinRank, memberRight } from '../fraction/member-rights';
 import { addHeat, addHeatFor, HEAT, heatEntry, heatPer, resetHeat, tipAt } from '../fraction/heat';
 import { onPressF10 } from '../keypress/press-f10';
 import { reloadPeds } from '../world/places';
@@ -24,7 +26,7 @@ import { fenceAt, fencePoints, type FencePoint } from './fence';
  * (a) Heat je Verkauf: Der Verkäufer (Gang bzw. Charakter) bekommt heat.fenceSalePer1000 je 1.000 $ (anteilig), der
  *     Standort selbst (Subjekt `h:<Standort-ID>`) heat.fencePointPer1000 – die Spur sammelt sich am Ort aus ALLEN
  *     Verkäufen. Beide Tipps/Razzia-Hinweise (heat.ts) zeigen den Hehler-Ort als Gebiet und nennen „Hehlerei“.
- * (b) „Hehler hochnehmen“: SAPD/FIB im Dienst (nicht im Admindienst), Rang ≥ RAID_MIN_RANK, am Hehler (fenceAt,
+ * (b) „Hehler hochnehmen“: SAPD/FIB im Dienst (nicht im Admindienst), Recht raidOrder (Vorgabe Rang ≥ RAID_MIN_RANK; FRAKRECHTE 16.12.2026), am Hehler (fenceAt,
  *     2 m, Dimension 0), mindestens gangwar.raidMinOfficers Beamte im Dienst (seit 15.12.2026 inkl. Army, GOV nur im Special Duty) (dieselben Regeln/Funktionen wie die
  *     Dealer-Razzia in fraction/gangwar.ts) und für DIESEN Standort ist ein Tipp aktiv (Heat-Stufe ≥ 1) → F10.
  *     Folge: Standort für fence.bustClosed Stunden geschlossen (Ped verschwindet), Heat des Standorts 0. Die Heat der
@@ -140,7 +142,8 @@ const tipActive = (pointId: number): boolean => {
 /** Fehlertext oder null (Beamter darf hochnehmen); Voraussetzung: isPoliceOnDuty */
 export function fenceBustBlocked(c: Character, point: FencePoint, now = Date.now()): string | null {
   if (c.dead || c.cuffed || c.policeCuffed) return 'Das geht gerade nicht.';
-  if (c.fracRank < RAID_MIN_RANK) return `Einen Zugriff darfst du erst ab Rang ${RAID_MIN_RANK} anordnen!`;
+  // FRAKRECHTE 16.12.2026: Rangschwelle → Recht „Razzia/Zugriff anordnen“ (wie die Dealer-Razzia, Vorgabe Rang 5)
+  if (!memberRight(c, R_RAID)) return `Einen Zugriff darfst du erst ab Rang ${effectiveMinRank(c.fractionId, R_RAID)} anordnen!`;
   if (isFenceClosed(point.id, now)) return 'Hier ist niemand mehr – der Hehler ist schon weg.';
   if (!tipActive(point.id)) return 'Ihr habt nichts gegen ihn in der Hand – erst ein Hinweis auf Hehlerei an diesem Ort rechtfertigt den Zugriff.';
   // RAZZIAARMY 15.12.2026: Army im Dienst und GOV im Special Duty zählen mit (wie bei der Dealer-Razzia); anordnen nur SAPD/FIB

@@ -11,6 +11,14 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Fraktionsrechte: Einzelrechte für alles und Reiter „Rangrechte“
+
+- Neu: Die Leitung (ab Rang 10) kann im „Verwalten“-Fenster eines Mitglieds jetzt fast alles einzeln freigeben, was Fraktionsmitglieder können – rund 50 Rechte in Gruppen (Verwaltung, Lager & Kasse, Fahrzeuge, Laptop & Akten, Einsatz & Leitstelle, Special Units, Justiz, Kriminalität …), z. B. Einladen, Entlassen, Ränge ändern, Kasse, Lager, Garagen, Rundmeldungen, Akten-Sperren, Razzien, Labor, Werkbank.
+- Neu: Reiter „Rangrechte“ in allen Fraktions-Apps (SAPD, FIB, SAMD, DMV, GOV, Army, Darknet): je Recht „ab Rang X“ für die eigene Fraktion einstellen oder auf die Vorgabe zurücksetzen. Ohne Änderung gilt alles wie bisher.
+- Geändert: Rechte über dem eigenen Rang kann die Leitung weder vergeben noch ändern; Rangschwellen gehen höchstens bis zum eigenen Rang. Die Rechtevergabe selbst bleibt immer ab Rang 10. Entlassen und Befördern geht weiterhin nur bei niedrigerem Rang.
+- Geändert: Auch die Leitung braucht jetzt die Rangschwelle eines Rechts (vorher hatte sie pauschal alle Einzelrechte) – bei den Vorgaben ändert sich dadurch nichts.
+- Geändert: Lager-Entnahme ist jetzt für alle Fraktionen ein Recht (vorher nur Gangs), Vorgabe weiterhin Rang 10. Der Menüpunkt „Abschleppen“ erscheint allen DMV-Mitgliedern, der Server prüft das Recht.
+
 ## 16.12.2026 – Neustart-Schleife behoben
 
 - Behoben: Konnte sich der Server beim Neustart nicht beenden („Access denied for command quit“), startete der Update-Hinweis alle 2 Minuten einen neuen Countdown mit Kick, und Verbindungen blieben gesperrt. Jetzt: nach 15 s Fehlermeldung im Log, Verbindungen wieder offen, kein neuer Countdown für denselben Stand; das HUD sagt „in txAdmin neu starten“. Gilt auch für /restart und den täglichen Neustart.

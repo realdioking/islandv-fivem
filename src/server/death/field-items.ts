@@ -10,6 +10,8 @@ import { forgetLastHit } from '../weapons/damage';
 import { removeMedicCallsOf } from './medic-calls';
 import { round2 } from '../../shared/math';
 import { Fraction, STATE_AND_MEDIC_FRACTIONS } from '../../shared/fractions';
+import { memberRight } from '../fraction/member-rights';
+import { R_ALCOHOL_TEST, R_DEFIBRILLATOR } from '../fraction/gameplay-rights';
 
 /**
  * Einsatz-Items aus Objects/Items/ItemTools.cs: Defibrilator 7 (47), Kochsalzlösung 125 (959), Alkoholtest 126 (1024).
@@ -44,7 +46,8 @@ function closest(p: IvPlayer, range: number, filter: (t: Character) => boolean =
 
 /** Item 7: LSMC ab Rang 11 im Dienst belebt eine tote (nicht verstorbene) Person in 2 m */
 export function useDefibrillator(p: IvPlayer, c: Character): boolean {
-  if (!(c.fractionId === Fraction.SAMD && c.fracRank >= 11 && c.duty)) return false;
+  // FRAKRECHTE 16.12.2026: Rang 11 → Recht „Defibrillator benutzen“ (Vorgabe Rang 11); Dienst bleibt Pflicht
+  if (!(c.fractionId === Fraction.SAMD && memberRight(c, R_DEFIBRILLATOR) && c.duty)) return false;
   const t = closest(p, DEFI_RANGE, (x) => x.dead && !x.respawn);
   if (!t || !canStartUse(c)) return false;
   startTimedUse(c, 7, {
@@ -119,7 +122,8 @@ export function useSaline(p: IvPlayer, c: Character): boolean {
 
 /** Item 126: Staat/LSMC ab Rang 2 misst den Pegel einer Person in 0,8 m (5 s) */
 export function useAlcoholTest(p: IvPlayer, c: Character): boolean {
-  if (!(STATE_AND_MEDIC.has(c.fractionId) && c.fracRank >= 2)) return false;
+  // FRAKRECHTE 16.12.2026: Rang 2 → Recht „Alkoholtest durchführen“ (Vorgabe Rang 2)
+  if (!(STATE_AND_MEDIC.has(c.fractionId) && memberRight(c, R_ALCOHOL_TEST))) return false;
   const t = closest(p, CLOSE_RANGE);
   if (!t) {
     notify(p, 'red', 'Alkoholtest', 'Es ist niemand in der Nähe!');

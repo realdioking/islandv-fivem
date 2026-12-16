@@ -10,6 +10,7 @@ import { Fraction } from '../../shared/fractions';
 import { formatGermanDateTime, parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { isSuspended } from '../../shared/suspension';
 import { logService } from './service-log';
+import { defineFractionRight, effectiveMinRank, memberRight } from './member-rights';
 
 /**
  * ARMYPAT (Betreiberauftrag 14.12.2026, docs/specs/ARMYPAT-streifenfreigabe.md) – Streifendienst-Freigabe der Army.
@@ -46,6 +47,14 @@ export const manualMinRank = (): number => S_MIN_RANK.get();
 /** Fraktionen, die manuell erteilen/entziehen dürfen */
 export const MANUAL_FRACTIONS: readonly number[] = [Fraction.SAPD, Fraction.FIB];
 const ACRONYM: Readonly<Record<number, string>> = { [Fraction.SAPD]: 'SAPD', [Fraction.FIB]: 'FIB' };
+/** FRAKRECHTE 16.12.2026: manuelle Freigabe als delegierbares Recht von SAPD/FIB (Vorgabe armyPatrol.manualMinRank) */
+export const ARMY_PATROL_RIGHT = defineFractionRight({
+  key: 'armyPatrolClear',
+  label: 'Army-Streifendienst freigeben/entziehen',
+  group: 'Einsatz & Leitstelle',
+  fractions: MANUAL_FRACTIONS,
+  minRankSetting: S_MIN_RANK,
+});
 
 export type ClearanceSource = 'defcon' | 'manual';
 export interface ClearanceActor {
@@ -97,16 +106,16 @@ export interface PatrolClearanceView {
   locked: boolean;
   minRank: number;
 }
-export function clearanceView(c?: Pick<Character, 'fractionId' | 'fracRank'>): PatrolClearanceView {
+export function clearanceView(c?: Pick<Character, 'characterId' | 'fractionId' | 'fracRank'>): PatrolClearanceView {
   return {
     active: state.active,
     by: sourceLabel(),
     since: formatGermanDateTime(state.since).slice(0, 16),
     source: state.source,
     defconLevel: world.defconLevel,
-    canManage: !!c && MANUAL_FRACTIONS.includes(c.fractionId) && c.fracRank >= manualMinRank(),
+    canManage: !!c && MANUAL_FRACTIONS.includes(c.fractionId) && memberRight(c, ARMY_PATROL_RIGHT), // FRAKRECHTE 16.12.2026
     locked: defconGrants(world.defconLevel),
-    minRank: manualMinRank(),
+    minRank: c && MANUAL_FRACTIONS.includes(c.fractionId) ? effectiveMinRank(c.fractionId, ARMY_PATROL_RIGHT) : manualMinRank(), // FRAKRECHTE 16.12.2026: Schwelle der eigenen Fraktion
   };
 }
 
@@ -237,9 +246,11 @@ function applyDefconLevel(level: number, now: Date): 'granted' | 'revoked' | 'so
 }
 
 /** Prüfung der manuellen Freigabe; null = erlaubt, sonst Meldung für den Spieler */
-export function manualClearanceError(c: Pick<Character, 'fractionId' | 'fracRank' | 'duty' | 'suspend'>, on: boolean): string | null {
+export function manualClearanceError(c: Pick<Character, 'characterId' | 'fractionId' | 'fracRank' | 'duty' | 'suspend'>, on: boolean): string | null {
   if (!MANUAL_FRACTIONS.includes(c.fractionId)) return 'Nur SAPD und FIB können den Streifendienst der Army freigeben.';
-  if (c.fracRank < manualMinRank()) return `Du brauchst mindestens Rang ${manualMinRank()}, um den Streifendienst der Army freizugeben oder zu entziehen.`;
+  // FRAKRECHTE 16.12.2026: Einzelrecht oder Rangschwelle der Fraktion
+  if (!memberRight(c, ARMY_PATROL_RIGHT))
+    return `Du brauchst mindestens Rang ${effectiveMinRank(c.fractionId, ARMY_PATROL_RIGHT)}, um den Streifendienst der Army freizugeben oder zu entziehen.`;
   if (!c.duty) return 'Du musst im Dienst sein!';
   if (isSuspended(c)) return 'Du bist suspendiert und kannst den Streifendienst nicht freigeben oder entziehen.';
   if (on && state.active) return `Der Streifendienst der Army ist bereits freigegeben (durch ${sourceLabel()}).`;

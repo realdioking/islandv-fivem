@@ -1073,6 +1073,18 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Boot, Jetski, Amphibienfahrzeug: fahren im Wasser normal weiter
 - [ ] Auto nur mit Rädern im flachen Wasser: fährt weiter
 
+## 78. Fraktionsrechte und Rangrechte (16.12.2026)
+
+- [ ] Leitung (Rang 10) → Verwaltung → Mitglied „Verwalten“: Einzelrechte nach Gruppen, je Recht „ab Rang X“ oder „durch Rang“
+- [ ] Rang-3-Mitglied bekommt „Mitglieder einladen“ → kann einladen; nach Entzug nicht mehr
+- [ ] Reiter „Rangrechte“ nur für Rang 10+: „Mitglieder entlassen“ auf Rang 5 → Rang 5 kann niedrigere Ränge entlassen, Rang 4 nicht; „Zurück“ setzt auf Vorgabe
+- [ ] Rang 10 kann keine Schwelle über 10 setzen; Rechte mit Schwelle 11/12 sind gesperrt (auch nicht vergebbar)
+- [ ] Ohne Änderungen verhält sich alles wie vorher (Kasse, Lager, Garagen, Rundmeldungen, Akten, Razzia, Labor, Werkbank, Defibrillator …)
+- [ ] Knöpfe Rank +/−, Kick, F-Medic und Einladung erscheinen nur mit dem jeweiligen Recht; altes und neues Design
+- [ ] Gang (Darknet-App): Reiter „Rangrechte“ und Einzelrechte für Lager, Razzia/Labor/Werkbank funktionieren
+- [ ] Fremd-Apps (Übersicht/Streifen) mit Einzelrecht unter Rang 10 sichtbar; /tuerlog, /dienstnummer, /chief folgen den Rechten
+- [ ] DMV Rang 1: „Abschleppen“ im Menü → Meldung „Rang oder Recht fehlt“; mit Recht klappt es
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

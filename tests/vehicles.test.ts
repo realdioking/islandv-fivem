@@ -666,6 +666,32 @@ describe('Garagen (VEH-02)', () => {
     expect(G.canOpenGarage(a, swat)).toBe(false);
     expect(G.canOpenGarage(a, G.garageById(5)!)).toBe(true);
   });
+  it('FRAKRECHTE 16.12.2026: Leitungs-/Spezialgarage per Einzelrecht oder abgesenkter Fraktions-Schwelle (leaderGarage)', async () => {
+    const MR = await import('../src/server/fraction/member-rights');
+    const leader = G.garageById(9)!;
+    const swat = G.garageById(10)!;
+    a.fractionId = 2;
+    a.fracRank = 9;
+    a.gtf = false;
+    a.specialduty = false;
+    expect(G.canOpenGarage(a, leader)).toBe(false);
+    expect(G.canOpenGarage(a, swat)).toBe(false); // Querzugang anderer Staatsfraktion ab Rang 10
+    try {
+      await MR.loadMemberRights(rdb());
+      await MR.setMemberRight(2, a.characterId, 'leaderGarage', true, 1);
+      expect(G.canOpenGarage(a, leader)).toBe(true);
+      expect(G.canOpenGarage(a, swat)).toBe(true);
+      MR.resetMemberRightsCache();
+      expect(G.canOpenGarage(a, leader)).toBe(false);
+      await MR.setRankRight(2, 'leaderGarage', 9, 1);
+      expect(G.canOpenGarage(a, leader)).toBe(true);
+      a.fracRank = 8;
+      expect(G.canOpenGarage(a, leader)).toBe(false);
+    } finally {
+      MR.resetRankRights();
+      MR.resetMemberRightsCache();
+    }
+  });
   it('SEC-43: Ausparken nur an der geöffneten Garage und nur aus der eigenen Liste; atomar', async () => {
     detailRows = [row({ id: 7 })];
     expect(await G.getVehicle(a.player, a, 5, 7)).toBe(false); // Fenster nicht geöffnet
@@ -852,6 +878,33 @@ describe('Garagen (VEH-02)', () => {
       expect(executed.some((e) => e.sql.includes('log_tow'))).toBe(true);
       expect(a.itemUse).toBe(false);
     });
+    it('FRAKRECHTE 16.12.2026: Rang 2 nur mit Recht towService (Einzelrecht bzw. Fraktions-Schwelle)', async () => {
+      const MR = await import('../src/server/fraction/member-rights');
+      const v = await spawn({ sender: 1 });
+      a.fractionId = 4;
+      a.fracRank = 2;
+      G.tow(a.player, a, v);
+      expect(a.itemUse).toBe(false);
+      try {
+        await MR.setRankRight(4, 'towService', 2, 1);
+        G.tow(a.player, a, v);
+        expect(a.itemUse).toBe(true);
+        await vi.advanceTimersByTimeAsync(25_000);
+        expect(a.itemUse).toBe(false);
+        MR.resetRankRights();
+        const v2 = await spawn({ id: 8 });
+        G.tow(a.player, a, v2);
+        expect(a.itemUse).toBe(false);
+        await MR.loadMemberRights(rdb());
+        await MR.setMemberRight(4, a.characterId, 'towService', true, 1);
+        G.tow(a.player, a, v2);
+        expect(a.itemUse).toBe(true);
+        await vi.advanceTimersByTimeAsync(25_000);
+      } finally {
+        MR.resetRankRights();
+        MR.resetMemberRightsCache();
+      }
+    });
     it('12.12.2026: Sperre je Fahrzeug – paralleles Einparken/Abschleppen läuft nur einmal', async () => {
       const v = await spawn({});
       a.fractionId = 4;
@@ -1037,6 +1090,36 @@ describe('Autohaus (VEH-03)', () => {
     await D.buyFraction(a.player, a, 3, 7);
     expect(executed.find((e) => e.sql.includes('UPDATE `fraction`'))!.params).toEqual([11000, 12, 11000]); // nur bei Deckung (Audit 12.12.2026)
     expect(executed.find((e) => e.sql.startsWith('INSERT INTO `character_vehicles`'))!.params).toEqual([7, 44, 12]);
+  });
+  it('FRAKRECHTE 16.12.2026: Gang-Kauf unter Rang 12 nur mit Recht gangDealer; Staat unverändert fest Rang 12', async () => {
+    const MR = await import('../src/server/fraction/member-rights');
+    const bought = () => executed.some((e) => e.sql.startsWith('INSERT INTO `character_vehicles`'));
+    a.fractionId = 12;
+    a.fracRank = 11;
+    dq.frac = [{ name: 'Vagos', money: 50000, fractionGarage: 44 }];
+    await open();
+    expect(JSON.parse(String(to(1, 'window_show').find((e) => e.args[0] === 'Vehicleshop')!.args[1])).fractionLeader).toBe(false);
+    await D.buyFraction(a.player, a, 3, 7);
+    expect(bought()).toBe(false);
+    try {
+      await MR.loadMemberRights(rdb());
+      await MR.setMemberRight(12, a.characterId, 'gangDealer', true, 1);
+      await D.buyFraction(a.player, a, 3, 7);
+      expect(bought()).toBe(true);
+      MR.resetMemberRightsCache();
+      executed.length = 0;
+      await MR.setRankRight(12, 'gangDealer', 11, 1);
+      await D.buyFraction(a.player, a, 3, 7);
+      expect(bought()).toBe(true);
+      // Staatsfraktion: Schwelle der Gang-Rechte greift nicht, weiterhin fest Rang 12
+      executed.length = 0;
+      a.fractionId = 2;
+      await D.buyFraction(a.player, a, 3, 7);
+      expect(bought()).toBe(false);
+    } finally {
+      MR.resetRankRights();
+      MR.resetMemberRightsCache();
+    }
   });
   it('Unternehmen: nur Inhaber/Mitinhaber, Besitzer 0 + businessID (BUG-55), Fenster schließt', async () => {
     a.businessId = 9;

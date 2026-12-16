@@ -5,13 +5,18 @@
         <div v-else-if="!view" class="mr_hint">Lade …</div>
         <template v-else>
             <div v-if="!view.rights.length" class="mr_hint">Für diese Fraktion gibt es keine Einzelrechte.</div>
-            <!-- je Recht ein Häkchen; neue Einzelrechte vom Server (laptop/members.ts) erscheinen automatisch -->
-            <label v-for="r in view.rights" :key="r.key" class="mr_row" :class="{ mr_locked: r.byRank || !view.editable }">
-                <input type="checkbox" class="mr_check" :checked="r.byRank || r.granted" :disabled="r.byRank || !view.editable" @change="toggle(r, $event)">
-                <span class="mr_box_i"><i class="fas fa-check"></i></span>
-                <span class="mr_label">{{ r.label }}</span>
-                <span v-if="r.byRank" class="mr_rank">durch Rang</span>
-            </label>
+            <!-- je Recht ein Häkchen; neue Einzelrechte vom Server (laptop/members.ts) erscheinen automatisch.
+                 FRAKRECHTE 16.12.2026: nach Gruppen, mit wirksamer Rangschwelle -->
+            <template v-for="g in groups">
+                <div :key="'g_' + g.name" class="mr_group">{{ g.name }}</div>
+                <label v-for="r in g.rights" :key="r.key" class="mr_row" :class="{ mr_locked: locked(r) }">
+                    <input type="checkbox" class="mr_check" :checked="r.byRank || r.granted" :disabled="locked(r)" @change="toggle(r, $event)">
+                    <span class="mr_box_i"><i class="fas fa-check"></i></span>
+                    <span class="mr_label">{{ r.label }}</span>
+                    <span v-if="r.byRank" class="mr_rank">durch Rang</span>
+                    <span v-else class="mr_rank">ab Rang {{ r.minRank }}</span>
+                </label>
+            </template>
             <div v-if="!view.editable && view.rights.length" class="mr_hint">Nur für Mitglieder mit niedrigerem Rang änderbar.</div>
         </template>
     </div>
@@ -29,6 +34,18 @@
         },
         data() {
             return { view: null, error: "", hidden: false }
+        },
+        computed: {
+            groups: function () {
+                const out = []
+                const by = {}
+                for (const r of (this.view ? this.view.rights : [])) {
+                    const name = r.group || "Allgemein"
+                    if (!by[name]) out.push(by[name] = { name: name, rights: [] })
+                    by[name].rights.push(r)
+                }
+                return out
+            }
         },
         watch: {
             accountId: function () {
@@ -53,10 +70,14 @@
                     this.view = d
                 }
             },
+            // FRAKRECHTE: vergeben nur, was man selbst über den Rang hat (grantable); entziehen geht immer
+            locked: function (r) {
+                return r.byRank || !this.view.editable || (!r.granted && r.grantable === false)
+            },
             toggle: function (r, ev) {
                 // Häkchen zeigt erst den bestätigten Stand vom Server (laptop_members_setData), nicht den Klick
                 if (ev && ev.target) ev.target.checked = r.byRank || r.granted
-                if (!this.view || !this.view.editable || r.byRank) return
+                if (!this.view || this.locked(r)) return
                 mp.trigger("laptop_members_setRight", this.accountId, r.key, !r.granted)
             }
         },
@@ -79,4 +100,6 @@
     .mr_label { flex: 1; font-size: 13px; }
     .mr_rank { font-size: 12px; opacity: 0.6; }
     .mr_hint { font-size: 12px; opacity: 0.65; padding: 3px 0; }
+    .mr_group { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.55; margin: 10px 0 2px; }
+    .mr_group:first-of-type { margin-top: 2px; }
 </style>

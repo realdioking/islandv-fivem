@@ -238,7 +238,7 @@ describe('LSMC', () => {
     await call('laptop_lsmc_manageActive', 2);
     const d = lastData(2, 'laptop_lsmc_setManageActive') as { rank: number; currentCharacterId: number; members: Record<string, unknown>[] };
     expect(queried.at(-1)!.params).toEqual([1]);
-    expect(Object.keys(d)).toEqual(['rank', 'currentCharacterId', 'swatchief', 'hrtchief', 'sfchief', 'secrservchief', 'members', 'staffTools']); // LAPSTAFF 14.12.2026: staffTools (Knöpfe Dienstzeiten/Protokoll)
+    expect(Object.keys(d)).toEqual(['rank', 'currentCharacterId', 'swatchief', 'hrtchief', 'sfchief', 'secrservchief', 'members', 'staffTools', 'canInvite', 'canKick', 'canRank', 'canFmedic', 'canRankRights']); // LAPSTAFF 14.12.2026: staffTools (Knöpfe Dienstzeiten/Protokoll); FRAKRECHTE 16.12.2026: Verwaltungs-Flags
     expect(d.currentCharacterId).toBe(200);
     expect(d.members.map((m) => m.name)).toEqual(['Chief Test', 'Off Line', 'Medic Test']);
     expect(d.members[2]).toMatchObject({ suspend: '2099-02-03 04:05', online: true, accountID: 20 });
@@ -310,6 +310,37 @@ describe('LSMC', () => {
 
 /* ================= DMV ================= */
 describe('DRIVING', () => {
+  /** FRAKRECHTE 16.12.2026: gemeinsame Verwaltung (staff.ts) über delegierbare Rechte – Vorgaben unverändert */
+  it('Verwaltungsrechte: Rang 9 ohne Recht nichts; Einzelrecht bzw. Rangrechte der Fraktion erlauben Kündigen/Rang/Einladen', async () => {
+    const MR = await import('../src/server/fraction/member-rights');
+    try {
+      dmvBoss.fracRank = 9;
+      await call('laptop_driving_addMember', 5, 'Civ Test');
+      expect(to(4, 'hud_show')).toHaveLength(0);
+      await call('laptop_driving_uprank', 5, 60);
+      expect(dmv.fracRank).toBe(2);
+      await call('laptop_driving_kick', 5, 60);
+      expect(dmv.fractionId).toBe(4);
+      expect(texts(5)).toContain('Du bist dazu nicht berechtigt!');
+      // Einzelrecht der Leitung (fraction_member_rights) für Rang 9
+      await MR.loadMemberRights({ query: async () => [{ character_id: dmvBoss.characterId, fraction_id: 4, right_key: 'memberRank' }] } as unknown as Queryable);
+      await call('laptop_driving_manageActive', 5);
+      expect(lastData(5, 'laptop_driving_setManageActive')).toMatchObject({ canRank: true, canKick: false, canInvite: false, canFmedic: false, canRankRights: false });
+      await call('laptop_driving_uprank', 5, 60);
+      expect(dmv.fracRank).toBe(3);
+      // Rangrechte der Fraktion: Einladen und Entlassen ab Rang 9
+      await MR.setRankRight(4, 'memberInvite', 9, 0);
+      await MR.setRankRight(4, 'memberKick', 9, 0);
+      await call('laptop_driving_addMember', 5, 'Civ Test');
+      expect(to(4, 'hud_show')).toHaveLength(1);
+      await call('laptop_driving_kick', 5, 60);
+      expect(dmv.fractionId).toBe(0);
+    } finally {
+      MR.resetMemberRightsCache();
+      MR.resetRankRights();
+    }
+  });
+
   it('Übersicht und Anfragen', async () => {
     await call('laptop_driving_homeActive', 4);
     expect(to(4, 'laptop_driving_setHomeActive')).toHaveLength(0);

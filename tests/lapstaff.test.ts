@@ -170,9 +170,9 @@ describe('Dienstzeiten aus der Verwaltung – Rechte eigen/fremd', () => {
     // FIB sieht für Suspendierungen die SAPD-Liste – dort keine Dienstzeiten/Protokolle
     expect(SL.staffTools(agent, 2)).toEqual({ dutyTime: false, dutyTimeAll: false, serviceLog: false });
     // Gang ohne Dienstzeiterfassung: kein Dienstzeiten-Knopf, Protokoll für die Leitung
-    expect(SL.staffTools({ fractionId: 12, fracRank: 12, suspend: null }, 12)).toEqual({ dutyTime: false, dutyTimeAll: false, serviceLog: true });
+    expect(SL.staffTools({ characterId: 1, fractionId: 12, fracRank: 12, suspend: null }, 12)).toEqual({ dutyTime: false, dutyTimeAll: false, serviceLog: true });
     // suspendierte Leitung: kein Protokoll
-    expect(SL.staffTools({ fractionId: 2, fracRank: 12, suspend: new Date(Date.now() + 3_600_000) }, 2).serviceLog).toBe(false);
+    expect(SL.staffTools({ characterId: 1, fractionId: 2, fracRank: 12, suspend: new Date(Date.now() + 3_600_000) }, 2).serviceLog).toBe(false);
   });
 
   it('Verwaltungsliste liefert staffTools mit (LSPD)', async () => {

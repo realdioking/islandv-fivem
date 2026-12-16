@@ -16,6 +16,8 @@ import { sendFractionInvite } from './invites';
 import { releaseFractionRoles } from '../fraction/core';
 import { actorOf, fractionCodename, releaseServiceIdentity, SPECIAL_UNIT_TITLE } from '../fraction/service-identity';
 import { logService, staffTools } from '../fraction/service-log';
+import { manageFlags, RIGHT_MEMBER_INVITE, RIGHT_MEMBER_KICK } from './management-rights';
+import { memberRight } from '../fraction/member-rights';
 
 /**
  * PLY-11 Laptop – gemeinsame Bausteine der Dienst-Apps SAMD (lsmc.ts), DMV (driving.ts) und Special Units (special.ts):
@@ -212,7 +214,8 @@ export async function fractionMemberList(c: Character, fractionId: number) {
   addSuspensionDetails(c, fractionId, members, rows); // 13.12.2026: „suspendiert von X“ und Grund – nur für Leitung/FIB
   members.sort(byRankThenName);
   // LAPSTAFF 14.12.2026: Knöpfe „Dienstzeiten“/„Protokoll“ im Verwaltungs-Tab (Anzeige; der Server prüft beim Öffnen erneut)
-  return { ...memberSettings(c.fracRank, c.characterId, members), staffTools: staffTools(c, fractionId) };
+  // FRAKRECHTE 16.12.2026: Knöpfe Einladen/Kündigen/Rang/Rangrechte nach Recht statt fest Rang 10 (Anzeige; Server prüft je Aktion)
+  return { ...memberSettings(c.fracRank, c.characterId, members), staffTools: staffTools(c, fractionId), ...manageFlags(c, fractionId) };
 }
 
 /* ---------- Mitgliederverwaltung ---------- */
@@ -243,9 +246,9 @@ export function denyManage(p: IvPlayer, c: Pick<Character, 'fractionId' | 'duty'
   return err !== null;
 }
 
-/** addMember (Einladung durch Leitung ab Rang 10): Prüfungen Fraktion, Mindest-Visum (fraction/recruit.ts), Fraktionssperre */
+/** addMember (Einladung, Recht memberInvite – Vorgabe ab Rang 10): Prüfungen Fraktion, Mindest-Visum (fraction/recruit.ts), Fraktionssperre */
 export async function inviteMember(p: IvPlayer, c: Character, fractionId: number, playerName: string): Promise<void> {
-  if (c.fractionId !== fractionId || c.fracRank < LEAD_RANK) return; // Nur Leitung
+  if (c.fractionId !== fractionId || !memberRight(c, RIGHT_MEMBER_INVITE)) return; // FRAKRECHTE 16.12.2026: Recht statt fest Rang 10
   if (denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert
   const wanted = playerName.toLowerCase();
   const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
@@ -301,16 +304,18 @@ export interface KickOptions {
 }
 
 /**
- * kick: Leitung (Rang ≥ 10) der eigenen Fraktion, Ziel in derselben Fraktion mit niedrigerem Rang.
+ * kick: Recht memberKick (Vorgabe Rang ≥ 10, FRAKRECHTE 16.12.2026) in der eigenen Fraktion, Ziel in derselben
+ * Fraktion mit niedrigerem Rang (Rangbeziehung bleibt fest).
  * DB: fractionID NULL, fracRank/duty/gtf/fmedic/specialduty 0 (+ frakSperre, falls fällig); Dienstnummer und Codenamen
  * gibt releaseServiceIdentity in derselben Transaktion frei (13.12.2026, mit Protokoll).
  */
 export async function kickMember(p: IvPlayer, c: Character, fractionId: number, accountId: number, opts: KickOptions): Promise<void> {
   if (c.fractionId !== fractionId) return;
-  if (c.fracRank >= LEAD_RANK && denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert
+  const allowed = memberRight(c, RIGHT_MEMBER_KICK); // FRAKRECHTE 16.12.2026: Recht statt fest Rang 10
+  if (allowed && denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert
   const t = onlineCharacterIn(accountId, fractionId);
   if (t) {
-    if (t.fractionId !== fractionId || c.fracRank < LEAD_RANK || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
+    if (t.fractionId !== fractionId || !allowed || t.fracRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
     logFractionActivity(t.characterId, false, t.fractionId);
     logService(c, 'member_kick', `Rang ${t.fracRank}`, fullName(t)); // LAPSTAFF 14.12.2026: Dienstprotokoll
     const sperre = kickSperre(fractionId, t.fracRank, t.frakInvite);
@@ -347,7 +352,7 @@ export async function kickMember(p: IvPlayer, c: Character, fractionId: number, 
   const r = await offlineCharacter(accountId, '`id`, `firstname`, `lastname`, `fractionID`, `fracRank`, `frakInvite`', fractionId);
   if (!r) return notMember(p, accountId);
   const memberRank = num(r.fracRank);
-  if (num(r.fractionID) !== fractionId || c.fracRank < LEAD_RANK || memberRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
+  if (num(r.fractionID) !== fractionId || !allowed || memberRank >= c.fracRank) return notify(p, 'red', 'Berechtigung', DENIED);
   const charId = num(r.id);
   logFractionActivity(charId, false, fractionId);
   const sperre = kickSperre(fractionId, memberRank, parseDbDate(r.frakInvite));
@@ -368,7 +373,8 @@ export async function kickMember(p: IvPlayer, c: Character, fractionId: number, 
  * 12.12.2026: gemeinsam für LSMC, DMV und Darknet – DMV und Darknet änderten den Rang bisher nur im laufenden Server
  * (ging beim Neustart verloren, offline gar nicht), der DMV erlaubte Rang 0.
  * Regeln: Ziel in derselben Fraktion und unter dem eigenen Rang; nach oben höchstens bis eine Stufe unter dem eigenen,
- * nach unten nicht unter `minRank` (Standard 1). Die Berechtigung des Ausführenden prüft der Aufrufer.
+ * nach unten nicht unter `minRank` (Standard 1). Die Berechtigung des Ausführenden prüft der Aufrufer
+ * (FRAKRECHTE 16.12.2026: Recht memberRank aus management-rights.ts – die Rangbeziehung hier bleibt fest).
  */
 export async function changeMemberRank(p: IvPlayer, c: Character, fractionId: number, accountId: number, delta: 1 | -1, minRank = 1): Promise<void> {
   if (denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst (öffentlicher Dienst), nicht suspendiert

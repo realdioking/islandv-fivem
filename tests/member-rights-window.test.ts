@@ -92,7 +92,11 @@ describe('Einzelrechte (Fraktionsverwaltung)', () => {
     const d = await W.memberWindow(lead, 20);
     if (typeof d === 'string') throw new Error(d);
     expect(d.editable).toBe(true);
-    expect(d.rights.map((r) => r.key)).toEqual(['dmvCar', 'dmvTruck', 'dmvBike', 'dmvBoat', 'dmvPlaneA', 'dmvPlaneB', 'dmvTransport', 'dmvHunting']);
+    const keys = d.rights.map((r) => r.key);
+    expect(keys.filter((k) => k.startsWith('dmv'))).toEqual(['dmvCar', 'dmvTruck', 'dmvBike', 'dmvBoat', 'dmvPlaneA', 'dmvPlaneB', 'dmvTransport', 'dmvHunting']);
+    // FRAKRECHTE 16.12.2026: Verwaltungsrechte (laptop/management-rights.ts) gibt es in jeder Fraktion, F-Medic nicht im DMV
+    expect(keys).toEqual(expect.arrayContaining(['memberInvite', 'memberKick', 'memberRank']));
+    expect(keys).not.toContain('fmedic');
     expect(d.rights.find((r) => r.key === 'dmvCar')!.byRank).toBe(true);
     expect(d.rights.find((r) => r.key === 'dmvTruck')!.byRank).toBe(false);
   });

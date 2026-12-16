@@ -11,6 +11,7 @@ import { parseDbDate, toDbDateTime } from '../../shared/datetime';
 import { isSuspended } from '../../shared/suspension';
 import { startOfDay, windowsAt } from './duty-time';
 import type { StaffTools } from './service-log';
+import { memberRight } from './member-rights';
 
 /**
  * ORGACT (Betreiberwunsch 14.12.2026, docs/specs/ORGACT-aktivitaet-protokoll.md) – „Aktivität“ der Gangs und Unternehmen.
@@ -92,7 +93,11 @@ export const isActivityScope = (v: string): v is ActivityScope => v === 'gang' |
 export const gangLeadMinRank = (): number => ORG_ACTIVITY_SETTINGS.gangLeadMinRank.get();
 /** Gang mit Aktivitätserfassung (wie die Darknet-App: Fraktion ab ID 11) */
 export const isActivityGang = (fractionId: number): boolean => isBadFraction(fractionId);
-export const isGangLead = (c: Pick<Character, 'fractionId' | 'fracRank'>): boolean => isActivityGang(c.fractionId) && c.fracRank >= gangLeadMinRank();
+/**
+ * Gang-Leitung für die Aktivität aller Mitglieder. FRAKRECHTE 16.12.2026: Recht dutyTimesAll (fraction/service-log.ts,
+ * Vorgabe für Gangs orgActivity.gangLeadMinRank) – über den Schlüssel, weil service-log dieses Modul importiert.
+ */
+export const isGangLead = (c: Pick<Character, 'characterId' | 'fractionId' | 'fracRank'>): boolean => isActivityGang(c.fractionId) && memberRight(c, 'dutyTimesAll');
 export const isBusinessLead = (m: { owner: boolean; coOwner: boolean } | undefined): boolean =>
   !!m && (m.owner || (m.coOwner && ORG_ACTIVITY_SETTINGS.businessManagersLead.get()));
 
@@ -107,11 +112,12 @@ export interface OrgStaffTools extends StaffTools {
   scope: ActivityScope;
 }
 /** Darknet-App: jedes Gang-Mitglied eigene Aktivität, Leitung (gangLeadMinRank) alle Mitglieder und das Protokoll */
-export function gangStaffTools(c: Pick<Character, 'fractionId' | 'fracRank' | 'suspend'>): OrgStaffTools {
+export function gangStaffTools(c: Pick<Character, 'characterId' | 'fractionId' | 'fracRank' | 'suspend'>): OrgStaffTools {
   const gang = isActivityGang(c.fractionId);
   const lead = gang && isGangLead(c);
-  // Protokoll wie canViewServiceLog (Gang-Leitungsrang, nicht suspendiert) – hier ohne Import (service-log importiert dieses Modul)
-  return { dutyTime: gang, dutyTimeAll: lead, serviceLog: lead && !isSuspended(c), dutyLabel: ACTIVITY_LABEL, logLabel: ORG_LOG_LABEL, scope: 'gang' };
+  // FRAKRECHTE 16.12.2026: Protokoll eigenes Recht serviceLog (Vorgabe ebenfalls gangLeadMinRank)
+  const protocol = gang && memberRight(c, 'serviceLog') && !isSuspended(c);
+  return { dutyTime: gang, dutyTimeAll: lead, serviceLog: protocol, dutyLabel: ACTIVITY_LABEL, logLabel: ORG_LOG_LABEL, scope: 'gang' };
 }
 /** Unternehmens-App: jedes Mitglied eigene Aktivität, Besitzer (Manager per Einstellung) alle Mitglieder und das Protokoll */
 export function businessStaffTools(me: { owner: boolean; coOwner: boolean } | undefined): OrgStaffTools {

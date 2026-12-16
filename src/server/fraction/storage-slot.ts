@@ -1,5 +1,4 @@
 import { memberRight } from './member-rights';
-import { isGang } from '../../shared/fractions';
 import type { Character } from '../character/character';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
@@ -27,7 +26,6 @@ import { logService } from './service-log';
 const LSPD = 2;
 const LSPD_RANGE = 3;
 const BASE_RANGE = 20;
-const MIN_RANK_TAKE = 10;
 // 13.12.2026: Mindestzahl live änderbar (/settings); im Schnellmodus 0 – in der Startliste aufführen
 const S_MIN_STATE_ONLINE = defineSetting({ key: 'fractionStorage.lspdMinStateOnDuty', label: 'SAPD-Lager: SAPD+FIB im Dienst für Entnahmen (min.)', category: 'Fraktionen', type: 'int', default: 10, min: 0, max: 200 });
 tune('SAPD-Lager: SAPD+FIB im Dienst (min.)', 10, 0);
@@ -78,7 +76,8 @@ export function registerFractionStorageSlot(): void {
     },
     release(ctx) {
       // Phase 3: Gangs ab Rang 10 wie bisher, darunter mit Einzelrecht „Aus dem Lager entnehmen“ der Leitung
-      if (!(isGang(ctx.c.fractionId) ? memberRight(ctx.c, 'storageTake') : ctx.c.fracRank >= MIN_RANK_TAKE)) return 'fail';
+      // FRAKRECHTE 16.12.2026: Einzel-/Rangrecht für alle Fraktionen (Vorgabe Rang 10 wie bisher)
+      if (!memberRight(ctx.c, 'storageTake')) return 'fail';
       const s = storageFor(ctx);
       if (!s) return 'abort';
       if (s.f.id === LSPD && onlineOnDuty(2) + onlineOnDuty(3) < minStateOnline()) return 'fail';

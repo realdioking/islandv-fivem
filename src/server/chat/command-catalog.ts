@@ -2,17 +2,19 @@ import { canSetDefcon } from '../fraction/defcon';
 import { adminLevel } from '../core/permissions';
 import { can } from '../core/rights';
 import { Fraction, isGang } from '../../shared/fractions';
-import { CHIEF_RANK, CHIEFS } from '../admin/commands/fraction-ranks';
+import { CHIEFS } from '../admin/commands/fraction-ranks';
+import { RIGHT_CHIEF_ASSIGN, RIGHT_SERVICE_NUMBER_CMD } from '../laptop/management-rights';
 import { JAIL_RIGHTS } from '../admin/commands/jail';
 import { FRACTION_ADMIN_RIGHTS } from '../admin/commands/rights';
 import { canManageCodenames, codenameUnitOf } from '../fraction/codename';
-import { isLeader } from '../fraction/member-rights';
 import { POLICE_FRACTIONS } from '../justice/common';
 import { isStateAlertRecipient } from '../fraction/state-alerts';
 import { CONTRACT_RIGHTS } from '../crime/contracts';
 import { OPS_ERROR_RIGHTS } from '../ops/client-errors';
 import { OPS_ECONOMY_RIGHTS } from '../ops/economy-report';
 import type { CommandMeta } from './registry';
+import { memberRight } from '../fraction/member-rights';
+import { R_ARMY_TRAINING } from '../fraction/gameplay-rights';
 
 /**
  * CMDS (14.12.2026) – Beschreibung und Zugangsbedingung aller Chat-Befehle an einer Stelle.
@@ -95,7 +97,8 @@ export const COMMAND_CATALOG: Readonly<Record<string, CommandMeta>> = {
   },
 
   /* ---------- Fraktion ---------- */
-  '/gwd': { group: 'Fraktion', desc: 'Army-Ausbildung starten/beenden (Army ab Rang 10)', allow: (_p, c) => c.fractionId === Fraction.ARMY && c.fracRank >= 10 },
+  // FRAKRECHTE 16.12.2026: gleiche Prüfung wie der Befehl (Recht armyTraining, Vorgabe Rang 10)
+  '/gwd': { group: 'Fraktion', desc: 'Army-Ausbildung starten/beenden (Army ab Rang 10 oder mit Einzelrecht)', allow: (_p, c) => c.fractionId === Fraction.ARMY && memberRight(c, R_ARMY_TRAINING) },
   '/defcon': {
     group: 'Fraktion',
     usage: '/defcon <1-5>',
@@ -106,15 +109,15 @@ export const COMMAND_CATALOG: Readonly<Record<string, CommandMeta>> = {
   '/dienstnummer': {
     group: 'Fraktion',
     usage: '/dienstnummer [Vorname Nachname|Accountname] <Nummer|none>',
-    desc: 'Dienstnummer vergeben (ab Rang 9)',
-    allow: (_p, c) => c.fractionId >= 1 && c.fractionId <= 10 && c.fracRank >= 9,
+    desc: 'Dienstnummer vergeben (ab Rang 9 oder mit Recht)',
+    allow: (_p, c) => c.fractionId >= 1 && c.fractionId <= 10 && memberRight(c, RIGHT_SERVICE_NUMBER_CMD),
     denied: NP,
   },
   '/chief': {
     group: 'Fraktion',
     usage: '/chief [Vorname Nachname|Accountname] | /chief none',
-    desc: 'Chief der Sondereinheit ernennen/absetzen (ab Rang 12)',
-    allow: (_p, c) => c.fracRank >= CHIEF_RANK && CHIEFS[c.fractionId] !== undefined,
+    desc: 'Chief der Sondereinheit ernennen/absetzen (ab Rang 12 oder mit Recht)',
+    allow: (_p, c) => memberRight(c, RIGHT_CHIEF_ASSIGN) && CHIEFS[c.fractionId] !== undefined,
     denied: NP,
   },
   '/codename': {
@@ -139,7 +142,7 @@ export const COMMAND_CATALOG: Readonly<Record<string, CommandMeta>> = {
     group: 'Fraktion',
     usage: '/tuerlog [Anzahl] [Fraktions-ID]',
     desc: 'Zugangsprotokoll der Fraktionstüren (Leitung; Team: jede Fraktion)',
-    allow: (p, c) => can(p, 'tueren.protokoll') || isLeader(c),
+    allow: (p, c) => can(p, 'tueren.protokoll') || memberRight(c, 'doorLog'), // FRAKRECHTE 16.12.2026
     denied: ['Türprotokoll', 'Nur die Fraktionsleitung kann das Türprotokoll einsehen.'],
   },
 

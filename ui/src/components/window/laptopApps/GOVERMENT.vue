@@ -33,6 +33,10 @@
                         <button v-if="hasTabPermission('manageActive')" @click="makeActive('manageActive')" class="lap_laptop_btn_null_nav gov_comp_nav_item flex-fill">
                             <i class="fas fa-cog gov_comp_nav_item_i"></i> Verwaltung
                         </button>
+                        <!-- FRAKRECHTE 16.12.2026: Reiter „Rangrechte“ (nur Leitung; Server prüft) -->
+                        <button v-if="GOVERMENTManage.canRankRights" @click="openRankRights()" class="lap_laptop_btn_null_nav gov_comp_nav_item flex-fill">
+                            <i class="fas fa-user-shield gov_comp_nav_item_i"></i> Rangrechte
+                        </button>
                     </div>
 
                     <!----------------------------------- GOVERMENT Navigation Ende ------------------------------------>
@@ -197,9 +201,9 @@
                                 <button v-if="userFractionID === 6 && GOVERMENTManage.unitManage" @click="gtf(selectedMemberForManage)" type="button"
                                     :class="{ 'gov_emergency_btn_rangup' : selectedMemberForManage && selectedMemberForManage.gtf, 'gov_emergency_btn_rangdown' : selectedMemberForManage && !selectedMemberForManage.gtf }">SecSer</button>
                                 <button v-if="(userFractionID === 3 && userFracRank >= userSuspendMinRank) && selectedMemberForManage && selectedMemberForManage.id !== GOVERMENTManage.currentCharacterId" @click="openSuspendModal(selectedMemberForManage)" type="button" class="gov_emergency_btn_suspend">Suspendieren</button>
-                                <button v-if="userFractionID === 6 && GOVERMENTManage.rank >= 10" @click="uprank(selectedMemberForManage)" type="button" class="gov_emergency_btn_rangup">Rank +</button>
-                                <button v-if="userFractionID === 6 && GOVERMENTManage.rank >= 10" @click="downrank(selectedMemberForManage)" type="button" class="gov_emergency_btn_rangdown">Rank -</button>
-                                <button v-if="userFractionID === 6 && GOVERMENTManage.rank >= 10" @click="kick(selectedMemberForManage)" type="button" class="gov_emergency_btn_rangdown">Kick</button>
+                                <button v-if="userFractionID === 6 && GOVERMENTManage.canRank" @click="uprank(selectedMemberForManage)" type="button" class="gov_emergency_btn_rangup">Rank +</button>
+                                <button v-if="userFractionID === 6 && GOVERMENTManage.canRank" @click="downrank(selectedMemberForManage)" type="button" class="gov_emergency_btn_rangdown">Rank -</button>
+                                <button v-if="userFractionID === 6 && GOVERMENTManage.canKick" @click="kick(selectedMemberForManage)" type="button" class="gov_emergency_btn_rangdown">Kick</button>
                                 <button type="button" class="gov_modal_btn_cancel" @click="closeManageModal()">Schließen</button>
                             </div>
                         </div>
@@ -207,8 +211,8 @@
                     <!-- LAPSTAFF 14.12.2026: Fenster „Dienstzeiten“/„Protokoll“ (StaffRecords.vue, enthält DUTYTIME.vue und SERVICELOG.vue) -->
                     <StaffRecords ref="staffRecords" />
                     <div id="info" v-show="isActiveTab('manageActive')">
-                        <div v-if="userFractionID === 6" class="gov_comp_db_tile_titlebar">Einladung</div>
-                        <div v-if="userFractionID === 6" class="gov_search">
+                        <div v-if="userFractionID === 6 && GOVERMENTManage.canInvite" class="gov_comp_db_tile_titlebar">Einladung</div>
+                        <div v-if="userFractionID === 6 && GOVERMENTManage.canInvite" class="gov_search">
                             <input class="gov_search_input" type="chat" name="lspdsearch"
                                 v-on:keyup.enter="addMemberToFraction()" v-model="invitePlayerName">
                         </div>
@@ -241,6 +245,9 @@
                     </div>
 
                     <!---------------------------------------- GOVERMENT Manage Ende ---------------------------------------->
+
+                    <!-- FRAKRECHTE 16.12.2026: Reiter „Rangrechte“ (RankRights.vue, Daten über laptop_rankRights_*) -->
+                    <div id="info" v-show="isActiveTab('rankRightsActive')"><RankRights v-if="isActiveTab('rankRightsActive')" ref="rankRights" /></div>
                 </div>
 
             </div>
@@ -254,6 +261,7 @@
     import SuspendDialog from "./SuspendDialog.vue"
     import Windows from "../../windows.js"
     import MemberRights from "./MemberRights.vue"
+    import RankRights from "./RankRights.vue"
     import MemberServiceNumber from "./MemberServiceNumber.vue"
     import IslapicAccessButton from "./IslapicAccessButton.vue"
     import KENNZEICHEN from "./KENNZEICHEN.vue"
@@ -270,6 +278,7 @@
             MemberStaffButtons,
             SuspendDialog,
             MemberRights,
+            RankRights,
             MemberServiceNumber,
             IslapicAccessButton,
             KENNZEICHEN,
@@ -302,7 +311,8 @@
             /** „Verwalten“ sichtbar, wenn mindestens eine Aktion im Fenster erlaubt ist (wie bisher je Knopf) */
             canManage() {
                 const m = this.GOVERMENTManage;
-                return m.rank >= 10 || (this.userFractionID === 6 && !!m.secrservchief) || (this.userFractionID === 3 && this.userFracRank >= this.userSuspendMinRank);
+                // FRAKRECHTE 16.12.2026: auch mit delegiertem Recht Kündigen/Rang
+                return m.rank >= 10 || (this.userFractionID === 6 && (!!m.secrservchief || !!m.canKick || !!m.canRank)) || (this.userFractionID === 3 && this.userFracRank >= this.userSuspendMinRank);
             },
             hasTabPermission() {
                 return (tabName) => {
@@ -347,6 +357,10 @@
                 this.userFracRank = fracRank || 0;
                 this.userFmedic = fmedic || false; this.userSuspendMinRank = Number(suspendMinRank) || 10; this.userFibOverviewMinRank = Number(fibOverviewMinRank) || 10;
             },
+            /** FRAKRECHTE 16.12.2026: Reiter „Rangrechte“ – kein laptop_<app>_*-Event; RankRights.vue lädt selbst (laptop_rankRights_open) */
+            openRankRights: function () {
+                this.choice = 'rankRightsActive';
+            },
             isActiveTab: function (val) {
                 return this.choice === val;
             },
@@ -386,7 +400,7 @@
                 }
             },
             kick(member) {
-                if (this.GOVERMENTManage.rank >= 10) {
+                if (this.GOVERMENTManage.canKick) {
                     if (this.GOVERMENTManage.rank > member.rank) {
                         mp.trigger('laptop_GOVERMENT_kick', member.accountID)
                     }
@@ -399,7 +413,7 @@
                 }
             },
             uprank(member) {
-                if (this.GOVERMENTManage.rank >= 10) {
+                if (this.GOVERMENTManage.canRank) {
                     if ((this.GOVERMENTManage.rank - member.rank) >= 2) {
                         // Gesamtprüfung 13.12.2026: Rang nicht mehr lokal ändern – der Server sendet die Liste nach der Rangänderung neu
                         mp.trigger('laptop_GOVERMENT_uprank', member.accountID)
@@ -407,7 +421,7 @@
                 }
             },
             downrank: function (member) {
-                if (this.GOVERMENTManage.rank >= 10) {
+                if (this.GOVERMENTManage.canRank) {
                     if (this.GOVERMENTManage.rank > member.rank) {
                         if (member.rank > 1) { // 13.12.2026: Server senkt nicht unter Rang 1
                             // Gesamtprüfung 13.12.2026: Rang nicht mehr lokal ändern – der Server sendet die Liste nach der Rangänderung neu

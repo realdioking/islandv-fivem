@@ -1,6 +1,7 @@
 import type { Character } from '../character/character';
 import { Fraction, PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
 import { defineSetting } from '../core/server-settings';
+import { defineFractionRight, effectiveMinRank, memberRight } from '../fraction/member-rights';
 
 /**
  * Gegenseitige Einsicht der Staatsfraktions-Apps (Betreiberwunsch 12.12.2026): Leitung ab Rang 10 einer
@@ -27,9 +28,21 @@ export const S_FIB_OVERVIEW_MIN_RANK = defineSetting({
   min: 1,
   max: 12,
 });
-export const crossViewRank = (fractionId: number): number => (fractionId === Fraction.FIB ? S_FIB_OVERVIEW_MIN_RANK.get() : CROSS_VIEW_RANK);
+/**
+ * FRAKRECHTE 16.12.2026: Fremdeinsicht als delegierbares Recht. Vorgabe wie bisher: FIB ab fib.stateOverviewMinRank,
+ * alle anderen Staatsfraktionen ab CROSS_VIEW_RANK (10). Dienst und Zielfraktion prüft stateCrossView unverändert.
+ */
+export const STATE_OVERVIEW_RIGHT = defineFractionRight({
+  key: 'stateOverview',
+  label: 'Übersicht und Streifen der anderen Staatsfraktions-Apps einsehen',
+  group: 'Laptop & Akten',
+  fractions: PUBLIC_SERVICE_FRACTIONS,
+  minRankFor: (fid) => (fid === Fraction.FIB ? S_FIB_OVERVIEW_MIN_RANK.get() : CROSS_VIEW_RANK),
+});
+/** Wirksame Rangschwelle der Fremdeinsicht der Fraktion (Anzeige; Einzelrechte zählen über stateCrossView) */
+export const crossViewRank = (fractionId: number): number => effectiveMinRank(fractionId, STATE_OVERVIEW_RIGHT);
 
 export function stateCrossView(c: Character | undefined, targetFraction: number): boolean {
   if (!c || !c.duty || c.fractionId === targetFraction) return false;
-  return c.fracRank >= crossViewRank(c.fractionId) && PUBLIC_SERVICE_FRACTIONS.includes(c.fractionId) && PUBLIC_SERVICE_FRACTIONS.includes(targetFraction);
+  return memberRight(c, STATE_OVERVIEW_RIGHT) && PUBLIC_SERVICE_FRACTIONS.includes(c.fractionId) && PUBLIC_SERVICE_FRACTIONS.includes(targetFraction);
 }

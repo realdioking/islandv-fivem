@@ -5,6 +5,8 @@ import { command } from '../../chat/registry';
 import { changeServiceNumber, MSG_NOT_MEMBER, onlineTarget, parseServiceNumber } from '../../fraction/service-number';
 import { canManageCodenames, changeCodename, codenameUnitOf, onlineCodenameTarget, parseCodename } from '../../fraction/codename';
 import { clearUnitChiefs, setUnitChief } from '../../fraction/special-unit';
+import { memberRight } from '../../fraction/member-rights';
+import { RIGHT_CHIEF_ASSIGN, RIGHT_SERVICE_NUMBER_CMD } from '../../laptop/management-rights';
 
 /**
  * FRA – Leitungsbefehle der Staatsfraktionen aus ChatEvent.chat_send: /dienstnummer, /chief, /codename.
@@ -56,7 +58,8 @@ const NO_PERMISSION = 'Du hast keine Berechtigung diesen Befehl zu benutzen.';
 export function registerFractionRankCommands(): void {
   // /dienstnummer Vorname Nachname Nummer|none – Fraktionen 1–10 ab Rang 9, nur eigene Fraktion
   command('/dienstnummer', async ({ p, c, check }) => {
-    if (c.fractionId < 1 || c.fractionId > 10 || c.fracRank < 9) {
+    // FRAKRECHTE 16.12.2026: Einzel-/Rangrecht (Vorgabe Rang 9 wie bisher)
+    if (c.fractionId < 1 || c.fractionId > 10 || !memberRight(c, RIGHT_SERVICE_NUMBER_CMD)) {
       notify(p, 'red', 'Fehler', NO_PERMISSION);
       return;
     }
@@ -103,7 +106,8 @@ export function registerFractionRankCommands(): void {
 
   // /chief Vorname Nachname | none – LSPD/FIB/GOV/Army ab Rang 12
   command('/chief', async ({ p, c, check }) => {
-    const def = c.fracRank >= CHIEF_RANK ? CHIEFS[c.fractionId] : undefined;
+    // FRAKRECHTE 16.12.2026: Einzel-/Rangrecht (Vorgabe Rang 12 = CHIEF_RANK wie bisher)
+    const def = memberRight(c, RIGHT_CHIEF_ASSIGN) ? CHIEFS[c.fractionId] : undefined;
     if (!def) {
       notify(p, 'red', 'Fehler', NO_PERMISSION);
       return;

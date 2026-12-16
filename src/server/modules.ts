@@ -78,7 +78,7 @@ import { registerSupportLifeinvader } from './laptop/support-lifeinvader';
 import { registerMemberWindow } from './laptop/members';
 import { registerLaptopServiceNumber } from './laptop/service-number';
 import { checkServiceNumberIndex } from './fraction/service-number';
-import { loadMemberRights } from './fraction/member-rights';
+import { loadFractionRankRights, loadMemberRights } from './fraction/member-rights';
 import { registerLaptopGifts } from './laptop/gifts';
 import { registerRedeem } from './economy/redeem';
 import { loadBoomboxStations, registerBoombox } from './world/boombox';
@@ -220,6 +220,7 @@ const log = createLogger('main'); // gleicher Bereich wie bisher in main.ts – 
 export const LOAD_STEPS: readonly LoadStep[] = [
   { name: 'rank-rights', load: (db) => loadRankRights(db) },
   { name: 'member-rights', load: async (db) => log.info(`Fraktions-Einzelrechte: ${await loadMemberRights(db)} vergeben`) },
+  { name: 'fraction-rank-rights', optional: true, failMessage: 'Fraktions-Rangrechte nicht geladen (Vorgaben gelten)', load: async (db) => log.info(`Fraktions-Rangrechte: ${await loadFractionRankRights(db)} abweichende Schwellen`) }, // FRAKRECHTE 16.12.2026
   // DUTY: offene Dienstabschnitte eines Absturzes mit dem letzten Herzschlag schließen (keine Phantomstunden)
   {
     name: 'duty-time-stale',

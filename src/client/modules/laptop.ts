@@ -158,6 +158,12 @@ export function initLaptop(): void {
   onEvent('laptop_members_setData', (d: unknown) => {
     for (const app of ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY', 'DARKNET']) callSubComponent(app, ['memberRights'], 'setData', 'setMemberRightsData', [str(d)]);
   });
+  // FRAKRECHTE 16.12.2026: Reiter „Rangrechte“ (RankRights.vue, ref rankRights) in den Fraktions-Apps
+  for (const ev of ['laptop_rankRights_open', 'laptop_rankRights_set']) forward(ev);
+  manual.add('laptop_rankRights_setData');
+  onEvent('laptop_rankRights_setData', (d: unknown) => {
+    for (const app of ['LSPD', 'FIB', 'LSMC', 'DRIVING', 'GOVERMENT', 'ARMY', 'DARKNET']) callSubComponent(app, ['rankRights'], 'setData', 'setRankRightsData', [str(d)]);
+  });
   // ISLAACC 14.12.2026: IslaPic-Zugriff im Verwalten-Fenster (IslapicAccessButton.vue, ref islapicAccess) der Fraktions-Apps
   // und der Unternehmens-App (server/laptop/social-accounts.ts)
   for (const ev of ['laptop_islapicAccess_open', 'laptop_islapicAccess_set']) forward(ev);

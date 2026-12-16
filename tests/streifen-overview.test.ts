@@ -16,7 +16,7 @@ beforeAll(async () => {
 const overviewData: typeof M.overviewData = (...a) => M.overviewData(...a);
 
 /** STREIFENOVERVIEW 16.12.2026: Reiter „Übersicht“ der Streifen-App (Sichtbarkeit, Zählung). Ingame nicht getestet. */
-const viewer = (fractionId: number, fracRank: number, specialduty = false, gtf = false) => ({ fractionId, fracRank, specialduty, gtf });
+const viewer = (fractionId: number, fracRank: number, specialduty = false, gtf = false) => ({ characterId: 1, fractionId, fracRank, specialduty, gtf });
 const ch = (fractionId: number, o: Partial<{ duty: boolean; specialduty: boolean; gtf: boolean; isLeitstelle: boolean }> = {}) => ({
   fractionId,
   duty: false,

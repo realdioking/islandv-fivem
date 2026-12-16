@@ -18,6 +18,8 @@ import { onPressE } from '../keypress/press-e';
 import { onPressL, PressLOrder } from '../keypress/press-l';
 import { distance3 as dist } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
+import { memberRight } from './member-rights';
+import { R_LAB_ATTACK, R_LAB_RAID } from './gameplay-rights';
 import { defineSetting } from '../core/server-settings';
 import { HOURS_MS, MINUTES_MS, tune, tunedSetting } from '../core/tuning';
 
@@ -238,7 +240,8 @@ export function torchAtLab(p: IvPlayer, c: Character, now = new Date()): boolean
       notify(p, 'red', 'Labor', 'Dieses Labor kann gerade nicht angegriffen werden (Cooldown oder bereits aufgebrochen).');
     return false;
   }
-  if (!((c.fractionId === Fraction.SAPD || c.fractionId === Fraction.FIB || c.fractionId >= 11) && c.fracRank >= 7)) {
+  // FRAKRECHTE 16.12.2026: Rang 7 → Recht „Labor aufbrechen“ (SAPD/FIB: labRaid, Bad-Fraktionen: labAttack; Vorgabe Rang 7)
+  if (!((c.fractionId === Fraction.SAPD || c.fractionId === Fraction.FIB || c.fractionId >= 11) && (memberRight(c, R_LAB_RAID) || memberRight(c, R_LAB_ATTACK)))) {
     notify(p, 'red', 'Labor', 'Du hast keine Berechtigung, ein Labor anzugreifen!');
     return true;
   }

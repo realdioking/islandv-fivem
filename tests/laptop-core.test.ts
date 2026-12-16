@@ -145,7 +145,8 @@ describe('F3 und Fraktions-Info', () => {
     await call('press_f3');
     expect(JSON.parse(String(to('window_show')[0]!.args[1])).map((a: { appName: string }) => a.appName)).toEqual(['Bennys', 'E-Mail', 'Fahrzeuge', 'Marktplatz', 'Justiz', 'Auftragsbrett', 'IslaPic']);
     await call('laptop_getUserFractionID');
-    // 4. Wert: fib.suspendMinRank (13.12.2026), 5. Wert: fib.stateOverviewMinRank (STAATSUEBERSICHT 15.12.2026)
-    expect(to('laptop_setUserFractionID')[0]!.args).toEqual([-1, 0, false, 10, 1]);
+    // 4./5. Wert: Rangschwelle Suspendieren bzw. Staatsübersicht – FRAKRECHTE 16.12.2026 je Betrachter (core.ts uiRankGate):
+    // ohne Fraktion kein Recht ⇒ unerreichbar (13)
+    expect(to('laptop_setUserFractionID')[0]!.args).toEqual([-1, 0, false, 13, 13]);
   });
 });

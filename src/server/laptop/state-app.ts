@@ -23,6 +23,8 @@ import { canManageUnitMembers } from '../fraction/special-unit';
 import { changeMemberRank, denyManage, notMember } from './staff';
 import { logService, staffTools } from '../fraction/service-log';
 import * as rundmeldung from './rundmeldung';
+import { memberRight } from '../fraction/member-rights';
+import { manageFlags, RIGHT_FMEDIC, RIGHT_MEMBER_INVITE, RIGHT_MEMBER_KICK, RIGHT_MEMBER_RANK } from './management-rights';
 import { dbNum as n, dbBool as bool } from '../core/db-values';
 
 /**
@@ -62,8 +64,6 @@ import { dbNum as n, dbBool as bool } from '../core/db-values';
 
 const DENIED = 'Du bist dazu nicht berechtigt!';
 const LEAD_RANK = 10;
-/** laptop_lspd_fmedic: Feldmedic vergeben/entziehen ab Rang 11 */
-const FMEDIC_RANK = 11;
 const ACCOUNT_ID = arg.int(0, 2_147_483_647);
 const ID = arg.int(-2_147_483_648, 2_147_483_647);
 
@@ -204,6 +204,8 @@ export function createStateApp(cfg: StateAppConfig) {
       members: list,
       /** LAPSTAFF 14.12.2026: Knöpfe „Dienstzeiten“/„Protokoll“ (nur eigene Fraktion; der Server prüft beim Öffnen erneut) */
       staffTools: staffTools(c, F),
+      /** FRAKRECHTE 16.12.2026: Einladen/Kündigen/Rang/F-Medic/Rangrechte nach Recht (Anzeige; der Server prüft je Aktion) */
+      ...manageFlags(c, F),
     };
   }
   async function manageActive(p: IvPlayer, c: Character): Promise<void> {
@@ -213,7 +215,7 @@ export function createStateApp(cfg: StateAppConfig) {
   }
 
   async function addMember(p: IvPlayer, c: Character, playerName: string): Promise<void> {
-    if (c.fractionId !== F || c.fracRank < LEAD_RANK) return; // Nur Leitung
+    if (c.fractionId !== F || !memberRight(c, RIGHT_MEMBER_INVITE)) return; // FRAKRECHTE 16.12.2026: Recht memberInvite (Vorgabe Rang 10)
     if (denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
     const wanted = playerName.toLowerCase();
     const t = [...characters.values()].find((o) => fullName(o).toLowerCase() === wanted);
@@ -238,7 +240,7 @@ export function createStateApp(cfg: StateAppConfig) {
   const offlineByAccount = (accountId: number, columns: string): Promise<Row | undefined> => offlineMember(accountId, F, columns);
 
   async function kick(p: IvPlayer, c: Character, accountId: number): Promise<void> {
-    if (c.fractionId !== F || c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
+    if (c.fractionId !== F || !memberRight(c, RIGHT_MEMBER_KICK)) return notify(p, 'red', 'Berechtigung', DENIED); // FRAKRECHTE 16.12.2026: Recht memberKick (Vorgabe Rang 10)
     if (denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
     const t = onlineMember(accountId, F);
     if (t) {
@@ -296,7 +298,7 @@ export function createStateApp(cfg: StateAppConfig) {
 
   async function changeRank(p: IvPlayer, c: Character, accountId: number, up: boolean): Promise<void> {
     if (c.fractionId !== F) return;
-    if (c.fracRank < LEAD_RANK) return notify(p, 'red', 'Berechtigung', DENIED);
+    if (!memberRight(c, RIGHT_MEMBER_RANK)) return notify(p, 'red', 'Berechtigung', DENIED); // FRAKRECHTE 16.12.2026: Recht memberRank (Vorgabe Rang 10)
     // Audit 12.12.2026: gemeinsame Rangänderung (staff.ts) – offline jetzt ebenfalls nicht unter Rang 1
     await changeMemberRank(p, c, F, accountId, up ? 1 : -1);
     // Gesamtprüfung 13.12.2026: Liste neu senden – die App zählt den Rang nicht mehr lokal
@@ -319,9 +321,9 @@ export function createStateApp(cfg: StateAppConfig) {
   /** laptop_<Präfix>_fmedic (Bestand: kein Handler) – Rechte, Cap und Texte wie laptop_lspd_fmedic */
   async function fmedic(p: IvPlayer, c: Character, accountId: number): Promise<void> {
     if (c.fractionId !== F) return;
-    const allowed = c.fracRank >= FMEDIC_RANK;
+    const allowed = memberRight(c, RIGHT_FMEDIC); // FRAKRECHTE 16.12.2026: Recht fmedic (Vorgabe Rang 11)
     if (allowed && denyManage(p, c)) return; // Gesamtprüfung 13.12.2026: nur im Dienst, nicht suspendiert (staff.ts manageBlockError)
-    // Cap gilt nur für Ausführende unter Rang 10 (capExemptRank) – bei Mindestrang 11 also faktisch nie, wie im LSPD
+    // Cap gilt nur für Ausführende unter Rang 10 (capExemptRank) – bei der Vorgabe Rang 11 also faktisch nie, wie im LSPD
     const capReached = async () => !capExemptRank(c) && (await isFmedicCapReached(F, accountId));
     const t = onlineMember(accountId, F);
     if (t) {

@@ -11,6 +11,7 @@ import { arg } from '../../shared/validation';
 import { setDefconLevel } from './army-patrol';
 import { sendStreifenOverview } from '../laptop/streifen-overview';
 import { logService } from './service-log';
+import { defineFractionRight, effectiveMinRank, memberRight } from './member-rights';
 
 /**
  * DEFCON per Laptop (Betreiberwunsch 14.12.2026, docs/specs/ARMYPAT-streifenfreigabe.md Abschnitt „DEFCON per Laptop“):
@@ -42,6 +43,14 @@ const S_LAPTOP_MIN_RANK = defineSetting({
   hint: 'Ab diesem Rang können SAPD, FIB, Regierung und Army die DEFCON-Stufe in der Übersicht ihres Laptops ausrufen. Betreiberwunsch: 10 (Befehl /defcon bleibt bei Rang 11)',
 });
 export const defconLaptopMinRank = (): number => S_LAPTOP_MIN_RANK.get();
+/** FRAKRECHTE 16.12.2026: DEFCON im Laptop als delegierbares Recht (Vorgabe defcon.laptopMinRank) */
+export const DEFCON_RIGHT = defineFractionRight({
+  key: 'defconSet',
+  label: 'DEFCON-Stufe im Laptop ausrufen',
+  group: 'Einsatz & Leitstelle',
+  fractions: STATE_FRACTIONS,
+  minRankSetting: S_LAPTOP_MIN_RANK,
+});
 
 /** Sperre je Charakter nach einer Ausrufung per Laptop */
 export const DEFCON_LAPTOP_COOLDOWN_MS = 10_000;
@@ -50,14 +59,15 @@ const lastLaptopSet = new Map<number, number>();
 export const isValidDefcon = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= 5;
 
 /** Prüfung für den Laptop; null = erlaubt, sonst Meldung für den Spieler */
-export function defconLaptopError(c: Pick<Character, 'fractionId' | 'fracRank' | 'suspend'>): string | null {
+export function defconLaptopError(c: Pick<Character, 'characterId' | 'fractionId' | 'fracRank' | 'suspend'>): string | null {
   if (!STATE_FRACTIONS.includes(c.fractionId)) return 'Nur SAPD, FIB, Regierung und Army können die DEFCON-Stufe ändern.';
-  if (c.fracRank < defconLaptopMinRank()) return `Du brauchst mindestens Rang ${defconLaptopMinRank()}, um die DEFCON-Stufe zu ändern.`;
+  // FRAKRECHTE 16.12.2026: Einzelrecht oder Rangschwelle der Fraktion
+  if (!memberRight(c, DEFCON_RIGHT)) return `Du brauchst mindestens Rang ${effectiveMinRank(c.fractionId, DEFCON_RIGHT)}, um die DEFCON-Stufe zu ändern.`;
   if (isSuspended(c)) return 'Du bist suspendiert und kannst die DEFCON-Stufe nicht ändern.';
   return null;
 }
 /** Anzeige der Auswahl 1–5 in der DEFCON-Kachel (der Server prüft beim Absenden erneut) */
-export const canSetDefcon = (c: Pick<Character, 'fractionId' | 'fracRank' | 'suspend'> | null | undefined): boolean => !!c && defconLaptopError(c) === null;
+export const canSetDefcon = (c: Pick<Character, 'characterId' | 'fractionId' | 'fracRank' | 'suspend'> | null | undefined): boolean => !!c && defconLaptopError(c) === null;
 
 /**
  * STREIFENDEFCON 16.12.2026 (Betreiber: „dadurch das Defcon stufe und streifendienstfreigabe jetzt in der Streifen app drin

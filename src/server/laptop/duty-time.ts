@@ -15,7 +15,8 @@ import {
   type DutySessionRow,
   type DutyTotals,
 } from '../fraction/duty-time';
-import { dutyOthersMinRank } from '../fraction/service-log';
+import { dutyOthersMinRankFor, STAFF_RIGHTS } from '../fraction/service-log';
+import { memberRight } from '../fraction/member-rights';
 import { canViewSpecialRecords, specialRecordsMinRank, unitOf } from '../fraction/special-unit';
 import { fullName, num, shortTime } from './staff';
 
@@ -43,7 +44,8 @@ export const SESSION_LIMIT = 25;
 const OWN_SESSION_LIMIT = 10;
 
 /** LAPSTAFF 14.12.2026: Grenze als Einstellung dutyTime.viewOthersMinRank (bisher fest LEAD_RANK = 10, Standard unverändert) */
-export const canViewAllDutyTimes = (c: Pick<Character, 'fractionId' | 'fracRank'>): boolean => isDutyTracked(c.fractionId) && c.fracRank >= dutyOthersMinRank();
+// FRAKRECHTE 16.12.2026: Recht dutyTimesAll (fraction/service-log.ts, Vorgabe weiter dutyTime.viewOthersMinRank)
+export const canViewAllDutyTimes = (c: Pick<Character, 'characterId' | 'fractionId' | 'fracRank'>): boolean => isDutyTracked(c.fractionId) && memberRight(c, STAFF_RIGHTS.dutyTimesAll);
 
 const minutes = (s: number) => Math.floor(s / 60);
 
@@ -157,7 +159,7 @@ export interface DutyDetail {
 export async function dutyDetail(c: Character, characterId: number, now = Date.now()): Promise<DutyDetail | string> {
   if (!isDutyTracked(c.fractionId)) return 'Deine Fraktion hat keine Dienstzeiterfassung.';
   const self = characterId === c.characterId;
-  if (!self && !canViewAllDutyTimes(c)) return `Nur die Leitung (ab Rang ${dutyOthersMinRank()}) sieht die Dienstzeiten anderer Mitglieder.`;
+  if (!self && !canViewAllDutyTimes(c)) return `Nur die Leitung (ab Rang ${dutyOthersMinRankFor(c.fractionId)}) sieht die Dienstzeiten anderer Mitglieder.`;
   let name = self ? fullName(c) : '';
   if (!self) {
     const online = [...characters.values()].find((o) => o.characterId === characterId && o.loaded);

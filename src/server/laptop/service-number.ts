@@ -13,8 +13,10 @@ import {
   SERVICE_NUMBER_MAX_LENGTH,
   type ServiceNumberTarget,
 } from '../fraction/service-number';
-import { fullName, LEAD_RANK, manageBlockError, num, offlineCharacter, onlineCharacterIn, shortTime } from './staff';
+import { fullName, manageBlockError, num, offlineCharacter, onlineCharacterIn, shortTime } from './staff';
 import { logService } from '../fraction/service-log';
+import { memberRight } from '../fraction/member-rights';
+import { RIGHT_SERVICE_NUMBER } from './management-rights';
 
 /**
  * Dienstnummer im Verwaltungs-Tab der Fraktions-Laptops (Betreiberwunsch 13.12.2026): LSPD, FIB, SAMD, DMV, GOV und
@@ -27,7 +29,8 @@ const HISTORY = 10;
 // 13.12.2026: Freigaben beim Verlassen/Wechseln der Fraktion (fraction/service-identity.ts)
 const SOURCE_LABEL: Record<string, string> = { laptop: 'Laptop', command: 'Befehl', leave: 'Austritt', sf: 'Admin /sf', join: 'Beitritt' };
 
-export const canManageServiceNumbers = (c: Pick<Character, 'fractionId' | 'fracRank'>): boolean => hasServiceNumbers(c.fractionId) && c.fracRank >= LEAD_RANK;
+// FRAKRECHTE 16.12.2026: Einzel-/Rangrecht „Dienstnummern vergeben (Laptop)“, Vorgabe Rang 10 wie bisher
+export const canManageServiceNumbers = (c: Pick<Character, 'characterId' | 'fractionId' | 'fracRank'>): boolean => hasServiceNumbers(c.fractionId) && memberRight(c, RIGHT_SERVICE_NUMBER);
 
 /** Mitglied der eigenen Fraktion zu einer Account-ID (online im Speicher, sonst DB), sonst null */
 async function memberTarget(c: Character, accountId: number): Promise<ServiceNumberTarget | null> {

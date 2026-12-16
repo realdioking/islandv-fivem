@@ -12,6 +12,8 @@ import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 import { MINUTES_MS, quickTest, tune, tunedSetting } from '../core/tuning';
 import { defineSetting } from '../core/server-settings';
 import { payDirtyMoney } from './laundering';
+import { memberRight } from '../fraction/member-rights';
+import { R_SHOP_SCENARIO } from '../fraction/gameplay-rights';
 
 /**
  * FRA-03 C: Ladenraub /rob (ChatEvent.cs /rob, CharacterHandler.shopRob).
@@ -94,7 +96,8 @@ export function rob(p: IvPlayer, c: Character, random: () => number = Math.rando
   }
   const shop = [...allShops()].find((s) => p.distanceTo(s) <= ROB_RANGE);
   if (!shop) return;
-  if (c.fractionId === Fraction.FIB && c.fracRank >= 10) {
+  // FRAKRECHTE 16.12.2026: Rang 10 → Recht „Laden-Szenario starten“ (Vorgabe Rang 10)
+  if (c.fractionId === Fraction.FIB && memberRight(c, R_SHOP_SCENARIO)) {
     if (memberAmount(2) >= S_FIB_MIN_SAPD.get()) {
       for (const o of characters.values()) {
         if (o.fractionId === Fraction.FIB) notify(o.player, 'red', 'Diebstahl', `Es wird ein Laden Szenario gestartet. Laden: ${shop.description}`, 20);

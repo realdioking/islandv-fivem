@@ -7,7 +7,8 @@ import { canSetDefcon } from '../fraction/defcon';
 import { isConnected } from '../core/player';
 import { arg } from '../../shared/validation';
 import { leitstelleNumberText } from '../fraction/core';
-import { isLeader } from '../fraction/member-rights';
+import { memberRight } from '../fraction/member-rights';
+import { APP_RIGHTS } from './app-rights';
 import { Fraction } from '../../shared/fractions';
 import { STREIFEN_APP_FRACTIONS, STREIFEN_APP_LABEL, inStreifenService } from './streifen';
 
@@ -37,7 +38,7 @@ export const OVERVIEW_ROWS: readonly number[] = [...STREIFEN_APP_FRACTIONS, OVER
 /** Anzahl im Dienst nur für FIB- und Special-Unit-Mitglieder sichtbar */
 export const OVERVIEW_RESTRICTED: readonly number[] = [Fraction.FIB, OVERVIEW_SPECIAL];
 
-type Viewer = Pick<Character, 'fractionId' | 'fracRank' | 'specialduty' | 'gtf'> & Partial<Pick<Character, 'suspend'>>;
+type Viewer = Pick<Character, 'characterId' | 'fractionId' | 'fracRank' | 'specialduty' | 'gtf'> & Partial<Pick<Character, 'suspend'>>;
 
 /** Leitungen, die zusätzlich die Dienstzahl der Special Units sehen (Betreiber 16.12.2026: PD, FIB, GOV, Army) */
 export const OVERVIEW_SPECIAL_LEADERS: readonly number[] = [Fraction.SAPD, Fraction.FIB, Fraction.DOJ, Fraction.ARMY];
@@ -52,7 +53,7 @@ type Counted = Pick<Character, 'fractionId' | 'duty' | 'specialduty' | 'isLeitst
 export function seesDutyCount(c: Viewer, row: number): boolean {
   if (!OVERVIEW_RESTRICTED.includes(row)) return true;
   if (c.fractionId === Fraction.FIB || c.specialduty) return true;
-  if (!isLeader(c)) return false;
+  if (!memberRight(c, APP_RIGHTS.overviewHiddenCounts)) return false; // FRAKRECHTE 16.12.2026: Vorgabe Leitung (Rang 10)
   return row === Fraction.FIB || OVERVIEW_SPECIAL_LEADERS.includes(c.fractionId);
 }
 
@@ -102,7 +103,7 @@ export function overviewData(c: Viewer, list: readonly Counted[] = [...character
   const v = clearanceView(c);
   return {
     defcon: world.defconLevel,
-    canSetDefcon: canSetDefcon({ fractionId: c.fractionId, fracRank: c.fracRank, suspend: c.suspend ?? null }),
+    canSetDefcon: canSetDefcon({ characterId: c.characterId, fractionId: c.fractionId, fracRank: c.fracRank, suspend: c.suspend ?? null }),
     clearance: { active: v.active, by: v.by, since: v.since, canManage: v.canManage, locked: v.locked, minRank: v.minRank },
     rows: OVERVIEW_ROWS.map((id) => overviewRow(id, list, seesDutyCount(c, id))),
   };

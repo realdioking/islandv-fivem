@@ -260,7 +260,7 @@ describe('Verwaltung', () => {
         : [];
     await call('laptop_lspd_manageActive', 1);
     const d = lastData<{ rank: number; currentCharacterId: number; swatchief: boolean; hrtchief: boolean; members: Record<string, unknown>[] }>(1, 'laptop_lspd_setManageActive')!;
-    expect(Object.keys(d)).toEqual(['rank', 'currentCharacterId', 'swatchief', 'hrtchief', 'sfchief', 'secrservchief', 'unitManage', 'members', 'staffTools']); // LAPSTAFF 14.12.2026: staffTools (Knöpfe Dienstzeiten/Protokoll)
+    expect(Object.keys(d)).toEqual(['rank', 'currentCharacterId', 'swatchief', 'hrtchief', 'sfchief', 'secrservchief', 'unitManage', 'members', 'staffTools', 'canInvite', 'canKick', 'canRank', 'canFmedic', 'canRankRights']); // LAPSTAFF 14.12.2026: staffTools (Knöpfe Dienstzeiten/Protokoll); FRAKRECHTE 16.12.2026: Verwaltungs-Flags
     expect(d).toMatchObject({ rank: 12, currentCharacterId: 100, swatchief: true, hrtchief: false });
     expect(d.members.map((m) => m.name)).toEqual(['Chief Test', 'Lead Test', 'Aaron Off', 'Cop Test']);
     expect(d.members[2]).toEqual({
@@ -456,5 +456,112 @@ describe('Verwaltung', () => {
     await call('laptop_lspd_addMember', 1, 'civ test');
     expect(to(5, 'hud_show')).toHaveLength(1);
     expect(texts(1)).toContain('Du hast civ test eingeladen!');
+  });
+});
+
+/**
+ * FRAKRECHTE 16.12.2026: Verwaltung (Einladen, Kündigen, Rang, F-Medic) über delegierbare Rechte
+ * (laptop/management-rights.ts). Vorgaben = bisherige Schwellen; Rangbeziehung und Dienstpflicht bleiben fest.
+ */
+describe('Verwaltungsrechte (FRAKRECHTE)', () => {
+  let MR: typeof import('../src/server/fraction/member-rights');
+  let rookie: Ch; // 7: LSPD Rang 1
+  beforeAll(async () => {
+    MR = await import('../src/server/fraction/member-rights');
+    rookie = await mk(7, 'Rookie');
+  });
+  beforeEach(() => {
+    Object.assign(rookie, { duty: true, specialduty: false, aduty: false, gtf: false, fmedic: false, frakInvite: null, frakSperre: null, suspend: null, level: 10, fractionId: 2, fracRank: 1 });
+    cop.duty = true; // Verwaltung nur im Dienst (staff.ts manageBlockError)
+  });
+  /** Einzelrechte wie aus der Tabelle fraction_member_rights geladen */
+  const grant = async (c: Ch, ...keys: string[]) => {
+    await MR.loadMemberRights({ query: async () => keys.map((k) => ({ character_id: c.characterId, fraction_id: c.fractionId, right_key: k })) } as unknown as Queryable);
+  };
+  const reset = () => {
+    MR.resetMemberRightsCache();
+    MR.resetRankRights();
+  };
+
+  it('Vorgaben unverändert: Rang 9 darf weder einladen noch kündigen, Rang 10 schon', async () => {
+    lead.fracRank = 9;
+    await call('laptop_lspd_addMember', 2, 'Civ Test');
+    expect(to(5, 'hud_show')).toHaveLength(0);
+    await call('laptop_lspd_kick', 2, 70);
+    expect(rookie.fractionId).toBe(2);
+    expect(texts(2)).toContain('Du bist dazu nicht berechtigt!');
+    await call('laptop_lspd_uprank', 2, 70);
+    expect(rookie.fracRank).toBe(1);
+    lead.fracRank = 10;
+    await call('laptop_lspd_addMember', 2, 'Civ Test');
+    expect(to(5, 'hud_show')).toHaveLength(1);
+    await call('laptop_lspd_kick', 2, 70);
+    expect(rookie.fractionId).toBe(0);
+  });
+
+  it('Vorgabe F-Medic bleibt Rang 11; Flags in der Verwaltungsliste', async () => {
+    await call('laptop_lspd_fmedic', 2, 70);
+    expect(rookie.fmedic).toBe(false);
+    await call('laptop_lspd_manageActive', 2);
+    expect(lastData(2, 'laptop_lspd_setManageActive')).toMatchObject({ canInvite: true, canKick: true, canRank: true, canFmedic: false, canRankRights: true });
+    await call('laptop_lspd_manageActive', 3);
+    expect(lastData(3, 'laptop_lspd_setManageActive')).toMatchObject({ canInvite: false, canKick: false, canRank: false, canFmedic: false, canRankRights: false });
+    // FIB-Suspendierer in fremder App: keine Verwaltungs-Flags
+    await call('laptop_lspd_manageActive', 4);
+    expect(lastData(4, 'laptop_lspd_setManageActive')).toMatchObject({ canInvite: false, canKick: false, canRank: false, canFmedic: false, canRankRights: false });
+  });
+
+  it('Einzelrecht: Rang 3 lädt ein, kündigt und befördert niedrigere Ränge; Flags folgen', async () => {
+    try {
+      await grant(cop, 'memberInvite', 'memberKick', 'memberRank', 'fmedic');
+      await call('laptop_lspd_manageActive', 3);
+      expect(lastData(3, 'laptop_lspd_setManageActive')).toMatchObject({ canInvite: true, canKick: true, canRank: true, canFmedic: true, canRankRights: false });
+      await call('laptop_lspd_addMember', 3, 'Civ Test');
+      expect(to(5, 'hud_show')).toHaveLength(1);
+      await call('laptop_lspd_fmedic', 3, 70);
+      expect(rookie.fmedic).toBe(true);
+      await call('laptop_lspd_uprank', 3, 70); // 1 → 2 (< eigener Rang 3)
+      expect(rookie.fracRank).toBe(2);
+      await call('laptop_lspd_uprank', 3, 70); // 2 → 3 wäre der eigene Rang → verweigert (Rangbeziehung bleibt)
+      expect(rookie.fracRank).toBe(2);
+      await call('laptop_lspd_kick', 3, 70);
+      expect(rookie.fractionId).toBe(0);
+    } finally {
+      reset();
+    }
+  });
+
+  it('Einzelrecht: Rangbeziehung bleibt – kein Kündigen gleich- oder höherrangiger Mitglieder', async () => {
+    try {
+      await grant(cop, 'memberKick');
+      rookie.fracRank = 3;
+      await call('laptop_lspd_kick', 3, 70); // gleicher Rang
+      expect(rookie.fractionId).toBe(2);
+      await call('laptop_lspd_kick', 3, 20); // Leitung (Rang 10)
+      expect(lead.fractionId).toBe(2);
+      expect(texts(3)).toContain('Du bist dazu nicht berechtigt!');
+      cop.duty = false; // Dienstpflicht bleibt
+      rookie.fracRank = 1;
+      await call('laptop_lspd_kick', 3, 70);
+      expect(rookie.fractionId).toBe(2);
+    } finally {
+      reset();
+    }
+  });
+
+  it('Rangrechte der Fraktion: „Mitglieder entlassen ab Rang 5“ lässt Rang 5 kündigen, Rang 4 nicht', async () => {
+    try {
+      await MR.setRankRight(2, 'memberKick', 5, 0);
+      cop.fracRank = 4;
+      await call('laptop_lspd_kick', 3, 70);
+      expect(rookie.fractionId).toBe(2);
+      cop.fracRank = 5;
+      await call('laptop_lspd_kick', 3, 70);
+      expect(rookie.fractionId).toBe(0);
+      // andere Fraktionen bleiben bei der Vorgabe
+      expect(MR.effectiveMinRank(3, 'memberKick')).toBe(10);
+    } finally {
+      reset();
+    }
   });
 });

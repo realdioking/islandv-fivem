@@ -32,6 +32,8 @@ export const isTemporaryWeapon = (c: Character, name: string) => temporaryWeapon
 import { packEntry } from './pack';
 import { can, defineRights } from '../core/rights';
 import { STATE_FRACTIONS } from '../../shared/fractions';
+import { memberRight } from '../fraction/member-rights';
+import { R_SEIZE_WEAPONS } from '../fraction/gameplay-rights';
 
 const R = defineRights('Waffen', {
   forbiddenWeapons: { label: 'Verbotene Waffen führen (keine Entfernung, kein Bann)', minRank: 8 },
@@ -210,7 +212,8 @@ export async function removeGuns(c: Character, target: Character, random: () => 
       notify(p, 'red', 'Waffen', 'Die Person ist bereits verstorben!');
       return;
     }
-    if (c.fracRank < 3) return;
+    // FRAKRECHTE 16.12.2026: Rang 3 → Recht „Waffen beschlagnahmen“ (Vorgabe Rang 3)
+    if (!memberRight(c, R_SEIZE_WEAPONS)) return;
     // Audit 12.12.2026: erst Liste bilden und Waffen entfernen, dann ins Lager – sonst könnten parallele
     // Aufrufe während der awaits dieselben Waffen mehrfach einlagern
     const seized = CONFISCATE.filter(([weapon, , below30]) => target.weapons.has(weapon) && !(below30 && target.fractionId >= 30));

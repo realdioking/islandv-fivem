@@ -7,6 +7,8 @@ import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 import { arg } from '../../shared/validation';
 import { defineSetting } from '../core/server-settings';
 import { logService } from '../fraction/service-log';
+import { effectiveMinRank, memberRight } from '../fraction/member-rights';
+import { APP_RIGHTS } from './app-rights';
 import { MINUTES_MS, scaledSetting, SECONDS_MS } from '../core/tuning';
 
 /**
@@ -95,7 +97,7 @@ export const ZONES_PER_FRACTION = 5;
 export function sendNotification(p: IvPlayer, text: string, eventPrefix: string): void {
   const c = characterOf(p);
   if (!c) return;
-  if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || c.fracRank < 7) return;
+  if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || !memberRight(c, APP_RIGHTS.broadcast)) return; // FRAKRECHTE 16.12.2026: Vorgabe Rang 7
   // Audit 12.12.2026: nur im Dienst, mit Abstand zwischen zwei Meldungen (gegen Spam an alle Spieler)
   if (!c.duty) return notify(p, 'red', 'Rundmeldung', 'Du bist nicht im Dienst!');
   if (typeof text !== 'string' || text.trim() === '' || text.length > RUNDMELDUNG_MAX_TEXT) return;
@@ -167,7 +169,8 @@ export function announceZone(p: IvPlayer, zoneName: string, radius: number, even
   const c = characterOf(p);
   if (!c) return;
   if (!isAllowedFractionForEvent(c.fractionId, eventPrefix)) return;
-  if (c.fracRank < 8) return notify(p, 'red', 'Sperrzone', 'Sperrzonen gibt es ab Rang 8.');
+  // FRAKRECHTE 16.12.2026: Einzelrecht oder Rangschwelle (Vorgabe Rang 8)
+  if (!memberRight(c, APP_RIGHTS.zones)) return notify(p, 'red', 'Sperrzone', `Sperrzonen gibt es ab Rang ${effectiveMinRank(c.fractionId, APP_RIGHTS.zones)}.`);
   if (!c.duty) return notify(p, 'red', 'Sperrzone', 'Du bist nicht im Dienst!');
   const maxZones = S_ZONES_PER_FRACTION.get();
   if (activeZones.filter((z) => z.creatorFractionID === c.fractionId).length >= maxZones) {
@@ -212,7 +215,7 @@ export function announceZone(p: IvPlayer, zoneName: string, radius: number, even
 export function cancelZone(p: IvPlayer, zoneId: number, eventPrefix: string): void {
   const c = characterOf(p);
   if (!c) return;
-  if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || c.fracRank < 8) return;
+  if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || !memberRight(c, APP_RIGHTS.zones)) return; // FRAKRECHTE 16.12.2026
   // Audit 12.12.2026: nur im Dienst; Legacy-ID 0 hebt nur die erste Zone der eigenen Fraktion auf (nicht fremde)
   if (!c.duty) return notify(p, 'red', 'Sperrzone', 'Du bist nicht im Dienst!');
 
@@ -249,7 +252,7 @@ export function cancelZone(p: IvPlayer, zoneId: number, eventPrefix: string): vo
 export function getZones(p: IvPlayer, eventPrefix: string): void {
   const c = characterOf(p);
   if (!c) return;
-  if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || c.fracRank < 8) return;
+  if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || !memberRight(c, APP_RIGHTS.zones)) return; // FRAKRECHTE 16.12.2026
   sendZonesToPlayer(p, eventPrefix);
 }
 
@@ -266,7 +269,7 @@ function sendZonesToAllPlayers(eventPrefix: string): void {
   const json = zonesJson();
   const prefixes = new Set<string>([eventPrefix, ...ZONE_PREFIXES]);
   for (const c of characters.values()) {
-    if (STATE_FRACTIONS.includes(c.fractionId) && c.fracRank >= 8) {
+    if (STATE_FRACTIONS.includes(c.fractionId) && memberRight(c, APP_RIGHTS.zones)) { // FRAKRECHTE 16.12.2026
       for (const prefix of prefixes) c.player.triggerEvent(`laptop_${prefix}_setZones`, json);
     }
   }
@@ -284,7 +287,7 @@ const SCENARIOS: Record<string, string> = {
 export function sendMessage(p: IvPlayer, messageType: string, eventPrefix: string): void {
   const c = characterOf(p);
   if (!c) return;
-  if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || c.fracRank < 8) return;
+  if (!isAllowedFractionForEvent(c.fractionId, eventPrefix) || !memberRight(c, APP_RIGHTS.broadcastScenario)) return; // FRAKRECHTE 16.12.2026: Vorgabe Rang 8
   // Audit 12.12.2026: nur im Dienst und mit demselben Abstand wie sendNotification (Ansage an alle Spieler)
   if (!c.duty) return notify(p, 'red', 'Rundmeldung', 'Du bist nicht im Dienst!');
   const known = ['warentransportstart', 'warentransport', 'warentransportend'].includes(messageType) || Object.prototype.hasOwnProperty.call(SCENARIOS, messageType);

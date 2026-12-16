@@ -14,7 +14,8 @@ import { executorName } from '../laptop/akte';
 import { setTrunk } from '../vehicles/menu';
 import { allVehicles, vehicleByEntity, vehicleById, type IvVehicle } from '../vehicles/vehicle';
 import { toDbDateTime } from '../../shared/datetime';
-import { S_SEARCH_PENDING_HOURS, S_SEARCH_REQUEST_MIN_RANK, S_SEARCH_VEHICLE_RELOCK_MINUTES, searchWarrantValidMs } from './settings';
+import { S_SEARCH_PENDING_HOURS, S_SEARCH_VEHICLE_RELOCK_MINUTES, searchWarrantValidMs } from './settings';
+import { APP_RIGHTS } from '../laptop/app-rights';
 import { DENIED, dojMail, esc, fmtDate, isDojOnDuty, isPoliceOnDuty, notifyPlayer, onlineByCharacterId } from './common';
 import { logService } from '../fraction/service-log';
 
@@ -114,7 +115,8 @@ export function warrantAccess(c: Character | undefined, kind: TargetKind, target
 export async function canApprove(c: Character | undefined): Promise<boolean> {
   return isDojOnDuty(c) && (await hasMemberRight(c, 'approveSearch'));
 }
-export const canRequest = (c: Character | undefined): c is Character => isPoliceOnDuty(c) && c.fracRank >= S_SEARCH_REQUEST_MIN_RANK.get();
+// FRAKRECHTE 16.12.2026: Mindestrang als Recht searchRequest (Vorgabe doj.searchRequestMinRank)
+export const canRequest = (c: Character | undefined): c is Character => isPoliceOnDuty(c) && memberRight(c, APP_RIGHTS.searchRequest);
 export const canViewWarrants = (c: Character | undefined): c is Character => isPoliceOnDuty(c) || isDojOnDuty(c);
 
 /* ---------- Ziel prüfen ---------- */

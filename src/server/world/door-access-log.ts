@@ -5,7 +5,8 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import { can, defineRights } from '../core/rights';
 import { logAdmin } from '../admin/log';
-import { isLeader } from '../fraction/member-rights';
+import { memberRight } from '../fraction/member-rights';
+import { APP_RIGHTS } from '../laptop/app-rights';
 import { formatGermanDateTime, parseDbDate } from '../../shared/datetime';
 
 /**
@@ -108,7 +109,7 @@ export function doorAccessMenu(fractionId: number, entries: readonly DoorAccessE
 export function registerDoorAccessLog(): void {
   command('/tuerlog', async ({ p, c, words }) => {
     const admin = can(p, R.accessLog);
-    const leader = isLeader(c);
+    const leader = memberRight(c, APP_RIGHTS.doorLog); // FRAKRECHTE 16.12.2026: Vorgabe Leitung (Rang 10)
     if (!admin && !leader) return notify(p, 'red', 'Türprotokoll', 'Nur die Fraktionsleitung kann das Türprotokoll einsehen.');
     const rawCount = words[1];
     const count = rawCount === undefined ? DEFAULT_ENTRIES : tryInt(rawCount);

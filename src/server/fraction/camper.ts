@@ -13,6 +13,8 @@ import { distance3 as dist } from '../../shared/math';
 import { Fraction, isGang } from '../../shared/fractions';
 import { defineSetting } from '../core/server-settings';
 import { tune } from '../core/tuning';
+import { memberRight } from './member-rights';
+import { R_CAMPER_TAKE } from './gameplay-rights';
 
 /**
  * FRA-02 Paket b: Kokain-Küche im Camper (PressEEvent „Camper“, Inventory.cs/InventoryEvent Platz 7,
@@ -185,7 +187,8 @@ export function registerCamper(): void {
     release({ c, itemId, amount }) {
       const v = camperOf(c);
       if (!v) return 'abort';
-      if (c.fractionId === Fraction.SAPD && c.fracRank < 3) return 'abort';
+      // FRAKRECHTE 16.12.2026: SAPD Rang 3 → Recht „Aus dem Camper-Lager entnehmen“ (Vorgabe Rang 3); andere Fraktionen frei
+      if (c.fractionId === Fraction.SAPD && !memberRight(c, R_CAMPER_TAKE)) return 'abort';
       const have = v.camper!.amount(itemId);
       if (have <= 0) return 'abort';
       if (have - amount < 0) return 'fail';

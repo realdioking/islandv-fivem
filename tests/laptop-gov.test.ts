@@ -201,7 +201,7 @@ describe('Verwaltung', () => {
         : [];
     await call('laptop_GOVERMENT_manageActive', 8);
     const d = lastData(8, 'laptop_GOVERMENT_setManageActive') as Record<string, unknown> & { members: Record<string, unknown>[] };
-    expect(Object.keys(d)).toEqual(['rank', 'currentCharacterId', 'swatchief', 'hrtchief', 'sfchief', 'secrservchief', 'unitManage', 'members', 'staffTools']); // LAPSTAFF 14.12.2026: staffTools (Knöpfe Dienstzeiten/Protokoll)
+    expect(Object.keys(d)).toEqual(['rank', 'currentCharacterId', 'swatchief', 'hrtchief', 'sfchief', 'secrservchief', 'unitManage', 'members', 'staffTools', 'canInvite', 'canKick', 'canRank', 'canFmedic', 'canRankRights']); // LAPSTAFF 14.12.2026: staffTools (Knöpfe Dienstzeiten/Protokoll); FRAKRECHTE 16.12.2026: Verwaltungs-Flags
     expect(d.secrservchief).toBe(true);
     expect(d.currentCharacterId).toBe(800);
     expect(d.members.map((m) => m.id)).toEqual([100, 999, 200, 800, 300]);

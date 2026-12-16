@@ -14,6 +14,8 @@ import { onPressE } from '../keypress/press-e';
 import { can, defineRights } from '../core/rights';
 import { distance3 as d3 } from '../../shared/math';
 import { Fraction } from '../../shared/fractions';
+import { memberRight } from './member-rights';
+import { R_WEED_FIELD, R_WEED_SHEARS } from './gameplay-rights';
 import { defineSetting } from '../core/server-settings';
 import { HOURS_S, scaledSetting, SECONDS_MS, tune, tunedSetting } from '../core/tuning';
 
@@ -200,7 +202,8 @@ export async function growPlant(pl: Plant, time: number): Promise<void> {
 export function plantLimit(c: Character, pos: Vec3): number | null {
   if (c.fractionId >= 11) return WS.limitGang.get();
   if (c.fractionId === 0) return WS.limitCivil.get();
-  if (c.fractionId === Fraction.SAMD && c.fracRank >= 4) {
+  // FRAKRECHTE 16.12.2026: Rang 4 → Recht „Hanf im Anbaufeld pflanzen“ (Vorgabe Rang 4)
+  if (c.fractionId === Fraction.SAMD && memberRight(c, R_WEED_FIELD)) {
     const f = FRACTION1_FIELD;
     if (pos.x >= f.minX && pos.x <= f.maxX && pos.y >= f.minY && pos.y <= f.maxY) return WS.limitSamd.get();
   }
@@ -293,7 +296,8 @@ export function pressEHarvest(p: IvPlayer, c: Character): boolean {
 
 /** Item 58: Heckenschere */
 export function useShears(p: IvPlayer, c: Character): void {
-  if (!((c.fractionId === Fraction.SAPD && c.fracRank >= 5) || c.fractionId === Fraction.FIB)) return;
+  // FRAKRECHTE 16.12.2026: SAPD Rang 5 / FIB jeder Rang → Recht „Hanfpflanzen entfernen“ (Vorgaben unverändert)
+  if (!((c.fractionId === Fraction.SAPD || c.fractionId === Fraction.FIB) && memberRight(c, R_WEED_SHEARS))) return;
   if (!canStartUse(c)) return;
   startTimedUse(c, HEDGE_SHEARS_ITEM, {
     dict: 'amb@medic@standing@tendtodead@idle_a',

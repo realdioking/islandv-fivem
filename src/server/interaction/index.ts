@@ -19,6 +19,8 @@ import { pingTooHigh } from '../core/ping';
 import { defineSetting } from '../core/server-settings';
 import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
 import { isAllowedSelf, selfBlocked } from '../core/self-target';
+import { memberRight } from '../fraction/member-rights';
+import { R_TATTOO_REMOVAL } from '../fraction/gameplay-rights';
 
 /**
  * PLY-05 Teil 1 – Aktionen des X-Menüs an Personen (RemoteEvent/Menu/MenuPlayerEvent.cs, GiveMoneyEvent.cs,
@@ -257,7 +259,8 @@ export function bagOnHead(c: Character, t: Character): void {
 
 /* ---------- Tattooentfernung (SAMD ab Rang 3, an der Klinik) ---------- */
 export function offerTattooRemoval(c: Character, t: Character): void {
-  if (c.fractionId !== Fraction.SAMD || c.fracRank < 3 || !near(c, t, 2)) return;
+  // FRAKRECHTE 16.12.2026: Rang 3 → Recht „Tattooentfernung anbieten“ (Vorgabe Rang 3)
+  if (c.fractionId !== Fraction.SAMD || !memberRight(c, R_TATTOO_REMOVAL) || !near(c, t, 2)) return;
   if (c.player.distanceTo(TATTOO_CLINIC) > 3.5) return; // Bestand prüfte die Klinik nur im Client-Menü
   expectCallback(t.player, 'yesNo_removeTattoo', 5 * 60_000);
   t.player.triggerEvent('hud_show', 'YesNo', JSON.stringify({ title: 'Tattooentfernung', text: `Sollen alle Tattoos entfernt werden? Kosten: ${S_TATTOO_PRICE.get().toLocaleString('de-DE')}$`, function: 'yesNo_removeTattoo', id: -1 }));

@@ -1,7 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { stateCrossView } from '../src/server/laptop/state-cross';
+import { beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error – reine JS-Datei der Oberfläche ohne Typdeklaration
 import { hasTabPermission, LAPTOP_TYPES } from '../src/shared/laptop-permissions.js';
+
+// FRAKRECHTE 16.12.2026: state-cross hängt jetzt an member-rights (lädt Einstellungen mit Convars) – FiveM-Globals vorab
+Object.assign(globalThis as Record<string, unknown>, { on: () => undefined, onNet: () => undefined, emitNet: () => undefined, GetConvar: (_n: string, fb: string) => fb });
+let SC: typeof import('../src/server/laptop/state-cross');
+beforeAll(async () => {
+  SC = await import('../src/server/laptop/state-cross');
+});
+const stateCrossView: typeof SC.stateCrossView = (...a) => SC.stateCrossView(...a);
 
 /** Gegenseitige Einsicht der Staats-Apps ab Rang 10 – nur Übersicht und Streifen (Betreiberwunsch 12.12.2026) */
 type Ch = Parameters<typeof stateCrossView>[0];
@@ -54,7 +61,10 @@ describe('STAATSUEBERSICHT 15.12.2026: FIB ab fib.stateOverviewMinRank, andere n
       expect(hasTabPermission(app, 3, 'homeActive', 2, false, 10, 3)).toBe(false);
       expect(hasTabPermission(app, 3, 'manageActive', 1, false, 10, 1)).toBe(false); // nur die Übersicht
     }
-    expect(hasTabPermission(LAPTOP_TYPES.LSPD, 7, 'homeActive', 9, false, 10, 1)).toBe(false);
-    expect(hasTabPermission(LAPTOP_TYPES.LSPD, 7, 'homeActive', 10, false, 10, 1)).toBe(true);
+    // FRAKRECHTE 16.12.2026: 5. Wert kommt je Spieler vom Server (Recht stateOverview: eigener Rang, sonst 13)
+    expect(hasTabPermission(LAPTOP_TYPES.LSPD, 7, 'homeActive', 9, false, 10, 13)).toBe(false);
+    expect(hasTabPermission(LAPTOP_TYPES.LSPD, 7, 'homeActive', 10, false, 10, 10)).toBe(true);
+    expect(hasTabPermission(LAPTOP_TYPES.LSPD, 7, 'homeActive', 4, false, 10, 4)).toBe(true); // Rang 4 mit Einzelrecht
+    expect(hasTabPermission(LAPTOP_TYPES.LSPD, 7, 'homeActive', 10)).toBe(true); // ohne Server-Wert wie bisher ab 10
   });
 });
